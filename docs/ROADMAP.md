@@ -39,7 +39,7 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
 | 3 | Main floor fit-out | Hall, host desk, DJ, water channels, lounge, dining rafts and tables, terrace grills, lawn, cabanas, garden lounge, east wing, kitchen. | Walk test; captures per zone; checks pass. |
 | 4 | Lower floor fit-out | Glass bar, communal grill, bar lounge, private rooms, club (two-stage door, sunken pit, DJ platform, VIP ledge), speakeasy and hidden door. | Walk test including pit and VIP risers; captures per zone; checks pass. |
 | 5 | Context, lighting, sound | Tower and skyline, air taxis, per-zone lighting, zoned sound. | Captures at each zone; one warm colour temperature; frame budget holds. |
-| 6a | Gameplay design | Interview with the user: ordering, cooking, staff roleplay, seat reactions (terrace vent rise), UI, motion. Runs alongside phases 2–4. | Decisions recorded in `DECISIONS.md` and the README. |
+| 6a | Gameplay design | Interview with the user: ordering, cooking, staff roleplay, seat reactions (terrace vent rise), UI, motion. Starts after the physical construction (phases 2–5), at the user's direction. | Decisions recorded in `DECISIONS.md` and the README. |
 | 6b | Gameplay build | Implement 6a. | Playable order → cook → eat loop in Play mode. |
 | 7 | Performance, playtest, publish | Part count and draw budget, streaming, multi-player playtest, fixes, publish. | User sign-off. |
 
