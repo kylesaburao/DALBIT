@@ -1,4 +1,4 @@
--- Furniture constructors: chair, grill table (with a hood hanging from the raft or a
+-- Furniture constructors: chair, stool, grill table (with a hood hanging from the raft or a
 -- terrace vent on posts) and its geometry, and cabana.
 -- Mirror of studio/build/Build/Furniture.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
@@ -14,8 +14,10 @@ local function model(parent, name)
 end
 
 -- Chair centred on plan (cx, cy), facing plan yaw `yaw` (0 faces north), standing on
--- zFloor: seat (a Seat) with its top at zSeat, back up to zBackTop, base under the seat.
-function Furniture.chair(parent, name, cx, cy, yaw, zFloor, zSeat, zBackTop)
+-- zFloor: seat (a Seat) with its top at zSeat, back up to zBackTop, base under the seat; all in
+-- `finish` (default Oak).
+function Furniture.chair(parent, name, cx, cy, yaw, zFloor, zSeat, zBackTop, finish)
+	finish = finish or P.Oak
 	local m = model(parent, name)
 	local fx, fy = -math.sin(math.rad(yaw)), math.cos(math.rad(yaw))
 	local depth, w = Plan.CHAIR_DEPTH, Plan.CHAIR_W
@@ -26,12 +28,33 @@ function Furniture.chair(parent, name, cx, cy, yaw, zFloor, zSeat, zBackTop)
 	local seatAt = (depth - seatD) / 2
 	local backAt = -(depth - D.BACK_T) / 2
 	local baseAt = -depth / 2 + D.BACK_T + baseD / 2
-	Kit.boxAt(m, "Seat", cx + fx * seatAt, cy + fy * seatAt, zSeat - D.SEAT_T / 2, w, seatD, D.SEAT_T, yaw, P.Oak,
+	Kit.boxAt(m, "Seat", cx + fx * seatAt, cy + fy * seatAt, zSeat - D.SEAT_T / 2, w, seatD, D.SEAT_T, yaw, finish,
 		{ className = "Seat" })
 	Kit.boxAt(m, "Back", cx + fx * backAt, cy + fy * backAt, (zFloor + zBackTop) / 2, w, D.BACK_T, zBackTop - zFloor,
-		yaw, P.Oak)
+		yaw, finish)
 	Kit.boxAt(m, "Base", cx + fx * baseAt, cy + fy * baseAt, (zFloor + zSeatLow) / 2, w - 2 * D.BASE_INSET, baseD,
-		zSeatLow - zFloor, yaw, P.Oak)
+		zSeatLow - zFloor, yaw, finish)
+	return m
+end
+
+-- Stool centred on plan (cx, cy), facing plan yaw `yaw`, standing on zFloor: a square Seat
+-- 2 x STOOL_HALF, SEAT_T thick, its top at zSeat, in finishes.seat. Under it, kind "post" (bar
+-- height): a STOOL_POST-square post on a STOOL_BASE-square base plate STOOL_BASE_T thick, both in
+-- finishes.post; kind "block" (low): a block set back BASE_INSET under the seat, in finishes.seat.
+function Furniture.stool(parent, name, cx, cy, yaw, zFloor, zSeat, kind, finishes)
+	local m = model(parent, name)
+	local h = Plan.STOOL_HALF
+	local zUnder = zSeat - D.SEAT_T
+	Kit.boxAt(m, "Seat", cx, cy, zSeat - D.SEAT_T / 2, 2 * h, 2 * h, D.SEAT_T, yaw, finishes.seat, { className = "Seat" })
+	if kind == "post" then
+		local b, p = D.STOOL_BASE / 2, D.STOOL_POST / 2
+		local zBase = zFloor + D.STOOL_BASE_T
+		Kit.box(m, "Base", cx - b, cy - b, zFloor, cx + b, cy + b, zBase, finishes.post)
+		Kit.box(m, "Post", cx - p, cy - p, zBase, cx + p, cy + p, zUnder, finishes.post)
+	else
+		local b = h - D.BASE_INSET
+		Kit.box(m, "Base", cx - b, cy - b, zFloor, cx + b, cy + b, zUnder, finishes.seat)
+	end
 	return m
 end
 
@@ -146,6 +169,7 @@ end
 --   zRaft         hood rod top
 --   seatResponse  add the seating-response script (Build.SeatResponse)
 --   lights        build the hood and ember lights (default true); every part is built either way
+--   chairFinish   the chairs' finish (default Oak)
 function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 	local m, flush = Kit.chunk(name)
 	local g = Furniture.tableGeometry(cx, cy, zFloor, opts)
@@ -191,7 +215,7 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 		if type(seat) == "function" then
 			seat(m, p.label, p.x, p.y, p.yaw)
 		elseif seat then
-			Furniture.chair(m, "Chair_" .. p.label, p.x, p.y, p.yaw, zFloor, zFloor + Plan.SEAT_Z, zTop)
+			Furniture.chair(m, "Chair_" .. p.label, p.x, p.y, p.yaw, zFloor, zFloor + Plan.SEAT_Z, zTop, opts.chairFinish)
 		end
 	end
 	if opts.cover == "hood" then

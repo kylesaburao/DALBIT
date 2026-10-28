@@ -119,6 +119,35 @@ local function rect(r)
 	return { r[1], r[2], r[3], r[4] }
 end
 
+-- Swing doors are built parked open, turned this many plan degrees about the hinge from closed
+-- (a half turn, flat against the wall).
+local DOOR_SWING = 180
+
+-- The lower facade mullions' inner faces stand this far in from the plate's edges: walls and
+-- furniture against the facade stop there.
+local MULLION_IN = G + D.MULLION_D / 2
+
+-- Rect r stopped at the lower facade mullions' inner faces (the plan runs some rects to the glass
+-- line).
+local function inMullions(r)
+	local lo, hi = MULLION_IN, PLATE - MULLION_IN
+	return { math.max(r[1], lo), math.max(r[2], lo), math.min(r[3], hi), math.min(r[4], hi) }
+end
+
+-- The tinted lower facade runs (Plan.TINTED_GLASS, lines {x0, y0, x1, y1}), each {axis, c, a0, a1}:
+-- a line along plan `axis` at c across it.
+local function tintedLines()
+	local out = {}
+	for _, t in Plan.TINTED_GLASS do
+		if t[2] == t[4] then
+			table.insert(out, { axis = "x", c = t[2], a0 = t[1], a1 = t[3] })
+		else
+			table.insert(out, { axis = "y", c = t[1], a0 = t[2], a1 = t[4] })
+		end
+	end
+	return out
+end
+
 -- The grill tables' centres {tx, ty} from Plan, by where they stand; the furniture and the
 -- table settings both read them from here.
 local Tables = {}
@@ -167,6 +196,24 @@ function Tables.wing()
 	local out = {}
 	for _, ty in Plan.WING_TABLE_Y do
 		table.insert(out, { Plan.WING_TABLE_X, ty })
+	end
+	return out
+end
+
+-- the lower floor's north private rooms', one per room
+function Tables.northRooms()
+	local out = {}
+	for _, r in Plan.NORTH_ROOMS do
+		table.insert(out, { r[3], Plan.NORTH_ROOM_TABLE_Y })
+	end
+	return out
+end
+
+-- the lower floor's west private rooms', one per room, long axis north-south
+function Tables.westRooms()
+	local out = {}
+	for _, r in Plan.WEST_ROOMS do
+		table.insert(out, { Plan.WEST_ROOM_TABLE_X, (r[1] + r[2]) / 2 })
 	end
 	return out
 end
@@ -261,7 +308,8 @@ function Systems.Stair(f)
 end
 
 -- Both floors' facade on all four sides: main-floor bays with fins over both floors, the
--- lower floor's glass in front of its solid walls, fins under the open portal.
+-- lower floor's glass in front of its solid walls (house Glass) and along UMBRA and ECLIPSE, which
+-- are open to it (Plan.TINTED_GLASS, in TintedGlass), fins under the open portal.
 function Systems.Envelope(f)
 	local w = PLATE - G
 	local x0, x1 = Plan.INT_X, Plan.PORTAL_X1
@@ -289,6 +337,12 @@ function Systems.Envelope(f)
 		{ "LowerEast", "y", w, 1, G, w, { noFins = true } },
 	}
 	for _, l in lower do
+		l[7].tints = {}
+		for _, t in tintedLines() do
+			if t.axis == l[2] and t.c == l[3] then
+				table.insert(l[7].tints, { t.a0, t.a1, F.TintedGlass })
+			end
+		end
 		Facade.facadeBays(f, "Glass" .. l[1], "Fins" .. l[1],
 			{ axis = l[2], c = l[3], outward = l[4], a0 = l[5], a1 = l[6], origin = G }, zL, zC, zL, zC, l[7])
 	end
@@ -367,35 +421,45 @@ function Systems.EastWing(f)
 		D.WING_SEED, "rows", {}, false)
 end
 
+-- The VIP ledge's top and its glass rails' top (Systems.Lower; Zones.Lower.Eclipse sets the booths
+-- on the ledge and the LED strips on the rails).
+local function vipLevels()
+	local zVip = Plan.Z_LOWER + Plan.VIP_RISE
+	return zVip, zVip + Plan.BALUSTRADE_H
+end
+
 function Systems.Lower(f)
 	local zL, zC = Plan.Z_LOWER, Plan.Z_LOWER_CEIL
 	local z0, z1 = zL - D.FINISH_T, zC + D.FINISH_T
 	local zDoor = zL + Plan.DOOR_H
 	local bands = Walls.bands(zL, zC, z0, z1)
 	local wi = Plan.LOWER_WALL[2]
-	local po = G + D.MULLION_D / 2 -- perimeter walls stand behind the facade mullions
+	local po = MULLION_IN -- perimeter walls stand behind the facade mullions
+	local P1 = PLATE - po
 	local ix, iw = Plan.INT_X + Plan.INT_WALL / 2, Plan.INT_X + Plan.INT_WALL
 	local py, pw = Plan.PARTITION_Y + Plan.PARTITION_T / 2, Plan.PARTITION_Y + Plan.PARTITION_T
-	local function door(o, hidden)
-		return { o[1], o[2], z0, zDoor, hidden = hidden }
+	local function door(o)
+		return { o[1], o[2], z0, zDoor }
 	end
 	-- floors
 	local e = Plan.FLIGHT_W[2]
 	Surfaces.tileField(f, "HwaFloor", { wi, wi, Plan.INT_X, PLATE - wi }, zL, F.HwaFloor, D.HWA_SEED, "rows",
 		{ rect(Plan.CORE), { e[1], Plan.LANDING_Y, e[2], Plan.VOID[4] }, rect(Plan.SHAFT) }, false, Plan.LOWER_TILE)
-	Surfaces.boards(f, "UmbraFloor", { iw, wi, PLATE - wi, Plan.PARTITION_Y }, zL, F.UmbraFloor, D.PLANK)
-	local club = { iw, pw, PLATE - wi, PLATE - wi }
+	-- UMBRA and ECLIPSE are open to their tinted facade: their floors run to its mullions
+	Surfaces.boards(f, "UmbraFloor", { iw, po, P1, Plan.PARTITION_Y }, zL, F.UmbraFloor, D.PLANK)
+	local club = { iw, pw, P1, P1 }
 	Surfaces.sheet(f, "EclipseFloor", Surfaces.minus(club, { Plan.DANCE }), zL, F.EclipseFloor)
-	-- dance pit: rim riser, a DANCE_STEP-wide step at half depth, the floor at PIT_DEPTH
+	-- dance pit: rim riser, a DANCE_STEP-wide step at half depth, the floor at PIT_DEPTH; the step
+	-- and the floor in polished black stone
 	local pit, flushPit = Kit.chunk("DancePit")
 	local dn = Plan.DANCE
 	local st = Plan.DANCE_STEP
 	local inner = { dn[1] + st, dn[2] + st, dn[3] - st, dn[4] - st }
 	local zStep, zFloor = zL - Plan.PIT_DEPTH / 2, zL - Plan.PIT_DEPTH
 	for _, r in Surfaces.minus(rect(dn), { inner }) do
-		Kit.box(pit, "Step", r[1], r[2], zFloor - D.FINISH_T, r[3], r[4], zStep, F.EclipseFloor)
+		Kit.box(pit, "Step", r[1], r[2], zFloor - D.FINISH_T, r[3], r[4], zStep, F.PitFloor)
 	end
-	Kit.box(pit, "Floor", inner[1], inner[2], zFloor - D.FINISH_T, inner[3], inner[4], zFloor, F.EclipseFloor)
+	Kit.box(pit, "Floor", inner[1], inner[2], zFloor - D.FINISH_T, inner[3], inner[4], zFloor, F.PitFloor)
 	local t = D.FINISH_T
 	for _, r in { { dn[1], dn[2], dn[3], dn[2] + t }, { dn[1], dn[4] - t, dn[3], dn[4] },
 		{ dn[1], dn[2] + t, dn[1] + t, dn[4] - t }, { dn[3] - t, dn[2] + t, dn[3], dn[4] - t } } do
@@ -418,50 +482,53 @@ function Systems.Lower(f)
 	-- VIP ledge, one riser up, railed outside its north, west and east edges but for the gap
 	local vip, flushVip = Kit.chunk("VipLedge")
 	local v = Plan.VIP_LEDGE
-	local zVip = zL + Plan.VIP_RISE
+	local zVip, zRail = vipLevels()
 	Kit.box(vip, "Ledge", v[1], v[2], z0, v[3], v[4], zVip, F.EclipseFloor)
 	for _, r in Plan.VIP_RAILS do
 		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
 		if r[3] - r[1] < r[4] - r[2] then
-			Facade.balustrade(vip, "Rail", cx, r[2], cx, r[4], zL, zVip + Plan.BALUSTRADE_H)
+			Facade.balustrade(vip, "Rail", cx, r[2], cx, r[4], zL, zRail)
 		else
-			Facade.balustrade(vip, "Rail", r[1], cy, r[3], cy, zL, zVip + Plan.BALUSTRADE_H)
+			Facade.balustrade(vip, "Rail", r[1], cy, r[3], cy, zL, zRail)
 		end
 	end
 	flushVip(f)
-	-- perimeter walls behind the facade, each length in its zone's finish
+	-- perimeter walls behind the facade, each length in its zone's finish; none along UMBRA and
+	-- ECLIPSE, which are open to their tinted facade
 	local walls, flushWalls = Kit.chunk("Walls")
 	local function wall(name, axis, a0, a1, c0, c1, finish, openings, banded)
 		Walls.wall(walls, name, { axis = axis, a0 = a0, a1 = a1, c0 = c0, c1 = c1 }, z0, z1, finish, openings or {},
 			banded and bands or nil)
 	end
-	local P1 = PLATE - po
 	local W1 = PLATE - wi
 	wall("PerimeterSouth_Hwa", "x", po, ix, po, wi, F.HwaWall, {}, true)
-	wall("PerimeterSouth_Umbra", "x", ix, P1, po, wi, F.UmbraWall)
 	wall("PerimeterNorth_Hwa", "x", po, ix, W1, P1, F.HwaWall, {}, true)
-	wall("PerimeterNorth_Eclipse", "x", ix, P1, W1, P1, F.EclipseWall)
 	wall("PerimeterWest_Hwa", "y", wi, W1, po, wi, F.HwaWall, {}, true)
-	wall("PerimeterEast_Umbra", "y", wi, py, W1, P1, F.UmbraWall)
-	wall("PerimeterEast_Eclipse", "y", py, W1, W1, P1, F.EclipseWall)
 	-- bar-lounge wall on the interior line and the ECLIPSE / UMBRA partition: one half per
-	-- side; the UMBRA doors are hidden (built as wall, walk-through)
+	-- side; the two UMBRA doors are plain openings, each closed by a bookcase leaf (Zones.Lower.Umbra).
+	-- UMBRA's and ECLIPSE's halves run on to the facade mullions, where their perimeter walls are gone
 	wall("InteriorWall_Hwa", "y", wi, W1, Plan.INT_X, ix, F.HwaWall,
-		{ door(Plan.UMBRA_DOOR, true), door(Plan.CLUB_DOOR) }, true)
-	wall("InteriorWall_Umbra", "y", wi, py, ix, iw, F.UmbraWall, { door(Plan.UMBRA_DOOR, true) })
-	wall("InteriorWall_Eclipse", "y", py, W1, ix, iw, F.EclipseWall, { door(Plan.CLUB_DOOR) })
-	wall("Partition_Umbra", "x", iw, W1, Plan.PARTITION_Y, py, F.UmbraWall, { door(Plan.SPEAK_DOOR, true) })
-	wall("Partition_Eclipse", "x", iw, W1, py, pw, F.EclipseWall, { door(Plan.SPEAK_DOOR, true) })
-	-- ECLIPSE vestibule; the flush door and the inner door stand open flat against the wall,
-	-- on the club side
+		{ door(Plan.UMBRA_DOOR), door(Plan.CLUB_DOOR) }, true)
+	wall("InteriorWall_Umbra", "y", po, py, ix, iw, F.UmbraWall, { door(Plan.UMBRA_DOOR) })
+	wall("InteriorWall_Eclipse", "y", py, P1, ix, iw, F.EclipseWall, { door(Plan.CLUB_DOOR) })
+	wall("Partition_Umbra", "x", iw, P1, Plan.PARTITION_Y, py, F.UmbraWall, { door(Plan.SPEAK_DOOR) })
+	wall("Partition_Eclipse", "x", iw, P1, py, pw, F.EclipseWall, { door(Plan.SPEAK_DOOR) })
+	-- ECLIPSE vestibule; the flush door is built open flat against the bar-lounge wall on the HWA
+	-- side, the inner door flat against the vestibule wall on the club side
 	local vs, vt = Plan.VESTIBULE, Plan.VESTIBULE_WALL
 	wall("VestibuleNorth", "x", vs[1], vs[3], vs[4] - vt, vs[4], F.EclipseWall)
 	wall("VestibuleSouth", "x", vs[1], vs[3], vs[2], vs[2] + vt, F.EclipseWall)
 	local vEast = { axis = "y", a0 = vs[2] + vt, a1 = vs[4] - vt, c0 = vs[3] - vt, c1 = vs[3] }
 	Walls.wall(walls, "VestibuleEast", vEast, z0, z1, F.EclipseWall, { door(Plan.CLUB_DOOR) })
 	local cd = Plan.CLUB_DOOR
-	Walls.door(walls, "FlushDoorLeaf", "swing", { axis = "y", c0 = Plan.INT_X, c1 = iw }, cd[1], cd[2], zL,
-		F.ClubDoor, { side = 1, hinge = "a1" })
+	local _, flushLeaves = Walls.door(walls, "FlushDoorLeaf", "swing", { axis = "y", c0 = Plan.INT_X, c1 = iw }, cd[1],
+		cd[2], zL, F.ClubDoor, { side = -1, hinge = "a1" })
+	-- the flush door swings, so the club stays unseen from HWA (F14): hinged at its north jamb on the
+	-- HWA face, it closes into the opening flush with that face and opens out toward HWA, the way out
+	-- of the club, clear of the vestibule's coat check (the swing turns the other way round, hence
+	-- -DOOR_SWING); one prompt at the closed leaf's middle
+	local leaf, cm = flushLeaves[1], (cd[1] + cd[2]) / 2
+	Walls.swing(leaf, Plan.INT_X, cd[2], zL, cd[2] - cd[1], -DOOR_SWING, { Plan.INT_X + D.LEAF_T / 2, cm }, leaf)
 	Walls.door(walls, "InnerDoorLeaf", "swing", vEast, cd[1], cd[2], zL, F.ClubInnerDoor, { side = 1, hinge = "a1" })
 	flushWalls(f)
 	-- private rooms: walnut walls, sliding-screen openings DOOR_H high (screens come with fit-out)
@@ -534,7 +601,7 @@ end
 
 -- ---------------------------------------------------------------- fit-out
 local Fitout = Build.Fitout
-local Zones = { Main = {}, EastWing = {}, Portal = {} } -- Zones[system][zone](folder)
+local Zones = { Main = {}, EastWing = {}, Portal = {}, Lower = {} } -- Zones[system][zone](folder)
 
 -- The host desk's rect and top, against the core east of the core door.
 local function hostDesk()
@@ -897,10 +964,600 @@ function Zones.Portal.Garden(f)
 	end
 end
 
+-- ---------------------------------------------------------------- lower-floor fit-out
+-- Layouts shared by the lower floor's zones and their props. Heights are read from Plan above the
+-- lower floor zL.
+local zL = Plan.Z_LOWER
+local ALL_SIDES = { S = true, N = true, W = true, E = true }
+local OPPOSITE = { S = "N", N = "S", W = "E", E = "W" }
+local FACING = { N = 0, S = 180, W = 90, E = -90 } -- the plan yaw of a seat facing toward a side
+local ROOM_SEATS = 4 -- private-room grill tables seat 4 (README section 11)
+
+-- Square rect of half-side h centred on plan (x, y).
+local function square(x, y, h)
+	return { x - h, y - h, x + h, y + h }
+end
+
+-- The lower floor's three bars, each: its counter (rect) with the front on side `front`, the
+-- counter's finish, `edge` (the Fitout.block option, "brass" or "led", on the front's top edge),
+-- `line` (the brass line's finish, default Brass) and the foot rail's finish; stools along the
+-- front at `stools` (plan positions along it), with their seat and post finishes; the back-bar
+-- (rect), the wall side it stands against, its finish, its shelves' finish (default its finish) and
+-- its strips' finish; and the two bottle finishes on it, in turn. The glass bar's bottles are
+-- opaque: it is glass on three sides, and Roblox does not draw a transparent part behind Glass.
+local function lowerBars()
+	return {
+		Bar = {
+			counter = rect(Plan.BAR_COUNTER), front = "N", finish = P.Walnut, edge = "brass", rail = P.Brass,
+			stools = Plan.BAR_STOOLS, seat = F.LowerSeat, post = P.Hood,
+			back = rect(Plan.BACK_BAR), wall = "S", backFinish = P.Walnut, glow = P.Glow,
+			bottles = { F.BarSoju, F.BarBrown },
+		},
+		Service = {
+			counter = rect(Plan.SERVICE_BAR), front = "E", finish = F.ClubFurniture, edge = "led",
+			rail = F.ClubFurniture, stools = Plan.SERVICE_STOOLS, seat = F.ClubFurniture, post = P.Hood,
+			back = rect(Plan.SERVICE_BACK), wall = "W", backFinish = F.ClubFurniture, glow = P.LedWhite,
+			bottles = { P.SojuGlass, P.BrownGlass },
+		},
+		Umbra = {
+			counter = rect(Plan.UMBRA_BAR), front = "S", finish = P.BlackStone, edge = "brass", line = F.UmbraGold,
+			rail = F.UmbraGold, stools = Plan.UMBRA_STOOLS, seat = F.UmbraSeat, post = F.UmbraFrame,
+			back = rect(Plan.UMBRA_BACK), wall = "N", backFinish = F.UmbraFrame, shelf = P.Walnut, glow = P.Glow,
+			bottles = { P.SojuGlass, P.BrownGlass },
+		},
+	}
+end
+
+-- The stool centres {x, y} of bar b: BAR_STOOL_SET out from its counter's front, at its stools.
+local function barStools(b)
+	local r, set, out = b.counter, Plan.BAR_STOOL_SET, {}
+	for _, a in b.stools do
+		if b.front == "N" then
+			table.insert(out, { a, r[4] + set })
+		elseif b.front == "S" then
+			table.insert(out, { a, r[2] - set })
+		elseif b.front == "E" then
+			table.insert(out, { r[3] + set, a })
+		else
+			table.insert(out, { r[1] - set, a })
+		end
+	end
+	return out
+end
+
+-- Bar b (lowerBars): the counter up to COUNTER_Z on a kick all round, its edge line and the foot
+-- rail along its front at FOOTREST_Z; the bar stools facing it, their seats' tops at BAR_SEAT_Z;
+-- the back-bar against its wall, cabinet to COUNTER_Z, panel to DOOR_H.
+local function lowerBar(f, name, b)
+	local zTop = zL + Plan.COUNTER_Z
+	local m, flush = Kit.chunk(name .. "Counter")
+	Fitout.block(m, "Counter", b.counter, zL, zTop, b.finish,
+		{ kick = ALL_SIDES, [b.edge] = b.front, lineFinish = b.line })
+	Fitout.footRail(m, b.counter, b.front, zL + Plan.FOOTREST_Z, b.rail)
+	flush(f)
+	m, flush = Kit.chunk(name .. "Stools")
+	for i, c in barStools(b) do
+		Furniture.stool(m, "Stool_" .. i, c[1], c[2], FACING[OPPOSITE[b.front]], zL, zL + Plan.BAR_SEAT_Z, "post",
+			{ seat = b.seat, post = b.post })
+	end
+	flush(f)
+	m, flush = Kit.chunk(name .. "BackBar")
+	Fitout.backBar(m, b.back, b.wall, zL, zTop, zL + Plan.DOOR_H, b.backFinish, b.glow, b.shelf)
+	flush(f)
+end
+
+-- The communal counter (F19): its rect and top (table height), its ember trench (TRENCH_W wide on
+-- the centreline, TRENCH_INSET in from each end), and its two rows of stools, each {side, stools}
+-- with the stools' centres COMMUNAL_STOOL_SET out from that long side.
+local function communal()
+	local c = rect(Plan.COMMUNAL)
+	local mid, w = (c[2] + c[4]) / 2, Plan.TRENCH_W / 2
+	local C = {
+		counter = c,
+		zTop = zL + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T,
+		trench = { c[1] + Plan.TRENCH_INSET, mid - w, c[3] - Plan.TRENCH_INSET, mid + w },
+		rows = {},
+	}
+	for _, row in { { "S", c[2] - Plan.COMMUNAL_STOOL_SET }, { "N", c[4] + Plan.COMMUNAL_STOOL_SET } } do
+		local stools = {}
+		for _, x in Plan.COMMUNAL_STOOLS do
+			table.insert(stools, { x, row[2] })
+		end
+		table.insert(C.rows, { side = row[1], stools = stools })
+	end
+	return C
+end
+
+-- A bar-lounge group's four seats round its table centred on g, each {x, y, back}: LOUNGE_SEAT_OFF
+-- out on each side, its back on the side away from the table.
+local function loungeSeats(g)
+	local o = Plan.LOUNGE_SEAT_OFF
+	return { { g[1], g[2] + o, "N" }, { g[1], g[2] - o, "S" }, { g[1] + o, g[2], "E" }, { g[1] - o, g[2], "W" } }
+end
+
+-- A U booth's square rect with its south-west corner at plan (x0, y0); the lower floor's booths
+-- open north, their back arm on the south side.
+local function booth(x0, y0)
+	return { x0, y0, x0 + Plan.BOOTH, y0 + Plan.BOOTH }
+end
+local CLUB_BOOTH = { frame = F.ClubFurniture, back = F.ClubFurniture, cushion = F.ClubFurniture, table = F.ClubFurniture }
+-- UMBRA's booths stand on the tinted glass: low lacquered backs with gold top lines, teal cushions,
+-- round dark-stone tables with gold rims
+local UMBRA_BOOTH = {
+	frame = F.UmbraFrame, back = F.UmbraFrame, cushion = F.UmbraSeat, table = P.BlackStone, rim = F.UmbraGold,
+	cap = F.UmbraGold,
+}
+
+-- The club DJ's plinth top, and the console's rect and top on the plinth.
+local function clubConsole()
+	local zP = zL + Plan.DJ_PLINTH
+	return zP, rect(Plan.DJ_CLUB), zP + Plan.COUNTER_Z
+end
+
+-- UMBRA's two bookcase doors (F17), each: its name; the closed leaf's rect in its opening, as deep as
+-- the wall less LEAF_T and flush with UMBRA's face; the side its shelves face (HWA, ECLIPSE); the
+-- opening's width; and its hinge on UMBRA's face (UMBRA_DOOR's north jamb, SPEAK_DOOR's east
+-- jamb), about which it is parked swung DOOR_SWING into UMBRA, flat on the wall over its plan
+-- footprint (UMBRA_DOOR_LEAF, SPEAK_DOOR_LEAF).
+local function bookcases()
+	local iw, py = Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y
+	local ud, sd = Plan.UMBRA_DOOR, Plan.SPEAK_DOOR
+	return {
+		{
+			name = "Bookcase_Hwa", r = { Plan.INT_X + D.LEAF_T, ud[1], iw, ud[2] }, face = "W", width = ud[2] - ud[1],
+			hinge = { iw, ud[2] },
+		},
+		{
+			name = "Bookcase_Eclipse", r = { sd[1], py, sd[2], py + Plan.PARTITION_T - D.LEAF_T }, face = "N",
+			width = sd[2] - sd[1], hinge = { sd[2], py },
+		},
+	}
+end
+
+-- Whether a back face on plan line c across `axis` ("x": a line along plan x at y = c) stands on a
+-- tinted facade line, within a mullion's depth (backs stand inside the mullions).
+local function onTintedGlass(axis, c)
+	for _, t in tintedLines() do
+		if t.axis == axis and math.abs(t.c - c) <= D.MULLION_D then
+			return true
+		end
+	end
+	return false
+end
+
+-- The side a seat faces for plan yaw `yaw` (FACING's inverse).
+local function facingSide(yaw)
+	for side, y in FACING do
+		if y == yaw then
+			return side
+		end
+	end
+	error("no side faces yaw " .. tostring(yaw))
+end
+
+-- UMBRA's banquette runs (Plan.UMBRA_BANQUETTES, {x0, y0, x1, y1, the plan yaw its seats face}),
+-- each: r, the run inside the mullions; facing and back, the sides its seats face and its back
+-- stands on; glass, whether that back stands on the tinted facade; and per table position along the
+-- run (UMBRA_BANQUETTE_TABLES, in the same order) a = the position, tableAt = the small table's
+-- centre CLUB_CHAIR_GAP + CLUB_TABLE_HALF out from the bench's front, chairAt = the club chair's
+-- CLUB_CHAIR_OFF further out.
+local function banquettes()
+	local out = {}
+	for i, b in Plan.UMBRA_BANQUETTES do
+		local r = inMullions({ b[1], b[2], b[3], b[4] })
+		local facing = facingSide(b[5])
+		local back = OPPOSITE[facing]
+		local alongX = facing == "N" or facing == "S"
+		local faceOf = { S = r[2], N = r[4], W = r[1], E = r[3] }
+		local sign = (facing == "N" or facing == "E") and 1 or -1
+		local run = {
+			r = r, facing = facing, back = back, glass = onTintedGlass(alongX and "x" or "y", faceOf[back]),
+			tables = {},
+		}
+		for _, a in Plan.UMBRA_BANQUETTE_TABLES[i] do
+			local tc = faceOf[facing] + sign * (Plan.CLUB_CHAIR_GAP + Plan.CLUB_TABLE_HALF)
+			local cc = tc + sign * Plan.CLUB_CHAIR_OFF
+			table.insert(run.tables, {
+				a = a, tableAt = alongX and { a, tc } or { tc, a }, chairAt = alongX and { a, cc } or { cc, a },
+			})
+		end
+		table.insert(out, run)
+	end
+	return out
+end
+
+-- An UMBRA cluster's seats (Plan.UMBRA_CLUSTERS {cx, cy, yaw, seats}, each seat {angle, dist, n,
+-- twist}): per seat its centre, dist from the table at plan angle angle + yaw, its n, and its yaw.
+-- A seat built facing north has yaw 0 (Kit.yaw turns counter-clockwise like plan angles), so one
+-- facing plan angle phi has yaw phi - 90; facing the table turned by twist, phi = angle + yaw + 180
+-- + twist, so its yaw is angle + yaw + 90 + twist.
+local function clusterSeats(c)
+	local out = {}
+	for _, s in c[4] do
+		local th = s[1] + c[3]
+		local t = math.rad(th)
+		table.insert(out, { x = c[1] + s[2] * math.cos(t), y = c[2] + s[2] * math.sin(t), n = s[3], yaw = th + 90 + s[4] })
+	end
+	return out
+end
+
+-- Whether plan point p is one of Plan.UMBRA_CHANDELIERS (they hang over the clusters with a rug).
+local function underChandelier(x, y)
+	for _, c in Plan.UMBRA_CHANDELIERS do
+		if c[1] == x and c[2] == y then
+			return true
+		end
+	end
+	return false
+end
+
+-- Every UMBRA table's centre and top {x, y, z, r}: the clusters', the banquettes' (small round
+-- tables at LOUNGE_TABLE_H) and the booths' (round, BOOTH_TABLE_HALF, at table height).
+local function umbraTables()
+	local out = {}
+	local zLow = zL + Plan.LOUNGE_TABLE_H
+	for _, c in Plan.UMBRA_CLUSTERS do
+		table.insert(out, { c[1], c[2], zLow, Plan.CLUB_TABLE_HALF })
+	end
+	for _, b in banquettes() do
+		for _, t in b.tables do
+			table.insert(out, { t.tableAt[1], t.tableAt[2], zLow, Plan.CLUB_TABLE_HALF })
+		end
+	end
+	for _, x0 in Plan.UMBRA_BOOTH_X do
+		local t = Fitout.boothTable(inMullions(booth(x0, Plan.UMBRA_BOOTH_Y)), "S")
+		table.insert(out, { t[1], t[2], zL + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T, Plan.BOOTH_TABLE_HALF })
+	end
+	return out
+end
+
+-- UMBRA's two wall faces (its south and east sides are tinted glass): each {axis, c (the face), out
+-- (into UMBRA), a0, a1, pilasters (whether it carries them), covers}; covers stand against the face,
+-- each {b0, b1}: the door openings and parked bookcase leaves, the back-bar and a banquette run on a
+-- wall. The bar-lounge wall carries no pilasters: the 12-wide spine runs along it.
+local function umbraWalls()
+	local iw, py = Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y
+	local sd, sl, ub = Plan.SPEAK_DOOR, Plan.SPEAK_DOOR_LEAF, Plan.UMBRA_BACK
+	local ud, ul = Plan.UMBRA_DOOR, Plan.UMBRA_DOOR_LEAF
+	local partition = { { sd[1], sd[2] }, { sl[1], sl[3] }, { ub[1], ub[3] } }
+	for _, b in banquettes() do
+		if not b.glass and b.back == "N" then
+			table.insert(partition, { b.r[1], b.r[3] })
+		end
+	end
+	return {
+		{ axis = "y", c = iw, out = 1, a0 = MULLION_IN, a1 = py, pilasters = false, covers = { { ud[1], ud[2] }, { ul[2], ul[4] } } },
+		{ axis = "x", c = py, out = -1, a0 = iw, a1 = PLATE - MULLION_IN, pilasters = true, covers = partition },
+	}
+end
+
+-- An UMBRA club armchair (n = 1) or two-seat sofa (n = 2) centred on plan (x, y), turned by plan yaw
+-- `yaw` from facing north: 2 x CLUB_CHAIR_HALF deep and n times that wide; a Lacquer base; TealVelvet
+-- arms as wide as the lounge sofas' (SOFA_ARM_W, up to SOFA_ARM_H; a chair's seat between them is
+-- 2 x CLUB_CHAIR_HALF less both arms), a back as thick as theirs (SOFA_BACK_T) up to CLUB_BACK_H,
+-- and a deep cushion CUSHION_T thick with its top at SEAT_Z: n Seats CLUB_SEAT_D deep against the
+-- back, a plain cushion in front. Built about the origin and placed (Fitout.place).
+local function clubSeat(parent, name, x, y, yaw, n)
+	local m = Instance.new("Model")
+	m.Name = name
+	local h = Plan.CLUB_CHAIR_HALF
+	Fitout.seatBlock(m, { -n * h, -h, n * h, h }, "S", zL, zL + Plan.SEAT_Z, zL + D.CLUB_BACK_H, {
+		frame = F.UmbraFrame, back = F.UmbraSeat, seat = F.UmbraSeat, seatT = D.CUSHION_T, seats = n,
+		backT = D.SOFA_BACK_T, seatD = D.CLUB_SEAT_D, arms = { w = D.SOFA_ARM_W, z = zL + D.SOFA_ARM_H },
+	})
+	Fitout.place(m, x, y, yaw)
+	m.Parent = parent
+	return m
+end
+
+-- A small round UMBRA table (CLUB_TABLE_HALF) centred on plan (x, y): BlackStone, its top at
+-- LOUNGE_TABLE_H, the height of the bar lounge's low tables, whose seats share SEAT_Z with UMBRA's club
+-- chairs; a gold rim.
+local function clubTable(m, x, y)
+	Fitout.roundTable(m, x, y, Plan.CLUB_TABLE_HALF, zL, zL + Plan.LOUNGE_TABLE_H, D.LOUNGE_TOP_T, P.BlackStone,
+		F.UmbraGold)
+end
+
+-- Glass bar (F13): the walnut counter with its brass line and foot rail, seven stools, the walnut
+-- back-bar with its glow strips.
+function Zones.Lower.Bar(f)
+	lowerBar(f, "Bar", lowerBars().Bar)
+end
+
+-- Communal grill (F19): the dark-stone counter at table height, built round its ember trench (no
+-- CSG); the trench with its grate, brass rim and downdraft slots, nothing overhead; a row of low
+-- walnut block stools along each long side, facing it.
+function Zones.Lower.Communal(f)
+	local C = communal()
+	local m, flush = Kit.chunk("CommunalCounter")
+	Fitout.block(m, "Counter", C.counter, zL, C.zTop, P.BlackStone,
+		{ kick = ALL_SIDES, holes = { Fitout.trenchHole(C.trench) } })
+	Fitout.emberTrench(m, C.trench, zL + D.KICK_H, C.zTop, P.BlackStone)
+	flush(f)
+	for _, row in C.rows do
+		m, flush = Kit.chunk("Stools_" .. row.side)
+		for i, s in row.stools do
+			Furniture.stool(m, "Stool_" .. i, s[1], s[2], FACING[OPPOSITE[row.side]], zL, zL + Plan.SEAT_Z, "block",
+				{ seat = F.LowerSeat })
+		end
+		flush(f)
+	end
+end
+
+-- Bar lounge: per group a square dark-stone low table and four walnut seat blocks facing it, each
+-- with its back on the side away from the table.
+function Zones.Lower.BarLounge(f)
+	for _, g in Plan.LOUNGE_GROUPS do
+		local m, flush = Kit.chunk("LoungeGroup_" .. g[1] .. "_" .. g[2])
+		Fitout.loungeTable(m, square(g[1], g[2], Plan.LOUNGE_LOW_HALF), zL, zL + Plan.LOUNGE_TABLE_H, P.BlackStone)
+		for _, s in loungeSeats(g) do
+			local seat = Instance.new("Model")
+			seat.Name = "SeatBlock_" .. s[3]
+			Fitout.seatBlock(seat, square(s[1], s[2], Plan.LOUNGE_SEAT_HALF), s[3], zL, zL + Plan.SEAT_Z,
+				zL + Plan.LOUNGE_SOFA_H, { frame = F.LowerSeat })
+			seat.Parent = m
+		end
+		flush(f)
+	end
+end
+
+-- Private rooms (F20): a 4-seat grill table in each room with walnut chairs, its hood hanging on a
+-- rod from the ceiling, with the seating response and without lights; the screens in every room
+-- front (Fitout.screenFront), up to DOOR_H under the shell's head panel.
+function Zones.Lower.Rooms(f)
+	for _, set in { { Tables.northRooms(), false }, { Tables.westRooms(), true } } do
+		for _, t in set[1] do
+			Furniture.grillTable(f, "GrillTable_" .. t[1] .. "_" .. t[2], t[1], t[2], zL, {
+				rot = set[2], seats = ROOM_SEATS, cover = "hood", zRaft = Plan.Z_LOWER_CEIL, seatResponse = true,
+				lights = false, chairFinish = F.LowerSeat,
+			})
+		end
+	end
+	local rw, ri, zDoor = Plan.ROOM_WALL, Plan.ROOM_OPEN_INSET, zL + Plan.DOOR_H
+	for i, r in Plan.NORTH_ROOMS do
+		local m, flush = Kit.chunk("NorthRoom" .. i .. "_Screens")
+		local g = Plan.NORTH_SCREEN_DOORS[i]
+		Fitout.screenFront(m, "x", r[1] + ri, r[2] - ri, g[1], g[2], Plan.NORTH_ROOM_Y + rw / 2, 1, r[1] + rw, r[2] - rw,
+			zL, zDoor)
+		flush(f)
+	end
+	for i, r in Plan.WEST_ROOMS do
+		local m, flush = Kit.chunk("WestRoom" .. i .. "_Screens")
+		local g = Plan.WEST_SCREEN_DOORS[i]
+		Fitout.screenFront(m, "y", r[1] + ri, r[2] - ri, g[1], g[2], Plan.WEST_ROOM_X - rw / 2, -1, r[1] + rw,
+			r[2] - rw, zL, zDoor)
+		flush(f)
+	end
+end
+
+-- HWA ceiling coves (F21), each Fitout.cove under the lower ceiling: along the bar-lounge wall's
+-- west face, between the two runs square to it, which keep the corners; along the south wall's
+-- north face east of the glass bar; along the north room fronts' south face; along the west room
+-- fronts' east face, one run per row of adjoining rooms.
+function Zones.Lower.HwaCoves(f)
+	local zC, wi, cd = Plan.Z_LOWER_CEIL, Plan.LOWER_WALL[2], D.COVE_D
+	local m, flush = Kit.chunk("Coves")
+	Fitout.cove(m, "y", wi + cd, Plan.NORTH_ROOM_Y - cd, Plan.INT_X, -1, zC, F.HwaCove)
+	Fitout.cove(m, "x", Plan.BAR_GLASS[3], Plan.INT_X, wi, 1, zC, F.HwaCove)
+	Fitout.cove(m, "x", wi, Plan.INT_X, Plan.NORTH_ROOM_Y, -1, zC, F.HwaCove)
+	local runs = {}
+	for _, r in Plan.WEST_ROOMS do
+		local last = runs[#runs]
+		if last and last[2] == r[1] then
+			last[2] = r[2]
+		else
+			table.insert(runs, { r[1], r[2] })
+		end
+	end
+	for _, run in runs do
+		Fitout.cove(m, "y", run[1], run[2], Plan.WEST_ROOM_X, 1, zC, F.HwaCove)
+	end
+	flush(f)
+end
+
+-- ECLIPSE (F14-F16): the white LED strips flush under the ceiling with their motion script; the
+-- DJ's black plinth, console (white strip on its pit face) and speakers; the two black VIP booths on
+-- the ledge; a white strip on top of each VIP rail; the black service bar (Fitout.block, white strip
+-- on its front) with its stools and back-bar; the coat-check counter and the security podium.
+function Zones.Lower.Eclipse(f)
+	local zC = Plan.Z_LOWER_CEIL
+	local w = D.GLOW_W / 2
+	local m, flush = Kit.chunk("Strips")
+	local sy = Plan.ECLIPSE_STRIP_Y
+	for _, x in Plan.ECLIPSE_STRIP_X do
+		local r = inMullions({ x - w, sy[1], x + w, sy[2] })
+		Kit.box(m, "Strip", r[1], r[2], zC - D.DIFFUSER_T, r[3], r[4], zC, P.LedWhite, { decor = true })
+	end
+	local motion = script.StripMotion:Clone()
+	motion.Enabled = true
+	motion.Parent = m
+	flush(f)
+	m, flush = Kit.chunk("DjPlatform")
+	local zP, console, zConsole = clubConsole()
+	local p = inMullions(Plan.DJ_PLATFORM)
+	Kit.box(m, "Plinth", p[1], p[2], zL, p[3], p[4], zP, F.ClubFurniture)
+	Fitout.block(m, "Console", console, zP, zConsole, F.ClubFurniture, { kick = ALL_SIDES, led = "W" })
+	for _, q in Plan.DJ_CLUB_SPEAKERS do
+		local s = inMullions(q)
+		Kit.box(m, "Speaker", s[1], s[2], zP, s[3], s[4], zP + Plan.SPEAKER_H, F.ClubFurniture)
+	end
+	flush(f)
+	local zVip, zRail = vipLevels()
+	for _, x0 in Plan.VIP_BOOTH_X do
+		m, flush = Kit.chunk("VipBooth_" .. x0)
+		Fitout.booth(m, booth(x0, Plan.VIP_BOOTH_Y), "S", zVip, CLUB_BOOTH)
+		flush(f)
+	end
+	m, flush = Kit.chunk("VipRailStrips")
+	for _, r in Plan.VIP_RAILS do
+		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+		local z1 = zRail + D.DIFFUSER_T
+		if r[3] - r[1] < r[4] - r[2] then
+			Kit.box(m, "RailStrip", cx - w, r[2], zRail, cx + w, r[4], z1, P.LedWhite, { decor = true })
+		else
+			Kit.box(m, "RailStrip", r[1], cy - w, zRail, r[3], cy + w, z1, P.LedWhite, { decor = true })
+		end
+	end
+	flush(f)
+	lowerBar(f, "ServiceBar", lowerBars().Service)
+	for _, c in { { "CoatCheck", Plan.COAT_CHECK }, { "SecurityPodium", Plan.SECURITY_PODIUM } } do
+		m, flush = Kit.chunk(c[1])
+		Fitout.block(m, c[1], rect(c[2]), zL, zL + Plan.COUNTER_Z, F.ClubFurniture, { kick = ALL_SIDES })
+		flush(f)
+	end
+end
+
+-- UMBRA (F17, U1-U9): dense, teal and gold. The lacquered bulkhead round the room with its gold
+-- reveal, the coffer beams (Plan.UMBRA_COFFERS, centre lines, UMBRA_COFFER_W wide) and the chandeliers
+-- (Plan.UMBRA_CHANDELIERS); the clusters (Plan.UMBRA_CLUSTERS): a small round table and its turned
+-- club chairs and sofa, an inlaid rug turned with the cluster under each one with a chandelier; the
+-- banquette runs with their small tables and club chairs, a low lacquered back with a gold top line
+-- on the tinted glass, an upholstered back with a backlit panel over each table's bay on a wall;
+-- the booths on the glass, with low lacquered backs, gold top lines and round tables; the bar, gold
+-- edge and foot rail, teal stools, the lacquered back-bar with walnut shelves; the potted trees
+-- (Plan.UMBRA_PLANTS) in the glazed south corners; pilasters and sconces on the walls; the two bookcase doors, each its own Model
+-- built parked open with the DoorSwing script.
+function Zones.Lower.Umbra(f)
+	local zC = Plan.Z_LOWER_CEIL
+	local iw = Plan.INT_X + Plan.INT_WALL
+	local room = { iw, MULLION_IN, PLATE - MULLION_IN, Plan.PARTITION_Y }
+	local zSoffit = zC - D.UMBRA_SOFFIT_DROP
+	-- ceiling: bulkhead, coffer beams, chandeliers
+	local m, flush = Kit.chunk("Ceiling")
+	Fitout.soffit(m, room, D.UMBRA_SOFFIT_W, zSoffit, zC, F.UmbraFrame, F.UmbraGold)
+	local w = Plan.UMBRA_COFFER_W / 2
+	for _, c in Plan.UMBRA_COFFERS do
+		if c[2] == c[4] then
+			Kit.box(m, "Coffer", c[1], c[2] - w, zC - D.COFFER_D, c[3], c[2] + w, zC, F.UmbraFrame)
+		else
+			Kit.box(m, "Coffer", c[1] - w, c[2], zC - D.COFFER_D, c[1] + w, c[4], zC, F.UmbraFrame)
+		end
+	end
+	flush(f)
+	for i, c in Plan.UMBRA_CHANDELIERS do
+		m, flush = Kit.chunk("Chandelier_" .. i)
+		Fitout.chandelier(m, c[1], c[2], zL + D.CHANDELIER_Z, zC, F.UmbraGold, P.Crystal, P.Glow)
+		flush(f)
+	end
+	-- clusters, each with its rug when it has a chandelier: the rug square reaches RUG_MARGIN past the
+	-- farthest seat's outer edge (dist + CLUB_CHAIR_HALF)
+	local rugFinish = { field = F.UmbraSeat, band = F.Upholstery, line = F.UmbraGold }
+	for k, c in Plan.UMBRA_CLUSTERS do
+		m, flush = Kit.chunk("Cluster_" .. k)
+		clubTable(m, c[1], c[2])
+		for j, s in clusterSeats(c) do
+			clubSeat(m, "ClubSeat_" .. j, s.x, s.y, s.yaw, s.n)
+		end
+		if underChandelier(c[1], c[2]) then
+			local reach = 0
+			for _, s in c[4] do
+				reach = math.max(reach, s[2] + Plan.CLUB_CHAIR_HALF)
+			end
+			local rug = Instance.new("Model")
+			rug.Name = "Rug"
+			Fitout.rug(rug, reach + D.RUG_MARGIN, zL, rugFinish)
+			Fitout.place(rug, c[1], c[2], c[3])
+			rug.Parent = m
+		end
+		flush(f)
+	end
+	-- banquette runs: two cushion Seats per table at SEAT_PITCH about it
+	local zSeat, zBack = zL + Plan.SEAT_Z, zL + D.BOOTH_BACK_H
+	for i, b in banquettes() do
+		m, flush = Kit.chunk("Banquette_" .. i)
+		local spans = {}
+		for _, t in b.tables do
+			for _, s in { -1, 1 } do
+				table.insert(spans, Fitout.banquetteSeat(m, "BenchSeat", b.r, b.back, t.a + s * Plan.SEAT_PITCH / 2, zSeat,
+					FACING[b.facing], nil, F.UmbraSeat))
+			end
+		end
+		local finishes = b.glass and { rail = F.UmbraFrame, body = F.UmbraFrame, cushion = F.UmbraSeat, cap = F.UmbraGold }
+			or { rail = F.UmbraSeat, body = F.UmbraFrame, cushion = F.UmbraSeat }
+		Fitout.banquette(m, b.r, b.back, zL, zSeat, zBack, spans, finishes)
+		for j, t in b.tables do
+			clubTable(m, t.tableAt[1], t.tableAt[2])
+			clubSeat(m, "ClubSeat_" .. j, t.chairAt[1], t.chairAt[2], FACING[b.back], 1)
+		end
+		if not b.glass then
+			-- a backlit panel over each table's bay on the wall behind
+			local alongX = b.back == "N" or b.back == "S"
+			local face = ({ S = b.r[2], N = b.r[4], W = b.r[1], E = b.r[3] })[b.back]
+			local out = (b.back == "N" or b.back == "E") and -1 or 1
+			local z0 = zBack + D.BACKLIT_GAP
+			for _, t in b.tables do
+				Fitout.backlitPanel(m, alongX and "x" or "y", t.a - Plan.SEAT_PITCH + D.BACKLIT_GAP,
+					t.a + Plan.SEAT_PITCH - D.BACKLIT_GAP, face, out, z0, z0 + D.BACKLIT_H, F.UmbraGold, F.Screen, P.Glow)
+			end
+		end
+		flush(f)
+	end
+	for _, x0 in Plan.UMBRA_BOOTH_X do
+		m, flush = Kit.chunk("Booth_" .. x0)
+		Fitout.booth(m, inMullions(booth(x0, Plan.UMBRA_BOOTH_Y)), "S", zL, UMBRA_BOOTH)
+		flush(f)
+	end
+	lowerBar(f, "UmbraBar", lowerBars().Umbra)
+	-- potted trees: a lacquered pot UMBRA_POT square at each plant, inside the mullions where it
+	-- stands on the glass, and a slim angular tree from the pot's middle
+	local hp = Plan.UMBRA_POT / 2
+	for i, c in Plan.UMBRA_PLANTS do
+		m, flush = Kit.chunk("PottedTree_" .. i)
+		local pot = inMullions({ c[1] - hp, c[2] - hp, c[1] + hp, c[2] + hp })
+		local zPot = zL + D.UMBRA_POT_H
+		Kit.box(m, "Pot", pot[1], pot[2], zL, pot[3], pot[4], zPot, F.UmbraFrame)
+		Fitout.tree(m, (pot[1] + pot[3]) / 2, (pot[2] + pot[4]) / 2, zPot, {
+			height = D.UMBRA_TREE_H, trunk = D.PLANTER_TREE_TRUNK, stems = D.PLANTER_TREE_STEMS,
+			levels = D.PLANTER_TREE_LEVELS, lean = D.UMBRA_TREE_LEAN, kink = D.UMBRA_TREE_KINK,
+			branch = D.UMBRA_TREE_BRANCH, branchLen = D.UMBRA_TREE_BRANCH_LEN, taper = D.PLANTER_TREE_TAPER,
+			seed = D.UMBRA_TREE_SEED + i, finish = P.Bark, collideBelow = zL + Plan.AVATAR_H,
+			foliage = { finish = P.Foliage, size = D.UMBRA_FOLIAGE },
+		})
+		flush(f)
+	end
+	-- the walls: pilasters about PILASTER_STEP apart up to the bulkhead, a sconce in the middle of each
+	-- bay, none where something covers the face
+	m, flush = Kit.chunk("WallDetail")
+	for _, face in umbraWalls() do
+		local len = face.a1 - face.a0
+		local n = math.max(1, math.round(len / D.PILASTER_STEP))
+		local bay = len / n
+		local function clear(a, half)
+			for _, c in face.covers do
+				if a + half > c[1] and a - half < c[2] then
+					return false
+				end
+			end
+			return true
+		end
+		for i = 1, n do
+			local a = face.a0 + (i - 1) * bay
+			if face.pilasters and i > 1 and clear(a, D.PILASTER_W / 2) then
+				Fitout.pilaster(m, face.axis, a, face.c, face.out, zL, zSoffit, F.UmbraFrame, F.UmbraGold)
+			end
+			local s = a + bay / 2
+			if clear(s, D.SCONCE_W / 2) then
+				Fitout.sconce(m, face.axis, s, face.c, face.out, zL + D.SCONCE_Z, F.UmbraGold, P.Glow)
+			end
+		end
+	end
+	flush(f)
+	for _, b in bookcases() do
+		local leaf, flushLeaf = Kit.chunk(b.name)
+		local back = Fitout.bookcase(leaf, b.r, b.face, zL, zL + Plan.DOOR_H, F.Bookcase, F.BookcaseInside)
+		Walls.park(leaf, b.hinge[1], b.hinge[2], DOOR_SWING)
+		Walls.swing(leaf, b.hinge[1], b.hinge[2], zL, b.width, DOOR_SWING,
+			{ (b.r[1] + b.r[3]) / 2, (b.r[2] + b.r[4]) / 2 }, back)
+		flushLeaf(f)
+	end
+end
+
 -- Fit-out zones in build order, each {system, zone}: built into the system's folder.
 Build.ZONES = {
 	{ "Main", "Hall" }, { "Main", "Lounge" }, { "Main", "Dining" }, { "EastWing", "Dining" }, { "Main", "Kitchen" },
 	{ "Portal", "Terrace" }, { "Portal", "Lawn" }, { "Portal", "Garden" },
+	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "HwaCoves" },
+	{ "Lower", "Eclipse" }, { "Lower", "Umbra" },
 }
 
 function Build.zone(root, system, name)
@@ -915,14 +1572,15 @@ end
 
 -- ---------------------------------------------------------------- props
 local Props = Build.Props
-local PropZones = { Main = {}, EastWing = {}, Portal = {} } -- PropZones[system][zone](folder)
+local PropZones = { Main = {}, EastWing = {}, Portal = {}, Lower = {} } -- PropZones[system][zone](folder)
 
 -- A table setting (Props.tableSetting) on each grill table centred on {tx, ty} in `tables`,
--- long axis north-south when `rot`, one chunk each.
-local function settings(f, tables, rot)
+-- long axis north-south when `rot`, on the floor zFloor (default the main floor), seating `seats`
+-- (Furniture.tableGeometry's default when nil), one chunk each.
+local function settings(f, tables, rot, zFloor, seats)
 	for _, t in tables do
 		local m, flush = Kit.chunk("TableSetting_" .. t[1] .. "_" .. t[2])
-		Props.tableSetting(m, Furniture.tableGeometry(t[1], t[2], Plan.Z_MAIN, { rot = rot }))
+		Props.tableSetting(m, Furniture.tableGeometry(t[1], t[2], zFloor or Plan.Z_MAIN, { rot = rot, seats = seats }))
 		flush(f)
 	end
 end
@@ -1064,10 +1722,179 @@ function PropZones.Main.Kitchen(f)
 	end
 end
 
+-- ---------------------------------------------------------------- lower-floor props
+-- Bottles along every level of bar b's back-bar (Fitout.backBarLayout), its two kinds in turn.
+local function backBarBottles(f, name, b)
+	local L = Fitout.backBarLayout(b.back, b.wall, zL + Plan.COUNTER_Z, zL + Plan.DOOR_H)
+	for i, level in L.levels do
+		local m, flush = Kit.chunk(name .. "Bottles_" .. i)
+		for j, c in Props.row(level.rect, D.BACK_BAR_BOTTLES) do
+			Props.bottle(m, c[1], c[2], level.z, Props.alternate(j) < 0 and b.bottles[1] or b.bottles[2])
+		end
+		flush(f)
+	end
+end
+
+-- Two tumblers on the square table of half-side h centred on (x, y) at z, along plan x, half way
+-- from its centre to each edge.
+local function glassPair(m, x, y, z, h)
+	for _, s in { -1, 1 } do
+		Props.tumbler(m, x + s * h / 2, y, z)
+	end
+end
+
+-- Glass bar: opaque bottles on the back-bar; shakers and ice tongs in turn along the counter.
+-- Nothing transparent: the bar is glass on three sides.
+function PropZones.Lower.Bar(f)
+	local b = lowerBars().Bar
+	backBarBottles(f, "BackBar", b)
+	local m, flush = Kit.chunk("BarTools")
+	local z = zL + Plan.COUNTER_Z
+	local cells, yaw = Props.row(b.counter, 2 * D.BAR_TOOL_SETS)
+	for i, c in cells do
+		if Props.alternate(i) < 0 then
+			Props.shaker(m, c[1], c[2], z)
+		else
+			Props.tongs(m, c[1], c[2], z, yaw)
+		end
+	end
+	flush(f)
+end
+
+-- Communal counter: at each stool a plate PLATE_EDGE in from the counter's edge and chopsticks across
+-- the counter beside it on the diner's right; a banchan between every second stool and the next,
+-- kimchi and greens in turn; beef and pork slices in turn along the trench's grate, either side of
+-- its centreline.
+function PropZones.Lower.Communal(f)
+	local C = communal()
+	local c, z = C.counter, C.zTop
+	local beside = D.PLATE_R + D.CHOPSTICK_GAP + D.CHOPSTICK_W / 2
+	local inset = D.PLATE_EDGE + D.PLATE_R
+	for _, row in C.rows do
+		local m, flush = Kit.chunk("Settings_" .. row.side)
+		-- a diner on the south row faces north, their right hand east; the other way round on the north
+		local right = row.side == "S" and 1 or -1
+		local py = row.side == "S" and c[2] + inset or c[4] - inset
+		local k = 0
+		for i, s in row.stools do
+			Props.plate(m, s[1], py, z)
+			Props.chopsticks(m, s[1] + right * beside, py, z, 90)
+			local nextStool = row.stools[i + 1]
+			if Props.alternate(i) < 0 and nextStool then
+				k += 1
+				Props.banchan(m, (s[1] + nextStool[1]) / 2, py, z, Props.alternate(k) < 0 and P.Kimchi or P.Greens)
+			end
+		end
+		flush(f)
+	end
+	local m, flush = Kit.chunk("TrenchSlices")
+	local t = C.trench
+	local mid, q = (t[2] + t[4]) / 2, (t[4] - t[2]) / 2 / 2 -- half way from the centreline to the rim
+	for i, x in Props.spread(t[1], t[3], D.TRENCH_SLICES) do
+		local s = Props.alternate(i)
+		Props.slice(m, x, mid + s * q, z - D.GRATE_DROP, s * D.CUT_YAW, s < 0 and P.Beef or P.Pork)
+	end
+	flush(f)
+end
+
+-- Bar lounge: a soju bottle in the middle of each table and a tumbler toward each seat, half way
+-- to the table's edge.
+function PropZones.Lower.BarLounge(f)
+	local z = zL + Plan.LOUNGE_TABLE_H
+	local h = Plan.LOUNGE_LOW_HALF / 2
+	for _, g in Plan.LOUNGE_GROUPS do
+		local m, flush = Kit.chunk("Drinks_" .. g[1] .. "_" .. g[2])
+		Props.bottle(m, g[1], g[2], z, P.SojuGlass)
+		for _, s in loungeSeats(g) do
+			Props.tumbler(m, g[1] + math.sign(s[1] - g[1]) * h, g[2] + math.sign(s[2] - g[2]) * h, z)
+		end
+		flush(f)
+	end
+end
+
+-- Private rooms: a 4-seat table setting on every table.
+function PropZones.Lower.Rooms(f)
+	settings(f, Tables.northRooms(), false, zL, ROOM_SEATS)
+	settings(f, Tables.westRooms(), true, zL, ROOM_SEATS)
+end
+
+-- ECLIPSE: the DJ's decks and mixer along the console (north-south); bottles on the service
+-- back-bar; a beer bottle and a tumbler pair on each VIP booth's table. White-safe props only.
+function PropZones.Lower.Eclipse(f)
+	local _, c, zc = clubConsole()
+	local m, flush = Kit.chunk("DjGear")
+	Props.djGear(m, (c[1] + c[3]) / 2, (c[2] + c[4]) / 2, zc, 90)
+	flush(f)
+	backBarBottles(f, "ServiceBackBar", lowerBars().Service)
+	local zt = vipLevels() + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T
+	for _, x0 in Plan.VIP_BOOTH_X do
+		m, flush = Kit.chunk("VipDrinks_" .. x0)
+		local t = Fitout.boothTable(booth(x0, Plan.VIP_BOOTH_Y), "S")
+		Props.bottle(m, t[1], t[2], zt, P.BrownGlass)
+		glassPair(m, t[1], t[2], zt, Plan.BOOTH_TABLE_HALF)
+		flush(f)
+	end
+end
+
+-- UMBRA: bottles on the back-bar; a tumbler on the bar in front of each stool, a quarter of the
+-- counter's depth in from its front; a small gold lamp and a tumbler pair on every table
+-- (umbraTables); books on every level of both bookcases, BOOKS from alternate ends, tones from
+-- Kit.Finish.Books in turn, heights stepping down BOOK_DROP over BOOK_SIZES. The books are built
+-- closed in the leaf's frame and parked with it; an ObjectValue "Carry" in the leaf points the
+-- DoorSwing script at them.
+function PropZones.Lower.Umbra(f)
+	local b = lowerBars().Umbra
+	backBarBottles(f, "BackBar", b)
+	local m, flush = Kit.chunk("BarTumblers")
+	local r = b.counter
+	local y = r[2] + (r[4] - r[2]) / 2 / 2
+	for _, s in barStools(b) do
+		Props.tumbler(m, s[1], y, zL + Plan.COUNTER_Z)
+	end
+	flush(f)
+	for i, t in umbraTables() do
+		m, flush = Kit.chunk("TableTop_" .. i)
+		Fitout.lamp(m, t[1], t[2], t[3], F.UmbraGold)
+		glassPair(m, t[1], t[2], t[3], t[4])
+		flush(f)
+	end
+	for _, bc in bookcases() do
+		local L = Fitout.bookcaseLayout(bc.r, bc.face, zL, zL + Plan.DOOR_H)
+		local books, flushBooks = Kit.chunk(bc.name .. "_Books")
+		local bw = L.between
+		local alongX = bc.face == "S" or bc.face == "N"
+		local a0, a1 = alongX and bw[1] or bw[2], alongX and bw[3] or bw[4]
+		local across = alongX and (bw[2] + bw[4]) / 2 or (bw[1] + bw[3]) / 2
+		local yaw = alongX and 0 or 90
+		local k = 0
+		for li, z in L.levels do
+			for j = 1, D.BOOKS do
+				local o = (j - 1) * D.BOOK_W + D.BOOK_W / 2
+				local a = Props.alternate(li) < 0 and a0 + o or a1 - o
+				local h = D.BOOK_H - ((j - 1) % D.BOOK_SIZES) * D.BOOK_DROP
+				k += 1
+				local finish = F.Books[(k - 1) % #F.Books + 1]
+				Props.book(books, alongX and a or across, alongX and across or a, z, h, yaw, finish)
+			end
+		end
+		Walls.park(books, bc.hinge[1], bc.hinge[2], DOOR_SWING)
+		local leaf = f.Parent:FindFirstChild(bc.name)
+		if leaf then
+			local carry = Instance.new("ObjectValue")
+			carry.Name = "Carry"
+			carry.Value = books
+			carry.Parent = leaf
+		end
+		flushBooks(f)
+	end
+end
+
 -- Props folders in build order, each {system, zone}: built into a Props folder inside the
 -- zone's folder.
 Build.PROPS = {
 	{ "Main", "Dining" }, { "EastWing", "Dining" }, { "Main", "Kitchen" }, { "Main", "Hall" }, { "Portal", "Terrace" },
+	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "Eclipse" },
+	{ "Lower", "Umbra" },
 }
 
 function Build.props(root, system, name)

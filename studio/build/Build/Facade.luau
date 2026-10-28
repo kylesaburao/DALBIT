@@ -31,6 +31,7 @@ end
 -- finZ0..finZ1. Mullions and fins stand every FIN_STEP from line.origin. Options:
 --   noFins      glass and mullions only (the fins come from the other floor's bays)
 --   cornerA0/1  the mullion at a0 / a1 belongs to the meeting facade: leave it out, keep the fin
+--   tints       list of {a0, a1, finish}: the glass over each span in that finish; elsewhere Glass
 -- Returns the glass model and the fins model (nil with noFins).
 function Facade.facadeBays(folder, glassName, finsName, line, z0, z1, finZ0, finZ1, opts)
 	opts = opts or {}
@@ -38,7 +39,27 @@ function Facade.facadeBays(folder, glassName, finsName, line, z0, z1, finZ0, fin
 	local fins, flushFins = Kit.chunk(finsName or "Fins")
 	local depth = D.MULLION_D
 	local g, h = D.GLASS_T / 2, depth / 2
-	onLine(glass, line, "Glass", line.a0, line.a1, -g, g, z0, z1, P.Glass)
+	local spans = {}
+	for _, t in opts.tints or {} do
+		local t0, t1 = math.max(t[1], line.a0), math.min(t[2], line.a1)
+		if t1 > t0 then
+			table.insert(spans, { t0, t1, t[3] })
+		end
+	end
+	table.sort(spans, function(p, q)
+		return p[1] < q[1]
+	end)
+	local pos = line.a0
+	for _, sp in spans do
+		if sp[1] > pos then
+			onLine(glass, line, "Glass", pos, sp[1], -g, g, z0, z1, P.Glass)
+		end
+		onLine(glass, line, "Glass", sp[1], sp[2], -g, g, z0, z1, sp[3])
+		pos = sp[2]
+	end
+	if pos < line.a1 then
+		onLine(glass, line, "Glass", pos, line.a1, -g, g, z0, z1, P.Glass)
+	end
 	onLine(glass, line, "Sill", line.a0, line.a1, -h, h, z0, z0 + D.MULLION, P.Fin)
 	onLine(glass, line, "Head", line.a0, line.a1, -h, h, z1 - D.MULLION, z1, P.Fin)
 	local dir = math.rad(normalAngle(line) + Plan.FIN_ANGLE)

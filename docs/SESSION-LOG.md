@@ -791,3 +791,180 @@ which is temporary. Git history starts from the documented end state.
   push to the place, the `building.txt` re-baseline, the commit (after the
   user saves the place), and deleting `ServerStorage.Building_PreFitout` only
   with the user's yes.
+
+## 18. Lower-floor fit-out (phase 4, builder session "BA2", 2026-10-28)
+
+- Brief: `docs/prompts/05-lower-fit-out.md`, sent by the director. Design
+  questions went to the director (k-bbq-roblox-b3) as numbered lists; the
+  director asked the user and relayed the answers verbatim, flagging those
+  against the recommendation, and reviewed BA2's reports. Place changes were
+  confirmed with the user in this session. BA2 (the main session) made the
+  decisions, the plan changes in `render_plan.py`, the questions to the
+  director and the confirmations with the user. Subagents did the rest, each
+  report reviewed by BA2 as a claim to check: the writer (the Kit and Build
+  code and its unparented tests), Sonnet push-and-build agents, gates agents
+  (clearances, pathfinding, walk tests, captures), a tint-test agent (Play
+  only) and survey agents. One writer at a time held the place,
+  `render_plan.py`, the README and the Build modules. BA1 ran phase 5a
+  (context) in parallel in its own lane (`DalbitContext`), coordinated with
+  BA2 by window messages.
+- **Preconditions** (a survey agent): HEAD ad5da98, clean tree; the README
+  and all DalbitBuild modules matched their mirrors (16 / 16 checksums);
+  `Workspace.Dalbit.Building` 5552 / 164796100; ServerStorage held only
+  DalbitBuild. BA2 removed the two README mentions of
+  `ServerStorage.Building_PreFitout` (the brief's correction).
+- **Propose.** The lower-plan literals phase 4 touches were first promoted
+  to named constants with the SVG byte-identical (no-op). BA2 sent the §4
+  proposals as one numbered list (`docs/fitout-lower-captures/plan/s4-proposals.md`,
+  crops 00–04 beside it). The user answered ahead of the list on the ECLIPSE
+  strips (strips plus a loop motion script now, rec) and the bookcases (a
+  working prompt swing now, rec); the rest are DECISIONS "Lower-floor
+  fit-out" 1–10 and 7c-2: all as recommended except 8b, the ECLIPSE-side
+  bookcase in walnut (against rec: black shelving). The director verified
+  the draft plan: 900 / 0, 102 / 102, 46 / 46.
+- **v1 built** (the writer wrote the constructors and tested each zone
+  unparented; a Sonnet agent pushed the modules and built
+  `Workspace.Dalbit.Building_Kit` systems → zones → props, a snapshot after
+  each step against the unparented reference). The old Building went to
+  `ServerStorage.Building_PreLower` (5552 / 164796100) before any gate; v1
+  6948 / 817924739.
+- **Round-1 gates** (a gates agent; brief in the scratchpad, results to
+  BA2): clearances at their plan values (the predicted offsets aside);
+  pathfinding 148 targets, 7 failed: the 6 phase 3 navmesh limits and a new
+  one, "north private rooms (front)" (74, 198), the north lane 12.4 as built
+  with the stools; the walk test reached every leg; captures 01–13 and 05b.
+- **Fixes after round 1.** G4-1: the user chose the communal counter 6 deep
+  (rec): `COMMUNAL` y 181–187 (`181 + TABLE_DEPTH`), both lanes 13.4. One
+  prompt per swing door with `RequiresLineOfSight` off: the follow camera
+  behind the vestibule wall hid the flush door's prompt (BA2's call, accepted
+  by the director as made while building).
+- **The user's changes, relayed by the director, in order** (DECISIONS
+  U1–U17):
+  1. "Umbra interior is way too sparse. Follow actual dense speakeasy
+     design" (reference `reference-images/umbra-dense-speakeasy.jpg`): round
+     tables (U1), a coffered ceiling with chandeliers (U2), patterned rugs
+     (U3), as dense as the reference (U5), all rec.
+  2. Teal + gold, the full reference palette (U4, against rec; supersedes
+     F18). The palette (U6): TealVelvet, Lacquer, Crystal (rec) and an
+     UMBRA-only Gold (against rec: reuse Brass); the budget ≤ 2,150 (U7,
+     rec); Lacquer bookcase inside faces (U8, rec). BA2's v2 layout (U9) was
+     checked by the director (945 / 0, 102 / 102, 55 / 55).
+  3. "Still too sparse": UMBRA aisles 3 (U10, against the director's rec of
+     4), filled with two-tops, banquettes and the band in front of the bar
+     (U11, rec). v3 verified by the director (1026 / 0, 102 / 102, 65 / 65).
+  4. The facade: "open up the facade wall in eclipse ... use a deep dark
+     black tint" (U12). The tint-test agent compared three tints in Play
+     (`docs/fitout-lower-captures/tint/`); the user took T2, EclipseGlass
+     (Glass 12,12,14, Reflectance 0.25, Transparency 0.5), against BA2's
+     rec of T3 (0.65); daylight through it does not lighten the club. Then
+     UMBRA's east facade tinted too (U13, against rec), the budget ≤ 2,400
+     (U14, rec), and UMBRA's south facade tinted too (U15, against rec).
+  5. "The speakeasy layout should not be a hard grid. Add some natural
+     organic variation in seating and layout": BA2's 14 authored clusters,
+     turned and staggered (U16).
+  6. "Still too far apart. Make each of the lounge chairs larger": 4 × 4
+     lounge chairs (`CLUB_CHAIR_HALF` 2), nine clusters re-authored about 3
+     apart, about 72 seats (U17). Final checks 1242 / 0, 102 / 102, 77 / 77.
+- **v2 built** (the writer, then a Sonnet push-and-build agent; the user
+  approved). The modules were pushed by line patch (TOOLING); v1 went to
+  `ServerStorage.Building_Phase4v1`. v2 = 7613 / 600961001: 7,603 parts,
+  10 lights; phase 4 is 2,061 parts (target ≤ 2,400), UMBRA 830 zone parts
+  plus 209 props.
+- **Round-2 gates** (a gates agent, brief `gates-brief-v2.md`):
+  - Clearances: every line at its plan value except the predicted offsets
+    (glass-bar ends 7.45 / 8, door line 12.35 / 12.9, VIP arm 0.45 / 0,
+    service stools 14.05 / 13.9), phase 2–3's known lines, and two lines
+    wider than plan by design, because the plan registers turned seats by
+    their bounding boxes: the UMBRA aisle 3.38 / 3.08 and cluster to stools
+    10.79 / 9.32. The spine probe was fixed to run off the doorway: 12.40.
+    New lines: communal lanes 13.40 / 13.40, chandelier bottom 11.00,
+    bulkhead underside 14.00; by ray, the DJ plinth to the east glass 0.15
+    and the booth backs to the south glass 0.15.
+  - Scripts: StripMotion cycles pulse, chase and strobe, about 8 s each.
+    DoorSwing: the three doors close at start, each with one prompt; each
+    opens from both sides and closes about 4 s after you leave; the
+    vestibule prompt shows under the default camera.
+  - Pathfinding (doors held open with `HoldOpen`): 179 targets, 7 failed:
+    the 6 phase 3 navmesh limits and the north-rooms lane (74, 198) at width
+    12, NoPath at radius 6 and 5.5, passing at 5; it is 13.40 built (stool
+    seat 190.60 to the room front 204.00) and the avatar walks it. Every
+    UMBRA seat target is reached at width 3 (radius 1.5). Controls: both
+    bookcases closed, 0 of 40 UMBRA targets; lifts and fire stair NoPath;
+    lobbies at radius 7 NoPath; the UMBRA doors NoPath at 6, pass at 3; G1
+    NoPath at 6.
+  - Seated pose in the 4 × 4 chairs: the avatar faces the table and sits
+    deep (hips 1.04 in front of the back, torso 0.39 from it); hips and
+    thighs at ±0.76, clear of the arms' inner faces at ±1.20; the hands and
+    forearms sink slightly into the 0.8 arms.
+  - Walk test: 19 legs, each within 0.85 of its goal: both bookcases
+    through their prompts, five cluster seats, a banquette chair, a booth,
+    the bar and behind it, the DJ front, the flush door from the vestibule,
+    the communal north side and north room 2's front.
+  - Seen in the captures: columns C1 and C3 read pale in the fog, unlit; a
+    swinging leaf sweeps the floor beside its opening for about 1 s
+    (CanCollide off while it moves); the 0.1 joints of UMBRA's boards and the
+    lower HWA tiles show the pale deck (capture 21).
+- **Answers after round 2** (via the director): the north-rooms lane
+  accepted as a G1-class navmesh limit, NPCs at radius ≤ 5 (G4-2, rec); the
+  fat 0.8 arms kept (G4-3, against BA2's rec of 0.4); dark underlays under
+  the floor fields (G4-4, BA2's fix, approved).
+- **Captures** (gates agents, Play mode, avatar hidden except in 14; camera
+  plan (x, y, z) → look-at, world = (x, z, −y); the positions briefed, any
+  adjustment is in the gates agent's report) in
+  `docs/fitout-lower-captures/`:
+
+  | # | View | Camera (plan) → look-at |
+  |---|---|---|
+  | 01 | lower floor from the stair foot | (82, 100, 6) → (84, 184, 3) |
+  | 02 | glass bar and back-bar | (68, 52, 6) → (68, 6, 5) |
+  | 03 | communal trench grill | (58, 168, 8) → (92, 184.5, 2.6) |
+  | 04 | bar lounge | (100, 104, 7) → (119, 71, 1) |
+  | 05 | north room 2 from the corridor | (61, 194, 5) → (61, 216, 3) |
+  | 05b | inside north room 2 | (55, 225, 6) → (65, 205, 4) |
+  | 06 | ECLIPSE vestibule | (148, 165, 6) → (161, 177, 3) |
+  | 07 | pit and strips | (168, 210, 10) → (196, 150, −1) |
+  | 08 | DJ | (196, 170, 6) → (228, 170, 6) |
+  | 09 | VIP ledge and booths | (188, 132, 8) → (190, 90, 3) |
+  | 10 | service bar | (175, 209, 6) → (152, 209, 4) |
+  | 11 | UMBRA from the bookcase door (v1) | (147, 30, 6) → (195, 45, 3) |
+  | 12 | UMBRA bar and booths (v1) | (225, 50, 7) → (175, 20, 2) |
+  | 13 | HWA bookcase from the bar lounge | (130, 30, 6) → (144, 30, 5) |
+  | 14 | seated in a lounge chair | see the gates report |
+  | 15 | communal, 6 deep | (58, 168, 8) → (92, 184, 2.6) |
+  | 16 | ECLIPSE toward the tinted north and east glass | (190, 170, 6) → (237, 237, 8) |
+  | 17 | DJ against the glass | (200, 170, 6) → (236, 170, 7) |
+  | 18 | UMBRA from the HWA bookcase | (148, 32, 6) → (200, 45, 3) |
+  | 19 | UMBRA toward the east glass and banquette | (170, 50, 7) → (236, 45, 4) |
+  | 20 | UMBRA clusters, chandeliers, coffers from above | (160, 58, 12) → (195, 30, 2) |
+  | 21 | UMBRA booths on the south glass | (190, 40, 6) → (180, 3, 3) |
+  | 22 | UMBRA from the ECLIPSE bookcase | (153, 75, 6) → (190, 30, 3) |
+  | 23 | tinted facade from outside, east | (330, 120, 8) → (230, 120, 6) |
+  | 24 | tinted facade from outside, south | (190, −80, 8) → (190, 10, 6) |
+
+  01–13 and 05b are round 1 (v1); 14–24 round 2 (v2). The tint test's nine
+  views (baseline, T1, T2, T3 from inside and outside, and the pit at T2)
+  are in `docs/fitout-lower-captures/tint/`; the plan crops 00–12 in
+  `plan/`. The lower floor is unlit until phase 5, so light, glow and the
+  strips' brightness can't be judged yet.
+- **Shell lines changed against phase 3** (all traced): the 8 hidden-door
+  pieces removed (the bookcase leaves replace them); the pit's 4 step pieces
+  and floor Black → PolishedBlack; UMBRA's walls Charcoal → Lacquer, the
+  bar-lounge wall's and partition's ends run on to the mullions;
+  `FlushDoorLeaf` parked on the HWA face (x 143.6–144, y 174–182, 7c-2);
+  `PerimeterNorth_Eclipse`, `PerimeterEast_Eclipse`, `PerimeterSouth_Umbra`
+  and `PerimeterEast_Umbra` removed; `EclipseFloor` and `UmbraFloor` run on
+  to the glass; 5 lower panes EclipseGlass (`LowerNorthPortal`,
+  `LowerNorthWing`, `LowerSouthPortal`, `LowerSouthWing`, `LowerEast`).
+- **Kit** (approved by the user): Palette Oxblood (unused), LedWhite,
+  PolishedBlack, TealVelvet, Lacquer, Crystal, Gold, EclipseGlass; Finish
+  UmbraWall → Lacquer plus the lower floor's entries (README §7); Kit.Detail
+  entries for the phase, each with its reason.
+- **The user stopped the follow-up rebuild** ("finish core, postpone
+  nits"): the underlay fix is deferred as a patch,
+  `docs/patches/lower-floor-underlay.md`, and its code is out of the
+  mirrors. The live Building stays v2, 7613 / 600961001.
+- **Open at the end of this record:** the director's review; then the
+  README push to the place, the `building.txt` re-baseline, the commit
+  (after the user saves the place), and deleting
+  `ServerStorage.Building_PreLower` and `Building_Phase4v1` only with the
+  user's yes. The deferred nits are in README §19.

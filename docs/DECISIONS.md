@@ -592,3 +592,105 @@ tables is restrictive."**
   0 / `PLATE` edges, halving), plus `TURN = 2 * math.pi` (a full turn, which
   spreads a tree's stems) and `UDim2.fromScale(1, 1)` (the wordmark label
   filling its SurfaceGui), both accepted by the director as definitional.
+
+## Lower-floor fit-out (2026-10-28, phase 4 builder session BA2)
+
+I (BA2) proposed these as one numbered list (§4 of `docs/prompts/05-lower-fit-out.md`;
+the text is kept in `docs/fitout-lower-captures/plan/s4-proposals.md`, with
+plan crops 00–04 beside it). The director put them to the user and relayed
+the answers verbatim. "(rec)" marks my recommendation; the one answer
+**against** it is flagged. Place changes are confirmed with the user in this
+session.
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Part budget | **Full prop tier (rec)**, about 1,325 parts (851 fit-out, 473 props), target ≤ 1,450. |
+| 2a | F19 communal grill drawing | **One trench (rec)**: `TRENCH_W` 2 on the counter's centreline, `TRENCH_INSET` 2 from each end, brass-edged grate, downdraft only; 16 stools a side at `STOOL_PITCH` 5. |
+| 2b | m4: VIP booth 2 overhangs the ledge by 2 | **Booths side by side at x 174 and 190 (rec)**; widening the ledge east to 208 passed the checks but stood the east rail 2.8 from C2. |
+| 2c | North room 4's table, 3.2 to its west wall | **Keep (rec)**: the gap is at the unseated end; both seated sides are reached at 6.0 past the east end. |
+| 2d | Bar depths and staff access | **Accepted (rec)**: `BAR_DEPTH` 3 and `BACK_BAR_D` 3 on all three bars, `BAR_END` 8 (glass-bar counter ends 7.2 clear of the side glass, 7 stools), width-6 targets behind each counter. |
+| 2e | Round tables and stools against the form rule (README §8) | **Squares in the drawing and the build (rec)**; the grill stays round. |
+| 2f | UMBRA booths 1 off the wall with 2-wide gaps | **Flush to the south wall, side by side at x 152 / 168 / 184 (rec).** |
+| 2g | Private-room screens | **`SCREEN_DOOR` 8 walk-in gap centred on each table (rec)**, the rest screen. |
+| 2h | ECLIPSE drawing | **Accepted (rec)**: the pit's "lit floor" checker removed (F15), the strips drawn, a width-6 "club DJ (front)" target. |
+| 3 | ECLIPSE strips (F14) | **Strips plus a white-only motion script now (rec)**: chase, strobe and pulse on a loop; hooked to the music in phase 5b/6. |
+| 4 | UMBRA bookcase doors (F17) | **A working swing now (rec)**: a ProximityPrompt swings the bookcase open and it closes behind you; the pathfinding gates run with both doors open, and the walk test goes through the prompts. |
+| 5 | Values the plan and Kit lacked | **All accepted as listed (rec)**: `BAR_SEAT_Z` 2.2 (derived from `COUNTER_Z` and the seated table-to-seat offset), `FOOTREST_Z` 1.0, the communal counter at table height (top 2.6, walnut block stools at `SEAT_Z`), the trench and back-bar sections from existing details, `BOOTH_BACK_H` 4.5, `ARMCHAIR_ARM` 0.4, `COVE_DROP` 1, `COVE_D` 1.5, `SWING_TIME` 1, `AUTO_CLOSE` 4, the strip motion timings. |
+| 6 | Palette / Finish | **All approved (rec)**, as starting values (a change after the capture loop goes back to the user with captures): `Kit.Palette` Oxblood (Fabric 92,32,34), LedWhite (Neon 222,228,236), PolishedBlack (Marble 24,24,26, Reflectance 0.25: 6c (a)); `Kit.Finish` UmbraWall → Walnut, PitFloor, BarSoju / BarBrown (opaque), Screen (the cabana Fabric); lower-floor chairs and seats Walnut. |
+| 7a | Transparent bottles and panels vanish behind the glass bar's Glass | **Opaque bottles and recessed opaque Glow strips (rec).** |
+| 7b | Private-room hoods (no raft, 16 ceiling) | **Hood on a rod from the ceiling (rec)**, with the seating response. |
+| 7c | ECLIPSE strips visible from HWA down the open door axis | **The flush door gets the bookcases' prompt swing and closes behind you (rec)**; the gates run with it open. |
+| 7d–7h | Screens as fixtures; swing sweeps; pit; ceiling; Seats on the walk route | Noted as proposed (rec). |
+| 8a | Which face shows the bookcase | **The outside faces, HWA and ECLIPSE (rec)**; a walnut panel on the UMBRA side. |
+| 8b | The ECLIPSE-side bookcase in the black club | **Walnut, like the HWA one**: the user's choice, **against my recommendation** (black shelving). |
+| 8c | Mechanism | **As proposed (rec)**: a prompt on each face, the leaf tweens to 180° open flat against UMBRA's face (`UMBRA_DOOR_LEAF`, `SPEAK_DOOR_LEAF`, registered in the plan), auto-closes after `AUTO_CLOSE` with nobody in the doorway. |
+| 9 | Zones, folders, order, traced shell changes | **As proposed (rec)**: Lower zones Bar, Communal, BarLounge, Rooms, HwaCoves, Eclipse, Umbra, props per zone; the shell lines that change (pit floor finish, UmbraWall finish, the two hidden-door panels) are traced. |
+| 10 | Private-room tables | **As proposed (rec)**: SeatResponse on all eight, `lights` false. |
+| 7c-2 | The flush door's 180° swing inside the vestibule passed through the coat check (4.5 from the hinge) | **Hinge on the HWA face and swing out into the bar lounge (rec)**, parked flat on the HWA wall (x 143.6–144, y 174–182): a club door opens in the direction of exit travel, the vestibule and coat check stay clear, the leaf takes 0.4 of a 19.2 lane and keeps 6.9 to the outside target. One shell line (the parked leaf), traced. Options were (a) 90° into the vestibule, (b) a shorter coat check, (d) accept the clip. |
+
+| G4-1 | Pathfinding after the build: "north private rooms (front)" (74, 198), width 12, NoPath at radius 6 and 5.5 (passes at 5 down to 1, the avatar walks it); the built stools made that lane 12.4 | **Communal counter 6 deep (rec)**: `COMMUNAL` (44, 181, 124, 181 + `TABLE_DEPTH`), as deep as a grill table, so both stool lanes are 13.4 (the south lane at 13.4 passed at radius 6). The option was to accept it as a G1-class navmesh limit. |
+| G4-2 | After the 6-deep counter, "north private rooms (front)" (74, 198) still NoPath at radius 6 and 5.5 (passes at 5; the north lane is 13.40 built, stool seat 190.60 to the room front 204.00; the avatar walks it) | **Accepted as a G1-class navmesh limit (rec)**, NPCs at radius ≤ 5. The option was to shorten the counter at its west end. README §19. |
+| G4-3 | Seated R15's hands and forearms sink into the 0.8 lounge-chair arms (hands at ±1.42 against inner faces at ±1.20) | **Keep the fat 0.8 arms**: the user's choice, **against my recommendation** (0.4 arms, clear of the hands). Phase 6 seat animations could rest the hands on the arm tops (README §19). |
+| G4-4 | Pale joints: every 0.1 joint of UMBRA's boards and the lower HWA tiles showed the pale deck (a crack of light in capture 21) | **Dark underlays (my fix, approved)**: one sheet under each field, its top `UNDERLAY_T` 0.05 above the deck, Lacquer under UMBRA, Charcoal under HWA (`Kit.Finish` UmbraUnderlay, HwaUnderlay). The main floor keeps its pale grout joints (the approved look). |
+
+
+
+UMBRA redesign, after the first gates. The user, through the director: "Umbra interior
+is way too sparse. Follow actual dense speakeasy design." The reference is
+`reference-images/umbra-dense-speakeasy.jpg`. The user answered these directly, ahead of my
+proposals; "(rec)" marks the director's recommendation.
+
+| # | Topic | Decision |
+|---|---|---|
+| U1 | Tables | **Round tables in UMBRA (rec)**: an exception to README §8 (curves only for columns and hoods), for the speakeasy only; the rest of the building stays square. |
+| U2 | Ceiling | **A lowered coffered ceiling with chandeliers (rec)**, the chandeliers built from parts (drops in a brass frame) over the seating clusters: an exception to README §9's visible-fixture rule, UMBRA only. No Light instances (phase 5). |
+| U3 | Floor | **Patterned rugs (rec)**: a large inlaid geometric rug under each seating cluster, a few dozen parts each, walnut boards between. |
+| U4 | Colour | **Teal + gold, the full reference palette**: the user's choice, **against the recommendation** (keep walnut + oxblood), and on scope again **against it** (teal seating with walnut walls). Teal velvet seating (armchairs, banquettes, booths), dark lacquered walls, gold detailing throughout. **Supersedes F18**; oxblood leaves UMBRA. The palette values go to the user for approval. |
+| U5 | Density | **As dense as the reference (rec)**, to the clearance standard: aisles ≥ 6, every seat reachable, furniture ≥ 6 to columns, both bookcase swings and the staff aisle clear. |
+| U6 | UMBRA palette | **TealVelvet** (Fabric 24,78,82), **Lacquer** (SmoothPlastic 22,24,30, Reflectance 0.12), **Crystal** (Glass 240,232,214, Transparency 0.35) approved (rec), plus an UMBRA-only **Gold** (Foil 205,168,92): the user's choice, **against my recommendation** to reuse Brass. Gold for all of UMBRA's gold detailing, its bar edge and foot rail included (my call, so UMBRA reads as one gold set); the house Brass everywhere else. Starting values; changes after the capture loop go back to the user with captures. Oxblood stays in the palette, unused (README §7). |
+| U7 | Part budget | **Phase 4 target ≤ 2,150 (rec)**, the full dense design (UMBRA about 990 parts with props, up from 370). |
+| U8 | Bookcase inside faces | **Lacquer (rec)**, matching UMBRA's new walls so the doors stay hidden from inside; the outside bookcase faces stay walnut (8b). |
+| U10 | Density, again (v3; its grid superseded by U16) ("The layout is still too sparse") | **UMBRA aisles 3**: the user's choice, **against the director's recommendation** of 4; an UMBRA-only exception to README §4's ≥ 6 between seat groups (`UMBRA_AISLE` 3). The 12-wide spine between the bookcase doors, both swing sweeps and the bar's 10-wide staff aisle stay; every seat is reached at width 3; NPCs do not fit between groups (Play pathfinding for UMBRA's seats at radius ≤ 1.5), accepted. Columns keep ≥ 6. |
+| U11 | Fill | **Two-tops mixed in, continuous banquettes on every free wall, the band in front of the bar stools filled (rec)**; back-to-back booths not picked. |
+| U12 | ECLIPSE facade (the user's change: "open up the facade wall in eclipse ... use a deep dark black tint") | ECLIPSE's two facade wall runs removed; **EclipseGlass** (Glass 12,12,14, Reflectance 0.25, **Transparency 0.5**): the user's T2, **against my recommendation** of T3 (0.65). Supersedes "solid perimeter walls, no views" (README §3, §6) for ECLIPSE. Daylight through the tint does not lighten the club (Play test, `docs/fitout-lower-captures/tint/`). The DJ platform and speakers run to the glass. |
+| U13 | UMBRA's east facade | **Tinted too**: the user's choice, **against my recommendation** (keep it solid). Its wall run removed; the whole lower east glass is EclipseGlass; the east banquette has a low lacquer back against the glass. |
+| U14 | Part budget, again | **Phase 4 target ≤ 2,400 (rec)**, the full dense design. |
+| U15 | UMBRA's south facade | **Tinted too**: the user's choice, **against my recommendation** (keep it solid). `PerimeterSouth_Umbra` removed; the lower south glass split at `INT_X` (HWA keeps the house Glass, HWA's south wall stays solid); the booths back on the glass (`UMBRA_BOOTH_Y` = `GLASS_IN`) with low lacquer backs and a gold top line, their backlit panels dropped. UMBRA is glazed on its east and south and solid only at the bar-lounge wall and the partition. |
+| U16 | "The speakeasy layout should not be a hard grid. Add some natural organic variation in seating and layout." | **Organic clusters (my layout, from the director's list of ideas)**: 14 authored clusters (`UMBRA_CLUSTERS`: 7 four-chair, 1 three-chair, 1 sofa with two armchairs, 5 two-tops), staggered off any shared row or column, turned by `UMBRA_TILT_S/M/L` 12 / 20 / 25 degrees, some chairs pushed 0.3 (`UMBRA_CHAIR_PUSH`) or turned 10 toward a neighbour (`UMBRA_CHAIR_TWIST`): the non-right-angle yaws live only in plan data. Turned seats register their axis-aligned bounding boxes (conservative). Chandeliers (`UMBRA_CHANDELIERS`) over every cluster of 3+ seats and every booth table; the coffer grid stays regular (`UMBRA_COFFERS`, pitch 12), each beam broken within 3 of a chandelier and stopped at column faces. About 91 seats. Checks 1413 / 0, 102 / 102, 94 / 94. |
+| U17 | "Still too far apart. Make each of the lounge chairs larger." | **Big lounge armchairs (my sizing)**: `CLUB_CHAIR_HALF` 2 (4 × 4: arms 0.8 each, a 2.4 seat, a back to 3.6, below a seated chin), `CLUB_TABLE_HALF` 1.8; **9 clusters re-authored about 3 apart** with the stagger and turns kept (two-tops turned north-south fill the south row). About 72 seats (29 in clusters, 18 at the banquettes, now 3 + 3 tables, 18 in the booths, 7 stools). Checks 1224 / 0, 102 / 102, 77 / 77. |
+| U9 | Layout v2 (my proposal, checked by the director; superseded by U10–U11) | Seven club groups (round `CLUB_TABLE_HALF` 1.4 tables, four `CLUB_CHAIR_HALF` 1.4 club armchairs each) in two rows `UMBRA_AISLE` 6.4 apart, an east-wall banquette (`UMBRA_BANQUETTE`, five small tables at `UMBRA_BANQUETTE_PITCH` 8), the three booths, the bar; the 12-wide `UMBRA_SPINE` along the west wall between the two bookcase doors kept clear. The 7.7 band in front of the bar stools takes no more seating at the standard (a two-top row needs 15.6). Checks 945 / 0, 102 / 102, 55 / 55. |
+
+### Made while building (phase 4, reported to the user and the director)
+- **No-op promotion first.** The lower-plan literals phase 4 touches became
+  named constants before any change; the SVG stayed byte-identical and the
+  checks identical. Positions the plan computes are exported as tuples
+  (`BAR_STOOLS`, `COMMUNAL_STOOLS`, `UMBRA_STOOLS`, `SERVICE_STOOLS`,
+  `NORTH_SCREEN_DOORS`, `WEST_SCREEN_DOORS`, `ECLIPSE_STRIP_X/Y`), so Build
+  reads them rather than re-deriving them.
+- **`FOOTREST_Z`** is written as `COUNTER_Z − (TABLE_TOP_Z + TABLE_TOP_T)`,
+  equal to `BAR_SEAT_Z − SEAT_Z`, so the export reads 1.0 without float noise.
+- **VIP booths' backs on the partition** (`VIP_BOOTH_Y` = the ledge's south
+  edge, 82; they stood 2 off it), for the same no-slot reason as 2b and 2f;
+  their targets follow (y 101). The booth table is centred in the booth's
+  inner space (y0 + 9.5).
+- **New plan names for the club's drawn pieces**: `DJ_CLUB_SPEAKERS`
+  (`DJ_CLUB_SPEAKER_D` 6, `DJ_CLUB_SPEAKER_GAP` 2), `COAT_CHECK`,
+  `SECURITY_PODIUM`; drawing unchanged.
+- **Bi-parting screen leaves in north rooms 2 and 3**: their fixed screen runs
+  beside the walk-in gap are 3 long, so one `SCREEN_DOOR` leaf parked behind
+  either would pass through the room's side wall; those two rooms park two
+  half-width leaves, one behind each run (N2 53–57 and 65–69, N3 75–79 and
+  87–91), inside the room on the room side. Every other room parks one leaf
+  behind its longer run.
+- **One prompt per swing door** (my call, accepted by the director): each
+  door first had a ProximityPrompt on each face with `RequiresLineOfSight`
+  on. Line of sight runs from the camera, so in the vestibule the follow
+  camera behind the wall hid the flush door's prompt (a player could not see
+  how to leave), and the two prompts flickered in doorways. Each door now has
+  one prompt at the closed leaf's middle with `RequiresLineOfSight` off; the
+  mechanism is otherwise as approved.
+- **The bookcase pathfinding control is both doors closed**: UMBRA has two
+  entrances, so closing one bookcase leaves a route; with both closed the
+  UMBRA targets fail, as they must.
+- **README §18/§19**: the two mentions of `ServerStorage.Building_PreFitout`
+  (deleted after phase 3) are removed (the brief's correction).

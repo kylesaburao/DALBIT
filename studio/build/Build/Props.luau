@@ -1,4 +1,4 @@
--- Prop templates (F11): tableware, cookware, food and DJ gear from plain blocks and cylinders
+-- Prop templates (F11): tableware, cookware, food, bar ware, books and DJ gear from plain blocks and cylinders
 -- (no CSG), every dimension from Kit.Detail; a grill table's setting; placement helpers.
 -- Every prop is decor (CanCollide and CanTouch off) and casts no shadow. Each template builds
 -- into the model it is given, standing on z at plan (x, y), and returns the z of its top; the
@@ -118,6 +118,22 @@ function Props.bottle(m, x, y, z, glass)
 	return Props.disc(m, "BottleNeck", x, y, zn, D.NECK_R, D.NECK_H, glass)
 end
 
+-- Glass tumbler.
+function Props.tumbler(m, x, y, z)
+	return Props.disc(m, "Tumbler", x, y, z, D.TUMBLER_R, D.TUMBLER_H, P.Glass)
+end
+
+-- Stainless cocktail shaker: body and a narrower cap.
+function Props.shaker(m, x, y, z)
+	local zc = Props.disc(m, "Shaker", x, y, z, D.SHAKER_R, D.SHAKER_H, P.Stainless)
+	return Props.disc(m, "ShakerCap", x, y, zc, D.SHAKER_CAP_R, D.SHAKER_CAP_H, P.Stainless)
+end
+
+-- Book standing upright, BOOK_W thick along plan x at yaw 0, BOOK_D deep and h high.
+function Props.book(m, x, y, z, h, yaw, finish)
+	return Props.block(m, "Book", x, y, z, D.BOOK_W, D.BOOK_D, h, yaw, finish)
+end
+
 -- Oak-bound menus stacked MENUS high, every other one turned MENU_YAW.
 function Props.menus(m, x, y, z)
 	for i = 1, D.MENUS do
@@ -194,24 +210,28 @@ function Props.tongs(m, x, y, z, yaw)
 end
 
 -- ---------------------------------------------------------------- DJ gear
--- Deck: a matte black body with a stainless platter.
-function Props.deck(m, x, y, z)
-	local top = Props.block(m, "Deck", x, y, z, D.DECK_W, D.DECK_D, D.DECK_H, 0, P.Hood)
+-- Deck: a matte black body with a stainless platter, its width along plan yaw `yaw` (default 0).
+function Props.deck(m, x, y, z, yaw)
+	local top = Props.block(m, "Deck", x, y, z, D.DECK_W, D.DECK_D, D.DECK_H, yaw or 0, P.Hood)
 	return Props.disc(m, "Platter", x, y, top, D.PLATTER_R, D.PLATTER_T, P.Stainless)
 end
 
--- Mixer: a matte black body with a brass fader strip running across it (plan y).
-function Props.mixer(m, x, y, z)
-	local top = Props.block(m, "Mixer", x, y, z, D.MIXER_W, D.DECK_D, D.MIXER_H, 0, P.Hood)
-	return Props.block(m, "Fader", x, y, top, D.FADER_W, D.FADER_L, D.FADER_T, 0, P.Brass)
+-- Mixer: a matte black body, its width along plan yaw `yaw` (default 0), with a brass fader strip
+-- running across it.
+function Props.mixer(m, x, y, z, yaw)
+	yaw = yaw or 0
+	local top = Props.block(m, "Mixer", x, y, z, D.MIXER_W, D.DECK_D, D.MIXER_H, yaw, P.Hood)
+	return Props.block(m, "Fader", x, y, top, D.FADER_W, D.FADER_L, D.FADER_T, yaw, P.Brass)
 end
 
--- Two decks either side of a mixer centred on (x, y), along plan x.
-function Props.djGear(m, x, y, z)
-	Props.mixer(m, x, y, z)
+-- Two decks either side of a mixer centred on (x, y), along plan yaw `yaw` (default 0, plan x).
+function Props.djGear(m, x, y, z, yaw)
+	yaw = yaw or 0
+	Props.mixer(m, x, y, z, yaw)
 	local at = D.MIXER_W / 2 + D.DECK_GAP + D.DECK_W / 2
 	for _, s in { -1, 1 } do
-		Props.deck(m, x + s * at, y, z)
+		local dx, dy = toward(yaw, s * at)
+		Props.deck(m, x + dx, y + dy, z, yaw)
 	end
 	return m
 end
