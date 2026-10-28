@@ -411,3 +411,10 @@ beside the shaft.
   with its reason), after the director's review found it bare.
 - **Gate scripts** are kept in `studio/gates/` (`pathfinding.luau`,
   `clearances.luau`), with probes derived from Plan.
+
+## Director process (2026-10-28)
+
+| # | Topic | Decision |
+|---|---|---|
+| D1 | Builder context | **Builders use subagents wherever possible** (user's instruction, 2026-10-28) to keep their own context lean: surveys, crop inspection, gate runs, measurements, walk tests and captures are delegated; the builder keeps decisions, questions, user confirmations and commits. One writer at a time to the place, `render_plan.py`, the README and the Build modules. Every brief repeats it (`docs/DIRECTOR.md`, binding rules). |
+| D2 | Builder rotation | **Builders BA1 and BA2 alternate by phase** (user's instruction, 2026-10-28): BA1 phase 3, BA2 phase 4, then alternating. Phases run one after another, so one session owns `render_plan.py` at a time. |
