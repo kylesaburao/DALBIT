@@ -1,0 +1,42 @@
+# Glorious K-BBQ (Roblox)
+
+A Korean BBQ restaurant on a two-floor "sky junction" ~600 m up a Seoul
+megatall in the year 2100, built in Roblox from parts and built-in materials.
+
+**Read `docs/HANDOFF.md` first.** It covers current state, where everything
+lives, next steps, the binding rules and how the user works.
+
+## Where the work lives
+
+- The game lives in the Roblox Studio place **Glorious K-BBQ**
+  (placeId `104997607967276`). Reach it through the `Roblox_Studio` MCP server.
+  Studio instance ids change between sessions, so call `list_roblox_studios`
+  first and pick the instance by name/placeId. Confirm with the user before
+  modifying it.
+- Place context (design language, plan, binding decisions, workflow, open
+  items) lives in `Workspace.README`, a disabled comment-only Script. Read it
+  in full before exploring or changing the place, and keep it current.
+  `studio/Workspace.README.lua` is a byte-identical copy; when one changes,
+  update the other (checksum recipe in `docs/TOOLING.md`).
+- `plans/render_plan.py` is the source of truth for plan coordinates. It
+  renders `plans/sky-junction-c3.png` and prints the column-clearance and
+  walkability checks. Change the layout there first, make both checks pass,
+  re-render, then build.
+- Decisions and their history: `docs/DECISIONS.md`. Full session record:
+  `docs/SESSION-LOG.md`.
+
+## Current state
+
+- The place holds the Baseplate template (Baseplate, SpawnLocation, default
+  Lighting effects) plus `Workspace.README`. Nothing is built yet.
+- Design language is settled; the next step is the vertical slice.
+- `reference-images/` holds the architectural references the design is based
+  on.
+
+## Working with Studio via MCP
+
+- `execute_luau` runs at a restricted capability level, so some properties
+  can't be read from it (e.g. `Lighting.Technology` raises "lacking capability
+  RobloxScript"). Use `inspect_instance` or ask the user for those properties.
+- For bulk instance creation, follow the tool's chunking guidance: build each
+  chunk outside the DataModel, parent it, then `task.wait()` before the next.

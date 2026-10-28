@@ -1,0 +1,1276 @@
+#!/usr/bin/env python3
+"""Render the Glorious K-BBQ sky-junction plan sheet (C3) as an SVG.
+
+Usage: render_plan.py OUT.svg
+All geometry is in studs: x runs west->east, y runs south->north, z is height
+above the lower floor's finished floor level.
+"""
+import math
+import sys
+from html import escape
+from pathlib import Path
+
+# ---------------------------------------------------------------- palette
+PAPER = "#f3efe7"
+INK = "#25221f"
+POCHE = "#2d2926"
+FAINT = "#9a9389"
+STONE = "#ebe5da"
+STONE_LO = "#d6cdbf"
+DARK_STONE = "#4a4541"
+GLASS = "#5f97ab"
+WATER = "#a3bfcc"
+WATER_EDGE = "#55798b"
+LAWN = "#aec18a"
+PLANT = "#6f8f55"
+OAK = "#c39a62"
+OAK_LT = "#e4cda8"
+WALNUT = "#6b4a33"
+BRASS = "#b08b3a"
+LIGHT = "#ffcf7a"
+EMBER = "#d9733a"
+BLACK = "#161514"
+FONT = "'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif"
+
+# ---------------------------------------------------------------- settled geometry
+PLATE = 240
+CLEAR_PRIMARY = 12                          # main circulation routes
+CLEAR_AISLE = 6                             # aisles between furniture groups
+CLEAR_COLUMN = 6                            # furniture / room walls to any column
+COL_INSET = 20
+COL_R = 8                                   # 16-stud diameter mega-columns
+RING = (COL_INSET, PLATE // 2, PLATE - COL_INSET)
+COLS = [(x, y) for y in RING for x in RING if (x, y) != (PLATE // 2, PLATE // 2)]
+INT_X = 144                                 # interior / portal glass line
+PORTAL_X1 = 200                             # portal / east wing glass line (portal 56 wide)
+GLASS_IN = 3                                # façade glass inset from slab edge
+CROSS = (PLATE // 2, PLATE // 2)            # cruciform centre column at grid B2
+CROSS_ARM = 2 * COL_R                       # arms as thick as the ring columns' diameter
+CROSS_SPAN = 32
+CORE = (44, 116, 92, 164)                   # 48 x 48
+AXIS_X = (CORE[0] + CORE[2]) / 2
+VOID = (48, 52, 88, 92)
+SHAFT = (62, 64, 74, 90)
+FLIGHT_W = (VOID[0], VOID[0] + 12), (VOID[2] - 12, VOID[2])
+LANDING_Y = 62
+CHANNELS = [(32, 6, 36, VOID[3]), (100, 6, 104, VOID[3])]
+PORTAL_DOOR = (90, 104)                     # sliding opening, interior -> portal glass (y range, 14 wide)
+WING_DOOR = (104, 118)                      # sliding opening, portal -> east wing glass (y range, 14 wide)
+TERRACE_X = 162                             # terrace grill row, 12 clear of the portal glass
+LAWN_RECT = (174, 46, 188, 194)
+CABANA_X = (LAWN_RECT[0] + LAWN_RECT[2]) / 2
+LANDING_SLAB = 1                            # landing slab thickness; headroom under it is +10 minus this
+CLUB = "#3b3633"                            # night club floor under portal + east wing
+CLUB_INK = "#e9dcc4"
+SPEAKEASY = "#463830"                       # speakeasy floor, bottom third of the club zone
+BAR_GLASS = (42, 5, 94, VOID[1] - CLEAR_PRIMARY)                # glass enclosure around the lower bar (x0, y0, x1, y1)
+BAR_DOOR = (AXIS_X - 6, AXIS_X + 6)         # glass double door facing the stair foot
+PARTITION_Y = 80                            # club (top 2/3) | speakeasy (bottom 1/3) wall, 2 thick
+CLUB_AXIS_Y = 170                           # entry axis: flush door -> vestibule -> inner door -> dance pit -> DJ
+CLUB_DOOR = (CLUB_AXIS_Y - 4, CLUB_AXIS_Y + 4)
+VESTIBULE = (INT_X + 2, CLUB_AXIS_Y - 14, 164, CLUB_AXIS_Y + 14)
+DANCE = (176, 134, 214, 206)                # sunken dance pit rim: the full clear depth between C2 and C3
+DANCE_STEP = 3                              # two steps down to the dance floor
+DJ_CLUB = (223, 158, 227, 182)              # DJ console; the DJ stands behind it against the façade wall
+DJ_PLATFORM = (DJ_CLUB[0], DJ_CLUB[1] - 8, PLATE - 5, DJ_CLUB[3] + 8)   # console + DJ + speakers, closed to guests
+PIT_DEPTH = 2                               # dance floor below club floor, two 1-stud risers
+VIP_RISE = 1                                # VIP ledge above club floor, one 1-stud riser
+VIP_RAIL_Y = 126                            # raised VIP ledge overlooking the pit
+SPEAK_DOOR = (150, 156)                     # hidden door in the partition, club -> speakeasy (x range)
+
+Z_DECK_BOT = -12
+Z_LOWER = 0
+Z_LOWER_CEIL = 16
+Z_MAIN = 20
+Z_RAFT = Z_MAIN + 24
+Z_SOFFIT = Z_MAIN + 48
+Z_DECK_TOP = Z_SOFFIT + 12
+AVATAR_H = 5.5
+
+
+def attrs(a):
+    out = []
+    for k, v in a.items():
+        out.append(f'{k.rstrip("_").replace("_", "-")}="{v}"')
+    return " ".join(out)
+
+
+class View:
+    """Maps stud coordinates (x, y-up) onto sheet pixels."""
+
+    def __init__(self, ox, oy, sc, top=PLATE):
+        self.ox, self.oy, self.sc, self.top = ox, oy, sc, top
+
+    def X(self, x):
+        return self.ox + x * self.sc
+
+    def Y(self, y):
+        return self.oy + (self.top - y) * self.sc
+
+    def rect(self, x0, y0, x1, y1, **a):
+        return (f'<rect x="{self.X(min(x0, x1)):.2f}" y="{self.Y(max(y0, y1)):.2f}" '
+                f'width="{abs(x1 - x0) * self.sc:.2f}" height="{abs(y1 - y0) * self.sc:.2f}" {attrs(a)}/>')
+
+    def circle(self, x, y, r, **a):
+        return f'<circle cx="{self.X(x):.2f}" cy="{self.Y(y):.2f}" r="{r * self.sc:.2f}" {attrs(a)}/>'
+
+    def line(self, x0, y0, x1, y1, **a):
+        return (f'<line x1="{self.X(x0):.2f}" y1="{self.Y(y0):.2f}" '
+                f'x2="{self.X(x1):.2f}" y2="{self.Y(y1):.2f}" {attrs(a)}/>')
+
+    def poly(self, pts, **a):
+        p = " ".join(f"{self.X(x):.2f},{self.Y(y):.2f}" for x, y in pts)
+        return f'<polygon points="{p}" {attrs(a)}/>'
+
+    def text(self, x, y, t, size=12, anchor="middle", weight=500, fill=INK, spacing=1.2,
+             rotate=0, halo=True):
+        X, Y = self.X(x), self.Y(y)
+        tr = f' transform="rotate({rotate} {X:.2f} {Y:.2f})"' if rotate else ""
+        h = f' stroke="{PAPER}" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round"' if halo else ""
+        return (f'<text x="{X:.2f}" y="{Y:.2f}" font-family="{FONT}" font-size="{size}" '
+                f'font-weight="{weight}" fill="{fill}" text-anchor="{anchor}" '
+                f'dominant-baseline="middle" letter-spacing="{spacing}"{h}{tr}>{escape(t)}</text>')
+
+
+def stext(x, y, t, size=12, anchor="start", weight=500, fill=INK, spacing=1.0):
+    return (f'<text x="{x}" y="{y}" font-family="{FONT}" font-size="{size}" font-weight="{weight}" '
+            f'fill="{fill}" text-anchor="{anchor}" letter-spacing="{spacing}">{escape(t)}</text>')
+
+
+DEFS = f"""
+<defs>
+  <pattern id="conc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
+    <rect width="7" height="7" fill="#bdb5a8"/>
+    <line x1="0" y1="0" x2="0" y2="7" stroke="#8f877b" stroke-width="1.1"/>
+  </pattern>
+  <pattern id="conc_lt" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
+    <rect width="7" height="7" fill="#dcd5ca"/>
+    <line x1="0" y1="0" x2="0" y2="7" stroke="#b3ab9f" stroke-width="0.9"/>
+  </pattern>
+  <pattern id="mech" patternUnits="userSpaceOnUse" width="10" height="10">
+    <rect width="10" height="10" fill="#e3ddd3"/>
+    <path d="M0,10 L10,0 M0,0 L10,10" stroke="#c4bcaf" stroke-width="0.8"/>
+  </pattern>
+  <pattern id="lawn" patternUnits="userSpaceOnUse" width="6" height="6">
+    <rect width="6" height="6" fill="{LAWN}"/>
+    <circle cx="1.5" cy="1.5" r="0.7" fill="#93ab6c"/><circle cx="4.5" cy="4.5" r="0.7" fill="#93ab6c"/>
+  </pattern>
+  <pattern id="deck" patternUnits="userSpaceOnUse" width="9" height="9" patternTransform="rotate(45)">
+    <rect width="9" height="9" fill="#9d958a"/>
+    <line x1="0" y1="0" x2="0" y2="9" stroke="#6f685f" stroke-width="1.3"/>
+  </pattern>
+  <linearGradient id="shaft_v" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="{LIGHT}" stop-opacity="0.55"/>
+    <stop offset="1" stop-color="{LIGHT}" stop-opacity="1"/>
+  </linearGradient>
+  <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+    <feGaussianBlur stdDeviation="7"/>
+  </filter>
+  <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="{INK}"/>
+  </marker>
+  <marker id="arr_faint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+    <path d="M0,0 L10,5 L0,10 z" fill="{GLASS}"/>
+  </marker>
+</defs>
+"""
+
+
+# ---------------------------------------------------------------- clearance registry
+OBST = []                                   # (level, name, kind, x0, y0, x1, y1) footprints
+
+
+def reg(level, name, x0, y0, x1, y1, kind="item"):
+    OBST.append((level, name, kind, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)))
+
+
+def table_bbox(cx, cy, rot=False, sides=(True, True), seats=6):
+    per = seats // 2
+    length, depth = 4 * per, (6 if per == 3 else 5)
+    w, h = (depth, length) if rot else (length, depth)
+    reach = 2.8
+    if rot:
+        return (cx - w / 2 - (reach if sides[1] else 0), cy - h / 2,
+                cx + w / 2 + (reach if sides[0] else 0), cy + h / 2)
+    return (cx - w / 2, cy - h / 2 - (reach if sides[1] else 0),
+            cx + w / 2, cy + h / 2 + (reach if sides[0] else 0))
+
+
+TARGETS = []                                # (level, name, [(x, y) alternatives], width needed)
+
+
+def target(level, name, pts, width=CLEAR_AISLE):
+    TARGETS.append((level, name, pts, width))
+
+
+def table(v, level, name, cx, cy, **k):
+    rot, sides = k.get("rot", False), k.get("sides", (True, True))
+    x0, y0, x1, y1 = table_bbox(cx, cy, rot, sides, k.get("seats", 6))
+    reg(level, name, x0, y0, x1, y1)
+    gap = CLEAR_AISLE / 2
+    if rot:
+        pts = [(x1 + gap, cy)] if sides[0] else []
+        pts += [(x0 - gap, cy)] if sides[1] else []
+    else:
+        pts = [(cx, y1 + gap)] if sides[0] else []
+        pts += [(cx, y0 - gap)] if sides[1] else []
+    target(level, name, pts)
+    return grill_table(v, cx, cy, **k)
+
+
+def wall_with_openings(level, x0, y0, x1, y1, openings, horizontal):
+    """Register a straight wall/glass strip as solid, leaving the given (a, b) openings."""
+    a0, a1 = (x0, x1) if horizontal else (y0, y1)
+    cuts = sorted(openings)
+    pos = a0
+    for (o0, o1) in cuts + [(a1, a1)]:
+        if o0 > pos:
+            if horizontal:
+                reg(level, "wall", pos, y0, o0, y1, kind="solid")
+            else:
+                reg(level, "wall", x0, pos, x1, o0, kind="solid")
+        pos = max(pos, o1)
+
+
+# ---------------------------------------------------------------- shared furniture
+def grill_table(v, cx, cy, rot=False, sides=(True, True), hood="ring", seats=6):
+    """Stone-top grill table, seats/2 chairs per long side. rot=True turns the long axis north-south."""
+    per = seats // 2
+    length, depth = 4 * per, (6 if per == 3 else 5)
+    w, h = (depth, length) if rot else (length, depth)
+    offs = [(i - (per - 1) / 2) * 4 for i in range(per)]
+    out = []
+    lw = max(0.5, v.sc * 0.13)
+    for d in offs:
+        if rot:
+            if sides[0]:
+                out.append(v.rect(cx + w / 2 + 0.8, cy + d - 1.2, cx + w / 2 + 2.8, cy + d + 1.2,
+                                  fill=OAK_LT, stroke=INK, stroke_width=lw))
+            if sides[1]:
+                out.append(v.rect(cx - w / 2 - 2.8, cy + d - 1.2, cx - w / 2 - 0.8, cy + d + 1.2,
+                                  fill=OAK_LT, stroke=INK, stroke_width=lw))
+        else:
+            if sides[0]:
+                out.append(v.rect(cx + d - 1.2, cy + h / 2 + 0.8, cx + d + 1.2, cy + h / 2 + 2.8,
+                                  fill=OAK_LT, stroke=INK, stroke_width=lw))
+            if sides[1]:
+                out.append(v.rect(cx + d - 1.2, cy - h / 2 - 2.8, cx + d + 1.2, cy - h / 2 - 0.8,
+                                  fill=OAK_LT, stroke=INK, stroke_width=lw))
+    out.append(v.rect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, fill="#3d3a37", stroke=INK,
+                      stroke_width=lw * 1.4))
+    hood_r = 2.8 if per == 3 else 2.3
+    out.append(v.circle(cx, cy, hood_r * 0.58, fill=EMBER))
+    if hood == "ring":
+        out.append(v.circle(cx, cy, hood_r, fill="none", stroke=BLACK, stroke_width=lw * 2.2))
+        out.append(v.circle(cx, cy, hood_r, fill="none", stroke=BRASS, stroke_width=lw * 0.8))
+    elif hood == "vent":
+        half = length / 2 - 0.6
+        if rot:
+            out.append(v.rect(cx - 0.45, cy - half, cx + 0.45, cy + half, fill=BLACK))
+        else:
+            out.append(v.rect(cx - half, cy - 0.45, cx + half, cy + 0.45, fill=BLACK))
+    return out
+
+
+def raft(v, x0, y0, x1, y1, label=True):
+    lw = max(0.8, v.sc * 0.3)
+    out = [v.rect(x0, y0, x1, y1, fill=OAK, fill_opacity="0.07", stroke=OAK, stroke_width=lw,
+                  stroke_dasharray=f"{v.sc * 2.2:.1f} {v.sc * 1.2:.1f}")]
+    if label:
+        out.append(v.text(x0 + 1.5, y1 - 2.2, f"OAK RAFT +{Z_RAFT}", size=max(7, v.sc * 1.8),
+                          anchor="start", fill=WALNUT, weight=600, spacing=0.8))
+    return out
+
+
+def cross_pts(cx, cy, a, b):
+    return [(cx - a, cy + b), (cx + a, cy + b), (cx + a, cy + a), (cx + b, cy + a), (cx + b, cy - a),
+            (cx + a, cy - a), (cx + a, cy - b), (cx - a, cy - b), (cx - a, cy - a), (cx - b, cy - a),
+            (cx - b, cy + a), (cx - a, cy + a)]
+
+
+def columns(v, which=COLS, fill="url(#conc)"):
+    out = []
+    a, b = CROSS_ARM / 2, CROSS_SPAN / 2
+    out.append(v.poly(cross_pts(*CROSS, a, b), fill=fill, stroke=POCHE, stroke_width=max(1.2, v.sc * 0.45)))
+    out.append(v.poly(cross_pts(*CROSS, a + 0.9, b + 0.9), fill="none", stroke=BRASS,
+                      stroke_width=max(0.6, v.sc * 0.14), stroke_dasharray=f"{v.sc * 1.5:.1f} {v.sc * 1.0:.1f}"))
+    for x, y in which:
+        out.append(v.circle(x, y, COL_R, fill=fill, stroke=POCHE, stroke_width=max(1.2, v.sc * 0.45)))
+        out.append(v.circle(x, y, COL_R + 0.9, fill="none", stroke=BRASS, stroke_width=max(0.6, v.sc * 0.14),
+                            stroke_dasharray=f"{v.sc * 1.5:.1f} {v.sc * 1.0:.1f}"))
+    return out
+
+
+def core(v, spawn=True, svc_door="west"):
+    x0, y0, x1, y1 = CORE
+    cx = (x0 + x1) / 2
+    t = 2
+    out = [v.rect(x0, y0, x1, y1, fill=POCHE)]
+    corridor = (cx - 10, y0 + t, cx + 10, 150)
+    out.append(v.rect(*corridor, fill=DARK_STONE if spawn else STONE_LO))
+    lifts_w = [(x0 + t, y, cx - 11, y + 10) for y in (y0 + t, y0 + t + 10.5, y0 + t + 21)]
+    lifts_e = [(cx + 11, y, x1 - t, y + 10) for y in (y0 + t, y0 + t + 10.5, y0 + t + 21)]
+    lw = max(0.5, v.sc * 0.14)
+    for (a, b, c, d) in lifts_w + lifts_e:
+        out.append(v.rect(a, b, c, d, fill="#cfc8bc"))
+        out.append(v.line(a, b, c, d, stroke=FAINT, stroke_width=lw))
+        out.append(v.line(a, d, c, b, stroke=FAINT, stroke_width=lw))
+    for (a, b, c, d) in lifts_w:
+        out.append(v.line(c, b + 2.5, c, d - 2.5, stroke=BRASS, stroke_width=lw * 3))
+    for (a, b, c, d) in lifts_e:
+        out.append(v.line(a, b + 2.5, a, d - 2.5, stroke=BRASS, stroke_width=lw * 3))
+    # service lift (west, opens to the kitchen) and fire stair (east)
+    svc = (x0 + t, 151, cx - 6, y1 - t)
+    out.append(v.rect(*svc, fill="#cfc8bc"))
+    out.append(v.line(svc[0], svc[1], svc[2], svc[3], stroke=FAINT, stroke_width=lw))
+    out.append(v.line(svc[0], svc[3], svc[2], svc[1], stroke=FAINT, stroke_width=lw))
+    if svc_door == "west":
+        out.append(v.rect(x0 - 0.2, 152, x0 + t + 0.2, 160, fill=STONE))
+    else:
+        out.append(v.rect(x0 + t + 2, y1 - t - 0.2, x0 + t + 10, y1 + 0.2, fill=STONE_LO))
+    fs = (cx - 4, 151, x1 - t, y1 - t)
+    out.append(v.rect(*fs, fill="#d9d2c6"))
+    for xx in range(int(cx - 2), int(x1 - t), 2):
+        out.append(v.line(xx, fs[1], xx, fs[3], stroke=FAINT, stroke_width=lw))
+    # door to the hall, with the brass wordmark west of it (the host desk is east)
+    out.append(v.rect(cx - 6, y0 - 0.2, cx + 6, y0 + t + 0.2, fill=DARK_STONE if spawn else STONE_LO))
+    out.append(v.line(cx - 18, y0 - 0.8, cx - 8, y0 - 0.8, stroke=BRASS, stroke_width=max(1.2, v.sc * 0.4)))
+    fs_txt = max(7, v.sc * 1.9)
+    if spawn:
+        out.append(v.text(cx, 138, "SPAWN", size=fs_txt * 1.15, fill="#efe6d4", weight=700, halo=False))
+        out.append(v.text(cx, 133, "LIFT LOBBY", size=fs_txt * 0.9, fill="#d7cbb3", halo=False))
+        out.append(v.text(cx, 128.5, "dark stone + brass", size=fs_txt * 0.8, fill="#b9ad97", halo=False))
+    else:
+        out.append(v.text(cx, 135, "CORE", size=fs_txt, fill=INK, weight=700, halo=False))
+    out.append(v.text((svc[0] + svc[2]) / 2, 156.5, "SVC", size=fs_txt * 0.8, fill=INK, weight=700, halo=False))
+    out.append(v.text((fs[0] + fs[2]) / 2, 156.5, "FIRE STAIR", size=fs_txt * 0.75, fill=INK, weight=600,
+                      halo=False))
+    return out
+
+
+def facade_fins(v, x0, y0, x1, y1, normal, step=6):
+    """Glass line from (x0,y0) to (x1,y1) with kinetic fins on the outward side."""
+    lw = max(0.6, v.sc * 0.22)
+    out = [v.line(x0, y0, x1, y1, stroke=GLASS, stroke_width=lw * 1.6)]
+    length = math.hypot(x1 - x0, y1 - y0)
+    ux, uy = (x1 - x0) / length, (y1 - y0) / length
+    nx, ny = normal
+    n = int(length // step)
+    ang = math.radians(25)
+    for i in range(n + 1):
+        px, py = x0 + ux * i * step, y0 + uy * i * step
+        fx = nx * math.cos(ang) + ux * math.sin(ang)
+        fy = ny * math.cos(ang) + uy * math.sin(ang)
+        out.append(v.line(px, py, px + fx * 3.2, py + fy * 3.2, stroke="#7d756b", stroke_width=lw * 1.3))
+    return out
+
+
+def stair_plan(v, level):
+    """Monolithic U-stair around the light shaft. level: 'main' or 'lower'."""
+    vx0, vy0, vx1, vy1 = VOID
+    (w0, w1), (e0, e1) = FLIGHT_W
+    lw = max(0.6, v.sc * 0.16)
+    out = []
+    lower = level == "lower"
+    if not lower:
+        out.append(v.rect(vx0, vy0, vx1, vy1, fill="#3a3632"))          # looking down into the void
+    out.append(v.rect(*SHAFT, fill=LIGHT, filter="url(#glow)", opacity="0.9"))
+    out.append(v.rect(*SHAFT, fill="url(#shaft_v)", stroke="#e0a948", stroke_width=lw))
+    # landing at +10: overhead on the lower floor, walkable underneath
+    if lower:
+        out.append(v.rect(vx0, vy0, vx1, LANDING_Y, fill="none", stroke=POCHE, stroke_width=lw,
+                          stroke_dasharray=f"{v.sc * 1.5:.1f} {v.sc:.1f}"))
+    else:
+        out.append(v.rect(vx0, vy0, vx1, LANDING_Y, fill="url(#conc_lt)", stroke=POCHE, stroke_width=lw))
+    # west flight (main -> landing), east flight (landing -> lower)
+    for (a, b), upper in (((w0, w1), True), ((e0, e1), False)):
+        solid = (level == "main" and upper) or (lower and not upper)
+        fill = "url(#conc_lt)" if solid else ("none" if lower else "#8b847a")
+        out.append(v.rect(a, LANDING_Y, b, vy1, fill=fill, stroke=POCHE, stroke_width=lw * 1.5,
+                          stroke_dasharray="" if solid else f"{v.sc * 1.5:.1f} {v.sc:.1f}"))
+        for yy in range(LANDING_Y + 3, vy1, 3):
+            out.append(v.line(a, yy, b, yy, stroke=POCHE if solid else "#5e5850", stroke_width=lw,
+                              stroke_dasharray="" if solid else f"{v.sc:.1f} {v.sc * 0.6:.1f}"))
+    if level == "main":
+        out.append(f'<path d="M{v.X((w0 + w1) / 2):.1f},{v.Y(vy1 - 2):.1f} L{v.X((w0 + w1) / 2):.1f},{v.Y(LANDING_Y + 2):.1f}" '
+                   f'stroke="{INK}" stroke-width="{lw * 1.6:.2f}" marker-end="url(#arr)"/>')
+        out.append(v.text((w0 + w1) / 2, vy1 + 2.6, "DN", size=max(7, v.sc * 2), weight=700))
+        # glass balustrade around the void except the top of the west flight
+        for seg in ((w1, vy1, vx1, vy1), (vx1, vy1, vx1, vy0), (vx1, vy0, vx0, vy0), (vx0, vy0, vx0, vy1)):
+            out.append(v.line(*seg, stroke=GLASS, stroke_width=lw * 2.2))
+    else:
+        out.append(f'<path d="M{v.X((e0 + e1) / 2):.1f},{v.Y(vy1 - 2):.1f} L{v.X((e0 + e1) / 2):.1f},{v.Y(LANDING_Y + 2):.1f}" '
+                   f'stroke="{INK}" stroke-width="{lw * 1.6:.2f}" marker-end="url(#arr)"/>')
+        out.append(v.text((e0 + e1) / 2, vy1 + 2.6, "UP", size=max(7, v.sc * 2), weight=700))
+        out.append(v.text((vx0 + vx1) / 2, (vy0 + LANDING_Y) / 2,
+                          f"walk under · headroom {LANDING_Y - LANDING_Y + 10 - LANDING_SLAB}+",
+                          size=max(6, v.sc * 1.6), weight=700, fill=FAINT, spacing=0.3))
+    if not lower:
+        out.append(v.rect(vx0, vy0, vx1, vy1, fill="none", stroke=POCHE, stroke_width=lw * 3))
+    return out
+
+
+# ---------------------------------------------------------------- 01 main floor
+def main_plan(v):
+    s = v.sc
+    out = []
+    # slab + floors
+    out.append(v.rect(0, 0, PLATE, PLATE, fill="#d9d1c4", stroke=POCHE, stroke_width=2.5))
+    out.append(v.rect(GLASS_IN, GLASS_IN, INT_X, PLATE - GLASS_IN, fill=STONE))
+    out.append(v.rect(PORTAL_X1, GLASS_IN, PLATE - GLASS_IN, PLATE - GLASS_IN, fill=STONE))
+    # portal paving
+    out.append(v.rect(INT_X, 0, PORTAL_X1, PLATE, fill="#e0d8ca"))
+    for xx in range(INT_X + 8, PORTAL_X1, 8):
+        out.append(v.line(xx, 0, xx, PLATE, stroke="#cbc2b3", stroke_width=0.7))
+    for yy in range(8, PLATE, 8):
+        out.append(v.line(INT_X, yy, PORTAL_X1, yy, stroke="#cbc2b3", stroke_width=0.7))
+
+    # rafts (drawn early so furniture sits on top)
+    for r in ((108, 34, 143, 94), (101, 142, 141, 168), (8, 172, 74, 236), (78, 172, 141, 236),
+              (204, 32, 236, 102), (204, 138, 236, 208)):
+        out += raft(v, *r)
+
+    # water channels with stone cubes
+    for (a, b, c, d) in CHANNELS:
+        out.append(v.rect(a, b, c, d, fill=WATER, stroke=WATER_EDGE, stroke_width=1))
+        for yy in (16, 30, 44):
+            out.append(v.rect(a + 0.6, yy, c - 0.6, yy + 3.2, fill=BLACK))
+
+    out += stair_plan(v, "main")
+    out += core(v, spawn=True)
+
+    reg("main", "core", *CORE, kind="solid")
+    reg("main", "stair void", *VOID, kind="solid")
+    for ch in CHANNELS:
+        reg("main", "water channel", *ch, kind="solid")
+    target("main", "stair top", [((FLIGHT_W[0][0] + FLIGHT_W[0][1]) / 2, VOID[3] + CLEAR_PRIMARY / 2 + 2)], CLEAR_PRIMARY)
+
+    # host desk against the core, east of the lift-lobby door
+    hx0 = AXIS_X + 8
+    out.append(v.rect(hx0, CORE[1] - 4, hx0 + 10, CORE[1] - 1, fill=OAK, stroke=INK, stroke_width=1))
+    out.append(v.line(hx0, CORE[1] - 4.6, hx0 + 10, CORE[1] - 4.6, stroke=BRASS, stroke_width=1.6))
+    reg("main", "host desk", hx0, CORE[1] - 4, hx0 + 10, CORE[1] - 1)
+    target("main", "host desk", [(hx0 + 5, CORE[1] - 4 - CLEAR_PRIMARY / 2 - 1)], CLEAR_PRIMARY)
+
+    # DJ booth on the axis, back against the south façade, facing the hall
+    out.append(v.rect(AXIS_X - 10, 10, AXIS_X + 10, 15, fill=POCHE, stroke=INK, stroke_width=1))
+    out.append(v.line(AXIS_X - 10, 15.5, AXIS_X + 10, 15.5, stroke=BRASS, stroke_width=1.6))
+    out.append(v.circle(AXIS_X, 7, 1.3, fill=INK))
+    for x0 in (AXIS_X - 15, AXIS_X + 12):
+        out.append(v.rect(x0, 6, x0 + 3, 12, fill=BLACK))
+    reg("main", "DJ booth", AXIS_X - 15, 6, AXIS_X + 15, 15.5)
+    target("main", "DJ (front)", [(AXIS_X, 22)], CLEAR_PRIMARY)
+
+    # lounge (south-west of hall): sofas face each other across a table, long axis north-south,
+    # leaving a 12-wide lane along the water channel
+    for ty in (52, 80):
+        out.append(v.rect(6, ty - 8, 9, ty + 8, fill="#efe7d8", stroke=INK, stroke_width=1))
+        out.append(v.rect(17, ty - 8, 20, ty + 8, fill="#efe7d8", stroke=INK, stroke_width=1))
+        out.append(v.rect(10.5, ty - 5, 15.5, ty + 5, fill=OAK, stroke=INK, stroke_width=1))
+        reg("main", "lounge group", 6, ty - 8, 20, ty + 8)
+        target("main", "lounge group", [(23.5, ty)])
+
+    # kitchen (west of core)
+    kx0, ky0, kx1, ky1 = 6, 134, 36, 168
+    out.append(v.rect(kx0, ky0, kx1, ky1, fill="#e2e2df", stroke=INK, stroke_width=1.2))
+    out.append(v.rect(kx0, ky0, kx0 + 4, ky1, fill="#b9bcbd", stroke=INK, stroke_width=0.8))
+    out.append(v.rect(14, 145, 30, 157, fill="#c9cccd", stroke=INK, stroke_width=1))
+    out.append(v.rect(kx0, ky1 - 4, kx1, ky1, fill="#b9bcbd", stroke=INK, stroke_width=0.8))
+    out.append(v.rect(kx0 + 6, ky0, kx1 - 2, ky0 + 4, fill="#f2d9c4", stroke=EMBER, stroke_width=1))
+    out.append(v.rect(kx1 - 0.8, 152, kx1 + 0.8, 160, fill=STONE))                 # door to the service lift
+    reg("main", "kitchen", kx0, ky0, kx1, ky1)
+    target("main", "butcher counter", [((kx0 + kx1) / 2, ky0 - 3)])
+    target("main", "kitchen pass", [((kx0 + kx1) / 2, ky1 + 3)])
+
+    # dining: south (hall), core side, north, banquette row along the north glass
+    for cx in (118, 136):
+        for cy in (44, 62, 80):
+            out += table(v, "main", "south dining table", cx, cy)
+    for cx in (113, 131):
+        out += table(v, "main", "core-side table", cx, 155)
+    for cx in (16, 36, 56, 76, 96, 116, 136):
+        for cy in (182, 200):
+            out += table(v, "main", "north dining table", cx, cy)
+    for cx in (40, 60, 80, 100):
+        out += table(v, "main", "banquette table", cx, 222.5, sides=(False, True))
+    out.append(v.rect(34, 226.5, 106, 230.5, fill=OAK, stroke=INK, stroke_width=1))
+    reg("main", "north banquette", 34, 226.5, 106, 230.5)
+
+    # portal: terrace grills (12 off the glass), lawn, cabanas, planters, loungers; the row and the
+    # planters break on the line of the two sliding openings
+    out.append(v.rect(*LAWN_RECT, fill="url(#lawn)", stroke=PLANT, stroke_width=1))
+    for cy in (66, 120, 174):
+        out.append(v.rect(CABANA_X - 6, cy - 6, CABANA_X + 6, cy + 6, fill="#f6f1e6", fill_opacity="0.75",
+                          stroke=OAK, stroke_width=2))
+        out.append(v.rect(CABANA_X - 4.8, cy - 4.8, CABANA_X + 4.8, cy + 4.8, fill="none", stroke="#d8cfbf",
+                          stroke_width=1, stroke_dasharray="4 3"))
+        out.append(v.circle(CABANA_X, cy, 0.9, fill=BRASS))
+        reg("main", "cabana", CABANA_X - 6, cy - 6, CABANA_X + 6, cy + 6, kind="solid")
+        target("main", "cabana", [(CABANA_X, cy - 9), (CABANA_X, cy + 9)])
+    for cy in (64, 84, 124, 144, 164, 184):
+        out += table(v, "main", "terrace grill", TERRACE_X, cy, rot=True, hood="vent")
+    for (a, b) in ((14, 40), (46, PORTAL_DOOR[0] - 6), (WING_DOOR[1] + 2, 136), (142, 194), (200, 226)):
+        out.append(v.rect(191, a, 198, b, fill=PLANT, stroke="#4f6b3b", stroke_width=1))
+        for yy in range(a + 4, b - 2, 9):
+            out.append(v.circle(194.5, yy, 2.8, fill="#86a465", stroke="#4f6b3b", stroke_width=0.8))
+        reg("main", "planter", 191, a, 198, b, kind="solid")
+    for cx in (150, 157, 164, 171, 178):
+        out.append(v.rect(cx - 1.6, 222, cx + 1.6, 230, fill=OAK_LT, stroke=INK, stroke_width=0.8))
+        out.append(v.rect(cx - 1.6, 10, cx + 1.6, 18, fill=OAK_LT, stroke=INK, stroke_width=0.8))
+    reg("main", "loungers", 148.4, 222, 179.6, 230)
+    reg("main", "loungers", 148.4, 10, 179.6, 18)
+    out.append(v.rect(150, 26, 186, 30, fill="#cfc6b6", stroke=INK, stroke_width=0.8))
+    out.append(v.rect(150, 210, 186, 214, fill="#cfc6b6", stroke=INK, stroke_width=0.8))
+    reg("main", "bench", 150, 26, 186, 30)
+    reg("main", "bench", 150, 210, 186, 214)
+    target("main", "garden lounge (south)", [(165, 22)])
+    target("main", "garden lounge (north)", [(165, 218)])
+    target("main", "portal (through the sliding opening)", [(INT_X + 8, sum(PORTAL_DOOR) / 2)], CLEAR_PRIMARY)
+    target("main", "east wing (through the sliding opening)", [(PORTAL_X1 + 6, sum(WING_DOOR) / 2)], CLEAR_PRIMARY)
+    for x in (160, 172, 184):
+        out.append(f'<path d="M{v.X(x):.1f},{v.Y(-6):.1f} L{v.X(x):.1f},{v.Y(5):.1f}" stroke="{GLASS}" '
+                   f'stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr_faint)"/>')
+        out.append(f'<path d="M{v.X(x):.1f},{v.Y(235):.1f} L{v.X(x):.1f},{v.Y(246):.1f}" stroke="{GLASS}" '
+                   f'stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr_faint)"/>')
+
+    # east wing tables
+    for cy in (40, 58, 76, 94, 146, 164, 182, 200):
+        out += table(v, "main", "east wing table", 220, cy)
+
+    # façades: glass + kinetic fins on interior and east wing; railings on the portal ends
+    g = GLASS_IN
+    out += facade_fins(v, g, g, g, PLATE - g, (-1, 0))
+    out += facade_fins(v, g, PLATE - g, INT_X, PLATE - g, (0, 1))
+    out += facade_fins(v, g, g, INT_X, g, (0, -1))
+    out += facade_fins(v, PORTAL_X1, PLATE - g, PLATE - g, PLATE - g, (0, 1))
+    out += facade_fins(v, PORTAL_X1, g, PLATE - g, g, (0, -1))
+    out += facade_fins(v, PLATE - g, g, PLATE - g, PLATE - g, (1, 0))
+    for x, (d0, d1) in ((INT_X, PORTAL_DOOR), (PORTAL_X1, WING_DOOR)):
+        for (a, b) in ((g, d0), (d1, PLATE - g)):
+            out.append(v.line(x, a, x, b, stroke=GLASS, stroke_width=3))
+        for yy in range(int(g) + 8, PLATE - int(g), 8):
+            if not d0 <= yy <= d1:
+                out.append(v.line(x - 0.8, yy, x + 0.8, yy, stroke=GLASS, stroke_width=1.6))
+        # sliding panels parked beside the opening
+        out.append(v.line(x - 1.2, d0 - 7, x - 1.2, d0, stroke=GLASS, stroke_width=1.4))
+        out.append(v.line(x - 1.2, d1, x - 1.2, d1 + 7, stroke=GLASS, stroke_width=1.4))
+        wall_with_openings("main", x - 0.5, g, x + 0.5, PLATE - g, [(d0, d1)], horizontal=False)
+    for yy in (0.8, PLATE - 0.8):
+        out.append(v.line(INT_X, yy, PORTAL_X1, yy, stroke=INK, stroke_width=1.4))
+        for xx in range(INT_X, PORTAL_X1 + 1, 4):
+            out.append(v.circle(xx, yy, 0.45, fill=INK))
+
+    out += columns(v)
+
+    # ---- labels
+    L = lambda *a, **k: out.append(v.text(*a, **k))
+    L(74, 191, "NORTH DINING", size=14, weight=700, spacing=3)
+    L(127, 53, "SOUTH DINING", size=12, weight=700, spacing=2.5)
+    L(121, 142.5, "CORE-SIDE DINING", size=10, weight=700, spacing=2)
+    L(CROSS[0], CROSS[1], "CENTRE", size=8, weight=700, fill=PAPER, spacing=1, halo=False)
+    L(17, 99, "LOUNGE", size=13, weight=700, spacing=3)
+    L(17, 95, "waiting · low oak + cream", size=9, fill=FAINT, spacing=0.5)
+    L(21, 140.8, "BUTCHER COUNTER", size=8, weight=700, fill="#9a4f25", spacing=1)
+    L(22, 152.5, "OPEN", size=11, weight=700, spacing=2.5)
+    L(22, 149.5, "KITCHEN", size=11, weight=700, spacing=2.5)
+    L(21, 171, "PASS → NORTH DINING", size=8, fill=FAINT, spacing=0.8)
+    L(AXIS_X, 104, "ENTRANCE HALL", size=13, weight=700, spacing=3)
+    L(AXIS_X, 100, "48 clear to mega-deck soffit", size=9, fill=FAINT, spacing=0.5)
+    L(AXIS_X + 13, 109.5, "HOST", size=8, weight=700, spacing=1.5)
+    L(AXIS_X - 13, CORE[1] - 3.2, "wordmark", size=7.5, fill=BRASS, spacing=0.5)
+    L(AXIS_X, 47.5, "MONOLITHIC STAIR · board-formed", size=9, weight=700, spacing=1)
+    L(AXIS_X, 77, "LIGHT SHAFT", size=8.5, weight=700, rotate=-90, halo=False, fill="#7a4e12")
+    L(AXIS_X, 20, "DJ · back to the façade", size=10, weight=700, spacing=1.5)
+    L(AXIS_X, 30, "open floor between the water channels", size=8.5, fill=FAINT, spacing=0.4)
+    L(175, 218, "WIND PORTAL", size=15, weight=700, spacing=4)
+    L(175, 214, f"open air · oak-slat soffit +{Z_SOFFIT}", size=9, fill=FAINT, spacing=0.5)
+    L(CABANA_X, 147, "LAWN", size=10, weight=700, fill="#4f6b3b", spacing=3)
+    L(CABANA_X, 75, "CABANA", size=7.5, fill=WALNUT, weight=700, spacing=1)
+    L(TERRACE_X, 199, "TERRACE GRILLS", size=8, weight=700, spacing=1, rotate=-90)
+    L((INT_X + PORTAL_X1) / 2, 97, "← sliding openings →", size=7.5, fill=GLASS, weight=700, spacing=0.5)
+    L((INT_X + PORTAL_X1) / 2, 4.6, "glass balustrade + invisible wall", size=7, fill=GLASS, weight=700,
+      spacing=0.3)
+    L((INT_X + PORTAL_X1) / 2, PLATE - 4.6, "glass balustrade + invisible wall", size=7, fill=GLASS,
+      weight=700, spacing=0.3)
+    L(175, 33, "GARDEN LOUNGE", size=9, weight=700, spacing=2)
+    L(233, 120, "EAST WING · GLASS DINING PAVILION", size=11, weight=700, spacing=2.5, rotate=-90)
+    L(175, -10, "WIND", size=9, fill=GLASS, weight=700, spacing=2)
+    L(175, 250, "WIND", size=9, fill=GLASS, weight=700, spacing=2)
+
+    # ---- grid, dims, section mark
+    for i, x in enumerate(RING):
+        out.append(v.line(x, -14, x, PLATE + 8, stroke=FAINT, stroke_width=0.8, stroke_dasharray="10 4 2 4"))
+        out.append(v.circle(x, PLATE + 12, 4, fill=PAPER, stroke=INK, stroke_width=1.2))
+        L(x, PLATE + 12, "ABC"[i], size=13, weight=700, halo=False)
+    for i, y in enumerate(RING):
+        out.append(v.line(-8, y, PLATE + 6, y, stroke=FAINT, stroke_width=0.8, stroke_dasharray="10 4 2 4"))
+        out.append(v.circle(-12, y, 4, fill=PAPER, stroke=INK, stroke_width=1.2))
+        L(-12, y, str(i + 1), size=13, weight=700, halo=False)
+
+    def dim(x0, x1, y, label):
+        out.append(v.line(x0, y, x1, y, stroke=INK, stroke_width=1))
+        for x in (x0, x1):
+            out.append(v.line(x, y - 1.6, x, y + 1.6, stroke=INK, stroke_width=1))
+            out.append(v.line(x - 1, y - 1, x + 1, y + 1, stroke=INK, stroke_width=1.8))
+        L((x0 + x1) / 2, y + 2.6, label, size=11, weight=600, spacing=0.5)
+
+    dim(0, INT_X, PLATE + 21, f"INTERIOR {INT_X}")
+    dim(INT_X, PORTAL_X1, PLATE + 21, f"PORTAL {PORTAL_X1 - INT_X}")
+    dim(PORTAL_X1, PLATE, PLATE + 21, f"WING {PLATE - PORTAL_X1}")
+    dim(0, PLATE, PLATE + 28, f"FLOOR PLATE {PLATE} × {PLATE} studs")
+
+    sec_y = (VOID[1] + VOID[3]) / 2 + 4
+    out.append(v.line(-6, sec_y, PLATE + 4, sec_y, stroke=INK, stroke_width=1.6, stroke_dasharray="18 5 3 5"))
+    for x in (-6, PLATE + 4):
+        out.append(f'<path d="M{v.X(x):.1f},{v.Y(sec_y):.1f} L{v.X(x):.1f},{v.Y(sec_y + 7):.1f}" '
+                   f'stroke="{INK}" stroke-width="2" marker-end="url(#arr)"/>')
+        L(x, sec_y - 3.5, "A", size=15, weight=800, halo=False)
+    return out, sec_y
+
+
+# ---------------------------------------------------------------- 02 lower floor
+def lower_plan(v, sec_y):
+    out = []
+    out.append(v.rect(0, 0, PLATE, PLATE, fill="#d9d1c4", stroke=POCHE, stroke_width=2))
+    out.append(v.rect(5, 5, INT_X, PLATE - 5, fill="#cbc1b2"))
+    out.append(v.rect(INT_X, PARTITION_Y, PLATE - 5, PLATE - 5, fill=CLUB))
+    out.append(v.rect(INT_X, 5, PLATE - 5, PARTITION_Y, fill=SPEAKEASY))
+    # solid perimeter wall (no façade views); the club sits behind a 2-stage door, the speakeasy behind the club
+    c0, c1 = CLUB_DOOR
+    s0, s1 = SPEAK_DOOR
+    for r in ((3, 3, 5, PLATE - 3), (3, PLATE - 5, PLATE - 3, PLATE - 3), (3, 3, PLATE - 3, 5),
+              (PLATE - 5, 3, PLATE - 3, PLATE - 3), (INT_X, 3, INT_X + 2, c0), (INT_X, c1, INT_X + 2, PLATE - 3),
+              (INT_X, PARTITION_Y, s0, PARTITION_Y + 2), (s1, PARTITION_Y, PLATE - 3, PARTITION_Y + 2)):
+        out.append(v.rect(*r, fill=POCHE))
+    out.append(v.rect(INT_X, c0, INT_X + 2, c1, fill="#57504a"))               # outer flush door
+    out.append(v.rect(s0, PARTITION_Y, s1, PARTITION_Y + 2, fill=WALNUT))      # hidden speakeasy door
+    for r in ((3, 3, 5, PLATE - 3), (3, PLATE - 5, PLATE - 3, PLATE - 3), (3, 3, PLATE - 3, 5),
+              (PLATE - 5, 3, PLATE - 3, PLATE - 3)):
+        reg("lower", "perimeter wall", *r, kind="solid")
+    wall_with_openings("lower", INT_X, 3, INT_X + 2, PLATE - 3, [CLUB_DOOR], horizontal=False)
+    wall_with_openings("lower", INT_X, PARTITION_Y, PLATE - 3, PARTITION_Y + 2, [SPEAK_DOOR], horizontal=True)
+    reg("lower", "core", *CORE, kind="solid")
+    reg("lower", "light shaft", *SHAFT, kind="solid")
+    reg("lower", "east flight", FLIGHT_W[1][0], LANDING_Y, FLIGHT_W[1][1], VOID[3], kind="solid")
+    g = 1.4
+    out += facade_fins(v, g, g, g, PLATE - g, (-1, 0), step=8)
+    out += facade_fins(v, g, PLATE - g, PLATE - g, PLATE - g, (0, 1), step=8)
+    out += facade_fins(v, g, g, PLATE - g, g, (0, -1), step=8)
+    out += facade_fins(v, PLATE - g, g, PLATE - g, PLATE - g, (1, 0), step=8)
+
+    # ---- night club (top two thirds): vestibule on the entry axis, stepped dance floor + DJ at the façade
+    #      wall, bar to the north, raised VIP behind a low wall to the south
+    def u_booth(x0, y0, opens_north, name):
+        yb = y0 if opens_north else y0 + 13
+        out.append(v.rect(x0, yb, x0 + 16, yb + 3, fill=WALNUT))
+        out.append(v.rect(x0, y0, x0 + 3, y0 + 16, fill=WALNUT))
+        out.append(v.rect(x0 + 13, y0, x0 + 16, y0 + 16, fill=WALNUT))
+        out.append(v.circle(x0 + 8, y0 + 8 + (1 if opens_north else -1), 3, fill="#2a2624", stroke="#6b5a48",
+                            stroke_width=0.8))
+        reg("lower", name, x0, y0, x0 + 16, y0 + 16)
+
+    vx0, vy0, vx1, vy1 = VESTIBULE
+    out.append(v.rect(vx0, vy0, vx1, vy1, fill="#2a2624"))
+    for r in ((vx0, vy1 - 2, vx1, vy1), (vx0, vy0, vx1, vy0 + 2), (vx1 - 2, vy0, vx1, c0), (vx1 - 2, c1, vx1, vy1)):
+        out.append(v.rect(*r, fill=POCHE))
+        reg("lower", "vestibule wall", *r, kind="solid")
+    out.append(v.rect(vx0 + 2, vy1 - 6, vx1 - 4, vy1 - 3, fill=WALNUT))          # coat check
+    out.append(v.rect(vx0 + 3, vy0 + 3, vx0 + 7, vy0 + 6, fill=BRASS))           # security podium
+    for y in (c0, c1):
+        out.append(v.line(vx1, y, vx1 + 4, CLUB_AXIS_Y, stroke=CLUB_INK, stroke_width=1))   # inner door
+    reg("lower", "coat check", vx0 + 2, vy1 - 6, vx1 - 4, vy1 - 3)
+    target("lower", "club flush door (outside)", [(INT_X - 6, CLUB_AXIS_Y)], CLEAR_PRIMARY)
+    target("lower", "club vestibule", [((vx0 + vx1) / 2, CLUB_AXIS_Y)])
+
+    # sunken dance pit: rim, two steps down, lit floor; rail on the rim, open toward the entry and the DJ
+    px0, py0, px1, py1 = DANCE
+    st = DANCE_STEP
+    out.append(v.rect(px0, py0, px1, py1, fill="#3a3430", stroke="#8a7560", stroke_width=1.2))
+    out.append(v.rect(px0 + st, py0 + st, px1 - st, py1 - st, fill="#2f2a27", stroke="#6b5a48", stroke_width=0.8))
+    fx0, fy0, fx1, fy1 = px0 + 2 * st, py0 + 2 * st, px1 - 2 * st, py1 - 2 * st
+    out.append(v.rect(fx0, fy0, fx1, fy1, fill="#4a4038", stroke="#6b5a48", stroke_width=1))
+    for i, x in enumerate(range(int(fx0), int(fx1), 4)):
+        for j, y in enumerate(range(int(fy0), int(fy1), 4)):
+            if (i + j) % 2 == 0:
+                out.append(v.rect(x + 0.4, y + 0.4, x + 3.6, y + 3.6, fill=LIGHT, opacity="0.2"))
+    cx_mid = (px0 + px1) / 2
+    for seg in ((px0, py0, px0, CLUB_AXIS_Y - 6), (px0, CLUB_AXIS_Y + 6, px0, py1),
+                (px0, py1, cx_mid - 6, py1), (cx_mid + 6, py1, px1, py1),
+                (px0, py0, cx_mid - 6, py0), (cx_mid + 6, py0, px1, py0)):
+        out.append(v.line(*seg, stroke=CLUB_INK, stroke_width=1.2, opacity="0.7"))
+    for (x0, y0, x1, y1) in ((px0 - 0.5, CLUB_AXIS_Y, px0 + 2 * st + 1, CLUB_AXIS_Y),
+                             (cx_mid, py1 + 0.5, cx_mid, py1 - 2 * st - 1), (cx_mid, py0 - 0.5, cx_mid, py0 + 2 * st + 1)):
+        out.append(f'<path d="M{v.X(x0):.1f},{v.Y(y0):.1f} L{v.X(x1):.1f},{v.Y(y1):.1f}" stroke="{CLUB_INK}" '
+                   f'stroke-width="1.2" marker-end="url(#arr)" opacity="0.8"/>')
+    target("lower", "dance floor", [((px0 + px1) / 2, CLUB_AXIS_Y)])
+
+    # DJ platform against the façade wall: console in front, DJ behind it, speakers closing both sides
+    jx0, jy0, jx1, jy1 = DJ_CLUB
+    out.append(v.rect(*DJ_PLATFORM, fill="#2a2624", stroke="#6b5a48", stroke_width=0.8))
+    out.append(v.rect(*DJ_CLUB, fill=POCHE, stroke=INK, stroke_width=1))
+    out.append(v.line(jx0 - 0.4, jy0, jx0 - 0.4, jy1, stroke=BRASS, stroke_width=1.6))
+    out.append(v.circle((jx1 + DJ_PLATFORM[2]) / 2, CLUB_AXIS_Y, 1.2, fill=CLUB_INK))
+    for y0 in (DJ_PLATFORM[1], jy1 + 2):
+        out.append(v.rect(jx0, y0, DJ_PLATFORM[2], y0 + 6, fill=BLACK, stroke="#6b5a48", stroke_width=0.6))
+    reg("lower", "club DJ platform", *DJ_PLATFORM)
+
+    # small service bar tucked against the west wall, north of the vestibule
+    out.append(v.rect(INT_X + 3, 192, INT_X + 6, 226, fill=LIGHT, opacity="0.45"))
+    out.append(v.rect(INT_X + 10, 194, INT_X + 14, 224, fill=WALNUT, stroke=INK, stroke_width=1))
+    out.append(v.line(INT_X + 14.4, 194, INT_X + 14.4, 224, stroke=BRASS, stroke_width=1.4))
+    for y in range(196, 224, 4):
+        out.append(v.circle(INT_X + 17, y, 1.1, fill="#8a7560", stroke=INK, stroke_width=0.6))
+    reg("lower", "service bar + stools", INT_X + 3, 192, INT_X + 18.1, 226)
+    target("lower", "service bar", [(INT_X + 21, 209)])
+
+    # raised VIP ledge to the south, rail overlooking the pit, two booths against the speakeasy wall
+    out.append(v.rect(166, PARTITION_Y + 2, 206, VIP_RAIL_Y, fill="#3f3530"))
+    out.append(v.rect(172, VIP_RAIL_Y, 186, VIP_RAIL_Y + 1.2, fill="#8a7560"))
+    out.append(v.rect(192, VIP_RAIL_Y, 206, VIP_RAIL_Y + 1.2, fill="#8a7560"))
+    reg("lower", "VIP rail", 172, VIP_RAIL_Y, 186, VIP_RAIL_Y + 1.2)
+    reg("lower", "VIP rail", 192, VIP_RAIL_Y, 206, VIP_RAIL_Y + 1.2)
+    for x0 in (174, 192):
+        u_booth(x0, PARTITION_Y + 4, True, "club VIP booth")
+        target("lower", "club VIP booth", [(x0 + 8, PARTITION_Y + 23)])
+
+    # ---- speakeasy (bottom third): bar against the partition, armchairs, booths along the south wall
+    out.append(v.rect(168, 74, 208, 78, fill=LIGHT, opacity="0.5"))
+    out.append(v.rect(170, 64, 206, 69, fill=WALNUT, stroke=INK, stroke_width=1))
+    out.append(v.line(170, 63.6, 206, 63.6, stroke=BRASS, stroke_width=1.4))
+    for x in range(173, 205, 5):
+        out.append(v.circle(x, 61, 1.1, fill="#8a7560", stroke=INK, stroke_width=0.6))
+    reg("lower", "speakeasy bar", 168, 59.9, 208, 78)
+    target("lower", "speakeasy bar", [(188, 56)])
+    for tx in (162, 184, 206):
+        for dx in (-5.5, 5.5):
+            out.append(v.rect(tx + dx - 1.6, 40.4, tx + dx + 1.6, 43.6, fill=WALNUT, stroke=INK, stroke_width=0.6))
+        out.append(v.circle(tx, 42, 2.4, fill="#2a2624", stroke="#6b5a48", stroke_width=0.8))
+        reg("lower", "speakeasy armchairs", tx - 7.1, 39.6, tx + 7.1, 44.4)
+        target("lower", "speakeasy armchairs", [(tx, 48)])
+    for x0 in (152, 170, 188):
+        u_booth(x0, 6, True, "speakeasy booth")
+        target("lower", "speakeasy booth", [(x0 + 8, 25)])
+
+    # ---- private rooms: north row (A3 / B3 stand as features in the wide end rooms) and west rows
+    for (a, b, tx) in ((5, 52, 40), (52, 72, 62), (72, 92, 82), (92, INT_X, 102)):
+        out.append(v.rect(a, 204, b, PLATE - 5, fill="#b9ad9b", stroke=POCHE, stroke_width=1.6))
+        out.append(v.line(a + 4, 204, b - 4, 204, stroke=LIGHT, stroke_width=3))
+        reg("lower", "north private room", a, 204, b, PLATE - 5, kind="room")
+        for r in ((a, 204, a + 0.8, PLATE - 5), (b - 0.8, 204, b, PLATE - 5)):
+            reg("lower", "room wall", *r, kind="solid")
+        wall_with_openings("lower", a, 204, b, 204.8, [(a + 4, b - 4)], horizontal=True)
+        out += table(v, "lower", "private-room table", tx, 220, sides=(True, True), seats=4)
+    for (b, d) in ((40, 72), (72, 104), (136, 166), (166, 196)):
+        out.append(v.rect(5, b, 36, d, fill="#b9ad9b", stroke=POCHE, stroke_width=1.6))
+        out.append(v.line(36, b + 4, 36, d - 4, stroke=LIGHT, stroke_width=3))
+        reg("lower", "west private room", 5, b, 36, d, kind="room")
+        for r in ((5, b, 36, b + 0.8), (5, d - 0.8, 36, d)):
+            reg("lower", "room wall", *r, kind="solid")
+        wall_with_openings("lower", 35.2, b, 36, d, [(b + 4, d - 4)], horizontal=False)
+        out += table(v, "lower", "private-room table", 20, (b + d) / 2, rot=True, sides=(True, True), seats=4)
+
+    # communal grill counter (north of core)
+    out.append(v.rect(44, 181, 124, 188, fill="#2f2c2a", stroke=INK, stroke_width=1.2))
+    for x in range(49, 122, 10):
+        out.append(v.circle(x, 184.5, 1.4, fill=EMBER))
+        out.append(v.circle(x, 184.5, 2.3, fill="none", stroke=BRASS, stroke_width=0.9))
+    for x in range(47, 123, 5):
+        out.append(v.circle(x, 178.5, 1.1, fill=OAK_LT, stroke=INK, stroke_width=0.6))
+        out.append(v.circle(x, 190.5, 1.1, fill=OAK_LT, stroke=INK, stroke_width=0.6))
+    reg("lower", "communal counter + stools", 44, 177.4, 124, 191.6)
+    target("lower", "communal counter (south side)", [(84, 170)], CLEAR_PRIMARY)
+    target("lower", "communal counter (north side)", [(84, 197)])
+    target("lower", "north private rooms (front)", [(74, 198)], CLEAR_PRIMARY)
+
+    # glass-enclosed bar at the stair foot, backlit back-bar along the south wall
+    gx0, gy0, gx1, gy1 = BAR_GLASS
+    out.append(v.rect(gx0 + 4, 18, gx1 - 4, 23, fill=WALNUT, stroke=INK, stroke_width=1.2))
+    out.append(v.line(gx0 + 4, 23.4, gx1 - 4, 23.4, stroke=BRASS, stroke_width=1.6))
+    out.append(v.rect(gx0 + 2, 6, gx1 - 2, 10, fill=LIGHT, opacity="0.9"))
+    out.append(v.rect(gx0 + 2, 6, gx1 - 2, 10, fill=LIGHT, filter="url(#glow)", opacity="0.6"))
+    for x in range(gx0 + 7, gx1 - 4, 5):
+        out.append(v.circle(x, 26, 1.1, fill=OAK_LT, stroke=INK, stroke_width=0.6))
+    reg("lower", "bar counter + stools", gx0 + 4, 18, gx1 - 4, 27.1)
+    d0, d1 = BAR_DOOR
+    out.append(v.rect(gx0, gy0, gx1, gy1, fill=GLASS, opacity="0.08"))
+    for seg in ((gx0, gy0, gx0, gy1), (gx1, gy0, gx1, gy1), (gx0, gy1, d0, gy1), (d1, gy1, gx1, gy1)):
+        out.append(v.line(*seg, stroke=GLASS, stroke_width=2.6))
+    for x in range(gx0 + 6, gx1, 6):
+        if not d0 <= x <= d1:
+            out.append(v.line(x, gy1 - 0.8, x, gy1 + 0.8, stroke=GLASS, stroke_width=1.4))
+    for y in range(gy0 + 6, gy1, 6):
+        for x in (gx0, gx1):
+            out.append(v.line(x - 0.8, y, x + 0.8, y, stroke=GLASS, stroke_width=1.4))
+    for a, b in ((d0, AXIS_X), (d1, AXIS_X)):
+        out.append(v.line(a, gy1, a + (b - a) * 0.7, gy1 + 4, stroke=GLASS, stroke_width=1.2))
+    out.append(v.line(d0, gy1, d1, gy1, stroke=GLASS, stroke_width=0.8, stroke_dasharray="3 3"))
+    reg("lower", "glass bar enclosure", gx0, gy0, gx1, gy1, kind="room")
+    for r in ((gx0, gy0, gx0 + 0.8, gy1), (gx1 - 0.8, gy0, gx1, gy1)):
+        reg("lower", "bar glass", *r, kind="solid")
+    wall_with_openings("lower", gx0, gy1 - 0.8, gx1, gy1, [(d0, d1)], horizontal=True)
+    target("lower", "glass bar door (outside)", [(AXIS_X, gy1 + 6)], CLEAR_PRIMARY)
+    target("lower", "glass bar (inside, at the stools)", [(AXIS_X, gy1 - 6)])
+
+    # bar lounge: low tables with walnut seats on all four sides
+    for tx, ty in ((108, 60), (130, 60), (108, 82), (130, 82), (118, 154)):
+        for dx, dy in ((0, 5.5), (0, -5.5), (5.5, 0), (-5.5, 0)):
+            out.append(v.rect(tx + dx - 1.3, ty + dy - 1.3, tx + dx + 1.3, ty + dy + 1.3, fill=WALNUT,
+                              stroke=INK, stroke_width=0.6))
+        out.append(v.circle(tx, ty, 3, fill="#3d3a37", stroke=INK, stroke_width=0.8))
+        reg("lower", "bar lounge group", tx - 6.8, ty - 6.8, tx + 6.8, ty + 6.8)
+        target("lower", "bar lounge group", [(tx, ty + 9.8), (tx, ty - 9.8), (tx + 9.8, ty), (tx - 9.8, ty)])
+
+    out += stair_plan(v, "lower")
+    out += core(v, spawn=False, svc_door="north")
+    # staff route: service lift (north door) -> west lane -> along the landing -> bar door
+    out.append(f'<path d="M{v.X(CORE[0] + 8):.1f},{v.Y(CORE[3] + 1):.1f} L{v.X(CORE[0] + 8):.1f},{v.Y(170):.1f} '
+               f'L{v.X(40):.1f},{v.Y(170):.1f} '
+               f'L{v.X(40):.1f},{v.Y(BAR_GLASS[3] + 6):.1f} L{v.X(AXIS_X - 2):.1f},{v.Y(BAR_GLASS[3] + 6):.1f} L{v.X(AXIS_X - 2):.1f},{v.Y(BAR_GLASS[3] - 4):.1f}" '
+               f'fill="none" stroke="{EMBER}" stroke-width="1.4" stroke-dasharray="5 4"/>')
+    out += columns(v)
+
+    L = lambda *a, **k: out.append(v.text(*a, **k))
+    L(AXIS_X, 34, "BAR", size=11, weight=700, spacing=3)
+    L(AXIS_X, 30.5, "glass-enclosed", size=7, fill=GLASS, weight=700, spacing=0.8)
+    L(AXIS_X, 13.8, "back-lit back-bar", size=7, fill=WALNUT, spacing=0.5)
+    L(84, 194.5, "COMMUNAL GRILL COUNTER", size=8.5, weight=700, spacing=1.5)
+    L(74, 230, "PRIVATE ROOMS · walnut · glowing sliding screens", size=7.5, weight=700, spacing=0.8)
+    L(114, 96, "BAR LOUNGE", size=8.5, weight=700, spacing=1.5)
+    L(40, 128, "staff route", size=7, fill=EMBER, rotate=-90, spacing=0.5)
+    L(AXIS_X, 100.5, "LIGHT SHAFT BASE", size=7, fill="#7a4e12", weight=700, spacing=0.5)
+    L(195, 220, "NIGHT CLUB", size=11, weight=700, fill=CLUB_INK, spacing=3, halo=False)
+    L(195, 215.5, "top ⅔ · dimly lit", size=7, fill="#b9a98f", spacing=0.4, halo=False)
+    L(195, 172, "DANCE FLOOR", size=9, weight=700, fill=CLUB_INK, spacing=2, halo=False)
+    L(195, 167.5, "sunken · 2 steps down", size=7, fill="#e9dcc4", spacing=0.4, halo=False)
+    L(229, 194, "DJ", size=8, weight=700, fill=CLUB_INK, spacing=1.5, halo=False)
+    L(INT_X + 21, 209, "SERVICE BAR", size=6.5, weight=700, fill=CLUB_INK, spacing=1, rotate=-90, halo=False)
+    L(189, 114, "VIP · raised ledge", size=7, weight=700, fill=CLUB_INK, spacing=1, halo=False)
+    L(156, CLUB_AXIS_Y, "ENTRY", size=7, weight=700, fill=CLUB_INK, spacing=1.5, halo=False)
+    L(156, CLUB_AXIS_Y + 11, "coat check", size=6, fill="#b9a98f", spacing=0.3, halo=False)
+    L(158, CLUB_AXIS_Y - 9.5, "security", size=6, fill="#b9a98f", spacing=0.3, halo=False)
+    L(INT_X - 3.5, CLUB_AXIS_Y, "FLUSH DOOR", size=6.5, weight=700, fill=INK, rotate=-90, spacing=1, halo=False)
+    L(195, 163.5, f"−{PIT_DEPTH} · two 1-stud risers", size=6.5, fill="#b9a98f", spacing=0.3, halo=False)
+    L(189, 109.5, f"+{VIP_RISE} · one 1-stud riser at the gap", size=6, fill="#b9a98f", spacing=0.3, halo=False)
+    # section mark A-A
+    out.append(v.line(-6, sec_y, PLATE + 4, sec_y, stroke=INK, stroke_width=1.2, stroke_dasharray="14 4 2 4"))
+    for x in (-6, PLATE + 4):
+        out.append(f'<path d="M{v.X(x):.1f},{v.Y(sec_y):.1f} L{v.X(x):.1f},{v.Y(sec_y + 7):.1f}" '
+                   f'stroke="{INK}" stroke-width="1.6" marker-end="url(#arr)"/>')
+        L(x, sec_y - 4, "A", size=11, weight=800, halo=False)
+    L((s0 + s1) / 2, PARTITION_Y + 6, "hidden door", size=6, weight=700, fill=CLUB_INK, spacing=0.5, halo=False)
+    L(176, 53.5, "SPEAKEASY", size=10, weight=700, fill=CLUB_INK, spacing=3, halo=False)
+    L(176, 49.5, "bottom ⅓ · only through the club", size=7, fill="#b9a98f", spacing=0.4, halo=False)
+    return out
+
+
+# ---------------------------------------------------------------- 03 section A-A
+def avatar(v, x, z, sc_fill=INK):
+    h = AVATAR_H
+    return [v.circle(x, z + h - 0.65, 0.65, fill=sc_fill),
+            v.rect(x - 0.8, z + 2.6, x + 0.8, z + h - 1.4, fill=sc_fill),
+            v.rect(x - 0.7, z, x - 0.1, z + 2.6, fill=sc_fill),
+            v.rect(x + 0.1, z, x + 0.7, z + 2.6, fill=sc_fill)]
+
+
+def section(v, sec_y):
+    out = []
+    W = PLATE
+    # tower above / below hint
+    for z in (Z_DECK_TOP + 4, Z_DECK_TOP + 8):
+        out.append(v.line(-4, z, W + 4, z, stroke=FAINT, stroke_width=1))
+    for z in (Z_DECK_BOT - 4, Z_DECK_BOT - 8):
+        out.append(v.line(-4, z, W + 4, z, stroke=FAINT, stroke_width=1))
+    out.append(v.text(W / 2, Z_DECK_TOP + 6, "TOWER FLOORS ABOVE", size=9, fill=FAINT, spacing=2))
+    out.append(v.text(W / 2, Z_DECK_BOT - 6, "TOWER FLOORS BELOW", size=9, fill=FAINT, spacing=2))
+
+    # elevation beyond the cut: core face and the grid-2 columns
+    out.append(v.rect(CORE[0], Z_LOWER, CORE[2], Z_SOFFIT, fill="#ddd6ca", stroke=FAINT, stroke_width=1))
+    out.append(v.rect(AXIS_X - 6, Z_MAIN, AXIS_X + 6, Z_MAIN + 10, fill=DARK_STONE))
+    for x in (COL_INSET, PLATE // 2, PLATE - COL_INSET):
+        if x == PLATE // 2:
+            continue
+        out.append(v.rect(x - COL_R, Z_LOWER, x + COL_R, Z_SOFFIT, fill="url(#conc_lt)", stroke=FAINT,
+                          stroke_width=1))
+
+    cx = CROSS[0]
+    out.append(v.rect(cx - CROSS_SPAN / 2, Z_LOWER, cx + CROSS_SPAN / 2, Z_SOFFIT, fill="url(#conc_lt)",
+                      stroke=FAINT, stroke_width=1))
+    out.append(v.rect(cx - CROSS_ARM / 2, Z_LOWER, cx + CROSS_ARM / 2, Z_SOFFIT, fill="none", stroke=FAINT,
+                      stroke_width=1))
+
+    # lower floor, mechanical
+    out.append(v.rect(5, Z_LOWER, INT_X, Z_LOWER_CEIL, fill="#cbc1b2", fill_opacity="0.55"))
+    # speakeasy at the cut; the club/speakeasy partition closes the view north, the back-bar is cut
+    out.append(v.rect(INT_X, Z_LOWER, W - 5, Z_LOWER_CEIL, fill=SPEAKEASY))
+    out.append(v.rect(168, Z_LOWER, 208, Z_LOWER + 9, fill=LIGHT, opacity="0.5"))
+    out.append(v.rect(SPEAK_DOOR[0], Z_LOWER, SPEAK_DOOR[1], Z_LOWER + 10, fill="none", stroke=WALNUT,
+                      stroke_width=1.2))
+    out.append(v.rect(3, Z_LOWER, 5, Z_LOWER_CEIL, fill=POCHE))
+    out.append(v.rect(W - 5, Z_LOWER, W - 3, Z_LOWER_CEIL, fill=POCHE))
+    out.append(v.rect(INT_X, Z_LOWER, INT_X + 2, Z_LOWER_CEIL, fill=POCHE))
+    out.append(v.rect(36, Z_LOWER, 37, Z_LOWER_CEIL, fill=POCHE))
+
+    # mega-decks
+    out.append(v.rect(0, Z_DECK_BOT, W, Z_LOWER, fill="url(#deck)", stroke=POCHE, stroke_width=1.5))
+    out.append(v.rect(0, Z_SOFFIT, W, Z_DECK_TOP, fill="url(#deck)", stroke=POCHE, stroke_width=1.5))
+    for z in ((Z_DECK_BOT + Z_LOWER) / 2, (Z_SOFFIT + Z_DECK_TOP) / 2):
+        out.append(v.line(-0.6, z, -0.6, z, stroke=BRASS, stroke_width=2))
+    # floor slab between floors, interrupted by the stair void
+    out.append(v.rect(0, Z_LOWER_CEIL, VOID[0], Z_MAIN, fill=POCHE))
+    out.append(v.rect(VOID[2], Z_LOWER_CEIL, W, Z_MAIN, fill=POCHE))
+
+    # light shaft
+    out.append(v.rect(*[SHAFT[0], Z_LOWER, SHAFT[2], Z_SOFFIT], fill=LIGHT, filter="url(#glow)", opacity="0.75"))
+    out.append(v.rect(SHAFT[0], Z_LOWER, SHAFT[2], Z_SOFFIT, fill="url(#shaft_v)", stroke="#e0a948", stroke_width=1))
+
+    # stair: west flight cut at its height on sec_y, east flight likewise
+    (w0, w1), (e0, e1) = FLIGHT_W
+    run = VOID[3] - LANDING_Y
+    z_land = (Z_MAIN + Z_LOWER) / 2
+    zw = z_land + (sec_y - LANDING_Y) / run * (Z_MAIN - z_land)
+    ze = z_land - (sec_y - LANDING_Y) / run * (z_land - Z_LOWER)
+    out.append(v.rect(w0, zw, w1, Z_MAIN, fill="none", stroke=FAINT, stroke_width=1))
+    for z in range(int(zw) + 1, Z_MAIN):
+        out.append(v.line(w0, z, w1, z, stroke=FAINT, stroke_width=0.7))
+    out.append(v.rect(w0, zw - 3, w1, zw, fill=POCHE))
+    out.append(v.rect(e0, Z_LOWER, e1, ze, fill="none", stroke=FAINT, stroke_width=1))
+    for z in range(int(Z_LOWER) + 1, int(ze) + 1):
+        out.append(v.line(e0, z, e1, z, stroke=FAINT, stroke_width=0.7))
+    out.append(v.rect(e0, ze - 3, e1, ze, fill=POCHE))
+    for x in (VOID[0], VOID[2]):
+        out.append(v.line(x, Z_MAIN, x, Z_MAIN + 3.5, stroke=GLASS, stroke_width=2))
+
+    # water channels cut
+    for (a, _, c, _) in CHANNELS:
+        out.append(v.rect(a, Z_MAIN - 1, c, Z_MAIN, fill=WATER, stroke=WATER_EDGE, stroke_width=0.8))
+
+    # façade glass + fins, portal glass, soffit slats
+    for x, nx in ((GLASS_IN, -1), (PLATE - GLASS_IN, 1)):
+        out.append(v.line(x, Z_MAIN, x, Z_SOFFIT, stroke=GLASS, stroke_width=2.4))
+        for z in range(Z_LOWER, Z_SOFFIT, 4):
+            out.append(v.line(x + nx * 0.4, z, x + nx * 2.8, z + 1.2, stroke="#7d756b", stroke_width=1.4))
+    for x in (INT_X, PORTAL_X1):
+        out.append(v.line(x, Z_MAIN, x, Z_SOFFIT, stroke=GLASS, stroke_width=2.4))
+    for x in range(INT_X + 2, PORTAL_X1, 2):
+        out.append(v.line(x, Z_SOFFIT - 1.6, x, Z_SOFFIT, stroke=OAK, stroke_width=1.4))
+    for x in list(range(4, INT_X, 2)) + list(range(PORTAL_X1 + 2, PLATE - 2, 2)):
+        pass
+
+    # rafts + hoods + tables
+    for (a, b, xs) in ((108, 143, (118, 136)), (204, 236, (220,))):
+        out.append(v.rect(a, Z_RAFT, b, Z_RAFT + 1, fill=OAK, stroke=WALNUT, stroke_width=0.8))
+        for x in xs:
+            out.append(v.line(x, Z_MAIN + 13, x, Z_RAFT, stroke=INK, stroke_width=1))
+            out.append(v.rect(x - 2.8, Z_MAIN + 9, x + 2.8, Z_MAIN + 13, fill=BLACK))
+            out.append(v.rect(x - 2.8, Z_MAIN + 9, x + 2.8, Z_MAIN + 9.4, fill=BRASS))
+            out.append(v.rect(x - 6, Z_MAIN + 3, x + 6, Z_MAIN + 3.8, fill="#3d3a37"))
+            out.append(v.rect(x - 0.8, Z_MAIN, x + 0.8, Z_MAIN + 3, fill="#3d3a37"))
+    # lounge sofa, portal planting + cabana, lower floor furniture
+    for (a, b) in ((6, 9), (17, 20)):
+        out.append(v.rect(a, Z_MAIN, b, Z_MAIN + 2.4, fill="#efe7d8", stroke=INK, stroke_width=0.8))
+    out.append(v.rect(10.5, Z_MAIN, 15.5, Z_MAIN + 1.4, fill=OAK))
+    out.append(v.rect(LAWN_RECT[0], Z_MAIN, LAWN_RECT[2], Z_MAIN + 0.6, fill=LAWN))
+    out.append(v.rect(CABANA_X - 6, Z_MAIN, CABANA_X + 6, Z_MAIN + 12, fill="none", stroke=OAK, stroke_width=1.8))
+    out.append(v.rect(CABANA_X - 6, Z_MAIN + 11, CABANA_X + 6, Z_MAIN + 12, fill=OAK))
+    for tx in (108, 130):                                   # bar-lounge groups cut at y = 76
+        out.append(v.rect(tx - 3, Z_LOWER, tx + 3, Z_LOWER + 1.4, fill="#3d3a37"))
+        for dx in (-5.5, 5.5):
+            out.append(v.rect(tx + dx - 1.3, Z_LOWER, tx + dx + 1.3, Z_LOWER + 1.8, fill=WALNUT))
+    out.append(v.rect(191, Z_MAIN, 198, Z_MAIN + 3, fill=PLANT))
+    out.append(v.line(194.5, Z_MAIN + 3, 194.5, Z_MAIN + 13, stroke="#5a4a3a", stroke_width=1.4))
+    out.append(v.circle(194.5, Z_MAIN + 16, 4.5, fill="#86a465", stroke="#4f6b3b", stroke_width=0.8))
+    out.append(v.rect(TERRACE_X - 3, Z_MAIN + 3, TERRACE_X + 3, Z_MAIN + 3.8, fill="#3d3a37"))
+    out.append(v.rect(TERRACE_X - 3, Z_MAIN + 5.5, TERRACE_X + 3, Z_MAIN + 6.3, fill=BLACK))
+    out.append(v.rect(137, Z_LOWER, 141, Z_LOWER + 4.5, fill=WALNUT))
+    out.append(v.rect(14, Z_LOWER + 3, 26, Z_LOWER + 3.8, fill="#3d3a37"))
+
+    for x, z in ((26, Z_MAIN), (127, Z_MAIN), (150, Z_MAIN), (212, Z_MAIN), (112, Z_LOWER), (102, Z_LOWER)):
+        out += avatar(v, x, z)
+
+
+    # labels + levels
+    L = lambda *a, **k: out.append(v.text(*a, **k))
+    L(30, Z_MAIN + 34, "MAIN FLOOR", size=10, weight=700, spacing=2)
+    L(30, Z_MAIN + 30.5, "48 clear · one volume", size=8, fill=FAINT, spacing=0.5)
+    L(172, Z_MAIN + 34, "WIND PORTAL", size=10, weight=700, spacing=2)
+    L(172, Z_MAIN + 30.5, "open air", size=8, fill=FAINT, spacing=0.5)
+    L(220, Z_MAIN + 34, "EAST WING", size=9, weight=700, spacing=1.5)
+    L(118, Z_LOWER + 11, "LOWER FLOOR · 16", size=9, weight=700, spacing=1.5)
+    L(188, Z_LOWER + 12.5, "SPEAKEASY", size=9, weight=700, fill=CLUB_INK, spacing=2, halo=False)
+    L(188, Z_LOWER + 10.5 - 0.5, "night club beyond the wall", size=7, fill="#b9a98f", spacing=0.4, halo=False)
+    L(W / 2, (Z_SOFFIT + Z_DECK_TOP) / 2, "MEGA-DECK · structural junction · 12 deep", size=9, weight=700,
+      fill="#f3efe7", spacing=1.5, halo=False)
+    L(W / 2, (Z_DECK_BOT + Z_LOWER) / 2, "MEGA-DECK · 12 deep", size=9, weight=700, fill="#f3efe7",
+      spacing=1.5, halo=False)
+    L(AXIS_X, Z_MAIN + 30, "LIGHT SHAFT", size=8, weight=700, rotate=-90, fill="#7a4e12", halo=False)
+    L(122, Z_RAFT + 3, f"oak raft +{Z_RAFT} · hoods", size=7.5, fill=WALNUT, spacing=0.5)
+
+    levels = ((Z_DECK_TOP, "+80  deck top"), (Z_SOFFIT, "+68  soffit"), (Z_RAFT, "+44  rafts"),
+              (Z_MAIN, "+20  main FFL"), (Z_LOWER_CEIL, "+16  lower ceiling"), (Z_LOWER, "±0  lower FFL"),
+              (Z_DECK_BOT, "−12  deck bottom"))
+    for z, t in levels:
+        out.append(v.line(W + 2, z, W + 8, z, stroke=INK, stroke_width=1))
+        out.append(v.poly([(W + 4, z), (W + 3, z + 1.2), (W + 5, z + 1.2)], fill=INK))
+        L(W + 9, z, t, size=9, anchor="start", weight=600, spacing=0.3)
+    return out
+
+
+# ---------------------------------------------------------------- legend, notes, sheet
+def legend(x, y):
+    out = []
+    items = [
+        ("col", "Mega-column Ø16 · raw board-formed"),
+        ("cross", "Cruciform centre column · arms 16"),
+        ("poche", "Core walls / cut structure"),
+        ("glass", "Glass + kinetic fins"),
+        ("raft", f"Oak raft overhead (+{Z_RAFT})"),
+        ("grill", "Grill table · 6 seats · hood (pendant)"),
+        ("vent", "Terrace grill · horizontal vent"),
+        ("water", "Water channel + stone cubes"),
+        ("light", "Light shaft (+0 → +68)"),
+        ("lawn", "Lawn / planting"),
+        ("brass", "Brass accent"),
+        ("club", "Night club / speakeasy · dim"),
+    ]
+    out.append(stext(x, y, "LEGEND", 13, weight=700, spacing=3))
+    for i, (k, t) in enumerate(items):
+        cx = x + (i // 6) * 330
+        cy = y + 30 + (i % 6) * 30
+        sw = {
+            "col": f'<circle cx="{cx + 14}" cy="{cy - 4}" r="11" fill="url(#conc)" stroke="{POCHE}" stroke-width="2"/>',
+            "cross": f'<path d="M{cx + 9},{cy - 16} h10 v8 h8 v10 h-8 v8 h-10 v-8 h-8 v-10 h8 z" fill="url(#conc)" stroke="{POCHE}" stroke-width="2"/>',
+            "poche": f'<rect x="{cx}" y="{cy - 14}" width="28" height="18" fill="{POCHE}"/>',
+            "glass": f'<line x1="{cx}" y1="{cy - 5}" x2="{cx + 28}" y2="{cy - 5}" stroke="{GLASS}" stroke-width="3"/>'
+                     + "".join(f'<line x1="{cx + d}" y1="{cy - 5}" x2="{cx + d - 4}" y2="{cy + 3}" stroke="#7d756b" stroke-width="2"/>' for d in (4, 14, 24)),
+            "raft": f'<rect x="{cx}" y="{cy - 14}" width="28" height="18" fill="{OAK}" fill-opacity="0.1" stroke="{OAK}" stroke-width="2" stroke-dasharray="6 3"/>',
+            "grill": f'<rect x="{cx}" y="{cy - 12}" width="28" height="15" fill="#3d3a37"/><circle cx="{cx + 14}" cy="{cy - 4.5}" r="7" fill="none" stroke="{BLACK}" stroke-width="3"/><circle cx="{cx + 14}" cy="{cy - 4.5}" r="7" fill="none" stroke="{BRASS}" stroke-width="1"/><circle cx="{cx + 14}" cy="{cy - 4.5}" r="3.5" fill="{EMBER}"/>',
+            "vent": f'<rect x="{cx + 6}" y="{cy - 16}" width="16" height="24" fill="#3d3a37"/><rect x="{cx + 12.5}" y="{cy - 14}" width="3" height="20" fill="{BLACK}"/>',
+            "water": f'<rect x="{cx}" y="{cy - 12}" width="28" height="14" fill="{WATER}" stroke="{WATER_EDGE}"/><rect x="{cx + 10}" y="{cy - 10}" width="8" height="10" fill="{BLACK}"/>',
+            "light": f'<rect x="{cx}" y="{cy - 14}" width="28" height="18" fill="{LIGHT}" stroke="#e0a948"/>',
+            "lawn": f'<rect x="{cx}" y="{cy - 14}" width="28" height="18" fill="url(#lawn)" stroke="{PLANT}"/>',
+            "brass": f'<line x1="{cx}" y1="{cy - 5}" x2="{cx + 28}" y2="{cy - 5}" stroke="{BRASS}" stroke-width="4"/>',
+            "club": f'<rect x="{cx}" y="{cy - 14}" width="28" height="18" fill="{CLUB}"/><rect x="{cx + 4}" y="{cy - 10}" width="8" height="8" fill="{LIGHT}" opacity="0.3"/><rect x="{cx + 16}" y="{cy - 4}" width="8" height="6" fill="{LIGHT}" opacity="0.3"/>',
+            "mech": f'<rect x="{cx}" y="{cy - 14}" width="28" height="18" fill="url(#mech)" stroke="{FAINT}"/>',
+        }[k]
+        out.append(sw)
+        out.append(stext(cx + 40, cy, t, 12.5, weight=500, spacing=0.3))
+    return out
+
+
+def notes(x, y):
+    lines = [
+        ("STRUCTURE", f"8 ring mega-columns Ø16 at grid A/B/C × 1/2/3, inset 20 · cruciform centre column at B2 (arms {CROSS_ARM}, span {CROSS_SPAN})"),
+        ("", "12-deep mega-decks above and below"),
+        ("", "Core 48 × 48 (lifts, fire stair, service lift) · no other columns in the plate"),
+        ("HEIGHTS", f"Datum = lower floor ±0 · main floor +{Z_MAIN} (48 clear) · rafts +{Z_RAFT} · soffit +{Z_SOFFIT} · pit −{PIT_DEPTH} · VIP +{VIP_RISE} (1-stud risers)"),
+        ("DOORS", "10 high · 14 sliding (portal, wing) · 12 double (core, bar) · 8 (club, service) · 6 (hidden)"),
+        ("ARRIVAL", "Spawn lift lobby → hall → monolithic stair on the axis → split water channels → DJ, back to the façade"),
+        ("DINING", "Main-floor grill tables seat 6 (12 × 6 stone top, one grill + hood) · lower private rooms seat 4"),
+        ("AXIS", "Entrance axis on the core centreline, between grid A and B, so the view runs clear of grid-B columns"),
+        ("PORTAL", f"Open-air passage {PORTAL_X1 - INT_X} wide · 14-wide sliding openings in from the hall and on into the wing · open ends: glass balustrade + invisible wall"),
+        ("LOWER", "Glass bar south of the stair (walk under the landing) · communal grill · private rooms (4) · club: 2-stage door → sunken dance pit, DJ at the façade wall (top ⅔) · speakeasy only via club (bottom ⅓)"),
+        ("CLEARANCE", f"Primary routes ≥ {CLEAR_PRIMARY} · aisles ≥ {CLEAR_AISLE} · furniture and room walls ≥ {CLEAR_COLUMN} from every column · every seat/door reachable (flood-fill)"),
+        ("UNITS", f"Studs · avatar-adjusted scale (avatar ≈ {AVATAR_H}) · 4-stud planning grid"),
+    ]
+    out = [stext(x, y, "KEY DIMENSIONS & DECISIONS", 13, weight=700, spacing=3)]
+    for i, (k, t) in enumerate(lines):
+        yy = y + 30 + i * 21
+        out.append(stext(x, yy, k, 11.5, weight=700, fill=BRASS, spacing=1.5))
+        out.append(stext(x + 92, yy, t, 12.5, weight=500, spacing=0.2))
+    return out
+
+
+def north_scale(x, y, sc):
+    out = [f'<g transform="translate({x},{y})">',
+           '<circle cx="0" cy="0" r="30" fill="none" stroke="#25221f" stroke-width="1.5"/>',
+           f'<path d="M0,-26 L9,10 L0,4 L-9,10 z" fill="{INK}"/>',
+           stext(0, -38, "N", 16, anchor="middle", weight=800).replace("<text", "<text"),
+           '</g>']
+    sx, sy = x + 70, y + 8
+    for i in range(4):
+        out.append(f'<rect x="{sx + i * 10 * sc:.1f}" y="{sy}" width="{10 * sc:.1f}" height="8" '
+                   f'fill="{INK if i % 2 == 0 else PAPER}" stroke="{INK}" stroke-width="1"/>')
+    for i in range(5):
+        out.append(stext(sx + i * 10 * sc, sy + 26, str(i * 10), 11, anchor="middle", weight=600))
+    out.append(stext(sx + 40 * sc + 14, sy + 8, "studs (plan 01)", 11, weight=600))
+    return out
+
+
+def build():
+    W, H = 2520, 1860
+    v1 = View(ox=150, oy=290, sc=4.5)
+    v2 = View(ox=1450, oy=250, sc=2.75)
+    v3 = View(ox=1450, oy=1000, sc=3.4, top=92)
+    body = [f'<rect width="{W}" height="{H}" fill="{PAPER}"/>']
+    body.append(f'<rect x="30" y="30" width="{W - 60}" height="{H - 60}" fill="none" stroke="{INK}" stroke-width="2"/>')
+    body.append(f'<line x1="30" y1="130" x2="{W - 30}" y2="130" stroke="{INK}" stroke-width="1.2"/>')
+    body.append(stext(70, 92, "GLORIOUS K-BBQ", 38, weight=700, spacing=6))
+    body.append(stext(500, 92, "SKY JUNCTION · ~600 m · SEOUL MEGATALL, 2100", 20, weight=500, spacing=3,
+                      fill="#5a544d"))
+    body.append(stext(W - 70, 78, "STRUCTURAL & SPATIAL PLAN · DESIGN DRAFT C3", 15, anchor="end", weight=700,
+                      spacing=2))
+    body.append(stext(W - 70, 102, "Quiet future · built-in materials only · studs", 13, anchor="end",
+                      fill="#5a544d", spacing=1))
+
+    mp, sec_y = main_plan(v1)
+    body += mp
+    body.append(stext(150, 1430, "01", 26, weight=700, fill=BRASS))
+    body.append(stext(195, 1430, "MAIN FLOOR PLAN  ·  +20", 18, weight=700, spacing=3))
+    body += north_scale(1020, 1424, v1.sc)
+
+    body += lower_plan(v2, sec_y)
+    body.append(stext(1450, 940, "02", 22, weight=700, fill=BRASS))
+    body.append(stext(1490, 940, "LOWER FLOOR PLAN  ·  ±0", 16, weight=700, spacing=3))
+
+    body += section(v3, sec_y)
+    body.append(stext(1450, 1430, "03", 22, weight=700, fill=BRASS))
+    body.append(stext(1490, 1430, "SECTION A–A  ·  looking north", 16, weight=700, spacing=3))
+
+    body.append(f'<line x1="30" y1="1480" x2="{W - 30}" y2="1480" stroke="{INK}" stroke-width="1.2"/>')
+    body += legend(70, 1525)
+    body += notes(800, 1525)
+
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
+           + DEFS + "\n".join(body) + "</svg>")
+    return svg, W, H
+
+
+def rect_gap(a, b):
+    dx = max(0, b[0] - a[2], a[0] - b[2])
+    dy = max(0, b[1] - a[3], a[1] - b[3])
+    return math.hypot(dx, dy)
+
+
+def walk_report():
+    """Rasterise each floor at 1 stud, then flood-fill from the arrival point at aisle width and at
+    primary-route width; every registered target must be reachable at its required width."""
+    N = PLATE
+    starts = {"main": (AXIS_X, CORE[1] - 8),
+              "lower": ((FLIGHT_W[1][0] + FLIGHT_W[1][1]) / 2, VOID[3] + CLEAR_PRIMARY / 2 + 2)}
+    a, b = CROSS_ARM / 2, CROSS_SPAN / 2
+    cx, cy = CROSS
+    arms = [(cx - a, cy - b, cx + a, cy + b), (cx - b, cy - a, cx + b, cy + a)]
+    bad_total = 0
+    for level, start in starts.items():
+        blocked = [[False] * N for _ in range(N)]
+
+        def block(x0, y0, x1, y1):
+            for i in range(max(0, math.floor(x0)), min(N, math.ceil(x1))):
+                col = blocked[i]
+                for j in range(max(0, math.floor(y0)), min(N, math.ceil(y1))):
+                    col[j] = True
+
+        edge = GLASS_IN if level == "main" else 5
+        for i in range(N):
+            for j in range(N):
+                in_portal = level == "main" and INT_X <= i < PORTAL_X1
+                lo, hi = (1, N - 1) if in_portal else (edge, N - edge)
+                if not (edge <= i < N - edge and lo <= j < hi):
+                    blocked[i][j] = True
+        for (px, py) in COLS:
+            for i in range(int(px - COL_R - 1), int(px + COL_R + 1)):
+                for j in range(int(py - COL_R - 1), int(py + COL_R + 1)):
+                    if 0 <= i < N and 0 <= j < N and math.hypot(i + 0.5 - px, j + 0.5 - py) < COL_R:
+                        blocked[i][j] = True
+        for arm in arms:
+            block(*arm)
+        for (lv, name, kind, x0, y0, x1, y1) in OBST:
+            if lv == level and kind != "room":
+                block(x0, y0, x1, y1)
+        # chamfer distance (cell centres) to the nearest blocked cell
+        INF = 1e9
+        d = [[0.0 if blocked[i][j] else INF for j in range(N)] for i in range(N)]
+        r2 = math.sqrt(2)
+        for i in range(N):
+            for j in range(N):
+                if d[i][j]:
+                    best = d[i][j]
+                    for di, dj, w in ((-1, 0, 1), (0, -1, 1), (-1, -1, r2), (-1, 1, r2)):
+                        ii, jj = i + di, j + dj
+                        if 0 <= ii < N and 0 <= jj < N and d[ii][jj] + w < best:
+                            best = d[ii][jj] + w
+                    d[i][j] = best
+        for i in range(N - 1, -1, -1):
+            for j in range(N - 1, -1, -1):
+                if d[i][j]:
+                    best = d[i][j]
+                    for di, dj, w in ((1, 0, 1), (0, 1, 1), (1, 1, r2), (1, -1, r2)):
+                        ii, jj = i + di, j + dj
+                        if 0 <= ii < N and 0 <= jj < N and d[ii][jj] + w < best:
+                            best = d[ii][jj] + w
+                    d[i][j] = best
+
+        def flood(width):
+            need = width / 2 - 1e-6
+            si, sj = int(start[0]), int(start[1])
+            seen = {(si, sj)} if d[si][sj] >= need else set()
+            stack = list(seen)
+            while stack:
+                i, j = stack.pop()
+                for ii, jj in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                    if 0 <= ii < N and 0 <= jj < N and (ii, jj) not in seen and d[ii][jj] >= need:
+                        seen.add((ii, jj))
+                        stack.append((ii, jj))
+            return seen
+
+        reach = {w: flood(w) for w in {t[3] for t in TARGETS if t[0] == level}}
+        mine = [t for t in TARGETS if t[0] == level]
+        bad = [t for t in mine if not any((int(x), int(y)) in reach[t[3]] for x, y in t[2])]
+        bad_total += len(bad)
+        print(f"walkability {level}: {len(mine)} targets from {start}, {len(bad)} unreachable")
+        for (_, name, pts, width) in bad:
+            print(f"  UNREACHABLE at width {width}: {name} {pts}")
+    return bad_total
+
+
+def clearance_report():
+    names = {x: "ABC"[i] for i, x in enumerate(RING)}
+    rows = {y: str(i + 1) for i, y in enumerate(RING)}
+    a, b = CROSS_ARM / 2, CROSS_SPAN / 2
+    cx, cy = CROSS
+    arms = [(cx - a, cy - b, cx + a, cy + b), (cx - b, cy - a, cx + b, cy + a)]
+    gaps = []
+    for (level, name, kind, x0, y0, x1, y1) in OBST:
+        if kind == "solid":
+            continue                      # walls, glass and water are not subject to the furniture rule
+        r = (x0, y0, x1, y1)
+        for (px, py) in COLS:
+            inside = x0 <= px - COL_R and px + COL_R <= x1 and y0 <= py - COL_R and py + COL_R <= y1
+            if kind == "room" and inside:
+                g = min(px - COL_R - x0, x1 - px - COL_R, py - COL_R - y0, y1 - py - COL_R)
+            else:
+                g = math.hypot(max(0, x0 - px, px - x1), max(0, y0 - py, py - y1)) - COL_R
+            gaps.append((g, level, name, f"column {names[px]}{rows[py]}"))
+        g = min(rect_gap(r, arm) for arm in arms)
+        gaps.append((g, level, name, "centre column B2"))
+    walk = [
+        ("core ↔ centre column", CROSS[0] - b - CORE[2], CLEAR_PRIMARY),
+        ("west water channel ↔ stair void", VOID[0] - CHANNELS[0][2], CLEAR_PRIMARY),
+        ("stair void ↔ east water channel", CHANNELS[1][0] - VOID[2], CLEAR_PRIMARY),
+        ("core door ↔ stair void (landing)", CORE[1] - VOID[3], CLEAR_PRIMARY),
+        ("kitchen ↔ core (service lift)", CORE[0] - 36, CLEAR_AISLE),
+        ("centre column ↔ portal glass", INT_X - (CROSS[0] + b), CLEAR_AISLE),
+        ("glass bar ↔ west private rooms", BAR_GLASS[0] - 36, CLEAR_AISLE),
+        ("stair void ↔ bar glass (walkway)", VOID[1] - BAR_GLASS[3], CLEAR_PRIMARY),
+        ("bar door ↔ bar stools (inside)", BAR_GLASS[3] - 27.1, CLEAR_PRIMARY),
+        ("club inner door ↔ dance pit", DANCE[0] - VESTIBULE[2], CLEAR_PRIMARY),
+        ("dance floor ↔ DJ booth", DJ_CLUB[0] - DANCE[2], CLEAR_AISLE),
+        ("VIP rail ↔ dance pit", DANCE[1] - VIP_RAIL_Y - 1.2, CLEAR_AISLE),
+        ("service bar stools ↔ dance pit", DANCE[0] - (INT_X + 18.1), CLEAR_PRIMARY),
+    ]
+    bad = [gp for gp in gaps if gp[0] < CLEAR_COLUMN - 1e-6]
+    print(f"column clearance (min {CLEAR_COLUMN}): {len(gaps)} pairs checked, {len(bad)} below minimum")
+    for g, level, name, col in sorted(gaps)[:6]:
+        print(f"  tightest  {g:5.1f}  {level:5}  {name} ↔ {col}")
+    for g, level, name, col in bad:
+        print(f"  VIOLATION {g:5.1f}  {level:5}  {name} ↔ {col}")
+    for label, g, need in walk:
+        print(f"  {'ok ' if g >= need else 'LOW'} {g:5.1f} (need {need:2})  {label}")
+
+
+if __name__ == "__main__":
+    svg, W, H = build()
+    Path(sys.argv[1]).write_text(svg, encoding="utf-8")
+    print(f"{W}x{H}")
+    clearance_report()
+    walk_report()
