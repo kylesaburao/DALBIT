@@ -26,13 +26,16 @@ local function normalAngle(line)
 	return line.outward > 0 and 0 or 180
 end
 
--- Main-floor facade bays on line {axis, c, outward, a0, a1, origin}: full-height glass
--- with sill, head and mullions from z0 to z1, and a kinetic fin outside each mullion
--- running finZ0..finZ1. Mullions and fins stand every FIN_STEP from line.origin.
--- Returns the glass model and the fins model.
-function Facade.facadeBays(folder, glassName, finsName, line, z0, z1, finZ0, finZ1)
+-- Facade bays on line {axis, c, outward, a0, a1, origin}: full-height glass with sill,
+-- head and mullions from z0 to z1, and a kinetic fin outside each mullion running
+-- finZ0..finZ1. Mullions and fins stand every FIN_STEP from line.origin. Options:
+--   noFins      glass and mullions only (the fins come from the other floor's bays)
+--   cornerA0/1  the mullion at a0 / a1 belongs to the meeting facade: leave it out, keep the fin
+-- Returns the glass model and the fins model (nil with noFins).
+function Facade.facadeBays(folder, glassName, finsName, line, z0, z1, finZ0, finZ1, opts)
+	opts = opts or {}
 	local glass, flushGlass = Kit.chunk(glassName)
-	local fins, flushFins = Kit.chunk(finsName)
+	local fins, flushFins = Kit.chunk(finsName or "Fins")
 	local depth = D.MULLION_D
 	local g, h = D.GLASS_T / 2, depth / 2
 	onLine(glass, line, "Glass", line.a0, line.a1, -g, g, z0, z1, P.Glass)
@@ -43,18 +46,27 @@ function Facade.facadeBays(folder, glassName, finsName, line, z0, z1, finZ0, fin
 	local k = math.ceil((line.a0 - line.origin) / Plan.FIN_STEP)
 	local a = line.origin + k * Plan.FIN_STEP
 	while a <= line.a1 do
-		onLine(glass, line, "Mullion_" .. a, a - D.MULLION / 2, a + D.MULLION / 2, -h, h, z0, z1, P.Fin)
-		-- the fin's inner edge sits on the mullion's outer face
-		local bx, by
-		if line.axis == "x" then
-			bx, by = a, line.c + line.outward * h
-		else
-			bx, by = line.c + line.outward * h, a
+		local corner = (a == line.a0 and opts.cornerA0) or (a == line.a1 and opts.cornerA1)
+		if not corner then
+			onLine(glass, line, "Mullion_" .. a, a - D.MULLION / 2, a + D.MULLION / 2, -h, h, z0, z1, P.Fin)
 		end
-		local r = Plan.FIN_DEPTH / 2
-		Kit.boxAt(fins, "Fin_" .. a, bx + math.cos(dir) * r, by + math.sin(dir) * r, (finZ0 + finZ1) / 2,
-			D.FIN_T, Plan.FIN_DEPTH, finZ1 - finZ0, yaw, P.Fin)
+		if not opts.noFins then
+			-- the fin's inner edge sits on the mullion's outer face
+			local bx, by
+			if line.axis == "x" then
+				bx, by = a, line.c + line.outward * h
+			else
+				bx, by = line.c + line.outward * h, a
+			end
+			local r = Plan.FIN_DEPTH / 2
+			Kit.boxAt(fins, "Fin_" .. a, bx + math.cos(dir) * r, by + math.sin(dir) * r, (finZ0 + finZ1) / 2,
+				D.FIN_T, Plan.FIN_DEPTH, finZ1 - finZ0, yaw, P.Fin)
+		end
 		a += Plan.FIN_STEP
+	end
+	if opts.noFins then
+		fins:Destroy()
+		return flushGlass(folder), nil
 	end
 	return flushGlass(folder), flushFins(folder)
 end
@@ -62,9 +74,10 @@ end
 -- Glass line {axis, c, a0, a1, lo, hi} from z0 to z1 (glass, mullions, jambs) with
 -- sliding openings {d0, d1} DOOR_H high from the floor zFloor. lo/hi name the line's
 -- two ends (e.g. "S"/"N"). Options:
---   endA0       an end mullion at a0 (the line starts at a plate edge)
+--   endA0/endA1 an end mullion at a0 / a1 (the line starts or ends at a plate edge or corner)
 --   mullions    {origin, pitch}: mullions at origin + k * pitch, k >= 1, inside glass
 --   panelSide   -1/+1: the side of the line the parked panels sit on, PANEL_OFFSET off it
+--   stackHi     park both panels on the hi side, the second one MULLION_D further off the line
 -- Everything stops at a1 (a cut edge of the build); a parked panel or jamb past a1 is
 -- left out.
 function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
@@ -87,6 +100,9 @@ function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
 	if opts.endA0 then
 		onLine(m, line, "MullionEnd", line.a0, line.a0 + mw, -h, h, z0, z1, P.Fin)
 	end
+	if opts.endA1 then
+		onLine(m, line, "MullionEnd", line.a1 - mw, line.a1, -h, h, z0, z1, P.Fin)
+	end
 	local mu = opts.mullions
 	local a = mu.origin + mu.pitch
 	while a + mw / 2 <= line.a1 do
@@ -97,11 +113,11 @@ function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
 		end
 		a += mu.pitch
 	end
-	local side = opts.panelSide * Plan.PANEL_OFFSET
-	local function panel(tag, p0, p1)
+	local function panel(tag, p0, p1, extra)
 		if p1 > line.a1 then
 			return
 		end
+		local side = opts.panelSide * (Plan.PANEL_OFFSET + (extra or 0))
 		local pre = "Panel" .. tag
 		onLine(m, line, pre .. "Frame" .. line.lo, p0, p0 + mw, side - h, side + h, zFloor, zDoor, P.Fin)
 		onLine(m, line, pre .. "Frame" .. line.hi, p1 - mw, p1, side - h, side + h, zFloor, zDoor, P.Fin)
@@ -118,8 +134,13 @@ function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
 		onLine(m, line, "Head", d0, d1, -h, h, zDoor, zDoor + mw, P.Fin)
 		onLine(m, line, "Transom", d0, d1, -g, g, zDoor + mw, z1, P.Glass)
 		local half = (o[2] - o[1]) / 2
-		panel(line.lo, o[1] - half, o[1])
-		panel(line.hi, o[2], o[2] + half)
+		if opts.stackHi then
+			panel(line.hi .. "1", o[2], o[2] + half)
+			panel(line.hi .. "2", o[2], o[2] + half, depth)
+		else
+			panel(line.lo, o[1] - half, o[1])
+			panel(line.hi, o[2], o[2] + half)
+		end
 	end
 	return flush(folder)
 end
@@ -136,6 +157,24 @@ function Facade.portalEnd(folder, name, x0, x1, edgeY, inward, zSlab, zFloor, z1
 	Kit.box(m, "BalustradeGlass", x0 + g, y - g, zSlab, x1 - g, y + g, zFloor + Plan.BALUSTRADE_H, P.Glass)
 	Kit.box(m, "PortalEndInvisibleWall", x0 - g, edgeY, zFloor, x1 + g, y, z1, P.Invisible)
 	return flush(folder)
+end
+
+-- Glass balustrade on a shoe along the straight run (x0, y0)-(x1, y1) (one coordinate
+-- equal), standing on zBase with its glass up to zTop. The shoe and glass are centred on
+-- the run.
+function Facade.balustrade(parent, name, x0, y0, x1, y1, zBase, zTop)
+	local m = Instance.new("Model")
+	m.Name = name
+	local g, sd = D.GLASS_T / 2, D.SHOE_D / 2
+	if y0 == y1 then
+		Kit.box(m, "Shoe", x0, y0 - sd, zBase, x1, y0 + sd, zBase + D.SHOE_H, P.Fin)
+		Kit.box(m, "Glass", x0, y0 - g, zBase, x1, y0 + g, zTop, P.Glass)
+	else
+		Kit.box(m, "Shoe", x0 - sd, y0, zBase, x0 + sd, y1, zBase + D.SHOE_H, P.Fin)
+		Kit.box(m, "Glass", x0 - g, y0, zBase, x0 + g, y1, zTop, P.Glass)
+	end
+	m.Parent = parent
+	return m
 end
 
 return Facade

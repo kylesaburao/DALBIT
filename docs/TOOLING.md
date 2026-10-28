@@ -41,18 +41,20 @@ checksum recipe above).
 
 | Module | Mirror | What it holds |
 |---|---|---|
-| `Plan` | `Plan.luau` | Generated from `render_plan.py` (below). Layout: positions, footprints, heights, door sizes, fin angle, slice spawn. |
+| `Plan` | `Plan.luau` | Generated from `render_plan.py` (below). Layout: positions, footprints, heights, door sizes, wall thicknesses, fin angle, spawns, rails, and the walkability `TARGETS` (`{level, name, points, width}`) and `ARRIVAL_MAIN` / `ARRIVAL_LOWER`. |
 | `Kit` | `Kit.luau` | `Kit.world/yaw` (plan → world), `Kit.SLICE`, `Kit.Palette`, `Kit.Finish` (which palette entry a piece uses), `Kit.LightColor*`, `Kit.Detail` (every finish dimension, light value, seed; one entry each), helpers `box/boxAt/cylinder/subtract/light/folder/chunk/bands/tone/finish`. |
 | `Snapshot` | `Snapshot.luau` | `take(root)`, `lines(root)`, `sum(s)` (below). |
-| `Build` | `Build.luau` | `Build.slice(root)`: the whole vertical slice from Plan + Kit. Children: `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture` (ModuleScripts, mirrored in `Build/*.luau`) and `SeatResponse` (Script template, `Build/SeatResponse.server.luau`). |
+| `Build` | `Build.luau` | `Build.building(root)`: the full shell, one folder per system in `Build.SYSTEMS` (`Build.system(root, name)` builds one); `Build.slice(root)`: the vertical slice (regression gate). Children: `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture`, `Walls`, `Core`, `Stair` (ModuleScripts, mirrored in `Build/*.luau`) and `SeatResponse` (Script template, `Build/SeatResponse.server.luau`). |
 
 - `Plan` is generated:
   ```bash
   cd plans && python3 export_luau.py ../studio/build/Plan.luau
   ```
-  It exports every numeric UPPER_CASE constant of `render_plan.py`. Push it
-  into the place (e.g. `multi_edit`, or set `Source` from `execute_luau`) and
-  compare checksums.
+  It exports every numeric UPPER_CASE constant of `render_plan.py`, then
+  draws the sheet (`render_plan.build()`) to collect the walkability targets
+  and writes them as `TARGETS`. Push it into the place (e.g. `multi_edit`, or
+  set `Source` from `execute_luau` with the text in a long-bracket string)
+  and compare checksums.
 - **`require` caches modules for the whole Edit session.** After changing a
   module's `Source`, `require(game.ServerStorage.DalbitBuild.Kit)` still
   returns the old table. Require a fresh clone of the whole folder instead;
@@ -60,6 +62,16 @@ checksum recipe above).
   ```lua
   local c = game.ServerStorage.DalbitBuild:Clone()
   local Build, Snapshot = require(c.Build), require(c.Snapshot)
+  ```
+- **Build the shell** (asks the user first): build into
+  `Workspace.Dalbit.Building` one system per call from a fresh clone, taking
+  `S.take(folder)` after each, and compare the whole folder with an
+  unparented `Build.building` of the same clone:
+  ```lua
+  local c = game.ServerStorage.DalbitBuild:Clone()
+  local Build, S = require(c.Build), require(c.Snapshot)
+  local f = Build.system(workspace.Dalbit.Building, "Stair")  -- after destroying the old system folder
+  return S.take(workspace.Dalbit.Building):match("count[^\n]*")
   ```
 - **Rebuild the slice** (asks the user first: it changes the place):
   ```lua
@@ -87,7 +99,35 @@ checksum recipe above).
   - Roblox's sun: the dusk azimuth moves toward +Z as GeographicLatitude
     rises above ~23.4 (sweep in SESSION-LOG §13).
   - Neon at palette values like 205,175,140 reads as bright neon stripes;
-    keep it near 128,106,82.
+    keep it near 128,106,82. Even at 128,106,82 a large Neon volume (the
+    first light shaft, 12 × 26 × 68) reads as a flat orange slab: keep Neon to
+    small recessed strips.
+  - **Roblox does not draw a transparent part behind a Glass-material
+    part.** A Fabric core at Transparency 0.15 inside a Glass skin vanished;
+    an opaque core shows.
+  - `_G` persists between `execute_luau` calls in Edit mode (useful for
+    holding an unparented clone or build across calls).
+  - `screen_capture` failed in one Play session ("missing field `data`") and
+    worked again after stopping and restarting Play.
+  - `character_navigation` reports "Success" even when it stops short (it
+    does not route between floors from every start); read the
+    HumanoidRootPart position on the server after each move.
+
+## Walkability gate in Play mode (phase 2)
+
+Pathfinding to every exported target, from the arrival point of its floor,
+with `AgentRadius = width / 2` and `AgentHeight = AVATAR_H`
+(`AgentCanJump = false`). Two lessons:
+- `ComputeAsync` can report `Success` for a goal it cannot reach, ending at
+  the barrier in front of it (outside the façade glass, past a portal end).
+  Count a target reached only when the last waypoint is within 1 stud of the
+  goal (horizontally).
+- The navmesh is built from 4-stud voxels, so a passage exactly 12 wide can
+  fail at radius 6 (the cross-floor route at the stair turn passes at 5).
+  Run controls that must fail (a closed lift, a 6-wide door at radius 6, the
+  12-wide core door at radius 7) to show the gate discriminates.
+Targets are found on the floor by a downward ray from 4 above the floor
+level, so the pit (−2) and the VIP ledge (+1) need no z in the export.
 
 ## Snapshot: prove two builds are the same
 
@@ -124,7 +164,10 @@ i=b.rstrip(b'\n').rfind(b'\n')+1; s=0
 for c in b[:i]: s=(s*31+c)%1000000007
 print(len(b), b[:i].count(b'\n'), s, b[i:])"
 ```
-- `studio/snapshots/vertical-slice.txt`: the current slice (after kit lock).
+- `studio/snapshots/building.txt`: `Workspace.Dalbit.Building`, the full shell
+  (2,715 lines, checksum 770339054).
+- `studio/snapshots/vertical-slice.txt`: the slice `Build.slice` must still
+  reproduce (unparented; the `VerticalSlice` folder is no longer in the place).
 - `studio/snapshots/vertical-slice-gate-a.txt`: the slice before kit lock's
   approved changes (the hand-built original; Gate A rebuilt it exactly).
 
@@ -186,17 +229,19 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   - `clearance_report()`: every non-solid footprint against every column
     (≥ `CLEAR_COLUMN`; rooms that contain a column are measured from the
     inside), plus a fixed list of key walkway widths.
-  - `walk_report()`: rasterises each floor at 1 stud (plate edge, columns,
-    cruciform, all non-room footprints), computes a chamfer distance
-    transform, flood-fills from the arrival point (main: in front of the
-    lift-lobby door; lower: the stair foot) for each required width, and
-    lists every unreachable target.
+  - `walk_report()`: flood-fills each floor over a `WALK_STEP` (0.5) point
+    grid from the arrival point (`ARRIVAL_MAIN`: the lobby spawn;
+    `ARRIVAL_LOWER`: the stair foot), keeping points whose exact Euclidean
+    distance to every obstacle (plate edge, columns, cruciform, all non-room
+    footprints) is at least half the width, and lists every unreachable
+    target. A target is reached when a grid point around it is. `table()`
+    registers each seated side as its own target.
 - Expected output when everything is fine:
   ```
-  column clearance (min 6): 792 pairs checked, 0 below minimum
+  column clearance (min 6): 774 pairs checked, 0 below minimum
   ...ok lines for each walkway...
-  walkability main: 54 targets from (68.0, 108), 0 unreachable
-  walkability lower: 33 targets from (82.0, 100.0), 0 unreachable
+  walkability main: 90 targets from (68.0, 138), 0 unreachable
+  walkability lower: 42 targets from (82.0, 100.0), 0 unreachable
   ```
 - When you add furniture, register it with `reg` (or draw it with `table`)
   and add a `target` for it. Otherwise the checks can't see it, which is
@@ -218,3 +263,5 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   checksum) and "Tone Detective" (recovered the tile-tone RNG order from the
   place: one `NextInteger` per grid cell, stone rows-first, paving
   columns-first including cells under the lawn).
+- Full shell (2026-10-27): a general-purpose "Snapshot Scribe" subagent paged
+  `studio/snapshots/building.txt` (2,715 lines) out of Studio, read-only.

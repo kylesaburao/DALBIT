@@ -185,5 +185,20 @@ All further work happened in `plans/render_plan.py`. Revisions in order:
    widths, single datum, section mark on the lower plan, walkable stair
    underside, kitchen door + lower service-lift door moved north, portal-end
    invisible walls, and a walkability flood-fill check.
+10. Brand (2026-10-27): a second hidden UMBRA door from the bar lounge
+    (`UMBRA_DOOR`), so UMBRA can be visited alone (DECISIONS "Brand" B1).
+11. Full shell, phase 2 (2026-10-27; DECISIONS "Full shell", re-review in
+    `docs/reviews/2026-10-27-fable-plan-rereview.md`): the stair landing runs
+    on between the flights to the light shaft (12 deep at the turn); north
+    private rooms 2 and 3 widened to 22; glass-bar door moved under the west
+    flight (x 48–60); garden-lounge benches shortened (x 156–184);
+    bar-lounge group north of the cross moved to y 156; VIP ledge railed on
+    its north, west and east edges with one 6-wide gap; a lift lobby on the
+    lower floor with its door onto the stair foot; the kitchen's east wall and
+    the fire-stair doors drawn; the lower façade drawn on the main floor's
+    line and fin pitch; the core and wall literals made constants. The
+    walkability check became exact (Euclidean clearance on a 0.5 grid), counts
+    every seated side of a table, and starts the main floor at the lobby
+    spawn.
 
 The plan is still named "draft C3" on the sheet.

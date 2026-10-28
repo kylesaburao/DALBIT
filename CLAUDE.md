@@ -32,10 +32,11 @@ to stop.
 
 ## Current state
 
-- The vertical slice is built under `Workspace.Dalbit.VerticalSlice`
-  (README §18) by `Build.slice` from the kit in `ServerStorage.DalbitBuild`
-  (Plan, Kit, Snapshot, Build), mirrored in `studio/build/`. The phase order
-  is in `docs/ROADMAP.md`; kit lock (phase 1) is done.
+- The full shell is built under `Workspace.Dalbit.Building` (README §18) by
+  `Build.building` from the kit in `ServerStorage.DalbitBuild` (Plan, Kit,
+  Snapshot, Build), mirrored in `studio/build/`; `Build.slice` still rebuilds
+  the vertical slice unparented as the regression gate. The phase order is in
+  `docs/ROADMAP.md`; phases 0–2 are done.
 - Palette and Lighting are frozen: ask the user before changing them.
 - `reference-images/` holds the architectural references the design is based
   on.

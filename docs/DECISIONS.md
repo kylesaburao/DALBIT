@@ -333,3 +333,81 @@ adds them to `render_plan.py` first and re-runs both checks.
 | F19 | Communal grill | **One long trench grill** (user's choice; rec was a grill per pair): a continuous ember trench down the counter's centreline under a long brass-edged grate, with **downdraft extraction only** (user's choice; rec was a long hood beam): nothing overhead, so the low ceiling stays clear. **plan** (drawing). |
 | F20 | Private-room screens | **Translucent cream fabric in thin walnut frames** (rec), lit from inside, glowing when occupied. |
 | F21 | HWA lower-floor finishes | **Dark slate tile floor, board-formed concrete walls, dark sprayed-concrete ceiling** (rec), lit by hidden coves. |
+
+## Full shell (2026-10-27, phase 2 builder session)
+
+I (b1) proposed these. The director put them to the user with
+`AskUserQuestion` and relayed the answers verbatim, because the user asked to
+be questioned by the director directly. "(rec)" marks my recommendation.
+Place changes were confirmed with the user in this session.
+
+| # | Question | Decision |
+|---|---|---|
+| P1 | Part budget | **Mixed tiles (rec)**: 8 × 8 on the main floor, portal and east wing; 16 × 16 BlackStone on the lower HWA floor (`LOWER_TILE`); ECLIPSE one Black sheet; UMBRA Walnut boards 4 wide. Shell target ≤ 2,800 parts (built: 2,705 and 10 lights). |
+| P2 | Values the plan lacked | **All accepted (rec)**: `Z_LANDING` 10, `STAIR_RISER` 1, `STAIR_TREAD` 3 (lowest tread flush with the landing); west flight on a sloped waist (`LANDING_SLAB`) so headroom is 9 at the landing and rises; east flight solid; glass guards outside the 12-wide flights; light shaft skin + core, no lights until phase 5; wall thicknesses lifted from the plan's literals (`CORE_WALL` 2, `LOWER_WALL` 3–5, `INT_WALL` 2, `PARTITION_T` 2, `VESTIBULE_WALL` 2, `ROOM_WALL` 0.8); lower walls floor to ceiling; doors `DOOR_H` with a head panel; `LOBBY_H` 14; core doors (core 12, lifts 5, service 8, fire 8 at `FIRE_DOOR_MAIN` x 67–75 / `FIRE_DOOR_LOWER` x 78–86); `LOBBY_SPAWN` (68, 138) facing south; pit risers at the rim and `DANCE_STEP` in, deck recessed; `ARRIVAL_MAIN/LOWER` and exported `TARGETS`; one corner mullion, both corner fins; deck top `FINISH_T` under the datum where tiles lie. |
+| P3 | Door leaves vs the walk test | **Parked open (rec)**: core leaves slid into the wall, glass-bar leaves parked inside, swing leaves open (built flat against the wall, 180°, so they stay out of the routes); both UMBRA hidden doors are panels that read as wall with CanCollide off; lift and fire-stair leaves closed. |
+| P4 | Lower-floor finishes | **Two new palette entries** (user; rec was one): **Charcoal** (Concrete 86,82,78) for the lower HWA walls and ceiling, **Black** (SmoothPlastic 18,18,18, matte) for ECLIPSE walls, ceiling and floor (F15). UMBRA walls Charcoal until its walnut fit-out (F18). |
+| P5 | Lower-floor core | **Lower lift lobby** (user; rec was sealed): the lobby repeats below with its 12-wide door south onto the stair foot; target "lower lift lobby" added. |
+| P6 | Kitchen walls | **East wall only (rec)**: `ROOM_WALL` thick, `KITCHEN_WALL_H` 12, with the 8-wide door; the rest is counters (phase 3). |
+| P7 | VIP ledge | **Close the edges (rec)**: rails outside the north, west and east edges; the one opening is `VIP_GAP` x 186–192. |
+| P8 | Lights | **Full soffit lines now** (user; rec was slice extent): the three portal soffit light lines run the full length. |
+| P9 | Folders | **One `Workspace.Dalbit.Building` (rec)**, a folder per system; `VerticalSlice` deleted with the user's approval; `Build.slice` still regenerates it unparented. |
+| P10 | Core finish | **Board-formed bands (rec)**. |
+| P11 | Build order | **As proposed (rec)**: Structure → Core → Stair → Envelope → Main → Portal → EastWing → Lower → Lighting → Spawn, a snapshot per system. |
+| P12 | Façade | **One continuous façade (rec)**: the lower plan now draws the façade at `GLASS_IN` with `FIN_STEP` (an intended SVG change). |
+| S1 | Stair landing depth at the turn (10 between the flights) | **Landing runs to the shaft face (rec)**: `LANDING_N` = `SHAFT[1]` (64), 12 deep. |
+| S2 | VIP booth 2 overhangs the ledge by 2 | Noted for phase 4 (no shell change). |
+| G1 | Cross-floor pathfinding at radius 6 fails at the stair turn (built 12.00 wide / 12.00 deep; navmesh voxels are 4) | **Accepted as is (rec)**: no geometry change; NPCs that cross floors use radius ≤ 5, and gameplay (6b) handles staff routes. README §19. |
+| R9 | README §9 ECLIPSE line still described a corona around the pit | **Updated to F14 (rec)**: white-only overhead LED strips running north–south with music-driven rave motion; club-only, invisible from HWA and UMBRA. Text only; no Lighting value changed. |
+| L1 | Light shaft (a 12 × 26 × 68 Neon volume read as a flat orange slab) | **Cream lantern (rec)**: `Kit.Finish.ShaftCore` = the palette's cream Fabric inside the Glass skin; lights in phase 5. The approved exception to the frozen `Kit.Finish`; the palette is unchanged. |
+
+### Fable plan re-review (applied in phase 2)
+
+The director relayed the user's answers to the re-review findings
+(`docs/reviews/2026-10-27-fable-plan-rereview.md`, resolution table filled in):
+exact walkability check (yes); north private rooms 2 and 3 widened to 22
+(yes); glass-bar door moved under the west flight, `BAR_DOOR` x 48–60 (yes);
+garden-lounge benches shortened to `BENCH_X` x 156–184 (yes). The director
+decided m2 (bar-lounge group to y 156), m3 (section draws the flights with
+`LANDING_SLAB`), m5 (rails take `BALUSTRADE_H`), m6 (no invisible wall over
+the void balustrade), m8 (UMBRA door targets at `CLEAR_PRIMARY`) and m12
+(shaft label on the shaft); M1 (stair guards) is built as Q2c plus the slots
+beside the shaft.
+
+### Made while building (phase 2, reported to the user and the director)
+- **Table targets per seated side.** The plan's table targets accepted either
+  chair side; README §4 requires every seat reachable, so each side is now
+  its own target (main 90, lower 42). With the old geometry the exact check
+  then fails exactly where Fable said (both garden lounges, the far side of
+  north rooms 2 and 3) and passes after the fixes.
+- **m8 only in part:** the UMBRA door's *outside* target is at 12; the inside
+  target stays at 6 because the door is 6 wide.
+- **North room tables:** room 1's table moved x 40 → 39 (7.0 to A3, 6.2 to
+  the new wall). Room 4's table stays at x 102 (6.0 to B3) with 3.2 to its
+  new west wall; its north side is reached past the east end (6.0).
+- **Service-bar target** moved to the stools' edge plus half an aisle; the
+  exact check showed the old point 2.9 from the stools.
+- **Lobby arrival:** the main walkability start is the lobby spawn; the core
+  is registered as walls around a walkable lobby on both floors.
+- **Pit rail:** the plan has no rail on the pit's east side (facing the DJ);
+  built as planned.
+- **Light shaft core opaque:** Roblox does not draw a transparent part behind
+  Glass, so the cream core (Fabric T 0.15) vanished inside its glass skin;
+  `ShaftCore` uses the Fabric colour and material without the transparency.
+- **Swing leaves parked flat** against the wall beyond the hinge jamb (open
+  180°): a leaf at 90° on the inner door lay in the 12-wide lane to the pit
+  and narrowed it to 9.6.
+- **Lower perimeter walls** stand behind the façade mullions (outer face
+  `GLASS_IN` + `MULLION_D`/2); their inner face stays at 5.
+- **Walls in halves** where two zones meet (bar-lounge wall, partition), so
+  each face carries its zone's finish; ceiling skins per zone under the slab.
+- **New `Kit.Detail`:** `LEAF_T` 0.4, `LOBBY_CEILING_T` 0.5, `SHAFT_INSET` 1,
+  `PLANK` 4, seeds `INTERIOR_SEED`, `WING_SEED`, `PAVING_N_SEED`,
+  `LOBBY_SEED`, `LOWER_LOBBY_SEED`, `HWA_SEED`.
+- **Literals left in Build:** the right-angle yaws and seat counts kit lock
+  allowed; the ±1 sides and outward signs of lines, doors and edges; the
+  0/`PLATE` plate edges; and halving (`/ 2`) for centres.
+- **Walls' float tolerance** is one named constant (`EPS` in `Walls.luau`,
+  with its reason), after the director's review found it bare.
+- **Gate scripts** are kept in `studio/gates/` (`pathfinding.luau`,
+  `clearances.luau`), with probes derived from Plan.

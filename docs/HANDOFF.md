@@ -9,8 +9,8 @@ files it points to.
 A Roblox experience: a Korean BBQ restaurant on a two-floor structural "sky
 junction" about 600 m up a ~1,200 m Seoul megatall, in the year 2100, with a
 "quiet future" tone. Players hang out, do light roleplay, and sit at grill
-tables they can order from. The full design language is settled; the
-vertical slice is built from a locked, data-driven kit (phase 1 of the roadmap).
+tables they can order from. The full design language is settled; the whole
+physical shell is built from a locked, data-driven kit (phase 2 of the roadmap).
 
 ## Where everything lives
 
@@ -21,9 +21,10 @@ vertical slice is built from a locked, data-driven kit (phase 1 of the roadmap).
 | Plan coordinates (source of truth) | [`plans/render_plan.py`](../plans/render_plan.py) | Every coordinate, the drawing, and the clearance and walkability checks. |
 | Plan sheet | [`plans/sky-junction-c3.png`](../plans/sky-junction-c3.png) / `.svg` | Main floor, lower floor, section A–A, legend, key decisions. Regenerate, never hand-edit. |
 | Plan data for Studio | [`plans/export_luau.py`](../plans/export_luau.py) → [`studio/build/Plan.luau`](../studio/build/Plan.luau) | Generated mirror of `ServerStorage.DalbitBuild.Plan`. |
-| Build kit | [`studio/build/`](../studio/build/) | Mirrors of `ServerStorage.DalbitBuild`: `Kit.luau` (mapping, palette, details, helpers), `Snapshot.luau`, `Build.luau` + `Build/*.luau` (constructors, `Build.slice`). |
-| Snapshots | [`studio/snapshots/`](../studio/snapshots/) | `vertical-slice.txt` (current), `vertical-slice-gate-a.txt` (before kit lock's changes). |
-| Slice captures | [`docs/slice-captures/`](slice-captures/), [`docs/kit-lock-captures/`](kit-lock-captures/) | Verification views of the vertical slice, before and after kit lock. |
+| Build kit | [`studio/build/`](../studio/build/) | Mirrors of `ServerStorage.DalbitBuild`: `Kit.luau` (mapping, palette, details, helpers), `Snapshot.luau`, `Build.luau` + `Build/*.luau` (constructors, `Build.building`, `Build.slice`). |
+| Snapshots | [`studio/snapshots/`](../studio/snapshots/) | `building.txt` (the shell in the place), `vertical-slice.txt` (what `Build.slice` must reproduce), `vertical-slice-gate-a.txt` (before kit lock's changes). |
+| Captures | [`docs/slice-captures/`](slice-captures/), [`docs/kit-lock-captures/`](kit-lock-captures/), [`docs/shell-captures/`](shell-captures/) | Verification views of the slice (before and after kit lock) and of the full shell. |
+| Plan reviews | [`docs/reviews/`](reviews/) | The first Fable review and the re-review (READY WITH FIXES, resolved in phase 2). |
 | Roadmap | [`docs/ROADMAP.md`](ROADMAP.md) | Phases 0–7 and the director review loop. |
 | Brand identity (DALBIT: HWA, UMBRA, ECLIPSE) | [`docs/BRAND.md`](BRAND.md) | The user's brand document, verbatim; how it maps onto the plan is DECISIONS "Brand". |
 | Every decision with its answer | [`docs/DECISIONS.md`](DECISIONS.md) | Interview rounds Q1–Q52 plus every later correction, with what superseded what. |
@@ -44,55 +45,42 @@ vertical slice is built from a locked, data-driven kit (phase 1 of the roadmap).
 | `transfer-slab-tower-construction.png` | Pasted by the user (tower under construction) | Transfer slabs + massively sized round columns |
 | `nightclub-concentric-layout.png` | Pasted by the user ("Concentrics" club map, © 2006 Fabled Environments) | Club organisation: entry sequence, dance floor as the focus. Adapted to square geometry. |
 
-## Current state (end of the kit-lock session, 2026-10-27)
+## Current state (end of the full-shell session, 2026-10-27)
 
-- **Studio place:** the vertical slice (README §18) is built by
-  `Build.slice` from the kit, under `Workspace.Dalbit.VerticalSlice`
-  (Structure, Facade, Interior, Furniture, Portal, Lighting, SliceBounds):
-  479 anchored parts and 10 lights, bay x 104–200 × y 0–104 with the portal
-  strip to y 112. Snapshot 489 lines, checksum 661747837
-  (`studio/snapshots/vertical-slice.txt`). One runtime script:
-  `GrillTable_118_44.SeatResponse`. Lighting holds Sky, Atmosphere, Bloom,
-  SunRays and ColorCorrection.
+- **Studio place:** `Workspace.Dalbit.Building` holds the whole shell on both
+  floors (README §18), built by `Build.building`: ten system folders
+  (Structure, Core, Stair, Envelope, Main, Portal, EastWing, Lower, Lighting,
+  Spawn), 2,705 anchored parts and 10 lights. Snapshot 2,715 lines, checksum
+  770339054 (`studio/snapshots/building.txt`). The slice's tables, raft,
+  terrace grill and cabana are kept unchanged inside it. `VerticalSlice` is
+  deleted; `Build.slice` still reproduces it unparented (489 / 661747837).
+  Spawn: the main-floor lift lobby, plan (68, 138), facing south.
 - **Kit** (`ServerStorage.DalbitBuild`, mirrored in `studio/build/`): Plan
-  (generated), Kit (mapping, frozen palette, `Kit.Finish`, `Kit.Detail`,
-  helpers), Snapshot, Build (`Build.slice` + Structure, Facade, Surfaces,
-  Raft, Furniture, SeatResponse template). Constructors and value homes:
-  README §17, TOOLING "Build kit".
-- **Kit lock:** Gate A rebuilt the hand-built slice exactly (495 lines,
-  checksum 844959408, kept as `studio/snapshots/vertical-slice-gate-a.txt`).
-  Gate B applied the user's decisions K1–K8 (DECISIONS "Kit lock"): seat
-  +1.2 / table top +2.6 / 0.5 slab, brass grill rim, pale oak, Ø4.8 hood,
-  mullion 2 × glass, carrier 0.1, fins drawn west in the plan. Every
-  snapshot change traced to a changed constant (SESSION-LOG §15).
-- **Frozen:** `Kit.Palette`, `Kit.Finish` and the Lighting values (README §7,
-  §9). Changing them needs the user's approval.
+  (generated, with `TARGETS`), Kit, Snapshot, Build (+ Structure, Facade,
+  Surfaces, Raft, Furniture, Walls, Core, Stair, SeatResponse). README §17.
+- **Plan checks:** 0 of 774 column pairs below 6; walkability (exact
+  Euclidean, per seated side) main 90/90, lower 42/42. The Fable re-review's
+  fixes are applied (`docs/reviews/2026-10-27-fable-plan-rereview.md`).
+- **Gates passed:** slice regression; Play-mode pathfinding to all 132
+  targets; avatar walk of the key routes and edge pushes; built clearances as
+  planned (SESSION-LOG §16).
+- **Frozen:** `Kit.Palette` (now with Charcoal and Black, both approved),
+  `Kit.Finish` (the light-shaft lantern is the approved exception) and the
+  Lighting values (README §7, §9).
 - **World mapping:** plan x → world +X, plan y → world −Z, plan z → world +Y,
-  plate SW corner at world (0, 0, 0) (Y0 = 0). Lighting Technology Future,
+  plate SW corner at world (0, 0, 0). Lighting Technology Future,
   GeographicLatitude 37.5.
-- **Plan checks:** 0 of 792 column pairs below 6; walkability main 54/54,
-  lower 33/33.
-- **Captures:** `docs/slice-captures/` (slice) and `docs/kit-lock-captures/`
-  (after kit lock).
-- **Open items** (README §19): portal north end (constructor ready, place in
-  phase 2), planters (phase 3), ordering and staff mechanics.
-- **Independent review:** the fixed plan has **not** been re-reviewed.
+- **Open items** (README §19): fit-out (phases 3–4, DECISIONS F1–F21);
+  lighting for the lower floor, lobby and light shaft (phase 5); VIP booth 2
+  overhang; north room 4's 3.2 to its west wall.
 
 ## Next steps
 
 The phase order and the review loop are in [`docs/ROADMAP.md`](ROADMAP.md).
-Next:
-
-1. The independent Fable re-review of the plan (ROADMAP "Between phases"),
-   before phase 2 locks the geometry.
-2. Phase 2, full shell, from the director's prompt in `docs/prompts/`: extend
-   the constructors to the whole plate (all four façades, both floors, all
-   columns), place the portal's north end, and remove `SliceBounds`.
-   Tested beyond the slice (unparented builds): 4-seat tables both ways,
-   one-sided tables, glass lines with several openings or along x, the north
-   portal end, façade bays on an east façade, a north deck edge. Not yet
-   parametric: the deck edge band runs along plan x only, soffit slats run
-   north-south only, cabana drapes go on W/E sides only.
+Next is phase 3, main-floor fit-out, from the director's prompt in
+`docs/prompts/`, using the fit-out decisions (DECISIONS "Fit-out design"
+F1–F12). Phase 3/4 add their furniture to `render_plan.py` first and build it
+inside the existing system folders (or new ones) through `Build.building`.
 
 ## Rules that bind future work
 
