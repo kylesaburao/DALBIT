@@ -122,5 +122,9 @@ context, or one resumed after compaction. To take it on, read this file and
 - Wants coherent architecture, not scattered furniture.
 - Wants physical construction first (phases 2–5). Gameplay design starts
   after that.
+- "This is a game, keep it fun" (2026-10-28): don't restrict what players
+  can do for realism's sake. Players may climb and stand on furniture,
+  counters and tables; build no anti-climb or anti-jump measures. Barriers
+  only where the plan needs them (envelope, edges, room access).
 - Names builder sessions and tells the director which one takes the next
   phase.

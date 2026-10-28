@@ -5,7 +5,7 @@ on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
 **Last updated:** 2026-10-28, by the second director session (address
-`k-bbq-roblox-b3`), after sending the phase 3 brief to BA1.
+`k-bbq-roblox-b3`), after phase 3 passed (bfb0d2e) and the phase 4 brief went to BA2.
 
 ## Phase status
 
@@ -14,8 +14,8 @@ user asks the director to stop, or before the session ends or compacts.
 | 0 Vertical slice | building-builder (now named b1) | Done, reviewed: pass. Commit 7c3eea3. |
 | 1 Kit lock | builder-builder-2 (now named b3) | Done, reviewed: pass. Commit 5ae63cc. |
 | 2 Full shell | b1 | Done, reviewed: final pass (below). Commit 748b9c7. |
-| 3 Main floor fit-out | BA1 | Brief `docs/prompts/04-main-fit-out.md` committed and sent. Waiting for BA1's §4 proposals. |
-| 4 Lower floor fit-out | BA2 | Design done: DECISIONS F13–F21. Brief not written. Starts after phase 3 (D2). |
+| 3 Main floor fit-out | BA1 | Done. Director review: **pass** (2026-10-28), reproduced independently: plan 873/0, main 102/102, lower 42/42; Building 5552 / 164796100, all 15 modules equal to their mirrors. The user approved the commit and the deletion of Building_PreFitout after it. |
+| 4 Lower floor fit-out | BA2 | Brief `docs/prompts/05-lower-fit-out.md` committed and sent. Waiting for BA2's §4 proposals. |
 | 5 Context, lighting, sound | — | Not designed. The user said "Later" to starting the interview now. |
 | 6a/6b Gameplay | — | Deferred until after phase 5, at the user's direction. |
 | 7 Performance, playtest, publish | — | — |
@@ -70,7 +70,6 @@ user asks the director to stop, or before the session ends or compacts.
 
 ## Next actions
 
-1. Relay BA1's §4 proposals to the user (AskUserQuestion, rounds of up to four), then relay the answers verbatim.
-2. Review phase 3 when BA1 reports (DIRECTOR.md review list, plus the VENT_Z slice diff).
-3. Write `docs/prompts/05-lower-fit-out.md` for BA2 once phase 3 passes (inputs under Open items).
-4. Offer the phase 5 interview when the user wants it.
+1. Relay BA2's phase 4 §4 proposals to the user (rounds of up to four), verifying any plan change (checks + crops) first; forward every capture to the user (SendUserFile) as it arrives.
+2. Review phase 4 when BA2 reports (DIRECTOR.md list; read-only Studio checks go to a Sonnet subagent).
+3. Phase 5 (context, lighting, sound) goes to BA1 next (D2); it needs the user's interview first. Phase 5 inputs so far are in README §19.
