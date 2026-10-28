@@ -95,6 +95,12 @@ context, or one resumed after compaction. To take it on, read this file and
   Tell them to save the place in Studio before the commit.
 - Update the README and its mirror (checksums), the mirrored modules,
   DECISIONS, SESSION-LOG (who did what), TOOLING, HANDOFF and ROADMAP.
+- Use subagents wherever possible to keep the builder's context lean
+  (DECISIONS D1): delegate surveys, crop inspection, gate runs,
+  measurements, walk tests and captures, and keep the conclusions. The
+  builder keeps decisions, questions, user confirmations and commits. One
+  writer at a time to the place, `render_plan.py`, the README and the Build
+  modules; read-only subagents may run in parallel.
 - Report to "director" with: the outcome and decisions, the gate results with
   numbers, the captures with camera positions, the checksums, the instance
   tree and part counts, and any deviations or remaining literals.

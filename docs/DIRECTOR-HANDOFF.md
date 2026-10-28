@@ -4,8 +4,8 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-10-27, by the first director session, when the user
-asked it to stop after the phase 2 review.
+**Last updated:** 2026-10-28, by the second director session (address
+`k-bbq-roblox-b3`), after sending the phase 3 brief to BA1.
 
 ## Phase status
 
@@ -14,8 +14,8 @@ asked it to stop after the phase 2 review.
 | 0 Vertical slice | building-builder (now named b1) | Done, reviewed: pass. Commit 7c3eea3. |
 | 1 Kit lock | builder-builder-2 (now named b3) | Done, reviewed: pass. Commit 5ae63cc. |
 | 2 Full shell | b1 | Done, reviewed: final pass (below). Commit 748b9c7. |
-| 3 Main floor fit-out | not named | Design done: DECISIONS F1–F12. Brief not written. The user stopped before naming a builder. |
-| 4 Lower floor fit-out | not named | Design done: DECISIONS F13–F21. Brief not written. |
+| 3 Main floor fit-out | BA1 | Brief `docs/prompts/04-main-fit-out.md` committed and sent. Waiting for BA1's §4 proposals. |
+| 4 Lower floor fit-out | BA2 | Design done: DECISIONS F13–F21. Brief not written. Starts after phase 3 (D2). |
 | 5 Context, lighting, sound | — | Not designed. The user said "Later" to starting the interview now. |
 | 6a/6b Gameplay | — | Deferred until after phase 5, at the user's direction. |
 | 7 Performance, playtest, publish | — | — |
@@ -35,7 +35,9 @@ asked it to stop after the phase 2 review.
 
 ## Open items
 
-- **Phase 3 brief** (`docs/prompts/04-main-fit-out.md`). Inputs:
+- **Builder rule D1:** builders use subagents wherever possible (user,
+  2026-10-28); every brief repeats it (DIRECTOR.md binding rules).
+- **Phase 3 brief** (`docs/prompts/04-main-fit-out.md`, sent to BA1). It covers:
   - DECISIONS F1–F12, including F11 "rich props", which needs a part budget per zone (the shell is already 2,705 parts);
   - F12 hall standing tables and F9 the east-wing raft wrapping C1–C3, both plan changes; F1 vent height;
   - fit-out leftovers from the review: m9, m10, m11;
@@ -58,11 +60,14 @@ asked it to stop after the phase 2 review.
 
 ## Session notes
 
-- Peer sessions on this machine: **b1** (ref 9bb334, phase 2 done) and **b3** (formerly builder-builder-2, idle). Reply to a builder by its name, or by the `from` address on its message.
+- Peer sessions on this machine: **BA1** (ref 086639, phase 3) and **BA2** (ref c3f52b, on deck for phase 4). They alternate by phase (D2). b1 and b3 are gone. This director session lists as `k-bbq-roblox-b3`; builders reply to the `from` address on its messages.
+- The phase 3 brief re-baselines `vertical-slice.txt` because F1 lowers `VENT_Z` (4.3 → underside +3.0); review that diff before the builder re-baselines. Reply to a builder by its name, or by the `from` address on its message.
 - Builders report as cross-session messages. Their reports are claims; verify before giving a verdict.
 - Prompts saved so far: `docs/prompts/01-vertical-slice.md`, `02-kit-lock.md`, `03-full-shell.md`.
 
 ## Next actions
 
-1. Ask the user which builder takes phase 3 (recommend b1). Write `docs/prompts/04-main-fit-out.md`, and commit it with the user's approval before sending it.
-2. Offer the phase 5 interview when the user wants it.
+1. Relay BA1's §4 proposals to the user (AskUserQuestion, rounds of up to four), then relay the answers verbatim.
+2. Review phase 3 when BA1 reports (DIRECTOR.md review list, plus the VENT_Z slice diff).
+3. Write `docs/prompts/05-lower-fit-out.md` for BA2 once phase 3 passes (inputs under Open items).
+4. Offer the phase 5 interview when the user wants it.
