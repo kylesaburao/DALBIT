@@ -4,7 +4,7 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-10-27, by the first director session.
+**Last updated:** 2026-10-27, by the first director session, before compaction.
 
 ## Phase status
 
@@ -69,9 +69,15 @@ user asks the director to stop, or before the session ends or compacts.
 
 ## Last verified (by the director)
 
-- HEAD `3ee00f3`; the working tree has b1's uncommitted phase 2 edits.
+- HEAD `b75c735`. The working tree has b1's uncommitted phase 2 work in progress: `plans/render_plan.py`, `export_luau.py`, the sheet, `Kit.luau`, `Plan.luau`, and Build `Facade`/`Structure`/`Surfaces` plus a new `Walls.luau`. There is also the untracked review file `docs/reviews/2026-10-27-fable-plan-rereview.md`, which b1 commits. Don't commit or edit any of these.
 - After kit lock: the place equals the repo for the README (24509 / 542071185) and all 10 DalbitBuild modules. `Snapshot.take(Workspace.Dalbit.VerticalSlice)` gave count 489, checksum 661747837 (file 88597 / 411025610).
 - Studio instance id on 2026-10-27: `e4651b8d-da55-4e1e-96b4-d1bc8576149a`. It changes per session.
+
+## Session notes
+
+- Peer sessions on this machine: **b1** (ref 9bb334, phase 2, active), **b3** (formerly builder-builder-2, idle; kit lock is done), and an unrelated cloud session "PR orchestration duties". Reply to a builder by its name.
+- Builders report as cross-session messages. Their reports are claims; verify before giving a verdict.
+- Prompts saved so far: `docs/prompts/01-vertical-slice.md`, `02-kit-lock.md`, `03-full-shell.md`.
 
 ## Next actions
 
