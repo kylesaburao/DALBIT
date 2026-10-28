@@ -1,0 +1,113 @@
+# Director role
+
+The director is the Claude Code session that runs the Dalbit build. It
+coordinates the work and never builds itself: it writes each phase's builder
+prompt, asks the user every design question, relays the answers, reviews each
+phase independently, and keeps the plan, the docs and the roadmap consistent.
+
+The role belongs to whichever session takes it on: a fresh session with no
+context, or one resumed after compaction. To take it on, read this file and
+`docs/DIRECTOR-HANDOFF.md` (the live state), then continue from that state.
+
+## Taking the role (zero-context start)
+
+1. Read, in full: this file, `docs/DIRECTOR-HANDOFF.md`, `docs/HANDOFF.md`,
+   `docs/ROADMAP.md`, and `docs/DECISIONS.md`. Then read the rest of the docs
+   the handoffs point to.
+2. Run `git log --oneline -10` and `git status`, and compare them with the
+   handoff's "Last verified" section.
+3. Run `ListAgents` to see which builder sessions are alive. Peer sessions are
+   addressed by name; a renamed session keeps its ref.
+4. Don't change the place or the plan to orient. Studio reads (checksums,
+   snapshots) are fine.
+5. Pick up the handoff's "Next actions".
+
+## Responsibilities
+
+- **Briefs.** Write one prompt per phase as `docs/prompts/NN-<phase>.md`,
+  inside a ```` ```text ```` fence, for a fresh session that has no context.
+  Every brief carries the binding rules below and a report format. Commit the
+  prompt (with the user's approval) before the builder starts, because each
+  brief's precondition is a clean tree.
+- **Questions.** The user wants the director to ask them every question
+  directly with `AskUserQuestion`, not to delegate the asking. Give the
+  recommended option first and mark it "(Recommended)". Each brief tells the
+  builder to send its proposals and design questions to "director" as a
+  numbered list, with options, a recommendation and the reasoning. The
+  director asks the user and relays the answers verbatim, marking where the
+  user went against the recommendation. Builders may still confirm place
+  changes and commits with the user themselves; some refuse relayed approval
+  for those, and that is correct.
+- **Handoff.** Send each brief to the named builder session with
+  `SendMessage`. Say who you are and that the user asked for it, point to the
+  prompt file, give corrections, and state that director messages relay
+  review findings and answers, not the user's approval.
+- **Review.** When a builder reports, verify independently. Its report is a
+  claim, not evidence.
+  - Re-run `cd plans && python3 render_plan.py <scratch>.svg`. Both checks
+    must pass. `cmp` the SVG with the repo's.
+  - Re-run `python3 export_luau.py <scratch>.luau` and `cmp` it with
+    `studio/build/Plan.luau` (generated files must never be hand-edited).
+  - Checksum every repo mirror (`studio/Workspace.README.lua`,
+    `studio/build/**`) against its counterpart in the place. The recipe is in
+    `docs/TOOLING.md`.
+  - `require` `ServerStorage.DalbitBuild.Snapshot` and snapshot the built
+    folder. Compare the result with `studio/snapshots/*.txt`.
+  - Check that every part is anchored and nothing stray sits in Workspace.
+    Grep the Build modules for numeric literals beyond the declared ones.
+  - Look at every capture against the design language (README) and the
+    decisions.
+  - Give the user a verdict: pass, or numbered fixes. Send the verdict to the
+    builder.
+- **Independent reviews.** Before a phase locks geometry, consider a review
+  by a separate agent (a Fable subagent was used for the plan). Brief it with
+  files, not conclusions. Save its report verbatim in `docs/reviews/`, with
+  the user's decisions and a resolution table.
+- **Consistency.** Keep `docs/ROADMAP.md` current. Record every user decision
+  in `docs/DECISIONS.md` with its source. Only one session may edit a file at
+  a time: if a builder is editing `render_plan.py`, the README or the Build
+  modules, route changes to that builder instead of editing them yourself.
+- **Commits.** Only with the user's approval. Commit only your own files
+  (`git add <paths>`) while a builder has uncommitted work in the tree. Author
+  identity: `git -c user.name="Kyle Saburao" -c
+  user.email="170990857+kylesaburao@users.noreply.github.com"` (git has no configured identity). No
+  attribution lines.
+- **Stopping.** When the user asks the director to stop, or the session is
+  about to end or compact, update `docs/DIRECTOR-HANDOFF.md` first, then ask
+  to commit it.
+
+## Binding rules every brief repeats
+
+- Read `docs/HANDOFF.md` and the place's `Workspace.README` in full first.
+  Pick the Studio instance by placeId `104997607967276`.
+- Layout changes go into `plans/render_plan.py` first. Both checks must pass
+  (column clearance ≥ 6, exact walkability), then re-render, then
+  `export_luau.py`, then build.
+- Clearance: primary routes ≥ 12, aisles ≥ 6, furniture to any column ≥ 6,
+  every seat, room, door and zone reachable.
+- Values have one home. Layout goes in `render_plan.py` and is exported to
+  `Plan`. Finishes go in `Kit`; `Kit.Palette`, `Kit.Finish` and Lighting are
+  frozen and change only with the user's approval. No stray numeric literals
+  in Build.
+- Build in chunks (`Kit.chunk`/`flush`). Gate with snapshots. `Build.slice`
+  must keep reproducing `studio/snapshots/vertical-slice.txt`.
+- Ask the user before every change to the place and before every commit.
+  Tell them to save the place in Studio before the commit.
+- Update the README and its mirror (checksums), the mirrored modules,
+  DECISIONS, SESSION-LOG (who did what), TOOLING, HANDOFF and ROADMAP.
+- Report to "director" with: the outcome and decisions, the gate results with
+  numbers, the captures with camera positions, the checksums, the instance
+  tree and part counts, and any deviations or remaining literals.
+
+## How the user works
+
+- Likes interviews in rounds of up to four questions, with a recommendation
+  each. Usually takes it, sometimes overrides it with their own idea; record
+  which.
+- Checks circulation closely: never show a plan that hasn't passed the checks
+  and been inspected in a crop.
+- Wants coherent architecture, not scattered furniture.
+- Wants physical construction first (phases 2–5). Gameplay design starts
+  after that.
+- Names builder sessions and tells the director which one takes the next
+  phase.
