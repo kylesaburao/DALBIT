@@ -17,7 +17,7 @@ This session does phase 1 of docs/ROADMAP.md, kit lock, and nothing more. The ve
 2. The place's Workspace.README in full via the Roblox_Studio MCP (call list_roblox_studios first). Confirm it matches studio/Workspace.README.lua with the checksum recipe in docs/TOOLING.md.
 3. docs/DECISIONS.md "Vertical slice" (S1–S7 and the notes after them), docs/SESSION-LOG.md §13. It lists every slice-only value, which builder used it, the template candidates and the review notes.
 4. docs/TOOLING.md "Build kit", plans/render_plan.py, plans/export_luau.py, studio/build/Plan.luau and Kit.luau.
-5. Run `cd plans && python3 render_plan.py sky-junction-c3.svg`. Both checks must pass: 0 of 792 below 6; main 54/54, lower 31/31.
+5. Run `cd plans && python3 render_plan.py sky-junction-c3.svg`. Both checks must pass: 0 of 792 below 6; main 54/54, lower 33/33.
 
 Important: the slice was built with ad hoc execute_luau code that is NOT in the repo. The only complete record of the slice is the place itself. Treat Workspace.KBBQ.VerticalSlice as the reference and don't delete it until Gate A passes.
 
