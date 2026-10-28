@@ -34,6 +34,33 @@
   print(len(b), s)"
   ```
 
+## Build kit: plan data and palette in the place
+
+- `ServerStorage.KBBQBuild.Plan` (ModuleScript) is generated:
+  ```bash
+  cd plans && python3 export_luau.py ../studio/build/Plan.luau
+  ```
+  It exports every numeric UPPER_CASE constant of `render_plan.py`. Push the
+  file into the place (e.g. `multi_edit` on the module) and compare checksums
+  with the recipe above.
+- `ServerStorage.KBBQBuild.Kit` mirrors `studio/build/Kit.luau`: `Kit.world`
+  (plan → world), `Kit.yaw`, `Kit.SLICE`, `Kit.Palette`, `Kit.LightColor*`,
+  `Kit.Detail`, `Kit.box/boxAt/cylinder/light`, `Kit.folder`, `Kit.chunk`
+  (build outside the DataModel, `flush()` parents it and yields).
+- Use in `execute_luau`: `local Kit = require(game.ServerStorage.KBBQBuild.Kit)`.
+  Require the module in place. A `:Clone()` has no parent, so its
+  `require(script.Parent.Plan)` fails.
+- Observed 2026-10-27:
+  - `BasePart:SubtractAsync` works under the restricted capability, even on
+    parts not yet in the DataModel. A union keeps the first part's CFrame;
+    set `UsePartColor` and colour it by hand.
+  - `screen_capture` with a camera position also works during Play mode.
+  - `character_navigation` sits the avatar in any Seat its path brushes.
+  - Roblox's sun: the dusk azimuth moves toward +Z as GeographicLatitude
+    rises above ~23.4 (sweep in SESSION-LOG §13).
+  - Neon at palette values like 205,175,140 reads as bright neon stripes;
+    keep it near 128,106,82.
+
 ## Plan generator: `plans/render_plan.py`
 
 Pure Python 3, no dependencies. It writes an SVG sheet and prints the checks.

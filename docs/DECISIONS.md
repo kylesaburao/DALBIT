@@ -177,3 +177,43 @@ consolidated result is `studio/Workspace.README.lua`.
 - Sliding openings: 14 wide, interior → portal at y 90–104, portal → wing at
   y 104–118.
 - Single height datum = lower finished floor ±0.
+
+## Vertical slice (2026-10-27, building session)
+
+Asked with `AskUserQuestion` before any geometry was placed; "(rec)" marks my
+recommendation.
+
+| # | Question | Options offered | Answer | Status |
+|---|---|---|---|---|
+| S1 | World placement (plan x → +X, plan y → −Z, z → +Y, plate SW corner at (0, Y0, 0)): which Y0? | **Y0 = 0 (rec)** / Y0 = 2000 (~600 m) / Y0 = 20 | **Y0 = 0**: world Y equals plan z | Current |
+| S2 | Slice bay. The brief's y 0–80 left out the sliding opening (y 90–104) and cut the south raft (y 34–94) | **y 0–104, 2 tables (rec)** / y 0–104, all 6 tables / y 0–80 as written | **x 104–200 × y 0–104, portal strip to y 112**; tables at (118, 44) and (136, 44); terrace grill (162, 64); cabana (181, 66); x 200 glass. No planters, loungers or bench | Current (supersedes the brief's y 0–80) |
+| S3 | Template Baseplate + SpawnLocation | Park in ServerStorage (rec) / hide / leave | User: **"Delete everything and start this game from scratch"** → follow-up S3b | Current |
+| S3b | What "everything" covers | **Template + Lighting children (rec)** / Baseplate + SpawnLocation only / literally everything | **Deleted** Baseplate, SpawnLocation, Sky, SunRays, Atmosphere, Bloom, DepthOfField; recreated Sky, Atmosphere, Bloom, SunRays + new ColorCorrection. README kept. New invisible spawn at plan (124, 97) facing south | Current |
+| S4 | Glow under "no neon look" | **Muted Neon, recessed (rec)** / lights only | **Muted recessed Neon**; illumination from SurfaceLight / SpotLight / PointLight | Current |
+| S5 | Sun + palette | Lat 60 + palette (rec) / **Lat 37.5 (Seoul) + palette** | **GeographicLatitude 37.5**: dusk sun 14° south of west, grazing the south glass. Palette approved as proposed | Current; tuned (S7) |
+| S6 | Lighting.Technology (not readable from scripts) | Future / ShadowMap / none | **Future** (read by the user in Properties) | Current |
+
+### Made while building (reported to the user)
+- **S7, tuning after the first captures.** (1) The approved Glow Neon
+  205,175,140 rendered as bright neon stripes, so it is now **128,106,82**.
+  The approved Ember 150,60,24 rendered saturated red, so it is now
+  **110,52,28**. (2) ClockTime 17.5 still read as afternoon blue sky, so it is
+  now **17.65** (sun ~5° up). Atmosphere is warmer: Color 226,180,136, Decay
+  150,120,110, Haze 2.6, Glare 0.6. Sky StarCount 0. These replace the
+  previewed values in S5.
+- **Fins turned toward the sun.** The plan draws the fins 25° toward the east;
+  in the slice they turn 25° toward the **west**, where the dusk sun is.
+- **Column B1 brass rings** sit at the column's two ends, z 0 and z 68.
+- **The portal glass lines run down to the plate edge** (y 0) at x 144 and
+  x 200, closing the ledge outside the façade glass. **Temporary invisible
+  bounds** close the slice's cut edges and the east-wing opening
+  (`SliceBounds`).
+- **Round grill** kept, as the plan draws it. **Terrace vent** stands on two
+  posts on the table centreline.
+- **Plan literals lifted to constants** in `render_plan.py` (no layout change;
+  SVG byte-identical). Plan data reaches Studio through
+  `plans/export_luau.py` → `ServerStorage.KBBQBuild.Plan`; the palette and
+  slice-only details live in `ServerStorage.KBBQBuild.Kit`.
+- **Optional seating response** built on `GrillTable_118_44`: while any seat
+  is occupied the hood drops 0.8 and its light tweens to 255,176,112 over
+  2.5 s; the rod keeps its top on the raft.

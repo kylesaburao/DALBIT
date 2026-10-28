@@ -27,9 +27,9 @@ lives, next steps, the binding rules and how the user works.
 
 ## Current state
 
-- The place holds the Baseplate template (Baseplate, SpawnLocation, default
-  Lighting effects) plus `Workspace.README`. Nothing is built yet.
-- Design language is settled; the next step is the vertical slice.
+- The vertical slice is built under `Workspace.KBBQ.VerticalSlice`
+  (README §18); build modules live in `ServerStorage.KBBQBuild` and are
+  mirrored in `studio/build/`. The phase order is in `docs/ROADMAP.md`.
 - `reference-images/` holds the architectural references the design is based
   on.
 

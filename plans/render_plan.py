@@ -87,6 +87,46 @@ Z_SOFFIT = Z_MAIN + 48
 Z_DECK_TOP = Z_SOFFIT + 12
 AVATAR_H = 5.5
 
+# ---------------------------------------------------------------- furniture and detail dimensions
+SEAT_PITCH = 4                              # chair spacing along a grill table's long side
+TABLE_DEPTH = 6                             # 6-seat table (12 x 6 top)
+TABLE_DEPTH_SMALL = 5                       # 4-seat table (8 x 5 top)
+CHAIR_W = 2.4                               # chair width along the table
+CHAIR_GAP = 0.8                             # table edge to chair
+CHAIR_DEPTH = 2.0                           # chair depth away from the table
+HOOD_R = 2.8                                # 6-seat hood radius
+HOOD_R_SMALL = 2.3                          # 4-seat hood radius
+GRILL_R = 0.58                              # grill radius as a fraction of the hood radius
+TABLE_TOP_Z = 3                             # underside of the table top above its floor
+TABLE_TOP_T = 0.8
+PEDESTAL_W = 1.6
+HOOD_Z = (9, 13)                            # hood body above its floor; brass ring at the bottom edge
+HOOD_RING_T = 0.4
+RAFT_T = 1
+VENT_W = 0.9                                # terrace vent, along the table axis
+VENT_INSET = 0.6                            # vent end to table end
+VENT_Z = 5.5                                # vent underside above the floor
+VENT_T = 0.8
+FIN_STEP = 6                                # facade fin pitch on the main-floor plan
+FIN_DEPTH = 3.2
+FIN_ANGLE = 25                              # degrees off the facade normal
+PAVING = 8                                  # portal paving grid
+SLAT_PITCH = 2                              # portal soffit oak slats
+SLAT_DEPTH = 1.6
+BALUSTRADE_INSET = 0.8                      # portal-end glass balustrade from the plate edge
+BALUSTRADE_H = 3.5                          # glass balustrades (stair void, portal ends)
+PANEL_OFFSET = 1.2                          # parked sliding panels sit this far inside the glass line
+SOUTH_RAFT = (108, 34, 143, 94)
+RAFTS = (SOUTH_RAFT, (101, 142, 141, 168), (8, 172, 74, 236), (78, 172, 141, 236),
+         (204, 32, 236, 102), (204, 138, 236, 208))
+SOUTH_TABLE_X = (118, 136)
+SOUTH_TABLE_Y = (44, 62, 80)
+TERRACE_Y = (64, 84, 124, 144, 164, 184)
+CABANA_Y = (66, 120, 174)
+CABANA = 12                                 # cabana footprint side and height
+CABANA_BAND = 1                             # depth of the cabana's top band
+LAWN_RISE = 0.6
+
 
 def attrs(a):
     out = []
@@ -186,9 +226,9 @@ def reg(level, name, x0, y0, x1, y1, kind="item"):
 
 def table_bbox(cx, cy, rot=False, sides=(True, True), seats=6):
     per = seats // 2
-    length, depth = 4 * per, (6 if per == 3 else 5)
+    length, depth = SEAT_PITCH * per, (TABLE_DEPTH if per == 3 else TABLE_DEPTH_SMALL)
     w, h = (depth, length) if rot else (length, depth)
-    reach = 2.8
+    reach = CHAIR_GAP + CHAIR_DEPTH
     if rot:
         return (cx - w / 2 - (reach if sides[1] else 0), cy - h / 2,
                 cx + w / 2 + (reach if sides[0] else 0), cy + h / 2)
@@ -236,39 +276,40 @@ def wall_with_openings(level, x0, y0, x1, y1, openings, horizontal):
 def grill_table(v, cx, cy, rot=False, sides=(True, True), hood="ring", seats=6):
     """Stone-top grill table, seats/2 chairs per long side. rot=True turns the long axis north-south."""
     per = seats // 2
-    length, depth = 4 * per, (6 if per == 3 else 5)
+    length, depth = SEAT_PITCH * per, (TABLE_DEPTH if per == 3 else TABLE_DEPTH_SMALL)
     w, h = (depth, length) if rot else (length, depth)
-    offs = [(i - (per - 1) / 2) * 4 for i in range(per)]
+    offs = [(i - (per - 1) / 2) * SEAT_PITCH for i in range(per)]
     out = []
     lw = max(0.5, v.sc * 0.13)
+    g0, g1, hw = CHAIR_GAP, CHAIR_GAP + CHAIR_DEPTH, CHAIR_W / 2
     for d in offs:
         if rot:
             if sides[0]:
-                out.append(v.rect(cx + w / 2 + 0.8, cy + d - 1.2, cx + w / 2 + 2.8, cy + d + 1.2,
+                out.append(v.rect(cx + w / 2 + g0, cy + d - hw, cx + w / 2 + g1, cy + d + hw,
                                   fill=OAK_LT, stroke=INK, stroke_width=lw))
             if sides[1]:
-                out.append(v.rect(cx - w / 2 - 2.8, cy + d - 1.2, cx - w / 2 - 0.8, cy + d + 1.2,
+                out.append(v.rect(cx - w / 2 - g1, cy + d - hw, cx - w / 2 - g0, cy + d + hw,
                                   fill=OAK_LT, stroke=INK, stroke_width=lw))
         else:
             if sides[0]:
-                out.append(v.rect(cx + d - 1.2, cy + h / 2 + 0.8, cx + d + 1.2, cy + h / 2 + 2.8,
+                out.append(v.rect(cx + d - hw, cy + h / 2 + g0, cx + d + hw, cy + h / 2 + g1,
                                   fill=OAK_LT, stroke=INK, stroke_width=lw))
             if sides[1]:
-                out.append(v.rect(cx + d - 1.2, cy - h / 2 - 2.8, cx + d + 1.2, cy - h / 2 - 0.8,
+                out.append(v.rect(cx + d - hw, cy - h / 2 - g1, cx + d + hw, cy - h / 2 - g0,
                                   fill=OAK_LT, stroke=INK, stroke_width=lw))
     out.append(v.rect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, fill="#3d3a37", stroke=INK,
                       stroke_width=lw * 1.4))
-    hood_r = 2.8 if per == 3 else 2.3
-    out.append(v.circle(cx, cy, hood_r * 0.58, fill=EMBER))
+    hood_r = HOOD_R if per == 3 else HOOD_R_SMALL
+    out.append(v.circle(cx, cy, hood_r * GRILL_R, fill=EMBER))
     if hood == "ring":
         out.append(v.circle(cx, cy, hood_r, fill="none", stroke=BLACK, stroke_width=lw * 2.2))
         out.append(v.circle(cx, cy, hood_r, fill="none", stroke=BRASS, stroke_width=lw * 0.8))
     elif hood == "vent":
-        half = length / 2 - 0.6
+        half = length / 2 - VENT_INSET
         if rot:
-            out.append(v.rect(cx - 0.45, cy - half, cx + 0.45, cy + half, fill=BLACK))
+            out.append(v.rect(cx - VENT_W / 2, cy - half, cx + VENT_W / 2, cy + half, fill=BLACK))
         else:
-            out.append(v.rect(cx - half, cy - 0.45, cx + half, cy + 0.45, fill=BLACK))
+            out.append(v.rect(cx - half, cy - VENT_W / 2, cx + half, cy + VENT_W / 2, fill=BLACK))
     return out
 
 
@@ -348,7 +389,7 @@ def core(v, spawn=True, svc_door="west"):
     return out
 
 
-def facade_fins(v, x0, y0, x1, y1, normal, step=6):
+def facade_fins(v, x0, y0, x1, y1, normal, step=FIN_STEP):
     """Glass line from (x0,y0) to (x1,y1) with kinetic fins on the outward side."""
     lw = max(0.6, v.sc * 0.22)
     out = [v.line(x0, y0, x1, y1, stroke=GLASS, stroke_width=lw * 1.6)]
@@ -356,12 +397,12 @@ def facade_fins(v, x0, y0, x1, y1, normal, step=6):
     ux, uy = (x1 - x0) / length, (y1 - y0) / length
     nx, ny = normal
     n = int(length // step)
-    ang = math.radians(25)
+    ang = math.radians(FIN_ANGLE)
     for i in range(n + 1):
         px, py = x0 + ux * i * step, y0 + uy * i * step
         fx = nx * math.cos(ang) + ux * math.sin(ang)
         fy = ny * math.cos(ang) + uy * math.sin(ang)
-        out.append(v.line(px, py, px + fx * 3.2, py + fy * 3.2, stroke="#7d756b", stroke_width=lw * 1.3))
+        out.append(v.line(px, py, px + fx * FIN_DEPTH, py + fy * FIN_DEPTH, stroke="#7d756b", stroke_width=lw * 1.3))
     return out
 
 
@@ -420,14 +461,13 @@ def main_plan(v):
     out.append(v.rect(PORTAL_X1, GLASS_IN, PLATE - GLASS_IN, PLATE - GLASS_IN, fill=STONE))
     # portal paving
     out.append(v.rect(INT_X, 0, PORTAL_X1, PLATE, fill="#e0d8ca"))
-    for xx in range(INT_X + 8, PORTAL_X1, 8):
+    for xx in range(INT_X + PAVING, PORTAL_X1, PAVING):
         out.append(v.line(xx, 0, xx, PLATE, stroke="#cbc2b3", stroke_width=0.7))
-    for yy in range(8, PLATE, 8):
+    for yy in range(PAVING, PLATE, PAVING):
         out.append(v.line(INT_X, yy, PORTAL_X1, yy, stroke="#cbc2b3", stroke_width=0.7))
 
     # rafts (drawn early so furniture sits on top)
-    for r in ((108, 34, 143, 94), (101, 142, 141, 168), (8, 172, 74, 236), (78, 172, 141, 236),
-              (204, 32, 236, 102), (204, 138, 236, 208)):
+    for r in RAFTS:
         out += raft(v, *r)
 
     # water channels with stone cubes
@@ -483,8 +523,8 @@ def main_plan(v):
     target("main", "kitchen pass", [((kx0 + kx1) / 2, ky1 + 3)])
 
     # dining: south (hall), core side, north, banquette row along the north glass
-    for cx in (118, 136):
-        for cy in (44, 62, 80):
+    for cx in SOUTH_TABLE_X:
+        for cy in SOUTH_TABLE_Y:
             out += table(v, "main", "south dining table", cx, cy)
     for cx in (113, 131):
         out += table(v, "main", "core-side table", cx, 155)
@@ -499,15 +539,16 @@ def main_plan(v):
     # portal: terrace grills (12 off the glass), lawn, cabanas, planters, loungers; the row and the
     # planters break on the line of the two sliding openings
     out.append(v.rect(*LAWN_RECT, fill="url(#lawn)", stroke=PLANT, stroke_width=1))
-    for cy in (66, 120, 174):
-        out.append(v.rect(CABANA_X - 6, cy - 6, CABANA_X + 6, cy + 6, fill="#f6f1e6", fill_opacity="0.75",
+    ch = CABANA / 2
+    for cy in CABANA_Y:
+        out.append(v.rect(CABANA_X - ch, cy - ch, CABANA_X + ch, cy + ch, fill="#f6f1e6", fill_opacity="0.75",
                           stroke=OAK, stroke_width=2))
         out.append(v.rect(CABANA_X - 4.8, cy - 4.8, CABANA_X + 4.8, cy + 4.8, fill="none", stroke="#d8cfbf",
                           stroke_width=1, stroke_dasharray="4 3"))
         out.append(v.circle(CABANA_X, cy, 0.9, fill=BRASS))
-        reg("main", "cabana", CABANA_X - 6, cy - 6, CABANA_X + 6, cy + 6, kind="solid")
+        reg("main", "cabana", CABANA_X - ch, cy - ch, CABANA_X + ch, cy + ch, kind="solid")
         target("main", "cabana", [(CABANA_X, cy - 9), (CABANA_X, cy + 9)])
-    for cy in (64, 84, 124, 144, 164, 184):
+    for cy in TERRACE_Y:
         out += table(v, "main", "terrace grill", TERRACE_X, cy, rot=True, hood="vent")
     for (a, b) in ((14, 40), (46, PORTAL_DOOR[0] - 6), (WING_DOOR[1] + 2, 136), (142, 194), (200, 226)):
         out.append(v.rect(191, a, 198, b, fill=PLANT, stroke="#4f6b3b", stroke_width=1))
@@ -552,10 +593,10 @@ def main_plan(v):
             if not d0 <= yy <= d1:
                 out.append(v.line(x - 0.8, yy, x + 0.8, yy, stroke=GLASS, stroke_width=1.6))
         # sliding panels parked beside the opening
-        out.append(v.line(x - 1.2, d0 - 7, x - 1.2, d0, stroke=GLASS, stroke_width=1.4))
-        out.append(v.line(x - 1.2, d1, x - 1.2, d1 + 7, stroke=GLASS, stroke_width=1.4))
+        out.append(v.line(x - PANEL_OFFSET, d0 - (d1 - d0) / 2, x - PANEL_OFFSET, d0, stroke=GLASS, stroke_width=1.4))
+        out.append(v.line(x - PANEL_OFFSET, d1, x - PANEL_OFFSET, d1 + (d1 - d0) / 2, stroke=GLASS, stroke_width=1.4))
         wall_with_openings("main", x - 0.5, g, x + 0.5, PLATE - g, [(d0, d1)], horizontal=False)
-    for yy in (0.8, PLATE - 0.8):
+    for yy in (BALUSTRADE_INSET, PLATE - BALUSTRADE_INSET):
         out.append(v.line(INT_X, yy, PORTAL_X1, yy, stroke=INK, stroke_width=1.4))
         for xx in range(INT_X, PORTAL_X1 + 1, 4):
             out.append(v.circle(xx, yy, 0.45, fill=INK))
@@ -938,7 +979,7 @@ def section(v, sec_y):
         out.append(v.line(e0, z, e1, z, stroke=FAINT, stroke_width=0.7))
     out.append(v.rect(e0, ze - 3, e1, ze, fill=POCHE))
     for x in (VOID[0], VOID[2]):
-        out.append(v.line(x, Z_MAIN, x, Z_MAIN + 3.5, stroke=GLASS, stroke_width=2))
+        out.append(v.line(x, Z_MAIN, x, Z_MAIN + BALUSTRADE_H, stroke=GLASS, stroke_width=2))
 
     # water channels cut
     for (a, _, c, _) in CHANNELS:
@@ -951,27 +992,31 @@ def section(v, sec_y):
             out.append(v.line(x + nx * 0.4, z, x + nx * 2.8, z + 1.2, stroke="#7d756b", stroke_width=1.4))
     for x in (INT_X, PORTAL_X1):
         out.append(v.line(x, Z_MAIN, x, Z_SOFFIT, stroke=GLASS, stroke_width=2.4))
-    for x in range(INT_X + 2, PORTAL_X1, 2):
-        out.append(v.line(x, Z_SOFFIT - 1.6, x, Z_SOFFIT, stroke=OAK, stroke_width=1.4))
+    for x in range(INT_X + SLAT_PITCH, PORTAL_X1, SLAT_PITCH):
+        out.append(v.line(x, Z_SOFFIT - SLAT_DEPTH, x, Z_SOFFIT, stroke=OAK, stroke_width=1.4))
     for x in list(range(4, INT_X, 2)) + list(range(PORTAL_X1 + 2, PLATE - 2, 2)):
         pass
 
     # rafts + hoods + tables
-    for (a, b, xs) in ((108, 143, (118, 136)), (204, 236, (220,))):
-        out.append(v.rect(a, Z_RAFT, b, Z_RAFT + 1, fill=OAK, stroke=WALNUT, stroke_width=0.8))
+    hz0, hz1 = HOOD_Z
+    top_half = SEAT_PITCH * 3 / 2
+    for (a, b, xs) in ((SOUTH_RAFT[0], SOUTH_RAFT[2], SOUTH_TABLE_X), (204, 236, (220,))):
+        out.append(v.rect(a, Z_RAFT, b, Z_RAFT + RAFT_T, fill=OAK, stroke=WALNUT, stroke_width=0.8))
         for x in xs:
-            out.append(v.line(x, Z_MAIN + 13, x, Z_RAFT, stroke=INK, stroke_width=1))
-            out.append(v.rect(x - 2.8, Z_MAIN + 9, x + 2.8, Z_MAIN + 13, fill=BLACK))
-            out.append(v.rect(x - 2.8, Z_MAIN + 9, x + 2.8, Z_MAIN + 9.4, fill=BRASS))
-            out.append(v.rect(x - 6, Z_MAIN + 3, x + 6, Z_MAIN + 3.8, fill="#3d3a37"))
-            out.append(v.rect(x - 0.8, Z_MAIN, x + 0.8, Z_MAIN + 3, fill="#3d3a37"))
+            out.append(v.line(x, Z_MAIN + hz1, x, Z_RAFT, stroke=INK, stroke_width=1))
+            out.append(v.rect(x - HOOD_R, Z_MAIN + hz0, x + HOOD_R, Z_MAIN + hz1, fill=BLACK))
+            out.append(v.rect(x - HOOD_R, Z_MAIN + hz0, x + HOOD_R, Z_MAIN + hz0 + HOOD_RING_T, fill=BRASS))
+            out.append(v.rect(x - top_half, Z_MAIN + TABLE_TOP_Z, x + top_half, Z_MAIN + TABLE_TOP_Z + TABLE_TOP_T,
+                              fill="#3d3a37"))
+            out.append(v.rect(x - PEDESTAL_W / 2, Z_MAIN, x + PEDESTAL_W / 2, Z_MAIN + TABLE_TOP_Z, fill="#3d3a37"))
     # lounge sofa, portal planting + cabana, lower floor furniture
     for (a, b) in ((6, 9), (17, 20)):
         out.append(v.rect(a, Z_MAIN, b, Z_MAIN + 2.4, fill="#efe7d8", stroke=INK, stroke_width=0.8))
     out.append(v.rect(10.5, Z_MAIN, 15.5, Z_MAIN + 1.4, fill=OAK))
-    out.append(v.rect(LAWN_RECT[0], Z_MAIN, LAWN_RECT[2], Z_MAIN + 0.6, fill=LAWN))
-    out.append(v.rect(CABANA_X - 6, Z_MAIN, CABANA_X + 6, Z_MAIN + 12, fill="none", stroke=OAK, stroke_width=1.8))
-    out.append(v.rect(CABANA_X - 6, Z_MAIN + 11, CABANA_X + 6, Z_MAIN + 12, fill=OAK))
+    out.append(v.rect(LAWN_RECT[0], Z_MAIN, LAWN_RECT[2], Z_MAIN + LAWN_RISE, fill=LAWN))
+    ch = CABANA / 2
+    out.append(v.rect(CABANA_X - ch, Z_MAIN, CABANA_X + ch, Z_MAIN + CABANA, fill="none", stroke=OAK, stroke_width=1.8))
+    out.append(v.rect(CABANA_X - ch, Z_MAIN + CABANA - CABANA_BAND, CABANA_X + ch, Z_MAIN + CABANA, fill=OAK))
     for tx in (108, 130):                                   # bar-lounge groups cut at y = 76
         out.append(v.rect(tx - 3, Z_LOWER, tx + 3, Z_LOWER + 1.4, fill="#3d3a37"))
         for dx in (-5.5, 5.5):
@@ -979,8 +1024,10 @@ def section(v, sec_y):
     out.append(v.rect(191, Z_MAIN, 198, Z_MAIN + 3, fill=PLANT))
     out.append(v.line(194.5, Z_MAIN + 3, 194.5, Z_MAIN + 13, stroke="#5a4a3a", stroke_width=1.4))
     out.append(v.circle(194.5, Z_MAIN + 16, 4.5, fill="#86a465", stroke="#4f6b3b", stroke_width=0.8))
-    out.append(v.rect(TERRACE_X - 3, Z_MAIN + 3, TERRACE_X + 3, Z_MAIN + 3.8, fill="#3d3a37"))
-    out.append(v.rect(TERRACE_X - 3, Z_MAIN + 5.5, TERRACE_X + 3, Z_MAIN + 6.3, fill=BLACK))
+    td = TABLE_DEPTH / 2
+    out.append(v.rect(TERRACE_X - td, Z_MAIN + TABLE_TOP_Z, TERRACE_X + td, Z_MAIN + TABLE_TOP_Z + TABLE_TOP_T,
+                      fill="#3d3a37"))
+    out.append(v.rect(TERRACE_X - td, Z_MAIN + VENT_Z, TERRACE_X + td, Z_MAIN + VENT_Z + VENT_T, fill=BLACK))
     out.append(v.rect(137, Z_LOWER, 141, Z_LOWER + 4.5, fill=WALNUT))
     out.append(v.rect(14, Z_LOWER + 3, 26, Z_LOWER + 3.8, fill="#3d3a37"))
 
