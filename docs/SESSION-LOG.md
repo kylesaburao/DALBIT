@@ -547,3 +547,247 @@ which is temporary. Git history starts from the documented end state.
   float tolerance is the named `EPS`. Snapshots unchanged (building 2,715 /
   770339054 in place and unparented; slice 489 / 661747837). README 30,130 /
   835541993 and Walls 5,443 / 958461860, place = repo.
+
+## 17. Main-floor fit-out (phase 3, builder session "BA1", 2026-10-28)
+
+- Brief: `docs/prompts/04-main-fit-out.md`, sent by the director. Design
+  questions went to the director as numbered lists; the director asked the
+  user with `AskUserQuestion` and relayed the answers verbatim. Place changes
+  were confirmed with the user in this session. Following the user's rules D1
+  and D3, BA1 delegated surveys, gate runs, measurements, walk tests and
+  captures to subagents (mechanical ones to Sonnet subagents), kept the
+  decisions, the questions and the confirmations, and reviewed every
+  subagent's report as a claim to check. One writer at a time held the
+  place, `render_plan.py`, the README and the Build modules.
+- **Orient** (BA1, with five read-only survey subagents: Studio
+  preconditions, plan, kit, visuals, docs). HEAD f23ffc4, clean tree; the
+  director then committed D3 as e4b9459 (its own four files only). The README
+  and all 13 DalbitBuild modules matched their mirrors; Snapshot of
+  `Workspace.Dalbit.Building` 2715 / 770339054, and an unparented
+  `Build.building` from a fresh clone the same; unparented `Build.slice` 489 /
+  661747837. Findings that changed the brief: the vent rise was not built
+  (SeatResponse only on `GrillTable_118_44`, hood only); `grillTable` and
+  `raftLights` always created lights; the north rafts contained A3 and B3, and
+  the x 76 tables sat under the gap between them; the plan's host desk was a
+  10 × 3 oak bar (F5 says 6 × 2.5 stone), the banquette stood 6.5 off the
+  glass, and the kitchen's island aisles were 4 and 5.2 inside one registered
+  block.
+- **Propose** (BA1). A subagent drafted the plan in two stages: stage 1 lifted
+  35 inline literals of `main_plan` into exported constants with the SVG
+  byte-identical; stage 2 drew the intended changes (checks 864 pairs, 0
+  below 6; main 102/102, up from 90; lower 42/42). BA1 sent 16 numbered
+  items to the director with crops; the answers are DECISIONS "Main-floor
+  fit-out": all as recommended except item 11, channels **walkable**.
+- **Plan** (render_plan.py, then `export_luau.py`). A Sonnet subagent made the
+  walkable-channel edit and the planter bays: the channels unregistered, the
+  cubes registered solid, the four hall lanes measured to the cube rows (12.6
+  each); BA1 rounded the bays to whole studs (11 bays). The user kept a cube
+  every 8. Later edits, each with the checks re-run: the north raft joint at x
+  84–88 (user, against rec), `KITCHEN_RAFT` x0 8 → 4, and `KITCHEN_BACK` (Gate
+  Q3). Final checks: 873 pairs, 0 below 6; main 102/102; lower 42/42.
+  `Plan.luau`: 206 constants, 144 targets. Plan crops for the user are in
+  `docs/fitout-main-captures/plan/` (00 full sheet, 01 hall and lounge, 02
+  north dining and kitchen, 03 portal and east wing, 04 section, 05 the
+  kitchen back upstand).
+- **Kit generalisation** (a subagent, reviewed by BA1): the `lights` flag on
+  `grillTable` and `raftLights`, raft cut-outs, SeatResponse for both covers
+  (hood drop, vent rise), the 11 approved palette and finish entries. With
+  `VENT_Z` 4.3 and `VENT_T` 0.8 overridden back, the new kit reproduced the
+  old slice (489 / 661747837) and `building.txt` (2715 / 770339054) exactly.
+- **VENT trace** (a Sonnet subagent, kit lock's Gate B method, unparented):
+
+  | Run | Snapshot |
+  |---|---|
+  | R0 old slice | 489 / 661747837 |
+  | R1 new slice, `VENT_Z` / `VENT_T` overridden back | 489 / 661747837 (R0 exactly) |
+  | B0 new building, same overrides | 2715 / 770339054 (`building.txt`) |
+  | R2 new slice | 489 / 267108568 |
+  | B2 new building | 2715 / 462505932 |
+
+  Four lines changed in both, the slice terrace grill's VentBrass, two posts
+  and Vent, each traced to `VENT_Z` and / or `VENT_T`. The diff showed the
+  vent at 0.2 of black over 0.3 of brass; the user took `VENT_BRASS` (rec).
+  BA1 made that edit; a Sonnet subagent traced it (two lines more, to
+  `VENT_BRASS`; slice 489 / 546628619). The director reviewed the net diff
+  (four vent lines) and BA1 copied the candidate over
+  `studio/snapshots/vertical-slice.txt`.
+- **Constructors**, each zone written by a subagent BA1 briefed and tested
+  unparented from a fresh clone of the local sources; BA1 reviewed each
+  report, and the director each zone's numbers:
+  - Hall and Lounge: new `Build/Fitout.luau`, `Kit.segment`, `Build.ZONES` /
+    `Build.zone`, `Structure.slab` bodies with an optional top. Hall 57
+    parts, Lounge 56. The slab under the channels became a shallow recess
+    (the director's condition): 27 shell lines removed (3 `MainSlab` pieces,
+    24 floor tiles) and 38 added (8 slab pieces, 2 recess bodies, 28 trimmed
+    tiles), every one listed with its reason. BA1 set the wordmark text to
+    0.44 so the TextSize is whole.
+  - Main/Dining 939 and EastWing/Dining 388: the core-side, north and wing
+    rafts with cut-outs, every indoor table with SeatResponse and no lights,
+    the banquette with its Seats in the table models; `Build.zone` took the
+    system as an argument.
+  - Kitchen 87 parts at the constructor report: counters on their plan
+    footprints, the cooking line, island and sink, the pass, the butcher case,
+    the counter-wall pieces, the kitchen raft, the trough hood, wall shelves.
+    Built aisles (bounding boxes) 6.000 / 7.200 / 7.000 / 7.000, door 8.0.
+  - Portal: Terrace 160, Lawn 58, Garden 300 (11 planters with trees, 10
+    loungers, 2 benches); SeatResponse on every terrace grill.
+  - Props (new `Build/Props.luau`, `Build.PROPS` / `Build.props`): Main/Dining
+    390, EastWing/Dining 120, Kitchen 170, Hall 8, Terrace 90; 778 parts.
+  - References: systems only 2726 / 774422075 (the shell's 2715 plus 11 net
+    intended lines, with the vent change); after zones 4773 / 6627227; after
+    props 5551 / 289289472.
+- **In-place build** (a place-writer subagent; the user approved "Run
+  (a)–(d)"). (a) Pushed 15 sources (Fitout and Props as new ModuleScripts),
+  each checksum equal to its mirror. (b) Built
+  `Workspace.Dalbit.Building_Kit` from a fresh clone, a snapshot after every
+  step, each equal to the unparented reference:
+
+  | Step | Snapshot |
+  |---|---|
+  | systems | 2726 / 774422075 |
+  | Main/Hall | 57 / 678672694 |
+  | Main/Lounge | 56 / 959789659 |
+  | Main/Dining | 939 / 798014587 |
+  | EastWing/Dining | 388 / 754347176 |
+  | Main/Kitchen | 89 / 34827758 |
+  | Portal/Terrace | 160 / 326397076 |
+  | Portal/Lawn | 58 / 952913717 |
+  | Portal/Garden | 300 / 736161578 |
+  | after zones | 4773 / 6627227 |
+  | after props | 5551 / 289289472 |
+
+  (c) Moved the old Building to `ServerStorage.Building_PreFitout` (still
+  2715 / 770339054) before any gate, as the director asked, and renamed
+  `Building_Kit` to `Building`: 5,541 BaseParts, 0 unanchored, 10 lights (no
+  new ones), 40 SeatResponse scripts (26 indoor, 6 terrace, 8 wing). Nothing
+  outside `Workspace.Dalbit` and the backup changed. The console showed that
+  another user had joined the live editing session; BA1 told the user.
+- **Pathfinding** (a subagent ran `studio/gates/pathfinding.luau` in Play
+  mode; BA1 probed the failures read-only):
+
+  | Floor | Width 12 | Width 6 | Failed |
+  |---|---|---|---|
+  | main | 8 | 94 | 6 (NoPath) |
+  | lower | 6 | 36 | 0 |
+
+  The six: DJ front (68, 22) and the three standing-table lane targets
+  (42, 30), (94, 30), (68, 30) fail only at radius 6 and pass at 5 down to 1;
+  north dining (136, 190.8) and (136, 191.2), a dead-end pocket 6.4 between
+  chair backs closed at x 144 by the portal glass, fail at radius ≥ 3 and
+  pass at 2.5 (the same aisle at x 116 passes at 3). Controls failed as they
+  must: closed lifts and the fire stair (radius 3, then 2 and 1, because a
+  lift door is 5 wide), the UMBRA 6-wide door at radius 6, the core door at
+  radius 7; each contrast reached. G1 cross-floor at radius 5 passes (radius
+  6 NoPath, as in phase 2). A new cube-gap control (west lane (42, 30) → lounge
+  lane (26, 30) at radius 3) did not fail: the path crossed the y 62 gap, which
+  the navmesh rounds open; at radius 1–2 it crosses straight at y 30. The
+  user accepted all six as G1-class (rec).
+- **Seat response** (a subagent, Play mode, R15 seated with `Seat:Sit`):
+
+  | Case | Result |
+  |---|---|
+  | new terrace grill `TerraceGrill_162_84`, Chair_E2 | vent top 23.500 → 23.800 → 23.500; posts 0.4 → 0.7, bottoms at 22.600 |
+  | slice `TerraceGrill_162_64` (ember light), Chair_W2 | same |
+  | new light-less `GrillTable_118_62`, Chair_N2 | hood drop 0.800, rod top stays 44.000, no error |
+  | slice `GrillTable_118_44`, Chair_S2 | same drop; HoodLight 255,196,140 → 255,176,112 → back |
+  | banquette `GrillTable_40_229`, BenchSeat_N2 | hood drops 0.800 |
+
+  The seated head's bottom (chin) is at 23.969 (+3.97); the risen vent top
+  23.800 is 0.17 below it. Console clean.
+- **Built clearances** (a Sonnet subagent ran the extended
+  `studio/gates/clearances.luau`, 62 lines, in Edit mode). Every phase 3 line
+  reads its plan value: hall lanes cube ↔ standing top 14.60 / 14.60 (12.6 +
+  2 reach), axis 28.00, lounge lane 12.60, south-dining lane 8.60; kitchen
+  aisles 6.00 / 7.20 / 7.00 / 7.00, east aisle by the parked leaf 6.80, A2 ↔
+  butcher 6.00; north-dining aisle 6.40, row ↔ banquette chairs 17.40; core ↔
+  core-side table end 15.00; terrace chairs ↔ lawn kerb 6.20; cabana post ↔
+  planter 4.00; bench ↔ planter 7.00; raft top panel 44.80; hood body 28.60;
+  vent body 23.10; pass top 23.60; water 19.70; `Slab_ChannelRecess` 18.70.
+  Six lines read short where the plan measures to a glass centreline or a
+  void edge: terrace chairs ↔ portal glass 12.05 / 12.2, x 200 glass ↔ wing
+  table 13.85 / 14, wing table ↔ east façade 10.85 / 11, standing top ↔ void
+  balustrade 13.55 / 14, and the phase 2 lines 23.55 / 24 and 7.85 / 8. BA1
+  probed the lanes beside the void read-only: cube face 35.40 ↔ balustrade
+  shoe 47.40, 12.00 on both sides (12.15 at the glass), which is why
+  pathfinding fails there at radius 6. BA1 added the two lines to
+  `clearances.luau`; the final re-run reads them at 12.00 / 12.6 on both
+  sides (the shoe stands SHOE_D outside the void edge).
+- **Walk test** (a subagent, `character_navigation` and `MoveTo`, positions
+  read on the server): 22 legs, each reached within 0.92 of its goal: spawn →
+  host desk → west lane → DJ front → axis → east lane → into the west channel
+  and out (feet on the water at 19.70, no jump) → lounge → both butcher
+  targets → kitchen door and inside → north dining → the x 136 pocket
+  (135.19, 191.00) → banquette → portal opening → terrace seat (vent 23.5 →
+  23.8 → back) → garden south → portal north end → wing opening → the east
+  wing past C1–C3 under the raft. The lower ceiling under the west channel is
+  intact (ray up hits `CeilingHwa` at 16.00). `character_navigation` sat the
+  avatar on a chair and on `Bench_26`; the walk recovered. Found: the avatar
+  steps onto the tall cubes and climbs the counters and the island (stacked
+  fronts read as a ladder); the loungers read as L-brackets; a 2.85 strip
+  behind the kitchen.
+- **Captures** (a subagent, Play mode, avatar hidden; world camera → look-at)
+  in `docs/fitout-main-captures/`: 01-spawn-hall (68, 28, −150) → (68, 22,
+  −110); 02-hall-looking-south (68, 30, −112) → (68, 24, 0);
+  03-hall-channels-tables (30, 27, −95) → (68, 21, −30); 04-wordmark-desk
+  (79, 23.2, −107.5) → (79, 22.2, −113.5); 05-wordmark-core (55, 25.5, −110) →
+  (55, 26.5, −116), and 05b the same with `LightInfluence` 0 set on the client
+  (a diagnostic: the Hangul text renders); 06-lounge (30, 26, −40) → (12, 21,
+  −66); 07-north-dining (70, 30, −165) → (70, 22, −215); 08-kitchen-butcher
+  (34, 25, −120) → (21, 22, −140); 09-kitchen-inside (34, 27, −130) → (12, 22,
+  −158); 10-south-dining-raft (106, 25.5, −100) → (127, 23, −60); 11-terrace
+  (150, 25, −48) → (162, 22, −90); 12-garden-lounge (172, 27, −40) → (165, 21,
+  −12), re-taken after the lounger fix, and 12b-lounger (160, 24, −26) →
+  (157, 20.8, −14); 13-portal-north-end (172, 27, −196) → (172,
+  22, −240); 14-east-wing (226, 27, −32) → (218, 22, −110);
+  15-lower-under-channels (20, 8, −62) → (34, 16, −50); 16-terrace-seated
+  (155, 24.5, −84) → (165, 23, −84). The wordmarks render black at
+  `LightInfluence` 1 (04, 05); the water reads black (03); no z-fighting or
+  floating parts.
+- **Answers after the gates** (via the director): pathfinding accepted as
+  G1-class (rec); cubes as stepping stones (rec); wordmark `LightInfluence` 1,
+  lit in phase 5 (against rec); the kitchen's west strip closed (rec). The
+  director asked about capture 09 (doubled plates) and capture 02 (a
+  balustrade base strip); BA1 checked both read-only: two plate stacks seen in
+  line (0 duplicates), and the void balustrade shoe stopping at the west
+  flight's open top by design. The water reading black is a phase 5 input.
+- **Fixes** (a fix subagent, tested unparented; BA1 reviewed): the loungers
+  rebuilt (`LOUNGER_BACK_D`), the `KITCHEN_BACK` upstand at x 3.3–6 (in Play,
+  the avatar pushed north up the strip from the lounge side stops at y 133.37),
+  and invisible collidable fillers BA1 proposed against climbing (counter and
+  island fronts, standing tables, the DJ kick, the butcher case's back), with
+  the door fronts made decor. The user approved the in-place update ("Run
+  (1)–(3)"), and the place-writer subagent started it.
+- **The user's override**, relayed by the director: "Please don't over
+  engineer anti jump. Let players stand on tables.", then "This is a game,
+  keep it fun. Preventing standing on tables is restrictive." BA1 stopped the
+  update; it had not yet changed anything (place still 5551 / 289289472).
+  BA1 removed every filler from the mirrors, reverted the door-front decor
+  change (the counter code is as before), dropped the climb pushes from the
+  gates, and kept the upstand and the lounger rebuild. A Sonnet subagent
+  re-derived the expected snapshots unparented: Main/Kitchen 90 / 529731631
+  (+1 line, the upstand), Portal/Garden 300 / 303100882 (the 40 lounger lines
+  replaced), every other zone and Props folder unchanged; full
+  `Build.building` 5552 / 164796100, 2,826 parts over the systems-only 2726.
+- **Corrected in-place update** (the user confirmed "Run (1)–(3)"; a
+  place-writer subagent ran it): Plan, Kit, Build and Fitout pushed, all 15
+  module checksums match the mirrors; Main/Kitchen rebuilt with its props
+  (90 / 529731631 without props, props 170 / 808259964) and Portal/Garden
+  (300 / 303100882); `Workspace.Dalbit.Building` 5552 / 164796100, 0
+  unanchored, 10 lights, 40 SeatResponse scripts; Main/Hall untouched. The
+  clearances re-run (65 lines) shows only the known glass-face and shoe
+  readings. Captures 12 and 12b re-taken: the loungers read as oak frames
+  with cream cushions; the cream back block on the cream cushion reads only
+  as a step from behind, and the garden bench reads as a low dark plinth
+  (noted, unchanged).
+- **Shell lines** (a Sonnet subagent exported the systems-only snapshot,
+  2726 / 774422075, and diffed it against the phase 2 baseline 2715 /
+  770339054): 31 removed, 42 added, all intended: MainSlab 3 → 8 pieces
+  around the channels plus 2 Slab_ChannelRecess bodies (16.2–18.7); StoneFloorInterior 24 tiles over the channels → 28
+  trimmed pieces; the terrace grill's 4 vent lines. Every shell line is in
+  the full building snapshot. Candidate baseline:
+  `studio/snapshots/building.txt` 5552 / 164796100 after the director's
+  review.
+- **Open at the end of this record:** the director's review; then the README
+  push to the place, the `building.txt` re-baseline, the commit (after the
+  user saves the place), and deleting `ServerStorage.Building_PreFitout` only
+  with the user's yes.

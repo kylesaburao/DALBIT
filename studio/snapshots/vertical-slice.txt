@@ -221,7 +221,7 @@ part Part/Block Limestone rgb 217,207,189 t 0.000 refl 0.000 anchored true colli
 part Part/Block Limestone rgb 217,207,189 t 0.000 refl 0.000 anchored true collide true touch true shadow true pos 140.000,19.900,-36.000 size 7.900,0.200,7.900 ori 0.000,0.000,0.000
 part Part/Block Metal rgb 181,146,88 t 0.000 refl 0.000 anchored true collide false touch false shadow true pos 152.000,-6.000,-0.150 size 96.000,0.300,0.100 ori 0.000,0.000,0.000
 part Part/Block Metal rgb 181,146,88 t 0.000 refl 0.000 anchored true collide false touch false shadow true pos 152.000,74.000,-0.150 size 96.000,0.300,0.100 ori 0.000,0.000,0.000
-part Part/Block Metal rgb 181,146,88 t 0.000 refl 0.000 anchored true collide false touch false shadow true pos 162.000,24.450,-64.000 size 0.600,0.300,10.500 ori 0.000,0.000,0.000
+part Part/Block Metal rgb 181,146,88 t 0.000 refl 0.000 anchored true collide false touch false shadow true pos 162.000,23.050,-64.000 size 0.600,0.100,10.500 ori 0.000,0.000,0.000
 part Part/Block Metal rgb 40,38,36 t 0.000 refl 0.000 anchored true collide false touch false shadow true pos 110.000,56.500,-36.000 size 0.200,23.000,0.200 ori 0.000,0.000,0.000
 part Part/Block Metal rgb 40,38,36 t 0.000 refl 0.000 anchored true collide false touch false shadow true pos 110.000,56.500,-92.000 size 0.200,23.000,0.200 ori 0.000,0.000,0.000
 part Part/Block Metal rgb 40,38,36 t 0.000 refl 0.000 anchored true collide false touch false shadow true pos 118.000,22.425,-43.200 size 1.619,0.150,0.150 ori 0.000,0.000,0.000
@@ -319,9 +319,9 @@ part Part/Block SmoothPlastic rgb 255,255,255 t 1.000 refl 0.000 anchored true c
 part Part/Block SmoothPlastic rgb 255,255,255 t 1.000 refl 0.000 anchored true collide true touch true shadow false pos 200.250,44.000,-108.000 size 0.500,48.000,8.000 ori 0.000,0.000,0.000
 part Part/Block SmoothPlastic rgb 26,25,24 t 0.000 refl 0.000 anchored true collide false touch false shadow true pos 118.000,38.100,-44.000 size 0.300,11.800,0.300 ori 0.000,0.000,0.000
 part Part/Block SmoothPlastic rgb 26,25,24 t 0.000 refl 0.000 anchored true collide false touch false shadow true pos 136.000,38.100,-44.000 size 0.300,11.800,0.300 ori 0.000,0.000,0.000
-part Part/Block SmoothPlastic rgb 26,25,24 t 0.000 refl 0.000 anchored true collide true touch true shadow true pos 162.000,23.450,-59.200 size 0.900,1.700,0.900 ori 0.000,0.000,0.000
-part Part/Block SmoothPlastic rgb 26,25,24 t 0.000 refl 0.000 anchored true collide true touch true shadow true pos 162.000,23.450,-68.800 size 0.900,1.700,0.900 ori 0.000,0.000,0.000
-part Part/Block SmoothPlastic rgb 26,25,24 t 0.000 refl 0.000 anchored true collide true touch true shadow true pos 162.000,24.850,-64.000 size 0.900,0.500,10.800 ori 0.000,0.000,0.000
+part Part/Block SmoothPlastic rgb 26,25,24 t 0.000 refl 0.000 anchored true collide true touch true shadow true pos 162.000,22.800,-59.200 size 0.900,0.400,0.900 ori 0.000,0.000,0.000
+part Part/Block SmoothPlastic rgb 26,25,24 t 0.000 refl 0.000 anchored true collide true touch true shadow true pos 162.000,22.800,-68.800 size 0.900,0.400,0.900 ori 0.000,0.000,0.000
+part Part/Block SmoothPlastic rgb 26,25,24 t 0.000 refl 0.000 anchored true collide true touch true shadow true pos 162.000,23.300,-64.000 size 0.900,0.400,10.800 ori 0.000,0.000,0.000
 part Part/Block Wood rgb 212,188,152 t 0.000 refl 0.000 anchored true collide false touch false shadow true pos 110.000,44.350,-64.000 size 1.000,0.700,58.800 ori 0.000,0.000,0.000
 part Part/Block Wood rgb 212,188,152 t 0.000 refl 0.000 anchored true collide false touch false shadow true pos 112.000,44.350,-64.000 size 1.000,0.700,58.800 ori 0.000,0.000,0.000
 part Part/Block Wood rgb 212,188,152 t 0.000 refl 0.000 anchored true collide false touch false shadow true pos 114.000,44.350,-64.000 size 1.000,0.700,58.800 ori 0.000,0.000,0.000
@@ -487,4 +487,4 @@ part UnionOperation Slate rgb 52,49,46 t 0.000 refl 0.000 anchored true collide 
 part UnionOperation Slate rgb 52,49,46 t 0.000 refl 0.000 anchored true collide true touch true shadow true pos 162.000,22.350,-64.000 size 6.000,0.500,12.000 ori 0.000,0.000,0.000 usePartColor true
 part UnionOperation SmoothPlastic rgb 26,25,24 t 0.000 refl 0.000 anchored true collide true touch true shadow true pos 118.000,30.400,-44.000 size 3.600,4.800,4.800 ori 0.000,0.000,90.000 usePartColor true
 part UnionOperation SmoothPlastic rgb 26,25,24 t 0.000 refl 0.000 anchored true collide true touch true shadow true pos 136.000,30.400,-44.000 size 3.600,4.800,4.800 ori 0.000,0.000,90.000 usePartColor true
-count 489 checksum 661747837
+count 489 checksum 546628619
