@@ -21,7 +21,7 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
    - re-runs `render_plan.py` and `export_luau.py` and diffs the outputs
      against the repo;
    - compares length and checksum of every place script with its repo mirror
-     (`Workspace.README`, `ServerStorage.KBBQBuild.*`);
+     (`Workspace.README`, `ServerStorage.DalbitBuild.*`);
    - inspects the place's instance tree and measures key clearances;
    - judges the captures against the design language;
    - checks `DECISIONS.md`, `HANDOFF.md` and `SESSION-LOG.md` are current.

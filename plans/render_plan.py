@@ -87,6 +87,7 @@ Z_RAFT = Z_MAIN + 24
 Z_SOFFIT = Z_MAIN + 48
 Z_DECK_TOP = Z_SOFFIT + 12
 AVATAR_H = 5.5
+DOOR_H = 10                                 # every door and sliding opening
 
 # ---------------------------------------------------------------- furniture and detail dimensions
 SEAT_PITCH = 4                              # chair spacing along a grill table's long side
@@ -95,28 +96,35 @@ TABLE_DEPTH_SMALL = 5                       # 4-seat table (8 x 5 top)
 CHAIR_W = 2.4                               # chair width along the table
 CHAIR_GAP = 0.8                             # table edge to chair
 CHAIR_DEPTH = 2.0                           # chair depth away from the table
-HOOD_R = 2.8                                # 6-seat hood radius
-HOOD_R_SMALL = 2.3                          # 4-seat hood radius
+HOOD_R = 2.4                                # 6-seat hood radius
+HOOD_R_SMALL = 2.0                          # 4-seat hood radius
 GRILL_R = 0.58                              # grill radius as a fraction of the hood radius
-TABLE_TOP_Z = 3                             # underside of the table top above its floor
-TABLE_TOP_T = 0.8
+TABLE_TOP_Z = 2.1                           # underside of the table top above its floor: clears a
+                                            # seated R15's knees (seat +0.75) by 0.15
+TABLE_TOP_T = 0.5
+SEAT_Z = 1.2                                # chair seat top above its floor: a seated R15's feet
+                                            # reach the floor
 PEDESTAL_W = 1.6
-HOOD_Z = (9, 13)                            # hood body above its floor; brass ring at the bottom edge
+HOOD_Z = (8.2, 12.2)                        # hood body above its floor; brass ring at the bottom edge
 HOOD_RING_T = 0.4
 RAFT_T = 1
 VENT_W = 0.9                                # terrace vent, along the table axis
 VENT_INSET = 0.6                            # vent end to table end
-VENT_Z = 5.5                                # vent underside above the floor
+VENT_Z = 4.3                                # vent underside above the floor
 VENT_T = 0.8
 FIN_STEP = 6                                # facade fin pitch on the main-floor plan
 FIN_DEPTH = 3.2
-FIN_ANGLE = 25                              # degrees off the facade normal
+FIN_ANGLE = -25                             # plan yaw of every fin off its facade's outward normal
+                                            # (degrees, counter-clockwise positive): the south fins
+                                            # lean west, toward the dusk sun
 PAVING = 8                                  # portal paving grid
 SLAT_PITCH = 2                              # portal soffit oak slats
 SLAT_DEPTH = 1.6
 BALUSTRADE_INSET = 0.8                      # portal-end glass balustrade from the plate edge
 BALUSTRADE_H = 3.5                          # glass balustrades (stair void, portal ends)
 PANEL_OFFSET = 1.2                          # parked sliding panels sit this far inside the glass line
+SLICE_SPAWN = (124, 97)                     # vertical slice's temporary spawn, main floor
+SLICE_SPAWN_YAW = 180                       # plan yaw of the spawn: facing south
 SOUTH_RAFT = (108, 34, 143, 94)
 RAFTS = (SOUTH_RAFT, (101, 142, 141, 168), (8, 172, 74, 236), (78, 172, 141, 236),
          (204, 32, 236, 102), (204, 138, 236, 208))
@@ -399,10 +407,10 @@ def facade_fins(v, x0, y0, x1, y1, normal, step=FIN_STEP):
     nx, ny = normal
     n = int(length // step)
     ang = math.radians(FIN_ANGLE)
+    fx = nx * math.cos(ang) - ny * math.sin(ang)
+    fy = nx * math.sin(ang) + ny * math.cos(ang)
     for i in range(n + 1):
         px, py = x0 + ux * i * step, y0 + uy * i * step
-        fx = nx * math.cos(ang) + ux * math.sin(ang)
-        fy = ny * math.cos(ang) + uy * math.sin(ang)
         out.append(v.line(px, py, px + fx * FIN_DEPTH, py + fy * FIN_DEPTH, stroke="#7d756b", stroke_width=lw * 1.3))
     return out
 

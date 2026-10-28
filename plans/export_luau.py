@@ -4,7 +4,7 @@
 Usage: export_luau.py OUT.luau
 Every module-level UPPER_CASE constant whose value is a number or a (nested)
 tuple/list of numbers is written out; drawing colours and fonts are skipped.
-The result is the source of ServerStorage.KBBQBuild.Plan in the Studio place.
+The result is the source of ServerStorage.DalbitBuild.Plan in the Studio place.
 """
 import sys
 from pathlib import Path

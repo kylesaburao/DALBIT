@@ -9,20 +9,21 @@ files it points to.
 A Roblox experience: a Korean BBQ restaurant on a two-floor structural "sky
 junction" about 600 m up a ~1,200 m Seoul megatall, in the year 2100, with a
 "quiet future" tone. Players hang out, do light roleplay, and sit at grill
-tables they can order from. The full design language is settled; nothing is
-built in Studio yet.
+tables they can order from. The full design language is settled; the
+vertical slice is built from a locked, data-driven kit (phase 1 of the roadmap).
 
 ## Where everything lives
 
 | What | Where | Notes |
 |---|---|---|
-| Design language (canonical, inside the place) | Roblox Studio place **Glorious K-BBQ**, placeId `104997607967276`, script `Workspace.README` | Disabled, comment-only Script. Read it in full before touching the place (user's global rule). |
-| Same README, verbatim copy | [`studio/Workspace.README.lua`](../studio/Workspace.README.lua) | Byte-identical export taken 2026-10-27 (16,035 bytes). If either copy changes, update the other. |
+| Design language (canonical, inside the place) | Roblox Studio place **DALBIT**, placeId `104997607967276`, script `Workspace.README` | Disabled, comment-only Script. Read it in full before touching the place (user's global rule). |
+| Same README, verbatim copy | [`studio/Workspace.README.lua`](../studio/Workspace.README.lua) | Byte-identical to the place copy. If either copy changes, update the other. |
 | Plan coordinates (source of truth) | [`plans/render_plan.py`](../plans/render_plan.py) | Every coordinate, the drawing, and the clearance and walkability checks. |
 | Plan sheet | [`plans/sky-junction-c3.png`](../plans/sky-junction-c3.png) / `.svg` | Main floor, lower floor, section A–A, legend, key decisions. Regenerate, never hand-edit. |
-| Plan data for Studio | [`plans/export_luau.py`](../plans/export_luau.py) → [`studio/build/Plan.luau`](../studio/build/Plan.luau) | Generated mirror of `ServerStorage.KBBQBuild.Plan`. |
-| Build kit | [`studio/build/Kit.luau`](../studio/build/Kit.luau) | Mirror of `ServerStorage.KBBQBuild.Kit`: world mapping, palette, slice extents, part helpers. |
-| Slice captures | [`docs/slice-captures/`](slice-captures/) | Verification views of the vertical slice. |
+| Plan data for Studio | [`plans/export_luau.py`](../plans/export_luau.py) → [`studio/build/Plan.luau`](../studio/build/Plan.luau) | Generated mirror of `ServerStorage.DalbitBuild.Plan`. |
+| Build kit | [`studio/build/`](../studio/build/) | Mirrors of `ServerStorage.DalbitBuild`: `Kit.luau` (mapping, palette, details, helpers), `Snapshot.luau`, `Build.luau` + `Build/*.luau` (constructors, `Build.slice`). |
+| Snapshots | [`studio/snapshots/`](../studio/snapshots/) | `vertical-slice.txt` (current), `vertical-slice-gate-a.txt` (before kit lock's changes). |
+| Slice captures | [`docs/slice-captures/`](slice-captures/), [`docs/kit-lock-captures/`](kit-lock-captures/) | Verification views of the vertical slice, before and after kit lock. |
 | Roadmap | [`docs/ROADMAP.md`](ROADMAP.md) | Phases 0–7 and the director review loop. |
 | Brand identity (DALBIT: HWA, UMBRA, ECLIPSE) | [`docs/BRAND.md`](BRAND.md) | The user's brand document, verbatim; how it maps onto the plan is DECISIONS "Brand". |
 | Every decision with its answer | [`docs/DECISIONS.md`](DECISIONS.md) | Interview rounds Q1–Q52 plus every later correction, with what superseded what. |
@@ -43,42 +44,55 @@ built in Studio yet.
 | `transfer-slab-tower-construction.png` | Pasted by the user (tower under construction) | Transfer slabs + massively sized round columns |
 | `nightclub-concentric-layout.png` | Pasted by the user ("Concentrics" club map, © 2006 Fabled Environments) | Club organisation: entry sequence, dance floor as the focus. Adapted to square geometry. |
 
-## Current state (end of the vertical-slice session, 2026-10-27)
+## Current state (end of the kit-lock session, 2026-10-27)
 
-- **Studio place:** the vertical slice is built (README §18): 485 anchored
-  parts under `Workspace.KBBQ.VerticalSlice` (Structure, Facade, Interior,
-  Furniture, Portal, Lighting, SliceBounds), bay x 104–200 × y 0–104 with the
-  portal strip to y 112. Build modules in `ServerStorage.KBBQBuild` (Plan,
-  Kit). One runtime script: `GrillTable_118_44.SeatResponse`. The template
-  Baseplate, SpawnLocation and default Lighting effects are deleted; Lighting
-  holds the slice's Sky, Atmosphere, Bloom, SunRays and ColorCorrection.
+- **Studio place:** the vertical slice (README §18) is built by
+  `Build.slice` from the kit, under `Workspace.Dalbit.VerticalSlice`
+  (Structure, Facade, Interior, Furniture, Portal, Lighting, SliceBounds):
+  479 anchored parts and 10 lights, bay x 104–200 × y 0–104 with the portal
+  strip to y 112. Snapshot 489 lines, checksum 661747837
+  (`studio/snapshots/vertical-slice.txt`). One runtime script:
+  `GrillTable_118_44.SeatResponse`. Lighting holds Sky, Atmosphere, Bloom,
+  SunRays and ColorCorrection.
+- **Kit** (`ServerStorage.DalbitBuild`, mirrored in `studio/build/`): Plan
+  (generated), Kit (mapping, frozen palette, `Kit.Finish`, `Kit.Detail`,
+  helpers), Snapshot, Build (`Build.slice` + Structure, Facade, Surfaces,
+  Raft, Furniture, SeatResponse template). Constructors and value homes:
+  README §17, TOOLING "Build kit".
+- **Kit lock:** Gate A rebuilt the hand-built slice exactly (495 lines,
+  checksum 844959408, kept as `studio/snapshots/vertical-slice-gate-a.txt`).
+  Gate B applied the user's decisions K1–K8 (DECISIONS "Kit lock"): seat
+  +1.2 / table top +2.6 / 0.5 slab, brass grill rim, pale oak, Ø4.8 hood,
+  mullion 2 × glass, carrier 0.1, fins drawn west in the plan. Every
+  snapshot change traced to a changed constant (SESSION-LOG §15).
+- **Frozen:** `Kit.Palette`, `Kit.Finish` and the Lighting values (README §7,
+  §9). Changing them needs the user's approval.
 - **World mapping:** plan x → world +X, plan y → world −Z, plan z → world +Y,
   plate SW corner at world (0, 0, 0) (Y0 = 0). Lighting Technology Future,
   GeographicLatitude 37.5.
-- **Plan:** `render_plan.py` gained named constants for the slice values
-  (no layout change: SVG byte-identical, both checks unchanged: 0 of 792
-  pairs below 6; 54/54 main, 31/31 lower). `plans/export_luau.py` writes
-  `studio/build/Plan.luau`.
-- **Captures** of the slice: `docs/slice-captures/`.
-- **Known problems** (README §19): table/seat heights are too high for a
-  default R15; the portal's north end has no balustrade yet (out of the bay).
+- **Plan checks:** 0 of 792 column pairs below 6; walkability main 54/54,
+  lower 33/33.
+- **Captures:** `docs/slice-captures/` (slice) and `docs/kit-lock-captures/`
+  (after kit lock).
+- **Open items** (README §19): portal north end (constructor ready, place in
+  phase 2), planters (phase 3), ordering and staff mechanics.
 - **Independent review:** the fixed plan has **not** been re-reviewed.
-- **Review:** the director session passed the slice; the user accepted the
-  lighting tuning (S7) and the west-turned fins, and saved the place.
-- **Git:** the slice is committed (see `git log`).
 
 ## Next steps
 
-The phase order and the review loop are in [`docs/ROADMAP.md`](ROADMAP.md)
-(written by the director session). Next is phase 1, kit lock, started from
-the director's prompt in `docs/prompts/`:
+The phase order and the review loop are in [`docs/ROADMAP.md`](ROADMAP.md).
+Next:
 
-1. Decide table and seat heights for an R15 (README §19) in `render_plan.py`
-   before more tables are built.
-2. Promote approved slice-only values (SESSION-LOG §13) into
-   `render_plan.py`, draw the fins as built (turned west), settle the
-   mullion-depth and carrier-thickness mismatches, and turn the slice pieces
-   into templates.
+1. The independent Fable re-review of the plan (ROADMAP "Between phases"),
+   before phase 2 locks the geometry.
+2. Phase 2, full shell, from the director's prompt in `docs/prompts/`: extend
+   the constructors to the whole plate (all four façades, both floors, all
+   columns), place the portal's north end, and remove `SliceBounds`.
+   Tested beyond the slice (unparented builds): 4-seat tables both ways,
+   one-sided tables, glass lines with several openings or along x, the north
+   portal end, façade bays on an east façade, a north deck edge. Not yet
+   parametric: the deck edge band runs along plan x only, soffit slats run
+   north-south only, cabana drapes go on W/E sides only.
 
 ## Rules that bind future work
 
@@ -92,10 +106,12 @@ the director's prompt in `docs/prompts/`:
 - **Single height datum:** lower finished floor = ±0. Main floor +20, rafts
   +44, soffit +68, deck top +80, deck bottom −12, dance pit −2, VIP ledge +1.
 - **Keep `Workspace.README` current**, and keep `studio/Workspace.README.lua`
-  identical to it. The same goes for `ServerStorage.KBBQBuild.Plan` / `Kit`
-  and `studio/build/Plan.luau` / `Kit.luau`.
+  identical to it. The same goes for every module in `ServerStorage.DalbitBuild`
+  and its mirror in `studio/build/`.
+- **Palette and Lighting are frozen** (README §7, §9): ask the user before
+  changing `Kit.Palette`, `Kit.Finish` or any Lighting value.
 - **Build code reads coordinates from `Plan` and finishes from `Kit`**; it
-  never types plan coordinates. `Plan.luau` is generated: re-run
+  never types plan coordinates or finish values (README §17). `Plan.luau` is generated: re-run
   `plans/export_luau.py` after changing `render_plan.py`, never hand-edit it.
 - The user's global instructions (in `~/.claude/CLAUDE.md` / `~/.llm/AGENTS.md`)
   apply: read `Workspace.README` in full before exploring or changing the

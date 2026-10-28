@@ -56,7 +56,7 @@ World        plan x -> world +X, plan y (north) -> world -Z, plan z -> world
              +Y. The plate's south-west corner is at world (0, 0, 0), so the
              datum is world Y = 0 and world Y equals plan z. The origin is
              one constant (Kit.Y0, section 17); moving the building later is
-             one PivotTo of Workspace.KBBQ.
+             one PivotTo of Workspace.Dalbit.
 Doors        All 10 high. Widths: 14 sliding openings (portal, east wing),
              12 double doors (core lift lobby, glass bar), 8 (club flush and
              inner doors, service lift, kitchen), 6 (the two hidden UMBRA doors).
@@ -212,15 +212,16 @@ Accent            Brass / copper only (Metal or Foil, warm). Used as thin
                   lines, rings, trims, the wordmark.
 Colour            No painted accent colours. Colour comes only from fire,
                   food and plants.
-Slice palette (first pass; built-in Material, Color3 RGB):
+Palette (FROZEN since kit lock: changing Kit.Palette or Kit.Finish needs the
+user's approval; built-in Material, Color3 RGB):
   Warm stone floor   Limestone      214,204,186  8 x 8 tiles, 0.1 joints, +/-3
   Portal paving      Limestone      200,192,178  8 x 8 tiles, same joints
-  Oak                Wood           196,158,110
+  Oak                Wood           212,188,152  pale oak
   Walnut (lower)     Wood           104, 74, 52  not used yet
   Board-formed conc. Concrete       158,153,145  2-stud bands, alternate +/-5
   Black stone        Slate           52, 49, 46
   Brass              Metal          181,146, 88
-  Stainless          Metal          176,178,178
+  Stainless          Metal          176,178,178  kitchen
   Glass              Glass          196,210,214  Transparency 0.75, no shadow
   Facade fins        Metal           92, 84, 74  dark bronze
   Hood               SmoothPlastic   26, 25, 24  matte black
@@ -229,7 +230,8 @@ Slice palette (first pass; built-in Material, Color3 RGB):
   Glow (diffusers)   Neon           128,106, 82  recessed only
   Embers             Neon           110, 52, 28  under a dark grate only
   Grate              Metal           40, 38, 36
-Build code reads these from ServerStorage.KBBQBuild.Kit (Kit.Palette).
+Grill rims are Brass (Kit.Finish.GrillRim). Build code reads all of these from
+ServerStorage.DalbitBuild.Kit (Kit.Palette, Kit.Finish).
 
 
 8. FORM
@@ -259,8 +261,9 @@ ECLIPSE           The one zone exception: inside the club only, cool
 Neon              The only self-lit material. Use it only recessed and at low
                   value (Glow and Embers in section 7); real illumination
                   comes from SurfaceLight / SpotLight / PointLight.
-Lighting          Technology Future. ClockTime 17.65 with GeographicLatitude
-(slice values)    37.5 (Seoul): sun ~5 deg up, 14 deg south of west, grazing
+Lighting          FROZEN since kit lock: changing any value below needs the
+(Lighting         user's approval. Technology Future. ClockTime 17.65 with
+service)          GeographicLatitude 37.5 (Seoul): sun ~5 deg up, 14 deg south of west, grazing
                   the south facade. In Roblox the dusk sun swings toward +Z
                   (plan south) as latitude rises above ~23.4, so latitude is
                   the knob for sun azimuth. Brightness 2.2, Exposure 0,
@@ -290,6 +293,11 @@ Main floor        12 x 6 dark stone top (Basalt / Slate), one central grill,
 Portal            Same table, long axis north-south, with a freestanding
                   horizontal vent along its axis instead of a hood.
 Lower floor       Private-room tables are 8 x 5 and seat 4.
+Heights           Fitted to a seated R15 (render_plan.py): seat top +1.2 (feet
+                  on the floor), table top +2.6 with a 0.5 slab (the lap /
+                  lower chest; the underside clears the knees), hood +8.2 to
+                  +12.2, diameter 4.8 (4-seat 4.0), terrace vent underside
+                  +4.3. Chair backs stop level with the table top.
 Behaviour         When someone sits, the indoor hood lowers slightly and its
                   light warms; the portal vent rises slightly.
 
@@ -342,34 +350,60 @@ routes, fading into atmosphere.
 2. Layout changes go through plans/render_plan.py first: update it, rerun the
    clearance check, re-render the sheet, then build.
 3. Keep this README current.
-4. Build code runs through execute_luau and requires
-   ServerStorage.KBBQBuild.Kit: the plan -> world mapping, the palette, the
-   slice extents and part helpers. Its sibling Plan module is generated from
-   render_plan.py by plans/export_luau.py. Never type plan coordinates into
-   build code; change render_plan.py, re-export Plan, then build. Both
-   modules are mirrored byte-for-byte in studio/build/.
+4. Everything is built by the kit in ServerStorage.DalbitBuild, mirrored
+   byte-for-byte in studio/build/:
+     Plan       generated from render_plan.py by plans/export_luau.py; never
+                edited by hand. Layout: positions, footprints, heights, door
+                sizes, fin angle, slice spawn.
+     Kit        plan -> world mapping (Kit.world, Kit.yaw), Kit.SLICE,
+                Kit.Palette and Kit.Finish (section 7), light colours (9),
+                Kit.Detail (every finish dimension, light value and seed, one
+                entry each), part helpers (box, boxAt, cylinder, subtract,
+                light, folder, chunk).
+     Snapshot   one sorted line per part and light, with a checksum: proves
+                two builds identical (docs/TOOLING.md).
+     Build      Build.slice(root) builds the vertical slice from Plan + Kit
+                alone, through parametric constructors (sizes are
+                parameters):
+       Structure  slab, megaDeck (board-formed edge band, brass line),
+                  megaColumn (bands, brass rings)
+       Facade     facadeBays (glass, sill, head, mullions, fins), glassLine
+                  (any openings, jambs, head, transom, parked panels),
+                  portalEnd (balustrade + invisible wall, either end)
+       Surfaces   tileField (stone, paving; holes), lawn (kerbs)
+       Raft       raft, raftLights, soffit, soffitLights
+       Furniture  chair, grillTable (12 x 6 or 8 x 5, hood or vent,
+                  optional seating response), cabana
+       SeatResponse  Script template cloned into a table.
+   Build code holds no plan coordinates or finish values: layout changes go
+   into render_plan.py (then re-export Plan), finish changes into Kit.
+5. Rebuild: build into a sibling folder from a fresh clone of DalbitBuild
+   (require caches modules), compare snapshots, then swap it in with the
+   user's approval. Recipes in docs/TOOLING.md.
 
 
 18. CURRENT BUILD: VERTICAL SLICE
 ---------------------------------
-Workspace.KBBQ.VerticalSlice: bay x 104-200, y 0-104, with the portal strip
-running to y 112 so the sliding opening is whole. 485 parts, all anchored.
+Workspace.Dalbit.VerticalSlice, built by Build.slice: bay x 104-200, y 0-104,
+with the portal strip running to y 112 so the sliding opening is whole. 479
+parts, all anchored, and 10 lights (snapshot 489 lines, checksum 661747837,
+studio/snapshots/vertical-slice.txt).
   Structure    Mega-decks below (-12..0) and above (68..80) with the
                board-formed edge band and recessed brass line on the south
                edge; main slab; mega-column B1 (2-stud board bands, brass
                rings at 0 and 68).
-  Facade       South glass at y 3 with mullions, sill and head; 7 static fins
-               (x 105..141, z 0..68) turned 25 deg toward the west (the dusk
-               sun side).
+  Facade       South glass at y 3 with mullions, sill and head (0.6 deep); 7
+               static fins (x 105..141, z 0..68) turned 25 deg toward the
+               west (the dusk sun side), as the plan draws them.
   Interior     8 x 8 stone floor; south oak raft (108-143 x 34-94 at +44):
                fascia, slats at 2-stud pitch, recessed glow diffuser, top
                panel, 4 slim hangers.
   Furniture    Grill tables at (118,44) and (136,44): stone top, pedestal,
-               round grill with embers, 6 oak chairs (Seat parts), hood with
-               brass ring, glow diffuser, SpotLight and rod to the raft.
-               GrillTable_118_44 has the seating response (Script
-               SeatResponse: hood drops 0.8, light warms). Terrace grill at
-               (162,64) with its vent on two posts.
+               round grill with brass rim and embers, 6 oak chairs (Seat
+               parts), hood with brass ring, glow diffuser, SpotLight and rod
+               to the raft. GrillTable_118_44 has the seating response
+               (Script SeatResponse: hood drops 0.8, light warms). Terrace
+               grill at (162,64) with its vent on two posts.
   Portal       8 x 8 paving; lawn with kerb; cabana (181,66) with cream
                drapes east and west; portal glass at x 144 with the 14 x 10
                sliding opening open (panels parked inside); glass at x 200
@@ -380,20 +414,16 @@ running to y 112 so the sliding opening is whole. 485 parts, all anchored.
   SliceBounds  Temporary: SliceSpawn (plan 124, 97, facing south) and
                invisible walls on the slice's cut edges and across the east
                wing opening. Remove them as the rest of the floor is built.
-Outside the slice: Workspace.README, ServerStorage.KBBQBuild (Plan, Kit),
-Lighting (Sky, Atmosphere, Bloom, SunRays, ColorCorrection). The template
-Baseplate, SpawnLocation and default Lighting effects were deleted.
+Outside the slice: Workspace.README, ServerStorage.DalbitBuild (Plan, Kit,
+Snapshot, Build), Lighting (Sky, Atmosphere, Bloom, SunRays, ColorCorrection).
 
 
 19. OPEN ITEMS
 --------------
-- Table and seat scale: with the plan's heights (top +3.8, seat top +2) a
-  default R15 sits with its feet ~0.9 above the floor and its chin about a
-  stud above the table top. Settle new heights in render_plan.py
-  (TABLE_TOP_Z and a seat height) before more tables are built.
 - The portal's north open end needs the same balustrade and invisible wall
-  as the south end.
-- Palette and lighting are a first pass; review them against the slice
-  captures.
+  as the south end: Build.Facade.portalEnd builds it (inward -1); place it
+  in phase 2 with the full portal floor.
+- Planters with trees along the portal's east side: not designed yet. Design
+  them in phase 3 under the curves rule (section 8), with captures.
 - Ordering flow and staff roleplay mechanics are not designed yet.
 ]==]

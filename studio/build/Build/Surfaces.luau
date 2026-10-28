@@ -1,0 +1,106 @@
+-- Surface constructors: tiled floor fields (stone, paving) and the portal lawn.
+-- Plan rects are {x0, y0, x1, y1}.
+-- Mirror of studio/build/Build/Surfaces.luau in the project folder.
+local Kit = require(script.Parent.Parent.Kit)
+local Plan, P, D = Kit.Plan, Kit.Palette, Kit.Detail
+
+local Surfaces = {}
+
+-- rect minus hole as up to four rects: the full-width strips south and north of the
+-- hole, then the pieces west and east of it within the hole's y range.
+local function minus(r, hole)
+	local hx0, hy0 = math.max(r[1], hole[1]), math.max(r[2], hole[2])
+	local hx1, hy1 = math.min(r[3], hole[3]), math.min(r[4], hole[4])
+	if hx0 >= hx1 or hy0 >= hy1 then
+		return { r }
+	end
+	local out = {}
+	local function add(x0, y0, x1, y1)
+		if x1 > x0 and y1 > y0 then
+			table.insert(out, { x0, y0, x1, y1 })
+		end
+	end
+	add(r[1], r[2], r[3], hy0)
+	add(r[1], hy1, r[3], r[4])
+	add(r[1], hy0, hx0, hy1)
+	add(hx1, hy0, r[3], hy1)
+	return out
+end
+
+-- Tiles on the PAVING grid covering rect, FINISH_T thick with its top at zTop. Each grid
+-- cell draws one tone in -TILE_TONE..TILE_TONE from Random.new(seed), in `order`
+-- ("rows": y outer; "columns": x outer), including cells the holes cover entirely; a
+-- cell's pieces (the cell clipped to rect, minus the holes) share its tone. Each piece
+-- is JOINT smaller than its span. named: name pieces Tile_<x0>_<y0>, else "Tile".
+function Surfaces.tileField(folder, name, rect, zTop, finish, seed, order, holes, named)
+	local m, flush = Kit.chunk(name)
+	local grid = Plan.PAVING
+	local rng = Random.new(seed)
+	local function cell(i, j)
+		local tone = rng:NextInteger(-D.TILE_TONE, D.TILE_TONE)
+		local c = {
+			math.max(rect[1], i * grid), math.max(rect[2], j * grid),
+			math.min(rect[3], (i + 1) * grid), math.min(rect[4], (j + 1) * grid),
+		}
+		local pieces = { c }
+		for _, hole in holes do
+			local rest = {}
+			for _, p in pieces do
+				for _, q in minus(p, hole) do
+					table.insert(rest, q)
+				end
+			end
+			pieces = rest
+		end
+		for _, p in pieces do
+			local tile = named and ("Tile_" .. p[1] .. "_" .. p[2]) or "Tile"
+			Kit.boxAt(m, tile, (p[1] + p[3]) / 2, (p[2] + p[4]) / 2, zTop - D.FINISH_T / 2,
+				p[3] - p[1] - D.JOINT, p[4] - p[2] - D.JOINT, D.FINISH_T, 0, finish,
+				{ color = Kit.tone(finish[2], tone) })
+		end
+	end
+	local i0, i1 = math.floor(rect[1] / grid), math.ceil(rect[3] / grid) - 1
+	local j0, j1 = math.floor(rect[2] / grid), math.ceil(rect[4] / grid) - 1
+	if order == "rows" then
+		for j = j0, j1 do
+			for i = i0, i1 do
+				cell(i, j)
+			end
+		end
+	else
+		for i = i0, i1 do
+			for j = j0, j1 do
+				cell(i, j)
+			end
+		end
+	end
+	return flush(folder)
+end
+
+-- Lawn on rect, from the slab zSlab up to zTop, with a stone kerb on every side not in
+-- `cut` (a set of "S", "N", "W", "E": sides where the build stops).
+function Surfaces.lawn(folder, name, rect, zSlab, zTop, cut)
+	local m, flush = Kit.chunk(name)
+	local k = D.KERB
+	local x0, y0, x1, y1 = rect[1], rect[2], rect[3], rect[4]
+	local ix0 = cut.W and x0 or x0 + k
+	local ix1 = cut.E and x1 or x1 - k
+	local iy0 = cut.S and y0 or y0 + k
+	local iy1 = cut.N and y1 or y1 - k
+	if not cut.S then
+		Kit.box(m, "KerbS", ix0, y0, zSlab, ix1, iy0, zTop, P.Stone)
+	end
+	if not cut.N then
+		Kit.box(m, "KerbN", ix0, iy1, zSlab, ix1, y1, zTop, P.Stone)
+	end
+	if not cut.W then
+		Kit.box(m, "KerbW", x0, y0, zSlab, ix0, y1, zTop, P.Stone)
+	end
+	if not cut.E then
+		Kit.box(m, "KerbE", ix1, y0, zSlab, x1, y1, zTop, P.Stone)
+	end
+	Kit.box(m, "Turf", ix0, iy0, zSlab, ix1, iy1, zTop, P.Lawn)
+	return flush(folder)
+end
+
+return Surfaces
