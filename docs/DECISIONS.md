@@ -217,3 +217,27 @@ recommendation.
 - **Optional seating response** built on `GrillTable_118_44`: while any seat
   is occupied the hood drops 0.8 and its light tweens to 255,176,112 over
   2.5 s; the rod keeps its top on the raft.
+
+## Name
+
+- The user renamed the project Dalbit (달빛, "moonlight") on 2026-10-27.
+  The wordmark reads "달빛 · DALBIT" in brushed brass (README §15). The
+  brand's venues and their effects are under "Brand" below.
+- `Workspace.KBBQ` and `ServerStorage.KBBQBuild` are renamed in kit lock. The
+  folder `k-bbq-roblox` and the placeId stay.
+- The Studio place name changes when the user renames it in Studio; until
+  then the instance still lists as "Glorious K-BBQ".
+
+## Brand
+
+The user supplied the brand identity (`docs/BRAND.md`): DALBIT, a house of
+three venues: HWA (fire, Korean BBQ), UMBRA (shadow, speakeasy) and ECLIPSE
+(darkness, night club). Decided with the user on 2026-10-27 (all four were the
+director's recommendation, except signage):
+
+| # | Question | Decision |
+|---|---|---|
+| B1 | How guests reach UMBRA | **Own hidden entry**: a second hidden 6-wide door in the bar-lounge wall (x 144, y 27-33, `UMBRA_DOOR` in `render_plan.py`) so UMBRA can be visited alone and the walk can run HWA → UMBRA → ECLIPSE. The hidden door from ECLIPSE stays. Supersedes "speakeasy only via the club". Checks: 0/792 below 6; main 54/54, lower 33/33. |
+| B2 | Venue of the rest of the lower floor | **HWA**: glass bar, communal grill, bar lounge and private rooms belong to HWA. |
+| B3 | ECLIPSE lighting vs the one-warm-colour rule | **Club-only exception**: cool moonlight-white and controlled, music-driven light inside ECLIPSE only, invisible from HWA and UMBRA (README §9). |
+| B4 | Signage | **DALBIT only** (the user's choice; the recommendation was DALBIT + HWA + ECLIPSE). Venue names appear only in the UI. |

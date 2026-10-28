@@ -277,3 +277,28 @@ which is temporary. Git history starts from the documented end state.
 - User (relayed by the director, then confirmed directly in this session):
   place saved, lighting tuning accepted, west-turned fins accepted, commit
   everything including `docs/ROADMAP.md`.
+
+## 14. Rename to Dalbit (2026-10-27)
+
+- The user decided to rename the project and place to Dalbit (달빛) before
+  kit lock, changing the name and wordmark only. The director relayed the
+  brief; the rename session (a Claude subagent) made the repo edits and did
+  not commit or touch Studio.
+- Edited: `README.md`, `CLAUDE.md` (titles and intro), `docs/HANDOFF.md`
+  (intro), `studio/Workspace.README.lua` (title, §15 wordmark),
+  `plans/render_plan.py` (docstring, sheet title), `docs/DECISIONS.md`
+  ("Name"), this log. Regenerated `plans/sky-junction-c3.svg` and `.png`.
+- Checks after re-render: 0 of 792 column pairs below 6; walkability main
+  54/54, lower 31/31. The title crop was inspected.
+- `studio/Workspace.README.lua`: 21,413 bytes, checksum 558554971. The place
+  copy is pushed by the director after the user confirms.
+- Left unchanged: Studio-instance strings (CLAUDE.md, HANDOFF.md, TOOLING.md),
+  `Kit.luau`, `docs/prompts/*`, dated history, internal identifiers.
+- **Brand.** The user pasted the DALBIT brand identity, saved verbatim as
+  `docs/BRAND.md`. The director raised four conflicts with the plan and rules
+  (UMBRA access, the unbranded lower floor, ECLIPSE lighting, signage); the
+  user's answers are DECISIONS "Brand" B1–B4. The director added `UMBRA_DOOR`
+  and the venue labels to `render_plan.py` (checks: 0/792 below 6; main 54/54,
+  lower 33/33), re-rendered the sheet, re-exported `Plan.luau`, and updated
+  the README mirror (§1 Brand, doors, §6 ECLIPSE and UMBRA, §9 ECLIPSE light
+  exception, §15 signage).

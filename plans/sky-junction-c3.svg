@@ -37,7 +37,7 @@
 <rect width="2520" height="1860" fill="#f3efe7"/>
 <rect x="30" y="30" width="2460" height="1800" fill="none" stroke="#25221f" stroke-width="2"/>
 <line x1="30" y1="130" x2="2490" y2="130" stroke="#25221f" stroke-width="1.2"/>
-<text x="70" y="92" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="38" font-weight="700" fill="#25221f" text-anchor="start" letter-spacing="6">GLORIOUS K-BBQ</text>
+<text x="70" y="92" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="38" font-weight="700" fill="#25221f" text-anchor="start" letter-spacing="6">DALBIT</text>
 <text x="500" y="92" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="20" font-weight="500" fill="#5a544d" text-anchor="start" letter-spacing="3">SKY JUNCTION · ~600 m · SEOUL MEGATALL, 2100</text>
 <text x="2450" y="78" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#25221f" text-anchor="end" letter-spacing="2">STRUCTURAL &amp; SPATIAL PLAN · DESIGN DRAFT C3</text>
 <text x="2450" y="102" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="500" fill="#5a544d" text-anchor="end" letter-spacing="1">Quiet future · built-in materials only · studs</text>
@@ -972,7 +972,7 @@
 <path d="M1248.0,1028.0 L1248.0,996.5" stroke="#25221f" stroke-width="2" marker-end="url(#arr)"/>
 <text x="1248.00" y="1043.75" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="15" font-weight="800" fill="#25221f" text-anchor="middle" dominant-baseline="middle" letter-spacing="1.2">A</text>
 <text x="150" y="1430" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#b08b3a" text-anchor="start" letter-spacing="1.0">01</text>
-<text x="195" y="1430" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="18" font-weight="700" fill="#25221f" text-anchor="start" letter-spacing="3">MAIN FLOOR PLAN  ·  +20</text>
+<text x="195" y="1430" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="18" font-weight="700" fill="#25221f" text-anchor="start" letter-spacing="3">MAIN FLOOR PLAN  ·  HWA  ·  +20</text>
 <g transform="translate(1020,1424)">
 <circle cx="0" cy="0" r="30" fill="none" stroke="#25221f" stroke-width="1.5"/>
 <path d="M0,-26 L9,10 L0,4 L-9,10 z" fill="#25221f"/>
@@ -996,12 +996,14 @@
 <rect x="1458.25" y="258.25" width="643.50" height="5.50" fill="#2d2926"/>
 <rect x="1458.25" y="896.25" width="643.50" height="5.50" fill="#2d2926"/>
 <rect x="2096.25" y="258.25" width="5.50" height="643.50" fill="#2d2926"/>
-<rect x="1846.00" y="453.50" width="5.50" height="448.25" fill="#2d2926"/>
+<rect x="1846.00" y="835.75" width="5.50" height="66.00" fill="#2d2926"/>
+<rect x="1846.00" y="453.50" width="5.50" height="365.75" fill="#2d2926"/>
 <rect x="1846.00" y="258.25" width="5.50" height="173.25" fill="#2d2926"/>
 <rect x="1846.00" y="684.50" width="16.50" height="5.50" fill="#2d2926"/>
 <rect x="1879.00" y="684.50" width="222.75" height="5.50" fill="#2d2926"/>
 <rect x="1846.00" y="431.50" width="5.50" height="22.00" fill="#57504a"/>
 <rect x="1862.50" y="684.50" width="16.50" height="5.50" fill="#6b4a33"/>
+<rect x="1846.00" y="819.25" width="5.50" height="16.50" fill="#6b4a33"/>
 <line x1="1453.85" y1="906.15" x2="1453.85" y2="253.85" stroke="#5f97ab" stroke-width="0.968"/>
 <line x1="1453.85" y1="906.15" x2="1445.87" y2="902.43" stroke="#7d756b" stroke-width="0.7865"/>
 <line x1="1453.85" y1="884.15" x2="1445.87" y2="880.43" stroke="#7d756b" stroke-width="0.7865"/>
@@ -1550,8 +1552,8 @@
 <text x="1763.50" y="646.00" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="8.5" font-weight="700" fill="#25221f" text-anchor="middle" dominant-baseline="middle" letter-spacing="1.5" stroke="#f3efe7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">BAR LOUNGE</text>
 <text x="1560.00" y="558.00" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="7" font-weight="500" fill="#d9733a" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.5" stroke="#f3efe7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" transform="rotate(-90 1560.00 558.00)">staff route</text>
 <text x="1637.00" y="633.62" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="7" font-weight="700" fill="#7a4e12" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.5" stroke="#f3efe7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">LIGHT SHAFT BASE</text>
-<text x="1986.25" y="305.00" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" font-weight="700" fill="#e9dcc4" text-anchor="middle" dominant-baseline="middle" letter-spacing="3">NIGHT CLUB</text>
-<text x="1986.25" y="317.38" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="7" font-weight="500" fill="#b9a98f" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.4">top ⅔ · dimly lit</text>
+<text x="1961.50" y="305.00" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" font-weight="700" fill="#e9dcc4" text-anchor="middle" dominant-baseline="middle" letter-spacing="3">ECLIPSE</text>
+<text x="1961.50" y="317.38" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="7" font-weight="500" fill="#b9a98f" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.4">night club · top ⅔ · dimly lit</text>
 <text x="1986.25" y="437.00" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="9" font-weight="700" fill="#e9dcc4" text-anchor="middle" dominant-baseline="middle" letter-spacing="2">DANCE FLOOR</text>
 <text x="1986.25" y="449.38" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="7" font-weight="500" fill="#e9dcc4" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.4">sunken · 2 steps down</text>
 <text x="2079.75" y="376.50" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="8" font-weight="700" fill="#e9dcc4" text-anchor="middle" dominant-baseline="middle" letter-spacing="1.5">DJ</text>
@@ -1569,10 +1571,11 @@
 <path d="M2121.0,701.0 L2121.0,681.8" stroke="#25221f" stroke-width="1.6" marker-end="url(#arr)"/>
 <text x="2121.00" y="712.00" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" font-weight="800" fill="#25221f" text-anchor="middle" dominant-baseline="middle" letter-spacing="1.2">A</text>
 <text x="1870.75" y="673.50" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="6" font-weight="700" fill="#e9dcc4" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.5">hidden door</text>
-<text x="1934.00" y="762.88" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="10" font-weight="700" fill="#e9dcc4" text-anchor="middle" dominant-baseline="middle" letter-spacing="3">SPEAKEASY</text>
-<text x="1934.00" y="773.88" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="7" font-weight="500" fill="#b9a98f" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.4">bottom ⅓ · only through the club</text>
+<text x="1858.38" y="827.50" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="6" font-weight="700" fill="#e9dcc4" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.5" transform="rotate(-90 1858.38 827.50)">hidden door</text>
+<text x="1934.00" y="762.88" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="10" font-weight="700" fill="#e9dcc4" text-anchor="middle" dominant-baseline="middle" letter-spacing="3">UMBRA</text>
+<text x="1934.00" y="773.88" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="7" font-weight="500" fill="#b9a98f" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.4">speakeasy · bottom ⅓ · two hidden doors</text>
 <text x="1450" y="940" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="22" font-weight="700" fill="#b08b3a" text-anchor="start" letter-spacing="1.0">02</text>
-<text x="1490" y="940" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#25221f" text-anchor="start" letter-spacing="3">LOWER FLOOR PLAN  ·  ±0</text>
+<text x="1490" y="940" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#25221f" text-anchor="start" letter-spacing="3">LOWER FLOOR PLAN  ·  HWA · UMBRA · ECLIPSE  ·  ±0</text>
 <line x1="1436.40" y1="1027.20" x2="2279.60" y2="1027.20" stroke="#9a9389" stroke-width="1"/>
 <line x1="1436.40" y1="1013.60" x2="2279.60" y2="1013.60" stroke="#9a9389" stroke-width="1"/>
 <line x1="1436.40" y1="1367.20" x2="2279.60" y2="1367.20" stroke="#9a9389" stroke-width="1"/>
@@ -1750,8 +1753,8 @@
 <text x="2034.80" y="1141.10" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="8" font-weight="500" fill="#9a9389" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.5" stroke="#f3efe7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">open air</text>
 <text x="2198.00" y="1129.20" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="9" font-weight="700" fill="#25221f" text-anchor="middle" dominant-baseline="middle" letter-spacing="1.5" stroke="#f3efe7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">EAST WING</text>
 <text x="1851.20" y="1275.40" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="9" font-weight="700" fill="#25221f" text-anchor="middle" dominant-baseline="middle" letter-spacing="1.5" stroke="#f3efe7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">LOWER FLOOR · 16</text>
-<text x="2089.20" y="1270.30" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="9" font-weight="700" fill="#e9dcc4" text-anchor="middle" dominant-baseline="middle" letter-spacing="2">SPEAKEASY</text>
-<text x="2089.20" y="1278.80" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="7" font-weight="500" fill="#b9a98f" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.4">night club beyond the wall</text>
+<text x="2089.20" y="1270.30" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="9" font-weight="700" fill="#e9dcc4" text-anchor="middle" dominant-baseline="middle" letter-spacing="2">UMBRA · SPEAKEASY</text>
+<text x="2089.20" y="1278.80" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="7" font-weight="500" fill="#b9a98f" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.4">ECLIPSE beyond the wall</text>
 <text x="1858.00" y="1061.20" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="9" font-weight="700" fill="#f3efe7" text-anchor="middle" dominant-baseline="middle" letter-spacing="1.5">MEGA-DECK · structural junction · 12 deep</text>
 <text x="1858.00" y="1333.20" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="9" font-weight="700" fill="#f3efe7" text-anchor="middle" dominant-baseline="middle" letter-spacing="1.5">MEGA-DECK · 12 deep</text>
 <text x="1681.20" y="1142.80" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="8" font-weight="700" fill="#7a4e12" text-anchor="middle" dominant-baseline="middle" letter-spacing="1.2" transform="rotate(-90 1681.20 1142.80)">LIGHT SHAFT</text>
@@ -1804,7 +1807,7 @@
 <line x1="400" y1="1670" x2="428" y2="1670" stroke="#b08b3a" stroke-width="4"/>
 <text x="440" y="1675" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="500" fill="#25221f" text-anchor="start" letter-spacing="0.3">Brass accent</text>
 <rect x="400" y="1691" width="28" height="18" fill="#3b3633"/><rect x="404" y="1695" width="8" height="8" fill="#ffcf7a" opacity="0.3"/><rect x="416" y="1701" width="8" height="6" fill="#ffcf7a" opacity="0.3"/>
-<text x="440" y="1705" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="500" fill="#25221f" text-anchor="start" letter-spacing="0.3">Night club / speakeasy · dim</text>
+<text x="440" y="1705" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="500" fill="#25221f" text-anchor="start" letter-spacing="0.3">ECLIPSE night club / UMBRA speakeasy · dim</text>
 <text x="800" y="1525" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#25221f" text-anchor="start" letter-spacing="3">KEY DIMENSIONS &amp; DECISIONS</text>
 <text x="800" y="1555" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700" fill="#b08b3a" text-anchor="start" letter-spacing="1.5">STRUCTURE</text>
 <text x="892" y="1555" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="500" fill="#25221f" text-anchor="start" letter-spacing="0.2">8 ring mega-columns Ø16 at grid A/B/C × 1/2/3, inset 20 · cruciform centre column at B2 (arms 16, span 32)</text>
@@ -1825,7 +1828,7 @@
 <text x="800" y="1723" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700" fill="#b08b3a" text-anchor="start" letter-spacing="1.5">PORTAL</text>
 <text x="892" y="1723" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="500" fill="#25221f" text-anchor="start" letter-spacing="0.2">Open-air passage 56 wide · 14-wide sliding openings in from the hall and on into the wing · open ends: glass balustrade + invisible wall</text>
 <text x="800" y="1744" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700" fill="#b08b3a" text-anchor="start" letter-spacing="1.5">LOWER</text>
-<text x="892" y="1744" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="500" fill="#25221f" text-anchor="start" letter-spacing="0.2">Glass bar south of the stair (walk under the landing) · communal grill · private rooms (4) · club: 2-stage door → sunken dance pit, DJ at the façade wall (top ⅔) · speakeasy only via club (bottom ⅓)</text>
+<text x="892" y="1744" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="500" fill="#25221f" text-anchor="start" letter-spacing="0.2">Glass bar south of the stair (walk under the landing) · communal grill · private rooms (4) · club: 2-stage door → sunken dance pit, DJ at the façade wall (top ⅔) · UMBRA speakeasy (bottom ⅓): hidden doors from the bar lounge and from ECLIPSE</text>
 <text x="800" y="1765" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700" fill="#b08b3a" text-anchor="start" letter-spacing="1.5">CLEARANCE</text>
 <text x="892" y="1765" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="500" fill="#25221f" text-anchor="start" letter-spacing="0.2">Primary routes ≥ 12 · aisles ≥ 6 · furniture and room walls ≥ 6 from every column · every seat/door reachable (flood-fill)</text>
 <text x="800" y="1786" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700" fill="#b08b3a" text-anchor="start" letter-spacing="1.5">UNITS</text>

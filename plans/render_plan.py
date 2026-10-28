@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the Glorious K-BBQ sky-junction plan sheet (C3) as an SVG.
+"""Render the Dalbit sky-junction plan sheet (C3) as an SVG.
 
 Usage: render_plan.py OUT.svg
 All geometry is in studs: x runs west->east, y runs south->north, z is height
@@ -76,7 +76,8 @@ DJ_PLATFORM = (DJ_CLUB[0], DJ_CLUB[1] - 8, PLATE - 5, DJ_CLUB[3] + 8)   # consol
 PIT_DEPTH = 2                               # dance floor below club floor, two 1-stud risers
 VIP_RISE = 1                                # VIP ledge above club floor, one 1-stud riser
 VIP_RAIL_Y = 126                            # raised VIP ledge overlooking the pit
-SPEAK_DOOR = (150, 156)                     # hidden door in the partition, club -> speakeasy (x range)
+SPEAK_DOOR = (150, 156)                     # hidden door in the partition, ECLIPSE -> UMBRA (x range)
+UMBRA_DOOR = (27, 33)                       # hidden door in the interior wall, HWA bar lounge -> UMBRA (y range)
 
 Z_DECK_BOT = -12
 Z_LOWER = 0
@@ -676,19 +677,23 @@ def lower_plan(v, sec_y):
     out.append(v.rect(5, 5, INT_X, PLATE - 5, fill="#cbc1b2"))
     out.append(v.rect(INT_X, PARTITION_Y, PLATE - 5, PLATE - 5, fill=CLUB))
     out.append(v.rect(INT_X, 5, PLATE - 5, PARTITION_Y, fill=SPEAKEASY))
-    # solid perimeter wall (no façade views); the club sits behind a 2-stage door, the speakeasy behind the club
+    # solid perimeter wall (no façade views); ECLIPSE sits behind a 2-stage door; UMBRA has its own hidden
+    # door from the bar lounge and a second hidden door from ECLIPSE
     c0, c1 = CLUB_DOOR
     s0, s1 = SPEAK_DOOR
+    u0, u1 = UMBRA_DOOR
     for r in ((3, 3, 5, PLATE - 3), (3, PLATE - 5, PLATE - 3, PLATE - 3), (3, 3, PLATE - 3, 5),
-              (PLATE - 5, 3, PLATE - 3, PLATE - 3), (INT_X, 3, INT_X + 2, c0), (INT_X, c1, INT_X + 2, PLATE - 3),
+              (PLATE - 5, 3, PLATE - 3, PLATE - 3), (INT_X, 3, INT_X + 2, u0), (INT_X, u1, INT_X + 2, c0),
+              (INT_X, c1, INT_X + 2, PLATE - 3),
               (INT_X, PARTITION_Y, s0, PARTITION_Y + 2), (s1, PARTITION_Y, PLATE - 3, PARTITION_Y + 2)):
         out.append(v.rect(*r, fill=POCHE))
     out.append(v.rect(INT_X, c0, INT_X + 2, c1, fill="#57504a"))               # outer flush door
-    out.append(v.rect(s0, PARTITION_Y, s1, PARTITION_Y + 2, fill=WALNUT))      # hidden speakeasy door
+    out.append(v.rect(s0, PARTITION_Y, s1, PARTITION_Y + 2, fill=WALNUT))      # hidden door ECLIPSE -> UMBRA
+    out.append(v.rect(INT_X, u0, INT_X + 2, u1, fill=WALNUT))                  # hidden door bar lounge -> UMBRA
     for r in ((3, 3, 5, PLATE - 3), (3, PLATE - 5, PLATE - 3, PLATE - 3), (3, 3, PLATE - 3, 5),
               (PLATE - 5, 3, PLATE - 3, PLATE - 3)):
         reg("lower", "perimeter wall", *r, kind="solid")
-    wall_with_openings("lower", INT_X, 3, INT_X + 2, PLATE - 3, [CLUB_DOOR], horizontal=False)
+    wall_with_openings("lower", INT_X, 3, INT_X + 2, PLATE - 3, [UMBRA_DOOR, CLUB_DOOR], horizontal=False)
     wall_with_openings("lower", INT_X, PARTITION_Y, PLATE - 3, PARTITION_Y + 2, [SPEAK_DOOR], horizontal=True)
     reg("lower", "core", *CORE, kind="solid")
     reg("lower", "light shaft", *SHAFT, kind="solid")
@@ -791,6 +796,8 @@ def lower_plan(v, sec_y):
     for x0 in (152, 170, 188):
         u_booth(x0, 6, True, "speakeasy booth")
         target("lower", "speakeasy booth", [(x0 + 8, 25)])
+    target("lower", "UMBRA hidden door (outside)", [(INT_X - 6, sum(UMBRA_DOOR) / 2)])
+    target("lower", "UMBRA hidden door (inside)", [(INT_X + 6, sum(UMBRA_DOOR) / 2)])
 
     # ---- private rooms: north row (A3 / B3 stand as features in the wide end rooms) and west rows
     for (a, b, tx) in ((5, 52, 40), (52, 72, 62), (72, 92, 82), (92, INT_X, 102)):
@@ -879,8 +886,8 @@ def lower_plan(v, sec_y):
     L(114, 96, "BAR LOUNGE", size=8.5, weight=700, spacing=1.5)
     L(40, 128, "staff route", size=7, fill=EMBER, rotate=-90, spacing=0.5)
     L(AXIS_X, 100.5, "LIGHT SHAFT BASE", size=7, fill="#7a4e12", weight=700, spacing=0.5)
-    L(195, 220, "NIGHT CLUB", size=11, weight=700, fill=CLUB_INK, spacing=3, halo=False)
-    L(195, 215.5, "top ⅔ · dimly lit", size=7, fill="#b9a98f", spacing=0.4, halo=False)
+    L(186, 220, "ECLIPSE", size=11, weight=700, fill=CLUB_INK, spacing=3, halo=False)
+    L(186, 215.5, "night club · top ⅔ · dimly lit", size=7, fill="#b9a98f", spacing=0.4, halo=False)
     L(195, 172, "DANCE FLOOR", size=9, weight=700, fill=CLUB_INK, spacing=2, halo=False)
     L(195, 167.5, "sunken · 2 steps down", size=7, fill="#e9dcc4", spacing=0.4, halo=False)
     L(229, 194, "DJ", size=8, weight=700, fill=CLUB_INK, spacing=1.5, halo=False)
@@ -899,8 +906,10 @@ def lower_plan(v, sec_y):
                    f'stroke="{INK}" stroke-width="1.6" marker-end="url(#arr)"/>')
         L(x, sec_y - 4, "A", size=11, weight=800, halo=False)
     L((s0 + s1) / 2, PARTITION_Y + 6, "hidden door", size=6, weight=700, fill=CLUB_INK, spacing=0.5, halo=False)
-    L(176, 53.5, "SPEAKEASY", size=10, weight=700, fill=CLUB_INK, spacing=3, halo=False)
-    L(176, 49.5, "bottom ⅓ · only through the club", size=7, fill="#b9a98f", spacing=0.4, halo=False)
+    L(INT_X + 4.5, sum(UMBRA_DOOR) / 2, "hidden door", size=6, weight=700, fill=CLUB_INK, spacing=0.5,
+      rotate=-90, halo=False)
+    L(176, 53.5, "UMBRA", size=10, weight=700, fill=CLUB_INK, spacing=3, halo=False)
+    L(176, 49.5, "speakeasy · bottom ⅓ · two hidden doors", size=7, fill="#b9a98f", spacing=0.4, halo=False)
     return out
 
 
@@ -1043,8 +1052,8 @@ def section(v, sec_y):
     L(172, Z_MAIN + 30.5, "open air", size=8, fill=FAINT, spacing=0.5)
     L(220, Z_MAIN + 34, "EAST WING", size=9, weight=700, spacing=1.5)
     L(118, Z_LOWER + 11, "LOWER FLOOR · 16", size=9, weight=700, spacing=1.5)
-    L(188, Z_LOWER + 12.5, "SPEAKEASY", size=9, weight=700, fill=CLUB_INK, spacing=2, halo=False)
-    L(188, Z_LOWER + 10.5 - 0.5, "night club beyond the wall", size=7, fill="#b9a98f", spacing=0.4, halo=False)
+    L(188, Z_LOWER + 12.5, "UMBRA · SPEAKEASY", size=9, weight=700, fill=CLUB_INK, spacing=2, halo=False)
+    L(188, Z_LOWER + 10.5 - 0.5, "ECLIPSE beyond the wall", size=7, fill="#b9a98f", spacing=0.4, halo=False)
     L(W / 2, (Z_SOFFIT + Z_DECK_TOP) / 2, "MEGA-DECK · structural junction · 12 deep", size=9, weight=700,
       fill="#f3efe7", spacing=1.5, halo=False)
     L(W / 2, (Z_DECK_BOT + Z_LOWER) / 2, "MEGA-DECK · 12 deep", size=9, weight=700, fill="#f3efe7",
@@ -1077,7 +1086,7 @@ def legend(x, y):
         ("light", "Light shaft (+0 → +68)"),
         ("lawn", "Lawn / planting"),
         ("brass", "Brass accent"),
-        ("club", "Night club / speakeasy · dim"),
+        ("club", "ECLIPSE night club / UMBRA speakeasy · dim"),
     ]
     out.append(stext(x, y, "LEGEND", 13, weight=700, spacing=3))
     for i, (k, t) in enumerate(items):
@@ -1115,7 +1124,7 @@ def notes(x, y):
         ("DINING", "Main-floor grill tables seat 6 (12 × 6 stone top, one grill + hood) · lower private rooms seat 4"),
         ("AXIS", "Entrance axis on the core centreline, between grid A and B, so the view runs clear of grid-B columns"),
         ("PORTAL", f"Open-air passage {PORTAL_X1 - INT_X} wide · 14-wide sliding openings in from the hall and on into the wing · open ends: glass balustrade + invisible wall"),
-        ("LOWER", "Glass bar south of the stair (walk under the landing) · communal grill · private rooms (4) · club: 2-stage door → sunken dance pit, DJ at the façade wall (top ⅔) · speakeasy only via club (bottom ⅓)"),
+        ("LOWER", "Glass bar south of the stair (walk under the landing) · communal grill · private rooms (4) · club: 2-stage door → sunken dance pit, DJ at the façade wall (top ⅔) · UMBRA speakeasy (bottom ⅓): hidden doors from the bar lounge and from ECLIPSE"),
         ("CLEARANCE", f"Primary routes ≥ {CLEAR_PRIMARY} · aisles ≥ {CLEAR_AISLE} · furniture and room walls ≥ {CLEAR_COLUMN} from every column · every seat/door reachable (flood-fill)"),
         ("UNITS", f"Studs · avatar-adjusted scale (avatar ≈ {AVATAR_H}) · 4-stud planning grid"),
     ]
@@ -1151,7 +1160,7 @@ def build():
     body = [f'<rect width="{W}" height="{H}" fill="{PAPER}"/>']
     body.append(f'<rect x="30" y="30" width="{W - 60}" height="{H - 60}" fill="none" stroke="{INK}" stroke-width="2"/>')
     body.append(f'<line x1="30" y1="130" x2="{W - 30}" y2="130" stroke="{INK}" stroke-width="1.2"/>')
-    body.append(stext(70, 92, "GLORIOUS K-BBQ", 38, weight=700, spacing=6))
+    body.append(stext(70, 92, "DALBIT", 38, weight=700, spacing=6))
     body.append(stext(500, 92, "SKY JUNCTION · ~600 m · SEOUL MEGATALL, 2100", 20, weight=500, spacing=3,
                       fill="#5a544d"))
     body.append(stext(W - 70, 78, "STRUCTURAL & SPATIAL PLAN · DESIGN DRAFT C3", 15, anchor="end", weight=700,
@@ -1162,12 +1171,12 @@ def build():
     mp, sec_y = main_plan(v1)
     body += mp
     body.append(stext(150, 1430, "01", 26, weight=700, fill=BRASS))
-    body.append(stext(195, 1430, "MAIN FLOOR PLAN  ·  +20", 18, weight=700, spacing=3))
+    body.append(stext(195, 1430, "MAIN FLOOR PLAN  ·  HWA  ·  +20", 18, weight=700, spacing=3))
     body += north_scale(1020, 1424, v1.sc)
 
     body += lower_plan(v2, sec_y)
     body.append(stext(1450, 940, "02", 22, weight=700, fill=BRASS))
-    body.append(stext(1490, 940, "LOWER FLOOR PLAN  ·  ±0", 16, weight=700, spacing=3))
+    body.append(stext(1490, 940, "LOWER FLOOR PLAN  ·  HWA · UMBRA · ECLIPSE  ·  ±0", 16, weight=700, spacing=3))
 
     body += section(v3, sec_y)
     body.append(stext(1450, 1430, "03", 22, weight=700, fill=BRASS))

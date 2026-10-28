@@ -1,7 +1,7 @@
-# Glorious K-BBQ (Roblox)
+# Dalbit (Roblox)
 
-A Korean BBQ restaurant on a two-floor "sky junction" ~600 m up a Seoul
-megatall in 2100, built in Roblox Studio from parts and built-in materials.
+Dalbit (달빛), a Korean BBQ restaurant on a two-floor "sky junction" ~600 m up
+a Seoul megatall in 2100, built in Roblox Studio from parts and built-in materials.
 
 **Start with [`docs/HANDOFF.md`](docs/HANDOFF.md).**
 
