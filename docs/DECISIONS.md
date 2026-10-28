@@ -223,10 +223,11 @@ recommendation.
 - The user renamed the project Dalbit (달빛, "moonlight") on 2026-10-27.
   The wordmark reads "달빛 · DALBIT" in brushed brass (README §15). The
   brand's venues and their effects are under "Brand" below.
-- `Workspace.KBBQ` and `ServerStorage.KBBQBuild` are renamed in kit lock. The
+- `Workspace.KBBQ` and `ServerStorage.KBBQBuild` were renamed `Workspace.Dalbit` and
+  `ServerStorage.DalbitBuild` in kit lock (2026-10-27). The
   folder `k-bbq-roblox` and the placeId stay.
-- The Studio place name changes when the user renames it in Studio; until
-  then the instance still lists as "Glorious K-BBQ".
+- The user renamed the Studio place: on 2026-10-27 the instance lists as
+  "DALBIT (placeId: 104997607967276)".
 
 ## Brand
 
@@ -241,3 +242,56 @@ director's recommendation, except signage):
 | B2 | Venue of the rest of the lower floor | **HWA**: glass bar, communal grill, bar lounge and private rooms belong to HWA. |
 | B3 | ECLIPSE lighting vs the one-warm-colour rule | **Club-only exception**: cool moonlight-white and controlled, music-driven light inside ECLIPSE only, invisible from HWA and UMBRA (README §9). |
 | B4 | Signage | **DALBIT only** (the user's choice; the recommendation was DALBIT + HWA + ECLIPSE). Venue names appear only in the UI. |
+
+## Kit lock (2026-10-27, phase 1 builder session)
+
+Asked with `AskUserQuestion` after the reference snapshot was saved; the user
+took every recommendation. Heights were measured on a seated R15 at table
+118 in Play mode. Relative to the seat top: thighs and knees reach +0.75, the
+UpperTorso spans +0.46 to +2.87, the chin is at +2.73 and the feet bottom at
+−1.24, and the knees reach 0.45 under the table edge.
+
+| # | Question | Decision |
+|---|---|---|
+| K1 | Table top and seat heights for a seated R15 | **Seat top +1.2, table top +2.6, 0.5 slab**: feet on the floor; top at seat +1.4 (lower chest); underside +2.1 clears the knees by 0.15. Chair backs stay level with the top. Hood lowered 0.8 to +8.2..+12.2 (same gap over the seated head as before); terrace vent underside to +4.3 (still 1.7 above the top). Shared by the 12 × 6 and 8 × 5 tables. Supersedes TABLE_TOP_Z 3 / TABLE_TOP_T 0.8 / seat +2.0. |
+| K2 | Grill rim finish (was Stainless, reads cream) | **Brass** (Palette Brass): brass is the ring/trim accent (README §7) and the communal grill has brass rings (§6). |
+| K3 | Oak colour (read orange, heavily grained) | **Wood 212,188,152**: less saturated (0.44 → 0.28) and a little lighter. |
+| K4 | Hood size (Ø5.6 read large) | **Ø4.8**: HOOD_R 2.4, HOOD_R_SMALL 2.0; the grill follows through GRILL_R. Height unchanged. |
+| K5 | Mullion depth 0.5 (façade) vs 0.6 (portal); carrier 0.05 (raft) vs 0.1 (soffit) | **Mullion depth 2 × GLASS_T (0.6); carrier 0.1** everywhere. |
+| K6 | Portal north-end balustrade | **Constructor in the kit now** (used for the south end in Gate A); **placed in phase 2** with the full portal floor. |
+| K7 | Planter with trees | **Deferred to phase 3** (portal fit-out), designed with a capture loop under the curves rule. |
+| K8 | Kit layout | **Build split by system**: Build (entry, `Build.slice`) with Structure, Facade, Surfaces, Raft, Furniture submodules and a SeatResponse script template. Layout values in `render_plan.py` → Plan; finish values in Kit.Detail / Kit.Palette, one entry each. |
+
+### Made while building (kit lock, reported to the user)
+- **Snapshot fields** are a superset of the brief's: Shape (a cylinder must
+  never match a block), Reflectance, CanTouch, CastShadow and UsePartColor
+  were added. Names, hierarchy, union geometry and scripts are checked
+  separately (TOOLING "Snapshot").
+- **FIN_ANGLE is signed**: the plan yaw of every fin off its façade's outward
+  normal, counter-clockwise positive. −25 leans the south fins west as
+  built; fins on opposite façades stay parallel. The plan used to lean every
+  fin east or north; only the fin strokes in the SVG changed.
+- **New plan constants** promoted from the slice: `DOOR_H` 10, `SEAT_Z`,
+  `SLICE_SPAWN` (124, 97) and `SLICE_SPAWN_YAW` 180. No layout change.
+- **Gate A carried two values** where the slice used two (mullion depth 0.5 /
+  0.6, carrier 0.05 / 0.1), so the rebuild was exact; Gate B merged each pair
+  into the approved single value (`Kit.Detail.MULLION_D = 2 × GLASS_T`,
+  `CARRIER_T` 0.1).
+- **`Kit.Finish`** names which palette entry a piece uses where that is a
+  finish decision (`GrillRim`), so K2 changed one entry, not the palette.
+- **Fabric transparency** (0.15) moved into `Kit.Palette.Fabric`, like Glass.
+- **The SeatResponse script** reads `HOOD_DROP` and `TWEEN_TIME` from
+  `Kit.Detail`; it is a template (`Build.SeatResponse`) cloned onto the
+  first south table, as before.
+- **Ember, pan and grate hang from the table top** (ember surface
+  `EMBER_PIT` below the top). With the 0.5 slab the grill pan now sits 0.3
+  below the slab's underside, at the table centre, clear of the knees.
+- **Tile tones** reproduce the slice's order exactly: one draw per grid cell,
+  stone rows-first, paving columns-first including cells under the lawn
+  (`Build.Surfaces.tileField` takes the order as a parameter).
+- **Literals left in Build** (README §17 rule): right-angle yaws (90, −90,
+  180: the plan's axis directions) and the seat counts 6 / 3 that pick the
+  12 × 6 or 8 × 5 table, as `render_plan.py` does.
+- **The Gate A reference** is kept as
+  `studio/snapshots/vertical-slice-gate-a.txt`; `vertical-slice.txt` holds
+  the current slice.

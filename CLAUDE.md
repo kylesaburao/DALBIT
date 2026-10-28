@@ -8,10 +8,10 @@ lives, next steps, the binding rules and how the user works.
 
 ## Where the work lives
 
-- The game lives in the Roblox Studio place **Glorious K-BBQ**
+- The game lives in the Roblox Studio place **DALBIT**
   (placeId `104997607967276`). Reach it through the `Roblox_Studio` MCP server.
   Studio instance ids change between sessions, so call `list_roblox_studios`
-  first and pick the instance by name/placeId. Confirm with the user before
+  first and pick the instance by placeId. Confirm with the user before
   modifying it.
 - Place context (design language, plan, binding decisions, workflow, open
   items) lives in `Workspace.README`, a disabled comment-only Script. Read it
@@ -27,9 +27,11 @@ lives, next steps, the binding rules and how the user works.
 
 ## Current state
 
-- The vertical slice is built under `Workspace.KBBQ.VerticalSlice`
-  (README §18); build modules live in `ServerStorage.KBBQBuild` and are
-  mirrored in `studio/build/`. The phase order is in `docs/ROADMAP.md`.
+- The vertical slice is built under `Workspace.Dalbit.VerticalSlice`
+  (README §18) by `Build.slice` from the kit in `ServerStorage.DalbitBuild`
+  (Plan, Kit, Snapshot, Build), mirrored in `studio/build/`. The phase order
+  is in `docs/ROADMAP.md`; kit lock (phase 1) is done.
+- Palette and Lighting are frozen: ask the user before changing them.
 - `reference-images/` holds the architectural references the design is based
   on.
 
