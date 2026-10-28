@@ -16,7 +16,8 @@ user asks the director to stop, or before the session ends or compacts.
 | 2 Full shell | b1 | Done, reviewed: final pass (below). Commit 748b9c7. |
 | 3 Main floor fit-out | BA1 | Done. Director review: **pass** (2026-10-28), reproduced independently: plan 873/0, main 102/102, lower 42/42; Building 5552 / 164796100, all 15 modules equal to their mirrors. The user approved the commit and the deletion of Building_PreFitout after it. |
 | 4 Lower floor fit-out | BA2 | Brief `docs/prompts/05-lower-fit-out.md` committed and sent. Waiting for BA2's §4 proposals. |
-| 5 Context, lighting, sound | — | Not designed. The user said "Later" to starting the interview now. |
+| 5a Context | BA1 | Brief `docs/prompts/06-context.md`, from the user's 4 answers (2026-10-28, all as recommended): skyline ring of ~10 massings, own tower visible from the portal, 6–8 air taxis on 3 routes. Runs alongside phase 4 in its own lane (ServerStorage/Workspace.DalbitContext, studio/context/, docs/context-notes.md). Coordinates every write to the place with BA2. |
+| 5b Lighting, sound | BA1 | After phase 4. Interview not held: the user said "No interview right now". |
 | 6a/6b Gameplay | — | Deferred until after phase 5, at the user's direction. |
 | 7 Performance, playtest, publish | — | — |
 
@@ -72,4 +73,4 @@ user asks the director to stop, or before the session ends or compacts.
 
 1. Relay BA2's phase 4 §4 proposals to the user (rounds of up to four), verifying any plan change (checks + crops) first; forward every capture to the user (SendUserFile) as it arrives.
 2. Review phase 4 when BA2 reports (DIRECTOR.md list; read-only Studio checks go to a Sonnet subagent).
-3. Phase 5 (context, lighting, sound) goes to BA1 next (D2); it needs the user's interview first. Phase 5 inputs so far are in README §19.
+3. Phase 5a: hold BA1's §5 questions until the user wants them (the user asked for no interview right now), then relay them. Phase 5b's interview (lighting per zone, sound) waits for the user too. Phase 5 inputs are in README §19.
