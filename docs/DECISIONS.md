@@ -295,3 +295,41 @@ UpperTorso spans +0.46 to +2.87, the chin is at +2.73 and the feet bottom at
 - **The Gate A reference** is kept as
   `studio/snapshots/vertical-slice-gate-a.txt`; `vertical-slice.txt` holds
   the current slice.
+
+## Fit-out design (phases 3–4)
+
+Interview by the director with the user on 2026-10-27, held while the full
+shell was being built (phase 2). "(rec)" means the user took the director's
+recommendation. Items marked **plan** change layout. The phase 3/4 builder
+adds them to `render_plan.py` first and re-runs both checks.
+
+### Main floor (phase 3)
+
+| # | Topic | Decision |
+|---|---|---|
+| F1 | Terrace vent | **Low, below the chin** (rec): underside +3.0, 0.4 above the table top, its top below a seated chin (+3.9). Still rises slightly when someone sits. **plan** (`VENT_Z`). |
+| F2 | Hall water channels | **Still black water** (rec): flush stone edges, surface 0.3 below the floor as a dark, highly reflective Glass part; black stone cubes every 8. |
+| F3 | Hall DJ | **Stone monolith** (rec): dark stone console with a brass edge line on a 1-stud plinth, two tall slim dark speaker slabs. |
+| F4 | Open kitchen | **Open, with a glass butcher case** (rec): pass fully open to north dining, a lit glass butcher display facing the hall, stainless counter wall 4 high elsewhere. |
+| F5 | Host desk | **Stone block, brass top line** (rec): 6 × 2.5, 3.6 high, against the core east of the core door. |
+| F6 | Lounge anchor | **One bare sculptural tree** (rec) on a raw stone plinth between the two sofa groups, built from angular parts. |
+| F7 | North banquettes | **Built-in oak bench + cream cushion** (rec) along the north glass, low oak back rail; chairs only on the room side. |
+| F8 | Portal planters | **Board-formed concrete troughs** (rec), 3 high with a brass top line, low grass, one multi-stem angular tree per trough. |
+| F9 | East wing | **Tables along the axis under one long raft** (rec); the raft is continuous and **wraps columns C1–C3** with a square cut-out, a 2-stud reveal and a brass edge. **plan** (raft outline). |
+| F10 | Portal-end loungers | **Oak loungers with cream cushions + long dark-stone benches** (rec), facing out to the open ends. |
+| F11 | Prop detail level | **Rich props** (user's choice; rec was "architectural, few props"): detailed kitchen equipment, bottles, plates and utensils. Phase 3/4 must budget parts (phase 2 sets the budget method). |
+| F12 | Hall floor between the channels | **A few standing tables** (user's choice; rec was open floor): three or four tall dark-stone standing tables. **plan**: register them and keep the 12-wide routes. |
+
+### Lower floor (phase 4)
+
+| # | Topic | Decision |
+|---|---|---|
+| F13 | Glass-bar back-bar | **Glowing walnut shelves with rich bottles** (rec): hidden warm light behind translucent panels. |
+| F14 | ECLIPSE lighting | **Rave treatment** (user's own answer): parallel overhead LED strips running **north–south** across the room, **white only** with rave motion (strobes, chases, pulses), driven by the music. Supersedes B3's "corona" wording; the white-only, club-only, invisible-from-HWA/UMBRA limits stand. |
+| F15 | ECLIPSE room | **All black, strips only** (rec): matte black walls, ceiling and floor; pit floor black polished stone reflecting the strips. |
+| F16 | VIP ledge + service bar | **Black with white edge light** (rec): a thin cool-white strip along the VIP rail and the service-bar edge. |
+| F17 | UMBRA hidden doors | **Bookcase / shelf** (user's choice; rec was a walnut panel) that swings open, at both doors (bar lounge and ECLIPSE). |
+| F18 | UMBRA mood | **Dark walnut + oxblood leather** (rec): walnut panelled walls, oxblood Fabric booths and armchairs, dark stone bar with brass edge, dim backlit back-bar. |
+| F19 | Communal grill | **One long trench grill** (user's choice; rec was a grill per pair): a continuous ember trench down the counter's centreline under a long brass-edged grate, with **downdraft extraction only** (user's choice; rec was a long hood beam): nothing overhead, so the low ceiling stays clear. **plan** (drawing). |
+| F20 | Private-room screens | **Translucent cream fabric in thin walnut frames** (rec), lit from inside, glowing when occupied. |
+| F21 | HWA lower-floor finishes | **Dark slate tile floor, board-formed concrete walls, dark sprayed-concrete ceiling** (rec), lit by hidden coves. |
