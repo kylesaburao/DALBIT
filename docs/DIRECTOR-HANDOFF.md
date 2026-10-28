@@ -37,6 +37,9 @@ user asks the director to stop, or before the session ends or compacts.
 
 - **Builder rule D1:** builders use subagents wherever possible (user,
   2026-10-28); every brief repeats it (DIRECTOR.md binding rules).
+- **Rule D3:** trivial mechanical tasks go to Sonnet subagents (user,
+  2026-10-28), for builders and the director alike. Sent to BA1 as a
+  correction after its brief.
 - **Phase 3 brief** (`docs/prompts/04-main-fit-out.md`, sent to BA1). It covers:
   - DECISIONS F1–F12, including F11 "rich props", which needs a part budget per zone (the shell is already 2,705 parts);
   - F12 hall standing tables and F9 the east-wing raft wrapping C1–C3, both plan changes; F1 vent height;

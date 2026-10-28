@@ -101,6 +101,13 @@ context, or one resumed after compaction. To take it on, read this file and
   builder keeps decisions, questions, user confirmations and commits. One
   writer at a time to the place, `render_plan.py`, the README and the Build
   modules; read-only subagents may run in parallel.
+- Trivial mechanical tasks go to Sonnet subagents (`model: "sonnet"`,
+  DECISIONS D3): checksums and mirror comparisons, re-running
+  `render_plan.py`/`export_luau.py` and `cmp`, snapshot takes and diffs,
+  copying modules to their mirrors, literal greps, captures at given camera
+  positions. Work that needs judgment (design, crop inspection, reviewing
+  captures, deciding fixes) stays on the default model. The director follows
+  the same rule in its reviews.
 - Report to "director" with: the outcome and decisions, the gate results with
   numbers, the captures with camera positions, the checksums, the instance
   tree and part counts, and any deviations or remaining literals.
