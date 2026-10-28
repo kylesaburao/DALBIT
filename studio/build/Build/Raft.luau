@@ -3,6 +3,7 @@
 -- Plan rects are {x0, y0, x1, y1}; slats run north-south.
 -- Mirror of studio/build/Build/Raft.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
+local Surfaces = require(script.Parent.Surfaces)
 local Plan, P, D = Kit.Plan, Kit.Palette, Kit.Detail
 
 local Raft = {}
@@ -26,44 +27,109 @@ local function inner(r)
 	return { r[1] + f, r[2] + f, r[3] - f, r[4] - f }
 end
 
+-- rect grown by d on every side.
+local function grow(r, d)
+	return { r[1] - d, r[2] - d, r[3] + d, r[4] + d }
+end
+
+-- The raft's openings for its cut-outs: each cut-out grown by FASCIA_T (its fascia), which
+-- must lie inside the raft's inner rect i; `name` labels the assertion.
+local function openings(name, i, cutouts)
+	local out = {}
+	for _, h in cutouts do
+		local e = grow(h, D.FASCIA_T)
+		assert(e[1] >= i[1] and e[2] >= i[2] and e[3] <= i[3] and e[4] <= i[4],
+			name .. ": a cut-out and its fascia must lie inside the raft's inner rect")
+		table.insert(out, e)
+	end
+	return out
+end
+
+-- Fascia ring between hole and hole grown by FASCIA_T, from zLow to zHigh, its inner face
+-- set back `back` from the hole.
+local function holeFascia(m, h, zLow, zHigh, back)
+	local e, b = grow(h, D.FASCIA_T), grow(h, back)
+	Kit.box(m, "CutoutFascia_S", e[1], e[2], zLow, e[3], b[2], zHigh, P.Oak)
+	Kit.box(m, "CutoutFascia_N", e[1], b[4], zLow, e[3], e[4], zHigh, P.Oak)
+	Kit.box(m, "CutoutFascia_W", e[1], b[2], zLow, b[1], b[4], zHigh, P.Oak)
+	Kit.box(m, "CutoutFascia_E", b[3], b[2], zLow, e[3], b[4], zHigh, P.Oak)
+end
+
 -- Raft over rect with its underside at z: fascia, slats, glow diffuser, top panel and
--- one hanger near each corner up to zHang.
-function Raft.raft(folder, name, rect, z, zHang)
+-- one hanger near each corner up to zHang. cutouts (optional): plan rects inside the
+-- raft's inner rect, each with FASCIA_T to spare, left open (e.g. around a column). Each
+-- has a fascia around it like the outer one, its lowest BRASS_LINE set back RECESS with a
+-- brass line centred on the set-back face (the deck edge's recessed line); slats, glow
+-- diffuser and top panel stop at its fascia. A hanger that would land in a cut-out moves
+-- along plan x toward the raft's middle to HANGER_INSET past it.
+function Raft.raft(folder, name, rect, z, zHang, cutouts)
 	local m, flush = Kit.chunk(name)
+	cutouts = cutouts or {}
 	local x0, y0, x1, y1 = rect[1], rect[2], rect[3], rect[4]
 	local f, top = D.FASCIA_T, z + Plan.RAFT_T
 	local i = inner(rect)
+	local holes = openings(name, i, cutouts)
 	Kit.box(m, "Fascia_S", x0, y0, z, x1, y0 + f, top, P.Oak)
 	Kit.box(m, "Fascia_N", x0, y1 - f, z, x1, y1, top, P.Oak)
 	Kit.box(m, "Fascia_W", x0, i[2], z, x0 + f, i[4], top, P.Oak)
 	Kit.box(m, "Fascia_E", x1 - f, i[2], z, x1, i[4], top, P.Oak)
 	for n, c in slatCentres(x0, i[1], i[3]) do
-		Kit.box(m, "Slat" .. n, c - SLAT_W / 2, i[2], z, c + SLAT_W / 2, i[4], z + D.RAFT_SLAT_D, P.Oak, { decor = true })
+		for _, s in Surfaces.minus({ c - SLAT_W / 2, i[2], c + SLAT_W / 2, i[4] }, holes) do
+			Kit.box(m, "Slat" .. n, s[1], s[2], z, s[3], s[4], z + D.RAFT_SLAT_D, P.Oak, { decor = true })
+		end
 	end
 	local dz = z + D.RAFT_SLAT_D
-	Kit.box(m, "GlowDiffuser", i[1], i[2], dz, i[3], i[4], dz + D.DIFFUSER_T, P.Glow, { decor = true })
-	Kit.box(m, "TopPanel", i[1], i[2], top - D.TOP_PANEL_T, i[3], i[4], top, P.Oak)
+	for _, r in Surfaces.minus(i, holes) do
+		Kit.box(m, "GlowDiffuser", r[1], r[2], dz, r[3], r[4], dz + D.DIFFUSER_T, P.Glow, { decor = true })
+		Kit.box(m, "TopPanel", r[1], r[2], top - D.TOP_PANEL_T, r[3], r[4], top, P.Oak)
+	end
+	local zLine = z + D.BRASS_LINE
+	for _, h in cutouts do
+		holeFascia(m, h, zLine, top, 0)
+		holeFascia(m, h, z, zLine, D.RECESS)
+		local l = grow(h, D.RECESS + D.BRASS_LINE_D / 2)
+		local b = grow(h, D.RECESS - D.BRASS_LINE_D / 2)
+		Kit.box(m, "CutoutBrass_S", l[1], l[2], z, l[3], b[2], zLine, P.Brass, { decor = true })
+		Kit.box(m, "CutoutBrass_N", l[1], b[4], z, l[3], l[4], zLine, P.Brass, { decor = true })
+		Kit.box(m, "CutoutBrass_W", l[1], b[2], z, b[1], b[4], zLine, P.Brass, { decor = true })
+		Kit.box(m, "CutoutBrass_E", b[3], b[2], z, l[3], b[4], zLine, P.Brass, { decor = true })
+	end
 	local hi, hh = D.HANGER_INSET, D.HANGER / 2
+	local mid = (x0 + x1) / 2
 	for _, c in { { x0 + hi, y0 + hi }, { x1 - hi, y0 + hi }, { x0 + hi, y1 - hi }, { x1 - hi, y1 - hi } } do
-		Kit.box(m, "Hanger", c[1] - hh, c[2] - hh, top, c[1] + hh, c[2] + hh, zHang, P.Grate, { decor = true })
+		local hx, hy = c[1], c[2]
+		for _ in cutouts do
+			for _, h in cutouts do
+				if hx + hh > h[1] and hx - hh < h[3] and hy + hh > h[2] and hy - hh < h[4] then
+					hx = hx < mid and h[3] + hi or h[1] - hi
+				end
+			end
+		end
+		Kit.box(m, "Hanger", hx - hh, hy - hh, top, hx + hh, hy + hh, zHang, P.Grate, { decor = true })
 	end
 	return flush(folder)
 end
 
 -- The raft's hidden lights: a downlight carrier under the glow diffuser and an uplight
--- carrier on the top panel, each carrierT thick over the raft's inner rect.
-function Raft.raftLights(folder, name, rect, z, carrierT)
+-- carrier on the top panel, each carrierT thick over the raft's inner rect less the
+-- openings for its cut-outs (as Raft.raft takes them; one carrier pair per remaining
+-- piece). lights (default true): false builds the carriers without their SurfaceLights.
+function Raft.raftLights(folder, name, rect, z, carrierT, lights, cutouts)
 	local m, flush = Kit.chunk(name)
 	local i = inner(rect)
 	local dz, top = z + D.RAFT_SLAT_D, z + Plan.RAFT_T
-	local down = Kit.box(m, "RaftDownlight", i[1], i[2], dz - carrierT, i[3], i[4], dz, P.Invisible, { decor = true })
-	Kit.light(down, "SurfaceLight", {
-		Face = Enum.NormalId.Bottom, Brightness = D.RAFT_DOWN_BRIGHTNESS, Range = D.RAFT_DOWN_RANGE,
-	})
-	local up = Kit.box(m, "RaftUplight", i[1], i[2], top, i[3], i[4], top + carrierT, P.Invisible, { decor = true })
-	Kit.light(up, "SurfaceLight", {
-		Face = Enum.NormalId.Top, Brightness = D.RAFT_UP_BRIGHTNESS, Range = D.RAFT_UP_RANGE, Shadows = false,
-	})
+	for _, r in Surfaces.minus(i, openings(name, i, cutouts or {})) do
+		local down = Kit.box(m, "RaftDownlight", r[1], r[2], dz - carrierT, r[3], r[4], dz, P.Invisible, { decor = true })
+		local up = Kit.box(m, "RaftUplight", r[1], r[2], top, r[3], r[4], top + carrierT, P.Invisible, { decor = true })
+		if lights ~= false then
+			Kit.light(down, "SurfaceLight", {
+				Face = Enum.NormalId.Bottom, Brightness = D.RAFT_DOWN_BRIGHTNESS, Range = D.RAFT_DOWN_RANGE,
+			})
+			Kit.light(up, "SurfaceLight", {
+				Face = Enum.NormalId.Top, Brightness = D.RAFT_UP_BRIGHTNESS, Range = D.RAFT_UP_RANGE, Shadows = false,
+			})
+		end
+	end
 	return flush(folder)
 end
 

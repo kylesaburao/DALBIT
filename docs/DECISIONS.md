@@ -419,3 +419,176 @@ beside the shaft.
 | D1 | Builder context | **Builders use subagents wherever possible** (user's instruction, 2026-10-28) to keep their own context lean: surveys, crop inspection, gate runs, measurements, walk tests and captures are delegated; the builder keeps decisions, questions, user confirmations and commits. One writer at a time to the place, `render_plan.py`, the README and the Build modules. Every brief repeats it (`docs/DIRECTOR.md`, binding rules). |
 | D2 | Builder rotation | **Builders BA1 and BA2 alternate by phase** (user's instruction, 2026-10-28): BA1 phase 3, BA2 phase 4, then alternating. Phases run one after another, so one session owns `render_plan.py` at a time. |
 | D3 | Subagent model | **Trivial mechanical tasks go to Sonnet subagents** (user's instruction, 2026-10-28): checksums, mirror comparisons, re-runs and `cmp`, snapshot diffs, mirror copies, literal greps, captures at given positions. Judgment work stays on the default model. Applies to builders and the director; every brief repeats it. |
+
+## Main-floor fit-out (2026-10-28, phase 3 builder session BA1)
+
+I (BA1) proposed these as one numbered list (§4 of `docs/prompts/04-main-fit-out.md`).
+The director put them to the user with `AskUserQuestion` and relayed the
+answers verbatim. "(rec)" marks my recommendation. Where the user went
+**against** it, the row says so. Place changes were confirmed with the user in
+this session.
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Terrace vent rise (F1): SeatResponse only dropped the hood, and only on `GrillTable_118_44` | **Build the rise now (rec)**: `Kit.Detail.VENT_RISE` 0.3; `VENT_T` 0.8 → 0.5 (plan) so the risen top (+3.8) stays below the seated chin (+3.9); every grill table gets SeatResponse; the gate stays as written. |
+| 2 | `grillTable` and `raftLights` always created lights | **`lights` flag, default on (rec)**: the slice's tables, the terrace grill's ember and the south raft keep their lights; new tables and rafts are built as fixtures and invisible carriers without lights (phase 5); SeatResponse finds `HoodLight` with `FindFirstChild`. |
+| 3 | Palette / Finish additions | **All 11 approved (rec)**, as starting values; a change after the capture loop goes back to the user with captures. `Kit.Finish.Upholstery` (Fabric 232,224,208, opaque); `Kit.Palette` Water, Bark, Foliage, Ceramic, Beef, Pork, Greens, Kimchi, SojuGlass, BrownGlass (values in README §7). |
+| 4 | Part budget (F11) | **Full prop tier (rec)**, about 775 prop parts: kitchen equipment and tools, butcher-case meat, DJ gear, a setting on every table. Phase 3 target ≤ 2,800 parts, raised to ≤ 2,900 by the budget question below. Props are plain blocks and cylinders, decor, no shadows, no CSG. |
+| 5 | Standing tables (F12) | **Four in a 2 × 2 (rec)** about the axis, centres x 52 / 84, y 24 / 36 (moved from my first 26 / 40, which left 8 to the void and lost the DJ front at 12); 4 × 4 dark-stone tops, registered with 2 of standing reach; width-12 lane targets on both sides and on the axis. |
+| 6 | Host desk (F5) and wordmark | **Desk** 6 × 2.5 dark-stone block flush on the core at x 76–82 (the plan drew a 10 × 3 oak bar 1 off the core); target at (79, 107.5). **Wordmark (rec)**: a plate with a SurfaceGui TextLabel "달빛 · DALBIT" in brass. The plate's finish was asked again (below). |
+| 7 | Raft cut-outs (F9 and the north rafts, which contained A3 / B3) | **General cut-outs (rec)**: `raft_cutouts()` cuts any raft round every ring column inside it, `RAFT_REVEAL` 2 clear of the face, exported as `RAFT_CUTOUTS`; one wing raft (204, 4, 236, 236) round C1–C3; the north-west raft's x0 8 → 4. |
+| 8 | North banquette (F7), drawn 6.5 off the glass | **Against the glass (rec)**: `BANQUETTE` y 233–237, its four tables at cy 229. |
+| 9 | m9: cabana east face 4.0 to the planters | **Accepted (rec).** |
+| 10 | m10: butcher case reached through exactly 6.0 by A2 | **Keep the 6.0 (rec)** and add a width-6 target at the case's open east end (31, 131). |
+| 11 | m11 + F2: are the water channels barriers? | **Walkable**, the user's choice and **against my recommendation** (barriers with invisible walls). The channels are unregistered; the water is a collidable surface 0.3 below the floor; the stone cubes are registered solid, and the 12-wide lanes are measured to the cube rows (12.6). |
+| 12 | Kitchen (F4); portal planters (F8) | **Kitchen as drafted (rec)**, each counter its own item (aisles 6.0 / 7.2 / 7.0 / 7.0), four staff targets reached only through the kitchen door, plus an oak raft and a black trough hood over the cooking line. **Planters in bays (rec)** of ≤ `PLANTER_BAY` 16 with `PLANTER_GAP` 2 paved gaps and a tree each: **11 bays** from the 5 runs. |
+| 13 | Values the plan and Kit lacked | **All accepted as listed (rec)** (`COUNTER_Z` 3.6, `KITCHEN_COUNTER_H` 4, `DJ_PLINTH` 1, `SPEAKER_H` 12, `STAND_TOP` 4, `STAND_REACH` 2, `CHANNEL_DROP` 0.3, `CHANNEL_CUBE_STEP` 8, `RAFT_REVEAL` 2, `VENT_Z` 3.0, `VENT_T` 0.5, and the `Kit.Detail` sizes). |
+| 14 | Folders, build order, snapshots | **As described (rec)**: fit-out inside the system folders in zone folders (Main/Hall, Lounge, Dining, Kitchen; Portal/Terrace, Lawn, Garden; EastWing/Dining), props in a Props folder in each zone; `Build.zone` builds one zone; a snapshot per zone. |
+| 15 | 3D issues found (dark new tables, no vent rise, Fabric transparency, columns in the north rafts, tiles over the channels, headroom, chairs by the channels, props on routes, bottles behind glass, seats on the walk route) | Information; each was handled by the items above. |
+| 16 | TOOLING's expected check output | Information: updated at record time. |
+
+Later questions, in order:
+
+| Topic | Question | Decision |
+|---|---|---|
+| Channel cubes (after 11) | Cube spacing once the water is walkable | **A cube every 8 (rec)**, F2's spacing, gaps 4.8, cubes solid. |
+| VENT_BRASS | The vent body is `VENT_T` minus the shared 0.3 `BRASS_LINE`, so at 0.5 it read mostly brass | **(a) (rec)**: `Kit.Detail.VENT_BRASS` = `BRASS_LINE_D` (0.1), derived, not copied: 0.4 of matte black over a 0.1 brass line; underside still +3.0. |
+| Wordmark contrast | Brass text on a brass plate has almost no contrast | **Dark BlackStone plate with brass text**, on the desk and the core: the user's choice (b), **against my recommendation** (a), which was no plate, the text straight on the stone. |
+| North rafts (Q1) | The plan's north rafts left a 4-wide gap at x 74–78 with the x 76 table column under it, so two hood rods ended in mid-air | **Keep two rafts, joint moved to x 84–88** (`NORTH_RAFTS` (4, 172, 84, 236), (88, 172, 141, 236)): the user's choice (b), **against my recommendation** (a), one continuous north raft. Every rod lands on raft. |
+| Part budget (Q2) | The wing raft's cut-outs split its slats, diffuser and carriers; projection about 2,845 | **Target raised to ≤ 2,900 (rec)**, full prop tier kept. Built (expected after the final update): 2,826 parts over the shell. |
+| Pathfinding (after the gates) | 6 of 144 targets NoPath (README §19) | **Accepted as G1-class navmesh limits (rec)**, with avatar walk tests as proof: the four hall width-12 targets (DJ front and the three standing-table lanes) fail only at radius 6, because the lanes beside the void are 12.00 built; the north-dining dead-end aisle at x 136 fails at radius ≥ 3 (passes 2.5). The avatar walks both. |
+| Gate Q1 | The channel cubes can be stepped on (an R15 steps up 2.8) | **Stepping stones (rec)**, as built. |
+| Gate Q2 | The wordmarks render black at `LightInfluence` 1 in the unlit hall (captures 04, 05) | **Keep `LightInfluence` 1; phase 5 lights both wordmarks**: the user's choice (b), **against my recommendation** (a), `LightInfluence` 0 now. Illegible until phase 5 (README §19). Evidence that the text renders: `docs/fitout-main-captures/05b-wordmark-core-lightinfluence0-diagnostic.jpg`, the core wordmark with `LightInfluence` 0 set on the client in Play only, shows "달빛 · DALBIT" crisp, Hangul included. |
+| Gate Q3 | A 2.85-wide strip between the west glass (x 3) and the kitchen counters (x 6) let an avatar walk behind the west counter into the kitchen | **Close it (rec)**: `KITCHEN_BACK` (`GLASS_IN`, 134, 6, 168), a stainless upstand `KITCHEN_COUNTER_H` high between the west glass and the counters. The strip behind the lounge sofas dead-ends at it (avatar stopped at y 133.37). Checks 873 / 0, 102 / 102, 42 / 42. |
+| Climbing | Avatars climbed the counters, the island, the butcher case, the standing tables and the DJ console; I proposed invisible collidable fillers to make each face flush | **No anti-climb measures**: the user's override of my proposal (below). |
+
+### Players may climb (binding for all later phases)
+
+The user, through the director, overriding the invisible anti-climb colliders I
+proposed: **"Please don't over engineer anti jump. Let players stand on
+tables."** and then **"This is a game, keep it fun. Preventing standing on
+tables is restrictive."**
+
+- Players may climb and stand on furniture, counters and tables. Build no
+  anti-climb or anti-jump measures.
+- Barriers go only where the plan needs them: the envelope, the edges, and
+  access to rooms and back-of-house (such as the kitchen's west strip,
+  `KITCHEN_BACK`).
+- Any other restriction is asked of the director first.
+- The fillers were removed before anything reached the place, the climb pushes
+  were dropped from the gates, and the door-panel decor change was reverted
+  (counter code as before). README §17 carries this as a binding note.
+
+### Regression
+
+- **VENT trace and slice re-baseline**, reviewed and passed by the director,
+  who diffed the candidate against the repo's file. Net against the old
+  `vertical-slice.txt`, only the four vent lines of the slice terrace grill
+  change: VentBrass 23.0–23.1, Vent 23.1–23.5, both posts 22.6–23.0. Posts and
+  the brass's position depend on `VENT_Z`; the vent body on `VENT_Z`, `VENT_T`
+  and `VENT_BRASS`; the brass's height on `VENT_BRASS`. New slice 489 /
+  546628619.
+
+### Made while building (phase 3, reported to the user and the director)
+- **Lounger form** (within F10, accepted by the director). The first build
+  had a 2.4-high oak back rail over a low cushion, which read as a bare
+  L-bracket in capture 12. Each lounger is now an oak base set back on every
+  side, an oak frame with its top at `LOUNGER_Z`, a full-length cream cushion
+  that is the Seat (top +1.5, facing away from the back), and an upholstered
+  back block `LOUNGER_BACK_D` 2 long up to `LOUNGER_BACK_H` 2.4. My first
+  report said the cushion ran along x; it ran along y, and the fix is a change
+  of form, not a restored cushion.
+- **`LOUNGER_Z` is the oak frame's top** (1.0), with the 0.5 cushion and its
+  Seat on it. A subagent read 1.0 as the cushion top, which left the base 0.1
+  high (accepted by the director).
+- **`LawnBed`**: the shell's lawn chunk in the Portal system was named "Lawn",
+  like the new Portal/Lawn zone folder, and the zone build nested the cabanas
+  inside it. The shell chunk is renamed `LawnBed` (names are not in the
+  snapshot), and **`Kit.folder` asserts** that an existing child of that name
+  is a Folder.
+- **`KITCHEN_RAFT` x0 8 → 4** (my call, accepted by the director): the trough
+  hood centred at x 8 over the west counter sat on the raft's west edge. It
+  mirrors the north-west raft's approved 8 → 4. Drawing only.
+- **`KITCHEN_BACK` starts at x 3.3**, not 3: the shell's west glass is centred
+  on `GLASS_IN` and its sill and mullions reach 3.3, so the upstand stands
+  inside them (`GLASS_IN` + `MULLION_D` / 2), like the banquette, whose glass
+  side is at 236.7.
+- **Planter bays rounded to whole studs** (my call, accepted by the director):
+  each run splits into n near-equal bays `PLANTER_GAP` apart, n the fewest
+  bays of ≤ `PLANTER_BAY`; 11 bays, each registered solid.
+- **`Build.zone(root, system, name)`**: two zones are named Dining (Main and
+  EastWing), so a zone is addressed by its system too.
+- **Banquette Seats inside the table models**: the banquette's three bench
+  Seats per table are built into that table's model, so its seating response
+  sees them; `Furniture.grillTable`'s `sides` takes a seat-builder function
+  for this. The cushion runs between them.
+- **`raftLights` leaves the cut-outs out** of its carriers, so no carrier
+  passes through a column; with no cut-outs its output is unchanged.
+- **The shell's kitchen door leaf** (parked open flat at x 34.8–35.2, y
+  160–168) runs into the pass's footprint, so the pass stops at x 34.8, and
+  north of the island the east aisle is 6.8 to the leaf (accepted by the
+  director; built 6.80).
+- **Slab recess, not a through-cut** (the director's condition on the walkable
+  channels). The water at +19.7 lies inside the main slab (16.2–19.8), so the
+  three `MainSlab` pieces the channels cross became eight full-depth pieces
+  plus two `Slab_ChannelRecess` bodies under the channels (16.2–18.7): 2.5 of
+  slab stays under the water, and nothing below the slab changed (the lower
+  ceiling under the west channel is intact at 16.00, capture 15). The 24
+  `StoneFloorInterior` tiles the channels cross became 28 trimmed pieces, with
+  their tones unchanged (one draw per cell).
+- **SeatResponse on all three slice tables** in `Build.building` (a script,
+  outside the snapshot); `Build.slice` is untouched.
+- **Hall choices**: `KICK_H` 0.4 set back `KICK_D` 0.3; wordmark plate 4.4 ×
+  0.8 × 0.1, text 0.44 high at 50 pixels per stud (TextSize 22, a whole
+  number), centred 2.2 above the floor on the desk front and 6.5 on the core;
+  `BASIN_D` 1 and `WATER_T` 0.2 (water 19.5–19.7); cubes alternate low first;
+  standing-table base 2.4 × 0.3; sofa cushion 0.5, back 0.8, arms 0.8 × 1.8,
+  four Seats per sofa; lamp a brass base and an opaque Upholstery shade, no
+  light (Neon stays recessed); lounge tree seed 1366, 15 segments, plinth
+  1.2, segments starting below head height collide and the rest are decor.
+- **Kitchen choices**: the cooking line griddle–range–griddle (`LINE_UNIT` 4)
+  at y 145–157 on Grate plates; `FRONT_SET` = `DOOR_T` + `HANDLE_D`; panel
+  seams and cut-outs by `Kit.subtract` (5 CSG); the sink basin a darker
+  stainless (`Kit.tone`, `SINK_TONE`); the trough hood's underside
+  `TROUGH_CLEAR` 10 above the work top (z 33.6) on hangers to the raft; two
+  wall shelves on the east wall south of its door, undersides 6.5 and 8.5
+  above the floor.
+- **Props choices**: a 15-part setting on each of the 40 grill tables (6
+  plates, 6 chopstick pairs, 3 banchan), each ≥ 0.20 from the table edge and
+  the grill rim and under the terrace vent; bottles only on the kitchen wall
+  shelves, never in or behind a Glass case; the butcher case holds trays of
+  beef and pork; 778 prop parts.
+- **Portal**: `PLANTER_H` 3 lifted from the section literal; planter trees 15
+  parts each, seed `PLANTER_TREE_SEED` + bay index. Built: terrace chairs ↔
+  portal glass 11.9 (plan 11.7), grills ↔ lawn 6.2, cabana ↔ planters 4.0
+  (3.9 counting decor), loungers 3.8 apart, loungers ↔ benches 8.0, benches ↔
+  planters 6.9.
+- **Pathfinding NoPath cases accepted as G1-class navmesh limits** (the user's
+  answer above), with the evidence: the hall lanes beside the void measure
+  12.00 built (cube face 35.40 ↔ balustrade shoe 47.40, both sides; the plan's
+  12.6 runs to the void edge and the phase 2 shoe stands 0.6 outside it), and
+  all four hall targets pass at radius 5 down to 1; the x 136 aisle is a 6.4
+  pocket between chair backs (187.8 / 194.2), closed at x 144 by the portal
+  glass, passing at radius 2.5, while the same aisle at x 116, open at both
+  ends, passes at 3. The avatar reached the DJ front, all three lanes and the
+  pocket (135.19, 191.00). A cube-gap control (west lane → lounge lane at
+  radius 3) did not fail: the path crossed a 4.8 gap at y 62 that the navmesh
+  rounds open. No route depends on it; recorded, not changed.
+- **Capture 05b** is the evidence that the wordmark text renders (see Gate Q2).
+- **Capture 09**: the "doubled" plate stacks are two 5-plate stacks at y 135
+  and 137 on the lower wall shelf, seen one behind the other from the camera;
+  0 duplicate or overlapping parts. No change.
+- **Capture 02**: the dark base strip that stops partway is the north void
+  balustrade's Metal shoe (x 60–88.6), which stops at x 60 by design, at the
+  open top of the west flight (README §5); the lighter edge beyond is the
+  stair's concrete top. Phase 2 shell, no change.
+- **In-place build into a sibling folder** (the director's sequence): the
+  modules pushed, the fit-out built into `Workspace.Dalbit.Building_Kit` with
+  a snapshot per step, the old Building moved to
+  `ServerStorage.Building_PreFitout` before any gate, then renamed. The
+  backup is deleted only after the director's review and the user's yes.
+- **Literals left in Build** (README §17 rule): the kinds kit lock and phase 2
+  allowed (right-angle yaws, the seat counts 6 / 3, ±1 sides and signs, the
+  0 / `PLATE` edges, halving), plus `TURN = 2 * math.pi` (a full turn, which
+  spreads a tree's stems) and `UDim2.fromScale(1, 1)` (the wordmark label
+  filling its SurfaceGui), both accepted by the director as definitional.

@@ -54,6 +54,11 @@ SHAFT = (62, 64, 74, 90)
 FLIGHT_W = (VOID[0], VOID[0] + 12), (VOID[2] - 12, VOID[2])
 LANDING_Y = 62
 CHANNELS = [(32, 6, 36, VOID[3]), (100, 6, 104, VOID[3])]
+CHANNEL_CUBE_STEP = 8                       # black stone cubes in each water channel, every 8
+CHANNEL_CUBE_Y = tuple(range(10, 90 + 1, CHANNEL_CUBE_STEP))   # cube centre y, 10 to 90
+CHANNEL_CUBE = 3.2                          # cube length along the channel
+CHANNEL_CUBE_INSET = 0.6                    # cube side to channel side
+CHANNEL_DROP = 0.3                          # water surface below the main floor
 PORTAL_DOOR = (90, 104)                     # sliding opening, interior -> portal glass (y range, 14 wide)
 WING_DOOR = (104, 118)                      # sliding opening, portal -> east wing glass (y range, 14 wide)
 TERRACE_X = 162                             # terrace grill row, 12 clear of the portal glass
@@ -86,6 +91,8 @@ CORE_WALL = 2                               # core outer wall thickness
 LOBBY_WALL = 1                              # lift lobby side and back walls (lift and fire-stair doors in them)
 LOBBY = (AXIS_X - 10, CORE[1] + CORE_WALL, AXIS_X + 10, 150)   # lift lobby, on both floors
 CORE_DOOR = (AXIS_X - 6, AXIS_X + 6)        # 12-wide double door, core south face, both floors (x range)
+WORDMARK = (AXIS_X - 18, CORE[1] - 0.8, AXIS_X - 8, CORE[1] - 0.8)   # brass wordmark on the core's south face,
+                                            # west of the door (x0, y, x1, y): drawn 0.8 in front of the face
 LIFT_SIZE = 10                              # lift shaft extent along the lobby
 LIFT_PITCH = 10.5                           # lift shaft spacing along the lobby
 LIFTS_PER_BANK = 3
@@ -104,6 +111,15 @@ LOBBY_SPAWN_YAW = 180                       # plan yaw of the spawn: facing sout
 # kitchen (main floor): open on three sides; an east wall with the door to the service lift
 KITCHEN = (6, 134, 36, 168)
 KITCHEN_DOOR = (152, 160)                   # in the kitchen's east wall, facing the service lift door (y range)
+KITCHEN_COUNTER = 4                         # depth of the west counter, the pass and the butcher display
+KITCHEN_WEST = (KITCHEN[0], KITCHEN[1], KITCHEN[0] + KITCHEN_COUNTER, KITCHEN[3])       # west counter
+KITCHEN_ISLAND = (16, 145, 28, 157)
+KITCHEN_PASS = (KITCHEN[0], KITCHEN[3] - KITCHEN_COUNTER, KITCHEN[2], KITCHEN[3])       # pass / north counter
+BUTCHER = (KITCHEN[0] + 6, KITCHEN[1], KITCHEN[2] - 2, KITCHEN[1] + KITCHEN_COUNTER)   # butcher display, south front
+KITCHEN_SOUTH = ((KITCHEN[0], KITCHEN[1], BUTCHER[0], BUTCHER[3]),     # south counter wall either side of
+                 (BUTCHER[2], KITCHEN[1], KITCHEN[2], BUTCHER[3]))     # the butcher display
+KITCHEN_BACK = (GLASS_IN, KITCHEN[1], KITCHEN[0], KITCHEN[3])  # stainless upstand between the west glass and the
+                                            # kitchen, KITCHEN_COUNTER_H high: closes the strip behind the counters
 
 # lower floor walls and rooms
 LOWER_WALL = (3, 5)                         # solid perimeter wall inside the facade (inset from the plate edge)
@@ -124,6 +140,7 @@ VIP_GAP = (186, 192)                        # the one opening in the VIP rail: t
 VIP_RAIL_T = 1.2                            # VIP rail strip; the rail runs outside the ledge on N, W and E
 LOWER_TILE = 16                             # lower-floor HWA slate tiles (dim: the joints barely read)
 BENCH_X = (156, 184)                        # garden-lounge benches at both portal ends (x range)
+BENCH_ROWS = ((26, 30), (210, 214))         # garden-lounge benches (y ranges), south and north
 LOUNGE_GROUPS = ((108, 60), (130, 60), (108, 82), (130, 82), (118, 156))   # lower bar-lounge tables
 
 Z_DECK_BOT = -12
@@ -162,11 +179,16 @@ SEAT_Z = 1.2                                # chair seat top above its floor: a 
 PEDESTAL_W = 1.6
 HOOD_Z = (8.2, 12.2)                        # hood body above its floor; brass ring at the bottom edge
 HOOD_RING_T = 0.4
+COUNTER_Z = 3.6                             # host desk height; standing-table tops, kitchen work tops and the pass
+KITCHEN_COUNTER_H = 4                       # kitchen counter wall and butcher-case top height
+DJ_PLINTH = 1                               # DJ booth plinth height
+SPEAKER_H = 12                              # tall speaker slab height
 RAFT_T = 1
+RAFT_REVEAL = 2                             # raft cut-out edge to the face of a column it wraps
 VENT_W = 0.9                                # terrace vent, along the table axis
 VENT_INSET = 0.6                            # vent end to table end
-VENT_Z = 4.3                                # vent underside above the floor
-VENT_T = 0.8
+VENT_Z = 3.0                                # vent underside above the floor
+VENT_T = 0.5
 FIN_STEP = 6                                # facade fin pitch on the main-floor plan
 FIN_DEPTH = 3.2
 FIN_ANGLE = -25                             # plan yaw of every fin off its facade's outward normal
@@ -181,10 +203,62 @@ PANEL_OFFSET = 1.2                          # parked sliding panels sit this far
 SLICE_SPAWN = (124, 97)                     # vertical slice's temporary spawn, main floor
 SLICE_SPAWN_YAW = 180                       # plan yaw of the spawn: facing south
 SOUTH_RAFT = (108, 34, 143, 94)
-RAFTS = (SOUTH_RAFT, (101, 142, 141, 168), (8, 172, 74, 236), (78, 172, 141, 236),
-         (204, 32, 236, 102), (204, 138, 236, 208))
+CORE_RAFT = (101, 142, 141, 168)            # core-side dining, between the core and the portal
+NORTH_RAFTS = ((4, 172, 84, 236), (88, 172, 141, 236))   # north dining, west and east, joined between
+                                            # the table columns at x 76 and 96; cut out around A3 and B3
+WING_RAFT = (204, 4, 236, 236)              # one raft the length of the east wing, cut out around C1-C3
+KITCHEN_RAFT = (4, 136, 34, 166)            # over the kitchen; its west edge clears the trough hood over the west counter
+RAFTS = (SOUTH_RAFT, CORE_RAFT, *NORTH_RAFTS, WING_RAFT, KITCHEN_RAFT)
 SOUTH_TABLE_X = (118, 136)
 SOUTH_TABLE_Y = (44, 62, 80)
+CORE_SIDE_TABLE_X = (113, 131)
+CORE_SIDE_TABLE_Y = 155
+NORTH_TABLE_X = (16, 36, 56, 76, 96, 116, 136)
+NORTH_TABLE_Y = (182, 200)
+BANQUETTE_TABLE_X = (40, 60, 80, 100)
+BANQUETTE_DEPTH = 4
+BANQUETTE = (34, PLATE - GLASS_IN - BANQUETTE_DEPTH, 106, PLATE - GLASS_IN)   # north banquette, against the glass
+BANQUETTE_GAP = 1                           # banquette table top to the bench
+BANQUETTE_TABLE_Y = BANQUETTE[1] - BANQUETTE_GAP - TABLE_DEPTH / 2
+WING_TABLE_X = 220
+WING_TABLE_Y = (40, 58, 76, 94, 146, 164, 182, 200)
+HOST_DESK_W = 6
+HOST_DESK_D = 2.5
+HOST_DESK = (AXIS_X + 8, CORE[1] - HOST_DESK_D, AXIS_X + 8 + HOST_DESK_W, CORE[1])   # stone, against the core,
+                                                                                       # east of the core door
+DJ_CONSOLE = (AXIS_X - 10, 10, AXIS_X + 10, 15)                   # main floor, on the axis, back to the façade
+DJ_BRASS_Y = DJ_CONSOLE[3] + 0.5            # brass line along the console front
+DJ_SPEAKERS = ((AXIS_X - 15, 6, AXIS_X - 12, 12), (AXIS_X + 12, 6, AXIS_X + 15, 12))
+DJ_SPOT = (AXIS_X, 7)                       # where the DJ stands, behind the console
+DJ_BASE = (DJ_CONSOLE[0], DJ_SPEAKERS[0][1], DJ_CONSOLE[2], DJ_CONSOLE[3])   # DJ_PLINTH-high plinth under the
+                                            # console and the DJ's spot, between the speakers (not drawn)
+DJ_FRONT = (AXIS_X, 22)                     # the hall in front of the booth (primary-route target)
+STAND_X = (AXIS_X - 16, AXIS_X + 16)        # hall standing tables, 2 x 2 about the axis (centre x)
+STAND_Y = (24, 36)                          # (centre y): 12 clear of the stair void, footprints on the 4-grid
+STAND_TOP = 4                               # dark-stone top, square
+STAND_REACH = 2                             # standing guests' reach beyond the top, each side
+LOUNGE_Y = (52, 80)                         # main-floor lounge groups south-west of the hall (centre y)
+LOUNGE_SOFA_X = ((6, 9), (17, 20))          # the two facing sofas of a group (x ranges)
+LOUNGE_SOFA_HALF = 8                        # sofa half-length (north-south)
+LOUNGE_TABLE_X = (10.5, 15.5)               # low table between the sofas (x range)
+LOUNGE_TABLE_HALF = 5
+LOUNGE_SOFA_H = 2.4                         # low sofa: back top above the floor
+LOUNGE_TABLE_H = 1.4                        # low lounge table: top above the floor
+LOUNGE_PLINTH = 6                           # raw-stone tree plinth between the two lounge groups (side)
+LOUNGE_TREE = ((LOUNGE_SOFA_X[0][0] + LOUNGE_SOFA_X[1][1]) / 2, (LOUNGE_Y[0] + LOUNGE_Y[1]) / 2)   # plinth centre
+PLANTER_X = (191, 198)                      # portal planters on the lawn's east side (x range)
+PLANTER_Y = ((14, 40), (46, PORTAL_DOOR[0] - 6), (WING_DOOR[1] + 2, 136), (142, 194), (200, 226))
+PLANTER_BAY = 16                            # target length of one planter bay (along y)
+PLANTER_GAP = 2                             # gap between neighbouring bays of one run
+PLANTER_H = 3                               # planter trough height (rim above the floor)
+PLANTER_BAYS = [(PLANTER_X[0], e[k], PLANTER_X[1], e[k + 1] - PLANTER_GAP)
+                for (a, b) in PLANTER_Y
+                for n in [math.ceil((b - a + PLANTER_GAP) / (PLANTER_BAY + PLANTER_GAP))]
+                for e in [[a + round(k * (b - a + PLANTER_GAP) / n) for k in range(n + 1)]]
+                for k in range(n)]          # each run split into n near-equal bays on whole studs, PLANTER_GAP apart
+LOUNGER_X = (150, 157, 164, 171, 178)       # garden-lounge loungers at both portal ends (centre x)
+LOUNGER_ROWS = ((222, 230), (10, 18))       # north and south lounger rows (y ranges)
+LOUNGER_HALF = 1.6                          # lounger half-width
 TERRACE_Y = (64, 84, 124, 144, 164, 184)
 CABANA_Y = (66, 120, 174)
 CABANA = 12                                 # cabana footprint side and height
@@ -288,6 +362,16 @@ def reg(level, name, x0, y0, x1, y1, kind="item"):
     OBST.append((level, name, kind, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)))
 
 
+def channel_cubes(ch):
+    """The stone cube rects (x0, y0, x1, y1) of one water channel."""
+    a, _, c, _ = ch
+    return [(a + CHANNEL_CUBE_INSET, yy - CHANNEL_CUBE / 2, c - CHANNEL_CUBE_INSET, yy + CHANNEL_CUBE / 2)
+            for yy in CHANNEL_CUBE_Y]
+
+
+CHANNEL_CUBES = [cube for ch in CHANNELS for cube in channel_cubes(ch)]   # both channels' cubes, exported for the build
+
+
 def table_bbox(cx, cy, rot=False, sides=(True, True), seats=6):
     per = seats // 2
     length, depth = SEAT_PITCH * per, (TABLE_DEPTH if per == 3 else TABLE_DEPTH_SMALL)
@@ -378,10 +462,23 @@ def grill_table(v, cx, cy, rot=False, sides=(True, True), hood="ring", seats=6):
     return out
 
 
+def raft_cutouts(x0, y0, x1, y1):
+    """Square cut-outs (x0, y0, x1, y1) in a raft around every ring column whose circle lies inside it,
+    RAFT_REVEAL clear of the column face."""
+    h = COL_R + RAFT_REVEAL
+    return tuple((px - h, py - h, px + h, py + h) for (px, py) in COLS
+                 if x0 <= px - COL_R and px + COL_R <= x1 and y0 <= py - COL_R and py + COL_R <= y1)
+
+
+RAFT_CUTOUTS = tuple(c for r in RAFTS for c in raft_cutouts(*r))   # exported for the build
+
+
 def raft(v, x0, y0, x1, y1, label=True):
     lw = max(0.8, v.sc * 0.3)
     out = [v.rect(x0, y0, x1, y1, fill=OAK, fill_opacity="0.07", stroke=OAK, stroke_width=lw,
                   stroke_dasharray=f"{v.sc * 2.2:.1f} {v.sc * 1.2:.1f}")]
+    for c in raft_cutouts(x0, y0, x1, y1):
+        out.append(v.rect(*c, fill=STONE, stroke=BRASS, stroke_width=lw))
     if label:
         out.append(v.text(x0 + 1.5, y1 - 2.2, f"OAK RAFT +{Z_RAFT}", size=max(7, v.sc * 1.8),
                           anchor="start", fill=WALNUT, weight=600, spacing=0.8))
@@ -482,7 +579,7 @@ def core(v, spawn=True, svc_door="west"):
         out.append(v.line(xx, fs[1], xx, fs[3], stroke=FAINT, stroke_width=lw))
     # door to the hall, with the brass wordmark west of it (the host desk is east)
     out.append(v.rect(CORE_DOOR[0], y0 - 0.2, CORE_DOOR[1], y0 + t + 0.2, fill=DARK_STONE if spawn else STONE_LO))
-    out.append(v.line(cx - 18, y0 - 0.8, cx - 8, y0 - 0.8, stroke=BRASS, stroke_width=max(1.2, v.sc * 0.4)))
+    out.append(v.line(*WORDMARK, stroke=BRASS, stroke_width=max(1.2, v.sc * 0.4)))
     fs_txt = max(7, v.sc * 1.9)
     if spawn:
         out.append(v.text(cx, 138, "SPAWN", size=fs_txt * 1.15, fill="#efe6d4", weight=700, halo=False))
@@ -575,76 +672,122 @@ def main_plan(v):
     for yy in range(PAVING, PLATE, PAVING):
         out.append(v.line(INT_X, yy, PORTAL_X1, yy, stroke="#cbc2b3", stroke_width=0.7))
 
-    # rafts (drawn early so furniture sits on top)
+    # rafts (drawn early so furniture sits on top; the kitchen's after the kitchen floor, which would hide it)
     for r in RAFTS:
-        out += raft(v, *r)
+        if r != KITCHEN_RAFT:
+            out += raft(v, *r)
 
     # water channels with stone cubes
-    for (a, b, c, d) in CHANNELS:
-        out.append(v.rect(a, b, c, d, fill=WATER, stroke=WATER_EDGE, stroke_width=1))
-        for yy in (16, 30, 44):
-            out.append(v.rect(a + 0.6, yy, c - 0.6, yy + 3.2, fill=BLACK))
+    for ch in CHANNELS:
+        out.append(v.rect(*ch, fill=WATER, stroke=WATER_EDGE, stroke_width=1))
+        for cube in channel_cubes(ch):
+            out.append(v.rect(*cube, fill=BLACK))
 
     out += stair_plan(v, "main")
     out += core(v, spawn=True)
 
     reg_core("main")
     reg("main", "stair void", *VOID, kind="solid")
-    for ch in CHANNELS:
-        reg("main", "water channel", *ch, kind="solid")
+    for ch in CHANNELS:                   # the water is walkable; only the stone cubes block
+        for cube in channel_cubes(ch):
+            reg("main", "channel cube", *cube, kind="solid")
     target("main", "stair top", [((FLIGHT_W[0][0] + FLIGHT_W[0][1]) / 2, VOID[3] + CLEAR_PRIMARY / 2 + 2)], CLEAR_PRIMARY)
 
     # host desk against the core, east of the lift-lobby door
-    hx0 = AXIS_X + 8
-    out.append(v.rect(hx0, CORE[1] - 4, hx0 + 10, CORE[1] - 1, fill=OAK, stroke=INK, stroke_width=1))
-    out.append(v.line(hx0, CORE[1] - 4.6, hx0 + 10, CORE[1] - 4.6, stroke=BRASS, stroke_width=1.6))
-    reg("main", "host desk", hx0, CORE[1] - 4, hx0 + 10, CORE[1] - 1)
-    target("main", "host desk", [(hx0 + 5, CORE[1] - 4 - CLEAR_PRIMARY / 2 - 1)], CLEAR_PRIMARY)
+    hx0, hy0, hx1, hy1 = HOST_DESK
+    out.append(v.rect(hx0, hy0, hx1, hy1, fill=DARK_STONE, stroke=INK, stroke_width=1))
+    out.append(v.line(hx0, hy0, hx1, hy0, stroke=BRASS, stroke_width=1.6))          # brass front edge
+    reg("main", "host desk", *HOST_DESK)
+    target("main", "host desk", [((hx0 + hx1) / 2, hy0 - CLEAR_PRIMARY / 2)], CLEAR_PRIMARY)
 
     # DJ booth on the axis, back against the south façade, facing the hall
-    out.append(v.rect(AXIS_X - 10, 10, AXIS_X + 10, 15, fill=POCHE, stroke=INK, stroke_width=1))
-    out.append(v.line(AXIS_X - 10, 15.5, AXIS_X + 10, 15.5, stroke=BRASS, stroke_width=1.6))
-    out.append(v.circle(AXIS_X, 7, 1.3, fill=INK))
-    for x0 in (AXIS_X - 15, AXIS_X + 12):
-        out.append(v.rect(x0, 6, x0 + 3, 12, fill=BLACK))
-    reg("main", "DJ booth", AXIS_X - 15, 6, AXIS_X + 15, 15.5)
-    target("main", "DJ (front)", [(AXIS_X, 22)], CLEAR_PRIMARY)
+    out.append(v.rect(*DJ_CONSOLE, fill=POCHE, stroke=INK, stroke_width=1))
+    out.append(v.line(DJ_CONSOLE[0], DJ_BRASS_Y, DJ_CONSOLE[2], DJ_BRASS_Y, stroke=BRASS, stroke_width=1.6))
+    out.append(v.circle(*DJ_SPOT, 1.3, fill=INK))
+    for r in DJ_SPEAKERS:
+        out.append(v.rect(*r, fill=BLACK))
+    reg("main", "DJ booth", DJ_SPEAKERS[0][0], DJ_SPEAKERS[0][1], DJ_SPEAKERS[1][2], DJ_BRASS_Y)
+    target("main", "DJ (front)", [DJ_FRONT], CLEAR_PRIMARY)
+
+    # standing tables between the water channels, 2 x 2 about the axis; 12-wide lanes along both channels
+    # and on the axis between the pairs
+    top, reach = STAND_TOP / 2, STAND_TOP / 2 + STAND_REACH
+    for sx in STAND_X:
+        for sy in STAND_Y:
+            out.append(v.rect(sx - reach, sy - reach, sx + reach, sy + reach, fill="none", stroke=FAINT,
+                              stroke_width=0.8, stroke_dasharray="3 2"))
+            out.append(v.rect(sx - top, sy - top, sx + top, sy + top, fill=DARK_STONE, stroke=INK, stroke_width=1))
+            reg("main", "standing table", sx - reach, sy - reach, sx + reach, sy + reach)
+            face = sx - reach - CLEAR_AISLE / 2 if sx < AXIS_X else sx + reach + CLEAR_AISLE / 2
+            target("main", "standing table", [(face, sy)])
+    lane_y = (STAND_Y[0] + STAND_Y[1]) / 2
+    (w0, e0), r0 = STAND_X, STAND_TOP / 2 + STAND_REACH
+    target("main", "standing tables: west lane", [((CHANNELS[0][2] + w0 - r0) / 2, lane_y)], CLEAR_PRIMARY)
+    target("main", "standing tables: east lane", [((e0 + r0 + CHANNELS[1][0]) / 2, lane_y)], CLEAR_PRIMARY)
+    target("main", "standing tables: axis", [(AXIS_X, lane_y)], CLEAR_PRIMARY)
 
     # lounge (south-west of hall): sofas face each other across a table, long axis north-south,
     # leaving a 12-wide lane along the water channel
-    for ty in (52, 80):
-        out.append(v.rect(6, ty - 8, 9, ty + 8, fill="#efe7d8", stroke=INK, stroke_width=1))
-        out.append(v.rect(17, ty - 8, 20, ty + 8, fill="#efe7d8", stroke=INK, stroke_width=1))
-        out.append(v.rect(10.5, ty - 5, 15.5, ty + 5, fill=OAK, stroke=INK, stroke_width=1))
-        reg("main", "lounge group", 6, ty - 8, 20, ty + 8)
+    (sw0, sw1), (se0, se1) = LOUNGE_SOFA_X
+    for ty in LOUNGE_Y:
+        out.append(v.rect(sw0, ty - LOUNGE_SOFA_HALF, sw1, ty + LOUNGE_SOFA_HALF, fill="#efe7d8", stroke=INK,
+                          stroke_width=1))
+        out.append(v.rect(se0, ty - LOUNGE_SOFA_HALF, se1, ty + LOUNGE_SOFA_HALF, fill="#efe7d8", stroke=INK,
+                          stroke_width=1))
+        out.append(v.rect(LOUNGE_TABLE_X[0], ty - LOUNGE_TABLE_HALF, LOUNGE_TABLE_X[1], ty + LOUNGE_TABLE_HALF,
+                          fill=OAK, stroke=INK, stroke_width=1))
+        reg("main", "lounge group", sw0, ty - LOUNGE_SOFA_HALF, se1, ty + LOUNGE_SOFA_HALF)
         target("main", "lounge group", [(23.5, ty)])
+    # raw-stone tree plinth between the two groups
+    (tx, ty), h = LOUNGE_TREE, LOUNGE_PLINTH / 2
+    out.append(v.rect(tx - h, ty - h, tx + h, ty + h, fill="url(#conc_lt)", stroke=INK, stroke_width=1))
+    out.append(v.circle(tx, ty, h * 0.75, fill="#86a465", stroke="#4f6b3b", stroke_width=0.8))
+    out.append(v.circle(tx, ty, 0.5, fill="#5a4a3a"))
+    reg("main", "lounge tree plinth", tx - h, ty - h, tx + h, ty + h)
 
     # kitchen (west of core)
     kx0, ky0, kx1, ky1 = KITCHEN
     out.append(v.rect(kx0, ky0, kx1, ky1, fill="#e2e2df", stroke=INK, stroke_width=1.2))
-    out.append(v.rect(kx0, ky0, kx0 + 4, ky1, fill="#b9bcbd", stroke=INK, stroke_width=0.8))
-    out.append(v.rect(14, 145, 30, 157, fill="#c9cccd", stroke=INK, stroke_width=1))
-    out.append(v.rect(kx0, ky1 - 4, kx1, ky1, fill="#b9bcbd", stroke=INK, stroke_width=0.8))
-    out.append(v.rect(kx0 + 6, ky0, kx1 - 2, ky0 + 4, fill="#f2d9c4", stroke=EMBER, stroke_width=1))
+    out.append(v.rect(*KITCHEN_BACK, fill="#9ea2a3", stroke=INK, stroke_width=0.8))
+    out.append(v.rect(*KITCHEN_WEST, fill="#b9bcbd", stroke=INK, stroke_width=0.8))
+    out.append(v.rect(*KITCHEN_ISLAND, fill="#c9cccd", stroke=INK, stroke_width=1))
+    out.append(v.rect(*KITCHEN_PASS, fill="#b9bcbd", stroke=INK, stroke_width=0.8))
+    out.append(v.rect(*BUTCHER, fill="#f2d9c4", stroke=EMBER, stroke_width=1))
+    for r in KITCHEN_SOUTH:
+        out.append(v.rect(*r, fill="#b9bcbd", stroke=INK, stroke_width=0.8))
     out.append(v.rect(kx1 - ROOM_WALL, ky0, kx1, ky1, fill=POCHE))                 # east wall
     out.append(v.rect(kx1 - 0.8, KITCHEN_DOOR[0], kx1 + 0.8, KITCHEN_DOOR[1], fill=STONE))   # door to the service lift
-    reg("main", "kitchen", kx0, ky0, kx1, ky1)
+    for name, r in (("kitchen west counter", KITCHEN_WEST), ("kitchen island", KITCHEN_ISLAND),
+                    ("kitchen pass", KITCHEN_PASS), ("butcher display", BUTCHER),
+                    ("kitchen back upstand", KITCHEN_BACK)) + \
+            tuple(("kitchen south counter", r) for r in KITCHEN_SOUTH):
+        reg("main", name, *r)
+    wall_with_openings("main", kx1 - ROOM_WALL, ky0, kx1, ky1, [KITCHEN_DOOR], horizontal=False)
+    out += raft(v, *KITCHEN_RAFT, label=False)
     target("main", "butcher counter", [((kx0 + kx1) / 2, ky0 - 3)])
+    target("main", "butcher counter (east end)", [(BUTCHER[2] - CLEAR_AISLE / 2, BUTCHER[1] - CLEAR_AISLE / 2)])
     target("main", "kitchen pass", [((kx0 + kx1) / 2, ky1 + 3)])
+    # staff aisles inside the kitchen, reached from the service lift through the kitchen door
+    ix0, iy0, ix1, iy1 = KITCHEN_ISLAND
+    kmid, imid = (kx0 + kx1) / 2, (iy0 + iy1) / 2
+    target("main", "kitchen west aisle", [((KITCHEN_WEST[2] + ix0) / 2, imid)])
+    target("main", "kitchen east aisle", [((ix1 + kx1 - ROOM_WALL) / 2, imid)])
+    target("main", "kitchen behind the butcher display", [(kmid, (BUTCHER[3] + iy0) / 2)])
+    target("main", "kitchen behind the pass", [(kmid, (iy1 + KITCHEN_PASS[1]) / 2)])
 
     # dining: south (hall), core side, north, banquette row along the north glass
     for cx in SOUTH_TABLE_X:
         for cy in SOUTH_TABLE_Y:
             out += table(v, "main", "south dining table", cx, cy)
-    for cx in (113, 131):
-        out += table(v, "main", "core-side table", cx, 155)
-    for cx in (16, 36, 56, 76, 96, 116, 136):
-        for cy in (182, 200):
+    for cx in CORE_SIDE_TABLE_X:
+        out += table(v, "main", "core-side table", cx, CORE_SIDE_TABLE_Y)
+    for cx in NORTH_TABLE_X:
+        for cy in NORTH_TABLE_Y:
             out += table(v, "main", "north dining table", cx, cy)
-    for cx in (40, 60, 80, 100):
-        out += table(v, "main", "banquette table", cx, 222.5, sides=(False, True))
-    out.append(v.rect(34, 226.5, 106, 230.5, fill=OAK, stroke=INK, stroke_width=1))
-    reg("main", "north banquette", 34, 226.5, 106, 230.5)
+    for cx in BANQUETTE_TABLE_X:
+        out += table(v, "main", "banquette table", cx, BANQUETTE_TABLE_Y, sides=(False, True))
+    out.append(v.rect(*BANQUETTE, fill=OAK, stroke=INK, stroke_width=1))
+    reg("main", "north banquette", *BANQUETTE)
 
     # portal: terrace grills (12 off the glass), lawn, cabanas, planters, loungers; the row and the
     # planters break on the line of the two sliding openings
@@ -660,20 +803,19 @@ def main_plan(v):
         target("main", "cabana", [(CABANA_X, cy - 9), (CABANA_X, cy + 9)])
     for cy in TERRACE_Y:
         out += table(v, "main", "terrace grill", TERRACE_X, cy, rot=True, hood="vent")
-    for (a, b) in ((14, 40), (46, PORTAL_DOOR[0] - 6), (WING_DOOR[1] + 2, 136), (142, 194), (200, 226)):
-        out.append(v.rect(191, a, 198, b, fill=PLANT, stroke="#4f6b3b", stroke_width=1))
-        for yy in range(a + 4, b - 2, 9):
-            out.append(v.circle(194.5, yy, 2.8, fill="#86a465", stroke="#4f6b3b", stroke_width=0.8))
-        reg("main", "planter", 191, a, 198, b, kind="solid")
-    for cx in (150, 157, 164, 171, 178):
-        out.append(v.rect(cx - 1.6, 222, cx + 1.6, 230, fill=OAK_LT, stroke=INK, stroke_width=0.8))
-        out.append(v.rect(cx - 1.6, 10, cx + 1.6, 18, fill=OAK_LT, stroke=INK, stroke_width=0.8))
-    reg("main", "loungers", 148.4, 222, 179.6, 230)
-    reg("main", "loungers", 148.4, 10, 179.6, 18)
-    out.append(v.rect(BENCH_X[0], 26, BENCH_X[1], 30, fill="#cfc6b6", stroke=INK, stroke_width=0.8))
-    out.append(v.rect(BENCH_X[0], 210, BENCH_X[1], 214, fill="#cfc6b6", stroke=INK, stroke_width=0.8))
-    reg("main", "bench", BENCH_X[0], 26, BENCH_X[1], 30)
-    reg("main", "bench", BENCH_X[0], 210, BENCH_X[1], 214)
+    for (px0, a, px1, b) in PLANTER_BAYS:
+        out.append(v.rect(px0, a, px1, b, fill=PLANT, stroke="#4f6b3b", stroke_width=1))
+        out.append(v.circle((px0 + px1) / 2, (a + b) / 2, 2.8, fill="#86a465", stroke="#4f6b3b", stroke_width=0.8))
+        reg("main", "planter", px0, a, px1, b, kind="solid")
+    for cx in LOUNGER_X:
+        for (a, b) in LOUNGER_ROWS:
+            out.append(v.rect(cx - LOUNGER_HALF, a, cx + LOUNGER_HALF, b, fill=OAK_LT, stroke=INK, stroke_width=0.8))
+    for (a, b) in LOUNGER_ROWS:
+        reg("main", "loungers", LOUNGER_X[0] - LOUNGER_HALF, a, LOUNGER_X[-1] + LOUNGER_HALF, b)
+    for (a, b) in BENCH_ROWS:
+        out.append(v.rect(BENCH_X[0], a, BENCH_X[1], b, fill="#cfc6b6", stroke=INK, stroke_width=0.8))
+    for (a, b) in BENCH_ROWS:
+        reg("main", "bench", BENCH_X[0], a, BENCH_X[1], b)
     target("main", "garden lounge (south)", [(165, 22)])
     target("main", "garden lounge (north)", [(165, 218)])
     target("main", "portal (through the sliding opening)", [(INT_X + 8, sum(PORTAL_DOOR) / 2)], CLEAR_PRIMARY)
@@ -685,8 +827,8 @@ def main_plan(v):
                    f'stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr_faint)"/>')
 
     # east wing tables
-    for cy in (40, 58, 76, 94, 146, 164, 182, 200):
-        out += table(v, "main", "east wing table", 220, cy)
+    for cy in WING_TABLE_Y:
+        out += table(v, "main", "east wing table", WING_TABLE_X, cy)
 
     # façades: glass + kinetic fins on interior and east wing; railings on the portal ends
     g = GLASS_IN
@@ -727,12 +869,13 @@ def main_plan(v):
     L(21, 171, "PASS → NORTH DINING", size=8, fill=FAINT, spacing=0.8)
     L(AXIS_X, 104, "ENTRANCE HALL", size=13, weight=700, spacing=3)
     L(AXIS_X, 100, "48 clear to mega-deck soffit", size=9, fill=FAINT, spacing=0.5)
-    L(AXIS_X + 13, 109.5, "HOST", size=8, weight=700, spacing=1.5)
+    L((HOST_DESK[0] + HOST_DESK[2]) / 2, HOST_DESK[1] - 2.2, "HOST", size=8, weight=700, spacing=1.5)
     L(AXIS_X - 13, CORE[1] - 3.2, "wordmark", size=7.5, fill=BRASS, spacing=0.5)
     L(AXIS_X, 47.5, "MONOLITHIC STAIR · board-formed", size=9, weight=700, spacing=1)
     L(AXIS_X, 77, "LIGHT SHAFT", size=8.5, weight=700, rotate=-90, halo=False, fill="#7a4e12")
-    L(AXIS_X, 20, "DJ · back to the façade", size=10, weight=700, spacing=1.5)
-    L(AXIS_X, 30, "open floor between the water channels", size=8.5, fill=FAINT, spacing=0.4)
+    L(AXIS_X, (DJ_BRASS_Y + min(STAND_Y) - STAND_TOP / 2 - STAND_REACH) / 2, "DJ · back to the façade", size=10,
+      weight=700, spacing=1.5)
+    L(AXIS_X, (STAND_Y[0] + STAND_Y[1]) / 2, "standing tables", size=8.5, fill=FAINT, spacing=0.4)
     L(175, 218, "WIND PORTAL", size=15, weight=700, spacing=4)
     L(175, 214, f"open air · oak-slat soffit +{Z_SOFFIT}", size=9, fill=FAINT, spacing=0.5)
     L(CABANA_X, 147, "LAWN", size=10, weight=700, fill="#4f6b3b", spacing=3)
@@ -1104,7 +1247,8 @@ def section(v, sec_y):
 
     # water channels cut
     for (a, _, c, _) in CHANNELS:
-        out.append(v.rect(a, Z_MAIN - 1, c, Z_MAIN, fill=WATER, stroke=WATER_EDGE, stroke_width=0.8))
+        out.append(v.rect(a, Z_MAIN - CHANNEL_DROP, c, Z_MAIN, fill=PAPER))
+        out.append(v.line(a, Z_MAIN - CHANNEL_DROP, c, Z_MAIN - CHANNEL_DROP, stroke=WATER_EDGE, stroke_width=1.6))
 
     # façade glass + fins, portal glass, soffit slats
     for x, nx in ((GLASS_IN, -1), (PLATE - GLASS_IN, 1)):
@@ -1121,7 +1265,7 @@ def section(v, sec_y):
     # rafts + hoods + tables
     hz0, hz1 = HOOD_Z
     top_half = SEAT_PITCH * 3 / 2
-    for (a, b, xs) in ((SOUTH_RAFT[0], SOUTH_RAFT[2], SOUTH_TABLE_X), (204, 236, (220,))):
+    for (a, b, xs) in ((SOUTH_RAFT[0], SOUTH_RAFT[2], SOUTH_TABLE_X), (WING_RAFT[0], WING_RAFT[2], (WING_TABLE_X,))):
         out.append(v.rect(a, Z_RAFT, b, Z_RAFT + RAFT_T, fill=OAK, stroke=WALNUT, stroke_width=0.8))
         for x in xs:
             out.append(v.line(x, Z_MAIN + hz1, x, Z_RAFT, stroke=INK, stroke_width=1))
@@ -1131,9 +1275,9 @@ def section(v, sec_y):
                               fill="#3d3a37"))
             out.append(v.rect(x - PEDESTAL_W / 2, Z_MAIN, x + PEDESTAL_W / 2, Z_MAIN + TABLE_TOP_Z, fill="#3d3a37"))
     # lounge sofa, portal planting + cabana, lower floor furniture
-    for (a, b) in ((6, 9), (17, 20)):
-        out.append(v.rect(a, Z_MAIN, b, Z_MAIN + 2.4, fill="#efe7d8", stroke=INK, stroke_width=0.8))
-    out.append(v.rect(10.5, Z_MAIN, 15.5, Z_MAIN + 1.4, fill=OAK))
+    for (a, b) in LOUNGE_SOFA_X:
+        out.append(v.rect(a, Z_MAIN, b, Z_MAIN + LOUNGE_SOFA_H, fill="#efe7d8", stroke=INK, stroke_width=0.8))
+    out.append(v.rect(LOUNGE_TABLE_X[0], Z_MAIN, LOUNGE_TABLE_X[1], Z_MAIN + LOUNGE_TABLE_H, fill=OAK))
     out.append(v.rect(LAWN_RECT[0], Z_MAIN, LAWN_RECT[2], Z_MAIN + LAWN_RISE, fill=LAWN))
     ch = CABANA / 2
     out.append(v.rect(CABANA_X - ch, Z_MAIN, CABANA_X + ch, Z_MAIN + CABANA, fill="none", stroke=OAK, stroke_width=1.8))
@@ -1142,9 +1286,10 @@ def section(v, sec_y):
         out.append(v.rect(tx - 3, Z_LOWER, tx + 3, Z_LOWER + 1.4, fill="#3d3a37"))
         for dx in (-5.5, 5.5):
             out.append(v.rect(tx + dx - 1.3, Z_LOWER, tx + dx + 1.3, Z_LOWER + 1.8, fill=WALNUT))
-    out.append(v.rect(191, Z_MAIN, 198, Z_MAIN + 3, fill=PLANT))
-    out.append(v.line(194.5, Z_MAIN + 3, 194.5, Z_MAIN + 13, stroke="#5a4a3a", stroke_width=1.4))
-    out.append(v.circle(194.5, Z_MAIN + 16, 4.5, fill="#86a465", stroke="#4f6b3b", stroke_width=0.8))
+    pmid = (PLANTER_X[0] + PLANTER_X[1]) / 2
+    out.append(v.rect(PLANTER_X[0], Z_MAIN, PLANTER_X[1], Z_MAIN + PLANTER_H, fill=PLANT))
+    out.append(v.line(pmid, Z_MAIN + PLANTER_H, pmid, Z_MAIN + 13, stroke="#5a4a3a", stroke_width=1.4))
+    out.append(v.circle(pmid, Z_MAIN + 16, 4.5, fill="#86a465", stroke="#4f6b3b", stroke_width=0.8))
     td = TABLE_DEPTH / 2
     out.append(v.rect(TERRACE_X - td, Z_MAIN + TABLE_TOP_Z, TERRACE_X + td, Z_MAIN + TABLE_TOP_Z + TABLE_TOP_T,
                       fill="#3d3a37"))
@@ -1406,6 +1551,7 @@ def clearance_report():
     a, b = CROSS_ARM / 2, CROSS_SPAN / 2
     cx, cy = CROSS
     arms = [(cx - a, cy - b, cx + a, cy + b), (cx - b, cy - a, cx + b, cy + a)]
+    sr = STAND_TOP / 2 + STAND_REACH
     gaps = []
     for (level, name, kind, x0, y0, x1, y1) in OBST:
         if kind == "solid":
@@ -1420,12 +1566,22 @@ def clearance_report():
             gaps.append((g, level, name, f"column {names[px]}{rows[py]}"))
         g = min(rect_gap(r, arm) for arm in arms)
         gaps.append((g, level, name, "centre column B2"))
+    west_cubes = max(c[2] for c in channel_cubes(CHANNELS[0]))      # inner (hall-facing) cube faces
+    east_cubes = min(c[0] for c in channel_cubes(CHANNELS[1]))
     walk = [
         ("core ↔ centre column", CROSS[0] - b - CORE[2], CLEAR_PRIMARY),
-        ("west water channel ↔ stair void", VOID[0] - CHANNELS[0][2], CLEAR_PRIMARY),
-        ("stair void ↔ east water channel", CHANNELS[1][0] - VOID[2], CLEAR_PRIMARY),
+        ("west channel cubes ↔ stair void", VOID[0] - west_cubes, CLEAR_PRIMARY),
+        ("stair void ↔ east channel cubes", east_cubes - VOID[2], CLEAR_PRIMARY),
         ("core door ↔ stair void (landing)", CORE[1] - VOID[3], CLEAR_PRIMARY),
         ("kitchen ↔ core (service lift)", CORE[0] - KITCHEN[2], CLEAR_AISLE),
+        ("west channel cubes ↔ standing tables", STAND_X[0] - sr - west_cubes, CLEAR_PRIMARY),
+        ("standing tables ↔ east channel cubes", east_cubes - STAND_X[1] - sr, CLEAR_PRIMARY),
+        ("standing tables (axis lane)", STAND_X[1] - STAND_X[0] - 2 * sr, CLEAR_PRIMARY),
+        ("standing tables ↔ stair void", VOID[1] - max(STAND_Y) - sr, CLEAR_PRIMARY),
+        ("kitchen west aisle", KITCHEN_ISLAND[0] - KITCHEN_WEST[2], CLEAR_AISLE),
+        ("kitchen east aisle", KITCHEN[2] - ROOM_WALL - KITCHEN_ISLAND[2], CLEAR_AISLE),
+        ("kitchen: butcher display ↔ island", KITCHEN_ISLAND[1] - BUTCHER[3], CLEAR_AISLE),
+        ("kitchen: island ↔ pass", KITCHEN_PASS[1] - KITCHEN_ISLAND[3], CLEAR_AISLE),
         ("centre column ↔ portal glass", INT_X - (CROSS[0] + b), CLEAR_AISLE),
         ("glass bar ↔ west private rooms", BAR_GLASS[0] - WEST_ROOM_X, CLEAR_AISLE),
         ("stair void ↔ bar glass (walkway)", VOID[1] - BAR_GLASS[3], CLEAR_PRIMARY),

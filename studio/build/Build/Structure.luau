@@ -7,13 +7,14 @@ local Plan, P, D = Kit.Plan, Kit.Palette, Kit.Detail
 
 local Structure = {}
 
--- Floor slab: blocks {name, rect} between z0 and z1, plus optional strips {name, rect}
--- that bring bare slab up to finished-floor level (z1 + FINISH_T) where no tiles lie.
+-- Floor slab: blocks {name, rect, zTop?} between z0 and z1 (zTop overrides z1, e.g. under a
+-- recess), plus optional strips {name, rect} that bring bare slab up to finished-floor level
+-- (z1 + FINISH_T) where no tiles lie.
 function Structure.slab(folder, name, bodies, z0, z1, strips)
 	local m, flush = Kit.chunk(name)
 	for _, b in bodies do
 		local r = b[2]
-		Kit.box(m, b[1], r[1], r[2], z0, r[3], r[4], z1, P.Concrete)
+		Kit.box(m, b[1], r[1], r[2], z0, r[3], r[4], b[3] or z1, P.Concrete)
 	end
 	for _, s in strips or {} do
 		local r = s[2]

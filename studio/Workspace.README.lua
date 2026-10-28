@@ -117,18 +117,37 @@ Spawn             Inside the core: the lift lobby (spawn at plan 68, 138,
                   facing south). Dark stone floor and walls, brass lift
                   doors, a ceiling 14 above the floor, low and dim:
                   compression before release.
-Core door         South face on the entry axis (x = 68). A brass wordmark
-                  sits west of the door; the host desk stands against the
-                  core east of it. The service lift opens west into the
-                  kitchen's door on the main floor and north toward the
-                  communal counter on the lower floor.
+Core door         South face on the entry axis (x = 68). West of the door
+                  the wordmark: a dark-stone plate with "달빛 · DALBIT" in
+                  brass, centred on x 55, 6.5 above the floor. East of it
+                  the host desk stands flush against the core (x 76-82): a
+                  6 x 2.5 dark-stone block 3.6 high on a recessed kick, a
+                  brass line along its front's top edge, the same wordmark
+                  plate on its front, two oak menus on top. The
+                  service lift opens west into the kitchen's door on the
+                  main floor and north toward the communal counter on the
+                  lower floor.
 Entrance hall     48 tall. The monolithic stair and light shaft sit on the
                   entry axis, 24 in front of the core door. Two water
-                  channels (with black stone cubes) flank the stair 12 away
-                  on each side and run from the stair's top edge (y 92) south
-                  to the facade. Between them is open floor, and the DJ
-                  stands at the south facade with their back to the glass,
-                  facing the hall, speakers on both sides.
+                  channels (x 32-36 and 100-104) flank the stair and run
+                  from the stair's top edge (y 92) south to the facade:
+                  still black water 0.3 below the floor inside flush
+                  black-stone kerbs, in a shallow recess of the slab. The
+                  water is walkable (its surface collides). Black stone
+                  cubes stand in it every 8 (11 per channel, tops
+                  alternately 1.4 and 2.8 above the floor); they are solid,
+                  and avatars use them as stepping stones. The 12-wide lanes
+                  are measured to the cube rows (12.6 in the plan; beside
+                  the void, 12.00 to the balustrade's shoe). Between the
+                  channels four dark-stone standing tables stand in a 2 x 2
+                  (centres x 52 / 84, y 24 / 36; 4 x 4 tops 3.6 high on a
+                  pedestal), with 12-wide lanes along both channels and 24
+                  on the axis between the pairs. The DJ stands at the south
+                  facade with their back to the glass, facing the hall: a
+                  dark-stone console with a brass line on its hall face,
+                  two decks and a mixer on it, on a 1-stud plinth that also
+                  carries the DJ's spot, and a 12-high dark speaker slab on
+                  each side.
 Monolithic stair  Board-formed concrete U-stair, 40 x 40 void at x 48-88,
                   y 52-92: west flight (x 48-60) down to a landing at +10,
                   east flight (x 76-88) down to the lower floor. Flights 12
@@ -146,33 +165,65 @@ Light shaft       A tall slot (x 62-74, y 64-90) between the flights, from
                   the lower floor to the soffit: a cream lantern inside a
                   glass skin. It anchors the void; its hidden light comes in
                   phase 5.
-Lounge            South-west of the hall, west of the water: two groups of
-                  low cream sofas facing each other across oak tables, long
-                  axis north-south, leaving a 12-wide lane along the water
-                  (waiting area).
-Open kitchen      West of the core (x 6-36, y 134-168): stainless counters
-                  and island, a pass facing north dining, a butcher display
-                  counter facing the hall. Service lift opens into it.
+Lounge            South-west of the hall, west of the water (waiting
+                  area): two groups (y 52 and 80) of low cream sofas on oak
+                  plinths facing each other across a low oak table with a
+                  small brass lamp (shade only, no light), long axis
+                  north-south, leaving a 12-wide lane along the water.
+                  Between the groups a bare angular tree, about 14 high, on
+                  a dark-stone plinth 6 square.
+Open kitchen      West of the core (x 6-36, y 134-168), under its own oak
+                  raft. Stainless counters with work tops 3.6 high on
+                  recessed kicks: the west counter is the cooking line
+                  (griddle, range, griddle, with fridge doors either side)
+                  under a black trough hood hung from the raft; the island
+                  (x 16-28, y 145-157) with its sink; the pass along the
+                  north side, open above its top to north dining; along the
+                  south side the glass butcher display facing the hall
+                  (x 12-34: stainless body, glass front and top to 4 high,
+                  trays of meat, a recessed glow strip) between 4-high
+                  stainless counter-wall pieces. A 4-high stainless upstand
+                  fills the strip between the west glass and the counters
+                  (x 3.3-6), so the strip behind the lounge dead-ends there.
+                  Two stainless wall shelves above head height on the east
+                  wall carry plates and bottles. The kitchen is reached
+                  only through its 8-wide door from the service lift; its
+                  aisles are 6.0 (west), 7.2 (east; 6.8 by the parked door
+                  leaf) and 7.0 either side of the island.
 Dining zones      South dining (hall, east of the water), core-side dining
                   (between core and portal, north of the centre column),
-                  north dining (two rows along the north glass plus a row
-                  of banquette tables against the glass). Each zone sits
-                  under an oak raft.
+                  north dining (two rows of seven tables at y 182 and 200,
+                  and four tables against the banquette). Each zone sits
+                  under an oak raft: north dining under two rafts with
+                  their joint at x 84-88. The banquette is a built-in oak bench against
+                  the north glass (y 233-237) with a cream cushion and a
+                  low oak back rail; its tables have chairs on the room
+                  side. A raft wraps any ring column inside it (A3 and B3
+                  in the north rafts, C1-C3 in the east wing) with a square
+                  cut-out 2 clear of the column face, an oak fascia and a
+                  recessed brass line. Every grill table carries a setting
+                  (6 plates, 6 chopstick pairs, 3 banchan).
 Wind portal       Open-air passage x 144-200, open at the north and south
                   ends, wind moving through, oak-slat soffit with recessed
                   linear lights above. Entered through a 14-wide sliding
                   opening in the interior glass (y 90-104), on the lane
-                  between south dining and the centre column. Terrace grills
-                  run along the west glass 12 off it, with a break on the
-                  opening's line; lawn with three oak-and-fabric cabanas in
-                  the middle; planters with trees along the east, with a
-                  wide break opposite both openings; garden loungers and
-                  stone benches at both ends. The open ends get a glass
-                  balustrade plus an invisible wall up to the soffit.
+                  between south dining and the centre column. Six terrace
+                  grills run along the west glass 12 off it, with a break on
+                  the opening's line; lawn with three oak-and-fabric
+                  cabanas in the middle; along the east, 11 board-formed
+                  concrete planter troughs (bays of up to 16 with 2-wide
+                  paved gaps; 3 high with a brass top line, low grass and
+                  one multi-stem angular tree each), with a wide break
+                  opposite both openings; at both ends five oak loungers
+                  with cream cushions and an upholstered back, and a long
+                  dark-stone bench, facing out to the open ends. The open
+                  ends get a glass balustrade plus an invisible wall up to
+                  the soffit.
 East wing         Glass dining pavilion x 200-240, entered from the portal
                   through a 14-wide sliding opening (y 104-118): one column
-                  of grill tables with views into the portal and out over
-                  the city. Columns C1-C3 stand inside it.
+                  of eight grill tables on x 220 with views into the portal
+                  and out over the city, under one continuous oak raft
+                  (x 204-236, y 4-236) that wraps columns C1-C3.
 Facade            Full-height glass between kinetic vertical fins.
 
 
@@ -261,12 +312,25 @@ user's approval; built-in Material, Color3 RGB):
   Grate              Metal           40, 38, 36
   Charcoal           Concrete        86, 82, 78  lower HWA + UMBRA walls, ceilings
   Black              SmoothPlastic   18, 18, 18  ECLIPSE walls, ceiling, floor
+  Water              Glass           20, 22, 24  Reflectance 0.3, opaque: channels
+  Bark               Wood            70, 60, 52  tree stems and branches
+  Foliage            LeafyGrass      92,116, 64  portal tree canopies
+  Ceramic            SmoothPlastic  236,232,224  plates, bowls
+  Beef               Marble         160, 60, 62  food (props)
+  Pork               Marble         222,176,164  food (props)
+  Greens             SmoothPlastic  110,150, 70  food (props)
+  Kimchi             SmoothPlastic  190, 70, 40  food (props)
+  Soju glass         Glass           90,150,100  Transparency 0.3, bottles
+  Brown glass        Glass          110, 70, 40  Transparency 0.3, bottles
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
 BlackStone with Brass lift doors; lower HWA board-formed Charcoal walls,
 Charcoal ceiling, BlackStone 16 x 16 tiles; UMBRA Charcoal walls and ceiling
 (walnut panelling with fit-out), Walnut boards; ECLIPSE Black throughout;
-private rooms Walnut; kitchen wall Stainless; light shaft cream Fabric (the
-palette colour without its transparency, inside the Glass skin). Build code
+private rooms Walnut; kitchen wall, counter wall and back upstand Stainless;
+light shaft cream Fabric (the palette colour without its transparency, inside
+the Glass skin); Upholstery (sofa cushions and backs, banquette cushions,
+lounger cushions and backs, lamp shades) the same cream Fabric, opaque. Build
+code
 reads all of these from ServerStorage.DalbitBuild.Kit (Kit.Palette,
 Kit.Finish).
 
@@ -334,17 +398,24 @@ Lower floor       Private-room tables are 8 x 5 and seat 4.
 Heights           Fitted to a seated R15 (render_plan.py): seat top +1.2 (feet
                   on the floor), table top +2.6 with a 0.5 slab (the lap /
                   lower chest; the underside clears the knees), hood +8.2 to
-                  +12.2, diameter 4.8 (4-seat 4.0), terrace vent underside
-                  +4.3. Chair backs stop level with the table top.
-Behaviour         When someone sits, the indoor hood lowers slightly and its
-                  light warms; the portal vent rises slightly.
+                  +12.2, diameter 4.8 (4-seat 4.0). Terrace vent underside
+                  +3.0 (0.4 above the table top), 0.5 thick: 0.4 of matte
+                  black over a 0.1 brass line (Kit.Detail.VENT_BRASS), top
+                  +3.5. Chair backs stop level with the table top.
+Behaviour         Every grill table responds (SeatResponse) while any Seat
+                  in its model is occupied, chairs and banquette Seats
+                  alike: the indoor hood lowers 0.8 and its light, where it
+                  has one, warms; the portal vent rises 0.3 (VENT_RISE), so
+                  its top (+3.8) stays 0.17 below a seated chin.
 
 
 12. FURNITURE
 -------------
-Main floor: oak chairs, built-in oak banquettes. Lower floor: walnut high-
-backed banquettes and seats. Lounge: low cream-upholstered sofas on oak.
-Portal cabanas: oak frames with cream fabric that sways in the wind.
+Main floor: oak chairs, built-in oak banquettes, dark-stone standing tables
+in the hall. Lower floor: walnut high-backed banquettes and seats. Lounge:
+low cream-upholstered sofas on oak. Portal cabanas: oak frames with cream
+fabric that sways in the wind. Portal ends: oak loungers with cream cushions,
+long dark-stone benches.
 
 
 13. MOTION
@@ -365,10 +436,10 @@ its doors; low and close in the speakeasy.
 ----------------
 UI is minimal and editorial: off-white and charcoal panels, thin brass rules,
 clean sans-serif with a Korean typeface for headings, food-photograph item
-cards. The brand is a discreet brushed-brass wordmark, "달빛 · DALBIT" (Korean +
-Latin), at the core door, on the host desk and on the mega-deck band facing
-the city. It is the only sign in the building: the venue names HWA, UMBRA and
-ECLIPSE appear only in the UI.
+cards. The brand is a discreet brass wordmark, "달빛 · DALBIT" (Korean +
+Latin), at the core door and on the host desk (brass text on a dark-stone
+plate) and on the mega-deck band facing the city. It is the only sign in the
+building: the venue names HWA, UMBRA and ECLIPSE appear only in the UI.
 
 
 16. SKYLINE (2100)
@@ -397,15 +468,22 @@ routes, fading into atmosphere.
      Kit        plan -> world mapping (Kit.world, Kit.yaw), Kit.SLICE,
                 Kit.Palette and Kit.Finish (section 7), light colours (9),
                 Kit.Detail (every finish dimension, light value and seed, one
-                entry each), part helpers (box, boxAt, cylinder, subtract,
-                light, folder, chunk).
+                entry each; derived entries such as VENT_BRASS and
+                FRONT_SET computed from others), part helpers (box, boxAt,
+                cylinder, segment, subtract, light, folder, chunk).
      Snapshot   one sorted line per part and light, with a checksum: proves
                 two builds identical (docs/TOOLING.md).
-     Build      Build.building(root) builds the whole shell plus the slice's
-                interior, one folder per system in Build.SYSTEMS
-                (Build.system(root, name) builds one); Build.slice(root)
-                still builds the vertical slice (the regression gate). Both
-                read Plan + Kit alone, through parametric constructors:
+     Build      Build.building(root) builds, in order: the shell plus the
+                slice's interior, one folder per system in Build.SYSTEMS
+                (Build.system(root, name) builds one); the fit-out, one zone
+                folder inside its system's folder per entry {system, zone}
+                in Build.ZONES (Build.zone(root, system, name) builds one
+                without rebuilding its system; two zones are named Dining);
+                the props, a Props folder inside the zone's folder per entry
+                in Build.PROPS (Build.props(root, system, name)).
+                Build.slice(root) still builds the vertical slice (the
+                regression gate). Both read Plan + Kit alone, through
+                parametric constructors:
        Structure  slab, megaDeck (one edge, the slice), deck (bodies with
                   their own tops, edge bands along x or y), megaColumn,
                   cruciform (bands, brass rings)
@@ -422,28 +500,59 @@ routes, fading into atmosphere.
                   lobby floor and ceiling; one floor per call)
        Stair      stair (flights, landing, sloped waist, glass guards, void
                   balustrade, light shaft)
-       Raft       raft, raftLights, soffit, soffitLights
+       Raft       raft (with cut-outs round columns: fascia, recessed
+                  brass line, hangers moved clear), raftLights (carriers
+                  round the cut-outs; lights flag), soffit, soffitLights
        Furniture  chair, grillTable (12 x 6 or 8 x 5, hood or vent,
-                  optional seating response), cabana
-       SeatResponse  Script template cloned into a table.
+                  seating response, lights flag, each long side chairs,
+                  none or a caller's seat builder), tableGeometry (shared
+                  with the table settings), cabana
+       Fitout     block (recessed kick, panel seams, brass line), wordmark,
+                  channel, standingTable, sofa, loungeTable, lamp,
+                  banquette and banquetteSeat, tree (seeded, angular,
+                  optional foliage), counter, doors, appliance, displayCase,
+                  troughHood, trough (planter), lounger, bench
+       Props      tableware, cookware, food, bottles, menus, DJ gear and a
+                  grill table's setting; every prop a plain block or
+                  cylinder, decor (no collision, no touch), no shadow
+       SeatResponse  Script template cloned into every grill table: hood
+                  drop or vent rise, light warming where a HoodLight
+                  exists.
+   Lights: grillTable and raftLights build their lights only with the lights
+   flag (default on). The slice's tables and raft keep theirs; every other
+   table and raft is built as fixtures and invisible carriers without
+   lights, which phase 5 adds.
    Build code holds no plan coordinates or finish values: layout changes go
    into render_plan.py (then re-export Plan), finish changes into Kit.
 5. Rebuild: build into a sibling folder from a fresh clone of DalbitBuild
-   (require caches modules), compare snapshots, then swap it in with the
-   user's approval. Recipes in docs/TOOLING.md.
+   (require caches modules), a snapshot after each system, zone and props
+   step compared with an unparented build, then, with the user's approval,
+   move the old Building to ServerStorage as a backup before any gate and
+   rename the new folder. Recipes in docs/TOOLING.md.
+6. Players may climb (binding, the user's rule for every phase): "Please
+   don't over engineer anti jump. Let players stand on tables." "This is a
+   game, keep it fun. Preventing standing on tables is restrictive." Build no
+   anti-climb or anti-jump measures. Barriers go only where the plan needs
+   them: the envelope, the edges, and access to rooms and back-of-house (such
+   as the kitchen's west upstand). Ask the director before building any
+   other restriction.
 
 
-18. CURRENT BUILD: FULL SHELL
------------------------------
+18. CURRENT BUILD: SHELL AND MAIN-FLOOR FIT-OUT
+-----------------------------------------------
 Workspace.Dalbit.Building, built by Build.building: the whole 240 x 240 plate,
-both floors. 2,705 parts, all anchored, and 10 lights (snapshot 2,715 lines,
-checksum 770339054, studio/snapshots/building.txt). One folder per system:
+both floors, with the main floor, portal and east wing fitted out. 5,542
+parts, all anchored, and 10 lights (snapshot 5,552 lines, checksum 164796100;
+studio/snapshots/building.txt takes this baseline after the phase 3 review).
+The fit-out adds 2,826 parts over the shell. One folder per system; the
+fit-out sits in zone folders inside them, props in each zone's Props folder:
   Structure  Mega-decks below (-12..0, dropped under the dance pit) and
              above (68..80) with board-formed edge bands and the recessed
              brass line on all four faces; main slab (16.2..19.8) with the
-             stair void and bare-slab ledges outside the facade glass; eight
-             mega-columns and the cruciform B2, 0..68, in 2-stud bands with
-             brass rings.
+             stair void, a shallow recess under each water channel
+             (Slab_ChannelRecess, top 18.7) and bare-slab ledges outside the
+             facade glass; eight mega-columns and the cruciform B2, 0..68,
+             in 2-stud bands with brass rings.
   Core       Both floors: banded outer walls, the 12-wide core door with
              brass pocket leaves, the lift lobby (dark stone walls, floor and
              ceiling at +14, six pairs of closed brass lift doors), the
@@ -458,16 +567,30 @@ checksum 770339054, studio/snapshots/building.txt). One folder per system:
              mullions (0..16) all round in front of the solid walls, with
              fins 0..16 under the open portal.
   Main       8 x 8 stone floor (the slice bay's field unchanged plus the rest
-             of the interior), the south oak raft and the two slice tables
-             (GrillTable_118_44 with the seating response), the kitchen's
-             east wall (12 high) with its door leaf open flat against it.
+             of the interior, its tiles trimmed to the channels), the south
+             oak raft and the two slice tables in Furniture (both with the
+             seating response and their hood and ember lights), the
+             kitchen's east wall (12 high) with its door leaf open flat
+             against it. Zones (parts): Hall 57 + Props 8 (host desk and
+             wordmarks, DJ, channels with cubes, standing tables; DJ gear,
+             menus), Lounge 56, Dining 939 + Props 390 (core-side and north
+             rafts, 24 grill tables, the banquette; table settings),
+             Kitchen 90 + Props 170 (kitchen raft, counters, cooking line,
+             trough hood, island, pass, butcher display, counter wall, back
+             upstand, wall shelves; pans, meat, boards, knives, trays,
+             bowls, plates, bottles, butcher trays).
   Portal     Glass lines at x 144 and x 200 for the full depth with their
              sliding openings (panels parked); paving (the slice strip's
-             field plus the north field); the full lawn with kerbs; the slice
-             cabana and terrace grill; balustrade plus invisible wall at both
-             open ends; the oak-slat soffit for the full length.
+             field plus the north field); LawnBed, the full lawn with kerbs;
+             the slice cabana and terrace grill (with the seating response
+             and its ember light); balustrade plus invisible wall at both
+             open ends; the oak-slat soffit for the full length. Zones:
+             Terrace 160 + Props 90 (five more terrace grills; settings on
+             all six), Lawn 58 (two more cabanas), Garden 300 (11 planters
+             with trees, 10 loungers, 2 benches).
   EastWing   8 x 8 stone floor (its envelope is the x 200 glass line and the
-             facade).
+             facade). Zone: Dining 388 + Props 120 (the wing raft round
+             C1-C3, eight grill tables; settings).
   Lower      Floors (HWA BlackStone 16 x 16 tiles, UMBRA Walnut boards,
              ECLIPSE Black); the dance pit (riser, step at -1, floor at -2,
              glass rim rail on the step with the plan's three openings); the
@@ -482,21 +605,33 @@ checksum 770339054, studio/snapshots/building.txt). One folder per system:
   Lighting   The slice's raft lights and the portal soffit light lines for
              the full length (three lines).
   Spawn      LobbySpawn: plan (68, 138), facing south.
+Every grill table (40: 26 indoor, 6 terrace, 8 east wing) has the seating
+response. The shell's lines equal the full-shell build except the slab
+recess, the floor tiles trimmed to the channels and the slice terrace grill's
+vent (VENT_Z, VENT_T, VENT_BRASS); the shell's lawn chunk is named LawnBed.
 Outside the building: Workspace.README, ServerStorage.DalbitBuild (Plan, Kit,
 Snapshot, Build with Structure, Facade, Surfaces, Raft, Furniture, Walls,
-Core, Stair, SeatResponse), Lighting (Sky, Atmosphere, Bloom, SunRays,
-ColorCorrection).
+Core, Stair, Fitout, Props, SeatResponse), ServerStorage.Building_PreFitout
+(the full shell before the fit-out, a backup kept until the director's review
+and the user's approval to delete it), Lighting (Sky, Atmosphere, Bloom,
+SunRays, ColorCorrection).
 
 
 19. OPEN ITEMS
 --------------
-- Fit-out (phases 3 and 4, DECISIONS "Fit-out design" F1-F21): furniture,
-  counters, bars, booths, DJs, water channels, planters, cabanas beyond the
-  slice's, the rafts beyond the south raft, the private-room screens and the
-  UMBRA bookcase doors (both hidden-door openings have clear floor behind
-  them).
+- Lower-floor fit-out (phase 4, DECISIONS "Fit-out design" F13-F21): the
+  glass bar's back-bar, the communal trench grill, the bar lounge, the
+  private rooms and their screens, ECLIPSE (strips, DJ, VIP booths, service
+  bar), UMBRA and its bookcase doors (both hidden-door openings have clear
+  floor behind them).
 - Lighting (phase 5): the lower floor, the lift lobby and the light shaft
-  have no lights yet, so they render dark.
+  have no lights yet, so they render dark. Phase 5 inputs from the main
+  floor: the two wordmarks are illegible until lit (their SurfaceGui keeps
+  LightInfluence 1, the user's choice, so the text is lit like the plate;
+  with LightInfluence 0 it renders, Hangul included); the channel water
+  reads black; the new grill tables and rafts are built with lights = false
+  (fixtures and carriers only), so only the slice's tables and raft and the
+  portal soffit lines are lit.
 - The second VIP booth in the plan (x 192-208) overhangs the VIP ledge
   (x 166-206) by 2: move the booth or widen the ledge in phase 4.
 - North private room 4: its table (x 102) keeps 6.0 to column B3 but only
@@ -506,5 +641,14 @@ ColorCorrection).
   foot route only for agent radius 5 or less (accepted by the user). NPCs
   that cross floors use radius <= 5; staff routes are handled in gameplay
   (phase 6b).
+- Pathfinding on the main floor, the same navmesh limit (accepted by the
+  user): the four width-12 hall targets (the DJ front and the three
+  standing-table lanes) are found only for agent radius 5 or less, because
+  the lanes beside the void are 12.00 built (channel cubes to the void
+  balustrade's shoe); the dead-end north-dining aisle at x 136 (6.4 between
+  chair backs, closed by the portal glass) only for radius 2.5 or less.
+  Avatars walk both.
+- ServerStorage.Building_PreFitout, the shell before the fit-out, stays until
+  the director's review and the user's approval to delete it.
 - Ordering flow and staff roleplay mechanics are not designed yet.
 ]==]

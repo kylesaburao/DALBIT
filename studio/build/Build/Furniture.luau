@@ -1,5 +1,5 @@
 -- Furniture constructors: chair, grill table (with a hood hanging from the raft or a
--- terrace vent on posts) and cabana.
+-- terrace vent on posts) and its geometry, and cabana.
 -- Mirror of studio/build/Build/Furniture.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Plan, P, D = Kit.Plan, Kit.Palette, Kit.Detail
@@ -35,8 +35,9 @@ function Furniture.chair(parent, name, cx, cy, yaw, zFloor, zSeat, zBackTop)
 	return m
 end
 
--- Hood over (cx, cy) on a floor at zFloor, hanging by a rod from zRaft.
-local function hood(parent, cx, cy, r, zFloor, zRaft)
+-- Hood over (cx, cy) on a floor at zFloor, hanging by a rod from zRaft; its light
+-- (HoodLight) only when `lights`.
+local function hood(parent, cx, cy, r, zFloor, zRaft, lights)
 	local m = model(parent, "HoodAssembly")
 	local z0, z1 = zFloor + Plan.HOOD_Z[1], zFloor + Plan.HOOD_Z[2]
 	local o, rIn = D.CSG_OVERRUN, r - D.HOOD_WALL
@@ -44,12 +45,14 @@ local function hood(parent, cx, cy, r, zFloor, zRaft)
 	local body = Kit.subtract(m, "Hood",
 		Kit.cylinder(nil, "Hood", cx, cy, z0 + Plan.HOOD_RING_T, z1, r, P.Hood),
 		{ Kit.cylinder(nil, "Cut", cx, cy, z0 - o, zCavity, rIn, P.Hood) }, P.Hood)
-	-- the cylinder's axis is its local X; its Left face looks down
-	local l = Kit.light(body, "SpotLight", {
-		Face = Enum.NormalId.Left, Angle = D.HOOD_LIGHT_ANGLE, Range = D.HOOD_LIGHT_RANGE,
-		Brightness = D.HOOD_LIGHT_BRIGHTNESS,
-	})
-	l.Name = "HoodLight"
+	if lights then
+		-- the cylinder's axis is its local X; its Left face looks down
+		local l = Kit.light(body, "SpotLight", {
+			Face = Enum.NormalId.Left, Angle = D.HOOD_LIGHT_ANGLE, Range = D.HOOD_LIGHT_RANGE,
+			Brightness = D.HOOD_LIGHT_BRIGHTNESS,
+		})
+		l.Name = "HoodLight"
+	end
 	Kit.subtract(m, "HoodRing",
 		Kit.cylinder(nil, "HoodRing", cx, cy, z0, z0 + Plan.HOOD_RING_T, r + D.RECESS, P.Brass),
 		{ Kit.cylinder(nil, "Cut", cx, cy, z0 - o, z0 + Plan.HOOD_RING_T + o, rIn, P.Brass) }, P.Brass, { decor = true })
@@ -60,21 +63,18 @@ local function hood(parent, cx, cy, r, zFloor, zRaft)
 	return m
 end
 
--- Terrace vent along the table's long axis (unit along = {ux, uy}) on two posts
--- standing on the table top zTop.
-local function vent(parent, cx, cy, along, length, zFloor, zTop, ends)
+-- Terrace vent along the long axis of the table with geometry g (Furniture.tableGeometry) on
+-- two posts standing on its top.
+local function vent(parent, g, zFloor, ends)
 	local m = model(parent, "VentAssembly")
-	local ux, uy = along[1], along[2]
-	local ventLen = length - 2 * Plan.VENT_INSET
+	local cx, cy, ux, uy = g.cx, g.cy, g.along[1], g.along[2]
+	local ventLen, zTop, size = g.ventLen, g.zTop, g.size
 	local zv = zFloor + Plan.VENT_Z
-	local function size(a, b)
-		return ux ~= 0 and a or b, ux ~= 0 and b or a
-	end
 	local sx, sy = size(ventLen, Plan.VENT_W)
-	m.PrimaryPart = Kit.boxAt(m, "Vent", cx, cy, (zv + D.BRASS_LINE + zv + Plan.VENT_T) / 2, sx, sy, Plan.VENT_T - D.BRASS_LINE, 0, P.Hood)
+	m.PrimaryPart = Kit.boxAt(m, "Vent", cx, cy, (zv + D.VENT_BRASS + zv + Plan.VENT_T) / 2, sx, sy, Plan.VENT_T - D.VENT_BRASS, 0, P.Hood)
 	sx, sy = size(ventLen - 2 * D.RECESS, Plan.VENT_W - 2 * D.RECESS)
-	Kit.boxAt(m, "VentBrass", cx, cy, zv + D.BRASS_LINE / 2, sx, sy, D.BRASS_LINE, 0, P.Brass, { decor = true })
-	local at = ventLen / 2 - Plan.VENT_INSET
+	Kit.boxAt(m, "VentBrass", cx, cy, zv + D.VENT_BRASS / 2, sx, sy, D.VENT_BRASS, 0, P.Brass, { decor = true })
+	local at = g.postAt
 	for i, s in { -1, 1 } do
 		Kit.boxAt(m, "Post_" .. ends[i], cx + ux * s * at, cy + uy * s * at, (zTop + zv) / 2, Plan.VENT_W, Plan.VENT_W,
 			zv - zTop, 0, P.Hood)
@@ -82,29 +82,78 @@ local function vent(parent, cx, cy, along, length, zFloor, zTop, ends)
 	return m
 end
 
--- Grill table centred on plan (cx, cy) on a floor at zFloor. opts:
+-- Geometry of a grill table centred on plan (cx, cy) on a floor at zFloor, with opts.rot and
+-- opts.seats as Furniture.grillTable takes them; shared by grillTable and the table settings
+-- (Build.Props):
+--   cx, cy               the table's centre
+--   per, length, depth   places per long side; the top's length and depth
+--   hoodR, grillR, rIn   hood radius; grill hole (the rim's outer edge) and the rim's inner radius
+--   along, size          unit {ux, uy} of the long axis; size(a, b) maps (along, across) sizes to
+--                        (plan x, plan y)
+--   zU, zTop             the top's underside and its top surface
+--   ventLen, postAt      terrace vent length; its posts' offset from the centre along the axis
+--   places               per long side s (1: +y, +x when rot; 2: the other) and place i from the
+--                        low end of the axis: {side = s, sign = +1 / -1 across, label, a (offset
+--                        along the axis), x, y (the chair's centre), yaw (its facing)}
+function Furniture.tableGeometry(cx, cy, zFloor, opts)
+	local per = (opts.seats or 6) // 2
+	local hoodR = per == 3 and Plan.HOOD_R or Plan.HOOD_R_SMALL
+	local g = {
+		cx = cx,
+		cy = cy,
+		per = per,
+		length = Plan.SEAT_PITCH * per,
+		depth = per == 3 and Plan.TABLE_DEPTH or Plan.TABLE_DEPTH_SMALL,
+		hoodR = hoodR,
+		grillR = hoodR * Plan.GRILL_R,
+		along = opts.rot and { 0, 1 } or { 1, 0 },
+		zU = zFloor + Plan.TABLE_TOP_Z,
+		places = {},
+	}
+	g.rIn = g.grillR - D.RIM_T
+	g.zTop = g.zU + Plan.TABLE_TOP_T
+	g.ventLen = g.length - 2 * Plan.VENT_INSET
+	g.postAt = g.ventLen / 2 - Plan.VENT_INSET
+	local ux, uy = g.along[1], g.along[2]
+	function g.size(a, b)
+		return ux ~= 0 and a or b, ux ~= 0 and b or a
+	end
+	local names = opts.rot and { "E", "W" } or { "N", "S" }
+	local reach = g.depth / 2 + Plan.CHAIR_GAP + Plan.CHAIR_DEPTH / 2
+	for s, sign in { 1, -1 } do
+		-- across = +y (or +x when rot) for sign 1; the chair faces back across
+		local yaw = opts.rot and (sign > 0 and 90 or -90) or (sign > 0 and 180 or 0)
+		for i = 0, per - 1 do
+			local a = (i - (per - 1) / 2) * Plan.SEAT_PITCH
+			table.insert(g.places, {
+				side = s, sign = sign, label = names[s] .. (i + 1), a = a,
+				x = cx + ux * a + uy * sign * reach, y = cy + uy * a + ux * sign * reach, yaw = yaw,
+			})
+		end
+	end
+	return g
+end
+
+-- Grill table centred on plan (cx, cy) on a floor at zFloor (geometry from
+-- Furniture.tableGeometry). opts:
 --   rot           long axis north-south (default east-west)
 --   seats         6 (12 x 6 top, HOOD_R) or 4 (8 x 5 top, HOOD_R_SMALL); default 6
---   sides         {high, low}: chairs on the +y (+x when rot) and -y (-x) long sides
+--   sides         {high, low}: what seats the +y (+x when rot) and -y (-x) long sides: true for
+--                 chairs, false for none, or a function(model, label, x, y, yaw) called for each
+--                 place in place of a chair (label e.g. "N1", (x, y) the chair's centre, yaw its
+--                 facing), to seat it with something the caller builds into the table's model
 --   cover         "hood" (hangs from zRaft) or "vent"
 --   zRaft         hood rod top
 --   seatResponse  add the seating-response script (Build.SeatResponse)
+--   lights        build the hood and ember lights (default true); every part is built either way
 function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 	local m, flush = Kit.chunk(name)
-	local per = (opts.seats or 6) // 2
-	local length = Plan.SEAT_PITCH * per
-	local depth = per == 3 and Plan.TABLE_DEPTH or Plan.TABLE_DEPTH_SMALL
-	local hoodR = per == 3 and Plan.HOOD_R or Plan.HOOD_R_SMALL
-	local grillR = hoodR * Plan.GRILL_R
-	local rIn = grillR - D.RIM_T
-	local along = opts.rot and { 0, 1 } or { 1, 0 }
-	local ux, uy = along[1], along[2]
-	local function size(a, b) -- (along, across) -> (plan x, plan y)
-		return ux ~= 0 and a or b, ux ~= 0 and b or a
-	end
-	local zU = zFloor + Plan.TABLE_TOP_Z
-	local zTop = zU + Plan.TABLE_TOP_T
+	local g = Furniture.tableGeometry(cx, cy, zFloor, opts)
+	local length, depth, grillR, rIn, size = g.length, g.depth, g.grillR, g.rIn, g.size
+	local ux, uy = g.along[1], g.along[2]
+	local zU, zTop = g.zU, g.zTop
 	local o = D.CSG_OVERRUN
+	local lights = opts.lights ~= false
 	-- top with the grill hole, pedestal, rim, pan, embers, grate
 	local sx, sy = size(length, depth)
 	m.PrimaryPart = Kit.subtract(m, "Top",
@@ -120,10 +169,12 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 	local emberBot = emberTop - D.EMBER_T
 	Kit.cylinder(m, "GrillPan", cx, cy, emberBot - D.PAN_T, emberBot, rIn, P.Grate, { decor = true })
 	local ember = Kit.cylinder(m, "Ember", cx, cy, emberBot, emberTop, rIn, P.Ember, { decor = true, CastShadow = false })
-	local el = Kit.light(ember, "PointLight", {
-		Color = Kit.LightColorEmber, Brightness = D.EMBER_BRIGHTNESS, Range = D.EMBER_RANGE, Shadows = false,
-	})
-	el.Name = "EmberLight"
+	if lights then
+		local el = Kit.light(ember, "PointLight", {
+			Color = Kit.LightColorEmber, Brightness = D.EMBER_BRIGHTNESS, Range = D.EMBER_RANGE, Shadows = false,
+		})
+		el.Name = "EmberLight"
+	end
 	local bar = D.GRATE_BAR
 	local k = math.floor((rIn - bar / 2) / D.GRATE_PITCH)
 	for i = -k, k do
@@ -133,25 +184,20 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 		Kit.boxAt(m, "GrateBar", cx + uy * d, cy + ux * d, zTop - D.GRATE_DROP - bar / 2, sx, sy, bar, 0, P.Grate,
 			{ decor = true })
 	end
-	-- chairs along both long sides, numbered from the low end of the long axis
+	-- chairs (or the caller's seats) at the places along both long sides
 	local sides = opts.sides or { true, true }
-	local names = opts.rot and { "E", "W" } or { "N", "S" }
-	local reach = depth / 2 + Plan.CHAIR_GAP + Plan.CHAIR_DEPTH / 2
-	for s, sign in { 1, -1 } do
-		if sides[s] then
-			-- across = +y (or +x when rot) for sign 1; the chair faces back across
-			local yaw = opts.rot and (sign > 0 and 90 or -90) or (sign > 0 and 180 or 0)
-			for i = 0, per - 1 do
-				local a = (i - (per - 1) / 2) * Plan.SEAT_PITCH
-				Furniture.chair(m, "Chair_" .. names[s] .. (i + 1), cx + ux * a + uy * sign * reach,
-					cy + uy * a + ux * sign * reach, yaw, zFloor, zFloor + Plan.SEAT_Z, zTop)
-			end
+	for _, p in g.places do
+		local seat = sides[p.side]
+		if type(seat) == "function" then
+			seat(m, p.label, p.x, p.y, p.yaw)
+		elseif seat then
+			Furniture.chair(m, "Chair_" .. p.label, p.x, p.y, p.yaw, zFloor, zFloor + Plan.SEAT_Z, zTop)
 		end
 	end
 	if opts.cover == "hood" then
-		hood(m, cx, cy, hoodR, zFloor, opts.zRaft)
+		hood(m, cx, cy, g.hoodR, zFloor, opts.zRaft, lights)
 	else
-		vent(m, cx, cy, along, length, zFloor, zTop, opts.rot and { "S", "N" } or { "W", "E" })
+		vent(m, g, zFloor, opts.rot and { "S", "N" } or { "W", "E" })
 	end
 	if opts.seatResponse then
 		local s = script.Parent.SeatResponse:Clone()

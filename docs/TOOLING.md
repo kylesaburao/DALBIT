@@ -8,7 +8,8 @@
 - **Always call `list_roblox_studios` first.** Instance ids change between
   sessions; pick the instance by placeId `104997607967276` (it lists as
   `DALBIT (placeId: 104997607967276)`).
-- `get_studio_state` shows Edit/Play mode. All work so far was in Edit mode.
+- `get_studio_state` shows Edit/Play mode. Builds run in Edit mode; the
+  pathfinding, seat-response and walk gates run in Play mode.
 - Tools used and how they behaved:
   - `execute_luau` (datamodel `Edit`): runs at a restricted capability. Reading
     `Lighting.Technology` failed with "lacking capability RobloxScript";
@@ -42,9 +43,9 @@ checksum recipe above).
 | Module | Mirror | What it holds |
 |---|---|---|
 | `Plan` | `Plan.luau` | Generated from `render_plan.py` (below). Layout: positions, footprints, heights, door sizes, wall thicknesses, fin angle, spawns, rails, and the walkability `TARGETS` (`{level, name, points, width}`) and `ARRIVAL_MAIN` / `ARRIVAL_LOWER`. |
-| `Kit` | `Kit.luau` | `Kit.world/yaw` (plan → world), `Kit.SLICE`, `Kit.Palette`, `Kit.Finish` (which palette entry a piece uses), `Kit.LightColor*`, `Kit.Detail` (every finish dimension, light value, seed; one entry each), helpers `box/boxAt/cylinder/subtract/light/folder/chunk/bands/tone/finish`. |
+| `Kit` | `Kit.luau` | `Kit.world/yaw` (plan → world), `Kit.SLICE`, `Kit.Palette`, `Kit.Finish` (which palette entry a piece uses), `Kit.LightColor*`, `Kit.Detail` (every finish dimension, light value, seed; one entry each, derived ones such as `VENT_BRASS` computed from others), helpers `box/boxAt/cylinder/segment/subtract/light/folder/chunk/bands/tone/finish`. `Kit.folder` asserts that an existing child of the name is a Folder. |
 | `Snapshot` | `Snapshot.luau` | `take(root)`, `lines(root)`, `sum(s)` (below). |
-| `Build` | `Build.luau` | `Build.building(root)`: the full shell, one folder per system in `Build.SYSTEMS` (`Build.system(root, name)` builds one); `Build.slice(root)`: the vertical slice (regression gate). Children: `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture`, `Walls`, `Core`, `Stair` (ModuleScripts, mirrored in `Build/*.luau`) and `SeatResponse` (Script template, `Build/SeatResponse.server.luau`). |
+| `Build` | `Build.luau` | `Build.building(root)`: systems → zones → props. The shell, one folder per system in `Build.SYSTEMS` (`Build.system(root, name)` builds one); the fit-out, one zone folder inside its system's folder per `{system, zone}` in `Build.ZONES` (`Build.zone(root, system, name)`); the props, a `Props` folder inside the zone's folder per entry in `Build.PROPS` (`Build.props(root, system, name)`). `Build.slice(root)`: the vertical slice (regression gate). Children: `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture`, `Walls`, `Core`, `Stair`, `Fitout` (fit-out constructors), `Props` (prop templates and table settings) (ModuleScripts, mirrored in `Build/*.luau`) and `SeatResponse` (Script template, `Build/SeatResponse.server.luau`). |
 
 - `Plan` is generated:
   ```bash
@@ -52,7 +53,7 @@ checksum recipe above).
   ```
   It exports every numeric UPPER_CASE constant of `render_plan.py`, then
   draws the sheet (`render_plan.build()`) to collect the walkability targets
-  and writes them as `TARGETS`. Push it into the place (e.g. `multi_edit`, or
+  and writes them as `TARGETS` (206 constants and 144 targets). Push it into the place (e.g. `multi_edit`, or
   set `Source` from `execute_luau` with the text in a long-bracket string)
   and compare checksums.
 - **`require` caches modules for the whole Edit session.** After changing a
@@ -83,6 +84,31 @@ checksum recipe above).
   ```
   `Build.slice` also builds into an unparented Folder, which leaves the place
   unchanged: use that for experiments and diffs.
+- **Build the fit-out in place** (asks the user first). Build a sibling
+  folder, not inside the live Building, then swap:
+  1. Push the changed modules and compare every checksum with its mirror.
+  2. From a fresh clone, build `Workspace.Dalbit.Building_Kit` with
+     `Build.system` for every entry of `Build.SYSTEMS`, then `Build.zone` for
+     every `Build.ZONES` entry, then `Build.props` for every `Build.PROPS`
+     entry, taking `S.take` of the new folder (or of the zone folder) after
+     each step and comparing it with the same step built unparented. Stop at
+     the first mismatch, unanchored part, or change outside
+     `Workspace.Dalbit`.
+  3. Before any gate, move the old `Building` to ServerStorage (phase 3:
+     `ServerStorage.Building_PreFitout`) and rename `Building_Kit` to
+     `Building`. Two Buildings in Workspace overlap part for part, which
+     doubles colliders, Seats and SpawnLocations and contaminates
+     pathfinding, walk tests and captures.
+  4. Run the gates on the live `Building`; delete the backup only after the
+     director's review and the user's approval.
+  ```lua
+  local c = game.ServerStorage.DalbitBuild:Clone()
+  local Build, S = require(c.Build), require(c.Snapshot)
+  local f = Build.zone(workspace.Dalbit.Building_Kit, "Main", "Kitchen")
+  return S.take(f):match("count[^\n]*")
+  ```
+  To rebuild one zone later, destroy its folder (props included) and run
+  `Build.zone` and, where it has props, `Build.props`.
 - Constructors take the target folder first, build a Model outside the
   DataModel (`Kit.chunk`), parent it and yield (`flush`), and return it.
 - Observed 2026-10-27:
@@ -112,8 +138,26 @@ checksum recipe above).
   - `character_navigation` reports "Success" even when it stops short (it
     does not route between floors from every start); read the
     HumanoidRootPart position on the server after each move.
+- Observed 2026-10-28 (phase 3):
+  - **Unparented parts can't be raycast.** Measure an unparented build by
+    bounding boxes (the narrowest gap at any height below `AVATAR_H`); use
+    the clearances gate's rays only on a build in Workspace.
+  - **`character_navigation` sits the avatar in any Seat it brushes**,
+    loungers and stone benches included. Route walk tests through aisle
+    centres; to get up, set `Humanoid.Sit = false`, jump and `MoveTo` away at
+    once (Space alone can re-seat it on landing).
+  - **A SurfaceGui at `LightInfluence` 1 renders black in an unlit spot**:
+    the wordmark text (captures 04, 05) is lit like its dark plate. Setting
+    `LightInfluence` 0 on the client in Play shows whether the text renders
+    (capture 05b); the place keeps 1 (the user's choice) until phase 5.
+  - **A Humanoid climbs stacked fronts** (door panels, knob rails, handles,
+    an overhanging work top) as a ladder, and steps up anything about 2.8
+    high. The user allows climbing ("This is a game, keep it fun"): don't
+    fight it, and build no anti-climb measures (README §17).
+  - Requiring a lone `Kit` clone fails (`Kit` requires its sibling `Plan`):
+    clone the whole `DalbitBuild` folder.
 
-## Walkability gate in Play mode (phase 2)
+## Walkability gate in Play mode
 
 Pathfinding to every exported target, from the arrival point of its floor,
 with `AgentRadius = width / 2` and `AgentHeight = AVATAR_H`
@@ -128,6 +172,56 @@ with `AgentRadius = width / 2` and `AgentHeight = AVATAR_H`
   12-wide core door at radius 7) to show the gate discriminates.
 Targets are found on the floor by a downward ray from 4 above the floor
 level, so the pit (−2) and the VIP ledge (+1) need no z in the export.
+- Phase 3 result: 138 of 144 pass; the six NoPath are navmesh limits the
+  user accepted (README §19): the four width-12 hall targets beside the
+  12.00-wide lanes fail only at radius 6, and a dead-end 6.4 aisle at x 136
+  fails at radius ≥ 3. Probe a failure at radius 6 down to 1 and walk it with
+  an avatar before calling it a navmesh limit.
+- The navmesh rounds some 4.8 gaps between channel cubes open and others
+  shut, so a control path across a channel at radius 3 can detour through
+  another gap. Avatars can step through every gap.
+
+## Seat-response test in Play mode
+
+For each case (a new terrace grill, the slice terrace grill, a new light-less
+table, a slice table with its HoodLight, a banquette bench Seat): record the
+assembly's parts (world Y of centre, top, bottom, size; a union by bounding
+box) and any HoodLight colour; `PivotTo` the player's character above the
+Seat and call `Seat:Sit(humanoid)`; wait `TWEEN_TIME` + 1 and record again;
+then set `humanoid.Sit = false`, destroy the SeatWeld, `PivotTo` an aisle
+point, wait again and record. Pass: a vent rises `VENT_RISE` with its posts
+lengthening from fixed bottoms, and its risen top stays below the seated
+head's bottom (the chin: 23.969 for an R15, the risen top 23.800); a hood
+drops `HOOD_DROP` with its rod's top fixed at the raft; a HoodLight tweens to
+`LightColorSeated` and back; everything returns exactly; no console errors.
+
+## Built clearances: `studio/gates/clearances.luau`
+
+Run it with `execute_luau` (datamodel `Edit`). It casts rays both ways from a
+probe point against collidable parts under the root and prints one line per
+measure: label, built, plan value, the parts hit. Probes and plan values come
+from `Plan` (and `Kit.Detail` for build-detail sizes).
+- Root: `Workspace.Dalbit.Building` by default; to gate another build (a
+  sibling rebuild), set `_G.gateRoot` to its folder first. It is cleared on
+  use, and the first output line names the root measured.
+- **Probe height:** probe at the height of the surface the plan registers,
+  not blindly at one height: just above the floor for channel cubes, just
+  under `COUNTER_Z` for standing-table and work tops, through a grill table's
+  top or its chairs' backs, under `BALUSTRADE_H` for the void balustrade.
+  Where the plan registers a reach round an obstacle (`STAND_REACH`), the
+  line measures the solid edge and its plan value adds the reach.
+- A line reads short of its plan value where the plan measures to a glass
+  centreline or a void edge and the ray hits the glass face or the
+  balustrade shoe (phase 3: six such lines, all above the standard).
+
+## Captures
+
+Verification views are kept per phase, each camera position (world camera →
+look-at) recorded in SESSION-LOG: `docs/slice-captures/`,
+`docs/kit-lock-captures/`, `docs/shell-captures/`,
+`docs/fitout-main-captures/` (phase 3; plan crops in its `plan/` folder).
+`screen_capture` returns a 1830 × 1080 JPEG; hide the avatar
+(`Transparency` 1, Play only) or park it out of frame.
 
 ## Snapshot: prove two builds are the same
 
@@ -164,10 +258,12 @@ i=b.rstrip(b'\n').rfind(b'\n')+1; s=0
 for c in b[:i]: s=(s*31+c)%1000000007
 print(len(b), b[:i].count(b'\n'), s, b[i:])"
 ```
-- `studio/snapshots/building.txt`: `Workspace.Dalbit.Building`, the full shell
-  (2,715 lines, checksum 770339054).
+- `studio/snapshots/building.txt`: the full shell before the fit-out (2,715
+  lines, checksum 770339054). After the phase 3 review it takes the furnished
+  building's baseline (expected 5,552 lines, checksum 164796100).
 - `studio/snapshots/vertical-slice.txt`: the slice `Build.slice` must still
-  reproduce (unparented; the `VerticalSlice` folder is no longer in the place).
+  reproduce (unparented; the `VerticalSlice` folder is no longer in the place):
+  489 lines, checksum 546628619.
 - `studio/snapshots/vertical-slice-gate-a.txt`: the slice before kit lock's
   approved changes (the hand-built original; Gate A rebuilt it exactly).
 
@@ -180,6 +276,13 @@ new values minus each group. A line removed or added in the full diff
 depends on group g when it changes with g alone (removed lines) or disappears
 when only g is reverted (added lines). Every changed line must depend on at
 least one changed group.
+
+Phase 3's VENT trace used the same method on the slice terrace grill: the new
+kit with `VENT_Z` and `VENT_T` overridden back reproduced the old slice and
+`building.txt` exactly; each of the four changed vent lines changed with
+`VENT_Z` alone, `VENT_T` alone or both; the same was then done for
+`VENT_BRASS`. The candidate went to the director before `vertical-slice.txt`
+was re-baselined.
 
 ## Plan generator: `plans/render_plan.py`
 
@@ -206,8 +309,14 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   `CLUB_AXIS_Y`, `CLUB_DOOR`, `VESTIBULE`, `DANCE`, `DJ_CLUB`, `DJ_PLATFORM`,
   `SPEAK_DOOR`, `VIP_RAIL_Y`, the `Z_*` height levels, `PIT_DEPTH`,
   `VIP_RISE`, and the clearance constants `CLEAR_PRIMARY = 12`,
-  `CLEAR_AISLE = 6`, `CLEAR_COLUMN = 6`). Change geometry here, not in
-  literals elsewhere.
+  `CLEAR_AISLE = 6`, `CLEAR_COLUMN = 6`), and the main-floor fit-out's
+  (`CHANNEL_*` and `CHANNEL_CUBES`, `STAND_*`, `HOST_DESK`, `WORDMARK`,
+  `DJ_*`, `LOUNGE_*`, `KITCHEN_*`, `BUTCHER`, `BANQUETTE*`, `CORE_RAFT`,
+  `NORTH_RAFTS`, `WING_RAFT`, `KITCHEN_RAFT`, `RAFT_CUTOUTS` from
+  `raft_cutouts()`, `PLANTER_*` and `PLANTER_BAYS`, `LOUNGER_*`,
+  `BENCH_ROWS`, `COUNTER_Z`, `VENT_*`). Change geometry here, not in
+  literals elsewhere. The water channels are walkable; only their stone cubes
+  are registered solid.
 - **Registries:**
   - `reg(level, name, x0, y0, x1, y1, kind)` records a footprint in `OBST`.
     `kind="item"` (furniture, default) is checked against columns and blocks
@@ -238,9 +347,9 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
     registers each seated side as its own target.
 - Expected output when everything is fine:
   ```
-  column clearance (min 6): 774 pairs checked, 0 below minimum
+  column clearance (min 6): 873 pairs checked, 0 below minimum
   ...ok lines for each walkway...
-  walkability main: 90 targets from (68.0, 138), 0 unreachable
+  walkability main: 102 targets from (68.0, 138), 0 unreachable
   walkability lower: 42 targets from (82.0, 100.0), 0 unreachable
   ```
 - When you add furniture, register it with `reg` (or draw it with `table`)
@@ -265,3 +374,8 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   columns-first including cells under the lawn).
 - Full shell (2026-10-27): a general-purpose "Snapshot Scribe" subagent paged
   `studio/snapshots/building.txt` (2,715 lines) out of Studio, read-only.
+- Main-floor fit-out (2026-10-28): BA1 used subagents for the surveys, the
+  plan draft, each zone's constructors, the place writes (one writer at a
+  time), the gate runs, the walk test and the captures; Sonnet subagents for
+  the mechanical work (traces, checksums, snapshot re-derivations, the
+  clearances run). Who did what is in SESSION-LOG §17.
