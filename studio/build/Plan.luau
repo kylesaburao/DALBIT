@@ -72,6 +72,7 @@ return {
 	TABLE_TOP_Z = 3,
 	TERRACE_X = 162,
 	TERRACE_Y = {64, 84, 124, 144, 164, 184},
+	UMBRA_DOOR = {27, 33},
 	VENT_INSET = 0.6,
 	VENT_T = 0.8,
 	VENT_W = 0.9,

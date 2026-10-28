@@ -1,6 +1,6 @@
 --[==[
-GLORIOUS K-BBQ — PLACE README
-==============================
+DALBIT (달빛) — PLACE README
+============================
 This script holds the place's context: the design language, the spatial plan,
 the binding decisions, the build workflow and the open items. It contains no
 code and is disabled. Read it in full before exploring or changing the place,
@@ -27,6 +27,12 @@ Tone         Quiet future. Technology is invisible; the future shows through
              no sci-fi surfaces.
 Identity     Korean identity is subtle and abstracted: proportion, materials,
              rhythm. No literal motifs.
+Brand        DALBIT (달빛, "moonlight"): one house, three venues, one evening
+             (docs/BRAND.md in the repo). HWA (화, fire): the Korean BBQ,
+             i.e. the main floor plus the lower floor's glass bar, communal
+             grill, bar lounge and private rooms. UMBRA (shadow): the
+             speakeasy. ECLIPSE (darkness): the night club. The evening runs
+             Fire -> Shadow -> Darkness; each venue can be visited alone.
 Fidelity     PC-first fidelity. Geometry is Parts and unions only (no custom
              meshes). Built-in Roblox materials only (no MaterialVariants, no
              uploaded textures).
@@ -53,7 +59,7 @@ World        plan x -> world +X, plan y (north) -> world -Z, plan z -> world
              one PivotTo of Workspace.KBBQ.
 Doors        All 10 high. Widths: 14 sliding openings (portal, east wing),
              12 double doors (core lift lobby, glass bar), 8 (club flush and
-             inner doors, service lift, kitchen), 6 (hidden speakeasy door).
+             inner doors, service lift, kitchen), 6 (the two hidden UMBRA doors).
 Steps        Changes of level use 1-stud risers.
 
 
@@ -170,7 +176,7 @@ Private rooms     Walnut rooms with glowing sliding screens. North row: four
                   West side: four rooms. Tables seat 4.
 Staff route       Service lift (north door) -> west lane -> under the
                   stair -> bar door.
-Night club        Behind solid walls under the portal and east wing, top two
+ECLIPSE (club)    Behind solid walls under the portal and east wing, top two
                   thirds (north of the partition at y 80). Entry is a
                   2-stage door on the club axis (y 170): flush door in the
                   bar-lounge wall -> vestibule with coat check and security
@@ -185,11 +191,12 @@ Night club        Behind solid walls under the portal and east wing, top two
                   wall and a VIP ledge to the south at +1 (one riser at the
                   rail gap) with a rail overlooking the pit and two booths.
                   This is a club, not a bar.
-Speakeasy         Bottom third, south of the partition. Reachable only from
-                  the club, through a hidden flush door at the end of the
-                  club's south-west corridor. Bar against the partition with
-                  a dim backlit back-bar, three armchair groups, booths along
-                  the south wall.
+UMBRA (speakeasy) Bottom third, south of the partition. Two hidden 6-wide
+                  doors: one in the bar-lounge wall (x 144, y 27-33), so
+                  UMBRA can be visited on its own, and one from ECLIPSE at
+                  the end of the club's south-west corridor. Bar against the
+                  partition with a dim backlit back-bar, three armchair
+                  groups, booths along the south wall.
 
 
 7. MATERIALS AND COLOUR (built-in materials only)
@@ -238,12 +245,17 @@ Time of day       Fixed golden hour into dusk.
 Rule              All architectural light is hidden: coves, wall washers,
                   glowing panels, the light shaft. The only visible fixtures
                   are the grill hoods / pendants and a few small brass lamps.
-                  One warm colour temperature everywhere.
+                  One warm colour temperature everywhere except inside
+                  ECLIPSE (below).
 Mood by zone      Main floor bright and open; lower floor dark and intimate;
                   club and speakeasy dimmest.
 Light colour      255,196,140 (about 2800 K) for every light; a seated hood
                   warms to 255,176,112. The one exception is fire: grill
                   ember PointLights are 255,156,84.
+ECLIPSE           The one zone exception: inside the club only, cool
+                  moonlight-white and controlled, music-driven light are
+                  allowed (for example a corona of light around the dark
+                  pit). None of it is visible from HWA or UMBRA.
 Neon              The only self-lit material. Use it only recessed and at low
                   value (Glow and Embers in section 7); real illumination
                   comes from SurfaceLight / SpotLight / PointLight.
@@ -307,8 +319,10 @@ its doors; low and close in the speakeasy.
 ----------------
 UI is minimal and editorial: off-white and charcoal panels, thin brass rules,
 clean sans-serif with a Korean typeface for headings, food-photograph item
-cards. The brand is a discreet brushed-brass wordmark (Korean + Latin) at the
-core door, on the host desk and on the mega-deck band facing the city.
+cards. The brand is a discreet brushed-brass wordmark, "달빛 · DALBIT" (Korean +
+Latin), at the core door, on the host desk and on the mega-deck band facing
+the city. It is the only sign in the building: the venue names HWA, UMBRA and
+ECLIPSE appear only in the UI.
 
 
 16. SKYLINE (2100)

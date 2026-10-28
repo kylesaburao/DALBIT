@@ -1,6 +1,6 @@
 # Handoff: start here
 
-This file lets a new session (human or Claude) pick up Glorious K-BBQ with no
+This file lets a new session (human or Claude) pick up Dalbit (달빛) with no
 memory of the session that produced it (2026-10-27). Read it first, then the
 files it points to.
 
@@ -24,6 +24,7 @@ built in Studio yet.
 | Build kit | [`studio/build/Kit.luau`](../studio/build/Kit.luau) | Mirror of `ServerStorage.KBBQBuild.Kit`: world mapping, palette, slice extents, part helpers. |
 | Slice captures | [`docs/slice-captures/`](slice-captures/) | Verification views of the vertical slice. |
 | Roadmap | [`docs/ROADMAP.md`](ROADMAP.md) | Phases 0–7 and the director review loop. |
+| Brand identity (DALBIT: HWA, UMBRA, ECLIPSE) | [`docs/BRAND.md`](BRAND.md) | The user's brand document, verbatim; how it maps onto the plan is DECISIONS "Brand". |
 | Every decision with its answer | [`docs/DECISIONS.md`](DECISIONS.md) | Interview rounds Q1–Q52 plus every later correction, with what superseded what. |
 | Chronological record of the session | [`docs/SESSION-LOG.md`](SESSION-LOG.md) | Every user request, in order, and what was done. |
 | How the plan evolved | [`docs/PLAN-EVOLUTION.md`](PLAN-EVOLUTION.md) | The five early layout options, C2, C3, and each later revision. |
