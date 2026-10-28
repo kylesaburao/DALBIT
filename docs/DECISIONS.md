@@ -694,3 +694,59 @@ proposals; "(rec)" marks the director's recommendation.
   UMBRA targets fail, as they must.
 - **README §18/§19**: the two mentions of `ServerStorage.Building_PreFitout`
   (deleted after phase 3) are removed (the brief's correction).
+
+## Context (2026-10-28, phase 5a builder session BA1)
+
+I (BA1) proposed these as one numbered list (§5 of `docs/prompts/06-context.md`;
+the working record is `docs/context-notes.md`, with the plan sketch
+`docs/context-captures/plan/context-plan-v1.png`). The director put them to
+the user and relayed the answers verbatim. "(rec)" marks my recommendation,
+or the director's where the row says so; the user's own answers are quoted.
+Place writes were confirmed with the user in this session and each cleared
+with BA2, who ran phase 4 in the same place at the same time.
+
+| # | Question | Options | Decision | Status |
+|---|---|---|---|---|
+| C1 | Phase 5's order (the director's interview, before the brief) | **Split: 5a context now, in its own lane; 5b lighting and sound after phase 4 (the director's rec)** | **Split.** 5a builds in its own folders (`ServerStorage.DalbitContext`, `Workspace.DalbitContext`, `studio/context/`, `docs/context-notes.md`) and never touches BA2's files; its notes merge into the shared docs after phase 4 is committed. The brief's scope, also the director's rec: a ring of about 10 megatalls, Dalbit's own tower above and below the junction, 6–8 air taxis on 3 routes | Current: 5a done, 5b next |
+| C2 | Transient test write before the answers | The brief allowed unparented prototypes only; unparented parts don't render, so a tower's read in the haze can't be judged without a write | **Transient write**: the user's choice (relayed by the director; I confirmed it with the user). A test tower at plan (420, −470) and two parked taxis in `Workspace.DalbitContext`, destroyed afterwards; `Workspace.Dalbit.Building` unchanged (5552 / 164796100). The same method served the second test and the in-place signature test | Current (method) |
+| C3 | Detail, during the first test | — | The user: **"Please add more detail. This is too low poly."** The 49-part low-poly test tower (captures 01–03) became a detailed one of 499 parts (04–07): bronze fins every 16, a slab edge per floor, Kit.Glow window panels behind the fins on about 22% of floors, junction floors with columns, lawn and trees, a setback, an open crown and a mast | Current direction; supersedes the brief's "cheap in parts, large simple parts" |
+| C4 | §5.1 Scale and layout | **(a) 11 towers (rec)**: six near (NW, the NE-a/NE-b twins with sky bridges, E, SE, SW), three mid (ESE, WNW, WSW), two far ghosts centred on the portal axes (N, S) / fewer, bigger near towers / everything at mid and far | **(a)**, the ring in `context-plan-v1`, with the sun corridor at bearing 256° (5° up) kept clear. Scale inferred at 1 stud ≈ 0.3 m, so the ground is at z −2000; the ring sits about 300–1,000 from the façade, inside the measured haze | Slots, tiers and sun corridor current; the one-kit block massing superseded by C11 |
+| C5 | §5.2 Massing kit and part budget | **About 500 parts per near tower, 200 per mid, 60 per far, about 4,900 in all; budget ≤ 5,000, LOD in phase 7 as the fallback (rec)** / half the detail on the near tier (about 2,500) | The user's own answer: **"Add even more detail to the latest."** No cap; a second test first, with before/after captures, part counts and a performance note | Detail direction current; the per-tower figures superseded by C6 |
+| C6 | Budget after the second test (4,898 parts built transiently: SE 1,018, NE-a 986, NE-b 866, ESE-mid 391, bridges 90, own tower 1,513, a taxi 17) | **About 8,850 parts for the full ring, LOD-ready (rec)**: the fine-detail families (mullions, spandrels, lit panels, people) in `_Detail` models for a phase 7 client LOD switch | **About 8,850, LOD-ready (rec)**, with a limit: at most 10% over, or BA1 stops. Built 8,882, of which 4,126 in `_Detail` | `_Detail` structure current; the 8,850 figure superseded by C14 |
+| C7 | §5.3 Dalbit's own tower | **(a) (rec)**: the plate's 240 × 240 continues above the deck top and below the deck bottom, faces set back `GLASS_IN` so the deck bands read as transfer slabs, a slab edge every floor, fins at the junction's `FIN_STEP`, lit panels, detail to ±1,400; option: the next sky junctions about 600 above and below / floor bands only / fins only | **(a) plus the repeating junctions** about 600 above and below, with the same detail direction (`OWN.junction_gap`) | Current |
+| C8 | §5.4 Air taxis | **(a) (rec)**: 8 craft (24 × 7 capsules) on 3 closed routes (north 3 at 55 studs/s, east 3 at 45, south 2 at 50 below the datum), one Script with RunContext Client placing each craft on a Catmull-Rom loop by `GetServerTimeNow()`, server parts at rest / a server Script with TweenService (jitter, and the snapshot breaks) | **(a)**. The Play-mode capture and the streaming check need BA2's clearance | Current; supersedes the brief's "simple tweened motion" |
+| C9 | §5.5 Finishes | **Context.Finish TowerGlass (Glass 74,76,78, Reflectance 0.15, opaque), SlabEdge (Concrete 176,170,160), TaxiBody (SmoothPlastic 222,216,206) (rec)**; Kit.Glow reused for windows and running lights; no Light instances | **Approved (rec)** | Current |
+| C10 | §5.6 How it reads | Junction trees too small at 450+: bigger canopies (rec); the default skybox's moon shows large and low in the ESE | **Bigger canopies (rec)**; the moon is a **phase 5b input** (Lighting is frozen) | Current |
+| C11 | Signature towers | — | The user: **"more architectural variation for each of the exterior towers. Imagine each is the magnus opus for a given developer. Keep the same futuristic time scale but keep asian influence. Take influences from Parc One, Lotte World, and others."** My proposal (the table in `docs/context-notes.md`): 10 original designs in the 11 slots, the twins sharing one; the slots, sun corridor, taxi clearances, haze tiers, `_Detail` grouping, lit floors at Kit.Glow, the own tower and the taxis kept; parts only, built-in materials, "quiet future"; about 9,350 parts | Current, as amended by C12; supersedes the one-kit ring of C4 |
+| C12 | Replicas | — | The user: **"Please ensure they are not direct replicas."** Each design takes a cue and departs from it clearly: Hanji Lantern folds at three creases with a square lantern crown; the Dancheong twins' frame steps in at each belt, with gongpo brackets and a red ring beam with an eave lip; the Jade Pagoda has 6 diminishing tiers turned 0°/45° in turn; the Dragon Garden twists +60° to a mid-height knot and back; the Lotus Star is one tower whose octagram becomes 16 points, petals round a low cap, no spire; the Bamboo Prism has node rings and culm-cut tops, no bracing, no masts; the Ink Stone's piers lean and end at different heights; the Garden Breaks' breaks turn round the faces; the Sky Park is two slabs joined by a rice-terrace bridge, no boat, no third slab; the Horizon Conservatory is three towers round a square ring | Current |
+| C13 | New finishes for the signature towers | **SilverGlass (Glass 150,158,160, Reflectance 0.25), JadeGlass (Glass 64,92,84, Reflectance 0.2), FrameRed (Metal 128,46,36), each with a fallback (TowerGlass, TowerGlass, Kit Fin bronze) (rec)**. README §7's "no painted accent colours" governs Dalbit itself, so FrameRed needed the user's yes for a neighbour | **Approved as starting values (rec)**, to be judged in the in-place captures. `ContextPlan.SIGNATURE_FINISHES` switches each to its fallback. In place: SilverGlass and JadeGlass read well; FrameRed reads as a haze-dulled oxide red | Current |
+| C14 | Polish after my lineup review (built unparented: 8,590 parts; the far towers read as bare sticks, Sky Park's terrace bridge as a staircase, the Bamboo Prism as a plain stepped block) | **(a) about +500 parts to about 9,100 (rec)**: far crowns and setbacks, planted rice terraces, a larger lit conservatory ring, stronger bamboo nodes, more lean and contrast on the Ink Stone | **(a)**. Built 8,911 (skyline 7,262) | Current; supersedes C6's 8,850 |
+| C15 | Far features in the haze (the in-place test: the Sky Park terraces at about z 1,650 and the conservatory ring at about z 1,440 vanished at slant ranges of 1,700–2,300) | **(a) lower them to about z 300–500 (rec)** / (b) keep them as ghosts and trim / (c) move the far towers closer | **(a)**: the terraces top out at z 500 (about 451–500 with the soffit), the ring at z 360–436 (`DESIGNS`); parts unchanged at 8,911 | Current |
+| C16 | Commits | My proposal: two commits, the 5a paths first, then this merge into the shared docs after phase 4 is committed | **Approved by the user**: ef3c0b4 (the context kit, mirrors, snapshot, captures and notes), then this docs merge | Current |
+| C17 | The old ring's backup (`ServerStorage.DalbitContext_Prev`, the 8,882-part ring moved there model by model before the rebuild) | My proposal: delete it after the director's review | **Deleted**, after the director's review passed, with the user's approval | Current |
+
+### Made while building (phase 5a, reported to the user and the director)
+- **Bridges inside NE-a's model**: the twins' sky bridges are built by NE-a's
+  recipe (`TOWERS` entry `bridge`), so the skyline has one model per slot.
+- **Air-taxi data on the instances**: the routes (world waypoints, speed,
+  craft count) and `ContextPlan.TAXI`'s bank and bob values are attributes on
+  the Taxis model, so TaxiMotion on the client reads them without the
+  server's modules; each craft carries `Route` and `Slot`. The server's craft
+  are parked at their waypoints, nose toward the next.
+- **TaxiMotion captured at load**: Context holds its TaxiMotion template from
+  the moment the module loads, because `script.Parent` read inside a
+  function of a module required from an unparented clone came back nil
+  (TOOLING).
+- **One chunk per write**: each tower Model is parented before its chunks
+  are flushed, so each write into the DataModel is one chunk.
+- **Every context part is decor**: anchored, no collision, no touch, no
+  shadow.
+- **Signature code**: shared primitives in Context (`stack`, `garden`,
+  `plate`, `prism` with WedgeParts, `line`/`beam`, `ring`, `louvres`, `ribs`,
+  `chamfered`, `bands`, `mast`, a general `bridge`, and `slabTower` for the
+  far towers), one recipe per design in `Context.designs`, design data in
+  `DESIGNS`; the checks use each design's real plan extents. WedgePart
+  orientation was confirmed in place (the eave corners point up).
+- **The old ring kept for the review**: before the signature rebuild, the
+  8,882-part ring moved model by model to `ServerStorage.DalbitContext_Prev`
+  (deleted under C17).

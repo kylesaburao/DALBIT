@@ -169,6 +169,116 @@ checksum recipe above).
   - Requiring a lone `Kit` clone fails (`Kit` requires its sibling `Plan`):
     clone the whole `DalbitBuild` folder.
 
+## Context kit in the place: `ServerStorage.DalbitContext`
+
+The context (README §13, §16, §20) has its own kit, mirrored byte-for-byte
+in `studio/context/` (compare with the checksum recipe above).
+
+| Module | Mirror | What it holds |
+|---|---|---|
+| `ContextPlan` | `ContextPlan.luau` | Generated from `context_plan.py` (below): `GROUND_Z`, `FADE_GONE`, `TIERS`, `OWN`, `DESIGNS`, `SIGNATURE_FINISHES`, `JUNCTION_H`, `JUNCTION_DECK`, `BRIDGE`, `TAXI`, `TOWERS` (with a seed each), `ROUTES`. |
+| `Context` | `Context.luau` | `Context.Finish`; constructors `segment`, `junction`, `crown`, `mast`, `bridge`, `stack`, `garden`, the design recipes in `Context.designs`, `tower`, `ownTower`, `skyline`, `taxi`, `taxis`, `build(root)`. It requires `ServerStorage.DalbitBuild.Kit` (the live folder, not a clone) read-only for the plan → world mapping, the palette and the part helpers, and its sibling `ContextPlan`. |
+| `TaxiMotion` | `TaxiMotion.client.luau` | Script template (RunContext Client, disabled); `Context.taxis` clones it, enabled, into the Taxis model. |
+
+- **`studio/context/context_plan.py`** is the source of truth for every
+  context value. It reads the building's values from
+  `studio/build/Plan.luau`. Pure Python 3:
+  ```bash
+  cd studio/context
+  python3 context_plan.py                       # prints the checks only
+  python3 context_plan.py OUT.svg ContextPlan.luau   # also the sketch and the export
+  ```
+  Each `.svg` argument gets the top-down sketch (rasterise it with the
+  headless-Chrome line under "Plan generator"), each `.luau` argument the
+  `ContextPlan` export. It prints the scale, ground z and sun bearing; per
+  tower its gap to the plate, the sun corridor (clear, with its margin, or
+  behind the plate), bearing, tier and how far the design reaches past its
+  slot; per taxi route its length, lap time and distance to the plate and
+  to the nearest tower; the part estimate from each design's `target`; then
+  `checks PASS` or `FAIL`, and it exits non-zero on a fail. The checks use
+  `extents(t)`, every design's real plan reach, so a new design adds its
+  case there. Change values here, run it, keep the checks passing, re-export
+  `ContextPlan.luau`, push it into the place and compare checksums.
+  Expected output ends:
+  ```
+  north        1336     24       320          98  ok
+  east         1935     43       301          75  ok
+  south (bel   1524     30       330          76  ok
+  ...
+  checks PASS
+  ```
+- **`studio/context/render_elevations.py`** draws offline elevations of the
+  signature towers from Snapshot lines (unparented parts don't render in
+  Studio): for each design, the view from the plate centre toward the
+  tower (orthographic, z-buffered) with a small plan, and one lineup sheet
+  at one scale, rasterised with headless Chrome:
+  ```bash
+  python3 render_elevations.py [--suffix=-v2] [--only NW,E] PARTS.txt OUT_DIR
+  python3 render_elevations.py --log [--suffix ...] [--only ...] TAG OUT_DIR
+  ```
+  `PARTS.txt` holds one `<tower>|<Snapshot line>` per line; with `--log`
+  the rows come from the newest Studio log (below). Its docstring has the
+  Luau that prints them.
+- **Build the context in place** (asks the user first). Push the changed
+  modules and compare every checksum with its mirror. Take
+  `S.take(workspace.Dalbit.Building)` before and after: the context build
+  must leave it unchanged. Build from a fresh clone, one step per call,
+  holding the clone in `_G` (it persists between `execute_luau` calls):
+  ```lua
+  local c = game.ServerStorage.DalbitContext:Clone(); _G.ctxClone = c
+  local Context = require(c.Context)
+  local sky = Instance.new("Folder"); sky.Name = "Skyline"; sky.Parent = workspace.DalbitContext
+  Context.skyline(sky)
+  -- next calls: require(_G.ctxClone.Context).ownTower(workspace.DalbitContext)
+  --             require(_G.ctxClone.Context).taxis(workspace.DalbitContext)
+  ```
+  The reference is the same clone built unparented,
+  `Context.build(Instance.new("Folder"))`; compare the two with
+  `require(game.ServerStorage.DalbitBuild:Clone().Snapshot).take(root)`
+  (8911 / 510345112 now, `studio/snapshots/context.txt`). Before a rebuild,
+  move the old models to a ServerStorage backup, and delete it only after
+  the director's review and the user's yes. `Context.tower` parents each
+  tower Model before flushing its chunks, so each write into the DataModel
+  is one chunk. Context requires the live `DalbitBuild.Kit`, so `require`
+  caching applies to it: after changing a DalbitBuild module in the same
+  Edit session, the context build can still see the old Kit.
+- **Export a large snapshot through the Studio log.** Paging 8,911 lines out
+  through `execute_luau` returns is slow; print them instead. Print each
+  line from Studio tagged and numbered (for example `TAG|<n>|<line>|END`), with a `task.wait()` every 250 prints so
+  Studio stays responsive, then read the rows from the newest
+  `~/Library/Logs/Roblox/*Studio*.log` in order of `n` (a gap or a
+  conflicting repeat is an error; `from_log` in `render_elevations.py`
+  does the same for its rows), write them with the count line, and check
+  the count and checksum with the snapshot recipe below.
+- **Measure the haze with camera-only captures**: no parts written, only
+  `screen_capture` camera positions at set distances from the building (the
+  massing and its contrast against the fog), and from higher up at a slant
+  (README §16: captures 00a–00d).
+- **Persistent streaming check** (Play, BA2's window at the time):
+  `Workspace.StreamingEnabled` is on, so on the client count the BaseParts
+  under `workspace.DalbitContext` and compare with the snapshot's count
+  (8,911): every Persistent model streams to every client. Check the
+  snapshots again after Play.
+- **Frame time** (Play, client): `Stats.RenderCPUFrameTime` read on the
+  client, averaged over 2 s, at the same view with and without the context
+  (README §19: +1.6–2.0 ms).
+- Observed 2026-10-28 (phase 5a):
+  - **`script.Parent` came back nil at call time** inside a function of a
+    module required from an unparented clone. Capture what the module needs
+    from `script.Parent` when it loads: Context holds its TaxiMotion
+    template from load.
+  - **`screen_capture` timed out with many parts loaded** (twice during the
+    second test). TaskStop the hung call and take it again, one capture at a
+    time.
+  - **`screen_capture` ignores a client Scriptable camera.** Aim it with a
+    camera position instead; for a moving craft, aim about 1.5 s ahead of
+    it.
+  - **`Stats.RenderCPUFrameTime` is readable on the client;
+    `RenderGPUFrameTime` reads 0 in Studio**, and the frame is capped at
+    33.3 ms in Studio, so only RenderCPU shows the cost.
+  - `execute_luau` can read `Workspace.StreamingEnabled` but not the other
+    streaming properties.
+
 ## Walkability gate in Play mode
 
 Pathfinding to every exported target, from the arrival point of its floor,
@@ -268,8 +378,11 @@ look-at) recorded in SESSION-LOG: `docs/slice-captures/`,
 `docs/kit-lock-captures/`, `docs/shell-captures/`,
 `docs/fitout-main-captures/` (phase 3; plan crops in its `plan/` folder),
 `docs/fitout-lower-captures/` (phase 4; plan crops and the §4 proposals in
-`plan/`, the facade tint test in `tint/`). Camera positions are given in plan
-coordinates (x, y, z) and passed as world (x, z, −y).
+`plan/`, the facade tint test in `tint/`), `docs/context-captures/` (phase
+5a; the plan sketch in `plan/`, the signature towers' elevations, in-place
+test and ring captures in `signature/`). Camera positions are given in plan
+coordinates (x, y, z) and passed as world (x, z, −y); the context's are
+recorded in world coordinates.
 `screen_capture` returns a 1830 × 1080 JPEG; hide the avatar
 (`Transparency` 1, Play only) or park it out of frame.
 
@@ -308,10 +421,10 @@ i=b.rstrip(b'\n').rfind(b'\n')+1; s=0
 for c in b[:i]: s=(s*31+c)%1000000007
 print(len(b), b[:i].count(b'\n'), s, b[i:])"
 ```
-- `studio/snapshots/building.txt`: the building after the main-floor fit-out
-  (5,552 lines, checksum 164796100). After the director's review of phase 4
-  it takes the lower-floor fit-out's baseline (7,613 lines, checksum
-  600961001).
+- `studio/snapshots/building.txt`: the building after the lower-floor
+  fit-out (7,613 lines, checksum 600961001).
+- `studio/snapshots/context.txt`: `Workspace.DalbitContext` (8,911 lines,
+  checksum 510345112), exported through the Studio log (above).
 - `studio/snapshots/vertical-slice.txt`: the slice `Build.slice` must still
   reproduce (unparented; the `VerticalSlice` folder is no longer in the place):
   489 lines, checksum 546628619.
@@ -434,3 +547,7 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   code, unparented tests), Sonnet push-and-build agents, gates agents
   (clearances, pathfinding, walk tests, captures), a tint-test agent (Play
   only) and survey agents. Who did what is in SESSION-LOG §18.
+- Context (2026-10-28, phase 5a): BA1 used an implementer subagent for the
+  signature-tower code (unparented builds and elevations) and a Sonnet
+  subagent to export `studio/snapshots/context.txt`, each reviewed by BA1.
+  Who did what is in SESSION-LOG §19.

@@ -11,6 +11,10 @@ Companion files (outside the place, in the project folder k-bbq-roblox/):
   plans/render_plan.py        source of truth for every plan coordinate; it
                               redraws the sheet and prints the clearance and
                               walkability checks
+  studio/context/context_plan.py
+                              source of truth for every context value
+                              (skyline, own tower, air taxis); it prints
+                              the context checks and exports ContextPlan
   reference-images/           the client's architectural reference photos
 
 
@@ -465,6 +469,10 @@ EclipseGlass; BarSoju and BarBrown the soju and brown glass without their
 transparency (the glass bar's bottles); Books, the book-spine tones in turn.
 Build code reads all of these from ServerStorage.DalbitBuild.Kit
 (Kit.Palette, Kit.Finish).
+The context (section 20) reuses Kit.Palette and adds its own finishes in
+Context.Finish (ServerStorage.DalbitContext.Context): TowerGlass, SlabEdge,
+TaxiBody, SilverGlass, JadeGlass and FrameRed, approved by the user, values
+in section 20. Changing them needs the user's approval too.
 
 
 8. FORM
@@ -564,6 +572,19 @@ long dark-stone benches.
 ----------
 Always slow and small: facade fins drift with the sun, cabana fabric sways,
 hoods and vents respond to seating, air taxis glide on fixed routes.
+Air taxis         8 craft on 3 fixed closed routes (ContextPlan.ROUTES:
+                  north 3 craft, east 3, south 2 below the datum), each a
+                  Catmull-Rom loop through its route's waypoints at the
+                  route's constant speed, 45-55 studs/s (laps of 24-43 s,
+                  printed by context_plan.py). A craft points along its
+                  path, banks gently in turns and bobs slowly (bank and
+                  bob values in ContextPlan.TAXI). TaxiMotion, a Script
+                  with RunContext Client inside the Taxis model, moves the
+                  craft on each client and places them by
+                  workspace:GetServerTimeNow(), so every player sees the
+                  same sky. The server's craft stay parked at their
+                  routes' waypoints, so nothing replicates and the
+                  snapshot stays stable. Section 20.
 
 
 14. SOUND
@@ -586,9 +607,101 @@ building: the venue names HWA, UMBRA and ECLIPSE appear only in the UI.
 
 16. SKYLINE (2100)
 ------------------
-Part-built block megatalls at a distance with sky bridges and green junction
-floors, warm window lights coming on, sparse slow air-taxi traffic on fixed
-routes, fading into atmosphere.
+A ring of 10 signature megatalls in 11 slots at eye level, each one
+developer's masterpiece with an Asian influence: original designs that take
+cues from real towers and are not replicas of them. Quiet future (section
+1): parts and built-in materials, no neon, no holograms. Lit floors, green
+floors, sky bridges and sparse air taxis (section 13) fade into the
+golden-hour haze. Every value is in studio/context/context_plan.py (TOWERS,
+DESIGNS, TIERS, OWN, TAXI_ROUTES, TAXI), exported as ContextPlan; the build
+is section 20.
+Scale             Inferred, as no scale was set: an R15 is ~5.5 studs
+                  ~1.65 m, so 1 stud ~0.3 m (the 240 plate is 72 m, a
+                  20-stud floor 6 m). With the junction ~600 m up, the
+                  unseen ground is at z -2000 (GROUND_Z); every tower rises
+                  from there.
+Haze              Measured under the frozen Atmosphere (camera-only
+                  captures from the south looking north at the building,
+                  docs/context-captures/00a-00d): massing reads at about
+                  half contrast 280 studs from the facade, is a faint ghost
+                  at 680 and nearly gone at 1,380, and barely thins with
+                  altitude; the fog reads grey-teal. The tiers follow it:
+                  reads within ~500, ghost by ~1,000, gone by ~1,400
+                  (FADE_READ, FADE_GHOST, FADE_GONE).
+Sun corridor      Bearing 256 deg (14 deg south of west), 5 deg up, kept
+                  clear of every tower (a context_plan.py check), so the
+                  low sun keeps grazing the south facade and sets in a gap
+                  seen from the west glass.
+Tiers             Near (about 300-500 from the plate): fins, mullions, a
+                  slab edge per floor, spandrels, lit floors with people.
+                  Mid (about 600-800): the same with fewer lit floors and
+                  no people. Far (about 900-1,000), framed in the portal
+                  axis gaps: massing, setbacks, crowns, fins and bands.
+                  Fine detail only in each tier's detail range (TIERS).
+Towers (slot, tier: name, the house and its cue)
+  NW, near        Hanji Lantern (a Korean craft-paper house; Lotte World
+                  Tower): a chamfered square in SilverGlass whose faces
+                  step in at three paper-fold creases and lean between
+                  them, brass seams; a square lantern crown with a faint
+                  lit core and a brass cap.
+  NE-a, NE-b,     Dancheong Frame Twins (an engineering house; Parc One):
+  near            glass boxes inside an exposed FrameRed frame of corner
+                  columns that step in at each belt truss, gongpo bracket
+                  clusters at the belt corners, the column tops joined by
+                  a red ring beam with an eave lip; two junction floors
+                  and two red-trussed sky bridges between the twins.
+  E, near         Jade Pagoda (a southern trading house; Taipei 101): a
+                  JadeGlass podium, then six tiers that diminish and turn
+                  0 / 45 deg in turn, each flaring up to a bronze eave
+                  with upturned corners; a short brass finial.
+  SE, near        Dragon Garden (a green conglomerate; Shanghai Tower):
+                  floor plates twisting +60 deg up to a mid-height
+                  sky-garden knot and back above it, open garden floors
+                  with lawn and trees, an open twisted crown frame.
+  SW, near        Lotus Star (a Kuala Lumpur house; Petronas): one
+                  octagram tower with three setbacks and stainless fins at
+                  the star points, a sixteen-pointed plan in its upper
+                  third, lotus petals round a low stepped cap, no spire.
+  ESE-mid         Bamboo Prism (a bank; Bank of China): four triangular
+                  culms ending at different heights with slanted culm-cut
+                  tops, pale oak node rings standing proud.
+  WNW-mid         Ink Stone (a stone-and-ink house; Ping An, CTF):
+                  limestone piers standing off the glass on bronze ties,
+                  leaning and ending at different heights like brush
+                  strokes; an inkstone cap with a carved well.
+  WSW-mid         Garden Breaks (a Singapore green developer; CapitaSpring,
+                  Bosco Verticale): bronze louvres; three sky-forest breaks,
+                  each opening another face; a crown forest.
+  N-far           Sky Park (a resort house; Marina Bay Sands): two slabs of
+                  different heights with their own crowns, joined by a
+                  garden bridge of six planted rice terraces with water
+                  channels.
+  S-far           Horizon Conservatory (a Chongqing-style group; Raffles
+                  City Chongqing): three towers of different heights with
+                  their own crowns, joined by a square conservatory ring
+                  with a lit ceiling and roof planting.
+Far features      Set low in their towers so the portal views read them
+                  inside the haze (at the towers' tops the slant range is
+                  past FADE_GONE): the Sky Park terraces at about z 451-500,
+                  the conservatory ring at about z 360-436 (DESIGNS).
+Lit floors        Kit.Glow window panels of random length behind the fins
+                  on about a fifth to a quarter of the floors in the detail
+                  range (TIERS lit), with dark people silhouettes on the
+                  near tier and Dalbit's own tower. No Light instances.
+Own tower         Dalbit's host tower continues the plate's 240 x 240 from
+                  the ground (GROUND_Z) to the deck bottom and from the
+                  deck top to +2000 (OWN.top: the ~1,200 m megatall of
+                  section 1), with a crown frame and a mast. Its faces sit
+                  Plan.GLASS_IN inside the plate edge, so the mega-deck
+                  bands read as projecting transfer slabs. Dark
+                  TowerGlass, the junction's fins (Plan.FIN_STEP), corner
+                  piers, and within +/-FADE_GONE a slab edge every floor
+                  (Plan Z_MAIN - Z_LOWER) and lit floors with people. The
+                  sky junction repeats OWN.junction_gap (600) above the
+                  deck top and below the deck bottom: decks, the eight
+                  ring columns, an inner glass room with a lit ceiling,
+                  lawn and trees. It meets the deck bands face to face, as
+                  its own model outside Workspace.Dalbit.
 
 
 17. BUILD WORKFLOW
@@ -707,6 +820,24 @@ routes, fading into atmosphere.
    them: the envelope, the edges, and access to rooms and back-of-house (such
    as the kitchen's west upstand). Ask the director before building any
    other restriction.
+7. The context (sections 16, 20) is built by its own kit,
+   ServerStorage.DalbitContext, mirrored byte-for-byte in studio/context/:
+     ContextPlan  generated by studio/context/context_plan.py; never edited
+                  by hand. Context values (tower slots, designs, tiers, own
+                  tower, taxi routes and motion) go into context_plan.py
+                  first: run it, keep its checks passing (sun corridor,
+                  gap to the plate, taxi clearance to the plate and to
+                  every tower's extents), then re-export ContextPlan.luau
+                  and push it.
+     Context      the constructors and one recipe per design; it reads
+                  building values, the plan -> world mapping, Kit.Palette
+                  and the part helpers from DalbitBuild's Kit and Plan,
+                  read-only, and its own finishes from Context.Finish.
+     TaxiMotion   the client motion Script template (section 13).
+   Rebuild: Context.build into Workspace.DalbitContext from a fresh clone
+   of DalbitContext, its snapshot compared with an unparented build, and
+   Workspace.Dalbit.Building's snapshot unchanged. Recipes in
+   docs/TOOLING.md.
 
 
 18. CURRENT BUILD: SHELL AND FIT-OUT OF BOTH FLOORS
@@ -716,8 +847,7 @@ both floors, fitted out: the main floor, portal and east wing (phase 3) and
 the lower floor (phase 4). 7,603 parts, all anchored, and 10 lights
 (snapshot 7,613 lines, checksum 600961001). The lower-floor fit-out adds 2,061
 parts over phase 3's 5,552 lines (phase target <= 2,400).
-studio/snapshots/building.txt holds phase 3's baseline (5,552 / 164796100)
-and takes this one after the director's review of phase 4. One folder per
+studio/snapshots/building.txt holds this snapshot. One folder per
 system; the fit-out sits in zone folders inside them, props in each zone's
 Props folder:
   Structure  Mega-decks below (-12..0, dropped under the dance pit) and
@@ -818,13 +948,11 @@ UmbraFloor run on to the glass; the five tinted lower panes. The shell's lawn
 chunk is named LawnBed.
 Outside the building: Workspace.README, ServerStorage.DalbitBuild (Plan, Kit,
 Snapshot, Build with Structure, Facade, Surfaces, Raft, Furniture, Walls,
-Core, Stair, Fitout, Props, SeatResponse, DoorSwing, StripMotion), Lighting
-(Sky, Atmosphere, Bloom, SunRays, ColorCorrection). Two backups in
-ServerStorage until the director's review and the user's yes:
-Building_PreLower (phase 3's building, 5,552 / 164796100) and
-Building_Phase4v1 (the first lower-floor build, 6,948 / 817924739). BA1's
-context (phase 5a) lives in its own folders, ServerStorage.DalbitContext and
-Workspace.DalbitContext.
+Core, Stair, Fitout, Props, SeatResponse, DoorSwing, StripMotion),
+ServerStorage.DalbitContext (ContextPlan, Context, TaxiMotion) and
+Workspace.DalbitContext (the context, section 20), Lighting (Sky,
+Atmosphere, Bloom, SunRays, ColorCorrection). ServerStorage holds
+DalbitBuild and DalbitContext only.
 
 
 19. OPEN ITEMS
@@ -838,6 +966,10 @@ Workspace.DalbitContext.
   only), so only the slice's tables and raft and the portal soffit lines are
   lit; on the lower floor, the private-room screens' glow, the ECLIPSE
   strips' brightness, and the light of UMBRA's chandeliers and the HWA coves.
+  From the context: the default skybox's moon shows large and low in the
+  east-south-east (Lighting is frozen); the junction rooms' Kit.Glow
+  ceilings on the context towers read bright at 400-600 studs
+  (docs/context-captures/15-east-wing.jpg).
 - Music sync: StripMotion loops chase, strobe and pulse on a timer; hooking
   it to the music is phase 5b/6 (F14).
 - Pathfinding across floors: the stair is exactly 12 wide and the landing
@@ -870,7 +1002,72 @@ Workspace.DalbitContext.
   - columns C1 and C3 read pale in the fog, unlit (phase 5);
   - transparent props on the VIP tables may vanish behind the glass rail
     (Roblox draws no transparent part behind Glass).
-- Backups: ServerStorage.Building_PreLower and Building_Phase4v1 stay until
-  the director's review and the user's yes.
+- Context performance (phase 7): the context's 8,911 parts cost +1.6-2.0 ms
+  of RenderCPU per frame in Studio Play (hall view 6.63 against 4.66 ms
+  without it, portal north 6.24 against 4.65; RenderGPUFrameTime reads 0 in
+  Studio, and the frame is capped at 33.3 ms). Phase 7 adds the client LOD
+  switch that hides the "_Detail" models at a distance (section 20);
+  StreamingMesh imposters are an option.
 - Ordering flow and staff roleplay mechanics are not designed yet.
+
+
+20. CURRENT BUILD: CONTEXT
+--------------------------
+Workspace.DalbitContext, built by Context.build from the kit in
+ServerStorage.DalbitContext: the skyline, Dalbit's own tower and the air
+taxis (sections 13, 16). 8,911 parts, no lights (snapshot 8,911 lines,
+checksum 510345112, held in studio/snapshots/context.txt): Skyline 7,262,
+OwnTower 1,513, Taxis 136 (8 craft of 17 parts).
+  Skyline    A Folder with one Persistent model per slot (NW, NE-a with
+             both sky bridges, NE-b, E, SE, SW, N-far, S-far, ESE-mid,
+             WNW-mid, WSW-mid), each built by its design's recipe
+             (Context.designs) into chunk models (<slot>_Shaft,
+             <slot>_Crown and so on).
+  OwnTower   A Persistent model: the Base, Below, JunctionBelow, Above,
+             JunctionAbove, Top and Crown chunks.
+  Taxis      A Persistent model: the craft (Taxi<route>_<slot>, each a
+             Persistent model with the attributes Route and Slot), the
+             Routes folder (Route1-Route3, each with the attributes Speed,
+             Craft and its world waypoints P01..Pn), the motion values
+             bank_max, bank_gain, bob and bob_rate as attributes on the
+             model (from ContextPlan.TAXI), and the TaxiMotion clone
+             (Enabled, RunContext Client).
+Streaming    Workspace.StreamingEnabled is on. Every context model is
+             Persistent (ModelStreamingMode), so it streams to every
+             client whatever its distance (Play check: the client holds
+             all 8,911 parts).
+LOD          The fine-detail families (mullions, spandrels, lit panels,
+             people) sit in "_Detail" chunk models beside each tower's and
+             each own-tower segment's other chunks, so a client LOD switch
+             can hide them (phase 7, section 19).
+Parts        Every part anchored, decor (no collision, no touch), no
+             shadow.
+Kit          ServerStorage.DalbitContext, mirrored byte-for-byte in
+             studio/context/ (section 17, item 7): ContextPlan (generated),
+             Context (constructors: segment, junction, crown, mast, bridge,
+             stack, garden, tower, ownTower, skyline, taxi, taxis, build,
+             and the design recipes) and TaxiMotion (Script template,
+             RunContext Client, disabled; Context captures it when the
+             module loads).
+Finishes     Context.Finish, approved by the user (2026-10-28); everything
+             else reuses Kit.Palette (Glow, Fin, Brass, Concrete, Stone,
+             Stainless, Oak, Lawn, Foliage, Bark, Water, Hood and others):
+  TowerGlass   Glass          74, 76, 78  Reflectance 0.15, opaque: the
+                                          dark curtain wall
+  SlabEdge     Concrete      176,170,160  floor-plate edges
+  TaxiBody     SmoothPlastic 222,216,206  the taxis' pale body
+  SilverGlass  Glass         150,158,160  Reflectance 0.25: Hanji Lantern
+  JadeGlass    Glass          64, 92, 84  Reflectance 0.2: Jade Pagoda
+  FrameRed     Metal         128, 46, 36  a deep oxide red: the Dancheong
+                                          frame
+             SilverGlass, JadeGlass and FrameRed are approved as starting
+             values, to be judged in the place; ContextPlan's
+             SIGNATURE_FINISHES (all on) switches each to its fallback
+             (TowerGlass, TowerGlass, Kit Fin bronze). Section 7's "no
+             painted accent colours" governs Dalbit itself; FrameRed is a
+             neighbour's.
+Gates        The snapshot of Workspace.DalbitContext equals an unparented
+             Context.build from a fresh clone (8911 / 510345112), and
+             Workspace.Dalbit.Building's snapshot is unchanged by the
+             context build. Recipes in docs/TOOLING.md.
 ]==]

@@ -968,3 +968,195 @@ which is temporary. Git history starts from the documented end state.
   (after the user saves the place), and deleting
   `ServerStorage.Building_PreLower` and `Building_Phase4v1` only with the
   user's yes. The deferred nits are in README §19.
+
+## 19. Context (phase 5a, builder session "BA1", 2026-10-28)
+
+- Brief: `docs/prompts/06-context.md` (commit 5d36f5c), sent by the
+  director. Phase 5a ran at the same time as BA2's phase 4, so BA1 kept to
+  its own lane: `ServerStorage.DalbitContext`, `Workspace.DalbitContext`,
+  `studio/context/`, `studio/snapshots/context.txt`,
+  `docs/context-captures/` and the working notes `docs/context-notes.md`,
+  merged into the shared docs (this entry) after phase 4 was committed.
+  BA2 cleared every write to the place and every Play session (window
+  messages). Design questions went to the director as numbered lists; the
+  director asked the user and relayed the answers verbatim. Place changes
+  were confirmed with the user in this session. BA1 (the main session) made
+  the decisions, `context_plan.py`, the questions and the confirmations; an
+  implementer subagent wrote the signature-tower code and a Sonnet subagent
+  exported the snapshot, each report reviewed by BA1 as a claim to check.
+- **Orient.** BA1 read the brief, HANDOFF, ROADMAP and the place README in
+  full. The README equalled its mirror (40403 bytes, checksum 539309296);
+  `Workspace.Dalbit.Building` 5552 / 164796100 (phase 3). Measured:
+  `Workspace.StreamingEnabled` true (execute_luau can't read the other
+  streaming properties); `Lighting:GetSunDirection()` = (−0.966, 0.089,
+  0.242), plan bearing 256° (14° south of west), 5.1° up.
+- **Haze** (camera only, with BA2's OK; captures 00a–00d, looking north at
+  the plate centre, world (120, 40, −120)): under the frozen Atmosphere,
+  massing reads at about half contrast 280 studs from the façade, is a faint
+  ghost at 680 and nearly gone at 1,380; from 1,000 up at about 1,250 slant
+  it is just as faint, so the haze barely thins with altitude. The fog
+  reads grey-teal.
+- **Plan.** BA1 wrote `studio/context/context_plan.py`: the slots, the
+  sun-corridor, gap and taxi checks, the part estimate and a top-down
+  sketch (`docs/context-captures/plan/context-plan-v1.png`). The scale is
+  inferred (1 stud ≈ 0.3 m), so the ground is at z −2000.
+- **First transient test** (the user's yes, relayed by the director and
+  confirmed by BA1 with the user; BA2's OK). `Workspace.DalbitContext` held
+  a test tower at plan (420, −470) and two parked taxis. Mid-test, the user
+  said: **"Please add more detail. This is too low poly."** The 49-part
+  low-poly tower (captures 01–03) was replaced by a detailed one of 499
+  parts (04–07). Results: Kit.Glow panels behind mullion fins on about 22%
+  of floors read as lit windows at 450–600 studs (brighter Neon stripes read
+  as neon), so no new glow finish; dark opaque tower glass and concrete slab
+  edges read; a 24 × 7 taxi capsule reads as a pill at 330–600; the
+  junction trees are too small from 450+. The test was destroyed and the
+  Building snapshot was unchanged (5552 / 164796100).
+- **Propose.** BA1 sent §5 as six numbered items (DECISIONS C4–C10). The
+  user's answers, relayed by the director: the 11-tower ring (a, rec); the
+  user's own answer on detail, **"Add even more detail to the latest."**,
+  with no cap and a second test first; the own tower (a, rec) plus the
+  repeating junctions about 600 above and below; the taxis (a, rec): 8
+  craft on 3 routes, client-side, synced to `GetServerTimeNow`; TowerGlass,
+  TaxiBody and SlabEdge approved; bigger junction canopies, and the default
+  skybox's large low moon in the ESE noted for 5b.
+- **Second transient test** (the user's yes, BA2's OK). BA1 wrote the kit:
+  `studio/context/Context.luau` (constructors) and the generated
+  `ContextPlan.luau`, loaded unparented into Studio with checksums equal to
+  the files. Built in Persistent models: SE, ESE-mid, the NE twins with
+  bridges, the own tower and two taxis, 4,898 parts (SE 1,018, NE-a 986,
+  NE-b 866, ESE-mid 391, bridges 90, own tower 1,513, a taxi 17); captures
+  08–12. The full ring came to about 8,850. Destroyed afterwards; the
+  Building snapshot unchanged. screen_capture timed out twice with the test
+  loaded (TaskStop and retake). The user approved about 8,850 parts,
+  LOD-ready (C6, rec).
+- **Ring build** (the user approved the write; BA2 gave a window).
+  `ServerStorage.DalbitContext` got ContextPlan, Context and the TaxiMotion
+  template (RunContext Client, disabled). `Context.build` from a fresh
+  clone built `Workspace.DalbitContext`: Skyline (11 towers, the bridges
+  inside NE-a), OwnTower and Taxis, all Persistent, 8,882 parts (4,126 in
+  `_Detail` models). Gates in Edit: the context snapshot equalled the
+  unparented build (8882 / 298345013); the Building was unchanged (5552 /
+  164796100). Found while building: `script.Parent` inside a function of a
+  module required from an unparented clone came back nil, so Context
+  captures its TaxiMotion template at load; each tower Model is parented
+  before its chunks are flushed. Captures 13–19. Seen: the junction rooms'
+  Glow ceilings read bright at 400–600 studs (15), a 5b input.
+- **Play checks** (BA2's window). The client received all 8,882 parts
+  (Persistent works). The taxis move on the client (Taxi1_3 about 242
+  studs in 5 s); capture 20. Frame time (client Stats, 2 s means): the hall
+  view 6.31 ms RenderCPU with the context, 4.33 without; the portal north
+  view 5.82 and 4.59. The frame is capped at 33.3 ms in Studio either way,
+  and `RenderGPUFrameTime` reads 0. Memory +16 MB; primitives 6,963 →
+  15,845. screen_capture ignores a client Scriptable camera; it was aimed by
+  camera position, leading the moving craft by about 1.5 s. Both snapshots
+  were unchanged after Play: context 8882 / 298345013, Building (BA2's
+  first phase 4 build) 6948 / 817924739.
+- **Signature towers.** The user: **"more architectural variation for each
+  of the exterior towers. Imagine each is the magnus opus for a given
+  developer. Keep the same futuristic time scale but keep asian influence.
+  Take influences from Parc One, Lotte World, and others."** BA1 proposed 10
+  original designs for the 11 slots (the table in `docs/context-notes.md`),
+  keeping the slots, the sun corridor, the taxi clearances, the haze tiers,
+  the `_Detail` grouping, the own tower and the taxis, plus three new
+  finishes (SilverGlass, JadeGlass, FrameRed); about 9,350 parts. The user
+  then said: **"Please ensure they are not direct replicas."** BA1 sent the
+  amendment (DECISIONS C12) to the implementer.
+- **Implementation** (an implementer subagent; reviewed by BA1). Built
+  unparented only; two builds gave an identical snapshot, 8,590 / 37089037
+  (skyline 6,941 / 210776382, 3,034 parts in `_Detail`). OwnTower (1513 /
+  789866094) and Taxis (136 / 642934957) were unchanged by the refactor,
+  and the old ContextPlan through the new code still gave 8882 / 298345013.
+  The checks pass on each design's real plan extents. Shared primitives in
+  Context, one recipe per design in `Context.designs`, design data in
+  `DESIGNS`; `PROPOSED` flags switched the three new finishes to their
+  fallbacks. Parts: NW 1,043, NE-a (with the bridges) 1,084, NE-b 794, E
+  881, SE 818, SW 1,014, ESE 355, WNW 357, WSW 411, N-far 69, S-far 115.
+  Offline elevations from the snapshot lines by the new
+  `studio/context/render_elevations.py`, in
+  `docs/context-captures/signature/`. BA1's review: the Pagoda, the Dragon
+  Garden, the Frame Twins and the Hanji Lantern are strongest; the far
+  towers read as bare sticks, Sky Park's terrace bridge like a staircase,
+  the Bamboo Prism as a plain stepped block. The user (via the director):
+  polish (a), about +500 parts to about 9,100 (C14); SilverGlass, JadeGlass
+  and FrameRed approved as starting values, to be judged in place (C13).
+- **Polish.** N-far 69 → 162, S-far 115 → 206, ESE 355 → 370, WNW 357 → 479;
+  ring 8,911 (skyline 7,262). A shared `slabTower` helper for the far
+  towers (setbacks, fins, bands, frame, slope and stepped crowns); Sky
+  Park's six level rice terraces on a solid stepped soffit with water
+  channels, planting and trees; conservatory halls 48 wide and 64 tall with
+  a lit ceiling, ribs and roof planting; Kit Oak bamboo node rings 3 proud
+  with slanted culm cuts; the Ink Stone's piers off the glass on bronze
+  ties, leaning −5 to +20 with varied ends; `SIGNATURE_FINISHES` on.
+  Deterministic: 8,911 / 60827164 (skyline 7,262 / 142139029); OwnTower and
+  Taxis unchanged. Renders `-v2` (the renderer now z-buffers, so unchanged
+  towers look different too).
+- **In-place signature test** (the user approved; BA2's window). The old NW,
+  E, N-far and S-far towers were set aside (Parent nil, held in `_G`); the
+  new four were built in `Workspace.DalbitContext_Test` (2,292 parts) from a
+  kit whose sources matched the files; afterwards the test was destroyed
+  and the old instances restored (context 8882 / 298345013 and Building
+  7613 / 600961001 unchanged). Captures `signature/test-01`…`06`.
+  SilverGlass and JadeGlass read well, the Jade Pagoda is very strong from
+  the east wing, and the WedgeParts are oriented right (eave corners up).
+  The far towers' features (Sky Park terraces at about z 1,650, the
+  conservatory ring at about z 1,440) were lost in the haze at slant ranges
+  of 1,700–2,300; only faint shafts showed in the portal gaps. Options sent:
+  (a) lower them to about z 300–500 (rec), (b) keep them as ghosts and
+  trim, (c) move the far towers closer. The user chose (a) (C15): the
+  terraces top out at z 500 (about 451–500), the ring at z 360–436; parts
+  unchanged; build 8,911 / 510345112 (skyline 7,262 / 325671628). BA1
+  verified the checks and the file checksums. Renders `-v3`.
+- **Signature ring build** (the user approved; BA2 handed over the window).
+  The `ServerStorage.DalbitContext` scripts were updated (ContextPlan 9465 /
+  459113268, Context 62949 / 165978992, TaxiMotion 3806 / 179535637
+  unchanged), equal to their mirrors. The old ring (8,882 parts) moved model
+  by model to `ServerStorage.DalbitContext_Prev`. `Workspace.DalbitContext`
+  was rebuilt by `Context.skyline`, `ownTower` and `taxis` from a fresh
+  clone: 8911 / 510345112, equal to the unparented build; the Building
+  unchanged at 7613 / 600961001 (BA2's phase 4). A Sonnet subagent exported
+  `studio/snapshots/context.txt` through tagged prints in the Studio log
+  (TOOLING); BA1 checked it: 1,664,525 bytes, checksum 601439549, count line
+  8911 / 510345112.
+- **Play check.** The client receives all 8,911 parts. RenderCPU: the hall
+  6.63 ms with the ring, 4.66 without; the portal north 6.24 and 4.65 (+1.6
+  to 2.0 ms). The taxis move (about 58 studs/s measured). Both snapshots
+  unchanged after Play.
+- **Captures** (camera → look-at in world coordinates, as BA1 recorded
+  them; plan (x, y, z) = world (x, −z, y)):
+
+  | # | View | Camera (world) → look-at |
+  |---|---|---|
+  | 00a–00c | haze at 280, 680 and 1,380 from the façade | from the south, looking north at the plate centre (120, 40, −120) |
+  | 00d | haze from 1,000 up, about 1,250 slant | as 00a–00c |
+  | 01–03 | the low-poly test tower: portal south, hall glass, looking down | not recorded |
+  | 04–07 | the detailed test tower: portal south, crown, junction, inside | not recorded |
+  | 08–12 | the second test: portal south, north twins, own tower up and down, inside | not recorded |
+  | 13 | portal south end, looking out | (172, 25, −6) → (172, 70, 800) |
+  | 14 | portal north end, looking out | (172, 25, −234) → (172, 70, −1100) |
+  | 15 | east wing | (228, 27, −130) → (1000, 110, −60) |
+  | 16 | west glass toward the sun | (14, 27, −112) → (−890, 80, 108) |
+  | 17 | hall south glass | (68, 27, −46) → (90, 130, 600) |
+  | 18 | portal, looking up | (172, 24, −2) → (150, 700, 160) |
+  | 19 | north end | (96, 28, −222) → (60, 110, −1000) |
+  | 20 | taxis passing (Play) | (172, 25, −234) → (218.7, 210.6, −985.8) |
+  | signature/test-01–06 | the in-place test: Hanji Lantern, Jade Pagoda, Sky Park and conservatory level and looking up | not recorded |
+  | signature/ring-01 | the FrameRed twins, a haze-dulled oxide red | (190, 25, −234) → (640, 330, −600) |
+  | signature/ring-02 | the Sky Park terraces, faint in the north gap | (172, 25, −234) → (180, 300, −1250) |
+  | signature/ring-03 | the conservatory ring across the south gap, between Dragon Garden and Lotus Star | (172, 25, −6) → (90, 260, 1150) |
+  | signature/ring-04 | taxis passing the Hanji Lantern (Play) | (172, 25, −234) → (−57.9, 166.9, −746.3) |
+
+  01–20 show the first ring, superseded by the signature towers. The
+  elevations `sig-*.png` (lineup and per design; `-v2` after the polish,
+  `-v3` with the far features lowered) are offline renders.
+- **Review and commit.** The director's review passed (context 8911 /
+  510345112; the three scripts equal their mirrors; ContextPlan regenerates
+  identically). The user approved BA1's two commits and the deletion of
+  `ServerStorage.DalbitContext_Prev`. BA1 committed its own paths as
+  ef3c0b4 (the context kit and mirrors, the snapshot, the captures and the
+  notes) and the backup was deleted. After phase 4's commit (269499f), at
+  the director's word, the notes were merged into README (§7, §13, §16–§20),
+  DECISIONS ("Context", C1–C17), this log, TOOLING, HANDOFF and ROADMAP.
+- **Open at the end of this record:** the README push to the place (its
+  checksum compared with the mirror) and the docs-merge commit; then phase
+  5b. Its context inputs (the moon, the junction-room Glow ceilings) and
+  phase 7's LOD switch are in README §19.
