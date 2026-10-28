@@ -404,3 +404,146 @@ which is temporary. Git history starts from the documented end state.
     north-south only, cabana drapes W/E only.
 - **Record.** README (§2, §7 frozen palette, §9 frozen lighting, §11 heights,
   §17 kit, §18, §19), DECISIONS, TOOLING, HANDOFF, CLAUDE.md, ROADMAP.
+
+## 16. Full shell (phase 2, builder session "b1", 2026-10-27)
+
+- Brief: `docs/prompts/03-full-shell.md`, delegated by the director at the
+  user's request. Mid-session the user told the director "In general, please
+  ask me questions rather than delegate asking questions", so design
+  questions went to the director as numbered lists, the director asked the
+  user with `AskUserQuestion` and relayed the answers verbatim. Place changes
+  were confirmed with the user in this session: pushing the modules and
+  building (one approval), deleting `VerticalSlice` (a second).
+- **Orient** (b1). HEAD 7569c4a, clean tree. The README (24,509 / 542071185)
+  and all 10 DalbitBuild modules matched their mirrors; Snapshot of
+  `VerticalSlice` was 489 / 661747837; checks 0/792, 54/54, 33/33.
+- **Propose.** Q1–Q12 to the director; answers P1–P12 (DECISIONS "Full
+  shell"), then S1 (landing to the shaft face), the Fable re-review fixes and
+  L1 (light shaft lantern).
+- **Plan** (b1). Lifted the core, kitchen, wall, room, stair and rail literals
+  into constants with the SVG byte-identical, then made the intended changes:
+  lower façade drawn at `GLASS_IN` / `FIN_STEP`; landing to the shaft face;
+  VIP rails closed but for `VIP_GAP`; kitchen east wall and fire doors drawn;
+  core registered as walls around a walkable lobby on both floors, main start
+  at the lobby spawn, lower lobby target; Fable fixes (benches, north rooms,
+  bar door, lounge group, m3, m8, m12); exact walkability check; per-side table
+  targets; `PIT_RAILS` / `VIP_RAILS` exported. Checks: 0 of 774 column pairs
+  below 6 (the VIP rails are now registered solid); walkability main 90/90,
+  lower 42/42. `export_luau.py` calls `render_plan.build()` and writes
+  `TARGETS` (132) and the arrival points; `Plan.luau` 139 constants.
+- **Kit and Build** (b1). Kit: `Charcoal` and `Black` palette entries, the
+  shell's `Kit.Finish` entries, new `Kit.Detail`. Generalised: deck edge bands
+  along x or y (`Structure.deck`), tile grid parameter, façade corner and
+  glass-only options, glass lines with both end mullions and stacked panels.
+  New: `Structure.cruciform`, `Facade.balustrade`, `Surfaces.boards/sheet/
+  minus`, `Walls` (walls with openings, hidden doors, bands; door leaves),
+  `Core.floor`, `Stair.stair`, `Build.building` / `Build.system` with ten
+  systems.
+- **Build** (b1, user approved). Pushed the modules (checksums equal to the
+  repo). Gates before touching Workspace: unparented `Build.slice` = 489 /
+  661747837; unparented `Build.building` builds every system without error,
+  all anchored; the slice's kept parts (stone field, raft, both tables,
+  terrace grill, paving field, cabana, raft lights: 317 lines) all appear in
+  the building snapshot. Built `Workspace.Dalbit.Building` system by system
+  (Structure 432, Core 243, Stair 42, Envelope 496, Main 597, Portal 386,
+  EastWing 150, Lower 355, Lighting 13, Spawn 1 snapshot lines). Nothing
+  outside `Workspace.Dalbit` changed.
+- **Light shaft.** The Glow core read as a flat orange slab (capture); the
+  user chose the cream lantern (L1). The first Fabric core vanished: Roblox
+  does not draw a transparent part behind Glass, so the core now uses the
+  Fabric colour without its transparency. Final snapshot 2,715 lines
+  (2,705 parts + 10 lights), checksum 715527003, equal to the unparented
+  build. `VerticalSlice` deleted with the user's approval.
+- **Walkability in Play** (b1). PathfindingService from `ARRIVAL_MAIN` /
+  `ARRIVAL_LOWER` to all 132 exported targets with AgentRadius = width / 2,
+  AgentHeight = `AVATAR_H`, requiring the path to end on the target:
+
+  | Floor | Width 12 | Width 6 | Failed |
+  |---|---|---|---|
+  | main | 5 (stair top, host desk, DJ front, portal opening, east-wing opening) | 85 | 0 |
+  | lower | 6 (lower lift lobby, club flush door, UMBRA door outside, communal counter south, north rooms front, glass bar door) | 36 | 0 |
+
+  Controls that must fail did fail: into a closed lift, into the fire stair,
+  through the 6-wide UMBRA door at radius 6, through the 12-wide core door at
+  radius 7. A path ComputeAsync reports as Success can end at a barrier short
+  of an unreachable goal (outside the façade glass, past a portal end), which
+  is why the gate checks the end point. Cross-floor spawn → stair foot: radius
+  3 and 5 pass, radius 6 fails at the turn from the west flight onto the
+  landing (12-wide geometry against 4-stud navmesh voxels; built widths
+  below are exactly 12).
+- **Walk test** (b1, `character_navigation`; positions read from the server):
+  spawn → hall → landing (+10) → stair foot → under the landing → glass bar
+  (54, 37); stair foot → flush door → vestibule → pit floor (z −2, both
+  risers); ECLIPSE → hidden partition door → UMBRA (153.5, 72.7) → hidden
+  bar-lounge door → HWA (136.8, 30.3); VIP riser (z +1); hall → portal opening
+  → portal north end (169.6, 231.3); portal → east wing (219.9, 128.8). Edge
+  pushes: portal ends stop at y 238.5 / 1.5, portal corners hold, main and
+  wing façades stop at 3.7 / 236.3, lower walls at 5.5 / 234.5; no falls. A
+  fresh Play start spawns at (68, 138) facing south. (Before the walk the user
+  was walking the avatar around in Play: that is why it first stood on the
+  lower floor.)
+- **Built clearances** (b1, raycasts against collidable parts):
+
+  | Measure | Built | Plan |
+  |---|---|---|
+  | core ↔ centre column | 12.00 | 12 |
+  | core south face ↔ void balustrade glass | 23.55 | 24 to the void edge |
+  | kitchen wall ↔ core | 8.00 | 8 |
+  | centre column ↔ portal glass | 7.85 | 8 (to the glass line) |
+  | club inner door ↔ pit rail | 12.15 | 12 |
+  | VIP rail ↔ pit rail | 7.40 | 6.8 (rail strip to rim) |
+  | core door (both floors), glass bar door | 12.00 | 12 |
+  | portal and east-wing sliding openings | 14.00 | 14 |
+  | ECLIPSE flush and inner doors, kitchen door | 8.00 | 8 |
+  | UMBRA hidden doors (walk-through panels) | 6.00 | 6 |
+  | west room 1 / north room 2 screen openings | 24.00 / 14.00 | 24 / 14 |
+  | north room 2 inside width | 20.40 | 20.4 |
+  | west / east flight clear width | 12.00 / 12.00 | 12 |
+  | landing depth between the flights | 12.00 | 12 |
+  | lift lobby width (between lift doors) | 20.60 | 20 (wall to wall) |
+  | headroom under the landing / west flight at y 70 / y 80 | 9.0 / 10.7 / 14.0 | 9+ |
+  | lobby ceiling (both floors), lower ceiling, door heads | 14.0, 16.0, 10.0 | 14, 16, 10 |
+  | pit step / pit floor / VIP ledge / landing | −1 / −2 / +1 / +10 | same |
+
+- **Captures** (b1, Play mode; world camera → look-at) in
+  `docs/shell-captures/`: 01 spawn lift lobby (68, 28, −150) → (68, 22, −110);
+  02 hall looking south (68, 30, −112) → (68, 24, 0); 03 stair from the hall
+  (92, 32, −100) → (60, 8, −66); 04 under the landing (54, 5, −98) → (54, 4,
+  −40); 05 lower floor from the stair foot (84, 7, −102) → (140, 4, −160); 06
+  ECLIPSE vestibule (138, 6, −170) → (180, 3, −170); 07 dance pit (168, 9,
+  −146) → (196, −2, −172); 08 UMBRA (150, 7, −12) → (200, 3, −60); 09 portal
+  north end (172, 27, −196) → (172, 22, −240); 10 east wing (226, 27, −32) →
+  (218, 22, −110). The lower floor and the lobby have no lights yet
+  (phase 5), so 04–08 are very dark. `screen_capture` failed ("missing field
+  data") for one Play session and worked again after restarting Play.
+- **Record** (b1). README (§2 doors, §3 core, §4 checks, §5 spawn, stair,
+  light shaft, §6 glass bar, rooms, lower lobby, VIP, §7 palette and finishes,
+  §17 kit, §18 full shell, §19 open items) pushed to the place with the
+  user's approval: 29,757 bytes, checksum 373287607, both copies. Module
+  mirrors equal to the place (TOOLING recipe). DECISIONS "Full shell",
+  TOOLING, HANDOFF, ROADMAP (phase 2 done), CLAUDE.md, the re-review's
+  resolution table.
+- **Snapshot file.** Snapshot Scribe (subagent) paged
+  `studio/snapshots/building.txt` out of Studio (492,223 bytes, 2,715 lines,
+  715527003, each page checksummed); b1 re-verified it against Studio.
+- **Review-driven fixes** (b1, after an Advisor review of the work): the
+  three swing leaves (kitchen, ECLIPSE flush and inner doors) now lie flat
+  against the wall beyond the hinge jamb; at 90° the inner leaf narrowed the
+  12-wide lane to the pit to 9.6. `Stair.sloped` no longer builds a
+  placeholder box, and the guard foot is `riser + slab`. Rebuilt Stair, Main
+  and Lower in place: exactly three snapshot lines changed (the leaves); the
+  building is now 2,715 lines, checksum 770339054 (in place = unparented =
+  `building.txt`, patched with the three lines and re-verified); slice
+  regression 489 / 661747837. Gate scripts saved in `studio/gates/` and run
+  from the repo text: `pathfinding.luau` 132/132 after the leaf change;
+  `clearances.luau` matches the table above (its main-floor probes sit at
+  half the avatar height, below the balustrade tops).
+  `docs/PLAN-EVOLUTION.md` gained the brand and phase 2 entries.
+- **Director review: PASS** with three fixes, made by b1 after the user
+  approved the place edits: README §9's ECLIPSE line now describes F14
+  (white-only overhead LED strips running north–south, music-driven rave
+  motion; text only); README §19 and DECISIONS G1 record the accepted
+  stair-turn pathfinding limit (radius ≤ 5 for NPCs crossing floors); Walls'
+  float tolerance is the named `EPS`. Snapshots unchanged (building 2,715 /
+  770339054 in place and unparented; slice 489 / 661747837). README 30,130 /
+  835541993 and Walls 5,443 / 958461860, place = repo.

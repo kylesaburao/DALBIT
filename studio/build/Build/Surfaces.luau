@@ -27,14 +27,15 @@ local function minus(r, hole)
 	return out
 end
 
--- Tiles on the PAVING grid covering rect, FINISH_T thick with its top at zTop. Each grid
+-- Tiles on a square grid (`grid`, default the PAVING grid) covering rect, FINISH_T thick with
+-- its top at zTop. Each grid
 -- cell draws one tone in -TILE_TONE..TILE_TONE from Random.new(seed), in `order`
 -- ("rows": y outer; "columns": x outer), including cells the holes cover entirely; a
 -- cell's pieces (the cell clipped to rect, minus the holes) share its tone. Each piece
 -- is JOINT smaller than its span. named: name pieces Tile_<x0>_<y0>, else "Tile".
-function Surfaces.tileField(folder, name, rect, zTop, finish, seed, order, holes, named)
+function Surfaces.tileField(folder, name, rect, zTop, finish, seed, order, holes, named, grid)
 	local m, flush = Kit.chunk(name)
-	local grid = Plan.PAVING
+	grid = grid or Plan.PAVING
 	local rng = Random.new(seed)
 	local function cell(i, j)
 		local tone = rng:NextInteger(-D.TILE_TONE, D.TILE_TONE)
@@ -101,6 +102,44 @@ function Surfaces.lawn(folder, name, rect, zSlab, zTop, cut)
 	end
 	Kit.box(m, "Turf", ix0, iy0, zSlab, ix1, iy1, zTop, P.Lawn)
 	return flush(folder)
+end
+
+-- Boards `width` wide running north-south over rect, FINISH_T thick with their top at
+-- zTop, from rect's west edge; the last board takes what is left. Each is JOINT narrower
+-- than its pitch.
+function Surfaces.boards(folder, name, rect, zTop, finish, width)
+	local m, flush = Kit.chunk(name)
+	local x = rect[1]
+	while x < rect[3] do
+		local x1 = math.min(x + width, rect[3])
+		Kit.box(m, "Board", x, rect[2], zTop - D.FINISH_T, x1 - D.JOINT, rect[4], zTop, finish)
+		x = x1
+	end
+	return flush(folder)
+end
+
+-- One finish surface FINISH_T thick with its top at zTop over each rect in rects.
+function Surfaces.sheet(folder, name, rects, zTop, finish)
+	local m, flush = Kit.chunk(name)
+	for _, r in rects do
+		Kit.box(m, "Sheet", r[1], r[2], zTop - D.FINISH_T, r[3], r[4], zTop, finish)
+	end
+	return flush(folder)
+end
+
+-- rect minus each hole, as non-overlapping rects (exported for build code).
+function Surfaces.minus(rect, holes)
+	local pieces = { rect }
+	for _, hole in holes do
+		local rest = {}
+		for _, p in pieces do
+			for _, q in minus(p, hole) do
+				table.insert(rest, q)
+			end
+		end
+		pieces = rest
+	end
+	return pieces
 end
 
 return Surfaces

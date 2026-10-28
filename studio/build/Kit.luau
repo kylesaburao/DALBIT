@@ -59,10 +59,36 @@ Kit.Palette = {
 	Ember = { M.Neon, rgb(110, 52, 28) },               -- under a dark grate only
 	Grate = { M.Metal, rgb(40, 38, 36) },
 	Invisible = { M.SmoothPlastic, rgb(255, 255, 255), Transparency = 1 },
+	Charcoal = { M.Concrete, rgb(86, 82, 78) },         -- lower floor (HWA, UMBRA) walls and ceiling
+	Black = { M.SmoothPlastic, rgb(18, 18, 18) },       -- ECLIPSE walls, ceiling and floor: matte black
 }
 -- Which palette entry each piece uses, where the choice is a finish decision.
 Kit.Finish = {
 	GrillRim = Kit.Palette.Brass,
+	LobbyFloor = Kit.Palette.BlackStone,      -- lift lobby: dark stone, brass lift doors
+	LobbyWall = Kit.Palette.BlackStone,
+	LiftDoor = Kit.Palette.Brass,
+	CoreDoor = Kit.Palette.Brass,
+	ServiceDoor = Kit.Palette.Stainless,
+	FireDoor = Kit.Palette.Fin,
+	KitchenWall = Kit.Palette.Stainless,
+	StairConcrete = Kit.Palette.Concrete,
+	-- light shaft: a cream lantern inside its glass skin; the palette's cream fabric without its
+	-- transparency, because Roblox does not draw a transparent part behind Glass
+	ShaftCore = { Kit.Palette.Fabric[1], Kit.Palette.Fabric[2] },
+	ShaftSkin = Kit.Palette.Glass,
+	HwaWall = Kit.Palette.Charcoal,           -- lower HWA: board-formed charcoal walls, charcoal ceiling
+	HwaCeiling = Kit.Palette.Charcoal,
+	HwaFloor = Kit.Palette.BlackStone,        -- lower HWA: dark slate tiles
+	UmbraWall = Kit.Palette.Charcoal,         -- walnut panelling comes with fit-out
+	UmbraCeiling = Kit.Palette.Charcoal,
+	UmbraFloor = Kit.Palette.Walnut,
+	EclipseWall = Kit.Palette.Black,
+	EclipseCeiling = Kit.Palette.Black,
+	EclipseFloor = Kit.Palette.Black,
+	RoomWall = Kit.Palette.Walnut,            -- private rooms
+	ClubDoor = Kit.Palette.Charcoal,          -- ECLIPSE flush door (HWA side)
+	ClubInnerDoor = Kit.Palette.Black,
 }
 
 -- One warm colour temperature for every light; the seated hood warms toward the second.
@@ -139,6 +165,17 @@ Kit.Detail = {
 	DRAPE_HEM = 0.3,        -- drape bottom above the lawn
 	PLEAT_W = 1,            -- drape pleat width
 	PLEAT_STEP = 0.15,      -- alternate pleats step inward by this much
+	-- full shell
+	LEAF_T = 0.4,           -- door leaf thickness
+	LOBBY_CEILING_T = 0.5,  -- lift lobby ceiling slab
+	SHAFT_INSET = 1,        -- light shaft: glow core inset inside its glass skin
+	PLANK = 4,              -- UMBRA walnut floor board width (boards run north-south)
+	INTERIOR_SEED = 2044,   -- main-floor stone outside the slice bay
+	WING_SEED = 2200,       -- east-wing stone
+	PAVING_N_SEED = 2112,   -- portal paving north of the slice strip
+	LOBBY_SEED = 2138,      -- lift lobby dark stone, main floor
+	LOWER_LOBBY_SEED = 2118,
+	HWA_SEED = 2005,        -- lower HWA slate
 	-- temporary slice bounds
 	BOUND_T = 0.5,          -- invisible bound wall thickness
 	SPAWN = 6,              -- spawn pad side
