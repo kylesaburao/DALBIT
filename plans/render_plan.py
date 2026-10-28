@@ -79,7 +79,8 @@ VESTIBULE = (INT_X + 2, CLUB_AXIS_Y - 14, 164, CLUB_AXIS_Y + 14)
 DANCE = (176, 134, 214, 206)                # sunken dance pit rim: the full clear depth between C2 and C3
 DANCE_STEP = 3                              # two steps down to the dance floor
 DJ_CLUB = (223, 158, 227, 182)              # DJ console; the DJ stands behind it against the façade wall
-DJ_PLATFORM = (DJ_CLUB[0], DJ_CLUB[1] - 8, PLATE - 5, DJ_CLUB[3] + 8)   # console + DJ + speakers, closed to guests
+DJ_PLATFORM = (DJ_CLUB[0], DJ_CLUB[1] - 8, PLATE - GLASS_IN, DJ_CLUB[3] + 8)   # console + DJ + speakers, closed to
+                                            # guests, up to the club's tinted facade glass
 PIT_DEPTH = 2                               # dance floor below club floor, two 1-stud risers
 VIP_RISE = 1                                # VIP ledge above club floor, one 1-stud riser
 VIP_RAIL_Y = 126                            # raised VIP ledge overlooking the pit
@@ -142,6 +143,54 @@ LOWER_TILE = 16                             # lower-floor HWA slate tiles (dim: 
 BENCH_X = (156, 184)                        # garden-lounge benches at both portal ends (x range)
 BENCH_ROWS = ((26, 30), (210, 214))         # garden-lounge benches (y ranges), south and north
 LOUNGE_GROUPS = ((108, 60), (130, 60), (108, 82), (130, 82), (118, 156))   # lower bar-lounge tables
+LOUNGE_SEAT_OFF = 5.5                       # bar-lounge table centre to each seat's centre
+LOUNGE_SEAT_HALF = 1.3                      # bar-lounge seat half-width
+LOUNGE_LOW_HALF = 3                         # bar-lounge low table half-width
+STOOL_HALF = 1.1                            # bar and counter stool half-width
+STOOL_PITCH = 5                             # stool spacing along a bar or counter, centred on its length
+COMMUNAL_STOOL_SET = 2.5                    # counter edge to stool centre, both sides
+TRENCH_W = 2                                # the communal counter's ember trench, on its centreline
+TRENCH_INSET = 2                            # counter end to trench end
+BAR_DEPTH = 3                               # bar counters (glass bar, UMBRA, ECLIPSE service bar)
+BACK_BAR_D = 3                              # back-bars, against a wall
+BAR_STOOL_SET = 3                           # bar front to stool centre
+BAR_FRONT = 23                              # glass-bar counter front; its ends keep an aisle to the side glass
+BAR_END = 8                                 # glass-bar counter end to the side glass line: the glass strip plus an
+                                            # aisle, on the 4-stud grid
+BAR_COUNTER = (BAR_GLASS[0] + BAR_END, BAR_FRONT - BAR_DEPTH, BAR_GLASS[2] - BAR_END, BAR_FRONT)
+BACK_BAR = (BAR_GLASS[0] + 2, LOWER_WALL[1], BAR_GLASS[2] - 2, LOWER_WALL[1] + BACK_BAR_D)
+SERVICE_FRONT = INT_X + 14                  # ECLIPSE service bar front, stools on its east side
+SERVICE_BAR = (SERVICE_FRONT - BAR_DEPTH, 194, SERVICE_FRONT, 224)
+SERVICE_BACK = (INT_X + INT_WALL, 192, INT_X + INT_WALL + BACK_BAR_D, 226)   # against the bar-lounge wall
+SERVICE_STOOL_PITCH = 4
+UMBRA_FRONT = 64                            # UMBRA bar front, stools on its south side
+UMBRA_BAR = (170, UMBRA_FRONT, 206, UMBRA_FRONT + BAR_DEPTH)
+UMBRA_BACK = (168, PARTITION_Y - BACK_BAR_D, 208, PARTITION_Y)   # against the partition
+BOOTH = 16                                  # U booth, square
+BOOTH_ARM = 3                               # booth back and arms (seat plus back)
+BOOTH_TABLE_HALF = 3
+UMBRA_BOOTH_X = (152, 168, 184)             # UMBRA booths side by side along the south wall, open north
+UMBRA_BOOTH_Y = GLASS_IN                    # backs on UMBRA's tinted south glass
+CLUB_TABLE_HALF = 1.8                       # UMBRA's small round club tables
+CLUB_CHAIR_HALF = 2                         # big, deep lounge armchairs (4 x 4), up to four round each table
+CLUB_CHAIR_GAP = 0.3                        # club table edge to chair
+UMBRA_AISLE = 3                             # UMBRA's aisles between seat groups: the user's exception to the 6
+                                            # (section 4), for a dense speakeasy; avatars squeeze through
+UMBRA_BANQUETTE_PITCH = 8                   # banquettes: one small table per two seats
+VIP_BOOTH_X = (174, 174 + BOOTH)            # VIP booths side by side against the partition, open north; the
+                                            # east one ends on the ledge's east edge
+VIP_BOOTH_Y = VIP_LEDGE[1]                  # backs on the partition
+DJ_CLUB_SPEAKER_D = 6                       # club speakers, closing the DJ platform's north and south ends
+DJ_CLUB_SPEAKER_GAP = 2                     # console end to the north speaker
+COAT_CHECK = (VESTIBULE[0] + 2, VESTIBULE[3] - 6, VESTIBULE[2] - 4, VESTIBULE[3] - 3)   # vestibule counters
+SECURITY_PODIUM = (VESTIBULE[0] + 3, VESTIBULE[1] + 3, VESTIBULE[0] + 7, VESTIBULE[1] + 6)
+DJ_CLUB_SPEAKERS = ((DJ_CLUB[0], DJ_PLATFORM[1], DJ_PLATFORM[2], DJ_PLATFORM[1] + DJ_CLUB_SPEAKER_D),
+                    (DJ_CLUB[0], DJ_CLUB[3] + DJ_CLUB_SPEAKER_GAP, DJ_PLATFORM[2],
+                     DJ_CLUB[3] + DJ_CLUB_SPEAKER_GAP + DJ_CLUB_SPEAKER_D))
+SCREEN_DOOR = 8                             # walk-in gap in each private room's screen, centred on its table
+ECLIPSE_STRIP_PITCH = 4                     # overhead LED strips, north-south across ECLIPSE over the pit's width
+NORTH_ROOM_TABLE_Y = 220                    # north private-room tables (long axis x)
+WEST_ROOM_TABLE_X = 20                      # west private-room tables (long axis y)
 
 Z_DECK_BOT = -12
 Z_LOWER = 0
@@ -165,6 +214,8 @@ ARRIVAL_LOWER = ((FLIGHT_W[1][0] + FLIGHT_W[1][1]) / 2, VOID[3] + CLEAR_PRIMARY 
 SEAT_PITCH = 4                              # chair spacing along a grill table's long side
 TABLE_DEPTH = 6                             # 6-seat table (12 x 6 top)
 TABLE_DEPTH_SMALL = 5                       # 4-seat table (8 x 5 top)
+COMMUNAL = (44, 181, 124, 181 + TABLE_DEPTH)   # communal grill counter north of the core, as deep as
+                                            # a grill table; both stool lanes 13.4
 CHAIR_W = 2.4                               # chair width along the table
 CHAIR_GAP = 0.8                             # table edge to chair
 CHAIR_DEPTH = 2.0                           # chair depth away from the table
@@ -180,6 +231,10 @@ PEDESTAL_W = 1.6
 HOOD_Z = (8.2, 12.2)                        # hood body above its floor; brass ring at the bottom edge
 HOOD_RING_T = 0.4
 COUNTER_Z = 3.6                             # host desk height; standing-table tops, kitchen work tops and the pass
+BAR_SEAT_Z = COUNTER_Z - (TABLE_TOP_Z + TABLE_TOP_T - SEAT_Z)   # bar stool seat: a counter-height top sits as
+                                            # far above it as a table top above a chair seat
+FOOTREST_Z = COUNTER_Z - (TABLE_TOP_Z + TABLE_TOP_T)   # bar foot rail, BAR_SEAT_Z - SEAT_Z: the feet rest
+                                            # where they would on a chair
 KITCHEN_COUNTER_H = 4                       # kitchen counter wall and butcher-case top height
 DJ_PLINTH = 1                               # DJ booth plinth height
 SPEAKER_H = 12                              # tall speaker slab height
@@ -539,6 +594,169 @@ def pit_rail_segments():
 
 
 PIT_RAILS = pit_rail_segments()             # exported for the build
+
+
+def pitch_row(a0, a1, pitch):
+    """Centres of as many seats as fit along a0..a1 at the pitch, centred on the run."""
+    n = int((a1 - a0) // pitch)
+    first = (a0 + a1) / 2 - (n - 1) * pitch / 2
+    return [first + i * pitch for i in range(n)]
+
+
+def screen_door(a0, a1, centre):
+    """The SCREEN_DOOR-wide walk-in gap of a room's screen opening a0..a1, centred on the table, kept inside."""
+    lo = min(max(centre - SCREEN_DOOR / 2, a0), a1 - SCREEN_DOOR)
+    return (lo, lo + SCREEN_DOOR)
+
+
+BAR_STOOLS = tuple(pitch_row(BAR_COUNTER[0], BAR_COUNTER[2], STOOL_PITCH))          # stool centres (x)
+COMMUNAL_STOOLS = tuple(pitch_row(COMMUNAL[0], COMMUNAL[2], STOOL_PITCH))            # (x), both sides
+UMBRA_STOOLS = tuple(pitch_row(UMBRA_BAR[0], UMBRA_BAR[2], STOOL_PITCH))             # (x)
+SERVICE_STOOLS = tuple(pitch_row(SERVICE_BAR[1], SERVICE_BAR[3], SERVICE_STOOL_PITCH))   # (y)
+NORTH_SCREEN_DOORS = tuple(screen_door(a + ROOM_OPEN_INSET, b - ROOM_OPEN_INSET, tx) for (a, b, tx) in NORTH_ROOMS)
+WEST_SCREEN_DOORS = tuple(screen_door(b + ROOM_OPEN_INSET, d - ROOM_OPEN_INSET, (b + d) / 2) for (b, d) in WEST_ROOMS)
+# the bookcase doors swing into UMBRA and park open flat against its face (180 deg, like every swing leaf),
+# from the hinge jamb named here: the bar-lounge one north of its opening, the ECLIPSE one east of it
+UMBRA_DOOR_LEAF = (INT_X + INT_WALL, UMBRA_DOOR[1], INT_X + 2 * INT_WALL, 2 * UMBRA_DOOR[1] - UMBRA_DOOR[0])
+SPEAK_DOOR_LEAF = (SPEAK_DOOR[1], PARTITION_Y - PARTITION_T, 2 * SPEAK_DOOR[1] - SPEAK_DOOR[0], PARTITION_Y)
+UMBRA_SPINE = (INT_X + INT_WALL, INT_X + INT_WALL + CLEAR_PRIMARY)   # x: the 12-wide route along UMBRA's west
+                                            # wall between its two bookcase doors, kept clear of seating
+
+
+CLUB_CHAIR_OFF = round(CLUB_TABLE_HALF + CLUB_CHAIR_GAP + CLUB_CHAIR_HALF, 2)   # club table centre to chair
+                                            # centre (rounded: no float noise in the export)
+BANQUETTE_REACH = round(2 * (CLUB_CHAIR_GAP + CLUB_TABLE_HALF + CLUB_CHAIR_HALF), 2)   # bench front
+                                            # to the far side of the chair opposite
+C1_CLEAR_Y = RING[0] + COL_R + CLEAR_COLUMN  # north of this, seating in UMBRA's east is clear of column C1
+FACE_W, FACE_S = 90, 180                    # plan yaws of a seat facing west, south (the build's convention)
+
+
+def umbra_banquettes():
+    """UMBRA's banquette runs, each (x0, y0, x1, y1, plan yaw the seats face: 90 west, 180 south), one along
+    the partition east of the
+    back-bar, and one along the east facade glass from column C1's clearance up to UMBRA_AISLE short of the
+    partition run's chairs."""
+    t, e = BOOTH_ARM, PLATE - GLASS_IN
+    north = (UMBRA_BACK[2] + UMBRA_AISLE, PARTITION_Y - t, e, PARTITION_Y, FACE_S)
+    east = (e - t, C1_CLEAR_Y, e, math.floor(PARTITION_Y - t - BANQUETTE_REACH - UMBRA_AISLE), FACE_W)   # whole stud
+    return (east, north)
+
+
+UMBRA_BANQUETTES = umbra_banquettes()
+UMBRA_BANQUETTE_TABLES = tuple(tuple(pitch_row(y0, y1, UMBRA_BANQUETTE_PITCH)) if side == FACE_W else
+                               tuple(pitch_row(x0, x1, UMBRA_BANQUETTE_PITCH))
+                               for (x0, y0, x1, y1, side) in UMBRA_BANQUETTES)   # along each run, in order
+
+
+UMBRA_TILT_S, UMBRA_TILT_M, UMBRA_TILT_L = 12, 20, 25   # off-axis turns (degrees) of UMBRA's seating clusters:
+                                            # the user's "natural organic variation", not a grid
+UMBRA_CHAIR_TWIST = 10                      # a chair turned this far (degrees) toward its neighbour
+UMBRA_CHAIR_PUSH = 0.3                      # a chair set this much further from (or closer to) its table
+
+
+def club_seats(n, push=0, twist=0):
+    """Seat entries (angle, dist, seats, twist) round a club table: n armchairs evenly round it (n = 2, 3 or 4),
+    or n = 0 for a two-seat sofa south and armchairs north-east and north-west. push moves the second chair
+    out and the last one in; twist turns the first chair one way and the last the other."""
+    d = CLUB_CHAIR_OFF
+    if n == 0:
+        third = 360 / 3                         # the armchairs sit where a three-chair table's would
+        return ((270, d, 2, 0), (90 - third, d, 1, twist), (90 + third, d, 1, -twist))
+    step = 360 / n
+    start = 90 if n == 3 else 0
+    out = []
+    for k in range(n):
+        dk = d + (push if k == 1 else -push if k == n - 1 and n > 2 else 0)
+        tk = twist if k == 0 else -twist if k == n - 1 else 0
+        out.append((start + k * step, round(dk, 2), 1, tk))
+    return tuple(out)
+
+
+ts, tm, tl, cp, ct = UMBRA_TILT_S, UMBRA_TILT_M, UMBRA_TILT_L, UMBRA_CHAIR_PUSH, UMBRA_CHAIR_TWIST   # short
+                                            # names for the table below (lower case: not exported)
+UMBRA_CLUSTERS = (                          # (cx, cy, yaw, seats): authored, staggered, close to UMBRA_AISLE apart
+    (164.5, 28.5, 0, club_seats(4, cp, ct)),
+    (180.0, 27.6, ts, club_seats(3)),
+    (192.7, 28.5, FACE_W + ts, club_seats(2)),
+    (201.0, 28.5, FACE_W, club_seats(2)),
+    (165.0, 44.5, tm, club_seats(3, 0, ct)),
+    (181.0, 43.5, 0, club_seats(0)),
+    (197.0, 44.2, ts, club_seats(4)),
+    (216.0, 41.0, -ts, club_seats(4, 0, ct)),
+    (216.0, 58.0, tl, club_seats(3)),
+)
+
+
+def club_parts(cluster):
+    """Axis-aligned bounding boxes of a cluster's table and each seat, as the checks see them (a turned seat
+    registers its box, which is larger than the seat), plus each seat's centre, facing angle and box half."""
+    cx, cy, yaw, seats = cluster
+    th, ch = CLUB_TABLE_HALF, CLUB_CHAIR_HALF
+    boxes, out = [(cx - th, cy - th, cx + th, cy + th)], []
+    for (a, d, n, tw) in seats:
+        t = math.radians(a + yaw)
+        px, py = cx + d * math.cos(t), cy + d * math.sin(t)
+        r = math.radians(a + yaw + tw)
+        hl, hd = ch * n, ch                     # half along the table's tangent, half toward it
+        ex = abs(hl * math.sin(r)) + abs(hd * math.cos(r))
+        ey = abs(hl * math.cos(r)) + abs(hd * math.sin(r))
+        boxes.append((px - ex, py - ey, px + ex, py + ey))
+        out.append((px, py, t, ex, ey, r, hl, hd))
+    return boxes, out
+
+
+UMBRA_CHANDELIERS = tuple((c[0], c[1]) for c in UMBRA_CLUSTERS if sum(s[2] for s in c[3]) >= 3) + \
+    tuple((x0 + BOOTH / 2, UMBRA_BOOTH_Y + (BOOTH_ARM + BOOTH) / 2) for x0 in UMBRA_BOOTH_X)   # over clusters of 3+
+                                            # seats and the booth tables
+UMBRA_POT = 2.4                             # pot size of UMBRA's two potted trees (README section 10's one gesture)
+UMBRA_PLANTS = ((INT_X + INT_WALL + UMBRA_POT / 2, UMBRA_BOOTH_Y + BOOTH / 2),    # in the glazed south corners,
+                (PLATE - GLASS_IN - UMBRA_POT / 2, UMBRA_BOOTH_Y + BOOTH / 2))    # west of the booths and south
+                                            # of column C1; the build insets the glass side like the booths
+UMBRA_COFFER_PITCH = 12                     # UMBRA's coffer grid, over the seating field only
+UMBRA_CHANDELIER_CLEAR = 3                  # a coffer beam stops this far from a chandelier's centre
+UMBRA_COFFER_W = 1                          # coffer beam width
+
+
+def umbra_coffers():
+    """Coffer beam centre lines (x0, y0, x1, y1): a regular grid at UMBRA_COFFER_PITCH over the seating field
+    (east of the spine, between the booths and the bar stools, west of the east banquette's reach), each beam
+    broken where it passes within UMBRA_CHANDELIER_CLEAR of a chandelier, so the larger coffer holds it, and
+    stopped at any column's face."""
+    x0, x1 = UMBRA_SPINE[1], UMBRA_BANQUETTES[0][0] - BANQUETTE_REACH
+    y0, y1 = UMBRA_BOOTH_Y + BOOTH, UMBRA_FRONT - BAR_STOOL_SET - STOOL_HALF
+    beams = []
+    for horizontal, lo, hi, a0, a1 in ((True, y0, y1, x0, x1), (False, x0, x1, y0, y1)):
+        c = lo + UMBRA_COFFER_PITCH
+        while c < hi:
+            cuts = []
+            for (px, py, rad, edge) in [(x, y, UMBRA_CHANDELIER_CLEAR, 0) for (x, y) in UMBRA_CHANDELIERS] + \
+                                       [(x, y, COL_R, UMBRA_COFFER_W / 2) for (x, y) in COLS]:
+                # a beam also stops where its near edge meets a column's face
+                off = max(abs((py - c) if horizontal else (px - c)) - edge, 0)
+                if off < rad:
+                    h = math.sqrt(rad ** 2 - off ** 2)
+                    m = px if horizontal else py
+                    if m + h > a0 and m - h < a1:   # only cuts that fall on this beam's run
+                        cuts.append((m - h, m + h))
+            pos = a0
+            for (u, w) in sorted(cuts) + [(a1, a1)]:
+                u = min(u, a1)
+                if u > pos:
+                    seg = (pos, c, u, c) if horizontal else (c, pos, c, u)
+                    beams.append(tuple(round(v, 2) for v in seg))   # rounded: no float noise in the export
+                pos = max(pos, w)
+            c += UMBRA_COFFER_PITCH
+    return tuple(beams)
+
+
+UMBRA_COFFERS = umbra_coffers()
+ECLIPSE_STRIP_X = tuple(DANCE[0] + ECLIPSE_STRIP_PITCH / 2 + i * ECLIPSE_STRIP_PITCH
+                        for i in range(int((DANCE[2] - DANCE[0]) // ECLIPSE_STRIP_PITCH)))
+ECLIPSE_STRIP_Y = (PARTITION_Y + PARTITION_T, PLATE - GLASS_IN)   # the club's full depth, to its facade glass
+TINTED_GLASS = ((INT_X, PLATE - GLASS_IN, PLATE - GLASS_IN, PLATE - GLASS_IN),         # the lower facade east of
+                (PLATE - GLASS_IN, GLASS_IN, PLATE - GLASS_IN, PLATE - GLASS_IN),        # INT_X as lines (north,
+                (INT_X, GLASS_IN, PLATE - GLASS_IN, GLASS_IN))                           # east, south): black-tinted
+                                            # glass, no wall behind
 VIP_RAILS = vip_rails()
 
 
@@ -936,8 +1154,9 @@ def lower_plan(v, sec_y):
     s0, s1 = SPEAK_DOOR
     u0, u1 = UMBRA_DOOR
     iw, pw = INT_X + INT_WALL, PARTITION_Y + PARTITION_T
-    perimeter = ((wo, wo, wi, PLATE - wo), (wo, PLATE - wi, PLATE - wo, PLATE - wo), (wo, wo, PLATE - wo, wi),
-                 (PLATE - wi, wo, PLATE - wo, PLATE - wo))
+    # east of INT_X the lower facade has no solid wall (ECLIPSE north and east, UMBRA east and south): black-tinted
+    # facade glass instead
+    perimeter = ((wo, wo, wi, PLATE - wo), (wo, PLATE - wi, INT_X, PLATE - wo), (wo, wo, INT_X, wi))
     for r in perimeter + ((INT_X, wo, iw, u0), (INT_X, u1, iw, c0), (INT_X, c1, iw, PLATE - wo),
                           (INT_X, PARTITION_Y, s0, pw), (s1, PARTITION_Y, PLATE - wo, pw)):
         out.append(v.rect(*r, fill=POCHE))
@@ -946,6 +1165,15 @@ def lower_plan(v, sec_y):
     out.append(v.rect(INT_X, u0, iw, u1, fill=WALNUT))                        # hidden door bar lounge -> UMBRA
     for r in perimeter:
         reg("lower", "perimeter wall", *r, kind="solid")
+    for r in TINTED_GLASS:
+        out.append(v.line(*r, stroke=BLACK, stroke_width=2.4))
+        x0, y0, x1, y1 = r                       # the glass line closes the floor to the plate edge beyond it
+        if y0 == y1:
+            reg("lower", "tinted facade glass", x0, min(y0, 0 if y0 < PLATE / 2 else PLATE), x1,
+                max(y0, 0 if y0 < PLATE / 2 else PLATE), kind="solid")
+        else:
+            reg("lower", "tinted facade glass", min(x0, 0 if x0 < PLATE / 2 else PLATE), y0,
+                max(x0, 0 if x0 < PLATE / 2 else PLATE), y1, kind="solid")
     wall_with_openings("lower", INT_X, wo, iw, PLATE - wo, [UMBRA_DOOR, CLUB_DOOR], horizontal=False)
     wall_with_openings("lower", INT_X, PARTITION_Y, PLATE - wo, pw, [SPEAK_DOOR], horizontal=True)
     reg_core("lower")
@@ -960,14 +1188,19 @@ def lower_plan(v, sec_y):
 
     # ---- night club (top two thirds): vestibule on the entry axis, stepped dance floor + DJ at the façade
     #      wall, bar to the north, raised VIP behind a low wall to the south
-    def u_booth(x0, y0, opens_north, name):
-        yb = y0 if opens_north else y0 + 13
-        out.append(v.rect(x0, yb, x0 + 16, yb + 3, fill=WALNUT))
-        out.append(v.rect(x0, y0, x0 + 3, y0 + 16, fill=WALNUT))
-        out.append(v.rect(x0 + 13, y0, x0 + 16, y0 + 16, fill=WALNUT))
-        out.append(v.circle(x0 + 8, y0 + 8 + (1 if opens_north else -1), 3, fill="#2a2624", stroke="#6b5a48",
-                            stroke_width=0.8))
-        reg("lower", name, x0, y0, x0 + 16, y0 + 16)
+    def u_booth(x0, y0, opens_north, name, round_table=False, fill=WALNUT):
+        b, t = BOOTH, BOOTH_ARM
+        yb = y0 if opens_north else y0 + b - t
+        out.append(v.rect(x0, yb, x0 + b, yb + t, fill=fill))
+        out.append(v.rect(x0, y0, x0 + t, y0 + b, fill=fill))
+        out.append(v.rect(x0 + b - t, y0, x0 + b, y0 + b, fill=fill))
+        tcx, tcy, th = x0 + b / 2, (yb + t + y0 + b) / 2 if opens_north else (y0 + yb) / 2, BOOTH_TABLE_HALF
+        if round_table:                         # UMBRA's tables are round (README section 8's exception)
+            out.append(v.circle(tcx, tcy, th, fill="#2a2624", stroke=BRASS, stroke_width=0.8))
+        else:
+            out.append(v.rect(tcx - th, tcy - th, tcx + th, tcy + th, fill="#2a2624", stroke="#6b5a48",
+                              stroke_width=0.8))
+        reg("lower", name, x0, y0, x0 + b, y0 + b)
 
     vx0, vy0, vx1, vy1 = VESTIBULE
     out.append(v.rect(vx0, vy0, vx1, vy1, fill="#2a2624"))
@@ -975,25 +1208,21 @@ def lower_plan(v, sec_y):
     for r in ((vx0, vy1 - vt, vx1, vy1), (vx0, vy0, vx1, vy0 + vt), (vx1 - vt, vy0, vx1, c0), (vx1 - vt, c1, vx1, vy1)):
         out.append(v.rect(*r, fill=POCHE))
         reg("lower", "vestibule wall", *r, kind="solid")
-    out.append(v.rect(vx0 + 2, vy1 - 6, vx1 - 4, vy1 - 3, fill=WALNUT))          # coat check
-    out.append(v.rect(vx0 + 3, vy0 + 3, vx0 + 7, vy0 + 6, fill=BRASS))           # security podium
+    out.append(v.rect(*COAT_CHECK, fill=WALNUT))                               # coat check
+    out.append(v.rect(*SECURITY_PODIUM, fill=BRASS))                          # security podium
     for y in (c0, c1):
         out.append(v.line(vx1, y, vx1 + 4, CLUB_AXIS_Y, stroke=CLUB_INK, stroke_width=1))   # inner door
-    reg("lower", "coat check", vx0 + 2, vy1 - 6, vx1 - 4, vy1 - 3)
+    reg("lower", "coat check", *COAT_CHECK)
     target("lower", "club flush door (outside)", [(INT_X - 6, CLUB_AXIS_Y)], CLEAR_PRIMARY)
     target("lower", "club vestibule", [((vx0 + vx1) / 2, CLUB_AXIS_Y)])
 
-    # sunken dance pit: rim, two steps down, lit floor; rail on the rim, open toward the entry and the DJ
+    # sunken dance pit: rim, two steps down, polished black floor; rail on the rim, open toward the entry and the DJ
     px0, py0, px1, py1 = DANCE
     st = DANCE_STEP
     out.append(v.rect(px0, py0, px1, py1, fill="#3a3430", stroke="#8a7560", stroke_width=1.2))
     out.append(v.rect(px0 + st, py0 + st, px1 - st, py1 - st, fill="#2f2a27", stroke="#6b5a48", stroke_width=0.8))
     fx0, fy0, fx1, fy1 = px0 + 2 * st, py0 + 2 * st, px1 - 2 * st, py1 - 2 * st
     out.append(v.rect(fx0, fy0, fx1, fy1, fill="#4a4038", stroke="#6b5a48", stroke_width=1))
-    for i, x in enumerate(range(int(fx0), int(fx1), 4)):
-        for j, y in enumerate(range(int(fy0), int(fy1), 4)):
-            if (i + j) % 2 == 0:
-                out.append(v.rect(x + 0.4, y + 0.4, x + 3.6, y + 3.6, fill=LIGHT, opacity="0.2"))
     cx_mid = (px0 + px1) / 2
     for seg in pit_rail_segments():
         out.append(v.line(*seg, stroke=CLUB_INK, stroke_width=1.2, opacity="0.7"))
@@ -1002,6 +1231,10 @@ def lower_plan(v, sec_y):
         out.append(f'<path d="M{v.X(x0):.1f},{v.Y(y0):.1f} L{v.X(x1):.1f},{v.Y(y1):.1f}" stroke="{CLUB_INK}" '
                    f'stroke-width="1.2" marker-end="url(#arr)" opacity="0.8"/>')
     target("lower", "dance floor", [((px0 + px1) / 2, CLUB_AXIS_Y)])
+    target("lower", "club DJ (front)", [((px1 + DJ_CLUB[0]) / 2, CLUB_AXIS_Y)])
+    for x in ECLIPSE_STRIP_X:                   # overhead LED strips (ceiling), white only
+        out.append(v.line(x, ECLIPSE_STRIP_Y[0], x, ECLIPSE_STRIP_Y[1], stroke="#f4f6f8", stroke_width=0.5,
+                          opacity="0.55", stroke_dasharray="6 3"))
 
     # DJ platform against the façade wall: console in front, DJ behind it, speakers closing both sides
     jx0, jy0, jx1, jy1 = DJ_CLUB
@@ -1009,90 +1242,160 @@ def lower_plan(v, sec_y):
     out.append(v.rect(*DJ_CLUB, fill=POCHE, stroke=INK, stroke_width=1))
     out.append(v.line(jx0 - 0.4, jy0, jx0 - 0.4, jy1, stroke=BRASS, stroke_width=1.6))
     out.append(v.circle((jx1 + DJ_PLATFORM[2]) / 2, CLUB_AXIS_Y, 1.2, fill=CLUB_INK))
-    for y0 in (DJ_PLATFORM[1], jy1 + 2):
-        out.append(v.rect(jx0, y0, DJ_PLATFORM[2], y0 + 6, fill=BLACK, stroke="#6b5a48", stroke_width=0.6))
+    for r in DJ_CLUB_SPEAKERS:
+        out.append(v.rect(*r, fill=BLACK, stroke="#6b5a48", stroke_width=0.6))
     reg("lower", "club DJ platform", *DJ_PLATFORM)
 
     # small service bar tucked against the west wall, north of the vestibule
-    out.append(v.rect(INT_X + 3, 192, INT_X + 6, 226, fill=LIGHT, opacity="0.45"))
-    out.append(v.rect(INT_X + 10, 194, INT_X + 14, 224, fill=WALNUT, stroke=INK, stroke_width=1))
-    out.append(v.line(INT_X + 14.4, 194, INT_X + 14.4, 224, stroke=BRASS, stroke_width=1.4))
-    for y in range(196, 224, 4):
-        out.append(v.circle(INT_X + 17, y, 1.1, fill="#8a7560", stroke=INK, stroke_width=0.6))
-    reg("lower", "service bar + stools", INT_X + 3, 192, INT_X + 18.1, 226)
-    target("lower", "service bar", [(INT_X + 18.1 + CLEAR_AISLE / 2, 209)])   # stools' edge + half an aisle
+    sb, sk = SERVICE_BAR, SERVICE_BACK
+    out.append(v.rect(*sk, fill=LIGHT, opacity="0.45"))
+    out.append(v.rect(*sb, fill=WALNUT, stroke=INK, stroke_width=1))
+    stool_x = sb[2] + BAR_STOOL_SET
+    out.append(v.line(sb[2] + 0.4, sb[1], sb[2] + 0.4, sb[3], stroke="#f4f6f8", stroke_width=1.2))
+    for y in SERVICE_STOOLS:
+        out.append(v.rect(stool_x - STOOL_HALF, y - STOOL_HALF, stool_x + STOOL_HALF, y + STOOL_HALF,
+                          fill="#8a7560", stroke=INK, stroke_width=0.6))
+    reg("lower", "service bar + stools", sb[0], sb[1], stool_x + STOOL_HALF, sb[3])
+    reg("lower", "service back-bar", *sk)
+    target("lower", "service bar", [(stool_x + STOOL_HALF + CLEAR_AISLE / 2, (sk[1] + sk[3]) / 2)])   # stools' edge + half an aisle
+    target("lower", "service bar (behind)", [((sk[2] + sb[0]) / 2, (sb[1] + sb[3]) / 2)])
 
     # raised VIP ledge to the south, rail overlooking the pit, two booths against the speakeasy wall
     out.append(v.rect(*VIP_LEDGE, fill="#3f3530"))
     for r in vip_rails():
         out.append(v.rect(*r, fill="#8a7560"))
         reg("lower", "VIP rail", *r, kind="solid")
-    for x0 in (174, 192):
-        u_booth(x0, PARTITION_Y + 4, True, "club VIP booth")
-        target("lower", "club VIP booth", [(x0 + 8, PARTITION_Y + 23)])
+    for x0 in VIP_BOOTH_X:
+        u_booth(x0, VIP_BOOTH_Y, True, "club VIP booth", fill=BLACK)
+        target("lower", "club VIP booth", [(x0 + BOOTH / 2, VIP_BOOTH_Y + BOOTH + CLEAR_AISLE / 2)])
 
     # ---- speakeasy (bottom third): bar against the partition, armchairs, booths along the south wall
-    out.append(v.rect(168, 74, 208, 78, fill=LIGHT, opacity="0.5"))
-    out.append(v.rect(170, 64, 206, 69, fill=WALNUT, stroke=INK, stroke_width=1))
-    out.append(v.line(170, 63.6, 206, 63.6, stroke=BRASS, stroke_width=1.4))
-    for x in range(173, 205, 5):
-        out.append(v.circle(x, 61, 1.1, fill="#8a7560", stroke=INK, stroke_width=0.6))
-    reg("lower", "speakeasy bar", 168, 59.9, 208, 78)
-    target("lower", "speakeasy bar", [(188, 56)])
-    for tx in (162, 184, 206):
-        for dx in (-5.5, 5.5):
-            out.append(v.rect(tx + dx - 1.6, 40.4, tx + dx + 1.6, 43.6, fill=WALNUT, stroke=INK, stroke_width=0.6))
-        out.append(v.circle(tx, 42, 2.4, fill="#2a2624", stroke="#6b5a48", stroke_width=0.8))
-        reg("lower", "speakeasy armchairs", tx - 7.1, 39.6, tx + 7.1, 44.4)
-        target("lower", "speakeasy armchairs", [(tx, 48)])
-    for x0 in (152, 170, 188):
-        u_booth(x0, 6, True, "speakeasy booth")
-        target("lower", "speakeasy booth", [(x0 + 8, 25)])
+    ub, uk = UMBRA_BAR, UMBRA_BACK
+    stool_y = ub[1] - BAR_STOOL_SET
+    out.append(v.rect(*uk, fill=LIGHT, opacity="0.5"))
+    out.append(v.rect(*ub, fill=WALNUT, stroke=INK, stroke_width=1))
+    out.append(v.line(ub[0], ub[1] - 0.4, ub[2], ub[1] - 0.4, stroke=BRASS, stroke_width=1.4))
+    for x in UMBRA_STOOLS:
+        out.append(v.rect(x - STOOL_HALF, stool_y - STOOL_HALF, x + STOOL_HALF, stool_y + STOOL_HALF,
+                          fill="#8a7560", stroke=INK, stroke_width=0.6))
+    reg("lower", "speakeasy bar", ub[0], stool_y - STOOL_HALF, ub[2], ub[3])
+    reg("lower", "speakeasy back-bar", *uk)
+    target("lower", "speakeasy bar", [((uk[0] + uk[2]) / 2, 56)])
+    target("lower", "speakeasy bar (behind)", [((ub[0] + ub[2]) / 2, (ub[3] + uk[1]) / 2)])
+    th, ch, cg, ua = CLUB_TABLE_HALF, CLUB_CHAIR_HALF, CLUB_CHAIR_GAP, UMBRA_AISLE
+    co = CLUB_CHAIR_OFF
+
+    def club(tx, ty, offs):                     # a round club table (UMBRA only) with chairs at the offsets
+        for dx, dy in offs:
+            out.append(v.rect(tx + dx - ch, ty + dy - ch, tx + dx + ch, ty + dy + ch, fill="#184e52", stroke=INK,
+                              stroke_width=0.6))
+        out.append(v.circle(tx, ty, th, fill="#2a2624", stroke=BRASS, stroke_width=0.8))
+
+    for k, cl in enumerate(UMBRA_CLUSTERS):     # organic clusters: turned seats round small round tables
+        boxes, seats = club_parts(cl)
+        cx, cy = cl[0], cl[1]
+        for (px, py, t, ex, ey, r, hl, hd) in seats:
+            ux, uy, vx, vy = math.cos(r), math.sin(r), -math.sin(r), math.cos(r)
+            corners = [(px + sx * hd * ux + sy * hl * vx, py + sx * hd * uy + sy * hl * vy)
+                       for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            out.append(v.poly(corners, fill="#184e52", stroke=INK, stroke_width=0.6))
+            reach = [(px + (ex + ua / 2) * math.copysign(1, math.cos(t)) if abs(math.cos(t)) > 0.5 else px,
+                      py + (ey + ua / 2) * math.copysign(1, math.sin(t)) if abs(math.sin(t)) > 0.5 else py)]
+            reach += [(px + ex + ua / 2, py), (px - ex - ua / 2, py), (px, py + ey + ua / 2), (px, py - ey - ua / 2)]
+            target("lower", "speakeasy cluster seat", reach, ua)
+        out.append(v.circle(cx, cy, th, fill="#2a2624", stroke=BRASS, stroke_width=0.8))
+        for b in boxes:
+            reg("lower", "speakeasy cluster", *b)
+    for (x0, y0, x1, y1, side), tables in zip(UMBRA_BANQUETTES, UMBRA_BANQUETTE_TABLES):
+        out.append(v.rect(x0, y0, x1, y1, fill="#184e52", stroke=INK, stroke_width=0.6))
+        front = x0 if side == FACE_W else y0    # the bench's seat front
+        for t in tables:
+            tc = front - cg - th                # table centre, off the bench front
+            cc = tc - co                        # the chair opposite
+            reach = cc - ch - ua / 2            # its back, plus half the aisle
+            if side == FACE_W:
+                club(tc, t, ((-co, 0),))
+                target("lower", "speakeasy banquette", [(reach, t)], ua)
+            else:
+                club(t, tc, ((0, -co),))
+                target("lower", "speakeasy banquette", [(t, reach)], ua)
+        far = front - BANQUETTE_REACH
+        if side == FACE_W:
+            reg("lower", "speakeasy banquette", far, y0, x1, y1)
+        else:
+            reg("lower", "speakeasy banquette", x0, far, x1, y1)
+    for x0 in UMBRA_BOOTH_X:
+        u_booth(x0, UMBRA_BOOTH_Y, True, "speakeasy booth", round_table=True, fill="#184e52")   # teal velvet
+        target("lower", "speakeasy booth", [(x0 + BOOTH / 2, UMBRA_BOOTH_Y + BOOTH + ua / 2)], ua)
+    for (px, py) in UMBRA_PLANTS:               # potted trees, solid pots
+        h = UMBRA_POT / 2
+        out.append(v.rect(px - h, py - h, px + h, py + h, fill="#22252b", stroke=BRASS, stroke_width=0.6))
+        out.append(v.circle(px, py, UMBRA_POT, fill="#4a6a3c", opacity="0.5"))
+        reg("lower", "speakeasy plant", px - h, py - h, px + h, py + h)
     target("lower", "UMBRA hidden door (outside)", [(INT_X - 6, sum(UMBRA_DOOR) / 2)], CLEAR_PRIMARY)
     target("lower", "UMBRA hidden door (inside)", [(INT_X + 6, sum(UMBRA_DOOR) / 2)])   # through a 6-wide door
+    for r in (UMBRA_DOOR_LEAF, SPEAK_DOOR_LEAF):     # bookcase leaves parked open
+        out.append(v.rect(*r, fill=WALNUT, stroke=INK, stroke_width=0.6))
+        reg("lower", "bookcase door (open)", *r, kind="solid")
 
     # ---- private rooms: north row (A3 / B3 stand as features in the wide end rooms) and west rows
     ny, wx, rw, ri = NORTH_ROOM_Y, WEST_ROOM_X, ROOM_WALL, ROOM_OPEN_INSET
     wi = LOWER_WALL[1]
-    for (a, b, tx) in NORTH_ROOMS:
+    for (a, b, tx), (d0, d1) in zip(NORTH_ROOMS, NORTH_SCREEN_DOORS):
         out.append(v.rect(a, ny, b, PLATE - wi, fill="#b9ad9b", stroke=POCHE, stroke_width=1.6))
         out.append(v.line(a + ri, ny, b - ri, ny, stroke=LIGHT, stroke_width=3))
         reg("lower", "north private room", a, ny, b, PLATE - wi, kind="room")
         for r in ((a, ny, a + rw, PLATE - wi), (b - rw, ny, b, PLATE - wi)):
             reg("lower", "room wall", *r, kind="solid")
         wall_with_openings("lower", a, ny, b, ny + rw, [(a + ri, b - ri)], horizontal=True)
-        out += table(v, "lower", "private-room table", tx, 220, sides=(True, True), seats=4)
-    for (b, d) in WEST_ROOMS:
+        wall_with_openings("lower", a + ri, ny, b - ri, ny + rw, [(d0, d1)], horizontal=True)   # screens
+        out.append(v.line(d0, ny, d1, ny, stroke=PAPER, stroke_width=3.4))
+        out += table(v, "lower", "private-room table", tx, NORTH_ROOM_TABLE_Y, sides=(True, True), seats=4)
+    for (b, d), (d0, d1) in zip(WEST_ROOMS, WEST_SCREEN_DOORS):
         out.append(v.rect(wi, b, wx, d, fill="#b9ad9b", stroke=POCHE, stroke_width=1.6))
         out.append(v.line(wx, b + ri, wx, d - ri, stroke=LIGHT, stroke_width=3))
         reg("lower", "west private room", wi, b, wx, d, kind="room")
         for r in ((wi, b, wx, b + rw), (wi, d - rw, wx, d)):
             reg("lower", "room wall", *r, kind="solid")
         wall_with_openings("lower", wx - rw, b, wx, d, [(b + ri, d - ri)], horizontal=False)
-        out += table(v, "lower", "private-room table", 20, (b + d) / 2, rot=True, sides=(True, True), seats=4)
+        wall_with_openings("lower", wx - rw, b + ri, wx, d - ri, [(d0, d1)], horizontal=False)   # screens
+        out.append(v.line(wx, d0, wx, d1, stroke=PAPER, stroke_width=3.4))
+        out += table(v, "lower", "private-room table", WEST_ROOM_TABLE_X, (b + d) / 2, rot=True, sides=(True, True),
+                     seats=4)
 
     # communal grill counter (north of core)
-    out.append(v.rect(44, 181, 124, 188, fill="#2f2c2a", stroke=INK, stroke_width=1.2))
-    for x in range(49, 122, 10):
-        out.append(v.circle(x, 184.5, 1.4, fill=EMBER))
-        out.append(v.circle(x, 184.5, 2.3, fill="none", stroke=BRASS, stroke_width=0.9))
-    for x in range(47, 123, 5):
-        out.append(v.circle(x, 178.5, 1.1, fill=OAK_LT, stroke=INK, stroke_width=0.6))
-        out.append(v.circle(x, 190.5, 1.1, fill=OAK_LT, stroke=INK, stroke_width=0.6))
-    reg("lower", "communal counter + stools", 44, 177.4, 124, 191.6)
+    cx0, cy0, cx1, cy1 = COMMUNAL
+    cs = COMMUNAL_STOOL_SET
+    out.append(v.rect(*COMMUNAL, fill="#2f2c2a", stroke=INK, stroke_width=1.2))
+    tm, tw = (cy0 + cy1) / 2, TRENCH_W / 2      # one ember trench under a brass-edged grate, downdraft only
+    out.append(v.rect(cx0 + TRENCH_INSET, tm - tw, cx1 - TRENCH_INSET, tm + tw, fill=EMBER, stroke=BRASS,
+                      stroke_width=1.2))
+    for dy in (-tw / 2, 0, tw / 2):
+        out.append(v.line(cx0 + TRENCH_INSET, tm + dy, cx1 - TRENCH_INSET, tm + dy, stroke="#3a3632",
+                          stroke_width=0.5))
+    for x in COMMUNAL_STOOLS:
+        for sy in (cy0 - cs, cy1 + cs):
+            out.append(v.rect(x - STOOL_HALF, sy - STOOL_HALF, x + STOOL_HALF, sy + STOOL_HALF, fill=OAK_LT,
+                              stroke=INK, stroke_width=0.6))
+    reg("lower", "communal counter + stools", cx0, cy0 - cs - STOOL_HALF, cx1, cy1 + cs + STOOL_HALF)
     target("lower", "communal counter (south side)", [(84, 170)], CLEAR_PRIMARY)
     target("lower", "communal counter (north side)", [(84, 197)])
     target("lower", "north private rooms (front)", [(74, 198)], CLEAR_PRIMARY)
 
     # glass-enclosed bar at the stair foot, backlit back-bar along the south wall
     gx0, gy0, gx1, gy1 = BAR_GLASS
-    out.append(v.rect(gx0 + 4, 18, gx1 - 4, 23, fill=WALNUT, stroke=INK, stroke_width=1.2))
-    out.append(v.line(gx0 + 4, 23.4, gx1 - 4, 23.4, stroke=BRASS, stroke_width=1.6))
-    out.append(v.rect(gx0 + 2, 6, gx1 - 2, 10, fill=LIGHT, opacity="0.9"))
-    out.append(v.rect(gx0 + 2, 6, gx1 - 2, 10, fill=LIGHT, filter="url(#glow)", opacity="0.6"))
-    for x in range(gx0 + 7, gx1 - 4, 5):
-        out.append(v.circle(x, 26, 1.1, fill=OAK_LT, stroke=INK, stroke_width=0.6))
-    reg("lower", "bar counter + stools", gx0 + 4, 18, gx1 - 4, 27.1)
+    bx0, by0, bx1, by1 = BAR_COUNTER
+    bar_stool_y = by1 + BAR_STOOL_SET
+    out.append(v.rect(*BAR_COUNTER, fill=WALNUT, stroke=INK, stroke_width=1.2))
+    out.append(v.line(bx0, by1 + 0.4, bx1, by1 + 0.4, stroke=BRASS, stroke_width=1.6))
+    out.append(v.rect(*BACK_BAR, fill=LIGHT, opacity="0.9"))
+    out.append(v.rect(*BACK_BAR, fill=LIGHT, filter="url(#glow)", opacity="0.6"))
+    for x in BAR_STOOLS:
+        out.append(v.rect(x - STOOL_HALF, bar_stool_y - STOOL_HALF, x + STOOL_HALF, bar_stool_y + STOOL_HALF,
+                          fill=OAK_LT, stroke=INK, stroke_width=0.6))
+    reg("lower", "bar counter + stools", bx0, by0, bx1, bar_stool_y + STOOL_HALF)
+    reg("lower", "back-bar", *BACK_BAR)
+    target("lower", "glass bar (behind the counter)", [((bx0 + bx1) / 2, (BACK_BAR[3] + by0) / 2)])
     d0, d1 = BAR_DOOR
     out.append(v.rect(gx0, gy0, gx1, gy1, fill=GLASS, opacity="0.08"))
     for seg in ((gx0, gy0, gx0, gy1), (gx1, gy0, gx1, gy1), (gx0, gy1, d0, gy1), (d1, gy1, gx1, gy1)):
@@ -1115,12 +1418,16 @@ def lower_plan(v, sec_y):
 
     # bar lounge: low tables with walnut seats on all four sides
     for tx, ty in LOUNGE_GROUPS:
-        for dx, dy in ((0, 5.5), (0, -5.5), (5.5, 0), (-5.5, 0)):
-            out.append(v.rect(tx + dx - 1.3, ty + dy - 1.3, tx + dx + 1.3, ty + dy + 1.3, fill=WALNUT,
+        o, h = LOUNGE_SEAT_OFF, LOUNGE_SEAT_HALF
+        for dx, dy in ((0, o), (0, -o), (o, 0), (-o, 0)):
+            out.append(v.rect(tx + dx - h, ty + dy - h, tx + dx + h, ty + dy + h, fill=WALNUT,
                               stroke=INK, stroke_width=0.6))
-        out.append(v.circle(tx, ty, 3, fill="#3d3a37", stroke=INK, stroke_width=0.8))
-        reg("lower", "bar lounge group", tx - 6.8, ty - 6.8, tx + 6.8, ty + 6.8)
-        target("lower", "bar lounge group", [(tx, ty + 9.8), (tx, ty - 9.8), (tx + 9.8, ty), (tx - 9.8, ty)])
+        lh = LOUNGE_LOW_HALF
+        out.append(v.rect(tx - lh, ty - lh, tx + lh, ty + lh, fill="#3d3a37", stroke=INK, stroke_width=0.8))
+        e = o + h                                # group edge
+        reg("lower", "bar lounge group", tx - e, ty - e, tx + e, ty + e)
+        r = e + CLEAR_AISLE / 2
+        target("lower", "bar lounge group", [(tx, ty + r), (tx, ty - r), (tx + r, ty), (tx - r, ty)])
 
     out += stair_plan(v, "lower")
     out += core(v, spawn=False, svc_door="north")
@@ -1163,8 +1470,8 @@ def lower_plan(v, sec_y):
     L((s0 + s1) / 2, PARTITION_Y + 6, "hidden door", size=6, weight=700, fill=CLUB_INK, spacing=0.5, halo=False)
     L(INT_X + 4.5, sum(UMBRA_DOOR) / 2, "hidden door", size=6, weight=700, fill=CLUB_INK, spacing=0.5,
       rotate=-90, halo=False)
-    L(176, 53.5, "UMBRA", size=10, weight=700, fill=CLUB_INK, spacing=3, halo=False)
-    L(176, 49.5, "speakeasy · bottom ⅓ · two hidden doors", size=7, fill="#b9a98f", spacing=0.4, halo=False)
+    L(UMBRA_SPINE[1] - CLEAR_PRIMARY / 2, 70, "UMBRA", size=10, weight=700, fill=CLUB_INK, spacing=3, halo=False)
+    L(UMBRA_SPINE[1] - CLEAR_PRIMARY / 2, 66.5, "speakeasy", size=7, fill="#b9a98f", spacing=0.4, halo=False)
     return out
 
 

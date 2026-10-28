@@ -11,7 +11,9 @@ junction" about 600 m up a ~1,200 m Seoul megatall, in the year 2100, with a
 "quiet future" tone. Players hang out, do light roleplay, and sit at grill
 tables they can order from. The full design language is settled; the whole
 physical shell is built from a locked, data-driven kit (phase 2 of the
-roadmap), and the main floor, portal and east wing are fitted out (phase 3).
+roadmap), the main floor, portal and east wing are fitted out (phase 3), and
+so is the lower floor: HWA's bars, rooms and lounge, the ECLIPSE club and the
+UMBRA speakeasy (phase 4, pending the director's review).
 
 ## Where everything lives
 
@@ -22,12 +24,13 @@ roadmap), and the main floor, portal and east wing are fitted out (phase 3).
 | Plan coordinates (source of truth) | [`plans/render_plan.py`](../plans/render_plan.py) | Every coordinate, the drawing, and the clearance and walkability checks. |
 | Plan sheet | [`plans/sky-junction-c3.png`](../plans/sky-junction-c3.png) / `.svg` | Main floor, lower floor, section A–A, legend, key decisions. Regenerate, never hand-edit. |
 | Plan data for Studio | [`plans/export_luau.py`](../plans/export_luau.py) → [`studio/build/Plan.luau`](../studio/build/Plan.luau) | Generated mirror of `ServerStorage.DalbitBuild.Plan`. |
-| Build kit | [`studio/build/`](../studio/build/) | Mirrors of `ServerStorage.DalbitBuild`: `Kit.luau` (mapping, palette, details, helpers), `Snapshot.luau`, `Build.luau` + `Build/*.luau` (constructors incl. `Fitout` and `Props`, `Build.building`, `Build.zone`, `Build.props`, `Build.slice`). |
-| Gate scripts | [`studio/gates/`](../studio/gates/) | `pathfinding.luau` (Play mode, every exported target), `clearances.luau` (built clearances, Edit mode). |
-| Snapshots | [`studio/snapshots/`](../studio/snapshots/) | `building.txt` (the full shell before the fit-out; it takes the furnished building's baseline after the phase 3 review), `vertical-slice.txt` (what `Build.slice` must reproduce), `vertical-slice-gate-a.txt` (before kit lock's changes). |
-| Captures | [`docs/slice-captures/`](slice-captures/), [`docs/kit-lock-captures/`](kit-lock-captures/), [`docs/shell-captures/`](shell-captures/), [`docs/fitout-main-captures/`](fitout-main-captures/) | Verification views of the slice (before and after kit lock), the full shell and the main-floor fit-out (plan crops in `fitout-main-captures/plan/`). Camera positions are in SESSION-LOG. |
+| Build kit | [`studio/build/`](../studio/build/) | Mirrors of `ServerStorage.DalbitBuild`: `Kit.luau` (mapping, palette, details, helpers), `Snapshot.luau`, `Build.luau` + `Build/*.luau` (constructors incl. `Fitout` and `Props`, the Script templates `SeatResponse`, `DoorSwing` and `StripMotion`, `Build.building`, `Build.zone`, `Build.props`, `Build.slice`). |
+| Gate scripts | [`studio/gates/`](../studio/gates/) | `pathfinding.luau` (Play mode, every exported target; hold the swing doors open with `HoldOpen` first), `clearances.luau` (built clearances, Edit mode). |
+| Snapshots | [`studio/snapshots/`](../studio/snapshots/) | `building.txt` (the building after phase 3, 5552 / 164796100; it takes phase 4's baseline, 7613 / 600961001, after the director's review), `vertical-slice.txt` (what `Build.slice` must reproduce), `vertical-slice-gate-a.txt` (before kit lock's changes). |
+| Captures | [`docs/slice-captures/`](slice-captures/), [`docs/kit-lock-captures/`](kit-lock-captures/), [`docs/shell-captures/`](shell-captures/), [`docs/fitout-main-captures/`](fitout-main-captures/), [`docs/fitout-lower-captures/`](fitout-lower-captures/) | Verification views of the slice (before and after kit lock), the full shell, the main-floor fit-out and the lower-floor fit-out (plan crops in each fit-out folder's `plan/`; the facade tint test in `fitout-lower-captures/tint/`). Camera positions are in SESSION-LOG. |
 | Phase prompts and the director | [`docs/prompts/`](prompts/), [`docs/DIRECTOR.md`](DIRECTOR.md), [`docs/DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md) | The director's brief for each phase, its role and its live state. |
 | Plan reviews | [`docs/reviews/`](reviews/) | The first Fable review and the re-review (READY WITH FIXES, resolved in phase 2). |
+| Deferred patches | [`docs/patches/`](patches/) | `lower-floor-underlay.md`: the approved dark-underlay fix for the pale floor joints, not applied (README §19). |
 | Roadmap | [`docs/ROADMAP.md`](ROADMAP.md) | Phases 0–7 and the director review loop. |
 | Brand identity (DALBIT: HWA, UMBRA, ECLIPSE) | [`docs/BRAND.md`](BRAND.md) | The user's brand document, verbatim; how it maps onto the plan is DECISIONS "Brand". |
 | Every decision with its answer | [`docs/DECISIONS.md`](DECISIONS.md) | Interview rounds Q1–Q52 plus every later correction, with what superseded what. |
@@ -48,56 +51,67 @@ roadmap), and the main floor, portal and east wing are fitted out (phase 3).
 | `transfer-slab-tower-construction.png` | Pasted by the user (tower under construction) | Transfer slabs + massively sized round columns |
 | `nightclub-concentric-layout.png` | Pasted by the user ("Concentrics" club map, © 2006 Fabled Environments) | Club organisation: entry sequence, dance floor as the focus. Adapted to square geometry. |
 
-## Current state (end of the main-floor fit-out, phase 3, 2026-10-28)
+## Current state (end of the lower-floor fit-out, phase 4, 2026-10-28)
 
-Phase 3 is built and pending the director's review.
+Phase 4 is built and pending the director's review.
 
 - **Studio place:** `Workspace.Dalbit.Building` holds the shell on both
-  floors plus the fit-out of the main floor, portal and east wing (README §5,
-  §18), built by `Build.building` (systems → zones → props): 5,542 anchored
-  parts and 10 lights, snapshot 5,552 lines, checksum 164796100; the fit-out
-  is 2,826 parts over the shell (phase target ≤ 2,900). The new grill tables
-  and rafts have no lights yet (phase 5); every one of the 40 grill tables
-  has the seating response. `ServerStorage.Building_PreFitout` holds the
-  shell before the fit-out (2,715 / 770339054) until the director's review
-  and the user's approval to delete it. `Build.slice` reproduces
-  `vertical-slice.txt` unparented (489 / 546628619, re-baselined for the
-  lower terrace vent). Spawn: the main-floor lift lobby, plan (68, 138),
-  facing south.
+  floors and the fit-out of both (README §5, §6, §18), built by
+  `Build.building` (systems → zones → props): 7,603 anchored parts and 10
+  lights, snapshot 7,613 lines, checksum 600961001. Phase 4 adds 2,061 parts
+  (target ≤ 2,400; UMBRA 830 plus 209 props). The lower floor: the glass bar,
+  the 6-deep communal trench grill, the bar lounge, the eight private rooms
+  with screens and ceiling-hung hoods, the HWA coves; ECLIPSE (polished black
+  pit, nine white LED strips with the StripMotion loop, the DJ to the glass,
+  VIP booths, service bar); UMBRA (dense, teal and gold: nine organic
+  clusters of 4 × 4 lounge chairs, banquettes, booths on the glass, the bar,
+  coffers and ten chandeliers, rugs, two potted trees). ECLIPSE's north and
+  east and UMBRA's east and south facades are black-tinted EclipseGlass with
+  no wall behind; HWA's walls stay solid. Three swing doors (the ECLIPSE
+  flush door, the two UMBRA bookcases) open by ProximityPrompt and close
+  themselves (DoorSwing). No new lights (phase 5); all 48 grill tables have
+  the seating response. Backups in ServerStorage until the director's review
+  and the user's yes: `Building_PreLower` (5552 / 164796100) and
+  `Building_Phase4v1` (6948 / 817924739). BA1's phase 5a context lives in
+  `ServerStorage/Workspace.DalbitContext`. `Build.slice` reproduces
+  `vertical-slice.txt` unparented (489 / 546628619). Spawn: the main-floor
+  lift lobby, plan (68, 138), facing south.
 - **Kit** (`ServerStorage.DalbitBuild`, mirrored in `studio/build/`): Plan
   (generated, with `TARGETS`), Kit, Snapshot, Build (+ Structure, Facade,
-  Surfaces, Raft, Furniture, Walls, Core, Stair, Fitout, Props,
-  SeatResponse). README §17.
-- **Plan checks:** 0 of 873 column pairs below 6; walkability (exact
-  Euclidean, per seated side) main 102/102, lower 42/42.
-- **Gates:** slice regression; Play-mode pathfinding 138 of 144 targets, the
-  six NoPath accepted by the user as navmesh limits (README §19); seat
-  response 5 of 5 (vent rise, hood drop with and without a light, banquette
-  Seat); built clearances at their plan values; an avatar walk of 22 legs
-  from spawn to the east wing (SESSION-LOG §17).
-- **Frozen:** `Kit.Palette` (with the 10 entries the user approved in phase
-  3: Water, Bark, Foliage, Ceramic, Beef, Pork, Greens, Kimchi, SojuGlass,
-  BrownGlass), `Kit.Finish` (with Upholstery) and the Lighting values
-  (README §7, §9).
+  Surfaces, Raft, Furniture, Walls, Core, Stair, Fitout, Props, and the
+  Script templates SeatResponse, DoorSwing, StripMotion). README §17.
+- **Plan checks:** 0 of 1242 column pairs below 6; walkability (exact
+  Euclidean, per seated side) main 102/102, lower 77/77.
+- **Gates (phase 4, round 2):** Play-mode pathfinding 179 targets, 7 NoPath,
+  all navmesh limits the user accepted (the 6 of phase 3 and the north-rooms
+  lane at (74, 198)); every UMBRA seat reached at width 3; built clearances at
+  their plan values except predicted and by-design offsets; the three swing
+  doors and the strip loop work in Play; an avatar walk of 19 legs
+  (SESSION-LOG §18, TOOLING).
+- **Frozen:** `Kit.Palette` (with phase 4's approved Oxblood (unused),
+  LedWhite, PolishedBlack, TealVelvet, Lacquer, Crystal, Gold and
+  EclipseGlass), `Kit.Finish` and the Lighting values (README §7, §9).
 - **World mapping:** plan x → world +X, plan y → world −Z, plan z → world +Y,
   plate SW corner at world (0, 0, 0). Lighting Technology Future,
   GeographicLatitude 37.5.
-- **Open items** (README §19): the lower-floor fit-out (phase 4, DECISIONS
-  F13–F21); lighting (phase 5), whose inputs include the two wordmarks
-  (illegible until lit), the black-reading channel water and the unlit new
-  tables and rafts; the main-floor navmesh limits; VIP booth 2 overhang;
-  north room 4's 3.2 to its west wall; the backup until it is deleted.
+- **Open items** (README §19): lighting (phase 5) and its inputs; the strips'
+  music sync; the navmesh limits (cross-floor, main floor, the north-rooms
+  lane); the UMBRA aisle exception (radius ≤ 1.5); the deferred nits (pale
+  floor joints, with the fix in `docs/patches/lower-floor-underlay.md`;
+  hands in the chair arms; UMBRA's Charcoal ceiling between the coffers;
+  pale columns in the fog; VIP-table props behind the rail glass); the two
+  backups.
 
 ## Next steps
 
 The phase order and the review loop are in [`docs/ROADMAP.md`](ROADMAP.md).
-The director reviews phase 3 (BA1's report, the snapshots, the mirrors and
-the captures); after it passes and the user approves, BA1 commits and
-`building.txt` takes the new baseline. Next is phase 4, the lower-floor
-fit-out, built by BA2 from the director's prompt in `docs/prompts/`, using
-DECISIONS "Fit-out design" F13–F21. Phase 4 adds its furniture to
-`render_plan.py` first and builds it as zone folders through `Build.zone` /
-`Build.props`, the same way phase 3 did.
+The director reviews phase 4 (BA2's report, the snapshots, the mirrors and
+the captures); after it passes and the user approves, the README is pushed to
+the place, `building.txt` takes the new baseline (7613 / 600961001), BA2
+commits after the user saves the place, and the two backups are deleted only
+with the user's yes. Phase 5a (context: skyline, own tower, air taxis) runs
+in BA1's lane; phase 5b (lighting and sound) follows phase 4, with the
+lighting inputs in README §19. The deferred nits wait for the user.
 
 ## Rules that bind future work
 
@@ -105,7 +119,8 @@ DECISIONS "Fit-out design" F13–F21. Phase 4 adds its furniture to
   (it prints the checks), make both checks pass, re-render the PNG, then build.
   See TOOLING.md for commands.
 - **Clearance standard:** primary routes ≥ 12 studs, aisles ≥ 6, furniture and
-  room walls ≥ 6 from any column, every seat/room/door/zone reachable.
+  room walls ≥ 6 from any column, every seat/room/door/zone reachable. The
+  one exception: UMBRA's aisles between seat groups are 3 (README §4, U10).
 - **Built-in Roblox materials only, Parts/unions only** (no custom meshes, no
   MaterialVariants, no uploaded textures).
 - **Single height datum:** lower finished floor = ±0. Main floor +20, rafts

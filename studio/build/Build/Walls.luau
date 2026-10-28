@@ -1,5 +1,6 @@
 -- Wall constructors: straight walls with door openings and head panels (optionally in
--- board-formed bands), hidden doors that read as wall, and static door leaves.
+-- board-formed bands), hidden doors that read as wall, static door leaves, and swing doors
+-- (a leaf built parked open, turned about its hinge, with the DoorSwing script).
 -- A wall runs along plan axis "x" or "y" from a0 to a1, between c0 and c1 across it.
 -- Mirror of studio/build/Build/Walls.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
@@ -128,29 +129,83 @@ end
 --             beyond that jamb, clear of the opening and the route through it
 --   "pocket"  two leaves slid into the wall beside the opening
 --   "closed"  `leaves` leaves (default 1) filling the opening at the wall's centre line
+-- Returns m and the list of leaves.
 function Walls.door(m, name, kind, w, a0, a1, zFloor, finish, opts)
 	opts = opts or {}
 	local t = D.LEAF_T
 	local zTop = zFloor + Plan.DOOR_H
 	local mid = (w.c0 + w.c1) / 2
+	local leaves = {}
 	if kind == "swing" then
 		local face = opts.side > 0 and math.max(w.c0, w.c1) or math.min(w.c0, w.c1)
 		local h = opts.hinge == "a0" and a0 or a1
 		local away = opts.hinge == "a0" and -1 or 1
-		onAxis(m, name, w.axis, h, h + away * (a1 - a0), face, face + opts.side * t, zFloor, zTop, finish)
+		table.insert(leaves, onAxis(m, name, w.axis, h, h + away * (a1 - a0), face, face + opts.side * t, zFloor, zTop,
+			finish))
 	elseif kind == "pocket" then
 		local half = (a1 - a0) / 2
-		onAxis(m, name, w.axis, a0 - half, a0, mid - t / 2, mid + t / 2, zFloor, zTop, finish)
-		onAxis(m, name, w.axis, a1, a1 + half, mid - t / 2, mid + t / 2, zFloor, zTop, finish)
+		table.insert(leaves, onAxis(m, name, w.axis, a0 - half, a0, mid - t / 2, mid + t / 2, zFloor, zTop, finish))
+		table.insert(leaves, onAxis(m, name, w.axis, a1, a1 + half, mid - t / 2, mid + t / 2, zFloor, zTop, finish))
 	else
 		local n = opts.leaves or 1
 		local step = (a1 - a0) / n
 		for i = 0, n - 1 do
-			onAxis(m, name, w.axis, a0 + i * step, a0 + (i + 1) * step - (i < n - 1 and D.JOINT or 0),
-				mid - t / 2, mid + t / 2, zFloor, zTop, finish)
+			table.insert(leaves, onAxis(m, name, w.axis, a0 + i * step,
+				a0 + (i + 1) * step - (i < n - 1 and D.JOINT or 0), mid - t / 2, mid + t / 2, zFloor, zTop, finish))
 		end
 	end
-	return m
+	return m, leaves
+end
+
+-- The transform that turns by plan yaw `yaw` degrees about the vertical axis through plan (hx, hy).
+local function turn(hx, hy, yaw)
+	local h = CFrame.new(Kit.world(hx, hy, 0))
+	return h * Kit.yaw(yaw) * h:Inverse()
+end
+
+-- Turns every part of `target` (a Model, or a Part and what it holds) by plan yaw `yaw` degrees about
+-- the vertical axis through plan (hx, hy): a leaf built closed, parked open about its hinge.
+function Walls.park(target, hx, hy, yaw)
+	local r = turn(hx, hy, yaw)
+	local list = target:GetDescendants()
+	table.insert(list, target)
+	for _, p in list do
+		if p:IsA("BasePart") then
+			p.CFrame = r * p.CFrame
+		end
+	end
+	return target
+end
+
+-- Makes `target` (a leaf Part, or a Model of leaf parts) a working swing door (Build.DoorSwing).
+-- target is built parked open: swung by plan yaw openYaw degrees about the vertical hinge axis
+-- through plan (hx, hy) from its closed position, `width` its leaf's width. Sets the script's
+-- attributes (Hinge at zFloor, HingeAxis, OpenYaw, ClosedYaw 0, Reach = width, SwingTime,
+-- AutoClose), puts one ProximityPrompt at `centre` (the plan point at the closed leaf's middle),
+-- half the avatar's height above zFloor, in an Attachment of the part `carrier`, and clones the
+-- script into target. The prompt needs no line of sight, so it shows from either side of the door
+-- whatever the camera is behind.
+function Walls.swing(target, hx, hy, zFloor, width, openYaw, centre, carrier)
+	target:SetAttribute("Hinge", Kit.world(hx, hy, zFloor))
+	target:SetAttribute("HingeAxis", Vector3.yAxis)
+	target:SetAttribute("OpenYaw", openYaw)
+	target:SetAttribute("ClosedYaw", 0)
+	target:SetAttribute("Reach", width)
+	target:SetAttribute("SwingTime", D.SWING_TIME)
+	target:SetAttribute("AutoClose", D.AUTO_CLOSE)
+	local r = turn(hx, hy, openYaw)
+	local a = Instance.new("Attachment")
+	a.Name = "Prompt"
+	a.Position = carrier.CFrame:PointToObjectSpace(r * Kit.world(centre[1], centre[2], zFloor + Plan.AVATAR_H / 2))
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Open"
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = a
+	a.Parent = carrier
+	local s = script.Parent.DoorSwing:Clone()
+	s.Enabled = true
+	s.Parent = target
+	return target
 end
 
 return Walls

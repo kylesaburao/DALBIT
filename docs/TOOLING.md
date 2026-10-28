@@ -45,7 +45,7 @@ checksum recipe above).
 | `Plan` | `Plan.luau` | Generated from `render_plan.py` (below). Layout: positions, footprints, heights, door sizes, wall thicknesses, fin angle, spawns, rails, and the walkability `TARGETS` (`{level, name, points, width}`) and `ARRIVAL_MAIN` / `ARRIVAL_LOWER`. |
 | `Kit` | `Kit.luau` | `Kit.world/yaw` (plan → world), `Kit.SLICE`, `Kit.Palette`, `Kit.Finish` (which palette entry a piece uses), `Kit.LightColor*`, `Kit.Detail` (every finish dimension, light value, seed; one entry each, derived ones such as `VENT_BRASS` computed from others), helpers `box/boxAt/cylinder/segment/subtract/light/folder/chunk/bands/tone/finish`. `Kit.folder` asserts that an existing child of the name is a Folder. |
 | `Snapshot` | `Snapshot.luau` | `take(root)`, `lines(root)`, `sum(s)` (below). |
-| `Build` | `Build.luau` | `Build.building(root)`: systems → zones → props. The shell, one folder per system in `Build.SYSTEMS` (`Build.system(root, name)` builds one); the fit-out, one zone folder inside its system's folder per `{system, zone}` in `Build.ZONES` (`Build.zone(root, system, name)`); the props, a `Props` folder inside the zone's folder per entry in `Build.PROPS` (`Build.props(root, system, name)`). `Build.slice(root)`: the vertical slice (regression gate). Children: `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture`, `Walls`, `Core`, `Stair`, `Fitout` (fit-out constructors), `Props` (prop templates and table settings) (ModuleScripts, mirrored in `Build/*.luau`) and `SeatResponse` (Script template, `Build/SeatResponse.server.luau`). |
+| `Build` | `Build.luau` | `Build.building(root)`: systems → zones → props. The shell, one folder per system in `Build.SYSTEMS` (`Build.system(root, name)` builds one); the fit-out, one zone folder inside its system's folder per `{system, zone}` in `Build.ZONES` (`Build.zone(root, system, name)`); the props, a `Props` folder inside the zone's folder per entry in `Build.PROPS` (`Build.props(root, system, name)`). `Build.slice(root)`: the vertical slice (regression gate). Children: `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture`, `Walls`, `Core`, `Stair`, `Fitout` (fit-out constructors), `Props` (prop templates and table settings) (ModuleScripts, mirrored in `Build/*.luau`) and the Script templates `SeatResponse`, `DoorSwing` and `StripMotion` (`Build/*.server.luau`). |
 
 - `Plan` is generated:
   ```bash
@@ -53,7 +53,7 @@ checksum recipe above).
   ```
   It exports every numeric UPPER_CASE constant of `render_plan.py`, then
   draws the sheet (`render_plan.build()`) to collect the walkability targets
-  and writes them as `TARGETS` (206 constants and 144 targets). Push it into the place (e.g. `multi_edit`, or
+  and writes them as `TARGETS` (284 constants and 179 targets). Push it into the place (e.g. `multi_edit`, or
   set `Source` from `execute_luau` with the text in a long-bracket string)
   and compare checksums.
 - **`require` caches modules for the whole Edit session.** After changing a
@@ -94,9 +94,9 @@ checksum recipe above).
      each step and comparing it with the same step built unparented. Stop at
      the first mismatch, unanchored part, or change outside
      `Workspace.Dalbit`.
-  3. Before any gate, move the old `Building` to ServerStorage (phase 3:
-     `ServerStorage.Building_PreFitout`) and rename `Building_Kit` to
-     `Building`. Two Buildings in Workspace overlap part for part, which
+  3. Before any gate, move the old `Building` to ServerStorage (phase 4:
+     `ServerStorage.Building_PreLower`, then `Building_Phase4v1` for the
+     first lower-floor build) and rename `Building_Kit` to `Building`. Two Buildings in Workspace overlap part for part, which
      doubles colliders, Seats and SpawnLocations and contaminates
      pathfinding, walk tests and captures.
   4. Run the gates on the live `Building`; delete the backup only after the
@@ -109,6 +109,18 @@ checksum recipe above).
   ```
   To rebuild one zone later, destroy its folder (props included) and run
   `Build.zone` and, where it has props, `Build.props`.
+- **Pushing a module by line patch** (phase 4; HttpService is disabled in
+  the place, so a module can't be fetched from a local server, and a whole
+  module is too long for one `execute_luau` call). From the place, return one
+  short hash per line of the module's `Source` (`h = (h * 31 + byte) % 65521`
+  per line, as 4 hex digits) and save them locally. Diff them against the
+  same hashes of the mirror with Python's `difflib.SequenceMatcher`, then
+  generate one Luau script that rebuilds the new Source from the old lines:
+  `C(a, b)` copies old lines a..b, `T([==[ … ]==])` inserts new text (assert
+  the text holds no `]==]`). The script computes the rolling checksum of
+  the result and sets `Source` only when its length and checksum equal the
+  mirror's, then returns both. Re-check every module against its mirror
+  afterwards.
 - Constructors take the target folder first, build a Model outside the
   DataModel (`Kit.chunk`), parent it and yield (`flush`), and return it.
 - Observed 2026-10-27:
@@ -172,6 +184,19 @@ with `AgentRadius = width / 2` and `AgentHeight = AVATAR_H`
   12-wide core door at radius 7) to show the gate discriminates.
 Targets are found on the floor by a downward ray from 4 above the floor
 level, so the pit (−2) and the VIP ledge (+1) need no z in the export.
+- **Swing doors** (the ECLIPSE flush door and the two UMBRA bookcases) close
+  at run start. Before the gate, set the attribute `HoldOpen` true on each
+  door model and wait `SWING_TIME` plus a margin; the leaves open and stay
+  open. The control is **both bookcases closed**: UMBRA has two entrances,
+  so closing one still leaves a route; with both closed every UMBRA target
+  fails (phase 4: 0 of 40 reached).
+- The gate uses each target's own width: UMBRA's seat targets are width 3,
+  so radius 1.5 (README §4's UMBRA exception).
+- Phase 4 result: 179 targets, 7 failed, all navmesh limits the user
+  accepted (README §19): the 6 of phase 3 and "north private rooms (front)"
+  (74, 198), width 12, NoPath at radius 6 and 5.5, passing at 5, 13.40 built.
+  Controls: lifts and fire stair NoPath; lobbies at radius 7 NoPath; the
+  UMBRA doors NoPath at radius 6, pass at 3; G1 NoPath at 6.
 - Phase 3 result: 138 of 144 pass; the six NoPath are navmesh limits the
   user accepted (README §19): the four width-12 hall targets beside the
   12.00-wide lanes fail only at radius 6, and a dead-end 6.4 aisle at x 136
@@ -213,13 +238,38 @@ from `Plan` (and `Kit.Detail` for build-detail sizes).
 - A line reads short of its plan value where the plan measures to a glass
   centreline or a void edge and the ray hits the glass face or the
   balustrade shoe (phase 3: six such lines, all above the standard).
+- The leaves are measured as built, parked open: decor (props, glow and LED
+  strips, brass rings) counts as open; Seats and the swing leaves are solid.
+- **Lower-floor lines (phase 4)**: the glass bar's ends, staff aisle and door
+  line; the UMBRA and service bar staff aisles; the communal lanes (13.40 /
+  13.40); each private room's screen door; the bar-lounge aisles and the
+  group north of B2; the pit rim to the DJ plinth; the VIP booth arm; the
+  service stools to the pit rail; the flush door's and both bookcases' clear
+  widths with their leaves parked; the UMBRA inside target to the south
+  glass; the UMBRA spine (west wall to the westmost seat, probed on the
+  seat's box edge away from the bar-lounge doorway, so the ray can't leave
+  through it: 12.40); one aisle between clusters; cluster to the bar stools;
+  the chandelier bottom (11.00) and bulkhead underside (14.00); and the
+  heights of the glass-bar top and stool, the communal top, a room hood, the
+  pit ceiling and a VIP seat.
+- Expected off plan, by design (phase 4): the glass-bar ends 7.45 / 8 and
+  door line 12.35 / 12.9 (the glass on its strip's centreline), the VIP arm
+  0.45 / 0 and the service stools 14.05 / 13.9 (rails off the edge lines);
+  the UMBRA aisle 3.38 / 3.08 and cluster to stools 10.79 / 9.32, wider than
+  plan because the plan registers turned seats by their bounding boxes; and
+  phase 2–3's known lines.
+- Measured by ray outside the file (phase 4): the DJ plinth to the east glass
+  0.15, the UMBRA booth backs to the south glass 0.15.
 
 ## Captures
 
 Verification views are kept per phase, each camera position (world camera →
 look-at) recorded in SESSION-LOG: `docs/slice-captures/`,
 `docs/kit-lock-captures/`, `docs/shell-captures/`,
-`docs/fitout-main-captures/` (phase 3; plan crops in its `plan/` folder).
+`docs/fitout-main-captures/` (phase 3; plan crops in its `plan/` folder),
+`docs/fitout-lower-captures/` (phase 4; plan crops and the §4 proposals in
+`plan/`, the facade tint test in `tint/`). Camera positions are given in plan
+coordinates (x, y, z) and passed as world (x, z, −y).
 `screen_capture` returns a 1830 × 1080 JPEG; hide the avatar
 (`Transparency` 1, Play only) or park it out of frame.
 
@@ -258,9 +308,10 @@ i=b.rstrip(b'\n').rfind(b'\n')+1; s=0
 for c in b[:i]: s=(s*31+c)%1000000007
 print(len(b), b[:i].count(b'\n'), s, b[i:])"
 ```
-- `studio/snapshots/building.txt`: the full shell before the fit-out (2,715
-  lines, checksum 770339054). After the phase 3 review it takes the furnished
-  building's baseline (expected 5,552 lines, checksum 164796100).
+- `studio/snapshots/building.txt`: the building after the main-floor fit-out
+  (5,552 lines, checksum 164796100). After the director's review of phase 4
+  it takes the lower-floor fit-out's baseline (7,613 lines, checksum
+  600961001).
 - `studio/snapshots/vertical-slice.txt`: the slice `Build.slice` must still
   reproduce (unparented; the `VerticalSlice` folder is no longer in the place):
   489 lines, checksum 546628619.
@@ -347,10 +398,10 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
     registers each seated side as its own target.
 - Expected output when everything is fine:
   ```
-  column clearance (min 6): 873 pairs checked, 0 below minimum
+  column clearance (min 6): 1242 pairs checked, 0 below minimum
   ...ok lines for each walkway...
   walkability main: 102 targets from (68.0, 138), 0 unreachable
-  walkability lower: 42 targets from (82.0, 100.0), 0 unreachable
+  walkability lower: 77 targets from (82.0, 100.0), 0 unreachable
   ```
 - When you add furniture, register it with `reg` (or draw it with `table`)
   and add a `target` for it. Otherwise the checks can't see it, which is
@@ -379,3 +430,7 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   time), the gate runs, the walk test and the captures; Sonnet subagents for
   the mechanical work (traces, checksums, snapshot re-derivations, the
   clearances run). Who did what is in SESSION-LOG §17.
+- Lower-floor fit-out (2026-10-28): BA2 used a writer subagent (Kit and Build
+  code, unparented tests), Sonnet push-and-build agents, gates agents
+  (clearances, pathfinding, walk tests, captures), a tint-test agent (Play
+  only) and survey agents. Who did what is in SESSION-LOG §18.

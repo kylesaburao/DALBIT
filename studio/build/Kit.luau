@@ -71,6 +71,14 @@ Kit.Palette = {
 	Kimchi = { M.SmoothPlastic, rgb(190, 70, 40) },
 	SojuGlass = { M.Glass, rgb(90, 150, 100), Transparency = 0.3 }, -- green soju bottles
 	BrownGlass = { M.Glass, rgb(110, 70, 40), Transparency = 0.3 },  -- brown beer bottles
+	Oxblood = { M.Fabric, rgb(92, 32, 34) },            -- unused since UMBRA went teal and gold (U4)
+	LedWhite = { M.Neon, rgb(222, 228, 236) },          -- ECLIPSE only: cool-white LED strips (F14, F16)
+	PolishedBlack = { M.Marble, rgb(24, 24, 26), Reflectance = 0.25 }, -- ECLIPSE dance pit: polished black stone (F15)
+	TealVelvet = { M.Fabric, rgb(24, 78, 82) },         -- UMBRA seating (U4, U6)
+	Lacquer = { M.SmoothPlastic, rgb(22, 24, 30), Reflectance = 0.12 }, -- UMBRA walls, furniture frames, ceiling
+	Crystal = { M.Glass, rgb(240, 232, 214), Transparency = 0.35 }, -- UMBRA chandelier drops
+	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
+	EclipseGlass = { M.Glass, rgb(12, 12, 14), Reflectance = 0.25, Transparency = 0.5 }, -- tinted lower facade
 }
 -- Which palette entry each piece uses, where the choice is a finish decision.
 Kit.Finish = {
@@ -92,7 +100,7 @@ Kit.Finish = {
 	HwaWall = Kit.Palette.Charcoal,           -- lower HWA: board-formed charcoal walls, charcoal ceiling
 	HwaCeiling = Kit.Palette.Charcoal,
 	HwaFloor = Kit.Palette.BlackStone,        -- lower HWA: dark slate tiles
-	UmbraWall = Kit.Palette.Charcoal,         -- walnut panelling comes with fit-out
+	UmbraWall = Kit.Palette.Lacquer,          -- UMBRA: dark lacquered walls (U4)
 	UmbraCeiling = Kit.Palette.Charcoal,
 	UmbraFloor = Kit.Palette.Walnut,
 	EclipseWall = Kit.Palette.Black,
@@ -101,6 +109,27 @@ Kit.Finish = {
 	RoomWall = Kit.Palette.Walnut,            -- private rooms
 	ClubDoor = Kit.Palette.Charcoal,          -- ECLIPSE flush door (HWA side)
 	ClubInnerDoor = Kit.Palette.Black,
+	PitFloor = Kit.Palette.PolishedBlack,     -- dance pit floor and step
+	ClubFurniture = Kit.Palette.Black,        -- ECLIPSE: DJ, service bar, VIP booths, coat check, podium
+	HwaCove = Kit.Palette.Charcoal,           -- lower HWA ceiling coves
+	LowerSeat = Kit.Palette.Walnut,           -- lower floor: chairs, stools, seat blocks, booth and armchair frames
+	ScreenFrame = Kit.Palette.Walnut,         -- private-room screens: thin walnut frames (F20)
+	Screen = Kit.Palette.Fabric,              -- translucent cream screen fabric (F20)
+	Bookcase = Kit.Palette.Walnut,            -- both UMBRA bookcase doors (F17): the shelves' side
+	BookcaseInside = Kit.Palette.Lacquer,     -- their plain UMBRA-side panel, matching UMBRA's walls (U8)
+	UmbraSeat = Kit.Palette.TealVelvet,       -- UMBRA upholstery: chairs, banquettes, booths, stools
+	UmbraFrame = Kit.Palette.Lacquer,         -- UMBRA furniture frames and bases, bulkhead, coffers, pilasters
+	UmbraGold = Kit.Palette.Gold,             -- UMBRA gold detailing (U6)
+	TintedGlass = Kit.Palette.EclipseGlass,   -- the lower facade's tinted runs (Plan.TINTED_GLASS)
+	-- glass-bar bottles: the soju and beer glass without its transparency, because Roblox does not draw
+	-- a transparent part behind Glass and the bar is glass on three sides
+	BarSoju = { Kit.Palette.SojuGlass[1], Kit.Palette.SojuGlass[2] },
+	BarBrown = { Kit.Palette.BrownGlass[1], Kit.Palette.BrownGlass[2] },
+}
+-- Book spines on the bookcase shelves, in turn.
+Kit.Finish.Books = {
+	Kit.Palette.Walnut, Kit.Palette.Bark, Kit.Finish.Upholstery, Kit.Palette.Oxblood, Kit.Palette.Charcoal,
+	Kit.Palette.BlackStone,
 }
 
 -- One warm colour temperature for every light; the seated hood warms toward the second.
@@ -370,6 +399,76 @@ Kit.Detail = {
 	MENU_W = 1.2,           -- menu width
 	MENU_T = 0.06,          -- menu thickness
 	MENU_YAW = 8,           -- degrees: every other menu turned this much, so the stack reads as loose
+	-- lower-floor fit-out (phase 4): booths, armchairs, coves, swing doors, ECLIPSE strips, bar props
+	BOOTH_BACK_H = 4.5,     -- booth back top above the booth's floor: just above a seated R15's head (seat top
+	                        -- + 1.2, head top about + 3.3); README section 12 asks for high backs downstairs
+	CLUB_BACK_H = 3.6,      -- UMBRA club chair back top above the floor: below a seated R15's chin (SEAT_Z + 2.73)
+	CLUB_SEAT_D = 2,        -- club chair Seat depth against its back (a plain cushion in front): the avatar sits deep
+	COVE_DROP = 1,          -- HWA ceiling cove: its ledge's underside below the ceiling; the lip rises half of it
+	COVE_D = 1.5,           -- cove depth out from the wall face: room for the glow strip hidden behind the lip
+	SWING_TIME = 1,         -- seconds: one swing of a swing door (Build.DoorSwing), snappier than TWEEN_TIME
+	AUTO_CLOSE = 4,         -- seconds a swing door stays open after the last character has left its reach
+	STRIP_STEP = 0.08,      -- seconds: ECLIPSE strip chase, from one strip to the next (Build.StripMotion)
+	STRIP_STROBE = 0.06,    -- seconds: strobe, all strips on for this long, then off for as long
+	STRIP_PULSE = 1.6,      -- seconds: pulse, one breath of all strips from lit to dim and back
+	STRIP_MODE = 8,         -- seconds each mode (chase, strobe, pulse) runs before the next
+	STRIP_DIM = 0.85,       -- Transparency of a strip that is not lit: dim, not dark, so the pattern stays legible
+	BACK_BAR_BOTTLES = 10,  -- bottles along each back-bar level: its cabinet top and every shelf with a shelf above
+	BAR_TOOL_SETS = 3,      -- shaker-and-tongs pairs along the glass bar's counter
+	SHAKER_R = 0.25,        -- cocktail shaker: stainless body radius
+	SHAKER_H = 0.6,         -- body height
+	SHAKER_CAP_R = 0.17,    -- cap radius: narrower than the body, so the shaker reads
+	SHAKER_CAP_H = 0.2,     -- cap height
+	TUMBLER_R = 0.2,        -- glass tumbler radius
+	TUMBLER_H = 0.35,       -- tumbler height
+	TRENCH_SLICES = 8,      -- meat slices spread along the communal trench's grate, beef and pork in turn
+	BOOKS = 7,              -- books in a run on each bookcase level, from alternate ends
+	BOOK_W = 0.3,           -- book thickness along the shelf
+	BOOK_D = 0.8,           -- book depth into the shelf: inside the shelf's depth in front of the back panel
+	BOOK_H = 1.3,           -- tallest book's height: clears the shelf above
+	BOOK_DROP = 0.15,       -- each next book in a cycle of BOOK_SIZES this much shorter
+	BOOK_SIZES = 3,
+	-- UMBRA (U1-U9): ceiling, chandeliers, walls, rugs, plants
+	UMBRA_SOFFIT_DROP = 2,  -- UMBRA's lowered bulkhead round its walls: depth below the ceiling
+	UMBRA_SOFFIT_W = 4,     -- bulkhead width out from the walls
+	COFFER_D = 1,           -- coffer beam depth below the ceiling
+	CHANDELIER_Z = 11,      -- chandelier bottom above the floor: clear of a jump from a table top
+	CHANDELIER_DROPS = 8,   -- drops in the outer ring
+	CHANDELIER_INNER_DROPS = 4, -- drops in the inner ring
+	DROP_R = 0.12,          -- crystal drop radius
+	DROP_L = 1.6,           -- inner drops' length; the outer ones are DROP_STEP or twice it shorter, in turn
+	DROP_STEP = 0.4,
+	CHANDELIER_FRAME_T = 0.15, -- gold frame plate the drops hang from: thickness
+	CHANDELIER_CORE_R = 0.5, -- hidden glow core inside the inner ring: radius (its length half DROP_L)
+	CANOPY_R = 0.5,         -- gold ceiling canopy radius
+	CANOPY_T = 0.15,        -- canopy thickness
+	PILASTER_STEP = 8,      -- UMBRA wall pilasters: about this far apart
+	PILASTER_W = 1,         -- pilaster width along the wall
+	PILASTER_D = 0.4,       -- pilaster depth off the wall
+	SCONCE_Z = 7,           -- wall sconce centre above the floor, between the pilasters
+	SCONCE_W = 0.6,         -- sconce gold backplate width
+	SCONCE_H = 1,           -- backplate height
+	SCONCE_T = 0.1,         -- backplate thickness
+	SCONCE_SHADE = 0.5,     -- glow shade side
+	SCONCE_SHADE_H = 0.6,   -- glow shade height
+	BACKLIT_GAP = 0.5,      -- backlit panel: above the seat back, and in from the ends of its bay
+	BACKLIT_H = 4,          -- backlit panel height
+	RUG_MARGIN = 1,         -- rug beyond its cluster's farthest seat edge (dist + CLUB_CHAIR_HALF)
+	RUG_T = 0.03,           -- one inlay layer's thickness
+	RUG_BAND = 0.8,         -- cream band width
+	RUG_LINE = 0.15,        -- gold inlay line width
+	RUG_LOZENGE = 4,        -- centred lozenge's side
+	RUG_TIP = 0.6,          -- gold square on each tip of the lozenge, and in each corner of the band
+	UMBRA_POT_H = 2,        -- potted tree (Plan.UMBRA_PLANTS, UMBRA_POT square): pot height
+	UMBRA_TREE_H = 8,       -- stems' height above the pot: the foliage stays under the bulkhead
+	UMBRA_TREE_SEED = 2064, -- the trees grow from seeds UMBRA_TREE_SEED + 1, + 2
+	-- a slim, upright tree, so its canopy stays within about a stud of its trunk, clear of the glass
+	-- mullions, the bar-lounge wall and the booths beside the pots, and its foliage above head height
+	UMBRA_TREE_LEAN = 2,    -- degrees
+	UMBRA_TREE_KINK = 2,    -- degrees
+	UMBRA_TREE_BRANCH = 12, -- degrees
+	UMBRA_TREE_BRANCH_LEN = 0.35, -- branch length as a fraction of its stem segment
+	UMBRA_FOLIAGE = 1.2,    -- foliage cube side on every tip
 	-- temporary slice bounds
 	BOUND_T = 0.5,          -- invisible bound wall thickness
 	SPAWN = 6,              -- spawn pad side
@@ -380,6 +479,23 @@ Kit.Detail.MULLION_D = 2 * Kit.Detail.GLASS_T
 Kit.Detail.VENT_BRASS = Kit.Detail.BRASS_LINE_D
 -- Counter front set-back behind the footprint on a door face: a door panel and its handle in front of it.
 Kit.Detail.FRONT_SET = Kit.Detail.DOOR_T + Kit.Detail.HANDLE_D
+-- Bar stools: a chunky post (README section 8), half a table pedestal.
+Kit.Detail.STOOL_POST = Plan.PEDESTAL_W / 2
+-- Stool base plate side: the seat less BASE_INSET each side, so the stool stands as wide as it sits.
+Kit.Detail.STOOL_BASE = 2 * (Plan.STOOL_HALF - Kit.Detail.BASE_INSET)
+-- Stool base plate thickness: as the standing tables' base plates.
+Kit.Detail.STOOL_BASE_T = Kit.Detail.STAND_BASE_T
+-- Bar foot rail section: a bar as thick as a hood rod.
+Kit.Detail.FOOT_RAIL = Kit.Detail.ROD
+-- Foot rail centre out from a bar counter's front: half way to the stools' front edges.
+Kit.Detail.FOOT_RAIL_SET = (Plan.BAR_STOOL_SET - Plan.STOOL_HALF) / 2
+-- Cove ledge and lip thickness: boards as thick as the wall shelves.
+Kit.Detail.COVE_T = Kit.Detail.WALL_SHELF_T
+-- Chandelier outer ring radius: its frame plate (the ring plus a drop) reaches UMBRA_CHANDELIER_CLEAR
+-- less half a coffer beam (UMBRA_COFFER_W), the plan's clearance to the nearest beam's centre line.
+Kit.Detail.CHANDELIER_R = Plan.UMBRA_CHANDELIER_CLEAR - Plan.UMBRA_COFFER_W / 2 - Kit.Detail.DROP_R
+-- Inner ring radius: half the outer's.
+Kit.Detail.CHANDELIER_INNER_R = Kit.Detail.CHANDELIER_R / 2
 
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
 function Kit.bands(z0, z1)
