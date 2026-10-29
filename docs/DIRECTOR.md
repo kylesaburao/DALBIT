@@ -74,8 +74,11 @@ context, or one resumed after compaction. To take it on, read this file and
   - Checksum every repo mirror (`studio/Workspace.README.lua`,
     `studio/build/**`) against its counterpart in the place. The recipe is in
     `docs/TOOLING.md`.
-  - `require` `ServerStorage.DalbitBuild.Snapshot` and snapshot the built
-    folder. Compare the result with `studio/snapshots/*.txt`.
+  - `require` `ServerStorage.DalbitBuild.Snapshot` and take the built
+    folder's per-model count and checksum rows in Studio (only the rows
+    come back). Compare them with the checksum tables in
+    `studio/snapshots/`. On a mismatch, diff in Studio against the backup
+    copy and look only at the changed lines. Never export the full text.
   - Check that every part is anchored and nothing stray sits in Workspace.
     Grep the Build modules for numeric literals beyond the declared ones.
   - Look at every capture against the design language (README) and the
