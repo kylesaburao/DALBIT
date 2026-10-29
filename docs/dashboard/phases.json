@@ -1,0 +1,17 @@
+[
+{"order":1,"phase":"0","name":"Vertical slice","builder":"b1","status":"Done","review":"Pass","commit":"","note":"Bay x 104–200 slice; kit and plan export."},
+{"order":2,"phase":"1","name":"Kit lock","builder":"b1","status":"Done","review":"Pass","commit":"da41a20","note":"Parametric Build from Plan + Kit; snapshot gates."},
+{"order":3,"phase":"2","name":"Full shell","builder":"b1","status":"Done","review":"Pass","commit":"9b878eb","note":"Both floors, façade, core, stair; walkability gates."},
+{"order":4,"phase":"3","name":"Main floor fit-out","builder":"BA1","status":"Done","review":"Pass","commit":"6b6954f","note":"Hall, lounge, kitchen, dining, portal, east wing, props."},
+{"order":5,"phase":"4","name":"Lower floor fit-out","builder":"BA2","status":"Done","review":"Pass","commit":"f4818bc","note":"HWA, ECLIPSE, UMBRA; dense speakeasy; tinted façade."},
+{"order":6,"phase":"5a","name":"Context","builder":"BA1","status":"Done","review":"Pass","commit":"263a255","note":"Signature skyline, own tower, air taxis."},
+{"order":7,"phase":"5b","name":"Lighting and sound","builder":"BA1","status":"Done","review":"Pass","commit":"85df4a0","note":"Realistic; 201 lights (180 shadowed); zoned sound; club muffle."},
+{"order":8,"phase":"5c1","name":"Detail: ECLIPSE","builder":"BA2","status":"Building","review":"Plan verified","commit":"","note":"Rig of 8 heads and strobes; sunken lounge; banquettes; ~+5,000 parts."},
+{"order":9,"phase":"5c2","name":"Detail: HWA lower and UMBRA","builder":"BA1","status":"Planned","review":"","commit":"","note":"Denser BBQ seating (84 → up to 122 seats), downlights, UMBRA extras."},
+{"order":10,"phase":"5c3","name":"Detail: main floor and the rest","builder":"BA2","status":"Planned","review":"","commit":"","note":"Korean modern furniture, banchan, kitchen, restrooms, signage."},
+{"order":11,"phase":"5d","name":"Atmosphere","builder":"BA1","status":"Planned","review":"","commit":"","note":"Playlists, sizzle, walla, footsteps; dusk-to-night cycle; rain and clouds."},
+{"order":12,"phase":"6a","name":"NPCs","builder":"","status":"Planned","review":"","commit":"","note":"R15 customers and staff in catalog outfits."},
+{"order":13,"phase":"6b","name":"Food loop","builder":"","status":"Planned","review":"","commit":"","note":"Tablet ordering, tray delivery, grill-it-yourself, eating."},
+{"order":14,"phase":"6c","name":"Roles, progression, social","builder":"","status":"Planned","review":"","commit":"","note":"Staff shifts, moon points, saving, badges, dancing."},
+{"order":15,"phase":"7","name":"Performance and publish","builder":"","status":"Planned","review":"","commit":"","note":"Streaming, LOD, playtest, publish."}
+]
