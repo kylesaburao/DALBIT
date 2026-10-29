@@ -4,8 +4,66 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-10-28, by the second director session (address
-`k-bbq-roblox-b3`), after phase 3 passed (6b6954f) and the phase 4 brief went to BA2.
+**Last updated:** 2026-10-28, before the director's compaction (see Current state).
+
+## Current state (2026-10-28, written before the director's compaction)
+
+This section is current. The sections below it are history: read them only
+for detail, and prefer this one where they differ.
+
+- **Sessions (this director session's names; a new director re-asks the
+  user):**
+  - Director: `k-bbq-roblox-b3`.
+  - BA2 (uds:/tmp/cc-socks/50819.sock): building **5c1 ECLIPSE**. It was told
+    to hold its questions and report until DIRECTOR RESUMED.
+  - BA1 (uds:/tmp/cc-socks/50174.sock): idle, compacted; next is **5c2**,
+    then 5d.
+  - No dashboard agent has been spawned yet (`dash-updater` in
+    docs/dashboard/README.md).
+- **Phases:**
+  - 0–5b: done, all passed.
+  - 5c1: building. The plan was verified (column 1611/0, drink rings 218/0,
+    walkability main 102/102 and lower 111/111; +49 seats; about +5,000
+    parts, about 30 lights with 8 shadowed). Its scope is brief 08 §2
+    items 6, 8 (ECLIPSE), 9, 10 (5c1 list) and 11, plus ClubDoor = Black
+    and ClubLeather; the strips stay at 8.3/s.
+  - 5c2 and 5c3: briefs in 08 and 08b.
+  - 5d atmosphere, then 6a NPCs, 6b food loop, 6c roles; see ROADMAP.
+- **On BA2's 5c1 report** (it pushes first; the review follows):
+  - a Sonnet check of render_plan and export, every mirror including
+    Context, the snapshots (context unchanged at 8930 / 717132973, slice
+    traced) and the part count against the 80,000 cap;
+  - grep every module for literals;
+  - look at the captures and forward each to the user;
+  - check the colour values (UvViolet, LightColorUv, ClubLeather) for the
+    user's end-of-phase review.
+  - Then the user reviews the captures, BA2 compacts at the phase end
+    (docs/COMPACTION.md), and 5c2 goes to BA1 or a session the user names.
+- **5c2 start:** first ask the user BA2's layout-survey decisions (HWA lower
+  84 → up to 122 seats: communal pitch 4, bar lounge 7 groups, north room 4
+  second table, west rooms rotated 4-tops). The survey is in
+  docs/detail-notes/layout-survey/ if BA2 copied it; otherwise ask BA2.
+  Also add the two missing lane targets (west-flight walk-under, staff lane
+  x 40).
+- **Waiting on the user:**
+  - the published-client F9 frame check;
+  - deleting the local branch `backup-before-email-rewrite`;
+  - my unanswered offer to trim DIRECTOR.md's handoff section to pointers
+    and add a one-screen command card to HANDOFF.md.
+- **Standing orders:**
+  - commit and push automatically, never force-push;
+  - simple work goes to Sonnet subagents; reuse a named agent;
+  - builders orchestrate subagents;
+  - the clothing rule;
+  - ask for session names in a fresh session;
+  - compaction is on request (COMPACTION.md); pause means a full stop
+    (PAUSE.md);
+  - forward captures; keep the dashboard current at milestones;
+  - push notifications for phase ends and questions.
+- **Dashboard:** https://claude.ai/artifact/2rmbGusEwmse7bp4o3wsis, with
+  sources in docs/dashboard/. It is current as of 5c1 building.
+- **On resume:** send BA2 `DIRECTOR RESUMED: send anything queued`, then
+  forward any captures it sent.
 
 ## Phase status
 
