@@ -6,10 +6,10 @@ megatall in the year 2100, built in Roblox from parts and built-in materials.
 **Read `docs/HANDOFF.md` first.** It covers current state, where everything
 lives, next steps, the binding rules and how the user works.
 
-**If you are asked to be (or continue as) the director**, the session that
-coordinates the builder sessions, read `docs/DIRECTOR.md` (the role) and
-`docs/DIRECTOR-HANDOFF.md` (its live state), and update the latter when asked
-to stop.
+**If you are asked to be (or continue as) the director**, the entry point
+that directs the work across phases and delegates each phase to builder
+sessions, read `docs/DIRECTOR.md` (the role) and `docs/DIRECTOR-HANDOFF.md`
+(its live state), and update the latter when asked to stop.
 
 ## Where the work lives
 
