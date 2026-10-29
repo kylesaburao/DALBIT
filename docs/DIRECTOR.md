@@ -26,8 +26,8 @@ context, or one resumed after compaction. To take it on, read this file and
 
 - **Briefs.** Write one prompt per phase as `docs/prompts/NN-<phase>.md`,
   inside a ```` ```text ```` fence, for a fresh session that has no context.
-  Every brief carries the binding rules below and a report format. Commit the
-  prompt (with the user's approval) before the builder starts, because each
+  Every brief carries the binding rules below and a report format. Commit and push
+  the prompt before the builder starts, because each
   brief's precondition is a clean tree.
 - **Questions.** The user wants the director to ask them every question
   directly with `AskUserQuestion`, not to delegate the asking. Give the
@@ -67,14 +67,100 @@ context, or one resumed after compaction. To take it on, read this file and
   in `docs/DECISIONS.md` with its source. Only one session may edit a file at
   a time: if a builder is editing `render_plan.py`, the README or the Build
   modules, route changes to that builder instead of editing them yourself.
-- **Commits.** Only with the user's approval. Commit only your own files
-  (`git add <paths>`) while a builder has uncommitted work in the tree. Author
-  identity: `git -c user.name="Kyle Saburao" -c
-  user.email="170990857+kylesaburao@users.noreply.github.com"` (git has no configured identity). No
-  attribution lines.
-- **Stopping.** When the user asks the director to stop, or the session is
-  about to end or compact, update `docs/DIRECTOR-HANDOFF.md` first, then ask
-  to commit it.
+- **Commits and pushes.** Standing order (the user, 2026-10-28): commit and
+  push automatically, and keep GitHub (`origin`,
+  github.com/kylesaburao/DALBIT) up to date after every commit, builders'
+  included. Never force-push without asking. Commit only your own files
+  (`git add <paths>`) while a builder has uncommitted work in the tree.
+  Author identity: `git -c user.name="Kyle Saburao" -c
+  user.email="170990857+kylesaburao@users.noreply.github.com"` (the noreply
+  address keeps the user's email private on GitHub). No attribution lines.
+- **Stopping.** See the handoff rules below.
+
+## Handoff rules
+
+Work passes between sessions in five ways. Each has a fixed form, so nothing
+lives only in one session's context.
+
+### 1. Director to builder: a phase starts
+
+- The brief is a committed, pushed file, `docs/prompts/NN-<phase>.md`. The
+  message points to the file; it never carries scope the file doesn't.
+- The message says: who sends it, that the user asked for it, the HEAD the
+  precondition expects, corrections since the brief was written, and that
+  director messages relay answers and findings, not the user's approval of
+  place changes.
+- Later scope changes (new user answers, corrections) go into the brief file
+  first, as a numbered item that quotes the user and marks against-rec
+  choices. Then a short message tells the builder which item to re-read.
+  The builder never has to reconstruct scope from a chain of messages.
+- If a builder has to wait (another builder still owns the place or shared
+  docs), the brief says what it may do meanwhile (read, design, unparented
+  prototypes) and what it may not (place writes, Play mode, captures, repo
+  edits). The director releases it by message once the blocking commit lands.
+
+### 2. Builder to director: a phase ends
+
+- The builder commits its own paths and pushes, then reports: outcome and
+  decisions, gate results with numbers, snapshots and checksums, part and
+  light counts, captures with absolute paths and cameras, deviations, open
+  items, and the commit hash.
+- Everything the next phase needs is in the repo before the report: notes,
+  surveys and crops are copied out of scratchpads (scratchpads don't survive
+  a session) into `docs/`, and the shared docs (README and mirror, DECISIONS,
+  SESSION-LOG, TOOLING, HANDOFF, ROADMAP) are current.
+- The director reviews after the push (section "Review") and records the
+  verdict, the numbers it verified itself and the open items in
+  `DIRECTOR-HANDOFF.md`. Fixes land as follow-up commits.
+
+### 3. Builder to builder: between phases
+
+- Phases alternate between BA1 and BA2 (D2). Only one builder owns the place,
+  `render_plan.py`, the README, the modules and the shared docs at a time.
+  Ownership moves only on a commit: the next builder's precondition is a
+  clean tree at the director's commit that follows the last builder commit.
+- Items one phase finds for another (for example BA1's note on UMBRA's
+  overlapping seats, BA2's layout survey) go through the director. The
+  director records them in `DIRECTOR-HANDOFF.md` and puts them in the next
+  brief. Builders don't hand work to each other directly.
+- Studio backups (`Building_*`, `DalbitBuild_*`) are deleted only after the
+  director's review and the user's yes, before the next phase starts.
+
+### 4. A session ends, compacts or is cleared
+
+- **Director:** before compaction or a stop, update `DIRECTOR-HANDOFF.md`:
+  phase states, who holds what, pending questions to the user, messages
+  awaited, the next actions, and peer addresses. Then commit and push it.
+  On resume, follow "Taking the role" above.
+- **Builder:** before compaction, the builder writes its state into the
+  phase's notes file in `docs/` and tells the director. The director tells
+  the other builder to hold any writes that could collide. After compaction,
+  the director re-sends the brief pointer and the corrections since.
+- A compaction prompt (`/compact <focus>`) keeps only what the next stretch
+  needs: the goal, decisions, rejected approaches with reasons, open items,
+  the next action, and file paths. Everything durable is already in the
+  repo, so the prompt points to files rather than restating them.
+
+### 5. Holds and interruptions
+
+- To pause a builder (history rewrite, the user's break, a collision risk),
+  send a STOP message naming exactly what to hold (git writes, place writes)
+  and wait for its one-line confirmation before acting. Release it with a
+  message giving the new HEAD and anything that changed (hashes, author
+  identity, scope).
+- If the user answers a builder directly while a director hold is in flight,
+  the user's answer stands. Record it and continue.
+- Whenever a commit hash changes (rewrite) or a phase is renumbered, update
+  every reference in the current docs in the same push.
+
+### What each handoff file holds
+
+| File | Owner | Holds | Updated |
+|---|---|---|---|
+| `docs/HANDOFF.md` | the builder of the current phase | the project's current state for any new session: where things live, binding rules, next steps | at each phase's record step |
+| `docs/DIRECTOR-HANDOFF.md` | the director | the live coordination state: verdicts, the user's answers in order, open items, who holds what, peer addresses, next actions | after every user decision or review, and before a stop or compaction |
+| `docs/prompts/NN-*.md` | the director | one phase's scope and rules, amended in place as answers arrive | before the phase and whenever its scope changes |
+| phase notes in `docs/` (e.g. `lighting-sound-notes.md`, `detail-notes/`) | the phase's builder | working records, surveys and crops that the next phase needs | during the phase, committed with it |
 
 ## Binding rules every brief repeats
 
@@ -91,8 +177,9 @@ context, or one resumed after compaction. To take it on, read this file and
   in Build.
 - Build in chunks (`Kit.chunk`/`flush`). Gate with snapshots. `Build.slice`
   must keep reproducing `studio/snapshots/vertical-slice.txt`.
-- Ask the user before every change to the place and before every commit.
-  Tell them to save the place in Studio before the commit.
+- Ask the user before every change to the place. Commit and push without
+  asking (the standing order), after telling the user to save the place in
+  Studio.
 - Update the README and its mirror (checksums), the mirrored modules,
   DECISIONS, SESSION-LOG (who did what), TOOLING, HANDOFF and ROADMAP.
 - Use subagents wherever possible to keep the builder's context lean
