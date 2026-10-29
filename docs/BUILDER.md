@@ -87,3 +87,10 @@ Follow `docs/COMPACTION.md`. When the director sends PREPARE TO COMPACT,
 reach a safe point, write your state into your phase notes (its template),
 push, and reply READY. Compact at the end of each committed phase. No
 running handoff file between compactions.
+
+## Pause
+
+On PAUSE from the director, follow `docs/PAUSE.md`: reach a safe point,
+write the pause record at the top of your phase notes, move everything
+durable into the repo, commit and push, and reply PAUSED. On RESUME, re-read
+this file, your brief and the record, check the place, and reply RESUMED.
