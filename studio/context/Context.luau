@@ -38,7 +38,7 @@ end
 local OPT = { decor = true, CastShadow = false }
 local FLOOR = Plan.Z_MAIN - Plan.Z_LOWER   -- the junction's floor-to-floor, used by every tower
 local MAX_PART = 2048                       -- Roblox's largest part dimension
-local LIT_MIN = 8                           -- shortest lit panel on a partly covered face: room for its people
+local DT = CP.DETAIL                        -- detailing of the shared constructors
 
 -- Box from plan extents, split vertically into parts no taller than MAX_PART.
 local function tall(m, name, x0, y0, z0, x1, y1, z1, finish)
@@ -124,36 +124,37 @@ end
 -- lit window panels with people on the exterior faces.
 local function floorLine(m, dm, pieces, z, T, rng, canLight, below)
 	local gi = T.glass_in
+	local L = DT.floor
 	for _, p in pieces do
-		slab(m, "SlabEdge", p.c, p.hx + T.slab_out, p.hy + T.slab_out, z - 0.4, z + 0.4, F.SlabEdge, p.yaw)
+		slab(m, "SlabEdge", p.c, p.hx + T.slab_out, p.hy + T.slab_out, z - L.edge, z + L.edge, F.SlabEdge, p.yaw)
 	end
 	if T.spandrel > 0 then
 		for _, p in below or pieces do
-			slab(dm, "Spandrel", p.c, p.hx - gi + 0.3, p.hy - gi + 0.3, z - 0.4 - T.spandrel, z - 0.4, P.Fin, p.yaw)
+			slab(dm, "Spandrel", p.c, p.hx - gi + L.spandrel_out, p.hy - gi + L.spandrel_out, z - L.edge - T.spandrel, z - L.edge, P.Fin, p.yaw)
 		end
 	end
 	if canLight and rng:NextNumber() < T.lit then
-		local lz0, lz1 = z + 0.4, z + FLOOR - 0.4 - T.spandrel
+		local lz0, lz1 = z + L.edge, z + FLOOR - L.edge - T.spandrel
 		for _, p in pieces do
 			for i, f in faces(p.c, p.hx, p.hy, p.yaw) do
 				if not p.faces or p.faces[i] then
 					local a, b
 					if p.clear then
-						a = rng:NextNumber(p.clear * f.h + 1, f.h - gi * 2 - LIT_MIN)
-						b = math.min(f.h - gi * 2, a + rng:NextNumber(f.h * 0.4, f.h * 1.4))
+						a = rng:NextNumber(p.clear * f.h + L.lit_gap, f.h - gi * 2 - L.lit_min)
+						b = math.min(f.h - gi * 2, a + rng:NextNumber(f.h * L.lit_len[1], f.h * L.lit_len[2]))
 						if rng:NextNumber() < 0.5 then
 							a, b = -b, -a
 						end
 					else
-						a = rng:NextNumber(-f.h + gi * 2, f.h * 0.3)
-						b = math.min(f.h - gi * 2, a + rng:NextNumber(f.h * 0.4, f.h * 1.4))
+						a = rng:NextNumber(-f.h + gi * 2, f.h * L.lit_start)
+						b = math.min(f.h - gi * 2, a + rng:NextNumber(f.h * L.lit_len[1], f.h * L.lit_len[2]))
 					end
-					onFace(dm, "Lit", f, a, b, -gi, -gi + 0.2, lz0, lz1, P.Glow)
+					onFace(dm, "Lit", f, a, b, -gi, -gi + L.lit_t, lz0, lz1, P.Glow)
 					for _ = 1, T.people do
-						local q = rng:NextNumber(a + 2, b - 2)
-						local w = rng:NextNumber(1.2, 3)
-						local ph = rng:NextNumber(4.5, 6.5)
-						onFace(dm, "Person", f, q - w / 2, q + w / 2, -gi + 0.2, -gi + 0.8, lz0, lz0 + ph, P.Hood)
+						local q = rng:NextNumber(a + L.person_margin, b - L.person_margin)
+						local w = rng:NextNumber(L.person_w[1], L.person_w[2])
+						local ph = rng:NextNumber(L.person_h[1], L.person_h[2])
+						onFace(dm, "Person", f, q - w / 2, q + w / 2, -gi + L.lit_t, -gi + L.person_d, lz0, lz0 + ph, P.Hood)
 					end
 				end
 			end
@@ -205,37 +206,39 @@ end
 -- j = {c, hx, hy, z0, z1, deck, out (deck overhang), cols = {{x, y, r}}, room_in, trees, green, rng}
 function Context.junction(m, j)
 	local c, hx, hy, z0, z1, dk = j.c, j.hx, j.hy, j.z0, j.z1, j.deck
+	local J, Br, Tr = DT.junction, DT.brass, DT.tree
 	local ox, oy = hx + j.out, hy + j.out
 	for _, zz in { { z0, z0 + dk }, { z1 - dk, z1 } } do
 		slab(m, "Deck", c, ox, oy, zz[1], zz[2], P.Concrete)
-		slab(m, "DeckBrass", c, ox + 0.1, oy + 0.1, (zz[1] + zz[2]) / 2 - 0.2, (zz[1] + zz[2]) / 2 + 0.2, P.Brass)
+		slab(m, "DeckBrass", c, ox + Br.proud, oy + Br.proud, (zz[1] + zz[2]) / 2 - Br.half, (zz[1] + zz[2]) / 2 + Br.half, P.Brass)
 	end
 	local f0, f1 = z0 + dk, z1 - dk
 	for _, col in j.cols do
 		Kit.cylinder(m, "Column", col[1], col[2], f0, f1, col[3], P.Concrete, OPT)
-		Kit.cylinder(m, "ColumnRing", col[1], col[2], f0, f0 + 0.6, col[3] + 0.3, P.Brass, OPT)
-		Kit.cylinder(m, "ColumnRing", col[1], col[2], f1 - 0.6, f1, col[3] + 0.3, P.Brass, OPT)
+		Kit.cylinder(m, "ColumnRing", col[1], col[2], f0, f0 + J.ring_h, col[3] + J.ring_out, P.Brass, OPT)
+		Kit.cylinder(m, "ColumnRing", col[1], col[2], f1 - J.ring_h, f1, col[3] + J.ring_out, P.Brass, OPT)
 	end
 	for _, f in faces(c, ox, oy) do
-		onFace(m, "Balustrade", f, -f.h + 1, f.h - 1, -1.2, -1, f0, f0 + 3.5, P.Glass)
-		onFace(m, "Rail", f, -f.h + 1, f.h - 1, -1.3, -0.9, f0 + 3.5, f0 + 3.9, P.Brass)
+		onFace(m, "Balustrade", f, -f.h + J.glass_end, f.h - J.glass_end, -J.glass_d[2], -J.glass_d[1], f0, f0 + J.glass_h, P.Glass)
+		onFace(m, "Rail", f, -f.h + J.glass_end, f.h - J.glass_end, -J.rail_d[2], -J.rail_d[1], f0 + J.glass_h, f0 + J.rail_top, P.Brass)
 	end
 	local rx, ry = hx - j.room_in, hy - j.room_in
 	slab(m, "Room", c, rx, ry, f0, f1, P.Glass)
-	slab(m, "RoomCeiling", c, rx - 0.5, ry - 0.5, f1 - 0.6, f1, P.Glow)
-	slab(m, "RoomCore", c, rx * 0.45, ry * 0.45, f0, f1, F.TowerGlass)
+	slab(m, "RoomCeiling", c, rx - J.ceiling_in, ry - J.ceiling_in, f1 - J.ceiling_h, f1, P.Glow)
+	slab(m, "RoomCore", c, rx * J.core, ry * J.core, f0, f1, F.TowerGlass)
 	for _, f in faces(c, rx, ry) do
 		for k = -1, 1 do
-			onFace(m, "Table", f, k * f.h * 0.5 - 3, k * f.h * 0.5 + 3, -6, -3, f0, f0 + 2.6, P.Hood)
+			onFace(m, "Table", f, k * f.h * J.table_at - J.table_half, k * f.h * J.table_at + J.table_half, -J.table_d[2], -J.table_d[1],
+				f0, f0 + J.table_h, P.Hood)
 		end
 	end
 	if j.green then
-		slab(m, "Lawn", c, ox - 1.5, oy - 1.5, f0, f0 + 0.6, P.Lawn)
+		slab(m, "Lawn", c, ox - DT.lawn.inset, oy - DT.lawn.inset, f0, f0 + DT.lawn.h, P.Lawn)
 		for _, f in faces(c, (hx + rx) / 2, (hy + ry) / 2) do
 			for k = 1, j.trees do
 				local a = -f.h + (k - 0.5) * 2 * f.h / j.trees
 				local x, y = f.o[1] + f.u[1] * a, f.o[2] + f.u[2] * a
-				local sz = j.rng:NextNumber(16, 24)
+				local sz = j.rng:NextNumber(J.tree[1], J.tree[2])
 				local clear = true
 				for _, col in j.cols do
 					if math.max(math.abs(col[1] - x), math.abs(col[2] - y)) < sz / 2 + col[3] then
@@ -243,13 +246,13 @@ function Context.junction(m, j)
 					end
 				end
 				if clear then
-					Kit.boxAt(m, "Trunk", x, y, f0 + 8, 2, 2, 15, 0, P.Bark, OPT)
-					Kit.boxAt(m, "Canopy", x, y, f0 + 15, sz, sz, 7, j.rng:NextNumber(0, 45), P.Foliage, OPT)
-					Kit.boxAt(m, "Canopy", x, y, f0 + 20.5, sz * 0.65, sz * 0.65, 5, j.rng:NextNumber(0, 45), P.Foliage, OPT)
+					Kit.boxAt(m, "Trunk", x, y, f0 + J.trunk_z, Tr.trunk, Tr.trunk, J.trunk_h, 0, P.Bark, OPT)
+					Kit.boxAt(m, "Canopy", x, y, f0 + J.canopy_z, sz, sz, J.canopy_h, j.rng:NextNumber(0, Tr.yaw), P.Foliage, OPT)
+					Kit.boxAt(m, "Canopy", x, y, f0 + J.top_z, sz * Tr.top, sz * Tr.top, J.top_h, j.rng:NextNumber(0, Tr.yaw), P.Foliage, OPT)
 				end
 				if k < j.trees then
 					local b = a + f.h / j.trees
-					onFace(m, "Bench", f, b - 4, b + 4, -1, 1, f0 + 0.6, f0 + 2, P.BlackStone)
+					onFace(m, "Bench", f, b - J.bench_half, b + J.bench_half, -J.bench_d, J.bench_d, f0 + DT.lawn.h, f0 + J.bench_top, P.BlackStone)
 				end
 			end
 		end
@@ -258,39 +261,41 @@ end
 
 -- Mast at plan c from z0, rising `h` above zt: brass rings and a small glow at its tip.
 function Context.mast(m, c, z0, zt, h)
-	Kit.cylinder(m, "Mast", c[1], c[2], z0, zt + h, 3, P.Fin, OPT)
-	for _, k in { 0.35, 0.7 } do
+	local Ma = DT.mast
+	Kit.cylinder(m, "Mast", c[1], c[2], z0, zt + h, Ma.r, P.Fin, OPT)
+	for _, k in Ma.rings do
 		local zr = zt + h * k
-		Kit.cylinder(m, "MastRing", c[1], c[2], zr, zr + 1, 3.6, P.Brass, OPT)
+		Kit.cylinder(m, "MastRing", c[1], c[2], zr, zr + Ma.ring_h, Ma.ring_r, P.Brass, OPT)
 	end
-	Kit.boxAt(m, "MastGlow", c[1], c[2], zt + h + 1.5, 3, 3, 3, 0, P.Glow, OPT)
+	Kit.boxAt(m, "MastGlow", c[1], c[2], zt + h + Ma.glow / 2, Ma.glow, Ma.glow, Ma.glow, 0, P.Glow, OPT)
 end
 
 -- Crown on a shaft that stops at zb: a set-in core, an open frame of posts and ring beams with
 -- cross braces, a mast with brass rings and a small glow at its tip.
 function Context.crown(m, c, hx, hy, zb, h, mast, braces)
 	local zt = zb + h
-	slab(m, "CrownCore", c, hx * 0.6, hy * 0.6, zb, zb + h * 0.55, F.TowerGlass)
-	local levels = { zb, zb + h * 0.55, zt - 3 }
+	local Cr = DT.crown
+	slab(m, "CrownCore", c, hx * Cr.core, hy * Cr.core, zb, zb + h * Cr.mid, F.TowerGlass)
+	local levels = { zb, zb + h * Cr.mid, zt - Cr.beam }
 	for _, f in faces(c, hx, hy) do
-		for _, a in { -f.h + 3, 0 } do
-			onFace(m, "CrownPost", f, a - 3, a + 3, -6, 0, zb, zt, P.Fin)
+		for _, a in { -f.h + Cr.post, 0 } do
+			onFace(m, "CrownPost", f, a - Cr.post, a + Cr.post, -Cr.post_d, 0, zb, zt, P.Fin)
 		end
 		for _, zl in levels do
-			onFace(m, "CrownBeam", f, -f.h, f.h, -4, 0, zl, zl + 3, P.Fin)
+			onFace(m, "CrownBeam", f, -f.h, f.h, -Cr.beam_d, 0, zl, zl + Cr.beam, P.Fin)
 		end
 		if braces then
 			for _, half in { -1, 1 } do
 				local a0, a1 = half < 0 and -f.h or 0, half < 0 and 0 or f.h
-				local p0 = { f.o[1] + f.u[1] * a0 - f.n[1] * 2, f.o[2] + f.u[2] * a0 - f.n[2] * 2 }
-				local p1 = { f.o[1] + f.u[1] * a1 - f.n[1] * 2, f.o[2] + f.u[2] * a1 - f.n[2] * 2 }
-				Kit.segment(m, "CrownBrace", p0[1], p0[2], levels[2], p1[1], p1[2], levels[3], 1.5, P.Fin, OPT)
-				Kit.segment(m, "CrownBrace", p1[1], p1[2], levels[2], p0[1], p0[2], levels[3], 1.5, P.Fin, OPT)
+				local p0 = { f.o[1] + f.u[1] * a0 - f.n[1] * Cr.brace_in, f.o[2] + f.u[2] * a0 - f.n[2] * Cr.brace_in }
+				local p1 = { f.o[1] + f.u[1] * a1 - f.n[1] * Cr.brace_in, f.o[2] + f.u[2] * a1 - f.n[2] * Cr.brace_in }
+				Kit.segment(m, "CrownBrace", p0[1], p0[2], levels[2], p1[1], p1[2], levels[3], Cr.brace, P.Fin, OPT)
+				Kit.segment(m, "CrownBrace", p1[1], p1[2], levels[2], p0[1], p0[2], levels[3], Cr.brace, P.Fin, OPT)
 			end
 		end
 	end
 	if mast > 0 then
-		Context.mast(m, c, zb + h * 0.55, zt, mast)
+		Context.mast(m, c, zb + h * Cr.mid, zt, mast)
 	end
 end
 
@@ -298,30 +303,31 @@ end
 -- centres (their facades): deck, roof, glass sides, a truss on each side (chords, posts,
 -- diagonals) in the `truss` finish, brass lines, a lit ceiling.
 function Context.bridge(m, a, b, z, ra, rb, truss)
-	local B = CP.BRIDGE
-	local w = math.min(a.s[2], b.s[2]) * 0.2
+	local B, X = CP.BRIDGE, DT.bridge
+	local w = math.min(a.s[2], b.s[2]) * X.w
 	local x0 = math.min(a.c[1], b.c[1]) + (a.c[1] < b.c[1] and ra or rb)
 	local x1 = math.max(a.c[1], b.c[1]) - (a.c[1] < b.c[1] and rb or ra)
 	local y = (a.c[2] + b.c[2]) / 2
 	local zt = z + B.deck + B.h
 	Kit.box(m, "BridgeDeck", x0, y - w / 2, z, x1, y + w / 2, z + B.deck, P.Concrete, OPT)
 	Kit.box(m, "BridgeRoof", x0, y - w / 2, zt, x1, y + w / 2, zt + B.roof, P.Concrete, OPT)
-	Kit.box(m, "BridgeCeiling", x0, y - w / 2 + 2, zt - 0.6, x1, y + w / 2 - 2, zt, P.Glow, OPT)
+	Kit.box(m, "BridgeCeiling", x0, y - w / 2 + X.ceiling_in, zt - X.ceiling_h, x1, y + w / 2 - X.ceiling_in, zt, P.Glow, OPT)
 	for _, side in { -1, 1 } do
-		local ys = y + side * (w / 2 - 1)
-		Kit.box(m, "BridgeGlass", x0, ys - 0.3, z + B.deck, x1, ys + 0.3, zt, P.Glass, OPT)
-		local yt = y + side * (w / 2 + 1)
-		Kit.box(m, "BridgeChord", x0, yt - 1, z + B.deck - 2, x1, yt + 1, z + B.deck, truss, OPT)
-		Kit.box(m, "BridgeChord", x0, yt - 1, zt, x1, yt + 1, zt + 2, truss, OPT)
-		Kit.box(m, "BridgeBrass", x0, yt - 1.1, z + B.deck / 2 - 0.2, x1, yt + 1.1, z + B.deck / 2 + 0.2, P.Brass, OPT)
+		local ys = y + side * (w / 2 - X.glass_in)
+		Kit.box(m, "BridgeGlass", x0, ys - X.glass, z + B.deck, x1, ys + X.glass, zt, P.Glass, OPT)
+		local yt = y + side * (w / 2 + X.truss_out)
+		Kit.box(m, "BridgeChord", x0, yt - X.chord, z + B.deck - X.chord_h, x1, yt + X.chord, z + B.deck, truss, OPT)
+		Kit.box(m, "BridgeChord", x0, yt - X.chord, zt, x1, yt + X.chord, zt + X.chord_h, truss, OPT)
+		local brass = X.chord + DT.brass.proud
+		Kit.box(m, "BridgeBrass", x0, yt - brass, z + B.deck / 2 - DT.brass.half, x1, yt + brass, z + B.deck / 2 + DT.brass.half, P.Brass, OPT)
 		local n = math.max(1, math.floor((x1 - x0) / B.bay + 0.5))
 		local bay = (x1 - x0) / n
 		for i = 0, n do
 			local x = x0 + i * bay
-			Kit.box(m, "BridgePost", x - 0.6, yt - 0.6, z + B.deck, x + 0.6, yt + 0.6, zt, truss, OPT)
+			Kit.box(m, "BridgePost", x - X.post, yt - X.post, z + B.deck, x + X.post, yt + X.post, zt, truss, OPT)
 			if i < n then
 				local up = i % 2 == 0
-				Kit.segment(m, "BridgeDiagonal", x, yt, up and z + B.deck or zt, x + bay, yt, up and zt or z + B.deck, 0.8, truss, OPT)
+				Kit.segment(m, "BridgeDiagonal", x, yt, up and z + B.deck or zt, x + bay, yt, up and zt or z + B.deck, X.diagonal, truss, OPT)
 			end
 		end
 	end
@@ -593,11 +599,12 @@ end
 -- g = {p, z0, z1, deck, core, cols, col_r, trees, tree, sides, roof, rng}
 function Context.garden(m, g)
 	local p = g.p
+	local Ga, Br, Tr = DT.garden, DT.brass, DT.tree
 	local f0 = g.z0 + g.deck
 	local mid = (g.z0 + f0) / 2
 	slab(m, "Deck", p.c, p.hx, p.hy, g.z0, f0, P.Concrete, p.yaw)
-	slab(m, "DeckBrass", p.c, p.hx + 0.1, p.hy + 0.1, mid - 0.2, mid + 0.2, P.Brass, p.yaw)
-	slab(m, "Lawn", p.c, p.hx - 1.5, p.hy - 1.5, f0, f0 + 0.6, P.Lawn, p.yaw)
+	slab(m, "DeckBrass", p.c, p.hx + Br.proud, p.hy + Br.proud, mid - Br.half, mid + Br.half, P.Brass, p.yaw)
+	slab(m, "Lawn", p.c, p.hx - DT.lawn.inset, p.hy - DT.lawn.inset, f0, f0 + DT.lawn.h, P.Lawn, p.yaw)
 	local core = g.core or 0
 	if core > 0 then
 		slab(m, "Core", p.c, p.hx * core, p.hy * core, f0, g.z1, F.TowerGlass, p.yaw)
@@ -607,9 +614,9 @@ function Context.garden(m, g)
 	for i, f in faces(p.c, p.hx, p.hy, p.yaw) do
 		if not g.sides or g.sides[i] then
 			for j = 0, g.cols - 1 do
-				local a = -f.h + r + 1 + j * (2 * f.h - 2 * r - 2) / (g.cols - 1)
-				local x = f.o[1] + f.u[1] * a - f.n[1] * (r + 1)
-				local y = f.o[2] + f.u[2] * a - f.n[2] * (r + 1)
+				local a = -f.h + r + Ga.col_gap + j * (2 * f.h - 2 * r - 2 * Ga.col_gap) / (g.cols - 1)
+				local x = f.o[1] + f.u[1] * a - f.n[1] * (r + Ga.col_gap)
+				local y = f.o[2] + f.u[2] * a - f.n[2] * (r + Ga.col_gap)
 				local key = string.format("%.2f,%.2f", x, y)
 				if not seen[key] then
 					seen[key] = true
@@ -622,11 +629,11 @@ function Context.garden(m, g)
 				local x = f.o[1] + f.u[1] * a - f.n[1] * depth
 				local y = f.o[2] + f.u[2] * a - f.n[2] * depth
 				local sz = g.rng:NextNumber(g.tree[1], g.tree[2])
-				local trunk = sz * 0.6
-				Kit.boxAt(m, "Trunk", x, y, f0 + trunk / 2, 2, 2, trunk, 0, P.Bark, OPT)
-				Kit.boxAt(m, "Canopy", x, y, f0 + trunk, sz, sz, sz * 0.35, g.rng:NextNumber(0, 45), P.Foliage, OPT)
-				Kit.boxAt(m, "Canopy", x, y, f0 + trunk + sz * 0.3, sz * 0.65, sz * 0.65, sz * 0.25,
-					g.rng:NextNumber(0, 45), P.Foliage, OPT)
+				local trunk = sz * Ga.trunk
+				Kit.boxAt(m, "Trunk", x, y, f0 + trunk / 2, Tr.trunk, Tr.trunk, trunk, 0, P.Bark, OPT)
+				Kit.boxAt(m, "Canopy", x, y, f0 + trunk, sz, sz, sz * Ga.canopy_h, g.rng:NextNumber(0, Tr.yaw), P.Foliage, OPT)
+				Kit.boxAt(m, "Canopy", x, y, f0 + trunk + sz * Ga.top_rise, sz * Tr.top, sz * Tr.top, sz * Ga.top_h,
+					g.rng:NextNumber(0, Tr.yaw), P.Foliage, OPT)
 			end
 		end
 	end
@@ -744,8 +751,8 @@ function designs.dancheong_frame(k, D)
 		k.flush()
 		k.open("Junction")
 		Context.junction(k.m, {
-			c = c, hx = h, hy = h, z0 = jz, z1 = jz + jh, deck = CP.JUNCTION_DECK, out = 2,
-			cols = sideColumns(c, h, h, T.cols, 14, 8), room_in = 26, trees = T.trees,
+			c = c, hx = h, hy = h, z0 = jz, z1 = jz + jh, deck = CP.JUNCTION_DECK, out = D.junction.out,
+			cols = sideColumns(c, h, h, T.cols, D.junction.col_in, D.junction.col_r), room_in = D.junction.room_in, trees = T.trees,
 			green = greens[jz] and T.trees > 0, rng = k.rng,
 		})
 		k.flush()
@@ -894,7 +901,7 @@ function designs.jade_pagoda(k, D)
 		end
 		local he = ht + E.out
 		slab(k.m, "Eave", c, he, he, z1, z1 + E.h, P.Fin, yaw)
-		slab(k.m, "EaveBrass", c, he + 0.1, he + 0.1, z1 + E.h / 2 - 0.2, z1 + E.h / 2 + 0.2, P.Brass, yaw)
+		slab(k.m, "EaveBrass", c, he + DT.brass.proud, he + DT.brass.proud, z1 + E.h / 2 - DT.brass.half, z1 + E.h / 2 + DT.brass.half, P.Brass, yaw)
 		for q = 0, 3 do
 			local a = math.rad(yaw + 45 + 90 * q)
 			local dx, dy = math.cos(a), math.sin(a)
@@ -1394,7 +1401,8 @@ function designs.sky_park(k, D)
 		for j = 1, Tr.trees[i + 1] do
 			local sz = k.rng:NextNumber(Tr.tree[1], Tr.tree[2])
 			local ty = lerp(y - wy, y + wy, j / (Tr.trees[i + 1] + 1))
-			Kit.boxAt(k.m, "Canopy", (p0 + p1) / 2, ty, zt + sz * 0.6, sz, sz, sz * 0.7, k.rng:NextNumber(0, 45), P.Foliage, OPT)
+			Kit.boxAt(k.m, "Canopy", (p0 + p1) / 2, ty, zt + sz * Tr.canopy_z, sz, sz, sz * Tr.canopy_h, k.rng:NextNumber(0, DT.tree.yaw),
+				P.Foliage, OPT)
 		end
 	end
 end
@@ -1420,11 +1428,11 @@ function designs.conservatory_ring(k, D)
 		onFace(k.m, "HallGlass", f, a0, a1, -R.w / 2, R.w / 2, z0 + R.deck, zr, P.Glass)
 		onFace(k.m, "HallCeiling", f, a0, a1, -R.w / 2 + R.rib_w, R.w / 2 - R.rib_w, zr - R.glow, zr, P.Glow)
 		onFace(k.m, "HallRoof", f, a0, a1, -R.w / 2 - R.eave, R.w / 2 + R.eave, zr, zr + R.roof, P.Concrete)
-		onFace(k.m, "HallPlanting", f, a0, a1, -R.w / 4, R.w / 4, z0 + R.deck, z0 + R.deck + R.plant, P.Foliage)
+		onFace(k.m, "HallPlanting", f, a0, a1, -R.w * R.plant_w / 2, R.w * R.plant_w / 2, z0 + R.deck, z0 + R.deck + R.plant, P.Foliage)
 		onFace(k.m, "RoofLawn", f, a0, a1, -R.w / 2 + R.eave, R.w / 2 - R.eave, zr + R.roof, zr + R.roof + R.lawn, P.Lawn)
 		for _, a in finPositions(f.h + e, R.shrub) do
 			onFace(k.m, "RoofShrub", f, a - R.shrub_w / 2, a + R.shrub_w / 2, -R.shrub_w / 2, R.shrub_w / 2, zr + R.roof,
-				zr + R.roof + R.shrub_w * 0.7, P.Foliage)
+				zr + R.roof + R.shrub_w * R.shrub_h, P.Foliage)
 		end
 		for _, a in finPositions(f.h + e, R.rib) do
 			for _, side in { -1, 1 } do
@@ -1520,7 +1528,7 @@ end
 
 -- One air-taxi craft, built at the world origin along +X with its pivot on the body's axis.
 function Context.taxi(folder, name)
-	local X = CP.TAXI
+	local X, Dx = CP.TAXI, DT.taxi
 	local m = persistent(name)
 	local L, d = X.length, X.dia
 	local function cyl(nm, len, dia, cf, finish)
@@ -1551,17 +1559,18 @@ function Context.taxi(folder, name)
 		e.CFrame = CFrame.new(s * (L - d) / 2, 0, 0)
 		Kit.finish(e, F.TaxiBody, OPT)
 		e.Parent = m
-		cyl("BrassBand", 0.4, d + 0.1, CFrame.new(s * (L - d) * 0.3, 0, 0), P.Brass)
+		cyl("BrassBand", Dx.band, d + Dx.band_d, CFrame.new(s * (L - d) * Dx.band_at, 0, 0), P.Brass)
 		local pz = s * (d / 2 + X.pod)
-		block("Pylon", Vector3.new(3, 0.6, X.pod), CFrame.new(0, -0.5, s * (d / 2 + X.pod / 2)), P.Fin)
-		cyl("Pod", L * 0.4, X.pod * 2, CFrame.new(0, -0.5, pz), P.Hood)
-		cyl("PodGlow", 0.3, X.pod * 1.6, CFrame.new(-L * 0.2 - 0.2, -0.5, pz), P.Glow)
-		block("Light", Vector3.new(0.6, 1, 1), CFrame.new(s * (L / 2 - 0.1), 0.6, 0), P.Glow)
+		block("Pylon", Vector3.new(Dx.pylon[1], Dx.pylon[2], X.pod), CFrame.new(0, -Dx.drop, s * (d / 2 + X.pod / 2)), P.Fin)
+		cyl("Pod", L * Dx.pod_l, X.pod * 2, CFrame.new(0, -Dx.drop, pz), P.Hood)
+		cyl("PodGlow", Dx.glow, X.pod * Dx.glow_dia, CFrame.new(-L * Dx.glow_at - Dx.glow_back, -Dx.drop, pz), P.Glow)
+		block("Light", Vector3.new(Dx.light[1], Dx.light[2], Dx.light[3]), CFrame.new(s * (L / 2 - Dx.light_in), Dx.light_z, 0), P.Glow)
 	end
-	block("Canopy", Vector3.new(X.canopy, 2.2, d * 0.7), CFrame.new(L * 0.12, d / 2 - 0.5, 0), P.Water)
-	block("CanopyFrame", Vector3.new(0.4, 2.4, d * 0.72), CFrame.new(L * 0.12 - X.canopy / 2, d / 2 - 0.5, 0), P.Brass)
-	block("Fin", Vector3.new(4, 3, 0.5), CFrame.new(-(L - d) / 2, d / 2 + 0.8, 0), F.TaxiBody)
-	block("Skid", Vector3.new(L * 0.5, 0.4, 1), CFrame.new(0, -d / 2 - 0.2, 0), P.Fin)
+	local Fr, Fi, Sk = Dx.frame, Dx.fin, Dx.skid
+	block("Canopy", Vector3.new(X.canopy, Dx.canopy_h, d * Dx.canopy_w), CFrame.new(L * Dx.canopy_at, d / 2 - Dx.canopy_sink, 0), P.Water)
+	block("CanopyFrame", Vector3.new(Fr[1], Fr[2], d * Fr[3]), CFrame.new(L * Dx.canopy_at - X.canopy / 2, d / 2 - Dx.canopy_sink, 0), P.Brass)
+	block("Fin", Vector3.new(Fi[1], Fi[2], Fi[3]), CFrame.new(-(L - d) / 2, d / 2 + Dx.fin_z, 0), F.TaxiBody)
+	block("Skid", Vector3.new(L * Sk[1], Sk[2], Sk[3]), CFrame.new(0, -d / 2 - Sk[2] / 2, 0), P.Fin)
 	m.PrimaryPart = body
 	m.Parent = folder
 	return m

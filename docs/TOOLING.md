@@ -180,7 +180,7 @@ in `studio/context/` (compare with the checksum recipe above).
 
 | Module | Mirror | What it holds |
 |---|---|---|
-| `ContextPlan` | `ContextPlan.luau` | Generated from `context_plan.py` (below): `GROUND_Z`, `FADE_GONE`, `TIERS`, `OWN`, `DESIGNS`, `SIGNATURE_FINISHES`, `JUNCTION_H`, `JUNCTION_DECK`, `BRIDGE`, `TAXI`, `TOWERS` (with a seed each), `ROUTES`. |
+| `ContextPlan` | `ContextPlan.luau` | Generated from `context_plan.py` (below): `GROUND_Z`, `FADE_GONE`, `TIERS`, `OWN`, `DESIGNS`, `SIGNATURE_FINISHES`, `JUNCTION_H`, `JUNCTION_DECK`, `BRIDGE`, `TAXI`, `DETAIL` (the constructors' own sizes: floor, brass, lawn, tree, junction, mast, crown, bridge, garden, taxi), `TOWERS` (with a seed each), `ROUTES`. |
 | `Context` | `Context.luau` | `Context.Finish`; constructors `segment`, `junction`, `crown`, `mast`, `bridge`, `stack`, `garden`, the design recipes in `Context.designs`, `tower`, `ownTower`, `skyline`, `taxi`, `taxis`, `build(root)`. It requires `ServerStorage.DalbitBuild.Kit` (the live folder, not a clone) read-only for the plan → world mapping, the palette and the part helpers, and its sibling `ContextPlan`. |
 | `TaxiMotion` | `TaxiMotion.client.luau` | Script template (RunContext Client, disabled); `Context.taxis` clones it, enabled, into the Taxis model. |
 
@@ -239,7 +239,7 @@ in `studio/context/` (compare with the checksum recipe above).
   The reference is the same clone built unparented,
   `Context.build(Instance.new("Folder"))`; compare the two with
   `require(game.ServerStorage.DalbitBuild:Clone().Snapshot).take(root)`
-  (8911 / 510345112 now, `studio/snapshots/context.txt`). Before a rebuild,
+  (8930 / 717132973 now, `studio/snapshots/context.txt`). Before a rebuild,
   move the old models to a ServerStorage backup, and delete it only after
   the director's review and the user's yes. `Context.tower` parents each
   tower Model before flushing its chunks, so each write into the DataModel
@@ -470,8 +470,8 @@ print(len(b), b[:i].count(b'\n'), s, b[i:])"
 - `studio/snapshots/building.txt`: the building lit and with sound
   (phase 5b): 7,931 lines, checksum 259199450, exported through the Studio
   log.
-- `studio/snapshots/context.txt`: `Workspace.DalbitContext` (8,911 lines,
-  checksum 510345112), exported through the Studio log (above).
+- `studio/snapshots/context.txt`: `Workspace.DalbitContext` (8,930 lines,
+  checksum 717132973), exported through the Studio log (above).
 - `studio/snapshots/vertical-slice.txt`: the slice `Build.slice` must still
   reproduce (unparented; the `VerticalSlice` folder is no longer in the place):
   487 lines, checksum 393438148 (its own lights at the phase 5b values).
