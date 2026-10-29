@@ -161,10 +161,10 @@ lives only in one session's context.
 
 ### 4. A session ends, compacts or is cleared
 
-The full procedure is `docs/COMPACTION.md`: every session stays
-compaction-ready at all times; a requested compaction runs PREPARE → READY →
-`/compact` → RESUMED; an auto-compaction is detected and recovered from the
-files. The points below summarise it.
+The full procedure is `docs/COMPACTION.md`. When the user says a session
+needs compacting, the director coordinates PREPARE → READY → `/compact` →
+RESUMED; an auto-compaction is recovered from the records and by asking. No
+running handoff updates between compactions. The points below summarise it.
 
 
 - **Director:** before compaction or a stop, update `DIRECTOR-HANDOFF.md`:
