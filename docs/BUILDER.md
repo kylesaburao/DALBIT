@@ -81,8 +81,8 @@ the director and their subagents. The technical quirks and recipes are in
   and keep their mirrors in `studio/` byte-identical, checked by checksum.
   Push with Rojo (`default.project.json`, recipe in TOOLING). Never retype a
   module through a tool call.
-  The same applies to `Workspace.README` and its mirror, which Rojo doesn't
-  map.
+- Rojo doesn't map `Workspace.README`. Keep the README and its mirror
+  identical by checksum, using the recipe in TOOLING.
 - **Rojo is a writer.** While `rojo serve` is connected, every save to a
   mirror under `studio/build` or `studio/context` writes into the place
   straight away. So:
