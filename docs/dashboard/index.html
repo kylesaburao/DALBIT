@@ -1,0 +1,181 @@
+<meta name="dash-one-writer">
+<style>
+  .bb { display: grid; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); }
+  .bb-head h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .bb-head p { margin: var(--cds-gap-xs) 0 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-body); }
+  .bb-head b { color: var(--color-fg); }
+  .bb-tiles { display: grid; gap: var(--cds-gap-md); grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+  .bb-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+  .bb-card h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; }
+  .bb-card .bb-note { margin: var(--cds-gap-xs) 0 var(--cds-gap-md); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .bb-tile .bb-label { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .bb-tile .bb-num { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin-top: var(--cds-gap-xs); min-height: 1.3em; }
+  .bb-tile .bb-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin-top: var(--cds-gap-xs); }
+  .bb-bar { height: 6px; border-radius: var(--cds-radius); background: var(--cds-chart-grid); margin-top: var(--cds-gap-sm); overflow: hidden; }
+  .bb-bar > div { height: 100%; background: var(--cds-chart-muted); }
+  .bb-scroll { overflow-x: auto; }
+  .bb table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
+  .bb th { text-align: left; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .bb td { padding: var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
+  .bb td.bb-ph { font-weight: var(--cds-font-weight-medium); white-space: nowrap; }
+  .bb td.bb-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .bb td.bb-wrap { color: var(--color-fg-muted); min-width: 14rem; }
+  .bb-chip { display: inline-block; padding: 0 var(--cds-pad-sm); border-radius: 999px; border: 1px solid var(--color-border-line); font-size: var(--cds-font-size-caption); white-space: nowrap; }
+  .bb-chip.done { color: var(--color-ok); }
+  .bb-chip.building { color: var(--color-warn); border-color: currentColor; }
+  .bb-chip.planned { color: var(--color-fg-muted); }
+  .bb tr.bb-now td { background: var(--cds-surface-popover); }
+  @media (max-width: 40rem) { .bb .bb-hide { display: none; } }
+  [data-dash-source-state=empty] { color: transparent; }
+  [data-dash-source-state=refreshing] { opacity: .5; transition: opacity var(--cds-dur-slow); }
+</style>
+
+<div class="bb">
+  <header class="bb-head" id="summary">
+    <h1>Dalbit build board</h1>
+    <p>Phase <b data-draw="now" data-source="phases" data-field="phase" data-where="status=Building">—</b> is being built. <b data-draw="done" data-source="progress" data-field="done" data-row="0">—</b> of <b data-draw="total" data-source="progress" data-field="total" data-row="0">—</b> phases are done and reviewed.</p>
+  </header>
+
+  <section class="bb-tiles" id="budget">
+    <div class="bb-card bb-tile">
+      <div class="bb-label">Restaurant parts</div>
+      <div class="bb-num" data-draw="dalbit" data-source="budget" data-field="value" data-where="metric=Dalbit parts">—</div>
+      <div class="bb-sub">Workspace.Dalbit, after phase 5b</div>
+    </div>
+    <div class="bb-card bb-tile">
+      <div class="bb-label">Total parts against the cap</div>
+      <div class="bb-num" data-draw="totalparts" data-source="cap" data-field="value" data-where="metric=Total parts">—</div>
+      <div class="bb-bar"><div data-draw="capbar" data-source="cap"></div></div>
+      <div class="bb-sub"><span data-draw="capshare" data-source="cap" data-field="value" data-where="metric=Share of cap">—</span> of the <span data-draw="capvalue" data-source="budget" data-field="value" data-where="metric=Part cap">—</span> cap</div>
+    </div>
+    <div class="bb-card bb-tile">
+      <div class="bb-label">Lights</div>
+      <div class="bb-num" data-draw="lights" data-source="budget" data-field="value" data-where="metric=Lights">—</div>
+      <div class="bb-sub">In the restaurant</div>
+    </div>
+    <div class="bb-card bb-tile">
+      <div class="bb-label">Shadow-casting lights</div>
+      <div class="bb-num" data-draw="shadows" data-source="budget" data-field="value" data-where="metric=Shadowed lights">—</div>
+      <div class="bb-sub">Check frame time in a published client</div>
+    </div>
+  </section>
+
+  <section class="bb-card" id="phases">
+    <h2>Phases</h2>
+    <p class="bb-note">From the vertical slice to publishing. Builders are the session names in use at the time.</p>
+    <div class="bb-scroll">
+      <table data-source="phases" data-row-key="phase">
+        <thead><tr>
+          <th data-field="phase">Phase</th>
+          <th data-field="name">Work</th>
+          <th data-field="builder">Builder</th>
+          <th data-field="status">Status</th>
+          <th data-field="review" class="bb-hide">Review</th>
+          <th data-field="commit" class="bb-hide">Commit</th>
+          <th data-field="note" class="bb-hide">Notes</th>
+        </tr></thead>
+        <tbody data-draw="phaserows" data-source="phases"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="bb-card" id="questions">
+    <h2>Waiting on you</h2>
+    <p class="bb-note">Open items that need your decision or action.</p>
+    <div class="bb-scroll">
+      <table data-source="questions" data-row-key="id">
+        <thead><tr>
+          <th data-field="topic">Item</th>
+          <th data-field="owner">Who</th>
+          <th data-field="detail" class="bb-hide">Detail</th>
+        </tr></thead>
+        <tbody data-draw="qrows" data-source="questions"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+  dash.calc('progress', {
+    inputs: ['phases'],
+    title: 'Phases done',
+    description: 'Counts the phases whose review passed, out of all phases.',
+    fn: (phases) => [{ done: phases.filter((p) => p.review === 'Pass').length, total: phases.length }],
+  });
+  dash.calc('cap', {
+    inputs: ['budget'],
+    title: 'Parts against the cap',
+    description: 'Adds the restaurant and context parts and divides by the part cap.',
+    fn: (budget) => {
+      const v = (m) => Number((budget.find((r) => r.metric === m) || {}).value);
+      const total = v('Dalbit parts') + v('Context parts');
+      return [{ metric: 'Total parts', value: total }, { metric: 'Share of cap', value: total / v('Part cap') }];
+    },
+  });
+
+  const fmt = d3.format(',');
+  const pct = d3.format('.1%');
+  const cell = (rows, metric) => (rows.find((r) => r.metric === metric) || {}).value;
+  const text = (el, src, f) => {
+    const d = dash.data(src);
+    el.textContent = d.status === 'ok' ? f(d.data) : '—';
+  };
+
+  dash.draw('now', (el) => text(el, 'phases', (rows) => (rows.find((r) => r.status === 'Building') || {}).phase ?? '—'));
+  dash.draw('done', (el) => text(el, 'progress', (rows) => String(rows[0].done)));
+  dash.draw('total', (el) => text(el, 'progress', (rows) => String(rows[0].total)));
+  dash.draw('dalbit', (el) => text(el, 'budget', (rows) => fmt(Number(cell(rows, 'Dalbit parts')))));
+  dash.draw('lights', (el) => text(el, 'budget', (rows) => fmt(Number(cell(rows, 'Lights')))));
+  dash.draw('shadows', (el) => text(el, 'budget', (rows) => fmt(Number(cell(rows, 'Shadowed lights')))));
+  dash.draw('capvalue', (el) => text(el, 'budget', (rows) => fmt(Number(cell(rows, 'Part cap')))));
+  dash.draw('totalparts', (el) => text(el, 'cap', (rows) => fmt(cell(rows, 'Total parts'))));
+  dash.draw('capshare', (el) => text(el, 'cap', (rows) => pct(cell(rows, 'Share of cap'))));
+  dash.draw('capbar', (el) => {
+    const d = dash.data('cap');
+    el.style.width = d.status === 'ok' ? Math.min(100, 100 * cell(d.data, 'Share of cap')) + '%' : '0';
+  });
+
+  dash.draw('phaserows', (tb) => {
+    const d = dash.data('phases');
+    const rows = d.status === 'ok' ? [...d.data].sort((a, b) => Number(a.order) - Number(b.order)) : [];
+    d3.select(tb).selectAll('tr').data(rows, (r) => r.phase).join((enter) => {
+      const tr = enter.append('tr');
+      tr.append('td').attr('class', 'bb-ph');
+      tr.append('td');
+      tr.append('td');
+      tr.append('td').append('span');
+      tr.append('td').attr('class', 'bb-hide');
+      tr.append('td').attr('class', 'bb-hide bb-mono');
+      tr.append('td').attr('class', 'bb-hide bb-wrap');
+      return tr;
+    }).each(function (r) {
+      const tds = this.children;
+      this.classList.toggle('bb-now', r.status === 'Building');
+      tds[0].textContent = r.phase;
+      tds[1].textContent = r.name;
+      tds[2].textContent = r.builder || '—';
+      tds[3].firstChild.textContent = r.status;
+      tds[3].firstChild.className = 'bb-chip ' + String(r.status).toLowerCase();
+      tds[4].textContent = r.review || '—';
+      tds[5].textContent = r.commit || '—';
+      tds[6].textContent = r.note;
+    });
+  });
+
+  dash.draw('qrows', (tb) => {
+    const d = dash.data('questions');
+    const rows = d.status === 'ok' ? d.data : [];
+    d3.select(tb).selectAll('tr').data(rows, (r) => r.id).join((enter) => {
+      const tr = enter.append('tr');
+      tr.append('td').attr('class', 'bb-ph');
+      tr.append('td');
+      tr.append('td').attr('class', 'bb-hide bb-wrap');
+      return tr;
+    }).attr('data-key', (r) => r.id).each(function (r) {
+      const tds = this.children;
+      tds[0].textContent = r.topic;
+      tds[1].textContent = r.owner;
+      tds[2].textContent = r.detail;
+    });
+  });
+</script>
