@@ -5,29 +5,18 @@ grows ("context rot"), and Claude Code may auto-compact a session without
 warning. This protocol keeps every session ready to compact at any moment, and
 gives a fixed procedure when the user asks for one.
 
-The principle: **the repo, not the context, holds the state.** A session that
-compacts or is cleared loses nothing that matters if it follows rule 1.
+The focus is the user's request: "I need to compact <session>". The
+director coordinates it so the session hands over its state first.
 
-## 1. Always compaction-ready (continuous, every session)
+## 1. Between compactions: keep it light
 
-Auto-compaction can happen at any step, so state is written down as it is
-made, not at the end.
-
-- **Director:** after every user answer, review verdict, phase change or
-  builder message that changes the plan, append it to `DIRECTOR-HANDOFF.md`
-  (and the brief, if it changes scope), then commit and push. Update the
-  dashboard at the moments `DIRECTOR.md` names.
-- **Builder:** keep a `## Live state` block at the top of the phase's notes
-  file in `docs/` (template in section 5). Update it after each step that
-  changes state: a place write, a gate result, a plan change, a relayed
-  answer, a subagent result worth keeping. Commit and push it at each
-  milestone (each zone or writer done), not only at the phase end.
-- **Never hold for more than one step** something that exists only in
-  context: a measurement, a decision, a user answer, a message to relay.
-- **Messages:** when a session receives a message it can't act on at once,
-  it notes it in its state file before continuing.
-- **Subagents** write their results to files in the repo (or return them to a
-  session that records them at once). A scratchpad isn't durable.
+Don't keep a handoff file updated after every step; that spends the token
+budget it is meant to save. The normal records are enough: briefs carry
+scope, DECISIONS and the phase notes carry what a phase records anyway, and
+commits carry the work. The state handover happens when a compaction is
+requested (section 3). An unplanned auto-compaction is recovered from those
+records plus questions (section 4); a little rework there is cheaper than
+constant upkeep.
 
 ## 2. When to compact
 
@@ -54,14 +43,14 @@ standing rule, citing old values or hashes, contradicting the brief.
      module (finish or stop the current chunk at a `flush` boundary);
    - no Play mode running; Studio left in Edit mode;
    - transient test changes in the place restored, or listed in the state.
-4. The builder updates its `## Live state` block (section 5), commits and
-   pushes, and replies to the director: `READY: <notes path>, HEAD <hash>,
-   place <snapshot count/checksum or "mid-build: …">`.
+4. The builder writes its state into its phase notes (template in section
+   5), commits and pushes, and replies to the director: `READY: <notes
+   path>, HEAD <hash>, place <snapshot count/checksum or "mid-build: …">`.
 5. The director writes the `/compact` line (section 6), sends it to the
    user, and tells the other builder whether to hold anything meanwhile.
 6. The user runs `/compact <line>` in the builder's session (or clears it).
-7. **Resume:** the builder re-reads `BUILDER.md`, its brief, and its notes'
-   live state; checks `git log -1`, `git status` and the place (snapshot or
+7. **Resume:** the builder re-reads `BUILDER.md`, its brief, and the state
+   it wrote; checks `git log -1`, `git status` and the place (snapshot or
    the folders it named); then replies to the director `RESUMED: <step>,
    <any mismatch>`. The director replies with anything sent or decided while
    it was compacting.
@@ -69,8 +58,7 @@ standing rule, citing old values or hashes, contradicting the brief.
 ### Director
 
 1. Tell the builders **DIRECTOR COMPACTING**: keep working within the brief,
-   queue questions and reports in the notes' live state, and send them again
-   after the resume message.
+   hold questions and reports, and send them again after the resume message.
 2. Update `DIRECTOR-HANDOFF.md`: phase states, who holds what, the session
    names in use (the user's names), pending questions to the user, messages
    awaited, the dashboard agent's name, the next actions. Commit and push.
@@ -86,8 +74,8 @@ The session notices it lost detail (the summary says it continued from a
 previous conversation).
 
 - **Builder:** stop starting new place writes. Re-read `BUILDER.md`, the
-  brief and the notes' live state. Check the place against the live state:
-  the last snapshot and any half-built sibling folder. Tell the director:
+  brief and its phase notes. Check the place: the last snapshot and any
+  half-built sibling folder. Tell the director:
   `AUTO-COMPACTED: last recorded step <…>, place <matches | differs: …>`.
   The director re-sends the corrections given since the brief's last
   amendment.
@@ -97,9 +85,10 @@ previous conversation).
 - Anything that was lost (a reply never sent, an answer never recorded) is
   re-asked, never guessed.
 
-## 5. Builder live-state template
+## 5. Builder state template
 
-At the top of the phase notes (e.g. `docs/detail-notes/5c1.md`):
+Written at PREPARE TO COMPACT, at the top of the phase notes (e.g.
+`docs/detail-notes/5c1.md`); replaced, not appended, each time:
 
 ```markdown
 ## Live state (updated <ISO time>)
