@@ -5,7 +5,7 @@ TOOLING, HANDOFF and ROADMAP at the end of the phase.
 
 ## Preconditions (2026-10-28)
 
-- HEAD efffa4c (5a docs merge), after the brief 352f734. The only tree
+- HEAD 12f711e (5a docs merge), after the brief 09560f9. The only tree
   change is docs/DIRECTOR-HANDOFF.md (the director's).
 - A Sonnet subagent checked the README, the 17 DalbitBuild scripts and the 3
   DalbitContext scripts: all equal their mirrors.
@@ -101,7 +101,7 @@ Durations and loop tags come from the store descriptions.
 **Status:**
 - Orientation is done; the §5 list has NOT been sent to the director.
 - No place writes, no commits in 5b so far. Tree: only docs/DIRECTOR-HANDOFF.md
-  (the director's) and this file (untracked) changed. HEAD efffa4c.
+  (the director's) and this file (untracked) changed. HEAD 12f711e.
 - The brief is docs/prompts/07-lighting-sound.md. I (BA1) am the only builder
   and own the place, render_plan.py, the README and all modules until 5b is
   committed.

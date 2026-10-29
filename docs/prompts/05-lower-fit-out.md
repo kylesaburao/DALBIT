@@ -8,7 +8,7 @@ This session does phase 4 of docs/ROADMAP.md, the lower-floor fit-out of Dalbit,
 The user wants physical construction first. Gameplay (ordering, music, door interaction, the rave motion's music sync) is out of scope, and so is lighting (phase 5). If you're unsure whether something belongs to this phase, ask.
 
 ## 0. Preconditions
-- `git status` is clean, and `git log -1` is the director's commit that adds this prompt, which follows bfb0d2e "Fit out the main floor (phase 3)". If not, stop and tell me.
+- `git status` is clean, and `git log -1` is the director's commit that adds this prompt, which follows 6b6954f "Fit out the main floor (phase 3)". If not, stop and tell me.
 - Pick the Studio instance by placeId 104997607967276 (it lists as "DALBIT"). Confirm the place's README and every DalbitBuild module match the repo mirrors by checksum (recipe and module list in docs/TOOLING.md), and that Snapshot.take(Workspace.Dalbit.Building) equals studio/snapshots/building.txt (5552 / 164796100). ServerStorage holds only DalbitBuild.
 - Only you edit render_plan.py, the README and the Build modules during this phase.
 - Correction to the README before anything else: §18 and §19 still mention ServerStorage.Building_PreFitout. It was deleted with the user's approval after phase 3. Remove both mentions in your first README edit.

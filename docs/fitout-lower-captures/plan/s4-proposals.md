@@ -1,6 +1,6 @@
 BA2 phase 4 §4 proposals and questions for the user: 11 numbered items, each with options, a recommendation and reasons.
 
-Preconditions pass: HEAD ad5da98, clean tree, 16 of 16 scripts match their mirrors, Building 5552 / 164796100, ServerStorage holds only DalbitBuild. Nothing has been written to the place.
+Preconditions pass: HEAD 6a7a1ba, clean tree, 16 of 16 scripts match their mirrors, Building 5552 / 164796100, ServerStorage holds only DalbitBuild. Nothing has been written to the place.
 
 Answers already received and not repeated below:
 - ECLIPSE strips: strips plus a white-only loop motion script now.
