@@ -4,7 +4,20 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-10-28, before the director's compaction (see Current state).
+**Last updated:** 2026-10-29, the pause (see Pause).
+
+## Pause (2026-10-29): read this first
+
+The user paused all work after BA2's W3 swap: "Once the ring is in, we will stop and save. The current phase will be stopped and resume from where we left off." This is a full stop. A new director resumes from this section and docs/PAUSE.md "Resume". The session names below are **historical**: ask the user which sessions to use.
+
+- **Verified by a Sonnet subagent, read-only:** HEAD = origin/main = d98d792, tree clean, BA1's 0212cfd included; live Workspace.Dalbit.Building count 14143 checksum 649372306; ServerStorage backups Building_Phase5b (7931 / 259199450), Building_5c1Rig (9276 / 750619669) and Building_5c1Furniture (13286 / 591439003). The user was asked to press Disconnect in the Rojo plugin (`__Rojo_SessionLock` was still present) and to save the place.
+- **5c1 ECLIPSE (BA2 at the time): mid-phase, W1–W3 built.** Notes and pause record: docs/detail-notes/5c1.md. Reports: 5c1-w2-report.md and 5c1-w3-report.md. Brief: docs/prompts/08-detail-refinement.md §2 items 6–13 (item 12 the subtle kinetic wave, item 13 the double halo replacing the truss, the laser rule in item 10). Left: start Rojo (the user presses Connect), the 23 module checksums, the post-W3 Play check, captures (forward each to the user), the record step, the phase commit. Then the director's independent review (the checklist in "Current state" below; snapshots by checksum now, not text) and the user's look at the captures.
+- **5s structural lock and lean snapshots (BA1 at the time): not started.** Brief 09, with item 1 answered. Prep: docs/structural-lock-notes.md. It starts after the 5c1 review, when the director releases it.
+- **Then:** 5c2 (layout-survey questions to the user first), 5c3 and 5d (5d includes the club music leak the user heard in the outdoor hallway), as in ROADMAP.
+- **Resume order:** the user names the sessions; the 5c1 builder resumes first (ROJO CONNECT NEEDED → the director asks the user); the 5s builder waits for the release.
+- **Studio:** Rojo is installed (Homebrew 7.7.1, the plugin in ~/Documents/Roblox/Plugins), with default.project.json at the repo root. Procedures: BUILDER.md "Using Roblox Studio" (Starting Rojo, Restarting Studio).
+- **Open with the user:** the published-client F9 frame check (195 shadowed lights); deleting the local branch backup-before-email-rewrite; deleting the Studio backups after the 5c1 review.
+- **The dashboard agent** of this session is historical. Spawn a new Sonnet `dash-updater` (docs/dashboard/README.md).
 
 ## Current state (2026-10-28, written before the director's compaction)
 
