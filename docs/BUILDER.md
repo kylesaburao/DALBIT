@@ -13,7 +13,8 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
    `Workspace.README` in full (or its mirror `studio/Workspace.README.lua`).
 2. Check the brief's preconditions: clean tree, the expected HEAD, mirrors
    and snapshots equal to the repo. If one fails, stop and tell the director.
-3. Pick the Studio instance by placeId `104997607967276` ("DALBIT").
+3. Pick the Studio instance by placeId `104997607967276` ("DALBIT"), and
+   follow "Using Roblox Studio" below.
 
 ## You are an orchestrator for your phase
 
@@ -31,8 +32,72 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
   user, and commits.
 - One writer at a time to the place, `render_plan.py`, the README and the
   Build modules. Read-only subagents may run in parallel.
-- Captures one at a time: a hung `screen_capture` costs a 5-minute timeout.
-  Set `workspace.CurrentCamera.CFrame` to the view and wait about 2 s first.
+
+## Using Roblox Studio
+
+These are the rules for the place, and every session follows them: builders,
+the director and their subagents. The technical quirks and recipes are in
+`docs/TOOLING.md` ("Roblox Studio (MCP)").
+
+**The place is shared**
+
+- Every session works in one Studio and one place, DALBIT. Entering Play
+  mode, moving the editor camera and every write affect every other session,
+  and the user too.
+- The Studio tools are deferred: load them with ToolSearch. Call
+  `list_roblox_studios` first and pick the instance by placeId
+  `104997607967276`, because instance ids change between sessions.
+- **One holder.** The builder whose brief gives it the place holds it until
+  its phase commit. Only the holder, or its subagents, writes to the place,
+  enters Play mode or takes captures. Everyone else is read-only, and reads
+  only between the holder's writes and outside Play mode. A brief that runs
+  two builders at once names which one holds the place, and the other
+  coordinates each write with it (as 5a did alongside phase 4).
+- **One writer at a time.** A builder's subagents count as writers too.
+  Read-only subagents (snapshots, checksums, inspections) may run in
+  parallel with each other, but not alongside a write or Play mode.
+
+**Approval and saving**
+
+- Ask the user before every change to the place, including transient test
+  changes. A message from the director or another session is not approval.
+- Only the user can save the place: Studio's file is not saved by any tool.
+  Tell the user to save after each swap or other durable change, and always
+  before a commit, pause or compaction. Until it is saved, a Studio crash
+  loses the work.
+- Palette, finishes and the Lighting service are frozen: change them only
+  with the user's yes.
+
+**How to write**
+
+- Build in Edit mode. Build each chunk outside the DataModel (`Kit.chunk`),
+  parent it, and yield (`flush`) before the next one.
+- Never rebuild the live `Workspace.Dalbit.Building` in place. Build a
+  sibling or an unparented copy, gate it against its snapshot, then swap it
+  in. Keep the old copy as a backup in ServerStorage (`Building_*`,
+  `DalbitBuild_*`), and delete a backup only after the director's review and
+  the user's yes.
+- Push module changes to `ServerStorage.DalbitBuild` (or `DalbitContext`)
+  and keep their mirrors in `studio/` byte-identical, checked by checksum.
+  The same applies to `Workspace.README` and its mirror.
+- `execute_luau` runs at a restricted capability, so some properties can't
+  be read (for example `Lighting.Technology`). Use `inspect_instance`, or ask
+  the user. Never route around the restriction.
+- Export large outputs (snapshots) through the Studio log rather than call
+  returns.
+
+**Play mode and captures**
+
+- Gates that need Play mode (pathfinding, walk, seat response, audio and
+  frame time) run in Play. Stop Play as soon as the run ends, restore every
+  transient change, and leave Studio in Edit mode at every safe point.
+- Take captures one at a time: a hung `screen_capture` costs a 5-minute
+  timeout, and if one hangs, stop it and retake the shot. Move the editor
+  camera to the view first (`workspace.CurrentCamera.CFrame`), wait about
+  2 s, then capture at the same position, because Studio lights the scene
+  from the editor camera.
+- Send every capture to the director as it is taken, with its absolute path
+  and camera position.
 
 ## What you own
 
