@@ -1220,8 +1220,23 @@ which is temporary. Git history starts from the documented end state.
   `docs/lighting-captures/build/final/`, named by view, at the phase 3, 4 and
   5a cameras (SESSION-LOG §17–§19) plus `main-lift-lobby` (68, 25.5, −121) →
   (68, 22, −148).
-- **Open at the end of this record:** the director's review; the user's
-  save and commit; the user's published-client F9 check and music review;
-  the context corrections (the NE-a greens fix and the Context literals into
-  `context_plan.py`), in progress offline in `studio/context/`, to be staged,
-  gated and committed separately with the user's yes.
+- **Review and commit.** The director's review passed; BA1 committed
+  b94251c at the user's yes.
+- **Context corrections** (the director's, at the user's yes). An
+  implementer subagent moved Context's remaining literals into
+  `context_plan.py` (DESIGNS: dancheong_frame's junction, sky_park's and
+  conservatory_ring's planting; a DETAIL table for the constructors' own
+  sizes; 116 values, each unchanged, checked offline by a trace harness and a
+  mutation test) and fixed NE-a's greens, 522 → 520: a green must sit on a
+  junction floor, so NE-a's green junction was never built. Staged in
+  `ServerStorage.DalbitContext_5b`; gate 1, the refactor with greens held at
+  522, reproduced the context exactly (8911 / 510345112); gate 2, the fix,
+  traced by model: NE-a_Junction +31 parts (lawn, trunks, canopies,
+  benches), NE-a_Detail −120 / +108 (its lit panels and people redrawn from
+  NE-a's random stream), nothing else. Rebuilt in place (skyline, own tower,
+  taxis from a fresh clone): 8930 / 717132973, equal to an unparented build;
+  the building unchanged (7931 / 259199450). The old context and kit,
+  backed up in ServerStorage during the rebuild, and the phase 4 backups
+  were deleted at the user's yes.
+- **Open at the end of this record:** the user's published-client F9 check
+  and music review.

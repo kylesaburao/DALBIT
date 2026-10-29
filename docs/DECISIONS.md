@@ -814,3 +814,8 @@ recommendation; **against rec** marks the user choosing otherwise.
 - **The capture tool lights from the editor camera** (TOOLING): every lit
   capture in 5b was taken with the editor camera moved to the view first;
   earlier phases' lit captures are suspect.
+- **The director's context corrections** (after the 5b review, the user's
+  yes): NE-a's `greens` 522 → 520, so its green junction is built (a green
+  must sit on a junction floor; no check guarded it); Context's remaining
+  geometry literals moved into `context_plan.py` (DESIGNS and a DETAIL
+  table), each value unchanged, traced in place.

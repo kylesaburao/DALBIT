@@ -55,7 +55,7 @@ TOWERS = [
     dict(name="NW", c=(-260, 640), s=(220, 220), top=1400, tier="near", design="hanji_lantern"),
     # north-east twins, lit on their west faces by the sun: north portal end and east wing
     dict(name="NE-a", c=(490, 600), s=(200, 200), top=1900, tier="near", design="dancheong_frame",
-         junctions=[-60, 520], greens=[522], bridge=("NE-b", [-60, 520])),
+         junctions=[-60, 520], greens=[520], bridge=("NE-b", [-60, 520])),
     dict(name="NE-b", c=(790, 600), s=(200, 200), top=1500, tier="near", design="dancheong_frame",
          junctions=[-60, 520], greens=[]),
     # east, the east wing's view
@@ -106,6 +106,9 @@ DESIGNS = dict(
         gongpo=dict(n=3, step=2.5, h=4),      # bracket blocks per corner, each this much wider each side, and tall
         frame_top=0.25,               # the columns rise this share of the slot side above the roof
         ring=dict(h=8, lip=4, lip_h=1.5),     # studs: ring beam height, eave lip overhang and thickness
+        # junction floors (studs): deck overhang past the box; columns in from the box face, their
+        # radius; the inner room in from the box face
+        junction=dict(out=2, col_in=14, col_r=8, room_in=26),
     ),
     # E: a southern trading house. Pagoda tiers that diminish and turn; upturned eaves.
     jade_pagoda=dict(
@@ -210,9 +213,9 @@ DESIGNS = dict(
         # far slant range is past FADE_GONE); drop per terrace, half width (share of the slot
         # half), solid depth under each (studs; more than the drop, so the soffit steps without
         # gaps), retaining edge section and height, water channel and hedge widths, trees per
-        # terrace, canopy sizes
+        # terrace, canopy sizes, canopy centre height and canopy height (shares of its size)
         terraces=dict(n=6, z=500, drop=5, w=0.62, depth=24, edge=1.5, edge_h=2.5, water=4, hedge=2.5,
-                      trees=[2, 1, 2, 1, 2, 1], tree=[14, 20]),
+                      trees=[2, 1, 2, 1, 2, 1], tree=[14, 20], canopy_z=0.6, canopy_h=0.7),
     ),
     # S-far: a Chongqing-style group. Three towers with their own crowns and a conservatory ring.
     conservatory_ring=dict(
@@ -228,9 +231,10 @@ DESIGNS = dict(
         # z: the halls' floor (studs), low in the towers so the portal views read the ring inside
         # the haze (at the towers' height the far slant range is past FADE_GONE); half side as a
         # share; studs: hall width, height, deck, roof, eave, floor planting, lit ceiling, bronze
-        # ribs (spacing, section; both faces), roof lawn, roof shrubs (spacing, size)
+        # ribs (spacing, section; both faces), roof lawn, roof shrubs (spacing, size); the planting
+        # strip's width and a shrub's height as shares of the hall width and the shrub size
         ring=dict(z=360, half=0.62, w=48, h=64, deck=4, roof=4, eave=3, plant=3, glow=0.6, rib=20, rib_w=1.5,
-                  lawn=0.6, shrub=30, shrub_w=8),
+                  lawn=0.6, shrub=30, shrub_w=8, plant_w=0.5, shrub_h=0.7),
     ),
 )
 # Signature-tower finishes, approved by the user (2026-10-28) as starting values to be judged in
@@ -297,7 +301,52 @@ BRIDGE = dict(h=32, deck=6, roof=4, bay=12)   # sky bridge: clear height, deck, 
 TAXI = dict(length=24, dia=7, pod=3, canopy=10,
             bank_max=12, bank_gain=0.6,      # roll limit (deg) and roll per unit turn rate (rad per rad/s)
             bob=1.2, bob_rate=0.4)           # slow vertical bob: studs, radians per second
-SEED = 20261028                          # per-tower seeds derive from it (lit floors, people, trees)
+# Detailing of the shared constructors (Context.luau), in studs unless marked as shares.
+DETAIL = dict(
+    # floor lines: slab-edge half height, spandrel proud of the glass line, lit panel thickness;
+    # lit panels: shortest on a partly covered face (room for its people), gap past the covered
+    # part, latest start and length range (shares of the half face); people: margin from the
+    # panel ends, width and height ranges, outer face off the glass
+    floor=dict(edge=0.4, spandrel_out=0.3, lit_t=0.2, lit_min=8, lit_gap=1, lit_start=0.3,
+               lit_len=[0.4, 1.4], person_margin=2, person_w=[1.2, 3], person_h=[4.5, 6.5], person_d=0.8),
+    brass=dict(proud=0.1, half=0.2),       # brass lines on decks, eaves and bridges: proud, half height
+    lawn=dict(inset=1.5, h=0.6),           # junction and garden lawns: in from the deck edge, height
+    tree=dict(trunk=2, top=0.65, yaw=45),  # trunk section, upper canopy (share of the lower), canopy turn (degrees)
+    # junction floors: column brass rings (height, proud); balustrade glass (in from the corners,
+    # inside the deck edge from and to, height); rail (inside the deck edge, top); the room's lit
+    # ceiling (inset, thickness) and dark core (share); tables (at -1, 0, 1 times this share of the
+    # half face; half width, inside the room face, height); trees (canopy sizes, trunk centre and
+    # height, canopy centre and height, upper canopy centre and height); benches (half length,
+    # half depth, top; they stand on the lawn)
+    junction=dict(ring_h=0.6, ring_out=0.3, glass_end=1, glass_d=[1, 1.2], glass_h=3.5, rail_d=[0.9, 1.3],
+                  rail_top=3.9, ceiling_in=0.5, ceiling_h=0.6, core=0.45, table_at=0.5, table_half=3,
+                  table_d=[3, 6], table_h=2.6, tree=[16, 24], trunk_z=8, trunk_h=15, canopy_z=15, canopy_h=7,
+                  top_z=20.5, top_h=5, bench_half=4, bench_d=1, bench_top=2),
+    mast=dict(r=3, rings=[0.35, 0.7], ring_h=1, ring_r=3.6, glow=3),   # ring heights are shares of the mast above the crown
+    # crown: glass core (share of the half sides) up to the middle level (share of the height);
+    # post half width and depth, ring beam height and depth, brace inset and section
+    crown=dict(core=0.6, mid=0.55, post=3, post_d=6, beam=3, beam_d=4, brace_in=2, brace=1.5),
+    # sky bridge: width (share of the narrower tower's depth); lit ceiling (in from the sides,
+    # thickness); glass sides (in from the edge, half thickness); trusses (off the edge, chord half
+    # width and height, post half section, diagonal section)
+    bridge=dict(w=0.2, ceiling_in=2, ceiling_h=0.6, glass_in=1, glass=0.3, truss_out=1, chord=1, chord_h=2,
+                post=0.6, diagonal=0.8),
+    # open garden floors: columns this far in past their radius; tree trunk height, canopy height,
+    # upper canopy rise over the lower and its height (shares of the canopy size)
+    garden=dict(col_gap=1, trunk=0.6, canopy_h=0.35, top_rise=0.3, top_h=0.25),
+    # air-taxi craft (shares of TAXI length, diameter or pod radius where marked): brass band
+    # (thickness, wider than the body, at this share of the half body); pylon (length, height);
+    # pods and pylons below the axis; pod length (share of length); pod glow (thickness, diameter
+    # share of the pod radius, aft at this share of length, then further aft); nose and tail lights
+    # (size, in from the ends, above the axis); canopy (height, width share of the diameter, ahead
+    # at this share of length, sunk into the body); canopy frame (thickness, height, width share of
+    # the diameter); tail fin (size, above the body); skid (length share, height, width)
+    taxi=dict(band=0.4, band_d=0.1, band_at=0.3, pylon=[3, 0.6], drop=0.5, pod_l=0.4, glow=0.3,
+              glow_dia=1.6, glow_at=0.2, glow_back=0.2, light=[0.6, 1, 1], light_in=0.1, light_z=0.6,
+              canopy_h=2.2, canopy_w=0.7, canopy_at=0.12, canopy_sink=0.5, frame=[0.4, 2.4, 0.72],
+              fin=[4, 3, 0.5], fin_z=0.8, skid=[0.5, 0.4, 1]),
+)
+SEED = 20261028                         # per-tower seeds derive from it (lit floors, people, trees)
 
 # Part estimate: towers from their design's target (DESIGNS).
 PARTS_PER_TAXI = 20
@@ -341,7 +390,8 @@ def extents(t):
         out = [box(cx, cy, r, r)]
         if "bridge" in t:
             o = BY[t["bridge"][0]]
-            w = min(t["s"][1], o["s"][1]) * 0.2 / 2 + 2      # Context.bridge: deck width, truss outside it
+            B = DETAIL["bridge"]                             # Context.bridge: deck width, truss outside it
+            w = min(t["s"][1], o["s"][1]) * B["w"] / 2 + (B["truss_out"] + B["chord"])
             out.append((min(cx, o["c"][0]), cy - w, max(cx, o["c"][0]), cy + w))
         return out
     if design == "jade_pagoda":
@@ -584,7 +634,7 @@ def export_luau(out):
     designs = {k: {q: v for q, v in d.items() if q != "target"} for k, d in DESIGNS.items()}
     data = dict(GROUND_Z=GROUND_Z, FADE_GONE=FADE_GONE, TIERS=TIERS, OWN=OWN, DESIGNS=designs,
                 SIGNATURE_FINISHES=SIGNATURE_FINISHES, JUNCTION_H=JUNCTION_H, JUNCTION_DECK=JUNCTION_DECK, BRIDGE=BRIDGE, TAXI=TAXI,
-                TOWERS=towers, ROUTES=routes)
+                DETAIL=DETAIL, TOWERS=towers, ROUTES=routes)
     lines = ["-- Generated by studio/context/context_plan.py (the source of truth for context",
              "-- values; it prints the checks and draws the sketch). Do not edit; change the script",
              "-- and re-export. Units: studs. Plan frame: x east, y north, z above the datum.",
