@@ -83,6 +83,10 @@ module, Context included); build in chunks, snapshot-gated; keep it fun.
 
 ## Context
 
+Follow `docs/COMPACTION.md`. Keep a `## Live state` block at the top of your
+phase notes, updated after every step that changes state and pushed at each
+milestone, so an unplanned auto-compaction loses nothing. On PREPARE TO
+COMPACT, reach a safe point, update the live state, push, and reply READY.
 Compact at the end of each committed phase. Before compacting, write your
 state into your phase's notes and tell the director; the director sends you
 the compaction prompt and, afterwards, your next brief pointer.
