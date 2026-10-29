@@ -83,8 +83,12 @@ the director and their subagents. The technical quirks and recipes are in
 - `execute_luau` runs at a restricted capability, so some properties can't
   be read (for example `Lighting.Technology`). Use `inspect_instance`, or ask
   the user. Never route around the restriction.
-- Export large outputs (snapshots) through the Studio log rather than call
-  returns.
+- Snapshot gates return numbers, not inventories. Compute the count and
+  checksum per model in Studio and compare them with the repo's checksum
+  tables. On a mismatch, diff in Studio against the backup copy and return
+  only the changed lines. Never export a whole snapshot's text (the user,
+  2026-10-28: it is wasteful). Until phase 5s adds the functions, compare
+  the total count and checksum line.
 
 **Play mode and captures**
 

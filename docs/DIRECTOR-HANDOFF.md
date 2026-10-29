@@ -16,8 +16,8 @@ for detail, and prefer this one where they differ.
   - Director: `k-bbq-roblox-b3`.
   - BA2 (uds:/tmp/cc-socks/50819.sock): building **5c1 ECLIPSE**. It was told
     to hold its questions and report until DIRECTOR RESUMED.
-  - BA1 (uds:/tmp/cc-socks/50174.sock): idle, compacted; next is **5c2**,
-    then 5d.
+  - BA1 (uds:/tmp/cc-socks/50174.sock): idle, compacted; next is **5s**
+    (released after 5c1's review), then **5c2**, then 5d.
   - No dashboard agent has been spawned yet (`dash-updater` in
     docs/dashboard/README.md).
 - **Phases:**
@@ -27,6 +27,11 @@ for detail, and prefer this one where they differ.
     parts, about 30 lights with 8 shadowed). Its scope is brief 08 §2
     items 6, 8 (ECLIPSE), 9, 10 (5c1 list) and 11, plus ClubDoor = Black
     and ClubLeather; the strips stay at 8.3/s.
+  - 5s (new, the user, 2026-10-28): structural lock plus lean snapshots, by
+    BA1 right after 5c1's review, before 5c2. Brief 09. All three lock answers
+    as rec (after 5c1; shell + context; built in at build time). Snapshots:
+    checksums per model, diff in Studio (rec); BA2 told to stop full-text
+    exports now and record count/checksum at its 5c1 commit.
   - 5c2 and 5c3: briefs in 08 and 08b.
   - 5d atmosphere, then 6a NPCs, 6b food loop, 6c roles; see ROADMAP.
 - **On BA2's 5c1 report** (it pushes first; the review follows):
