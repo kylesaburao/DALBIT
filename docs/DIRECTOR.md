@@ -102,7 +102,10 @@ context, or one resumed after compaction. To take it on, read this file and
 - **Keeping the user informed.** Forward every capture to the user
   (SendUserFile) as it arrives. Keep the phase dashboard (https://claude.ai/artifact/2rmbGusEwmse7bp4o3wsis, a Dashboard artifact:
   each phase's status, open questions, part and light counts, the latest
-  captures) current after each report or decision. Send a push notification
+  captures) current at each phase start, report, review verdict and new
+  question for the user. Each update is mechanical, so a Sonnet subagent
+  does it from the recipe in `docs/dashboard/README.md`; the director gives
+  it the changed rows. Send a push notification
   when a phase finishes or a question waits for the user.
 - **Stopping.** See the handoff rules below.
 

@@ -1,0 +1,29 @@
+# Phase dashboard: update recipe
+
+The dashboard is https://claude.ai/artifact/2rmbGusEwmse7bp4o3wsis ("Dalbit
+build board"), a Dashboard artifact. Its page (`index.html`) reads three
+attached JSON files: `phases.json`, `budget.json` and `questions.json`.
+A Sonnet subagent runs this recipe with the changed rows the director gives
+it.
+
+1. Edit the JSON file(s) here in `docs/dashboard/` with the changed rows.
+   Each file is an array of row objects; keep its keys (`phases`: order,
+   phase, name, builder, status (Done / Building / Planned), review, commit,
+   note; `budget`: metric, value, note; `questions`: id, topic, owner,
+   detail).
+2. For each changed file, upload it with the Artifact tool:
+   `action: "publish"`, `url` the dashboard's, `file_path` the file,
+   `asset: true` (one JSON file per call). Note the returned `/_blob/<id>`.
+3. Read the dataset (ArtifactData `get`, collection `datasets`, doc_id
+   `phases` / `budget` / `questions`) for its version, then `update` it with
+   `if_version`: `source.url` = the new `/_blob/<id>`, and
+   `updated: {at: <ISO time now>, by: "Director"}`. Keep `source.kind`,
+   `name` and `format`.
+4. Delete the replaced asset (Artifact `action: "delete"`, `url`, `path` =
+   the old blob id).
+5. Commit and push the changed JSON files.
+
+Don't change `index.html` in a routine update. A page change is judgment
+work for the director: edit `index.html` here, then write it to the store
+(`files/index.html`, `{text}`) and read `data/users/me` doc `check` as the
+Dashboard type's instructions say.
