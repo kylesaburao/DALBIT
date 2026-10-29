@@ -1,0 +1,139 @@
+{
+  "name": "DALBIT",
+  "servePlaceIds": [
+    104997607967276
+  ],
+  "emitLegacyScripts": false,
+  "tree": {
+    "$className": "DataModel",
+    "$ignoreUnknownInstances": true,
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "$ignoreUnknownInstances": true,
+      "DalbitBuild": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Plan": {
+          "$path": "studio/build/Plan.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Kit": {
+          "$path": "studio/build/Kit.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Snapshot": {
+          "$path": "studio/build/Snapshot.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Build": {
+          "$path": "studio/build/Build.luau",
+          "$ignoreUnknownInstances": true,
+          "Club": {
+            "$path": "studio/build/Build/Club.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "ClubMuffle": {
+            "$path": "studio/build/Build/ClubMuffle.client.luau",
+            "$properties": {
+              "RunContext": "Client",
+              "Disabled": true
+            },
+            "$ignoreUnknownInstances": true
+          },
+          "ClubRig": {
+            "$path": "studio/build/Build/ClubRig.client.luau",
+            "$properties": {
+              "RunContext": "Client",
+              "Disabled": true
+            },
+            "$ignoreUnknownInstances": true
+          },
+          "Core": {
+            "$path": "studio/build/Build/Core.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "DoorSwing": {
+            "$path": "studio/build/Build/DoorSwing.server.luau",
+            "$properties": {
+              "RunContext": "Legacy",
+              "Disabled": false
+            },
+            "$ignoreUnknownInstances": true
+          },
+          "Facade": {
+            "$path": "studio/build/Build/Facade.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Fitout": {
+            "$path": "studio/build/Build/Fitout.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Furniture": {
+            "$path": "studio/build/Build/Furniture.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Props": {
+            "$path": "studio/build/Build/Props.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Raft": {
+            "$path": "studio/build/Build/Raft.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "SeatResponse": {
+            "$path": "studio/build/Build/SeatResponse.server.luau",
+            "$properties": {
+              "RunContext": "Legacy",
+              "Disabled": false
+            },
+            "$ignoreUnknownInstances": true
+          },
+          "Stair": {
+            "$path": "studio/build/Build/Stair.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "StripMotion": {
+            "$path": "studio/build/Build/StripMotion.client.luau",
+            "$properties": {
+              "RunContext": "Client",
+              "Disabled": true
+            },
+            "$ignoreUnknownInstances": true
+          },
+          "Structure": {
+            "$path": "studio/build/Build/Structure.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Surfaces": {
+            "$path": "studio/build/Build/Surfaces.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Walls": {
+            "$path": "studio/build/Build/Walls.luau",
+            "$ignoreUnknownInstances": true
+          }
+        }
+      },
+      "DalbitContext": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Context": {
+          "$path": "studio/context/Context.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "ContextPlan": {
+          "$path": "studio/context/ContextPlan.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "TaxiMotion": {
+          "$path": "studio/context/TaxiMotion.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": true
+          },
+          "$ignoreUnknownInstances": true
+        }
+      }
+    }
+  }
+}

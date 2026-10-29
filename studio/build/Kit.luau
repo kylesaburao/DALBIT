@@ -79,6 +79,8 @@ Kit.Palette = {
 	Crystal = { M.Glass, rgb(240, 232, 214), Transparency = 0.35 }, -- UMBRA chandelier drops
 	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
 	EclipseGlass = { M.Glass, rgb(12, 12, 14), Reflectance = 0.25, Transparency = 0.5 }, -- tinted lower facade
+	UvViolet = { M.Neon, rgb(118, 64, 232) },           -- ECLIPSE only: the violet/UV accent (laser lenses, the door leak)
+	ClubLeather = { M.Leather, rgb(26, 24, 24) },       -- ECLIPSE seating only: black leather
 }
 -- Which palette entry each piece uses, where the choice is a finish decision.
 Kit.Finish = {
@@ -107,7 +109,7 @@ Kit.Finish = {
 	EclipseCeiling = Kit.Palette.Black,
 	EclipseFloor = Kit.Palette.Black,
 	RoomWall = Kit.Palette.Walnut,            -- private rooms
-	ClubDoor = Kit.Palette.Charcoal,          -- ECLIPSE flush door (HWA side)
+	ClubDoor = Kit.Palette.Black,             -- the club's door: black inside its LED frame (5c1)
 	ClubInnerDoor = Kit.Palette.Black,
 	PitFloor = Kit.Palette.PolishedBlack,     -- dance pit floor and step
 	ClubFurniture = Kit.Palette.Black,        -- ECLIPSE: DJ, service bar, VIP booths, coat check, podium
@@ -125,12 +127,40 @@ Kit.Finish = {
 	-- a transparent part behind Glass and the bar is glass on three sides
 	BarSoju = { Kit.Palette.SojuGlass[1], Kit.Palette.SojuGlass[2] },
 	BarBrown = { Kit.Palette.BrownGlass[1], Kit.Palette.BrownGlass[2] },
+	-- ECLIPSE light rig, sound and DJ gear (phase 5c1)
+	ClubRigging = Kit.Palette.Hood,           -- black rigging: ceiling and wall plates for the speakers and line arrays
+	ClubFixture = Kit.Palette.Hood,           -- moving heads, strobes, speaker cabinets, lasers, haze machines, DJ gear
+	ClubMetal = Kit.Palette.Grate,            -- speaker grilles, vents, cooling fins, rigging plates, chains
+	ClubCable = Kit.Palette.Stainless,        -- steel: drop and safety cables, jog wheels, knobs, the laptop
+	ClubCone = Kit.Palette.Black,             -- woofer cones and surrounds
+	ClubLens = Kit.Palette.LedWhite,          -- head and strobe lenses, LED wall panels, fixture displays
+	ClubLine = Kit.Palette.LedWhite,          -- thin LED lines: pit nosings, the door frame, the north mullions
+	ClubUv = Kit.Palette.UvViolet,            -- laser lenses and the light under the flush door
+	ClubPlaque = Kit.Palette.Black,           -- the backlit ECLIPSE plaque by the flush door
+	ClubHalo = Kit.Palette.Fin,               -- the halo's dark bronze bands, joint collars and ring clamps
+	-- ECLIPSE furniture and dressing (phase 5c1): frames stay ClubFurniture (black)
+	ClubSeat = Kit.Palette.ClubLeather,       -- upholstery: stools, banquettes, sofas, booths, the bar's bumper rail
+	ClubPiping = Kit.Palette.Hood,            -- welts, piping and tufting buttons: matte black against the leather's sheen
+	ClubTrim = Kit.Palette.Brass,             -- brass trim: sabots, footrings, inlay lines, foot rails, kick plate, pulls
+	ClubTop = Kit.Palette.PolishedBlack,      -- table, ledge and bar tops: polished black stone, as the pit
+	ClubSteel = Kit.Palette.Stainless,        -- the under-bar kit and the beer tower
+	ClubIce = Kit.Palette.Crystal,            -- ice in the wells and buckets
+	ClubAcoustic = Kit.Palette.Hood,          -- black fabric-wrapped acoustic panels: matte against the Black walls
+	ClubMirror = Kit.Palette.Water,           -- the north glass's mirror panels: opaque dark reflective glass, a smoked mirror
+	ClubLoungeFloor = Kit.Palette.PolishedBlack, -- the sunken sofa lounge's floor, as the pit's
+	-- throw cushions on the lounge sofas (A14, one fabric per zone): the palette's cream fabric, opaque, so the
+	-- club's white reads against the black leather
+	ClubThrow = { Kit.Palette.Fabric[1], Kit.Palette.Fabric[2] },
 }
 -- Book spines on the bookcase shelves, in turn.
 Kit.Finish.Books = {
 	Kit.Palette.Walnut, Kit.Palette.Bark, Kit.Finish.Upholstery, Kit.Palette.Oxblood, Kit.Palette.Charcoal,
 	Kit.Palette.BlackStone,
 }
+-- ECLIPSE's bottles in mixed glass, in turn (the service back-bar, the speed rails), and the coats at the coat
+-- check, in turn.
+Kit.Finish.ClubBottles = { Kit.Palette.SojuGlass, Kit.Palette.BrownGlass, Kit.Palette.Crystal }
+Kit.Finish.Coats = { Kit.Palette.Charcoal, Kit.Palette.Bark, Kit.Palette.Oxblood, Kit.Palette.BlackStone, Kit.Palette.Hood }
 
 -- One warm colour temperature for every light; the seated hood warms toward the second.
 -- Fire is the one exception: grill ember lights.
@@ -139,6 +169,9 @@ Kit.LightColorSeated = rgb(255, 176, 112)
 Kit.LightColorEmber = rgb(255, 156, 84)
 -- ECLIPSE's white LED strips light in their own colour, the one zone exception (F14).
 Kit.LightColorLed = Kit.Palette.LedWhite[2]
+-- ECLIPSE's one accent (phase 5c1): violet/UV for the moving heads' colour cycle, the lasers and the
+-- door leak; the strips stay white.
+Kit.LightColorUv = rgb(140, 80, 255)
 
 -- Light fixtures, one entry per type: the light's class and its properties (brightness,
 -- range in studs, angle in degrees). Kit.light builds one, named by its type, in
@@ -173,6 +206,27 @@ Kit.Light = {
 	RailStrip = { class = "SurfaceLight", Face = Enum.NormalId.Top, Color = Kit.LightColorLed, Brightness = 0.5, Range = 6, Shadows = false },
 	Led = { class = "SurfaceLight", Color = Kit.LightColorLed, Brightness = 0.5, Range = 4, Shadows = false },
 	BackBarLed = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Color = Kit.LightColorLed, Brightness = 1, Range = 6, Shadows = false },
+	-- ECLIPSE light rig (phase 5c1). A moving head's lens is a cylinder whose axis (local X) points out of
+	-- the lens, so its Right face shines along the beam. Brightness as a grill hood's pool, the brightest
+	-- pools in the club; Range 60, the engine's cap, so a head on the halo (HALO_Z) reaches the pit floor at
+	-- any tilt and the VIP ledge's middle from the halo's south half (the strips' 16 stops above the pit
+	-- floor); a narrow Angle gives tight pools. Shadows on (the user), so the pools cut round people.
+	ClubHead = { class = "SpotLight", Face = Enum.NormalId.Right, Color = Kit.LightColorLed, Brightness = 3, Range = 60,
+		Angle = 20 },
+	-- strobes fire straight down: Range 20 reaches the pit floor (-2) from under the halo with margin;
+	-- bright, as it is lit only for a flash; no shadows (the user)
+	ClubStrobe = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Color = Kit.LightColorLed, Brightness = 4,
+		Range = 20, Shadows = false },
+	-- the LED wall behind the DJ washes the DJ and the pit's east end (the wall to the pit's east rim is
+	-- about 22); as bright as a strip; the face is the one toward the room; no shadows (the user)
+	ClubLedWall = { class = "SurfaceLight", Color = Kit.LightColorLed, Brightness = 1, Range = 24, Shadows = false },
+	-- violet light under the flush door: a small pool on the HWA floor in front of it (the face is the one
+	-- toward HWA), dim like an accent; no shadows
+	ClubDoorLeak = { class = "SurfaceLight", Color = Kit.LightColorUv, Brightness = 1, Range = 6, Angle = 120,
+		Shadows = false },
+	-- the vestibule's photo wall: its halo lights a guest at the floor mark (PHOTO_MARK_SET out) and the wall's
+	-- face, as bright as a strip; the face is the one toward the room; no shadows (a backlit sign)
+	ClubPhoto = { class = "SurfaceLight", Color = Kit.LightColorLed, Brightness = 1, Range = 8, Shadows = false },
 }
 
 -- Sound (README section 14), from the Roblox audio library: licensed partner audio, no uploads.
@@ -555,6 +609,380 @@ Kit.Detail = {
 	UMBRA_TREE_BRANCH = 12, -- degrees
 	UMBRA_TREE_BRANCH_LEN = 0.35, -- branch length as a fraction of its stem segment
 	UMBRA_FOLIAGE = 1.2,    -- foliage cube side on every tip
+	-- ECLIPSE light rig (phase 5c1, Build.Club): fixings
+	RIG_CABLE_R = 0.03,     -- fine steel cable radius: the halo's and the line arrays' cables, the heads' safety cables
+	CLAMP_W = 0.3,          -- ring clamp width along the halo's band
+	CLAMP_T = 0.08,         -- clamp band thickness round a chord, and of a hang bracket's flat bar
+	CEILING_PLATE = 0.6,    -- ceiling anchor plate side (drop cables, speaker rods, chains)
+	CEILING_PLATE_T = 0.1,  -- ceiling anchor plate thickness
+	HANG_BOLT_R = 0.06,     -- the bracket's bolt down to the fixture: radius
+	HANG_BOLT_L = 0.15,     -- bolt length between the bar and the fixture's top
+	-- moving heads (Plan.HALO_*_HEADS): base, pan bearing, yoke, tilting head; hung from the halo (HALO_Z), so
+	-- the whole head (clamp to lens, at any tilt) stays above CLUB_RIG_MIN_Z
+	HEAD_BASE_L = 1.4,      -- base length along the run
+	HEAD_BASE_W = 1,        -- base width across the run
+	HEAD_BASE_H = 0.4,      -- base height
+	HEAD_BEARING_R = 0.4,   -- pan bearing disc under the base: radius
+	HEAD_BEARING_H = 0.1,   -- bearing height
+	HEAD_YOKE_T = 0.15,     -- yoke plate thickness (crossbar and arms)
+	HEAD_ARM_W = 0.5,       -- yoke arm width; the tilt axis sits half of it above the arm's foot
+	HEAD_ARM_H = 1,         -- arm length below the crossbar: the axis clears the crossbar by more than the head's swing
+	HEAD_BODY_L = 0.9,      -- head body along the tilt axis (between the arms)
+	HEAD_BODY_D = 0.8,      -- head body across the tilt axis
+	HEAD_BODY_H = 0.9,      -- head body along the beam
+	HEAD_GAP = 0.08,        -- between the head body and each yoke arm
+	HEAD_SNOUT_R = 0.38,    -- lens snout radius
+	HEAD_SNOUT_H = 0.2,     -- snout length below the body
+	HEAD_BEZEL = 0.05,      -- bezel lip beyond the snout's radius
+	HEAD_LENS_R = 0.3,      -- lens radius: inside the snout, so a black ring shows round it
+	HEAD_LENS_T = 0.05,     -- lens and bezel thickness
+	HEAD_FINS = 4,          -- cooling fins across the head's back
+	HEAD_FIN_T = 0.05,      -- fin thickness
+	HEAD_FIN_H = 0.1,       -- fin height off the back
+	HEAD_HUB_R = 0.22,      -- tilt hub disc on each arm's outer face: radius; the axle through the head is half of it
+	HEAD_HUB_T = 0.06,      -- hub thickness
+	HEAD_DISPLAY_W = 0.35,  -- base's display panel width
+	HEAD_DISPLAY_H = 0.15,  -- display height
+	-- head motion (Build.ClubRig, on each client)
+	HEAD_PAN_SPEED = 120,   -- degrees per second, pan, at the set's loudest; pan turns either way without a stop
+	HEAD_TILT_SPEED = 90,   -- degrees per second, tilt, at the set's loudest
+	HEAD_SNAP_SPEED = 600,  -- degrees per second on a drop: the heads snap straight down in a fraction of a second
+	HEAD_SPEED_MIN = 0.3,   -- fraction of the scan speeds at the set's quietest (its level far under its running peak)
+	HEAD_TILT_MAX = 85,     -- degrees from straight down: a head on the halo's south half reaches the VIP ledge's middle
+	HEAD_SCAN_PERIOD = 7,   -- seconds: one sweep of a head's scan across the pit (its other axis sweeps 1.5 times slower)
+	HEAD_SCAN_RATIO = 1.5,  -- the scan's slow axis period over its fast one: an open figure, not a line
+	HEAD_SPREAD_MIN = 0.4,  -- fraction of the pit's half-size the scan (and the laser fan) spans at the set's quietest
+	HEAD_VIP_PERIOD = 16,   -- seconds: the VIP heads sweep the VIP ledge for half of this, the pit for the rest
+	HEAD_VIP_EVERY = 2,     -- of the heads in reach of the VIP ledge, the first and every second after take turns over it
+	HEAD_MIN = 0.5,         -- head and laser brightness fraction at the set's quietest (smoothed, never a flash)
+	HEAD_FLASH = 2,         -- head brightness scale while it flashes on a drop
+	HEAD_UV_CYCLE = 12,     -- seconds: one slow cycle of a violet head from white to LightColorUv and back
+	HEAD_UV_EVERY = 2,      -- every second head (the even ones) runs the violet cycle
+	-- flashes: the user's cap for the NEW strobes and the moving heads' drop flashes only (not the
+	-- strips, whose STRIP_STROBE runs about 8.3 flashes per second by the user's choice)
+	FLASH_MAX_RATE = 3,     -- flashes per second at most, strobes and head flashes together
+	FLASH_ON = 0.05,        -- seconds a flash stays lit
+	LEVEL_SMOOTH = 0.15,    -- seconds: time constant of the smoothed music level that the lights' brightness follows
+	MOTION_SMOOTH = 1.5,    -- seconds: time constant of the slower level that sets the heads' and lasers' speed and
+	                        -- spread, so the motion follows the set's energy, not each beat
+	LED_SMOOTH = 0.4,       -- seconds: time constant of the level the LED wall's patterns follow
+	HEAD_EASE = 0.25,       -- seconds: a head eases toward its scan target over about this long, under its speed cap
+	CLOCK_RESYNC = 10,      -- seconds: the motion clock runs on frame time and drifts toward the server's clock this slowly
+	DROP_FAST = 0.6,        -- seconds: the drop detector's fast level average, longer than a beat, so a kick drum
+	                        -- alone never reads as a drop (at 0.1 every loud beat snapped the heads)
+	DROP_SLOW = 4,          -- seconds: its slow level average, the set's running energy
+	DROP_RATIO = 1.2,       -- a drop: the fast average jumps over the slow one by this factor. The club's track peaked
+	                        -- at 1.344, 1.222 and 1.166 in 92 s of Play: this fires on the two strong build-ups,
+	                        -- about once or twice a minute, and not on the weak one or the beat
+	DROP_TIME = 2,          -- seconds a drop's flashing lasts
+	DROP_COOLDOWN = 6,      -- seconds after a drop before the next can start
+	-- strobes (Plan.HALO_*_STROBES): a long housing on a ring clamp like a head's, the lens bar underneath
+	STROBE_L = 2,           -- housing length along the run
+	STROBE_W = 0.5,         -- housing width
+	STROBE_H = 0.4,         -- housing height
+	STROBE_CAP = 0.1,       -- end cap thickness, and the lens bar's inset from the housing's ends and sides
+	-- flown line arrays (Plan.CLUB_ARRAYS), each on a pair of cables, aimed at the pit centre
+	ARRAY_CABS = 4,         -- cabinets in an array
+	ARRAY_CAB_W = 2.2,      -- cabinet width across its front
+	ARRAY_CAB_D = 1.2,      -- cabinet depth, front to back
+	ARRAY_BUMPER_T = 0.15,  -- bumper frame thickness
+	ARRAY_TILT = 4,         -- degrees: the top cabinet's down-tilt
+	ARRAY_SPLAY = 5,        -- degrees: each next cabinet turns down this much more (the J curve)
+	ARRAY_PLATE_T = 0.05,   -- rigging side plate thickness
+	-- kinetic wave lines (item 12; Club.waveLine, moved by Build.StripMotion on each client): every ceiling LED
+	-- line is a chain of short LedWhite bars, each tilted to the local slope, meeting end to end, and a sine wave
+	-- rolls along it; the user chose a subtle wave, a slow roll and a gentle music swell
+	WAVE_BAR = 2,           -- bar length target: a line takes the whole number of bars nearest its length over this
+	WAVE_LENGTH = 16,       -- crest to crest along a line: four strip pitches, so a crest reads as a long, slow swell
+	WAVE_PHASE_STEP = 45,   -- degrees each line's wave runs ahead of its western neighbour's (an eighth of a turn per
+	                        -- strip pitch): the crests run diagonally and a ripple sweeps over the room
+	WAVE_AMP_IDLE = 0.15,   -- amplitude with no music or at the set's quietest: the wave never stops
+	WAVE_AMP_MAX = 0.5,     -- amplitude at the set's loudest: the wave stays a subtle undulation
+	WAVE_LEVEL_LO = 0.07,   -- the club set's RmsLevel range measured in Play, its quiet passages ...
+	WAVE_LEVEL_HI = 0.38,   -- ... to its peaks: the smoothed level maps the amplitude from idle to max over it
+	WAVE_SWELL_TAU = 1.5,   -- seconds: the swell's smoothing (the level smoothed twice, each over half of this), so the
+	                        -- swell follows the set, not the beat
+	WAVE_ROLL = 3,          -- studs per second the wave rolls along its line: a slow roll
+	WAVE_HALO_CLEAR = 0.3,  -- the halo's top (bands and clamps) stays this far under the wave trough's underside
+	-- the halo (item 13; Club.halo): two nested bronze rings over the pit (Plan.HALO_OUTER, HALO_INNER) on fine
+	-- cables, carrying the moving heads and strobes on ring clamps, a LedWhite glow along each inner edge
+	HALO_W = 1.2,           -- band width across the ring: a slim band at the 30-stud oval's scale
+	HALO_D = 0.8,           -- band depth
+	HALO_LIFT = 0.1,        -- the halo's underside sits this much over the heads' lowest swing point at CLUB_RIG_MIN_Z:
+	                        -- a named margin, so the heads' lowest corner gates at or above it without a float slip
+	HALO_SEG = 3,           -- the band's segments, marked by joint collars, about this long round each ring
+	HALO_SAG = 0.01,        -- the most a straight band piece strays from the true curve (its sagitta): under a pixel
+	                        -- at 10 studs (a 70-degree view over 1080 lines is about 0.013 studs a pixel there),
+	                        -- so no facet reads up close; each segment is cut into as many pieces as its tightest
+	                        -- curvature needs
+	HALO_ARC_STEPS = 16,    -- arc-length samples per shortest piece, to place the cuts along an oval
+	HALO_COLLAR = 0.15,     -- joint collar width along the band at every segment joint, CLAMP_T / 2 proud of the band
+	HALO_GLOW_MIN = 0.4,    -- the glow's fraction of full at idle swell; the swell lifts it to full with the wave
+	HALO_CUP_R = 0.15,      -- ceiling cup at each halo cable's top: radius
+	HALO_CUP_H = 0.2,       -- ceiling cup height
+	-- speaker cabinets (VIP ceiling pair, service-bar wall speaker, booth monitors, DJ stacks)
+	SPK_W = 1.4,            -- ceiling and wall speaker: cabinet width
+	SPK_H = 2.2,            -- cabinet height
+	SPK_D = 1.2,            -- cabinet depth
+	SPK_DROP = 0.6,         -- ceiling speaker: rod from its ceiling plate to the yoke
+	SPK_ARM = 0.6,          -- wall speaker: bracket arm out from the wall
+	GRILLE_T = 0.05,        -- grille and baffle panel proud of a cabinet's front
+	CONE_T = 0.06,          -- cone surround depth proud of the baffle; the dust cap stands as much again
+	HORN_W = 0.8,           -- horn mouth width on a cabinet's upper front
+	HORN_H = 0.35,          -- horn mouth height
+	MONITOR_W = 1.4,        -- booth monitor wedge: width
+	MONITOR_H = 0.8,        -- height
+	MONITOR_D = 1,          -- depth
+	MONITOR_TILT = 35,      -- degrees its front leans back, up at the DJ's ears
+	STACK_SUBS = 2,         -- DJ speaker stacks: sub cabinets at the bottom
+	STACK_TOPS = 2,         -- full-range cabinets above them
+	STACK_CONES = 2,        -- woofer cones side by side on each sub
+	-- DJ gear on the club console (Build.Club.djGear)
+	CDJ_W = 2.2,            -- player width along the console
+	CDJ_H = 0.4,            -- player body height
+	JOG_R = 0.5,            -- jog wheel radius: clear of the screen beyond it
+	JOG_T = 0.06,           -- jog wheel thickness
+	CDJ_SCREEN_W = 1.2,     -- player screen width
+	CDJ_SCREEN_D = 0.6,     -- screen depth
+	BUTTON_R = 0.14,        -- play and cue button radius
+	MIXER_CHANNELS = 4,     -- club mixer channels
+	MIXER_KNOBS = 3,        -- knobs per channel
+	KNOB_R = 0.07,          -- knob radius
+	KNOB_H = 0.08,          -- knob height
+	CHANNEL_FADER = 0.5,    -- channel fader slot length
+	LAPTOP_W = 2,           -- laptop width
+	LAPTOP_D = 1.4,         -- laptop depth
+	LAPTOP_T = 0.06,        -- laptop base and lid thickness
+	LAPTOP_OPEN = 105,      -- degrees the lid stands open from closed
+	LAPTOP_STAND_H = 0.6,   -- laptop stand height over the console
+	LAPTOP_GAP = 0.5,       -- between the players and the laptop stand or the headphones
+	PHONES_R = 0.45,        -- headphones: band radius, lying on the console
+	PHONES_CUP_R = 0.22,    -- ear cup radius
+	PHONES_CUP_T = 0.15,    -- ear cup thickness
+	CABLE_R = 0.03,         -- audio cable radius
+	-- LED wall (Plan.CLUB_LED_WALL) and the console's LED face, panels animated by ClubRig
+	LED_PANEL = 2,          -- LED wall panel pitch (target; the panels fill the wall evenly)
+	LED_FACE_PANEL = 1,     -- the console's LED face panel pitch
+	LED_GAP = 0.1,          -- gap between panels
+	LED_BACK_T = 0.3,       -- black backing behind the panels
+	LED_MODE = 8,           -- seconds each LED wall pattern runs before the next
+	LED_WAVE = 2,           -- seconds a wave takes to cross the wall
+	LED_BASE = 0.15,        -- fraction of full the LED wall and face light to at the set's usual level: low, so they
+	                        -- never read as a flat white grid, the brightest thing in the club
+	LED_PEAK = 0.5,         -- the fraction they rise to on the set's peaks, never full: the heads stay the brightest
+	LED_KNEE = 0.6,         -- the smoothed level over its running peak past which the walls rise toward LED_PEAK: peaks only
+	-- violet lasers (Plan.CLUB_LASERS) on the DJ stacks: the one place Beams are allowed (D7)
+	LASER_L = 1.2,          -- emitter length (along its aim)
+	LASER_W = 0.6,          -- emitter width
+	LASER_H = 0.4,          -- emitter height
+	LASER_LENS = 0.2,       -- lens aperture side on the emitter's front
+	LASER_BEAMS = 7,        -- beams in the fan
+	LASER_FAN = 50,         -- degrees: the fan's spread at the set's loudest
+	-- the fan never points down (the user: real club lasers never shoot into the crowd): it sweeps sideways and
+	-- tilts from level up to LASER_TILT, and each beam ends where it hits (ClubRig raycasts it every frame)
+	LASER_TILT = 6,         -- degrees: the fan's highest tilt above level; at the club's far walls the beams reach the ceiling
+	LASER_TILT_PERIOD = 9,  -- seconds: one tilt up and back to level, out of step with the sweep
+	LASER_HEAD_CLEAR = 1,   -- every beam point stays this far above a standing head on the surface below it
+	SPIDER_ARMS = 4,        -- arms of a round top's spider under it, out to the edge band
+	LASER_WIDTH = 0.05,     -- beam width: thin lines
+	LASER_T = 0.2,          -- beam transparency
+	LASER_SWEEP = 20,       -- degrees the fan sweeps either way of its aim
+	LASER_PERIOD = 5,       -- seconds: one sweep and back
+	LASER_STAND = 0.3,      -- stand post section, should an emitter's lens need raising to LASER_MIN_Z
+	-- haze machines (Plan.CLUB_HAZE): visible units with at most a very faint haze (default texture)
+	HAZE_L = 1.4,           -- body length (along its aim)
+	HAZE_W = 0.8,           -- body width
+	HAZE_H = 0.7,           -- body height
+	HAZE_FOOT = 0.1,        -- foot height and side
+	HAZE_NOZZLE_R = 0.12,   -- nozzle radius
+	HAZE_NOZZLE_L = 0.3,    -- nozzle length out of the front
+	HAZE_RATE = 0.5,        -- particles per second
+	HAZE_LIFE = 12,         -- seconds each lives
+	HAZE_SPEED = 0.6,       -- studs per second out of the nozzle
+	HAZE_SIZE = 8,          -- particle size: broad and soft
+	HAZE_T = 0.96,          -- particle transparency: a very faint haze
+	-- the haze's texture: the engine's built-in smoke (an rbxasset, not an upload); the default sparkle reads as glitter
+	HAZE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds",
+	-- thin LED lines (pit nosings, the door frame, the north glass) and the door face
+	LEAK_H = 0.05,          -- the violet strip under the flush door: as high as the gap under a door
+	PLAQUE_H = 0.6,         -- the ECLIPSE plaque's height (its width is the plan's CLUB_DOOR_PLAQUE)
+	PLAQUE_Z = 5,           -- plaque centre above the floor: at eye height
+	PLAQUE_T = 0.1,         -- plaque thickness
+	PLAQUE_STANDOFF = 0.15, -- plaque off the wall: its halo glows on the wall behind it
+	PLAQUE_HALO = 0.1,      -- halo strip beyond the plaque's edges
+	PLAQUE_TEXT = 0.32,     -- "ECLIPSE" text height on the plaque
+	GLASS_LINE_CHASE = 1.5, -- seconds a chase takes to run along the north glass's lines
+	-- furniture families (phase 5c1, first in ECLIPSE; Furniture.stool, booster, highTop; Fitout.ledge,
+	-- ledgeRing, loungeBanquette, tableTop, counterTable, barCounter, underBar; the booth's A11 options)
+	-- cushions (A5): a body under a separate top panel, a welt band round the seam, tufting buttons
+	PANEL_T = 0.1,          -- a cushion's top panel thickness, over its body
+	WELT_D = 0.04,          -- welt band proud of the cushion's sides
+	WELT_H = 0.08,          -- welt band height, centred on the seam under the top panel
+	TUFT_R = 0.07,          -- tufting button radius
+	TUFT_D = 0.05,          -- button proud of its cushion's face
+	TUFT_PITCH = 1.2,       -- tufting grid spacing (target; the buttons fill the face evenly)
+	BACK_PAD_T = 0.3,       -- tufted pad on a booth back's inner face, from the seat to the cap rail
+	CAP_RAIL_T = 0.15,      -- a booth back's cap rail thickness
+	CAP_OVER = 0.08,        -- cap rail beyond the back's faces
+	THROW = 0.9,            -- throw cushion side
+	THROW_T = 0.25,         -- throw cushion thickness; it leans back on the back cushion by atan(THROW_T / THROW)
+	-- stools (A15): kind "bar" (round, a turned post on a disc base) and kind "counter" (square, four legs)
+	STOOL_CUSHION_H = 0.35, -- seat cushion height, top panel included
+	STOOL_PAN_T = 0.12,     -- seat pan under the cushion
+	STOOL_PAN_INSET = 0.1,  -- pan in from the cushion's edge
+	SWIVEL_R = 0.45,        -- swivel plate radius under the pan
+	SWIVEL_T = 0.1,         -- swivel plate thickness; its bearing ring under it is as thick and half as wide
+	STOOL_POST_R = 0.2,     -- turned post radius at its top; it widens to STOOL_POST_FOOT_R at the base
+	STOOL_POST_FOOT_R = 0.3,
+	STOOL_POST_SEGS = 3,    -- straight turned sections from the foot to the top, each narrower
+	COLLAR_H = 0.12,        -- brass collar height (posts, pedestals)
+	COLLAR_D = 0.05,        -- collar proud of its post
+	FOOTRING_IN = 0.25,     -- footring centre line in from the seat's (or top's) edge: the toes reach it
+	FOOTRING_R = 0.06,      -- footring tube radius
+	FOOTRING_SEGS = 16,     -- straight tubes round a footring
+	FOOTRING_SPOKES = 4,    -- spokes from the post to the ring
+	SABOT_H = 0.06,         -- brass sabot (foot cap) height under a leg or a base disc (A4)
+	SABOT_R = 0.12,         -- a disc base's sabot radius
+	SABOTS = 4,             -- sabots under a disc base, evenly round it
+	SABOT_SET = 0.15,       -- sabot centre in from the disc's edge
+	STOOL_BACK_H = 1.4,     -- optional backrest's top above the seat
+	STOOL_BACK_T = 0.25,    -- backrest pad thickness
+	STOOL_BACK_POST = 0.12, -- backrest post section
+	STOOL_LEG = 0.22,       -- counter stool leg section at the top; at the foot it is STOOL_LEG_FOOT
+	STOOL_LEG_FOOT = 0.16,
+	STOOL_LEG_INSET = 0.15, -- leg top in from the seat's corner, each way
+	STOOL_SPLAY = 0.2,      -- leg foot out beyond its top, each way
+	STOOL_APRON_H = 0.25,   -- apron rail height under a square seat
+	STRETCHER = 0.12,       -- stretcher (footrest) section between the legs
+	TENON = 0.06,           -- through-tenon end proud of a leg's face (A3, where there is wood)
+	WEDGE_W = 0.03,         -- the wedge across a tenon end
+	BOOSTER_H = 0.6,        -- child booster seat: its seat above the chair seat it stands on
+	BOOSTER_W = 1.6,        -- booster width and depth
+	BOOSTER_BACK_H = 1.1,   -- booster back top above its seat
+	BOOSTER_ARM_H = 0.5,    -- booster side rails above its seat
+	BOOSTER_T = 0.12,       -- booster frame board thickness
+	-- table tops (A7): an edge band under a darker border, a brass inlay line, the field; pedestals and bases
+	TOP_EDGE_IN = 0.1,      -- edge band (the profile's lower half) in from the top's edge
+	TOP_BORDER = 0.25,      -- darker border width round the field
+	INLAY_W = 0.05,         -- brass inlay line width
+	INLAY_STEP = 0.01,      -- each ring of a top this much below the next ring in: flush to the eye, never coplanar
+	TABLE_LEG = 0.3,        -- counter table leg section
+	TABLE_LEG_STEP = 4,     -- counter table legs about this far apart along it
+	APRON_H = 0.3,          -- counter table apron height under the top
+	SPIDER_T = 0.12,        -- the plate under a round top, on its pedestal
+	-- leaning ledges and the column rings
+	LEDGE_T = 0.25,         -- ledge top board thickness
+	LEDGE_EDGE = 0.12,      -- edge band along a ledge's front, the board's lower half set back by it
+	LEDGE_STEP = 4,         -- ledge supports about this far apart (at least one at each end)
+	LEDGE_POST = 0.25,      -- a free-standing ledge's post section (on the pit rail)
+	BRACKET_T = 0.1,        -- wall bracket plate and arm thickness
+	CAP_L = 0.1,            -- a foot rail's end cap length
+	RING_SEG = 2,           -- a column ring's segments about this long round its outer edge
+	RING_BRACKETS = 8,      -- brackets from the column under each ring
+	-- lounge banquettes and sofas
+	BANQUETTE_BACK_FRAME = 0.5, -- the back frame's depth behind the back cushions
+	CUSHION_TOP_GAP = 0.2,  -- back cushion top below the back frame's top
+	SHELF_OVER = 0.15,      -- the banquette's top shelf beyond the back frame's front and ends
+	-- bar front (C2) and under-bar (C3)
+	BAR_OVERHANG = 0.4,     -- bar top beyond the front face
+	BUMPER_R = 0.18,        -- padded leather bumper rail along the top's front edge
+	FLUTE_R = 0.1,          -- fluted front: reed radius, half proud of the face
+	FLUTE_PITCH = 0.4,      -- reed spacing (target; the reeds fill the front evenly)
+	KICK_PLATE_H = 0.6,     -- brass kick plate height at the front's foot
+	UNDERBAR_CLEAR = 1,     -- the under-bar work deck below the bar top's underside
+	SPEED_RAIL_H = 0.7,     -- speed rail's bottom below the work deck
+	SPEED_RAIL_T = 0.06,    -- speed rail sheet thickness
+	SPEED_BOTTLES = 4,      -- bottles in each station's speed rail
+	WELL_D = 0.6,           -- ice well depth into the work deck's station
+	MAT_T = 0.05,           -- bar mat thickness
+	MAT_RIBS = 3,           -- ribs along a bar mat
+	JIGGER_R = 0.08,        -- jigger cup radius; two cups end to end
+	JIGGER_H = 0.12,
+	GARNISH_CELLS = 4,      -- compartments in a garnish tray
+	WASHER_H = 1.4,         -- glass washer height under the work deck
+	TOWER_R = 0.15,         -- beer tower column radius
+	TOWER_H = 1.2,          -- column height over its drip tray
+	TAPS = 3,               -- taps on the tower's head
+	TAP_PITCH = 0.4,        -- between taps
+	TAP_HANDLE_H = 0.5,     -- tap handle height (generic, unbranded)
+	TAP_HANDLE_W = 0.1,
+	DRIP_T = 0.06,          -- drip tray thickness
+	RACK_T = 0.08,          -- glass rack (a black grid tray) thickness
+	RACK_GLASSES = 6,       -- tumblers upside down on each rack
+	-- bottles, glasses and bottle service (Props)
+	FLUTE_GLASS_R = 0.09,   -- champagne flute bowl radius
+	FLUTE_GLASS_H = 0.4,    -- bowl height
+	FLUTE_STEM_H = 0.3,     -- stem height over its foot
+	FLUTE_STEM_R = 0.025,
+	FLUTE_FOOT_R = 0.11,
+	FLUTE_FOOT_T = 0.03,
+	FLUTES = 4,             -- flutes in a booth's glass set
+	CHAMP_R = 0.2,          -- champagne bottle body radius
+	CHAMP_H = 0.8,          -- body height
+	CHAMP_SHOULDER_H = 0.15, -- shoulder (a narrower step) height
+	CHAMP_FOIL_H = 0.15,    -- foil capsule over the neck's top
+	SPARKLER_L = 0.35,      -- sparkler stick above the bottle's neck
+	SPARKLER_R = 0.02,
+	SPARK_R = 0.06,         -- the sparkler's bright tip
+	BUCKET_R = 0.45,        -- ice bucket radius
+	BUCKET_H = 0.8,         -- bucket height
+	BUCKET_BOTTLES = 2,     -- bottles in the ice
+	TRAY_RIM = 0.05,        -- presenter tray's brass rim, proud of the tray's edge and top
+	TRAY_L = 2.6,           -- presenter tray size
+	TRAY_W = 1.6,
+	TEALIGHT_R = 0.15,      -- tea-light holder radius
+	TEALIGHT_H = 0.2,       -- holder height
+	FLAME_R = 0.03,         -- the LED flame
+	FLAME_H = 0.08,
+	CORDLESS_R = 0.18,      -- cordless table lamp: base and shade radius
+	CORDLESS_H = 0.9,       -- lamp height
+	CORDLESS_SHADE_H = 0.25,
+	CORDLESS_STEM_R = 0.04,
+	SPIRIT_W = 0.32,        -- square spirit bottle body side
+	SPIRIT_H = 0.75,        -- its body height
+	CAP_H = 0.1,            -- a bottle's cap
+	-- VIP and the vestibule
+	CHAMPAGNE_CELL = 1.6,   -- champagne wall cell width (target; the cells fill the wall evenly)
+	CHAMPAGNE_ROWS = 4,     -- shelves of cells, WALL_SHELF_STEP apart
+	LECTERN_RISE = 0.3,     -- a lectern's top rises this much from the host's edge to the far edge
+	LECTERN_LIP = 0.08,     -- the lip along the top's low edge
+	LAMP_ARM = 0.6,         -- banker's lamp arm length over the top
+	TABLET_W = 0.8,         -- tablet on a lectern
+	TABLET_D = 0.55,
+	TABLET_T = 0.04,
+	DOOR_PULL_R = 0.05,     -- door pull bar radius
+	DOOR_PULL_L = 2.4,      -- pull bar length
+	DOOR_PULL_SET = 0.25,   -- pull bar out from the leaf on its standoffs
+	DOOR_PULL_IN = 0.8,     -- pull bar in from the leaf's edge
+	KICK_PLATE_DOOR = 0.8,  -- a door's brass kick plate height
+	COAT_RAIL_Z = 7,        -- coat rail above the floor: long coats clear the counter's back
+	COAT_RAIL_R = 0.06,
+	HANGERS = 9,            -- hangers along the coat rail
+	COAT_EVERY = 2,         -- every second hanger carries a coat
+	COAT_W = 1.2,           -- coat across its shoulders
+	COAT_T = 0.35,          -- coat thickness
+	COAT_L = 3,             -- coat length below the hanger
+	HANGER_W = 1,           -- hanger bar width
+	HANGER_HOOK = 0.25,     -- hook height above the bar
+	TICKETS = 5,            -- ticket stubs in the stack
+	TICKET_W = 0.3,
+	TICKET_L = 0.5,
+	TICKET_T = 0.02,
+	JAR_R = 0.2,            -- tip jar
+	JAR_H = 0.45,
+	READER_W = 0.35,        -- card reader
+	READER_D = 0.6,
+	READER_H = 0.12,
+	PHOTO_TEXT = 1.6,       -- the photo wall's ECLIPSE text height
+	PHOTO_MARK_SET = 4,     -- the floor mark out from the photo wall
+	PHOTO_MARK = 1.2,       -- floor mark side
+	MARK_T = 0.03,          -- floor mark thickness (as a rug layer)
+	ACOUSTIC_PANEL = 2,     -- acoustic panel side (target; the panels fill each run evenly)
+	ACOUSTIC_GAP = 0.15,    -- between panels
+	ACOUSTIC_D = 0.25,      -- a panel's depth off the wall; every other one stands twice as deep
+	ACOUSTIC_TOP = 13,      -- top of the panels above the floor: below the rig and the ceiling's strips
+	MIRROR_T = 0.1,         -- mirror panel thickness inside the glass
+	MIRROR_EVERY = 2,       -- a mirror in every second lounge bay from the first: each sofa group keeps a clear bay to the city
 	-- temporary slice bounds
 	BOUND_T = 0.5,          -- invisible bound wall thickness
 	SPAWN = 6,              -- spawn pad side
@@ -582,6 +1010,60 @@ Kit.Detail.COVE_T = Kit.Detail.WALL_SHELF_T
 Kit.Detail.CHANDELIER_R = Plan.UMBRA_CHANDELIER_CLEAR - Plan.UMBRA_COFFER_W / 2 - Kit.Detail.DROP_R
 -- Inner ring radius: half the outer's.
 Kit.Detail.CHANDELIER_INNER_R = Kit.Detail.CHANDELIER_R / 2
+-- ECLIPSE's thin LED lines (pit nosings, the door frame, the north glass's mullions and sill): as thin and
+-- as proud as a diffuser.
+Kit.Detail.CLUB_LINE = Kit.Detail.DIFFUSER_T
+-- The wave's centre line: its crest at the strip plane (a diffuser under the ceiling), at the largest amplitude.
+Kit.Detail.WAVE_MID = Plan.Z_LOWER_CEIL - Kit.Detail.DIFFUSER_T - Kit.Detail.WAVE_AMP_MAX
+-- A moving head's swing: the farthest any part of its tilting head reaches from the tilt axis, across the axis
+-- (the bezel's rim under the snout, the lens's rim under the bezel, the body's back corner over its fins).
+do
+	local d = Kit.Detail
+	local belowAxis = d.HEAD_BODY_H / 2 + d.HEAD_SNOUT_H
+	d.HEAD_SWING = math.max(math.sqrt((d.HEAD_SNOUT_R + d.HEAD_BEZEL) ^ 2 + belowAxis ^ 2),
+		math.sqrt(d.HEAD_LENS_R ^ 2 + (belowAxis + d.HEAD_LENS_T) ^ 2),
+		math.sqrt((d.HEAD_BODY_D / 2) ^ 2 + (d.HEAD_BODY_H / 2 + d.HEAD_FIN_H) ^ 2))
+	-- A moving head's hang: from the underside it hangs from to its lowest point at any tilt, stacked as
+	-- Club.movingHead builds it (the clamp's bottom plate, the bolt, the base, the pan bearing, the yoke's
+	-- crossbar, its arm down to the tilt axis, the swing).
+	d.HEAD_HANG = d.CLAMP_T + d.HANG_BOLT_L + d.HEAD_BASE_H + d.HEAD_BEARING_H + d.HEAD_YOKE_T + d.HEAD_ARM_H
+		- d.HEAD_ARM_W / 2 + d.HEAD_SWING
+	-- The halo's underside: the heads hung from it swing down to CLUB_RIG_MIN_Z plus HALO_LIFT, no lower.
+	d.HALO_Z = Plan.CLUB_RIG_MIN_Z + d.HEAD_HANG + d.HALO_LIFT
+	-- The wave trough's underside (a level bar at the trough) and the halo's top (its clamps' top plates over
+	-- the band): the halo stays WAVE_HALO_CLEAR under the wave.
+	d.WAVE_TROUGH = d.WAVE_MID - d.WAVE_AMP_MAX - d.DIFFUSER_T / 2
+	d.HALO_TOP = d.HALO_Z + d.HALO_D + d.CLAMP_T
+	assert(d.WAVE_TROUGH - d.HALO_TOP >= d.WAVE_HALO_CLEAR, "Kit: the halo's top is within WAVE_HALO_CLEAR of the wave")
+	-- A line-array cabinet's height: an array's bumper tops out level with the halo's underside (HALO_Z), so
+	-- the rig reads as one plane, and the array (bumper, cabinets, and the last cabinet's front edge dropping
+	-- as it turns down) fills the band from there to the rig's lowest point over a walkable floor.
+	local lastTurn = math.rad(d.ARRAY_TILT + (d.ARRAY_CABS - 1) * d.ARRAY_SPLAY)
+	d.ARRAY_CAB_H = (d.HALO_Z - Plan.CLUB_RIG_MIN_Z - d.ARRAY_BUMPER_T - d.ARRAY_CAB_D * math.sin(lastTurn)) / d.ARRAY_CABS
+end
+-- The plaque's text is as sharp as the wordmark's, and an unlit LED panel or line dims as a strip does.
+Kit.Detail.PLAQUE_PPS = Kit.Detail.WORDMARK_PPS
+Kit.Detail.LED_DIM = Kit.Detail.STRIP_DIM
+-- The lasers' design floor: a standing head on a counter-height top on the VIP ledge (players climb; the
+-- highest standable surface in the club, level with the DJ console on its plinth), plus the head clearance.
+-- Every emitter's lens stands at or above it; the per-beam gate samples the real surfaces.
+Kit.Detail.LASER_MIN_Z = Plan.VIP_RISE + Plan.COUNTER_Z + Plan.AVATAR_H + Kit.Detail.LASER_HEAD_CLEAR
+-- The fan's lowest tilt (degrees above level): from the DJ stacks' tops (the lasers stand on them), a beam
+-- reaches the ceiling before it passes the vestibule's east wall, so it never runs over the club's 10-high
+-- climbable tops near the west wall (the vestibule's parked inner door, the service back-bar), where a head
+-- would rise to a lower beam (the per-beam gate found them).
+Kit.Detail.LASER_RISE = math.deg(math.atan2(Plan.Z_LOWER_CEIL - Plan.DJ_PLINTH - Plan.SPEAKER_H,
+	Plan.CLUB_LASERS[1][1] - Plan.VESTIBULE[3]))
+-- A beam's longest reach: the diagonal of the club's box (west wall to the east glass, partition to the north
+-- glass, floor to ceiling), so a ray that hits nothing still ends inside the club.
+Kit.Detail.LASER_MAX_REACH = Vector3.new(Plan.PLATE - Plan.GLASS_IN - Plan.INT_X - Plan.INT_WALL,
+	Plan.PLATE - Plan.GLASS_IN - Plan.PARTITION_Y - Plan.PARTITION_T, Plan.Z_LOWER_CEIL - Plan.Z_LOWER).Magnitude
+-- The lounge's back top: as UMBRA's club chairs, below a seated chin.
+Kit.Detail.LOUNGE_BACK_H = Kit.Detail.CLUB_BACK_H
+-- A ledge's foot rail: as round as the bar foot rail is square.
+Kit.Detail.LEDGE_RAIL_R = Kit.Detail.FOOT_RAIL / 2
+-- The speed rail: as deep as a bottle is wide, with a seam either side.
+Kit.Detail.SPEED_RAIL_D = 2 * Kit.Detail.BOTTLE_R + 2 * Kit.Detail.SEAM_W
 
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
 function Kit.bands(z0, z1)
@@ -674,6 +1156,23 @@ function Kit.segment(parent, name, x0, y0, z0, x1, y1, z1, w, finish, opts)
 	p.Name = name
 	p.Size = Vector3.new(w, w, d.Magnitude)
 	p.CFrame = CFrame.lookAt((a + b) / 2, b, up)
+	Kit.finish(p, finish, opts)
+	p.Parent = parent
+	return p
+end
+
+-- Cylinder of radius r from plan point (x0, y0, z0) to (x1, y1, z1), its ends square to its axis.
+function Kit.tube(parent, name, x0, y0, z0, x1, y1, z1, r, finish, opts)
+	local a, b = Kit.world(x0, y0, z0), Kit.world(x1, y1, z1)
+	local d = b - a
+	-- lookAt needs an up vector off the axis
+	local up = math.abs(d.X) + math.abs(d.Z) < math.abs(d.Y) and Vector3.xAxis or Vector3.yAxis
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(d.Magnitude, 2 * r, 2 * r)
+	-- a cylinder's axis is its local X: a quarter turn about Y puts it on lookAt's forward
+	p.CFrame = CFrame.lookAt((a + b) / 2, b, up) * CFrame.Angles(0, math.pi / 2, 0)
 	Kit.finish(p, finish, opts)
 	p.Parent = parent
 	return p

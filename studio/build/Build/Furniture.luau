@@ -6,6 +6,8 @@ local Plan, P, D = Kit.Plan, Kit.Palette, Kit.Detail
 
 local Furniture = {}
 
+local TURN = 2 * math.pi -- a full turn, in radians
+
 local function model(parent, name)
 	local m = Instance.new("Model")
 	m.Name = name
@@ -37,12 +39,258 @@ function Furniture.chair(parent, name, cx, cy, yaw, zFloor, zSeat, zBackTop, fin
 	return m
 end
 
--- Stool centred on plan (cx, cy), facing plan yaw `yaw`, standing on zFloor: a square Seat
--- 2 x STOOL_HALF, SEAT_T thick, its top at zSeat, in finishes.seat. Under it, kind "post" (bar
--- height): a STOOL_POST-square post on a STOOL_BASE-square base plate STOOL_BASE_T thick, both in
--- finishes.post; kind "block" (low): a block set back BASE_INSET under the seat, in finishes.seat.
-function Furniture.stool(parent, name, cx, cy, yaw, zFloor, zSeat, kind, finishes)
+-- Plan point at (u, v) in the frame of a piece centred on (cx, cy) facing plan yaw `yaw`: v along its facing,
+-- u to the right of someone facing that way.
+local function local2(cx, cy, yaw, u, v)
+	local c, s = math.cos(math.rad(yaw)), math.sin(math.rad(yaw))
+	return cx + u * c - v * s, cy + u * s + v * c
+end
+
+-- A cushion's A5 construction over plan rect-free sizes, centred on (cx, cy) turned by plan yaw `yaw`: a body
+-- from z0 up to PANEL_T under z1, a top panel up to z1 (a Seat when `seat`, else a plain part), and a welt band
+-- WELT_D proud and WELT_H high round the seam under the panel and round the body's foot. Round with sy = nil
+-- (sx is the radius; the Seat is the square inscribed in it, hidden in the panel: a Seat must be a box).
+-- Finishes f: seat (body, panel), piping (welts).
+local function cushion(m, cx, cy, yaw, sx, sy, z0, z1, f, seat)
+	local zp, w, wh = z1 - D.PANEL_T, D.WELT_D, D.WELT_H
+	if sy then
+		Kit.boxAt(m, "Cushion", cx, cy, (z0 + zp) / 2, sx, sy, zp - z0, yaw, f.seat)
+		Kit.boxAt(m, seat and "Seat" or "CushionPanel", cx, cy, (zp + z1) / 2, sx, sy, D.PANEL_T, yaw, f.seat,
+			seat and { className = "Seat" } or nil)
+		Kit.boxAt(m, "Welt", cx, cy, zp, sx + 2 * w, sy + 2 * w, wh, yaw, f.piping, { decor = true })
+		Kit.boxAt(m, "Welt", cx, cy, z0 + wh / 2, sx + 2 * w, sy + 2 * w, wh, yaw, f.piping, { decor = true })
+		return
+	end
+	Kit.cylinder(m, "Cushion", cx, cy, z0, zp, sx, f.seat)
+	Kit.cylinder(m, "CushionPanel", cx, cy, zp, z1, sx, f.seat)
+	Kit.cylinder(m, "Welt", cx, cy, zp - wh / 2, zp + wh / 2, sx + w, f.piping, { decor = true })
+	Kit.cylinder(m, "Welt", cx, cy, z0, z0 + wh, sx + w, f.piping, { decor = true })
+	if seat then
+		local s = math.sqrt(2 * sx * sx) -- the inscribed square's side
+		Kit.boxAt(m, "Seat", cx, cy, (zp + z1) / 2, s, s, D.PANEL_T, yaw, f.seat,
+			{ className = "Seat", Transparency = P.Invisible.Transparency })
+	end
+end
+Furniture.cushion = cushion
+
+-- A ring of FOOTRING_SEGS straight tubes FOOTRING_R round, radius `r` about (cx, cy) at z, starting at plan yaw
+-- `yaw`, in `finish`; with `spokes`, FOOTRING_SPOKES tubes from radius r0 out to it. Decor-free: it collides.
+local function footring(m, cx, cy, z, r, yaw, finish, spokes, r0)
+	local n = D.FOOTRING_SEGS
+	local function p(k)
+		local a = math.rad(yaw) + TURN * k / n
+		return cx + r * math.cos(a), cy + r * math.sin(a)
+	end
+	for k = 0, n - 1 do
+		local x0, y0 = p(k)
+		local x1, y1 = p(k + 1)
+		Kit.tube(m, "Footring", x0, y0, z, x1, y1, z, D.FOOTRING_R, finish)
+	end
+	if spokes then
+		for k = 0, D.FOOTRING_SPOKES - 1 do
+			local a = math.rad(yaw) + TURN * (k + 1 / 2) / D.FOOTRING_SPOKES
+			Kit.tube(m, "FootringSpoke", cx + r0 * math.cos(a), cy + r0 * math.sin(a), z, cx + r * math.cos(a),
+				cy + r * math.sin(a), z, D.FOOTRING_R, finish)
+		end
+	end
+end
+Furniture.footring = footring
+
+-- A turned post of STOOL_POST_SEGS sections about (cx, cy) from z0 to z1, its radius narrowing from r0 at the
+-- foot to r1 at the top, in `finish`; brass `collar`s COLLAR_H high, COLLAR_D proud, at its foot and top and at
+-- each z in `at`.
+local function turnedPost(m, cx, cy, z0, z1, r0, r1, finish, collar, at)
+	local n = D.STOOL_POST_SEGS
+	local h = (z1 - z0) / n
+	local function radius(z)
+		return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+	end
+	for i = 1, n do
+		Kit.cylinder(m, "Post", cx, cy, z0 + (i - 1) * h, z0 + i * h, radius(z0 + (i - 1) * h + h / 2), finish)
+	end
+	local ch = D.COLLAR_H
+	local zs = { z0 + ch / 2, z1 - ch / 2 }
+	for _, z in at or {} do
+		table.insert(zs, z)
+	end
+	for _, z in zs do
+		Kit.cylinder(m, "Collar", cx, cy, z - ch / 2, z + ch / 2, radius(z) + D.COLLAR_D, collar, { decor = true })
+	end
+end
+Furniture.turnedPost = turnedPost
+
+-- A disc base of radius r about (cx, cy) on zFloor, STOOL_BASE_T thick, raised SABOT_H on SABOTS `trim` sabots
+-- set SABOT_SET in from its edge (the first toward plan yaw `yaw`), with a `trim` rim band BRASS_LINE_D proud
+-- round the middle half of its edge. Returns its top.
+local function discBase(m, cx, cy, r, zFloor, yaw, finish, trim)
+	local z0 = zFloor + D.SABOT_H
+	local z1 = z0 + D.STOOL_BASE_T
+	Kit.cylinder(m, "Base", cx, cy, z0, z1, r, finish)
+	local q = D.STOOL_BASE_T / 2 / 2
+	Kit.cylinder(m, "BaseRim", cx, cy, z0 + q, z1 - q, r + D.BRASS_LINE_D, trim, { decor = true })
+	for k = 0, D.SABOTS - 1 do
+		local a = math.rad(yaw) + TURN * (k + 1 / 2) / D.SABOTS
+		local s = r - D.SABOT_SET
+		Kit.cylinder(m, "Sabot", cx + s * math.cos(a), cy + s * math.sin(a), zFloor, z0, D.SABOT_R, trim)
+	end
+	return z1
+end
+Furniture.discBase = discBase
+
+-- Detailed bar-height stool (kind "bar": round seat, turned post, disc base). See Furniture.stool.
+local function barStool(m, cx, cy, yaw, zFloor, zSeat, f, opts)
+	local r = Plan.STOOL_HALF
+	local zc = zSeat - D.STOOL_CUSHION_H
+	cushion(m, cx, cy, yaw, r, nil, zc, zSeat, f, true)
+	local zPan = zc - D.STOOL_PAN_T
+	Kit.cylinder(m, "SeatPan", cx, cy, zPan, zc, r - D.STOOL_PAN_INSET, f.frame)
+	local zTop = zPan
+	if opts.swivel ~= false then
+		Kit.cylinder(m, "Swivel", cx, cy, zPan - D.SWIVEL_T, zPan, D.SWIVEL_R, f.frame)
+		Kit.cylinder(m, "SwivelBearing", cx, cy, zPan - 2 * D.SWIVEL_T, zPan - D.SWIVEL_T, D.SWIVEL_R / 2, f.trim)
+		zTop = zPan - 2 * D.SWIVEL_T
+	end
+	local zBase = discBase(m, cx, cy, D.STOOL_BASE / 2, zFloor, yaw, f.frame, f.trim)
+	local zRing = zSeat - Plan.SEAT_Z
+	local ring = opts.footring ~= false
+	turnedPost(m, cx, cy, zBase, zTop, D.STOOL_POST_FOOT_R, D.STOOL_POST_R, f.frame, f.trim, ring and { zRing } or nil)
+	if ring then
+		footring(m, cx, cy, zRing, r - D.FOOTRING_IN, yaw, f.trim, true, D.STOOL_POST_FOOT_R)
+	end
+	if opts.back then
+		local zb = zSeat + D.STOOL_BACK_H
+		local ph = D.STOOL_BACK_H / 2
+		local rear = -(r - D.STOOL_PAN_INSET)
+		for _, s in { -1, 1 } do
+			local x, y = local2(cx, cy, yaw, s * r / 2, rear)
+			Kit.boxAt(m, "BackPost", x, y, (zPan + zb - ph) / 2, D.STOOL_BACK_POST, D.STOOL_BACK_POST, zb - ph - zPan, yaw,
+				f.frame)
+		end
+		local x, y = local2(cx, cy, yaw, 0, rear - D.STOOL_BACK_T / 2)
+		Kit.boxAt(m, "BackPad", x, y, zb - ph / 2, r, D.STOOL_BACK_T, ph, yaw, f.seat)
+		Kit.boxAt(m, "BackWelt", x, y, zb - ph / 2, r + 2 * D.WELT_D, D.STOOL_BACK_T - 2 * D.WELT_D, ph + 2 * D.WELT_D, yaw,
+			f.piping, { decor = true })
+	end
+end
+
+-- Detailed counter stool (kind "counter": square seat on four splayed, tapered legs). See Furniture.stool.
+local function counterStool(m, cx, cy, yaw, zFloor, zSeat, f, opts)
+	local h = Plan.STOOL_HALF
+	local zc = zSeat - D.STOOL_CUSHION_H
+	cushion(m, cx, cy, yaw, 2 * h, 2 * h, zc, zSeat, f, true)
+	local a = h - D.STOOL_LEG_INSET - D.STOOL_LEG / 2
+	local zPan = zc - D.STOOL_PAN_T
+	Kit.boxAt(m, "SeatPan", cx, cy, (zPan + zc) / 2, 2 * a, 2 * a, D.STOOL_PAN_T, yaw, f.frame)
+	if opts.swivel then
+		Kit.cylinder(m, "Swivel", cx, cy, zPan - D.SWIVEL_T, zPan, D.SWIVEL_R, f.frame)
+	end
+	local zApron = zc - D.STOOL_APRON_H
+	local foot = a + D.STOOL_SPLAY
+	local z0 = zFloor + D.SABOT_H
+	-- a leg's centre at height z: from its top (a, a) under the seat pan to its foot (foot, foot) on the sabot
+	local function legAt(su, sv, z)
+		local k = (zPan - z) / (zPan - z0)
+		local d = a + (foot - a) * k
+		return local2(cx, cy, yaw, su * d, sv * d)
+	end
+	local n = D.STOOL_POST_SEGS
+	for _, su in { -1, 1 } do
+		for _, sv in { -1, 1 } do
+			for i = 1, n do
+				local za, zb = zPan - (i - 1) * (zPan - z0) / n, zPan - i * (zPan - z0) / n
+				local xa, ya = legAt(su, sv, za)
+				local xb, yb = legAt(su, sv, zb)
+				local w = D.STOOL_LEG + (D.STOOL_LEG_FOOT - D.STOOL_LEG) * (i - 1 / 2) / n
+				Kit.segment(m, "Leg", xa, ya, za, xb, yb, zb, w, f.frame)
+			end
+			local x, y = legAt(su, sv, z0)
+			local s = D.STOOL_LEG_FOOT + 2 * D.COLLAR_D
+			Kit.boxAt(m, "Sabot", x, y, zFloor + D.SABOT_H / 2, s, s, D.SABOT_H, yaw, f.trim)
+		end
+	end
+	-- corner blocks inside the leg tops, under the seat pan
+	for _, su in { -1, 1 } do
+		for _, sv in { -1, 1 } do
+			local x, y = local2(cx, cy, yaw, su * (a - D.STOOL_LEG), sv * (a - D.STOOL_LEG))
+			Kit.boxAt(m, "CornerBlock", x, y, (zApron + zPan) / 2, D.STOOL_LEG, D.STOOL_LEG, zPan - zApron, yaw, f.frame)
+		end
+	end
+	-- apron rails between the leg tops, under the seat pan
+	for _, side in { { 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 } } do
+		local x, y = local2(cx, cy, yaw, side[1] * a, side[2] * a)
+		local alongU = side[1] == 0
+		Kit.boxAt(m, "Apron", x, y, (zApron + zPan) / 2, alongU and 2 * a - D.STOOL_LEG or D.STRETCHER,
+			alongU and D.STRETCHER or 2 * a - D.STOOL_LEG, zPan - zApron, yaw, f.frame)
+	end
+	-- stretchers at the footrest's height (the front one, under the knees, in trim), with through-tenons and
+	-- wedges on the legs' outer faces when opts.joinery gives their finish
+	local zRing = zSeat - Plan.SEAT_Z
+	for _, side in { { 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 } } do
+		local ends = {}
+		for _, s in { -1, 1 } do
+			local su, sv = side[1] ~= 0 and side[1] or s, side[2] ~= 0 and side[2] or s
+			local x, y = legAt(su, sv, zRing)
+			table.insert(ends, { x, y })
+		end
+		local front = side[2] > 0
+		Kit.segment(m, "Stretcher", ends[1][1], ends[1][2], zRing, ends[2][1], ends[2][2], zRing, D.STRETCHER,
+			front and f.trim or f.frame)
+		if opts.joinery then
+			local dx, dy = ends[2][1] - ends[1][1], ends[2][2] - ends[1][2]
+			local len = math.sqrt(dx * dx + dy * dy)
+			local ux, uy = dx / len, dy / len
+			local o = D.STOOL_LEG_FOOT / 2 + D.TENON / 2
+			for i, e in ends do
+				local s = i == 1 and -1 or 1
+				local tx, ty = e[1] + s * ux * o, e[2] + s * uy * o
+				Kit.segment(m, "Tenon", tx - ux * D.TENON / 2, ty - uy * D.TENON / 2, zRing, tx + ux * D.TENON / 2,
+					ty + uy * D.TENON / 2, zRing, D.STRETCHER, opts.joinery, { decor = true })
+				local wx, wy = tx + s * ux * D.TENON / 2, ty + s * uy * D.TENON / 2
+				Kit.segment(m, "Wedge", wx, wy, zRing - D.STRETCHER / 2, wx, wy, zRing + D.STRETCHER / 2, D.WEDGE_W,
+					f.frame, { decor = true })
+			end
+		end
+	end
+	if opts.back then
+		local zb = zSeat + D.STOOL_BACK_H
+		local ph = D.STOOL_BACK_H / 2
+		for _, su in { -1, 1 } do
+			local x, y = local2(cx, cy, yaw, su * a, -a)
+			Kit.boxAt(m, "BackPost", x, y, (zc + zb) / 2, D.STOOL_LEG_FOOT, D.STOOL_LEG_FOOT, zb - zc, yaw, f.frame)
+		end
+		local x, y = local2(cx, cy, yaw, 0, -a)
+		Kit.boxAt(m, "BackPad", x, y, zb - ph / 2, 2 * a - D.STOOL_LEG_FOOT, D.STOOL_BACK_T, ph, yaw, f.seat)
+		Kit.boxAt(m, "BackWelt", x, y, zb - ph / 2, 2 * a - D.STOOL_LEG_FOOT + 2 * D.WELT_D, D.STOOL_BACK_T - 2 * D.WELT_D,
+			ph + 2 * D.WELT_D, yaw, f.piping, { decor = true })
+	end
+end
+
+-- Stool centred on plan (cx, cy), facing plan yaw `yaw`, standing on zFloor, its seat's top at zSeat.
+-- Kinds "post" and "block" (the first builds; finishes {seat, post}): a square Seat 2 x STOOL_HALF, SEAT_T
+-- thick, in finishes.seat; under it, "post" (bar height): a STOOL_POST-square post on a STOOL_BASE-square base
+-- plate STOOL_BASE_T thick, both in finishes.post; "block" (low): a block set back BASE_INSET under the seat,
+-- in finishes.seat.
+-- The detailed family (phase 5c1, A2 A4 A5 A15; finishes {seat, piping, frame, trim}), any seat height:
+--   "bar"      a round STOOL_HALF cushion (body, top panel, welts; its Seat the inscribed square, unseen in
+--              the panel), a seat pan, a swivel plate on a brass bearing, a turned post of STOOL_POST_SEGS
+--              sections narrowing upward with brass collars at its foot, top and footring, a brass footring
+--              FOOTRING_IN in from the seat's edge at zSeat - SEAT_Z (the feet hang as from a chair) on
+--              spokes, a disc base STOOL_BASE across with a brass rim on brass sabots: about 40 parts;
+--   "counter"  a square cushion (body, its top panel the Seat, welts), a seat pan, four splayed legs tapering
+--              in STOOL_POST_SEGS sections onto brass sabots, apron rails, stretchers at the footrest height
+--              (the front one brass), corner blocks: about 33 parts.
+-- opts (detailed kinds only): back (a low backrest on two posts; C8: none in ECLIPSE), footring (bar; default
+-- on), swivel (bar: default on; counter: default off), joinery (counter: the finish of through-tenon ends,
+-- with wedges, where the stretchers pierce the legs: A3, for wood frames).
+function Furniture.stool(parent, name, cx, cy, yaw, zFloor, zSeat, kind, finishes, opts)
 	local m = model(parent, name)
+	if kind == "bar" then
+		barStool(m, cx, cy, yaw, zFloor, zSeat, finishes, opts or {})
+		return m
+	elseif kind == "counter" then
+		counterStool(m, cx, cy, yaw, zFloor, zSeat, finishes, opts or {})
+		return m
+	end
 	local h = Plan.STOOL_HALF
 	local zUnder = zSeat - D.SEAT_T
 	Kit.boxAt(m, "Seat", cx, cy, zSeat - D.SEAT_T / 2, 2 * h, 2 * h, D.SEAT_T, yaw, finishes.seat, { className = "Seat" })
@@ -54,6 +302,66 @@ function Furniture.stool(parent, name, cx, cy, yaw, zFloor, zSeat, kind, finishe
 	else
 		local b = h - D.BASE_INSET
 		Kit.box(m, "Base", cx - b, cy - b, zFloor, cx + b, cy + b, zUnder, finishes.seat)
+	end
+	return m
+end
+
+-- Child booster seat (A2) centred on plan (cx, cy), facing plan yaw `yaw`, standing on a chair seat at zBase:
+-- a box of four BOOSTER_T boards BOOSTER_W square up to its cushion, the cushion (A5, its top panel the Seat)
+-- with its top BOOSTER_H above zBase, a back board BOOSTER_BACK_H above the seat with a padded face, and side
+-- rails BOOSTER_ARM_H above it. Finishes f: frame, seat, piping; opts.joinery: the finish of through-tenon
+-- ends on the side boards where the back board meets them (A3). About 13 parts (17 with joinery).
+function Furniture.booster(parent, name, cx, cy, yaw, zBase, f, opts)
+	opts = opts or {}
+	local m = model(parent, name)
+	local h, t = D.BOOSTER_W / 2, D.BOOSTER_T
+	local zSeat = zBase + D.BOOSTER_H
+	local zc = zSeat - D.STOOL_CUSHION_H
+	for _, b in { { 0, h - t / 2, D.BOOSTER_W, t }, { 0, -h + t / 2, D.BOOSTER_W, t }, { h - t / 2, 0, t, D.BOOSTER_W - 2 * t },
+		{ -h + t / 2, 0, t, D.BOOSTER_W - 2 * t } } do
+		local x, y = local2(cx, cy, yaw, b[1], b[2])
+		Kit.boxAt(m, "BoosterBoard", x, y, (zBase + zc) / 2, b[3], b[4], zc - zBase, yaw, f.frame)
+	end
+	local inner = D.BOOSTER_W - 2 * t
+	local cxs, cys = local2(cx, cy, yaw, 0, t / 2)
+	cushion(m, cxs, cys, yaw, inner, inner - t, zc, zSeat, f, true)
+	local zb = zSeat + D.BOOSTER_BACK_H
+	local bx, by = local2(cx, cy, yaw, 0, -h + t / 2)
+	Kit.boxAt(m, "BoosterBack", bx, by, (zc + zb) / 2, D.BOOSTER_W, t, zb - zc, yaw, f.frame)
+	local px, py = local2(cx, cy, yaw, 0, -h + t + D.WELT_H / 2)
+	Kit.boxAt(m, "BoosterBackPad", px, py, (zSeat + zb) / 2, inner, D.WELT_H, zb - zSeat - t, yaw, f.seat)
+	local za = zSeat + D.BOOSTER_ARM_H
+	for _, s in { -1, 1 } do
+		local x, y = local2(cx, cy, yaw, s * (h - t / 2), 0)
+		Kit.boxAt(m, "BoosterRail", x, y, (zc + za) / 2, t, D.BOOSTER_W - 2 * t, za - zc, yaw, f.frame)
+		if opts.joinery then
+			for _, z in { zSeat, (zSeat + zb) / 2 } do
+				local tx, ty = local2(cx, cy, yaw, s * (h + D.TENON / 2), -h + t / 2)
+				Kit.boxAt(m, "Tenon", tx, ty, z, D.TENON, t, t, yaw, opts.joinery, { decor = true })
+			end
+		end
+	end
+	return m
+end
+
+-- Round high-top table `name` centred on plan (cx, cy), its top of radius r at zTop over a floor at zFloor
+-- (Fitout.roundTable with the A7 profile, a turned pedestal with brass collars, a spider plate under the
+-- top, a disc base with a brass rim on sabots and a brass footring at FOOTREST_Z). Finishes f: field, border,
+-- inlay (the top's profile), frame (pedestal and base), trim (collars, footring, rim, sabots). opts.stools:
+-- the stools round it, each {x, y, yaw faced}, built as Furniture.stool kind opts.stool.kind with
+-- opts.stool.finishes and opts.stool.opts, seats at opts.stool.zSeat. Returns the model (about 40 parts with
+-- no stools).
+function Furniture.highTop(parent, name, cx, cy, r, zFloor, zTop, f, opts)
+	opts = opts or {}
+	local Fitout = require(script.Parent.Fitout)
+	local m = model(parent, name)
+	Fitout.roundTable(m, cx, cy, r, zFloor, zTop, Plan.TABLE_TOP_T, f.frame, nil, {
+		top = { field = f.field, border = f.border, inlay = f.inlay }, collar = f.trim, spider = f.frame,
+		base = { r = r - D.FOOTRING_IN, trim = f.trim }, footring = { z = zFloor + Plan.FOOTREST_Z, finish = f.trim },
+	})
+	local s = opts.stool
+	for i, q in opts.stools or {} do
+		Furniture.stool(m, "Stool_" .. i, q[1], q[2], q[3], zFloor, s.zSeat, s.kind, s.finishes, s.opts)
 	end
 	return m
 end

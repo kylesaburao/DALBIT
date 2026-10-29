@@ -236,6 +236,100 @@ function Props.djGear(m, x, y, z, yaw)
 	return m
 end
 
+-- ---------------------------------------------------------------- bar ware and bottle service (phase 5c1)
+-- Champagne flute: a foot, a stem and the bowl, in `glass`.
+function Props.flute(m, x, y, z, glass)
+	local zs = Props.disc(m, "FluteFoot", x, y, z, D.FLUTE_FOOT_R, D.FLUTE_FOOT_T, glass)
+	local zb = Props.disc(m, "FluteStem", x, y, zs, D.FLUTE_STEM_R, D.FLUTE_STEM_H, glass)
+	return Props.disc(m, "Flute", x, y, zb, D.FLUTE_GLASS_R, D.FLUTE_GLASS_H, glass)
+end
+
+-- Champagne bottle in `glass`: body, a narrower shoulder, the neck and a `foil` capsule over its top.
+function Props.champagne(m, x, y, z, glass, foil)
+	local zs = Props.disc(m, "Champagne", x, y, z, D.CHAMP_R, D.CHAMP_H, glass)
+	local zn = Props.disc(m, "ChampagneShoulder", x, y, zs, (D.CHAMP_R + D.NECK_R) / 2, D.CHAMP_SHOULDER_H, glass)
+	local zf = Props.disc(m, "ChampagneNeck", x, y, zn, D.NECK_R, D.NECK_H - D.CHAMP_FOIL_H, glass)
+	return Props.disc(m, "ChampagneFoil", x, y, zf, D.NECK_R + D.FOOT_H / 2, D.CHAMP_FOIL_H, foil)
+end
+
+-- Sparkler bottle: a champagne bottle with a sparkler stick in its neck and a bright `tip` on it.
+function Props.sparkler(m, x, y, z, glass, foil, tip)
+	local zt = Props.disc(m, "SparklerStick", x, y, Props.champagne(m, x, y, z, glass, foil), D.SPARKLER_R, D.SPARKLER_L,
+		foil)
+	return Props.disc(m, "SparklerTip", x, y, zt, D.SPARK_R, 2 * D.SPARK_R, tip)
+end
+
+-- Square spirit bottle in `glass`: a square body, the neck and a `cap`.
+function Props.spirit(m, x, y, z, glass, cap)
+	local zn = Props.block(m, "Spirit", x, y, z, D.SPIRIT_W, D.SPIRIT_W, D.SPIRIT_H, 0, glass)
+	local zc = Props.disc(m, "SpiritNeck", x, y, zn, D.NECK_R, D.NECK_H - D.CAP_H, glass)
+	return Props.disc(m, "SpiritCap", x, y, zc, D.NECK_R + D.FOOT_H / 2, D.CAP_H, cap)
+end
+
+-- Ice bucket in `finish` with a `rim` band round its top and two handles, `ice` heaped FOOD_H over it, and
+-- BUCKET_BOTTLES champagne bottles (`glass`, `foil`) standing in the ice side by side along plan x.
+function Props.iceBucket(m, x, y, z, finish, rim, ice, glass, foil)
+	local top = Props.disc(m, "Bucket", x, y, z, D.BUCKET_R, D.BUCKET_H, finish)
+	Props.disc(m, "BucketRim", x, y, top - D.HANDLE_H, D.BUCKET_R + D.FOOT_H, D.HANDLE_H, rim)
+	Props.disc(m, "Ice", x, y, top, D.BUCKET_R - D.FOOT_H, D.FOOD_H, ice)
+	for _, s in { -1, 1 } do
+		Props.block(m, "BucketHandle", x, y + s * (D.BUCKET_R + D.HANDLE_H / 2), top - 2 * D.HANDLE_H, D.HANDLE_H * 2,
+			D.HANDLE_H, D.HANDLE_H, 0, rim)
+	end
+	-- the bottles stand on the bucket's floor in equal cells across it
+	for _, s in Props.spread(x - D.BUCKET_R, x + D.BUCKET_R, D.BUCKET_BOTTLES) do
+		Props.champagne(m, s, y, z + D.FOOT_H, glass, foil)
+	end
+	return top
+end
+
+-- Presenter tray sx by sy turned by plan yaw `yaw`, TRAY_T thick in `finish`, on a `rim` band TRAY_RIM proud of
+-- its edge, under the tray's top.
+function Props.presenter(m, x, y, z, sx, sy, yaw, finish, rim)
+	local r = 2 * D.TRAY_RIM
+	Props.block(m, "TrayRim", x, y, z, sx + r, sy + r, D.TRAY_T - D.TRAY_RIM, yaw, rim)
+	return Props.block(m, "PresenterTray", x, y, z, sx, sy, D.TRAY_T, yaw, finish)
+end
+
+-- A booth table's bottle service centred on (x, y) at z, along plan yaw 0: on a presenter tray, an ice bucket
+-- with its bottles in the middle, a sparkler bottle at each end, and a set of FLUTES flutes in a row in front
+-- (plan -y) and behind; finishes f: tray, rim, bucket, ice, glass (bottles), foil, tip (the sparkler), flute.
+function Props.bottleService(m, x, y, z, f)
+	local zt = Props.presenter(m, x, y, z, D.TRAY_L, D.TRAY_W, 0, f.tray, f.rim)
+	Props.iceBucket(m, x, y, zt, f.bucket, f.rim, f.ice, f.glass, f.foil)
+	local e = D.TRAY_L / 2 - D.CHAMP_R - D.TRAY_RIM
+	for _, s in { -1, 1 } do
+		Props.sparkler(m, x + s * e, y, zt, f.glass, f.foil, f.tip)
+	end
+	local row = D.TRAY_W / 2 - D.FLUTE_FOOT_R - D.TRAY_RIM
+	for i, fx in Props.spread(x - e, x + e, D.FLUTES) do
+		Props.flute(m, fx, y + alternate(i) * row, zt, f.flute)
+	end
+	return m
+end
+
+-- Tea light: a `holder`, its candle (`wax`) and the LED `flame`.
+function Props.teaLight(m, x, y, z, holder, wax, flame)
+	Props.disc(m, "TeaLightHolder", x, y, z, D.TEALIGHT_R, D.TEALIGHT_H, holder)
+	local zw = Props.disc(m, "TeaLight", x, y, z + D.FOOT_H, D.TEALIGHT_R - D.FOOT_H, D.TEALIGHT_H / 2, wax)
+	return Props.disc(m, "Flame", x, y, zw, D.FLAME_R, D.FLAME_H, flame)
+end
+
+-- Cordless table lamp: a `base` disc and stem, a glowing `shade`, a cap disc on it.
+function Props.cordlessLamp(m, x, y, z, base, shade)
+	local h, sh = D.CORDLESS_H, D.CORDLESS_SHADE_H
+	local zs = Props.disc(m, "LampFoot", x, y, z, D.CORDLESS_R, D.FOOT_H, base)
+	local zt = Props.disc(m, "LampStem", x, y, zs, D.CORDLESS_STEM_R, h - sh - D.FOOT_H - D.FOOT_H, base)
+	local zc = Props.disc(m, "LampShade", x, y, zt, D.CORDLESS_R, sh, shade)
+	return Props.disc(m, "LampCap", x, y, zc, D.CORDLESS_R, D.FOOT_H, base)
+end
+
+-- Jigger: two cups end to end, in `finish`.
+function Props.jigger(m, x, y, z, finish)
+	local zc = Props.disc(m, "Jigger", x, y, z, D.JIGGER_R, D.JIGGER_H, finish)
+	return Props.disc(m, "Jigger", x, y, zc, D.JIGGER_R / 2 + D.FOOT_H, D.JIGGER_H, finish)
+end
+
 -- ---------------------------------------------------------------- table setting
 -- The setting of a grill table with geometry g (Build.Furniture.tableGeometry): at each place a
 -- plate PLATE_EDGE in from the long edge in front of the seat, and the chopsticks across the

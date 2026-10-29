@@ -628,7 +628,8 @@ CLUB_CHAIR_OFF = round(CLUB_TABLE_HALF + CLUB_CHAIR_GAP + CLUB_CHAIR_HALF, 2)   
 BANQUETTE_REACH = round(2 * (CLUB_CHAIR_GAP + CLUB_TABLE_HALF + CLUB_CHAIR_HALF), 2)   # bench front
                                             # to the far side of the chair opposite
 C1_CLEAR_Y = RING[0] + COL_R + CLEAR_COLUMN  # north of this, seating in UMBRA's east is clear of column C1
-FACE_W, FACE_S = 90, 180                    # plan yaws of a seat facing west, south (the build's convention)
+FACE_N, FACE_W, FACE_S, FACE_E = 0, 90, 180, 270   # plan yaws of a seat or front facing north, west, south,
+                                            # east (the build's convention: counter-clockwise from north)
 
 
 def umbra_banquettes():
@@ -758,6 +759,277 @@ TINTED_GLASS = ((INT_X, PLATE - GLASS_IN, PLATE - GLASS_IN, PLATE - GLASS_IN),  
                 (INT_X, GLASS_IN, PLATE - GLASS_IN, GLASS_IN))                           # east, south): black-tinted
                                             # glass, no wall behind
 VIP_RAILS = vip_rails()
+
+# ---------------------------------------------------------------- ECLIPSE fit-out: furniture, dressing and rig
+DOOR_LEAF_T = 0.4                           # door leaf thickness: the build's Kit.Detail.LEAF_T, which the parked
+                                            # flush-door leaf below is registered with
+CLUB_DOOR_LEAF = (INT_X - DOOR_LEAF_T, CLUB_DOOR[1], INT_X, 2 * CLUB_DOOR[1] - CLUB_DOOR[0])   # the flush door
+                                            # parked open flat on the HWA face, north of its opening (hinged there)
+CLUB_PLAQUE_W = 2                           # backlit ECLIPSE plaque beside the flush door: a hand span wide
+CLUB_PLAQUE_GAP = 1                         # door jamb to the plaque: room for the door's edge-glow frame
+CLUB_DOOR_PLAQUE = (CLUB_DOOR[0] - CLUB_PLAQUE_GAP - CLUB_PLAQUE_W, CLUB_DOOR[0] - CLUB_PLAQUE_GAP)   # (y range) on
+                                            # INT_X's HWA face, south of the door: the parked leaf covers the north
+LEDGE_D = 1                                 # leaning ledges (pit rail, walls, column rings): a drink and a forearm
+                                            # deep, out from the rail line or the wall face
+LEDGE_FOOT_SET = 0.7                        # rail line or wall face to the foot rail's centre: under the ledge, so
+                                            # a standing guest's toes find it and the footprint stays LEDGE_D
+CLUB_COL_RINGS = tuple((x, y) for (x, y) in COLS if x > INT_X and y > PARTITION_Y)   # C2 and C3, the columns
+                                            # standing in ECLIPSE: each wears a drink-ledge ring at standing height
+CLUB_COL_RING_R = COL_R + LEDGE_D           # the ring's outer radius, as deep as the other ledges; furniture keeps
+                                            # CLEAR_AISLE from it for the people standing there
+club_ring_keep = CLUB_COL_RING_R + CLEAR_AISLE   # a ring's centre to the nearest furniture (lower case: not exported)
+
+
+def pit_ledges():
+    """The PIT_RAILS segments that carry a leaning ledge, as (x0, y0, x1, y1) lines: the west runs, stopped half a
+    primary route past the vestibule's corners so the 12-wide routes round its inner door keep their width, and
+    the north runs, stopped where their footprint keeps CLEAR_AISLE from C3's ring. The south runs face the aisle
+    to the VIP gap (VIP rail to pit 6.8, less than a ledge plus an aisle), so they stay plain rails."""
+    px0, py0, px1, py1 = DANCE
+    lo, hi = VESTIBULE[1] - CLEAR_PRIMARY / 2, VESTIBULE[3] + CLEAR_PRIMARY / 2
+    rx, ry = max(CLUB_COL_RINGS, key=lambda c: c[1])   # C3, north-east of the pit
+    stop = math.floor(rx - math.sqrt(club_ring_keep ** 2 - (ry - py1 - LEDGE_D) ** 2))   # whole stud
+    out = []
+    for (x0, y0, x1, y1) in PIT_RAILS:
+        if x0 == x1 == px0:
+            for (a, b) in ((y0, min(y1, lo)), (max(y0, hi), y1)):
+                if b > a:
+                    out.append((x0, a, x1, b))
+        elif y0 == y1 == py1:
+            out.append((x0, y0, min(x1, stop), y1))
+    return tuple(out)
+
+
+PIT_LEDGES = pit_ledges()
+CLUB_WALL_LEDGES = (                        # (x0, y0, x1, y1, face): wall lines carrying a leaning ledge (standing
+                                            # only); face = plan yaw its front faces, away from the wall
+    (INT_X + INT_WALL, PARTITION_Y + PARTITION_T + SPEAK_DOOR[1] - SPEAK_DOOR[0], INT_X + INT_WALL, VESTIBULE[1],
+     FACE_E),                               # west wall south of the vestibule, from a door's width north of the
+                                            # partition: clear of the bookcase leaf's swing and its walk target
+    (INT_X + INT_WALL + LEDGE_D, VESTIBULE[1], VESTIBULE[2], VESTIBULE[1], FACE_S),   # the vestibule's south wall,
+                                            # outside, meeting the west-wall ledge at its outer edge
+)
+
+
+def ledge_box(x0, y0, x1, y1, face):
+    """Footprint of a ledge on the wall line or rail line (x0, y0)-(x1, y1), LEDGE_D deep toward its front."""
+    d = LEDGE_D
+    return {FACE_E: (x0, y0, x0 + d, y1), FACE_W: (x0 - d, y0, x0, y1),
+            FACE_N: (x0, y0, x1, y0 + d), FACE_S: (x0, y0 - d, x1, y0)}[face]
+
+
+def pit_ledge_face(seg):
+    """The club-floor side of a pit ledge: west runs face west, north runs north."""
+    return FACE_W if seg[0] == seg[2] else FACE_N
+
+
+CLUB_HIGHTOP_R = 1.5                        # round counter-height top (brass footring): four drinks and elbows
+CLUB_HIGHTOP_STOOL_OFF = round(CLUB_HIGHTOP_R + CLUB_CHAIR_GAP + STOOL_HALF, 2)   # top centre to a stool's centre:
+                                            # tucked in as UMBRA's chairs at their tables (rounded: no float noise)
+CLUB_HIGHTOP_REACH = round(CLUB_HIGHTOP_STOOL_OFF + STOOL_HALF, 2)   # top centre to a stool's outer edge
+club_hightop_steps = {2: (0, 180), 3: (0, 90, 270), 4: (0, 90, 180, 270)}   # stool yaws from the first: two face
+                                            # each other, three leave the side opposite the first open
+club_north_y = DANCE[3] + LEDGE_D + CLEAR_AISLE + CLUB_HIGHTOP_R   # the north band's high-top row: an aisle off
+                                            # the pit's north ledges (lower case: not exported)
+CLUB_HIGHTOPS = (                           # (x, y, stools, yaw): stools at bar height, the first at plan yaw `yaw`
+                                            # from the top's centre (0 north, 90 west), the rest per the steps above
+    (156, 92, 2, 0), (156, 106, 2, 0), (156, 120, 2, 0),   # west floor: two-tops midway between the west-wall
+                                            # ledge and the VIP rail, stools north and south, at a top's reach
+                                            # both ways plus an aisle (14)
+    (158, 141, 4, 0),                       # the west floor's north end, past the VIP rail's corner
+    (218.5, 89, 2, FACE_W), (218.5, 100, 2, FACE_W),   # south-east corner, between the VIP rail and the east
+                                            # banquette, south of C2's ring
+)
+
+
+def hightop_stools(top):
+    """Stool centres and the plan yaw each faces (toward the top) round one CLUB_HIGHTOPS entry."""
+    x, y, n, yaw = top
+    out = []
+    for s in club_hightop_steps[n]:
+        a = (yaw + s) % 360
+        t = math.radians(a)
+        out.append((round(x - CLUB_HIGHTOP_STOOL_OFF * math.sin(t), 2), round(y + CLUB_HIGHTOP_STOOL_OFF * math.cos(t), 2),
+                    (a + FACE_S) % 360))    # FACE_S is half a turn: the stool faces back toward the top
+    return tuple(out)
+
+
+def standing_box(top):
+    """Footprint of a standing high-top: the top alone."""
+    x, y = top
+    return (x - CLUB_HIGHTOP_R, y - CLUB_HIGHTOP_R, x + CLUB_HIGHTOP_R, y + CLUB_HIGHTOP_R)
+
+
+def hightop_box(top):
+    """Axis-aligned footprint of a high-top and its stools."""
+    x, y = top[0], top[1]
+    xs = [x - CLUB_HIGHTOP_R, x + CLUB_HIGHTOP_R] + [sx + d * STOOL_HALF for (sx, _, _) in hightop_stools(top)
+                                                     for d in (-1, 1)]
+    ys = [y - CLUB_HIGHTOP_R, y + CLUB_HIGHTOP_R] + [sy + d * STOOL_HALF for (_, sy, _) in hightop_stools(top)
+                                                     for d in (-1, 1)]
+    return (round(min(xs), 2), round(min(ys), 2), round(max(xs), 2), round(max(ys), 2))
+
+
+CLUB_HIGHTOP_STOOLS = tuple(hightop_stools(t) for t in CLUB_HIGHTOPS)   # per top: (x, y, yaw faced) of each stool
+CLUB_STANDING_TOPS = ((176, club_north_y), (185, club_north_y), (203.5, club_north_y))   # (x, y) standing high-tops
+                                            # (CLUB_HIGHTOP_R, no stools): the north band's drink zone between the
+                                            # pit's north ledges and the sunken lounge, an aisle from each. The
+                                            # first stands CLEAR_PRIMARY clear of the service bar's stools, the
+                                            # second an aisle east of it, west of the pit's north opening (x 189-201,
+                                            # kept clear); the third east of the opening, CLEAR_AISLE from C3's ring.
+                                            # Registered as the top alone: guests stand in the aisles round it, as
+                                            # at the ledges
+CLUB_BANQUETTE_SEAT = 2.5                   # ECLIPSE's low black-leather lounge seats: a deep seat
+CLUB_BANQUETTE_BACK = 1                     # and an upholstered back
+CLUB_BANQUETTE_D = CLUB_BANQUETTE_SEAT + CLUB_BANQUETTE_BACK
+CLUB_COCKTAIL_R = 1.2                       # low round cocktail table in front of a banquette
+CLUB_BANQUETTE_PITCH = 2 * SEAT_PITCH       # one cocktail table per two seats
+club_e = PLATE - GLASS_IN                   # the club's east and north tinted glass line (lower case: not exported)
+CLUB_BANQUETTES = (                         # (x0, y0, x1, y1, face): runs against a wall or the tinted glass (the
+                                            # build insets a glass-side back by MULLION_D / 2); face = plan yaw the
+                                            # seats face
+    (club_e - CLUB_BANQUETTE_D, PARTITION_Y + PARTITION_T, club_e, 110, FACE_W),   # east glass south of C2: it
+                                            # ends where its last table keeps CLEAR_AISLE from C2's ring
+    (club_e - CLUB_BANQUETTE_D, 130, club_e, DJ_PLATFORM[1], FACE_W),   # east glass from C2 (its first table keeps
+                                            # CLEAR_AISLE from the ring) to the DJ's south speaker
+    (club_e - CLUB_BANQUETTE_D, DJ_PLATFORM[3], club_e, 206, FACE_W),   # east glass from the DJ's north speaker,
+                                            # ending 14 south of C3: out of the corner round C3
+    (INT_X + INT_WALL, VESTIBULE[3], INT_X + INT_WALL + CLUB_BANQUETTE_D, VESTIBULE[3] + CLEAR_AISLE, FACE_E),
+                                            # the west-wall lounge alcove between the vestibule and the back-bar,
+                                            # an aisle long: its table keeps CLEAR_AISLE from the service bar's end
+)
+
+
+def banquette_tables(run):
+    """Cocktail-table centres (x, y) along a banquette run, BANQUETTE_GAP off its seat front, one per
+    CLUB_BANQUETTE_PITCH; a run shorter than the pitch takes one table at its middle."""
+    x0, y0, x1, y1, face = run
+    along = (y0, y1) if face in (FACE_E, FACE_W) else (x0, x1)
+    cs = pitch_row(*along, CLUB_BANQUETTE_PITCH) or [sum(along) / 2]
+    off = BANQUETTE_GAP + CLUB_COCKTAIL_R
+    if face == FACE_W:
+        return tuple((round(x0 - off, 2), c) for c in cs)
+    if face == FACE_E:
+        return tuple((round(x1 + off, 2), c) for c in cs)
+    if face == FACE_S:
+        return tuple((c, round(y0 - off, 2)) for c in cs)
+    return tuple((c, round(y1 + off, 2)) for c in cs)
+
+
+CLUB_BANQUETTE_TABLES = tuple(banquette_tables(r) for r in CLUB_BANQUETTES)   # per run, in order
+CLUB_BANQUETTE_SEATS = tuple(round(max(r[2] - r[0], r[3] - r[1]) / SEAT_PITCH) for r in CLUB_BANQUETTES)   # seats
+                                            # per run at SEAT_PITCH, to the nearest whole seat
+CLUB_LOUNGE_DROP = PIT_DEPTH / 2            # the sunken sofa lounge: one of the pit's two risers down
+CLUB_LOUNGE = (math.ceil(SERVICE_FRONT + BAR_STOOL_SET + STOOL_HALF + CLEAR_AISLE),   # (x0, y0, x1, y1) along the
+               club_north_y + CLUB_HIGHTOP_R + CLEAR_AISLE,   # north glass: an aisle (whole stud) east of the
+               CLUB_COL_RINGS[-1][0] - club_ring_keep, club_e)   # service bar's stools, an aisle north of the
+                                            # north high-tops, and out of C3's corner (CLEAR_AISLE from its ring)
+CLUB_COFFEE_HALF = (SEAT_PITCH - BANQUETTE_GAP, 1.5)   # lit coffee table (half x, half y): the sofa across it seats
+                                            # two at SEAT_PITCH; 3 deep, an arm's reach from every seat
+CLUB_SOFA_D = CLUB_BANQUETTE_D              # the lounge sofas: the banquettes' seat and back
+club_group_w = 2 * (CLUB_COFFEE_HALF[0] + BANQUETTE_GAP + CLUB_SOFA_D)   # a sofa group's width (not exported)
+CLUB_SOFA_GROUPS = tuple((x, CLUB_LOUNGE[1] + CLUB_SOFA_D + BANQUETTE_GAP + CLUB_COFFEE_HALF[1])
+                         for x in (CLUB_LOUNGE[0] + club_group_w / 2, CLUB_LOUNGE[2] - club_group_w / 2))   # coffee
+                                            # table centres: one U of sofas at each end of the lounge, open north to
+                                            # the glass and the city, the step opening between them
+
+
+def sofa_group(g):
+    """The three sofas (x0, y0, x1, y1, face) of a lounge group round its coffee table at g: one along the lounge's
+    south edge facing the city, one each side facing in, as long as the table is deep plus BANQUETTE_GAP."""
+    cx, cy = g
+    h, d, y0 = club_group_w / 2, CLUB_SOFA_D, CLUB_LOUNGE[1]
+    ye = cy + CLUB_COFFEE_HALF[1]
+    return ((cx - h, y0, cx + h, y0 + d, FACE_N), (cx - h, y0 + d, cx - h + d, ye, FACE_E),
+            (cx + h - d, y0 + d, cx + h, ye, FACE_W))
+
+
+CLUB_SOFAS = tuple(s for g in CLUB_SOFA_GROUPS for s in sofa_group(g))   # (x0, y0, x1, y1, face), three per group
+CLUB_SOFA_SEATS = tuple(round(max(s[2] - s[0] - (2 * CLUB_SOFA_D if s[4] == FACE_N else 0), s[3] - s[1])
+                              / SEAT_PITCH) for s in CLUB_SOFAS)   # seats per sofa (the south one between the
+                                            # side sofas), to the nearest whole seat
+VIP_RAIL_TABLE_D = 2                        # counter-height table inside the VIP rail's north run: a bucket deep
+VIP_HOST_STAND = (VIP_GAP[1], VIP_RAIL_Y - (SECURITY_PODIUM[3] - SECURITY_PODIUM[1]),
+                  VIP_GAP[1] + SECURITY_PODIUM[2] - SECURITY_PODIUM[0], VIP_RAIL_Y)   # the vestibule podium's size, on
+                                            # the ledge against the rail at the gap's east jamb: the gap stays whole
+VIP_RAIL_TABLE = ((VIP_LEDGE[0], VIP_RAIL_Y - VIP_RAIL_TABLE_D, VIP_GAP[0], VIP_RAIL_Y),
+                  (VIP_HOST_STAND[2], VIP_RAIL_Y - VIP_RAIL_TABLE_D,
+                   min(VIP_LEDGE[2], CLUB_COL_RINGS[0][0] - club_ring_keep), VIP_RAIL_Y))   # both sides of the gap,
+                                            # looking down at the pit and the DJ; the east one stops CLEAR_AISLE
+                                            # (through the rail) from C2's ring
+VIP_RAIL_STOOL_Y = VIP_RAIL_Y - VIP_RAIL_TABLE_D - BAR_STOOL_SET   # stools on the tables' south side
+VIP_RAIL_STOOLS = tuple(tuple(pitch_row(t[0], t[2], SERVICE_STOOL_PITCH)) for t in VIP_RAIL_TABLE)   # (x) per
+                                            # table, at the club's bar-stool pitch
+VIP_RESTROOM_DOOR = ((VIP_LEDGE[0] + VIP_BOOTH_X[0]) / 2 - (SPEAK_DOOR[1] - SPEAK_DOOR[0]) / 2,
+                     (VIP_LEDGE[0] + VIP_BOOTH_X[0]) / 2 + (SPEAK_DOOR[1] - SPEAK_DOOR[0]) / 2)   # (x range) decor
+                                            # door in the partition west of the booths, as wide as the club's other
+                                            # single door
+VIP_CHAMPAGNE_WALL = (VIP_BOOTH_X[0], VIP_BOOTH_X[-1] + BOOTH)   # (x range) lit, on the partition behind and above
+                                            # the booths
+PHOTO_WALL = (SECURITY_PODIUM[2] + 1, VESTIBULE[2] - VESTIBULE_WALL, FACE_N)   # (x0, x1, face) lit ECLIPSE wordmark
+                                            # on the vestibule's south wall, inside face: from a stud past the
+                                            # security podium to the east wall
+CLUB_RIG_MIN_Z = 2 * AVATAR_H               # nothing in the rig hangs lower than this over a walkable floor
+HALO_OUTER = ((DANCE[0] + DANCE[2]) / 2, (DANCE[1] + DANCE[3]) / 2, 15, 30)   # (cx, cy, rx, ry) the halo's outer
+                                            # oval over the pit's centre, its long axis along the pit's; it hangs
+                                            # inside the pit's edge, so its heads reach the whole pit and the VIP
+HALO_INNER = (HALO_OUTER[0], HALO_OUTER[1], 8, 8)   # the inner ring, a circle on the same centre: a moon's halo
+# fixtures and cables at parametric angles (degrees, counter-clockwise from plan +x round each ring's oval)
+HALO_OUTER_HEADS = (0, 90, 180, 270)        # 4 moving heads at E, N, W and S
+HALO_OUTER_STROBES = (45, 135, 225, 315)    # 4 strobes on the diagonals
+HALO_INNER_HEADS = (45, 135, 225, 315)      # 4 moving heads on the inner ring's diagonals
+HALO_INNER_STROBES = (90, 270)              # 2 strobes at N and S
+halo_fix = sorted(HALO_OUTER_HEADS + HALO_OUTER_STROBES)
+HALO_OUTER_CABLES = tuple((a + b) / 2 for a, b in zip(halo_fix, halo_fix[1:] + [halo_fix[0] + 360]))   # 8 cables
+                                            # midway between the outer fixtures: at the fixtures, the E point
+                                            # (cx + rx) would rise through a strip line's wave
+HALO_INNER_CABLES = (0, 90, 180, 270)       # 4 cables at E, N, W and S, N and S on the strobes' clamps; each
+                                            # cable stands a stud from the nearest strip line
+
+
+def halo_point(o, deg):
+    """The plan point of oval o (cx, cy, rx, ry) at parametric angle deg."""
+    t = math.radians(deg)
+    return (o[0] + o[2] * math.cos(t), o[1] + o[3] * math.sin(t))
+
+
+club_gaps = tuple(x + ECLIPSE_STRIP_PITCH / 2 for x in ECLIPSE_STRIP_X[:-1])   # between neighbouring strips
+club_tx, club_ty = (club_gaps[0], club_gaps[-1]), (DANCE[1] + ECLIPSE_STRIP_PITCH, DANCE[3] - ECLIPSE_STRIP_PITCH)
+CLUB_ARRAYS = ((club_tx[0], club_ty[0]), (club_tx[1], club_ty[0]), (club_tx[0], club_ty[1]),
+               (club_tx[1], club_ty[1]))    # flown line arrays, each on its own pair of cables, in the outer strip
+                                            # gaps a strip pitch in from the pit's ends, nearest the sound points at
+                                            # DANCE's corners (same order: SW, SE, NW, NE)
+CLUB_SPEAKER_PAIR = 3 * ECLIPSE_STRIP_PITCH   # the VIP's ceiling pair, a cabinet each side of the ledge's centre:
+                                            # that centre lies on a strip, so an odd number of strip pitches apart
+                                            # puts each cabinet's ceiling plate in a strip gap
+CLUB_VIP_SPEAKERS = tuple(((VIP_LEDGE[0] + VIP_LEDGE[2]) / 2 + s * CLUB_SPEAKER_PAIR / 2,
+                           (VIP_LEDGE[1] + VIP_LEDGE[3]) / 2) for s in (-1, 1))   # (x, y), about its sound point
+CLUB_BAR_SPEAKER = (INT_X + INT_WALL, (SERVICE_BAR[1] + SERVICE_BAR[3]) / 2)   # wall speaker over the back-bar, on the
+                                            # west wall's face at the service bar's sound point
+CLUB_LED_WALL_T = 1                         # LED panel wall behind the DJ
+CLUB_LED_WALL = (club_e - CLUB_LED_WALL_T, DJ_CLUB[1], club_e, DJ_CLUB[3])   # against the east glass, as long as
+                                            # the console
+CLUB_LASERS = tuple(((s[0] + s[2]) / 2, (s[1] + s[3]) / 2) for s in DJ_CLUB_SPEAKERS)   # violet laser emitters on
+                                            # top of the DJ's speakers
+CLUB_HAZE_SET = 1                           # haze machine centre back from the DJ platform's front edge
+CLUB_HAZE = ((DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB_SPEAKERS[0][3] + DJ_CLUB[1]) / 2),
+             (DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB[3] + DJ_CLUB_SPEAKERS[1][1]) / 2))   # in the gaps between the
+                                            # console's ends and the speakers
+CLUB_STRIPS_EXTRA = tuple((x, VESTIBULE[3], x, club_e) for x in
+                          (ECLIPSE_STRIP_X[0] - k * ECLIPSE_STRIP_PITCH for k in
+                           range(1, int((ECLIPSE_STRIP_X[0] - INT_X - INT_WALL) // ECLIPSE_STRIP_PITCH))))   # more
+                                            # music-driven strips at the same pitch, west of the pit's, over the
+                                            # service bar and the north floor, north of the vestibule, stopping a
+                                            # pitch short of the west wall
+CLUB_ACOUSTIC_RUNS = (                      # (x0, y0, x1, y1, face): black fabric panels on the wall faces, skipping
+                                            # the vestibule, the back-bar, the doors and the champagne wall
+    (INT_X + INT_WALL, PARTITION_Y + PARTITION_T, INT_X + INT_WALL, VESTIBULE[1], FACE_E),
+    (INT_X + INT_WALL, VESTIBULE[3], INT_X + INT_WALL, SERVICE_BACK[1], FACE_E),
+    (INT_X + INT_WALL, SERVICE_BACK[3], INT_X + INT_WALL, club_e, FACE_E),
+    (INT_X + INT_WALL, PARTITION_Y + PARTITION_T, SPEAK_DOOR[0], PARTITION_Y + PARTITION_T, FACE_N),
+    (SPEAK_DOOR[1], PARTITION_Y + PARTITION_T, VIP_RESTROOM_DOOR[0], PARTITION_Y + PARTITION_T, FACE_N),
+    (VIP_CHAMPAGNE_WALL[1], PARTITION_Y + PARTITION_T, club_e, PARTITION_Y + PARTITION_T, FACE_N),
+)
 
 
 def core(v, spawn=True, svc_door="west"):
@@ -1141,6 +1413,148 @@ def main_plan(v):
 
 
 # ---------------------------------------------------------------- 02 lower floor
+def eclipse_fitout(v):
+    """ECLIPSE's furniture, dressing and overhead rig: drawn, registered and given walk targets."""
+    out = []
+    lw = 0.6
+    leather, edge, violet = BLACK, "#f4f6f8", "#9b7bd8"   # black leather, white edge light, the violet accent
+    ga = CLEAR_AISLE / 2
+
+    # the flush door's leaf parked open on the HWA face, and the backlit plaque south of the door
+    out.append(v.rect(*CLUB_DOOR_LEAF, fill="#57504a"))
+    reg("lower", "club flush door (parked open)", *CLUB_DOOR_LEAF, kind="solid")
+    out.append(v.rect(INT_X - DOOR_LEAF_T, CLUB_DOOR_PLAQUE[0], INT_X, CLUB_DOOR_PLAQUE[1], fill=edge))
+
+    # vestibule: the security podium registered, the lit wordmark photo wall with room to stand before it
+    reg("lower", "security podium", *SECURITY_PODIUM)
+    pw0, pw1, _ = PHOTO_WALL
+    py = VESTIBULE[1] + VESTIBULE_WALL
+    out.append(v.rect(pw0, py, pw1, py + 0.5, fill=edge))
+    target("lower", "club photo wall", [((pw0 + pw1) / 2, py + ga)])
+
+    # leaning ledges: on the pit's west and north rails and along the walls, a foot rail under each
+    for seg, face in [(s, pit_ledge_face(s)) for s in PIT_LEDGES] + [(l[:4], l[4]) for l in CLUB_WALL_LEDGES]:
+        b = ledge_box(*seg, face)
+        out.append(v.rect(*b, fill="#6b5a48", stroke=INK, stroke_width=lw))
+        f = {FACE_E: (1, 0), FACE_W: (-1, 0), FACE_N: (0, 1), FACE_S: (0, -1)}[face]
+        x0, y0, x1, y1 = seg
+        out.append(v.line(x0 + f[0] * LEDGE_FOOT_SET, y0 + f[1] * LEDGE_FOOT_SET, x1 + f[0] * LEDGE_FOOT_SET,
+                          y1 + f[1] * LEDGE_FOOT_SET, stroke=BRASS, stroke_width=0.8))
+        reg("lower", "club ledge", *b)
+    for (x, y) in CLUB_COL_RINGS:               # drink-ledge rings round C2 and C3
+        out.append(v.circle(x, y, CLUB_COL_RING_R - LEDGE_D / 2, fill="none", stroke="#6b5a48",
+                            stroke_width=LEDGE_D * v.sc))
+
+    # high-tops: round counter-height tops with a brass footring, stools round them
+    for top in CLUB_HIGHTOPS:
+        x, y = top[0], top[1]
+        for (sx, sy, _) in hightop_stools(top):
+            out.append(v.rect(sx - STOOL_HALF, sy - STOOL_HALF, sx + STOOL_HALF, sy + STOOL_HALF, fill="#8a7560",
+                              stroke=INK, stroke_width=lw))
+            d = math.hypot(sx - x, sy - y)
+            r = CLUB_HIGHTOP_REACH + ga         # every stool reachable from its own side
+            target("lower", "club high-top stool", [(x + (sx - x) / d * r, y + (sy - y) / d * r)])
+        out.append(v.circle(x, y, CLUB_HIGHTOP_R, fill="#2a2624", stroke=BRASS, stroke_width=1))
+        reg("lower", "club high-top", *hightop_box(top))
+    for (x, y) in CLUB_STANDING_TOPS:           # standing tops: the guests' reach drawn dashed, as the hall's
+        out.append(v.circle(x, y, CLUB_HIGHTOP_R + STAND_REACH, fill="none", stroke=FAINT, stroke_width=0.6,
+                            stroke_dasharray="3 2"))
+        out.append(v.circle(x, y, CLUB_HIGHTOP_R, fill="#2a2624", stroke=BRASS, stroke_width=1))
+        reg("lower", "club standing top", *standing_box((x, y)))
+        r = CLUB_HIGHTOP_R + ga                 # any side
+        target("lower", "club standing top", [(x, y - r), (x, y + r), (x - r, y), (x + r, y)])
+
+    # low black-leather banquettes, edge-lit white, with cocktail tables (the west one is the lounge alcove)
+    for run, tables in zip(CLUB_BANQUETTES, CLUB_BANQUETTE_TABLES):
+        x0, y0, x1, y1, face = run
+        out.append(v.rect(x0, y0, x1, y1, fill=leather, stroke="#6b5a48", stroke_width=lw))
+        fx = {FACE_W: (x0, y0, x0, y1), FACE_E: (x1, y0, x1, y1)}[face]   # the lit seat front
+        out.append(v.line(*fx, stroke=edge, stroke_width=1))
+        reg("lower", "club banquette", x0, y0, x1, y1)
+        for (tx, ty) in tables:
+            out.append(v.circle(tx, ty, CLUB_COCKTAIL_R, fill="#2a2624", stroke=edge, stroke_width=0.6))
+            reg("lower", "club cocktail table", tx - CLUB_COCKTAIL_R, ty - CLUB_COCKTAIL_R, tx + CLUB_COCKTAIL_R,
+                ty + CLUB_COCKTAIL_R)
+            s = 1 if face == FACE_E else -1     # toward the room
+            target("lower", "club banquette", [(tx + s * (CLUB_COCKTAIL_R + ga), ty)])
+
+    # sunken sofa lounge along the north glass, one riser down, open to the city
+    out.append(v.rect(*CLUB_LOUNGE, fill="#2f2a27", stroke="#8a7560", stroke_width=1))
+    for g in CLUB_SOFA_GROUPS:
+        for (x0, y0, x1, y1, face) in sofa_group(g):
+            out.append(v.rect(x0, y0, x1, y1, fill=leather, stroke="#6b5a48", stroke_width=lw))
+            reg("lower", "club lounge sofa", x0, y0, x1, y1)
+        hx, hy = CLUB_COFFEE_HALF
+        out.append(v.rect(g[0] - hx, g[1] - hy, g[0] + hx, g[1] + hy, fill=LIGHT, opacity="0.55", stroke=edge,
+                          stroke_width=0.6))
+        reg("lower", "club lounge coffee table", g[0] - hx, g[1] - hy, g[0] + hx, g[1] + hy)
+        target("lower", "club lounge sofa group", [(g[0], g[1] + hy + ga)])   # in through the U's open north side
+    gap = (CLUB_SOFA_GROUPS[0][0] + CLUB_SOFA_GROUPS[1][0]) / 2
+    target("lower", "club lounge (step opening)", [(gap, CLUB_LOUNGE[1])])
+
+    # VIP: rail tables with stools looking down at the pit, the host stand at the gap, the restroom door and the
+    # champagne wall on the partition
+    for t, xs in zip(VIP_RAIL_TABLE, VIP_RAIL_STOOLS):
+        out.append(v.rect(*t, fill="#2a2624", stroke=BRASS, stroke_width=0.8))
+        for x in xs:
+            out.append(v.rect(x - STOOL_HALF, VIP_RAIL_STOOL_Y - STOOL_HALF, x + STOOL_HALF,
+                              VIP_RAIL_STOOL_Y + STOOL_HALF, fill="#8a7560", stroke=INK, stroke_width=lw))
+        reg("lower", "VIP rail table", *t)
+        reg("lower", "VIP rail stools", xs[0] - STOOL_HALF, VIP_RAIL_STOOL_Y - STOOL_HALF, xs[-1] + STOOL_HALF,
+            VIP_RAIL_STOOL_Y + STOOL_HALF)
+        target("lower", "VIP rail stools", [((t[0] + t[2]) / 2, VIP_RAIL_STOOL_Y - STOOL_HALF - ga)])
+    hs = VIP_HOST_STAND
+    out.append(v.rect(*hs, fill=BRASS))
+    reg("lower", "VIP host stand", *hs)
+    target("lower", "VIP host stand (host)", [((hs[0] + hs[2]) / 2, hs[1] - ga)])
+    pw = PARTITION_Y + PARTITION_T
+    out.append(v.rect(VIP_RESTROOM_DOOR[0], PARTITION_Y, VIP_RESTROOM_DOOR[1], pw, fill="#57504a"))
+    target("lower", "VIP restroom door", [(sum(VIP_RESTROOM_DOOR) / 2, pw + ga)])
+    out.append(v.line(VIP_CHAMPAGNE_WALL[0], PARTITION_Y + 0.5, VIP_CHAMPAGNE_WALL[1], PARTITION_Y + 0.5,
+                      stroke=LIGHT, stroke_width=2))
+    target("lower", "UMBRA hidden door (ECLIPSE side)", [(sum(SPEAK_DOOR) / 2, pw + ga)])
+
+    # acoustic panels on the wall faces
+    for (x0, y0, x1, y1, face) in CLUB_ACOUSTIC_RUNS:
+        d = 0.5                                 # drawn depth only (wall-mounted, not registered)
+        r = (x0, y0, x0 + d, y1) if face == FACE_E else (x0, y0, x1, y0 + d)
+        out.append(v.rect(*r, fill="#1a1817", stroke="#57504a", stroke_width=0.4))
+
+    # overhead (not registered; nothing hangs below CLUB_RIG_MIN_Z over a walkable floor): the extra strips, the
+    # halo's two rings with their heads, strobes and cables, the line arrays, the VIP and bar speakers; on the
+    # DJ platform the LED wall, lasers and haze machines
+    for (x0, y0, x1, y1) in CLUB_STRIPS_EXTRA:
+        out.append(v.line(x0, y0, x1, y1, stroke=edge, stroke_width=0.5, opacity="0.55", stroke_dasharray="6 3"))
+    for o, heads, strobes, cables in ((HALO_OUTER, HALO_OUTER_HEADS, HALO_OUTER_STROBES, HALO_OUTER_CABLES),
+                                      (HALO_INNER, HALO_INNER_HEADS, HALO_INNER_STROBES, HALO_INNER_CABLES)):
+        ring = [halo_point(o, d) for d in range(360)]
+        out.append(f'<polyline points="{" ".join(f"{v.X(x):.2f},{v.Y(y):.2f}" for x, y in ring + ring[:1])}" '
+                   f'fill="none" stroke="#9a9389" stroke-width="{v.sc:.2f}" opacity="0.7"/>')   # drawn a stud wide
+        for d in heads:
+            out.append(v.circle(*halo_point(o, d), 1, fill=violet, stroke=INK, stroke_width=0.5))
+        for d in strobes:
+            x, y = halo_point(o, d)
+            out.append(v.rect(x - 0.7, y - 0.7, x + 0.7, y + 0.7, fill=edge, stroke=INK, stroke_width=0.5))
+        for d in cables:
+            out.append(v.circle(*halo_point(o, d), 0.35, fill=edge))
+    for (x, y) in CLUB_ARRAYS + CLUB_VIP_SPEAKERS:
+        out.append(v.rect(x - 1, y - 1, x + 1, y + 1, fill=BLACK, stroke=CLUB_INK, stroke_width=0.6))
+    bx, by = CLUB_BAR_SPEAKER
+    out.append(v.rect(bx, by - 1, bx + 1, by + 1, fill=BLACK, stroke=CLUB_INK, stroke_width=0.6))
+    out.append(v.rect(*CLUB_LED_WALL, fill=edge, opacity="0.85"))
+    for (x, y) in CLUB_LASERS:
+        out.append(v.circle(x, y, 0.8, fill=violet))
+    for (x, y) in CLUB_HAZE:
+        out.append(v.circle(x, y, 0.7, fill="#9a9389"))
+
+    L = lambda *a, **k: out.append(v.text(*a, **k))
+    L((CLUB_LOUNGE[0] + CLUB_LOUNGE[2]) / 2, club_e - 2, f"sunken lounge −{CLUB_LOUNGE_DROP:g}", size=5.5,
+      fill="#b9a98f", spacing=0.3, halo=False)
+    L((club_tx[0] + club_tx[1]) / 2, club_ty[0] - 1.6, "halo overhead · 8 heads · 6 strobes", size=5,
+      fill="#b9a98f", spacing=0.2, halo=False)
+    return out
+
+
 def lower_plan(v, sec_y):
     out = []
     out.append(v.rect(0, 0, PLATE, PLATE, fill="#d9d1c4", stroke=POCHE, stroke_width=2))
@@ -1268,6 +1682,7 @@ def lower_plan(v, sec_y):
     for x0 in VIP_BOOTH_X:
         u_booth(x0, VIP_BOOTH_Y, True, "club VIP booth", fill=BLACK)
         target("lower", "club VIP booth", [(x0 + BOOTH / 2, VIP_BOOTH_Y + BOOTH + CLEAR_AISLE / 2)])
+    out += eclipse_fitout(v)
 
     # ---- speakeasy (bottom third): bar against the partition, armchairs, booths along the south wall
     ub, uk = UMBRA_BAR, UMBRA_BACK
@@ -1448,11 +1863,11 @@ def lower_plan(v, sec_y):
     L(40, 128, "staff route", size=7, fill=EMBER, rotate=-90, spacing=0.5)
     L(AXIS_X, (SHAFT[1] + SHAFT[3]) / 2, "LIGHT SHAFT BASE", size=7, fill="#7a4e12", weight=700, spacing=0.5,
       rotate=-90, halo=False)
-    L(186, 220, "ECLIPSE", size=11, weight=700, fill=CLUB_INK, spacing=3, halo=False)
-    L(186, 215.5, "night club · top ⅔ · dimly lit", size=7, fill="#b9a98f", spacing=0.4, halo=False)
+    L(195, 197, "ECLIPSE", size=11, weight=700, fill=CLUB_INK, spacing=3, halo=False)
+    L(195, 192.5, "night club · top ⅔ · dimly lit", size=7, fill="#b9a98f", spacing=0.4, halo=False)
     L(195, 172, "DANCE FLOOR", size=9, weight=700, fill=CLUB_INK, spacing=2, halo=False)
     L(195, 167.5, "sunken · 2 steps down", size=7, fill="#e9dcc4", spacing=0.4, halo=False)
-    L(229, 194, "DJ", size=8, weight=700, fill=CLUB_INK, spacing=1.5, halo=False)
+    L(231.5, 176, "DJ", size=8, weight=700, fill=CLUB_INK, spacing=1.5, halo=False)
     L(INT_X + 21, 209, "SERVICE BAR", size=6.5, weight=700, fill=CLUB_INK, spacing=1, rotate=-90, halo=False)
     L(189, 114, "VIP · raised ledge", size=7, weight=700, fill=CLUB_INK, spacing=1, halo=False)
     L(156, CLUB_AXIS_Y, "ENTRY", size=7, weight=700, fill=CLUB_INK, spacing=1.5, halo=False)
@@ -1774,13 +2189,16 @@ def walk_obstacles(level):
                  (-far, -far, INT_X, g), (INT_X, -far, PORTAL_X1, p), (PORTAL_X1, -far, far, g),
                  (-far, PLATE - g, INT_X, far), (INT_X, PLATE - p, PORTAL_X1, far), (PORTAL_X1, PLATE - g, far, far)]
     else:
-        w = LOWER_WALL[1]
-        rects = [(-far, -far, w, far), (PLATE - w, -far, far, far), (-far, -far, far, w), (-far, PLATE - w, far, far)]
+        w = LOWER_WALL[1]                   # the solid perimeter wall west of INT_X; east of it UMBRA and ECLIPSE
+                                            # run to their tinted glass, registered as solid (TINTED_GLASS)
+        rects = [(-far, -far, w, far), (-far, -far, INT_X, w), (-far, PLATE - w, INT_X, far)]
     a, b = CROSS_ARM / 2, CROSS_SPAN / 2
     cx, cy = CROSS
     rects += [(cx - a, cy - b, cx + a, cy + b), (cx - b, cy - a, cx + b, cy + a)]
     rects += [(x0, y0, x1, y1) for (lv, name, kind, x0, y0, x1, y1) in OBST if lv == level and kind != "room"]
     circles = [(x, y, COL_R) for (x, y) in COLS]
+    if level == "lower":
+        circles += [(x, y, CLUB_COL_RING_R) for (x, y) in CLUB_COL_RINGS]   # the drink-ledge rings, solid
     return rects, circles
 
 
@@ -1873,6 +2291,21 @@ def clearance_report():
             gaps.append((g, level, name, f"column {names[px]}{rows[py]}"))
         g = min(rect_gap(r, arm) for arm in arms)
         gaps.append((g, level, name, "centre column B2"))
+    stools = (SERVICE_BAR[0], SERVICE_BAR[1], SERVICE_FRONT + BAR_STOOL_SET + STOOL_HALF, SERVICE_BAR[3])   # the
+                                            # service bar and its stools, as registered
+    pit_boxes = [ledge_box(*seg, pit_ledge_face(seg)) for seg in PIT_LEDGES]
+    wall_boxes = [ledge_box(*l) for l in CLUB_WALL_LEDGES]
+    tops = [hightop_box(t) for t in CLUB_HIGHTOPS] + [standing_box(t) for t in CLUB_STANDING_TOPS]
+    cocktails = [(x - CLUB_COCKTAIL_R, y - CLUB_COCKTAIL_R, x + CLUB_COCKTAIL_R, y + CLUB_COCKTAIL_R)
+                 for run in CLUB_BANQUETTE_TABLES for (x, y) in run]
+    sofas = [s_[:4] for s_ in CLUB_SOFAS]
+    gap_x = (CLUB_SOFA_GROUPS[0][0] + CLUB_SOFA_GROUPS[1][0]) / 2
+    rings = []                              # furniture to ECLIPSE's column drink rings, for the people standing there
+    for (level, name, kind, x0, y0, x1, y1) in OBST:
+        if level == "lower" and kind == "item":
+            for (px, py) in CLUB_COL_RINGS:
+                g = math.hypot(max(0, x0 - px, px - x1), max(0, y0 - py, py - y1)) - CLUB_COL_RING_R
+                rings.append((g, name, f"ring {names[px]}{rows[py]}"))
     west_cubes = max(c[2] for c in channel_cubes(CHANNELS[0]))      # inner (hall-facing) cube faces
     east_cubes = min(c[0] for c in channel_cubes(CHANNELS[1]))
     walk = [
@@ -1896,7 +2329,22 @@ def clearance_report():
         ("club inner door ↔ dance pit", DANCE[0] - VESTIBULE[2], CLEAR_PRIMARY),
         ("dance floor ↔ DJ booth", DJ_CLUB[0] - DANCE[2], CLEAR_AISLE),
         ("VIP rail ↔ dance pit", DANCE[1] - VIP_RAIL_Y - VIP_RAIL_T, CLEAR_AISLE),
-        ("service bar stools ↔ dance pit", DANCE[0] - (INT_X + 18.1), CLEAR_PRIMARY),
+        ("service bar stools ↔ dance pit", DANCE[0] - stools[2], CLEAR_PRIMARY),
+        ("club inner door ↔ pit ledges", min(rect_gap(VESTIBULE, b) for b in pit_boxes), CLEAR_PRIMARY),
+        ("service bar stools ↔ pit ledges", min(rect_gap(stools, b) for b in pit_boxes), CLEAR_PRIMARY),
+        ("service bar stools ↔ high-tops", min(rect_gap(stools, b) for b in tops), CLEAR_PRIMARY),
+        ("high-tops ↔ pit ledges", min(rect_gap(a, b) for a in tops for b in pit_boxes), CLEAR_AISLE),
+        ("high-tops ↔ wall ledges", min(rect_gap(a, b) for a in tops for b in wall_boxes), CLEAR_AISLE),
+        ("banquette tables ↔ high-tops", min(rect_gap(a, b) for a in cocktails for b in tops), CLEAR_AISLE),
+        ("standing tops apart", min(rect_gap(a, b) for a in tops[-len(CLUB_STANDING_TOPS):]
+                                    for b in tops[-len(CLUB_STANDING_TOPS):] if a != b), CLEAR_AISLE),
+        ("high-tops ↔ sunken lounge sofas", min(rect_gap(a, b) for a in tops for b in sofas), CLEAR_AISLE),
+        ("sunken lounge: step opening", min(rect_gap(a, b) for a in sofas for b in sofas
+                                            if a[0] < gap_x < b[0]), CLEAR_AISLE),
+        ("service bar end ↔ sunken lounge", min(rect_gap(stools, b) for b in sofas), CLEAR_AISLE),
+        ("alcove table ↔ service bar", min(rect_gap(a, stools) for a in cocktails), CLEAR_AISLE),
+        ("VIP rail stools ↔ booths", VIP_RAIL_STOOL_Y - STOOL_HALF - (VIP_BOOTH_Y + BOOTH), CLEAR_AISLE),
+        ("host stand ↔ VIP gap (opening left)", VIP_HOST_STAND[0] - VIP_GAP[0], CLEAR_AISLE),
     ]
     bad = [gp for gp in gaps if gp[0] < CLEAR_COLUMN - 1e-6]
     print(f"column clearance (min {CLEAR_COLUMN}): {len(gaps)} pairs checked, {len(bad)} below minimum")
@@ -1904,6 +2352,12 @@ def clearance_report():
         print(f"  tightest  {g:5.1f}  {level:5}  {name} ↔ {col}")
     for g, level, name, col in bad:
         print(f"  VIOLATION {g:5.1f}  {level:5}  {name} ↔ {col}")
+    bad_rings = [r for r in rings if r[0] < CLEAR_AISLE - 1e-6]
+    print(f"column drink rings (min {CLEAR_AISLE}): {len(rings)} pairs checked, {len(bad_rings)} below minimum")
+    for g, name, ring in sorted(rings)[:3]:
+        print(f"  tightest  {g:5.1f}  lower  {name} ↔ {ring}")
+    for g, name, ring in bad_rings:
+        print(f"  VIOLATION {g:5.1f}  lower  {name} ↔ {ring}")
     for label, g, need in walk:
         print(f"  {'ok ' if g >= need else 'LOW'} {g:5.1f} (need {need:2})  {label}")
 
