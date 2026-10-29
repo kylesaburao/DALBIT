@@ -184,6 +184,12 @@ running handoff updates between compactions. The points below summarise it.
 
 ### 5. Holds and interruptions
 
+- **Global pause:** when the user says "pause", follow `docs/PAUSE.md`:
+  PAUSE to every builder → each stops at a safe point, writes its pause
+  record, commits and pushes → the director verifies, writes the pause
+  section of its handoff, updates the dashboard, and tells the user to
+  save the place. Resume runs the same in reverse.
+
 - To pause a builder (history rewrite, the user's break, a collision risk),
   send a STOP message naming exactly what to hold (git writes, place writes)
   and wait for its one-line confirmation before acting. Release it with a
