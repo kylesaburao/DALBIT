@@ -79,6 +79,17 @@ the director and their subagents. The technical quirks and recipes are in
   the user's yes.
 - Push module changes to `ServerStorage.DalbitBuild` (or `DalbitContext`)
   and keep their mirrors in `studio/` byte-identical, checked by checksum.
+  Push with Rojo (`default.project.json`, recipe in TOOLING). Never retype a
+  module through a tool call.
+- **Rojo is a writer.** While `rojo serve` is connected, every save to a
+  mirror under `studio/build` or `studio/context` writes into the place
+  straight away. So:
+  - only the place holder runs and connects it;
+  - no other session edits, checks out, stashes, pulls or rebases files
+    under `studio/` while it is connected;
+  - the holder disconnects it at its phase commit, and before a pause or a
+    compaction, so the next holder starts its own session.
+  - Two-Way Sync stays off.
   The same applies to `Workspace.README` and its mirror.
 - `execute_luau` runs at a restricted capability, so some properties can't
   be read (for example `Lighting.Technology`). Use `inspect_instance`, or ask
