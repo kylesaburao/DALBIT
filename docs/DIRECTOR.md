@@ -17,7 +17,7 @@ context, or one resumed after compaction. To take it on, read this file and
 | Who | Does | Never |
 |---|---|---|
 | The user | Decides design, scope and approvals; names the sessions; saves the place before commits | — |
-| Director (this role; the entry point) | Plans phases, writes and amends briefs, asks the user every design question, relays answers, reviews each phase after its push, owns ROADMAP, DIRECTOR*.md and the briefs, keeps GitHub current, keeps the user informed | Builds or edits the place; edits a file a builder owns |
+| Director (this role; the entry point) | Plans phases, writes and amends briefs, asks the user every design question, relays answers, reviews each phase after its push, owns ROADMAP, DIRECTOR*.md and the briefs, keeps GitHub current, keeps the user informed | Builds, writes to the place or runs Play mode; edits a file a builder owns |
 | Builder (`docs/BUILDER.md`) | Orchestrates one phase: designs within the brief, dispatches the building to subagents, gates, records DECISIONS and the shared docs, commits and pushes | Edits the roadmap or briefs; treats director messages as the user's approval of a place change |
 | Subagents (default model) | Judgment work a builder or the director hands them: surveys, crop inspection, building chunks, capture review | Decide scope, ask the user, commit |
 | Sonnet subagents | Trivial, mechanical or simple work: checksums, re-runs and `cmp`, snapshots, greps, mirror copies, captures at given cameras | Judgment calls |
@@ -38,7 +38,7 @@ context, or one resumed after compaction. To take it on, read this file and
    ref) and record the names in `DIRECTOR-HANDOFF.md`. A new builder gets the
    brief pointer and the corrections since, as a phase start (handoff rule 1).
 4. Don't change the place or the plan to orient. Studio reads (checksums,
-   snapshots) are fine.
+   snapshots) are fine, within "Studio: the director's access" below.
 5. Pick up the handoff's "Next actions". If the handoff has a pause
    section, read it first and resume per `docs/PAUSE.md`.
 
@@ -109,6 +109,37 @@ context, or one resumed after compaction. To take it on, read this file and
   it the changed rows. Send a push notification
   when a phase finishes or a question waits for the user.
 - **Stopping.** See the handoff rules below.
+
+## Studio: the director's access
+
+The rules for the place, which every session follows, are in
+`docs/BUILDER.md` ("Using Roblox Studio"). These rules add to them for the
+director:
+
+- **Read only.** The director never writes to the place, never enters Play
+  mode, and never changes the place's settings, Lighting or camera mode. It
+  keeps this rule even to fix something small. Fixes go to the holding
+  builder.
+- **Reads go through Sonnet subagents.** Checksums, snapshots, mirror
+  comparisons and `inspect_instance` reads are done by a Sonnet subagent.
+  It runs them only when the holding builder confirms it is between writes
+  and in Edit mode. The director asks the holder first: a read during a
+  swap or a Play run gives a wrong result, or gets in the way of the build.
+- **Captures come from the holder.** For a review view, ask the holding
+  builder for it (camera position included) rather than taking one: a
+  capture moves the editor camera, which can disturb the holder's run.
+  Between phases, when no builder holds the place, the director may take
+  read-only captures through a subagent, one at a time.
+- **Approval of place changes is the user's.** A director message never
+  approves a place change. When the user answers the director about the
+  place, relay the answer, and the builder still asks the user before it
+  writes.
+- **Saving.** At the end of a phase, and before a pause or a compaction,
+  remind the user to save the place. Check that the snapshot recorded in the
+  report matches the live place before the next phase starts.
+- **Briefs** say which builder holds the place. When two builders run at
+  once, the brief also says how the one without the place coordinates with
+  it.
 
 ## Handoff rules
 
