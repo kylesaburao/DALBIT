@@ -351,12 +351,37 @@ end
 
 -- Low table over rect r in `finish` (default Oak): a LOUNGE_TOP_T top with its top at zTop on a
 -- base set back TABLE_BASE_INSET, standing on the floor zFloor.
-function Fitout.loungeTable(m, r, zFloor, zTop, finish)
+-- opts (phase 5c1): top {field, border, inlay}: the top with the A7 profile (Fitout.tableTop); glow {line,
+-- light}: a lit `line` round the base's top under the top's overhang (a hidden under-glow), its north one
+-- with a light of kind `light` shining down; trim: a band of that finish BRASS_LINE high, BRASS_LINE_D proud,
+-- round the base's foot.
+function Fitout.loungeTable(m, r, zFloor, zTop, finish, opts)
 	finish = finish or P.Oak
 	local zUnder = zTop - D.LOUNGE_TOP_T
 	local i = D.TABLE_BASE_INSET
 	Kit.box(m, "TableBase", r[1] + i, r[2] + i, zFloor, r[3] - i, r[4] - i, zUnder, finish)
-	Kit.box(m, "TableTop", r[1], r[2], zUnder, r[3], r[4], zTop, finish)
+	if opts and opts.top then
+		Fitout.tableTop(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, { r[3] - r[1], r[4] - r[2] }, zUnder, zTop, opts.top)
+	else
+		Kit.box(m, "TableTop", r[1], r[2], zUnder, r[3], r[4], zTop, finish)
+	end
+	if opts and opts.glow then
+		local base = { r[1] + i, r[2] + i, r[3] - i, r[4] - i }
+		local l = D.CLUB_LINE
+		for _, side in { "N", "S", "W", "E" } do
+			local line = onFace(m, "UnderGlow", base, side, 0, l, zUnder - l, zUnder, opts.glow.line,
+				{ decor = true, CastShadow = false })
+			if side == "N" then
+				Kit.light(line, opts.glow.light, Enum.NormalId.Bottom)
+			end
+		end
+	end
+	if opts and opts.trim then
+		local base = { r[1] + i, r[2] + i, r[3] - i, r[4] - i }
+		for _, side in { "N", "S", "W", "E" } do
+			onFace(m, "BaseBand", base, side, 0, D.BRASS_LINE_D, zFloor, zFloor + D.BRASS_LINE, opts.trim, { decor = true })
+		end
+	end
 	return m
 end
 
@@ -629,12 +654,24 @@ end
 -- PEDESTAL_W-square pedestal; with f.rim, a round one of radius BOOTH_TABLE_HALF (Fitout.roundTable)
 -- with that rim. Finishes f: frame, back, cushion, table; f.cap: a line (decor) BRASS_LINE_D thick on
 -- each back's top.
+-- A11 options in f (phase 5c1; each on only where given, so 5c2 and 5c3 switch them on per zone):
+--   f.pad      a tufted pad BACK_PAD_T thick on each back's inner face from the seat up to the back's top, in
+--              f.pad, with buttons (Fitout.tufts) in f.tuft (default f.pad);
+--   f.rail     {finish, inlay}: a cap rail CAP_RAIL_T thick, CAP_OVER beyond each back's faces, with an inlay
+--              line along its top;
+--   f.plinth   {line, light}: the seat frames on a toe recess KICK_H high set back KICK_D, a `line` lit line
+--              under the overhang along each toe, the first with a light of kind `light` shining down;
+--   f.welt     the seats as A5 cushions (body, top panel as the Seat, welts in f.welt);
+--   f.top      {field, border, inlay}: the table's top with the A7 profile (Fitout.tableTop), on a turned
+--              pedestal with f.trim collars over a disc base with an f.trim rim on sabots.
 function Fitout.booth(m, r, back, zFloor, f)
 	local bt, deep = D.BACK_T, Plan.BOOTH_ARM - D.BACK_T
 	local zSeat = zFloor + Plan.SEAT_Z
 	local zc = zSeat - D.CUSHION_T
 	local zBack = zFloor + D.BOOTH_BACK_H
+	local backs = {}
 	local function backOn(q, side)
+		table.insert(backs, { faceRect(q, side, -bt, 0), side })
 		onFace(m, "Back", q, side, -bt, 0, zFloor, zBack, f.back)
 		if f.cap then
 			onFace(m, "BackCap", q, side, -bt, 0, zBack, zBack + D.BRASS_LINE_D, f.cap, { decor = true })
@@ -646,17 +683,58 @@ function Fitout.booth(m, r, back, zFloor, f)
 		backOn(inner, side)
 		inner = inset(inner, side, bt)
 	end
+	if f.rail then
+		local o = D.CAP_OVER
+		for _, b in backs do
+			local q = b[1]
+			Kit.box(m, "CapRail", q[1] - o, q[2] - o, zBack, q[3] + o, q[4] + o, zBack + D.CAP_RAIL_T, f.rail.finish)
+			local cx, cy, w = (q[1] + q[3]) / 2, (q[2] + q[4]) / 2, D.INLAY_W / 2
+			local alongX = q[3] - q[1] > q[4] - q[2]
+			local zi = zBack + D.CAP_RAIL_T
+			Kit.box(m, "CapInlay", alongX and q[1] or cx - w, alongX and cy - w or q[2], zi, alongX and q[3] or cx + w,
+				alongX and cy + w or q[4], zi + D.INLAY_STEP, f.rail.inlay, { decor = true })
+		end
+	end
+	if f.pad then
+		local pads = { { faceRect(inner, back, -D.BACK_PAD_T, 0), OPPOSITE[back] } }
+		local below = inset(inner, back, D.BACK_PAD_T)
+		for _, side in BESIDE[back] do
+			table.insert(pads, { faceRect(below, side, -D.BACK_PAD_T, 0), OPPOSITE[side] })
+		end
+		for _, pd in pads do
+			local q = pd[1]
+			Kit.box(m, "BackPad", q[1], q[2], zSeat, q[3], q[4], zBack, f.pad)
+			Fitout.tufts(m, q, pd[2], zSeat, zBack, f.tuft or f.pad)
+		end
+	end
 	local zones = { { faceRect(inner, back, -deep, 0), OPPOSITE[back] } }
 	for _, side in BESIDE[back] do
 		table.insert(zones, { faceRect(inset(inner, back, deep), side, -deep, 0), OPPOSITE[side] })
 	end
-	for _, z in zones do
+	for i, z in zones do
 		local q, facing = z[1], z[2]
 		local b = inset(q, facing, D.BASE_INSET)
-		Kit.box(m, "Frame", b[1], b[2], zFloor, b[3], b[4], zc, f.frame)
+		if f.plinth then
+			local zk = zFloor + D.KICK_H
+			Kit.box(m, "Frame", b[1], b[2], zk, b[3], b[4], zc, f.frame)
+			local toe = inset(b, facing, D.KICK_D)
+			Kit.box(m, "FrameToe", toe[1], toe[2], zFloor, toe[3], toe[4], zk, f.frame)
+			local line = onFace(m, "ToeLine", toe, facing, 0, D.CLUB_LINE, zk - D.CLUB_LINE, zk, f.plinth.line,
+				{ decor = true, CastShadow = false })
+			if i == 1 then
+				Kit.light(line, f.plinth.light, Enum.NormalId.Bottom)
+			end
+		else
+			Kit.box(m, "Frame", b[1], b[2], zFloor, b[3], b[4], zc, f.frame)
+		end
 		local axis = (q[3] - q[1] >= q[4] - q[2]) and "x" or "y"
 		local len = axis == "x" and q[3] - q[1] or q[4] - q[2]
-		seatRow(m, q, axis, math.floor(len / Plan.SEAT_PITCH), zc, zSeat, FACING[facing], f.cushion)
+		local n = math.floor(len / Plan.SEAT_PITCH)
+		if f.welt then
+			Fitout.cushionRow(m, q, axis, n, zc, zSeat, FACING[facing], { seat = f.cushion, piping = f.welt })
+		else
+			seatRow(m, q, axis, n, zc, zSeat, FACING[facing], f.cushion)
+		end
 	end
 	local c, h = Fitout.boothTable(r, back), Plan.BOOTH_TABLE_HALF
 	local zTop = zFloor + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T
@@ -666,6 +744,11 @@ function Fitout.booth(m, r, back, zFloor, f)
 	end
 	local zUnder = zTop - Plan.TABLE_TOP_T
 	local p = Plan.PEDESTAL_W / 2
+	if f.top then
+		Fitout.pedestal(m, c[1], c[2], zFloor, zUnder, f.table, f.trim, Plan.STOOL_HALF)
+		Fitout.tableTop(m, c[1], c[2], { 2 * h, 2 * h }, zUnder, zTop, f.top)
+		return m
+	end
 	Kit.box(m, "Pedestal", c[1] - p, c[2] - p, zFloor, c[1] + p, c[2] + p, zUnder, f.table)
 	Kit.box(m, "TableTop", c[1] - h, c[2] - h, zUnder, c[1] + h, c[2] + h, zTop, f.table)
 	return m
@@ -706,8 +789,9 @@ end
 -- cabinet (Fitout.block) up to zCab with a kick on its open sides; above it a back panel BACK_T
 -- thick up to z1, an upright at each end and shelves WALL_SHELF_T thick (Fitout.backBarLayout) in
 -- `shelf` (default finish), each with a `glow` strip (decor) DIFFUSER_T thick set RECESS down in the
--- slot along its back edge, lit by a light of type glowLight (Kit.Light).
-function Fitout.backBar(m, r, back, z0, zCab, z1, finish, glow, shelf, glowLight)
+-- slot along its back edge, lit by a light of type glowLight (Kit.Light). opts.underGlow (phase 5c1): a lit
+-- line of that finish (decor) CLUB_LINE thick under each shelf's front edge, glowing down on the bottles below.
+function Fitout.backBar(m, r, back, z0, zCab, z1, finish, glow, shelf, glowLight, opts)
 	local L = Fitout.backBarLayout(r, back, zCab, z1)
 	local kick = { [OPPOSITE[back]] = true }
 	for _, side in BESIDE[back] do
@@ -724,6 +808,11 @@ function Fitout.backBar(m, r, back, z0, zCab, z1, finish, glow, shelf, glowLight
 		local zg = z - D.RECESS
 		local g = Kit.box(m, "Glow", s[1], s[2], zg - D.DIFFUSER_T, s[3], s[4], zg, glow, { decor = true })
 		Kit.light(g, glowLight)
+		if opts and opts.underGlow then
+			local zu = z - D.WALL_SHELF_T
+			onFace(m, "UnderGlow", b, OPPOSITE[back], -D.CLUB_LINE, 0, zu - D.CLUB_LINE, zu, opts.underGlow,
+				{ decor = true, CastShadow = false })
+		end
 	end
 	return m
 end
@@ -950,7 +1039,45 @@ end
 -- STAND_BASE across and STAND_BASE_T thick, a pedestal PEDESTAL_W across, and a top topT thick with
 -- its top at zTop; with `rim`, a thin line (decor) BRASS_LINE_D proud round the top's edge, set
 -- BRASS_LINE_D in from both its faces.
-function Fitout.roundTable(m, cx, cy, r, zFloor, zTop, topT, finish, rim)
+-- opts (phase 5c1; without it the table is as above): top {field, border, inlay}: the A7 profile
+-- (Fitout.tableTop); collar: a turned pedestal (Fitout.pedestal) with collars in that finish; spider: a
+-- plate in that finish SPIDER_T thick, half the top's radius, under the top; base {r, trim}: a disc base of
+-- radius r (default STAND_BASE / 2) with a rim on sabots in trim (spider: with SPIDER_ARMS arms out to the
+-- edge band); footring {z, finish}: a footring
+-- FOOTRING_IN in from the top's edge at z on spokes from the pedestal.
+function Fitout.roundTable(m, cx, cy, r, zFloor, zTop, topT, finish, rim, opts)
+	if opts then
+		local F = require(script.Parent.Furniture)
+		local zUnder = zTop - topT
+		local zPed = opts.spider and zUnder - D.SPIDER_T or zUnder
+		if opts.spider then
+			Kit.cylinder(m, "Spider", cx, cy, zPed, zUnder, r / 2, opts.spider)
+			-- its arms out under the top's edge band
+			local a0, a1 = r / 2, r - D.TOP_EDGE_IN
+			for k = 0, D.SPIDER_ARMS - 1 do
+				local th = TURN * (k + 1 / 2) / D.SPIDER_ARMS
+				local mid = (a0 + a1) / 2
+				Kit.boxAt(m, "SpiderArm", cx + mid * math.cos(th), cy + mid * math.sin(th), (zPed + zUnder) / 2, a1 - a0,
+					D.STRETCHER, D.SPIDER_T, math.deg(th), opts.spider)
+			end
+		end
+		local ring = opts.footring
+		local zBase = Fitout.pedestal(m, cx, cy, zFloor, zPed, finish, opts.collar,
+			opts.base and opts.base.r or D.STAND_BASE / 2, opts.base and opts.base.trim, ring and { ring.z })
+		if ring then
+			F.footring(m, cx, cy, ring.z, r - D.FOOTRING_IN, 0, ring.finish, true, Plan.PEDESTAL_W / 2 / 2)
+		end
+		if opts.top then
+			Fitout.tableTop(m, cx, cy, r, zUnder, zTop, opts.top)
+		else
+			Kit.cylinder(m, "TableTop", cx, cy, zUnder, zTop, r, finish)
+		end
+		if rim then
+			local d = D.BRASS_LINE_D
+			Kit.cylinder(m, "TableRim", cx, cy, zUnder + d, zTop - d, r + d, rim, { decor = true })
+		end
+		return m, zBase
+	end
 	local zBase, zUnder = zFloor + D.STAND_BASE_T, zTop - topT
 	Kit.cylinder(m, "TableBase", cx, cy, zFloor, zBase, D.STAND_BASE / 2, finish)
 	Kit.cylinder(m, "Pedestal", cx, cy, zBase, zUnder, Plan.PEDESTAL_W / 2, finish)
@@ -1102,5 +1229,536 @@ function Fitout.backlitPanel(m, axis, a0, a1, c, out, z0, z1, frame, fabric, glo
 	offFace(m, "PanelFabric", axis, b0, b1, c, out, (md - D.FABRIC_T) / 2, (md + D.FABRIC_T) / 2, zs, zh, fabric)
 	return m
 end
+
+-- ---------------------------------------------------------------- furniture families (phase 5c1)
+-- Built first in ECLIPSE; every option is off unless given, so other zones switch details on per call.
+
+-- The plan side a seat facing plan yaw `yaw` faces (FACING's inverse; -90 and 270 both face east).
+local function facingSide(yaw)
+	local full = math.deg(TURN)
+	local y = yaw % full
+	for side, v in FACING do
+		if v % full == y then
+			return side
+		end
+	end
+	error("Fitout: no side faces yaw " .. tostring(yaw))
+end
+Fitout.facingSide = facingSide
+
+-- Tufting buttons (A5) on the `face` side of the cushion or pad over rect q from z0 to z1: a grid as near
+-- TUFT_PITCH as fills the face evenly, each a TUFT_R disc TUFT_D proud, in `finish` (decor).
+function Fitout.tufts(m, q, face, z0, z1, finish)
+	local a0, a1 = faceSpan(q, face)
+	local cols = math.max(1, math.round((a1 - a0) / D.TUFT_PITCH))
+	local rows = math.max(1, math.round((z1 - z0) / D.TUFT_PITCH))
+	local f = faceRect(q, face, 0, D.TUFT_D)
+	local alongX = face == "S" or face == "N"
+	for i = 1, cols do
+		local a = a0 + (i - 1 / 2) * (a1 - a0) / cols
+		for j = 1, rows do
+			local z = z0 + (j - 1 / 2) * (z1 - z0) / rows
+			if alongX then
+				Kit.tube(m, "Tuft", a, f[2], z, a, f[4], z, D.TUFT_R, finish, { decor = true })
+			else
+				Kit.tube(m, "Tuft", f[1], a, z, f[3], a, z, D.TUFT_R, finish, { decor = true })
+			end
+		end
+	end
+end
+
+-- n A5 cushions (Furniture.cushion: body, top panel as the Seat, welts) from z0 to z1 filling rect r in a row
+-- along plan `axis`, SEAM_W apart, each facing plan yaw `yaw`; finishes f {seat, piping}. Returns their rects.
+function Fitout.cushionRow(m, r, axis, n, z0, z1, yaw, f)
+	local Furniture = require(script.Parent.Furniture)
+	local a0, a1 = axis == "x" and r[1] or r[2], axis == "x" and r[3] or r[4]
+	local c0, c1 = axis == "x" and r[2] or r[1], axis == "x" and r[4] or r[3]
+	local len = (a1 - a0) / n
+	local out = {}
+	for i = 1, n do
+		local a = a0 + (i - 1 / 2) * len
+		local c = (c0 + c1) / 2
+		local x, y = axis == "x" and a or c, axis == "x" and c or a
+		-- the cushion's own sx runs across its facing: along the row
+		Furniture.cushion(m, x, y, yaw, len - D.SEAM_W, c1 - c0, z0, z1, f, true)
+		local h = (len - D.SEAM_W) / 2
+		table.insert(out, axis == "x" and { a - h, c0, a + h, c1 } or { c0, a - h, c1, a + h })
+	end
+	return out
+end
+
+-- A pedestal centred on plan (cx, cy) from zFloor to zTop in `finish`, on a disc base of radius baseR. With
+-- `collar`, a turned post (Furniture.turnedPost) narrowing from PEDESTAL_W / 2 to half of it, with collars at
+-- its foot, top and each z in `at`; else a plain PEDESTAL_W cylinder. With `trim`, the base is
+-- Furniture.discBase (rim, sabots) in it; else a plain disc STAND_BASE_T thick. Returns the base's top.
+function Fitout.pedestal(m, cx, cy, zFloor, zTop, finish, collar, baseR, trim, at)
+	local Furniture = require(script.Parent.Furniture)
+	local zBase
+	if trim then
+		zBase = Furniture.discBase(m, cx, cy, baseR, zFloor, 0, finish, trim)
+	else
+		zBase = zFloor + D.STAND_BASE_T
+		Kit.cylinder(m, "TableBase", cx, cy, zFloor, zBase, baseR, finish)
+	end
+	local p = Plan.PEDESTAL_W / 2
+	if collar then
+		Furniture.turnedPost(m, cx, cy, zBase, zTop, p, p / 2, finish, collar, at)
+	else
+		Kit.cylinder(m, "Pedestal", cx, cy, zBase, zTop, p, finish)
+	end
+	return zBase
+end
+
+-- A table top with the A7 edge profile centred on plan (cx, cy), from zU to zTop: round of radius `size`, or
+-- a rectangle {sx, sy}. Its lower half is an edge band TOP_EDGE_IN in from the edge in f.border; its upper
+-- half the f.border border, a brass f.inlay line INLAY_W wide TOP_BORDER in from the edge, and the f.field
+-- field inside it, each ring INLAY_STEP below the next one in. Returns the field.
+function Fitout.tableTop(m, cx, cy, size, zU, zTop, f)
+	local zm = (zU + zTop) / 2
+	local st = D.INLAY_STEP
+	local function piece(name, inset, z0, z1, finish, opts)
+		if type(size) == "number" then
+			return Kit.cylinder(m, name, cx, cy, z0, z1, size - inset, finish, opts)
+		end
+		local hx, hy = size[1] / 2 - inset, size[2] / 2 - inset
+		return Kit.box(m, name, cx - hx, cy - hy, z0, cx + hx, cy + hy, z1, finish, opts)
+	end
+	piece("TopEdge", D.TOP_EDGE_IN, zU, zm, f.border)
+	piece("TopBorder", 0, zm, zTop - 2 * st, f.border)
+	piece("TopInlay", D.TOP_BORDER, zm, zTop - st, f.inlay, { decor = true })
+	return piece("Top", D.TOP_BORDER + D.INLAY_W, zm, zTop, f.field)
+end
+
+-- A plan point and helpers for a run along an axis-aligned line (x0, y0)-(x1, y1) whose front faces plan yaw
+-- `face`: at(a, o) is the plan point a along the run from its low end and o out toward the front.
+local function runFrame(x0, y0, x1, y1, face)
+	local side = facingSide(face)
+	local alongX = y0 == y1
+	local a0 = alongX and math.min(x0, x1) or math.min(y0, y1)
+	local a1 = alongX and math.max(x0, x1) or math.max(y0, y1)
+	local c = alongX and y0 or x0
+	local s = (side == "N" or side == "E") and 1 or -1
+	local function at(a, o)
+		if alongX then
+			return a, c + s * o
+		end
+		return c + s * o, a
+	end
+	local function box(m, name, b0, b1, o0, o1, z0, z1, finish, opts)
+		local xa, ya = at(b0, o0)
+		local xb, yb = at(b1, o1)
+		return Kit.box(m, name, math.min(xa, xb), math.min(ya, yb), z0, math.max(xa, xb), math.max(ya, yb), z1, finish, opts)
+	end
+	return { a0 = a0, a1 = a1, at = at, box = box, side = side, alongX = alongX }
+end
+
+-- A leaning ledge (standing only) along the line (x0, y0)-(x1, y1) on a wall face or a rail line, LEDGE_D
+-- deep toward plan yaw `face`, its top at zFloor + COUNTER_Z: a LEDGE_T board whose upper half runs the full
+-- depth in f.top and whose lower half (f.frame) stands LEDGE_EDGE back from the front, a brass f.trim inlay
+-- line along the top LEDGE_EDGE in from the front; supports about every LEDGE_STEP: opts.posts, a free-
+-- standing LEDGE_POST post at the line with a brace to the board's front (for a rail line), else a wall
+-- bracket (a plate on the wall, an arm under the board and a brace); and a brass f.trim foot rail
+-- LEDGE_RAIL_R round, LEDGE_FOOT_SET out from the line with its top at FOOTREST_Z, on a standoff at each
+-- support, with an end cap at each end. About 20 parts per 16 studs.
+function Fitout.ledge(m, x0, y0, x1, y1, face, zFloor, f, opts)
+	opts = opts or {}
+	local R = runFrame(x0, y0, x1, y1, face)
+	local d, t, e = Plan.LEDGE_D, D.LEDGE_T, D.LEDGE_EDGE
+	local zTop = zFloor + Plan.COUNTER_Z
+	local zm, zb = zTop - t / 2, zTop - t
+	R.box(m, "LedgeTop", R.a0, R.a1, 0, d, zm, zTop, f.top)
+	R.box(m, "LedgeEdge", R.a0, R.a1, 0, d - e, zb, zm, f.frame)
+	R.box(m, "LedgeInlay", R.a0, R.a1, d - e - D.INLAY_W, d - e, zTop, zTop + D.INLAY_STEP, f.trim, { decor = true })
+	local rr = D.LEDGE_RAIL_R
+	local zr = zFloor + Plan.FOOTREST_Z - rr
+	local fo = Plan.LEDGE_FOOT_SET
+	local w = opts.posts and D.LEDGE_POST or D.BRACKET_T
+	local n = math.max(1, math.round((R.a1 - R.a0) / D.LEDGE_STEP))
+	for i = 0, n do
+		local a = R.a0 + w / 2 + i * (R.a1 - R.a0 - w) / n
+		local p0, p1 = a - w / 2, a + w / 2
+		local zLow
+		if opts.posts then
+			R.box(m, "LedgePost", p0, p1, 0, w, zFloor, zb, f.frame)
+			zLow = zb - (d - e)
+		else
+			zLow = zb - (d - e)
+			R.box(m, "BracketPlate", p0, p1, 0, D.BRACKET_T, zLow, zb, f.frame)
+			R.box(m, "BracketArm", p0, p1, D.BRACKET_T, d - e, zb - D.BRACKET_T, zb, f.frame)
+		end
+		local xa, ya = R.at(a, w)
+		local xb, yb = R.at(a, d - e)
+		Kit.segment(m, "LedgeBrace", xa, ya, zLow, xb, yb, zb, D.BRACKET_T, f.frame)
+		local sx, sy = R.at(a, opts.posts and w or 0)
+		local rx, ry = R.at(a, fo)
+		Kit.tube(m, "RailStandoff", sx, sy, zr, rx, ry, zr, rr / 2, f.trim)
+	end
+	local ca, cb = R.a0 + D.CAP_L, R.a1 - D.CAP_L
+	local ax, ay = R.at(ca, fo)
+	local bx, by = R.at(cb, fo)
+	Kit.tube(m, "FootRail", ax, ay, zr, bx, by, zr, rr, f.trim)
+	for _, pr in { { R.a0, ca }, { cb, R.a1 } } do
+		local px, py = R.at(pr[1], fo)
+		local qx, qy = R.at(pr[2], fo)
+		Kit.tube(m, "RailCap", px, py, zr, qx, qy, zr, rr + D.COLLAR_D, f.trim)
+	end
+	return m
+end
+
+-- A drink-ledge ring round a round column centred on plan (cx, cy), from radius rIn (the column's face) to
+-- rOut, its top at zFloor + COUNTER_Z: n segments (about RING_SEG long round the outer edge; their outer
+-- corners meet) at evenly turned yaws, each a board as Fitout.ledge's (f.top over an f.frame lower half set
+-- LEDGE_EDGE back from the outer edge) with a brass f.trim band BRASS_LINE high on its outer face;
+-- RING_BRACKETS brackets from the column (a plate, an arm and a brace); and a brass f.trim foot rail of n
+-- tubes LEDGE_FOOT_SET out from the column at FOOTREST_Z, on a standoff at each bracket. About 150 parts.
+function Fitout.ledgeRing(m, cx, cy, rIn, rOut, zFloor, f)
+	local n = math.max(D.RING_BRACKETS, math.ceil(TURN * rOut / D.RING_SEG))
+	local t, e = D.LEDGE_T, D.LEDGE_EDGE
+	local zTop = zFloor + Plan.COUNTER_Z
+	local zm, zb = zTop - t / 2, zTop - t
+	local half = TURN / n / 2
+	local L = 2 * rOut * math.sin(half)
+	local function polar(r, th)
+		return cx + r * math.cos(th), cy + r * math.sin(th)
+	end
+	for k = 0, n - 1 do
+		local th = TURN * k / n
+		local yaw = math.deg(th)
+		local x, y = polar((rIn + rOut) / 2, th)
+		Kit.boxAt(m, "RingTop", x, y, (zm + zTop) / 2, rOut - rIn, L, zTop - zm, yaw, f.top)
+		x, y = polar((rIn + rOut - e) / 2, th)
+		Kit.boxAt(m, "RingEdge", x, y, (zb + zm) / 2, rOut - rIn - e, L * (rOut - e) / rOut, zm - zb, yaw, f.frame)
+		x, y = polar(rOut * math.cos(half) + D.BRASS_LINE_D / 2, th)
+		Kit.boxAt(m, "RingBrass", x, y, zTop - D.BRASS_LINE / 2, D.BRASS_LINE_D, L, D.BRASS_LINE, yaw, f.trim,
+			{ decor = true })
+	end
+	local rr = D.LEDGE_RAIL_R
+	local zr = zFloor + Plan.FOOTREST_Z - rr
+	local rf = rIn + Plan.LEDGE_FOOT_SET
+	for k = 0, n - 1 do
+		local xa, ya = polar(rf, TURN * k / n)
+		local xb, yb = polar(rf, TURN * (k + 1) / n)
+		Kit.tube(m, "RingRail", xa, ya, zr, xb, yb, zr, rr, f.trim)
+	end
+	local reach = rOut - rIn - e
+	for k = 0, D.RING_BRACKETS - 1 do
+		local th = TURN * (k + 1 / 2) / D.RING_BRACKETS
+		local yaw = math.deg(th)
+		local zLow = zb - reach
+		local x, y = polar(rIn + D.BRACKET_T / 2, th)
+		Kit.boxAt(m, "BracketPlate", x, y, (zLow + zb) / 2, D.BRACKET_T, D.BRACKET_T, zb - zLow, yaw, f.frame)
+		x, y = polar(rIn + reach / 2, th)
+		Kit.boxAt(m, "BracketArm", x, y, zb - D.BRACKET_T / 2, reach, D.BRACKET_T, D.BRACKET_T, yaw, f.frame)
+		local xa, ya = polar(rIn, th)
+		local xb, yb = polar(rIn + reach, th)
+		Kit.segment(m, "BracketBrace", xa, ya, zLow, xb, yb, zb, D.BRACKET_T, f.frame)
+		xb, yb = polar(rf, th)
+		Kit.tube(m, "RailStandoff", xa, ya, zr, xb, yb, zr, rr / 2, f.trim)
+	end
+	return m
+end
+
+-- A low lounge banquette or sofa over rect r, its seats facing plan yaw `face` (its back on the other side),
+-- on the floor zFloor, n Seats SEAT_Z up: a back frame BANQUETTE_BACK_FRAME deep from the floor to zFloor +
+-- opts.backH (default LOUNGE_BACK_H) in f.frame; in front of it, opts.backD (the whole back's depth) less the
+-- frame, a back cushion per seat from the seat up to CUSHION_TOP_GAP under the frame's top, with a welt
+-- plate behind its face (f.seat, f.piping), tufted (Fitout.tufts) with opts.tuft; a plinth under the seats
+-- on a toe recess KICK_H high set back KICK_D, with opts.toe {line, light}: a lit line under the overhang
+-- and one light of kind `light` shining down; the seats as A5 cushions (Fitout.cushionRow). Ends (opts.lo,
+-- opts.hi: the run's low and high ends along it): "arm" (an upholstered arm SOFA_ARM_W long up to
+-- SOFA_ARM_H) or a number (a corner that long, cushioned but with no Seat, where two sofas of a U meet).
+-- opts.shelf: a LEDGE_T shelf over the back frame in f.top, SHELF_OVER beyond its front, with an f.trim
+-- inlay line; opts.throws: a throw cushion (f.throw) leaning on each seat's back cushion. Returns the seats'
+-- rects. About 14 parts a seat.
+function Fitout.loungeBanquette(m, r, face, zFloor, n, f, opts)
+	opts = opts or {}
+	local Furniture = require(script.Parent.Furniture)
+	local facing = facingSide(face)
+	local back = OPPOSITE[facing]
+	local bf, bd = D.BANQUETTE_BACK_FRAME, opts.backD
+	local zSeat = zFloor + Plan.SEAT_Z
+	local zc = zSeat - D.CUSHION_T
+	local zBack = zFloor + (opts.backH or D.LOUNGE_BACK_H)
+	local zCush = zBack - D.CUSHION_TOP_GAP
+	onFace(m, "BackFrame", r, back, -bf, 0, zFloor, zBack, f.frame)
+	local front = inset(r, back, bf) -- the cushions' and the seats' zone
+	local ends = BESIDE[back]
+	local alongX = back == "N" or back == "S"
+	local axis = alongX and "x" or "y"
+	-- the plinth under everything in front of the frame
+	local zk = zFloor + D.KICK_H
+	Kit.box(m, "Plinth", front[1], front[2], zk, front[3], front[4], zc, f.frame)
+	local toe = inset(front, facing, D.KICK_D)
+	Kit.box(m, "PlinthToe", toe[1], toe[2], zFloor, toe[3], toe[4], zk, f.frame)
+	if opts.toe then
+		local line = onFace(m, "ToeLine", toe, facing, 0, D.CLUB_LINE, zk - D.CLUB_LINE, zk, opts.toe.line,
+			{ decor = true, CastShadow = false })
+		Kit.light(line, opts.toe.light, Enum.NormalId.Bottom)
+	end
+	-- the ends: arms or corners
+	local run = front
+	for i, side in ends do
+		local kind = i == 1 and opts.lo or opts.hi
+		if kind == "arm" then
+			local q = faceRect(run, side, -D.SOFA_ARM_W, 0)
+			Kit.box(m, "Arm", q[1], q[2], zc, q[3], q[4], zFloor + D.SOFA_ARM_H, f.seat)
+			Kit.box(m, "ArmWelt", q[1] - D.WELT_D, q[2] - D.WELT_D, zFloor + D.SOFA_ARM_H - D.WELT_H / 2, q[3] + D.WELT_D,
+				q[4] + D.WELT_D, zFloor + D.SOFA_ARM_H + D.WELT_H / 2, f.piping, { decor = true })
+			run = inset(run, side, D.SOFA_ARM_W)
+		elseif type(kind) == "number" then
+			local q = faceRect(run, side, -kind, 0)
+			local seatQ = inset(q, back, bd - bf)
+			Furniture.cushion(m, (seatQ[1] + seatQ[3]) / 2, (seatQ[2] + seatQ[4]) / 2, FACING[facing],
+				(alongX and seatQ[3] - seatQ[1] or seatQ[4] - seatQ[2]) - D.SEAM_W,
+				alongX and seatQ[4] - seatQ[2] or seatQ[3] - seatQ[1], zc, zSeat, f, false)
+			local bq = faceRect(q, back, -(bd - bf), 0)
+			Kit.box(m, "BackCushion", bq[1], bq[2], zSeat, bq[3], bq[4], zCush, f.seat)
+			if opts.tuft then
+				Fitout.tufts(m, bq, facing, zSeat, zCush, f.piping)
+			end
+			run = inset(run, side, kind)
+		end
+	end
+	-- per seat: the back cushion with its welt plate, the seat cushion, a throw
+	local seatZone = inset(run, back, bd - bf)
+	local seats = Fitout.cushionRow(m, seatZone, axis, n, zc, zSeat, FACING[facing], f)
+	local cz = faceRect(run, back, -(bd - bf), 0)
+	local w = D.WELT_D
+	for _, q in seats do
+		local b = alongX and { q[1], cz[2], q[3], cz[4] } or { cz[1], q[2], cz[3], q[4] }
+		Kit.box(m, "BackCushion", b[1], b[2], zSeat, b[3], b[4], zCush, f.seat)
+		-- the welt: a plate as long and high as the cushion plus a welt each way, thinner than it, so it shows
+		-- round the cushion's edges
+		local pw = alongX and { b[1] - w, b[2] + w, b[3] + w, b[4] - w } or { b[1] + w, b[2] - w, b[3] - w, b[4] + w }
+		Kit.box(m, "BackWelt", pw[1], pw[2], zSeat - w, pw[3], pw[4], zCush + w, f.piping, { decor = true })
+		if opts.tuft then
+			Fitout.tufts(m, b, facing, zSeat, zCush, f.piping)
+		end
+		if opts.throws then
+			local a0 = faceSpan(q, facing)
+			local a = a0 + D.THROW / 2 + D.SEAM_W
+			local fr = faceRect(b, facing, 0, D.THROW_T)
+			local cx = alongX and a or (fr[1] + fr[3]) / 2
+			local cy = alongX and (fr[2] + fr[4]) / 2 or a
+			local p = Kit.boxAt(m, "Throw", cx, cy, zSeat + D.THROW / 2, D.THROW, D.THROW_T, D.THROW, FACING[facing], f.throw,
+				{ decor = true })
+			-- leaning back against the cushion, its foot on the seat
+			p.CFrame = p.CFrame * CFrame.Angles(math.atan2(D.THROW_T, D.THROW), 0, 0)
+		end
+	end
+	if opts.shelf then
+		local sh = faceRect(r, back, -(bf + D.SHELF_OVER), 0)
+		Kit.box(m, "Shelf", sh[1], sh[2], zBack, sh[3], sh[4], zBack + D.LEDGE_T, f.top)
+		local il = faceRect(sh, facing, -(D.LEDGE_EDGE + D.INLAY_W), -D.LEDGE_EDGE)
+		local zt = zBack + D.LEDGE_T
+		Kit.box(m, "ShelfInlay", il[1], il[2], zt, il[3], il[4], zt + D.INLAY_STEP, f.trim, { decor = true })
+	end
+	return seats
+end
+
+-- A counter-height table over rect r on the floor zFloor, its top at zTop (Fitout.tableTop with f.top's
+-- {field, border, inlay}): TABLE_LEG legs in f.frame, one TABLE_LEG in from each long edge, about every
+-- TABLE_LEG_STEP along it, on brass f.trim sabots with collars, a stretcher across each pair half way up to
+-- the footrest; an APRON_H apron round under the top between them; with
+-- opts.foot (a side), a brass f.trim foot rail LEDGE_RAIL_R round along that side under the top's edge with
+-- its top at FOOTREST_Z, on a standoff from each leg on that side, and an end cap at each end. About 36
+-- parts per 20 studs.
+function Fitout.counterTable(m, r, zFloor, zTop, f, opts)
+	opts = opts or {}
+	local zU = zTop - Plan.TABLE_TOP_T
+	Fitout.tableTop(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, { r[3] - r[1], r[4] - r[2] }, zU, zTop, f.top)
+	local alongX = r[3] - r[1] >= r[4] - r[2]
+	local lg = D.TABLE_LEG
+	local inner = { r[1] + lg, r[2] + lg, r[3] - lg, r[4] - lg }
+	local za = zU - D.APRON_H
+	for _, side in { "S", "N", "W", "E" } do
+		onFace(m, "Apron", inner, side, -lg / 2, 0, za, zU, f.frame)
+	end
+	local a0, a1 = alongX and inner[1] or inner[2], alongX and inner[3] or inner[4]
+	local n = math.max(1, math.round((a1 - a0) / D.TABLE_LEG_STEP))
+	local z0 = zFloor + D.SABOT_H
+	local legs = {}
+	local zs = zFloor + Plan.FOOTREST_Z / 2
+	for i = 0, n do
+		local a = a0 + i * (a1 - a0) / n
+		local pair = alongX and { inner[2], inner[4] } or { inner[1], inner[3] }
+		for _, c in pair do
+			local x, y = alongX and a or c, alongX and c or a
+			Kit.box(m, "Leg", x - lg / 2, y - lg / 2, z0, x + lg / 2, y + lg / 2, za, f.frame)
+			local s = lg / 2 + D.COLLAR_D
+			Kit.box(m, "Sabot", x - s, y - s, zFloor, x + s, y + s, z0, f.trim)
+			Kit.box(m, "LegCollar", x - s, y - s, z0, x + s, y + s, z0 + D.COLLAR_H, f.trim, { decor = true })
+			table.insert(legs, { x, y })
+		end
+		-- a stretcher across each pair, low
+		local h = D.STRETCHER / 2
+		if alongX then
+			Kit.box(m, "Stretcher", a - h, pair[1], zs - h, a + h, pair[2], zs + h, f.frame)
+		else
+			Kit.box(m, "Stretcher", pair[1], a - h, zs - h, pair[2], a + h, zs + h, f.frame)
+		end
+	end
+	if opts.foot then
+		local rr = D.LEDGE_RAIL_R
+		local zr = zFloor + Plan.FOOTREST_Z - rr
+		local edge = ({ S = r[2] + rr, N = r[4] - rr, W = r[1] + rr, E = r[3] - rr })[opts.foot]
+		local legLine = ({ S = inner[2], N = inner[4], W = inner[1], E = inner[3] })[opts.foot]
+		local railX = opts.foot == "W" or opts.foot == "E"
+		local b0, b1 = a0 - lg / 2, a1 + lg / 2
+		local function pt(a)
+			if railX then
+				return edge, a
+			end
+			return a, edge
+		end
+		local ax, ay = pt(b0 + D.CAP_L)
+		local bx, by = pt(b1 - D.CAP_L)
+		Kit.tube(m, "FootRail", ax, ay, zr, bx, by, zr, rr, f.trim)
+		for _, pr in { { b0, b0 + D.CAP_L }, { b1 - D.CAP_L, b1 } } do
+			local px, py = pt(pr[1])
+			local qx, qy = pt(pr[2])
+			Kit.tube(m, "RailCap", px, py, zr, qx, qy, zr, rr + D.COLLAR_D, f.trim)
+		end
+		for _, l in legs do
+			if (railX and l[1] == legLine) or (not railX and l[2] == legLine) then
+				local tx, ty = railX and edge or l[1], railX and l[2] or edge
+				Kit.tube(m, "RailStandoff", l[1], l[2], zr, tx, ty, zr, rr / 2, f.trim)
+			end
+		end
+	end
+	return m
+end
+
+-- The under-bar's work deck under a bar top at zTop: UNDERBAR_CLEAR under the top's underside.
+function Fitout.barWorkZ(zTop)
+	return zTop - D.TOP_T - D.UNDERBAR_CLEAR
+end
+
+-- A bar counter over rect r (C2) with its customer front on side `front`, on zFloor, its top at zTop: a top
+-- TOP_T thick in f.top from the staff edge to BAR_OVERHANG beyond the front less the bumper; a padded f.bumper
+-- bumper rail BUMPER_R round along the top's front edge; the body in f.body, its customer half to the top and,
+-- with opts.underBar, its staff half (BAR_DEPTH / 2 of r's depth) only to the under-bar's work deck
+-- UNDERBAR_CLEAR under the top's underside, set back SPEED_RAIL_D for the speed rail; on the front, a brass
+-- f.kick kick plate KICK_PLATE_H high, reeds FLUTE_R round about every FLUTE_PITCH (half proud) up to a lit
+-- f.led line GLOW_W high under the top with a light of kind opts.ledLight. Returns the work deck's height.
+function Fitout.barCounter(m, name, r, front, zFloor, zTop, f, opts)
+	opts = opts or {}
+	local staff = OPPOSITE[front]
+	local depth = (front == "N" or front == "S") and r[4] - r[2] or r[3] - r[1]
+	local ub = opts.underBar and depth / 2 or 0
+	local zt = zTop - D.TOP_T
+	local zWork = Fitout.barWorkZ(zTop)
+	-- the top, from the staff edge out over the front
+	local top = faceRect(r, front, -depth, D.BAR_OVERHANG - D.BUMPER_R)
+	Kit.box(m, name .. "Top", top[1], top[2], zt, top[3], top[4], zTop, f.top)
+	local a0, a1 = faceSpan(r, front)
+	local bl = faceRect(r, front, D.BAR_OVERHANG - D.BUMPER_R, D.BAR_OVERHANG - D.BUMPER_R)
+	local zbm = zTop - D.BUMPER_R
+	if front == "N" or front == "S" then
+		Kit.tube(m, name .. "Bumper", a0, bl[2], zbm, a1, bl[2], zbm, D.BUMPER_R, f.bumper)
+	else
+		Kit.tube(m, name .. "Bumper", bl[1], a0, zbm, bl[1], a1, zbm, D.BUMPER_R, f.bumper)
+	end
+	-- the body: the customer half full height, the staff half to the work deck
+	local cust = faceRect(r, front, -(depth - ub), 0)
+	Kit.box(m, name, cust[1], cust[2], zFloor, cust[3], cust[4], zt, f.body)
+	if ub > 0 then
+		local st = inset(faceRect(r, staff, -ub, 0), staff, D.SPEED_RAIL_D)
+		Kit.box(m, name .. "UnderBar", st[1], st[2], zFloor, st[3], st[4], zWork, f.body)
+	end
+	-- the front: kick plate, reeds, the lit line under the top
+	local zk = zFloor + D.KICK_PLATE_H
+	onFace(m, name .. "KickPlate", r, front, 0, D.BRASS_LINE_D, zFloor, zk, f.kick)
+	local zl = zt - D.GLOW_W
+	local led = onFace(m, name .. "Led", r, front, 0, D.DIFFUSER_T, zl, zt, f.led, { decor = true, CastShadow = false })
+	Kit.light(led, opts.ledLight, SIDE_FACE[front])
+	local n = math.max(1, math.round((a1 - a0) / D.FLUTE_PITCH))
+	local fl = faceRect(r, front, 0, 0)
+	for i = 1, n do
+		local a = a0 + (i - 1 / 2) * (a1 - a0) / n
+		local x, y = a, fl[2]
+		if front == "W" or front == "E" then
+			x, y = fl[1], a
+		end
+		Kit.cylinder(m, name .. "Reed", x, y, zk, zl, D.FLUTE_R, f.body)
+	end
+	return zWork
+end
+
+-- The under-bar (C3) behind bar counter r (Fitout.barCounter with opts.underBar) on its staff side `staff`,
+-- its work deck at zWork: rail, the speed rail's strip SPEED_RAIL_D deep along the staff face and zRail its
+-- bottom (SPEED_RAIL_H under the deck); cells, one per entry of `stations` in order along the bar, each
+-- {kind, rect} on the deck (the staff half less the rail).
+function Fitout.underBarLayout(r, staff, zWork, stations)
+	local front = OPPOSITE[staff]
+	local depth = (front == "N" or front == "S") and r[4] - r[2] or r[3] - r[1]
+	local zone = faceRect(r, staff, -depth / 2, 0)
+	local deck = inset(zone, staff, D.SPEED_RAIL_D)
+	local a0, a1 = faceSpan(r, staff)
+	local L = { rail = faceRect(r, staff, -D.SPEED_RAIL_D, 0), zRail = zWork - D.SPEED_RAIL_H, cells = {} }
+	local alongX = staff == "N" or staff == "S"
+	local w = (a1 - a0) / #stations
+	for i, kind in stations do
+		local b0, b1 = a0 + (i - 1) * w + D.SEAM_W, a0 + i * w - D.SEAM_W
+		table.insert(L.cells, { kind = kind, rect = alongX and { b0, deck[2], b1, deck[4] } or { deck[1], b0, deck[3], b1 } })
+	end
+	return L
+end
+
+-- The under-bar's fixtures (Fitout.underBarLayout), finishes f {steel, mat, ice, frame}: the speed rail, a
+-- SPEED_RAIL_T tray along the staff face at zRail with a lip half SPEED_RAIL_H high; per cell by kind:
+-- "well" an ice well (a steel bin WELL_D high on the deck, ice heaped FOOD_H on it); "washer" a glass washer
+-- (a steel door WASHER_H high on the cabinet's staff face under the deck, a handle, and a rack on the deck);
+-- "garnish" a steel tray of GARNISH_CELLS compartments (the fruit is a prop); "mat" a bar mat with MAT_RIBS
+-- ribs. Returns the layout.
+function Fitout.underBar(m, r, staff, zWork, stations, f)
+	local L = Fitout.underBarLayout(r, staff, zWork, stations)
+	local q, zr = L.rail, L.zRail
+	Kit.box(m, "SpeedRail", q[1], q[2], zr, q[3], q[4], zr + D.SPEED_RAIL_T, f.steel)
+	onFace(m, "SpeedRailLip", q, staff, -D.SPEED_RAIL_T, 0, zr, zr + D.SPEED_RAIL_H / 2, f.steel)
+	for _, c in L.cells do
+		local b = c.rect
+		if c.kind == "well" then
+			Kit.box(m, "IceWell", b[1], b[2], zWork, b[3], b[4], zWork + D.WELL_D, f.steel)
+			local s = D.SEAM_W
+			Kit.box(m, "Ice", b[1] + s, b[2] + s, zWork + D.WELL_D, b[3] - s, b[4] - s, zWork + D.WELL_D + D.FOOD_H, f.ice,
+				{ decor = true })
+		elseif c.kind == "washer" then
+			local a0, a1 = faceSpan(b, staff)
+			local face = faceRect(r, staff, -(D.SPEED_RAIL_D + D.DOOR_T), -D.SPEED_RAIL_D, a0, a1)
+			local z0 = zWork - D.WASHER_H
+			Kit.box(m, "WasherDoor", face[1], face[2], z0, face[3], face[4], zWork - D.SEAM_W, f.steel)
+			local hd = faceRect(face, staff, 0, D.HANDLE_D, a0 + D.HANDLE_INSET, a1 - D.HANDLE_INSET)
+			local zh = zWork - D.SEAM_W - D.HANDLE_DROP
+			Kit.box(m, "WasherHandle", hd[1], hd[2], zh - D.HANDLE_H, hd[3], hd[4], zh, f.steel, { decor = true })
+			Kit.box(m, "WasherRack", b[1], b[2], zWork, b[3], b[4], zWork + D.RACK_T, f.mat)
+		elseif c.kind == "garnish" then
+			Kit.box(m, "GarnishTray", b[1], b[2], zWork, b[3], b[4], zWork + D.GN_H, f.steel)
+		elseif c.kind == "mat" then
+			Kit.box(m, "BarMat", b[1], b[2], zWork, b[3], b[4], zWork + D.MAT_T, f.mat)
+			local alongX = staff == "N" or staff == "S"
+			local z = zWork + D.MAT_T
+			for k = 1, D.MAT_RIBS do
+				local t = k / (D.MAT_RIBS + 1)
+				local w = D.SEAM_W / 2
+				if alongX then
+					local y = b[2] + t * (b[4] - b[2])
+					Kit.box(m, "MatRib", b[1], y - w, z, b[3], y + w, z + D.MAT_T, f.mat, { decor = true })
+				else
+					local x = b[1] + t * (b[3] - b[1])
+					Kit.box(m, "MatRib", x - w, b[2], z, x + w, b[4], z + D.MAT_T, f.mat, { decor = true })
+				end
+			end
+		end
+	end
+	return L
+end
+
+-- Shared with Build.Club: a box off a wall face, a side's face and the side a direction looks toward.
+Fitout.offFace = offFace
+Fitout.SIDE_FACE = SIDE_FACE
+Fitout.outSide = outSide
+Fitout.OPPOSITE = OPPOSITE
+Fitout.FACING = FACING
 
 return Fitout

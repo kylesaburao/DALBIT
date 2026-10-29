@@ -22,6 +22,7 @@ local Build = {
 	Stair = require(script.Stair),
 	Fitout = require(script.Fitout),
 	Props = require(script.Props),
+	Club = require(script.Club),
 }
 
 -- Temporary bounds on the slice's cut edges and its spawn; removed as the rest of the
@@ -253,12 +254,14 @@ function Systems.Structure(f)
 		{ name = "EdgeWest", axis = "y", c = 0, a0 = r, a1 = PLATE - r, outward = -1 },
 		{ name = "EdgeEast", axis = "y", c = PLATE, a0 = r, a1 = PLATE - r, outward = 1 },
 	}
-	-- the deck below carries the finishes FINISH_T under the datum, and drops under the pit
+	-- the deck below carries the finishes FINISH_T under the datum, and drops under the pit and the lounge
 	local below = {}
-	for _, b in Surfaces.minus(inner, { Plan.DANCE }) do
+	for _, b in Surfaces.minus(inner, { Plan.DANCE, Plan.CLUB_LOUNGE }) do
 		table.insert(below, { "Body", b, Plan.Z_LOWER - D.FINISH_T })
 	end
 	table.insert(below, { "BodyUnderPit", rect(Plan.DANCE), Plan.Z_LOWER - Plan.PIT_DEPTH - D.FINISH_T })
+	-- and under ECLIPSE's sunken sofa lounge
+	table.insert(below, { "BodyUnderLounge", rect(Plan.CLUB_LOUNGE), Plan.Z_LOWER - Plan.CLUB_LOUNGE_DROP - D.FINISH_T })
 	Build.Structure.deck(f, "MegaDeckBelow", below, Plan.Z_DECK_BOT, Plan.Z_LOWER, edges)
 	Build.Structure.deck(f, "MegaDeckAbove", { { "Body", inner } }, Plan.Z_SOFFIT, Plan.Z_DECK_TOP, edges)
 	-- the slab stops at the stair void, and under each water channel it is recessed to the
@@ -453,7 +456,18 @@ function Systems.Lower(f)
 	-- UMBRA and ECLIPSE are open to their tinted facade: their floors run to its mullions
 	Surfaces.boards(f, "UmbraFloor", { iw, po, P1, Plan.PARTITION_Y }, zL, F.UmbraFloor, D.PLANK)
 	local club = { iw, pw, P1, P1 }
-	Surfaces.sheet(f, "EclipseFloor", Surfaces.minus(club, { Plan.DANCE }), zL, F.EclipseFloor)
+	Surfaces.sheet(f, "EclipseFloor", Surfaces.minus(club, { Plan.DANCE, Plan.CLUB_LOUNGE }), zL, F.EclipseFloor)
+	-- ECLIPSE's sunken sofa lounge, CLUB_LOUNGE_DROP down along the north glass: its floor, and a riser
+	-- FINISH_T thick just inside its rim on every side (the north one under the glass)
+	local lounge, flushLounge = Kit.chunk("SunkenLounge")
+	local lg, zLounge = Plan.CLUB_LOUNGE, zL - Plan.CLUB_LOUNGE_DROP
+	Kit.box(lounge, "Floor", lg[1], lg[2], zLounge - D.FINISH_T, lg[3], lg[4], zLounge, F.ClubLoungeFloor)
+	local lt = D.FINISH_T
+	for _, q in { { lg[1], lg[2], lg[3], lg[2] + lt }, { lg[1], lg[4] - lt, lg[3], lg[4] },
+		{ lg[1], lg[2] + lt, lg[1] + lt, lg[4] - lt }, { lg[3] - lt, lg[2] + lt, lg[3], lg[4] - lt } } do
+		Kit.box(lounge, "RimRiser", q[1], q[2], zLounge, q[3], q[4], zL, F.EclipseFloor)
+	end
+	flushLounge(f)
 	-- dance pit: rim riser, a DANCE_STEP-wide step at half depth, the floor at PIT_DEPTH; the step
 	-- and the floor in polished black stone
 	local pit, flushPit = Kit.chunk("DancePit")
@@ -717,6 +731,7 @@ end
 
 -- ---------------------------------------------------------------- fit-out
 local Fitout = Build.Fitout
+local Club = Build.Club
 local Zones = { Main = {}, EastWing = {}, Portal = {}, Lower = {} } -- Zones[system][zone](folder)
 
 -- The host desk's rect and top, against the core east of the core door.
@@ -1093,6 +1108,18 @@ local function square(x, y, h)
 	return { x - h, y - h, x + h, y + h }
 end
 
+-- ECLIPSE's furniture finishes (phase 5c1): stools; table, ledge and bar tops (A7: a polished field, a
+-- black border, a brass inlay); ledges; upholstered seating.
+local CLUB_STOOL = { seat = F.ClubSeat, piping = F.ClubPiping, frame = F.ClubFurniture, trim = F.ClubTrim }
+local CLUB_TOP = { field = F.ClubTop, border = F.ClubFurniture, inlay = F.ClubTrim }
+local CLUB_LEDGE = { top = F.ClubTop, frame = F.ClubFurniture, trim = F.ClubTrim }
+local CLUB_SEATING = {
+	seat = F.ClubSeat, piping = F.ClubPiping, frame = F.ClubFurniture, top = F.ClubTop, trim = F.ClubTrim, throw = F.ClubThrow,
+}
+-- the service bar's under-bar stations in order along it (Fitout.underBar): two bartenders' stations either
+-- side of the glass washer, each a mat with its tools, an ice well and a garnish tray
+local CLUB_STATIONS = { "mat", "well", "garnish", "washer", "garnish", "well", "mat" }
+
 -- The lower floor's three bars, each: its counter (rect) with the front on side `front`, the
 -- counter's finish, `edge` (the Fitout.block option, "brass" or "led", on the front's top edge),
 -- `line` (the brass line's finish, default Brass) and the foot rail's finish; stools along the
@@ -1110,10 +1137,20 @@ local function lowerBars()
 		},
 		Service = {
 			counter = rect(Plan.SERVICE_BAR), front = "E", finish = F.ClubFurniture, edge = "led",
-			rail = F.ClubFurniture, stools = Plan.SERVICE_STOOLS, seat = F.ClubFurniture, post = P.Hood,
+			rail = F.ClubTrim, stools = Plan.SERVICE_STOOLS, seat = F.ClubFurniture, post = P.Hood,
 			back = rect(Plan.SERVICE_BACK), wall = "W", backFinish = F.ClubFurniture, glow = P.LedWhite,
 			glowLight = "BackBarLed",
 			bottles = { P.SojuGlass, P.BrownGlass },
+			-- phase 5c1: the C2 front and C3 under-bar (Fitout.barCounter, Fitout.underBar), a beer tower on the
+			-- top's staff half, the detailed backless stools (C8), the back-bar's under-glow
+			detail = {
+				counter = { body = F.ClubFurniture, top = F.ClubTop, bumper = F.ClubSeat, kick = F.ClubTrim, led = P.LedWhite },
+				underBar = { steel = F.ClubSteel, mat = F.ClubPiping, ice = F.ClubIce },
+				stations = CLUB_STATIONS,
+				tower = { steel = F.ClubSteel, mat = F.ClubPiping, handles = { F.ClubFixture, P.Ceramic } },
+			},
+			stoolKind = "bar", stoolFinishes = CLUB_STOOL,
+			backOpts = { underGlow = P.LedWhite },
 		},
 		Umbra = {
 			counter = rect(Plan.UMBRA_BAR), front = "S", finish = P.BlackStone, edge = "brass", line = F.UmbraGold,
@@ -1148,18 +1185,39 @@ end
 local function lowerBar(f, name, b)
 	local zTop = zL + Plan.COUNTER_Z
 	local m, flush = Kit.chunk(name .. "Counter")
-	Fitout.block(m, "Counter", b.counter, zL, zTop, b.finish,
-		{ kick = ALL_SIDES, [b.edge] = b.front, lineFinish = b.line })
+	local d = b.detail
+	if d then
+		local staff = OPPOSITE[b.front]
+		local zWork = Fitout.barCounter(m, "Counter", b.counter, b.front, zL, zTop, d.counter,
+			{ underBar = true, ledLight = "Led" })
+		Fitout.underBar(m, b.counter, staff, zWork, d.stations, d.underBar)
+		-- the beer tower in the middle of the top's staff half, its taps toward the staff
+		local r = b.counter
+		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+		local q = Fitout.underBarLayout(r, staff, zWork, d.stations).rail
+		local tx, ty = (q[1] + q[3]) / 2, (q[2] + q[4]) / 2
+		local alongX = b.front == "N" or b.front == "S"
+		Club.beerTower(m, alongX and cx or (tx + cx) / 2, alongX and (ty + cy) / 2 or cy, zTop, Club.SIDE_YAW[staff],
+			d.tower)
+	else
+		Fitout.block(m, "Counter", b.counter, zL, zTop, b.finish,
+			{ kick = ALL_SIDES, [b.edge] = b.front, lineFinish = b.line })
+	end
 	Fitout.footRail(m, b.counter, b.front, zL + Plan.FOOTREST_Z, b.rail)
 	flush(f)
 	m, flush = Kit.chunk(name .. "Stools")
 	for i, c in barStools(b) do
-		Furniture.stool(m, "Stool_" .. i, c[1], c[2], FACING[OPPOSITE[b.front]], zL, zL + Plan.BAR_SEAT_Z, "post",
-			{ seat = b.seat, post = b.post })
+		if b.stoolKind then
+			Furniture.stool(m, "Stool_" .. i, c[1], c[2], FACING[OPPOSITE[b.front]], zL, zL + Plan.BAR_SEAT_Z, b.stoolKind,
+				b.stoolFinishes)
+		else
+			Furniture.stool(m, "Stool_" .. i, c[1], c[2], FACING[OPPOSITE[b.front]], zL, zL + Plan.BAR_SEAT_Z, "post",
+				{ seat = b.seat, post = b.post })
+		end
 	end
 	flush(f)
 	m, flush = Kit.chunk(name .. "BackBar")
-	Fitout.backBar(m, b.back, b.wall, zL, zTop, zL + Plan.DOOR_H, b.backFinish, b.glow, b.shelf, b.glowLight)
+	Fitout.backBar(m, b.back, b.wall, zL, zTop, zL + Plan.DOOR_H, b.backFinish, b.glow, b.shelf, b.glowLight, b.backOpts)
 	flush(f)
 end
 
@@ -1197,7 +1255,13 @@ end
 local function booth(x0, y0)
 	return { x0, y0, x0 + Plan.BOOTH, y0 + Plan.BOOTH }
 end
-local CLUB_BOOTH = { frame = F.ClubFurniture, back = F.ClubFurniture, cushion = F.ClubFurniture, table = F.ClubFurniture }
+-- ECLIPSE's VIP booths (A11): black frames, ClubLeather cushions with welts, tufted back pads, brass-inlaid
+-- cap rails, lit toe recesses, the A7 table on a turned pedestal
+local CLUB_BOOTH = {
+	frame = F.ClubFurniture, back = F.ClubFurniture, cushion = F.ClubSeat, table = F.ClubFurniture,
+	pad = F.ClubSeat, tuft = F.ClubPiping, rail = { finish = F.ClubFurniture, inlay = F.ClubTrim },
+	plinth = { line = F.ClubLine, light = "Led" }, welt = F.ClubPiping, top = CLUB_TOP, trim = F.ClubTrim,
+}
 -- UMBRA's booths stand on the tinted glass: low lacquered backs with gold top lines, teal cushions,
 -- round dark-stone tables with gold rims
 local UMBRA_BOOTH = {
@@ -1475,29 +1539,323 @@ function Zones.Lower.HwaCoves(f)
 	flush(f)
 end
 
--- ECLIPSE (F14-F16): the white LED strips flush under the ceiling with their lights and their motion
--- script (driven by the club's set, so Systems.Sound comes first); the DJ's black plinth, console
--- (white strip on its pit face) and speakers; the two black VIP booths on the ledge; a white strip on
--- top of each VIP rail; the black service bar (Fitout.block, white strip on its front) with its
--- stools and back-bar; the coat-check counter and the security podium.
+-- A model built by a Club constructor, parented into `parent` and yielded on, as Kit.chunk's flush does.
+local function flushModel(m, parent)
+	m.Parent = parent
+	task.wait()
+	return m
+end
+
+-- ECLIPSE's light rig and club detail (phase 5c1, Build.Club): the flush door's HWA face (LED frame,
+-- violet leak, plaque) in DoorFace; the pit's lit nosings; the VIP ceiling speaker pair aimed at the
+-- ledge's middle at ear height and the service bar's wall speaker (its lowest point at CLUB_RIG_MIN_Z)
+-- aimed at the bar's front; the haze machines on the DJ platform, aimed at the pit centre. Then the Rig
+-- model (streamed whole): the halo (Plan.HALO_OUTER and HALO_INNER, its underside at HALO_Z) with the moving
+-- heads and strobes on its rings, the line arrays on their cables aimed at the pit centre, the LED wall
+-- behind the DJ and the console's LED face, the lasers on the DJ stacks fanned toward the pit centre,
+-- the north glass's LED lines, and the ClubRig motion script (driven by the club's set, so
+-- Systems.Sound comes first, and reaching the door's leak through the ObjectValue Door). Returns the
+-- halo's model (its glow breathes with the strips' waves).
+local function clubRig(f)
+	local zC = Plan.Z_LOWER_CEIL
+	local dn = Plan.DANCE
+	local pitX, pitY = (dn[1] + dn[3]) / 2, (dn[2] + dn[4]) / 2
+	local zVip = vipLevels()
+	local zP, console, zConsole = clubConsole()
+	-- the club's walls and glass in plan: the lasers' beams end on them at rest
+	local clubBox = { Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T, PLATE - MULLION_IN, PLATE - MULLION_IN }
+	local cd = Plan.CLUB_DOOR
+	local m, flush = Kit.chunk("DoorFace")
+	local leak = Club.doorFace(m, "y", Plan.INT_X, -1, cd[1], cd[2], zL, zL + Plan.DOOR_H, Plan.CLUB_DOOR_PLAQUE)
+	flush(f)
+	m, flush = Kit.chunk("PitNosings")
+	Club.pitNosings(m, dn, Plan.DANCE_STEP, zL, zL - Plan.PIT_DEPTH / 2, Plan.PIT_RAILS, D.FINISH_T)
+	flush(f)
+	m, flush = Kit.chunk("Speakers")
+	local v = Plan.VIP_LEDGE
+	local vipAim = { (v[1] + v[3]) / 2, (v[2] + v[4]) / 2, zVip + D.SOUND_Z }
+	for i, q in Plan.CLUB_VIP_SPEAKERS do
+		Club.ceilingSpeaker("VipSpeaker_" .. i, q[1], q[2], zC, vipAim).Parent = m
+	end
+	local bs, sb = Plan.CLUB_BAR_SPEAKER, Plan.SERVICE_BAR
+	Club.wallSpeaker("BarSpeaker", bs[1], bs[2], Plan.CLUB_RIG_MIN_Z, { sb[3], bs[2], zL + D.SOUND_Z }).Parent = m
+	flush(f)
+	m, flush = Kit.chunk("Haze")
+	for i, q in Plan.CLUB_HAZE do
+		Club.hazeMachine("Haze_" .. i, q[1], q[2], zP, Club.toward(q[1], q[2], pitX, pitY), true).Parent = m
+	end
+	flush(f)
+	-- the rig, streamed to a client whole (StreamingEnabled is on), so its script starts with every piece
+	local rig, flushRig = Kit.chunk("Rig")
+	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	rig:SetAttribute("Cue", "Music")
+	flushRig(f)
+	local halo = Club.halo(rig, {
+		{ oval = Plan.HALO_OUTER, heads = Plan.HALO_OUTER_HEADS, strobes = Plan.HALO_OUTER_STROBES,
+			cables = Plan.HALO_OUTER_CABLES },
+		{ oval = Plan.HALO_INNER, heads = Plan.HALO_INNER_HEADS, strobes = Plan.HALO_INNER_STROBES,
+			cables = Plan.HALO_INNER_CABLES },
+	}, D.HALO_Z, zC)
+	for i, q in Plan.CLUB_ARRAYS do
+		flushModel(Club.lineArray("Array_" .. i, q[1], q[2], D.HALO_Z, zC, pitX, pitY), rig)
+	end
+	-- the LED wall: CLUB_LED_WALL_T deep against the east glass, its glass side MULLION_D/2 in from the
+	-- glass line, from the DJ plinth to the speaker stacks' top
+	local lw = Plan.CLUB_LED_WALL
+	m, flush = Kit.chunk("LedWall")
+	Club.ledWall(m, "y", lw[2], lw[4], lw[3] - D.MULLION_D / 2, -1, zP, zP + Plan.SPEAKER_H, D.LED_PANEL, "ClubLedWall",
+		Plan.CLUB_LED_WALL_T - 2 * D.CLUB_LINE)
+	flush(rig)
+	-- the console's LED face on its pit side, under its LED strip and over its kick
+	m, flush = Kit.chunk("LedFace")
+	Club.ledWall(m, "y", console[2] + D.KICK_D, console[4] - D.KICK_D, console[1], -1, zP + D.KICK_H,
+		zConsole - D.GLOW_W - D.LED_GAP, D.LED_FACE_PANEL)
+	flush(rig)
+	m, flush = Kit.chunk("Lasers")
+	for i, q in Plan.CLUB_LASERS do
+		Club.laser("Laser_" .. i, q[1], q[2], zP + Plan.SPEAKER_H, Club.toward(q[1], q[2], pitX, pitY), clubBox,
+			D.LASER_MIN_Z, zC).Parent = m
+	end
+	flush(rig)
+	-- the north glass's mullions and sill along ECLIPSE, from its west wall to the east glass's sill
+	m, flush = Kit.chunk("GlassLines")
+	Club.glassLines(m, "x", PLATE - G, -1, Plan.INT_X + Plan.INT_WALL, PLATE - MULLION_IN, G, Plan.FIN_STEP, zL, zC)
+	flush(rig)
+	local motion = script.ClubRig:Clone()
+	local inner = { dn[1] + Plan.DANCE_STEP, dn[2] + Plan.DANCE_STEP, dn[3] - Plan.DANCE_STEP, dn[4] - Plan.DANCE_STEP }
+	local function box(r, z)
+		local a, b = Kit.world(r[1], r[2], z), Kit.world(r[3], r[4], z)
+		return a:Min(b), a:Max(b)
+	end
+	local pitMin, pitMax = box(inner, zL - Plan.PIT_DEPTH)
+	local vipMin, vipMax = box(v, zVip)
+	for k, val in {
+		PanSpeed = D.HEAD_PAN_SPEED, TiltSpeed = D.HEAD_TILT_SPEED, SnapSpeed = D.HEAD_SNAP_SPEED,
+		SpeedMin = D.HEAD_SPEED_MIN, TiltMax = D.HEAD_TILT_MAX, ScanPeriod = D.HEAD_SCAN_PERIOD,
+		ScanRatio = D.HEAD_SCAN_RATIO, SpreadMin = D.HEAD_SPREAD_MIN, VipPeriod = D.HEAD_VIP_PERIOD,
+		VipEvery = D.HEAD_VIP_EVERY, HeadMin = D.HEAD_MIN, HeadFlash = D.HEAD_FLASH,
+		HeadBrightness = Kit.Light.ClubHead.Brightness, UvCycle = D.HEAD_UV_CYCLE, UvEvery = D.HEAD_UV_EVERY,
+		White = Kit.LightColorLed, Uv = Kit.LightColorUv, LensWhite = F.ClubLens[2], LensUv = F.ClubUv[2],
+		FlashMaxRate = D.FLASH_MAX_RATE, FlashOn = D.FLASH_ON, StrobeBrightness = Kit.Light.ClubStrobe.Brightness,
+		LevelSmooth = D.LEVEL_SMOOTH, PeakFall = D.STRIP_PEAK_FALL, Quiet = D.STRIP_QUIET, DropFast = D.DROP_FAST,
+		DropSlow = D.DROP_SLOW, DropRatio = D.DROP_RATIO, DropTime = D.DROP_TIME, DropCooldown = D.DROP_COOLDOWN,
+		Dim = D.LED_DIM, LedMode = D.LED_MODE, LedWave = D.LED_WAVE, LedBrightness = Kit.Light.ClubLedWall.Brightness,
+		LaserFan = D.LASER_FAN, LaserTilt = D.LASER_TILT, LaserTiltPeriod = D.LASER_TILT_PERIOD, LaserRise = D.LASER_RISE,
+		LaserMax = D.LASER_MAX_REACH, LaserMinY = Kit.world(0, 0, D.LASER_MIN_Z).Y, LaserSweep = D.LASER_SWEEP,
+		LaserPeriod = D.LASER_PERIOD, GlassChase = D.GLASS_LINE_CHASE, MotionSmooth = D.MOTION_SMOOTH,
+		LedSmooth = D.LED_SMOOTH, HeadEase = D.HEAD_EASE, ClockResync = D.CLOCK_RESYNC, LedBase = D.LED_BASE,
+		LedKnee = D.LED_KNEE, LedPeak = D.LED_PEAK, HeadRange = Kit.Light.ClubHead.Range,
+		LeakBrightness = Kit.Light.ClubDoorLeak.Brightness, PitMin = pitMin, PitMax = pitMax, VipMin = vipMin,
+		VipMax = vipMax,
+	} do
+		motion:SetAttribute(k, val)
+	end
+	for k, val in { Music = f.Parent.Parent.Sound["Sound_" .. CLUB_SOUND[1]][CLUB_SOUND[2]], Door = leak } do
+		local ref = Instance.new("ObjectValue")
+		ref.Name = k
+		ref.Value = val
+		ref.Parent = motion
+	end
+	motion.Enabled = true
+	motion.Parent = rig
+	return halo
+end
+
+-- The VIP champagne wall's arguments for Club.bottleWall and Club.bottleWallSpots: on the partition's
+-- ECLIPSE face over VIP_CHAMPAGNE_WALL, from BACKLIT_GAP over the booths' cap rails.
+local function champagneWall()
+	local c = Plan.PARTITION_Y + Plan.PARTITION_T
+	local w = Plan.VIP_CHAMPAGNE_WALL
+	return "x", w[1], w[2], c, 1, vipLevels() + D.BOOTH_BACK_H + D.CAP_RAIL_T + D.BACKLIT_GAP, D.CHAMPAGNE_ROWS
+end
+
+-- The sunken lounge's floor.
+local function loungeFloor()
+	return zL - Plan.CLUB_LOUNGE_DROP
+end
+
+-- A sofa's ends along it (Fitout.loungeBanquette's lo and hi): the one facing the city across a U's foot
+-- runs under the side sofas' ends, a corner CLUB_SOFA_D long at each end; a side sofa's open (north) end
+-- is an arm.
+local function sofaEnds(s)
+	if s[5] == Plan.FACE_N then
+		return Plan.CLUB_SOFA_D, Plan.CLUB_SOFA_D
+	end
+	return nil, "arm"
+end
+
+-- ECLIPSE's furniture and dressing (phase 5c1; the furniture families of Furniture and Fitout): the
+-- coat check (rail, hangers, coats) and the security podium in the vestibule, the photo wall; leaning
+-- ledges on the pit's west and north rail runs (on posts) and on the wall lines (on brackets), drink-ledge
+-- rings round C2 and C3; high-tops with counter stools and standing tops; the lounge banquettes along the
+-- glass and in the west alcove (toe-lit, shelved, tufted) with cocktail tables; the sunken lounge's sofas
+-- round lit coffee tables, its step's lit nosings and the mirror panels in its north bays; the VIP rail
+-- tables with bar stools, the host stand, the restroom door and the champagne wall; the acoustic panels.
+local function clubFurniture(f)
+	local zVip = vipLevels()
+	local zTop = zL + Plan.COUNTER_Z
+	-- the vestibule
+	local vs = Plan.VESTIBULE
+	local m, flush = Kit.chunk("CoatCheck")
+	Club.coatCheck(m, rect(Plan.COAT_CHECK), "S", zL, vs[4] - Plan.VESTIBULE_WALL, {
+		body = F.ClubFurniture, top = F.ClubTop, trim = F.ClubTrim, coats = F.Coats,
+	})
+	flush(f)
+	local LECTERN = { body = F.ClubFurniture, top = F.ClubTop, trim = F.ClubTrim, screen = F.ClubLens }
+	m, flush = Kit.chunk("SecurityPodium")
+	Club.lectern(m, rect(Plan.SECURITY_PODIUM), "W", zL, LECTERN)
+	flush(f)
+	m, flush = Kit.chunk("PhotoWall")
+	local pw = Plan.PHOTO_WALL
+	local paxis, pout = Club.faceAxis(pw[3])
+	Club.photoWall(m, paxis, pw[1], pw[2], vs[2] + Plan.VESTIBULE_WALL, pout, zL, zL + Plan.DOOR_H,
+		{ panel = F.ClubPlaque, halo = F.ClubLine, mark = F.ClubTrim, markInner = F.ClubFurniture }, "ClubPhoto")
+	flush(f)
+	-- leaning ledges and the column rings
+	for i, s in Plan.PIT_LEDGES do
+		m, flush = Kit.chunk("PitLedge_" .. i)
+		Fitout.ledge(m, s[1], s[2], s[3], s[4], s[1] == s[3] and Plan.FACE_W or Plan.FACE_N, zL, CLUB_LEDGE, { posts = true })
+		flush(f)
+	end
+	for i, s in Plan.CLUB_WALL_LEDGES do
+		m, flush = Kit.chunk("WallLedge_" .. i)
+		Fitout.ledge(m, s[1], s[2], s[3], s[4], s[5], zL, CLUB_LEDGE)
+		flush(f)
+	end
+	for _, c in Plan.CLUB_COL_RINGS do
+		m, flush = Kit.chunk("ColumnRing_" .. c[1] .. "_" .. c[2])
+		Fitout.ledgeRing(m, c[1], c[2], Plan.COL_R, Plan.CLUB_COL_RING_R, zL, CLUB_LEDGE)
+		flush(f)
+	end
+	-- high-tops with their stools, and the standing tops
+	local hightop = { field = F.ClubTop, border = F.ClubFurniture, inlay = F.ClubTrim, frame = F.ClubFurniture,
+		trim = F.ClubTrim }
+	local stool = { kind = "counter", finishes = CLUB_STOOL, zSeat = zL + Plan.BAR_SEAT_Z }
+	for i, t in Plan.CLUB_HIGHTOPS do
+		m, flush = Kit.chunk("HighTop_" .. i)
+		Furniture.highTop(m, "HighTop", t[1], t[2], Plan.CLUB_HIGHTOP_R, zL, zTop, hightop,
+			{ stools = Plan.CLUB_HIGHTOP_STOOLS[i], stool = stool })
+		flush(f)
+	end
+	for i, t in Plan.CLUB_STANDING_TOPS do
+		m, flush = Kit.chunk("StandingTop_" .. i)
+		Furniture.highTop(m, "StandingTop", t[1], t[2], Plan.CLUB_HIGHTOP_R, zL, zTop, hightop)
+		flush(f)
+	end
+	-- the lounge banquettes (their glass-side backs inside the mullions) and their cocktail tables
+	local zLow = zL + Plan.LOUNGE_TABLE_H
+	local cocktail = {
+		top = CLUB_TOP, collar = F.ClubTrim, spider = F.ClubFurniture, base = { r = Plan.CLUB_COCKTAIL_R / 2, trim = F.ClubTrim },
+	}
+	for i, b in Plan.CLUB_BANQUETTES do
+		m, flush = Kit.chunk("Banquette_" .. i)
+		Fitout.loungeBanquette(m, inMullions({ b[1], b[2], b[3], b[4] }), b[5], zL, Plan.CLUB_BANQUETTE_SEATS[i],
+			CLUB_SEATING, {
+				backD = Plan.CLUB_BANQUETTE_BACK, tuft = true, shelf = true, toe = { line = F.ClubLine, light = "Led" },
+			})
+		for _, t in Plan.CLUB_BANQUETTE_TABLES[i] do
+			Fitout.roundTable(m, t[1], t[2], Plan.CLUB_COCKTAIL_R, zL, zLow, D.LOUNGE_TOP_T, F.ClubFurniture, nil, cocktail)
+		end
+		flush(f)
+	end
+	-- the sunken lounge: sofas round lit coffee tables, the step's nosings, mirrors in the north bays
+	local zLg = loungeFloor()
+	local covers = {}
+	for i, s in Plan.CLUB_SOFAS do
+		m, flush = Kit.chunk("Sofa_" .. i)
+		local lo, hi = sofaEnds(s)
+		Fitout.loungeBanquette(m, { s[1], s[2], s[3], s[4] }, s[5], zLg, Plan.CLUB_SOFA_SEATS[i], CLUB_SEATING, {
+			backD = Plan.CLUB_SOFA_D - Plan.CLUB_BANQUETTE_SEAT, tuft = true, throws = true, lo = lo, hi = hi,
+		})
+		table.insert(covers, { s[1], s[2], s[3], s[4] })
+		flush(f)
+	end
+	local ch = Plan.CLUB_COFFEE_HALF
+	for i, g in Plan.CLUB_SOFA_GROUPS do
+		m, flush = Kit.chunk("CoffeeTable_" .. i)
+		Fitout.loungeTable(m, { g[1] - ch[1], g[2] - ch[2], g[1] + ch[1], g[2] + ch[2] }, zLg, zLg + Plan.LOUNGE_TABLE_H,
+			F.ClubFurniture, { top = CLUB_TOP, glow = { line = F.ClubLine, light = "Led" }, trim = F.ClubTrim })
+		flush(f)
+	end
+	m, flush = Kit.chunk("LoungeNosings")
+	Club.rimLines(m, Plan.CLUB_LOUNGE, zL, { "S", "W", "E" }, covers)
+	flush(f)
+	m, flush = Kit.chunk("Mirrors")
+	local lg = Plan.CLUB_LOUNGE
+	Club.mirrorPanels(m, "x", PLATE - G, -1, lg[1], lg[3], G, Plan.FIN_STEP, zL, Plan.Z_LOWER_CEIL, D.MIRROR_EVERY,
+		F.ClubMirror)
+	flush(f)
+	-- the VIP ledge: rail tables with their stools facing the pit, the host stand, the restroom door, the
+	-- champagne wall over the booths
+	for i, t in Plan.VIP_RAIL_TABLE do
+		m, flush = Kit.chunk("VipRailTable_" .. i)
+		Fitout.counterTable(m, rect(t), zVip, zVip + Plan.COUNTER_Z,
+			{ top = CLUB_TOP, frame = F.ClubFurniture, trim = F.ClubTrim }, { foot = "S" })
+		for j, x in Plan.VIP_RAIL_STOOLS[i] do
+			Furniture.stool(m, "Stool_" .. j, x, Plan.VIP_RAIL_STOOL_Y, Plan.FACE_N, zVip, zVip + Plan.BAR_SEAT_Z, "bar",
+				CLUB_STOOL)
+		end
+		flush(f)
+	end
+	m, flush = Kit.chunk("VipHostStand")
+	Club.lectern(m, rect(Plan.VIP_HOST_STAND), "S", zVip, LECTERN, { lamp = true })
+	flush(f)
+	m, flush = Kit.chunk("VipRestroomDoor")
+	local rd = Plan.VIP_RESTROOM_DOOR
+	Club.decorDoor(m, "x", rd[1], rd[2], Plan.PARTITION_Y + Plan.PARTITION_T, 1, zVip, zVip + Plan.DOOR_H,
+		{ casing = F.ClubFurniture, leaf = F.ClubDoor, trim = F.ClubTrim }, "VIP")
+	flush(f)
+	m, flush = Kit.chunk("ChampagneWall")
+	local ax, a0, a1, c, out, z0, rows = champagneWall()
+	Club.bottleWall(m, ax, a0, a1, c, out, z0, rows, { frame = F.ClubFurniture, glow = F.ClubLine }, "BackBarLed")
+	flush(f)
+	-- acoustic panels on the wall faces, from above the ledges, banquettes and booth backs to ACOUSTIC_TOP
+	m, flush = Kit.chunk("AcousticPanels")
+	for _, r in Plan.CLUB_ACOUSTIC_RUNS do
+		local axis, o = Club.faceAxis(r[5])
+		local along = axis == "x" and { r[1], r[3] } or { r[2], r[4] }
+		Club.acousticPanels(m, axis, along[1], along[2], axis == "x" and r[2] or r[1], o, zL + D.BOOTH_BACK_H,
+			zL + D.ACOUSTIC_TOP, F.ClubAcoustic)
+	end
+	flush(f)
+end
+
+-- ECLIPSE (F14-F16): the white LED lines under the ceiling (the pit's and the further ones to their west),
+-- each a kinetic wave (Club.waveLine) with its light, and their motion script (driven by the club's set, so
+-- Systems.Sound comes first; the halo's glow breathes with their swell); the DJ's black plinth, console (white strip on its pit face), speaker stacks and booth
+-- monitors; the two black VIP booths on the ledge; a white strip on top of each VIP rail; the black
+-- service bar (Fitout.block, white strip on its front) with its stools and back-bar; the coat-check
+-- counter and the security podium; then the light rig and club detail (clubRig).
 function Zones.Lower.Eclipse(f)
 	local zC = Plan.Z_LOWER_CEIL
 	local w = D.GLOW_W / 2
 	local m, flush = Kit.chunk("Strips")
+	-- each line's wave runs WAVE_PHASE_STEP ahead of its western neighbour's, a strip pitch away
+	local function wave(x, y0, y1)
+		local r = inMullions({ x - w, y0, x + w, y1 })
+		local phase = math.rad(D.WAVE_PHASE_STEP) * (x - Plan.ECLIPSE_STRIP_X[1]) / Plan.ECLIPSE_STRIP_PITCH
+		Club.waveLine(m, "Line", x, r[2], r[4], D.WAVE_MID, zC, phase, "Strip")
+	end
 	local sy = Plan.ECLIPSE_STRIP_Y
 	for _, x in Plan.ECLIPSE_STRIP_X do
-		local r = inMullions({ x - w, sy[1], x + w, sy[2] })
-		local strip = Kit.box(m, "Strip", r[1], r[2], zC - D.DIFFUSER_T, r[3], r[4], zC, P.LedWhite, { decor = true })
-		Kit.light(strip, "Strip")
+		wave(x, sy[1], sy[2])
 	end
-	-- the motion script reads its timings and the strips' lit brightness from attributes, and the
-	-- club's set (Systems.Sound) through Music; the model streams to a client whole (StreamingEnabled
-	-- is on), so the script starts with every strip in place
+	-- the further lines west of the pit's (Plan.CLUB_STRIPS_EXTRA, north-south lines {x, y0, x, y1}) over
+	-- the service bar and the north floor, in the same model, so the chase runs on across them
+	for _, s in Plan.CLUB_STRIPS_EXTRA do
+		wave(s[1], s[2], s[4])
+	end
+	-- the motion script reads its timings, the waves' values and the lines' lit brightness from attributes,
+	-- the club's set (Systems.Sound) through Music and the halo's glow through Halo (set once the rig is
+	-- built); the model streams to a client whole (StreamingEnabled is on), so the script starts with every
+	-- line in place
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local motion = script.StripMotion:Clone()
 	for k, v in {
 		Step = D.STRIP_STEP, Strobe = D.STRIP_STROBE, Pulse = D.STRIP_PULSE, Mode = D.STRIP_MODE, Dim = D.STRIP_DIM,
 		PeakFall = D.STRIP_PEAK_FALL, Quiet = D.STRIP_QUIET, LitBrightness = Kit.Light.Strip.Brightness,
+		AmpIdle = D.WAVE_AMP_IDLE, AmpMax = D.WAVE_AMP_MAX, LevelLo = D.WAVE_LEVEL_LO, LevelHi = D.WAVE_LEVEL_HI,
+		SwellTau = D.WAVE_SWELL_TAU, Roll = D.WAVE_ROLL, WaveLength = D.WAVE_LENGTH, GlowMin = D.HALO_GLOW_MIN,
 	} do
 		motion:SetAttribute(k, v)
 	end
@@ -1513,9 +1871,14 @@ function Zones.Lower.Eclipse(f)
 	local p = inMullions(Plan.DJ_PLATFORM)
 	Kit.box(m, "Plinth", p[1], p[2], zL, p[3], p[4], zP, F.ClubFurniture)
 	Fitout.block(m, "Console", console, zP, zConsole, F.ClubFurniture, { kick = ALL_SIDES, led = "W" })
-	for _, q in Plan.DJ_CLUB_SPEAKERS do
-		local s = inMullions(q)
-		Kit.box(m, "Speaker", s[1], s[2], zP, s[3], s[4], zP + Plan.SPEAKER_H, F.ClubFurniture)
+	for i, q in Plan.DJ_CLUB_SPEAKERS do
+		Club.speakerStack("Speaker_" .. i, inMullions(q), zP, zP + Plan.SPEAKER_H, "W").Parent = m
+	end
+	-- a booth monitor at each end of the console on the DJ's side, turned toward the DJ's spot
+	local djx, djy = (console[3] + p[3]) / 2, (console[2] + console[4]) / 2
+	for i, y in { console[2] + D.MONITOR_W / 2, console[4] - D.MONITOR_W / 2 } do
+		local x = console[3] + D.MONITOR_D / 2
+		Club.monitor("Monitor_" .. i, x, y, zP, Club.toward(x, y, djx, djy)).Parent = m
 	end
 	flush(f)
 	local zVip, zRail = vipLevels()
@@ -1534,11 +1897,11 @@ function Zones.Lower.Eclipse(f)
 	end
 	flush(f)
 	lowerBar(f, "ServiceBar", lowerBars().Service)
-	for _, c in { { "CoatCheck", Plan.COAT_CHECK }, { "SecurityPodium", Plan.SECURITY_PODIUM } } do
-		m, flush = Kit.chunk(c[1])
-		Fitout.block(m, c[1], rect(c[2]), zL, zL + Plan.COUNTER_Z, F.ClubFurniture, { kick = ALL_SIDES })
-		flush(f)
-	end
+	clubFurniture(f)
+	local haloRef = Instance.new("ObjectValue")
+	haloRef.Name = "Halo"
+	haloRef.Value = clubRig(f)
+	haloRef.Parent = motion
 end
 
 -- UMBRA (F17, U1-U9): dense, teal and gold. The lacquered bulkhead round the room with its gold
@@ -1952,22 +2315,174 @@ function PropZones.Lower.Rooms(f)
 	settings(f, Tables.westRooms(), true, zL, ROOM_SEATS)
 end
 
--- ECLIPSE: the DJ's decks and mixer along the console (north-south); bottles on the service
--- back-bar; a beer bottle and a tumbler pair on each VIP booth's table. White-safe props only.
+-- ECLIPSE's service back-bar (phase 5c1): on the cabinet top a glass rack (RACK_GLASSES tumblers) at each end
+-- and an ice trough with champagne in the middle; on every shelf level BACK_BAR_BOTTLES bottles in mixed glass
+-- (Kit.Finish.ClubBottles in turn) and shapes (round, square spirit, champagne in turn).
+local function clubBackBarProps(f, b)
+	local L = Fitout.backBarLayout(b.back, b.wall, zL + Plan.COUNTER_Z, zL + Plan.DOOR_H)
+	local bottles = F.ClubBottles
+	for i, level in L.levels do
+		local m, flush = Kit.chunk("ServiceBackBar_" .. i)
+		if i == 1 then
+			local cells, yaw = Props.row(level.rect, D.RACK_GLASSES)
+			local r = level.rect
+			local depth = math.min(r[3] - r[1], r[4] - r[2])
+			for _, k in { 1, #cells } do
+				local c = cells[k]
+				local z = Props.block(m, "GlassRack", c[1], c[2], level.z, D.PANEL_W / 2, depth, D.RACK_T, yaw, F.ClubPiping)
+				for _, a in Props.spread(-D.PANEL_W / 2 / 2, D.PANEL_W / 2 / 2, D.RACK_GLASSES / 2) do
+					for _, s in { -1, 1 } do
+						local ox, oy = yaw == 0 and a or s * depth / 2 / 2, yaw == 0 and s * depth / 2 / 2 or a
+						Props.tumbler(m, c[1] + ox, c[2] + oy, z)
+					end
+				end
+			end
+			local mid = cells[#cells // 2 + 1]
+			local zt = Props.block(m, "IceTrough", mid[1], mid[2], level.z, D.PANEL_W, depth, D.GN_H, yaw, F.ClubSteel)
+			Props.block(m, "Ice", mid[1], mid[2], zt, D.PANEL_W - D.SEAM_W, depth - D.SEAM_W, D.FOOD_H, yaw, F.ClubIce)
+			for _, a in Props.spread(-D.PANEL_W / 2, D.PANEL_W / 2, D.BUCKET_BOTTLES + 1) do
+				Props.champagne(m, mid[1] + (yaw == 0 and a or 0), mid[2] + (yaw == 0 and 0 or a), level.z + D.FOOT_H,
+					P.SojuGlass, F.ClubTrim)
+			end
+		else
+			for j, c in Props.row(level.rect, D.BACK_BAR_BOTTLES) do
+				local glass = bottles[(j - 1) % #bottles + 1]
+				local shapes = { Props.bottle, Props.spirit, Props.champagne }
+				shapes[(i + j) % #shapes + 1](m, c[1], c[2], level.z, glass, F.ClubTrim)
+			end
+		end
+		flush(f)
+	end
+end
+
+-- ECLIPSE's under-bar props (Fitout.underBarLayout): SPEED_BOTTLES bottles standing in each station's stretch
+-- of the speed rail; per station: on a mat a shaker and two jiggers; in a garnish tray GARNISH_CELLS fills
+-- (kimchi red, greens, onion white and pork pink in turn); on the washer's rack RACK_GLASSES tumblers.
+local function underBarProps(f, b)
+	local d = b.detail
+	local staff = OPPOSITE[b.front]
+	local L = Fitout.underBarLayout(b.counter, staff, Fitout.barWorkZ(zL + Plan.COUNTER_Z), d.stations)
+	local m, flush = Kit.chunk("UnderBar")
+	local zWork = Fitout.barWorkZ(zL + Plan.COUNTER_Z)
+	local alongX = staff == "N" or staff == "S"
+	local q = L.rail
+	local fills = { P.Kimchi, P.Greens, P.Ceramic, P.Pork }
+	local k = 0
+	for _, c in L.cells do
+		local r = c.rect
+		local a0, a1 = alongX and r[1] or r[2], alongX and r[3] or r[4]
+		for _, a in Props.spread(a0, a1, D.SPEED_BOTTLES) do
+			k += 1
+			local x, y = alongX and a or (q[1] + q[3]) / 2, alongX and (q[2] + q[4]) / 2 or a
+			Props.bottle(m, x, y, L.zRail + D.SPEED_RAIL_T, F.ClubBottles[(k - 1) % #F.ClubBottles + 1])
+		end
+		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+		if c.kind == "mat" then
+			local z = zWork + 2 * D.MAT_T
+			local s = (a1 - a0) / 2 / 2
+			Props.shaker(m, alongX and cx - s or cx, alongX and cy or cy - s, z)
+			for _, o in { 0, s } do
+				Props.jigger(m, alongX and cx + o or cx, alongX and cy or cy + o, z, F.ClubSteel)
+			end
+		elseif c.kind == "garnish" then
+			for j, a in Props.spread(a0, a1, D.GARNISH_CELLS) do
+				local w = (a1 - a0) / D.GARNISH_CELLS - D.SEAM_W
+				local dpt = (alongX and r[4] - r[2] or r[3] - r[1]) - D.SEAM_W
+				Props.block(m, "Garnish", alongX and a or cx, alongX and cy or a, zWork + D.GN_H - D.FOOD_H,
+					alongX and w or dpt, alongX and dpt or w, D.FOOD_H + D.FOOD_H, 0, fills[(j - 1) % #fills + 1])
+			end
+		elseif c.kind == "washer" then
+			for _, a in Props.spread(a0, a1, D.RACK_GLASSES) do
+				Props.tumbler(m, alongX and a or cx, alongX and cy or a, zWork + D.RACK_T)
+			end
+		end
+	end
+	flush(f)
+end
+
+-- ECLIPSE: the club DJ's gear along the console (north-south, Club.djGear); the service back-bar (mixed
+-- bottles, glass racks, an ice trough) and its under-bar (bottles in the speed rail, tools, garnish, glasses);
+-- bottle service on each VIP booth's table (Props.bottleService); champagne on every cell of the champagne
+-- wall; a cordless lamp on every high-top and standing top; a tea light on every cocktail table, two on each
+-- coffee table and one at each VIP rail stool; tickets, a tip jar and a card reader on the coat check.
 function PropZones.Lower.Eclipse(f)
 	local _, c, zc = clubConsole()
 	local m, flush = Kit.chunk("DjGear")
-	Props.djGear(m, (c[1] + c[3]) / 2, (c[2] + c[4]) / 2, zc, 90)
+	Club.djGear(m, (c[1] + c[3]) / 2, (c[2] + c[4]) / 2, zc, 90)
 	flush(f)
-	backBarBottles(f, "ServiceBackBar", lowerBars().Service)
+	local service = lowerBars().Service
+	clubBackBarProps(f, service)
+	underBarProps(f, service)
 	local zt = vipLevels() + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T
+	local bottleService = {
+		tray = F.ClubFurniture, rim = F.ClubTrim, bucket = F.ClubSteel, ice = F.ClubIce, glass = P.SojuGlass,
+		foil = F.ClubTrim, tip = F.ClubLens, flute = P.Glass,
+	}
 	for _, x0 in Plan.VIP_BOOTH_X do
-		m, flush = Kit.chunk("VipDrinks_" .. x0)
+		m, flush = Kit.chunk("BottleService_" .. x0)
 		local t = Fitout.boothTable(booth(x0, Plan.VIP_BOOTH_Y), "S")
-		Props.bottle(m, t[1], t[2], zt, P.BrownGlass)
-		glassPair(m, t[1], t[2], zt, Plan.BOOTH_TABLE_HALF)
+		Props.bottleService(m, t[1], t[2], zt, bottleService)
 		flush(f)
 	end
+	m, flush = Kit.chunk("Champagne")
+	for _, s in Club.bottleWallSpots(champagneWall()) do
+		Props.champagne(m, s[1], s[2], s[3], P.SojuGlass, F.ClubTrim)
+	end
+	flush(f)
+	local zTop = zL + Plan.COUNTER_Z
+	m, flush = Kit.chunk("TableLamps")
+	for _, t in Plan.CLUB_HIGHTOPS do
+		Props.cordlessLamp(m, t[1], t[2], zTop, F.ClubTrim, F.ClubLens)
+	end
+	for _, t in Plan.CLUB_STANDING_TOPS do
+		Props.cordlessLamp(m, t[1], t[2], zTop, F.ClubTrim, F.ClubLens)
+	end
+	flush(f)
+	m, flush = Kit.chunk("TeaLights")
+	local zLow = zL + Plan.LOUNGE_TABLE_H
+	for _, run in Plan.CLUB_BANQUETTE_TABLES do
+		for _, t in run do
+			Props.teaLight(m, t[1], t[2], zLow, P.Glass, P.Ceramic, F.ClubLens)
+		end
+	end
+	local zLg = loungeFloor() + Plan.LOUNGE_TABLE_H
+	for _, g in Plan.CLUB_SOFA_GROUPS do
+		for _, s in { -1, 1 } do
+			Props.teaLight(m, g[1] + s * Plan.CLUB_COFFEE_HALF[1] / 2, g[2], zLg, P.Glass, P.Ceramic, F.ClubLens)
+		end
+	end
+	local zv = vipLevels() + Plan.COUNTER_Z
+	for i, t in Plan.VIP_RAIL_TABLE do
+		for _, x in Plan.VIP_RAIL_STOOLS[i] do
+			Props.teaLight(m, x, (t[2] + t[4]) / 2, zv, P.Glass, P.Ceramic, F.ClubLens)
+		end
+	end
+	flush(f)
+	-- the coat check's counter: tickets, the tip jar and the card reader in thirds along it
+	m, flush = Kit.chunk("CoatCheckProps")
+	local cc = Plan.COAT_CHECK
+	local cy = (cc[2] + cc[4]) / 2
+	local items = {
+		function(x)
+			local z = zTop
+			for _ = 1, D.TICKETS do
+				z = Props.block(m, "Ticket", x, cy, z, D.TICKET_L, D.TICKET_W, D.TICKET_T, 0, P.Ceramic)
+			end
+		end,
+		function(x)
+			Props.disc(m, "TipJar", x, cy, zTop, D.JAR_R, D.JAR_H, P.Glass)
+			Props.disc(m, "Coins", x, cy, zTop + D.FOOT_H, D.JAR_R - D.FOOT_H, D.FOOD_H, F.ClubTrim)
+		end,
+		function(x)
+			local zr = Props.block(m, "CardReader", x, cy, zTop, D.READER_W, D.READER_D, D.READER_H, 0, F.ClubFixture)
+			Props.block(m, "ReaderScreen", x, cy + D.READER_D / 2 / 2, zr, D.READER_W - D.SEAM_W, D.READER_D / 2 / 2,
+				D.FOOT_H, 0, F.ClubLens)
+		end,
+	}
+	for i, x in Props.spread(cc[1], cc[3], #items) do
+		items[i](x)
+	end
+	flush(f)
 end
 
 -- UMBRA: bottles on the back-bar; a tumbler on the bar in front of each stool, a quarter of the
