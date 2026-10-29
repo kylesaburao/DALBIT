@@ -39,7 +39,8 @@ context, or one resumed after compaction. To take it on, read this file and
    brief pointer and the corrections since, as a phase start (handoff rule 1).
 4. Don't change the place or the plan to orient. Studio reads (checksums,
    snapshots) are fine.
-5. Pick up the handoff's "Next actions".
+5. Pick up the handoff's "Next actions". If the handoff has a pause
+   section, read it first and resume per `docs/PAUSE.md`.
 
 ## Responsibilities
 
@@ -188,7 +189,8 @@ running handoff updates between compactions. The points below summarise it.
   PAUSE to every builder → each stops at a safe point, writes its pause
   record, commits and pushes → the director verifies, writes the pause
   section of its handoff, updates the dashboard, and tells the user to
-  save the place. Resume runs the same in reverse.
+  save the place. Resume runs the same in reverse. A completed pause is a full stop: the
+  repo alone is enough for a new director with new builders.
 
 - To pause a builder (history rewrite, the user's break, a collision risk),
   send a STOP message naming exactly what to hold (git writes, place writes)

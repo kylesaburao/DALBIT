@@ -6,6 +6,13 @@ down, committed and pushed, so the work can resume later from the files,
 even in fresh sessions. A pause is the one time a full handover is always
 written (unlike between compactions, `docs/COMPACTION.md`).
 
+A pause carried to completion is a **full stop**: every session has
+stopped and documented its state, and a brand-new director in a fresh
+session, with fresh builders, can pick the work up from the repo alone.
+"Stop" means the same as "pause" here. Every pause is written to that
+standard, even a short one, since nothing guarantees the same sessions
+come back.
+
 ## Forms of the request
 
 - **"Pause"**: stop at the next safe point (below), then write everything
@@ -68,12 +75,38 @@ their current call (the dashboard agent included), then leave them idle.
    (only the user can save it).
 4. While paused, incoming messages are recorded, not acted on.
 
+### Complete when
+
+The pause is complete (a full stop) only when all of these hold. The
+director checks them before telling the user it is complete:
+
+- every builder replied PAUSED and its record passed the check in step 3.1;
+- `origin/main` has every commit, and `git status` shows nothing beyond what
+  the records list;
+- `DIRECTOR-HANDOFF.md`'s pause section is self-contained for a director
+  with no context: the phase states and resume order, each phase's notes
+  path and brief, open questions for the user, decisions not yet in a
+  brief, the place's snapshots, any Studio leftovers (backups, half-built
+  folders), and the session names **marked as historical** (a new director
+  asks the user for names);
+- briefs carry every scope answer given so far, and the roadmap and the
+  dashboard show "Paused" with each phase's real status;
+- running subagents are finished or stopped, and the dashboard agent is
+  named in the handoff only as historical;
+- the user has been asked to save the place in Studio.
+
+The director then tells the user "Pause complete: ready for a new
+director", with a one-line summary per phase.
+
 ## Resume
 
-When the user says "resume" (or the timer fires and the user agrees):
+When the user says "resume" (or the timer fires and the user agrees). The
+resuming director may be this one or a new session; a new one starts with
+DIRECTOR.md "Taking the role" and reads the handoff's pause section first.
 
-1. If sessions changed (cleared, compacted, new names), ask the user for the
-   session names (DIRECTOR.md "Taking the role").
+1. Ask the user for the session names to delegate to, unless this same
+   director session is resuming and `ListAgents` still shows the builders
+   it paused.
 2. A Sonnet subagent checks the repo and the place against the pause
    records: HEAD, uncommitted files, snapshots. Report any drift to the user
    before continuing (the place may have been edited or not saved).
