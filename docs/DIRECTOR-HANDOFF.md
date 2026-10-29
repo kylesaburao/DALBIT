@@ -51,6 +51,7 @@ for detail, and prefer this one where they differ.
   docs/detail-notes/layout-survey/ if BA2 copied it; otherwise ask BA2.
   Also add the two missing lane targets (west-flight walk-under, staff lane
   x 40).
+- **Rojo** (the user, 2026-10-28: "install rojo"): Rojo 7.7.1 installed by Homebrew, plus its Studio plugin. BA2 sets up default.project.json (module scripts only, ignoreUnknownInstances, proved offline with `rojo build` against the place) after W2, before W3. The user restarts Studio and connects, with a yes before the first connect. It replaces retyped patches.
 - **Waiting on the user:**
   - the published-client F9 frame check;
   - deleting the local branch `backup-before-email-rewrite`;
