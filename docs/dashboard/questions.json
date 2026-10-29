@@ -1,5 +1,6 @@
 [
-{"id":"q1","topic":"Published-client frame check","owner":"You","detail":"Run the F9 MicroProfiler in a published client: 180 shadowed lights now, about 188 after 5c1."},
+{"id":"q1","topic":"Published-client frame check","owner":"You","detail":"Run the F9 MicroProfiler in a published client: 195 shadowed lights now (5c1 in progress)."},
 {"id":"q2","topic":"5c2 seating decisions","owner":"You, at 5c2 start","detail":"BA2's survey options for HWA lower density (communal pitch, bar lounge groups, north room 4, west rooms)."},
-{"id":"q3","topic":"Old-history backup branch","owner":"You","detail":"backup-before-email-rewrite is local only and still holds the old email; delete when ready."}
+{"id":"q3","topic":"Old-history backup branch","owner":"You","detail":"backup-before-email-rewrite is local only and still holds the old email; delete when ready."},
+{"id":"q4","topic":"Studio restart for Rojo","owner":"You, when the director says","detail":"Save, restart Studio to load the Rojo plugin, tell the director done; then approve Rojo's first connect."}
 ]
