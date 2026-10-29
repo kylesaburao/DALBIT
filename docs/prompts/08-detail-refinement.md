@@ -76,6 +76,13 @@ docs/HANDOFF.md; docs/ROADMAP.md; the place README in full; docs/DECISIONS.md (F
    - NE corner: nothing; the user notes a concrete column stands there. ECLIPSE's columns get a round drink-ledge ring at standing height (against the rec of mirror cladding with LED rings).
    - Ceiling: some music-driven strips extended over the bar and the standing zone (rec).
    - West wall: a small lounge alcove with a banquette between the vestibule and the bar (against the rec of leaving it as the bar's backdrop).
+12. ECLIPSE's ceiling LED lines become kinetic waves (the user, 2026-10-28: "I was thinking the same line, but an undulating on the vertical axis like a sine wave composed of rectangular segments"; 5c1, all answers as rec):
+   - Lines: the same north-south lines at the same pitch (ECLIPSE_STRIP_X and CLUB_STRIPS_EXTRA), each rebuilt as a chain of short straight bars (about 2 studs long, LedWhite), each bar tilted to the local slope so they meet end to end and read as a smooth sine wave from the floor.
+   - Motion: kinetic and music-driven. Client-side, the bars rise and fall so the wave rolls along each line, and the music swells the amplitude. The chase, strobe and pulse still play along the chain. The motion must be smooth (no jitter: the same fix as the rig's) and nothing replicates.
+   - Pattern: a phase-shifted ripple. Each line's wave is offset from its neighbour's, so crests run diagonally and a ripple sweeps over the room.
+   - Depth: deep. The wave dips about 3 below the ceiling at full amplitude, and the truss with its heads, strobes and arrays drops about 2 to stay below the lowest bar. Keep every rig part at or above CLUB_RIG_MIN_Z over a walkable floor, and keep the laser and head-clearance rules. If the heads can't drop that far, propose the largest drop that fits and a matching depth.
+   - Values: wavelength, amplitude, roll speed, phase step, bar length and the music gain go in Plan or Kit with reasons. The truss drop is re-derived from the wave depth rather than set as a separate literal. Light: keep each line's SurfaceLight count as now (on a carrier or one bar), not one per bar, so the light count stays put. Report the parts added against the 80,000 cap.
+   - Before building: send the director the proposed numbers and an unparented test of one line in motion (a short capture pair or the measured heights). If W2 is under way, finish W2 first unless the truss change makes it cheaper to fold in now; say which.
 - Not in scope: Lighting service values, sound, the context, gameplay, Kit.Palette or Kit.Finish changes without the user's yes (ask through me), anti-climb measures (keep it fun: README §17 item 6).
 
 ## 3. Values and code rules (binding)
