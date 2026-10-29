@@ -137,6 +137,99 @@ Kit.Finish.Books = {
 Kit.LightColor = rgb(255, 196, 140)
 Kit.LightColorSeated = rgb(255, 176, 112)
 Kit.LightColorEmber = rgb(255, 156, 84)
+-- ECLIPSE's white LED strips light in their own colour, the one zone exception (F14).
+Kit.LightColorLed = Kit.Palette.LedWhite[2]
+
+-- Light fixtures, one entry per type: the light's class and its properties (brightness,
+-- range in studs, angle in degrees). Kit.light builds one, named by its type, in
+-- Kit.LightColor with shadows unless the entry says otherwise. Small accent lights (a few
+-- studs of range, or behind fabric) cast no shadows: none would show.
+Kit.Light = {
+	-- the hood cylinder's axis is its local X, so its Left face looks down
+	HoodLight = { class = "SpotLight", Face = Enum.NormalId.Left, Brightness = 3, Range = 16, Angle = 60 },
+	EmberLight = { class = "PointLight", Color = Kit.LightColorEmber, Brightness = 1.2, Range = 8 },
+	-- the downlight's shadows keep it from lighting the floor below through the slab
+	RaftDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 0.3, Range = 25 },
+	Soffit = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 0.6, Range = 52 },
+	-- main floor
+	WordmarkWash = { class = "PointLight", Brightness = 1, Range = 3, Shadows = false },
+	Trough = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 12 },
+	CaseGlow = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 6, Shadows = false },
+	Lamp = { class = "PointLight", Brightness = 1.2, Range = 8 },
+	-- core and stair (the shaft's face is its side's)
+	LobbyCeiling = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24 },
+	Shaft = { class = "SurfaceLight", Brightness = 0.6, Range = 16 },
+	-- lower floor
+	-- a cove's strip sits just under the ceiling: the widest angle washes it across the ceiling
+	Cove = { class = "SurfaceLight", Face = Enum.NormalId.Top, Brightness = 5, Range = 20, Angle = 180 },
+	BackBar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 2, Range = 6, Shadows = false },
+	TrenchEmber = { class = "SurfaceLight", Face = Enum.NormalId.Top, Color = Kit.LightColorEmber, Brightness = 2, Range = 10 },
+	Chandelier = { class = "PointLight", Brightness = 1, Range = 16 },
+	-- the sconce's and panel's face is the one standing out from their wall
+	Sconce = { class = "SurfaceLight", Brightness = 0.6, Range = 8 },
+	Panel = { class = "SurfaceLight", Brightness = 0.6, Range = 8, Shadows = false },
+	-- ECLIPSE (the LED edge's face is the block side it is on)
+	Strip = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Color = Kit.LightColorLed, Brightness = 1, Range = 16 },
+	RailStrip = { class = "SurfaceLight", Face = Enum.NormalId.Top, Color = Kit.LightColorLed, Brightness = 0.5, Range = 6, Shadows = false },
+	Led = { class = "SurfaceLight", Color = Kit.LightColorLed, Brightness = 0.5, Range = 4, Shadows = false },
+	BackBarLed = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Color = Kit.LightColorLed, Brightness = 1, Range = 6, Shadows = false },
+}
+
+-- Sound (README section 14), from the Roblox audio library: licensed partner audio, no uploads.
+-- Assets: each sound's asset id, its library name and source, why it is here, and its player
+-- volume. The music was picked by length, library and title (a track can't be heard from a
+-- script); the user's Play review is the audition.
+Kit.Sound = {}
+Kit.Sound.Assets = {
+	LobbyHum = { id = 9125446564, name = "Command Room Tone Deep Air Conditioning Hum 2 (PSE)",
+		why = "the lift lobby's muffled hum", volume = 0.4 },
+	Water = { id = 9119647236, name = "Stream Small River 1 (PSE)", why = "the hall's water channels", volume = 0.5 },
+	MusicDj = { id = 125586394550795, name = "Deep Hotel Lobby (DistroKid)",
+		why = "the hall DJ: deep house for an arrival hall", volume = 0.5 },
+	MusicDining = { id = 1842214884, name = "Mellowment (APM)",
+		why = "quiet music in the dining zones: the longer, mellower of the two APM candidates", volume = 0.3 },
+	Sizzle = { id = 9114542867, name = "Fry Or Sizzle 1 (PSE)", why = "the grills in the dining zones", volume = 0.3 },
+	Wind = { id = 9114057128, name = "Desert Wind Whistley Light Gusts 2 (PSE)", why = "wind in the open portal",
+		volume = 0.4 },
+	Leaves = { id = 9116248034, name = "Leaf Movement 3 (PSE)", why = "the portal garden's trees; no birds at 600 m",
+		volume = 0.3 },
+	MusicLower = { id = 110831173378858, name = "Moonlight Lounge (DistroKid)",
+		why = "deeper, slower music on the lower floor; Dalbit is moonlight", volume = 0.35 },
+	BarWalla = { id = 9112746607, name = "Bar Walla Los Angeles 1 (PSE)",
+		why = "bar sounds on the lower floor, low so the talk stays a murmur", volume = 0.15 },
+	MusicEclipse = { id = 132406979286759, name = "Modern Techno Instrumental Mix (DistroKid)",
+		why = "the club's set: the longest techno candidate, so the fewest repeats", volume = 0.8 },
+	MusicUmbra = { id = 92315202227466, name = "Blue Hour Jazz (DistroKid)", why = "low, close jazz in the speakeasy at dusk",
+		volume = 0.3 },
+	UmbraTone = { id = 9125446543, name = "Deep AC Hum 1 (PSE)", why = "UMBRA's low room tone", volume = 0.15 },
+}
+-- Zones: the assets each zone's emitters play, and the emitters' roll-off: full volume within near
+-- studs, silent beyond far, falling by `mode` (InverseTapered: quickly near the source, the usual
+-- choice; Linear: evenly). Build places the emitters at the zone's plan points.
+local TAPERED, LINEAR = Enum.DistanceAttenuationMode.InverseTapered, Enum.DistanceAttenuationMode.Linear
+Kit.Sound.Zones = {
+	Lobby = { sounds = { "LobbyHum" }, mode = TAPERED, near = 4, far = 30 },
+	Water = { sounds = { "Water" }, mode = TAPERED, near = 4, far = 40 },
+	-- the hall DJ carries through the main floor's interior (the user), fading evenly
+	Dj = { sounds = { "MusicDj" }, mode = LINEAR, near = 20, far = 180 },
+	Dining = { sounds = { "MusicDining", "Sizzle" }, mode = TAPERED, near = 10, far = 60 },
+	Portal = { sounds = { "Wind", "Leaves" }, mode = TAPERED, near = 10, far = 80 },
+	Hwa = { sounds = { "MusicLower", "BarWalla" }, mode = TAPERED, near = 10, far = 60 },
+	-- speakers throughout the club, so it sounds about the same anywhere in it (the user; measured
+	-- within about 4 dB); muffle: through a fader and low-pass filter that ClubMuffle sets on each
+	-- client
+	Eclipse = { sounds = { "MusicEclipse" }, mode = TAPERED, near = 35, far = 80, muffle = true },
+	Umbra = { sounds = { "MusicUmbra", "UmbraTone" }, mode = TAPERED, near = 6, far = 40 },
+}
+-- ECLIPSE's set heard through its doors (ClubMuffle): low-pass cut-off (Hz) and volume, inside the
+-- club (with the vestibule), outside with the flush door open, and outside with it closed.
+Kit.Sound.Muffle = {
+	filter = Enum.AudioFilterType.Lowpass24dB,
+	Inside = { frequency = 20000, volume = 1 },
+	Open = { frequency = 2500, volume = 0.8 },
+	Closed = { frequency = 400, volume = 0.35 },
+	interval = 0.2, -- seconds between checks of the listener's place and the door
+}
 
 -- Detailing that the plan does not dimension. One entry per value.
 Kit.Detail = {
@@ -169,18 +262,6 @@ Kit.Detail = {
 	HANGER_INSET = 2,       -- raft hanger from the raft corner, each way
 	CARRIER_T = 0.1,        -- hidden light carrier thickness
 	GLOW_W = 0.3,           -- soffit glow strip and carrier width
-	-- lights (brightness, range in studs)
-	RAFT_DOWN_BRIGHTNESS = 1.2,
-	RAFT_DOWN_RANGE = 25,
-	RAFT_UP_BRIGHTNESS = 0.5,
-	RAFT_UP_RANGE = 24,
-	SOFFIT_BRIGHTNESS = 0.6,
-	SOFFIT_RANGE = 52,
-	HOOD_LIGHT_BRIGHTNESS = 1.5,
-	HOOD_LIGHT_RANGE = 16,
-	HOOD_LIGHT_ANGLE = 100, -- degrees
-	EMBER_BRIGHTNESS = 0.8,
-	EMBER_RANGE = 7,
 	-- grill table, chairs, hood, vent
 	PEDESTAL_D = 3,         -- table pedestal depth across the table
 	SEAT_T = 0.4,           -- seat board thickness: chairs, banquettes and loungers, stone bench Seats
@@ -197,6 +278,8 @@ Kit.Detail = {
 	HOOD_CAVITY = 0.8,      -- open cavity from the hood's bottom edge up to the diffuser top
 	ROD = 0.3,              -- hood rod section
 	CSG_OVERRUN = 0.1,      -- a subtracted shape runs this far past the faces it cuts
+	-- sound
+	SOUND_Z = 5,            -- sound emitters above their floor: ear height
 	-- seating response (Build.SeatResponse)
 	HOOD_DROP = 0.8,        -- studs the hood lowers while anyone sits
 	VENT_RISE = 0.3,        -- studs the terrace vent rises while anyone sits: the smallest rise that
@@ -229,6 +312,7 @@ Kit.Detail = {
 	WORDMARK_TEXT = 0.44,   -- "달빛 · DALBIT" text height on the plate
 	WORDMARK_PPS = 50,      -- wordmark SurfaceGui pixels per stud: sharp text at close range
 	WORDMARK_LIGHT = 1,     -- wordmark SurfaceGui LightInfluence: the text is lit like the plate
+	WORDMARK_WASH_D = 0.6,  -- wordmark washer light (Kit.Light.WordmarkWash) out from the plate face
 	WORDMARK_DESK_Z = 2.2,  -- plate centre above the floor on the host desk front
 	WORDMARK_CORE_Z = 6.5,  -- plate centre above the floor on the core's south face: above head height
 	-- hall water channels
@@ -250,7 +334,7 @@ Kit.Detail = {
 	LAMP_BASE_H = 0.7,      -- brass base height
 	LAMP_SHADE = 0.9,       -- shade side
 	LAMP_SHADE_H = 0.5,     -- shade height
-	LAMP_INSET = 1,         -- lamp centre from the table's north end
+	LAMP_INSET = 1,         -- lamp centre in from the table's edge (the lounge table's north end)
 	-- lounge tree (Build.Fitout.tree)
 	TREE_PLINTH_H = 1.2,    -- raw-stone plinth height
 	TREE_SEED = 1366,
@@ -413,6 +497,8 @@ Kit.Detail = {
 	STRIP_PULSE = 1.6,      -- seconds: pulse, one breath of all strips from lit to dim and back
 	STRIP_MODE = 8,         -- seconds each mode (chase, strobe, pulse) runs before the next
 	STRIP_DIM = 0.85,       -- Transparency of a strip that is not lit: dim, not dark, so the pattern stays legible
+	STRIP_PEAK_FALL = 0.5,  -- fraction per second the music's running peak falls: the beat scale adapts within seconds
+	STRIP_QUIET = 0.0001,   -- music level (RmsLevel) under which the strips run at full brightness: no music playing
 	BACK_BAR_BOTTLES = 10,  -- bottles along each back-bar level: its cabinet top and every shelf with a shelf above
 	BAR_TOOL_SETS = 3,      -- shaker-and-tongs pairs along the glass bar's counter
 	SHAKER_R = 0.25,        -- cocktail shaker: stainless body radius
@@ -610,13 +696,21 @@ function Kit.subtract(parent, name, base, cutters, finish, opts)
 	return u
 end
 
--- Hidden light carrier: a transparent, non-colliding, shadowless part with one light.
-function Kit.light(part, className, props)
-	local l = Instance.new(className)
+-- The light of fixture type `kind` (Kit.Light) on part, named by its type; face, when given,
+-- is the face it shines from.
+function Kit.light(part, kind, face)
+	local spec = Kit.Light[kind]
+	local l = Instance.new(spec.class)
+	l.Name = kind
 	l.Color = Kit.LightColor
 	l.Shadows = true
-	for k, v in props or {} do
-		l[k] = v
+	for k, v in spec do
+		if k ~= "class" then
+			l[k] = v
+		end
+	end
+	if face then
+		l.Face = face
 	end
 	l.Parent = part
 	return l

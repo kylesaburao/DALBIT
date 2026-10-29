@@ -1,8 +1,8 @@
--- Snapshot of a build: one line per BasePart and per Light under a root, without
--- names, sorted by the full line text, so two builds of the same geometry give the
--- same text whatever their instance names and hierarchy. The last line is
--- "count <n> checksum <sum>", where sum is the rolling checksum (docs/TOOLING.md)
--- over every byte before that line.
+-- Snapshot of a build: one line per BasePart, per Light and per audio instance (AudioPlayer,
+-- AudioEmitter, AudioFader, AudioFilter, Wire) under a root, without names, sorted by the full
+-- line text, so two builds of the same geometry give the same text whatever their instance names
+-- and hierarchy. The last line is "count <n> checksum <sum>", where sum is the rolling checksum
+-- (docs/TOOLING.md) over every byte before that line.
 -- Mirror of studio/build/Snapshot.luau in the project folder.
 local Snapshot = {}
 
@@ -65,6 +65,39 @@ local function lightLine(l)
 	}, " ")
 end
 
+-- What a wire end is: a player by its asset, an emitter by its part's position, else its class.
+local function audioEnd(a)
+	if not a then
+		return "-"
+	elseif a:IsA("AudioPlayer") then
+		return a.Asset
+	elseif a:IsA("AudioEmitter") then
+		return "emitter@" .. (a.Parent:IsA("BasePart") and vec(a.Parent.Position) or "-")
+	end
+	return a.ClassName
+end
+
+local function audioLine(a)
+	local s
+	if a:IsA("AudioPlayer") then
+		s = { "AudioPlayer", a.Asset, "volume", num(a.Volume), "looping", tostring(a.Looping), "autoplay", tostring(a.AutoPlay) }
+	elseif a:IsA("AudioEmitter") then
+		local b = a.DistanceAttenuationBounds
+		s = { "AudioEmitter", a.DistanceAttenuationMode.Name, "bounds", num(b.Min) .. "," .. num(b.Max), "at", audioEnd(a) }
+	elseif a:IsA("AudioFader") then
+		s = { "AudioFader", "volume", num(a.Volume) }
+	elseif a:IsA("AudioFilter") then
+		s = { "AudioFilter", a.FilterType.Name, "frequency", num(a.Frequency) }
+	else
+		s = { "Wire", audioEnd(a.SourceInstance), "->", audioEnd(a.TargetInstance) }
+	end
+	return "audio " .. table.concat(s, " ")
+end
+
+local function isAudio(d)
+	return d:IsA("AudioPlayer") or d:IsA("AudioEmitter") or d:IsA("AudioFader") or d:IsA("AudioFilter") or d:IsA("Wire")
+end
+
 -- Rolling checksum over the bytes of s (the recipe in docs/TOOLING.md).
 function Snapshot.sum(s)
 	local sum = 0
@@ -82,6 +115,8 @@ function Snapshot.lines(root)
 			table.insert(out, partLine(d))
 		elseif d:IsA("Light") then
 			table.insert(out, lightLine(d))
+		elseif isAudio(d) then
+			table.insert(out, audioLine(d))
 		end
 	end
 	table.sort(out)

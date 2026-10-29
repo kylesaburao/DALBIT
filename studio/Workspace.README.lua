@@ -177,8 +177,9 @@ Monolithic stair  Board-formed concrete U-stair, 40 x 40 void at x 48-88,
                   void on the main floor, open at the top of the west flight.
 Light shaft       A tall slot (x 62-74, y 64-90) between the flights, from
                   the lower floor to the soffit: a cream lantern inside a
-                  glass skin. It anchors the void; its hidden light comes in
-                  phase 5.
+                  glass skin. It anchors the void and lights it: a
+                  SurfaceLight on each side of the lantern glows through the
+                  skin.
 Lounge            South-west of the hall, west of the water (waiting
                   area): two groups (y 52 and 80) of low cream sofas on oak
                   plinths facing each other across a low oak table with a
@@ -286,8 +287,8 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
                   x 36): four rooms (y 40-72, 72-104, 136-166, 166-196).
                   Each holds an 8 x 5 grill table seating 4 with walnut
                   chairs; its hood hangs on a rod from the ceiling, with the
-                  seating response and without lights. Each front is a
-                  screen of translucent cream fabric in thin walnut frames
+                  seating response and its hood and ember lights. Each front
+                  is a screen of translucent cream fabric in thin walnut frames
                   up to DOOR_H (F20), with an 8-wide walk-in gap
                   (SCREEN_DOOR) centred on the table; a sliding leaf parks
                   behind the longer screen run (north rooms 2 and 3: two
@@ -298,7 +299,8 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
 HWA coves         Charcoal cove ledges under the lower ceiling (COVE_DROP,
                   COVE_D) along the bar-lounge wall, the south wall east of
                   the glass bar, the north room fronts and the west room
-                  fronts: housings for phase 5's hidden light.
+                  fronts, each with a hidden light on its glow strip that
+                  washes the ceiling.
 Lift lobby        The core's lift lobby repeats on the lower floor, its
                   12-wide door facing south onto the stair foot.
 Staff route       Service lift (north door) -> west lane -> under the
@@ -325,8 +327,8 @@ ECLIPSE (club)    Under the portal and east wing, top two thirds (north of
                   nine white LED strips (ECLIPSE_STRIP_X, every 4 over the
                   pit's width) run north-south flush under the ceiling for
                   the club's full depth, from the partition to the glass;
-                  StripMotion loops them through chase, strobe and pulse
-                  (about 8 s each). The DJ platform (DJ_PLATFORM) runs to
+                  StripMotion loops them on each client through chase,
+                  strobe and pulse (about 8 s each), lit by the club's music. The DJ platform (DJ_PLATFORM) runs to
                   the east glass: a black plinth, the console facing the
                   pit with a white strip on its pit face, the DJ behind it
                   with their back to the glass, and a speaker closing each
@@ -502,26 +504,44 @@ ECLIPSE           The one zone exception, inside the club only: white-only
                   LED strips overhead, running north-south across the room,
                   with rave motion (strobes, chases, pulses) driven by the
                   music (DECISIONS F14): nine exposed LedWhite Neon strips
-                  flush under the ceiling, looped by the StripMotion script
-                  (music sync later). The flush door keeps them unseen from
-                  HWA.
+                  flush under the ceiling, each with a white SurfaceLight
+                  (Kit.LightColorLed, the LedWhite colour), looped by the
+                  StripMotion script on each client, which scales each lit
+                  strip and its light by the level of the club's set. The
+                  flush door keeps them unseen from HWA.
 Neon              The only self-lit material. Use it only recessed and at low
                   value (Glow and Embers in section 7); real illumination
                   comes from SurfaceLight / SpotLight / PointLight. The
                   exceptions are ECLIPSE's exposed LED strips (F14) and
                   UMBRA's chandelier cores.
+Fixtures          Every light is built by Kit.light from its fixture type's
+                  Kit.Light entry (class, brightness, range, angle, face,
+                  shadows): grill hoods (HoodLight SpotLight 3 / 16 / 60 deg)
+                  and embers (EmberLight PointLight 1.2 / 8, fire colour) on
+                  every grill table; oak-raft downlights (0.3 / 25); the
+                  portal soffit lines; the lift-lobby ceilings; the light
+                  shaft; the kitchen trough hood and butcher case; the
+                  wordmark washers; table lamps (main lounge, bar lounge,
+                  UMBRA); the HWA coves; the back-bars; the communal trench;
+                  UMBRA's chandeliers, sconces and banquette panels;
+                  ECLIPSE's strips, rail strips and LED edges. 201 lights,
+                  180 of them casting shadows; small accent lights (a few
+                  studs of range, or behind fabric) cast none. A part with
+                  a light inside it casts no shadow (lamp shades,
+                  chandelier cores), or it would box the light in.
 Lighting          FROZEN since kit lock: changing any value below needs the
-(Lighting         user's approval. Technology Future. ClockTime 17.65 with
-service)          GeographicLatitude 37.5 (Seoul): sun ~5 deg up, 14 deg south of west, grazing
+(Lighting         user's approval. LightingStyle Realistic (local lights
+service)          cast shadows), PrioritizeLightingQuality on. ClockTime 17.65 with
+                  GeographicLatitude 37.5 (Seoul): sun ~5 deg up, 14 deg south of west, grazing
                   the south facade. In Roblox the dusk sun swings toward +Z
                   (plan south) as latitude rises above ~23.4, so latitude is
-                  the knob for sun azimuth. Brightness 2.2, Exposure 0,
-                  Ambient 62,56,54, OutdoorAmbient 120,106,98,
+                  the knob for sun azimuth. Brightness 2.2, Exposure -0.3,
+                  Ambient 37,34,32, OutdoorAmbient 120,106,98,
                   ColorShift_Top 255,206,160, EnvironmentDiffuseScale 1,
                   EnvironmentSpecularScale 0.6, GlobalShadows on.
-                  Atmosphere: Density 0.35, Offset 0.2, Color 226,180,136,
-                  Decay 150,120,110, Glare 0.6, Haze 2.6. Sky: default
-                  skybox, StarCount 0. Bloom: Intensity 0.5, Size 24,
+                  Atmosphere: Density 0.35, Offset 0.2, Color 250,180,120,
+                  Decay 230,140,80, Glare 0.6, Haze 2.6. Sky: default
+                  skybox (its moon kept), StarCount 0. Bloom: Intensity 0.5, Size 24,
                   Threshold 1.8. SunRays: Intensity 0.05, Spread 0.5.
                   ColorCorrection: Saturation -0.1, Contrast 0.05, Tint
                   255,248,240. No DepthOfField.
@@ -593,6 +613,23 @@ Zoned: muffled hum in the lift lobby; water and the DJ in the entrance hall;
 sizzle and quiet music in the dining zones; wind and leaves in the portal;
 deeper, slower music and bar sounds on the lower floor; the club's set behind
 its doors; low and close in the speakeasy.
+Systems.Sound builds it (Building/Sound) with the Audio API from Kit.Sound:
+Roblox audio-library assets only (licensed partner audio, no uploads), each
+with its library name and why it is used. Per zone (Kit.Sound.Zones) a hidden
+carrier at ear height (SOUND_Z) at each of its plan points carries an
+AudioEmitter (rolling off by the zone's mode between its near and far), and
+one looping AudioPlayer per sound is wired to every emitter of its zone, so
+they play in step. The hall DJ fades evenly (Linear) across the main floor's
+interior; the club has seven speakers (the DJ, the dance floor's corners, the
+VIP ledge, the service bar) and sounds within about 4 dB anywhere in it. SoundService: AcousticSimulationEnabled on (walls and
+floors muffle), DefaultListenerLocation Camera. The club's set runs through an
+AudioFader and a low-pass AudioFilter that ClubMuffle sets on each client:
+open inside ECLIPSE and its vestibule; outside it, 2500 Hz at 0.8 with the
+flush door open and 400 Hz at 0.35 with it closed (DoorSwing publishes the
+door's Open attribute). Just outside the closed door the set is about 33 dB
+under the dance floor and low-passed; the acoustic simulation alone gives
+about 0 dB there at any door thickness (DECISIONS LS8). The music was picked by length, library and
+title; the user's Play review is the audition.
 
 
 15. UI AND BRAND
@@ -721,13 +758,14 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                 sizes, wall thicknesses, fin angle, spawns, rails, and the
                 walkability TARGETS and ARRIVAL points.
      Kit        plan -> world mapping (Kit.world, Kit.yaw), Kit.SLICE,
-                Kit.Palette and Kit.Finish (section 7), light colours (9),
-                Kit.Detail (every finish dimension, light value and seed, one
+                Kit.Palette and Kit.Finish (section 7), light colours and
+                Kit.Light (9), Kit.Sound (14),
+                Kit.Detail (every finish dimension, timing and seed, one
                 entry each; derived entries such as VENT_BRASS and
                 FRONT_SET computed from others), part helpers (box, boxAt,
                 cylinder, segment, subtract, light, folder, chunk).
-     Snapshot   one sorted line per part and light, with a checksum: proves
-                two builds identical (docs/TOOLING.md).
+     Snapshot   one sorted line per part, light and audio instance, with a
+                checksum: proves two builds identical (docs/TOOLING.md).
      Build      Build.building(root) builds, in order: the shell plus the
                 slice's interior, one folder per system in Build.SYSTEMS
                 (Build.system(root, name) builds one); the fit-out, one zone
@@ -759,11 +797,11 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
        Stair      stair (flights, landing, sloped waist, glass guards, void
                   balustrade, light shaft)
        Raft       raft (with cut-outs round columns: fascia, recessed
-                  brass line, hangers moved clear), raftLights (carriers
-                  round the cut-outs; lights flag), soffit, soffitLights
+                  brass line, hangers moved clear), raftLights (downlight
+                  carriers round the cut-outs), soffit, soffitLights
        Furniture  chair, stool (post or block), grillTable (12 x 6 or
                   8 x 5, hood or vent, a hood on a rod from a ceiling
-                  (zRaft), seating response, lights flag, chair finish,
+                  (zRaft), seating response, chair finish,
                   each long side chairs, none or a caller's seat builder),
                   tableGeometry (shared with the table settings), cabana
        Fitout     block (recessed kick, panel seams, brass line), wordmark,
@@ -792,14 +830,19 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   after the last character within reach has left; the
                   attribute HoldOpen opens it and keeps it open (the
                   pathfinding gate); parts under a "Carry" ObjectValue (the
-                  books) move with it.
-       StripMotion  Script template cloned into ECLIPSE's Strips model:
-                  chase, strobe and pulse in a loop (STRIP_* timings),
-                  changing only the strips' Transparency.
-   Lights: grillTable and raftLights build their lights only with the lights
-   flag (default on). The slice's tables and raft keep theirs; every other
-   table and raft is built as fixtures and invisible carriers without
-   lights, which phase 5 adds.
+                  books) move with it; the attribute Open tells whether it is
+                  open.
+       StripMotion  Script template (RunContext Client) cloned into
+                  ECLIPSE's Strips model (streamed whole, Atomic): chase,
+                  strobe and pulse in a loop (STRIP_* timings, as
+                  attributes), each lit strip and its SurfaceLight scaled by
+                  the club's set (an AudioAnalyzer off its AudioPlayer).
+       ClubMuffle  Script template (RunContext Client) cloned into the
+                  club's sound: sets its fader and filter by where the
+                  listener is and whether the flush door is open (section
+                  14).
+   Lights: every fixture builds its light (Kit.light from Kit.Light); no
+   build step leaves one out.
    Build code holds no plan coordinates or finish values: layout changes go
    into render_plan.py (then re-export Plan), finish changes into Kit. Its
    only literals are 0, +/-1, halving and doubling, right-angle yaws, seat
@@ -844,8 +887,9 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
 ---------------------------------------------------
 Workspace.Dalbit.Building, built by Build.building: the whole 240 x 240 plate,
 both floors, fitted out: the main floor, portal and east wing (phase 3) and
-the lower floor (phase 4). 7,603 parts, all anchored, and 10 lights
-(snapshot 7,613 lines, checksum 600961001). The lower-floor fit-out adds 2,061
+the lower floor (phase 4), lit and with sound (phase 5b). 7,627 parts, all
+anchored, 201 lights and 103 audio instances (snapshot 7,931 lines, checksum
+259199450). The lower-floor fit-out adds 2,061
 parts over phase 3's 5,552 lines (phase target <= 2,400).
 studio/snapshots/building.txt holds this snapshot. One folder per
 system; the fit-out sits in zone folders inside them, props in each zone's
@@ -879,11 +923,11 @@ Props folder:
              oak raft and the two slice tables in Furniture (both with the
              seating response and their hood and ember lights), the
              kitchen's east wall (12 high) with its door leaf open flat
-             against it. Zones (parts): Hall 57 + Props 8 (host desk and
+             against it. Zones (parts): Hall 59 + Props 8 (host desk and
              wordmarks, DJ, channels with cubes, standing tables; DJ gear,
-             menus), Lounge 56, Dining 939 + Props 390 (core-side and north
+             menus), Lounge 56, Dining 930 + Props 390 (core-side and north
              rafts, 24 grill tables, the banquette; table settings),
-             Kitchen 90 + Props 170 (kitchen raft, counters, cooking line,
+             Kitchen 89 + Props 170 (kitchen raft, counters, cooking line,
              trough hood, island, pass, butcher display, counter wall, back
              upstand, wall shelves; pans, meat, boards, knives, trays,
              bowls, plates, bottles, butcher trays).
@@ -897,7 +941,7 @@ Props folder:
              all six), Lawn 58 (two more cabanas), Garden 300 (11 planters
              with trees, 10 loungers, 2 benches).
   EastWing   8 x 8 stone floor (its envelope is the x 200 glass line and the
-             facade). Zone: Dining 388 + Props 120 (the wing raft round
+             facade). Zone: Dining 378 + Props 120 (the wing raft round
              C1-C3, eight grill tables; settings).
   Lower      Floors (HWA BlackStone 16 x 16 tiles, UMBRA Walnut boards,
              ECLIPSE Black; UMBRA's and ECLIPSE's run to the facade
@@ -918,8 +962,8 @@ Props folder:
              glass bar; ceiling skins per zone. Zones (parts, Snapshot): Bar
              38 + Props 69 (glass bar counter, stools, back-bar; bottles,
              shakers, tongs), Communal 82 + Props 88 (counter, ember
-             trench, 32 stools; settings, meat), BarLounge 70 + Props 30
-             (five groups; bottles, tumblers), Rooms 385 + Props 88 (eight
+             trench, 32 stools; settings, meat), BarLounge 80 + Props 30
+             (five groups with lamps; bottles, tumblers), Rooms 385 + Props 88 (eight
              4-seat grill tables with hoods and the seating response,
              screens; settings), HwaCoves 15, Eclipse 95 + Props 74
              (strips with StripMotion, DJ platform, VIP booths and rail
@@ -929,13 +973,17 @@ Props folder:
              three booths, the bar, two potted trees, pilasters and
              sconces, the two bookcase doors with DoorSwing; bottles,
              tumblers, lamps, books).
-  Lighting   The slice's raft lights and the portal soffit light lines for
-             the full length (three lines).
+  Lighting   The south raft's downlight and the portal soffit light lines
+             for the full length (three lines).
   Spawn      LobbySpawn: plan (68, 138), facing south.
+  Sound      One model per sound zone (Sound_<zone>): its emitter carriers
+             (33 in all) with their AudioEmitters, its looping AudioPlayers
+             (12) and their Wires; Sound_Eclipse also the fader, the filter
+             and ClubMuffle (section 14).
 Every grill table (48: 26 indoor on the main floor, 6 terrace, 8 east wing,
 8 in the private rooms) has the seating response. Three swing doors carry
 DoorSwing (the flush door, Bookcase_Hwa, Bookcase_Eclipse); the Eclipse zone's
-Strips model carries StripMotion. Phase 4 adds no Light instances. The
+Strips model carries StripMotion. Every fixture carries its light (section 9). The
 shell's lines equal the full-shell build except, from phase 3, the slab
 recess, the floor tiles trimmed to the channels and the slice terrace grill's
 vent (VENT_Z, VENT_T, VENT_BRASS), and, from phase 4 (each traced): the eight
@@ -948,30 +996,30 @@ UmbraFloor run on to the glass; the five tinted lower panes. The shell's lawn
 chunk is named LawnBed.
 Outside the building: Workspace.README, ServerStorage.DalbitBuild (Plan, Kit,
 Snapshot, Build with Structure, Facade, Surfaces, Raft, Furniture, Walls,
-Core, Stair, Fitout, Props, SeatResponse, DoorSwing, StripMotion),
+Core, Stair, Fitout, Props, SeatResponse, DoorSwing, StripMotion, ClubMuffle),
 ServerStorage.DalbitContext (ContextPlan, Context, TaxiMotion) and
 Workspace.DalbitContext (the context, section 20), Lighting (Sky,
-Atmosphere, Bloom, SunRays, ColorCorrection). ServerStorage holds
-DalbitBuild and DalbitContext only.
+Atmosphere, Bloom, SunRays, ColorCorrection), SoundService (acoustic
+simulation on). ServerStorage holds DalbitBuild and DalbitContext, and until
+the user approves deleting them the phase 4 backups Building_Phase4 and
+DalbitBuild_Phase4.
 
 
 19. OPEN ITEMS
 --------------
-- Lighting (phase 5): the lower floor, the lift lobby and the light shaft
-  have no lights yet, so they render dark. Phase 5 inputs: the two wordmarks
-  are illegible until lit (their SurfaceGui keeps LightInfluence 1, the
-  user's choice, so the text is lit like the plate; with LightInfluence 0 it
-  renders, Hangul included); the channel water reads black; the new grill
-  tables and rafts are built with lights = false (fixtures and carriers
-  only), so only the slice's tables and raft and the portal soffit lines are
-  lit; on the lower floor, the private-room screens' glow, the ECLIPSE
-  strips' brightness, and the light of UMBRA's chandeliers and the HWA coves.
-  From the context: the default skybox's moon shows large and low in the
-  east-south-east (Lighting is frozen); the junction rooms' Kit.Glow
-  ceilings on the context towers read bright at 400-600 studs
-  (docs/context-captures/15-east-wing.jpg).
-- Music sync: StripMotion loops chase, strobe and pulse on a timer; hooking
-  it to the music is phase 5b/6 (F14).
+- Lighting cost on players' devices: Studio reads only RenderCPU (7.9 ms
+  in every zone with all 201 lights, 180 casting shadows, and sound); shadow
+  maps cost mostly GPU, which reads 0 in Studio. The user checks a published
+  client with F9 / MicroProfiler; if it is heavy, turn shadows off by class
+  in Kit.Light (embers first, then lamps, then raft downlights). Clients
+  below graphics quality 4 drop shadows themselves.
+- Music audition: the five tracks were picked by length, library and title
+  (Kit.Sound); the user reviews them in Play and may swap any.
+- Private-room screens glow with their rooms' light; glowing only when a
+  room is occupied is phase 6 gameplay.
+- The channel water still reads dark: it is opaque reflective Glass, so
+  light only adds highlights (grazing lights or a lighter Water colour, a
+  palette change, are the options).
 - Pathfinding across floors: the stair is exactly 12 wide and the landing
   turn 12 deep, but Roblox's navmesh (4-stud voxels) finds the spawn -> stair
   foot route only for agent radius 5 or less (accepted by the user). NPCs
@@ -999,7 +1047,8 @@ DalbitBuild and DalbitContext only.
     chair arms (the user's choice, G4-3); a phase 6 seat animation could
     rest the hands on the arm tops;
   - UMBRA's ceiling between the coffers is Charcoal (UmbraCeiling);
-  - columns C1 and C3 read pale in the fog, unlit (phase 5);
+  - columns C1 and C3 read pale in the fog (not re-checked under the darker
+    Lighting);
   - transparent props on the VIP tables may vanish behind the glass rail
     (Roblox draws no transparent part behind Glass).
 - Context performance (phase 7): the context's 8,911 parts cost +1.6-2.0 ms

@@ -110,25 +110,16 @@ function Raft.raft(folder, name, rect, z, zHang, cutouts)
 	return flush(folder)
 end
 
--- The raft's hidden lights: a downlight carrier under the glow diffuser and an uplight
--- carrier on the top panel, each carrierT thick over the raft's inner rect less the
--- openings for its cut-outs (as Raft.raft takes them; one carrier pair per remaining
--- piece). lights (default true): false builds the carriers without their SurfaceLights.
-function Raft.raftLights(folder, name, rect, z, carrierT, lights, cutouts)
+-- The raft's hidden light: a downlight carrier under the glow diffuser, carrierT thick over
+-- the raft's inner rect less the openings for its cut-outs (as Raft.raft takes them; one
+-- carrier per remaining piece).
+function Raft.raftLights(folder, name, rect, z, carrierT, cutouts)
 	local m, flush = Kit.chunk(name)
 	local i = inner(rect)
-	local dz, top = z + D.RAFT_SLAT_D, z + Plan.RAFT_T
+	local dz = z + D.RAFT_SLAT_D
 	for _, r in Surfaces.minus(i, openings(name, i, cutouts or {})) do
 		local down = Kit.box(m, "RaftDownlight", r[1], r[2], dz - carrierT, r[3], r[4], dz, P.Invisible, { decor = true })
-		local up = Kit.box(m, "RaftUplight", r[1], r[2], top, r[3], r[4], top + carrierT, P.Invisible, { decor = true })
-		if lights ~= false then
-			Kit.light(down, "SurfaceLight", {
-				Face = Enum.NormalId.Bottom, Brightness = D.RAFT_DOWN_BRIGHTNESS, Range = D.RAFT_DOWN_RANGE,
-			})
-			Kit.light(up, "SurfaceLight", {
-				Face = Enum.NormalId.Top, Brightness = D.RAFT_UP_BRIGHTNESS, Range = D.RAFT_UP_RANGE, Shadows = false,
-			})
-		end
+		Kit.light(down, "RaftDown")
 	end
 	return flush(folder)
 end
@@ -155,9 +146,7 @@ function Raft.soffitLights(folder, name, rect, zSoffit, carrierT)
 		Kit.box(m, "Glow_" .. x, x - w, rect[2], zSoffit - D.DIFFUSER_T, x + w, rect[4], zSoffit, P.Glow, { decor = true })
 		local carrier = Kit.box(m, "LightCarrier_" .. x, x - w, rect[2], zLow, x + w, rect[4], zLow + carrierT,
 			P.Invisible, { decor = true })
-		Kit.light(carrier, "SurfaceLight", {
-			Face = Enum.NormalId.Bottom, Brightness = D.SOFFIT_BRIGHTNESS, Range = D.SOFFIT_RANGE,
-		})
+		Kit.light(carrier, "Soffit")
 		x += 2 * Plan.PAVING
 	end
 	return flush(folder)

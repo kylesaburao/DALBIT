@@ -25,6 +25,8 @@ local OPPOSITE = { S = "N", N = "S", W = "E", E = "W" }
 local BESIDE = { S = { "W", "E" }, N = { "W", "E" }, W = { "S", "N" }, E = { "S", "N" } }
 -- the plan yaw of a seat facing toward a side
 local FACING = { N = 0, S = 180, W = 90, E = -90 }
+-- The face of an unturned part that looks toward each plan side (plan north is world -Z).
+local SIDE_FACE = { N = Enum.NormalId.Front, S = Enum.NormalId.Back, E = Enum.NormalId.Right, W = Enum.NormalId.Left }
 
 -- Rect r with its `side` edge moved d inward.
 local function inset(r, side, d)
@@ -115,13 +117,15 @@ function Fitout.block(m, name, r, z0, z1, finish, opts)
 			{ decor = true })
 	end
 	if opts.led then
-		onFace(m, name .. "Led", r, opts.led, 0, D.DIFFUSER_T, z1 - D.GLOW_W, z1, P.LedWhite, { decor = true })
+		local led = onFace(m, name .. "Led", r, opts.led, 0, D.DIFFUSER_T, z1 - D.GLOW_W, z1, P.LedWhite, { decor = true })
+		Kit.light(led, "Led", SIDE_FACE[opts.led])
 	end
 	return m
 end
 
 -- Dark-stone wordmark plate centred on (cx, cz) on a face at plan y = cy that looks
--- along plan y `outward` (+1 north, -1 south), with "달빛 · DALBIT" in brass on a SurfaceGui.
+-- along plan y `outward` (+1 north, -1 south), with "달빛 · DALBIT" in brass on a SurfaceGui,
+-- and its washer light on a hidden carrier WORDMARK_WASH_D out from the plate face.
 function Fitout.wordmark(m, name, cx, cy, cz, outward)
 	local w, h = D.WORDMARK_W / 2, D.WORDMARK_H / 2
 	local plate = Kit.box(m, name, cx - w, cy, cz - h, cx + w, cy + outward * D.WORDMARK_T, cz + h, P.BlackStone,
@@ -141,6 +145,9 @@ function Fitout.wordmark(m, name, cx, cy, cz, outward)
 	label.TextColor3 = P.Brass[2]
 	label.Parent = gui
 	gui.Parent = plate
+	local t, wy = D.CARRIER_T / 2, cy + outward * (D.WORDMARK_T + D.WORDMARK_WASH_D)
+	local wash = Kit.box(m, name .. "Wash", cx - t, wy - t, cz - t, cx + t, wy + t, cz + t, P.Invisible, { decor = true })
+	Kit.light(wash, "WordmarkWash")
 	return plate
 end
 
@@ -354,12 +361,14 @@ function Fitout.loungeTable(m, r, zFloor, zTop, finish)
 end
 
 -- Small table lamp centred on (cx, cy) standing on z: a base in `finish` (default Brass) and a cream
--- shade, decor, without a light.
+-- shade, decor, with the lamp's light in the shade (which casts no shadow, so as not to box it in).
 function Fitout.lamp(m, cx, cy, z, finish)
 	local b, s = D.LAMP_BASE / 2, D.LAMP_SHADE / 2
 	local zb = z + D.LAMP_BASE_H
 	Kit.box(m, "LampBase", cx - b, cy - b, z, cx + b, cy + b, zb, finish or P.Brass, { decor = true })
-	Kit.box(m, "LampShade", cx - s, cy - s, zb, cx + s, cy + s, zb + D.LAMP_SHADE_H, F.Upholstery, { decor = true })
+	local shade = Kit.box(m, "LampShade", cx - s, cy - s, zb, cx + s, cy + s, zb + D.LAMP_SHADE_H, F.Upholstery,
+		{ decor = true, CastShadow = false })
+	Kit.light(shade, "Lamp")
 	return m
 end
 
@@ -511,7 +520,7 @@ end
 -- a Glass top up to z1, open at the back (the staff side) and closed at the ends by what r
 -- abuts. Inside (Fitout.caseLayout): a stainless shelf over the back half, half way up the
 -- case, and along the front glass under the top a Glow strip (decor) GLOW_W wide set RECESS
--- up between two stainless lips.
+-- up between two stainless lips, lighting down into the case.
 function Fitout.displayCase(m, r, front, z0, zCase, z1)
 	local back = OPPOSITE[front]
 	Fitout.block(m, "Body", r, z0, zCase, P.Stainless, {
@@ -527,7 +536,8 @@ function Fitout.displayCase(m, r, front, z0, zCase, z1)
 	local l, w = D.GLOW_LIP, D.GLOW_W
 	local zl = c.zLip
 	onFace(m, "GlowLip", r, front, -(g + l), -g, zl, zg, P.Stainless)
-	onFace(m, "Glow", r, front, -(g + l + w), -(g + l), zg - D.DIFFUSER_T, zg, P.Glow, { decor = true })
+	local glow = onFace(m, "Glow", r, front, -(g + l + w), -(g + l), zg - D.DIFFUSER_T, zg, P.Glow, { decor = true })
+	Kit.light(glow, "CaseGlow")
 	onFace(m, "GlowLip", r, front, -(g + 2 * l + w), -(g + l + w), zl, zg, P.Stainless)
 	return m
 end
@@ -536,11 +546,12 @@ end
 -- on plan (cx, cy) with its underside at z: a matte black body over TROUGH_SLOTS Grate slot
 -- strips (decor) spaced evenly across its underside and running its length inside its
 -- HOOD_WALL ends, hung on a HANGER-square hanger (decor) TROUGH_INSET in from each end
--- at plan x hx, up to zHang.
+-- at plan x hx, up to zHang; its light shines down from the body.
 function Fitout.troughHood(m, cx, cy, z, hx, zHang)
 	local l, d = D.TROUGH_L / 2, D.TROUGH_D / 2
 	local zb, zt = z + D.TROUGH_SLOT_T, z + D.TROUGH_H
-	Kit.box(m, "Trough", cx - d, cy - l, zb, cx + d, cy + l, zt, P.Hood)
+	local body = Kit.box(m, "Trough", cx - d, cy - l, zb, cx + d, cy + l, zt, P.Hood)
+	Kit.light(body, "Trough")
 	local n, w, e = D.TROUGH_SLOTS, D.TROUGH_SLOT_W / 2, D.HOOD_WALL
 	for i = 1, n do
 		local sx = cx - d + i * D.TROUGH_D / (n + 1)
@@ -695,8 +706,8 @@ end
 -- cabinet (Fitout.block) up to zCab with a kick on its open sides; above it a back panel BACK_T
 -- thick up to z1, an upright at each end and shelves WALL_SHELF_T thick (Fitout.backBarLayout) in
 -- `shelf` (default finish), each with a `glow` strip (decor) DIFFUSER_T thick set RECESS down in the
--- slot along its back edge.
-function Fitout.backBar(m, r, back, z0, zCab, z1, finish, glow, shelf)
+-- slot along its back edge, lit by a light of type glowLight (Kit.Light).
+function Fitout.backBar(m, r, back, z0, zCab, z1, finish, glow, shelf, glowLight)
 	local L = Fitout.backBarLayout(r, back, zCab, z1)
 	local kick = { [OPPOSITE[back]] = true }
 	for _, side in BESIDE[back] do
@@ -711,7 +722,8 @@ function Fitout.backBar(m, r, back, z0, zCab, z1, finish, glow, shelf)
 	for _, z in L.shelves do
 		Kit.box(m, "Shelf", b[1], b[2], z - D.WALL_SHELF_T, b[3], b[4], z, shelf or finish)
 		local zg = z - D.RECESS
-		Kit.box(m, "Glow", s[1], s[2], zg - D.DIFFUSER_T, s[3], s[4], zg, glow, { decor = true })
+		local g = Kit.box(m, "Glow", s[1], s[2], zg - D.DIFFUSER_T, s[3], s[4], zg, glow, { decor = true })
+		Kit.light(g, glowLight)
 	end
 	return m
 end
@@ -766,7 +778,8 @@ function Fitout.emberTrench(m, t, zBase, zTop, stone)
 	for _, q in L.slots do
 		Kit.box(m, "DowndraftSlot", q[1], q[2], zBed, q[3], q[4], zTop - D.RECESS, P.Hood)
 	end
-	Kit.box(m, "Ember", t[1], t[2], zBed, t[3], t[4], zEmber, P.Ember, { decor = true, CastShadow = false })
+	local ember = Kit.box(m, "Ember", t[1], t[2], zBed, t[3], t[4], zEmber, P.Ember, { decor = true, CastShadow = false })
+	Kit.light(ember, "TrenchEmber")
 	local bar = D.GRATE_BAR
 	local mid = L.along and (t[2] + t[4]) / 2 or (t[1] + t[3]) / 2
 	local half = (L.along and t[4] - t[2] or t[3] - t[1]) / 2
@@ -785,6 +798,14 @@ end
 
 -- Box from o0 to o1 out from a wall face at c (across plan `axis`, "x" or "y") in direction `out`
 -- (+1/-1), from a0 to a1 along the axis.
+-- The plan side that direction `out` (+1/-1) across plan `axis` looks toward.
+local function outSide(axis, out)
+	if axis == "x" then
+		return out > 0 and "N" or "S"
+	end
+	return out > 0 and "E" or "W"
+end
+
 local function offFace(m, name, axis, a0, a1, c, out, o0, o1, z0, z1, finish, opts)
 	local c0, c1 = c + out * o0, c + out * o1
 	c0, c1 = math.min(c0, c1), math.max(c0, c1)
@@ -798,14 +819,15 @@ end
 -- in direction `out` (+1/-1), hung under the ceiling zCeil in `finish`: a ledge COVE_D deep and
 -- COVE_T thick, its underside COVE_DROP below the ceiling; an upturned lip COVE_T thick along its
 -- outer edge up to half COVE_DROP below the ceiling; and a Glow strip (decor) GLOW_W wide and
--- DIFFUSER_T thick on the ledge behind the lip, hidden by it from the floor.
+-- DIFFUSER_T thick on the ledge behind the lip, hidden by it from the floor, lighting the ceiling.
 function Fitout.cove(m, axis, a0, a1, c, out, zCeil, finish)
 	local cd, t = D.COVE_D, D.COVE_T
 	local zLedge = zCeil - D.COVE_DROP
 	offFace(m, "CoveLedge", axis, a0, a1, c, out, 0, cd, zLedge, zLedge + t, finish)
 	offFace(m, "CoveLip", axis, a0, a1, c, out, cd - t, cd, zLedge + t, zCeil - D.COVE_DROP / 2, finish)
-	offFace(m, "CoveGlow", axis, a0, a1, c, out, cd - t - D.GLOW_W, cd - t, zLedge + t, zLedge + t + D.DIFFUSER_T, P.Glow,
-		{ decor = true })
+	local glow = offFace(m, "CoveGlow", axis, a0, a1, c, out, cd - t - D.GLOW_W, cd - t, zLedge + t,
+		zLedge + t + D.DIFFUSER_T, P.Glow, { decor = true })
+	Kit.light(glow, "Cove")
 	return m
 end
 
@@ -945,7 +967,7 @@ end
 -- CHANDELIER_FRAME_T thick; under the plate an inner ring of CHANDELIER_INNER_DROPS `drop` cylinders
 -- DROP_L long (the lowest, the first on plan +x) round a hidden `core` (decor) half as long, and an
 -- outer ring of CHANDELIER_DROPS, turned half a step, DROP_STEP and twice DROP_STEP shorter in turn.
--- No light (phase 5).
+-- The chandelier's light is in the core, which casts no shadow so as not to box it in.
 function Fitout.chandelier(m, cx, cy, zBottom, zCeil, frame, drop, core)
 	local zFrame = zBottom + D.DROP_L
 	local zPlate, zCanopy = zFrame + D.CHANDELIER_FRAME_T, zCeil - D.CANOPY_T
@@ -953,7 +975,9 @@ function Fitout.chandelier(m, cx, cy, zBottom, zCeil, frame, drop, core)
 	local h = D.ROD / 2
 	Kit.box(m, "Rod", cx - h, cy - h, zPlate, cx + h, cy + h, zCanopy, frame)
 	Kit.cylinder(m, "Frame", cx, cy, zFrame, zPlate, D.CHANDELIER_R + D.DROP_R, frame)
-	Kit.cylinder(m, "Core", cx, cy, zFrame - D.DROP_L / 2, zFrame, D.CHANDELIER_CORE_R, core, { decor = true })
+	local c = Kit.cylinder(m, "Core", cx, cy, zFrame - D.DROP_L / 2, zFrame, D.CHANDELIER_CORE_R, core,
+		{ decor = true, CastShadow = false })
+	Kit.light(c, "Chandelier")
 	local n = D.CHANDELIER_INNER_DROPS
 	for i = 1, n do
 		local a = TURN * (i - 1) / n
@@ -1050,24 +1074,27 @@ end
 
 -- Wall sconce on a wall face at c (across plan `axis`), centred at a along it and z above the floor,
 -- standing out in direction `out`: a `plate` backplate SCONCE_W by SCONCE_H, SCONCE_T thick, and a
--- `shade` block SCONCE_SHADE square and SCONCE_SHADE_H high in front of it, both decor.
+-- `shade` block SCONCE_SHADE square and SCONCE_SHADE_H high in front of it, both decor, its light
+-- shining out from the wall.
 function Fitout.sconce(m, axis, a, c, out, z, plate, shade)
 	local w, s = D.SCONCE_W / 2, D.SCONCE_SHADE / 2
 	offFace(m, "SconcePlate", axis, a - w, a + w, c, out, 0, D.SCONCE_T, z - D.SCONCE_H / 2, z + D.SCONCE_H / 2, plate,
 		{ decor = true })
-	offFace(m, "SconceShade", axis, a - s, a + s, c, out, D.SCONCE_T, D.SCONCE_T + D.SCONCE_SHADE, z - D.SCONCE_SHADE_H / 2,
-		z + D.SCONCE_SHADE_H / 2, shade, { decor = true })
+	local lit = offFace(m, "SconceShade", axis, a - s, a + s, c, out, D.SCONCE_T, D.SCONCE_T + D.SCONCE_SHADE,
+		z - D.SCONCE_SHADE_H / 2, z + D.SCONCE_SHADE_H / 2, shade, { decor = true })
+	Kit.light(lit, "Sconce", SIDE_FACE[outSide(axis, out)])
 	return m
 end
 
 -- Backlit panel on a wall face at c (across plan `axis`) from a0 to a1 and z0 to z1, standing out in
 -- direction `out`: a `frame` MULLION wide and MULLION_D deep (head, sill, two stiles); `fabric`
 -- FABRIC_T thick at the frame's mid-depth; and behind it on the wall a `glow` sheet (decor)
--- DIFFUSER_T thick.
+-- DIFFUSER_T thick, its light shining out through the fabric.
 function Fitout.backlitPanel(m, axis, a0, a1, c, out, z0, z1, frame, fabric, glow)
 	local mu, md = D.MULLION, D.MULLION_D
 	local b0, b1, zs, zh = a0 + mu, a1 - mu, z0 + mu, z1 - mu
-	offFace(m, "PanelGlow", axis, b0, b1, c, out, 0, D.DIFFUSER_T, zs, zh, glow, { decor = true })
+	local lit = offFace(m, "PanelGlow", axis, b0, b1, c, out, 0, D.DIFFUSER_T, zs, zh, glow, { decor = true })
+	Kit.light(lit, "Panel", SIDE_FACE[outSide(axis, out)])
 	offFace(m, "PanelFrame", axis, a0, a1, c, out, 0, md, z0, zs, frame)
 	offFace(m, "PanelFrame", axis, a0, a1, c, out, 0, md, zh, z1, frame)
 	offFace(m, "PanelFrame", axis, a0, b0, c, out, 0, md, zs, zh, frame)
