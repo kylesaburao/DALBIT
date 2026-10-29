@@ -108,3 +108,4 @@ user asks the director to stop, or before the session ends or compacts.
   - Food: tablet menu (rec); grill it yourself (rec), eat and drink, share and toast, refills; staff carry trays (rec); free food, cosmetic progression (rec).
   - Social: UMBRA discovery badge (rec), party seating, club dancing, photo mode. Roleplay: simple shifts (rec). Saving: points+cosmetics (rec) and stats.
   - Phasing: **NPCs first** (against the rec of the loop first): 6a NPCs, 6b food loop, 6c roles, progression and social.
+- 2026-10-28, user: "Please assume from now on that you can commit." The director commits its own files without asking; builders' commits and place changes still need the user's yes.
