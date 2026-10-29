@@ -11,6 +11,9 @@ that directs the work across phases and delegates each phase to builder
 sessions, read `docs/DIRECTOR.md` (the role) and `docs/DIRECTOR-HANDOFF.md`
 (its live state), and update the latter when asked to stop.
 
+**If you are a builder session** given a phase brief, read `docs/BUILDER.md`
+(the builder role) after `docs/HANDOFF.md`.
+
 ## Where the work lives
 
 - The game lives in the Roblox Studio place **DALBIT**

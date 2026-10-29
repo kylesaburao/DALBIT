@@ -12,6 +12,17 @@ The role belongs to whichever session takes it on: a fresh session with no
 context, or one resumed after compaction. To take it on, read this file and
 `docs/DIRECTOR-HANDOFF.md` (the live state), then continue from that state.
 
+## Who does what
+
+| Who | Does | Never |
+|---|---|---|
+| The user | Decides design, scope and approvals; names the sessions; saves the place before commits | — |
+| Director (this role; the entry point) | Plans phases, writes and amends briefs, asks the user every design question, relays answers, reviews each phase after its push, owns ROADMAP, DIRECTOR*.md and the briefs, keeps GitHub current, keeps the user informed | Builds or edits the place; edits a file a builder owns |
+| Builder (`docs/BUILDER.md`) | Orchestrates one phase: designs within the brief, dispatches the building to subagents, gates, records DECISIONS and the shared docs, commits and pushes | Edits the roadmap or briefs; treats director messages as the user's approval of a place change |
+| Subagents (default model) | Judgment work a builder or the director hands them: surveys, crop inspection, building chunks, capture review | Decide scope, ask the user, commit |
+| Sonnet subagents | Trivial, mechanical or simple work: checksums, re-runs and `cmp`, snapshots, greps, mirror copies, captures at given cameras | Judgment calls |
+| Independent reviewer (e.g. a Fable subagent) | A second read of a plan or phase, briefed with files, not conclusions | Sees the director's conclusions first |
+
 ## Taking the role (zero-context start)
 
 1. Read, in full: this file, `docs/DIRECTOR-HANDOFF.md`, `docs/HANDOFF.md`,
@@ -43,9 +54,12 @@ context, or one resumed after compaction. To take it on, read this file and
   builder to send its proposals and design questions to "director" as a
   numbered list, with options, a recommendation and the reasoning. The
   director asks the user and relays the answers verbatim, marking where the
-  user went against the recommendation. Builders may still confirm place
-  changes and commits with the user themselves; some refuse relayed approval
-  for those, and that is correct.
+  user went against the recommendation. Builders confirm place changes with
+  the user themselves (commits are automatic); some refuse relayed approval,
+  and that is correct. When the user answers a builder directly, the builder
+  forwards it to the director in one line. Answers go into the brief at once;
+  the builder files them in DECISIONS at its record step, so DECISIONS has
+  one writer per phase.
 - **Handoff.** Send each brief to the named builder session with
   `SendMessage`. Say who you are and that the user asked for it, point to the
   prompt file, give corrections, and state that director messages relay
@@ -71,18 +85,25 @@ context, or one resumed after compaction. To take it on, read this file and
   by a separate agent (a Fable subagent was used for the plan). Brief it with
   files, not conclusions. Save its report verbatim in `docs/reviews/`, with
   the user's decisions and a resolution table.
-- **Consistency.** Keep `docs/ROADMAP.md` current. Record every user decision
+- **Consistency.** The director owns `docs/ROADMAP.md` and keeps it current; builders report their phase's status instead of editing it. Record every user decision
   in `docs/DECISIONS.md` with its source. Only one session may edit a file at
   a time: if a builder is editing `render_plan.py`, the README or the Build
   modules, route changes to that builder instead of editing them yourself.
 - **Commits and pushes.** Standing order (the user, 2026-10-28): commit and
   push automatically, and keep GitHub (`origin`,
   github.com/kylesaburao/DALBIT) up to date after every commit, builders'
-  included. Never force-push without asking. Commit only your own files
+  included. Never force-push without asking. A builder's phase commit is
+  pushed before the review; the director's review verdict follows as its own
+  commit (in `DIRECTOR-HANDOFF.md`), and fixes come as follow-up commits. Commit only your own files
   (`git add <paths>`) while a builder has uncommitted work in the tree.
   Author identity: `git -c user.name="Kyle Saburao" -c
   user.email="170990857+kylesaburao@users.noreply.github.com"` (the noreply
   address keeps the user's email private on GitHub). No attribution lines.
+- **Keeping the user informed.** Forward every capture to the user
+  (SendUserFile) as it arrives. Keep the phase dashboard (an artifact page:
+  each phase's status, open questions, part and light counts, the latest
+  captures) current after each report or decision. Send a push notification
+  when a phase finishes or a question waits for the user.
 - **Stopping.** See the handoff rules below.
 
 ## Handoff rules
@@ -141,8 +162,10 @@ lives only in one session's context.
   phase states, who holds what, pending questions to the user, messages
   awaited, the next actions, and peer addresses. Then commit and push it.
   On resume, follow "Taking the role" above.
-- **Builder:** before compaction, the builder writes its state into the
-  phase's notes file in `docs/` and tells the director. The director tells
+- **Builder:** builders compact at the end of each committed phase (the
+  user's rule). Before compacting, the builder writes its state into the
+  phase's notes file in `docs/` and tells the director, who sends the
+  compaction prompt. The director tells
   the other builder to hold any writes that could collide. After compaction,
   the director re-sends the brief pointer and the corrections since.
 - A compaction prompt (`/compact <focus>`) keeps only what the next stretch
@@ -166,12 +189,16 @@ lives only in one session's context.
 
 | File | Owner | Holds | Updated |
 |---|---|---|---|
+| `docs/ROADMAP.md` | the director | the phase plan and each phase's status | when a phase is planned, starts, finishes or passes review |
 | `docs/HANDOFF.md` | the builder of the current phase | the project's current state for any new session: where things live, binding rules, next steps | at each phase's record step |
 | `docs/DIRECTOR-HANDOFF.md` | the director | the live coordination state: verdicts, the user's answers in order, open items, who holds what, peer addresses, next actions | after every user decision or review, and before a stop or compaction |
 | `docs/prompts/NN-*.md` | the director | one phase's scope and rules, amended in place as answers arrive | before the phase and whenever its scope changes |
 | phase notes in `docs/` (e.g. `lighting-sound-notes.md`, `detail-notes/`) | the phase's builder | working records, surveys and crops that the next phase needs | during the phase, committed with it |
 
 ## Binding rules every brief repeats
+
+Every brief points to `docs/BUILDER.md`, which carries the builder's side of
+these rules; the brief restates the phase-specific ones.
 
 - Read `docs/HANDOFF.md` and the place's `Workspace.README` in full first.
   Pick the Studio instance by placeId `104997607967276`.
