@@ -16,8 +16,13 @@ context, or one resumed after compaction. To take it on, read this file and
    the handoffs point to.
 2. Run `git log --oneline -10` and `git status`, and compare them with the
    handoff's "Last verified" section.
-3. Run `ListAgents` to see which builder sessions are alive. Peer sessions are
-   addressed by name; a renamed session keeps its ref.
+3. Don't assume any builder session from the handoff still exists. Names
+   like "BA1" and "BA2" belong to the sessions of their time. Ask the user
+   (`AskUserQuestion`) for the Claude session names of the sessions to
+   delegate to, and which takes which phase. Then confirm each with
+   `ListAgents` (peers are addressed by name; a renamed session keeps its
+   ref) and record the names in `DIRECTOR-HANDOFF.md`. A new builder gets the
+   brief pointer and the corrections since, as a phase start (handoff rule 1).
 4. Don't change the place or the plan to orient. Studio reads (checksums,
    snapshots) are fine.
 5. Pick up the handoff's "Next actions".
@@ -115,12 +120,13 @@ lives only in one session's context.
 
 ### 3. Builder to builder: between phases
 
-- Phases alternate between BA1 and BA2 (D2). Only one builder owns the place,
+- Phases alternate between the user's builder sessions (D2; the names the
+  user gave at the start, "BA1" and "BA2" so far). Only one builder owns the place,
   `render_plan.py`, the README, the modules and the shared docs at a time.
   Ownership moves only on a commit: the next builder's precondition is a
   clean tree at the director's commit that follows the last builder commit.
-- Items one phase finds for another (for example BA1's note on UMBRA's
-  overlapping seats, BA2's layout survey) go through the director. The
+- Items one phase finds for another (for example a note on UMBRA's
+  overlapping seats, a layout survey) go through the director. The
   director records them in `DIRECTOR-HANDOFF.md` and puts them in the next
   brief. Builders don't hand work to each other directly.
 - Studio backups (`Building_*`, `DalbitBuild_*`) are deleted only after the
@@ -182,19 +188,21 @@ lives only in one session's context.
   Studio.
 - Update the README and its mirror (checksums), the mirrored modules,
   DECISIONS, SESSION-LOG (who did what), TOOLING, HANDOFF and ROADMAP.
-- Use subagents wherever possible to keep the builder's context lean
-  (DECISIONS D1): delegate surveys, crop inspection, gate runs,
-  measurements, walk tests and captures, and keep the conclusions. The
-  builder keeps decisions, questions, user confirmations and commits. One
-  writer at a time to the place, `render_plan.py`, the README and the Build
-  modules; read-only subagents may run in parallel.
+- Every builder session is an orchestrator for its area: it dispatches the
+  work to subagents and keeps only conclusions, so its own context stays
+  clean (DECISIONS D1, the user, 2026-10-28). It delegates surveys, crop
+  inspection, building and gate runs, measurements, walk tests and captures,
+  and keeps decisions, questions to the director, user confirmations and
+  commits. One writer at a time to the place, `render_plan.py`, the README
+  and the Build modules; read-only subagents may run in parallel.
 - Trivial mechanical tasks go to Sonnet subagents (`model: "sonnet"`,
   DECISIONS D3): checksums and mirror comparisons, re-running
   `render_plan.py`/`export_luau.py` and `cmp`, snapshot takes and diffs,
   copying modules to their mirrors, literal greps, captures at given camera
   positions. Work that needs judgment (design, crop inspection, reviewing
-  captures, deciding fixes) stays on the default model. The director follows
-  the same rule in its reviews.
+  captures, deciding fixes) stays on the default model. This is a standing
+  order for the director too: its checksums, regenerations, greps, snapshot
+  checks, capture runs and other simple work go to Sonnet subagents.
 - Report to "director" with: the outcome and decisions, the gate results with
   numbers, the captures with camera positions, the checksums, the instance
   tree and part counts, and any deviations or remaining literals.
