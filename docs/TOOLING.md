@@ -43,9 +43,9 @@ checksum recipe above).
 | Module | Mirror | What it holds |
 |---|---|---|
 | `Plan` | `Plan.luau` | Generated from `render_plan.py` (below). Layout: positions, footprints, heights, door sizes, wall thicknesses, fin angle, spawns, rails, and the walkability `TARGETS` (`{level, name, points, width}`) and `ARRIVAL_MAIN` / `ARRIVAL_LOWER`. |
-| `Kit` | `Kit.luau` | `Kit.world/yaw` (plan → world), `Kit.SLICE`, `Kit.Palette`, `Kit.Finish` (which palette entry a piece uses), `Kit.LightColor*`, `Kit.Detail` (every finish dimension, light value, seed; one entry each, derived ones such as `VENT_BRASS` computed from others), helpers `box/boxAt/cylinder/segment/subtract/light/folder/chunk/bands/tone/finish`. `Kit.folder` asserts that an existing child of the name is a Folder. |
+| `Kit` | `Kit.luau` | `Kit.world/yaw` (plan → world), `Kit.SLICE`, `Kit.Palette`, `Kit.Finish` (which palette entry a piece uses), `Kit.LightColor*`, `Kit.Light` (one entry per light fixture type; `Kit.light(part, kind, face)` builds it), `Kit.Sound` (assets with library names and reasons, zones, the club muffle), `Kit.Detail` (every finish dimension, timing, seed; one entry each, derived ones such as `VENT_BRASS` computed from others), helpers `box/boxAt/cylinder/segment/subtract/light/folder/chunk/bands/tone/finish`. `Kit.folder` asserts that an existing child of the name is a Folder. |
 | `Snapshot` | `Snapshot.luau` | `take(root)`, `lines(root)`, `sum(s)` (below). |
-| `Build` | `Build.luau` | `Build.building(root)`: systems → zones → props. The shell, one folder per system in `Build.SYSTEMS` (`Build.system(root, name)` builds one); the fit-out, one zone folder inside its system's folder per `{system, zone}` in `Build.ZONES` (`Build.zone(root, system, name)`); the props, a `Props` folder inside the zone's folder per entry in `Build.PROPS` (`Build.props(root, system, name)`). `Build.slice(root)`: the vertical slice (regression gate). Children: `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture`, `Walls`, `Core`, `Stair`, `Fitout` (fit-out constructors), `Props` (prop templates and table settings) (ModuleScripts, mirrored in `Build/*.luau`) and the Script templates `SeatResponse`, `DoorSwing` and `StripMotion` (`Build/*.server.luau`). |
+| `Build` | `Build.luau` | `Build.building(root)`: systems → zones → props. The shell, one folder per system in `Build.SYSTEMS` (`Build.system(root, name)` builds one); the fit-out, one zone folder inside its system's folder per `{system, zone}` in `Build.ZONES` (`Build.zone(root, system, name)`); the props, a `Props` folder inside the zone's folder per entry in `Build.PROPS` (`Build.props(root, system, name)`). `Build.slice(root)`: the vertical slice (regression gate). Children: `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture`, `Walls`, `Core`, `Stair`, `Fitout` (fit-out constructors), `Props` (prop templates and table settings) (ModuleScripts, mirrored in `Build/*.luau`) and the Script templates `SeatResponse` and `DoorSwing` (`Build/*.server.luau`) and `StripMotion` and `ClubMuffle` (RunContext Client, `Build/*.client.luau`). |
 
 - `Plan` is generated:
   ```bash
@@ -120,7 +120,11 @@ checksum recipe above).
   the text holds no `]==]`). The script computes the rolling checksum of
   the result and sets `Source` only when its length and checksum equal the
   mirror's, then returns both. Re-check every module against its mirror
-  afterwards.
+  afterwards. Phase 5b generated the same script from a local copy of the
+  Source already in the place (the last pushed text) instead of line hashes:
+  `push.py <base file> <new file> <instance path>` (difflib on lines; it
+  asserts the base's line count, then the result's length and checksum).
+  A delegated subagent ran the generated files verbatim, one per call.
 - Constructors take the target folder first, build a Model outside the
   DataModel (`Kit.chunk`), parent it and yield (`flush`), and return it.
 - Observed 2026-10-27:
@@ -278,6 +282,37 @@ in `studio/context/` (compare with the checksum recipe above).
     33.3 ms in Studio, so only RenderCPU shows the cost.
   - `execute_luau` can read `Workspace.StreamingEnabled` but not the other
     streaming properties.
+- Observed 2026-10-28 (phase 5b):
+  - **`screen_capture` lights the scene from the editor camera, not from the
+    capture camera.** It moves the camera only for the shot, but Studio picks
+    the local lights to render (and their shadows) from where the editor
+    camera really is, so a lit view far from it comes out with missing or
+    wrong lights. Move the editor camera to the view first, wait, then
+    capture at the same position:
+    ```lua
+    workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(70, 30, -165), Vector3.new(70, 22, -215))
+    task.wait(2.5)
+    ```
+    Lit captures from before phase 5b were taken without this; retake a
+    "before" view rather than compare with them.
+  - **After an `execute_luau` call that changes the client camera's type,
+    the MCP resets it to Custom** ("The execute_luau changed camera type.
+    Resetting..."). Move a Scriptable camera and measure inside the same
+    call.
+  - **Lighting style**: `Lighting.LightingStyle` is readable and writable
+    from `execute_luau` (Technology is not). The place attribute
+    `RBX_OriginalTechnologyOnFileLoad` (Voxel 1, ShadowMap 3, Future 4)
+    shows what the file loaded as.
+  - **StreamingEnabled and client scripts**: a client Script can start
+    before the parts it needs have streamed in. Stream its model whole
+    (`ModelStreamingMode` Atomic, the Strips model) or look a reference up
+    on every use (ClubMuffle's door).
+  - **Audio checks** (Play, client): put an AudioListener on the camera,
+    wire it to an AudioAnalyzer and read `RmsLevel` (averaged over 2–3 s);
+    wire a second analyzer off the AudioPlayer to normalise by the track's
+    own level (listener/source). To hear one sound alone, set the other
+    players' Volume to 0 on the client (local, not replicated; restart Play
+    after).
 
 ## Walkability gate in Play mode
 
@@ -388,7 +423,7 @@ recorded in world coordinates.
 
 ## Snapshot: prove two builds are the same
 
-`Snapshot.take(root)` writes one line per BasePart and per Light under root,
+`Snapshot.take(root)` writes one line per BasePart, per Light and per audio instance under root,
 without names (so repeated names and hierarchy don't matter), sorted by the
 full line text:
 
@@ -398,6 +433,17 @@ full line text:
   `Part` so a cylinder never matches a block.
 - light: `light <ClassName> rgb r,g,b brightness range angle face shadows at
   <parent part position>`; `-` for a PointLight's angle and face.
+- audio: `audio AudioPlayer <asset> volume v looping b autoplay b`,
+  `audio AudioEmitter <DistanceAttenuationMode> bounds near,far at
+  emitter@<part position>`, `audio AudioFader volume v`, `audio AudioFilter
+  <FilterType> frequency f`, `audio Wire <source> -> <target>`, a wire end
+  being a player's asset, an emitter's `emitter@<position>` or a class name.
+  A build without audio gives the same text as before audio lines existed.
+- **Tracing a light change** (phase 5b): index both builds' lines by
+  instance (a part by its name, a light by `<type> < <parent name>`), then
+  count the lines each tag adds or removes; every changed line must belong
+  to an intended fixture or part. The script is the session's
+  `gate_trace.luau` (copied snapshot line functions, test tooling only).
 - Numbers are `%.3f` (0.001); `-0.000` is written `0.000`. Colours are
   `floor(c * 255 + 0.5)`.
 - The last line is `count <n> checksum <sum>`; sum is the rolling checksum
@@ -421,13 +467,14 @@ i=b.rstrip(b'\n').rfind(b'\n')+1; s=0
 for c in b[:i]: s=(s*31+c)%1000000007
 print(len(b), b[:i].count(b'\n'), s, b[i:])"
 ```
-- `studio/snapshots/building.txt`: the building after the lower-floor
-  fit-out (7,613 lines, checksum 600961001).
+- `studio/snapshots/building.txt`: the building lit and with sound
+  (phase 5b): 7,931 lines, checksum 259199450, exported through the Studio
+  log.
 - `studio/snapshots/context.txt`: `Workspace.DalbitContext` (8,911 lines,
   checksum 510345112), exported through the Studio log (above).
 - `studio/snapshots/vertical-slice.txt`: the slice `Build.slice` must still
   reproduce (unparented; the `VerticalSlice` folder is no longer in the place):
-  489 lines, checksum 546628619.
+  487 lines, checksum 393438148 (its own lights at the phase 5b values).
 - `studio/snapshots/vertical-slice-gate-a.txt`: the slice before kit lock's
   approved changes (the hand-built original; Gate A rebuilt it exactly).
 

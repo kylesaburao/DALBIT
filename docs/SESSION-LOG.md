@@ -1160,3 +1160,68 @@ which is temporary. Git history starts from the documented end state.
   checksum compared with the mirror) and the docs-merge commit; then phase
   5b. Its context inputs (the moon, the junction-room Glow ceilings) and
   phase 7's LOD switch are in README §19.
+
+## 20. Lighting and sound (phase 5b, builder session "BA1", 2026-10-28)
+
+- Brief: `docs/prompts/07-lighting-sound.md` (commit 352f734), sent by the
+  director, who relayed the user's answers to each numbered list; BA1
+  confirmed every place write with the user in this session. BA1 (the main
+  session) made the decisions, the code, the questions and the
+  confirmations; subagents mapped the fixtures (read-only), pushed checked
+  patches, took captures at given cameras and exported snapshots, each
+  report reviewed by BA1 as a claim to check. The working record, with every
+  number, is `docs/lighting-sound-notes.md`; decisions LS0–LS16 and S6c are
+  in DECISIONS.
+- **Orient and window 1** (transient, restored, not saved). The place loaded
+  as ShadowMap with `LightingStyle` Soft, not Future (S6c): local lights cast
+  no shadow and the hoods made no pool. `screen_capture` lights the view from
+  the editor camera's real position (TOOLING); with the editor camera moved
+  first, Realistic showed the hood pools. Soft Play baseline 6.5–7.2 ms
+  RenderCPU per zone. All 19 candidate audio assets load. The acoustic
+  simulation gave about 0 dB just outside the club's closed door.
+- **Window 2** (transient, restored, not saved): Realistic with no new
+  lights 7.2–7.7 ms; a full transient set of 147 shadowed lights 7.4–8.7 ms;
+  ember shadows +0.1–0.2 ms; set C, three hazes, a dimmer context glow, and
+  1- and 2-stud door leaves (no effect: the inner door is open by design and
+  occlusion has no thickness term). Captures in `docs/lighting-captures/w2/`.
+- **Build.** Stage 1, `Kit.Light` refactor: unparented slice 489 / 546628619
+  and building 7613 / 600961001, exactly. Stages 2–3: the approved values,
+  lights on every table and raft, lights on every existing Glow fixture;
+  each snapshot line traced to its part or light type. Staged in
+  `ServerStorage.DalbitBuild_5b`, built as `Building_Kit` step by step (every
+  system, zone and props step equal to an unparented build) and swapped in;
+  Lighting set to Realistic, Ambient 37,34,32, Exposure −0.3, Atmosphere
+  250,180,120 / 230,140,80. The phase 4 building and kit are kept as
+  `ServerStorage.Building_Phase4` and `DalbitBuild_Phase4`. Tuned by capture:
+  coves (a 90° light 0.7 under the ceiling lit a 1.4-wide band; now 180°),
+  bar-lounge lamps, the lift lobby's downlight.
+- **Sound and strips.** `Systems.Sound` with the Audio API from `Kit.Sound`;
+  Snapshot gained audio lines (unchanged without audio, 7795 / 488317634);
+  DoorSwing publishes `Open`; ClubMuffle and StripMotion run on each client.
+  StreamingEnabled stopped both at first (a nil door, no strips): the Strips
+  model streams whole and ClubMuffle reads its door on every check.
+  `SoundService.AcousticSimulationEnabled` on.
+- **The user during the build**: HWA too dark → brighter coves, back-bars,
+  trench and lamps (LS14; still dark between the fixtures, as the recaptures
+  show); speakers throughout the club, about even (LS15: seven emitters,
+  within about 4 dB); the hall DJ audible across the main floor's interior,
+  not falling off sharply (LS16: Linear 20–180).
+- **Gates.** Live building = fresh unparented build, 7931 / 259199450
+  (7,627 parts, 201 lights with 180 casting shadows, 103 audio instances);
+  slice 487 / 393438148, re-baselined (light lines and the uplight carrier
+  only, traced); context unchanged 8911 / 510345112. Play: every zone
+  audible, silent outside; the club muffled outside the closed door (about
+  33 dB under the dance floor, 400 Hz low-pass), opening the door switches
+  to 2500 Hz / 0.8; the strips follow the music (light 0–1); SeatResponse
+  warms a lit hood (255,196,140 → 255,176,112 → back). RenderCPU 7.9 ms in
+  every zone with everything on; GPU unmeasured (the user's published-client
+  F9 check).
+- **Captures** (editor camera moved to each view first) in
+  `docs/lighting-captures/build/final/`, named by view, at the phase 3, 4 and
+  5a cameras (SESSION-LOG §17–§19) plus `main-lift-lobby` (68, 25.5, −121) →
+  (68, 22, −148).
+- **Open at the end of this record:** the director's review; the user's
+  save and commit; the user's published-client F9 check and music review;
+  the context corrections (the NE-a greens fix and the Context literals into
+  `context_plan.py`), in progress offline in `studio/context/`, to be staged,
+  gated and committed separately with the user's yes.

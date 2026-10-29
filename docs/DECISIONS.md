@@ -191,7 +191,8 @@ recommendation.
 | S3b | What "everything" covers | **Template + Lighting children (rec)** / Baseplate + SpawnLocation only / literally everything | **Deleted** Baseplate, SpawnLocation, Sky, SunRays, Atmosphere, Bloom, DepthOfField; recreated Sky, Atmosphere, Bloom, SunRays + new ColorCorrection. README kept. New invisible spawn at plan (124, 97) facing south | Current |
 | S4 | Glow under "no neon look" | **Muted Neon, recessed (rec)** / lights only | **Muted recessed Neon**; illumination from SurfaceLight / SpotLight / PointLight | Current |
 | S5 | Sun + palette | Lat 60 + palette (rec) / **Lat 37.5 (Seoul) + palette** | **GeographicLatitude 37.5**: dusk sun 14° south of west, grazing the south glass. Palette approved as proposed | Current; tuned (S7) |
-| S6 | Lighting.Technology (not readable from scripts) | Future / ShadowMap / none | **Future** (read by the user in Properties) | Current |
+| S6 | Lighting.Technology (not readable from scripts) | Future / ShadowMap / none | **Future** (read by the user in Properties) | Corrected by S6c |
+| S6c | Correction (phase 5b, BA1): what the place actually rendered | — | The place loaded as **ShadowMap** (place attribute `RBX_OriginalTechnologyOnFileLoad` 3; Technology Voxel 1, ShadowMap 3, Future 4) with `LightingStyle` Soft: only the sun cast shadows and local lights were voxel-lit, so no hood pool or local shadow ever rendered. Phase 5b (LS1) moved it to `LightingStyle` Realistic, today's Future | Current |
 
 ### Made while building (reported to the user)
 - **S7, tuning after the first captures.** (1) The approved Glow Neon
@@ -750,3 +751,66 @@ with BA2, who ran phase 4 in the same place at the same time.
 - **The old ring kept for the review**: before the signature rebuild, the
   8,882-part ring moved model by model to `ServerStorage.DalbitContext_Prev`
   (deleted under C17).
+
+## Lighting and sound (2026-10-28, phase 5b builder session BA1)
+
+I (BA1) proposed these as numbered lists (§5 of `docs/prompts/07-lighting-sound.md`,
+then after each test window); the director relayed the user's answers and
+I confirmed every place write with the user in this session. The working
+record, with every measurement, is `docs/lighting-sound-notes.md`; the
+captures are in `docs/lighting-captures/` (`test/` window 1, `w2/` window 2,
+`build/` the build, `build/final/` the per-zone set). "(rec)" marks my
+recommendation; **against rec** marks the user choosing otherwise.
+
+| # | Question | Options | Decision | Status |
+|---|---|---|---|---|
+| LS0 | Mood and budget (interview, before the brief) | Keep README §9 (rec) / more contrast; shadows on sun and hoods only (rec) / maximum fidelity | **More contrast** and **maximum fidelity**, both against rec: darker overall, stronger pools at tables and bars, shadows wherever they look better | Current |
+| LS1 | Lighting style (found in window 1: the place was ShadowMap/Soft, S6c) | **Realistic, after a second test window (rec)** / stay Soft | **Realistic**, after window 2 showed every zone | Current |
+| LS2 | Darker Lighting | **Ambient 62,56,54 → 37,34,32, Exposure 0 → −0.3 (rec, set C)** / keep | **Set C** | Current |
+| LS3 | The moon (default skybox, large and low in the ESE) | Hide it, MoonAngularSize 0 (rec) / keep | **Keep**, against rec | Current |
+| LS4 | Haze (grey-teal, from the haze over the default sky through Palette.Glass) | **warm2: Atmosphere Color 250,180,120, Decay 230,140,80 (rec)** / warm1 (olive) / keep | **warm2** | Current |
+| LS5 | Ember light (with shadows off it lit the floor through the table top) | (a) shadows on / **(b) shadows off, range clamped (rec)** / (c) an up-facing spot | **(a) shadows on**, against rec: PointLight 1.2 / 8 | Current |
+| LS6 | Raft uplights | **Off, downlight only (rec)** / dim | **Off**: the uplight and its carrier are gone; the downlight 0.3 / 25 casts shadows so it doesn't light the floor below | Current |
+| LS7 | Audio API | **New Audio API (rec)** / legacy Sound | **New**: AudioPlayer → (AudioFader → AudioFilter) → AudioEmitter; acoustic simulation works only on it | Current |
+| LS8 | The club heard outside its doors | (i) thicker, heavier door leaves / **(ii) a client low-pass and volume drop keyed to the zone and the flush door's state (rec)** / (iii) both | The user chose **(i)**, against rec; a transient test showed no effect (flush leaf 0.4, 1 and 2 studs: −1 to −3 dB just outside, inside round-to-round noise; the inner door is open by design, and the docs give occlusion only as AudioCanCollide on/off, no thickness). The user then chose **(ii)**: ClubMuffle, 400 Hz / 0.35 with the door closed (the muffle alone −9.2 dB, measured with the first single club emitter), 2500 Hz / 0.8 open; door leaves unchanged. With LS15's speakers the set just outside the closed door is about 33 dB under the dance floor | Current |
+| LS9 | Strips and the music | **Driven by the music, in 5b (rec)** / phase 6 | **5b**: a client StripMotion scales each lit strip and its light by the club set's level (an AudioAnalyzer off its AudioPlayer, before distance, so every player sees the same beat) | Current |
+| LS10 | Music | **BA1 picks one per zone, the user reviews in Play (rec)** | Picked by length, library and title (no track can be heard from a script): Deep Hotel Lobby (hall DJ), Mellowment (dining), Moonlight Lounge (lower HWA), Modern Techno Instrumental Mix (ECLIPSE), Blue Hour Jazz (UMBRA); Kit.Sound records each with its reason | Current; the user may swap any |
+| LS11 | Audio in the gate | **Extend Snapshot with audio lines (the director's call, rec)** / a separate manifest | **Snapshot**: one line per AudioPlayer, AudioEmitter, AudioFader, AudioFilter and Wire; unchanged for a build without audio | Current |
+| LS12 | Private-room screens "glowing when occupied" | **Static glow now, occupancy in phase 6 (the director's call, rec)** | The rooms' hood and ember lights glow through the translucent screens; occupancy is phase 6 gameplay | Current |
+| LS13 | A dimmer glow for the context's junction ceilings | New Context.Finish entry / **no change (rec, after window 2)** | **No change**: dimming Kit.Glow turned the windows to brown paint, and the ceilings don't stand out under set C | Current |
+| LS14 | The lower floor's HWA read near black between its fixtures (final captures) | **Brighten existing fixtures, no new geometry (rec)** / hidden ceiling downlights / keep | **Brighten**: Cove 3 → 5, BackBar 1 → 2, TrenchEmber 1.2 / 8 → 2 / 10, Lamp 0.8 → 1.2 | Current |
+| LS15 | The user, during the build: "The club should have speakers throughout the club area - it should sound relatively equal throughout the club" (relayed by a capture subagent; confirmed with the user) | **Seven emitters on one player (rec)** / one at the DJ | **Seven**: the DJ platform, the four dance-floor corners, the VIP ledge, the service bar; roll-off 35 / 80, measured within about 4 dB across the club (15 / 60 spread 7.4 dB, 50 / 100 6.2 dB) | Current |
+| LS16 | The user, during the build: "main floor music DJ speakers should be somewhat audible in the interior section containing it - it should not fall off sharply" | — | Per-zone roll-off mode in Kit.Sound.Zones; the DJ **Linear 20–180**: 1.19 at the booth, 0.90 mid-hall, 0.72 at the south raft, 0.43 at the hall's north end, 0 in north dining (listener/source) | Current |
+
+### Made while building (phase 5b, reported to the user and the director)
+
+- **Kit.Light**: one entry per fixture type (class, brightness, range, angle,
+  face, shadows), colours from Kit.LightColor*; `Kit.light(part, kind,
+  face)` builds a light named by its type (SeatResponse still finds
+  HoodLight). The flat Kit.Detail light constants are gone; the refactor
+  reproduced the slice and the building exactly before any value changed.
+- **No light flags**: every grill table and raft builds its lights.
+- **Kit.LightColorLed** = Palette.LedWhite's colour: ECLIPSE's lights are
+  white, the one exception to the warm colour (F14).
+- **Shadows**: 180 of 201 lights. Small accent lights (back-bars, case glow,
+  LED edges, rail strips, wordmark washers, banquette panels behind fabric)
+  cast none: none would show.
+- **A light inside a part**: lamp shades and chandelier cores cast no shadow
+  (traced part changes), or they box their own light in.
+- **Coves**: their strip is 0.7 under the ceiling, so a 90° SurfaceLight lit
+  a band about 1.4 wide; Angle 180 at 3 / 20 washes the ceiling.
+- **Bar lounge**: near black with the coves at 3, so a brass lamp on each of
+  its five low tables (README §9 allows a few small brass lamps), LAMP_INSET
+  in from the north-east corner, clear of the bottle and tumblers.
+- **Lift lobby**: the ceiling is 14 up, so its downlight is 1.5 / 24.
+- **Wordmark washers**: a hidden PointLight WORDMARK_WASH_D out from each
+  plate; the SurfaceGui keeps LightInfluence 1.
+- **Sound zones and points from Plan**: lobby centre on both floors, channel
+  centres, DJ_SPOT, the dining raft centres, the portal's two halves, the
+  lounge groups, the DJ platform, the UMBRA chandeliers; one player per
+  sound wired to every emitter of its zone keeps them in step.
+- **Streaming**: StreamingEnabled is on, so the Strips model streams whole
+  (Atomic) and ClubMuffle reads its door reference on every check.
+- **The capture tool lights from the editor camera** (TOOLING): every lit
+  capture in 5b was taken with the editor camera moved to the view first;
+  earlier phases' lit captures are suspect.

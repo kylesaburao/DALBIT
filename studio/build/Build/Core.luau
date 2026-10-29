@@ -1,5 +1,6 @@
 -- Core constructor: the core's board-formed outer walls on one floor with their doors, and
--- the lift lobby inside (dark stone walls, floor and low ceiling, brass lift doors).
+-- the lift lobby inside (dark stone walls, floor and low ceiling with its downlight, brass lift
+-- doors).
 -- Mirror of studio/build/Build/Core.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Walls = require(script.Parent.Walls)
@@ -81,7 +82,9 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 	Walls.wall(lobby, "LobbyBackWall", back, zBase, zCeil, F.LobbyWall,
 		f.face == "lobby" and openings({ { f[1], f[2] } }) or {})
 	Walls.door(leaves, "FireDoor", "closed", f.face == "lobby" and back or faces[f.face], f[1], f[2], zFloor, F.FireDoor)
-	Kit.box(lobby, "LobbyCeiling", lx0 - lw, ly0, zCeil, lx1 + lw, ly1 + lw, zCeil + D.LOBBY_CEILING_T, F.LobbyWall)
+	local ceiling = Kit.box(lobby, "LobbyCeiling", lx0 - lw, ly0, zCeil, lx1 + lw, ly1 + lw, zCeil + D.LOBBY_CEILING_T,
+		F.LobbyWall)
+	Kit.light(ceiling, "LobbyCeiling")
 	leaves.Parent = m
 	lobby.Parent = m
 	flush(folder)

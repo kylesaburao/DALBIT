@@ -58,9 +58,9 @@ function Furniture.stool(parent, name, cx, cy, yaw, zFloor, zSeat, kind, finishe
 	return m
 end
 
--- Hood over (cx, cy) on a floor at zFloor, hanging by a rod from zRaft; its light
--- (HoodLight) only when `lights`.
-local function hood(parent, cx, cy, r, zFloor, zRaft, lights)
+-- Hood over (cx, cy) on a floor at zFloor, hanging by a rod from zRaft, with its light
+-- (HoodLight).
+local function hood(parent, cx, cy, r, zFloor, zRaft)
 	local m = model(parent, "HoodAssembly")
 	local z0, z1 = zFloor + Plan.HOOD_Z[1], zFloor + Plan.HOOD_Z[2]
 	local o, rIn = D.CSG_OVERRUN, r - D.HOOD_WALL
@@ -68,14 +68,7 @@ local function hood(parent, cx, cy, r, zFloor, zRaft, lights)
 	local body = Kit.subtract(m, "Hood",
 		Kit.cylinder(nil, "Hood", cx, cy, z0 + Plan.HOOD_RING_T, z1, r, P.Hood),
 		{ Kit.cylinder(nil, "Cut", cx, cy, z0 - o, zCavity, rIn, P.Hood) }, P.Hood)
-	if lights then
-		-- the cylinder's axis is its local X; its Left face looks down
-		local l = Kit.light(body, "SpotLight", {
-			Face = Enum.NormalId.Left, Angle = D.HOOD_LIGHT_ANGLE, Range = D.HOOD_LIGHT_RANGE,
-			Brightness = D.HOOD_LIGHT_BRIGHTNESS,
-		})
-		l.Name = "HoodLight"
-	end
+	Kit.light(body, "HoodLight")
 	Kit.subtract(m, "HoodRing",
 		Kit.cylinder(nil, "HoodRing", cx, cy, z0, z0 + Plan.HOOD_RING_T, r + D.RECESS, P.Brass),
 		{ Kit.cylinder(nil, "Cut", cx, cy, z0 - o, z0 + Plan.HOOD_RING_T + o, rIn, P.Brass) }, P.Brass, { decor = true })
@@ -168,7 +161,6 @@ end
 --   cover         "hood" (hangs from zRaft) or "vent"
 --   zRaft         hood rod top
 --   seatResponse  add the seating-response script (Build.SeatResponse)
---   lights        build the hood and ember lights (default true); every part is built either way
 --   chairFinish   the chairs' finish (default Oak)
 function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 	local m, flush = Kit.chunk(name)
@@ -177,7 +169,6 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 	local ux, uy = g.along[1], g.along[2]
 	local zU, zTop = g.zU, g.zTop
 	local o = D.CSG_OVERRUN
-	local lights = opts.lights ~= false
 	-- top with the grill hole, pedestal, rim, pan, embers, grate
 	local sx, sy = size(length, depth)
 	m.PrimaryPart = Kit.subtract(m, "Top",
@@ -193,12 +184,7 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 	local emberBot = emberTop - D.EMBER_T
 	Kit.cylinder(m, "GrillPan", cx, cy, emberBot - D.PAN_T, emberBot, rIn, P.Grate, { decor = true })
 	local ember = Kit.cylinder(m, "Ember", cx, cy, emberBot, emberTop, rIn, P.Ember, { decor = true, CastShadow = false })
-	if lights then
-		local el = Kit.light(ember, "PointLight", {
-			Color = Kit.LightColorEmber, Brightness = D.EMBER_BRIGHTNESS, Range = D.EMBER_RANGE, Shadows = false,
-		})
-		el.Name = "EmberLight"
-	end
+	Kit.light(ember, "EmberLight")
 	local bar = D.GRATE_BAR
 	local k = math.floor((rIn - bar / 2) / D.GRATE_PITCH)
 	for i = -k, k do
@@ -219,7 +205,7 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 		end
 	end
 	if opts.cover == "hood" then
-		hood(m, cx, cy, g.hoodR, zFloor, opts.zRaft, lights)
+		hood(m, cx, cy, g.hoodR, zFloor, opts.zRaft)
 	else
 		vent(m, g, zFloor, opts.rot and { "S", "N" } or { "W", "E" })
 	end

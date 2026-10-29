@@ -6,6 +6,8 @@
 -- after the last character within Reach of the hinge has left. While the attribute HoldOpen is true
 -- (the pathfinding gate sets it) it opens and stays open. Its colliding parts stop colliding while
 -- it moves. The parts under each ObjectValue named "Carry" in it (a bookcase's books) move with it.
+-- It publishes its state in the attribute Open (true from the moment it starts opening until it
+-- starts closing), which ClubMuffle reads for the ECLIPSE flush door.
 -- Template: Walls.swing clones it into each door. Mirror of
 -- studio/build/Build/DoorSwing.server.luau in the project folder.
 local TweenService = game:GetService("TweenService")
@@ -60,6 +62,7 @@ local isOpen, tween = true, nil
 local lastNear = os.clock()
 local function swing(open)
 	isOpen = open
+	door:SetAttribute("Open", open)
 	lastNear = os.clock()
 	if tween then
 		tween:Cancel()

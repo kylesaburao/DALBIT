@@ -122,6 +122,11 @@ end
 -- Swing doors are built parked open, turned this many plan degrees about the hinge from closed
 -- (a half turn, flat against the wall).
 local DOOR_SWING = 180
+-- the ECLIPSE flush door's leaf: Systems.Lower builds it, Systems.Sound finds it for ClubMuffle
+local FLUSH_LEAF = "FlushDoorLeaf"
+-- the club's set: its Kit.Sound zone and asset, which Systems.Sound names its chunk and player by and
+-- the ECLIPSE strips' motion follows
+local CLUB_SOUND = { "Eclipse", "MusicEclipse" }
 
 -- The lower facade mullions' inner faces stand this far in from the plate's edges: walls and
 -- furniture against the facade stop there.
@@ -374,10 +379,10 @@ function Systems.Main(f)
 end
 
 -- Terrace grill at (TERRACE_X, gy), long axis north-south, with its vent and the seating
--- response; its ember light only when `lights`.
-local function terraceGrill(f, gy, lights)
+-- response.
+local function terraceGrill(f, gy)
 	Furniture.grillTable(f, "TerraceGrill_" .. Plan.TERRACE_X .. "_" .. gy, Plan.TERRACE_X, gy, Plan.Z_MAIN,
-		{ rot = true, cover = "vent", seatResponse = true, lights = lights })
+		{ rot = true, cover = "vent", seatResponse = true })
 end
 
 -- Cabana at (CABANA_X, cy), its posts down to the slab, drapes on its west and east sides
@@ -410,7 +415,7 @@ function Systems.Portal(f)
 	-- the lawn surface and kerbs; the Lawn zone folder (its cabanas) sits beside it
 	Surfaces.lawn(f, "LawnBed", rect(L), zSlab, zLawn, {})
 	cabana(f, Plan.CABANA_Y[1])
-	terraceGrill(f, Plan.TERRACE_Y[1], true)
+	terraceGrill(f, Plan.TERRACE_Y[1])
 	Facade.portalEnd(f, "SouthEnd", x0, x1, 0, 1, zSlab, Plan.Z_MAIN, Plan.Z_SOFFIT)
 	Facade.portalEnd(f, "NorthEnd", x0, x1, PLATE, -1, zSlab, Plan.Z_MAIN, Plan.Z_SOFFIT)
 	Build.Raft.soffit(f, "Soffit", { x0, 0, x1, PLATE }, Plan.Z_SOFFIT)
@@ -521,7 +526,7 @@ function Systems.Lower(f)
 	local vEast = { axis = "y", a0 = vs[2] + vt, a1 = vs[4] - vt, c0 = vs[3] - vt, c1 = vs[3] }
 	Walls.wall(walls, "VestibuleEast", vEast, z0, z1, F.EclipseWall, { door(Plan.CLUB_DOOR) })
 	local cd = Plan.CLUB_DOOR
-	local _, flushLeaves = Walls.door(walls, "FlushDoorLeaf", "swing", { axis = "y", c0 = Plan.INT_X, c1 = iw }, cd[1],
+	local _, flushLeaves = Walls.door(walls, FLUSH_LEAF, "swing", { axis = "y", c0 = Plan.INT_X, c1 = iw }, cd[1],
 		cd[2], zL, F.ClubDoor, { side = -1, hinge = "a1" })
 	-- the flush door swings, so the club stays unseen from HWA (F14): hinged at its north jamb on the
 	-- HWA face, it closes into the opening flush with that face and opens out toward HWA, the way out
@@ -591,7 +596,118 @@ function Systems.Spawn(f)
 	flush(f)
 end
 
-Build.SYSTEMS = { "Structure", "Core", "Stair", "Envelope", "Main", "Portal", "EastWing", "Lower", "Lighting", "Spawn" }
+-- Sound (README section 14, Kit.Sound): per zone a hidden carrier SOUND_Z above its floor at each of
+-- its plan points, with an AudioEmitter rolling off by the zone's mode between its near and far, and
+-- one looping AudioPlayer per sound wired to every emitter of its zone, so they play in step. A
+-- muffled zone's sounds run player -> AudioFader -> AudioFilter -> emitters, and its ClubMuffle sets
+-- the fader and filter on each client by where the listener is and whether the ECLIPSE flush door is
+-- open.
+function Systems.Sound(f)
+	local S, zM, zL = Kit.Sound, Plan.Z_MAIN, Plan.Z_LOWER
+	local function centre(r, z)
+		return { (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, z }
+	end
+	local function on(list, z)
+		local out = {}
+		for _, p in list do
+			table.insert(out, { p[1], p[2], z })
+		end
+		return out
+	end
+	local half = PLATE / 2
+	local points = {
+		Lobby = { centre(Plan.LOBBY, zM), centre(Plan.LOBBY, zL) },
+		Water = { centre(Plan.CHANNELS[1], zM), centre(Plan.CHANNELS[2], zM) },
+		Dj = on({ Plan.DJ_SPOT }, zM),
+		Dining = {
+			centre(Plan.NORTH_RAFTS[1], zM), centre(Plan.NORTH_RAFTS[2], zM), centre(Plan.SOUTH_RAFT, zM),
+			centre(Plan.WING_RAFT, zM),
+		},
+		-- the portal's two halves
+		Portal = { centre({ Plan.INT_X, 0, Plan.PORTAL_X1, half }, zM), centre({ Plan.INT_X, half, Plan.PORTAL_X1, PLATE }, zM) },
+		Hwa = on(Plan.LOUNGE_GROUPS, zL),
+		-- the DJ, the dance floor's corners, the VIP ledge and the service bar
+		Eclipse = {
+			centre(Plan.DJ_PLATFORM, zL), { Plan.DANCE[1], Plan.DANCE[2], zL }, { Plan.DANCE[3], Plan.DANCE[2], zL },
+			{ Plan.DANCE[1], Plan.DANCE[4], zL }, { Plan.DANCE[3], Plan.DANCE[4], zL }, centre(Plan.VIP_LEDGE, zL),
+			centre(Plan.SERVICE_BAR, zL),
+		},
+		Umbra = on(Plan.UMBRA_CHANDELIERS, zL),
+	}
+	local function wire(parent, from, to)
+		local w = Instance.new("Wire")
+		w.SourceInstance = from
+		w.TargetInstance = to
+		w.Parent = parent
+	end
+	local t = D.CARRIER_T / 2
+	for name, zone in S.Zones do
+		local m, flush = Kit.chunk("Sound_" .. name)
+		local emitters = {}
+		for i, p in points[name] do
+			local z = p[3] + D.SOUND_Z
+			local c = Kit.box(m, "Emitter_" .. i, p[1] - t, p[2] - t, z - t, p[1] + t, p[2] + t, z + t, P.Invisible,
+				{ decor = true })
+			c.AudioCanCollide = false
+			local e = Instance.new("AudioEmitter")
+			e.DistanceAttenuationMode = zone.mode
+			e.DistanceAttenuationBounds = NumberRange.new(zone.near, zone.far)
+			e.Parent = c
+			table.insert(emitters, e)
+		end
+		for _, key in zone.sounds do
+			local a = S.Assets[key]
+			local player = Instance.new("AudioPlayer")
+			player.Name = key
+			player.Asset = "rbxassetid://" .. a.id
+			player.Volume = a.volume
+			player.Looping = true
+			player.AutoPlay = true
+			player.Parent = m
+			local out = player
+			if zone.muffle then
+				local fader = Instance.new("AudioFader")
+				fader.Name = key .. "Fader"
+				fader.Parent = m
+				local filter = Instance.new("AudioFilter")
+				filter.Name = key .. "Filter"
+				filter.FilterType = S.Muffle.filter
+				filter.Frequency = S.Muffle.Inside.frequency
+				filter.Parent = m
+				wire(m, player, fader)
+				wire(m, fader, filter)
+				out = filter
+				local muffle = script.ClubMuffle:Clone()
+				-- the club with its vestibule: the lower floor east of INT_X and north of the partition
+				local a0 = Kit.world(Plan.INT_X, Plan.PARTITION_Y, zL)
+				local a1 = Kit.world(PLATE, PLATE, zM)
+				muffle:SetAttribute("InsideMin", a0:Min(a1))
+				muffle:SetAttribute("InsideMax", a0:Max(a1))
+				for _, state in { "Inside", "Open", "Closed" } do
+					muffle:SetAttribute(state .. "Frequency", S.Muffle[state].frequency)
+					muffle:SetAttribute(state .. "Volume", S.Muffle[state].volume)
+				end
+				muffle:SetAttribute("Interval", S.Muffle.interval)
+				for k, v in { Door = f.Parent.Lower:FindFirstChild(FLUSH_LEAF, true), Fader = fader, Filter = filter } do
+					local ref = Instance.new("ObjectValue")
+					ref.Name = k
+					ref.Value = v
+					ref.Parent = muffle
+				end
+				muffle.Enabled = true
+				muffle.Parent = m
+			end
+			for _, e in emitters do
+				wire(m, out, e)
+			end
+		end
+		flush(f)
+	end
+end
+
+Build.SYSTEMS = {
+	"Structure", "Core", "Stair", "Envelope", "Main", "Portal", "EastWing", "Lower", "Lighting", "Spawn", "Sound",
+}
 
 function Build.system(root, name)
 	local f = Kit.folder(root, name)
@@ -708,19 +824,18 @@ local function cutoutsIn(r)
 	return out
 end
 
--- Oak raft over r at Z_RAFT with its cut-outs, and its light carriers (around the cut-outs)
--- without their lights.
+-- Oak raft over r at Z_RAFT with its cut-outs, and its lights (around the cut-outs).
 local function zoneRaft(f, name, r)
 	local cutouts = cutoutsIn(r)
 	Build.Raft.raft(f, "OakRaft_" .. name, r, Plan.Z_RAFT, Plan.Z_SOFFIT, cutouts)
-	Build.Raft.raftLights(f, "RaftLights_" .. name, r, Plan.Z_RAFT, D.CARRIER_T, false, cutouts)
+	Build.Raft.raftLights(f, "RaftLights_" .. name, r, Plan.Z_RAFT, D.CARRIER_T, cutouts)
 end
 
 -- Main-floor grill table at (tx, ty), its hood hanging from the raft, with the seating
--- response and without lights; sides as Furniture.grillTable takes them (default both chairs).
+-- response; sides as Furniture.grillTable takes them (default both chairs).
 local function diningTable(f, tx, ty, sides)
 	Furniture.grillTable(f, "GrillTable_" .. tx .. "_" .. ty, tx, ty, Plan.Z_MAIN, {
-		cover = "hood", zRaft = Plan.Z_RAFT, seatResponse = true, lights = false, sides = sides,
+		cover = "hood", zRaft = Plan.Z_RAFT, seatResponse = true, sides = sides,
 	})
 end
 
@@ -900,11 +1015,11 @@ function Zones.Main.Kitchen(f)
 	flush(f)
 end
 
--- Terrace: every terrace grill but the slice's (Systems.Portal), without lights.
+-- Terrace: every terrace grill but the slice's (Systems.Portal).
 function Zones.Portal.Terrace(f)
 	for i, t in Tables.terrace() do
 		if i > 1 then
-			terraceGrill(f, t[2], false)
+			terraceGrill(f, t[2])
 		end
 	end
 end
@@ -990,19 +1105,21 @@ local function lowerBars()
 		Bar = {
 			counter = rect(Plan.BAR_COUNTER), front = "N", finish = P.Walnut, edge = "brass", rail = P.Brass,
 			stools = Plan.BAR_STOOLS, seat = F.LowerSeat, post = P.Hood,
-			back = rect(Plan.BACK_BAR), wall = "S", backFinish = P.Walnut, glow = P.Glow,
+			back = rect(Plan.BACK_BAR), wall = "S", backFinish = P.Walnut, glow = P.Glow, glowLight = "BackBar",
 			bottles = { F.BarSoju, F.BarBrown },
 		},
 		Service = {
 			counter = rect(Plan.SERVICE_BAR), front = "E", finish = F.ClubFurniture, edge = "led",
 			rail = F.ClubFurniture, stools = Plan.SERVICE_STOOLS, seat = F.ClubFurniture, post = P.Hood,
 			back = rect(Plan.SERVICE_BACK), wall = "W", backFinish = F.ClubFurniture, glow = P.LedWhite,
+			glowLight = "BackBarLed",
 			bottles = { P.SojuGlass, P.BrownGlass },
 		},
 		Umbra = {
 			counter = rect(Plan.UMBRA_BAR), front = "S", finish = P.BlackStone, edge = "brass", line = F.UmbraGold,
 			rail = F.UmbraGold, stools = Plan.UMBRA_STOOLS, seat = F.UmbraSeat, post = F.UmbraFrame,
 			back = rect(Plan.UMBRA_BACK), wall = "N", backFinish = F.UmbraFrame, shelf = P.Walnut, glow = P.Glow,
+			glowLight = "BackBar",
 			bottles = { P.SojuGlass, P.BrownGlass },
 		},
 	}
@@ -1042,7 +1159,7 @@ local function lowerBar(f, name, b)
 	end
 	flush(f)
 	m, flush = Kit.chunk(name .. "BackBar")
-	Fitout.backBar(m, b.back, b.wall, zL, zTop, zL + Plan.DOOR_H, b.backFinish, b.glow, b.shelf)
+	Fitout.backBar(m, b.back, b.wall, zL, zTop, zL + Plan.DOOR_H, b.backFinish, b.glow, b.shelf, b.glowLight)
 	flush(f)
 end
 
@@ -1284,12 +1401,15 @@ function Zones.Lower.Communal(f)
 	end
 end
 
--- Bar lounge: per group a square dark-stone low table and four walnut seat blocks facing it, each
--- with its back on the side away from the table.
+-- Bar lounge: per group a square dark-stone low table with a brass lamp LAMP_INSET in from its
+-- north-east corner, and four walnut seat blocks facing it, each with its back on the side away from
+-- the table.
 function Zones.Lower.BarLounge(f)
 	for _, g in Plan.LOUNGE_GROUPS do
 		local m, flush = Kit.chunk("LoungeGroup_" .. g[1] .. "_" .. g[2])
 		Fitout.loungeTable(m, square(g[1], g[2], Plan.LOUNGE_LOW_HALF), zL, zL + Plan.LOUNGE_TABLE_H, P.BlackStone)
+		local c = Plan.LOUNGE_LOW_HALF - D.LAMP_INSET
+		Fitout.lamp(m, g[1] + c, g[2] + c, zL + Plan.LOUNGE_TABLE_H)
 		for _, s in loungeSeats(g) do
 			local seat = Instance.new("Model")
 			seat.Name = "SeatBlock_" .. s[3]
@@ -1302,14 +1422,14 @@ function Zones.Lower.BarLounge(f)
 end
 
 -- Private rooms (F20): a 4-seat grill table in each room with walnut chairs, its hood hanging on a
--- rod from the ceiling, with the seating response and without lights; the screens in every room
+-- rod from the ceiling, with the seating response; the screens in every room
 -- front (Fitout.screenFront), up to DOOR_H under the shell's head panel.
 function Zones.Lower.Rooms(f)
 	for _, set in { { Tables.northRooms(), false }, { Tables.westRooms(), true } } do
 		for _, t in set[1] do
 			Furniture.grillTable(f, "GrillTable_" .. t[1] .. "_" .. t[2], t[1], t[2], zL, {
 				rot = set[2], seats = ROOM_SEATS, cover = "hood", zRaft = Plan.Z_LOWER_CEIL, seatResponse = true,
-				lights = false, chairFinish = F.LowerSeat,
+				chairFinish = F.LowerSeat,
 			})
 		end
 	end
@@ -1355,10 +1475,11 @@ function Zones.Lower.HwaCoves(f)
 	flush(f)
 end
 
--- ECLIPSE (F14-F16): the white LED strips flush under the ceiling with their motion script; the
--- DJ's black plinth, console (white strip on its pit face) and speakers; the two black VIP booths on
--- the ledge; a white strip on top of each VIP rail; the black service bar (Fitout.block, white strip
--- on its front) with its stools and back-bar; the coat-check counter and the security podium.
+-- ECLIPSE (F14-F16): the white LED strips flush under the ceiling with their lights and their motion
+-- script (driven by the club's set, so Systems.Sound comes first); the DJ's black plinth, console
+-- (white strip on its pit face) and speakers; the two black VIP booths on the ledge; a white strip on
+-- top of each VIP rail; the black service bar (Fitout.block, white strip on its front) with its
+-- stools and back-bar; the coat-check counter and the security podium.
 function Zones.Lower.Eclipse(f)
 	local zC = Plan.Z_LOWER_CEIL
 	local w = D.GLOW_W / 2
@@ -1366,9 +1487,24 @@ function Zones.Lower.Eclipse(f)
 	local sy = Plan.ECLIPSE_STRIP_Y
 	for _, x in Plan.ECLIPSE_STRIP_X do
 		local r = inMullions({ x - w, sy[1], x + w, sy[2] })
-		Kit.box(m, "Strip", r[1], r[2], zC - D.DIFFUSER_T, r[3], r[4], zC, P.LedWhite, { decor = true })
+		local strip = Kit.box(m, "Strip", r[1], r[2], zC - D.DIFFUSER_T, r[3], r[4], zC, P.LedWhite, { decor = true })
+		Kit.light(strip, "Strip")
 	end
+	-- the motion script reads its timings and the strips' lit brightness from attributes, and the
+	-- club's set (Systems.Sound) through Music; the model streams to a client whole (StreamingEnabled
+	-- is on), so the script starts with every strip in place
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local motion = script.StripMotion:Clone()
+	for k, v in {
+		Step = D.STRIP_STEP, Strobe = D.STRIP_STROBE, Pulse = D.STRIP_PULSE, Mode = D.STRIP_MODE, Dim = D.STRIP_DIM,
+		PeakFall = D.STRIP_PEAK_FALL, Quiet = D.STRIP_QUIET, LitBrightness = Kit.Light.Strip.Brightness,
+	} do
+		motion:SetAttribute(k, v)
+	end
+	local music = Instance.new("ObjectValue")
+	music.Name = "Music"
+	music.Value = f.Parent.Parent.Sound["Sound_" .. CLUB_SOUND[1]][CLUB_SOUND[2]]
+	music.Parent = motion
 	motion.Enabled = true
 	motion.Parent = m
 	flush(f)
@@ -1392,11 +1528,9 @@ function Zones.Lower.Eclipse(f)
 	for _, r in Plan.VIP_RAILS do
 		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
 		local z1 = zRail + D.DIFFUSER_T
-		if r[3] - r[1] < r[4] - r[2] then
-			Kit.box(m, "RailStrip", cx - w, r[2], zRail, cx + w, r[4], z1, P.LedWhite, { decor = true })
-		else
-			Kit.box(m, "RailStrip", r[1], cy - w, zRail, r[3], cy + w, z1, P.LedWhite, { decor = true })
-		end
+		local q = r[3] - r[1] < r[4] - r[2] and { cx - w, r[2], cx + w, r[4] } or { r[1], cy - w, r[3], cy + w }
+		local strip = Kit.box(m, "RailStrip", q[1], q[2], zRail, q[3], q[4], z1, P.LedWhite, { decor = true })
+		Kit.light(strip, "RailStrip")
 	end
 	flush(f)
 	lowerBar(f, "ServiceBar", lowerBars().Service)

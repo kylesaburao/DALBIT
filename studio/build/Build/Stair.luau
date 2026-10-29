@@ -103,14 +103,18 @@ function Stair.stair(folder, name)
 	Facade.balustrade(rail, "South", vx0 - 2 * sd, vy0 - sd, vx1 + 2 * sd, vy0 - sd, zM, zTop)
 	Facade.balustrade(rail, "West", vx0 - sd, vy0, vx0 - sd, vy1 + 2 * sd, zM, zTop)
 	rail.Parent = m
-	-- light shaft: a glass skin around a recessed glow core, lower floor to soffit
+	-- light shaft: a glass skin around a recessed glow core, lower floor to soffit, the core
+	-- lighting out from each of its four sides
 	local shaft = Instance.new("Model")
 	shaft.Name = "LightShaft"
 	local s = Plan.SHAFT
 	local i = D.SHAFT_INSET
 	Kit.box(shaft, "Skin", s[1], s[2], zDeck, s[3], s[4], Plan.Z_SOFFIT, F.ShaftSkin)
-	Kit.box(shaft, "Core", s[1] + i, s[2] + i, zDeck, s[3] - i, s[4] - i, Plan.Z_SOFFIT, F.ShaftCore,
+	local core = Kit.box(shaft, "Core", s[1] + i, s[2] + i, zDeck, s[3] - i, s[4] - i, Plan.Z_SOFFIT, F.ShaftCore,
 		{ decor = true, CastShadow = false })
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right } do
+		Kit.light(core, "Shaft", face)
+	end
 	shaft.Parent = m
 	return flush(folder)
 end
