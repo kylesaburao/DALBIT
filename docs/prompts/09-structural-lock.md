@@ -37,6 +37,11 @@ Read first, in full: docs/HANDOFF.md, docs/BUILDER.md (including "Using Roblox S
 6. **Hand edits.** Add to docs/TOOLING.md a short "Structural lock" entry: what is locked and why, the one-line unlock and relock for a selected model (the Studio command bar, run by the user), and the rule that a hand edit to structure goes back into render_plan.py or the Kit, or a rebuild will undo it. Note it in the README (and its mirror) under the build workflow.
 7. **Later phases.** Write one line into docs/HANDOFF.md: every new structural piece uses the Kit's lock rule, and the locks gate runs with the snapshot gates.
 
+**Item 1 answered (the user, 2026-10-28, all as recommended):** BA1's proposal as sent (its message to the director, quoted in its 5s notes) is the classification. Structural means the fixed architecture people walk on, lean on or look through. Not structural means anything that opens or moves, gives light or sound, or stands on the floor as furniture, fittings or props. The borderline cases:
+- Locked: balustrades and glass guards; the DJ plinth (its console and speakers unlocked); the pit steps; PortalEndInvisibleWall; the fixed lift doors (ServiceLiftDoor, the lobby's brass lift doors); the kitchen CounterWall and BackUpstand; the HWA coves, and UMBRA's bulkhead, coffers and pilasters; the water channels with their basin, water and cubes.
+- Unlocked: built-in bar counters and back-bars (the HWA bars, the communal counter, the ECLIPSE service bar, the coat check, the security podium, the host desk); planters and potted trees; the private-room screens; the CoreWordmark.
+- Mechanism: per part. Kit.structural(target) sets a Structural attribute and Locked, and asserts Anchored. The gate reads the attribute. Re-check the new 5c1 ECLIPSE pieces by the same rule, and send the director only the new borderline cases.
+
 ### B. Lean snapshot gates
 
 Do this first, before part A's build, so part A's build is gated the new way.
