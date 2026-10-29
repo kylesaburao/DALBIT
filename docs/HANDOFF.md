@@ -58,8 +58,8 @@ towers, Dalbit's own tower above and below the junction, and air taxis
 
 ## Current state (end of lighting and sound, phase 5b, 2026-10-28)
 
-Phases 4 and 5a are built, reviewed (pass) and committed (269499f, ef3c0b4).
-Phase 5b passed the director's review and is committed (b94251c), with the
+Phases 4 and 5a are built, reviewed (pass) and committed (f4818bc, 263a255).
+Phase 5b passed the director's review and is committed (85df4a0), with the
 director's context corrections in their own commit.
 
 - **Phase 5b** (README §9, §14, DECISIONS LS0–LS16): LightingStyle
@@ -105,7 +105,7 @@ director's context corrections in their own commit.
   models for a phase 7 LOD switch. Snapshot 8930 / 717132973
   (`studio/snapshots/context.txt`). Kit `ServerStorage.DalbitContext`
   (ContextPlan, Context, TaxiMotion), mirrored in `studio/context/`.
-  Commit ef3c0b4. Frame cost in Studio Play: +1.6–2.0 ms RenderCPU.
+  Commit 263a255. Frame cost in Studio Play: +1.6–2.0 ms RenderCPU.
 - **Kit** (`ServerStorage.DalbitBuild`, mirrored in `studio/build/`): Plan
   (generated, with `TARGETS`), Kit, Snapshot, Build (+ Structure, Facade,
   Surfaces, Raft, Furniture, Walls, Core, Stair, Fitout, Props, and the

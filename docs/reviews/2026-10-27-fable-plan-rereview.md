@@ -1,7 +1,7 @@
 # Independent plan re-review, 2026-10-27
 
 - **Reviewer:** a subagent on the Fable model. The director session launched it before phase 2 (full shell), as `docs/ROADMAP.md` schedules.
-- **Input:** `plans/render_plan.py`, `plans/sky-junction-c3.png` and the design language as of commit 7569c4a. The previous review's resolutions were checked again. The reviewer measured with its own scratch script, independent of the plan's self-check, and edited no project files.
+- **Input:** `plans/render_plan.py`, `plans/sky-junction-c3.png` and the design language as of commit effa475. The previous review's resolutions were checked again. The reviewer measured with its own scratch script, independent of the plan's self-check, and edited no project files.
 - **Outcome:** READY WITH FIXES. The user's decisions on the findings were taken by the director on 2026-10-27; b1 applies the fixes in phase 2 and fills in the resolution table.
 
 ## Report (verbatim)

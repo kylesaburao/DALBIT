@@ -8,7 +8,7 @@ This session does phase 2 of docs/ROADMAP.md, the full shell of Dalbit, and noth
 The user wants physical construction first. Gameplay is out of scope, and so is fit-out (phases 3–4). If you're unsure whether something is shell or fit-out, ask.
 
 ## 0. Preconditions
-- `git status` is clean, and `git log -1` is the director's commit that adds this prompt, which follows 5ae63cc "Lock the build kit". If not, stop and tell me.
+- `git status` is clean, and `git log -1` is the director's commit that adds this prompt, which follows da41a20 "Lock the build kit". If not, stop and tell me.
 - Pick the Studio instance by placeId 104997607967276 (it lists as "DALBIT"). Confirm the place's README and every DalbitBuild module match the repo mirrors by checksum (recipe and module list in docs/TOOLING.md), and that Snapshot.take(Workspace.Dalbit.VerticalSlice) equals studio/snapshots/vertical-slice.txt.
 - A director-run independent plan review (Fable) may arrive while you work. If it changes geometry, I'll send the change before you build that area.
 

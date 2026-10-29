@@ -7,7 +7,7 @@ director says so.
 
 ## Sources
 
-- Brief: `docs/prompts/06-context.md` (commit 5d36f5c).
+- Brief: `docs/prompts/06-context.md` (commit dc8db47).
 - Plan values for the context: `studio/context/context_plan.py` (prints the
   checks, draws `docs/context-captures/plan/context-plan-v1.png`). It reads
   building values from `studio/build/Plan.luau`.

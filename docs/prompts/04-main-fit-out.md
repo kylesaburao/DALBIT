@@ -8,7 +8,7 @@ This session does phase 3 of docs/ROADMAP.md, the main-floor fit-out of Dalbit, 
 The user wants physical construction first. Gameplay (ordering, cooking, seat logic beyond the existing SeatResponse) is out of scope, and so is the lower floor (phase 4, a separate builder) and lighting (phase 5). If you're unsure whether something belongs to this phase, ask.
 
 ## 0. Preconditions
-- `git status` is clean, and `git log -1` is the director's commit that adds this prompt, which follows e006939 "Update the director handoff after the phase 2 review". If not, stop and tell me.
+- `git status` is clean, and `git log -1` is the director's commit that adds this prompt, which follows 3d481c7 "Update the director handoff after the phase 2 review". If not, stop and tell me.
 - Pick the Studio instance by placeId 104997607967276 (it lists as "DALBIT"). Confirm the place's README and every DalbitBuild module match the repo mirrors by checksum (recipe and module list in docs/TOOLING.md), and that Snapshot.take(Workspace.Dalbit.Building) equals studio/snapshots/building.txt (2715 lines / 770339054).
 - Only you edit render_plan.py, the README and the Build modules during this phase. Phase 4 starts after you.
 

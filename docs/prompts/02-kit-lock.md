@@ -7,7 +7,7 @@ fresh Claude Code session started in `/Users/kyle/Desktop/k-bbq-roblox`.
 This session does phase 1 of docs/ROADMAP.md, kit lock, and nothing more. The vertical slice is built and committed. Your job is to turn its pieces into a data-driven kit: one builder that places everything from the plan data, plus a snapshot tool that proves it.
 
 ## 0. Preconditions
-- `git status` is clean, and `git log` shows the vertical-slice commit (7c3eea3) followed by the Dalbit rename commit. If not, stop and tell me.
+- `git status` is clean, and `git log` shows the vertical-slice commit (3cd083a) followed by the Dalbit rename commit. If not, stop and tell me.
 - The place is one push behind the repo. studio/Workspace.README.lua (brand, UMBRA door, ECLIPSE light rule) and studio/build/Plan.luau (new UMBRA_DOOR constant) changed after the slice. Ask me, then push both into Workspace.README and ServerStorage.KBBQBuild.Plan and confirm the checksums match. Read docs/BRAND.md and DECISIONS "Brand".
 - The project is now named **Dalbit** (달빛); see DECISIONS "Name". Pick the Studio instance by placeId 104997607967276, not by its name.
 - This phase also renames the internal identifiers. `Workspace.KBBQ` becomes `Workspace.Dalbit`, and `ServerStorage.KBBQBuild` becomes `ServerStorage.DalbitBuild`. Change them in the Kit/Build code, the place, Workspace.README and current-state docs (CLAUDE.md, HANDOFF, TOOLING, ROADMAP). Do not change them in dated logs. The repo folder `k-bbq-roblox` and the placeId stay. Do the rename after Gate A, because the snapshot does not depend on names. Ask me before renaming in the place.
