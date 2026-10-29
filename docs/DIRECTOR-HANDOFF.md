@@ -18,8 +18,9 @@ for detail, and prefer this one where they differ.
     to hold its questions and report until DIRECTOR RESUMED.
   - BA1 (uds:/tmp/cc-socks/50174.sock): idle, compacted; next is **5s**
     (released after 5c1's review), then **5c2**, then 5d.
-  - No dashboard agent has been spawned yet (`dash-updater` in
-    docs/dashboard/README.md).
+  - Dashboard agent: a Sonnet subagent spawned this session for the 5s row
+    (phases blob now /_blob/6dfd1ec4e85f83a92778292f13f6a870, dataset v3);
+    reuse it by SendMessage while this session lasts.
 - **Phases:**
   - 0–5b: done, all passed.
   - 5c1: building. The plan was verified (column 1611/0, drink rings 218/0,

@@ -23,8 +23,10 @@ director session) or its context has grown large.
    `phases` / `budget` / `questions`) for its version, then `update` it with
    `if_version`: `source.url` = the new `/_blob/<id>`, and
    `updated: {at: <ISO time now>, by: "Director"}`. Keep `source.kind`,
-   `name` and `format`.
-4. Delete the replaced asset (Artifact `action: "delete"`, `url`, `path` =
+   `name` and `format`. Pass those fields directly as `data` (`{source,
+   updated}`), not wrapped in another `data` key, and read the dataset back
+   to confirm the new `source.url`.
+4. Only after that read-back, delete the replaced asset (Artifact `action: "delete"`, `url`, `path` =
    the old blob id).
 5. Commit and push the changed JSON files.
 
