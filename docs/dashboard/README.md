@@ -4,7 +4,12 @@ The dashboard is https://claude.ai/artifact/2rmbGusEwmse7bp4o3wsis ("Dalbit
 build board"), a Dashboard artifact. Its page (`index.html`) reads three
 attached JSON files: `phases.json`, `budget.json` and `questions.json`.
 A Sonnet subagent runs this recipe with the changed rows the director gives
-it.
+it. The director spawns it once per director session, named
+`dash-updater`, and reuses it for every later update with `SendMessage`
+(`to: "dash-updater"`) and only the changed rows. It already holds this
+recipe and the dataset versions, so a reuse costs a cached read instead of a
+fresh context write. Spawn a new one only when the old one is gone (a new
+director session) or its context has grown large.
 
 1. Edit the JSON file(s) here in `docs/dashboard/` with the changed rows.
    Each file is an array of row objects; keep its keys (`phases`: order,
