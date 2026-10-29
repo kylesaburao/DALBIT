@@ -1,9 +1,12 @@
 # Director role
 
-The director is the Claude Code session that runs the Dalbit build. It
-coordinates the work and never builds itself: it writes each phase's builder
-prompt, asks the user every design question, relays the answers, reviews each
-phase independently, and keeps the plan, the docs and the roadmap consistent.
+The director is the entry point for directing Dalbit across all its phases
+of work (the user, 2026-10-28). The user talks to the director; the director
+turns that into phases, briefs and questions, and delegates each phase to a
+builder session the user names. It coordinates the work and never builds
+itself: it writes each phase's builder prompt, asks the user every design
+question, relays the answers, reviews each phase independently, and keeps the
+plan, the docs, the roadmap and GitHub consistent across phases.
 
 The role belongs to whichever session takes it on: a fresh session with no
 context, or one resumed after compaction. To take it on, read this file and
