@@ -128,3 +128,6 @@ context, or one resumed after compaction. To take it on, read this file and
   only where the plan needs them (envelope, edges, room access).
 - Names builder sessions and tells the director which one takes the next
   phase.
+- Character clothing (2026-10-28): a Sonnet subagent visually judges every
+  NPC or uniform outfit against its intended look (from captures) before it
+  is accepted. Every brief that builds characters repeats this rule.
