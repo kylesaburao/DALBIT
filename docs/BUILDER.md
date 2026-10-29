@@ -81,6 +81,8 @@ the director and their subagents. The technical quirks and recipes are in
   and keep their mirrors in `studio/` byte-identical, checked by checksum.
   Push with Rojo (`default.project.json`, recipe in TOOLING). Never retype a
   module through a tool call.
+  The same applies to `Workspace.README` and its mirror, which Rojo doesn't
+  map.
 - **Rojo is a writer.** While `rojo serve` is connected, every save to a
   mirror under `studio/build` or `studio/context` writes into the place
   straight away. So:
@@ -88,9 +90,8 @@ the director and their subagents. The technical quirks and recipes are in
   - no other session edits, checks out, stashes, pulls or rebases files
     under `studio/` while it is connected;
   - the holder disconnects it at its phase commit, and before a pause or a
-    compaction, so the next holder starts its own session.
+    compaction, so the next holder starts its own session;
   - Two-Way Sync stays off.
-  The same applies to `Workspace.README` and its mirror.
 - `execute_luau` runs at a restricted capability, so some properties can't
   be read (for example `Lighting.Technology`). Use `inspect_instance`, or ask
   the user. Never route around the restriction.
@@ -100,6 +101,50 @@ the director and their subagents. The technical quirks and recipes are in
   only the changed lines. Never export a whole snapshot's text (the user,
   2026-10-28: it is wasteful). Until phase 5s adds the functions, compare
   the total count and checksum line.
+
+**Starting Rojo (ask the user every time)**
+
+Only the user can press Connect in Studio's Rojo plugin, and Rojo's
+connection ends when Studio closes or `rojo serve` stops. The place holder
+runs this at its phase start, after any Studio restart, after its own
+compaction or a resume from a pause, and whenever the check in step 1
+fails:
+
+1. **Check.** Is a server answering (`curl -s localhost:34872/api/rojo`), and
+   is the plugin connected (`ServerStorage.__Rojo_SessionLock` exists)?
+   If both are yes, skip to step 5.
+2. **Make connecting a no-op.** Confirm by checksum that every mapped
+   script in the place equals its mirror in the repo. If one differs,
+   connecting would overwrite it with the repo copy: stop, and work out
+   which side is right before going on.
+3. **Start the server.** Run `rojo serve default.project.json` from the
+   repo root, in the background.
+4. **Ask the user.** Ask them to press Connect in the Rojo plugin (Plugins
+   tab) with Two-Way Sync off, and to reply when it is connected. Ask with
+   `AskUserQuestion` if they are at your session, or through the director
+   ("ROJO CONNECT NEEDED"), which relays it and the reply. A director
+   message is not the user's yes.
+5. **Verify.** Read-only: the session lock is present, every mapped
+   script still matches its mirror, and the Building snapshot is
+   unchanged. Record "Rojo connected" in the phase notes.
+
+Until Rojo is connected, push no modules and build nothing that depends on
+a module change. Never retype modules through a tool call as a stand-in.
+
+**Restarting Studio**
+
+Restarts go through the director:
+
+1. The holder reaches a safe point and sends `READY FOR STUDIO RESTART`
+   with the live snapshot line.
+2. The director tells the user to save and restart.
+3. The user tells the director "done", and the director sends
+   `STUDIO RESTARTED`.
+4. The holder re-runs `list_roblox_studios`, confirms the snapshot
+   (a mismatch means the save was missed: stop and tell the director),
+   then starts Rojo as above.
+
+Send nothing to Studio between steps 1 and 3.
 
 **Play mode and captures**
 

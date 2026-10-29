@@ -157,6 +157,10 @@ lives only in one session's context.
   precondition expects, corrections since the brief was written, and that
   director messages relay answers and findings, not the user's approval of
   place changes.
+- The place holder starts Rojo at its phase start, and the user has to
+  press Connect (BUILDER.md, "Starting Rojo"). When a builder sends
+  `ROJO CONNECT NEEDED`, or a Studio restart is due, ask the user right away
+  and relay the reply. These block the builder's module pushes.
 - Later scope changes (new user answers, corrections) go into the brief file
   first, as a numbered item that quotes the user and marks against-rec
   choices. Then a short message tells the builder which item to re-read.
