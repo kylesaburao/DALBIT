@@ -98,3 +98,7 @@ connection ends when Studio closes or `rojo serve` stops.
   [merge-and-record.md](merge-and-record.md).
 - **`require` caches modules for the whole Edit session**: after a sync,
   require a fresh clone ([build.md](build.md)).
+
+## The test places' project files
+
+Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`. Rojo serve does not reload a changed project file: a branch that adds or moves a mapping (a new script file) needs the director to restart that port, and the user then reconnects the place. Tell the director whenever your change adds a mapping, before you rely on it. The same holds for DALBIT on 34872 when such a change merges to main.
