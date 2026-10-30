@@ -1,9 +1,9 @@
--- Offline test of the lift HUD's layout and arrow (the pure module studio/lifts/LiftGui.luau), on Kit's own values
+-- Offline test of the lift HUD's layout and arrow (the pure module studio/lifts/client/LiftGui.luau), on Kit's own values
 -- (Kit.Lifts.Hud and Kit.Display), against the px Kit.Lifts.Hud's comments state. Plan.luau and Kit.luau are passed
 -- in as source text and loaded in a shim environment (as architecture_test.luau's). Run from the repo root:
 --     luau studio/lifts/tests/hud.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local LiftGui = require("../LiftGui")
+local LiftGui = require("../client/LiftGui")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")

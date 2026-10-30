@@ -114,8 +114,8 @@ test, the user's uploads and the Play tuning. Every place change still needs the
 | anim | `studio/anim/` (generator, pose data, `out/*.rbxmx`) | 13 KeyframeSequence files, upload steps |
 | looks | `studio/club/ClubLooks.luau` | the 13 looks, describe + restPose |
 | crowd | `studio/club/ClubLife.server.luau` | NPC spawn, dance/sit cycle, Hina, the client-value publisher |
-| shake | `studio/club/ClubShake.client.luau`, the ClubRig signal edit | camera shake, Hina's drop hands-up |
-| hud | `studio/club/DanceHud.client.luau` | dance button, picker, slider, shake toggle |
+| shake | `studio/club/client/ClubShake.client.luau`, the ClubRig signal edit | camera shake, Hina's drop hands-up |
+| hud | `studio/club/client/DanceHud.client.luau` | dance button, picker, slider, shake toggle |
 
 Each stream returns its `Kit.ClubLife` entries (names, values, reasons) as a block in its report;
 the integrator alone edits `Kit.luau`, `default.project.json`, the README and the docs.

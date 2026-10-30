@@ -4,7 +4,7 @@
 -- the chat or a TextBox took is ignored, sprint doesn't start (or ends) while seated, and the release restores the
 -- base only if WalkSpeed is still the value sprint set, so a lift, seat or cutscene that set its own keeps it. Bound
 -- again on each spawn; its connections last one character. NPCs are untouched: only the LocalPlayer's character.
--- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of studio/player/Sprint.client.luau in
+-- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of studio/player/client/Sprint.client.luau in
 -- the project folder.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
