@@ -1,6 +1,6 @@
 # Phase dashboard: update recipe
 
-The dashboard is https://claude.ai/artifact/2rmbGusEwmse7bp4o3wsis ("Dalbit
+The dashboard is https://claude.ai/artifact/6bVrYoKWYz5KAkD19gppX6 ("Dalbit
 build board"), a Dashboard artifact. Its page (`index.html`) reads three
 attached JSON files: `phases.json`, `budget.json` and `questions.json`.
 A Sonnet subagent runs this recipe with the changed rows the director gives

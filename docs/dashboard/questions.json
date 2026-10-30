@@ -1,4 +1,5 @@
 [
-{"id":"q1","topic":"Published-client frame check","owner":"You","detail":"Run the F9 MicroProfiler in a published client: 187 shadowed lights now (5c1 final)."},
-{"id":"q3","topic":"Old-history backup branch","owner":"You","detail":"backup-before-email-rewrite is local only and still holds the old email; delete when ready."}
+{"id":"q1","topic":"Published-client frame check","owner":"You","detail":"Run the F9 MicroProfiler in a published client: 187 shadowed lights, plus the club beat analysis (AudioAnalyzer spectrum) on every client since 6e."},
+{"id":"q3","topic":"Old-history backup branch","owner":"You","detail":"backup-before-email-rewrite is local only and still holds the old email; delete when ready."},
+{"id":"q4","topic":"ECLIPSE dancers' push","owner":"You","detail":"Judge in Play how far a player pushes a dancer (Kit.ClubLife.NpcHeft 3); lower it for more push, raise it for less."}
 ]
