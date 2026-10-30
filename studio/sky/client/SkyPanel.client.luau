@@ -1,5 +1,5 @@
 -- The staff's sky panel (phase 5d; docs/detail-notes/5d/time-of-day.md sections 7 and 9): a disc that opens a
--- panel of chips cueing the sky and the rain, shown only while the local player's SkyStaff attribute
+-- panel of chips cueing the sky and the rain, shown only while the local player's staff attribute
 -- (Kit.Atmosphere.Staff.attribute) is true, which ServerScriptService.DalbitSky.Sky sets for the place's owner and the
 -- members of the staff community. Nothing is built for anyone else. The server checks every request again; this
 -- panel only asks.
@@ -27,8 +27,8 @@
 -- column's width (rows are horizontal lists, which never wrap). The list stands as tall as its content, at most the
 -- Panel's MaxHeight of the screen and never past the screen's top or bottom ScreenMargin clear of them, and scrolls
 -- beyond that.
--- Placement: the dance disc's spot one ButtonSize + ButtonGap higher (right edge, clear of the thumbstick and the
--- jump button), so it sits directly above the dance disc in ECLIPSE and alone above the screen's middle elsewhere;
+-- Placement: on the right edge (clear of the thumbstick and the jump button), at its place in Kit.Display.EdgeButtons
+-- (Staff) in ButtonSize + ButtonGap steps above the dance disc's spot, so the edge's discs stack in one column;
 -- its panel opens to its left, centred on it, as the dance panel does on the dance disc. It shows everywhere.
 -- The GUI is built in code (ResetOnSpawn false). Mirror of studio/sky/client/SkyPanel.client.luau in the project folder;
 -- Rojo maps it to ReplicatedStorage.DalbitSky.SkyPanel (a Script, RunContext Client).
@@ -38,8 +38,12 @@ local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
-local STAFF = "SkyStaff" -- Kit.Atmosphere.Staff.attribute
-local REMOTE = "Request" -- Kit.Atmosphere.Staff.remote
+local sync = ReplicatedStorage:WaitForChild("SkySync")
+local panelCfg = sync:WaitForChild("Panel")
+local function cfg(name: string): any
+	return panelCfg:GetAttribute(name)
+end
+local STAFF: string = cfg("StaffAttribute") -- Kit.Atmosphere.Staff.attribute
 
 -- nothing until this player is staff
 while player:GetAttribute(STAFF) ~= true do
@@ -47,12 +51,7 @@ while player:GetAttribute(STAFF) ~= true do
 end
 
 local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
-local sync = ReplicatedStorage:WaitForChild("SkySync")
-local panelCfg = sync:WaitForChild("Panel")
-local remote = sync:WaitForChild(REMOTE)
-local function cfg(name: string): any
-	return panelCfg:GetAttribute(name)
-end
+local remote = sync:WaitForChild(cfg("Remote"))
 local function kit(name: string): any
 	return look:GetAttribute(name)
 end
@@ -78,7 +77,10 @@ local labelText: number, labelH: number = cfg("LabelTextSize"), cfg("LabelHeight
 local fade = TweenInfo.new(cfg("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local FONT = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- every word: the label font
 local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills
-local lift = buttonSize + buttonGap -- the disc's height above the dance disc's spot
+-- the disc's height above the dance disc's spot: its place in Kit.Display.EdgeButtons among the discs this player
+-- has, in ButtonSize + ButtonGap steps (it is the staff disc, and this panel runs only for staff, so every disc before
+-- it in the list is this player's too)
+local lift = (table.find(string.split(kit("EdgeButtons"), ","), "Staff") :: number) * (buttonSize + buttonGap)
 
 local function tracked(text: string): string
 	return table.concat(string.split(string.upper(text), ""), cfg("Tracking"))

@@ -5156,6 +5156,9 @@ do
 	Kit.Atmosphere.Panel.Teleports = table.concat(keys, ",")
 	Kit.Atmosphere.Panel.TeleportLabels = table.concat(labels, ",")
 end
+-- the staff signal and the request remote, for the panel's client (Kit.Atmosphere.Staff)
+Kit.Atmosphere.Panel.StaffAttribute = Kit.Atmosphere.Staff.attribute
+Kit.Atmosphere.Panel.Remote = Kit.Atmosphere.Staff.remote
 -- the cab's ceiling light, on its Glow diffuser: Brightness 1.5, so the cab reads as a lit box against the dim lift
 -- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (DOOR_H + CarHead), puts the cab floor well
 -- inside the light's falloff; shadows on (Kit.light's default). Its colour is the displays' cool white
