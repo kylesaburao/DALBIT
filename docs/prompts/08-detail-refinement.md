@@ -111,6 +111,15 @@ docs/HANDOFF.md; docs/ROADMAP.md; the place README in full; docs/DECISIONS.md (F
    - **Medium haze, local to ECLIPSE.** Enough that the sources bloom and the beams read, while the far side of the room stays visible. Built inside the club only (the Lighting service and its Atmosphere stay frozen). It stays clear of the bar and the doors enough to keep them readable.
    - **Fixed white.** The halo, the corona and the table lights stay white: a constant moon over a changing coloured room.
    - Before building: send the director the method (how the wash, the haze volume and the visible beams are made in Roblox, with light counts, shadow settings and parts), the violet and blue values (new colours are a palette change: propose them for the user's yes), and a Play capture pair of one wash state and one burst. The director asks the user. Fold it into the same sibling rebuild as items 14 and 15 if it's ready in time; otherwise build it after them, before the zone captures.
+18. The 5c2 layout of HWA lower and UMBRA (the user, 2026-10-29; b1's proposals on branch `5c2-layout` 24387a0, crops in docs/detail-notes/5c2-layout/; checks re-run by the director's subagent: columns 1728/0, drink rings 244/0, walkability main 102/102 and lower 152/152, SVG identical). 5c2:
+   1. The communal grill counter: stools 4 apart, the counter extended east to x 128, 42 seats (rec). ECLIPSE's flush door is unchanged.
+   2. The bar lounge: 7 slightly compact groups, 28 seats, with the full reading nook by the UMBRA door (rec).
+   3. North private room 4: a second 4-top east of B3 with its own screen gap, 8 seats (rec).
+   4. The four west private rooms: two 4-tops each, turned along the room, 32 seats (rec).
+   5. Walkways: **point targets only** (against the rec of a keep-clear check per walkway). No keep-clear checks are added; the lane checks (walk-under 12, stair walkway 12, staff route 6) report as now.
+   6. The open floor: add the two 4-seat grill tables with hoods on rods, at (102, 26) and (137, 150), 8 seats (rec).
+   7. UMBRA's sofa cluster: fix the overlap, with the armchairs at the sofa's ends, 0.10 clear, seats unchanged (rec).
+   HWA lower goes from 84 to 130 seats. The hidden HWA downlights (item 5) follow this layout.
 - Not in scope: Lighting service values, sound, the context, gameplay, Kit.Palette or Kit.Finish changes without the user's yes (ask through me), anti-climb measures (keep it fun: README §17 item 6).
 
 ## 3. Values and code rules (binding)
