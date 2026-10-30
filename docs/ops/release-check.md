@@ -19,7 +19,8 @@ steps and its lean Play run are in b1's `docs/detail-notes/5o/place-runbook.md` 
 4. Read and record: `workspace.StreamingEnabled` (true), `workspace.FallenPartsDestroyHeight` (equal to
    `require(game.ServerStorage.DalbitContext.ContextPlan).FALL_Z`), and, each in a `pcall`,
    `game.SoundService.DefaultListenerLocation` (Character), `game.SoundService.AcousticSimulationEnabled` (true),
-   `game.TextChatService.ChatVersion` (TextChatService: the `/sky` commands need it). What `execute_luau` can't read,
+   `game.TextChatService.ChatVersion` (TextChatService: the `/sky` commands need it),
+   `game.StarterPlayer.EnableMouseLockOption` (false: Shift is Sprint's). What `execute_luau` can't read,
    try with `inspect_instance`, else list it for the user (section 4).
 5. **The scripts and leftovers.** `ServerScriptService` holds `DalbitClub`, `DalbitLifts`, `DalbitNpcs`, `DalbitPlayer`,
    `DalbitSky`, `DalbitSound` and `DalbitStreets`; `ReplicatedStorage` holds `DalbitClub`, `DalbitLifts`, `DalbitNpcs`,
@@ -298,6 +299,7 @@ The place is already live (6e), so this is an update: Publish overwrites it.
    | Workspace.StreamOutBehavior, StreamingIntegrityMode | defaults | already set |
    | SoundService.DefaultListenerLocation | Character | already set (5d) |
    | SoundService.AcousticSimulationEnabled | true | already set (5d) |
+   | StarterPlayer.EnableMouseLockOption | false (Shift sprints; no Shift Lock) | already set (the user's choice) |
    | Lighting | the frozen golden hour | unchanged; the sky's day runs on the clients |
    | Game Settings > Avatar | R15 | unchanged; confirm |
    | Ownership | the DALBIT group (the 6e and 6a animations are group-owned) | confirm |
