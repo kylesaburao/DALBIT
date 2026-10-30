@@ -245,6 +245,45 @@ test("stops: every step along the leg past s, then its end", function()
 	eq(#StreetRoute.stops(leg, 95, 40), 1, "near the end: just the end")
 end)
 
+test("kept: a piece's value found on its first call and kept, per route, leg and piece, nil included", function()
+	local pieces, calls = {}, 0
+	local function find()
+		calls += 1
+		return "path " .. calls
+	end
+	local w = { route = 2, leg = 3, s = 0 }
+	eq(StreetRoute.kept(pieces, w, 1, find), "path 1", "first call")
+	eq(StreetRoute.kept(pieces, w, 1, find), "path 1", "second call")
+	eq(calls, 1, "finds after a miss and a hit")
+	eq(StreetRoute.kept(pieces, w, 2, find), "path 2", "the next piece")
+	eq(StreetRoute.kept(pieces, { route = 2, leg = 4, s = 0 }, 1, find), "path 3", "the next leg")
+	eq(StreetRoute.kept(pieces, { route = 3, leg = 3, s = 0 }, 1, find), "path 4", "another route")
+	eq(calls, 4, "finds for four pieces")
+	local none = 0
+	local function nothing()
+		none += 1
+		return nil
+	end
+	eq(StreetRoute.kept(pieces, w, 5, nothing), nil, "no path")
+	eq(StreetRoute.kept(pieces, w, 5, nothing), nil, "no path, kept")
+	eq(none, 1, "finds for a piece with none")
+end)
+
+test("forget: a forgotten piece is found again; the others stay kept", function()
+	local pieces, calls = {}, 0
+	local function find()
+		calls += 1
+		return "path " .. calls
+	end
+	local w = { route = 1, leg = 1, s = 0 }
+	StreetRoute.kept(pieces, w, 1, find)
+	StreetRoute.kept(pieces, w, 2, find)
+	StreetRoute.forget(pieces, w, 1)
+	eq(StreetRoute.kept(pieces, w, 1, find), "path 3", "found again")
+	eq(StreetRoute.kept(pieces, w, 2, find), "path 2", "still kept")
+	eq(calls, 3, "finds")
+end)
+
 -- ---------------------------------------------------------------- StreetStream
 test("want: a body within inRadius, kept to outRadius, none beyond", function()
 	local walkers = { { 0, 0, 0 }, { 150, 0, 0 }, { 250, 0, 0 }, { 0, 1000, 0 } }
