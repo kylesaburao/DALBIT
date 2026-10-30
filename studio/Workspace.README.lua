@@ -1580,6 +1580,7 @@ like ECLIPSE LIFE's, not building geometry.
         Service), visits, walla and doors; HouseRules holds its pure
         rules. HouseLooks (ModuleScript): the customers' pool and the
         staff's uniforms, NpcLooks' shape; a missing look is built plain.
+        SeatPrompts (Script, phase 5q): sit on any seat (below).
   ServerScriptService.DalbitLifts  Lifts (ModuleScript): the lifts' one
         contract (arrive and depart, their tickets; floors "151" main,
         "150" lower, "G" the street). The parties ride the real cars
@@ -1610,6 +1611,20 @@ like ECLIPSE LIFE's, not building geometry.
   Values   Kit.Npc (every tunable, the roster, the 11 animation ids) and
         Kit.Lifts (the floors, slide time, open hold, spots); posts and
         lift doors from Plan.
+  Sit on any seat (phase 5q)   SeatPrompts puts a "Sit" ProximityPrompt
+        (SitPrompt, the default look, a press) in every Seat of the
+        Building, the ground district and the Sky Garden (Kit.Seats.Roots;
+        650, 78 and 16 seats by the last counts), at runtime only, so the
+        snapshots are unchanged. A prompt shows only while its seat is free:
+        no Occupant, not Disabled, not reserved in Claims (an NPC party's
+        table, a dancer's seat). A press is checked again on the server
+        (free, within Distance + Reach) and sits the player there; a
+        player already seated moves. A booth seat closed by the glass is
+        sat at its bench's open end and slid along with the NPCs'
+        NpcWalk.slide when the way is clear, else sat directly. The player
+        is then a seated player for Life (visits, evictions) like any
+        other. New Buildings and swapped roots get prompts within a Tick;
+        the script's Seats attribute counts them. Values in Kit.Seats.
 
 
 15. UI AND BRAND
