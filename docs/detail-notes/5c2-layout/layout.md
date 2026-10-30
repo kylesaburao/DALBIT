@@ -226,3 +226,92 @@ HwaWalkDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness 
 - If the F9 check finds that heavy, set `HwaDown`'s shadows off: the walkway class already has none.
 
 **To confirm.** The 7 communal lights sit over the counter's centreline, so over the trench. F19's "nothing overhead" ruled out a hood or canopy; a light recessed into the ceiling is not a fixture there. If that reading is wrong, the row moves over the two stool lines: 14 lights, at the same pitch.
+
+## Extras (furniture-design.md §3.6, §3.7 sideboards, §4, §7)
+
+The extras are placed in `plans/render_plan.py`. Each floor-standing piece is registered with `reg`. Each display piece, shelf run and sideboard, and every new UMBRA piece, has an approach target. `export_luau.py` was not run. The sheet is re-rendered.
+
+**Checks for the committed set (worktree)** (`checks-extras.txt`):
+
+| | Before (5c2-layout e879daa) | With the extras |
+|---|---|---|
+| Column clearance | 1728 pairs, 0 below 6 | 2070 pairs, 0 below 6 (tightest 6.0: the nook screen ↔ B1, with the four 6.0 pairs from before) |
+| Drink rings | 244 pairs, 0 below 6 | 320 pairs, 0 below 6 |
+| UMBRA spine (new) | 13.55 (wall ↔ cluster 5) | 12.05 (library ↔ cluster 5) |
+| Walkability, main | 102 targets, 0 unreachable | 102, 0 |
+| Walkability, lower | 152 targets, 0 unreachable | 172, 0 |
+
+The lower floor has 20 new targets: 3 cases, 3 shelf runs, 8 sideboards, the library, the fireplace, the humidor, the piano bench (width 3), the gramophone (width 3), and the speak door's UMBRA side.
+
+**Two checks were added, because the old checks didn't cover these:**
+- `umbra_spine_report()` prints the least clear width along UMBRA's spine. It measures from the west wall, or the pieces against it, to the nearest piece east of them. It runs from the parked bar-lounge leaf (y 39) to a door's width short of the partition (y 74). A target can't do this job: the flood fill at width 12 can't pass a 6-wide bookcase door. A test with `UMBRA_LIBRARY_D` 2.0 prints `LOW 11.55`.
+- "UMBRA hidden door (speak door, inside)" is a width-6 target, an aisle in from the partition. Only the ECLIPSE side of that door had a target.
+
+Neither check covers the swing sweeps. Each is a 6-radius half-disc from its hinge: the bar-lounge door's at (146, 33), the speak door's at (156, 80). No new footprint enters either. Both arcs are drawn in the crops.
+
+### HWA lower: what was placed (b1's call)
+
+| Constant | Where (x0, y0, x1, y1) | Binding clearance |
+|---|---|---|
+| `AGING_CABINET` (3 deep, 8 long) | 5–13, 104–107: west room 2's north wall, in the corner of the A2 pocket | 6.8 to A2; its target is reached through the 8 between the room wall and A2 |
+| `SOJU_FRIDGE` (2 × 6) | 5–11, 134–136: facing it on west room 3's south wall | 8.6 to A2 |
+| `KIMCHI_FRIDGE` (2 × 4) | 42–44, 118–122: the core's west face on A2's line, across the staff lane from the pocket's opening | 14.0 to A2's face. The staff lane stays 8 where it runs between walls |
+| `HWA_SCREENS` | two wings in line with the west room fronts (35.2–36, 104–112 and 128–136), so the pocket's opening frames A2; one west of the reading nook (133.2–134, 5–15.2); one in the 4.0 gap between the glass bar and open table 1's unseated end (95.6–96.4, 20.7–31.3) | the nook screen: 6.0 to B1, and a 6.0 aisle to the armchairs; it stops at the north armchair's centre to keep B1's 6 |
+| `HWA_PLANTERS` (2 square) | two at the light shaft's base under the landing (62–64 and 72–74, y 62–64); the A1 pocket's two south corners; the nook screen's foot | 10 left under the landing (y 52–62); the walk-under lane stays 12 |
+| `HWA_SHELVES` (1.5 deep) | the south wall from the glass bar to B1's west face (94–112, under the cove); in the A1 pocket, west room 1's south wall (5–36) and the west wall north of A1 (y 28–38.5) | 14.2 to open table 1's south seats; 7.7 to B1 and to A1; the 6.0 aisle into the A1 pocket is kept |
+| `ROOM_SIDEBOARDS` (2 × 6) | 8: north rooms on the back wall behind the screen door's table (x 36, 58, 80, 99 to +6, y 233–235); west rooms on the back wall between the two tables (x 5–7) | 4.7 to the seat targets (layout above) |
+| `BYEONGPUNG` (1 deep, 8 long) | 8: behind every west-room table (x 5–6), `HWA_PIECE_GAP` 1 from each sideboard | 5.7 to the seat targets. They fit behind all 8 tables, so there are 8, not the design's 4 |
+| `HWA_INLAY` (8 square) | 78–86, 96–104 at the stair foot | flush in the floor, so walkable |
+| `HWA_DUCT`, `HWA_LOUVRES` | the duct over the trench, as long and wide as it (46–126, 183–185); 6 louvre panels, each 6 long, midway between the trench downlights | overhead, not registered |
+
+**Not a user question, but b1 must decide:** 7 of the `HWA_DOWN_SEATING` downlights sit on the trench centreline (b3c502a, confirmed by the director). The duct runs over that same line. The plan has the downlights in the duct's underside, between the louvre panels. The alternative is the 14-light row over the stool lines from the downlights section above. E7's louvres are in the duct (Q10's rec).
+
+Crops: `x0-hwa-lower-extras.png` (the whole floor), `x1-hwa-west-pockets.png`, `x2-hwa-south-east.png`, `x4-hwa-stair-foot.png`.
+
+### UMBRA: the measured room
+
+The design's premise (§10 Q2) was that a library on the west wall would narrow the spine to about 10.8. That premise is wrong. North of the parked leaf, the only seating near the wall is cluster 5, whose box starts at x 159.55: 13.55 from the wall face (146). A wall piece up to 1.55 deep keeps the spine at 12. North of cluster 5 (y > 51), the floor is about 24 wide to the bar stools. The other wall faces are short:
+- the foyer south of the bar-lounge door: x 146–152 between the wall and booth 1, y 12.2–27;
+- the partition between the parked speak leaf and the back-bar: x 162–168, 6 long;
+- the partition between the back-bar and the north banquette: x 208–211, 3 long.
+
+The east and south sides are glass.
+
+The committed set costs no seats: the library (with its fireplace) on the west wall, the humidor on the partition, the piano in the foyer.
+
+**UMBRA seats:** 72 before (29 in clusters, 18 at the banquettes, 18 in the booths, 7 stools; DECISIONS U17).
+
+| Option | UMBRA seats | Checks (columns; rings; spine; lower walk) | Crop |
+|---|---|---|---|
+| **Q1a. Piano in the foyer** inside the bar-lounge door: case 146.75–151.25 × 12.2–17.7, its tail at the south-west tree, keyboard north, bench and lamp at the keyboard, on a rug (rec) | **72** | 2070/0; 320/0; 12.05; 172/0 | `u1a-piano-foyer-72-seats.png` |
+| Q1b. Piano in place of cluster 4 (the north-south two-top at x 201): case 199.75–204.25 × 22.5–28 | 70 (−2) | 2043/0; 314/0; 12.05; 170/0 | `u1b-piano-cluster4-70-seats.png` |
+| **Q2a. Library on the west wall** from the parked leaf to the partition (y 39–80), 1.5 deep with the rolling ladder parked flat (rec) | **72** | as Q1a | `u2a-library-west-wall-72-seats.png` |
+| Q2b. Library on both sides of the door: adds the foyer run (y 12.2–27), so the piano moves to cluster 4 | 70 (−2) | 2052/0; 316/0; 12.05; 171/0 | `u2b-library-both-sides-70-seats.png` |
+| **Q3a. Fireplace set into the library** at the run's middle (y 56.5–62.5) with a 1.5 raised hearth; humidor on the partition (162–168, 2 deep) (rec) | **72** | as Q1a | `u3a-fireplace-in-library-humidor-partition.png` |
+| Q3b. Fireplace on the partition (162–168, 3 deep with its hearth); the humidor as a glass bay in the library's middle | 72 | 2070/0; 320/0; 12.05; 172/0 | `u3b-fireplace-partition-humidor-in-library.png` |
+
+Measured, with magenta lines in the crops:
+- **Q1a:** the bench is 7.3 from the door's jamb, outside its swing. The foyer is 7.2 from the rug to cluster 1. The case is 0.75 from booth 1's arm. Booth 1's and the door's targets are still reached.
+- **Q1b:** 3.8 to cluster 3 (UMBRA_AISLE 3), 7.8 from the bench to cluster 7, 6.4 to cluster 8, 8.0 to C1, 3.5 to booth 3.
+- **Q2b:** the foyer slot left between the south run and booth 1 is 4.5; the south run's target is north of the booth.
+- **Q3a:** the hearth is 21.0 from the bar stools. The humidor is 11 from the bar's line, outside the speak door's swing (whose sweep ends at x 162). The staff aisle's way in at x 162–170 is unchanged.
+- **Q3b:** the hearth is 10.0 from the bar's line.
+
+**Small pieces (b1's call, no question):**
+- `UMBRA_GRAMOPHONE` (2 square) stands north of the south-east tree on the east glass, at 235–237, 12.2–14.2: ≥ 8 to C1, its target at width 3.
+- `UMBRA_CARD_TABLE` = cluster 1's centre (164.5, 28.5): the square card table on the round table's footprint, drawn over it, with its 4 seats kept.
+- `UMBRA_FANS`: the 4 whole coffer bays farthest from any chandelier, among those with no chandelier that clear every column (`umbra_fans()`): (188, 37), (188, 49), (200, 25), (212, 49). The bay at 206–218 × 19–31 is excluded by C1.
+- `UMBRA_ART`: wall lines for the salon hang: the west wall over the piano, the partition west of the speak door, over the back-bar's two ends, and over the north banquette. The design's "west wall above the spine" is now the library.
+- `UMBRA_COFFER_FIELD`: the coffers' seating field, factored out of `umbra_coffers()` so the fans share it. `UMBRA_COFFERS` is unchanged, and so is every existing constant (compared value by value against HEAD).
+
+Overview crop: `x3-umbra-recommended.png`.
+
+**To reproduce an option**, edit a copy of `render_plan.py`. The scratch script that did this printed `checks-extras-options.txt`.
+- **Q1b:** delete the line `(201.0, 28.5, FACE_W, club_seats(2)),` from `UMBRA_CLUSTERS`, and set `UMBRA_PIANO = (202.0, 25.25, FACE_N)`.
+- **Q2b:** Q1b, plus a second run in `lower_plan` after `reg("lower", "UMBRA library", *lb)`:
+  - `ls = (lb[0], UMBRA_PLANTS[0][1] + UMBRA_POT / 2, lb[2], UMBRA_DOOR[0])`, drawn and registered as "UMBRA library (south run)";
+  - its target is `front_point((ls[0], UMBRA_BOOTH_Y + BOOTH, ls[2], ls[3]), "E")`.
+- **Q3b:**
+  - `UMBRA_FIREPLACE = (SPEAK_DOOR_LEAF[2], PARTITION_Y - UMBRA_LIBRARY_D - UMBRA_HEARTH_D, UMBRA_BACK[0], PARTITION_Y)`;
+  - `UMBRA_HUMIDOR` = the library run's middle `UMBRA_FIREPLACE_W`, `UMBRA_LIBRARY_D` deep (defined after `UMBRA_FIREPLACE_W`);
+  - the drawing picks each piece's face from where it stands.
