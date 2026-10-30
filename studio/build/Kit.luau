@@ -2221,8 +2221,11 @@ function Joint.audit(records, opts)
 					return
 				end
 				report("end", M, N, E, math.max(gap, 0), plane, height)
-			elseif halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane > tol
+			elseif gap + 2 * halfAlong(N.rec, u) + 2 * M.hl > tol
+				and halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane > tol
 				and halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height > tol then
+				-- N runs back over M (one lying past M's other end meets that end instead: a member shorter
+				-- than JOINT_REACH has its neighbours beyond both ends in reach)
 				report("lap", M, N, E, -gap, plane, height)
 			end
 			return
@@ -2232,6 +2235,11 @@ function Joint.audit(records, opts)
 		local B, Dm, En = vdot(a, b), vdot(a, w0), vdot(b, w0)
 		local den = 1 - B * B
 		local t, r = (B * En - Dm) / den, (En - B * Dm) / den
+		if s * t <= 0 then
+			-- the crossing is nearer M's other end, which makes this joint (a member shorter than
+			-- JOINT_REACH has both ends in reach of it)
+			return
+		end
 		local PM, PN = vadd(M.rec.pos, vmul(a, t)), vadd(N.rec.pos, vmul(b, r))
 		local P = vmul(vadd(PM, PN), 1 / 2)
 		local dM = M.hl - s * t -- how far M's end runs past P

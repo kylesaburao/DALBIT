@@ -420,6 +420,14 @@ do
 	local l5 = records(through, "Glass", "Through")
 	records(moved(branch, 1, { 0, 0.2, 0 }), "Glass", "Branch", l5)
 	flagged(audit(l5), "T, the branch 0.2 short", "gap", 0.2)
+	-- a member shorter than JOINT_REACH (a 1-stud bay of ECLIPSE's glass lines): the neighbours past its
+	-- far end are in reach too, and its far end makes no joint with the corner at its near end
+	local line = { across = D.CLUB_LINE, z0 = 0, z1 = D.CLUB_LINE }
+	local shortL = J.plan({ { 0, 0 }, { 1, 0 }, { 1, 8 } }, line)
+	local nextRun = J.plan({ { 1, 0 }, { 7, 0 } }, line, { start = { abut = D.CLUB_LINE, across = Y } })
+	local l7 = records(shortL, "Neon", "Short")
+	records(nextRun, "Neon", "Next", l7)
+	clean(audit(l7), "a member shorter than JOINT_REACH, then an L and an end-to-end run", "end", 1)
 	-- a different family (another finish) is not paired
 	local l6 = records(moved(L, 2, { 0, fault, 0 }))
 	l6[2].key = "Metal"
