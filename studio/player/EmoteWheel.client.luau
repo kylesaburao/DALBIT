@@ -174,11 +174,18 @@ for i = 1, cfg("MaxSlices") do
 end
 
 -- the hub: the group's names over its place in the order
-local HUB_TOP = 0.08
-local hub = chip("TextButton", look("Button"), look("ButtonTransparency"), HUB_TOP)
+local hubTop = cfg("HubTop")
+local hub = chip("TextButton", look("Button"), look("ButtonTransparency"), hubTop)
 hub.disc.Name = "Hub"
 hub.disc.ZIndex = 3
-local hubPage = text(hub.disc, DOT_FONT, HUB_TOP + cfg("LabelKoShare") + cfg("LabelEnShare") + 0.02, 0.12, LABEL_PAD * 2, 1 - 4 * LABEL_PAD)
+local hubPage = text(
+	hub.disc,
+	DOT_FONT,
+	hubTop + cfg("LabelKoShare") + cfg("LabelEnShare") + cfg("HubPageGap"),
+	cfg("HubPageShare"),
+	cfg("HubPagePad"),
+	1 - 2 * cfg("HubPagePad")
+)
 place(hub, cfg("HubShare"), 0, 0, 0)
 lit(hub, false)
 

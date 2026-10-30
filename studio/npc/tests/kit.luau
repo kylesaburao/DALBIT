@@ -487,6 +487,7 @@ test("the wheel's ring holds its chips: hub, ring and chip shares fit the disc, 
 	local chord = 2 * E.RingShare * math.sin(math.pi / E.MaxSlices)
 	truthy(E.ChipShare < chord, string.format("ChipShare %s >= the chord %s at MaxSlices", tostring(E.ChipShare), tostring(chord)))
 	truthy(E.LabelKoShare + E.LabelEnShare <= 1, "the label lines overfill a chip")
+	truthy(E.HubTop + E.LabelKoShare + E.LabelEnShare + E.HubPageGap + E.HubPageShare <= 1, "the hub's lines overfill it")
 end)
 
 test("the emote wheel's stop states and priority are real names, and its button shares the dance disc's spacing", function()
