@@ -164,8 +164,8 @@ Lift lobby        Brass architraves round the lift doors (the call panels and
                   warm spots, shadowed, from hidden carriers on the
                   ceiling: one on each lift door and the floor in front of
                   it, one on the floor number, one on the vase and one on
-                  each planter. The exit sign and the call buttons glow on
-                  their own (Neon).
+                  each planter. The exit sign glows on its own (Neon), and
+                  LiftBuild's call panels and displays are lit.
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
                   an oatmeal sofa against the core with an armchair at each
                   end of an A7 table on slim legs, on a rug. Over the
