@@ -116,6 +116,10 @@ function Build5o.kitFresh()
 	local live, disk = liveKit(), require(ServerStorage.DalbitBuild:Clone().Kit)
 	local stale = {}
 	local function same(name, a, b)
+		if a == nil then
+			table.insert(stale, name)
+			return
+		end
 		for k in b do
 			if a[k] == nil then
 				table.insert(stale, name .. "." .. tostring(k))
@@ -126,7 +130,7 @@ function Build5o.kitFresh()
 	for _, name in { "Detail", "Light", "Finish", "Palette", "Motion" } do
 		same(name, live[name], disk[name])
 	end
-	same("Lifts.Floors", live.Lifts.Floors, disk.Lifts.Floors)
+	same("Lifts.Floors", live.Lifts and live.Lifts.Floors, disk.Lifts.Floors)
 	return #stale == 0 and "fresh" or "stale (save, close and reopen the place): " .. table.concat(stale, ", ")
 end
 
