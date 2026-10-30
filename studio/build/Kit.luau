@@ -4880,6 +4880,36 @@ Kit.ClubLife.Client.SeekJump = Kit.Sound.Sync.tolerance / 2
 -- cued burst never doubles with a detected one and elsewhere the detector's peaks run
 Kit.ClubLife.Client.CuePeakWindow = Kit.Detail.CLUB_BURST_HOLD + Kit.Detail.CLUB_BURST_COOL
 
+-- The house's venues by floor, the one source of every directory: the lobby signs' lines (Build/Circulation: the
+-- directory plate and the stair plates) and the lift halls' directory boards (LiftBuild, Kit.Lifts.Directory). Floors is
+-- by Kit.Lifts floor key; a floor with no entry has no venue of its own (the street G and the Sky Garden 181 are the
+-- place), so a directory shows that floor's own Korean and English names (Kit.Lifts.Floors). A venue is { ko?, en }:
+-- the Korean name is left out where the venue is named in English only (never a middle dot).
+Kit.Venues = {
+	Title = "달빛 DALBIT",     -- the directories' heading: the house's wordmark
+	Gap = "  ",                -- between venues on one line
+	Floors = {
+		["150"] = { { ko = "화", en = "HWA" }, { en = "ECLIPSE" } },
+		["151"] = { { ko = "화", en = "HWA" } },
+	},
+}
+-- a venue's name: Korean then English, or English alone
+function Kit.Venues.name(v: { ko: string?, en: string }): string
+	return if v.ko then v.ko .. " " .. v.en else v.en
+end
+-- a floor's venues on one line, or nil where the floor has none
+function Kit.Venues.line(key: string): string?
+	local list = Kit.Venues.Floors[key]
+	if not list then
+		return nil
+	end
+	local names = table.create(#list)
+	for _, v in list do
+		table.insert(names, Kit.Venues.name(v))
+	end
+	return table.concat(names, Kit.Venues.Gap)
+end
+
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
 -- started by LiftServer; LiftBuild builds the cars, call panels and landing displays into Workspace.DalbitLifts at
@@ -4991,6 +5021,31 @@ Kit.Lifts = {
 		number = { 0.35, 0.85 }, -- the floor's column
 		name = { 0.05, 0.95 },  -- the names' line
 	},
+	-- the directory boards (LiftBuild: one in every lift hall, on the bank Bank's wall between its door Between and
+	-- the next): the displays' look (a black glass faceplate in a brass bezel, a screen inset in it with a self-lit
+	-- SurfaceGui, Kit.Display's Led and fonts) listing every live floor top to bottom, each a row: its key (the LED
+	-- digit face), its Korean and English names and its venues (Kit.Venues); the hall's own floor lit. The board's
+	-- width is the wall between the two doors less each door's architrave (Detail.LIFT_FRAME_W) and Margin; its
+	-- height is its title and rows, so it is as tall as the floors that are live
+	Directory = {
+		Bank = 1,               -- the bank (an index into Banks) whose wall carries it: the west bank
+		Between = 2,            -- its door (counted from the south) whose wall to the next door the board takes: the
+		                        -- bank's middle and north doors, a wall bare of the call panel and the bench
+		Margin = 0.15,          -- clear of each architrave, along the wall
+		z = 5,                  -- the board's centre above the floor: eye height, as Detail.PLAQUE_Z
+		t = 0.1,                -- the faceplate's glass, proud of the wall
+		inset = 0.1,            -- the screen's edge in from the bezel's, all round
+		title = 0.7,            -- studs: the title's row
+		row = 0.8,              -- studs: a floor's row
+		key = { 0.04, 0.26 },   -- the key's column, shares of the screen's width
+		text = { 0.3, 0.97 },   -- the names' column
+		nameShare = 0.5,        -- the share of a row the floor's name takes over its venues' line (a floor with no
+		                        -- venues has its name alone, centred)
+		Rest = 0.35,            -- transparency over Led of a floor that is not the hall's own: it reads dimmer than the
+		                        -- lit one
+		HereTint = 0.85,        -- transparency of the lit row's backing (Display.RingLit): the hall's own floor
+		HereBar = 0.02,         -- width of the lit bar at the lit row's left edge, a share of the screen's width
+	},
 	ArrowUp = "▲",
 	ArrowDown = "▼",
 	OpenText = "◀|▶",           -- the HUD's door open and door close buttons
@@ -5069,6 +5124,7 @@ do
 	local dp = Kit.Lifts.Display
 	dp.h = Kit.Lifts.CarHead - 2 * dp.gap
 	dp.z0 = Plan.DOOR_H + Kit.Detail.LIFT_FRAME_W + dp.gap -- the landing display's foot over the floor
+	Kit.Lifts.Directory.pps = dp.pps -- the directory's screen resolution, the displays'
 end
 -- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
 -- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)
