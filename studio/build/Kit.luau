@@ -1449,8 +1449,8 @@ Kit.Detail.WINE_BOTTLE_R = 0.18       -- a lying wine bottle's radius; its lengt
 Kit.Detail.WINE_GLOWS = 3             -- the back glow's pieces, each with its CaseGlow light toward the room
 -- the head planters (HALL_PLANTERS): board-formed concrete with a brass line, planting, a small tree and two ferns
 Kit.Detail.HEAD_PLANTER_H = Kit.Detail.CUBE_HIGH -- as the high stepping stones: the last stone grows a tree
-Kit.Detail.HEAD_RIM = 0.25            -- the stone border round the planting on its top
-Kit.Detail.HEAD_GRASS_T = 0.1         -- the low planting's layer on the top
+Kit.Detail.HEAD_RIM = 0.25            -- the rim round the planting, PLANTER_GRASS_DROP over the soil
+Kit.Detail.HEAD_GRASS_T = 0.1         -- the low planting's layer on the soil
 -- the head planters' small trees (Fitout.tree's spec)
 Kit.Detail.HEAD_TREE_H = 7            -- height of the stems over the planting: a small tree, under the rafts' line
 Kit.Detail.HEAD_TREE_TRUNK = 0.3      -- stem section at the base
