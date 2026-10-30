@@ -7,11 +7,17 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 ## The live numbers
 
-- **Building** `Workspace.Dalbit.Building`: 51566 / 5952460, 50,588 parts,
-  396 lights, 5,905 structural, built from main 4a882e9 (5c3 to item 32, 5d with its sound fixes, and 6a)
-  (`studio/snapshots/building.sums`).
-- **Context** `Workspace.DalbitContext`: 8930 / 717132973, 8,930 parts, 8,794
-  of them structural (`studio/snapshots/context.sums`); unchanged by the sky.
+- **Building** `Workspace.Dalbit.Building`: 50,588 parts, 396 lights, 5,881
+  structural (all locked), 0 unanchored, 650 seats, built from main 5820ad6
+  (5c3 to item 32, 5d, 6a and 5o's unlocked lift leaves; `studio/snapshots/building.sums`
+  predates 5o's leaf change).
+- **Context** `Workspace.DalbitContext`: 20,015 parts without the Sky Garden
+  (0 lights, 19,879 structural), 27,088 with it (22,745 structural, all
+  locked; 4,343 not structural, none locked). No `.sums` for the 5o context.
+- **District** `Workspace.DalbitDistrict`: 69,914 parts, 422 lights, 56,859
+  structural (all locked), 13,055 not structural (none locked), 78 seats, 2
+  scripts, 63 audio players.
+- **Whole place**: 147,590 of the 250,000 cap (2026-10-30).
 - **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
   (`studio/snapshots/vertical-slice.sums`).
 - **Plan checks** (`render_plan.py`, 2026-10-30): column clearance 2637 pairs,
@@ -19,8 +25,9 @@ design is in the place's `Workspace.README` (sections cited as §).
   below 2; the UMBRA spine 12.05; HWA overhead clearance 95 pieces, 0 below 2;
   walkability (exact Euclidean, per seated side) main 141/141, lower 176/176.
   `Plan.luau` 506 constants, 317 targets.
-- **Part cap**: 80,000 for `Workspace.Dalbit` plus `Workspace.DalbitContext`,
-  raised to about 250,000 with streaming for 5o ([`ops/rules.md`](ops/rules.md)).
+- **Part cap**: about 250,000 for the whole place (`Workspace.Dalbit`,
+  `Workspace.DalbitContext` with the Sky Garden, `Workspace.DalbitDistrict`),
+  with streaming ([`ops/rules.md`](ops/rules.md)).
 
 ## The place
 
@@ -64,12 +71,12 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 Newest first. Older phases (0 to 4) are summarised in ROADMAP.
 
-### 5o, ground city, lifts and Sky Garden (b1): built offline, not yet in DALBIT
+### 5o, ground city, lifts and Sky Garden (b1): live in DALBIT
 
-Brief `docs/prompts/15-outdoors.md`; DECISIONS "5o" 5o-1 to 5o-29; README
+Brief `docs/prompts/15-outdoors.md`; DECISIONS "5o" 5o-1 to 5o-32; README
 §16 to §26; the place's steps in order in
-`docs/detail-notes/5o/place-runbook.md`; branch `5o`, its place work after
-6a. Every tower and Dalbit's own tower at full detail from the ground, one
+`docs/detail-notes/5o/place-runbook.md`; branch `5o`, in DALBIT from main
+5820ad6 (2026-10-30). Every tower and Dalbit's own tower at full detail from the ground, one
 TIER, the parts within the players' reach colliding; the ground district
 round the towers' feet at GROUND_Z (streets, signals, the +24 deck and
 bridges, the sunken market, shophouse rows, six enterable shops with
@@ -77,15 +84,18 @@ keepers' spots, the near towers' street lobbies, Dalbit's G lobby hall, 40
 cars on one schedule, the street's sound; b4's 24 walkers on `5o-peds`); the
 six passenger lifts (shared dispatch, the stationary ride, the HUD, displays,
 6a's tickets) to G, 150, 151 and 181; the open-air Sky Garden on
-JunctionAbove; FallenPartsDestroyHeight at ContextPlan.FALL_Z (-2040). b1's
-test build in TestPlace2: Building 50,423, Context with the garden 27,088,
-District 69,763, 147,274 of the 250,000 cap; locks PASS; rides 151 to 181 and
-181 to G and the HUD checked in Play. Not yet in DALBIT: the place's counts,
-locks, Play run and captures are TBD (the runbook's steps 1 to 8). The place
-gate is lean (5o-29): no errors, the locks gate, the Building's joints and
-coplanar gate offline (not the district, the towers or the Sky Garden), one
-short Sonnet Play run, three captures; no snapshot rows or `.sums` for the new
-roots; the dropped checks are in `docs/ops/release-check.md` section 5.
+JunctionAbove; FallenPartsDestroyHeight at ContextPlan.FALL_Z (-2040). In
+DALBIT: Building 50,588 parts, Context with the garden 27,088, District
+69,914, 147,590 of the 250,000 cap; the locks gate PASS on all three roots;
+the Building's joints and coplanar gate PASS offline. Play, one player: the
+rides G, 181, 150, 151 all land flush, 9.0 s far and 4.0 s for the hop, the
+HUD only in a car, the street, deck, bridge and garden walks without falls
+(5o-32). The user's fixes: one clear 24-stud G entrance (5o-31), the pool's
+GardenWater (5o-30), the walkers' StreamRadius 1024 mirroring
+StreamingTargetRadius. Captures in `docs/context-captures/5o/`. The place
+gate was lean (5o-29): no snapshot rows or `.sums` for the new roots; the
+dropped checks are in `docs/ops/release-check.md` section 5. Open: the pool's
+look at night (the user's), the two-player rides and the release-check items.
 
 ### 5d, atmosphere (b3)
 

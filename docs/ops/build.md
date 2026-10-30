@@ -235,8 +235,8 @@ runs in Studio on 5o's place run**; it runs on the Building only, offline
 ([gates.md](gates.md)). The locks gate runs in Studio (fast on all three
 roots).
 
-Measured in b1's TestPlace2 (2026-10-30): Building 50,423 parts, Context with
-the garden 27,088, District 69,763, 147,274 in all.
+Measured in DALBIT (2026-10-30): Building 50,588 parts, Context with the
+garden 27,088, District 69,914, 147,590 in all.
 
 ### Loading scripts into a place without Rojo
 
