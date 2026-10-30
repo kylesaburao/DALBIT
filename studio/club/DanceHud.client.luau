@@ -14,6 +14,10 @@
 -- quiet uppercase with tracked headings, and UvViolet as the one accent, for the active state only. The
 -- button is an eclipse: a dark disc with a thin bright rim that breathes with the club's Swell like the
 -- halo's glow (from the halo's own GlowMin on the ClubRig script); with no Rig streamed in it stays full.
+-- Spacing is an 8-px grid with 4-px fine steps: PanelPadding inside the panel, SectionGap between its
+-- sections (an LED rule at the middle of some), RowGap between chips and rows; layouts (UIListLayout,
+-- UIGridLayout, UIPadding) place everything, the chips are as wide as the longest move name plus
+-- ChipPaddingX each side, and the panel's height follows its content.
 -- The GUI is built in code (ResetOnSpawn false) and scales with the viewport height. Every number and
 -- colour comes from the attributes of ReplicatedStorage.ClubLife (Kit.ClubLife.Client; ClubLife publishes
 -- them), the club box and the animation ids included. Mirror of studio/club/DanceHud.client.luau in the
@@ -21,6 +25,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -46,13 +51,16 @@ local MOVES = {
 local clubMin: Vector3, clubMax: Vector3 = cfg("ClubMin"), cfg("ClubMax")
 local vestMin: Vector3, vestMax: Vector3 = cfg("VestibuleMin"), cfg("VestibuleMax")
 local panelColor: Color3, ledColor: Color3, accent: Color3 = cfg("PanelColor"), cfg("LedColor"), cfg("AccentColor")
-local gap: number, rowH: number, stroke: number = cfg("Gap"), cfg("RowHeight"), cfg("StrokeThickness")
+local stroke: number = cfg("StrokeThickness")
+local margin: number, buttonSize: number, buttonGap: number = cfg("ScreenMargin"), cfg("ButtonSize"), cfg("ButtonGap")
+local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
+local chipH: number, chipPadX: number, chipText: number = cfg("ChipHeight"), cfg("ChipPaddingX"), cfg("ChipTextSize")
+local labelText: number, labelH: number = cfg("LabelTextSize"), cfg("LabelHeight")
+local knobSize: number, hitH: number = cfg("KnobSize"), cfg("SliderHitHeight")
 local speed: number = cfg("SliderDefault")
 local dimAlpha: number = cfg("DisabledTransparency")
 local hairAlpha: number = cfg("HairlineTransparency")
 local activeFill: number = cfg("ActiveFillTransparency")
-local textSize: number, labelSize: number = cfg("TextSize"), cfg("LabelTextSize")
-local buttonSize: number = cfg("ButtonSize")
 local fade = TweenInfo.new(cfg("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local FONT = Enum.Font.GothamMedium -- the ECLIPSE plaque's and photo wall's font (Build.Club)
 local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills, ECLIPSE's halo and corona forms
@@ -109,26 +117,26 @@ local function hairline(inst: GuiObject): UIStroke
 	return s
 end
 
-local function sized(inst: TextLabel | TextButton, maxSize: number)
+-- LED text at a fixed size on one line, so equal sizes share a baseline and nothing wraps or shrinks.
+local function styled(inst: TextLabel | TextButton, size: number)
 	inst.TextColor3 = ledColor
 	inst.Font = FONT
-	inst.TextScaled = true
-	local c = Instance.new("UITextSizeConstraint")
-	c.MaxTextSize = maxSize
-	c.Parent = inst
+	inst.TextSize = size
+	inst.TextScaled = false
+	inst.TextWrapped = false
 end
 
-local function label(parent: Instance, text: string, size: UDim2, maxSize: number): TextLabel
+local function label(parent: Instance, text: string, size: UDim2, textSize: number): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
 	l.Size = size
 	l.Text = text
-	sized(l, maxSize)
+	styled(l, textSize)
 	l.Parent = parent
 	return l
 end
 
--- A pill: clear glass with an LED hairline, its text in quiet capitals.
+-- A pill: clear glass with an LED hairline, its text in quiet capitals, ChipPaddingX clear of each end.
 local function pill(parent: Instance, text: string, size: UDim2): (TextButton, UIStroke)
 	local b = Instance.new("TextButton")
 	b.Size = size
@@ -137,11 +145,10 @@ local function pill(parent: Instance, text: string, size: UDim2): (TextButton, U
 	b.BackgroundColor3 = accent
 	b.BackgroundTransparency = 1
 	b.BorderSizePixel = 0
-	sized(b, textSize)
+	styled(b, chipText)
 	corner(b, ROUND)
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, gap), UDim.new(0, gap)
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, gap // 2), UDim.new(0, gap // 2)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, chipPadX), UDim.new(0, chipPadX)
 	pad.Parent = b
 	b.Parent = parent
 	return b, hairline(b)
@@ -152,13 +159,13 @@ local function tween(inst: Instance, goal: { [string]: any })
 end
 
 -- The eclipse button: right edge, vertically centred, clear of the thumbstick (bottom left) and the jump
--- button (bottom right). A dark disc, "춤" over "DANCE", a thin rim (the corona).
+-- button (bottom right). A dark disc, "춤" over "DANCE" centred by a list, a thin rim (the corona).
 local toggle = Instance.new("TextButton")
 toggle.Text = ""
 toggle.AutoButtonColor = false
 toggle.Size = UDim2.fromOffset(buttonSize, buttonSize)
 toggle.AnchorPoint = Vector2.new(1, 0.5)
-toggle.Position = UDim2.new(1, -gap, 0.5, 0)
+toggle.Position = UDim2.new(1, -margin, 0.5, 0)
 toggle.BackgroundColor3 = panelColor
 toggle.BackgroundTransparency = cfg("PanelTransparency")
 toggle.BorderSizePixel = 0
@@ -166,27 +173,45 @@ corner(toggle, ROUND)
 toggle.Parent = gui
 local rim = hairline(toggle)
 rim.Transparency = 0
-local toggleKo = label(toggle, "춤", UDim2.fromScale(1, 0.5), textSize)
-toggleKo.AnchorPoint = Vector2.new(0.5, 1)
-toggleKo.Position = UDim2.fromScale(0.5, 0.55)
-local toggleEn = label(toggle, "DANCE", UDim2.fromScale(1, 0.25), labelSize)
-toggleEn.AnchorPoint = Vector2.new(0.5, 0)
-toggleEn.Position = UDim2.fromScale(0.5, 0.55)
+local toggleList = Instance.new("UIListLayout")
+toggleList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+toggleList.VerticalAlignment = Enum.VerticalAlignment.Center
+toggleList.SortOrder = Enum.SortOrder.LayoutOrder
+toggleList.Parent = toggle
+local toggleKo = label(toggle, "춤", UDim2.new(), cfg("ToggleTextSize"))
+toggleKo.AutomaticSize = Enum.AutomaticSize.XY
+toggleKo.LayoutOrder = 1
+local toggleEn = label(toggle, "DANCE", UDim2.new(), labelText)
+toggleEn.AutomaticSize = Enum.AutomaticSize.XY
+toggleEn.LayoutOrder = 2
 
-local hint = label(gui, "Dances are not uploaded yet", UDim2.fromOffset(buttonSize * 3, rowH), labelSize)
+local hint = label(gui, "Dances are not uploaded yet", UDim2.fromOffset(0, labelH), labelText)
+hint.AutomaticSize = Enum.AutomaticSize.X
 hint.AnchorPoint = Vector2.new(1, 0)
-hint.Position = UDim2.new(1, -gap, 0.5, buttonSize // 2 + gap)
+hint.Position = UDim2.new(1, -margin, 0.5, buttonSize // 2 + rowGap)
 hint.TextXAlignment = Enum.TextXAlignment.Right
 hint.TextTransparency = dimAlpha
 hint.Visible = false
 
+-- The chips' width: the longest move name at ChipTextSize plus ChipPaddingX each side, rounded up to the
+-- Grid; the panel's content is MoveColumns of them with RowGap between.
+local columns: number = cfg("MoveColumns")
+local fineStep: number = cfg("Grid")
+local chipW = 0
+for _, m in MOVES do
+	local w = TextService:GetTextSize(string.upper(m[2]), chipText, FONT, Vector2.new(math.huge, math.huge)).X
+	chipW = math.max(chipW, w)
+end
+chipW = math.ceil((chipW + chipPadX * 2) / fineStep) * fineStep
+local contentW = chipW * columns + rowGap * (columns - 1)
+
 -- The panel: a CanvasGroup (so it fades whole) holding the glass sheet, inset by the hairline's thickness
--- so the sheet's border stroke is not clipped.
+-- so the sheet's border stroke is not clipped; its height follows the sheet's content.
 local panel = Instance.new("CanvasGroup")
-panel.Size = UDim2.fromOffset(cfg("PanelWidth"), 0)
+panel.Size = UDim2.fromOffset(contentW + (panelPad + stroke) * 2, 0)
 panel.AutomaticSize = Enum.AutomaticSize.Y
 panel.AnchorPoint = Vector2.new(1, 0.5)
-panel.Position = UDim2.new(1, -(buttonSize + gap * 2), 0.5, 0)
+panel.Position = UDim2.new(1, -(margin + buttonSize + buttonGap), 0.5, 0)
 panel.BackgroundTransparency = 1
 panel.Visible = false
 panel.Parent = gui
@@ -205,11 +230,10 @@ corner(sheet, UDim.new(0, cfg("CornerRadius")))
 hairline(sheet)
 sheet.Parent = panel
 local sheetPad = Instance.new("UIPadding")
-sheetPad.PaddingLeft, sheetPad.PaddingRight = UDim.new(0, gap), UDim.new(0, gap)
-sheetPad.PaddingTop, sheetPad.PaddingBottom = UDim.new(0, gap), UDim.new(0, gap)
+sheetPad.PaddingLeft, sheetPad.PaddingRight = UDim.new(0, panelPad), UDim.new(0, panelPad)
+sheetPad.PaddingTop, sheetPad.PaddingBottom = UDim.new(0, panelPad), UDim.new(0, panelPad)
 sheetPad.Parent = sheet
 local sheetList = Instance.new("UIListLayout")
-sheetList.Padding = UDim.new(0, gap)
 sheetList.SortOrder = Enum.SortOrder.LayoutOrder
 sheetList.Parent = sheet
 
@@ -219,45 +243,70 @@ local function nextOrder(): number
 	return order
 end
 
--- A row of two labels: the left one tracked capitals, the right one quieter.
-local function row(left: string, right: string): (Frame, TextLabel, TextLabel)
+-- A section of the sheet: its rows stacked RowGap apart, its height following them.
+local function section(): Frame
 	local f = Instance.new("Frame")
 	f.BackgroundTransparency = 1
-	f.Size = UDim2.new(1, 0, 0, rowH)
+	f.Size = UDim2.fromScale(1, 0)
+	f.AutomaticSize = Enum.AutomaticSize.Y
 	f.LayoutOrder = nextOrder()
 	f.Parent = sheet
-	local l = label(f, tracked(left), UDim2.fromScale(0.5, 1), labelSize)
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, rowGap)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = f
+	return f
+end
+
+-- The SectionGap between two sections, with an LED hairline across its middle when ruled.
+local function gapBetween(ruled: boolean)
+	local g = Instance.new("Frame")
+	g.BackgroundTransparency = 1
+	g.Size = UDim2.new(1, 0, 0, sectionGap)
+	g.LayoutOrder = nextOrder()
+	g.Parent = sheet
+	if ruled then
+		local r = Instance.new("Frame")
+		r.AnchorPoint = Vector2.new(0, 0.5)
+		r.Position = UDim2.fromScale(0, 0.5)
+		r.Size = UDim2.new(1, 0, 0, stroke)
+		r.BackgroundColor3 = ledColor
+		r.BackgroundTransparency = hairAlpha
+		r.BorderSizePixel = 0
+		r.Parent = g
+	end
+end
+
+-- A row of two labels at one size (so they share a baseline): the left one tracked capitals, the right one
+-- quieter.
+local function row(parent: Instance, left: string, right: string): (Frame, TextLabel, TextLabel)
+	local f = Instance.new("Frame")
+	f.BackgroundTransparency = 1
+	f.Size = UDim2.new(1, 0, 0, labelH)
+	f.LayoutOrder = nextOrder()
+	f.Parent = parent
+	local l = label(f, tracked(left), UDim2.fromScale(0.5, 1), labelText)
 	l.TextXAlignment = Enum.TextXAlignment.Left
-	local r = label(f, right, UDim2.fromScale(0.5, 1), labelSize)
+	local r = label(f, right, UDim2.fromScale(0.5, 1), labelText)
 	r.Position = UDim2.fromScale(0.5, 0)
 	r.TextXAlignment = Enum.TextXAlignment.Right
 	r.TextTransparency = hairAlpha
 	return f, l, r
 end
 
--- One LED hairline across the sheet.
-local function rule()
-	local r = Instance.new("Frame")
-	r.Size = UDim2.new(1, 0, 0, stroke)
-	r.BackgroundColor3 = ledColor
-	r.BackgroundTransparency = hairAlpha
-	r.BorderSizePixel = 0
-	r.LayoutOrder = nextOrder()
-	r.Parent = sheet
-end
-
-row("Eclipse", "춤 DANCE")
-rule()
+row(section(), "Eclipse", "춤 DANCE")
+gapBetween(true)
 
 local grid = Instance.new("Frame")
 grid.BackgroundTransparency = 1
-grid.Size = UDim2.new(1, 0, 0, 0)
+grid.Size = UDim2.fromScale(1, 0)
 grid.AutomaticSize = Enum.AutomaticSize.Y
 grid.LayoutOrder = nextOrder()
 grid.Parent = sheet
 local gridLayout = Instance.new("UIGridLayout")
-gridLayout.CellPadding = UDim2.fromOffset(gap, gap)
-gridLayout.CellSize = UDim2.new(0.5, -gap // 2, 0, rowH)
+gridLayout.CellPadding = UDim2.fromOffset(rowGap, rowGap)
+gridLayout.CellSize = UDim2.fromOffset(chipW, chipH)
+gridLayout.FillDirectionMaxCells = columns
 gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 gridLayout.Parent = grid
 
@@ -267,31 +316,36 @@ for i, m in MOVES do
 	b.LayoutOrder = i
 	moveButtons[m[1]] = { button = b, stroke = s }
 end
+gapBetween(false)
 
-local randomButton, randomStroke = pill(sheet, "Dance", UDim2.new(1, 0, 0, rowH))
+local actions = section()
+local randomButton, randomStroke = pill(actions, "Dance", UDim2.new(1, 0, 0, chipH))
 randomButton.LayoutOrder = nextOrder()
-local stopButton = pill(sheet, "Stop", UDim2.new(1, 0, 0, rowH))
+local stopButton = pill(actions, "Stop", UDim2.new(1, 0, 0, chipH))
 stopButton.LayoutOrder = nextOrder()
+gapBetween(true)
 
-rule()
-
--- A slider: a tracked-capitals heading with its value (as "1.0×") on the right, then a dim LED rail with a
--- brighter LED fill and a small eclipse knob. Dragging snaps to step within min..max and calls onChange
--- with the new value; the knob is set directly so it follows the pointer.
+-- A slider section: a tracked-capitals heading with its value (as "1.0×") on the right, RowGap above a
+-- SliderHitHeight touch area with a dim LED rail, a brighter LED fill and a small eclipse knob. The rail is
+-- inset by the knob's radius and rim at both ends, so the knob stays inside the panel at min and max, and at
+-- the top, so the knob sits RowGap under the heading and the touch area reaches below the rail. Dragging snaps to step within min..max and calls onChange with the new value; the knob is set
+-- directly so it follows the pointer.
 local function slider(name: string, min: number, max: number, step: number, value: number, onChange: (number) -> ())
-	local _, _, valueLabel = row(name, "")
+	local box = section()
+	local _, _, valueLabel = row(box, name, "")
 
 	local track = Instance.new("TextButton")
 	track.Text = ""
 	track.AutoButtonColor = false
-	track.Size = UDim2.new(1, 0, 0, rowH)
+	track.Size = UDim2.new(1, 0, 0, hitH)
 	track.BackgroundTransparency = 1
 	track.LayoutOrder = nextOrder()
-	track.Parent = sheet
+	track.Parent = box
+	local railInset = knobSize // 2 + stroke
 	local rail = Instance.new("Frame")
 	rail.AnchorPoint = Vector2.new(0, 0.5)
-	rail.Position = UDim2.fromScale(0, 0.5)
-	rail.Size = UDim2.new(1, 0, 0, stroke)
+	rail.Position = UDim2.fromOffset(railInset, railInset)
+	rail.Size = UDim2.new(1, -railInset * 2, 0, stroke)
 	rail.BackgroundColor3 = ledColor
 	rail.BackgroundTransparency = dimAlpha
 	rail.BorderSizePixel = 0
@@ -303,7 +357,7 @@ local function slider(name: string, min: number, max: number, step: number, valu
 	fill.Parent = rail
 	local knob = Instance.new("Frame")
 	knob.AnchorPoint = Vector2.new(0.5, 0.5)
-	knob.Size = UDim2.fromOffset(rowH // 2, rowH // 2)
+	knob.Size = UDim2.fromOffset(knobSize, knobSize)
 	knob.BackgroundColor3 = panelColor
 	knob.BorderSizePixel = 0
 	corner(knob, ROUND)
@@ -468,6 +522,7 @@ slider("Speed", cfg("SliderMin"), cfg("SliderMax"), cfg("SliderStep"), speed, fu
 		track_:AdjustSpeed(speed)
 	end
 end)
+gapBetween(false)
 slider("Shake", cfg("ShakeSliderMin"), cfg("ShakeSliderMax"), cfg("ShakeSliderStep"),
 	player:GetAttribute("ClubShakeScale") or cfg("ShakeSliderDefault"), function(v)
 		player:SetAttribute("ClubShakeScale", v)
