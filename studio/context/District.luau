@@ -2,16 +2,18 @@
 -- studio/context/district_plan.py; its GROUND table holds this module's layout and DETAIL_GROUND
 -- values). District.build(folder) builds everything on the ground that is not a building or a car (the
 -- ground plates, block slabs, curbs, markings, medians, signals, the deck and its bridges, stairs and
--- escalators, Dalbit's plaza, pool, sunken market and transit stop, and the street furniture) and calls
+-- escalators, Dalbit's plaza, pool, sunken market and transit stop, and the street's pieces through StreetKit) and calls
 -- Shophouse.build and Traffic.build for the buildings and the cars when those modules are present.
 -- Streaming: one Atomic Model per block, edge side, street, node, deck span and stair; the ground plates
 -- in a Default Model. Each builds in chunks of at most D.chunk parts named <model>_<family>[n]; the
--- walkable and fixed chunks are structural (Kit.structural), the furniture, lamps and lenses are not.
+-- walkable and fixed chunks are structural (Kit.structural; the tree grates and paving joints with them), the
+-- furniture, lamps and lenses are not.
 -- Mirror of studio/context/District.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
 local Context = require(script.Parent.Context)
 local DP = require(script.Parent.DistrictPlan)
+local StreetKit = require(script.Parent.StreetKit)
 
 local G = DP.GROUND
 local D = G.D
@@ -52,7 +54,6 @@ local F = {
 	Metal = P.Fin,
 	Steel = P.Stainless,
 	Handrail = P.Hood,
-	Bark = P.Bark,
 	Foliage = P.Foliage,
 	Water = P.Water,
 	Fabric = P.Fabric,
@@ -265,11 +266,6 @@ local function slope(m, name, a, b, wide, thick, finish, opts)
 	return p
 end
 
--- Plan yaw (degrees) of a horizontal unit vector.
-local function yawOf(v)
-	return math.deg(math.atan2(v[2], v[1]))
-end
-
 -- A SurfaceGui of lines {text, ...} on a part's face, brass on the part's dark finish, one line each.
 local function lettering(part, face, lines, pps, share)
 	local gui = Instance.new("SurfaceGui")
@@ -368,12 +364,12 @@ local function regions(B, rng)
 		for _, pts in reg.aprons do
 			planRun(m(), "Apron", { closed = false, pts = pts }, D.apron, ROAD_Z, ROAD_Z + PLATE_T, F.Apron, nil, DECOR)
 		end
-		for i, r in G.bands[name] or {} do
-			-- the first band of each side runs along the curb (furniture band), the rest cross the walk
+		for _, r in G.bands[name] or {} do
+			-- the furniture band along the curb (the walk past it has the paving joints, furniture())
 			plate(m(), "Band", r, 0, F.Setts)
 		end
 	end
-	-- median planting: a shrub block every median_shrub, every third a tree
+	-- median planting: a shrub block every median_shrub, every median_tree-th slot left to a maple (furniture())
 	for i, s in G.regions.Street_BV.slabs do
 		local along = s[3] - s[1] >= s[4] - s[2]
 		local a0, a1 = along and s[1] or s[2], along and s[3] or s[4]
@@ -382,9 +378,7 @@ local function regions(B, rng)
 		for k = 0, n - 1 do
 			local a = a0 + (k + 0.5) * (a1 - a0) / n
 			local x, y = along and a or c, along and c or a
-			if k % D.median_tree == 1 then
-				District.tree(B:sink("Street_BV", "Furniture", false), x, y, 0, rng, false)
-			else
+			if k % D.median_tree ~= 1 then
 				W.boxAt(B:sink("Street_BV", "Furniture", false), "Shrub", x, y, D.shrub.h / 2, D.shrub.w, D.shrub.w,
 					D.shrub.h, rng:NextNumber(0, CT.tree.yaw), F.Foliage, DECOR)
 			end
@@ -730,152 +724,76 @@ local function shelter(B)
 end
 
 -- ------------------------------------------------------------------------------- street furniture
--- A street tree (Context's tree pieces: trunk, lower canopy, upper canopy turned): its grate on the walk
--- when `grate`, else planted (the medians'). No canopy shares a plane with a neighbour's (their footprints
--- overlapping): trunks differ in height and a clashing tree rises by COPLANAR_SET steps; turns differ, and a
--- canopy turned too near a neighbour's or its own lower canopy's turns on.
-local placedTrees = {}
-function District.tree(m, x, y, z, rng, grate)
-	local T, Ga = D.tree, CT.garden
-	local sz = rng:NextNumber(T.canopy[1], T.canopy[2])
-	local clear = T.clear * rng:NextNumber(1, 1 + T.vary)
-	local yaws = { rng:NextNumber(0, CT.tree.yaw), rng:NextNumber(0, CT.tree.yaw) }
-	-- the least turn between two canopies' faces: their normals differ by twice COPLANAR_SET (so far apart
-	-- in direction, faces never fall in one plane whatever their offsets)
-	local sep = math.deg(2 * KD.COPLANAR_SET)
-	local function planes(c)
-		return { c, c + sz * Ga.canopy_h, c + sz * Ga.top_rise, c + sz * (Ga.top_rise + Ga.top_h) }
-	end
-	local neighbours = {}
-	for _, t in placedTrees do
-		-- a turned canopy reaches out to its corners: half its diagonal
-		local reach = (t.sz + sz) / math.sqrt(2)
-		if math.abs(t.x - x) < reach and math.abs(t.y - y) < reach then
-			table.insert(neighbours, t)
-		end
-	end
-	local function clashes(list, value, tol, period)
-		for _, v in list do
-			local d = math.abs(value - v)
-			if period then
-				d = math.abs((value - v + period / 2) % period - period / 2)
-			end
-			if d < tol then
-				return true
-			end
-		end
-		return false
-	end
-	local function anyPlane()
-		for _, t in neighbours do
-			for _, a in planes(z + clear) do
-				if clashes(t.planes, a, KD.COPLANAR_SET) then
-					return true
-				end
-			end
-		end
-		return false
-	end
-	while anyPlane() do
-		clear += KD.COPLANAR_SET
-	end
-	for i in yaws do
-		local function anyYaw()
-			for _, t in neighbours do
-				if clashes(t.yaws, yaws[i], sep, 90) then
-					return true
-				end
-			end
-			-- and the upper canopy turns apart from its own lower one
-			return i > 1 and clashes({ yaws[1] }, yaws[i], sep, 90)
-		end
-		while anyYaw() do
-			yaws[i] += 2 * sep
-		end
-	end
-	table.insert(placedTrees, { x = x, y = y, sz = sz, planes = planes(z + clear), yaws = yaws })
-	if grate then
-		-- set into the walk from under its bands to above them, so no face lies on a band's
-		W.box(m, "TreeGrate", x - T.grate / 2, y - T.grate / 2, z - PLATE_T, x + T.grate / 2, y + T.grate / 2,
-			z + 2 * PLATE_T, F.Grate, DECOR)
-	end
-	W.boxAt(m, "Trunk", x, y, z + clear / 2, T.trunk, T.trunk, clear, 0, F.Bark, UPRIGHT)
-	W.boxAt(m, "Canopy", x, y, z + clear + sz * Ga.canopy_h / 2, sz, sz, sz * Ga.canopy_h, yaws[1], F.Foliage, DECOR)
-	W.boxAt(m, "Canopy", x, y, z + clear + sz * Ga.top_rise + sz * Ga.top_h / 2, sz * CT.tree.top, sz * CT.tree.top,
-		sz * Ga.top_h, yaws[2], F.Foliage, DECOR)
-end
-
+-- The street's pieces (StreetKit) where GROUND.street puts them: the bronze lamps and the seokdeung, the trees in
+-- their grates, the boulevard median's maples, the maple troughs on the plaza and the forecourt, benches, bins,
+-- bollards, planters and bike racks on the street and the deck, the street life at the shop fronts, and the
+-- sidewalks' paving joints. The grates and the joints go into each model's structural Streets chunks, the rest
+-- into its furniture chunks (the deck's into its span's).
 local function furniture(B, rng)
-	local Fu = G.furniture
+	local St = G.street
+	local Z, ZD = GZ, GZ + DZ
 	local function sink(x, y)
 		return B:sink(regionAt(x, y), "Furniture", false)
 	end
-	for _, t in Fu.tree do
-		District.tree(sink(t[1], t[2]), t[1], t[2], 0, rng, true)
+	local function deckSink(x, y)
+		return B:sink(spanAt(x, y), "Furniture", false)
 	end
-	local L = D.lamp
-	for _, l in Fu.lamp do
-		local m = sink(l[1], l[2])
-		local x, y, fx, fy = l[1], l[2], l[3], l[4]
-		-- the head leans over the walk (toward face) on its arm
-		W.cylinder(m, "LampPole", x, y, 0, L.h, L.r, F.Pole, UPRIGHT)
-		local hx, hy = x + fx * L.arm, y + fy * L.arm
-		W.segment(m, "LampArm", x, y, L.h, hx, hy, L.h, 2 * L.r, F.Pole, DECOR)
-		local hw = math.abs(fx) > math.abs(fy)
-		W.boxAt(m, "LampHead", hx, hy, L.h - L.head.h / 2, hw and L.head.w or L.head.d, hw and L.head.d or L.head.w,
-			L.head.h, 0, F.Pole, DECOR)
-		local lens = W.boxAt(m, "LampLens", hx, hy, L.h - L.head.h - PLATE_T / 2, (hw and L.head.w or L.head.d) - L.r,
-			(hw and L.head.d or L.head.w) - L.r, PLATE_T, 0, F.LampLens, DECOR)
-		Kit.light(lens, "StreetLamp")
-		Kit.dayNight(lens) -- on at dusk (Kit.Atmosphere.DayNight)
+	for _, l in St.poles do
+		StreetKit.lamp(sink(l[1], l[2]), l[1], l[2], Z, { l[3], l[4] })
 	end
-	local Bn = D.bench
-	for _, b in Fu.bench do
-		local m = sink(b[1], b[2])
-		local x, y, fx, fy = b[1], b[2], b[3], b[4]
-		local yaw = yawOf({ -fy, fx })          -- the bench runs across its facing
-		local seatZ = Plan.SEAT_Z
-		W.boxAt(m, "Seat", x, y, seatZ - KD.SEAT_T / 2, Bn.l, Bn.d, KD.SEAT_T, yaw, F.Seat, { className = "Seat" })
-		local bx, by = x - fx * (Bn.d / 2 - Bn.back_t / 2), y - fy * (Bn.d / 2 - Bn.back_t / 2)
-		W.boxAt(m, "BenchBack", bx, by, seatZ + Bn.back / 2, Bn.l, Bn.back_t, Bn.back, yaw, F.Seat)
-		for _, s in { -1, 1 } do
-			local lx, ly = x + fy * s * (Bn.l / 2 - Bn.leg), y - fx * s * (Bn.l / 2 - Bn.leg)
-			W.boxAt(m, "BenchLeg", lx, ly, (seatZ - KD.SEAT_T) / 2, Bn.leg, Bn.d, seatZ - KD.SEAT_T, yaw, F.Metal)
-		end
+	for _, l in St.lanterns do
+		StreetKit.lantern(sink(l[1], l[2]), l[1], l[2], Z)
 	end
-	local Bi = D.bin
-	for _, b in Fu.bin do
-		local m = sink(b[1], b[2])
-		W.boxAt(m, "Bin", b[1], b[2], (Bi.h - Bi.lid) / 2, Bi.w, Bi.w, Bi.h - Bi.lid, 0, F.Metal)
-		W.boxAt(m, "BinLid", b[1], b[2], Bi.h - Bi.lid / 2, Bi.w, Bi.w, Bi.lid, 0, F.Steel)
+	for _, t in St.trees do
+		StreetKit.grate(B:sink(regionAt(t[1], t[2]), "Streets", true), t[1], t[2], Z)
+		StreetKit.tree(sink(t[1], t[2]), t[1], t[2], Z, t[3])
 	end
-	local Bo = D.bollard
-	for _, b in Fu.bollard do
-		W.cylinder(sink(b[1], b[2]), "Bollard", b[1], b[2], 0, Bo.h, Bo.r, F.Stone)
+	for _, t in St.medians do
+		StreetKit.maple(B:sink("Street_BV", "Furniture", false), t, Z, PLATE_T)
 	end
-	local Pl = D.planter
-	for _, b in Fu.planter do
-		local m = sink(b[1], b[2])
-		local yaw = yawOf({ b[3], b[4] })
-		W.boxAt(m, "Planter", b[1], b[2], Pl.h / 2, Pl.l, Pl.w, Pl.h, yaw, F.Structure)
-		W.boxAt(m, "PlanterShrub", b[1], b[2], Pl.h + D.shrub.h / 2, Pl.l - D.curb_w, Pl.w - D.curb_w, D.shrub.h, yaw,
-			F.Foliage, DECOR)
+	for _, t in St.troughs do
+		local r = t.rect
+		StreetKit.trough(sink((r[1] + r[3]) / 2, (r[2] + r[4]) / 2), r, Z, t.maple)
 	end
-	local R = D.rack
-	for _, b in Fu.rack do
-		local m = sink(b[1], b[2])
-		local fx, fy = b[3], b[4]
-		local ax, ay = -fy, fx                  -- the rail runs across the facing
-		W.segment(m, "RackRail", b[1] - ax * R.l / 2, b[2] - ay * R.l / 2, R.t, b[1] + ax * R.l / 2, b[2] + ay * R.l / 2, R.t,
-			2 * R.t, F.Steel)
-		for k = 1, R.hoops do
-			local a = (k - (R.hoops + 1) / 2) * R.l / R.hoops
-			local cx, cy = b[1] + ax * a, b[2] + ay * a
-			local p0 = { cx - fx * R.r, cy - fy * R.r }
-			local p1 = { cx + fx * R.r, cy + fy * R.r }
-			W.tube(m, "RackHoop", p0[1], p0[2], 0, p0[1], p0[2], 2 * R.r, R.t, F.Steel)
-			W.tube(m, "RackHoop", p1[1], p1[2], 0, p1[1], p1[2], 2 * R.r, R.t, F.Steel)
-			W.tube(m, "RackHoop", p0[1], p0[2], 2 * R.r, p1[1], p1[2], 2 * R.r, R.t, F.Steel)
+	for _, b in St.benches do
+		StreetKit.bench(sink(b[1], b[2]), b[1], b[2], Z, { b[3], b[4] })
+	end
+	for _, b in St.deck_benches do
+		StreetKit.bench(deckSink(b[1], b[2]), b[1], b[2], ZD, { b[3], b[4] })
+	end
+	for _, b in St.bins do
+		StreetKit.bin(sink(b[1], b[2]), b[1], b[2], Z)
+	end
+	for _, b in St.bollards do
+		StreetKit.bollard(sink(b[1], b[2]), b[1], b[2], Z)
+	end
+	for _, b in St.planters do
+		StreetKit.planter(sink(b[1], b[2]), b[1], b[2], Z, { b[3], b[4] }, rng)
+	end
+	for _, b in St.deck_planters do
+		StreetKit.planter(deckSink(b[1], b[2]), b[1], b[2], ZD, { b[3], b[4] }, rng)
+	end
+	for _, b in St.racks do
+		StreetKit.rack(sink(b[1], b[2]), b[1], b[2], Z, { b[3], b[4] })
+	end
+	for _, b in St.cafe_sets do
+		StreetKit.cafe(sink(b[1], b[2]), b[1], b[2], Z, { b[3], b[4] })
+	end
+	for _, b in St.boards do
+		StreetKit.board(sink(b[1], b[2]), b[1], b[2], Z, { b[3], b[4] })
+	end
+	for _, b in St.crates do
+		StreetKit.crates(sink(b[1], b[2]), b[1], b[2], Z, { b[3], b[4] }, rng)
+	end
+	for _, b in St.pots do
+		StreetKit.pot(sink(b[1], b[2]), b[1], b[2], Z, rng)
+	end
+	for _, b in St.carts do
+		StreetKit.cart(sink(b[1], b[2]), b[1], b[2], Z, { b[3], b[4] })
+	end
+	for model, rows in St.joints do
+		for _, r in rows do
+			StreetKit.joint(B:sink(model, "Streets", true), r, Z)
 		end
 	end
 end
@@ -886,7 +804,6 @@ end
 function District.build(folder)
 	local B = newBuild(folder)
 	local rng = Random.new(D.seed)
-	table.clear(placedTrees)
 	ground(B)
 	regions(B, rng)
 	lines(B)
