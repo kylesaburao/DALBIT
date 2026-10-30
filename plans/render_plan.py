@@ -142,8 +142,10 @@ VIP_RAIL_T = 1.2                            # VIP rail strip; the rail runs outs
 LOWER_TILE = 16                             # lower-floor HWA slate tiles (dim: the joints barely read)
 BENCH_X = (156, 184)                        # garden-lounge benches at both portal ends (x range)
 BENCH_ROWS = ((26, 30), (210, 214))         # garden-lounge benches (y ranges), south and north
-LOUNGE_GROUPS = ((108, 60), (130, 60), (108, 82), (130, 82), (118, 156))   # lower bar-lounge tables
-LOUNGE_SEAT_OFF = 5.5                       # bar-lounge table centre to each seat's centre
+LOUNGE_GROUPS = ((106, 48), (124, 48), (106, 66), (124, 66), (106, 84), (124, 84), (118, 156))   # lower bar-lounge
+                                            # tables: a 2 x 3 field east of the stair (its west lane to the east
+                                            # flight and its east lane to the UMBRA-door nook each CLEAR_PRIMARY) and
+                                            # one north of the centre column
 LOUNGE_SEAT_HALF = 1.3                      # bar-lounge seat half-width
 LOUNGE_LOW_HALF = 3                         # bar-lounge low table half-width
 STOOL_HALF = 1.1                            # bar and counter stool half-width
@@ -174,6 +176,8 @@ UMBRA_BOOTH_Y = GLASS_IN                    # backs on UMBRA's tinted south glas
 CLUB_TABLE_HALF = 1.8                       # UMBRA's small round club tables
 CLUB_CHAIR_HALF = 2                         # big, deep lounge armchairs (4 x 4), up to four round each table
 CLUB_CHAIR_GAP = 0.3                        # club table edge to chair
+LOUNGE_SEAT_OFF = LOUNGE_LOW_HALF + CLUB_CHAIR_GAP + LOUNGE_SEAT_HALF   # bar-lounge table centre to each seat's
+                                            # centre: a seat as close to its low table as a club chair to its table
 UMBRA_AISLE = 3                             # UMBRA's aisles between seat groups: the user's exception to the 6
                                             # (section 4), for a dense speakeasy; avatars squeeze through
 UMBRA_BANQUETTE_PITCH = 8                   # banquettes: one small table per two seats
@@ -214,11 +218,46 @@ ARRIVAL_LOWER = ((FLIGHT_W[1][0] + FLIGHT_W[1][1]) / 2, VOID[3] + CLEAR_PRIMARY 
 SEAT_PITCH = 4                              # chair spacing along a grill table's long side
 TABLE_DEPTH = 6                             # 6-seat table (12 x 6 top)
 TABLE_DEPTH_SMALL = 5                       # 4-seat table (8 x 5 top)
-COMMUNAL = (44, 181, 124, 181 + TABLE_DEPTH)   # communal grill counter north of the core, as deep as
-                                            # a grill table; both stool lanes 13.4
+COMMUNAL = (44, 181, 128, 181 + TABLE_DEPTH)   # communal grill counter north of the core, as deep as
+                                            # a grill table; both stool lanes 13.4; its east end keeps a 12 route
+                                            # to the parked flush-door leaf (CLUB_DOOR_LEAF)
+COMMUNAL_STOOL_PITCH = SEAT_PITCH           # communal stools a grill-table seat apart: the counter seats as densely
+                                            # as the grill tables
+WALK_UNDER_LANE = ((sum(BAR_DOOR) / 2, BAR_GLASS[3] + CLEAR_PRIMARY / 2), (sum(BAR_DOOR) / 2, ARRIVAL_LOWER[1]),
+                   ARRIVAL_LOWER)           # lower floor, a primary route kept clear (CLEAR_PRIMARY): from the glass
+                                            # bar's door north under the west flight, then east to the stair foot
+STAIR_WALKWAY = ((sum(BAR_DOOR) / 2, BAR_GLASS[3] + CLEAR_PRIMARY / 2),
+                 (VOID[2] + CLEAR_PRIMARY / 2, BAR_GLASS[3] + CLEAR_PRIMARY / 2),
+                 (VOID[2] + CLEAR_PRIMARY / 2, ARRIVAL_LOWER[1]), ARRIVAL_LOWER)   # lower floor, a primary route
+                                            # kept clear: the 12-wide walkway round the stair, from the glass bar's
+                                            # door east along its glass, then north past the east flight to the foot
+STAFF_LANE_X = (WEST_ROOM_X + CORE[0]) / 2  # the staff route's lane between the west room fronts and the core
+STAFF_LANE_Y = (CORE[3] + COMMUNAL[1] - COMMUNAL_STOOL_SET - STOOL_HALF) / 2   # its leg along the communal
+                                            # counter's south lane, midway between the core and the stools
+STAFF_ROUTE = ((sum(SVC_DOOR_LOWER) / 2, CORE[3] + CLEAR_AISLE / 2), (sum(SVC_DOOR_LOWER) / 2, STAFF_LANE_Y),
+               (STAFF_LANE_X, STAFF_LANE_Y), (STAFF_LANE_X, BAR_GLASS[3] + CLEAR_AISLE),
+               (sum(BAR_DOOR) / 2, BAR_GLASS[3] + CLEAR_AISLE))   # lower floor, an aisle kept clear (CLEAR_AISLE):
+                                            # service lift (north door) -> west lane -> under the stair -> bar door
 CHAIR_W = 2.4                               # chair width along the table
 CHAIR_GAP = 0.8                             # table edge to chair
 CHAIR_DEPTH = 2.0                           # chair depth away from the table
+HWA_OPEN_TABLES = ((102, 26), (137, 150))   # 4-seat grill tables (long axis x) on HWA's open floor, each with a
+                                            # hood on a ceiling rod: one west of column B1 by the glass bar, one in
+                                            # the pocket east of the north lounge group by the communal counter
+NOOK_DISPLAY_D = 2                          # the UMBRA-door display pieces' depth off the bar-lounge wall
+NOOK_DISPLAY_L = 6                          # their length along the wall
+NOOK_DISPLAY_SET = 2                        # door jamb to a display piece: the least whole stud that keeps the
+                                            # door's width-12 outside target clear of it (1.5 at NOOK_DISPLAY_D)
+NOOK_DISPLAYS = ((INT_X - NOOK_DISPLAY_D, UMBRA_DOOR[1] + NOOK_DISPLAY_SET,
+                  INT_X, UMBRA_DOOR[1] + NOOK_DISPLAY_SET + NOOK_DISPLAY_L),
+                 (INT_X - NOOK_DISPLAY_D, UMBRA_DOOR[0] - NOOK_DISPLAY_SET - NOOK_DISPLAY_L,
+                  INT_X, UMBRA_DOOR[0] - NOOK_DISPLAY_SET))   # framing the UMBRA bookcase door on the HWA side:
+                                            # the glass case north of it, the tall plant group south
+NOOK_RUG = (INT_X - CLEAR_PRIMARY, NOOK_DISPLAYS[1][1], INT_X, NOOK_DISPLAYS[0][3])   # the rug before the bookcase,
+                                            # under the door's approach (walkable, not registered)
+NOOK_BENCH = (INT_X - CHAIR_DEPTH, NOOK_DISPLAYS[0][3] + CLEAR_AISLE,
+              INT_X, NOOK_DISPLAYS[0][3] + CLEAR_AISLE + 3 * SEAT_PITCH)   # the waiting bench along the bar-lounge
+                                            # wall north of the glass case: three seats, as deep as a chair
 HOOD_R = 2.4                                # 6-seat hood radius
 HOOD_R_SMALL = 2.0                          # 4-seat hood radius
 GRILL_R = 0.58                              # grill radius as a fraction of the hood radius
@@ -610,11 +649,22 @@ def screen_door(a0, a1, centre):
 
 
 BAR_STOOLS = tuple(pitch_row(BAR_COUNTER[0], BAR_COUNTER[2], STOOL_PITCH))          # stool centres (x)
-COMMUNAL_STOOLS = tuple(pitch_row(COMMUNAL[0], COMMUNAL[2], STOOL_PITCH))            # (x), both sides
+COMMUNAL_STOOLS = tuple(pitch_row(COMMUNAL[0], COMMUNAL[2], COMMUNAL_STOOL_PITCH))   # (x), both sides
 UMBRA_STOOLS = tuple(pitch_row(UMBRA_BAR[0], UMBRA_BAR[2], STOOL_PITCH))             # (x)
 SERVICE_STOOLS = tuple(pitch_row(SERVICE_BAR[1], SERVICE_BAR[3], SERVICE_STOOL_PITCH))   # (y)
 NORTH_SCREEN_DOORS = tuple(screen_door(a + ROOM_OPEN_INSET, b - ROOM_OPEN_INSET, tx) for (a, b, tx) in NORTH_ROOMS)
 WEST_SCREEN_DOORS = tuple(screen_door(b + ROOM_OPEN_INSET, d - ROOM_OPEN_INSET, (b + d) / 2) for (b, d) in WEST_ROOMS)
+NORTH_ROOM_EXTRA_TABLES = tuple((i, RING[1] + COL_R + CLEAR_COLUMN + SEAT_PITCH) for i, (a, b, _) in
+                                enumerate(NORTH_ROOMS) if a < RING[1] < b)   # (room index, table x): a second
+                                            # 4-seat table in the north room holding column B3, east of it, its
+                                            # west end CLEAR_COLUMN from the column (a 4-seat top is 2 SEAT_PITCH long)
+NORTH_EXTRA_SCREEN_DOORS = tuple(screen_door(NORTH_ROOMS[i][0] + ROOM_OPEN_INSET, NORTH_ROOMS[i][1] - ROOM_OPEN_INSET, x)
+                                 for (i, x) in NORTH_ROOM_EXTRA_TABLES)   # a second walk-in gap, on that table
+WEST_ROOM_TABLE_GAP = math.ceil(CLEAR_AISLE / SEAT_PITCH) * SEAT_PITCH   # between the unseated ends of a west
+                                            # room's two tables: an aisle, rounded up to the 4-stud grid
+WEST_ROOM_TABLES = tuple(tuple((b + d) / 2 + s * (2 * SEAT_PITCH + WEST_ROOM_TABLE_GAP) / 2 for s in (-1, 1))
+                         for (b, d) in WEST_ROOMS)   # (y, y) per west room: two 4-seat tables, long axis y, at
+                                            # WEST_ROOM_TABLE_X either side of the room's centred screen door
 # the bookcase doors swing into UMBRA and park open flat against its face (180 deg, like every swing leaf),
 # from the hinge jamb named here: the bar-lounge one north of its opening, the ECLIPSE one east of it
 UMBRA_DOOR_LEAF = (INT_X + INT_WALL, UMBRA_DOOR[1], INT_X + 2 * INT_WALL, 2 * UMBRA_DOOR[1] - UMBRA_DOOR[0])
@@ -627,6 +677,10 @@ CLUB_CHAIR_OFF = round(CLUB_TABLE_HALF + CLUB_CHAIR_GAP + CLUB_CHAIR_HALF, 2)   
                                             # centre (rounded: no float noise in the export)
 BANQUETTE_REACH = round(2 * (CLUB_CHAIR_GAP + CLUB_TABLE_HALF + CLUB_CHAIR_HALF), 2)   # bench front
                                             # to the far side of the chair opposite
+NOOK_READING = (INT_X - CLUB_CHAIR_HALF, LOWER_WALL[1] + CLUB_CHAIR_HALF + CLUB_CHAIR_OFF)   # the reading nook's
+                                            # side table (centre) in the corner south of the plants: a leather
+                                            # armchair each side of it, north and south, facing it; the floor lamp
+                                            # by the table on the wall side
 C1_CLEAR_Y = RING[0] + COL_R + CLEAR_COLUMN  # north of this, seating in UMBRA's east is clear of column C1
 FACE_N, FACE_W, FACE_S, FACE_E = 0, 90, 180, 270   # plan yaws of a seat or front facing north, west, south,
                                             # east (the build's convention: counter-clockwise from north)
@@ -657,12 +711,11 @@ UMBRA_CHAIR_PUSH = 0.3                      # a chair set this much further from
 
 def club_seats(n, push=0, twist=0):
     """Seat entries (angle, dist, seats, twist) round a club table: n armchairs evenly round it (n = 2, 3 or 4),
-    or n = 0 for a two-seat sofa south and armchairs north-east and north-west. push moves the second chair
-    out and the last one in; twist turns the first chair one way and the last the other."""
+    or n = 0 for a two-seat sofa south and an armchair at each of its ends, east and west, facing in. push moves
+    the second chair out and the last one in; twist turns the first chair one way and the last the other."""
     d = CLUB_CHAIR_OFF
-    if n == 0:
-        third = 360 / 3                         # the armchairs sit where a three-chair table's would
-        return ((270, d, 2, 0), (90 - third, d, 1, twist), (90 + third, d, 1, -twist))
+    if n == 0:                                  # the armchairs sit where a four-chair table's east and west ones
+        return ((270, d, 2, 0), (0, d, 1, twist), (180, d, 1, -twist))   # would, clear of the sofa's ends
     step = 360 / n
     start = 90 if n == 3 else 0
     out = []
@@ -1756,17 +1809,21 @@ def lower_plan(v, sec_y):
     # ---- private rooms: north row (A3 / B3 stand as features in the wide end rooms) and west rows
     ny, wx, rw, ri = NORTH_ROOM_Y, WEST_ROOM_X, ROOM_WALL, ROOM_OPEN_INSET
     wi = LOWER_WALL[1]
-    for (a, b, tx), (d0, d1) in zip(NORTH_ROOMS, NORTH_SCREEN_DOORS):
+    for k, ((a, b, tx), door) in enumerate(zip(NORTH_ROOMS, NORTH_SCREEN_DOORS)):
+        extra = [(x, dr) for (i, x), dr in zip(NORTH_ROOM_EXTRA_TABLES, NORTH_EXTRA_SCREEN_DOORS) if i == k]
         out.append(v.rect(a, ny, b, PLATE - wi, fill="#b9ad9b", stroke=POCHE, stroke_width=1.6))
         out.append(v.line(a + ri, ny, b - ri, ny, stroke=LIGHT, stroke_width=3))
         reg("lower", "north private room", a, ny, b, PLATE - wi, kind="room")
         for r in ((a, ny, a + rw, PLATE - wi), (b - rw, ny, b, PLATE - wi)):
             reg("lower", "room wall", *r, kind="solid")
         wall_with_openings("lower", a, ny, b, ny + rw, [(a + ri, b - ri)], horizontal=True)
-        wall_with_openings("lower", a + ri, ny, b - ri, ny + rw, [(d0, d1)], horizontal=True)   # screens
-        out.append(v.line(d0, ny, d1, ny, stroke=PAPER, stroke_width=3.4))
-        out += table(v, "lower", "private-room table", tx, NORTH_ROOM_TABLE_Y, sides=(True, True), seats=4)
-    for (b, d), (d0, d1) in zip(WEST_ROOMS, WEST_SCREEN_DOORS):
+        doors = [door] + [dr for (_, dr) in extra]
+        wall_with_openings("lower", a + ri, ny, b - ri, ny + rw, doors, horizontal=True)   # screens
+        for (d0, d1) in doors:
+            out.append(v.line(d0, ny, d1, ny, stroke=PAPER, stroke_width=3.4))
+        for x in [tx] + [x for (x, _) in extra]:
+            out += table(v, "lower", "private-room table", x, NORTH_ROOM_TABLE_Y, sides=(True, True), seats=4)
+    for (b, d), (d0, d1), ys in zip(WEST_ROOMS, WEST_SCREEN_DOORS, WEST_ROOM_TABLES):
         out.append(v.rect(wi, b, wx, d, fill="#b9ad9b", stroke=POCHE, stroke_width=1.6))
         out.append(v.line(wx, b + ri, wx, d - ri, stroke=LIGHT, stroke_width=3))
         reg("lower", "west private room", wi, b, wx, d, kind="room")
@@ -1775,8 +1832,9 @@ def lower_plan(v, sec_y):
         wall_with_openings("lower", wx - rw, b, wx, d, [(b + ri, d - ri)], horizontal=False)
         wall_with_openings("lower", wx - rw, b + ri, wx, d - ri, [(d0, d1)], horizontal=False)   # screens
         out.append(v.line(wx, d0, wx, d1, stroke=PAPER, stroke_width=3.4))
-        out += table(v, "lower", "private-room table", WEST_ROOM_TABLE_X, (b + d) / 2, rot=True, sides=(True, True),
-                     seats=4)
+        for y in ys:
+            out += table(v, "lower", "private-room table", WEST_ROOM_TABLE_X, y, rot=True, sides=(True, True),
+                         seats=4)
 
     # communal grill counter (north of core)
     cx0, cy0, cx1, cy1 = COMMUNAL
@@ -1842,15 +1900,35 @@ def lower_plan(v, sec_y):
         e = o + h                                # group edge
         reg("lower", "bar lounge group", tx - e, ty - e, tx + e, ty + e)
         r = e + CLEAR_AISLE / 2
-        target("lower", "bar lounge group", [(tx, ty + r), (tx, ty - r), (tx + r, ty), (tx - r, ty)])
+        for pt in ((tx, ty + r), (tx, ty - r), (tx + r, ty), (tx - r, ty)):   # every seat, from behind it
+            target("lower", "bar lounge seat", [pt])
+    for (tx, ty) in HWA_OPEN_TABLES:            # grill tables on the open floor
+        out += table(v, "lower", "HWA open-floor table", tx, ty, sides=(True, True), seats=4)
+
+    # the UMBRA bookcase door's surroundings on the HWA side: rug, display framing it, reading nook, waiting bench
+    out.append(v.rect(*NOOK_RUG, fill="#8a6a4a", opacity="0.35", stroke=BRASS, stroke_width=0.5))
+    for r, name, fill in zip(NOOK_DISPLAYS, ("nook glass case", "nook plant group"), (GLASS, PLANT)):
+        out.append(v.rect(*r, fill=fill, stroke=INK, stroke_width=0.6))
+        reg("lower", name, *r)
+    nx, ny_ = NOOK_READING
+    co, ch = CLUB_CHAIR_OFF, CLUB_CHAIR_HALF
+    for s_ in (-1, 1):                          # the two armchairs, facing the side table
+        out.append(v.rect(nx - ch, ny_ + s_ * co - ch, nx + ch, ny_ + s_ * co + ch, fill=WALNUT, stroke=INK,
+                          stroke_width=0.6))
+    out.append(v.circle(nx, ny_, CLUB_TABLE_HALF, fill="#3d3a37", stroke=BRASS, stroke_width=0.6))
+    reg("lower", "nook reading chairs", nx - ch, ny_ - co - ch, nx + ch, ny_ + co + ch)
+    target("lower", "nook reading chairs", [(nx - ch - CLEAR_AISLE / 2, ny_)])   # beside the table, between them
+    out.append(v.rect(*NOOK_BENCH, fill=WALNUT, stroke=INK, stroke_width=0.6))
+    reg("lower", "nook bench", *NOOK_BENCH)
+    target("lower", "nook bench", [(NOOK_BENCH[0] - CLEAR_AISLE / 2, (NOOK_BENCH[1] + NOOK_BENCH[3]) / 2)])
 
     out += stair_plan(v, "lower")
     out += core(v, spawn=False, svc_door="north")
     # staff route: service lift (north door) -> west lane -> along the landing -> bar door
-    out.append(f'<path d="M{v.X(CORE[0] + 8):.1f},{v.Y(CORE[3] + 1):.1f} L{v.X(CORE[0] + 8):.1f},{v.Y(170):.1f} '
-               f'L{v.X(40):.1f},{v.Y(170):.1f} '
-               f'L{v.X(40):.1f},{v.Y(BAR_GLASS[3] + 6):.1f} L{v.X(sum(BAR_DOOR) / 2):.1f},{v.Y(BAR_GLASS[3] + 6):.1f} L{v.X(sum(BAR_DOOR) / 2):.1f},{v.Y(BAR_GLASS[3] - 4):.1f}" '
-               f'fill="none" stroke="{EMBER}" stroke-width="1.4" stroke-dasharray="5 4"/>')
+    staff = " L".join(f"{v.X(x):.1f},{v.Y(y):.1f}" for (x, y) in STAFF_ROUTE + ((sum(BAR_DOOR) / 2, BAR_GLASS[3]),))
+    out.append(f'<path d="M{staff}" fill="none" stroke="{EMBER}" stroke-width="1.4" stroke-dasharray="5 4"/>')
+    target("lower", "staff route (west lane)", [STAFF_ROUTE[len(STAFF_ROUTE) // 2]])   # with the lane check
+    target("lower", "walk-under lane (west flight)", [WALK_UNDER_LANE[1]], CLEAR_PRIMARY)   # (walk_report)
     out += columns(v)
 
     L = lambda *a, **k: out.append(v.text(*a, **k))
@@ -2267,7 +2345,31 @@ def walk_report():
         print(f"walkability {level}: {len(mine)} targets from {start}, {len(bad)} unreachable")
         for (_, name, pts, width) in bad:
             print(f"  UNREACHABLE at width {width}: {name} {pts}")
+        for (lv, name, line, width) in lanes:
+            if lv != level:
+                continue
+            g = lane_gap(line, rects, circles)
+            bad_total += g < width / 2 - 1e-6
+            print(f"  {'ok ' if g >= width / 2 - 1e-6 else 'LOW'} {2 * g:5.1f} (need {width:2})  lane: {name}")
     return bad_total
+
+
+lanes = (("lower", "walk-under (west flight)", WALK_UNDER_LANE, CLEAR_PRIMARY),
+         ("lower", "stair walkway (south and east)", STAIR_WALKWAY, CLEAR_PRIMARY),
+         ("lower", "staff route", STAFF_ROUTE, CLEAR_AISLE))   # routes kept clear along their whole length: no
+                                            # obstacle within half the width of the line (lower case: not exported)
+
+
+def lane_gap(line, rects, circles):
+    """Least distance from an orthogonal polyline to any obstacle: twice it is the lane's clear width."""
+    g = PLATE
+    for (x0, y0), (x1, y1) in zip(line, line[1:]):
+        seg = (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+        g = min([g] + [rect_gap(seg, r) for r in rects])
+        for (cx_, cy_, r) in circles:
+            px, py = min(max(cx_, seg[0]), seg[2]), min(max(cy_, seg[1]), seg[3])
+            g = min(g, math.hypot(cx_ - px, cy_ - py) - r)
+    return g
 
 
 def clearance_report():
