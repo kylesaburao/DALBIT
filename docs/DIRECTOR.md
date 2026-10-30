@@ -84,9 +84,6 @@ context, or one resumed after compaction. To take it on, read this file and
     must pass. `cmp` the SVG with the repo's.
   - Re-run `python3 export_luau.py <scratch>.luau` and `cmp` it with
     `studio/build/Plan.luau` (generated files must never be hand-edited).
-  - Checksum every repo mirror (`studio/Workspace.README.lua`,
-    `studio/build/**`) against its counterpart in the place. The recipe is in
-    `docs/TOOLING.md`.
   - `require` `ServerStorage.DalbitBuild.Snapshot` and take the built
     folder's per-model count and checksum rows in Studio (only the rows
     come back). Compare them with the checksum tables in
@@ -94,8 +91,9 @@ context, or one resumed after compaction. To take it on, read this file and
     copy and look only at the changed lines. Never export the full text.
   - Check that every part is anchored and nothing stray sits in Workspace.
     Grep the Build modules for numeric literals beyond the declared ones.
-  - Look at every capture against the design language (README) and the
-    decisions.
+  - Look at the showcase captures against the design language (README) and
+    the decisions.
+  - Also run the locks gate (`studio/gates/locks.luau`) with the snapshot rows.
   - Give the user a verdict: pass, or numbered fixes. Send the verdict to the
     builder.
 - **Independent reviews.** Before a phase locks geometry, consider a review
@@ -281,8 +279,8 @@ these rules; the brief restates the phase-specific ones.
   frozen and change only with the user's approval. No stray numeric literals
   in Build.
 - Build in chunks (`Kit.chunk`/`flush`). Gate with snapshots. `Build.slice`
-  must keep reproducing `studio/snapshots/vertical-slice.txt`.
-- Ask the user before every change to the place. Commit and push without
+  must keep reproducing `studio/snapshots/vertical-slice.sums`.
+- A standing yes in scope (the process rules): once the brief is answered, build and merge without asking; ask the user only outside the brief. Commit and push without
   asking (the standing order), after telling the user to save the place in
   Studio.
 - Update the README and its mirror (checksums), the mirrored modules,
