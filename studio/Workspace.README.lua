@@ -150,14 +150,22 @@ Core door         South face on the entry axis (x = 68). West of the door
                   walnut holder of oak-bound menus (G8). The service lift
                   opens west into the kitchen's door on the main floor and
                   north toward the communal counter on the lower floor.
-Lift lobby        Brass architraves round the lift doors, a call panel and a
-                  floor indicator at each; two walnut benches facing across
-                  the lobby, a walnut console with a celadon vase of white
+Lift lobby        Brass architraves round the lift doors (the call panels and
+                  displays at them are LiftBuild's); two walnut benches
+                  facing across the lobby, a walnut console with a celadon vase of white
                   flowers at its west end, clear of the floor number plate
                   over its middle (5c3-31), a planter with a clipped shrub;
                   on the south wall the directory, over the console
                   the floor number, by the fire stair door its plate and an
-                  exit sign (section 15).
+                  exit sign (section 15). Lit dramatic and dim (brief 13
+                  item 23, Kit.LiftHall; every lift hall, G, 150, 151 and
+                  181, the same way): mostly dark under a dim fill from
+                  the ceiling (the Kit's darkest floor value), with tight
+                  warm spots, shadowed, from hidden carriers on the
+                  ceiling: one on each lift door and the floor in front of
+                  it, one on the floor number, one on the vase and one on
+                  each planter. The exit sign glows on its own (Neon), and
+                  LiftBuild's call panels and displays are lit.
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
                   an oatmeal sofa against the core with an armchair at each
                   end of an A7 table on slim legs, on a rug. Over the
@@ -1038,7 +1046,13 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   shadows): grill hoods (HoodLight SpotLight 3 / 16 / 60 deg)
                   and embers (EmberLight PointLight 1.2 / 8, fire colour) on
                   every grill table; oak-raft downlights (0.3 / 25); the
-                  portal soffit lines; the lift-lobby ceilings; the light
+                  portal soffit lines; the lift halls (Kit.LiftHall, all
+                  shadowed: the ceiling's fill LiftHallFill SurfaceLight
+                  0.5 / 24, the darkest floor value; a LiftDoorSpot
+                  SpotLight at 2 on each lift door; LiftSignSpot,
+                  LiftVaseSpot and LiftPlanterSpot at the picture light's
+                  brightness; each spot's Angle and Range follow from
+                  the hall's geometry); the light
                   shaft; the kitchen trough hood and butcher case; the
                   wordmark washers; table lamps (main lounge, bar lounge,
                   UMBRA); the HWA coves; the back-bars; the communal trench;
@@ -1070,7 +1084,7 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   hoods). Every light phase 5c3 adds casts no shadow; the
                   hood and ember lights of the main floor's 45 grill places
                   keep their shared Kit.Light entries, shadowed (item 4: a
-                  table's lights keep their values). 396 lights, 233 of
+                  table's lights keep their values). 415 lights, 252 of
                   them casting shadows (the offline build's count, section
                   18); small accent lights (a few
                   studs of range, or behind fabric) cast none. A part with
@@ -1306,14 +1320,29 @@ ECLIPSE           The one exception to slow and small, inside the club
                   drops; the beams, the lasers and the haze follow the
                   swell and the bursts; the LED walls, the halo's glow, the
                   corona, the north glass's lines and the door leak follow
-                  the level. The haze puffs drift and turn slowly; the mist
-                  drifts the same way, steady. The clock runs on frame time
-                  and drifts toward workspace:GetServerTimeNow(), so every
-                  player sees about the same show. The rig's Cue attribute
-                  (Music, Scan, Strobe, Hold, Off) is phase 6's hook for DJ
-                  and staff control. Parts are anchored and move by CFrame
-                  from the rest pose the server keeps, so nothing
-                  replicates and the snapshot stays stable.
+                  the level. Drops and peak bursts come from a loudness
+                  detector, except on a track with a cue map (Kit.ClubLife.
+                  Cues, published as ReplicatedStorage.ClubLife's
+                  CueMap_<key>): there ClubCues (ReplicatedStorage.
+                  DalbitClub) fires drop, break and burst looks at the
+                  track's own times from the player's Track and
+                  TimePosition: the lasers' rise starts CueLead early, a
+                  drop's flashes and wash cut land on the time
+                  (docs/detail-notes/eclipse-cues/README.md). There the
+                  detector fires no drops, and no peaks within
+                  CuePeakWindow of a burst entry (elsewhere its peaks still
+                  run). The maps
+                  hold b4's high-confidence times from
+                  docs/detail-notes/eclipse-cues/cues.md, builds left out.
+                  The haze puffs drift and turn slowly; the mist drifts the
+                  same way, steady. The clock runs on
+                  frame time and drifts toward
+                  workspace:GetServerTimeNow(), so every player sees about
+                  the same show. The rig's Cue attribute (Music, Scan,
+                  Strobe, Hold, Off) is phase 6's hook for DJ and staff
+                  control. Parts are anchored and move by CFrame from the
+                  rest pose the server keeps, so nothing replicates and the
+                  snapshot stays stable.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so
@@ -1503,8 +1532,10 @@ does not build them, so the Building snapshot is unchanged.
   ReplicatedStorage.DalbitClub     ClubShake (camera shake, Hina's drop
         hands-up) and DanceHud (dance button, move picker, DANCE random
         mode, SPEED and SHAKE sliders): Scripts with RunContext Client.
+        ClubCues (ModuleScript): reads the cue maps for ClubRig.
   ReplicatedStorage.ClubLife       Configuration of attributes ClubLife sets:
-        one per Kit.ClubLife.Client entry, ClubMin/ClubMax (the club box,
+        one per Kit.ClubLife.Client entry (CueMap_<key> per ECLIPSE track,
+        CueLead and SeekJump among them), ClubMin/ClubMax (the club box,
         vestibule included) and VestibuleMin/VestibuleMax (in the club =
         inside the first, outside the second), PitCenter, PitRadii (the
         pit's half-size with its step, so the shake's full strength covers
@@ -2143,8 +2174,9 @@ inside them, props in each zone's Props folder:
              in 2-stud bands with brass rings.
   Core       Both floors: banded outer walls, the 12-wide core door with
              brass pocket leaves, the lift lobby (dark stone walls, floor and
-             ceiling at +14, six pairs of brass lift door leaves, shut in
-             Edit, not structural, slid open by the lifts: section 22), the
+             ceiling at +14 with its dim fill, six pairs of brass lift door
+             leaves, shut in Edit, not structural, slid open by the lifts:
+             section 22, a spot over each pair on a hidden carrier), the
              service lift door (west on the main floor, north below) and the
              fire stair door (lobby back wall above, core north face below),
              both closed.
