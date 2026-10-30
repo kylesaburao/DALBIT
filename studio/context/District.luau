@@ -25,7 +25,7 @@ local District = {}
 
 -- Finishes: palette entries, and two compositions of a palette material with a palette colour (no new
 -- colour): the road is asphalt in the Charcoal walls' colour, the centre line the tableware's paint in
--- brass's colour. The signal lenses' lit colours are palette colours (CarMotion lights them).
+-- brass's colour. The signal lenses' lit colours are Context.Finish's signal entries (CarMotion lights them).
 local F = {
 	Road = { M.Asphalt, P.Charcoal[2] },
 	Paving = P.Paving,
@@ -59,9 +59,10 @@ local F = {
 	LampLens = P.Glow,
 }
 District.Finish = F
+local CF = Context.Finish
 District.LitColor = {
-	red = P.Kimchi[2], amber = P.Gold[2], green = P.ExitGreen[2], arrow = P.ExitGreen[2],
-	walk = P.ExitGreen[2], dont = P.Kimchi[2],
+	red = CF.SignalRed[2], amber = CF.SignalAmber[2], green = CF.SignalGreen[2], arrow = CF.SignalGreen[2],
+	walk = CF.SignalGreen[2], dont = CF.SignalRed[2],
 }
 
 -- Out of reach (heads, arms, canopies, lenses, markings): no collision. Uprights a walker meets at street level
@@ -134,8 +135,45 @@ function Build:finish()
 end
 
 -- ----------------------------------------------------------------------------------------- geometry
+-- Kit's part helpers at street-relative heights: every z here is above the street, at world height
+-- DP.GROUND_Z + z (Kit.Y0 belongs to the building and stays as it is).
+local GZ = DP.GROUND_Z
+local W = {}
+function W.world(x, y, z)
+	return Kit.world(x, y, GZ + z)
+end
+function W.box(parent, name, x0, y0, z0, x1, y1, z1, finish, opts)
+	return Kit.box(parent, name, x0, y0, GZ + z0, x1, y1, GZ + z1, finish, opts)
+end
+function W.boxAt(parent, name, cx, cy, cz, sx, sy, sz, yaw, finish, opts)
+	return Kit.boxAt(parent, name, cx, cy, GZ + cz, sx, sy, sz, yaw, finish, opts)
+end
+function W.cylinder(parent, name, cx, cy, z0, z1, r, finish, opts)
+	return Kit.cylinder(parent, name, cx, cy, GZ + z0, GZ + z1, r, finish, opts)
+end
+function W.segment(parent, name, x0, y0, z0, x1, y1, z1, w, finish, opts)
+	return Kit.segment(parent, name, x0, y0, GZ + z0, x1, y1, GZ + z1, w, finish, opts)
+end
+function W.tube(parent, name, x0, y0, z0, x1, y1, z1, r, finish, opts)
+	return Kit.tube(parent, name, x0, y0, GZ + z0, x1, y1, GZ + z1, r, finish, opts)
+end
+-- Kit.run of plan points ({x, y}) in the band z0..z1, or of points {x, y, z} with a section in any plane
+function W.run(parent, name, points, section, finish, opts)
+	local sec = table.clone(section)
+	local pts = points
+	if sec.z0 then
+		sec.z0, sec.z1 = GZ + sec.z0, GZ + sec.z1
+	else
+		pts = {}
+		for i, q in points do
+			pts[i] = { q[1], q[2], GZ + q[3] }
+		end
+	end
+	return Kit.run(parent, name, pts, sec, finish, opts)
+end
+
 local function rect(m, name, r, z0, z1, finish, opts)
-	return Kit.box(m, name, r[1], r[2], z0, r[3], r[4], z1, finish, opts or SOLID)
+	return W.box(m, name, r[1], r[2], z0, r[3], r[4], z1, finish, opts or SOLID)
 end
 
 local function plate(m, name, r, z, finish)
@@ -151,7 +189,7 @@ local function prism(m, name, A, B, C, z0, z1, finish)
 	local p = Instance.new("WedgePart")
 	p.Name = name
 	p.Size = Vector3.new(z1 - z0, ly.Magnitude, lz.Magnitude)
-	p.CFrame = CFrame.fromMatrix(Kit.world((B[1] + C[1]) / 2, (B[2] + C[2]) / 2, (z0 + z1) / 2), ly.Unit:Cross(lz.Unit),
+	p.CFrame = CFrame.fromMatrix(W.world((B[1] + C[1]) / 2, (B[2] + C[2]) / 2, (z0 + z1) / 2), ly.Unit:Cross(lz.Unit),
 		ly.Unit, lz.Unit)
 	Kit.finish(p, finish)
 	p.Parent = m
@@ -197,7 +235,7 @@ local function planRun(m, name, run, across, z0, z1, finish, ends, opts)
 		return spec and ends and ends[spec] or nil
 	end
 	o.start, o.finish = e(run.start), e(run.finish)
-	return Kit.run(m, name, run.pts, { across = across, z0 = z0, z1 = z1 }, finish, o)
+	return W.run(m, name, run.pts, { across = across, z0 = z0, z1 = z1 }, finish, o)
 end
 
 -- A guard's three runs (stainless shoe, glass, brass top rail) on one centre line at floor z. Its free
@@ -216,7 +254,7 @@ end
 -- A box from plan point a to b ({x, y, z}), wide across (horizontal) and thick normal to it, its ends
 -- square to it: an inclined member (an escalator's truss, glass, handrail).
 local function slope(m, name, a, b, wide, thick, finish, opts)
-	local pa, pb = Kit.world(a[1], a[2], a[3]), Kit.world(b[1], b[2], b[3])
+	local pa, pb = W.world(a[1], a[2], a[3]), W.world(b[1], b[2], b[3])
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Size = Vector3.new(wide, thick, (pb - pa).Magnitude)
@@ -346,7 +384,7 @@ local function regions(B, rng)
 			if k % D.median_tree == 1 then
 				District.tree(B:sink("Street_BV", "Furniture", false), x, y, 0, rng, false)
 			else
-				Kit.boxAt(B:sink("Street_BV", "Furniture", false), "Shrub", x, y, D.shrub.h / 2, D.shrub.w, D.shrub.w,
+				W.boxAt(B:sink("Street_BV", "Furniture", false), "Shrub", x, y, D.shrub.h / 2, D.shrub.w, D.shrub.w,
 					D.shrub.h, rng:NextNumber(0, CT.tree.yaw), F.Foliage, DECOR)
 			end
 		end
@@ -380,7 +418,7 @@ end
 
 -- -------------------------------------------------------------------------------------------- signals
 local function lamp(m, nd, h, colour, a, b, r)
-	local p = Kit.tube(m, "Lamp", a[1], a[2], a[3], b[1], b[2], b[3], r, F.Lens, DECOR)
+	local p = W.tube(m, "Lamp", a[1], a[2], a[3], b[1], b[2], b[3], r, F.Lens, DECOR)
 	p:SetAttribute("Node", nd)
 	p:SetAttribute("Phase", h[10])
 	p:SetAttribute("Approach", h[9])
@@ -403,7 +441,7 @@ local function head(B, name, nd, h)
 	local tall = car and lampD + 2 * H.rim or #lamps * H.pitch + 2 * H.rim
 	local deep = car and H.d or D.ped.d
 	local hx = math.abs(along[1]) > math.abs(along[2])
-	local box = Kit.boxAt(B:sink(name, "Signals", true), "Housing", x, y, z, hx and wide or deep, hx and deep or wide,
+	local housing = W.boxAt(B:sink(name, "Signals", true), "Housing", x, y, z, hx and wide or deep, hx and deep or wide,
 		tall, 0, F.Housing, DECOR)
 	local lm = B:sink(name, "Lamps", false)
 	for i, colour in lamps do
@@ -412,7 +450,7 @@ local function head(B, name, nd, h)
 		local cx, cy = x + along[1] * off + face[1] * deep / 2, y + along[2] * off + face[2] * deep / 2
 		lamp(lm, nd, h, colour, { cx, cy, z + up }, { cx + face[1] * H.back, cy + face[2] * H.back, z + up }, lampD / 2)
 	end
-	return box, z + tall / 2
+	return housing, z + tall / 2
 end
 
 local function signals(B)
@@ -447,14 +485,14 @@ local function signals(B)
 				top = math.max(top, t + D.head.rim)
 			end
 			local m = B:sink(name, "Signals", true)
-			Kit.cylinder(m, "SignalPole", x, y, 0, top, D.pole_r, F.Pole, UPRIGHT)
-			Kit.cylinder(m, "SignalBase", x, y, 0, D.base.h, D.base.r, F.Pole, UPRIGHT)
+			W.cylinder(m, "SignalPole", x, y, 0, top, D.pole_r, F.Pole, UPRIGHT)
+			W.cylinder(m, "SignalBase", x, y, 0, D.base.h, D.base.r, F.Pole, UPRIGHT)
 			for _, a in pole.arms do
-				Kit.segment(m, "MastArm", x, y, a[3], a[1], a[2], a[3], D.arm_t, F.Pole, DECOR)
+				W.segment(m, "MastArm", x, y, a[3], a[1], a[2], a[3], D.arm_t, F.Pole, DECOR)
 			end
 			for _, bl in pole.blades do
 				local hx = math.abs(bl[4]) > math.abs(bl[5])
-				local part = Kit.boxAt(B:sink(name, "Lamps", false), "StreetName", bl[1], bl[2], bl[3],
+				local part = W.boxAt(B:sink(name, "Lamps", false), "StreetName", bl[1], bl[2], bl[3],
 					hx and D.blade.l or D.blade.t, hx and D.blade.t or D.blade.l, D.blade.h, 0, F.Blade, DECOR)
 				local street
 				for _, st in DP.STREETS do
@@ -467,7 +505,7 @@ local function signals(B)
 		end
 		if #n.cabinet > 0 then
 			local C = D.cabinet
-			Kit.boxAt(B:sink(name, "Signals", true), "SignalCabinet", n.cabinet[1], n.cabinet[2], C.h / 2, C.w, C.d, C.h, 0,
+			W.boxAt(B:sink(name, "Signals", true), "SignalCabinet", n.cabinet[1], n.cabinet[2], C.h / 2, C.w, C.d, C.h, 0,
 				F.Pole, UPRIGHT)
 		end
 	end
@@ -492,8 +530,8 @@ local function deck(B)
 	end
 	for _, c in K.cols do
 		local m = B:sink("Deck_" .. c[3], "Deck", true)
-		Kit.cylinder(m, "Column", c[1], c[2], 0, under - D.cap.h, D.col_r, F.Structure)
-		Kit.cylinder(m, "ColumnCap", c[1], c[2], under - D.cap.h, under, D.col_r + D.cap.grow, F.Structure)
+		W.cylinder(m, "Column", c[1], c[2], 0, under - D.cap.h, D.col_r, F.Structure)
+		W.cylinder(m, "ColumnCap", c[1], c[2], under - D.cap.h, under, D.col_r + D.cap.grow, F.Structure)
 	end
 	for _, run in K.guards do
 		local x, y = midpoint(run.pts)
@@ -528,7 +566,7 @@ local function pitchedGuard(m, u, lo, len, side, z0, z1, h)
 		local reach = len + into
 		local a = { ox, oy, z0 + mid }
 		local b = { ox + u[1] * reach, oy + u[2] * reach, z0 + mid + (z1 - z0) * reach / len }
-		Kit.run(m, l[1], { a, b }, { across = (l[4] - l[3]) * cos, depth = l[2], normal = { n[1], n[2], 0 } }, l[5],
+		W.run(m, l[1], { a, b }, { across = (l[4] - l[3]) * cos, depth = l[2], normal = { n[1], n[2], 0 } }, l[5],
 			{ start = { abut = 0, across = Kit.Joint.UP }, finish = { abut = 0, across = Kit.Joint.UP } })
 	end
 end
@@ -589,7 +627,7 @@ local function stairs(B)
 		for i = 1, steps do
 			local s = land + (i - 0.5) * depth
 			local c = at(s, 0, (i - 1) * E.rise)
-			Kit.boxAt(m, "EscalatorStep", c[1], c[2], (i - 0.5) * E.rise, math.abs(u[1]) * depth + math.abs(px) * inner,
+			W.boxAt(m, "EscalatorStep", c[1], c[2], (i - 0.5) * E.rise, math.abs(u[1]) * depth + math.abs(px) * inner,
 				math.abs(u[2]) * depth + math.abs(py) * inner, E.rise, 0, F.Grate)
 		end
 		for _, side in { -1, 1 } do
@@ -631,13 +669,13 @@ local function market(B)
 		local p = B:sink(name, "PlazaProps", false)
 		for _, x in { r[1] + S.stall_post / 2, r[3] - S.stall_post / 2 } do
 			for _, y in { r[2] + S.stall_post / 2, r[4] - S.stall_post / 2 } do
-				Kit.boxAt(p, "StallPost", x, y, zs + S.stall_h / 2, S.stall_post, S.stall_post, S.stall_h, 0, F.Metal)
+				W.boxAt(p, "StallPost", x, y, zs + S.stall_h / 2, S.stall_post, S.stall_post, S.stall_h, 0, F.Metal)
 			end
 		end
-		Kit.box(p, "StallCounter", r[1] + S.stall_post, r[2], zs, r[3] - S.stall_post, r[2] + S.counter_d, zs + S.counter_h,
+		W.box(p, "StallCounter", r[1] + S.stall_post, r[2], zs, r[3] - S.stall_post, r[2] + S.counter_d, zs + S.counter_h,
 			F.Seat)
-		Kit.box(p, "StallCanopy", r[1], r[2], zs + S.stall_h, r[3], r[4], zs + S.stall_h + S.roof_t, F.Fabric)
-		local bulb = Kit.boxAt(p, "StallLamp", (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zs + S.stall_h - D.stall_light,
+		W.box(p, "StallCanopy", r[1], r[2], zs + S.stall_h, r[3], r[4], zs + S.stall_h + S.roof_t, F.Fabric)
+		local bulb = W.boxAt(p, "StallLamp", (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zs + S.stall_h - D.stall_light,
 			S.stall_post, S.stall_post, S.stall_post, 0, F.LampLens, DECOR)
 		Kit.light(bulb, "Lamp")
 	end
@@ -662,22 +700,22 @@ local function shelter(B)
 	local h = S.post / 2
 	for _, x in { r[1] + h, r[3] - h } do
 		for _, y in { r[2] + h, r[4] - h } do
-			Kit.boxAt(m, "ShelterPost", x, y, (S.h - S.roof_t) / 2, S.post, S.post, S.h - S.roof_t, 0, F.Metal)
+			W.boxAt(m, "ShelterPost", x, y, (S.h - S.roof_t) / 2, S.post, S.post, S.h - S.roof_t, 0, F.Metal)
 		end
 	end
-	Kit.box(m, "ShelterRoof", r[1], r[2], S.h - S.roof_t, r[3], r[4], S.h, F.Metal)
+	W.box(m, "ShelterRoof", r[1], r[2], S.h - S.roof_t, r[3], r[4], S.h, F.Metal)
 	-- the glass back along the walk's back edge, between the posts
-	Kit.box(m, "ShelterGlass", r[1] + S.post, r[4] - S.post, 0, r[3] - S.post, r[4], S.h - S.roof_t, F.Glass)
+	W.box(m, "ShelterGlass", r[1] + S.post, r[4] - S.post, 0, r[3] - S.post, r[4], S.h - S.roof_t, F.Glass)
 	local p = B:sink(name, "PlazaProps", false)
 	local seatZ = Plan.SEAT_Z
-	Kit.box(p, "Seat", r[1] + S.post, r[4] - S.post - D.bench.d, seatZ - KD.SEAT_T, r[3] - S.post, r[4] - S.post, seatZ,
+	W.box(p, "Seat", r[1] + S.post, r[4] - S.post - D.bench.d, seatZ - KD.SEAT_T, r[3] - S.post, r[4] - S.post, seatZ,
 		F.Seat, { className = "Seat" })
 	-- the route board: an unlit painted panel at the west end, facing the street
 	local B_ = S.board
-	local board = Kit.box(p, "RouteBoard", r[1] + S.post, r[2] + S.post, B_.h / 2, r[1] + S.post + B_.w,
+	local board = W.box(p, "RouteBoard", r[1] + S.post, r[2] + S.post, B_.h / 2, r[1] + S.post + B_.w,
 		r[2] + S.post + B_.t, B_.h / 2 + B_.h, F.Blade)
 	lettering(board, Enum.NormalId.Back, { "달빛 정류장", "DALBIT STOP" }, D.blade.pps, D.blade.text / 2)
-	local light = Kit.box(p, "ShelterLight", r[1] + S.post, r[2] + S.post, S.h - S.roof_t - PLATE_T, r[3] - S.post,
+	local light = W.box(p, "ShelterLight", r[1] + S.post, r[2] + S.post, S.h - S.roof_t - PLATE_T, r[3] - S.post,
 		r[4] - S.post, S.h - S.roof_t, F.LampLens, DECOR)
 	Kit.light(light, "Lamp")
 end
@@ -689,12 +727,12 @@ function District.tree(m, x, y, z, rng, grate)
 	local T = D.tree
 	local sz = rng:NextNumber(T.canopy[1], T.canopy[2])
 	if grate then
-		Kit.boxAt(m, "TreeGrate", x, y, z + PLATE_T, T.grate, T.grate, 2 * PLATE_T, 0, F.Grate, DECOR)
+		W.boxAt(m, "TreeGrate", x, y, z + PLATE_T, T.grate, T.grate, 2 * PLATE_T, 0, F.Grate, DECOR)
 	end
-	Kit.boxAt(m, "Trunk", x, y, z + T.clear / 2, T.trunk, T.trunk, T.clear, 0, F.Bark, UPRIGHT)
-	Kit.boxAt(m, "Canopy", x, y, z + T.clear + sz * CT.garden.canopy_h / 2, sz, sz, sz * CT.garden.canopy_h,
+	W.boxAt(m, "Trunk", x, y, z + T.clear / 2, T.trunk, T.trunk, T.clear, 0, F.Bark, UPRIGHT)
+	W.boxAt(m, "Canopy", x, y, z + T.clear + sz * CT.garden.canopy_h / 2, sz, sz, sz * CT.garden.canopy_h,
 		rng:NextNumber(0, CT.tree.yaw), F.Foliage, DECOR)
-	Kit.boxAt(m, "Canopy", x, y, z + T.clear + sz * CT.garden.top_rise + sz * CT.garden.top_h / 2, sz * CT.tree.top,
+	W.boxAt(m, "Canopy", x, y, z + T.clear + sz * CT.garden.top_rise + sz * CT.garden.top_h / 2, sz * CT.tree.top,
 		sz * CT.tree.top, sz * CT.garden.top_h, rng:NextNumber(0, CT.tree.yaw), F.Foliage, DECOR)
 end
 
@@ -711,13 +749,13 @@ local function furniture(B, rng)
 		local m = sink(l[1], l[2])
 		local x, y, fx, fy = l[1], l[2], l[3], l[4]
 		-- the head leans over the walk (toward face) on its arm
-		Kit.cylinder(m, "LampPole", x, y, 0, L.h, L.r, F.Pole, UPRIGHT)
+		W.cylinder(m, "LampPole", x, y, 0, L.h, L.r, F.Pole, UPRIGHT)
 		local hx, hy = x + fx * L.arm, y + fy * L.arm
-		Kit.segment(m, "LampArm", x, y, L.h, hx, hy, L.h, 2 * L.r, F.Pole, DECOR)
+		W.segment(m, "LampArm", x, y, L.h, hx, hy, L.h, 2 * L.r, F.Pole, DECOR)
 		local hw = math.abs(fx) > math.abs(fy)
-		Kit.boxAt(m, "LampHead", hx, hy, L.h - L.head.h / 2, hw and L.head.w or L.head.d, hw and L.head.d or L.head.w,
+		W.boxAt(m, "LampHead", hx, hy, L.h - L.head.h / 2, hw and L.head.w or L.head.d, hw and L.head.d or L.head.w,
 			L.head.h, 0, F.Pole, DECOR)
-		local lens = Kit.boxAt(m, "LampLens", hx, hy, L.h - L.head.h - PLATE_T / 2, (hw and L.head.w or L.head.d) - L.r,
+		local lens = W.boxAt(m, "LampLens", hx, hy, L.h - L.head.h - PLATE_T / 2, (hw and L.head.w or L.head.d) - L.r,
 			(hw and L.head.d or L.head.w) - L.r, PLATE_T, 0, F.LampLens, DECOR)
 		Kit.light(lens, "StreetLamp")
 	end
@@ -727,30 +765,30 @@ local function furniture(B, rng)
 		local x, y, fx, fy = b[1], b[2], b[3], b[4]
 		local yaw = yawOf({ -fy, fx })          -- the bench runs across its facing
 		local seatZ = Plan.SEAT_Z
-		Kit.boxAt(m, "Seat", x, y, seatZ - KD.SEAT_T / 2, Bn.l, Bn.d, KD.SEAT_T, yaw, F.Seat, { className = "Seat" })
+		W.boxAt(m, "Seat", x, y, seatZ - KD.SEAT_T / 2, Bn.l, Bn.d, KD.SEAT_T, yaw, F.Seat, { className = "Seat" })
 		local bx, by = x - fx * (Bn.d / 2 - Bn.back_t / 2), y - fy * (Bn.d / 2 - Bn.back_t / 2)
-		Kit.boxAt(m, "BenchBack", bx, by, seatZ + Bn.back / 2, Bn.l, Bn.back_t, Bn.back, yaw, F.Seat)
+		W.boxAt(m, "BenchBack", bx, by, seatZ + Bn.back / 2, Bn.l, Bn.back_t, Bn.back, yaw, F.Seat)
 		for _, s in { -1, 1 } do
 			local lx, ly = x + fy * s * (Bn.l / 2 - Bn.leg), y - fx * s * (Bn.l / 2 - Bn.leg)
-			Kit.boxAt(m, "BenchLeg", lx, ly, (seatZ - KD.SEAT_T) / 2, Bn.leg, Bn.d, seatZ - KD.SEAT_T, yaw, F.Metal)
+			W.boxAt(m, "BenchLeg", lx, ly, (seatZ - KD.SEAT_T) / 2, Bn.leg, Bn.d, seatZ - KD.SEAT_T, yaw, F.Metal)
 		end
 	end
 	local Bi = D.bin
 	for _, b in Fu.bin do
 		local m = sink(b[1], b[2])
-		Kit.boxAt(m, "Bin", b[1], b[2], (Bi.h - Bi.lid) / 2, Bi.w, Bi.w, Bi.h - Bi.lid, 0, F.Metal)
-		Kit.boxAt(m, "BinLid", b[1], b[2], Bi.h - Bi.lid / 2, Bi.w, Bi.w, Bi.lid, 0, F.Steel)
+		W.boxAt(m, "Bin", b[1], b[2], (Bi.h - Bi.lid) / 2, Bi.w, Bi.w, Bi.h - Bi.lid, 0, F.Metal)
+		W.boxAt(m, "BinLid", b[1], b[2], Bi.h - Bi.lid / 2, Bi.w, Bi.w, Bi.lid, 0, F.Steel)
 	end
 	local Bo = D.bollard
 	for _, b in Fu.bollard do
-		Kit.cylinder(sink(b[1], b[2]), "Bollard", b[1], b[2], 0, Bo.h, Bo.r, F.Stone)
+		W.cylinder(sink(b[1], b[2]), "Bollard", b[1], b[2], 0, Bo.h, Bo.r, F.Stone)
 	end
 	local Pl = D.planter
 	for _, b in Fu.planter do
 		local m = sink(b[1], b[2])
 		local yaw = yawOf({ b[3], b[4] })
-		Kit.boxAt(m, "Planter", b[1], b[2], Pl.h / 2, Pl.l, Pl.w, Pl.h, yaw, F.Structure)
-		Kit.boxAt(m, "PlanterShrub", b[1], b[2], Pl.h + D.shrub.h / 2, Pl.l - D.curb_w, Pl.w - D.curb_w, D.shrub.h, yaw,
+		W.boxAt(m, "Planter", b[1], b[2], Pl.h / 2, Pl.l, Pl.w, Pl.h, yaw, F.Structure)
+		W.boxAt(m, "PlanterShrub", b[1], b[2], Pl.h + D.shrub.h / 2, Pl.l - D.curb_w, Pl.w - D.curb_w, D.shrub.h, yaw,
 			F.Foliage, DECOR)
 	end
 	local R = D.rack
@@ -758,16 +796,16 @@ local function furniture(B, rng)
 		local m = sink(b[1], b[2])
 		local fx, fy = b[3], b[4]
 		local ax, ay = -fy, fx                  -- the rail runs across the facing
-		Kit.segment(m, "RackRail", b[1] - ax * R.l / 2, b[2] - ay * R.l / 2, R.t, b[1] + ax * R.l / 2, b[2] + ay * R.l / 2, R.t,
+		W.segment(m, "RackRail", b[1] - ax * R.l / 2, b[2] - ay * R.l / 2, R.t, b[1] + ax * R.l / 2, b[2] + ay * R.l / 2, R.t,
 			2 * R.t, F.Steel)
 		for k = 1, R.hoops do
 			local a = (k - (R.hoops + 1) / 2) * R.l / R.hoops
 			local cx, cy = b[1] + ax * a, b[2] + ay * a
 			local p0 = { cx - fx * R.r, cy - fy * R.r }
 			local p1 = { cx + fx * R.r, cy + fy * R.r }
-			Kit.tube(m, "RackHoop", p0[1], p0[2], 0, p0[1], p0[2], 2 * R.r, R.t, F.Steel)
-			Kit.tube(m, "RackHoop", p1[1], p1[2], 0, p1[1], p1[2], 2 * R.r, R.t, F.Steel)
-			Kit.tube(m, "RackHoop", p0[1], p0[2], 2 * R.r, p1[1], p1[2], 2 * R.r, R.t, F.Steel)
+			W.tube(m, "RackHoop", p0[1], p0[2], 0, p0[1], p0[2], 2 * R.r, R.t, F.Steel)
+			W.tube(m, "RackHoop", p1[1], p1[2], 0, p1[1], p1[2], 2 * R.r, R.t, F.Steel)
+			W.tube(m, "RackHoop", p0[1], p0[2], 2 * R.r, p1[1], p1[2], 2 * R.r, R.t, F.Steel)
 		end
 	end
 end
@@ -789,7 +827,8 @@ function District.build(folder)
 	shelter(B)
 	furniture(B, rng)
 	B:finish()
-	-- the buildings and the cars, when their modules are present (a module that fails to load warns)
+	-- the buildings, the cars and the street's sound, when their modules are present (a module that fails to
+	-- load warns)
 	local function optional(name)
 		local child = script.Parent:FindFirstChild(name)
 		if not child then
@@ -811,6 +850,11 @@ function District.build(folder)
 	local Traffic = optional("Traffic")
 	if Traffic then
 		Traffic.build(folder)
+	end
+	-- the street's sound carriers and its client sound, after the cars (it clones into folder.Traffic)
+	local DistrictSound = optional("DistrictSound")
+	if DistrictSound then
+		DistrictSound.build(folder)
 	end
 	return folder, B.models
 end

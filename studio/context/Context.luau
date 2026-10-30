@@ -5,6 +5,7 @@
 -- Mirror of studio/context/Context.luau in the project folder.
 local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
 local CP = require(script.Parent.ContextPlan)
+local DP = require(script.Parent.DistrictPlan) -- the ground district: the players' reach on the tower bases
 local TaxiMotion = script.Parent.TaxiMotion   -- Script template (RunContext Client), cloned by Context.taxis
 local Plan = Kit.Plan
 local P = Kit.Palette
@@ -31,6 +32,11 @@ Context.Finish = {
 	-- the lit windows' warm glow at night (the user, DECISIONS 5d-24): never built; each client's CityLights blends
 	-- the Lit panels toward its colour from Blue to Night (Kit.Atmosphere.CityGlow), so the snapshot doesn't change
 	NightGlow = { M.Neon, rgb(255, 190, 120) },
+	-- the ground district's signal lenses, lit (the user's new colours, brief 15 section 1e item 13): standard
+	-- traffic-signal hues as Neon, which CarMotion sets on a lit lens; the built lens is dark (District: Water)
+	SignalRed = { M.Neon, rgb(230, 36, 28) },    -- stop and don't walk: a signal red, a touch toward orange as LEDs read
+	SignalAmber = { M.Neon, rgb(245, 158, 18) }, -- amber: the yellow-orange between the two
+	SignalGreen = { M.Neon, rgb(18, 196, 132) }, -- go, the arrow and walk: Korea's blue-green signal green
 }
 local F = Context.Finish
 -- Signature-tower finishes, approved by the user (2026-10-28) as starting values to be judged in
@@ -45,11 +51,29 @@ for name, v in SIGNATURE do
 	F[name] = CP.SIGNATURE_FINISHES[name] and v[1] or v[2]
 end
 
--- Every context piece is out of reach and decorative: no collision, no touch, no shadow.
+-- Every context piece is out of reach and decorative: no collision, no touch, no shadow, except where the ground
+-- district and the Sky Garden bring players to it (reach, below).
 local OPT = { decor = true, CastShadow = false }
 local FLOOR = Plan.Z_MAIN - Plan.Z_LOWER   -- the junction's floor-to-floor, used by every tower
 local MAX_PART = 2048                       -- Roblox's largest part dimension
 local DT = CP.DETAIL                        -- detailing of the shared constructors
+
+-- The parts of model within the players' reach collide: every part whose lowest point lies below plan height top
+-- (its vertical extent from its CFrame and Size, so turned and tilted parts count right). Only CanCollide changes;
+-- CanTouch and CastShadow stay as built. A part that spans top (the lowest piece of a tower's glass mass, up to
+-- MAX_PART tall) collides over its whole height: it is the facade's face, so nothing reachable changes above.
+local function reach(model, top)
+	local limit = Kit.world(0, 0, top).Y
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			local cf, s = p.CFrame, p.Size
+			local half = (math.abs(cf.XVector.Y) * s.X + math.abs(cf.YVector.Y) * s.Y + math.abs(cf.ZVector.Y) * s.Z) / 2
+			if cf.Position.Y - half < limit then
+				p.CanCollide = true
+			end
+		end
+	end
+end
 
 -- Box from plan extents, split vertically into parts no taller than MAX_PART.
 local function tall(m, name, x0, y0, z0, x1, y1, z1, finish)
@@ -1485,6 +1509,8 @@ function Context.tower(folder, t)
 	k.open("Shaft")
 	designs[t.design](k, D)
 	k.flush()
+	-- the base, from the ground to the players' reach from the district's deck (DistrictPlan.REACH), collides
+	reach(model, CP.GROUND_Z + DP.REACH)
 	return Kit.structural(model)
 end
 
@@ -1524,6 +1550,10 @@ function Context.ownTower(folder)
 			c = c, hx = h, hy = h, z0 = z0, z1 = z0 + jh, deck = dk, out = 0, cols = cols,
 			room_in = 2 * Plan.COLS[1][1], trees = O.trees, green = true, rng = rng, bare = bare,
 		})
+		if bare then
+			-- the build that owns the floor brings players onto it: its decks and columns collide
+			reach(m, z0 + jh)
+		end
 		flush(model)
 	end
 	seg("Above", Plan.Z_DECK_TOP, upJ)
@@ -1535,9 +1565,10 @@ function Context.ownTower(folder)
 	flush(model)
 	seg("Below", downJ + jh, Plan.Z_DECK_BOT)
 	junction("JunctionBelow", downJ)
-	-- the Base starts on the podium: the G lobby hall's double height (district_plan.py LOBBY_H, 2 x FLOOR), whose
-	-- two storeys round the hall the district's Shophouse builds (Shophouse.hall: the podium, Persistent)
-	seg("Base", CP.GROUND_Z + 2 * FLOOR, downJ)
+	-- the Base starts on the podium round the G lobby hall, which the district's Shophouse builds (Persistent)
+	seg("Base", CP.GROUND_Z + O.lobby_floors * FLOOR, downJ)
+	-- the base within the players' reach collides (below the podium's top today, so none of the Base)
+	reach(model, CP.GROUND_Z + DP.REACH)
 	return Kit.structural(model)
 end
 
