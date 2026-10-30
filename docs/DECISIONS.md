@@ -1258,6 +1258,8 @@ counts, §19 the place run).
 | 5c3-22 | Lock cases (the 5s-7 rule, b2's call; each module's header or Kit section records them) | — | **Circulation**: locked the restroom blocks' shells, walls, linings, ceilings, thresholds and door casings, the main block's cap, the lift doors' architraves, the stair's cap rail and nosings; unlocked the door leaves, stalls, vanities, basins, taps, mirrors, downlights, WCs, accessories, lobby furniture, the pendant and the signs. **Architecture**: locked the panelling, skirting, crown, casings, cladding, ceiling services, thresholds, inlays, sills and shade pockets; unlocked the hardware on leaves, the blinds and the mats. **Hall**: locked the hanji field's grid and hanji (wall cladding); unlocked its lit sheets, the moon (art with a light), the living and wine walls (fittings with lights, as the back-bars), the coffee bar (5s-3: built-in bar counters stay unlocked), the planters and trees, the seokdeung. **Dining**: the floor-seating platform locked (`Fitout.platform`, as 5c2-10's); the rest is furniture. **Service**: nothing new locked (the kitchen's counter walls and back upstand stay locked; the ripple sheets move) | Current |
 | 5c3-23 | Kit names defined twice (4192621) | — | The unswapped 5c3 candidate's diff showed ECLIPSE's lectern tablets resized: hall's Kit section redefined 5c1's, 5c2's and service's `TABLET_*`, `TIN_*`, `MEAT_CUTS` and `CUP_*`, a later section's value silently overriding an earlier one's. **Hall's renamed** (`HOST_TABLET_*`, `MEAT_TRAY_CUTS`, `TEA_TIN_*`, `BAR_CUP_*`; the meat fridge's trays back to 2 cuts each, where service's 8 had overridden them), and **`build_mock_test.py` now fails first on any `Kit.Detail`, `Kit.Light` or `Kit.Motion` name defined twice in Kit.luau** (README §17 item 10) | Current |
 | 5c3-24 | Brief 08 item 25, 5c2's follow-ups (the user, 2026-10-30, both rec; 784cd09) | — | **One dim, warm hidden downlight per furnished HWA private room** (`ROOM_DOWNLIGHTS`, `Kit.Light.RoomDown`: half a `HwaDown`'s brightness, its range, a 90 deg cone, no shadows), the hoods unchanged; north room 4's east table, past B3, gets none of its own (one per room, as asked; an end-review note). **The stone pots' and stockpots' steam in the engine's smoke texture** (`Kit.Motion.SteamTexture`), fainter and slower; the grill smoke keeps the default texture. The rooms' trim faces named (`ROOM_FACE_*`) | Current |
+| 5c3-25 | Brief 08 item 26 (the user, 2026-10-30, from a capture of the core door's reveal from the hall) | — | **No restroom sign and no menu at the lift portal**: the restroom blade on the core door's west reveal (both floors; its arrow pointed the wrong way) and the main lobby's L3 menu light box are removed, with their Kit sizes, Finish roles (`MenuFrame`, `MenuFace`) and texts. The menu box had first been made decor (231113e): solid, it stood out beside the 12-wide core door and closed every width-12 route from the lift in the Play walk gate (stair top, host desk, portal, east wing), which pass without it. The reveal's z-fighting and the gate's coplanar check: 5j rows | Current |
+| 5c3-26 | The walk gate after the 5c3 swap (Play, the 7 swing doors held open) | — | **317 targets, 20 NoPath, accepted as G1-class navmesh limits (rec)**: each lane is built at or a little over its registered width and the pathfinder at that radius finds no way, one step down it does. 19 pass at radius less 0.5: the DJ front and the three standing-table lanes (12.00 built; accepted in phase 3's pathfinding row), the lounge lane by the restroom block (12.45 built, casing post to channel cube), both restrooms' aisle and vanity targets, two east-wing table pairs, the club high-top stool and the lower west rooms' tables and sideboard (failing before 5c3 too). The east-wing pair at (223.5, 82.5) passes at radius 2: a chair aisle 6.43 built between two tables' chair crests, registered 6. NPCs use radius 2 or less at the tables, as UMBRA's seats | Current |
 
 ### Made while building (phase 5c3, reported to the director)
 
@@ -1284,12 +1286,10 @@ counts, §19 the place run).
 
 ### Open for the place run (5j and 5c3)
 
-- The joints gate's refinement and the re-gate after the swap (5j-16), then 5j-14's cases. The pathfinding gate holds
-  the four restroom doors open; the clearances gate already measures the dining from the `DINING_*` tuples (920f58b).
-- The kitchen door's parked leaf against `KITCHEN_PASS`: `kitchenLayout` stops the pass at the leaf; confirm it.
-- The terrace vents' clearance over the full spread (soju and dolsot; the vent's underside 3.0 against the table top
-  2.6).
-- Ambient's new effects in Play (the grill smoke may read as sparkles with the default texture); the moon's glow;
-  the L1 corner's "different depth" on ECLIPSE's north glass lines.
-- The sibling build, the gates (clearances, locks, joints, snapshot), the swap, a Play check and a few captures;
-  `building.sums` and `vertical-slice.sums` re-taken, the structural count set.
+- The joints gate re-run after the joints and item 26 swap, with the coplanar check: 0 offenders, or each class
+  an EXEMPT entry or a 5j row.
+- Ambient's effects in Play (the grill smoke with the default texture, the dolsot steam on the engine's smoke
+  texture); the moon's glow; the L1 corner's "different depth" on ECLIPSE's north glass lines.
+- Checked at the 5c3 swap: the kitchen door's parked leaf touches the pass at x 34.8 without overlap; the terrace
+  vents clear the tallest piece under them (the grill rim) by 0.40; locks 5,741 of 5,741 and the context 8,794;
+  `building.sums` 50774 / 911578918 and `vertical-slice.sums` 538 / 371746808 (0fc6008).
