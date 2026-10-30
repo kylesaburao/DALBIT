@@ -1087,6 +1087,7 @@ DETAIL_POLISH = dict(
         reveal=dict(h=0.6, why="a bronze shade pocket in the head reveal, under the fascia: the house's I10 at a shopfront"),
         # the front rooms' kinds in turn by the building's seeded draw (Q: about six, from Props and Furniture)
         kinds=["shelves", "counter", "tables", "cafe", "salon", "tailor"],
+        market_kinds=["tables", "cafe"],   # the sunken market's fronts: small restaurants and food counters (brief 17 answer 7)
         cafe=dict(machine=(1.6, 1.2, 1.4), cups=3, tables=2,
                   why="an espresso machine 0.48 x 0.36 x 0.42 m on the back counter, cups, two standing tables"),
         salon=dict(mirror=(3, 4), z=3, chairs=2, bottles=3,
@@ -1131,7 +1132,7 @@ DETAIL_POLISH = dict(
         coffee=dict(back=(28.0, 113.0, 42.0, _HALL_IN[3]), front=(31.0, 106.5, 42.0, 109.0), stools=3,
                     menu=(10, 3), why="the coffee counter in the north-west alcove: a back counter on the wall with the "
                     "machine, a front counter 3.3 m long with three stools, a painted menu over the back"),
-        news=dict(kiosk=(96.0, 106.5, 106.0, 109.0), rack=(94.0, 113.5, 110.0, _HALL_IN[3]), tiers=3, rise=1.2,
+        news=dict(kiosk=(96.0, 106.5, 106.0, 109.0), rack=(94.0, 112.0, 110.0, _HALL_IN[3]), tiers=3, rise=1.2,
                   stand=(98.0, 98.0, 106.0, 101.0),
                   why="the newsstand in the north-east alcove: a kiosk counter, a three-tier magazine wall and a "
                       "free-standing stand of papers"),

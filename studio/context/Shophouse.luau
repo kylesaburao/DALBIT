@@ -16,6 +16,8 @@ local BuildModules = SS.DalbitBuild.Build
 local Core = require(BuildModules.Core)
 local Walls = require(BuildModules.Walls)
 local Surfaces = require(BuildModules.Surfaces)
+local Circulation = require(BuildModules.Circulation)
+local Hall = require(BuildModules.Hall)
 local Fitout = require(BuildModules.Fitout)
 local Furniture = require(BuildModules.Furniture)
 local Props = require(BuildModules.Props)
@@ -996,7 +998,9 @@ local function marketFront(m, b, rng, name, shop)
 			door = { da0, da1 }, zd = ceil,
 		})
 	else
-		interiorRead(f, m, wall, W - wall, gd + MD, gd + GT + B.interior, z0, ceil, rng)
+		-- a street-food alley's fronts: small restaurants and food counters
+		shadePocket(f, m, wall, W - wall, gd, ceil)
+		interiorRead(f, m, wall, W - wall, gd + MD, gd + GT + B.interior, z0, ceil, rng, pick(rng, XF.market_kinds))
 	end
 	local q = S.blade
 	blade(f, m, wall / 2, ceil - S.upper.h, ceil, q.w, q.t, q.arm, name, rng, b.sign == "lit" and "lit" or "painted")
@@ -1164,6 +1168,201 @@ local function podium(folder)
 	return m
 end
 
+-- I2 and I3 on a side wall of the G hall: its face at x = xw, the room toward s (+1 east, -1 west), over y0..y1 (a bay
+-- between pilasters): a dark-stone skirting, a dark backing and walnut slats PANELLING_PITCH apart with a brass line in
+-- each gap up to zl (the hall's brass line caps them), and an oak crown under the ceiling zc. Wall cladding: locked.
+local SLAT_D = D.PANELLING_D / 2                -- a slat's depth and the backing's (as Build/Architecture's)
+local function panelling(m, xw, s, y0, y1, zf, zl, zc)
+	local function across(o0, o1)
+		return math.min(xw + s * o0, xw + s * o1), math.max(xw + s * o0, xw + s * o1)
+	end
+	local zs = zf + D.SKIRTING_H
+	local a, b = across(0, D.SKIRTING_D)
+	box(m, "Skirting", a, y0, zf, b, y1, zs, F.Skirting, true)
+	a, b = across(0, SLAT_D)
+	box(m, "PanelBacking", a, y0, zs, b, y1, zl, F.PanelBack, true)
+	local n = math.max(1, math.floor((y1 - y0) / D.PANELLING_PITCH + 1 / 2))
+	local pitch = (y1 - y0) / n
+	local sa, sb = across(SLAT_D, D.PANELLING_D)
+	local ra, rb = across(SLAT_D, SLAT_D + SLAT_D / 2)
+	for k = 1, n do
+		local y = y0 + (k - 1 / 2) * pitch
+		box(m, "PanelSlat", sa, y - D.PANELLING_SLAT / 2, zs, sb, y + D.PANELLING_SLAT / 2, zl, F.PanelSlat, true)
+		if k < n then
+			local yr = y + pitch / 2
+			box(m, "PanelReveal", ra, yr - D.PANELLING_REVEAL / 2, zs, rb, yr + D.PANELLING_REVEAL / 2, zl, F.ArchTrim,
+				true)
+		end
+	end
+	a, b = across(0, D.CROWN_D)
+	box(m, "Crown", a, y0, zc - D.CROWN_H, b, y1, zc, F.Crown, true)
+end
+
+-- A coffer of the G hall over a0..a1, b0..b1 under the ceiling zc: an unlit cove (Fitout.cove, its strip glowing all
+-- day) along its north face and, but for the front row (south: the glass), its south face, and X.hall.services
+-- ceiling services (I6, HWA's kinds and finishes) on its middle line under the glow panel.
+local HALL_SERVICE = { trim = F.HwaTrim, body = P.Hood, grille = P.Grate }
+local serviceN = 0
+local function coffer(m, a0, b0, a1, b1, zc, south)
+	for _, e in { { b1, -1 }, south and { b0, 1 } or nil } do
+		local _, glow = Fitout.cove(m, "x", a0, a1, e[1], e[2], G + zc, CF.SlabEdge, { light = false })
+		Kit.dayNight(glow, ALL_DAY)
+	end
+	for _, x in Props.spread(a0, a1, X.hall.services) do
+		serviceN += 1
+		local kinds = X.shop.services
+		Fitout.ceilingService(m, kinds[(serviceN - 1) % #kinds + 1], x, (b0 + b1) / 2, G + zc - DT, HALL_SERVICE)
+	end
+end
+
+-- The G hall's concourse (brief 17 answer 5) into the hall's chunk m and the block parent, on the floor G + FT: the
+-- trees in planters (the house's bare tree; the lounges' two Korean maples), the water channels with stepping cubes
+-- and seokdeung (the main hall's, on a low kerb), two lounge groups (the main floor's Main/Lounge recipe), the coffee
+-- counter with stools and its menu, the newsstand, the concierge desk's props and the hanji moon on the core's south
+-- face (Build/Hall's). Everything stays out of the aisle from the lift lobby to the doors (district_plan.py's check).
+local function concourse(parent, m, desk, zc, zbm)
+	local X5 = X.hall
+	local zF = G + FT
+	-- planters with trees
+	local hp = DP.DETAIL_BUILDINGS.hall.planter / 2
+	local maple = {}
+	for _, i in X5.maples do
+		maple[i] = true
+	end
+	for i, c in X5.planters do
+		local spec = {
+			height = D.TREE_H, trunk = D.TREE_TRUNK, stems = D.TREE_STEMS, levels = D.TREE_LEVELS,
+			lean = D.TREE_LEAN, kink = D.TREE_KINK, branch = D.TREE_BRANCH, branchLen = D.TREE_BRANCH_LEN,
+			taper = D.TREE_TAPER, seed = D.TREE_SEED + i, finish = P.Bark, collideBelow = zF + Plan.AVATAR_H,
+			foliage = maple[i] and { finish = CF.MapleRed, size = D.HEAD_TREE_FOLIAGE } or nil,
+		}
+		Fitout.planter(m, { c[1] - hp, c[2] - hp, c[1] + hp, c[2] + hp }, zF,
+			{ box = P.BlackStone, lip = P.Brass, soil = P.Bark }, spec)
+	end
+	-- water channels on a low kerb (the slab under the hall has no recess), cubes and seokdeung
+	local zK = zF + X5.rill
+	local zWater = zK - Plan.CHANNEL_DROP
+	local hc = X5.cube / 2
+	for k, ch in X5.channels do
+		local cm, flush = Kit.chunk("WaterChannel_" .. k)
+		local cubes = {}
+		for _, c in X5.cubes do
+			if c[1] > ch[1] and c[1] < ch[3] then
+				table.insert(cubes, { c[1] - hc, c[2] - hc, c[1] + hc, c[2] + hc })
+			end
+		end
+		-- the channel stands on the floor: structure, locked, its cubes included
+		Kit.structural(Fitout.channel(cm, ch, zK, zWater, G, cubes))
+		flush(parent)
+	end
+	for k, c in X5.lanterns do
+		local sm, flush = Kit.chunk("Seokdeung_" .. k)
+		local _, fire = Hall.seokdeung(sm, c, zK, X5.lantern, zWater - D.WATER_T)
+		Kit.dayNight(fire, ALL_DAY)
+		flush(parent)
+	end
+	-- two lounge groups as the main floor's (Build Zones.Main.Lounge): facing sofas across an oak table with a lamp,
+	-- on a rug
+	local tx = Plan.LOUNGE_TABLE_X
+	local tc = (tx[1] + tx[2]) / 2
+	local sx = Plan.LOUNGE_SOFA_X
+	local backs = { "W", "E" }
+	for k, g in X5.lounges do
+		local lm, flush = Kit.chunk("LoungeGroup_" .. k)
+		local gx, gy = g[1], g[2]
+		local h, th = Plan.LOUNGE_SOFA_HALF, Plan.LOUNGE_TABLE_HALF
+		for i, q in sx do
+			local sofa = Instance.new("Model")
+			sofa.Name = "Sofa_" .. backs[i]
+			Fitout.sofa(sofa, { gx + q[1] - tc, gy - h, gx + q[2] - tc, gy + h }, backs[i], zF, zF + Plan.SEAT_Z,
+				zF + Plan.LOUNGE_SOFA_H, F.MainSeat)
+			sofa.Parent = lm
+		end
+		local zTable = zF + Plan.LOUNGE_TABLE_H
+		Fitout.loungeTable(lm, { gx + tx[1] - tc, gy - th, gx + tx[2] - tc, gy + th }, zF, zTable)
+		Fitout.lamp(lm, gx, gy + th - D.LAMP_INSET, zTable)
+		local rug = Instance.new("Model")
+		rug.Name = "Rug"
+		Fitout.rug(rug, (sx[#sx][2] - sx[1][1]) / 2, zF, { field = F.MainSeat, band = F.Upholstery, line = F.RugLine })
+		Fitout.place(rug, gx, gy, 0)
+		rug.Parent = lm
+		flush(parent)
+	end
+	-- the coffee counter in the north-west alcove: the back counter with the machine, cups and a crock, the menu over
+	-- it, the front counter with a brass foot rail and stools
+	local co = X5.coffee
+	local km, kflush = Kit.chunk("CoffeeCounter")
+	local zt = zF + Plan.COUNTER_Z
+	Fitout.counter(km, "CoffeeBack", co.back, zF, zt, P.Walnut, { kick = { S = true } })
+	local q = XF.cafe.machine
+	local b = co.back
+	Kit.box(km, "CoffeeMachine", b[1] + q[1], b[4] - q[2], zt, b[1] + 2 * q[1], b[4], zt + q[3], P.Stainless)
+	local ym = (b[2] + b[4]) / 2
+	for _, x in Props.spread(b[1] + 2 * q[1], b[3], XF.cafe.cups) do
+		Props.waterCup(km, x, ym, zt)
+	end
+	Props.crock(km, b[1] + q[1] / 2, ym, zt)
+	local mw, mh = co.menu[1], co.menu[2]
+	local mx = (b[1] + b[3]) / 2
+	local zm = zt + Plan.COUNTER_Z
+	local menu = Kit.box(km, "Menu", mx - mw / 2, b[4] - S.t, zm, mx + mw / 2, b[4], zm + mh, P.Oak)
+	lettering(menu, OUT.S, { { "커피  차  빵", S.kr }, { "COFFEE  TEA  PASTRY", S.en } }, P.Walnut[2],
+		Enum.Font[S.font_painted], false)
+	Fitout.counter(km, "CoffeeFront", co.front, zF, zt, P.Walnut, { kick = { S = true } })
+	Fitout.footRail(km, co.front, "S", zF + Plan.FOOTREST_Z, P.Brass)
+	local fr = co.front
+	for i, x in Props.spread(fr[1], fr[3], co.stools) do
+		Furniture.stool(km, "Stool_" .. i, x, fr[2] - Plan.BAR_STOOL_SET, Fitout.FACING.N, zF, zF + Plan.BAR_SEAT_Z,
+			"counter", { seat = F.MainSeat, piping = F.DiningPiping, frame = F.DiningFrame, trim = F.DiningTrim },
+			{ back = true, swivel = true })
+	end
+	kflush(parent)
+	-- the newsstand in the north-east alcove: the kiosk counter, a stepped magazine rack on the wall, a stand of
+	-- papers in stacks
+	local nw = X5.news
+	local nm, nflush = Kit.chunk("Newsstand")
+	Fitout.block(nm, "Kiosk", nw.kiosk, zF, zt, P.Walnut, { kick = { S = true, W = true, E = true }, brass = "S" })
+	local tones = F.Books
+	local r = nw.rack
+	local dd = (r[4] - r[2]) / nw.tiers
+	local k = 0
+	for tier = 0, nw.tiers - 1 do
+		local y0 = r[2] + tier * dd
+		local zs = zF + (tier + 1) * nw.rise
+		Kit.box(nm, "RackStep", r[1], y0, zF, r[3], y0 + dd, zs, P.Walnut)
+		local n = math.max(1, math.floor((r[3] - r[1]) / D.BOOK_D / 2))
+		for _, x in Props.spread(r[1], r[3], n) do
+			k += 1
+			Kit.box(nm, "Magazine", x - D.BOOK_D / 2 + MW / 2, y0 + MW, zs, x + D.BOOK_D / 2 - MW / 2, y0 + 2 * MW,
+				zs + nw.rise, tones[(k - 1) % #tones + 1], { decor = true })
+		end
+	end
+	local st = nw.stand
+	Fitout.block(nm, "PaperStand", st, zF, zF + Plan.TABLE_TOP_Z, P.Walnut, { kick = { S = true, N = true } })
+	local n = math.max(1, math.floor((st[3] - st[1]) / D.BOOK_D))
+	for _, x in Props.spread(st[1], st[3], n) do
+		Props.stack(nw.tiers, zF + Plan.TABLE_TOP_Z, function(z)
+			return Props.block(nm, "Papers", x, (st[2] + st[4]) / 2, z, D.BOOK_D - MW, st[4] - st[2] - 2 * MW, MW, 0,
+				F.Upholstery)
+		end)
+	end
+	nflush(parent)
+	-- the concierge desk's props: a stainless tray with a celadon vase, a tablet and a brass bell
+	local dm, dflush = Kit.chunk("DeskProps")
+	local zd = zF + Plan.COUNTER_Z
+	local dy = (desk[2] + desk[4]) / 2
+	local spots = Props.spread(desk[1], desk[3], X5.props)
+	Props.tray(dm, spots[1], dy, zd, D.BOOK_D, D.BOOK_D, 0)
+	Props.disc(dm, "Vase", spots[2], dy, zd, D.CUP_R, D.BOTTLE_H, F.Vase)
+	Props.block(dm, "Tablet", spots[3], dy, zd, D.BOOK_D, D.BOOK_D * 3 / 4, MW / 2, 0, P.Hood)
+	Props.disc(dm, "Bell", spots[4], dy, Props.disc(dm, "BellBase", spots[4], dy, zd, D.CUP_R, MW / 2, P.Brass),
+		D.CUP_R / 2, MW, P.Brass)
+	dflush(parent)
+	-- the backlit hanji field and the moon on the core's south face (Build/Hall), under the coffer beams
+	local zTop = G + zbm - X5.moon_gap
+	Hall.moonField(parent, zF, zTop, zTop - X5.moon_gap - D.MOON_D)
+end
+
 -- Dalbit's G lobby hall (Q7) in the podium: a double-height stone hall from the glass front on the tower's glass
 -- line to the core, with the G lift lobby (Build.Core, as the 150 and 151 lobbies, so the lift doors match), a
 -- dark-stone floor border and axis runner with brass lines, stone side walls with dark-stone pilasters and a brass
@@ -1188,11 +1387,18 @@ function Shophouse.hall(parentAt, folder)
 	-- whole board bands from the floor (as the 150 and 151 cores', so the door heads fall on band lines), the last
 	-- cut at the podium slab
 	local zBands = zF + D.BAND * math.floor((G + zc - zF) / D.BAND + 1 / 2)
-	Core.floor(parent, "CoreG", zF, G, G + zc, Walls.bands(zF, zBands, G, G + zc), {
+	local coreG = Core.floor(parent, "CoreG", zF, G, G + zc, Walls.bands(zF, zBands, G, G + zc), {
 		south = { Plan.CORE_DOOR },
 		service = { face = "north", sv[1], sv[2] },
 		fire = { face = "north", fi[1], fi[2] },
 	}, B.seed)
+	-- the lift lobby's fittings as 150's (Circulation.lobby: the architraves, benches, the console with its flowers,
+	-- the planters, the directory and the floor plate), without its call panels and indicators (the lifts' landing
+	-- has them at G)
+	local fittings = Instance.new("Model")
+	fittings.Name = "LobbyFittings"
+	Circulation.lobby(fittings, "lower", { zF = zF, plate = X.lift.plate, hardware = false })
+	fittings.Parent = coreG
 	local m, flush = Kit.chunk("Hall")
 	local f = frame(hr, "S")
 	local w = H.wall
@@ -1202,11 +1408,25 @@ function Shophouse.hall(parentAt, folder)
 	end
 	local ix0, iy0, ix1, iy1 = x0 + H.border, y0 + H.border, x1 - H.border, y1 - H.border
 	local rx0, rx1 = ax - H.runner / 2, ax + H.runner / 2
-	box(m, "Floor", ix0, iy0, 0, rx0, iy1, FT, P.Stone, true)
-	box(m, "Floor", rx1, iy0, 0, ix1, iy1, FT, P.Stone, true)
-	box(m, "RunnerBrass", rx0, iy0, 0, rx0 + MW, iy1, FT, P.Brass, true)
-	box(m, "Runner", rx0 + MW, iy0, 0, rx1 - MW, iy1, FT, P.BlackStone, true)
-	box(m, "RunnerBrass", rx1 - MW, iy0, 0, rx1, iy1, FT, P.Brass, true)
+	local X5 = X.hall
+	-- the door mat in a brass ring across the doors' opening inside the border (the house's entrance mat)
+	local mat = { doors[1], iy0, doors[2], iy0 + X5.mat }
+	for _, p in Kit.trimRect(m, "MatLine", mat, G, G + FT + D.INLAY_STEP, D.INLAY_LINE, F.ArchTrim) do
+		add(p, true)
+	end
+	local l = D.INLAY_LINE
+	box(m, "Mat", mat[1] + l, mat[2] + l, 0, mat[3] - l, mat[4] - l, FT + D.INLAY_STEP, F.Mat)
+	-- stone slabs with joints (X5.tile), the channels and the mat cut out; the runner in dark-stone paving with its
+	-- brass edges from the mat to the core
+	local holes = { { rx0, iy0, rx1, iy1 }, mat }
+	for _, ch in X5.channels do
+		table.insert(holes, ch)
+	end
+	Surfaces.tileField(m, "HallFloor", { ix0, iy0, ix1, iy1 }, G + FT, P.Stone, B.seed, "rows", holes, false, X5.tile)
+	Surfaces.tileField(m, "Runner", { rx0 + MW, mat[4], rx1 - MW, iy1 }, G + FT, P.BlackStone, B.seed, "rows", {},
+		false)
+	box(m, "RunnerBrass", rx0, mat[4], 0, rx0 + MW, iy1, FT, P.Brass, true)
+	box(m, "RunnerBrass", rx1 - MW, mat[4], 0, rx1, iy1, FT, P.Brass, true)
 	-- walls: the side walls behind the glass front's mullions, the north wall either side of the core
 	local yf = y0 + GT / 2 + MD / 2
 	box(m, "Wall", x0, yf, FT, x0 + w, y1, zc, P.Stone, true)
@@ -1221,13 +1441,21 @@ function Shophouse.hall(parentAt, folder)
 		local xla, xlb = math.min(xw, xw + s * MW), math.max(xw, xw + s * MW)
 		local prev = y1 - w
 		local yp = y1 - w - H.pitch
+		local bays = {}
 		while yp - H.pilaster / 2 > yf + H.pitch / 2 do
 			box(m, "Pilaster", xa, yp - H.pilaster / 2, FT, xb, yp + H.pilaster / 2, zc, P.BlackStone, true)
 			box(m, "WallBrass", xla, yp + H.pilaster / 2, zl, xlb, prev, zl + MW, P.Brass, true)
+			table.insert(bays, { yp + H.pilaster / 2, prev })
 			prev = yp - H.pilaster / 2
 			yp -= H.pitch
 		end
 		box(m, "WallBrass", xla, yf, zl, xlb, prev, zl + MW, P.Brass, true)
+		table.insert(bays, { yf, prev })
+		-- I2 and I3 in each bay: walnut slats on a dark backing with a brass line in each gap, from the skirting up
+		-- to the brass line, and an oak crown under the ceiling
+		for _, bay in bays do
+			panelling(m, xw, s, bay[1], bay[2], FT, zl, zc)
+		end
 	end
 	-- coffered ceiling: beams across and along, a glow panel in each coffer, lights in the lit ones
 	local nx, ny = H.coffers[1], H.coffers[2]
@@ -1259,6 +1487,7 @@ function Shophouse.hall(parentAt, folder)
 			end
 			local b0 = j == 1 and cy0 or cy(j - 1) + hb
 			local b1 = j == ny and cy1 or cy(j) - hb
+			coffer(m, a0, b0, a1, b1, zc, j > 1)
 			local glow = box(m, "CeilingGlow", a0 + H.beam, b0 + H.beam, zc - DT, a1 - H.beam, b1 - H.beam, zc, P.Glow,
 				false, { CastShadow = false })
 			if lit.x[i] and lit.y[j] then
@@ -1323,18 +1552,9 @@ function Shophouse.hall(parentAt, folder)
 	local ym, bl, bd = (y0 + y1) / 2, H.bench[1] / 2, H.bench[2]
 	Fitout.bench(m, { x0 + w * 2, ym - bl, x0 + w * 2 + bd, ym + bl }, G + FT, G + FT + Plan.SEAT_Z, -90, P.BlackStone)
 	Fitout.bench(m, { x1 - w * 2 - bd, ym - bl, x1 - w * 2, ym + bl }, G + FT, G + FT + Plan.SEAT_Z, 90, P.BlackStone)
-	-- trees in dark-stone planters at the front corners (the house's bare angular tree)
-	local hp = H.planter / 2
-	for _, px in { x0 + w * 2 + hp, x1 - w * 2 - hp } do
-		local py = yf + w + hp
-		local zTop = G + FT + D.TREE_PLINTH_H
-		Kit.box(m, "Planter", px - hp, py - hp, G + FT, px + hp, py + hp, zTop, P.BlackStone)
-		Fitout.tree(m, px, py, zTop, {
-			height = D.TREE_H, trunk = D.TREE_TRUNK, stems = D.TREE_STEMS, levels = D.TREE_LEVELS,
-			lean = D.TREE_LEAN, kink = D.TREE_KINK, branch = D.TREE_BRANCH, branchLen = D.TREE_BRANCH_LEN,
-			taper = D.TREE_TAPER, seed = D.TREE_SEED + px, finish = P.Bark, collideBelow = G + FT + Plan.AVATAR_H,
-		})
-	end
+	-- the concourse: the trees in planters, the water channels, the lounges, the coffee counter, the newsstand, the
+	-- desk's props, the hanji moon on the core
+	concourse(parent, m, desk, zc, zbm)
 	-- the entrance canopy over the plaza: a slab with a brass edge on its three free sides, two glow strips with
 	-- lights under it, and two bronze rods hanging it from the podium's face at the hall's top
 	local c = DP.PLAZAS.canopy
@@ -1407,7 +1627,7 @@ function Shophouse.build(parentAt, folder)
 	for _, b in order do
 		local rng = Random.new(B.seed + b.i)
 		local name = pick(rng, B.names)
-		if CAFES[b.i] then
+		if CAFES[b.i] or (b.tag == "market" and not shops[b.i]) then
 			name = XF.cafe_names[(b.i - 1) % #XF.cafe_names + 1]
 		end
 		local before = made
