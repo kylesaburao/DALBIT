@@ -694,7 +694,7 @@ Rule              All architectural light is hidden: coves, wall washers,
                   glowing panels, the light shaft. The only visible fixtures
                   are the grill hoods / pendants and a few small brass lamps;
                   in HWA lower also the floor lamp and the picture light by
-                  the UMBRA door, and the downlights' recessed rings; in
+                  the UMBRA door (its downlights are recessed, hidden); in
                   UMBRA only, its chandeliers, sconces, fringed lamps and
                   fireplace (U2);
                   in ECLIPSE only, its light rig and table pucks. One warm
