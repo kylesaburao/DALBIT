@@ -1452,11 +1452,18 @@ Kit.Detail.WINE_GLOWS = 3             -- the back glow's pieces, each with its C
 Kit.Detail.HEAD_PLANTER_H = Kit.Detail.CUBE_HIGH -- as the high stepping stones: the last stone grows a tree
 Kit.Detail.HEAD_RIM = 0.25            -- the stone border round the planting on its top
 Kit.Detail.HEAD_GRASS_T = 0.1         -- the low planting's layer on the top
--- small trees (Fitout.tree's spec; foliage the cubes' side)
-Kit.Detail.HEAD_TREE = {
-	height = 7, trunk = 0.3, stems = 2, levels = 3, lean = 10, kink = 10, branch = 30, branchLen = 0.6, taper = 0.7,
-	seed = 2111, foliage = 0.9,
-}
+-- the head planters' small trees (Fitout.tree's spec)
+Kit.Detail.HEAD_TREE_H = 7            -- height of the stems over the planting: a small tree, under the rafts' line
+Kit.Detail.HEAD_TREE_TRUNK = 0.3      -- stem section at the base
+Kit.Detail.HEAD_TREE_STEMS = 2
+Kit.Detail.HEAD_TREE_LEVELS = 3
+Kit.Detail.HEAD_TREE_LEAN = 10        -- degrees: lean, kink and branch keep the canopy over its planter's lane side
+Kit.Detail.HEAD_TREE_KINK = 10        -- degrees
+Kit.Detail.HEAD_TREE_BRANCH = 30      -- degrees
+Kit.Detail.HEAD_TREE_BRANCH_LEN = 0.6 -- branch length as a fraction of its stem segment
+Kit.Detail.HEAD_TREE_TAPER = 0.7      -- section ratio from one level to the next (and stem to branch)
+Kit.Detail.HEAD_TREE_SEED = 2111      -- the tree in planter i grows from seed HEAD_TREE_SEED + i
+Kit.Detail.HEAD_TREE_FOLIAGE = 0.9    -- a foliage cube's side on every tip
 Kit.Detail.FERN_FRONDS = 5            -- fronds round a fern's root
 Kit.Detail.FROND_L = 0.9
 Kit.Detail.FROND_W = 0.25

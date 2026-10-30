@@ -786,7 +786,6 @@ end
 -- planting on the top inside a stone border, a small tree in the middle (its canopy swaying, Fitout.tree's
 -- spec.sway) and a fern near each end. Planters and trees stay unlocked (DECISIONS 5s-3).
 local function planters(f)
-	local t = D.HEAD_TREE
 	for i, r in Plan.HALL_PLANTERS do
 		local m, flush = Kit.chunk("HeadPlanter_" .. i)
 		local q = Hall.planter(r)
@@ -812,19 +811,19 @@ local function planters(f)
 		local tree = Instance.new("Model")
 		tree.Name = "Tree"
 		Fitout.tree(tree, (r[1] + r[3]) / 2, cy, zg, {
-			height = t.height,
-			trunk = t.trunk,
-			stems = t.stems,
-			levels = t.levels,
-			lean = t.lean,
-			kink = t.kink,
-			branch = t.branch,
-			branchLen = t.branchLen,
-			taper = t.taper,
-			seed = t.seed + i,
+			height = D.HEAD_TREE_H,
+			trunk = D.HEAD_TREE_TRUNK,
+			stems = D.HEAD_TREE_STEMS,
+			levels = D.HEAD_TREE_LEVELS,
+			lean = D.HEAD_TREE_LEAN,
+			kink = D.HEAD_TREE_KINK,
+			branch = D.HEAD_TREE_BRANCH,
+			branchLen = D.HEAD_TREE_BRANCH_LEN,
+			taper = D.HEAD_TREE_TAPER,
+			seed = D.HEAD_TREE_SEED + i,
 			finish = P.Bark,
 			collideBelow = Plan.Z_MAIN + Plan.AVATAR_H,
-			foliage = { finish = P.Foliage, size = t.foliage },
+			foliage = { finish = P.Foliage, size = D.HEAD_TREE_FOLIAGE },
 			sway = true,
 		})
 		tree.Parent = m

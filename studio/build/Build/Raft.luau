@@ -79,9 +79,13 @@ function Raft.raft(folder, name, rect, z, zHang, cutouts)
 	local zs = z + D.RAFT_SLAT_D
 	for n, c in slatCentres(x0, i[1], i[3]) do
 		for _, s in Surfaces.minus({ c - SLAT_W / 2, i[2], c + SLAT_W / 2, i[4] }, holes) do
-			Kit.box(m, "Slat" .. n, s[1], s[2] + cap, z, s[3], s[4] - cap, zs, P.Oak, { decor = true })
-			Kit.box(m, "SlatCap", s[1], s[2], z, s[3], s[2] + cap, zs, P.Brass, { decor = true })
-			Kit.box(m, "SlatCap", s[1], s[4] - cap, z, s[3], s[4], zs, P.Brass, { decor = true })
+			-- a piece too short for its two caps stays plain oak
+			local c0 = s[4] - s[2] > 2 * cap and cap or 0
+			Kit.box(m, "Slat" .. n, s[1], s[2] + c0, z, s[3], s[4] - c0, zs, P.Oak, { decor = true })
+			if c0 > 0 then
+				Kit.box(m, "SlatCap", s[1], s[2], z, s[3], s[2] + cap, zs, P.Brass, { decor = true })
+				Kit.box(m, "SlatCap", s[1], s[4] - cap, z, s[3], s[4], zs, P.Brass, { decor = true })
+			end
 		end
 	end
 	for _, r in Surfaces.minus(i, holes) do
