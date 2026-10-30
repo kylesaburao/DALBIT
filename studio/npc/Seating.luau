@@ -10,7 +10,7 @@
 -- The seat reserve (the user's round 1, rec): players always find a table. Every zone keeps cfg.FreeTablesFloor
 -- tables free (or all of them, in a zone that small), so an NPC party takes a table only when one more stays free
 -- after it; and NPC customers number at most cfg.Cap and at most the house's seats less cfg.SeatsPerPlayer per player
--- (Population.customersMax). When players take a zone's free tables, Seating.evictions names the zones where NPC
+-- (Population.customersMax). When players sit at a zone's free tables, Seating.evictions names the zones where NPC
 -- parties should leave early to give tables back.
 --
 --   Seating.stats(groups)                     -- { [zone] = { tables, freeTables, npcTables } }
@@ -77,10 +77,18 @@ function Seating.choose(groups: { Group }, venue: string, size: number, cfg, rng
 	return pool[rng:NextInteger(1, #pool)]
 end
 
+-- Evictions count only tables players sit at: a player standing by a free table (player, nothing taken) keeps NPCs
+-- from choosing it but never sends a party home, so a player walking past a zone at its floor evicts nobody.
 function Seating.evictions(groups: { Group }, cfg): { [string]: number }
+	local free = {}
+	for _, g in groups do
+		if g.free >= g.capacity and not g.npc then
+			free[g.zone] = (free[g.zone] or 0) + 1
+		end
+	end
 	local out = {}
 	for zone, s in Seating.stats(groups) do
-		local short = Seating.required(s.tables, cfg) - s.freeTables
+		local short = Seating.required(s.tables, cfg) - (free[zone] or 0)
 		if short > 0 and s.npcTables > 0 then
 			out[zone] = math.min(short, s.npcTables)
 		end
