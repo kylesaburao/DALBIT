@@ -311,6 +311,66 @@ do
 	clean(audit(l3), "T at 45 degrees, at the finish end", "tee", 1)
 end
 
+-- 4a. A seated T: a branch twice the glass thick, leaning off the square, abutting a face only one glass wide (the
+-- facade fins on their mullions): its root narrows onto the seat in two wedges, nothing past the seat's sides on the
+-- face, nothing behind the face or outside the branch's strip, nothing doubled, and the branch whole past the root
+do
+	local thick = { across = 2 * G, z0 = 0, z1 = H }
+	local hw = G
+	local lean = math.rad(25)
+	local d = { math.sin(lean), math.cos(lean), 0 }
+	local face = G / 2 -- the through member's near face (y)
+	local at = { face * math.tan(lean), face, H / 2 } -- where the centre line from (0, 0) crosses it
+	local seated = J.plan({ { 0, 0 }, { 6 * d[1], 6 * d[2] } }, thick, { start = { abut = G, across = X, seat = G } })
+	check(count(seated, "corner", "Wedge") == 2, "seated T: two wedges at the root")
+	local lo, hi, behind = math.huge, -math.huge, -math.huge
+	for _, p in seated do
+		local hx, hy, hz = p.size[1] / 2, p.size[2] / 2, p.size[3] / 2
+		local corners = p.shape == "Wedge"
+				and { { -1, -1, -1 }, { -1, -1, 1 }, { -1, 1, 1 }, { 1, -1, -1 }, { 1, -1, 1 }, { 1, 1, 1 } }
+			or { { -1, -1, -1 }, { -1, -1, 1 }, { -1, 1, -1 }, { -1, 1, 1 }, { 1, -1, -1 }, { 1, -1, 1 }, { 1, 1, -1 },
+				{ 1, 1, 1 } }
+		for _, c in corners do
+			local v = add(p.centre, add(add(mul(p.x, c[1] * hx), mul(p.y, c[2] * hy)), mul(p.z, c[3] * hz)))
+			behind = math.max(behind, face - v[2])
+			if math.abs(v[2] - face) <= 1e-6 then
+				lo, hi = math.min(lo, v[1] - at[1]), math.max(hi, v[1] - at[1])
+			end
+		end
+	end
+	check(behind <= 1e-6 and lo >= -G / 2 - 1e-6 and hi <= G / 2 + 1e-6 and hi - lo > 0, string.format(
+		"seated T: on the face from %.3f to %.3f of the seat's -+%.3f, %.3f behind it", lo, hi, G / 2, math.max(behind, 0)))
+	local m = cross(UP, d) -- across the branch
+	local stray, missed, doubled = 0, 0, 0
+	for i = 0, 60 do
+		for j = 0, 40 do
+			-- along the branch from half a stud behind the face, and across it to twice its width
+			local x = add(at, add(mul(d, (i + 0.291) / 60 * 3 - 0.5), mul(m, (j + 0.137) / 40 * 4 * hw - 2 * hw)))
+			local q = sub(x, at)
+			local n = 0
+			for _, p in seated do
+				if strictlyInside(p, x, 1e-6) then
+					n += 1
+				end
+			end
+			if n > 0 and (q[2] < 0 or math.abs(dot(q, m)) > hw + 1e-6) then
+				stray += 1
+			end
+			-- past the root (the end face's farther corner stands under 2 hw off the face): the whole branch
+			if math.abs(dot(q, m)) < hw - 1e-6 and q[2] > 2 * hw and n == 0 then
+				missed += 1
+			end
+			doubled += n > 1 and 1 or 0
+		end
+	end
+	check(stray == 0 and missed == 0 and doubled == 0, string.format(
+		"seated T: %d solid behind the face or outside the strip, %d open in the branch past its root, %d doubled", stray,
+		missed, doubled))
+	local list = records(J.plan({ { -6, 0 }, { 6, 0 } }, glass), "Glass", "Through")
+	records(seated, "Glass", "Seated", list)
+	clean(audit(list), "seated T (two sections: no pair, nothing flagged)")
+end
+
 -- 4b. A plumb cut: a pitched member (a sloped stair guard, drawn in its glass plane) whose ends stop
 -- on the vertical line through their points: abut a zero-width member running up --------------------
 do

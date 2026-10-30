@@ -2201,7 +2201,8 @@ end
 -- (ROOM_COAT_RACKS). West room 2's floor seating: the raised platform (structure, locked, its own chunk first),
 -- then the soban with its grill, its 4 floor cushions facing it, its detailed hood on a rod from the ceiling hung as
 -- over a table (from the soban's own floor, Fitout.sobanGeometry) and the seating response, all in one model. Each
--- furnished room's hidden downlight (ROOM_DOWNLIGHTS, Kit.Light.RoomDown; fittings, unlocked), as HWA's.
+-- furnished room's hidden downlight, and one more over north room 4's bay past column B3 (ROOM_DOWNLIGHTS,
+-- Kit.Light.RoomDown; fittings, unlocked), as HWA's.
 function Zones.Lower.Rooms(f)
 	for _, set in { { Tables.northRooms(), false }, { Tables.westRooms(), true } } do
 		for _, t in set[1] do
@@ -2254,7 +2255,8 @@ function Zones.Lower.Rooms(f)
 		Fitout.coatRack(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zL, case)
 		flush(f)
 	end
-	-- each room's hidden downlight (item 25), as HWA's (Fitout.downlight) flush under the ceiling, in RoomDown
+	-- each room's hidden downlight and the split room's second bay's (item 25), as HWA's (Fitout.downlight) flush under
+	-- the ceiling, in RoomDown
 	m, flush = Kit.chunk("RoomDown")
 	for _, c in Plan.ROOM_DOWNLIGHTS do
 		local light = Instance.new("Model")
@@ -2801,8 +2803,8 @@ end
 -- (each structure, locked: wall cladding, column, floor)
 -- - the glass bar's parked door leaves' pulls (I4, Facade.parkedPanels): a brass bar on standoffs (as a decor door's)
 --   up the leading stile of each leaf's open face;
--- - the exit signs (I7) at HWA_EXIT_SIGNS: an ExitSign light box hung EXIT_SIGN_DROP under the ceiling on two brass
---   rods, "비상구 EXIT" on its face (built-in font, unlit, so it reads as lit);
+-- - the exit signs (I7) at HWA_EXIT_SIGNS: the house's exit sign (Circulation.exitSign) hung EXIT_SIGN_DROP under
+--   the ceiling on its rods, its face toward the sign's plan yaw (north or south);
 -- - a staff-only plate (L4) on the core's north face over the service-lift door.
 -- The bar-lounge wall stays unpanelled (build-design 6 R9: its reading by the bookcase door is b1's call).
 function Zones.Lower.HwaDetail(f)
@@ -2910,32 +2912,12 @@ function Zones.Lower.HwaDetail(f)
 	flush(f)
 	-- exit signs
 	m, flush = Kit.chunk("ExitSigns")
-	local zTop = zC - D.EXIT_SIGN_DROP
-	local sw, sh = D.EXIT_SIGN_W, D.EXIT_SIGN_H
+	local zFoot = zC - D.EXIT_SIGN_DROP - D.EXIT_SIGN_H
 	for _, e in Plan.HWA_EXIT_SIGNS do
 		local x, y, yaw = e[1], e[2], e[3]
-		local box = Kit.boxAt(m, "ExitSign", x, y, zTop - sh / 2, sw, D.EXIT_SIGN_T, sh, yaw, F.ExitSign)
-		-- the rods stand half the sign's height in from its ends
-		local ux, uy = math.cos(math.rad(yaw)), math.sin(math.rad(yaw))
-		local ra = (sw - sh) / 2
-		for _, k in { -1, 1 } do
-			local rx, ry = x + k * ux * ra, y + k * uy * ra
-			Kit.cylinder(m, "ExitSignRod", rx, ry, zTop, zC, D.EXIT_SIGN_ROD_R, F.HwaTrim, decor)
-		end
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Front
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = D.PLAQUE_PPS
-		gui.LightInfluence = 0
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = P.Invisible.Transparency
-		label.Text = "비상구 EXIT"
-		label.Font = D.SIGN_FONT
-		label.TextSize = D.EXIT_SIGN_TEXT * D.PLAQUE_PPS
-		label.TextColor3 = F.HwaThrow[2]
-		label.Parent = gui
-		gui.Parent = box
+		assert(yaw == Fitout.FACING.N or yaw == Fitout.FACING.S, "HWA_EXIT_SIGNS: a sign faces north or south")
+		local out = yaw == Fitout.FACING.N and 1 or -1
+		Build.Circulation.exitSign(m, "x", x, y - out * D.EXIT_SIGN_T / 2, out, zFoot, zC)
 	end
 	flush(f)
 	-- the staff-only plate over the service-lift door

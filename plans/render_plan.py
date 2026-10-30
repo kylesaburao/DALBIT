@@ -1101,14 +1101,19 @@ HWA_HOOD_RODS = tuple((tx, NORTH_ROOM_TABLE_Y) for (_, _, tx) in NORTH_ROOMS) + 
 # --- 5c3: room downlights ---
 # One hidden ceiling downlight per HWA lower private room (brief 08 item 25.1), over its table zone and clear of its
 # hood rods: in a north room, over its own table (NORTH_ROOMS' table x) half a table length east of the hood, as the
-# open-floor tables' (HWA_DOWN_SEATING); in a west room, midway between its two hood rods (its two tables, or its
-# table and the soban), over the aisle between them. The restroom room (WEST_RESTROOM_ROOM) has its own lights.
+# open-floor tables' (HWA_DOWN_SEATING), and in the north room a column splits, one more over the bay past the column
+# (NORTH_ROOM_EXTRA_TABLES), half a table length west of its hood: each bay's light over its table's end that faces
+# the column, the pair mirrored about it (the far end sits under HWA_CEILING_CLEAR from the room's end wall); in a
+# west room, midway between its two hood rods (its two tables, or its table and the soban), over the aisle between
+# them. The restroom room (WEST_RESTROOM_ROOM) has its own lights.
 _west_room_rods = tuple(tuple(sorted(y for (x, y) in HWA_HOOD_RODS if x < WEST_ROOM_X and y0 < y < y1))
                         for (y0, y1) in WEST_ROOMS)   # (y, …) per west room: its hood rods
 ROOM_DOWNLIGHTS = tuple((tx + SEAT_PITCH, NORTH_ROOM_TABLE_Y) for (_, _, tx) in NORTH_ROOMS) + \
+    tuple((x - SEAT_PITCH, NORTH_ROOM_TABLE_Y) for (_, x) in NORTH_ROOM_EXTRA_TABLES) + \
     tuple((WEST_ROOM_TABLE_X, round((ys[0] + ys[-1]) / 2, 2)) for k, ys in enumerate(_west_room_rods)
-          if k != WEST_RESTROOM_ROOM)       # (x, y) the private rooms' hidden downlights, north rooms then west
-                                            # (rounded: no float noise in the export; overhead: drawn, not registered)
+          if k != WEST_RESTROOM_ROOM)       # (x, y) the private rooms' hidden downlights, north rooms, the split
+                                            # room's second bay, then west (rounded: no float noise in the export;
+                                            # overhead: drawn, not registered)
 # --- end 5c3 ---
 HWA_CEILING_CLEAR = SEAT_PITCH / 2         # the least plan distance from a ceiling service or an exit sign to a
                                             # downlight, a hood rod, the duct or a wall: room for a downlight's trim
