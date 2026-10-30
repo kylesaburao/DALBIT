@@ -631,14 +631,16 @@ local function noodle(c)
 		local a, d = B.pt(u, v1)                         -- over the bar's front edge, clear of the menu boards
 		lantern(c, a, d, Q.lantern)
 	end
-	-- a noren over the way into the kitchen: a rod from the left wall to the bar's end at the door head, fabric panels
+	-- a noren over the way into the kitchen: a rod from the left wall's slats to the bar's end at the door head, fabric
+	-- panels
 	local nr2 = S.noren
 	local zd = c.zf + Plan.DOOR_H
-	wbox(c, B, "NorenRod", B.u0, v0 + Q.counter_d / 2 - D.ROD / 2, zd - D.ROD, c0, v0 + Q.counter_d / 2 + D.ROD / 2, zd,
+	local n0 = B.u0 + S.slats.t
+	wbox(c, B, "NorenRod", n0, v0 + Q.counter_d / 2 - D.ROD / 2, zd - D.ROD, c0, v0 + Q.counter_d / 2 + D.ROD / 2, zd,
 		P.Fin, DECOR)
-	local pw = (c0 - B.u0) / nr2.panels
+	local pw = (c0 - n0) / nr2.panels
 	for k = 0, nr2.panels - 1 do
-		local u = B.u0 + k * pw
+		local u = n0 + k * pw
 		wbox(c, B, "Noren", u + D.SEAM_W / 2, v0 + Q.counter_d / 2 - D.FABRIC_T / 2, zd - D.ROD - nr2.h,
 			u + pw - D.SEAM_W / 2, v0 + Q.counter_d / 2 + D.FABRIC_T / 2, zd - D.ROD, fin(nr2.finish), DECOR)
 	end
@@ -821,8 +823,9 @@ local function flower(c)
 				wood)
 		end
 	end
-	box(c, "WorkShelf", am - wt.w / 2 + wt.leg / 2, dm - wt.d / 2 + wt.leg / 2, c.zf + wt.shelf - ST,
-		am + wt.w / 2 - wt.leg / 2, dm + wt.d / 2 - wt.leg / 2, c.zf + wt.shelf, wood)
+	-- the shelf's edges COPLANAR_SET inside the legs' outer faces, so no face is shared
+	local sw, sd = wt.w / 2 - wt.leg / 2 - D.COPLANAR_SET, wt.d / 2 - wt.leg / 2 - D.COPLANAR_SET
+	box(c, "WorkShelf", am - sw, dm - sd, c.zf + wt.shelf - ST, am + sw, dm + sd, c.zf + wt.shelf, wood)
 	local xr0, yr0 = c.pt(am - wt.w / 2 + wt.leg, dm - wt.d / 2 + wt.roll)
 	local xr1, yr1 = c.pt(am + wt.w / 2 - wt.leg, dm - wt.d / 2 + wt.roll)
 	Kit.tube(c.m, "PaperRoll", xr0, yr0, G + ztop + wt.roll, xr1, yr1, G + ztop + wt.roll, wt.roll, F.Upholstery, DECOR)
@@ -879,7 +882,8 @@ local function books(c)
 			i += 1
 		end
 	end
-	-- a shelf run on wall w from u0 to u1, its plan axis, wall plane and the direction into the room
+	-- a shelf run on wall w from u0 to u1 (its plan axis, wall plane and the direction into the room from w); ladder:
+	-- {u0, u1} along w for a rolling ladder's rail on its front
 	local function run(w, u0, u1, ladder)
 		local xa, ya = wxy(c, w, u0, 0)
 		local xb, yb = wxy(c, w, u1, 0)
@@ -892,13 +896,23 @@ local function books(c)
 		local levels = Fitout.wallShelves(c.m, axis, lo, hi, c0, out, G + c.zf, G + c.zf + S.shelf_h, frame_, {
 			depth = S.shelf_d,
 			bay = S.bay,
-			ladder = ladder and { a = (lo + hi) / 2, frame = frame_.frame, trim = P.Brass } or nil,
 		})
 		for _, lv in levels do
 			spines(axis, c0, out, lv)
 		end
+		if ladder then
+			-- the ladder's rail between ladder[1] and ladder[2] along the run (Fitout.ladder), on the shelves' front
+			local pa, pb = { wxy(c, w, ladder[1], S.shelf_d) }, { wxy(c, w, ladder[2], S.shelf_d) }
+			local k = axis == "x" and 1 or 2
+			local r0, r1 = math.min(pa[k], pb[k]), math.max(pa[k], pb[k])
+			Fitout.ladder(c.m, axis, r0, r1, (r0 + r1) / 2, c0 + out * S.shelf_d, out, G + c.zf, G + c.zf + S.shelf_h,
+				{ frame = frame_.frame, trim = P.Brass })
+		end
 	end
-	run(W.back, W.back.u0, W.back.u1, true)
+	-- the back run's ladder rail stops a bracket clear of the left run's front (its brackets' tops would share the
+	-- left run's top face) and of the right wall's lining
+	local rr = D.LEDGE_RAIL_R
+	run(W.back, W.back.u0, W.back.u1, { W.back.u0 + S.shelf_d + rr + D.COPLANAR_SET, W.back.u1 - rr })
 	run(W.left, I.d0 + Q.aisle, I.d1 - FT - S.shelf_d)
 	-- the counter on the right wall, the staff's strip behind it; a till and a stack of books on it
 	local R = W.right
