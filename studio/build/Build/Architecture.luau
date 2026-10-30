@@ -245,31 +245,13 @@ end
 
 -- ---------------------------------------------------------------- I10 mullion detail
 
--- The main facade's six lines as Systems.Envelope builds them, { name, axis, c, outward, a0, a1, origin }: mullions
--- every FIN_STEP from origin. Facade.mainLines() (phase 5j) owns this list once it is on this branch; this reads
--- the same Plan values in the same shape until then.
-function Architecture.facadeLines()
-	local G, w = Plan.GLASS_IN, Plan.PLATE - Plan.GLASS_IN
-	local function line(name, axis, c, outward, a0, a1)
-		return { name = name, axis = axis, c = c, outward = outward, a0 = a0, a1 = a1, origin = G }
-	end
-	return {
-		line("South", "x", G, -1, G, Plan.INT_X),
-		line("North", "x", w, 1, G, Plan.INT_X),
-		line("West", "y", G, -1, G, w),
-		line("WingSouth", "x", G, -1, Plan.PORTAL_X1, w),
-		line("WingNorth", "x", w, 1, Plan.PORTAL_X1, w),
-		line("East", "y", w, 1, G, w),
-	}
-end
-
 -- The facade's inner faces as two paths of segments on the mullions' inner faces: the interior's (South from the
 -- portal glass, West, North back to it) and the wing's (WingSouth from the portal glass, East, WingNorth back),
 -- each turning at the plate's corners. Each segment carries its mullion positions as marks; a free end stops half a
 -- mullion depth short of the portal's glass line.
 local function facadePaths()
 	local L = {}
-	for _, l in Architecture.facadeLines() do
+	for _, l in Facade.mainLines() do
 		L[l.name] = l
 	end
 	local h = D.MULLION_D / 2
