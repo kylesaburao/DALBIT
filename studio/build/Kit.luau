@@ -2790,4 +2790,24 @@ end
 -- onto (its Range reaches the floor from the lobby's taller ceiling, so from the cab's too)
 Kit.Light.LiftCar = table.clone(Kit.Light.LobbyCeiling)
 
+-- The ground pedestrians (phase 5o, b4's; studio/streets; brief 15 §1d): values only. Their routes, crossings, levels,
+-- signal schedule, walking speed and count are DistrictPlan's (studio/context/district_plan.py), read as they are; their
+-- bodies and walking use Kit.Npc's values (6a's NpcBody and NpcWalk).
+Kit.Streets = {
+	Folder = "DalbitStreets",   -- the Workspace folder of their bodies
+	WalkPhase = "P",            -- the signal phase they cross in: the plan's all-walk scramble (DistrictPlan's header)
+	CrossLevel = "street",      -- the level their crossings are on (a DistrictPlan.LEVELS key)
+	Tick = 0.5,                 -- seconds between moves of the walkers without bodies, and between curb checks
+	StreamTick = 1,             -- seconds between the checks of which walkers have bodies
+	InMargin = 32,              -- studs past the client's streaming radius (workspace.StreamingTargetRadius) where a
+	                            -- walker gains its body: no client streams it there yet, so it appears as the district
+	                            -- streams in
+	OutMargin = 96,             -- studs further where it loses its body: a player pacing at the edge does not churn
+	                            -- bodies
+	SegmentStep = 48,           -- studs per path piece along a leg: short paths re-plan cheaply round the market stalls
+	                            -- and deck columns between waypoints (b1's advice: path between them, never straight)
+	Reach = 2,                  -- a piece's end reached within this: about a body's width
+	SpawnProbe = 8,             -- studs above a walker's plan point the floor raycast starts, to find the paving's top
+}
+
 return Kit
