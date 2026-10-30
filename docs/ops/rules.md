@@ -1,0 +1,104 @@
+# Binding build rules
+
+Open before your first build or code change in a phase. These bind every
+session and every brief; each brief restates the ones that matter for its
+phase. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
+[`DIRECTOR.md`](../DIRECTOR.md) override anything here.
+
+## Layout and clearance
+
+- **Layout changes go through `plans/render_plan.py` first**: edit it, run it
+  (it prints the checks), make both checks pass (column clearance ≥ 6, exact
+  walkability), re-render the PNG, then `export_luau.py`, then build. Commands
+  in [plan.md](plan.md).
+- **Clearance standard:** primary routes ≥ 12 studs, aisles ≥ 6, furniture and
+  room walls ≥ 6 from any column, every seat, room, door and zone reachable.
+  The one exception: UMBRA's aisles between seat groups are 3 (README §4, U10).
+- **Context values go through `studio/context/context_plan.py` first**
+  (README §17 item 7): tower slots, designs, tiers, the own tower, the taxi
+  routes and motion. Run it, keep its checks passing (sun corridor, gap to
+  the plate, taxi clearances), re-export `ContextPlan.luau` (never
+  hand-edited) and merge it into main. Context finishes live in
+  `Context.Finish`; the context reads building values from `Plan` and `Kit`
+  read-only.
+
+## Values have one home
+
+- Layout goes in `render_plan.py` and is exported to `Plan`. `Plan.luau` is
+  generated: re-run `plans/export_luau.py` after changing `render_plan.py`,
+  never hand-edit it.
+- Finishes and details go in `Kit`, with reasons. Build code reads
+  coordinates from `Plan` and finishes from `Kit`; it never types plan
+  coordinates or finish values (README §17). No stray numeric literals in
+  Build: grep every module, Context included.
+- **Frozen:** `Kit.Palette`, `Kit.Finish` and every Lighting value (README §7,
+  §9), and the context's `Context.Finish` (README §20). Ask the user before
+  changing any of them.
+
+## Materials and geometry
+
+- **Built-in Roblox materials only, Parts and unions only** (no custom meshes,
+  no MaterialVariants, no uploaded textures). The exceptions the user chose:
+  6e's uploaded animations, and catalog clothing and accessories for avatar
+  items in 6a (ROADMAP).
+- **Single height datum:** lower finished floor = ±0. Main floor +20, rafts
+  +44, soffit +68, deck top +80, deck bottom −12, dance pit −2, VIP ledge +1.
+- **World mapping:** plan x → world +X, plan y → world −Z, plan z → world +Y,
+  plate SW corner at world (0, 0, 0).
+- **Structural lock:** every new structural piece uses the Kit's lock rule
+  (`Kit.structural`, README §17 item 9), and the locks gate
+  (`studio/gates/locks.luau`) runs with the snapshot gates. Lock cases are the
+  builder's call by the 5s rule (the user: "Please stop also asking for
+  roblox part lock, that's trivial"), recorded in DECISIONS. Details in
+  [gates.md](gates.md).
+- **Joints and z-fighting:** the "Joints" and "No z-fighting" process rules
+  in [`BUILDER.md`](../BUILDER.md). The gate is in [gates.md](gates.md).
+
+## Building in the place
+
+- Build in chunks (`Kit.chunk`/`flush`). Gate with snapshots at the phase
+  start and end. `Build.slice` must keep reproducing
+  `studio/snapshots/vertical-slice.sums`. Recipes in [build.md](build.md).
+- Never rebuild the live `Workspace.Dalbit.Building` in place: build a
+  sibling, gate it, swap it in ([place.md](place.md)).
+- **Keep `Workspace.README` current.** Its mirror `studio/Workspace.README.lua`
+  and the module mirrors in `studio/build/` and `studio/context/` reach the
+  place through Rojo when merged into main ([rojo.md](rojo.md)); never retype
+  a module through a tool call.
+
+## Play and players
+
+- **Players may climb** (the user, 2026-10-28): "Please don't over engineer
+  anti jump. Let players stand on tables." and "This is a game, keep it fun.
+  Preventing standing on tables is restrictive." Players may climb and stand
+  on furniture, counters and tables. Build no anti-climb or anti-jump
+  measures; barriers only where the plan needs them (envelope, edges, room
+  and back-of-house access such as the kitchen's west upstand); ask the
+  director before any other restriction (README §17).
+- **No middle dot in the game** (the user, 2026-10-29: "remove "·" from
+  everywhere in the game, and document to not add it ever again"): no sign,
+  label, UI text or script string in the place uses U+00B7. Use a space or a
+  line break. The wordmark is "달빛 DALBIT" (README §15).
+- **Character clothing** (the user, 2026-10-28): a Sonnet subagent visually
+  judges every NPC or uniform outfit against its intended look (from
+  captures) before it is accepted. Every brief that builds characters
+  repeats this rule.
+- **The part cap:** total parts in `Workspace.Dalbit` plus
+  `Workspace.DalbitContext` at most 80,000 (the user's cap, 2026-10-28),
+  raised to about 250,000 with streaming for 5o (the user, 2026-10-30).
+
+## The user's global rules
+
+The user's global instructions (in `~/.claude/CLAUDE.md` and
+`~/.llm/AGENTS.md`) apply: read `Workspace.README` in full before exploring
+or changing the place; confirm before modifying the user's game (an answered
+brief is the standing yes within its scope); no magic values in code;
+current-state comments only.
+
+## When a rule gets in the way
+
+Process rules serve the work. When a documented rule forces a slow or clumsy
+workaround (the user, 2026-10-29, on hand-pushing the README instead of
+syncing it with Rojo: "Why can't you just use ROJO?", "this is insane"), stop
+and raise the rule with the user through the director, with a
+recommendation, instead of grinding through it.
