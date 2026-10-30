@@ -4299,7 +4299,9 @@ Kit.ClubLife = {
 	StandTime = 1.5,            -- seconds to step back off a seat; one still on the furniture then is set onto the floor
 	StandRoom = 2,              -- studs across a standing body's clearance box (NpcWalk.clear): a 1.2x body's width
 	StandStep = 0.5,            -- studs over the floor the clearance box starts: lower parts (rugs, thresholds) are
-	                            -- walked over
+	                            -- walked over; a body this near the floor's height has stepped off
+	StandRings = 3,             -- rings round a seat searched for a clear place to stand after it (NpcWalk.standPoint)
+	StandDirs = 8,              -- points on each ring
 	AvoidRadius = 4,            -- a player closer than this ahead is walked round
 	AvoidCone = 0.3,            -- the dot product over which a player counts as ahead
 	AvoidStep = 3,              -- the sidestep round a player
@@ -4660,6 +4662,8 @@ Kit.Npc.SitReach = Kit.ClubLife.SitReach
 Kit.Npc.StandTime = Kit.ClubLife.StandTime
 Kit.Npc.StandRoom = Kit.ClubLife.StandRoom
 Kit.Npc.StandStep = Kit.ClubLife.StandStep
+Kit.Npc.StandRings = Kit.ClubLife.StandRings
+Kit.Npc.StandDirs = Kit.ClubLife.StandDirs
 Kit.Npc.FloorProbe = Kit.ClubLife.FloorProbe
 Kit.Npc.SeatChoice = Kit.ClubLife.SeatChoice
 Kit.Npc.StartMin = Kit.ClubLife.StartMin

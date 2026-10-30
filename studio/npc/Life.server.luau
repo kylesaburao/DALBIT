@@ -452,15 +452,15 @@ end
 local function standUp(r)
 	local npc = r.npc
 	overlay(npc, nil)
-	local wasSeated = npc.humanoid.SeatPart ~= nil
+	local seat = npc.humanoid.SeatPart
 	unseat(npc)
 	if r.seat and r.clubSeat then
 		Claims.release(r.seat, r)
 	end
 	r.seat, r.clubSeat = nil, false
-	if wasSeated and r.approach then
+	if seat and r.approach then
 		-- off the furniture onto the floor, so the next path starts there (NpcWalk.stepOff)
-		NpcWalk.stepOff(npc, r.approach)
+		NpcWalk.stepOff(npc, seat, r.approach)
 	end
 	r.approach = nil
 end
