@@ -42,16 +42,16 @@
 --                                stops; the chime plays
 -- Every Scan s: who is in each Cab (occupied; each player's LiftCar attribute) and who stands in each open or closing
 -- doorway (blocked).
--- The button rings (LiftBuild's panels) are lit here, on the server, by their finish (Kit.Finish.LiftButtonLit, else
--- LiftButtonRing), which replicates: a call panel's while its bank's hall call waits at its floor; a car panel's floor
--- ring while that floor is one of the car's calls (a player's or an NPC ticket's), its open ring while the doors open
--- and its close ring while they close.
+-- The buttons (LiftBuild's panels) are lit here, on the server, which replicates: the ring's finish
+-- (Kit.Finish.LiftButtonLit, else LiftButtonRing) and the mark full Led (else dimmed by Kit.Display.LedDim). A call
+-- panel's while its bank's hall call waits at its floor; a car panel's floor button while that floor is one of the
+-- car's calls (a player's or an NPC ticket's), its open button while the doors open and its close button while they
+-- close.
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
 --     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, ArrowUp, ArrowDown, OpenText, CloseText, RideFar;
---     ArrowPeriod and ArrowTravel (the displays' arrow scroll, LiftBuild's look values); every Kit.Lifts.Hud and
---     Kit.Lifts.Rumble entry; Font, PanelColor (the lobby's stone),
+--     every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; Font, PanelColor (the lobby's stone),
 --     TextColor (its brass).
 --   Cars.<car> (Configuration per car): Bank; Floor (where it stands; a ride's start floor while riding), Dir (1, -1,
 --     0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); DoorState (Closed, Opening, Open, Closing),
@@ -325,31 +325,39 @@ local function onEvent(e)
 	end
 end
 
--- a button's ring lit (Finish.LiftButtonLit) or dark (Finish.LiftButtonRing)
-local function ring(part: BasePart, lit: boolean)
-	Kit.finish(part, if lit then Kit.Finish.LiftButtonLit else Kit.Finish.LiftButtonRing)
-end
-
--- the car panel's rings from its state s: a floor's lit while it is one of the car's calls, the open ring while the
--- doors open, the close ring while they close; each set only when it changes
-local function carRings(car, s)
-	local calls = {}
-	for _, key in s.calls do
-		calls[key] = true
-	end
-	local want = { [car.rings.open] = s.doors == OPENING, [car.rings.close] = s.doors == CLOSING }
-	for key, part in car.rings.floors do
-		want[part] = calls[key] == true
-	end
-	for part, lit in want do
-		if (car.lit[part] or false) ~= lit then
-			car.lit[part] = lit
-			ring(part, lit)
+-- a button (LiftBuild's { ring, marks }) lit or at rest: its ring's finish, and its mark full Led or dimmed
+local function light(button, lit: boolean)
+	Kit.finish(button.ring, if lit then Kit.Finish.LiftButtonLit else Kit.Finish.LiftButtonRing)
+	local dim = if lit then 0 else Kit.Display.LedDim
+	for _, mark in button.marks do
+		if mark:IsA("TextLabel") then
+			mark.TextTransparency = dim
+		else
+			mark.BackgroundTransparency = dim
 		end
 	end
 end
 
--- the car's state attributes, each set only when it changes, and its panel's rings with them; an empty car standing at
+-- the car panel's buttons from its state s: a floor's lit while it is one of the car's calls, open while the doors
+-- open, close while they close; each set only when it changes
+local function carButtons(car, s)
+	local calls = {}
+	for _, key in s.calls do
+		calls[key] = true
+	end
+	local want = { [car.buttons.open] = s.doors == OPENING, [car.buttons.close] = s.doors == CLOSING }
+	for key, button in car.buttons.floors do
+		want[button] = calls[key] == true
+	end
+	for button, lit in want do
+		if (car.lit[button] or false) ~= lit then
+			car.lit[button] = lit
+			light(button, lit)
+		end
+	end
+end
+
+-- the car's state attributes, each set only when it changes, and its panel's buttons with them; an empty car standing at
 -- another floor (summoned) is moved there first
 local function publish(car)
 	local s = stateOf(car)
@@ -362,7 +370,7 @@ local function publish(car)
 	end
 	values.Calls = table.concat(s.calls, ",")
 	if values.Calls ~= car.shown.Calls or values.DoorState ~= car.shown.DoorState then
-		carRings(car, s)
+		carButtons(car, s)
 	end
 	for attr, value in values do
 		if car.shown[attr] ~= value then
@@ -379,15 +387,15 @@ local function publish(car)
 	end
 end
 
--- the call panels' rings: lit while their bank has a hall call waiting at their floor
-local function callRings(bank)
+-- the call panels' buttons: lit while their bank has a hall call waiting at their floor
+local function callButtons(bank)
 	for floor, panel in bank.panels do
 		local lit = Dispatch.lit(bank.d, floor)
 		if panel.lit ~= lit then
 			panel.lit = lit
 			panel.part:SetAttribute("Lit", lit)
-			for _, part in panel.rings do
-				ring(part, lit)
+			for _, button in panel.buttons do
+				light(button, lit)
 			end
 		end
 	end
@@ -487,9 +495,6 @@ local function clientSide(floors: { string })
 		"RideFar",
 	} do
 		config:SetAttribute(name, L[name])
-	end
-	for _, name in { "ArrowPeriod", "ArrowTravel" } do
-		config:SetAttribute(name, LiftBuild.LOOK[name])
 	end
 	for _, entries in { L.Hud, L.Rumble } do
 		for name, value in entries do
@@ -591,7 +596,7 @@ function Lifts.start()
 		bank.d = Dispatch.new(cfg, ids, homes)
 		for _, floor in floors do
 			local panel = built.landings[floor].panels[b]
-			bank.panels[floor] = { part = panel.part, rings = panel.rings, lit = false }
+			bank.panels[floor] = { part = panel.part, buttons = panel.buttons, lit = false }
 			-- a hall call, unless the player is a rider (no calls from inside a car)
 			panel.prompt.Triggered:Connect(function(player: Player)
 				if player:GetAttribute(L.PlayerAttribute) == nil then
@@ -643,7 +648,7 @@ function Lifts.start()
 			for _, car in bank.cars do
 				publish(car)
 			end
-			callRings(bank)
+			callButtons(bank)
 		end
 	end)
 	ready = true

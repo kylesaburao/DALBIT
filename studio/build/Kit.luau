@@ -2762,11 +2762,14 @@ Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators:
 -- the lifts' own button plates (LiftBuild: the landings' call panels and the cars' panels; Kit.Lifts.Button)
 Kit.Finish.LiftButtonPlate = Kit.Palette.Water      -- the faceplates: black glass, the house's smoked mirror
 Kit.Finish.LiftButtonBezel = Kit.Finish.LiftDoor    -- the bezel round each faceplate: the lift doors' brass
-Kit.Finish.LiftButton = Kit.Finish.LiftIndicator    -- the round button caps: matte black, as the floor indicators' faces
-Kit.Finish.LiftButtonMark = Kit.Finish.LiftDoor     -- the marks engraved on the caps: brass, as the landing displays' type
-Kit.Finish.LiftButtonRing = Kit.Finish.LiftButtonPlate -- a button's ring while unlit: the faceplate's glass, so it shows
-                                                    -- only when lit
-Kit.Finish.LiftButtonLit = Kit.Palette.Glow         -- a button's ring while lit: the house's low-value glow
+-- the displays' screens and the button caps: Kit.Display.Glass in a plain material (Hood's), as their LED marks are
+-- SurfaceGuis drawn on them
+Kit.Finish.LiftScreen = { Kit.Palette.Hood[1], Kit.Display.Glass }
+Kit.Finish.LiftButton = Kit.Finish.LiftScreen       -- the round button caps
+-- a button's ring at rest and lit: Kit.Display's Ring at its RingTransparency, and RingLit, in the LED's own lit
+-- material (Palette.LedWhite's)
+Kit.Finish.LiftButtonRing = { Kit.Palette.LedWhite[1], Kit.Display.Ring, Transparency = Kit.Display.RingTransparency }
+Kit.Finish.LiftButtonLit = { Kit.Palette.LedWhite[1], Kit.Display.RingLit }
 Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
 Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
 Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
@@ -4924,9 +4927,10 @@ Kit.Lifts = {
 	                            -- over a down button, the up one left off the top floor and the down one off the bottom
 	                            -- floor; the bank's one hall call has no direction, so both light while it waits
 	-- the button plates' parts (both panels): a black glass faceplate (Finish.LiftButtonPlate) in a brass bezel, and
-	-- flush round buttons, each a matte cap (Finish.LiftButton) with its mark engraved (a SurfaceGui on the cap) in a
-	-- thin ring that is the faceplate's glass until lit (Finish.LiftButtonRing, LiftButtonLit). The ring stands
-	-- COPLANAR_SET proud of the glass and the cap COPLANAR_SET proud of the ring: flush to the eye, never coplanar
+	-- flush round buttons, each a cap (Finish.LiftButton) with its LED mark (a SurfaceGui on the cap, Kit.Display's
+	-- Led, dimmed by LedDim until lit) in a thin ring (Finish.LiftButtonRing at rest, LiftButtonLit lit). The ring
+	-- stands COPLANAR_SET proud of the glass and the cap COPLANAR_SET proud of the ring: flush to the eye, never
+	-- coplanar
 	Bezel = 0.03,               -- the bezel's width round the faceplate's outline; it stands COPLANAR_SET prouder than
 	                            -- the glass inside it
 	Button = {
@@ -4934,11 +4938,11 @@ Kit.Lifts = {
 		ring = 0.03,            -- the lit ring's width round the cap
 		pitch = 0.5,            -- between buttons' centres, across and up: a ring's width clear of the next ring
 		                        -- several times over
-		mark = 0.7,             -- the engraved mark's box, a share of the cap's width: inside the cap's circle (its
-		                        -- inscribed square is 0.707 of it)
+		mark = 0.7,             -- the mark's box (a floor key, an arrow drawn in dots), a share of the cap's width:
+		                        -- inside the cap's circle (its inscribed square is 0.707 of it)
 		pps = 4 * Kit.Detail.WORDMARK_PPS, -- the marks' SurfaceGui pixels per stud: a cap is a few tenths of a stud
 		                        -- across, so the signs' resolution would draw a mark in about ten pixels; four times
-		                        -- it keeps the engraving sharp at arm's length
+		                        -- it keeps it sharp at arm's length
 	},
 	-- the LED floor displays (LiftBuild: over every landing door and over each car's doors inside): a black glass
 	-- faceplate in a brass bezel, as wide as the door, with a black screen inset in it carrying the digits (a
@@ -4952,7 +4956,8 @@ Kit.Lifts = {
 		                        -- of a stud high, so twice the signs' resolution keeps them crisp across the lobby
 		band = 0.6,             -- the top band's share of the screen's height (the floor and the arrow); the names
 		                        -- take the rest
-		arrow = { 0.15, 0.35 }, -- the arrow's column, shares of the screen's width
+		arrow = { 0.15, 0.35 }, -- the arrow's column, shares of the screen's width: its box (Kit.Display's, the top
+		                        -- band tall) stands centred in it
 		number = { 0.35, 0.85 }, -- the floor's column
 		name = { 0.05, 0.95 },  -- the names' line
 	},

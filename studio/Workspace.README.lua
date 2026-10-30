@@ -2623,7 +2623,7 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 lit while its bank's call waits there; and an LED
                 display over every door (DECISIONS 5o-35): black glass in
                 a brass bezel, cool white dot-matrix digits for the car's
-                floor and its arrow (scrolling while the car rides), the
+                floor and its dotted arrow (marching while the car rides), the
                 floor's Korean and English names below. Each car has the
                 same display inside, over its doors. No calls from inside a
                 car: while a player's LiftCar attribute is set, their
