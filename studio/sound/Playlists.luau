@@ -3,10 +3,12 @@
 -- list's tracks in turn, one at a time, so the emitters it is wired to, and anything reading it (ClubRig's
 -- analyzer), keep working. The order is a shuffle: every track once before any repeats, and a new round never
 -- starts with the track that just played. A track plays for its TimeLength on the server clock, then the next
--- starts. Each next track is loaded on a silent probe first, so the music plays on until it is ready; one that
--- doesn't load within Kit.Sound.Sync.loadTimeout is dropped from that zone's list for the server's life (a withdrawn
--- library track), and a zone with none left that loads loops its built track. Each start sets the player's Asset
--- and Volume (the track's Kit.Sound.Assets entry) and its attributes Track (the asset key) and TrackStart
+-- starts. Kit.Sound.Sync.lead seconds before a track's end the next is loaded on a silent probe, so it starts at the
+-- end with no gap; its asset is published on the player as NextAsset meanwhile, for the clients to load it too. One
+-- that doesn't load within Kit.Sound.Sync.loadTimeout is dropped from that zone's list for the server's life (a
+-- withdrawn library track) and the next drawn in its place (if the lead runs out first, the next starts as soon as it
+-- loads), and a zone with none left that loads loops its built track. Each start sets the player's Asset and Volume
+-- (the track's Kit.Sound.Assets entry) and its attributes Track (the asset key) and TrackStart
 -- (workspace:GetServerTimeNow() as it starts), which MusicSync reads on each client to seek to the shared moment.
 -- Every playlist player carries the tag Kit.Sound.Sync.tag; ReplicatedStorage.SoundSync (a Configuration) carries
 -- Tag and Tolerance for the clients.
@@ -39,7 +41,8 @@ local function draw(z)
 end
 
 -- whether the asset `a` loads, and its length: a silent probe player (wired to nothing) loads it while the zone's
--- music plays on; nil if it doesn't load within Kit.Sound.Sync.loadTimeout or the zone moves on meanwhile
+-- music plays on; nil if it doesn't load within Kit.Sound.Sync.loadTimeout or the zone moves on meanwhile. A probe
+-- that loads is returned too, kept until its track starts so the asset stays loaded; the caller destroys it.
 local function probe(z, a, my)
 	local q = Instance.new("AudioPlayer")
 	q.Asset = "rbxassetid://" .. a.id
@@ -48,51 +51,101 @@ local function probe(z, a, my)
 	while not (q.IsReady and q.TimeLength > 0) and waited < S.Sync.loadTimeout and z.token == my do
 		waited += task.wait()
 	end
-	local length = q.IsReady and q.TimeLength > 0 and q.TimeLength or nil
+	if q.IsReady and q.TimeLength > 0 and z.token == my then
+		return q.TimeLength, q
+	end
 	q:Destroy()
-	return length
+	return nil
 end
 
--- start `key` (or the next drawn) on the zone's player once it has loaded; any earlier start still loading gives way
-local function advance(z, key)
-	z.token += 1
-	local my = z.token
-	key = key or draw(z)
-	local a = S.Assets[key]
-	local length = probe(z, a, my)
-	if z.token ~= my then
-		return
-	end
-	local p = z.player
-	if not length then
-		-- a library track can be withdrawn: drop it for this server's life; with none left that loads, the zone
-		-- falls back to its built track on a loop
-		local i = table.find(z.list, key)
-		if i and #z.list > 1 then
-			table.remove(z.list, i)
-			warn("DalbitSound: " .. key .. " (" .. a.id .. ") didn't load; dropped from " .. z.name)
-			task.defer(advance, z)
-		else
-			warn("DalbitSound: no track of " .. z.name .. " loads; looping the built track")
-			p.Asset, p.Volume, p.Looping = z.built.asset, z.built.volume, true
-			p:Play()
+-- the next track that loads, `key` first if given, else drawn: its key, length and probe. A library track can be
+-- withdrawn: one that doesn't load is dropped for this server's life and the next drawn; nil once none left loads
+-- (or the zone moves on). The next track's asset is published on the player (NextAsset) as soon as it loads, so each
+-- client can load it before it starts (MusicSync).
+local function nextTrack(z, my, key)
+	while z.token == my do
+		key = key or draw(z)
+		local a = S.Assets[key]
+		local length, q = probe(z, a, my)
+		if length then
+			z.player:SetAttribute("NextAsset", q.Asset)
+			return key, length, q
+		elseif z.token ~= my then
+			return nil
 		end
-		return
+		local i = table.find(z.list, key)
+		if not (i and #z.list > 1) then
+			return nil
+		end
+		table.remove(z.list, i)
+		warn("DalbitSound: " .. key .. " (" .. a.id .. ") didn't load; dropped from " .. z.name)
+		key = nil
 	end
+	return nil
+end
+
+-- a zone with no track left that loads loops its built track
+local function fallBack(z)
+	warn("DalbitSound: no track of " .. z.name .. " loads; looping the built track")
+	local p = z.player
+	p.Asset, p.Volume, p.Looping = z.built.asset, z.built.volume, true
+	p:Play()
+end
+
+-- the zone's track `key` (`length` seconds, loaded on probe `q`) starts now; Kit.Sound.Sync.lead seconds before its
+-- end the next is loaded, and it starts at the end, so the music runs on without a gap
+local function play(z, my, key, length, q)
+	local p, a = z.player, S.Assets[key]
 	p:Stop()
 	p.Asset = "rbxassetid://" .. a.id
 	p.Volume = a.volume
 	z.now = key
 	p.TimePosition = 0
 	-- the start first, so a client seeking on the play already has it
+	local start = workspace:GetServerTimeNow()
 	p:SetAttribute("Track", key)
-	p:SetAttribute("TrackStart", workspace:GetServerTimeNow())
+	p:SetAttribute("TrackStart", start)
 	p:Play()
-	task.delay(length, function()
-		if z.token == my then
-			advance(z)
+	q:Destroy()
+	task.delay(math.max(0, length - S.Sync.lead), function()
+		if z.token ~= my then
+			return
+		end
+		local nextKey, nextLength, nextQ = nextTrack(z, my)
+		if z.token ~= my then
+			return
+		end
+		local left = start + length - workspace:GetServerTimeNow()
+		if left > 0 then
+			task.wait(left)
+		end
+		if z.token ~= my then
+			if nextQ then
+				nextQ:Destroy()
+			end
+		elseif nextKey then
+			play(z, my, nextKey, nextLength, nextQ)
+		else
+			fallBack(z)
 		end
 	end)
+end
+
+-- start `key` (or the next drawn) on the zone's player now, once it has loaded; any earlier start or preload still
+-- running gives way
+local function advance(z, key)
+	z.token += 1
+	local my = z.token
+	local nextKey, length, q = nextTrack(z, my, key)
+	if z.token ~= my then
+		if q then
+			q:Destroy()
+		end
+	elseif nextKey then
+		play(z, my, nextKey, length, q)
+	else
+		fallBack(z)
+	end
 end
 
 function Playlists.start()
