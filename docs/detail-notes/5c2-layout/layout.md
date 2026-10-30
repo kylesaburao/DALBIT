@@ -185,3 +185,44 @@ Without the two tables: 1710/0; lower 148/0. With them (rec): 1728/0; 152/0.
   - The bar lounge's sound points come from `LOUNGE_GROUPS` (5b), so there will be 7 of them.
 - **Not placed yet.** Room for sideboards is left along each private room's back wall: 4.7 from the seat targets for a 2-deep sideboard. Item 5's hidden downlights also follow the answered layout.
 - **The sheet.** `plans/sky-junction-c3.svg/png` are re-rendered here but will conflict with b2's on the rebase. Regenerate them after it.
+
+## Hidden ceiling downlights in HWA lower (brief 08 §2 item 5)
+
+**Positions** (`render_plan.py`, derived from the answered layout and drawn on the sheet's lower plan). Crop: `d1-hwa-lower-downlights.png`.
+
+`HWA_DOWN_SEATING`, 16 lights:
+- 7 along the communal counter's centreline, `HWA_DOWN_PITCH` 12 apart (one per three stools a side).
+- 7 over the bar-lounge groups' tables (`LOUNGE_GROUPS`).
+- 2 over the open-floor tables' east ends, `SEAT_PITCH` off each table's hood.
+
+`HWA_DOWN_WALK`, 10 lights, on the walkways' centrelines:
+- the stair foot;
+- 2 east of the stair and 2 along the glass bar, a slate tile (`LOWER_TILE`) apart;
+- the lane between the core and the centre column, and north of it;
+- before the flush door;
+- over the UMBRA-door rug;
+- by the nook's bench.
+
+No downlights go over the private rooms, which have their hoods and coves, or under the stair.
+
+**Proposed Kit.Light entries.** I have not added them, because b2 is editing Kit.luau.
+
+```lua
+-- HWA lower's hidden downlights: a lit disc recessed up into a black ring flush with the ceiling, so no fixture
+-- shows. From Z_LOWER_CEIL (16) a Range of 20 reaches the floor with margin, and the 60 deg cone pools about 9
+-- in radius on the floor (16 x tan 30): one lounge group, or 12 of the counter. A third of a hood's brightness,
+-- so the hoods, the trench and the lamps stay the brightest points: pools in the dark, readable between them.
+-- Shadows on, so the pools cut round guests and furniture.
+HwaDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 20, Angle = 60 },
+-- the walkways' downlights: half as bright, and no shadows (no furniture under them)
+HwaWalkDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 0.5, Range = 20, Angle = 60,
+	Shadows = false },
+```
+
+**Count.**
+- 26 lights: 16 shadowed (`HwaDown`) and 10 not (`HwaWalkDown`).
+- Against README section 9's 201 lights / 180 shadowed: 227 / 196, before whatever 5c1 adds.
+- With b2's corona at 187 shadowed, the total is 203.
+- If the F9 check finds that heavy, set `HwaDown`'s shadows off: the walkway class already has none.
+
+**To confirm.** The 7 communal lights sit over the counter's centreline, so over the trench. F19's "nothing overhead" ruled out a hood or canopy; a light recessed into the ceiling is not a fixture there. If that reading is wrong, the row moves over the two stool lines: 14 lights, at the same pitch.
