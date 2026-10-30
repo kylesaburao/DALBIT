@@ -272,9 +272,9 @@ end
 -- Low sofa over rect r, long axis north-south, its back on the `back` side ("W" or "E") and
 -- facing the other way, on the floor zFloor: an oak plinth set back BASE_INSET, a back up to
 -- zBack, chunky arms at both ends up to SOFA_ARM_H, and between the arms one Seat cushion per
--- SEAT_PITCH of sofa length with its top at zSeat.
-function Fitout.sofa(m, r, back, zFloor, zSeat, zBack)
-	local u, bi = F.Upholstery, D.BASE_INSET
+-- SEAT_PITCH of sofa length with its top at zSeat; upholstered in `finish` (default Kit.Finish.Upholstery).
+function Fitout.sofa(m, r, back, zFloor, zSeat, zBack, finish)
+	local u, bi = finish or F.Upholstery, D.BASE_INSET
 	local zc = zSeat - D.CUSHION_T
 	Kit.box(m, "Plinth", r[1] + bi, r[2] + bi, zFloor, r[3] - bi, r[4] - bi, zc, P.Oak)
 	local x0, x1, yaw
