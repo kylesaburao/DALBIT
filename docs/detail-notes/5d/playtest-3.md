@@ -121,3 +121,50 @@ in front of the camera didn't show), so the rain can't be captured.
 The club was silent for over a minute in Play, then a new track started: the next track is only probed once the
 current one has ended (`studio/sound/Playlists.luau`, `advance`'s `task.delay(length, ...)`), so every change waits for
 the load.
+
+## Play-test 4, sound
+
+What b3 measures after merging 5d's sound fixes and rebuilding (DECISIONS 5d-33 to 5d-36). The method is Play-test 3's
+(AudioListener -> AudioAnalyzer RMS in dB over 3 s, each source alone with the others muted locally, ear height: main
+floor Y 25, lower floor Y 5). MusicRooms sets every music fader on the client by where the character's head is, and a
+grid listener hears through those faders, so each grid names where the character stands; read the faders' Volume on
+the client alongside (`Building.Sound.Sound_<zone>.<key>Fader`; the club's filter `Sound_Eclipse.MusicEclipseFilter`).
+Points are plan (x, y).
+
+1. **HWA's field** (MusicLower alone; the character in HWA at (98, 135)). Every point within about 6 dB of the others
+   and around the dining rooms' −26 to −35 (the model's median −29 to −33):
+   - glass bar (54, 22), (78, 22); communal grill (60, 190), (100, 190); bar lounge (115, 57), (115, 75), (118, 156);
+   - north private rooms (30, 225), (45, 212), (61, 212), (83, 212), (120, 212), (138, 228); west private rooms (20, 88),
+     (20, 151), (20, 181);
+   - walks and pockets: stair foot (82, 100), west of the core (40, 120), in front of the restrooms (40, 60), beside the
+     cross (98, 135), by the flush door (138, 170), by the HWA bookcase (138, 30), the A1 pocket (28, 28), the A2 bay
+     (30, 110), north of the west rooms (26, 199); the lower lift lobby (68, 134);
+   - the model's one dip, the westmost north room's corner behind column A3 (8, 225): note it.
+   Then BarWalla alone at the same points: under the music by about 7 dB everywhere, as even. Listen for phasing
+   between neighbouring points (one player on 32 emitters) walking the bar lounge and the communal grill.
+2. **The club with its doors shut** (MusicEclipse alone; both doors shut): the character in HWA (98, 135), then in
+   UMBRA (190, 45): every HWA point above and UMBRA's (170, 20), (190, 45), (216, 58) silent (under −100 dB), the
+   club fader 0. The character in the pit (195, 170): the club as before (reference).
+3. **The spill by an open door**: the flush door held open (HoldOpen), the character walking west from its opening
+   (145, 170) along y 170, stopping at 0, 8, 16, 24 and 32 studs: the club fader 0.8, 0.53, 0.27, 0 and 0, the cut-off
+   2500, the head's RMS falling to silence at 24. The same in UMBRA from the ECLIPSE bookcase (153, 79) walking south.
+   With the flush door open and the character in UMBRA, or the bookcase open and the character in HWA: silent.
+4. **One music zone at each spot, main floor**: the character at each spot below, 2 s after arriving: exactly one of
+   MusicDjFader and MusicDiningFader at 1, the other 0. The DJ: the hall (68, 30), (68, 100), the lift lobby (68, 134),
+   the kitchen (20, 150), the restrooms' door (22, 92), core-side dining (121, 155), the portal (172, 120), the
+   terrace (162, 64). Dining: north dining (44, 200), (86, 200), (114, 222), south dining (125, 60), (110, 40), the wing
+   (220, 120), (220, 40). Then Play-test 3's MusicDj and MusicDining grids, once with the character in the hall
+   (68, 100) (MusicDining silent everywhere) and once in north dining (86, 200) (MusicDj silent everywhere). Walk the
+   hall into north dining at x 60 and through the wing's door: a 1 s crossfade, no doubled music after it.
+5. **No music across the floors** (the director's addition, brief 13 item 16): the character in HWA (98, 135), in
+   UMBRA (190, 45), in the pit (195, 170) and in the lower lift lobby (68, 134): MusicDj and MusicDining faders 0, and
+   Play-test 3's MusicDj grid taken at the lower floor's Y 5 (x 6 to 222 by y 6 to 222, every 24) silent. The
+   mirror: the character in the hall (68, 100) and in the portal over the pit (176, 134): the MusicLower, MusicUmbra
+   and MusicEclipse faders 0, and the MusicLower and MusicUmbra grids at Y 25 silent.
+6. **The stair**: walk down from the main floor to the lower floor, logging the head's Y with the MusicDj and
+   MusicLower faders: the DJ at 1 and HWA at 0 with the head at Y 20 and above, the reverse at Y 16 and below (the
+   landing and the lower flight), a straight crossfade between.
+7. **A track change with no gap**, per zone: watch the player's attributes on the server. `NextAsset` is set about
+   20 s before the end; the next `TrackStart` lands within a frame of the previous TrackStart plus its length; on the
+   client the zone's RMS has no silent window over 0.5 s across the change, and MusicSync's preload player (a child of
+   MusicSync) is gone once the new track plays. If a track warns "didn't load", the next still starts on time.
