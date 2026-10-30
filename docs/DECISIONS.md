@@ -1117,6 +1117,7 @@ Brief `docs/prompts/13-atmosphere-prep.md` (offline stage; the answers in its §
 | 5d-15 | Rain on the glass | (a) evening showers, about one cycle in three, about 5 minutes, after sunset only: drops and streaks on the facade, rain past it and into the portal's ends, rain sounds (rec) / (b) glass only / (c) any time | **(a)** (rec); a staff cue starts or stops it | Current |
 | 5d-16 | Who counts as staff for the sky and rain cues | (a) the place's owner plus a user-id list in Kit, by chat command; a group rank and phase 6's staff UI later (rec) / (b) a group rank / (c) the owner only | **(a)** (rec); not 6c's roleplay shift staff | Current |
 | 5d-17 | The small sounds | (a) all: door sounds (flush thud, bookcase creak, portal slide), the lift ding, chair scrape, kitchen bustle from single sounds, UMBRA's fire and record crackle, auditioned in Play (rec) / (b) drop some | **(a)** (rec) | Current |
+| 5d-18 | Rain's effect on the light (not named in 5d-15) | (a) on the main floor and outside, the sky greys (Atmosphere Density +0.06, Haze +1.5, Brightness ×0.6, Glare off) under a Clouds overcast (Cover up to 0.85), fading with the rain (rec) / (b) the greying only / (c) neither | **(a)** (rec): `Kit.Atmosphere.Rain` Shift, Scale and Overcast; the club and lower floor untouched; judged in the transient test window | Current |
 
 ### Made while building (phase 5d)
 
