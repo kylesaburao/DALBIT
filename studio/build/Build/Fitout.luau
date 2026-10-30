@@ -7,7 +7,9 @@
 -- board-formed planter trough, lounger, long stone bench; and the lower floor's: seat block and
 -- armchair, U booth, back-bar, bar foot rail, ember trench, ceiling cove, room screens, bookcase door;
 -- and UMBRA's: placing a piece built about the origin, round table, chandelier, inlaid rug, bulkhead,
--- pilaster, sconce, backlit panel.
+-- pilaster, sconce, backlit panel; and phase 5c2's for HWA lower and UMBRA: lounge chair, sideboard, lit glass
+-- cabinet, wall shelving and library ladder, slatted screen, planter, floor lamp, picture light, fireplace, piano,
+-- ceiling fan, duct, louvre, downlight, byeongpung, coat rack, raised platform, soban, floor cushion.
 -- Each builds into the model it is given; the caller chunks one object per model.
 -- Plan rects are {x0, y0, x1, y1}; sides are "S", "N", "W", "E".
 -- Mirror of studio/build/Build/Fitout.luau in the project folder.
@@ -61,6 +63,64 @@ local function onFace(m, name, r, side, o0, o1, z0, z1, finish, opts, a0, a1)
 	local q = faceRect(r, side, o0, o1, a0, a1)
 	return Kit.box(m, name, q[1], q[2], z0, q[3], q[4], z1, finish, opts)
 end
+
+-- Plan point at (u, v) in the frame of a piece centred on (cx, cy) facing plan yaw `yaw`: v along its facing,
+-- u to the right of someone facing that way.
+local function local2(cx, cy, yaw, u, v)
+	local c, s = math.cos(math.rad(yaw)), math.sin(math.rad(yaw))
+	return cx + u * c - v * s, cy + u * s + v * c
+end
+
+-- Four slim tapered legs (item 7) with their leg centres on the corners of plan rect q, from zFloor up to z1,
+-- each STOOL_POST_SEGS sections narrowing from leg at the top to foot at the floor, on f.trim sabots SABOT_H high;
+-- with f.apron, an apron rail APRON_H high round under z1 between the leg tops; with f.stretcher (a height above
+-- zFloor), stretchers STRETCHER square round the legs there, and with f.joinery A3 through-tenons and wedges out of
+-- the legs' faces where the stretchers along plan x pierce them. Finish f.frame. Returns the legs' foot points.
+local function taperedLegs(m, q, zFloor, z1, leg, foot, f)
+	local z0 = zFloor + D.SABOT_H
+	local n = D.STOOL_POST_SEGS
+	local function side(z)
+		return foot + (leg - foot) * (z - z0) / (z1 - z0)
+	end
+	for _, x in { q[1], q[3] } do
+		for _, y in { q[2], q[4] } do
+			for i = 1, n do
+				local za, zb = z0 + (i - 1) * (z1 - z0) / n, z0 + i * (z1 - z0) / n
+				local w = side((za + zb) / 2)
+				Kit.boxAt(m, "Leg", x, y, (za + zb) / 2, w, w, zb - za, 0, f.frame)
+			end
+			local s = foot + 2 * D.COLLAR_D
+			Kit.boxAt(m, "Sabot", x, y, zFloor + D.SABOT_H / 2, s, s, D.SABOT_H, 0, f.trim)
+		end
+	end
+	local function ring(name, za, zb, t)
+		local h = t / 2
+		Kit.box(m, name, q[1], q[2] - h, za, q[3], q[2] + h, zb, f.frame)
+		Kit.box(m, name, q[1], q[4] - h, za, q[3], q[4] + h, zb, f.frame)
+		Kit.box(m, name, q[1] - h, q[2] + h, za, q[1] + h, q[4] - h, zb, f.frame)
+		Kit.box(m, name, q[3] - h, q[2] + h, za, q[3] + h, q[4] - h, zb, f.frame)
+	end
+	if f.apron then
+		ring("Apron", z1 - D.APRON_H, z1, D.STRETCHER)
+	end
+	if f.stretcher then
+		local zs = zFloor + f.stretcher
+		local h = D.STRETCHER / 2
+		ring("Stretcher", zs - h, zs + h, D.STRETCHER)
+		if f.joinery then
+			local o = side(zs) / 2
+			for _, y in { q[2], q[4] } do
+				for _, e in { { q[1], -1 }, { q[3], 1 } } do
+					local x = e[1] + e[2] * (o + D.TENON / 2)
+					Kit.boxAt(m, "Tenon", x, y, zs, D.TENON, D.STRETCHER, D.STRETCHER, 0, f.joinery, { decor = true })
+					Kit.boxAt(m, "Wedge", e[1] + e[2] * (o + D.TENON), y, zs, D.WEDGE_W, D.WEDGE_W, D.STRETCHER, 0, f.frame,
+						{ decor = true })
+				end
+			end
+		end
+	end
+end
+Fitout.taperedLegs = taperedLegs
 
 -- The ends a0, a1 of the `side` face of rect r along that face.
 local function faceSpan(r, side)
@@ -354,12 +414,21 @@ end
 -- opts (phase 5c1): top {field, border, inlay}: the top with the A7 profile (Fitout.tableTop); glow {line,
 -- light}: a lit `line` round the base's top under the top's overhang (a hidden under-glow), its north one
 -- with a light of kind `light` shining down; trim: a band of that finish BRASS_LINE high, BRASS_LINE_D proud,
--- round the base's foot.
+-- round the base's foot. Phase 5c2: legs {frame, trim, joinery}: four slim tapered legs (taperedLegs) TABLE_BASE_INSET
+-- in from the top's corners, with an apron, stretchers a quarter of the way up and their tenons, in place of the
+-- block base (and its trim band).
 function Fitout.loungeTable(m, r, zFloor, zTop, finish, opts)
 	finish = finish or P.Oak
 	local zUnder = zTop - D.LOUNGE_TOP_T
 	local i = D.TABLE_BASE_INSET
-	Kit.box(m, "TableBase", r[1] + i, r[2] + i, zFloor, r[3] - i, r[4] - i, zUnder, finish)
+	if opts and opts.legs then
+		local l = opts.legs
+		local q = { r[1] + i, r[2] + i, r[3] - i, r[4] - i }
+		taperedLegs(m, q, zFloor, zUnder, D.STOOL_LEG, D.STOOL_LEG_FOOT, { frame = l.frame or finish, trim = l.trim,
+			apron = true, stretcher = (zUnder - zFloor) / 2 / 2, joinery = l.joinery })
+	else
+		Kit.box(m, "TableBase", r[1] + i, r[2] + i, zFloor, r[3] - i, r[4] - i, zUnder, finish)
+	end
 	if opts and opts.top then
 		Fitout.tableTop(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, { r[3] - r[1], r[4] - r[2] }, zUnder, zTop, opts.top)
 	else
@@ -376,7 +445,7 @@ function Fitout.loungeTable(m, r, zFloor, zTop, finish, opts)
 			end
 		end
 	end
-	if opts and opts.trim then
+	if opts and opts.trim and not opts.legs then
 		local base = { r[1] + i, r[2] + i, r[3] - i, r[4] - i }
 		for _, side in { "N", "S", "W", "E" } do
 			onFace(m, "BaseBand", base, side, 0, D.BRASS_LINE_D, zFloor, zFloor + D.BRASS_LINE, opts.trim, { decor = true })
@@ -385,14 +454,57 @@ function Fitout.loungeTable(m, r, zFloor, zTop, finish, opts)
 	return m
 end
 
+local detailedLamp -- the detailed kinds, below Fitout.lamp
+
 -- Small table lamp centred on (cx, cy) standing on z: a base in `finish` (default Brass) and a cream
 -- shade, decor, with the lamp's light in the shade (which casts no shadow, so as not to box it in).
-function Fitout.lamp(m, cx, cy, z, finish)
+-- opts.kind (phase 5c2): "brass" (square, for HWA: a foot plate, a stem with a collar, the shade, a cap and a
+-- finial) or "fringe" (UMBRA's: a round foot and stem, a round opts.shade shade, default Screen, with LAMP_FRINGES
+-- fringe strips in `finish` hanging round its rim); the lamp keeps LAMP_BASE_H and LAMP_SHADE_H.
+function Fitout.lamp(m, cx, cy, z, finish, opts)
+	if opts and opts.kind then
+		return detailedLamp(m, cx, cy, z, finish or P.Brass, opts)
+	end
 	local b, s = D.LAMP_BASE / 2, D.LAMP_SHADE / 2
 	local zb = z + D.LAMP_BASE_H
 	Kit.box(m, "LampBase", cx - b, cy - b, z, cx + b, cy + b, zb, finish or P.Brass, { decor = true })
 	local shade = Kit.box(m, "LampShade", cx - s, cy - s, zb, cx + s, cy + s, zb + D.LAMP_SHADE_H, F.Upholstery,
 		{ decor = true, CastShadow = false })
+	Kit.light(shade, "Lamp")
+	return m
+end
+
+-- The detailed table lamps (Fitout.lamp opts.kind).
+function detailedLamp(m, cx, cy, z, finish, opts)
+	local zb = z + D.LAMP_BASE_H
+	local zs = zb + D.LAMP_SHADE_H
+	local o = { decor = true }
+	local lit = { decor = true, CastShadow = false }
+	local stem = D.LAMP_STEM / 2
+	local shade
+	if opts.kind == "fringe" then
+		Kit.cylinder(m, "LampFoot", cx, cy, z, z + D.LAMP_FOOT_T, D.LAMP_BASE / 2, finish, o)
+		Kit.cylinder(m, "LampStem", cx, cy, z + D.LAMP_FOOT_T, zb, stem, finish, o)
+		local r = D.LAMP_SHADE / 2
+		shade = Kit.cylinder(m, "LampShade", cx, cy, zb, zs, r, opts.shade or F.Screen, lit)
+		local n = D.LAMP_FRINGES
+		for k = 0, n - 1 do
+			local a = TURN * k / n
+			Kit.boxAt(m, "LampFringe", cx + (r + D.FRINGE_T / 2) * math.cos(a), cy + (r + D.FRINGE_T / 2) * math.sin(a),
+				zb - D.FRINGE_L / 2 + D.FRINGE_T, D.FRINGE_T, D.FRINGE_W, D.FRINGE_L, math.deg(a), finish, lit)
+		end
+	else
+		local b = D.LAMP_BASE / 2
+		Kit.box(m, "LampFoot", cx - b, cy - b, z, cx + b, cy + b, z + D.LAMP_FOOT_T, finish, o)
+		Kit.box(m, "LampStem", cx - stem, cy - stem, z + D.LAMP_FOOT_T, cx + stem, cy + stem, zb, finish, o)
+		local cl = stem + D.COLLAR_D
+		Kit.box(m, "LampCollar", cx - cl, cy - cl, zb - D.COLLAR_H, cx + cl, cy + cl, zb, finish, o)
+		local s = D.LAMP_SHADE / 2
+		shade = Kit.box(m, "LampShade", cx - s, cy - s, zb, cx + s, cy + s, zs, opts.shade or F.Upholstery, lit)
+		Kit.box(m, "LampCap", cx - s, cy - s, zs, cx + s, cy + s, zs + D.LAMP_CAP_T, finish, o)
+		Kit.box(m, "LampFinial", cx - stem, cy - stem, zs + D.LAMP_CAP_T, cx + stem, cy + stem, zs + D.LAMP_CAP_T + D.LAMP_FINIAL,
+			finish, o)
+	end
 	Kit.light(shade, "Lamp")
 	return m
 end
@@ -791,6 +903,7 @@ end
 -- `shelf` (default finish), each with a `glow` strip (decor) DIFFUSER_T thick set RECESS down in the
 -- slot along its back edge, lit by a light of type glowLight (Kit.Light). opts.underGlow (phase 5c1): a lit
 -- line of that finish (decor) CLUB_LINE thick under each shelf's front edge, glowing down on the bottles below.
+-- opts.mirrors {mirror, frame} (phase 5c2, C5): mirror panels in frames on the back panel in every level (above).
 function Fitout.backBar(m, r, back, z0, zCab, z1, finish, glow, shelf, glowLight, opts)
 	local L = Fitout.backBarLayout(r, back, zCab, z1)
 	local kick = { [OPPOSITE[back]] = true }
@@ -812,6 +925,27 @@ function Fitout.backBar(m, r, back, z0, zCab, z1, finish, glow, shelf, glowLight
 			local zu = z - D.WALL_SHELF_T
 			onFace(m, "UnderGlow", b, OPPOSITE[back], -D.CLUB_LINE, 0, zu - D.CLUB_LINE, zu, opts.underGlow,
 				{ decor = true, CastShadow = false })
+		end
+	end
+	if opts and opts.mirrors then
+		-- C5: in each level, from the shelf under it (or the cabinet) to the glow under the shelf over it, mirror
+		-- panels about MIRROR_BAY wide in the glow slot on the back panel's face, each in a frame from its shared corners
+		local axis = (back == "S" or back == "N") and "x" or "y"
+		local out = (back == "S" or back == "W") and 1 or -1
+		local face = ({ S = s[2], N = s[4], W = s[1], E = s[3] })[back]
+		local a0, a1 = faceSpan(s, back)
+		local n = math.max(1, math.round((a1 - a0) / D.MIRROR_BAY))
+		local w, fd, g = D.MIRROR_FRAME_W, 2 * D.MIRROR_T, D.MIRROR_GAP
+		local lo = zCab
+		for _, z in L.shelves do
+			local z0, z1 = lo + g, z - D.RECESS - D.DIFFUSER_T - g
+			for j = 0, n - 1 do
+				local b0, b1 = a0 + j * (a1 - a0) / n, a0 + (j + 1) * (a1 - a0) / n
+				onFace(m, "Mirror", s, back, -D.MIRROR_T, 0, z0 + w, z1 - w, opts.mirrors.mirror, nil, b0 + w, b1 - w)
+				Kit.trimFrame(m, "MirrorFrame", axis, b0, b1, face + out * fd / 2, z0, z1, w, fd, opts.mirrors.frame,
+					{ decor = true })
+			end
+			lo = z
 		end
 	end
 	return m
@@ -854,8 +988,11 @@ end
 -- with its top EMBER_PIT below the counter top; a flush brass rim (decor) round it from the bed up;
 -- a Hood downdraft slot strip along each long side, its top RECESS below the counter top; and Grate
 -- bars (decor) GRATE_BAR square along the trench at GRATE_PITCH across it, their tops GRATE_DROP
--- below the counter top.
-function Fitout.emberTrench(m, t, zBase, zTop, stone)
+-- below the counter top. opts (phase 5c2, E2): liner (a trough in that finish lining the trench from the embers
+-- up to the grate, LINER_T thick, Kit.trimRect), ledge (a raised shelf TRENCH_LEDGE_L long and TRENCH_LEDGE_H high
+-- on the counter beyond each end of the rim, in that finish), hooks (at each end, a rail on two posts HOOK_RAIL_H
+-- over the counter or the ledge, in that finish, with HOOK_TONGS stainless tongs hanging on it).
+function Fitout.emberTrench(m, t, zBase, zTop, stone, opts)
 	local L = trenchLayout(t)
 	local zEmber = zTop - D.EMBER_PIT
 	local zBed = zEmber - D.EMBER_T
@@ -880,6 +1017,41 @@ function Fitout.emberTrench(m, t, zBase, zTop, stone)
 			Kit.box(m, "GrateBar", t[1], c - bar / 2, zg - bar, t[3], c + bar / 2, zg, P.Grate, { decor = true })
 		else
 			Kit.box(m, "GrateBar", c - bar / 2, t[2], zg - bar, c + bar / 2, t[4], zg, P.Grate, { decor = true })
+		end
+	end
+	opts = opts or {}
+	if opts.liner then
+		-- a stainless trough lining the trench from the embers up under the grate, its sides from shared corners
+		Kit.trimRect(m, "TrenchLiner", t, zEmber, zg - bar, D.LINER_T, opts.liner)
+	end
+	for _, side in L.along and { "W", "E" } or { "S", "N" } do
+		local zb = zTop
+		if opts.ledge then
+			-- a raised shelf for plates on the counter beyond the rim's end
+			local q = faceRect(L.rim, side, 0, D.TRENCH_LEDGE_L)
+			zb = zTop + D.TRENCH_LEDGE_H
+			Kit.box(m, "TrenchLedge", q[1], q[2], zTop, q[3], q[4], zb, opts.ledge)
+		end
+		if opts.hooks then
+			-- the cooks' tongs on a rail across the end: two posts, the rail between them, HOOK_TONGS tongs hung on it
+			local strip = faceRect(L.rim, side, D.TRENCH_LEDGE_L - D.HOOK_POST, D.TRENCH_LEDGE_L)
+			local zr = zb + D.HOOK_RAIL_H
+			local rail = strip
+			for _, e in BESIDE[side] do
+				local q = faceRect(strip, e, -D.HOOK_POST, 0)
+				Kit.box(m, "HookPost", q[1], q[2], zb, q[3], q[4], zr, opts.hooks)
+				rail = inset(rail, e, D.HOOK_POST)
+			end
+			Kit.box(m, "HookRail", rail[1], rail[2], zr - D.HOOK_POST, rail[3], rail[4], zr, opts.hooks)
+			local r0, r1 = faceSpan(rail, side)
+			local hang = faceRect(rail, OPPOSITE[side], 0, D.TONGS_T)
+			for k = 1, D.HOOK_TONGS do
+				local a = r0 + k * (r1 - r0) / (D.HOOK_TONGS + 1)
+				local h = D.TONGS_W / 2
+				local q = faceRect(hang, side, -D.TONGS_T, 0, a - h, a + h)
+				Kit.box(m, "HookTongs", q[1], q[2], zr - D.HOOK_POST - D.TONGS_L, q[3], q[4], zr - D.HOOK_POST, P.Stainless,
+					{ decor = true })
+			end
 		end
 	end
 	return m
@@ -923,8 +1095,9 @@ end
 -- Screen whose plane is centred on c (across plan `axis`, "x" or "y"), from a0 to a1 along the
 -- axis and z0 to z1: a sill and a head rail MULLION square in F.ScreenFrame; stiles MULLION square
 -- at both ends and spread evenly between, so no panel is wider than PANEL_W; and between each pair
--- of stiles a panel of F.Screen fabric FABRIC_T thick.
-function Fitout.screen(m, name, axis, a0, a1, c, z0, z1)
+-- of stiles a panel of F.Screen fabric FABRIC_T thick. opts.kumiko (phase 5c2, E3): a muntin grid in that finish on
+-- each panel, KUMIKO_W square and KUMIKO_D deep (above).
+function Fitout.screen(m, name, axis, a0, a1, c, z0, z1, opts)
 	local mu = D.MULLION
 	local function piece(n, b0, b1, w, za, zb, finish)
 		return offFace(m, n, axis, b0, b1, c - w / 2, 1, 0, w, za, zb, finish)
@@ -939,6 +1112,18 @@ function Fitout.screen(m, name, axis, a0, a1, c, z0, z1)
 		piece(name .. "Stile", s, s + mu, mu, zs, zh, F.ScreenFrame)
 		if i < n then
 			piece(name .. "Fabric", s + mu, s + step, D.FABRIC_T, zs, zh, F.Screen)
+			if opts and opts.kumiko then
+				-- the panel's kumiko: a muntin up its middle, and rows KUMIKO_PITCH apart butting it from each stile
+				local b0, b1 = s + mu, s + step
+				local km, kw = (b0 + b1) / 2, D.KUMIKO_W / 2
+				piece(name .. "Kumiko", km - kw, km + kw, D.KUMIKO_D, zs, zh, opts.kumiko)
+				local rows = math.max(1, math.round((zh - zs) / D.KUMIKO_PITCH))
+				for j = 1, rows - 1 do
+					local z = zs + j * (zh - zs) / rows
+					piece(name .. "Kumiko", b0, km - kw, D.KUMIKO_D, z - kw, z + kw, opts.kumiko)
+					piece(name .. "Kumiko", km + kw, b1, D.KUMIKO_D, z - kw, z + kw, opts.kumiko)
+				end
+			end
 		end
 	end
 	return m
@@ -953,25 +1138,50 @@ end
 -- longer run (the lower one on a tie) when it stays inside i0..i1 there; otherwise two leaves half as
 -- wide part to both runs. Returns the parked leaves' spans {b0, b1}.
 function Fitout.screenFront(m, axis, o0, o1, g0, g1, c, side, i0, i1, z0, z1)
-	for _, run in { { o0, g0 }, { g1, o1 } } do
-		if run[2] > run[1] then
-			Fitout.screen(m, "Screen", axis, run[1], run[2], c, z0, z1)
+	return Fitout.screenFrontGaps(m, axis, o0, o1, { { g0, g1 } }, c, side, i0, i1, z0, z1)
+end
+
+-- A room front with several walk-in gaps (phase 5c2), each {g0, g1} in order along the opening: Fitout.screenFront's
+-- rule for each gap, its runs being the opening's pieces either side of it up to the next gap, and its leaf parking
+-- inside the room clear of the neighbouring gaps (i0, i1 for the first and last); no two parked leaves overlap.
+-- opts passes Fitout.screen's options (kumiko) to every screen and leaf. Returns the parked leaves' spans {b0, b1}.
+function Fitout.screenFrontGaps(m, axis, o0, o1, gaps, c, side, i0, i1, z0, z1, opts)
+	local lo = o0
+	for _, g in gaps do
+		if g[1] > lo then
+			Fitout.screen(m, "Screen", axis, lo, g[1], c, z0, z1, opts)
+		end
+		lo = g[2]
+	end
+	if o1 > lo then
+		Fitout.screen(m, "Screen", axis, lo, o1, c, z0, z1, opts)
+	end
+	local cl = c + side * (Plan.ROOM_WALL + D.MULLION) / 2
+	local leaves = {}
+	for k, g in gaps do
+		local g0, g1 = g[1], g[2]
+		local w = g1 - g0
+		local r0, r1 = k > 1 and gaps[k - 1][2] or o0, k < #gaps and gaps[k + 1][1] or o1
+		local b0, b1 = k > 1 and gaps[k - 1][2] or i0, k < #gaps and gaps[k + 1][1] or i1
+		local lowLonger = g0 - r0 >= r1 - g1
+		if lowLonger and g0 - w >= b0 then
+			table.insert(leaves, { g0 - w, g0 })
+		elseif not lowLonger and g1 + w <= b1 then
+			table.insert(leaves, { g1, g1 + w })
+		else
+			assert(g0 - w / 2 >= b0 and g1 + w / 2 <= b1, "Fitout.screenFront: the half leaves do not fit in the room")
+			table.insert(leaves, { g0 - w / 2, g0 })
+			table.insert(leaves, { g1, g1 + w / 2 })
 		end
 	end
-	local w = g1 - g0
-	local cl = c + side * (Plan.ROOM_WALL + D.MULLION) / 2
-	local lowLonger = g0 - o0 >= o1 - g1
-	local leaves
-	if lowLonger and g0 - w >= i0 then
-		leaves = { { g0 - w, g0 } }
-	elseif not lowLonger and g1 + w <= i1 then
-		leaves = { { g1, g1 + w } }
-	else
-		leaves = { { g0 - w / 2, g0 }, { g1, g1 + w / 2 } }
-		assert(g0 - w / 2 >= i0 and g1 + w / 2 <= i1, "Fitout.screenFront: the half leaves do not fit in the room")
+	table.sort(leaves, function(p, q)
+		return p[1] < q[1]
+	end)
+	for k = 2, #leaves do
+		assert(leaves[k][1] >= leaves[k - 1][2], "Fitout.screenFrontGaps: two parked leaves overlap")
 	end
 	for _, l in leaves do
-		Fitout.screen(m, "Leaf", axis, l[1], l[2], cl, z0, z1)
+		Fitout.screen(m, "Leaf", axis, l[1], l[2], cl, z0, z1, opts)
 	end
 	return leaves
 end
@@ -1469,8 +1679,10 @@ end
 -- opts.hi: the run's low and high ends along it): "arm" (an upholstered arm SOFA_ARM_W long up to
 -- SOFA_ARM_H) or a number (a corner that long, cushioned but with no Seat, where two sofas of a U meet).
 -- opts.shelf: a LEDGE_T shelf over the back frame in f.top, SHELF_OVER beyond its front, with an f.trim
--- inlay line; opts.throws: a throw cushion (f.throw) leaning on each seat's back cushion. Returns the seats'
--- rects. About 14 parts a seat.
+-- inlay line; opts.throws: a throw cushion (f.throw) leaning on each seat's back cushion. Phase 5c2: opts.spans
+-- ({a0, a1} each, along the run): Seats only over the spans, as many as fit at SEAT_PITCH, with a plain cushion
+-- (and its back cushion) between them; opts.liftSeat (A10): a pull in that finish on the plinth's front under each
+-- seat. Returns the seats' rects. About 14 parts a seat.
 function Fitout.loungeBanquette(m, r, face, zFloor, n, f, opts)
 	opts = opts or {}
 	local Furniture = require(script.Parent.Furniture)
@@ -1522,10 +1734,51 @@ function Fitout.loungeBanquette(m, r, face, zFloor, n, f, opts)
 	end
 	-- per seat: the back cushion with its welt plate, the seat cushion, a throw
 	local seatZone = inset(run, back, bd - bf)
-	local seats = Fitout.cushionRow(m, seatZone, axis, n, zc, zSeat, FACING[facing], f)
+	local seats, backs
+	if opts.spans then
+		-- Seats only over the spans (each as many as fit at SEAT_PITCH), a plain cushion between them
+		seats, backs = {}, {}
+		local function piece(b0, b1)
+			return alongX and { b0, seatZone[2], b1, seatZone[4] } or { seatZone[1], b0, seatZone[3], b1 }
+		end
+		local function plain(b0, b1)
+			if b1 - b0 > D.SEAM_W then
+				local q = piece(b0, b1)
+				Furniture.cushion(m, (q[1] + q[3]) / 2, (q[2] + q[4]) / 2, FACING[facing], b1 - b0 - D.SEAM_W,
+					alongX and q[4] - q[2] or q[3] - q[1], zc, zSeat, f, false)
+				local h = D.SEAM_W / 2
+				table.insert(backs, piece(b0 + h, b1 - h))
+			end
+		end
+		local lo, s1 = faceSpan(seatZone, facing)
+		for _, sp in opts.spans do
+			plain(lo, sp[1])
+			for _, q in Fitout.cushionRow(m, piece(sp[1], sp[2]), axis, math.max(1, math.floor((sp[2] - sp[1]) / Plan.SEAT_PITCH)),
+				zc, zSeat, FACING[facing], f) do
+				table.insert(seats, q)
+				table.insert(backs, q)
+			end
+			lo = sp[2]
+		end
+		plain(lo, s1)
+	else
+		seats = Fitout.cushionRow(m, seatZone, axis, n, zc, zSeat, FACING[facing], f)
+		backs = seats
+	end
+	local isSeat = {}
+	for _, q in seats do
+		isSeat[q] = true
+		if opts.liftSeat then
+			-- A10: a brass pull on the plinth's front under the seat, to lift it
+			local a = alongX and (q[1] + q[3]) / 2 or (q[2] + q[4]) / 2
+			local h, zp = D.LIFT_PULL_W / 2, (zk + zc) / 2
+			onFace(m, "LiftPull", front, facing, 0, D.HANDLE_D, zp - D.HANDLE_H / 2, zp + D.HANDLE_H / 2, opts.liftSeat,
+				{ decor = true }, a - h, a + h)
+		end
+	end
 	local cz = faceRect(run, back, -(bd - bf), 0)
 	local w = D.WELT_D
-	for _, q in seats do
+	for _, q in backs do
 		local b = alongX and { q[1], cz[2], q[3], cz[4] } or { cz[1], q[2], cz[3], q[4] }
 		Kit.box(m, "BackCushion", b[1], b[2], zSeat, b[3], b[4], zCush, f.seat)
 		-- the welt: a plate as long and high as the cushion plus a welt each way, thinner than it, so it shows
@@ -1535,7 +1788,7 @@ function Fitout.loungeBanquette(m, r, face, zFloor, n, f, opts)
 		if opts.tuft then
 			Fitout.tufts(m, b, facing, zSeat, zCush, f.piping)
 		end
-		if opts.throws then
+		if opts.throws and isSeat[q] then
 			local a0 = faceSpan(q, facing)
 			local a = a0 + D.THROW / 2 + D.SEAM_W
 			local fr = faceRect(b, facing, 0, D.THROW_T)
@@ -1562,8 +1815,8 @@ end
 -- TABLE_LEG_STEP along it, on brass f.trim sabots with collars, a stretcher across each pair half way up to
 -- the footrest; an APRON_H apron round under the top between them; with
 -- opts.foot (a side), a brass f.trim foot rail LEDGE_RAIL_R round along that side under the top's edge with
--- its top at FOOTREST_Z, on a standoff from each leg on that side, and an end cap at each end. About 36
--- parts per 20 studs.
+-- its top at FOOTREST_Z, on a standoff from each leg on that side, and an end cap at each end. With opts.low
+-- (phase 5c2: a side or card table), the stretchers a quarter of the way up the legs. About 36 parts per 20 studs.
 function Fitout.counterTable(m, r, zFloor, zTop, f, opts)
 	opts = opts or {}
 	local zU = zTop - Plan.TABLE_TOP_T
@@ -1579,7 +1832,7 @@ function Fitout.counterTable(m, r, zFloor, zTop, f, opts)
 	local n = math.max(1, math.round((a1 - a0) / D.TABLE_LEG_STEP))
 	local z0 = zFloor + D.SABOT_H
 	local legs = {}
-	local zs = zFloor + Plan.FOOTREST_Z / 2
+	local zs = opts.low and zFloor + (za - zFloor) / 2 / 2 or zFloor + Plan.FOOTREST_Z / 2
 	for i = 0, n do
 		local a = a0 + i * (a1 - a0) / n
 		local pair = alongX and { inner[2], inner[4] } or { inner[1], inner[3] }
@@ -1641,7 +1894,8 @@ end
 -- with opts.underBar, its staff half (BAR_DEPTH / 2 of r's depth) only to the under-bar's work deck
 -- UNDERBAR_CLEAR under the top's underside, set back SPEED_RAIL_D for the speed rail; on the front, a brass
 -- f.kick kick plate KICK_PLATE_H high, reeds FLUTE_R round about every FLUTE_PITCH (half proud) up to a lit
--- f.led line GLOW_W high under the top with a light of kind opts.ledLight. Returns the work deck's height.
+-- f.led line GLOW_W high under the top with a light of kind opts.ledLight; with opts.edge "brass" (phase 5c2), an
+-- f.kick brass line there instead, unlit (f.led and opts.ledLight unused). Returns the work deck's height.
 function Fitout.barCounter(m, name, r, front, zFloor, zTop, f, opts)
 	opts = opts or {}
 	local staff = OPPOSITE[front]
@@ -1671,8 +1925,12 @@ function Fitout.barCounter(m, name, r, front, zFloor, zTop, f, opts)
 	local zk = zFloor + D.KICK_PLATE_H
 	onFace(m, name .. "KickPlate", r, front, 0, D.BRASS_LINE_D, zFloor, zk, f.kick)
 	local zl = zt - D.GLOW_W
-	local led = onFace(m, name .. "Led", r, front, 0, D.DIFFUSER_T, zl, zt, f.led, { decor = true, CastShadow = false })
-	Kit.light(led, opts.ledLight, SIDE_FACE[front])
+	if opts.edge == "brass" then
+		onFace(m, name .. "BrassLine", r, front, 0, D.BRASS_LINE_D, zl, zt, f.kick, { decor = true })
+	else
+		local led = onFace(m, name .. "Led", r, front, 0, D.DIFFUSER_T, zl, zt, f.led, { decor = true, CastShadow = false })
+		Kit.light(led, opts.ledLight, SIDE_FACE[front])
+	end
 	local n = math.max(1, math.round((a1 - a0) / D.FLUTE_PITCH))
 	local fl = faceRect(r, front, 0, 0)
 	for i = 1, n do
@@ -1753,6 +2011,866 @@ function Fitout.underBar(m, r, staff, zWork, stations, f)
 		end
 	end
 	return L
+end
+
+-- ---------------------------------------------------------------- HWA lower and UMBRA pieces (phase 5c2)
+-- Every option is off unless given. Linear members that meet (frames, rims, rails, nosings, collars, trims) are
+-- built from shared corner points through Kit.trimRun (Kit.trimRect, Kit.trimFrame): the joint rule.
+
+-- A lounge armchair (A13, A14, A5, A6) over rect r, its back on the `back` side, on zFloor, its Seat's top at zSeat
+-- and its back up to zBack: four f.trim sabots under a toe recessed KICK_D all round and KICK_H high; the f.frame
+-- body over r up to the cushions; the back, opts.backT deep (default SOFA_BACK_T), in f.seat; an arm on each side
+-- (opts.arms {w, z}, default SOFA_ARM_W wide up to SOFA_ARM_H): its body, a roll along its top, a front panel DOOR_T
+-- proud up to the roll's top and an f.piping welt round the roll's seam; shape "wing": a wing on each side WING_D
+-- deep in front of the back, from the arm's top to zBack; opts.n seats (default one; two: a sofa) side by side, each
+-- an A5 cushion (Furniture.cushion) and a back cushion BACK_PAD_T thick from the seat to CUSHION_TOP_GAP under zBack
+-- on an f.piping welt plate, tufted (Fitout.tufts) with opts.tuft; with opts.seatD each Seat only that deep against
+-- the back (an invisible Seat in the cushion's plain top panel), so the avatar sits deep; opts.throw: a throw
+-- cushion (f.throw) leaning on each back cushion; f.wear: an A6 panel on each seat. Built where r is: build it about
+-- the origin and place it with Fitout.place to turn it. Returns the seats' rects. About 26 parts (28 wing).
+function Fitout.loungeChair(m, r, back, zFloor, zSeat, zBack, f, opts)
+	opts = opts or {}
+	local Furniture = require(script.Parent.Furniture)
+	local fore = OPPOSITE[back]
+	local yaw = FACING[fore]
+	local alongX = back == "N" or back == "S"
+	local zc = zSeat - D.CUSHION_T
+	local zk = zFloor + D.SABOT_H + D.KICK_H
+	local toe = shrink(r, D.KICK_D)
+	Kit.box(m, "Toe", toe[1], toe[2], zFloor + D.SABOT_H, toe[3], toe[4], zk, f.frame)
+	local sb = D.STOOL_LEG_FOOT + 2 * D.COLLAR_D -- a sabot as a chair leg's
+	for _, x in { toe[1], toe[3] - sb } do
+		for _, y in { toe[2], toe[4] - sb } do
+			Kit.box(m, "Sabot", x, y, zFloor, x + sb, y + sb, zFloor + D.SABOT_H, f.trim)
+		end
+	end
+	Kit.box(m, "Body", r[1], r[2], zk, r[3], r[4], zc, f.frame)
+	local bt = opts.backT or D.SOFA_BACK_T
+	onFace(m, "Back", r, back, -bt, 0, zc, zBack, f.seat)
+	local front = inset(r, back, bt)
+	local aw = opts.arms and opts.arms.w or D.SOFA_ARM_W
+	local zArm = opts.arms and opts.arms.z or zFloor + D.SOFA_ARM_H
+	local zr = zArm - aw / 2
+	local seat = front
+	for _, side in BESIDE[back] do
+		local q = faceRect(front, side, -aw, 0)
+		Kit.box(m, "Arm", q[1], q[2], zc, q[3], q[4], zr, f.seat)
+		local mx, my = (q[1] + q[3]) / 2, (q[2] + q[4]) / 2
+		if alongX then
+			Kit.tube(m, "ArmRoll", mx, q[2], zr, mx, q[4], zr, aw / 2, f.seat)
+		else
+			Kit.tube(m, "ArmRoll", q[1], my, zr, q[3], my, zr, aw / 2, f.seat)
+		end
+		onFace(m, "ArmFront", q, fore, 0, D.DOOR_T, zk, zArm, f.seat)
+		Kit.box(m, "ArmWelt", q[1] - D.WELT_D, q[2] - D.WELT_D, zr - D.WELT_H / 2, q[3] + D.WELT_D, q[4] + D.WELT_D,
+			zr + D.WELT_H / 2, f.piping, { decor = true })
+		if opts.shape == "wing" then
+			local wq = faceRect(faceRect(front, back, -D.WING_D, 0), side, -aw, 0)
+			Kit.box(m, "Wing", wq[1], wq[2], zArm, wq[3], wq[4], zBack, f.seat)
+		end
+		seat = inset(seat, side, aw)
+	end
+	-- the seats side by side between the arms
+	local n = opts.n or 1
+	local a0, a1 = faceSpan(seat, fore)
+	local zCush = zBack - D.CUSHION_TOP_GAP
+	local cz = inset(seat, back, D.BACK_PAD_T)
+	local depth = alongX and cz[4] - cz[2] or cz[3] - cz[1]
+	local seats = {}
+	for i = 1, n do
+		local b0, b1 = a0 + (i - 1) * (a1 - a0) / n, a0 + i * (a1 - a0) / n
+		local h = D.SEAM_W / 2
+		local q = alongX and { b0 + h, cz[2], b1 - h, cz[4] } or { cz[1], b0 + h, cz[3], b1 - h }
+		local x, y = (q[1] + q[3]) / 2, (q[2] + q[4]) / 2
+		Furniture.cushion(m, x, y, yaw, b1 - b0 - D.SEAM_W, depth, zc, zSeat, f, not opts.seatD)
+		if opts.seatD then
+			local sq = faceRect(q, back, D.BACK_PAD_T - opts.seatD, D.BACK_PAD_T)
+			sq = faceRect(sq, back, -opts.seatD, 0)
+			local sx, sy = sq[3] - sq[1], sq[4] - sq[2]
+			if not alongX then
+				sx, sy = sy, sx
+			end
+			Kit.boxAt(m, "Seat", (sq[1] + sq[3]) / 2, (sq[2] + sq[4]) / 2, zSeat - D.PANEL_T / 2, sx, sy, D.PANEL_T, yaw, f.seat,
+				{ className = "Seat", Transparency = P.Invisible.Transparency })
+		end
+		if f.wear then
+			Furniture.wearPanel(m, x, y, yaw, b1 - b0 - D.SEAM_W, depth, zSeat, f.wear)
+		end
+		local bq = faceRect(alongX and { b0 + h, seat[2], b1 - h, seat[4] } or { seat[1], b0 + h, seat[3], b1 - h }, back,
+			-D.BACK_PAD_T, 0)
+		Kit.box(m, "BackCushion", bq[1], bq[2], zSeat, bq[3], bq[4], zCush, f.seat)
+		local w = D.WELT_D
+		local pw = alongX and { bq[1] - w, bq[2] + w, bq[3] + w, bq[4] - w } or { bq[1] + w, bq[2] - w, bq[3] - w, bq[4] + w }
+		Kit.box(m, "BackWelt", pw[1], pw[2], zSeat - w, pw[3], pw[4], zCush + w, f.piping, { decor = true })
+		if opts.tuft then
+			Fitout.tufts(m, bq, fore, zSeat, zCush, f.piping)
+		end
+		if opts.throw then
+			local fr = faceRect(bq, fore, 0, D.THROW_T)
+			local p = Kit.boxAt(m, "Throw", (fr[1] + fr[3]) / 2, (fr[2] + fr[4]) / 2, zSeat + D.THROW / 2, D.THROW, D.THROW_T,
+				D.THROW, yaw, f.throw, { decor = true })
+			p.CFrame = p.CFrame * CFrame.Angles(math.atan2(D.THROW_T, D.THROW), 0, 0)
+		end
+		table.insert(seats, q)
+	end
+	return seats
+end
+
+-- A sideboard (E3 credenza) over rect r against a wall on its `back` side, on zFloor, its top at zTop: an f.top
+-- top LEDGE_T thick over r with an f.trim line BRASS_LINE_D proud along its front; under it the f.body body set
+-- back DOOR_T behind the fronts, on four slim tapered legs SIDEBOARD_LEG_H high (opts.legs; taperedLegs, f.trim
+-- sabots) or on a kick set back KICK_D at the front and ends; along the front a row of opts.drawers drawer fronts
+-- (default: as many as are nearest PANEL_W wide) SIDEBOARD_DRAWER_H high under the top, and opts.doors doors (default
+-- as many) below them, SEAM_W apart, each with an f.pull pull. About 27 parts for 6 long, with legs.
+function Fitout.sideboard(m, r, back, zFloor, zTop, f, opts)
+	opts = opts or {}
+	local fore = OPPOSITE[back]
+	local zt = zTop - D.LEDGE_T
+	local body = inset(r, fore, D.DOOR_T)
+	local zb
+	if opts.legs then
+		zb = zFloor + D.SIDEBOARD_LEG_H
+		taperedLegs(m, shrink(body, D.TABLE_BASE_INSET), zFloor, zb, D.STOOL_LEG, D.STOOL_LEG_FOOT,
+			{ frame = f.body, trim = f.trim })
+	else
+		zb = zFloor + D.KICK_H
+		local k = inset(body, fore, D.KICK_D)
+		for _, side in BESIDE[back] do
+			k = inset(k, side, D.KICK_D)
+		end
+		Kit.box(m, "Kick", k[1], k[2], zFloor, k[3], k[4], zb, f.body)
+	end
+	Kit.box(m, "Body", body[1], body[2], zb, body[3], body[4], zt, f.body)
+	Kit.box(m, "Top", r[1], r[2], zt, r[3], r[4], zTop, f.top)
+	onFace(m, "TopLine", r, fore, 0, D.BRASS_LINE_D, zTop - D.BRASS_LINE, zTop, f.trim, { decor = true })
+	local a0, a1 = faceSpan(r, fore)
+	local g = D.SEAM_W / 2
+	local nd = opts.drawers or math.max(1, math.round((a1 - a0) / D.PANEL_W))
+	local zd1 = zt - g
+	local zd0 = zd1 - D.SIDEBOARD_DRAWER_H
+	local function fronts(name, count, z0, z1, zPull)
+		local w = (a1 - a0) / count
+		for i = 0, count - 1 do
+			local b0, b1 = a0 + i * w + g, a0 + (i + 1) * w - g
+			onFace(m, name, r, fore, -D.DOOR_T, 0, z0, z1, f.body, nil, b0, b1)
+			local c, h = (b0 + b1) / 2, D.LIFT_PULL_W / 2
+			onFace(m, name .. "Pull", r, fore, 0, D.HANDLE_D, zPull - D.HANDLE_H / 2, zPull + D.HANDLE_H / 2, f.pull,
+				{ decor = true }, c - h, c + h)
+		end
+	end
+	fronts("Drawer", nd, zd0, zd1, (zd0 + zd1) / 2)
+	fronts("Door", opts.doors or nd, zb + g, zd0 - D.SEAM_W, zd0 - D.SEAM_W - D.HANDLE_DROP)
+	return m
+end
+
+-- A lit glass cabinet (vitrine: the aging cabinet, the fridges, the nook's case, the humidor) over rect r against a
+-- wall on its `back` side, on zFloor, its top at zTop: an f.frame base VITRINE_BASE_H high (Fitout.block, a kick at
+-- the front) and a cap VITRINE_CAP_H deep; an f.back back panel BACK_T thick between them; MULLION posts at the two
+-- front corners; f.glass glass GLASS_T thick across the front between the posts and down each side, in the posts'
+-- plane; inside, opts.shelves f.shelf shelves evenly between base and cap, and opts.rails stainless rails along it
+-- under the cap (hanging cuts); a glow strip (f.glow, decor) along the front under the cap with a light of kind
+-- `light` shining down (default CaseGlow). Roblox draws nothing transparent behind Glass: fill it with opaque
+-- props. Returns its inside {rect, zFloor (the base's top), zTop (the cap's underside), shelves (their tops),
+-- rails ({x0, y0, x1, y1, z} each)}. About 12 parts with no shelves or rails.
+function Fitout.vitrine(m, r, back, zFloor, zTop, f, light, opts)
+	opts = opts or {}
+	local fore = OPPOSITE[back]
+	local zb, zc = zFloor + D.VITRINE_BASE_H, zTop - D.VITRINE_CAP_H
+	Fitout.block(m, "VitrineBase", r, zFloor, zb, f.frame, { kick = { [fore] = true } })
+	Kit.box(m, "VitrineCap", r[1], r[2], zc, r[3], r[4], zTop, f.frame)
+	onFace(m, "VitrineBack", r, back, -D.BACK_T, 0, zb, zc, f.back)
+	local mu, g = D.MULLION, D.GLASS_T
+	local fr = faceRect(r, fore, -mu, 0)
+	for _, side in BESIDE[back] do
+		local q = faceRect(fr, side, -mu, 0)
+		Kit.box(m, "VitrinePost", q[1], q[2], zb, q[3], q[4], zc, f.frame)
+	end
+	local a0, a1 = faceSpan(r, fore)
+	onFace(m, "VitrineGlass", r, fore, -(mu + g) / 2, -(mu - g) / 2, zb, zc, f.glass, nil, a0 + mu, a1 - mu)
+	local sideZone = inset(inset(r, fore, mu), back, D.BACK_T)
+	for _, side in BESIDE[back] do
+		onFace(m, "VitrineGlass", sideZone, side, -(mu + g) / 2, -(mu - g) / 2, zb, zc, f.glass)
+	end
+	local inner = sideZone
+	for _, side in BESIDE[back] do
+		inner = inset(inner, side, mu)
+	end
+	local L = { rect = inner, zFloor = zb, zTop = zc, shelves = {}, rails = {} }
+	local n = opts.shelves or 0
+	for i = 1, n do
+		local z = zb + i * (zc - zb) / (n + 1)
+		Kit.box(m, "VitrineShelf", inner[1], inner[2], z - D.WALL_SHELF_T, inner[3], inner[4], z, f.shelf)
+		table.insert(L.shelves, z)
+	end
+	local glow = faceRect(inner, fore, -D.GLOW_W, 0)
+	local gp = Kit.box(m, "VitrineGlow", glow[1], glow[2], zc - D.DIFFUSER_T, glow[3], glow[4], zc, f.glow,
+		{ decor = true, CastShadow = false })
+	Kit.light(gp, light or "CaseGlow")
+	local k = opts.rails or 0
+	local zr = zc - D.VITRINE_RAIL_DROP
+	local alongX = back == "N" or back == "S"
+	for i = 1, k do
+		local t = i / (k + 1)
+		local x0, y0, x1, y1
+		if alongX then
+			x0, x1 = inner[1], inner[3]
+			y0 = inner[2] + t * (inner[4] - inner[2])
+			y1 = y0
+		else
+			y0, y1 = inner[2], inner[4]
+			x0 = inner[1] + t * (inner[3] - inner[1])
+			x1 = x0
+		end
+		Kit.tube(m, "VitrineRail", x0, y0, zr, x1, y1, zr, D.LEDGE_RAIL_R, P.Stainless)
+		table.insert(L.rails, { x0, y0, x1, y1, zr })
+	end
+	return L
+end
+
+-- Open wall shelving on a wall face at c (across plan `axis`) from a0 to a1, standing out in direction `out`
+-- (+1/-1), from z0 to z1, opts.depth deep (default WALL_SHELF_D): f.frame uprights BACK_T thick about every
+-- opts.bay (default SHELF_BAY) with one flush at each end, and between each pair f.board boards WALL_SHELF_T thick
+-- at z0 and every opts.step (default WALL_SHELF_STEP) up to one flush with z1; with opts.ladder {a, frame, trim}
+-- (the library), a rolling ladder parked flat against the shelves at a along them, hung from an f.trim rail along
+-- the top front (Fitout.ladder). Returns the levels {b0, b1, z (the board's top), depth} for the props.
+function Fitout.wallShelves(m, axis, a0, a1, c, out, z0, z1, f, opts)
+	opts = opts or {}
+	local d = opts.depth or D.WALL_SHELF_D
+	local t, st = D.BACK_T, D.WALL_SHELF_T
+	local n = math.max(1, math.round((a1 - a0) / (opts.bay or D.SHELF_BAY)))
+	local step = opts.step or D.WALL_SHELF_STEP
+	local zs = {}
+	local z = z0 + st
+	while z <= z1 - st do
+		table.insert(zs, z)
+		z += step
+	end
+	table.insert(zs, z1)
+	local levels = {}
+	for i = 0, n do
+		local a = a0 + t / 2 + i * (a1 - a0 - t) / n
+		offFace(m, "Upright", axis, a - t / 2, a + t / 2, c, out, 0, d, z0, z1, f.frame)
+		if i < n then
+			local b0, b1 = a + t / 2, a0 + t / 2 + (i + 1) * (a1 - a0 - t) / n - t / 2
+			for _, zt in zs do
+				offFace(m, "Board", axis, b0, b1, c, out, 0, d, zt - st, zt, f.board)
+				if zt < z1 then
+					table.insert(levels, { b0 = b0, b1 = b1, z = zt, depth = d })
+				end
+			end
+		end
+	end
+	if opts.ladder then
+		Fitout.ladder(m, axis, a0, a1, opts.ladder.a, c + out * d, out, z0, z1, opts.ladder)
+	end
+	return levels
+end
+
+-- A library's rolling ladder on a shelf front at c (across plan `axis`), its rail from a0 to a1 along it, standing out
+-- in direction `out`: an f.trim rail LEDGE_RAIL_R round LADDER_RAIL_SET out from the front at z1 on a bracket at each
+-- end; the ladder parked flat against the shelves at a along them, LADDER_W wide: two f.frame stiles from z0 to the
+-- rail, rungs every LADDER_RUNG, two f.trim hooks over the rail and two wheels at the foot.
+function Fitout.ladder(m, axis, a0, a1, a, c, out, z0, z1, f)
+	local rr, set = D.LEDGE_RAIL_R, D.LADDER_RAIL_SET
+	local zr = z1 - rr
+	local function pt(b, o)
+		if axis == "x" then
+			return b, c + out * o
+		end
+		return c + out * o, b
+	end
+	local x0, y0 = pt(a0, set)
+	local x1, y1 = pt(a1, set)
+	Kit.tube(m, "LadderRail", x0, y0, zr, x1, y1, zr, rr, f.trim)
+	for _, b in { a0, a1 } do
+		offFace(m, "LadderBracket", axis, b - rr, b + rr, c, out, 0, set, zr - rr, zr + rr, f.trim)
+	end
+	local w, s = D.LADDER_W / 2, D.LADDER_STILE
+	local zFoot = z0 + D.LADDER_WHEEL_R * 2
+	for _, e in { -1, 1 } do
+		local b = a + e * w
+		offFace(m, "LadderStile", axis, b - s / 2, b + s / 2, c, out, set - s / 2, set + s / 2, zFoot, zr, f.frame)
+		offFace(m, "LadderHook", axis, b - s / 2, b + s / 2, c, out, set - rr - s, set + rr + s, zr + rr, zr + rr + s, f.trim)
+		local wx, wy = pt(b, set)
+		local ux, uy = pt(b, set + s)
+		Kit.tube(m, "LadderWheel", wx, wy, z0 + D.LADDER_WHEEL_R, ux, uy, z0 + D.LADDER_WHEEL_R, D.LADDER_WHEEL_R, f.trim)
+	end
+	local k = math.floor((zr - zFoot) / D.LADDER_RUNG)
+	for i = 1, k do
+		local zg = zFoot + i * (zr - zFoot) / (k + 1)
+		offFace(m, "LadderRung", axis, a - w + s / 2, a + w - s / 2, c, out, set - s / 2 / 2, set + s / 2 / 2, zg - s / 2 / 2,
+			zg + s / 2 / 2, f.frame)
+	end
+	return m
+end
+
+-- A slatted screen on a centre plane at c (across plan `axis`) from a0 to a1, from z0 to z1, HWA_SCREEN_T thick: an
+-- f.plinth plinth KICK_H high set back KICK_D; above it an f.frame frame of MULLION members from its shared corners
+-- (Kit.trimFrame); and in it f.slat slats SLAT_W wide and SLAT_T deep about SLAT_PITCH apart, from sill to head.
+-- About 16 parts for 8 long.
+function Fitout.slatScreen(m, axis, a0, a1, c, z0, z1, f)
+	local t, k, mu = Plan.HWA_SCREEN_T, D.KICK_D, D.MULLION
+	local zp = z0 + D.KICK_H
+	offFace(m, "SlatPlinth", axis, a0 + k, a1 - k, c - t / 2 + k, 1, 0, t - 2 * k, z0, zp, f.plinth)
+	Kit.trimFrame(m, "SlatFrame", axis, a0, a1, c, zp, z1, mu, t, f.frame)
+	local b0, b1 = a0 + mu, a1 - mu
+	local n = math.max(1, math.floor((b1 - b0) / D.SLAT_PITCH))
+	for i = 1, n do
+		local a = b0 + (i - 1 / 2) * (b1 - b0) / n
+		offFace(m, "Slat", axis, a - D.SLAT_W / 2, a + D.SLAT_W / 2, c - D.SLAT_T / 2, 1, 0, D.SLAT_T, zp + mu, z1 - mu, f.slat)
+	end
+	return m
+end
+
+-- A planter box over rect r on zFloor, HWA_PLANTER_H high: an f.box kick KICK_H high set back KICK_D; walls
+-- PLANTER_WALL thick from its shared corners (Kit.trimRect) up to a lip; the lip, PLANTER_WALL plus RECESS wide and
+-- LEDGE_T high, RECESS proud all round (Kit.trimRect, f.lip); f.soil inside up to PLANTER_GRASS_DROP under the top;
+-- and, with `tree` (Fitout.tree's spec), a tree standing in the soil at its centre. Returns the soil's top.
+function Fitout.planter(m, r, zFloor, f, tree)
+	local w, zk = D.PLANTER_WALL, zFloor + D.KICK_H
+	local zTop = zFloor + D.HWA_PLANTER_H
+	local zl = zTop - D.LEDGE_T
+	local k = shrink(r, D.KICK_D)
+	Kit.box(m, "PlanterKick", k[1], k[2], zFloor, k[3], k[4], zk, f.box)
+	Kit.trimRect(m, "PlanterWall", r, zk, zl, w, f.box)
+	Kit.trimRect(m, "PlanterLip", shrink(r, -D.RECESS), zl, zTop, w + D.RECESS, f.lip)
+	local inner = shrink(r, w)
+	local zSoil = zTop - D.PLANTER_GRASS_DROP
+	Kit.box(m, "Soil", inner[1], inner[2], zk, inner[3], inner[4], zSoil, f.soil)
+	if tree then
+		Fitout.tree(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zSoil, tree)
+	end
+	return zSoil
+end
+
+-- A floor lamp centred on plan (cx, cy) on zFloor, square (HWA lower stays square): an f.frame base plate
+-- FLOOR_LAMP_BASE square, a stem FLOOR_LAMP_STEM square up to FLOOR_LAMP_H with an f.trim collar at its foot and top,
+-- and an f.shade shade LAMP_SHADE square with an f.trim cap, its Lamp light inside (no shadow from the shade); with
+-- `kind` a plan yaw, a reading lamp: the shade on an arm FLOOR_LAMP_ARM long reaching that way from the stem's top.
+function Fitout.floorLamp(m, cx, cy, zFloor, f, kind)
+	local b, st = D.FLOOR_LAMP_BASE / 2, D.FLOOR_LAMP_STEM / 2
+	local zb = zFloor + D.STAND_BASE_T
+	local zt = zFloor + D.FLOOR_LAMP_H
+	Kit.box(m, "LampBase", cx - b, cy - b, zFloor, cx + b, cy + b, zb, f.frame)
+	Kit.box(m, "LampStem", cx - st, cy - st, zb, cx + st, cy + st, zt, f.frame)
+	local cl = st + D.COLLAR_D
+	for _, z in { zb, zt - D.COLLAR_H } do
+		Kit.box(m, "LampCollar", cx - cl, cy - cl, z, cx + cl, cy + cl, z + D.COLLAR_H, f.trim, { decor = true })
+	end
+	local sx, sy = cx, cy
+	if type(kind) == "number" then
+		local dx, dy = math.cos(math.rad(kind)), math.sin(math.rad(kind))
+		sx, sy = cx + dx * D.FLOOR_LAMP_ARM, cy + dy * D.FLOOR_LAMP_ARM
+		Kit.segment(m, "LampArm", cx, cy, zt - st, sx, sy, zt - st, D.FLOOR_LAMP_STEM, f.frame)
+	end
+	local s = D.LAMP_SHADE / 2
+	local zs = zt - D.LAMP_SHADE_H
+	local shade = Kit.box(m, "LampShade", sx - s, sy - s, zs, sx + s, sy + s, zt, f.shade, { decor = true, CastShadow = false })
+	Kit.box(m, "LampCap", sx - s, sy - s, zt, sx + s, sy + s, zt + D.LAMP_CAP_T, f.trim, { decor = true })
+	Kit.light(shade, "Lamp")
+	return m
+end
+
+-- A picture light on a wall face at c (across plan `axis`), centred at a along it and z above the floor, standing
+-- out in direction `out`: an f.frame wall plate PICTURE_PLATE square, an arm ROD square PICTURE_ARM out from the wall,
+-- a bar PICTURE_BAR square and PICTURE_BAR_L long along the wall across the arm's end, and under the bar an f.glow
+-- strip (decor) with its PictureLight shining down the wall.
+function Fitout.pictureLight(m, axis, a, c, out, z, f)
+	local p, h, br = D.PICTURE_PLATE / 2, D.ROD / 2, D.PICTURE_BAR
+	local arm = D.PICTURE_ARM
+	offFace(m, "PicturePlate", axis, a - p, a + p, c, out, 0, D.BRACKET_T, z - p, z + p, f.frame, { decor = true })
+	offFace(m, "PictureArm", axis, a - h, a + h, c, out, D.BRACKET_T, arm, z - h, z + h, f.frame, { decor = true })
+	local l = D.PICTURE_BAR_L / 2
+	offFace(m, "PictureBar", axis, a - l, a + l, c, out, arm, arm + br, z - br / 2, z + br / 2, f.frame, { decor = true })
+	local glow = offFace(m, "PictureGlow", axis, a - l, a + l, c, out, arm, arm + br, z - br / 2 - D.DIFFUSER_T, z - br / 2,
+		f.glow, { decor = true, CastShadow = false })
+	Kit.light(glow, "PictureLight")
+	return m
+end
+
+-- A fireplace (F3) set against a wall face at c (across plan `axis`) from a0 to a1, standing out in direction `out`,
+-- on zFloor: a raised f.hearth hearth FIRE_HEARTH_H high from the wall out opts.depth (the surround's, default
+-- FIRE_SURROUND_D) plus opts.hearth (default FIRE_HEARTH_D); on it an f.surround surround opts.depth deep up to
+-- FIRE_SURROUND_H over the hearth, as two jambs FIRE_JAMB wide and a header over a FIRE_OPEN_H opening; an f.firebox
+-- back panel in the opening on the wall; an f.mantel shelf LEDGE_T thick on the surround, SHELF_OVER beyond its front
+-- and ends. In the opening on the hearth: an Ember bed FIRE_BED_IN in from the jambs and the back panel, with its
+-- Fireplace light, FIRE_LOGS f.log logs on it and two Grate bars across its front. The hearth, surround, back panel
+-- and mantel are structure (Kit.structural); the fire is not. Returns the ember bed. About 13 parts.
+function Fitout.fireplace(m, axis, a0, a1, c, out, zFloor, f, opts)
+	opts = opts or {}
+	local depth = opts.depth or D.FIRE_SURROUND_D
+	local zh = zFloor + D.FIRE_HEARTH_H
+	local zo = zh + D.FIRE_OPEN_H
+	local zs = zh + D.FIRE_SURROUND_H
+	local j = D.FIRE_JAMB
+	Kit.structural(offFace(m, "Hearth", axis, a0, a1, c, out, 0, depth + (opts.hearth or D.FIRE_HEARTH_D), zFloor, zh, f.hearth))
+	Kit.structural(offFace(m, "Jamb", axis, a0, a0 + j, c, out, 0, depth, zh, zo, f.surround))
+	Kit.structural(offFace(m, "Jamb", axis, a1 - j, a1, c, out, 0, depth, zh, zo, f.surround))
+	Kit.structural(offFace(m, "Header", axis, a0, a1, c, out, 0, depth, zo, zs, f.surround))
+	Kit.structural(offFace(m, "FireboxBack", axis, a0 + j, a1 - j, c, out, 0, D.BACK_T, zh, zo, f.firebox))
+	local so = D.SHELF_OVER
+	Kit.structural(offFace(m, "Mantel", axis, a0 - so, a1 + so, c, out, 0, depth + so, zs, zs + D.LEDGE_T, f.mantel))
+	local i = D.FIRE_BED_IN
+	local b0, b1 = a0 + j + i, a1 - j - i
+	local o0, o1 = D.BACK_T + i, depth - i
+	local ember = offFace(m, "FireEmbers", axis, b0, b1, c, out, o0, o1, zh, zh + D.EMBER_T, P.Ember,
+		{ decor = true, CastShadow = false })
+	Kit.light(ember, "Fireplace")
+	local function pt(b, o)
+		if axis == "x" then
+			return b, c + out * o
+		end
+		return c + out * o, b
+	end
+	local zl = zh + D.EMBER_T
+	for k = 1, D.FIRE_LOGS do
+		local o = o0 + (k - 1 / 2) * (o1 - o0) / D.FIRE_LOGS
+		local r = D.FIRE_LOG_R
+		local inset_ = (k % 2) * D.FIRE_BED_IN
+		local xa, ya = pt(b0 + inset_, o)
+		local xb, yb = pt(b1 - inset_, o)
+		local zk = zl + r + (k % 2) * r
+		Kit.tube(m, "Log", xa, ya, zk, xb, yb, zk, r, f.log, { decor = true })
+	end
+	for _, z in { zl + D.GRATE_BAR, zl + D.FIRE_LOG_R * 2 } do
+		local xa, ya = pt(b0, o1)
+		local xb, yb = pt(b1, o1)
+		Kit.tube(m, "FireGrate", xa, ya, z, xb, yb, z, D.GRATE_BAR / 2, P.Grate, { decor = true })
+	end
+	return ember
+end
+
+-- A baby grand piano facing plan yaw `yaw` (the way its keyboard looks; the pianist faces back), its case PIANO_W
+-- across and PIANO_L from the keyboard's edge to the tail, centred on plan (cx, cy), on zFloor; built about the origin
+-- facing north in a Model "Piano" and placed (Fitout.place). The case's rim from PIANO_KEYS_Z less KEYBED_H up
+-- PIANO_CASE_RISE over the keys, as PIANO_STEPS slices from the tail to the keybed, straight on the pianist's left
+-- (bass) side and narrowing on the right to PIANO_TAIL of its width at the tail (a quarter sine); a lid on that
+-- straight side's hinge, open PIANO_LID_OPEN degrees on a stick; the keybed PIANO_KEYS_D deep with f.keys white keys,
+-- PIANO_SHARPS f.case sharps, two cheek blocks, a fallboard and a music desk; three tapered legs on f.trim casters
+-- and a lyre (two rods, the pedal box, three pedals); and the bench in front of the keys, CHAIR_W by CHAIR_DEPTH, an
+-- A5 cushion (f.seat, f.piping; its top panel the Seat at SEAT_Z) on four slim legs. Finishes f: case, keys, trim,
+-- seat, piping. Returns the model. About 60 parts.
+function Fitout.piano(m, cx, cy, yaw, zFloor, f)
+	local Furniture = require(script.Parent.Furniture)
+	local pm = Instance.new("Model")
+	pm.Name = "Piano"
+	pm.Parent = m
+	local W, L = D.PIANO_W, D.PIANO_L
+	local zKeys = zFloor + D.PIANO_KEYS_Z
+	local z0 = zKeys - D.PIANO_KEYBED_H
+	local z1 = zKeys + D.PIANO_CASE_RISE
+	local ke = L / 2 - D.PIANO_KEYS_D -- the keybed's back edge (plan y, about the origin)
+	-- the case: slices from the tail to the keybed, from the straight side (x = W / 2) in
+	local n = D.PIANO_STEPS
+	local function width(y)
+		local t = (y + L / 2) / (ke + L / 2)
+		return W * (D.PIANO_TAIL + (1 - D.PIANO_TAIL) * math.sin(t * TURN / 2 / 2))
+	end
+	for i = 1, n do
+		local ya, yb = -L / 2 + (i - 1) * (ke + L / 2) / n, -L / 2 + i * (ke + L / 2) / n
+		local w = width(yb)
+		Kit.box(pm, "PianoCase", W / 2 - w, ya, z0, W / 2, yb, z1, f.case)
+	end
+	-- the lid on the straight side's hinge, its stick on the rim at the case's middle
+	local th = math.rad(D.PIANO_LID_OPEN)
+	local lid = Instance.new("Part")
+	lid.Name = "PianoLid"
+	lid.Size = Vector3.new(W, D.PIANO_LID_T, ke + L / 2)
+	lid.CFrame = CFrame.new(Kit.world(W / 2, (ke - L / 2) / 2, z1)) * CFrame.Angles(0, 0, -th)
+		* CFrame.new(-W / 2, D.PIANO_LID_T / 2, 0)
+	Kit.finish(lid, f.case)
+	lid.Parent = pm
+	local reach = width(0) - D.MULLION
+	local sx = W / 2 - reach
+	Kit.segment(pm, "PianoStick", sx, 0, z1, sx, 0, z1 + reach / math.cos(th) * math.sin(th), D.FOOTRING_R * 2, f.case)
+	-- the keybed and keys
+	Kit.box(pm, "Keybed", -W / 2, ke, z0, W / 2, L / 2, zKeys - D.PIANO_KEY_T, f.case)
+	local ch = D.PIANO_CHEEK
+	Kit.box(pm, "WhiteKeys", -W / 2 + ch, ke + D.PIANO_FALL_T, zKeys - D.PIANO_KEY_T, W / 2 - ch, L / 2, zKeys, f.keys)
+	for _, e in { -1, 1 } do
+		local x0 = e < 0 and -W / 2 or W / 2 - ch
+		Kit.box(pm, "Cheek", x0, ke, zKeys - D.PIANO_KEY_T, x0 + ch, L / 2, zKeys + D.PIANO_SHARP_H, f.case)
+	end
+	Kit.box(pm, "Fallboard", -W / 2 + ch, ke, zKeys, W / 2 - ch, ke + D.PIANO_FALL_T, z1, f.case)
+	local sd = D.PIANO_KEYS_D / 2
+	local kw = (W - 2 * ch) / D.PIANO_SHARPS
+	for k = 1, D.PIANO_SHARPS do
+		local x = -W / 2 + ch + (k - 1 / 2) * kw
+		Kit.box(pm, "Sharp", x - kw / 2 / 2, ke + D.PIANO_FALL_T, zKeys, x + kw / 2 / 2, ke + D.PIANO_FALL_T + sd, zKeys + D.PIANO_SHARP_H,
+			f.case)
+	end
+	local desk = Kit.boxAt(pm, "MusicDesk", 0, ke - D.PIANO_DESK_SET, z1 + D.PIANO_DESK_H / 2, W / 2, D.PIANO_LID_T,
+		D.PIANO_DESK_H, 0, f.case)
+	desk.CFrame = desk.CFrame * CFrame.Angles(-math.rad(D.PIANO_DESK_TILT), 0, 0)
+	-- legs and casters: two under the keybed's ends, one under the tail
+	local li = D.PIANO_LEG_IN
+	for _, p in { { -W / 2 + li, (ke + L / 2) / 2 }, { W / 2 - li, (ke + L / 2) / 2 }, { W / 2 - width(-L / 2) / 2, -L / 2 + li } } do
+		local zc = zFloor + D.PIANO_CASTER_R * 2
+		local nseg = D.STOOL_POST_SEGS
+		for i = 1, nseg do
+			local za, zb = zc + (i - 1) * (z0 - zc) / nseg, zc + i * (z0 - zc) / nseg
+			local s = D.PIANO_LEG_FOOT + (D.PIANO_LEG - D.PIANO_LEG_FOOT) * (i - 1 / 2) / nseg
+			Kit.boxAt(pm, "PianoLeg", p[1], p[2], (za + zb) / 2, s, s, zb - za, 0, f.case)
+		end
+		Kit.tube(pm, "Caster", p[1] - D.PIANO_CASTER_R, p[2], zFloor + D.PIANO_CASTER_R, p[1] + D.PIANO_CASTER_R, p[2],
+			zFloor + D.PIANO_CASTER_R, D.PIANO_CASTER_R, f.trim)
+	end
+	-- the lyre under the keybed's middle: two rods, the pedal box, three pedals
+	local ly = ke - D.PIANO_LEG_IN
+	local zp = zFloor + D.PIANO_PEDAL_Z
+	for _, e in { -1, 1 } do
+		Kit.segment(pm, "LyreRod", e * D.PIANO_LYRE_W / 2, ly, zp, e * D.PIANO_LYRE_W / 2, ly, z0, D.FOOTRING_R * 2, f.trim)
+	end
+	local lw = D.PIANO_LYRE_W
+	Kit.box(pm, "PedalBox", -lw / 2 - D.PIANO_LEG, ly - D.PIANO_LEG, zp - D.PIANO_LEG, lw / 2 + D.PIANO_LEG, ly + D.PIANO_LEG,
+		zp, f.case)
+	for k = -1, 1 do
+		local x = k * lw / 2
+		Kit.box(pm, "Pedal", x - D.FOOTRING_R * 2, ly + D.PIANO_LEG, zp - D.PIANO_LEG / 2 - D.FOOTRING_R, x + D.FOOTRING_R * 2,
+			ly + D.PIANO_LEG + D.PIANO_PEDAL_L, zp - D.PIANO_LEG / 2 + D.FOOTRING_R, f.trim)
+	end
+	-- the bench in front of the keys, the pianist facing the piano (south, about the origin)
+	local by = L / 2 + Plan.CHAIR_DEPTH / 2
+	local zSeat = zFloor + Plan.SEAT_Z
+	local zc = zSeat - D.STOOL_CUSHION_H
+	local bw, bd = Plan.CHAIR_W / 2, Plan.CHAIR_DEPTH / 2
+	local q = { -bw + D.STOOL_LEG_INSET, by - bd + D.STOOL_LEG_INSET, bw - D.STOOL_LEG_INSET, by + bd - D.STOOL_LEG_INSET }
+	taperedLegs(pm, q, zFloor, zc, D.STOOL_LEG, D.STOOL_LEG_FOOT, { frame = f.case, trim = f.trim, apron = true })
+	Furniture.cushion(pm, 0, by, 180, 2 * bw, 2 * bd, zc, zSeat, f, true)
+	Fitout.place(pm, cx, cy, yaw)
+	return pm
+end
+
+-- A wicker ceiling fan (F7, K5) centred on plan (cx, cy) under the ceiling zCeil: an f.frame canopy, a rod ROD
+-- square down FAN_DROP, a motor housing FAN_MOTOR_R round and FAN_MOTOR_H high with its cap; and FAN_BLADES blades
+-- in a Model "Blades" (its "Pivot" attribute the CFrame they turn about, for the client motion script): each an
+-- f.frame arm from the motor to FAN_ARM_IN and a blade from there to FAN_R, an f.blade wicker panel in an f.frame
+-- edge from its shared corners (Kit.trimRun). About 33 parts.
+function Fitout.ceilingFan(m, cx, cy, zCeil, f)
+	Kit.cylinder(m, "FanCanopy", cx, cy, zCeil - D.CANOPY_T, zCeil, D.CANOPY_R, f.frame)
+	local zm = zCeil - D.FAN_DROP
+	local h = D.ROD / 2
+	Kit.box(m, "FanRod", cx - h, cy - h, zm, cx + h, cy + h, zCeil - D.CANOPY_T, f.frame)
+	local zb = zm - D.FAN_MOTOR_H
+	Kit.cylinder(m, "FanMotor", cx, cy, zb, zm, D.FAN_MOTOR_R, f.frame)
+	Kit.cylinder(m, "FanCap", cx, cy, zb - D.CANOPY_T, zb, D.FAN_MOTOR_R / 2, f.frame)
+	local blades = Instance.new("Model")
+	blades.Name = "Blades"
+	local zBlade = (zb + zm) / 2
+	blades:SetAttribute("Pivot", CFrame.new(Kit.world(cx, cy, zBlade)))
+	local fw, bw = D.FAN_FRAME_W, D.FAN_BLADE_W / 2
+	for k = 0, D.FAN_BLADES - 1 do
+		local a = TURN * k / D.FAN_BLADES
+		local ux, uy = math.cos(a), math.sin(a)
+		local vx, vy = -uy, ux
+		local function at(u, v)
+			return cx + ux * u + vx * v, cy + uy * u + vy * v
+		end
+		local ax, ay = at(D.FAN_MOTOR_R, 0)
+		local bx, by = at(D.FAN_ARM_IN, 0)
+		Kit.segment(blades, "FanArm", ax, ay, zBlade, bx, by, zBlade, D.FAN_FRAME_W * 2, f.frame, { decor = true })
+		local u0, u1 = D.FAN_ARM_IN, D.FAN_R
+		local pts = {}
+		for _, c in { { u0 + fw / 2, -bw + fw / 2 }, { u1 - fw / 2, -bw + fw / 2 }, { u1 - fw / 2, bw - fw / 2 }, { u0 + fw / 2, bw - fw / 2 } } do
+			local x, y = at(c[1], c[2])
+			table.insert(pts, { x, y, zBlade })
+		end
+		Kit.trimRun(blades, "FanBladeEdge", pts, { 0, 0, 1 }, fw, D.FAN_BLADE_T, f.frame, { closed = true, decor = true })
+		local mx, my = at((u0 + u1) / 2, 0)
+		Kit.boxAt(blades, "FanBlade", mx, my, zBlade, u1 - u0 - 2 * fw, 2 * bw - 2 * fw, D.FAN_BLADE_T / 2, math.deg(a), f.blade,
+			{ decor = true })
+	end
+	blades.Parent = m
+	return blades
+end
+
+-- An extraction duct (E5) over plan rect x0..x1, y0..y1 along its longer side, hung under the ceiling zCeil: its
+-- top DUCT_HANG under the ceiling and DUCT_H deep (the least that houses a louvre panel or a downlight's trim);
+-- segments about DUCT_SEG long, each a top, two sides and an underside DUCT_SKIN thick, the underside left open over
+-- opts.holes (plan rects: the louvres, the downlights); an end cap at each end; an f.collar collar COLLAR_D proud and
+-- DUCT_COLLAR_W wide round each joint (Kit.trimFrame in the section's plane); f.hanger hangers HANGER square from the
+-- ceiling at each end and joint, DUCT_HANGER_IN in at the ends. Body f.body. The whole duct is structure
+-- (Kit.structural). Returns its underside's height.
+function Fitout.duct(m, x0, y0, x1, y1, zCeil, f, opts)
+	opts = opts or {}
+	local Surfaces = require(script.Parent.Surfaces)
+	local alongX = x1 - x0 >= y1 - y0
+	local a0, a1 = alongX and x0 or y0, alongX and x1 or y1
+	local c0, c1 = alongX and y0 or x0, alongX and y1 or x1
+	local zt = zCeil - D.DUCT_HANG
+	local zb = zt - D.DUCT_H
+	local sk = D.DUCT_SKIN
+	local function box(name, b0, b1, d0, d1, za, zz, finish)
+		local p
+		if alongX then
+			p = Kit.box(m, name, b0, d0, za, b1, d1, zz, finish)
+		else
+			p = Kit.box(m, name, d0, b0, za, d1, b1, zz, finish)
+		end
+		return Kit.structural(p)
+	end
+	local n = math.max(1, math.round((a1 - a0) / D.DUCT_SEG))
+	local holes = opts.holes or {}
+	for i = 0, n - 1 do
+		local b0, b1 = a0 + i * (a1 - a0) / n, a0 + (i + 1) * (a1 - a0) / n
+		box("DuctTop", b0, b1, c0, c1, zt - sk, zt, f.body)
+		box("DuctSide", b0, b1, c0, c0 + sk, zb, zt - sk, f.body)
+		box("DuctSide", b0, b1, c1 - sk, c1, zb, zt - sk, f.body)
+		local under = alongX and { b0, c0 + sk, b1, c1 - sk } or { c0 + sk, b0, c1 - sk, b1 }
+		for _, q in Surfaces.minus(under, holes) do
+			Kit.structural(Kit.box(m, "DuctUnder", q[1], q[2], zb, q[3], q[4], zb + sk, f.body))
+		end
+		if i > 0 then
+			local cd = D.COLLAR_D
+			for _, p in Kit.trimFrame(m, "DuctCollar", alongX and "y" or "x", c0 - cd, c1 + cd, b0, zb - cd, zt + cd, cd, D.DUCT_COLLAR_W,
+				f.collar) do
+				Kit.structural(p)
+			end
+		end
+	end
+	for _, e in { { a0, a0 + sk }, { a1 - sk, a1 } } do
+		box("DuctEnd", e[1], e[2], c0 + sk, c1 - sk, zb, zt - sk, f.body)
+	end
+	local hh = D.HANGER / 2
+	local cm = (c0 + c1) / 2
+	for i = 0, n do
+		local a = i == 0 and a0 + D.DUCT_HANGER_IN or i == n and a1 - D.DUCT_HANGER_IN or a0 + i * (a1 - a0) / n
+		box("DuctHanger", a - hh, a + hh, cm - hh, cm + hh, zt, zCeil, f.hanger)
+	end
+	return zb
+end
+
+-- A louvred panel (E7) over plan rect r, its underside at z (in a duct's underside or a ceiling): an f.frame frame
+-- LOUVRE_FRAME wide and LOUVRE_H deep from its shared corners (Kit.trimRect), and in it f.blade blades LOUVRE_T thick
+-- along the longer side, about LOUVRE_PITCH apart, each tilted LOUVRE_TILT degrees. Structure (Kit.structural).
+function Fitout.louvre(m, r, z, f)
+	local fw = D.LOUVRE_FRAME
+	for _, p in Kit.trimRect(m, "LouvreFrame", r, z, z + D.LOUVRE_H, fw, f.frame) do
+		Kit.structural(p)
+	end
+	local alongX = r[3] - r[1] >= r[4] - r[2]
+	local inner = shrink(r, fw)
+	local c0, c1 = alongX and inner[2] or inner[1], alongX and inner[4] or inner[3]
+	local n = math.max(1, math.round((c1 - c0) / D.LOUVRE_PITCH))
+	local len = alongX and inner[3] - inner[1] or inner[4] - inner[2]
+	for i = 1, n do
+		local c = c0 + (i - 1 / 2) * (c1 - c0) / n
+		local x, y = alongX and (inner[1] + inner[3]) / 2 or c, alongX and c or (inner[2] + inner[4]) / 2
+		local p = Kit.boxAt(m, "LouvreBlade", x, y, z + D.LOUVRE_H / 2, len, D.LOUVRE_T, D.LOUVRE_H, alongX and 0 or 90, f.blade)
+		p.CFrame = p.CFrame * CFrame.Angles(math.rad(D.LOUVRE_TILT), 0, 0)
+		Kit.structural(p)
+	end
+	return m
+end
+
+-- A hidden downlight (item 5) centred on plan (cx, cy) under a ceiling (or a duct's underside) at zCeil: a square
+-- f.ring trim ring DOWNLIGHT_RING wide and DOWNLIGHT_H deep from its shared corners (Kit.trimRect), DOWNLIGHT square
+-- outside, and in it, up at the ceiling, an f.glow diffuser (decor) with its light of kind `kind` (default HwaDown)
+-- shining down: a lit square recessed in a black ring. Not structure: a fitting that gives light. In a duct's
+-- underside (Fitout.duct, its hole left open), pass zCeil as the underside plus DOWNLIGHT_H, so the ring sits inside
+-- the duct flush with its underside.
+function Fitout.downlight(m, cx, cy, zCeil, f, kind)
+	local s = D.DOWNLIGHT / 2
+	local r = { cx - s, cy - s, cx + s, cy + s }
+	Kit.trimRect(m, "DownlightRing", r, zCeil - D.DOWNLIGHT_H, zCeil, D.DOWNLIGHT_RING, f.ring)
+	local q = shrink(r, D.DOWNLIGHT_RING)
+	local glow = Kit.box(m, "DownlightGlow", q[1], q[2], zCeil - D.DIFFUSER_T, q[3], q[4], zCeil, f.glow,
+		{ decor = true, CastShadow = false })
+	Kit.light(glow, kind or "HwaDown")
+	return glow
+end
+
+-- A byeongpung (A17), a folding screen of BYEONG_PANELS panels standing in a zigzag in rect r against a wall on its
+-- `back` side, on zFloor, BYEONG_H high: the panels' edges alternate between the back and the front of r (inset
+-- half a frame), each panel an f.frame frame BYEONG_FRAME wide and deep from its shared corners (Kit.trimRun) round
+-- an f.panel painted panel FABRIC_T thick. About 30 parts.
+function Fitout.byeongpung(m, r, back, zFloor, f)
+	local alongX = back == "N" or back == "S"
+	local a0, a1 = alongX and r[1] or r[2], alongX and r[3] or r[4]
+	local fw = D.BYEONG_FRAME
+	local wall = ({ S = r[2], N = r[4], W = r[1], E = r[3] })[back]
+	local out = (back == "S" or back == "W") and 1 or -1
+	local depth = alongX and r[4] - r[2] or r[3] - r[1]
+	local o0, o1 = fw / 2, depth - fw / 2
+	local z0, z1 = zFloor, zFloor + D.BYEONG_H
+	local function pt(a, o)
+		if alongX then
+			return a, wall + out * o
+		end
+		return wall + out * o, a
+	end
+	local n = D.BYEONG_PANELS
+	for i = 0, n - 1 do
+		local xa, ya = pt(a0 + fw / 2 + i * (a1 - a0 - fw) / n, i % 2 == 0 and o0 or o1)
+		local xb, yb = pt(a0 + fw / 2 + (i + 1) * (a1 - a0 - fw) / n, i % 2 == 0 and o1 or o0)
+		local dx, dy = xb - xa, yb - ya
+		local len = math.sqrt(dx * dx + dy * dy)
+		local nx, ny = -dy / len, dx / len
+		local h = fw / 2
+		Kit.trimRun(m, "ByeongFrame", { { xa, ya, z0 + h }, { xb, yb, z0 + h }, { xb, yb, z1 - h }, { xa, ya, z1 - h } },
+			{ nx, ny, 0 }, fw, fw, f.frame, { closed = true })
+		Kit.boxAt(m, "ByeongPanel", (xa + xb) / 2, (ya + yb) / 2, (z0 + z1) / 2, len - fw, D.FABRIC_T, z1 - z0 - 2 * fw,
+			math.deg(math.atan2(dy, dx)), f.panel)
+	end
+	return m
+end
+
+-- A standing coat rack centred on plan (cx, cy) on zFloor, inside ROOM_COAT_RACK square: an f.frame base plate
+-- COAT_RACK_BASE square, a post COAT_RACK_POST square up to COAT_RACK_H (a standing avatar's height) with an f.trim
+-- cap, four f.trim hooks out from the post COAT_HOOK_DROP under its top, and coats (Kit.Finish.Coats in turn) on the
+-- hooks of COAT_RACK_COATS sides, hanging COAT_L down. About 9 parts.
+function Fitout.coatRack(m, cx, cy, zFloor, f)
+	local b, p = D.COAT_RACK_BASE / 2, D.COAT_RACK_POST / 2
+	local zb = zFloor + D.STAND_BASE_T
+	local zt = zFloor + D.COAT_RACK_H
+	Kit.box(m, "RackBase", cx - b, cy - b, zFloor, cx + b, cy + b, zb, f.frame)
+	Kit.box(m, "RackPost", cx - p, cy - p, zb, cx + p, cy + p, zt, f.frame)
+	local cp = p + D.COLLAR_D
+	Kit.box(m, "RackCap", cx - cp, cy - cp, zt, cx + cp, cy + cp, zt + D.COLLAR_H, f.trim)
+	local zh = zt - D.COAT_HOOK_DROP
+	for k = 0, D.COAT_HOOKS - 1 do
+		local a = TURN * k / D.COAT_HOOKS
+		local dx, dy = math.cos(a), math.sin(a)
+		Kit.segment(m, "RackHook", cx + dx * p, cy + dy * p, zh, cx + dx * (p + D.COAT_HOOK_L), cy + dy * (p + D.COAT_HOOK_L),
+			zh + D.HANGER_HOOK, D.FOOTRING_R * 2, f.trim, { decor = true })
+		if k < D.COAT_RACK_COATS then
+			local coat = Kit.Finish.Coats[k + 1]
+			local o = p + D.COAT_T / 2
+			Kit.boxAt(m, "Coat", cx + dx * o, cy + dy * o, zh - D.COAT_L / 2, D.COAT_T, D.COAT_W, D.COAT_L, math.deg(a), coat,
+				{ decor = true })
+		end
+	end
+	return m
+end
+
+-- A raised floor platform (A16: a bangseok, ondol style) over plan rect r, its top `rise` over the floor z, flush on
+-- the sides not in opts.open (walls) and stepped on those in it (a set of sides): an f.kick kick KICK_H high set back
+-- KICK_D on the open sides; the f.riser body over r, set back NOSING_OVER behind the nosing on the open sides, up to
+-- the deck; f.deck boards PLATFORM_BOARD wide (JOINT apart) along its longer side, inside the nosing; and along
+-- the open edges an f.nosing nosing NOSING_W wide and NOSING_H deep, its top flush with the deck, from the shared
+-- corners where the open edges meet (Kit.trimRun), its free ends on the walls. Structure (Kit.structural): raised floor
+-- people walk on. Returns its top. About 10 parts.
+function Fitout.platform(m, r, z, rise, f, opts)
+	opts = opts or {}
+	local open = opts.open or {}
+	local zt = z + rise
+	local nw = D.NOSING_W
+	local function minusOpen(q, d)
+		for side in open do
+			q = inset(q, side, d)
+		end
+		return q
+	end
+	local k = minusOpen(r, D.KICK_D)
+	Kit.structural(Kit.box(m, "PlatformKick", k[1], k[2], z, k[3], k[4], z + D.KICK_H, f.kick))
+	local b = minusOpen(r, D.NOSING_OVER)
+	Kit.structural(Kit.box(m, "PlatformRiser", b[1], b[2], z + D.KICK_H, b[3], b[4], zt - D.FINISH_T, f.riser))
+	local deck = minusOpen(r, nw)
+	local alongX = deck[3] - deck[1] >= deck[4] - deck[2]
+	local c0, c1 = alongX and deck[2] or deck[1], alongX and deck[4] or deck[3]
+	local n = math.max(1, math.round((c1 - c0) / D.PLATFORM_BOARD))
+	for i = 0, n - 1 do
+		local d0, d1 = c0 + i * (c1 - c0) / n, c0 + (i + 1) * (c1 - c0) / n - D.JOINT
+		local q = alongX and { deck[1], d0, deck[3], d1 } or { d0, deck[2], d1, deck[4] }
+		Kit.structural(Kit.box(m, "PlatformBoard", q[1], q[2], zt - D.FINISH_T, q[3], q[4], zt, f.deck))
+	end
+	-- the nosing runs: walk the sides in turn from a wall, gathering each run of open sides
+	local order = { "S", "E", "N", "W" }
+	local c = shrink(r, nw / 2)
+	local corner = { { c[1], c[2] }, { c[3], c[2] }, { c[3], c[4] }, { c[1], c[4] } } -- each side's start corner
+	local edge = { { r[1], c[2] }, { c[3], r[2] }, { r[3], c[4] }, { c[1], r[4] } } -- its start on the wall before it
+	local stop = { { r[3], c[2] }, { c[3], r[4] }, { r[1], c[4] }, { c[1], r[2] } } -- its end on the wall after it
+	local first
+	for i, side in order do
+		if not open[side] then
+			first = i
+			break
+		end
+	end
+	local zn = zt - D.NOSING_H / 2
+	if not first then
+		for _, p in Kit.trimRect(m, "PlatformNosing", r, zt - D.NOSING_H, zt, nw, f.nosing) do
+			Kit.structural(p)
+		end
+		return zt
+	end
+	local run = nil
+	for j = 1, #order do
+		local i = (first + j - 1) % #order + 1
+		if open[order[i]] then
+			if not run then
+				run = { { edge[i][1], edge[i][2], zn } }
+			end
+			local nxt = i % #order + 1
+			if open[order[nxt]] then
+				table.insert(run, { corner[nxt][1], corner[nxt][2], zn })
+			else
+				table.insert(run, { stop[i][1], stop[i][2], zn })
+				for _, p in Kit.trimRun(m, "PlatformNosing", run, { 0, 0, 1 }, nw, D.NOSING_H, f.nosing) do
+					Kit.structural(p)
+				end
+				run = nil
+			end
+		end
+	end
+	return zt
+end
+
+-- The geometry (Furniture.tableGeometry) of a soban over plan rect r standing on z (Fitout.soban): a 4-seat grill
+-- table's, its long axis along r's longer side, its floor SOBAN_Z - TABLE_TOP_Z off z so its top's underside is
+-- SOBAN_Z over z. Its setting and its hood (hung from that floor, as over a table) read it.
+function Fitout.sobanGeometry(r, z)
+	local Furniture = require(script.Parent.Furniture)
+	return Furniture.tableGeometry((r[1] + r[3]) / 2, (r[2] + r[4]) / 2, z + Plan.SOBAN_Z - Plan.TABLE_TOP_Z,
+		{ rot = r[4] - r[2] > r[3] - r[1], seats = 2 * 2 })
+end
+
+-- A soban (A16's low table) over plan rect r, a 4-seat grill table's top in plan, standing on z (the platform), its
+-- top's underside SOBAN_Z over it and TABLE_TOP_T thick: the top in the A7 profile (Furniture.wellTop, f.field,
+-- f.border, f.inlay), with opts.grill round a square well GRILL_WELL_MARGIN beyond the grill: an f.well well plate
+-- with the grill's hole and the grill (Furniture.grill); under it four short legs tapering from SOBAN_LEG to
+-- SOBAN_LEG_FOOT on carved f.frame feet, TABLE_BASE_INSET in from the top's corners, an apron and stretchers a quarter
+-- of the way up. Returns its geometry (Furniture.tableGeometry, the long axis along r's longer side) for the setting
+-- and the hood. About 30 parts with the grill.
+function Fitout.soban(m, r, z, f, opts)
+	opts = opts or {}
+	local Furniture = require(script.Parent.Furniture)
+	local g = Fitout.sobanGeometry(r, z)
+	local cx, cy = g.cx, g.cy
+	local sx, sy = r[3] - r[1], r[4] - r[2]
+	local o = D.CSG_OVERRUN
+	if opts.grill then
+		local wh = g.grillR + D.GRILL_WELL_MARGIN
+		local well = { cx - wh, cy - wh, cx + wh, cy + wh }
+		Furniture.wellTop(m, cx, cy, sx, sy, g.zU, g.zTop, well, f)
+		Kit.subtract(m, "WellPlate", Kit.box(nil, "WellPlate", well[1], well[2], g.zU, well[3], well[4], g.zTop, f.well),
+			{ Kit.cylinder(nil, "Cut", cx, cy, g.zU - o, g.zTop + o, g.grillR, f.well) }, f.well)
+		Furniture.grill(m, g)
+	else
+		Fitout.tableTop(m, cx, cy, { sx, sy }, g.zU, g.zTop, f)
+	end
+	local q = shrink(r, D.TABLE_BASE_INSET)
+	taperedLegs(m, q, z, g.zU, D.SOBAN_LEG, D.SOBAN_LEG_FOOT, { frame = f.frame, trim = f.frame, apron = true,
+		stretcher = (g.zU - z) / 2 / 2 })
+	return g
+end
+
+-- A floor cushion (A16) centred on plan (cx, cy) facing plan yaw `yaw`, on z: an A5 cushion FLOOR_CUSHION square and
+-- FLOOR_CUSHION_H high (Furniture.cushion: body, its top panel the Seat, welts; f.seat, f.piping) and an f.tassel
+-- tassel TASSEL long hanging at each corner. 8 parts.
+function Fitout.floorCushion(m, cx, cy, yaw, z, f)
+	local Furniture = require(script.Parent.Furniture)
+	local s = Plan.FLOOR_CUSHION
+	Furniture.cushion(m, cx, cy, yaw, s, s, z, z + Plan.FLOOR_CUSHION_H, f, true)
+	local h = s / 2 + D.WELT_D
+	for _, u in { -1, 1 } do
+		for _, v in { -1, 1 } do
+			local x, y = local2(cx, cy, yaw, u * h, v * h)
+			Kit.boxAt(m, "Tassel", x, y, z + Plan.FLOOR_CUSHION_H / 2, D.TASSEL_W, D.TASSEL_W, D.TASSEL, yaw, f.tassel,
+				{ decor = true })
+		end
+	end
+	return m
 end
 
 -- Shared with Build.Club: a box off a wall face, a side's face and the side a direction looks toward.

@@ -28,6 +28,14 @@
         "Build": {
           "$path": "studio/build/Build.luau",
           "$ignoreUnknownInstances": true,
+          "Ambient": {
+            "$path": "studio/build/Build/Ambient.client.luau",
+            "$properties": {
+              "RunContext": "Client",
+              "Disabled": true
+            },
+            "$ignoreUnknownInstances": true
+          },
           "Club": {
             "$path": "studio/build/Build/Club.luau",
             "$ignoreUnknownInstances": true

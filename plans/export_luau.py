@@ -17,7 +17,7 @@ def numeric(v):
         return False
     if isinstance(v, (int, float)):
         return True
-    return isinstance(v, (tuple, list)) and len(v) > 0 and all(numeric(x) for x in v)
+    return isinstance(v, (tuple, list)) and all(numeric(x) for x in v)   # an empty tuple exports as {}
 
 
 def lua(v):

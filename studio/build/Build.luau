@@ -206,20 +206,35 @@ function Tables.wing()
 	return out
 end
 
--- the lower floor's north private rooms', one per room
+-- the lower floor's north private rooms': one per room, then the second ones (NORTH_ROOM_EXTRA_TABLES)
 function Tables.northRooms()
 	local out = {}
 	for _, r in Plan.NORTH_ROOMS do
 		table.insert(out, { r[3], Plan.NORTH_ROOM_TABLE_Y })
 	end
+	for _, e in Plan.NORTH_ROOM_EXTRA_TABLES do
+		table.insert(out, { e[2], Plan.NORTH_ROOM_TABLE_Y })
+	end
 	return out
 end
 
--- the lower floor's west private rooms', one per room, long axis north-south
+-- the lower floor's west private rooms', long axis north-south: each room's WEST_ROOM_TABLES (none in the restroom
+-- room, one in the platform room)
 function Tables.westRooms()
 	local out = {}
-	for _, r in Plan.WEST_ROOMS do
-		table.insert(out, { Plan.WEST_ROOM_TABLE_X, (r[1] + r[2]) / 2 })
+	for _, ys in Plan.WEST_ROOM_TABLES do
+		for _, y in ys do
+			table.insert(out, { Plan.WEST_ROOM_TABLE_X, y })
+		end
+	end
+	return out
+end
+
+-- HWA lower's open floor's (phase 5c2), long axis east-west
+function Tables.hwaOpen()
+	local out = {}
+	for _, t in Plan.HWA_OPEN_TABLES do
+		table.insert(out, { t[1], t[2] })
 	end
 	return out
 end
@@ -1111,7 +1126,18 @@ local zL = Plan.Z_LOWER
 local ALL_SIDES = { S = true, N = true, W = true, E = true }
 local OPPOSITE = { S = "N", N = "S", W = "E", E = "W" }
 local FACING = { N = 0, S = 180, W = 90, E = -90 } -- the plan yaw of a seat facing toward a side
-local ROOM_SEATS = 4 -- private-room grill tables seat 4 (README section 11)
+local ROOM_SEATS = 4 -- HWA lower's grill tables (private rooms, open floor) seat 4 (README section 11)
+-- HWA lower's grill tables (phase 5c2): Korean modern chairs (A1), the detailed table (A7-A10), its finishes also the
+-- soban's (Fitout.soban: field, border, inlay, well, frame), and the floor cushions'
+local HWA_CHAIR = {
+	frame = F.LowerSeat, seat = F.HwaSeat, piping = F.HwaPiping, trim = F.HwaTrim, joinery = F.HwaJoinery,
+	wear = F.HwaPiping,
+}
+local HWA_TABLE = {
+	field = F.HwaTop, border = F.HwaTop, inlay = F.HwaTrim, well = P.Stainless, cabinet = P.Hood, trim = F.HwaTrim,
+}
+local HWA_SOBAN = { field = F.LowerSeat, border = F.LowerSeat, inlay = F.HwaTrim, well = P.Stainless, frame = F.LowerSeat }
+local HWA_CUSHION = { seat = F.HwaSeat, piping = F.HwaPiping, tassel = F.HwaTrim }
 
 -- Square rect of half-side h centred on plan (x, y).
 local function square(x, y, h)
@@ -1495,32 +1521,112 @@ function Zones.Lower.BarLounge(f)
 	end
 end
 
--- Private rooms (F20): a 4-seat grill table in each room with walnut chairs, its hood hanging on a
--- rod from the ceiling, with the seating response; the screens in every room
--- front (Fitout.screenFront), up to DOOR_H under the shell's head panel.
+-- An HWA lower grill table (phase 5c2) centred on t {x, y} on the lower floor, long axis north-south when rot: 4 Korean
+-- modern chairs, the detailed table and hood, the hood on a rod from the ceiling, with the seating response.
+local function hwaGrillTable(f, t, rot)
+	Furniture.grillTable(f, "GrillTable_" .. t[1] .. "_" .. t[2], t[1], t[2], zL, {
+		rot = rot, seats = ROOM_SEATS, cover = "hood", zRaft = Plan.Z_LOWER_CEIL, seatResponse = true,
+		chairFinish = F.LowerSeat, chairKind = "korean", chairF = HWA_CHAIR, detail = HWA_TABLE, hood = "detailed",
+	})
+end
+
+-- The west room left unfurnished for the 5c3 restroom pair (Plan.WEST_RESTROOM_ROOM, 0-based): its Luau index.
+local function restroomRoom()
+	return Plan.WEST_RESTROOM_ROOM + 1
+end
+
+-- The floor-seating platform's room (A16) and the sides of WEST_PLATFORM that stand off its walls (open, stepped).
+local function platformSides()
+	local room, pl, rw = Plan.WEST_ROOMS[Plan.WEST_PLATFORM_ROOM + 1], Plan.WEST_PLATFORM, Plan.ROOM_WALL
+	return {
+		W = pl[1] > Plan.LOWER_WALL[2] or nil,
+		E = pl[3] < Plan.WEST_ROOM_X - rw or nil,
+		S = pl[2] > room[1] + rw or nil,
+		N = pl[4] < room[2] - rw or nil,
+	}
+end
+
+-- Rect q lies on the platform (in WEST_PLATFORM's plan rect).
+local function onPlatform(q)
+	local pl = Plan.WEST_PLATFORM
+	return q[1] >= pl[1] and q[2] >= pl[2] and q[3] <= pl[3] and q[4] <= pl[4]
+end
+
+-- Private rooms (F20, E3, A16, A17): in every room but the restroom room (left empty, its front open) the grill
+-- tables (hwaGrillTable); the screens in each front (Fitout.screenFrontGaps with kumiko, north room 4 with its
+-- second gap), up to DOOR_H under the shell's head panel; a sideboard on each back wall (ROOM_SIDEBOARDS), a
+-- byeongpung behind each west-room table and the soban (BYEONGPUNG), a coat rack by each walk-in gap
+-- (ROOM_COAT_RACKS). West room 2's floor seating: the raised platform (structure, locked, its own chunk first),
+-- then the soban with its grill, its 4 floor cushions facing it, its detailed hood on a rod from the ceiling hung as
+-- over a table (from the soban's own floor, Fitout.sobanGeometry) and the seating response, all in one model.
 function Zones.Lower.Rooms(f)
 	for _, set in { { Tables.northRooms(), false }, { Tables.westRooms(), true } } do
 		for _, t in set[1] do
-			Furniture.grillTable(f, "GrillTable_" .. t[1] .. "_" .. t[2], t[1], t[2], zL, {
-				rot = set[2], seats = ROOM_SEATS, cover = "hood", zRaft = Plan.Z_LOWER_CEIL, seatResponse = true,
-				chairFinish = F.LowerSeat,
-			})
+			hwaGrillTable(f, t, set[2])
 		end
 	end
 	local rw, ri, zDoor = Plan.ROOM_WALL, Plan.ROOM_OPEN_INSET, zL + Plan.DOOR_H
+	local screen = { kumiko = F.ScreenFrame }
 	for i, r in Plan.NORTH_ROOMS do
 		local m, flush = Kit.chunk("NorthRoom" .. i .. "_Screens")
-		local g = Plan.NORTH_SCREEN_DOORS[i]
-		Fitout.screenFront(m, "x", r[1] + ri, r[2] - ri, g[1], g[2], Plan.NORTH_ROOM_Y + rw / 2, 1, r[1] + rw, r[2] - rw,
-			zL, zDoor)
+		local gaps = { Plan.NORTH_SCREEN_DOORS[i] }
+		for k, e in Plan.NORTH_ROOM_EXTRA_TABLES do
+			if e[1] + 1 == i then
+				table.insert(gaps, Plan.NORTH_EXTRA_SCREEN_DOORS[k])
+			end
+		end
+		table.sort(gaps, function(a, b)
+			return a[1] < b[1]
+		end)
+		Fitout.screenFrontGaps(m, "x", r[1] + ri, r[2] - ri, gaps, Plan.NORTH_ROOM_Y + rw / 2, 1, r[1] + rw, r[2] - rw, zL,
+			zDoor, screen)
 		flush(f)
 	end
 	for i, r in Plan.WEST_ROOMS do
-		local m, flush = Kit.chunk("WestRoom" .. i .. "_Screens")
-		local g = Plan.WEST_SCREEN_DOORS[i]
-		Fitout.screenFront(m, "y", r[1] + ri, r[2] - ri, g[1], g[2], Plan.WEST_ROOM_X - rw / 2, -1, r[1] + rw,
-			r[2] - rw, zL, zDoor)
+		if i ~= restroomRoom() then
+			local m, flush = Kit.chunk("WestRoom" .. i .. "_Screens")
+			Fitout.screenFrontGaps(m, "y", r[1] + ri, r[2] - ri, { Plan.WEST_SCREEN_DOORS[i] }, Plan.WEST_ROOM_X - rw / 2, -1,
+				r[1] + rw, r[2] - rw, zL, zDoor, screen)
+			flush(f)
+		end
+	end
+	-- the floor seating
+	local m, flush = Kit.chunk("Platform")
+	local zP = Fitout.platform(m, Plan.WEST_PLATFORM, zL, Plan.WEST_PLATFORM_RISE,
+		{ kick = F.HwaPiping, riser = F.RoomWall, deck = P.Oak, nosing = F.HwaTrim }, { open = platformSides() })
+	flush(f)
+	m, flush = Kit.chunk("Soban")
+	local g = Fitout.soban(m, Plan.WEST_SOBAN, zP, HWA_SOBAN, { grill = true })
+	for _, c in Plan.WEST_PLATFORM_CUSHIONS do
+		Fitout.floorCushion(m, c[1], c[2], c[1] > g.cx and FACING.W or FACING.E, zP, HWA_CUSHION)
+	end
+	Furniture.hood(m, g.cx, g.cy, g.hoodR, g.zU - Plan.TABLE_TOP_Z, Plan.Z_LOWER_CEIL, true)
+	Furniture.seatResponse(m)
+	flush(f)
+	-- the rooms' dressing, against their back walls and inside their screens
+	local case = { frame = F.LowerSeat, top = F.HwaTop, body = F.LowerSeat, trim = F.HwaTrim, pull = F.HwaTrim }
+	for _, r in Plan.ROOM_SIDEBOARDS do
+		m, flush = Kit.chunk("Sideboard_" .. r[1] .. "_" .. r[2])
+		Fitout.sideboard(m, r, r[1] > Plan.LOWER_WALL[2] and "N" or "W", zL, zL + D.SIDEBOARD_H, case, { legs = true })
 		flush(f)
+	end
+	for _, r in Plan.BYEONGPUNG do
+		m, flush = Kit.chunk("Byeongpung_" .. r[1] .. "_" .. r[2])
+		Fitout.byeongpung(m, r, "W", onPlatform(r) and zP or zL, { frame = F.ScreenFrame, panel = F.Upholstery })
+		flush(f)
+	end
+	for _, r in Plan.ROOM_COAT_RACKS do
+		m, flush = Kit.chunk("CoatRack_" .. r[1] .. "_" .. r[2])
+		Fitout.coatRack(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zL, case)
+		flush(f)
+	end
+end
+
+-- HWA lower's open floor (phase 5c2): the two 4-seat grill tables (HWA_OPEN_TABLES), long axis east-west, as the
+-- private rooms' (hwaGrillTable).
+function Zones.Lower.HwaOpen(f)
+	for _, t in Tables.hwaOpen() do
+		hwaGrillTable(f, t, false)
 	end
 end
 
@@ -2178,8 +2284,8 @@ end
 Build.ZONES = {
 	{ "Main", "Hall" }, { "Main", "Lounge" }, { "Main", "Dining" }, { "EastWing", "Dining" }, { "Main", "Kitchen" },
 	{ "Portal", "Terrace" }, { "Portal", "Lawn" }, { "Portal", "Garden" },
-	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "HwaCoves" },
-	{ "Lower", "Eclipse" }, { "Lower", "Umbra" },
+	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "HwaOpen" },
+	{ "Lower", "HwaCoves" }, { "Lower", "Eclipse" }, { "Lower", "Umbra" },
 }
 
 function Build.zone(root, system, name)
@@ -2196,13 +2302,13 @@ end
 local Props = Build.Props
 local PropZones = { Main = {}, EastWing = {}, Portal = {}, Lower = {} } -- PropZones[system][zone](folder)
 
--- A table setting (Props.tableSetting) on each grill table centred on {tx, ty} in `tables`,
+-- A table setting (Props.tableSetting, with its opts) on each grill table centred on {tx, ty} in `tables`,
 -- long axis north-south when `rot`, on the floor zFloor (default the main floor), seating `seats`
 -- (Furniture.tableGeometry's default when nil), one chunk each.
-local function settings(f, tables, rot, zFloor, seats)
+local function settings(f, tables, rot, zFloor, seats, opts)
 	for _, t in tables do
 		local m, flush = Kit.chunk("TableSetting_" .. t[1] .. "_" .. t[2])
-		Props.tableSetting(m, Furniture.tableGeometry(t[1], t[2], zFloor or Plan.Z_MAIN, { rot = rot, seats = seats }))
+		Props.tableSetting(m, Furniture.tableGeometry(t[1], t[2], zFloor or Plan.Z_MAIN, { rot = rot, seats = seats }), opts)
 		flush(f)
 	end
 end
@@ -2434,10 +2540,37 @@ function PropZones.Lower.BarLounge(f)
 	end
 end
 
--- Private rooms: a 4-seat table setting on every table.
+-- Private rooms: the full spread (B1, B4, B6-B8) on every table and the soban (on the platform), and a framed
+-- picture (F5) ROOM_ART_W wide at the middle of each room's side wall over the seated heads: a north room's west
+-- wall, a west room's south wall; none in the restroom room.
 function PropZones.Lower.Rooms(f)
-	settings(f, Tables.northRooms(), false, zL, ROOM_SEATS)
-	settings(f, Tables.westRooms(), true, zL, ROOM_SEATS)
+	local spread = { spread = true }
+	settings(f, Tables.northRooms(), false, zL, ROOM_SEATS, spread)
+	settings(f, Tables.westRooms(), true, zL, ROOM_SEATS, spread)
+	local m, flush = Kit.chunk("SobanSetting")
+	Props.tableSetting(m, Fitout.sobanGeometry(Plan.WEST_SOBAN, zL + Plan.WEST_PLATFORM_RISE), spread)
+	flush(f)
+	local rw, wi, h = Plan.ROOM_WALL, Plan.LOWER_WALL[2], D.ROOM_ART_W / 2
+	local z0, art = zL + D.ROOM_ART_Z, { frame = F.ScreenFrame, canvas = F.Upholstery }
+	for i, r in Plan.NORTH_ROOMS do
+		m, flush = Kit.chunk("NorthRoom" .. i .. "_Art")
+		local a = (Plan.NORTH_ROOM_Y + rw + Plan.PLATE - wi) / 2
+		Props.frame(m, "y", a - h, a + h, r[1] + rw, 1, z0, z0 + D.ROOM_ART_H, art)
+		flush(f)
+	end
+	for i, r in Plan.WEST_ROOMS do
+		if i ~= restroomRoom() then
+			m, flush = Kit.chunk("WestRoom" .. i .. "_Art")
+			local a = (wi + Plan.WEST_ROOM_X - rw) / 2
+			Props.frame(m, "x", a - h, a + h, r[1] + rw, 1, z0, z0 + D.ROOM_ART_H, art)
+			flush(f)
+		end
+	end
+end
+
+-- HWA lower's open floor: the full spread on both tables.
+function PropZones.Lower.HwaOpen(f)
+	settings(f, Tables.hwaOpen(), false, zL, ROOM_SEATS, { spread = true })
 end
 
 -- ECLIPSE's service back-bar (phase 5c1): on the cabinet top a glass rack (RACK_GLASSES tumblers) at each end
@@ -2661,8 +2794,8 @@ end
 -- zone's folder.
 Build.PROPS = {
 	{ "Main", "Dining" }, { "EastWing", "Dining" }, { "Main", "Kitchen" }, { "Main", "Hall" }, { "Portal", "Terrace" },
-	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "Eclipse" },
-	{ "Lower", "Umbra" },
+	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "HwaOpen" },
+	{ "Lower", "Eclipse" }, { "Lower", "Umbra" },
 }
 
 function Build.props(root, system, name)
