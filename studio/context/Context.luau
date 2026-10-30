@@ -688,6 +688,28 @@ function Context.stack(k, s)
 	end
 end
 
+-- The house's Korean maple (maple_plan.py's record t, read from a plan's export): its trunk from the base to the
+-- fork and on, half as thick, to the top, a branch from the fork to every second leaf cluster, and each cluster as
+-- two boxes, the second smaller, higher and turned. t's heights are levels above the plan height Z; the trunk starts
+-- `sink` under its base (into the floor finish or the soil). shape: the plan's MAPLE (cluster_h, inner, twist);
+-- f: { bark, red, green }, t.red picking the leaf. The Sky Garden's maples and the district's accents.
+function Context.maple(m, t, Z, sink, shape, f)
+	local fk, tp = t.fork, t.top
+	Kit.tube(m, "MapleTrunk", t.x, t.y, Z + t.base - sink, fk[1], fk[2], Z + fk[3], t.r, f.bark)
+	Kit.tube(m, "MapleTrunk", fk[1], fk[2], Z + fk[3], tp[1], tp[2], Z + tp[3], t.r / 2, f.bark)
+	for _, br in t.branches do
+		Kit.tube(m, "MapleBranch", br[1][1], br[1][2], Z + br[1][3], br[2][1], br[2][2], Z + br[2][3], t.r / 2, f.bark)
+	end
+	local leaf = t.red and f.red or f.green
+	for _, c in t.clusters do
+		local s = c[4]
+		Kit.boxAt(m, "MapleLeaves", c[1], c[2], Z + c[3], s, s, s * shape.cluster_h, c[5], leaf)
+		Kit.boxAt(m, "MapleLeaves", c[1], c[2], Z + c[3] + s * shape.cluster_h / 2, s * shape.inner, s * shape.inner,
+			s * shape.cluster_h * shape.inner, c[5] + shape.twist, leaf)
+	end
+	return m
+end
+
 -- Open garden floor between z0 and z1 on the outline p ({c, hx, hy, yaw}): a deck with a brass
 -- line, a lawn, optionally a glass core (`core`, a share of the outline), columns along the sides
 -- (`cols` per side, corners included), trees half way between the core and the edge (`trees` per
