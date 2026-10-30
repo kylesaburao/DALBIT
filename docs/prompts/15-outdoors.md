@@ -39,8 +39,8 @@ b1's notes stand: FallenPartsDestroyHeight set below the ground from ContextPlan
 1. Scale and plan: the ground (z ≈ −2000), the district's streets, blocks, plaza and lanes, the tower bases, and the Sky Garden's deck, in context_plan.py (and render_plan.py for anything on the plate), checks passing.
 2. Towers: extend the full detail kit of every tower to the ground (the own tower's street lobby is the G landing).
 3. The ground district: streets, crossings, signals, shopfronts, street furniture and trees; cars on looping lanes with signals; pedestrian NPCs on the sidewalks.
-4. The Sky Garden at 251: the deck, gardens, pool, observation deck, telescopes, tea pavilion, lit for the dusk cycle (5d).
-5. The elevators: shafts and cars for the 6 passenger lifts, the call buttons (ProximityPrompt), the per-car floor displays, the dispatch, the seamless ride, the HUD; lift lobbies at G and 251.
+4. The Sky Garden at 181: the deck, gardens, pool, observation deck, telescopes, tea pavilion, lit for the dusk cycle (5d).
+5. The elevators: shafts and cars for the 6 passenger lifts, the call buttons (ProximityPrompt), the per-car floor displays, the dispatch, the seamless ride, the HUD; lift lobbies at G and 181.
 6. Streaming: model streaming modes for the district and the Sky Garden; the skyline stays Persistent.
 
 ## 4. Questions
