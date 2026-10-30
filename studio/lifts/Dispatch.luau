@@ -19,6 +19,10 @@
 -- on. A stop between a ride's ends, added during the ride, is behind the ride's destination: it is served after the
 -- car reverses.
 --
+-- A ride ends with the doors opening only if its destination is still a stop: when another car of the bank opens at a
+-- floor and clears its hall call, the cars assigned that call lose the stop, and one riding there ends the ride shut
+-- and idle (or on to its next stop).
+--
 -- Hall calls. One button per bank, with no direction. It lights a lamp (lit) that stays lit until a car of the bank
 -- opens at that floor (HallServed). A car of the bank already open there (or opening or closing, not reserved) serves
 -- the call at once, its dwell restarted. Otherwise the call goes to the cheapest car that is not reserved: the
@@ -343,8 +347,15 @@ function Dispatch._fire(self, car)
 	else -- Riding
 		car.idx, car.ride = car.ride.to, nil
 		self:_emit("RideEnd", car, { at = self.floors[car.idx] })
-		self:_beginOpening(car, 0)
-		self:_serve(car)
+		if self:_stopsOf(car)[car.idx] then
+			self:_beginOpening(car, 0)
+			self:_serve(car)
+		else
+			-- nothing left to serve here (another car opened at this floor and cleared its hall call): the doors stay
+			-- shut and the car is idle, or goes on to its next stop
+			car.state, car.since, car.deadline, car.doorFrom, car.reopens = "Idle", self.t, nil, 0, 0
+			self:_rest(car)
+		end
 	end
 end
 

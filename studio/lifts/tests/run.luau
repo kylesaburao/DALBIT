@@ -287,6 +287,35 @@ test("a hall call at a floor where a car is closing reopens it", function()
 	}, "reopened from half closed")
 end)
 
+test("a hall call cleared by another car's opening drops the assigned car's stop, unless it has its own call", function()
+	local function setup()
+		local d = bank({ "A", "B" }, { A = "G", B = "150" })
+		eq(d:summon("151", 0), "B", "B is reserved at 151, so A takes the hall call")
+		d:hall("151", 0)
+		same(lines(d:step(0)), { "RideStart A t=0 G>151 d=5.25" }, "A rides")
+		d:release("B", 1)
+		d:car("B", "151", 1)
+		return d
+	end
+	local d = setup()
+	same(lines(d:step(1)), {
+		"DoorsOpening B t=1 151 from=0 d=2",
+		"CarCallServed B t=1 151",
+		"HallServed B t=1 151",
+	}, "B opens at 151 and the lamp goes out")
+	local events = d:step(100)
+	eq(#ofKind(events, "DoorsOpening", "A"), 0, "A's doors never open")
+	same(lines(ofKind(events, "RideEnd", "A")), { "RideEnd A t=5.25 151" }, "A's ride still ends")
+	local st = d:state("A")
+	truthy(not st.riding and st.doors == "Closed" and st.floor == "151" and st.dir == 0, "A idle at 151")
+	local e = setup()
+	e:step(1)
+	e:car("A", "151", 2)
+	local opened = ofKind(e:step(100), "DoorsOpening", "A")
+	eq(#opened, 1, "A has its own car call for 151, so it opens")
+	eq(opened[1].t, 5.25)
+end)
+
 -- ---------------------------------------------------------------- doors
 test("doorOpen reopens closing doors from where they are, and holds open doors", function()
 	local d = bank({ "A" }, { A = "150" })
