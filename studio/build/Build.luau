@@ -667,11 +667,12 @@ function Systems.Sound(f)
 		-- the portal's two open ends
 		City = { { portalX, 0, zM }, { portalX, PLATE, zM } },
 		Hwa = on(Plan.LOUNGE_GROUPS, zL),
-		-- the DJ, the dance floor's corners, the VIP ledge, the service bar and the SW corner's wall speaker
+		-- the DJ, the dance floor's corners, the VIP ledge, the service bar and the SW corner's two wall speakers
 		Eclipse = {
 			centre(Plan.DJ_PLATFORM, zL), { Plan.DANCE[1], Plan.DANCE[2], zL }, { Plan.DANCE[3], Plan.DANCE[2], zL },
 			{ Plan.DANCE[1], Plan.DANCE[4], zL }, { Plan.DANCE[3], Plan.DANCE[4], zL }, centre(Plan.VIP_LEDGE, zL),
 			centre(Plan.SERVICE_BAR, zL), { Plan.CLUB_SW_SOUND[1], Plan.CLUB_SW_SOUND[2], zL },
+			{ Plan.CLUB_SW_CORNER_SOUND[1], Plan.CLUB_SW_CORNER_SOUND[2], zL },
 		},
 		Umbra = on(Plan.UMBRA_CHANDELIERS, zL),
 		Fire = { centre(Plan.UMBRA_FIREPLACE, zL) },
@@ -3038,6 +3039,8 @@ local function clubRig(f)
 	Club.wallSpeaker("BarSpeaker", bs[1], bs[2], Plan.CLUB_RIG_MIN_Z, { sb[3], bs[2], zL + D.SOUND_Z }).Parent = m
 	local ws, wa = Plan.CLUB_SW_SPEAKER, Plan.CLUB_SW_SOUND
 	Club.wallSpeaker("SwSpeaker", ws[1], ws[2], Plan.CLUB_RIG_MIN_Z, { wa[1], wa[2], zL + D.SOUND_Z }).Parent = m
+	local cs, ca = Plan.CLUB_SW_CORNER_SPEAKER, Plan.CLUB_SW_CORNER_SOUND
+	Club.wallSpeaker("SwCornerSpeaker", cs[1], cs[2], Plan.CLUB_RIG_MIN_Z, { ca[1], ca[2], zL + D.SOUND_Z }).Parent = m
 	flush(f)
 	m, flush = Kit.chunk("Haze")
 	for i, q in Plan.CLUB_HAZE do
