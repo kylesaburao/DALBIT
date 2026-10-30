@@ -1994,7 +1994,7 @@ detail (phase 5c1), HWA lower and UMBRA in full detail (phase 5c2), every
 joint built by the joint rule (phase 5j) and the main floor, portal and east
 wing in detail with the restrooms, lobbies and stair (phase 5c3), and its
 sound for phase 5d (section 14). The place's live Building is phase 5d's
-swap (building.sums 51337 / 261119098, 50,396 parts). Phase 5c3's counts
+swap (Snapshot.rows 51337 / 261119098, 50,396 parts). Phase 5c3's counts
 below are the offline build's (studio/gates/tests/build_mock_test.py, with
 5d's sound): 50,410 parts, 395 lights (233 casting shadows), the slice 529
 parts (the rafts' G2 detail); its swap re-takes building.sums and
