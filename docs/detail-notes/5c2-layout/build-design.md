@@ -82,6 +82,9 @@ From item 21 (round 5, 2026-10-29; layout.md "Item 21"):
    low soban and 4 floor cushions (**against rec**, which was to drop A16). b1's layout subagent chose west
    room 2 (`WEST_PLATFORM_ROOM` = 1, Luau room 2); its first table stays. HWA lower: 126 grill-table seats and
    4 floor seats, 130 in all, as before.
+4. The soban gets a grill (rec; the user, 2026-10-29, item 21): a grill set into the soban, with a hood on a
+   rod from the ceiling, its hood and ember lights and the seating response, like every other HWA table. About
+   2 more lights. The platform needs no downlight.
 
 Earlier 5c answers that bind here (item 7 unless noted):
 - Korean modern chair (rec); very rich tier: chairs 30–50 parts, tables 40–80, booths 60+ (rec); cap
