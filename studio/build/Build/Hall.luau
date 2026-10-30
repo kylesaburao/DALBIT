@@ -388,13 +388,15 @@ function Hall.lantern()
 	return { cx = cx, cy = cy, z0 = z0, z1 = z1, o = o, runs = runs, posts = posts }
 end
 
--- A head planter on rect r: its top and its brass line (a run). The planting sits on the top inside a stone border:
--- a rim of members round so small a planter would pair its far ends at the joints gate's reach (JOINT_REACH).
+-- A head planter on rect r: its top and soil, its rim round the planting and its brass line (runs).
 function Hall.planter(r)
 	local zTop = Plan.Z_MAIN + D.HEAD_PLANTER_H
+	local zSoil = zTop - D.PLANTER_GRASS_DROP
 	local d = D.BRASS_LINE_D
 	return {
 		zTop = zTop,
+		zSoil = zSoil,
+		rim = rectRun("PlanterRim", P.Concrete, r, D.HEAD_RIM, zSoil, zTop),
 		brass = rectRun(
 			"PlanterBrass",
 			P.Brass,
@@ -433,7 +435,7 @@ function Hall.runs()
 	add(Hall.lantern().runs)
 	for _, r in Plan.HALL_PLANTERS do
 		local q = Hall.planter(r)
-		table.insert(out, q.brass)
+		add({ q.rim, q.brass })
 	end
 	return out
 end
@@ -782,14 +784,14 @@ local function fern(m, x, y, z, turn)
 	end
 end
 
--- The head planters (HALL_PLANTERS): board-formed concrete in bands with a brass line round the top (Kit.run), low
--- planting on the top inside a stone border, a small tree in the middle (its canopy swaying, Fitout.tree's
+-- The head planters (HALL_PLANTERS): board-formed concrete in bands up to the soil, a rim round the planting and a
+-- brass line round the top (Kit.run), low planting, a small tree in the middle (its canopy swaying, Fitout.tree's
 -- spec.sway) and a fern near each end. Planters and trees stay unlocked (DECISIONS 5s-3).
 local function planters(f)
 	for i, r in Plan.HALL_PLANTERS do
 		local m, flush = Kit.chunk("HeadPlanter_" .. i)
 		local q = Hall.planter(r)
-		for _, b in Kit.bands(Plan.Z_MAIN, q.zTop) do
+		for _, b in Kit.bands(Plan.Z_MAIN, q.zSoil) do
 			Kit.box(
 				m,
 				"Planter",
@@ -803,10 +805,11 @@ local function planters(f)
 				{ color = Kit.tone(P.Concrete[2], b[3] * D.TONE) }
 			)
 		end
+		build(m, q.rim)
 		build(m, q.brass, DECOR)
 		local k = D.HEAD_RIM
-		local zg = q.zTop + D.HEAD_GRASS_T
-		Kit.box(m, "Planting", r[1] + k, r[2] + k, q.zTop, r[3] - k, r[4] - k, zg, P.Lawn, DECOR)
+		local zg = q.zSoil + D.HEAD_GRASS_T
+		Kit.box(m, "Planting", r[1] + k, r[2] + k, q.zSoil, r[3] - k, r[4] - k, zg, P.Lawn, DECOR)
 		local cy = (r[2] + r[4]) / 2
 		local tree = Instance.new("Model")
 		tree.Name = "Tree"
