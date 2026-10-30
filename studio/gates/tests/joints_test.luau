@@ -546,6 +546,50 @@ do
 	check(#scoped.offenders == 0 and scoped.met >= 1, "scope: a post outside the scope still fills the glass's gap")
 end
 
+-- 8d. Depth across: a shallower member dying into a deeper one's face -----------------------------
+do
+	local function box(path, c, size)
+		return { path = path, shape = "Block", pos = c, axes = { X, Y, Z }, size = size, key = "Oak" }
+	end
+	-- a raft's fascia (0.65 thick, 1 tall) and a slat (1 wide, 0.7 deep) butting its inner face, undersides flush:
+	-- one family by their sorted sections
+	local function raft(depth)
+		return audit({ box("Fascia", { 5, 0, 0.5 }, { 10, 0.65, 1 }),
+			box("Slat", { 5, 4.325, depth / 2 }, { 1, 8, depth }) })
+	end
+	local slat = raft(0.7)
+	check(#slat.offenders == 0, "a slat 0.7 deep into a fascia 1 tall, flush beneath: not one run turning ("
+		.. #slat.offenders .. " offenders)")
+	flagged(raft(0.85), "the same slat 0.85 deep (within JOINT_SECTION across): its centre 0.075 low", "height", 0.075)
+end
+
+-- 8e. Coplanar overlaps (Kit.Joint.coplanar) -------------------------------------------------------
+do
+	local tolC = D.COPLANAR_TOL
+	local function box(path, c, size, key)
+		return { path = path, shape = "Block", pos = c, axes = { X, Y, Z }, size = size, key = key or "Stone" }
+	end
+	local wall = box("Wall", { 0, 0, 5 }, { 20, 1, 10 })
+	-- a sign 0.1 thick set into the wall's south face (y = -0.5), its face flush
+	local flush = J.coplanar({ wall, box("Sign", { 0, -0.45, 5 }, { 4, 0.1, 2 }, "Metal") })
+	check(#flush.overlaps == 1 and near(flush.overlaps[1].area, 8, 1e-6) and not flush.overlaps[1].same,
+		"a sign flush in a wall face: one overlap, its area 8, two finishes (" .. #flush.overlaps .. ")")
+	check(#J.coplanar({ wall, box("Sign", { 0, -0.55 - 2 * tolC, 5 }, { 4, 0.1, 2 }, "Metal") }).overlaps == 0,
+		"a sign standing proud of the wall: no overlap")
+	check(#J.coplanar({ wall, box("Plinth", { 0, 0, -0.5 }, { 20, 1, 1 }) }).overlaps == 0,
+		"a wall standing on a plinth (faces facing each other): no overlap")
+	check(#J.coplanar({ wall, box("Next", { 20, 0, 5 }, { 20, 1, 10 }) }).overlaps == 0,
+		"two walls end to end (faces meeting at an edge): no overlap")
+	-- a leaf buried in the wall, its top face level with the joint between two courses: the face is inside the
+	-- upper course, so it can't flicker
+	local lower, upper = box("Course1", { 0, 0, 2.5 }, { 20, 1, 5 }), box("Course2", { 0, 0, 7.5 }, { 20, 1, 5 })
+	check(#J.coplanar({ lower, upper, box("Leaf", { 0, 0, 2.5 }, { 4, 0.4, 5 }, "Metal") }).overlaps == 0,
+		"a leaf buried in a wall, its top level with a course joint: no overlap")
+	check(#J.coplanar({ wall, box("Sign", { 0, -0.45, 5 }, { 4, 0.1, 2 }, "Metal") }, { skip = function(r)
+		return r.path == "Sign"
+	end }).overlaps == 0, "an exempt part is left out")
+end
+
 -- 9. Kit is otherwise unchanged (the helper is opt-in) -------------------------------------------
 if baseSrc then
 	local Base = load(baseSrc, "KitBase", Plan)

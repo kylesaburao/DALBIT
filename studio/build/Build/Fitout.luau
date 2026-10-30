@@ -114,7 +114,8 @@ local function taperedLegs(m, q, zFloor, z1, leg, foot, f)
 				for _, e in { { q[1], -1 }, { q[3], 1 } } do
 					local x = e[1] + e[2] * (o + D.TENON / 2)
 					Kit.boxAt(m, "Tenon", x, y, zs, D.TENON, D.STRETCHER, D.STRETCHER, 0, f.joinery, { decor = true })
-					Kit.boxAt(m, "Wedge", e[1] + e[2] * (o + D.TENON), y, zs, D.WEDGE_W, D.WEDGE_W, D.STRETCHER, 0, f.frame,
+					Kit.boxAt(m, "Wedge", e[1] + e[2] * (o + D.TENON), y, zs, D.WEDGE_W, D.WEDGE_W,
+						D.STRETCHER - 2 * D.WEDGE_SET, 0, f.frame,
 						{ decor = true })
 				end
 			end
@@ -438,15 +439,12 @@ function Fitout.loungeTable(m, r, zFloor, zTop, finish, opts)
 		Kit.box(m, "TableTop", r[1], r[2], zUnder, r[3], r[4], zTop, finish)
 	end
 	if opts and opts.glow then
-		local base = { r[1] + i, r[2] + i, r[3] - i, r[4] - i }
+		-- a ring CLUB_LINE wide round the base, its corners closed (Kit.trimRect: S, E, N, W); the light on N
 		local l = D.CLUB_LINE
-		for _, side in { "N", "S", "W", "E" } do
-			local line = onFace(m, "UnderGlow", base, side, 0, l, zUnder - l, zUnder, opts.glow.line,
-				{ decor = true, CastShadow = false })
-			if side == "N" then
-				Kit.light(line, opts.glow.light, Enum.NormalId.Bottom)
-			end
-		end
+		local ring = { r[1] + i - l, r[2] + i - l, r[3] - i + l, r[4] - i + l }
+		local lines = Kit.trimRect(m, "UnderGlow", ring, zUnder - l, zUnder, l, opts.glow.line,
+			{ decor = true, CastShadow = false })
+		Kit.light(lines[3], opts.glow.light, Enum.NormalId.Bottom)
 	end
 	if opts and opts.trim and not opts.legs then
 		local base = { r[1] + i, r[2] + i, r[3] - i, r[4] - i }
@@ -851,8 +849,21 @@ function Fitout.booth(m, r, back, zFloor, f)
 			local toe = inset(b, facing, D.KICK_D)
 			Kit.box(m, "FrameToe", toe[1], toe[2], zFloor, toe[3], toe[4], zk, f.frame)
 			if f.plinth.line then
+				-- a side seat's line runs on toward the back, under the back seat's frame, to end on the back
+				-- seat's line (its toe is BASE_INSET + KICK_D behind the side seat's end): a T, no gap
+				local a0, a1
+				if i > 1 then
+					local run = D.BASE_INSET + D.KICK_D - D.CLUB_LINE
+					local alongX = facing == "S" or facing == "N"
+					a0, a1 = alongX and toe[1] or toe[2], alongX and toe[3] or toe[4]
+					if back == "N" or back == "E" then
+						a1 += run
+					else
+						a0 -= run
+					end
+				end
 				local line = onFace(m, "ToeLine", toe, facing, 0, D.CLUB_LINE, zk - D.CLUB_LINE, zk, f.plinth.line,
-					{ decor = true, CastShadow = false })
+					{ decor = true, CastShadow = false }, a0, a1)
 				if i == 1 then
 					Kit.light(line, f.plinth.light, Enum.NormalId.Bottom)
 				end

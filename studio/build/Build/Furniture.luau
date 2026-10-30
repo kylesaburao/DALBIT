@@ -222,7 +222,8 @@ function koreanChair(m, cx, cy, yaw, zFloor, zSeat, zBackTop, f, arms)
 				local tx, ty = at(su * au, sv * (vf + lw / 2 + D.TENON / 2))
 				Kit.boxAt(m, "Tenon", tx, ty, zs, D.STRETCHER, D.TENON, D.STRETCHER, yaw, f.joinery, { decor = true })
 				local wx, wy = at(su * au, sv * (vf + lw / 2 + D.TENON))
-				Kit.boxAt(m, "Wedge", wx, wy, zs, D.WEDGE_W, D.WEDGE_W, D.STRETCHER, yaw, f.frame, { decor = true })
+				Kit.boxAt(m, "Wedge", wx, wy, zs, D.WEDGE_W, D.WEDGE_W, D.STRETCHER - 2 * D.WEDGE_SET, yaw, f.frame,
+					{ decor = true })
 			end
 		end
 	end
@@ -385,7 +386,8 @@ local function counterStool(m, cx, cy, yaw, zFloor, zSeat, f, opts)
 				Kit.segment(m, "Tenon", tx - ux * D.TENON / 2, ty - uy * D.TENON / 2, zRing, tx + ux * D.TENON / 2,
 					ty + uy * D.TENON / 2, zRing, D.STRETCHER, opts.joinery, { decor = true })
 				local wx, wy = tx + s * ux * D.TENON / 2, ty + s * uy * D.TENON / 2
-				Kit.segment(m, "Wedge", wx, wy, zRing - D.STRETCHER / 2, wx, wy, zRing + D.STRETCHER / 2, D.WEDGE_W,
+				Kit.segment(m, "Wedge", wx, wy, zRing - D.STRETCHER / 2 + D.WEDGE_SET, wx, wy,
+					zRing + D.STRETCHER / 2 - D.WEDGE_SET, D.WEDGE_W,
 					f.frame, { decor = true })
 			end
 		end

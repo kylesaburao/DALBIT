@@ -219,10 +219,10 @@ function Systems.Structure(f)
 	local r = D.RECESS
 	local inner = { r, r, PLATE - r, PLATE - r }
 	local edges = {
-		{ name = "EdgeSouth", axis = "x", c = 0, a0 = 0, a1 = PLATE, outward = -1 },
-		{ name = "EdgeNorth", axis = "x", c = PLATE, a0 = 0, a1 = PLATE, outward = 1 },
-		{ name = "EdgeWest", axis = "y", c = 0, a0 = r, a1 = PLATE - r, outward = -1 },
-		{ name = "EdgeEast", axis = "y", c = PLATE, a0 = r, a1 = PLATE - r, outward = 1 },
+		{ name = "EdgeSouth", axis = "x", c = 0, a0 = 0, a1 = PLATE, outward = -1, corners = "through" },
+		{ name = "EdgeNorth", axis = "x", c = PLATE, a0 = 0, a1 = PLATE, outward = 1, corners = "through" },
+		{ name = "EdgeWest", axis = "y", c = 0, a0 = r, a1 = PLATE - r, outward = -1, corners = "butt" },
+		{ name = "EdgeEast", axis = "y", c = PLATE, a0 = r, a1 = PLATE - r, outward = 1, corners = "butt" },
 	}
 	-- the deck below carries the finishes FINISH_T under the datum, and drops under the pit and the lounge
 	local below = {}

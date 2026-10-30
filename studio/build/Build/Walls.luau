@@ -130,7 +130,7 @@ end
 --   "swing"   one leaf hinged at the `hinge` jamb ("a0"/"a1"), swung open all the way so
 --             it lies flat against the wall face on `side` (+1/-1 across the wall)
 --             beyond that jamb, clear of the opening and the route through it
---   "pocket"  two leaves slid into the wall beside the opening
+--   "pocket"  two leaves slid into the wall beside the opening, wholly in its pockets
 --   "closed"  `leaves` leaves (default 1) filling the opening at the wall's centre line
 -- Returns m and the list of leaves.
 function Walls.door(m, name, kind, w, a0, a1, zFloor, finish, opts)
@@ -146,9 +146,11 @@ function Walls.door(m, name, kind, w, a0, a1, zFloor, finish, opts)
 		table.insert(leaves, onAxis(m, name, w.axis, h, h + away * (a1 - a0), face, face + opts.side * t, zFloor, zTop,
 			finish))
 	elseif kind == "pocket" then
-		local half = (a1 - a0) / 2
-		table.insert(leaves, onAxis(m, name, w.axis, a0 - half, a0, mid - t / 2, mid + t / 2, zFloor, zTop, finish))
-		table.insert(leaves, onAxis(m, name, w.axis, a1, a1 + half, mid - t / 2, mid + t / 2, zFloor, zTop, finish))
+		-- each leaf parked wholly in its pocket, its edge SEAM_W back from the reveal: an edge flush with the reveal
+		-- face would z-fight it (the coplanar check, studio/gates/joints.luau)
+		local half, e = (a1 - a0) / 2, D.SEAM_W
+		table.insert(leaves, onAxis(m, name, w.axis, a0 - half - e, a0 - e, mid - t / 2, mid + t / 2, zFloor, zTop, finish))
+		table.insert(leaves, onAxis(m, name, w.axis, a1 + e, a1 + half + e, mid - t / 2, mid + t / 2, zFloor, zTop, finish))
 	else
 		local n = opts.leaves or 1
 		local step = (a1 - a0) / n
