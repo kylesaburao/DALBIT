@@ -11,6 +11,8 @@
 --   Fan      a fan's Blades model turns about its Pivot attribute at FanSpeed degrees a second
 --   Sway     each tree-canopy part leans about its tree's Pivot attribute, SwayAngle either way over SwayPeriod
 --   Steam    a stone pot's steam ParticleEmitter takes the Steam values and runs
+--   Ripple   (phase 5c3, by the RippleTag attribute) a channel's ripple sheet bobs RippleAmplitude and tilts
+--            RippleTilt degrees about its long axis, a quarter period apart, over RipplePeriod
 -- A piece's place in plan sets its phase, so neighbouring pieces don't move in step. Phase 5c3 extends it.
 -- Mirror of studio/build/Build/Ambient.client.luau in the project folder.
 local RunService = game:GetService("RunService")
@@ -141,6 +143,23 @@ local effects = {
 		end,
 		stop = function(piece)
 			piece.Enabled = false
+		end,
+	},
+	-- phase 5c3: a ripple sheet over a channel's water bobs and tilts about its rest CFrame (Kit.box parts: their local
+	-- Z runs along plan y, the channel's length)
+	Ripple = {
+		tag = "RippleTag",
+		rest = function(piece)
+			return { cframe = piece.CFrame, phase = piece.Position.X + piece.Position.Z }
+		end,
+		step = function(piece, rest, t)
+			local a = TURN * t / M.RipplePeriod + rest.phase
+			local bob = M.RippleAmplitude * math.sin(a)
+			local tilt = math.rad(M.RippleTilt) * math.cos(a)
+			piece.CFrame = rest.cframe * CFrame.new(0, bob, 0) * CFrame.Angles(0, 0, tilt)
+		end,
+		stop = function(piece, rest)
+			piece.CFrame = rest.cframe
 		end,
 	},
 }
