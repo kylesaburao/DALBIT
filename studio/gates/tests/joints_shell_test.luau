@@ -14,7 +14,9 @@
 --   2. the constructors (Stair.stair, Facade.facadeBays) built under the shims and read back as the
 --      joints gate reads parts (world frame, Material and Color): 0 offenders after, the survey's
 --      offenders before;
---   3. the survey's numbers per offender, before and after, and part counts.
+--   3. the survey's numbers per offender, before and after, and part counts;
+--   4. footprints, before against after: only the joints move (the changed parts listed are the
+--      snapshot rows to expect).
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
 local planSrc, kitSrc, facadeSrc, stairSrc, oldFacadeSrc, oldStairSrc = ...
 assert(planSrc and kitSrc and facadeSrc and stairSrc, "pass Plan, Kit, Facade and Stair source (see the header)")
@@ -394,6 +396,115 @@ local function overlapArea(a, b)
 	local w = math.min(ha[1], hb[1]) - math.max(la[1], lb[1])
 	local h = math.min(ha[2], hb[2]) - math.max(la[2], lb[2])
 	return (w > 1e-9 and h > 1e-9) and w * h or 0
+end
+-- Footprints, before against after: every block part's plan-and-height box (wedges are the new
+-- corner pieces). Parts whose box is unchanged pair off; each remaining part is paired with the
+-- remaining part of its name (the model path less sub-models) it overlaps most. Returns the changed
+-- pairs { name, d = the six bound shifts (x0, y0, z0, x1, y1, z1) } and the unpaired parts' names.
+local function bounds(r)
+	local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for _, v in vertices(r) do
+		for c = 1, 3 do
+			lo[c], hi[c] = math.min(lo[c], v[c]), math.max(hi[c], v[c])
+		end
+	end
+	return { lo[1], lo[2], lo[3], hi[1], hi[2], hi[3] }
+end
+local function footprintChanges(before, after, nameOf)
+	local function blocks(rs)
+		local out = {}
+		for _, r in rs do
+			if r.shape == "Block" then
+				table.insert(out, { name = nameOf(r.path), b = bounds(r) })
+			end
+		end
+		return out
+	end
+	local function same(a, b)
+		for k = 1, 6 do
+			if math.abs(a[k] - b[k]) > 1e-6 then
+				return false
+			end
+		end
+		return true
+	end
+	local olds, news = blocks(before), blocks(after)
+	local used = {}
+	local left = {}
+	for _, n in news do
+		local hit = false
+		for j, o in olds do
+			if not used[j] and o.name == n.name and same(o.b, n.b) then
+				used[j], hit = true, true
+				break
+			end
+		end
+		if not hit then
+			table.insert(left, n)
+		end
+	end
+	local changed, unpaired = {}, {}
+	for _, n in left do
+		local best, bj = 0, nil
+		for j, o in olds do
+			if not used[j] and o.name == n.name then
+				local v = 1
+				for c = 1, 3 do
+					v *= math.max(0, math.min(n.b[c + 3], o.b[c + 3]) - math.max(n.b[c], o.b[c]))
+				end
+				if v > best then
+					best, bj = v, j
+				end
+			end
+		end
+		if bj then
+			used[bj] = true
+			local d = {}
+			for k = 1, 6 do
+				d[k] = n.b[k] - olds[bj].b[k]
+			end
+			table.insert(changed, { name = n.name, d = d })
+		else
+			table.insert(unpaired, "new " .. n.name)
+		end
+	end
+	for j, o in olds do
+		if not used[j] then
+			table.insert(unpaired, "old " .. o.name)
+		end
+	end
+	return changed, unpaired
+end
+-- the changed pairs by name: count and the distinct bound shifts
+local function changeSummary(changed)
+	local byName, names = {}, {}
+	for _, c in changed do
+		local key = string.gsub(c.name, "_[%d%.]+$", "_*")
+		if not byName[key] then
+			byName[key] = { n = 0, shifts = {} }
+			table.insert(names, key)
+		end
+		local e = byName[key]
+		e.n += 1
+		local sh = {}
+		for k, v in c.d do
+			if math.abs(v) > 1e-6 then
+				table.insert(sh, string.format("%s%+.3f", ({ "x0", "y0", "z0", "x1", "y1", "z1" })[k], v))
+			end
+		end
+		e.shifts[table.concat(sh, " ")] = true
+	end
+	table.sort(names)
+	local lines = {}
+	for _, k in names do
+		local sh = {}
+		for t in byName[k].shifts do
+			table.insert(sh, "[" .. t .. "]")
+		end
+		table.sort(sh)
+		table.insert(lines, string.format("    %-34s %3d  %s", k, byName[k].n, table.concat(sh, " ")))
+	end
+	return lines, byName
 end
 local TOL = D.JOINT_TOL
 local zM, zL = Plan.Z_MAIN, Plan.Z_LANDING
@@ -819,6 +930,87 @@ do
 			"G9 before: the fins touch their mullions along a line, poke in, and the corner fins stand off the post")
 	end
 	check(poke <= TOL and near(contact, D.FIN_T / math.cos(math.rad(Plan.FIN_ANGLE)), 1e-6) and standoff <= TOL, fl)
+end
+
+-- 3. Footprints, before against after (with the before sources): only the joints move ----------------
+-- Every block part pairs with its old self unchanged, except: the sloped guards (plumb ends), the
+-- void balustrade's glass at its corners and the south shoe at the SE corner (by GLASS_T / 2 steps
+-- of a shoe or glass), the facade's corner posts, the glass, sills and heads ending at a corner (by
+-- half a post), and the fins (their roots); the one new block is the west inner guard's end. No
+-- height changes but the sloped guards'. The lists printed are the snapshot rows to expect.
+if old then
+	local function nm(path)
+		path = string.gsub(path, "^Root%.", "")
+		path = string.gsub(path, "VoidBalustrade%.%a+%.", "VoidBalustrade.")
+		path = string.gsub(path, "Guards%.Landing%a+", "Guards.Landing")
+		return path
+	end
+	local step = D.GLASS_T / 2
+	-- every shift a whole number of GLASS_T / 2 steps, at most a shoe; none in height
+	local function onGrid(changed, skip)
+		for _, c in changed do
+			if not skip(c.name) then
+				for k, v in c.d do
+					local n = v / step
+					if (k == 3 or k == 6) and math.abs(v) > 1e-6 or math.abs(n - math.floor(n + 0.5)) > 1e-6
+						or math.abs(v) > D.SHOE_D + 1e-6 then
+						return false
+					end
+				end
+			end
+		end
+		return true
+	end
+	local a, b = newRoot(), newRoot()
+	old.Stair.stair(a, "MonolithicStair")
+	Stair.stair(b, "MonolithicStair")
+	local changed, unpaired = footprintChanges(partRecords(a), partRecords(b), nm)
+	local lines, by = changeSummary(changed)
+	print("stair footprints changed:")
+	for _, l in lines do
+		print(l)
+	end
+	local sloped = 0
+	for _, n in SLOPED do
+		sloped += by["MonolithicStair.Guards." .. n] and 1 or 0
+	end
+	local glassN = by["MonolithicStair.VoidBalustrade.Glass"] and by["MonolithicStair.VoidBalustrade.Glass"].n or 0
+	local shoeN = by["MonolithicStair.VoidBalustrade.Shoe"] and by["MonolithicStair.VoidBalustrade.Shoe"].n or 0
+	check(#changed == #SLOPED + 4 + 1 and sloped == #SLOPED and glassN == 4 and shoeN == 1 and #unpaired == 1
+		and unpaired[1] == "new MonolithicStair.Guards.WestFlightInnerEnd" and onGrid(changed, function(n)
+			return string.find(n, "Flight") ~= nil
+		end), "stair footprints: only the sloped guards, the balustrade's glass at three corners and its SE shoe "
+		.. "move (in plan, by GLASS_T / 2 steps); the one new block is the west inner guard's end")
+	local fa, fb = facade(old.Facade), facade(Facade)
+	changed, unpaired = footprintChanges(partRecords(fa), partRecords(fb), nm)
+	lines, by = changeSummary(changed)
+	print("facade footprints changed:")
+	for _, l in lines do
+		print(l)
+	end
+	local fins, posts, ends, owners, meeting = 0, 0, 0, 0, 0
+	for _, l in Facade.mainLines() do
+		owners += (l.opts.postA0 or l.opts.postA1) and 1 or 0
+		meeting += (l.opts.cornerA0 or l.opts.cornerA1) and 1 or 0
+	end
+	for _, l in Facade.lowerLines() do
+		owners += (l.opts.postA0 or l.opts.postA1) and 1 or 0
+		meeting += (l.opts.cornerA0 or l.opts.cornerA1) and 1 or 0
+	end
+	for k, e in by do
+		if string.find(k, "%.Fin_") then
+			fins += e.n
+		elseif string.find(k, "%.Mullion_") then
+			posts += e.n
+		else
+			ends += e.n
+		end
+	end
+	check(#unpaired == 0 and fins == partCount(fb) - partCount(fa) and posts == 2 * owners
+		and ends == 3 * (owners + meeting) and onGrid(changed, function(n)
+			return string.find(n, "%.Fin_") ~= nil
+		end), string.format("facade footprints: only the %d fins, the %d corner posts and the glass, sill and head "
+		.. "of the %d lines at a corner move (in plan, by GLASS_T / 2 steps)", fins, posts, owners + meeting))
 end
 
 print(string.format("%d checks, %d failures", checks, #failures))
