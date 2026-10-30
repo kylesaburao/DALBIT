@@ -806,14 +806,16 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 		vent(m, g, zFloor, opts.rot and { "S", "N" } or { "W", "E" })
 	end
 	if opts.seatResponse then
-		Furniture.seatResponse(m)
+		Furniture.seatResponse(m, Kit.Sound.sizzleName(cx, cy, zFloor))
 	end
 	return flush(folder)
 end
 
 -- The seating-response script (Build.SeatResponse) in model m, enabled: it moves m's HoodAssembly while any Seat in m
--- is occupied (a grill table's, or the soban's with its floor cushions).
-function Furniture.seatResponse(m)
+-- is occupied (a grill table's, or the soban's with its floor cushions), and raises the grill's sizzle, whose carrier
+-- (Systems.Sound) the attribute Sizzle names (Kit.Sound.sizzleName).
+function Furniture.seatResponse(m, sizzle)
+	m:SetAttribute("Sizzle", sizzle)
 	local s = script.Parent.SeatResponse:Clone()
 	s.Enabled = true
 	s.Parent = m

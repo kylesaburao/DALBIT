@@ -1579,14 +1579,24 @@ end
 
 -- The air taxis: one Persistent model with the craft, the routes (world waypoints, speed and
 -- craft count as attributes, so clients read them without the server's modules), the motion
--- values (CP.TAXI, as attributes on the model) and a clone of
--- the TaxiMotion Script, which moves the craft on each client. The server's craft stay parked:
--- craft k of a route at its k-th waypoint, nose toward the next.
+-- values (CP.TAXI, as attributes on the model), the hum's values (Kit.Sound.TaxiHum: per hum i
+-- HumAsset<i> and HumVolume<i>, and HumMode by name, HumNear, HumFar) and a clone of
+-- the TaxiMotion Script, which moves the craft and gives each its hum on each client. The server's
+-- craft stay parked: craft k of a route at its k-th waypoint, nose toward the next.
 function Context.taxis(root)
 	local model = persistent("Taxis")
 	for _, k in { "bank_max", "bank_gain", "bob", "bob_rate" } do
 		model:SetAttribute(k, CP.TAXI[k])
 	end
+	local hum = Kit.Sound.TaxiHum
+	for i, key in hum.sounds do
+		local a = Kit.Sound.Assets[key]
+		model:SetAttribute("HumAsset" .. i, "rbxassetid://" .. a.id)
+		model:SetAttribute("HumVolume" .. i, a.volume)
+	end
+	model:SetAttribute("HumMode", hum.mode.Name)
+	model:SetAttribute("HumNear", hum.near)
+	model:SetAttribute("HumFar", hum.far)
 	model.Parent = root
 	local routes = Instance.new("Folder")
 	routes.Name = "Routes"

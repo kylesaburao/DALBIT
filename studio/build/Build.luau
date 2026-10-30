@@ -248,6 +248,25 @@ function Tables.terrace()
 	return out
 end
 
+-- Every grill with the seating response, by floor (Main, Lower), each {x, y, zFloor, zTop}: its plan centre, its
+-- floor and its top. The tables above, and the west platform's soban (Zones.Lower.Rooms) on the lower floor. The
+-- sizzle (Systems.Sound) reads them; each grill's sizzle is named Kit.Sound.sizzleName(x, y, zFloor).
+function Tables.grills()
+	local function add(out, lists, zFloor)
+		for _, list in lists do
+			for _, t in list do
+				table.insert(out, { t[1], t[2], zFloor, Furniture.tableGeometry(t[1], t[2], zFloor, {}).zTop })
+			end
+		end
+		return out
+	end
+	local main = add({}, { Tables.slice(), Tables.dining(), Tables.banquette(), Tables.wing(), Tables.terrace() }, Plan.Z_MAIN)
+	local lower = add({}, { Tables.northRooms(), Tables.westRooms(), Tables.hwaOpen() }, Plan.Z_LOWER)
+	local soban = Build.Fitout.sobanGeometry(Plan.WEST_SOBAN, Plan.Z_LOWER + Plan.WEST_PLATFORM_RISE)
+	table.insert(lower, { soban.cx, soban.cy, Plan.Z_LOWER, soban.zTop })
+	return { Main = main, Lower = lower }
+end
+
 -- The slice's kept interior, built by the same calls as Build.slice so its parts match; here
 -- every table has the seating response (a script, outside the snapshot).
 local function sliceTables(folder)
@@ -568,7 +587,7 @@ function Systems.Lower(f)
 	-- of the club, clear of the vestibule's coat check (the swing turns the other way round, hence
 	-- -DOOR_SWING); one prompt at the closed leaf's middle
 	local leaf, cm = flushLeaves[1], (cd[1] + cd[2]) / 2
-	Walls.swing(leaf, Plan.INT_X, cd[2], zL, cd[2] - cd[1], -DOOR_SWING, { Plan.INT_X + D.LEAF_T / 2, cm }, leaf)
+	Walls.swing(leaf, Plan.INT_X, cd[2], zL, cd[2] - cd[1], -DOOR_SWING, { Plan.INT_X + D.LEAF_T / 2, cm }, leaf, "Flush")
 	Walls.door(walls, "InnerDoorLeaf", "swing", vEast, cd[1], cd[2], zL, F.ClubInnerDoor, { side = 1, hinge = "a1" })
 	flushWalls(f)
 	-- private rooms: walnut walls, sliding-screen openings DOOR_H high (screens come with fit-out)
@@ -634,10 +653,18 @@ end
 
 -- Sound (README section 14, Kit.Sound): per zone a hidden carrier SOUND_Z above its floor at each of
 -- its plan points, with an AudioEmitter rolling off by the zone's mode between its near and far, and
--- one looping AudioPlayer per sound wired to every emitter of its zone, so they play in step. A
+-- one AudioPlayer per sound wired to every emitter of its zone, so they play in step: looping, or a
+-- one-shot the server plays (ServerScriptService.DalbitSound). After a player, an AudioFilter where
+-- its asset has a lowpass, and an AudioFader for a faded sound, which the server sets. A voiced zone
+-- has carriers instead of plan points, each with its own players, which the server moves. A
 -- muffled zone's sounds run player -> AudioFader -> AudioFilter -> emitters, and its ClubMuffle sets
 -- the fader and filter on each client by where the listener is and whether a door into ECLIPSE on its
--- side is open (the flush door here; UMBRA's zone adds its bookcase).
+-- side is open (the flush door here; UMBRA's zone adds its bookcase); a second path takes the set's
+-- bass alone, player -> BassFader -> BassFilter, to carriers at HWA's and UMBRA's points, and
+-- ClubMuffle sets that fader too. Then the sizzle: per floor one player per Kit.Sound.Sizzle loop and,
+-- at each grill's top (Tables.grills), a carrier named Kit.Sound.sizzleName with an emitter and a
+-- fader, wired from the loop whose nearest table already dealt is farthest away, so that neighbours
+-- play different loops; the table's seating response sets that fader.
 function Systems.Sound(f)
 	local S, zM, zL = Kit.Sound, Plan.Z_MAIN, Plan.Z_LOWER
 	local function centre(r, z)
@@ -650,7 +677,15 @@ function Systems.Sound(f)
 		end
 		return out
 	end
+	local function join(...)
+		local out = {}
+		for _, list in { ... } do
+			table.move(list, 1, #list, #out + 1, out)
+		end
+		return out
+	end
 	local half = PLATE / 2
+	local portalX = (Plan.INT_X + Plan.PORTAL_X1) / 2
 	local points = {
 		Lobby = { centre(Plan.LOBBY, zM), centre(Plan.LOBBY, zL) },
 		Water = { centre(Plan.CHANNELS[1], zM), centre(Plan.CHANNELS[2], zM) },
@@ -661,6 +696,8 @@ function Systems.Sound(f)
 		},
 		-- the portal's two halves
 		Portal = { centre({ Plan.INT_X, 0, Plan.PORTAL_X1, half }, zM), centre({ Plan.INT_X, half, Plan.PORTAL_X1, PLATE }, zM) },
+		-- the portal's two open ends
+		City = { { portalX, 0, zM }, { portalX, PLATE, zM } },
 		Hwa = on(Plan.LOUNGE_GROUPS, zL),
 		-- the DJ, the dance floor's corners, the VIP ledge, the service bar and the SW corner's wall speaker
 		Eclipse = {
@@ -669,7 +706,17 @@ function Systems.Sound(f)
 			centre(Plan.SERVICE_BAR, zL), { Plan.CLUB_SW_SOUND[1], Plan.CLUB_SW_SOUND[2], zL },
 		},
 		Umbra = on(Plan.UMBRA_CHANDELIERS, zL),
+		Fire = { centre(Plan.UMBRA_FIREPLACE, zL) },
+		Record = { centre(Plan.UMBRA_GRAMOPHONE, zL) },
+		Kitchen = { centre(Plan.KITCHEN, zM) },
+		-- the voices wait at the plate's centre on the lower floor until the server moves one
+		Scrape = { { half, half, zL } },
 	}
+	points.Lift = points.Lobby
+	-- rain where the glass is: the main floor's dining rafts (along its north and south glass, and the wing's) and
+	-- the portal; on the lower floor, the private rooms' tables along its north and west glass
+	points.Rain = join(points.Dining, points.Portal)
+	points.RainLower = on(join(Tables.northRooms(), Tables.westRooms()), zL)
 	local function wire(parent, from, to)
 		local w = Instance.new("Wire")
 		w.SourceInstance = from
@@ -677,52 +724,117 @@ function Systems.Sound(f)
 		w.Parent = parent
 	end
 	local t = D.CARRIER_T / 2
+	-- a hidden carrier named `name` at plan (p[1], p[2]) and world height of plan z, with an emitter rolling off by
+	-- roll's mode, near and far
+	local function carrier(m, name, p, z, roll)
+		local c = Kit.box(m, name, p[1] - t, p[2] - t, z - t, p[1] + t, p[2] + t, z + t, P.Invisible, { decor = true })
+		c.AudioCanCollide = false
+		local e = Instance.new("AudioEmitter")
+		e.DistanceAttenuationMode = roll.mode
+		e.DistanceAttenuationBounds = NumberRange.new(roll.near, roll.far)
+		e.Parent = c
+		return c, e
+	end
+	local function newPlayer(parent, key, oneShot)
+		local a = S.Assets[key]
+		local player = Instance.new("AudioPlayer")
+		player.Name = key
+		player.Asset = "rbxassetid://" .. a.id
+		player.Volume = a.volume
+		player.Looping = not oneShot
+		player.AutoPlay = not oneShot
+		player.Parent = parent
+		return player
+	end
+	-- key's player in `parent` with its filter and fader (see above) in `parent`; returns the player and the chain's
+	-- last instance
+	local function chain(parent, key, zone)
+		local player = newPlayer(parent, key, zone.oneShot)
+		local out = player
+		local cut = S.Assets[key].lowpass
+		if cut then
+			local filter = Instance.new("AudioFilter")
+			filter.Name = key .. "Filter"
+			filter.FilterType = S.lowpassFilter
+			filter.Frequency = cut
+			filter.Parent = parent
+			wire(parent, out, filter)
+			out = filter
+		end
+		local level = zone.faded and zone.faded[key]
+		if level then
+			local fader = Instance.new("AudioFader")
+			fader.Name = key .. "Fader"
+			fader.Volume = level
+			fader.Parent = parent
+			wire(parent, out, fader)
+			out = fader
+		end
+		return player, out
+	end
 	for name, zone in S.Zones do
 		local m, flush = Kit.chunk("Sound_" .. name)
+		if zone.voices then
+			local p = points[name][1]
+			for i = 1, zone.voices do
+				local c, e = carrier(m, "Voice_" .. i, p, p[3] + D.SOUND_Z, zone)
+				for _, key in zone.sounds do
+					local _, out = chain(c, key, zone)
+					wire(c, out, e)
+				end
+			end
+			flush(f)
+			continue
+		end
 		local emitters = {}
 		for i, p in points[name] do
-			local z = p[3] + D.SOUND_Z
-			local c = Kit.box(m, "Emitter_" .. i, p[1] - t, p[2] - t, z - t, p[1] + t, p[2] + t, z + t, P.Invisible,
-				{ decor = true })
-			c.AudioCanCollide = false
-			local e = Instance.new("AudioEmitter")
-			e.DistanceAttenuationMode = zone.mode
-			e.DistanceAttenuationBounds = NumberRange.new(zone.near, zone.far)
-			e.Parent = c
+			local _, e = carrier(m, "Emitter_" .. i, p, p[3] + D.SOUND_Z, zone)
 			table.insert(emitters, e)
 		end
 		for _, key in zone.sounds do
-			local a = S.Assets[key]
-			local player = Instance.new("AudioPlayer")
-			player.Name = key
-			player.Asset = "rbxassetid://" .. a.id
-			player.Volume = a.volume
-			player.Looping = true
-			player.AutoPlay = true
-			player.Parent = m
-			local out = player
+			local player, out = chain(m, key, zone)
 			if zone.muffle then
+				local M = S.Muffle
 				local fader = Instance.new("AudioFader")
 				fader.Name = key .. "Fader"
 				fader.Parent = m
 				local filter = Instance.new("AudioFilter")
 				filter.Name = key .. "Filter"
-				filter.FilterType = S.Muffle.filter
-				filter.Frequency = S.Muffle.Inside.frequency
+				filter.FilterType = M.filter
+				filter.Frequency = M.Inside.frequency
 				filter.Parent = m
 				wire(m, player, fader)
 				wire(m, fader, filter)
 				out = filter
+				-- the bass path: off the same player, to HWA's and UMBRA's points
+				local bassFader = Instance.new("AudioFader")
+				bassFader.Name = key .. "BassFader"
+				bassFader.Volume = M.Inside.bass
+				bassFader.Parent = m
+				local bassFilter = Instance.new("AudioFilter")
+				bassFilter.Name = key .. "BassFilter"
+				bassFilter.FilterType = M.Bass.filter
+				bassFilter.Frequency = M.Bass.frequency
+				bassFilter.Parent = m
+				wire(m, player, bassFader)
+				wire(m, bassFader, bassFilter)
+				for i, p in join(points.Hwa, points.Umbra) do
+					local _, e = carrier(m, "Bass_" .. i, p, p[3] + D.SOUND_Z, M.Bass)
+					wire(m, bassFilter, e)
+				end
 				local muffle = script.ClubMuffle:Clone()
 				local inMin, inMax = Kit.clubBox()
 				muffle:SetAttribute("InsideMin", inMin)
 				muffle:SetAttribute("InsideMax", inMax)
 				for _, state in { "Inside", "Open", "Closed", "Above" } do
-					muffle:SetAttribute(state .. "Frequency", S.Muffle[state].frequency)
-					muffle:SetAttribute(state .. "Volume", S.Muffle[state].volume)
+					muffle:SetAttribute(state .. "Frequency", M[state].frequency)
+					muffle:SetAttribute(state .. "Volume", M[state].volume)
+					muffle:SetAttribute(state .. "Bass", M[state].bass)
 				end
-				muffle:SetAttribute("Interval", S.Muffle.interval)
-				for k, v in { Door = f.Parent.Lower:FindFirstChild(FLUSH_LEAF, true), Fader = fader, Filter = filter } do
+				muffle:SetAttribute("Interval", M.interval)
+				for k, v in {
+					Door = f.Parent.Lower:FindFirstChild(FLUSH_LEAF, true), Fader = fader, Filter = filter, BassFader = bassFader,
+				} do
 					local ref = Instance.new("ObjectValue")
 					ref.Name = k
 					ref.Value = v
@@ -734,6 +846,40 @@ function Systems.Sound(f)
 			for _, e in emitters do
 				wire(m, out, e)
 			end
+		end
+		flush(f)
+	end
+	local Z = S.Sizzle
+	for floor, grills in Tables.grills() do
+		local m, flush = Kit.chunk("Sizzle_" .. floor)
+		local loops = {}
+		for i, key in Z.loops do
+			loops[i] = newPlayer(m, key, false)
+		end
+		local dealt = {}
+		for i, g in grills do
+			-- the loop whose nearest table already dealt is farthest away; on a tie, the next in turn
+			local best, bestGap = nil, -1
+			for k = 0, #loops - 1 do
+				local loop = (i - 1 + k) % #loops + 1
+				local gap = math.huge
+				for j = 1, i - 1 do
+					if dealt[j] == loop then
+						gap = math.min(gap, math.sqrt((grills[j][1] - g[1]) ^ 2 + (grills[j][2] - g[2]) ^ 2))
+					end
+				end
+				if gap > bestGap then
+					best, bestGap = loop, gap
+				end
+			end
+			dealt[i] = best
+			local c, e = carrier(m, Kit.Sound.sizzleName(g[1], g[2], g[3]), g, g[4], Z)
+			local fader = Instance.new("AudioFader")
+			fader.Name = "Fader"
+			fader.Volume = Z.rest
+			fader.Parent = c
+			wire(c, loops[best], fader)
+			wire(c, fader, e)
 		end
 		flush(f)
 	end
@@ -1599,7 +1745,7 @@ function Zones.Lower.Rooms(f)
 		Fitout.floorCushion(m, c[1], c[2], c[1] > g.cx and FACING.W or FACING.E, zP, HWA_CUSHION)
 	end
 	Furniture.hood(m, g.cx, g.cy, g.hoodR, g.zU - Plan.TABLE_TOP_Z, Plan.Z_LOWER_CEIL, true)
-	Furniture.seatResponse(m)
+	Furniture.seatResponse(m, Kit.Sound.sizzleName(g.cx, g.cy, zL))
 	flush(f)
 	-- the rooms' dressing, against their back walls and inside their screens
 	local case = { frame = F.LowerSeat, top = F.HwaTop, body = F.LowerSeat, trim = F.HwaTrim, pull = F.HwaTrim }
@@ -2275,7 +2421,7 @@ function Zones.Lower.Umbra(f)
 		local back = Fitout.bookcase(leaf, b.r, b.face, zL, zL + Plan.DOOR_H, F.Bookcase, F.BookcaseInside)
 		Walls.park(leaf, b.hinge[1], b.hinge[2], DOOR_SWING)
 		Walls.swing(leaf, b.hinge[1], b.hinge[2], zL, b.width, DOOR_SWING,
-			{ (b.r[1] + b.r[3]) / 2, (b.r[2] + b.r[4]) / 2 }, back)
+			{ (b.r[1] + b.r[3]) / 2, (b.r[2] + b.r[4]) / 2 }, back, "Bookcase")
 		flushLeaf(f)
 		if b.club then
 			-- a door into ECLIPSE: ClubMuffle opens the set to UMBRA while it is open (built after
