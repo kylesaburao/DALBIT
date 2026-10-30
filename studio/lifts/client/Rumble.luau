@@ -8,7 +8,7 @@
 --   the settle   a single soft dip over the last SettleTime before the doors open.
 -- Each part is 0 at its window's ends and the whole is 0 before the start and from the end on, so nothing jumps and the
 -- PivotTo at the ride's end moves an unshaken camera. Values are Kit.Lifts.Rumble's (and RideFar), by those names.
--- ModuleScript at ReplicatedStorage.DalbitLifts.Rumble. Mirror of studio/lifts/Rumble.luau in the project folder.
+-- ModuleScript at ReplicatedStorage.DalbitLifts.Rumble. Mirror of studio/lifts/client/Rumble.luau in the project folder.
 local Rumble = {}
 
 -- 0 at u <= 0 rising smoothly to 1 at u >= 1, flat at both ends

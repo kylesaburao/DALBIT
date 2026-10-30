@@ -1,6 +1,6 @@
 {
   "properties": {
-    "RunContext": "Client",
+    "RunContext": "Legacy",
     "Disabled": false
   }
 }
