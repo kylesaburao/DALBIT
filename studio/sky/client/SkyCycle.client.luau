@@ -23,7 +23,7 @@
 -- the instance's own value, read before the first write.
 -- It updates every UpdateInterval seconds, and every frame while an ease runs or the camera moves between the
 -- floors. SkySync's values are read again after any of its attributes changes.
--- Script (RunContext Client) at ReplicatedStorage.DalbitSky.SkyCycle. Mirror of studio/sky/SkyCycle.client.luau in
+-- Script (RunContext Client) at ReplicatedStorage.DalbitSky.SkyCycle. Mirror of studio/sky/client/SkyCycle.client.luau in
 -- the project folder.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

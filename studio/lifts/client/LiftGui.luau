@@ -4,7 +4,7 @@
 --               names): every size a share, as LiftClient's fit sets them; pixels() turns them into px for a usable
 --               screen height, as Roblox lays them out;
 --   the arrow   Kit.Display's dot-drawn Arrow (its dots) and where it stands in its box at a time (its march).
--- ModuleScript at ReplicatedStorage.DalbitLifts.LiftGui. Mirror of studio/lifts/LiftGui.luau in the project folder.
+-- ModuleScript at ReplicatedStorage.DalbitLifts.LiftGui. Mirror of studio/lifts/client/LiftGui.luau in the project folder.
 local LiftGui = {}
 
 export type Layout = {

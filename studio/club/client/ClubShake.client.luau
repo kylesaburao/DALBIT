@@ -13,7 +13,7 @@
 -- Animator, locally.
 -- Values are ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client and the club geometry), read each frame
 -- so they can be tuned live. Script (RunContext Client) at ReplicatedStorage.DalbitClub.ClubShake. Mirror of
--- studio/club/ClubShake.client.luau in the project folder.
+-- studio/club/client/ClubShake.client.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
