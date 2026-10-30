@@ -3626,7 +3626,9 @@ def ped_routes():
     jgw, jge = curb("JG", -1) - 4, curb("JG", +1) + 4
     wee = curb("WE", +1) + 4
     avc = avw + 1 / 2                    # Haneul-ro's west walk past a Jade deck column, still clear of S-H1's escalator
-    nsc = curb("NS", -1) - 4             # Byeolbit-ro's south walk 4 in from the curb, past a BR-north deck column
+    brn = [r for n, r, _ in DECK if n == "BR-north"][0]
+    bnx = (brn[0] + brn[2]) / 2          # BR-north's centre line, where its column stands on Byeolbit-ro's south walk
+    nsc = curb("NS", -1) - 4             # the south walk's jog past that column (bnx -+ SPAN), 4 in from the curb
     cWS, cAV, cJG = cw("BVxWS", "N"), cw("BVxAV", "N"), cw("BVxJG", "N")   # crossing the side streets
     cBV = cw("BVxWS", "W")                                                   # crossing the boulevard
     cNSWS, cNSAV = cw("NSxWS", "S"), cw("NSxAV", "E")
@@ -3641,7 +3643,7 @@ def ped_routes():
                                      (218, -134, s), (218, -140, s), (A, -140, s), (A, -20, s)]),
         ("West blocks circuit", [(avc, bvn, s), (wse, bvn, s), (wse, cWS, s), (wsw, cWS, s), (wsw, bvn, s),
                                  (wee, bvn, s), (wee, nss, s), (wsw, nss, s), (wsw, cNSWS, s), (wse, cNSWS, s),
-                                 (wse, nsc, s), (avc, nsc, s)]),
+                                 (wse, nss, s), (bnx - SPAN, nss, s), (bnx, nsc, s), (bnx + SPAN, nss, s), (avc, nss, s)]),
         ("Deck south: SE and SW bases", [(269, -8, s), (269, -12, s), (269, -60, d), (251, -64, d), (251, -278, d),
                                          (bse, -278, d), (bse, DW("SE", "N") + 2, d), (bse, -278, d), (h6, -278, d),
                                          (bsw, -294, d), (bsw, DW("SW", "N") + 2, d), (bsw, -294, d), (h6, -278, d),
