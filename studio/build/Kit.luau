@@ -2708,6 +2708,14 @@ Kit.Finish.LiftCarDoor = Kit.Palette.Stainless      -- the lift cars' inner door
 Kit.Finish.CallPanel = Kit.Palette.Hood             -- the call-button plates: matte black, as the indicators
 Kit.Finish.CallButton = Kit.Palette.Glow            -- lit buttons, low value
 Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators: matte black faces, Glow digits
+-- the lifts' own button plates (LiftBuild: the landings' call panels and the cars' panels; Kit.Lifts.Button)
+Kit.Finish.LiftButtonPlate = Kit.Palette.Water      -- the faceplates: black glass, the house's smoked mirror
+Kit.Finish.LiftButtonBezel = Kit.Finish.LiftDoor    -- the bezel round each faceplate: the lift doors' brass
+Kit.Finish.LiftButton = Kit.Finish.LiftIndicator    -- the round button caps: matte black, as the floor indicators' faces
+Kit.Finish.LiftButtonMark = Kit.Finish.LiftDoor     -- the marks engraved on the caps: brass, as the landing displays' type
+Kit.Finish.LiftButtonRing = Kit.Finish.LiftButtonPlate -- a button's ring while unlit: the faceplate's glass, so it shows
+                                                    -- only when lit
+Kit.Finish.LiftButtonLit = Kit.Palette.Glow         -- a button's ring while lit: the house's low-value glow
 Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
 Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
 Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
@@ -4847,12 +4855,33 @@ Kit.Lifts = {
 	RailZ = 3,                  -- the brass handrail's top above the cab floor: about 0.9 m
 	RailW = 0.2,                -- its square section
 	RailSet = 0.3,              -- its back off the wall face: room for a hand
-	CarPanel = { w = 1, h = 3, t = 0.1, z = 4.5 }, -- the cab's brass operating plate beside the doors (the HUD works
-	                            -- it): w along the wall, h tall, t proud, its centre z above the cab floor at hand height
+	CarPanel = { t = 0.1, z = 4.5, pad = 0.35 }, -- the cab's operating panel on the front wall beside the doors: a
+	                            -- mirror of the HUD, which works the lift. A button per live floor (highest at the top)
+	                            -- over the door open and door close pair: t proud, its centre z above the cab floor at
+	                            -- hand height, pad from its outline to the outermost buttons' centres; its width and
+	                            -- height follow from the buttons (one Button.pitch across, a pitch a row)
 	-- the landings (on every floor whose lobby is built, against the lobby's lift walls)
-	CallPanel = { w = 1, h = 2, t = 0.1, z = 4 }, -- a bank's brass call panel on its wall between its first two doors:
-	                            -- w along the wall, h tall, t proud, its centre z above the floor at hand height
-	Lamp = { w = 0.5, t = 0.1 }, -- the call button's lamp, square, proud of the panel: brass, Glow while a call waits
+	CallPanel = { w = 1, h = 2, t = 0.1, z = 4 }, -- a bank's call panel on its wall between its first two doors: w along
+	                            -- the wall, h tall, t proud, its centre z above the floor at hand height. An up button
+	                            -- over a down button, the up one left off the top floor and the down one off the bottom
+	                            -- floor; the bank's one hall call has no direction, so both light while it waits
+	-- the button plates' parts (both panels): a black glass faceplate (Finish.LiftButtonPlate) in a brass bezel, and
+	-- flush round buttons, each a matte cap (Finish.LiftButton) with its mark engraved (a SurfaceGui on the cap) in a
+	-- thin ring that is the faceplate's glass until lit (Finish.LiftButtonRing, LiftButtonLit). The ring stands
+	-- COPLANAR_SET proud of the glass and the cap COPLANAR_SET proud of the ring: flush to the eye, never coplanar
+	Bezel = 0.03,               -- the bezel's width round the faceplate's outline; it stands COPLANAR_SET prouder than
+	                            -- the glass inside it
+	Button = {
+		r = 0.15,               -- a cap's radius: 0.3 across, about a fingertip's press
+		ring = 0.03,            -- the lit ring's width round the cap
+		pitch = 0.5,            -- between buttons' centres, across and up: a ring's width clear of the next ring
+		                        -- several times over
+		mark = 0.7,             -- the engraved mark's box, a share of the cap's width: inside the cap's circle (its
+		                        -- inscribed square is 0.707 of it)
+		pps = 4 * Kit.Detail.WORDMARK_PPS, -- the marks' SurfaceGui pixels per stud: a cap is a few tenths of a stud
+		                        -- across, so the signs' resolution would draw a mark in about ten pixels; four times
+		                        -- it keeps the engraving sharp at arm's length
+	},
 	Display = { gap = 0.5, h = 1.5, t = 0.1 }, -- the dark-stone display over each landing door, as wide as the door:
 	                            -- gap above the door head, h tall, t proud of the wall
 	DisplayArrow = 0.15,        -- the display's arrow column, a share of its width
