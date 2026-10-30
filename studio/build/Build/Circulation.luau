@@ -1003,7 +1003,9 @@ function Circulation.lobby(f, level)
 		{ back = TEXT.restroomsWest }
 	)
 	if level == "main" then
-		-- the L3 menu light box on the south wall east of the core door, its cream face lit from behind
+		-- the L3 menu light box on the south wall east of the core door, its cream face lit from behind. Decor, as the
+		-- other signs: it stands out beside the core door's 12-wide opening, where a solid box closes the lobby's
+		-- width-12 routes
 		local ac = (cd[2] + lx1) / 2
 		local mh = D.MENU_BOX_LINES * D.SIGN_LINE * D.SIGN_LEADING + 2 * (D.SIGN_MARGIN + D.MULLION)
 		local mz0 = zF + D.MENU_BOX_Z0
@@ -1020,7 +1022,8 @@ function Circulation.lobby(f, level)
 			mz0 + mh,
 			F.MenuFrame,
 			F.MenuFace,
-			P.Glow
+			P.Glow,
+			DECOR
 		)
 		local menuFace = box:FindFirstChild("PanelFabric")
 		lettering(menuFace, Fitout.SIDE_FACE.N, TEXT.menu, D.SIGN_LINE, F.SignText, 0)

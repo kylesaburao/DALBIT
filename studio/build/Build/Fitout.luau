@@ -1473,17 +1473,18 @@ end
 -- Backlit panel on a wall face at c (across plan `axis`) from a0 to a1 and z0 to z1, standing out in
 -- direction `out`: a `frame` MULLION wide and MULLION_D deep (head, sill, two stiles); `fabric`
 -- FABRIC_T thick at the frame's mid-depth; and behind it on the wall a `glow` sheet (decor)
--- DIFFUSER_T thick, its light shining out through the fabric.
-function Fitout.backlitPanel(m, axis, a0, a1, c, out, z0, z1, frame, fabric, glow)
+-- DIFFUSER_T thick, its light shining out through the fabric. `opts` (optional) goes to the frame and fabric parts, e.g.
+-- { decor = true } for a sign that must not narrow a walk route.
+function Fitout.backlitPanel(m, axis, a0, a1, c, out, z0, z1, frame, fabric, glow, opts)
 	local mu, md = D.MULLION, D.MULLION_D
 	local b0, b1, zs, zh = a0 + mu, a1 - mu, z0 + mu, z1 - mu
 	local lit = offFace(m, "PanelGlow", axis, b0, b1, c, out, 0, D.DIFFUSER_T, zs, zh, glow, { decor = true })
 	Kit.light(lit, "Panel", SIDE_FACE[outSide(axis, out)])
-	offFace(m, "PanelFrame", axis, a0, a1, c, out, 0, md, z0, zs, frame)
-	offFace(m, "PanelFrame", axis, a0, a1, c, out, 0, md, zh, z1, frame)
-	offFace(m, "PanelFrame", axis, a0, b0, c, out, 0, md, zs, zh, frame)
-	offFace(m, "PanelFrame", axis, b1, a1, c, out, 0, md, zs, zh, frame)
-	offFace(m, "PanelFabric", axis, b0, b1, c, out, (md - D.FABRIC_T) / 2, (md + D.FABRIC_T) / 2, zs, zh, fabric)
+	offFace(m, "PanelFrame", axis, a0, a1, c, out, 0, md, z0, zs, frame, opts)
+	offFace(m, "PanelFrame", axis, a0, a1, c, out, 0, md, zh, z1, frame, opts)
+	offFace(m, "PanelFrame", axis, a0, b0, c, out, 0, md, zs, zh, frame, opts)
+	offFace(m, "PanelFrame", axis, b1, a1, c, out, 0, md, zs, zh, frame, opts)
+	offFace(m, "PanelFabric", axis, b0, b1, c, out, (md - D.FABRIC_T) / 2, (md + D.FABRIC_T) / 2, zs, zh, fabric, opts)
 	return m
 end
 
