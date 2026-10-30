@@ -5245,6 +5245,105 @@ Kit.Sound.CarHum = {
 	far = 60,         -- a street's width and a little: a car is heard crossing the next junction
 }
 
+-- Player settings (phase 5q, docs/prompts/18-qol.md item 1; README section 27): each player's volume for three sound
+-- groups and reduce motion. ServerScriptService.DalbitPlayer.Settings keeps them per player in the DataStore Store
+-- (key KeyPrefix .. UserId, the value { v = Version, music, ambience, effects, reduceMotion }: each name with its first
+-- letter lower-cased) and carries them as the player attributes Client.Prefix .. name (Setting_Music and so on); a
+-- client asks to change one through the RemoteEvent ReplicatedStorage.DalbitPlayer.<Client.Remote> (name, value).
+-- ServerScriptService.DalbitPlayer.Sprint publishes Client as the attributes of ReplicatedStorage.DalbitPlayer.Config.
+-- Settings, and the Mixer's groups by asset as its child Groups. Read on each client by the panel
+-- (ReplicatedStorage.DalbitPlayer.Settings), the Mixer beside it, LiftClient, ClubShake and ClubRig.
+Kit.Settings = {
+	Store = "DalbitSettings",
+	KeyPrefix = "u",
+	Version = 1,          -- the stored table's v: this format
+	LoadTries = 2,        -- a load's tries: the first and one retry
+	LoadRetry = 2,        -- seconds before the retry: a DataStore hiccup has usually passed, and the player has the
+	                      -- defaults only that much longer
+	SaveDelay = 10,       -- seconds after a player's last change before it is saved: a drag's changes make one write,
+	                      -- clear of the DataStore's limit of one write to a key each 6 s
+	-- each setting's default: a number is a group's volume (Client.Min..Client.Max, its faders' Volume on the client),
+	-- a boolean a switch; a new player hears every group as built and sees every motion
+	Defaults = { Music = 1, Ambience = 1, Effects = 1, ReduceMotion = false },
+	Sliders = { "Music", "Ambience", "Effects" }, -- the panel's sliders in order, each also its sound group's name
+	Toggles = { "ReduceMotion" },                -- its switches, under the sliders
+	Client = {
+		Prefix = "Setting_",       -- a setting's player attribute: Prefix .. its name
+		Remote = "SettingsChange", -- the RemoteEvent under ReplicatedStorage.DalbitPlayer
+		Min = 0,                   -- a volume's range: silent
+		Max = 1,                   -- up to the group as built (the mix's own levels)
+		Step = 0.05,               -- a volume's step: twenty steps, fine enough to set by ear and landing on round
+		                           -- percentages
+		ChangeGap = 0.25,          -- seconds between a player's applied changes at least: the server holds a faster
+		                           -- one and applies the latest at the gap's end, and the panel sends no faster, so a
+		                           -- drag reaches the server in a few steps and always ends on its last value
+		Title = "Settings",        -- the panel's heading, in letter-spaced capitals
+		-- the gear on the disc, in Kit.Display's dots (Arrow's format): eight teeth round a hub with a hole
+		Gear = "....###....,.##.###.##.,.#########.,..#######..,####...####,####...####,####...####,"
+			.. "..#######..,.#########.,.##.###.##.,....###....",
+		GearShare = 0.5,           -- the gear's dots across, a share of the disc's diameter: clear of its ring
+		TopbarPad = 7,             -- px the disc stands in from the top and the bottom of Roblox's topbar row
+		                           -- (GuiService.TopbarInset): its own buttons' 44 px in the 58 px row
+		PanelWidth = 240,          -- px at ReferenceHeight: the panel's glass, a slider's comfortable throw on a phone
+		RailHeight = 12,           -- px of a slider's glass rail, its LED fill inside the ring: reads as a level, and
+		                           -- its touch area is the taller SliderHitHeight
+		-- the groups (the Mixer): a player tagged MusicTag (the zone playlists, Kit.Sound.Sync) or playing a
+		-- playlist's track is Music; one in a character or an NPC (a model with a Humanoid: the footsteps) is
+		-- CharacterGroup; one playing an asset in Groups is that group; anything else is DefaultGroup
+		MusicTag = Kit.Sound.Sync.tag,
+		CharacterGroup = "Effects",
+		DefaultGroup = "Ambience",
+		LegacyGroup = "Effects",   -- the local SoundGroup of every legacy Sound (the classic character sounds)
+	},
+}
+do
+	local S, C = Kit.Settings, Kit.Settings.Client
+	for name, value in S.Defaults do
+		C["Default_" .. name] = value
+	end
+	C.Sliders = table.concat(S.Sliders, ",")
+	C.Toggles = table.concat(S.Toggles, ",")
+	-- the house HUDs' spacing and scale (the dance HUD's, Kit.ClubLife.Client): every HUD sits on one grid, scales by
+	-- the viewport's height together and fades alike
+	for _, name in {
+		"ReferenceHeight", "MinScale", "MaxScale", "ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding",
+		"SectionGap", "RowGap", "ChipHeight", "ChipPaddingX", "ChipTextSize", "LabelTextSize", "LabelHeight",
+		"SliderHitHeight", "CornerRadius", "FadeTime", "Tracking", "DisplayOrder",
+	} do
+		C[name] = Kit.ClubLife.Client[name]
+	end
+	-- the assets each group plays by name (the rest are DefaultGroup): the playlists' tracks are Music; Effects are the
+	-- grills' sizzle, the kitchen's bustle, the lobby's lift ding, the doors, and the cars' hum and chime. There are no
+	-- UI sounds.
+	local D = Kit.Sound.Doors
+	S.Groups = { Music = {}, Effects = {} }
+	for _, list in Kit.Sound.Playlists do
+		table.move(list, 1, #list, #S.Groups.Music + 1, S.Groups.Music)
+	end
+	for _, list in {
+		Kit.Sound.Sizzle.loops, Kit.Sound.Zones.Kitchen.sounds, Kit.Sound.Zones.Lift.sounds,
+		{ D.Flush.open, D.Flush.close, D.Bookcase.open, D.Bookcase.close, Kit.Lifts.Hum, Kit.Lifts.Chime },
+	} do
+		table.move(list, 1, #list, #S.Groups.Effects + 1, S.Groups.Effects)
+	end
+	for group, keys in S.Groups do
+		assert(table.find(S.Sliders, group), "Kit.Settings.Groups." .. group .. ": not a slider")
+		for _, key in keys do
+			assert(Kit.Sound.Assets[key], "Kit.Settings.Groups." .. group .. ": no asset " .. key)
+		end
+	end
+	for _, name in { C.CharacterGroup, C.DefaultGroup, C.LegacyGroup } do
+		assert(table.find(S.Sliders, name), "Kit.Settings.Client: " .. name .. " is not a slider")
+	end
+	-- reduce motion's player attribute, for the scripts that read their values elsewhere: ClubShake and ClubRig (from
+	-- ReplicatedStorage.ClubLife) and LiftClient (from ReplicatedStorage.DalbitLifts.Config, with the rumble's values)
+	Kit.ClubLife.Client.ReduceMotion = C.Prefix .. "ReduceMotion"
+	Kit.Lifts.Rumble.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
+end
+-- the strobes' steady glow under the "Strobe" cue for a player with reduce motion on, a share of StrobeBrightness
+-- (and of a lit strobe lens): dim enough to read as a cue, not a light show, and never a flash (ClubRig)
+Kit.ClubLife.Client.CalmFlash = 0.15
+
 -- The outdoor lights on the day (the district's street lamps, the transit shelter and the market stalls; the Sky
 -- Garden's lanterns, step lights, bollards and uplights): a part tagged `tag` (Kit.dayNight) is lit from a ClockTime
 -- to its dawn mirror (Kit.Atmosphere.Sun) by ReplicatedStorage.DalbitSky.DayNight on each client: its attribute
