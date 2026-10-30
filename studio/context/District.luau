@@ -525,31 +525,121 @@ local function signals(B)
 	end
 end
 
+-- ----------------------------------------------------------------------------- 5g places: shared
+-- The places (5g): DistrictPlan.PLACES (district_plan.py's "5g places" block) holds their layout and values; the
+-- house's constructors (Build's Fitout, Furniture, Props, Hall) build the benches, stools, tables, props and lanterns
+-- at world heights (GZ + z). Fixed pieces (paving lines, inlays, benches, the totem, the pool's basin, ring and
+-- stones, the market's coping line) are structural; tents, tables, stools, props, lanterns, every lit glow and the
+-- ring's mirror image are not.
+local BM = game:GetService("ServerStorage").DalbitBuild.Build
+local Fitout = require(BM.Fitout)
+local Furniture = require(BM.Furniture)
+local Props = require(BM.Props)
+local Hall = require(BM.Hall)
+local PL = DP.PLACES
+local PD = PL.D
+local SET = KD.COPLANAR_SET
+local DN = Kit.Atmosphere.DayNight
+local DUSK = DN.kinds[DN.street]   -- the places' glow and bulbs light with the street lamps
+local function dusk(part)
+	return Kit.dayNight(part, DUSK)
+end
+
+-- Paving lines: each family in its own layer of COPLANAR_SET steps, from one step over the floor (so no line's
+-- underside lies in the plane of a foot, a kick or a step standing on the floor), the lines along y twice as thick as
+-- those along x, so no two lines share a face where they cross and the two axes are never one joint family.
+local LAYER = {}
+local TOP = SET                  -- then over every paving line: the brass axis line, the inlay, the mats
+for _, k in { "xjoint", "yjoint", "xband", "yband" } do
+	local t = (string.sub(k, 1, 1) == "y" and 2 or 1) * SET
+	LAYER[k] = { TOP, TOP + t }
+	TOP += t
+end
+
 -- -------------------------------------------------------------------------- the deck and the bridges
+-- The deck: the walking slab, the edge beams (in two runs with a recessed brass line between them at mid-height, as
+-- the mega-decks' edge bands), cross beams, columns with brass rings at the base and under the capital (as the
+-- mega-columns'), the guards with bronze posts every PLACES post step; paving bands across the walk, a mat in a brass
+-- ring at each stair's head, glow strips recessed between dark lips in the soffit where the deck shades a sidewalk
+-- (on at dusk), and brass-on-dark-stone signs hung in the sign band under the edge beams at stair heads and bridge
+-- ends (Korean over English).
 local function deck(B)
-	local K = G.deck
+	local K, PK = G.deck, PL.deck
 	local under = DZ - DP.DECK.depth
+	local soffit = DZ - D.slab_t
 	for _, r in K.slabs do
 		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
-		rect(B:sink(spanAt(cx, cy), "Deck", true), "DeckSlab", r, DZ - D.slab_t, DZ, F.Deck)
+		rect(B:sink(spanAt(cx, cy), "Deck", true), "DeckSlab", r, soffit, DZ, F.Deck)
 	end
-	for _, pts in K.beams do
+	local mid, hb = (under + soffit) / 2, KD.BRASS_LINE / 2
+	for i, pts in K.beams do
 		local x, y = midpoint(pts)
-		planRun(B:sink(spanAt(x, y), "Deck", true), "EdgeBeam", { closed = true, pts = pts }, D.beam_w, under,
-			DZ - D.slab_t, F.Structure)
+		local m = B:sink(spanAt(x, y), "Deck", true)
+		planRun(m, "EdgeBeam", { closed = true, pts = pts }, D.beam_w, under, mid - hb, F.Structure)
+		planRun(m, "EdgeBeam", { closed = true, pts = pts }, D.beam_w, mid + hb, soffit, F.Structure)
+		planRun(m, "EdgeBrass", { closed = true, pts = PK.brass[i] }, D.beam_w - KD.RECESS, mid - hb, mid + hb, P.Brass,
+			nil, DECOR)
 	end
 	for _, r in K.cross do
-		rect(B:sink(spanAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2), "Deck", true), "CrossBeam", r, under, DZ - D.slab_t,
+		rect(B:sink(spanAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2), "Deck", true), "CrossBeam", r, under, soffit,
 			F.Structure)
 	end
+	local ring = D.col_r + KD.RECESS
 	for _, c in K.cols do
 		local m = B:sink("Deck_" .. c[3], "Deck", true)
-		W.cylinder(m, "Column", c[1], c[2], 0, under - D.cap.h, D.col_r, F.Structure)
-		W.cylinder(m, "ColumnCap", c[1], c[2], under - D.cap.h, under, D.col_r + D.cap.grow, F.Structure)
+		local zc = under - D.cap.h
+		W.cylinder(m, "Column", c[1], c[2], 0, zc, D.col_r, F.Structure)
+		W.cylinder(m, "ColumnCap", c[1], c[2], zc, under, D.col_r + D.cap.grow, F.Structure)
+		W.cylinder(m, "ColumnRing", c[1], c[2], 0, KD.RING_H, ring, P.Brass, DECOR)
+		W.cylinder(m, "ColumnRing", c[1], c[2], zc - KD.RING_H, zc, ring, P.Brass, DECOR)
 	end
 	for _, run in K.guards do
 		local x, y = midpoint(run.pts)
 		guard(B:sink(spanAt(x, y), "Deck", true), run, DZ)
+	end
+	local w = PD.post.w
+	local z0, z1 = DZ + D.shoe.h, DZ + D.guard_h - D.rail.h
+	for _, q in PK.posts do
+		W.boxAt(B:sink(spanAt(q[1], q[2]), "Deck", true), "GuardPost", q[1], q[2], (z0 + z1) / 2, w, w, z1 - z0, 0, P.Fin)
+	end
+	-- bands: one COPLANAR_SET over the walk (clear of a foot's plane), those along y twice as thick as those along x
+	for _, r in PK.bands do
+		local t = (r[3] - r[1] > r[4] - r[2] and 1 or 2) * SET
+		rect(B:sink(spanAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2), "Deck", true), "DeckBand", r, DZ + SET, DZ + SET + t,
+			P.Stone, DECOR)
+	end
+	local bw = KD.BRASS_LINE
+	for _, r in PK.mats do
+		local m = B:sink(spanAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2), "Deck", true)
+		Kit.trimRect(m, "MatRing", r, GZ + DZ + TOP, GZ + DZ + TOP + SET, bw, P.Brass, DECOR)
+		rect(m, "Mat", { r[1] + bw, r[2] + bw, r[3] - bw, r[4] - bw }, DZ + TOP, DZ + TOP + SET, Kit.Finish.Mat, DECOR)
+	end
+	-- soffit strips {at, from, to, axis}: a strip along `axis` at `at` across it, from edge beam to edge beam
+	local g, l = KD.GLOW_W / 2, PD.strip.lip
+	for _, s in PK.strips do
+		local function band(a0, a1)
+			if s[4] == "x" then
+				return { s[2], s[1] + a0, s[3], s[1] + a1 }
+			end
+			return { s[1] + a0, s[2], s[1] + a1, s[3] }
+		end
+		local q = band(-g, g)
+		local name = spanAt((q[1] + q[3]) / 2, (q[2] + q[4]) / 2)
+		dusk(rect(B:sink(name, "DeckLights", false), "SoffitGlow", q, soffit - KD.DIFFUSER_T, soffit, P.Glow, DECOR))
+		rect(B:sink(name, "Deck", true), "SoffitLip", band(-g - l, -g), soffit - PD.strip.drop, soffit, P.Hood, DECOR)
+		rect(B:sink(name, "Deck", true), "SoffitLip", band(g, g + l), soffit - PD.strip.drop, soffit, P.Hood, DECOR)
+	end
+	-- signs {x0, y0, x1, y1, face, Korean, English}: the panel's top on the edge beam's underside, a brass line along
+	-- the lettered face's lower edge
+	local S = PD.sign
+	for _, q in PK.signs do
+		local m = B:sink(spanAt((q[1] + q[3]) / 2, (q[2] + q[4]) / 2), "Deck", true)
+		local panel = W.box(m, "DeckSign", q[1], q[2], under - S.h, q[3], q[4], under, F.Blade)
+		lettering(panel, Fitout.SIDE_FACE[q[5]], { q[6], q[7] }, S.pps, S.text)
+		local d = KD.BRASS_LINE_D
+		local r = ({ N = { q[1], q[4], q[3], q[4] + d }, S = { q[1], q[2] - d, q[3], q[2] },
+			E = { q[3], q[2], q[3] + d, q[4] }, W = { q[1] - d, q[2], q[1], q[4] } })[q[5]]
+		rect(m, "DeckSignBrass", r, under - S.h, under - S.h + bw, P.Brass, DECOR)
 	end
 end
 
@@ -661,36 +751,6 @@ local function stairs(B)
 end
 
 -- --------------------------------------------------------------------- Dalbit's south side: the plaza
--- The places (5g): DistrictPlan.PLACES (district_plan.py's "5g places" block) holds their layout and values; the
--- house's constructors (Build's Fitout, Furniture, Props, Hall) build the benches, stools, tables, props and lanterns
--- at world heights (GZ + z). Fixed pieces (paving lines, inlays, benches, the totem, the pool's basin, ring and
--- stones, the market's coping line) are structural; tents, tables, stools, props, lanterns, every lit glow and the
--- ring's mirror image are not.
-local BM = game:GetService("ServerStorage").DalbitBuild.Build
-local Fitout = require(BM.Fitout)
-local Furniture = require(BM.Furniture)
-local Props = require(BM.Props)
-local Hall = require(BM.Hall)
-local PL = DP.PLACES
-local PD = PL.D
-local SET = KD.COPLANAR_SET
-local DN = Kit.Atmosphere.DayNight
-local DUSK = DN.kinds[DN.street]   -- the places' glow and bulbs light with the street lamps
-local function dusk(part)
-	return Kit.dayNight(part, DUSK)
-end
-
--- Paving lines: each family in its own layer of COPLANAR_SET steps, from one step over the floor (so no line's
--- underside lies in the plane of a foot, a kick or a step standing on the floor), the lines along y twice as thick as
--- those along x, so no two lines share a face where they cross and the two axes are never one joint family.
-local LAYER = {}
-local TOP = SET                  -- then over every paving line: the brass axis line, the inlay, the mats
-for _, k in { "xjoint", "yjoint", "xband", "yband" } do
-	local t = (string.sub(k, 1, 1) == "y" and 2 or 1) * SET
-	LAYER[k] = { TOP, TOP + t }
-	TOP += t
-end
-
 -- A paving line {x0, y0, x1, y1, axis, kind} (a centre segment) on a floor at z: a joint in the house's grout
 -- (Concrete) joint_w wide, a band of the darker paving band_w wide.
 local function pavingLine(m, q, z)
