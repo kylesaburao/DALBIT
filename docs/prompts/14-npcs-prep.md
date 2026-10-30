@@ -43,3 +43,7 @@ Notes in docs/detail-notes/6a/ on your branch. Report: the design, the questions
    10. Hoods: **NPC tables too** (rec).
    11. Speech: **gestures plus the host's one line** (rec), "어서 오세요" over "Welcome to DALBIT".
    12. Staff and players before 6b: **servers also visit seated players with the tablet** (against rec: host only), a look only with no menu yet; the host greets players from the lobby.
+4. 6a round 4, clothing (the user, 2026-10-30, all as rec; b4's docs/detail-notes/6a/catalog.md on `6a`):
+   13. **Any Roblox-made catalogue item** (priced, free or off sale); still no uploads and no third-party items.
+   14. **Build the missing pieces from Parts** welded to the body: HWA's long charcoal apron, the chef-coat front with a white apron over a white tee, UMBRA's black waistcoat; the charcoal Business Coat as the suit jacket and the pale slate Dress Shirt as the white shirt. Each judged by the Sonnet look-check from captures.
+   15. **Add a shoe slot**: dress shoes for staff and smarter customers, sneakers for the casual ones (the club's look format too).
