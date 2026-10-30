@@ -121,3 +121,24 @@ in front of the camera didn't show), so the rain can't be captured.
 The club was silent for over a minute in Play, then a new track started: the next track is only probed once the
 current one has ended (`studio/sound/Playlists.luau`, `advance`'s `task.delay(length, ...)`), so every change waits for
 the load.
+
+## Play-test 4, sky (to run)
+
+Checks for DECISIONS 5d-30 to 5d-32 (branch `5d-sky`), in Play as staff (the owner or a member of group 802018614);
+F9 for script errors first.
+
+1. **The panel (capture).** Open the 하늘 SKY disc and capture the panel: STAFF over 하늘 SKY; TIME with SUNRISE NOON
+   GOLDEN, then SUNSET BLUE NIGHT, then CYCLE alone across the full row; RAIN with ON OFF AUTO in one row. Every row
+   is the panel's width, with no empty column or space on the right; no HOLD or RESUME; no text clipped (also at the
+   phone scale).
+2. **The header state.** At join TIME's heading reads Cycle and the CYCLE chip is lit. Tap NIGHT: the heading reads
+   Night, only NIGHT is lit, and the sky eases there over 20 s and stays. `/sky hold` and `/sky resume` do nothing.
+3. **CYCLE rejoins the day.** From the held Night, note the shared position, (GetServerTimeNow() - SkySync's
+   CycleStart) % 1200 in the command bar, then tap CYCLE: the sky eases over 20 s to that hour of the automatic day
+   (not to Night, not to Golden) and runs on; a second client shows the same hour, and CycleStart has not changed.
+4. **The rain by eye** (`screen_capture` draws no particles). `/rain on`: the streaks past the façade and in the
+   portal's ends fall as long thin lines, near-vertical with a slight slant toward the east (about 10 degrees past the
+   façade, 12 in the portal), not horizontal dashes; the drops on the glass stretch downward as they slide.
+5. **The sunrise (capture).** `/sky sunrise`, wait the 20 s ease, and capture from world (228, 27, -130) facing east
+   (bearing 104): a rose haze with gold round the sun low in the east, cooler than the sunset capture
+   (`docs/detail-captures/5d-day-sunset.jpg`), not flat grey; the cloud deck's tops pink.
