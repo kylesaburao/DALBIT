@@ -914,8 +914,11 @@ stays square.
 
 9. LIGHT
 --------
-Time of day       Fixed golden hour into dusk.
-Rule              All architectural light is hidden: coves, wall washers,
+Time of day       The saved place holds golden hour, the frozen Lighting
+                  below. In Play the hour moves on each client from one
+                  shared server clock (Sky cycle, below), the same for
+                  every player.
+Rule             All architectural light is hidden: coves, wall washers,
                   glowing panels, the light shaft. The only visible fixtures
                   are the grill hoods / pendants and a few small brass lamps;
                   in HWA lower also the floor lamp and the picture light by
@@ -1059,10 +1062,39 @@ service)          cast shadows), PrioritizeLightingQuality on. ClockTime 17.65 w
                   GlobalShadows on, ShadowSoftness 0.2.
                   Atmosphere: Density 0.35, Offset 0.2, Color 250,180,120,
                   Decay 230,140,80, Glare 0.6, Haze 2.6. Sky: default
-                  skybox (its moon kept), StarCount 0. Bloom: Intensity 0.5, Size 24,
-                  Threshold 1.8. SunRays: Intensity 0.05, Spread 0.5.
-                  ColorCorrection: Saturation -0.1, Contrast 0.05, Tint
-                  255,248,240. No DepthOfField.
+                  skybox (its moon kept), StarCount 0, SunAngularSize 21.
+                  Bloom: Intensity 0.5, Size 24, Threshold 1.8. SunRays:
+                  Intensity 0.05, Spread 0.5. ColorCorrection: Saturation
+                  -0.1, Contrast 0.05, Tint 255,248,240. No DepthOfField.
+Sky cycle         At runtime only, nothing saved (phase 5d, Kit.Atmosphere;
+(phase 5d)        DECISIONS 5d-5 to 5d-8, 5d-13 to 5d-16, 5d-18 and 5d-21
+                  to 5d-25). ServerScriptService.DalbitSky's
+                  Sky keeps the one clock and publishes Kit.Atmosphere and
+                  the sky's context values on ReplicatedStorage.SkySync;
+                  on each client SkyCycle (ReplicatedStorage.DalbitSky)
+                  moves Lighting and its children from them, so nothing
+                  replicates and the saved place keeps the frozen values
+                  above.
+                  Held at every hour: Ambient, Bloom, ColorCorrection's
+                  tuning, ShadowSoftness, EnvironmentSpecularScale,
+                  LightingStyle and GeographicLatitude. The lower floor
+                  keeps its tuned exposure at every hour (no daylight
+                  reaches its rooms, LS14); SkyCycle blends it into the
+                  main floor's by the camera's height across the stair
+                  and the lifts. At night a field of stars shows above
+                  the haze, and the skyline's lit windows warm toward
+                  Context.Finish.NightGlow (section 13).
+Rain              Occasional showers at night (DECISIONS 5d-15, 5d-18;
+                  Kit.Atmosphere.Rain), planned by the server and shared
+                  by every player. On the main floor and outside the sky
+                  greys and dims (Rain.Shift, Rain.Scale) under a
+                  client-made Terrain.Clouds overcast (Rain.Overcast),
+                  fading in and out with the rain; the lower floor and
+                  the club are untouched. The drops and streaks are in
+                  section 13, the rain's sounds in section 14.
+Staff cues        The place's owner and the members of group 802018614
+                  set the hour and the rain from the sky panel or by chat
+                  command (section 15); the server checks every request.
 
 
 10. GREENERY
@@ -1162,7 +1194,10 @@ Always slow and small: facade fins drift with the sun, cabana fabric sways,
 hoods and vents respond to seating, air taxis glide on fixed routes, and on
 the lower floor fans turn, potted trees sway, the fire flickers and stone
 pots steam, and on the main floor and portal the water ripples, grills smoke,
-fires flicker, plants sway and fans turn (below).
+fires flicker, plants sway and fans turn (below). Through the evening the
+city's lights wake floor by floor and warm at night, a deck of cloud drifts
+below the junction, and in a shower rain runs down the glass and blows into
+the portal (phase 5d, below), all on each client.
 Air taxis         8 craft on 3 fixed closed routes (ContextPlan.ROUTES:
                   north 3 craft, east 3, south 2 below the datum), each a
                   Catmull-Rom loop through its route's waypoints at the
@@ -1175,7 +1210,8 @@ Air taxis         8 craft on 3 fixed closed routes (ContextPlan.ROUTES:
                   workspace:GetServerTimeNow(), so every player sees the
                   same sky. The server's craft stay parked at their
                   routes' waypoints, so nothing replicates and the
-                  snapshot stays stable. Section 20.
+                  snapshot stays stable. Each craft hums (section 14).
+                  Section 20.
 Ambient           The shared client motion script (DECISIONS 5c2-2):
                   Ambient, a Script with RunContext Client that
                   Build.motion clones once into the Building's root with
@@ -1234,44 +1270,155 @@ ECLIPSE           The one exception to slow and small, inside the club
                   and staff control. Parts are anchored and move by CFrame
                   from the rest pose the server keeps, so nothing
                   replicates and the snapshot stays stable.
+City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
+(phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
+                  floors (section 16) by the ClockTime SkyCycle shows, so
+                  staff cues carry them. Only Transparency changes, so an
+                  off panel shows its tower's own glass. A floor line (a
+                  tower's lit panels and their people at one floor)
+                  hashes to a number: below ContextPlan.CITY's
+                  on_at_start it is lit all evening, the rest come on
+                  one by one across its tier's window (near and the own
+                  tower first, mid later, deeper in the haze), every one
+                  lit by CITY.full_by; the crowns' lanterns and finials,
+                  the junction rooms, the sky bridges and the
+                  conservatory ring light at their own times
+                  (CITY.features); the
+                  mast and the taxis' lights stay on. By night the lit
+                  panels warm from Kit.Palette.Glow toward
+                  Context.Finish.NightGlow in steps
+                  (Kit.Atmosphere.CityGlow); people keep their colour.
+Cloud deck        Weather (ReplicatedStorage.DalbitSky, RunContext Client;
+(phase 5d)        DECISIONS 5d-14, 5d-25): nine banks of slow puffs in a
+                  3 x 3 grid of 900-stud cells centred on the plate, the
+                  deck as seen from z -220 to -400, under the taxis
+                  (ContextPlan.CLOUDS). The puffs (the engine's smoke
+                  texture, Kit.Detail.HAZE_TEXTURE, 90-160 studs) live
+                  15-20 s, inside Roblox's particle life cap, at a rate
+                  that keeps about 45 alive in each bank, patchy by bank;
+                  they drift on Kit.Atmosphere.Wind (toward bearing 100,
+                  Seoul's westerlies) and take the hour's colour. Each
+                  bank is filled at join.
+Rain              Weather, while it rains (section 9), on each client:
+(phase 5d)        drops on the outside of the facade glass (the main
+                  floor's, and UMBRA's and ECLIPSE's tinted runs), only
+                  within Range of the camera, that sit, then slide and
+                  stretch into streaks; streaks falling past the facade
+                  from strips round the plate's edge at the deck top,
+                  leaning with the wind and never over the plate; and
+                  rain blowing into the portal's open ends, landing about
+                  6-10 studs in, the middle under the soffit dry.
+                  Values in Kit.Atmosphere.Rain (Drop, Streak, Portal).
+Sky carriers      The deck's banks and the rain's emitters are made on
+                  each client from frames the server derives from Plan
+                  and publishes on SkySync, so the Building's and the
+                  context's snapshots never change.
 
 
 14. SOUND
 ---------
-Zoned: muffled hum in the lift lobby; water and the DJ in the entrance hall;
-sizzle and quiet music in the dining zones; wind and leaves in the portal;
-deeper, slower music and bar sounds on the lower floor; the club's set behind
-its doors; low and close in the speakeasy.
+Zoned: a muffled hum and now and then a lift's chime in the lift lobbies;
+water and the DJ in the entrance hall; a sizzle at every grill table, a
+murmur and quiet music in the dining zones; kitchen bustle by the pass; wind,
+leaves and the city (far traffic, gusts, the air taxis' hum) in the portal;
+deeper, slower music, a bar crowd and the club's bass on the lower floor; the
+club's set behind its doors; low and close in the speakeasy, with its fire
+and the gramophone's crackle; rain on the glass in a shower; footsteps by
+floor material everywhere. Nothing sounds when anyone sits, player or NPC
+(the user, DECISIONS 5d-20); a grill's sizzle still rises while it is used.
 Systems.Sound builds it (Building/Sound) with the Audio API from Kit.Sound:
 Roblox audio-library assets only (licensed partner audio, no uploads), each
 with its library name and why it is used. Per zone (Kit.Sound.Zones) a hidden
 carrier at ear height (SOUND_Z) at each of its plan points carries an
 AudioEmitter (rolling off by the zone's mode between its near and far), and
-one looping AudioPlayer per sound is wired to every emitter of its zone, so
-they play in step. The hall DJ fades evenly (Linear) across the main floor's
+one AudioPlayer per sound is wired to every emitter of its zone, so they play
+in step: looping, or in a oneShot zone (the lift's chime at both lobbies
+every 30-90 s; the kitchen's five pan, pot and plate sounds, one every 1.5-6
+s) a one-shot the server plays at random. An asset with a lowpass (the far
+traffic, cut at 700 Hz to read as 600 m down) runs through an AudioFilter,
+and a zone's faded sounds (the walla, the rain, the portal's wind) through
+their own AudioFader, which the server sets. The zones: Lobby, Water, Dj,
+Dining, Portal, City (the portal's two open ends), Hwa, Eclipse, Umbra, Fire
+(UMBRA's fireplace), Record (UMBRA's gramophone), Rain, RainLower, Lift and
+Kitchen. The hall DJ fades evenly (Linear) across the main floor's
 interior; the club has eight speakers (the DJ, the dance floor's corners, the
 VIP ledge, the service bar and the SW corner's wall speaker, CLUB_SW_SPEAKER)
-and sounds within about 4 dB anywhere in it. SoundService: AcousticSimulationEnabled on (walls and
-floors muffle), DefaultListenerLocation Character (DECISIONS 5d-1; Camera until
-the 5d swap). The club's set runs through an AudioFader and a low-pass
-AudioFilter that ClubMuffle sets on each client, by where the listener is:
-open in the club box (Kit.clubBox: ECLIPSE and its vestibule, from the dance
-pit's floor to the lower ceiling); silent over the lower ceiling (the main
-floor and the portal, DECISIONS 5d-2); elsewhere on the lower floor 2500 Hz at
-0.8 while a door into the club on the listener's side is open (the flush door
-for HWA, UMBRA's bookcase for UMBRA; DoorSwing publishes each door's Open
-attribute) and 400 Hz at 0.35 with it closed. Just outside the closed door the set is about 33 dB
-under the dance floor and low-passed; the acoustic simulation alone gives
-about 0 dB there at any door thickness (DECISIONS LS8). The music was picked by length, library and
+and sounds within about 4 dB anywhere in it. SoundService:
+AcousticSimulationEnabled on (walls and floors muffle), DefaultListenerLocation
+Character (DECISIONS 5d-1): players hear from the character's head, not
+from the camera, which can sit low against a floor.
+ClubMuffle: the club's set runs through an AudioFader and a low-pass
+AudioFilter that ClubMuffle sets on each client by where the listener is (the
+character's head; the camera while there is no character): open in the club
+box (Kit.clubBox: ECLIPSE and its vestibule, from the dance pit's floor to the
+lower ceiling; ClubLife's ClubMin..ClubMax is the same box); silent over the
+lower ceiling (the main floor and the portal, DECISIONS 5d-2); elsewhere on
+the lower floor 2500 Hz at 0.8 while a door into the club on the listener's
+side is open (the flush door for HWA, UMBRA's bookcase for UMBRA; DoorSwing
+publishes each door's Open attribute) and 400 Hz at 0.35 with it closed. Just
+outside the closed door the set is about 33 dB under the dance floor and
+low-passed; the acoustic simulation alone gives about 0 dB there at any door
+thickness (DECISIONS LS8). A second path off the same player carries the
+set's bass alone (DECISIONS 5d-12): BassFader, then BassFilter (Lowpass24dB
+at 120 Hz), to carriers Bass_<i> at HWA's lounge groups and UMBRA's
+chandeliers (near 10, far 45), so the beat is felt beyond the doors' reach;
+ClubMuffle sets it by state (Kit.Sound.Muffle: off in the club and above it,
+0.35 with a door open, 0.5 with it closed). ClubRig and ClubShake read the
+player before both paths.
+Grill sizzle (DECISIONS 5d-11): Build.sizzle, run after the zones, finds
+every grill table with the seating response (64), each carrying its grill's
+top as SizzleAt (Furniture.seatResponse). Per floor a chunk Sizzle_Main or
+Sizzle_Lower in Building/Sound holds one looping player per
+Kit.Sound.Sizzle loop (three library sizzles) and at each grill a hidden
+carrier with an emitter (near 3, far 18) and its own fader at rest (0.35);
+the loops are dealt so neighbouring grills play different ones and never
+phase. The table's ObjectValue Sizzle names its fader, and SeatResponse
+eases it to seated (1) with the hood while anyone sits there. Run
+Build.sizzle again after rebuilding a zone with grills.
+Walla (DECISIONS 5d-11): a murmur bed in Dining, Hwa (the bar crowd) and
+Umbra, each through its fader, built at the floor (Kit.Sound.Walla, 0.35):
+an empty room still murmurs. 6a sets WallaLevel (0..1, from the zone's
+seated count) on Sound_<zone>, and the server eases the fader over 3 s to
+floor + level x (full - floor).
+Air taxis: TaxiMotion makes each craft's hum (an AudioPlayer and an emitter,
+near 40, far 500) on each client from the Taxis model's Hum attributes
+(Kit.Sound.TaxiHum, written by Context.taxis: two takes of one drone, the
+craft taking them in turn; section 20).
+Doors (DECISIONS 5d-17): Walls.swing gives each swing door an emitter on its
+leaf and two one-shot players, DoorOpen and DoorClose (Kit.Sound.Doors),
+which DoorSwing plays on every swing after its silent closing at run start:
+the flush door and the four restroom doors a heavy door and its latch
+(Flush), UMBRA's bookcases a wood creak (Bookcase). The portal's sliding
+glass is parked and makes no sound.
+Footsteps (DECISIONS 5d-9): Roblox's own footstep, varied by the floor's
+material (Kit.Sound.Footsteps: Crisp stone, slate, marble and glass; Wood;
+Soft fabric and leather; Grass; Metal; each a volume and a speed as
+multiples of the engine's), for every player's character on each client
+(Footsteps scales RbxCharacterSounds' Running); a model tagged DalbitNpc
+(6a's NPCs) gets its own Running player and emitter from the engine's
+footstep file, played while it walks over a floor and isn't seated.
+Rain (DECISIONS 5d-15): zone Rain (rain on the window, at the main floor's
+dining rafts and the portal's halves) and zone RainLower (quieter, at the
+private-room tables along the lower floor's north and west glass), their
+faders 0 as built; every 0.5 s the server sets them to the rain level
+(ReplicatedStorage.DalbitSky.RainLevel, the sky's own formula) and lifts the
+portal's wind by up to half.
+Playlists (DECISIONS 5d-4, 5d-10): each music zone's player (Dj, Dining,
+Hwa, Eclipse, Umbra) plays the tracks of Kit.Sound.Playlists, four or five
+each, in a server shuffle (every track once before any repeats, never one
+twice running), timed on the server clock; every client seeks to the shared
+moment, late joiners included. The tracks were picked by length, library and
 title; the user's Play review is the audition.
-Playlists (phase 5d, DECISIONS 5d-4): each zone's music player plays the
-tracks of Kit.Sound.Playlists in a server shuffle (every track once before
-any repeats), timed on the server clock; every client seeks to the shared
-moment, late joiners included. Runtime scripts Rojo maps (studio/sound/):
-ServerScriptService.DalbitSound (Playlists, a ModuleScript with skip, pick
-and current for a phase 6 DJ; Sound, the Script that starts it) and
-ReplicatedStorage.DalbitSound.MusicSync (RunContext Client); the values the
-clients read are on ReplicatedStorage.SoundSync.
+Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
+  ServerScriptService.DalbitSound  Playlists (ModuleScript: the shuffle, and
+        skip, pick and current for a phase 6 DJ), Ambience (ModuleScript:
+        the walla, the rain faders, the one-shots; publishes Footsteps) and
+        Sound (the Script that starts both).
+  ReplicatedStorage.DalbitSound    MusicSync and Footsteps (Scripts with
+        RunContext Client).
+  ReplicatedStorage.SoundSync      the values the clients read: the
+        playlist tag and seek tolerance, and the Footsteps Configuration;
+        each playlist player carries its Track and TrackStart attributes.
 
 
 ECLIPSE LIFE (phase 6e)
@@ -1345,6 +1492,23 @@ ExitSign) over the core door and the far sides of the sliding openings and by
 the fire stair; the lobby's L3 menu light box; and each grill place's number
 (L2). ECLIPSE is named in English only (the user, item 23.7, against rec);
 nothing names UMBRA.
+Sky panel (staff only; phase 5d, DECISIONS 5d-19): staff are the place's
+owner (the creating user, or the creating group's owner) and the members of
+Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.
+The server asks Player:IsInGroup once per player and keeps the answer for the
+session (a failed check passes no one and is retried every 30 s), and sets
+the Player attribute SkyStaff on staff, so only their clients build the
+panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc,
+"하늘" over "SKY", sits on the right edge (in ECLIPSE directly above the
+dance disc) and opens the panel to its left, in the dance HUD's look and
+spacing: STAFF over 하늘 SKY; TIME, a chip per time of the cycle
+(Kit.Atmosphere.Panel.Keys), then Hold, Resume and Cycle; RAIN, On, Off and
+Auto. The chips of the cues in force are lit violet, read from SkySync's Cue
+and RainCue. A tap fires ReplicatedStorage.SkySync.Request; the server drops
+any request that isn't a known cue, comes within 0.5 s of the same player's
+last, or isn't from staff. The chat commands /sky (a time, hold, resume or
+cycle) and /rain (on, off or auto) are the backup for the same people,
+through the same check (server-side TextChatCommands).
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
 script string uses it (the user, 2026-10-29). Separate words with a space or
 a line break instead.
@@ -1358,8 +1522,9 @@ cues from real towers and are not replicas of them. Quiet future (section
 1): parts and built-in materials, no neon, no holograms. Lit floors, green
 floors, sky bridges and sparse air taxis (section 13) fade into the
 golden-hour haze. Every value is in studio/context/context_plan.py (TOWERS,
-DESIGNS, TIERS, OWN, TAXI_ROUTES, TAXI, and DETAIL for the constructors' own
-sizes), exported as ContextPlan; the build is section 20.
+DESIGNS, TIERS, OWN, TAXI_ROUTES, TAXI, DETAIL for the constructors' own
+sizes, and in its marked 5d block CITY for the city's lights and CLOUDS for
+the cloud deck), exported as ContextPlan; the build is section 20.
 Scale             Inferred, as no scale was set: an R15 is ~5.5 studs
                   ~1.65 m, so 1 stud ~0.3 m (the 240 plate is 72 m, a
                   20-stud floor 6 m). With the junction ~600 m up, the
@@ -1433,6 +1598,11 @@ Lit floors        Kit.Glow window panels of random length behind the fins
                   on about a fifth to a quarter of the floors in the detail
                   range (TIERS lit), with dark people silhouettes on the
                   near tier and Dalbit's own tower. No Light instances.
+                  Through the evening they wake floor by floor and warm
+                  toward Context.Finish.NightGlow at night, on each
+                  client only (section 13, CityLights).
+Cloud deck        Banks of cloud below the junction, z -220 to -400,
+                  under the taxis, on each client only (section 13).
 Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   the ground (GROUND_Z) to the deck bottom and from the
                   deck top to +2000 (OWN.top: the ~1,200 m megatall of
@@ -1713,8 +1883,11 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   DETAIL) go into context_plan.py
                   first: run it, keep its checks passing (sun corridor,
                   gap to the plate, taxi clearance to the plate and to
-                  every tower's extents), then re-export ContextPlan.luau
-                  and push it.
+                  every tower's extents; and checks_5d: a city-light
+                  window for every lit tier, the cloud deck thicker than
+                  a puff, the puffs' life within PARTICLE_LIFE_CAP, every
+                  taxi route over the deck's top by CLOUDS.taxi_gap),
+                  then re-export ContextPlan.luau and push it.
      Context      the constructors and one recipe per design; it reads
                   building values, the plan -> world mapping, Kit.Palette
                   and the part helpers from DalbitBuild's Kit and Plan,
@@ -1727,7 +1900,10 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
 8. Modules reach the place through Rojo: default.project.json at the repo
    root maps the 28 module scripts of ServerStorage.DalbitBuild (25) and
    ServerStorage.DalbitContext (3), this README, the ECLIPSE life scripts
-   and ServerStorage.DalbitAnims (section 14) to their mirrors, and nothing
+   and ServerStorage.DalbitAnims (section 14), the sound scripts (studio/sound/,
+   section 14) and the sky scripts (studio/sky/: ServerScriptService.DalbitSky
+   Sky; ReplicatedStorage.DalbitSky SkyCycle, CityLights, Weather, SkyPanel,
+   SkyRead and RainLevel; sections 9, 13, 15) to their mirrors, and nothing
    else (never the building). The director serves it from the main checkout,
    always on, with Two-Way Sync off, so every mirror merged into main writes
    into the place at once; builders work in their own worktrees and go live
@@ -1779,18 +1955,17 @@ both floors, fitted out: the main floor, portal and east wing (phase 3) and
 the lower floor (phase 4), lit and with sound (phase 5b), with ECLIPSE in full
 detail (phase 5c1), HWA lower and UMBRA in full detail (phase 5c2), every
 joint built by the joint rule (phase 5j) and the main floor, portal and east
-wing in detail with the restrooms, lobbies and stair (phase 5c3). The place's
-live Building is phase 5j's (building.sums 27955 / 165926067, the vertical
-slice 494 / 987864264; 4,370 parts structural and locked, section 17 item 9),
-with 12 audio players and 35 audio emitters. Phase 5c3's counts below are the
-offline build's (studio/gates/tests/build_mock_test.py): 50,279 parts, 386
-lights (233 casting shadows), the slice 529 parts (the rafts' G2 detail); its
-swap re-takes building.sums and vertical-slice.sums (Snapshot.rows, one row
-per system, zone and Props folder) and the structural count. The cap is
-80,000 parts for Dalbit and the context together. Its root also holds
-Ambient, the client motion script (section 13). One folder
-per system; the fit-out sits in zone folders inside them, props in each zone's
-Props folder:
+wing in detail with the restrooms, lobbies and stair (phase 5c3), and its
+sound for phase 5d (section 14). The place's live Building is phase 5d's
+swap: building.sums 51337 / 261119098 (Snapshot.rows, one row per system,
+zone and Props folder), 50,396 parts; 386 lights, 233 casting shadows (the
+lights by the offline build, studio/gates/tests/build_mock_test.py); the fixed
+architecture structural and locked (section 17 item 9); the vertical slice
+538 / 371746808, 529 parts (Build.slice has no Sound). The zone part counts
+below are the offline build's. The cap is 80,000 parts for Dalbit and the
+context together. Its root also holds Ambient, the client motion script
+(section 13). One folder per system; the fit-out sits in zone folders inside
+them, props in each zone's Props folder:
   Structure  Mega-decks below (-12..0, dropped under the dance pit and the
              sunken lounge) and
              above (68..80) with board-formed edge bands and the recessed
@@ -1936,10 +2111,17 @@ Props folder:
   Lighting   The south raft's downlight and the portal soffit light lines
              for the full length (three lines).
   Spawn      LobbySpawn: plan (68, 138), facing south.
-  Sound      One model per sound zone (Sound_<zone>): its emitter carriers
-             (35 in all) with their AudioEmitters, its looping AudioPlayers
-             (12) and their Wires; Sound_Eclipse also the fader, the filter
-             and ClubMuffle (section 14).
+  Sound      One model per sound zone (Sound_<zone>, 15): its hidden
+             emitter carriers with their AudioEmitters, its AudioPlayers
+             (looping, or one-shots the server plays), their filters and
+             faders and their Wires; Sound_Eclipse also the set's fader
+             and filter, the bass path (BassFader, BassFilter and the 17
+             Bass_<i> carriers in HWA and UMBRA) and ClubMuffle. Then
+             Sizzle_Main and Sizzle_Lower (Build.sizzle): three sizzle
+             loops each and a carrier with its emitter and fader at each
+             of the 64 grills. 140 carriers in all (76 zone and bass, 64
+             sizzle) and 31 AudioPlayers; each swing door holds its own
+             DoorOpen and DoorClose players and emitter (section 14).
 Every grill table (64: the main floor's 45 grill places, 29 west of the portal
 and 16 in the east wing; 6 terrace; 13 on the lower floor) has the seating
 response; the main floor's grills smoke and flicker, the terrace's flicker
@@ -1967,9 +2149,14 @@ Core, Stair, Fitout, Props, Club, Dining, Hall, Service, Circulation,
 Architecture, SeatResponse, DoorSwing, ClubMuffle, ClubRig, Ambient),
 ServerStorage.DalbitContext (ContextPlan, Context, TaxiMotion) and
 Workspace.DalbitContext (the context, section 20), Lighting (Sky,
-Atmosphere, Bloom, SunRays, ColorCorrection), SoundService (acoustic
-simulation on). ServerStorage also holds the 5c1 backups, deleted under
-docs/prompts/10-preview-publish.md after the director's review:
+Atmosphere, Bloom, SunRays, ColorCorrection; the saved golden-hour look,
+section 9), SoundService (acoustic simulation on, DefaultListenerLocation
+Character); the runtime scripts Rojo maps: ServerScriptService.DalbitSound
+and ReplicatedStorage.DalbitSound (section 14), ServerScriptService.DalbitSky
+and ReplicatedStorage.DalbitSky (sections 9, 13, 15), and the ECLIPSE life
+scripts (section 14); at run time the servers make ReplicatedStorage.SoundSync
+and ReplicatedStorage.SkySync. ServerStorage also holds the 5c1 backups,
+deleted under docs/prompts/10-preview-publish.md after the director's review:
 Building_Phase5b (7931 / 259199450), Building_5c1Rig (9276 / 750619669),
 Building_5c1Furniture (13286 / 591439003), Building_5c1Waves
 (14143 / 649372306), Building_5c1NoWaves (13236 / 717942931),
@@ -1982,8 +2169,19 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - Bloom on ECLIPSE's dark saturated colours: the violet and blue Neon
   lenses and the coloured haze may bloom weakly, or not at all on some
   devices; judge them in the published client.
-- Music audition: the five tracks were picked by length, library and title
-  (Kit.Sound); the user reviews them in Play and may swap any.
+- Sound audition (phase 5d): every track and sound was picked by length,
+  library and title (Kit.Sound.Assets); the user auditions the five
+  playlists and the small sounds in Play and may swap any, Sizzle3 (Frying
+  Halloumi Cheese) and the gramophone's Record first (neither heard yet).
+- ClubRig's burst rate on each new club track (DECISIONS 5d-10): about five
+  bursts a minute (5c1's gate); retune its Kit values if a track runs off.
+- ECLIPSE's SW corner: the eighth speaker's level there against the pit
+  centre, to be within the club's 4 dB; if it stays outside, move its
+  sound point or add a second.
+- Phase 5d's Play tests still to run: time-of-day.md section 9 and
+  sound-design.md "Play tests" (docs/detail-notes/5d/).
+- A staff member in ECLIPSE with both the dance panel and the sky panel
+  open sees them overlap; close one to use the other.
 - Console errors: three "Asset type does not match" errors for
   rbxassetid://203785492 in Studio. The id is in no property of the place's
   86,635 instances and in none of its 345 scripts, and the errors start as
@@ -2053,8 +2251,7 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   switch that hides the "_Detail" models at a distance (section 20);
   StreamingMesh imposters are an option.
 - Ordering flow and staff roleplay mechanics are not designed yet.
-- Phase 5c3's place run (5j is live in the place; 5c3 is tested offline,
-  and the counts in section 18 are the offline build's):
+- Phase 5c3's checks in the place:
   - the joints gate: on 5j's live Building, scoped to structural members, it
     went from 496 to 483 offenders with 5j's targets cleared. About 300 are
     raft slats 0.15 below their fascias, which G2 rebuilds (re-gate after
@@ -2077,8 +2274,7 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
     corner (the "different depth" in the user's capture);
   - for the pathfinding gate, hold the four restroom doors open (HoldOpen)
     with the other swing doors;
-  - the swap's building.sums and vertical-slice.sums and the locks gate's
-    structural count.
+  - the locks gate's structural count for the Building.
 - The west stair inner guard's T with its slot guard keeps a 0.667 step: its
   flight's nosing at LANDING_N stands above the landing, and a flush joint
   there would leave an unguarded pocket (DECISIONS 5j). Kept.
@@ -2119,8 +2315,17 @@ OwnTower 1,513, Taxis 136 (8 craft of 17 parts). The skyline's and the own tower
              Routes folder (Route1-Route3, each with the attributes Speed,
              Craft and its world waypoints P01..Pn), the motion values
              bank_max, bank_gain, bob and bob_rate as attributes on the
-             model (from ContextPlan.TAXI), and the TaxiMotion clone
-             (Enabled, RunContext Client).
+             model (from ContextPlan.TAXI), the hum's attributes
+             (HumAsset<i> and HumVolume<i> per take, HumMode, HumNear,
+             HumFar, from Kit.Sound.TaxiHum; section 14), and the
+             TaxiMotion clone (Enabled, RunContext Client), which flies
+             the craft and makes each one's hum on the client.
+Sky          The city's lights, their night glow and the cloud deck run
+             on each client (sections 9, 13) from ContextPlan.CITY and
+             ContextPlan.CLOUDS, which ServerScriptService.DalbitSky
+             publishes on ReplicatedStorage.SkySync; they change no part
+             on the server, so the context's snapshot is unchanged by
+             the sky.
 Streaming    Workspace.StreamingEnabled is on. Every context model is
              Persistent (ModelStreamingMode), so it streams to every
              client whatever its distance (Play check: the client holds
@@ -2149,6 +2354,10 @@ Finishes     Context.Finish, approved by the user (2026-10-28); everything
   JadeGlass    Glass          64, 92, 84  Reflectance 0.2: Jade Pagoda
   FrameRed     Metal         128, 46, 36  a deep oxide red: the Dancheong
                                           frame
+  NightGlow    Neon          255,190,120  the lit windows' warm night glow
+                                          (5d-24): never built; CityLights
+                                          blends the lit panels toward it
+                                          on each client
              SilverGlass, JadeGlass and FrameRed are approved as starting
              values, to be judged in the place; ContextPlan's
              SIGNATURE_FINISHES (all on) switches each to its fallback
@@ -2158,5 +2367,6 @@ Finishes     Context.Finish, approved by the user (2026-10-28); everything
 Gates        The snapshot of Workspace.DalbitContext equals an unparented
              Context.build from a fresh clone (8930 / 717132973), and
              Workspace.Dalbit.Building's snapshot is unchanged by the
-             context build. Recipes in docs/TOOLING.md.
+             context build; the sky (client-side) leaves both unchanged.
+             Recipes in docs/TOOLING.md.
 ]==]
