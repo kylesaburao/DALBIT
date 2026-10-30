@@ -145,6 +145,8 @@ RIM = 2                                   # the dark stone rim: width; its top i
 RIM_H = RISER
 WATER = 0.6                               # water surface over the basin floor: 0.4 below the rim, wadeable
 LANDING = (CORE_DOOR[0], POOL[3] - 8, CORE_DOOR[1], POOL[3])   # the axis's stone landing into the pool, at rim level
+STONE_L, STONE_JIT, STONE_YAW = 5.0, 0.4, 5   # a stepping stone's size, its jitter either way, its turn off the line (deg)
+STONE_CLEAR = 0.4                         # water between stones at least (and at most STONE_GAP, checked)
 PAV = (136.0, 56.0)                       # the jeongja's centre: east of the pool's middle, so the stones wander to it
 PLINTH_HALF = 12                          # its stone island (24 square), a riser over the floor
 MARU_HALF = 6                             # the raised timber floor (12 square: a one-bay jeongja), a riser over the plinth
@@ -163,7 +165,8 @@ ROOF = dict(ceil_t=0.3, fascia=0.5, fascia_w=0.4, rafter_r=0.22, rafter_pitch=1.
 RAILING = dict(top=2.2, w=0.3, mid=1.2, low=0.4, baluster=0.25, pitch=0.9, entry=4)
 LANTERN = dict(w=0.9, h=1.3, cap=0.2, drop=2.2, cord=0.08, inset=1.6)
 CUSHION = dict(s=P["FLOOR_CUSHION"], h=P["FLOOR_CUSHION_H"], gap=0.6)
-TEA = dict(s=SOBAN[2] - SOBAN[0], z=P["SOBAN_Z"], t=P["TABLE_TOP_T"], leg=0.35)   # the soban's short side, square
+# the tea table: a soban's height and top, square, small enough that the cushions round it clear the railing
+TEA = dict(s=4, z=P["SOBAN_Z"], t=P["TABLE_TOP_T"], leg=0.35)
 
 # ---------------------------------------------------------------- terraces (east and north of the core)
 # Three concentric L-shaped terraces hug the core's east and north faces and step up toward it.
@@ -203,6 +206,7 @@ BAMBOO = dict(culms=420, node=5, node_r=1.25, node_h=0.15, h=[22, 38], r=[0.22, 
                                       # a share of its size, hung leaf_drop of its size under the culm's top
 AZALEA = dict(n=110, r=[0.9, 1.8], h=[0.9, 1.6], top=0.65)
 ROCK = dict(n=64, s=[1.0, 3.2], h=[0.6, 2.2], wedge=0.4)
+COL_SNAP = 2                              # a column's bed cut reaches a walk or terrace edge this close (studs)
 WALK_MARGIN = 0.6                         # plants stay this far off a walk or stair
 
 N_MAPLES = 18
@@ -254,6 +258,33 @@ def subtract(r, cuts):
                 rest.append((i[2], i[1], p[2], i[3]))
         out = rest
     return [p for p in out if area(p) > 1e-6]
+
+
+def col_cut(c):
+    """A floor column's cut in the beds: its square rounded out to whole studs, each side then carried on to a
+    neighbouring walk, pool or terrace edge less than COL_SNAP beyond, so no thin strip of bed is left between them
+    (the beds' pieces would read as trims); its collar strips fill the cut up to the round."""
+    q = col_square(c)
+    r = [math.floor(q[0]), math.floor(q[1]), math.ceil(q[2]), math.ceil(q[3])]
+    for o in floor_obstacles():
+        if o[0] < r[2] and o[2] > r[0]:            # spans overlap along x: snap the south or north side
+            if 0 < r[1] - o[3] < COL_SNAP:
+                r[1] = o[3]
+            if 0 < o[1] - r[3] < COL_SNAP:
+                r[3] = o[1]
+        if o[1] < r[3] and o[3] > r[1]:            # along y: the west or east side
+            if 0 < r[0] - o[2] < COL_SNAP:
+                r[0] = o[2]
+            if 0 < o[0] - r[2] < COL_SNAP:
+                r[2] = o[0]
+    return tuple(r)
+
+
+def floor_obstacles():
+    """What the floor beds are cut round (not the columns): the deck, the pool, the core, the floor walks, the
+    first terrace and the stairs."""
+    out = [DECK, POOL, CORE] + [w[1] for w in WALKS if w[2] == 0] + terrace_region(TERRACES[0])
+    return out + [s["rect"] for s in STAIRS]
 
 
 def col_square(c, grow=0.0):
@@ -454,38 +485,6 @@ RIM_RUN = [(LANDING[2], POOL[3] - RIM / 2), (POOL[2] - RIM / 2, POOL[3] - RIM / 
            (POOL[0] + RIM / 2, POOL[1] + RIM / 2), (POOL[0] + RIM / 2, POOL[3] - RIM / 2), (LANDING[0], POOL[3] - RIM / 2)]
 
 
-def stones():
-    """Stepping stones along a wandering line from the landing's south edge to the plinth's west face."""
-    rng = random.Random(SEED + 2)
-    path = [(DOOR_MID, LANDING[1]), (DOOR_MID + 4, LANDING[1] - 8), (DOOR_MID + 16, PAV[1] + 4),
-            (DOOR_MID + 36, PAV[1] + 1), (PLINTH[0], PAV[1])]
-    seg = [math.dist(path[i], path[i + 1]) for i in range(len(path) - 1)]
-    total = sum(seg)
-
-    def at(s):
-        for i, L in enumerate(seg):
-            if s <= L or i == len(seg) - 1:
-                a, b = path[i], path[i + 1]
-                t = s / L
-                return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t,
-                        math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))
-            s -= L
-    L, Wd = 5.0, 5.0   # a stone's length along the path and width across it, before jitter
-    n = int(total // (L + 0.5))
-    lens = [L + rng.uniform(-0.4, 0.4) for _ in range(n)]
-    gap = (total - sum(lens)) / (n + 1)
-    out = []
-    s = gap
-    for i in range(n):
-        x, y, yaw = at(s + lens[i] / 2)
-        out.append(dict(c=(x, y), l=lens[i], w=Wd + rng.uniform(-0.4, 0.4), yaw=yaw + rng.uniform(-6, 6)))
-        s += lens[i] + gap
-    return out
-
-
-STONES = stones()
-
-
 def stone_poly(st):
     c, s = math.cos(math.radians(st["yaw"])), math.sin(math.radians(st["yaw"]))
     out = []
@@ -510,8 +509,68 @@ def poly_dist(A, B):
     return d
 
 
+def polys_overlap(A, B):
+    """Two convex polygons overlap (or touch) unless an edge normal separates them by more than a hair."""
+    for P_ in (A, B):
+        for i in range(len(P_)):
+            a, b = P_[i], P_[(i + 1) % len(P_)]
+            n = (b[1] - a[1], a[0] - b[0])
+            pa = [n[0] * p[0] + n[1] * p[1] for p in A]
+            pb = [n[0] * p[0] + n[1] * p[1] for p in B]
+            if max(pa) < min(pb) - 1e-6 or max(pb) < min(pa) - 1e-6:
+                return False
+    return True
+
+
 def rect_poly(r):
     return [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]
+
+
+def stones():
+    """Stepping stones along a wandering line from the landing's south edge to the plinth's west face: each set
+    STONE_CLEAR clear of the one before (pushed along the line until it is), the last sized to end STONE_CLEAR
+    short of the plinth. The line leaves the landing and meets the plinth square to them."""
+    rng = random.Random(SEED + 2)
+    path = [(DOOR_MID, LANDING[1]), (DOOR_MID, LANDING[1] - 6), (DOOR_MID + 12, PAV[1] + 5),
+            (DOOR_MID + 34, PAV[1] + 1), (PLINTH[0] - 6, PAV[1]), (PLINTH[0], PAV[1])]
+    seg = [math.dist(path[i], path[i + 1]) for i in range(len(path) - 1)]
+    total = sum(seg)
+
+    def at(s):
+        for i, L in enumerate(seg):
+            if s <= L or i == len(seg) - 1:
+                a, b = path[i], path[i + 1]
+                t = s / L
+                return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t,
+                        math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))
+            s -= L
+
+    def make(s0, ln, wd, jit):
+        x, y, yaw = at(s0 + ln / 2)
+        return dict(c=(x, y), l=ln, w=wd, yaw=yaw + jit)
+    out = []
+    prev = rect_poly(LANDING)
+    s0 = STONE_CLEAR
+    while True:
+        ln, wd = STONE_L + rng.uniform(-STONE_JIT, STONE_JIT), STONE_L + rng.uniform(-STONE_JIT, STONE_JIT)
+        jit = rng.uniform(-STONE_YAW, STONE_YAW)
+        last = total - s0 < 2 * ln + STONE_CLEAR
+        if last:
+            # the last stone fills to the plinth, square to it
+            ln, jit = total - s0 - STONE_CLEAR, 0
+        st = make(s0, ln, wd, jit)
+        while not last and (poly_dist(stone_poly(st), prev) < STONE_CLEAR or polys_overlap(stone_poly(st), prev)):
+            s0 += 0.05
+            st = make(s0, ln, wd, jit)
+        out.append(st)
+        prev = stone_poly(st)
+        s0 += st["l"] + STONE_CLEAR
+        if s0 >= total - STONE_CLEAR - 1e-6:
+            break
+    return out
+
+
+STONES = stones()
 
 
 # ---------------------------------------------------------------- the deck's furniture
@@ -580,9 +639,41 @@ def pave_pieces():
 
 def floor_beds():
     inner = (GUARD, GUARD, PLATE - GUARD, PLATE - GUARD)
-    cuts = [DECK, POOL, CORE] + [w[1] for w in WALKS if w[2] == 0] + terrace_region(TERRACES[0])
-    cuts += [s["rect"] for s in STAIRS] + [col_square(c) for c in COLS]
-    return [(r, 0) for r in subtract(inner, cuts)]
+    cuts = floor_obstacles() + [col_cut(c) for c in COLS]
+    return [(r, 0) for r in free_rects(inner, cuts)]
+
+
+def free_rects(inner, cuts):
+    """inner less the cuts as rects, merged up each column of the cuts' x lines first, then across: the pieces run
+    the long way between the cuts instead of leaving thin strips along them."""
+    xs = sorted({inner[0], inner[2]} | {v for c in cuts for v in (c[0], c[2]) if inner[0] < v < inner[2]})
+    ys = sorted({inner[1], inner[3]} | {v for c in cuts for v in (c[1], c[3]) if inner[1] < v < inner[3]})
+    cols = []
+    for i in range(len(xs) - 1):
+        runs, start = [], None
+        for j in range(len(ys) - 1):
+            cx, cy = (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2
+            free = not any(c[0] < cx < c[2] and c[1] < cy < c[3] for c in cuts)
+            if free and start is None:
+                start = ys[j]
+            if not free and start is not None:
+                runs.append((start, ys[j]))
+                start = None
+        if start is not None:
+            runs.append((start, ys[-1]))
+        cols.append(runs)
+    out, open_ = [], {}
+    for i, runs in enumerate(cols):
+        nxt = {}
+        for r in runs:
+            x0 = open_.pop(r, xs[i])
+            nxt[r] = x0
+        for r, x0 in open_.items():
+            out.append((x0, r[0], xs[i], r[1]))
+        open_ = nxt
+    for r, x0 in open_.items():
+        out.append((x0, r[0], xs[-1], r[1]))
+    return sorted(out)
 
 
 def terrace_beds():
@@ -649,11 +740,11 @@ def strips(rect, step, cols, joint):
 # the deck's boards stop on the columns' rounds (its frame on their squares, under the boards)
 DECK_BOARDS = strips(DECK, DECK_BOARD, [c for c in COLS if overlaps(col_square(c), DECK)], JOINT)
 # the floor beds round the other columns: moss strips filling each column's square up to its round
-COLLAR_STEP = 1.0
+COLLAR_STEP = 1.0                         # collar strip width round a floor column
 COLLARS = []
 for _c in COLS:
     if not overlaps(col_square(_c), DECK):
-        COLLARS += strips(col_square(_c), COLLAR_STEP, [_c], 0)
+        COLLARS += strips(col_cut(_c), COLLAR_STEP, [_c], 0)
 
 # ---------------------------------------------------------------- planting
 OBST_TRUNK = []                           # (x, y, r) circles placed so far, for spacing
@@ -861,6 +952,34 @@ def planting():
 
 
 PINE_LIST, MAPLE_LIST, CULMS, LEAVES, AZALEAS, ROCKS = planting()
+FACE_GAP = 0.05                           # leaf boxes that overlap keep their flat faces at least this far apart
+
+
+def leaf_faces(c):
+    """A maple cluster's two boxes' bottom and top levels (SkyGarden.maples builds them so)."""
+    x, y, z, sz, _ = c
+    h, hi = sz * MAPLE["cluster_h"], sz * MAPLE["cluster_h"] * MAPLE["inner"]
+    zi = z + h / 2
+    return [z - h / 2, z + h / 2, zi - hi / 2, zi + hi / 2]
+
+
+def part_leaves():
+    """Lift a maple cluster until no face of it lies within FACE_GAP of an overlapping cluster's face (no z-fight)."""
+    done = []
+    for m in MAPLE_LIST:
+        for c in m["clusters"]:
+            moved = True
+            while moved:
+                moved = False
+                for d in done:
+                    if math.hypot(c[0] - d[0], c[1] - d[1]) < (c[3] + d[3]) * 0.75 and any(
+                            abs(a - b) < FACE_GAP for a in leaf_faces(c) for b in leaf_faces(d)):
+                        c[2] = r2(c[2] + FACE_GAP)
+                        moved = True
+            done.append(c)
+
+
+part_leaves()
 UPLIGHTS = []
 for p in PINE_LIST:
     if p["uplit"]:
@@ -1069,9 +1188,13 @@ def check_walk():
     gaps = [poly_dist(rect_poly(LANDING), polys[0])] + [poly_dist(polys[i], polys[i + 1]) for i in range(len(polys) - 1)]
     gaps += [poly_dist(polys[-1], rect_poly(PLINTH))]
     widths = [min(s["l"], s["w"]) for s in STONES]
-    ok = report(min(widths) >= STONE_MIN and max(gaps) <= STONE_GAP,
+    chain = [rect_poly(LANDING)] + polys + [rect_poly(PLINTH)]
+    clash = [i for i in range(len(chain) - 1) if polys_overlap(chain[i], chain[i + 1])]
+    for i in clash:
+        print(f"    stones overlap: {i} and {i + 1} along the chain")
+    ok = report(min(widths) >= STONE_MIN and max(gaps) <= STONE_GAP and not clash,
                 f"{len(STONES)} stepping stones, narrowest {min(widths):.2f} (>= {STONE_MIN}), widest gap "
-                f"{max(gaps):.2f} (<= {STONE_GAP}), landing to plinth")
+                f"{max(gaps):.2f} (<= {STONE_GAP}), none touching, landing to plinth")
     stones_ok = ok
     # flood fill
     seen = np.zeros_like(walk)
@@ -1207,6 +1330,10 @@ def check_misc():
     ok &= report(max(roof_top, tallest) < CEIL - Z,
                  f"the pavilion's roof top ({roof_top:.1f}) and the tallest plant ({tallest:.1f}) stay under the deck "
                  f"above ({CEIL - Z:.1f})")
+    reach = TEA["s"] / 2 + CUSHION["gap"] + CUSHION["s"]
+    rail_in = MARU_HALF - POST_IN - RAILING["w"] / 2
+    ok &= report(reach < rail_in, f"the floor cushions reach {reach:g} from the jeongja's centre, inside the railing "
+                                  f"({rail_in:g})")
     lights = len(BOLLARDS) + len(STAIRS) + 4 + len(UPLIGHTS)
     ok &= report(lights <= 32, f"{lights} lights: {len(BOLLARDS)} bollards, {len(STAIRS)} step lights, 4 lanterns, "
                                f"{len(UPLIGHTS)} uplights")
