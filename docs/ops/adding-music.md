@@ -51,7 +51,8 @@ The data and its format are in `docs/detail-notes/eclipse-cues/` (README.md; cue
 4. **`Kit.ClubLife.Cues.<key>`**: the "High confidence only (no builds)" string, copied verbatim.
 5. **Offline tests**, from the repo root: the cues test (section 4), `python3 studio/gates/tests/build_mock_test.py`
    (ALL PASS) and `luau-analyze` on what you changed.
-6. **The light check, by eye and ear**: the user, in Play in ECLIPSE (TestPlace at your commit), while the track
+6. **The light check, by eye and ear** (`docs/detail-notes/eclipse-cues/ear-check.md` is the user's page for it: add
+   the track's row): the user, in Play in ECLIPSE (TestPlace at your commit), while the track
    plays (the set's player's `Track` attribute names the playing track). If drops
    feel late, use the build rows' times for them; confirmed low rows go high; wrong rows go. Each change is made in
    cues.md first (table, both strings, a note), then copied to Kit.
