@@ -40,6 +40,26 @@
             "$path": "studio/build/Build/Club.luau",
             "$ignoreUnknownInstances": true
           },
+          "Dining": {
+            "$path": "studio/build/Build/Dining.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Hall": {
+            "$path": "studio/build/Build/Hall.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Service": {
+            "$path": "studio/build/Build/Service.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Circulation": {
+            "$path": "studio/build/Build/Circulation.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Architecture": {
+            "$path": "studio/build/Build/Architecture.luau",
+            "$ignoreUnknownInstances": true
+          },
           "ClubMuffle": {
             "$path": "studio/build/Build/ClubMuffle.client.luau",
             "$properties": {

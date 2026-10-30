@@ -1,0 +1,12 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1510,7 +1510,8 @@
+ 
+ 
+ # south dining's south glass
+-LEDGES_SOUTH = ()
++LEDGES_SOUTH = ledge_runs(GLASS_IN, CHANNELS[1][2], INT_X - 0.5, FACE_N, True)   # south dining's
++                                            # south glass, either side of B1
+ 
+ 
+ # the lounge's west glass

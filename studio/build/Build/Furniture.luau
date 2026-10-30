@@ -633,8 +633,11 @@ end
 
 -- The grill set into a top with geometry g (Furniture.tableGeometry, or any table with cx, cy, grillR, rIn, zU, zTop,
 -- along, size): a flush brass rim round the hole, the Grate pan, the Ember bed EMBER_PIT under the top with its
--- EmberLight, and the Grate bars GRATE_PITCH apart under the top.
-local function grill(m, g)
+-- EmberLight, and the Grate bars GRATE_PITCH apart under the top. motion (phase 5c3; off unless given): true or
+-- "flicker", the ember bed and its light carry Kit.Motion.FlickerTag; true also gives a smoke ParticleEmitter "Smoke"
+-- (the default texture, off as built, tagged Kit.Motion.SmokeTag) rising off the ember bed's top into a hood ("flicker"
+-- alone: a terrace grill, under a downdraft vent). The client motion script flickers them and runs the smoke.
+local function grill(m, g, motion)
 	local cx, cy, grillR, rIn, size = g.cx, g.cy, g.grillR, g.rIn, g.size
 	local ux, uy = g.along[1], g.along[2]
 	local zU, zTop = g.zU, g.zTop
@@ -648,7 +651,19 @@ local function grill(m, g)
 	local emberBot = emberTop - D.EMBER_T
 	Kit.cylinder(m, "GrillPan", cx, cy, emberBot - D.PAN_T, emberBot, rIn, P.Grate, { decor = true })
 	local ember = Kit.cylinder(m, "Ember", cx, cy, emberBot, emberTop, rIn, P.Ember, { decor = true, CastShadow = false })
-	Kit.light(ember, "EmberLight")
+	local light = Kit.light(ember, "EmberLight")
+	if motion then
+		ember:AddTag(Kit.Motion.FlickerTag)
+		light:AddTag(Kit.Motion.FlickerTag)
+	end
+	if motion == true then
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Name = "Smoke"
+		smoke.EmissionDirection = Enum.NormalId.Right -- a Kit.cylinder's local X is up: it rises off the Right face
+		smoke.Enabled = false
+		smoke:AddTag(Kit.Motion.SmokeTag)
+		smoke.Parent = ember
+	end
 	local bar = D.GRATE_BAR
 	local k = math.floor((rIn - bar / 2) / D.GRATE_PITCH)
 	for i = -k, k do
@@ -770,6 +785,8 @@ end
 --   chairKind     the chairs' kind (Furniture.chair: "korean", "korean_arm"), with chairF their finishes
 --   detail        the detailed table (detailTable above) with these finishes
 --   hood          "detailed": the detailed hood (hood above)
+-- phase 5c3 (off unless given):
+--   motion        the grill's ember flicker and smoke: true, or "flicker" for the flicker alone (grill above)
 function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 	local m, flush = Kit.chunk(name)
 	local g = Furniture.tableGeometry(cx, cy, zFloor, opts)
@@ -788,7 +805,7 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 		sx, sy = size(Plan.PEDESTAL_W, D.PEDESTAL_D)
 		Kit.boxAt(m, "Pedestal", cx, cy, (zFloor + zU) / 2, sx, sy, zU - zFloor, 0, P.BlackStone)
 	end
-	grill(m, g)
+	grill(m, g, opts.motion)
 	-- chairs (or the caller's seats) at the places along both long sides
 	local sides = opts.sides or { true, true }
 	for _, p in g.places do
@@ -806,16 +823,16 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 		vent(m, g, zFloor, opts.rot and { "S", "N" } or { "W", "E" })
 	end
 	if opts.seatResponse then
-		Furniture.seatResponse(m, Kit.Sound.sizzleName(cx, cy, zFloor))
+		Furniture.seatResponse(m, g)
 	end
 	return flush(folder)
 end
 
 -- The seating-response script (Build.SeatResponse) in model m, enabled: it moves m's HoodAssembly while any Seat in m
--- is occupied (a grill table's, or the soban's with its floor cushions), and raises the grill's sizzle, whose carrier
--- (Systems.Sound) the attribute Sizzle names (Kit.Sound.sizzleName).
-function Furniture.seatResponse(m, sizzle)
-	m:SetAttribute("Sizzle", sizzle)
+-- is occupied (a grill table's, or the soban's with its floor cushions), and raises the grill's sizzle. The grill's
+-- geometry g (Furniture.tableGeometry) gives its top's centre, which m carries as SizzleAt for Build.sizzle.
+function Furniture.seatResponse(m, g)
+	m:SetAttribute("SizzleAt", Kit.world(g.cx, g.cy, g.zTop))
 	local s = script.Parent.SeatResponse:Clone()
 	s.Enabled = true
 	s.Parent = m

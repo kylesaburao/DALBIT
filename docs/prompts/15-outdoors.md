@@ -1,0 +1,57 @@
+# Prompt 15: the ground city, the elevators and the Sky Garden (phase 5o)
+
+Written by the director session (`k-bbq-roblox-5c2-bf`) from the user's interview of 2026-10-30. Builder: b1 (offline prep after its 5c2 report; place work after 6a).
+
+````text
+This session does phase 5o of docs/ROADMAP.md: the ground-level city, full-height tower detail, working elevators, and the Sky Garden at JunctionAbove. Nothing more.
+
+The user's words (2026-10-30): "There should be ground level city with detail ground cars (futuristic Tesla, etc.) and pedestrian traffic. The detail of all of the towers should be extended downwards rather than following LoD reducing at the bottom. The elevator shaft should have functional elevators with proximity call button with floor number display per-elevator, an elevator HUD that appears when inside the car to request floors. Ability to travel down to ground level, or up to JunctionAbove section - JunctionAbove should have a high detail pass."
+
+Read first, in full: docs/HANDOFF.md, docs/BUILDER.md (the "Process rules" at the top override the rest), this brief, studio/Workspace.README.lua, docs/context-notes.md (the skyline, the own tower, the repeating junctions, the scale: 1 stud ≈ 0.3 m, the ground at about z −2000), studio/context/ (context_plan.py, Context.luau) and the 6a and 6e notes (docs/detail-notes/6e.md; b4's 6a branch) for the NPC system.
+
+## 1. The user's answers (2026-10-30; all as rec except where marked)
+1. Budget: **raise the part cap and use streaming** (rec). One place. The cap rises from 80,000 to about **250,000**; the ground district and JunctionAbove stream in near the player, the skyline stays always loaded. No performance gates (the process rules).
+2. The ride: **short and seamless** (rec): doors close, the car hums for about 8–10 s while the floor counter runs, then the doors open at the destination with everyone inside moved with the car.
+3. Ground area: **the base district** (rec): Dalbit tower's base plaza and the surrounding blocks between the near towers' bases: a few streets, crossings, shopfronts, a transit stop. Walkable and dense.
+4. Traffic: **detailed cars plus pedestrian R15 NPCs** (rec), reusing 6a's NPC system and the clothing look-check rule.
+5. JunctionAbove: **a sky garden and observatory** (rec) at high detail: terraced gardens, a reflecting pool, an observation deck with telescopes, a small tea pavilion.
+6. Tower detail: **all 11 towers and the own tower at full detail top to bottom** (against rec: near and own only), including street-level lobbies and shopfronts where they meet the ground district.
+7. Cars: **original 2100 EVs** (rec): sedans, pods, robotaxis, buses and delivery vans from blocks; no real brands, logos or replicas.
+8. Lifts: **all 6 passenger lifts work** (rec), each with its own floor display over the door and one proximity call button per bank; the service lift stays kitchen-only between Dalbit's floors; 6a's NPC parties ride them.
+9. Floors: **G, 150, 151, 181** (rec; corrected 2026-10-30 from 251, see §1a item 4): G the street lobby, 150 HWA lower (UMBRA, ECLIPSE), 151 Dalbit main, 181 the Sky Garden; displays show the number and a Korean and English name.
+10. HUD: **a black-and-brass panel** (rec) matching the lift lobby: a button per floor (number and Korean/English name), door open and close, the current floor and direction; shown only inside the car.
+11. Sharing: **shared cars with real dispatch** (rec): a call sends the nearest free car, everyone inside rides together, requests queue by direction.
+12. Timing: **prep now, build after** (rec): offline design and code now; place work after 6a. The user's stop point moves to after this phase.
+
+
+## 1a. Round 1 of b1's design questions (the user, 2026-10-30; against rec marked)
+1. Extent: **the full ring** (rec), about 1,300 × 1,400 studs: streets reach every near tower's street lobby; dense round Dalbit's base, medium density further out; about 50–70k parts.
+2. Character: **dense and busy** (against rec: quiet future Seoul): more signage, layered street levels, pedestrian bridges between the tower bases. Signage stays within README §1 (built-in materials, original names, no brands); any lit-sign exception to "no neon" comes to the director as a question.
+3. The Sky Garden: **open-air** (rec): no façade glass, low glass guards at the edge, terraced gardens stepping up to the core, a reflecting pool on the south side with a jeongja tea pavilion in it, the observation deck on the west edge toward the sunset corridor with 6 telescopes.
+4. The Sky Garden's floor label: **181** (rec): JunctionAbove sits about 600 studs (about 30 floors) above Dalbit, so the director's earlier "251" was wrong; the lift displays read G, 150, 151, 181.
+5. Traffic: **about 40 cars and 24 pedestrians** (rec): 6 original car types on looping lanes, client-side from server time, stopping at timed signals; pedestrian R15 NPCs from 6a's look pool, streamed near players.
+b1's notes stand: FallenPartsDestroyHeight set below the ground from ContextPlan (in scope); ride times about 9 s long, about 4 s for 150↔151.
+
+## 1b. Round 2 (the user, 2026-10-30; b1's docs/detail-notes/5o/lifts.md on `5o`)
+5. Signs: **mostly unlit** (rec): brass letters on stone, painted panels and fabric banners; about one shop in four a backlit light box at Kit.Glow's warm white; no neon, colour or motion.
+6. Lift names: **place names** (rec): G 거리 STREET; 150 아래층 LOWER; 151 달빛 DALBIT; 181 하늘정원 SKY GARDEN.
+7. The G lobby: **the grand lobby** (rec): double height, both lift banks, a dark-stone and brass concierge desk with the 달빛 DALBIT wordmark, a glass front onto a stone plaza, an entrance canopy.
+8. Shops: **about 6 enterable small interiors** (against rec: not enterable): a convenience store, a tea shop, a noodle bar, a flower shop, a bookshop, a phone repair, about 300 parts each; the other shopfronts glazed and lit inside but not enterable.
+## 2. Who holds what
+- Until 6a's commit, others hold the place (5c2 b1 → 5j, 5c3 b2 → 5d b3 → 6a b4). Work offline in your own worktree on branch `5o`: no place writes, no Play, no captures; read-only Studio calls only in the holder's between-writes window. Rojo is the director's and serves main.
+- Coordinate with b4 [ebb58d]: 6a slides the lift doors client-side for arriving parties; 5o's elevators replace that with real cars, and NPC parties then call and ride them. Agree the interface.
+
+## 3. Work
+1. Scale and plan: the ground (z ≈ −2000), the district's streets, blocks, plaza and lanes, the tower bases, and the Sky Garden's deck, in context_plan.py (and render_plan.py for anything on the plate), checks passing.
+2. Towers: extend the full detail kit of every tower to the ground (the own tower's street lobby is the G landing).
+3. The ground district: streets, crossings, signals, shopfronts, street furniture and trees; cars on looping lanes with signals; pedestrian NPCs on the sidewalks.
+4. The Sky Garden at 181: the deck, gardens, pool, observation deck, telescopes, tea pavilion, lit for the dusk cycle (5d).
+5. The elevators: shafts and cars for the 6 passenger lifts, the call buttons (ProximityPrompt), the per-car floor displays, the dispatch, the seamless ride, the HUD; lift lobbies at G and 181.
+6. Streaming: model streaming modes for the district and the Sky Garden; the skyline stays Persistent.
+
+## 4. Questions
+Further design questions (the district's character, the Sky Garden's plan, car models, NPC counts) go to the director as numbered questions with a recommendation, in rounds of up to four. No questions on part locks or performance.
+
+## 5. Gates and report
+Both plan checks (and the context checks) pass; the joints and locks gates pass; snapshots at the start and end; a ride from every floor to every floor works in Play with two players; a few showcase captures (the street, a tower base, the Sky Garden, the HUD). Report to the director with the part totals against the new cap and the commit hash.
+````

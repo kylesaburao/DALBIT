@@ -66,7 +66,8 @@ World        plan x -> world +X, plan y (north) -> world -Z, plan z -> world
 Doors        All 10 high. Widths: 14 sliding openings (portal, east wing),
              12 double doors (core lift lobby on both floors, glass bar), 8
              (club flush and inner doors, service lift, fire stair, kitchen),
-             6 (the two UMBRA bookcase doors), 5 (lift doors).
+             6 (the two UMBRA bookcase doors, the four restroom doors), 5
+             (lift doors).
 Steps        Changes of level use 1-stud risers.
 
 
@@ -139,10 +140,56 @@ Core door         South face on the entry axis (x = 68). West of the door
                   the host desk stands flush against the core (x 76-82): a
                   6 x 2.5 dark-stone block 3.6 high on a recessed kick, a
                   brass line along its front's top edge, the same wordmark
-                  plate on its front, two oak menus on top. The
-                  service lift opens west into the kitchen's door on the
-                  main floor and north toward the communal counter on the
-                  lower floor.
+                  plate on its front, a small brass 화 HWA plate on its
+                  west end; on top a reservation tablet on a brass stand,
+                  a pen pot, a stone bowl of mints, a brass call bell and a
+                  walnut holder of oak-bound menus (G8). The service lift
+                  opens west into the kitchen's door on the main floor and
+                  north toward the communal counter on the lower floor.
+Lift lobby        Brass architraves round the lift doors, a call panel and a
+                  floor indicator at each; two walnut benches facing across
+                  the lobby, a walnut console with a celadon vase of white
+                  flowers, a planter with a clipped shrub; on the south wall
+                  the directory and the L3 menu light box, over the console
+                  the floor number, by the fire stair door its plate and an
+                  exit sign (section 15).
+Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
+                  an oatmeal sofa against the core with an armchair at each
+                  end of an A7 table on slim legs, on a rug. Over the
+                  lounge's front hangs the hanji lantern wordmark (L5): four
+                  oak posts and three rings of rails round lit hanji,
+                  lettered "달빛" over "DALBIT" on its north and south
+                  faces, its foot on the wall datum (WALL_DATUM, one board
+                  band over the door heads). A stud east of the host desk,
+                  against the core, the meat display fridge (MEAT_FRIDGE,
+                  G3): a stainless and glass vitrine with its glow and
+                  shelves of beef and pork cuts on trays. Round the corner on the
+                  core's west face the coffee and tea bar (COFFEE_BAR, C9):
+                  a reeded oak front with a cognac leather bumper, a brass
+                  kick plate and line (C2), an espresso machine and grinder,
+                  a kettle, tea tins and cups, an ice well, a glass washer
+                  and a speed rail (C3), a two-tap tower whose taps carry
+                  two invented brands, 한빛 HANBIT and 구름 GURUM (C4), and a
+                  brass-framed bevelled mirror (C5). Over the bar the living
+                  wall (G6): clumps of planting in plant tones on a grid in
+                  a dark bronze frame, over a board-formed trough with a
+                  brass line and a hidden washer. On the core's east face,
+                  facing core-side dining, the lit wine wall (WINE_WALL,
+                  G7): a glass cellar of six bays on a dark-stone plinth
+                  under a bronze cap, oak shelves of lying bottles before a
+                  back glow, a bronze frame and mullions over the glass;
+                  the route north past it stays 12.0.
+Core south face   From the wall datum to two bands under the soffit, a
+                  hanji field: the translucent cream
+                  hanji in an oak grid of 6 x 3 cells across the core's 48,
+                  lit from behind by glow sheets. In it, on the entry axis
+                  over the core door, the moon (the user, item 23.3): a
+                  round disc 16 across, its foot on the rafts' line 24
+                  above the main floor and its top 40 above it, its cream
+                  core (Kit.Finish.Moon) with faint maria on a dark mount
+                  behind a glass skin, lit from inside like the light shaft
+                  (section 8's third round form). The four grid cells it
+                  covers are one bay, dark behind the moon.
 Entrance hall     48 tall. The monolithic stair and light shaft sit on the
                   entry axis, 24 in front of the core door. Two water
                   channels (x 32-36 and 100-104) flank the stair and run
@@ -163,7 +210,18 @@ Entrance hall     48 tall. The monolithic stair and light shaft sit on the
                   dark-stone console with a brass line on its hall face,
                   two decks and a mixer on it, on a 1-stud plinth that also
                   carries the DJ's spot, and a 12-high dark speaker slab on
-                  each side.
+                  each side. Either side of the DJ, between the speakers and
+                  the channels, a window bar ledge on the south glass with
+                  3 stools (LEDGES_HALL). In the water (G5): two seokdeung,
+                  concrete stone lanterns with a flickering fire, near each
+                  channel's ends (CHANNEL_LANTERNS), lotus pads and flowers
+                  floating between the cubes, and over each channel a
+                  near-clear ripple sheet (K2). No pebbles: the water is
+                  opaque. At the channels' heads (y 92-94) two board-formed
+                  head planters (HALL_PLANTERS) with a brass line round the
+                  rim, low planting, a small tree and a fern at each end;
+                  north of the void, beside the top of the stair, three
+                  dark-stone plinths with celadon vases (VASE_PLINTHS).
 Monolithic stair  Board-formed concrete U-stair, 40 x 40 void at x 48-88,
                   y 52-92: west flight (x 48-60) down to a landing at +10,
                   east flight (x 76-88) down to the lower floor. Flights 12
@@ -177,78 +235,192 @@ Monolithic stair  Board-formed concrete U-stair, 40 x 40 void at x 48-88,
                   and the landing and across the slots beside the shaft,
                   outside the 12-wide flights; glass balustrade around the
                   void on the main floor, open at the top of the west flight.
+                  The landing's guards hang a riser below its underside, as
+                  the flights' do below their soffit, so each flight's guard
+                  meets the landing's flush where its nosing line reaches the
+                  landing (GUARD_JOINT_W y 62, GUARD_JOINT_E y 65). A brass
+                  cap rail runs along the top of every stair guard
+                  (CAP_RAIL_W, twice the glass, so it overhangs each face by
+                  half a glass, 0.15); a warm Glow nosing lines the top of
+                  every riser. Over the turn hangs the landing pendant: five
+                  opal globes (balls 1.6 across) on brass rods from a canopy
+                  plate under the soffit, the lowest a door's height over
+                  the main floor, the others round it each a step higher,
+                  lit in the lowest and the highest. Plates at the stair's
+                  top and foot name the floors (section 15).
 Light shaft       A tall slot (x 62-74, y 64-90) between the flights, from
                   the lower floor to the soffit: a cream lantern inside a
                   glass skin. It anchors the void and lights it: a
                   SurfaceLight on each side of the lantern glows through the
                   skin.
-Lounge            South-west of the hall, west of the water (waiting
-                  area): two groups (y 52 and 80) of low cream sofas on oak
-                  plinths facing each other across a low oak table with a
-                  small brass lamp (shade only, no light), long axis
+Lounge            South-west of the hall, west of the water: one group
+                  (LOUNGE_Y 52) of low oatmeal sofas on oak plinths facing
+                  each other across a low oak table with a small brass lamp
+                  (its light in the cream shade), on a rug, long axis
                   north-south, leaving a 12-wide lane along the water.
-                  Between the groups a bare angular tree, about 14 high, on
-                  a dark-stone plinth 6 square.
+                  North of it a bare
+                  angular tree, about 14 high, on a dark-stone plinth 6
+                  square; north of the tree the restroom block.
+Restrooms         Against the west glass north of the lounge (RR_BLOCK_MAIN
+                  x 3-20, y 75-106), 6.0 off column A2, its doors on the
+                  12.6 lane along the water: a black-stone block LOBBY_H
+                  (14) high, the lift lobby's compression height under the
+                  48-tall hall, with its own ceiling and a cap with a brass
+                  line. Two rooms split by a shared wall, the men's south
+                  and the women's north, each 15.4 x 14.3 inside: a 6-wide
+                  working swing door by the shared wall (DoorSwing, one
+                  ProximityPrompt; it swings a quarter turn into the room,
+                  so the room stays private) with a brass casing and
+                  threshold; three stalls (5 x 4.77) along the west wall,
+                  dark-stone partitions and walnut doors parked ajar, a WC
+                  in each; an 8.4 aisle; on the door wall a dark-stone
+                  vanity with two pale stone vessel basins and brass taps
+                  under a backlit mirror; pale stone linings and ceiling, a
+                  downlight. Beside each door a brass plate (section 15).
+                  Each room's aisle and vanity front are width-6 walk
+                  targets.
 Open kitchen      West of the core (x 6-36, y 134-168), under its own oak
-                  raft. Stainless counters with work tops 3.6 high on
+                  raft; the full kitchen (H2-H6) inside its plan
+                  footprints. Stainless counters with work tops 3.6 high on
                   recessed kicks: the west counter is the cooking line
-                  (griddle, range, griddle, with fridge doors either side)
-                  under a black trough hood hung from the raft; the island
-                  (x 16-28, y 145-157) with its sink; the pass along the
-                  north side, open above its top to north dining; along the
-                  south side the glass butcher display facing the hall
-                  (x 12-34: stainless body, glass front and top to 4 high,
-                  trays of meat, a recessed glow strip) between 4-high
-                  stainless counter-wall pieces. A 4-high stainless upstand
-                  fills the strip between the west glass and the counters
-                  (x 3.3-6), so the strip behind the lounge dead-ends there.
-                  Two stainless wall shelves above head height on the east
-                  wall carry plates and bottles. The kitchen is reached
+                  (griddle, range, a second range with two steaming
+                  stockpots, griddle, set in its top with burners, a grease
+                  lip, knob rails and doors, fridge doors with displays
+                  either side) under a black trough hood hung from the
+                  raft; the island (x 16-28, y 145-157): over its south
+                  half the end-grain oak butcher's block with a knife block
+                  (H5), over its north half the dish pit (H4: a hood-type
+                  dishwasher between two rack stacks, the sink), a pot rack
+                  hung over it; the pass along the north side, open above
+                  its top to north dining, with a heat-lamp gantry (6
+                  lamps), a ticket rail and printer (H2); along the south
+                  side the glass butcher display facing the hall (x 12-34:
+                  stainless body, glass front and top to 4 high, trays of
+                  meat, a recessed glow strip) between 4-high stainless
+                  counter-wall pieces, and behind it a meat rail of hanging
+                  cuts over the aisle, above head height (H5). A 4-high
+                  stainless upstand fills the strip between the west glass
+                  and the counters (x 3.3-6), so the strip behind the
+                  lounge dead-ends there. On the east wall's inside face:
+                  the two stainless shelves above head height south of the
+                  door are the pantry (H3: onggi jars of gochujang and
+                  doenjang, rice sacks, seasoning tins), north of them a
+                  dummy walk-in door with its strip curtain and parked
+                  leaf (decor: staff areas are phase 6), and a wall-hung
+                  hand sink by the kitchen door. The kitchen is reached
                   only through its 8-wide door from the service lift; its
                   aisles are 6.0 (west), 7.2 (east; 6.8 by the parked door
                   leaf) and 7.0 either side of the island.
-Dining zones      South dining (hall, east of the water), core-side dining
-                  (between core and portal, north of the centre column),
-                  north dining (two rows of seven tables at y 182 and 200,
-                  and four tables against the banquette). Each zone sits
-                  under an oak raft: north dining under two rafts with
-                  their joint at x 84-88. The banquette is a built-in oak bench against
-                  the north glass (y 233-237) with a cream cushion and a
-                  low oak back rail; its tables have chairs on the room
-                  side. A raft wraps any ring column inside it (A3 and B3
-                  in the north rafts, C1-C3 in the east wing) with a square
-                  cut-out 2 clear of the column face, an oak fascia and a
-                  recessed brass line. Every grill table carries a setting
-                  (6 plates, 6 chopstick pairs, 3 banchan).
+Dining zones      Each under an oak raft, laid out from Plan's DINING_*
+                  tuples (render_plan.py) and built by Build.Dining; mixed
+                  2- and 6-seat tables, staggered, with booths and
+                  banquettes on the glass (item 7).
+                  North dining, under two rafts with their joint at x
+                  84-88: 6-seat booths back to back at both glass ends (two
+                  on the west glass, the first flush with the kitchen
+                  pass's north face, and two on the portal glass from y
+                  172); row 1 (y 182) a 2-top and five 6-tops; row 2 (y
+                  200) staggered half a pitch, with 2-tops either side of
+                  the raft joint and at its east end; and the banquette, a
+                  built-in oak bench on the north glass (y 233-237) with
+                  oatmeal cushions and a low back level with the table
+                  tops, seating four 6-tops on their glass side, chairs on
+                  the room side.
+                  South dining (the hall, east of the water): three 6-seat
+                  booths back to back on the portal glass and three 6-tops
+                  west of them (x 118).
+                  Core-side dining (between core and portal, north of the
+                  centre column): the floor-seating platform (G4,
+                  DINING_PLATFORM x 106-143.5, y 146-166), one riser high,
+                  an oak deck with brass nosings, holding two 6-seat
+                  sobans (DINING_SOBANS) with grills and hoods, a floor
+                  cushion at each place (A16), and byeongpung at its portal
+                  end and between the sobans (A17); the wine wall stands 12
+                  west of it.
+                  The east wing: below. Window bar ledges (item 9): walnut
+                  counters on the glass with a brass foot rail and square
+                  counter stools with backs facing the view, on the hall's
+                  south glass beside the DJ and the wing's east glass.
+                  Four walnut service stations (STATIONS), one per area:
+                  north on the core's blank north face, south and
+                  core-side on the portal glass, the wing's at its north
+                  end on the portal glass. Built-in seating and stations
+                  stand GLASS_FURNITURE_SET (0.5) off the glass, clear of
+                  the mullions. A raft wraps any ring column inside it (A3
+                  and B3 in the north rafts, C1-C3 in the east wing) with a
+                  square cut-out 2 clear of the column face, an oak fascia
+                  and a recessed brass line. 45 grill places in all,
+                  numbered (L2) and each set with the full banchan spread
+                  (item 7), a bud vase on the 2-tops; with the terrace's
+                  six and the lower floor's they are section 11's grill
+                  tables.
 Wind portal       Open-air passage x 144-200, open at the north and south
                   ends, wind moving through, oak-slat soffit with recessed
                   linear lights above. Entered through a 14-wide sliding
                   opening in the interior glass (y 90-104), on the lane
                   between south dining and the centre column. Six terrace
                   grills run along the west glass 12 off it, with a break on
-                  the opening's line; lawn with three oak-and-fabric
-                  cabanas in the middle; along the east, 11 board-formed
+                  the opening's line, at the main floor's tier (section 12;
+                  every other chair with a folded charcoal wool throw), a
+                  patio heater at each grill's unseated end (HEATERS) and a
+                  string of lights over each grill's row from glass line to
+                  glass line (section 9); lawn with three oak-and-fabric
+                  cabanas in the middle, each dressed (J6: its drapes tied
+                  back to the posts, floor cushions, a low table with soju,
+                  glasses and a teapot, a lantern, a small oak fan in its
+                  top band), and between the two northern cabanas a low
+                  game table (GAME_TABLE: a baduk board on a soban) with
+                  four floor cushions; along the east, 11 board-formed
                   concrete planter troughs (bays of up to 16 with 2-wide
                   paved gaps; 3 high with a brass top line, low grass and
-                  one multi-stem angular tree each), with a wide break
-                  opposite both openings; at both ends five oak loungers
-                  with cream cushions and an upholstered back, and a long
-                  dark-stone bench, facing out to the open ends. The open
-                  ends get a glass balustrade plus an invisible wall up to
-                  the soffit.
+                  one multi-stem angular tree each; pines in the two bays
+                  flanking the openings' break, PINE_BAYS; in the bay south
+                  of them, HERB_BAY, rows of herbs inside an oak edge round
+                  its tree), with a wide break opposite both openings; at
+                  both ends five oak loungers with cream cushions, an
+                  upholstered back and a rolled towel, two square umbrellas
+                  in the gaps between them, and a long dark-stone bench,
+                  facing out to the open ends; an oak lean rail on the
+                  inside of each end's balustrade and two telescopes
+                  against it (TELESCOPES). The open ends get a glass
+                  balustrade plus an invisible wall up to the soffit.
 East wing         Glass dining pavilion x 200-240, entered from the portal
-                  through a 14-wide sliding opening (y 104-118): one column
-                  of eight grill tables on x 220 with views into the portal
-                  and out over the city, under one continuous oak raft
-                  (x 204-236, y 4-236) that wraps columns C1-C3.
-Facade            Full-height glass between kinetic vertical fins.
+                  through a 14-wide sliding opening (y 104-118), under one
+                  continuous oak raft (x 204-236, y 4-236) that wraps
+                  columns C1-C3 (the user, item 23.2; amends F9): on the
+                  portal glass a built-in oak banquette in two runs,
+                  broken at the opening and at C2, seating eight 6-tops on
+                  their glass side, chairs on the room side; eight 2-tops
+                  down the column line (x 223.5); on the east glass the
+                  window bar, two walnut ledges broken round C1-C3 with 34
+                  stools facing the city; the service station at the north
+                  end.
+Facade            Full-height glass between kinetic vertical fins. Inside
+                  each bay (I10) a black-stone sill at the glass's foot,
+                  stopping where a piece stands against the glass, and
+                  under the soffit a dark bronze shade pocket with a rolled
+                  oatmeal blind.
+Wall detail       Walnut slat panelling on a matte black backing (I2)
+                  between a black-stone skirting and a brass cap (I3) on
+                  the core's faces where the hall builds nothing (up to the
+                  wall datum) and on the kitchen's walls facing the hall
+                  and the passage, with brass door casings, and an oak
+                  crown round the core under the soffit;
+                  door hardware (I4); on the nine main-floor columns a
+                  black-stone base and two brass bands, one on the wall
+                  datum (I5); ceiling services on a grid under the rafts and
+                  the soffit (I6: sprinklers, diffusers, speakers,
+                  detectors); brass thresholds across the openings (I9);
+                  flush inlays across both sliding openings and a mat in a
+                  brass ring before the core door.
 
 
 6. LOWER FLOOR (0)
 ------------------
 Stair foot        The east flight lands north of the void. The underside of
                   the west flight and the +10 landing is walkable (headroom
-                  9+), so from the foot you walk under the stair straight to
+                  9+, 8 under the landing's edge guards), so from the foot
+                  you walk under the stair straight to
                   the bar; 12-wide walkways also run around both sides.
 Glass bar         South of the stair, x 42-94, y 5-40, glass on three sides
                   to the ceiling, double glass door (x 48-60) under the west
@@ -256,55 +428,130 @@ Glass bar         South of the stair, x 42-94, y 5-40, glass on three sides
                   foot; both leaves park inside east of the door. 12 clear
                   between the stair void and the glass. Walnut counter
                   (BAR_COUNTER x 50-86, y 20-23: BAR_DEPTH 3, top at
-                  COUNTER_Z) with a brass line along its front's top edge
-                  and a brass foot rail at FOOTREST_Z; its ends stand
-                  BAR_END 8 from the side glass. Seven stools on its north
-                  side (BAR_STOOLS, STOOL_PITCH 5): walnut seats at
-                  BAR_SEAT_Z on matte black posts. The walnut back-bar
-                  (BACK_BAR, 3 deep) along the south wall: a cabinet to
-                  COUNTER_Z, a panel to DOOR_H with shelves, recessed Glow
-                  strips and opaque bottles (Roblox draws no transparent
-                  part behind Glass); a 12-wide staff aisle between it and
-                  the counter. Shakers and ice tongs on the counter.
-Communal grill    North of the core (COMMUNAL x 44-124, y 181-187, 6 deep,
-                  TABLE_DEPTH): a dark-stone counter at table height built
+                  COUNTER_Z) with a brass edge, a detailed front and
+                  under-bar (C2, C3), a beer tower and a brass foot rail
+                  at FOOTREST_Z; its ends stand BAR_END 8 from the side
+                  glass. Seven square stools with backs on its north side
+                  (BAR_STOOLS, STOOL_PITCH 5) at BAR_SEAT_Z, upholstered in
+                  charcoal wool (HwaSeat). The walnut back-bar (BACK_BAR, 3
+                  deep) along the south wall: a cabinet to COUNTER_Z, a
+                  panel to DOOR_H with shelves, mirrors in one level
+                  (HwaMirror, opaque), recessed Glow strips and opaque
+                  bottles (Roblox draws no transparent part behind Glass);
+                  a 12-wide staff aisle between it and the counter.
+                  Shakers, ice tongs and tasting flights (four ceramic
+                  cups) on the counter.
+Communal grill    North of the core (COMMUNAL x 44-128, y 181-187, 6 deep,
+                  TABLE_DEPTH): a dark-stone counter at table height with
+                  an A7 edge and a brass line along each long face, built
                   round one ember trench (TRENCH_W 2 on the centreline,
-                  TRENCH_INSET 2 in from each end) under a long grate with a
-                  brass rim, with downdraft slots and nothing overhead
-                  (F19). Sixteen low walnut block stools a side
-                  (COMMUNAL_STOOLS) at SEAT_Z, facing it. Both lanes are
-                  13.4 (core to the south stools, north stools to the room
-                  fronts). Plates, chopsticks and banchan at the stools,
-                  beef and pork along the grate.
-Bar lounge        East of the stair: five groups (LOUNGE_GROUPS) arranged
-                  around the centre column, four south of it and one north,
+                  TRENCH_INSET 2 in from each end, with its liner, ledges
+                  and tongs) under a long grate with a brass rim, with
+                  downdraft slots. Over the trench hangs a shallow duct
+                  (HWA_DUCT, underside HWA_DUCT_UNDER, DUCT_H 0.3, on
+                  hangers; DECISIONS 5c2-4 amends F19) with six louvres
+                  (HWA_LOUVRES) in its underside and the seven trench
+                  downlights flush in it between them. Twenty-one square
+                  stools with backs a side (COMMUNAL_STOOLS,
+                  COMMUNAL_STOOL_PITCH 4) at SEAT_Z, facing it. Both lanes
+                  are 13.4 (core to the south stools, north stools to the
+                  room fronts). A place at every stool and the shared
+                  spread between them, beef and pork along the grate.
+Bar lounge        East of the stair: seven groups (LOUNGE_GROUPS) arranged
+                  around the centre column, six south of it and one north,
                   so 12-wide routes stay open to the communal counter, the
-                  private rooms and the club. Each group is a square
-                  dark-stone low table (LOUNGE_TABLE_H) with four walnut seat
-                  blocks facing it, their backs away from the table; a soju
-                  bottle and tumblers on each table.
+                  private rooms and the club. Each group is a legged
+                  dark-stone low table (LOUNGE_TABLE_H) with four club
+                  lounge chairs in charcoal wool facing it; a brass lamp,
+                  candles, menus, a soju bottle and tumblers on each table.
+Reading nook      By the UMBRA bookcase door's HWA face: two wing chairs in
+                  cognac leather (NookLeather) at NOOK_READING with a side
+                  table and a floor lamp on a rug (NOOK_RUG, walkable); a
+                  lit glass case and a plant group (NOOK_DISPLAYS); a bench
+                  (NOOK_BENCH); a picture light over the bookcase; warm
+                  glow lines (no light) at both jambs of the door.
 Private rooms     Walnut rooms. North row (front y 204): four rooms at x
                   5-50, 50-72, 72-94, 94-144; columns A3 and B3 stand as
                   features inside the two wide end rooms. West side (front
                   x 36): four rooms (y 40-72, 72-104, 136-166, 166-196).
-                  Each holds an 8 x 5 grill table seating 4 with walnut
-                  chairs; its hood hangs on a rod from the ceiling, with the
+                  Each north room holds an 8 x 5 grill table seating 4;
+                  north room 4 a second one east of B3
+                  (NORTH_ROOM_EXTRA_TABLES) with its own walk-in gap
+                  (NORTH_EXTRA_SCREEN_DOORS). West rooms 3 and 4 hold two
+                  4-tops each, turned along the room (WEST_ROOM_TABLES).
+                  West room 2 (WEST_PLATFORM_ROOM) holds one table and a
+                  raised floor-seating platform (WEST_PLATFORM, one riser,
+                  on the back and far walls): a soban (WEST_SOBAN, a low
+                  table at SOBAN_Z with a grill, its hood on a rod, the
+                  seating response and its lights) and four floor cushions
+                  (DECISIONS 5c2-6). West room 1 (WEST_RESTROOM_ROOM) holds
+                  the lower restroom pair (Restrooms, below). Every table
+                  is a detailed grill table with Korean modern chairs in
+                  walnut and charcoal wool; its
+                  detailed hood hangs on a rod from the ceiling, with the
                   seating response and its hood and ember lights. Each front
-                  is a screen of translucent cream fabric in thin walnut frames
-                  up to DOOR_H (F20), with an 8-wide walk-in gap
-                  (SCREEN_DOOR) centred on the table; a sliding leaf parks
-                  behind the longer screen run (north rooms 2 and 3: two
-                  half leaves, one behind each run). North room 4's table
-                  keeps 6.0 to column B3 and 3.2 to the room's west wall, at
-                  its unseated end (accepted, DECISIONS 2c). A table
-                  setting on every table.
+                  is a kumiko screen of translucent cream fabric in thin
+                  walnut frames up to DOOR_H (F20), with an 8-wide walk-in
+                  gap (SCREEN_DOOR) centred on the table; a sliding leaf
+                  parks behind the longer screen run (north rooms 2 and 3:
+                  two half leaves, one behind each run). North room 4's
+                  first table keeps 6.0 to column B3 and 3.2 to the room's
+                  west wall, at its unseated end (accepted, DECISIONS 2c).
+                  In the rooms: sideboards (ROOM_SIDEBOARDS), byeongpung
+                  folding screens behind the west tables and the soban
+                  (BYEONGPUNG), coat racks (ROOM_COAT_RACKS) and art (on
+                  the north rooms' west walls); walnut panelling on the
+                  back walls. A full setting with a dolsot on every table.
+                  Each furnished room has one hidden downlight by its
+                  table or between its two (ROOM_DOWNLIGHTS, RoomDown: a
+                  dim warm fill, item 25), its hoods still the brightest
+                  pools; north room 4's east table, past column B3, has
+                  none of its own.
+Open floor        Two 4-seat grill tables (HWA_OPEN_TABLES, (102, 26) and
+                  (137, 150), long axis x), as the rooms' tables, their
+                  hoods on rods from the lower ceiling.
+HWA extras        The dry-aging cabinet (AGING_CABINET: a lit case with a
+                  salt-brick wall and cuts), the soju and kimchi fridges
+                  (SOJU_FRIDGE, KIMCHI_FRIDGE), four slatted screens
+                  (HWA_SCREENS), five planters (HWA_PLANTERS), three wall
+                  shelf runs (HWA_SHELVES) with onggi, ceramics and books,
+                  and at the stair foot the flush brass floor inlay
+                  "화 HWA" (HWA_INLAY), reading upright to guests coming
+                  down the stair.
+HWA detail        Walnut panelling on the private rooms' back walls (the
+                  bar-lounge wall stays bare), skirting standing proud of
+                  it (SKIRTING_D) and a crown; cladding on the columns in
+                  HWA (A1, A2, A3, B1, B3, B2); thresholds at the
+                  doorways, the UMBRA door's included; pulls on the
+                  glass-bar door's leaves; three exit signs
+                  (HWA_EXIT_SIGNS, "비상구 EXIT" on ExitGreen) and a
+                  staff-only sign.
+HWA ceiling       Twenty-six hidden downlights, each a lit square recessed
+                  in a black ring: 16 over the seating (HWA_DOWN_SEATING,
+                  the seven over the trench in the duct's underside) and
+                  10 over the walkways (HWA_DOWN_WALK); sprinklers,
+                  detectors, speaker grilles and diffusers on a grid
+                  (HWA_CEILING_SERVICES).
 HWA coves         Charcoal cove ledges under the lower ceiling (COVE_DROP,
                   COVE_D) along the bar-lounge wall, the south wall east of
                   the glass bar, the north room fronts and the west room
                   fronts, each with a hidden light on its glow strip that
                   washes the ceiling.
 Lift lobby        The core's lift lobby repeats on the lower floor, its
-                  12-wide door facing south onto the stair foot.
+                  12-wide door facing south onto the stair foot, with the
+                  main floor's lobby pieces (section 5) without the menu box
+                  and the fire stair's plate: its console on the axis, a
+                  planter in each back corner.
+Restrooms         The lower pair fills west room 1 (x 5-36, y 40-72;
+                  WEST_RESTROOM_ROOM, DECISIONS 5c2-8) inside the room's
+                  walnut shell: a new walnut front on the room's line (x
+                  36) with two 6-wide swing doors facing the open floor
+                  west of the stair, 12.0 from the west flight's line, and
+                  inside two rooms as the main floor's (section 5), each
+                  30.2 x 14.8 inside, three stalls 5 x 4.93, the men's south
+                  and the women's north. The room's west wall is the
+                  perimeter wall; its cove and the A1 pocket's shelves on
+                  its south wall stay.
 Staff route       Service lift (north door) -> west lane -> under the
                   stair -> bar door.
 ECLIPSE (club)    Under the portal and east wing, top two thirds (north of
@@ -434,13 +681,18 @@ UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   Dense, after a real speakeasy (DECISIONS U1-U17), teal and
                   gold. Solid walls only at the bar-lounge wall and the
                   partition, both dark Lacquer, the partition with lacquer
-                  pilasters (gold capital lines) and gold sconces; the east
-                  and south sides are EclipseGlass with no wall. Two 6-wide
+                  pilasters (gold capital lines); three gold sconces where
+                  neither the library nor the humidor covers the wall; the
+                  east and south sides are EclipseGlass with no wall, with
+                  sills, blind pockets and blinds on their mullions (I10).
+                  Two 6-wide
                   bookcase doors (F17): one in the bar-lounge wall (x 144,
                   y 27-33), so UMBRA can be visited on its own, one in the
                   partition (x 150-156) from ECLIPSE. Each is a walnut
                   bookcase with books on its outside face (HWA, ECLIPSE)
-                  and a plain lacquer panel on UMBRA's; a swing door
+                  and a plain lacquer panel on UMBRA's (the HWA one also
+                  carries a lit shelf and a Lever book that swing with
+                  it); a swing door
                   (DoorSwing) with one ProximityPrompt, it turns 180 into
                   UMBRA and closes again after AUTO_CLOSE. The 12-wide spine
                   (UMBRA_SPINE) runs along the west wall between them.
@@ -448,16 +700,21 @@ UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   (UMBRA_SOFFIT_DROP 2, UMBRA_SOFFIT_W 4) with a gold
                   reveal, lacquer coffer beams on a 12 grid over the
                   seating (UMBRA_COFFERS), the ceiling between them
-                  Charcoal; ten chandeliers (UMBRA_CHANDELIERS: a gold
-                  frame, crystal drops, a glow core; bottom +11) over every
-                  cluster of three or more seats and every booth table.
-                  Seating, about 72 seats, organic rather than a grid: nine
+                  Lacquer with a gold reveal line round each coffer bay
+                  (UMBRA_COFFER_FIELD); ten chandeliers
+                  (UMBRA_CHANDELIERS: a gold frame, crystal drops, a glow
+                  core; bottom +11) over every cluster of three or more
+                  seats and every booth table.
+                  Seating, 82 seats, organic rather than a grid: nine
                   authored clusters (UMBRA_CLUSTERS), staggered and turned
                   12, 20 or 25 degrees, some chairs pushed or twisted toward
                   a neighbour, about 3 apart: a small round dark-stone table
-                  with a gold rim and big 4 x 4 teal velvet lounge chairs
-                  (CLUB_CHAIR_HALF 2: 0.8 arms, a back below a seated chin),
-                  one cluster with a two-seat sofa; an inlaid rug (teal
+                  (A7) with a gold rim and big 4 x 4 teal velvet club
+                  lounge chairs (CLUB_CHAIR_HALF 2: 0.8 arms, a back below
+                  a seated chin), one cluster with a two-seat sofa and its
+                  armchairs at the sofa's ends, clear of it; cluster 1's
+                  table a square card table with a teal baize
+                  (UMBRA_CARD_TABLE); an inlaid rug (teal
                   field, cream band, gold lines and lozenge) under each
                   cluster with a chandelier, walnut boards between. Two
                   banquette runs (UMBRA_BANQUETTES) with small round tables
@@ -468,22 +725,38 @@ UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   168, 184): low lacquered backs with gold top lines, teal
                   cushions, round tables. The bar against the partition
                   (UMBRA_BAR): dark stone with a gold edge and foot rail,
-                  seven teal stools on its south side, a lacquered
-                  back-bar with walnut shelves, dim glow and bottles behind
-                  a 10-wide staff aisle. Two potted trees in the glazed
-                  south corners (UMBRA_PLANTS). A small gold lamp and
-                  tumblers on every table.
+                  its front and under-bar detailed (C2 to C5), seven teal
+                  stools on its south side, a lacquered back-bar with
+                  walnut shelves, mirrors (UmbraMirror), dim glow and
+                  bottles behind a 10-wide staff aisle. Two potted trees in
+                  the glazed south corners (UMBRA_PLANTS). A fringed lamp,
+                  a candle and drinks on every table, menus on the booth
+                  tables.
+                  The extras: a baby grand with its bench, lamp and rug in
+                  the foyer inside the HWA bookcase door, outside its swing
+                  (UMBRA_PIANO); the library wall with a rolling ladder
+                  along the west wall from the parked leaf to the
+                  partition (UMBRA_LIBRARY, 1.5 deep, the spine kept at
+                  12), the fireplace in its middle with a raised hearth and
+                  a mantel (UMBRA_FIREPLACE); the lit glass humidor on the
+                  partition by the back-bar (UMBRA_HUMIDOR); a gramophone
+                  (UMBRA_GRAMOPHONE); salon art (UMBRA_ART); four wicker
+                  ceiling fans (UMBRA_FANS).
 
 7. MATERIALS AND COLOUR (built-in materials only)
 -------------------------------------------------
 Main floor        Warm stone and oak: pale Limestone / Sandstone, pale Marble
                   or Granite floors, Wood for oak, black Slate / Basalt
-                  accents.
+                  accents. Walnut chair frames and stations; seats in a
+                  warm oatmeal linen (OatmealLinen, item 7) piped in cognac
+                  leather. The portal keeps the cabanas' cream.
 Lower floor       HWA: the same family one value darker: black tile
                   (Slate), charcoal concrete, walnut-toned Wood. ECLIPSE:
                   black throughout, a polished black pit, black leather,
                   brass trim, a dark bronze halo, white LED and a violet or
                   deep blue wash (light, not paint).
+                  HWA's upholstery is charcoal wool (CharcoalWool), the
+                  reading nook's armchairs cognac leather (CognacLeather).
                   UMBRA: dark lacquer, teal velvet and gold (the user's
                   choice, DECISIONS U4), walnut boards.
 Structure         Raw board-formed Concrete (columns, stair, deck edges).
@@ -492,8 +765,11 @@ Accent            Brass / copper only (Metal or Foil, warm). Used as thin
                   lines, rings, trims, the wordmark. UMBRA uses its own Gold
                   for all its gold detailing; Brass everywhere else.
 Colour            No painted accent colours. Colour comes only from fire,
-                  food and plants. The one exception is UMBRA's teal velvet
-                  seating (U4).
+                  food and plants. The exceptions are UMBRA's teal velvet
+                  seating (U4) and HWA lower's small, dim exit signs
+                  (ExitGreen, DECISIONS 5c2-2).
+                  Celadon (the user, item 23.4) is a further exception, on
+                  the celadon vases and small ceramics only.
 Palette (FROZEN since kit lock: changing Kit.Palette or Kit.Finish needs the
 user's approval; built-in Material, Color3 RGB):
   Warm stone floor   Limestone      214,204,186  8 x 8 tiles, 0.1 joints, +/-3
@@ -514,7 +790,7 @@ user's approval; built-in Material, Color3 RGB):
   Embers             Neon           110, 52, 28  under a dark grate only
   Grate              Metal           40, 38, 36
   Charcoal           Concrete        86, 82, 78  lower HWA walls and ceiling,
-                                                HWA coves, UMBRA ceiling
+                                                HWA coves
   Black              SmoothPlastic   18, 18, 18  ECLIPSE walls, ceiling,
                                                 floor, furniture
   Water              Glass           20, 22, 24  Reflectance 0.3, opaque: channels
@@ -546,14 +822,21 @@ user's approval; built-in Material, Color3 RGB):
   Blue LED           Neon            28, 58,224  ECLIPSE only: the wash's
                                                 blue lenses, the laser lenses
   Club leather       Leather         26, 24, 24  ECLIPSE seating only
+  Charcoal wool      Fabric          62, 60, 58  HWA lower upholstery
+  Cognac leather     Leather         92, 58, 38  the reading nook's armchairs
+  Exit green         Neon            40,160, 90  exit signs only, small and dim
+  Oatmeal linen      Fabric         196,182,156  main-floor upholstery
+  Celadon            SmoothPlastic  150,178,158  Reflectance 0.15: celadon
+                                                vases and small ceramics
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
 BlackStone with Brass lift doors; lower HWA board-formed Charcoal walls,
-Charcoal ceiling, BlackStone 16 x 16 tiles; UMBRA Lacquer walls, Charcoal
-ceiling, Walnut boards; ECLIPSE Black throughout (the pit PolishedBlack);
+Charcoal ceiling, BlackStone 16 x 16 tiles; UMBRA Lacquer walls and ceiling
+(UmbraCeiling), Walnut boards; ECLIPSE Black throughout (the pit PolishedBlack);
 private rooms Walnut; kitchen wall, counter wall and back upstand Stainless;
 light shaft cream Fabric (the palette colour without its transparency, inside
-the Glass skin); Upholstery (sofa cushions and backs, banquette cushions,
-lounger cushions and backs, lamp shades) the same cream Fabric, opaque.
+the Glass skin); Upholstery (the portal's lounger and lawn cushions, lamp
+shades, Fitout.sofa's default; the main floor's seats are MainSeat, below) the
+same cream Fabric, opaque.
 Lower floor (phase 4): UmbraWall Lacquer; PitFloor PolishedBlack;
 ClubFurniture Black (DJ, service bar, VIP booths, coat check, podium);
 HwaCove Charcoal; LowerSeat Walnut (lower HWA chairs, stools, seat blocks);
@@ -562,7 +845,8 @@ Bookcase Walnut and BookcaseInside Lacquer (the bookcase doors' outside and
 UMBRA faces);
 UmbraSeat TealVelvet, UmbraFrame Lacquer, UmbraGold Gold; TintedGlass
 EclipseGlass; BarSoju and BarBrown the soju and brown glass without their
-transparency (the glass bar's bottles); Books, the book-spine tones in turn.
+transparency (the glass bar's bottles) and BarIce the Crystal colour, opaque
+(its ice); Books, the book-spine tones in turn.
 ECLIPSE (phase 5c1): ClubDoor Black; ClubRigging and ClubFixture Hood (plates,
 heads, strobes, pars, cabinets, lasers, haze machines, DJ gear); ClubMetal Grate
 (grilles, fins, plates); ClubCable Stainless; ClubCone Black; ClubLens and
@@ -573,6 +857,34 @@ ClubPiping Hood; ClubTrim Brass; ClubTop PolishedBlack; ClubSteel Stainless;
 ClubIce Crystal; ClubAcoustic Hood; ClubMirror Water (a smoked mirror);
 ClubLoungeFloor PolishedBlack; ClubThrow the cream Fabric, opaque; ClubBottles
 (soju, brown and crystal glass) and Coats, in turn.
+HWA lower and UMBRA (phase 5c2): HwaSeat CharcoalWool; HwaPiping Hood; HwaTrim
+Brass; HwaJoinery Oak; HwaTop BlackStone; HwaThrow and UmbraThrow the cream
+Fabric, opaque; HwaMirror and UmbraMirror Water; SaltBrick Pork; UmbraPiping
+Gold; NookLeather CognacLeather; ExitSign ExitGreen; UmbraWicker the Oak
+colour in Fabric (the fans' blades); Onggi the Walnut colour in the Ceramic's
+SmoothPlastic (a dark brown glaze); Banchan, Sauces and Stew the food tones.
+Main floor and portal (phase 5c3; each names an existing entry unless said):
+MainSeat OatmealLinen (main-floor chairs, stools, booths, banquettes, cushions,
+the lounge's and waiting lounge's sofas); Vase Celadon (the hall's vases, the
+2-tops' bud vases, the lobby console's vase); Moon the light shaft's cream core.
+Dining: DiningFrame Walnut, DiningPiping CognacLeather, DiningTrim Brass,
+DiningJoinery Oak (the tenon ends), DiningWear the OatmealLinen's Fabric in the
+Concrete colour (a composition, as ShaftCore: the A6 sit-zones a shade darker),
+DiningTop BlackStone, DiningSteel Stainless, DiningShadow Hood, DiningBench
+Oak (built-ins, the platform), DiningWood Walnut (stations, ledges, sobans),
+DiningPanel the opaque cream (byeongpung). Hall: HallMirror Water,
+CoffeeBumper CognacLeather, Hanji the cream Screen fabric, LanternPaper the
+opaque cream, Seokdeung Concrete, RugLine CharcoalWool, LivingWall and
+WineBottles in turn. Portal: TerraceThrow CharcoalWool (the blankets: cream
+would vanish on the oatmeal), LawnSeat the opaque cream with LawnPiping
+MainSeat, LawnTop Oak, CabanaFanFrame Oak, Ripple Water (made nearly clear),
+Herbs in turn. Restrooms and lobbies: RestroomBlock, Stall and Vanity
+BlackStone, RestroomLining and Basin Stone, RestroomDoor Walnut,
+RestroomMirror Water, Wc Ceramic, LobbyBench and LobbyConsole Walnut,
+SignPlate Brass with SignText BlackStone, ExitText Ceramic. Stair: CapRail
+Brass, Nosing Glow, PendantGlobe the shaft's cream core. Architecture:
+PanelSlat Walnut on PanelBack Hood, Skirting BlackStone, Crown Oak, Sill
+BlackStone, ShadePocket Fin, Blind OatmealLinen, Mat CharcoalWool.
 Build code reads all of these from ServerStorage.DalbitBuild.Kit
 (Kit.Palette, Kit.Finish).
 The context (section 20) reuses Kit.Palette and adds its own finishes in
@@ -585,11 +897,19 @@ in section 20. Changing them needs the user's approval too.
 -------
 Orthogonal, on one grid. Curves only for signature elements: the cylindrical
 mega-columns and the grill hoods. Furniture is chunky and rectilinear, no thin
-spindly legs. Two exceptions, each for its own venue: UMBRA (U1, U16), round
-tables and its seat clusters turned off the grid (UMBRA_TILT_S/M/L 12, 20, 25
-degrees); ECLIPSE (DECISIONS "ECLIPSE detail" 16), round high-tops, cocktail
+spindly legs; HWA lower's Korean modern chairs (DECISIONS 7a) stand on slim
+tapered legs with stretchers, and HWA lower stays square. Two exceptions,
+each for its own venue: UMBRA (U1, U16), round tables and its seat clusters
+turned off the grid (UMBRA_TILT_S/M/L 12, 20, 25 degrees); ECLIPSE
+(DECISIONS "ECLIPSE detail" 16), round high-tops, cocktail
 tables and stools that echo the halo's rings and the corona overhead, and the
-drink-ledge rings round its columns. The rest of the building stays square.
+drink-ledge rings round its columns. The third recorded exception is the
+hall's moon (the user, item 23.3): a round disc 16 across on the core's south
+face, from 24 to 40 above the main floor, in Kit.Finish.Moon, backlit through a
+glass skin like the light shaft; the brand is moonlight, and a true circle over
+the entrance is the one place on the main floor a curve earns. The stair's
+landing pendant echoes it in opal globes (balls). The rest of the building
+stays square.
 
 
 9. LIGHT
@@ -598,7 +918,13 @@ Time of day       Fixed golden hour into dusk.
 Rule              All architectural light is hidden: coves, wall washers,
                   glowing panels, the light shaft. The only visible fixtures
                   are the grill hoods / pendants and a few small brass lamps;
-                  in UMBRA only, its chandeliers and small gold lamps (U2);
+                  in HWA lower also the floor lamp and the picture light by
+                  the UMBRA door (its downlights are recessed, hidden); on
+                  the main floor also the stair's opal-globe pendant and
+                  the hanji lantern wordmark (light inside paper); on the
+                  terrace only, its string lights and patio heaters
+                  (below); in UMBRA only, its chandeliers, sconces, fringed
+                  lamps and fireplace (U2);
                   in ECLIPSE only, its light rig and table pucks. One warm
                   colour temperature everywhere except inside ECLIPSE
                   (below).
@@ -606,7 +932,18 @@ Mood by zone      Main floor bright and open; lower floor dark and intimate;
                   club and speakeasy dimmest.
 Light colour      255,196,140 (about 2800 K) for every light; a seated hood
                   warms to 255,176,112. The one exception is fire: grill
-                  ember PointLights are 255,156,84.
+                  ember PointLights and UMBRA's fireplace are 255,156,84,
+                  and so are the fires of the patio heaters, the seokdeung
+                  and the cabana lanterns.
+Terrace           The one place outdoors with exposed light (the user, item
+                  23.5, against rec): a string of lights over each terrace
+                  grill's row, six in all, from glass line to glass line,
+                  its lowest point STRING_CLEAR over a door's height and a
+                  cabana's top; its bulbs are low Glow with no lights of
+                  their own but one real light over the grill (StringLight).
+                  Each patio heater glows as Embers behind a grille under a
+                  reflector cap, with one fire-coloured light (PatioHeater)
+                  that flickers (section 13). Both cast no shadows.
 ECLIPSE           The one zone exception, inside the club only (B3, F14;
                   DECISIONS "ECLIPSE detail" 6, 10b, 14, 15, 17): a colour
                   wash driven by the music, one saturated colour at a time,
@@ -666,7 +1003,10 @@ Neon              The only self-lit material. Use it only recessed and at low
                   comes from SurfaceLight / SpotLight / PointLight. The
                   exceptions are ECLIPSE's exposed LED (the halo's glow
                   lines, the corona, its LED lines, panels, lenses and
-                  pucks) and UMBRA's chandelier cores.
+                  pucks), UMBRA's chandelier cores, and the terrace's
+                  string-light bulbs and heater Embers (above). The stair's
+                  Glow nosings, under each tread's nosing, are lit parts
+                  without lights.
 Fixtures          Every light is built by Kit.light from its fixture type's
                   Kit.Light entry (class, brightness, range, angle, face,
                   shadows): grill hoods (HoodLight SpotLight 3 / 16 / 60 deg)
@@ -676,13 +1016,36 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   shaft; the kitchen trough hood and butcher case; the
                   wordmark washers; table lamps (main lounge, bar lounge,
                   UMBRA); the HWA coves; the back-bars; the communal trench;
-                  UMBRA's chandeliers, sconces and banquette panels;
+                  HWA lower's hidden downlights (HwaDown SurfaceLight 1 / 20
+                  / 60 deg over the seating, shadowed; HwaWalkDown 0.5, no
+                  shadows, over the walkways), its lit cases and the
+                  picture light (PictureLight); UMBRA's chandeliers,
+                  sconces, banquette panels, humidor and fireplace
+                  (Fireplace PointLight 1.2 / 10, fire colour, shadowed);
                   ECLIPSE's rig, pars, corona, pucks, rail strips and LED
-                  edges. 270 lights, 187 of them
-                  casting shadows; small accent lights (a few
+                  edges; on the main floor and portal (phase 5c3) the
+                  restrooms' downlights and backlit mirrors (RestroomDown,
+                  Panel), the lobby's menu box (Panel), the hanji field's
+                  glow sheets (Panel), the moon (Moon, the shaft's values),
+                  the hanji lantern (Lantern), the living wall's washer
+                  (LivingWash), the meat fridge and the wine wall
+                  (CaseGlow), the seokdeung (Seokdeung, half an ember
+                  light), the stair pendant (StairGlobe, two), the pass's
+                  heat lamps (HeatLamp), the terrace's strings and heaters
+                  (StringLight, PatioHeater) and the cabana lanterns
+                  (CabanaLantern); and in each furnished HWA private room
+                  one hidden RoomDown (item 25: half a HwaDown's
+                  brightness, a 90 deg cone, a dim warm fill under the
+                  hoods). Every light phase 5c3 adds casts no shadow; the
+                  hood and ember lights of the main floor's 45 grill places
+                  keep their shared Kit.Light entries, shadowed (item 4: a
+                  table's lights keep their values). 386 lights, 233 of
+                  them casting shadows (the offline build's count, section
+                  18); small accent lights (a few
                   studs of range, or behind fabric) cast none. A part with
                   a light inside it casts no shadow (lamp shades,
-                  chandelier cores), or it would box the light in.
+                  chandelier cores, the opal globes), or it would box the
+                  light in.
 Lighting          FROZEN since kit lock: changing any value below needs the
 (Lighting         user's approval. LightingStyle Realistic (local lights
 service)          cast shadows), PrioritizeLightingQuality on. ClockTime 17.65 with
@@ -704,8 +1067,16 @@ service)          cast shadows), PrioritizeLightingQuality on. ClockTime 17.65 w
 
 10. GREENERY
 ------------
-Lush in the wind portal (lawn, planters, trees). Indoors, one quiet gesture
-per space at most.
+Lush in the wind portal (lawn, planters, trees, two pines and an herb box).
+Indoors, one quiet gesture per space at most: in HWA lower, small planters at
+the light shaft's base, the A1 pocket and the nook screen (HWA_PLANTERS) and
+the nook's plant group; in UMBRA, two potted trees. The hall is the amendment,
+under the user's own pick of planters "along the hall and between rafts" (item
+8): between the rafts doesn't fit (every spot breaks a 6 aisle or the 12.00
+lanes beside the void), so the hall has the two head planters at the channels'
+heads (a small tree and ferns), the living wall over the coffee bar and the
+three celadon vase plinths, with lotus in the water. Each lift lobby has a
+clipped shrub in a planter (two below).
 
 
 11. HERO OBJECT: THE GRILL TABLE
@@ -713,10 +1084,23 @@ per space at most.
 Main floor        12 x 6 dark stone top (Basalt / Slate), one central grill,
                   seats 6 (three per long side). Indoors a matte black
                   cylindrical hood with a brass ring hangs from the oak raft;
-                  it is also the table's pendant light.
+                  it is also the table's pendant light. Beside the 6-tops
+                  (item 7): 2-tops (a 4 x 5 top, one grill under a smaller
+                  hood, HOOD_R_SMALL), booth tables (a built-in bench along
+                  each long side, its back BOOTH_BACK_H, over a seated
+                  head), tables seated on their glass side by a banquette
+                  (its back DINING_BANQUETTE_BACK_H, level with the table
+                  tops, so the view stays open), and on the core-side
+                  platform two 6-seat sobans, low tables at SOBAN_Z with
+                  their grills and hoods, floor cushions round them. 45
+                  main-floor grill places in all, each with the detailed
+                  table and hood, the full spread and its number (L2).
 Portal            Same table, long axis north-south, with a freestanding
                   horizontal vent along its axis instead of a hood.
-Lower floor       Private-room tables are 8 x 5 and seat 4.
+Lower floor       Private-room and open-floor tables are 8 x 5 and seat 4.
+                  The soban on west room 2's platform is a low table with a
+                  grill, its top's underside SOBAN_Z above the platform,
+                  with four floor cushions round it (A16).
 Heights           Fitted to a seated R15 (render_plan.py): seat top +1.2 (feet
                   on the floor), table top +2.6 with a 0.5 slab (the lap /
                   lower chest; the underside clears the knees), hood +8.2 to
@@ -733,11 +1117,27 @@ Behaviour         Every grill table responds (SeatResponse) while any Seat
 
 12. FURNITURE
 -------------
-Main floor: oak chairs, built-in oak banquettes, dark-stone standing tables
-in the hall. Lower floor: in HWA walnut chairs, bar stools on black posts, low
-block stools and seat blocks; in UMBRA big teal velvet lounge chairs (4 x 4)
-and a sofa round small round tables, teal banquettes, U booths and bar stools,
-lacquer frames, gold trims; in ECLIPSE black leather (ClubLeather) with matte
+Main floor (item 7): Korean modern chairs with slim walnut frames
+(DiningFrame), tapered legs with stretchers, oatmeal linen seats and backs
+(MainSeat) piped in cognac leather, oak tenon ends, brass sabots and darker
+sit-zones (A6); armchairs at the 2-tops and a child booster on the first
+chaired 6-top of each zone's list. The built-ins are oak: the booths' benches with backs over a seated head, the
+glass banquettes (north, the wing's portal glass) with backs and a shelf level
+with the table tops, oatmeal cushions, and the floor-seating platform with its
+walnut sobans, oatmeal floor cushions and byeongpung. Window ledges: walnut
+counters with brass foot rails and square counter stools with backs and
+swivels. Four walnut service stations: a sideboard with drawers and doors
+under a dark-stone top and a walnut gallery rail, a POS screen, plate and bowl
+stacks, pitchers and cups. The waiting lounge's oatmeal sofa and armchairs
+round an A7 table; dark-stone standing tables in the hall. Lower floor: in
+HWA Korean modern chairs (walnut frames, slim tapered legs with stretchers, charcoal wool seats and backs with piping),
+detailed grill tables and hoods, square stools with backs at the glass bar
+and the communal counter, club lounge chairs round legged low tables, the
+nook's cognac wing chairs and bench, the soban and floor cushions, and in
+the rooms sideboards, byeongpung and coat racks; in UMBRA big teal velvet
+club lounge chairs (4 x 4) and a sofa round small round A7 tables, the card
+table, teal banquettes, U booths and bar stools, lacquer frames, gold trims;
+in ECLIPSE black leather (ClubLeather) with matte
 black piping, brass trim and polished black stone tops: round bar stools (a
 welted cushion on a swivel, a turned post, a footring, a disc base on sabots),
 square counter stools (splayed tapered legs on sabots, a brass front
@@ -748,15 +1148,21 @@ and lit coffee tables, U booths with tufted backs and lit plinths,
 counter-height rail tables, the service bar's reeded front and under-bar kit,
 and a white table puck on every bar-height and lounge table. ECLIPSE's
 families are parametric constructors (section 17) that the later fit-out
-phases reuse. Lounge: low cream-upholstered sofas on oak. Portal cabanas: oak
-frames with cream fabric that sways in the wind. Portal ends: oak loungers
-with cream cushions, long dark-stone benches.
+phases reuse. Lounge: low oatmeal-upholstered sofas on oak. Terrace: the main
+floor's chairs and detailed tables, every other chair with a charcoal wool
+throw (TerraceThrow). Portal cabanas: oak frames with cream fabric that sways
+in the wind, dressed with floor cushions, a low table and a fan. Portal ends:
+oak loungers with cream cushions piped in oatmeal, umbrellas between them,
+long dark-stone benches, lean rails and telescopes.
 
 
 13. MOTION
 ----------
 Always slow and small: facade fins drift with the sun, cabana fabric sways,
-hoods and vents respond to seating, air taxis glide on fixed routes.
+hoods and vents respond to seating, air taxis glide on fixed routes, and on
+the lower floor fans turn, potted trees sway, the fire flickers and stone
+pots steam, and on the main floor and portal the water ripples, grills smoke,
+fires flicker, plants sway and fans turn (below).
 Air taxis         8 craft on 3 fixed closed routes (ContextPlan.ROUTES:
                   north 3 craft, east 3, south 2 below the datum), each a
                   Catmull-Rom loop through its route's waypoints at the
@@ -770,6 +1176,43 @@ Air taxis         8 craft on 3 fixed closed routes (ContextPlan.ROUTES:
                   same sky. The server's craft stay parked at their
                   routes' waypoints, so nothing replicates and the
                   snapshot stays stable. Section 20.
+Ambient           The shared client motion script (DECISIONS 5c2-2):
+                  Ambient, a Script with RunContext Client that
+                  Build.motion clones once into the Building's root with
+                  every Kit.Motion value as an attribute, read live (so
+                  they can be tuned in Play). Constructors tag the moving
+                  pieces with CollectionService tags (Kit.Motion's
+                  FlickerTag, FanTag, SwayTag, SteamTag, SmokeTag,
+                  RippleTag); the script follows them as they stream in and out and moves only
+                  those within Range (120) of the camera, putting the rest
+                  back at rest. UMBRA's wicker fans turn (FanSpeed, one
+                  turn in 8 s) about their Pivot attribute; tree canopies
+                  tagged by Fitout.tree's spec.sway (UMBRA's potted trees,
+                  the HWA planters) lean SwayAngle 2 deg either way over
+                  SwayPeriod 7 s; the fireplace's light and ember bed
+                  flicker together down to FlickerMin of their rest value;
+                  each dolsot's and stockpot's steam ParticleEmitter (the
+                  engine's smoke texture, SteamTexture, item 25) runs with
+                  the Steam values. A piece's plan position sets its
+                  phase. The server's pieces stay at
+                  rest, so nothing replicates and the snapshot stays
+                  stable. ClubRig stays separate.
+Main floor        Ambient also moves the main floor's and the portal's
+                  tagged pieces (phase 5c3), slow and small, on each client
+                  only: Ripple (K2), each
+                  channel's near-clear ripple sheet bobbing RippleAmplitude
+                  and tilting RippleTilt about its long axis over
+                  RipplePeriod; Smoke, a faint smoke ParticleEmitter (the
+                  default texture) rising off every main-floor grill's
+                  embers into its hood (Furniture.grill's motion option;
+                  the terrace grills, under their downdraft vents, have
+                  none); flicker on those grills' embers and ember lights,
+                  the terrace grills' too, the patio heaters, the cabana
+                  lanterns and the seokdeung; sway on the hall's planter
+                  trees and ferns, every third clump of the living wall,
+                  the portal's trough trees and pines and the herb box's
+                  clumps; the kitchen's stockpots steaming; and the three
+                  cabana fans turning.
 ECLIPSE           The one exception to slow and small, inside the club
                   only. ClubRig, a Script with RunContext Client in the
                   Eclipse zone's Rig model, moves and lights the rig on each
@@ -880,11 +1323,28 @@ UI is minimal and editorial: off-white and charcoal panels, thin brass rules,
 clean sans-serif with a Korean typeface for headings, food-photograph item
 cards. The brand is a discreet brass wordmark, "달빛 DALBIT" (Korean +
 Latin), at the core door and on the host desk (brass text on a dark-stone
-plate) and on the mega-deck band facing the city. It is the house's only sign.
+plate) and on the mega-deck band facing the city, and in the hall the hanji
+lantern (L5) lettered "달빛" over "DALBIT". It is the house's only brand sign.
 The venues' names stay quiet: ECLIPSE shows its name on a small backlit plaque
 beside its flush door and on the lit wordmark photo wall in its vestibule
-(DECISIONS "ECLIPSE detail" 9b); phase 5c3 adds the other subtle signs (HWA,
-restrooms, stairs and floors; nothing for UMBRA).
+(DECISIONS "ECLIPSE detail" 9b). HWA lower has the brass "화 HWA" floor inlay
+at the stair foot, its exit signs and a staff-only sign (section 6). A floor
+zone-name inlay reads upright along the main direction people arrive from
+(the user, DECISIONS 5c2-7). The other signs are subtle brass plates
+lettered in dark stone (SurfaceGui text), Korean over English (item 9): in
+each lift lobby the directory (달빛 DALBIT, then "151층  화 HWA" and
+"150층  화 HWA  ECLIPSE") and the floor number (151층 FLOOR 151 on the main floor,
+150층 FLOOR 150 below: the user, item 23.6); the restroom plates (남자 화장실
+MEN, 여자 화장실 WOMEN) and on the core door's west reveal on both floors a
+blade, 화장실 RESTROOMS with an arrow west; the stair's top plate (아래층
+DOWN with the lower floor's venues) and foot plate (위층 UP with the main
+floor's); the fire stair's plate (비상계단 FIRE STAIR); staff-only plates
+(직원 전용 STAFF ONLY) on the service lift's and the kitchen's doors; a 화 HWA
+plate on the host desk; the main floor's exit signs (비상구 EXIT, white on
+ExitSign) over the core door and the far sides of the sliding openings and by
+the fire stair; the lobby's L3 menu light box; and each grill place's number
+(L2). ECLIPSE is named in English only (the user, item 23.7, against rec);
+nothing names UMBRA.
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
 script string uses it (the user, 2026-10-29). Separate words with a space or
 a line break instead.
@@ -1007,11 +1467,17 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                 walkability TARGETS and ARRIVAL points.
      Kit        plan -> world mapping (Kit.world, Kit.yaw), Kit.SLICE,
                 Kit.Palette and Kit.Finish (section 7), light colours and
-                Kit.Light (9), Kit.Sound (14),
+                Kit.Light (9), Kit.Motion (13), Kit.Sound (14),
                 Kit.Detail (every finish dimension, timing and seed, one
                 entry each; derived entries such as VENT_BRASS and
                 FRONT_SET computed from others), part helpers (box, boxAt,
-                cylinder, segment, subtract, light, folder, chunk).
+                cylinder, segment, subtract, light, folder, chunk), and the
+                joint helper (Kit.Joint and Kit.run, item 10). Each 5c3
+                module keeps its Kit.Detail, Kit.Light, Kit.Motion and
+                Kit.Finish entries in its own marked Kit section (five:
+                Build/Dining, Build/Hall, Build/Service, Build/Circulation,
+                Build/Architecture, each between its "phase 5c3" banner
+                and its "section end" line).
      Snapshot   one sorted line per part, light and audio instance, with a
                 checksum: proves two builds identical (docs/TOOLING.md).
      Build      Build.building(root) builds, in order: the shell plus the
@@ -1021,18 +1487,24 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                 in Build.ZONES (Build.zone(root, system, name) builds one
                 without rebuilding its system; two zones are named Dining);
                 the props, a Props folder inside the zone's folder per entry
-                in Build.PROPS (Build.props(root, system, name)).
+                in Build.PROPS (Build.props(root, system, name)); last, the
+                Ambient motion script (Build.motion(root)).
                 Build.slice(root) still builds the vertical slice (the
                 regression gate). Both read Plan + Kit alone, through
                 parametric constructors:
        Structure  slab, megaDeck (one edge, the slice), deck (bodies with
                   their own tops, edge bands along x or y), megaColumn,
                   cruciform (bands, brass rings)
-       Facade     facadeBays (glass, sill, head, mullions, fins; corner
-                  mullion owned by one facade; glass-only option), glassLine
+       Facade     facadeBays (glass, sill, head, mullions, fins; a square
+                  corner post owned by one facade, the other's glass, sill
+                  and head stopping on it; fins abutting their mullions;
+                  glass-only option) from bayRuns (its runs, pure), with
+                  mainLines and lowerLines (the facade lines), glassLine
                   (any openings, jambs, head, transom, parked panels, both
                   ends, stacked panels), portalEnd (balustrade + invisible
-                  wall, either end), balustrade (shoe + glass on a run)
+                  wall, either end), balustrade (shoe + glass on a straight
+                  run), balustradeRun (shoe + glass through corner points,
+                  Kit.run; balustradeRuns, pure)
        Surfaces   tileField (any grid; holes), boards, sheet, lawn, minus
        Walls      wall (openings, hidden doors that read as wall and can be
                   walked through, optional board bands), bands, door
@@ -1043,7 +1515,8 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
        Core       floor (outer walls with doors, lift lobby, lift doors,
                   lobby floor and ceiling; one floor per call)
        Stair      stair (flights, landing, sloped waist, glass guards, void
-                  balustrade, light shaft)
+                  balustrade, light shaft); guardRuns and voidRailPoints
+                  (the guards' and the void balustrade's runs, pure)
        Raft       raft (with cut-outs round columns: fascia, recessed
                   brass line, hangers moved clear), raftLights (downlight
                   carriers round the cut-outs), soffit, soffitLights
@@ -1053,8 +1526,11 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   grillTable (12 x 6 or 8 x 5, hood or vent, a hood on a
                   rod from a ceiling (zRaft), seating response, chair
                   finish, each long side chairs, none or a caller's seat
-                  builder), tableGeometry (shared with the table
-                  settings), cabana; cushion, footring, turnedPost and
+                  builder, and the detailed table, chair kind and hood
+                  options), tableGeometry (shared with the table
+                  settings), wellTop, seatResponse, cabana; chair kinds
+                  "korean" and "korean_arm" (slim tapered legs with
+                  stretchers, piping); cushion, footring, turnedPost and
                   discBase shared with the other families
        Fitout     block (recessed kick, panel seams, brass line), wordmark,
                   channel, standingTable, sofa, loungeTable, lamp,
@@ -1072,7 +1548,15 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   tableTop (A7 edge band, border and inlay), ledge,
                   ledgeRing, loungeBanquette, counterTable, barCounter,
                   barWorkZ, underBar and underBarLayout; roundTable,
-                  loungeTable, booth (A11) and backBar take opts
+                  loungeTable, booth (A11) and backBar take opts; for HWA
+                  lower and UMBRA (phase 5c2) loungeChair (club and wing
+                  shapes), sideboard, vitrine and vitrineLayout,
+                  wallShelves, wallShelvesLayout and ladder, slatScreen,
+                  planter, floorLamp, pictureLight, fireplace, piano,
+                  ceilingFan, duct, louvre, downlight, ceilingService,
+                  byeongpung, coatRack, platform, soban and sobanGeometry,
+                  floorCushion, screenFrontGaps (screenFront with a list
+                  of walk-in gaps) and screenLeaves
        Club       ECLIPSE: halo (the nested rings: band pieces, glow
                   lines, joint collars, ring clamps and cables, carrying
                   the heads, strobes and par cans), corona (the white oval
@@ -1085,10 +1569,39 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   lectern (host stand, podium), decorDoor, bottleWall,
                   coatCheck, photoWall, acousticPanels, mirrorPanels,
                   rimLines, beerTower, tablePuck and puckBeside
+       Dining     the main floor's dining (5c3) from Plan's DINING_*
+                  tuples: zone (grill places with their chairs, benches and
+                  Seats, booths, banquettes, the floor-seating platform,
+                  window ledges, stations) and props (settings, numbers,
+                  station ware); CHAIR, TABLE and SETTING, the main floor's
+                  options the terrace reuses; places, placeCount,
+                  numberPlate, gallery, budVase, pitcher, pos
+       Hall       the hall and host side (5c3): build and props (waiting
+                  lounge, meat fridge, desk top, coffee bar with its tap
+                  tower and mirror, living and wine walls, head planters,
+                  vase plinths, seokdeung and lotus, the hanji field and
+                  moon, the hanji lantern); its layouts pure, with runs and
+                  boxes for the offline test
+       Service    the kitchen's H2-H6 pieces, the terrace (heater,
+                  lightString, blanket), garden (lounger, umbrella, pine,
+                  herbs, telescope, leanRail), gameTable, cabanaDressing and
+                  the channels' ripples; Service.Runs, its runs as plain
+                  data for the offline test
+       Circulation  the restroom pairs (restrooms), the lift lobbies
+                  (lobby), the stair's cap rail, nosings, pendant and plates
+                  (stair) and the main floor's signs (signs); the pure
+                  rooms, fit, lobbyPieces, capRuns, runs, stallPanels
+       Architecture  the main floor's I2-I6, I9, I10, inlays and mats
+                  (main), every piece first as plain data (plan)
        Props      tableware, cookware, food, bottles, tumblers, shakers,
                   books, menus, DJ gear, a grill table's setting, and
                   ECLIPSE's bottle service, champagne, spirits, sparklers,
-                  flutes, ice buckets, tea lights and jiggers; every
+                  flutes, ice buckets, tea lights and jiggers, and the
+                  full setting's spoons, chopstick rests, rice bowls,
+                  water cups, ssam, sauce trio, meat platter, scissors,
+                  call button, napkin and utensil boxes, menu card, table
+                  number and dolsot, with onggi, decanters, cigar boxes,
+                  cards, chips, a gramophone and frames; every
                   prop a plain block or
                   cylinder, decor (no collision, no touch), no shadow
        SeatResponse  Script template cloned into every grill table: hood
@@ -1112,6 +1625,11 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   club's sound: sets its fader and filter by where the
                   listener is and whether the flush door is open (section
                   14).
+       Ambient    Script template (RunContext Client) that
+                  Build.motion(root) clones once into the Building's root,
+                  last in Build.building, with the Kit.Motion values as
+                  its attributes: fans, sway, flicker and steam (section
+                  13).
    ECLIPSE's rig values live in Plan and Kit.Detail, each with its reason
    (docs/detail-notes/5c1.md lists them all):
      halo       Plan HALO_OUTER and HALO_INNER, and per ring the fixtures'
@@ -1165,8 +1683,13 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    counts, TURN and UDim2.fromScale(1, 1); yaws that are not right angles
    (UMBRA's turned clusters and chairs) live only in Plan data.
    The lower floor's zones are Lower/Bar, Communal, BarLounge, Rooms,
-   HwaCoves, Eclipse and Umbra in Build.ZONES, all but HwaCoves with props
-   in Build.PROPS.
+   HwaOpen, Nook, HwaExtras, HwaDetail, HwaCoves, HwaCeiling, Eclipse and
+   Umbra in Build.ZONES, all but HwaDetail, HwaCoves and HwaCeiling with
+   props in Build.PROPS. The main floor's zones are Main/Hall, Lounge, Dining,
+   Kitchen, Restrooms, Lobby, Stair, Architecture and Water, EastWing/Dining
+   and Portal/Terrace, Lawn and Garden, with props for Main/Hall, Dining and
+   Kitchen, EastWing/Dining and Portal/Terrace; phase 5c3 also adds
+   Lower/Restrooms and Lower/Lobby (no props).
 5. Rebuild: build into a sibling folder from a fresh clone of DalbitBuild
    (require caches modules), compare its snapshot rows (Snapshot.rows) with
    the live Building's and with studio/snapshots/building.sums, move the
@@ -1202,7 +1725,7 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    and with studio/snapshots/context.sums, and Workspace.Dalbit.Building's
    rows unchanged. Recipes in docs/TOOLING.md.
 8. Modules reach the place through Rojo: default.project.json at the repo
-   root maps the 22 module scripts of ServerStorage.DalbitBuild (19) and
+   root maps the 28 module scripts of ServerStorage.DalbitBuild (25) and
    ServerStorage.DalbitContext (3), this README, the ECLIPSE life scripts
    and ServerStorage.DalbitAnims (section 14) to their mirrors, and nothing
    else (never the building). The director serves it from the main checkout,
@@ -1216,6 +1739,37 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    studio/gates/locks.luau runs with the snapshot gates. A hand edit to
    structure goes back into render_plan.py or the Kit, or a rebuild undoes
    it (docs/TOOLING.md, "Structural lock").
+10. Joints (binding, the user, 2026-10-30; phase 5j): linear members that
+   meet (rails, glass, dividers, trims, nosings, strips, edges, frames) build
+   through the Kit joint helper, Kit.run, and pass studio/gates/joints.luau,
+   which runs with the snapshot gates. Kit.run(parent, name, points,
+   section, finish, opts) builds a run from its corner points through
+   Kit.Joint.plan: each member sized from point to point; a right angle
+   butted (the through member to the other's outer face, the other stopping
+   on its inner face; or a corner block), any other turn mitred with two
+   wedges; a free end on its point, an end abutting a through member on its
+   near face (a wedge filling an angled T), or a plumb cut (a pitched member
+   ending on a vertical line). The gate reads every visible block, cylinder
+   and wedge under the Building as a plain record and Kit.Joint.audit pairs
+   each linear member's ends with its family's (one Material and Color, a
+   section within JOINT_SECTION) within JOINT_REACH, as end, lap, corner or
+   tee joints: a run-on is a tee only when it ends on another part, so a
+   stub in the air still flags; a member shorter than JOINT_REACH pairs each
+   end on its own. Any gap, out-of-plane or out-of-height offset over
+   JOINT_TOL (a tenth of SEAM_W) that no other part fills is an offender;
+   accepted exceptions go in the gate's EXEMPT list with a DECISIONS row.
+   The geometry is pure (plain arrays, no Roblox types), so the offline tests
+   in studio/gates/tests/ run it with the luau CLI: joints_test (the
+   planner and the audit), joints_shell_test and joints_club_test (5j's
+   fixes), dining_joints_test, hall_joints_test, service_joints_test,
+   circulation_joints_test, circulation_build_test and architecture_test
+   (each 5c3 module's runs, 0 offenders), and build_mock_test (the whole
+   Building and the slice on a mock of the Roblox API, driven by
+   build_mock_test.py: it catches a constructor's runtime error and counts
+   parts and lights per system, zone and light name). Before it builds,
+   build_mock_test.py fails on any Kit.Detail, Kit.Light or Kit.Motion name
+   defined twice in Kit.luau: a later section's value would silently
+   override an earlier one's.
 
 
 18. CURRENT BUILD: SHELL AND FIT-OUT OF BOTH FLOORS
@@ -1223,12 +1777,18 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
 Workspace.Dalbit.Building, built by Build.building: the whole 240 x 240 plate,
 both floors, fitted out: the main floor, portal and east wing (phase 3) and
 the lower floor (phase 4), lit and with sound (phase 5b), with ECLIPSE in full
-detail (phase 5c1). 13,178 parts, all anchored, 270
-lights (187 casting shadows) and 103 audio instances (snapshot
-13551 / 766342801, lines / checksum). The cap is 80,000 parts for Dalbit and
-the context together. studio/snapshots/building.sums holds its rows
-(Snapshot.rows, one per system, zone and Props folder). 2,983 of its parts
-are structural and locked (section 17 item 9). One folder
+detail (phase 5c1), HWA lower and UMBRA in full detail (phase 5c2), every
+joint built by the joint rule (phase 5j) and the main floor, portal and east
+wing in detail with the restrooms, lobbies and stair (phase 5c3). The place's
+live Building is phase 5j's (building.sums 27955 / 165926067, the vertical
+slice 494 / 987864264; 4,370 parts structural and locked, section 17 item 9),
+with 12 audio players and 35 audio emitters. Phase 5c3's counts below are the
+offline build's (studio/gates/tests/build_mock_test.py): 50,279 parts, 386
+lights (233 casting shadows), the slice 529 parts (the rafts' G2 detail); its
+swap re-takes building.sums and vertical-slice.sums (Snapshot.rows, one row
+per system, zone and Props folder) and the structural count. The cap is
+80,000 parts for Dalbit and the context together. Its root also holds
+Ambient, the client motion script (section 13). One folder
 per system; the fit-out sits in zone folders inside them, props in each zone's
 Props folder:
   Structure  Mega-decks below (-12..0, dropped under the dance pit and the
@@ -1246,10 +1806,21 @@ Props folder:
              fire stair door (lobby back wall above, core north face below),
              both closed.
   Stair      The monolithic U-stair with its guards, the void balustrade and
-             the light shaft (section 5).
+             the light shaft (section 5). The guards build through Kit.run
+             from Stair.guardRuns: the sloped guards end on plumb cuts and
+             meet the landing's band flush at GUARD_JOINT_W and
+             GUARD_JOINT_E, the band hanging a riser below the landing's
+             underside (headroom under it 8); the void balustrade's shoe and
+             glass are one run through its corners (Facade.balustradeRun,
+             the one owner of the shoe and glass specs, as for the pit and
+             VIP rails).
   Envelope   Main-floor facade bays on all six facade runs (glass 20..68,
              fins 0..68 every 6, turned 25 deg toward the west on the south
-             face and parallel on the others); the lower floor's glass and
+             face and parallel on the others; at each plate corner a square
+             MULLION_D post owned by the west or east line, the meeting
+             line's glass, sill and head stopping on it; each fin seated on
+             its mullion's outer face as a member plus a wedge, Kit.run);
+             the lower floor's glass and
              mullions (0..16) all round, with fins 0..16 under the open
              portal: house Glass in front of HWA's solid walls, EclipseGlass
              (TintedGlass) on the five panes along ECLIPSE and UMBRA
@@ -1258,29 +1829,46 @@ Props folder:
              x 144.
   Main       8 x 8 stone floor (the slice bay's field unchanged plus the rest
              of the interior, its tiles trimmed to the channels), the south
-             oak raft and the two slice tables in Furniture (both with the
-             seating response and their hood and ember lights), the
-             kitchen's east wall (12 high) with its door leaf open flat
-             against it. Zones (parts): Hall 59 + Props 8 (host desk and
-             wordmarks, DJ, channels with cubes, standing tables; DJ gear,
-             menus), Lounge 56, Dining 930 + Props 390 (core-side and north
-             rafts, 24 grill tables, the banquette; table settings),
-             Kitchen 89 + Props 170 (kitchen raft, counters, cooking line,
-             trough hood, island, pass, butcher display, counter wall, back
-             upstand, wall shelves; pans, meat, boards, knives, trays,
-             bowls, plates, bottles, butcher trays).
+             oak raft (every raft with brass slat caps and turnbuckled
+             hangers, G2), the kitchen's east wall (12 high) with its door
+             leaf open flat against it; no Furniture folder (the slice's
+             two tables build in Main/Dining). Zones (parts, offline): Hall
+             991 + Props 400 (host desk and wordmarks, DJ, channels with
+             cubes, standing tables, the waiting lounge, meat fridge,
+             coffee bar, living and wine walls, head planters, vase
+             plinths, seokdeung, the hanji field and moon, the hanji
+             lantern; DJ gear, the desk top, the fridge's trays, the
+             coffee bar's kit, wine bottles, lotus, vases), Lounge 60,
+             Dining 11,568 + Props 3,109 (core-side and north rafts; the
+             grill places west of the portal with their chairs, booths,
+             the banquette, the platform with its sobans, the hall's
+             window ledges, three stations; settings, numbers, station
+             ware), Kitchen 478 + Props 180 (kitchen raft, counters,
+             cooking line, trough hood, island with the butcher's block
+             and dish pit, pot rack, pass with its gantry, butcher display
+             and meat rail, counter wall, back upstand, pantry shelves,
+             walk-in door, hand sink; pans, stockpots, meat, food trays,
+             rack plates, onggi, rice sacks, tins), Restrooms 159 (the
+             block, both rooms), Lobby 86 (the lobby's pieces and signs and
+             the house's signs outside it), Stair 52 (cap rail, nosings,
+             pendant, plates), Architecture 948 (I2-I6, I9, I10, inlays,
+             mat), Water 2 (the ripple sheets).
   Portal     Glass lines at x 144 and x 200 for the full depth with their
              sliding openings (panels parked); paving (the slice strip's
              field plus the north field); LawnBed, the full lawn with kerbs;
              the slice cabana and terrace grill (with the seating response
              and its ember light); balustrade plus invisible wall at both
-             open ends; the oak-slat soffit for the full length. Zones:
-             Terrace 160 + Props 90 (five more terrace grills; settings on
-             all six), Lawn 58 (two more cabanas), Garden 300 (11 planters
-             with trees, 10 loungers, 2 benches).
+             open ends; the oak-slat soffit for the full length. Zones
+             (offline): Terrace 2,702 + Props 684 (five more terrace grills,
+             six heaters, six light strings; settings on all six), Lawn 340
+             (two more cabanas with their dressing, the game table),
+             Garden 600 (11 planters with trees, pines and the herb box, 10
+             loungers, 4 umbrellas, 2 benches, 2 lean rails, 4 telescopes).
   EastWing   8 x 8 stone floor (its envelope is the x 200 glass line and the
-             facade). Zone: Dining 378 + Props 120 (the wing raft round
-             C1-C3, eight grill tables; settings).
+             facade). Zone (offline): Dining 6,890 + Props 1,205 (the wing
+             raft round C1-C3, the banquette and its eight 6-tops, eight
+             2-tops, the window bar, the station; settings, numbers, station
+             ware).
   Lower      Floors (HWA BlackStone 16 x 16 tiles, UMBRA Walnut boards,
              ECLIPSE Black; UMBRA's and ECLIPSE's run to the facade
              mullions); the dance pit (riser, step at -1, floor at -2, step
@@ -1299,13 +1887,27 @@ Props folder:
              open flat against the vestibule wall; the two UMBRA door
              openings (their bookcase leaves are in Lower/Umbra); the
              private rooms' walnut walls with their screen openings; the
-             glass bar; ceiling skins per zone. Zones (parts, Snapshot): Bar
-             38 + Props 69 (glass bar counter, stools, back-bar; bottles,
-             shakers, tongs), Communal 82 + Props 88 (counter, ember
-             trench, 32 stools; settings, meat), BarLounge 80 + Props 30
-             (five groups with lamps; bottles, tumblers), Rooms 385 + Props 88 (eight
-             4-seat grill tables with hoods and the seating response,
-             screens; settings), HwaCoves 15, Eclipse 5,027 +
+             glass bar; ceiling skins per zone (UMBRA's, CeilingUmbra, in
+             Lacquer). Zones (Snapshot lines, parts and their lights): Bar
+             551 + Props 161 (glass-bar counter with its front, under-bar
+             and beer tower, stools, back-bar with mirrors; bottles,
+             shakers, tongs, tasting flights), Communal 1604 + Props 584
+             (counter, ember trench, the duct with its louvres, 42 stools;
+             places, the shared spread, meat), BarLounge 973 + Props 77
+             (seven groups with lounge chairs and lamps; drinks, candles,
+             menus), Rooms 3696 + Props 981 (the private rooms' grill
+             tables with hoods and the seating response, Korean chairs,
+             kumiko screens, sideboards, byeongpung, coat racks, art, the
+             platform with its soban and cushions; full settings), HwaOpen
+             518 + Props 172 (the two open-floor tables; settings), Nook
+             262 + Props 65 (wing chairs, side table, floor lamp, rug,
+             glass case, plant group, bench, picture light, jamb glow
+             lines), HwaExtras 473 + Props 409 (the inlay, aging cabinet,
+             fridges, slat screens, planters, wall shelving; salt-brick
+             cuts, onggi, ceramics, books), HwaDetail 706 (panelling,
+             skirting and crown, column cladding, thresholds, door pulls,
+             exit and staff signs), HwaCoves 20, HwaCeiling 326 (26
+             downlights, the ceiling services), Eclipse 5114 +
              Props 682 (the DJ platform with its gear,
              stacks and monitors; the VIP booths, rail strips, rail
              tables, host stand, restroom door and champagne wall; the
@@ -1319,22 +1921,30 @@ Props folder:
              the Wash model's haze and mist boxes, the line arrays, the
              LED wall and face, the lasers, the north glass's lines and
              ClubRig; bottle service, champagne, bottles, coat-check
-             props and tea lights), Umbra 830 + Props 209 (bulkhead,
-             coffers, ten
-             chandeliers, nine clusters with rugs, two banquette runs,
-             three booths, the bar, two potted trees, pilasters and
-             sconces, the two bookcase doors with DoorSwing; bottles,
-             tumblers, lamps, books).
+             props and tea lights),
+             Umbra 3443 + Props 1192 (bulkhead, coffers with their gold
+             reveals and the Lacquer ceiling, ten chandeliers, nine
+             clusters with rugs and the card table, two banquette runs,
+             three booths, the bar, two potted trees, pilasters and three
+             sconces, the piano corner, the library with its ladder and
+             fireplace, the humidor, the gramophone, art, four fans, the
+             sills, blind pockets and blinds, the two bookcase doors with
+             DoorSwing, the HWA one with its lit shelf and Lever; bottles,
+             drinks, candles, lamps, menus, books). Phase 5c3's lower zones
+             (offline): Restrooms 160 (the new front, both rooms), Lobby 83;
+             and Rooms gains the seven RoomDown downlights (item 25).
   Lighting   The south raft's downlight and the portal soffit light lines
              for the full length (three lines).
   Spawn      LobbySpawn: plan (68, 138), facing south.
   Sound      One model per sound zone (Sound_<zone>): its emitter carriers
-             (33 in all) with their AudioEmitters, its looping AudioPlayers
+             (35 in all) with their AudioEmitters, its looping AudioPlayers
              (12) and their Wires; Sound_Eclipse also the fader, the filter
              and ClubMuffle (section 14).
-Every grill table (48: 26 indoor on the main floor, 6 terrace, 8 east wing,
-8 in the private rooms) has the seating response. Three swing doors carry
-DoorSwing (the flush door, Bookcase_Hwa, Bookcase_Eclipse); the Eclipse zone's
+Every grill table (64: the main floor's 45 grill places, 29 west of the portal
+and 16 in the east wing; 6 terrace; 13 on the lower floor) has the seating
+response; the main floor's grills smoke and flicker, the terrace's flicker
+(section 13). Seven swing doors carry DoorSwing (the flush door,
+Bookcase_Hwa, Bookcase_Eclipse and the four restroom doors); the Eclipse zone's
 Rig model carries ClubRig. Every fixture carries its light (section 9). The
 shell's lines equal the full-shell build except, from phase 3, the slab
 recess, the floor tiles trimmed to the channels and the slice terrace grill's
@@ -1346,12 +1956,16 @@ the HWA face; PerimeterNorth_Eclipse, PerimeterEast_Eclipse,
 PerimeterSouth_Umbra and PerimeterEast_Umbra gone; EclipseFloor and
 UmbraFloor run on to the glass; the five tinted lower panes; and, from phase
 5c1 (traced): MegaDeckBelow's north strip split round BodyUnderLounge under the
-sunken lounge, and EclipseFloor cut round the lounge. The shell's lawn chunk is
-named LawnBed.
+sunken lounge, and EclipseFloor cut round the lounge; from phase 5c2
+(traced): CeilingUmbra in Lacquer (SmoothPlastic); and, from phase 5j: the
+stair's guards and the void balustrade (Kit.run, Stair.guardRuns), the facade's
+corner posts and fin wedges, and the south raft's G2 caps and turnbuckles
+(5c3). The shell's lawn chunk is named LawnBed.
 Outside the building: Workspace.README, ServerStorage.DalbitBuild (Plan, Kit,
 Snapshot, Build with Structure, Facade, Surfaces, Raft, Furniture, Walls,
-Core, Stair, Fitout, Props, Club, SeatResponse, DoorSwing, ClubMuffle,
-ClubRig), ServerStorage.DalbitContext (ContextPlan, Context, TaxiMotion) and
+Core, Stair, Fitout, Props, Club, Dining, Hall, Service, Circulation,
+Architecture, SeatResponse, DoorSwing, ClubMuffle, ClubRig, Ambient),
+ServerStorage.DalbitContext (ContextPlan, Context, TaxiMotion) and
 Workspace.DalbitContext (the context, section 20), Lighting (Sky,
 Atmosphere, Bloom, SunRays, ColorCorrection), SoundService (acoustic
 simulation on). ServerStorage also holds the 5c1 backups, deleted under
@@ -1398,24 +2012,36 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   user): the four width-12 hall targets (the DJ front and the three
   standing-table lanes) are found only for agent radius 5 or less, because
   the lanes beside the void are 12.00 built (channel cubes to the void
-  balustrade's shoe); the dead-end north-dining aisle at x 136 (6.4 between
-  chair backs, closed by the portal glass) only for radius 2.5 or less.
-  Avatars walk both.
-- Pathfinding on the lower floor, the same limit (accepted by the user, G4-2):
-  "north private rooms (front)" (74, 198), width 12, is found only for agent
-  radius 5 or less; the lane is 13.40 built (stool seat 190.60 to the room
-  front 204.00), and avatars walk it. NPCs there use radius <= 5.
+  balustrade's shoe). Avatars walk them.
+- Pathfinding on the lower floor: "north private rooms (front)" (74, 198),
+  width 12, is found at agent radius 6 (the lane is 13.40 built, stool seat
+  190.60 to the room front 204.00).
 - UMBRA aisle exception (section 4, U10): 3 between seat groups; NPCs do not
   fit between them, so Play pathfinding to UMBRA's seats uses radius <= 1.5.
+- Pathfinding, for the director and the user to accept (phase 5c2's walk
+  gate: 271 targets, 13 NoPath, 6 of them the main floor's accepted limits
+  above): west room 3's five targets fail at radius 3 and pass at 2, and an
+  avatar walks into the room; the navmesh class of G4-2, at the 8-wide gap
+  between the room's two tables (room 4's identical gap passes). The two
+  targets at ECLIPSE's high-top stools at (156, 113) pass at radius 2.
+- The private rooms read very dark in Play: each is lit by its hoods alone
+  (no downlights, by design). More light there is a Lighting or Kit.Light
+  change, the user's call.
+- The dolsot steam uses the default ParticleEmitter texture; the user judges
+  it in Play.
+- Not yet looked at closely (phase 5c2's step agents asked for these): the
+  club lounge chair at 24 parts (HWA bar lounge and UMBRA), the double stiles
+  where a panelled field starts above a sideboard or byeongpung, the candle
+  flame colour, the salt-brick tone and the 7-high glass cases.
 - Deferred nits (the user: finish the core, postpone the nits):
   - pale floor joints: every 0.1 joint of UMBRA's boards and the lower HWA
     tiles shows the pale deck beneath (a crack of light in capture 21); the
     fix, dark underlay sheets, is written and approved in
-    docs/patches/lower-floor-underlay.md;
+    docs/patches/lower-floor-underlay.md; the bright thin line on the
+    slate floor in front of north room 1's screen front is taken as one;
   - a seated avatar's hands and forearms sink slightly into the 0.8 lounge
     chair arms (the user's choice, G4-3); a phase 6 seat animation could
     rest the hands on the arm tops;
-  - UMBRA's ceiling between the coffers is Charcoal (UmbraCeiling);
   - columns C1 and C3 read pale in the fog (not re-checked under the darker
     Lighting);
   - transparent props on the VIP tables may vanish behind the glass rail
@@ -1427,6 +2053,45 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   switch that hides the "_Detail" models at a distance (section 20);
   StreamingMesh imposters are an option.
 - Ordering flow and staff roleplay mechanics are not designed yet.
+- Phase 5c3's place run (5j is live in the place; 5c3 is tested offline,
+  and the counts in section 18 are the offline build's):
+  - the joints gate: on 5j's live Building, scoped to structural members, it
+    went from 496 to 483 offenders with 5j's targets cleared. About 300 are
+    raft slats 0.15 below their fascias, which G2 rebuilds (re-gate after
+    the swap); the rest wait for the gate's refinement (scope by family:
+    structural, Glass, Neon strips and named trims, so the glass rails,
+    dividers and LED strips are covered where they aren't structural;
+    parallel members offset by more than their sections are no joint;
+    EXEMPT rows for door-leaf seams and the parked portal panels' frames,
+    each with a DECISIONS row), GlassNorth's head, mullion and sill at
+    (144, 236) to look at in the place, and DECISIONS 5j-14's cases;
+  - the kitchen door's parked leaf (x 34.8-35.2, y 160-168) against
+    KITCHEN_PASS (6, 164, 36, 168): kitchenLayout stops the pass at the
+    leaf; confirm it in the place;
+  - the terrace vents' clearance over the full spread (the soju bottles and
+    the dolsot; the vent's underside 3.0 against the table top 2.6);
+  - Ambient's new effects in Play: the smoke, the ripples, the flicker and
+    sway, the fans; the grill smoke keeps the default texture (the steam
+    uses the engine's smoke texture, item 25) and may read as sparkles;
+  - the moon's glow through its skin, and ECLIPSE's north glass lines' L1
+    corner (the "different depth" in the user's capture);
+  - for the pathfinding gate, hold the four restroom doors open (HoldOpen)
+    with the other swing doors;
+  - the swap's building.sums and vertical-slice.sums and the locks gate's
+    structural count.
+- The west stair inner guard's T with its slot guard keeps a 0.667 step: its
+  flight's nosing at LANDING_N stands above the landing, and a flush joint
+  there would leave an unguarded pocket (DECISIONS 5j). Kept.
+- The facade fins' roots: each fin's root, cut on its mullion's outer face at
+  FIN_ANGLE, is 0.662 long against the mullion's 0.3 face, so it overhangs
+  the mullion either side (seated as member plus wedge, no gap). A note for
+  the end review.
+- Exit signs differ between the floors: HWA lower's hang on rods
+  (Lower/HwaDetail), the main floor's are wall- or transom-mounted with
+  Ceramic lettering (Circulation). Unify at the end review if wanted.
+- The I10 mullion detail is built twice, by Build/Architecture on the main
+  floor and by Build.luau's UMBRA zone (a local); one constructor could
+  serve both.
 - ECLIPSE life (phase 6e, docs/detail-notes/6e.md): the dancers' push
   (Kit.ClubLife.NpcHeft 3) is the user's to judge in Play; ClubRig's
   SpectrumEnabled costs client CPU (watch it in the live F9 check); the
