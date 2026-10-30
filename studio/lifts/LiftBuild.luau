@@ -20,8 +20,8 @@
 --                  door's upper (y) edge, clear of the leaves' path (they slide inside the front wall): a black glass
 --                  faceplate (Finish.LiftButtonPlate) in its brass bezel (CarPanelBezel, Kit.trimFrame, 4 members),
 --                  a button per live floor marked with its key, highest at the top, over the door open and door close
---                  pair (OpenText on the rider's left, CloseText on the right); each button a ButtonRing and a Button
---                  cap (plate below). Decorative: the HUD works the lift. Lifts lights a floor's ring while that
+--                  pair (Kit.Display's DoorOpen on the rider's left, DoorClose on the right); each button a ButtonRing
+--                  and a Button cap (below). Decorative: the HUD works the lift. Lifts lights a floor's ring while that
 --                  floor is one of the car's calls, the open ring while the doors open and the close ring while they
 --                  close
 --   CarDisplay     the LED floor display over the doors on the front wall's inner face (below), centred on the band
@@ -42,8 +42,8 @@
 -- The look is Kit.Display's (the house UI kit: black glass, cool-white LED, the dot-drawn arrow), read directly.
 -- A button (both panels; Kit.Lifts.Button): ButtonRing, a disc ring wider than the cap, COPLANAR_SET proud of the glass
 -- (Finish.LiftButtonRing at rest, LiftButtonLit lit), and Button, the cap (Finish.LiftButton) COPLANAR_SET proud of
--- the ring, its mark in a self-lit SurfaceGui on its outer face: a floor key or a door symbol in Kit.Display's Led, or
--- the arrow drawn in Led dots; dimmed by LedDim until lit. The rings and caps are decor (no collision or touch).
+-- the ring, its mark in a self-lit SurfaceGui on its outer face: a floor key in Kit.Display's Led, or the arrow or a
+-- door symbol drawn in Led dots; dimmed by LedDim until lit. The rings and caps are decor (no collision or touch).
 -- An LED floor display (Kit.Lifts.Display; over every landing door and in every car): a black glass faceplate as wide
 -- as the door in its brass bezel (DisplayGlass, DisplayGlassBezel), and Display, the screen (Finish.LiftScreen) inset
 -- in it, COPLANAR_SET proud of the glass, tagged DisplayTag with LiftCar (the car it shows), carrying a self-lit
@@ -67,7 +67,13 @@ local UI = Kit.Display
 -- Kit.Display's fonts as FontFaces: digits and the arrow, and words (Hangul included)
 local DIGITS = Font.new(UI.Font, Enum.FontWeight[UI.FontWeight])
 local WORDS = Font.new(UI.LabelFont, Enum.FontWeight[UI.LabelFontWeight])
-local ARROW = string.split(UI.Arrow, ",") -- the arrow's dot rows, top to bottom, pointing up
+-- Kit.Display's dot bitmaps as rows, top to bottom: the arrow pointing up and turned down, and the door symbols
+local ARROW = string.split(UI.Arrow, ",")
+local ARROW_DOWN = table.create(#ARROW)
+for k = #ARROW, 1, -1 do
+	table.insert(ARROW_DOWN, ARROW[k])
+end
+local DOOR_OPEN, DOOR_CLOSE = string.split(UI.DoorOpen, ","), string.split(UI.DoorClose, ",")
 
 -- the world offset that slides leaf fully open: its own width and COPLANAR_SET along axis, away from the door's middle
 -- mid, so the open leaf's leading edge parks inside its jamb, never in the jamb's face (z-fighting)
@@ -119,12 +125,12 @@ local function frame(parent: Instance, name: string, x: number, y: number, w: nu
 	return f
 end
 
--- Kit.Display's arrow drawn in Led dots filling parent (a frame as wide as the arrow's columns and as tall as its
--- rows), pointing up, or down (its rows bottom to top): a frame per run of lit dots in a row. Returns the dots.
-local function arrow(parent: Instance, up: boolean): { Frame }
-	local rows, dots = #ARROW, {}
+-- a dot bitmap (rows top to bottom, "#" lit) drawn in Led dots filling parent, a frame of the bitmap's aspect (its
+-- columns over its rows, as the dots are square): a frame per run of lit dots in a row. Returns the dots.
+local function dots(parent: Instance, bitmap: { string }): { Frame }
+	local rows, out = #bitmap, {}
 	for k = 1, rows do
-		local row = ARROW[if up then k else rows + 1 - k]
+		local row = bitmap[k]
 		local cols = #row
 		local c = 1
 		while c <= cols do
@@ -135,11 +141,11 @@ local function arrow(parent: Instance, up: boolean): { Frame }
 			local dot = frame(parent, "Dot", (c0 - 1) / cols, (k - 1) / rows, (c1 - c0 + 1) / cols, 1 / rows)
 			dot.BackgroundColor3 = UI.Led
 			dot.BackgroundTransparency = 0
-			table.insert(dots, dot)
+			table.insert(out, dot)
 			c = c1 + 1
 		end
 	end
-	return dots
+	return out
 end
 
 -- a text label in parent: x and width, top and height as shares of the parent, in font, Led
@@ -160,21 +166,23 @@ end
 
 -- A flush round button on a faceplate whose glass face is the plane plan x = front, facing out, centred at (y, zc): its
 -- ring and its cap with mark on the cap's outer face (a Kit.tube's local X runs from its first point to its second, so
--- its Right face looks out): a text in font, or with arrowWay set (+1 up, -1 down) the dot-drawn arrow. The mark starts
--- dim (LedDim). Returns the button: { ring, marks (the GuiObjects Lifts lights) }.
-local function button(m: Instance, front: number, out: number, y: number, zc: number, mark: string?, font: Font?,
-	arrowWay: number?)
+-- its Right face looks out): a text in font, or a dot bitmap (Kit.Display's arrow or door symbols). The mark starts dim
+-- (LedDim). Returns the button: { ring, marks (the GuiObjects Lifts lights) }.
+local function button(m: Instance, front: number, out: number, y: number, zc: number, mark: string | { string },
+	font: Font?)
 	local b, set = L.Button, D.COPLANAR_SET
 	local ring = Kit.tube(m, "ButtonRing", front, y, zc, front + out * set, y, zc, b.r + b.ring, F.LiftButtonRing,
 		{ decor = true })
 	local cap = Kit.tube(m, "Button", front, y, zc, front + out * 2 * set, y, zc, b.r, F.LiftButton, { decor = true })
 	local gui = ledGui(cap, Enum.NormalId.Right, b.pps)
 	local marks
-	if arrowWay then
-		-- the arrow's box: b.mark of the cap tall, its columns' share of that wide
-		local h = b.mark
-		local w = h * #ARROW[1] / #ARROW
-		marks = arrow(frame(gui, "Mark", (1 - w) / 2, (1 - h) / 2, w, h), arrowWay > 0)
+	if type(mark) == "table" then
+		-- the bitmap's box, its aspect the bitmap's, its diagonal the b.mark square's, so it stays inside the cap's
+		-- circle as the square does
+		local aspect = #mark[1] / #mark
+		local h = b.mark * math.sqrt(2 / (1 + aspect * aspect))
+		local w = aspect * h
+		marks = dots(frame(gui, "Mark", (1 - w) / 2, (1 - h) / 2, w, h), mark)
 		for _, dot in marks do
 			dot.BackgroundTransparency = UI.LedDim
 		end
@@ -211,7 +219,7 @@ local function display(m: Instance, prefix: string, face: number, out: number, s
 	for _, way in { "Up", "Down" } do
 		local a = frame(box, way, 0, (1 - 1 / tall) / 2, 1, 1 / tall)
 		a.Visible = false
-		arrow(a, way == "Up")
+		dots(a, if way == "Up" then ARROW else ARROW_DOWN)
 	end
 	label(gui, "Number", nb[1], nb[2] - nb[1], 0, band, DIGITS, floor)
 	local f = L.Floors[floor]
@@ -271,8 +279,8 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 		buttons.floors[key] = button(m, front, s.out, py, top - (#floors - k) * pitch, key, DIGITS)
 	end
 	local zDoors = top - #floors * pitch
-	buttons.open = button(m, front, s.out, py - s.out * pitch / 2, zDoors, L.OpenText, WORDS)
-	buttons.close = button(m, front, s.out, py + s.out * pitch / 2, zDoors, L.CloseText, WORDS)
+	buttons.open = button(m, front, s.out, py - s.out * pitch / 2, zDoors, DOOR_OPEN)
+	buttons.close = button(m, front, s.out, py + s.out * pitch / 2, zDoors, DOOR_CLOSE)
 	-- the floor display over the doors, centred on the band between the door head and the ceiling
 	display(m, "CarDisplay", s.frontIn, s.out, { door.a0, door.a1 }, z + Plan.DOOR_H + (L.CarHead - L.Display.h) / 2,
 		m.Name, L.MAIN)
@@ -348,7 +356,7 @@ function LiftBuild.landing(folder: Instance, floor: string, doors, floors: { str
 		local buttons = {}
 		for k, way in ways do
 			local zb = zc + ((#ways + 1) / 2 - k) * L.Button.pitch
-			table.insert(buttons, button(m, front, inward, y, zb, nil, nil, way))
+			table.insert(buttons, button(m, front, inward, y, zb, if way > 0 then ARROW else ARROW_DOWN))
 		end
 		local a = Instance.new("Attachment")
 		a.Name = "Prompt"
