@@ -5,8 +5,10 @@
 --   NpcWalk.playerRoots()            -- every player character's HumanoidRootPart
 --   NpcWalk.newPath(cfg)             -- a PathfindingService path for an NPC: no jumping or climbing
 --   NpcWalk.sidestep(npc, toward)    -- a step aside from the nearest player just ahead, or nil
---   NpcWalk.walkTo(npc, goal, reach) -- walk to goal (a floor point); true on arrival within reach, else false and
---                                    -- why ("NoPath" or "Stuck")
+--   NpcWalk.walkTo(npc, goal, reach, through) -- walk to goal (a floor point); true on arrival within reach, else
+--                                    -- false and why ("NoPath" or "Stuck"); through: arrive still walking
+--   NpcWalk.stats                    -- counts since the server started (below), for the Play run
+--   NpcWalk.publish(folder, period)  -- write stats onto folder's attributes every period seconds while it is parented
 --   NpcWalk.walkBack(npc, goal, reach, face) -- walk back to a spot as a plain walk (a dancer pushed off its spot),
 --                                    -- set onto it only when stuck; true when it walked there, else false and why
 --   NpcWalk.setOnto(npc, goal, face) -- the reset: set onto goal (a floor point) facing face (a rotation), or as it is
@@ -23,18 +25,24 @@
 --   NpcWalk.slide(npc, from, to)     -- seated on from: slide along the bench to to (SeatGroups.bench) over SlideTime,
 --                                    -- seated all the way, and sit in to; true when seated there
 --
--- Walking uses PathfindingService (AgentRadius and AgentHeight, no jumping). A walker with no progress (a new
--- waypoint, or ProgressMin closer to this one) for BlockedTime re-plans. It gives up only when it is truly stuck: no
--- path, or no progress for StuckTime (one clock across its re-plans). However long a walk takes, a walker making
--- progress keeps walking; nothing here moves an NPC without walking except setOnto, which callers use only after a
--- walk gave up, and slide, which moves a sitter along a bench. It steps AvoidStep aside from the nearest player within AvoidRadius ahead of it (the dot product over
--- AvoidCone). It updates every Tick seconds.
+-- Walking uses PathfindingService (AgentRadius, AgentHeight and WaypointSpacing, no jumping). The walker heads for the
+-- next waypoint once it is within WaypointLookahead of the current one, so it walks through the path's waypoints
+-- without stopping at any; only goal is reached within reach. A walker with no progress (a new waypoint, or ProgressMin
+-- closer to this one) for BlockedTime re-plans. It gives up only when it is truly stuck: no path, or no progress for
+-- StuckTime (one clock across its re-plans). However long a walk takes, a walker making progress keeps walking; nothing
+-- here moves an NPC without walking except setOnto, which callers use only after a walk gave up, and slide, which moves
+-- a sitter along a bench. It steps AvoidStep aside from the nearest player within AvoidRadius ahead of it (the dot
+-- product over AvoidCone). It updates every Tick seconds.
 --
--- cfg: AgentRadius, AgentHeight, StuckTime, WaypointReach, ProgressMin, BlockedTime, Tick, AvoidRadius,
--- AvoidCone, AvoidStep, ApproachGap (past a seat's edge), FloorProbe (the floor raycast's depth under a point),
--- FloorExclude (the instances the floor raycast and the clearance check ignore: the caller's NPCs), StandRoom and
--- StandStep (the clearance box), StandTime, StandRings and StandDirs (the rings searched for a place to stand by a
--- seat), SlideTime (seconds a slide along a bench takes), and NpcBody's.
+-- stats: walkTicks (walk updates) and slowTicks (those of them, after a path's first, with the walker under MovingSpeed
+-- short of its goal: stopped mid-walk, by a blocker or a stall).
+--
+-- cfg: AgentRadius, AgentHeight, WaypointSpacing, WaypointLookahead, StuckTime, WaypointReach (a step off a seat's
+-- arrival), ProgressMin, BlockedTime, Tick, AvoidRadius, AvoidCone, AvoidStep, MovingSpeed, ApproachGap (past a seat's
+-- edge), FloorProbe (the floor raycast's depth under a point), FloorExclude (the instances the floor raycast and the
+-- clearance check ignore: the caller's NPCs), StandRoom and StandStep (the clearance box), StandTime, StandRings and
+-- StandDirs (the rings searched for a place to stand by a seat), SlideTime (seconds a slide along a bench takes), and
+-- NpcBody's.
 -- Mirror of studio/npc/NpcWalk.luau in the project folder.
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
@@ -43,6 +51,8 @@ local RunService = game:GetService("RunService")
 local NpcBody = require(script.Parent:WaitForChild("NpcBody"))
 
 local NpcWalk = {}
+
+NpcWalk.stats = { walkTicks = 0, slowTicks = 0 }
 
 local function flat(p)
 	return Vector3.new(p.X, 0, p.Z)
@@ -199,6 +209,7 @@ function NpcWalk.newPath(cfg)
 	return PathfindingService:CreatePath({
 		AgentRadius = cfg.AgentRadius,
 		AgentHeight = cfg.AgentHeight,
+		WaypointSpacing = cfg.WaypointSpacing,
 		AgentCanJump = false,
 		AgentCanClimb = false,
 	})
@@ -233,8 +244,9 @@ end
 
 -- Walk to goal (a floor point) along a path; true on arrival within reach. Re-plans when blocked; false and "NoPath"
 -- when no path is found, false and "Stuck" after StuckTime without progress. It never moves the walker without
--- walking. A seated walker is unseated (its seat's claim is the caller's to release).
-function NpcWalk.walkTo(npc, goal, reach)
+-- walking. A seated walker is unseated (its seat's claim is the caller's to release). Arrival stops the walker, except
+-- through: it walks on toward goal, so a caller walking on at once (the next piece of a longer way) never stops it.
+function NpcWalk.walkTo(npc, goal, reach, through)
 	local cfg = npc.cfg
 	if npc.humanoid.SeatPart then
 		NpcBody.unseat(npc)
@@ -258,17 +270,25 @@ function NpcWalk.walkTo(npc, goal, reach)
 		end)
 		-- a new path's first distance is where it starts, not progress
 		local lastIndex, lastDist, lastTime = index, nil, os.clock()
-		local arrived = false
+		local arrived, first = false, true
 		while not blocked do
 			if (flat(npc.root.Position) - flat(goal)).Magnitude <= reach then
 				arrived = true
 				break
 			end
-			local wp = points[index].Position
-			if (flat(npc.root.Position) - flat(wp)).Magnitude <= cfg.WaypointReach and index < #points then
-				index += 1
-				wp = points[index].Position
+			local stats = NpcWalk.stats
+			stats.walkTicks += 1
+			if not first and flat(npc.root.AssemblyLinearVelocity).Magnitude < cfg.MovingSpeed then
+				stats.slowTicks += 1
 			end
+			first = false
+			-- the next waypoint once within WaypointLookahead of this one (several at a tight corner); the last one only
+			-- by the goal's reach above
+			local at = flat(npc.root.Position)
+			while index < #points and (at - flat(points[index].Position)).Magnitude <= cfg.WaypointLookahead do
+				index += 1
+			end
+			local wp = points[index].Position
 			npc.humanoid:MoveTo(NpcWalk.sidestep(npc, wp) or wp)
 			NpcBody.animate(npc)
 			-- progress: a new waypoint, or ProgressMin closer to this one; none for BlockedTime re-plans
@@ -289,11 +309,24 @@ function NpcWalk.walkTo(npc, goal, reach)
 		end
 		conn:Disconnect()
 		if arrived then
-			npc.humanoid:MoveTo(npc.root.Position)
+			if not through then
+				npc.humanoid:MoveTo(npc.root.Position)
+			end
 			NpcBody.animate(npc)
 			return true
 		end
 	end
+end
+
+function NpcWalk.publish(folder, period)
+	task.spawn(function()
+		while folder.Parent do
+			for name, n in NpcWalk.stats do
+				folder:SetAttribute(name, n)
+			end
+			task.wait(period)
+		end
+	end)
 end
 
 -- the reset: set onto goal (a floor point), facing face (a rotation) or as it stands; off any seat first

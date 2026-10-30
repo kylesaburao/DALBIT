@@ -51,6 +51,8 @@
 -- stepping out of the main lift core: a bow and the line on every client. The rest are anchored at their posts facing
 -- their work, looping it (Kit.Npc.Work). A player sitting at a free table gets a server's visit once per sitting.
 --
+-- Counts: ServerStorage.<Kit.Npc.StatsFolder> carries NpcWalk.stats as attributes, written every StatsTick seconds.
+--
 -- Walla: each walla zone's Building.Sound.Sound_<zone> gets WallaLevel (0..1) from its seat zones' seated count (5d's
 -- beds read it); a missing model is skipped. Every NPC here carries the CollectionService tag Kit.Npc.Tag.
 -- Mirror of studio/npc/Life.server.luau in the project folder.
@@ -128,6 +130,7 @@ end
 
 cleanOld(ReplicatedStorage, "DalbitHouse")
 cleanOld(workspace, "DalbitHouse")
+cleanOld(ServerStorage, C.StatsFolder)
 
 local config = Instance.new("Configuration")
 config.Name = "DalbitHouse"
@@ -142,6 +145,12 @@ config.Parent = ReplicatedStorage
 local house = Instance.new("Folder")
 house.Name = "DalbitHouse"
 house.Parent = workspace
+
+-- every NPC's walking counts (NpcWalk.stats: the house's, ClubLife's and the pedestrians' walks), for the Play run
+local stats = Instance.new("Folder")
+stats.Name = C.StatsFolder
+stats.Parent = ServerStorage
+NpcWalk.publish(stats, C.StatsTick)
 
 -- the modules' values: Kit.Npc's, with the path agent's height and the floor raycast ignoring the NPCs (the house's and
 -- ClubLife's crowd, set each pass); narrowCfg for walks into or out of a narrow venue
@@ -205,6 +214,7 @@ script.Destroying:Connect(function()
 	end
 	house:Destroy()
 	config:Destroy()
+	stats:Destroy()
 end)
 
 -- ---------------------------------------------------------------- the Building's tables and doors
