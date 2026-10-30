@@ -137,6 +137,18 @@
           "$path": "studio/context/ContextPlan.luau",
           "$ignoreUnknownInstances": true
         },
+        "District": {
+          "$path": "studio/context/District.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "DistrictPlan": {
+          "$path": "studio/context/DistrictPlan.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Shophouse": {
+          "$path": "studio/context/Shophouse.luau",
+          "$ignoreUnknownInstances": true
+        },
         "TaxiMotion": {
           "$path": "studio/context/TaxiMotion.client.luau",
           "$properties": {
