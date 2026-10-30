@@ -1,0 +1,2292 @@
+#!/usr/bin/env python3
+"""Phase 5o ground district plan: streets, blocks, buildings, layered levels, traffic and walkers.
+
+Usage: district_plan.py [OUT.svg] [DistrictPlan.luau]
+Source of truth for the ground district at the foot of the towers (draft for b1's review).
+It prints the checks (PASS or FAIL lines, like plans/render_plan.py), writes a plan drawing
+and exports the generated Luau table DistrictPlan.luau.
+
+Frames: plan x east, plan y north (as context_plan.py). Heights here are studs above the
+street (z_local); world Y = GROUND_Z + z_local, world X = plan x, world Z = -plan y.
+Tower data (slots, design extents, GROUND_Z, the floor module) come read-only from
+context_plan.py; the own tower's core and lift lobby from studio/build/Plan.luau.
+"""
+import bisect
+import math
+import random
+import re
+import runpy
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
+GROUND_Z = CP["GROUND_Z"]
+FLOOR = CP["OWN_TOWER_FLOOR"]            # the building floor module (Plan Z_MAIN - Z_LOWER)
+PLATE = CP["PLATE"]
+PLAN_TEXT = (HERE.parent / "build" / "Plan.luau").read_text()
+
+
+def plan_table(name):
+    m = re.search(r"^\t" + name + r" = \{([^}]*)\},$", PLAN_TEXT, re.M)
+    return [float(v) for v in m.group(1).split(",")]
+
+
+CORE = plan_table("CORE")                # x0, y0, x1, y1 of the lift core (both lift banks)
+CORE_DOOR = plan_table("CORE_DOOR")      # x0, x1 of the core's south lobby door
+LOBBY_AXIS = (CORE_DOOR[0] + CORE_DOOR[1]) / 2
+
+SEED = 20261030
+M_PER_STUD = CP["M_PER_STUD"]
+
+# --- towers -------------------------------------------------------------------------
+# Ground footprint = the slot rect joined with every design extent that is not a sky bridge
+# (NE-a's bridge rect is at altitude). Near towers get a street lobby at `lobby` (face, along).
+OWN = dict(name="Dalbit", rect=(0.0, 0.0, PLATE, PLATE))
+LOBBY_FACE = dict(NW="S", **{"NE-a": "S", "NE-b": "S"}, E="W", SE="N", SW="N")
+
+
+def ground_rect(t):
+    rs = [CP["rect"](t)] + CP["extents"](t)[:1 if "bridge" in t else None]
+    return (min(r[0] for r in rs), min(r[1] for r in rs), max(r[2] for r in rs), max(r[3] for r in rs))
+
+
+TOWERS = {t["name"]: dict(name=t["name"], tier=t["tier"], design=t["design"], rect=ground_rect(t), c=t["c"])
+          for t in CP["TOWERS"]}
+NEAR = [n for n, t in TOWERS.items() if t["tier"] == "near"]
+
+# --- scale and levels (studs) -------------------------------------------------------
+LANE = 11                 # 3.3 m: a Korean urban lane is 3.0-3.5 m
+FILLET = 24               # curb corner radius at every street corner (7 m, a bus corner)
+APRON = 2                 # a flush, mountable paving band inside each fillet (a truck apron) for rear off-tracking
+SETBACK = 30              # a tower's plaza: at least this far from any curb
+BUS_H = 11                # 3.3 m city bus, the tallest vehicle
+CLEAR_MARGIN = 6          # over the bus: 17 studs (5.1 m) clear, above Korea's 4.5 m road standard
+SIGN_ZONE = 3             # signal heads and street signs hang in this band under a deck
+DECK_DEPTH = 4            # deck slab plus beams
+DECK_Z = BUS_H + CLEAR_MARGIN + SIGN_ZONE + DECK_DEPTH   # walking surface of the deck and bridges
+SUNKEN_Z = -14            # the sunken market floor (14 one-stud risers, README section 2)
+TREAD = 2                 # stair tread; risers are one stud (README section 2)
+GROUND_STOREY = DECK_Z    # shophouse ground floors are as tall as the deck, so it meets their second floors
+LEVELS = dict(sunken=SUNKEN_Z, street=0, deck=DECK_Z)
+MIN_WIDTH = dict(sidewalk=8, alley=12, plaza=8, crosswalk=8, sunken=8, deck=12, bridge=12, stair=12)
+
+# --- streets ------------------------------------------------------------------------
+# Korean names, all original (no real streets). EW streets: c = plan y; NS streets: c = plan x.
+# span = the centrelines of the cross streets at the two ends. lanes per direction; median
+# width; sidewalks (south/west side, north/east side).
+STREETS = [
+    dict(id="BV", name="Dalbit-daero", kr="달빛대로", axis="EW", c=-200, span=(-412, 965), lanes=3, median=10, sw=(16, 16),
+         note="the boulevard: Dalbit's plaza to the north, SW and SE to the south"),
+    dict(id="NS", name="Byeolbit-ro", kr="별빛로", axis="EW", c=430, span=(-412, 965), lanes=2, median=0, sw=(12, 12),
+         note="north of Dalbit; the north towers' lobbies face it"),
+    dict(id="NE", name="Gureum-gil", kr="구름길", axis="EW", c=792, span=(-412, 965), lanes=1, median=0, sw=(8, 8),
+         note="north edge"),
+    dict(id="SE", name="Noeul-gil", kr="노을길", axis="EW", c=-684, span=(-412, 740), lanes=2, median=0, sw=(8, 8),
+         note="south edge"),
+    dict(id="WE", name="Baram-gil", kr="바람길", axis="NS", c=-412, span=(-684, 792), lanes=1, median=0, sw=(8, 8),
+         note="west edge"),
+    dict(id="WS", name="Namu-gil", kr="나무길", axis="NS", c=-50, span=(-684, 792), lanes=1, median=0, sw=(8, 8),
+         note="west of Dalbit"),
+    dict(id="SS", name="Dol-gil", kr="돌길", axis="NS", c=120, span=(-684, -200), lanes=1, median=0, sw=(8, 8),
+         note="between SW and SE"),
+    dict(id="AV", name="Haneul-ro", kr="하늘로", axis="NS", c=312, span=(-200, 792), lanes=2, median=0, sw=(14, 14),
+         note="the avenue: Dalbit to the west, NE-a to the east; ends on the boulevard facing SE"),
+    dict(id="JG", name="Ok-gil", kr="옥길", axis="NS", c=600, span=(-200, 430), lanes=1, median=0, sw=(8, 8),
+         note="west of the Jade Pagoda (E)"),
+    dict(id="YG", name="Yong-gil", kr="용길", axis="NS", c=740, span=(-684, -200), lanes=1, median=0, sw=(8, 8),
+         note="east of the Dragon Garden (SE)"),
+    dict(id="EE", name="Saebyeok-gil", kr="새벽길", axis="NS", c=965, span=(-200, 792), lanes=1, median=0, sw=(8, 8),
+         note="east edge"),
+]
+ST = {s["id"]: s for s in STREETS}
+for s in STREETS:
+    s["half"] = s["median"] / 2 + s["lanes"] * LANE
+    s["width"] = 2 * s["half"]
+
+
+def street_at(s, k):
+    """Bounds of a street's roadway: x0, y0, x1, y1 between its end streets' far curbs."""
+    a, b = s["span"]
+    if s["axis"] == "EW":
+        ea = [o for o in STREETS if o["axis"] == "NS" and o["c"] == a][0]
+        eb = [o for o in STREETS if o["axis"] == "NS" and o["c"] == b][0]
+        return (a - ea["half"], s["c"] - s["half"], b + eb["half"], s["c"] + s["half"])
+    ea = [o for o in STREETS if o["axis"] == "EW" and o["c"] == a][0]
+    eb = [o for o in STREETS if o["axis"] == "EW" and o["c"] == b][0]
+    return (s["c"] - s["half"], a - ea["half"], s["c"] + s["half"], b + eb["half"])
+
+
+# --- intersections ------------------------------------------------------------------
+CW, STOP_GAP = 10, 2          # crosswalk: gap past the box, width; stop line before it
+CW_GAP = FILLET // 2                     # the crosswalk starts where the curb fillet has nearly straightened
+APPROACH = CW_GAP + CW + STOP_GAP        # stop line distance past the box edge
+NODES = {}
+for e in STREETS:
+    if e["axis"] != "EW":
+        continue
+    for n in STREETS:
+        if n["axis"] != "NS":
+            continue
+        if not (e["span"][0] <= n["c"] <= e["span"][1] and n["span"][0] <= e["c"] <= n["span"][1]):
+            continue
+        legs = []
+        if n["span"][1] > e["c"]:
+            legs.append("N")
+        if n["span"][0] < e["c"]:
+            legs.append("S")
+        if e["span"][1] > n["c"]:
+            legs.append("E")
+        if e["span"][0] < n["c"]:
+            legs.append("W")
+        nid = f'{e["id"]}x{n["id"]}'
+        NODES[nid] = dict(id=nid, ew=e["id"], ns=n["id"], x=n["c"], y=e["c"], hx=n["half"], hy=e["half"],
+                          legs=legs, signal=True, offset=0)   # corners too: two loops turn at each
+for nd in NODES.values():
+    nd["box"] = (nd["x"] - nd["hx"], nd["y"] - nd["hy"], nd["x"] + nd["hx"], nd["y"] + nd["hy"])
+
+
+def crosswalks(nd):
+    """Crosswalk rects on a node's legs: (leg, rect, length across the roadway)."""
+    x0, y0, x1, y1 = nd["box"]
+    out = []
+    for leg in nd["legs"]:
+        if leg == "N":
+            out.append((leg, (x0 - 1, y1 + CW_GAP, x1 + 1, y1 + CW_GAP + CW), x1 - x0))
+        if leg == "S":
+            out.append((leg, (x0 - 1, y0 - CW_GAP - CW, x1 + 1, y0 - CW_GAP), x1 - x0))
+        if leg == "E":
+            out.append((leg, (x1 + CW_GAP, y0 - 1, x1 + CW_GAP + CW, y1 + 1), y1 - y0))
+        if leg == "W":
+            out.append((leg, (x0 - CW_GAP - CW, y0 - 1, x0 - CW_GAP, y1 + 1), y1 - y0))
+    return out
+
+
+# --- signals ------------------------------------------------------------------------
+# One cycle for every signalised node (offsets all 0: the simplest schedule that reads right).
+# A = the east-west approaches, B = the north-south approaches, P = an exclusive pedestrian
+# phase: every crosswalk, plus the diagonals (Seoul's scramble crossings), walks together, so
+# turning cars never meet walkers and nothing needs a yield rule.
+CYCLE = 60
+PHASES = [  # name, green, amber, all-red (s), in order
+    ("A", 16, 3, 1),
+    ("B", 16, 3, 1),
+    ("P", 12, 6, 2),     # P: walk, flashing don't-walk, all-red
+]
+AMBER_ENTRY = 1.0        # a car may still cross the stop line this long into amber
+REACTION = 1.0           # a stopped leader moves this long after its green starts
+PH = {}
+_t = 0
+for _n, _g, _a, _r in PHASES:
+    PH[_n] = dict(start=_t, green_end=_t + _g, amber_end=_t + _g + _a, end=_t + _g + _a + _r)
+    _t += _g + _a + _r
+assert _t == CYCLE
+
+
+def phase_window(phase, t, off=0):
+    """Green start at or before t's cycle (absolute), for the given phase."""
+    k = math.floor((t - off - PH[phase]["start"]) / CYCLE)
+    return off + PH[phase]["start"] + k * CYCLE
+
+
+# --- cars ---------------------------------------------------------------------------
+# Lengths (studs; 1 stud ~0.3 m, the avatar-adjusted scale of README section 2), each a
+# 2100 EV of the user's list (Q7: original designs, no brands).
+CAR_TYPES = dict(
+    two_seater=dict(len=14, wid=6.5, h=5.5, why="4.2 m: two R15s side by side and a 5-wide door; a city microcar"),
+    pod=dict(len=15, wid=7, h=7, why="4.5 m: a boxy autonomous pod, facing benches for four"),
+    sedan=dict(len=18, wid=7, h=5, why="5.4 m: a long-wheelbase lounge sedan (2100's 'futuristic Tesla')"),
+    robotaxi=dict(len=20, wid=7.5, h=7, why="6 m: a lounge cabin with an 8-wide sliding door, like 6a's party size"),
+    van=dict(len=24, wid=8, h=9, why="7.2 m: a delivery van with a rear box"),
+    bus=dict(len=30, wid=8.5, h=BUS_H, why="9 m: a Seoul maeul (neighbourhood) bus, short enough for the corners"),
+)
+CAR_SLOTS = 40            # the user's Q4: 40 cars and 24 walkers
+WALKERS = 24
+CRUISE = 40               # 12 m/s, 43 km/h: a city street
+BUS_CRUISE = 30
+ACCEL, DECEL = 8, 10      # 2.4 and 3 m/s2
+A_LAT = 10                # turn speed: sqrt(A_LAT * radius), 3 m/s2 sideways
+REST_GAP = 7              # bumper to bumper in a queue
+FOLLOW_LAG = 1.0          # each car in a platoon starts this long after the one ahead (queue discharge)
+MIN_GAP = 6               # check: bumper gap in a lane
+OVERHANG = (0.18, 0.22)   # front and rear overhang past the axles, shares of the length (a bus: 7 and 9)
+MIN_SIDE = 1.5            # check: body to body between cars of different loops (adjacent lanes)
+TURN_LEG = dict(right=20, left=24)
+RIGHT_SWING = 3           # right turns bow this far out from the inner corner at their apex x 2
+ALLOWED_CYCLES = (2, 3, 4, 6)   # laps in whole cycles: the schedule repeats every CYCLE x 12
+UTURN_R = (ST["BV"]["median"] + LANE) / 2     # inner lane to inner lane across the median
+BUS_DWELL = 15
+
+# arrow: a right-turn arrow moves a loop's turn at a node into another phase (the bus turning
+# right off Byeolbit-ro beside the through lane would swing its tail into it).
+# Loops: corners in travel order (node ids, or ("U", x) for a U-turn on the boulevard) and the
+# lane index of each leg (0 = curb). Clockwise loops only turn right; RING runs the edge streets
+# anticlockwise (its left turns are at the unsignalised corners, where nothing crosses).
+# platoons x members: every platoon is one leader's profile shifted by whole cycles.
+LOOPS = [
+    dict(id="BUS", corners=["NSxWS", "NSxAV", "BVxAV", "BVxWS"], lanes=[0, 0, 0, 0], cruise=BUS_CRUISE,
+         platoons=[["bus"], ["bus"]], stop=True, colour="#b5651d", arrow={"NSxAV": "B"}, swing=7,
+         note="Dalbit's block, curb lanes; stops at the transit stop in front of Dalbit's plaza"),
+    dict(id="DAERO_W", corners=["NSxWE", "NSxEE", "BVxEE", "BVxWE"], lanes=[1, 0, 1, 0], cruise=CRUISE,
+         platoons=[["sedan", "robotaxi", "van", "two_seater"], ["robotaxi", "sedan", "pod"],
+                   ["van", "sedan", "two_seater"]], colour="#c0392b",
+         note="westbound boulevard through traffic (middle lane); back east on Byeolbit-ro"),
+    dict(id="DAERO_E", corners=["BVxWE", "BVxYG", "SExYG", "SExWE"], lanes=[1, 0, 1, 0], cruise=CRUISE,
+         platoons=[["robotaxi", "sedan", "van"], ["sedan", "pod", "robotaxi"], ["two_seater", "sedan", "van"]],
+         colour="#2e86c1", note="eastbound boulevard through traffic (middle lane); back west on Noeul-gil"),
+    dict(id="RING", corners=["NExEE", "NExWE", "SExWE", "SExYG", "BVxYG", "BVxEE"], lanes=[0, 0, 0, 0, 0, 0],
+         cruise=CRUISE, platoons=[["van", "sedan"], ["robotaxi", "two_seater"], ["sedan", "van"], ["pod", "sedan"]],
+         colour="#7d3c98", note="the edge streets, anticlockwise (outer lanes)"),
+    dict(id="SHUTTLE", corners=[("U", -372), ("U", 926)], lanes=[2, 2], cruise=CRUISE,
+         platoons=[["pod", "pod"], ["two_seater", "pod"]], colour="#148f77",
+         note="boulevard inner lanes, U-turns at both ends through the median gaps"),
+    dict(id="JADE", corners=["NSxAV", "NSxJG", "BVxJG", "BVxAV"], lanes=[0, 0, 0, 0], cruise=CRUISE,
+         platoons=[["sedan", "two_seater"]], colour="#d4ac0d", note="the Avenue-east block, curb lanes"),
+    dict(id="TWINS", corners=["NExAV", "NExEE", "NSxEE", "NSxAV"], lanes=[0, 0, 0, 0], cruise=CRUISE,
+         platoons=[["robotaxi"], ["van"]], colour="#a04000", note="round the twins' block"),
+    dict(id="NMID", corners=["NExWS", "NExAV", "NSxAV", "NSxWS"], lanes=[0, 0, 0, 0], cruise=CRUISE,
+         platoons=[["pod"]], colour="#5d6d7e", note="round the north-middle block"),
+    dict(id="NW", corners=["NExWE", "NExWS", "NSxWS", "NSxWE"], lanes=[0, 0, 0, 0], cruise=CRUISE,
+         platoons=[["sedan"]], colour="#239b56", note="round the Hanji Lantern's block"),
+    dict(id="SMID", corners=["BVxWS", "BVxSS", "SExSS", "SExWS"], lanes=[0, 0, 0, 0], cruise=CRUISE,
+         platoons=[["two_seater"]], colour="#ca6f1e", note="round the south-middle block, curb lanes"),
+]
+
+# --- blocks -------------------------------------------------------------------------
+def curb(sid, side):
+    s = ST[sid]
+    return s["c"] + (s["half"] if side > 0 else -s["half"])
+
+
+def sidewalk(sid, side):
+    return ST[sid]["sw"][1 if side > 0 else 0]
+
+
+# A block lies between four streets (west, south, east, north); None = the district edge.
+BLOCKS = [
+    dict(id="SW", w="WE", s="SE", e="WS", n="BV", tower="SW", density=1),
+    dict(id="SMID", w="WS", s="SE", e="SS", n="BV", tower=None, density=1),
+    dict(id="SE", w="SS", s="SE", e="YG", n="BV", tower="SE", density=1),
+    dict(id="YONG", w="YG", s=None, e=None, n="BV", tower=None, density=0, edge=(-662, 900)),
+    dict(id="W", w="WE", s="BV", e="WS", n="NS", tower=None, density=1),
+    dict(id="DALBIT", w="WS", s="BV", e="AV", n="NS", tower="Dalbit", density=2),
+    dict(id="JADEW", w="AV", s="BV", e="JG", n="NS", tower=None, density=2),
+    dict(id="E", w="JG", s="BV", e="EE", n="NS", tower="E", density=1),
+    dict(id="NW", w="WE", s="NS", e="WS", n="NE", tower="NW", density=1),
+    dict(id="NMID", w="WS", s="NS", e="AV", n="NE", tower=None, density=2),
+    dict(id="TWINS", w="AV", s="NS", e="EE", n="NE", tower=["NE-a", "NE-b"], density=1),
+]
+for b in BLOCKS:
+    x0 = curb(b["w"], +1)
+    y1 = curb(b["n"], -1)
+    if b["id"] == "YONG":
+        y0, x1 = b["edge"]
+    else:
+        y0, x1 = curb(b["s"], +1), curb(b["e"], -1)
+    b["rect"] = (x0, y0, x1, y1)
+    b["sw"] = dict(W=sidewalk(b["w"], +1) if b["w"] else 0, S=sidewalk(b["s"], +1) if b["s"] else 0,
+                   E=sidewalk(b["e"], -1) if b["e"] else 0, N=sidewalk(b["n"], -1) if b["n"] else 0)
+BL = {b["id"]: b for b in BLOCKS}
+
+# Outer frontage across the edge streets, so the edges don't end in a void (lower detail).
+EDGE_DEPTH = 32
+EDGE_SIDEWALK = 8
+
+# --- rect helpers -------------------------------------------------------------------
+def area(r):
+    return max(0, r[2] - r[0]) * max(0, r[3] - r[1])
+
+
+def inter(a, b):
+    return (max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3]))
+
+
+def overlaps(a, b, eps=1e-6):
+    i = inter(a, b)
+    return i[2] - i[0] > eps and i[3] - i[1] > eps
+
+
+def grow(r, d):
+    return (r[0] - d, r[1] - d, r[2] + d, r[3] + d)
+
+
+def subtract(r, cuts):
+    out = [r]
+    for c in cuts:
+        nxt = []
+        for p in out:
+            if not overlaps(p, c):
+                nxt.append(p)
+                continue
+            i = inter(p, c)
+            if p[1] < i[1]:
+                nxt.append((p[0], p[1], p[2], i[1]))
+            if i[3] < p[3]:
+                nxt.append((p[0], i[3], p[2], p[3]))
+            if p[0] < i[0]:
+                nxt.append((p[0], i[1], i[0], i[3]))
+            if i[2] < p[2]:
+                nxt.append((i[2], i[1], p[2], i[3]))
+        out = nxt
+    return out
+
+
+def subtract_max(r, cuts):
+    """Like subtract, but each remainder is a maximal rect (they may overlap), so a walk
+    narrowed on one side by an obstacle keeps its full width beside it."""
+    out = [r]
+    for c in cuts:
+        nxt = []
+        for p in out:
+            if not overlaps(p, c):
+                nxt.append(p)
+                continue
+            for q in ((p[0], p[1], c[0], p[3]), (c[2], p[1], p[2], p[3]),
+                      (p[0], p[1], p[2], c[1]), (p[0], c[3], p[2], p[3])):
+                if q[2] - q[0] > 1e-6 and q[3] - q[1] > 1e-6:
+                    nxt.append(q)
+        out = [q for i, q in enumerate(nxt)
+               if not any(j != i and o[0] <= q[0] and o[1] <= q[1] and o[2] >= q[2] and o[3] >= q[3]
+                          and (o != q or j < i) for j, o in enumerate(nxt))]
+    return out
+
+
+def narrow(r):
+    return min(r[2] - r[0], r[3] - r[1])
+
+
+def rect_point_dist(r, x, y):
+    return math.hypot(max(r[0] - x, 0, x - r[2]), max(r[1] - y, 0, y - r[3]))
+
+
+def rounded_dist(r, x, y, rad):
+    """Distance from a point to a rect whose corners are rounded with radius rad."""
+    rad = min(rad, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2)
+    return max(0.0, rect_point_dist(grow(r, -rad), x, y) - rad)
+
+
+def rounded_sdf(r, x, y, rad):
+    """Signed distance to a rect with rounded corners (negative inside)."""
+    rad = min(rad, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2)
+    cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+    qx = abs(x - cx) - ((r[2] - r[0]) / 2 - rad)
+    qy = abs(y - cy) - ((r[3] - r[1]) / 2 - rad)
+    return math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - rad
+
+
+def contains(r, x, y, eps=1e-6):
+    return r[0] - eps <= x <= r[2] + eps and r[1] - eps <= y <= r[3] + eps
+
+
+# --- places: Dalbit's plaza, the sunken market, the deck --------------------------------
+DB = BL["DALBIT"]["rect"]                 # (-39, -162, 290, 408)
+BVN = curb("BV", +1) + ST["BV"]["sw"][1]  # back of the boulevard's north sidewalk (-146)
+LOBBY_HALL = (24.0, 3.0, 112.0, CORE[1])  # the G lobby hall: double height, both banks (b1's, Q7)
+LOBBY_DOORS = (LOBBY_AXIS - 12, LOBBY_AXIS + 12)
+LOBBY_H = 2 * FLOOR                       # double height
+CANOPY = (LOBBY_HALL[0] - 4, -24.0, LOBBY_HALL[2] + 4, 0.0)
+CANOPY_Z = GROUND_STOREY + 4
+STONE_N = (DB[0] + 8, -40.0, DB[2] - 14, 0.0)            # stone plaza across the tower's south face
+FORECOURT = (LOBBY_AXIS - 28, BVN, LOBBY_AXIS + 36, -40.0)  # lobby axis to the transit stop
+POOL = (-10.0, -124.0, 30.0, -56.0)       # reflecting pool, west of the axis, trees around it
+SUNKEN = (FORECOURT[2], -134.0, 236.0, -40.0)              # the sunken market outline (floor at SUNKEN_Z)
+PLAZA_S = (FORECOURT[2], BVN, 276.0, -134.0)               # grade strip between the market and the sidewalk
+PLAZA_E = (258.0, BVN, 276.0, -40.0)      # under the deck hub, east of the market
+PLAZA_W = [(DB[0] + 8, BVN, FORECOURT[0], POOL[1]), (DB[0] + 8, POOL[3], FORECOURT[0], -40.0),
+           (DB[0] + 8, POOL[1], POOL[0], POOL[3]), (POOL[2], POOL[1], FORECOURT[0], POOL[3])]
+BUS_STOP_FRONT = FORECOURT[0] - 24        # the westbound bus's front stops here, its doors by the lobby axis
+MARKET_UNITS = []                          # shops in the retaining walls, under the grade plaza
+for i in range(3):
+    MARKET_UNITS.append((FORECOURT[2] - 24, -132 + i * 30, FORECOURT[2], -102 + i * 30))
+    MARKET_UNITS.append((236.0, -132 + i * 30, 258.0, -102 + i * 30))
+STALLS = [(120 + i * 22, -122, 136 + i * 22, -114) for i in range(4)]   # a row of market stalls
+SHELTER = (BUS_STOP_FRONT + 4, -152.0, FORECOURT[0] + 16, BVN)         # transit stop shelter, west of the axis
+
+def TF(name, side):
+    """A tower footprint's face coordinate (N/S: y, E/W: x)."""
+    r = TOWERS[name]["rect"]
+    return dict(W=r[0], S=r[1], E=r[2], N=r[3])[side]
+
+
+# Deck network at DECK_Z: (id, rect, kind). Base links end on a tower face (its +DECK_Z base entry).
+DECK = [
+    ("H1", (244, -140, 276, -60), "hub"),
+    ("SPINE", (246, -60, 260, 396), "deck"),
+    ("BR-daero", (244, -270, 258, -140), "bridge"),
+    ("H2", (244, -302, 340, -270), "hub"),
+    ("BR-SE", (316, TF("SE", "N"), 332, -302), "bridge"),
+    ("SOUTH", (-152, -286, 244, -270), "deck"),
+    ("H6", (-152, -302, -104, -286), "hub"),
+    ("BR-SW", (-136, TF("SW", "N"), -120, -302), "bridge"),
+    ("JADE", (276, -100, TF("E", "W"), -84), "deck"),
+    ("BR-north", (246, 396, 260, 466), "bridge"),
+    ("H5", (242, 466, 288, 556), "hub"),
+    ("GUREUM", (TF("NW", "E"), 540, 242, 556), "deck"),
+    ("BR-NEa", (288, 540, TF("NE-a", "W"), 556), "bridge"),
+    ("BR-twins", (TF("NE-a", "E"), 592, TF("NE-b", "W"), 608), "bridge"),
+    ("BR-E-NEb", (768, TF("E", "N"), 784, TF("NE-b", "S")), "bridge"),
+]
+# Stairs: (id, rect, high-end side, from level, to level). The run is the rise times TREAD.
+STAIRS = [
+    ("S-H1", (262, -60, 276, -12), "S", "street", "deck"),
+    ("S-H2", (340, -302, 388, -288), "W", "street", "deck"),
+    ("S-H6", (-200, -300, -152, -286), "E", "street", "deck"),
+    ("S-JADE", (362, -146, 376, -98), "N", "street", "deck"),
+    ("S-E", (636, -84, 650, -36), "S", "street", "deck"),
+    ("S-H5", (194, 466, 242, 480), "E", "street", "deck"),
+    ("S-GUREUM", (-30, 492, -16, 540), "N", "street", "deck"),
+    ("S-TWINS", (620, 544, 634, 592), "N", "street", "deck"),
+    ("S-ENEb", (784, 300, 832, 314), "W", "street", "deck"),
+    ("S-grand", (140, -68, 200, -40), "N", "sunken", "street"),
+    ("S-market", (210, -134, 226, -106), "S", "sunken", "street"),
+]
+ESCALATORS = ["S-H1", "S-H2", "S-JADE", "S-H5"]   # an escalator beside these (data for the kit)
+
+# Pedestrian alleys at street level (12-16 wide), lined with small shops.
+ALLEYS = [
+    ("Ok alley (under the Jade deck)", (334, -100, 589, -84)),
+    ("Dalbit back alley", (-31, 300, 276, 314)),
+    ("Market alley W", (-393, 100, -69, 114)),
+    ("Market alley N-S", (-240, -146, -226, 396)),
+    ("Dol alley", (28, -646, 42, -254)),
+    ("SE west alley", (180, -646, 194, -254)),
+    ("E north alley", (611, 280, 946, 294)),
+    ("Byeol alley", (60, 464, 74, 773)),
+    ("Byeol cross alley", (-31, 660, 276, 674)),
+    ("Twins court", (TF("NE-a", "E"), 464, TF("NE-b", "W"), 773)),
+    ("Yong alley", (751, -450, 900, -436)),
+    ("SW east alley", (-90, -646, -76, -254)),
+]
+POCKET_PARK = (130, 464, 226, 530)        # north-middle block, at the foot of the H5 stair
+
+# Enterable shops (Q8): kind, a point the shop should sit near, its level. The generator
+# picks the nearest lot that fits, trims it to SHOP_SIZE and records the door.
+SHOP_SIZE = dict(w=(30, 40), d=(20, 30))
+ENTERABLE = [
+    ("tea shop", (92, -117), "sunken"),
+    ("convenience store", (420, -146), "street"),
+    ("noodle bar", (470, -78), "street"),
+    ("flower shop", (200, -254), "street"),
+    ("bookshop", (100, 464), "street"),
+    ("phone repair", (-233, 200), "street"),
+]
+SIGN_LIT_SHARE = 0.25     # Q5: about one shop in four has a warm backlit light box
+
+# Shophouse rows: depth by the street they face; lot widths; storeys by distance to Dalbit.
+ROW_DEPTH = dict(BV=36, AV=36, NS=32, default=28, alley=22)
+LOT_W = (24, 44)
+INTERIOR_FILL = True      # back buildings fill each block's interior behind the street and alley rows
+SERVICE_LANE = 6          # gap round back buildings (service lanes, not on the walk network)
+STOREYS = {2: (4, 6), 1: (3, 5), 0: (3, 4), "edge": (3, 4)}
+
+# --- street furniture ---------------------------------------------------------------
+FURNITURE_STEP = dict(tree=24, lamp=36, bench=72, bin=72, bollard=0)
+
+
+# ======================================================================================
+# geometry generation
+# ======================================================================================
+def roadways():
+    """Roadway rects per street (whole length, nodes included)."""
+    return {s["id"]: street_at(s, 0) for s in STREETS}
+
+
+def medians():
+    """Raised planted medians on the boulevard, cut at node approaches and U-turn gaps."""
+    s = ST["BV"]
+    if not s["median"]:
+        return []
+    m = s["median"] / 2
+    xs = sorted(nd["x"] for nd in NODES.values() if nd["ew"] == "BV")
+    cuts = [(NODES[f"BVx{n}"]["box"][0] - APPROACH, NODES[f"BVx{n}"]["box"][2] + APPROACH)
+            for n in [nd["ns"] for nd in NODES.values() if nd["ew"] == "BV"]]
+    for c in LOOPS:
+        for k in c["corners"]:
+            if isinstance(k, tuple):
+                cuts.append((k[1] - UTURN_R - 6, k[1] + UTURN_R + 6))
+    r = street_at(s, 0)
+    segs = [(r[0], r[2])]
+    for a, b in sorted(cuts):
+        nxt = []
+        for p, q in segs:
+            if b <= p or a >= q:
+                nxt.append((p, q))
+                continue
+            if p < a:
+                nxt.append((p, a))
+            if b < q:
+                nxt.append((b, q))
+        segs = nxt
+    return [(p, s["c"] - m, q, s["c"] + m) for p, q in segs if q - p > 4]
+
+
+def sidewalk_rects():
+    out = []
+    for b in BLOCKS:
+        x0, y0, x1, y1 = b["rect"]
+        w = b["sw"]
+        if w["S"]:
+            out.append((b["id"] + " S", (x0, y0, x1, y0 + w["S"])))
+        if w["N"]:
+            out.append((b["id"] + " N", (x0, y1 - w["N"], x1, y1)))
+        if w["W"]:
+            out.append((b["id"] + " W", (x0, y0, x0 + w["W"], y1)))
+        if w["E"]:
+            out.append((b["id"] + " E", (x1 - w["E"], y0, x1, y1)))
+    return out
+
+
+def edge_strips():
+    """The outer sides of the edge streets: sidewalk and frontage row rects."""
+    we, ne, ee, se = (street_at(ST[k], 0) for k in ("WE", "NE", "EE", "SE"))
+    sw = EDGE_SIDEWALK
+    out = dict(
+        W=(we[0] - sw, se[1], we[0], ne[3]),
+        N=(we[0] - sw, ne[3], ee[2] + sw, ne[3] + sw),
+        E=(ee[2], street_at(ST["BV"], 0)[1], ee[2] + sw, ne[3]),
+        S=(we[0] - sw, se[1] - sw, se[2], se[1]),
+    )
+    return out
+
+
+def tower_rects():
+    d = {n: TOWERS[n]["rect"] for n in TOWERS}
+    d["Dalbit"] = OWN["rect"]
+    return d
+
+
+def lobby_point(name):
+    if name == "Dalbit":
+        return (LOBBY_AXIS, 0.0)
+    r = TOWERS[name]["rect"]
+    cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+    face = LOBBY_FACE[name]
+    return dict(N=(cx, r[3]), S=(cx, r[1]), E=(r[2], cy), W=(r[0], cy))[face]
+
+
+def forecourts():
+    """A plaza strip from each near tower's lobby to the street, LOBBY_COURT wide."""
+    out = []
+    W = 40
+    sws = [r for _, r in sidewalk_rects()]
+    for n in NEAR:
+        x, y = lobby_point(n)
+        face = LOBBY_FACE[n]
+        d = dict(N=(0, 1), S=(0, -1), E=(1, 0), W=(-1, 0))[face]
+        for L in range(2, 400, 2):
+            ex, ey = x + d[0] * L, y + d[1] * L
+            if any(contains(r, ex, ey) for r in sws):
+                break
+        if d[0] == 0:
+            r = (x - W / 2, min(y, ey), x + W / 2, max(y, ey))
+        else:
+            r = (min(x, ex), y - W / 2, max(x, ex), y + W / 2)
+        out.append((n, r))
+    return out
+
+
+def plaza_rings():
+    out = []
+    for n in NEAR:
+        r = TOWERS[n]["rect"]
+        g = grow(r, SETBACK)
+        out += [(n, p) for p in subtract(g, [r])]
+    return out
+
+
+def stair_landing(st, which):
+    _, r, hi, _, _ = st
+    d = 2
+    lo_side = dict(N="S", S="N", E="W", W="E")[hi]
+    side = hi if which == "high" else lo_side
+    x0, y0, x1, y1 = r
+    return dict(N=(x0, y1, x1, y1 + d), S=(x0, y0 - d, x1, y0), E=(x1, y0, x1 + d, y1), W=(x0 - d, y0, x0, y1))[side]
+
+
+def stair_courts(walk_street):
+    """A walkable court from each street-level landing out to the nearest street walkway."""
+    out = []
+    for st in STAIRS:
+        if "street" not in (st[3],) or LEVELS[st[3]] != 0:
+            continue
+        land = stair_landing(st, "low")
+        if any(overlaps(land, w) for w in walk_street):
+            continue
+        lo_side = dict(N="S", S="N", E="W", W="E")[st[2]]
+        d = dict(N=(0, 1), S=(0, -1), E=(1, 0), W=(-1, 0))[lo_side]
+        r = land
+        for _ in range(200):
+            r = (r[0] + min(d[0], 0) * 2, r[1] + min(d[1], 0) * 2, r[2] + max(d[0], 0) * 2, r[3] + max(d[1], 0) * 2)
+            if any(overlaps(r, w) for w in walk_street):
+                break
+        out.append((st[0], r))
+    return out
+
+
+def walkways():
+    """Every walkable rect: (name, rect, level, kind). Obstacles are cut out afterwards."""
+    w = []
+    for n, r in sidewalk_rects():
+        w.append(("sidewalk " + n, r, "street", "sidewalk"))
+    for k, r in edge_strips().items():
+        w.append(("edge sidewalk " + k, r, "street", "sidewalk"))
+    for nd in NODES.values():
+        if nd["signal"]:
+            for leg, r, _ in crosswalks(nd):
+                w.append((f"crosswalk {nd['id']} {leg}", r, "street", "crosswalk"))
+    for n, r in plaza_rings():
+        w.append(("plaza " + n, r, "street", "plaza"))
+    for n, r in forecourts():
+        w.append(("forecourt " + n, r, "street", "plaza"))
+    w.append(("Dalbit stone plaza", STONE_N, "street", "plaza"))
+    w.append(("Dalbit forecourt", FORECOURT, "street", "plaza"))
+    w.append(("Dalbit plaza south", PLAZA_S, "street", "plaza"))
+    w.append(("Dalbit plaza east", PLAZA_E, "street", "plaza"))
+    for i, r in enumerate(PLAZA_W):
+        w.append((f"Dalbit pool walk {i}", r, "street", "plaza"))
+    w.append(("Dalbit tower ring", (0, 240, 240, 270), "street", "plaza"))
+    w.append(("pocket park", POCKET_PARK, "street", "plaza"))
+    for n, r in ALLEYS:
+        w.append(("alley " + n, r, "street", "alley"))
+    w.append(("sunken market", SUNKEN, "sunken", "sunken"))
+    for n, r, k in DECK:
+        w.append(("deck " + n, r, "deck", "bridge" if k == "bridge" else "deck"))
+    street = [r for _, r, lv, _ in w if lv == "street"]
+    for n, r in stair_courts(street):
+        w.append(("stair court " + n, r, "street", "plaza"))
+    return w
+
+
+# --- buildings ----------------------------------------------------------------------
+def building_exclusions():
+    ex = [grow(r, SETBACK) for r in tower_rects().values()]
+    ex += [r for _, r, lv, k in walkways() if lv == "street" and k not in ("sidewalk",)]
+    ex += [r for _, r, _ in DECK]
+    ex += [grow(st[1], 2) for st in STAIRS]
+    ex += [STONE_N, FORECOURT, SUNKEN, PLAZA_S, PLAZA_E, POOL, POCKET_PARK, grow(OWN["rect"], 30)]
+    ex += [r for _, r in ALLEYS]
+    return ex
+
+
+def fill_strip(rng, strip, front, depth_cap, density, placed, ex, tag):
+    """Split a strip into lots along its length; front = the side facing the street."""
+    out = []
+    for piece in subtract(strip, ex + [b["rect"] for b in placed]):
+        horizontal = front in ("N", "S")
+        a0, a1 = (piece[0], piece[2]) if horizontal else (piece[1], piece[3])
+        depth = (piece[3] - piece[1]) if horizontal else (piece[2] - piece[0])
+        if a1 - a0 < 16 or depth < 14:
+            continue
+        a = round(a0, 1)
+        while a1 - a > 0.05:
+            w = round(rng.uniform(*LOT_W), 1)
+            if a1 - (a + w) < 16:
+                w = a1 - a
+            if w < 16:
+                break
+            r = (a, piece[1], a + w, piece[3]) if horizontal else (piece[0], a, piece[2], a + w)
+            if any(overlaps(r, b["rect"]) for b in placed + out):
+                a += w
+                continue
+            lo, hi = STOREYS[density]
+            out.append(dict(rect=tuple(round(v, 1) for v in r), front=front, storeys=rng.randint(lo, hi),
+                            tag=tag, sign="lit" if rng.random() < SIGN_LIT_SHARE else "unlit", level="street"))
+            a += w
+    return out
+
+
+def buildings():
+    rng = random.Random(SEED)
+    placed = []
+    ex = building_exclusions()
+    for b in BLOCKS:
+        x0, y0, x1, y1 = b["rect"]
+        w = b["sw"]
+        ix0, iy0, ix1, iy1 = x0 + w["W"], y0 + w["S"], x1 - w["E"], y1 - w["N"]
+        sides = [("S", b["s"]), ("N", b["n"]), ("W", b["w"]), ("E", b["e"])]
+        for front, sid in sides:
+            if sid is None:
+                continue
+            d = ROW_DEPTH.get(sid, ROW_DEPTH["default"])
+            strip = dict(S=(ix0, iy0, ix1, iy0 + d), N=(ix0, iy1 - d, ix1, iy1),
+                         W=(ix0, iy0, ix0 + d, iy1), E=(ix1 - d, iy0, ix1, iy1))[front]
+            placed += fill_strip(rng, strip, front, d, b["density"], placed, ex, b["id"])
+        # rows along the block's alleys, both sides
+        for name, ar in ALLEYS:
+            if not overlaps(ar, b["rect"]) or name == "Twins court":
+                continue
+            d = ROW_DEPTH["alley"]
+            if ar[2] - ar[0] > ar[3] - ar[1]:
+                strips = [((ar[0], ar[3], ar[2], ar[3] + d), "S"), ((ar[0], ar[1] - d, ar[2], ar[1]), "N")]
+            else:
+                strips = [((ar[2], ar[1], ar[2] + d, ar[3]), "W"), ((ar[0] - d, ar[1], ar[0], ar[3]), "E")]
+            for s, front in strips:
+                s = inter(s, (ix0, iy0, ix1, iy1))
+                if area(s) > 0:
+                    placed += fill_strip(rng, s, front, d, b["density"], placed,
+                                         [e for e in ex if e != ar], b["id"])
+    # block interiors: back buildings behind the rows, with SERVICE_LANE gaps (not shopfronts)
+    if INTERIOR_FILL:
+        for b in BLOCKS:
+            x0, y0, x1, y1 = b["rect"]
+            w = b["sw"]
+            inner = (x0 + w["W"], y0 + w["S"], x1 - w["E"], y1 - w["N"])
+            cuts = ex + [grow(q["rect"], SERVICE_LANE) for q in placed]
+            for piece in subtract(inner, cuts):
+                px, py = piece[2] - piece[0], piece[3] - piece[1]
+                if px < 20 or py < 20:
+                    continue
+                nx = max(1, round(px / 38))
+                ny = max(1, round(py / 38))
+                cw_, ch_ = (px - SERVICE_LANE * (nx - 1)) / nx, (py - SERVICE_LANE * (ny - 1)) / ny
+                if cw_ < 16 or ch_ < 16:
+                    continue
+                for i in range(nx):
+                    for j in range(ny):
+                        r = (piece[0] + i * (cw_ + SERVICE_LANE), piece[1] + j * (ch_ + SERVICE_LANE),
+                             piece[0] + i * (cw_ + SERVICE_LANE) + cw_, piece[1] + j * (ch_ + SERVICE_LANE) + ch_)
+                        lo, hi = STOREYS[b["density"]]
+                        placed.append(dict(rect=tuple(round(v, 1) for v in r), front="-", storeys=rng.randint(lo, hi),
+                                           tag="back", block=b["id"], sign="none", level="street"))
+    # outer frontage
+    es = edge_strips()
+    rows = dict(W=((es["W"][0] - EDGE_DEPTH, es["W"][1], es["W"][0], es["W"][3]), "E"),
+                N=((es["N"][0], es["N"][3], es["N"][2], es["N"][3] + EDGE_DEPTH), "S"),
+                E=((es["E"][2], es["E"][1], es["E"][2] + EDGE_DEPTH, es["E"][3]), "W"),
+                S=((es["S"][0], es["S"][1] - EDGE_DEPTH, es["S"][2], es["S"][1]), "N"))
+    for k, (r, front) in rows.items():
+        placed += fill_strip(rng, r, front, EDGE_DEPTH, "edge", placed, [grow(t, SETBACK) for t in tower_rects().values()], "edge")
+    # the sunken market's units
+    for i, r in enumerate(MARKET_UNITS):
+        placed.append(dict(rect=r, front="E" if r[0] < 150 else "W", storeys=1, tag="market",
+                           sign="lit" if i % 4 == 0 else "unlit", level="sunken"))
+    # enterable shops: the nearest lot that fits, trimmed to SHOP_SIZE at its frontage
+    for kind, (px, py), level in ENTERABLE:
+        best = None
+        for bd in placed:
+            if bd.get("shop") or bd["level"] != level or bd["tag"] in ("edge", "back"):
+                continue
+            r = bd["rect"]
+            horizontal = bd["front"] in ("N", "S")
+            w = (r[2] - r[0]) if horizontal else (r[3] - r[1])
+            d = (r[3] - r[1]) if horizontal else (r[2] - r[0])
+            if w < SHOP_SIZE["w"][0] or d < SHOP_SIZE["d"][0]:
+                continue
+            dist = rect_point_dist(r, px, py)
+            if best is None or dist < best[0]:
+                best = (dist, bd)
+        bd = best[1]
+        r = bd["rect"]
+        f = bd["front"]
+        horizontal = f in ("N", "S")
+        w = min((r[2] - r[0]) if horizontal else (r[3] - r[1]), SHOP_SIZE["w"][1])
+        d = min((r[3] - r[1]) if horizontal else (r[2] - r[0]), SHOP_SIZE["d"][1])
+        if horizontal:
+            x0 = r[0]
+            shop = (x0, r[3] - d, x0 + w, r[3]) if f == "N" else (x0, r[1], x0 + w, r[1] + d)
+            door = ((shop[0] + shop[2]) / 2, shop[3] if f == "N" else shop[1])
+        else:
+            y0 = r[1]
+            shop = (r[2] - d, y0, r[2], y0 + w) if f == "E" else (r[0], y0, r[0] + d, y0 + w)
+            door = (shop[2] if f == "E" else shop[0], (shop[1] + shop[3]) / 2)
+        bd["shop"] = dict(kind=kind, rect=tuple(round(v, 1) for v in shop), door=tuple(round(v, 1) for v in door))
+    return placed
+
+
+# --- street furniture ---------------------------------------------------------------
+def furniture():
+    """Trees and lamps in a 2-stud furniture zone at the curb of the wider sidewalks; benches
+    and bins on the plazas; skips crosswalk ends, the transit stop and stair landings."""
+    out = []
+    avoid = [grow(r, 4) for nd in NODES.values() if nd["signal"] for _, r, _ in crosswalks(nd)]
+    avoid += [grow(SHELTER, 4)] + [grow(st[1], 2) for st in STAIRS]
+    avoid += [grow(r, 6) for _, r in forecourts()] + [grow(FORECOURT, -1)]
+    for b in BLOCKS:
+        x0, y0, x1, y1 = b["rect"]
+        for side, w in b["sw"].items():
+            if w < 12:
+                continue
+            if side in ("S", "N"):
+                y = y0 + 3 if side == "S" else y1 - 3
+                pts = [(x, y) for x in frange(x0 + 14, x1 - 14, FURNITURE_STEP["tree"])]
+            else:
+                x = x0 + 3 if side == "W" else x1 - 3
+                pts = [(x, y) for y in frange(y0 + 14, y1 - 14, FURNITURE_STEP["tree"])]
+            for i, (x, y) in enumerate(pts):
+                if any(contains(a, x, y) for a in avoid):
+                    continue
+                out.append(("tree" if i % 3 else "lamp", (round(x, 1), round(y, 1))))
+    for x in frange(-25, 35, 12):
+        out.append(("tree", (x, -134)))
+        out.append(("tree", (x, -48)))
+    for x in frange(STONE_N[0] + 10, STONE_N[2] - 10, 40):
+        out.append(("bench", (x, -32)))
+    for r in [POCKET_PARK]:
+        for x in frange(r[0] + 10, r[2] - 10, 20):
+            out.append(("tree", (x, r[3] - 8)))
+            out.append(("bench", (x, r[1] + 10)))
+    for nd in NODES.values():
+        if not nd["signal"]:
+            continue
+        x0, y0, x1, y1 = nd["box"]
+        for cx, cy in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+            out.append(("bollard", (cx, cy)))
+    return out
+
+
+def frange(a, b, step):
+    x = a
+    while x <= b + 1e-9:
+        yield x
+        x += step
+
+
+# ======================================================================================
+# traffic: paths, profiles, schedule
+# ======================================================================================
+def heading_vec(a, b):
+    d = math.hypot(b[0] - a[0], b[1] - a[1])
+    return ((b[0] - a[0]) / d, (b[1] - a[1]) / d)
+
+
+def corner_point(c):
+    if isinstance(c, tuple):
+        return (c[1], ST["BV"]["c"])
+    nd = NODES[c]
+    return (nd["x"], nd["y"])
+
+
+def leg_street(a, b):
+    if a[1] == b[1]:
+        return [s for s in STREETS if s["axis"] == "EW" and s["c"] == a[1]][0]
+    return [s for s in STREETS if s["axis"] == "NS" and s["c"] == a[0]][0]
+
+
+def lane_offset(s, lane):
+    assert 0 <= lane < s["lanes"]
+    return s["median"] / 2 + (s["lanes"] - 1 - lane) * LANE + LANE / 2
+
+
+def right_of(h):
+    return (h[1], -h[0])      # right-hand traffic: the lane sits on the driver's right
+
+
+def bezier(p0, p1, p2, n=12):
+    return [((1 - t) ** 2 * p0[0] + 2 * t * (1 - t) * p1[0] + t * t * p2[0],
+             (1 - t) ** 2 * p0[1] + 2 * t * (1 - t) * p1[1] + t * t * p2[1]) for t in (i / n for i in range(n + 1))]
+
+
+def loop_polyline(L):
+    cs = [corner_point(c) for c in L["corners"]]
+    n = len(cs)
+    legs = []
+    for i in range(n):
+        a, b = cs[i], cs[(i + 1) % n]
+        s = leg_street(a, b)
+        h = heading_vec(a, b)
+        o = lane_offset(s, L["lanes"][i])
+        r = right_of(h)
+        legs.append(dict(h=h, p=(a[0] + r[0] * o, a[1] + r[1] * o)))
+    pts = []
+    turns = []
+    for i in range(n):
+        lin, lout = legs[i - 1], legs[i]
+        hi, ho = lin["h"], lout["h"]
+        cross = hi[0] * ho[1] - hi[1] * ho[0]
+        dot = hi[0] * ho[0] + hi[1] * ho[1]
+        if dot < -0.5:      # U-turn: a semicircle round the median gap
+            c = cs[i]
+            p_in, p_out = lin["p"], lout["p"]
+            # project the corner onto both lane lines
+            def proj(l):
+                return (l["p"][0] + l["h"][0] * ((c[0] - l["p"][0]) * l["h"][0] + (c[1] - l["p"][1]) * l["h"][1]),
+                        l["p"][1] + l["h"][1] * ((c[0] - l["p"][0]) * l["h"][0] + (c[1] - l["p"][1]) * l["h"][1]))
+            a, b = proj(lin), proj(lout)
+            ctr = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            rad = math.dist(a, b) / 2
+            a0 = math.atan2(a[1] - ctr[1], a[0] - ctr[0])
+            sgn = 1 if cross >= 0 else -1
+            # left U-turn (anticlockwise) for right-hand traffic
+            arc = [(ctr[0] + rad * math.cos(a0 + math.pi * k / 16), ctr[1] + rad * math.sin(a0 + math.pi * k / 16))
+                   for k in range(17)]
+            if math.dist(arc[-1], b) > 1e-6:
+                arc = [(ctr[0] + rad * math.cos(a0 - math.pi * k / 16), ctr[1] + rad * math.sin(a0 - math.pi * k / 16))
+                       for k in range(17)]
+            pts.append(arc)
+            turns.append(("U", rad))
+            continue
+        # intersection of the two lane lines
+        (x1, y1), (dx1, dy1) = lin["p"], hi
+        (x2, y2), (dx2, dy2) = lout["p"], ho
+        den = dx1 * dy2 - dy1 * dx2
+        t = ((x2 - x1) * dy2 - (y2 - y1) * dx2) / den
+        K = (x1 + dx1 * t, y1 + dy1 * t)
+        kind = "right" if cross < 0 else "left"
+        r = TURN_LEG[kind]
+        p0 = (K[0] - hi[0] * r, K[1] - hi[1] * r)
+        p2 = (K[0] + ho[0] * r, K[1] + ho[1] * r)
+        if kind == "right":       # swing wide of the inner corner so the rear axle's off-tracking clears it
+            sw = L.get("swing", RIGHT_SWING) / math.sqrt(2)
+            K = (K[0] + (hi[0] - ho[0]) * sw, K[1] + (hi[1] - ho[1]) * sw)
+        pts.append(bezier(p0, K, p2))
+        turns.append((kind, r))
+    poly = []
+    for arc in pts:
+        poly += arc
+    return poly, turns
+
+
+def resample(poly, ds=0.5):
+    """Closed polyline -> samples every ds: xs, ys, cumulative s, length."""
+    P = poly + [poly[0]]
+    seg = [math.dist(P[i], P[i + 1]) for i in range(len(P) - 1)]
+    total = sum(seg)
+    xs, ys = [], []
+    n = round(total / ds)
+    ds = total / n            # exact: sample k sits at arc length k * ds along the polyline
+    i, acc = 0, 0.0
+    for k in range(n):
+        s = k * ds
+        while i < len(seg) - 1 and acc + seg[i] < s:
+            acc += seg[i]
+            i += 1
+        f = (s - acc) / seg[i] if seg[i] else 0
+        xs.append(P[i][0] + (P[i + 1][0] - P[i][0]) * f)
+        ys.append(P[i][1] + (P[i + 1][1] - P[i][1]) * f)
+    return xs, ys, total, n
+
+
+def build_path(L):
+    """Dense samples of a loop's lane line, and its passages through the nodes."""
+    poly, turns = loop_polyline(L)
+    xs, ys, total, n = resample(poly)
+    ds = total / n
+    # headings and curvature
+    hd = []
+    for k in range(n):
+        a, b = (xs[k - 1], ys[k - 1]), (xs[(k + 1) % n], ys[(k + 1) % n])
+        hd.append(math.atan2(b[1] - a[1], b[0] - a[0]))
+    curv = []
+    for k in range(n):
+        d = (hd[(k + 2) % n] - hd[k - 2] + math.pi) % (2 * math.pi) - math.pi
+        curv.append(abs(d) / (4 * ds))
+    path = dict(xs=xs, ys=ys, hd=hd, curv=curv, L=n * ds, n=n, ds=ds, turns=turns, poly=poly)
+    # node passages: runs of samples inside each signalised node's approach zone
+    passes = []
+    for nd in NODES.values():
+        zone = grow(nd["box"], APPROACH)
+        inside = [contains(zone, xs[k], ys[k]) for k in range(n)]
+        if not any(inside):
+            continue
+        k0 = next(k for k in range(n) if not inside[k])
+        k = k0
+        for _ in range(n):
+            k = (k + 1) % n
+            if inside[k] and not inside[k - 1]:
+                ks = k
+                ke = ks
+                while inside[(ke + 1) % n]:
+                    ke = (ke + 1) % n
+                hin, hout = hd[ks], hd[ke]
+                turn = (hout - hin + math.pi) % (2 * math.pi) - math.pi
+                mv = "straight" if abs(turn) < 0.3 else ("right" if turn < -0.3 and abs(turn) < 2.5 else
+                                                        ("left" if abs(turn) < 2.5 else "U"))
+                phase = "A" if abs(math.cos(hin)) > abs(math.sin(hin)) else "B"
+                phase = L.get("arrow", {}).get(nd["id"], phase)
+                # clear-of-box point: the end of the box plus the far crosswalk
+                clear_zone = grow(nd["box"], CW_GAP + CW)
+                kc = ke
+                passes.append(dict(node=nd["id"], k_in=ks, k_out=kc, move=mv, phase=phase,
+                                   signal=nd["signal"]))
+    path["passes"] = passes
+    return path
+
+
+def turn_vlim(path, cruise):
+    v = []
+    for c in path["curv"]:
+        v.append(min(cruise, math.sqrt(A_LAT / c)) if c > 1e-4 else cruise)
+    # hold the slowest speed of each curve over the whole curve (fewer profile segments)
+    n = path["n"]
+    out = list(v)
+    k = 0
+    while k < n:
+        if v[k] < cruise - 1e-6:
+            j = k
+            while j < n and v[j] < cruise - 1e-6:
+                j += 1
+            m = min(v[k:j])
+            for q in range(k, j):
+                out[q] = m
+            k = j
+        else:
+            k += 1
+    return out
+
+
+def envelope(vlim, a, b, ds):
+    """Rest-to-rest speed envelope over samples (index 0 and -1 at rest)."""
+    n = len(vlim)
+    vf = [0.0] * n
+    for i in range(1, n):
+        vf[i] = min(vlim[i], math.sqrt(vf[i - 1] ** 2 + 2 * ACCEL * ds))
+    vf[-1] = 0.0
+    for i in range(n - 2, -1, -1):
+        vf[i] = min(vf[i], math.sqrt(vf[i + 1] ** 2 + 2 * DECEL * ds))
+    return vf
+
+
+def times_from(v, ds, t0):
+    t = [t0]
+    for i in range(len(v) - 1):
+        t.append(t[-1] + 2 * ds / max(v[i] + v[i + 1], 1e-9))
+    return t
+
+
+def signal_ok(node, phase, t_cross, t_last_cross, t_clear):
+    off = NODES[node]["offset"]
+    g0 = phase_window(phase, t_cross, off)
+    p = PH[phase]
+    green_end = g0 + p["green_end"] - p["start"]
+    deadline = g0 + p["end"] - p["start"]
+    return t_cross >= g0 and t_last_cross <= green_end + AMBER_ENTRY and t_clear <= deadline
+
+
+def next_green(node, phase, t):
+    off = NODES[node]["offset"]
+    g0 = phase_window(phase, t, off)
+    return g0 if g0 >= t - 1e-9 else g0 + CYCLE
+
+
+def plan_loop(L, path):
+    """The leader's profile over one lap: segments (t, s, v, a, dur). The lap starts at rest at
+    the first signalised stop line at its approach's green (+REACTION) and ends waiting at the
+    same line for a later green, so the lap is a whole number of cycles."""
+    ds = path["ds"]
+    n = path["n"]
+    members = L["platoons"][0]
+    lens = [CAR_TYPES[c]["len"] for c in members]
+    G = [0.0]
+    for j in range(1, len(members)):
+        G.append(G[-1] + lens[j - 1] + REST_GAP)
+    tail = G[-1] + lens[-1]
+    lag = (len(members) - 1) * FOLLOW_LAG
+    sig = [p for p in path["passes"] if p["signal"]]
+    sig.sort(key=lambda p: p["k_in"])
+    k0 = sig[0]["k_in"]
+    # rotate so sample 0 is the anchor stop line
+    order = [(k0 + i) % n for i in range(n)]
+    pos = {k: i for i, k in enumerate(order)}
+    stops = sorted([dict(i=pos[p["k_in"]], j=pos[p["k_out"]], node=p["node"], phase=p["phase"]) for p in sig],
+                   key=lambda d: d["i"])
+    forced = []
+    if L.get("stop"):
+        # the bus stop: the sample on the boulevard's north curb lane where x == BUS_STOP_FRONT
+        best = min(range(n), key=lambda k: abs(path["xs"][k] - BUS_STOP_FRONT) + 50 * (path["ys"][k] < ST["BV"]["c"]))
+        forced.append(dict(i=pos[best], dwell=BUS_DWELL))
+    best_res = None
+    for cruise in [L["cruise"] - d for d in range(0, 13)]:
+        vl = turn_vlim(path, cruise)
+        vlim = [vl[k] for k in order] + [vl[order[0]]]
+        res = simulate(vlim, ds, stops, forced, G, tail, lag)
+        if res["lap_end_red"] and res["cycles"] in ALLOWED_CYCLES:
+            best_res = res
+            best_res["cruise"] = cruise
+            break
+        if best_res is None:
+            best_res = res
+            best_res["cruise"] = cruise
+    best_res["order"] = order
+    best_res["k0"] = k0
+    best_res["G"] = G
+    best_res["lag"] = lag
+    best_res["stops"] = stops
+    return best_res
+
+
+def simulate(vlim, ds, stops, forced, G, tail, lag):
+    n = len(vlim) - 1
+    first = stops[0]
+    t = next_green(first["node"], first["phase"], 0.0) + REACTION
+    t_start = t
+    i0 = 0
+    segs = []
+    events = []
+    while True:
+        target = n
+        # candidate rest point: the next forced stop past i0, else the lap end
+        fs = [f for f in forced if f["i"] > i0]
+        if fs:
+            target = min(target, fs[0]["i"])
+        while True:
+            v = envelope(vlim[i0:target + 1], ACCEL, DECEL, ds)
+            tt = times_from(v, ds, t)
+            fail = None
+            for st in stops:
+                if st["i"] <= i0 or st["i"] >= target:
+                    continue
+                def at(i):
+                    i = min(i, target)
+                    return tt[i - i0]
+                gi = int(round(G[-1] / ds))
+                ci = int(round(tail / ds))
+                ok = signal_ok(st["node"], st["phase"], at(st["i"]), at(st["i"] + gi) + lag,
+                               at(st["j"] + ci) + lag)
+                if not ok:
+                    fail = st
+                    break
+            if fail is None:
+                break
+            target = fail["i"]
+        segs_from_profile(segs, v, tt, i0, ds)
+        t = tt[-1]
+        if target == n:
+            # the lap end: wait at the anchor line for its green
+            st = first
+            gi = int(round(G[-1] / ds))
+            g = next_green(st["node"], st["phase"], t)
+            red = not signal_ok(st["node"], st["phase"], t, t, t)
+            if g < t + 0.5:
+                g += CYCLE
+            t_go = g + REACTION
+            segs.append([t, n * ds, 0.0, 0.0, t_go - t])
+            t = t_go
+            break
+        f = [f for f in forced if f["i"] == target]
+        st = [s for s in stops if s["i"] == target]
+        if f:
+            t_go = t + f[0]["dwell"]
+            events.append(("dwell", target * ds, t, t_go))
+        else:
+            t_go = next_green(st[0]["node"], st[0]["phase"], t) + REACTION
+            events.append(("red", st[0]["node"], t, t_go))
+        segs.append([t, target * ds, 0.0, 0.0, t_go - t])
+        t = t_go
+        i0 = target
+    T = t - t_start
+    m = round(T / CYCLE)
+    for s in segs:
+        s[0] -= t_start
+    return dict(segs=compress(segs), T=T, cycles=m, events=events, lap_end_red=red, t_start=t_start, L=n * ds)
+
+
+def segs_from_profile(segs, v, tt, i0, ds):
+    for k in range(len(v) - 1):
+        s0 = (i0 + k) * ds
+        segs.append([tt[k], s0, v[k], (v[k + 1] ** 2 - v[k] ** 2) / (2 * ds), tt[k + 1] - tt[k]])
+
+
+def compress(segs):
+    """Merge runs of equal acceleration into one segment (exact: v^2 is linear in s)."""
+    out = []
+    for t, s, v, a, d in segs:
+        if d <= 1e-9:
+            continue
+        if out and abs(out[-1][3] - a) < 0.02 and (out[-1][2] > 0 or v > 0 or a != 0) and not (v == 0 and a == 0):
+            continue_seg = out[-1]
+            continue_seg[4] = t + d - continue_seg[0]
+            continue
+        out.append([t, s, v, a, d])
+    # recompute each segment's acceleration from its end points so the merge stays exact
+    for i, sg in enumerate(out):
+        t, s, v, a, d = sg
+        s1 = out[i + 1][1] if i + 1 < len(out) else None
+        if v == 0 and a == 0:
+            continue
+        if s1 is None:
+            continue
+        ds_ = s1 - s
+        sg[3] = 2 * (ds_ - v * d) / (d * d)
+    return out
+
+
+def S_at(prof, t):
+    """Leader front position (unwrapped) at time t from the periodic profile."""
+    T, Lp = prof["T"], prof["L"]
+    t = t - prof["t_start"]
+    k = math.floor(t / T)
+    tau = t - k * T
+    segs = prof["segs"]
+    i = bisect.bisect_right(prof["t_idx"], tau) - 1
+    i = max(i, 0)
+    t0, s0, v0, a, d = segs[i]
+    dt = min(tau - t0, d)
+    return k * Lp + s0 + v0 * dt + 0.5 * a * dt * dt
+
+
+def S_inv(prof, s):
+    """First time (in [lap of s]) the leader's front reaches s."""
+    Lp, T = prof["L"], prof["T"]
+    k = math.floor(s / Lp)
+    sr = s - k * Lp
+    segs = prof["segs"]
+    for t0, s0, v0, a, d in segs:
+        s1 = s0 + v0 * d + 0.5 * a * d * d
+        if s1 >= sr - 1e-9 and (v0 > 0 or a > 0):
+            x = sr - s0
+            if abs(a) < 1e-9:
+                dt = x / v0
+            else:
+                disc = max(v0 * v0 + 2 * a * x, 0)
+                dt = (-v0 + math.sqrt(disc)) / a
+            return prof["t_start"] + k * T + t0 + max(dt, 0)
+    return prof["t_start"] + k * T + T
+
+
+def cars():
+    """All car slots: loop, platoon, member index, type, lag and distance offset."""
+    out = []
+    for L in LOOPS:
+        prof = L["prof"]
+        m = prof["cycles"]
+        npl = len(L["platoons"])
+        step = (m // npl) * CYCLE if m >= npl else CYCLE
+        for p, members in enumerate(L["platoons"]):
+            G = [0.0]
+            for j in range(1, len(members)):
+                G.append(G[-1] + CAR_TYPES[members[j - 1]]["len"] + REST_GAP)
+            for j, ty in enumerate(members):
+                out.append(dict(loop=L["id"], platoon=p, member=j, type=ty, delay=p * step + j * FOLLOW_LAG,
+                                back=G[j], len=CAR_TYPES[ty]["len"], wid=CAR_TYPES[ty]["wid"]))
+    return out
+
+
+def path_point(L, s):
+    prof, path = L["prof"], L["path"]
+    k = int((s % prof["L"]) / path["ds"]) % path["n"]
+    kk = prof["order"][k]
+    return path["xs"][kk], path["ys"][kk]
+
+
+def tractrix(L, wheelbase):
+    """Rear-axle points for a front axle running the lane line (a kinematic bicycle: the rear
+    axle is pulled toward the front axle at a fixed wheelbase). It depends only on the path, so
+    it is a table by path sample, computed once (the client builds the same table on load)."""
+    key = round(wheelbase, 2)
+    cache = L.setdefault("tractrix", {})
+    if key in cache:
+        return cache[key]
+    path, order = L["path"], L["prof"]["order"]
+    n = path["n"]
+    xs = [path["xs"][k] for k in order]
+    ys = [path["ys"][k] for k in order]
+    rx, ry = xs[0] - wheelbase * math.cos(path["hd"][order[0]]), ys[0] - wheelbase * math.sin(path["hd"][order[0]])
+    out = [None] * n
+    for lap in range(2):
+        for i in range(n):
+            dx, dy = xs[i] - rx, ys[i] - ry
+            d = math.hypot(dx, dy)
+            rx, ry = xs[i] - dx / d * wheelbase, ys[i] - dy / d * wheelbase
+            if lap:
+                out[i] = (rx, ry)
+    cache[key] = out
+    return out
+
+
+def car_state(L, car, t):
+    """The front axle rides the lane line OVERHANG[0] behind the front (s); the rear axle
+    trails it on the tractrix; the body lies along the axles. Returns s, front point, heading."""
+    s = S_at(L["prof"], t - car["delay"]) - car["back"]
+    ln = car["len"]
+    of = OVERHANG[0] * ln
+    wb = ln * (1 - OVERHANG[0] - OVERHANG[1])
+    ax, ay = path_point(L, s - of)
+    k = int(((s - of) % L["prof"]["L"]) / L["path"]["ds"]) % L["path"]["n"]
+    bx, by = tractrix(L, wb)[k]
+    h = math.atan2(ay - by, ax - bx)
+    return s, ax + math.cos(h) * of, ay + math.sin(h) * of, h
+
+
+# ======================================================================================
+# checks
+# ======================================================================================
+def poly_obb(x, y, h, ln, wd):
+    c, s = math.cos(h), math.sin(h)
+    pts = []
+    for a, b in ((0, wd / 2), (0, -wd / 2), (-ln, -wd / 2), (-ln, wd / 2)):   # front at (x, y)
+        pts.append((x + a * c - b * s, y + a * s + b * c))
+    return pts
+
+
+def seg_dist(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L2 = dx * dx + dy * dy
+    t = 0 if L2 == 0 else max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2))
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+
+
+def poly_inside(p, poly):
+    sgn = 0
+    for i in range(4):
+        a, b = poly[i], poly[(i + 1) % 4]
+        cr = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+        if cr != 0:
+            if sgn == 0:
+                sgn = 1 if cr > 0 else -1
+            elif (cr > 0) != (sgn > 0):
+                return False
+    return True
+
+
+def poly_dist(P, Q):
+    if any(poly_inside(p, Q) for p in P) or any(poly_inside(q, P) for q in Q):
+        return 0.0
+    return min(min(seg_dist(p, Q[i], Q[(i + 1) % 4]) for p in P for i in range(4)),
+               min(seg_dist(q, P[i], P[(i + 1) % 4]) for q in Q for i in range(4)))
+
+
+def report(ok, label):
+    print(f"  {'PASS' if ok else 'FAIL'}  {label}")
+    return ok
+
+
+def check_footprints(bld, walks):
+    print("\n1. tower footprints (nothing over a tower but its own lobby or deck link)")
+    towers = tower_rects()
+    roads = roadways()
+    ok = True
+    items = [("street " + k, r) for k, r in roads.items()]
+    items += [("building " + b["tag"], b["rect"]) for b in bld]
+    items += [("deck " + n, r) for n, r, _ in DECK] + [("stair " + st[0], st[1]) for st in STAIRS]
+    items += [(n, r) for n, r, lv, k in walks]
+    items += [("median", r) for r in medians()]
+    bad = [(n, t) for n, r in items for t, tr in towers.items() if overlaps(r, tr)]
+    for n, t in bad[:8]:
+        print(f"    overlap: {n} on {t}")
+    ok &= report(not bad, f"{len(items)} pieces against {len(towers)} tower footprints (mid towers included)")
+    links = {}
+    for n, r, _ in DECK:
+        for t, tr in towers.items():
+            if t != "Dalbit" and rect_point_dist(tr, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2) < 1e9 and \
+                    inter(grow(r, 0.01), tr)[2] >= inter(grow(r, 0.01), tr)[0] and \
+                    inter(grow(r, 0.01), tr)[3] >= inter(grow(r, 0.01), tr)[1]:
+                links.setdefault(t, []).append(n)
+    miss = [t for t in NEAR if t not in links]
+    ok &= report(not miss, "every near tower has a deck link to its base at +%d: %s" %
+                 (DECK_Z, ", ".join(f"{t} ({'/'.join(links.get(t, ['none']))})" for t in NEAR)))
+    return ok
+
+
+def check_setbacks():
+    print(f"\n2. tower setbacks (min {SETBACK} from every curb)")
+    ok = True
+    curbs = []
+    for s in STREETS:
+        r = street_at(s, 0)
+        curbs.append((s["id"], r))
+    print("    tower      N      S      E      W   (curb gap per face)")
+    for name, tr in list(tower_rects().items()):
+        gaps = {}
+        for f in "NSEW":
+            g = math.inf
+            for sid, r in curbs:
+                if f == "N" and r[1] >= tr[3] and r[0] < tr[2] and r[2] > tr[0]:
+                    g = min(g, r[1] - tr[3])
+                if f == "S" and r[3] <= tr[1] and r[0] < tr[2] and r[2] > tr[0]:
+                    g = min(g, tr[1] - r[3])
+                if f == "E" and r[0] >= tr[2] and r[1] < tr[3] and r[3] > tr[1]:
+                    g = min(g, r[0] - tr[2])
+                if f == "W" and r[2] <= tr[0] and r[1] < tr[3] and r[3] > tr[1]:
+                    g = min(g, tr[0] - r[2])
+            gaps[f] = g
+        near = name in NEAR or name == "Dalbit"
+        good = all(g >= SETBACK for g in gaps.values()) if near else all(g >= SETBACK for g in gaps.values() if g < 300)
+        print("    %-8s " % name + " ".join("%6s" % ("-" if g == math.inf else f"{g:.0f}") for g in gaps.values()) +
+              ("" if near else "   (beyond the ring: only curbs nearer than 300)"))
+        ok &= good
+    return report(ok, "every tower's nearest curb on each face is at least %d away" % SETBACK)
+
+
+def walk_graph(bld):
+    """Rectangle adjacency graph. Walkable rects minus obstacles (buildings at the same level,
+    stair bodies at street level, the pool, the shelter, the market stalls); two pieces of one
+    level connect when their shared edge or overlap is at least the wider of their two minimum
+    widths; a stair joins its two levels where its landings overlap a piece by its width."""
+    walks = walkways()
+    obst = {lv: [] for lv in LEVELS}
+    for b in bld:
+        obst[b["level"]].append(b["rect"])
+    obst["street"] += [st[1] for st in STAIRS if LEVELS[st[3]] == 0] + [POOL, SHELTER]
+    obst["street"] += [SUNKEN]
+    obst["sunken"] += STALLS
+    pieces = []
+    for name, r, lv, kind in walks:
+        cut = [o for o in obst[lv] if not (kind == "sunken" and o == SUNKEN)]
+        for p in subtract_max(r, cut):
+            if narrow(p) >= MIN_WIDTH[kind] - 1e-6:
+                pieces.append(dict(name=name, r=p, lv=lv, kind=kind))
+    n = len(pieces)
+    adj = [[] for _ in range(n)]
+    for i in range(n):
+        for j in range(i + 1, n):
+            a, b = pieces[i], pieces[j]
+            if a["lv"] != b["lv"]:
+                continue
+            I = inter(a["r"], b["r"])
+            ox, oy = I[2] - I[0], I[3] - I[1]
+            if ox < -1e-6 or oy < -1e-6:
+                continue
+            door = max(ox, oy)
+            if door >= max(MIN_WIDTH[a["kind"]], MIN_WIDTH[b["kind"]]) - 1e-6:
+                adj[i].append(j)
+                adj[j].append(i)
+    stairs = []
+    for st in STAIRS:
+        k = len(pieces)
+        pieces.append(dict(name="stair " + st[0], r=st[1], lv="stair", kind="stair"))
+        adj.append([])
+        for which, lv in (("low", st[3]), ("high", st[4])):
+            land = stair_landing(st, which)
+            for i, p in enumerate(pieces[:-1]):
+                if p["lv"] != lv:
+                    continue
+                I = inter(land, p["r"])
+                if I[2] - I[0] >= MIN_WIDTH["stair"] - 1e-6 or I[3] - I[1] >= MIN_WIDTH["stair"] - 1e-6:
+                    if I[2] - I[0] >= -1e-6 and I[3] - I[1] >= -1e-6:
+                        adj[k].append(i)
+                        adj[i].append(k)
+        stairs.append(k)
+    return pieces, adj
+
+
+def check_walk(bld):
+    print("\n3. walkability (rectangle adjacency graph, breadth-first from Dalbit's G lobby)")
+    pieces, adj = walk_graph(bld)
+    ok = True
+    narrow_bad = [(nm, r) for nm, r, lv, k in walkways() if narrow(r) < MIN_WIDTH[k] - 1e-6]
+    narrow_bad += [("stair " + st[0], st[1]) for st in STAIRS if narrow(st[1]) < MIN_WIDTH["stair"]]
+    for nm, r in narrow_bad[:6]:
+        print(f"    too narrow: {nm} {r}")
+    ok &= report(not narrow_bad, "minimum widths: sidewalks 8, alleys 12, decks, bridges and stairs 12")
+    runs = [st for st in STAIRS if abs((st[1][2] - st[1][0]) if st[2] in "EW" else (st[1][3] - st[1][1]))
+            != abs(LEVELS[st[4]] - LEVELS[st[3]]) * TREAD]
+    ok &= report(not runs, f"every stair's run is its rise x {TREAD} (one-stud risers)" +
+                 ("" if not runs else ": " + ", ".join(s[0] for s in runs)))
+
+    def touching(lv, x, y, tol=1.0):
+        return [i for i, p in enumerate(pieces) if p["lv"] == lv and rect_point_dist(p["r"], x, y) <= tol]
+
+    start = touching("street", *lobby_point("Dalbit"))
+    seen = set(start)
+    q = list(start)
+    while q:
+        i = q.pop()
+        for j in adj[i]:
+            if j not in seen:
+                seen.add(j)
+                q.append(j)
+    targets = [("Dalbit G lobby", "street", lobby_point("Dalbit"))]
+    targets += [(f"{t} lobby", "street", lobby_point(t)) for t in NEAR]
+    targets += [("transit stop", "street", ((SHELTER[0] + SHELTER[2]) / 2, SHELTER[1] - 3))]
+    targets += [("sunken market", "sunken", ((SUNKEN[0] + SUNKEN[2]) / 2, -110))]
+    for n, r, _ in DECK:
+        targets.append((f"deck {n}", "deck", ((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)))
+    for b in bld:
+        if b.get("shop"):
+            targets.append((f"shop door: {b['shop']['kind']}", b["level"], b["shop"]["door"]))
+    bad = [t for t in targets if not any(i in seen for i in touching(t[1], *t[2], tol=1.5))]
+    for t in bad:
+        print(f"    UNREACHABLE {t[0]} at {t[2]} ({t[1]})")
+    print(f"    {len(pieces)} walkable pieces, {sum(len(a) for a in adj) // 2} joins, {len(seen)} reached")
+    ok &= report(not bad, f"one network reaches all {len(targets)} targets (lobbies, transit stop, market, every deck span, shop doors)")
+    return ok, pieces, seen
+
+
+def check_traffic(verbose=True):
+    print("\n4. traffic (deterministic loops, one signal schedule)")
+    ok = True
+    print(f"    cycle {CYCLE} s: " + ", ".join(f"{n} green {g} amber {a} all-red {r}" if n != "P" else
+                                              f"P walk {g} flash {a} all-red {r}" for n, g, a, r in PHASES))
+    lcm = 1
+    print("    loop      length  lap(s) cycles cruise  cars  stops/lap  lap-end red")
+    for L in LOOPS:
+        prof = L["prof"]
+        lcm = lcm * prof["cycles"] // math.gcd(lcm, prof["cycles"])
+        reds = sum(1 for e in prof["events"] if e[0] == "red")
+        ncar = sum(len(p) for p in L["platoons"])
+        print(f"    {L['id']:9} {prof['L']:7.0f} {prof['T']:6.0f} {prof['cycles']:5d}  {prof['cruise']:5.0f} {ncar:5d}"
+              f"  {reds:6d}      {'yes' if prof['lap_end_red'] else 'NO (waits at a green)'}")
+        ok &= abs(prof["T"] - prof["cycles"] * CYCLE) < 1e-6
+        closes = math.dist((L["path"]["xs"][0], L["path"]["ys"][0]), (L["path"]["xs"][-1], L["path"]["ys"][-1])) < 2
+        ok &= closes
+    ok &= report(True, "every loop closes and its lap is a whole number of cycles")
+    allred = all(L["prof"]["lap_end_red"] for L in LOOPS)
+    ok &= report(allred, "every leader reaches its lap-end line on red (it never waits at a green)")
+    P = CYCLE * lcm
+    CARS = cars()
+    print(f"    {len(CARS)} cars; schedule period = cycle x lcm(cycles) = {P} s")
+    ok &= report(len(CARS) == CAR_SLOTS, f"{CAR_SLOTS} car slots (the user's Q4)")
+
+    # lane ownership: no two loops share a lane outside the node zones
+    zones = [grow(nd["box"], APPROACH) for nd in NODES.values()]
+    grid = {}
+    for L in LOOPS:
+        p = L["path"]
+        for k in range(0, p["n"], 4):
+            x, y = p["xs"][k], p["ys"][k]
+            if any(contains(z, x, y) for z in zones):
+                continue
+            grid.setdefault((int(x // 16), int(y // 16)), []).append((L["id"], x, y))
+    shared = set()
+    for (gx, gy), pts in grid.items():
+        near = [q for dx in (-1, 0, 1) for dy in (-1, 0, 1) for q in grid.get((gx + dx, gy + dy), [])]
+        for a in pts:
+            for b in near:
+                if a[0] < b[0] and math.hypot(a[1] - b[1], a[2] - b[2]) < LANE * 0.75:
+                    shared.add((a[0], b[0], round(a[1]), round(a[2])))
+    for s in list(shared)[:6]:
+        print(f"    shared lane: {s}")
+    ok &= report(not shared, "lane ownership: no two loops share a lane between nodes")
+
+    # conflicts inside nodes: paths that cross or pass closer than a car width must differ in phase
+    conflicts = []
+    moves = {}
+    for L in LOOPS:
+        p = L["path"]
+        w = max(CAR_TYPES[c]["wid"] for pl in L["platoons"] for c in pl)
+        for ps in p["passes"]:
+            k, kk = ps["k_in"], ps["k_out"]
+            idx = [(k + i) % p["n"] for i in range(((kk - k) % p["n"]) + 1)]
+            moves.setdefault(ps["node"], []).append((L["id"], ps["phase"] if ps["signal"] else "-", ps["move"],
+                                                     [(p["xs"][i], p["ys"][i]) for i in idx[::2]], w))
+    for node, ms in moves.items():
+        box = grow(NODES[node]["box"], CW_GAP + CW)
+        for i in range(len(ms)):
+            for j in range(i + 1, len(ms)):
+                a, b = ms[i], ms[j]
+                if a[0] == b[0]:
+                    continue
+                pa = [q for q in a[3] if contains(box, *q)]
+                pb = [q for q in b[3] if contains(box, *q)]
+                if not pa or not pb:
+                    continue
+                d = min(math.dist(u, v) for u in pa for v in pb)
+                if d < (a[4] + b[4]) / 2 + 1 and (a[1] == b[1]):
+                    conflicts.append((node, a[0], a[2], b[0], b[2], a[1], round(d, 1)))
+    for c in conflicts[:6]:
+        print(f"    conflict: {c}")
+    nmov = sum(len(v) for v in moves.values())
+    ok &= report(not conflicts, f"{nmov} movements in {len(moves)} nodes: crossing or touching movements are never green together")
+    ped = [m for ms in moves.values() for m in ms if m[1] == "P"]
+    ok &= report(not ped, "no car movement is green in the pedestrian phase")
+
+    # roadway: every car type's body corners (front axle on the lane, rear on the tractrix) stay
+    # off every block, edge strip and median (blocks with curb fillets); the body depends on s only
+    blocks = [b["rect"] for b in BLOCKS] + list(edge_strips().values())
+    solid = [(r, FILLET) for r in blocks] + [(r, 2) for r in medians()]
+    off = []
+    worst_all = 0.0
+    for L in LOOPS:
+        for ty in sorted({c for pl in L["platoons"] for c in pl}):
+            car = dict(delay=0, back=0, len=CAR_TYPES[ty]["len"], wid=CAR_TYPES[ty]["wid"])
+            prof = L["prof"]
+            worst = math.inf
+            for k in range(0, L["path"]["n"], 3):
+                s0 = k * L["path"]["ds"]
+                ln = car["len"]
+                of = OVERHANG[0] * ln
+                ax, ay = path_point(L, s0 - of)
+                kk = int(((s0 - of) % prof["L"]) / L["path"]["ds"]) % L["path"]["n"]
+                bx, by = tractrix(L, ln * (1 - OVERHANG[0] - OVERHANG[1]))[kk]
+                h = math.atan2(ay - by, ax - bx)
+                for px, py in poly_obb(ax + math.cos(h) * of, ay + math.sin(h) * of, h, ln, car["wid"]):
+                    if abs(px) > 5000:
+                        continue
+                    for r, rad in solid:
+                        if contains(grow(r, 1), px, py):
+                            worst = min(worst, rounded_sdf(r, px, py, rad))
+            if worst < -APRON:
+                off.append((L["id"], ty, round(-worst, 1)))
+            worst_all = min(worst_all, worst)
+    for o in off:
+        print(f"    body over a curb: {o[0]} {o[1]} by {o[2]}")
+    ok &= report(not off, f"every car body stays on the roadway through every turn (curb fillets r {FILLET}; "
+                 f"deepest {-worst_all:.1f} onto a {APRON}-stud flush corner apron)")
+
+    # signal compliance per car and node passage
+    viol = []
+    spill = []
+    for L in LOOPS:
+        prof, path = L["prof"], L["path"]
+        pos = {k: i for i, k in enumerate(prof["order"])}
+        for car in [c for c in CARS if c["loop"] == L["id"]]:
+            for st in prof["stops"]:
+                s_in = st["i"] * path["ds"]
+                s_clr = st["j"] * path["ds"]
+                for lap in range(2):
+                    base = lap * prof["L"]
+                    t_in = S_inv(prof, base + s_in + car["back"] + 0.05) + car["delay"]
+                    t_out = S_inv(prof, base + s_clr + car["back"] + car["len"]) + car["delay"]
+                    if s_clr < s_in:
+                        t_out = S_inv(prof, base + prof["L"] + s_clr + car["back"] + car["len"]) + car["delay"]
+                    nd = NODES[st["node"]]
+                    g0 = phase_window(st["phase"], t_in - 1e-6, nd["offset"])
+                    ph = PH[st["phase"]]
+                    good = (t_in >= g0 + 0 and t_in <= g0 + (ph["green_end"] - ph["start"]) + AMBER_ENTRY
+                            and t_out <= g0 + (ph["end"] - ph["start"]) + 1e-6)
+                    if not good:
+                        viol.append((L["id"], car["platoon"], car["member"], st["node"], round(t_in % CYCLE, 1),
+                                     round(t_out % CYCLE, 1)))
+            # queue spillback: a stopped car's tail stays out of the previous node's zone
+        stopped_at = {e[1] for e in prof["events"] if e[0] == "red"} | {prof["stops"][0]["node"]}
+        for st in prof["stops"]:
+            ks = st["i"]
+            prev = [q for q in prof["stops"] if q["i"] < ks]
+            if prev and st["node"] in stopped_at:
+                lastj = prev[-1]["j"]
+                for pl in L["platoons"]:
+                    G = [0.0]
+                    for j in range(1, len(pl)):
+                        G.append(G[-1] + CAR_TYPES[pl[j - 1]]["len"] + REST_GAP)
+                    tail = ks * path["ds"] - G[-1] - CAR_TYPES[pl[-1]]["len"]
+                    if tail < lastj * path["ds"]:
+                        spill.append((L["id"], st["node"]))
+    for v in viol[:8]:
+        print(f"    signal violation: {v}")
+    ok &= report(not viol, "every car enters on green (or within %.0f s of amber) and clears before the next phase" % AMBER_ENTRY)
+    ok &= report(not spill, "a stopped platoon's tail never reaches back into the previous node" +
+                 ("" if not spill else f": {sorted(set(spill))}"))
+
+    # sampled gaps over the whole period
+    dt = 0.2
+    min_lane, min_side = math.inf, math.inf
+    where_lane = where_side = None
+    byloop = {}
+    for c in CARS:
+        byloop.setdefault(c["loop"], []).append(c)
+    LB = {L["id"]: L for L in LOOPS}
+    steps = int(P / dt)
+    for step in range(steps):
+        t = step * dt
+        states = []
+        for lid, cs in byloop.items():
+            L = LB[lid]
+            Lp = L["prof"]["L"]
+            ss = []
+            for c in cs:
+                s, x, y, h = car_state(L, c, t)
+                ss.append((s % Lp, c))
+                states.append((x, y, h, c))
+            ss.sort(key=lambda q: q[0])
+            for i in range(len(ss)):
+                ahead = ss[(i + 1) % len(ss)]
+                if len(ss) == 1:
+                    break
+                gap = (ahead[0] - ahead[1]["len"] - ss[i][0]) % Lp
+                if gap < min_lane:
+                    min_lane, where_lane = gap, (lid, round(t, 1))
+        for i in range(len(states)):
+            xi, yi, hi, ci = states[i]
+            for j in range(i + 1, len(states)):
+                xj, yj, hj, cj = states[j]
+                if ci["loop"] == cj["loop"]:
+                    continue
+                if abs(xi - xj) > 50 or abs(yi - yj) > 50:
+                    continue
+                d = poly_dist(poly_obb(xi, yi, hi, ci["len"], ci["wid"]), poly_obb(xj, yj, hj, cj["len"], cj["wid"]))
+                if d < min_side:
+                    min_side, where_side = d, (ci["loop"], cj["loop"], round(t, 1))
+    print(f"    sampled every {dt} s over {P} s: tightest bumper gap in a lane {min_lane:.1f} at {where_lane}; "
+          f"tightest body gap between loops {min_side:.1f} at {where_side}")
+    ok &= report(min_lane >= MIN_GAP, f"bumper gap in a lane at least {MIN_GAP}")
+    ok &= report(min_side >= MIN_SIDE, f"body gap between cars of different loops at least {MIN_SIDE} (adjacent lanes)")
+    return ok
+
+
+def check_clearance():
+    print(f"\n5. clearances (bus {BUS_H} + margin {CLEAR_MARGIN} = {BUS_H + CLEAR_MARGIN} under decks and bridges)")
+    ok = True
+    roads = roadways()
+    under = DECK_Z - DECK_DEPTH
+    over = [(n, k) for n, r, _ in DECK for k, rr in roads.items() if overlaps(r, rr)]
+    ok &= report(under >= BUS_H + CLEAR_MARGIN, f"deck underside +{under} over {len(over)} street crossings "
+                 f"({', '.join(sorted(set(n for n, _ in over)))})")
+    boxes = [(n, nd["id"]) for n, r, _ in DECK for nd in NODES.values()
+             if any(overlaps(r, q) for q in [nd["box"]] + [c for _, c, _ in crosswalks(nd)])]
+    ok &= report(not boxes, "no deck or bridge spans a node or its crosswalks (signal mast arms)" +
+                 ("" if not boxes else f": {boxes}"))
+    ok &= report(CANOPY_Z - 2 >= BUS_H + CLEAR_MARGIN or not any(overlaps(CANOPY, r) for r in roads.values()),
+                 "the lobby canopy stays over the plaza")
+    return ok
+
+
+def ped_routes():
+    """Walking routes: closed loops of (x, y, level). Each carries 3 walkers (24 in all). At a
+    crossing waypoint pair the walker waits at the curb for the P walk and only starts while
+    walk + flash left >= crossing length / WALK_SPEED."""
+    s, d, k = "street", "deck", "sunken"
+    A = LOBBY_AXIS
+    def cw(node, leg):
+        """Centre line of a node's crosswalk on a leg (y for N/S legs, x for E/W legs)."""
+        r = [q for l, q, _ in crosswalks(NODES[node]) if l == leg][0]
+        return (r[1] + r[3]) / 2 if leg in "NS" else (r[0] + r[2]) / 2
+
+    bvn, bvs = BVN - 8, curb("BV", -1) - 8              # the boulevard's sidewalk centre lines
+    nss = curb("NS", -1) - 6                             # Byeolbit-ro's south sidewalk
+    nsn = curb("NS", +1) + 6
+    wsw, wse = curb("WS", -1) - 4, curb("WS", +1) + 4    # Namu-gil's sidewalks
+    avw, ave = curb("AV", -1) - 7, curb("AV", +1) + 7    # Haneul-ro's sidewalks
+    jgw, jge = curb("JG", -1) - 4, curb("JG", +1) + 4
+    wee = curb("WE", +1) + 4
+    cWS, cAV, cJG = cw("BVxWS", "N"), cw("BVxAV", "N"), cw("BVxJG", "N")   # crossing the side streets
+    cBV = cw("BVxWS", "W")                                                   # crossing the boulevard
+    cNSWS, cNSAV = cw("NSxWS", "S"), cw("NSxAV", "E")
+    ex, ey = lobby_point("E")
+    R = [
+        ("Dalbit plaza and market", [(A, -2, s), (A, -20, s), (170, -20, s), (170, -38, s), (170, -40, s),
+                                     (170, -68, k), (170, -84, k), (218, -84, k), (218, -104, k), (218, -106, k),
+                                     (218, -134, s), (218, -140, s), (A, -140, s), (A, -20, s)]),
+        ("West blocks circuit", [(avw, bvn, s), (wse, bvn, s), (wse, cWS, s), (wsw, cWS, s), (wsw, bvn, s),
+                                 (wee, bvn, s), (wee, nss, s), (wsw, nss, s), (wsw, cNSWS, s), (wse, cNSWS, s),
+                                 (wse, nss, s), (avw, nss, s)]),
+        ("Deck south: SE and SW bases", [(269, -8, s), (269, -12, s), (269, -60, d), (251, -64, d), (251, -278, d),
+                                         (324, -278, d), (324, TF("SE", "N") + 2, d), (324, -278, d), (-128, -278, d),
+                                         (-128, TF("SW", "N") + 2, d), (-128, -278, d), (251, -278, d), (251, -64, d),
+                                         (269, -60, d), (269, -12, s)]),
+        ("Deck east: the Jade Pagoda", [(269, -8, s), (269, -12, s), (269, -60, d), (268, -92, d),
+                                        (TF("E", "W") - 2, -92, d), (643, -92, d), (643, -84, d), (643, -36, s),
+                                        (643, ey, s), (jge, ey, s), (jge, cJG, s), (jgw, cJG, s), (jgw, bvn, s),
+                                        (ave, bvn, s), (ave, cAV, s), (avw, cAV, s), (avw, bvn, s), (A, bvn, s),
+                                        (A, -6, s), (269, -6, s)]),
+        ("Deck north: NW and NE-a", [(269, -8, s), (269, -12, s), (269, -60, d), (253, -60, d), (253, 470, d),
+                                     (266, 548, d), (TF("NW", "E") + 2, 548, d), (266, 548, d),
+                                     (TF("NE-a", "W") - 2, 548, d), (266, 548, d), (253, 470, d), (253, -60, d),
+                                     (269, -60, d), (269, -12, s)]),
+        ("Avenue-east circuit", [(490, 490, s), (490, nsn, s), (cNSAV, nsn, s), (cNSAV, nss, s), (ave, nss, s),
+                                 (ave, -92, s), (jgw, -92, s), (jgw, nss, s), (cNSAV, nss, s), (cNSAV, nsn, s)]),
+        ("Boulevard north", [(ex - 2, ey, s), (jge, ey, s), (jge, cJG, s), (jgw, cJG, s), (jgw, bvn, s),
+                             (ave, bvn, s), (ave, cAV, s), (avw, cAV, s), (avw, bvn, s), (A, bvn, s), (avw, bvn, s),
+                             (avw, cAV, s), (ave, cAV, s), (ave, bvn, s), (jgw, bvn, s), (jgw, cJG, s), (jge, cJG, s),
+                             (jge, ey, s)]),
+        ("Boulevard crossing: SW", [(-210, TF("SW", "N") + 2, s), (-210, bvs, s), (cBV, bvs, s), (cBV, bvn, s),
+                                    (wsw, bvn, s), (wsw, cWS, s), (wse, cWS, s), (wse, bvn, s), (A, bvn, s),
+                                    (wse, bvn, s), (wse, cWS, s), (wsw, cWS, s), (wsw, bvn, s), (cBV, bvn, s),
+                                    (cBV, bvs, s), (-210, bvs, s)]),
+    ]
+    return R
+
+
+WALK_SPEED = 6            # NPC walking pace, studs/s (1.8 m/s brisk)
+WALKERS_PER_ROUTE = 3
+
+
+def check_peds(pieces):
+    print("\n3b. pedestrian routes")
+    ok = True
+    cws = [(nd["id"], leg, r, ln) for nd in NODES.values() if nd["signal"] for leg, r, ln in crosswalks(nd)]
+    road = list(roadways().values())
+    walk_t = PH["P"]["amber_end"] - PH["P"]["start"]
+    bad, crossings = [], 0
+    for name, pts in ped_routes():
+        n = len(pts)
+        for i in range(n):
+            a, b = pts[i], pts[(i + 1) % n]
+            L = math.dist(a[:2], b[:2])
+            steps = max(1, int(L / 2))
+            if a[2] != b[2]:
+                st = [q for q in STAIRS if all(contains(q[1], a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 0.6)
+                                               for f in (0.1, 0.5, 0.9))]
+                if not st:
+                    bad.append((name, a, b, "level change off a stair"))
+                continue
+            on_road = a[2] == "street" and any(contains(r, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for r in road)
+            for q in range(steps + 1):
+                x = a[0] + (b[0] - a[0]) * q / steps
+                y = a[1] + (b[1] - a[1]) * q / steps
+                if not any(p["lv"] == a[2] and contains(p["r"], x, y, 0.6) for p in pieces) and \
+                        not any(contains(st[1], x, y, 0.6) for st in STAIRS):
+                    bad.append((name, (round(x), round(y)), a[2]))
+                    break
+            if on_road:
+                cw = [c for c in cws if contains(c[2], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)]
+                if not cw:
+                    bad.append((name, a, b, "crosses a road off a crosswalk"))
+                else:
+                    crossings += 1
+                    if cw[0][3] / WALK_SPEED > walk_t:
+                        bad.append((name, cw[0][0], "crossing longer than walk + flash"))
+    for b in bad[:8]:
+        print(f"    {b}")
+    longest = max(c[3] for c in cws)
+    ok &= report(len(ped_routes()) * WALKERS_PER_ROUTE == WALKERS, f"{WALKERS} walkers (the user's Q4)")
+    ok &= report(not bad, f"{len(ped_routes())} routes x {WALKERS_PER_ROUTE} walkers stay on walkable pieces, "
+                 f"change level only on stairs, cross only on crosswalks ({crossings} crossings)")
+    ok &= report(longest / WALK_SPEED <= walk_t, f"longest crosswalk {longest:.0f} takes {longest / WALK_SPEED:.1f} s "
+                 f"at {WALK_SPEED} st/s, within walk + flash {walk_t} s")
+    return ok
+
+
+# ======================================================================================
+# part estimate
+# ======================================================================================
+PARTS = dict(
+    road_slab=(1, "one asphalt slab per street segment between nodes"),
+    curb_per_40=(2, "curb and gutter pieces per 40 studs of curb"),
+    sidewalk_per_40=(2, "paving slab plus a joint band per 40 studs of sidewalk"),
+    lane_dash=(1, "a dashed lane line: 6 painted, 6 gap"),
+    edge_line_per_80=(1, "solid centre and edge lines per 80 studs"),
+    zebra_stripe=(1, "crosswalk stripes 1 wide at 2 pitch, plus the diagonal scramble marks"),
+    stop_line=(1, "one per approach"),
+    median_per_24=(4, "median curb pair, soil and a shrub per 24 studs"),
+    fillet=(3, "corner curb as three wedges"),
+    shop_ground=(34, "ground storey: glazed shopfront, mullions, door, lit interior panel, awning, sill, sign slot"),
+    shop_upper=(14, "per upper storey on the street face: windows, mullions, slab edge, spandrel"),
+    shop_side=(6, "per storey on an exposed side wall"),
+    shop_roof=(8, "parapet, roof slab, plant box, water tank"),
+    edge_storey=(6, "outer frontage per storey: facade slab with banded windows"),
+    back_storey=(6, "back building per storey: walls with banded windows on the faces seen over the rows"),
+    sign_blade=(3, "vertical blade sign (Seoul style) per upper storey on a third of shophouses"),
+    deck_per_16=(7, "deck slab, two glass guards, two rails, and a column with cap every 32"),
+    stair=(40, "24 treads + stringers + rails; escalators add 20"),
+    escalator=(20, "escalator body, steps band, rails"),
+    market=(400, "sunken market: retaining walls, coping, stalls, lights"),
+    pool=(40, "reflecting pool: basin, coping, water, stepping stones"),
+    canopy=(60, "lobby canopy: slab, brass edge, posts, soffit lights"),
+    signal_head=(7, "car signal: housing, three lamps, visor, back plate, bracket"),
+    ped_head=(4, "pedestrian signal: housing, two lamps, countdown"),
+    signal_pole=(6, "pole, mast arm, base, cabinet, push-button, street name blade"),
+    tree=(7, "trunk, grate, three canopy parts, two branch blocks"),
+    lamp=(4, "pole, arm, head, base"),
+    bench=(4, "seat, back, two legs"),
+    bollard=(1, "one stone bollard"),
+    shelter=(30, "transit stop: roof, glass, bench, route board, map"),
+    car=(45, "an original EV: body, glass, wheels, lights"),
+    bus=(80, "a city bus"),
+    enterable=(300, "the user's figure for each enterable shop interior"),
+    walker=(20, "R15 NPC with clothing (6a's look pool)"),
+)
+
+
+def estimate(bld, furn):
+    c = PARTS
+    f = {}
+    roads = 0
+    for s in STREETS:
+        r = street_at(s, 0)
+        length = (r[2] - r[0]) if s["axis"] == "EW" else (r[3] - r[1])
+        nodes = len([nd for nd in NODES.values() if nd[("ew" if s["axis"] == "EW" else "ns")] == s["id"]])
+        roads += c["road_slab"][0] * max(nodes - 1, 1)
+        roads += c["curb_per_40"][0] * 2 * length / 40
+        lines = 2 * s["lanes"] - 2 + (0 if s["median"] else 0)
+        roads += c["lane_dash"][0] * lines * length / 12
+        roads += c["edge_line_per_80"][0] * 3 * length / 80
+    roads += sum(c["sidewalk_per_40"][0] * max(r[2] - r[0], r[3] - r[1]) / 40 for _, r in sidewalk_rects())
+    roads += sum(c["sidewalk_per_40"][0] * max(r[2] - r[0], r[3] - r[1]) / 40 for r in edge_strips().values())
+    roads += sum(c["median_per_24"][0] * (r[2] - r[0]) / 24 for r in medians())
+    for nd in NODES.values():
+        roads += c["fillet"][0] * 4
+        if nd["signal"]:
+            roads += sum(c["zebra_stripe"][0] * ln / 2 for _, _, ln in crosswalks(nd)) + 2 * 20
+            roads += c["stop_line"][0] * len(nd["legs"])
+    f["streets, curbs, markings"] = roads
+    b = 0
+    back = 0
+    edge = 0
+    signs = 0
+    for bd in bld:
+        r = bd["rect"]
+        front = (r[2] - r[0]) if bd["front"] in "NS" else (r[3] - r[1])
+        scale = max(front / 32, 0.6)
+        if bd["tag"] == "edge":
+            edge += c["edge_storey"][0] * bd["storeys"] * scale + 4
+            continue
+        if bd["tag"] == "back":
+            back += c["back_storey"][0] * bd["storeys"] + c["shop_roof"][0]
+            continue
+        b += (c["shop_ground"][0] + c["shop_upper"][0] * (bd["storeys"] - 1)) * scale
+        b += c["shop_side"][0] * bd["storeys"] + c["shop_roof"][0]
+        if hash(bd["rect"]) % 3 == 0:
+            signs += c["sign_blade"][0] * (bd["storeys"] - 1)
+    f["shophouses (street and alley rows)"] = b
+    f["edge frontage (outer side of the edge streets)"] = edge
+    f["back buildings (block interiors)"] = back
+    f["signs"] = signs
+    f["enterable shops"] = c["enterable"][0] * len([x for x in bld if x.get("shop")])
+    deck = sum(c["deck_per_16"][0] * max(r[2] - r[0], r[3] - r[1]) / 16 *
+               (max(1, min(r[2] - r[0], r[3] - r[1]) / 16)) for _, r, _ in DECK)
+    deck += c["stair"][0] * len(STAIRS) + c["escalator"][0] * len(ESCALATORS)
+    f["deck, bridges, stairs"] = deck
+    f["plaza, market, pool, canopy"] = c["market"][0] + c["pool"][0] + c["canopy"][0] + 2 * (STONE_N[2] - STONE_N[0]) / 8
+    furn_parts = sum(c[k][0] for k, _ in furn) + c["shelter"][0]
+    f["street furniture and trees"] = furn_parts
+    sig = 0
+    for nd in NODES.values():
+        if nd["signal"]:
+            legs = len(nd["legs"])
+            sig += legs * (2 * c["signal_head"][0] + c["signal_pole"][0]) + 2 * legs * c["ped_head"][0]
+    f["signals"] = sig
+    ncars = [ty for L in LOOPS for pl in L["platoons"] for ty in pl]
+    f["cars"] = sum(c["bus"][0] if ty == "bus" else c["car"][0] for ty in ncars)
+    f["pedestrian NPCs"] = c["walker"][0] * WALKERS_PER_ROUTE * len(ped_routes())
+    return f
+
+
+# ======================================================================================
+# drawing
+# ======================================================================================
+SC = 1.0                       # px per stud
+VIEW = (-500, -800, 1060, 900)  # plan window x0, y0, x1, y1
+MARG_TOP, MARG_RIGHT = 90, 380
+WIDTH = int((VIEW[2] - VIEW[0]) * SC) + MARG_RIGHT
+HEIGHT = int((VIEW[3] - VIEW[1]) * SC) + MARG_TOP + 20
+
+
+def X(x):
+    return (x - VIEW[0]) * SC
+
+
+def Y(y):
+    return MARG_TOP + (VIEW[3] - y) * SC
+
+
+def R(r, **a):
+    attrs = " ".join(f'{k.replace("_", "-")}="{v}"' for k, v in a.items())
+    return (f'<rect x="{X(r[0]):.1f}" y="{Y(r[3]):.1f}" width="{(r[2] - r[0]) * SC:.1f}" '
+            f'height="{(r[3] - r[1]) * SC:.1f}" {attrs}/>')
+
+
+def T(x, y, s, size=11, **a):
+    a.setdefault("fill", "#222")
+    a.setdefault("text_anchor", "middle")
+    attrs = " ".join(f'{k.replace("_", "-")}="{v}"' for k, v in a.items())
+    return f'<text x="{X(x):.1f}" y="{Y(y):.1f}" font-size="{size}" {attrs}>{s}</text>'
+
+
+def L_(a, b, **k):
+    attrs = " ".join(f'{q.replace("_", "-")}="{v}"' for q, v in k.items())
+    return f'<line x1="{X(a[0]):.1f}" y1="{Y(a[1]):.1f}" x2="{X(b[0]):.1f}" y2="{Y(b[1]):.1f}" {attrs}/>'
+
+
+def storey_fill(n):
+    shade = {1: "#e6dccb", 2: "#ddd1bc", 3: "#d2c4ab", 4: "#c3b393", 5: "#b09d7b", 6: "#9a8664"}
+    return shade.get(n, "#9a8664")
+
+
+def svg(bld, furn, pieces, seen):
+    o = [f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#f5f2ec"/>']
+    o.append('<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+             '<line x1="0" y1="0" x2="0" y2="6" stroke="#3a6ea5" stroke-width="2"/></pattern>'
+             '<pattern id="steps" width="4" height="4" patternUnits="userSpaceOnUse">'
+             '<line x1="0" y1="0" x2="4" y2="0" stroke="#555" stroke-width="1"/></pattern>'
+             '<marker id="arr" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="5" markerHeight="5" orient="auto">'
+             '<path d="M0,0 L6,3 L0,6 z" fill="context-stroke"/></marker></defs>')
+    # ground: blocks and edge strips
+    for b in BLOCKS:
+        o.append(R(b["rect"], fill="#e9e4da", stroke="#b8b0a0", stroke_width=0.5))
+    # roads
+    for k, r in roadways().items():
+        o.append(R(r, fill="#4a4d52"))
+    for r in medians():
+        o.append(R(r, fill="#6f9a5a"))
+    # sidewalks
+    for _, r in sidewalk_rects():
+        o.append(R(r, fill="#cfc8bb"))
+    for r in edge_strips().values():
+        o.append(R(r, fill="#cfc8bb"))
+    # lane lines (dashed between same-direction lanes, solid centre)
+    for s in STREETS:
+        r = street_at(s, 0)
+        for d in (-1, 1):
+            for i in range(1, s["lanes"]):
+                off = s["median"] / 2 + i * LANE
+                if s["axis"] == "EW":
+                    y = s["c"] + d * off
+                    o.append(L_((r[0], y), (r[2], y), stroke="#eee", stroke_width=0.8, stroke_dasharray="6 6"))
+                else:
+                    x = s["c"] + d * off
+                    o.append(L_((x, r[1]), (x, r[3]), stroke="#eee", stroke_width=0.8, stroke_dasharray="6 6"))
+        if not s["median"]:
+            if s["axis"] == "EW":
+                o.append(L_((r[0], s["c"]), (r[2], s["c"]), stroke="#e8c547", stroke_width=1))
+            else:
+                o.append(L_((s["c"], r[1]), (s["c"], r[3]), stroke="#e8c547", stroke_width=1))
+    # node boxes, crosswalks, stop lines, signals
+    for nd in NODES.values():
+        o.append(R(nd["box"], fill="#4a4d52"))
+        if not nd["signal"]:
+            continue
+        for leg, r, _ in crosswalks(nd):
+            o.append(R(r, fill="none", stroke="none"))
+            if leg in "NS":
+                for x in frange(r[0] + 1.5, r[2] - 1.5, 2):
+                    o.append(L_((x, r[1]), (x, r[3]), stroke="#f4f4f4", stroke_width=1 * SC))
+            else:
+                for y in frange(r[1] + 1.5, r[3] - 1.5, 2):
+                    o.append(L_((r[0], y), (r[2], y), stroke="#f4f4f4", stroke_width=1 * SC))
+        x0, y0, x1, y1 = nd["box"]
+        o.append(L_((x0, y0), (x1, y1), stroke="#f4f4f4", stroke_width=0.6, stroke_dasharray="2 2"))
+        o.append(L_((x0, y1), (x1, y0), stroke="#f4f4f4", stroke_width=0.6, stroke_dasharray="2 2"))
+        for cx, cy in ((x0 - 2, y0 - 2), (x1 + 2, y0 - 2), (x0 - 2, y1 + 2), (x1 + 2, y1 + 2)):
+            o.append(f'<circle cx="{X(cx):.1f}" cy="{Y(cy):.1f}" r="2.6" fill="#1e8449" stroke="#111" stroke-width="0.6"/>')
+    # plazas and alleys
+    for n, r, lv, k in walkways():
+        if k == "plaza":
+            o.append(R(r, fill="#d9d2c4"))
+        if k == "alley":
+            o.append(R(r, fill="#d6cdb8"))
+    o.append(R(STONE_N, fill="#cbc2b0"))
+    o.append(R(FORECOURT, fill="#cbc2b0"))
+    o.append(R(POOL, fill="#7fa7c4", stroke="#4f7c9b", stroke_width=1))
+    o.append(R(SUNKEN, fill="#a99f8b", stroke="#5a5040", stroke_width=1.5))
+    for r in STALLS:
+        o.append(R(r, fill="#8a6d4b"))
+    o.append(R(POCKET_PARK, fill="#a9c48f"))
+    # buildings
+    for bd in bld:
+        r = bd["rect"]
+        o.append(R(r, fill=storey_fill(bd["storeys"]) if bd["level"] == "street" else "#b9ab90",
+                   stroke="#7a6d58", stroke_width=0.6, opacity=0.95 if bd["tag"] != "edge" else 0.6))
+        # frontage tick
+        x0, y0, x1, y1 = r
+        fr = dict(N=((x0, y1), (x1, y1)), S=((x0, y0), (x1, y0)), E=((x1, y0), (x1, y1)), W=((x0, y0), (x0, y1))).get(bd["front"])
+        if fr:
+            o.append(L_(fr[0], fr[1], stroke="#2b5d8a" if bd["sign"] == "unlit" else "#e0a030", stroke_width=1.6))
+        if bd["tag"] not in ("edge",) and (r[2] - r[0]) * (r[3] - r[1]) > 500:
+            o.append(T((x0 + x1) / 2, (y0 + y1) / 2 - 3, str(bd["storeys"]), size=8, fill="#4a3f30"))
+        if bd.get("shop"):
+            sh = bd["shop"]
+            o.append(R(sh["rect"], fill="#f3d27a", stroke="#8a5a00", stroke_width=1.5))
+            o.append(f'<circle cx="{X(sh["door"][0]):.1f}" cy="{Y(sh["door"][1]):.1f}" r="2.5" fill="#8a5a00"/>')
+            o.append(T(sh["rect"][0] + (sh["rect"][2] - sh["rect"][0]) / 2, sh["rect"][3] + 3, sh["kind"], size=9,
+                       fill="#6b4500", font_weight="bold"))
+    # towers
+    for name, r in tower_rects().items():
+        o.append(R(r, fill="#3b3833" if name != "Dalbit" else "#22201d", stroke="#111", stroke_width=1))
+        cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+        label = name if name not in TOWERS else f'{name}  {TOWERS[name]["design"].replace("_", " ")}'
+        o.append(T(cx, cy + 4, label, size=14, fill="#fff", font_weight="bold"))
+        if name in NEAR or name == "Dalbit":
+            lx, ly = lobby_point(name)
+            o.append(f'<circle cx="{X(lx):.1f}" cy="{Y(ly):.1f}" r="4" fill="#f0c040" stroke="#000"/>')
+            o.append(T(cx, cy - 12, "lobby" + (" (G)" if name == "Dalbit" else ""), size=10, fill="#f0c040"))
+    o.append(R(LOBBY_HALL, fill="#5a4a32", stroke="#c9a85a", stroke_width=1))
+    o.append(T((LOBBY_HALL[0] + LOBBY_HALL[2]) / 2, 60, "G lobby hall (double height)", size=9, fill="#f0dca0"))
+    o.append(R(tuple(CORE), fill="#2c2c2c", stroke="#c9a85a", stroke_width=1))
+    o.append(T((CORE[0] + CORE[2]) / 2, (CORE[1] + CORE[3]) / 2, "lift core", size=9, fill="#c9a85a"))
+    o.append(R(CANOPY, fill="none", stroke="#c9a85a", stroke_width=1.2, stroke_dasharray="4 2"))
+    # deck, bridges, stairs
+    for n, r, k in DECK:
+        o.append(R(r, fill="url(#hatch)", stroke="#1f4e79", stroke_width=1.2, opacity=0.85))
+    for st in STAIRS:
+        o.append(R(st[1], fill="url(#steps)", stroke="#222", stroke_width=1))
+        hl = stair_landing(st, "high")
+        o.append(R(hl, fill="#c0392b"))
+    # transit stop
+    o.append(R(SHELTER, fill="#2e4053"))
+    o.append(T((SHELTER[0] + SHELTER[2]) / 2, SHELTER[1] - 12, "transit stop", size=10, fill="#2e4053", font_weight="bold"))
+    # furniture
+    for k, (x, y) in furn:
+        if k == "tree":
+            o.append(f'<circle cx="{X(x):.1f}" cy="{Y(y):.1f}" r="{4 * SC:.1f}" fill="#4f7d3a" opacity="0.8"/>')
+        elif k == "lamp":
+            o.append(f'<circle cx="{X(x):.1f}" cy="{Y(y):.1f}" r="1.5" fill="#f0c040" stroke="#333" stroke-width="0.5"/>')
+        elif k == "bench":
+            o.append(R((x - 4, y - 1, x + 4, y + 1), fill="#6b4f2a"))
+    # car loops and slots at t = 0
+    for L in LOOPS:
+        p = L["path"]
+        pts = " ".join(f"{X(x):.1f},{Y(y):.1f}" for x, y in zip(p["xs"][::6], p["ys"][::6]))
+        o.append(f'<polyline points="{pts}" fill="none" stroke="{L["colour"]}" stroke-width="1.2" opacity="0.9" '
+                 f'stroke-dasharray="10 4"/>')
+        for car in [c for c in cars() if c["loop"] == L["id"]]:
+            s, x, y, h = car_state(L, car, 0.0)
+            poly = poly_obb(x, y, h, car["len"], car["wid"])
+            o.append('<polygon points="' + " ".join(f"{X(a):.1f},{Y(b):.1f}" for a, b in poly) +
+                     f'" fill="{L["colour"]}" stroke="#000" stroke-width="0.6"/>')
+    # pedestrian routes
+    for name, pts in ped_routes():
+        ps = " ".join(f"{X(x):.1f},{Y(y):.1f}" for x, y, _ in pts + pts[:1])
+        o.append(f'<polyline points="{ps}" fill="none" stroke="#d81b60" stroke-width="1.4" stroke-dasharray="2 3"/>')
+    # street labels
+    for s in STREETS:
+        r = street_at(s, 0)
+        lab = f'{s["name"]} {s["kr"]}  {s["width"]:.0f} + walks {s["sw"][0]}/{s["sw"][1]}  ({s["lanes"] * 2} lanes)'
+        if s["axis"] == "EW":
+            x = (r[0] + r[2]) / 2 - (120 if s["id"] == "BV" else 0)
+            o.append(T(x, s["c"] - 3, lab, size=11, fill="#fff", font_weight="bold"))
+        else:
+            x, y = s["c"], (r[1] + r[3]) / 2 + (60 if s["id"] == "AV" else 0)
+            o.append(f'<text x="{X(x) + 4:.1f}" y="{Y(y):.1f}" font-size="11" fill="#fff" font-weight="bold" '
+                     f'text-anchor="middle" transform="rotate(-90 {X(x) + 4:.1f} {Y(y):.1f})">{lab}</text>')
+    for b in BLOCKS:
+        x0, y0, x1, y1 = b["rect"]
+        o.append(T(x0 + 6, y1 - 12, "block " + b["id"], size=10, fill="#6a6050", text_anchor="start", font_style="italic"))
+    o.append(T((SUNKEN[0] + SUNKEN[2]) / 2, -125, f"sunken market {SUNKEN_Z}", size=10, fill="#fff", font_weight="bold"))
+    o.append(T((POOL[0] + POOL[2]) / 2, -92, "pool", size=9, fill="#fff"))
+    # title, legend, scale
+    o.append(f'<text x="16" y="34" font-size="24" fill="#222" font-weight="bold">Dalbit ground district: phase 5o draft '
+             f'(plan north up, {SC:g} px per stud)</text>')
+    o.append(f'<text x="16" y="60" font-size="13" fill="#444">Ground z {GROUND_Z:.0f}. Deck +{DECK_Z} (hatched), '
+             f'sunken market {SUNKEN_Z}. Streets: name, roadway width + sidewalks. Buildings shaded by storeys '
+             f'(number); frontage line blue = unlit sign, amber = lit sign. Car loops dashed with the 40 slots at t = 0; '
+             f'walker routes dotted pink.</text>')
+    lx = WIDTH - MARG_RIGHT + 20
+    ly = MARG_TOP + 10
+    leg = [("#22201d", "tower footprint (+ lobby dot)"), ("#4a4d52", "roadway"), ("#6f9a5a", "planted median"),
+           ("#cfc8bb", "sidewalk"), ("#d9d2c4", "plaza / forecourt"), ("#d6cdb8", "alley (pedestrian)"),
+           ("#a99f8b", "sunken market"), ("url(#hatch)", "deck and bridges +%d" % DECK_Z),
+           ("url(#steps)", "stair (red = top)"), ("#f3d27a", "enterable shop (door dot)"),
+           ("#1e8449", "signal pole")]
+    for i, (fill, lab) in enumerate(leg):
+        o.append(f'<rect x="{lx}" y="{ly + i * 22}" width="18" height="14" fill="{fill}" stroke="#333" stroke-width="0.5"/>')
+        o.append(f'<text x="{lx + 26}" y="{ly + i * 22 + 12}" font-size="12" fill="#222">{lab}</text>')
+    ly += len(leg) * 22 + 10
+    for i, n in enumerate(range(1, 7)):
+        o.append(f'<rect x="{lx + i * 26}" y="{ly}" width="24" height="14" fill="{storey_fill(n)}" stroke="#555" stroke-width="0.5"/>')
+        o.append(f'<text x="{lx + i * 26 + 12}" y="{ly + 11}" font-size="10" text-anchor="middle">{n}</text>')
+    o.append(f'<text x="{lx}" y="{ly + 30}" font-size="12">storeys (ground {GROUND_STOREY}, then {FLOOR:g} each)</text>')
+    ly += 50
+    for i, L in enumerate(LOOPS):
+        n = sum(len(p) for p in L["platoons"])
+        o.append(f'<line x1="{lx}" y1="{ly + i * 20 + 6}" x2="{lx + 22}" y2="{ly + i * 20 + 6}" stroke="{L["colour"]}" '
+                 f'stroke-width="3"/>')
+        o.append(f'<text x="{lx + 28}" y="{ly + i * 20 + 10}" font-size="11">{L["id"]}: {n} cars, lap '
+                 f'{L["prof"]["T"]:.0f} s</text>')
+    ly += len(LOOPS) * 20 + 14
+    o.append(f'<text x="{lx}" y="{ly}" font-size="11">Signals: cycle {CYCLE} s; A east-west, B north-south,</text>')
+    o.append(f'<text x="{lx}" y="{ly + 16}" font-size="11">P pedestrian scramble (all walk).</text>')
+    # scale bar and north
+    bx, by = 20, HEIGHT - 20
+    o.append(f'<line x1="{bx}" y1="{by}" x2="{bx + 100 * SC}" y2="{by}" stroke="#222" stroke-width="3"/>')
+    o.append(f'<text x="{bx}" y="{by - 6}" font-size="12">100 studs (~{100 * M_PER_STUD:.0f} m)</text>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" '
+            f'font-family="Helvetica, Arial">' + "".join(o) + "</svg>")
+
+
+# ======================================================================================
+# export
+# ======================================================================================
+def lua(v, ind=1):
+    """context_plan.py's Luau writer, plus ["key"] for keys that are not identifiers (NE-a)."""
+    if isinstance(v, dict):
+        pad = "\t" * (ind + 1)
+        def key(k):
+            return k if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) else f'["{k}"]'
+        return "{\n" + "".join(f"{pad}{key(k)} = {lua(x, ind + 1)},\n" for k, x in v.items()) + "\t" * ind + "}"
+    if isinstance(v, (list, tuple)):
+        return "{" + ", ".join(lua(x, ind) for x in v) + "}"
+    return CP["lua"](v, ind)
+
+
+def r1(v):
+    return round(v, 2) if isinstance(v, float) else v
+
+
+def rr(r):
+    return [r1(float(v)) for v in r]
+
+
+def export_luau(path_out, bld, furn):
+    loops = []
+    for L in LOOPS:
+        p, prof = L["path"], L["prof"]
+        # the lane polyline (straights joined by sampled turns); s = 0 is the anchor stop line,
+        # `anchor` along the polyline from its first point
+        pts = [[round(x, 3), round(y, 3)] for x, y in p["poly"]]
+        loops.append(dict(
+            id=L["id"], length=round(prof["L"], 3), period=r1(prof["T"]), start=r1(prof["t_start"]),
+            cycles=prof["cycles"], cruise=prof["cruise"], anchor=round(prof["k0"] * p["ds"], 3), points=pts,
+            profile=[[round(t, 3), round(s, 3), round(v, 3), round(a, 4), round(d, 3)] for t, s, v, a, d in prof["segs"]],
+            platoons=L["platoons"],
+        ))
+    car_list = [dict(loop=c["loop"], type=c["type"], delay=r1(float(c["delay"])), back=r1(float(c["back"])))
+                for c in cars()]
+    nodes = []
+    for nd in NODES.values():
+        nodes.append(dict(id=nd["id"], x=nd["x"], y=nd["y"], box=rr(nd["box"]), legs=nd["legs"],
+                          signal=nd["signal"], offset=nd["offset"],
+                          crosswalks=[dict(leg=l, rect=rr(r)) for l, r, _ in crosswalks(nd)] if nd["signal"] else []))
+    data = dict(
+        GROUND_Z=GROUND_Z,
+        LEVELS=LEVELS,
+        DECK=dict(z=DECK_Z, depth=DECK_DEPTH, spans=[dict(id=n, rect=rr(r), kind=k) for n, r, k in DECK]),
+        STAIRS=[dict(id=s[0], rect=rr(s[1]), high=s[2], low_level=s[3], high_level=s[4],
+                     escalator=s[0] in ESCALATORS) for s in STAIRS],
+        STREETS=[dict(id=s["id"], name=s["name"], kr=s["kr"], axis=s["axis"], c=s["c"], span=list(s["span"]),
+                      lanes=s["lanes"], median=s["median"], sidewalks=list(s["sw"]), rect=rr(street_at(s, 0)))
+                 for s in STREETS],
+        LANE=LANE, FILLET=FILLET, MEDIANS=[rr(r) for r in medians()],
+        NODES=nodes,
+        SIGNALS=dict(cycle=CYCLE, reaction=REACTION, phases=[dict(name=n, green=g, amber=a, allred=r) for n, g, a, r in PHASES]),
+        BLOCKS=[dict(id=b["id"], rect=rr(b["rect"]), sidewalks=b["sw"]) for b in BLOCKS],
+        SIDEWALKS=[rr(r) for _, r in sidewalk_rects()] + [rr(r) for r in edge_strips().values()],
+        PLAZAS=dict(stone=rr(STONE_N), forecourt=rr(FORECOURT), south=rr(PLAZA_S), east=rr(PLAZA_E),
+                    pool=rr(POOL), pocket_park=rr(POCKET_PARK),
+                    lobby_hall=rr(LOBBY_HALL), lobby_doors=list(LOBBY_DOORS), lobby_h=LOBBY_H,
+                    canopy=rr(CANOPY), canopy_z=CANOPY_Z,
+                    towers=[dict(tower=n, rect=rr(r)) for n, r in plaza_rings()],
+                    forecourts=[dict(tower=n, rect=rr(r)) for n, r in forecourts()]),
+        SUNKEN=dict(rect=rr(SUNKEN), z=SUNKEN_Z, stalls=[rr(r) for r in STALLS]),
+        ALLEYS=[dict(name=n, rect=rr(r)) for n, r in ALLEYS],
+        TRANSIT=dict(shelter=rr(SHELTER), bus_front_x=BUS_STOP_FRONT, dwell=BUS_DWELL),
+        LOBBIES={n: rr(lobby_point(n)) for n in NEAR + ["Dalbit"]},
+        # rows, to keep the module small: x0, y0, x1, y1, front, storeys, sign, level, block
+        BUILDING_FIELDS=["x0", "y0", "x1", "y1", "front", "storeys", "sign", "level", "block"],
+        BUILDINGS=[rr(b["rect"]) + [b["front"], b["storeys"], b["sign"], b["level"], b["tag"]] for b in bld],
+        SHOPS=[dict(kind=b["shop"]["kind"], rect=rr(b["shop"]["rect"]), door=rr(b["shop"]["door"]), front=b["front"],
+                    level=b["level"], building=i + 1) for i, b in enumerate(bld) if b.get("shop")],
+        STOREY=dict(ground=GROUND_STOREY, upper=FLOOR),
+        FURNITURE={k: [rr(p) for q, p in furn if q == k] for k in sorted({q for q, _ in furn})},
+        CAR_TYPES={k: dict(len=v["len"], wid=v["wid"], h=v["h"]) for k, v in CAR_TYPES.items()},
+        MOTION=dict(accel=ACCEL, decel=DECEL, follow_lag=FOLLOW_LAG, rest_gap=REST_GAP),
+        LOOPS=loops,
+        CARS=car_list,
+        WALK=dict(speed=WALK_SPEED, per_route=WALKERS_PER_ROUTE,
+                  routes=[dict(name=n, pts=[[r1(float(x)), r1(float(y)), lv] for x, y, lv in pts]) for n, pts in ped_routes()]),
+    )
+    lines = ["-- Generated by studio/context/district_plan.py (the source of truth for the ground",
+             "-- district; it prints the checks and draws the plan). Do not edit; change the script",
+             "-- and re-export. Units: studs. Plan frame: x east, y north; heights above the street",
+             "-- (world Y = GROUND_Z + z, world X = x, world Z = -y).",
+             "-- Car model: a car's front is at s = S(t - delay) - back along its loop's points, where",
+             "-- S is the loop's periodic profile {t, s, v, a, dur} (constant acceleration per segment;",
+             "-- S(t + period) = S(t) + length) and t is workspace:GetServerTimeNow().",
+             "return {"]
+    lines += [f"\t{k} = {lua(v)}," for k, v in data.items()]
+    lines.append("}")
+    Path(path_out).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return Path(path_out).stat().st_size
+
+
+# ======================================================================================
+def main():
+    for L in LOOPS:
+        L["path"] = build_path(L)
+        L["prof"] = plan_loop(L, L["path"])
+        L["prof"]["t_idx"] = [s[0] for s in L["prof"]["segs"]]
+    bld = buildings()
+    furn = furniture()
+    walks = walkways()
+    print(f"district plan: ground z {GROUND_Z:.0f}; deck +{DECK_Z} (bus {BUS_H} + margin {CLEAR_MARGIN} + sign band "
+          f"{SIGN_ZONE} + structure {DECK_DEPTH}); sunken {SUNKEN_Z}; storeys {GROUND_STOREY} then {FLOOR:g}")
+    print("streets: " + ", ".join(f"{s['name']} {s['width']:.0f}" for s in STREETS))
+    ok = True
+    ok &= check_footprints(bld, walks)
+    ok &= check_setbacks()
+    good, pieces, seen = check_walk(bld)
+    ok &= good
+    ok &= check_peds(pieces)
+    ok &= check_traffic()
+    ok &= check_clearance()
+    est = estimate(bld, furn)
+    nb = len([b for b in bld if b["tag"] != "edge"])
+    ne = len([b for b in bld if b["tag"] == "edge"])
+    print(f"\nbuildings: {nb} district lots + {ne} edge frontage; enterable shops: " +
+          ", ".join(f"{b['shop']['kind']} {b['shop']['rect']}" for b in bld if b.get("shop")))
+    total = sum(est.values())
+    print("parts (method: plan item counts x per-item costs in PARTS):")
+    for k, v in est.items():
+        print(f"    {k:40} {v:8.0f}")
+    print(f"    {'total':40} {total:8.0f}   (b1's district budget 50,000-70,000)")
+    print("\nchecks", "PASS" if ok else "FAIL")
+    for arg in sys.argv[1:]:
+        if arg.endswith(".svg"):
+            Path(arg).write_text(svg(bld, furn, pieces, seen), encoding="utf-8")
+        elif arg.endswith(".luau"):
+            size = export_luau(arg, bld, furn)
+            print(f"wrote {arg} ({size} bytes)")
+    return ok
+
+
+if __name__ == "__main__":
+    sys.exit(0 if main() else 1)
