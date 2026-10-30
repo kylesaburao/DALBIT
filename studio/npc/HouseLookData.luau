@@ -180,11 +180,6 @@ local SHOES = table.freeze({
 		item(9482987287, "Sneakers - White - Left", "LeftShoe"),
 		item(9482991343, "Sneakers - White - Right", "RightShoe")
 	),
-	-- bundle 872, Roblox Sneakers - Gray
-	SNEAKERS_GRAY = shoes(
-		item(7193165925, "Shoes-Sneakers-Left-Gray", "LeftShoe"),
-		item(7193166879, "Shoes-Sneakers-Right-Gray", "RightShoe")
-	),
 	-- bundle 894, Canvas Shoes - White
 	CANVAS_WHITE = shoes(
 		item(9481782649, "Canvas Shoes - White - Left", "LeftShoe"),
@@ -521,7 +516,7 @@ HouseLookData.CUSTOMERS = table.freeze({
 		face = ITEMS.MAX_FACE,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.KNIT_SWEATER_GRAY },
 		hair = ITEMS.MEDIUM_MIDDLE_PART_BLACK,
-		shoes = SHOES.SNEAKERS_GRAY,
+		shoes = SHOES.CANVAS_GRAY,
 		intent = "Charcoal knit and black trousers; black medium hair; grey canvas sneakers; ivory skin",
 	}),
 	look(MALE_BUILD, {
@@ -552,7 +547,7 @@ HouseLookData.CUSTOMERS = table.freeze({
 		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.BASIC_T_SHIRT_BLACK, ITEMS.LEATHER_JACKET_BROWN },
 		hair = ITEMS.SHORT_CURLS_BLACK,
 		accessories = { ITEMS.HAND_KNIT_FRAMES },
-		shoes = SHOES.SNEAKERS_GRAY,
+		shoes = SHOES.CANVAS_GRAY,
 		intent = "Brown leather jacket over a black tee, dark frames; cropped curls; grey canvas sneakers; light "
 			.. "neutral skin",
 	}),
@@ -689,7 +684,7 @@ HouseLookData.CUSTOMERS = table.freeze({
 		face = ITEMS.DR_SMYTH_FACE_86487660,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.BASIC_T_SHIRT_GRAY, ITEMS.BUSINESS_COAT_STRIPED_GRAY },
 		hair = ITEMS.MEDIUM_MIDDLE_PART_BLACK,
-		shoes = SHOES.SNEAKERS_GRAY,
+		shoes = SHOES.CANVAS_GRAY,
 		intent = "Pinstripe blazer over a grey tee, stubble; black medium hair; grey canvas sneakers; honey skin",
 	}),
 	look(MALE_BUILD, {

@@ -328,7 +328,7 @@ Layered shoes are bundles of a left and a right ShoeAccessory (asset types 70 an
 
 | Bundle id | Name | Left shoe id | Right shoe id | Judgement |
 |---|---|---|---|---|
-| 872 | Roblox Sneakers - Gray | 7193165925 | 7193166879 | Casual grey sneakers |
+| 872 | Roblox Sneakers - Gray | 7193165925 | 7193166879 | Not used: a Roblox square on the side (found by the 5o street look check, 2026-10-30) |
 | 896 | Sneakers - White | 9482987287 | 9482991343 | Casual white sneakers |
 | 894 | Canvas Shoes - White | 9481782649 | 9481786623 | Casual canvas |
 | 905 | Canvas Shoes - Gray | 9483690316 | 9483697460 | Casual canvas, the most discreet |
