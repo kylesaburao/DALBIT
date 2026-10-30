@@ -38,21 +38,20 @@
 -- no break): the same for every player and a late joiner, with nothing sent per frame. The segments are asserted
 -- to loop and their keys' ClockTimes to go once round the day.
 --
--- Cues: the Cue attribute is the staff override. The server turns each new value into the clock attributes
--- (CycleStart, HoldAt), which are all SkyCycle reads:
---   Cycle (the default): run on the shared clock from CycleStart; from a hold, back to where the cycle is now.
---   Hold: freeze where it is (HoldAt).
---   Sunrise, Noon, Golden, Sunset, Blue, Night (Kit.Atmosphere.Jumps, each a key): go to that key and hold.
---   Resume: rewrite CycleStart so the cycle carries on from where it is held; while it runs, nothing changes.
+-- Cues: the Cue attribute is the staff override. The server turns each new value into the clock attribute HoldAt,
+-- which with CycleStart is all SkyCycle reads for the clock:
+--   Cycle (the default): the automatic day on the shared clock from CycleStart; from a jump, back to where the
+--     cycle stands now. CycleStart is set once, at start, so every Cycle rejoins the same clock.
+--   Sunrise, Noon, Golden, Sunset, Blue, Night (Kit.Atmosphere.Jumps, each a key): go to that key and hold it
+--     (HoldAt, the key's start in the cycle) until the next cue.
 -- Each applied cue sets CueFrom (where the cycle stood just before it) and CueAt (the server time), and each client
 -- eases from the look it showed to the new one over Kit.Atmosphere.Client.Ease seconds. An unknown value is put back.
 --
 -- Rain: RainStart and RainEnd (server times) are the shower in force; ReplicatedStorage.DalbitSky.RainLevel turns
 -- them into the level every reader uses. RainCue (Rain.Cues) is the staff's rain override:
---   Auto (the default): at each cycle's start (and again after a Resume) the server rolls Rain.chance; a shower
---     lasts Rain.length, starts fading in no earlier than the Rain.night `from` key and is dry (RainEnd + outS) by
---     its `to` key, so it falls only at night (the longest is asserted to fit). While the sky is held (Hold or a
---     key cue) none falls.
+--   Auto (the default): at each cycle's start the server rolls Rain.chance; a shower lasts Rain.length, starts
+--     fading in no earlier than the Rain.night `from` key and is dry (RainEnd + outS) by its `to` key, so it falls
+--     only at night (the longest is asserted to fit). While a jump holds the sky none falls.
 --   On: rain from now, with no end, held or not, until another rain cue.
 --   Off: dry, and this cycle's planned shower is dropped.
 -- Every Rain.tick seconds and on every cue the server reconciles RainStart and RainEnd with what should be falling,
@@ -66,8 +65,8 @@
 -- (ReplicatedStorage.DalbitSky.SkyPanel); a failed check at join is retried every Staff.retry seconds while they
 -- stay. Two ways in, both through one `request(player, attribute, value)`: the panel fires SkySync's RemoteEvent
 -- Staff.remote with ("Cue", a sky cue) or ("RainCue", a rain cue), and the chat commands (TextChatCommands under
--- TextChatService, Staff.commands) "/sky sunrise|noon|golden|sunset|blue|night|hold|resume|cycle" and
--- "/rain auto|on|off", case-insensitive. A request is dropped unless both are strings, it comes Staff.gap seconds or more after that
+-- TextChatService, Staff.commands) "/sky sunrise|noon|golden|sunset|blue|night|cycle" and "/rain auto|on|off",
+-- case-insensitive. A request is dropped unless both are strings, it comes Staff.gap seconds or more after that
 -- player's last, the player is staff and the value is one of that attribute's cues; then setCue or setRainCue.
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
@@ -449,8 +448,8 @@ put("LowerTop", Kit.world(0, 0, Plan.Z_LOWER_CEIL).Y)
 put("MainEye", Kit.world(0, 0, Plan.Z_MAIN + Plan.AVATAR_H).Y)
 
 -- ---------------------------------------------------------------- the clock and the cues
-local start = workspace:GetServerTimeNow()
-local holdAt = nil -- seconds into the cycle while held
+local start = workspace:GetServerTimeNow() -- fixed: the shared clock every Cycle runs on
+local holdAt = nil -- seconds into the cycle while a jump holds it
 local applied = A.Cues.cycle -- the cue in force
 put("CycleStart", start)
 put("Cue", applied)
@@ -484,18 +483,10 @@ local function apply(cue)
 	local from = position(now)
 	if cue == A.Cues.cycle then
 		holdAt = nil
-	elseif cue == A.Cues.hold then
-		holdAt = from
-	elseif cue == A.Cues.resume then
-		if holdAt then
-			start = now - holdAt
-			holdAt = nil
-		end
 	else
 		holdAt = keyAt[cue]
 	end
 	applied = cue
-	put("CycleStart", start)
 	put("HoldAt", holdAt)
 	put("CueFrom", from)
 	put("CueAt", now)
