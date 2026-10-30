@@ -250,6 +250,7 @@ test("pickOther: never the current one while another has weight", function()
 	eq(HouseRules.pickOther({ A = 1, B = 1, C = 1 }, "A", fixed(0.999)), "C")
 	eq(HouseRules.pickOther({ A = 1 }, "A", fixed(0)), "A", "nothing else: the same again")
 	eq(HouseRules.pickOther({ A = 1, B = 0 }, "A", fixed(0)), "A", "zero weight is nothing else")
+	eq(HouseRules.pickOther({ A = 1, B = 1 }, nil, fixed(0)) ~= nil, true, "the first pick, with no current one")
 end)
 
 test("warm: to the stay by the machine's events, part-way through it", function()

@@ -211,7 +211,9 @@ end
 
 function HouseRules.pickOther(weights: { [any]: number }, current: any, rng): any
 	local others = table.clone(weights)
-	others[current] = nil
+	if current ~= nil then -- the first pick has nothing to avoid
+		others[current] = nil
+	end
 	return Machine.pick(others, rng) or Machine.pick(weights, rng)
 end
 

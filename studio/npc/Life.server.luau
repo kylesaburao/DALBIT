@@ -408,7 +408,9 @@ end
 -- after a walk gave up or at a leaving party's step into its lift (why, warned when given)
 local function setOnto(r, feet, toward, why)
 	if why then
-		warn("Life: " .. tostring(r.name) .. " set onto its place: " .. why)
+		local p = r.npc.root.Position
+		warn(string.format("Life: %s set onto its place: %s (from %.0f,%.0f,%.0f to %.0f,%.0f,%.0f, at %s)", tostring(r.name),
+			why, p.X, p.Y, p.Z, feet.X, feet.Y, feet.Z, tostring(r.at)))
 	end
 	NpcWalk.setOnto(r.npc, feet, if toward then facing(feet, toward).Rotation else nil)
 end
