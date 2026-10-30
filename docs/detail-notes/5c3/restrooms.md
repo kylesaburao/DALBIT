@@ -278,3 +278,17 @@ extras applied each `restrooms2-lounge-*` diff with `extras-recommended`. Their 
 - The final plan should express the removed west room directly, not by filtering tuples, so the exported `WEST_ROOMS` and its derived tuples stay consistent with the Luau builders (`Tables.westRooms` reads `WEST_ROOM_TABLES`).
 - README §5 (lounge, restrooms) and §6 (west rooms: three, with the restroom pair) change, plus a DECISIONS entry.
 - The sheet's "LOUNGE" label overlaps the block and moves at the build.
+
+## 7. Answered, and the plan split with 5c2 (2026-10-30)
+
+The user chose lounge-north on the main floor and west room 1 on the lower floor (brief 08 item 23.1a). b2 and b1 agreed the lower split directly, and the director has a copy.
+
+- **5c2 (b1) owns emptying the room.**
+  - It adds `WEST_RESTROOM_ROOM = 0` beside `WEST_PLATFORM_ROOM`. `WEST_ROOMS` and `WEST_SCREEN_DOORS` keep 4 entries.
+  - The room gets `WEST_ROOM_TABLES` `()`, with no targets and no I6 services.
+  - The build skips its screen front and kumiko leaf, tables and dressing.
+  - The room keeps its shell walls, floor, HwaCoves cove, front line at x 36 and the A1 pocket shelves.
+  - `export_luau.py` writes empty tuples as `{}`.
+- **5c3 builds the restroom block.** It goes in `WEST_ROOMS[WEST_RESTROOM_ROOM]`, inside 5c2's shell walls, with no doubled walls. That covers the structural front wall with two 6-wide doors, the partition, stalls, vanities, ceilings and targets.
+- **The tuple filter at the end of `variants/restrooms2-*.diff` is dropped** (the `_keep` rebinding of `WEST_ROOMS`, `WEST_SCREEN_DOORS`, `WEST_ROOM_TABLES`, `ROOM_SIDEBOARDS` and `BYEONGPUNG`). `RR_LOWER_ROOM` reads `WEST_ROOMS[WEST_RESTROOM_ROOM]`.
+- **Until b1's plan change is on main,** 5c3 doesn't edit `WEST_*`, `ROOM_COAT_RACKS`, `ROOM_SIDEBOARDS` or `export_luau.py`.
