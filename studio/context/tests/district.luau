@@ -266,7 +266,40 @@ local Context = { Plan = ContextPlan, Finish = setmetatable({}, {
 		return { "Material", { R = 0, G = 0, B = 0 } }
 	end,
 }) }
-local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit, SkyGardenPlan = SkyGardenPlan }
+-- StreetKit's stand-in: the real StreetKit needs the house's Build modules (Fitout, Hall), so the mock harness builds
+-- it; here each street piece is one small part where GROUND.street puts it, the lamps and the seokdeung with their
+-- lights on the day's hours as StreetKit lights them
+local function piece(name)
+	return function(m, x, y, z)
+		local s = Kit.Detail.DIFFUSER_T
+		return Kit.boxAt(m, name, x, y, z + s / 2, s, s, s, 0, Kit.Palette.Stone)
+	end
+end
+local StreetKit = {}
+for _, k in { "bench", "bin", "bollard", "planter", "grate", "tree", "cafe", "rack", "board", "crates", "pot", "cart" } do
+	StreetKit[k] = piece(k)
+end
+function StreetKit.lamp(m, x, y, z)
+	local p = piece("LampLens")(m, x, y, z)
+	Kit.light(p, "StreetLamp")
+	Kit.dayNight(p)
+end
+function StreetKit.lantern(m, x, y, z)
+	local p = piece("SeokFire")(m, x, y, z)
+	Kit.light(p, "Seokdeung")
+	Kit.dayNight(p, Kit.Atmosphere.DayNight.kinds.StreetLamp)
+end
+function StreetKit.maple(m, t, z)
+	piece("Maple")(m, t.x, t.y, z)
+end
+function StreetKit.trough(m, r, z)
+	piece("Trough")(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, z)
+end
+function StreetKit.joint(m, r, z)
+	piece("PavingJoint")(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, z)
+end
+local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit, SkyGardenPlan = SkyGardenPlan,
+	StreetKit = StreetKit }
 local streetSound = new("Script")
 streetSound.Name = "StreetSound"
 local parent = setmetatable({ StreetSound = streetSound }, {
