@@ -1,7 +1,9 @@
 -- Core constructor: the core's board-formed outer walls on one floor with their doors, and
 -- the lift lobby inside (dark stone walls, floor and low ceiling with its downlight, brass lift
--- doors). Structure, locked (Kit.structural): the walls, the whole lift lobby, the lobby floor and
--- the closed service-lift and fire doors; the core door's pocket leaves stay editable.
+-- doors). Structure, locked (Kit.structural): the walls, the lift lobby, the lobby floor and the
+-- closed service-lift and fire doors; the core door's pocket leaves and the lift doors' leaves (they
+-- open: ServerScriptService.DalbitLifts switches their collision and each client slides them) stay
+-- editable.
 -- Mirror of studio/build/Build/Core.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Walls = require(script.Parent.Walls)
@@ -73,10 +75,14 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 		{ axis = "y", a0 = ly0, a1 = ly1 + lw, c0 = lx1, c1 = lx1 + lw },
 	}
 	local zBase = zFloor - D.FINISH_T
+	local liftLeaves = {}
 	for i, w in side do
 		Walls.wall(lobby, "LobbyWall", w, zBase, zCeil, F.LobbyWall, openings(liftDoors))
 		for _, o in liftDoors do
-			Walls.door(lobby, "LiftDoor", "closed", w, o[1], o[2], zFloor, F.LiftDoor, { leaves = 2 })
+			local _, pair = Walls.door(lobby, "LiftDoor", "closed", w, o[1], o[2], zFloor, F.LiftDoor, { leaves = 2 })
+			for _, leaf in pair do
+				liftLeaves[leaf] = true
+			end
 		end
 	end
 	local back = { axis = "x", a0 = lx0, a1 = lx1, c0 = ly1, c1 = ly1 + lw }
@@ -94,7 +100,11 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 	local ceiling = Kit.box(lobby, "LobbyCeiling", lx0 - lw, ly0, zCeil, lx1 + lw, ly1 + lw, zCeil + D.LOBBY_CEILING_T,
 		F.LobbyWall)
 	Kit.light(ceiling, "LobbyCeiling")
-	Kit.structural(lobby)
+	for _, part in lobby:GetChildren() do
+		if not liftLeaves[part] then
+			Kit.structural(part)
+		end
+	end
 	leaves.Parent = m
 	lobby.Parent = m
 	flush(folder)

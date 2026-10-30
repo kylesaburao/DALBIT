@@ -1,0 +1,324 @@
+-- The lifts on each client (phase 5o; docs/detail-notes/5o/lifts.md): the doors' slide, the landing displays and the
+-- car HUD, all drawn from the server's attributes (ServerScriptService.DalbitLifts.Lifts' header has the contract) on
+-- the shared clock, workspace:GetServerTimeNow(). Values come from ReplicatedStorage.DalbitLifts.Config (Kit.Lifts).
+--
+-- Doors. Every leaf tagged LeafTag slides LiftSlide times the fraction its car's doors are open: a landing leaf (with
+-- LiftFloor) only while its car stands at that floor, from the CFrame it was first seen at (the server never moves
+-- it); a car leaf from its Cab's CFrame times LiftShut. Linear in time, as the dispatch reckons a reopening door.
+-- Client-side CFrames only, so nothing replicates; a leaf streamed out and in again is a fresh, shut copy and is
+-- picked up by its tag.
+-- Displays. Every display tagged DisplayTag shows its car's floor (during a ride the number runs from the start floor's
+-- to the destination's, by the floors' numbers: G counts as GroundN and shows G), its direction arrow, and the Korean
+-- and English names of that floor (the destination's during a ride).
+-- HUD. While the player's attribute PlayerAttribute names a car: a dark-stone panel with a brass hairline at the
+-- screen's right: the current floor and arrow, a button per floor (highest first: its number, its Korean name over
+-- its English one; lit in brass while it is one of the car's calls), and door open and door close. The buttons fire
+-- LiftRequest (car, "Floor", floor), (car, "Open") and (car, "Close"). Sized in shares of the screen with an
+-- aspect-ratio constraint, so it fits a phone; buttons take touch, mouse and gamepad (Activated).
+-- Script (RunContext Client) at ReplicatedStorage.DalbitLifts.LiftClient. Mirror of studio/lifts/LiftClient.client.luau
+-- in the project folder.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local folder = script.Parent
+local config = folder:WaitForChild("Config")
+local cars = folder:WaitForChild("Cars")
+local request = folder:WaitForChild("LiftRequest")
+local player = Players.LocalPlayer
+
+local function cfg(name: string): any
+	return config:GetAttribute(name)
+end
+
+-- LiftRequest's actions and the door states, shared with Lifts
+local ACTION_FLOOR, ACTION_OPEN, ACTION_CLOSE = "Floor", "Open", "Close"
+
+local FLOORS = string.split(cfg("Floors"), ",") -- lowest first
+local NUMBER, LABEL = {}, {} -- floor key -> its counter number; number -> the key shown for it
+for _, key in FLOORS do
+	NUMBER[key] = cfg("N_" .. key)
+	LABEL[NUMBER[key]] = key
+end
+local function names(key: string?): (string, string)
+	if not key then
+		return "", ""
+	end
+	return cfg("Ko_" .. key) or "", cfg("En_" .. key) or ""
+end
+
+-- the fraction car state s's doors are open at time t
+local function doorFrac(s: Instance, t: number): number
+	local state = s:GetAttribute("DoorState")
+	if state == "Open" then
+		return 1
+	elseif state == "Opening" or state == "Closing" then
+		local from = s:GetAttribute("DoorFrom") or 0
+		local t0, d = s:GetAttribute("DoorT0") or t, s:GetAttribute("DoorDuration") or 0
+		local k = if d > 0 then math.clamp((t - t0) / d, 0, 1) else 1
+		return if state == "Opening" then from + (1 - from) * k else from * (1 - k)
+	end
+	return 0
+end
+
+-- what car state s's counter shows at time t: the floor label, and the floor whose names go with it
+local function shown(s: Instance, t: number): (string, string?)
+	if s:GetAttribute("Riding") then
+		local a, b = s:GetAttribute("RideFrom"), s:GetAttribute("RideTo")
+		local na, nb = NUMBER[a], NUMBER[b]
+		local t0, d = s:GetAttribute("RideT0"), s:GetAttribute("RideDuration")
+		if na and nb and t0 and d and d > 0 then
+			local n = math.round(na + (nb - na) * math.clamp((t - t0) / d, 0, 1))
+			return LABEL[n] or tostring(n), b
+		end
+	end
+	local floor = s:GetAttribute("Floor")
+	return floor or "", floor
+end
+
+local function arrowOf(s: Instance): string
+	local dir = s:GetAttribute("Dir") or 0
+	return if dir > 0 then cfg("ArrowUp") elseif dir < 0 then cfg("ArrowDown") else ""
+end
+
+local function setText(label: Instance?, text: string)
+	if label and label.Text ~= text then
+		label.Text = text
+	end
+end
+
+-- ---------------------------------------------------------------- tagged parts
+local leaves = {} -- leaf -> the CFrame it was first seen at
+local displays = {} -- display part -> true
+
+local function watch(tag: string, set, value: (Instance) -> any)
+	CollectionService:GetInstanceAddedSignal(tag):Connect(function(part)
+		if part:IsA("BasePart") then
+			set[part] = value(part)
+		end
+	end)
+	CollectionService:GetInstanceRemovedSignal(tag):Connect(function(part)
+		set[part] = nil
+	end)
+	for _, part in CollectionService:GetTagged(tag) do
+		if part:IsA("BasePart") then
+			set[part] = value(part)
+		end
+	end
+end
+watch(cfg("LeafTag"), leaves, function(part)
+	return part.CFrame
+end)
+watch(cfg("DisplayTag"), displays, function()
+	return true
+end)
+
+local function doors(t: number)
+	for leaf, first in leaves do
+		local s = cars:FindFirstChild(leaf:GetAttribute("LiftCar") or "")
+		local slide = leaf:GetAttribute("LiftSlide")
+		if s and slide then
+			local floor = leaf:GetAttribute("LiftFloor")
+			local shut, f = first, 0
+			if floor then
+				if s:GetAttribute("Floor") == floor and not s:GetAttribute("Riding") then
+					f = doorFrac(s, t)
+				end
+			else
+				local cab = leaf.Parent and leaf.Parent:IsA("Model") and leaf.Parent.PrimaryPart
+				local offset = leaf:GetAttribute("LiftShut")
+				shut = if cab and offset then cab.CFrame * offset else first
+				f = doorFrac(s, t)
+			end
+			local goal = shut + slide * f
+			if leaf.CFrame ~= goal then
+				leaf.CFrame = goal
+			end
+		end
+	end
+end
+
+local function boards(t: number)
+	for plate in displays do
+		local s = cars:FindFirstChild(plate:GetAttribute("LiftCar") or "")
+		local gui = plate:FindFirstChildOfClass("SurfaceGui")
+		if s and gui then
+			local text, floor = shown(s, t)
+			local ko, en = names(floor)
+			setText(gui:FindFirstChild("Number"), text)
+			setText(gui:FindFirstChild("Arrow"), arrowOf(s))
+			setText(gui:FindFirstChild("Ko"), ko)
+			setText(gui:FindFirstChild("En"), en)
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- the HUD
+local PANEL, TEXT, FONT = cfg("PanelColor"), cfg("TextColor"), cfg("Font")
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "LiftHud"
+gui.ResetOnSpawn = false
+gui.Enabled = false
+gui.DisplayOrder = cfg("DisplayOrder")
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local panel = Instance.new("Frame")
+panel.Name = "Panel"
+panel.AnchorPoint = Vector2.new(1, 1 / 2)
+panel.Position = UDim2.fromScale(1 - cfg("Margin"), 1 / 2)
+panel.Size = UDim2.fromScale(1 - 2 * cfg("Margin"), cfg("Height"))
+panel.BackgroundColor3 = PANEL
+panel.BackgroundTransparency = cfg("Transparency")
+panel.BorderSizePixel = 0
+panel.Parent = gui
+local aspect = Instance.new("UIAspectRatioConstraint")
+aspect.AspectRatio = cfg("Aspect")
+aspect.DominantAxis = Enum.DominantAxis.Height
+aspect.Parent = panel
+
+local function stroke(parent: Instance)
+	local s = Instance.new("UIStroke")
+	s.Color = TEXT
+	s.Thickness = cfg("Stroke")
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+end
+stroke(panel)
+local pad = Instance.new("UIPadding")
+local p = UDim.new(cfg("Pad"), 0)
+pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = p, p, p, p
+pad.Parent = panel
+local list = Instance.new("UIListLayout")
+list.FillDirection = Enum.FillDirection.Vertical
+list.SortOrder = Enum.SortOrder.LayoutOrder
+list.Padding = UDim.new(cfg("Gap"), 0)
+list.Parent = panel
+
+-- a row's height: the title TitleRows units, each floor and the door row one, the gaps between them taken out first
+local rows = #FLOORS + 2
+local unit = (1 - (rows - 1) * cfg("Gap")) / (#FLOORS + 1 + cfg("TitleRows"))
+
+local function text(parent: Instance, name: string, x: number, w: number, y: number, h: number): TextLabel
+	local t = Instance.new("TextLabel")
+	t.Name = name
+	t.Position = UDim2.fromScale(x, y)
+	t.Size = UDim2.fromScale(w, h)
+	t.BackgroundTransparency = 1
+	t.Font = FONT
+	t.TextScaled = true
+	t.TextColor3 = TEXT
+	t.Text = ""
+	t.Parent = parent
+	return t
+end
+
+local function button(name: string, order: number, w: number, x: number): TextButton
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.LayoutOrder = order
+	b.Size = UDim2.fromScale(w, unit)
+	b.Position = UDim2.fromScale(x, 0)
+	b.BackgroundColor3 = PANEL
+	b.BorderSizePixel = 0
+	b.AutoButtonColor = false
+	b.Font = FONT
+	b.TextScaled = true
+	b.TextColor3 = TEXT
+	b.Text = ""
+	stroke(b)
+	return b
+end
+
+local current = nil -- the car the player is in (its state Configuration's name), or nil
+
+local title = Instance.new("Frame")
+title.Name = "Title"
+title.LayoutOrder = 0
+title.Size = UDim2.fromScale(1, unit * cfg("TitleRows"))
+title.BackgroundTransparency = 1
+title.Parent = panel
+local split = cfg("TitleSplit")
+local titleFloor = text(title, "Floor", 0, split, 0, 1)
+local titleArrow = text(title, "Arrow", split, 1 - split, 0, 1)
+
+local floorButtons = {} -- floor key -> { button, labels }
+local share = cfg("NumberShare")
+for i, key in FLOORS do
+	-- highest first, as on a lift's panel
+	local b = button("Floor_" .. key, #FLOORS - i + 1, 1, 0)
+	local ko, en = names(key)
+	local labels = {
+		text(b, "Number", 0, share, 0, 1),
+		text(b, "Ko", share, 1 - share, 0, 1 / 2),
+		text(b, "En", share, 1 - share, 1 / 2, 1 / 2),
+	}
+	labels[1].Text, labels[2].Text, labels[3].Text = key, ko, en
+	b.Activated:Connect(function()
+		if current then
+			request:FireServer(current, ACTION_FLOOR, key)
+		end
+	end)
+	b.Parent = panel
+	floorButtons[key] = { button = b, labels = labels, lit = false }
+end
+
+local doorRow = Instance.new("Frame")
+doorRow.Name = "Doors"
+doorRow.LayoutOrder = #FLOORS + 1
+doorRow.Size = UDim2.fromScale(1, unit)
+doorRow.BackgroundTransparency = 1
+doorRow.Parent = panel
+local half = (1 - cfg("DoorGap")) / 2
+for _, d in { { name = "Open", text = cfg("OpenText"), action = ACTION_OPEN, x = 0 },
+	{ name = "Close", text = cfg("CloseText"), action = ACTION_CLOSE, x = 1 - half } } do
+	local b = button(d.name, 0, half, d.x)
+	b.Size = UDim2.fromScale(half, 1)
+	b.Text = d.text
+	b.Activated:Connect(function()
+		if current then
+			request:FireServer(current, d.action)
+		end
+	end)
+	b.Parent = doorRow
+end
+
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- a floor button lit (brass, dark-stone text) or not (dark stone, brass text)
+local function light(entry, lit: boolean)
+	if entry.lit == lit then
+		return
+	end
+	entry.lit = lit
+	entry.button.BackgroundColor3 = if lit then TEXT else PANEL
+	for _, label in entry.labels do
+		label.TextColor3 = if lit then PANEL else TEXT
+	end
+end
+
+local function hud(t: number)
+	current = player:GetAttribute(cfg("PlayerAttribute"))
+	local s = current and cars:FindFirstChild(current)
+	gui.Enabled = s ~= nil
+	if not s then
+		return
+	end
+	local label = shown(s, t)
+	setText(titleFloor, label)
+	setText(titleArrow, arrowOf(s))
+	local calls = {}
+	for _, key in string.split(s:GetAttribute("Calls") or "", ",") do
+		calls[key] = true
+	end
+	for key, entry in floorButtons do
+		light(entry, calls[key] == true)
+	end
+end
+
+RunService.RenderStepped:Connect(function()
+	local t = workspace:GetServerTimeNow()
+	doors(t)
+	boards(t)
+	hud(t)
+end)

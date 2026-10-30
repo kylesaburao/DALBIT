@@ -2672,4 +2672,122 @@ Kit.ClubLife.Client.Font = Kit.Detail.SIGN_FONT
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
 Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
 
+-- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
+-- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
+-- started by LiftServer; LiftBuild builds the cars, call panels and landing displays into Workspace.DalbitLifts at
+-- server start) and drawn on each client by ReplicatedStorage.DalbitLifts.LiftClient (the doors' slide, the displays,
+-- the HUD). Phase 6a's NPC parties ride them through Lifts.arrive and Lifts.depart; the keys 6a reads (Floors' z and
+-- lobby, MAIN, LOWER, DoorName, SlideTime, OpenHold, Step, SpotGap, SpotRow) keep 6a's values.
+-- Floors by key (the key is what the displays and the HUD show): each with its level z, its lift lobby (a dotted path
+-- under Workspace.Dalbit.Building; a floor whose lobby is not built yet is left out of the lifts until it is), and its
+-- Korean and English names (the user's round 2: place names). n, the number a floor counter runs by, is set below.
+Kit.Lifts = {
+	Floors = {
+		["150"] = { z = Plan.Z_LOWER, lobby = "Core.CoreLower.LiftLobby", ko = "아래층", en = "LOWER" }, -- the lower floor
+		["151"] = { z = Plan.Z_MAIN, lobby = "Core.CoreMain.LiftLobby", ko = "달빛", en = "DALBIT" }, -- the main floor,
+		                            -- where players spawn
+	},
+	MAIN = "151",               -- the main floor's key: every car's home floor at server start
+	LOWER = "150",              -- the lower floor's key
+	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides its own width
+	SlideTime = 1,              -- seconds a door's leaves take to slide open or shut (the dispatch's door time)
+	OpenHold = 90,              -- seconds an NPC ticket holds a car's doors open at most for its party to come out or go
+	                            -- in: past a walk's reset (Kit.ClubLife.WalkTimeout) and a regroup
+	Step = 2,                   -- studs from the door line where the first row of spots stands: clear of the sliding
+	                            -- leaves
+	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room
+	SpotRow = 3,                -- spots a row: a party of six stands in two rows
+	-- names (the protocol between LiftBuild, Lifts and LiftClient)
+	Folder = "DalbitLifts",     -- Workspace's folder of cars and landings, named as the scripts' folders
+	CarName = "Lift",           -- car i is CarName .. i, i in Build/Core.luau's door order (the west bank from the
+	                            -- south, then the east bank from the south)
+	Banks = { "West", "East" }, -- the banks in that order, LIFTS_PER_BANK cars each, each with its own dispatch
+	LeafTag = "LiftLeaf",       -- CollectionService tag on every landing and car door leaf the clients slide
+	DisplayTag = "LiftDisplay", -- CollectionService tag on every landing display
+	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
+	PromptText = "Call lift",   -- the call panels' ProximityPrompt action
+	GroundN = 0,                -- the street's number for the floor counters: G counts as floor 0 (the user)
+	-- the ride and the doors (the user's round 1: short and seamless)
+	RideNear = 4,               -- seconds between adjacent floors (150 and 151): one storey, a short hum
+	RideFar = 9,                -- seconds for every longer ride: the user's 8 to 10 s while the counter runs
+	NearFloors = 1,             -- floor numbers apart that still count as a near ride
+	Dwell = 5,                  -- seconds the doors stand open: a party of six steps in at a stroll
+	ReopenLimit = 3,            -- reopens per closing for someone in the door line: a party trickling in still boards,
+	                            -- a doorway crossed back and forth cannot hold a car for ever
+	Scan = 0.1,                 -- seconds between occupancy and door-line scans and NPC ticket polls: a running player
+	                            -- (16 studs/s) moves 1.6 studs, less than the doorway is deep (LOBBY_WALL + CarGap +
+	                            -- CarFront)
+	-- the car (built at its shaft behind its lobby door: Lifts.shaft)
+	CarGap = 0.1,               -- running clearance between a car and its shaft's walls: a sill gap of about 3 cm
+	CarWall = Kit.Detail.LEAF_T, -- the cab's side and back walls: stone panels as thin as a door leaf, so the cab is as
+	                            -- roomy as the shaft allows
+	CarFront = Plan.LOBBY_WALL, -- the cab's front wall, as thick as the lobby's: its leaves slide into it as the
+	                            -- landing leaves slide into theirs
+	CarFloorT = Kit.Detail.LOBBY_CEILING_T, -- the cab's stone floor: as thick as the lobby's ceiling slab
+	CarHead = (Plan.LOBBY_H - Plan.DOOR_H) / 2, -- the cab's ceiling above its door head: half the lobby's, so the cab
+	                            -- reads lower than the lobby it opens onto
+	CarCeilingT = Kit.Detail.LOBBY_CEILING_T, -- the cab's ceiling slab, as the lobby's
+	DiffuserInset = 1.5,        -- the ceiling diffuser stops this far from the cab's walls: a lit panel in a stone border
+	DiffuserRing = 0.2,         -- the brass frame round the diffuser, this wide
+	RailZ = 3,                  -- the brass handrail's top above the cab floor: about 0.9 m
+	RailW = 0.2,                -- its square section
+	RailSet = 0.3,              -- its back off the wall face: room for a hand
+	CarPanel = { w = 1, h = 3, t = 0.1, z = 4.5 }, -- the cab's brass operating plate beside the doors (the HUD works
+	                            -- it): w along the wall, h tall, t proud, its centre z above the cab floor at hand height
+	-- the landings (on every floor whose lobby is built, against the lobby's lift walls)
+	CallPanel = { w = 1, h = 2, t = 0.1, z = 4 }, -- a bank's brass call panel on its wall between its first two doors:
+	                            -- w along the wall, h tall, t proud, its centre z above the floor at hand height
+	Lamp = { w = 0.5, t = 0.1 }, -- the call button's lamp, square, proud of the panel: brass, Glow while a call waits
+	Display = { gap = 0.5, h = 1.5, t = 0.1 }, -- the dark-stone display over each landing door, as wide as the door:
+	                            -- gap above the door head, h tall, t proud of the wall
+	DisplayArrow = 0.15,        -- the display's arrow column, a share of its width
+	DisplaySplit = 0.5,         -- where the floor names start, a share of its width (the arrow and number before it)
+	ArrowUp = "▲",
+	ArrowDown = "▼",
+	OpenText = "◀|▶",           -- the HUD's door open and door close buttons
+	CloseText = "▶|◀",
+	-- sound (5d owns sound: b3 picks the ride's hum and the arrival chime)
+	Hum = "LobbyHum",           -- the ride's hum: a Kit.Sound.Assets key, the lobby's hum until b3's pick
+	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
+	Chime = 0,                  -- the arrival chime's asset id: 0 until b3's pick, and then no chime plays
+	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the screen, so it scales on
+	-- every screen and stays a thumb's size on a phone
+	Hud = {
+		Height = 0.6,           -- the panel's height, a share of the screen's: a title and up to six rows a thumb can hit
+		Aspect = 0.55,          -- its width over its height: a floor's number beside its two-line name
+		Margin = 0.02,          -- from the screen's right edge, a share of its width
+		Pad = 0.04,             -- inside the panel on every side, a share of its size
+		Gap = 0.02,             -- between rows, a share of the panel's inside height
+		TitleRows = 2,          -- the title (the current floor and the direction) stands as tall as two button rows
+		TitleSplit = 0.7,       -- the title's floor takes this share of its width, the arrow the rest
+		NumberShare = 0.4,      -- a floor button's number takes this share of its width, its names the rest
+		DoorGap = 0.04,         -- between the door open and door close buttons, a share of the row's width
+		Stroke = 2,             -- px: the brass hairline round the panel and each button
+		Transparency = 0.1,     -- the panel's dark stone, nearly opaque
+		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
+	},
+}
+-- The street (G) and Sky Garden (181) floors' levels come from the context plan (ServerStorage.DalbitContext's
+-- ContextPlan, generated by studio/context/context_plan.py; plain data that requires nothing). The offline tests that
+-- load this module alone have no DataModel; there the two floors are left out (no offline test reads them).
+local okContext, ContextPlan = pcall(function()
+	return require(game:GetService("ServerStorage"):FindFirstChild("DalbitContext"):FindFirstChild("ContextPlan"))
+end)
+if okContext then
+	-- the street lobby at the ground (5o's district build gives its lobby path)
+	Kit.Lifts.Floors.G = { z = ContextPlan.GROUND_Z, ko = "거리", en = "STREET" }
+	-- the Sky Garden on JunctionAbove's deck: the sky junction repeats OWN.junction_gap above Dalbit's deck top
+	-- (Context.ownTower), and its floor is the top of its deck, as thick as Dalbit's (Z_DECK_TOP - Z_SOFFIT); 5o's Sky
+	-- Garden build gives its lobby path
+	Kit.Lifts.Floors["181"] = { z = Plan.Z_DECK_TOP + ContextPlan.OWN.junction_gap + Plan.Z_DECK_TOP - Plan.Z_SOFFIT,
+		ko = "하늘정원", en = "SKY GARDEN" }
+end
+-- each floor's counter number: its key as a number, the street's GroundN
+for key, f in Kit.Lifts.Floors do
+	f.n = tonumber(key) or Kit.Lifts.GroundN
+end
+-- the cab's ceiling light, on its Glow diffuser: the lobby ceiling's, so the cab reads as lit as the lobby it opens
+-- onto (its Range reaches the floor from the lobby's taller ceiling, so from the cab's too)
+Kit.Light.LiftCar = table.clone(Kit.Light.LobbyCeiling)
+
 return Kit
