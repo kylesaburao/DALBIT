@@ -1444,4 +1444,4 @@ which is temporary. Git history starts from the documented end state.
   "DANCE" which randomly cycles through"; "Apply modern website margin/padding to the UI"; "Please remove "·"
   from everywhere in the game, and document to not add it ever again"; the user published (d3b0c5e); a two-axis
   code review (standards, spec) and its corrections; "STOP button is redundant - remove it"; the user published
-  again (fc8954d) and closed the session. Record: `docs/detail-notes/6e.md`; DECISIONS 6e-16 to 6e-27.
+  again (fc8954d) and closed the session. Record: `docs/detail-notes/6e.md`; DECISIONS 6e-16 to 6e-28.
