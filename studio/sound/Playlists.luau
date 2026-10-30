@@ -3,7 +3,8 @@
 -- list's tracks in turn, one at a time, so the emitters it is wired to, and anything reading it (ClubRig's
 -- analyzer), keep working. The order is a shuffle: every track once before any repeats, and a new round never
 -- starts with the track that just played. A track plays for its TimeLength on the server clock, then the next
--- starts; one that doesn't load within Kit.Sound.Sync.loadTimeout is skipped. Each start sets the player's Asset
+-- starts; one that doesn't load within Kit.Sound.Sync.loadTimeout is skipped and dropped from that zone's list for
+-- the server's life (a withdrawn library track), the last one kept. Each start sets the player's Asset
 -- and Volume (the track's Kit.Sound.Assets entry) and its attributes Track (the asset key) and TrackStart
 -- (workspace:GetServerTimeNow() as it starts), which MusicSync reads on each client to seek to the shared moment.
 -- Every playlist player carries the tag Kit.Sound.Sync.tag; ReplicatedStorage.SoundSync (a Configuration) carries
@@ -20,7 +21,7 @@ local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"
 local S = Kit.Sound
 
 local Playlists = {}
-local zones = {} -- zone name -> { player, list, bag, now, token }
+local zones = {} -- zone name -> { name, player, list (this server's copy), bag, now, token }
 local rng = Random.new()
 
 -- the next key from the zone's shuffled bag, refilled when empty
@@ -54,7 +55,12 @@ local function advance(z, key)
 	end
 	z.now = key
 	if not p.IsReady then
-		warn("DalbitSound: " .. key .. " (" .. a.id .. ") didn't load; skipping it")
+		-- a library track can be withdrawn: drop it for this server's life, keeping at least one
+		local i = table.find(z.list, key)
+		if i and #z.list > 1 then
+			table.remove(z.list, i)
+		end
+		warn("DalbitSound: " .. key .. " (" .. a.id .. ") didn't load; dropped from " .. z.name)
 		task.defer(advance, z)
 		return
 	end
@@ -77,26 +83,31 @@ function Playlists.start()
 	config.Parent = ReplicatedStorage
 	local sound = workspace:WaitForChild("Dalbit"):WaitForChild("Building"):WaitForChild("Sound")
 	for name, list in S.Playlists do
+		assert(table.find(S.Zones[name].sounds, list[1]), "Kit.Sound.Playlists." .. name .. ": its first key names no player")
 		local player = sound:WaitForChild("Sound_" .. name):WaitForChild(list[1])
 		player.Looping = false
 		CollectionService:AddTag(player, S.Sync.tag)
-		local z = { player = player, list = list, bag = {}, now = nil, token = 0 }
+		local z = { name = name, player = player, list = table.clone(list), bag = {}, now = nil, token = 0 }
 		zones[name] = z
 		task.spawn(advance, z)
 	end
 end
 
+local function zoneOf(zone)
+	return assert(zones[zone], "Playlists: no playlist zone " .. tostring(zone))
+end
+
 function Playlists.skip(zone)
-	task.spawn(advance, zones[zone])
+	task.spawn(advance, zoneOf(zone))
 end
 
 function Playlists.pick(zone, key)
 	assert(S.Assets[key], "Playlists.pick: no asset " .. tostring(key))
-	task.spawn(advance, zones[zone], key)
+	task.spawn(advance, zoneOf(zone), key)
 end
 
 function Playlists.current(zone)
-	return zones[zone].now
+	return zoneOf(zone).now
 end
 
 return Playlists
