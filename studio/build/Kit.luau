@@ -4629,10 +4629,13 @@ end
 -- player dancing. ServerScriptService.DalbitClub.ClubLife reads this table at run time and
 -- publishes Client (and Anim as Anim_<Name>) as attributes of ReplicatedStorage.ClubLife.
 Kit.ClubLife = {
-	-- Roblox's default R15 animations (the player Animate script's own), load-tested in DALBIT's
-	-- Play on 2026-10-29 (Length > 0), for the NPCs' walk, idle and sit
+	-- Roblox's default R15 animations, for the NPCs' walk, run, idle and sit: Walk and Run are the standard walk and
+	-- run a default avatar's HumanoidDescription carries (their KeyframeSequences are named 913402848_walk and
+	-- 913376220_run); Idle and Sit the player Animate script's own, load-tested in DALBIT's Play on 2026-10-29
+	-- (Length > 0)
 	Default = {
-		Walk = 507777826,
+		Walk = 913402848,
+		Run = 913376220,
 		Idle = 507766666,
 		Sit = 2506281703,
 	},
@@ -4665,8 +4668,14 @@ Kit.ClubLife = {
 	SpotReach = 1.5,            -- arrived at a spot within this
 	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
 	WalkSpeed = 8,              -- a stroll, slower than a player
-	WalkAnimRef = 8,            -- the speed the default walk's stride matches
 	MovingSpeed = 0.5,          -- above this speed the walk plays
+	-- the stride speeds (studs a second) the walk and run match at their authored rate, on a rig of StrideHipHeight;
+	-- a rig's height scale is its HipHeight over StrideHipHeight. From Roblox's R15 Animate script
+	-- (humanoidAnimateR15), whose blend was "established empirically using" this walk: it plays the walk at rate 1
+	-- where speed / 16 * 1.25 / heightScale is its normalizedWalkSpeed 0.5, and the run where it is normalizedRunSpeed 1
+	WalkStride = 16 * 0.5 / 1.25,
+	RunStride = 16 * 1 / 1.25,
+	StrideHipHeight = 2,        -- the Animate script's HumanoidHipHeight: the HipHeight of a rig at height scale 1
 	Tick = 0.2,                 -- seconds between crowd updates
 	WaypointReach = 2,          -- a step off a seat has reached its floor point within this (NpcWalk.stepOff)
 	WaypointSpacing = 4,        -- studs between a path's waypoints (PathfindingService's own default, set here so the
@@ -4789,6 +4798,10 @@ Kit.ClubLife.DriftReach = { Kit.ClubLife.SpotSpacing, 2 * Kit.ClubLife.SpotSpaci
 -- studs off its spot past which a dancer walks back on the navmesh rather than shuffling: further than any drift
 -- starts from (its longest reach, from up to SpotReach off the old spot), so only a dancer pushed off the floor's reach
 Kit.ClubLife.WalkBackReach = Kit.ClubLife.DriftReach[2] + Kit.ClubLife.SpotReach
+-- the speed (studs a second, on a rig of StrideHipHeight; times a rig's height scale) above which the run plays
+-- rather than the walk: midway between their strides, so neither plays at over half again or under three quarters of
+-- its authored rate. Every NPC's walking pace is under it.
+Kit.ClubLife.RunSpeed = (Kit.ClubLife.WalkStride + Kit.ClubLife.RunStride) / 2
 -- the HUD's type is the house's sign type
 Kit.ClubLife.Client.Font = Kit.Detail.SIGN_FONT
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
@@ -5377,8 +5390,11 @@ Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
 Kit.Npc.Fade = Kit.ClubLife.Fade
 Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
 Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
-Kit.Npc.WalkAnimRef = Kit.ClubLife.WalkAnimRef
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
+Kit.Npc.WalkStride = Kit.ClubLife.WalkStride
+Kit.Npc.RunStride = Kit.ClubLife.RunStride
+Kit.Npc.StrideHipHeight = Kit.ClubLife.StrideHipHeight
+Kit.Npc.RunSpeed = Kit.ClubLife.RunSpeed
 Kit.Npc.Tick = Kit.ClubLife.Tick
 Kit.Npc.WaypointReach = Kit.ClubLife.WaypointReach
 Kit.Npc.WaypointSpacing = Kit.ClubLife.WaypointSpacing
