@@ -123,14 +123,15 @@ local num = function(v) -- a plan value to 6 significant figures (float noise of
 end
 local zF = P.Z_MAIN + eps -- just above the floor: hits every channel cube, low ones too
 local zWork = P.Z_MAIN + P.COUNTER_Z - eps -- just under the COUNTER_Z surfaces: standing-table and work tops
-local zTable = P.Z_MAIN + P.TABLE_TOP_Z + P.TABLE_TOP_T / 2 -- through a grill table's top
+-- through a grill table top's upper layer (the A7 border, its full size; the edge band under it is set in)
+local zTable = P.Z_MAIN + P.TABLE_TOP_Z + P.TABLE_TOP_T - P.TABLE_TOP_T / 2 / 2
 local zChair = P.Z_MAIN + P.TABLE_TOP_Z -- through a grill-table chair's back (floor to table top), under the top
 local zOnTable = P.Z_MAIN + P.TABLE_TOP_Z + P.TABLE_TOP_T + eps -- just above a grill table's top
--- places per long side of a grill table: render_plan.py's table() default (seats=6) and
--- Furniture.grillTable's; not exported to Plan
-local PER_SIDE = 3
-local tableHalf = P.SEAT_PITCH * PER_SIDE / 2 -- grill table centre to the end of its top
-local chairs = P.TABLE_DEPTH / 2 + P.CHAIR_GAP + P.CHAIR_DEPTH -- centre to its chairs' backs (table_bbox)
+local zSeat = P.Z_MAIN + P.SEAT_Z - eps -- through a chair's, a bench's or a floor cushion's seat
+local zStoolM = P.Z_MAIN + P.BAR_SEAT_Z - eps -- through a main-floor counter stool's seat
+local zNosing = P.Z_MAIN + D.DINING_PLATFORM_RISE - D.NOSING_H / 2 -- through the floor-seating platform's nosing
+-- a 6-seat table's centre to its chairs' backs (table_bbox): the terrace grills'
+local chairs = P.TABLE_DEPTH / 2 + P.CHAIR_GAP + P.CHAIR_DEPTH
 local stand = P.STAND_TOP / 2 -- standing table centre to the edge of its top
 local inset = P.CHANNEL_CUBE_INSET
 local function cubeY(y) -- the channel cube centre (CHANNEL_CUBE_Y) nearest plan y
@@ -150,6 +151,79 @@ local function bayOverlap(a0, a1) -- the middle of the first planter bay's overl
 		end
 	end
 	return nil
+end
+
+-- The main floor's dining (phase 5c3) as built from Plan's tuples: a grill table {cx, cy, seats, rot, sides}
+-- (DINING_*), a booth {cx, cy, seats, rot, the plan yaw its mouth faces} (BOOTHS_*), a window ledge {x0, y0, x1, y1,
+-- the plan yaw its front faces} (DINING_LEDGES). Plan values are the registered footprints' (render_plan.py's
+-- table_bbox, booth_bbox, window_ledge_box). A Korean modern chair's back stiles stand STOOL_LEG_INSET inside its
+-- footprint's back edge, on lines `stile` either side of its centre: probes run on a stile line, so a lane bounded by
+-- chairs reads STOOL_LEG_INSET more per chair than its plan value.
+local stile = P.CHAIR_W / 2 - D.STOOL_LEG_INSET - D.STOOL_LEG / 2
+-- a grill table's top: its length along its axis and depth across (a 6-seat table's depth, else the small one's)
+local function topSize(t)
+	return P.SEAT_PITCH * t[3] / 2, t[3] == 6 and P.TABLE_DEPTH or P.TABLE_DEPTH_SMALL
+end
+local function topRect(t) -- its top's plan rect
+	local len, dep = topSize(t)
+	local hx, hy = t[4] == 1 and dep / 2 or len / 2, t[4] == 1 and len / 2 or dep / 2
+	return { t[1] - hx, t[2] - hy, t[1] + hx, t[2] + hy }
+end
+local function reach(t) -- its centre to its chairs' backs (the footprint), across its axis
+	local _, dep = topSize(t)
+	return dep / 2 + P.CHAIR_GAP + P.CHAIR_DEPTH
+end
+local function firstPlace(t) -- its first chair place's offset along its axis from its centre
+	return -(t[3] / 2 - 1) / 2 * P.SEAT_PITCH
+end
+local function chaired(t) -- its chaired long sides: high (+y, +x when turned), low
+	return bit32.band(t[5], P.SIDES_HIGH) ~= 0, bit32.band(t[5], P.SIDES_LOW) ~= 0
+end
+local function tableBox(t) -- render_plan.py's table_bbox: the top, and its chairs on the chaired sides
+	local r, hi, lo = topRect(t), chaired(t)
+	local c = P.CHAIR_GAP + P.CHAIR_DEPTH
+	if t[4] == 1 then
+		return { r[1] - (lo and c or 0), r[2], r[3] + (hi and c or 0), r[4] }
+	end
+	return { r[1], r[2] - (lo and c or 0), r[3], r[4] + (hi and c or 0) }
+end
+local function boothBox(t) -- booth_bbox: the table's top along its axis, a bench BANQUETTE_GAP off each long side
+	local len, dep = topSize(t)
+	local half = dep / 2 + P.BANQUETTE_GAP + P.BANQUETTE_DEPTH
+	if t[4] == 1 then
+		return { t[1] - half, t[2] - len / 2, t[1] + half, t[2] + len / 2 }
+	end
+	return { t[1] - len / 2, t[2] - half, t[1] + len / 2, t[2] + half }
+end
+-- a window ledge's footprint with its stools (window_ledge_box), and its stools' centre line across it
+local function ledgeBox(r)
+	local s, set = P.WINDOW_LEDGE_REACH - P.WINDOW_LEDGE_D, P.COMMUNAL_STOOL_SET
+	return ({
+		[P.FACE_N] = { { r[1], r[2], r[3], r[4] + s }, r[4] + set },
+		[P.FACE_S] = { { r[1], r[2] - s, r[3], r[4] }, r[2] - set },
+		[P.FACE_E] = { { r[1], r[2], r[3] + s, r[4] }, r[3] + set },
+		[P.FACE_W] = { { r[1] - s, r[2], r[3], r[4] }, r[1] - set },
+	})[r[5]]
+end
+local TOWARD = { [P.FACE_N] = { 0, 1 }, [P.FACE_S] = { 0, -1 }, [P.FACE_E] = { 1, 0 }, [P.FACE_W] = { -1, 0 } }
+local TABLES = { P.DINING_SOUTH, P.DINING_CORE, P.DINING_NORTH, P.DINING_NORTH_BANQUETTE, P.DINING_WING }
+-- Like gap, along the plan direction from point p toward point q ({x, y} each), from their midpoint at z: a pinch
+-- that is not square to the plan's axes (a column's face to a footprint's corner).
+local function toward(label, p, q, z, plan)
+	local d = Vector3.new(q[1] - p[1], 0, p[2] - q[2]).Unit
+	local o = W(mid(p[1], q[1]), mid(p[2], q[2]), z)
+	local a, an = hit(o, d)
+	local b, bn = hit(o, -d)
+	table.insert(out, string.format("%-44s %7.2f  plan %-6s [%s | %s]", label, a + b, tostring(plan), bn, an))
+end
+-- column c {x, y}'s face <-> plan rect r, on the line from the column's centre to r's nearest point (render_plan.py's
+-- column check: that distance less COL_R); the built ray runs on to the first solid beyond the footprint's edge
+local function columnTo(label, c, r, z)
+	local qx, qy = math.clamp(c[1], r[1], r[3]), math.clamp(c[2], r[2], r[4])
+	local dx, dy = qx - c[1], qy - c[2]
+	local dist = math.sqrt(dx * dx + dy * dy)
+	toward(label, { c[1] + dx / dist * P.COL_R, c[2] + dy / dist * P.COL_R }, { qx, qy }, z, num(dist - P.COL_R))
+	return dist - P.COL_R
 end
 
 -- Hall
@@ -186,11 +260,38 @@ do
 	x = mid(sofa, cube)
 	span("hall lounge lane: sofa <-> west cubes", { x, ly, P.Z_MAIN + P.SEAT_Z }, { x, ly, zF }, "x", num(cube - sofa))
 	-- south-dining lane: east cubes' east face (just above the floor) <-> the west end of the
-	-- south table's top (the registered footprint's west edge; its chairs sit inside it)
+	-- westmost south table's top (DINING_SOUTH; its chairs sit along its long sides, off this line)
 	cube = P.CHANNELS[2][3] - inset
-	local tx0, ty = P.SOUTH_TABLE_X[1] - tableHalf, P.SOUTH_TABLE_Y[1]
+	local ws = P.DINING_SOUTH[1]
+	for _, t in P.DINING_SOUTH do
+		if t[1] < ws[1] then
+			ws = t
+		end
+	end
+	local tx0, ty = topRect(ws)[1], ws[2]
 	x = mid(cube, tx0)
 	span("hall south-dining lane: cubes <-> table end", { x, cubeY(ty), zF }, { x, ty, zTable }, "x", num(tx0 - cube))
+	-- the window ledges on the south glass: a stool's back (through its seat) <-> the nearest standing top's south
+	-- edge (just under the top); plan: the registered lane + STAND_REACH, as the lanes above
+	local best
+	for i, r in P.DINING_LEDGES do
+		for _, h in P.LEDGES_HALL do
+			if r[1] == h[1] and r[2] == h[2] and r[3] == h[3] and r[4] == h[4] then
+				local box = ledgeBox(r)[1]
+				for _, sx in P.STAND_X do
+					for _, a in P.DINING_LEDGE_STOOLS[i] do
+						if not best or math.abs(a - sx) < math.abs(best.a - sx) then
+							best = { a = a, sx = sx, y0 = box[4] }
+						end
+					end
+				end
+			end
+		end
+	end
+	assert(best, "no window ledge on the hall's south glass")
+	local yTop0 = P.STAND_Y[1] - stand
+	y = mid(best.y0, yTop0)
+	span("hall ledge stool <-> standing top", { best.a, y, zStoolM }, { best.sx, y, zWork }, "y", num(yTop0 - best.y0))
 end
 
 -- Kitchen
@@ -223,21 +324,310 @@ do
 	-- (the kitchen door opening is the "kitchen door" line above)
 end
 
--- Dining: chair backs at zChair, table tops at zTable
+-- Dining west of the portal: chair backs at zChair, table tops at zTable, seats at zSeat
 do
-	local nx, ny = P.NORTH_TABLE_X, P.NORTH_TABLE_Y
-	-- between the two north rows, through the first column of tables' centre chairs
-	gap("north dining: aisle between the rows", nx[1], mid(ny[1], ny[2]), zChair, "y",
-		num(ny[2] - ny[1] - 2 * chairs))
-	-- the northern row's north chairs (centre chair of its second table) <-> the banquette
-	-- tables' south chairs (centre chair of the first)
-	local yN, yB = ny[2] + chairs, P.BANQUETTE_TABLE_Y - chairs
-	local y = mid(yN, yB)
-	span("north dining row <-> banquette chairs", { nx[2], y, zChair }, { P.BANQUETTE_TABLE_X[1], y, zChair }, "y",
-		num(yB - yN))
-	-- the core's east face <-> the west end of the first core-side table's top
-	local cx0 = P.CORE_SIDE_TABLE_X[1] - tableHalf
-	gap("core <-> core-side table end", mid(core[3], cx0), P.CORE_SIDE_TABLE_Y, zTable, "x", num(cx0 - core[3]))
+	-- north dining's two rows (DINING_NORTH by y): a 6-seat table of each, the second row's nearest the first's
+	local ys = {}
+	for _, t in P.DINING_NORTH do
+		if not table.find(ys, t[2]) then
+			table.insert(ys, t[2])
+		end
+	end
+	table.sort(ys)
+	local function sixIn(list, y, near) -- the 6-seat table of `list` at y (the one nearest plan x `near`)
+		local best
+		for _, t in list do
+			if t[3] == 6 and (not y or t[2] == y) and (not best or math.abs(t[1] - near) < math.abs(best[1] - near)) then
+				best = t
+			end
+		end
+		return assert(best, "no 6-seat table to probe")
+	end
+	local r1 = sixIn(P.DINING_NORTH, ys[1], -math.huge)
+	local r2 = sixIn(P.DINING_NORTH, ys[2], r1[1])
+	-- row 1's north chairs <-> row 2's south chairs (staggered: each ray on its own chair's stile line)
+	local yN, yS = r1[2] + reach(r1), r2[2] - reach(r2)
+	local y = mid(yN, yS)
+	span("north dining: row 1 <-> row 2 chairs", { r1[1] + firstPlace(r1) + stile, y, zChair },
+		{ r2[1] + firstPlace(r2) + stile, y, zChair }, "y", num(yS - yN))
+	-- row 2's north chairs <-> the first banquette table's south chairs (row 2's table nearest it)
+	local bq = P.DINING_NORTH_BANQUETTE[1]
+	local r2b = sixIn(P.DINING_NORTH, ys[2], bq[1])
+	yN, yS = r2b[2] + reach(r2b), bq[2] - reach(bq)
+	y = mid(yN, yS)
+	span("north dining: row 2 <-> banquette chairs", { r2b[1] + firstPlace(r2b) + stile, y, zChair },
+		{ bq[1] + firstPlace(bq) + stile, y, zChair }, "y", num(yS - yN))
+	-- each glass bench's seat front <-> its first table's edge: the table top's edge (just under its top) and the seat
+	-- cushion's front (through it); plan BANQUETTE_GAP. The north banquette's and the wing's first tables, the first
+	-- booth's high side
+	local function benchGap(label, t, sign)
+		local r = topRect(t)
+		local axis = t[4] == 1 and "x" or "y"
+		local edge = (sign > 0) and (axis == "x" and r[3] or r[4]) or (axis == "x" and r[1] or r[2])
+		local seat = edge + sign * P.BANQUETTE_GAP
+		local c = mid(edge, seat)
+		local tp = axis == "x" and { c, t[2], zTable } or { t[1], c, zTable }
+		local sp = axis == "x" and { c, t[2], zSeat } or { t[1], c, zSeat }
+		if sign > 0 then
+			span(label, tp, sp, axis, num(P.BANQUETTE_GAP))
+		else
+			span(label, sp, tp, axis, num(P.BANQUETTE_GAP))
+		end
+	end
+	for _, l in { { "north banquette", P.DINING_NORTH_BANQUETTE }, { "wing banquette", P.DINING_WING } } do
+		for _, t in l[2] do
+			local hi, lo = chaired(t)
+			if hi ~= lo then
+				benchGap(l[1] .. ": table <-> bench seat", t, hi and -1 or 1)
+				break
+			end
+		end
+	end
+	benchGap("booth: table <-> bench seat", P.DINING_BOOTHS[1], 1)
+	-- each booth: its mouth's width between the two benches' seat fronts, through the seats just inside its open end;
+	-- and its mouth <-> the end of the nearest table top in front of it on its centre line, where one stands within
+	-- CLEAR_PRIMARY (a lane in front of the mouth)
+	for _, b in P.DINING_BOOTHS do
+		local len, dep = topSize(b)
+		local d = TOWARD[b[5]]
+		local alongX = b[4] ~= 1
+		local a = (alongX and b[1] or b[2]) + (alongX and d[1] or d[2]) * (len / 2 - eps)
+		gap(string.format("booth (%g, %g) mouth: bench fronts", b[1], b[2]), alongX and a or b[1], alongX and b[2] or a,
+			zSeat, alongX and "y" or "x", num(dep + 2 * P.BANQUETTE_GAP))
+		local s = alongX and d[1] or d[2]
+		local mouth = (alongX and b[1] or b[2]) + s * len / 2
+		local line = alongX and b[2] or b[1]
+		local near
+		for _, list in TABLES do
+			for _, t in list do
+				local r = topRect(t)
+				local c0, c1 = alongX and r[2] or r[1], alongX and r[4] or r[3]
+				local endAt = s > 0 and (alongX and r[1] or r[2]) or (alongX and r[3] or r[4])
+				local g = s * (endAt - mouth)
+				if line > c0 and line < c1 and g > 0 and (not near or g < near.g) then
+					near = { g = g, e = endAt }
+				end
+			end
+		end
+		if near and near.g <= P.CLEAR_PRIMARY then
+			local m = mid(mouth, near.e)
+			gap(string.format("booth (%g, %g) mouth <-> table end", b[1], b[2]), alongX and m or line, alongX and line or m,
+				zTable, alongX and "x" or "y", num(near.g))
+		end
+	end
+	-- the floor-seating platform (one riser high; its edges are its nosing's): the core route west of it to the wine
+	-- wall, the centre column's north tip south of it, the booths on the portal glass north of it
+	local pl = P.DINING_PLATFORM
+	if #pl > 0 then
+		local py = mid(pl[2], pl[4])
+		local ww = P.WINE_WALL
+		local x = mid(ww[3], pl[1])
+		span("core route: wine wall <-> platform", { x, py, zM }, { x, py, zNosing }, "x", num(pl[1] - ww[3]))
+		local tip = P.CROSS[2] + P.CROSS_SPAN / 2
+		y = mid(tip, pl[2])
+		span("centre column <-> platform", { P.CROSS[1], y, zM }, { P.CROSS[1], y, zNosing }, "y", num(pl[2] - tip))
+		local nb
+		for _, b in P.DINING_BOOTHS do
+			local r = boothBox(b)
+			if r[1] < pl[3] and r[3] > pl[1] and r[2] >= pl[4] and (not nb or r[2] < nb[2]) then
+				nb = r
+			end
+		end
+		if nb then
+			local bx = mid(math.max(nb[1], pl[1]), math.min(nb[3], pl[3]))
+			y = mid(pl[4], nb[2])
+			span("platform <-> booth on the portal glass", { bx, y, zNosing }, { bx, y, zChair }, "y", num(nb[2] - pl[4]))
+		end
+	end
+end
+
+-- Columns <-> the dining: each main-floor ring column's face <-> the nearest registered dining footprint (tables with
+-- their chairs, booths, benches, window ledges with their stools, the platform, the stations), where one stands within
+-- CLEAR_PRIMARY of it, on the line from the column's centre to the footprint's nearest point; then the way north past
+-- C2, between it and the wing banquette's first table north of it
+do
+	local pieces = {}
+	local function add(name, r)
+		table.insert(pieces, { name = name, r = r })
+	end
+	for _, list in TABLES do
+		for _, t in list do
+			add(string.format("table (%g, %g)", t[1], t[2]), tableBox(t))
+		end
+	end
+	for _, b in P.DINING_BOOTHS do
+		add(string.format("booth (%g, %g)", b[1], b[2]), boothBox(b))
+	end
+	for _, b in P.DINING_BENCHES do
+		add(string.format("bench (%g, %g)", b[1], b[2]), b)
+	end
+	for _, l in P.DINING_LEDGES do
+		add(string.format("window ledge (%g, %g)", l[1], l[2]), ledgeBox(l)[1])
+	end
+	if #P.DINING_PLATFORM > 0 then
+		add("platform", P.DINING_PLATFORM)
+	end
+	for _, s in P.STATIONS do
+		add(string.format("station (%g, %g)", s[1], s[2]), s)
+	end
+	local names = { "A", "B", "C" }
+	local function label(c)
+		return names[table.find(P.RING, c[1])] .. table.find(P.RING, c[2])
+	end
+	local function near(c, keep)
+		local best, bd
+		for _, q in pieces do
+			if not keep or keep(q) then
+				local dx = math.max(q.r[1] - c[1], 0, c[1] - q.r[3])
+				local dy = math.max(q.r[2] - c[2], 0, c[2] - q.r[4])
+				local d = math.sqrt(dx * dx + dy * dy)
+				if not bd or d < bd then
+					best, bd = q, d
+				end
+			end
+		end
+		return best, bd
+	end
+	for _, c in P.COLS do
+		local q, d = near(c)
+		if q and d - P.COL_R <= P.CLEAR_PRIMARY then
+			columnTo(string.format("column %s <-> %s", label(c), q.name), c, q.r, zChair)
+		end
+	end
+	-- the way north past C2: the wing banquette's first table north of C2 (the north run's first)
+	local c2 = { P.RING[3], P.RING[2] }
+	local q = near(c2, function(q)
+		return string.find(q.name, "^table") ~= nil and q.r[2] > c2[2] and q.r[3] < c2[1]
+	end)
+	if q then
+		columnTo(string.format("way past C2: column C2 <-> %s", q.name), c2, q.r, zChair)
+	end
+end
+
+-- Window ledges and service stations
+do
+	-- the east wing's middle aisles, on its first wing-banquette table and first 2-top (DINING_WING): the banquette
+	-- chairs' backs <-> the 2-top's west end; the 2-top's east end <-> the window-ledge stools on the east glass; two
+	-- 2-tops' chairs across the aisle between them
+	local bq, two, two2
+	for _, t in P.DINING_WING do
+		local hi, lo = chaired(t)
+		if hi ~= lo and not bq then
+			bq = t
+		elseif t[3] == 2 and not two then
+			two = t
+		elseif t[3] == 2 and not two2 then
+			two2 = t
+		end
+	end
+	if bq and two then
+		-- the banquette chair whose stile line crosses the 2-top's top
+		local tr = topRect(two)
+		local cy
+		for k = 0, bq[3] / 2 - 1 do
+			local line = bq[2] + firstPlace(bq) + k * P.SEAT_PITCH + stile
+			if line > tr[2] and line < tr[4] then
+				cy = line
+			end
+		end
+		local back = bq[1] + reach(bq)
+		if cy then
+			local x = mid(back, tr[1])
+			span("wing: banquette chairs <-> 2-top end", { x, cy, zChair }, { x, cy, zTable }, "x", num(tr[1] - back))
+		end
+		-- the 2-top's east end <-> the stool on the east-glass ledge in line with it
+		for i, l in P.DINING_LEDGES do
+			if l[5] == P.FACE_W and l[2] < two[2] and l[4] > two[2] then
+				local sx = ledgeBox(l)[1][1]
+				local sy
+				for _, a in P.DINING_LEDGE_STOOLS[i] do
+					if a > tr[2] and a < tr[4] then
+						sy = a
+					end
+				end
+				if sy then
+					local x = mid(tr[3], sx)
+					span("wing: 2-top end <-> ledge stools", { x, sy, zTable }, { x, sy, zStoolM }, "x", num(sx - tr[3]))
+				end
+			end
+		end
+		if two2 then
+			local y0, y1 = two[2] + reach(two), two2[2] - reach(two2)
+			gap("wing: 2-tops' chairs across the aisle", two[1] + firstPlace(two) + stile, mid(y0, y1), zChair, "y",
+				num(y1 - y0))
+		end
+	end
+	-- each station's clearance on the side the plan measures: the north station's front <-> the row-1 chair in front
+	-- of it; the others' ends <-> the booth, the platform or the bench beside them; the wing station's front <->
+	-- column C3. Through the station's top just under COUNTER_Z
+	for _, s in P.STATIONS do
+		local face = s[5]
+		local sx, sy = mid(s[1], s[3]), mid(s[2], s[4])
+		local label = string.format("station (%g, %g)", s[1], s[2])
+		if face == P.FACE_N then
+			-- the row-1 chair (DINING_NORTH's lowest row) whose stile line runs through the station's width
+			local best
+			for _, t in P.DINING_NORTH do
+				for k = 0, t[3] / 2 - 1 do
+					local line = t[1] + firstPlace(t) + k * P.SEAT_PITCH + stile
+					if line > s[1] and line < s[3] and t[2] > s[4] and (not best or t[2] < best.t[2]
+						or (t[2] == best.t[2] and math.abs(line - sx) < math.abs(best.line - sx))) then
+						best = { t = t, line = line }
+					end
+				end
+			end
+			if best then
+				local yb = best.t[2] - reach(best.t)
+				local y = mid(s[4], yb)
+				span(label .. " front <-> row 1 chairs", { best.line, y, zWork }, { best.line, y, zChair }, "y",
+					num(yb - s[4]))
+			end
+		else
+			-- along the station's run (its y), the nearest booth, bench or platform past either end, in its width
+			local function pastEnd(sign)
+				local best
+				local function try(name, r, z)
+					local endAt = sign > 0 and r[2] or r[4]
+					local g = sign * (endAt - (sign > 0 and s[4] or s[2]))
+					if r[1] < sx and r[3] > sx and g >= 0 and (not best or g < best.g) then
+						best = { name = name, g = g, e = endAt, z = z }
+					end
+				end
+				for _, b in P.DINING_BOOTHS do
+					try("booth", boothBox(b), zChair)
+				end
+				for _, b in P.DINING_BENCHES do
+					try("bench", b, zChair)
+				end
+				if #P.DINING_PLATFORM > 0 then
+					try("platform", P.DINING_PLATFORM, zNosing)
+				end
+				return best
+			end
+			for _, sign in { 1, -1 } do
+				local b = pastEnd(sign)
+				if b and b.g <= P.CLEAR_PRIMARY then
+					local se = sign > 0 and s[4] or s[2]
+					local y = mid(se, b.e)
+					if sign > 0 then
+						span(label .. " <-> " .. b.name, { sx, y, zWork }, { sx, y, b.z }, "y", num(b.g))
+					else
+						span(label .. " <-> " .. b.name, { sx, y, b.z }, { sx, y, zWork }, "y", num(b.g))
+					end
+				end
+			end
+			-- the front: the wing station's (facing east) <-> column C3, on the station's centre line
+			if face == P.FACE_E then
+				local c3 = { P.RING[3], P.RING[3] }
+				local off = sy - c3[2]
+				if math.abs(off) < P.COL_R then
+					local cf = c3[1] - math.sqrt(P.COL_R * P.COL_R - off * off)
+					local x = mid(s[3], cf)
+					span(label .. " front <-> column C3", { x, sy, zWork }, { x, sy, zM }, "x", num(cf - s[3]))
+				end
+			end
+		end
+	end
 end
 
 -- Portal
@@ -266,28 +656,25 @@ do
 	gap("garden bench <-> planter", mid(P.BENCH_X[2], px0), by, P.Z_MAIN + P.SEAT_Z / 2, "x", num(px0 - P.BENCH_X[2]))
 end
 
--- East wing: the first table's top ends <-> the x 200 glass and the east facade glass;
--- plans to the glass centrelines (built reads less by GLASS_T / 2)
-do
-	local wx0, wx1, wy = P.WING_TABLE_X - tableHalf, P.WING_TABLE_X + tableHalf, P.WING_TABLE_Y[1]
-	local facade = P.PLATE - P.GLASS_IN
-	gap("x 200 glass <-> east wing table end", mid(P.PORTAL_X1, wx0), wy, zTable, "x", num(wx0 - P.PORTAL_X1))
-	gap("east wing table end <-> east facade", mid(wx1, facade), wy, zTable, "x", num(facade - wx1))
-end
-
 -- Heights (absolute plan z)
 do
-	local nx, ny = P.NORTH_TABLE_X, P.NORTH_TABLE_Y
-	-- raft over the aisle between the north rows: its slats and glow diffuser are decor, so
+	-- the first 6-seat table of north dining's first row (DINING_NORTH), and the aisle north of its row
+	local n1
+	for _, t in P.DINING_NORTH do
+		if t[3] == 6 and (not n1 or t[2] < n1[2] or (t[2] == n1[2] and t[1] < n1[1])) then
+			n1 = t
+		end
+	end
+	-- raft over the aisle north of that row, on the table's axis: its slats and glow diffuser are decor, so
 	-- the first collidable surface is the top panel's underside (the visible underside, the
 	-- slats', is Z_RAFT: 24 above the floor)
-	above("raft over the north aisle (top panel)", nx[1], mid(ny[1], ny[2]), zF,
+	above("raft over the north aisle (top panel)", n1[1], n1[2] + reach(n1) + P.CLEAR_AISLE / 2, zF,
 		num(P.Z_RAFT + P.RAFT_T - D.TOP_PANEL_T))
-	-- hood over the first north table, from just above its top, in the hood wall (off
+	-- hood over that table, from just above its top, in the hood wall (off
 	-- centre by HOOD_R - HOOD_WALL / 2, clear of the cavity): its brass ring (HOOD_RING_T at
 	-- the bottom edge, HOOD_Z[1] above the floor) is decor, so the collidable body starts
 	-- HOOD_RING_T higher
-	above("hood underside (body above its ring)", nx[1] + P.HOOD_R - D.HOOD_WALL / 2, ny[1], zOnTable,
+	above("hood underside (body above its ring)", n1[1] + P.HOOD_R - D.HOOD_WALL / 2, n1[2], zOnTable,
 		num(P.Z_MAIN + P.HOOD_Z[1] + P.HOOD_RING_T))
 	-- terrace vent over the first terrace grill, up its centre from just above the top: its
 	-- brass underside strip (VENT_BRASS at VENT_Z) is decor, so the vent body starts higher
