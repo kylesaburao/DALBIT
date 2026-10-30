@@ -423,6 +423,12 @@ for _, z in zones do
 				end
 			elseif d:IsA("TextLabel") then
 				check(not string.find(d.Text, "·"), z[1] .. ": no middle dot in " .. d.Text:gsub("\n", " / "))
+			elseif d:IsA("Attachment") then
+				-- a swing door's prompt sits inside its leaf (Walls.swing places it in the parked leaf's frame)
+				local p, s = d.Position, d.Parent.Size
+				check(math.abs(p.X) <= s.X / 2 and math.abs(p.Y) <= s.Y / 2 and math.abs(p.Z) <= s.Z / 2,
+					string.format("%s: %s's prompt inside its leaf (%.2f, %.2f, %.2f)", z[1], d.Parent:GetFullName(), p.X,
+						p.Y, p.Z))
 			end
 		end
 		total += parts
