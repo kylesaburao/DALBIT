@@ -223,6 +223,7 @@ end
 local function oval(o, th)
 	return o[1] + o[3] * math.cos(th), o[2] + o[4] * math.sin(th), toward(0, 0, -o[3] * math.sin(th), o[4] * math.cos(th))
 end
+Club.oval = oval
 
 -- The cuts round oval o, from parametric angle 0, counter-clockwise: a list of {th (radians), collar}. The
 -- oval is cut into segments of equal length, the fewest that keep each within HALO_SEG, and each segment
@@ -387,8 +388,8 @@ end
 -- with a light at each parametric angle (degrees) in `lights`. In Model "Corona" in rig (a chunk): the oval in
 -- LedWhite Glow pieces GLOW_W wide and DIFFUSER_T thick, its top on the ceiling, cut as the halo's bands are
 -- (ovalPieces, each within HALO_SAG of the curve) and mitred so each outer edge meets the next; and at each light
--- angle a hidden Carrier (a GLOW_W square, DIFFUSER_T thick, just under the oval, along its tangent) with its
--- Kit.Light Corona. Build.ClubRig breathes the pieces and the lights with the halo's glow, at CORONA_GLOW of it;
+-- angle a hidden Carrier (a GLOW_W square, DIFFUSER_T thick, just under the oval, along its tangent; not
+-- queryable, so no ray (a laser's) stops on it) with its Kit.Light Corona. Build.ClubRig breathes the pieces and the lights with the halo's glow, at CORONA_GLOW of it;
 -- they are built at rest, at CORONA_GLOW of the halo's glow at rest (HALO_REST_GLOW). Returns the model.
 function Club.corona(rig, o, lights, zCeil)
 	local m, flush = Kit.chunk("Corona")
@@ -404,6 +405,7 @@ function Club.corona(rig, o, lights, zCeil)
 		local x, y, yaw = oval(o, math.rad(deg))
 		local carrier = block(m, "Carrier", frame(x, y, zCeil, yaw), 0, 0, -t - t / 2, w, w, t, F.ClubLine,
 			{ decor = true, CastShadow = false, Transparency = 1 })
+		carrier.CanQuery = false
 		Kit.light(carrier, "Corona").Brightness = Kit.Light.Corona.Brightness * glow
 	end
 	flush(rig)

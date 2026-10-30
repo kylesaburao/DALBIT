@@ -1,7 +1,7 @@
 -- ECLIPSE light rig motion (phase 5c1), on each client, driven by the club's music: the moving heads scan
 -- the dance pit and the VIP ledge, snap straight down and flash on drops; the strobes fire on drops; every
 -- other head runs a slow violet cycle; the LED wall and the console's LED face run their patterns, the
--- lasers fire on peaks and sweep and spread their fan, the north glass's lines chase and the light under the
+-- lasers fire on bursts and sweep and spread their fan, the north glass's lines chase and the light under the
 -- flush door pulses, all with the music's level; the halo's glow lines breathe with the set's swell, and the
 -- corona with the halo's glow.
 -- The music: an AudioAnalyzer wired off the set's AudioPlayer (ObjectValue Music) reads its level before
@@ -12,17 +12,19 @@
 -- beat); and over LedSmooth seconds into the LED walls' level, which lifts them from LedBase toward LedPeak only
 -- on peaks (over LedKnee). A drop: the level's DropFast average jumps over its DropSlow average by DropRatio (once the
 -- script has run DropSlow seconds); then for DropTime seconds (and not again for DropCooldown) the heads
--- point straight down and flash with the strobes. Flashes come at most FlashMaxRate a second (the user's
--- cap for the strobes and the heads), each FlashOn seconds long.
+-- point straight down and flash with the strobes. A burst (`burst`, the club-wide signal): a drop, or a peak,
+-- where the fast average is over the slow one by BurstRatio while the swell's lift (`swellLift`) is over
+-- BurstSwell (the set's louder half; once the script has run DropSlow seconds); a peak holds for BurstHold
+-- seconds, and no new peak starts until BurstCool seconds after that. Flashes come at most FlashMaxRate a
+-- second (the user's cap for the strobes and the heads), each FlashOn seconds long.
 -- The halo's glow (the parts named Glow in the rig's Halo model) follows the swell: the raw level smoothed
 -- twice in turn, each over half of SwellTau seconds (from LevelLo, so joining mid-set swells in), so it
 -- turns smoothly even when the level steps on a beat; as the swell runs from LevelLo to LevelHi the glow
 -- rises from GlowMin of full to full. The corona (the rig's Corona model: its Glow parts and its lights)
 -- glows at CoronaGlow of the halo's glow, its lights at CoronaBrightness scaled the same.
--- The lasers fire on peaks only: under "Music" the fan is dark at idle (no music) and in quiet passages, and
--- full through a drop and on a peak: the LED walls' level over LaserKnee while the swell is over LaserSwell of
--- its range (LevelLo to LevelHi), so a quiet passage's recovered relative peaks stay dark; it rises over a
--- flash gap (1 / FlashMaxRate, never a flash) and eases out over LaserFade once both end. While it is fully dark its
+-- The lasers fire on bursts only: under "Music" the fan is dark at idle (no music) and between bursts, and
+-- full through a burst; it rises over a flash gap (1 / FlashMaxRate, never a flash) and eases out over
+-- LaserFade once the burst ends. While it is fully dark its
 -- beams are disabled and nothing is raycast.
 -- Cues: the rig model's Cue attribute (a string; phase 6 sets it on the server for DJ or staff control):
 --   "Music"  (default, or unset) the above;
@@ -36,8 +38,9 @@
 -- so every player sees about the same scan and a clock re-sync never steps it; the heads ease toward their
 -- targets (HeadEase) under a speed cap per frame (dt), taking whichever of the two equivalent pan and tilt
 -- pairs (pan a half turn round, tilt mirrored) is nearer, so a target passing under a head never whips the
--- yoke round. Of the heads within their Range (HeadRange) of the VIP ledge's middle, the first and every
--- VipEvery-th after it take their turn there; a scan target beyond a head's Range comes in along the floor
+-- yoke round. The VIP heads (the ones nearest the VIP ledge in plan, each with the part of the ledge it can
+-- light as its VipLo and VipHi attributes) sweep that part for half of each VipPeriod, always in reach; a pit
+-- scan target beyond a head's Range (HeadRange) comes in along the floor
 -- toward the point under it, so every pool lands. The lasers tilt between LaserRise and LaserTilt above level (never down: no
 -- beam toward the crowd), and each beam ends where a ray along it hits (characters and the lasers excluded), at most
 -- LaserMax; an emitter whose lens stands under LaserMinY stays dark. Parts are anchored: the heads move by CFrame
@@ -61,7 +64,7 @@ end
 local panSpeed, tiltSpeed, snapSpeed, speedMin = rad("PanSpeed"), rad("TiltSpeed"), rad("SnapSpeed"), a("SpeedMin")
 local tiltMax, scanPeriod, scanRatio, spreadMin = rad("TiltMax"), a("ScanPeriod"), a("ScanRatio"), a("SpreadMin")
 local vipPeriod, headMin, headFlash, headBright = a("VipPeriod"), a("HeadMin"), a("HeadFlash"), a("HeadBrightness")
-local uvCycle, uvEvery, vipEvery = a("UvCycle"), a("UvEvery"), a("VipEvery")
+local uvCycle, uvEvery = a("UvCycle"), a("UvEvery")
 local white, uv, lensWhite, lensUv = a("White"), a("Uv"), a("LensWhite"), a("LensUv")
 local flashGap, flashOn, strobeBright = 1 / a("FlashMaxRate"), a("FlashOn"), a("StrobeBrightness")
 local smooth, fall, quiet = a("LevelSmooth"), a("PeakFall"), a("Quiet")
@@ -77,8 +80,9 @@ local ledBase, ledPeak, ledKnee, headRange = a("LedBase"), a("LedPeak"), a("LedK
 local glassChase, leakBright = a("GlassChase"), a("LeakBrightness")
 local glowMin, levelLo, levelHi, swellTau = a("GlowMin"), a("LevelLo"), a("LevelHi"), a("SwellTau")
 local coronaGlow, coronaBright = a("CoronaGlow"), a("CoronaBrightness")
-local laserKnee, laserFade, laserT, laserSwell = a("LaserKnee"), a("LaserFade"), a("LaserT"), a("LaserSwell")
-local pitMin, pitMax, vipMin, vipMax = a("PitMin"), a("PitMax"), a("VipMin"), a("VipMax")
+local laserFade, laserT = a("LaserFade"), a("LaserT")
+local burstRatio, burstSwell, burstHold, burstCool = a("BurstRatio"), a("BurstSwell"), a("BurstHold"), a("BurstCool")
+local pitMin, pitMax = a("PitMin"), a("PitMax")
 
 -- the heads: per head its parts' offsets from the Pan and Tilt pivots, its lens and light
 local heads = {}
@@ -90,7 +94,8 @@ for _, h in rig.Heads:GetChildren() do
 		local e = {
 			index = tonumber(h.Name:match("%d+")) or #heads + 1, panRest = panRest,
 			tiltOff = panRest:ToObjectSpace(tiltRest), origin = tiltRest.Position, panParts = {}, tiltParts = {},
-			lens = tilt:FindFirstChild("Lens"), phi = 0, theta = 0,
+			lens = tilt:FindFirstChild("Lens"), phi = 0, theta = 0, vipLo = h:GetAttribute("VipLo"),
+			vipHi = h:GetAttribute("VipHi"),
 		}
 		e.light = e.lens and e.lens:FindFirstChildOfClass("SpotLight")
 		for _, p in pan:GetDescendants() do
@@ -108,16 +113,6 @@ end
 table.sort(heads, function(p, q)
 	return p.index < q.index
 end)
--- the VIP sweep: the first and every vipEvery-th after it of the heads within reach of the VIP ledge's middle
-do
-	local vipMid, k = (vipMin + vipMax) / 2, 0
-	for _, e in heads do
-		if (e.origin - vipMid).Magnitude <= headRange then
-			k += 1
-			e.vip = (k - 1) % vipEvery == 0
-		end
-	end
-end
 
 local function lensesOf(container)
 	local out = {}
@@ -239,6 +234,8 @@ local peak, lvl, move, ledLvl, fast, slow = 0, 1, 1, 1, nil, nil
 local fan, fanT = 0, nil
 local settle, swell = levelLo, levelLo
 local clock, offset, lastFlash, dropUntil = 0, nil, -math.huge, -math.huge
+-- a peak's burst runs until peakUntil
+local peakUntil = -math.huge
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
 local exclude = {}
@@ -262,7 +259,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local swellEase = 1 - math.exp(-dt / (swellTau / 2))
 	settle += (level - settle) * swellEase
 	swell += (settle - swell) * swellEase
-	-- how far the swell is through the set's range, levelLo to levelHi (0..1): the halo's glow and the lasers' gate
+	-- how far the swell is through the set's range, levelLo to levelHi (0..1): the halo's glow and the bursts' gate
 	local swellLift = math.clamp((swell - levelLo) / (levelHi - levelLo), 0, 1)
 	-- both drop averages start at the first level heard, so joining mid-set is not a drop
 	fast, slow = fast or level, slow or level
@@ -273,6 +270,13 @@ RunService.RenderStepped:Connect(function(dt)
 	if cue == "Music" and settled and slow > quiet and fast > slow * dropRatio then
 		dropUntil = clock + dropTime
 	end
+	-- a peak may start once the slow average has settled and BurstCool after the last peak's burst ended
+	local peakReady = clock > dropSlow and clock > peakUntil + burstCool
+	if cue == "Music" and peakReady and fast > slow * burstRatio and swellLift > burstSwell then
+		peakUntil = clock + burstHold
+	end
+	-- the burst: a drop or a peak (the lasers fire on it)
+	local burst = clock < dropUntil or clock < peakUntil
 	local down = cue == "Strobe" or (cue == "Music" and clock < dropUntil)
 	if down and clock - lastFlash >= flashGap then
 		lastFlash = clock
@@ -295,14 +299,14 @@ RunService.RenderStepped:Connect(function(dt)
 				e.theta = approach(e.theta, 0, snapSpeed * dt)
 			else
 				local phase = TURN * (i - 1) / #heads
-				local vip = e.vip and t % vipPeriod < vipPeriod / 2
-				local target = vip and scan(vipMin, vipMax, t, phase, spread) or scan(pitMin, pitMax, t, phase, spread)
-				-- a target beyond the light's Range comes in along the floor toward the point under the head,
-				-- so its pool always lands
+				local vip = e.vipLo and t % vipPeriod < vipPeriod / 2
+				local target = vip and scan(e.vipLo, e.vipHi, t, phase, spread) or scan(pitMin, pitMax, t, phase, spread)
+				-- a pit target beyond the light's Range comes in along the floor toward the point under the head,
+				-- so its pool always lands (a VIP target is in reach by its box)
 				local reach = target - e.origin
 				local flat = Vector3.new(reach.X, 0, reach.Z)
 				local reachFlat = math.sqrt(math.max(headRange * headRange - reach.Y * reach.Y, 0))
-				if flat.Magnitude > reachFlat then
+				if not vip and flat.Magnitude > reachFlat then
 					target = e.origin + Vector3.new(0, reach.Y, 0) + flat.Unit * reachFlat
 				end
 				local d = e.panRest:VectorToObjectSpace(target - e.origin)
@@ -367,11 +371,10 @@ RunService.RenderStepped:Connect(function(dt)
 			w.light.Brightness = ledBright * ledGlow * lift
 		end
 	end
-	-- the lasers: dark under "Off"; under "Music" full through a drop, or on a peak (the LED walls' level over
-	-- laserKnee, while there is music and the swell is over laserSwell of its range), else dark; on under the
-	-- other cues. The fan rises to full over a flash gap and falls over laserFade, each a linear ramp shown
-	-- through a cosine ease, so it never flashes
-	local fanOn = cue ~= "Music" or clock < dropUntil or (peak >= quiet and ledLvl > laserKnee and swellLift > laserSwell)
+	-- the lasers: dark under "Off"; under "Music" full through a burst, else dark; on under the other cues.
+	-- The fan rises to full over a flash gap and falls over laserFade, each a linear ramp shown through a
+	-- cosine ease, so it never flashes
+	local fanOn = cue ~= "Music" or burst
 	fan = off and 0 or approach(fan, fanOn and 1 or 0, dt / (fanOn and flashGap or laserFade))
 	local tr = 1 - (1 - laserT) * (1 - math.cos(TURN / 2 * fan)) / 2
 	local fade = tr ~= fanT and NumberSequence.new(tr)
