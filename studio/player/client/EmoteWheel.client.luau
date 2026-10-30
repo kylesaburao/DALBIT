@@ -10,8 +10,8 @@
 -- slice's wedge (studio/player/Wheel.luau picks it by angle) plays that emote and closes the wheel; pressing the one
 -- playing stops it; a press outside the wheel, the button or the key again closes it. Hover lights a slice under the
 -- mouse. Gamepads reach the button and the hub through Roblox's GUI selection.
--- Button. A black glass disc at the right edge, Kit.Emotes.ButtonSlot steps above the dance disc's spot, sized and
--- scaled with the viewport as the dance HUD's; lit while the wheel is open.
+-- Button. A black glass disc at the right edge, at its place in Kit.Display.EdgeButtons among the discs the player has
+-- (below the staff disc for staff), sized and scaled with the viewport as the dance HUD's; lit while the wheel is open.
 -- Playing. On the local character's Animator, so it replicates as the player's own: a custom emote (a Kit.Npc.Anim id) is
 -- loaded once and played at Priority, looped as the List says; a default emote goes through Humanoid:PlayEmote and the
 -- track it starts is caught from the Animator, so it ends the same way. One emote at a time. It ends when the character's
@@ -198,15 +198,23 @@ names(button, cfg("ButtonKo"), cfg("ButtonEn"))
 lit(button, false)
 button.disc.Parent = gui
 
+-- the button's place among the right-edge discs: its index in Kit.Display.EdgeButtons among the discs this player has
+-- (only the staff disc comes and goes: the Player attribute StaffAttribute, as the sky panel's), re-placed when that
+-- changes and when the viewport does
+local EDGE = string.split(look("EdgeButtons"), ",")
+local STAFF = cfg("StaffAttribute")
 local function rescale()
 	local camera = workspace.CurrentCamera
 	local viewH = if camera then camera.ViewportSize.Y else cfg("ReferenceHeight")
 	local s = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
 	local size, step = cfg("ButtonSize") * s, (cfg("ButtonSize") + cfg("ButtonGap")) * s
+	local slot = Wheel.slot(EDGE, "Emote", { Staff = player:GetAttribute(STAFF) == true })
+	button.disc.Visible = slot ~= nil
 	button.disc.Size = UDim2.fromOffset(size, size)
-	button.disc.Position = UDim2.new(1, -cfg("ScreenMargin") * s, 0.5, -cfg("ButtonSlot") * step)
+	button.disc.Position = UDim2.new(1, -cfg("ScreenMargin") * s, 0.5, ((slot or 0) - cfg("EdgeTop")) * step)
 end
 rescale()
+player:GetAttributeChangedSignal(STAFF):Connect(rescale)
 if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 end

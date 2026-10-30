@@ -4905,9 +4905,12 @@ Kit.Emotes = {
 	Key = "B",                  -- the Enum.KeyCode that opens and closes the wheel
 	ButtonKo = "이모트",         -- the on-screen button's label, Korean over English
 	ButtonEn = "Emote",
-	ButtonSlot = 2,             -- the button stands this many ButtonSize + ButtonGap steps above the dance disc's spot
-	                            -- (right edge, vertically centred): the staff disc is one step up and the dance disc
-	                            -- is in the club only, so slot 2 is never shared
+	-- the button's place on the right edge is its index in Kit.Display.EdgeButtons among the discs this player has (a
+	-- disc stands EdgeTop steps above the dance disc's spot at index 0 and one step lower for each index after it, a
+	-- step being ButtonSize + ButtonGap; the dance disc's spot is vertically centred), so with the staff disc it is
+	-- at index 1 and without it at index 0
+	EdgeTop = 2,
+	StaffAttribute = Kit.Atmosphere.Staff.attribute, -- the Player attribute that is true for staff: they have the staff disc
 	-- the button's spacing and the viewport scaling are the dance HUD's own (Kit.ClubLife.Client), one source
 	ScreenMargin = Kit.ClubLife.Client.ScreenMargin,
 	ButtonSize = Kit.ClubLife.Client.ButtonSize,
