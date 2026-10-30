@@ -2,14 +2,15 @@
 -- Datamodel: Edit (execute_luau datamodel_type "Edit"). Transient: it changes only Lighting.ClockTime and
 -- restores every recorded value before it returns.
 -- What it does: records Lighting and every child of Lighting (Atmosphere, Sky, the post-effects) by a fixed
--- property list; steps ClockTime over DAWN (4.5 to 7.0 by 0.05) and NOON (11.5 to 12.5 by 0.25), reading the sun's
+-- property list; steps ClockTime over DAWN, NOON and DUSK (the parameters below), reading the sun's
 -- and the moon's bearing and altitude (bearing atan2(x, -z) from north, clockwise; altitude asin(y)); bisects the
--- sun's rise (altitude crossing 0 upward) and the moon's set (crossing 0 downward) inside DAWN; restores and
+-- sun's rise and the moon's set (altitude crossing 0) inside DAWN and the sun's set and moon's rise inside DUSK; restores and
 -- re-reads every recorded value and returns one line saying whether each came back exactly.
 -- Output: "t sunB sunA moonB moonA" rows (degrees, 2 dp), then the crossings, then the restore line.
 -- Parameters (edit here):
 local DAWN = { from = 4.5, to = 7.0, step = 0.05 }
 local NOON = { from = 11.5, to = 12.5, step = 0.25 }
+local DUSK = { from = 17.5, to = 19.5, step = 0.05 } -- the measured side, to compare its crossings with the switches
 local BISECT_TOL = 1e-5 -- hours: stop bisecting when the bracket is narrower than this (about 0.04 s of game time)
 -- --------------------------------------------------------------------------------------------------------------
 
@@ -117,8 +118,8 @@ local function bisect(a, b, f)
 	end
 	return (a + b) / 2
 end
-local function crossing(name, key, upward, pick)
-	for i = 1, dawnCount - 1 do
+local function crossing(name, key, upward, pick, lo, hi)
+	for i = lo, hi - 1 do
 		local p, q = samples[i], samples[i + 1]
 		local rising = p[key] < 0 and q[key] >= 0
 		local falling = p[key] >= 0 and q[key] < 0
@@ -133,19 +134,25 @@ local function crossing(name, key, upward, pick)
 			return
 		end
 	end
-	table.insert(out, name .. " none in " .. DAWN.from .. ".." .. DAWN.to)
+	table.insert(out, name .. " none in " .. samples[lo].t .. ".." .. samples[hi].t)
 end
 -- the measurement, in a pcall so an error still restores everything below
 local measured, failure = pcall(function()
 	sweep(DAWN)
 	dawnCount = #samples
 	sweep(NOON)
-	crossing("sunrise", "sun", true, function(s, _)
+	local duskFrom = #samples + 1
+	sweep(DUSK)
+	local sun = function(s, _)
 		return s
-	end)
-	crossing("moonset", "moon", false, function(_, m)
+	end
+	local moon = function(_, m)
 		return m
-	end)
+	end
+	crossing("sunrise", "sun", true, sun, 1, dawnCount)
+	crossing("moonset", "moon", false, moon, 1, dawnCount)
+	crossing("sunset", "sun", false, sun, duskFrom, #samples)
+	crossing("moonrise", "moon", true, moon, duskFrom, #samples)
 end)
 if not measured then
 	table.insert(out, "ERROR " .. tostring(failure))
