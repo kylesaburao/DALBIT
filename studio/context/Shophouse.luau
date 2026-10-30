@@ -973,8 +973,8 @@ end
 -- Dalbit's G lobby hall (Q7) in the podium: a double-height stone hall from the glass front on the tower's glass
 -- line to the core, with the G lift lobby (Build.Core, as the 150 and 151 lobbies, so the lift doors match), a
 -- dark-stone floor border and axis runner with brass lines, stone side walls with dark-stone pilasters and a brass
--- line at the lift lobby's ceiling height, a coffered ceiling with glow panels (six lit), a glazed front with two
--- door openings (glass leaves slid open) and transoms at the door head and the canopy, the concierge desk with the
+-- line at the lift lobby's ceiling height, a coffered ceiling with glow panels (six lit), a glazed front with one
+-- clear door opening (glass leaves slid open) and transoms at the door head and the canopy, the concierge desk with the
 -- wordmark (as the main floor's host desk), the core's wordmark, two stone benches, two trees in planters, and the
 -- entrance canopy over the plaza.
 function Shophouse.hall(parentAt, folder)
@@ -1073,13 +1073,13 @@ function Shophouse.hall(parentAt, folder)
 			Kit.dayNight(glow, ALL_DAY)
 		end
 	end
-	-- the glass front on the glass line: mullions at bay edges either side of the doors and between the two door
-	-- openings; transoms at the door head and at the canopy; panes between; two leaves parked beside each opening
+	-- the glass front on the glass line: mullions at bay edges either side of the door opening, its jambs at the
+	-- opening's edges and no post inside it; transoms at the door head and at the canopy; panes between; the opening's
+	-- leaves stacked open behind the glass at both its ends
 	local zd, zk = FT + Plan.DOOR_H, DP.PLAZAS.canopy_z
 	local m0, m1 = GT / 2 - MD / 2, GT / 2 + MD / 2
 	local W = x1 - x0
 	local da0, da1 = doors[1] - x0, doors[2] - x0
-	local dm = (da0 + da1) / 2
 	local centres = {}
 	local function run(s0, s1)
 		local k = math.max(1, math.floor((s1 - s0) / H.front_bay + 1 / 2))
@@ -1088,7 +1088,6 @@ function Shophouse.hall(parentAt, folder)
 		end
 	end
 	run(MW / 2, da0 - MW / 2)
-	table.insert(centres, dm)
 	run(da1 + MW / 2, W - MW / 2)
 	for _, c in centres do
 		fbox(f, m, "Mullion", c - MW / 2, m0, FT, c + MW / 2, m1, zc, P.Fin, true)
@@ -1106,14 +1105,15 @@ function Shophouse.hall(parentAt, folder)
 			fbox(f, m, "Transom", c0 + MW / 2, m0, z - MW / 2, c1 - MW / 2, m1, z + MW / 2, P.Fin, true)
 		end
 		if door then
-			-- the opening's two leaves stacked open behind the glass on its outer side
-			local lw = (c1 - c0) / 2
-			local out = c0 < dm and -1 or 1
-			local edge = out < 0 and c0 or c1
-			for t = 0, 1 do
-				local dl = m1 + t * D.LEAF_T
-				fbox(f, m, "DoorLeaf", edge + out * MW / 2, dl, FT, edge + out * (MW / 2 + lw), dl + D.LEAF_T,
-					zd - MW / 2, P.Glass)
+			-- H.leaves leaves stacked open behind the glass beyond each jamb; together they close the opening
+			local lw = (c1 - c0) / (2 * H.leaves)
+			for _, e in { { c0, -1 }, { c1, 1 } } do
+				local edge, out = e[1], e[2]
+				for t = 0, H.leaves - 1 do
+					local dl = m1 + t * D.LEAF_T
+					fbox(f, m, "DoorLeaf", edge + out * MW / 2, dl, FT, edge + out * (MW / 2 + lw), dl + D.LEAF_T,
+						zd - MW / 2, P.Glass)
+				end
 			end
 		end
 	end
