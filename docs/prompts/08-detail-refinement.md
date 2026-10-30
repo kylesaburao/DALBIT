@@ -222,3 +222,5 @@ Use subagents wherever you can, to keep your context lean, and Sonnet subagents 
 
 Work in steps: orient → design unparented (while 5b finishes) → propose (stop for answers) → build by zone → gates → verify → record.
 ````
+
+30. UMBRA's shut doors from inside (the user, 2026-10-30, rec; b2's item 29 captures: the gold casing and pull bar read, the leaf face dim): **a soft warm spot aimed at each door face** from inside UMBRA, so a shut door reads as a lit panel; the bookcase spots unchanged. By b2 in its next place slot (after 5d), with the lower core-door capture in Play and the angled-divider capture.
