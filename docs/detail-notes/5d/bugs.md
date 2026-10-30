@@ -100,3 +100,32 @@ high-tops (156,92) and (156,106).
   room whose door is open gets Open. The UMBRA zone adds the bookcase's reference (it is built after
   Systems.Sound).
 - **Respawn:** handled by the listener's fallback to the camera while there's no character.
+
+## Play-test 2 results (2026-10-30)
+
+- **Bug 1 passes.** ClubMuffle reads Above (fader 0, bass 0) at the portal over the pit and over the VIP
+  ledge, on the terrace, in the east wing and in north dining. At the portal over the pit the club is
+  silent (RMS 0 after the fader's ramp).
+- **Bug 3 passes.** A scripted camera on the pit floor (Y −1.6 to −1.8) and on its step: the fader holds
+  1.00 and the cut-off 20000. `DefaultListenerLocation` is Character.
+- **Doors.** Flush door open: HWA reads Open and UMBRA Closed. Bookcase open: UMBRA reads Open and HWA
+  Closed. Both shut: both rooms read Closed.
+- **Bass.** In UMBRA (190,−45) the bass sits 5 to 11 dB under the pit's own bass band, a thump through
+  the wall as designed (Bass_11 and Bass_12 about 9 studs away). At HWA's (100,119) it's effectively
+  inaudible, because the nearest carrier is 35.5 studs away against `far` 45.
+- **Bug 2 is still open.** Levels against the pit centre, from four listeners measured at once (±0.5 dB),
+  with the SW emitter at its built point (156,99):
+
+  | Spot | Level |
+  |---|---|
+  | (150,86) | −7.7 dB |
+  | (156,99) | −4.4 to −4.9 dB |
+  | (160,120) | −2.1 dB |
+
+  The candidates (152,90), (150,92) and (154,94) moved the corner by 2 dB at most. Even an emitter
+  standing on the corner reaches only −5 dB there. Removing the SW emitter leaves (150,86) no quieter,
+  likely because its path and the VIP emitter's partly cancel there. One emitter can't match the 4–5
+  that overlap over the pit, so the emitter stays where it was built. A second emitter or a louder SW
+  path is the remaining option, untested.
+- **Ruled out:** the club rig's invisible HazeWash boxes, which blocked sound. Turning them off made no
+  difference; they're built without sound collision now all the same.
