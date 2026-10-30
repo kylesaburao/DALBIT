@@ -14,6 +14,8 @@
 -- main floor and outside); with no camera it is 1. ExposureCompensation runs from LowerExposure to the look's by
 -- it; the cloud is scaled by it and the dip by its complement, so the club never fogs and the main floor never
 -- blinks, and the stair blends the two.
+-- Rain: the rain level (RainLevel, 0..1) times the floor's weight takes the look by Rain.Shift (added) and
+-- Rain.Scale (multiplied at full rain), so a shower greys and dims the main floor and outside, never the club.
 -- Cues: when CueAt changes, the look eases from the one shown to the new one over Ease seconds; a client that
 -- joins during an ease starts it from the look at CueFrom.
 -- Each group of values is set on the instance of its name's class, the Lighting service or Lighting's first child
@@ -27,20 +29,12 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local read = require(script.Parent:WaitForChild("SkyRead"))
+local rainLevel = require(script.Parent:WaitForChild("RainLevel"))
+
 local sync = ReplicatedStorage:WaitForChild("SkySync")
 
 -- ---------------------------------------------------------------- the published values
--- a Configuration as a table: its attributes, and its child Configurations under their names
-local function read(config)
-	local t = config:GetAttributes()
-	for _, child in config:GetChildren() do
-		if child:IsA("Configuration") then
-			t[child.Name] = read(child)
-		end
-	end
-	return t
-end
-
 local v -- SkySync's values
 local segments, cycleS, switchS, period
 local function load()
@@ -137,26 +131,33 @@ local function restOf(inst, prop)
 	return r[prop]
 end
 
--- take out's values (group -> property -> value) toward `targets` by k, from the instance's rest value where the
--- look has none
-local function toward(out, targets, k)
-	for group, props in targets do
+-- take out's values (group -> property -> value) by `changes` (group -> property -> change) with how(value,
+-- change), from the instance's rest value where the look has none
+local function each(out, changes, how)
+	for group, props in changes do
 		local inst = target(group)
 		if inst then
 			local values = out[group] or {}
 			out[group] = values
-			for prop, value in props do
+			for prop, change in props do
 				local base = values[prop]
 				if base == nil then
 					base = restOf(inst, prop)
 				end
-				values[prop] = mix(base, value, k)
+				values[prop] = how(base, change)
 			end
 		end
 	end
 end
 
-local function apply(look, w)
+-- take out's values toward `targets` (group -> property -> value) by k
+local function toward(out, targets, k)
+	each(out, targets, function(base, value)
+		return mix(base, value, k)
+	end)
+end
+
+local function apply(look, w, r)
 	-- the look's groups, copied so the published tables are never written
 	local out = {}
 	for group, props in look do
@@ -167,6 +168,16 @@ local function apply(look, w)
 	local skip = v.Skip
 	toward(out, skip.Cloud, look.cloud * w)
 	toward(out, skip.Dip, look.dip * (1 - w))
+	local rain = v.Rain
+	if rain and r * w > 0 then
+		local k = r * w
+		each(out, rain.Shift, function(base, d)
+			return base + d * k
+		end)
+		each(out, rain.Scale, function(base, s)
+			return base * (1 + (s - 1) * k)
+		end)
+	end
 	local l = out[Lighting.ClassName]
 	l.ExposureCompensation = mix(v.LowerExposure, l.ExposureCompensation, w)
 	Lighting.ClockTime = look.ClockTime
@@ -225,7 +236,7 @@ RunService.Heartbeat:Connect(function()
 		if k then
 			look = mix(easeFrom, look, k)
 		end
-		apply(look, w)
+		apply(look, w, rainLevel(sync, now))
 		shown, lastW, lastAt = look, w, os.clock()
 	end
 end)

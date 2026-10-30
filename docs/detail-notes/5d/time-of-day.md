@@ -329,9 +329,9 @@ The deck values go in **ContextPlan.CLOUDS** (context_plan.py). It is part of th
 - A Beam with a scrolling texture (TextureSpeed) can fake a rivulet. But it needs attachment pairs per streak, and the built-in textures tile poorly.
 
 **Lighting while it rains,** driven by the rain level r (0..1, ramped):
-- Atmosphere Density +0.06·r, Haze +1.5·r, Glare × (1 − r);
-- Brightness × (1 − 0.4·r);
-- Clouds overhead (`Terrain.Clouds`, created on the client) Cover 0.85·r and Density 0.7, if the test shows it works with Atmosphere.
+- Atmosphere Density +0.06 × r, Haze +1.5 × r, Glare × (1 − r);
+- Brightness × (1 − 0.4 × r);
+- Clouds overhead (`Terrain.Clouds`, created on the client) Cover 0.85 × r and Density 0.7, if the test shows it works with Atmosphere.
 
 **Where the carriers come from:**
 - All three, (a), (b) and (c), are built by Build into a `Weather` folder (decor, tagged), from Plan's facade lines and portal ends: one rule, as the cloud deck in §5, so every carrier is visible and reviewable in edit mode.
@@ -518,3 +518,68 @@ Blocking items first. Round 1 is Q1–Q4.
 - (b) After sunset, ease GeographicLatitude (the azimuth knob, README §9) so the moon rises south of the tower. The sun is down by then, so the change can't be seen on it. This must be tested.
 - (c) Move tower E (a context change).
 - **Recommendation (a), pending the test window's real moon bearing.** It is free, and finding the moon from the speakeasy fits Dalbit.
+
+---
+
+## 9. Built: the city's lights, the cloud deck, the rain and the staff commands
+
+Written offline on branch 5d (no Studio calls), on top of the engine (Kit.Atmosphere, DalbitSky, SkyCycle). Nothing here writes a part on the server, so `Workspace.DalbitContext` stays 8930 / 717132973 and the building's snapshot is unchanged.
+
+### Where it lives
+
+| What | File (place path) |
+|---|---|
+| City-light and cloud-deck values, with their checks | `studio/context/context_plan.py`, the block `# ---- 5d: ... ----` to `# ---- end 5d ----` (`CITY`, `CLOUDS`, `checks_5d`), exported as `ContextPlan.CITY` and `ContextPlan.CLOUDS` |
+| Wind, rain, staff values; the new SkySync attributes | `studio/build/Kit.luau`: `Kit.Atmosphere.Wind`, `.Rain`, `.Staff`, `.Attributes` (RainStart, RainEnd, RainCue), `.Client.ContextRoot` |
+| Publishing, the rain schedule, the staff commands | `studio/sky/DalbitSky.server.luau` (ServerScriptService.DalbitSky.Sky) |
+| The rain level, one formula for every reader | `studio/sky/RainLevel.luau` (ReplicatedStorage.DalbitSky.RainLevel, a ModuleScript returning `function(sync, now)`) |
+| Reading SkySync as a table | `studio/sky/SkyRead.luau` (ReplicatedStorage.DalbitSky.SkyRead), used by SkyCycle, CityLights and Weather |
+| The rain's look on Lighting | `studio/sky/SkyCycle.client.luau` (Rain.Shift and Rain.Scale by the level times the floor's weight) |
+| The city's lights | `studio/sky/CityLights.client.luau` (ReplicatedStorage.DalbitSky.CityLights, RunContext Client) |
+| The cloud deck and the rain's particles | `studio/sky/Weather.client.luau` (ReplicatedStorage.DalbitSky.Weather, RunContext Client) |
+| Rojo | `default.project.json`: CityLights, RainLevel, SkyRead and Weather under ReplicatedStorage.DalbitSky |
+
+### What was built
+
+**Publishing (one publisher, DalbitSky).** SkySync gains three Configurations besides Keys, Segments and Skip:
+- `City`: ContextPlan.CITY, plus `Towers` (one Configuration per skyline tower, named as its model, with its `tier`). DalbitSky asserts every window ends by the `full_by` key's ClockTime (Blue).
+- `Clouds`: the deck's look (Kit.Detail.HAZE_TEXTURE, the sizes, life, speed, transparency, Colors as Color3 by key) and `Carriers`: nine banks' world CFrames (look vector along Kit.Atmosphere.Wind), sizes and rates.
+- `Rain`: Kit.Atmosphere.Rain, plus `Carriers` derived from Plan: 54 Drop runs (the main floor's glass, Plan.GLASS_IN in from the plate edge less the portal's span, and the lower floor's Plan.TINTED_GLASS runs), 14 Streak strips round the plate's edge at Plan.Z_DECK_TOP, 2 Portal strips under the soffit at the open ends. Each has its kind, world CFrame, Size and Rate at full rain; a Portal strip also its Speed and Lifetime (the fall from Z_SOFFIT to Z_MAIN, so no streak passes the floor).
+
+**City lights (CityLights).** As section 3: Transparency only, keyed by tower and floor line, FNV-1a hash, 30% lit from golden hour, the rest by tier window (near and own 17.75 to 18.35, mid 17.90 to 18.45), features from 18.10 / 18.15 / 18.20. It runs off `Lighting.ClockTime`, which SkyCycle sets on the client, so staff cues, eases and the skip (the reset behind the cloud) carry the lights with no extra code. Parts are found at start and as they stream in.
+
+**Cloud deck (Weather).** Nine 900-stud banks in a 3 × 3 grid centred on the plate. The deck as seen runs from z −220 to −400; the puffs' centres stay half the largest puff (80) inside that, so the emitter boxes are z −300 to −320. Rates 0.6 × (1 ± 0.6) per bank, seeded, so the deck is patchy. Each bank is prefilled with a bank's worth of puffs at join. The colour follows ClockTime between the Golden, Sunset, Blue and Night colours.
+
+**Rain (DalbitSky, RainLevel, Weather, SkyCycle).**
+- Schedule: at each cycle's start the server rolls 0.35; a shower lasts 4 to 6 minutes from RainStart to RainEnd, starts no earlier than 2 minutes past the Sunset key, and is dry (RainEnd + 45 s) before the skip (asserted at start for the longest shower). Fades: 45 s in, 45 s out.
+- RainCue: `Auto` (the roll above; none while the sky is held by Hold or a key cue), `On` (raining from now with no end, held or not, until another rain cue), `Off` (dry; this cycle's shower dropped). Every second and on every cue the server reconciles RainStart and RainEnd so the level carries on from where it is: a stop fades out from the level shown, a start fades in from it, and a shower still to come waits until the last has dried.
+- Level: `RainLevel(sync, now)` = min((now − RainStart) / inS, (RainEnd + outS − now) / outS), clamped 0..1; 0 with no RainStart; no fall with no RainEnd. The Sound writer's rain sounds read the same function.
+- Look: SkyCycle adds Rain.Shift (Atmosphere Density +0.06, Haze +1.5) and multiplies Rain.Scale (Brightness × 0.6, Glare × 0) at full rain, by the level times the floor's weight (the main floor and outside only, like the skip's cloud). A client-made `Terrain.Clouds` (only if the place has none) takes Cover 0.85 × the level, Density 0.7.
+- Particles: Drop runs emit only within 120 studs of the camera; Streak and Portal strips at any distance. Drops are smoke_main.dds at 0.15 to 0.35, sliding down (3 studs/s², Drag 1.5) and stretching (Squash 0 to 0.6), in the glass's colour. Streaks are SquareParticle.png (in the engine's content folder), Squash 3, 70 to 90 studs/s, leaning 10° toward the wind. The portal streaks land 6 to 10 studs inside each end.
+
+**Staff (DalbitSky).** `isStaff(userId)` is the one check: the place's owner (game.CreatorId when a user created the place; the group's owner, read once with GroupService, when a group did) or a member of `Kit.Atmosphere.Staff.userIds` (empty). Two server-side `TextChatCommand`s under TextChatService: `/sky golden|sunset|blue|night|hold|resume|cycle` and `/rain auto|on|off` (case-insensitive). The server checks the sender and calls `setCue` / `setRainCue`; anyone else is ignored. Setting `Cue` or `RainCue` on SkySync in Studio's server view does the same.
+
+### Choices made while building (where the brief left room)
+
+- **Carriers created on each client at runtime**, not built by Context.build or Build (section 5 and 6 proposed built carriers): the user's answers ask that neither snapshot change. The server derives every carrier's world frame from Plan and publishes it, so the clients need neither Plan nor Kit.
+- **The deck's top and base are the deck as seen** (puffs included): with 160-stud puffs, an emitter box topped at −220 would push puffs up to −140, over the south taxis. The check in context_plan.py measures from that top.
+- **One wind** (`Kit.Atmosphere.Wind.toward`, 100°, Seoul's westerlies) for the deck's drift and the streaks' lean.
+- **RainCue On has no end** until Off or Auto, so staff can hold rain through an event; Auto never rains while the sky is held.
+- **The rain level is linear** (no smoothstep), so the server's continuity rule is exact.
+- **Commands are server-side TextChatCommands**: Triggered carries the sender's TextSource on the server, so no RemoteEvent is needed. Phase 6's staff UI can call the same cues by setting the attributes from the server.
+- **Streak LightInfluence 0.5** (section 6 gave none): fully lit streaks would vanish at night.
+- **Needs a yes before it ships (Lighting is frozen):** the rain's Lighting change (Rain.Shift: Atmosphere Density +0.06, Haze +1.5; Rain.Scale: Brightness × 0.6, Glare × 0, at full rain) and the client-made `Terrain.Clouds` overcast (Rain.Overcast) come from section 6's proposal, which made the overcast conditional on a test; DECISIONS 5d-15 names the drops, streaks, portal rain and sounds, not these. Both are built and on. `Rain.Shift = {}` with `Rain.Scale = {}` turns the Lighting change off, and removing `Rain.Overcast` (with its one use in Weather) the overcast. Streak LightInfluence 0.5 is also a new value.
+
+### Play tests needed
+
+Run in Studio Play (client view unless noted); press F9 for script errors first. The deck's and rain's starting values are offline estimates.
+
+1. **The particle size cap (first).** Look down from the portal's south end and the west and south glass. If the cloud puffs read as small specks rather than 90 to 160-stud banks, the engine caps ParticleEmitter Size below that: tell the director before tuning. The fallback is a deck of client-made camera-facing parts with the same smoke texture, drifted like the taxis; the CLOUDS values stay as they are.
+2. **The deck's look and drift.** Banks below the taxis, patchy, towers' lower segments showing between them; the puffs drift toward bearing 100° (if they don't move, or rise, Box emitters ignore EmissionDirection: report it). Look for puffs clipping into the near towers' and the own tower's shafts from the east and west glass looking down. The deck is there within a few seconds of joining (each bank is prefilled).
+3. **The deck's tint.** `Cue` = Golden, Sunset, Blue, Night in turn (server view): warm gold, pink-orange, blue-grey, dark blue-grey. Then Cycle through the skip: the deck follows the switch.
+4. **The city's wake-up.** At Golden about 30% of the lit floors are on (none of the crowns, bridges or halls); Cycle (or ease from Golden to Blue): floors come on one at a time by tower, the near ones first, the crowns at 18.10, the junction rooms and bridges at 18.15, the conservatory ring at 18.20; every floor on by Blue. An off panel shows the tower's glass, never a hole. After the skip, back to the 30%. Two clients see the same floors.
+5. **A shower's start and stop.** `RainCue` = On: rain fades in over 45 s (streaks past the facade, drops on the glass, rain 6 to 10 studs into both portal ends, the middle under the soffit dry, nothing falling through the portal floor), the sky greys and dims on the main floor but not in HWA, UMBRA or ECLIPSE. `RainCue` = Off: it fades out over 45 s from where it was. Also Auto with a forced shower: set `Kit.Atmosphere.Rain.chance` to 1 in a test copy, cycle to just after Sunset + 2 min, and see it start and stop by itself, dry before the skip.
+6. **The rain on the glass from inside.** On the main floor near the west, south, north and east glass and in the east wing: drops sit and slide into streaks on the outside, in the glass's colour; drops only near the camera (walk 120 studs away and back). In UMBRA and ECLIPSE, faint drops on the tinted glass.
+7. **The overcast.** During rain, whether the client's `Terrain.Clouds` reads well with the Atmosphere at golden hour (staff On) and at night; if not, drop `Rain.Overcast` (ask b3).
+8. **Staff commands, as the owner.** Check `TextChatService.ChatVersion` is TextChatService (the commands need it). In Play Solo as the place's owner: `/sky night`, `/sky hold`, `/sky resume`, `/sky cycle`, `/rain on`, `/rain off`, `/rain auto`; each changes the sky or rain as cued, with the 20 s ease. The command text isn't posted to chat.
+9. **Staff commands, as a non-staff player.** "Start server" with two players in the Test tab (their user ids are negative, so neither is the owner): `/sky night` and `/rain on` do nothing, and no error shows.
