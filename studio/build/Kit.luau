@@ -217,6 +217,48 @@ Kit.LightColorUv = rgb(140, 80, 255)
 -- lasers' one colour (the user: blue only).
 Kit.LightColorBlue = rgb(24, 64, 255)
 
+-- The house UI kit (docs/ops/rules.md "Screen UI"): every screen UI and every digital display draws its look from
+-- these values: black glass, cool-white LED type, flush glass buttons with thin rings, the active option lit. Colours
+-- are palette entries' own; a dim or resting state is the same colour at a transparency. Each UI's sizes and spacing
+-- stay in its own Kit block. ServerScriptService.DalbitDisplay.Display publishes every entry as an attribute of
+-- ReplicatedStorage.DalbitDisplay (a Configuration), so every value here is a Color3, a number or a string; a client
+-- rebuilds a font as Font.new(family, Enum.FontWeight[weight]).
+Kit.Display = {
+	Led = Kit.Palette.LedWhite[2],        -- the LED colour of text, digits, arrows and lit rings: the user's cool white
+	LedDim = 0.5,                         -- transparency over Led of unlit text (a button at rest): reads as off beside
+	                                      -- a lit one and stays legible on the glass
+	Font = "rbxasset://fonts/families/PressStart2P.json", -- digits and the arrow: Press Start 2P (Enum.Font.Arcade's
+	                                      -- family), square dots on one grid, so digits read as a dot-matrix LED and
+	                                      -- the dot-drawn Arrow shares their look; Latin only, so words that need
+	                                      -- Hangul go in LabelFont
+	FontWeight = "Regular",               -- Press Start 2P's one weight
+	LabelFont = "rbxasset://fonts/families/GothamSSm.json", -- words and headings: the family of the house's sign
+	                                      -- type (Kit.Detail.SIGN_FONT, Enum.Font.GothamMedium), clean beside the dots;
+	                                      -- named as a family because an Enum.Font can't be rebuilt from an attribute
+	LabelFontWeight = "Medium",           -- SIGN_FONT's weight
+	Glass = Kit.Palette.Water[2],         -- a panel's black glass: the house's dark smoked glass
+	GlassTransparency = 0.15,             -- nearly opaque: a hint of the scene behind, LED text still crisp on it
+	GlassEdge = Kit.Palette.LedWhite[2],  -- a panel's edge line: Led, RingWidth wide
+	GlassEdgeTransparency = 0.7,          -- a faint line that frames the glass without reading as a ring
+	Button = Kit.Palette.Water[2],        -- a button's face: the panel's own glass, so it sits flush
+	ButtonTransparency = 0.5,             -- over a panel it darkens the glass a touch: a flush key, not a raised one
+	Ring = Kit.Palette.LedWhite[2],       -- a button's ring at rest: Led
+	RingTransparency = 0.6,               -- between the edge line and lit: present, never mistaken for lit
+	RingLit = Kit.Palette.LedWhite[2],    -- the lit ring of the selected, queued or active option: full Led
+	RingWidth = 2,                        -- px of a GUI ring and of a panel's edge: a thin line that still reads lit
+	                                      -- on a phone
+	-- The arrow, drawn in dots: rows top to bottom, comma-separated, "#" a lit dot (Led) and "." none, pointing up;
+	-- the down arrow is the same rows bottom to top. Each dot is square, the arrow's height over its rows.
+	Arrow = "...#...,..###..,.#####.,#######,..###..,..###..,..###..",
+	ArrowPeriod = 1,                      -- seconds of one step cycle while moving: a calm march
+}
+-- ArrowTravel: the share of the arrow's height it travels each ArrowPeriod while moving, two dot rows. The arrow
+-- stands in a box (1 + ArrowTravel) of its height tall. Moving, it steps one dot row at a time in its direction from
+-- one end of the box to the other, holding each of its (ArrowTravel x rows + 1) places an equal share of ArrowPeriod,
+-- then starts again; the cycle runs on the server clock (workspace:GetServerTimeNow() % ArrowPeriod), so every arrow
+-- steps together. Still, it stands at the box's middle.
+Kit.Display.ArrowTravel = 2 / #string.split(Kit.Display.Arrow, ",")
+
 -- Light fixtures, one entry per type: the light's class and its properties (brightness,
 -- range in studs, angle in degrees). Kit.light builds one, named by its type, in
 -- Kit.LightColor with shadows unless the entry says otherwise. Small accent lights (a few
@@ -1021,14 +1063,16 @@ Kit.Atmosphere.Rain = {
 
 -- Who may cue the sky and the rain (brief 13 section 5 item 6): the place's owner (the creating user, or the
 -- creating group's owner) and every member of the staff community, through the sky panel (SkyPanel) or by chat
--- command through TextChatService. Not 6c's roleplay shift staff. Stays on the server; SkyPanel names `attribute`
--- and `remote` too (it can't require Kit).
+-- command through TextChatService. Not 6c's roleplay shift staff. The same people teleport to the lift lobbies from
+-- the panel's TELEPORT chips or /tp (Kit.Lifts.Floors' teleport spots). Stays on the server; SkyPanel names
+-- `attribute` and `remote` too (it can't require Kit).
 Kit.Atmosphere.Staff = {
 	group = 802018614,                               -- the Roblox community (group) whose members are staff
-	commands = { sky = "/sky", rain = "/rain" },     -- "/sky golden", "/rain on" and so on
+	commands = { sky = "/sky", rain = "/rain", tp = "/tp" }, -- "/sky golden", "/rain on", "/tp 181" and so on
 	attribute = "SkyStaff",                          -- true on a staff Player (set by the server), so their client
 	                                                 -- shows the sky panel; unset on anyone else
-	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires
+	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires; the server
+	                                                 -- fires it back at a teleporting player for the fade
 	gap = 0.5,                                       -- seconds: a request closer than this to the same player's last
 	                                                 -- is dropped, so a spammed chip can't thrash the cycle
 	retry = 30,                                      -- seconds between a joining player's group checks while the
@@ -1038,10 +1082,17 @@ Kit.Atmosphere.Staff = {
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look and spacing are
 -- the dance HUD's own (ReplicatedStorage.ClubLife, Kit.ClubLife.Client); its chips are the cues themselves, in
 -- these orders (each comma-joined, as Kit.ClubLife.Client.Dances). The jumps fill KeyColumns to a row; the other
--- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width.
+-- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width. The
+-- teleports (Teleports and TeleportLabels, set with Kit.Lifts below) fill KeyColumns to a row too. TIME, RAIN and
+-- TELEPORT scroll in one list under the heading, so the panel stands at most MaxHeight of the screen.
 Kit.Atmosphere.Panel = {
-	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as many columns as the rain cues' one row
-	Title = "Staff", -- the disc's label and the panel's first heading, both in letter-spaced capitals
+	KeyColumns = 3, -- the jumps' and the teleports' chips per row: the six jumps in two rows, as many columns as the
+	                -- rain cues' one row
+	Title = "Staff", -- the disc's label and the panel's first heading (alone on its row), in letter-spaced capitals
+	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
+	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
+	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
+	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
@@ -4670,7 +4721,12 @@ Kit.ClubLife = {
 	WalkAnimRef = 8,            -- the speed the default walk's stride matches
 	MovingSpeed = 0.5,          -- above this speed the walk plays
 	Tick = 0.2,                 -- seconds between crowd updates
-	WaypointReach = 2,          -- the next waypoint within this
+	WaypointReach = 2,          -- a step off a seat has reached its floor point within this (NpcWalk.stepOff)
+	WaypointSpacing = 4,        -- studs between a path's waypoints (PathfindingService's own default, set here so the
+	                            -- lookahead below is measured against it)
+	WaypointLookahead = 4,      -- a walker heads for the next waypoint once within this of the current one, so it never
+	                            -- reaches one and stops: past WaypointReach plus a Tick's walk, so a late tick still turns
+	                            -- it in time; at most WaypointSpacing, so it cuts a corner by under a waypoint's gap
 	ProgressMin = 1,            -- studs gained that count as progress
 	BlockedTime = 2.5,          -- seconds without progress before a re-plan
 	StuckTime = 8,              -- seconds without progress (one clock across re-plans) before a walker is stuck and gives
@@ -4799,7 +4855,9 @@ Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
 -- lobby, MAIN, LOWER, DoorName, SlideTime, OpenHold, Step, SpotGap, SpotRow) keep 6a's values.
 -- Floors by key (the key is what the displays and the HUD show): each with its level z, its lift lobby (a dotted path
 -- under Workspace.Dalbit.Building; a floor whose lobby is not built yet is left out of the lifts until it is), and its
--- Korean and English names (the user's round 2: place names). n, the number a floor counter runs by, is set below.
+-- Korean and English names (the user's round 2: place names), and short, a one-word English name where en is
+-- longer (the sky panel's teleport chips). n, the number a floor counter runs by, short where it is unset (en) and
+-- the staff teleport's spot are set below.
 Kit.Lifts = {
 	Floors = {
 		["150"] = { z = Plan.Z_LOWER, lobby = "Core.CoreLower.LiftLobby", ko = "아래층", en = "LOWER" }, -- the lower floor
@@ -4906,22 +4964,38 @@ Kit.Lifts = {
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
-	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the screen (below the topbar's
-	-- inset), so it scales on every screen
+	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the usable screen (the
+	-- ScreenGui's size, below Roblox's topbar inset), so it scales on every screen. S is the usable height in px.
+	-- A floor button is U x (1 - 2 Pad) x the panel's height share x S px tall, where
+	--   U = (1 - (R - 1) Gap) / (TitleRows + floorRows + 1) is a row's share of the panel's inside height,
+	--   floorRows = ceil(floors / columns) and R = floorRows + 2 rows (title, floors, doors).
+	-- With 4 floors and Pad 0.04, Gap 0.02, TitleRows 2:
+	--   desktop, one column: floorRows 4, R 6, U = 0.9 / 7 = 0.1286: a button is 0.1286 x 0.92 x 0.45 = 0.0532 S,
+	--     31.9 px at S = 600 (the Play viewport)
+	--   small, two columns: floorRows 2, R 4, U = 0.94 / 5 = 0.188: a button is 0.188 x 0.92 x 0.55 = 0.0951 S,
+	--     30.8 px at S = 324 (a 360-px phone height less a 36-px topbar inset; the inset runs 36 to 58 px)
 	Hud = {
-		Height = 0.45,          -- the panel's height, a share of the screen's: a title (two rows' height) and up to
-		                        -- six floor rows. A floor button is Height x (1 - 2 Pad) x the screen's height over
-		                        -- (floors + 1 + TitleRows) rows plus the gaps: with 4 floors, 0.0532 of the screen's
-		                        -- height, 35 px on a 720-px screen. No Height makes a button 44 px on a phone
-		                        -- (324 px under the inset: 38 px at the full height), so the share stays low, to keep
-		                        -- the panel clear of the chat above it and the thumbstick below it
+		Height = 0.45,          -- the panel's height, a share of the usable screen's height
 		Aspect = 0.55,          -- its width over its height: a floor's number beside its two-line name
+		FloorColumns = 1,       -- the floor buttons' columns, filled row by row with the highest floor first
+		ColumnGap = 0.04,       -- between the floor columns, a share of the panel's inside width (as DoorGap)
+		-- the small layout, for a usable height under SmallBelow: a grid of buttons, a bigger share of the height,
+		-- and the panel sits on a fixed bottom reserve instead of centred
+		SmallBelow = 420,       -- px of usable height: a phone's landscape height is at most about 430 px less its
+		                        -- 36-px inset, so 394 px or less; a tablet or a desktop window is taller than this
+		                        -- (the Play viewport is 600 px)
+		SmallColumns = 2,
+		SmallHeight = 0.55,     -- 0.55 x 324 = 178 px tall
+		SmallAspect = 1.1,      -- 196 px wide at that height: two buttons a share of 0.48 of 180 px (87 px) each
+		SmallBottom = 0.35,     -- the panel's bottom edge stands this share of the usable height up from the
+		                        -- screen's bottom: 0.35 x 324 = 113 px, 20 px over the 93 px the default
+		                        -- thumbstick's ring reaches on a phone (clear down to S = 93 / 0.35 = 266 px). The
+		                        -- top edge is then 1 - 0.55 - 0.35 = 0.10 of S (32 px) below the topbar's inset
 		Side = "Left",          -- the screen edge it sits on, "Left" or "Right": left, clear of the staff and dance
-		                        -- discs at the right edge. Centred in the screen's height: below the chat window
-		                        -- at the top and above the touch controls (the default thumbstick's ring reaches
-		                        -- 93 px up from the bottom edge on a phone, 186 px on a tablet; the panel's bottom
-		                        -- is 0.275 of the screen's height up from it). Roblox's topbar buttons are in the
-		                        -- inset the ScreenGui leaves free
+		                        -- discs at the right edge. The desktop panel is centred in the usable height. The
+		                        -- default thumbstick's ring reaches 93 px up from the bottom edge on a phone and
+		                        -- 186 px on a tablet; the desktop panel's bottom is 0.275 of the usable height up
+		                        -- from it. Roblox's topbar buttons are in the inset the ScreenGui leaves free
 		Margin = 0.02,          -- from the Side's edge, a share of the screen's width
 		Pad = 0.04,             -- inside the panel on every side, a share of its size
 		Gap = 0.02,             -- between rows, a share of the panel's inside height
@@ -4984,11 +5058,44 @@ if okContext then
 	-- on the deck (SkyGardenPlan.Z). The 181 lift lobby: SkyGarden.build's Core181 (Core.floor) inside the SkyGarden
 	-- model, which Workspace.DalbitContext holds (the path resolves under Workspace)
 	Kit.Lifts.Floors["181"] = { z = Plan.Z_DECK_TOP + ContextPlan.OWN.junction_gap + Plan.Z_DECK_TOP - Plan.Z_SOFFIT
-		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN" }
+		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN",
+		short = "GARDEN" }
 end
 -- each floor's counter number: its key as a number, the street's GroundN
 for key, f in Kit.Lifts.Floors do
 	f.n = tonumber(key) or Kit.Lifts.GroundN
+	f.short = f.short or f.en
+end
+-- The staff teleport's landing (the sky panel's TELEPORT chips and /tp; ServerScriptService.DalbitSky.Sky): one plan
+-- point for every floor, as the lobbies stack over one another (Lifts.start serves every floor through the same
+-- doors). The west bank's door line is the lobby's west face (Lifts.doors); the spot stands FrontStep into the lobby
+-- from it, where the NPC parties' first row stands (Lifts.front), at the lobby's middle along its length, in front of
+-- the bank's middle door, and faces into the lobby, away from the doors. Each floor's teleport is that point on its
+-- level (world space); the server stands the character's root on it by its Humanoid's HipHeight and half the root.
+Kit.Lifts.Teleport = {
+	x = Plan.LOBBY[1] + Kit.Lifts.FrontStep,
+	y = (Plan.LOBBY[2] + Plan.LOBBY[4]) / 2,
+	toward = 1, -- along plan x: into the lobby from its west face
+}
+for _, f in Kit.Lifts.Floors do
+	f.teleport = Kit.world(Kit.Lifts.Teleport.x, Kit.Lifts.Teleport.y, f.z)
+end
+-- the sky panel's teleport chips (published on SkySync's Panel): the floors lowest first, as the lifts' Floors, and
+-- each chip's label, the floor's key and its short name
+do
+	local keys = {}
+	for key in Kit.Lifts.Floors do
+		table.insert(keys, key)
+	end
+	table.sort(keys, function(a, b)
+		return Kit.Lifts.Floors[a].z < Kit.Lifts.Floors[b].z
+	end)
+	local labels = {}
+	for i, key in keys do
+		labels[i] = key .. " " .. Kit.Lifts.Floors[key].short
+	end
+	Kit.Atmosphere.Panel.Teleports = table.concat(keys, ",")
+	Kit.Atmosphere.Panel.TeleportLabels = table.concat(labels, ",")
 end
 -- the cab's ceiling light, on its Glow diffuser: the lobby ceiling's, so the cab reads as lit as the lobby it opens
 -- onto (its Range reaches the floor from the lobby's taller ceiling, so from the cab's too)
@@ -5229,6 +5336,8 @@ Kit.Npc = {
 	SpawnGap = 0.2,             -- seconds between starting characters at server start: the house's 50-odd builds are
 	                            -- spread out rather than asked of the engine at once
 	AgentRadiusUmbra = 1.5,     -- the path agent into and out of UMBRA's seat groups: its aisles are 3 wide (U10)
+	StatsFolder = "DalbitNpcStats", -- ServerStorage folder whose attributes carry the walking counts (NpcWalk.stats)
+	StatsTick = 5,              -- seconds between writes of those counts
 	NarrowVenues = { Umbra = true }, -- the venues whose walks use AgentRadiusUmbra
 	-- the swing doors (by their Build names) a walk into or out of a venue holds open through their HoldOpen
 	-- attribute, as the pathfinding gate does: DoorSwing closes them at run start and opens them only for a player's
@@ -5369,6 +5478,8 @@ Kit.Npc.WalkAnimRef = Kit.ClubLife.WalkAnimRef
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
 Kit.Npc.Tick = Kit.ClubLife.Tick
 Kit.Npc.WaypointReach = Kit.ClubLife.WaypointReach
+Kit.Npc.WaypointSpacing = Kit.ClubLife.WaypointSpacing
+Kit.Npc.WaypointLookahead = Kit.ClubLife.WaypointLookahead
 Kit.Npc.ProgressMin = Kit.ClubLife.ProgressMin
 Kit.Npc.BlockedTime = Kit.ClubLife.BlockedTime
 Kit.Npc.StuckTime = Kit.ClubLife.StuckTime
@@ -5439,7 +5550,8 @@ Kit.Streets = {
 	                            -- bodies
 	SegmentStep = 48,           -- studs per path piece along a leg: short paths re-plan cheaply round the market stalls
 	                            -- and deck columns between waypoints (b1's advice: path between them, never straight)
-	Reach = 2,                  -- a piece's end reached within this: about a body's width
+	Reach = 2,                  -- a crossing's curb reached within this: about a body's width (every other piece's end
+	                            -- is walked through, handed on within Kit.Npc.WaypointLookahead)
 	SpawnProbe = 8,             -- studs above a walker's plan point the floor raycast starts, to find the paving's top
 	-- a shopkeeper at its counter: mostly standing (Idle: no action over the idle), now and then working on a tablet
 	-- (the till, an order); a pick every gap seconds, as the house's door staff do (Kit.Npc.Work.Watch)
