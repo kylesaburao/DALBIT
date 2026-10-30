@@ -8,8 +8,8 @@
 --   python3 studio/gates/tests/build_mock_test.py
 -- (the driver passes the sources of studio/build/*.luau and studio/build/Build/*.luau, keyed by their paths under
 -- studio/build, as this chunk's argument). Prints the totals (parts, lights, shadowed lights), the parts per system
--- folder and per zone and Props folder, the lights and shadowed lights per light name, and Build.slice's; errors on
--- any constructor failure.
+-- folder and per zone and Props folder, the audio instances by class, the lights and shadowed lights per light name,
+-- and Build.slice's; errors on any constructor failure.
 local SOURCES = ...
 
 -- ---------------------------------------------------------------- Vector3
@@ -608,6 +608,17 @@ for _, system in methods.GetChildren(root) do
 		end
 	end
 end
+-- audio instances by class (Systems.Sound, Build.sizzle and the swing doors)
+local AUDIO = { "AudioPlayer", "AudioEmitter", "AudioFader", "AudioFilter", "Wire" }
+local audio = {}
+for _, d in methods.GetDescendants(root) do
+	audio[d.ClassName] = (audio[d.ClassName] or 0) + 1
+end
+local audioLine = {}
+for _, class in AUDIO do
+	table.insert(audioLine, string.format("%d %s", audio[class] or 0, class))
+end
+print("Audio: " .. table.concat(audioLine, ", "))
 -- lights per name (Kit.Light's kind)
 local byName, names = {}, {}
 for _, d in methods.GetDescendants(root) do
