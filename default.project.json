@@ -117,6 +117,18 @@
       "DalbitContext": {
         "$className": "Folder",
         "$ignoreUnknownInstances": true,
+        "CarModel": {
+          "$path": "studio/context/CarModel.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "CarMotion": {
+          "$path": "studio/context/CarMotion.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": true
+          },
+          "$ignoreUnknownInstances": true
+        },
         "Context": {
           "$path": "studio/context/Context.luau",
           "$ignoreUnknownInstances": true
@@ -131,6 +143,10 @@
             "RunContext": "Client",
             "Disabled": true
           },
+          "$ignoreUnknownInstances": true
+        },
+        "Traffic": {
+          "$path": "studio/context/Traffic.luau",
           "$ignoreUnknownInstances": true
         }
       },

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Phase 5o ground district plan: streets, blocks, buildings, layered levels, traffic and walkers.
 
-Usage: district_plan.py [OUT.svg] [DistrictPlan.luau]
+Usage: district_plan.py [OUT.svg] [DistrictPlan.luau] [--car-samples]
 Source of truth for the ground district at the foot of the towers (draft for b1's review).
 It prints the checks (PASS or FAIL lines, like plans/render_plan.py), writes a plan drawing
 and exports the generated Luau table DistrictPlan.luau.
@@ -251,6 +251,83 @@ LOOPS = [
     dict(id="SMID", corners=["BVxWS", "BVxSS", "SExSS", "SExWS"], lanes=[0, 0, 0, 0], cruise=CRUISE,
          platoons=[["two_seater"]], colour="#ca6f1e", note="round the south-middle block, curb lanes"),
 ]
+
+# --- traffic kit (step C: the cars' build and their client model; Traffic.luau, CarModel.luau) ----------
+# Body colours: Context.Finish names (the user's Q12). The fleet (robotaxis and buses) is TaxiBody with
+# a brass line like the air taxis; the private cars take the five colours in turn, in CARS order.
+CAR_COLOURS = ["TaxiBody", "CarGraphite", "CarSilver", "CarChampagne", "CarMidnight"]
+FLEET_TYPES = ("robotaxi", "bus")
+# Shared car detailing (studs). Seam widths, the brass line's height and its proud depth are
+# Kit.Detail's SEAM_W, BRASS_LINE and BRASS_LINE_D, read by Traffic.luau.
+CAR_KIT = dict(
+    arch_gap=0.3,      # tyre to wheel arch, round the tread and inside the tyre: a hand's width at car scale
+    tyre_in=0.2,       # a tyre's outer face this far in from the body side, so the arch frames it
+    hub=0.55,          # hub radius as a share of the wheel's: a 2100 aero disc with a thin tyre wall
+    proud=0.05,        # hub and spoke faces stand this far off the tyre's, so no two faces are shared
+    spoke=0.3,         # the spoke bar across each hub (the part the client turns): reads at street distance
+    glass_in=0.4,      # the canopy stands this far in from the body side: the belt's shoulder
+    glass_t=0.45,      # canopy transparency over Kit's dark Water glass: tinted, the seats read through it
+    roof=0.4,          # roof slab over the canopy
+    light_h=0.3,       # light bar height; the bars stand light_d proud of the nose and tail faces
+    light_d=0.1,
+    light_in=0.5,      # light bars stop this far in from the sides, so the corner reads
+    tail_dim=0.5,      # the tail bar: Kit's warm Glow at this transparency (no red Neon exists in Kit)
+    inset=0.1,         # seats, dash and the bus board stand this far off the glass, so no face is shared
+    seat_d=1.8,        # seat depth (0.54 m)
+    seat_t=0.6,        # cushion thickness
+    seat_drop=0.4,     # cushion top this far under the belt: the backs show above the sill line
+    back_h=1.6,        # back height above the cushion
+    back_t=0.4,
+    aisle=1.6,         # the bus's aisle between its seat pairs
+    dash_d=0.8,        # dashboard depth and height above the belt
+    dash_h=0.6,
+    cam_l=0.6,         # camera pods on the shoulder at the windscreen's foot (2100 mirrors)
+    cam_h=0.4,
+    sensor_r=0.6,      # the fleet's roof sensor dome (robotaxi and van)
+    sensor_h=0.5,
+    mull_w=0.4,        # the bus's window mullions
+    board_h=1.2,       # the bus's destination board, behind the windscreen's top (an unlit painted panel)
+    board_d=0.3,
+)
+# Per type (studs; x from the body's centre, + toward the nose): r and tw the wheel radius and tyre
+# width; clear the body's underside above the road; belt the top of the opaque body; nose and tail
+# the sloped wedges' lengths (0: a square end); glass the canopy's x0, x1; ws and rs the windscreen's
+# and rear glass's run (rs 0: an opaque box behind the canopy, to the tail); rows (x, facing +1
+# forward or -1 back); seams the door seams' x (side +1: the curb side only); dash, sensor, roof_full
+# (the roof spans the full width, meeting a box or mullions); mullions per side; board; pairs (two
+# seats a row across an aisle, else a bench).
+CAR_SHAPES = dict(
+    two_seater=dict(r=1.1, tw=0.9, clear=0.5, belt=3.0, nose=2.5, tail=1.5, glass=(-2.5, 1.0), ws=3.5, rs=2.0,
+                    rows=[(-0.8, 1)], seams=[1.0, -2.5], side=0, dash=True, sensor=False, roof_full=False,
+                    mullions=0, board=False, pairs=False,
+                    why="a microcar: one bench for two under a long bubble canopy, one door a side"),
+    pod=dict(r=1.2, tw=1.0, clear=0.6, belt=3.4, nose=1.5, tail=1.5, glass=(-4.0, 4.0), ws=2.0, rs=2.0,
+             rows=[(2.6, -1), (-2.6, 1)], seams=[1.5, -1.5], side=0, dash=False, sensor=False, roof_full=False,
+             mullions=0, board=False, pairs=False,
+             why="a symmetric glass box: facing benches for four, a sliding door in the middle, no dash"),
+    sedan=dict(r=1.1, tw=1.0, clear=0.5, belt=3.1, nose=4.0, tail=2.0, glass=(-3.5, 1.5), ws=3.5, rs=3.5,
+               rows=[(-0.4, 1), (-2.5, 1)], seams=[1.5, -1.0, -3.5], side=0, dash=True, sensor=False,
+               roof_full=False, mullions=0, board=False, pairs=False,
+               why="long and low: a long nose, a fastback, two rows and four doors"),
+    robotaxi=dict(r=1.3, tw=1.1, clear=0.6, belt=3.6, nose=2.5, tail=1.5, glass=(-6.5, 5.0), ws=2.5, rs=2.0,
+                  rows=[(2.8, -1), (-4.0, 1)], seams=[4.4, -3.6], side=0, dash=True, sensor=True, roof_full=False,
+                  mullions=0, board=False, pairs=False,
+                  why="a tall lounge cabin, facing rows, the 8-wide sliding door (seams 8 apart), a roof sensor"),
+    van=dict(r=1.5, tw=1.2, clear=0.7, belt=4.2, nose=3.0, tail=0, glass=(3.5, 6.5), ws=2.5, rs=0,
+             rows=[(4.5, 1)], seams=[5.5, 3.5, -1.0], side=0, dash=True, sensor=True, roof_full=True,
+             mullions=0, board=False, pairs=False,
+             why="a short glazed cab and a square cargo box to the tail"),
+    bus=dict(r=1.7, tw=1.4, clear=0.7, belt=4.6, nose=0.6, tail=0, glass=(-14.0, 13.6), ws=0.8, rs=0,
+             rows=[(10.5, 1), (6.0, 1), (-3.5, 1), (-7.5, 1), (-11.5, 1)], seams=[14.2, 11.8, 1.0, -2.0], side=1,
+             dash=True, sensor=False, roof_full=True, mullions=6, board=True, pairs=True,
+             why="a maeul bus: a glass band between mullions, paired seats, two curb-side doors, the board"),
+)
+CAR_RANGE = 700     # cars move within this of the camera: past it the haze leaves a car a faint ghost
+                    # (docs/context-notes.md: a facade is a faint ghost at 680 studs), so a car held still there reads as none
+SIGNAL_RANGE = 400  # lamps change within this: a 1-stud lamp past it is under two pixels at 1080p
+CAR_CHUNK = 20      # cars per build chunk: about 800 parts, under Kit.chunk's 1,000
+LAMP_TAG = "DalbitSignalLamp"   # CollectionService tag of the signal lamps (District builds them, CarMotion lights them)
+FLASH_HZ = 1        # the pedestrian heads' flash in the P phase's flash window: once a second, as Seoul's
 
 # --- blocks -------------------------------------------------------------------------
 def curb(sid, side):
@@ -1297,6 +1374,115 @@ def car_state(L, car, t):
     return s, ax + math.cos(h) * of, ay + math.sin(h) * of, h
 
 
+# --- traffic kit (step C): the smooth pose, the export, the kit's check and the model samples ------
+def car_pose(L, car, t):
+    """car_state between path samples: the front axle and its tractrix point are interpolated
+    linearly between samples k and k + 1, so the pose moves smoothly. CarModel.luau's pose()."""
+    s = S_at(L["prof"], t - car["delay"]) - car["back"]
+    ln = car["len"]
+    of = OVERHANG[0] * ln
+    wb = ln * (1 - OVERHANG[0] - OVERHANG[1])
+    path, order, n = L["path"], L["prof"]["order"], L["path"]["n"]
+    u = ((s - of) % L["prof"]["L"]) / path["ds"]
+    k = int(u)
+    f = u - k
+    k %= n
+    k1 = (k + 1) % n
+    ax = path["xs"][order[k]] + (path["xs"][order[k1]] - path["xs"][order[k]]) * f
+    ay = path["ys"][order[k]] + (path["ys"][order[k1]] - path["ys"][order[k]]) * f
+    tr = tractrix(L, wb)
+    bx = tr[k][0] + (tr[k1][0] - tr[k][0]) * f
+    by = tr[k][1] + (tr[k1][1] - tr[k][1]) * f
+    h = math.atan2(ay - by, ax - bx)
+    return s, ax + math.cos(h) * of, ay + math.sin(h) * of, h
+
+
+def car_colours():
+    out, i = [], 0
+    for c in cars():
+        if c["type"] in FLEET_TYPES:
+            out.append(CAR_COLOURS[0])
+        else:
+            out.append(CAR_COLOURS[i % len(CAR_COLOURS)])
+            i += 1
+    return out
+
+
+def traffic_export():
+    return dict(
+        loops={L["id"]: dict(n=L["path"]["n"], k0=L["prof"]["k0"]) for L in LOOPS},
+        colours=car_colours(),
+        kit=CAR_KIT,
+        shapes={k: {f: (list(v) if isinstance(v, tuple) else
+                        [list(r) for r in v] if f == "rows" else v)
+                    for f, v in sh.items() if f != "why"} for k, sh in CAR_SHAPES.items()},
+        car_range=CAR_RANGE, signal_range=SIGNAL_RANGE, flash_hz=FLASH_HZ, chunk=CAR_CHUNK, lamp_tag=LAMP_TAG,
+    )
+
+
+def check_car_kit():
+    """Each car type's pieces fit: wheels in their arches, the arches under the belt, the glass
+    on the body, seats and dash inside the canopy clear of its faces, seams off the arches."""
+    print("\n7. car kit (step C)")
+    K = CAR_KIT
+    bad = []
+    for ty, sh in CAR_SHAPES.items():
+        T = CAR_TYPES[ty]
+        ln, H = T["len"], T["h"]
+        xf, xr = ln / 2 - OVERHANG[0] * ln, -ln / 2 + OVERHANG[1] * ln
+        r, a = sh["r"], sh["r"] + K["arch_gap"]
+        arch_top = 2 * r + K["arch_gap"]
+        g0, g1 = sh["glass"]
+        top = H - K["roof"]
+        if not (sh["clear"] < r and arch_top + K["light_h"] <= sh["belt"] < top):
+            bad.append(f"{ty}: clear < r, a light bar under the belt, the belt under the roof")
+        if not (xr - a > -ln / 2 and xr + a < xf - a and xf + a < ln / 2):
+            bad.append(f"{ty}: the arches inside the body with a block between them")
+        if not (g1 + sh["ws"] <= ln / 2 - sh["nose"] + 1e-9):
+            bad.append(f"{ty}: the windscreen ends on the body (before the nose)")
+        if not (g1 + K["cam_l"] <= ln / 2 - sh["nose"] + 1e-9):
+            bad.append(f"{ty}: the camera pods sit on the body's shoulder")
+        if sh["rs"] and not (g0 - sh["rs"] >= -ln / 2 + sh["tail"] - 1e-9):
+            bad.append(f"{ty}: the rear glass ends on the body (behind the tail)")
+        if not sh["rs"] and sh["tail"]:
+            bad.append(f"{ty}: a box behind the canopy runs to a square tail")
+        lo = g0 + K["inset"]
+        hi = g1 - K["inset"] - (K["dash_d"] if sh["dash"] else 0)
+        for x, _ in sh["rows"]:
+            if not (lo <= x - K["seat_d"] / 2 and x + K["seat_d"] / 2 <= hi):
+                bad.append(f"{ty}: a seat row at {x} inside the canopy, clear of the dash")
+        if sh["belt"] - K["seat_drop"] + K["back_h"] >= top:
+            bad.append(f"{ty}: the seat backs under the roof")
+        for x in sh["seams"]:
+            if not (-ln / 2 + sh["tail"] < x < ln / 2 - sh["nose"] + 1e-9) or abs(x - xf) < a or abs(x - xr) < a:
+                bad.append(f"{ty}: the seam at {x} on the body side, off the arches")
+        if sh["board"] and K["board_h"] + K["dash_h"] >= top - sh["belt"]:
+            bad.append(f"{ty}: the board over the dash")
+    for b in bad:
+        print("    " + b)
+    return report(not bad, "every car type's wheels, arches, glass, seats and seams fit its body")
+
+
+def car_samples():
+    """(car, t) pairs for studio/context/tests/carmodel.luau: CARS index (1-based), t, the discrete
+    car_state front point and heading, and the smooth car_pose ones."""
+    CARS = cars()
+    LB = {L["id"]: L for L in LOOPS}
+    picks = [(1, 0.0), (2, 37.3), (1, 61.25), (3, 123.45), (4, 480.2), (6, 1000.7), (9, -50.3),
+             (12, 333.3), (15, 777.7), (20, 12.5), (22, 1440.0), (26, 95.0), (29, 250.5),
+             (30, 3.4), (31, 47.0), (32, 183.2), (33, 600.6), (36, 1234.5), (38, 89.9), (40, 3.3),
+             (5, 1761800000.25), (27, 1761812345.678), (34, 1761899999.9)]
+    rows = []
+    for i, t in picks:
+        c = CARS[i - 1]
+        L = LB[c["loop"]]
+        _, x, y, h = car_state(L, c, t)
+        _, sx, sy, sh = car_pose(L, c, t)
+        rows.append(f"\t{{ car = {i}, t = {t!r}, x = {x:.4f}, y = {y:.4f}, h = {h:.5f}, "
+                    f"sx = {sx:.4f}, sy = {sy:.4f}, sh = {sh:.5f} }}, -- {c['loop']} {c['type']}")
+    return rows
+
+
 # ======================================================================================
 # checks
 # ======================================================================================
@@ -2232,6 +2418,7 @@ def export_luau(path_out, bld, furn):
         MOTION=dict(accel=ACCEL, decel=DECEL, follow_lag=FOLLOW_LAG, rest_gap=REST_GAP, overhang=list(OVERHANG)),
         LOOPS=loops,
         CARS=car_list,
+        TRAFFIC=traffic_export(),
         WALK=dict(speed=WALK_SPEED, per_route=WALKERS_PER_ROUTE,
                   routes=[dict(name=n, pts=[[r1(float(x)), r1(float(y)), lv] for x, y, lv in pts]) for n, pts in ped_routes()]),
     )
@@ -2275,6 +2462,7 @@ def main():
     ok &= check_peds(pieces)
     ok &= check_traffic()
     ok &= check_clearance()
+    ok &= check_car_kit()
     est = estimate(bld, furn)
     nb = len([b for b in bld if b["tag"] != "edge"])
     ne = len([b for b in bld if b["tag"] == "edge"])
@@ -2287,7 +2475,9 @@ def main():
     print(f"    {'total':40} {total:8.0f}   (b1's district budget 50,000-70,000)")
     print("\nchecks", "PASS" if ok else "FAIL")
     for arg in sys.argv[1:]:
-        if arg.endswith(".svg"):
+        if arg == "--car-samples":
+            print("\n".join(car_samples()))
+        elif arg.endswith(".svg"):
             Path(arg).write_text(svg(bld, furn, pieces, seen), encoding="utf-8")
         elif arg.endswith(".luau"):
             size = export_luau(arg, bld, furn)

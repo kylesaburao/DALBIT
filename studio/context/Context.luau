@@ -20,6 +20,11 @@ Context.Finish = {
 	TowerGlass = { M.Glass, rgb(74, 76, 78), Reflectance = 0.15 }, -- opaque dark curtain wall
 	SlabEdge = { M.Concrete, rgb(176, 170, 160) },                 -- floor-plate edges
 	TaxiBody = { M.SmoothPlastic, rgb(222, 216, 206) },
+	-- the ground cars' private bodies (the user's Q12, 2026-10-30): muted, in TaxiBody's plastic
+	CarGraphite = { M.SmoothPlastic, rgb(66, 68, 70) },     -- dark warm grey, a step above the matte black trim
+	CarSilver = { M.SmoothPlastic, rgb(162, 164, 164) },    -- Stainless's grey a shade darker, as paint
+	CarChampagne = { M.SmoothPlastic, rgb(196, 182, 156) }, -- pale warm gold: Brass's hue, nearer TaxiBody's lightness
+	CarMidnight = { M.SmoothPlastic, rgb(36, 42, 58) },     -- deep blue-black, the one cool body
 }
 local F = Context.Finish
 -- Signature-tower finishes, approved by the user (2026-10-28) as starting values to be judged in
