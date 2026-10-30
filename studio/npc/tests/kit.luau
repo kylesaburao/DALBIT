@@ -1,0 +1,432 @@
+-- Offline cross-reference tests for the 6a data in the real Kit (studio/build/Kit.luau, with the Plan it requires):
+-- Kit.Npc's itineraries, venues, animations, staff, garments, zones and walla against each other, against Kit.Lifts,
+-- Kit.ClubLife and Kit.Sound.Walla, and against HouseLookData and Garments, so drift between concurrently edited Kit
+-- blocks is caught. Run from the repo root, in two steps:
+--
+--     mkdir -p studio/npc/tests/.kitcheck && { sed -n '/^-- BEGIN STUBS/,/^-- END STUBS/p' studio/npc/tests/kit.luau; \
+--       cat studio/build/Kit.luau; } > studio/npc/tests/.kitcheck/Kit.luau && cp studio/build/Plan.luau studio/npc/tests/.kitcheck/Plan.luau
+--     luau studio/npc/tests/kit.luau
+--
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+--
+-- Why two steps. Kit touches Roblox at load (Enum, Color3, Vector3, CFrame and `script`), and the Luau command line
+-- cannot give a required module globals: every module runs on a thread whose globals chain straight to the
+-- interpreter's frozen base table, so nothing a test sets (assignments, getfenv(...).X = ..., _G) reaches it, and
+-- there is no file IO to read the source and load it with loadstring. The stubs therefore have to be code at the top
+-- of the module itself. The shell step makes a generated copy of the CURRENT Kit.luau with the stub block below
+-- (between the BEGIN and END STUBS markers of THIS file, so there is one source for it) in front, plus a copy of Plan.
+-- Kit is not edited or duplicated by hand: the copy is rebuilt from the repo's Kit on every run of step one, and
+-- `.kitcheck/` is a throwaway (do not commit it). Redo step one after any change to Kit.luau or Plan.luau; the test
+-- cannot tell a stale copy from a fresh one. With the copy missing, this file fails with the command above.
+--
+-- The stub block makes Enum an inexhaustible table (any index or call gives another), Color3 and Vector3 plain
+-- tables of their arguments, and `script.Parent.Plan` the string "./Plan", which Kit's own `require(...)` resolves
+-- next to the copy. The values below are the tests' own where they are numbers (the roster's 17, the posts Life
+-- knows), so a Kit tune does not move them unless the roster itself changes.
+
+-- BEGIN STUBS
+local function anything()
+	local t = {}
+	setmetatable(t, {
+		__index = function()
+			return anything()
+		end,
+		__call = function()
+			return anything()
+		end,
+	})
+	return t
+end
+Enum = anything()
+CFrame = anything()
+Instance = anything()
+task = anything()
+Color3 = {
+	fromRGB = function(r, g, b)
+		return { R = r / 255, G = g / 255, B = b / 255 }
+	end,
+	new = function(r, g, b)
+		return { R = r, G = g, B = b }
+	end,
+}
+Vector3 = {
+	new = function(x, y, z)
+		return { X = x, Y = y, Z = z }
+	end,
+}
+script = { Parent = { Plan = "./Plan" } }
+-- END STUBS
+
+local HouseLookData = require("../HouseLookData")
+local Garments = require("../Garments")
+
+local okKit, Kit = pcall(require, "./.kitcheck/Kit")
+if not okKit then
+	error(
+		"studio/npc/tests/.kitcheck/Kit.luau is missing or does not load; make it with the command in this file's header ("
+			.. tostring(Kit)
+			.. ")",
+		0
+	)
+end
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function truthy(v, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
+local function count(t): number
+	local n = 0
+	for _ in t do
+		n += 1
+	end
+	return n
+end
+
+local N, L, CL = Kit.Npc, Kit.Lifts, Kit.ClubLife
+
+-- the posts Life.server.luau resolves (its POSTS table) and the pickups (its PICKUPS), by hand
+local LIFE_POSTS = {
+	HostDesk = true, KitchenLine = true, Pass = true, GlassBar = true, UmbraBar = true, ServiceBar = true,
+	HallDj = true, CoatCheck = true, Podium = true, VipStand = true, Station = true, ServiceLift = true,
+}
+local LIFE_PICKUPS = { Pass = true, ServiceLift = true }
+-- the roster's size (the user's round 2)
+local ROSTER = 17
+-- the 6a restaurant animations
+local RESTAURANT_ANIMS = { "Eat", "Drink", "Chat", "Laugh", "Toast", "Grill", "Bow", "Cook", "Pour", "CarryTray", "Tablet" }
+-- Garments' kinds -> the Kit.Npc.Garments colour entries each reads (Garments.luau: cfg.<entry>), by hand; Cloth is
+-- every cloth piece's material
+local GARMENT_ENTRIES = {
+	Apron = { "Cloth", "Apron" },
+	ChefFront = { "Cloth", "ChefWhite", "ChefButton" },
+	Waistcoat = { "Cloth", "Waistcoat", "WaistcoatButton" },
+}
+-- a work animation with no id is standing still (Kit.Npc.Work's comment)
+local STILL = { Idle = true }
+
+local function split(s: string): { string }
+	local out = {}
+	for part in string.gmatch(s, "[^>]+") do
+		table.insert(out, part)
+	end
+	return out
+end
+
+local function sortedKeys(t): { any }
+	local keys = {}
+	for k in t do
+		table.insert(keys, k)
+	end
+	table.sort(keys, function(a, b)
+		return tostring(a) < tostring(b)
+	end)
+	return keys
+end
+
+-- ---------------------------------------------------------------- itineraries and venues
+test("every itinerary is venues of Kit.Npc.Venues, and every venue arrives at a floor of Kit.Lifts.Floors", function()
+	truthy(count(N.Itineraries) > 0, "no itineraries")
+	for _, key in sortedKeys(N.Itineraries) do
+		local weight = N.Itineraries[key]
+		truthy(type(weight) == "number" and weight > 0, "itinerary " .. key .. " has no positive weight")
+		local venues = split(key)
+		truthy(#venues > 0, "itinerary '" .. key .. "' is empty")
+		for _, v in venues do
+			truthy(N.Venues[v] ~= nil, "itinerary '" .. key .. "' names venue '" .. v .. "' which is not in Kit.Npc.Venues")
+		end
+	end
+	for _, name in sortedKeys(N.Venues) do
+		local arrive = N.Venues[name].arrive
+		truthy(arrive ~= nil, "venue " .. name .. " has no arrive")
+		truthy(L.Floors[arrive] ~= nil, "venue " .. name .. " arrives at '" .. tostring(arrive) .. "', not a key of Kit.Lifts.Floors")
+	end
+end)
+
+test("every venue is visited by some itinerary", function()
+	local used = {}
+	for key in N.Itineraries do
+		for _, v in split(key) do
+			used[v] = true
+		end
+	end
+	for _, name in sortedKeys(N.Venues) do
+		truthy(used[name], "venue " .. name .. " is in no itinerary")
+	end
+end)
+
+-- ---------------------------------------------------------------- animations
+test("every animation named by Activities and Work, and the 11 restaurant names, has a non-zero id in Kit.Npc.Anim", function()
+	local function hasId(name: string, where: string)
+		local id = N.Anim[name]
+		truthy(type(id) == "number" and id ~= 0, where .. " uses animation '" .. name .. "' with no non-zero id in Kit.Npc.Anim")
+	end
+	for _, venue in sortedKeys(N.Activities) do
+		truthy(N.Venues[venue] ~= nil, "Activities." .. venue .. " is not a venue")
+		for _, state in sortedKeys(N.Activities[venue]) do
+			for name in N.Activities[venue][state] do
+				hasId(name, "Activities." .. venue .. "." .. state)
+			end
+		end
+	end
+	for _, key in sortedKeys(N.Work) do
+		for name in N.Work[key].anims do
+			if not STILL[name] then
+				hasId(name, "Work." .. key)
+			end
+		end
+	end
+	for _, name in RESTAURANT_ANIMS do
+		hasId(name, "the restaurant set")
+	end
+	for name in N.Once do
+		hasId(name, "Once")
+	end
+end)
+
+test("Kit.Npc.Anim's club entries equal Kit.ClubLife.Anim's", function()
+	truthy(count(CL.Anim) > 0, "Kit.ClubLife.Anim is empty")
+	for _, name in sortedKeys(CL.Anim) do
+		eq(N.Anim[name], CL.Anim[name], "Kit.Npc.Anim." .. name)
+	end
+end)
+
+test("a Work gap and a Dj loop are consistent", function()
+	for _, key in sortedKeys(N.Work) do
+		local gap = N.Work[key].gap
+		truthy(type(gap) == "number" or (type(gap) == "table" and #gap == 2 and gap[1] <= gap[2]), "Work." .. key .. " gap is neither a number nor { min, max }")
+	end
+	eq(N.Work.Dj.gap, CL.DjLoopTime, "Work.Dj.gap")
+end)
+
+-- ---------------------------------------------------------------- staff
+test("Kit.Npc.Staff: 17 entries, unique names", function()
+	eq(#N.Staff, ROSTER, "roster size")
+	local seen = {}
+	for _, e in N.Staff do
+		truthy(type(e.name) == "string" and e.name ~= "", "a staff entry has no name")
+		truthy(not seen[e.name], "duplicate staff name " .. tostring(e.name))
+		seen[e.name] = true
+	end
+end)
+
+test("every server has zones that are Kit.Npc.Zones keys or Kit.Npc.Areas sub-areas, and a pickup Life knows", function()
+	local subAreas = {}
+	for _, area in N.Areas do
+		subAreas[area.south] = true
+		subAreas[area.north] = true
+	end
+	local servers = 0
+	for _, e in N.Staff do
+		if e.role == "Server" then
+			servers += 1
+			truthy(type(e.zones) == "table" and #e.zones > 0, e.name .. " has no zones")
+			for _, z in e.zones do
+				truthy(N.Zones[z] ~= nil or subAreas[z], e.name .. " serves '" .. z .. "', neither a Kit.Npc.Zones key nor an Areas sub-area")
+			end
+			truthy(e.pickup ~= nil, e.name .. " has no pickup")
+			truthy(LIFE_PICKUPS[e.pickup], e.name .. " has pickup '" .. tostring(e.pickup) .. "' which Life does not know")
+		end
+	end
+	truthy(servers > 0, "no servers in the roster")
+end)
+
+test("every Area's sub-areas split a Zones key, and each sub-area is served by some server", function()
+	local served = {}
+	for _, e in N.Staff do
+		for _, z in e.zones or {} do
+			served[z] = true
+		end
+	end
+	for key, area in N.Areas do
+		truthy(N.Zones[key] ~= nil, "Areas." .. key .. " is not a Kit.Npc.Zones key")
+		truthy(served[area.south], "no server covers " .. tostring(area.south))
+		truthy(served[area.north], "no server covers " .. tostring(area.north))
+	end
+end)
+
+test("every zone of a venue with orders is served by some server (as itself or as its sub-areas)", function()
+	local served = {}
+	for _, e in N.Staff do
+		for _, z in e.zones or {} do
+			served[z] = true
+		end
+	end
+	for _, zone in sortedKeys(N.Zones) do
+		local area = N.Areas[zone]
+		-- a venue with no orders (ECLIPSE) has no servers
+		if not N.Venues[N.Zones[zone]].order then
+			continue
+		end
+		local ok = served[zone] or (area ~= nil and served[area.south] and served[area.north])
+		truthy(ok, "no server covers zone " .. zone)
+	end
+end)
+
+test("every staff look key is in HouseLookData.STAFF with at least as many looks as the roster uses", function()
+	local uses = {}
+	for _, e in N.Staff do
+		truthy(e.look ~= nil, e.name .. " has no look")
+		uses[e.look] = (uses[e.look] or 0) + 1
+	end
+	for _, key in sortedKeys(uses) do
+		local looks = HouseLookData.STAFF[key]
+		truthy(looks ~= nil, "look key '" .. key .. "' is not in HouseLookData.STAFF")
+		truthy(#looks >= uses[key], string.format("look key '%s' has %d looks, the roster uses it %d times", key, #looks, uses[key]))
+	end
+end)
+
+test("every posted worker's work key is in Kit.Npc.Work, and every post is one Life knows", function()
+	for _, e in N.Staff do
+		truthy(e.post ~= nil, e.name .. " has no post")
+		truthy(LIFE_POSTS[e.post], e.name .. " has post '" .. tostring(e.post) .. "' which Life does not know")
+		if e.work ~= nil then
+			truthy(N.Work[e.work] ~= nil, e.name .. " has work '" .. tostring(e.work) .. "' which is not in Kit.Npc.Work")
+		elseif e.role ~= "Server" and e.role ~= "Host" then
+			error(e.name .. " (" .. tostring(e.role) .. ") is posted staff with no work")
+		end
+	end
+	for _, key in sortedKeys(N.Work) do
+		local used = false
+		for _, e in N.Staff do
+			if e.work == key then
+				used = true
+			end
+		end
+		truthy(used, "Work." .. key .. " is used by no staff entry")
+	end
+end)
+
+-- ---------------------------------------------------------------- garments
+test("every garment in HouseLookData's looks is a Garments kind with its colour entries in Kit.Npc.Garments", function()
+	local seen = {}
+	local function scan(looks, where: string)
+		for i, look in looks do
+			for _, kind in look.garments do
+				seen[kind] = true
+				truthy(Garments.KINDS[kind], where .. "[" .. i .. "] wears garment '" .. tostring(kind) .. "', not in Garments.KINDS")
+			end
+		end
+	end
+	scan(HouseLookData.CUSTOMERS, "CUSTOMERS")
+	for _, key in sortedKeys(HouseLookData.STAFF) do
+		scan(HouseLookData.STAFF[key], "STAFF." .. key)
+	end
+	for kind in Garments.KINDS do
+		seen[kind] = true
+	end
+	for _, kind in sortedKeys(seen) do
+		local entries = GARMENT_ENTRIES[kind]
+		truthy(entries ~= nil, "garment kind '" .. kind .. "' has no entry list in this test; add the cfg entries Garments.luau reads for it")
+		for _, entry in entries do
+			truthy(N.Garments[entry] ~= nil, "garment '" .. kind .. "' needs Kit.Npc.Garments." .. entry)
+		end
+	end
+end)
+
+-- ---------------------------------------------------------------- zones and walla
+test("Kit.Npc.Zones' venues are Hwa, Umbra or Eclipse, and are Kit.Npc.Venues", function()
+	for _, zone in sortedKeys(N.Zones) do
+		local v = N.Zones[zone]
+		truthy(v == "Hwa" or v == "Umbra" or v == "Eclipse", "zone " .. zone .. " has venue '" .. tostring(v) .. "'")
+		truthy(N.Venues[v] ~= nil, "zone " .. zone .. " has venue '" .. tostring(v) .. "' which is not in Kit.Npc.Venues")
+	end
+end)
+
+test("Kit.Npc.Walla zones are Dining, Hwa, Umbra; their seat zones are Kit.Npc.Zones keys", function()
+	local want = { Dining = true, Hwa = true, Umbra = true }
+	for _, name in sortedKeys(N.Walla) do
+		truthy(want[name], "Kit.Npc.Walla zone '" .. name .. "' is not Dining, Hwa or Umbra")
+		for _, z in N.Walla[name] do
+			truthy(N.Zones[z] ~= nil, "Kit.Npc.Walla." .. name .. " lists seat zone '" .. z .. "' which is not in Kit.Npc.Zones")
+		end
+	end
+	for name in want do
+		truthy(N.Walla[name] ~= nil, "Kit.Npc.Walla lacks " .. name)
+	end
+end)
+
+test("Kit.Npc.Walla zones match Kit.Sound.Walla's, and the attribute is the same", function()
+	truthy(Kit.Sound ~= nil and Kit.Sound.Walla ~= nil, "Kit.Sound.Walla does not exist")
+	local sw = Kit.Sound.Walla
+	for name in N.Walla do
+		local asset = sw.zones[name]
+		truthy(asset ~= nil, "Kit.Sound.Walla.zones lacks '" .. name .. "'")
+		truthy(Kit.Sound.Assets[asset] ~= nil, "Kit.Sound.Walla.zones." .. name .. " = '" .. tostring(asset) .. "' is not in Kit.Sound.Assets")
+		local sz = Kit.Sound.Zones[name]
+		truthy(sz ~= nil, "Kit.Sound.Zones lacks '" .. name .. "'")
+		truthy(table.find(sz.sounds, asset) ~= nil, "Kit.Sound.Zones." .. name .. " does not play " .. tostring(asset))
+	end
+	for name in sw.zones do
+		truthy(N.Walla[name] ~= nil, "Kit.Sound.Walla.zones." .. name .. " has no Kit.Npc.Walla zone")
+	end
+	eq(N.WallaAttribute, sw.attribute, "Kit.Npc.WallaAttribute vs Kit.Sound.Walla.attribute")
+end)
+
+-- ---------------------------------------------------------------- shared values
+test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLife's", function()
+	local shared = {
+		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "WalkSpeed", "WalkAnimRef",
+		"MovingSpeed", "Tick", "WaypointReach", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
+		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "FloorProbe", "SeatChoice",
+		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",
+		"WalkBackReach", "DriftTimeout", "SettleTime",
+	}
+	for _, name in shared do
+		truthy(CL[name] ~= nil, "Kit.ClubLife." .. name .. " is missing")
+		eq(N[name], CL[name], "Kit.Npc." .. name)
+	end
+end)
+
+test("party spacing is the lifts' spot spacing", function()
+	eq(N.PartyGap, L.SpotGap, "PartyGap")
+	eq(N.PartyRow, L.SpotRow, "PartyRow")
+end)
+
+-- ---------------------------------------------------------------- timings
+test("Kit.Npc.ArriveLimit == LiftWait + WalkPatience; JobCooldown > 0; ThinFloor <= Cap", function()
+	eq(N.ArriveLimit, N.LiftWait + N.WalkPatience, "ArriveLimit")
+	truthy(N.JobCooldown > 0, "JobCooldown is " .. tostring(N.JobCooldown))
+	truthy(N.ThinFloor <= N.Cap, string.format("ThinFloor %s exceeds Cap %s", tostring(N.ThinFloor), tostring(N.Cap)))
+end)
+
+test("a lift's door stays open past a party's walk to or from it", function()
+	truthy(L.OpenHold > N.WalkPatience, string.format("Lifts.OpenHold %s <= WalkPatience %s", tostring(L.OpenHold), tostring(N.WalkPatience)))
+end)
+
+test("a lift's door stays open past a leaving guest's step to it", function()
+	truthy(N.BoardPatience > 0 and L.OpenHold > N.BoardPatience, string.format("BoardPatience %s, Lifts.OpenHold %s", tostring(N.BoardPatience), tostring(L.OpenHold)))
+end)
+
+test("a walker re-plans before it is stuck; no walk timeout is left", function()
+	truthy(CL.StuckTime > CL.BlockedTime, string.format("StuckTime %s <= BlockedTime %s", tostring(CL.StuckTime), tostring(CL.BlockedTime)))
+	truthy(CL.WalkTimeout == nil and CL.Replans == nil, "Kit.ClubLife still has WalkTimeout or Replans")
+	truthy(N.WalkTimeout == nil and N.Replans == nil, "Kit.Npc still has WalkTimeout or Replans")
+end)
+
+-- ---------------------------------------------------------------- totals
+print(string.format("\n%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, "; "), 0)
+end
