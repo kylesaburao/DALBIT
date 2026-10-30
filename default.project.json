@@ -184,6 +184,18 @@
           },
           "$ignoreUnknownInstances": true
         }
+      },
+      "DalbitSky": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Sky": {
+          "$path": "studio/sky/DalbitSky.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
       }
     },
     "ReplicatedStorage": {
@@ -214,6 +226,18 @@
         "$ignoreUnknownInstances": true,
         "MusicSync": {
           "$path": "studio/sound/MusicSync.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitSky": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "SkyCycle": {
+          "$path": "studio/sky/SkyCycle.client.luau",
           "$properties": {
             "RunContext": "Client",
             "Disabled": false

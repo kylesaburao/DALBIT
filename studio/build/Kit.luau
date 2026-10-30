@@ -394,6 +394,165 @@ function Kit.clubBox()
 	return a:Min(b), a:Max(b)
 end
 
+-- The dusk-to-night cycle (phase 5d; docs/detail-notes/5d/time-of-day.md, the user's answers). The server
+-- (ServerScriptService.DalbitSky) keeps one clock and publishes these tables on ReplicatedStorage.SkySync, each
+-- table a Configuration of the same name and each value an attribute of the same name; every client (SkyCycle)
+-- moves Lighting and its children locally from them, so nothing replicates and the saved place stays at Golden.
+-- The cycle runs the Segments in order, each key's values interpolated into the next's (numbers linearly, colours
+-- by Color3:Lerp), then the Skip: a cloud bank through the junction, behind which every value switches from
+-- NightEnd back to Golden.
+-- Keys: per keyframe, its ClockTime and every value that moves, grouped by the instance that carries it (the
+-- Lighting service itself, or Lighting's child of that class) under its property names; every key has the same
+-- groups and properties. Golden is today's frozen look (README section 9) exactly. Held at every hour, so not here:
+-- Ambient (the interiors' and the lower floor's tuning, LS2 and LS14), Bloom, ColorCorrection's Contrast,
+-- Saturation and Tint, ShadowSoftness, EnvironmentSpecularScale, the sky's angular sizes, LightingStyle and
+-- GeographicLatitude.
+Kit.Atmosphere = {}
+Kit.Atmosphere.Keys = {
+	-- today's frozen values, every one (README section 9; the frame S7 and LS1 to LS4 were judged at)
+	Golden = {
+		ClockTime = 17.65,
+		Lighting = {
+			Brightness = 2.2,
+			OutdoorAmbient = rgb(120, 106, 98),
+			ExposureCompensation = -0.3,
+			ColorShift_Top = rgb(255, 206, 160),
+			ColorShift_Bottom = rgb(0, 0, 0),
+			EnvironmentDiffuseScale = 1,
+		},
+		Atmosphere = { Density = 0.35, Offset = 0.2, Color = rgb(250, 180, 120), Decay = rgb(230, 140, 80),
+			Glare = 0.6, Haze = 2.6 },
+		SunRaysEffect = { Intensity = 0.05 },
+		Sky = { StarCount = 0 },
+	},
+	-- the sun on the horizon in the corridor gap, seen from the west glass
+	Sunset = {
+		ClockTime = 18.05,
+		Lighting = {
+			Brightness = 2.0,                        -- a low sun is weaker
+			OutdoorAmbient = rgb(112, 94, 90),       -- the sky's fill dims toward dusk
+			ExposureCompensation = -0.25,            -- the main floor's eye starts to open
+			ColorShift_Top = rgb(255, 176, 120),     -- the light deepens toward orange
+			ColorShift_Bottom = rgb(20, 12, 8),      -- the city's warm glow from below begins
+			EnvironmentDiffuseScale = 0.95,          -- the sky's own light starts to fade
+		},
+		Atmosphere = {
+			Density = 0.36,                          -- the haze thickens a little as the air cools
+			Offset = 0.2,                            -- the horizon line holds
+			Color = rgb(250, 168, 112),              -- the warm haze (LS4) reddens: the last of the sun
+			Decay = rgb(230, 116, 64),               -- the glow round the sun goes redder
+			Glare = 0.9,                             -- widens that glow; Decay only shows with Glare above 0
+			Haze = 2.6,                              -- the ring's fade tiers hold
+		},
+		SunRaysEffect = { Intensity = 0.10 },        -- the rays reach through the gap
+		Sky = { StarCount = 0 },                     -- still too light for stars
+	},
+	-- the sun is down and the sky dominates; the moon, low in the ESE, is the directional light
+	Blue = {
+		ClockTime = 18.45,
+		Lighting = {
+			Brightness = 0.8,                        -- the moon's light: soft, weak shadows (the user)
+			OutdoorAmbient = rgb(70, 80, 108),       -- the sky's fill turns blue and darker
+			ExposureCompensation = -0.1,             -- eyes adapt; the hood pools read stronger on the main floor
+			ColorShift_Top = rgb(150, 170, 215),     -- cool light from the blue sky
+			ColorShift_Bottom = rgb(36, 24, 14),     -- the city glow grows as its lights come on
+			EnvironmentDiffuseScale = 0.85,          -- the sky's light fades on
+		},
+		Atmosphere = {
+			Density = 0.38,                          -- the evening haze thickens on
+			Offset = 0.15,                           -- the haze line drops as the horizon darkens
+			Color = rgb(112, 124, 164),              -- the haze turns blue
+			Decay = rgb(190, 110, 80),               -- a warm residue on the west horizon
+			Glare = 0.3,                             -- still lets that residue show
+			Haze = 2.0,                              -- clearer, so the coming city lights carry further
+		},
+		SunRaysEffect = { Intensity = 0 },           -- no sun
+		Sky = { StarCount = 0 },                     -- the stars ramp in after Blue (the user)
+	},
+	-- the moon at about 14 degrees over a dark navy sky
+	Night = {
+		ClockTime = 19.25,
+		Lighting = {
+			Brightness = 0.5,                        -- soft moon shadows (the user)
+			OutdoorAmbient = rgb(34, 40, 58),        -- the dark navy sky
+			ExposureCompensation = 0,                -- the main floor's adapted eye
+			ColorShift_Top = rgb(170, 184, 220),     -- cool moonlight
+			ColorShift_Bottom = rgb(48, 32, 20),     -- the sodium-amber city glow from below
+			EnvironmentDiffuseScale = 0.7,           -- keeps the skybox's night colour from greying the exterior
+		},
+		Atmosphere = {
+			Density = 0.40,                          -- keeps the ring's fade order
+			Offset = 0.1,                            -- the night horizon sits low
+			Color = rgb(56, 62, 88),                 -- the haze at night
+			Decay = rgb(110, 76, 58),                -- the city's warmth in the haze
+			Glare = 0,                               -- nothing left to glare
+			Haze = 1.6,                              -- clearer night air: lit floors read out to the ghost tier
+		},
+		SunRaysEffect = { Intensity = 0 },           -- no sun
+		Sky = { StarCount = 400 },                   -- a few stars above the haze (the user)
+	},
+}
+-- the night hold's end: Night's look with the clock creeping on, so the moon keeps rising
+Kit.Atmosphere.Keys.NightEnd = table.clone(Kit.Atmosphere.Keys.Night)
+Kit.Atmosphere.Keys.NightEnd.ClockTime = 19.5
+
+-- The cycle, in order: each segment takes its `from` key's look into its `to` key's over `seconds`. Each `from`
+-- is also a staff cue (go to that key and hold).
+local MINUTE = 60 -- seconds
+Kit.Atmosphere.Segments = {
+	{ from = "Golden", to = "Sunset", seconds = 12 * MINUTE },  -- golden hour: the frozen look and the corridor
+	{ from = "Sunset", to = "Blue", seconds = 10 * MINUTE },    -- the sun sets into the gap; the sky goes blue
+	{ from = "Blue", to = "Night", seconds = 8 * MINUTE },      -- blue hour into night as the city lights come on
+	{ from = "Night", to = "NightEnd", seconds = 8 * MINUTE },  -- the night hold, the moon still rising
+}
+
+-- The skip from NightEnd back to Golden: a cloud bank fills the junction, every value switches at the middle of
+-- its hold, and it clears onto golden hour. On the main floor and outside (open through the portal), the Cloud
+-- targets; on the lower floor, where no daylight reaches and a fog in the club would read wrong, the Dip instead,
+-- down before the switch and back after it. SkyCycle blends the two by the camera's height.
+Kit.Atmosphere.Skip = {
+	inS = 8,     -- seconds the cloud takes to fill: the skyline fades, then the sky and the moon
+	holdS = 4,   -- seconds fully clouded, the switch at its middle
+	outS = 8,    -- seconds the cloud takes to clear onto golden hour
+	dipS = 2,    -- seconds the lower floor's dip takes down, and back
+	Cloud = {
+		Atmosphere = {
+			Density = 0.85,                          -- thick enough to hide the sky and the moon
+			Offset = 0,                              -- the cloud reaches down to the horizon
+			Color = rgb(150, 150, 156),              -- grey-white cloud
+			Glare = 0,                               -- no glow through it
+			Haze = 8,                                -- the skyline fades out first
+		},
+		SunRaysEffect = { Intensity = 0 },           -- no rays through cloud
+	},
+	-- ColorCorrection.Brightness is no tuning value (the place's own value is the rest), so it is free for a fade
+	Dip = { ColorCorrectionEffect = { Brightness = -0.3 } },
+}
+
+-- SkySync's own attributes, same names and values. LowerExposure: the lower floor keeps Golden's exposure at every
+-- hour (its rooms have no daylight to lose; LS14); the main floor and outside take each key's.
+Kit.Atmosphere.Client = {
+	UpdateInterval = 0.5,   -- seconds between updates while nothing fades: the sun moves about 0.007 degrees in one
+	Ease = 20,              -- seconds a staff cue takes to ease from the old look to the new
+	LowerExposure = Kit.Atmosphere.Keys.Golden.Lighting.ExposureCompensation,
+}
+
+-- The staff cues besides the keys (the Segments' `from`): Cycle runs on the shared clock (the default), Hold
+-- freezes where it is, Resume carries on from where it is held.
+Kit.Atmosphere.Cues = { cycle = "Cycle", hold = "Hold", resume = "Resume" }
+
+-- The attributes the server writes on SkySync besides the tables above, and what each holds. SkyCycle reads them
+-- by these names (it can't require Kit, so it names them too, as ClubShake names Kit.ClubLife.Client's).
+Kit.Atmosphere.Attributes = {
+	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden",
+	Cue = "the staff cue in force; the server turns it into the clock attributes below",
+	HoldAt = "seconds into the cycle it is held at; unset while it runs",
+	CueAt = "the server time of the last cue; clients ease Ease seconds from it",
+	CueFrom = "seconds into the cycle shown just before that cue: where a client joining mid-ease starts",
+	LowerTop = "world height of Plan.Z_LOWER_CEIL: a camera below it is on the lower floor",
+	MainEye = "world height of a standing head on the main floor, Plan.Z_MAIN + Plan.AVATAR_H",
+}
+
 -- Detailing that the plan does not dimension. One entry per value.
 Kit.Detail = {
 	-- concrete and recessed lines
