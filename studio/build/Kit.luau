@@ -4085,9 +4085,11 @@ function Joint.coplanar(records, opts)
 			seen[key] = true
 			local mu, mv = (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2
 			local at = vadd(f.c, vadd(vmul(f.u, mu), vmul(f.v, mv)))
-			-- hidden: just outside the faces (2 tol along the normal) at the overlap's centre lies inside a part, so
-			-- the shared face is buried in a solid (a leaf in its pocket, a tenon in its leg)
-			local out = vadd(at, vmul(f.n, 2 * tol))
+			-- hidden: just outside the faces at the overlap's centre lies inside a part, so the shared face is buried
+			-- in a solid (a leaf in its pocket, a tenon in its leg). The probe stands 1.5 tol out: past either face
+			-- (each within tol of the plane) and short of a part set COPLANAR_SET (2 tol) back, whose face it would
+			-- otherwise land on exactly, where Studio's float32 positions decide it either way
+			local out = vadd(at, vmul(f.n, 1.5 * tol))
 			for _, j in near(out, 0) do
 				if distTo(records[j], out) == 0 then
 					return
