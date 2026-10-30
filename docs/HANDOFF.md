@@ -175,7 +175,8 @@ until the pause and finished by b2 after the resume. Its full record, with every
   locks gate runs with them. 5c1: the slice exact; the heads' lowest swing 11.10, over
   `CLUB_RIG_MIN_Z` 11; the laser gate's worst margin above a standing head 3.50 (W3, over the
   DJ console); the VIP heads' pools 94% and 85% on the ledge; bursts 5.5 a minute in Play. No
-  walk test in 5c1 (the user's choice). 5c2: locks 4,200 of 4,200 and Context 8,794; the slice and
+  walk test is required in 5c (the user's choice, DECISIONS 5c-2); 5c1 ran none, and 5c2 ran the
+  pathfinding gate regardless. 5c2: locks 4,200 of 4,200 and Context 8,794; the slice and
   context rows equal their sums; clearances 100 lines within 0.05 of plan or at documented glass
   offsets; pathfinding in Play 271 targets, 13 NoPath (6 accepted, 7 pending acceptance: DECISIONS
   5c2); the seat response, `Bookcase_Hwa`'s swing with its lever and glow, and Ambient checked in Play
