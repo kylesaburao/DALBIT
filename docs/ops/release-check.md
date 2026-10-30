@@ -21,10 +21,10 @@ steps and its lean Play run are in b1's `docs/detail-notes/5o/place-runbook.md` 
    `game.SoundService.DefaultListenerLocation` (Character), `game.SoundService.AcousticSimulationEnabled` (true),
    `game.TextChatService.ChatVersion` (TextChatService: the `/sky` commands need it). What `execute_luau` can't read,
    try with `inspect_instance`, else list it for the user (section 4).
-5. **The scripts and leftovers.** `ServerScriptService` holds `DalbitClub`, `DalbitLifts`, `DalbitNpcs`, `DalbitSky`,
-   `DalbitSound` and `DalbitStreets`; `ReplicatedStorage` holds `DalbitClub`, `DalbitLifts`, `DalbitNpcs`, `DalbitSky`
-   and `DalbitSound` (`default.project.json`); `ReplicatedStorage.DalbitLifts` holds only `LiftClient` and `Rumble`;
-   `ServerStorage` holds no `*_Pre5o` backup. `workspace.DalbitContext.SkyGarden` and `workspace.DalbitDistrict` exist.
+5. **The scripts and leftovers.** `ServerScriptService` holds `DalbitClub`, `DalbitLifts`, `DalbitNpcs`, `DalbitPlayer`,
+   `DalbitSky`, `DalbitSound` and `DalbitStreets`; `ReplicatedStorage` holds `DalbitClub`, `DalbitLifts`, `DalbitNpcs`,
+   `DalbitPlayer`, `DalbitSky` and `DalbitSound` (`default.project.json`);
+   `ReplicatedStorage.DalbitLifts` holds only `LiftClient` and `Rumble`; `ServerStorage` holds no `*_Pre5o` backup. `workspace.DalbitContext.SkyGarden` and `workspace.DalbitDistrict` exist.
 6. **The part total is under the cap** ([rules.md](rules.md), "The part cap"): the BaseParts under
    `workspace.Dalbit.Building`, `workspace.DalbitContext` and `workspace.DalbitDistrict`, summed, with the count per
    root recorded.
@@ -207,6 +207,8 @@ user feels it in 2.2.
    players' `TrackStart`) or ask the user to read the value in that window's command bar.
 3. Neither test player is staff (negative user ids): no `PlayerGui.SkyPanel` and no `SkyStaff` on either. A
    forged `SkySync.Request:FireServer("Cue", "Night")` from a client changes nothing.
+4. Sprint (each client): hold Shift and the character runs faster (`Humanoid.WalkSpeed` is the base times
+   `Kit.Player.SprintScale`, read on the client), returns to the base on release, and does nothing while typing in chat.
 
 ### 2.1 Seat reserve and thinning (6a)
 
