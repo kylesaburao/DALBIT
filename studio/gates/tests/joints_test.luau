@@ -590,7 +590,33 @@ do
 	end }).overlaps == 0, "an exempt part is left out")
 end
 
+-- 8f. Working swing doors: no pairing or face check across a door's boundary ----------------------
+do
+	local led = { across = D.GLOW_W, depth = D.DIFFUSER_T }
+	local y = -D.DIFFUSER_T / 2
+	local p = J.plan({ { 0, y, 3 }, { 10, y, 3 }, { 10, y, 8 } }, led)
+	local list = records(J.plan({ { 0, y, 3 }, { 10, y, 3 }, { 10, y, 8 } }, led), "Neon")
+	local fault = records(moved(p, 2, { 0, 0.2, 0 }), "Neon")
+	fault[2].door = "Leaf"
+	local across = audit(fault)
+	check(#across.offenders == 0 and across.joints.corner == 0,
+		"a strip on a swing door's leaf and one off it: not paired (the leaf is built parked open)")
+	fault[1].door = "Leaf"
+	local same = audit(fault)
+	check(#same.offenders == 1, "both strips on the same leaf: still paired, the fault flagged (" .. #same.offenders .. ")")
+	list[1].door, list[2].door = "Leaf", "Leaf"
+	clean(audit(list), "a leaf's own corner, joined: clean", "corner", 1)
+	local wall = { path = "Wall", shape = "Block", pos = { 0, 0, 5 }, axes = { X, Y, Z }, size = { 20, 1, 10 }, key = "Stone" }
+	local sign = { path = "Sign", shape = "Block", pos = { 0, -0.45, 5 }, axes = { X, Y, Z }, size = { 4, 0.1, 2 },
+		key = "Metal", door = "Leaf" }
+	check(#J.coplanar({ wall, sign }).overlaps == 0, "faces across a swing door's boundary are not compared")
+end
+
 -- 9. Kit is otherwise unchanged (the helper is opt-in) -------------------------------------------
+-- values changed on purpose, each with its DECISIONS row
+local CHANGED = {
+	["Kit.Detail.INLAY_STEP"] = "COPLANAR_SET: an inlay or a top's ring stands past COPLANAR_TOL (DECISIONS 5j-40)",
+}
 if baseSrc then
 	local Base = load(baseSrc, "KitBase", Plan)
 	local diffs = {}
@@ -609,7 +635,7 @@ if baseSrc then
 			end
 		elseif type(a) == "function" then
 			return -- code: compared by the snapshots in Studio
-		elseif a ~= b and not (type(a) == "number" and a ~= a and b ~= b) then
+		elseif a ~= b and not (type(a) == "number" and a ~= a and b ~= b) and not CHANGED[path] then
 			table.insert(diffs, path)
 		end
 	end

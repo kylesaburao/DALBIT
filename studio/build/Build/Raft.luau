@@ -98,10 +98,12 @@ function Raft.raft(folder, name, rect, z, zHang, cutouts)
 		holeFascia(m, h, z, zLine, D.RECESS)
 		local l = grow(h, D.RECESS + D.BRASS_LINE_D / 2)
 		local b = grow(h, D.RECESS - D.BRASS_LINE_D / 2)
-		Kit.box(m, "CutoutBrass_S", l[1], l[2], z, l[3], b[2], zLine, P.Brass, { decor = true })
-		Kit.box(m, "CutoutBrass_N", l[1], b[4], z, l[3], l[4], zLine, P.Brass, { decor = true })
-		Kit.box(m, "CutoutBrass_W", l[1], b[2], z, b[1], b[4], zLine, P.Brass, { decor = true })
-		Kit.box(m, "CutoutBrass_E", b[3], b[2], z, l[3], b[4], zLine, P.Brass, { decor = true })
+		-- the brass line's underside COPLANAR_SET up from the raft's, so it doesn't share the fascia's
+		local zb = z + D.COPLANAR_SET
+		Kit.box(m, "CutoutBrass_S", l[1], l[2], zb, l[3], b[2], zLine, P.Brass, { decor = true })
+		Kit.box(m, "CutoutBrass_N", l[1], b[4], zb, l[3], l[4], zLine, P.Brass, { decor = true })
+		Kit.box(m, "CutoutBrass_W", l[1], b[2], zb, b[1], b[4], zLine, P.Brass, { decor = true })
+		Kit.box(m, "CutoutBrass_E", b[3], b[2], zb, l[3], b[4], zLine, P.Brass, { decor = true })
 	end
 	local hi, hh = D.HANGER_INSET, D.HANGER / 2
 	local mid = (x0 + x1) / 2

@@ -78,7 +78,7 @@ local ACCEPT = {
 		"facade glass from the finished floor against glass down to the slab: the 0.1 is in the floor (DECISIONS 5j-30)" },
 	{ "Envelope%.Glass%a+%.Glass$", "GlassBar%.Glass%a+%.Glass$",
 		"facade glass from the finished floor against glass down to the slab: the 0.1 is in the floor (DECISIONS 5j-30)" },
-	{ "%.CapRail$", "%.CapRail$",
+	{ "Booth_%d+%.CapRail$", "Booth_%d+%.CapRail$",
 		"booths side by side: each back's cap rail overhangs CAP_OVER over the shared line (DECISIONS 5j-31)" },
 	{ "Duct%.DuctSide$", "Duct%.DuctEnd$",
 		"duct box: the end panel stands on the underside panel, the side runs past it (DECISIONS 5j-32)" },
@@ -91,7 +91,55 @@ local ACCEPT = {
 		"UMBRA banquette: two backlit panels either side of its sections' gap (DECISIONS 5j-35)" },
 }
 -- Accepted coplanar overlaps, as ACCEPT (each with its DECISIONS row).
-local ACCEPT_COPLANAR = {}
+local ACCEPT_COPLANAR = {
+	-- glazing members sharing their line's faces: moving them moves the footprints 5j's proof pins
+	{ "Envelope%.Glass%a+%.Mullion[_%d%.]*$", "Envelope%.Glass%a+%.Sill$",
+		"facade mullion through its sill (DECISIONS 5j-44)" },
+	{ "Envelope%.Glass%a+%.Mullion[_%d%.]*$", "Envelope%.Glass%a+%.Head$",
+		"facade mullion through its head (DECISIONS 5j-44)" },
+	{ "Envelope%.GlassLower%a+%.Glass$", "Envelope%.GlassLower%a+%.Head$",
+		"lower facade glass up into its head (DECISIONS 5j-44)" },
+	{ "GlassBar%.Glass%a+%.Glass$", "GlassBar%.Glass%a+%.MullionEnd$",
+		"glass bar glass into its end mullion (DECISIONS 5j-44)" },
+	{ "VoidBalustrade%.Glass$", "VoidBalustrade%.Shoe$",
+		"void balustrade glass ending with its shoe (DECISIONS 5j-44)" },
+	{ "RimRail%.Glass$", "RimRail%.Shoe$", "dance pit rim rail's glass ending with its shoe (DECISIONS 5j-44)" },
+	{ "VipLedge%.Rail%.Glass$", "VipLedge%.Rail%.Shoe$", "VIP ledge rail's glass ending with its shoe (DECISIONS 5j-44)" },
+	-- undersides resting on the floor: down-facing at the floor, never seen
+	{ "%.Toe$", "%.Rug%.RugTip$", "seat toe and rug tip on the floor (DECISIONS 5j-45)" },
+	{ "%.Sabot$", "%.Rug%.RugField$", "sabot and rug on the floor (DECISIONS 5j-45)" },
+	{ "%.LampBase$", "%.Rug%.Rug%a+$", "lamp base and rug on the floor (DECISIONS 5j-45)" },
+	-- room wall junctions built from the plan (render_plan.py's walls)
+	{ "PrivateRooms%.WestRoom%d_Front$", "PrivateRooms%.WestRoom%d_[NS]$",
+		"west room front over its side wall's end (DECISIONS 5j-46)" },
+	{ "Ceilings%.CeilingHwa$", "Walls%.Perimeter%a+_Hwa$",
+		"HWA ceiling's edge on the perimeter wall's face (DECISIONS 5j-46)" },
+	-- furniture details, each a design overlap of one piece (DECISIONS 5j-47)
+	{ "%.Foliage$", "%.Foliage$", "a tree's seeded foliage clumps (DECISIONS 5j-47)" },
+	{ "%.UmbrellaCanopy$", "%.UmbrellaValance$", "umbrella valance hung from its canopy's edge (DECISIONS 5j-47)" },
+	{ "CoatRack_[%d%._]+%.Coat$", "CoatRack_[%d%._]+%.Coat$", "coats hung side by side (DECISIONS 5j-47)" },
+	{ "Booth_%d+%.Welt$", "Booth_%d+%.Welt$", "booth seat welts meeting at the corner seat (DECISIONS 5j-47)" },
+	{ "Sofa_%d+%.Welt$", "Sofa_%d+%.BackFrame$", "neighbouring sofas' welt and back frame (DECISIONS 5j-47)" },
+	{ "Chair_%u%d+%.BackWelt$", "Booster_%u%d+%.Tenon$",
+		"a booster's tenon against its chair's back welt (DECISIONS 5j-47)" },
+	{ "Chair_%u%d+%.BackRail$", "Booster_%u%d+%.BoosterBoard$",
+		"a booster's board on its chair's back rail (DECISIONS 5j-47)" },
+	{ "%.SpeedRail$", "%.SpeedRailLip$", "speed rail and its lip (DECISIONS 5j-47)" },
+	{ "Byeongpung_[%d%._]+%.ByeongFrame$", "Byeongpung_[%d%._]+%.ByeongFrame$",
+		"folding screen's frames at its folds (DECISIONS 5j-47)" },
+	{ "Monitor_%d+%.Cabinet$", "Monitor_%d+%.Foot$", "stage monitor's foot (DECISIONS 5j-47)" },
+	{ "VipRailStrips%.RailStrip$", "AcousticPanels%.AcousticPanel$",
+		"VIP rail strip's end at an acoustic panel (DECISIONS 5j-47)" },
+	{ "ChampagneWall%.WallDivider$", "ChampagneWall%.WallGlow$",
+		"champagne wall glow's end on a divider (DECISIONS 5j-47)" },
+	{ "%.Top$", "Props%.TableTop_%d+%.Card$", "a menu card (prop) on a table (DECISIONS 5j-47)" },
+	{ "Platform%.PlatformNosing$", "Platform%.PlatformRiser$", "platform nosing over its riser (DECISIONS 5j-47)" },
+	{ "%.LampCollar$", "%.LampStem$", "lamp collar at its stem's top (DECISIONS 5j-47)" },
+}
+-- One-finish overlaps in an untextured material are accepted by rule: Roblox draws these materials with no texture,
+-- so two faces of one colour in one plane render the same pixel whichever wins (DECISIONS 5j-42). Textured
+-- materials map their texture per part, so one-finish faces there still shimmer and are fixed.
+local UNTEXTURED = { SmoothPlastic = true, Neon = true, Glass = true }
 
 local function accepted(list, a, b)
 	for i, e in list do
@@ -112,6 +160,19 @@ local function exempt(r)
 		end
 	end
 	return false
+end
+
+-- The working swing door (Walls.swing: the part or model carrying OpenYaw) a part belongs to, if any: the door is
+-- built parked open, so pairs across its boundary exist only in that state and are not judged (DECISIONS 5j-41)
+local function doorOf(p, root)
+	local x = p
+	while x and x ~= root do
+		if x:GetAttribute("OpenYaw") ~= nil then
+			return x:GetFullName()
+		end
+		x = x.Parent
+	end
+	return nil
 end
 
 local out = {}
@@ -138,6 +199,7 @@ for _, root in roots do
 					key = p.Material.Name .. " " .. p.Color:ToHex(),
 					structural = p:GetAttribute(Kit.STRUCTURAL) == true,
 					material = p.Material.Name,
+					door = doorOf(p, root),
 				})
 			end
 		end
@@ -211,10 +273,13 @@ for _, root in roots do
 	local function base(path)
 		return (string.gsub(string.match(path, "([^%.]+)$") or path, "[_%d%.%-]+$", ""))
 	end
+	local untextured = 0
 	for _, o in cp.overlaps do
 		local i = accepted(ACCEPT_COPLANAR, o.a, o.b)
 		if i then
 			cpAccepted[i] = (cpAccepted[i] or 0) + 1
+		elseif o.same and UNTEXTURED[string.match(o.ka, "^(%S+)")] then
+			untextured += 1
 		else
 			nOpen += 1
 			table.insert(cpOpen, o)
@@ -242,6 +307,7 @@ for _, root in roots do
 		local x, y, z = o.at[1], -o.at[3], o.at[2] - Kit.Y0
 		table.insert(out, string.format("  area %.3f at (%.2f, %.2f, %.2f) %s | %s", o.area, x, y, z, o.a, o.b))
 	end
+	table.insert(out, string.format("  accepted %4d  one finish, untextured (DECISIONS 5j-42)", untextured))
 	for i, e in ACCEPT_COPLANAR do
 		if cpAccepted[i] then
 			table.insert(out, string.format("  accepted %4d  %s", cpAccepted[i], e[3]))

@@ -115,7 +115,7 @@ local function taperedLegs(m, q, zFloor, z1, leg, foot, f)
 					local x = e[1] + e[2] * (o + D.TENON / 2)
 					Kit.boxAt(m, "Tenon", x, y, zs, D.TENON, D.STRETCHER, D.STRETCHER, 0, f.joinery, { decor = true })
 					Kit.boxAt(m, "Wedge", e[1] + e[2] * (o + D.TENON), y, zs, D.WEDGE_W, D.WEDGE_W,
-						D.STRETCHER - 2 * D.WEDGE_SET, 0, f.frame,
+						D.STRETCHER - 2 * D.COPLANAR_SET, 0, f.frame,
 						{ decor = true })
 				end
 			end
@@ -1697,7 +1697,8 @@ function Fitout.ledgeRing(m, cx, cy, rIn, rOut, zFloor, f)
 		x, y = polar((rIn + rOut - e) / 2, th)
 		Kit.boxAt(m, "RingEdge", x, y, (zb + zm) / 2, rOut - rIn - e, L * (rOut - e) / rOut, zm - zb, yaw, f.frame)
 		x, y = polar(rOut * math.cos(half) + D.BRASS_LINE_D / 2, th)
-		Kit.boxAt(m, "RingBrass", x, y, zTop - D.BRASS_LINE / 2, D.BRASS_LINE_D, L, D.BRASS_LINE, yaw, f.trim,
+		-- its top COPLANAR_SET under the ring's top, so the two don't share it
+		Kit.boxAt(m, "RingBrass", x, y, zTop - D.COPLANAR_SET - D.BRASS_LINE / 2, D.BRASS_LINE_D, L, D.BRASS_LINE, yaw, f.trim,
 			{ decor = true })
 	end
 	local rr = D.LEDGE_RAIL_R
