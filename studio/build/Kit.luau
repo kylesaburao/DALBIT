@@ -808,22 +808,29 @@ do
 		Sky = { StarCount = 0, SunAngularSize = 0 }, -- the stars gone; the sun's disc still hidden below the horizon
 	}
 	-- the sun about 0.7 degrees up in the east: Sunset mirrored, cooler, pink and gold at the eastern horizon; the
-	-- sun's direct light back by here (the mirror of its going by 17.95)
+	-- sun's direct light back by here (the mirror of its going by 17.95). Each colour keeps about Sunset's
+	-- saturation with its hue turned cooler (pink for orange, gold for red): through this Density and Haze a pastel
+	-- haze reads as flat grey (docs/detail-notes/5d/playtest-3.md, the sunrise capture), while Sunset's saturated
+	-- colours read warm.
 	K.Sunrise = {
 		ClockTime = mirror(K.Sunset.ClockTime),
 		Lighting = {
 			Brightness = 2.0,                        -- Sunset's: the low sun's light returning
-			OutdoorAmbient = rgb(108, 96, 98),       -- Sunset's fill, cooler
+			OutdoorAmbient = rgb(112, 90, 100),      -- a rose sky fill: Sunset's strength and saturation, pink for
+			                                         -- its warm grey
 			ExposureCompensation = -0.25,            -- as Sunset
-			ColorShift_Top = rgb(255, 196, 160),     -- gold with pink: cooler than Sunset's orange
+			ColorShift_Top = rgb(255, 204, 128),     -- the low sun's gold: about Sunset's saturation, yellower than
+			                                         -- its orange
 			ColorShift_Bottom = rgb(12, 10, 10),     -- the last of the city's glow
 			EnvironmentDiffuseScale = 0.95,          -- as Sunset
 		},
 		Atmosphere = {
-			Density = 0.36,                          -- as Sunset
+			Density = 0.36,                          -- as Sunset: at Sunset's Density and Haze its colours read
+			                                         -- warm, so the colours, not the haze, set the look
 			Offset = 0.2,                            -- as Sunset
-			Color = rgb(236, 176, 170),              -- a pink haze
-			Decay = rgb(240, 170, 96),               -- the gold glow round the rising sun
+			Color = rgb(250, 128, 148),              -- a rose haze: about Sunset's saturation, pink for its orange
+			Decay = rgb(255, 200, 90),               -- the gold glow round the rising sun: about Sunset's
+			                                         -- saturation, gold for its red
 			Glare = 0.9,                             -- as Sunset: widens that glow
 			Haze = 2.6,                              -- as Sunset
 		},
@@ -871,7 +878,8 @@ Kit.Atmosphere.Segments = {
 	{ from = "Noon", to = "Golden", seconds = 5 * MINUTE },     -- the afternoon, into golden hour
 }
 
--- The keys a staff cue may jump to (go there and hold), in the day's order: the sky panel's chips and /sky's words.
+-- The keys a staff cue may jump to (go there and hold that time), in the day's order: the sky panel's chips and
+-- /sky's words.
 Kit.Atmosphere.Jumps = { "Sunrise", "Noon", "Golden", "Sunset", "Blue", "Night" }
 
 -- The moonrise (DECISIONS 5d-22). The Lighting test measured the moon's directional light switching on at once,
@@ -880,7 +888,7 @@ Kit.Atmosphere.Jumps = { "Sunrise", "Noon", "Golden", "Sunset", "Blue", "Night" 
 -- at, and fades it down to there and back up from there over fadeS seconds of the cycle's own pace (the server turns
 -- them into ClockTime by the segment the bracket falls in, and asserts the fades stay inside it, so no key's
 -- ClockTime is in one). The moonset is its mirror (Sun): the moon's light leaving between 4.77 and 4.80, held at 0
--- the same way (to confirm in the test window). Being by ClockTime, both hold under every cue, ease and hold.
+-- the same way (to confirm in the test window). Being by ClockTime, both hold under every cue and ease.
 Kit.Atmosphere.Moonrise = {
 	early = 19.20, -- ClockTime: the moon's light measured still off
 	late = 19.23,  -- ClockTime: measured on
@@ -908,16 +916,16 @@ Kit.Atmosphere.Client = {
 	ContextRoot = "DalbitContext",   -- Workspace's context folder (README section 20)
 }
 
--- The staff cues besides the Jumps: Cycle runs on the shared clock (the default), Hold freezes where it is, Resume
--- carries on from where it is held.
-Kit.Atmosphere.Cues = { cycle = "Cycle", hold = "Hold", resume = "Resume" }
+-- The staff cue besides the Jumps: Cycle runs the automatic day on the shared clock (the default), and from a jump
+-- rejoins that clock where it stands now.
+Kit.Atmosphere.Cues = { cycle = "Cycle" }
 
 -- The attributes the server writes on SkySync besides the tables above, and what each holds. SkyCycle reads them
 -- by these names (it can't require Kit, so it names them too, as ClubShake names Kit.ClubLife.Client's).
 Kit.Atmosphere.Attributes = {
-	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden",
-	Cue = "the staff cue in force; the server turns it into the clock attributes below",
-	HoldAt = "seconds into the cycle it is held at; unset while it runs",
+	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden; fixed from the server's start",
+	Cue = "the staff cue in force, a jump's key or Cycle; the server turns it into the clock attributes below",
+	HoldAt = "seconds into the cycle of the key a jump holds; unset while it cycles",
 	CueAt = "the server time of the last cue; clients ease Ease seconds from it",
 	CueFrom = "seconds into the cycle shown just before that cue: where a client joining mid-ease starts",
 	LowerTop = "world height of Plan.Z_LOWER_CEIL: a camera below it is on the lower floor",
@@ -962,7 +970,8 @@ Kit.Atmosphere.Rain = {
 		life = { min = 3, max = 6 },                 -- seconds
 		fall = 3,                                    -- studs/s^2 down the glass
 		Drag = 1.5,                                  -- seconds to lose half its speed, so a drop slides slowly
-		squash = 0.6,                                -- stretched this much by the end of its life
+		squash = -0.6,                               -- stretched this much down the glass by the end of its life:
+		                                             -- negative, as Streak.squash
 		Transparency = 0.35,
 		LightInfluence = 1,
 		Color = Kit.Palette.Glass[2],                -- the glass's own colour
@@ -978,7 +987,11 @@ Kit.Atmosphere.Rain = {
 		size = { min = 0.4, max = 0.6 },
 		speed = { min = 70, max = 90 },              -- studs/s
 		life = 2.5,                                  -- seconds: about 200 studs of fall, past both floors
-		squash = 3,                                  -- the engine's most: a long thin streak
+		squash = -3,                                 -- a long thin streak along its fall, the engine's longest
+		                                             -- (Squash runs -3 to 3); negative because under
+		                                             -- VelocityParallel a positive Squash stretches a particle
+		                                             -- across its travel (horizontal dashes in Play), a negative
+		                                             -- one along it
 		Transparency = 0.75,
 		LightInfluence = 0.5,                        -- half lit, so the streaks still catch the city's glow at night
 		Color = rgb(200, 206, 212),                  -- pale grey rain
@@ -1018,15 +1031,15 @@ Kit.Atmosphere.Staff = {
 
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look and spacing are
 -- the dance HUD's own (ReplicatedStorage.ClubLife, Kit.ClubLife.Client); its chips are the cues themselves, in
--- these orders (each comma-joined, as Kit.ClubLife.Client.Dances).
+-- these orders (each comma-joined, as Kit.ClubLife.Client.Dances). The jumps fill KeyColumns to a row; the other
+-- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width.
 Kit.Atmosphere.Panel = {
-	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as wide as the rows below
-	CueColumns = 3, -- the other cues' and the rain cues' chips per row: each set in one row
+	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as many columns as the rain cues' one row
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
 	Kit.Atmosphere.Panel.Keys = table.concat(Kit.Atmosphere.Jumps, ",")                 -- the day's order
-	Kit.Atmosphere.Panel.Cues = table.concat({ C.hold, C.resume, C.cycle }, ",")
+	Kit.Atmosphere.Panel.Cues = table.concat({ C.cycle }, ",")
 	Kit.Atmosphere.Panel.RainCues = table.concat({ RC.on, RC.off, RC.auto }, ",")
 end
 
