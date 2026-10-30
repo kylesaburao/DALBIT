@@ -16,6 +16,8 @@
 --   HouseRules.greetSpot(plan, host, gap) -- where an arriving party stops for the host's bow, and the way its rows
 --       step: midway between the core door's middle (CORE_DOOR, in the core's south face) and the host's post (host),
 --       gap south of that face, rows stepping on south, away from the core
+--   HouseRules.lobbySpot(plan)         -- where a leaving party gathers before it calls a lift, and the way its rows
+--                                      -- step: the lift lobby's middle, rows stepping along it between the two banks
 --   HouseRules.regroupSpot(plan, gap)  -- where a party leaving ECLIPSE gathers, and the way its rows step: inside the
 --       club's flush door (CLUB_DOOR, in the bar-lounge wall at INT_X), gap into the vestibule, rows stepping on east
 --   HouseRules.area(zone, y, cfg)      -- the service area of a table in zone whose centre is at plan y: cfg.Areas splits
@@ -98,6 +100,11 @@ end
 function HouseRules.greetSpot(plan, host: { number }, gap: number): ({ number }, { number })
 	local door = (plan.CORE_DOOR[1] + plan.CORE_DOOR[2]) / 2
 	return { (door + host[1]) / 2, plan.CORE[2] - gap }, { 0, -1 }
+end
+
+function HouseRules.lobbySpot(plan): ({ number }, { number })
+	local l = plan.LOBBY
+	return { (l[1] + l[3]) / 2, (l[2] + l[4]) / 2 }, { 0, 1 }
 end
 
 function HouseRules.regroupSpot(plan, gap: number): ({ number }, { number })

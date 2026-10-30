@@ -180,5 +180,5 @@ Scope (the user): 6a ends at built, gated NPCs; no 6b. Place order 5c2, 5j, 5c3,
 19. Walk back (6a-27): a dancer pushed a little off its spot shuffles back dancing; pushed off the pit, it stops,
     walks back on the navmesh facing its way and dances again; a walker held up by a player waits and re-plans and is
     not set anywhere; only a truly stuck walker is set onto its goal, with a "set onto" warning naming the reason
-    (NoPath or Stuck). Re-run ClubLife's 6e gate with this. A leaving guest held off its lift spot past WalkPatience
-    is set onto it (the warning names WalkPatience) and its party boards.
+    (NoPath or Stuck). Re-run ClubLife's 6e gate with this. A leaving party gathers in the lift lobby before it
+    calls; a guest held off its door spot past BoardPatience is set onto it (the warning names BoardPatience).
