@@ -1497,9 +1497,10 @@ does not build them, so the Building snapshot is unchanged.
         (ModuleScript): the 13 looks, built by NpcLooks.
   ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
         NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
-        approaches), NpcLooks (a look to a character: HumanoidDescription
-        and restPose), Claims (who holds which seat or pit spot) and
-        ClubSpots (the pit's dancing spots).
+        approaches), SeatMemo (each seat's approach floor points, found
+        once), NpcLooks (a look to a character: HumanoidDescription and
+        restPose), Claims (who holds which seat or pit spot) and ClubSpots
+        (the pit's dancing spots).
   ReplicatedStorage.DalbitClub     ClubShake (camera shake, Hina's drop
         hands-up) and DanceHud (dance button, move picker, DANCE random
         mode, SPEED and SHAKE sliders): Scripts with RunContext Client.

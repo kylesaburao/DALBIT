@@ -336,6 +336,10 @@
           "$path": "studio/npc/SeatGroups.luau",
           "$ignoreUnknownInstances": true
         },
+        "SeatMemo": {
+          "$path": "studio/npc/SeatMemo.luau",
+          "$ignoreUnknownInstances": true
+        },
         "Machine": {
           "$path": "studio/npc/Machine.luau",
           "$ignoreUnknownInstances": true

@@ -16,10 +16,12 @@
 --   NpcWalk.clear(p, cfg)            -- whether a body can stand at p (a floor point): no collidable part but the caller's
 --                                    -- NPCs in a StandRoom-wide box from StandStep over the floor to AgentHeight
 --   NpcWalk.floorBy(seat, off, cfg)  -- the floor point off (a flat offset) from seat where a body could stand to reach
---                                    -- it: below the seat's bottom, the way to the seat open; or nil
+--                                    -- it: below the seat's bottom, the way to the seat open; or nil. Found once per
+--                                    -- seat, offset and cfg against the fixed geometry alone (below)
 --   NpcWalk.approaches(seat, cfg)    -- where a body stands to take seat or after getting up from it: floorBy points
 --                                    -- with room for a body (clear), past its front, either side and its back, else the
---                                    -- nearest on rings round it; empty when there is none
+--                                    -- nearest on rings round it; empty when there is none. Its floorBy points are
+--                                    -- kept; the room for a body is checked on every call
 --   NpcWalk.stepOff(npc, seat, point) -- off seat to its first approach (point, the one it walked up from, when it has
 --                                    -- none): walked for StandTime, else set onto it
 --   NpcWalk.slide(npc, from, to)     -- seated on from: slide along the bench to to (SeatGroups.bench) over SlideTime,
@@ -34,9 +36,16 @@
 -- a sitter along a bench. It steps AvoidStep aside from the nearest player within AvoidRadius ahead of it (the dot
 -- product over AvoidCone). It updates every Tick seconds.
 --
+-- A seat's floorBy points come from its furniture, floor and walls, which stay put, so each is found once (SeatMemo, per
+-- seat, offset and cfg) and kept while the seat's CFrame and Size are unchanged; a moved seat's are found again, and a
+-- new Building's seats are new instances, found afresh. Their raycasts see the fixed geometry alone: they pass
+-- cfg.FloorExclude, every player's character and any other body (a model with a Humanoid: another script's NPCs) they
+-- meet, so nothing that moves is kept. Bodies are checked live, by clear, each time.
+--
 -- stats: walkTicks (walk updates) and slowTicks (those of them, after a path's first, with the walker under MovingSpeed
 -- short of its goal: stopped mid-walk, by a blocker or a stall); paths (ComputeAsync calls: a walk's first and each
--- re-plan), raycasts (floorUnder's and floorBy's), overlaps (clear's box queries) and approaches (calls).
+-- re-plan), raycasts (floorUnder's and floorBy's), floorHits (floorBy calls answered from what was kept), overlaps
+-- (clear's box queries) and approaches (calls).
 --
 -- cfg: AgentRadius, AgentHeight, WaypointSpacing, WaypointLookahead, StuckTime, WaypointReach (a step off a seat's
 -- arrival), ProgressMin, BlockedTime, Tick, AvoidRadius, AvoidCone, AvoidStep, MovingSpeed, ApproachGap (past a seat's
@@ -50,10 +59,14 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local NpcBody = require(script.Parent:WaitForChild("NpcBody"))
+local SeatMemo = require(script.Parent:WaitForChild("SeatMemo"))
 
 local NpcWalk = {}
 
-NpcWalk.stats = { walkTicks = 0, slowTicks = 0, paths = 0, raycasts = 0, overlaps = 0, approaches = 0 }
+NpcWalk.stats = { walkTicks = 0, slowTicks = 0, paths = 0, raycasts = 0, floorHits = 0, overlaps = 0, approaches = 0 }
+
+-- every seat's floorBy points, as found
+local nearby = SeatMemo.new()
 
 local function flat(p)
 	return Vector3.new(p.X, 0, p.Z)
@@ -70,17 +83,58 @@ function NpcWalk.playerRoots()
 	return out
 end
 
+-- a floor raycast's hit as a floor point: a Seat is not a floor
+local function floorAt(hit)
+	if hit and not hit.Instance:IsA("Seat") then
+		return hit.Position
+	end
+	return nil
+end
+
 -- the floor under a point, or nil (cfg.FloorExclude ignored)
 function NpcWalk.floorUnder(p, above, cfg)
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	rayParams.FilterDescendantsInstances = cfg.FloorExclude
 	NpcWalk.stats.raycasts += 1
-	local hit = workspace:Raycast(p + Vector3.new(0, above, 0), Vector3.new(0, -(above + cfg.FloorProbe), 0), rayParams)
-	if hit and not hit.Instance:IsA("Seat") then
-		return hit.Position
+	local down = Vector3.new(0, -(above + cfg.FloorProbe), 0)
+	return floorAt(workspace:Raycast(p + Vector3.new(0, above, 0), down, rayParams))
+end
+
+-- the body (a model with a Humanoid: a player's character or an NPC) a part belongs to, or nil
+local function bodyOf(part)
+	local m = part:FindFirstAncestorWhichIsA("Model")
+	while m do
+		if m:FindFirstChildOfClass("Humanoid") then
+			return m
+		end
+		m = m:FindFirstAncestorWhichIsA("Model")
 	end
 	return nil
+end
+
+-- a raycast that sees the fixed geometry alone: past cfg.FloorExclude, every player's character and any other body it
+-- meets (cast again without it), so what floorBy keeps does not depend on who was by the seat when it was found
+local function castFixed(from, dir, cfg, respectCanCollide)
+	local skip = table.clone(cfg.FloorExclude)
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(skip, player.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = respectCanCollide
+	while true do
+		params.FilterDescendantsInstances = skip
+		NpcWalk.stats.raycasts += 1
+		local hit = workspace:Raycast(from, dir, params)
+		local body = hit and bodyOf(hit.Instance)
+		if not body then
+			return hit
+		end
+		table.insert(skip, body)
+	end
 end
 
 function NpcWalk.clear(p, cfg): boolean
@@ -97,25 +151,29 @@ end
 -- whether nothing tall (a wall, glass, a column) stands between seat and p (a floor point), at the height of a standing
 -- body's middle: a point behind a booth against the glass is outside the building
 local function sees(seat, p, cfg)
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = cfg.FloorExclude
-	params.RespectCanCollide = true
 	local up = Vector3.new(0, cfg.AgentHeight / 2, 0)
 	local from = seat.Position + up
-	NpcWalk.stats.raycasts += 1
-	return workspace:Raycast(from, p + up - from, params) == nil
+	return castFixed(from, p + up - from, cfg, true) == nil
 end
 
 -- the floor point off (a flat offset) from seat where a body could stand to reach it: the floor there, below the seat's
 -- bottom (a hit higher up is a table, counter or chair top, not a place to stand), with nothing tall between it and the
--- seat (a point behind a booth against the glass is outside the building); nil otherwise
+-- seat (a point behind a booth against the glass is outside the building); nil otherwise. Found once per seat, offset
+-- and cfg, against the fixed geometry alone (SeatMemo, castFixed)
 function NpcWalk.floorBy(seat, off, cfg)
-	local p = NpcWalk.floorUnder(seat.Position + off, seat.Size.Y, cfg)
-	if p and p.Y <= seat.Position.Y - seat.Size.Y / 2 and sees(seat, p, cfg) then
-		return p
+	local p, kept = SeatMemo.get(nearby, seat, cfg, off.X .. "," .. off.Y .. "," .. off.Z, function()
+		local above = seat.Size.Y
+		local at = seat.Position + off
+		local f = floorAt(castFixed(at + Vector3.new(0, above, 0), Vector3.new(0, -(above + cfg.FloorProbe), 0), cfg, false))
+		if f and f.Y <= seat.Position.Y - seat.Size.Y / 2 and sees(seat, f, cfg) then
+			return f
+		end
+		return nil
+	end)
+	if kept then
+		NpcWalk.stats.floorHits += 1
 	end
-	return nil
+	return p
 end
 
 -- where a body stands to take a seat, or to step off it: the floorBy points where a body fits (NpcWalk.clear),
