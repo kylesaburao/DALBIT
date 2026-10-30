@@ -1,8 +1,12 @@
 -- Player dancing in ECLIPSE (phase 6e, README section 17): a dance button that shows only while the
 -- local character's HumanoidRootPart is in the club (inside ClubMin..ClubMax and not inside the vestibule
 -- VestibuleMin..VestibuleMax, checked every CheckInterval seconds); it opens a panel with the 8 moves, a
--- speed slider (SliderMin..SliderMax in SliderStep steps) and a camera-shake switch that sets the local
--- player's attribute ClubShakeOn (boolean; nil means on; ClubShake reads it). A move plays looped at
+-- DANCE chip for random mode (a random uploaded move, then a different one every RandomMin..RandomMax
+-- seconds, like the club's dancers; picking a move, STOP, tapping DANCE again or anything that stops a
+-- dance ends it), a STOP chip, a speed slider (SliderMin..SliderMax in SliderStep steps) and a
+-- camera-shake slider (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local
+-- player's attribute ClubShakeScale or, unset, ShakeSliderDefault) that sets ClubShakeScale (a number; 0 is
+-- no shake; ClubShake reads it). Both sliders come from one helper and look alike. A move plays looped at
 -- Action priority on the character's Animator and keeps playing while walking; jumping, leaving the club or
 -- respawning stops it. A dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
 -- Look (ECLIPSE's own language, docs/detail-notes/6e-hud-design.md): near-black glass in the club's Black,
@@ -43,7 +47,6 @@ local clubMin: Vector3, clubMax: Vector3 = cfg("ClubMin"), cfg("ClubMax")
 local vestMin: Vector3, vestMax: Vector3 = cfg("VestibuleMin"), cfg("VestibuleMax")
 local panelColor: Color3, ledColor: Color3, accent: Color3 = cfg("PanelColor"), cfg("LedColor"), cfg("AccentColor")
 local gap: number, rowH: number, stroke: number = cfg("Gap"), cfg("RowHeight"), cfg("StrokeThickness")
-local sMin: number, sMax: number, sStep: number = cfg("SliderMin"), cfg("SliderMax"), cfg("SliderStep")
 local speed: number = cfg("SliderDefault")
 local dimAlpha: number = cfg("DisabledTransparency")
 local hairAlpha: number = cfg("HairlineTransparency")
@@ -265,71 +268,85 @@ for i, m in MOVES do
 	moveButtons[m[1]] = { button = b, stroke = s }
 end
 
+local randomButton, randomStroke = pill(sheet, "Dance", UDim2.new(1, 0, 0, rowH))
+randomButton.LayoutOrder = nextOrder()
 local stopButton = pill(sheet, "Stop", UDim2.new(1, 0, 0, rowH))
 stopButton.LayoutOrder = nextOrder()
 
 rule()
 
--- Speed slider: a dim LED rail, a brighter LED fill, a small eclipse knob.
-local _, _, speedValue = row("Speed", "")
+-- A slider: a tracked-capitals heading with its value (as "1.0×") on the right, then a dim LED rail with a
+-- brighter LED fill and a small eclipse knob. Dragging snaps to step within min..max and calls onChange
+-- with the new value; the knob is set directly so it follows the pointer.
+local function slider(name: string, min: number, max: number, step: number, value: number, onChange: (number) -> ())
+	local _, _, valueLabel = row(name, "")
 
-local track = Instance.new("TextButton")
-track.Text = ""
-track.AutoButtonColor = false
-track.Size = UDim2.new(1, 0, 0, rowH)
-track.BackgroundTransparency = 1
-track.LayoutOrder = nextOrder()
-track.Parent = sheet
-local rail = Instance.new("Frame")
-rail.AnchorPoint = Vector2.new(0, 0.5)
-rail.Position = UDim2.fromScale(0, 0.5)
-rail.Size = UDim2.new(1, 0, 0, stroke)
-rail.BackgroundColor3 = ledColor
-rail.BackgroundTransparency = dimAlpha
-rail.BorderSizePixel = 0
-rail.Parent = track
-local fill = Instance.new("Frame")
-fill.Size = UDim2.fromScale(0, 1)
-fill.BackgroundColor3 = ledColor
-fill.BorderSizePixel = 0
-fill.Parent = rail
-local knob = Instance.new("Frame")
-knob.AnchorPoint = Vector2.new(0.5, 0.5)
-knob.Size = UDim2.fromOffset(rowH // 2, rowH // 2)
-knob.BackgroundColor3 = panelColor
-knob.BorderSizePixel = 0
-corner(knob, ROUND)
-local knobRim = hairline(knob)
-knobRim.Transparency = 0
-knob.Parent = rail
+	local track = Instance.new("TextButton")
+	track.Text = ""
+	track.AutoButtonColor = false
+	track.Size = UDim2.new(1, 0, 0, rowH)
+	track.BackgroundTransparency = 1
+	track.LayoutOrder = nextOrder()
+	track.Parent = sheet
+	local rail = Instance.new("Frame")
+	rail.AnchorPoint = Vector2.new(0, 0.5)
+	rail.Position = UDim2.fromScale(0, 0.5)
+	rail.Size = UDim2.new(1, 0, 0, stroke)
+	rail.BackgroundColor3 = ledColor
+	rail.BackgroundTransparency = dimAlpha
+	rail.BorderSizePixel = 0
+	rail.Parent = track
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = ledColor
+	fill.BorderSizePixel = 0
+	fill.Parent = rail
+	local knob = Instance.new("Frame")
+	knob.AnchorPoint = Vector2.new(0.5, 0.5)
+	knob.Size = UDim2.fromOffset(rowH // 2, rowH // 2)
+	knob.BackgroundColor3 = panelColor
+	knob.BorderSizePixel = 0
+	corner(knob, ROUND)
+	local knobRim = hairline(knob)
+	knobRim.Transparency = 0
+	knob.Parent = rail
 
--- Camera-shake switch: the whole row toggles; a small pill switch on its right.
-local shakeButton = Instance.new("TextButton")
-shakeButton.Text = ""
-shakeButton.AutoButtonColor = false
-shakeButton.BackgroundTransparency = 1
-shakeButton.Size = UDim2.new(1, 0, 0, rowH)
-shakeButton.LayoutOrder = nextOrder()
-shakeButton.Parent = sheet
-local shakeLabel = label(shakeButton, tracked("Shake"), UDim2.fromScale(0.6, 1), labelSize)
-shakeLabel.TextXAlignment = Enum.TextXAlignment.Left
-local switch = Instance.new("Frame")
-switch.AnchorPoint = Vector2.new(1, 0.5)
-switch.Position = UDim2.fromScale(1, 0.5)
-switch.Size = UDim2.fromOffset(rowH, rowH // 2)
-switch.BackgroundColor3 = accent
-switch.BackgroundTransparency = 1
-switch.BorderSizePixel = 0
-corner(switch, ROUND)
-local switchRim = hairline(switch)
-switch.Parent = shakeButton
-local switchKnob = Instance.new("Frame")
-switchKnob.AnchorPoint = Vector2.new(0.5, 0.5)
-switchKnob.Size = UDim2.fromOffset(rowH // 2 - stroke * 2, rowH // 2 - stroke * 2)
-switchKnob.BackgroundColor3 = ledColor
-switchKnob.BorderSizePixel = 0
-corner(switchKnob, ROUND)
-switchKnob.Parent = switch
+	local function show(v: number)
+		local fraction = (v - min) / (max - min)
+		fill.Size = UDim2.fromScale(fraction, 1)
+		knob.Position = UDim2.fromScale(fraction, 0.5)
+		valueLabel.Text = string.format("%.1f×", v)
+	end
+
+	local dragging = false
+	local function dragTo(x: number)
+		local fraction = math.clamp((x - rail.AbsolutePosition.X) / math.max(rail.AbsoluteSize.X, 1), 0, 1)
+		local v = math.clamp(math.round(fraction * (max - min) / step) * step + min, min, max)
+		show(v)
+		onChange(v)
+	end
+	local function isPointer(input: InputObject): boolean
+		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+	end
+	track.InputBegan:Connect(function(input)
+		if isPointer(input) then
+			dragging = true
+			dragTo(input.Position.X)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			dragTo(input.Position.X)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if isPointer(input) then
+			dragging = false
+		end
+	end)
+
+	show(value)
+end
 
 -- State ----------------------------------------------------------------------------------------
 
@@ -337,11 +354,9 @@ local humanoid: Humanoid? = nil
 local animator: Animator? = nil
 local track_: AnimationTrack? = nil
 local playing: string? = nil
-local dragging = false
-
-local function shakeOn(): boolean
-	return player:GetAttribute("ClubShakeOn") ~= false
-end
+local randomOn = false
+local randomRound = 0 -- bumped on each random pick, so only the latest pick's timer acts
+local rng = Random.new()
 
 -- Active (violet) or resting (LED hairline) look for a pill.
 local function pillState(b: TextButton, s: UIStroke, active: boolean, ready: boolean)
@@ -349,20 +364,7 @@ local function pillState(b: TextButton, s: UIStroke, active: boolean, ready: boo
 	tween(b, { BackgroundTransparency = active and activeFill or 1, TextTransparency = ready and 0 or dimAlpha })
 end
 
--- The slider alone (set directly: it follows the pointer while dragging).
-local function refreshSlider()
-	local fraction = (speed - sMin) / (sMax - sMin)
-	fill.Size = UDim2.fromScale(fraction, 1)
-	knob.Position = UDim2.fromScale(fraction, 0.5)
-	speedValue.Text = string.format("%.1f×", speed)
-end
-
 local function refresh()
-	refreshSlider()
-	local on = shakeOn()
-	tween(switch, { BackgroundTransparency = on and activeFill or 1 })
-	tween(switchRim, { Color = on and accent or ledColor, Transparency = on and 0 or hairAlpha })
-	tween(switchKnob, { Position = UDim2.fromScale(on and 0.75 or 0.25, 0.5), BackgroundTransparency = on and 0 or hairAlpha })
 	local available = 0
 	for _, m in MOVES do
 		local entry = moveButtons[m[1]]
@@ -371,9 +373,11 @@ local function refresh()
 			available += 1
 		end
 		entry.button.Active = ready
-		pillState(entry.button, entry.stroke, playing == m[1], ready)
+		pillState(entry.button, entry.stroke, playing == m[1] and not randomOn, ready)
 	end
 	local none = available == 0
+	randomButton.Active = not none
+	pillState(randomButton, randomStroke, randomOn, not none)
 	hint.Visible = none and gui.Enabled
 	toggle.Active = not none
 	toggleKo.TextTransparency = none and dimAlpha or 0
@@ -395,13 +399,20 @@ local function showPanel(show: boolean)
 	refresh()
 end
 
-local function stopDance()
+-- Stops the playing move only (random mode carries on to its next pick).
+local function stopTrack()
 	if track_ then
 		track_:Stop()
 		track_:Destroy()
 		track_ = nil
 	end
 	playing = nil
+end
+
+-- Stops dancing altogether, random mode included.
+local function stopDance()
+	randomOn = false
+	stopTrack()
 	refresh()
 end
 
@@ -414,7 +425,7 @@ local function play(key: string)
 	if id == 0 or not animator or not animator.Parent then
 		return
 	end
-	stopDance()
+	stopTrack()
 	local anim = Instance.new("Animation")
 	anim.AnimationId = "rbxassetid://" .. id
 	local t = animator:LoadAnimation(anim)
@@ -428,53 +439,68 @@ local function play(key: string)
 	refresh()
 end
 
-local function setSpeed(value: number)
-	speed = math.clamp(math.round(value / sStep) * sStep, sMin, sMax)
+-- Random mode: play a random uploaded move other than the current one (or keep the current one when it is
+-- the only one), then pick again after RandomMin..RandomMax seconds.
+local function randomPick()
+	local choices = {}
+	for _, m in MOVES do
+		if animId(m[1]) ~= 0 and m[1] ~= playing then
+			table.insert(choices, m[1])
+		end
+	end
+	if #choices > 0 then
+		play(choices[rng:NextInteger(1, #choices)])
+	end
+	randomRound += 1
+	local round = randomRound
+	task.delay(rng:NextNumber(cfg("RandomMin"), cfg("RandomMax")), function()
+		if randomOn and round == randomRound then
+			randomPick()
+		end
+	end)
+end
+
+-- The speed slider (it also sets a playing move's speed), then the camera-shake slider (it sets the local
+-- player's ClubShakeScale, which ClubShake reads).
+slider("Speed", cfg("SliderMin"), cfg("SliderMax"), cfg("SliderStep"), speed, function(v)
+	speed = v
 	if track_ then
 		track_:AdjustSpeed(speed)
 	end
-	refreshSlider()
-end
+end)
+slider("Shake", cfg("ShakeSliderMin"), cfg("ShakeSliderMax"), cfg("ShakeSliderStep"),
+	player:GetAttribute("ClubShakeScale") or cfg("ShakeSliderDefault"), function(v)
+		player:SetAttribute("ClubShakeScale", v)
+	end)
 
 -- Input ----------------------------------------------------------------------------------------
 
 for _, m in MOVES do
 	moveButtons[m[1]].button.Activated:Connect(function()
+		if randomOn then
+			-- picking a move ends random mode; picking the move already playing keeps it on
+			randomOn = false
+			if playing == m[1] then
+				refresh()
+				return
+			end
+		end
 		play(m[1])
 	end)
 end
 stopButton.Activated:Connect(stopDance)
+randomButton.Activated:Connect(function()
+	if randomOn then
+		stopDance()
+	elseif randomButton.Active then
+		randomOn = true
+		randomPick()
+		refresh()
+	end
+end)
 toggle.Activated:Connect(function()
 	if toggle.Active then
 		showPanel(not panel.Visible)
-	end
-end)
-shakeButton.Activated:Connect(function()
-	player:SetAttribute("ClubShakeOn", not shakeOn())
-	refresh()
-end)
-
-local function dragTo(x: number)
-	local fraction = math.clamp((x - rail.AbsolutePosition.X) / math.max(rail.AbsoluteSize.X, 1), 0, 1)
-	setSpeed(sMin + fraction * (sMax - sMin))
-end
-local function isPointer(input: InputObject): boolean
-	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
-end
-track.InputBegan:Connect(function(input)
-	if isPointer(input) then
-		dragging = true
-		dragTo(input.Position.X)
-	end
-end)
-UserInputService.InputChanged:Connect(function(input)
-	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-		dragTo(input.Position.X)
-	end
-end)
-UserInputService.InputEnded:Connect(function(input)
-	if isPointer(input) then
-		dragging = false
 	end
 end)
 

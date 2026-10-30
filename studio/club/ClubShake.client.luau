@@ -5,9 +5,10 @@
 -- The strength is ShakeClub across the club, rising to ShakePit inside the dance pit's oval (PitCenter, semi-axes
 -- PitRadii) and easing back over ShakeRim of the radii outside it; seated, it is ShakeClub. The pulse is the Beat
 -- envelope, scaled from ShakeSwellMin at no swell to 1 at full swell, plus a jolt of ShakeDrop on each Drop that
--- falls over ShakeDropDecay seconds. The offset is taken back off before the camera's own update and laid on after
--- it, so it never accumulates; outside the club, with the switch off (the local player's ClubShakeOn attribute
--- false; nil is on), or with no Rig streamed in, it is zero.
+-- falls over ShakeDropDecay seconds. The whole shake, beat pulse and drop jolt, is multiplied by the player's own
+-- scale: the local player's ClubShakeScale attribute (a number the HUD's shake slider sets; unset, it is
+-- ShakeSliderDefault). The offset is taken back off before the camera's own update and laid on after it, so it
+-- never accumulates; outside the club, at a scale of 0, or with no Rig streamed in, it is zero.
 -- Hina's drop hands-up: on each Drop, Anim_DjHandsUp (skipped while 0) plays once on Workspace.DalbitCrowd.Hina's
 -- Animator, locally.
 -- Values are ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client and the club geometry), read each frame
@@ -101,7 +102,9 @@ RunService:BindToRenderStep("ClubShake", Enum.RenderPriority.Camera.Value + 1, f
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not (camera and rig and root and player:GetAttribute("ClubShakeOn") ~= false) then
+	-- the player's own scale from the HUD's shake slider
+	local scale = player:GetAttribute("ClubShakeScale") or a("ShakeSliderDefault")
+	if not (camera and rig and root and scale > 0) then
 		return
 	end
 	local p = root.Position
@@ -120,7 +123,7 @@ RunService:BindToRenderStep("ClubShake", Enum.RenderPriority.Camera.Value + 1, f
 	end
 	local swellMin = a("ShakeSwellMin")
 	local pulse = beat * (swellMin + (1 - swellMin) * swell) + a("ShakeDrop") * jolt
-	local k = strength * pulse
+	local k = strength * pulse * scale
 	if k <= 0 then
 		return
 	end
