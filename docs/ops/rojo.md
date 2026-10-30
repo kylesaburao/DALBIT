@@ -98,3 +98,7 @@ connection ends when Studio closes or `rojo serve` stops.
   [merge-and-record.md](merge-and-record.md).
 - **`require` caches modules for the whole Edit session**: after a sync,
   require a fresh clone ([build.md](build.md)).
+
+## The test places' project files
+
+Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`, and Rojo reloads project-file changes, so a branch that adds a mapping needs no restart. If a new instance still doesn't appear in the place, tell the director, who restarts that port (the user then reconnects it).
