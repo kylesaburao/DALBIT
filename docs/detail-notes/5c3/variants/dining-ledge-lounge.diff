@@ -1,0 +1,12 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1514,7 +1514,8 @@
+ 
+ 
+ # the lounge's west glass
+-LEDGES_LOUNGE = ()
++LEDGES_LOUNGE = ledge_runs(GLASS_IN, LOUNGE_Y[1] + LOUNGE_SOFA_HALF + CLEAR_AISLE, KITCHEN[1], FACE_E, False)   # the
++                                            # lounge's west glass north of its second group, short of A2
+ 
+ 
+ # the floor-seating platform (G4, A16): one riser high, low sobans with a grill each, floor cushions

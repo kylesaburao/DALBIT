@@ -111,6 +111,26 @@
           "Walls": {
             "$path": "studio/build/Build/Walls.luau",
             "$ignoreUnknownInstances": true
+          },
+          "Dining": {
+            "$path": "studio/build/Build/Dining.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Hall": {
+            "$path": "studio/build/Build/Hall.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Service": {
+            "$path": "studio/build/Build/Service.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Circulation": {
+            "$path": "studio/build/Build/Circulation.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Architecture": {
+            "$path": "studio/build/Build/Architecture.luau",
+            "$ignoreUnknownInstances": true
           }
         }
       },
@@ -228,6 +248,38 @@
           },
           "$ignoreUnknownInstances": true
         }
+      },
+      "DalbitSound": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Playlists": {
+          "$path": "studio/sound/Playlists.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Ambience": {
+          "$path": "studio/sound/Ambience.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Sound": {
+          "$path": "studio/sound/Sound.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitSky": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Sky": {
+          "$path": "studio/sky/DalbitSky.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
       }
     },
     "ReplicatedStorage": {
@@ -258,6 +310,70 @@
         "$ignoreUnknownInstances": true,
         "LiftClient": {
           "$path": "studio/lifts/LiftClient.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitSound": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "MusicSync": {
+          "$path": "studio/sound/MusicSync.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "Footsteps": {
+          "$path": "studio/sound/Footsteps.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitSky": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "CityLights": {
+          "$path": "studio/sky/CityLights.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "RainLevel": {
+          "$path": "studio/sky/RainLevel.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "SkyCycle": {
+          "$path": "studio/sky/SkyCycle.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "SkyPanel": {
+          "$path": "studio/sky/SkyPanel.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "SkyRead": {
+          "$path": "studio/sky/SkyRead.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Weather": {
+          "$path": "studio/sky/Weather.client.luau",
           "$properties": {
             "RunContext": "Client",
             "Disabled": false

@@ -1,0 +1,26 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1490,9 +1490,8 @@
+ 
+ 
+ # north dining's banquette on the north glass
+-DINING_NORTH_BANQUETTE = tuple((x, BANQUETTE_TABLE_Y, 6, 0, SIDES_LOW) for x in BANQUETTE_TABLE_X)   # tables
+-                                            # seated by a bench on one side
+-BENCHES_NORTH = (BANQUETTE,)
++DINING_NORTH_BANQUETTE = ()                 # (5c3 platform north) the platform takes the banquette
++BENCHES_NORTH = ()
+ 
+ 
+ # east wing, under WING_RAFT
+@@ -1518,8 +1517,9 @@
+ 
+ 
+ # the floor-seating platform (G4, A16): one riser high, low sobans with a grill each, floor cushions
+-DINING_PLATFORM = ()                        # (x0, y0, x1, y1)
+-DINING_SOBANS = ()                          # (cx, cy, seats, rot): soban tops sized as grill tables'
++DINING_PLATFORM = (BANQUETTE[0], 212, BANQUETTE[2], PLATE - GLASS_IN)   # (x0, y0, x1, y1) along the
++                                            # north glass in place of the banquette, one riser high
++DINING_SOBANS = tuple((x, 222, 6, 0) for x in (43, 61, 79, 97))
+ 
+ 
+ # walnut service stations (item 8), one per dining area
