@@ -1088,13 +1088,25 @@ service)          cast shadows), PrioritizeLightingQuality on. ClockTime 17.65 w
                   -0.1, Contrast 0.05, Tint 255,248,240. No DepthOfField.
 Sky cycle         At runtime only, nothing saved (phase 5d, Kit.Atmosphere;
 (phase 5d)        DECISIONS 5d-5 to 5d-8, 5d-13 to 5d-16, 5d-18 and 5d-21
-                  to 5d-25). ServerScriptService.DalbitSky's
+                  to 5d-29). ServerScriptService.DalbitSky's
                   Sky keeps the one clock and publishes Kit.Atmosphere and
                   the sky's context values on ReplicatedStorage.SkySync;
                   on each client SkyCycle (ReplicatedStorage.DalbitSky)
                   moves Lighting and its children from them, so nothing
                   replicates and the saved place keeps the frozen values
                   above.
+                  The day: a full 24 hours in one 20-minute loop with no
+                  skip (Kit.Atmosphere.Segments), starting at Golden:
+                  about 9 minutes of day, 2.5 of sunset, 7 of night and
+                  1.5 of sunrise. Keys (Kit.Atmosphere.Keys): Golden
+                  (the frozen values), Sunset, Blue, Night, NightEnd,
+                  Dawn, Sunrise and Noon; the dawn keys mirror the dusk
+                  ones about noon (Kit.Atmosphere.Sun). ClockTime runs
+                  forward through midnight. The engine switches the
+                  moon's light on and off at once, so the light is held
+                  at 0 across the moonrise and moonset brackets
+                  (Kit.Atmosphere.Moonrise, the moonset its mirror) and
+                  eased back either side.
                   Held at every hour: Ambient, Bloom, ColorCorrection's
                   tuning, ShadowSoftness, EnvironmentSpecularScale,
                   LightingStyle and GeographicLatitude. The lower floor
@@ -1297,13 +1309,14 @@ City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
                   off panel shows its tower's own glass. A floor line (a
                   tower's lit panels and their people at one floor)
                   hashes to a number: below ContextPlan.CITY's
-                  on_at_start it is lit all evening, the rest come on
+                  on_at_start it is lit at every hour, the rest come on
                   one by one across its tier's window (near and the own
                   tower first, mid later, deeper in the haze), every one
                   lit by CITY.full_by; the crowns' lanterns and finials,
                   the junction rooms, the sky bridges and the
                   conservatory ring light at their own times
-                  (CITY.features); the
+                  (CITY.features); at sunrise they go dark in the reverse
+                  order (each at the mirror of its hour). The
                   mast and the taxis' lights stay on. By night the lit
                   panels warm from Kit.Palette.Glow toward
                   Context.Finish.NightGlow in steps
