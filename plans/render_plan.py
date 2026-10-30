@@ -1617,6 +1617,16 @@ CLUB_VIP_SPEAKERS = tuple(((VIP_LEDGE[0] + VIP_LEDGE[2]) / 2 + s * CLUB_SPEAKER_
                            (VIP_LEDGE[1] + VIP_LEDGE[3]) / 2) for s in (-1, 1))   # (x, y), about its sound point
 CLUB_BAR_SPEAKER = (INT_X + INT_WALL, (SERVICE_BAR[1] + SERVICE_BAR[3]) / 2)   # wall speaker over the back-bar, on the
                                             # west wall's face at the service bar's sound point
+# ---- 5d: ECLIPSE's south-west corner speaker (the user's dead spot, 2026-10-29; brief 13 round 1 item 3) ----
+CLUB_SW_SPEAKER = (INT_X + INT_WALL, (CLUB_HIGHTOPS[0][1] + CLUB_HIGHTOPS[1][1]) / 2)   # wall speaker on the
+                                            # west wall's face midway between the two southern high-tops, aimed
+                                            # east: the twin of the bar speaker at that wall's other end
+CLUB_SW_SOUND = (CLUB_HIGHTOPS[0][0], CLUB_SW_SPEAKER[1])   # its sound point (the 8th club emitter), on the
+                                            # high-tops' line between their stools
+CLUB_SW_SPEAKER_BAY = 2                     # the break in the west wall's acoustic panels round it: one panel
+                                            # (Kit.Detail.ACOUSTIC_PANEL) wide, clear of the 1.4-wide cabinet
+                                            # (Kit.Detail.SPK_W), which the plan can't read
+# ---- end 5d ----
 CLUB_LED_WALL_T = 1                         # LED panel wall behind the DJ
 CLUB_LED_WALL = (club_e - CLUB_LED_WALL_T, DJ_CLUB[1], club_e, DJ_CLUB[3])   # against the east glass, as long as
                                             # the console
@@ -1627,8 +1637,11 @@ CLUB_HAZE = ((DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB_SPEAKERS[0][3] + DJ_CLUB[1]) 
              (DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB[3] + DJ_CLUB_SPEAKERS[1][1]) / 2))   # in the gaps between the
                                             # console's ends and the speakers
 CLUB_ACOUSTIC_RUNS = (                      # (x0, y0, x1, y1, face): black fabric panels on the wall faces, skipping
-                                            # the vestibule, the back-bar, the doors and the champagne wall
-    (INT_X + INT_WALL, PARTITION_Y + PARTITION_T, INT_X + INT_WALL, VESTIBULE[1], FACE_E),
+                                            # the vestibule, the back-bar, the doors, the champagne wall and the
+                                            # SW speaker
+    (INT_X + INT_WALL, PARTITION_Y + PARTITION_T, INT_X + INT_WALL, CLUB_SW_SPEAKER[1] - CLUB_SW_SPEAKER_BAY / 2,
+     FACE_E),                               # 5d: the west wall's south run, broken for the SW speaker
+    (INT_X + INT_WALL, CLUB_SW_SPEAKER[1] + CLUB_SW_SPEAKER_BAY / 2, INT_X + INT_WALL, VESTIBULE[1], FACE_E),
     (INT_X + INT_WALL, VESTIBULE[3], INT_X + INT_WALL, SERVICE_BACK[1], FACE_E),
     (INT_X + INT_WALL, SERVICE_BACK[3], INT_X + INT_WALL, club_e, FACE_E),
     (INT_X + INT_WALL, PARTITION_Y + PARTITION_T, SPEAK_DOOR[0], PARTITION_Y + PARTITION_T, FACE_N),
@@ -2381,8 +2394,8 @@ def eclipse_fitout(v):
             out.append(v.circle(*halo_point(o, d), 0.35, fill=edge))
     for (x, y) in CLUB_ARRAYS + CLUB_VIP_SPEAKERS:
         out.append(v.rect(x - 1, y - 1, x + 1, y + 1, fill=BLACK, stroke=CLUB_INK, stroke_width=0.6))
-    bx, by = CLUB_BAR_SPEAKER
-    out.append(v.rect(bx, by - 1, bx + 1, by + 1, fill=BLACK, stroke=CLUB_INK, stroke_width=0.6))
+    for bx, by in (CLUB_BAR_SPEAKER, CLUB_SW_SPEAKER):
+        out.append(v.rect(bx, by - 1, bx + 1, by + 1, fill=BLACK, stroke=CLUB_INK, stroke_width=0.6))
     out.append(v.rect(*CLUB_LED_WALL, fill=edge, opacity="0.85"))
     for (x, y) in CLUB_LASERS:
         out.append(v.circle(x, y, 0.8, fill=violet))

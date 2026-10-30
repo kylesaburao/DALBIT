@@ -1494,7 +1494,8 @@
 <rect x="1978.00" y="563.50" width="11.00" height="8.25" fill="#b08b3a"/>
 <rect x="1909.25" y="684.50" width="16.50" height="5.50" fill="#57504a"/>
 <line x1="1928.50" y1="688.62" x2="2016.50" y2="688.62" stroke="#ffcf7a" stroke-width="2"/>
-<rect x="1851.50" y="481.00" width="1.38" height="203.50" fill="#1a1817" stroke="#57504a" stroke-width="0.4"/>
+<rect x="1851.50" y="640.50" width="1.38" height="44.00" fill="#1a1817" stroke="#57504a" stroke-width="0.4"/>
+<rect x="1851.50" y="481.00" width="1.38" height="154.00" fill="#1a1817" stroke="#57504a" stroke-width="0.4"/>
 <rect x="1851.50" y="382.00" width="1.38" height="22.00" fill="#1a1817" stroke="#57504a" stroke-width="0.4"/>
 <rect x="1851.50" y="258.25" width="1.38" height="30.25" fill="#1a1817" stroke="#57504a" stroke-width="0.4"/>
 <rect x="1851.50" y="683.12" width="11.00" height="1.38" fill="#1a1817" stroke="#57504a" stroke-width="0.4"/>
@@ -1544,6 +1545,7 @@
 <rect x="1942.25" y="621.25" width="5.50" height="5.50" fill="#161514" stroke="#e9dcc4" stroke-width="0.6"/>
 <rect x="1975.25" y="621.25" width="5.50" height="5.50" fill="#161514" stroke="#e9dcc4" stroke-width="0.6"/>
 <rect x="1851.50" y="332.50" width="2.75" height="5.50" fill="#161514" stroke="#e9dcc4" stroke-width="0.6"/>
+<rect x="1851.50" y="635.00" width="2.75" height="5.50" fill="#161514" stroke="#e9dcc4" stroke-width="0.6"/>
 <rect x="2099.00" y="409.50" width="2.75" height="66.00" fill="#f4f6f8" opacity="0.85"/>
 <circle cx="2082.50" cy="489.25" r="2.20" fill="#9b7bd8"/>
 <circle cx="2082.50" cy="395.75" r="2.20" fill="#9b7bd8"/>

@@ -320,7 +320,7 @@ local function platform(folder, zFloor)
 			)
 		end
 		Furniture.hood(m, g.cx, g.cy, g.hoodR, g.zU - Plan.TABLE_TOP_Z, Plan.Z_RAFT, true)
-		Furniture.seatResponse(m)
+		Furniture.seatResponse(m, g)
 		flush(folder)
 		local reach = g.depth / 2 + Plan.CHAIR_GAP + Plan.FLOOR_CUSHION
 		local across, along = alongX and p.y or p.x, alongX and p.x or p.y
