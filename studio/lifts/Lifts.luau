@@ -102,15 +102,15 @@ function Lifts.pick(openUntil: { number }, now: number, rng): number
 	return soonest
 end
 
--- n plan points in front of door inside the lobby (cfg: Step, SpotGap, SpotRow): rows across the door (along y), each
--- next row SpotGap further into the lobby
+-- n plan points in front of door inside the lobby (cfg: FrontStep, SpotGap, SpotRow): rows across the door (along y),
+-- the first FrontStep from the lobby wall's face, each next row SpotGap further into the lobby
 function Lifts.front(door, n: number, cfg): { { number } }
 	local out = {}
 	for i = 1, n do
 		local row = (i - 1) // cfg.SpotRow
 		local inRow = math.min(cfg.SpotRow, n - row * cfg.SpotRow)
 		local col = (i - 1) % cfg.SpotRow
-		local x = door.face + door.inward * (cfg.Step + row * cfg.SpotGap)
+		local x = door.face + door.inward * (cfg.FrontStep + row * cfg.SpotGap)
 		-- across, inward turned a quarter: the west bank's first spot is its southmost, the east bank's its northmost
 		local y = door.mid + door.inward * (col - (inRow - 1) / 2) * cfg.SpotGap
 		table.insert(out, { x, y })
