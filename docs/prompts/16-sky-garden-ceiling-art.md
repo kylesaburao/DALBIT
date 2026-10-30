@@ -1,0 +1,31 @@
+# Prompt 16: the Sky Garden's lit ceiling art (phase 5g, item 1)
+
+Written by the director session (`k-bbq-roblox-5c2-bf`) for b2, 2026-10-30. The user: "The ceiling art is priority 1". Offline design and build now; place work after the publish.
+
+````text
+This session builds the lit ceiling art over the Sky Garden at 181. Nothing more.
+
+The user (2026-10-30), with a reference photo (reference-images/sky-garden-lit-ceiling-art.png: a large backlit painted ceiling under a tower's overhang, glowing over a terrace's columns and glass guards at night): "I would like something like this in the Dalbit tower garden upper junction". Then "The ceiling art is priority 1".
+
+Read first: CLAUDE.md, docs/HANDOFF.md, docs/BUILDER.md (the process rules at the top), the ROADMAP 5g row, brief 15 (§1a item 3, §1c item 10 for the Sky Garden's plan) and studio/context (SkyGarden.luau, context_plan.py's garden block). Open docs/ops/* topic docs only when needed.
+
+## 1. The user's answers (2026-10-30)
+1. Placement: **the soffit over the Sky Garden** (rec): the underside of the structure above the garden at 181, over the terrace edge and the observation deck, seen from the garden and glowing out over the city like the photo.
+2. Imagery: **a Korean ink landscape** (against rec: painted maple branches): sansuhwa mountains and mist in ink washes with a few warm accents.
+3. Behaviour: **glow at night, slow drift** (rec): a softly lit painted ceiling by day; from dusk it glows, waking with the city lights (5d's DayNight tags), its colours breathing very slowly over minutes.
+4. Method: **a parts mosaic** (rec): a grid of thin glowing tiles, one colour each, forming the painting; no uploads.
+This is an exception to README §1's no-neon and one-warm-colour rules, for this ceiling only; record it in the README and DECISIONS.
+
+## 2. Who holds what
+- Offline now, in your own worktree off main; b1 [8c45f3] owns SkyGarden.luau and the garden plan, so agree with b1 where the soffit is and whether the art is its own constructor (recommended: its own module, its own plan block). DALBIT is held by b3 for the release check, then the user publishes; your place slot comes after the publish. TestPlace (b4's) or TestPlace2 (b1's) for a Studio look, with their owner's okay.
+
+## 3. Work
+1. Find or define the soffit: if nothing spans over the garden, propose (as a question) the smallest structure that gives the photo's effect (the junction's underside, a deck canopy).
+2. The image: author the ink landscape offline as a small colour grid (a script that paints mountains, mist and a few warm accents into a tile grid, palette in Kit), render it to a PNG for the user before building.
+3. The mosaic: thin tiles flush on the soffit, joints and coplanar clean, the part count stated (keep it modest; merge same-colour runs into longer tiles).
+4. The light: the night glow and the slow drift client-side from the sky clock, values in Kit.
+Delegate per docs/ops/subagents.md; Play on Sonnet.
+
+## 4. Questions and gates
+Questions to the director, numbered, with a recommendation. Lean gate: builds clean, the part total under the cap, joints and coplanar on the new model, one Sonnet Play look at noon and at night, two captures.
+````
