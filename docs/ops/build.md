@@ -214,7 +214,7 @@ run only from `execute_luau`): from a fresh session after the Rojo sync
 (`Build5o.kitFresh()` reads `fresh`),
 
 1. the Building rebuilt by "Build the fit-out and swap" (above; the lift
-   leaves are unlocked; the rows stay equal to `building.sums`);
+   leaves are unlocked, not Structural, tagged and given attributes);
 2. `Build5o.spawn("context", folder)`, polled with `Build5o.status`, then
    `Build5o.swap("context", folder)` (the old one to
    `ServerStorage.DalbitContext_Pre5o`);
@@ -223,17 +223,19 @@ run only from `execute_luau`): from a fresh session after the Rojo sync
    `Workspace.DalbitContext` (after the context);
 5. `Build5o.settings()` (FallenPartsDestroyHeight);
 6. the locks gate with `_G.gateRoots` the Building, the Context and the
-   District; rows to `studio/snapshots/context.sums`, `district.sums`,
-   `skygarden.sums`.
+   District, and the part counts per root against the cap; the Building's
+   joints and coplanar gate offline. No snapshot rows or `.sums` for the new
+   roots (DECISIONS 5o-29).
 
 Every Build5o function yields (task.wait) after each chunk, write or chunk's
 worth of counted parts: **no long non-yielding run in any Studio** (the
 user, 2026-10-30). For the same reason **the joints and coplanar gate never
-runs in Studio on the 5o builds**; it runs offline ([gates.md](gates.md)).
-The locks gate runs in Studio (fast on all three roots).
+runs in Studio on 5o's place run**; it runs on the Building only, offline
+([gates.md](gates.md)). The locks gate runs in Studio (fast on all three
+roots).
 
-Measured in b1's TestPlace2 (2026-10-30): Context 19,904 parts in 1.2 s, Sky
-Garden 7,073 in 0.4 s, District 71,634 in 4.2 s, Building 50,351 in 9.1 s.
+Measured in b1's TestPlace2 (2026-10-30): Building 50,423 parts, Context with
+the garden 27,088, District 69,763, 147,274 in all.
 
 ### Loading scripts into a place without Rojo
 

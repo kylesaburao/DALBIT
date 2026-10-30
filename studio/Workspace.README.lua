@@ -1981,10 +1981,10 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    unparented from fresh clones of DalbitContext, yielding after every
    chunk, and swaps each into the place a chunk per write, the live one
    to ServerStorage as <root>_Pre5o; Build5o.settings sets
-   Workspace.FallenPartsDestroyHeight (section 25). Each snapshot's rows
-   go to studio/snapshots/context.sums, district.sums and skygarden.sums,
-   and Workspace.Dalbit.Building's rows stay unchanged. Recipes in
-   docs/TOOLING.md and docs/detail-notes/5o/place-runbook.md.
+   Workspace.FallenPartsDestroyHeight (section 25). The 5o place run
+   takes no snapshot rows or .sums for the context, the district or the
+   Sky Garden; the Building is rebuilt for its unlocked lift leaves.
+   Recipes in docs/TOOLING.md and docs/detail-notes/5o/place-runbook.md.
 8. Modules reach the place through Rojo: default.project.json at the repo
    root maps the module and Script templates of ServerStorage.DalbitBuild
    and ServerStorage.DalbitContext, this README, the lifts
@@ -2027,10 +2027,11 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    end on its own. Any gap, out-of-plane or out-of-height offset over
    JOINT_TOL (a tenth of SEAM_W) that no other part fills is an offender;
    accepted exceptions go in the gate's EXEMPT list with a DECISIONS row.
-   The joints and coplanar gate runs in Studio on the Building only; the
-   context, the district, the Sky Garden, the traffic and the lift cars
-   are gated offline only, on the constructors built on a mock (the
-   user's rule: no long non-yielding run in Studio; docs/TOOLING.md).
+   The joints and coplanar gate runs in Studio on the Building; on 5o's
+   place run it runs on the Building only, offline on the constructors
+   built on a mock (the user's rule: no long non-yielding run in Studio;
+   docs/TOOLING.md). The context, the district, the Sky Garden, the
+   traffic and the lift cars are not gated.
    The same gate runs the coplanar check (z-fighting; Kit.Joint.coplanar):
    no two visible faces facing one way in one plane within COPLANAR_TOL may
    overlap; a decorative piece or a meeting member stands COPLANAR_SET off
@@ -2396,18 +2397,15 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   players and Hina yielding the decks are a later phase.
 
 - Phase 5o's place work (docs/detail-notes/5o/place-runbook.md), after 6a:
-  the Building rebuild for the unlocked lift leaves, the context, district
-  and Sky Garden swaps, the fall height, the locks gate, the new .sums
-  files and the two-player Play checks (every floor to every floor, shared
-  rides, the door reopen, the HUD inside only, 6a's NPC tickets). The
-  place's numbers in sections 18, 20 and 23 to 25 are TBD until then.
-- Phase 5o's Studio-only looks (the step agents' list): the cars' nose and
-  tail wedge slopes, the shophouse awnings, sign legibility at street
-  distance, glass behind glass in the six shops (Roblox draws no
-  transparent part behind Glass), the noodle bar's steam, the jeongja's
-  roof, the six street lobby pavilions against their towers' faces, Dragon
-  Garden's crown posts and spine collars, and DistrictPlan's source (about
-  270 KB) loading.
+  the preconditions; the Building rebuild for the unlocked lift leaves and
+  the context, district and Sky Garden builds and swaps; the fall height;
+  the locks gate; the Building's joints and coplanar gate offline; one
+  short Sonnet Play run (the ride G, 181, 150, 151 with the HUD and the
+  lift camera rumble, the street and the garden on foot, the console);
+  three captures (the street, the Sky Garden, the HUD); the close. The
+  place's numbers in sections 18, 20 and 23 to 25 are TBD until then. The
+  12-pair ride matrix, the per-item Studio looks, the two-player rides and
+  the sound and sky checks are in docs/ops/release-check.md section 5.
 - Streaming radii: StreamingTargetRadius and StreamingMinRadius can't be
   read from execute_luau; the user reads them for the record (the
   walkers' bodies appear inside StreamingTargetRadius plus a margin).
@@ -2422,10 +2420,9 @@ Workspace.DalbitContext, built by Context.build from the kit in
 ServerStorage.DalbitContext: the skyline, Dalbit's own tower and the air
 taxis (sections 13, 16), every tower at full detail from the ground
 (section 21), and the Sky Garden model (section 24). Built in Studio by
-b1's test build (TestPlace2, 2026-10-30): 19,904 parts (with the garden
-26,977), no lights in the towers; the locks gate 22,634 structural (the
-garden's 2,866 included) and 4,343 not. The place's rows (snapshot lines,
-checksum, studio/snapshots/context.sums retaken after the 5o swap): TBD.
+b1's test build (TestPlace2): 27,088 parts with the garden, no lights in
+the towers. The place's own counts: TBD. No snapshot rows or .sums for the
+new context.
 The skyline's and the own tower's parts are structural and locked (section
 17 item 9); the taxis (8 craft of 17 parts, 136) are not.
   Skyline    A Folder with one Persistent model per slot (NW, NE-a with
@@ -2497,12 +2494,10 @@ Finishes     Context.Finish, approved by the user (2026-10-28); everything
              (TowerGlass, TowerGlass, Kit Fin bronze). Section 7's "no
              painted accent colours" governs Dalbit itself; FrameRed is a
              neighbour's.
-Gates        The snapshot rows of Workspace.DalbitContext equal those of
-             its unparented build before the swap, and
-             Workspace.Dalbit.Building's are unchanged by the context
-             build; the sky (client-side) leaves both unchanged. The
-             joints and coplanar gate runs on the context offline only
-             (section 17 item 10). Recipes in docs/TOOLING.md and
+Gates        The build runs with no errors and the locks gate passes on
+             Workspace.DalbitContext; no snapshot rows or .sums, and no
+             joints and coplanar gate (section 17 item 10). Recipes in
+             docs/TOOLING.md and
              docs/detail-notes/5o/place-runbook.md.
 
 
@@ -2529,8 +2524,8 @@ The base        The near towers meet the district at their street lobby
                 podium round the G lobby hall (OWN.lobby_floors), which
                 the district builds.
 Streaming       Each tower one Persistent model (section 20).
-Counts          Context 19,904 parts in Studio (b1's TestPlace2 build,
-                2026-10-30; the place's own build TBD).
+Counts          Context with the garden 27,088 parts in Studio (b1's
+                TestPlace2 build; the place's own build TBD).
 
 
 22. THE LIFTS (phase 5o; docs/detail-notes/5o/lifts.md)
@@ -2591,9 +2586,11 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 to G and the doors hold until the cab is empty; every wait
                 honours its timeout. Staff never use the passenger lifts.
 Gates           The offline tests (studio/lifts/tests/run.luau,
-                lifts.luau). In Play: rides measured in b1's TestPlace2
-                (151 to 181 flush; 181 to G about 9 s; the HUD only
-                inside); the two-player checks TBD.
+                lifts.luau). In Play, one Sonnet run: the ride G, 181,
+                150, 151 with the HUD and the camera rumble, and the
+                console (b1's TestPlace2: 151 to 181 flush; 181 to G
+                about 9 s; the HUD only inside). The 12-pair matrix and
+                the two-player rides are in docs/ops/release-check.md.
 
 
 23. THE GROUND DISTRICT (phase 5o)
@@ -2660,10 +2657,9 @@ Lock            Walkable and fixed pieces structural (slabs, curbs, decks,
                 stairs, buildings' shells and signs, the shops' interior
                 shells); furniture, lamps, signal lenses, light boxes,
                 open leaves and cars not.
-Counts          71,634 parts, 423 lights, world Y -2015 to -1871 in b1's
-                TestPlace2 build (2026-10-30); locks 58,817 structural and
-                12,817 not. The place's rows (studio/snapshots/
-                district.sums): TBD.
+Counts          69,763 parts, world Y -2015 to -1871 in b1's TestPlace2
+                build; the place's own counts: TBD. No snapshot rows or
+                .sums for the district.
 
 
 24. THE SKY GARDEN (phase 5o)
@@ -2697,9 +2693,9 @@ Model           Workspace.DalbitContext.SkyGarden, its sub-models Atomic;
                 the pool, stepping stones and the jeongja's structure;
                 telescopes, plates, benches, lanterns, cushions, the tea
                 table, lights, plants and rocks not.
-Counts          7,073 parts, 30 lights in b1's TestPlace2 build
-                (2026-10-30); 2,866 structural, 16 seats offline. The
-                place's rows (studio/snapshots/skygarden.sums): TBD.
+Counts          16 seats offline; the garden's parts are in the Context's
+                27,088 in b1's TestPlace2 build. No snapshot rows or
+                .sums for the garden.
 
 
 25. FLOORS AND LANDINGS: G, 150, 151, 181 (phase 5o)

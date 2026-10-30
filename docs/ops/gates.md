@@ -194,9 +194,9 @@ for the locks gate. What it counts, its tolerances and its exemptions are in
 the script's header; each exemption is also a row in DECISIONS (5j). Brief:
 `docs/prompts/12-joints.md`.
 
-On the 5o builds (the district, the Sky Garden, the towers from the ground,
-the lifts) it never runs in Studio (no long non-yielding run, the user,
-2026-10-30); it runs offline (below).
+On 5o's place run it gates the Building only, offline (no long non-yielding
+run in Studio, the user, 2026-10-30; below); the district, the Sky Garden, the
+towers from the ground and the lifts are not gated (DECISIONS 5o-29).
 
 ## 5o offline harnesses
 
@@ -224,7 +224,8 @@ and district ones into `studio/context/tests/`, the joints one into
   own|skyline|traffic|lifts|garden|district`
   (`/private/tmp/claude-501/-Users-kyle-Desktop-k-bbq-roblox-5c2/3429d6c0-d70e-4251-a8ca-49ce7756dbf8/scratchpad/h/`):
   builds each family on build_mock_test's mock and runs
-  `studio/gates/joints.luau` on it. The only 5o joints gate.
+  `studio/gates/joints.luau` on it. 5o's place run uses it for the Building
+  only.
 - b1's step G mock
   (`/private/tmp/claude-501/-Users-kyle-Desktop-k-bbq-roblox-5c2/3d80ea50-b050-4dc0-9a2b-c0415608037d/scratchpad/b5o/run.sh <repo>`):
   the real Kit and every DalbitContext module on count-b's Roblox mock,
