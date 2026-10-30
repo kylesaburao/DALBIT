@@ -467,6 +467,8 @@ function Systems.Lower(f)
 		{ lg[1], lg[2] + lt, lg[1] + lt, lg[4] - lt }, { lg[3] - lt, lg[2] + lt, lg[3], lg[4] - lt } } do
 		Kit.box(lounge, "RimRiser", q[1], q[2], zLounge, q[3], q[4], zL, F.EclipseFloor)
 	end
+	-- a sunken floor: structure, locked
+	Kit.structural(lounge)
 	flushLounge(f)
 	-- dance pit: rim riser, a DANCE_STEP-wide step at half depth, the floor at PIT_DEPTH; the step
 	-- and the floor in polished black stone
@@ -497,6 +499,8 @@ function Systems.Lower(f)
 			Facade.balustrade(pit, "RimRail", ax, y, bx, y, zStep, zL + Plan.BALUSTRADE_H)
 		end
 	end
+	-- the pit's floor, steps and rim rail: structure, locked
+	Kit.structural(pit)
 	flushPit(f)
 	-- VIP ledge, one riser up, railed outside its north, west and east edges but for the gap
 	local vip, flushVip = Kit.chunk("VipLedge")
@@ -511,6 +515,8 @@ function Systems.Lower(f)
 			Facade.balustrade(vip, "Rail", r[1], cy, r[3], cy, zL, zRail)
 		end
 	end
+	-- a raised floor and its guards: structure, locked (the rail strips are their own chunk, unlocked)
+	Kit.structural(vip)
 	flushVip(f)
 	-- perimeter walls behind the facade, each length in its zone's finish; none along UMBRA and
 	-- ECLIPSE, which are open to their tinted facade
@@ -1648,6 +1654,8 @@ local function clubRig(f)
 	flush(f)
 	m, flush = Kit.chunk("PitNosings")
 	Club.pitNosings(m, dn, Plan.DANCE_STEP, zL, zL - Plan.PIT_DEPTH / 2, Plan.PIT_RAILS, D.FINISH_T)
+	-- the nosings are locked with the steps they edge
+	Kit.structural(m)
 	flush(f)
 	m, flush = Kit.chunk("Speakers")
 	local v = Plan.VIP_LEDGE
@@ -1927,6 +1935,8 @@ local function clubFurniture(f)
 	end
 	m, flush = Kit.chunk("LoungeNosings")
 	Club.rimLines(m, Plan.CLUB_LOUNGE, zL, { "S", "W", "E" }, covers)
+	-- the nosings are locked with the steps they edge
+	Kit.structural(m)
 	flush(f)
 	m, flush = Kit.chunk("Mirrors")
 	local lg = Plan.CLUB_LOUNGE
@@ -1957,6 +1967,8 @@ local function clubFurniture(f)
 	local rd = Plan.VIP_RESTROOM_DOOR
 	Club.decorDoor(m, "x", rd[1], rd[2], Plan.PARTITION_Y + Plan.PARTITION_T, 1, zVip, zVip + Plan.DOOR_H,
 		{ casing = F.ClubFurniture, leaf = F.ClubDoor, trim = F.ClubTrim }, "VIP")
+	-- a door that never opens is cladding on the partition: structure, locked
+	Kit.structural(m)
 	flush(f)
 	m, flush = Kit.chunk("ChampagneWall")
 	local ax, a0, a1, c, out, z0, rows = champagneWall()
@@ -1982,7 +1994,8 @@ function Zones.Lower.Eclipse(f)
 	local m, flush = Kit.chunk("DjPlatform")
 	local zP, console, zConsole = clubConsole()
 	local p = inMullions(Plan.DJ_PLATFORM)
-	Kit.box(m, "Plinth", p[1], p[2], zL, p[3], p[4], zP, F.ClubFurniture)
+	-- the plinth is a raised floor: structure, locked; the console, stacks and monitors stay editable
+	Kit.structural(Kit.box(m, "Plinth", p[1], p[2], zL, p[3], p[4], zP, F.ClubFurniture))
 	Fitout.block(m, "Console", console, zP, zConsole, F.ClubFurniture, { kick = ALL_SIDES, led = "W" })
 	for i, q in Plan.DJ_CLUB_SPEAKERS do
 		Club.speakerStack("Speaker_" .. i, inMullions(q), zP, zP + Plan.SPEAKER_H, "W").Parent = m
