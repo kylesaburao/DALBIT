@@ -96,11 +96,24 @@ function Build:model(name)
 	return m
 end
 
--- The open chunk of a model's family, flushed (and locked when structural) once it holds D.chunk parts.
-function Build:sink(name, family, structural)
+-- The open chunk of a model's family, flushed (and locked when structural) once it holds D.chunk parts. A family
+-- built in groups (`grouped`: furniture whose pieces sit in their own models) counts its parts, and is flushed once
+-- another group as large as the last would take it over D.chunk.
+function Build:sink(name, family, structural, grouped)
 	local key = name .. "_" .. family
 	local s = self.sinks[key]
-	if s and #s.m:GetChildren() >= D.chunk then
+	local full = s and #s.m:GetChildren() >= D.chunk
+	if s and grouped then
+		local n = 0
+		for _, d in s.m:GetDescendants() do
+			if d:IsA("BasePart") then
+				n += 1
+			end
+		end
+		s.group, s.parts = n - (s.parts or 0), n
+		full = n + s.group > D.chunk
+	end
+	if full then
 		self:close(key)
 		s = nil
 	end
@@ -512,31 +525,121 @@ local function signals(B)
 	end
 end
 
+-- ----------------------------------------------------------------------------- 5g places: shared
+-- The places (5g): DistrictPlan.PLACES (district_plan.py's "5g places" block) holds their layout and values; the
+-- house's constructors (Build's Fitout, Furniture, Props, Hall) build the benches, stools, tables, props and lanterns
+-- at world heights (GZ + z). Fixed pieces (paving lines, inlays, benches, the totem, the pool's basin, ring and
+-- stones, the market's coping line) are structural; tents, tables, stools, props, lanterns, every lit glow and the
+-- ring's mirror image are not.
+local BM = game:GetService("ServerStorage").DalbitBuild.Build
+local Fitout = require(BM.Fitout)
+local Furniture = require(BM.Furniture)
+local Props = require(BM.Props)
+local Hall = require(BM.Hall)
+local PL = DP.PLACES
+local PD = PL.D
+local SET = KD.COPLANAR_SET
+local DN = Kit.Atmosphere.DayNight
+local DUSK = DN.kinds[DN.street]   -- the places' glow and bulbs light with the street lamps
+local function dusk(part)
+	return Kit.dayNight(part, DUSK)
+end
+
+-- Paving lines: each family in its own layer of COPLANAR_SET steps, from one step over the floor (so no line's
+-- underside lies in the plane of a foot, a kick or a step standing on the floor), the lines along y twice as thick as
+-- those along x, so no two lines share a face where they cross and the two axes are never one joint family.
+local LAYER = {}
+local TOP = SET                  -- then over every paving line: the brass axis line, the inlay, the mats
+for _, k in { "xjoint", "yjoint", "xband", "yband" } do
+	local t = (string.sub(k, 1, 1) == "y" and 2 or 1) * SET
+	LAYER[k] = { TOP, TOP + t }
+	TOP += t
+end
+
 -- -------------------------------------------------------------------------- the deck and the bridges
+-- The deck: the walking slab, the edge beams (in two runs with a recessed brass line between them at mid-height, as
+-- the mega-decks' edge bands), cross beams, columns with brass rings at the base and under the capital (as the
+-- mega-columns'), the guards with bronze posts every PLACES post step; paving bands across the walk, a mat in a brass
+-- ring at each stair's head, glow strips recessed between dark lips in the soffit where the deck shades a sidewalk
+-- (on at dusk), and brass-on-dark-stone signs hung in the sign band under the edge beams at stair heads and bridge
+-- ends (Korean over English).
 local function deck(B)
-	local K = G.deck
+	local K, PK = G.deck, PL.deck
 	local under = DZ - DP.DECK.depth
+	local soffit = DZ - D.slab_t
 	for _, r in K.slabs do
 		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
-		rect(B:sink(spanAt(cx, cy), "Deck", true), "DeckSlab", r, DZ - D.slab_t, DZ, F.Deck)
+		rect(B:sink(spanAt(cx, cy), "Deck", true), "DeckSlab", r, soffit, DZ, F.Deck)
 	end
-	for _, pts in K.beams do
+	local mid, hb = (under + soffit) / 2, KD.BRASS_LINE / 2
+	for i, pts in K.beams do
 		local x, y = midpoint(pts)
-		planRun(B:sink(spanAt(x, y), "Deck", true), "EdgeBeam", { closed = true, pts = pts }, D.beam_w, under,
-			DZ - D.slab_t, F.Structure)
+		local m = B:sink(spanAt(x, y), "Deck", true)
+		planRun(m, "EdgeBeam", { closed = true, pts = pts }, D.beam_w, under, mid - hb, F.Structure)
+		planRun(m, "EdgeBeam", { closed = true, pts = pts }, D.beam_w, mid + hb, soffit, F.Structure)
+		planRun(m, "EdgeBrass", { closed = true, pts = PK.brass[i] }, D.beam_w - KD.RECESS, mid - hb, mid + hb, P.Brass,
+			nil, DECOR)
 	end
 	for _, r in K.cross do
-		rect(B:sink(spanAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2), "Deck", true), "CrossBeam", r, under, DZ - D.slab_t,
+		rect(B:sink(spanAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2), "Deck", true), "CrossBeam", r, under, soffit,
 			F.Structure)
 	end
+	local ring = D.col_r + KD.RECESS
 	for _, c in K.cols do
 		local m = B:sink("Deck_" .. c[3], "Deck", true)
-		W.cylinder(m, "Column", c[1], c[2], 0, under - D.cap.h, D.col_r, F.Structure)
-		W.cylinder(m, "ColumnCap", c[1], c[2], under - D.cap.h, under, D.col_r + D.cap.grow, F.Structure)
+		local zc = under - D.cap.h
+		W.cylinder(m, "Column", c[1], c[2], 0, zc, D.col_r, F.Structure)
+		W.cylinder(m, "ColumnCap", c[1], c[2], zc, under, D.col_r + D.cap.grow, F.Structure)
+		W.cylinder(m, "ColumnRing", c[1], c[2], 0, KD.RING_H, ring, P.Brass, DECOR)
+		W.cylinder(m, "ColumnRing", c[1], c[2], zc - KD.RING_H, zc, ring, P.Brass, DECOR)
 	end
 	for _, run in K.guards do
 		local x, y = midpoint(run.pts)
 		guard(B:sink(spanAt(x, y), "Deck", true), run, DZ)
+	end
+	local w = PD.post.w
+	local z0, z1 = DZ + D.shoe.h, DZ + D.guard_h - D.rail.h
+	for _, q in PK.posts do
+		W.boxAt(B:sink(spanAt(q[1], q[2]), "Deck", true), "GuardPost", q[1], q[2], (z0 + z1) / 2, w, w, z1 - z0, 0, P.Fin)
+	end
+	-- bands: one COPLANAR_SET over the walk (clear of a foot's plane), those along y twice as thick as those along x
+	for _, r in PK.bands do
+		local t = (r[3] - r[1] > r[4] - r[2] and 1 or 2) * SET
+		rect(B:sink(spanAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2), "Deck", true), "DeckBand", r, DZ + SET, DZ + SET + t,
+			P.Stone, DECOR)
+	end
+	local bw = KD.BRASS_LINE
+	for _, r in PK.mats do
+		local m = B:sink(spanAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2), "Deck", true)
+		Kit.trimRect(m, "MatRing", r, GZ + DZ + TOP, GZ + DZ + TOP + SET, bw, P.Brass, DECOR)
+		rect(m, "Mat", { r[1] + bw, r[2] + bw, r[3] - bw, r[4] - bw }, DZ + TOP, DZ + TOP + SET, Kit.Finish.Mat, DECOR)
+	end
+	-- soffit strips {at, from, to, axis}: a strip along `axis` at `at` across it, from edge beam to edge beam
+	local g, l = KD.GLOW_W / 2, PD.strip.lip
+	for _, s in PK.strips do
+		local function band(a0, a1)
+			if s[4] == "x" then
+				return { s[2], s[1] + a0, s[3], s[1] + a1 }
+			end
+			return { s[1] + a0, s[2], s[1] + a1, s[3] }
+		end
+		local q = band(-g, g)
+		local name = spanAt((q[1] + q[3]) / 2, (q[2] + q[4]) / 2)
+		dusk(rect(B:sink(name, "DeckLights", false), "SoffitGlow", q, soffit - KD.DIFFUSER_T, soffit, P.Glow, DECOR))
+		rect(B:sink(name, "Deck", true), "SoffitLip", band(-g - l, -g), soffit - PD.strip.drop, soffit, P.Hood, DECOR)
+		rect(B:sink(name, "Deck", true), "SoffitLip", band(g, g + l), soffit - PD.strip.drop, soffit, P.Hood, DECOR)
+	end
+	-- signs {x0, y0, x1, y1, face, Korean, English}: the panel's top on the edge beam's underside, a brass line along
+	-- the lettered face's lower edge
+	local S = PD.sign
+	for _, q in PK.signs do
+		local m = B:sink(spanAt((q[1] + q[3]) / 2, (q[2] + q[4]) / 2), "Deck", true)
+		local panel = W.box(m, "DeckSign", q[1], q[2], under - S.h, q[3], q[4], under, F.Blade)
+		lettering(panel, Fitout.SIDE_FACE[q[5]], { q[6], q[7] }, S.pps, S.text)
+		local d = KD.BRASS_LINE_D
+		local r = ({ N = { q[1], q[4], q[3], q[4] + d }, S = { q[1], q[2] - d, q[3], q[2] },
+			E = { q[3], q[2], q[3] + d, q[4] }, W = { q[1] - d, q[2], q[1], q[4] } })[q[5]]
+		rect(m, "DeckSignBrass", r, under - S.h, under - S.h + bw, P.Brass, DECOR)
 	end
 end
 
@@ -648,6 +751,261 @@ local function stairs(B)
 end
 
 -- --------------------------------------------------------------------- Dalbit's south side: the plaza
+-- A paving line {x0, y0, x1, y1, axis, kind} (a centre segment) on a floor at z: a joint in the house's grout
+-- (Concrete) joint_w wide, a band of the darker paving band_w wide.
+local function pavingLine(m, q, z)
+	local band = q[6] == "band"
+	local h = (band and PD.band_w or PD.joint_w) / 2
+	local L = LAYER[q[5] .. q[6]]
+	local f = band and P.Paving or P.Concrete
+	local name = band and "PavingBand" or "PavingJoint"
+	if q[5] == "x" then
+		return W.box(m, name, q[1], q[2] - h, z + L[1], q[3], q[2] + h, z + L[2], f, DECOR)
+	end
+	return W.box(m, name, q[1] - h, q[2], z + L[1], q[1] + h, q[4], z + L[2], f, DECOR)
+end
+
+-- The plaza: paving joints and bands, the brass axis line from the boulevard to the tower, the wordmark inlay on
+-- the axis, the long dark-stone benches and the wayfinding totem.
+local function plaza(B)
+	local Z = PL.plaza
+	for _, q in Z.joints do
+		pavingLine(B:sink(regionAt((q[1] + q[3]) / 2, (q[2] + q[4]) / 2), "Plaza", true), q, 0)
+	end
+	local h = KD.BRASS_LINE / 2
+	for _, a in Z.axis do
+		W.box(B:sink(regionAt(a[1], (a[2] + a[4]) / 2), "Plaza", true), "AxisBrass", a[1] - h, a[2], TOP, a[3] + h, a[4],
+			TOP + SET, P.Brass, DECOR)
+	end
+	-- the inlay: a brass ring, a dark-stone plate, "달빛 DALBIT" in brass upright to people walking to the doors
+	-- (a Top-face SurfaceGui reads with its top toward the part's local -X, plan west unturned: the plate turns a
+	-- right angle clockwise, its yaw facing east's, so that is plan north)
+	local r = PD.inlay
+	local m = B:sink(regionAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2), "Plaza", true)
+	local w = KD.INLAY_RING
+	Kit.trimRect(m, "InlayRing", r, GZ + TOP, GZ + TOP + SET, w, P.Brass, DECOR)
+	local sx, sy = r[3] - r[1] - 2 * w, r[4] - r[2] - 2 * w
+	local plate = W.boxAt(m, "InlayPlate", (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, TOP + SET / 2, sy, sx, SET,
+		Fitout.FACING.E, P.BlackStone, DECOR)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = PD.inlay_pps
+	gui.LightInfluence = KD.WORDMARK_LIGHT
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = P.Invisible.Transparency
+	label.Text = "달빛 DALBIT"
+	label.Font = KD.SIGN_FONT
+	label.TextSize = PD.inlay_text * sy * PD.inlay_pps
+	label.TextColor3 = P.Brass[2]
+	label.Parent = gui
+	gui.Parent = plate
+	-- benches: Fitout.bench in dark stone, a Seat per seat pitch, facing the pool or the axis
+	for _, b in PD.benches do
+		local q = b[1]
+		Fitout.bench(B:sink(regionAt(q[1], q[2]), "Plaza", true), q, GZ, GZ + Plan.SEAT_Z, Fitout.FACING[b[2]],
+			P.BlackStone)
+	end
+	-- the totem: a dark-stone stele on a wider base with a brass cap, its lines in brass on its south face
+	local T = PD.totem
+	local c = T.c
+	m = B:sink(regionAt(c[1], c[2]), "Plaza", true)
+	local hw, hd = T.w / 2, T.d / 2
+	W.box(m, "TotemBase", c[1] - hw - T.base, c[2] - hd - T.base, 0, c[1] + hw + T.base, c[2] + hd + T.base, T.base,
+		P.BlackStone)
+	local body = W.box(m, "Totem", c[1] - hw, c[2] - hd, T.base, c[1] + hw, c[2] + hd, T.h - T.cap, P.BlackStone)
+	W.box(m, "TotemCap", c[1] - hw, c[2] - hd, T.h - T.cap, c[1] + hw, c[2] + hd, T.h, P.Brass)
+	local lines = {}
+	for _, pair in PD.totem_lines do
+		table.insert(lines, pair[1])
+		table.insert(lines, pair[2])
+	end
+	lettering(body, Fitout.SIDE_FACE.S, lines, PD.board.pps, 1 / (2 * #lines))
+end
+
+-- The moon ring and its plinth, at heights over the water (zmap maps a height over the water's top to a z: the
+-- ring itself, or its mirror image under the water): the plinth in dark stone on a recessed kick with a brass line
+-- round its top, and the ring, a brass tube in segments about seg long round its centre line, with a glow line
+-- along its inner face that lights at dusk.
+local function moonRing(m, glow, zmap, prefix, opts, glowOpts)
+	local Rg, Pn = PD.ring, PD.plinth
+	local x, y = Rg.x, Rg.y
+	local function box(name, x0, y0, h0, x1, y1, h1, finish, o)
+		local za, zb = zmap(h0), zmap(h1)
+		return W.box(m, prefix .. name, x0, y0, math.min(za, zb), x1, y1, math.max(za, zb), finish, o)
+	end
+	local hw, hd, k = Pn.w / 2, Pn.d / 2, KD.KICK_D
+	box("PlinthKick", x - hw + k, y - hd + k, 0, x + hw - k, y + hd - k, KD.KICK_H, P.BlackStone, opts)
+	box("Plinth", x - hw, y - hd, KD.KICK_H, x + hw, y + hd, Pn.h, P.BlackStone, opts)
+	local o = KD.BRASS_LINE_D / 2
+	local za, zb = zmap(Pn.h - KD.BRASS_LINE), zmap(Pn.h)
+	planRun(m, prefix .. "PlinthBrass", { closed = true, pts = { { x - hw - o, y - hd - o }, { x + hw + o, y - hd - o },
+		{ x + hw + o, y + hd + o }, { x - hw - o, y + hd + o } } }, KD.BRASS_LINE_D, math.min(za, zb), math.max(za, zb),
+		P.Brass, nil, opts)
+	local R = Rg.d / 2 - Rg.r
+	local Ri = R - Rg.r
+	local n = math.ceil(2 * math.pi * R / Rg.seg)
+	local zc = Pn.h + R
+	for i = 0, n - 1 do
+		local a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+		W.tube(m, prefix .. "MoonRing", x + R * math.cos(a0), y, zmap(zc + R * math.sin(a0)), x + R * math.cos(a1), y,
+			zmap(zc + R * math.sin(a1)), Rg.r, P.Brass, opts)
+		dusk(W.tube(glow, prefix .. "MoonRingGlow", x + Ri * math.cos(a0), y, zmap(zc + Ri * math.sin(a0)),
+			x + Ri * math.cos(a1), y, zmap(zc + Ri * math.sin(a1)), Rg.glow_r, P.Glow, glowOpts))
+	end
+end
+
+-- The moon pool: its coping with a brass rim line, the water (GardenWater: part clear, collidable, so people walk on
+-- it) over a dark-stone basin down to PLACES.pool_bed, the moon ring on its plinth standing on the water with its
+-- mirror image under it (the water shows it as the ring's reflection), stepping stones behind the ring, two seokdeung
+-- on the walks beside it and lotus pads in the corners.
+local function pool(B)
+	local r = G.pool.rect
+	local name = regionAt(r[1], r[2])
+	local m = B:sink(name, "Plaza", true)
+	local p = B:sink(name, "PoolProps", false)       -- its own family: the ring's glow, its mirror, lanterns, lotus
+	local c = D.pool.coping
+	local h = c / 2
+	local function loop(i)
+		return { closed = true, pts = { { r[1] + i, r[2] + i }, { r[3] - i, r[2] + i }, { r[3] - i, r[4] - i },
+			{ r[1] + i, r[4] - i } } }
+	end
+	planRun(m, "PoolCoping", loop(h), c, ROAD_Z, 0, F.Setts)
+	planRun(m, "PoolRim", loop(c - KD.BRASS_LINE / 2), KD.BRASS_LINE, 0, SET, P.Brass, nil, DECOR)
+	local zw = -D.pool.water
+	local bed = PL.pool_bed
+	local inner = { r[1] + c, r[2] + c, r[3] - c, r[4] - c }
+	rect(m, "PoolWater", inner, ROAD_Z, zw, CF.GardenWater)
+	planRun(m, "PoolBasinWall", loop(h), c, bed, ROAD_Z, P.BlackStone)
+	rect(m, "PoolBasin", r, bed - D.ground_t, bed, P.BlackStone)
+	local mirror = { decor = true, CastShadow = false }
+	moonRing(m, p, function(z)
+		return zw + z
+	end, "", SOLID, mirror)
+	moonRing(p, p, function(z)
+		return ROAD_Z - z
+	end, "Mirror", mirror, mirror)
+	-- stepping stones across the pool behind the ring, from the basin's floor to the paving's level
+	local S = PD.stones
+	local n = math.floor((inner[3] - inner[1]) / S.pitch)
+	local x0 = (inner[1] + inner[3]) / 2 - (n - 1) * S.pitch / 2
+	for i = 0, n - 1 do
+		local x = x0 + i * S.pitch
+		W.box(m, "SteppingStone", x - S.w / 2, S.y - S.d / 2, bed, x + S.w / 2, S.y + S.d / 2, 0, P.Stone)
+	end
+	for _, q in PD.lanterns do
+		local _, fire = Hall.seokdeung(p, q, GZ)
+		dusk(fire)
+	end
+	-- lotus: pads (Kit.Detail's lotus sizes) round each cluster's centre, none overlapping another, a flower on the
+	-- first pad of each
+	local rng = Random.new(KD.LOTUS_SEED)
+	local Lo = PD.lotus
+	for _, q in Lo.clusters do
+		local placed = {}
+		for k = 1, Lo.pads do
+			local pr = KD.LOTUS_PAD_R[(k - 1) % #KD.LOTUS_PAD_R + 1]
+			for _ = 1, Lo.pads * Lo.pads do
+				local x = q[1] + rng:NextNumber(-Lo.spread, Lo.spread)
+				local y = q[2] + rng:NextNumber(-Lo.spread, Lo.spread)
+				local free = x - pr > inner[1] and x + pr < inner[3] and y - pr > inner[2] and y + pr < inner[4]
+				for _, o in placed do
+					free = free and math.sqrt((x - o[1]) ^ 2 + (y - o[2]) ^ 2) > pr + o[3]
+				end
+				if free then
+					table.insert(placed, { x, y, pr })
+					local zt = Props.disc(p, "LotusPad", x, y, GZ + zw, pr, KD.LOTUS_PAD_T, P.Greens)
+					if k == 1 then
+						local zf = Props.disc(p, "LotusFlower", x, y, zt, KD.LOTUS_FLOWER_R, KD.LOTUS_FLOWER_H, P.Pork)
+						Props.disc(p, "LotusHeart", x, y, zf, KD.LOTUS_HEART_R, KD.LOTUS_PAD_T, P.Oak)
+					end
+					break
+				end
+			end
+		end
+	end
+end
+
+-- A pojangmacha tent stall on plan rect r (its counter along the south edge, facing the pit) on the floor zs: corner
+-- and gable posts, a ridge pole, the canvas roof in two slopes from the eaves to the ridge, back and side flaps and a
+-- front valance, a walnut counter with a stainless top set with a griddle, a pot and a tray of food, a painted menu
+-- board under the valance, and counter stools. i picks its name, cloth and food.
+local CLOTHS = { Kit.Finish.DiningWear, P.OatmealLinen, P.CharcoalWool }
+local FOODS = { P.Kimchi, P.Pork, P.Greens, P.Beef }
+local function tent(m, r, zs, i)
+	local S, T = D.market, PD.tent
+	local cloth = CLOTHS[(i - 1) % #CLOTHS + 1]
+	local ze, zr = zs + S.stall_h, zs + S.stall_h + T.rise
+	local ym = (r[2] + r[4]) / 2
+	local hp = T.post / 2
+	for _, x in { r[1] + hp, r[3] - hp } do
+		for _, y in { r[2] + hp, r[4] - hp } do
+			W.boxAt(m, "TentPost", x, y, (zs + ze) / 2, T.post, T.post, ze - zs, 0, F.Metal)
+		end
+		W.boxAt(m, "TentPost", x, ym, (zs + zr - T.ridge) / 2, T.post, T.post, zr - T.ridge - zs, 0, F.Metal)
+	end
+	W.box(m, "TentRidge", r[1], ym - T.ridge / 2, zr - T.ridge, r[3], ym + T.ridge / 2, zr, F.Metal)
+	for _, yy in { r[2], r[4] } do
+		slope(m, "TentRoof", { (r[1] + r[3]) / 2, yy, ze }, { (r[1] + r[3]) / 2, ym, zr }, r[3] - r[1], T.cloth, cloth,
+			DECOR)
+	end
+	-- the flaps and valance hang inside the posts (their outer faces on the posts' inner faces), the side flaps
+	-- running from the valance's back face to the back flap's inner face
+	local p0, p1 = r[1] + T.post, r[3] - T.post
+	W.box(m, "TentFlap", p0, r[4] - T.post - T.cloth, ze - T.flap, p1, r[4] - T.post, ze, cloth, DECOR)
+	for _, x in { p0, p1 - T.cloth } do
+		W.box(m, "TentFlap", x, r[2] + T.post + T.cloth, ze - T.flap, x + T.cloth, r[4] - T.post - T.cloth, ze, cloth,
+			DECOR)
+	end
+	W.box(m, "TentValance", p0, r[2] + T.post, ze - T.valance, p1, r[2] + T.post + T.cloth, ze, cloth, DECOR)
+	-- the counter
+	local x0, x1 = r[1] + T.post, r[3] - T.post
+	local y0, y1 = r[2] + T.post, r[2] + T.post + S.counter_d
+	local zc = zs + S.counter_h
+	W.box(m, "StallCounter", x0, y0, zs, x1, y1, zc - KD.TOP_T, P.Walnut)
+	W.box(m, "StallTop", x0, y0, zc - KD.TOP_T, x1, y1, zc, P.Stainless)
+	local cy = (y0 + y1) / 2
+	local pr = S.counter_d / 2 - KD.TOP_T            -- the pot's radius: inside the counter's depth
+	local fittings = {
+		function(x)
+			W.box(m, "Griddle", x - S.counter_d / 2, y0 + KD.TOP_T, zc, x + S.counter_d / 2, y1 - KD.TOP_T, zc + KD.TOP_T,
+				P.Grate)
+		end,
+		function(x)
+			local zp = Props.disc(m, "StallPot", x, cy, GZ + zc, pr, S.counter_d / 2, P.Stainless)
+			Props.disc(m, "StallPotLid", x, cy, zp, pr, KD.TOP_T, P.Hood)
+		end,
+		function(x)
+			Props.gastronorm(m, x, cy, GZ + zc, 0, FOODS[(i - 1) % #FOODS + 1])
+		end,
+	}
+	for k, x in Props.spread(x0, x1, #fittings) do
+		fittings[k](x)
+	end
+	-- the menu board, hung under the valance at the front
+	local Bd = PD.board
+	local xm = (r[1] + r[3]) / 2
+	local board = W.box(m, "StallBoard", xm - Bd.w / 2, r[2] + T.post, ze - T.valance - Bd.h, xm + Bd.w / 2,
+		r[2] + T.post + Bd.t, ze - T.valance, F.Blade, DECOR)
+	lettering(board, Fitout.SIDE_FACE.S, PD.stall_names[(i - 1) % #PD.stall_names + 1], Bd.pps, Bd.text)
+	-- counter stools along its front
+	local n = math.floor((x1 - x0) / Plan.SEAT_PITCH)
+	for _, x in Props.spread(x0, x1, n) do
+		Furniture.stool(m, "CounterStool", x, y0 - Plan.STOOL_HALF, Fitout.FACING.N, GZ + zs, GZ + zs + Plan.BAR_SEAT_Z,
+			"post", { seat = P.CharcoalWool, post = F.Metal })
+	end
+end
+
+-- A strings' wire's height at plan x: a parabola sagging STRING_SAG from its ends at za to its middle.
+local function stringZ(x, x0, x1, za)
+	local t = (x - (x0 + x1) / 2) / ((x1 - x0) / 2)
+	return za - KD.STRING_SAG + KD.STRING_SAG * t * t
+end
+
+-- The sunken market: floor, walls, caps, units and their ceilings, the guard round the opening (as built in 5o);
+-- a brass line along each cap's pit-side top edge, the floor's joints, the tent stalls, tables with stools, and the
+-- strings of bulbs from guard to guard over the pit, its one visible light (on at dusk).
 local function market(B)
 	local K = G.market
 	local name = regionAt(K.floor[1], K.floor[2])
@@ -659,8 +1017,14 @@ local function market(B)
 	for _, w in K.walls do
 		rect(m(), "RetainingWall", w, zs, G.unit_ceiling_z, F.Structure)
 	end
+	local pit = DP.SUNKEN.rect
 	for _, c in K.caps do
 		rect(m(), "WallCap", c, G.unit_ceiling_z, 0, F.Structure)
+		-- the cap's face toward the pit: its south face on the north wall, its north face on the south wall
+		local north = (c[2] + c[4]) / 2 > (pit[2] + pit[4]) / 2
+		local f = north and c[2] or c[4]
+		local o = north and -KD.BRASS_LINE_D or KD.BRASS_LINE_D
+		W.box(m(), "CopingBrass", c[1], math.min(f, f + o), -KD.BRASS_LINE, c[3], math.max(f, f + o), 0, P.Brass, DECOR)
 	end
 	for _, w in K.units do
 		rect(m(), "UnitWall", w, zs, G.unit_ceiling_z, F.Structure)
@@ -671,35 +1035,66 @@ local function market(B)
 	for _, run in K.guards do
 		guard(m(), run, 0)
 	end
-	local S = D.market
-	for _, r in K.stalls do
-		local p = B:sink(name, "PlazaProps", false)
-		for _, x in { r[1] + S.stall_post / 2, r[3] - S.stall_post / 2 } do
-			for _, y in { r[2] + S.stall_post / 2, r[4] - S.stall_post / 2 } do
-				W.boxAt(p, "StallPost", x, y, zs + S.stall_h / 2, S.stall_post, S.stall_post, S.stall_h, 0, F.Metal)
-			end
+	for _, q in PL.plaza.pit do
+		pavingLine(m(), q, zs)
+	end
+	local Mk = PL.market
+	for i, r in Mk.stalls do
+		tent(B:sink(name, "PlazaProps", false, true), r, zs, i)
+	end
+	-- tables: a stainless table with a stool at each side, a bottle, two plates and a banchan dish on it
+	local T = PD.table
+	local reach = T.side / 2 + T.gap + Plan.STOOL_HALF
+	for i, q in Mk.tables do
+		local p = B:sink(name, "PlazaProps", false, true)
+		local h = T.side / 2
+		Fitout.loungeTable(p, { q[1] - h, q[2] - h, q[1] + h, q[2] + h }, GZ + zs, GZ + zs + Plan.TABLE_TOP_Z, P.Stainless)
+		for side, v in { N = { 0, 1 }, S = { 0, -1 }, E = { 1, 0 }, W = { -1, 0 } } do
+			local faces = ({ N = "S", S = "N", E = "W", W = "E" })[side]
+			Furniture.stool(p, "Stool", q[1] + v[1] * reach, q[2] + v[2] * reach, Fitout.FACING[faces], GZ + zs,
+				GZ + zs + Plan.SEAT_Z, "post", { seat = CLOTHS[(i - 1) % #CLOTHS + 1], post = F.Metal })
 		end
-		W.box(p, "StallCounter", r[1] + S.stall_post, r[2], zs, r[3] - S.stall_post, r[2] + S.counter_d, zs + S.counter_h,
-			F.Seat)
-		W.box(p, "StallCanopy", r[1], r[2], zs + S.stall_h, r[3], r[4], zs + S.stall_h + S.roof_t, F.Fabric)
-		local bulb = W.boxAt(p, "StallLamp", (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zs + S.stall_h - D.stall_light,
-			S.stall_post, S.stall_post, S.stall_post, 0, F.LampLens, DECOR)
-		Kit.light(bulb, "Lamp")
-		Kit.dayNight(bulb) -- on at dusk (Kit.Atmosphere.DayNight)
+		local zt = GZ + zs + Plan.TABLE_TOP_Z
+		local q4 = T.side / 2 / 2              -- a quarter of the table in from its centre
+		Props.bottle(p, q[1], q[2], zt, P.SojuGlass)
+		Props.plate(p, q[1] - q4, q[2] - q4, zt)
+		Props.plate(p, q[1] + q4, q[2] + q4, zt)
+		Props.banchan(p, q[1] + q4, q[2] - q4, zt, FOODS[(i - 1) % #FOODS + 1])
+	end
+	-- the strings: a wire in STRING_SEGS pieces from a brass eye plate on each guard's rail, bulbs about
+	-- STRING_BULB_PITCH apart hanging under it, `lights` of them carrying a StringLight
+	local x0, x1 = Mk.span[1], Mk.span[2]
+	local za = D.guard_h + KD.STRING_PLATE / 2
+	for _, y in Mk.strings do
+		local p = B:sink(name, "PlazaProps", false, true)
+		local pts = {}
+		for k = 0, KD.STRING_SEGS do
+			local x = x0 + (x1 - x0) * k / KD.STRING_SEGS
+			table.insert(pts, { x, y, stringZ(x, x0, x1, za) })
+		end
+		W.run(p, "StringWire", pts, { across = KD.STRING_WIRE, depth = KD.STRING_WIRE, normal = { 0, 1, 0 } }, P.Hood,
+			{ decor = true, CastShadow = false })
+		local e = KD.STRING_PLATE / 2
+		for _, x in { x0, x1 } do
+			W.box(p, "StringPlate", x - KD.STRING_PLATE_T / 2, y - e, D.guard_h, x + KD.STRING_PLATE_T / 2, y + e,
+				D.guard_h + KD.STRING_PLATE, P.Brass, DECOR)
+		end
+		local n = math.floor((x1 - x0) / KD.STRING_BULB_PITCH)
+		local xs = Props.spread(x0, x1, n)
+		local every = math.max(1, math.floor(#xs / (PD.strings.lights + 1)))
+		for k, x in xs do
+			local bulb = W.boxAt(p, "StringBulb", x, y, stringZ(x, x0, x1, za) - KD.STRING_BULB_DROP, KD.STRING_BULB,
+				KD.STRING_BULB, KD.STRING_BULB, 0, P.Glow, { decor = true, CastShadow = false })
+			if k % every == 0 and k < #xs then
+				Kit.light(bulb, "StringLight")
+			end
+			dusk(bulb)
+		end
 	end
 end
 
-local function pool(B)
-	local r = G.pool.rect
-	local name = regionAt(r[1], r[2])
-	local m = B:sink(name, "Plaza", true)
-	local c = D.pool.coping
-	local h = c / 2
-	planRun(m, "PoolCoping", { closed = true, pts = { { r[1] + h, r[2] + h }, { r[3] - h, r[2] + h }, { r[3] - h, r[4] - h },
-		{ r[1] + h, r[4] - h } } }, c, ROAD_Z, 0, F.Setts)
-	rect(m, "PoolWater", { r[1] + c, r[2] + c, r[3] - c, r[4] - c }, ROAD_Z, -D.pool.water, F.Water)
-end
-
+-- The transit stop: posts, roof, glass back, bench, route board; under the roof two Glow strips recessed between
+-- dark lips (the first carries the stop's Lamp light), on at dusk.
 local function shelter(B)
 	local r = G.shelter.rect
 	local S = D.shelter
@@ -714,7 +1109,7 @@ local function shelter(B)
 	W.box(m, "ShelterRoof", r[1], r[2], S.h - S.roof_t, r[3], r[4], S.h, F.Metal)
 	-- the glass back along the walk's back edge, between the posts
 	W.box(m, "ShelterGlass", r[1] + S.post, r[4] - S.post, 0, r[3] - S.post, r[4], S.h - S.roof_t, F.Glass)
-	local p = B:sink(name, "PlazaProps", false)
+	local p = B:sink(name, "PlazaProps", false, true)
 	local seatZ = Plan.SEAT_Z
 	W.box(p, "Seat", r[1] + S.post, r[4] - S.post - D.bench.d, seatZ - KD.SEAT_T, r[3] - S.post, r[4] - S.post, seatZ,
 		F.Seat, { className = "Seat" })
@@ -723,10 +1118,23 @@ local function shelter(B)
 	local board = W.box(p, "RouteBoard", r[1] + S.post, r[2] + S.post, B_.h / 2, r[1] + S.post + B_.w,
 		r[2] + S.post + B_.t, B_.h / 2 + B_.h, F.Blade)
 	lettering(board, Enum.NormalId.Back, { "달빛 정류장", "DALBIT STOP" }, D.blade.pps, D.blade.text / 2)
-	local light = W.box(p, "ShelterLight", r[1] + S.post, r[2] + S.post, S.h - S.roof_t - PLATE_T, r[3] - S.post,
-		r[4] - S.post, S.h - S.roof_t, F.LampLens, DECOR)
-	Kit.light(light, "Lamp")
-	Kit.dayNight(light) -- on at dusk (Kit.Atmosphere.DayNight)
+	local zr = S.h - S.roof_t
+	local g, l = KD.GLOW_W / 2, PD.strip.lip
+	local n = PD.strip.shelter
+	for k = 1, n do
+		local y = r[2] + (r[4] - r[2]) * k / (n + 1)
+		local strip = W.box(p, "ShelterGlow", r[1] + S.post, y - g, zr - KD.DIFFUSER_T, r[3] - S.post, y + g, zr,
+			F.LampLens, DECOR)
+		if k == 1 then
+			Kit.light(strip, "Lamp")
+		end
+		dusk(strip)
+		for _, s in { -1, 1 } do
+			local ya, yb = y + s * g, y + s * (g + l)
+			W.box(m, "ShelterLip", r[1] + S.post, math.min(ya, yb), zr - PD.strip.drop, r[3] - S.post, math.max(ya, yb),
+				zr, P.Hood, DECOR)
+		end
+	end
 end
 
 -- ------------------------------------------------------------------------------- street furniture
@@ -893,6 +1301,7 @@ function District.build(folder)
 	signals(B)
 	deck(B)
 	stairs(B)
+	plaza(B)
 	market(B)
 	pool(B)
 	shelter(B)
