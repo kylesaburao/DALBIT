@@ -2173,8 +2173,9 @@ detail (phase 5c1), HWA lower and UMBRA in full detail (phase 5c2), every
 joint built by the joint rule (phase 5j) and the main floor, portal and east
 wing in detail with the restrooms, lobbies and stair (phase 5c3), and its
 sound for phase 5d (section 14). The place's live Building is built from
-main 5820ad6 (phases 5c3, 5d and 5o's lift leaves): 50,588 parts, 396 lights,
-5,881 structural parts (all locked), 0 unanchored, 650 seats; the 24 lift
+main 8c5a28a (phases 5c3, 5d, 5o's lift leaves, the ECLIPSE cue reader, the
+lift halls' lighting and the lobby lift hardware removed): 50,559 parts, 415
+lights (252 shadowed), 5,881 structural parts (all locked), 0 unanchored, 650 seats; the 24 lift
 landing leaves are unlocked and not structural (section 22); the slice 536
 parts, vertical-slice.sums 545 / 227674723. The cap is about 250,000 parts for the
 whole place (Dalbit, the context, the Sky Garden and the ground district),
