@@ -1154,13 +1154,13 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    HwaCoves, Eclipse and Umbra in Build.ZONES, all but HwaCoves with props
    in Build.PROPS.
 5. Rebuild: build into a sibling folder from a fresh clone of DalbitBuild
-   (require caches modules), the snapshot rows (Snapshot.rows) after each
-   system, zone and props step compared with an unparented build and the
-   whole with studio/snapshots/building.sums, then, with the user's
-   approval, move the old Building to ServerStorage as a backup before any
-   gate and rename the new folder. On a mismatch, Snapshot.diff in Studio
-   against the backup returns only the changed lines. Recipes in
-   docs/TOOLING.md.
+   (require caches modules), compare its snapshot rows (Snapshot.rows) with
+   the live Building's and with studio/snapshots/building.sums, move the
+   old Building to ServerStorage as a backup before any gate and rename the
+   new folder (the builder's standing yes within its brief; it deletes its
+   own backup once the phase gate passes). On a mismatch, Snapshot.diff in
+   Studio against the backup returns only the changed lines. Snapshots are
+   taken at the phase start and end. Recipes in docs/TOOLING.md.
 6. Players may climb (binding, the user's rule for every phase): "Please
    don't over engineer anti jump. Let players stand on tables." "This is a
    game, keep it fun. Preventing standing on tables is restrictive." Build no
