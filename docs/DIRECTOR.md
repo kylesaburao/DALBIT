@@ -104,7 +104,7 @@ context, or one resumed after compaction. To take it on, read this file and
   user.email="170990857+kylesaburao@users.noreply.github.com"` (the noreply
   address keeps the user's email private on GitHub). No attribution lines.
 - **Keeping the user informed.** Forward every capture to the user
-  (SendUserFile) as it arrives. Keep the phase dashboard (https://claude.ai/artifact/2rmbGusEwmse7bp4o3wsis, a Dashboard artifact:
+  (SendUserFile) as it arrives. Keep the phase dashboard (https://claude.ai/artifact/6bVrYoKWYz5KAkD19gppX6, a Dashboard artifact:
   each phase's status, open questions, part and light counts, the latest
   captures) current at each phase start, report, review verdict and new
   question for the user. Each update is mechanical, so a Sonnet subagent
