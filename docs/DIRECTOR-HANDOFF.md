@@ -4,7 +4,18 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-10-29, the pause (see Pause).
+**Last updated:** 2026-10-29, resumed; publishing after 5c1 (see Live state).
+
+## Live state (2026-10-29, director k-bbq-roblox-7a): read this first
+
+The pause below is over. Resumed with b2 (5c1) and b1 (5s, then 5c2).
+- **Goal now (the user): "publish ASAP".** Order: b2 finishes 5c1 → the director's independent 5c1 review → brief 10 (ROADMAP 5p, preview publish: cleanup of the Building_* backups, the Rojo lock and test leftovers, a client check, the user's publish checklist) → the user publishes **publicly** (against the rec of a private test first). 5s and 5c2 ship afterwards as updates.
+- **5c1 (b2):** scope closed. Brief 08 items 14–17 carry every answer from this session: the corona (dimmed, shadowed), lasers on bursts (about 5.1/min, fade 0.75, **blue only**), the table pucks (bar tops, banquettes, sunken lounge, VIP rail; brighter and wider; no shadows), the violet/blue colour wash (heads as the wash; beams with the music, flaring on bursts, flash in place; haze filling the pit, thinning past it; white ambient mist; burst haze ×1.5), round forms kept (item 16). The user: "Other than that, assume approved and build for deploy". b2 is doing the final build, the Play check, the zone captures, the record step and the commit.
+- **5s (b1):** code on branch `5s` in the worktree ../k-bbq-roblox-5s (Snapshot.rows/diff, Kit.structural, locks gate). Brief 09: item 1 and its follow-up answered, item 8 answered, precondition amended. It waits for the release after 5c1's review.
+- **5c2 (b1):** layout fully answered (brief 08 items 18–20), plan on branch `5c2-layout` in ../k-bbq-roblox-5c2 (director-verified 2070/0, 320/0, 102/102, 172/172, UMBRA spine 12.05). Round 3 finishes in item 19. The build design is in progress.
+- **b1 now:** drafting the publish-readiness checklist (read-only) for brief 10.
+- **Peers:** b1 [cfe7fc], b2 [21b608]; dash-updater (a Sonnet subagent of this session).
+- **Standing (new, the user):** parallel work over serial (memory prefer-parallel-work).
 
 ## Pause (2026-10-29): read this first
 
