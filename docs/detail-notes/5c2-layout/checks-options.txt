@@ -1,0 +1,95 @@
+== base
+column clearance (min 6): 1611 pairs checked, 0 below minimum
+column drink rings (min 6): 218 pairs checked, 0 below minimum
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 111 targets from (82.0, 100.0), 0 unreachable
+== q1a
+column clearance (min 6): 1728 pairs checked, 0 below minimum
+column drink rings (min 6): 244 pairs checked, 0 below minimum
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 152 targets from (82.0, 100.0), 0 unreachable
+  ok   16.0 (need 12)  lane: walk-under (west flight)
+  ok   12.0 (need 12)  lane: stair walkway (south and east)
+  ok    6.0 (need  6)  lane: staff route
+== q1b
+column clearance (min 6): 1728 pairs checked, 0 below minimum
+column drink rings (min 6): 244 pairs checked, 0 below minimum
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 152 targets from (82.0, 100.0), 0 unreachable
+  ok   16.0 (need 12)  lane: walk-under (west flight)
+  ok   12.0 (need 12)  lane: stair walkway (south and east)
+  ok    6.0 (need  6)  lane: staff route
+== q1d132
+column clearance (min 6): 1728 pairs checked, 0 below minimum
+column drink rings (min 6): 244 pairs checked, 0 below minimum
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 152 targets from (82.0, 100.0), 1 unreachable
+  UNREACHABLE at width 12: north private rooms (front) [(74, 198)]
+  ok   16.0 (need 12)  lane: walk-under (west flight)
+  ok   12.0 (need 12)  lane: stair walkway (south and east)
+  ok    6.0 (need  6)  lane: staff route
+== q1d132south
+column clearance (min 6): 1728 pairs checked, 0 below minimum
+column drink rings (min 6): 244 pairs checked, 0 below minimum
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 152 targets from (82.0, 100.0), 0 unreachable
+  ok   16.0 (need 12)  lane: walk-under (west flight)
+  ok   12.0 (need 12)  lane: stair walkway (south and east)
+  ok    6.0 (need  6)  lane: staff route
+== q2a
+column clearance (min 6): 1710 pairs checked, 0 below minimum
+column drink rings (min 6): 240 pairs checked, 0 below minimum
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 144 targets from (82.0, 100.0), 0 unreachable
+  ok   16.0 (need 12)  lane: walk-under (west flight)
+  ok   12.0 (need 12)  lane: stair walkway (south and east)
+  ok    6.0 (need  6)  lane: staff route
+== q2_survey126
+column clearance (min 6): 1728 pairs checked, 0 below minimum
+column drink rings (min 6): 244 pairs checked, 0 below minimum
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 152 targets from (82.0, 100.0), 1 unreachable
+  UNREACHABLE at width 12: UMBRA hidden door (outside) [(138, 30.0)]
+  ok   16.0 (need 12)  lane: walk-under (west flight)
+  ok   12.0 (need 12)  lane: stair walkway (south and east)
+  ok    6.0 (need  6)  lane: staff route
+== q3a
+column clearance (min 6): 1719 pairs checked, 0 below minimum
+column drink rings (min 6): 242 pairs checked, 0 below minimum
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 150 targets from (82.0, 100.0), 0 unreachable
+  ok   16.0 (need 12)  lane: walk-under (west flight)
+  ok   12.0 (need 12)  lane: stair walkway (south and east)
+  ok    6.0 (need  6)  lane: staff route
+== q4a
+column clearance (min 6): 1692 pairs checked, 0 below minimum
+column drink rings (min 6): 236 pairs checked, 0 below minimum
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 144 targets from (82.0, 100.0), 0 unreachable
+  ok   16.0 (need 12)  lane: walk-under (west flight)
+  ok   12.0 (need 12)  lane: stair walkway (south and east)
+  ok    6.0 (need  6)  lane: staff route
+== q4c
+column clearance (min 6): 1692 pairs checked, 0 below minimum
+column drink rings (min 6): 236 pairs checked, 0 below minimum
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 144 targets from (82.0, 100.0), 0 unreachable
+  ok   16.0 (need 12)  lane: walk-under (west flight)
+  ok   12.0 (need 12)  lane: stair walkway (south and east)
+  ok    6.0 (need  6)  lane: staff route
+== q6none
+column clearance (min 6): 1710 pairs checked, 0 below minimum
+column drink rings (min 6): 240 pairs checked, 0 below minimum
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 148 targets from (82.0, 100.0), 0 unreachable
+  ok   16.0 (need 12)  lane: walk-under (west flight)
+  ok   12.0 (need 12)  lane: stair walkway (south and east)
+  ok    6.0 (need  6)  lane: staff route
+== q7a
+column clearance (min 6): 1728 pairs checked, 0 below minimum
+column drink rings (min 6): 244 pairs checked, 0 below minimum
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 152 targets from (82.0, 100.0), 0 unreachable
+  ok   16.0 (need 12)  lane: walk-under (west flight)
+  ok   12.0 (need 12)  lane: stair walkway (south and east)
+  ok    6.0 (need  6)  lane: staff route
