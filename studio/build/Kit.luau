@@ -367,9 +367,6 @@ Kit.Sound.Assets = {
 		why = "the hall DJ: the same album, an after-hours tone for the evening", volume = 0.5 },
 	DjSerenityBay = { id = 102043756780351, name = "Serenity Bay (DistroKid, Chillout Lounge Music)",
 		why = "the hall DJ: over four minutes of lounge house, so few changes", volume = 0.5 },
-	DjHouseInTheSky = { id = 1835490471, name = "House In The Sky (APM, After In Paris)",
-		why = "the hall DJ: an APM nu-jazz house cue (a Roblox-held catalogue) named for a tower in the sky",
-		volume = 0.5 },
 	DiningQuietJazz = { id = 122197983100024, name = "Quiet Jazz for Restaurant Nights (DistroKid, ARVO Ambient Field)",
 		why = "the dining zones: quiet restaurant jazz, over four minutes", volume = 0.3 },
 	DiningTableForTwo = { id = 134524664210033, name = "Table for Two (DistroKid, ARVO Ambient Field)",
@@ -631,7 +628,7 @@ Kit.Sound.Rooms = {
 -- track to load before skipping it; how long (seconds) before a track's end the server starts loading the next, so
 -- the next starts on time (DECISIONS 5d-36).
 Kit.Sound.Playlists = {
-	Dj = { "MusicDj", "DjSmoothHorizon", "DjAfterhours", "DjSerenityBay", "DjHouseInTheSky" },
+	Dj = { "MusicDj", "DjSmoothHorizon", "DjAfterhours", "DjSerenityBay" },
 	Dining = { "MusicDining", "DiningQuietJazz", "DiningTableForTwo", "DiningNearTheWindow" },
 	Hwa = { "MusicLower", "HwaMoonlightRomance", "HwaMoonlightWhisper", "HwaPlaceWithoutTime" },
 	Eclipse = { "MusicEclipse", "EclipseDarkTechno", "EclipseDarkHouse", "EclipseTechnoPulse", "EclipseMinimalTechno" },
