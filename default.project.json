@@ -192,6 +192,38 @@
           },
           "$ignoreUnknownInstances": true
         }
+      },
+      "DalbitStreets": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "StreetSignal": {
+          "$path": "studio/streets/StreetSignal.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "StreetRoute": {
+          "$path": "studio/streets/StreetRoute.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "StreetStream": {
+          "$path": "studio/streets/StreetStream.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "StreetLookData": {
+          "$path": "studio/streets/StreetLookData.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "StreetLooks": {
+          "$path": "studio/streets/StreetLooks.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Streets": {
+          "$path": "studio/streets/Streets.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
       }
     },
     "ReplicatedStorage": {

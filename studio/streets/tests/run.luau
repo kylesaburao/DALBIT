@@ -1,0 +1,240 @@
+-- Offline tests for the ground pedestrians' logic (pure modules: StreetSignal, StreetRoute, StreetStream). Run from
+-- the repo root:
+--     luau studio/streets/tests/run.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The signal and
+-- radius values below are the tests' own; the route tests read the real DistrictPlan, whose own checks
+-- (district_plan.py's pedestrian check) these repeat from the walker's side.
+local StreetSignal = require("../StreetSignal")
+local StreetRoute = require("../StreetRoute")
+local StreetStream = require("../StreetStream")
+local DistrictPlan = require("../../context/DistrictPlan")
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function near(actual: number, expected: number, what: string?)
+	if math.abs(actual - expected) > 1e-6 then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function truthy(v, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
+-- the tests' own schedule: A and B 16 + 3 + 1, the walk phase P 12 + 6 + 2, a 60 s cycle
+local SIGNALS = {
+	cycle = 60,
+	phases = {
+		{ name = "A", green = 16, amber = 3, allred = 1 },
+		{ name = "B", green = 16, amber = 3, allred = 1 },
+		{ name = "P", green = 12, amber = 6, allred = 2 },
+	},
+}
+local CFG = { CrossLevel = "street", WalkPhase = "P" }
+
+-- ---------------------------------------------------------------- StreetSignal
+test("window: P starts after A and B, its walk, flash and clearance in order", function()
+	local s, g, a, f = StreetSignal.window(SIGNALS, "P")
+	eq(s, 40, "start")
+	eq(g, 52, "green end")
+	eq(a, 58, "amber end")
+	eq(f, 60, "finish")
+end)
+
+test("walkLeft: the walk and flash left, 0 outside them, the same every cycle", function()
+	near(StreetSignal.walkLeft(SIGNALS, "P", 40), 18, "at its start")
+	near(StreetSignal.walkLeft(SIGNALS, "P", 50), 8, "into the walk")
+	near(StreetSignal.walkLeft(SIGNALS, "P", 55), 3, "in the flash")
+	near(StreetSignal.walkLeft(SIGNALS, "P", 58), 0, "at the all-red")
+	near(StreetSignal.walkLeft(SIGNALS, "P", 39), 0, "in B's clearance")
+	near(StreetSignal.walkLeft(SIGNALS, "P", 1000), 18, "1000 s is a P start")
+end)
+
+test("waitFor: start while the time left covers the crossing, else wait for the next walk", function()
+	-- 60 studs at 6 st/s takes 10 s
+	near(StreetSignal.waitFor(SIGNALS, "P", 40, 60, 6), 0, "at the walk's start")
+	near(StreetSignal.waitFor(SIGNALS, "P", 48, 60, 6), 0, "exactly 10 s left")
+	near(StreetSignal.waitFor(SIGNALS, "P", 49, 60, 6), 51, "9 s left: the next walk")
+	near(StreetSignal.waitFor(SIGNALS, "P", 30, 60, 6), 10, "in B: until P")
+	near(StreetSignal.waitFor(SIGNALS, "P", 0, 60, 6), 40, "in A")
+end)
+
+-- ---------------------------------------------------------------- StreetRoute on DistrictPlan
+local ROUTES = StreetRoute.build(DistrictPlan, CFG)
+local SPEED = DistrictPlan.WALK.speed
+
+test("build: every DistrictPlan route, closed, with no empty leg", function()
+	eq(#ROUTES, #DistrictPlan.WALK.routes, "routes")
+	for i, r in ROUTES do
+		truthy(#r.legs >= 2, r.name .. " has under two legs")
+		local sum = 0
+		for _, leg in r.legs do
+			truthy(leg.len > 0, r.name .. " has an empty leg")
+			sum += leg.len
+		end
+		near(sum, r.length, r.name .. " length")
+		local first, last = r.legs[1], r.legs[#r.legs]
+		eq(last.b[1] == first.a[1] and last.b[2] == first.a[2], true, r.name .. " closes on its first point")
+		eq(r.name, DistrictPlan.WALK.routes[i].name, "route order")
+	end
+end)
+
+test("build: the crossings are the plan's 14 (district_plan.py's pedestrian check), each within the walk + flash", function()
+	local count = 0
+	local s, _, a = StreetSignal.window(DistrictPlan.SIGNALS, CFG.WalkPhase)
+	for _, r in ROUTES do
+		for _, leg in r.legs do
+			if leg.crossing then
+				count += 1
+				truthy(leg.len / SPEED <= a - s, string.format("%s: a %.0f-stud crossing outlasts the walk", r.name, leg.len))
+				eq(leg.a[3], DistrictPlan.LEVELS[CFG.CrossLevel], r.name .. " crossing level")
+			end
+		end
+	end
+	-- the count district_plan.py printed on 2026-10-30 (its check 3b: "cross only on crosswalks (14 crossings)")
+	eq(count, 14, "crossings")
+end)
+
+test("build: leg heights are the plan's levels", function()
+	local heights = {}
+	for _, z in DistrictPlan.LEVELS do
+		heights[z] = true
+	end
+	for _, r in ROUTES do
+		for _, leg in r.legs do
+			truthy(heights[leg.a[3]] and heights[leg.b[3]], r.name .. " has a leg off the plan's levels")
+		end
+	end
+end)
+
+test("spread: n walkers evenly along a route, on its legs", function()
+	local r = ROUTES[1]
+	local ws = StreetRoute.spread(r, 3, 1)
+	eq(#ws, 3, "walkers")
+	for k, w in ws do
+		eq(w.route, 1, "route index")
+		local d = w.s
+		for j = 1, w.leg - 1 do
+			d += r.legs[j].len
+		end
+		near(d, (k - 1) / 3 * r.length, "walker " .. k .. "'s distance")
+	end
+end)
+
+test("advance: a walker never starts a crossing without the time to finish it, and waits at none for long", function()
+	for i, r in ROUTES do
+		local w = StreetRoute.spread(r, 1, i)[1]
+		local t, dt = 0, 0.1
+		local waitStart = nil
+		for _ = 1, 36000 do -- an hour at 0.1 s
+			local leg, s0 = w.leg, w.s
+			StreetRoute.advance(r, w, t, dt, DistrictPlan.SIGNALS, CFG, SPEED)
+			local L = r.legs[leg]
+			if L.crossing and s0 == 0 then
+				if w.leg == leg and w.s == 0 then
+					waitStart = waitStart or t
+					truthy(t - waitStart < DistrictPlan.SIGNALS.cycle, r.name .. ": a wait longer than a cycle")
+				else
+					-- it started within this step: the walk left then covered the crossing
+					local startAt = t + dt - w.s / SPEED
+					if w.leg ~= leg then
+						startAt = t -- crossed a short leg whole within the step
+					end
+					truthy(StreetSignal.walkLeft(DistrictPlan.SIGNALS, CFG.WalkPhase, startAt) + dt >= L.len / SPEED,
+						string.format("%s: started a %.0f-stud crossing at %.1f s without the time", r.name, L.len, startAt))
+					waitStart = nil
+				end
+			end
+			t += dt
+		end
+	end
+end)
+
+test("advance: one long step lands where many short steps do", function()
+	local r = ROUTES[2]
+	local a, b = StreetRoute.spread(r, 1, 2)[1], StreetRoute.spread(r, 1, 2)[1]
+	StreetRoute.advance(r, a, 0, 300, DistrictPlan.SIGNALS, CFG, SPEED)
+	for k = 0, 2999 do
+		StreetRoute.advance(r, b, k * 0.1, 0.1, DistrictPlan.SIGNALS, CFG, SPEED)
+	end
+	eq(a.leg, b.leg, "leg")
+	truthy(math.abs(a.s - b.s) < 1e-3, string.format("s %.4f vs %.4f", a.s, b.s))
+end)
+
+test("advance: a walker goes all the way round its route", function()
+	local r = ROUTES[1]
+	local w = StreetRoute.spread(r, 1, 1)[1]
+	local seen = {}
+	for k = 0, 1199 do
+		StreetRoute.advance(r, w, k, 1, DistrictPlan.SIGNALS, CFG, SPEED)
+		seen[w.leg] = true
+	end
+	for k = 1, #r.legs do
+		truthy(seen[k], "never walked leg " .. k)
+	end
+end)
+
+test("at and world: a walker's point lies on its leg; world Y is GROUND_Z + z and Z is -y", function()
+	local r = ROUTES[3]
+	local w = { route = 3, leg = 3, s = r.legs[3].len / 2 }
+	local p = StreetRoute.at(r, w)
+	local leg = r.legs[3]
+	near(p[1], (leg.a[1] + leg.b[1]) / 2, "x")
+	near(p[2], (leg.a[2] + leg.b[2]) / 2, "y")
+	near(p[3], (leg.a[3] + leg.b[3]) / 2, "z")
+	local x, y, z = StreetRoute.world(DistrictPlan, { 10, 20, 24 })
+	eq(x, 10, "world x")
+	eq(y, DistrictPlan.GROUND_Z + 24, "world y")
+	eq(z, -20, "world z")
+end)
+
+test("stops: every step along the leg past s, then its end", function()
+	local leg = { a = { 0, 0, 0 }, b = { 100, 0, 0 }, len = 100, crossing = false }
+	local st = StreetRoute.stops(leg, 10, 40)
+	eq(#st, 3, "stops")
+	eq(st[1], 50, "first")
+	eq(st[2], 90, "second")
+	eq(st[3], 100, "the end")
+	eq(#StreetRoute.stops(leg, 95, 40), 1, "near the end: just the end")
+end)
+
+-- ---------------------------------------------------------------- StreetStream
+test("want: a body within inRadius, kept to outRadius, none beyond", function()
+	local walkers = { { 0, 0, 0 }, { 150, 0, 0 }, { 250, 0, 0 }, { 0, 1000, 0 } }
+	local players = { { 0, 0, 0 } }
+	local w = StreetStream.want(walkers, players, {}, 200, 300)
+	eq(w[1], true, "close")
+	eq(w[2], true, "inside inRadius")
+	eq(w[3], nil, "between the radii, no body yet")
+	eq(w[4], nil, "far above")
+	w = StreetStream.want(walkers, players, { [3] = true, [4] = true }, 200, 300)
+	eq(w[3], true, "between the radii, kept")
+	eq(w[4], nil, "far, dropped")
+	eq(next(StreetStream.want(walkers, {}, { [1] = true }, 200, 300)), nil, "no players, no bodies")
+end)
+
+-- ---------------------------------------------------------------- totals
+print(string.format("\n%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, "; "), 0)
+end
