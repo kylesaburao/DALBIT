@@ -95,13 +95,14 @@ are in `docs/BUILDER.md`, "Starting Rojo".
   ```
 - **Build the shell** (asks the user first): build into
   `Workspace.Dalbit.Building` one system per call from a fresh clone, taking
-  `S.take(folder)` after each, and compare the whole folder with an
-  unparented `Build.building` of the same clone:
+  `S.rows(folder, false)` after each, and compare the whole folder with an
+  unparented `Build.building` of the same clone and with
+  `studio/snapshots/building.sums`:
   ```lua
   local c = game.ServerStorage.DalbitBuild:Clone()
   local Build, S = require(c.Build), require(c.Snapshot)
   local f = Build.system(workspace.Dalbit.Building, "Stair")  -- after destroying the old system folder
-  return S.take(workspace.Dalbit.Building):match("count[^\n]*")
+  return S.rows(workspace.Dalbit.Building, false)
   ```
 - **Rebuild the slice** (asks the user first: it changes the place):
   ```lua
@@ -109,18 +110,20 @@ are in `docs/BUILDER.md`, "Starting Rojo".
   local Build, S = require(c.Build), require(c.Snapshot)
   local root = Instance.new("Folder"); root.Name = "VerticalSlice_Kit"; root.Parent = workspace.Dalbit
   Build.slice(root)
-  return S.take(root):match("count[^\n]*")
+  return S.rows(root, false)
   ```
   `Build.slice` also builds into an unparented Folder, which leaves the place
-  unchanged: use that for experiments and diffs.
+  unchanged: use that for experiments and diffs. Its rows must equal
+  `studio/snapshots/vertical-slice.sums`.
 - **Build the fit-out in place** (asks the user first). Build a sibling
   folder, not inside the live Building, then swap:
   1. Push the changed modules and compare every checksum with its mirror.
   2. From a fresh clone, build `Workspace.Dalbit.Building_Kit` with
      `Build.system` for every entry of `Build.SYSTEMS`, then `Build.zone` for
      every `Build.ZONES` entry, then `Build.props` for every `Build.PROPS`
-     entry, taking `S.take` of the new folder (or of the zone folder) after
-     each step and comparing it with the same step built unparented. Stop at
+     entry, taking `S.rows(…, false)` of the new folder (or of the zone
+     folder) after each step and comparing it with the same step built
+     unparented. Stop at
      the first mismatch, unanchored part, or change outside
      `Workspace.Dalbit`.
   3. Before any gate, move the old `Building` to ServerStorage (phase 4:
@@ -134,7 +137,7 @@ are in `docs/BUILDER.md`, "Starting Rojo".
   local c = game.ServerStorage.DalbitBuild:Clone()
   local Build, S = require(c.Build), require(c.Snapshot)
   local f = Build.zone(workspace.Dalbit.Building_Kit, "Main", "Kitchen")
-  return S.take(f):match("count[^\n]*")
+  return S.rows(f, false)
   ```
   To rebuild one zone later, destroy its folder (props included) and run
   `Build.zone` and, where it has props, `Build.props`.
@@ -269,8 +272,8 @@ in `studio/context/` (compare with the checksum recipe above).
   Luau that prints them.
 - **Build the context in place** (asks the user first). Push the changed
   modules and compare every checksum with its mirror. Take
-  `S.take(workspace.Dalbit.Building)` before and after: the context build
-  must leave it unchanged. Build from a fresh clone, one step per call,
+  `S.rows(workspace.Dalbit.Building, false)` before and after: the context
+  build must leave it unchanged. Build from a fresh clone, one step per call,
   holding the clone in `_G` (it persists between `execute_luau` calls):
   ```lua
   local c = game.ServerStorage.DalbitContext:Clone(); _G.ctxClone = c
@@ -282,22 +285,22 @@ in `studio/context/` (compare with the checksum recipe above).
   ```
   The reference is the same clone built unparented,
   `Context.build(Instance.new("Folder"))`; compare the two with
-  `require(game.ServerStorage.DalbitBuild:Clone().Snapshot).take(root)`
-  (8930 / 717132973 now, `studio/snapshots/context.txt`). Before a rebuild,
+  `require(game.ServerStorage.DalbitBuild:Clone().Snapshot).rows(root, true)`
+  and with `studio/snapshots/context.sums` (total 8930 / 717132973). Before a rebuild,
   move the old models to a ServerStorage backup, and delete it only after
   the director's review and the user's yes. `Context.tower` parents each
   tower Model before flushing its chunks, so each write into the DataModel
   is one chunk. Context requires the live `DalbitBuild.Kit`, so `require`
   caching applies to it: after changing a DalbitBuild module in the same
   Edit session, the context build can still see the old Kit.
-- **Export a large snapshot through the Studio log.** Paging 8,911 lines out
-  through `execute_luau` returns is slow; print them instead. Print each
-  line from Studio tagged and numbered (for example `TAG|<n>|<line>|END`), with a `task.wait()` every 250 prints so
-  Studio stays responsive, then read the rows from the newest
-  `~/Library/Logs/Roblox/*Studio*.log` in order of `n` (a gap or a
-  conflicting repeat is an error; `from_log` in `render_elevations.py`
-  does the same for its rows), write them with the count line, and check
-  the count and checksum with the snapshot recipe below.
+- **Export `render_elevations.py`'s rows through the Studio log.**
+  Returning thousands of lines through `execute_luau` is slow; print them
+  instead, tagged and numbered (`TAG|<tower>|<n>|<line>|END`), with a
+  `task.wait()` every 250 prints so Studio stays responsive (the Luau is in
+  the script's docstring). `--log` reads them from the newest
+  `~/Library/Logs/Roblox/*Studio*.log` in order of `n`; a gap or a
+  conflicting repeat is an error. Snapshot gates never export lines: they
+  use `rows` and `diff` (below).
 - **Measure the haze with camera-only captures**: no parts written, only
   `screen_capture` camera positions at set distances from the building (the
   massing and its contrast against the fog), and from higher up at a slant
@@ -450,6 +453,40 @@ from `Plan` (and `Kit.Detail` for build-detail sizes).
 - Measured by ray outside the file (phase 4): the DJ plinth to the east glass
   0.15, the UMBRA booth backs to the south glass 0.15.
 
+## Structural lock
+
+The fixed architecture people walk on, lean on or look through is locked:
+floors, slabs, columns, walls, façades, glass and guards, stairs, the core,
+every context tower and `OwnTower`. `Locked` stops the Studio editor
+selecting or dragging a part in the viewport; scripts are unaffected (the
+swing doors, the strips and the taxis move by CFrame). Anything that opens
+or moves, gives light or sound, or is furniture, fittings or props stays
+editable.
+- **One rule, in the Kit.** `Kit.structural(target)` marks target and every
+  BasePart under it with the attribute named `Kit.STRUCTURAL`, sets
+  `Locked`, and errors on a part that is not anchored. The structural
+  constructors call it at build time, so every rebuild and swap stays
+  locked; nothing is locked by default. Every new structural piece calls it.
+- **Gate: `studio/gates/locks.luau`** (Edit mode, read-only). For every
+  BasePart under `Workspace.Dalbit.Building` and `Workspace.DalbitContext`
+  it reports the structural parts and how many are Locked and Anchored
+  (pass: all), and the non-structural parts that are Locked (pass: 0). It
+  names the first failures, and a root with no structural parts fails. It
+  reads the attribute name from the Kit and keeps no list of its own. To
+  gate sibling builds, set `_G.gateRoots` to a list of their folders first;
+  it is cleared on use. It runs with the snapshot gates.
+- **Hand edits** (the user, in the Studio command bar, with the model
+  selected in the Explorer). Unlock:
+  ```lua
+  for _, m in game.Selection:Get() do local l = m:GetDescendants(); table.insert(l, m); for _, p in l do if p:IsA("BasePart") then p.Locked = false end end end
+  ```
+  Relock (only parts carrying the Kit's structural attribute):
+  ```lua
+  local A = require(game.ServerStorage.DalbitBuild:Clone().Kit).STRUCTURAL; for _, m in game.Selection:Get() do local l = m:GetDescendants(); table.insert(l, m); for _, p in l do if p:IsA("BasePart") and p:GetAttribute(A) then p.Locked = true end end end
+  ```
+  A hand edit to structure goes back into `render_plan.py` (layout) or the
+  Kit (finishes and details), or the next rebuild undoes it.
+
 ## Captures
 
 Verification views are kept per phase, each camera position (world camera →
@@ -502,40 +539,78 @@ geometry (only the bounding box), names, hierarchy, scripts or the Lighting
 service; check those separately (the kit-lock session compared a names +
 class + PrimaryPart tree of both builds and the SeatResponse source).
 
+Gates call `rows` and `diff` in Studio, so only numbers and changed lines
+leave Studio; a snapshot's full text is never exported.
+
+- `Snapshot.rows(root, modelRows)` returns one row per key, in key order,
+  then the total row:
+  ```
+  <key> count <n> checksum <sum>
+  (total) count <N> checksum <S>
+  ```
+  A line's key is the path of Folders below the root, joined by `/` (the
+  root's own name is never in it), up to the first ancestor that is not a
+  Folder; with `modelRows` true, when that ancestor is a Model its name ends
+  the key. Lines with no Folder (or row Model) above them go in the
+  `(root)` row. `count` counts lines, not parts. A row's checksum is taken
+  as `take`'s, over its own sorted lines; every line is in exactly one row,
+  so the row counts add up to the total. The `(total)` row is the whole
+  root and equals `take`'s last line. Every row ends in `\n`, so the return
+  is byte-identical to its `.sums` file: save it and `cmp` the two. Building
+  and the slice pass `false` (a row per system, zone and Props folder, e.g.
+  `Lower/Eclipse` and `Lower/Eclipse/Props`); the context passes `true` (a
+  row per tower, `OwnTower` and `Taxis`).
+- `Snapshot.diff(a, b, modelRows, cap)` compares reference `a` (the backup,
+  or the live copy when the candidate is built unparented) with candidate
+  `b`, row by row:
+  ```
+  a (total) count <n> checksum <sum>
+  b (total) count <n> checksum <sum>
+  rows changed <k> removed <r> added <s>
+  - <key> | <line>
+  + <key> | <line>
+  ```
+  `-` lines are only in `a`, `+` lines only in `b`, in key order, at most
+  `cap` of them (default `Snapshot.DIFF_CAP`, which keeps one
+  `execute_luau` return small); the counts cover every changed line. A part
+  that moved to another row shows as `-` in one row and `+` in the other.
+- Always require Snapshot from a fresh clone of the current `DalbitBuild`,
+  whatever modules built the roots: a `DalbitBuild_*` backup's own Snapshot
+  may lack `rows` and `diff`.
+- On a slice mismatch, build a reference slice unparented with the backup
+  modules (`ServerStorage.DalbitBuild_*`, kept until the director's review
+  of a phase that changes modules) and diff the new slice against it.
+
 ```lua
-local S = require(game.ServerStorage.DalbitBuild.Snapshot)
-return S.take(workspace.Dalbit.VerticalSlice):match("count[^\n]*")
--- page out the text: table.concat(S.lines(root), "\n", i, j), ~100 lines per call
+local S = require(game.ServerStorage.DalbitBuild:Clone().Snapshot)
+return S.rows(workspace.Dalbit.Building, false)
+-- on a mismatch, against the old Building's backup in ServerStorage:
+-- return S.diff(game.ServerStorage.<backup>, workspace.Dalbit.Building, false)
 ```
-```bash
-python3 -c "
-b=open('studio/snapshots/vertical-slice.txt','rb').read()
-i=b.rstrip(b'\n').rfind(b'\n')+1; s=0
-for c in b[:i]: s=(s*31+c)%1000000007
-print(len(b), b[:i].count(b'\n'), s, b[i:])"
+```lua
+-- the slice: reference built by the backup modules, candidate by the current ones
+local S = require(game.ServerStorage.DalbitBuild:Clone().Snapshot)
+local a, b = Instance.new("Folder"), Instance.new("Folder")
+require(game.ServerStorage.DalbitBuild_<backup>:Clone().Build).slice(a)
+require(game.ServerStorage.DalbitBuild:Clone().Build).slice(b)
+return S.diff(a, b, false)
 ```
-- `studio/snapshots/building.txt`: the building lit and with sound
-  (phase 5b): 7,931 lines, checksum 259199450, exported through the Studio
-  log. It is not regenerated from phase 5c1 on (the user: a whole snapshot's
-  text export is wasteful): the gate is the count and checksum computed in
-  Studio, any diff done in Studio against the backup copy. The live building
-  at the 5c1 commit is 13551 / 766342801 (recorded in
-  `docs/detail-notes/5c1.md`); phase 5s replaces the text files with
-  per-model checksum tables.
-- `studio/snapshots/context.txt`: `Workspace.DalbitContext` (8,930 lines,
-  checksum 717132973), exported through the Studio log (above).
-- `studio/snapshots/vertical-slice.txt`: the slice `Build.slice` must still
-  reproduce (unparented; the `VerticalSlice` folder is no longer in the place):
-  487 lines, checksum 393438148 (its own lights at the phase 5b values).
-- `studio/snapshots/vertical-slice-gate-a.txt`: the slice before kit lock's
-  approved changes (the hand-built original; Gate A rebuilt it exactly).
+
+The tables in `studio/snapshots/`, each written byte for byte from the
+Studio return:
+- `building.sums`: `rows(Workspace.Dalbit.Building, false)`.
+- `context.sums`: `rows(Workspace.DalbitContext, true)`.
+- `vertical-slice.sums`: `rows(<an unparented Build.slice>, false)`, what
+  `Build.slice` must reproduce (the `VerticalSlice` folder is no longer in
+  the place).
 
 ### Tracing a snapshot diff to constants (kit-lock Gate B)
 
 Build into unparented folders from a fresh clone, overriding constants on the
 required `Plan` / `Kit` tables before each `Build.slice` call: all old values
 (must equal the old reference), all new values, each group alone, and all
-new values minus each group. A line removed or added in the full diff
+new values minus each group. Read the removed and added lines from
+`Snapshot.diff` (the old build as `a`). A line removed or added in the full diff
 depends on group g when it changes with g alone (removed lines) or disappears
 when only g is reverted (added lines). Every changed line must depend on at
 least one changed group.
