@@ -2623,7 +2623,8 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 (RequestStreamAroundAsync); then the car and everyone in
                 its Cab move by PivotTo to the destination, the chime
                 sounds and the doors open. Everyone inside rides together.
-HUD             A black-and-brass panel at the screen's right, shown only
+HUD             A black-and-brass panel at the screen's left (Kit.Lifts.Hud.
+                Side), centred in its height and 0.45 of it tall, shown only
                 while the player's attribute LiftCar names a car: the
                 current floor and arrow, a button per floor (number,
                 Korean over English, lit while called), door open and

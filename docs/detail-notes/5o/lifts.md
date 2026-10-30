@@ -18,7 +18,8 @@ with 6a is agreed with b4 (below).
      rides, about 4 s for 150↔151.
   3. A chime, and the doors open on the destination floor.
   - Everyone inside rides together.
-- **The HUD.** A black-and-brass panel, shown only while your character is inside a car. It has:
+- **The HUD.** A black-and-brass panel at the screen's left (Kit.Lifts.Hud.Side), centred, 0.45 of the screen's
+  height, shown only while your character is inside a car. It has:
   - a button per floor (the number, plus the Korean and English names);
   - door open and door close;
   - the current floor and the direction.

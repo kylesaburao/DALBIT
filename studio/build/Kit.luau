@@ -4862,12 +4862,23 @@ Kit.Lifts = {
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
-	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the screen, so it scales on
-	-- every screen and stays a thumb's size on a phone
+	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the screen (below the topbar's
+	-- inset), so it scales on every screen
 	Hud = {
-		Height = 0.6,           -- the panel's height, a share of the screen's: a title and up to six rows a thumb can hit
+		Height = 0.45,          -- the panel's height, a share of the screen's: a title (two rows' height) and up to
+		                        -- six floor rows. A floor button is Height x (1 - 2 Pad) x the screen's height over
+		                        -- (floors + 1 + TitleRows) rows plus the gaps: with 4 floors, 0.0532 of the screen's
+		                        -- height, 35 px on a 720-px screen. No Height makes a button 44 px on a phone
+		                        -- (324 px under the inset: 38 px at the full height), so the share stays low, to keep
+		                        -- the panel clear of the chat above it and the thumbstick below it
 		Aspect = 0.55,          -- its width over its height: a floor's number beside its two-line name
-		Margin = 0.02,          -- from the screen's right edge, a share of its width
+		Side = "Left",          -- the screen edge it sits on, "Left" or "Right": left, clear of the staff and dance
+		                        -- discs at the right edge. Centred in the screen's height: below the chat window
+		                        -- at the top and above the touch controls (the default thumbstick's ring reaches
+		                        -- 93 px up from the bottom edge on a phone, 186 px on a tablet; the panel's bottom
+		                        -- is 0.275 of the screen's height up from it). Roblox's topbar buttons are in the
+		                        -- inset the ScreenGui leaves free
+		Margin = 0.02,          -- from the Side's edge, a share of the screen's width
 		Pad = 0.04,             -- inside the panel on every side, a share of its size
 		Gap = 0.02,             -- between rows, a share of the panel's inside height
 		TitleRows = 2,          -- the title (the current floor and the direction) stands as tall as two button rows

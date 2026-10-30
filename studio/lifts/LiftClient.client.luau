@@ -11,10 +11,11 @@
 -- to the destination's, by the floors' numbers: G counts as GroundN and shows G), its direction arrow, and the Korean
 -- and English names of that floor (the destination's during a ride).
 -- HUD. While the player's attribute PlayerAttribute names a car: a dark-stone panel with a brass hairline at the
--- screen's right: the current floor and arrow, a button per floor (highest first: its number, its Korean name over
--- its English one; lit in brass while it is one of the car's calls), and door open and door close. The buttons fire
--- LiftRequest (car, "Floor", floor), (car, "Open") and (car, "Close"). Sized in shares of the screen with an
--- aspect-ratio constraint, so it fits a phone; buttons take touch, mouse and gamepad (Activated).
+-- screen's edge Kit.Lifts.Hud.Side names, centred in the screen's height: the current floor and arrow, a button per
+-- floor (highest first: its number, its Korean name over its English one; lit in brass while it is one of the car's
+-- calls), and door open and door close. The buttons fire LiftRequest (car, "Floor", floor), (car, "Open") and
+-- (car, "Close"). Sized in shares of the screen with an aspect-ratio constraint, so it fits a phone; buttons take
+-- touch, mouse and gamepad (Activated).
 -- Calls. While PlayerAttribute names a car (the server's Scan finds the player's root in its Cab), every call panel's
 -- ProximityPrompt (on the parts tagged CallTag) is turned off locally, and back on once it names none: no calls from
 -- inside a car (the server ignores a rider's call too).
@@ -177,8 +178,9 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 local panel = Instance.new("Frame")
 panel.Name = "Panel"
-panel.AnchorPoint = Vector2.new(1, 1 / 2)
-panel.Position = UDim2.fromScale(1 - cfg("Margin"), 1 / 2)
+local atRight = cfg("Side") == "Right" -- Kit.Lifts.Hud.Side: "Left" or "Right"
+panel.AnchorPoint = Vector2.new(if atRight then 1 else 0, 1 / 2)
+panel.Position = UDim2.fromScale(if atRight then 1 - cfg("Margin") else cfg("Margin"), 1 / 2)
 panel.Size = UDim2.fromScale(1 - 2 * cfg("Margin"), cfg("Height"))
 panel.BackgroundColor3 = PANEL
 panel.BackgroundTransparency = cfg("Transparency")
