@@ -130,15 +130,15 @@ lounge, the lobby benches, the floor-seating platform.
 | Chairs (228) | 6,840 | 10,488 | 10,920 |
 | Settings (40) | 1,800 | 4,040 | 4,680 |
 | Banquette | 106 | 224 | 240 |
-| Lounge, hall, host desk, DJ, portal furniture | 764 | 1,573 | 1,961 |
-| **Furniture gross** | **11,498** | **19,523** | **21,319** |
-| Replaced: 40 tables with chairs and covers (1,256), 40 settings (600), banquette (6), sofas, tables and lamps (40), standing tables (12), host desk (about 6), DJ (about 18), cabanas (87), loungers (40), benches (18) | −2,083 | −2,083 | −2,083 |
-| **Furniture net** | **9,415** | **17,440** | **19,236** |
-| Extras and all-zone items (§5) | 4,046 | 6,745 | 11,397 |
-| **5c3 net** | **about 13,500** | **about 24,200** | **about 30,600** |
-| Headroom (42,500) left | about 29,100 | about 18,400 | about 11,900 |
-| Left if 5c2 lands at 19,000 (headroom 38,900) | about 25,400 | about 14,700 | about 8,300 |
-| Dalbit + context after 5c3 | about 50,900 | about 61,600 | about 68,100 |
+| Lounge, hall, host desk, DJ, portal furniture (one lounge group fewer: 2 sofas, a table and a lamp) | 664 | 1,305 | 1,668 |
+| **Furniture gross** | **11,398** | **19,255** | **21,026** |
+| Replaced: 40 tables with chairs and covers (1,256), 40 settings (600), banquette (6), one lounge group's sofas, table and lamp (20), standing tables (12), host desk (about 6), DJ (about 18), cabanas (87), loungers (40), benches (18) | −2,063 | −2,063 | −2,063 |
+| **Furniture net** | **9,335** | **17,192** | **18,963** |
+| Extras and all-zone items (§5) | 3,394 | 6,003 | 10,465 |
+| **5c3 net** | **about 12,700** | **about 23,200** | **about 29,400** |
+| Headroom (42,500) left | about 29,800 | about 19,300 | about 13,100 |
+| Left if 5c2 lands at 19,000 (headroom 38,900) | about 26,200 | about 15,700 | about 9,500 |
+| Dalbit + context after 5c3 | about 50,200 | about 60,700 | about 66,900 |
 
 The chairs are the biggest single line: 228 at 46 is 10,500, about 40 % of the VR tier.
 
@@ -162,7 +162,7 @@ The chairs are the biggest single line: 228 at 46 is 10,500, about 40 % of the V
 | Low game table with 4 floor cushions | 30 | 30 | 60 | extras: 30 |
 | **Full kitchen with H2–H6** | 350 | 550 | 900 | extras, inside today's footprints: ranges and griddles 70, prep island 30, ingredient shelving 80, sinks 16, walk-in door 12 and strip curtain and labels 15, plate racks 40, pass gantry with 6 heat lamps 25, H2 ticket rail and printer 20, H3 pot rack, jars and rice sacks 55, H4 dish pit 50, H5 butcher block and meat rail 35, H6 stockpots 12 |
 | **Item 9** | | | | |
-| Restrooms, one pair per floor | 220 | 310 | 500 | restrooms' option a (inside the core): about 78 a room (shell 15, door 7, 2 stalls 23, vanity 15, backlit mirror 5, downlight 2, accessories 10), −8 for the lift doors removed. Option a2 is 360, c 500; b (outside the core) is about 410 and also takes about 350–450 off 5c2's west room 3 |
+| Restrooms (the user rejected every lift-shaft option) | −432 | −432 | −432 | restrooms' new rec: on the main floor a block in the south-west lounge (lounge-north), +178 and 4 lights, which drops one lounge sofa group (its furniture comes off §4.2's lounge line); on the lower floor the pair replaces 5c2's west room 1, +175 and 4 lights, removing about 785 parts and 4 lights from 5c2's build (2 four-tops, 8 chairs, 2 hoods, 2 settings, a sideboard, 2 byeongpung, the screen front, the art). Net −432 here and +4 lights. Alternatives: lounge-shift on the main floor (+156, −25 for the tree), or room 3 or 4 below (the same as room 1) |
 | Signage, bilingual, subtle | 30 | 36 | 60 | restrooms' list: 12 signs × 3 (restroom doors and wayfinding, stair top and foot, fire-stair plate, exit sign over the main fire door, 2 staff-only signs). L2 table numbers are inside the grill table (3 parts in §3; restrooms has them at about 5, so +2 a table if their stand is used; do not count their 220 a second time) |
 | Window bar ledges with stools | 456 | 810 | 1,416 | 3 runs, about 72 studs: ledge about 90 (W2's 20 per 16), 18 counter stools × 40. These are seats: dining's count governs |
 | Rugs, entrance inlays, mats | 90 | 140 | 180 | 2 lounge rugs × 24, 4 inlays × 20, mats |
@@ -195,7 +195,7 @@ The chairs are the biggest single line: 228 at 46 is 10,500, about 40 % of the V
 | **I10 mullion detail** | 140 | 420 | 800 | The main-floor facade runs about 848 studs (960 less the portal's two open ends) at 6 a bay: about 140 bays. The portal glass lines at x 144 and 200 add about 60 bays. Base: 3 parts a bay (sill, shade pocket, rolled blind) on the facade. Lean: a sill only. Full: 4 parts on all 200 bays |
 | K2 ripple, K3 sway, K4 steam, K5 fans | 4 | 23 | 60 | extras: 2 ripple sheets, 3 cabana fans × 7; K3/K4 are tags and emitters on existing parts |
 | L2–L5 | 35 | 35 | 78 | L2 in the table; L3 in the J2 row; L4 5 signs × 3; L5 hanji lantern wordmark 20 (extras) |
-| **Total extras** | **4,046** | **6,745** | **11,397** | |
+| **Total extras** | **3,394** | **6,003** | **10,465** | |
 
 **The swing items** (each scales without changing a family): the window-ledge stools (456–1,416), I2
 (300–1,200), I6 (120–800), I10 (140–800), the full kitchen (350–900), the hall planters (60–560), the G7 wine wall's bottles (200–370), J4's string lights (about 165), and G2 (210–400).
@@ -231,7 +231,7 @@ The chairs are the biggest single line: 228 at 46 is 10,500, about 40 % of the V
 | G4 platform sobans with grills | +4 (2 × hood and ember) |
 | Kitchen pass heat lamps (extras: none by default, or 6 small unshadowed) | 0–6 |
 | G3 meat fridge, G7 wine wall (extras: 3 CaseGlow on the wine wall) | 4 |
-| Restrooms (2 floors × 2 rooms: mirror and ceiling) | 8 |
+| Restrooms: 4 rooms × 2 (mirror, ceiling) less west room 1's hood and ember lights (4) | +4 |
 | Stair feature pendant (restrooms: 2); lit nosings are Glow only | 2 |
 | L3 menu light box (restrooms: the lobby's one light), L5 hanji lantern | 2 |
 | Directory signs: Neon only (restrooms) | 0 |
@@ -240,7 +240,7 @@ The chairs are the biggest single line: 228 at 46 is 10,500, about 40 % of the V
 | J4 string lights: unshadowed, never one per bulb | 0–6 |
 | Cabana lanterns | 3 |
 | Seokdeung lanterns, if lit | 0–6 |
-| **Total at the current layout** | **about 33–55, base about 40** (extras about 20–25, restrooms, lobbies and stair 11, platform sobans 4), plus 2 per added grill table |
+| **Total at the current layout** | **about 33–55, base about 36** (extras about 20–25, restrooms net 4, lobby 1, stair 2, platform sobans 4), plus 2 per added grill table |
 
 ## 8. Dining's recommended layout, re-totalled at VR
 
@@ -272,8 +272,8 @@ That gives 132 chairs, 78 bench Seats (36 banquette, 42 booth) and 12 cushions: 
 | Service stations: 4 × 70, in place of 350 | | | −70 |
 | **Net change against §4.2's VR** | | | **about +470** |
 
-- **VR at dining's rec layout: about 24,650 for 5c3.** That leaves about 17,900 of the 42,500 headroom, or
-  about 14,200 if 5c2 lands at its high end. Dalbit plus context after 5c3: about 62,100.
+- **VR at dining's rec layout: about 23,650 for 5c3** (24,650 before the restroom change: −310 option a, −432 the new rec, −248 the lounge group at VR net). That leaves about 18,900 of the 42,500 headroom, or
+  about 15,200 if 5c2 lands at its high end. Dalbit plus context after 5c3: about 61,100.
 - Lights: dining's 45 grill tables with hood and ember lights (34 now) add +22. That includes the sobans, which
-  §7 counts as 4, so §7's base about 40 becomes **about 58**.
+  §7 counts as 4, so §7's base about 36 becomes **about 54**.
 - The window-ledge stools are now the largest extra at about 1,900. Backless stools (33) would save about 280.

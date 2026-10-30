@@ -1,5 +1,7 @@
 # 5c3 questions for the user (brief 08 §5, item 22)
 
+The user's answers to rounds one and two are recorded in brief 08 item 23. The user rejected every Q1 option, since all of them used lift shafts. The re-proposal outside the lifts is in `restrooms.md` §6.
+
 Written by b2, the 5c3 builder, for the director. The survey ran offline on `5c3-layout`, which is 5c2's answered plan; there were no Studio calls. Four subagents produced the notes beside this file:
 - dining: `dining.md`
 - extras: `extras.md`
