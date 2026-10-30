@@ -1769,6 +1769,12 @@ local function shelvingTop()
 	return zL + Plan.DOOR_H
 end
 
+-- An HWA planter box's half side: its HWA_PLANTER square less the lip's RECESS (Fitout.planter), so the lip stays on
+-- the registered square and neighbouring planters' lips meet flush.
+local function planterHalf()
+	return Plan.HWA_PLANTER / 2 - D.RECESS
+end
+
 -- The UMBRA-door nook (phase 5c2, item 9) on the bar-lounge wall's HWA face: the reading corner at NOOK_READING (two
 -- wing chairs in cognac leather facing each other across a small square side table, a floor lamp between the table
 -- and the wall), the rug before the door over NOOK_RUG, the lit glass case north of the door and the plant group (three
@@ -1801,7 +1807,7 @@ function Zones.Lower.Nook(f)
 	local pots = Build.Props.row(Plan.NOOK_DISPLAYS[2], math.round(Plan.NOOK_DISPLAY_L / Plan.HWA_PLANTER))
 	for i, p in pots do
 		m, flush = Kit.chunk("NookPlanter_" .. i)
-		Fitout.planter(m, square(p[1], p[2], Plan.HWA_PLANTER / 2), zL, HWA_PLANTER, hwaTree(#Plan.HWA_PLANTERS + i))
+		Fitout.planter(m, square(p[1], p[2], planterHalf()), zL, HWA_PLANTER, hwaTree(#Plan.HWA_PLANTERS + i))
 		flush(f)
 	end
 	m, flush = Kit.chunk("NookBench")
@@ -1917,7 +1923,7 @@ function Zones.Lower.HwaExtras(f)
 	end
 	for i, c in Plan.HWA_PLANTERS do
 		m, flush = Kit.chunk("Planter_" .. i)
-		Fitout.planter(m, square(c[1], c[2], Plan.HWA_PLANTER / 2), zL, HWA_PLANTER, hwaTree(i))
+		Fitout.planter(m, square(c[1], c[2], planterHalf()), zL, HWA_PLANTER, hwaTree(i))
 		flush(f)
 	end
 	for i, s in hwaShelves() do
