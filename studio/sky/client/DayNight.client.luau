@@ -12,7 +12,7 @@
 -- its mirror. Parts and faders are
 -- found as they stream in (the district and the garden stream) and dropped as they stream out. Only this client's
 -- copies change, so nothing replicates and no snapshot changes.
--- Script (RunContext Client) at ReplicatedStorage.DalbitSky.DayNight. Mirror of studio/sky/DayNight.client.luau in
+-- Script (RunContext Client) at ReplicatedStorage.DalbitSky.DayNight. Mirror of studio/sky/client/DayNight.client.luau in
 -- the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
