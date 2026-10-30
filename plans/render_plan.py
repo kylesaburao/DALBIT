@@ -684,9 +684,42 @@ NORTH_EXTRA_SCREEN_DOORS = tuple(screen_door(NORTH_ROOMS[i][0] + ROOM_OPEN_INSET
                                  for (i, x) in NORTH_ROOM_EXTRA_TABLES)   # a second walk-in gap, on that table
 WEST_ROOM_TABLE_GAP = math.ceil(CLEAR_AISLE / SEAT_PITCH) * SEAT_PITCH   # between the unseated ends of a west
                                             # room's two tables: an aisle, rounded up to the 4-stud grid
-WEST_ROOM_TABLES = tuple(tuple((b + d) / 2 + s * (2 * SEAT_PITCH + WEST_ROOM_TABLE_GAP) / 2 for s in (-1, 1))
-                         for (b, d) in WEST_ROOMS)   # (y, y) per west room: two 4-seat tables, long axis y, at
+_west_slots = tuple(tuple((b + d) / 2 + s * (2 * SEAT_PITCH + WEST_ROOM_TABLE_GAP) / 2 for s in (-1, 1))
+                    for (b, d) in WEST_ROOMS)   # (y, y) per west room: its two table places, long axis y, at
                                             # WEST_ROOM_TABLE_X either side of the room's centred screen door
+WEST_PLATFORM_ROOM = 1                      # the west room (0-based index into WEST_ROOMS; Luau room i + 1) whose
+                                            # second table place is the floor-seating platform (A16): the second
+                                            # room, the deepest pair's, its platform half backing onto the A2 pocket
+WEST_ROOM_TABLES = tuple(ys[:1] if k == WEST_PLATFORM_ROOM else ys for k, ys in enumerate(_west_slots))   # (y, …)
+                                            # per west room: its 4-seat grill tables, long axis y, at
+                                            # WEST_ROOM_TABLE_X; two per room, one in the platform room (its first)
+WEST_PLATFORM_RISE = STAIR_RISER            # the platform's top above the room floor: one 1-stud riser (README
+                                            # section 4), as the VIP ledge's VIP_RISE; players step up onto it
+WEST_PLATFORM = tuple(round(c, 2) for c in (LOWER_WALL[1], _west_slots[WEST_PLATFORM_ROOM][1] - SEAT_PITCH,
+                      WEST_ROOM_X - ROOM_WALL - CLEAR_AISLE, WEST_ROOMS[WEST_PLATFORM_ROOM][1] - ROOM_WALL))   # (x0,
+                                            # y0, x1, y1; rounded: no float noise in the export) the raised floor
+                                            # (bangseok, ondol style) in place of the second table: from the back
+                                            # wall, and from where that table ended (so the aisle to the first table
+                                            # stays WEST_ROOM_TABLE_GAP, on the screen door) to the room's far wall;
+                                            # an aisle of floor is left inside the screen, where shoes come off
+                                            # before the step up
+FLOOR_CUSHION = CHAIR_W                     # a floor cushion's side (square): as wide as a chair
+FLOOR_CUSHION_H = 0.5                       # its height on the platform: a thick quilted pad (a literal: the one
+                                            # free height of the floor seat; the soban's height follows from it)
+SOBAN_Z = round(FLOOR_CUSHION_H + TABLE_TOP_Z - SEAT_Z, 2)   # the soban top's underside above the platform:
+                                            # as far above the cushion as a grill table's top above a chair seat
+                                            # (rounded: no float noise in the export)
+WEST_SOBAN = (WEST_ROOM_TABLE_X - TABLE_DEPTH_SMALL / 2, (WEST_PLATFORM[1] + WEST_PLATFORM[3]) / 2 - SEAT_PITCH,
+              WEST_ROOM_TABLE_X + TABLE_DEPTH_SMALL / 2, (WEST_PLATFORM[1] + WEST_PLATFORM[3]) / 2 + SEAT_PITCH)
+                                            # (x0, y0, x1, y1) the low soban table on the platform: a 4-seat grill
+                                            # table's top, long axis y, on the room's table line, centred on the
+                                            # platform's length
+WEST_PLATFORM_CUSHIONS = tuple(((WEST_SOBAN[0] + WEST_SOBAN[2]) / 2 + s * (TABLE_DEPTH_SMALL / 2 + CHAIR_GAP +
+                                                                          FLOOR_CUSHION / 2),
+                                (WEST_SOBAN[1] + WEST_SOBAN[3]) / 2 + t * SEAT_PITCH / 2)
+                               for s in (-1, 1) for t in (-1, 1))   # (x, y) floor-cushion centres: two on each
+                                            # long side of the soban, a chair's gap off it, a seat pitch apart, each
+                                            # facing the soban
 HWA_DOWN_PITCH = 3 * SEAT_PITCH             # hidden ceiling downlights along the communal counter: one per three
                                             # stools a side
 HWA_DOWN_SEATING = tuple((x, (COMMUNAL[1] + COMMUNAL[3]) / 2) for x in
@@ -771,9 +804,11 @@ ROOM_SIDEBOARDS = tuple((tx - ROOM_SIDEBOARD_L / 2, PLATE - LOWER_WALL[1] - ROOM
            (b + d) / 2 + ROOM_SIDEBOARD_L / 2) for (b, d) in WEST_ROOMS)   # (x0, y0, x1, y1), one per private
                                             # room on its back wall: behind the table a north room's screen door is
                                             # centred on, and between a west room's two tables
-BYEONGPUNG = tuple((LOWER_WALL[1], y - SEAT_PITCH, LOWER_WALL[1] + BYEONGPUNG_D, y + SEAT_PITCH)
-                   for ys in WEST_ROOM_TABLES for y in ys)   # (x0, y0, x1, y1) folding screens on the west rooms'
-                                            # back wall, one behind each table, as long as the table
+BYEONGPUNG = tuple((LOWER_WALL[1], y0, LOWER_WALL[1] + BYEONGPUNG_D, y1) for (y0, y1) in
+                   sorted([(y - SEAT_PITCH, y + SEAT_PITCH) for ys in WEST_ROOM_TABLES for y in ys] +
+                          [(WEST_SOBAN[1], WEST_SOBAN[3])]))   # (x0, y0, x1, y1) folding screens on the west rooms'
+                                            # back wall, one behind each table and the soban, as long as it (the
+                                            # soban's stands on the platform)
 HWA_INLAY = (ARRIVAL_LOWER[0] - HWA_INLAY_S / 2, ARRIVAL_LOWER[1] - HWA_INLAY_S / 2,
              ARRIVAL_LOWER[0] + HWA_INLAY_S / 2, ARRIVAL_LOWER[1] + HWA_INLAY_S / 2)   # the tile inlay with the
                                             # brass HWA logo, flush in the floor at the stair foot (walkable)
@@ -2062,6 +2097,19 @@ def lower_plan(v, sec_y):
         for y in ys:
             out += table(v, "lower", "private-room table", WEST_ROOM_TABLE_X, y, rot=True, sides=(True, True),
                          seats=4)
+    # the floor-seating platform in place of one west room's second table: registered as "raised" (the column
+    # rule applies; walking does not stop at one riser); the soban and its cushions block walking, and each cushion
+    # has its own target behind it, as each seated side of a table has
+    out.append(v.rect(*WEST_PLATFORM, fill=OAK, fill_opacity="0.55", stroke=WALNUT, stroke_width=1.2))
+    reg("lower", "floor-seating platform", *WEST_PLATFORM, kind="raised")
+    fh = FLOOR_CUSHION / 2
+    sx = (WEST_SOBAN[0] + WEST_SOBAN[2]) / 2
+    for (x, y) in WEST_PLATFORM_CUSHIONS:
+        out.append(v.rect(x - fh, y - fh, x + fh, y + fh, fill=OAK_LT, stroke=INK, stroke_width=0.6))
+        target("lower", "floor-seating cushion", [(x + math.copysign(fh + CLEAR_AISLE / 2, x - sx), y)])
+    out.append(v.rect(*WEST_SOBAN, fill=WALNUT, stroke=INK, stroke_width=0.8))
+    cx_ = [x for (x, _) in WEST_PLATFORM_CUSHIONS]
+    reg("lower", "soban + floor cushions", min(cx_) - fh, WEST_SOBAN[1], max(cx_) + fh, WEST_SOBAN[3])
 
     # communal grill counter (north of core)
     cx0, cy0, cx1, cy1 = COMMUNAL
@@ -2534,7 +2582,8 @@ def walk_obstacles(level):
     a, b = CROSS_ARM / 2, CROSS_SPAN / 2
     cx, cy = CROSS
     rects += [(cx - a, cy - b, cx + a, cy + b), (cx - b, cy - a, cx + b, cy + a)]
-    rects += [(x0, y0, x1, y1) for (lv, name, kind, x0, y0, x1, y1) in OBST if lv == level and kind != "room"]
+    rects += [(x0, y0, x1, y1) for (lv, name, kind, x0, y0, x1, y1) in OBST
+              if lv == level and kind not in ("room", "raised")]   # a raised floor is one riser: walked onto
     circles = [(x, y, COL_R) for (x, y) in COLS]
     if level == "lower":
         circles += [(x, y, CLUB_COL_RING_R) for (x, y) in CLUB_COL_RINGS]   # the drink-ledge rings, solid

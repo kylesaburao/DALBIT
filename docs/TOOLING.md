@@ -584,8 +584,11 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   - `reg(level, name, x0, y0, x1, y1, kind)` records a footprint in `OBST`.
     `kind="item"` (furniture, default) is checked against columns and blocks
     walking; `kind="room"` is only checked against columns (a room may
-    contain a column as a feature); `kind="solid"` (walls, glass, water,
-    core, voids) blocks walking but is exempt from the column rule.
+    contain a column as a feature); `kind="raised"` (a raised floor one
+    riser up, such as the floor-seating platform) is checked against
+    columns but is walked onto, so it doesn't block walking; `kind="solid"`
+    (walls, glass, water, core, voids) blocks walking but is exempt from the
+    column rule.
   - `target(level, name, [(x, y), …], width)` records a point that must be
     reachable at `width` (6 = aisle, 12 = primary route). Any listed
     alternative counts.
@@ -604,8 +607,8 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   - `walk_report()`: flood-fills each floor over a `WALK_STEP` (0.5) point
     grid from the arrival point (`ARRIVAL_MAIN`: the lobby spawn;
     `ARRIVAL_LOWER`: the stair foot), keeping points whose exact Euclidean
-    distance to every obstacle (plate edge, columns, cruciform, all non-room
-    footprints) is at least half the width, and lists every unreachable
+    distance to every obstacle (plate edge, columns, cruciform, all footprints but
+    rooms and raised floors) is at least half the width, and lists every unreachable
     target. A target is reached when a grid point around it is. `table()`
     registers each seated side as its own target.
 - Expected output when everything is fine:
