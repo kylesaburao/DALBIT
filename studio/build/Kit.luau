@@ -83,6 +83,10 @@ Kit.Palette = {
 	BlueLed = { M.Neon, rgb(28, 58, 224) },             -- ECLIPSE only: the colour wash's deep blue on the head lenses
 	                                                    -- (item 17), as dark as UvViolet so it glows, not whitens
 	ClubLeather = { M.Leather, rgb(26, 24, 24) },       -- ECLIPSE seating only: black leather
+	-- phase 5c2 (the user, item 7 and item 19; starting values, set at the values test in the place)
+	CharcoalWool = { M.Fabric, rgb(62, 60, 58) },      -- HWA lower upholstery: darker than the Charcoal walls, warmer than Hood
+	CognacLeather = { M.Leather, rgb(92, 58, 38) },    -- the reading nook's armchairs: a warm cognac against the charcoal
+	ExitGreen = { M.Neon, rgb(40, 160, 90) },          -- exit signs only, small and dim: the one exception to no painted accents
 }
 -- Which palette entry each piece uses, where the choice is a finish decision.
 Kit.Finish = {
@@ -154,6 +158,22 @@ Kit.Finish = {
 	-- throw cushions on the lounge sofas (A14, one fabric per zone): the palette's cream fabric, opaque, so the
 	-- club's white reads against the black leather
 	ClubThrow = { Kit.Palette.Fabric[1], Kit.Palette.Fabric[2] },
+	-- HWA lower and UMBRA furniture and dressing (phase 5c2)
+	HwaSeat = Kit.Palette.CharcoalWool,       -- HWA upholstery: chairs, stools, lounge chairs, the bench, the bar's bumper
+	HwaPiping = Kit.Palette.Hood,             -- welts, piping and tufting buttons on the charcoal wool
+	HwaTrim = Kit.Palette.Brass,              -- sabots, collars, footrings, pulls, inlays, bezels
+	HwaJoinery = Kit.Palette.Oak,             -- A3 through-tenon ends on walnut
+	HwaTop = Kit.Palette.BlackStone,          -- table and bar tops
+	HwaThrow = { Kit.Palette.Fabric[1], Kit.Palette.Fabric[2] }, -- A14 throws: the cream fabric, opaque
+	HwaMirror = Kit.Palette.Water,            -- the glass bar's back-bar mirrors: opaque, as the bar is glass on three sides
+	SaltBrick = Kit.Palette.Pork,             -- the aging cabinet's salt-brick wall: a food tone, no new colour
+	UmbraPiping = Kit.Palette.Gold,           -- UMBRA's welts and tufting buttons, gold on the teal
+	UmbraThrow = { Kit.Palette.Fabric[1], Kit.Palette.Fabric[2] }, -- A14 throws in UMBRA: the cream fabric, opaque
+	UmbraMirror = Kit.Palette.Water,          -- the UMBRA back-bar's mirrors
+	NookLeather = Kit.Palette.CognacLeather,  -- the reading nook's two armchairs
+	ExitSign = Kit.Palette.ExitGreen,         -- exit signs (item 19)
+	-- onggi glaze (item 21): Walnut's colour in the tableware's SmoothPlastic, a dark brown glaze, as ShaftCore composes
+	Onggi = { Kit.Palette.Ceramic[1], Kit.Palette.Walnut[2] },
 }
 -- Book spines on the bookcase shelves, in turn.
 Kit.Finish.Books = {
@@ -164,6 +184,11 @@ Kit.Finish.Books = {
 -- check, in turn.
 Kit.Finish.ClubBottles = { Kit.Palette.SojuGlass, Kit.Palette.BrownGlass, Kit.Palette.Crystal }
 Kit.Finish.Coats = { Kit.Palette.Charcoal, Kit.Palette.Bark, Kit.Palette.Oxblood, Kit.Palette.BlackStone, Kit.Palette.Hood }
+-- The full banchan spread's foods in turn (kimchi, spinach, bean sprouts, braised potato), the sauce trio's sauces
+-- (gochujang, ssamjang, sesame oil and salt) and the dolsot's stew: colour from food (section 7).
+Kit.Finish.Banchan = { Kit.Palette.Kimchi, Kit.Palette.Greens, Kit.Palette.Ceramic, Kit.Palette.Bark }
+Kit.Finish.Sauces = { Kit.Palette.Kimchi, Kit.Palette.Bark, Kit.Palette.Oak }
+Kit.Finish.Stew = Kit.Palette.Kimchi
 
 -- One warm colour temperature for every light; the seated hood warms toward the second.
 -- Fire is the one exception: grill ember lights.
@@ -243,6 +268,40 @@ Kit.Light = {
 	-- built in LightColorUv, Build.ClubRig colours and breathes them; no shadows (the user's in-between pick)
 	ClubPar = { class = "SpotLight", Face = Enum.NormalId.Right, Color = Kit.LightColorUv, Brightness = 1, Range = 18,
 		Angle = 90, Shadows = false },
+	-- HWA lower's hidden downlights (item 5; starting values, set at the values test in the place): a lit square
+	-- recessed in a black ring. From Z_LOWER_CEIL a Range of 20 reaches the floor with margin, and the 60 degree cone
+	-- pools about 9 in radius on the floor: one lounge group, or 12 of the counter. A third of a hood's brightness,
+	-- so the hoods, the trench and the lamps stay the brightest points. Shadows on over the seating.
+	HwaDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 20, Angle = 60 },
+	-- the walkways' downlights: half as bright, no shadows (no furniture under them)
+	HwaWalkDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 0.5, Range = 20, Angle = 60,
+		Shadows = false },
+	-- the picture light over the UMBRA bookcase door's HWA face (item 9): a small accent down the shelves, no shadows
+	PictureLight = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 4, Angle = 60,
+		Shadows = false },
+	-- UMBRA's fireplace (F3): an ember light's colour and brightness with the reach of a room; shadows on, so the
+	-- firelight throws the furniture's shadows (the client motion script flickers it)
+	Fireplace = { class = "PointLight", Color = Kit.LightColorEmber, Brightness = 1.2, Range = 10 },
+}
+
+-- The shared client motion script (Build.Ambient, item 19.4; README section 13): its CollectionService tags and its
+-- values, which Build sets as attributes on the script's parent. Slow and small. Starting values, confirmed in Play.
+Kit.Motion = {
+	FlickerTag = "AmbientFlicker",  -- fire lights and embers that flicker
+	FanTag = "AmbientFan",          -- ceiling fans' Blades models, turning about their Pivot attribute
+	SwayTag = "AmbientSway",        -- tree canopies that sway
+	SteamTag = "AmbientSteam",      -- stone-pot steam ParticleEmitters
+	FlickerMin = 0.7,               -- a flickering light's brightness falls to this fraction of its rest value at most
+	FlickerRate = 6,                -- noise steps a second: a slow fire's flicker, never a strobe
+	FanSpeed = 45,                  -- degrees a second: a slow wicker fan, one turn in 8 s
+	SwayAngle = 2,                  -- degrees a canopy leans either way
+	SwayPeriod = 7,                 -- seconds: one sway and back
+	SteamRate = 2,                  -- puffs a second from a stone pot
+	SteamLife = 2.5,                -- seconds each puff lives
+	SteamSpeed = 0.4,               -- studs a second it rises
+	SteamSize = 0.6,                -- a puff's size
+	SteamTransparency = 0.85,       -- faint
+	Range = 120,                    -- studs from the camera within which the script moves anything
 }
 
 -- Sound (README section 14), from the Roblox audio library: licensed partner audio, no uploads.
@@ -1203,6 +1262,269 @@ Kit.Detail.LEDGE_RAIL_R = Kit.Detail.FOOT_RAIL / 2
 -- The speed rail: as deep as a bottle is wide, with a seam either side.
 Kit.Detail.SPEED_RAIL_D = 2 * Kit.Detail.BOTTLE_R + 2 * Kit.Detail.SEAM_W
 
+-- HWA lower and UMBRA furniture, fittings and dressing (phase 5c2; furniture-design.md). One entry per value, each with
+-- its reason; derived where it relates to an existing value.
+do
+	local d = Kit.Detail
+	-- the Korean modern chair (A1, A2): legs, aprons and stretchers as the counter stool's
+	d.CREST_H = 0.3            -- crest rail's height at the back's top
+	d.CREST_T = d.STRETCHER    -- its thickness: a stretcher's, so the back reads as one frame
+	d.CREST_ARC = 0.125        -- the fraction of a turn the crest curves through: an eighth, bowed back inside the chair
+	d.CREST_SEGS = 4           -- mitred pieces round the crest's curve
+	d.BACK_RAIL_H = 0.2        -- the mid rail under the back cushion, over the seat
+	d.WEAR_INSET = 0.3         -- an A6 sit-zone panel in from its cushion's edges
+	d.ARM_W = 0.25             -- a chair arm's width
+	d.ARM_T = d.STRETCHER      -- its thickness under the cap: a stretcher's
+	d.ARM_CAP_T = 0.06         -- the padded cap on an arm
+	d.CHAIR_ARM_RISE = (Plan.TABLE_TOP_Z - Plan.SEAT_Z) / 2 -- an arm's top over the seat: half way to a table top's
+	                           -- underside, so the arms slide under the top
+	-- the detailed grill table (A7-A10) and hood (item 7)
+	d.GRILL_WELL_MARGIN = 0.25 -- the stainless well plate's square beyond the grill's hole, each way
+	d.GRILL_KNOB_R = 0.1       -- a burner knob's radius on the gas cabinet's end
+	d.GRILL_KNOB_L = 0.12      -- its length out of the cabinet
+	d.GRILL_KNOB_SET = 0.5     -- the knobs' centres under the top's underside
+	d.GRILL_DRAWER_D = 1.2     -- an end drawer's depth along the table (A9)
+	d.GRILL_DRAWER_H = 0.35    -- its height under the top
+	d.GRILL_DRAWER_INSET = 0.6 -- its front in from each long edge
+	d.BAG_HOOK_W = 0.2         -- a bag hook's plate under the top (A10)
+	d.BAG_HOOK_DROP = 0.35     -- the hook's prong down from the top's underside
+	d.HOOD_BAFFLE_H = 0.2      -- the detailed hood's inner baffle ring under the diffuser: height
+	d.HOOD_BAFFLE_W = 0.2      -- and width in from the hood's wall
+	d.HOOD_FILTER_PITCH = 0.45 -- filter grille bars under the baffle, this far apart
+	d.HOOD_DUCT_R = 0.5        -- the lowest telescoping duct section's radius over the hood
+	d.HOOD_DUCT_STEP = 0.08    -- each section up this much narrower
+	d.HOOD_DUCT_SECTIONS = 3   -- duct sections over half the rod's length
+	-- the full banchan spread (B1, B4, B6, B7, B8) and the props
+	d.SPOON_L = 0.9            -- spoon length, lying across the table
+	d.SPOON_BOWL_R = 0.1       -- its bowl's radius
+	d.SPOON_W = 0.05           -- its handle's width
+	d.SPOON_T = 0.03           -- its thickness
+	d.REST_L = 0.3             -- chopstick rest length, along the table
+	d.REST_W = 0.12            -- its width
+	d.REST_H = 0.06            -- its height: the chopsticks lie on it
+	d.RICE_BOWL_R = 0.3        -- a stainless rice bowl's radius
+	d.RICE_BOWL_H = 0.25       -- its height over the foot
+	d.CUP_R = 0.18             -- a stainless water cup's radius
+	d.CUP_H = 0.35             -- its height
+	d.BASKET_R = 0.35          -- the ssam basket's radius
+	d.BASKET_H = 0.15          -- its height
+	d.LEAVES = 3               -- lettuce leaves laid in it
+	d.LEAF_L = 0.55            -- a leaf's length
+	d.LEAF_W = 0.35            -- its width
+	d.LEAF_T = 0.03            -- its thickness
+	d.LEAF_FAN = 30            -- degrees each leaf turns past the one under it
+	d.SAUCE_R = 0.14           -- a sauce dish's radius
+	d.SAUCE_H = 0.08           -- its height
+	d.SAUCE_PITCH = 2 * d.SAUCE_R + d.SEAM_W -- the sauce trio's dishes this far apart: a seam between them
+	d.PLATTER_L = 0.9          -- the meat platter's length along the table: it fits between two places' cups
+	d.PLATTER_W = d.SLICE_L    -- its width: as a slice is long, the slices laid across it
+	d.PLATTER_SLICES = 4       -- slices fanned on it
+	d.SCISSORS_L = 0.7         -- kitchen scissors' length
+	d.SCISSORS_W = 0.08        -- a blade's width
+	d.SCISSORS_T = 0.03        -- a blade's thickness
+	d.SCISSORS_OPEN = 20       -- degrees the blades stand open
+	d.CALL_R = 0.15            -- the call button's base radius (B5)
+	d.CALL_H = 0.06            -- its height
+	d.NAPKIN_L = 0.6           -- the napkin box's length (B7)
+	d.NAPKIN_W = 0.4           -- its width
+	d.NAPKIN_H = 0.3           -- its height
+	d.NAPKIN_TUFT = 0.15       -- the tissue standing out of it
+	d.UTENSIL_BOX_L = 0.7      -- the utensil box's length (B8): it fits the end of the table
+	d.UTENSIL_BOX_W = 0.35     -- its width
+	d.UTENSIL_BOX_H = 0.35     -- its height
+	d.MENU_CARD_W = 0.5        -- the standing menu card's width (B6)
+	d.MENU_CARD_H = 0.7        -- its height
+	d.MENU_CARD_T = 0.03       -- its thickness
+	d.MENU_CARD_BASE = 0.15    -- its slotted base's depth (half as high)
+	d.NUMBER_BASE_R = 0.12     -- the table number's stand (L2): base radius
+	d.NUMBER_BASE_T = 0.03     -- base thickness
+	d.NUMBER_STEM_R = 0.02     -- stem radius
+	d.NUMBER_STEM_H = 0.35     -- stem height
+	d.NUMBER_PLATE_W = 0.3     -- the number plate's width
+	d.NUMBER_PLATE_T = 0.03    -- its thickness
+	d.NUMBER_PLATE_H = 0.2     -- its height
+	d.SHOT_R = 0.08            -- a soju shot glass's radius (B4)
+	d.SHOT_H = 0.15            -- its height
+	d.SETTING_GAP = 0.1        -- between the pieces in a row across a table's end
+	d.TRIVET = 0.8             -- the dolsot's walnut trivet, square: it fits between two places' cups
+	d.TRIVET_T = 0.05          -- its thickness
+	d.DOLSOT_R = 0.32          -- the stone pot's radius
+	d.DOLSOT_H = 0.3           -- its height
+	d.ONGGI_SHOULDER = 0.75    -- an onggi jar's shoulder as a fraction of its radius
+	d.ONGGI_LID = 0.6          -- its lid as a fraction of its radius
+	d.ONGGI_LID_H = 0.08       -- its lid's height
+	d.DECANTER_W = 0.35        -- a square decanter's side
+	d.DECANTER_H = 0.5         -- its body's height
+	d.STOPPER_R = 0.08         -- its stopper's radius
+	d.STOPPER_H = 0.12         -- its stopper's height
+	d.CIGAR_L = 0.8            -- a cigar box's length
+	d.CIGAR_W = 0.5            -- its width
+	d.CIGAR_H = 0.25           -- its height
+	d.CARD_L = 0.35            -- a playing card's length
+	d.CARD_W = 0.25            -- its width
+	d.CARD_T = 0.01            -- one card's thickness
+	d.CARD_DECK_H = 0.1        -- the deck's height
+	d.CHIP_R = 0.1             -- a poker chip's radius
+	d.CHIP_H = 0.2             -- the tallest stack
+	d.CHIP_STEP = 0.05         -- each next stack this much shorter
+	d.GRAMO_W = 0.9            -- the gramophone's body, square (F2)
+	d.GRAMO_H = 0.35           -- its height
+	d.GRAMO_PLATTER_R = 0.35   -- its turntable's radius
+	d.GRAMO_CRANK = 0.25       -- the winding crank out of its side
+	d.GRAMO_HORN = 3           -- tubes widening up the horn
+	d.GRAMO_HORN_L = 0.9       -- the horn's rise and reach
+	d.GRAMO_BELL_R = 0.35      -- the bell's radius at its mouth
+	d.FRAME_W = 0.15           -- a picture frame's member width (F5)
+	d.FRAME_D = 0.1            -- its depth off the wall
+	-- seating and casework
+	d.WING_D = 0.8             -- a wing chair's wings, deep in front of its back
+	d.SIDEBOARD_LEG_H = 0.8    -- a sideboard's legs' height under its body
+	d.SIDEBOARD_DRAWER_H = 0.6 -- its drawer row's height under the top
+	d.LIFT_PULL_W = 0.6        -- a pull's length: a drawer's, a door's, a lift seat's (A10)
+	d.VITRINE_BASE_H = 1       -- a lit glass cabinet's solid base
+	d.VITRINE_CAP_H = 0.4      -- its cap over the glass, hiding the glow
+	d.VITRINE_RAIL_DROP = 0.5  -- its hanging rails under the cap (the aging cabinet's cuts)
+	d.SHELF_BAY = d.PANEL_W    -- wall shelving's uprights about this far apart: a front panel's width
+	d.LADDER_RAIL_SET = 0.4    -- the library ladder's rail out from the shelves' front
+	d.LADDER_W = 1.6           -- the ladder's width
+	d.LADDER_STILE = 0.15      -- its stiles' section
+	d.LADDER_RUNG = 1          -- its rungs about this far apart
+	d.LADDER_WHEEL_R = 0.12    -- its wheels' radius
+	d.SLAT_PITCH = 0.8         -- a slatted screen's slats about this far apart
+	d.SLAT_W = 0.3             -- a slat's width
+	d.SLAT_T = 0.4             -- its depth: half the screen's
+	d.HWA_PLANTER_H = d.UMBRA_POT_H -- an HWA planter box's height: as UMBRA's pots
+	d.FLOOR_LAMP_BASE = Plan.UMBRA_LAMP_S -- a floor lamp's base plate, square: its plan footprint
+	d.FLOOR_LAMP_STEM = 0.12   -- its stem's section
+	d.FLOOR_LAMP_H = 5         -- its shade's top over the floor: over a seated reader's head
+	d.FLOOR_LAMP_ARM = 1.2     -- a reading lamp's arm out from the stem
+	d.LAMP_STEM = 0.1          -- a detailed table lamp's stem section
+	d.LAMP_FOOT_T = 0.1        -- its foot's thickness
+	d.LAMP_CAP_T = 0.05        -- the cap on a square shade
+	d.LAMP_FINIAL = 0.15       -- the finial over the cap
+	d.LAMP_FRINGES = 10        -- fringe strips round a fringe lamp's shade (F6)
+	d.FRINGE_L = 0.25          -- a strip's length below the shade's rim
+	d.FRINGE_W = 0.12          -- its width
+	d.FRINGE_T = 0.02          -- its thickness
+	d.PICTURE_PLATE = 0.3      -- the picture light's wall plate, square (item 9)
+	d.PICTURE_ARM = 0.8        -- its arm out from the wall
+	d.PICTURE_BAR = 0.15       -- its bar's section
+	d.PICTURE_BAR_L = 2.4      -- the bar's length along the wall
+	d.KUMIKO_W = 0.06          -- a kumiko muntin's width on a screen panel (E3)
+	d.KUMIKO_D = 0.15          -- its depth: inside the screen's frame
+	d.KUMIKO_PITCH = 2         -- its rows about this far apart
+	d.MIRROR_BAY = 8           -- a back-bar mirror panel about this wide (C5)
+	d.MIRROR_FRAME_W = 0.12    -- its brass frame's members
+	d.MIRROR_GAP = 0.1         -- between a mirror's frame and the shelf or glow above and below it
+	-- the communal trench (E2), the duct (E5), louvres (E7), downlights (item 5)
+	d.LINER_T = 0.05           -- the trench's stainless liner
+	d.TRENCH_LEDGE_L = 1.2     -- the raised plate ledge beyond each end of the trench: inside TRENCH_INSET
+	d.TRENCH_LEDGE_H = 0.3     -- its height over the counter
+	d.HOOK_POST = 0.1          -- the tongs rail's posts and rail section
+	d.HOOK_RAIL_H = 1.2        -- the rail's top over the ledge: the tongs hang clear of it
+	d.HOOK_TONGS = 2           -- tongs hanging on each rail
+	d.LOUVRE_FRAME = 0.1       -- a louvre panel's frame members
+	d.LOUVRE_H = 0.25          -- its depth (and its blades')
+	d.LOUVRE_T = 0.04          -- a blade's thickness
+	d.LOUVRE_PITCH = 0.2       -- the blades about this far apart
+	d.LOUVRE_TILT = 30         -- degrees each blade is turned
+	d.DOWNLIGHT = 1            -- a hidden downlight's trim ring, square
+	d.DOWNLIGHT_RING = 0.12    -- the ring's width
+	d.DOWNLIGHT_H = 0.15       -- its depth, the lit square recessed this far up in it
+	d.DUCT_SKIN = 0.05         -- the duct's sheet
+	d.DUCT_H = math.max(d.LOUVRE_H, d.DOWNLIGHT_H) + d.DUCT_SKIN -- the duct's depth: the least that houses a louvre
+	                           -- panel or a downlight's ring in its underside (item 21: as shallow as possible)
+	d.DUCT_HANG = 0.5          -- the duct's top under the ceiling, on its hangers
+	d.DUCT_SEG = 8             -- its segments about this long
+	d.DUCT_COLLAR_W = 0.2      -- a joint collar's width along the duct
+	d.DUCT_HANGER_IN = 1       -- the end hangers in from the duct's ends
+	-- UMBRA: fireplace (F3), piano, fans (F7)
+	d.FIRE_SURROUND_D = Plan.UMBRA_LIBRARY_D -- the fireplace surround's depth off its wall: set into the library
+	d.FIRE_HEARTH_D = Plan.UMBRA_HEARTH_D -- the raised hearth in front of it
+	d.FIRE_HEARTH_H = 0.5      -- the hearth's height
+	d.FIRE_JAMB = 1            -- a jamb's width beside the opening
+	d.FIRE_OPEN_H = 3          -- the opening's height over the hearth
+	d.FIRE_SURROUND_H = 5      -- the surround's top over the hearth: the mantel at shoulder height
+	d.FIRE_BED_IN = 0.3        -- the ember bed in from the jambs and the firebox's back
+	d.FIRE_LOGS = 3            -- logs on the embers
+	d.FIRE_LOG_R = 0.15        -- a log's radius
+	d.PIANO_W = Plan.UMBRA_PIANO_W -- the baby grand's case across the keyboard: its plan footprint
+	d.PIANO_L = Plan.UMBRA_PIANO_L -- its case from the keyboard's edge to the tail
+	d.PIANO_KEYS_Z = Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T -- the keys' top over the floor: a table top's, for a seated R15
+	d.PIANO_KEYBED_H = 0.4     -- the keybed under the keys
+	d.PIANO_CASE_RISE = 0.6    -- the case's rim over the keys
+	d.PIANO_KEYS_D = 0.9       -- the keyboard's depth into the case
+	d.PIANO_KEY_T = 0.1        -- the white keys' thickness
+	d.PIANO_SHARP_H = 0.08     -- the sharps over them
+	d.PIANO_SHARPS = 12        -- sharps along the keyboard
+	d.PIANO_CHEEK = 0.2        -- a cheek block at each end of the keys
+	d.PIANO_FALL_T = 0.1       -- the fallboard behind the keys
+	d.PIANO_DESK_H = 0.8       -- the music desk's height
+	d.PIANO_DESK_SET = 0.3     -- the desk behind the fallboard
+	d.PIANO_DESK_TILT = 15     -- degrees the desk leans back
+	d.PIANO_STEPS = 6          -- slices stepping the case's curved side
+	d.PIANO_TAIL = 0.35        -- the case's width at the tail, a fraction of its width
+	d.PIANO_LID_T = 0.08       -- the lid's thickness
+	d.PIANO_LID_OPEN = 35      -- degrees the lid stands open on its stick
+	d.PIANO_LEG = 0.35         -- a leg's section at the top
+	d.PIANO_LEG_FOOT = 0.22    -- at the foot
+	d.PIANO_LEG_IN = 0.4       -- the legs in from the case's edges
+	d.PIANO_CASTER_R = 0.1     -- a brass caster's radius
+	d.PIANO_LYRE_W = 0.5       -- the lyre's width
+	d.PIANO_PEDAL_Z = 0.4      -- the pedal box's top over the floor
+	d.PIANO_PEDAL_L = 0.3      -- a pedal's length out of the box
+	d.FAN_DROP = 1.5           -- a ceiling fan's motor under the ceiling (F7)
+	d.FAN_MOTOR_R = 0.35       -- its motor's radius
+	d.FAN_MOTOR_H = 0.4        -- its height
+	d.FAN_BLADES = 5           -- blades round it
+	d.FAN_ARM_IN = 0.6         -- a blade's arm from the motor out to here
+	d.FAN_R = Plan.UMBRA_FAN_R -- the blades' tips' radius: the plan's
+	d.FAN_BLADE_W = 0.5        -- a blade's width
+	d.FAN_BLADE_T = 0.06       -- its frame's depth (the wicker half of it)
+	d.FAN_FRAME_W = 0.05       -- its frame's width
+	-- the private rooms (E3, A16, A17)
+	d.BYEONG_PANELS = 6        -- a byeongpung's panels
+	d.BYEONG_H = d.BOOTH_BACK_H -- its height: a booth back's, over a seated head
+	d.BYEONG_FRAME = 0.12      -- its frames' members
+	d.COAT_RACK_BASE = 1.2     -- a coat rack's base plate, square
+	d.COAT_RACK_POST = 0.2     -- its post's section
+	d.COAT_RACK_H = Plan.AVATAR_H -- its post's top: a standing avatar's height
+	d.COAT_HOOKS = 4           -- hooks round the post
+	d.COAT_HOOK_L = 0.3        -- a hook's reach
+	d.COAT_HOOK_DROP = 0.3     -- the hooks under the post's top
+	d.COAT_RACK_COATS = 2      -- coats on a rack
+	d.NOSING_W = 0.3           -- the platform's nosing width on its open edges
+	d.NOSING_H = 0.3           -- its depth, its top flush with the deck
+	d.NOSING_OVER = 0.1        -- its overhang over the riser
+	d.PLATFORM_BOARD = d.PLANK / 2 -- the platform's deck boards: half UMBRA's walnut planks
+	d.SOBAN_LEG = 0.3          -- the soban's short legs at the top
+	d.SOBAN_LEG_FOOT = 0.2     -- at the foot, on carved feet
+	d.TASSEL = 0.25            -- a floor cushion's corner tassel's length
+	d.TASSEL_W = 0.06          -- its section
+	-- the all-zone items (I2, I3, I5, I6, I7, I9, E6) built at the later steps
+	d.PANELLING_SLAT = 0.4     -- I2 walnut panelling slats' width; it stops where registered pieces stand (no plan depth)
+	d.PANELLING_D = 0.1        -- the panelling off its wall
+	d.PANELLING_REVEAL = 0.05  -- the brass reveal between slats
+	d.SKIRTING_H = 0.5         -- I3 skirting height
+	d.SKIRTING_D = 0.08        -- its depth off the wall
+	d.CROWN_H = 0.4            -- I3 crown moulding's height under the ceiling
+	d.CROWN_D = 0.15           -- its depth off the wall
+	d.CLAD_BAND_H = d.RING_H   -- I5 column cladding's brass bands: as the columns' rings
+	d.CLAD_BASE_H = 1          -- its stone base's height
+	d.CLAD_PROUD = d.RECESS    -- no further out than the column's rings (DECISIONS: decor, no registration)
+	d.SERVICE_R = 0.25         -- I6 a sprinkler's or detector's plate radius
+	d.SERVICE_T = 0.06         -- its depth under the ceiling
+	d.SERVICE_GRILLE = 1       -- a speaker grille's or diffuser's square side
+	d.EXIT_SIGN_W = 1.2        -- I7 exit sign's width
+	d.EXIT_SIGN_H = 0.4        -- its height
+	d.EXIT_SIGN_T = 0.1        -- its thickness
+	d.EXIT_SIGN_DROP = 0.6     -- it hangs this far under the ceiling on its rods
+	d.EXIT_SIGN_TEXT = 0.25    -- its text's height
+	d.THRESHOLD_W = 0.4        -- I9 threshold strip's width
+	d.INLAY_TILE = 1           -- E6 floor inlay's tiles' side
+	d.INLAY_PLATE = 2          -- its brass logo plate's side
+end
+
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
 function Kit.bands(z0, z1)
 	local n = math.max(1, math.floor((z1 - z0) / Kit.Detail.BAND + 0.5))
@@ -1314,6 +1636,63 @@ function Kit.tube(parent, name, x0, y0, z0, x1, y1, z1, r, finish, opts)
 	Kit.finish(p, finish, opts)
 	p.Parent = parent
 	return p
+end
+
+-- The joint rule (the user, 2026-10-30; binding, and checked by phase 5j's joints gate): linear members that meet
+-- (trims, nosings, reveals, rims, frames, rails, strips, collars) are sized from shared corner points so their ends
+-- meet flush on one plane at one height: no gap, no overlap that z-fights. Kit.trimRun builds such a run.
+-- Kit.trimRun(parent, name, pts, normal, w, d, finish, opts): members w wide (in the run's plane, across each
+-- member) and d deep (along `normal`, the plane's normal as a plan vector {x, y, z}), centred on the plan points pts
+-- ({x, y, z} each) in order; opts.closed joins the last point to the first. At every corner the odd members (first,
+-- third, ...) run on past the point by w / 2 and the even ones stop w / 2 short, butting against them, so the outer
+-- faces meet flush; a free end stops on its point. Corners are right angles (a closed run has an even number of
+-- members). opts also passes Kit.finish's options (decor, className, ...). Returns the members in order.
+function Kit.trimRun(parent, name, pts, normal, w, d, finish, opts)
+	opts = opts or {}
+	local n = #pts
+	local count = opts.closed and n or n - 1
+	assert(not opts.closed or count % 2 == 0, "Kit.trimRun: a closed run needs an even number of members")
+	local up = Vector3.new(normal[1], normal[3], -normal[2])
+	local out = {}
+	for i = 1, count do
+		local p, q = pts[i], pts[i % n + 1]
+		local a, b = Kit.world(p[1], p[2], p[3]), Kit.world(q[1], q[2], q[3])
+		local u = (b - a).Unit
+		local e = i % 2 == 1 and w / 2 or -w / 2
+		local e0 = (opts.closed or i > 1) and e or 0
+		local e1 = (opts.closed or i < count) and e or 0
+		a, b = a - u * e0, b + u * e1
+		local m = Instance.new(opts.className or "Part")
+		m.Name = name
+		m.Size = Vector3.new(w, d, (b - a).Magnitude)
+		m.CFrame = CFrame.lookAt((a + b) / 2, b, up)
+		Kit.finish(m, finish, opts)
+		m.Parent = parent
+		table.insert(out, m)
+	end
+	return out
+end
+
+-- A closed ring of trim w wide round the inside of plan rect r, from z0 to z1 (Kit.trimRun): its outer faces on r.
+function Kit.trimRect(parent, name, r, z0, z1, w, finish, opts)
+	local h, z = w / 2, (z0 + z1) / 2
+	local o = table.clone(opts or {})
+	o.closed = true
+	return Kit.trimRun(parent, name, { { r[1] + h, r[2] + h, z }, { r[3] - h, r[2] + h, z }, { r[3] - h, r[4] - h, z },
+		{ r[1] + h, r[4] - h, z } }, { 0, 0, 1 }, w, z1 - z0, finish, o)
+end
+
+-- A closed frame of members w wide and d deep in the upright plane centred on c across plan `axis` ("x": the plane
+-- runs along plan x at y = c; "y": along plan y at x = c), its outer edges a0..a1 along it and z0..z1 (Kit.trimRun).
+function Kit.trimFrame(parent, name, axis, a0, a1, c, z0, z1, w, d, finish, opts)
+	local h = w / 2
+	local function pt(a, z)
+		return axis == "x" and { a, c, z } or { c, a, z }
+	end
+	local o = table.clone(opts or {})
+	o.closed = true
+	return Kit.trimRun(parent, name, { pt(a0 + h, z0 + h), pt(a1 - h, z0 + h), pt(a1 - h, z1 - h), pt(a0 + h, z1 - h) },
+		axis == "x" and { 0, 1, 0 } or { 1, 0, 0 }, w, d, finish, o)
 end
 
 -- base minus each cutter, as a union named `name` in parent, finished like a part
