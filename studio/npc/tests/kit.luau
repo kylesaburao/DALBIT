@@ -388,7 +388,7 @@ end)
 test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLife's", function()
 	local shared = {
 		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "WalkSpeed", "WalkAnimRef",
-		"MovingSpeed", "Tick", "WaypointReach", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
+		"MovingSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
 		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",
 		"WalkBackReach", "DriftTimeout", "SettleTime",
@@ -423,6 +423,14 @@ test("a walker re-plans before it is stuck; no walk timeout is left", function()
 	truthy(CL.StuckTime > CL.BlockedTime, string.format("StuckTime %s <= BlockedTime %s", tostring(CL.StuckTime), tostring(CL.BlockedTime)))
 	truthy(CL.WalkTimeout == nil and CL.Replans == nil, "Kit.ClubLife still has WalkTimeout or Replans")
 	truthy(N.WalkTimeout == nil and N.Replans == nil, "Kit.Npc still has WalkTimeout or Replans")
+end)
+
+test("a walker turns for the next waypoint a tick's walk before it would reach it, inside a waypoint's gap", function()
+	local least = CL.WaypointReach + CL.WalkSpeed * CL.Tick
+	truthy(CL.WaypointLookahead > least, string.format("WaypointLookahead %s <= WaypointReach + a Tick's walk %s",
+		tostring(CL.WaypointLookahead), tostring(least)))
+	truthy(CL.WaypointLookahead <= CL.WaypointSpacing, string.format("WaypointLookahead %s > WaypointSpacing %s",
+		tostring(CL.WaypointLookahead), tostring(CL.WaypointSpacing)))
 end)
 
 -- ---------------------------------------------------------------- totals

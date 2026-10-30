@@ -836,11 +836,11 @@ function Circulation.restrooms(f, level)
 	end
 end
 
--- The lift lobby's pieces on `level` into f: the brass lift-door architraves (locked), call panels and floor
--- indicators at every lift door, the benches, the console with flowers, the planters, the directory and the floor
--- number with their spots (Kit.LiftHall: the vase, each planter, the floor number); on the main floor also the fire
--- stair's plate and exit sign, and the house's signs outside the lobby
--- (Circulation.signs). No restroom sign and no menu at the lift portal (brief 08 item 26).
+-- The lift lobby's pieces on `level` into f: the brass lift-door architraves (locked), the benches, the console with
+-- flowers, the planters, the directory and the floor number with their spots (Kit.LiftHall: the vase, each planter,
+-- the floor number); on the main floor also the fire stair's plate and exit sign, and the house's signs outside the
+-- lobby (Circulation.signs). The call panels and displays at the doors are LiftBuild's. No restroom sign and no menu
+-- at the lift portal (brief 08 item 26).
 function Circulation.lobby(f, level)
 	local zF = zFloorOf(level)
 	local zCeil = zF + Plan.LOBBY_H
@@ -851,64 +851,6 @@ function Circulation.lobby(f, level)
 		build(m, r)
 	end
 	Kit.structural(m)
-	flush(f)
-	-- call panels (up over down) on each door's core-door side, and the floor indicator over each door
-	m, flush = Kit.chunk("LiftHardware")
-	local zInd = (zF + Plan.DOOR_H + D.LIFT_FRAME_W + zCeil) / 2
-	local zc = zF + D.CALL_PANEL_Z
-	local hb = D.CALL_BUTTON / 2
-	for _, side in { { lx0, 1 }, { lx1, -1 } } do
-		local c, out = side[1], side[2]
-		for _, o in liftDoors() do
-			local a = o[1] - D.LIFT_FRAME_W - D.CALL_PANEL_SET
-			Fitout.offFace(
-				m,
-				"CallPanel",
-				"y",
-				a - D.CALL_PANEL_W / 2,
-				a + D.CALL_PANEL_W / 2,
-				c,
-				out,
-				0,
-				D.SIGN_T,
-				zc - D.CALL_PANEL_H / 2,
-				zc + D.CALL_PANEL_H / 2,
-				F.CallPanel,
-				DECOR
-			)
-			for _, s in { -1, 1 } do
-				local zb = zc + s * D.CALL_BUTTON
-				Fitout.offFace(
-					m,
-					"CallButton",
-					"y",
-					a - hb,
-					a + hb,
-					c,
-					out,
-					D.SIGN_T,
-					D.SIGN_T + D.RECESS,
-					zb - hb,
-					zb + hb,
-					F.CallButton,
-					DECOR
-				)
-			end
-			sign(
-				m,
-				"FloorIndicator",
-				"y",
-				(o[1] + o[2]) / 2,
-				c,
-				out,
-				zInd,
-				D.INDICATOR_W,
-				tostring(floorNo),
-				D.INDICATOR_TEXT,
-				{ plate = F.LiftIndicator, color = F.CallButton, light = 0 }
-			)
-		end
-	end
 	flush(f)
 	-- benches, the console with its flowers, the planters
 	for i, piece in Circulation.lobbyPieces(level) do
