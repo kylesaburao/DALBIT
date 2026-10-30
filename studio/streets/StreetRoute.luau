@@ -20,6 +20,9 @@
 --   StreetRoute.stops(leg, s, step)     -- the distances along leg past s to walk to in turn: every step studs, then
 --                                       -- its end
 --   StreetRoute.world(plan, p)          -- a plan point's world x, y, z (world Y = GROUND_Z + z, Z = -y)
+--   StreetRoute.exit(plan, cfg)         -- the way out of the street lift hall: door (the plan point { x, y, z } on the
+--                                       -- hall's front between its doors, PLAZAS.lobby_hall and lobby_doors) and
+--                                       -- route (the index of the route whose first point is nearest it)
 --
 -- cfg: CrossLevel (the level crossings are on), WalkPhase (the signal phase walkers cross in).
 -- Mirror of studio/streets/StreetRoute.luau in the project folder.
@@ -148,6 +151,21 @@ function StreetRoute.stops(leg: Leg, s: number, step: number): { number }
 	end
 	table.insert(out, leg.len)
 	return out
+end
+
+function StreetRoute.exit(plan, cfg): ({ number }, number)
+	local hall, doors = plan.PLAZAS.lobby_hall, plan.PLAZAS.lobby_doors
+	-- the hall's front is its south side (its lowest y), facing the stone plaza
+	local door = { (doors[1] + doors[2]) / 2, hall[2], plan.LEVELS[cfg.CrossLevel] }
+	local best, bestD = 1, math.huge
+	for i, r in plan.WALK.routes do
+		local p = r.pts[1]
+		local d = math.sqrt((p[1] - door[1]) ^ 2 + (p[2] - door[2]) ^ 2)
+		if d < bestD then
+			best, bestD = i, d
+		end
+	end
+	return door, best
 end
 
 function StreetRoute.world(plan, p: { number }): (number, number, number)

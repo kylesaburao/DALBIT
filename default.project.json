@@ -256,6 +256,10 @@
           "$path": "studio/streets/StreetLooks.luau",
           "$ignoreUnknownInstances": true
         },
+        "StreetGuests": {
+          "$path": "studio/streets/StreetGuests.luau",
+          "$ignoreUnknownInstances": true
+        },
         "Streets": {
           "$path": "studio/streets/Streets.server.luau",
           "$properties": {

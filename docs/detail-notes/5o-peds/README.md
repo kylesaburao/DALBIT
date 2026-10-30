@@ -26,9 +26,16 @@ pedestrians on its own branch, offline, while it waits for the place. The interf
   house's customers and the club's dancers, so there are no twins. The k-th walker always wears the k-th look. Each
   look is judged at place time by the Sonnet look-check against its intent (6a's clothing rule).
 
+- **The house's leaving guests** (the director's call; agreed with b1). A leaving party rides down to the street floor
+  (Lifts.depart's `to`). Once its car opens there (`ticket.landed`), Life hands each guest's body to the street
+  (`StreetGuests.hand`), while there is room (`Kit.Streets.GuestMax`); otherwise the party is removed in the shut car
+  and the car opens empty. The street walks each guest out of the hall between its doors to the start of the route
+  nearest them (`StreetRoute.exit`: route 1, the plaza and market loop) and on along it, crossings included. A guest is
+  removed once no player is within the out radius, so nobody despawns in view.
+
 ## Code and tests
 
-- Pure, tested offline: `studio/streets/StreetSignal.luau`, `StreetRoute.luau`, `StreetStream.luau`, `StreetLookData.luau`.
+- Pure, tested offline: `studio/streets/StreetSignal.luau`, `StreetRoute.luau`, `StreetStream.luau`, `StreetLookData.luau`; `StreetGuests.luau` is the shared hand-off table.
 - Runtime: `studio/streets/Streets.server.luau` (`ServerScriptService.DalbitStreets.Streets`) and `StreetLooks.luau`.
   Rojo maps them in `default.project.json`.
 - Tests: `luau studio/streets/tests/run.luau` (signals, routes and crossings on the real DistrictPlan, the walker's

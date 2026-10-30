@@ -20,6 +20,11 @@
 -- end, the reason warned. A body that loses its place in the stream is removed, and one whose walk errors or that
 -- something else removed is let go; either way its walker carries on from the point of its leg nearest where it stood.
 --
+-- The house's leaving guests (StreetGuests): Life hands a guest's body over once its car has opened at the street
+-- floor. Each pass takes the handed bodies into the folder; each walks out of the hall between its doors to the start of
+-- the route nearest them (StreetRoute.exit) and on along it as a pedestrian does, and is removed (and counted out) once
+-- no player is within the out radius, or once something else removed it.
+--
 -- Each pass and each body's walk runs in a pcall: one that errors is warned about and the rest go on. Destroying this
 -- script removes the folder and every body.
 -- Mirror of studio/streets/Streets.server.luau in the project folder.
@@ -38,6 +43,7 @@ local StreetSignal = require(script.Parent:WaitForChild("StreetSignal"))
 local StreetRoute = require(script.Parent:WaitForChild("StreetRoute"))
 local StreetStream = require(script.Parent:WaitForChild("StreetStream"))
 local StreetLooks = require(script.Parent:WaitForChild("StreetLooks"))
+local StreetGuests = require(script.Parent:WaitForChild("StreetGuests"))
 
 local S = Kit.Streets
 local SIGNALS, SPEED = DistrictPlan.SIGNALS, DistrictPlan.WALK.speed
@@ -65,6 +71,8 @@ for i, r in routes do
 		table.insert(walkers, { w = w, gen = 0 })
 	end
 end
+local exitDoor, exitRoute = StreetRoute.exit(DistrictPlan, S)
+local guests = {} -- the house's leaving guests on the street: walker records with a body from the start
 local looks = StreetLooks.PEDESTRIANS
 if #looks < #walkers then
 	warn(string.format("Streets: %d looks for %d walkers; some walkers share a look", #looks, #walkers))
@@ -139,6 +147,66 @@ local function walkBody(wk, gen)
 		if live() then
 			w.leg = w.leg % #route.legs + 1
 			w.s = 0
+		end
+	end
+end
+
+-- a handed-over guest: out of the hall between its doors, to its route's start, then along the route
+local function walkGuest(wk, gen)
+	local npc = wk.npc
+	for _, p in { exitDoor, routes[wk.w.route].legs[1].a } do
+		local goal = worldOf(p)
+		local ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, S.Reach)
+		if not (alive and wk.gen == gen and npc.model.Parent) then
+			return
+		end
+		if not ok then
+			arrived, why = false, tostring(arrived)
+		end
+		if not arrived then
+			warn("Streets: guest " .. wk.name .. " set onto its way out: " .. tostring(why))
+			NpcWalk.setOnto(npc, goal)
+		end
+	end
+	walkBody(wk, gen)
+end
+
+local function takeGuests()
+	while #StreetGuests.pending > 0 do
+		local npc = table.remove(StreetGuests.pending, 1)
+		if npc.model.Parent then
+			npc.cfg = cfg
+			npc.model.Parent = folder
+			local wk = { name = npc.model.Name, npc = npc, gen = 0, w = { route = exitRoute, leg = 1, s = 0 } }
+			table.insert(guests, wk)
+			task.spawn(function()
+				local ok, err = pcall(walkGuest, wk, 0)
+				if not ok then
+					warn("Streets: guest " .. wk.name .. ": " .. tostring(err))
+				end
+			end)
+		else
+			StreetGuests.count -= 1
+		end
+	end
+end
+
+-- guests no player is near (the pedestrians' out radius), or that something else removed, are removed and counted out
+local function dropGuests(players, inRadius: number)
+	local points, all = {}, {}
+	for k, wk in guests do
+		local p = wk.npc.root.Position
+		points[k] = { p.X, p.Y, p.Z }
+		all[k] = true
+	end
+	local want = StreetStream.want(points, players, all, inRadius, inRadius + S.OutMargin)
+	for k = #guests, 1, -1 do
+		local wk = guests[k]
+		if not want[k] or not wk.npc.model.Parent then
+			wk.gen += 1
+			wk.npc.model:Destroy()
+			table.remove(guests, k)
+			StreetGuests.count -= 1
 		end
 	end
 end
@@ -223,6 +291,7 @@ local function stream()
 		table.insert(players, { p.X, p.Y, p.Z })
 	end
 	local inRadius = workspace.StreamingTargetRadius + S.InMargin
+	dropGuests(players, inRadius)
 	local want = StreetStream.want(points, players, bodied, inRadius, inRadius + S.OutMargin)
 	for k, wk in walkers do
 		wk.wanted = want[k] == true
@@ -237,6 +306,8 @@ end
 script.Destroying:Connect(function()
 	alive = false
 	folder:Destroy()
+	table.clear(StreetGuests.pending)
+	StreetGuests.count = 0
 end)
 
 -- ---------------------------------------------------------------- the pass
@@ -247,6 +318,7 @@ while alive do
 		local now = workspace:GetServerTimeNow()
 		local from = last
 		last = now
+		takeGuests()
 		for _, wk in walkers do
 			if not wk.npc then
 				StreetRoute.advance(routes[wk.w.route], wk.w, from, now - from, SIGNALS, S, SPEED)

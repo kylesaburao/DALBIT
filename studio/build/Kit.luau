@@ -2842,6 +2842,9 @@ Kit.Streets = {
 	                            -- and deck columns between waypoints (b1's advice: path between them, never straight)
 	Reach = 2,                  -- a piece's end reached within this: about a body's width
 	SpawnProbe = 8,             -- studs above a walker's plan point the floor raycast starts, to find the paving's top
+	GuestMax = 12,              -- the house's leaving guests on the street at once (StreetGuests): two or three parties;
+	                            -- a party with no room is removed in its shut car, so a player waiting at the street
+	                            -- lifts never gathers a crowd
 }
 
 return Kit
