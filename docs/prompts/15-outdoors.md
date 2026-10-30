@@ -31,6 +31,12 @@ Read first, in full: docs/HANDOFF.md, docs/BUILDER.md (the "Process rules" at th
 4. The Sky Garden's floor label: **181** (rec): JunctionAbove sits about 600 studs (about 30 floors) above Dalbit, so the director's earlier "251" was wrong; the lift displays read G, 150, 151, 181.
 5. Traffic: **about 40 cars and 24 pedestrians** (rec): 6 original car types on looping lanes, client-side from server time, stopping at timed signals; pedestrian R15 NPCs from 6a's look pool, streamed near players.
 b1's notes stand: FallenPartsDestroyHeight set below the ground from ContextPlan (in scope); ride times about 9 s long, about 4 s for 150↔151.
+
+## 1b. Round 2 (the user, 2026-10-30; b1's docs/detail-notes/5o/lifts.md on `5o`)
+5. Signs: **mostly unlit** (rec): brass letters on stone, painted panels and fabric banners; about one shop in four a backlit light box at Kit.Glow's warm white; no neon, colour or motion.
+6. Lift names: **place names** (rec): G 거리 STREET; 150 아래층 LOWER; 151 달빛 DALBIT; 181 하늘정원 SKY GARDEN.
+7. The G lobby: **the grand lobby** (rec): double height, both lift banks, a dark-stone and brass concierge desk with the 달빛 DALBIT wordmark, a glass front onto a stone plaza, an entrance canopy.
+8. Shops: **about 6 enterable small interiors** (against rec: not enterable): a convenience store, a tea shop, a noodle bar, a flower shop, a bookshop, a phone repair, about 300 parts each; the other shopfronts glazed and lit inside but not enterable.
 ## 2. Who holds what
 - Until 6a's commit, others hold the place (5c2 b1 → 5j, 5c3 b2 → 5d b3 → 6a b4). Work offline in your own worktree on branch `5o`: no place writes, no Play, no captures; read-only Studio calls only in the holder's between-writes window. Rojo is the director's and serves main.
 - Coordinate with b4 [ebb58d]: 6a slides the lift doors client-side for arriving parties; 5o's elevators replace that with real cars, and NPC parties then call and ride them. Agree the interface.

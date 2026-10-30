@@ -188,6 +188,38 @@
           "$path": "studio/club/ClubLooks.luau",
           "$ignoreUnknownInstances": true
         }
+      },
+      "DalbitSound": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Playlists": {
+          "$path": "studio/sound/Playlists.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Ambience": {
+          "$path": "studio/sound/Ambience.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Sound": {
+          "$path": "studio/sound/Sound.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitSky": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Sky": {
+          "$path": "studio/sky/DalbitSky.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
       }
     },
     "ReplicatedStorage": {
@@ -206,6 +238,62 @@
         },
         "DanceHud": {
           "$path": "studio/club/DanceHud.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitSound": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "MusicSync": {
+          "$path": "studio/sound/MusicSync.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "Footsteps": {
+          "$path": "studio/sound/Footsteps.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitSky": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "CityLights": {
+          "$path": "studio/sky/CityLights.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "RainLevel": {
+          "$path": "studio/sky/RainLevel.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "SkyCycle": {
+          "$path": "studio/sky/SkyCycle.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "SkyRead": {
+          "$path": "studio/sky/SkyRead.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Weather": {
+          "$path": "studio/sky/Weather.client.luau",
           "$properties": {
             "RunContext": "Client",
             "Disabled": false
