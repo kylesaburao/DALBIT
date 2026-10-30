@@ -1679,7 +1679,8 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                 walkability TARGETS and ARRIVAL points.
      Kit        plan -> world mapping (Kit.world, Kit.yaw), Kit.SLICE,
                 Kit.Palette and Kit.Finish (section 7), light colours and
-                Kit.Light (9), Kit.Motion (13), Kit.Sound (14),
+                Kit.Light (9), Kit.Motion (13), Kit.Sound and Kit.Audio
+                (14), Kit.Lifts (22),
                 Kit.Detail (every finish dimension, timing and seed, one
                 entry each; derived entries such as VENT_BRASS and
                 FRONT_SET computed from others), part helpers (box, boxAt,

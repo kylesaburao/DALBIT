@@ -438,12 +438,12 @@ In session scratchpads (not kept: the scratchpad goes with its session). **Propo
 into the repo as a test with its runner, the context and district ones into `studio/context/tests/`,
 the joints one into `studio/gates/tests/`:
 - b2's 5o joints and coplanar harness, `gate5o.py <repo> own|skyline|traffic|lifts|garden|district`
-  (scratchpad `3429d6c0-…/scratchpad/h/`): builds each family on build_mock_test's mock and runs
+  (`/private/tmp/claude-501/-Users-kyle-Desktop-k-bbq-roblox-5c2/3429d6c0-d70e-4251-a8ca-49ce7756dbf8/scratchpad/h/`): builds each family on build_mock_test's mock and runs
   `studio/gates/joints.luau` on it. The only 5o joints gate.
-- b1's step G mock (scratchpad `3d80ea50-…/scratchpad/b5o/run.sh <repo>`): the real Kit and every
+- b1's step G mock (`/private/tmp/claude-501/-Users-kyle-Desktop-k-bbq-roblox-5c2/3d80ea50-b050-4dc0-9a2b-c0415608037d/scratchpad/b5o/run.sh <repo>`): the real Kit and every
   DalbitContext module on count-b's Roblox mock, extended with Clone, IsDescendantOf, CFrame
   Inverse and task.spawn; runs Build5o's builds, swaps (the largest write, the backups, the
-  lobby paths) and settings. The buildings and shops (`count-b/run.sh`, `count-e/integ.sh`:
+  lobby paths) and settings. Beside it in that scratchpad: the buildings and shops (`count-b/run.sh`, `count-e/integ.sh`:
   59,383 parts), the Sky Garden (`sg/run.sh`: needs a CollectionService stub since b3's day
   tags), the traffic (`count-traffic/run.sh`: 1,623 parts) and the towers' seeded count
   (`count/run.sh`: needs DistrictPlan and Kit.Detail's JOINT_ASPECT and COPLANAR_SET in its stub

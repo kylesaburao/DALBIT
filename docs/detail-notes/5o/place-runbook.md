@@ -199,6 +199,10 @@ StreamingEnabled) for the record: 5o-peds gives a walker a body inside Streaming
    - `studio/snapshots/context.sums` retaken: `S.rows(workspace.DalbitContext, true)`; its `SkyGarden` row equals
      skygarden.sums' total row;
    - `building.sums` and `vertical-slice.sums` unchanged.
+   `Snapshot.rows` and `Snapshot.diff` do not yield: on the district (about 72k parts) and in step 2's diff of two
+   Buildings they are the longest single runs left in Studio. If one runs long against the user's rule (no long
+   non-yielding run), take the rows per top-level model with a `task.wait()` between, and leave the whole-root rows
+   to the file comparison.
 5. **Part total** against the cap (about 250,000): Building + DalbitContext + DalbitDistrict. Studio (TestPlace2):
    50,351 + 26,977 (19,904 and the garden's 7,073) + 71,634 = **148,962**.
    ```lua
