@@ -537,7 +537,7 @@ env = setmetatable({
 	warn = function(...) end,
 }, { __index = _G })
 
--- the kit: ServerStorage.DalbitBuild with Plan, Kit, Snapshot and Build, the Build module's children from
+-- the kit: ServerStorage.DalbitBuild with Plan, Kit, Snapshot and Build (Build/init.luau), the Build module's children from
 -- Build/*.luau (ModuleScripts, and Scripts for the .server and .client templates, which are cloned, never run)
 local ss = methods.GetService(game, "ServerStorage")
 local kit = new("Folder")
@@ -553,7 +553,7 @@ end
 module("Plan", "Plan.luau", kit)
 module("Kit", "Kit.luau", kit)
 module("Snapshot", "Snapshot.luau", kit)
-local build = module("Build", "Build.luau", kit)
+local build = module("Build", "Build/init.luau", kit)
 local paths = {}
 for path in SOURCES do
 	table.insert(paths, path)
@@ -561,7 +561,7 @@ end
 table.sort(paths)
 for _, path in paths do
 	local base, kind = string.match(path, "^Build/([%w]+)%.?(%a*)%.luau$")
-	if base then
+	if base and base ~= "init" then
 		module(base, path, build, (kind == "server" or kind == "client") and "Script" or "ModuleScript")
 	end
 end
