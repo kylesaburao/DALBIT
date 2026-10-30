@@ -838,7 +838,8 @@ end
 
 -- The lift lobby's pieces on `level` into f: the brass lift-door architraves (locked), call panels and floor
 -- indicators at every lift door, the benches, the console with flowers, the planters, the directory and the floor
--- number; on the main floor also the fire stair's plate and exit sign, and the house's signs outside the lobby
+-- number with their spots (Kit.LiftHall: the vase, each planter, the floor number); on the main floor also the fire
+-- stair's plate and exit sign, and the house's signs outside the lobby
 -- (Circulation.signs). No restroom sign and no menu at the lift portal (brief 08 item 26).
 function Circulation.lobby(f, level)
 	local zF = zFloorOf(level)
@@ -934,6 +935,7 @@ function Circulation.lobby(f, level)
 				"Circulation.lobby: the console's flowers would stand in front of the floor number plate")
 			local hv = D.CONSOLE_VASE_W / 2
 			Kit.box(m, "Vase", cx - hv, cy - hv, zTop, cx + hv, cy + hv, zTop + D.CONSOLE_VASE_H, F.Vase, DECOR)
+			Kit.LiftHall.spot(m, "LiftVaseSpot", Kit.world(cx, cy, zF + Kit.LiftHall.MOUNT_Z))
 			local zs = zTop + D.CONSOLE_VASE_H
 			local lean = math.rad(D.FLOWER_LEAN)
 			for k = 1, D.FLOWER_STEMS do
@@ -974,6 +976,7 @@ function Circulation.lobby(f, level)
 			local zSoil = Fitout.planter(m, r, zF, { box = F.PlanterBox, lip = F.PlanterLip, soil = F.PlanterSoil })
 			local q = inset(r, D.PLANTER_WALL)
 			Kit.box(m, "Shrub", q[1], q[2], zSoil, q[3], q[4], zSoil + D.LOBBY_PLANT_H, P.Foliage, DECOR)
+			Kit.LiftHall.spot(m, "LiftPlanterSpot", Kit.world((r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zF + Kit.LiftHall.MOUNT_Z))
 		end
 		flush(f)
 	end
@@ -998,6 +1001,10 @@ function Circulation.lobby(f, level)
 				floorName(floorNo) .. "\nFLOOR " .. tostring(floorNo),
 				D.FLOOR_SIGN_LINE
 			)
+			-- its spot (Kit.LiftHall): on the ceiling SIGN_SET out from the plate's face, aimed at the plate's middle
+			local a, face = (r[1] + r[3]) / 2, ly1 - D.SIGN_T
+			Kit.LiftHall.spot(m, "LiftSignSpot", Kit.world(a, face - Kit.LiftHall.SIGN_SET, zF + Kit.LiftHall.MOUNT_Z),
+				Kit.world(a, face, zF + D.WORDMARK_CORE_Z))
 		end
 	end
 	if level == "main" then

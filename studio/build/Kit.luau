@@ -233,7 +233,8 @@ Kit.Light = {
 	Trough = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 12 },
 	CaseGlow = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 6, Shadows = false },
 	Lamp = { class = "PointLight", Brightness = 1.2, Range = 8 },
-	-- core and stair (the shaft's face is its side's)
+	-- core and stair (the shaft's face is its side's); LobbyCeiling is a district shophouse's lit lobby ceiling
+	-- (Shophouse), the lift halls have their own fill (Kit.LiftHall)
 	LobbyCeiling = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24 },
 	Shaft = { class = "SurfaceLight", Brightness = 0.6, Range = 16 },
 	-- lower floor
@@ -4951,9 +4952,81 @@ end
 for key, f in Kit.Lifts.Floors do
 	f.n = tonumber(key) or Kit.Lifts.GroundN
 end
--- the cab's ceiling light, on its Glow diffuser: the lobby ceiling's, so the cab reads as lit as the lobby it opens
--- onto (its Range reaches the floor from the lobby's taller ceiling, so from the cab's too)
-Kit.Light.LiftCar = table.clone(Kit.Light.LobbyCeiling)
+-- the cab's ceiling light, on its Glow diffuser: Brightness 1.5, so the cab reads as a lit box against the dim lift
+-- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (DOOR_H + CarHead), puts the cab floor well
+-- inside the light's falloff; shadows on (Kit.light's default)
+Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24 }
+
+-- The lift halls (G, 150, 151 and 181; brief 13 item 23): dramatic and dim. A dim fill from the ceiling slab keeps
+-- the floor walkable (Core.floor); tight warm spots, shadows on, pick out each lift door and the floor in front of it
+-- (Core.floor, so every hall), and the floor number plate, the console's vase and the planters (Circulation.lobby,
+-- 150 and 151). The exit sign and the call buttons glow on their own (Neon) and take no light. Each spot hangs from a
+-- hidden carrier on the ceiling (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry
+-- (LOBBY_H, DOOR_H, LIFT_DOOR and the pieces' sizes). Brightnesses are starting values, set at the halls' look in
+-- the place.
+Kit.LiftHall = {}
+local LH = Kit.LiftHall
+-- the darkest floor value: the dimmest ceiling fill (a SurfaceLight's Brightness under the frozen Lighting's ambient)
+-- at which a hall's dark stone floor still reads, so a guest crosses it without missing a step or an edge and the
+-- spots' pools stand out of it: as the HWA walkways' downlights (HwaWalkDown), which light a dark floor that guests
+-- only cross
+LH.DARKEST_FLOOR = 0.5
+-- a spot's target lies this fraction of its Range away: a SpotLight fades to nothing at its Range, so a target at
+-- four fifths of it still gets a pool that reads (an HWA downlight meets its floor at the same fraction)
+LH.REACH = 0.8
+-- a spot's centre over the hall's floor: its carrier's top against the ceiling's underside
+LH.MOUNT_Z = Plan.LOBBY_H - Kit.Detail.CARRIER_T / 2
+-- a door spot's set-out from the lift leaves' hall face: as far out as the ceiling stands over the door head, so the
+-- beam comes down the leaves steeply, under the floor indicator over the head, onto the floor at their foot
+LH.DOOR_SET = Plan.LOBBY_H - Plan.DOOR_H
+-- the sign spot's set-out from the floor number plate's face: the mount's height over the plate's middle, so it
+-- shines at the plate 45 degrees down, its reflection thrown to the floor and not at a guest reading it
+LH.SIGN_SET = LH.MOUNT_Z - Kit.Detail.WORDMARK_CORE_Z
+-- the full angle in degrees of a cone that spans `width` at `dist` along its axis
+local function cone(width, dist)
+	return math.deg(2 * math.atan(width / 2 / dist))
+end
+local doorReach = math.sqrt(LH.DOOR_SET ^ 2 + LH.MOUNT_Z ^ 2) -- a door spot to the door's foot
+local signReach = math.sqrt(2) * LH.SIGN_SET -- the sign spot to the plate's middle, 45 degrees down
+local vaseReach = LH.MOUNT_Z - Kit.Detail.CONSOLE_Z -- the vase spot down to the console's top
+-- the fill (one per hall, the ceiling slab's): the darkest floor value; Range 24, the tested reach for this ceiling,
+-- puts the floor (LOBBY_H down) well inside the falloff, where a Range of LOBBY_H leaves it black; shadows on, so
+-- the benches and planters ground themselves
+Kit.Light.LiftHallFill = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = LH.DARKEST_FLOOR,
+	Range = 24 }
+-- the door spot (one per lift door), aimed at the door's foot on the leaves' face (Front, its carrier turned to look
+-- there): Brightness 2, the hall's brightest, as the doors are what a guest looks for, and under a grill hood's
+-- (HoodLight), the house's brightest pools; Angle just spans the door's width (LIFT_DOOR) at its foot, so the pool
+-- runs up the leaves and onto the floor in front and the jambs stay dark; Range puts the foot at REACH of it
+Kit.Light.LiftDoorSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = 2,
+	Range = doorReach / LH.REACH, Angle = cone(Plan.LIFT_DOOR, doorReach) }
+-- the sign spot on the floor number plate (Front, aimed at its middle): the picture light's Brightness, so the
+-- plaque reads without glare; Angle spans the plate's width (SIGN_W) at its middle; Range puts the middle at REACH
+Kit.Light.LiftSignSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = Kit.Light.PictureLight.Brightness,
+	Range = signReach / LH.REACH, Angle = cone(Kit.Detail.SIGN_W, signReach) }
+-- the vase spot, straight down over the console's vase: the picture light's Brightness, a small accent; Angle spans
+-- the console's depth (LOBBY_CONSOLE_D) at its top, so the vase, its flowers and a disc of the stone top are lit and
+-- the wall behind only grazed; Range puts the top at REACH of it
+Kit.Light.LiftVaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.PictureLight.Brightness,
+	Range = vaseReach / LH.REACH, Angle = cone(Plan.LOBBY_CONSOLE_D, vaseReach) }
+-- the planter spot, straight down over a planter: the picture light's Brightness, so the dark foliage reads; Angle
+-- spans the planter (LOBBY_PLANTER) at its foot, so the shrub and the lip are lit and the floor round it stays dark;
+-- Range puts the foot at REACH of it
+Kit.Light.LiftPlanterSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
+	Brightness = Kit.Light.PictureLight.Brightness, Range = LH.MOUNT_Z / LH.REACH,
+	Angle = cone(Plan.LOBBY_PLANTER, LH.MOUNT_Z) }
+
+-- A lift hall spot of fixture type `kind` (Kit.Light) into m, on a hidden carrier (CARRIER_T square, not queryable)
+-- centred on world point `from`: turned to look at world point `to` (the spot's Face is Front), or, without `to`,
+-- square to the world (its Face is Bottom: straight down, a line CFrame.lookAt cannot turn to). Returns the carrier.
+function LH.spot(m, kind, from, to)
+	local t = Kit.Detail.CARRIER_T
+	local c = Kit.boxAt(m, kind, 0, 0, 0, t, t, t, 0, Kit.Palette.Invisible, { decor = true, CastShadow = false })
+	c.CFrame = to and CFrame.lookAt(from, to) or CFrame.new(from)
+	c.CanQuery = false
+	Kit.light(c, kind)
+	return c
+end
 
 -- The Sky Garden (phase 5o, SkyGarden.luau): dusk light, warm, dim and short. About 30 fixtures in all.
 -- a bollard's lens beside a walk: a pool on the paving about a walk wide; too small to throw a shadow worth its cost
