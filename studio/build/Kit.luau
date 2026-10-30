@@ -1802,7 +1802,7 @@ Kit.ClubLife = {
 	Anim = {
 		Bounce = 82640534607084,      -- easy groove
 		TwoStep = 113557548708337,     -- easy groove
-		ArmSway = 134356442482570,     -- easy groove
+		ArmSway = 125056486195435,     -- easy groove
 		FistPump = 73927205451932,    -- energetic
 		Shuffle = 88956306828852,     -- energetic
 		Jump = 125083698323687,        -- energetic
@@ -1937,6 +1937,26 @@ Kit.ClubLife.Client.Font = Kit.Detail.SIGN_FONT
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
 Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
 
+-- The passenger lifts (ServerScriptService.DalbitLifts.Lifts with its client piece ReplicatedStorage.DalbitLifts.LiftStub,
+-- README section 14 "HOUSE LIFE"): phase 6a's stub, whose doors slide open on each client; phase 5o puts real cars and
+-- dispatch behind the same calls and extends this table. The floors by key, each with its level and lift lobby.
+Kit.Lifts = {
+	Floors = {
+		["150"] = { z = Plan.Z_LOWER, lobby = "Core.CoreLower.LiftLobby" }, -- the lower floor
+		["151"] = { z = Plan.Z_MAIN, lobby = "Core.CoreMain.LiftLobby" },   -- the main floor, where players spawn
+	},
+	MAIN = "151",               -- the main floor's key
+	LOWER = "150",              -- the lower floor's key
+	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides its own width
+	SlideTime = 1,              -- seconds a door's leaves take to slide open or shut
+	OpenHold = 90,              -- seconds an opened door waits at most for its party to come out or go in before it
+	                            -- shuts: past a walk's reset (Kit.ClubLife.WalkTimeout) and a regroup
+	Step = 2,                   -- studs into the lobby from the lift wall where the first row of spots stands: clear of
+	                            -- the sliding leaves
+	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room
+	SpotRow = 3,                -- spots a row: a party of six stands in two rows
+}
+
 -- The house's NPCs (phase 6a, docs/detail-notes/6a/README.md): customer parties and staff, run by
 -- ServerScriptService.DalbitNpcs from the pure modules Machine, Seating, Service and Population, which read these
 -- values (passed in, never required).
@@ -1950,11 +1970,15 @@ Kit.Npc = {
 	Itineraries = { Hwa = 6, ["Hwa>Umbra"] = 2, ["Hwa>Eclipse"] = 2, ["Hwa>Umbra>Eclipse"] = 1, Umbra = 1, Eclipse = 1 },
 	-- per venue: host greets on arrival, servers take orders and bills, seconds at the seats, the club's dance
 	Venues = {
-		Hwa = { host = true, order = true, stay = { 360, 720 } },   -- a meal of 6 to 12 minutes: long enough to
-		                                                            -- read as dining, short enough to keep turning
-		Umbra = { host = false, order = true, stay = { 240, 480 } }, -- a drink or two
-		Eclipse = { host = false, order = false, stay = { 180, 420 }, club = true }, -- dancing and sitting with the crowd
+		-- a meal of 6 to 12 minutes: long enough to read as dining, short enough to keep turning
+		Hwa = { host = true, order = true, stay = { 360, 720 }, arrive = Kit.Lifts.MAIN },
+		-- a drink or two
+		Umbra = { host = false, order = true, stay = { 240, 480 }, arrive = Kit.Lifts.LOWER },
+		-- dancing and sitting with the crowd
+		Eclipse = { host = false, order = false, stay = { 180, 420 }, club = true, arrive = Kit.Lifts.LOWER },
 	},
+	-- (arrive: the floor whose lift a party starting at the venue comes up by: HWA's guests at the main floor's host
+	-- desk, UMBRA's and ECLIPSE's on the lower floor; a key of Kit.Lifts.Floors)
 	-- a seated guest's animations, weighted per venue and state (the 6a animation names); Default where a
 	-- state has none
 	Activities = {
@@ -2012,6 +2036,166 @@ Kit.Npc = {
 	                            -- grill table's corner chair, so a player stepping up to sit counts, the next table not
 	SeatFloorProbe = Plan.Z_MAIN - Plan.Z_LOWER, -- how far under a seat its floor is looked for: a storey, more
 	                            -- than any seat stands above its floor
+	-- the house life (ServerScriptService.DalbitNpcs.Life)
+	ControlTick = 1,            -- seconds between the house's controller passes (arrivals, seating, service, the host,
+	                            -- walla): the machines' timers run in seconds, as the offline evening's 1 s step
+	RegroupWait = 4,            -- seconds a party waits after its first guest gets there before it moves on without the
+	                            -- stragglers (they follow); a party leaving by lift waits for everyone
+	SpawnGap = 0.2,             -- seconds between starting characters at server start: the house's 50-odd builds are
+	                            -- spread out rather than asked of the engine at once
+	AgentRadiusUmbra = 1.5,     -- the path agent into and out of UMBRA's seat groups: its aisles are 3 wide (U10)
+	NarrowVenues = { Umbra = true }, -- the venues whose walks use AgentRadiusUmbra
+	-- the swing doors (by their Build names) a walk into or out of a venue holds open through their HoldOpen
+	-- attribute, as the pathfinding gate does: DoorSwing closes them at run start and opens them only for a player's
+	-- prompt (ECLIPSE's flush door, UMBRA's two bookcases)
+	Doors = { FlushDoorLeaf = "Eclipse", Bookcase_Hwa = "Umbra", Bookcase_Eclipse = "Umbra" },
+	DoorSettle = 1,             -- seconds more, after a held door's swing, before the walk through it: the margin the
+	                            -- pathfinding gate gives the navmesh to take the opened doorway (docs/TOOLING.md)
+	Tag = "DalbitNpc",          -- the CollectionService tag on every house NPC (agreed with b3 for 5d's NPC footsteps)
+	-- the 6a animations (studio/anim/README.md, uploaded by the user, group-owned); an id of 0 is skipped. The club's
+	-- (ECLIPSE's dances and Hina's DJ loops) join them below from Kit.ClubLife.Anim, one source.
+	Anim = {
+		-- seated guests, upper body
+		Eat = 102599872092043,
+		Drink = 84572686752531,
+		Chat = 135208064383078,
+		Laugh = 137374154072698,
+		Toast = 112401969942810,
+		Grill = 101965491750016,
+		-- standing staff, upper body
+		Bow = 78349681920174,
+		Cook = 101438519356118,
+		Pour = 82387367341404,
+		CarryTray = 117850508179177,
+		Tablet = 79683645655407,
+	},
+	-- the once-off animations (studio/anim/README.md): played once per pick, from and back to the rest pose; the others
+	-- loop until the next pick
+	Once = { Drink = true, Laugh = true, Toast = true, Bow = true },
+	-- a group standing together (a party at the host desk, the club's regroup at its door): spaced as at the lifts
+	PartyGap = Kit.Lifts.SpotGap,
+	PartyRow = Kit.Lifts.SpotRow,
+	-- calling a lift (Lifts.arrive, Lifts.depart): the party's patience, so no lift strands it
+	LiftWait = 30,              -- seconds a party waits on one call before giving up on it
+	LiftTries = 3,              -- calls a leaving party makes before it is taken out of the house where it stands
+	-- the host (the user's round 1: greet only; round 3: players too)
+	GreetGap = 5,               -- studs south of the core's face where an arriving party's first row stops for its
+	                            -- bow, clear of the core door and the host desk
+	GreetReach = 24,            -- a player is still greeted within this of the host: the hall in front of the desk
+	-- where staff stand, in studs out from an edge to the root
+	CounterGap = 0.3 + 0.5 * Kit.ClubLife.NpcScale, -- at a work top or desk: the animations' stand
+	                            -- (studio/anim/build_anims.py: COUNTER_STAND_GAP 0.3 from the torso's front, which is
+	                            -- half a rig stud ahead of the root, at NpcScale); tuned in Play
+	AisleGap = Plan.CLEAR_AISLE / 2, -- at a pickup or a server's station: half an aisle out, where the plan's
+	                            -- walkability targets stand
+	ServeGap = 2.5,             -- behind a seat's back edge, where a server stands at a table: past the chair's back
+	                            -- into the aisle
+	-- the service areas: Main.Dining split at the core's north face into the south and core-side tables and the north
+	-- ones (the user's round 2 roster); every other zone is its own area
+	Areas = { ["Main.Dining"] = { y = Plan.CORE[4], south = "DiningSouth", north = "DiningNorth" } },
+	-- the staff (the user's round 2 roster, 17). name; role: Host, Server or a post's worker; post: a key of the Life
+	-- script's posts (from Plan), staff sharing one spread along it in this order; zones (servers): the service areas
+	-- covered; pickup (servers): where a tray is fetched (Pass: the kitchen pass's dining side; ServiceLift: in front of
+	-- the lower service lift door); work (posted staff): a key of Work; look: the uniform, a key of HouseLooks.STAFF
+	-- (the user's round 2: HWA front of house in black with a long charcoal apron, the host in a black suit, the
+	-- kitchen in white chef coats, UMBRA's bartender in a black waistcoat over a white shirt, ECLIPSE's staff in black,
+	-- security in a black suit; the hall DJ's is its own)
+	Staff = {
+		{ name = "Host", role = "Host", post = "HostDesk", look = "HwaHost" },
+		{ name = "ServerSouth", role = "Server", post = "Station", zones = { "DiningSouth" }, pickup = "Pass",
+			look = "HwaFront" },
+		{ name = "ServerNorth", role = "Server", post = "Station", zones = { "DiningNorth" }, pickup = "Pass",
+			look = "HwaFront" },
+		{ name = "ServerTerrace", role = "Server", post = "Station", zones = { "Portal.Terrace", "EastWing.Dining" },
+			pickup = "Pass", look = "HwaFront" },
+		{ name = "ServerFloater", role = "Server", post = "Station",
+			zones = { "DiningSouth", "DiningNorth", "Portal.Terrace", "EastWing.Dining" }, pickup = "Pass",
+			look = "HwaFront" },
+		-- the two lower servers also serve UMBRA's tables, through its bookcase doors; its bartender keeps the bar
+		{ name = "ServerLowerA", role = "Server", post = "ServiceLift",
+			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra" },
+			pickup = "ServiceLift", look = "HwaFront" },
+		{ name = "ServerLowerB", role = "Server", post = "ServiceLift",
+			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra" },
+			pickup = "ServiceLift", look = "HwaFront" },
+		{ name = "CookA", role = "Cook", post = "KitchenLine", work = "Cook", look = "Kitchen" },
+		{ name = "CookB", role = "Cook", post = "KitchenLine", work = "Cook", look = "Kitchen" },
+		{ name = "PassCook", role = "Pass", post = "Pass", work = "Pass", look = "Kitchen" },
+		{ name = "GlassBartender", role = "Bartender", post = "GlassBar", work = "Bar", look = "HwaFront" },
+		{ name = "UmbraBartender", role = "Bartender", post = "UmbraBar", work = "Bar", look = "UmbraBar" },
+		{ name = "ClubBartender", role = "Bartender", post = "ServiceBar", work = "Bar", look = "EclipseStaff" },
+		{ name = "HallDj", role = "Dj", post = "HallDj", work = "Dj", look = "HallDj" },
+		{ name = "CoatCheck", role = "CoatCheck", post = "CoatCheck", work = "Watch", look = "EclipseStaff" },
+		{ name = "Security", role = "Security", post = "Podium", work = "Watch", look = "EclipseSecurity" },
+		{ name = "VipHost", role = "VipHost", post = "VipStand", work = "Watch", look = "EclipseStaff" },
+	},
+	-- posted staff's work: weighted animations (a name with no id, such as Idle, is standing still) and seconds between
+	-- picks; rotate: never the same twice running; whole: played whole-body as the action (Hina's DJ loops, as ClubLife)
+	Work = {
+		Cook = { anims = { Cook = 1 }, gap = { 20, 40 } },       -- the line cooks work all evening
+		Bar = { anims = { Pour = 1 }, gap = { 20, 40 } },        -- the bartenders mix all evening
+		Pass = { anims = { CarryTray = 1, Idle = 1 }, gap = { 6, 15 } }, -- plates up, then waits on the next
+		Watch = { anims = { Idle = 3, Tablet = 1 }, gap = { 6, 15 } },   -- the door staff stand, with a tablet now and then
+		Dj = { anims = { DjDecks = 1, DjHeadphone = 1, DjHandsUp = 1 }, gap = Kit.ClubLife.DjLoopTime, rotate = true,
+			whole = true },
+	},
+	-- the club's customers (ECLIPSE, with ClubLife's dancers): a stay of Venues.Eclipse dances and sits by turns
+	ClubDanceTime = { 60, 150 }, -- seconds a guest dances before it may sit: a stay holds one to three stints
+	ClubSitTime = { 30, 90 },   -- seconds a guest sits
+	ClubSitChance = 0.4,        -- the chance a guest sits between dances: now and then
+	-- walla (5d's beds, agreed with b3): each walla zone's Sound_<zone> model gets WallaAttribute, 0 to 1, from its seat
+	-- zones' seated count (customers and players)
+	Walla = {
+		Dining = { "Main.Dining", "EastWing.Dining" }, -- the main floor's dining with the east wing
+		Hwa = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen" }, -- lower HWA
+		Umbra = { "Lower.Umbra" },
+	},
+	WallaFull = 0.5,            -- the share of a zone's seats taken at which its walla is full: a busy room, not packed
+	WallaModel = "Sound.Sound_%s", -- a walla zone's model under the Building (Build's Systems.Sound names)
+	WallaAttribute = "WallaLevel", -- the attribute 5d's walla reads
+	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
+	Client = {
+		HostLine = "어서 오세요\nWelcome to DALBIT", -- the host's greeting (the user's round 3), two lines
+	},
 }
+-- the body, walking, seating and dancing values are ECLIPSE's (Kit.ClubLife): one source for every NPC on the server
+Kit.Npc.NpcScale = Kit.ClubLife.NpcScale
+Kit.Npc.Default = Kit.ClubLife.Default
+Kit.Npc.NpcHeft = Kit.ClubLife.NpcHeft
+Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
+Kit.Npc.Fade = Kit.ClubLife.Fade
+Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
+Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
+Kit.Npc.WalkAnimRef = Kit.ClubLife.WalkAnimRef
+Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
+Kit.Npc.Tick = Kit.ClubLife.Tick
+Kit.Npc.WaypointReach = Kit.ClubLife.WaypointReach
+Kit.Npc.ProgressMin = Kit.ClubLife.ProgressMin
+Kit.Npc.BlockedTime = Kit.ClubLife.BlockedTime
+Kit.Npc.Replans = Kit.ClubLife.Replans
+Kit.Npc.WalkTimeout = Kit.ClubLife.WalkTimeout
+Kit.Npc.TargetTries = Kit.ClubLife.TargetTries
+Kit.Npc.AvoidRadius = Kit.ClubLife.AvoidRadius
+Kit.Npc.AvoidCone = Kit.ClubLife.AvoidCone
+Kit.Npc.AvoidStep = Kit.ClubLife.AvoidStep
+Kit.Npc.ApproachGap = Kit.ClubLife.ApproachGap
+Kit.Npc.SitReach = Kit.ClubLife.SitReach
+Kit.Npc.StandTime = Kit.ClubLife.StandTime
+Kit.Npc.FloorProbe = Kit.ClubLife.FloorProbe
+Kit.Npc.SeatChoice = Kit.ClubLife.SeatChoice
+Kit.Npc.StartMin = Kit.ClubLife.StartMin
+Kit.Npc.SpotInset = Kit.ClubLife.SpotInset
+Kit.Npc.SpotSpacing = Kit.ClubLife.SpotSpacing
+Kit.Npc.SpotReach = Kit.ClubLife.SpotReach
+Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
+Kit.Npc.Dances = Kit.ClubLife.Dances
+Kit.Npc.MoveChange = Kit.ClubLife.MoveChange
+Kit.Npc.DanceSpeed = Kit.ClubLife.DanceSpeed
+-- the club's animations (the dances, Hina's DJ loops) by reference, beside the 6a set
+for name, id in Kit.ClubLife.Anim do
+	if Kit.Npc.Anim[name] == nil then
+		Kit.Npc.Anim[name] = id
+	end
+end
 
 return Kit

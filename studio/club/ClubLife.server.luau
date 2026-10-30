@@ -36,8 +36,8 @@
 -- seats and spots.
 --
 -- Bodies, animation and walking are the shared modules in ServerScriptService.DalbitNpcs (NpcBody, NpcWalk), given
--- Kit.ClubLife's values; seats and pit spots are reserved in its Claims, which every NPC script shares, so the house's
--- NPCs and the dancers never head for the same one.
+-- Kit.ClubLife's values; the pit spots are ClubSpots'; seats and pit spots are reserved in its Claims, which every NPC
+-- script shares, so the house's NPCs and the dancers never head for the same one.
 -- Mirror of studio/club/ClubLife.server.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -51,6 +51,7 @@ local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
 local NpcBody = require(DalbitNpcs:WaitForChild("NpcBody"))
 local NpcWalk = require(DalbitNpcs:WaitForChild("NpcWalk"))
 local Claims = require(DalbitNpcs:WaitForChild("Claims"))
+local ClubSpots = require(DalbitNpcs:WaitForChild("ClubSpots"))
 
 local C = Kit.ClubLife
 local rng = Random.new()
@@ -62,12 +63,11 @@ local walkTo = NpcWalk.walkTo
 
 -- ---------------------------------------------------------------- geometry (as Build derives it)
 local zL = Plan.Z_LOWER
-local zPit = zL - Plan.PIT_DEPTH
 local dn = Plan.DANCE
-local pitX, pitY = (dn[1] + dn[3]) / 2, (dn[2] + dn[4]) / 2
--- the pit floor inside its DANCE_STEP-wide step
-local st = Plan.DANCE_STEP
-local floorRect = { dn[1] + st, dn[2] + st, dn[3] - st, dn[4] - st }
+-- the pit (ClubSpots, shared with the house's club customers): its centre and floor height
+local pit = ClubSpots.pit(Plan)
+local zPit = pit.z
+local pitX, pitY = pit.x, pit.y
 
 local function box(x0, y0, z0, x1, y1, z1)
 	local a, b = Kit.world(x0, y0, z0), Kit.world(x1, y1, z1)
@@ -134,21 +134,8 @@ script.Destroying:Connect(function()
 end)
 
 -- ---------------------------------------------------------------- pit spots and seats
--- spots on a SpotSpacing grid from the pit's centre, inside the floor's oval SpotInset in from its edges
-local spots = {}
-do
-	local a = (floorRect[3] - floorRect[1]) / 2 - C.SpotInset
-	local b = (floorRect[4] - floorRect[2]) / 2 - C.SpotInset
-	local s = C.SpotSpacing
-	for i = -math.floor(a / s), math.floor(a / s) do
-		for j = -math.floor(b / s), math.floor(b / s) do
-			local dx, dy = i * s, j * s
-			if (dx / a) ^ 2 + (dy / b) ^ 2 <= 1 then
-				table.insert(spots, Kit.world(pitX + dx, pitY + dy, zPit))
-			end
-		end
-	end
-end
+-- spots on a SpotSpacing grid from the pit's centre, inside the floor's oval SpotInset in from its edges (ClubSpots)
+local spots = ClubSpots.spots(Plan, Kit.world, C)
 
 local zone = workspace:WaitForChild("Dalbit"):WaitForChild("Building"):WaitForChild("Lower"):WaitForChild("Eclipse")
 local seats = {}
@@ -159,9 +146,7 @@ for _, d in zone:GetDescendants() do
 end
 
 -- a pit spot's key in Claims
-local function pitKey(i)
-	return "Pit:" .. i
-end
+local pitKey = ClubSpots.key
 
 local function flat(p)
 	return Vector3.new(p.X, 0, p.Z)
