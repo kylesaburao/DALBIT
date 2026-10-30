@@ -738,10 +738,10 @@ return {
 			max = 160,
 		},
 		life = {
-			min = 60,
-			max = 90,
+			min = 15,
+			max = 20,
 		},
-		rate = 0.6,
+		alive = 45,
 		rate_jitter = 0.6,
 		speed = 1.5,
 		transparency = {
@@ -757,5 +757,6 @@ return {
 		},
 		taxi_gap = 30,
 		seed = 20261028,
+		rate = 2.5714285714285716,
 	},
 }

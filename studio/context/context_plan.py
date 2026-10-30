@@ -379,12 +379,15 @@ CITY = dict(
 # segments show between banks. Transparency runs edge -> mid -> edge over a puff's life; colours by sky
 # key, interpolated by ClockTime. taxi_gap: the least clearance from a taxi's lowest point (its route's
 # spline as TaxiMotion flies it, less the bob, the body's radius and the skid) to the deck's top.
+PARTICLE_LIFE_CAP = 20                 # seconds: Roblox ends a particle by about then whatever its Lifetime (measured in
+                                       # 5d's Lighting test window: puffs set to 60 s gone by 20.8 s)
 CLOUDS = dict(
     grid=3, cell=900,
     top=-220, base=-400,                 # under the south taxis (z -130..-180), so they glide over the tops
     size=dict(min=90, max=160),
-    life=dict(min=60, max=90),           # seconds
-    rate=0.6, rate_jitter=0.6,           # puffs a second per bank: about 45 alive in each
+    life=dict(min=15, max=PARTICLE_LIFE_CAP),   # seconds: within the cap, so a puff fades out rather than vanishing
+    alive=45,                            # puffs alive in each bank at once: a continuous deck
+    rate_jitter=0.6,
     speed=1.5,                           # studs a second
     transparency=dict(edge=1, mid=0.55),
     light_influence=1,                   # the sun lights the tops at golden hour
@@ -392,6 +395,7 @@ CLOUDS = dict(
     taxi_gap=30,
     seed=SEED,
 )
+CLOUDS["rate"] = CLOUDS["alive"] / ((CLOUDS["life"]["min"] + CLOUDS["life"]["max"]) / 2)   # puffs a second per bank
 TAXI_SAMPLES = 24                       # spline samples per route segment, as TaxiMotion's SAMPLES
 
 
@@ -418,6 +422,10 @@ def checks_5d():
     good = box[0] >= box[1]
     print(f"cloud deck   z {C['top']}..{C['base']} as seen; puff centres {box[1]:.0f}..{box[0]:.0f}  "
           + ("ok" if good else "FAIL (thinner than a puff)"))
+    ok &= good
+    good = C["life"]["min"] <= C["life"]["max"] <= PARTICLE_LIFE_CAP
+    print(f"cloud puffs  live {C['life']['min']}-{C['life']['max']} s (cap {PARTICLE_LIFE_CAP}); "
+          f"{C['rate']:.2f} a second, about {C['alive']} alive per bank  " + ("ok" if good else "FAIL (over the cap)"))
     ok &= good
     print("taxi route  lowest z  over the deck top")
     for rt in TAXI_ROUTES:
