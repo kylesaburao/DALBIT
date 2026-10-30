@@ -1171,8 +1171,9 @@ def check_grid(t, codes, out):
     framed = painted & ~out
     n = int(framed.sum())
     share = int(((codes == PAPER) & framed).sum()) / n
-    ok &= report(0.35 <= share <= 0.45, f"paper share {share:.1%} of the {n} cells inside the eye's frame "
-                 f"(target 35-45 %); outside it {int((painted & out).sum())} cells of calm paper")
+    where = (f"cells inside the eye's frame (target 35-45 %); outside it {int((painted & out).sum())} cells of calm "
+             f"paper") if ANAMORPHIC else "painted cells (target 35-45 %)"
+    ok &= report(0.35 <= share <= 0.45, f"paper share {share:.1%} of the {n} {where}")
     counts = {NAMES[c]: int((codes == c).sum()) for c in range(len(NAMES))}
     print("    tiles per colour: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
     free = merge_count(codes, t, False)
