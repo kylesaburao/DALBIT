@@ -4953,8 +4953,6 @@ Kit.Lifts = {
 	DisplaySplit = 0.5,         -- where the floor names start, a share of its width (the arrow and number before it)
 	ArrowUp = "▲",
 	ArrowDown = "▼",
-	OpenText = "◀|▶",           -- the HUD's door open and door close buttons
-	CloseText = "▶|◀",
 	-- sound (5d owns sound: b3 picks the ride's hum and the arrival chime)
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
@@ -5001,6 +4999,8 @@ Kit.Lifts = {
 		TitleSplit = 0.7,       -- the title's floor takes this share of its width, the arrow the rest
 		NumberShare = 0.4,      -- a floor button's number takes this share of its width, its names the rest
 		DoorGap = 0.04,         -- between the door open and door close buttons, a share of the row's width
+		DoorSymbol = 0.6,       -- a door button's symbol (Kit.Display's DoorOpen or DoorClose), this share of the
+		                        -- button's height tall: clear of its ring, as large as the floor numbers read
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
 	},
 	-- the ride's camera rumble (LiftClient, studio/lifts/Rumble.luau): the local player's view only, while their root
