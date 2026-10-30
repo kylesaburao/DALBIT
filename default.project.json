@@ -149,6 +149,14 @@
           "$path": "studio/context/Shophouse.luau",
           "$ignoreUnknownInstances": true
         },
+        "SkyGarden": {
+          "$path": "studio/context/SkyGarden.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "SkyGardenPlan": {
+          "$path": "studio/context/SkyGardenPlan.luau",
+          "$ignoreUnknownInstances": true
+        },
         "TaxiMotion": {
           "$path": "studio/context/TaxiMotion.client.luau",
           "$properties": {

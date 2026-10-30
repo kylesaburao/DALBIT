@@ -2786,10 +2786,11 @@ if okContext then
 	Kit.Lifts.Floors.G = { z = ContextPlan.GROUND_Z + Kit.Detail.FINISH_T,
 		lobby = "DalbitDistrict.Block_DALBIT.CoreG.LiftLobby", ko = "거리", en = "STREET" }
 	-- the Sky Garden on JunctionAbove's deck: the sky junction repeats OWN.junction_gap above Dalbit's deck top
-	-- (Context.ownTower), and its floor is the top of its deck, as thick as Dalbit's (Z_DECK_TOP - Z_SOFFIT); 5o's Sky
-	-- Garden build gives its lobby path
-	Kit.Lifts.Floors["181"] = { z = Plan.Z_DECK_TOP + ContextPlan.OWN.junction_gap + Plan.Z_DECK_TOP - Plan.Z_SOFFIT,
-		ko = "하늘정원", en = "SKY GARDEN" }
+	-- (Context.ownTower), its deck as thick as Dalbit's (Z_DECK_TOP - Z_SOFFIT), and its finished floor a floor finish
+	-- on the deck (SkyGardenPlan.Z). The 181 lift lobby: SkyGarden.build's Core181 (Core.floor) inside the SkyGarden
+	-- model, which Workspace.DalbitContext holds (the path resolves under Workspace)
+	Kit.Lifts.Floors["181"] = { z = Plan.Z_DECK_TOP + ContextPlan.OWN.junction_gap + Plan.Z_DECK_TOP - Plan.Z_SOFFIT
+		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN" }
 end
 -- each floor's counter number: its key as a number, the street's GroundN
 for key, f in Kit.Lifts.Floors do
@@ -2798,5 +2799,15 @@ end
 -- the cab's ceiling light, on its Glow diffuser: the lobby ceiling's, so the cab reads as lit as the lobby it opens
 -- onto (its Range reaches the floor from the lobby's taller ceiling, so from the cab's too)
 Kit.Light.LiftCar = table.clone(Kit.Light.LobbyCeiling)
+
+-- The Sky Garden (phase 5o, SkyGarden.luau): dusk light, warm, dim and short. About 30 fixtures in all.
+-- a bollard's lens beside a walk: a pool on the paving about a walk wide; too small to throw a shadow worth its cost
+Kit.Light.GardenBollard = { class = "PointLight", Brightness = 0.6, Range = 10, Shadows = false }
+-- the lit slot in a flight's first riser, shining down the flight (the face is the riser's): the treads and the foot
+Kit.Light.GardenStep = { class = "SurfaceLight", Brightness = 0.5, Range = 6, Angle = 120, Shadows = false }
+-- a paper lantern in the jeongja: the maru and the posts, with their shadows on the plinth
+Kit.Light.GardenLantern = { class = "PointLight", Brightness = 0.8, Range = 14 }
+-- a feature pine's uplight at its foot, up into the canopy (Range reaches the tallest pine's top), with shadows
+Kit.Light.GardenUplight = { class = "SpotLight", Face = Enum.NormalId.Top, Brightness = 1, Range = 36, Angle = 40 }
 
 return Kit
