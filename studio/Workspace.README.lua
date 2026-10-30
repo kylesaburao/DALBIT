@@ -1306,14 +1306,24 @@ ECLIPSE           The one exception to slow and small, inside the club
                   drops; the beams, the lasers and the haze follow the
                   swell and the bursts; the LED walls, the halo's glow, the
                   corona, the north glass's lines and the door leak follow
-                  the level. The haze puffs drift and turn slowly; the mist
-                  drifts the same way, steady. The clock runs on frame time
-                  and drifts toward workspace:GetServerTimeNow(), so every
-                  player sees about the same show. The rig's Cue attribute
-                  (Music, Scan, Strobe, Hold, Off) is phase 6's hook for DJ
-                  and staff control. Parts are anchored and move by CFrame
-                  from the rest pose the server keeps, so nothing
-                  replicates and the snapshot stays stable.
+                  the level. Drops and peak bursts come from a loudness
+                  detector, except on a track with a cue map (Kit.ClubLife.
+                  Cues, published as ReplicatedStorage.ClubLife's
+                  CueMap_<key>): there ClubCues (ReplicatedStorage.
+                  DalbitClub) fires drop, break and burst looks at the
+                  track's own times from the player's Track and
+                  TimePosition, CueLead early, and the detector fires none
+                  (docs/detail-notes/eclipse-cues/README.md). Every map
+                  ships empty, so every track uses the detector until its
+                  times are logged. The haze puffs drift and turn slowly;
+                  the mist drifts the same way, steady. The clock runs on
+                  frame time and drifts toward
+                  workspace:GetServerTimeNow(), so every player sees about
+                  the same show. The rig's Cue attribute (Music, Scan,
+                  Strobe, Hold, Off) is phase 6's hook for DJ and staff
+                  control. Parts are anchored and move by CFrame from the
+                  rest pose the server keeps, so nothing replicates and the
+                  snapshot stays stable.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so
@@ -1503,8 +1513,10 @@ does not build them, so the Building snapshot is unchanged.
   ReplicatedStorage.DalbitClub     ClubShake (camera shake, Hina's drop
         hands-up) and DanceHud (dance button, move picker, DANCE random
         mode, SPEED and SHAKE sliders): Scripts with RunContext Client.
+        ClubCues (ModuleScript): reads the cue maps for ClubRig.
   ReplicatedStorage.ClubLife       Configuration of attributes ClubLife sets:
-        one per Kit.ClubLife.Client entry, ClubMin/ClubMax (the club box,
+        one per Kit.ClubLife.Client entry (CueMap_<key> per ECLIPSE track,
+        CueLead and SeekJump among them), ClubMin/ClubMax (the club box,
         vestibule included) and VestibuleMin/VestibuleMax (in the club =
         inside the first, outside the second), PitCenter, PitRadii (the
         pit's half-size with its step, so the shake's full strength covers
