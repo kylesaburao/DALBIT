@@ -80,6 +80,7 @@ local PLAN = {
 	PIT_DEPTH = 2,
 	CORE = { 44, 116, 92, 164 },
 	CORE_DOOR = { 62, 74 },
+	LOBBY_SPAWN = { 68, 138 },
 	HOST_DESK = { 76, 113.5, 82, 116 },
 	INT_X = 144,
 	INT_WALL = 2,
@@ -306,18 +307,38 @@ test("regroupSpot: a club party gathers in the vestibule, clear of the podium an
 	end
 end)
 
-test("lobbySpot: a leaving party gathers in the lift lobby's middle, clear of the doors' first row of spots", function()
-	local centre, dir = HouseRules.lobbySpot(PLAN)
-	same({ centre }, "(68,134)", "the lobby's middle")
-	same({ dir }, "(0,1)", "rows step along the lobby, between the banks")
+test("lobbySpots: rows of three down the lobby's middle from its north end, off the spawn pad, inside the lobby", function()
+	local half = 6 / 2 -- the spawn pad's half side (Kit.Detail.SPAWN)
+	local s = PLAN.LOBBY_SPAWN
+	local pad = { s[1] - half, s[2] - half, s[1] + half, s[2] + half }
+	local main = HouseRules.lobbySpots(PLAN, 3, 3, pad)
+	same(main, "(65,147) (68,147) (71,147) (65,144) (68,144) (71,144) (65,132) (68,132) (71,132) (65,129) (68,129) "
+		.. "(71,129) (65,126) (68,126) (71,126) (65,123) (68,123) (71,123)", "the main floor: none within a gap of the pad")
+	local lower = HouseRules.lobbySpots(PLAN, 3, 3, nil)
+	eq(#lower, 27, "the lower floor: nine rows, no pad")
 	local step = 2 -- the doors' first row stands this far in (Lifts.front's cfg below)
-	for n = 1, 6 do
-		for k, p in HouseRules.spread(centre, dir, n, 3, 3) do
-			eq(inside(p, PLAN.LOBBY), true, "guest " .. k .. " of " .. n .. " in the lobby")
-			eq(p[1] - PLAN.LOBBY[1] > step and PLAN.LOBBY[3] - p[1] > step, true,
-				"guest " .. k .. " of " .. n .. " further in than the doors' first row")
+	for _, list in { main, lower } do
+		for k, p in list do
+			eq(inside(p, PLAN.LOBBY), true, "spot " .. k .. " in the lobby")
+			eq(p[1] - PLAN.LOBBY[1] > step and PLAN.LOBBY[3] - p[1] > step, true, "spot " .. k .. " further in than the doors' first row")
+			for j = 1, k - 1 do
+				eq(p[1] == list[j][1] and p[2] == list[j][2], false, "spots " .. j .. " and " .. k .. " apart")
+			end
 		end
 	end
+	for k, p in main do
+		eq(touches(p, pad), false, "spot " .. k .. " off the spawn pad")
+	end
+end)
+
+test("takeFree: the free indices in order, then shared round again from 1 when too few are free", function()
+	local taken = { [1] = true, [3] = true }
+	local function free(i)
+		return not taken[i]
+	end
+	eq(table.concat(HouseRules.takeFree(2, 5, free), " "), "2 4", "two of five, 1 and 3 held")
+	eq(table.concat(HouseRules.takeFree(4, 5, free), " "), "2 4 5 1", "four: three free, one shared")
+	eq(#HouseRules.takeFree(3, 0, free), 0, "no spots: none")
 end)
 
 test("Lifts.front: every spot of every door inside the lobby, for parties of 1 to 6", function()

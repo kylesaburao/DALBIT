@@ -16,8 +16,12 @@
 --   HouseRules.greetSpot(plan, host, gap) -- where an arriving party stops for the host's bow, and the way its rows
 --       step: midway between the core door's middle (CORE_DOOR, in the core's south face) and the host's post (host),
 --       gap south of that face, rows stepping on south, away from the core
---   HouseRules.lobbySpot(plan)         -- where a leaving party gathers before it calls a lift, and the way its rows
---                                      -- step: the lift lobby's middle, rows stepping along it between the two banks
+--   HouseRules.lobbySpots(plan, gap, perRow, keepOut) -- the places leaving parties gather on before they call a lift:
+--       rows of perRow across the lift lobby's middle, gap apart, the first gap in from its north end (away from the
+--       door it is entered by), each next gap further south, the last gap clear of its south end; a spot within gap of
+--       keepOut (a plan rect { x0, y0, x1, y1 }: the spawn pad; nil for none) is left out. North first.
+--   HouseRules.takeFree(n, count, free) -- n of the indices 1..count: the free ones (free(i) true) in order, and with too
+--       few free, the rest round again from 1 (shared)
 --   HouseRules.regroupSpot(plan, gap)  -- where a party leaving ECLIPSE gathers, and the way its rows step: inside the
 --       club's flush door (CLUB_DOOR, in the bar-lounge wall at INT_X), gap into the vestibule, rows stepping on east
 --   HouseRules.area(zone, y, cfg)      -- the service area of a table in zone whose centre is at plan y: cfg.Areas splits
@@ -102,9 +106,38 @@ function HouseRules.greetSpot(plan, host: { number }, gap: number): ({ number },
 	return { (door + host[1]) / 2, plan.CORE[2] - gap }, { 0, -1 }
 end
 
-function HouseRules.lobbySpot(plan): ({ number }, { number })
+function HouseRules.lobbySpots(plan, gap: number, perRow: number, keepOut: { number }?): { { number } }
 	local l = plan.LOBBY
-	return { (l[1] + l[3]) / 2, (l[2] + l[4]) / 2 }, { 0, 1 }
+	local mid = (l[1] + l[3]) / 2
+	local out = {}
+	local y = l[4] - gap
+	while y >= l[2] + gap do
+		for col = 0, perRow - 1 do
+			local x = mid + (col - (perRow - 1) / 2) * gap
+			local near = keepOut ~= nil and x > keepOut[1] - gap and x < keepOut[3] + gap and y > keepOut[2] - gap
+				and y < keepOut[4] + gap
+			if not near then
+				table.insert(out, { x, y })
+			end
+		end
+		y -= gap
+	end
+	return out
+end
+
+function HouseRules.takeFree(n: number, count: number, free: (number) -> boolean): { number }
+	local out = {}
+	for i = 1, count do
+		if #out < n and free(i) then
+			table.insert(out, i)
+		end
+	end
+	local shared = 0
+	while #out < n and count > 0 do
+		table.insert(out, shared % count + 1)
+		shared += 1
+	end
+	return out
 end
 
 function HouseRules.regroupSpot(plan, gap: number): ({ number }, { number })
