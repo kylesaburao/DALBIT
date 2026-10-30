@@ -1504,7 +1504,8 @@ end
 
 -- The communal duct (E5, item 21) over HWA_DUCT under the lower ceiling: its louvres (E7, HWA_LOUVRES, each across
 -- the duct inside its side skins), the trench downlights' squares (the HWA_DOWN_SEATING points inside it, DOWNLIGHT
--- square), all left open in its underside (holes); its joints at the louvres' middles, clear of the downlights;
+-- square), all left open in its underside (holes); its joints midway between each louvre and the next downlight
+-- along it, so no collar crosses a louvre or a downlight;
 -- zUnder, its underside's height (Kit.Detail.HWA_DUCT_UNDER), in which the downlights' rings sit flush
 -- (Fitout.downlight at zUnder + DOWNLIGHT_H).
 local function hwaDuct()
@@ -1514,16 +1515,26 @@ local function hwaDuct()
 		rect = r, zCeil = Plan.Z_LOWER_CEIL, zUnder = D.HWA_DUCT_UNDER, louvres = {}, downlights = {}, holes = {},
 		joints = {},
 	}
-	for _, q in Plan.HWA_LOUVRES do
-		local l = alongX and { q[1], r[2] + sk, q[3], r[4] - sk } or { r[1] + sk, q[2], r[3] - sk, q[4] }
-		table.insert(duct.louvres, l)
-		table.insert(duct.holes, l)
-		table.insert(duct.joints, alongX and (q[1] + q[3]) / 2 or (q[2] + q[4]) / 2)
-	end
 	for _, c in Plan.HWA_DOWN_SEATING do
 		if c[1] > r[1] and c[1] < r[3] and c[2] > r[2] and c[2] < r[4] then
 			table.insert(duct.downlights, c)
 			table.insert(duct.holes, { c[1] - h, c[2] - h, c[1] + h, c[2] + h })
+		end
+	end
+	for _, q in Plan.HWA_LOUVRES do
+		local l = alongX and { q[1], r[2] + sk, q[3], r[4] - sk } or { r[1] + sk, q[2], r[3] - sk, q[4] }
+		table.insert(duct.louvres, l)
+		table.insert(duct.holes, l)
+		-- the louvre's far end along the duct, and the near edge of the first downlight opening beyond it
+		local e, nextLight = alongX and q[3] or q[4], math.huge
+		for _, c in duct.downlights do
+			local a = (alongX and c[1] or c[2]) - h
+			if a > e then
+				nextLight = math.min(nextLight, a)
+			end
+		end
+		if nextLight < math.huge then
+			table.insert(duct.joints, (e + nextLight) / 2)
 		end
 	end
 	table.sort(duct.joints)
