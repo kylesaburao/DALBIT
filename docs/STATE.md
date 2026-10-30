@@ -66,7 +66,7 @@ Newest first. Older phases (0 to 4) are summarised in ROADMAP.
 
 ### 5o, ground city, lifts and Sky Garden (b1): built offline, not yet in DALBIT
 
-Brief `docs/prompts/15-outdoors.md`; DECISIONS "5o" 5o-1 to 5o-28; README
+Brief `docs/prompts/15-outdoors.md`; DECISIONS "5o" 5o-1 to 5o-29; README
 §16 to §26; the place's steps in order in
 `docs/detail-notes/5o/place-runbook.md`; branch `5o`, its place work after
 6a. Every tower and Dalbit's own tower at full detail from the ground, one
@@ -78,12 +78,14 @@ cars on one schedule, the street's sound; b4's 24 walkers on `5o-peds`); the
 six passenger lifts (shared dispatch, the stationary ride, the HUD, displays,
 6a's tickets) to G, 150, 151 and 181; the open-air Sky Garden on
 JunctionAbove; FallenPartsDestroyHeight at ContextPlan.FALL_Z (-2040). b1's
-test build in TestPlace2: Context 19,904, Sky Garden 7,073, District 71,634,
-Building 50,351, about 149k of the 250,000 cap; locks PASS; rides 151 to 181
-and 181 to G and the HUD checked in Play. Not yet in DALBIT: the place's
-rows, locks, Play checks and captures are TBD (the runbook's steps 1 to 11).
-The joints and coplanar gate runs on the 5o builds offline only (the user's
-rule: no long non-yielding run in Studio).
+test build in TestPlace2: Building 50,423, Context with the garden 27,088,
+District 69,763, 147,274 of the 250,000 cap; locks PASS; rides 151 to 181 and
+181 to G and the HUD checked in Play. Not yet in DALBIT: the place's counts,
+locks, Play run and captures are TBD (the runbook's steps 1 to 8). The place
+gate is lean (5o-29): no errors, the locks gate, the Building's joints and
+coplanar gate offline (not the district, the towers or the Sky Garden), one
+short Sonnet Play run, three captures; no snapshot rows or `.sums` for the new
+roots; the dropped checks are in `docs/ops/release-check.md` section 5.
 
 ### 5d, atmosphere (b3)
 
