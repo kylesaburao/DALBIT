@@ -15,6 +15,10 @@ Companion files (outside the place, in the project folder k-bbq-roblox/):
                               source of truth for every context value
                               (skyline, own tower, air taxis); it prints
                               the context checks and exports ContextPlan
+  studio/context/district_plan.py, skygarden_plan.py
+                              sources of truth for the ground district
+                              and the Sky Garden (sections 23, 24); each
+                              prints its checks and exports its plan
   reference-images/           the client's architectural reference photos
 
 
@@ -1555,32 +1559,33 @@ cues from real towers and are not replicas of them. Quiet future (section
 1): parts and built-in materials, no neon, no holograms. Lit floors, green
 floors, sky bridges and sparse air taxis (section 13) fade into the
 golden-hour haze. Every value is in studio/context/context_plan.py (TOWERS,
-DESIGNS, TIERS, OWN, TAXI_ROUTES, TAXI, DETAIL for the constructors' own
-sizes, and in its marked 5d block CITY for the city's lights and CLOUDS for
-the cloud deck), exported as ContextPlan; the build is section 20.
+DESIGNS, TIER, OWN, TAXI_ROUTES, TAXI, DETAIL for the constructors' own
+sizes, in its marked 5d block CITY for the city's lights and CLOUDS for
+the cloud deck, and in its 5o block FALL_Z), exported as ContextPlan; the
+build is section 20, the towers' full height section 21.
 Scale             Inferred, as no scale was set: an R15 is ~5.5 studs
                   ~1.65 m, so 1 stud ~0.3 m (the 240 plate is 72 m, a
                   20-stud floor 6 m). With the junction ~600 m up, the
-                  unseen ground is at z -2000 (GROUND_Z); every tower rises
-                  from there.
+                  ground is at z -2000 (GROUND_Z), where the district
+                  (section 23) stands; every tower rises from there.
 Haze              Measured under the frozen Atmosphere (camera-only
                   captures from the south looking north at the building,
                   docs/context-captures/00a-00d): massing reads at about
                   half contrast 280 studs from the facade, is a faint ghost
                   at 680 and nearly gone at 1,380, and barely thins with
-                  altitude; the fog reads grey-teal. The tiers follow it:
-                  reads within ~500, ghost by ~1,000, gone by ~1,400
-                  (FADE_READ, FADE_GHOST, FADE_GONE).
+                  altitude; the fog reads grey-teal: reads within ~500,
+                  ghost by ~1,000, gone by ~1,400 (FADE_READ, FADE_GHOST,
+                  FADE_GONE). The rings are placed by it; the detail no
+                  longer stops at it (section 21).
 Sun corridor      Bearing 256 deg (14 deg south of west), 5 deg up, kept
                   clear of every tower (a context_plan.py check), so the
                   low sun keeps grazing the south facade and sets in a gap
                   seen from the west glass.
-Tiers             Near (about 300-500 from the plate): fins, mullions, a
-                  slab edge per floor, spandrels, lit floors with people.
-                  Mid (about 600-800): the same with fewer lit floors and
-                  no people. Far (about 900-1,000), framed in the portal
-                  axis gaps: massing, setbacks, crowns, fins and bands.
-                  Fine detail only in each tier's detail range (TIERS).
+Rings             Near (about 300-500 from the plate), mid (about 600-800)
+                  and far (about 900-1,000, framed in the portal axis
+                  gaps): a tower's ring places it and orders its city
+                  lights (section 13); every tower carries the one detail
+                  set, TIER, from the ground to its crown (section 21).
 Towers (slot, tier: name, the house and its cue)
   NW, near        Hanji Lantern (a Korean craft-paper house; Lotte World
                   Tower): a chamfered square in SilverGlass whose faces
@@ -1628,28 +1633,32 @@ Far features      Set low in their towers so the portal views read them
                   past FADE_GONE): the Sky Park terraces at about z 451-500,
                   the conservatory ring at about z 360-436 (DESIGNS).
 Lit floors        Kit.Glow window panels of random length behind the fins
-                  on about a fifth to a quarter of the floors in the detail
-                  range (TIERS lit), with dark people silhouettes on the
-                  near tier and Dalbit's own tower. No Light instances.
+                  on about a quarter of the floors (TIER lit, OWN lit),
+                  ground to crown, with dark people silhouettes on every
+                  tower. No Light instances.
                   Through the evening they wake floor by floor and warm
                   toward Context.Finish.NightGlow at night, on each
                   client only (section 13, CityLights).
 Cloud deck        Banks of cloud below the junction, z -220 to -400,
                   under the taxis, on each client only (section 13).
 Own tower         Dalbit's host tower continues the plate's 240 x 240 from
-                  the ground (GROUND_Z) to the deck bottom and from the
-                  deck top to +2000 (OWN.top: the ~1,200 m megatall of
-                  section 1), with a crown frame and a mast. Its faces sit
-                  Plan.GLASS_IN inside the plate edge, so the mega-deck
-                  bands read as projecting transfer slabs. Dark
-                  TowerGlass, the junction's fins (Plan.FIN_STEP), corner
-                  piers, and within +/-FADE_GONE a slab edge every floor
-                  (Plan Z_MAIN - Z_LOWER) and lit floors with people. The
-                  sky junction repeats OWN.junction_gap (600) above the
-                  deck top and below the deck bottom: decks, the eight
-                  ring columns, an inner glass room with a lit ceiling,
-                  lawn and trees. It meets the deck bands face to face, as
-                  its own model outside Workspace.Dalbit.
+                  its podium at the street (OWN.lobby_floors floors over
+                  GROUND_Z, round the G lobby hall: section 23) to the
+                  deck bottom and from the deck top to +2000 (OWN.top: the
+                  ~1,200 m megatall of section 1), with a crown frame and
+                  a mast. Its faces sit Plan.GLASS_IN inside the plate
+                  edge, so the mega-deck bands read as projecting transfer
+                  slabs. Dark TowerGlass, the junction's fins
+                  (Plan.FIN_STEP), corner piers, a slab edge every floor
+                  (Plan Z_MAIN - Z_LOWER) and lit floors with people over
+                  its whole height. The sky junction repeats
+                  OWN.junction_gap (600) above the deck top and below the
+                  deck bottom. JunctionBelow: decks, the eight ring
+                  columns, an inner glass room with a lit ceiling, lawn
+                  and trees. JunctionAbove is bare (its decks and columns,
+                  which collide): the Sky Garden on it is section 24. It
+                  meets the deck bands face to face, as its own model
+                  outside Workspace.Dalbit.
 
 
 17. BUILD WORKFLOW
@@ -1911,9 +1920,10 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
 7. The context (sections 16, 20) is built by its own kit,
    ServerStorage.DalbitContext, mirrored byte-for-byte in studio/context/:
      ContextPlan  generated by studio/context/context_plan.py; never edited
-                  by hand. Context values (tower slots, designs, tiers, own
-                  tower, taxi routes and motion, the constructors' sizes in
-                  DETAIL) go into context_plan.py
+                  by hand. Context values (tower slots, designs, the TIER
+                  detail set, own tower, taxi routes and motion, the
+                  constructors' sizes in DETAIL, the fall height) go into
+                  context_plan.py
                   first: run it, keep its checks passing (sun corridor,
                   gap to the plate, taxi clearance to the plate and to
                   every tower's extents; and checks_5d: a city-light
@@ -1926,13 +1936,27 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   and the part helpers from DalbitBuild's Kit and Plan,
                   read-only, and its own finishes from Context.Finish.
      TaxiMotion   the client motion Script template (section 13).
-   Rebuild: Context.build into Workspace.DalbitContext from a fresh clone
-   of DalbitContext, its snapshot rows compared with an unparented build
-   and with studio/snapshots/context.sums, and Workspace.Dalbit.Building's
-   rows unchanged. Recipes in docs/TOOLING.md.
+     The ground district (section 23): DistrictPlan (generated by
+     district_plan.py), District, Shophouse, Shops, Traffic, CarModel,
+     DistrictSound, and the client Script templates CarMotion and
+     StreetSound. The Sky Garden (section 24): SkyGardenPlan (generated by
+     skygarden_plan.py), SkyGarden, SkyGardenSound. Build5o, the place
+     build (below).
+   Rebuild: Build5o (a ModuleScript run only from execute_luau, never at
+   server start) builds the context, the district and the Sky Garden
+   unparented from fresh clones of DalbitContext, yielding after every
+   chunk, and swaps each into the place a chunk per write, the live one
+   to ServerStorage as <root>_Pre5o; Build5o.settings sets
+   Workspace.FallenPartsDestroyHeight (section 25). Each snapshot's rows
+   go to studio/snapshots/context.sums, district.sums and skygarden.sums,
+   and Workspace.Dalbit.Building's rows stay unchanged. Recipes in
+   docs/TOOLING.md and docs/detail-notes/5o/place-runbook.md.
 8. Modules reach the place through Rojo: default.project.json at the repo
-   root maps the 28 module scripts of ServerStorage.DalbitBuild (25) and
-   ServerStorage.DalbitContext (3), this README, the ECLIPSE life scripts
+   root maps the module and Script templates of ServerStorage.DalbitBuild
+   and ServerStorage.DalbitContext, this README, the lifts
+   (ServerScriptService.DalbitLifts: Lifts, Dispatch, LiftBuild,
+   LiftServer; ReplicatedStorage.DalbitLifts LiftClient; section 22), the
+   ECLIPSE life scripts
    and ServerStorage.DalbitAnims (section 14), the sound scripts (studio/sound/,
    section 14) and the sky scripts (studio/sky/: ServerScriptService.DalbitSky
    Sky; ReplicatedStorage.DalbitSky SkyCycle, CityLights, Weather, SkyPanel,
@@ -1944,7 +1968,9 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    Recipes in docs/TOOLING.md and docs/detail-notes/rojo-setup.md.
 9. Structural lock: Kit.structural sets the Kit.STRUCTURAL attribute and
    Locked on the fixed architecture, so the editor can't drag it (scripts
-   are unaffected); every new structural piece uses it.
+   are unaffected); every new structural piece uses it. Anything that
+   opens or moves stays unlocked: the lift door leaves on every floor
+   (they open: section 22), the cars, the taxis, the signal lamps.
    studio/gates/locks.luau runs with the snapshot gates. A hand edit to
    structure goes back into render_plan.py or the Kit, or a rebuild undoes
    it (docs/TOOLING.md, "Structural lock").
@@ -1967,6 +1993,10 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    end on its own. Any gap, out-of-plane or out-of-height offset over
    JOINT_TOL (a tenth of SEAM_W) that no other part fills is an offender;
    accepted exceptions go in the gate's EXEMPT list with a DECISIONS row.
+   The joints and coplanar gate runs in Studio on the Building only; the
+   context, the district, the Sky Garden, the traffic and the lift cars
+   are gated offline only, on the constructors built on a mock (the
+   user's rule: no long non-yielding run in Studio; docs/TOOLING.md).
    The same gate runs the coplanar check (z-fighting; Kit.Joint.coplanar):
    no two visible faces facing one way in one plane within COPLANAR_TOL may
    overlap; a decorative piece or a meeting member stands COPLANAR_SET off
@@ -2013,7 +2043,8 @@ them, props in each zone's Props folder:
              in 2-stud bands with brass rings.
   Core       Both floors: banded outer walls, the 12-wide core door with
              brass pocket leaves, the lift lobby (dark stone walls, floor and
-             ceiling at +14, six pairs of closed brass lift doors), the
+             ceiling at +14, six pairs of brass lift door leaves, shut in
+             Edit, not structural, slid open by the lifts: section 22), the
              service lift door (west on the main floor, north below) and the
              fire stair door (lobby back wall above, core north face below),
              both closed.
@@ -2281,11 +2312,8 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
     Lighting);
   - transparent props on the VIP tables may vanish behind the glass rail
     (Roblox draws no transparent part behind Glass).
-- Context performance (phase 7): the context's 8,911 parts cost +1.6-2.0 ms
-  of RenderCPU per frame in Studio Play (hall view 6.63 against 4.66 ms
-  without it, portal north 6.24 against 4.65; RenderGPUFrameTime reads 0 in
-  Studio, and the frame is capped at 33.3 ms). Phase 7 adds the client LOD
-  switch that hides the "_Detail" models at a distance (section 20);
+- Context LOD (phase 7): the towers' fine detail sits in "_Detail" chunk
+  models (section 20), so a client LOD switch can hide it at a distance;
   StreamingMesh imposters are an option.
 - Ordering flow and staff roleplay mechanics are not designed yet.
 - Phase 5c3's checks in the place:
@@ -2331,22 +2359,49 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   dance's stop on sitting is checked by reading only; DJ control by
   players and Hina yielding the decks are a later phase.
 
+- Phase 5o's place work (docs/detail-notes/5o/place-runbook.md), after 6a:
+  the Building rebuild for the unlocked lift leaves, the context, district
+  and Sky Garden swaps, the fall height, the locks gate, the new .sums
+  files and the two-player Play checks (every floor to every floor, shared
+  rides, the door reopen, the HUD inside only, 6a's NPC tickets). The
+  place's numbers in sections 18, 20 and 23 to 25 are TBD until then.
+- Phase 5o's Studio-only looks (the step agents' list): the cars' nose and
+  tail wedge slopes, the shophouse awnings, sign legibility at street
+  distance, glass behind glass in the six shops (Roblox draws no
+  transparent part behind Glass), the noodle bar's steam, the jeongja's
+  roof, the six street lobby pavilions against their towers' faces, Dragon
+  Garden's crown posts and spine collars, and DistrictPlan's source (about
+  270 KB) loading.
+- Streaming radii: StreamingTargetRadius and StreamingMinRadius can't be
+  read from execute_luau; the user reads them for the record (the
+  walkers' bodies appear inside StreamingTargetRadius plus a margin).
+- The 5o offline harnesses outside the repo (TOOLING "5o offline
+  harnesses"): the Sky Garden, buildings and shops, traffic and context
+  counts and b2's 5o joints harness live in session scratchpads until
+  they move into studio/context/tests/ and studio/gates/tests/.
 
 20. CURRENT BUILD: CONTEXT
 --------------------------
 Workspace.DalbitContext, built by Context.build from the kit in
 ServerStorage.DalbitContext: the skyline, Dalbit's own tower and the air
-taxis (sections 13, 16). 8,930 parts, no lights (snapshot 8,930 lines,
-checksum 717132973; its rows in studio/snapshots/context.sums): Skyline 7,281,
-OwnTower 1,513, Taxis 136 (8 craft of 17 parts). The skyline's and the own tower's
-8,794 parts are structural and locked (section 17 item 9); the taxis are not.
+taxis (sections 13, 16), every tower at full detail from the ground
+(section 21), and the Sky Garden model (section 24). Built in Studio by
+b1's test build (TestPlace2, 2026-10-30): 19,904 parts (with the garden
+26,977), no lights in the towers; the locks gate 22,634 structural (the
+garden's 2,866 included) and 4,343 not. The place's rows (snapshot lines,
+checksum, studio/snapshots/context.sums retaken after the 5o swap): TBD.
+The skyline's and the own tower's parts are structural and locked (section
+17 item 9); the taxis (8 craft of 17 parts, 136) are not.
   Skyline    A Folder with one Persistent model per slot (NW, NE-a with
              both sky bridges, NE-b, E, SE, SW, N-far, S-far, ESE-mid,
              WNW-mid, WSW-mid), each built by its design's recipe
              (Context.designs) into chunk models (<slot>_Shaft,
              <slot>_Crown and so on).
-  OwnTower   A Persistent model: the Base, Below, JunctionBelow, Above,
-             JunctionAbove, Top and Crown chunks.
+  OwnTower   A Persistent model: the Base (from the podium up), Below,
+             JunctionBelow, Above, JunctionAbove (bare: decks and columns),
+             Top and Crown chunks.
+  SkyGarden  The Sky Garden's model on JunctionAbove (section 24), its
+             sub-models Atomic.
   Taxis      A Persistent model: the craft (Taxi<route>_<slot>, each a
              Persistent model with the attributes Route and Slot), the
              Routes folder (Route1-Route3, each with the attributes Speed,
@@ -2363,23 +2418,28 @@ Sky          The city's lights, their night glow and the cloud deck run
              publishes on ReplicatedStorage.SkySync; they change no part
              on the server, so the context's snapshot is unchanged by
              the sky.
-Streaming    Workspace.StreamingEnabled is on. Every context model is
-             Persistent (ModelStreamingMode), so it streams to every
-             client whatever its distance (Play check: the client holds
-             every context part).
+Streaming    Workspace.StreamingEnabled is on. Every tower, the own tower
+             and the taxis are Persistent (ModelStreamingMode), so they
+             stream to every client whatever their distance; the Sky
+             Garden's sub-models and the district's (section 23) are
+             Atomic and stream in near the player.
 LOD          The fine-detail families (mullions, spandrels, lit panels,
              people) sit in "_Detail" chunk models beside each tower's and
              each own-tower segment's other chunks, so a client LOD switch
              can hide them (phase 7, section 19).
-Parts        Every part anchored, decor (no collision, no touch), no
-             shadow.
+Parts        Every part anchored, no shadow, and decor (no collision, no
+             touch) except within the players' reach (section 26's band:
+             it collides) and JunctionAbove's decks and columns (they
+             collide and cast shadows on the garden).
 Kit          ServerStorage.DalbitContext, mirrored byte-for-byte in
              studio/context/ (section 17, item 7): ContextPlan (generated),
-             Context (constructors: segment, junction, crown, mast, bridge,
-             stack, garden, tower, ownTower, skyline, taxi, taxis, build,
-             and the design recipes) and TaxiMotion (Script template,
-             RunContext Client, disabled; Context captures it when the
-             module loads).
+             Context (constructors: segment, junction (with its bare
+             option), crown, mast, bridge, stack, garden, tower,
+             ownTower, skyline, taxi, taxis, build, and the design
+             recipes), TaxiMotion (Script template, RunContext Client,
+             disabled; Context captures it when the module loads), the
+             district's and the Sky Garden's modules (sections 23, 24)
+             and Build5o.
 Finishes     Context.Finish, approved by the user (2026-10-28); everything
              else reuses Kit.Palette (Glow, Fin, Brass, Concrete, Stone,
              Stainless, Oak, Lawn, Foliage, Bark, Water, Hood and others):
@@ -2401,9 +2461,246 @@ Finishes     Context.Finish, approved by the user (2026-10-28); everything
              (TowerGlass, TowerGlass, Kit Fin bronze). Section 7's "no
              painted accent colours" governs Dalbit itself; FrameRed is a
              neighbour's.
-Gates        The snapshot of Workspace.DalbitContext equals an unparented
-             Context.build from a fresh clone (8930 / 717132973), and
-             Workspace.Dalbit.Building's snapshot is unchanged by the
-             context build; the sky (client-side) leaves both unchanged.
-             Recipes in docs/TOOLING.md.
+Gates        The snapshot rows of Workspace.DalbitContext equal those of
+             its unparented build before the swap, and
+             Workspace.Dalbit.Building's are unchanged by the context
+             build; the sky (client-side) leaves both unchanged. The
+             joints and coplanar gate runs on the context offline only
+             (section 17 item 10). Recipes in docs/TOOLING.md and
+             docs/detail-notes/5o/place-runbook.md.
+
+
+21. CONTEXT TOWERS FROM THE GROUND (phase 5o)
+---------------------------------------------
+Every skyline tower and Dalbit's own tower carry full detail from the
+ground (GROUND_Z) to the crown (brief 15 section 1 item 6, the user's
+choice against the rec of near and own only).
+One tier        context_plan.py's TIER (the near values) is the detail
+                set of every tower: fins, mullions and grooves, a slab
+                edge and spandrel every floor, lit floors with people.
+                No haze cutoff: no per-tier detail range, no coarse
+                banding, no -FADE_GONE lower bound. A tower's ring (near,
+                mid, far) stays as its place in the sketch, the checks and
+                the city lights' order (sections 13, 16).
+Far slabs       Sky Park and the conservatory's towers carry floor lines
+                (slab edges, spandrels, lit floors, people) and mullions
+                in place of bands, a chunk per slab.
+Gardens         Dragon Garden's garden floors continue every 300 below
+                -300 down to the ground; mullions skip the fins they would
+                sit in.
+The base        The near towers meet the district at their street lobby
+                pavilions (section 23); the own tower's Base starts on its
+                podium round the G lobby hall (OWN.lobby_floors), which
+                the district builds.
+Streaming       Each tower one Persistent model (section 20).
+Counts          Context 19,904 parts in Studio (b1's TestPlace2 build,
+                2026-10-30; the place's own build TBD).
+
+
+22. THE LIFTS (phase 5o; docs/detail-notes/5o/lifts.md)
+------------------------------------------------------
+The six passenger lifts work (brief 15 section 1 items 2, 8 to 11): two
+banks of three cars serving G, 150, 151 and 181 (section 25). The service
+lift stays kitchen-only between Dalbit's floors.
+Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
+                the 6a contract), Dispatch (pure Luau: one collective
+                dispatch per bank), LiftBuild (the cars, call panels and
+                displays), LiftServer (calls Lifts.start).
+                ReplicatedStorage.DalbitLifts: LiftClient (RunContext
+                Client: the doors' slide, the displays, the HUD). Values
+                in Kit.Lifts.
+Cars            Built at server start into Workspace.DalbitLifts, outside
+                the Building, so the Building's snapshot never sees them
+                move: Lift1 to Lift6 (the west bank from the south, then
+                the east), each an Atomic model at its shaft, its floor
+                flush with the landing: stone walls and floor, a brass
+                handrail and operating plate, a Glow diffuser with the
+                LiftCar light, two brass door leaves, and the Cab (an
+                invisible region: inside). Nothing in it is structural.
+Landings        On every floor whose lobby is built: a brass call panel per
+                bank with a ProximityPrompt ("Call lift") and a lamp lit
+                while its call waits, and a dark-stone display over every
+                door: the car's floor, its arrow, the floor's Korean and
+                English names.
+Doors           The Building's LiftDoor leaves (not structural: section
+                17 item 9) and the cars' leaves are tagged LiftLeaf; each
+                client slides them from the cars' attributes on the
+                server clock; the server only switches their collision
+                while open, so NPCs walk through. Door times SlideTime;
+                Dwell open; a door line kept clear reopens them, at most
+                ReopenLimit times a closing.
+Dispatch        A hall call (the bank's panel) goes to the bank's
+                cheapest car by its time to the floor; car calls (the
+                HUD) add stops; each car serves the stops ahead in its
+                direction, then reverses; an idle empty car moves unseen.
+The ride        Stationary and seamless (the user's short ride): the doors
+                shut, the car hums and its counter runs (RideNear 4 s
+                between 150 and 151, RideFar 9 s otherwise) while the
+                server streams every rider's destination in
+                (RequestStreamAroundAsync); then the car and everyone in
+                its Cab move by PivotTo to the destination, the chime
+                sounds and the doors open. Everyone inside rides together.
+HUD             A black-and-brass panel at the screen's right, shown only
+                while the player's attribute LiftCar names a car: the
+                current floor and arrow, a button per floor (number,
+                Korean over English, lit while called), door open and
+                close. Buttons fire LiftRequest; the server honours it
+                only from inside that car. Sized in shares of the screen.
+Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
+                Kit.Sound.Assets keys, on each Cab's emitter (section 14).
+6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
+                n, timeout, from) and Lifts.depart(floor, n, timeout, to)
+                give tickets with spots inside the car; a party coming in
+                from the street rides up from G, a leaving one rides down
+                to G and the doors hold until the cab is empty; every wait
+                honours its timeout. Staff never use the passenger lifts.
+Gates           The offline tests (studio/lifts/tests/run.luau,
+                lifts.luau). In Play: rides measured in b1's TestPlace2
+                (151 to 181 flush; 181 to G about 9 s; the HUD only
+                inside); the two-player checks TBD.
+
+
+23. THE GROUND DISTRICT (phase 5o)
+----------------------------------
+The city round the towers' feet at GROUND_Z (-2000): the full ring, about
+1,300 x 1,400 studs, dense and busy (brief 15 sections 1a to 1c), in the
+quiet-future language of section 1: built-in materials, original names, no
+brands, signs mostly unlit (brass letters, painted panels, fabric banners;
+about one shop in four a warm backlit box at Kit.Glow), no neon, colour or
+motion.
+Plan            studio/context/district_plan.py, the source of truth, prints
+                its checks (footprints, setbacks, walkability, walkers,
+                traffic, clearances, the ground, the car kit, the keepers,
+                the fall height) and exports DistrictPlan (generated; about
+                270 KB). Heights are above the street; world Y = GROUND_Z
+                + z. Plan in docs/context-captures/district/.
+Streets         11 original streets (Dalbit-daero, the 76-wide boulevard
+                south of Dalbit's plaza, and ten ro and gil), lanes 11
+                wide, granite curbs with 24-radius fillets and flush
+                aprons, crosswalks, medians.
+Levels          The street (0); a sunken market (-14) with its shopfronts
+                and a tea shop; a deck and bridges at +24 (a bus 11 plus 6
+                clear, a 3-stud sign band and 4 of structure) linking every
+                near tower's base, with stairs and four escalators.
+Buildings       Shophouse rows on the streets and alleys, back buildings,
+                edge frontage on the ring's outer side, the market's
+                fronts; the near towers' street lobby pavilions (E on its
+                west face); Dalbit's G lobby hall (section 25) in the own
+                tower's podium (one Persistent model).
+Shops           Six enterable interiors: a convenience store, a tea shop,
+                a noodle bar, a flower shop, a bookshop and a phone
+                repair, each with a keeper's spot behind its counter
+                (DistrictPlan.KEEPERS, for 5o-peds' shopkeepers); the
+                other shopfronts glazed and lit inside, not enterable.
+Signals         Every corner signalled: a 60 s cycle, phases A and B for
+                cars and a scramble P for walkers (walk 12, the green
+                walker flashing 6, all-red); lamps tagged and lit on the
+                clients in Context.Finish's SignalRed, SignalAmber and
+                SignalGreen; dark Water lenses as built.
+Traffic         40 original 2100 EVs of six types (sedans, two-seaters,
+                pods, robotaxis, vans and a 30-stud maeul bus) in five
+                muted bodies (TaxiBody, CarGraphite, CarSilver,
+                CarChampagne, CarMidnight) on 10 looping lanes, one
+                schedule (1440 s); Traffic builds them parked, and
+                CarMotion (RunContext Client) moves the cars near the
+                camera and the signal lamps from the server clock by
+                CarModel. Cars are decor: no collision, not structural.
+Walkers         24 R15 pedestrians on 8 routes from 6a's system and their
+                own street look pool (5o-peds, b4): positions on the
+                server, bodies near players; README text TBD at the
+                5o-peds merge.
+Furniture       Street lamps (StreetLamp, on from blue hour: Kit
+                dayNight), benches with Seats, trees, bollards, the
+                transit stop, the pool, signals' poles; uprights at street
+                level collide.
+Sound           DistrictSound: traffic and walla cells and a crossing per
+                signalled node; StreetSound (RunContext Client) the cars'
+                hum and the walk beeps (section 14).
+Streaming       Workspace.DalbitDistrict: one Atomic model per block, edge
+                side, street, node, deck span and stair, Traffic and the
+                sound models Atomic, the ground plates in one Default model,
+                the podium Persistent; chunks of at most about 1,000 parts.
+Lock            Walkable and fixed pieces structural (slabs, curbs, decks,
+                stairs, buildings' shells and signs, the shops' interior
+                shells); furniture, lamps, signal lenses, light boxes,
+                open leaves and cars not.
+Counts          71,634 parts, 423 lights, world Y -2015 to -1871 in b1's
+                TestPlace2 build (2026-10-30); locks 58,817 structural and
+                12,817 not. The place's rows (studio/snapshots/
+                district.sums): TBD.
+
+
+24. THE SKY GARDEN (phase 5o)
+-----------------------------
+JunctionAbove at floor 181 is an open-air garden and observatory at high
+detail (brief 15 sections 1a item 3, 1c items 10 and 11): no facade glass,
+low glass guards at the edge.
+Plan            studio/context/skygarden_plan.py, the source of truth,
+                prints its checks (overlaps, risers, walkability, drops and
+                guards) and exports SkyGardenPlan (generated).
+Layout          The 181 lift lobby (Core.floor, as 150 and 151) opens
+                south onto a stone axis walk; the south half a reflecting
+                pool with a jeongja tea pavilion reached by stepping
+                stones; three low stacked-stone terraces round the core
+                (east and north) with planting, rocks and moss; the
+                observation deck along the whole west edge toward the
+                sunset corridor with 6 telescopes and tower plates; a
+                perimeter walk behind low glass guards.
+Planting        A Korean garden: pines, maples (green and Context.Finish
+                MapleRed), bamboo, azaleas, moss and rocks.
+Light           30 lights at dusk: bollards, step lights, the jeongja's
+                lanterns, uplights in the feature pines, the lobby's
+                ceiling (Kit.Light garden entries; on at sunset by Kit
+                dayNight).
+Sound           SkyGardenSound: wind, water, birds by day and insects at
+                night (section 14).
+Model           Workspace.DalbitContext.SkyGarden, its sub-models Atomic;
+                JunctionAbove's decks and columns stay in the own tower and
+                collide. Structure locked: the lobby and core walls,
+                paving, beds and fill, stonework, stairs, guards, the deck,
+                the pool, stepping stones and the jeongja's structure;
+                telescopes, plates, benches, lanterns, cushions, the tea
+                table, lights, plants and rocks not.
+Counts          7,073 parts, 30 lights in b1's TestPlace2 build
+                (2026-10-30); 2,866 structural, 16 seats offline. The
+                place's rows (studio/snapshots/skygarden.sums): TBD.
+
+
+25. FLOORS AND LANDINGS: G, 150, 151, 181 (phase 5o)
+----------------------------------------------------
+Kit.Lifts.Floors, with the displays' and the HUD's names (brief 15 section
+1b item 6):
+  G    거리 STREET       the street lobby, GROUND_Z plus a floor finish;
+                        counted as floor 0 (GroundN), shown as G. Dalbit's
+                        grand G lobby hall: double height (OWN.lobby_floors),
+                        both lift banks (CoreG), a dark-stone and brass
+                        concierge desk with the 달빛 DALBIT wordmark, a glass
+                        front onto the stone plaza, an entrance canopy.
+                        Lobby: DalbitDistrict.Block_DALBIT.CoreG.LiftLobby.
+  150  아래층 LOWER       HWA lower, UMBRA and ECLIPSE (Plan.Z_LOWER).
+                        Lobby: the Building's Core.CoreLower.LiftLobby.
+  151  달빛 DALBIT       the main floor, where players spawn and every car
+                        starts (Plan.Z_MAIN). Lobby: Core.CoreMain.LiftLobby.
+  181  하늘정원 SKY GARDEN  the garden's finished floor on JunctionAbove's deck
+                        (OWN.junction_gap above Dalbit's deck top).
+                        Lobby: DalbitContext.SkyGarden.Core181.LiftLobby.
+A lobby path resolves under Workspace.Dalbit.Building, else under
+Workspace; Lifts.start serves the floors whose lobbies are built.
+Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z,
+                -2040: two floor modules under the ground, under the
+                district's lowest part (district_plan.py check F), so a
+                player at the street is never removed (Build5o.settings;
+                the place's value TBD until the place run).
+
+
+26. THE REACH BAND (phase 5o)
+-----------------------------
+The context was all decor (no collision). Where the district brings
+players to a tower, its parts collide: every part of a tower, the own tower
+or the bare JunctionAbove whose lowest point lies below GROUND_Z plus
+DistrictPlan.REACH (the deck at +24, a body AVATAR_H and a jump of 7.2:
+about 36.7 above the street) gets CanCollide on (Context's reach; CanTouch
+and CastShadow unchanged). A part spanning the band (a tower's lowest glass
+mass) collides over its whole height, as the facade's face. JunctionAbove's
+decks and columns collide too (the Sky Garden stands on them).
 ]==]
