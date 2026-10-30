@@ -126,7 +126,7 @@ The platform is flush on the back and far walls. The dots in the crop are the cu
 
 **Seats.** HWA lower stays at 130. West rooms: 32 at tables becomes 28 at tables plus 4 on floor cushions. HWA lower: 126 at grill tables plus 4 on the floor.
 
-**Answered (the user, 2026-10-29, item 21, rec):** the soban gets a grill, with a hood on a rod from the ceiling, its hood and ember lights, and the seating response, like every other HWA table. So no downlight is needed over the platform (`HWA_DOWN_SEATING` leaves the private rooms to their hoods). The plan draws the soban's grill as on the other tables.
+**Answered (the user, 2026-10-29, item 21, rec):** the soban gets a grill, with a hood on a rod from the ceiling, its hood and ember lights, and the seating response, like every other HWA table. So no downlight is needed over the platform (`HWA_DOWN_SEATING` leaves the private rooms to their hoods). The sheet still draws the soban without a grill. The grill changes no footprint or check, so the sheet's drawing is updated at the 5c2 build.
 
 ## Proposals
 
