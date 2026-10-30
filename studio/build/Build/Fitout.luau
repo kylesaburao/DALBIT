@@ -939,7 +939,7 @@ function Fitout.backBar(m, r, back, z0, zCab, z1, finish, glow, shelf, glowLight
 			local z0, z1 = lo + g, z - D.RECESS - D.DIFFUSER_T - g
 			for j = 0, n - 1 do
 				local b0, b1 = a0 + j * (a1 - a0) / n, a0 + (j + 1) * (a1 - a0) / n
-				offFace(m, "Mirror", axis, b0 + w, b1 - w, face, out, 0, D.MIRROR_T, z0 + w, z1 - w, opts.mirrors.mirror)
+				onFace(m, "Mirror", s, back, -D.MIRROR_T, 0, z0 + w, z1 - w, opts.mirrors.mirror, nil, b0 + w, b1 - w)
 				Kit.trimFrame(m, "MirrorFrame", axis, b0, b1, face + out * fd / 2, z0, z1, w, fd, opts.mirrors.frame,
 					{ decor = true })
 			end
