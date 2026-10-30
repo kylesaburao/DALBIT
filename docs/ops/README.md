@@ -16,6 +16,7 @@ override anything in the topic docs.
 | [plan.md](plan.md) | before any layout or context change, and to reproduce the plan checks |
 | [gates.md](gates.md) | when you run or read a gate: snapshots and `.sums`, locks, joints and coplanar faces, walkability, seat response, clearances, audio, streaming |
 | [release-check.md](release-check.md) | before a publish: the clean two-session Play run in DALBIT and the user's publish checklist |
+| [adding-music.md](adding-music.md) | when a music track is added to or removed from a playlist: the asset, the audition, ECLIPSE's cue map and its gate before a save or publish |
 | [audio-audition.md](audio-audition.md) | when the user wants to audition the music and sound assets: every id by zone with a store link and length |
 | [captures.md](captures.md) | before you take, save or send a capture |
 | [questions.md](questions.md) | when you have a question or proposal for the user, when an answer arrives, or when the director updates the user; how the user works |
