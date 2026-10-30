@@ -307,10 +307,11 @@ Kit.Motion = {
 	FanSpeed = 45,                  -- degrees a second: a slow wicker fan, one turn in 8 s
 	SwayAngle = 2,                  -- degrees a canopy leans either way
 	SwayPeriod = 7,                 -- seconds: one sway and back
-	SteamRate = 2,                  -- puffs a second from a stone pot
-	SteamLife = 2.5,                -- seconds each puff lives
-	SteamSpeed = 0.4,               -- studs a second it rises
-	SteamSize = 0.6,                -- a puff's size
+	SteamRate = 1.5,                -- puffs a second from a stone pot: a thin wisp, not a cloud
+	SteamLife = 3,                  -- seconds each puff lives
+	SteamSpeed = 0.3,               -- studs a second it rises: slow
+	SteamSize = 0.4,                -- a puff's size, growing to twice it: about a stone pot's width (the smoke
+	                                -- texture, SteamTexture, fills its square, so a puff reads its full size)
 	SteamTransparency = 0.85,       -- faint
 	Range = 120,                    -- studs from the camera within which the script moves anything
 }
@@ -2020,6 +2021,24 @@ Kit.Finish.CapRail = Kit.Palette.Brass              -- the stair guards' cap rai
 Kit.Finish.Nosing = Kit.Palette.Glow                -- the treads' lit nosings: warm Glow, no lights
 Kit.Finish.PendantGlobe = Kit.Finish.ShaftCore      -- the opal globes: the light shaft's cream lantern core
 Kit.Finish.PendantRod = Kit.Palette.Brass
+-- item 25 (5c2 follow-ups)
+-- The HWA lower private rooms' hidden downlight, one per room (Plan.ROOM_DOWNLIGHTS), a dim warm fill for rooms the
+-- hoods alone leave dark: in Kit.LightColor, the one warm temperature; half the seating downlights' brightness, as the
+-- walkways', so the hoods stay the brightest pools in a room; their Range, which reaches the floor from
+-- Z_LOWER_CEIL; a 90 degree cone, which pools about Z_LOWER_CEIL in radius on the floor, so one light reaches a
+-- room's walls; no shadows, as every light 5c3 adds. HoodLight stays as it is.
+Kit.Light.RoomDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.HwaDown.Brightness / 2,
+	Range = Kit.Light.HwaDown.Range, Angle = 90, Shadows = false }
+-- The stone pots' and stockpots' steam texture (Props.steam): the engine's own Smoke texture, a soft grey puff that
+-- ships with Roblox (no upload), in place of a ParticleEmitter's default sparkle
+Kit.Motion.SteamTexture = "rbxasset://textures/particles/smoke_main.dds"
+-- A private room's wall faces as roomLoop (Build) walks them, counter-clockwise from the south-west corner: their
+-- indices name a room's front (its screen) and back wall to roomTrim. A north room's front is its south face and its
+-- back its north; a west room's front its east face and its back its west.
+Kit.Detail.ROOM_FACE_S = 1
+Kit.Detail.ROOM_FACE_E = 2
+Kit.Detail.ROOM_FACE_N = 3
+Kit.Detail.ROOM_FACE_W = 4
 -- (section end: Build/Circulation)
 -- ======================================================================================================
 
