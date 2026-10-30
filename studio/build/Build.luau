@@ -786,7 +786,9 @@ local function djConsole()
 end
 
 -- Entrance hall: host desk and wordmarks, DJ monolith, walkable water channels with their
--- stone cubes, standing tables.
+-- stone cubes, standing tables; then phase 5c3's hall and host side (Build/Hall: the waiting
+-- lounge, meat fridge, coffee bar, living and wine walls, head planters, vase plinths, seokdeung,
+-- the hanji field with the moon, the hanji lantern).
 function Zones.Main.Hall(f)
 	local zM = Plan.Z_MAIN
 	-- host desk against the core east of the core door, brass line and wordmark on its front
@@ -835,10 +837,12 @@ function Zones.Main.Hall(f)
 			flush(f)
 		end
 	end
+	Build.Hall.build(f)
 end
 
--- Lounge: two groups of facing low sofas across an oak table with a lamp, and the bare tree
--- on its plinth between them.
+-- Lounge: a group of facing low sofas across an oak table with a lamp on a rug, at each of
+-- Plan.LOUNGE_Y (one: the restroom block stands where the north group was), and the bare tree on
+-- its plinth north of it.
 function Zones.Main.Lounge(f)
 	local zM = Plan.Z_MAIN
 	local backs = { "W", "E" } -- each sofa's back on the group's outer side
@@ -856,6 +860,13 @@ function Zones.Main.Lounge(f)
 		local zTable = zM + Plan.LOUNGE_TABLE_H
 		Fitout.loungeTable(m, { tx[1], ty - th, tx[2], ty + th }, zM, zTable)
 		Fitout.lamp(m, (tx[1] + tx[2]) / 2, ty + th - D.LAMP_INSET, zTable)
+		-- the rug under the whole group, as the waiting lounge's (Build/Hall)
+		local sx = Plan.LOUNGE_SOFA_X
+		local rug = Instance.new("Model")
+		rug.Name = "Rug"
+		Fitout.rug(rug, (sx[#sx][2] - sx[1][1]) / 2, zM, { field = F.MainSeat, band = F.Upholstery, line = F.RugLine })
+		Fitout.place(rug, (sx[1][1] + sx[#sx][2]) / 2, ty, 0)
+		rug.Parent = m
 		flush(f)
 	end
 	local m, flush = Kit.chunk("LoungeTree")
@@ -3604,17 +3615,15 @@ function PropZones.Portal.Terrace(f)
 	end
 end
 
--- Hall: the DJ's two decks and mixer centred on the console, a menu stack centred on the
--- host desk.
+-- Hall: the DJ's two decks and mixer centred on the console; the host desk's top, the meat
+-- fridge's trays, the coffee bar's kit, the wine wall's bottles, the lotus and the vases
+-- (Build/Hall).
 function PropZones.Main.Hall(f)
 	local _, c, zc = djConsole()
 	local m, flush = Kit.chunk("DjGear")
 	Props.djGear(m, (c[1] + c[3]) / 2, (c[2] + c[4]) / 2, zc)
 	flush(f)
-	local hd, zd = hostDesk()
-	m, flush = Kit.chunk("Menus")
-	Props.menus(m, (hd[1] + hd[3]) / 2, (hd[2] + hd[4]) / 2, zd)
-	flush(f)
+	Build.Hall.props(f)
 end
 
 -- Kitchen (kitchenLayout), one chunk per object: on the first range two pans side by side along

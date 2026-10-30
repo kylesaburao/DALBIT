@@ -1302,6 +1302,235 @@ assert(2 * Kit.Detail.JOINT_REACH < Plan.LIFT_DOOR, "Kit: JOINT_REACH would pair
 
 -- ======== phase 5c3, Build/Hall: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
 -- (section start)
+-- The hall, host side and lounge (Build/Hall; docs/detail-notes/5c3/extras.md). Heights are above the main floor
+-- unless named otherwise. Entries of 5c2's block below (MIRROR_FRAME_W, FRAME_D, VITRINE_*) are read at build time.
+-- the hall's upper datum: one board band over the door heads, the line architecture's core panelling tops at
+Kit.Detail.HALL_FIELD_Z = Plan.DOOR_H + Kit.Detail.BAND
+-- the moon (item 23: round, backlit; the third README section 8 curve exception): a disc on the core's south face
+Kit.Detail.MOON_D = 16                -- across (item 23)
+Kit.Detail.MOON_X = (Plan.CORE_DOOR[1] + Plan.CORE_DOOR[2]) / 2 -- on the entry axis: centred over the core door
+Kit.Detail.MOON_Z0 = Plan.Z_RAFT - Plan.Z_MAIN -- its bottom on the line the hall's rafts float on
+Kit.Detail.MOON_T = 0.4               -- the cream core's thickness
+Kit.Detail.MOON_GAP = 0.3             -- the core's back off the hanji grid's face: its mount hides behind it
+Kit.Detail.MOON_SKIN_GAP = 0.1        -- the glass skin in front of the core, as the light shaft's
+Kit.Detail.MOON_SKIN_T = 0.1          -- the skin's thickness
+Kit.Detail.MOON_MOUNT_R = Kit.Detail.MOON_D / 8 -- the dark mount behind the core: well inside its rim
+-- maria on the core's face, each {across, up, radius} as fractions of the moon's radius: a few soft darker patches
+Kit.Detail.MOON_MARIA = { { -0.3, 0.25, 0.22 }, { 0.22, 0.32, 0.15 }, { 0.08, -0.2, 0.28 }, { -0.28, -0.38, 0.12 } }
+Kit.Detail.MOON_MARE_T = 0.05         -- a mare's thickness on the core, inside the skin gap
+Kit.Detail.MOON_MARE_TONE = -12       -- its RGB step from the moon's cream: a faint grey
+-- the hanji field (item 8 art): an oak grid over backlit hanji on the core's south face, the moon set in it
+Kit.Detail.HANJI_Z1 = Plan.Z_SOFFIT - Plan.Z_MAIN - 2 * Kit.Detail.BAND -- two board bands under the soffit, clear
+                                      -- of architecture's crown ring there
+Kit.Detail.HANJI_COLS = 6             -- grid columns across the core's 48: 8 each, so the moon fills two exactly
+Kit.Detail.HANJI_ROWS = 3             -- grid rows: the moon spans the upper two
+Kit.Detail.HANJI_W = Kit.Detail.MULLION -- the grid's oak members, as a backlit panel's frame
+Kit.Detail.HANJI_D = Kit.Detail.MULLION_D -- their depth off the wall; the hanji sits at mid-depth
+do
+	local pitch = (Plan.CORE[3] - Plan.CORE[1]) / Kit.Detail.HANJI_COLS
+	local edge = (Kit.Detail.MOON_X - Kit.Detail.MOON_D / 2 - Plan.CORE[1]) / pitch
+	assert(edge == math.floor(edge) and Kit.Detail.MOON_D / pitch == math.floor(Kit.Detail.MOON_D / pitch),
+		"Kit: the moon must fill whole hanji columns")
+	assert(Kit.Detail.MOON_Z0 > Kit.Detail.HALL_FIELD_Z and Kit.Detail.MOON_Z0 + Kit.Detail.MOON_D < Kit.Detail.HANJI_Z1,
+		"Kit: the moon must sit inside the hanji field")
+end
+-- L5, the hanji lantern wordmark over the waiting lounge's front, facing the top of the west flight
+Kit.Detail.LANTERN_W = 4              -- square in plan (extras Q6a)
+Kit.Detail.LANTERN_H = 10             -- tall: "달빛" stacked over "DALBIT"
+Kit.Detail.LANTERN_X = (Plan.WAIT_LOUNGE[1] + Plan.WAIT_LOUNGE[3]) / 2 -- centred on the waiting lounge
+Kit.Detail.LANTERN_Y = Plan.WAIT_LOUNGE[2] - Kit.Detail.LANTERN_W / 2 -- its north face on the lounge's front line
+Kit.Detail.LANTERN_Z0 = Kit.Detail.HALL_FIELD_Z -- its bottom one band over the door heads (item 23: DOOR_H + 2)
+Kit.Detail.LANTERN_POST = 0.3         -- its oak posts' and rails' section
+Kit.Detail.LANTERN_SPLIT = 2.5        -- the "DALBIT" panel's height at the foot, under the middle rail
+Kit.Detail.LANTERN_CAP_T = 0.2        -- the oak lid and foot plate
+Kit.Detail.LANTERN_CABLE_R = 0.03     -- its two fine hanging cables to the soffit
+Kit.Detail.LANTERN_PPS = 10           -- its SurfaceGui pixels per stud: the letters are studs tall
+-- the waiting lounge (WAIT_LOUNGE): sofa, armchairs and table as Plan splits it; heights as the hall lounge's
+Kit.Detail.WAIT_ARMCHAIR_SEATS = 1    -- seats in each armchair (Fitout.loungeChair's opts.n)
+Kit.Detail.WAIT_ARM_W = 0.5           -- an armchair's arms on its 3-square footprint: a seat 2 wide between them
+Kit.Detail.LOUNGE_TABLE_SPOTS = 3     -- the waiting lounge table's spots along it: the menus, (open), the bud vase
+-- G3, the meat display fridge beside the host desk
+Kit.Detail.MEAT_FRIDGE_H = Plan.AVATAR_H -- as tall as a standing guest: the cuts at eye level
+Kit.Detail.MEAT_SHELVES = 2           -- shelves over its base: three levels of trays
+Kit.Detail.MEAT_TRAYS = 4             -- trays on each level: twelve (extras)
+Kit.Detail.MEAT_CUTS = 2              -- cuts on each tray, across the fridge's depth
+-- G8, the host desk's top: equal cells along the desk, west to east
+Kit.Detail.DESK_CELLS = 5             -- tablet, pen pot, mints, bell, menu holder
+Kit.Detail.TABLET_W = 0.9             -- the reservation tablet's long side
+Kit.Detail.TABLET_D = 0.6
+Kit.Detail.TABLET_T = 0.05
+Kit.Detail.TABLET_TILT = 20           -- degrees it leans back from upright on its stand
+Kit.Detail.TABLET_STAND = 0.25        -- its brass stand's foot, square
+Kit.Detail.TABLET_STAND_H = 0.3       -- the stand's height to the tablet's middle
+Kit.Detail.PENPOT_R = 0.12
+Kit.Detail.PENPOT_H = 0.3
+Kit.Detail.PENS = 3
+Kit.Detail.PEN_R = 0.02
+Kit.Detail.PEN_L = 0.45               -- a pen's length: it stands out of the pot
+Kit.Detail.MINT_BOWL_R = 0.3          -- the stone bowl of mints
+Kit.Detail.MINT_BOWL_H = 0.12
+Kit.Detail.MINTS = 4
+Kit.Detail.MINT_R = 0.05
+Kit.Detail.MINT_H = 0.04
+Kit.Detail.BELL_R = 0.18              -- the brass call bell: base, dome and knob
+Kit.Detail.BELL_H = 0.16
+Kit.Detail.BELL_KNOB = 0.04
+Kit.Detail.MENU_HOLDER_W = 0.5        -- the oak menu holder along the desk; the menus stand in it on edge
+Kit.Detail.MENU_HOLDER_H = 0.3
+Kit.Detail.MENU_STAND = 4             -- menus in the holder
+-- C9, the coffee and tea bar (COFFEE_BAR) with C2-C5: equal cells along it, south to north
+Kit.Detail.COFFEE_CELLS = 4           -- tea, espresso, the tap tower, the ice well and glass washer
+Kit.Detail.COFFEE_PANEL_T = 0.1       -- the oak back panel on the core's face behind it, up to DOOR_H
+Kit.Detail.COFFEE_RAIL_Z = 0.2        -- the wall speed rail's tray over the bar top, behind the taps and well
+Kit.Detail.COFFEE_RAIL_BOTTLES = 8    -- soju and brown bottles standing in it
+Kit.Detail.COFFEE_MIRROR_INSET = 0.6  -- the mirror's frame in from the panel's ends and top
+Kit.Detail.MIRROR_BEVEL_W = 0.08      -- C5: the bevel round the glass inside the brass frame
+Kit.Detail.MIRROR_BEVEL_D = 0.03      -- the bevel stands this much proud of the glass
+Kit.Detail.ESPRESSO_W = 1.8           -- the espresso machine along the bar
+Kit.Detail.ESPRESSO_D = 1.2
+Kit.Detail.ESPRESSO_H = 1.3
+Kit.Detail.ESPRESSO_GROUPS = 2        -- its brass group heads, each with a portafilter
+Kit.Detail.GROUP_R = 0.14
+Kit.Detail.PORTAFILTER_L = 0.5        -- the handle out from the group
+Kit.Detail.ESPRESSO_TRAY = 0.3        -- its drip tray out from the front
+Kit.Detail.GRINDER_W = 0.5            -- the grinder beside it, square
+Kit.Detail.GRINDER_H = 0.9
+Kit.Detail.HOPPER_R = 0.22
+Kit.Detail.HOPPER_H = 0.4
+Kit.Detail.KETTLE_R = 0.28            -- the kettle: body, lid, spout, handle
+Kit.Detail.KETTLE_H = 0.5
+Kit.Detail.KETTLE_SPOUT = 0.35
+Kit.Detail.TINS = 3                   -- tea tins
+Kit.Detail.TIN_R = 0.14
+Kit.Detail.TIN_H = 0.35
+Kit.Detail.CUP_STACKS = 2             -- cup-and-saucer stacks
+Kit.Detail.CUPS_PER_STACK = 3
+Kit.Detail.CUP_R = 0.13
+Kit.Detail.CUP_H = 0.16
+Kit.Detail.SAUCER_R = 0.22
+Kit.Detail.SAUCER_T = 0.03
+Kit.Detail.TAP_BRAND_W = 0.3          -- C4: a branded tap handle's face: wide enough for its name
+Kit.Detail.TAP_BRAND_H = 0.8
+Kit.Detail.TAP_BRAND_T = 0.12
+Kit.Detail.TAP_BRAND_PITCH = 0.6      -- between the two taps
+Kit.Detail.TAP_BRAND_PPS = 4 * Kit.Detail.WORDMARK_PPS -- the handle is small: four times the wordmark's density
+Kit.Detail.ICE_WELL_W = 1.2           -- the drop-in ice well along the bar (WELL_D high over the top)
+Kit.Detail.GLASS_WASHER = 1.4         -- the countertop glass washer, a cube
+Kit.Detail.TEA_SPOTS = 3              -- the tea cell's spots along the bar: the kettle, the tins, the cups
+-- the mirror's foot over the bar top: clear over the espresso machine with its cups warming on it (the tallest piece
+-- against the panel)
+Kit.Detail.COFFEE_MIRROR_SILL = Kit.Detail.ESPRESSO_H + Kit.Detail.BRASS_LINE + Kit.Detail.SAUCER_T + Kit.Detail.CUP_H
+	+ Kit.Detail.SEAM_W
+assert(Kit.Detail.COFFEE_MIRROR_SILL > Kit.Detail.COFFEE_RAIL_Z + Kit.Detail.BOTTLE_H + Kit.Detail.NECK_H
+	and Kit.Detail.COFFEE_MIRROR_SILL > Kit.Detail.GRINDER_H + Kit.Detail.HOPPER_H, "Kit: the coffee bar's mirror sill")
+-- G6, the living wall on the core's west face over the coffee bar, from DOOR_H up to the raft line
+Kit.Detail.LIVING_TROUGH_D = 1        -- its trough at the foot (extras)
+Kit.Detail.LIVING_TROUGH_H = 0.8
+Kit.Detail.LIVING_FRAME_W = Kit.Detail.MULLION -- its dark bronze frame's members
+Kit.Detail.LIVING_FRAME_D = 0.8       -- their depth off the wall: the clumps sit inside it
+Kit.Detail.LIVING_CELL = 1.6          -- the planting grid's pitch
+Kit.Detail.LIVING_CLUMP = { 1.2, 1.8 } -- a clump's side, between these
+Kit.Detail.LIVING_CLUMP_D = { 0.5, 0.8 } -- its depth off the wall, between these
+assert(Kit.Detail.LIVING_CLUMP[2] < Kit.Detail.JOINT_ASPECT * Kit.Detail.LIVING_CLUMP_D[1],
+	"Kit: a living-wall clump must not read as a panel to the joints gate")
+Kit.Detail.LIVING_SEED = 2100
+Kit.Detail.LIVING_SWAY_EVERY = 3      -- every third clump sways (K3)
+-- G7, the lit wine wall on the core's east face, up to the hall's datum
+Kit.Detail.WINE_PLINTH_H = 0.8        -- its dark-stone plinth
+Kit.Detail.WINE_CAP_H = 0.6           -- its bronze cap
+Kit.Detail.WINE_END_T = 0.4           -- its bronze end panels
+Kit.Detail.WINE_FRAME_W = Kit.Detail.MULLION -- the front frame and mullions, as the facade's
+Kit.Detail.WINE_FRAME_D = Kit.Detail.MULLION
+Kit.Detail.WINE_BAYS = 6              -- bays along its 26
+Kit.Detail.WINE_ROWS = 6              -- shelves of lying bottles in each bay
+Kit.Detail.WINE_PER_ROW = 7           -- bottles on each shelf: 252 in all (budget 370 for the wall)
+Kit.Detail.WINE_UPRIGHT_T = 0.2       -- the oak uprights behind the mullions
+Kit.Detail.WINE_BOTTLE_R = 0.18       -- a lying wine bottle's radius; its length fills the cellar's depth
+Kit.Detail.WINE_GLOWS = 3             -- the back glow's pieces, each with its CaseGlow light toward the room
+-- the head planters (HALL_PLANTERS): board-formed concrete with a brass line, planting, a small tree and two ferns
+Kit.Detail.HEAD_PLANTER_H = Kit.Detail.CUBE_HIGH -- as the high stepping stones: the last stone grows a tree
+Kit.Detail.HEAD_RIM = 0.25            -- the stone border round the planting on its top
+Kit.Detail.HEAD_GRASS_T = 0.1         -- the low planting's layer on the top
+-- the head planters' small trees (Fitout.tree's spec)
+Kit.Detail.HEAD_TREE_H = 7            -- height of the stems over the planting: a small tree, under the rafts' line
+Kit.Detail.HEAD_TREE_TRUNK = 0.3      -- stem section at the base
+Kit.Detail.HEAD_TREE_STEMS = 2
+Kit.Detail.HEAD_TREE_LEVELS = 3
+Kit.Detail.HEAD_TREE_LEAN = 10        -- degrees: lean, kink and branch keep the canopy over its planter's lane side
+Kit.Detail.HEAD_TREE_KINK = 10        -- degrees
+Kit.Detail.HEAD_TREE_BRANCH = 30      -- degrees
+Kit.Detail.HEAD_TREE_BRANCH_LEN = 0.6 -- branch length as a fraction of its stem segment
+Kit.Detail.HEAD_TREE_TAPER = 0.7      -- section ratio from one level to the next (and stem to branch)
+Kit.Detail.HEAD_TREE_SEED = 2111      -- the tree in planter i grows from seed HEAD_TREE_SEED + i
+Kit.Detail.HEAD_TREE_FOLIAGE = 0.9    -- a foliage cube's side on every tip
+Kit.Detail.FERN_FRONDS = 5            -- fronds round a fern's root
+Kit.Detail.FROND_L = 0.9
+Kit.Detail.FROND_W = 0.25
+Kit.Detail.FROND_T = 0.05
+Kit.Detail.FROND_PITCH = 35           -- degrees a frond arches out from upright
+Kit.Detail.FERN_INSET = 0.7           -- a fern's root in from its planter's end
+-- the celadon vase plinths (VASE_PLINTHS), west to east
+Kit.Detail.VASE_PLINTH_H = { 2.4, 3, 2.7 } -- staggered tops, so the three read as a group
+Kit.Detail.VASE_SCALE = { 1, 1.25, 0.9 } -- each vase's size against VASE_PROFILE
+-- a maebyeong's profile from its foot up, each {radius, height}: a broad shoulder, a short neck and a lip
+Kit.Detail.VASE_PROFILE = { { 0.22, 0.1 }, { 0.32, 0.35 }, { 0.42, 0.5 }, { 0.36, 0.3 }, { 0.16, 0.2 }, { 0.2, 0.06 } }
+Kit.Detail.BUD_VASE_SCALE = 0.4       -- the bud vase on the waiting lounge's table: the same profile, small
+-- G5, the seokdeung (CHANNEL_LANTERNS) standing in the channels, heights over the floor
+Kit.Detail.SEOK_BASE_TOP = 0.4        -- its base, the plan's square, up out of the water
+Kit.Detail.SEOK_SHAFT = 0.6           -- its shaft, square
+Kit.Detail.SEOK_SHAFT_TOP = 1.8
+Kit.Detail.SEOK_DECK = 1.4            -- the platform under the firebox, square
+Kit.Detail.SEOK_DECK_T = 0.3
+Kit.Detail.SEOK_POST = 0.25           -- the firebox's corner posts
+Kit.Detail.SEOK_BOX_H = 0.9           -- the firebox's height
+Kit.Detail.SEOK_CORE = 0.6            -- its glowing core, square
+Kit.Detail.SEOK_EAVE = 1.8            -- the roof's eave, square
+Kit.Detail.SEOK_EAVE_T = 0.3
+Kit.Detail.SEOK_ROOF = 1              -- the roof's upper step, square
+Kit.Detail.SEOK_ROOF_T = 0.35
+Kit.Detail.SEOK_FINIAL = 0.3
+Kit.Detail.SEOK_FINIAL_H = 0.35
+-- G5 lotus: pads floating in the gaps between cubes (gap i lies between cubes i and i + 1), per channel west to east
+Kit.Detail.LOTUS_GAPS = { { 3, 6, 8 }, { 2, 5, 7 } } -- off the lanterns' end gaps, staggered between the channels
+Kit.Detail.LOTUS_PAD_R = { 0.6, 0.45 } -- two pads a gap, one in each half of the channel
+Kit.Detail.LOTUS_PAD_T = 0.05
+Kit.Detail.LOTUS_FLOWER_R = 0.22      -- a flower on the larger pad of every other gap
+Kit.Detail.LOTUS_FLOWER_H = 0.15
+Kit.Detail.LOTUS_HEART_R = 0.08
+Kit.Detail.LOTUS_SEED = 2100
+-- G2, raft detail (Build/Raft)
+Kit.Detail.SLAT_CAP = 0.2             -- a brass cap's length at each slat end
+Kit.Detail.TURNBUCKLE_R = 0.12        -- the turnbuckle on each hanger rod
+Kit.Detail.TURNBUCKLE_L = 0.8
+Kit.Detail.TURNBUCKLE_RISE = 4        -- its middle over the raft's top: seen from the floor beside the raft
+Kit.Detail.TURNBUCKLE_NUT = 0.3       -- the lock nuts at its ends, square
+Kit.Detail.TURNBUCKLE_NUT_H = 0.12
+-- lights: all hidden (README section 9) and unshadowed (small accents, or inside a lit part)
+-- the living wall's washer in its trough's lip, shining up the planting to the raft line
+Kit.Light.LivingWash = { class = "SurfaceLight", Face = Enum.NormalId.Top, Brightness = 1,
+	Range = Plan.Z_RAFT - Plan.Z_MAIN - Plan.DOOR_H, Angle = 45, Shadows = false }
+-- the moon's core lights its glass skin like the light shaft (item 23), with the shaft's brightness and reach;
+-- nothing stands in front of it to shadow
+Kit.Light.Moon = { class = "SurfaceLight", Brightness = Kit.Light.Shaft.Brightness, Range = Kit.Light.Shaft.Range,
+	Shadows = false }
+-- a seokdeung's fire: half an ember light, a small pool on the water
+Kit.Light.Seokdeung = { class = "PointLight", Color = Kit.LightColorEmber,
+	Brightness = Kit.Light.EmberLight.Brightness / 2, Range = Kit.Light.EmberLight.Range, Shadows = false }
+-- the hanji lantern's light inside its paper (a part with a light inside casts no shadow): a table lamp's
+-- brightness, reaching from its middle down to the floor
+Kit.Light.Lantern = { class = "PointLight", Brightness = Kit.Light.Lamp.Brightness,
+	Range = Kit.Detail.LANTERN_Z0 + Kit.Detail.LANTERN_H / 2, Shadows = false }
+-- finishes
+Kit.Finish.HallMirror = Kit.Palette.Water        -- C5: the coffee bar's mirror, a smoked mirror as HWA's
+Kit.Finish.CoffeeBumper = Kit.Palette.CognacLeather -- C2: the bar's padded bumper, warm leather on pale oak
+Kit.Finish.RugLine = Kit.Palette.CharcoalWool    -- the main-floor rugs' inlay lines
+Kit.Finish.Hanji = Kit.Finish.Screen             -- the hanji field: the translucent cream screen fabric
+Kit.Finish.LanternPaper = Kit.Finish.Upholstery  -- L5's paper: the cream fabric, opaque, round its light
+Kit.Finish.Seokdeung = Kit.Palette.Concrete      -- G5's stone lanterns
+-- the wine wall's bottles in turn: dark glass and brown glass, opaque (Roblox draws nothing transparent behind Glass)
+Kit.Finish.WineBottles = { Kit.Palette.Water, Kit.Finish.BarBrown }
+-- the living wall's clumps, picked in turn by its seed: colour from plants (section 7)
+Kit.Finish.LivingWall = { Kit.Palette.Foliage, Kit.Palette.Greens, Kit.Palette.Lawn }
 -- (section end: Build/Hall)
 -- ======================================================================================================
 
