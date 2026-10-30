@@ -16,7 +16,10 @@
 --   NpcWalk.approaches(seat, cfg)    -- the floor points (below the seat) to stand on to take seat: its front, then
 --                                    -- either side, else behind it; the clear ones first (a front under a table, or a
 --                                    -- side against the next chair, last)
---   NpcWalk.stepOff(npc, point)      -- off a seat to point (its approach): walked for StandTime, else set onto it
+--   NpcWalk.standPoint(seat, cfg)    -- where to stand after getting up from seat: its first approach where a body fits
+--                                    -- and the way is open, else the nearest such floor point on rings round it, or nil
+--   NpcWalk.stepOff(npc, seat, point) -- off seat to its standPoint (point, the approach it walked up from, when it
+--                                    -- has none): walked for StandTime, else set onto it
 --
 -- Walking uses PathfindingService (AgentRadius and AgentHeight, no jumping). A walker with no progress (a new
 -- waypoint, or ProgressMin closer to this one) for BlockedTime re-plans. It gives up only when it is truly stuck: no
@@ -28,7 +31,8 @@
 -- cfg: AgentRadius, AgentHeight, StuckTime, WaypointReach, ProgressMin, BlockedTime, Tick, AvoidRadius,
 -- AvoidCone, AvoidStep, ApproachGap (past a seat's edge), FloorProbe (the floor raycast's depth under a point),
 -- FloorExclude (the instances the floor raycast and the clearance check ignore: the caller's NPCs), StandRoom and
--- StandStep (the clearance box), StandTime, and NpcBody's.
+-- StandStep (the clearance box), StandTime, StandRings and StandDirs (the rings searched for a place to stand after a
+-- seat), and NpcBody's.
 -- Mirror of studio/npc/NpcWalk.luau in the project folder.
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
@@ -74,18 +78,31 @@ function NpcWalk.clear(p, cfg): boolean
 	return #workspace:GetPartBoundsInBox(box, Vector3.new(cfg.StandRoom, h, cfg.StandRoom), params) == 0
 end
 
+-- whether nothing tall (a wall, glass, a column) stands between seat and p (a floor point), at the height of a standing
+-- body's middle: a point behind a booth against the glass is outside the building
+local function sees(seat, p, cfg)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = cfg.FloorExclude
+	params.RespectCanCollide = true
+	local up = Vector3.new(0, cfg.AgentHeight / 2, 0)
+	local from = seat.Position + up
+	return workspace:Raycast(from, p + up - from, params) == nil
+end
+
 -- where to stand to take a seat: ApproachGap past its front edge (its LookVector, the way a sitter faces), else
--- past either side, on the floor; behind it only when none of those is; the clear ones first, in that order. A floor
--- is below the seat's bottom: a hit higher up is a table or counter top, not a place to stand.
+-- past either side, on the floor; behind it only when none of those is, and then only where the way is open (a seat
+-- against the glass has nothing behind it but the outside); the clear ones first, in that order. A floor is below the
+-- seat's bottom: a hit higher up is a table or counter top, not a place to stand.
 function NpcWalk.approaches(seat, cfg)
 	local cf, size = seat.CFrame, seat.Size
 	local bottom = seat.Position.Y - size.Y / 2
 	local out = {}
-	local function try(q)
+	local function try(q, open)
 		local dir = flat(q[1])
 		if dir.Magnitude > 0 then
 			local p = NpcWalk.floorUnder(seat.Position + dir.Unit * (q[2] / 2 + cfg.ApproachGap), size.Y, cfg)
-			if p and p.Y <= bottom then
+			if p and p.Y <= bottom and (not open or sees(seat, p, cfg)) then
 				table.insert(out, p)
 			end
 		end
@@ -94,7 +111,7 @@ function NpcWalk.approaches(seat, cfg)
 		try(q)
 	end
 	if #out == 0 then
-		try({ -cf.LookVector, size.Z })
+		try({ -cf.LookVector, size.Z }, true)
 	end
 	local clear, blocked = {}, {}
 	for _, p in out do
@@ -104,10 +121,37 @@ function NpcWalk.approaches(seat, cfg)
 	return clear
 end
 
--- step off a seat to point (the floor point it was taken from): walked for StandTime; a body that has not got there by
--- then (on the furniture) is set onto it, so the next walk starts on the floor. True when it walked there.
-function NpcWalk.stepOff(npc, point): boolean
+-- where to stand after getting up from seat: the first of its approaches where a body fits and the way is open (a
+-- front under the table is not one: the body would stand on the table top), else the nearest such floor point on the
+-- rings round the seat, StandRoom apart, StandDirs of them each (StandRings rings); nil with none
+function NpcWalk.standPoint(seat, cfg)
+	for _, p in NpcWalk.approaches(seat, cfg) do
+		if NpcWalk.clear(p, cfg) and sees(seat, p, cfg) then
+			return p
+		end
+	end
+	local bottom = seat.Position.Y - seat.Size.Y / 2
+	local reach = math.max(seat.Size.X, seat.Size.Z) / 2 + cfg.ApproachGap
+	for ring = 1, cfg.StandRings do
+		for k = 0, cfg.StandDirs - 1 do
+			local angle = 2 * math.pi * k / cfg.StandDirs
+			local around = Vector3.new(math.cos(angle), 0, math.sin(angle)) * (reach + ring * cfg.StandRoom)
+			local p = NpcWalk.floorUnder(seat.Position + around, seat.Size.Y, cfg)
+			if p and p.Y <= bottom and NpcWalk.clear(p, cfg) and sees(seat, p, cfg) then
+				return p
+			end
+		end
+	end
+	return nil
+end
+
+-- step off seat to its standPoint (point, the floor point it was taken from, when it has none): walked for StandTime;
+-- a body that has not got there by then (on the furniture, or still above the floor there) is set onto it, so the
+-- next walk starts on the floor. True when it walked there.
+function NpcWalk.stepOff(npc, seat, point): boolean
 	local cfg = npc.cfg
+	point = NpcWalk.standPoint(seat, cfg) or point
+	local level = point.Y + NpcBody.rootHeight(npc)
 	if npc.humanoid.SeatPart then
 		NpcBody.unseat(npc)
 	end
@@ -115,7 +159,8 @@ function NpcWalk.stepOff(npc, point): boolean
 	npc.humanoid:MoveTo(point)
 	local t0 = os.clock()
 	while os.clock() - t0 < cfg.StandTime do
-		if (flat(npc.root.Position) - flat(point)).Magnitude <= cfg.WaypointReach then
+		local at = npc.root.Position
+		if (flat(at) - flat(point)).Magnitude <= cfg.WaypointReach and math.abs(at.Y - level) <= cfg.StandStep then
 			NpcBody.animate(npc)
 			return true
 		end

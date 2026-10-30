@@ -425,10 +425,11 @@ local function sit(npc, duration)
 		task.wait(C.Tick)
 		animate(npc)
 	end
+	local seat = npc.seat
 	standUp(npc)
-	-- step back off the seat to where it walked up from, so the next path starts on the floor (NpcWalk.stepOff)
-	if npc.approach then
-		NpcWalk.stepOff(npc, npc.approach)
+	-- step off the seat onto the floor, so the next path starts there (NpcWalk.stepOff)
+	if seat and npc.approach then
+		NpcWalk.stepOff(npc, seat, npc.approach)
 		npc.approach = nil
 	end
 	task.wait(C.Tick)
