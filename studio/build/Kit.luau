@@ -2702,6 +2702,9 @@ Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the lobby planters' box, 
 Kit.Finish.PlanterLip = Kit.Palette.Brass
 Kit.Finish.PlanterSoil = Kit.Palette.Bark
 Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
+Kit.Finish.LiftCarWall = Kit.Palette.Stainless      -- the lift cars' walls (sides, back, front wall and head): brushed stainless
+Kit.Finish.LiftCarCeiling = Kit.Palette.Stainless   -- the lift cars' ceilings
+Kit.Finish.LiftCarDoor = Kit.Palette.Stainless      -- the lift cars' inner door leaves (the landing leaves stay LiftDoor's brass)
 Kit.Finish.CallPanel = Kit.Palette.Hood             -- the call-button plates: matte black, as the indicators
 Kit.Finish.CallButton = Kit.Palette.Glow            -- lit buttons, low value
 Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators: matte black faces, Glow digits
@@ -4831,7 +4834,7 @@ Kit.Lifts = {
 	                            -- CarFront)
 	-- the car (built at its shaft behind its lobby door: Lifts.shaft)
 	CarGap = 0.1,               -- running clearance between a car and its shaft's walls: a sill gap of about 3 cm
-	CarWall = Kit.Detail.LEAF_T, -- the cab's side and back walls: stone panels as thin as a door leaf, so the cab is as
+	CarWall = Kit.Detail.LEAF_T, -- the cab's side and back walls: stainless panels as thin as a door leaf, so the cab is as
 	                            -- roomy as the shaft allows
 	CarFront = Plan.LOBBY_WALL, -- the cab's front wall, as thick as the lobby's: its leaves slide into it as the
 	                            -- landing leaves slide into theirs
@@ -4839,7 +4842,7 @@ Kit.Lifts = {
 	CarHead = (Plan.LOBBY_H - Plan.DOOR_H) / 2, -- the cab's ceiling above its door head: half the lobby's, so the cab
 	                            -- reads lower than the lobby it opens onto
 	CarCeilingT = Kit.Detail.LOBBY_CEILING_T, -- the cab's ceiling slab, as the lobby's
-	DiffuserInset = 1.5,        -- the ceiling diffuser stops this far from the cab's walls: a lit panel in a stone border
+	DiffuserInset = 1.5,        -- the ceiling diffuser stops this far from the cab's walls: a lit panel in a stainless border
 	DiffuserRing = 0.2,         -- the brass frame round the diffuser, this wide
 	RailZ = 3,                  -- the brass handrail's top above the cab floor: about 0.9 m
 	RailW = 0.2,                -- its square section
