@@ -1533,20 +1533,87 @@ end
 -- opening's width; and its hinge on UMBRA's face (UMBRA_DOOR's north jamb, SPEAK_DOOR's east
 -- jamb), about which it is parked swung DOOR_SWING into UMBRA, flat on the wall over its plan
 -- footprint (UMBRA_DOOR_LEAF, SPEAK_DOOR_LEAF); hint: the leaf carries the bookcase hint (item 9), a lit shelf and
--- the F8 lever book; club marks the one into ECLIPSE.
+-- the F8 lever book; club marks the one into ECLIPSE. Its UMBRA side (5c3-29): the wall face it opens in, as a wall
+-- line (axis, c, out into UMBRA), the opening a0..a1 along it, and the hinge's position a along it.
 local function bookcases()
 	local iw, py = Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y
 	local ud, sd = Plan.UMBRA_DOOR, Plan.SPEAK_DOOR
 	return {
 		{
 			name = "Bookcase_Hwa", r = { Plan.INT_X + D.LEAF_T, ud[1], iw, ud[2] }, face = "W", width = ud[2] - ud[1],
-			hinge = { iw, ud[2] }, hint = true,
+			hinge = { iw, ud[2] }, hint = true, axis = "y", c = iw, out = 1, a0 = ud[1], a1 = ud[2], hingeA = ud[2],
 		},
 		{
 			name = "Bookcase_Eclipse", r = { sd[1], py, sd[2], py + Plan.PARTITION_T - D.LEAF_T }, face = "N",
-			width = sd[2] - sd[1], hinge = { sd[2], py }, club = true,
+			width = sd[2] - sd[1], hinge = { sd[2], py }, club = true, axis = "x", c = py, out = -1, a0 = sd[1],
+			a1 = sd[2], hingeA = sd[2],
 		},
 	}
+end
+
+-- A bookcase door's casing on UMBRA's face (5c3-29), for bookcases() entry b: CASING_W members CASING_PROUD off the
+-- face, up the latch-side jamb and across the head over DOOR_H; none on the hinge side, where the leaf turns through
+-- and parks flat on the wall. The leaf's far corner sweeps a circle of radius hypot(width, the leaf's depth) about the
+-- hinge, a little past the latch jamb, so the casing's inner edge stands that radius from the hinge (clear of the
+-- swing, a narrow reveal of wall between it and the opening). Returns: latch, the side of the hinge the latch is on
+-- (+1/-1 along the face); inner and outer, the jamb's edges along the face; zHead, the head's centre line.
+local function doorCasing(b)
+	local depth = (b.axis == "y") and (b.r[3] - b.r[1]) or (b.r[4] - b.r[2])
+	local latch = (b.a0 < b.hingeA) and -1 or 1
+	local inner = b.hingeA + latch * math.sqrt(b.width * b.width + depth * depth)
+	return {
+		latch = latch, inner = inner, outer = inner + latch * D.CASING_W, zHead = zL + Plan.DOOR_H + D.CASING_W / 2,
+	}
+end
+
+-- The casing (doorCasing) of bookcase door b in model m: a Kit.run from the latch jamb's foot up and across the head
+-- to the hinge line, each piece structure (fixed architecture, as the casings 5c3-22 locks); its finish UmbraGold,
+-- UMBRA's brass (README section 7).
+local function umbraDoorCasing(m, b)
+	local k, w, d = doorCasing(b), D.CASING_W, D.CASING_PROUD
+	local o = b.c + b.out * d / 2
+	local function pt(a, z)
+		return b.axis == "x" and { a, o, z } or { o, a, z }
+	end
+	local a = (k.inner + k.outer) / 2
+	for _, p in Kit.run(m, "DoorCasing", { pt(a, zL), pt(a, k.zHead), pt(b.hingeA, k.zHead) },
+		{ across = w, depth = d, normal = b.axis == "x" and { 0, b.out, 0 } or { b.out, 0, 0 } }, F.UmbraGold) do
+		Kit.structural(p)
+	end
+end
+
+-- The UMBRA face's hardware on bookcase leaf b, built closed in its model m (5c3-29), so it swings with the leaf: a
+-- push plate PUSH_PLATE_W by PUSH_PLATE_H, HARDWARE_T on the leaf's UMBRA face, and over it a pull bar DOOR_PULL_L
+-- long on two standoffs DOOR_PULL_SET out, both DOOR_PULL_IN in from the latch edge and centred COUNTER_Z up (a
+-- hand's height), as the club's door pull; in UmbraGold, decor. The leaf opens into UMBRA, so it is pulled from
+-- here. Parked open, its UMBRA face lies on the wall and the hardware sits in it, out of sight.
+local function umbraDoorHardware(m, b)
+	local latch = doorCasing(b).latch
+	local edge = (latch < 0) and b.a0 or b.a1
+	local a = edge - latch * D.DOOR_PULL_IN
+	local zc, hl, pr, set = zL + Plan.COUNTER_Z, D.DOOR_PULL_L / 2, D.DOOR_PULL_R, D.DOOR_PULL_SET
+	local function wp(o, z)
+		local q = b.c + b.out * o
+		if b.axis == "x" then
+			return a, q, z
+		end
+		return q, a, z
+	end
+	local pw, t = D.PUSH_PLATE_W / 2, D.HARDWARE_T
+	local x0, y0 = wp(0, zc)
+	local x1, y1 = wp(t, zc)
+	-- the plate's width runs along the face
+	local px, py = b.axis == "x" and pw or 0, b.axis == "y" and pw or 0
+	Kit.box(m, "PushPlate", math.min(x0, x1) - px, math.min(y0, y1) - py, zc - D.PUSH_PLATE_H / 2,
+		math.max(x0, x1) + px, math.max(y0, y1) + py, zc + D.PUSH_PLATE_H / 2, F.UmbraGold, { decor = true })
+	local ax, ay, az = wp(set, zc - hl)
+	local bx, by, bz = wp(set, zc + hl)
+	Kit.tube(m, "PullBar", ax, ay, az, bx, by, bz, pr, F.UmbraGold, { decor = true })
+	for _, z in { zc - hl + pr, zc + hl - pr } do
+		local sx, sy, sz = wp(0, z)
+		local ex, ey, ez = wp(set, z)
+		Kit.tube(m, "PullStandoff", sx, sy, sz, ex, ey, ez, pr / 2, F.UmbraGold, { decor = true })
+	end
 end
 
 -- Whether a back face on plan line c across `axis` ("x": a line along plan x at y = c) stands on a
@@ -1682,9 +1749,15 @@ end
 -- along it.
 local function umbraWalls()
 	local iw, py = Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y
-	local sd, sl, ub = Plan.SPEAK_DOOR, Plan.SPEAK_DOOR_LEAF, Plan.UMBRA_BACK
-	local ud, ul, lb, hu = Plan.UMBRA_DOOR, Plan.UMBRA_DOOR_LEAF, Plan.UMBRA_LIBRARY, Plan.UMBRA_HUMIDOR
-	local partition = { { sd[1], sd[2] }, { sl[1], sl[3] }, { ub[1], ub[3] }, { lb[1], lb[3] }, { hu[1], hu[3] } }
+	local sl, ub = Plan.SPEAK_DOOR_LEAF, Plan.UMBRA_BACK
+	local ul, lb, hu = Plan.UMBRA_DOOR_LEAF, Plan.UMBRA_LIBRARY, Plan.UMBRA_HUMIDOR
+	-- each door's cover reaches out over its casing on the latch side (doorCasing)
+	local cased = {}
+	for _, b in bookcases() do
+		local k = doorCasing(b)
+		cased[b.name] = { math.min(k.outer, b.a0), math.max(k.outer, b.a1) }
+	end
+	local partition = { cased.Bookcase_Eclipse, { sl[1], sl[3] }, { ub[1], ub[3] }, { lb[1], lb[3] }, { hu[1], hu[3] } }
 	for _, b in banquettes() do
 		if not b.glass and b.back == "N" then
 			table.insert(partition, { b.r[1], b.r[3] })
@@ -1693,7 +1766,7 @@ local function umbraWalls()
 	return {
 		{
 			axis = "y", c = iw, out = 1, a0 = MULLION_IN, a1 = py, pilasters = false,
-			covers = { { ud[1], ud[2] }, { ul[2], ul[4] }, { lb[2], lb[4] } },
+			covers = { cased.Bookcase_Hwa, { ul[2], ul[4] }, { lb[2], lb[4] } },
 		},
 		{ axis = "x", c = py, out = -1, a0 = iw, a1 = PLATE - MULLION_IN, pilasters = true, covers = partition },
 	}
@@ -3587,6 +3660,7 @@ function Zones.Lower.Umbra(f)
 	for _, b in bookcases() do
 		local leaf, flushLeaf = Kit.chunk(b.name)
 		local back = Fitout.bookcase(leaf, b.r, b.face, zL, zL + Plan.DOOR_H, F.Bookcase, F.BookcaseInside)
+		umbraDoorHardware(leaf, b)
 		if b.hint then
 			shelfGlow(leaf, b)
 		end
@@ -3594,6 +3668,19 @@ function Zones.Lower.Umbra(f)
 		Walls.swing(leaf, b.hinge[1], b.hinge[2], zL, b.width, DOOR_SWING,
 			{ (b.r[1] + b.r[3]) / 2, (b.r[2] + b.r[4]) / 2 }, back, "Bookcase")
 		flushLeaf(f)
+		-- its UMBRA face read as a door (5c3-29): the casing on the fixed wall, and a BookcaseSpot over the opening
+		-- on a hidden carrier under the bulkhead, its back on the wall face, as the library's
+		m, flush = Kit.chunk(b.name .. "Casing")
+		umbraDoorCasing(m, b)
+		local a, t = (b.a0 + b.a1) / 2, D.CARRIER_T
+		local q = b.c + b.out * t
+		local r = b.axis == "x" and { a - t / 2, math.min(b.c, q), a + t / 2, math.max(b.c, q) }
+			or { math.min(b.c, q), a - t / 2, math.max(b.c, q), a + t / 2 }
+		local carrier = Kit.box(m, "DoorSpot", r[1], r[2], zSoffit - t, r[3], r[4], zSoffit, P.Invisible,
+			{ decor = true, CastShadow = false })
+		carrier.CanQuery = false
+		Kit.light(carrier, "BookcaseSpot")
+		flush(f)
 		if b.club then
 			-- a door into ECLIPSE: ClubMuffle opens the set to UMBRA while it is open (built after
 			-- Systems.Sound, so the zone adds the reference, replacing a rebuilt zone's)
