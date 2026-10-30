@@ -692,7 +692,10 @@ UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   bookcase with books on its outside face (HWA, ECLIPSE)
                   and a plain lacquer panel on UMBRA's (the HWA one also
                   carries a lit shelf and a Lever book that swing with
-                  it); a swing door
+                  it). Inside its frame on the shelves' side, a thin warm
+                  LED border (Fitout.bookcaseBorder, 5c3-28) swings with
+                  it, lighting the books when the leaf is parked open in
+                  UMBRA; a swing door
                   (DoorSwing) with one ProximityPrompt, it turns 180 into
                   UMBRA and closes again after AUTO_CLOSE. The 12-wide spine
                   (UMBRA_SPINE) runs along the west wall between them.
@@ -709,14 +712,21 @@ UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   authored clusters (UMBRA_CLUSTERS), staggered and turned
                   12, 20 or 25 degrees, some chairs pushed or twisted toward
                   a neighbour, about 3 apart: a small round dark-stone table
-                  (A7) with a gold rim and big 4 x 4 teal velvet club
+                  (A7) with a gold rim and big 4 x 4 velvet club
                   lounge chairs (CLUB_CHAIR_HALF 2: 0.8 arms, a back below
                   a seated chin), one cluster with a two-seat sofa and its
                   armchairs at the sofa's ends, clear of it; cluster 1's
                   table a square card table with a teal baize
-                  (UMBRA_CARD_TABLE); an inlaid rug (teal
-                  field, cream band, gold lines and lozenge) under each
-                  cluster with a chandelier, walnut boards between. Two
+                  (UMBRA_CARD_TABLE); an inlaid rug (its field in the
+                  cluster's velvet, cream band, gold lines and lozenge)
+                  under each cluster with a chandelier, walnut boards
+                  between. Each cluster is one velvet, teal or royal blue
+                  (5c3-27): cluster 1 teal, each later one the other
+                  velvet from its nearest earlier cluster's, so clusters
+                  1, 3, 6 and 8 are teal and 2, 4, 5, 7 and 9 royal blue
+                  (only 4 and 7, in the 3-4-7 triangle, share a colour);
+                  the piano rug, banquettes with their chairs, booths and
+                  stools stay teal. Two
                   banquette runs (UMBRA_BANQUETTES) with small round tables
                   and lounge chairs: on the east glass with a low lacquered
                   back and a gold top line, and along the partition with an
@@ -738,7 +748,9 @@ UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   along the west wall from the parked leaf to the
                   partition (UMBRA_LIBRARY, 1.5 deep, the spine kept at
                   12), the fireplace in its middle with a raised hearth and
-                  a mantel (UMBRA_FIREPLACE); the lit glass humidor on the
+                  a mantel (UMBRA_FIREPLACE), a hidden warm spot over each
+                  shelf bay under the bulkhead grazing down the shelves
+                  (BookcaseSpot, 5c3-28); the lit glass humidor on the
                   partition by the back-bar (UMBRA_HUMIDOR); a gramophone
                   (UMBRA_GRAMOPHONE); salon art (UMBRA_ART); four wicker
                   ceiling fans (UMBRA_FANS).
@@ -758,15 +770,16 @@ Lower floor       HWA: the same family one value darker: black tile
                   HWA's upholstery is charcoal wool (CharcoalWool), the
                   reading nook's armchairs cognac leather (CognacLeather).
                   UMBRA: dark lacquer, teal velvet and gold (the user's
-                  choice, DECISIONS U4), walnut boards.
+                  choice, DECISIONS U4), walnut boards; half its lounge
+                  clusters in a dark royal blue velvet (5c3-27).
 Structure         Raw board-formed Concrete (columns, stair, deck edges).
 Kitchen           Stainless (Metal).
 Accent            Brass / copper only (Metal or Foil, warm). Used as thin
                   lines, rings, trims, the wordmark. UMBRA uses its own Gold
                   for all its gold detailing; Brass everywhere else.
 Colour            No painted accent colours. Colour comes only from fire,
-                  food and plants. The exceptions are UMBRA's teal velvet
-                  seating (U4) and HWA lower's small, dim exit signs
+                  food and plants. The exceptions are UMBRA's teal and royal
+                  blue velvet seating (U4, 5c3-27) and HWA lower's small, dim exit signs
                   (ExitGreen, DECISIONS 5c2-2).
                   Celadon (the user, item 23.4) is a further exception, on
                   the celadon vases and small ceramics only.
@@ -843,7 +856,8 @@ HwaCove Charcoal; LowerSeat Walnut (lower HWA chairs, stools, seat blocks);
 ScreenFrame Walnut and Screen the cabana Fabric (private-room screens);
 Bookcase Walnut and BookcaseInside Lacquer (the bookcase doors' outside and
 UMBRA faces);
-UmbraSeat TealVelvet, UmbraFrame Lacquer, UmbraGold Gold; TintedGlass
+UmbraSeat TealVelvet, UmbraSeatRoyal RoyalVelvet (Fabric, rgb 30, 44, 112: the
+royal-blue lounge clusters' seats and rug fields, 5c3-27), UmbraFrame Lacquer, UmbraGold Gold; TintedGlass
 EclipseGlass; BarSoju and BarBrown the soju and brown glass without their
 transparency (the glass bar's bottles) and BarIce the Crystal colour, opaque
 (its ice); Books, the book-spine tones in turn.
@@ -1021,7 +1035,10 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   shadows, over the walkways), its lit cases and the
                   picture light (PictureLight); UMBRA's chandeliers,
                   sconces, banquette panels, humidor and fireplace
-                  (Fireplace PointLight 1.2 / 10, fire colour, shadowed);
+                  (Fireplace PointLight 1.2 / 10, fire colour, shadowed),
+                  and its library's eight hidden spots, one per shelf bay
+                  under the bulkhead (BookcaseSpot SpotLight 0.5 / 20 /
+                  90 deg, no shadows, 5c3-28);
                   ECLIPSE's rig, pars, corona, pucks, rail strips and LED
                   edges; on the main floor and portal (phase 5c3) the
                   restrooms' downlights and backlit mirrors (RestroomDown,
@@ -1039,7 +1056,7 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   hoods). Every light phase 5c3 adds casts no shadow; the
                   hood and ember lights of the main floor's 45 grill places
                   keep their shared Kit.Light entries, shadowed (item 4: a
-                  table's lights keep their values). 386 lights, 233 of
+                  table's lights keep their values). 393 lights, 233 of
                   them casting shadows (the offline build's count, section
                   18); small accent lights (a few
                   studs of range, or behind fabric) cast none. A part with
@@ -1134,8 +1151,8 @@ HWA Korean modern chairs (walnut frames, slim tapered legs with stretchers, char
 detailed grill tables and hoods, square stools with backs at the glass bar
 and the communal counter, club lounge chairs round legged low tables, the
 nook's cognac wing chairs and bench, the soban and floor cushions, and in
-the rooms sideboards, byeongpung and coat racks; in UMBRA big teal velvet
-club lounge chairs (4 x 4) and a sofa round small round A7 tables, the card
+the rooms sideboards, byeongpung and coat racks; in UMBRA big velvet
+club lounge chairs (4 x 4), each cluster teal or royal blue (5c3-27), and a sofa round small round A7 tables, the card
 table, teal banquettes, U booths and bar stools, lacquer frames, gold trims;
 in ECLIPSE black leather (ClubLeather) with matte
 black piping, brass trim and polished black stone tops: round bar stools (a
