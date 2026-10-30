@@ -19,7 +19,10 @@
 -- (Kit.Npc.StreetFloor) where the lifts have a street floor (Lifts.arrive, the ticket's
 -- open, the guests set on its spots; done once the party has moved on) and at HWA walks to the host desk for its bow.
 -- Seek claims a whole table for it (Seating.choose, owner the party) and each guest walks to its seat
--- (SeatGroups.seats order) in its own thread; a party moves on when every guest is there or
+-- (SeatGroups.seats order) in its own thread. A bench seat with no near place to stand (SeatGroups.bench: a booth seat
+-- closed by the glass) is taken from its bench's open end: the guest sits there and slides along the bench to its seat
+-- (NpcWalk.slide, SlideTime), once no one sits on the way and no partymate is still to slide past it; leaving, it
+-- slides back and steps off there. A party moves on when every guest is there or
 -- RegroupWait after the first (a guest who could not get there is set onto its seat), and fails when none got there.
 -- Seated, each guest plays Machine.activity's animation over the sit. Its table's jobs (Order, Serve, Bill) go to the
 -- service queue under the table's area (HouseRules.area). Leaving, it gathers in its floor's lift lobby on spots
@@ -459,6 +462,18 @@ local function standUp(r)
 	local npc = r.npc
 	overlay(npc, nil)
 	local seat = npc.humanoid.SeatPart
+	-- a bench seat is left the way it was taken: along the bench to the seat it is taken from, once no one sits in the
+	-- way (RegroupWait at most, else straight off it)
+	local bench = seat and SeatGroups.bench(seat, cfg, NpcWalk.approaches)
+	if bench then
+		local stop = os.clock() + C.RegroupWait
+		while not SeatGroups.clear(bench, npc.humanoid) and os.clock() < stop do
+			task.wait(C.Tick)
+		end
+		if SeatGroups.clear(bench, npc.humanoid) and NpcWalk.slide(npc, seat, bench.from) then
+			seat = bench.from
+		end
+	end
 	unseat(npc)
 	if r.seat and r.clubSeat then
 		Claims.release(r.seat, r)
@@ -471,14 +486,34 @@ local function standUp(r)
 	r.approach = nil
 end
 
+-- whether a partymate of r is still on its way to a seat further along a bench than seat, taken past it
+local function behind(r, seat)
+	for _, m in (r.party and r.party.members or {}) do
+		local b = m ~= r and m.bench
+		local w = m.want
+		if b and b.seat ~= seat and table.find(b.path, seat) and w and w.kind == "Seat" and w.seat == b.seat
+			and not w.done and m.npc and m.npc.humanoid.SeatPart ~= b.seat
+		then
+			return true
+		end
+	end
+	return false
+end
+
 -- walk to one of seat's approaches (TargetTries of them) and sit from there; force: set onto the first approach (onto
--- the seat itself when it has none) when no walk got there; true when seated
+-- the seat itself when it has none) when no walk got there; true when seated. A bench seat (SeatGroups.bench) is
+-- taken from its bench's seat with a near approach and slid into (NpcWalk.slide). Before sitting it waits its turn
+-- (RegroupWait at most): a seat on a partymate's way further in waits for that one to slide past, and a slide waits
+-- for no one to sit on its way; a forced guest whose way is still taken is sat straight in.
 local function takeSeat(r, seat, force, to)
 	local npc = r.npc
 	if not seat.Parent then
 		return false
 	end
-	local points = NpcWalk.approaches(seat, cfg)
+	local bench = SeatGroups.bench(seat, cfg, NpcWalk.approaches)
+	r.bench = bench
+	local first = if bench then bench.from else seat
+	local points = if bench then bench.points else NpcWalk.approaches(seat, cfg)
 	local at = nil
 	if not force then
 		for k = 1, math.min(#points, C.TargetTries) do
@@ -492,18 +527,34 @@ local function takeSeat(r, seat, force, to)
 		if not force then
 			return false
 		end
-		at = points[1] or (seat.Position - Vector3.new(0, seat.Size.Y / 2, 0))
-		setOnto(r, at, seat.Position)
+		at = points[1] or (first.Position - Vector3.new(0, first.Size.Y / 2, 0))
+		setOnto(r, at, first.Position)
 	end
 	r.approach = at
 	r.at = to
 	-- sat from where it stands: within SitReach of the approach it got to
-	if seat.Occupant or (flat(npc.root.Position) - flat(at)).Magnitude > C.SitReach then
+	if (flat(npc.root.Position) - flat(at)).Magnitude > C.SitReach then
 		return false
 	end
-	sitDown(npc, seat)
+	local function blocked()
+		return seat.Occupant ~= nil or (bench ~= nil and not SeatGroups.clear(bench, nil)) or behind(r, seat)
+	end
+	local stop = os.clock() + C.RegroupWait
+	while blocked() and os.clock() < stop do
+		task.wait(C.Tick)
+	end
+	if seat.Occupant then
+		return false
+	end
+	if bench and not SeatGroups.clear(bench, nil) then
+		if not force then
+			return false
+		end
+		bench, first = nil, seat
+	end
+	sitDown(npc, first)
 	task.wait(C.Tick)
-	if npc.humanoid.SeatPart == seat then
+	if npc.humanoid.SeatPart == first and (not bench or NpcWalk.slide(npc, first, seat)) then
 		r.seat = seat
 		animate(npc)
 		return true
