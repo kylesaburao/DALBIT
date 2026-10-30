@@ -15,6 +15,8 @@ full (DECISIONS 5d-1 to 5d-18). The standing yes covers the build, the swap, the
 - Re-check what the rebase may have moved: the grill-table count for the sizzle (53 on today's main),
   the ECLIPSE emitter points, the club box (`Kit.clubBox`), the west wall's acoustic run round
   `CLUB_SW_SPEAKER`.
+- Run the offline build mock (`python3 studio/gates/tests/build_mock_test.py`, ALL PASS) before every merge
+  to main: it catches a Build.building break (the restroom doors' missing door-sound kind did).
 - Merge `5d` into main and push only when holding the place (Rojo serves main, so the modules and the
   new runtime scripts reach the place on merge).
 
