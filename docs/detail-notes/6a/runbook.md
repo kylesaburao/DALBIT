@@ -1937,5 +1937,7 @@ The three captures: `6a-greet`, `6a-lift-lobby`, `6a-pit`. What each should show
   warnings, not by reading the machine; the ROADMAP's full evening is longer than one run.
 - Item 16: needs a clone-and-swap of the whole Building in Play: heavy; ClubLife's own seats are not re-scanned by its
   script, so its dancers stop sitting after the swap (not a 6a fault).
-- Item 19: the push reaching `WalkBackReach` may need the user's hand; the trap waits for traffic. The `NoPath` branch
+- Item 19: the push reaching `WalkBackReach` may need the user's hand; the trap waits for traffic. The BoardPatience
+  branch (a guest still stepping to its door spot 15 s after the lift came, while making progress) cannot be provoked
+  by standing on the spot (a blocked guest hits `StuckTime` first); it is read from the logs if it ever occurs. The `NoPath` branch
   (no path at all) cannot be provoked without closing a door, and is read from the logs only if it occurs.
