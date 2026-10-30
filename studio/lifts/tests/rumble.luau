@@ -1,9 +1,9 @@
--- Offline tests for the lift ride's camera rumble (phase 5o: the pure module studio/lifts/Rumble.luau). Run from the
+-- Offline tests for the lift ride's camera rumble (phase 5o: the pure module studio/lifts/client/Rumble.luau). Run from the
 -- repo root:
 --     luau studio/lifts/tests/rumble.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
 -- are the tests' own (Kit.Lifts.Rumble's shape, not its numbers), so the expectations don't move when Kit is tuned.
-local Rumble = require("../Rumble")
+local Rumble = require("../client/Rumble")
 
 local passed, failed = 0, {}
 
