@@ -1,0 +1,645 @@
+-- Player dancing in ECLIPSE (phase 6e, README section 17): a dance button that shows only while the
+-- local character's HumanoidRootPart is in the club (inside ClubMin..ClubMax and not inside the vestibule
+-- VestibuleMin..VestibuleMax, checked every CheckInterval seconds); it opens a panel with the moves (the Dances attribute), a
+-- DANCE chip for random mode (a random uploaded move, then a different one every RandomMin..RandomMax
+-- seconds, like the club's dancers; picking a move, tapping DANCE again or anything that stops a dance ends
+-- it), a speed slider (SliderMin..SliderMax in SliderStep steps) and a
+-- camera-shake slider (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local
+-- player's attribute ClubShakeScale or, unset, ShakeSliderDefault) that sets ClubShakeScale (a number; 0 is
+-- no shake; ClubShake reads it). Both sliders come from one helper and look alike. A move plays looped at
+-- Action priority on the character's Animator and keeps playing while walking and jumping; every chip
+-- toggles, so tapping the playing move (or DANCE in random mode) stops it, and so do sitting, leaving the
+-- club or respawning. A dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
+-- Look (ECLIPSE's own language, docs/detail-notes/6e-hud-design.md): near-black glass in the club's Black,
+-- thin LedWhite hairlines like the halo's glow lines and the door's LED frame, the plaque's font in
+-- quiet uppercase with tracked headings, and UvViolet as the one accent, for the active state only. The
+-- button is an eclipse: a dark disc with a thin bright rim that breathes with the club's Swell like the
+-- halo's glow (from the halo's own GlowMin on the ClubRig script); with no Rig streamed in it stays full.
+-- Spacing is an 8-px grid with 4-px fine steps: PanelPadding inside the panel, SectionGap between its
+-- sections (an LED rule at the middle of some), RowGap between chips and rows; layouts (UIListLayout,
+-- UIGridLayout, UIPadding) place everything, the chips are as wide as the longest move name plus
+-- ChipPaddingX each side, and the panel's height follows its content.
+-- The GUI is built in code (ResetOnSpawn false) and scales with the viewport height. Every number and
+-- colour comes from the attributes of ReplicatedStorage.ClubLife (Kit.ClubLife.Client; ClubLife publishes
+-- them), the club box and the animation ids included. Mirror of studio/club/client/DanceHud.client.luau in the
+-- project folder; Rojo maps it to ReplicatedStorage.DalbitClub.DanceHud (a Script, RunContext Client).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local life = ReplicatedStorage:WaitForChild("ClubLife")
+local building = workspace:WaitForChild("Dalbit"):WaitForChild("Building")
+local function cfg(name: string): any
+	return life:GetAttribute(name)
+end
+
+-- Display names for dances whose name reads better spaced or hyphenated; any other shows its own name.
+local LABELS: { [string]: string } = {
+	TwoStep = "Two-step",
+	ArmSway = "Arm sway",
+	FistPump = "Fist pump",
+	HandsUpWave = "Hands-up wave",
+}
+
+-- The dances in picker order (the Dances attribute, comma-joined): Anim_<key> attribute, display name.
+local MOVES = {}
+for _, name in string.split(cfg("Dances"), ",") do
+	table.insert(MOVES, { name, LABELS[name] or name })
+end
+
+local clubMin: Vector3, clubMax: Vector3 = cfg("ClubMin"), cfg("ClubMax")
+local vestMin: Vector3, vestMax: Vector3 = cfg("VestibuleMin"), cfg("VestibuleMax")
+local panelColor: Color3, ledColor: Color3, accent: Color3 = cfg("PanelColor"), cfg("LedColor"), cfg("AccentColor")
+local stroke: number = cfg("StrokeThickness")
+local margin: number, buttonSize: number, buttonGap: number = cfg("ScreenMargin"), cfg("ButtonSize"), cfg("ButtonGap")
+local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
+local chipH: number, chipPadX: number, chipText: number = cfg("ChipHeight"), cfg("ChipPaddingX"), cfg("ChipTextSize")
+local labelText: number, labelH: number = cfg("LabelTextSize"), cfg("LabelHeight")
+local knobSize: number, hitH: number = cfg("KnobSize"), cfg("SliderHitHeight")
+local speed: number = cfg("SliderDefault")
+local dimAlpha: number = cfg("DisabledTransparency")
+local hairAlpha: number = cfg("HairlineTransparency")
+local activeFill: number = cfg("ActiveFillTransparency")
+local fade = TweenInfo.new(cfg("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local FONT: Enum.Font = cfg("Font") -- the ECLIPSE plaque's and photo wall's font
+local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills, ECLIPSE's halo and corona forms
+
+local function animId(key: string): number
+	return tonumber(life:GetAttribute("Anim_" .. key)) or 0
+end
+
+local function inBox(p: Vector3, lo: Vector3, hi: Vector3): boolean
+	return p.X >= lo.X and p.X <= hi.X and p.Y >= lo.Y and p.Y <= hi.Y and p.Z >= lo.Z and p.Z <= hi.Z
+end
+local function inside(p: Vector3): boolean
+	return inBox(p, clubMin, clubMax) and not inBox(p, vestMin, vestMax)
+end
+
+-- Tracked capitals for headings: Roblox text has no letter spacing, so Tracking (a string) goes between
+-- the letters.
+local function tracked(text: string): string
+	return table.concat(string.split(string.upper(text), ""), cfg("Tracking"))
+end
+
+-- GUI ------------------------------------------------------------------------------------------
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "DanceHud"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = false
+gui.DisplayOrder = cfg("DisplayOrder")
+gui.Enabled = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local uiScale = Instance.new("UIScale")
+uiScale.Parent = gui
+local function rescale()
+	local camera = workspace.CurrentCamera
+	local viewH = camera and camera.ViewportSize.Y or cfg("ReferenceHeight")
+	uiScale.Scale = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
+end
+
+local function corner(inst: GuiObject, radius: UDim)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = radius
+	c.Parent = inst
+end
+
+-- An LED hairline round inst (resting at HairlineTransparency).
+local function hairline(inst: GuiObject): UIStroke
+	local s = Instance.new("UIStroke")
+	s.Color = ledColor
+	s.Thickness = stroke
+	s.Transparency = hairAlpha
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = inst
+	return s
+end
+
+-- LED text at a fixed size on one line, so equal sizes share a baseline and nothing wraps or shrinks.
+local function styled(inst: TextLabel | TextButton, size: number)
+	inst.TextColor3 = ledColor
+	inst.Font = FONT
+	inst.TextSize = size
+	inst.TextScaled = false
+	inst.TextWrapped = false
+end
+
+local function label(parent: Instance, text: string, size: UDim2, textSize: number): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = size
+	l.Text = text
+	styled(l, textSize)
+	l.Parent = parent
+	return l
+end
+
+-- A pill: clear glass with an LED hairline, its text in quiet capitals, ChipPaddingX clear of each end.
+local function pill(parent: Instance, text: string, size: UDim2): (TextButton, UIStroke)
+	local b = Instance.new("TextButton")
+	b.Size = size
+	b.Text = string.upper(text)
+	b.AutoButtonColor = false
+	b.BackgroundColor3 = accent
+	b.BackgroundTransparency = 1
+	b.BorderSizePixel = 0
+	styled(b, chipText)
+	corner(b, ROUND)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, chipPadX), UDim.new(0, chipPadX)
+	pad.Parent = b
+	b.Parent = parent
+	return b, hairline(b)
+end
+
+local function tween(inst: Instance, goal: { [string]: any })
+	TweenService:Create(inst, fade, goal):Play()
+end
+
+-- The eclipse button: right edge, vertically centred, clear of the thumbstick (bottom left) and the jump
+-- button (bottom right). A dark disc, "춤" over "DANCE" centred by a list, a thin rim (the corona).
+local toggle = Instance.new("TextButton")
+toggle.Text = ""
+toggle.AutoButtonColor = false
+toggle.Size = UDim2.fromOffset(buttonSize, buttonSize)
+toggle.AnchorPoint = Vector2.new(1, 0.5)
+toggle.Position = UDim2.new(1, -margin, 0.5, 0)
+toggle.BackgroundColor3 = panelColor
+toggle.BackgroundTransparency = cfg("PanelTransparency")
+toggle.BorderSizePixel = 0
+corner(toggle, ROUND)
+toggle.Parent = gui
+local rim = hairline(toggle)
+rim.Transparency = 0
+local toggleList = Instance.new("UIListLayout")
+toggleList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+toggleList.VerticalAlignment = Enum.VerticalAlignment.Center
+toggleList.SortOrder = Enum.SortOrder.LayoutOrder
+toggleList.Parent = toggle
+local toggleKo = label(toggle, "춤", UDim2.new(), cfg("ToggleTextSize"))
+toggleKo.AutomaticSize = Enum.AutomaticSize.XY
+toggleKo.LayoutOrder = 1
+local toggleEn = label(toggle, "DANCE", UDim2.new(), labelText)
+toggleEn.AutomaticSize = Enum.AutomaticSize.XY
+toggleEn.LayoutOrder = 2
+
+local hint = label(gui, "Dances are not uploaded yet", UDim2.fromOffset(0, labelH), labelText)
+hint.AutomaticSize = Enum.AutomaticSize.X
+hint.AnchorPoint = Vector2.new(1, 0)
+hint.Position = UDim2.new(1, -margin, 0.5, buttonSize // 2 + rowGap)
+hint.TextXAlignment = Enum.TextXAlignment.Right
+hint.TextTransparency = dimAlpha
+hint.Visible = false
+
+-- The chips' width: the longest move name at ChipTextSize plus ChipPaddingX each side, rounded up to the
+-- Grid; the panel's content is MoveColumns of them with RowGap between.
+local columns: number = cfg("MoveColumns")
+local fineStep: number = cfg("Grid")
+local chipW = 0
+for _, m in MOVES do
+	local w = TextService:GetTextSize(string.upper(m[2]), chipText, FONT, Vector2.new(math.huge, math.huge)).X
+	chipW = math.max(chipW, w)
+end
+chipW = math.ceil((chipW + chipPadX * 2) / fineStep) * fineStep
+local contentW = chipW * columns + rowGap * (columns - 1)
+
+-- The panel: a CanvasGroup (so it fades whole) holding the glass sheet, inset by the hairline's thickness
+-- so the sheet's border stroke is not clipped; its height follows the sheet's content.
+local panel = Instance.new("CanvasGroup")
+panel.Size = UDim2.fromOffset(contentW + (panelPad + stroke) * 2, 0)
+panel.AutomaticSize = Enum.AutomaticSize.Y
+panel.AnchorPoint = Vector2.new(1, 0.5)
+panel.Position = UDim2.new(1, -(margin + buttonSize + buttonGap), 0.5, 0)
+panel.BackgroundTransparency = 1
+panel.Visible = false
+panel.Parent = gui
+local inset = Instance.new("UIPadding")
+inset.PaddingLeft, inset.PaddingRight = UDim.new(0, stroke), UDim.new(0, stroke)
+inset.PaddingTop, inset.PaddingBottom = UDim.new(0, stroke), UDim.new(0, stroke)
+inset.Parent = panel
+
+local sheet = Instance.new("Frame")
+sheet.Size = UDim2.fromScale(1, 0)
+sheet.AutomaticSize = Enum.AutomaticSize.Y
+sheet.BackgroundColor3 = panelColor
+sheet.BackgroundTransparency = cfg("PanelTransparency")
+sheet.BorderSizePixel = 0
+corner(sheet, UDim.new(0, cfg("CornerRadius")))
+hairline(sheet)
+sheet.Parent = panel
+local sheetPad = Instance.new("UIPadding")
+sheetPad.PaddingLeft, sheetPad.PaddingRight = UDim.new(0, panelPad), UDim.new(0, panelPad)
+sheetPad.PaddingTop, sheetPad.PaddingBottom = UDim.new(0, panelPad), UDim.new(0, panelPad)
+sheetPad.Parent = sheet
+local sheetList = Instance.new("UIListLayout")
+sheetList.SortOrder = Enum.SortOrder.LayoutOrder
+sheetList.Parent = sheet
+
+local order = 0
+local function nextOrder(): number
+	order += 1
+	return order
+end
+
+-- A section of the sheet: its rows stacked RowGap apart, its height following them.
+local function section(): Frame
+	local f = Instance.new("Frame")
+	f.BackgroundTransparency = 1
+	f.Size = UDim2.fromScale(1, 0)
+	f.AutomaticSize = Enum.AutomaticSize.Y
+	f.LayoutOrder = nextOrder()
+	f.Parent = sheet
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, rowGap)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = f
+	return f
+end
+
+-- The SectionGap between two sections, with an LED hairline across its middle when ruled.
+local function gapBetween(ruled: boolean)
+	local g = Instance.new("Frame")
+	g.BackgroundTransparency = 1
+	g.Size = UDim2.new(1, 0, 0, sectionGap)
+	g.LayoutOrder = nextOrder()
+	g.Parent = sheet
+	if ruled then
+		local r = Instance.new("Frame")
+		r.AnchorPoint = Vector2.new(0, 0.5)
+		r.Position = UDim2.fromScale(0, 0.5)
+		r.Size = UDim2.new(1, 0, 0, stroke)
+		r.BackgroundColor3 = ledColor
+		r.BackgroundTransparency = hairAlpha
+		r.BorderSizePixel = 0
+		r.Parent = g
+	end
+end
+
+-- A row of two labels at one size (so they share a baseline): the left one tracked capitals, the right one
+-- quieter.
+local function row(parent: Instance, left: string, right: string): (Frame, TextLabel, TextLabel)
+	local f = Instance.new("Frame")
+	f.BackgroundTransparency = 1
+	f.Size = UDim2.new(1, 0, 0, labelH)
+	f.LayoutOrder = nextOrder()
+	f.Parent = parent
+	local l = label(f, tracked(left), UDim2.fromScale(0.5, 1), labelText)
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	local r = label(f, right, UDim2.fromScale(0.5, 1), labelText)
+	r.Position = UDim2.fromScale(0.5, 0)
+	r.TextXAlignment = Enum.TextXAlignment.Right
+	r.TextTransparency = hairAlpha
+	return f, l, r
+end
+
+row(section(), "Eclipse", "춤 DANCE")
+gapBetween(true)
+
+local grid = Instance.new("Frame")
+grid.BackgroundTransparency = 1
+grid.Size = UDim2.fromScale(1, 0)
+grid.AutomaticSize = Enum.AutomaticSize.Y
+grid.LayoutOrder = nextOrder()
+grid.Parent = sheet
+local gridLayout = Instance.new("UIGridLayout")
+gridLayout.CellPadding = UDim2.fromOffset(rowGap, rowGap)
+gridLayout.CellSize = UDim2.fromOffset(chipW, chipH)
+gridLayout.FillDirectionMaxCells = columns
+gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+gridLayout.Parent = grid
+
+local moveButtons = {}
+for i, m in MOVES do
+	local b, s = pill(grid, m[2], UDim2.new())
+	b.LayoutOrder = i
+	moveButtons[m[1]] = { button = b, stroke = s }
+end
+gapBetween(false)
+
+local actions = section()
+local randomButton, randomStroke = pill(actions, "Dance", UDim2.new(1, 0, 0, chipH))
+randomButton.LayoutOrder = nextOrder()
+gapBetween(true)
+
+-- A slider section: a tracked-capitals heading with its value (as "1.0×") on the right, RowGap above a
+-- SliderHitHeight touch area with a dim LED rail, a brighter LED fill and a small eclipse knob. The rail is
+-- inset by the knob's radius and rim at both ends, so the knob stays inside the panel at min and max, and at
+-- the top, so the knob sits RowGap under the heading and the touch area reaches below the rail. Dragging snaps to step within min..max and calls onChange with the new value; the knob is set
+-- directly so it follows the pointer.
+local function slider(name: string, min: number, max: number, step: number, value: number, onChange: (number) -> ())
+	local box = section()
+	local _, _, valueLabel = row(box, name, "")
+
+	local track = Instance.new("TextButton")
+	track.Text = ""
+	track.AutoButtonColor = false
+	track.Size = UDim2.new(1, 0, 0, hitH)
+	track.BackgroundTransparency = 1
+	track.LayoutOrder = nextOrder()
+	track.Parent = box
+	local railInset = knobSize // 2 + stroke
+	local rail = Instance.new("Frame")
+	rail.AnchorPoint = Vector2.new(0, 0.5)
+	rail.Position = UDim2.fromOffset(railInset, railInset)
+	rail.Size = UDim2.new(1, -railInset * 2, 0, stroke)
+	rail.BackgroundColor3 = ledColor
+	rail.BackgroundTransparency = dimAlpha
+	rail.BorderSizePixel = 0
+	rail.Parent = track
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = ledColor
+	fill.BorderSizePixel = 0
+	fill.Parent = rail
+	local knob = Instance.new("Frame")
+	knob.AnchorPoint = Vector2.new(0.5, 0.5)
+	knob.Size = UDim2.fromOffset(knobSize, knobSize)
+	knob.BackgroundColor3 = panelColor
+	knob.BorderSizePixel = 0
+	corner(knob, ROUND)
+	local knobRim = hairline(knob)
+	knobRim.Transparency = 0
+	knob.Parent = rail
+
+	local function show(v: number)
+		local fraction = (v - min) / (max - min)
+		fill.Size = UDim2.fromScale(fraction, 1)
+		knob.Position = UDim2.fromScale(fraction, 0.5)
+		valueLabel.Text = string.format("%.1f×", v)
+	end
+
+	local dragging = false
+	local function dragTo(x: number)
+		local fraction = math.clamp((x - rail.AbsolutePosition.X) / math.max(rail.AbsoluteSize.X, 1), 0, 1)
+		local v = math.clamp(math.round(fraction * (max - min) / step) * step + min, min, max)
+		show(v)
+		onChange(v)
+	end
+	local function isPointer(input: InputObject): boolean
+		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+	end
+	track.InputBegan:Connect(function(input)
+		if isPointer(input) then
+			dragging = true
+			dragTo(input.Position.X)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			dragTo(input.Position.X)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if isPointer(input) then
+			dragging = false
+		end
+	end)
+
+	show(value)
+end
+
+-- State ----------------------------------------------------------------------------------------
+
+local humanoid: Humanoid? = nil
+local animator: Animator? = nil
+local track_: AnimationTrack? = nil
+local playing: string? = nil
+local randomOn = false
+local randomRound = 0 -- bumped on each random pick, so only the latest pick's timer acts
+local rng = Random.new()
+
+-- Active (violet) or resting (LED hairline) look for a pill.
+local function pillState(b: TextButton, s: UIStroke, active: boolean, ready: boolean)
+	tween(s, { Color = active and accent or ledColor, Transparency = active and 0 or ready and hairAlpha or dimAlpha })
+	tween(b, { BackgroundTransparency = active and activeFill or 1, TextTransparency = ready and 0 or dimAlpha })
+end
+
+local function refresh()
+	local available = 0
+	for _, m in MOVES do
+		local entry = moveButtons[m[1]]
+		local ready = animId(m[1]) ~= 0
+		if ready then
+			available += 1
+		end
+		entry.button.Active = ready
+		pillState(entry.button, entry.stroke, playing == m[1] and not randomOn, ready)
+	end
+	local none = available == 0
+	randomButton.Active = not none
+	pillState(randomButton, randomStroke, randomOn, not none)
+	hint.Visible = none and gui.Enabled
+	toggle.Active = not none
+	toggleKo.TextTransparency = none and dimAlpha or 0
+	toggleEn.TextTransparency = none and dimAlpha or 0
+	if none then
+		panel.Visible = false
+	end
+	rim.Color = (panel.Visible or playing ~= nil) and accent or ledColor
+end
+
+local function showPanel(show: boolean)
+	if show then
+		panel.GroupTransparency = 1
+		panel.Visible = true
+		tween(panel, { GroupTransparency = 0 })
+	else
+		panel.Visible = false
+	end
+	refresh()
+end
+
+-- Stops the playing move only (random mode carries on to its next pick).
+local function stopTrack()
+	if track_ then
+		track_:Stop()
+		track_:Destroy()
+		track_ = nil
+	end
+	playing = nil
+end
+
+-- Stops dancing altogether, random mode included.
+local function stopDance()
+	randomOn = false
+	stopTrack()
+	refresh()
+end
+
+local function play(key: string)
+	if playing == key then
+		stopDance()
+		return
+	end
+	local id = animId(key)
+	if id == 0 or not animator or not animator.Parent then
+		return
+	end
+	stopTrack()
+	local anim = Instance.new("Animation")
+	anim.AnimationId = "rbxassetid://" .. id
+	local t = animator:LoadAnimation(anim)
+	anim:Destroy()
+	t.Looped = true
+	t.Priority = Enum.AnimationPriority.Action
+	t:Play()
+	t:AdjustSpeed(speed)
+	track_ = t
+	playing = key
+	refresh()
+end
+
+-- Random mode: play a random uploaded move other than the current one (or keep the current one when it is
+-- the only one), then pick again after RandomMin..RandomMax seconds.
+local function randomPick()
+	local choices = {}
+	for _, m in MOVES do
+		if animId(m[1]) ~= 0 and m[1] ~= playing then
+			table.insert(choices, m[1])
+		end
+	end
+	if #choices > 0 then
+		play(choices[rng:NextInteger(1, #choices)])
+	end
+	randomRound += 1
+	local round = randomRound
+	task.delay(rng:NextNumber(cfg("RandomMin"), cfg("RandomMax")), function()
+		if randomOn and round == randomRound then
+			randomPick()
+		end
+	end)
+end
+
+-- The speed slider (it also sets a playing move's speed), then the camera-shake slider (it sets the local
+-- player's ClubShakeScale, which ClubShake reads).
+slider("Speed", cfg("SliderMin"), cfg("SliderMax"), cfg("SliderStep"), speed, function(v)
+	speed = v
+	if track_ then
+		track_:AdjustSpeed(speed)
+	end
+end)
+gapBetween(false)
+slider("Shake", cfg("ShakeSliderMin"), cfg("ShakeSliderMax"), cfg("ShakeSliderStep"),
+	player:GetAttribute("ClubShakeScale") or cfg("ShakeSliderDefault"), function(v)
+		player:SetAttribute("ClubShakeScale", v)
+	end)
+
+-- Input ----------------------------------------------------------------------------------------
+
+for _, m in MOVES do
+	moveButtons[m[1]].button.Activated:Connect(function()
+		if randomOn then
+			-- picking a move ends random mode; picking the move already playing keeps it on
+			randomOn = false
+			if playing == m[1] then
+				refresh()
+				return
+			end
+		end
+		play(m[1])
+	end)
+end
+randomButton.Activated:Connect(function()
+	if randomOn then
+		stopDance()
+	elseif randomButton.Active then
+		randomOn = true
+		randomPick()
+		refresh()
+	end
+end)
+toggle.Activated:Connect(function()
+	if toggle.Active then
+		showPanel(not panel.Visible)
+	end
+end)
+
+-- Character ------------------------------------------------------------------------------------
+
+local charConnections = {}
+local function bind(character: Model)
+	for _, c in charConnections do
+		c:Disconnect()
+	end
+	table.clear(charConnections)
+	stopDance()
+	humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	animator = (humanoid :: Humanoid):WaitForChild("Animator") :: Animator
+	table.insert(charConnections, (humanoid :: Humanoid).Seated:Connect(function(active)
+		if active then
+			stopDance()
+		end
+	end))
+	table.insert(charConnections, (humanoid :: Humanoid).Died:Connect(stopDance))
+end
+
+player.CharacterAdded:Connect(bind)
+if player.Character then
+	task.spawn(bind, player.Character)
+end
+
+-- The rim's breath -----------------------------------------------------------------------------
+
+-- The club signal's owner: the ClubRig script in the Model named Rig (it streams in and out whole). The
+-- rim glows like the halo's glow lines: the halo's GlowMin of full at no swell, full at full swell.
+local clubRig: Instance? = nil
+local function take(d: Instance)
+	local m = d.Parent
+	if d.Name == "ClubRig" and m and m:IsA("Model") and m.Name == "Rig" then
+		clubRig = d
+	end
+end
+for _, d in building:GetDescendants() do
+	take(d)
+end
+building.DescendantAdded:Connect(take)
+
+local breath: RBXScriptConnection? = nil
+local function breathe(on: boolean)
+	if breath then
+		breath:Disconnect()
+		breath = nil
+	end
+	if on then
+		breath = RunService.Heartbeat:Connect(function()
+			local s = clubRig
+			if s and not s:IsDescendantOf(workspace) then
+				clubRig, s = nil, nil
+			end
+			local rig = s and s.Parent
+			local glowMin = s and s:GetAttribute("GlowMin")
+			local swell = rig and rig:GetAttribute("Swell")
+			rim.Transparency = (glowMin and swell) and (1 - glowMin) * (1 - swell) or 0
+		end)
+	end
+end
+
+-- Presence -------------------------------------------------------------------------------------
+
+rescale()
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+end
+refresh()
+
+task.spawn(function()
+	while true do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local here = root ~= nil and inside((root :: BasePart).Position)
+		if here ~= gui.Enabled then
+			gui.Enabled = here
+			breathe(here)
+			if not here then
+				panel.Visible = false
+				stopDance()
+			end
+			refresh()
+		end
+		task.wait(cfg("CheckInterval"))
+	end
+end)

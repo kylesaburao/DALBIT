@@ -8,14 +8,18 @@ chosen fix (per-track cue maps, approved for after the publish). Run the tools f
 - `tools/sweep.py`, `tools/measured.py`, `tools/peek.py`: the averages sweep, onset to detection, and the
   loudness spread, on the 5c1 laser log (`docs/detail-notes/5c1-tools/laser/laserlog.csv`).
 - `tools/analyze.py <log.csv>`: drops in a logged run.
+- `tools/recv.py`, `tools/log_relay.server.luau`, `tools/log_tracks.client.luau`: the loudness logger (a receiver on
+  this machine, then a Server and a Client call in TestPlace's Play), writing `<key>.csv`.
+- `tools/pick.py <key>.csv`: a track's cues from its log, as a cues.md section (the draft before the hand checks).
 - `tools/rates.py`: the detector's drops and peaks a minute replayed on each track's log (`<key>.csv`, b4's), against
   the cue maps' drops and the peaks the rig shows with them (the map's burst cues, and the detector's away from them).
 
 ## Cue maps: the data format
 
-The fix is built: `studio/club/ClubCues.luau` (ReplicatedStorage.DalbitClub.ClubCues) reads the maps for ClubRig;
-`studio/club/tests/cues.luau` tests it offline (the run line is in its header) and checks Kit's strings against
-`cues.md`.
+The fix is built: `studio/club/client/ClubCues.luau` (ReplicatedStorage.DalbitClub.ClubCues) reads the maps for ClubRig;
+`studio/club/tests/cues.luau` tests it offline (the run line, with its three arguments, is in its header), checks
+Kit's strings against `cues.md` and is the release check's gate on the maps. Adding or removing a track:
+`docs/ops/adding-music.md`.
 
 - **Where:** `Kit.ClubLife.Cues` in `studio/build/Kit.luau`, one string per track of `Kit.Sound.Playlists.Eclipse`,
   keyed by its `Kit.Sound.Assets` key. ClubLife publishes each as the attribute `CueMap_<key>` of
