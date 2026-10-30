@@ -840,6 +840,10 @@ function Systems.Sound(f)
 					ref.Value = v
 					ref.Parent = muffle
 				end
+				-- the flush door opens onto HWA, the lower floor west of the club's wall
+				local roomMin, roomMax = Kit.lowerRoom(0, 0, Plan.INT_X, PLATE)
+				muffle.Door:SetAttribute("RoomMin", roomMin)
+				muffle.Door:SetAttribute("RoomMax", roomMax)
 				muffle.Enabled = true
 				muffle.Parent = m
 			end
@@ -2430,6 +2434,10 @@ function Zones.Lower.Umbra(f)
 			local ref = muffle:FindFirstChild("Door_" .. b.name) or Instance.new("ObjectValue")
 			ref.Name = "Door_" .. b.name
 			ref.Value = leaf
+			-- it opens onto UMBRA: east of the club's west wall, south of the partition
+			local roomMin, roomMax = Kit.lowerRoom(Plan.INT_X + Plan.INT_WALL, 0, PLATE, Plan.PARTITION_Y)
+			ref:SetAttribute("RoomMin", roomMin)
+			ref:SetAttribute("RoomMax", roomMax)
 			ref.Parent = muffle
 		end
 	end

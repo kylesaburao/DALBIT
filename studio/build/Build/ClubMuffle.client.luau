@@ -4,10 +4,10 @@
 -- listener is: the Inside values in the club box InsideMin..InsideMax (Kit.clubBox: the club and
 -- its vestibule, from the dance pit's floor to the lower ceiling); the Above values over the box's
 -- top (the main floor and the portal, a slab away); else, on the lower floor, the Open values while a
--- door on the listener's side of the club is open, or the Closed values. The doors are the
--- ObjectValues named Door (the flush door, to HWA) and Door_<name> (UMBRA's bookcase); DoorSwing
--- publishes each one's Open attribute, and its Hinge attribute says which of the box's faces it is
--- in, so a door serves the listeners beyond that face. A door not yet streamed in reads as closed.
+-- door opening onto the listener's room is open, or the Closed values. The doors are the
+-- ObjectValues named Door (the flush door) and Door_<name> (UMBRA's bookcase), each with the room it
+-- opens onto as the box RoomMin..RoomMax (Kit.lowerRoom: HWA, UMBRA); DoorSwing publishes each door's
+-- Open attribute. A door not yet streamed in reads as closed.
 -- The listener is where SoundService.DefaultListenerLocation puts it: the character's head under
 -- Character, else the camera (also while there's no character).
 -- Nothing it sets replicates. Values come from Kit.Sound.Muffle as attributes. Template (RunContext
@@ -20,21 +20,20 @@ local fader, filter, bass = script.Fader.Value, script.Filter.Value, script.Bass
 local lo, hi = script:GetAttribute("InsideMin"), script:GetAttribute("InsideMax")
 local interval = script:GetAttribute("Interval")
 
+local function within(p, a, b)
+	return p.X >= a.X and p.X <= b.X and p.Y >= a.Y and p.Y <= b.Y and p.Z >= a.Z and p.Z <= b.Z
+end
+
 local function inside(p)
-	return p.X >= lo.X and p.X <= hi.X and p.Y >= lo.Y and p.Y <= hi.Y and p.Z >= lo.Z and p.Z <= hi.Z
+	return within(p, lo, hi)
 end
 
--- whether p and q both lie beyond one of the box's side faces
-local function sameSide(p, q)
-	return (p.X < lo.X and q.X < lo.X) or (p.X > hi.X and q.X > hi.X) or (p.Z < lo.Z and q.Z < lo.Z)
-		or (p.Z > hi.Z and q.Z > hi.Z)
-end
-
+-- whether a door into the club opening onto the listener's room is open
 local function doorOpen(p)
 	for _, ref in script:GetChildren() do
 		local door = ref:IsA("ObjectValue") and ref.Name:match("^Door") and ref.Value
-		local hinge = door and door:GetAttribute("Hinge")
-		if hinge and door:GetAttribute("Open") and sameSide(p, hinge) then
+		local a, b = ref:GetAttribute("RoomMin"), ref:GetAttribute("RoomMax")
+		if door and a and b and door:GetAttribute("Open") and within(p, a, b) then
 			return true
 		end
 	end

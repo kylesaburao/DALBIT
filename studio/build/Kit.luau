@@ -631,6 +631,14 @@ function Kit.clubBox()
 	return a:Min(b), a:Max(b)
 end
 
+-- A lower-floor room as a world box (min, max) over the plan rectangle x0..x1, y0..y1, from the floor to
+-- the lower ceiling: the room a door into ECLIPSE opens onto, which ClubMuffle opens the set to while that
+-- door is open (the flush door HWA's, UMBRA's bookcase UMBRA's).
+function Kit.lowerRoom(x0, y0, x1, y1)
+	local a, b = Kit.world(x0, y0, Plan.Z_LOWER), Kit.world(x1, y1, Plan.Z_LOWER_CEIL)
+	return a:Min(b), a:Max(b)
+end
+
 -- The dusk-to-night cycle (phase 5d; docs/detail-notes/5d/time-of-day.md, the user's answers). The server
 -- (ServerScriptService.DalbitSky) keeps one clock and publishes these tables on ReplicatedStorage.SkySync, each
 -- table a Configuration of the same name and each value an attribute of the same name (except Staff, which stays on
