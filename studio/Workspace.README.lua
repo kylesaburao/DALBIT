@@ -1807,7 +1807,7 @@ wing in detail with the restrooms, lobbies and stair (phase 5c3). The place's
 live Building is phase 5j's (building.sums 27955 / 165926067, the vertical
 slice 494 / 987864264; 4,370 parts structural and locked, section 17 item 9),
 with 12 audio players and 35 audio emitters. Phase 5c3's counts below are the
-offline build's (studio/gates/tests/build_mock_test.py): 50,279 parts, 386
+offline build's (studio/gates/tests/build_mock_test.py): 50,410 parts, 395
 lights (233 casting shadows), the slice 529 parts (the rafts' G2 detail); its
 swap re-takes building.sums and vertical-slice.sums (Snapshot.rows, one row
 per system, zone and Props folder) and the structural count. The cap is
