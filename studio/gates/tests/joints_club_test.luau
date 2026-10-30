@@ -3,13 +3,15 @@
 -- functions with the inputs Build.luau passes them; the test plans them (Kit.Joint.plan), audits the
 -- pieces (Kit.Joint.audit, as the joints gate does) and asserts 0 offenders, and audits the geometry
 -- the constructors built before (from the same Plan values, as the survey worked it out) to show
--- the misfit each fix removes. No Roblox runtime: Plan, Kit and Club are passed in as source text and
--- loaded under shims (as studio/gates/tests/joints_test.luau). Run from the repo root:
+-- the misfit each fix removes. No Roblox runtime: Plan, Kit, Club and Facade (the rails' shoe and
+-- glass, Facade.balustradeRuns) are passed in as source text and loaded under shims (as
+-- studio/gates/tests/joints_test.luau). Run from the repo root:
 --   luau studio/gates/tests/joints_club_test.luau -a "$(cat studio/build/Plan.luau)" \
---     "$(cat studio/build/Kit.luau)" "$(cat studio/build/Build/Club.luau)"
+--     "$(cat studio/build/Kit.luau)" "$(cat studio/build/Build/Club.luau)" "$(cat studio/build/Build/Facade.luau)"
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
-local planSrc, kitSrc, clubSrc = ...
-assert(planSrc and kitSrc and clubSrc, "pass Plan.luau, Kit.luau and Club.luau source as arguments (see the header)")
+local planSrc, kitSrc, clubSrc, facadeSrc = ...
+assert(planSrc and kitSrc and clubSrc and facadeSrc,
+	"pass Plan.luau, Kit.luau, Club.luau and Facade.luau source as arguments (see the header)")
 
 -- shims ---------------------------------------------------------------------------------------
 local function enumProxy(path)
@@ -75,6 +77,7 @@ local Plan = load(planSrc, "Plan", { Parent = { Plan = "Plan" } })
 local Kit = load(kitSrc, "Kit", { Parent = { Plan = "Plan" } })
 modules.Fitout, modules.Props = {}, {} -- Club's module level only keeps references
 local Club = load(clubSrc, "Club", { Parent = { Parent = { Kit = "Kit" }, Fitout = "Fitout", Props = "Props" } })
+local Facade = load(facadeSrc, "Facade", { Parent = { Parent = { Kit = "Kit" } } })
 local J, D, P = Kit.Joint, Kit.Detail, Kit.Palette
 
 -- checks ----------------------------------------------------------------------------------------
@@ -201,7 +204,7 @@ do
 	check(#lines == 4, "pit rim rails: " .. #lines .. " runs (two L corners, two straight stretches)")
 	local list, pieces = {}, {}
 	for i, pts in lines do
-		pieces[i] = planned(Club.balustradeRuns(pts, zStep, zTop), "RimRail" .. i .. ".", list)
+		pieces[i] = planned(Facade.balustradeRuns(pts, zStep, zTop), "RimRail" .. i .. ".", list)
 	end
 	after(audit(list), "pit rim rails", "corner", 4)
 	-- same footprint: the shoes reach the rim (their outer faces on it) at both corners and stop on the
@@ -264,7 +267,7 @@ do
 	check(#lines == 2 and #lines[1] == 3 and #lines[2] == 3, "VIP rails: two runs of three points (an L each side of the gap)")
 	local list, stripList, stripPieces = {}, {}, {}
 	for i, pts in lines do
-		planned(Club.balustradeRuns(pts, zL, zRail), "Rail" .. i .. ".", list)
+		planned(Facade.balustradeRuns(pts, zL, zRail), "Rail" .. i .. ".", list)
 		local s = planned({ Club.vipStripRun(pts, zRail) }, "Strip" .. i .. ".", stripList)
 		stripPieces[i] = s[1]
 	end

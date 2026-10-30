@@ -435,18 +435,6 @@ local function vipLevels()
 	return zVip, zVip + Plan.BALUSTRADE_H
 end
 
--- A glass balustrade on a shoe along plan points (Club.balustradeRuns, built with Kit.run): a Model
--- `name` in parent holding the Shoe and Glass parts.
-local function railRun(parent, name, points, zBase, zTop)
-	local m = Instance.new("Model")
-	m.Name = name
-	for _, r in Club.balustradeRuns(points, zBase, zTop) do
-		Kit.run(m, r.name, r.points, r.section, r.finish, r.opts)
-	end
-	m.Parent = parent
-	return m
-end
-
 -- The glass bar's three glass lines, sized by Club.glassBarLines so their glass meets at the corners (their
 -- plan extents; the heights are each glassLine call's).
 local function barLines()
@@ -520,7 +508,7 @@ function Systems.Lower(f)
 	end
 	-- the rim rail stands on the step just inside the rim, one run per stretch between openings
 	for _, pts in Club.pitRailLines() do
-		railRun(pit, "RimRail", pts, zStep, zL + Plan.BALUSTRADE_H)
+		Facade.balustradeRun(pit, "RimRail", pts, zStep, zL + Plan.BALUSTRADE_H)
 	end
 	-- the pit's floor, steps and rim rail: structure, locked
 	Kit.structural(pit)
@@ -531,7 +519,7 @@ function Systems.Lower(f)
 	local zVip, zRail = vipLevels()
 	Kit.box(vip, "Ledge", v[1], v[2], z0, v[3], v[4], zVip, F.EclipseFloor)
 	for _, pts in Club.vipRailLines() do
-		railRun(vip, "Rail", pts, zL, zRail)
+		Facade.balustradeRun(vip, "Rail", pts, zL, zRail)
 	end
 	-- a raised floor and its guards: structure, locked (the rail strips are their own chunk, unlocked)
 	Kit.structural(vip)
