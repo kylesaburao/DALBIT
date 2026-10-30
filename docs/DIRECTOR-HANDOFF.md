@@ -4,24 +4,19 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-10-29, resumed; publishing after 5c1 (see Live state).
+**Last updated:** 2026-10-29, before the director's compaction (see Live state).
 
-## Live state (2026-10-29, director k-bbq-roblox-7a): read this first
+## Live state (2026-10-29, written before the director's compaction): read this first
 
-The pause below is over. Resumed with b2 (5c1) and b1 (5s, then 5c2).
-- **Goal now (the user): "publish ASAP".** Order: b2 finishes 5c1 → the director's independent 5c1 review → brief 10 (ROADMAP 5p, preview publish: cleanup of the Building_* backups, the Rojo lock and test leftovers, a client check, the user's publish checklist) → the user publishes **publicly** (against the rec of a private test first). 5s and 5c2 ship afterwards as updates.
-- **5c1 (b2):** scope closed. Brief 08 items 14–17 carry every answer from this session: the corona (dimmed, shadowed), lasers on bursts (about 5.1/min, fade 0.75, **blue only**), the table pucks (bar tops, banquettes, sunken lounge, VIP rail; brighter and wider; no shadows), the violet/blue colour wash (heads as the wash; beams with the music, flaring on bursts, flash in place; haze filling the pit, thinning past it; white ambient mist; burst haze ×1.5), round forms kept (item 16). The user: "Other than that, assume approved and build for deploy". b2 is doing the final build, the Play check, the zone captures, the record step and the commit.
-- **5c1 director review: PASS (2026-10-29, ee37e94).** Reproduced independently by two Sonnet subagents, read-only:
-  - plan: columns 1611/0, drink rings 218/0, corona clearance 16/0 (tightest 3.20), walkability main 102/102 and lower 111/111; the SVG, Plan.luau (346 constants, 213 targets) and ContextPlan.luau are byte-identical;
-  - Studio: Building 13551 / 766342801 (13,178 parts, 270 lights, 187 shadowed, 0 unanchored, 17 ParticleEmitters, 30 Beams), context 8930 / 717132973, slice 487 / 393438148; all 23 scripts and the README (94557 / 809204188) equal their mirrors; nothing stray; no test attributes; Cue "Music";
-  - literals: none added outside Kit/Plan in the 5c1 diff (133 added numeric lines, all structural);
-  - docs: the DECISIONS 5c1 section covers items 14–17; SESSION-LOG, HANDOFF and README §18 carry the count and checksum.
-  Notes for later: Context.luau has about 31 pre-5c1 literals (yaw tables and the like); the user to judge the white mist (faint from the lounge) and the long shallow shafts (still somewhat wedge-like from the pit).
-- **5s (b1):** code on branch `5s` in the worktree ../k-bbq-roblox-5s (Snapshot.rows/diff, Kit.structural, locks gate). Brief 09: item 1 and its follow-up answered, item 8 answered, precondition amended. It waits for the release after 5c1's review.
-- **5c2 (b1):** layout fully answered (brief 08 items 18–20), plan on branch `5c2-layout` in ../k-bbq-roblox-5c2 (director-verified 2070/0, 320/0, 102/102, 172/172, UMBRA spine 12.05). Round 3 finishes in item 19. The build design is in progress.
-- **b1 now:** drafting the publish-readiness checklist (read-only) for brief 10.
-- **Peers:** b1 [cfe7fc], b2 [21b608]; dash-updater (a Sonnet subagent of this session).
-- **Standing (new, the user):** parallel work over serial (memory prefer-parallel-work).
+The pause below is over (resumed 2026-10-29 by director session `k-bbq-roblox-7a`). The user names the builders **b1** [cfe7fc] and **b2** [21b608]; reuse them if `ListAgents` still shows them. The Sonnet `dash-updater` is a subagent of this director session (reuse it by name while the session lasts; spawn a new one otherwise).
+
+- **Published (or about to be):** the user chose "Skip prep, publish now" and publishes 5c1's place as is, publicly (30 players, PC only first). The director gave the user the publish steps. **Ask the user whether it is published, and how the live F9 check went** (errors, audio, frame time with 187 shadowed lights).
+- **5c1 ECLIPSE (b2): DONE, ee37e94, director review PASS** (numbers in "5c1 director review" below). b2 is idle. The user runs b2's /compact after publishing; after it, b2 waits for a phase start. b2 is next for 5c3 (main floor) by the alternation, or brief 10 as an update.
+- **5p / brief 10 (preview publish): deferred** to a later update. b2's survey is recorded in the brief; the update needs the backup deletion (7 Building_* in ServerStorage), the Rojo lock, the README sync and the §2 checks.
+- **5s (b1): next to start.** Code is on branch `5s` (worktree ../k-bbq-roblox-5s). Brief 09 is answered (item 1 plus its follow-up, item 8, the amended precondition). **First action after the director resumes: release b1 into 5s** with a phase-start message. HEAD = latest main; b1 rebases `5s` onto it; Rojo (the user presses Connect; it now maps Workspace.README too); the lock cases for the new ECLIPSE pieces (DancePit, VipLedge, DjPlatform plinth, SunkenLounge) to the director; precondition snapshot = Building 13551 / 766342801, context 8930 / 717132973. b1 holds the place after the release.
+- **5c2 (b1, after 5s):** fully answered in brief 08 items 18–21 (the layout; round 3; round 4 UMBRA extras; round 5: a shallow duct over the trench and one west-room floor platform, both against rec, and the soban gets a grill). The plan is on branch `5c2-layout` (worktree ../k-bbq-roblox-5c2), director-verified at afa3b67: columns 2079/0, rings 320/0, spine 12.05, walkability 102/102 and 174/174. The build design is docs/detail-notes/5c2-layout/build-design.md on that branch.
+- **Logged for later:** ROADMAP 5d now also has the user's camera-against-the-floor music mute. The user may want the white mist stronger and the long shallow beams softer (follow-up update).
+- **Standing (new this session, in memory):** parallel work over serial; raise costly process rules with the user (also in DIRECTOR.md's binding rules); builders get compacted by the user, so nothing may live only in a session.
 
 ## Pause (2026-10-29): read this first
 
