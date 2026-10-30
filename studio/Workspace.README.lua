@@ -1558,12 +1558,12 @@ does not build them, so the Building snapshot is unchanged.
         and one stuck on every try is set onto its goal (the last resort,
         the reason warned). A walker making progress is never set onto
         anything. Hina rotates her DJ loops and reactions at the console.
-        The 12 are a fixed cast at every crowd level.
+        The dancers are a fixed cast at every crowd level.
   Club event   ServerStorage.DalbitClub: Event (boolean, the staff's event
         mode sets it) and EventDancers (the event-only dancers alive,
         Life's count). While Event is true every dancer and club guest
         dances and none sits (a sitter stands and goes to a spot), and
-        Kit.ClubLife.EventDancers extra dancers come by lift through the
+        Kit.ClubLife.EventDancers (as many as Dancers) extras come by lift through the
         club's door and vestibule as its customers do (Life's event
         parties, in EventLooks' looks). When it turns false the extras
         regroup inside the club's door and leave by lift, removed out of
@@ -1600,15 +1600,15 @@ like ECLIPSE LIFE's, not building geometry.
         Crowd (Configuration, made by Life when missing): Level, "Low",
         "Normal" (the default) or "Busy", written by servers only (the
         staff's Crowd verb and event mode); an unknown value reads as
-        Normal. A rise brings arrivals at the usual gap; a drop only
+        Normal. Kit.Npc.CrowdScale (Low 0.5, Busy 1.4) multiplies the
+        customer ceiling and its floor; the seat reserve holds at every
+        level. A rise brings arrivals at the usual gap; a drop only
         stops arrivals until the house has thinned, nobody sent home.
   ReplicatedStorage.DalbitHouse    Configuration: Kit.Npc.Client (the
         host's line) and the RemoteEvent HostLine.
   Workspace.DalbitHouse            the customers and the 17 staff, scaled
         1.2x, no name tags, each tagged DalbitNpc (5d's footsteps). Up to
-        36 customers at Normal, one fewer per player, at least 12, times
-        the crowd level's Kit.Npc.CrowdScale (Low 0.5, Busy 1.4), under
-        the seat reserve at every level; parties of 1-6
+        36 customers, one fewer per player, at least 12; parties of 1-6
         come and go by lift and take a whole table, keeping tables free
         for players. The host bows to HWA parties and to players leaving
         the main lift core, with "어서 오세요" over "Welcome to DALBIT".
