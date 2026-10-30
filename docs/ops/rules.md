@@ -84,8 +84,8 @@ phase. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
   captures) before it is accepted. Every brief that builds characters
   repeats this rule.
 - **The part cap:** total parts in `Workspace.Dalbit` plus
-  `Workspace.DalbitContext` at most 80,000 (the user's cap, 2026-10-28),
-  raised to about 250,000 with streaming for 5o (the user, 2026-10-30).
+  `Workspace.DalbitContext` at most about 250,000, with streaming (the user,
+  2026-10-30).
 
 ## The user's global rules
 

@@ -34,6 +34,12 @@ behaves oddly. The rules for using the place are in [place.md](place.md).
   `inspect_instance`, or ask the user, for what it can't read. For bulk
   instance creation, build chunks outside the DataModel, parent each, then
   `task.wait()` before the next.
+- **Long runs must yield.** Any gate, scan or build over a large tree
+  (tens of thousands of parts) runs in chunks with `task.wait()` between them,
+  or runs offline. A call that never yields keeps Studio frozen after the MCP
+  call times out, and it can't be stopped from outside. A non-yielding joints
+  run on the 72k-part district froze TestPlace2 for about 40 minutes
+  (2026-10-30). The district's joints gate runs offline only.
 - `multi_edit`: creates a script when the path doesn't exist (pass
   `className`, first edit with empty `old_string`); otherwise applies exact
   string replacements.
