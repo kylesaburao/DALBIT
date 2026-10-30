@@ -59,4 +59,8 @@ one paragraph on the pedestrians at landing.
    except where something blocks the way.
 4. Crossings: walkers wait at the curb facing across, cross only on the scramble, and are off the road before the cars'
    green (b1's car timeline).
-5. Looks: the Sonnet look-check against each look's intent from captures. No street look matches a house or club look.
+5. Leaving guests: a house party's car rides down to G and opens; the guests walk out of the car and the hall on foot
+   (no "set onto" warning on their way out), the doors wait until the cab is empty, and they walk off along the plaza
+   route and are gone only out of every player's range. With GuestMax guests already out, the next party's car opens
+   empty. A failed landing removes the party wherever its car stands.
+6. Looks: the Sonnet look-check against each look's intent from captures. No street look matches a house or club look.

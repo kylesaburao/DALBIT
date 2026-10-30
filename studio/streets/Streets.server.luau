@@ -156,13 +156,23 @@ local function walkGuest(wk, gen)
 	local npc = wk.npc
 	for _, p in { exitDoor, routes[wk.w.route].legs[1].a } do
 		local goal = worldOf(p)
-		local ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, S.Reach)
-		if not (alive and wk.gen == gen and npc.model.Parent) then
-			return
-		end
-		if not ok then
-			arrived, why = false, tostring(arrived)
-		end
+		-- the first path after the car's move down may find no navmesh yet (it rebuilds round the moved car): no path
+		-- is tried again until StuckTime has passed
+		local since = os.clock()
+		local ok, arrived, why
+		repeat
+			ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, S.Reach)
+			if not (alive and wk.gen == gen and npc.model.Parent) then
+				return
+			end
+			if not ok then
+				arrived, why = false, tostring(arrived)
+			end
+			local retry = not arrived and why == "NoPath" and os.clock() - since < cfg.StuckTime
+			if retry then
+				task.wait(S.Tick)
+			end
+		until not retry
 		if not arrived then
 			warn("Streets: guest " .. wk.name .. " set onto its way out: " .. tostring(why))
 			NpcWalk.setOnto(npc, goal)
@@ -305,10 +315,12 @@ end
 
 script.Destroying:Connect(function()
 	alive = false
+	StreetGuests.ready = false
 	folder:Destroy()
 	table.clear(StreetGuests.pending)
 	StreetGuests.count = 0
 end)
+StreetGuests.ready = true
 
 -- ---------------------------------------------------------------- the pass
 local last = workspace:GetServerTimeNow()
