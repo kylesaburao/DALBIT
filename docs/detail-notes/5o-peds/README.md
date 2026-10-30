@@ -36,8 +36,9 @@ pedestrians on its own branch, offline, while it waits for the place. The interf
 
 ## Landing
 
-The runtime reads `ServerStorage.DalbitContext.DistrictPlan`, which needs b1's mapping in `default.project.json` (asked
-2026-10-30). The runtime needs 6a's `ServerScriptService.DalbitNpcs` (NpcBody, NpcWalk, NpcLooks) and `Kit.Npc`, so `5o-peds` lands
+The runtime reads `ServerStorage.DalbitContext.DistrictPlan`, which b1's 5o maps. b1 confirmed (2026-10-30) that
+LEVELS are walking surfaces (the roadway half a stud below the street level, a curb step) and that the stairs and
+escalators have 1-stud risers, so `GROUND_Z + z` is a path goal at every level. b1 merges `5o-peds` into 5o. The runtime needs 6a's `ServerScriptService.DalbitNpcs` (NpcBody, NpcWalk, NpcLooks) and `Kit.Npc`, so `5o-peds` lands
 after 6a is on main. It merges into 5o (or main) once both are there. The branch carries no 6a files itself, because
 merging 6a into it would mean resolving 5o's lift rewrite, which is b1's. The README's district section (b1's) gets
 one paragraph on the pedestrians at landing.
