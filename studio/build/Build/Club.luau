@@ -883,7 +883,7 @@ function Club.hazeMachine(name, x, y, z, yaw, haze)
 end
 
 -- A haze box (item 17): in m an invisible box HazeWash over plan rect r from z0 to z1 (no collision, touch,
--- query or shadow, so no ray, laser or beam stops on it), with a ParticleEmitter `name` filling its volume at
+-- query, sound or shadow, so no ray, laser, beam or sound path stops on it), with a ParticleEmitter `name` filling its volume at
 -- `rate` puffs a second: broad soft puffs (HAZE_SIZE, HAZE_TEXTURE, living HAZE_LIFE to half of it) that drift and
 -- turn slowly and fade in and out over their life (HAZE_WASH_FADE) to transparency t, additive and self-lit
 -- (LightEmission 1, LightInfluence 0) in `color` at `brightness`, on when `on`. The colour wash's boxes (name Haze)
@@ -892,6 +892,7 @@ end
 function Club.hazeBox(m, name, r, z0, z1, rate, t, color, brightness, on)
 	local box = Kit.box(m, "HazeWash", r[1], r[2], z0, r[3], r[4], z1, P.Invisible, { decor = true, CastShadow = false })
 	box.CanQuery = false
+	box.AudioCanCollide = false
 	local e = Instance.new("ParticleEmitter")
 	e.Name = name
 	e.Shape = Enum.ParticleEmitterShape.Box
