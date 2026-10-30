@@ -662,11 +662,11 @@ function Systems.Sound(f)
 		-- the portal's two halves
 		Portal = { centre({ Plan.INT_X, 0, Plan.PORTAL_X1, half }, zM), centre({ Plan.INT_X, half, Plan.PORTAL_X1, PLATE }, zM) },
 		Hwa = on(Plan.LOUNGE_GROUPS, zL),
-		-- the DJ, the dance floor's corners, the VIP ledge and the service bar
+		-- the DJ, the dance floor's corners, the VIP ledge, the service bar and the SW corner's wall speaker
 		Eclipse = {
 			centre(Plan.DJ_PLATFORM, zL), { Plan.DANCE[1], Plan.DANCE[2], zL }, { Plan.DANCE[3], Plan.DANCE[2], zL },
 			{ Plan.DANCE[1], Plan.DANCE[4], zL }, { Plan.DANCE[3], Plan.DANCE[4], zL }, centre(Plan.VIP_LEDGE, zL),
-			centre(Plan.SERVICE_BAR, zL),
+			centre(Plan.SERVICE_BAR, zL), { Plan.CLUB_SW_SOUND[1], Plan.CLUB_SW_SOUND[2], zL },
 		},
 		Umbra = on(Plan.UMBRA_CHANDELIERS, zL),
 	}
@@ -1769,6 +1769,8 @@ local function clubRig(f)
 	end
 	local bs, sb = Plan.CLUB_BAR_SPEAKER, Plan.SERVICE_BAR
 	Club.wallSpeaker("BarSpeaker", bs[1], bs[2], Plan.CLUB_RIG_MIN_Z, { sb[3], bs[2], zL + D.SOUND_Z }).Parent = m
+	local ws, wa = Plan.CLUB_SW_SPEAKER, Plan.CLUB_SW_SOUND
+	Club.wallSpeaker("SwSpeaker", ws[1], ws[2], Plan.CLUB_RIG_MIN_Z, { wa[1], wa[2], zL + D.SOUND_Z }).Parent = m
 	flush(f)
 	m, flush = Kit.chunk("Haze")
 	for i, q in Plan.CLUB_HAZE do
