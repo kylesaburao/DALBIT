@@ -183,6 +183,10 @@
         "Claims": {
           "$path": "studio/npc/Claims.luau",
           "$ignoreUnknownInstances": true
+        },
+        "SeatGroups": {
+          "$path": "studio/npc/SeatGroups.luau",
+          "$ignoreUnknownInstances": true
         }
       }
     },

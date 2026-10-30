@@ -1985,6 +1985,33 @@ Kit.Npc = {
 	-- arrivals
 	ArrivalGap = { 15, 35 },    -- seconds between parties: the house refills about as fast as parties finish
 	RetryGap = 5,               -- seconds before a party that could not be seated is tried again
+	-- seat groups (SeatGroups, docs/detail-notes/6a/seat-groups.md): the zones whose seats take customers, each
+	-- with its venue; a zone left out takes none (Main.Lounge is the waiting lounge, Main.Hall has standing tables
+	-- only, Portal.Garden's loungers and benches are the garden's)
+	Zones = {
+		["Main.Dining"] = "Hwa",
+		["EastWing.Dining"] = "Hwa",
+		["Portal.Terrace"] = "Hwa",
+		["Lower.Bar"] = "Hwa",
+		["Lower.Communal"] = "Hwa",
+		["Lower.BarLounge"] = "Hwa",
+		["Lower.Rooms"] = "Hwa",
+		["Lower.HwaOpen"] = "Hwa",
+		["Lower.Umbra"] = "Umbra",
+		["Lower.Eclipse"] = "Eclipse",
+	},
+	-- tables built outside any zone (the vertical slice's), each counted in its neighbours' zone: the children of
+	-- folder (a path under the Building) whose names match name
+	Strays = {
+		{ folder = "Main.Furniture", name = "^GrillTable_", zone = "Main.Dining" },
+		{ folder = "Portal", name = "^TerraceGrill_", zone = "Portal.Terrace" },
+	},
+	BarRun = 2,                 -- stools per bar group: couples at a bar; a run's odd stool is a single's
+	CommunalRun = 2,            -- stool pairs (one each side, facing) per communal counter group: two facing two
+	PlayerNear = 6,             -- studs (flat) from a table's centre where a standing player holds it: about a six-seat
+	                            -- grill table's corner chair, so a player stepping up to sit counts, the next table not
+	SeatFloorProbe = Plan.Z_MAIN - Plan.Z_LOWER, -- how far under a seat its floor is looked for: a storey, more
+	                            -- than any seat stands above its floor
 }
 
 return Kit
