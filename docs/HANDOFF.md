@@ -20,9 +20,9 @@ place's `Workspace.README`.
   Dalbit's own tower, air taxis); lighting, zoned sound, the sky's day cycle
   and weather (5d); ECLIPSE's life (12 NPC dancers and Hina the NPC DJ, the
   dance HUD; published). Every linear member meets flush (5j).
-- Still to come: 6a NPCs, 5o (the ground city, the lifts and the Sky
-  Garden; built offline on branch `5o`, its place work after 6a), then the
-  gameplay phases. The phase order and each phase's status:
+- Live since 2026-10-30: 5o (the ground city, the lifts and the Sky Garden;
+  in DALBIT from main 5820ad6, 147,590 parts of the 250,000 cap), awaiting
+  the director's review. Still to come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
   [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
   live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),
   "Live state".

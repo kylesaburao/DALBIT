@@ -2110,10 +2110,10 @@ detail (phase 5c1), HWA lower and UMBRA in full detail (phase 5c2), every
 joint built by the joint rule (phase 5j) and the main floor, portal and east
 wing in detail with the restrooms, lobbies and stair (phase 5c3), and its
 sound for phase 5d (section 14). The place's live Building is built from
-main 4a882e9 (phases 5c3 and 5d): 50,588 parts, 396 lights (233 casting
-shadows), Snapshot.rows 51566 / 5952460 (building.sums, one row per
-system, zone and Props folder), 5,905 structural parts; the slice 536 parts,
-vertical-slice.sums 545 / 227674723. The cap is about 250,000 parts for the
+main 5820ad6 (phases 5c3, 5d and 5o's lift leaves): 50,588 parts, 396 lights,
+5,881 structural parts (all locked), 0 unanchored, 650 seats; the 24 lift
+landing leaves are unlocked and not structural (section 22); the slice 536
+parts, vertical-slice.sums 545 / 227674723. The cap is about 250,000 parts for the
 whole place (Dalbit, the context, the Sky Garden and the ground district),
 with streaming (phase 5o). Its root also holds Ambient, the client motion
 script (section 13). One folder per system; the fit-out sits in zone folders
@@ -2438,19 +2438,16 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   dance's stop on sitting is checked by reading only; DJ control by
   players and Hina yielding the decks are a later phase.
 
-- Phase 5o's place work (docs/detail-notes/5o/place-runbook.md), after 6a:
-  the preconditions; the Building rebuild for the unlocked lift leaves and
-  the context, district and Sky Garden builds and swaps; the fall height;
-  the locks gate; the Building's joints and coplanar gate offline; one
-  short Sonnet Play run (the ride G, 181, 150, 151 with the HUD and the
-  lift camera rumble, the street and the garden on foot, the console);
-  three captures (the street, the Sky Garden, the HUD); the close. The
-  place's numbers in sections 18, 20 and 23 to 25 are TBD until then. The
-  12-pair ride matrix, the per-item Studio looks, the two-player rides and
-  the sound and sky checks are in docs/ops/release-check.md section 5.
+- Phase 5o is live in DALBIT (the runbook docs/detail-notes/5o/place-runbook.md
+  was run 2026-10-30). Still open: the Sky Garden pool's look at night, for
+  the user to judge (the basin is BlackStone under Context.Finish.GardenWater,
+  section 24); the two-player rides; the 12-pair ride matrix, the per-item
+  Studio looks and the sound and sky checks, all in docs/ops/release-check.md
+  section 5.
 - Streaming radii: StreamingTargetRadius and StreamingMinRadius can't be
-  read from execute_luau; the user reads them for the record (the
-  walkers' bodies appear inside StreamingTargetRadius plus a margin).
+  read from execute_luau; the user read StreamingTargetRadius from
+  Properties, and Kit.Streets.StreamRadius (1024) mirrors it (the walkers'
+  bodies appear inside it plus a margin).
 - The 5o offline harnesses outside the repo (TOOLING "5o offline
   harnesses"): the Sky Garden, buildings and shops, traffic and context
   counts and b2's 5o joints harness live in session scratchpads until
@@ -2461,10 +2458,11 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 Workspace.DalbitContext, built by Context.build from the kit in
 ServerStorage.DalbitContext: the skyline, Dalbit's own tower and the air
 taxis (sections 13, 16), every tower at full detail from the ground
-(section 21), and the Sky Garden model (section 24). Built in Studio by
-b1's test build (TestPlace2): 27,088 parts with the garden, no lights in
-the towers. The place's own counts: TBD. No snapshot rows or .sums for the
-new context.
+(section 21), and the Sky Garden model (section 24). Built in DALBIT
+(2026-10-30, from main 5820ad6): 20,015 parts without the garden (0 lights,
+19,879 structural) and 27,088 with it; the locks gate passes (the garden's
+22,745 structural, all locked; 4,343 not structural, none locked). No
+snapshot rows or .sums for the new context.
 The skyline's and the own tower's parts are structural and locked (section
 17 item 9); the taxis (8 craft of 17 parts, 136) are not.
   Skyline    A Folder with one Persistent model per slot (NW, NE-a with
@@ -2566,8 +2564,8 @@ The base        The near towers meet the district at their street lobby
                 podium round the G lobby hall (OWN.lobby_floors), which
                 the district builds.
 Streaming       Each tower one Persistent model (section 20).
-Counts          Context with the garden 27,088 parts in Studio (b1's
-                TestPlace2 build; the place's own build TBD).
+Counts          Context with the garden 27,088 parts in DALBIT, 20,015
+                without the garden.
 
 
 22. THE LIFTS (phase 5o; docs/detail-notes/5o/lifts.md)
@@ -2632,9 +2630,16 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
 Gates           The offline tests (studio/lifts/tests/run.luau,
                 lifts.luau). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
-                console (b1's TestPlace2: 151 to 181 flush; 181 to G
-                about 9 s; the HUD only inside). The 12-pair matrix and
-                the two-player rides are in docs/ops/release-check.md.
+                console (DALBIT, one player: 151 to G, G to 181, 181 to 150
+                and 150 to 151 all land flush, root Y the floor plus 3.8;
+                9.0 s far and 4.0 s for the 150 to 151 hop, the doors
+                opening each time; the HUD only inside a car, reading 거리
+                STREET, 아래층 LOWER, 달빛 DALBIT and 하늘정원 SKY GARDEN;
+                the rumble's roll at most 0.14 degrees, mid-ride 0.072 on
+                far rides against 0.032 on the hop, 0 at the doors and
+                stopped on death). The 12-pair matrix and the two-player
+                rides are in docs/ops/release-check.md. Capture:
+                docs/context-captures/5o/hud_dalbit.jpg.
 
 
 23. THE GROUND DISTRICT (phase 5o)
@@ -2684,8 +2689,9 @@ Traffic         40 original 2100 EVs of six types (sedans, two-seaters,
                 CarModel. Cars are decor: no collision, not structural.
 Walkers         24 R15 pedestrians on 8 routes from 6a's system and their
                 own street look pool (5o-peds, b4): positions on the
-                server, bodies near players; README text TBD at the
-                5o-peds merge.
+                server, bodies within Kit.Streets.StreamRadius (1024,
+                mirroring DALBIT's StreamingTargetRadius) plus a margin of
+                a player. The street walk had no falls.
 Furniture       Street lamps (StreetLamp, on from blue hour: Kit
                 dayNight), benches with Seats, trees, bollards, the
                 transit stop, the pool, signals' poles; uprights at street
@@ -2701,9 +2707,13 @@ Lock            Walkable and fixed pieces structural (slabs, curbs, decks,
                 stairs, buildings' shells and signs, the shops' interior
                 shells); furniture, lamps, signal lenses, light boxes,
                 open leaves and cars not.
-Counts          69,763 parts, world Y -2015 to -1871 in b1's TestPlace2
-                build; the place's own counts: TBD. No snapshot rows or
-                .sums for the district.
+Counts          In DALBIT: 69,914 parts, 422 lights, 56,859 structural
+                (all locked), 13,055 not structural (none locked), 78
+                seats, 2 scripts, 63 audio players; the locks gate passes.
+                No snapshot rows or .sums for the district. Captures:
+                docs/context-captures/5o/5o-street-E-pavilion.jpg and
+                5o-G-entrance-inside.jpg (Dalbit's G entrance, one clear
+                24-stud opening, DECISIONS 5o-31).
 
 
 24. THE SKY GARDEN (phase 5o)
@@ -2737,9 +2747,13 @@ Model           Workspace.DalbitContext.SkyGarden, its sub-models Atomic;
                 the pool, stepping stones and the jeongja's structure;
                 telescopes, plates, benches, lanterns, cushions, the tea
                 table, lights, plants and rocks not.
-Counts          16 seats offline; the garden's parts are in the Context's
-                27,088 in b1's TestPlace2 build. No snapshot rows or
-                .sums for the garden.
+Counts          In DALBIT: 7,073 parts, 30 lights, 16 seats, 2,866
+                structural; its parts are in the Context's 27,088. The
+                pool's water is Context.Finish.GardenWater (Glass, rgb(34,
+                62, 66), Transparency 0.4, Reflectance 0.2) over a
+                BlackStone basin; its look at night is the user's to judge.
+                No snapshot rows or .sums for the garden. Capture:
+                docs/context-captures/5o/5o-skygarden-181.jpg.
 
 
 25. FLOORS AND LANDINGS: G, 150, 151, 181 (phase 5o)
@@ -2765,8 +2779,8 @@ Workspace; Lifts.start serves the floors whose lobbies are built.
 Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z,
                 -2040: two floor modules under the ground, under the
                 district's lowest part (district_plan.py check F), so a
-                player at the street is never removed (Build5o.settings;
-                the place's value TBD until the place run).
+                player at the street is never removed (Build5o.settings
+                wrote -2040 in DALBIT).
 
 
 26. THE REACH BAND (phase 5o)

@@ -1,8 +1,9 @@
 # 5o place runbook (b1's place work after 6a)
 
 The ordered steps that put phase 5o into the place DALBIT (placeId `104997607967276`) and gate it. Written offline
-(step G). The expected numbers are b1's real build in Studio (TestPlace2, from the 5o worktree, 2026-10-30), with
-the offline mock's where no Studio number exists ("offline"). Every Studio step names its call: `execute_luau`
+(step G) and run in DALBIT on 2026-10-30 (main 5820ad6). The expected numbers are DALBIT's, as measured; b1's
+TestPlace2 build (5o-28) is the earlier record, and the offline mock's stand where no Studio number exists
+("offline"). Every Studio step names its call: `execute_luau`
 (datamodel Edit unless stated), `start_stop_play`, `screen_capture`, `character_navigation`, `user_keyboard_input`.
 A gate script runs by passing its file's whole text to `execute_luau`.
 
@@ -107,8 +108,8 @@ return _G.B5.swap("context", _G.ctx)   -- the old context to ServerStorage.Dalbi
 _G.dist = Instance.new("Folder")
 return _G.B5.spawn("district", _G.dist)
 ```
-Poll `return _G.B5.status("district")`. Expected: **about 70k parts** (Studio, 4.2 s; TestPlace2 69,763; world Y -2015 to
--1871), 77 seats, 2 scripts (CarMotion and StreetSound, cloned enabled), 0 unanchored; no warnings
+Poll `return _G.B5.status("district")`. Expected: **about 70k parts** (DALBIT 69,914, 422 lights; world Y -2015 to
+-1871), 78 seats, 63 audio players, 2 scripts (CarMotion and StreetSound, cloned enabled), 0 unanchored; no warnings
 (District warns when Shophouse, Traffic or DistrictSound fails to load: read `get_console_output`). The walkers are
 5o-peds' runtime bodies, not in this count.
 ```lua
@@ -143,7 +144,7 @@ StreamingEnabled) for the record: 5o-peds gives a walker a body inside Streaming
 before the gate's text (it is fast on all three). Pass: every structural part locked and anchored; 0 non-structural
 locked. `Workspace.DalbitLifts` is left out on purpose: nothing in it is structural (LiftBuild), and the gate fails a
 root with no structural part; it exists only in Play. Then the part counts per root against the cap (about 250,000;
-TestPlace2: Building 50,423, Context with the garden 27,088, District 69,763, **147,274** in all):
+DALBIT: Building 50,588, Context with the garden 27,088, District 69,914, **147,590** in all):
 ```lua
 local out, n = {}, 0
 for _, r in { workspace.Dalbit.Building, workspace.DalbitContext, workspace.DalbitDistrict } do
@@ -185,6 +186,9 @@ checks are in `docs/ops/release-check.md` section 5.
 
 ## 7. Showcase captures
 
+DALBIT's captures (2026-10-30) are in `docs/context-captures/5o/`: `5o-street-E-pavilion.jpg`, `5o-G-entrance-inside.jpg`,
+`5o-skygarden-181.jpg` and `hud_dalbit.jpg`.
+
 Save each by copying the file `screen_capture` names into `docs/context-captures/5o/` (TOOLING "Saving a capture"),
 with its camera in the record:
 1. **The street**: Dalbit's plaza from the boulevard's north sidewalk toward the G hall and the canopy, at eye height,
@@ -196,6 +200,6 @@ with its camera in the record:
 
 1. Delete the backups once the locks gate passes (the builder's standing yes for its own backups): `Building_Pre5o`,
    `DalbitContext_Pre5o`, and `DalbitDistrict_Pre5o` / `SkyGarden_Pre5o` if a rebuild made them.
-2. Fill the TBDs in README sections 17, 18, 20 to 26, HANDOFF, DECISIONS (5o) and ROADMAP with the place's part
-   counts.
+2. Fill the TBDs in README sections 17, 18, 20 to 26, STATE, HANDOFF and DECISIONS (5o) with the place's part
+   counts (done 2026-10-30, 5o-32); the director marks ROADMAP.
 3. Tell the user to save the place.

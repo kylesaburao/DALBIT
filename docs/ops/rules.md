@@ -83,9 +83,10 @@ phase. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
   judges every NPC or uniform outfit against its intended look (from
   captures) before it is accepted. Every brief that builds characters
   repeats this rule.
-- **The part cap:** total parts in `Workspace.Dalbit` plus
-  `Workspace.DalbitContext` at most about 250,000, with streaming (the user,
-  2026-10-30).
+- **The part cap:** total parts in the whole place (`Workspace.Dalbit`,
+  `Workspace.DalbitContext` with the Sky Garden, and `Workspace.DalbitDistrict`)
+  at most about 250,000, with streaming (the user, 2026-10-30; brief 15 section
+  1, DECISIONS 5o-1).
 
 ## The user's global rules
 
