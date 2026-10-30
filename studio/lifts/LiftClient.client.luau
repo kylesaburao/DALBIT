@@ -15,6 +15,11 @@
 -- its English one; lit in brass while it is one of the car's calls), and door open and door close. The buttons fire
 -- LiftRequest (car, "Floor", floor), (car, "Open") and (car, "Close"). Sized in shares of the screen with an
 -- aspect-ratio constraint, so it fits a phone; buttons take touch, mouse and gamepad (Activated).
+-- Rumble. While the player's car is Riding and their character is alive, the camera takes the ride's jolt, rumble and
+-- settle (ReplicatedStorage.DalbitLifts.Rumble, from the car's RideT0 and RideDuration): bound to the render step just
+-- after the camera's update, laid on its fresh CFrame each frame, and taken back off just before the next update, so
+-- the camera's own control and zoom never see it and it never accumulates. Unbound, with the offset taken off, as soon
+-- as the ride ends, the player leaves the car (the HUD hides), or the character dies or respawns.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitLifts.LiftClient. Mirror of studio/lifts/LiftClient.client.luau
 -- in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -297,10 +302,89 @@ local function light(entry, lit: boolean)
 	end
 end
 
+-- ---------------------------------------------------------------- the ride's rumble
+local Rumble = require(folder:WaitForChild("Rumble"))
+local RUMBLE = setmetatable({}, { -- Rumble's values (Kit.Lifts.Rumble and RideFar), read from Config by name
+	__index = function(_, name)
+		return cfg(name)
+	end,
+})
+local UNDO, SHAKE = "LiftRumbleUndo", "LiftRumble" -- the render step bindings' names
+local shaking = false -- bound
+local applied, shaken = CFrame.identity, nil -- the offset laid on, and the camera it is on
+
+-- the car state the player is riding in, while their character is alive with a root
+local function riding(): Instance?
+	local s = cars:FindFirstChild(player:GetAttribute(cfg("PlayerAttribute")) or "")
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if s and s:GetAttribute("Riding") and humanoid and humanoid.Health > 0 and humanoid.RootPart then
+		return s
+	end
+	return nil
+end
+
+-- takes the offset back off the camera it was laid on
+local function undo()
+	if shaken and applied ~= CFrame.identity then
+		shaken.CFrame *= applied:Inverse()
+	end
+	applied, shaken = CFrame.identity, nil
+end
+
+local function stopRumble()
+	if shaking then
+		shaking = false
+		RunService:UnbindFromRenderStep(UNDO)
+		RunService:UnbindFromRenderStep(SHAKE)
+	end
+	undo()
+end
+
+local function startRumble()
+	if shaking then
+		return
+	end
+	shaking = true
+	-- before the camera's update: last frame's offset off, so the camera works from its own CFrame
+	RunService:BindToRenderStep(UNDO, Enum.RenderPriority.Camera.Value - 1, undo)
+	-- after it: this frame's offset on, at the ride's time on the server clock
+	RunService:BindToRenderStep(SHAKE, Enum.RenderPriority.Camera.Value + 1, function()
+		local s = riding()
+		local camera = workspace.CurrentCamera
+		if not (s and camera) then
+			stopRumble()
+			return
+		end
+		local t0, d = s:GetAttribute("RideT0"), s:GetAttribute("RideDuration")
+		if t0 and d then
+			local x, y, roll = Rumble.at(workspace:GetServerTimeNow() - t0, d, RUMBLE)
+			applied, shaken = CFrame.new(x, y, 0) * CFrame.Angles(0, 0, roll), camera
+			camera.CFrame *= applied
+		end
+	end)
+end
+
+-- a death, a departing character or a new one takes the rumble off at once
+local function watchCharacter(character: Model)
+	stopRumble()
+	character:WaitForChild("Humanoid").Died:Connect(stopRumble)
+end
+player.CharacterAdded:Connect(watchCharacter)
+player.CharacterRemoving:Connect(stopRumble)
+if player.Character then
+	task.spawn(watchCharacter, player.Character)
+end
+
 local function hud(t: number)
 	current = player:GetAttribute(cfg("PlayerAttribute"))
 	local s = current and cars:FindFirstChild(current)
 	gui.Enabled = s ~= nil
+	if riding() then
+		startRumble()
+	else
+		stopRumble()
+	end
 	if not s then
 		return
 	end

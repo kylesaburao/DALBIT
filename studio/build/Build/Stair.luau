@@ -131,7 +131,8 @@ function Stair.stair(folder, name)
 		Kit.box(m, "WestStep" .. k, w0, ya, top - (k == n and slab or riser), w1, yb, top, c)
 	end
 	local yLow = ly + tread
-	sloped(m, "WestWaist", w0, w1, yLow, zL - slab, vy1, zM - riser - slab, slab, c)
+	-- the waist COPLANAR_SET in from the steps' sides, so its sides and theirs aren't one plane
+	sloped(m, "WestWaist", w0 + D.COPLANAR_SET, w1 - D.COPLANAR_SET, yLow, zL - slab, vy1, zM - riser - slab, slab, c)
 	-- east flight: from the landing down to the lower floor, solid to the deck
 	for k = 0, n - 1 do
 		local top = zL - k * riser

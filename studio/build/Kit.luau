@@ -75,6 +75,7 @@ Kit.Palette = {
 	LedWhite = { M.Neon, rgb(222, 228, 236) },          -- ECLIPSE only: cool-white LED strips (F14, F16)
 	PolishedBlack = { M.Marble, rgb(24, 24, 26), Reflectance = 0.25 }, -- ECLIPSE dance pit: polished black stone (F15)
 	TealVelvet = { M.Fabric, rgb(24, 78, 82) },         -- UMBRA seating (U4, U6)
+	RoyalVelvet = { M.Fabric, rgb(30, 44, 112) },       -- UMBRA's second velvet: half its lounge clusters (5c3-27)
 	Lacquer = { M.SmoothPlastic, rgb(22, 24, 30), Reflectance = 0.12 }, -- UMBRA walls, furniture frames, ceiling
 	Crystal = { M.Glass, rgb(240, 232, 214), Transparency = 0.35 }, -- UMBRA chandelier drops
 	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
@@ -87,6 +88,11 @@ Kit.Palette = {
 	CharcoalWool = { M.Fabric, rgb(62, 60, 58) },      -- HWA lower upholstery: darker than the Charcoal walls, warmer than Hood
 	CognacLeather = { M.Leather, rgb(92, 58, 38) },    -- the reading nook's armchairs: a warm cognac against the charcoal
 	ExitGreen = { M.Neon, rgb(40, 160, 90) },          -- exit signs only, small and dim: the one exception to no painted accents
+	-- phase 5c3 (the user, items 7 and 23; starting values, shown at the end review)
+	OatmealLinen = { M.Fabric, rgb(196, 182, 156) },   -- main-floor upholstery (item 7): a warm oatmeal, darker than the
+	                                                   -- cabana cream so the seats read against the pale Oak
+	Celadon = { M.SmoothPlastic, rgb(150, 178, 158), Reflectance = 0.15 }, -- celadon vases and small ceramics only
+	                                                   -- (item 23): tilted cool so it still reads green under the 2800 K light
 }
 -- Which palette entry each piece uses, where the choice is a finish decision.
 Kit.Finish = {
@@ -126,6 +132,7 @@ Kit.Finish = {
 	Bookcase = Kit.Palette.Walnut,            -- both UMBRA bookcase doors (F17): the shelves' side
 	BookcaseInside = Kit.Palette.Lacquer,     -- their plain UMBRA-side panel, matching UMBRA's walls (U8)
 	UmbraSeat = Kit.Palette.TealVelvet,       -- UMBRA upholstery: chairs, banquettes, booths, stools
+	UmbraSeatRoyal = Kit.Palette.RoyalVelvet, -- UMBRA's royal-blue lounge clusters: their seats and rug fields (5c3-27)
 	UmbraFrame = Kit.Palette.Lacquer,         -- UMBRA furniture frames and bases, bulkhead, coffers, pilasters
 	UmbraGold = Kit.Palette.Gold,             -- UMBRA gold detailing (U6)
 	TintedGlass = Kit.Palette.EclipseGlass,   -- the lower facade's tinted runs (Plan.TINTED_GLASS)
@@ -176,6 +183,10 @@ Kit.Finish = {
 	UmbraWicker = { Kit.Palette.Fabric[1], Kit.Palette.Oak[2] }, -- UMBRA's fan blades: pale oak in a woven material
 	-- onggi glaze (item 21): Walnut's colour in the tableware's SmoothPlastic, a dark brown glaze, as ShaftCore composes
 	Onggi = { Kit.Palette.Ceramic[1], Kit.Palette.Walnut[2] },
+	-- the main floor and everything else (phase 5c3)
+	MainSeat = Kit.Palette.OatmealLinen,      -- main-floor upholstery: chairs, stools, booths, banquettes, cushions
+	Vase = Kit.Palette.Celadon,               -- the hall's celadon vases and the 2-tops' bud vases
+	Moon = { Kit.Palette.Fabric[1], Kit.Palette.Fabric[2] }, -- the hall's moon: the light shaft's cream core, backlit
 }
 -- Book spines on the bookcase shelves, in turn.
 Kit.Finish.Books = {
@@ -304,10 +315,11 @@ Kit.Motion = {
 	FanSpeed = 45,                  -- degrees a second: a slow wicker fan, one turn in 8 s
 	SwayAngle = 2,                  -- degrees a canopy leans either way
 	SwayPeriod = 7,                 -- seconds: one sway and back
-	SteamRate = 2,                  -- puffs a second from a stone pot
-	SteamLife = 2.5,                -- seconds each puff lives
-	SteamSpeed = 0.4,               -- studs a second it rises
-	SteamSize = 0.6,                -- a puff's size
+	SteamRate = 1.5,                -- puffs a second from a stone pot: a thin wisp, not a cloud
+	SteamLife = 3,                  -- seconds each puff lives
+	SteamSpeed = 0.3,               -- studs a second it rises: slow
+	SteamSize = 0.4,                -- a puff's size, growing to twice it: about a stone pot's width (the smoke
+	                                -- texture, SteamTexture, fills its square, so a puff reads its full size)
 	SteamTransparency = 0.85,       -- faint
 	Range = 120,                    -- studs from the camera within which the script moves anything
 }
@@ -317,6 +329,10 @@ Kit.Motion = {
 -- volume. The music was picked by length, library and title (a track can't be heard from a
 -- script); the user's Play review is the audition.
 Kit.Sound = {}
+-- HWA's music level: its emitters cover the whole of HWA and overlap (Kit.Sound.Zones.Hwa), so each track plays this low
+-- to put the floor at about the main floor's dining level (DECISIONS 5d-34; the field's model,
+-- docs/detail-notes/5d/tools/hwa_field.py)
+local HWA_MUSIC = 0.08
 Kit.Sound.Assets = {
 	LobbyHum = { id = 9125446564, name = "Command Room Tone Deep Air Conditioning Hum 2 (PSE)",
 		why = "the lift lobby's muffled hum", volume = 0.4 },
@@ -325,48 +341,711 @@ Kit.Sound.Assets = {
 		why = "the hall DJ: deep house for an arrival hall", volume = 0.5 },
 	MusicDining = { id = 1842214884, name = "Mellowment (APM)",
 		why = "quiet music in the dining zones: the longer, mellower of the two APM candidates", volume = 0.3 },
-	Sizzle = { id = 9114542867, name = "Fry Or Sizzle 1 (PSE)", why = "the grills in the dining zones", volume = 0.3 },
+	Sizzle = { id = 9114542867, name = "Fry Or Sizzle 1 (PSE)", why = "the grill tables: the first sizzle loop",
+		volume = 0.3 },
 	Wind = { id = 9114057128, name = "Desert Wind Whistley Light Gusts 2 (PSE)", why = "wind in the open portal",
 		volume = 0.4 },
 	Leaves = { id = 9116248034, name = "Leaf Movement 3 (PSE)", why = "the portal garden's trees; no birds at 600 m",
 		volume = 0.3 },
 	MusicLower = { id = 110831173378858, name = "Moonlight Lounge (DistroKid)",
-		why = "deeper, slower music on the lower floor; Dalbit is moonlight", volume = 0.35 },
+		why = "deeper, slower music on the lower floor; Dalbit is moonlight", volume = HWA_MUSIC },
+	-- 3/7 of the music's level (7.4 dB under it), the balance tuned in phase 5b
 	BarWalla = { id = 9112746607, name = "Bar Walla Los Angeles 1 (PSE)",
-		why = "bar sounds on the lower floor, low so the talk stays a murmur", volume = 0.15 },
+		why = "HWA's walla: a small crowd at a bar with glass and ice, low so the talk stays a murmur",
+		volume = HWA_MUSIC * 3 / 7 },
 	MusicEclipse = { id = 132406979286759, name = "Modern Techno Instrumental Mix (DistroKid)",
 		why = "the club's set: the longest techno candidate, so the fewest repeats", volume = 0.8 },
 	MusicUmbra = { id = 92315202227466, name = "Blue Hour Jazz (DistroKid)", why = "low, close jazz in the speakeasy at dusk",
 		volume = 0.3 },
 	UmbraTone = { id = 9125446543, name = "Deep AC Hum 1 (PSE)", why = "UMBRA's low room tone", volume = 0.15 },
+
+	-- playlist tracks (DECISIONS 5d-10), each at its zone's in-use track's volume; the user's Play review is the
+	-- audition
+	DjSmoothHorizon = { id = 129946272187651, name = "Smooth Horizon (DistroKid, Aura Veraz)",
+		why = "the hall DJ: the in-use track's deep-house lounge family, smooth", volume = 0.5 },
+	DjAfterhours = { id = 136675939357510, name = "Afterhours Vibe (DistroKid, Aura Veraz)",
+		why = "the hall DJ: the same album, an after-hours tone for the evening", volume = 0.5 },
+	DjSerenityBay = { id = 102043756780351, name = "Serenity Bay (DistroKid, Chillout Lounge Music)",
+		why = "the hall DJ: over four minutes of lounge house, so few changes", volume = 0.5 },
+	DjHouseInTheSky = { id = 1835490471, name = "House In The Sky (APM, After In Paris)",
+		why = "the hall DJ: an APM nu-jazz house cue (a Roblox-held catalogue) named for a tower in the sky",
+		volume = 0.5 },
+	DiningQuietJazz = { id = 122197983100024, name = "Quiet Jazz for Restaurant Nights (DistroKid, ARVO Ambient Field)",
+		why = "the dining zones: quiet restaurant jazz, over four minutes", volume = 0.3 },
+	DiningTableForTwo = { id = 134524664210033, name = "Table for Two (DistroKid, ARVO Ambient Field)",
+		why = "the dining zones: the same restaurant-jazz album", volume = 0.3 },
+	DiningNearTheWindow = { id = 138384476501129, name = "Background Jazz Near the Window (DistroKid, ARVO Ambient Field)",
+		why = "the dining zones: the same album; tables by the glass", volume = 0.3 },
+	HwaMoonlightRomance = { id = 80000517899797, name = "Moonlight Lounge Romance (DistroKid, Lounge Music Serenity)",
+		why = "the lower floor: slow late-night lounge; Dalbit is moonlight", volume = HWA_MUSIC },
+	HwaMoonlightWhisper = { id = 80001685221451, name = "Moonlight Whisper Lounge (DistroKid, Diana Jonews)",
+		why = "the lower floor: the longest slow lounge track (5.9 min)", volume = HWA_MUSIC },
+	HwaPlaceWithoutTime = { id = 119722312754654, name = "A Place Without Time (DistroKid, Nym.o)",
+		why = "the lower floor: downtempo electronica, deep and slow, more future than jazz", volume = HWA_MUSIC },
+	EclipseDarkTechno = { id = 81363891323914, name = "Dark Techno (DistroKid, Oro Loco)",
+		why = "the club's set: the in-use track's album, six minutes of dark techno", volume = 0.8 },
+	EclipseDarkHouse = { id = 130686419149176, name = "Club Music 2026 Dark House (DistroKid, Oro Loco)",
+		why = "the club's set: the same album, five minutes of dark house", volume = 0.8 },
+	EclipseTechnoPulse = { id = 80225919436233, name = "Deep House Techno Pulse (DistroKid, Deep House Sanctuary)",
+		why = "the club's set: five minutes of deep house techno", volume = 0.8 },
+	EclipseMinimalTechno = { id = 95955214052101, name = "Deep Focus Futuristic Minimal Techno (DistroKid, Love Sleep Repeat)",
+		why = "the club's set: futuristic, restrained minimal techno", volume = 0.8 },
+	UmbraEmptyJazzBar = { id = 135265275902947, name = "Empty Jazz Bar (DistroKid, NOIR TOM JAZZ)",
+		why = "the speakeasy: the in-use track's album, low sax", volume = 0.3 },
+	UmbraPianoBarJazz = { id = 1841984324, name = "Piano Bar Jazz (b) (APM, KPM Main Series)",
+		why = "the speakeasy: APM smooth piano-bar jazz, nearly four minutes", volume = 0.3 },
+	UmbraSeatNearStage = { id = 123478785061928, name = "A Seat Near the Stage (DistroKid, NY Piano Lounge)",
+		why = "the speakeasy: a late-night piano trio", volume = 0.3 },
+
+	-- the grill tables' second and third sizzle loops (DECISIONS 5d-11), at the first's volume
+	Sizzle2 = { id = 9114542880, name = "Fry Or Sizzle 2 (PSE)",
+		why = "the grill tables: the second sizzle loop, the same session as the first, 32 s", volume = 0.3 },
+	Sizzle3 = { id = 93132518920784, name = "Frying Halloumi Cheese (DistroKid, Human Sound Recorder)",
+		why = "the grill tables: the third sizzle loop, 72 s; the only other long pan sizzle in the library "
+			.. "(not auditioned: the user's Play review decides)", volume = 0.3 },
+	-- the walla beds (DECISIONS 5d-11); HWA's is BarWalla above
+	WallaDining = { id = 9112862817, name = "Restaurant Ambience 4 (PSE)",
+		why = "the dining zones' murmur: distant silverware and glass, a 61 s loop", volume = 0.2 },
+	WallaUmbra = { id = 9112832954, name = "Murmur Walla 1 (PSE)",
+		why = "the speakeasy's murmur: a small group, subdued, a 56 s loop", volume = 0.12 },
+	-- the city at the portal (DECISIONS 5d-12); lowpass: an AudioFilter's cut-off (Hz) after the player
+	Traffic = { id = 9112798079, name = "Japanese Traffic 3 (PSE)",
+		why = "far traffic at the portal's open ends: a hotel's 5th-floor recording, the highest in the library, "
+			.. "low-passed to read as 600 m down", volume = 0.35, lowpass = 700 },
+	Gusts = { id = 9113286969, name = "Barstow Wind Light Blustery Low Howl 2 (PSE)",
+		why = "gusts at the portal's open ends, lower than the portal's whistling wind", volume = 0.3 },
+	TaxiHum = { id = 9125548429, name = "Energy Pass Bys Slow Buzzing Synth Drone Hum (PSE, 27 s)",
+		why = "an air taxi's hover hum: a soft synth drone, quiet future", volume = 0.5 },
+	TaxiHumAlt = { id = 9125548393, name = "Energy Pass Bys Slow Buzzing Synth Drone Hum (PSE, 28 s)",
+		why = "the same hum's other take, on every other craft so neighbouring craft don't play one loop", volume = 0.5 },
+	-- the small sounds (DECISIONS 5d-17): one-shots
+	FlushOpen = { id = 9119569390, name = "Stairwell Door 1 (PSE)",
+		why = "the ECLIPSE flush door opening: a heavy metal door and its latch", volume = 0.5 },
+	FlushClose = { id = 9114153594, name = "Door Slams 8 (PSE)",
+		why = "the ECLIPSE flush door closing: the heavy thud and latch", volume = 0.5 },
+	BookcaseOpen = { id = 9114135682, name = "Door Creak 1 (PSE)",
+		why = "UMBRA's bookcase doors opening: a short wood creak (2.3 s)", volume = 0.4 },
+	BookcaseClose = { id = 9120838740, name = "Wood Door Creak Squeak 1 (PSE)",
+		why = "UMBRA's bookcase doors closing: a wood creak and squeak", volume = 0.4 },
+	LiftDing = { id = 9114302479, name = "Elevator Bell Synth Chimes 11 (PSE)",
+		why = "a lift arriving in the lift lobby: a pure synth chime, no door noise (the lifts are scenery)",
+		volume = 0.4 },
+	KitchenPanRattle = { id = 9125720578, name = "Pan Rattle Movement On Stove Placing On Off (PSE)",
+		why = "kitchen bustle: a pan set on the range", volume = 0.35 },
+	KitchenPanScrape = { id = 9114542854, name = "Fry Pan Scrape Stove 1 (PSE)", why = "kitchen bustle: a pan scraped",
+		volume = 0.35 },
+	KitchenPlate = { id = 9117654146, name = "Plate China Or Ceramic 1 (PSE)", why = "kitchen bustle: a plate set down",
+		volume = 0.35 },
+	KitchenPlates = { id = 9117656067, name = "Plates Moving Dishes 1 (PSE)",
+		why = "kitchen bustle: plates and utensils moved (7 s)", volume = 0.3 },
+	KitchenPots = { id = 9117857275, name = "Pots And Pans 2 (PSE)", why = "kitchen bustle: a muffled pots-and-pans clatter",
+		volume = 0.25 },
+	-- UMBRA's fire and gramophone (DECISIONS 5d-17): loops
+	Fire = { id = 9112780193, name = "Fireplace Constant Burning Flame 1 (PSE)",
+		why = "UMBRA's fireplace: a crackly constant flame, a 36 s loop", volume = 0.35 },
+	Record = { id = 1847366261, name = "Shellac Record Noise (APM)",
+		why = "UMBRA's gramophone under the jazz: 78 rpm surface noise, a gramophone's own records, 92 s "
+			.. "(not auditioned)", volume = 0.15 },
+	-- rain (DECISIONS 5d-15): loops; the lower floor's a quieter recording at a lower volume
+	RainGlass = { id = 9112856881, name = "Rain On Window 1 (PSE)",
+		why = "rain on the main floor's glass and into the portal: medium-heavy rain on a window", volume = 0.4 },
+	RainLower = { id = 9112858540, name = "Rain Through Nearly Closed Window 1 (PSE)",
+		why = "rain heard on the lower floor: distant and constant, quieter than the main floor's", volume = 0.2 },
 }
+-- The walla (DECISIONS 5d-11, agreed with 6a): per walla zone of Kit.Sound.Zones, the asset of its murmur bed, which
+-- runs through its own fader. 6a sets the number attribute `attribute` (0..1, from the zone's seated count) on the
+-- zone's Sound_<zone>; the server (ServerScriptService.DalbitSound) eases the fader over `ease` seconds to floor +
+-- level * (full - floor). Unset is the floor: an empty room still murmurs a little.
+Kit.Sound.Walla = {
+	attribute = "WallaLevel",
+	zones = { Dining = "WallaDining", Hwa = "BarWalla", Umbra = "WallaUmbra" },
+	floor = 0.35,
+	full = 1,
+	ease = 3,     -- seconds: a room fills or empties gradually, never in a step
+}
+-- BarWalla's volume above is its level in an empty HWA, its walla floor, so a full HWA is louder
+Kit.Sound.Assets.BarWalla.volume /= Kit.Sound.Walla.floor
 -- Zones: the assets each zone's emitters play, and the emitters' roll-off: full volume within near
 -- studs, silent beyond far, falling by `mode` (InverseTapered: quickly near the source, the usual
--- choice; Linear: evenly). Build places the emitters at the zone's plan points.
+-- choice; Linear: evenly). Build places the emitters at the zone's plan points. Options:
+--   faded    sounds that run through their own AudioFader (named <key>Fader), each with its built volume; the server
+--            sets them (the walla, the rain and the portal's wind in the rain), and MusicRooms sets the music zones'
+--            on each client (Kit.Sound.Rooms; built at 1)
+--   pitch    the zone's points are a regular spread over its floor about this many studs apart (Build: HWA's)
+--   oneShot  its players neither loop nor play on their own; the server plays one now and then: every {min, max}
+--            seconds at random
+--   muffle   ECLIPSE's set: see Kit.Sound.Muffle
+-- An asset's `lowpass` puts an AudioFilter of type lowpassFilter at that cut-off (Hz) after its player.
 local TAPERED, LINEAR = Enum.DistanceAttenuationMode.InverseTapered, Enum.DistanceAttenuationMode.Linear
+Kit.Sound.lowpassFilter = Enum.AudioFilterType.Lowpass24dB -- a moderate slope: distance, not a wall
+local WALLA = Kit.Sound.Walla
 Kit.Sound.Zones = {
 	Lobby = { sounds = { "LobbyHum" }, mode = TAPERED, near = 4, far = 30 },
 	Water = { sounds = { "Water" }, mode = TAPERED, near = 4, far = 40 },
-	-- the hall DJ carries through the main floor's interior (the user), fading evenly
-	Dj = { sounds = { "MusicDj" }, mode = LINEAR, near = 20, far = 180 },
-	Dining = { sounds = { "MusicDining", "Sizzle" }, mode = TAPERED, near = 10, far = 60 },
-	Portal = { sounds = { "Wind", "Leaves" }, mode = TAPERED, near = 10, far = 80 },
-	Hwa = { sounds = { "MusicLower", "BarWalla" }, mode = TAPERED, near = 10, far = 60 },
+	-- the hall DJ carries through the hall (the user), fading evenly: far reaches the hall's far corners, where it
+	-- meets north dining (NORTH_RAFTS' south edge) at the west wall and at INT_X, about 180 from DJ_SPOT; MusicRooms
+	-- keeps it out of the dining rooms and off the lower floor
+	Dj = { sounds = { "MusicDj" }, faded = { MusicDj = 1 }, mode = LINEAR, near = 20, far = 180 },
+	-- the grill tables' sizzle is each table's own (Kit.Sound.Sizzle)
+	Dining = { sounds = { "MusicDining", WALLA.zones.Dining },
+		faded = { MusicDining = 1, [WALLA.zones.Dining] = WALLA.floor }, mode = TAPERED, near = 10, far = 60 },
+	-- the wind rises in the rain (Kit.Sound.Rain), so it runs through a fader at 1 when dry
+	Portal = { sounds = { "Wind", "Leaves" }, faded = { Wind = 1 }, mode = TAPERED, near = 10, far = 80 },
+	-- the city at the portal's open ends (DECISIONS 5d-12): far traffic and gusts
+	City = { sounds = { "Traffic", "Gusts" }, mode = TAPERED, near = 10, far = 60 },
+	-- BarWalla is HWA's walla, so the bar sounds rise with HWA's seated count. Its points cover the whole of HWA
+	-- (DECISIONS 5d-34): a regular spread over the open floor `pitch` apart and one at each private room's table, rolling
+	-- off evenly, so every spot hears a few of them; pitch, near and far keep the modelled field within about 6 dB
+	-- over the open floor and the rooms (docs/detail-notes/5d/tools/hwa_field.py)
+	Hwa = { sounds = { "MusicLower", WALLA.zones.Hwa }, faded = { MusicLower = 1, [WALLA.zones.Hwa] = WALLA.floor },
+		mode = LINEAR, near = 16, far = 40, pitch = 32 },
 	-- speakers throughout the club, so it sounds about the same anywhere in it (the user; measured
-	-- within about 4 dB); muffle: through a fader and low-pass filter that ClubMuffle sets on each
+	-- within about 4 dB); muffle: through a fader and low-pass filter that MusicRooms sets on each
 	-- client
 	Eclipse = { sounds = { "MusicEclipse" }, mode = TAPERED, near = 35, far = 80, muffle = true },
-	Umbra = { sounds = { "MusicUmbra", "UmbraTone" }, mode = TAPERED, near = 6, far = 40 },
+	Umbra = { sounds = { "MusicUmbra", "UmbraTone", WALLA.zones.Umbra },
+		faded = { MusicUmbra = 1, [WALLA.zones.Umbra] = WALLA.floor }, mode = TAPERED, near = 6, far = 40 },
+	-- UMBRA's fireplace and gramophone, heard only close (DECISIONS 5d-17)
+	Fire = { sounds = { "Fire" }, mode = TAPERED, near = 3, far = 25 },
+	Record = { sounds = { "Record" }, mode = TAPERED, near = 2, far = 12 },
+	-- rain (DECISIONS 5d-15): on the main floor's glass and in the portal, and quieter on the lower floor; dry (0)
+	-- as built, raised by the server from the rain schedule (Kit.Sound.Rain)
+	Rain = { sounds = { "RainGlass" }, faded = { RainGlass = 0 }, mode = TAPERED, near = 10, far = 60 },
+	RainLower = { sounds = { "RainLower" }, faded = { RainLower = 0 }, mode = TAPERED, near = 10, far = 50 },
+	-- a lift arriving now and then in the lift lobby, on both floors (one floor can't hear the other's)
+	Lift = { sounds = { "LiftDing" }, oneShot = true, every = { 30, 90 }, mode = TAPERED, near = 4, far = 30 },
+	-- kitchen bustle from single pot, pan and plate sounds (the library's "Restaurant Kitchen" beds are mislabelled
+	-- surgery-lab ambience)
+	Kitchen = {
+		sounds = { "KitchenPanRattle", "KitchenPanScrape", "KitchenPlate", "KitchenPlates", "KitchenPots" },
+		oneShot = true, every = { 1.5, 6 }, mode = TAPERED, near = 4, far = 35,
+	},
 }
--- ECLIPSE's set heard through its doors (ClubMuffle): low-pass cut-off (Hz) and volume, inside the
--- club (with the vestibule), outside with the flush door open, and outside with it closed.
+-- Each grill table's sizzle (DECISIONS 5d-11): an emitter at the table's grill with its own fader, wired to one of
+-- the floor's `loops` (one player per loop per floor), dealt so that the nearest tables play different loops (one
+-- loop on many nearby emitters phases). The fader is `rest` while the table is empty and `seated` while anyone sits
+-- there (SeatResponse eases it with the hood).
+Kit.Sound.Sizzle = {
+	loops = { "Sizzle", "Sizzle2", "Sizzle3" },
+	mode = TAPERED,
+	near = 3,
+	far = 18,
+	rest = 0.35,
+	seated = 1,
+}
+-- The rain (DECISIONS 5d-15): the server reads the rain level (0..1) from the sky's schedule
+-- (ReplicatedStorage.DalbitSky.RainLevel on ReplicatedStorage.SkySync) every `interval` seconds and sets each rain
+-- fader (zone -> sound) to it, and the portal's wind fader to 1 + level * windLift (the wind stronger in the rain).
+Kit.Sound.Rain = {
+	faders = { Rain = "RainGlass", RainLower = "RainLower" },
+	wind = { Portal = "Wind" },
+	windLift = 0.5,
+	interval = 0.5,   -- seconds; a shower fades in over minutes, so each step is too small to hear
+}
+-- Door sounds (DECISIONS 5d-17), by kind of swing door (Walls.swing): the assets DoorSwing plays as it opens and as
+-- it closes, from an emitter on the leaf.
+Kit.Sound.Doors = {
+	Flush = { open = "FlushOpen", close = "FlushClose" },
+	Bookcase = { open = "BookcaseOpen", close = "BookcaseClose" },
+	mode = TAPERED,
+	near = 4,
+	far = 30,
+}
+-- An air taxi's hum (DECISIONS 5d-12), added to each craft on the client by TaxiMotion (Context.taxis writes these as
+-- attributes on the Taxis model): the craft take `sounds` in turn.
+Kit.Sound.TaxiHum = {
+	sounds = { "TaxiHum", "TaxiHumAlt" },
+	mode = TAPERED,
+	near = 40,    -- a craft is 24 long: full volume within a couple of lengths
+	far = 500,    -- the routes keep 300 from the plate (context_plan.py TAXI_CLEAR): heard from the nearer legs
+}
+-- Footsteps (DECISIONS 5d-9): Roblox's own footstep (RbxCharacterSounds' Running), varied by the material under each
+-- character (Humanoid.FloorMaterial) by a client script (ReplicatedStorage.DalbitSound.Footsteps). Groups: a volume
+-- and a playback speed (pitch with it) as multiples of the engine's own, and the Enum.Material names in the group;
+-- any other material keeps the engine's. Npc: a model tagged npcTag (6a's NPCs) has no RbxCharacterSounds, so it
+-- gets its own running sound from the engine's footstep file, at RbxCharacterSounds' Running volume, speed and
+-- roll-off, played while it moves faster than `moving` (RbxCharacterSounds' own threshold).
+Kit.Sound.Footsteps = {
+	interval = 0.1,   -- seconds between checks of each character's floor: a stride is about 0.3 s
+	probe = 2.5,      -- studs a ray reaches below HipHeight and the root's half height for the floor when FloorMaterial
+	                  -- reads Air: an R6's 2-stud legs (its HipHeight is 0) and a step
+	npcTag = "DalbitNpc",
+	Groups = {
+		-- stone, slate and marble: crisp
+		Crisp = { volume = 1, speed = 1.1, materials = { "Slate", "Marble", "Limestone", "Concrete", "Granite",
+			"Basalt", "Pavement", "Cobblestone", "Brick", "Sandstone", "Rock", "CeramicTiles", "Glass" } },
+		-- wood: lower and warmer
+		Wood = { volume = 0.9, speed = 0.85, materials = { "Wood", "WoodPlanks" } },
+		-- fabric: soft and quiet
+		Soft = { volume = 0.35, speed = 0.8, materials = { "Fabric", "Carpet", "Leather", "Rubber" } },
+		-- grass: dull
+		Grass = { volume = 0.6, speed = 0.7, materials = { "Grass", "LeafyGrass", "Ground", "Mud", "Sand" } },
+		-- metal: ringing
+		Metal = { volume = 1.1, speed = 1.25, materials = { "Metal", "DiamondPlate", "CorrodedMetal", "Foil" } },
+	},
+	Npc = {
+		asset = "rbxasset://sounds/action_footsteps_plastic.mp3", -- the engine's footstep file, not an upload
+		volume = 0.65,   -- RbxCharacterSounds' Running (the engine's PlayerScripts), so an NPC steps like a player
+		speed = 1.85,
+		mode = TAPERED,  -- RbxCharacterSounds' emitter falls as 5 / distance from 5 to 150: an inverse roll-off
+		near = 5,
+		far = 150,
+		moving = 0.5,    -- studs a second
+	},
+}
+-- ECLIPSE's set heard through its doors (MusicRooms; DECISIONS 5d-33): its low-pass cut-off (Hz) and volume inside the
+-- club (with the vestibule), and through an open door: Open's at the door's opening, falling evenly to nothing `reach`
+-- studs from it, and only in the room that door opens onto (the flush door HWA, UMBRA's bookcase UMBRA). With the doors
+-- shut nothing of the club is heard outside it, and on the main floor nothing at all (Kit.Sound.Rooms).
 Kit.Sound.Muffle = {
 	filter = Enum.AudioFilterType.Lowpass24dB,
 	Inside = { frequency = 20000, volume = 1 },
-	Open = { frequency = 2500, volume = 0.8 },
-	Closed = { frequency = 400, volume = 0.35 },
-	interval = 0.2, -- seconds between checks of the listener's place and the door
+	-- reach: a short spill by the door, none deep in the room: HWA's nearest seats to the flush door (its open grill
+	-- table at Plan.HWA_OPEN_TABLES' (137, 150), about 21 off) hear it faintly, the bar lounge not at all
+	Open = { frequency = 2500, volume = 0.8, reach = 24 },
 }
+
+-- The music each client hears (MusicRooms; DECISIONS 5d-35): one music zone at each spot. Each floor lists its music
+-- zones; a zone plays in its rooms (Systems.Sound derives them from Plan: on the main floor Dining's are the north and
+-- south dining rooms and the east wing; on the lower floor ECLIPSE's is Kit.clubBox and UMBRA's its room), and the
+-- floor's first zone everywhere else on that floor (the hall with the portal; HWA). Each zone's music runs through its
+-- fader (<key>Fader, the zone's Kit.Sound.Playlists first key), which MusicRooms sets on each client to the floor's
+-- weight times the room's: the room's moves between 0 and 1 over `fade` seconds as the listener crosses into or out
+-- of it, and the floor's runs with the listener's height from 0 below the lower ceiling (the lower floor, and the
+-- stair from its landing down) to 1 at the main floor's level, so the stair's upper flight crosses from one floor's music to
+-- the other's. ECLIPSE's own level outside its room is its door spill (Kit.Sound.Muffle).
+Kit.Sound.Rooms = {
+	Main = { "Dj", "Dining" },
+	Lower = { "Hwa", "Eclipse", "Umbra" },
+	fade = 1,       -- seconds: a walker (the default WalkSpeed) covers 16 studs in it, a threshold rather than a room
+	interval = 0.2, -- seconds between checks of the listener's place and the doors
+}
+
+-- Zone playlists (phase 5d; the user: a server shuffle, synced): per zone of Kit.Sound.Zones, the
+-- Assets its music player plays in turn, the first being the sound Build names the player by. The
+-- server (ServerScriptService.DalbitSound) shuffles each list, plays all of it before any repeats and
+-- never one track twice running, times each track by its length on the server clock and publishes
+-- the track and its start on the player; each client seeks to that shared moment (MusicSync), late
+-- joiners included. Sync: the CollectionService tag on every playlist player; how far (seconds) a
+-- client may stray from the shared moment before it seeks; how long (seconds) the server waits for a
+-- track to load before skipping it; how long (seconds) before a track's end the server starts loading the next, so
+-- the next starts on time (DECISIONS 5d-36).
+Kit.Sound.Playlists = {
+	Dj = { "MusicDj", "DjSmoothHorizon", "DjAfterhours", "DjSerenityBay", "DjHouseInTheSky" },
+	Dining = { "MusicDining", "DiningQuietJazz", "DiningTableForTwo", "DiningNearTheWindow" },
+	Hwa = { "MusicLower", "HwaMoonlightRomance", "HwaMoonlightWhisper", "HwaPlaceWithoutTime" },
+	Eclipse = { "MusicEclipse", "EclipseDarkTechno", "EclipseDarkHouse", "EclipseTechnoPulse", "EclipseMinimalTechno" },
+	Umbra = { "MusicUmbra", "UmbraEmptyJazzBar", "UmbraPianoBarJazz", "UmbraSeatNearStage" },
+}
+Kit.Sound.Sync = {
+	tag = "DalbitMusic",
+	tolerance = 0.5,   -- a seek is heard as a skip, so only past half a second
+	loadTimeout = 10,
+}
+-- room for one track to fail to load and the next drawn to load in its place, both before the end
+Kit.Sound.Sync.lead = 2 * Kit.Sound.Sync.loadTimeout
+
+-- ECLIPSE with its vestibule as a world box (min, max): inside the faces of its west wall (INT_X) and
+-- the partition, from the dance pit's floor to the lower ceiling. ECLIPSE's room for MusicRooms (its plan
+-- footprint), and ClubLife's ClubMin..ClubMax for the club's client scripts.
+function Kit.clubBox()
+	local a = Kit.world(Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T, Plan.Z_LOWER - Plan.PIT_DEPTH)
+	local b = Kit.world(Plan.PLATE, Plan.PLATE, Plan.Z_LOWER_CEIL)
+	return a:Min(b), a:Max(b)
+end
+
+-- The plan rectangle x0..x1, y0..y1 as a world Rect over X (its X) and Z (its Y): a room MusicRooms places the
+-- listener in by its footprint (Kit.Sound.Rooms).
+function Kit.worldRect(x0, y0, x1, y1)
+	local a, b = Kit.world(x0, y0, 0), Kit.world(x1, y1, 0)
+	return Rect.new(math.min(a.X, b.X), math.min(a.Z, b.Z), math.max(a.X, b.X), math.max(a.Z, b.Z))
+end
+
+-- The day (phase 5d; docs/detail-notes/5d/time-of-day.md, DECISIONS 5d-26 to 5d-29): a full 24 h of ClockTime
+-- looping in 20 real minutes, continuously. The server (ServerScriptService.DalbitSky) keeps one clock and publishes
+-- these tables on ReplicatedStorage.SkySync, each table a Configuration of the same name and each value an attribute
+-- of the same name, except: Staff stays on the server; Wind reaches the clients only in the carriers' frames the
+-- server derives from it; Jumps reaches them as Panel.Keys; CityGlow as City.Glow; Moonrise as the Moonrise and
+-- Moonset brackets in ClockTime. Every client (SkyCycle) moves Lighting and its children locally from them, so
+-- nothing replicates and the saved place stays at Golden.
+-- The cycle runs the Segments in order and loops, each key's values interpolated into the next's (numbers
+-- linearly, colours by Color3:Lerp, ClockTime forward through midnight).
+-- Keys: per keyframe, its ClockTime and every value that moves, grouped by the instance that carries it (the
+-- Lighting service itself, or Lighting's child of that class) under its property names; every key has the same
+-- groups and properties. Golden is today's frozen look (README section 9) exactly. Held at every hour, so not here:
+-- Ambient (the interiors' and the lower floor's tuning, LS2 and LS14), Bloom, ColorCorrection's Contrast,
+-- Saturation and Tint, ShadowSoftness, EnvironmentSpecularScale, the moon's angular size, LightingStyle and
+-- GeographicLatitude.
+-- The light itself (the Lighting test at latitude 37.5, DECISIONS 5d-21 to 5d-24): the sun sets at ClockTime 18.00,
+-- bearing 256 degrees, and its direct light is gone by 17.95; there is no directional light from about 18.0 to
+-- 19.2; the moon's comes on at once near 19.21 (Moonrise, below). So Brightness sets the sun's strength up to
+-- Sunset and the moon's from the moonrise; between, it lights nothing directly and only carries the ramp from one
+-- to the other. The dawn is the dusk mirrored about noon (Sun, below): every dawn ClockTime and value is an
+-- estimate, to confirm in the test window.
+Kit.Atmosphere = {}
+
+-- The sun's day: `set` measured (the Lighting test: 18.000), `rise` the same distance before noon, as the sun's
+-- path is symmetric at this latitude (to confirm in the test window). mirror(t) = rise + set - t is the dawn hour
+-- matching the dusk hour t; day is Lighting.ClockTime's loop, the engine's 24 hours.
+Kit.Atmosphere.Sun = { rise = 6.0, set = 18.0, day = 24 }
+local function mirror(t)
+	return Kit.Atmosphere.Sun.rise + Kit.Atmosphere.Sun.set - t
+end
+Kit.Atmosphere.Keys = {
+	-- today's frozen values, every one (README section 9; the frame S7 and LS1 to LS4 were judged at)
+	Golden = {
+		ClockTime = 17.65,
+		Lighting = {
+			Brightness = 2.2,
+			OutdoorAmbient = rgb(120, 106, 98),
+			ExposureCompensation = -0.3,
+			ColorShift_Top = rgb(255, 206, 160),
+			ColorShift_Bottom = rgb(0, 0, 0),
+			EnvironmentDiffuseScale = 1,
+		},
+		Atmosphere = { Density = 0.35, Offset = 0.2, Color = rgb(250, 180, 120), Decay = rgb(230, 140, 80),
+			Glare = 0.6, Haze = 2.6 },
+		SunRaysEffect = { Intensity = 0.05 },
+		Sky = { StarCount = 0, SunAngularSize = 21 }, -- the frozen sun disc (README section 9, lighting-sound-notes)
+	},
+	-- the sun about 0.7 degrees up in the corridor gap, seen from the west glass, its glare and rays showing; it
+	-- sets at 18.00 (DECISIONS 5d-21)
+	Sunset = {
+		ClockTime = 17.95,
+		Lighting = {
+			Brightness = 2.0,                        -- the sun's direct light is gone by here: this only shapes
+			                                         -- the fade from Golden's
+			OutdoorAmbient = rgb(112, 94, 90),       -- the sky's fill dims toward dusk
+			ExposureCompensation = -0.25,            -- the main floor's eye starts to open
+			ColorShift_Top = rgb(255, 176, 120),     -- the light deepens toward orange
+			ColorShift_Bottom = rgb(20, 12, 8),      -- the city's warm glow from below begins
+			EnvironmentDiffuseScale = 0.95,          -- the sky's own light starts to fade
+		},
+		Atmosphere = {
+			Density = 0.36,                          -- the haze thickens a little as the air cools
+			Offset = 0.2,                            -- the horizon line holds
+			Color = rgb(250, 168, 112),              -- the warm haze (LS4) reddens: the last of the sun
+			Decay = rgb(230, 116, 64),               -- the glow round the sun goes redder
+			Glare = 0.9,                             -- widens that glow; Decay only shows with Glare above 0
+			Haze = 2.6,                              -- the ring's fade tiers hold
+		},
+		SunRaysEffect = { Intensity = 0.10 },        -- the rays reach through the gap
+		Sky = { StarCount = 0 },                     -- still too light for stars; its SunAngularSize is Golden's (below)
+	},
+	-- the sun is down and the sky dominates; no directional light (none until the moonrise)
+	Blue = {
+		ClockTime = 18.45,
+		Lighting = {
+			Brightness = 0.8,                        -- lights nothing directly: the ramp toward the moon's
+			OutdoorAmbient = rgb(70, 80, 108),       -- the sky's fill turns blue and darker
+			ExposureCompensation = -0.1,             -- eyes adapt; the hood pools read stronger on the main floor
+			ColorShift_Top = rgb(150, 170, 215),     -- cool light from the blue sky
+			ColorShift_Bottom = rgb(36, 24, 14),     -- the city glow grows as its lights come on
+			EnvironmentDiffuseScale = 0.85,          -- the sky's light fades on
+		},
+		Atmosphere = {
+			Density = 0.38,                          -- the evening haze thickens on
+			Offset = 0.15,                           -- the haze line drops as the horizon darkens
+			Color = rgb(112, 124, 164),              -- the haze turns blue
+			Decay = rgb(190, 110, 80),               -- a warm residue on the west horizon
+			Glare = 0.3,                             -- still lets that residue show
+			Haze = 2.0,                              -- clearer, so the coming city lights carry further
+		},
+		SunRaysEffect = { Intensity = 0 },           -- no sun
+		-- the stars ramp in after Blue (the user); the sun's disc, drawn below the horizon, has shrunk to nothing
+		-- since Sunset, so it shows as no pale disc in the west glass (DECISIONS 5d-23)
+		Sky = { StarCount = 0, SunAngularSize = 0 },
+	},
+	-- the moon at about 14 degrees over a dark navy sky
+	Night = {
+		ClockTime = 19.25,
+		Lighting = {
+			Brightness = 0.5,                        -- the moonlight's strength (the user), from the moonrise
+			OutdoorAmbient = rgb(34, 40, 58),        -- the dark navy sky
+			ExposureCompensation = 0,                -- the main floor's adapted eye
+			ColorShift_Top = rgb(170, 184, 220),     -- cool moonlight
+			ColorShift_Bottom = rgb(48, 32, 20),     -- the sodium-amber city glow from below
+			EnvironmentDiffuseScale = 0.7,           -- keeps the skybox's night colour from greying the exterior
+		},
+		Atmosphere = {
+			Density = 0.40,                          -- keeps the ring's fade order
+			Offset = 0.1,                            -- the night horizon sits low
+			Color = rgb(56, 62, 88),                 -- the haze at night
+			Decay = rgb(110, 76, 58),                -- the city's warmth in the haze
+			Glare = 0,                               -- nothing left to glare
+			Haze = 1.6,                              -- clearer night air: lit floors read out to the ghost tier
+		},
+		SunRaysEffect = { Intensity = 0 },           -- no sun
+		Sky = { StarCount = 2000, SunAngularSize = 0 }, -- a field of stars above the haze (DECISIONS 5d-24)
+	},
+}
+-- the disc keeps its frozen size until Sunset, then shrinks to nothing by Blue (the sun below the horizon)
+Kit.Atmosphere.Keys.Sunset.Sky.SunAngularSize = Kit.Atmosphere.Keys.Golden.Sky.SunAngularSize
+
+-- The dawn keys, each its dusk key mirrored about noon (Sun), all to confirm in the test window.
+do
+	local K = Kit.Atmosphere.Keys
+	-- the night's end: Night's look held through midnight, at Night's mirror hour, just before the moonset
+	K.NightEnd = table.clone(K.Night)
+	K.NightEnd.ClockTime = mirror(K.Night.ClockTime)
+	-- before dawn: Blue's mirror, a little cooler, with a pink residue on the east horizon; no directional light
+	-- (the mirror of 18.0 to 19.2)
+	K.Dawn = {
+		ClockTime = mirror(K.Blue.ClockTime),
+		Lighting = {
+			Brightness = 0.8,                        -- lights nothing directly: the ramp from the moon's to the sun's
+			OutdoorAmbient = rgb(66, 78, 110),       -- Blue's fill, a shade cooler: the night's chill
+			ExposureCompensation = -0.1,             -- as Blue: the eye still adapted
+			ColorShift_Top = rgb(150, 170, 215),     -- Blue's cool light from the sky
+			ColorShift_Bottom = rgb(28, 22, 18),     -- the city's glow from below, fading as it goes dark
+			EnvironmentDiffuseScale = 0.85,          -- as Blue
+		},
+		Atmosphere = {
+			Density = 0.38,                          -- as Blue
+			Offset = 0.15,                           -- as Blue
+			Color = rgb(116, 126, 168),              -- Blue's haze, a little cooler
+			Decay = rgb(200, 130, 140),              -- a pink residue on the east horizon, where the sun will rise
+			Glare = 0.3,                             -- lets that residue show, as Blue's
+			Haze = 2.0,                              -- as Blue
+		},
+		SunRaysEffect = { Intensity = 0 },           -- no sun
+		Sky = { StarCount = 0, SunAngularSize = 0 }, -- the stars gone; the sun's disc still hidden below the horizon
+	}
+	-- the sun about 0.7 degrees up in the east: Sunset mirrored, cooler, pink and gold at the eastern horizon; the
+	-- sun's direct light back by here (the mirror of its going by 17.95). Each colour keeps about Sunset's
+	-- saturation with its hue turned cooler (pink for orange, gold for red): through this Density and Haze a pastel
+	-- haze reads as flat grey (docs/detail-notes/5d/playtest-3.md, the sunrise capture), while Sunset's saturated
+	-- colours read warm.
+	K.Sunrise = {
+		ClockTime = mirror(K.Sunset.ClockTime),
+		Lighting = {
+			Brightness = 2.0,                        -- Sunset's: the low sun's light returning
+			OutdoorAmbient = rgb(112, 90, 100),      -- a rose sky fill: Sunset's strength and saturation, pink for
+			                                         -- its warm grey
+			ExposureCompensation = -0.25,            -- as Sunset
+			ColorShift_Top = rgb(255, 204, 128),     -- the low sun's gold: about Sunset's saturation, yellower than
+			                                         -- its orange
+			ColorShift_Bottom = rgb(12, 10, 10),     -- the last of the city's glow
+			EnvironmentDiffuseScale = 0.95,          -- as Sunset
+		},
+		Atmosphere = {
+			Density = 0.36,                          -- as Sunset: at Sunset's Density and Haze its colours read
+			                                         -- warm, so the colours, not the haze, set the look
+			Offset = 0.2,                            -- as Sunset
+			Color = rgb(250, 128, 148),              -- a rose haze: about Sunset's saturation, pink for its orange
+			Decay = rgb(255, 200, 90),               -- the gold glow round the rising sun: about Sunset's
+			                                         -- saturation, gold for its red
+			Glare = 0.9,                             -- as Sunset: widens that glow
+			Haze = 2.6,                              -- as Sunset
+		},
+		SunRaysEffect = { Intensity = 0.10 },        -- as Sunset: rays at the horizon
+		Sky = { StarCount = 0, SunAngularSize = K.Golden.Sky.SunAngularSize }, -- the disc back at its frozen size
+	}
+	-- a clear high noon (DECISIONS 5d-27), halfway between sunrise and sunset
+	K.Noon = {
+		ClockTime = (Kit.Atmosphere.Sun.rise + Kit.Atmosphere.Sun.set) / 2,
+		Lighting = {
+			Brightness = 3,                          -- the high sun at full strength (the user)
+			OutdoorAmbient = rgb(150, 148, 145),     -- a bright, near-neutral sky fill (the user)
+			ExposureCompensation = -0.5,             -- the main floor's eye closed down for the bright day (the user)
+			ColorShift_Top = rgb(255, 250, 240),     -- neutral daylight, a touch warm (the user)
+			ColorShift_Bottom = K.Golden.Lighting.ColorShift_Bottom, -- no city glow from below by day: Golden's
+			EnvironmentDiffuseScale = K.Golden.Lighting.EnvironmentDiffuseScale, -- the sky's full light: Golden's
+		},
+		Atmosphere = {
+			Density = 0.30,                          -- a thinner haze (the user)
+			Offset = K.Golden.Atmosphere.Offset,     -- the horizon line holds: Golden's
+			Color = rgb(200, 196, 190),              -- a pale warm grey (the user)
+			Decay = rgb(214, 208, 198),              -- pale too, so nothing colours the haze round the sun
+			Glare = 0,                               -- no glow round the high sun (the user)
+			Haze = 1.2,                              -- clear midday air (the user)
+		},
+		SunRaysEffect = { Intensity = 0 },           -- off at noon (the user)
+		Sky = { StarCount = 0, SunAngularSize = K.Golden.Sky.SunAngularSize }, -- the frozen disc
+	}
+end
+
+-- The day, in order from Golden (the saved look, where the server starts it) round to Golden again: each segment
+-- takes its `from` key's look into its `to` key's over `seconds`. The real time (DECISIONS 5d-29): sunset 2.5
+-- minutes (Golden to Blue, lingering on golden hour), night 7 (Blue to Dawn), sunrise 1.5 (Dawn to Sunrise), day 9
+-- (Sunrise to Golden). The moonrise and the moonset each fall inside one segment (the server asserts it).
+local MINUTE = 60 -- seconds
+Kit.Atmosphere.Segments = {
+	{ from = "Golden", to = "Sunset", seconds = 1.5 * MINUTE }, -- golden hour lingers: the frozen look, the corridor
+	{ from = "Sunset", to = "Blue", seconds = 1 * MINUTE },     -- the sun sets into the gap; the sky goes blue
+	{ from = "Blue", to = "Night", seconds = 2.5 * MINUTE },    -- blue hour into night, the city lights coming on
+	                                                            -- and the moonrise
+	{ from = "Night", to = "NightEnd", seconds = 2 * MINUTE },  -- the night through midnight
+	{ from = "NightEnd", to = "Dawn", seconds = 2.5 * MINUTE }, -- the moonset; the stars fade
+	{ from = "Dawn", to = "Sunrise", seconds = 1.5 * MINUTE },  -- sunrise; the city goes dark floor by floor
+	{ from = "Sunrise", to = "Noon", seconds = 4 * MINUTE },    -- the morning
+	{ from = "Noon", to = "Golden", seconds = 5 * MINUTE },     -- the afternoon, into golden hour
+}
+
+-- The keys a staff cue may jump to (go there and hold that time), in the day's order: the sky panel's chips and
+-- /sky's words.
+Kit.Atmosphere.Jumps = { "Sunrise", "Noon", "Golden", "Sunset", "Blue", "Night" }
+
+-- The moonrise (DECISIONS 5d-22). The Lighting test measured the moon's directional light switching on at once,
+-- at full strength with hard shadows, somewhere between ClockTime 19.20 and 19.23 (call it 19.21). So SkyCycle
+-- takes Lighting.Brightness (the light's only strength) to 0 across that whole bracket, whichever moment it switches
+-- at, and fades it down to there and back up from there over fadeS seconds of the cycle's own pace (the server turns
+-- them into ClockTime by the segment the bracket falls in, and asserts the fades stay inside it, so no key's
+-- ClockTime is in one). The moonset is its mirror (Sun): the moon's light leaving between 4.77 and 4.80, held at 0
+-- the same way (to confirm in the test window). Being by ClockTime, both hold under every cue and ease.
+Kit.Atmosphere.Moonrise = {
+	early = 19.20, -- ClockTime: the moon's light measured still off
+	late = 19.23,  -- ClockTime: measured on
+	fadeS = 3,     -- seconds of the cycle the light takes down to the bracket and back up from it: at the Blue to
+	               -- Night pace, the fade-up ends before Night's ClockTime
+}
+
+-- The lit windows' warm night glow (DECISIONS 5d-24): CityLights blends each lit panel's colour from its own
+-- (Kit.Palette.Glow) toward Context.Finish.NightGlow's from the `from` key's ClockTime to the `to` key's, and back
+-- over the mirror hours before sunrise, on each client only. The server publishes it in SkySync's City (as Glow,
+-- with the two ClockTimes and the colour).
+Kit.Atmosphere.CityGlow = {
+	from = "Blue",
+	to = "Night",
+	steps = 64, -- the blend moves in this many steps, so the panels are recoloured a step at a time, not every update
+}
+
+-- SkySync's own attributes, same names and values. LowerExposure: the lower floor keeps Golden's exposure at every
+-- hour (its rooms have no daylight to lose; LS14); the main floor and outside take each key's.
+Kit.Atmosphere.Client = {
+	UpdateInterval = 0.1,   -- seconds between updates while nothing eases: the sun moves under 0.04 degrees in one by
+	                        -- day (the moon about 0.12 at midnight's pace)
+	Ease = 20,              -- seconds a staff cue takes to ease from the old look to the new
+	LowerExposure = Kit.Atmosphere.Keys.Golden.Lighting.ExposureCompensation,
+	ContextRoot = "DalbitContext",   -- Workspace's context folder (README section 20)
+}
+
+-- The staff cue besides the Jumps: Cycle runs the automatic day on the shared clock (the default), and from a jump
+-- rejoins that clock where it stands now.
+Kit.Atmosphere.Cues = { cycle = "Cycle" }
+
+-- The attributes the server writes on SkySync besides the tables above, and what each holds. SkyCycle reads them
+-- by these names (it can't require Kit, so it names them too, as ClubShake names Kit.ClubLife.Client's).
+Kit.Atmosphere.Attributes = {
+	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden; fixed from the server's start",
+	Cue = "the staff cue in force, a jump's key or Cycle; the server turns it into the clock attributes below",
+	HoldAt = "seconds into the cycle of the key a jump holds; unset while it cycles",
+	CueAt = "the server time of the last cue; clients ease Ease seconds from it",
+	CueFrom = "seconds into the cycle shown just before that cue: where a client joining mid-ease starts",
+	LowerTop = "world height of Plan.Z_LOWER_CEIL: a camera below it is on the lower floor",
+	MainEye = "world height of a standing head on the main floor, Plan.Z_MAIN + Plan.AVATAR_H",
+	RainStart = "the server time the shower in force starts fading in; unset when none is planned",
+	RainEnd = "the server time it starts fading out (dry outS later); unset while a staff shower has no end",
+	RainCue = "the staff rain cue in force (Rain.Cues): the server turns it into RainStart and RainEnd",
+}
+
+-- The wind the cloud deck drifts on and the rain leans on: the compass bearing it blows toward, degrees clockwise
+-- from plan north (plan +y), as context_plan.py measures bearings. Seoul's prevailing westerlies.
+Kit.Atmosphere.Wind = { toward = 100 }
+
+-- Night showers (DECISIONS 5d-15, 5d-29; time-of-day.md section 6). The server plans each cycle's shower (shared by
+-- everyone) and publishes it as RainStart and RainEnd; ReplicatedStorage.DalbitSky.RainLevel turns them into the
+-- level, 0..1 (linear: up over inS from RainStart, down over outS from RainEnd), which the clients' rain, SkyCycle's
+-- rain look and the rain sounds all read. Published on SkySync as the Rain Configuration, with the carriers the
+-- server derives from Plan (Carriers). The drops' texture is Kit.Detail.HAZE_TEXTURE, set by the server.
+Kit.Atmosphere.Rain = {
+	chance = 0.35,                                   -- a shower in about one night in three (the user)
+	length = { min = 4 * MINUTE, max = 6 * MINUTE }, -- seconds from RainStart to RainEnd: about five of the night's
+	                                                 -- seven minutes
+	night = { from = "Blue", to = "Dawn" },          -- the night: a shower fades in from `from` at the earliest and
+	                                                 -- is dry by `to` (the server asserts the longest fits)
+	inS = 45,                                        -- seconds to fade in
+	outS = 45,                                       -- seconds to fade out
+	tick = 1,                                        -- seconds between the server's checks of the schedule
+	-- staff cues: Auto plans by chance, On rains from now until another cue, Off stops it (and this cycle's plan)
+	Cues = { auto = "Auto", on = "On", off = "Off" },
+	-- the look while it rains, taken by the level times the floor's weight (the main floor and outside): Shift
+	-- added, Scale multiplied at full rain
+	Shift = { Atmosphere = { Density = 0.06, Haze = 1.5 } },     -- wetter, greyer air
+	Scale = { Lighting = { Brightness = 0.6 }, Atmosphere = { Glare = 0 } }, -- dimmer under the shower, no glare
+	-- a client-made Terrain.Clouds overhead (unless the place has its own): Cover by the level
+	Overcast = { Cover = 0.85, Density = 0.7 },
+	range = Kit.Motion.Range,                        -- studs: glass drops show within this of the camera, the motion
+	                                                 -- script's reach
+	-- drops on the outside of the facade glass (the main floor's, and UMBRA's and ECLIPSE's tinted runs): each
+	-- sits, then slides and stretches into a streak
+	Drop = {
+		size = { min = 0.15, max = 0.35 },           -- a soft round drop
+		life = { min = 3, max = 6 },                 -- seconds
+		fall = 3,                                    -- studs/s^2 down the glass
+		Drag = 1.5,                                  -- seconds to lose half its speed, so a drop slides slowly
+		squash = -0.6,                               -- stretched this much down the glass by the end of its life:
+		                                             -- negative, as Streak.squash
+		Transparency = 0.35,
+		LightInfluence = 1,
+		Color = Kit.Palette.Glass[2],                -- the glass's own colour
+		rate = 0.01,                                 -- drops a second per square stud of glass at full rain
+		off = 0.1,                                   -- studs outside the glass face
+		depth = 0.1,                                 -- the carrier's thickness
+		run = 24,                                    -- studs of glass per carrier, so only those near the camera emit
+	},
+	-- rain falling past the facade, from strips round the plate's edge at the deck top (never over the plate:
+	-- particles pass through parts)
+	Streak = {
+		Texture = "rbxasset://textures/particles/SquareParticle.png", -- the engine's plain square
+		size = { min = 0.4, max = 0.6 },
+		speed = { min = 70, max = 90 },              -- studs/s
+		life = 2.5,                                  -- seconds: about 200 studs of fall, past both floors
+		squash = -3,                                 -- a long thin streak along its fall, the engine's longest
+		                                             -- (Squash runs -3 to 3); negative because under
+		                                             -- VelocityParallel a positive Squash stretches a particle
+		                                             -- across its travel (horizontal dashes in Play), a negative
+		                                             -- one along it
+		Transparency = 0.75,
+		LightInfluence = 0.5,                        -- half lit, so the streaks still catch the city's glow at night
+		Color = rgb(200, 206, 212),                  -- pale grey rain
+		lean = 10,                                   -- degrees from the vertical toward the wind
+		out = 40,                                    -- studs: the strips run in from this far outside the plate's
+		                                             -- edge, to an inset DalbitSky derives on the sides the wind
+		                                             -- blows toward the plate (no streak over it above the deck)
+		depth = 2,                                   -- the strips' thickness
+		rate = 0.02,                                 -- streaks a second per square stud of strip at full rain
+		run = 80,                                    -- studs of strip per carrier
+	},
+	-- rain blowing into the portal's open ends, in the Streak's look: from a strip just outside each end under the
+	-- soffit, slanting in so it lands reach - depth to reach studs inside the end, over the terrace ends and loungers
+	Portal = {
+		reach = 10,                                  -- studs in at the floor from the strip's inner edge
+		depth = 4,                                   -- studs: the strip's width outside the end
+		speed = 80,                                  -- studs/s down; the life is the fall from the soffit to the floor
+		rate = 0.05,                                 -- streaks a second per square stud of strip at full rain
+	},
+}
+
+-- Who may cue the sky and the rain (brief 13 section 5 item 6): the place's owner (the creating user, or the
+-- creating group's owner) and every member of the staff community, through the sky panel (SkyPanel) or by chat
+-- command through TextChatService. Not 6c's roleplay shift staff. Stays on the server; SkyPanel names `attribute`
+-- and `remote` too (it can't require Kit).
+Kit.Atmosphere.Staff = {
+	group = 802018614,                               -- the Roblox community (group) whose members are staff
+	commands = { sky = "/sky", rain = "/rain" },     -- "/sky golden", "/rain on" and so on
+	attribute = "SkyStaff",                          -- true on a staff Player (set by the server), so their client
+	                                                 -- shows the sky panel; unset on anyone else
+	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires
+	gap = 0.5,                                       -- seconds: a request closer than this to the same player's last
+	                                                 -- is dropped, so a spammed chip can't thrash the cycle
+	retry = 30,                                      -- seconds between a joining player's group checks while the
+	                                                 -- group service fails
+}
+
+-- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look and spacing are
+-- the dance HUD's own (ReplicatedStorage.ClubLife, Kit.ClubLife.Client); its chips are the cues themselves, in
+-- these orders (each comma-joined, as Kit.ClubLife.Client.Dances). The jumps fill KeyColumns to a row; the other
+-- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width.
+Kit.Atmosphere.Panel = {
+	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as many columns as the rain cues' one row
+}
+do
+	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
+	Kit.Atmosphere.Panel.Keys = table.concat(Kit.Atmosphere.Jumps, ",")                 -- the day's order
+	Kit.Atmosphere.Panel.Cues = table.concat({ C.cycle }, ",")
+	Kit.Atmosphere.Panel.RainCues = table.concat({ RC.on, RC.off, RC.auto }, ",")
+end
 
 -- Detailing that the plan does not dimension. One entry per value.
 Kit.Detail = {
@@ -506,7 +1185,6 @@ Kit.Detail = {
 	BUTCHER_BODY_H = 2.4,   -- butcher display: stainless body under the glass case
 	CASE_SHELF_T = 0.15,    -- butcher case inner shelf thickness
 	GLOW_LIP = 0.15,        -- stainless lip either side of the butcher case's glow strip, RECESS below the strip
-	TROUGH_L = 12,          -- trough hood length along the cooking line
 	TROUGH_D = 2.5,         -- trough hood depth across the line
 	TROUGH_H = 1,           -- trough hood height
 	TROUGH_CLEAR = 10,      -- trough hood underside above the work top
@@ -592,10 +1270,6 @@ Kit.Detail = {
 	LINE_TOOL_CELLS = 4,    -- the cooking line's south bay: a crock and seasoning tins, one per cell
 	PASS_SLOTS = 12,        -- equal slots along the pass, one tray or bowl stack each
 	PASS_BOWL_SLOTS = 2,    -- slots at each end of the pass holding bowl stacks; the rest hold trays
-	SHELF_STACKS = 2,       -- plate stacks at the lower wall shelf's south end
-	SHELF_CELL = 2,         -- shelf length per plate stack
-	LOWER_BOTTLES = 6,      -- bottles on the lower wall shelf after its plate stacks
-	UPPER_BOTTLES = 12,     -- bottles along the upper wall shelf
 	BOTTLE_R = 0.2,         -- bottle body radius
 	BOTTLE_H = 0.65,        -- bottle body height
 	NECK_R = 0.08,          -- bottle neck radius
@@ -1002,7 +1676,6 @@ Kit.Detail = {
 	TOP_EDGE_IN = 0.1,      -- edge band (the profile's lower half) in from the top's edge
 	TOP_BORDER = 0.25,      -- darker border width round the field
 	INLAY_W = 0.05,         -- brass inlay line width
-	INLAY_STEP = 0.01,      -- each ring of a top this much below the next ring in: flush to the eye, never coplanar
 	TABLE_LEG = 0.3,        -- counter table leg section
 	TABLE_LEG_STEP = 4,     -- counter table legs about this far apart along it
 	APRON_H = 0.3,          -- counter table apron height under the top
@@ -1292,6 +1965,830 @@ Kit.Detail.JOINT_SECTION = 1 / 4
 -- is wider than twice it).
 Kit.Detail.JOINT_REACH = Plan.INT_WALL
 assert(2 * Kit.Detail.JOINT_REACH < Plan.LIFT_DOOR, "Kit: JOINT_REACH would pair the ends either side of a door")
+-- Coplanar overlap (z-fighting; the user's brief 08 item 26): two parts' faces facing the same way, in one plane
+-- within this many studs and overlapping in area, flicker. The joint tolerance: a face set off another by less than
+-- the joints gate's largest step is one plane to the eye and to the depth buffer at room distances.
+Kit.Detail.COPLANAR_TOL = Kit.Detail.JOINT_TOL
+-- The one offset that keeps two faces out of one plane: a decorative piece (inlay, welt, wear panel, ring of a top)
+-- stands this far proud of, or sits this far back from, the face it lies on, and one member of a joint that would
+-- share a face with another stops this far short of it. Twice COPLANAR_TOL, so past the check with room to spare;
+-- still flush to the eye.
+Kit.Detail.COPLANAR_SET = 2 * Kit.Detail.COPLANAR_TOL
+-- each ring of a top this much below the next ring in, an inlay or wear panel this much proud: flush to the eye,
+-- never coplanar
+Kit.Detail.INLAY_STEP = Kit.Detail.COPLANAR_SET
+
+-- ======== phase 5c3, Build/Dining: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- Main-floor dining (Build.Dining): its finish roles, each an existing Palette entry (one, DiningWear, an entry's
+-- material in another's colour, as ShaftCore and Onggi compose), and its sizes, each with its reason, derived where
+-- it relates to an existing value.
+-- Korean modern chairs', boosters' and counter stools' frames (item 7: slim walnut frames)
+Kit.Finish.DiningFrame = Kit.Palette.Walnut
+-- welts and piping on the oatmeal: a leather welt in the walnut frames' warm tone
+Kit.Finish.DiningPiping = Kit.Palette.CognacLeather
+Kit.Finish.DiningTrim = Kit.Palette.Brass          -- sabots, footrings, inlays, pulls, foot rails, bezels, nosings
+Kit.Finish.DiningJoinery = Kit.Palette.Oak         -- A3 through-tenon ends on the walnut frames
+-- A6 sit-zones: the linen a shade darker and greyer where it is sat on (the board-formed concrete's colour in the
+-- seat's Fabric)
+Kit.Finish.DiningWear = { Kit.Palette.OatmealLinen[1], Kit.Palette.Concrete[2] }
+Kit.Finish.DiningTop = Kit.Palette.BlackStone      -- grill table tops (README section 11: a dark stone top)
+Kit.Finish.DiningSteel = Kit.Palette.Stainless     -- grill wells, water pitchers
+Kit.Finish.DiningShadow = Kit.Palette.Hood         -- gas cabinets, the platform's recessed kick, the POS screen's body
+-- built-in booth and banquette benches and shelves, the platform's deck and risers (README section 12: built-in oak)
+Kit.Finish.DiningBench = Kit.Palette.Oak
+-- service stations (item 8: walnut), window ledges, sobans, byeongpung frames
+Kit.Finish.DiningWood = Kit.Palette.Walnut
+Kit.Finish.DiningPanel = Kit.Finish.Upholstery     -- the byeongpung's painted panels: the cream fabric, opaque
+Kit.Finish.DiningScreen = Kit.Palette.Glow         -- the POS display: the low-value glow, recessed in its bezel
+Kit.Finish.DiningStem = Kit.Palette.Greens         -- the bud vases' stems: colour from plants (section 7)
+Kit.Finish.DiningBloom = Kit.Palette.Ceramic       -- their single white blooms
+do
+	local d = Kit.Detail
+	-- benches (Fitout.loungeBanquette): booths and the glass banquettes
+	d.DINING_BENCH_BACK_D = Plan.BANQUETTE_DEPTH - (Plan.CLUB_BANQUETTE_D - Plan.CLUB_BANQUETTE_BACK) -- a bench's back,
+	                           -- frame and cushion, so its seat is as deep as ECLIPSE's banquette seats
+	d.DINING_BANQUETTE_BACK_H = Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T -- a glass banquette's back and its shelf: level with
+	                           -- the table tops, so the view over it stays open (a booth's back is BOOTH_BACK_H)
+	-- the floor-seating platform (G4, A16)
+	d.DINING_PLATFORM_RISE = Plan.STAIR_RISER -- its top over the floor: one stair riser, as 5c2's west platform
+	                           -- (WEST_PLATFORM_RISE)
+	-- the walnut service stations (item 8)
+	d.STATION_H = Plan.COUNTER_Z -- a station's top: a server's standing work top (SIDEBOARD_H is a private room's,
+	                           -- at table height)
+	d.STATION_DOORS = Plan.STATION_L / Plan.SEAT_PITCH -- its doors: one per place setting's length of it
+	d.STATION_DRAWERS = 2 * d.STATION_DOORS -- its drawers over them, two a door: cutlery, spoons and chopsticks,
+	                           -- napkins, menus
+	d.GALLERY_H = 0.3          -- the gallery rail round its top's back and ends: keeps plates and pitchers on
+	d.GALLERY_T = d.STRETCHER  -- its section: a stretcher's
+	d.GALLERY_RETURN = Plan.STATION_D / 2 -- its end returns: half the top's depth, so the front stays open
+	d.STATION_ITEMS = 7        -- pieces along its top: the POS, two plate stacks, a bowl stack, two pitchers, a
+	                           -- utensil box
+	d.STATION_CUPS = 2         -- water cups in front of each pitcher
+	d.PITCHER_R = 0.22         -- a water pitcher's radius
+	d.PITCHER_H = 0.5          -- its height
+	d.PITCHER_HANDLE = 0.06    -- its handle's section
+	d.PITCHER_SPOUT = 0.12     -- its spout's reach past the rim
+	d.POS_BASE_R = 0.2         -- the POS screen's stand: its base's radius
+	d.POS_STEM_H = 0.25        -- its stem's height
+	d.POS_W = 0.6              -- the screen's width
+	d.POS_H = 0.4              -- its height
+	d.POS_T = 0.05             -- its thickness
+	d.POS_TILT = 20            -- degrees it leans back from upright, toward the server
+	d.POS_BEZEL = 0.03         -- the screen's bezel round its display
+	-- the 2-tops' bud vases (B10)
+	d.VASE_R = 0.1             -- a bud vase's radius
+	d.VASE_H = 0.25            -- its body's height
+	d.VASE_NECK_R = 0.05       -- its neck's radius
+	d.VASE_NECK_H = 0.08       -- its neck's height
+	d.STEM_W = 0.02            -- the stem's section
+	d.STEM_H = 0.4             -- its height over the neck
+	d.BLOOM_R = 0.06           -- the bloom's radius
+	d.BLOOM_H = 0.05           -- its height
+	-- the table numbers' digits (L2), on the number plate's faces
+	d.TABLE_NUMBER_TEXT = 0.15 -- the digits' height: under the number plate's (NUMBER_PLATE_H), a margin round them
+end
+-- grill smoke (item 8; Furniture.grill's motion, run by the client motion script): faint puffs off the embers that rise
+-- into the hood and die at its rim
+Kit.Motion.SmokeTag = "AmbientSmoke" -- grill smoke ParticleEmitters
+Kit.Motion.SmokeRate = 3             -- puffs a second off a grill
+Kit.Motion.SmokeSpeed = 1.5          -- studs a second they rise: a slow drift into the hood's draught
+Kit.Motion.SmokeLife = (Plan.HOOD_Z[1] - Plan.TABLE_TOP_Z - Plan.TABLE_TOP_T) / Kit.Motion.SmokeSpeed -- seconds each
+                                     -- puff lives: it rises from the top to the hood's rim
+Kit.Motion.SmokeSize = 0.8           -- a puff's size
+Kit.Motion.SmokeTransparency = 0.9   -- fainter than the stone pots' steam
+-- (section end: Build/Dining)
+-- ======================================================================================================
+
+-- ======== phase 5c3, Build/Hall: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- The hall, host side and lounge (Build/Hall; docs/detail-notes/5c3/extras.md). Heights are above the main floor
+-- unless named otherwise. Entries of 5c2's block below (MIRROR_FRAME_W, FRAME_D, VITRINE_*) are read at build time.
+-- the main floor's wall datum: one board band over the door heads; the hall's hanji field and wine wall, the core's
+-- panelling and the columns' upper cladding band all stop at it
+Kit.Detail.WALL_DATUM = Plan.DOOR_H + Kit.Detail.BAND
+-- the moon (item 23: round, backlit; the third README section 8 curve exception): a disc on the core's south face
+Kit.Detail.MOON_D = 16                -- across (item 23)
+Kit.Detail.MOON_X = (Plan.CORE_DOOR[1] + Plan.CORE_DOOR[2]) / 2 -- on the entry axis: centred over the core door
+Kit.Detail.MOON_Z0 = Plan.Z_RAFT - Plan.Z_MAIN -- its bottom on the line the hall's rafts float on
+Kit.Detail.MOON_T = 0.4               -- the cream core's thickness
+Kit.Detail.MOON_GAP = 0.3             -- the core's back off the hanji grid's face: its mount hides behind it
+Kit.Detail.MOON_SKIN_GAP = 0.1        -- the glass skin in front of the core, as the light shaft's
+Kit.Detail.MOON_SKIN_T = 0.1          -- the skin's thickness
+Kit.Detail.MOON_MOUNT_R = Kit.Detail.MOON_D / 8 -- the dark mount behind the core: well inside its rim
+-- maria on the core's face, each {across, up, radius} as fractions of the moon's radius: a few soft darker patches
+Kit.Detail.MOON_MARIA = { { -0.3, 0.25, 0.22 }, { 0.22, 0.32, 0.15 }, { 0.08, -0.2, 0.28 }, { -0.28, -0.38, 0.12 } }
+Kit.Detail.MOON_MARE_T = 0.05         -- a mare's thickness on the core, inside the skin gap
+Kit.Detail.MOON_MARE_TONE = -12       -- its RGB step from the moon's cream: a faint grey
+-- the hanji field (item 8 art): an oak grid over backlit hanji on the core's south face, the moon set in it
+Kit.Detail.HANJI_Z1 = Plan.Z_SOFFIT - Plan.Z_MAIN - 2 * Kit.Detail.BAND -- two board bands under the soffit, clear
+                                      -- of architecture's crown ring there
+Kit.Detail.HANJI_COLS = 6             -- grid columns across the core's 48: 8 each, so the moon fills two exactly
+Kit.Detail.HANJI_ROWS = 3             -- grid rows: the moon spans the upper two
+Kit.Detail.HANJI_W = Kit.Detail.MULLION -- the grid's oak members, as a backlit panel's frame
+Kit.Detail.HANJI_D = Kit.Detail.MULLION_D -- their depth off the wall; the hanji sits at mid-depth
+do
+	local pitch = (Plan.CORE[3] - Plan.CORE[1]) / Kit.Detail.HANJI_COLS
+	local edge = (Kit.Detail.MOON_X - Kit.Detail.MOON_D / 2 - Plan.CORE[1]) / pitch
+	assert(edge == math.floor(edge) and Kit.Detail.MOON_D / pitch == math.floor(Kit.Detail.MOON_D / pitch),
+		"Kit: the moon must fill whole hanji columns")
+	assert(Kit.Detail.MOON_Z0 > Kit.Detail.WALL_DATUM and Kit.Detail.MOON_Z0 + Kit.Detail.MOON_D < Kit.Detail.HANJI_Z1,
+		"Kit: the moon must sit inside the hanji field")
+end
+-- L5, the hanji lantern wordmark over the waiting lounge's front, facing the top of the west flight
+Kit.Detail.LANTERN_W = 4              -- square in plan (extras Q6a)
+Kit.Detail.LANTERN_H = 10             -- tall: "달빛" stacked over "DALBIT"
+Kit.Detail.LANTERN_X = (Plan.WAIT_LOUNGE[1] + Plan.WAIT_LOUNGE[3]) / 2 -- centred on the waiting lounge
+Kit.Detail.LANTERN_Y = Plan.WAIT_LOUNGE[2] - Kit.Detail.LANTERN_W / 2 -- its north face on the lounge's front line
+Kit.Detail.LANTERN_Z0 = Kit.Detail.WALL_DATUM -- its bottom one band over the door heads (item 23: DOOR_H + 2)
+Kit.Detail.LANTERN_POST = 0.3         -- its oak posts' and rails' section
+Kit.Detail.LANTERN_SPLIT = 2.5        -- the "DALBIT" panel's height at the foot, under the middle rail
+Kit.Detail.LANTERN_CAP_T = 0.2        -- the oak lid and foot plate
+Kit.Detail.LANTERN_CABLE_R = 0.03     -- its two fine hanging cables to the soffit
+Kit.Detail.LANTERN_PPS = 10           -- its SurfaceGui pixels per stud: the letters are studs tall
+-- the waiting lounge (WAIT_LOUNGE): sofa, armchairs and table as Plan splits it; heights as the hall lounge's
+Kit.Detail.WAIT_ARMCHAIR_SEATS = 1    -- seats in each armchair (Fitout.loungeChair's opts.n)
+Kit.Detail.WAIT_ARM_W = 0.5           -- an armchair's arms on its 3-square footprint: a seat 2 wide between them
+Kit.Detail.LOUNGE_TABLE_SPOTS = 3     -- the waiting lounge table's spots along it: the menus, (open), the bud vase
+-- G3, the meat display fridge beside the host desk
+Kit.Detail.MEAT_FRIDGE_H = Plan.AVATAR_H -- as tall as a standing guest: the cuts at eye level
+Kit.Detail.MEAT_SHELVES = 2           -- shelves over its base: three levels of trays
+Kit.Detail.MEAT_TRAYS = 4             -- trays on each level: twelve (extras)
+Kit.Detail.MEAT_TRAY_CUTS = 2         -- cuts on each tray, across the fridge's depth
+-- G8, the host desk's top: equal cells along the desk, west to east
+Kit.Detail.DESK_CELLS = 5             -- tablet, pen pot, mints, bell, menu holder
+Kit.Detail.HOST_TABLET_W = 0.9        -- the reservation tablet's long side
+Kit.Detail.HOST_TABLET_D = 0.6
+Kit.Detail.HOST_TABLET_T = 0.05
+Kit.Detail.HOST_TABLET_TILT = 20      -- degrees it leans back from upright on its stand
+Kit.Detail.HOST_TABLET_STAND = 0.25   -- its brass stand's foot, square
+Kit.Detail.HOST_TABLET_STAND_H = 0.3  -- the stand's height to the tablet's middle
+Kit.Detail.PENPOT_R = 0.12
+Kit.Detail.PENPOT_H = 0.3
+Kit.Detail.PENS = 3
+Kit.Detail.PEN_R = 0.02
+Kit.Detail.PEN_L = 0.45               -- a pen's length: it stands out of the pot
+Kit.Detail.MINT_BOWL_R = 0.3          -- the stone bowl of mints
+Kit.Detail.MINT_BOWL_H = 0.12
+Kit.Detail.MINTS = 4
+Kit.Detail.MINT_R = 0.05
+Kit.Detail.MINT_H = 0.04
+Kit.Detail.BELL_R = 0.18              -- the brass call bell: base, dome and knob
+Kit.Detail.BELL_H = 0.16
+Kit.Detail.BELL_KNOB = 0.04
+Kit.Detail.MENU_HOLDER_W = 0.5        -- the oak menu holder along the desk; the menus stand in it on edge
+Kit.Detail.MENU_HOLDER_H = 0.3
+Kit.Detail.MENU_STAND = 4             -- menus in the holder
+-- C9, the coffee and tea bar (COFFEE_BAR) with C2-C5: equal cells along it, south to north
+Kit.Detail.COFFEE_CELLS = 4           -- tea, espresso, the tap tower, the ice well and glass washer
+Kit.Detail.COFFEE_PANEL_T = 0.1       -- the oak back panel on the core's face behind it, up to DOOR_H
+Kit.Detail.COFFEE_RAIL_Z = 0.2        -- the wall speed rail's tray over the bar top, behind the taps and well
+Kit.Detail.COFFEE_RAIL_BOTTLES = 8    -- soju and brown bottles standing in it
+Kit.Detail.COFFEE_MIRROR_INSET = 0.6  -- the mirror's frame in from the panel's ends and top
+Kit.Detail.MIRROR_BEVEL_W = 0.08      -- C5: the bevel round the glass inside the brass frame
+Kit.Detail.MIRROR_BEVEL_D = 0.03      -- the bevel stands this much proud of the glass
+Kit.Detail.ESPRESSO_W = 1.8           -- the espresso machine along the bar
+Kit.Detail.ESPRESSO_D = 1.2
+Kit.Detail.ESPRESSO_H = 1.3
+Kit.Detail.ESPRESSO_GROUPS = 2        -- its brass group heads, each with a portafilter
+Kit.Detail.GROUP_R = 0.14
+Kit.Detail.PORTAFILTER_L = 0.5        -- the handle out from the group
+Kit.Detail.ESPRESSO_TRAY = 0.3        -- its drip tray out from the front
+Kit.Detail.GRINDER_W = 0.5            -- the grinder beside it, square
+Kit.Detail.GRINDER_H = 0.9
+Kit.Detail.HOPPER_R = 0.22
+Kit.Detail.HOPPER_H = 0.4
+Kit.Detail.KETTLE_R = 0.28            -- the kettle: body, lid, spout, handle
+Kit.Detail.KETTLE_H = 0.5
+Kit.Detail.KETTLE_SPOUT = 0.35
+Kit.Detail.TINS = 3                   -- tea tins
+Kit.Detail.TEA_TIN_R = 0.14
+Kit.Detail.TEA_TIN_H = 0.35
+Kit.Detail.CUP_STACKS = 2             -- cup-and-saucer stacks
+Kit.Detail.CUPS_PER_STACK = 3
+Kit.Detail.BAR_CUP_R = 0.13
+Kit.Detail.BAR_CUP_H = 0.16
+Kit.Detail.SAUCER_R = 0.22
+Kit.Detail.SAUCER_T = 0.03
+Kit.Detail.TAP_BRAND_W = 0.3          -- C4: a branded tap handle's face: wide enough for its name
+Kit.Detail.TAP_BRAND_H = 0.8
+Kit.Detail.TAP_BRAND_T = 0.12
+Kit.Detail.TAP_BRAND_PITCH = 0.6      -- between the two taps
+Kit.Detail.TAP_BRAND_PPS = 4 * Kit.Detail.WORDMARK_PPS -- the handle is small: four times the wordmark's density
+Kit.Detail.ICE_WELL_W = 1.2           -- the drop-in ice well along the bar (WELL_D high over the top)
+Kit.Detail.GLASS_WASHER = 1.4         -- the countertop glass washer, a cube
+Kit.Detail.TEA_SPOTS = 3              -- the tea cell's spots along the bar: the kettle, the tins, the cups
+-- the mirror's foot over the bar top: clear over the espresso machine with its cups warming on it (the tallest piece
+-- against the panel)
+Kit.Detail.COFFEE_MIRROR_SILL = Kit.Detail.ESPRESSO_H + Kit.Detail.BRASS_LINE + Kit.Detail.SAUCER_T + Kit.Detail.BAR_CUP_H
+	+ Kit.Detail.SEAM_W
+assert(Kit.Detail.COFFEE_MIRROR_SILL > Kit.Detail.COFFEE_RAIL_Z + Kit.Detail.BOTTLE_H + Kit.Detail.NECK_H
+	and Kit.Detail.COFFEE_MIRROR_SILL > Kit.Detail.GRINDER_H + Kit.Detail.HOPPER_H, "Kit: the coffee bar's mirror sill")
+-- G6, the living wall on the core's west face over the coffee bar, from DOOR_H up to the raft line
+Kit.Detail.LIVING_TROUGH_D = 1        -- its trough at the foot (extras)
+Kit.Detail.LIVING_TROUGH_H = 0.8
+Kit.Detail.LIVING_FRAME_W = Kit.Detail.MULLION -- its dark bronze frame's members
+Kit.Detail.LIVING_FRAME_D = 0.8       -- their depth off the wall: the clumps sit inside it
+Kit.Detail.LIVING_CELL = 1.6          -- the planting grid's pitch
+Kit.Detail.LIVING_CLUMP = { 1.2, 1.8 } -- a clump's side, between these
+Kit.Detail.LIVING_CLUMP_D = { 0.5, 0.8 } -- its depth off the wall, between these
+assert(Kit.Detail.LIVING_CLUMP[2] < Kit.Detail.JOINT_ASPECT * Kit.Detail.LIVING_CLUMP_D[1],
+	"Kit: a living-wall clump must not read as a panel to the joints gate")
+Kit.Detail.LIVING_SEED = 2100
+Kit.Detail.LIVING_SWAY_EVERY = 3      -- every third clump sways (K3)
+-- G7, the lit wine wall on the core's east face, up to the hall's datum
+Kit.Detail.WINE_PLINTH_H = 0.8        -- its dark-stone plinth
+Kit.Detail.WINE_CAP_H = 0.6           -- its bronze cap
+Kit.Detail.WINE_END_T = 0.4           -- its bronze end panels
+Kit.Detail.WINE_FRAME_W = Kit.Detail.MULLION -- the front frame and mullions, as the facade's
+Kit.Detail.WINE_FRAME_D = Kit.Detail.MULLION
+Kit.Detail.WINE_BAYS = 6              -- bays along its 26
+Kit.Detail.WINE_ROWS = 6              -- shelves of lying bottles in each bay
+Kit.Detail.WINE_PER_ROW = 7           -- bottles on each shelf: 252 in all (budget 370 for the wall)
+Kit.Detail.WINE_UPRIGHT_T = 0.2       -- the oak uprights behind the mullions
+Kit.Detail.WINE_BOTTLE_R = 0.18       -- a lying wine bottle's radius; its length fills the cellar's depth
+Kit.Detail.WINE_GLOWS = 3             -- the back glow's pieces, each with its CaseGlow light toward the room
+-- the head planters (HALL_PLANTERS): board-formed concrete with a brass line, planting, a small tree and two ferns
+Kit.Detail.HEAD_PLANTER_H = Kit.Detail.CUBE_HIGH -- as the high stepping stones: the last stone grows a tree
+Kit.Detail.HEAD_RIM = 0.25            -- the rim round the planting, PLANTER_GRASS_DROP over the soil
+Kit.Detail.HEAD_GRASS_T = 0.1         -- the low planting's layer on the soil
+-- the head planters' small trees (Fitout.tree's spec)
+Kit.Detail.HEAD_TREE_H = 7            -- height of the stems over the planting: a small tree, under the rafts' line
+Kit.Detail.HEAD_TREE_TRUNK = 0.3      -- stem section at the base
+Kit.Detail.HEAD_TREE_STEMS = 2
+Kit.Detail.HEAD_TREE_LEVELS = 3
+Kit.Detail.HEAD_TREE_LEAN = 10        -- degrees: lean, kink and branch keep the canopy over its planter's lane side
+Kit.Detail.HEAD_TREE_KINK = 10        -- degrees
+Kit.Detail.HEAD_TREE_BRANCH = 30      -- degrees
+Kit.Detail.HEAD_TREE_BRANCH_LEN = 0.6 -- branch length as a fraction of its stem segment
+Kit.Detail.HEAD_TREE_TAPER = 0.7      -- section ratio from one level to the next (and stem to branch)
+Kit.Detail.HEAD_TREE_SEED = 2111      -- the tree in planter i grows from seed HEAD_TREE_SEED + i
+Kit.Detail.HEAD_TREE_FOLIAGE = 0.9    -- a foliage cube's side on every tip
+Kit.Detail.FERN_FRONDS = 5            -- fronds round a fern's root
+Kit.Detail.FROND_L = 0.9
+Kit.Detail.FROND_W = 0.25
+Kit.Detail.FROND_T = 0.05
+Kit.Detail.FROND_PITCH = 35           -- degrees a frond arches out from upright
+Kit.Detail.FERN_INSET = 0.7           -- a fern's root in from its planter's end
+-- the celadon vase plinths (VASE_PLINTHS), west to east
+Kit.Detail.VASE_PLINTH_H = { 2.4, 3, 2.7 } -- staggered tops, so the three read as a group
+Kit.Detail.VASE_SCALE = { 1, 1.25, 0.9 } -- each vase's size against VASE_PROFILE
+-- a maebyeong's profile from its foot up, each {radius, height}: a broad shoulder, a short neck and a lip
+Kit.Detail.VASE_PROFILE = { { 0.22, 0.1 }, { 0.32, 0.35 }, { 0.42, 0.5 }, { 0.36, 0.3 }, { 0.16, 0.2 }, { 0.2, 0.06 } }
+Kit.Detail.BUD_VASE_SCALE = 0.4       -- the bud vase on the waiting lounge's table: the same profile, small
+-- G5, the seokdeung (CHANNEL_LANTERNS) standing in the channels, heights over the floor
+Kit.Detail.SEOK_BASE_TOP = 0.4        -- its base, the plan's square, up out of the water
+Kit.Detail.SEOK_SHAFT = 0.6           -- its shaft, square
+Kit.Detail.SEOK_SHAFT_TOP = 1.8
+Kit.Detail.SEOK_DECK = 1.4            -- the platform under the firebox, square
+Kit.Detail.SEOK_DECK_T = 0.3
+Kit.Detail.SEOK_POST = 0.25           -- the firebox's corner posts
+Kit.Detail.SEOK_BOX_H = 0.9           -- the firebox's height
+Kit.Detail.SEOK_CORE = 0.6            -- its glowing core, square
+Kit.Detail.SEOK_EAVE = 1.8            -- the roof's eave, square
+Kit.Detail.SEOK_EAVE_T = 0.3
+Kit.Detail.SEOK_ROOF = 1              -- the roof's upper step, square
+Kit.Detail.SEOK_ROOF_T = 0.35
+Kit.Detail.SEOK_FINIAL = 0.3
+Kit.Detail.SEOK_FINIAL_H = 0.35
+-- G5 lotus: pads floating in the gaps between cubes (gap i lies between cubes i and i + 1), per channel west to east
+Kit.Detail.LOTUS_GAPS = { { 3, 6, 8 }, { 2, 5, 7 } } -- off the lanterns' end gaps, staggered between the channels
+Kit.Detail.LOTUS_PAD_R = { 0.6, 0.45 } -- two pads a gap, one in each half of the channel
+Kit.Detail.LOTUS_PAD_T = 0.05
+Kit.Detail.LOTUS_FLOWER_R = 0.22      -- a flower on the larger pad of every other gap
+Kit.Detail.LOTUS_FLOWER_H = 0.15
+Kit.Detail.LOTUS_HEART_R = 0.08
+Kit.Detail.LOTUS_SEED = 2100
+-- G2, raft detail (Build/Raft)
+Kit.Detail.SLAT_CAP = 0.2             -- a brass cap's length at each slat end
+Kit.Detail.TURNBUCKLE_R = 0.12        -- the turnbuckle on each hanger rod
+Kit.Detail.TURNBUCKLE_L = 0.8
+Kit.Detail.TURNBUCKLE_RISE = 4        -- its middle over the raft's top: seen from the floor beside the raft
+Kit.Detail.TURNBUCKLE_NUT = 0.3       -- the lock nuts at its ends, square
+Kit.Detail.TURNBUCKLE_NUT_H = 0.12
+-- lights: all hidden (README section 9) and unshadowed (small accents, or inside a lit part)
+-- the living wall's washer in its trough's lip, shining up the planting to the raft line
+Kit.Light.LivingWash = { class = "SurfaceLight", Face = Enum.NormalId.Top, Brightness = 1,
+	Range = Plan.Z_RAFT - Plan.Z_MAIN - Plan.DOOR_H, Angle = 45, Shadows = false }
+-- the moon's core lights its glass skin like the light shaft (item 23), with the shaft's brightness and reach;
+-- nothing stands in front of it to shadow
+Kit.Light.Moon = { class = "SurfaceLight", Brightness = Kit.Light.Shaft.Brightness, Range = Kit.Light.Shaft.Range,
+	Shadows = false }
+-- a seokdeung's fire: half an ember light, a small pool on the water
+Kit.Light.Seokdeung = { class = "PointLight", Color = Kit.LightColorEmber,
+	Brightness = Kit.Light.EmberLight.Brightness / 2, Range = Kit.Light.EmberLight.Range, Shadows = false }
+-- the hanji lantern's light inside its paper (a part with a light inside casts no shadow): a table lamp's
+-- brightness, reaching from its middle down to the floor
+Kit.Light.Lantern = { class = "PointLight", Brightness = Kit.Light.Lamp.Brightness,
+	Range = Kit.Detail.LANTERN_Z0 + Kit.Detail.LANTERN_H / 2, Shadows = false }
+-- finishes
+Kit.Finish.HallMirror = Kit.Palette.Water        -- C5: the coffee bar's mirror, a smoked mirror as HWA's
+Kit.Finish.CoffeeBumper = Kit.Palette.CognacLeather -- C2: the bar's padded bumper, warm leather on pale oak
+Kit.Finish.RugLine = Kit.Palette.CharcoalWool    -- the main-floor rugs' inlay lines
+Kit.Finish.Hanji = Kit.Finish.Screen             -- the hanji field: the translucent cream screen fabric
+Kit.Finish.LanternPaper = Kit.Finish.Upholstery  -- L5's paper: the cream fabric, opaque, round its light
+Kit.Finish.Seokdeung = Kit.Palette.Concrete      -- G5's stone lanterns
+-- the wine wall's bottles in turn: dark glass and brown glass, opaque (Roblox draws nothing transparent behind Glass)
+Kit.Finish.WineBottles = { Kit.Palette.Water, Kit.Finish.BarBrown }
+-- the living wall's clumps, picked in turn by its seed: colour from plants (section 7)
+Kit.Finish.LivingWall = { Kit.Palette.Foliage, Kit.Palette.Greens, Kit.Palette.Lawn }
+-- (section end: Build/Hall)
+-- ======================================================================================================
+
+-- ======== phase 5c3, Build/Service: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- the ripple sheets' motion (K2), slow and small
+Kit.Motion.RippleTag = "AmbientRipple" -- the channels' ripple sheets
+Kit.Motion.RippleAmplitude = 0.03      -- studs a sheet bobs either way
+Kit.Motion.RipplePeriod = 6            -- seconds: one bob and back
+Kit.Motion.RippleTilt = 0.3            -- degrees a sheet tilts either way about its long axis: the sheen moves
+do
+	local d = Kit.Detail
+	-- the kitchen (H1-H6)
+	d.LINE_UNITS = 4           -- the cooking line's appliances (the user's answer): griddle, range, stockpot range, griddle
+	d.TROUGH_L = d.LINE_UNITS * d.LINE_UNIT -- the trough hood covers the whole line
+	d.RANGE_BURNERS = 6        -- a range's burners, in two columns on its plate (a six-burner range)
+	d.GRIDDLE_KNOBS = 3        -- a griddle's knobs: one per heat zone across it
+	d.RANGE_BURNER_R = 0.45          -- a burner ring's radius: three fit along a LINE_UNIT plate with a margin
+	d.RANGE_BURNER_H = 0.15          -- its height over the plate (the pans on a range stand on it)
+	d.GREASE_W = 0.3           -- a griddle's grease lip along its plate's front edge: width
+	d.GREASE_H = 0.1           -- its height over the plate
+	d.LINE_KNOB = 0.2               -- a knob's side on the knob rail (KNOB_RAIL_H high)
+	d.LINE_KNOB_D = 0.15            -- how far it stands off the rail
+	d.FRIDGE_DISPLAY_W = 0.8          -- a fridge's (and the dishwasher's) temperature display: width
+	d.FRIDGE_DISPLAY_H = 0.4          -- its height
+	d.FRIDGE_DISPLAY_T = 0.05         -- its thickness off the door
+	d.BUTCHER_BLOCK_IN = 0.5   -- the butcher block (H5) in from the island's edges and its middle line
+	d.BUTCHER_BLOCK_H = 0.6            -- its height over the work top: a thick end-grain block
+	d.BUTCHER_BLOCK_TILE = 2           -- its end-grain squares' side, about
+	d.BUTCHER_BLOCK_TONE = 8           -- RGB step of alternate squares either way: the end grain reads, the oak stays oak
+	d.KNIFE_BLOCK_W = 0.6      -- the knife block on the butcher block: along plan x
+	d.KNIFE_BLOCK_D = 1.2      -- along plan y
+	d.KNIFE_BLOCK_H = 0.8      -- its height
+	d.KNIFE_BLOCK_IN = 0.4     -- in from the butcher block's east edge
+	d.CLEAVERS = 3             -- cleaver handles standing in it
+	d.CLEAVER_HANDLE = 0.5     -- a handle's length out of the block
+	d.CLEAVER_HANDLE_W = 0.12  -- its section
+	d.STEEL_R = 0.05           -- the sharpening steel's radius
+	d.STEEL_L = 1              -- its length out of the block
+	d.DISH_D = 2.4             -- the dish pit's (H4) dishwasher across the island (plan y)
+	d.DISH_IN = 0.3            -- it and its rack stacks in from the island's north and end edges
+	d.DISH_GAP = 0.2           -- between the dishwasher and a rack stack
+	d.DISH_H = 2.2             -- the dishwasher's body over the work top
+	d.DISH_HOOD_H = 0.4        -- its hood over the body
+	d.DISH_HOOD_OVER = 0.1     -- the hood's overhang round the body
+	d.DISH_CURTAIN_T = 0.05    -- the dark strip curtain at each end, off the body
+	d.DISH_CURTAIN_IN = 0.3    -- its edges in from the body's edges and top
+	d.DISH_RACK_S = 1.8             -- a dish rack's side (the island's rack stacks)
+	d.DISH_RACK_H = 0.35            -- a rack's height
+	d.DISH_RACK_STACK = 4           -- racks a stack
+	d.DISH_RACK_TONE = 10           -- RGB step of alternate racks either way, so the stack reads as racks
+	d.MEAT_RAIL_OFF = 1.5      -- the meat rail (H5) off the butcher case's kitchen face, over the aisle
+	d.MEAT_RAIL_IN = 1         -- its rods in from the case's ends
+	d.MEAT_RAIL_W = 0.2        -- its section
+	d.RACK_HOOK_L = 0.4             -- a meat or pot hook's drop
+	d.RACK_HOOK_W = 0.06            -- its section
+	d.MEAT_CUTS = 8            -- hanging cuts along the rail
+	d.MEAT_CUT_W = 0.7         -- a hanging cut's width along the rail
+	d.MEAT_CUT_D = 0.4         -- its depth
+	d.MEAT_CUT_L = 1.4         -- its length; its bottom stays above head height (the wall shelves' clearance)
+	d.POT_RACK_IN = 2          -- the pot rack (H3) in from the island's edges
+	d.POT_RACK_W = 0.15        -- its frame's section
+	d.POT_RACK_ROD = 0.1       -- its rods' section: two thirds of the frame's and over the hooks', so neither pairs
+	                           -- with them at the joints gate
+	d.POTS_PER_SIDE = 3        -- pots along each of its sides along plan x
+	d.HANGING_POT_R = 0.5              -- a stock pot's radius, and a saucepan's (in turn)
+	d.HANGING_POT_R_SMALL = 0.35
+	d.HANGING_POT_H = 0.6              -- a hanging pot's height; its bottom stays above head height
+	d.HANGING_POT_HANDLE = 0.6         -- its handle's length out from the rim
+	d.HANGING_POT_HANDLE_T = 0.08      -- its handle's thickness
+	d.GANTRY_IN = 0.6          -- the pass's heat-lamp gantry (H2): its posts in from the pass's ends
+	d.GANTRY_W = 0.2           -- its section
+	d.GANTRY_H = 2.6           -- its bar's top over the pass top: the lamps clear the plates and the hands under them
+	d.HEAT_LAMPS = 6           -- heat lamps along it
+	d.HEAT_LAMP_DROP = 0.4     -- a lamp's cord under the bar
+	d.HEAT_LAMP_H = 0.5        -- its shade's height
+	d.HEAT_LAMP_R = 0.35       -- its shade's radius
+	d.HEAT_LAMP_WALL = 0.05   -- its lens in from the shade's rim
+	d.HEAT_LAMP_CORD = 0.04         -- a cord's section
+	d.TICKET_RAIL_D = 0.08     -- the ticket rail on the bar's kitchen face: depth
+	d.TICKET_RAIL_H = 0.15     -- its height
+	d.ORDER_TICKETS = 8        -- order tickets on it; far enough apart that no two read as one strip with a gap
+	d.ORDER_TICKET_W = 0.35    -- an order ticket's width
+	d.ORDER_TICKET_H = 0.5     -- its length hanging under the rail
+	d.ORDER_TICKET_T = 0.02    -- its thickness
+	d.PRINTER_W = 0.6          -- the ticket printer on the pass: along the pass
+	d.PRINTER_D = 0.6          -- across it
+	d.PRINTER_H = 0.4          -- its height
+	d.PRINTER_GAP = 0.3        -- in from the gantry's east post
+	d.PRINTER_PAPER = 0.25     -- its ticket's width: narrower than a hung ticket, so the two never read as one run
+	d.PRINTER_PAPER_L = 0.3    -- its length out of the printer
+	d.WALKIN_GAP = 1           -- the walk-in door's frame north of the counter-wall piece on the east wall
+	d.WALKIN_W = 4             -- its frame's outer width
+	d.WALKIN_HEAD_CLEAR = 0.2  -- its head under the lower wall shelf
+	d.WALKIN_H = Plan.AVATAR_H + d.WALL_SHELF_CLEAR - d.WALKIN_HEAD_CLEAR -- its head over the floor
+	d.WALKIN_FRAME_W = 0.3     -- its frame's members' width
+	d.WALKIN_FRAME_D = 0.25    -- their depth off the wall
+	d.WALKIN_DARK_T = 0.05     -- the dark panel in the opening, off the wall
+	d.CURTAIN_STRIP_W = 0.7            -- a strip curtain strip's width
+	d.CURTAIN_STRIP_PITCH = 0.6        -- strips about this far apart, so neighbours overlap
+	d.CURTAIN_STRIP_T = 0.04           -- a strip's thickness
+	d.CURTAIN_STRIP_STEP = 0.07        -- alternate strips this much further off the panel: past a strip's thickness and
+	                           -- JOINT_TOL, so overlapping strips never touch
+	d.CURTAIN_STRIP_HEM = 0.3          -- the strips' hem over the floor
+	d.WALKIN_LEAF_T = 0.3      -- the parked leaf's thickness
+	d.WALKIN_LEAF_GAP = 0.05   -- its gap over the floor
+	d.WALKIN_KICK_T = 0.03      -- its kick plate's thickness (KICK_PLATE_H high)
+	d.WALKIN_HINGES = 3        -- hinges on its jamb edge
+	d.WALKIN_HINGE_D = 0.08           -- a hinge's depth off the leaf
+	d.WALKIN_HINGE_H = 0.4            -- its height
+	d.WALKIN_HINGE_W = 0.15           -- its width
+	d.WALKIN_HANDLE_Z = 3.4    -- the lever handle's middle over the floor: a standing avatar's hand
+	d.WALKIN_HANDLE_IN = 0.4   -- in from the leaf's free edge
+	d.WALKIN_HANDLE_L = 1.2    -- its length
+	d.HAND_SINK_W = 2          -- the wall-hung hand sink along the wall
+	d.HAND_SINK_D = 0.8        -- its depth off the wall (the east aisle keeps 6.4)
+	d.HAND_SINK_H = 1.2        -- its body under the rim (its rim at COUNTER_Z)
+	d.HAND_SINK_RIM = 0.15     -- its rim round the basin
+	d.HAND_BASIN_D = 0.5       -- the basin's depth under the rim
+	d.HAND_DISPENSER_Z = 1.2        -- the soap and towel dispensers' bottoms over the sink's rim
+	d.HAND_DISPENSER_D = 0.3        -- their depth off the wall
+	d.HAND_DISPENSER_W = 0.4        -- the soap dispenser's width
+	d.HAND_DISPENSER_H = 0.6        -- its height
+	d.HAND_TOWEL_W = 0.8            -- the towel dispenser's width
+	d.HAND_TOWEL_H = 0.9            -- its height
+	d.STOCKPOT_R = 0.65        -- a stockpot's radius (H6): two fit along a range's plate
+	d.STOCKPOT_H = 1.2         -- its height
+	d.PANTRY_JARS = 8          -- onggi jars of gochujang and doenjang along the lower pantry shelf (H3)
+	d.PANTRY_JAR_R = 0.45      -- a jar's radius: inside the shelf's depth
+	d.PANTRY_JAR_H = 0.9       -- its height
+	d.RICE_SACKS = 4           -- rice sacks on the south half of the upper shelf
+	d.PANTRY_TINS = 6          -- seasoning tins on its north half
+	d.RICE_SACK_W = 1          -- a sack along the shelf
+	d.RICE_SACK_D = 0.8        -- across it: inside the shelf's depth
+	d.RICE_SACK_H = 1          -- its height
+	d.SACK_NECK = 0.3          -- its tied neck's side
+	d.SACK_NECK_H = 0.25       -- the neck's height
+	d.DISH_PLATE_STACKS = 2    -- plate stacks on each rack stack (the plates moved from the wall shelf)
+	-- the terrace and portal (J1, J4, J6)
+	d.HEATER_BASE_T = 0.2      -- a patio heater's base plate (and a telescope's)
+	d.HEATER_POST = 0.3        -- its post's section
+	d.HEATER_HEAD_Z = Plan.AVATAR_H + 1 -- its burner head's bottom: a stud over a standing head
+	d.HEATER_HEAD_H = 1.2      -- the burner head's height
+	d.HEATER_CORE = 0.5        -- its ember core's side
+	d.HEATER_BAR = 0.06        -- a grille bar's section
+	d.HEATER_BARS = 3          -- grille bars each side
+	d.HEATER_CAP = 2.4         -- the reflector cap's side
+	d.HEATER_CAP_T = 0.15      -- its thickness
+	d.HEATER_FINIAL = 0.2      -- the finial's height
+	d.STRING_CLEAR = 2         -- the light strings' lowest point over a door's height and a cabana's top (the user's
+	                           -- DOOR_H + 2)
+	d.STRING_SAG = 1.5         -- a string's sag at mid-span
+	d.STRING_SEGS = 6          -- straight wire pieces along a string
+	d.STRING_WIRE = 0.06       -- the wire's section
+	d.STRING_BULB_PITCH = 3    -- bulbs about this far apart
+	d.STRING_BULB = 0.25              -- a bulb's side
+	d.STRING_BULB_DROP = 0.2          -- a bulb's centre under the wire
+	d.STRING_PLATE = 0.4       -- a string's eye plate on the glass line: side
+	d.STRING_PLATE_T = 0.05    -- its thickness
+	d.BLANKET_W = 1.8          -- a folded throw over a chair's back: width (the chair is CHAIR_W)
+	d.BLANKET_T = 0.08         -- its thickness
+	d.BLANKET_FALL = 1         -- its fall down the back's front
+	d.BLANKET_FALL_BACK = 1.6  -- its fall behind the chair
+	-- the Korean chair's back cushion front face, from the chair's centre along its facing (Furniture's koreanChair:
+	-- the back legs' centre, half a leg, the back pad)
+	d.CHAIR_BACK_FRONT = -(Plan.CHAIR_DEPTH / 2 - d.STOOL_LEG_INSET - d.STOOL_LEG / 2) + d.STOOL_LEG / 2 + d.BACK_PAD_T
+	d.LOUNGER_RAIL = 0.25      -- a lounger's frame rails: width
+	d.LOUNGER_RAIL_H = 0.3     -- their depth
+	d.LOUNGER_LEG = 0.35       -- its legs' section: a third thicker than the rails
+	d.LOUNGER_SLATS = 6        -- slats across inside the frame
+	d.LOUNGER_SLAT_T = 0.1     -- their thickness, on the frame
+	d.LOUNGER_SLAT_GAP = 0.15  -- between slats
+	d.LOUNGER_TOWEL_R = 0.2            -- the rolled towel's radius
+	d.UMBRELLA_GAPS = { 1, 4 } -- each lounger row's umbrellas stand in the gaps after these loungers (LOUNGER_X)
+	d.UMBRELLA_BASE = 1.4      -- an umbrella's stone base: side (inside the gap between loungers)
+	d.UMBRELLA_BASE_T = 0.3    -- its thickness
+	d.UMBRELLA_POLE = 0.2      -- the pole's section
+	d.UMBRELLA_HEAD_CLEAR = 1.5 -- the canopy's underside over a standing head
+	d.UMBRELLA_Z = Plan.AVATAR_H + d.UMBRELLA_HEAD_CLEAR -- the canopy's underside over the floor
+	d.UMBRELLA_COLLAR = 0.3    -- the brass collar's height
+	d.UMBRELLA_HUB = 0.4       -- the hub's side and height under the canopy
+	d.UMBRELLA_S = 6           -- the canopy's side: over the two loungers either side
+	d.UMBRELLA_CROWN = 1.2     -- the crown's side over the canopy
+	d.UMBRELLA_CROWN_H = 0.6   -- its height
+	d.UMBRELLA_FINIAL = 0.25   -- the finial's height
+	d.VALANCE_T = d.FABRIC_T   -- the valance: the fabric's thickness
+	d.VALANCE_H = 0.5          -- its drop
+	d.PINE_H = 14              -- a pine's height over the grass (the angular trees' PLANTER_TREE_H, less)
+	d.PINE_TRUNK = 0.6         -- its trunk's section at the base
+	d.PINE_TRUNK_SEGS = 3      -- trunk sections
+	d.PINE_TAPER = 0.8         -- each section's side over the one below's
+	d.PINE_CROWN_Z = 0.35      -- the needles start this far up its height
+	d.PINE_TIERS = 6           -- tiers of needles
+	d.PINE_SPREAD = 5          -- the lowest tier's side; turned, it stays inside the trough and off the glass
+	d.PINE_TIER_H = 1          -- a tier's thickness
+	d.PINE_TWIST = 15          -- degrees each tier turns from the one below (and each herb clump from the last)
+	d.PINE_JITTER = 5          -- degrees of seeded jitter on a tier's turn
+	d.PINE_TONE = 25           -- RGB step darker than Foliage: pine needles
+	d.HERB_EDGE_T = 0.15       -- the herb box's oak edge board: thickness
+	d.HERB_EDGE_H = 0.3        -- its height over the grass
+	d.HERB_ROWS = 2            -- herb rows along the bay, either side of its tree
+	d.HERB_CLUMPS = 5          -- clumps a row
+	d.HERB_S = 0.9             -- a clump's side
+	d.HERB_H = 0.7             -- its height
+	d.TELESCOPE_EYE_DROP = 0.5           -- a standing avatar's eyes under the top of its head
+	d.TELESCOPE_EYE = Plan.AVATAR_H - d.TELESCOPE_EYE_DROP -- a telescope's pivot (and about its eyepiece) over the floor
+	d.TELESCOPE_COLUMN = 0.3   -- its column's section
+	d.TELESCOPE_YOKE = 0.4     -- its yoke's side
+	d.TELESCOPE_TILT = 10      -- degrees its barrel tilts up toward the view
+	d.TELESCOPE_L = 2.4        -- its barrel's length
+	d.TELESCOPE_R = 0.25       -- its barrel's radius
+	d.EYEPIECE_L = 0.4         -- its eyepiece's length
+	d.EYEPIECE_R = 0.1         -- its eyepiece's radius
+	d.LEAN_LEDGE_T = d.LEDGE_T -- the lean rail's ledge: as thick as ECLIPSE's ledges
+	d.LEAN_POST = 0.2          -- its posts' section
+	d.LEAN_POST_PITCH = Plan.PAVING -- posts about one paving tile apart
+	d.LEAN_FOOT_Z = 0.8        -- the lean rail's foot rail over the floor: a foot's rest
+	d.BADUK_S = 2.8            -- the baduk board's side on the game table's soban
+	d.BADUK_H = 0.4            -- its thickness
+	d.BADUK_BORDER_IN = 0.2    -- its border line in from its edges
+	d.BADUK_LINE = 0.04        -- the line's width
+	d.BADUK_STAR = 0.05        -- a star point's radius
+	d.BADUK_STAR_IN = 0.5      -- the outer star points in from the border line
+	d.BADUK_BOWL_R = 0.3       -- a stone bowl's radius, beside the board
+	d.BADUK_BOWL_H = 0.3       -- its height
+	d.BADUK_STONE = 0.09       -- a stone's radius
+	d.BADUK_STONE_H = 0.04     -- its height
+	d.BADUK_STONES = 3         -- stones of each colour on the board
+	d.DRAPE_TIE_Z = 4          -- a cabana drape's tie band over the lawn: a standing avatar's waist and a little more
+	d.DRAPE_TIE = 0.3          -- the tie band's height
+	d.DRAPE_BUNCH = 0.8        -- a tied-back drape's gathered width
+	d.DRAPE_BUNCH_T = 0.3      -- its thickness
+	d.DRAPE_FLARE = 0.6        -- its skirt flares this much wider under the tie, toward the cabana's middle
+	d.CABANA_TABLE_S = 3       -- the cabana's low table's side
+	d.CABANA_TEAPOT_R = 0.25          -- the teapot's radius
+	d.CABANA_TEAPOT_H = 0.35          -- its height
+	d.CABANA_TEAPOT_LID_H = 0.05      -- its lid's height
+	d.CABANA_CUP_R = 0.12          -- a tea cup's radius
+	d.CABANA_CUP_H = 0.15          -- its height
+	d.CABANA_LANTERN = 0.5            -- the cabana lantern's side
+	d.CABANA_LANTERN_BASE = 0.08      -- its base's and cap's height
+	d.CABANA_LANTERN_GLASS = 0.06     -- its glow core in from its glass
+	d.CABANA_LANTERN_H = 0.7          -- its glass's height
+	-- the channels' ripple sheets (K2)
+	d.RIPPLE_T = 0.03          -- a ripple sheet's thickness
+	d.RIPPLE_TRANSPARENCY = 0.85 -- nearly clear: a moving sheen over the dark water, never a second surface
+	local half = 0
+	for _, c in Plan.CHANNELS do
+		half = math.max(half, (c[3] - c[1]) / 2 - d.KERB)
+	end
+	-- how far over the water's top the sheet reaches at most: its thickness, its bob both ways and its tilt's rise at
+	-- the edge of the widest channel (the lotus pads float on this)
+	d.RIPPLE_REACH = d.RIPPLE_T
+		+ 2 * (Kit.Motion.RippleAmplitude + half * math.sin(math.rad(Kit.Motion.RippleTilt)))
+end
+-- the terrace's and the kitchen's lights: none casts shadows (small, many, or behind fabric and grilles)
+-- a heat lamp over the pass: a small warm pool on the plates (on its cylinder lens, whose local -X faces down)
+Kit.Light.HeatLamp = { class = "SpotLight", Face = Enum.NormalId.Left, Brightness = 0.6, Range = 4, Angle = 70,
+	Shadows = false }
+-- a patio heater: an ember light's colour and brightness, a table's reach; it flickers (the client motion script)
+Kit.Light.PatioHeater = { class = "PointLight", Color = Kit.LightColorEmber, Brightness = 1.2, Range = 8, Shadows = false }
+-- a light string's one real light (the user's answer: glow plus about six lights along the strings; a README section
+-- 9 terrace exception): soft and wide, a fixture's warm white
+Kit.Light.StringLight = { class = "PointLight", Brightness = 0.5, Range = 12, Shadows = false }
+-- a cabana lantern: a candle's fire colour, a small reach; it flickers
+Kit.Light.CabanaLantern = { class = "PointLight", Color = Kit.LightColorEmber, Brightness = 0.6, Range = 6,
+	Shadows = false }
+-- finishes
+Kit.Finish.LawnTop = Kit.Palette.Oak            -- the lawn's low tables (the game table, the cabanas'): the portal's oak
+Kit.Finish.LawnTrim = Kit.Palette.Brass         -- their inlay; the floor cushions' tassels
+Kit.Finish.LawnSeat = Kit.Finish.Upholstery     -- the lawn's floor cushions and the loungers' cushions: the portal's cream
+Kit.Finish.LawnPiping = Kit.Finish.MainSeat     -- their welts: the main floor's oatmeal, a quiet line on the cream
+Kit.Finish.CabanaFanFrame = Kit.Palette.Oak     -- the cabana fans: oak, as the cabanas
+Kit.Finish.CabanaFanBlade = Kit.Finish.Upholstery -- their blade panels: the cabana's cream, opaque
+-- the terrace blankets: charcoal wool, not the cream, because a cream throw would vanish against the oatmeal seats,
+-- the cream cabanas and the pale paving; the charcoal reads as a warm wool throw at dusk
+Kit.Finish.TerraceThrow = Kit.Palette.CharcoalWool
+Kit.Finish.Sacking = Kit.Finish.MainSeat        -- the rice sacks: a woven oatmeal
+Kit.Finish.Ripple = Kit.Palette.Water           -- the ripple sheets: the water's own glass (made nearly clear)
+Kit.Finish.Herbs = { Kit.Palette.Greens, Kit.Palette.Foliage, Kit.Palette.Lawn } -- the herb box's clumps, in turn
+-- (section end: Build/Service)
+-- ======================================================================================================
+
+-- ======== phase 5c3, Build/Circulation: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- Restrooms, lift lobbies, the stair's detail and the signs (Build/Circulation; restrooms.md §4–§6, brief 08 item
+-- 23.1a). This section runs before phase 5c2's entries below, so it derives only from the main table and Plan.
+do
+	local d = Kit.Detail
+	-- the restroom pairs (Plan RR_*): shell, linings, ceilings
+	d.RR_LINING_T = 0.1        -- the stone veneer lining each restroom's walls; it stands inside the plan's room rect
+	d.RR_CAP_T = d.LOBBY_CEILING_T -- the main block's top cap over its ceilings: a ceiling slab's thickness
+	d.RR_CASING_W = d.MULLION  -- the brass casing round a restroom door's outside: a mullion's face, as architecture's
+	d.RR_CASING_D = d.RECESS   -- the casing's stand off the wall face
+	d.RR_THRESHOLD_T = d.BRASS_LINE_D -- the brass threshold strip's rise over the floor at each restroom door
+	-- stalls (Plan RR_STALL_D deep, at least RR_STALL_W wide)
+	d.RR_STALL_T = 0.15        -- stall partition, front and door panel thickness: a compact laminate panel
+	d.RR_STALL_GAP = 0.6       -- the gap under the partitions, fronts and doors
+	d.RR_STALL_TOP = Plan.AVATAR_H + 1 -- their top: a stud over a standing avatar's head, so the head stays hidden
+	d.RR_STALL_DOOR = 3        -- a stall door's width: the door render_plan's RR_STALL_W ("a stall door of 3 plus its
+	                           -- jambs") is sized round
+	assert(d.RR_STALL_DOOR < Plan.RR_STALL_W, "Kit: a stall door is wider than the narrowest stall")
+	d.RR_STALL_AJAR = 45       -- degrees a stall door stands open into its stall: parked half open, static
+	d.RR_HEADRAIL = 0.15       -- the brass headrail over the stall fronts: square section
+	d.RR_HOOK = 0.15           -- a stall's coat hook: a brass block on the partition, square
+	d.RR_HOOK_Z = Plan.AVATAR_H -- its height: a standing avatar's reach
+	d.RR_ROLL = 0.4            -- a toilet-roll holder: a brass box this square on the stall's side
+	d.RR_ROLL_Z = Plan.SEAT_Z + 1 -- its centre: a stud over the seat, at a seated hand
+	-- the WC (one per stall, against its back wall, facing the door)
+	d.WC_W = 1.2               -- the pan's width
+	d.WC_D = 2                 -- the pan's reach off the back wall, cistern included
+	d.WC_CISTERN_D = 0.6       -- the cistern's depth off the back wall
+	d.WC_CISTERN_H = Plan.TABLE_TOP_Z + 0.5 -- the cistern's top: a little over a table top, under a seated back
+	d.WC_SEAT_T = 0.1          -- the seat ring on the pan, its top at Plan.SEAT_Z (a seated R15's seat)
+	-- the vanity (Plan RR_VANITY_D deep), its basins (one per RR_BASIN_PITCH) and the backlit mirror
+	d.RR_VANITY_Z = (Plan.TABLE_TOP_Z + Plan.COUNTER_Z) / 2 -- the counter's top: between a table and a bar counter,
+	                           -- where a standing avatar's hands reach a basin
+	d.BASIN_W = 1.4            -- a stone vessel basin, square on the counter
+	d.BASIN_H = 0.4            -- its height over the counter
+	d.BASIN_BOWL = 0.2         -- the bowl's rim width: the dark bowl inset this far from the basin's sides
+	d.SPOUT_H = 0.8            -- the brass wall tap's spout over the counter, out of the lining to the basin's middle
+	d.SPOUT_T = 0.1            -- the spout's square section
+	d.RR_MIRROR_GAP = 0.4      -- the mirror's foot over the spout
+	d.RR_MIRROR_HALO = d.PLAQUE_HALO -- the mirror's lit halo beyond its frame, glowing on the wall (backlit)
+	-- accessories
+	d.TOWEL_W = 1              -- the paper-towel cabinet on the wall beyond the vanity: width
+	d.TOWEL_H = 1.4            -- its height
+	d.TOWEL_D = 0.4            -- its depth off the wall
+	d.BIN_W = 1                -- the waste bin under the towel cabinet, square
+	d.BIN_H = 2                -- its height
+	d.SOAP_W = 0.25            -- a soap dispenser beside each tap, square
+	d.SOAP_H = 0.6             -- its height over the counter
+	d.POWDER_BENCH_L = 2 * Plan.SEAT_PITCH -- the lower pair's powder bench: two seats long, on the outer wall
+	d.POWDER_BENCH_D = 2 * d.SEAT_T + 1 -- its depth: a seat and its frame
+	-- the lift lobbies (Plan LOBBY_*, J2)
+	d.LIFT_FRAME_W = d.MULLION -- the brass architrave round each lift door: a mullion's face
+	d.LIFT_FRAME_D = 2 * d.RECESS -- its stand off the lobby wall (restrooms.md §4: about 0.3 proud)
+	d.CALL_PANEL_W = 0.4       -- a call-button plate beside each lift door, on its core-door side
+	d.CALL_PANEL_H = 1         -- its height
+	d.CALL_PANEL_Z = Plan.COUNTER_Z -- its centre over the floor: a hand's height, the bar counter's
+	d.CALL_PANEL_SET = 0.5     -- its centre this far past the architrave's outer edge
+	d.CALL_BUTTON = 0.16       -- a call button (up, down), square, lit
+	d.INDICATOR_W = 1          -- the floor indicator over each lift door: width
+	d.INDICATOR_TEXT = 0.36    -- its digits' height
+	d.CONSOLE_Z = Plan.COUNTER_Z -- the lobby console's top: a host desk's height
+	d.CONSOLE_VASE_W = 0.6             -- the console's celadon vase, square
+	d.CONSOLE_VASE_H = 1               -- its height
+	d.FLOWER_STEMS = 3                -- flower stems in the vase
+	d.FLOWER_STEM_L = 1.6             -- a stem's length out of the vase
+	d.FLOWER_STEM_T = 0.06            -- its diameter (a round stem)
+	d.FLOWER_LEAN = 15           -- degrees each stem leans from upright, fanned evenly round
+	d.FLOWER_BLOOM = 0.3              -- a white bloom on each stem's tip, square
+	d.LOBBY_PLANT_H = 2        -- the planters' clipped box shrub: its height over the soil, twice the soil's width
+	-- the stair (J3)
+	d.CAP_RAIL_W = 2 * d.GLASS_T -- the brass cap rail on every stair guard: twice the glass, so it reads as a rail and
+	                           -- overhangs each face by half a glass (a hand's grip)
+	d.CAP_RAIL_H = d.MULLION   -- its height: a mullion's face
+	d.PENDANT_GLOBE = 1.6      -- an opal globe's diameter
+	d.PENDANT_GLOBES = 5       -- globes in the landing pendant's cluster
+	d.PENDANT_SPREAD = 1.6     -- globes stand round a circle this far from the pendant's axis (one on it)
+	d.PENDANT_STEP = 1.2       -- each globe hangs this much lower than the one before
+	d.PENDANT_ROD = 0.06       -- the brass rods' square section, from one canopy plate at the soffit
+	d.PENDANT_CANOPY = 2 * d.PENDANT_SPREAD + d.PENDANT_GLOBE -- the canopy plate: wide enough for every rod
+	-- signs (restrooms.md §5): brass plates with BlackStone text in SIGN_FONT, as sharp as the wordmark's
+	d.SIGN_T = d.WORDMARK_T    -- a plate's thickness: as the wordmark plate
+	d.SIGN_LINE = 0.24         -- a text line's height: quieter than the ECLIPSE plaque's PLAQUE_TEXT
+	d.SIGN_LEADING = 1.4       -- a line's pitch as a multiple of its height
+	d.SIGN_MARGIN = 0.15       -- the plate's margin round its text
+	d.SIGN_W = 2.4             -- a door, fire-stair, floor or staff plate
+	d.SIGN_WIDE_W = 3.6        -- the directory and the stair plates: fits "150층  화 HWA  ECLIPSE"; the directory fills
+	                           -- the lobby's 4 of wall west of the core door less a margin
+	d.SIGN_SMALL_W = 1.2       -- the HWA plate on the host desk's end
+	d.FLOOR_SIGN_LINE = 0.5    -- the lobby's floor number: its larger lines
+	d.SIGN_OVER_HEAD = 1       -- a sign over a door head: its foot this far over DOOR_H (clear of a casing, under
+	                           -- the hall's hanji field at DOOR_H + BAND)
+	d.FLOOR_NUMBER_LOWER = 150 -- the lower floor's tower floor (the user, item 23.6): about 600 m at about 4 m a floor
+	d.FLOOR_NUMBER_MAIN = d.FLOOR_NUMBER_LOWER + 1
+end
+-- The restrooms' hidden downlight, one per room over its aisle: from LOBBY_H a Range of 16 reaches the floor with
+-- margin; a lobby ceiling's brightness spread over a smaller room; no shadows, as every light 5c3 adds.
+Kit.Light.RestroomDown =
+	{ class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 16, Angle = 90, Shadows = false }
+-- The stair's landing pendant: a warm light in two of its opal globes, reaching the landing (DOOR_H below the
+-- pendant, plus the flights' fall); no shadows, as every light 5c3 adds (the globes hold the light and cast none).
+Kit.Light.StairGlobe = { class = "PointLight", Brightness = 1, Range = 24, Shadows = false }
+-- Finishes (aliases of palette entries)
+Kit.Finish.RestroomBlock = Kit.Palette.BlackStone   -- the main block's walls, cap and the lower pair's partition core
+Kit.Finish.RestroomLining = Kit.Palette.Stone       -- the rooms' wall linings and ceilings: the hall's warm stone, pale
+Kit.Finish.RestroomFront = Kit.Finish.RoomWall      -- the lower pair's new front: walnut, as the private rooms' shell
+Kit.Finish.RestroomDoor = Kit.Palette.Walnut        -- restroom door leaves and the stall doors
+Kit.Finish.Stall = Kit.Palette.BlackStone           -- the stall partitions and fronts: dark stone, as the vanity
+Kit.Finish.RestroomTrim = Kit.Palette.Brass         -- casings, thresholds, pulls, the headrail, hooks, holders, taps
+Kit.Finish.Vanity = Kit.Palette.BlackStone          -- the dark stone vanity counter
+Kit.Finish.Basin = Kit.Palette.Stone                -- the pale stone vessel basins
+Kit.Finish.BasinBowl = Kit.Palette.Water            -- the bowl's dark wet inside
+Kit.Finish.Wc = Kit.Palette.Ceramic                 -- the WCs
+Kit.Finish.RestroomMirror = Kit.Palette.Water               -- the vanity mirror: opaque dark reflective glass
+Kit.Finish.MirrorGlow = Kit.Palette.Glow            -- its halo and the hidden sheet carrying its light
+Kit.Finish.RestroomAccessory = Kit.Palette.Stainless        -- towel cabinet, bin, soap dispensers
+Kit.Finish.LobbyBench = Kit.Palette.Walnut          -- the lobby benches
+Kit.Finish.LobbyConsole = Kit.Palette.Walnut        -- the lobby console
+Kit.Finish.FlowerStem = Kit.Palette.Foliage               -- the console's flower stems
+Kit.Finish.FlowerBloom = Kit.Palette.Ceramic              -- its white blooms (colour from plants: white flowers)
+Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the lobby planters' box, lip and soil
+Kit.Finish.PlanterLip = Kit.Palette.Brass
+Kit.Finish.PlanterSoil = Kit.Palette.Bark
+Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
+Kit.Finish.CallPanel = Kit.Palette.Hood             -- the call-button plates: matte black, as the indicators
+Kit.Finish.CallButton = Kit.Palette.Glow            -- lit buttons, low value
+Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators: matte black faces, Glow digits
+Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
+Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
+Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
+Kit.Finish.CapRail = Kit.Palette.Brass              -- the stair guards' cap rail
+Kit.Finish.Nosing = Kit.Palette.Glow                -- the treads' lit nosings: warm Glow, no lights
+Kit.Finish.PendantGlobe = Kit.Finish.ShaftCore      -- the opal globes: the light shaft's cream lantern core
+Kit.Finish.PendantRod = Kit.Palette.Brass
+-- item 25 (5c2 follow-ups)
+-- The HWA lower private rooms' hidden downlight, one per room and one per bay where a column splits a room
+-- (Plan.ROOM_DOWNLIGHTS), a dim warm fill for rooms the hoods alone leave dark: in Kit.LightColor, the one warm
+-- temperature; half the seating downlights' brightness, as the
+-- walkways', so the hoods stay the brightest pools in a room; their Range, which reaches the floor from
+-- Z_LOWER_CEIL; a 90 degree cone, which pools about Z_LOWER_CEIL in radius on the floor, so one light reaches a
+-- room's walls; no shadows, as every light 5c3 adds. HoodLight stays as it is.
+Kit.Light.RoomDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.HwaDown.Brightness / 2,
+	Range = Kit.Light.HwaDown.Range, Angle = 90, Shadows = false }
+-- The stone pots' and stockpots' steam texture (Props.steam): the engine's own Smoke texture, a soft grey puff that
+-- ships with Roblox (no upload), in place of a ParticleEmitter's default sparkle
+Kit.Motion.SteamTexture = "rbxasset://textures/particles/smoke_main.dds"
+-- A private room's wall faces as roomLoop (Build) walks them, counter-clockwise from the south-west corner: their
+-- indices name a room's front (its screen) and back wall to roomTrim. A north room's front is its south face and its
+-- back its north; a west room's front its east face and its back its west.
+Kit.Detail.ROOM_FACE_S = 1
+Kit.Detail.ROOM_FACE_E = 2
+Kit.Detail.ROOM_FACE_N = 3
+Kit.Detail.ROOM_FACE_W = 4
+-- (section end: Build/Circulation)
+-- ======================================================================================================
+
+-- ======== phase 5c3, Build/Architecture: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- The main floor's architecture detail (I2-I6, I9, I10, entrance inlays and mats). It also reads the sizes 5c2 set
+-- for these items (PANELLING_*, SKIRTING_*, CROWN_*, CLAD_*, SERVICE_*, THRESHOLD_T). That block runs after this
+-- section, so the sizes derived from them are worked out in Build/Architecture.
+do
+	local d = Kit.Detail
+	-- I2 walnut panelling: slats on a dark backing, a brass line in each gap, a brass cap on top
+	d.PANELLING_PITCH = 1.5            -- slats about this far apart (the brief's pitch)
+	d.PANELLING_CAP_H = d.BRASS_LINE_D -- the brass cap's height on the panelling's top, flush with the slats' face
+	-- I4 door hardware
+	d.CASING_W = d.MULLION             -- a door casing's members: as the facade's mullions
+	d.CASING_PROUD = d.RECESS          -- a casing past whatever it frames (the wall, or the skirting where panelled)
+	d.HARDWARE_T = d.DOOR_PULL_R       -- a kick or push plate's thickness on its leaf, and a push bar's half section
+	d.PUSH_PLATE_W = 0.4               -- a swing leaf's push plate: width
+	d.PUSH_PLATE_H = 1.6               -- and height, centred at counter height
+	d.PANIC_BRACKET = 2 * d.DOOR_PULL_SET -- a fire door's push bar end bracket: square, as deep as the bar stands off
+	-- I5 column cladding: the stone base and two brass bands, the upper on the wall datum
+	d.CLAD_BAND_UPPER = d.WALL_DATUM   -- the upper band's top over the floor
+	-- I6 ceiling services (Fitout.ceilingService) on a grid under the rafts and the soffit (no plan constant on the
+	-- main floor: the grid derives from the paving's)
+	d.SERVICE_PITCH = 2 * Plan.PAVING  -- the grid's pitch: every second paving joint, as the soffit's light lines
+	d.SERVICE_ORIGIN = Plan.PAVING     -- its first line from the plate's south-west corner: half a pitch, so no point
+	                                   -- lands on a ring column's centre line
+	d.SERVICE_CLEAR = Plan.HOOD_R      -- a point's least distance from a hood's rod: never over a hood's canopy
+	-- I10 mullion detail per bay: a stone sill at the glass's foot, a shade pocket at its head, the blind rolled up
+	-- under the pocket
+	d.SILL_H = d.MULLION               -- the inner sill's height: level with the facade's own sill bar
+	d.SILL_D = d.MULLION               -- its depth in from the mullions' inner face
+	d.BLIND_ROLL = 0.35                -- the rolled blind's square section
+	d.POCKET_H = 2 * d.BLIND_ROLL      -- the shade pocket's height under the soffit: twice the roll, which it houses
+	d.POCKET_D = d.BLIND_ROLL + d.MULLION -- its depth in from the mullions: the roll and a lip
+	-- entrance inlays (both sides of both sliding openings) and the mat in front of the core door
+	d.INLAY_D = 5                      -- an inlay's depth each side of its threshold: a stride and a half
+	d.INLAY_LINE = 0.15                -- its outer brass line's width
+	d.INLAY_INNER = d.INLAY_LINE / 2   -- its inner brass line's: half, so the joints gate reads the two rings apart
+	d.INLAY_BORDER = 1                 -- the inner rings' distance in from the outer ring and the threshold: the two
+	                                   -- inner rings stand over JOINT_REACH apart, and each side's is over it wide
+	d.ENTRANCE_MAT_D = 4               -- the core door's mat: one stride deep
+end
+Kit.Finish.PanelSlat = Kit.Palette.Walnut       -- I2 slats: walnut against the pale stone and oak
+Kit.Finish.PanelBack = Kit.Palette.Hood         -- the backing behind them: matte black, so the slats read
+Kit.Finish.ArchTrim = Kit.Palette.Brass         -- brass lines, caps, bands, casings, thresholds, inlay lines, hardware
+Kit.Finish.Skirting = Kit.Palette.BlackStone    -- I3 skirting: black stone, as the floor's other accents
+Kit.Finish.Crown = Kit.Palette.Oak              -- I3 crown at the soffit: oak, as the rafts under it
+Kit.Finish.ServiceCasing = Kit.Palette.Stainless -- the service lift's casing: as its stainless leaves
+Kit.Finish.ColumnBase = Kit.Palette.BlackStone  -- I5 column bases
+Kit.Finish.ServiceTrim = Kit.Palette.Stainless  -- I6 sprinklers
+Kit.Finish.ServiceBody = Kit.Palette.Ceramic    -- I6 detectors and the speakers' and diffusers' plates: pale glazed white
+Kit.Finish.ServiceGrille = Kit.Palette.Grate    -- I6 speaker grilles and diffuser faces
+Kit.Finish.Sill = Kit.Palette.BlackStone        -- I10 sills
+Kit.Finish.ShadePocket = Kit.Palette.Fin        -- I10 shade pockets: dark bronze, as the mullions
+Kit.Finish.Blind = Kit.Palette.OatmealLinen     -- I10 rolled blinds: the main floor's linen
+Kit.Finish.InlayField = Kit.Palette.BlackStone  -- the inlays' outer field
+Kit.Finish.InlayCentre = Kit.Palette.Stone      -- their centre: the warm floor stone, framed
+Kit.Finish.Mat = Kit.Palette.CharcoalWool       -- entrance mats: dark wool
+-- (section end: Build/Architecture)
+-- ======================================================================================================
 
 -- HWA lower and UMBRA furniture, fittings and dressing (phase 5c2; furniture-design.md). One entry per value, each with
 -- its reason; derived where it relates to an existing value.
@@ -1613,7 +3110,8 @@ end
 do
 	local d = Kit.Detail
 	d.PANEL_RAIL = d.MULLION        -- I2 panelling: each field's frame rails, as wide as the screens' frames
-	d.THRESHOLD_T = d.MARK_T        -- I9 threshold strip's thickness on the tiles: as thin as a floor mark
+	d.THRESHOLD_T = d.INLAY_STEP + d.COPLANAR_SET -- I9 threshold strip's thickness on the tiles: its top COPLANAR_SET
+	                                             -- over the inlay field's (INLAY_STEP), which it crosses at the portal
 	d.EXIT_SIGN_ROD_R = d.DOOR_PULL_R -- I7 exit sign's hanging rods' radius: a door pull bar's
 	d.STAFF_SIGN_W = 2 * d.EXIT_SIGN_W -- L4 staff-only sign's width: two exit signs', for its two lines of text
 	d.STAFF_SIGN_H = 2 * d.EXIT_SIGN_H -- its height: two lines
@@ -1639,6 +3137,21 @@ do
 	d.BLIND_T = 0.03           -- its fabric's thickness
 	d.BLIND_BAR = 0.08         -- its bottom bar's section
 end
+-- 5c3, brief 08 item 28: UMBRA's bookcase accent light.
+-- The library's spots (BookSpot), one per shelf bay on a hidden carrier under the bulkhead just out from the shelves'
+-- front, shining down the shelves: half the picture light's brightness, as subtle as the user asked; their Range,
+-- which reaches the floor from Z_LOWER_CEIL, so each one grazes the whole height the library rises to the bulkhead;
+-- a 90 degree cone, which spreads about a bay's width along the shelves within a couple of studs of the top, so
+-- neighbouring spots meet; warm (Kit.LightColor); no shadows, as every light 5c3 adds.
+Kit.Light.BookcaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
+	Brightness = Kit.Light.PictureLight.Brightness / 2, Range = Kit.Light.HwaDown.Range, Angle = 90, Shadows = false }
+-- 5c3, brief 08 item 30: each UMBRA bookcase door's shut face lit as a panel among the dark shelves. A soft warm spot
+-- on a hidden carrier under the bulkhead, DOOR_H out into UMBRA from the door's face, aimed at the face's middle
+-- (Front, the carrier turned to look at it): the picture light's brightness, twice the library's grazing spots, so
+-- the door is the brightest panel along the wall without a hot spot; the library spots' Range, which reaches the face
+-- from there; a 45 degree cone, which takes in the door's height at that distance with a soft edge past the casing.
+Kit.Light.DoorFaceSpot = { class = "SpotLight", Face = Enum.NormalId.Front,
+	Brightness = Kit.Light.PictureLight.Brightness, Range = Kit.Light.BookcaseSpot.Range, Angle = 45, Shadows = false }
 
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
 function Kit.bands(z0, z1)
@@ -1892,6 +3405,37 @@ local function endOffset(spec, pt, u, hw, normal, depth, where, addWedge)
 		assert(sinA * hw > tol, "Kit.Joint.plan: the " .. where .. " end runs along the member it abuts")
 		local offset = -(spec.abut / 2 + hw * cosA) / sinA
 		local nu = across(vmul(u, -1), acr) -- from the through member toward this one
+		if spec.seat and spec.seat < 2 * hw / sinA - tol then
+			-- Seated on a face spec.seat wide along spec.across, centred where the centre line crosses the face,
+			-- that the plain cut (2 hw / sinA long) overhangs. In the face's frame (a along the face toward the
+			-- lean, n out of it, from that crossing) the member's sides cross the face at -+hw / sinA. The member
+			-- stops square at height e and two wedges fill the root: one on the face from under the end face's
+			-- trailing corner T to the seat's leading end P, its upright leg up to T, and one on the end face (its
+			-- hypotenuse) with its right angle on P. Thales fixes e: P lies on the circle on the end face, so the
+			-- root narrows from the end face to the seat with no free length, and the member beyond stays whole.
+			local h = spec.seat / 2
+			local c, s = sinA, cosA -- the cos and sin of the member's lean off the face's normal
+			local lean = vmul(acr, vdot(vmul(u, -1), acr) < 0 and -1 or 1)
+			local e = c * (h * s + math.sqrt(hw * hw - h * h * c * c))
+			local o = vsub(pt, vmul(u, spec.abut / 2 / sinA))
+			local function at(a, n)
+				return vadd(o, vadd(vmul(lean, a), vmul(nu, n)))
+			end
+			local ta = e * s / c - hw * c
+			assert(ta >= -h - tol, "Kit.Joint.plan: the seat at the " .. where .. " is too narrow for the member's lean")
+			local tr, ld = at(ta, e + hw * s), at(e * s / c + hw * c, e - hw * s)
+			local q, p = at(ta, 0), at(h, 0)
+			assert(math.abs(vdot(vsub(tr, p), vsub(ld, p))) <= tol, "Kit.Joint.plan: the seated root's wedge is not square")
+			-- a wedge with its right angle at r and legs to a and b
+			local function rightWedge(r, a, b)
+				local ya, zb = vsub(a, r), vsub(r, b)
+				local y, z = vunit(ya), vunit(zb)
+				addWedge(vmul(vadd(a, b), 1 / 2), vcross(y, z), y, { depth, vlen(ya), vlen(zb) })
+			end
+			rightWedge(q, p, tr)
+			rightWedge(p, ld, tr)
+			return -(spec.abut / 2 + e) / sinA
+		end
 		local m = vcross(normal, u)
 		local side = vdot(m, nu)
 		if math.abs(side) * 2 * hw > tol then
@@ -1923,7 +3467,8 @@ end
 --   start, finish  an open run's ends: nil or "free" (stop on the point), { extend = d } (run past
 --            it by d, negative stops short), { abut = width, across = direction } (stop on the near
 --            face of a through member that wide, centred on the point and running along that
---            direction: a T; at an angle a wedge fills the far side). { abut = 0, across = Kit.Joint.UP }
+--            direction: a T; at an angle a wedge fills the far side; with seat = w, a face only w wide that
+--            the angled cut would overhang, the root narrows onto it in two wedges). { abut = 0, across = Kit.Joint.UP }
 --            is a plumb cut: a pitched member (a sloped guard, drawn in its own plane) stops on the
 --            vertical line through its point
 --   corner   the right-angle rule, one for all or a table by point index: "butt" (default: the
@@ -2071,7 +3616,10 @@ function Joint.plan(points, section, opts)
 end
 
 -- A record is a plain part for the gate: { path, shape = "Block" | "Wedge" | "Cylinder", pos,
--- axes = { X, Y, Z } (unit), size = { X, Y, Z }, key (its finish: Material and Color) }.
+-- axes = { X, Y, Z } (unit), size = { X, Y, Z }, key (its finish: Material and Color) }, and for the
+-- gate's scope (Joint.member) optionally structural (true when locked as structure) and material (the
+-- Material's name), and door (the working swing door it belongs to: records on either side of a door's boundary
+-- are never paired, nor their faces compared).
 local function halfAlong(r, d)
 	local h = 0
 	for i = 1, 3 do
@@ -2148,24 +3696,128 @@ local function sectionMatch(a, b)
 	return math.abs(a[1] - b[1]) <= f * math.max(a[1], b[1]) and math.abs(a[2] - b[2]) <= f * math.max(a[2], b[2])
 end
 
+-- Boxes on a ladder of grids: cubic cells `base` studs a side, each next level's twice the last. A box is filed in
+-- the first level where it meets at most `most` cells, in each cell it meets there. query(lo, hi, out, stamp, gen)
+-- appends to out the ids filed in the cells the box lo..hi meets on every level, each once (stamp[id] = gen): every
+-- box that meets lo..hi shares one of its level's cells with it, so none is missed (more may come back).
+local function levelGrid(base, most)
+	local levels, top = {}, 0
+	local grid = {}
+	function grid.add(id, lo, hi)
+		local size, l = base, 1
+		local c0, c1 = {}, {}
+		while true do
+			for a = 1, 3 do
+				c0[a], c1[a] = math.floor(lo[a] / size), math.floor(hi[a] / size)
+			end
+			if (c1[1] - c0[1] + 1) * (c1[2] - c0[2] + 1) * (c1[3] - c0[3] + 1) <= most then
+				break
+			end
+			size *= 2
+			l += 1
+		end
+		local lv = levels[l]
+		if not lv then
+			lv = { size = size, cells = {}, filled = {} }
+			levels[l] = lv
+			top = math.max(top, l)
+		end
+		for i = c0[1], c1[1] do
+			local ci = lv.cells[i]
+			if not ci then
+				ci = {}
+				lv.cells[i] = ci
+			end
+			for j = c0[2], c1[2] do
+				local cj = ci[j]
+				if not cj then
+					cj = {}
+					ci[j] = cj
+				end
+				for k = c0[3], c1[3] do
+					local list = cj[k]
+					if not list then
+						list = {}
+						cj[k] = list
+						table.insert(lv.filled, { i, j, k, list })
+					end
+					table.insert(list, id)
+				end
+			end
+		end
+	end
+	local function take(list, out, stamp, gen)
+		for _, id in list do
+			if stamp[id] ~= gen then
+				stamp[id] = gen
+				table.insert(out, id)
+			end
+		end
+	end
+	function grid.query(lo, hi, out, stamp, gen)
+		for l = 1, top do
+			local lv = levels[l]
+			if lv then
+				local s = lv.size
+				local i0, i1 = math.floor(lo[1] / s), math.floor(hi[1] / s)
+				local j0, j1 = math.floor(lo[2] / s), math.floor(hi[2] / s)
+				local k0, k1 = math.floor(lo[3] / s), math.floor(hi[3] / s)
+				if (i1 - i0 + 1) * (j1 - j0 + 1) * (k1 - k0 + 1) > #lv.filled then
+					-- a box over more cells than the level has filled reads the filled ones
+					for _, c in lv.filled do
+						if c[1] >= i0 and c[1] <= i1 and c[2] >= j0 and c[2] <= j1 and c[3] >= k0 and c[3] <= k1 then
+							take(c[4], out, stamp, gen)
+						end
+					end
+				else
+					for i = i0, i1 do
+						local ci = lv.cells[i]
+						if ci then
+							for j = j0, j1 do
+								local cj = ci[j]
+								if cj then
+									for k = k0, k1 do
+										local list = cj[k]
+										if list then
+											take(list, out, stamp, gen)
+										end
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return grid
+end
+
 -- A uniform grid over the records' bounding boxes, cell `cell`; returns near(p, radius) (radius at
 -- most cell): the indices of the records whose boxes come within radius of p's cell neighbourhood.
--- A record over more cells than one query visits (three a side) goes on a list every query reads
--- (slabs, floors, long walls), so no record fills thousands of cells.
+-- A record over more cells than one query visits (three a side) is big (slabs, floors, long walls): it
+-- goes on a levelGrid instead, so no record fills thousands of cells, and near returns the big records
+-- whose boxes come within radius (and a cell, for rounding) of p, in record order, before the grid's.
+-- Every caller keeps only records within radius of p by distTo, and distTo is at least the distance to
+-- the record's box, so the big records left out are ones no caller keeps. The cell's slack is far over
+-- the rounding of float32 axes at these coordinates.
 local function cellIndex(records, cell)
-	local cells, big = {}, {}
 	local visit = 3 * 3 * 3
+	local cells, big = {}, levelGrid(cell, visit)
+	local boxLo, boxHi = {}, {}
 	for idx, r in records do
-		local lo, hi = {}, {}
+		local lo, hi, wlo, whi = {}, {}, {}, {}
 		for a = 1, 3 do
 			local e = 0
 			for i = 1, 3 do
 				e += math.abs(r.axes[i][a]) * r.size[i] / 2
 			end
+			wlo[a], whi[a] = r.pos[a] - e, r.pos[a] + e
 			lo[a], hi[a] = math.floor((r.pos[a] - e) / cell), math.floor((r.pos[a] + e) / cell)
 		end
 		if (hi[1] - lo[1] + 1) * (hi[2] - lo[2] + 1) * (hi[3] - lo[3] + 1) > visit then
-			table.insert(big, idx)
+			boxLo[idx], boxHi[idx] = wlo, whi
+			big.add(idx, wlo, whi)
 		else
 			for i = lo[1], hi[1] do
 				for j = lo[2], hi[2] do
@@ -2182,18 +3834,34 @@ local function cellIndex(records, cell)
 			end
 		end
 	end
+	local stamp, gen = {}, 0
+	local qlo, qhi = {}, {}
 	return function(p, radius)
-		local out, seen = {}, {}
-		for _, idx in big do
-			seen[idx] = true
-			table.insert(out, idx)
+		gen += 1
+		local out = {}
+		for a = 1, 3 do
+			qlo[a], qhi[a] = p[a] - radius - cell, p[a] + radius + cell
 		end
+		big.query(qlo, qhi, out, stamp, gen)
+		local n = 0
+		for _, idx in out do
+			local lo, hi = boxLo[idx], boxHi[idx]
+			if lo[1] <= qhi[1] and hi[1] >= qlo[1] and lo[2] <= qhi[2] and hi[2] >= qlo[2] and lo[3] <= qhi[3]
+				and hi[3] >= qlo[3] then
+				n += 1
+				out[n] = idx
+			end
+		end
+		for i = #out, n + 1, -1 do
+			out[i] = nil
+		end
+		table.sort(out)
 		for i = math.floor((p[1] - radius) / cell), math.floor((p[1] + radius) / cell) do
 			for j = math.floor((p[2] - radius) / cell), math.floor((p[2] + radius) / cell) do
 				for k = math.floor((p[3] - radius) / cell), math.floor((p[3] + radius) / cell) do
 					for _, idx in cells[i .. "," .. j .. "," .. k] or {} do
-						if not seen[idx] then
-							seen[idx] = true
+						if stamp[idx] ~= gen then
+							stamp[idx] = gen
 							table.insert(out, idx)
 						end
 					end
@@ -2204,11 +3872,40 @@ local function cellIndex(records, cell)
 	end
 end
 
+-- The gate's scope: which records it pairs (the rest still close joints as solids). A record may carry
+-- structural (the part has the Kit.STRUCTURAL attribute) and material (its Material's name). Members:
+--   the fixed architecture (structural: walls, glass, facades, guards, stairs, raft fascias)
+--   every Glass part and every Neon part (the glass rails and dividers, the LED and glow strips the
+--   user named, wherever they are built)
+--   the trim families named in Joint.TRIMS, by part name (brass lines, cap rails, nosings, foot rails,
+--   skirtings built as fit-out)
+-- except anything in a Props folder (Build.PROPS: tableware, food, bottles, menus, art; decor, never
+-- joined). Furniture has no marker of its own (its models are named per piece), so its glass and
+-- Neon stay in scope.
+Joint.TRIMS = { "BrassLine", "CapRail", "Nosing", "FootRail", "Skirting" }
+function Joint.member(r)
+	local path = r.path or ""
+	if string.find(path, ".Props.", 1, true) then
+		return false
+	end
+	if r.structural or r.material == "Glass" or r.material == "Neon" then
+		return true
+	end
+	local name = string.match(path, "([^%.]+)$") or path
+	for _, t in Joint.TRIMS do
+		if string.find(name, t, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
 -- The gate's geometry. records: a list of records (above); opts.up: the up of their frame (default
--- plan up); opts.skip(rec): true leaves a record out of the pairing (an accepted exception; it still
--- closes joints as a solid). Linear members (Joint.views) fall into families: one finish (key), one
--- kind, sections matching within JOINT_SECTION. For each end of each member, every member of its
--- family whose solid lies within JOINT_REACH of the end is a partner, and the pair is one joint:
+-- plan up); opts.skip(rec): true leaves a record out of the pairing (out of scope, Joint.member, or an
+-- accepted exception; it still closes joints as a solid). Linear members (Joint.views) fall into
+-- families: one finish (key), one kind, sections matching within JOINT_SECTION. For each end of each
+-- member, every member of its family whose solid lies within JOINT_REACH of the end is a partner, and
+-- the pair is one joint:
 --   "end"     parallel (within the planner's straight-on snap) and end to end: gap = the open length
 --             between the ends; plane / height = the offset between their centre lines at the end,
 --             across the member's thin side / its other side
@@ -2223,6 +3920,11 @@ end
 --             the end's outer face to another part (a sill on past a mullion to the glass it ends
 --             on): gap = how far the end face stops short of the side face, along the member;
 --             plane = how far it passes the far face
+-- Members apart (their sections clear of each other, or only touching, across the pair) do not meet:
+-- parallel ones are two runs side by side (stacked rails, bands either side of a line, a duct's two
+-- sides) and are not paired; angled ones are not paired when the end already meets a family member in
+-- line with it (the next course of a stack passing the corner), and are judged otherwise (a strip set
+-- a depth off its partner is still flagged).
 -- For an angled pair the offset between their centre lines along the pair's normal goes to height
 -- when the normal is nearer vertical than level (plan runs: tops out of line), else to plane (a run
 -- on a wall: one strip prouder than the other). A gap filled by another part (a post, a mullion, a
@@ -2290,54 +3992,103 @@ function Joint.audit(records, opts)
 		return false
 	end
 
-	local function check(M, s, u, E, N)
+	-- The pair M, N as lines: parallel (within the planner's straight-on snap), else their unit normal n,
+	-- |a x b| and |a . b|.
+	local function lines(M, N)
 		local a, b = M.axis, N.axis
 		local c, sn = math.abs(vdot(a, b)), vlen(vcross(a, b))
-		local parallel = sn == 0
-		local n
-		if not parallel then
-			n = vmul(vcross(a, b), 1 / sn)
-			local hwIn = math.max(halfAlong(M.rec, vcross(n, a)), halfAlong(N.rec, vcross(n, b)))
-			parallel = hwIn * sn <= tol * (1 + c)
+		if sn == 0 then
+			return true, nil, sn, c
 		end
+		local n = vmul(vcross(a, b), 1 / sn)
+		local hwIn = math.max(halfAlong(M.rec, vcross(n, a)), halfAlong(N.rec, vcross(n, b)))
+		return hwIn * sn <= tol * (1 + c), n, sn, c
+	end
+	-- The offset of M's end E from N's centre line, across M's thin side and along its other side
+	-- (parallel members).
+	local function offsets(M, E, N)
+		local q = vsub(E, N.rec.pos)
+		q = vsub(q, vmul(N.axis, vdot(q, N.axis)))
+		return math.abs(vdot(q, M.thin)), math.abs(vdot(q, M.other))
+	end
+	-- The closest points of the two centre lines (M's at a + t, N's at b + r) and the offset between
+	-- them along n (angled members).
+	local function closest(M, N)
+		local a, b = M.axis, N.axis
+		local w0 = vsub(M.rec.pos, N.rec.pos)
+		local B, Dm, En = vdot(a, b), vdot(a, w0), vdot(b, w0)
+		local den = 1 - B * B
+		local t, r = (B * En - Dm) / den, (En - B * Dm) / den
+		local PM, PN = vadd(M.rec.pos, vmul(a, t)), vadd(N.rec.pos, vmul(b, r))
+		return t, r, PM, PN, vlen(vsub(PN, PM))
+	end
+	-- Apart: the two sections are clear of each other (or only touch, within tol) across the pair, so
+	-- the members pass side by side, one above the other or one in front of the other, and do not meet.
+	-- Parallel: across M's thin side or along its other side (two runs side by side: stacked rails or
+	-- bands, a duct's two sides). Angled: along n (a course of a stack passing the corner of the next).
+	local function apart(M, E, N)
+		local par, n = lines(M, N)
+		if par then
+			local plane, height = offsets(M, E, N)
+			return halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane <= tol
+				or halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height <= tol
+		end
+		local skew = select(5, closest(M, N))
+		return halfAlong(M.rec, n) + halfAlong(N.rec, n) - skew <= tol
+	end
+
+	-- joined: M's end E already meets another member of its family that is not apart from it
+	local function check(M, s, u, E, N, joined)
+		local a, b = M.axis, N.axis
+		local parallel, n, sn = lines(M, N)
 		if parallel then
 			local gap = vdot(vsub(N.rec.pos, E), u) - halfAlong(N.rec, u)
-			local q = vsub(E, N.rec.pos)
-			q = vsub(q, vmul(b, vdot(q, b)))
-			local plane, height = math.abs(vdot(q, M.thin)), math.abs(vdot(q, M.other))
+			local plane, height = offsets(M, E, N)
+			if halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane <= tol
+				or halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height <= tol then
+				-- side by side, not in line: two runs (apart), not one run's joint
+				return
+			end
 			if gap >= -tol then
 				if gap > tol and filled(vadd(E, vmul(u, gap / 2)), M.rec, N.rec) then
 					met += 1
 					return
 				end
 				report("end", M, N, E, math.max(gap, 0), plane, height)
-			elseif gap + 2 * halfAlong(N.rec, u) + 2 * M.hl > tol
-				and halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane > tol
-				and halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height > tol then
+			elseif gap + 2 * halfAlong(N.rec, u) + 2 * M.hl > tol then
 				-- N runs back over M (one lying past M's other end meets that end instead: a member shorter
 				-- than JOINT_REACH has its neighbours beyond both ends in reach)
 				report("lap", M, N, E, -gap, plane, height)
 			end
 			return
 		end
+		-- one family by their sorted sections, but not across the meeting: along n (the depth both show at
+		-- the joint) one is deeper than the other by more than JOINT_SECTION, so the shallower member dies
+		-- into the deeper one's face (raft slats into their fascia, flush beneath), not one run turning
+		local depthM, depthN = 2 * halfAlong(M.rec, n), 2 * halfAlong(N.rec, n)
+		if math.abs(depthM - depthN) > D.JOINT_SECTION * math.max(depthM, depthN) then
+			return
+		end
 		-- the closest points of the two centre lines, and their crossing P half way between
-		local w0 = vsub(M.rec.pos, N.rec.pos)
-		local B, Dm, En = vdot(a, b), vdot(a, w0), vdot(b, w0)
-		local den = 1 - B * B
-		local t, r = (B * En - Dm) / den, (En - B * Dm) / den
+		local t, r, PM, PN, skew = closest(M, N)
 		if s * t <= 0 then
 			-- the crossing is nearer M's other end, which makes this joint (a member shorter than
 			-- JOINT_REACH has both ends in reach of it)
 			return
 		end
-		local PM, PN = vadd(M.rec.pos, vmul(a, t)), vadd(N.rec.pos, vmul(b, r))
+		if joined and halfAlong(M.rec, n) + halfAlong(N.rec, n) - skew <= tol then
+			-- apart along n, and M's end already meets a member in line with it: N is the next course
+			-- of a stack passing the corner (a deck's bands either side of its brass line), not a
+			-- second joint. An end with no other partner is still judged (a strip set a depth off).
+			return
+		end
 		local P = vmul(vadd(PM, PN), 1 / 2)
 		local dM = M.hl - s * t -- how far M's end runs past P
 		if math.abs(dM) > reach then
 			return
 		end
 		local dN = N.hl - math.abs(r) -- how far N's nearer end runs past P
-		local skew, nUp = vlen(vsub(PN, PM)), math.abs(vdot(n, up))
+		local nUp = math.abs(vdot(n, up))
 		local plane, height = 0, 0
 		if nUp >= math.sqrt(1 - nUp * nUp) then
 			height = skew
@@ -2419,17 +4170,263 @@ function Joint.audit(records, opts)
 		for _, s in { -1, 1 } do
 			local u = vmul(M.axis, s)
 			local E = vadd(M.rec.pos, vmul(u, M.hl))
+			local partners, joined = {}, false
 			for _, j in near(E, reach) do
 				for _, N in byRec[j] or {} do
-					if N.rec ~= M.rec and N.family == M.family and distTo(N.rec, E) <= reach then
-						check(M, s, u, E, N)
+					if N.rec ~= M.rec and N.family == M.family and N.rec.door == M.rec.door and distTo(N.rec, E) <= reach then
+						table.insert(partners, N)
+						joined = joined or not apart(M, E, N)
 					end
 				end
+			end
+			for _, N in partners do
+				check(M, s, u, E, N, joined)
 			end
 		end
 	end
 	return { records = #records, members = #views, families = nFamilies, joints = joints, met = met,
 		offenders = offenders }
+end
+
+-- Coplanar overlaps (Kit.Detail.COPLANAR_TOL; studio/gates/joints.luau reports them as their own count): every
+-- face of every block record (wedges and cylinders are left out) against every other record's faces with the same
+-- outward normal (within COPLANAR_TOL across the face) and in one plane (within COPLANAR_TOL): when the two
+-- rectangles overlap by more than COPLANAR_TOL both ways in that plane, the pair z-fights (a sign or trim flush with
+-- the wall it is set into, two caps over one strip). Faces that only meet at an edge, or face each other (one part
+-- on another), are not overlaps, nor is a shared face buried in a solid (just outside it, at the overlap's centre,
+-- another part). opts.skip(rec) as Joint.audit's. Returns { faces, overlaps = list of
+-- { a, b (paths), at (the overlap's centre), normal, area, same (one finish: the flicker shows least) } } (each
+-- pair once, at the first overlap found).
+function Joint.coplanar(records, opts)
+	opts = opts or {}
+	local tol, skip = Kit.Detail.COPLANAR_TOL, opts.skip
+	-- faces bucketed by normal (rounded to tol) and plane offset (in tol-wide slabs; a face is looked up in its slab
+	-- and both neighbours), and within a bucket on a grid of CELL-stud cubes over each face's box (a face over more
+	-- cells than MAX_CELLS is big: it goes on its bucket's list, which faces read through a levelGrid: floors, long
+	-- walls)
+	local CELL, MAX_CELLS = 2 * Kit.Detail.JOINT_REACH, 8
+	local buckets, nFaces = {}, 0
+	-- per normal key, per axis: the least and greatest of its faces' normals (lo, hi) and of their sizes (absLo, absHi)
+	local spread = {}
+	local function nkey(n)
+		return math.round(n[1] / tol) .. "," .. math.round(n[2] / tol) .. "," .. math.round(n[3] / tol)
+	end
+	local faces = {}
+	for idx, r in records do
+		if r.shape == "Block" and not (skip and skip(r)) then
+			for i = 1, 3 do
+				for _, sg in { -1, 1 } do
+					local n = vmul(r.axes[i], sg)
+					local c = vadd(r.pos, vmul(n, r.size[i] / 2))
+					local j, k = i % 3 + 1, (i + 1) % 3 + 1
+					local f = { rec = idx, n = n, c = c, u = r.axes[j], v = r.axes[k], hu = r.size[j] / 2,
+						hv = r.size[k] / 2, d = vdot(n, c) }
+					f.key = nkey(n)
+					f.slab = math.floor(f.d / tol)
+					nFaces += 1
+					f.id = nFaces
+					table.insert(faces, f)
+					local sp = spread[f.key]
+					if not sp then
+						sp = { lo = { n[1], n[2], n[3] }, hi = { n[1], n[2], n[3] }, absLo = {}, absHi = {} }
+						for a = 1, 3 do
+							sp.absLo[a], sp.absHi[a] = math.abs(n[a]), math.abs(n[a])
+						end
+						spread[f.key] = sp
+					end
+					for a = 1, 3 do
+						sp.lo[a], sp.hi[a] = math.min(sp.lo[a], n[a]), math.max(sp.hi[a], n[a])
+						local m = math.abs(n[a])
+						sp.absLo[a], sp.absHi[a] = math.min(sp.absLo[a], m), math.max(sp.absHi[a], m)
+					end
+					local bkey = f.key .. "|" .. f.slab
+					local b = buckets[bkey]
+					if not b then
+						b = { cells = {}, big = {} }
+						buckets[bkey] = b
+					end
+					local lo, hi = {}, {}
+					for a = 1, 3 do
+						local e = math.abs(f.u[a]) * f.hu + math.abs(f.v[a]) * f.hv + tol
+						lo[a], hi[a] = math.floor((c[a] - e) / CELL), math.floor((c[a] + e) / CELL)
+					end
+					f.lo, f.hi = lo, hi
+					if (hi[1] - lo[1] + 1) * (hi[2] - lo[2] + 1) * (hi[3] - lo[3] + 1) > MAX_CELLS then
+						table.insert(b.big, f)
+					else
+						for x = lo[1], hi[1] do
+							for y = lo[2], hi[2] do
+								for z = lo[3], hi[3] do
+									local ck = x .. "," .. y .. "," .. z
+									local list = b.cells[ck]
+									if not list then
+										list = {}
+										b.cells[ck] = list
+									end
+									table.insert(list, f)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	-- the overlap of face g's rectangle with face f's: separating axes of two rectangles in one plane (f's u and v,
+	-- and g's); when they overlap, its extent along f's axes
+	local function overlap(f, g)
+		local q = vsub(g.c, f.c)
+		local lo, hi = {}, {}
+		for t, ax in { f.u, f.v, g.u, g.v } do
+			local cq = vdot(q, ax)
+			local hf = math.abs(vdot(f.u, ax)) * f.hu + math.abs(vdot(f.v, ax)) * f.hv
+			local hg = math.abs(vdot(g.u, ax)) * g.hu + math.abs(vdot(g.v, ax)) * g.hv
+			local a0, a1 = math.max(-hf, cq - hg), math.min(hf, cq + hg)
+			if a1 - a0 <= tol then
+				return nil
+			end
+			if t <= 2 then
+				lo[t], hi[t] = a0, a1
+			end
+		end
+		return lo, hi
+	end
+	local overlaps, seen = {}, {}
+	local near = cellIndex(records, Kit.Detail.JOINT_REACH)
+	local function try(f, g)
+		if g.rec == f.rec or math.abs(g.d - f.d) > tol or records[g.rec].door ~= records[f.rec].door then
+			return
+		end
+		local a, b = math.min(f.rec, g.rec), math.max(f.rec, g.rec)
+		local key = a .. ":" .. b
+		if seen[key] then
+			return
+		end
+		local lo, hi = overlap(f, g)
+		if lo then
+			seen[key] = true
+			local mu, mv = (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2
+			local at = vadd(f.c, vadd(vmul(f.u, mu), vmul(f.v, mv)))
+			-- hidden: just outside the faces at the overlap's centre lies inside a part, so the shared face is buried
+			-- in a solid (a leaf in its pocket, a tenon in its leg). The probe stands 1.5 tol out: past either face
+			-- (each within tol of the plane) and short of a part set COPLANAR_SET (2 tol) back, whose face it would
+			-- otherwise land on exactly, where Studio's float32 positions decide it either way
+			local out = vadd(at, vmul(f.n, 1.5 * tol))
+			for _, j in near(out, 0) do
+				if distTo(records[j], out) == 0 then
+					return
+				end
+			end
+			table.insert(overlaps, { a = records[a].path, b = records[b].path, normal = f.n,
+				same = records[a].key ~= nil and records[a].key == records[b].key, ka = records[a].key, kb = records[b].key,
+				at = at, area = (hi[1] - lo[1]) * (hi[2] - lo[2]) })
+		end
+	end
+	-- Which faces of a bucket can overlap f. overlap(f, g) passes only when, along g.u and along g.v, f's rectangle
+	-- reaches g's; so some point y of g's rectangle lies, in g's plane, within f's projection on it, and on every world
+	-- axis a, g.c - f.c = (g.c - y) + (y - f.c) is at most g's box (its extent e[a]) plus f's projection's extent
+	-- (at most (f.hu + f.hv) sqrt(1 - g.n[a]^2)) plus how far f.c lies off g's plane times |g.n[a]|. That offset is
+	-- g.d - f.d (at most tol, as try requires) less f.c . (g.n - f.n) (at most f.c's size per axis times the spread
+	-- of the normals in the key). A face reads its buckets' levelGrids (each face filed by its box) over the box those
+	-- terms give it, the key's normals taken at their least and greatest per axis, and a CELL more, far over the
+	-- rounding of float32 axes. The faces it skips are ones whose try would do nothing, and the rest run in the order
+	-- the bucket's big list and its cells give them, so each pair's first overlap and the list's order are those of
+	-- trying every face.
+	local function fileOn(grid, id, g)
+		local lo, hi = {}, {}
+		g.e = {}
+		for a = 1, 3 do
+			g.e[a] = math.abs(g.u[a]) * g.hu + math.abs(g.v[a]) * g.hv
+			lo[a], hi[a] = g.c[a] - g.e[a], g.c[a] + g.e[a]
+		end
+		grid.add(id, lo, hi)
+	end
+	-- the bucket's big faces on a levelGrid by face id; its small faces on another by rank, the order reading its
+	-- cells meets each first (the cells table is complete and unchanged, so the order is the same on every read)
+	local function bigGrid(b)
+		if not b.bigGrid then
+			b.bigGrid = levelGrid(CELL, MAX_CELLS)
+			for _, g in b.big do
+				fileOn(b.bigGrid, g.id, g)
+			end
+		end
+		return b.bigGrid
+	end
+	local function smallGrid(b)
+		if not b.smallGrid then
+			b.smallGrid, b.byRank = levelGrid(CELL, MAX_CELLS), {}
+			for _, list in b.cells do
+				for _, g in list do
+					if not g.rank then
+						table.insert(b.byRank, g)
+						g.rank = #b.byRank
+						fileOn(b.smallGrid, g.rank, g)
+					end
+				end
+			end
+		end
+		return b.smallGrid
+	end
+	local stamp, gen = {}, 0
+	local qlo, qhi, half = {}, {}, {}
+	-- the ids grid returns for f's box (half its extents) whose faces (byId) have boxes meeting it, ascending
+	local function read(grid, byId, f)
+		gen += 1
+		local ids = {}
+		grid.query(qlo, qhi, ids, stamp, gen)
+		local n = 0
+		for _, id in ids do
+			local g = byId[id]
+			if math.abs(g.c[1] - f.c[1]) <= half[1] + g.e[1] and math.abs(g.c[2] - f.c[2]) <= half[2] + g.e[2]
+				and math.abs(g.c[3] - f.c[3]) <= half[3] + g.e[3] then
+				n += 1
+				ids[n] = id
+			end
+		end
+		for i = #ids, n + 1, -1 do
+			ids[i] = nil
+		end
+		table.sort(ids)
+		return ids
+	end
+	for _, f in faces do
+		local sp, off = spread[f.key], tol
+		for a = 1, 3 do
+			off += (sp.hi[a] - sp.lo[a]) * math.abs(f.c[a])
+		end
+		for a = 1, 3 do
+			half[a] = (f.hu + f.hv) * math.sqrt(math.max(0, 1 - sp.absLo[a] ^ 2)) + off * sp.absHi[a] + CELL
+			qlo[a], qhi[a] = f.c[a] - half[a], f.c[a] + half[a]
+		end
+		local small = (f.hi[1] - f.lo[1] + 1) * (f.hi[2] - f.lo[2] + 1) * (f.hi[3] - f.lo[3] + 1) <= MAX_CELLS
+		for ds = -1, 1 do
+			local b = buckets[f.key .. "|" .. (f.slab + ds)]
+			if b then
+				if #b.big > 0 then
+					for _, id in read(bigGrid(b), faces, f) do
+						try(f, faces[id])
+					end
+				end
+				-- a small face reads the cells of its own box; a big one the bucket's small faces near it
+				if small then
+					for x = f.lo[1], f.hi[1] do
+						for y = f.lo[2], f.hi[2] do
+							for z = f.lo[3], f.hi[3] do
+								for _, g in b.cells[x .. "," .. y .. "," .. z] or {} do
+									try(f, g)
+								end
+							end
+						end
+					end
+				elseif next(b.cells) then
+					for _, rank in read(smallGrid(b), b.byRank, f) do
+						try(f, b.byRank[rank])
+					end
+				end
+			end
+		end
+	end
+	return { faces = nFaces, overlaps = overlaps }
 end
 
 -- Plan direction -> world direction (Kit.world without the origin).
@@ -2527,6 +4524,95 @@ function Kit.chunk(name)
 	end
 end
 
+-- Audio build helpers (README section 14): every server-built sound (Systems.Sound, Build.sizzle, Walls.swing's
+-- doors, LiftBuild's cars, DistrictSound and SkyGardenSound) makes its players, emitters, carriers and wires here.
+Kit.Audio = {}
+
+-- A Wire from one audio instance to another, in `parent`.
+function Kit.Audio.wire(parent, from, to)
+	local w = Instance.new("Wire")
+	w.SourceInstance = from
+	w.TargetInstance = to
+	w.Parent = parent
+	return w
+end
+
+-- An AudioEmitter in `parent` rolling off by roll's mode between its near and far.
+function Kit.Audio.emitter(parent, roll)
+	local e = Instance.new("AudioEmitter")
+	e.DistanceAttenuationMode = roll.mode
+	e.DistanceAttenuationBounds = NumberRange.new(roll.near, roll.far)
+	e.Parent = parent
+	return e
+end
+
+-- A hidden carrier named `name` at plan (p[1], p[2]) and world height of plan z, with an emitter (above); returns
+-- the carrier and the emitter.
+function Kit.Audio.carrier(m, name, p, z, roll)
+	local t = Kit.Detail.CARRIER_T / 2
+	local c = Kit.box(m, name, p[1] - t, p[2] - t, z - t, p[1] + t, p[2] + t, z + t, Kit.Palette.Invisible,
+		{ decor = true })
+	c.AudioCanCollide = false
+	return c, Kit.Audio.emitter(c, roll)
+end
+
+-- The AudioPlayer of Kit.Sound.Assets[key] in `parent`, named `name` (the key by default), at the asset's volume.
+function Kit.Audio.player(parent, key, looping, autoPlay, name)
+	local a = Kit.Sound.Assets[key]
+	local player = Instance.new("AudioPlayer")
+	player.Name = name or key
+	player.Asset = "rbxassetid://" .. a.id
+	player.Volume = a.volume
+	player.Looping = looping
+	player.AutoPlay = autoPlay
+	player.Parent = parent
+	return player
+end
+
+-- Plan points {x, y, z} spread over rect {x0, y0, x1, y1} at height z for an outdoor zone's emitters: the rect cut
+-- into the fewest equal cells no longer than `spacing` on either side, a point at each cell's centre (a long thin
+-- rect gets a line of points down its middle, a small one its centre).
+function Kit.Audio.spread(r, spacing, z)
+	local nx = math.max(1, math.ceil((r[3] - r[1]) / spacing))
+	local ny = math.max(1, math.ceil((r[4] - r[2]) / spacing))
+	local out = {}
+	for i = 1, nx do
+		for j = 1, ny do
+			table.insert(out, { r[1] + (i - 0.5) * (r[3] - r[1]) / nx, r[2] + (j - 0.5) * (r[4] - r[2]) / ny, z })
+		end
+	end
+	return out
+end
+
+-- key's player in `parent` for a zone of Kit.Sound.Zones (or Kit.Sound.Outdoor): looping and playing on its own, or
+-- neither in a oneShot zone; then an AudioFilter (<key>Filter) where its asset has a lowpass, and an AudioFader
+-- (<key>Fader, at its built volume) for one of the zone's faded sounds, each wired from the one before. Returns the
+-- player and the chain's last instance, which the caller wires to its emitters.
+function Kit.Audio.chain(parent, key, zone)
+	local player = Kit.Audio.player(parent, key, not zone.oneShot, not zone.oneShot)
+	local out = player
+	local cut = Kit.Sound.Assets[key].lowpass
+	if cut then
+		local filter = Instance.new("AudioFilter")
+		filter.Name = key .. "Filter"
+		filter.FilterType = Kit.Sound.lowpassFilter
+		filter.Frequency = cut
+		filter.Parent = parent
+		Kit.Audio.wire(parent, out, filter)
+		out = filter
+	end
+	local level = zone.faded and zone.faded[key]
+	if level then
+		local fader = Instance.new("AudioFader")
+		fader.Name = key .. "Fader"
+		fader.Volume = level
+		fader.Parent = parent
+		Kit.Audio.wire(parent, out, fader)
+		out = fader
+	end
+	return player, out
+end
+
 -- ECLIPSE life (phase 6e, README section 14 "ECLIPSE LIFE"): the club's NPCs, camera shake and
 -- player dancing. ServerScriptService.DalbitClub.ClubLife reads this table at run time and
 -- publishes Client (and Anim as Anim_<Name>) as attributes of ReplicatedStorage.ClubLife.
@@ -2573,14 +4659,21 @@ Kit.ClubLife = {
 	WaypointReach = 2,          -- the next waypoint within this
 	ProgressMin = 1,            -- studs gained that count as progress
 	BlockedTime = 2.5,          -- seconds without progress before a re-plan
-	Replans = 1,                -- re-plans before trying another seat or spot: a blocked walker switches within a few seconds
-	TargetTries = 3,            -- seats or spots tried before the reset
-	WalkTimeout = 45,           -- seconds a walk may take before the reset onto its goal
+	StuckTime = 8,              -- seconds without progress (one clock across re-plans) before a walker is stuck and gives
+	                            -- up (the user: teleport only when truly stuck): several re-plans round a blocker, long
+	                            -- enough for a player standing in the way to move on
+	TargetTries = 3,            -- seats or spots tried before the reset, each walk given up stuck or with no path
 	SeatChoice = 6,             -- a random pick among this many nearest free seats
 	ApproachGap = 1.5,          -- stand this far past a seat's edge to sit
 	SitReach = 2.5,             -- sit within this of the approach point
 	FloorProbe = 6,             -- the floor raycast's depth under an approach point
-	StandTime = 1.5,            -- seconds to step back off a seat
+	StandTime = 1.5,            -- seconds to step back off a seat; one still on the furniture then is set onto the floor
+	StandRoom = 2,              -- studs across a standing body's clearance box (NpcWalk.clear): a 1.2x body's width
+	StandStep = 0.5,            -- studs over the floor the clearance box starts: lower parts (rugs, thresholds) are
+	                            -- walked over; a body this near the floor's height has stepped off
+	StandRings = 4,             -- rings round a seat searched for a clear place to stand by it when its front, sides and
+	                            -- back have none (NpcWalk.approaches): out to a bench's open end
+	StandDirs = 16,             -- points on each ring: 8 missed the gap in front of a U-booth's middle back seat
 	AvoidRadius = 4,            -- a player closer than this ahead is walked round
 	AvoidCone = 0.3,            -- the dot product over which a player counts as ahead
 	AvoidStep = 3,              -- the sidestep round a player
@@ -2588,8 +4681,9 @@ Kit.ClubLife = {
 	DriftGap = { 6, 14 },       -- seconds between a dancer's drifts across the floor (the user: "walk a bit")
 	-- DriftReach (set below from SpotSpacing): studs to the spot a drift picks, the next spot or the one past it
 	DriftSpeed = 3,             -- a slow drift, under half the WalkSpeed stroll, so the dance reads over it
-	DriftTimeout = 6,           -- seconds a drift or ease-back may take: about twice the longest drift at DriftSpeed
-	SettleTime = 1.5,           -- seconds a dancer pushed SpotReach off its spot waits before easing back
+	DriftTimeout = 6,           -- seconds a drift or shuffle back may take before the dancer walks back instead: about
+	                            -- twice the longest drift at DriftSpeed
+	SettleTime = 1.5,           -- seconds a dancer pushed SpotReach off its spot waits before shuffling back
 	FaceResponsiveness = 10,    -- the dancer's AlignOrientation: turns to face the DJ in about half a second
 	FaceJitter = 20,            -- degrees a dancer may face off the DJ: still reads as facing the decks
 	Fade = 0.3,                 -- seconds a track fades in or out
@@ -2673,6 +4767,9 @@ Kit.ClubLife.Client.RandomMin = Kit.ClubLife.MoveChange[1]
 Kit.ClubLife.Client.RandomMax = Kit.ClubLife.MoveChange[2]
 -- a drift goes to the next pit spot or the one past it
 Kit.ClubLife.DriftReach = { Kit.ClubLife.SpotSpacing, 2 * Kit.ClubLife.SpotSpacing }
+-- studs off its spot past which a dancer walks back on the navmesh rather than shuffling: further than any drift
+-- starts from (its longest reach, from up to SpotReach off the old spot), so only a dancer pushed off the floor's reach
+Kit.ClubLife.WalkBackReach = Kit.ClubLife.DriftReach[2] + Kit.ClubLife.SpotReach
 -- the HUD's type is the house's sign type
 Kit.ClubLife.Client.Font = Kit.Detail.SIGN_FONT
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
@@ -2699,7 +4796,7 @@ Kit.Lifts = {
 	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides its own width
 	SlideTime = 1,              -- seconds a door's leaves take to slide open or shut (the dispatch's door time)
 	OpenHold = 90,              -- seconds an NPC ticket holds a car's doors open at most for its party to come out or go
-	                            -- in: past a walk's reset (Kit.ClubLife.WalkTimeout) and a regroup
+	                            -- in: past a walk to or from it (Kit.Npc.WalkPatience) and a regroup
 	Step = 2,                   -- studs from the door line where the first row of spots stands: clear of the sliding
 	                            -- leaves
 	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room
@@ -2754,9 +4851,9 @@ Kit.Lifts = {
 	OpenText = "◀|▶",           -- the HUD's door open and door close buttons
 	CloseText = "▶|◀",
 	-- sound (5d owns sound: b3 picks the ride's hum and the arrival chime)
-	Hum = "LobbyHum",           -- the ride's hum: a Kit.Sound.Assets key, the lobby's hum until b3's pick
+	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
-	Chime = 0,                  -- the arrival chime's asset id: 0 until b3's pick, and then no chime plays
+	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
 	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the screen, so it scales on
 	-- every screen and stays a thumb's size on a phone
 	Hud = {
@@ -2773,7 +4870,29 @@ Kit.Lifts = {
 		Transparency = 0.1,     -- the panel's dark stone, nearly opaque
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
 	},
+	-- the ride's camera rumble (LiftClient, studio/lifts/Rumble.luau): the local player's view only, while their root
+	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's
+	-- strength is the ride's length over RideFar's, so the 150 and 151 hop rumbles at RideNear / RideFar of a far ride
+	Rumble = {
+		JoltTime = 0.6,         -- seconds the departure jolt lasts: a shove as the brake lets go, over before the hum
+		                        -- has risen
+		JoltCycles = 1.5,       -- its swings: a dip, a rebound and a last small dip, dying out
+		JoltMove = 0.05,        -- studs the view drops at the jolt's deepest: the largest of the three parts
+		JoltRoll = 0.15,        -- degrees of roll at the jolt's deepest: the car rocking on its guides
+		RampIn = 1.5,           -- seconds the rumble takes to rise from the start: the motor spinning up under the hum
+		RampOut = 1.5,          -- seconds it takes to fade to the end: the car slowing to the landing
+		RumbleFreq = 6,         -- noise cells a second: a quick, uneven shiver, not a sway
+		RumbleMove = 0.02,      -- studs of the continuous rumble at full, on each axis: barely there, as in a good lift
+		RumbleRoll = 0.08,      -- degrees of its roll at full: the part of the rumble that reads
+		SettleTime = 0.8,       -- seconds of the settle bump, ending as the doors start to open: the car's last sag
+		                        -- onto the landing
+		SettleMove = 0.03,      -- studs the view dips in the settle: softer than the jolt
+		SettleRoll = 0.05,      -- degrees of roll in the settle
+	},
 }
+-- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
+-- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)
+Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
 -- The street (G) and Sky Garden (181) floors' levels come from the context plan (ServerStorage.DalbitContext's
 -- ContextPlan, generated by studio/context/context_plan.py; plain data that requires nothing). The offline tests that
 -- load this module alone have no DataModel; there the two floors are left out (no offline test reads them).
@@ -2824,6 +4943,409 @@ Kit.Light.ShopLantern = { class = "PointLight", Brightness = 0.8, Range = 8 }
 -- the phone repair's bench lamp: a narrow pool on the work mat under it, no shadows
 Kit.Light.ShopTask = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 6, Angle = 60,
 	Shadows = false }
+
+-- ======== phase 5o atmosphere (b3; docs/detail-notes/5o-atmos/design.md): the street's and the Sky Garden's sound,
+-- the lifts' hum, and the outdoor lights on the 20-minute day ========
+
+-- Assets from the library survey (docs/detail-notes/5o-atmos/audio-candidates.md; none auditioned: the user's Play
+-- review decides)
+Kit.Sound.Assets.LiftHum = { id = 9119131979, name = "Shuttle Craft Mid Size Interior 1 (PSE)",
+	why = "a lift ride (Kit.Lifts.Hum): a steady cabin hum with no events, a 36 s loop; the library has no clean lift "
+		.. "motor, and a craft's cabin suits a quiet future lift", volume = 0.3 }
+Kit.Sound.Assets.StreetTraffic = { id = 9112822203, name = "Las Vegas Traffic 2 (PSE)",
+	why = "the street's traffic bed at ground level: sparse vehicles and distant pass-bys, no horns, a 39 s loop; no "
+		.. "electric-vehicle bed exists, so the near cars carry their own hum (Kit.Sound.CarHum)", volume = 0.3 }
+Kit.Sound.Assets.StreetWalla = { id = 9112787153, name = "Gas Town Canada 2 (PSE)",
+	why = "the sidewalks' and the plaza's crowd: tourists and light walla outdoors, a 62 s loop, no clear words",
+	volume = 0.3 }
+Kit.Sound.Assets.Crossing = { id = 9118777437, name = "Scanner Beeps 10 (PSE)",
+	why = "the crossings' walk signal: a short clean tone (0.8 s) the street script repeats; a stand-in, as the "
+		.. "library has no walk signal, Korean or other", volume = 0.4 }
+Kit.Sound.Assets.GardenWater = { id = 9120557315, name = "Water Fountain 2 (PSE)",
+	why = "the Sky Garden's pool and stepping stones: an outdoor fountain, splashing and plopping, no birds, 66 s; low, "
+		.. "as the pool is still and only its spill is heard", volume = 0.2 }
+Kit.Sound.Assets.Birds = { id = 9112832297, name = "Mountain Birds 2 (PSE)",
+	why = "the Sky Garden by day: light, distant birds in heavy air, a 40 s loop; sparse, for a garden this high",
+	volume = 0.3 }
+Kit.Sound.Assets.Insects = { id = 9112835862, name = "Night Ambience 1 (PSE)",
+	why = "the Sky Garden at night: a solitary cricket and owls, a 50 s loop; the gentlest night bed", volume = 0.3 }
+
+-- Outdoor zones (DistrictSound, SkyGardenSound), the shape of Kit.Sound.Zones but placed by those modules from
+-- DistrictPlan and SkyGardenPlan (Systems.Sound builds every Zones entry from the building's own points, so these
+-- stay apart). Each places its points `far` apart along its runs, so neighbouring emitters' reaches overlap by half
+-- and a bed has no gap. Garden: a faded pair the client (DayNight) swaps on the day: `day` while the sun is up,
+-- `night` from sunset to sunrise (Kit.Atmosphere.Sun), each eased over `fade` seconds; both built at full (1), each
+-- client setting the one off.
+Kit.Sound.Outdoor = {
+	-- along every street's centre line, at ear height over the road: the city's traffic between the cars' own hums
+	Traffic = { sounds = { "StreetTraffic" }, mode = TAPERED, near = 20, far = 120 },
+	-- along every sidewalk and across the plaza, the market and the transit stop: the crowd
+	Walla = { sounds = { "StreetWalla" }, mode = TAPERED, near = 8, far = 40 },
+	-- along the west observation deck, open to the sunset corridor (the portal's wind, Kit.Sound.Assets.Wind)
+	Wind = { sounds = { "Wind" }, mode = TAPERED, near = 10, far = 60 },
+	-- along the reflecting pool and at the stepping stones' crossing
+	Water = { sounds = { "GardenWater" }, mode = TAPERED, near = 6, far = 40 },
+	-- over the gardens: birds by day, insects at night
+	-- (fade: seconds, a slow change, never a cut; at the sunset pace a few game minutes)
+	Garden = { sounds = { "Birds", "Insects" }, faded = { Birds = 1, Insects = 1 }, day = "Birds", night = "Insects",
+		fade = 8, mode = TAPERED, near = 15, far = 60 },
+	-- the district's sound cells: a carrier's cell (cell x cell studs of plan) is an Atomic model holding one player
+	-- per sound wired to the cell's emitters, so a player streams in with the emitters it feeds and a client holds
+	-- only the nearby cells' players; about a quarter of the district's width
+	cell = 400,
+}
+-- The crossings' walk signal (DistrictSound builds it, the street script plays it): per signalled node a player of
+-- `sound`, wired to an emitter at each end of each of its crosswalks (the curbs, ear height); the street script plays
+-- it while the node's walk phase (P) is green, every `steady` seconds, and while it flashes once per lamp change
+-- (twice per TRAFFIC.flash_hz cycle), faster, as Seoul's signals speed up before the red. Each node's carriers are
+-- tagged `tag` so the script finds them as they stream.
+Kit.Sound.Crossing = {
+	sound = "Crossing",
+	tag = "DalbitCrossing",
+	steady = 1,       -- seconds: a calm tick, slower than the flash's beat (DistrictSound asserts it)
+	mode = TAPERED,
+	near = 3,         -- a pole's speaker: full at the curb
+	far = 25,         -- heard at the crosswalk's end and on the walk behind it, faint across the road
+}
+-- The ground cars' hum (the street script, on each client): an emitter on every car's body fed by `sounds` in turn
+-- (the air taxis' two takes, Kit.Sound.TaxiHum), one shared player per sound; the emitter's roll-off is the pass-by.
+-- far stays well inside TRAFFIC.car_range (asserted), so every car heard is one CarMotion moves.
+Kit.Sound.CarHum = {
+	sounds = Kit.Sound.TaxiHum.sounds,
+	mode = TAPERED,
+	near = 6,         -- about a car's length: full alongside
+	far = 60,         -- a street's width and a little: a car is heard crossing the next junction
+}
+
+-- The outdoor lights on the day (the district's street lamps, the transit shelter and the market stalls; the Sky
+-- Garden's lanterns, step lights, bollards and uplights): a part tagged `tag` (Kit.dayNight) is lit from a ClockTime
+-- to its dawn mirror (Kit.Atmosphere.Sun) by ReplicatedStorage.DalbitSky.DayNight on each client: its attribute
+-- `attribute` when set, else the hour of its light's kind (its Kit.Light child, by name) in `kinds`. Lit: its lights
+-- on and a Neon part its own finish; off: its lights off and a Neon part `off`'s, the dark lens the signal lenses
+-- show unlit (District's Lens). A tagged AudioFader (the garden's birds and insects) plays by day or by night instead.
+-- The six shops' interiors, the lit interiors behind the other shopfronts, the signs' light boxes, the lobbies and
+-- Dalbit's canopy stay lit all day: tagged with `allDay` as their OnAt. The signal lamps are CarMotion's, untagged.
+-- Published on SkySync as the DayNight Configuration.
+do
+	local A = Kit.Atmosphere
+	-- the garden at the sky junction lights as the sun goes down the corridor; the street last, at Blue, when every
+	-- lit skyline floor is on (ContextPlan.CITY.full_by; DalbitSky asserts the street is not earlier), so the
+	-- city wakes from the towers down to the street
+	local garden, street = A.Sun.set, A.Keys.Blue.ClockTime
+	A.DayNight = {
+		tag = "DayNight",
+		attribute = "OnAt",
+		kinds = {
+			GardenLantern = garden, GardenStep = garden, GardenBollard = garden, GardenUplight = garden,
+			StreetLamp = street, Lamp = street,
+		},
+		street = "StreetLamp", -- the kind DalbitSky checks against the city's full_by
+		-- the OnAt of a part lit all day: ClockTime's first hour, so every ClockTime (0 up to Sun.day) is at or after
+		-- it and SkyLit has it lit at every hour
+		allDay = 0,
+		off = Kit.Palette.Water,
+		-- a tagged AudioFader's attributes (SkyGardenSound): `sound` "day" or "night", when it plays; `fade` the
+		-- seconds it eases over
+		sound = "Sound",
+		fade = "FadeS",
+	}
+end
+
+-- Tag part for the day's lights (Kit.Atmosphere.DayNight): lit from ClockTime onAt (to its dawn mirror), or, without
+-- it, from its light's kind's hour. Returns part.
+function Kit.dayNight(part, onAt)
+	local DN = Kit.Atmosphere.DayNight
+	if onAt then
+		part:SetAttribute(DN.attribute, onAt)
+	else
+		local kind = nil
+		for k in DN.kinds do
+			kind = kind or (part:FindFirstChild(k) and k)
+		end
+		assert(kind, "Kit.dayNight: " .. part.Name .. " has no onAt and no light of a kind in Kit.Atmosphere.DayNight")
+	end
+	game:GetService("CollectionService"):AddTag(part, DN.tag)
+	return part
+end
+
+-- The house's NPCs (phase 6a, docs/detail-notes/6a/README.md): customer parties and staff, run by
+-- ServerScriptService.DalbitNpcs from the pure modules Machine, Seating, Service and Population, which read these
+-- values (passed in, never required).
+Kit.Npc = {
+	-- parties (the user's round 1: parties of 1 to 6, seated together)
+	PartyMax = 6,               -- the largest party: one grill table's six seats
+	PartySizes = { [1] = 1, [2] = 4, [3] = 2, [4] = 3, [5] = 1, [6] = 1 }, -- weights: couples and fours most, as a
+	                            -- KBBQ evening; singles and big tables now and then
+	-- itineraries, weighted: venues joined by ">" in order (the brand's Fire, Shadow, Darkness evening); most
+	-- parties come for the BBQ, some go on, a few come for UMBRA or ECLIPSE alone (each venue can be visited alone)
+	Itineraries = { Hwa = 6, ["Hwa>Umbra"] = 2, ["Hwa>Eclipse"] = 2, ["Hwa>Umbra>Eclipse"] = 1, Umbra = 1, Eclipse = 1 },
+	-- per venue: host greets on arrival, servers take orders and bills, seconds at the seats, the club's dance
+	Venues = {
+		-- a meal of 6 to 12 minutes: long enough to read as dining, short enough to keep turning
+		Hwa = { host = true, order = true, stay = { 360, 720 }, arrive = Kit.Lifts.MAIN },
+		-- a drink or two
+		Umbra = { host = false, order = true, stay = { 240, 480 }, arrive = Kit.Lifts.LOWER },
+		-- dancing and sitting with the crowd
+		Eclipse = { host = false, order = false, stay = { 180, 420 }, club = true, arrive = Kit.Lifts.LOWER },
+	},
+	-- (arrive: the floor whose lift a party starting at the venue comes up by: HWA's guests at the main floor's host
+	-- desk, UMBRA's and ECLIPSE's on the lower floor; a key of Kit.Lifts.Floors)
+	-- a seated guest's animations, weighted per venue and state (the 6a animation names); Default where a
+	-- state has none
+	Activities = {
+		Hwa = {
+			Stay = { Eat = 4, Grill = 3, Chat = 3, Drink = 2, Laugh = 1, Toast = 1 },
+			Default = { Chat = 3, Drink = 1, Laugh = 1 },
+		},
+		Umbra = { Default = { Drink = 3, Chat = 3, Laugh = 1, Toast = 1 } },
+	},
+	ActivityGap = { 4, 10 },    -- seconds between a guest's animation picks: lively without twitching
+	-- waits stand in for a server that does not come, so no party is ever stranded
+	GreetWait = 6,              -- seconds at the host desk at most
+	OrderWait = 40,             -- seconds for a server to take the order
+	FoodWait = 45,              -- seconds for the food after the order
+	PayWait = 40,               -- seconds for the bill
+	SeekTries = 3,              -- failed walks to seats before the party moves on
+	-- the staff (Staff): seconds a server spends at a table per job, and the host per greeting
+	ActTime = { Order = 8, Serve = 4, Bill = 5, Visit = 6 }, -- an order on the tablet takes longest; a tray is set
+	                            -- down quickly; a player's visit (the user's round 3, a look only) about an order's
+	GreetTime = 3,              -- the host's bow and line, one arrival at a time
+	-- the seat reserve (the user's round 1: players always get seats) and the thinning (round 3)
+	Cap = 36,                   -- NPC customers at most (the user's 30 to 40)
+	ThinPerPlayer = 1,          -- customers fewer per player (the user's round 3): the crowd stays about as busy
+	ThinFloor = 12,             -- the thinning stops here (the user's round 3)
+	SeatsPerPlayer = 6,         -- seats each player takes off the NPC ceiling: one table's worth
+	FreeTablesFloor = 2,        -- tables every zone keeps free for players (all of a smaller zone's)
+	SeatSlack = 2,              -- spare seats still counted a fit, so parties spread rather than pack two-tops
+	-- arrivals
+	ArrivalGap = { 15, 35 },    -- seconds between parties: the house refills about as fast as parties finish
+	RetryGap = 5,               -- seconds before a party that could not be seated is tried again
+	-- seat groups (SeatGroups, docs/detail-notes/6a/seat-groups.md): the zones whose seats take customers, each
+	-- with its venue; a zone left out takes none (Main.Lounge is the waiting lounge, Main.Hall has standing tables
+	-- only, Portal.Garden's loungers and benches are the garden's)
+	Zones = {
+		["Main.Dining"] = "Hwa",
+		["EastWing.Dining"] = "Hwa",
+		["Portal.Terrace"] = "Hwa",
+		["Lower.Bar"] = "Hwa",
+		["Lower.Communal"] = "Hwa",
+		["Lower.BarLounge"] = "Hwa",
+		["Lower.Rooms"] = "Hwa",
+		["Lower.HwaOpen"] = "Hwa",
+		["Lower.Umbra"] = "Umbra",
+		["Lower.Eclipse"] = "Eclipse",
+	},
+	-- tables built outside any zone (the vertical slice's), each counted in its neighbours' zone: the children of
+	-- folder (a path under the Building) whose names match name
+	Strays = {
+		{ folder = "Main.Furniture", name = "^GrillTable_", zone = "Main.Dining" },
+		{ folder = "Portal", name = "^TerraceGrill_", zone = "Portal.Terrace" },
+	},
+	BarRun = 2,                 -- stools per bar group: couples at a bar; a run's odd stool is a single's
+	CommunalRun = 2,            -- stool pairs (one each side, facing) per communal counter group: two facing two
+	PlayerNear = 6,             -- studs (flat) from a table's centre where a standing player holds it: about a six-seat
+	                            -- grill table's corner chair, so a player stepping up to sit counts, the next table not
+	SeatFloorProbe = Plan.Z_MAIN - Plan.Z_LOWER, -- how far under a seat its floor is looked for: a storey, more
+	                            -- than any seat stands above its floor
+	-- the house life (ServerScriptService.DalbitNpcs.Life)
+	ControlTick = 1,            -- seconds between the house's controller passes (arrivals, seating, service, the host,
+	                            -- walla): the machines' timers run in seconds, as the offline evening's 1 s step
+	RegroupWait = 4,            -- seconds a party waits after its first guest gets there before it moves on without the
+	                            -- stragglers (they follow); a party leaving by lift waits for everyone
+	SpawnGap = 0.2,             -- seconds between starting characters at server start: the house's 50-odd builds are
+	                            -- spread out rather than asked of the engine at once
+	AgentRadiusUmbra = 1.5,     -- the path agent into and out of UMBRA's seat groups: its aisles are 3 wide (U10)
+	NarrowVenues = { Umbra = true }, -- the venues whose walks use AgentRadiusUmbra
+	-- the swing doors (by their Build names) a walk into or out of a venue holds open through their HoldOpen
+	-- attribute, as the pathfinding gate does: DoorSwing closes them at run start and opens them only for a player's
+	-- prompt (ECLIPSE's flush door, UMBRA's two bookcases)
+	Doors = { FlushDoorLeaf = "Eclipse", Bookcase_Hwa = "Umbra", Bookcase_Eclipse = "Umbra" },
+	DoorSettle = 1,             -- seconds more, after a held door's swing, before the walk through it: the margin the
+	                            -- pathfinding gate gives the navmesh to take the opened doorway (docs/TOOLING.md)
+	Tag = "DalbitNpc",          -- the CollectionService tag on every house NPC (agreed with b3 for 5d's NPC footsteps)
+	-- the 6a animations (studio/anim/README.md, uploaded by the user, group-owned); an id of 0 is skipped. The club's
+	-- (ECLIPSE's dances and Hina's DJ loops) join them below from Kit.ClubLife.Anim, one source.
+	Anim = {
+		-- seated guests, upper body
+		Eat = 102599872092043,
+		Drink = 84572686752531,
+		Chat = 135208064383078,
+		Laugh = 137374154072698,
+		Toast = 112401969942810,
+		Grill = 101965491750016,
+		-- standing staff, upper body
+		Bow = 78349681920174,
+		Cook = 101438519356118,
+		Pour = 82387367341404,
+		CarryTray = 117850508179177,
+		Tablet = 79683645655407,
+	},
+	-- the once-off animations (studio/anim/README.md): played once per pick, from and back to the rest pose; the others
+	-- loop until the next pick
+	Once = { Drink = true, Laugh = true, Toast = true, Bow = true },
+	-- a group standing together (a party at the host desk, the club's regroup at its door): spaced as at the lifts
+	PartyGap = Kit.Lifts.SpotGap,
+	PartyRow = Kit.Lifts.SpotRow,
+	-- calling a lift (Lifts.arrive, Lifts.depart): the party's patience, so no lift strands it
+	LiftWait = 30,              -- seconds a party waits on one call before giving up on it
+	LiftTries = 3,              -- calls a leaving party makes before it is taken out of the house where it stands
+	-- the street floor parties ride up from and down to (Lifts.arrive's from, Lifts.depart's to), set below from
+	-- Kit.Lifts.STREET: none where the lifts have no street floor, and the car is then summoned at the party's floor
+	-- the host (the user's round 1: greet only; round 3: players too)
+	GreetGap = 5,               -- studs south of the core's face where an arriving party's first row stops for its
+	                            -- bow, clear of the core door and the host desk
+	GreetReach = 24,            -- a player is still greeted within this of the host: the hall in front of the desk
+	-- where staff stand, in studs out from an edge to the root
+	CounterGap = 0.3 + 0.5 * Kit.ClubLife.NpcScale, -- at a work top or desk: the animations' stand
+	                            -- (studio/anim/build_anims.py: COUNTER_STAND_GAP 0.3 from the torso's front, which is
+	                            -- half a rig stud ahead of the root, at NpcScale); tuned in Play
+	AisleGap = Plan.CLEAR_AISLE / 2, -- at a pickup or a server's station: half an aisle out, where the plan's
+	                            -- walkability targets stand
+	ServeGap = 2.5,             -- behind a seat's back edge, where a server stands at a table: past the chair's back
+	                            -- into the aisle
+	-- the service areas: Main.Dining split at the core's north face into the south and core-side tables and the north
+	-- ones (the user's round 2 roster); every other zone is its own area
+	Areas = { ["Main.Dining"] = { y = Plan.CORE[4], south = "DiningSouth", north = "DiningNorth" } },
+	-- the staff (the user's round 2 roster, 17). name; role: Host, Server or a post's worker; post: a key of the Life
+	-- script's posts (from Plan), staff sharing one spread along it in this order; zones (servers): the service areas
+	-- covered; pickup (servers): where a tray is fetched (Pass: the kitchen pass's dining side; ServiceLift: in front of
+	-- the lower service lift door); work (posted staff): a key of Work; look: the uniform, a key of HouseLooks.STAFF
+	-- (the user's round 2: HWA front of house in black with a long charcoal apron, the host in a black suit, the
+	-- kitchen in white chef coats, UMBRA's bartender in a black waistcoat over a white shirt, ECLIPSE's staff in black,
+	-- security in a black suit; the hall DJ's is its own)
+	Staff = {
+		{ name = "Host", role = "Host", post = "HostDesk", look = "HwaHost" },
+		{ name = "ServerSouth", role = "Server", post = "Station", zones = { "DiningSouth" }, pickup = "Pass",
+			look = "HwaFront" },
+		{ name = "ServerNorth", role = "Server", post = "Station", zones = { "DiningNorth" }, pickup = "Pass",
+			look = "HwaFront" },
+		{ name = "ServerTerrace", role = "Server", post = "Station", zones = { "Portal.Terrace", "EastWing.Dining" },
+			pickup = "Pass", look = "HwaFront" },
+		{ name = "ServerFloater", role = "Server", post = "Station",
+			zones = { "DiningSouth", "DiningNorth", "Portal.Terrace", "EastWing.Dining" }, pickup = "Pass",
+			look = "HwaFront" },
+		-- the two lower servers also serve UMBRA's tables, through its bookcase doors; its bartender keeps the bar
+		{ name = "ServerLowerA", role = "Server", post = "ServiceLift",
+			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra" },
+			pickup = "ServiceLift", look = "HwaFront" },
+		{ name = "ServerLowerB", role = "Server", post = "ServiceLift",
+			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra" },
+			pickup = "ServiceLift", look = "HwaFront" },
+		{ name = "CookA", role = "Cook", post = "KitchenLine", work = "Cook", look = "Kitchen" },
+		{ name = "CookB", role = "Cook", post = "KitchenLine", work = "Cook", look = "Kitchen" },
+		{ name = "PassCook", role = "Pass", post = "Pass", work = "Pass", look = "Kitchen" },
+		{ name = "GlassBartender", role = "Bartender", post = "GlassBar", work = "Bar", look = "HwaFront" },
+		{ name = "UmbraBartender", role = "Bartender", post = "UmbraBar", work = "Bar", look = "UmbraBar" },
+		{ name = "ClubBartender", role = "Bartender", post = "ServiceBar", work = "Bar", look = "EclipseStaff" },
+		{ name = "HallDj", role = "Dj", post = "HallDj", work = "Dj", look = "HallDj" },
+		{ name = "CoatCheck", role = "CoatCheck", post = "CoatCheck", work = "Watch", look = "EclipseStaff" },
+		{ name = "Security", role = "Security", post = "Podium", work = "Watch", look = "EclipseSecurity" },
+		{ name = "VipHost", role = "VipHost", post = "VipStand", work = "Watch", look = "EclipseStaff" },
+	},
+	-- posted staff's work: weighted animations (a name with no id, such as Idle, is standing still) and seconds between
+	-- picks; rotate: never the same twice running; whole: played whole-body as the action (Hina's DJ loops, as ClubLife)
+	Work = {
+		Cook = { anims = { Cook = 1 }, gap = { 20, 40 } },       -- the line cooks work all evening
+		Bar = { anims = { Pour = 1 }, gap = { 20, 40 } },        -- the bartenders mix all evening
+		Pass = { anims = { CarryTray = 1, Idle = 1 }, gap = { 6, 15 } }, -- plates up, then waits on the next
+		Watch = { anims = { Idle = 3, Tablet = 1 }, gap = { 6, 15 } },   -- the door staff stand, with a tablet now and then
+		Dj = { anims = { DjDecks = 1, DjHeadphone = 1, DjHandsUp = 1 }, gap = Kit.ClubLife.DjLoopTime, rotate = true,
+			whole = true },
+	},
+	-- the club's customers (ECLIPSE, with ClubLife's dancers): a stay of Venues.Eclipse dances and sits by turns
+	ClubDanceTime = { 60, 150 }, -- seconds a guest dances before it may sit: a stay holds one to three stints
+	ClubSitTime = { 30, 90 },   -- seconds a guest sits
+	ClubSitChance = 0.4,        -- the chance a guest sits between dances: now and then
+	-- walla (5d's beds, agreed with b3): each walla zone's Sound_<zone> model gets WallaAttribute, 0 to 1, from its seat
+	-- zones' seated count (customers and players)
+	Walla = {
+		Dining = { "Main.Dining", "EastWing.Dining" }, -- the main floor's dining with the east wing
+		Hwa = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen" }, -- lower HWA
+		Umbra = { "Lower.Umbra" },
+	},
+	WallaFull = 0.5,            -- the share of a zone's seats taken at which its walla is full: a busy room, not packed
+	WallaModel = "Sound.Sound_%s", -- a walla zone's model under the Building (Build's Systems.Sound names)
+	WallaAttribute = "WallaLevel", -- the attribute 5d's walla reads
+	-- the uniforms' Part garments (studio/npc/Garments.luau, the user's round 4, Q14: the apron, the chef coat's front
+	-- and the waistcoat), dressed by HouseLooks.build: the cloth's material, then each piece's colour as a Palette
+	-- entry (a cloth piece takes the entry's colour in Cloth, a button the entry's material and colour). Their sizes
+	-- are Garments' fractions of the rig's own parts.
+	Garments = {
+		Cloth = M.Fabric,              -- cloth reads as cloth, whatever finish the colour's Palette entry has
+		Apron = Kit.Palette.Charcoal,  -- HWA front of house's long apron (round 2): charcoal over the black uniform
+		ChefWhite = Kit.Palette.Ceramic, -- the kitchen's chef coat front and apron: the Palette's white
+		ChefButton = Kit.Palette.Hood, -- the chef coat's buttons: matte black on the white
+		Waistcoat = Kit.Palette.Black, -- UMBRA's bartender's black waistcoat (round 2)
+		WaistcoatButton = Kit.Palette.Gold, -- its buttons: UMBRA's gold detailing
+	},
+	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
+	Client = {
+		HostLine = "어서 오세요\nWelcome to DALBIT", -- the host's greeting (the user's round 3), two lines
+	},
+}
+-- the body, walking, seating and dancing values are ECLIPSE's (Kit.ClubLife): one source for every NPC on the server
+Kit.Npc.NpcScale = Kit.ClubLife.NpcScale
+Kit.Npc.Default = Kit.ClubLife.Default
+Kit.Npc.NpcHeft = Kit.ClubLife.NpcHeft
+Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
+Kit.Npc.Fade = Kit.ClubLife.Fade
+Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
+Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
+Kit.Npc.WalkAnimRef = Kit.ClubLife.WalkAnimRef
+Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
+Kit.Npc.Tick = Kit.ClubLife.Tick
+Kit.Npc.WaypointReach = Kit.ClubLife.WaypointReach
+Kit.Npc.ProgressMin = Kit.ClubLife.ProgressMin
+Kit.Npc.BlockedTime = Kit.ClubLife.BlockedTime
+Kit.Npc.StuckTime = Kit.ClubLife.StuckTime
+Kit.Npc.TargetTries = Kit.ClubLife.TargetTries
+Kit.Npc.AvoidRadius = Kit.ClubLife.AvoidRadius
+Kit.Npc.AvoidCone = Kit.ClubLife.AvoidCone
+Kit.Npc.AvoidStep = Kit.ClubLife.AvoidStep
+Kit.Npc.ApproachGap = Kit.ClubLife.ApproachGap
+Kit.Npc.SitReach = Kit.ClubLife.SitReach
+Kit.Npc.StandTime = Kit.ClubLife.StandTime
+Kit.Npc.StandRoom = Kit.ClubLife.StandRoom
+Kit.Npc.StandStep = Kit.ClubLife.StandStep
+Kit.Npc.StandRings = Kit.ClubLife.StandRings
+Kit.Npc.StandDirs = Kit.ClubLife.StandDirs
+Kit.Npc.FloorProbe = Kit.ClubLife.FloorProbe
+Kit.Npc.SeatChoice = Kit.ClubLife.SeatChoice
+Kit.Npc.StartMin = Kit.ClubLife.StartMin
+Kit.Npc.SpotInset = Kit.ClubLife.SpotInset
+Kit.Npc.SpotSpacing = Kit.ClubLife.SpotSpacing
+Kit.Npc.SpotReach = Kit.ClubLife.SpotReach
+Kit.Npc.WalkBackReach = Kit.ClubLife.WalkBackReach
+Kit.Npc.DriftTimeout = Kit.ClubLife.DriftTimeout
+Kit.Npc.SettleTime = Kit.ClubLife.SettleTime
+Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
+Kit.Npc.Dances = Kit.ClubLife.Dances
+Kit.Npc.MoveChange = Kit.ClubLife.MoveChange
+Kit.Npc.DanceSpeed = Kit.ClubLife.DanceSpeed
+-- the club's animations (the dances, Hina's DJ loops) by reference, beside the 6a set
+for name, id in Kit.ClubLife.Anim do
+	if Kit.Npc.Anim[name] == nil then
+		Kit.Npc.Anim[name] = id
+	end
+end
+-- a server passes over a job it could not reach for this long, leaving it to the others, so one unreachable table
+-- does not hold the newer jobs back (seconds)
+Kit.Npc.JobCooldown = 30
+-- the time an arriving party's deadline allows for its walk from the lift (ArriveLimit; Lifts.OpenHold outlasts it),
+-- seconds: the lobby to the host desk is a short walk, so this leaves room for a crowd. A walk is never cut short for
+-- it; only the party's deadline counts it
+Kit.Npc.WalkPatience = 45
+-- seconds after its lift comes before a leaving guest still stepping from the gathered party to its spot at the door
+-- is set onto it (brief 14 §5 item 6): the step is a few studs across the lobby, so only a guest held up there reaches
+-- it, and the doors (Lifts.OpenHold) stay open well past it
+Kit.Npc.BoardPatience = 15
+Kit.Npc.StreetFloor = Kit.Lifts.STREET
+-- the ServerScriptService folder of the street's scripts (5o's ground pedestrians), whose StreetGuests takes the
+-- leaving guests at the street floor; where it is absent, a party is removed in its shut car
+Kit.Npc.StreetScripts = "DalbitStreets"
+-- an arriving party not out of the lift by now (a lift call and a walk, each at its longest) is failed and removed,
+-- so none waits in Arrive for ever (seconds)
+Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.WalkPatience
 
 -- The ground pedestrians (phase 5o, b4's; studio/streets; brief 15 §1d): values only. Their routes, crossings, levels,
 -- signal schedule, walking speed and count are DistrictPlan's (studio/context/district_plan.py), read as they are; their

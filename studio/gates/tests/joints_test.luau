@@ -311,6 +311,66 @@ do
 	clean(audit(l3), "T at 45 degrees, at the finish end", "tee", 1)
 end
 
+-- 4a. A seated T: a branch twice the glass thick, leaning off the square, abutting a face only one glass wide (the
+-- facade fins on their mullions): its root narrows onto the seat in two wedges, nothing past the seat's sides on the
+-- face, nothing behind the face or outside the branch's strip, nothing doubled, and the branch whole past the root
+do
+	local thick = { across = 2 * G, z0 = 0, z1 = H }
+	local hw = G
+	local lean = math.rad(25)
+	local d = { math.sin(lean), math.cos(lean), 0 }
+	local face = G / 2 -- the through member's near face (y)
+	local at = { face * math.tan(lean), face, H / 2 } -- where the centre line from (0, 0) crosses it
+	local seated = J.plan({ { 0, 0 }, { 6 * d[1], 6 * d[2] } }, thick, { start = { abut = G, across = X, seat = G } })
+	check(count(seated, "corner", "Wedge") == 2, "seated T: two wedges at the root")
+	local lo, hi, behind = math.huge, -math.huge, -math.huge
+	for _, p in seated do
+		local hx, hy, hz = p.size[1] / 2, p.size[2] / 2, p.size[3] / 2
+		local corners = p.shape == "Wedge"
+				and { { -1, -1, -1 }, { -1, -1, 1 }, { -1, 1, 1 }, { 1, -1, -1 }, { 1, -1, 1 }, { 1, 1, 1 } }
+			or { { -1, -1, -1 }, { -1, -1, 1 }, { -1, 1, -1 }, { -1, 1, 1 }, { 1, -1, -1 }, { 1, -1, 1 }, { 1, 1, -1 },
+				{ 1, 1, 1 } }
+		for _, c in corners do
+			local v = add(p.centre, add(add(mul(p.x, c[1] * hx), mul(p.y, c[2] * hy)), mul(p.z, c[3] * hz)))
+			behind = math.max(behind, face - v[2])
+			if math.abs(v[2] - face) <= 1e-6 then
+				lo, hi = math.min(lo, v[1] - at[1]), math.max(hi, v[1] - at[1])
+			end
+		end
+	end
+	check(behind <= 1e-6 and lo >= -G / 2 - 1e-6 and hi <= G / 2 + 1e-6 and hi - lo > 0, string.format(
+		"seated T: on the face from %.3f to %.3f of the seat's -+%.3f, %.3f behind it", lo, hi, G / 2, math.max(behind, 0)))
+	local m = cross(UP, d) -- across the branch
+	local stray, missed, doubled = 0, 0, 0
+	for i = 0, 60 do
+		for j = 0, 40 do
+			-- along the branch from half a stud behind the face, and across it to twice its width
+			local x = add(at, add(mul(d, (i + 0.291) / 60 * 3 - 0.5), mul(m, (j + 0.137) / 40 * 4 * hw - 2 * hw)))
+			local q = sub(x, at)
+			local n = 0
+			for _, p in seated do
+				if strictlyInside(p, x, 1e-6) then
+					n += 1
+				end
+			end
+			if n > 0 and (q[2] < 0 or math.abs(dot(q, m)) > hw + 1e-6) then
+				stray += 1
+			end
+			-- past the root (the end face's farther corner stands under 2 hw off the face): the whole branch
+			if math.abs(dot(q, m)) < hw - 1e-6 and q[2] > 2 * hw and n == 0 then
+				missed += 1
+			end
+			doubled += n > 1 and 1 or 0
+		end
+	end
+	check(stray == 0 and missed == 0 and doubled == 0, string.format(
+		"seated T: %d solid behind the face or outside the strip, %d open in the branch past its root, %d doubled", stray,
+		missed, doubled))
+	local list = records(J.plan({ { -6, 0 }, { 6, 0 } }, glass), "Glass", "Through")
+	records(seated, "Glass", "Seated", list)
+	clean(audit(list), "seated T (two sections: no pair, nothing flagged)")
+end
+
 -- 4b. A plumb cut: a pitched member (a sloped stair guard, drawn in its glass plane) whose ends stop
 -- on the vertical line through their points: abut a zero-width member running up --------------------
 do
@@ -463,7 +523,160 @@ do
 		"a vertical strip is a bar up its length")
 end
 
+-- 8b. Members apart don't meet: runs side by side, courses of a stack ------------------------------
+do
+	local function bar(path, c, size, key)
+		return { path = path, shape = "Block", pos = c, axes = { X, Y, Z }, size = size, key = key or "Wood" }
+	end
+	local R = 0.3 -- a rail's section: R across, 4/3 R up (so across reads as plane, up as height)
+	local function rails(dy, dz, r)
+		r = r or R
+		return { bar("RailA", { 5, 0, 1 }, { 10, r, r * 4 / 3 }), bar("RailB", { 15, dy, 1 + dz }, { 10, r, r * 4 / 3 }) }
+	end
+	local stacked = audit(rails(0, 2.1))
+	check(#stacked.offenders == 0 and stacked.joints["end"] == 0 and stacked.joints.lap == 0,
+		"two rails stacked 2.1 apart, end to end: not a joint (" .. #stacked.offenders .. " offenders)")
+	local over = audit({ bar("RailA", { 5, 0, 1 }, { 10, R, R }), bar("RailB", { 6, 0, 3.1 }, { 10, R, R }) })
+	check(#over.offenders == 0 and over.joints.lap == 0, "two rails stacked 2.1 apart over one span: not a joint")
+	local touching = audit(rails(R, 0))
+	check(#touching.offenders == 0 and touching.joints["end"] == 0,
+		"two rails side by side, their sections touching: two runs, not a joint")
+	flagged(audit(rails(0, 0.2)), "the same rail 0.2 out of line (up)", "height", 0.2)
+	flagged(audit(rails(0.2, 0)), "the same rail 0.2 out of line (across)", "plane", 0.2)
+	flagged(audit(rails(0, 0.1)), "the same rail 0.1 out of line (up)", "height", 0.1)
+	flagged(audit(rails(0, 0.5, 0.6)), "a 0.6 rail 0.5 out of line (up)", "height", 0.5)
+	-- a deck's edge bands either side of its brass line, round a corner: each course turns its corner
+	-- with its own partner; the other course passing the corner is not a second joint (bands long enough
+	-- to read as bars, as a deck's are, so no stack view pairs the courses across the line)
+	local band, line = 0.15, 0.3
+	local lo = J.plan({ { 0, 0 }, { 20, 0 }, { 20, 16 } }, { across = band, z0 = 0, z1 = 2 })
+	local hi = J.plan({ { 0, 0 }, { 20, 0 }, { 20, 16 } }, { across = band, z0 = 2 + line, z1 = 4 + line })
+	local courses = records(lo, "Concrete", "Lo")
+	records(hi, "Concrete", "Hi", courses)
+	clean(audit(courses), "two courses of bands round a corner", "corner", 2)
+	-- the high course's outgoing member alone over the low course's incoming one: its end meets nothing
+	-- in line, so the corner is judged (and flagged)
+	local single = records({ lo[1] }, "Concrete", "Lo")
+	records({ hi[2] }, "Concrete", "Hi", single)
+	local alone = audit(single)
+	check(#alone.offenders == 1, "a member passing above a corner with no partner in line is still judged ("
+		.. #alone.offenders .. " offenders)")
+	-- the LED strips with the vertical one set off the wall by more than the strips' depth: apart, but the
+	-- corner has no other partner, so it is flagged (the user's second capture, past the strip's depth)
+	local led = { across = D.GLOW_W, depth = D.DIFFUSER_T }
+	local y = -D.DIFFUSER_T / 2
+	local p = J.plan({ { 0, y, 3 }, { 10, y, 3 }, { 10, y, 8 } }, led)
+	local off = 2 * D.DIFFUSER_T
+	local deep = audit(records(moved(p, 2, { 0, -off, 0 }), "Neon"))
+	check(#deep.offenders == 1 and deep.offenders[1].plane >= off - 1e-9, string.format(
+		"LED corner, the vertical strip %.2f proud (past its depth): flagged plane %.3f, %d offenders", off,
+		deep.offenders[1] and deep.offenders[1].plane or -1, #deep.offenders))
+end
+
+-- 8c. The gate's scope (Kit.Joint.member) ----------------------------------------------------------
+do
+	local function m(path, structural, material)
+		return J.member({ path = path, structural = structural, material = material })
+	end
+	check(m("B.Envelope.GlassNorth.Mullion", true, "Metal"), "scope: a structural part")
+	check(m("B.Lower.Eclipse.GlassLine.Glass", false, "Glass"), "scope: any Glass part")
+	check(m("B.Lower.Eclipse.Rig.Halo.Glow", false, "Neon"), "scope: any Neon part (LED and glow strips)")
+	check(m("B.Main.Hall.Desk.DeskBrassLine", false, "Metal") and m("B.Lower.Eclipse.VipBooth.CapRail", false,
+		"SmoothPlastic") and m("B.Lower.Eclipse.LoungeNosings.Nosing", false, "Metal")
+		and m("B.Lower.Bar.Bar.FootRail", false, "Metal") and m("B.Lower.Umbra.Walls.Skirting", false, "Slate"),
+		"scope: the named trim families (Kit.Joint.TRIMS)")
+	check(not m("B.Lower.Umbra.Fan_1.Blades.FanBladeEdge", false, "Wood")
+		and not m("B.Main.Dining.GrillTable_1.Chair_N1.Apron", false, "Wood"),
+		"scope: furniture and fittings in other finishes are out")
+	check(not m("B.Lower.Umbra.Props.TableTop_1.LampFringe", false, "Foil")
+		and not m("B.Lower.Bar.Props.Bottles.Glass", false, "Glass"), "scope: nothing in a Props folder")
+	check(not m("B.Main.Dining.Chair.BackRail", nil, nil), "scope: a record without structural or material is out")
+	-- out of scope still fills: a gap closed by a part outside the scope is met
+	local function box(path, c, size, key)
+		return { path = path, shape = "Block", pos = c, axes = { X, Y, Z }, size = size, key = key, material = key }
+	end
+	local list = {
+		box("A.Glass", { 5, 0, H / 2 }, { 10, G, H }, "Glass"),
+		box("B.Glass", { 15 + D.MULLION, 0, H / 2 }, { 10, G, H }, "Glass"),
+		box("Post", { 10 + D.MULLION / 2, 0, H / 2 }, { D.MULLION, D.MULLION_D, H }, "Metal"),
+	}
+	local scoped = J.audit(list, { up = UP, skip = function(r)
+		return not J.member(r)
+	end })
+	check(#scoped.offenders == 0 and scoped.met >= 1, "scope: a post outside the scope still fills the glass's gap")
+end
+
+-- 8d. Depth across: a shallower member dying into a deeper one's face -----------------------------
+do
+	local function box(path, c, size)
+		return { path = path, shape = "Block", pos = c, axes = { X, Y, Z }, size = size, key = "Oak" }
+	end
+	-- a raft's fascia (0.65 thick, 1 tall) and a slat (1 wide, 0.7 deep) butting its inner face, undersides flush:
+	-- one family by their sorted sections
+	local function raft(depth)
+		return audit({ box("Fascia", { 5, 0, 0.5 }, { 10, 0.65, 1 }),
+			box("Slat", { 5, 4.325, depth / 2 }, { 1, 8, depth }) })
+	end
+	local slat = raft(0.7)
+	check(#slat.offenders == 0, "a slat 0.7 deep into a fascia 1 tall, flush beneath: not one run turning ("
+		.. #slat.offenders .. " offenders)")
+	flagged(raft(0.85), "the same slat 0.85 deep (within JOINT_SECTION across): its centre 0.075 low", "height", 0.075)
+end
+
+-- 8e. Coplanar overlaps (Kit.Joint.coplanar) -------------------------------------------------------
+do
+	local tolC = D.COPLANAR_TOL
+	local function box(path, c, size, key)
+		return { path = path, shape = "Block", pos = c, axes = { X, Y, Z }, size = size, key = key or "Stone" }
+	end
+	local wall = box("Wall", { 0, 0, 5 }, { 20, 1, 10 })
+	-- a sign 0.1 thick set into the wall's south face (y = -0.5), its face flush
+	local flush = J.coplanar({ wall, box("Sign", { 0, -0.45, 5 }, { 4, 0.1, 2 }, "Metal") })
+	check(#flush.overlaps == 1 and near(flush.overlaps[1].area, 8, 1e-6) and not flush.overlaps[1].same,
+		"a sign flush in a wall face: one overlap, its area 8, two finishes (" .. #flush.overlaps .. ")")
+	check(#J.coplanar({ wall, box("Sign", { 0, -0.55 - 2 * tolC, 5 }, { 4, 0.1, 2 }, "Metal") }).overlaps == 0,
+		"a sign standing proud of the wall: no overlap")
+	check(#J.coplanar({ wall, box("Plinth", { 0, 0, -0.5 }, { 20, 1, 1 }) }).overlaps == 0,
+		"a wall standing on a plinth (faces facing each other): no overlap")
+	check(#J.coplanar({ wall, box("Next", { 20, 0, 5 }, { 20, 1, 10 }) }).overlaps == 0,
+		"two walls end to end (faces meeting at an edge): no overlap")
+	-- a leaf buried in the wall, its top face level with the joint between two courses: the face is inside the
+	-- upper course, so it can't flicker
+	local lower, upper = box("Course1", { 0, 0, 2.5 }, { 20, 1, 5 }), box("Course2", { 0, 0, 7.5 }, { 20, 1, 5 })
+	check(#J.coplanar({ lower, upper, box("Leaf", { 0, 0, 2.5 }, { 4, 0.4, 5 }, "Metal") }).overlaps == 0,
+		"a leaf buried in a wall, its top level with a course joint: no overlap")
+	check(#J.coplanar({ wall, box("Sign", { 0, -0.45, 5 }, { 4, 0.1, 2 }, "Metal") }, { skip = function(r)
+		return r.path == "Sign"
+	end }).overlaps == 0, "an exempt part is left out")
+end
+
+-- 8f. Working swing doors: no pairing or face check across a door's boundary ----------------------
+do
+	local led = { across = D.GLOW_W, depth = D.DIFFUSER_T }
+	local y = -D.DIFFUSER_T / 2
+	local p = J.plan({ { 0, y, 3 }, { 10, y, 3 }, { 10, y, 8 } }, led)
+	local list = records(J.plan({ { 0, y, 3 }, { 10, y, 3 }, { 10, y, 8 } }, led), "Neon")
+	local fault = records(moved(p, 2, { 0, 0.2, 0 }), "Neon")
+	fault[2].door = "Leaf"
+	local across = audit(fault)
+	check(#across.offenders == 0 and across.joints.corner == 0,
+		"a strip on a swing door's leaf and one off it: not paired (the leaf is built parked open)")
+	fault[1].door = "Leaf"
+	local same = audit(fault)
+	check(#same.offenders == 1, "both strips on the same leaf: still paired, the fault flagged (" .. #same.offenders .. ")")
+	list[1].door, list[2].door = "Leaf", "Leaf"
+	clean(audit(list), "a leaf's own corner, joined: clean", "corner", 1)
+	local wall = { path = "Wall", shape = "Block", pos = { 0, 0, 5 }, axes = { X, Y, Z }, size = { 20, 1, 10 }, key = "Stone" }
+	local sign = { path = "Sign", shape = "Block", pos = { 0, -0.45, 5 }, axes = { X, Y, Z }, size = { 4, 0.1, 2 },
+		key = "Metal", door = "Leaf" }
+	check(#J.coplanar({ wall, sign }).overlaps == 0, "faces across a swing door's boundary are not compared")
+end
+
 -- 9. Kit is otherwise unchanged (the helper is opt-in) -------------------------------------------
+-- values changed on purpose, each with its DECISIONS row
+local CHANGED = {
+	["Kit.Detail.INLAY_STEP"] = "COPLANAR_SET: an inlay or a top's ring stands past COPLANAR_TOL (DECISIONS 5j-40)",
+}
 if baseSrc then
 	local Base = load(baseSrc, "KitBase", Plan)
 	local diffs = {}
@@ -482,7 +695,7 @@ if baseSrc then
 			end
 		elseif type(a) == "function" then
 			return -- code: compared by the snapshots in Studio
-		elseif a ~= b and not (type(a) == "number" and a ~= a and b ~= b) then
+		elseif a ~= b and not (type(a) == "number" and a ~= a and b ~= b) and not CHANGED[path] then
 			table.insert(diffs, path)
 		end
 	end

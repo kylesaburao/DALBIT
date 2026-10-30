@@ -6,7 +6,9 @@
 -- District.build calls Shophouse.build(parentAt, folder): parentAt(x, y) is the block Model that holds plan point
 -- (x, y), and every building's chunk Models flush there; the own tower's podium is one Persistent Model in folder.
 -- Structure (masses, facades, glass, slabs, awnings, unlit signs, the lobbies' and the hall's shells) is locked
--- (Kit.structural); props, outdoor units, light boxes, glow panels, open door leaves and furniture are not.
+-- (Kit.structural); props, outdoor units, light boxes, glow panels, open door leaves and furniture are not. The light
+-- boxes' faces, the glow behind the shopfronts, the lobbies' glow and lights, the hall's ceiling glow and the canopy's
+-- strips are tagged lit all day (Kit.dayNight, Kit.Atmosphere.DayNight.allDay).
 -- Mirror of studio/context/Shophouse.luau in the project folder.
 local SS = game:GetService("ServerStorage")
 local Kit = require(SS.DalbitBuild.Kit)
@@ -28,6 +30,7 @@ local G = DP.GROUND_Z                          -- the street's world height; eve
 local H0, FL = DP.STOREY.ground, DP.STOREY.upper
 local GT, MD, MW = D.GLASS_T, D.MULLION_D, D.MULLION
 local FT, DT = D.FINISH_T, D.DIFFUSER_T
+local ALL_DAY = Kit.Atmosphere.DayNight.allDay -- the lit faces' and lights' OnAt: lit at every hour (Kit.dayNight)
 
 -- facade finishes by name: a Kit palette entry or a Context finish
 local function finishOf(name)
@@ -101,6 +104,25 @@ local function fbox(f, m, name, a0, d0, z0, a1, d1, z1, fin, lock, opts)
 	local xb, yb = f.pt(a1, d1)
 	return box(m, name, math.min(xa, xb), math.min(ya, yb), z0, math.max(xa, xb), math.max(ya, yb), z1, fin, lock,
 		opts)
+end
+
+-- a vertical prism in frame f on the right triangle A, B, C ({a, d}, the right angle at A) from z0 to z1, as a
+-- WedgePart (as District's prism: its right-angle edge is the back-bottom one; local X vertical, +Y from A toward
+-- C, -Z from A toward B)
+local function fprism(f, m, name, A, B, C, z0, z1, fin, lock)
+	local ax, ay = f.pt(A[1], A[2])
+	local bx, by = f.pt(B[1], B[2])
+	local cx, cy = f.pt(C[1], C[2])
+	local ly = Vector3.new(cx - ax, 0, ay - cy)
+	local lz = Vector3.new(ax - bx, 0, by - ay)
+	local p = Instance.new("WedgePart")
+	p.Name = name
+	p.Size = Vector3.new(z1 - z0, ly.Magnitude, lz.Magnitude)
+	p.CFrame = CFrame.fromMatrix(Kit.world((bx + cx) / 2, (by + cy) / 2, G + (z0 + z1) / 2), ly.Unit:Cross(lz.Unit),
+		ly.Unit, lz.Unit)
+	Kit.finish(p, fin)
+	p.Parent = m
+	return add(p, lock)
 end
 
 -- a plate t thick across a0..a1 in frame f whose middle runs from (d0, z0) to (d1, z1): a sloped awning
@@ -178,6 +200,7 @@ local function sign(f, m, a0, a1, z0, z1, d0, style, name, rng)
 		local face = fbox(f, m, "SignLight", a0 + MW, d0 - S.box_d - DT, z0 + MW, a1 - MW, d0 - S.box_d, z1 - MW, P.Glow,
 			false, { CastShadow = false })
 		lettering(face, f.out, lines, P.Hood[2], D.SIGN_FONT, true)
+		Kit.dayNight(face, ALL_DAY)
 		return face
 	end
 	local fin, ink, font = P.BlackStone, P.Brass, D.SIGN_FONT
@@ -205,6 +228,7 @@ local function blade(f, m, a, z0, z1, w, t, arm, name, rng, kind)
 			local face = fbox(f, m, "SignLight", s > 0 and a1 or a0 - DT, -arm - w + MW, z0 + MW, s > 0 and a1 + DT or a0,
 				-arm - MW, z1 - MW, P.Glow, false, { CastShadow = false })
 			lettering(face, s > 0 and f.along or f.back, lines, P.Hood[2], D.SIGN_FONT, true)
+			Kit.dayNight(face, ALL_DAY)
 		end
 		return
 	end
@@ -224,8 +248,8 @@ end
 -- ---------------------------------------------------------------- shopfronts
 -- Shopfront glazing in frame f across a0..a1 with its glass on d = gd..gd + GLASS_T: a stall riser from z0 up to zs,
 -- glass up to the head zh, bronze mullions (MULLION wide, MULLION_D deep, centred on the glass) at bay edges about
--- `bay` apart, the end mullions flush with a0 and a1; a door opening da0..da1 from z0 up to its head bar at zd, a
--- transom light over it. open: a pair of glass leaves slid open behind the glass beside the opening (unlocked);
+-- `bay` apart, the end mullions flush with a0 and a1; a door opening da0..da1 from z0 up to its head bar at zd and a
+-- transom light over it (zd = zh: the door runs up to the head, with neither). open: a pair of glass leaves slid open behind the glass beside the opening (unlocked);
 -- otherwise one closed glass leaf.
 local function glazing(f, m, a0, a1, gd, z0, zs, zh, da0, da1, zd, bay, riser, open)
 	local m0, m1 = gd + GT / 2 - MD / 2, gd + GT / 2 + MD / 2
@@ -233,11 +257,12 @@ local function glazing(f, m, a0, a1, gd, z0, zs, zh, da0, da1, zd, bay, riser, o
 		fbox(f, m, "Mullion", a - MW / 2, m0, zb, a + MW / 2, m1, zh, P.Fin, true)
 	end
 	local function run(s0, s1, c0, c1)
-		-- a fixed run from s0 to s1 (its outer ends), mullions centred at c0 and c1 at its ends
-		if s1 - s0 <= MW then
-			return
+		-- a fixed run from s0 to s1 (its outer ends), mullions centred at c0 and c1 at its ends; the riser between
+		-- the end mullions' faces
+		if c1 - c0 - MW <= D.JOINT_TOL then
+			return -- the end mullion and the jamb stand side by side
 		end
-		fbox(f, m, "Riser", s0, m0, z0, s1, m1, zs, riser, true)
+		fbox(f, m, "Riser", c0 + MW / 2, m0, z0, c1 - MW / 2, m1, zs, riser, true)
 		local n = math.max(1, math.floor((s1 - s0) / bay + 1 / 2))
 		for k = 0, n do
 			local c = c0 + (c1 - c0) * k / n
@@ -256,12 +281,17 @@ local function glazing(f, m, a0, a1, gd, z0, zs, zh, da0, da1, zd, bay, riser, o
 	mullion(da1 + MW / 2, z0)
 	run(a0, da0 - MW, a0 + MW / 2, da0 - MW / 2)
 	run(da1 + MW, a1, da1 + MW / 2, a1 - MW / 2)
-	fbox(f, m, "DoorHead", da0, m0, zd, da1, m1, zd + MW, P.Fin, true)
-	fbox(f, m, "Transom", da0, gd, zd + MW, da1, gd + GT, zh, P.Glass, true)
+	if zd < zh then
+		fbox(f, m, "DoorHead", da0, m0, zd, da1, m1, zd + MW, P.Fin, true)
+		fbox(f, m, "Transom", da0, gd, zd + MW, da1, gd + GT, zh, P.Glass, true)
+	end
 	if open then
 		local w = (da1 - da0) / 2
-		fbox(f, m, "DoorLeaf", da0 - w, m1, z0, da0, m1 + D.LEAF_T, zd, P.Glass)
-		fbox(f, m, "DoorLeaf", da1, m1, z0, da1 + w, m1 + D.LEAF_T, zd, P.Glass)
+		-- the parked leaves stand COPLANAR_SET over z0, off the floor finish laid inside; without a head they stop
+		-- under the interior's ceiling finish
+		local zt = zd < zh and zd or zh - FT
+		fbox(f, m, "DoorLeaf", da0 - w, m1, z0 + D.COPLANAR_SET, da0, m1 + D.LEAF_T, zt, P.Glass)
+		fbox(f, m, "DoorLeaf", da1, m1, z0 + D.COPLANAR_SET, da1 + w, m1 + D.LEAF_T, zt, P.Glass)
 	else
 		fbox(f, m, "DoorLeaf", da0, gd + GT / 2 - D.LEAF_T / 2, z0, da1, gd + GT / 2 + D.LEAF_T / 2, zd, P.Glass, true)
 	end
@@ -290,7 +320,7 @@ local function interiorRead(f, m, a0, a1, d0, d1, z0, z1, rng)
 	local q = B.props
 	fbox(f, m, "ShopFloor", a0, d0, z0, a1, d1, z0 + FT, fin, true)
 	fbox(f, m, "ShopWall", a0, d1 - FT, z0 + FT, a1, d1, z1 - DT, fin, true)
-	fbox(f, m, "ShopGlow", a0, d0, z1 - DT, a1, d1, z1, P.Glow, false, { CastShadow = false })
+	Kit.dayNight(fbox(f, m, "ShopGlow", a0, d0, z1 - DT, a1, d1, z1, P.Glow, false, { CastShadow = false }), ALL_DAY)
 	local zf, back = z0 + FT, d1 - FT
 	local kind = pick(rng, { "shelves", "counter", "tables" })
 	if kind == "shelves" then
@@ -358,7 +388,9 @@ local function punched(f, m, z0, wins, fin, fo, rng, bal)
 	for _, w in wins do
 		fbox(f, m, "Pier", prev, 0, zs, w[1], rv, zh, fin, true, fo)
 		fbox(f, m, "Sill", w[1] - MW, -MW, zs, w[2] + MW, rv - GT, zs + MW, CF.SlabEdge, true)
-		fbox(f, m, "WindowHead", w[1] - MW, -MW, zh - MW, w[2] + MW, 0, zh, CF.SlabEdge, true)
+		-- the head over the opening, standing COPLANAR_SET proud of the lintel (off a corner neighbour's side)
+		fbox(f, m, "WindowHead", w[1] - MW, -MW - D.COPLANAR_SET, zh - MW, w[2] + MW, -D.COPLANAR_SET, zh, CF.SlabEdge,
+			true)
 		local pane = rng:NextNumber() < B.curtain and F.Upholstery or CF.TowerGlass
 		fbox(f, m, "Window", w[1], rv - GT, zs + MW, w[2], rv, zh, pane, true)
 		local c = (w[1] + w[2]) / 2
@@ -366,12 +398,14 @@ local function punched(f, m, z0, wins, fin, fo, rng, bal)
 		prev = w[2]
 	end
 	fbox(f, m, "Pier", prev, 0, zs, W, rv, zh, fin, true, fo)
-	-- the floor line: a string course proud of the face, level with the neighbours' (every row shares the storeys),
+	-- the floor line: a string course standing COPLANAR_SET proud of the face (off the faces it passes: a corner
+	-- neighbour's side, the slab band), level with the neighbours' (every row shares the storeys),
 	-- stopping at a balcony's slab (bal: its a0, a1), which carries the line there
 	local runs = bal and { { 0, bal[1] }, { bal[2], W } } or { { 0, W } }
 	for _, r in runs do
 		if r[2] > r[1] then
-			fbox(f, m, "StringCourse", r[1], -MW, z0 - MW, r[2], 0, z0, CF.SlabEdge, true)
+			fbox(f, m, "StringCourse", r[1], -MW - D.COPLANAR_SET, z0 - MW, r[2], -D.COPLANAR_SET, z0, CF.SlabEdge,
+				true)
 		end
 	end
 end
@@ -416,12 +450,93 @@ local function acUnit(f, m, a, zt)
 	fbox(f, m, "AcGrille", a - q.w / 2 + MW, -q.d - DT, zt - q.h + MW, a + q.w / 2 - MW, -q.d, zt - MW, P.Grate)
 end
 
--- The roof of plan rect r at z: a parapet ring (Kit.trimRect), a water tank on its stand, a condenser box and, on
+-- The rects of every building (Shophouse.build sets it): runs round a building stop where another stands by it.
+local allRects = {}
+
+-- Runs round plan rect r (building self) on a centre line `off` outside its faces (negative: inside), as Kit.run
+-- points: {pts, closed}. A face with another building within B.well of it is covered (against it, or across a light
+-- well) and gets no run: the whole ring when no face is covered, else open runs over the uncovered faces, whose ends
+-- stop on the mass's corner where the covering building touches it and B.well / 2 short of it across a light well
+-- (so a run never meets the neighbour's across the well, within the joints gate's reach).
+local function ringRuns(r, self, off)
+	-- the faces counter-clockwise from the south: {start corner, end corner, outward normal}
+	local faces = {
+		{ { r[1], r[2] }, { r[3], r[2] }, { 0, -1 } },
+		{ { r[3], r[2] }, { r[3], r[4] }, { 1, 0 } },
+		{ { r[3], r[4] }, { r[1], r[4] }, { 0, 1 } },
+		{ { r[1], r[4] }, { r[1], r[2] }, { -1, 0 } },
+	}
+	local function near(fc, w)
+		local n = fc[3]
+		local s = {
+			math.min(fc[1][1], fc[2][1]) + math.min(n[1], 0) * w, math.min(fc[1][2], fc[2][2]) + math.min(n[2], 0) * w,
+			math.max(fc[1][1], fc[2][1]) + math.max(n[1], 0) * w, math.max(fc[1][2], fc[2][2]) + math.max(n[2], 0) * w,
+		}
+		for j, o in allRects do
+			if j ~= self and o[1] < s[3] and o[3] > s[1] and o[2] < s[4] and o[4] > s[2] then
+				return true
+			end
+		end
+		return false
+	end
+	local free, touch = {}, {}
+	for i, fc in faces do
+		free[i] = not near(fc, B.well)
+		touch[i] = near(fc, D.JOINT_TOL)
+	end
+	local function corner(i)
+		-- the centre line's corner at the start of face i (between faces i - 1 and i)
+		local q, n0, n1 = faces[i][1], faces[(i - 2) % #faces + 1][3], faces[i][3]
+		return { q[1] + (n0[1] + n1[1]) * off, q[2] + (n0[2] + n1[2]) * off }
+	end
+	-- an open end on face i at its corner q (sgn +1 at its start, -1 at its end), beside covered face c
+	local function stop(i, q, sgn, c)
+		local fc = faces[i]
+		local len = math.abs(fc[2][1] - fc[1][1]) + math.abs(fc[2][2] - fc[1][2])
+		local u = { (fc[2][1] - fc[1][1]) / len, (fc[2][2] - fc[1][2]) / len }
+		local back = touch[c] and 0 or B.well / 2
+		return { q[1] + fc[3][1] * off + sgn * u[1] * back, q[2] + fc[3][2] * off + sgn * u[2] * back }
+	end
+	local runs = {}
+	if free[1] and free[2] and free[3] and free[4] then
+		table.insert(runs, { closed = true, pts = { corner(1), corner(2), corner(3), corner(4) } })
+		return runs
+	end
+	local k = 1
+	while free[k] do
+		k += 1
+	end
+	local run
+	for s = 1, #faces do
+		local i = (k + s - 1) % #faces + 1
+		local fc = faces[i]
+		if free[i] then
+			local prev, nxt = (i - 2) % #faces + 1, i % #faces + 1
+			if not run then
+				run = { pts = { stop(i, fc[1], 1, prev) } }
+			else
+				table.insert(run.pts, corner(i))
+			end
+			if not free[nxt] then
+				table.insert(run.pts, stop(i, fc[2], -1, nxt))
+				table.insert(runs, run)
+				run = nil
+			end
+		end
+	end
+	return runs
+end
+
+-- The roof of plan rect r (building self) at z: a parapet (ringRuns, its outer faces on r) in the slab-edge finish, a coping apart from the
+-- facade finishes so it reads as its own member over the top storey, a water tank on its stand, a condenser box and, on
 -- some, the stair head; placed in the roof's middle away from the parapet.
-local function roof(m, r, z, fin, fo, rng)
+local function roof(m, r, z, fin, fo, rng, self)
 	local pt = B.parapet_t
-	for _, p in Kit.trimRect(m, "Parapet", r, G + z, G + z + B.parapet, pt, fin, fo) do
-		add(p, true)
+	local section = { across = pt, z0 = G + z, z1 = G + z + B.parapet }
+	for _, rn in ringRuns(r, self, -pt / 2) do
+		for _, q in Kit.run(m, "Parapet", rn.pts, section, CF.SlabEdge, { closed = rn.closed }) do
+			add(q, true)
+		end
 	end
 	local tk, pl, hut = B.tank, B.plant, B.hut
 	local x0, y0, x1, y1 = r[1] + pt, r[2] + pt, r[3] - pt, r[4] - pt
@@ -468,6 +583,7 @@ local function shophouse(m, b, rng, name, shop)
 	local pr, gd = B.pier, B.reveal
 	local idp = gd + GT + B.interior
 	local zb = H0 - B.band
+	local bannerA
 	if not shop then
 		fbox(f, m, "Mass", 0, idp, 0, W, Dp, B.shop_h, fin, true, fo)
 		fbox(f, m, "ShopPier", 0, 0, 0, pr, idp, B.shop_h, fin, true, fo)
@@ -496,14 +612,16 @@ local function shophouse(m, b, rng, name, shop)
 		end
 		if style == "banner" then
 			local q = S.banner
-			local a = da0 > W / 2 and pr / 2 or W - pr / 2
-			blade(f, m, a, H0 + FL - q.h, H0 + FL, q.w, MW, MW, name, rng, "fabric")
+			bannerA = da0 > W / 2 and pr / 2 or W - pr / 2
+			-- hung under the next floor's string course, clear of it
+			local zt = H0 + FL - MW * 2
+			blade(f, m, bannerA, zt - q.h, zt, q.w, MW, MW, name, rng, "fabric")
 		end
 	else
 		enterableShell(m, b, f, shop, fin, fo, rng, name)
 	end
 	if n < 2 then
-		roof(m, b.rect, H0, fin, fo, rng)
+		roof(m, b.rect, H0, fin, fo, rng, b.i)
 		return
 	end
 	-- upper storeys
@@ -547,29 +665,35 @@ local function shophouse(m, b, rng, name, shop)
 	if rng:NextNumber() < q.share then
 		local h = math.min(rng:NextNumber(q.h[1], q.h[2]), top - H0 - MW * 2)
 		local a = rng:NextNumber() < 1 / 2 and pr / 2 or W - pr / 2
+		if bannerA then
+			-- the other end from the banner
+			a = W - bannerA
+		end
 		local kind = b.sign == "lit" and "lit" or pick(rng, { "brass", "painted" })
 		blade(f, m, a, H0 + MW, H0 + MW + h, q.w, q.t, q.arm, name, rng, kind)
 	end
-	roof(m, b.rect, top, fin, fo, rng)
+	roof(m, b.rect, top, fin, fo, rng, b.i)
 end
 
--- A back building in a block's interior: a mass with banded windows on all four faces (the faces seen over the
--- rows), each band run past the corners on the north and south faces so the bands meet flush, and its roof.
-local function backBuilding(m, b, rng)
+-- A back building in a block's interior: a mass with a band of windows per storey round the faces seen over the
+-- rows (ringRuns: Kit.run on a centre line half a band out from the mass, round the building or over its uncovered
+-- faces), and its roof.
+local function backBuilding(m, b, rng, self)
 	local r = b.rect
 	local fin, fo = facade(rng)
 	local top = H0 + (b.storeys - 1) * FL
 	box(m, "Mass", r[1], r[2], 0, r[3], r[4], top, fin, true, fo)
-	local t = GT
+	local runs = ringRuns(r, self, GT / 2)
 	for s = 1, b.storeys do
 		local z0 = s == 1 and 0 or H0 + (s - 2) * FL
-		local zs, zh = z0 + B.win[1], z0 + B.win[2]
-		box(m, "WindowBand", r[1] - t, r[2] - t, zs, r[3] + t, r[2], zh, CF.TowerGlass, true)
-		box(m, "WindowBand", r[1] - t, r[4], zs, r[3] + t, r[4] + t, zh, CF.TowerGlass, true)
-		box(m, "WindowBand", r[1] - t, r[2], zs, r[1], r[4], zh, CF.TowerGlass, true)
-		box(m, "WindowBand", r[3], r[2], zs, r[3] + t, r[4], zh, CF.TowerGlass, true)
+		local section = { across = GT, z0 = G + z0 + B.win[1], z1 = G + z0 + B.win[2] }
+		for _, rn in runs do
+			for _, q in Kit.run(m, "WindowBand", rn.pts, section, CF.TowerGlass, { closed = rn.closed }) do
+				add(q, true)
+			end
+		end
 	end
-	roof(m, r, top, fin, fo, rng)
+	roof(m, r, top, fin, fo, rng, self)
 end
 
 -- An edge-frontage building (the outer side of the edge streets): a glazed ground storey with a painted fascia sign
@@ -606,7 +730,7 @@ local function edgeBuilding(m, b, rng, name)
 			fbox(f, m, "Mullion", a - MW / 2, -GT - MW, zs, a + MW / 2, -GT, zh, P.Fin, true)
 		end
 	end
-	fbox(f, m, "Parapet", 0, 0, top, W, B.parapet_t, top + B.parapet, fin, true, fo)
+	fbox(f, m, "Parapet", 0, 0, top, W, B.parapet_t, top + B.parapet, CF.SlabEdge, true)
 	local tk = B.tank
 	local a = rng:NextNumber(tk.r * 2, W - tk.r * 2)
 	fcyl(f, m, "Tank", a, Dp / 2, top, top + tk.h, tk.r, P.Stainless, true)
@@ -701,12 +825,12 @@ local function marketFront(m, b, rng, name, shop)
 		da0, da1 = W / 2 - B.door_w, W / 2 + B.door_w
 		name = B.shops[shop.kind]
 	end
-	glazing(f, m, wall, W - wall, gd, z0, z0 + B.stall, ceil, da0, da1, z0 + Plan.DOOR_H, B.bay, P.BlackStone,
-		shop ~= nil)
+	-- the door runs up to the unit's ceiling: a transom over a door head would be too shallow to read
+	glazing(f, m, wall, W - wall, gd, z0, z0 + B.stall, ceil, da0, da1, ceil, B.bay, P.BlackStone, shop ~= nil)
 	if shop then
 		callShops(m, shop, {
 			a0 = wall, a1 = W - wall, d0 = gd + GT / 2 + MD / 2, d1 = Dd - GD.D.market.wall, z0 = z0, z1 = ceil,
-			door = { da0, da1 }, zd = z0 + Plan.DOOR_H,
+			door = { da0, da1 }, zd = ceil,
 		})
 	else
 		interiorRead(f, m, wall, W - wall, gd + MD, gd + GT + B.interior, z0, ceil, rng)
@@ -726,8 +850,11 @@ end
 -- A glazed lobby pavilion against a tower's lobby face (frame f: d = 0 its street front, d = proj the tower face):
 -- a stone floor, a roof slab running on as a canopy with a bronze fascia, the tower's name in brass on a dark-stone
 -- plate on the canopy, a glazed front with a pair of glass doors slid open, glass sides, a dark-stone back wall on
--- the tower face, a lit ceiling, a concierge desk and two planters.
-local function pavilion(f, m, names)
+-- the tower face, a lit ceiling, a concierge desk and two planters. With a cheek (DistrictPlan.LOBBY_CHEEKS: the
+-- glass's depth behind the back in the sides' outer plane, and how much nearer it comes per stud inward), the side
+-- walls run on back from the back corners to the slanting glass as stone cheeks, the back wall's finish, thickness
+-- and height, each ending on the glass in a wedge.
+local function pavilion(f, m, names, cheek)
 	local q = B.lobby
 	local W, Dd, h, t = f.W, f.D, q.h, q.t
 	fbox(f, m, "LobbyFloor", 0, 0, 0, W, Dd, FT, P.Stone, true)
@@ -741,11 +868,24 @@ local function pavilion(f, m, names)
 	glazing(f, m, 0, W, 0, FT, FT + B.stall, h, W / 2 - q.door / 2, W / 2 + q.door / 2, FT + Plan.DOOR_H, q.bay,
 		P.BlackStone, true)
 	local m1 = GT / 2 + MD / 2
-	fbox(f, m, "LobbyGlass", 0, m1, FT, GT, Dd - t, h, P.Glass, true)
-	fbox(f, m, "LobbyGlass", W - GT, m1, FT, W, Dd - t, h, P.Glass, true)
+	-- the sides: a riser and glass at the front's heights, so the glass meets the front's at one head and sill
+	local zs = FT + B.stall
+	for _, a in { 0, W - GT } do
+		fbox(f, m, "LobbyRiser", a, m1, FT, a + GT, Dd - t, zs, P.BlackStone, true)
+		fbox(f, m, "LobbyGlass", a, m1, zs, a + GT, Dd - t, h, P.Glass, true)
+	end
 	fbox(f, m, "LobbyWall", 0, Dd - t, FT, W, Dd, h, P.BlackStone, true)
+	if cheek then
+		local out, slope = cheek[1], cheek[2]
+		local inner = Dd + out - t * slope       -- where the glass meets the cheek's inner face
+		for _, e in { { 0, t }, { W, W - t } } do
+			fbox(f, m, "LobbyCheek", e[1], Dd, 0, e[2], inner, h, P.BlackStone, true)
+			fprism(f, m, "LobbyCheek", { e[1], inner }, { e[2], inner }, { e[1], Dd + out }, 0, h, P.BlackStone, true)
+		end
+	end
 	local glow = fbox(f, m, "LobbyGlow", GT, m1, h - DT, W - GT, Dd - t, h, P.Glow, false, { CastShadow = false })
 	Kit.light(glow, "LobbyCeiling")
+	Kit.dayNight(glow, ALL_DAY)
 	-- the desk against the back wall beside the east planter, off the axis the walkers take to the lobby point, its
 	-- brass line toward the doors; planters at the back corners
 	local cd = B.props.counter_d
@@ -778,7 +918,7 @@ function Shophouse.lobbies(parentAt)
 				r = { x, y - hw, x + q.proj, y + hw }
 			end
 			local m, flush = Kit.chunk("Lobby_" .. name)
-			pavilion(frame(r, face), m, B.towers[name])
+			pavilion(frame(r, face), m, B.towers[name], DP.LOBBY_CHEEKS[name])
 			flush(parentAt(x, y))
 		end
 	end
@@ -797,25 +937,32 @@ local function podium(folder)
 	local hr = DP.PLAZAS.lobby_hall
 	local zt = DP.PLAZAS.lobby_h
 	local e = CP.DETAIL.floor.edge
-	for _, r in Surfaces.minus({ gi, gi, L - gi, L - gi }, { hr, Plan.CORE }) do
-		box(m, "Glass", r[1], r[2], 0, r[3], r[4], zt - e, CF.TowerGlass, true)
-	end
-	local n = math.floor(L / Plan.FIN_STEP + 1 / 2)
-	local fw, fd = D.FIN_T / 2, Plan.FIN_DEPTH
-	for i = 1, n - 1 do
-		local a = i * L / n
-		if a < hr[1] or a > hr[3] then
-			box(m, "Fin", a - fw, 0, 0, a + fw, fd, zt, P.Fin, true)
-		end
-		box(m, "Fin", a - fw, L - fd, 0, a + fw, L, zt, P.Fin, true)
-		box(m, "Fin", 0, a - fw, 0, fd, a + fw, zt, P.Fin, true)
-		box(m, "Fin", L - fd, a - fw, 0, L, a + fw, zt, P.Fin, true)
-	end
 	local pw = gi * 2
+	local piers = {}
 	for _, x in { 0, L - pw } do
 		for _, y in { 0, L - pw } do
-			box(m, "Pier", x, y, 0, x + pw, y + pw, zt, P.Concrete, true)
+			table.insert(piers, { x, y, x + pw, y + pw })
 		end
+	end
+	for _, r in Surfaces.minus({ gi, gi, L - gi, L - gi }, { hr, Plan.CORE, table.unpack(piers) }) do
+		box(m, "Glass", r[1], r[2], 0, r[3], r[4], zt - e, CF.TowerGlass, true)
+	end
+	-- the fins stop on the glass line (the tower's run on into its glass, where the podium's glass meets them)
+	local n = math.floor(L / Plan.FIN_STEP + 1 / 2)
+	local fw, fd = D.FIN_T / 2, math.min(Plan.FIN_DEPTH, gi)
+	for i = 1, n - 1 do
+		-- a fin beside a corner pier stops on the pier's face (the part inside it is the pier's)
+		local a = i * L / n
+		local a0, a1 = math.max(a - fw, pw), math.min(a + fw, L - pw)
+		if a < hr[1] or a > hr[3] then
+			box(m, "Fin", a0, 0, 0, a1, fd, zt, P.Fin, true)
+		end
+		box(m, "Fin", a0, L - fd, 0, a1, L, zt, P.Fin, true)
+		box(m, "Fin", 0, a0, 0, fd, a1, zt, P.Fin, true)
+		box(m, "Fin", L - fd, a0, 0, L, a1, zt, P.Fin, true)
+	end
+	for _, q in piers do
+		box(m, "Pier", q[1], q[2], 0, q[3], q[4], zt, P.Concrete, true)
 	end
 	local so = CP.OWN.slab_out
 	box(m, "SlabEdge", -so, -so, zt - e, L + so, L + so, zt + e, CF.SlabEdge, true)
@@ -844,7 +991,10 @@ function Shophouse.hall(parentAt, folder)
 	-- on the north face (as the lower floor's)
 	local zF = G + FT
 	local sv, fi = Plan.SVC_DOOR_LOWER, Plan.FIRE_DOOR_LOWER
-	Core.floor(parent, "CoreG", zF, G, G + zc, Walls.bands(zF, G + zc, G, G + zc), {
+	-- whole board bands from the floor (as the 150 and 151 cores', so the door heads fall on band lines), the last
+	-- cut at the podium slab
+	local zBands = zF + D.BAND * math.floor((G + zc - zF) / D.BAND + 1 / 2)
+	Core.floor(parent, "CoreG", zF, G, G + zc, Walls.bands(zF, zBands, G, G + zc), {
 		south = { Plan.CORE_DOOR },
 		service = { face = "north", sv[1], sv[2] },
 		fire = { face = "north", fi[1], fi[2] },
@@ -920,6 +1070,7 @@ function Shophouse.hall(parentAt, folder)
 			if lit.x[i] and lit.y[j] then
 				Kit.light(glow, "Soffit")
 			end
+			Kit.dayNight(glow, ALL_DAY)
 		end
 	end
 	-- the glass front on the glass line: mullions at bay edges either side of the doors and between the two door
@@ -1004,6 +1155,7 @@ function Shophouse.hall(parentAt, folder)
 		local strip = box(m, "CanopyGlow", c[1] + H.border, yc - D.GLOW_W / 2, zk0 - DT, c[3] - H.border,
 			yc + D.GLOW_W / 2, zk0, P.Glow, false, { CastShadow = false })
 		Kit.light(strip, "Soffit")
+		Kit.dayNight(strip, ALL_DAY)
 	end
 	for _, xr in { c[1] + H.border, c[3] - H.border } do
 		add(Kit.tube(m, "CanopyRod", xr, c[2] + H.border, G + zk1, xr, -CP.OWN.slab_out, G + zc, H.rod, P.Fin), true)
@@ -1044,8 +1196,10 @@ function Shophouse.build(parentAt, folder)
 	end
 	-- buildings, grouped by their block so each chunk fills from one block
 	local order = {}
+	allRects = {}
 	for i, row in DP.BUILDINGS do
 		local r = { row[1], row[2], row[3], row[4] }
+		allRects[i] = r
 		local b = { i = i, rect = r, front = row[5], storeys = row[6], sign = row[7], level = row[8], tag = row[9] }
 		b.parent = parentAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2)
 		table.insert(order, b)
@@ -1064,7 +1218,7 @@ function Shophouse.build(parentAt, folder)
 		if b.tag == "back" then
 			if not DP.TRIM_BACK then
 				family = "Back"
-				backBuilding(chunkFor(family, b.parent), b, rng)
+				backBuilding(chunkFor(family, b.parent), b, rng, b.i)
 			end
 		elseif b.tag == "edge" then
 			if not DP.TRIM_BACK then

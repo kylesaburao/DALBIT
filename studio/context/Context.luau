@@ -29,6 +29,9 @@ Context.Finish = {
 	-- the Sky Garden's autumn maples (the user's yes, round 3 Q11, 2026-10-30): a deep danpung red, muted toward brown
 	-- so it reads as leaves at dusk, in Foliage's leafy material
 	MapleRed = { M.LeafyGrass, rgb(150, 50, 34) },
+	-- the lit windows' warm glow at night (the user, DECISIONS 5d-24): never built; each client's CityLights blends
+	-- the Lit panels toward its colour from Blue to Night (Kit.Atmosphere.CityGlow), so the snapshot doesn't change
+	NightGlow = { M.Neon, rgb(255, 190, 120) },
 	-- the ground district's signal lenses, lit (the user's new colours, brief 15 section 1e item 13): standard
 	-- traffic-signal hues as Neon, which CarMotion sets on a lit lens; the built lens is dark (District: Water)
 	SignalRed = { M.Neon, rgb(230, 36, 28) },    -- stop and don't walk: a signal red, a touch toward orange as LEDs read
@@ -54,6 +57,10 @@ local OPT = { decor = true, CastShadow = false }
 local FLOOR = Plan.Z_MAIN - Plan.Z_LOWER   -- the junction's floor-to-floor, used by every tower
 local MAX_PART = 2048                       -- Roblox's largest part dimension
 local DT = CP.DETAIL                        -- detailing of the shared constructors
+-- The coplanar step: a member that would share a face with another (in one plane, overlapping) stands this far
+-- proud of it or stops this far short of it, so the two never z-fight. Twice the joints tolerance, past the joints
+-- gate's coplanar check with room to spare and flush to the eye.
+local SET = D.COPLANAR_SET
 
 -- The parts of model within the players' reach collide: every part whose lowest point lies below plan height top
 -- (its vertical extent from its CFrame and Size, so turned and tilted parts count right). Only CanCollide changes;
@@ -159,10 +166,14 @@ end
 -- keeps lit panels beyond clear * the half face from its centre, where other pieces cover it):
 -- a slab edge per piece into m; into dm a spandrel per piece of the floor below (`below`, where
 -- the outline changes at the line; default pieces) and, when `canLight` and the floor draws lit,
--- lit window panels with people on the exterior faces.
-local function floorLine(m, dm, pieces, z, T, rng, canLight, below)
+-- lit window panels with people on the exterior faces. A lit panel's ends lie on the face's member
+-- grid (`grid`, the step of the finest members on it, and `skip`, another family's step they split,
+-- spaced as finPositions spaces them; default T.fin_step) halved down to about L.lit_pitch, so an end falls on a member's centre line or clear of
+-- it, never level with its side; each person stands inside one bay of that grid.
+local function floorLine(m, dm, pieces, z, T, rng, canLight, below, grid, skip)
 	local gi = T.glass_in
 	local L = DT.floor
+	grid = grid or T.fin_step
 	for _, p in pieces do
 		slab(m, "SlabEdge", p.c, p.hx + T.slab_out, p.hy + T.slab_out, z - L.edge, z + L.edge, F.SlabEdge, p.yaw)
 	end
@@ -187,12 +198,33 @@ local function floorLine(m, dm, pieces, z, T, rng, canLight, below)
 						a = rng:NextNumber(-f.h + gi * 2, f.h * L.lit_start)
 						b = math.min(f.h - gi * 2, a + rng:NextNumber(f.h * L.lit_len[1], f.h * L.lit_len[2]))
 					end
-					onFace(dm, "Lit", f, a, b, -gi, -gi + L.lit_t, lz0, lz1, P.Glow)
-					for _ = 1, T.people do
-						local q = rng:NextNumber(a + L.person_margin, b - L.person_margin)
-						local w = rng:NextNumber(L.person_w[1], L.person_w[2])
-						local ph = rng:NextNumber(L.person_h[1], L.person_h[2])
-						onFace(dm, "Person", f, q - w / 2, q + w / 2, -gi + L.lit_t, -gi + L.person_d, lz0, lz0 + ph, P.Hood)
+					-- both ends move inward to the grid, counted from the face's end as finPositions counts; a
+					-- panel shorter than a step is left out
+					local n = math.max(1, math.floor(2 * f.h / grid + 0.5))
+					if skip then
+						local bays = math.max(1, math.floor(2 * f.h / skip + 0.5))
+						n = bays * math.max(1, math.floor(n / bays + 0.5))
+					end
+					local step = 2 * f.h / n
+					-- halved while the halves stay at least lit_pitch
+					while step / 2 >= L.lit_pitch do
+						step /= 2
+					end
+					a = -f.h + math.ceil((a + f.h) / step) * step
+					b = -f.h + math.floor((b + f.h) / step) * step
+					if b > a then
+						onFace(dm, "Lit", f, a, b, -gi, -gi + L.lit_t, lz0, lz1, P.Glow)
+						-- each person stands in one bay of the grid, centred, no wider than the bay less a
+						-- member's half width and a coplanar step at each side, so no fin, mullion, groove or
+						-- louvre (on the grid, none wider than T's fins or mullions) passes through a figure
+						local bays = math.floor((b - a) / step + 0.5)
+						local room = step - 2 * (math.max(T.fin_w, T.fin2_w) / 2 + SET)
+						for _ = 1, T.people do
+							local q = a + (rng:NextInteger(1, bays) - 1 / 2) * step
+							local w = math.min(rng:NextNumber(L.person_w[1], L.person_w[2]), room)
+							local ph = rng:NextNumber(L.person_h[1], L.person_h[2])
+							onFace(dm, "Person", f, q - w / 2, q + w / 2, -gi + L.lit_t, -gi + L.person_d, lz0, lz0 + ph, P.Hood)
+						end
 					end
 				end
 			end
@@ -202,7 +234,9 @@ end
 
 -- A shaft segment between z0 and z1: glass mass, fins, corner piers and a slab edge per floor
 -- into m; the fine-detail families (mullions, spandrels, lit panels, people) into s.dm, a
--- separate "_Detail" model a client LOD switch can hide.
+-- separate "_Detail" model a client LOD switch can hide. The glass runs the full height; the piers
+-- stop a coplanar step short of both ends and the fins two, and the fins stand a step inside the
+-- piers' outer faces, so no two of them share an end or a face where they overlap.
 -- s = {c, hx, hy, z0, z1, T (detail values, as CP.TIER), rng, dm}
 function Context.segment(m, s)
 	local c, hx, hy, z0, z1, T = s.c, s.hx, s.hy, s.z0, s.z1, s.T
@@ -210,7 +244,7 @@ function Context.segment(m, s)
 	tall(m, "Glass", c[1] - hx + gi, c[2] - hy + gi, z0, c[1] + hx - gi, c[2] + hy - gi, z1, F.TowerGlass)
 	for _, f in faces(c, hx, hy) do
 		for _, a in finPositions(f.h, T.fin_step) do
-			onFace(m, "Fin", f, a - T.fin_w / 2, a + T.fin_w / 2, -T.fin_d, 0, z0, z1, P.Fin)
+			onFace(m, "Fin", f, a - T.fin_w / 2, a + T.fin_w / 2, -T.fin_d, -SET, z0 + 2 * SET, z1 - 2 * SET, P.Fin)
 		end
 		if T.fin2_step > 0 then
 			for _, a in finPositions(f.h, T.fin2_step, T.fin_step) do
@@ -220,8 +254,8 @@ function Context.segment(m, s)
 	end
 	for _, sx in { -1, 1 } do
 		for _, sy in { -1, 1 } do
-			tall(m, "Pier", c[1] + sx * hx - (sx > 0 and gi * 2 or 0), c[2] + sy * hy - (sy > 0 and gi * 2 or 0), z0,
-				c[1] + sx * hx + (sx < 0 and gi * 2 or 0), c[2] + sy * hy + (sy < 0 and gi * 2 or 0), z1, P.Concrete)
+			tall(m, "Pier", c[1] + sx * hx - (sx > 0 and gi * 2 or 0), c[2] + sy * hy - (sy > 0 and gi * 2 or 0), z0 + SET,
+				c[1] + sx * hx + (sx < 0 and gi * 2 or 0), c[2] + sy * hy + (sy < 0 and gi * 2 or 0), z1 - SET, P.Concrete)
 		end
 	end
 	local z = z0 + FLOOR
@@ -230,6 +264,13 @@ function Context.segment(m, s)
 		floorLine(m, s.dm, piece, z, T, s.rng, z + FLOOR < z1)
 		z += FLOOR
 	end
+end
+
+-- Neighbouring trees' canopies may overlap at one height: the canopies of tree k on face i stand this many
+-- coplanar steps up, the faces two steps apart and the trees along a face alternating, so no two neighbours (along a
+-- face or across a corner) share a face.
+local function treeLift(i, k)
+	return SET * (2 * (i - 1) + k % 2)
 end
 
 -- A junction floor between z0 and z1: decks with a recessed brass line, columns with brass
@@ -257,7 +298,10 @@ function Context.junction(m, j)
 	end
 	for _, f in faces(c, ox, oy) do
 		onFace(m, "Balustrade", f, -f.h + J.glass_end, f.h - J.glass_end, -J.glass_d[2], -J.glass_d[1], f0, f0 + J.glass_h, P.Glass)
-		onFace(m, "Rail", f, -f.h + J.glass_end, f.h - J.glass_end, -J.rail_d[2], -J.rail_d[1], f0 + J.glass_h, f0 + J.rail_top, P.Brass)
+		-- the rails butt at the corners: those along the outline's x run to the others' outer faces, the
+		-- others stop on their inner faces
+		local e = f.ux and J.rail_d[1] or J.rail_d[2]
+		onFace(m, "Rail", f, -f.h + e, f.h - e, -J.rail_d[2], -J.rail_d[1], f0 + J.glass_h, f0 + J.rail_top, P.Brass)
 	end
 	local rx, ry = hx - j.room_in, hy - j.room_in
 	slab(m, "Room", c, rx, ry, f0, f1, P.Glass)
@@ -271,7 +315,7 @@ function Context.junction(m, j)
 	end
 	if j.green then
 		slab(m, "Lawn", c, ox - DT.lawn.inset, oy - DT.lawn.inset, f0, f0 + DT.lawn.h, P.Lawn)
-		for _, f in faces(c, (hx + rx) / 2, (hy + ry) / 2) do
+		for i, f in faces(c, (hx + rx) / 2, (hy + ry) / 2) do
 			for k = 1, j.trees do
 				local a = -f.h + (k - 0.5) * 2 * f.h / j.trees
 				local x, y = f.o[1] + f.u[1] * a, f.o[2] + f.u[2] * a
@@ -284,8 +328,9 @@ function Context.junction(m, j)
 				end
 				if clear then
 					Kit.boxAt(m, "Trunk", x, y, f0 + J.trunk_z, Tr.trunk, Tr.trunk, J.trunk_h, 0, P.Bark, OPT)
-					Kit.boxAt(m, "Canopy", x, y, f0 + J.canopy_z, sz, sz, J.canopy_h, j.rng:NextNumber(0, Tr.yaw), P.Foliage, OPT)
-					Kit.boxAt(m, "Canopy", x, y, f0 + J.top_z, sz * Tr.top, sz * Tr.top, J.top_h, j.rng:NextNumber(0, Tr.yaw), P.Foliage, OPT)
+					local lift = treeLift(i, k)
+					Kit.boxAt(m, "Canopy", x, y, f0 + J.canopy_z + lift, sz, sz, J.canopy_h, j.rng:NextNumber(0, Tr.yaw), P.Foliage, OPT)
+					Kit.boxAt(m, "Canopy", x, y, f0 + J.top_z + lift, sz * Tr.top, sz * Tr.top, J.top_h, j.rng:NextNumber(0, Tr.yaw), P.Foliage, OPT)
 				end
 				if k < j.trees then
 					local b = a + f.h / j.trees
@@ -308,7 +353,8 @@ function Context.mast(m, c, z0, zt, h)
 end
 
 -- Crown on a shaft that stops at zb: a set-in core, an open frame of posts and ring beams with
--- cross braces, a mast with brass rings and a small glow at its tip.
+-- cross braces, a mast with brass rings and a small glow at its tip. Each corner has one post (the
+-- face's own, at its start) and each face a middle post; the beams run between the posts' faces.
 function Context.crown(m, c, hx, hy, zb, h, mast, braces)
 	local zt = zb + h
 	local Cr = DT.crown
@@ -318,8 +364,10 @@ function Context.crown(m, c, hx, hy, zb, h, mast, braces)
 		for _, a in { -f.h + Cr.post, 0 } do
 			onFace(m, "CrownPost", f, a - Cr.post, a + Cr.post, -Cr.post_d, 0, zb, zt, P.Fin)
 		end
+		-- the corner posts take a face's start (its own) and its end (the next face's, post_d deep along it)
 		for _, zl in levels do
-			onFace(m, "CrownBeam", f, -f.h, f.h, -Cr.beam_d, 0, zl, zl + Cr.beam, P.Fin)
+			onFace(m, "CrownBeam", f, -f.h + 2 * Cr.post, -Cr.post, -Cr.beam_d, 0, zl, zl + Cr.beam, P.Fin)
+			onFace(m, "CrownBeam", f, Cr.post, f.h - Cr.post_d, -Cr.beam_d, 0, zl, zl + Cr.beam, P.Fin)
 		end
 		if braces then
 			for _, half in { -1, 1 } do
@@ -337,7 +385,8 @@ function Context.crown(m, c, hx, hy, zb, h, mast, braces)
 end
 
 -- Sky bridge at z between two towers side by side along plan x, reaching ra and rb from their
--- centres (their facades): deck, roof, glass sides, a truss on each side (chords, posts,
+-- centres (their facades, or the edges of the junction decks it lands on): deck, roof, glass
+-- sides, a truss on each side (chords, posts,
 -- diagonals) in the `truss` finish, brass lines, a lit ceiling.
 function Context.bridge(m, a, b, z, ra, rb, truss)
 	local B, X = CP.BRIDGE, DT.bridge
@@ -420,10 +469,15 @@ local function partAt(m, name, cf, size, finish, class)
 end
 
 -- A floor plate p = {c, hx, hy, yaw} as a vertical box from z0 to z1, grown by `grow` on every
--- side, split into parts no taller than MAX_PART.
-local function plate(m, name, p, z0, z1, finish, grow)
+-- side, split into parts no taller than MAX_PART; with `mass`, also each shorter than
+-- Kit.Detail.JOINT_ASPECT times its larger side, so a glass mass never reads as a linear member (a
+-- bar) and two crossed masses (a star's squares) are not a lapped joint.
+local function plate(m, name, p, z0, z1, finish, grow, mass)
 	local g = grow or 0
 	local n = math.ceil((z1 - z0) / MAX_PART)
+	if mass then
+		n = math.max(n, math.floor((z1 - z0) / (D.JOINT_ASPECT * 2 * (math.max(p.hx, p.hy) + g))) + 1)
+	end
 	local h = (z1 - z0) / n
 	for i = 0, n - 1 do
 		Kit.boxAt(m, name, p.c[1], p.c[2], z0 + (i + 0.5) * h, 2 * (p.hx + g), 2 * (p.hy + g), h, p.yaw or 0, finish, OPT)
@@ -473,11 +527,20 @@ local function beam(m, name, a, b, w, d, nrm, finish)
 	end
 end
 
+-- The extent along face f (a0, a1) of one side of a ring of members `depth` deep inside the outline:
+-- the sides along the outline's x run corner to corner, the others stop on their inner faces, so the
+-- corners butt flush with no overlap.
+local function span(f, depth)
+	local e = f.ux and 0 or depth
+	return -f.h + e, f.h - e
+end
+
 -- Ring beam round the outline p ({c, hx, hy, yaw}) grown by `grow`: four boxes `depth` deep inside
--- that line, from z0 to z1.
+-- that line, from z0 to z1, butting at the corners (span).
 local function ring(m, name, p, grow, depth, z0, z1, finish)
 	for _, f in faces(p.c, p.hx + grow, p.hy + grow, p.yaw) do
-		onFace(m, name, f, -f.h, f.h, -depth, 0, z0, z1, finish)
+		local a0, a1 = span(f, depth)
+		onFace(m, name, f, a0, a1, -depth, 0, z0, z1, finish)
 	end
 end
 
@@ -579,7 +642,8 @@ end
 -- prisms {prism = {A, B, C}}. Each band between breakpoints takes the shape at its middle, and
 -- equal neighbours merge into one plate. Every floor line gets floorLine round the rects of
 -- floor(z) (default shape; false: no floor lines), taken half a floor above the line, with its
--- spandrels on the rects half a floor below. s = {zs, shape, floor, glass}
+-- spandrels on the rects half a floor below; `grid` and `skip` give the members on the faces, for
+-- the lit panels (floorLine). s = {zs, shape, floor, glass, grid, skip}
 function Context.stack(k, s)
 	local T, zs = k.T, s.zs
 	local function glaze(pieces, z0, z1)
@@ -587,7 +651,7 @@ function Context.stack(k, s)
 			if p.prism then
 				prism(k.m, "Glass", p.prism, z0, z1, s.glass)
 			else
-				plate(k.m, "Glass", p, z0, z1, s.glass, -T.glass_in)
+				plate(k.m, "Glass", p, z0, z1, s.glass, -T.glass_in, true)
 			end
 		end
 	end
@@ -616,7 +680,7 @@ function Context.stack(k, s)
 		return out
 	end
 	while z < top do
-		floorLine(k.m, k.dm, rects(z + FLOOR / 2), z, T, k.rng, z + FLOOR < top, rects(z - FLOOR / 2))
+		floorLine(k.m, k.dm, rects(z + FLOOR / 2), z, T, k.rng, z + FLOOR < top, rects(z - FLOOR / 2), s.grid, s.skip)
 		z += FLOOR
 	end
 end
@@ -639,7 +703,7 @@ function Context.garden(m, g)
 	if core > 0 then
 		slab(m, "Core", p.c, p.hx * core, p.hy * core, f0, g.z1, F.TowerGlass, p.yaw)
 	end
-	local seen = {}
+	local seen, trunks = {}, {}
 	local r = g.col_r
 	for i, f in faces(p.c, p.hx, p.hy, p.yaw) do
 		if not g.sides or g.sides[i] then
@@ -660,10 +724,21 @@ function Context.garden(m, g)
 				local y = f.o[2] + f.u[2] * a - f.n[2] * depth
 				local sz = g.rng:NextNumber(g.tree[1], g.tree[2])
 				local trunk = sz * Ga.trunk
-				Kit.boxAt(m, "Trunk", x, y, f0 + trunk / 2, Tr.trunk, Tr.trunk, trunk, 0, P.Bark, OPT)
-				Kit.boxAt(m, "Canopy", x, y, f0 + trunk, sz, sz, sz * Ga.canopy_h, g.rng:NextNumber(0, Tr.yaw), P.Foliage, OPT)
-				Kit.boxAt(m, "Canopy", x, y, f0 + trunk + sz * Ga.top_rise, sz * Tr.top, sz * Tr.top, sz * Ga.top_h,
-					g.rng:NextNumber(0, Tr.yaw), P.Foliage, OPT)
+				-- two faces' corner trees whose trunks would touch (a core near a third of the plate puts them
+				-- on one spot) are one tree, built once
+				local same = false
+				for _, q in trunks do
+					if math.max(math.abs(q[1] - x), math.abs(q[2] - y)) < Tr.trunk then
+						same = true
+					end
+				end
+				if not same then
+					table.insert(trunks, { x, y })
+					Kit.boxAt(m, "Trunk", x, y, f0 + trunk / 2, Tr.trunk, Tr.trunk, trunk, 0, P.Bark, OPT)
+					Kit.boxAt(m, "Canopy", x, y, f0 + trunk, sz, sz, sz * Ga.canopy_h, g.rng:NextNumber(0, Tr.yaw), P.Foliage, OPT)
+					Kit.boxAt(m, "Canopy", x, y, f0 + trunk + sz * Ga.top_rise, sz * Tr.top, sz * Tr.top, sz * Ga.top_h,
+						g.rng:NextNumber(0, Tr.yaw), P.Foliage, OPT)
+				end
 			end
 		end
 	end
@@ -734,15 +809,19 @@ function designs.hanji_lantern(k, D)
 	k.open("Crown")
 	local lh = half(zl, -1) * L.size
 	local z0, z1 = zl, zl + L.h
-	slab(k.m, "LanternBase", c, lh, lh, z0, z0 + L.frame, P.Brass)
+	-- the frame stands on the base: a post at each corner (each face's at its end), rails between the
+	-- posts (the lowest on the base), and the lattice from the lowest rail's top to the cap, a coplanar
+	-- step inside the rails' outer faces as it passes them
+	local zf = z0 + L.frame
+	slab(k.m, "LanternBase", c, lh, lh, z0, zf, P.Brass)
 	for _, f in faces(c, lh, lh) do
-		onFace(k.m, "LanternPost", f, f.h - L.frame, f.h, -L.frame, 0, z0, z1, P.Fin)
-		for _, zr in { z0 + L.frame, (z0 + z1) / 2, z1 - L.frame } do
-			onFace(k.m, "LanternRail", f, -f.h, f.h, -L.frame, 0, zr - L.bar, zr, P.Fin)
+		onFace(k.m, "LanternPost", f, f.h - L.frame, f.h, -L.frame, 0, zf, z1, P.Fin)
+		for _, zr in { zf + L.bar, (z0 + z1) / 2, z1 - L.frame } do
+			onFace(k.m, "LanternRail", f, -f.h + L.frame, f.h - L.frame, -L.frame, 0, zr - L.bar, zr, P.Fin)
 		end
 		for j = 1, L.lattice do
 			local a = -f.h + j * 2 * f.h / (L.lattice + 1)
-			onFace(k.m, "LanternLattice", f, a - L.bar / 2, a + L.bar / 2, -L.bar, 0, z0, z1, P.Fin)
+			onFace(k.m, "LanternLattice", f, a - L.bar / 2, a + L.bar / 2, -L.bar - SET, -SET, zf + L.bar, z1, P.Fin)
 		end
 	end
 	slab(k.m, "LanternShell", c, lh * L.core, lh * L.core, z0 + L.frame, z1, P.Glass)
@@ -815,9 +894,11 @@ function designs.dancheong_frame(k, D)
 	end
 	table.insert(stops, zr)
 	local n = #stops - 1
+	-- stage i's outer face and side: the side narrows from col to col_top and every stage keeps the
+	-- ground stage's centre line, so the stages meet end to end in line
 	local function column(i)
-		local f = i / math.max(1, n - 1)
-		return hs * lerp(1, D.col_in, f), 2 * hs * lerp(D.col, D.col_top, f)
+		local w = 2 * hs * lerp(D.col, D.col_top, i / math.max(1, n - 1))
+		return hs * (1 - D.col) + w / 2, w
 	end
 	local function corners(o, w)
 		local out = {}
@@ -839,8 +920,10 @@ function designs.dancheong_frame(k, D)
 	end
 	for i = 0, n - 1 do
 		local o, w = column(i)
+		-- the ground stage sinks a coplanar step into the ground, off the glass box's foot
+		local zs = i == 0 and stops[1] - SET or stops[i + 1]
 		for _, p in corners(o, w) do
-			plate(k.m, "Column", { c = p, hx = w / 2, hy = w / 2 }, stops[i + 1], stops[i + 2], red)
+			plate(k.m, "Column", { c = p, hx = w / 2, hy = w / 2 }, zs, stops[i + 2], red)
 		end
 	end
 	local d0 = T.slab_out
@@ -864,7 +947,7 @@ function designs.dancheong_frame(k, D)
 	gongpo(o, w, zr - D.gongpo.n * D.gongpo.h)
 	local top = { c = c, hx = o, hy = o }
 	ring(k.m, "RingBeam", top, 0, w, zr, t.top, red)
-	ring(k.m, "EaveLip", top, D.ring.lip, w + D.ring.lip, t.top - D.ring.lip_h, t.top, red)
+	ring(k.m, "EaveLip", top, D.ring.lip, D.ring.lip, t.top - D.ring.lip_h, t.top, red)
 	if t.bridge then
 		k.flush()
 		k.open("Bridges")
@@ -874,8 +957,17 @@ function designs.dancheong_frame(k, D)
 				other = u
 			end
 		end
+		-- a bridge at a junction floor reaches the junction decks' edges, else the facades
+		local function edge(u, half, z)
+			for _, jz in u.junctions or {} do
+				if jz == z then
+					return half + D.junction.out
+				end
+			end
+			return half
+		end
 		for _, bz in t.bridge.z do
-			Context.bridge(k.m, t, other, bz, h, other.s[1] / 2 * D.box, red)
+			Context.bridge(k.m, t, other, bz, edge(t, h, bz), edge(other, other.s[1] / 2 * D.box, bz), red)
 		end
 	end
 end
@@ -889,7 +981,7 @@ function designs.jade_pagoda(k, D)
 	local jade = fin(D.glass)
 	local E = D.eave
 	local base = { c = c, hx = k.hx * D.base, hy = k.hy * D.base }
-	Context.stack(k, { zs = { G, D.base_top }, glass = jade, shape = function()
+	Context.stack(k, { zs = { G, D.base_top }, glass = jade, grid = D.mullion, skip = T.fin_step, shape = function()
 		return { base }
 	end })
 	for _, f in faces(c, base.hx, base.hy) do
@@ -1019,9 +1111,25 @@ function designs.dragon_garden(k, D)
 		end
 		return out
 	end
-	ribs(k.m, "Spine", hz, function(zz)
-		return cornersAt(plateAt(zz), T.slab_out)
-	end, D.spine, P.Fin)
+	-- straight runs between the nodes; at each node between two runs a collar twice the spine's
+	-- section, turned with the plate, takes the turn, and each run ends half way into it
+	for j = 1, #hz - 1 do
+		local a, b = cornersAt(plateAt(hz[j]), T.slab_out), cornersAt(plateAt(hz[j + 1]), T.slab_out)
+		local dz = hz[j + 1] - hz[j]
+		local t0 = j > 1 and D.spine / 2 / dz or 0
+		local t1 = j + 1 < #hz and 1 - D.spine / 2 / dz or 1
+		for i, p in a do
+			local q = b[i]
+			line(k.m, "Spine", { lerp(p[1], q[1], t0), lerp(p[2], q[2], t0), lerp(hz[j], hz[j + 1], t0) },
+				{ lerp(p[1], q[1], t1), lerp(p[2], q[2], t1), lerp(hz[j], hz[j + 1], t1) }, D.spine, P.Fin)
+		end
+		if j > 1 then
+			local yaw = plateAt(hz[j]).yaw
+			for _, p in a do
+				Kit.boxAt(k.m, "SpineNode", p[1], p[2], hz[j], 2 * D.spine, 2 * D.spine, 2 * D.spine, yaw, P.Fin, OPT)
+			end
+		end
+	end
 	k.flush()
 	k.open("Crown")
 	local base = plateAt(zc)
@@ -1037,9 +1145,18 @@ function designs.dragon_garden(k, D)
 			ring(k.m, "CrownRing", p, 0, C.beam, zl - C.beam, zl, P.Fin)
 		end
 	end
-	ribs(k.m, "CrownPost", lz, function(zz)
-		return cornersAt(levels[zz], -C.post / 2)
-	end, C.post, P.Fin)
+	-- a post between two levels runs from the roof's top (C.beam thick) or the lower ring's top (its
+	-- level) to the upper ring's underside, on the line between the levels' corners
+	for l = 1, #lz - 1 do
+		local za, zb = lz[l], lz[l + 1]
+		local a, b = cornersAt(levels[za], -C.post / 2), cornersAt(levels[zb], -C.post / 2)
+		local t0, t1 = l == 1 and C.beam / (zb - za) or 0, 1 - C.beam / (zb - za)
+		for i, p in a do
+			local q = b[i]
+			line(k.m, "CrownPost", { lerp(p[1], q[1], t0), lerp(p[2], q[2], t0), lerp(za, zb, t0) },
+				{ lerp(p[1], q[1], t1), lerp(p[2], q[2], t1), lerp(za, zb, t1) }, C.post, P.Fin)
+		end
+	end
 end
 
 -- Lotus Star: an octagram plan (two squares, 0 and 45 degrees) in setback tiers that becomes a
@@ -1071,7 +1188,9 @@ function designs.lotus_star(k, D)
 		local h = s * scale(z)
 		local out = {}
 		local ys = yaws(z)
-		local clear = math.tan(math.rad(ys[2] / 2))
+		-- the squares ys[2] apart: a face shows from its corner in to where the next square's face
+		-- crosses it, tan(45 - ys[2] / 2) of the half side from its centre
+		local clear = math.tan(math.rad(45 - ys[2] / 2))
 		for _, y in ys do
 			table.insert(out, { c = c, hx = h, hy = h, yaw = y, clear = clear })
 		end
@@ -1080,7 +1199,7 @@ function designs.lotus_star(k, D)
 	local cuts = table.clone(tops)
 	table.insert(cuts, zm)
 	table.sort(cuts)
-	Context.stack(k, { zs = bands(G, zc, 1, cuts), glass = F.TowerGlass, shape = shape })
+	Context.stack(k, { zs = bands(G, zc, 1, cuts), glass = F.TowerGlass, shape = shape, grid = D.mullion })
 	local stainless = P.Stainless
 	local zs = { G }
 	for _, cz in cuts do
@@ -1090,7 +1209,7 @@ function designs.lotus_star(k, D)
 		local za, zb = zs[j], zs[j + 1]
 		local h = s * scale(za)
 		local ys = yaws(za)
-		local clear = math.tan(math.rad(ys[2] / 2))
+		local clear = math.tan(math.rad(45 - ys[2] / 2))
 		for _, y in ys do
 			for q = 0, 3 do
 				local a = math.rad(y + 45 + 90 * q)
@@ -1151,7 +1270,7 @@ function designs.bamboo_prism(k, D)
 	local square = { { c = c, hx = H, hy = H } }
 	local nodeFinish = fin(D.node_finish)
 	Context.stack(k, {
-		zs = zs, glass = F.TowerGlass,
+		zs = zs, glass = F.TowerGlass, grid = D.groove,
 		shape = function(z)
 			local out = {}
 			for _, cu in culms do
@@ -1176,25 +1295,56 @@ function designs.bamboo_prism(k, D)
 			end
 			prism(k.m, "Cut", tri, cu.z + (j - 1) * dh, cu.z + j * dh, F.TowerGlass)
 		end
-		local zn = math.ceil(G / D.node) * D.node
-		while zn + D.node_h <= cu.z do
-			onFace(k.m, "Node", cu.f, -H - D.node_lip, H + D.node_lip, -T.glass_in, D.node_lip, zn, zn + D.node_h, nodeFinish)
-			zn += D.node
-		end
 		louvres(k.dm, "Groove", cu.f, G, cu.z, D.groove, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin)
 	end
-	-- the diagonal between two neighbouring culms (faces q and r meet at corner {sx, sy}) shows
-	-- where the taller rises past the shorter: a node bar on it, D.node_lip proud either side
-	for _, d in D.diagonals do
-		local q, r = culms[d[1]], culms[d[2]]
-		local z0, z1 = math.min(q.z, r.z), math.max(q.z, r.z)
-		local cx, cy = c[1] + d[3] * g / 2, c[2] + d[4] * g / 2
-		local yaw = math.deg(math.atan2(d[4], d[3]))
-		local zn = math.ceil(z0 / D.node) * D.node
-		while zn + D.node_h <= z1 do
-			Kit.boxAt(k.m, "Node", cx, cy, zn + D.node_h / 2, g * math.sqrt(2) + D.node_lip, 2 * D.node_lip, D.node_h, yaw, nodeFinish, OPT)
-			zn += D.node
+	-- node rings at the multiples of D.node above the ground: at each height one closed run (Kit.run,
+	-- butt and mitred corners) round each group of neighbouring culms standing there, through the
+	-- outline's corners on the face lines and, where a neighbour has ended, down the bared diagonal
+	-- through the centre; D.node_lip either side of that line (on the faces it reaches the glass, which
+	-- stands glass_in inside the line)
+	-- the culms in turn round the centre (faces E, N, W, S, counter-clockwise), and the outline corner
+	-- each one starts at (the one before ends there)
+	local order = { 3, 1, 4, 2 }
+	local function corner(i)
+		local f = culms[order[(i - 1) % #order + 1]].f
+		return { c[1] + (f.n[1] + f.u[1]) * H, c[2] + (f.n[2] + f.u[2]) * H }
+	end
+	local function node(pts, z)
+		Kit.run(k.m, "Node", pts, { across = 2 * D.node_lip, z0 = z, z1 = z + D.node_h }, nodeFinish,
+			{ closed = true, decor = true, CastShadow = false })
+	end
+	local zmax = -math.huge
+	for _, cu in culms do
+		zmax = math.max(zmax, cu.z)
+	end
+	local zn = (math.floor(G / D.node) + 1) * D.node
+	while zn + D.node_h <= zmax do
+		local here, all = {}, true
+		for i, q in order do
+			here[i] = zn + D.node_h <= culms[q].z
+			all = all and here[i]
 		end
+		if all then
+			node({ corner(1), corner(2), corner(3), corner(4) }, zn)
+		else
+			-- each run of neighbours, from the first after a gap: the centre, the corners it spans, back
+			-- down the bared diagonal (two culms: the two diagonals run straight through the centre)
+			for i = 1, #order do
+				if here[i] and not here[(i - 2) % #order + 1] then
+					local pts, n = { c }, 0
+					while here[(i + n - 1) % #order + 1] do
+						table.insert(pts, corner(i + n))
+						n += 1
+					end
+					table.insert(pts, corner(i + n))
+					if n == 2 then
+						table.remove(pts, 1)
+					end
+					node(pts, zn)
+				end
+			end
+		end
+		zn += D.node
 	end
 end
 
@@ -1220,7 +1370,7 @@ function designs.ink_stone(k, D)
 	for j = 1, D.steps do
 		table.insert(zs, zt + j * dz)
 	end
-	Context.stack(k, { zs = zs, glass = F.TowerGlass, shape = function(z)
+	Context.stack(k, { zs = zs, glass = F.TowerGlass, grid = D.mullion, shape = function(z)
 		local h = half(z)
 		local rects, prisms = chamfered(c, h, h * D.chamfer, T.glass_in)
 		for _, p in prisms do
@@ -1272,11 +1422,12 @@ function designs.ink_stone(k, D)
 	slab(k.m, "InkWell", c, hc - Cp.rim * hc, hc - Cp.rim * hc, zw, zw + Cp.ink, P.BlackStone)
 	for q, f in faces(c, hc, hc) do
 		local r = Cp.rim * hc
+		local a0, a1 = span(f, r)
 		if q == Cp.slot_face then
-			onFace(k.m, "InkstoneRim", f, -f.h, -Cp.slot / 2, -r, 0, zw, t.top, P.Stone)
-			onFace(k.m, "InkstoneRim", f, Cp.slot / 2, f.h, -r, 0, zw, t.top, P.Stone)
+			onFace(k.m, "InkstoneRim", f, a0, -Cp.slot / 2, -r, 0, zw, t.top, P.Stone)
+			onFace(k.m, "InkstoneRim", f, Cp.slot / 2, a1, -r, 0, zw, t.top, P.Stone)
 		else
-			onFace(k.m, "InkstoneRim", f, -f.h, f.h, -r, 0, zw, t.top, P.Stone)
+			onFace(k.m, "InkstoneRim", f, a0, a1, -r, 0, zw, t.top, P.Stone)
 		end
 	end
 end
@@ -1302,7 +1453,7 @@ function designs.garden_breaks(k, D)
 		return { c = { c[1] - f.n[1] * dep / 2, c[2] - f.n[2] * dep / 2 }, hx = ux and H or H - dep / 2, hy = ux and H - dep / 2 or H },
 			{ c = { c[1] + f.n[1] * (H - dep / 2), c[2] + f.n[2] * (H - dep / 2) }, hx = ux and H or dep / 2, hy = ux and dep / 2 or H }
 	end
-	Context.stack(k, { zs = bands(G, zc, 1, cuts), glass = F.TowerGlass, shape = function(z)
+	Context.stack(k, { zs = bands(G, zc, 1, cuts), glass = F.TowerGlass, grid = D.louvre.step, shape = function(z)
 		for _, b in D.breaks do
 			if z >= b.z and z < b.z + D.break_h then
 				return { (notch(fs[b.face])) }
@@ -1317,16 +1468,18 @@ function designs.garden_breaks(k, D)
 			trees = D.trees, tree = D.tree, sides = { [b.face] = true }, rng = k.rng,
 		})
 	end
+	-- the louvres' outer faces stand a coplanar step inside the slab edges' line (which Lv.d reaches)
 	local Lv = D.louvre
+	local d1 = Lv.d - T.glass_in - SET
 	for i, f in fs do
 		local z = G
 		for _, b in D.breaks do
 			if b.face == i then
-				louvres(k.m, "Louvre", f, z, b.z, Lv.step, Lv.w, -T.glass_in, Lv.d - T.glass_in, P.Fin)
+				louvres(k.m, "Louvre", f, z, b.z, Lv.step, Lv.w, -T.glass_in, d1, P.Fin)
 				z = b.z + D.break_h
 			end
 		end
-		louvres(k.m, "Louvre", f, z, zc, Lv.step, Lv.w, -T.glass_in, Lv.d - T.glass_in, P.Fin)
+		louvres(k.m, "Louvre", f, z, zc, Lv.step, Lv.w, -T.glass_in, d1, P.Fin)
 	end
 	k.flush()
 	k.open("Crown")
@@ -1356,13 +1509,14 @@ local function slabTower(k, D, p, top, setbacks, crown)
 		local q = at(i)
 		local z0, z1 = steps[i][1], steps[i + 1] and steps[i + 1][1] or top
 		plate(k.m, "Glass", q, z0, z1, F.TowerGlass, -T.glass_in)
+		-- the fins and mullions stop at the cap's underside
 		for _, f in faces(q.c, q.hx, q.hy) do
-			louvres(k.m, "Fin", f, z0, z1, T.fin_step, T.fin_w, -T.fin_d, 0, P.Fin)
-			louvres(k.dm, "Mullion", f, z0, z1, D.mullion, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin, nil, T.fin_step)
+			louvres(k.m, "Fin", f, z0, z1 - D.cap, T.fin_step, T.fin_w, -T.fin_d, 0, P.Fin)
+			louvres(k.dm, "Mullion", f, z0, z1 - D.cap, D.mullion, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin, nil, T.fin_step)
 		end
 		local z = z0 + FLOOR
 		while z < z1 do
-			floorLine(k.m, k.dm, { q }, z, T, k.rng, z + FLOOR < z1)
+			floorLine(k.m, k.dm, { q }, z, T, k.rng, z + FLOOR < z1, nil, D.mullion, T.fin_step)
 			z += FLOOR
 		end
 		slab(k.m, "Cap", q.c, q.hx + T.slab_out, q.hy + T.slab_out, z1 - D.cap, z1, P.Concrete)
@@ -1371,11 +1525,12 @@ local function slabTower(k, D, p, top, setbacks, crown)
 	local h = crown.h
 	if crown.kind == "frame" then
 		slab(k.m, "CrownCore", q.c, q.hx * crown.core, q.hy * crown.core, top, top + h * crown.core, F.TowerGlass)
+		-- a post at each corner (each face's at its end) and the ring beams between the posts
 		for _, f in faces(q.c, q.hx, q.hy) do
 			onFace(k.m, "CrownPost", f, f.h - crown.post, f.h, -crown.post, 0, top, top + h, P.Concrete)
-		end
-		for _, zr in { top + h / 2, top + h } do
-			ring(k.m, "CrownRing", q, 0, crown.post, zr - crown.post, zr, P.Concrete)
+			for _, zr in { top + h / 2, top + h } do
+				onFace(k.m, "CrownRing", f, -f.h + crown.post, f.h - crown.post, -crown.post, 0, zr - crown.post, zr, P.Concrete)
+			end
 		end
 	elseif crown.kind == "slope" then
 		local back = Vector3.new(crown.rise[1], 0, -crown.rise[2])
@@ -1423,8 +1578,10 @@ function designs.sky_park(k, D)
 		-- the retaining edge on the downhill side and along both sides, the water channel inside it
 		local e0, e1 = dir > 0 and hi - Tr.edge or lo, dir > 0 and hi or lo + Tr.edge
 		Kit.box(k.m, "TerraceEdge", e0, y - wy, zt, e1, y + wy, zt + Tr.edge_h, F.SlabEdge, OPT)
+		-- the side edges stop on the downhill edge's inner face
+		local s0, s1 = dir > 0 and lo or e1, dir > 0 and e0 or hi
 		for _, sy in { -1, 1 } do
-			Kit.box(k.m, "TerraceEdge", lo, y + sy * wy - (sy > 0 and Tr.edge or 0), zt, hi, y + sy * wy + (sy < 0 and Tr.edge or 0),
+			Kit.box(k.m, "TerraceEdge", s0, y + sy * wy - (sy > 0 and Tr.edge or 0), zt, s1, y + sy * wy + (sy < 0 and Tr.edge or 0),
 				zt + Tr.edge_h, F.SlabEdge, OPT)
 		end
 		local w0, w1 = dir > 0 and e0 - Tr.water or e1, dir > 0 and e0 or e1 + Tr.water
@@ -1465,9 +1622,11 @@ function designs.conservatory_ring(k, D)
 		local a0, a1 = -f.h - e, f.h + e
 		onFace(k.m, "HallFloor", f, a0, a1, -R.w / 2, R.w / 2, z0, z0 + R.deck, P.Concrete)
 		onFace(k.m, "HallGlass", f, a0, a1, -R.w / 2, R.w / 2, z0 + R.deck, zr, P.Glass)
-		onFace(k.m, "HallCeiling", f, a0, a1, -R.w / 2 + R.rib_w, R.w / 2 - R.rib_w, zr - R.glow, zr, P.Glow)
+		-- the lit ceiling and the planting inside the glass stop a coplanar step short of the hall's ends
+		onFace(k.m, "HallCeiling", f, a0 + SET, a1 - SET, -R.w / 2 + R.rib_w, R.w / 2 - R.rib_w, zr - R.glow, zr, P.Glow)
 		onFace(k.m, "HallRoof", f, a0, a1, -R.w / 2 - R.eave, R.w / 2 + R.eave, zr, zr + R.roof, P.Concrete)
-		onFace(k.m, "HallPlanting", f, a0, a1, -R.w * R.plant_w / 2, R.w * R.plant_w / 2, z0 + R.deck, z0 + R.deck + R.plant, P.Foliage)
+		onFace(k.m, "HallPlanting", f, a0 + SET, a1 - SET, -R.w * R.plant_w / 2, R.w * R.plant_w / 2, z0 + R.deck, z0 + R.deck + R.plant,
+			P.Foliage)
 		onFace(k.m, "RoofLawn", f, a0, a1, -R.w / 2 + R.eave, R.w / 2 - R.eave, zr + R.roof, zr + R.roof + R.lawn, P.Lawn)
 		for _, a in finPositions(f.h + e, R.shrub) do
 			onFace(k.m, "RoofShrub", f, a - R.shrub_w / 2, a + R.shrub_w / 2, -R.shrub_w / 2, R.shrub_w / 2, zr + R.roof,
@@ -1628,14 +1787,24 @@ end
 
 -- The air taxis: one Persistent model with the craft, the routes (world waypoints, speed and
 -- craft count as attributes, so clients read them without the server's modules), the motion
--- values (CP.TAXI, as attributes on the model) and a clone of
--- the TaxiMotion Script, which moves the craft on each client. The server's craft stay parked:
--- craft k of a route at its k-th waypoint, nose toward the next.
+-- values (CP.TAXI, as attributes on the model), the hum's values (Kit.Sound.TaxiHum: per hum i
+-- HumAsset<i> and HumVolume<i>, and HumMode by name, HumNear, HumFar) and a clone of
+-- the TaxiMotion Script, which moves the craft and gives each its hum on each client. The server's
+-- craft stay parked: craft k of a route at its k-th waypoint, nose toward the next.
 function Context.taxis(root)
 	local model = persistent("Taxis")
 	for _, k in { "bank_max", "bank_gain", "bob", "bob_rate" } do
 		model:SetAttribute(k, CP.TAXI[k])
 	end
+	local hum = Kit.Sound.TaxiHum
+	for i, key in hum.sounds do
+		local a = Kit.Sound.Assets[key]
+		model:SetAttribute("HumAsset" .. i, "rbxassetid://" .. a.id)
+		model:SetAttribute("HumVolume" .. i, a.volume)
+	end
+	model:SetAttribute("HumMode", hum.mode.Name)
+	model:SetAttribute("HumNear", hum.near)
+	model:SetAttribute("HumFar", hum.far)
 	model.Parent = root
 	local routes = Instance.new("Folder")
 	routes.Name = "Routes"

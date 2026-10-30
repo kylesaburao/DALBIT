@@ -47,6 +47,7 @@ local CFG = {
 	Step = 2,
 	SpotGap = 3,
 	SpotRow = 3,
+	FrontStep = 3.5,
 	Floors = { G = { n = 0 }, ["150"] = { n = 150 }, ["151"] = { n = 151 }, ["181"] = { n = 181 } },
 	NearFloors = 1,
 	RideNear = 4,
@@ -98,6 +99,14 @@ test("cab: rows of three from the door line inward, as many as fit before the ba
 	near(east[1][1], 82.1, "east: 2 in from 80.1")
 	near(east[1][2], 121.5, "a couple, centred on 123")
 	near(east[2][2], 124.5)
+end)
+
+test("front: the first row stands FrontStep in from the lobby wall's face, the next a spot gap further", function()
+	local west = Lifts.front(DOORS[1], 4, CFG)
+	near(west[1][1], 61.5, "west: 3.5 in from the face at 58")
+	near(west[4][1], 64.5, "second row 3 further in")
+	local east = Lifts.front(DOORS[4], 1, CFG)
+	near(east[1][1], 74.5, "east: 3.5 in from the face at 78")
 end)
 
 test("ride: about 4 s between adjacent floors, about 9 s for the rest, either way", function()

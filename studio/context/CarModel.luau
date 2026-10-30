@@ -5,7 +5,8 @@
 -- s = S(t - delay) - back along it, its front axle MOTION.overhang[1] x len behind the front, its
 -- rear axle on the tractrix that trails the front axle at the wheelbase (a table per sample, two laps
 -- from a start behind the first sample, built once per loop and wheelbase). Used by Traffic (the
--- parked t = 0 slots), CarMotion (each client) and tests/carmodel.luau.
+-- parked t = 0 slots), CarMotion (each client) and tests/carmodel.luau. Also the signals' phase schedule
+-- (CarModel.signals, CarModel.phase): CarMotion lights the lamps by it, StreetSound beeps the crossings by it.
 -- Mirror of studio/context/CarModel.luau in the project folder.
 local CarModel = {}
 CarModel.__index = CarModel
@@ -144,6 +145,34 @@ end
 function CarModel.frame(plan, x: number, y: number, h: number, len: number)
 	local cx, cy = x - math.cos(h) * len / 2, y - math.sin(h) * len / 2
 	return CFrame.new(cx, plan.GROUND_Z + plan.GROUND.road_z, -cy) * CFrame.Angles(0, h, 0)
+end
+
+-- The signal schedule of a DistrictPlan table: the cycle (seconds), each phase's window by name (start: seconds into
+-- the cycle; green and amber: the ends of its green and its amber, seconds from its start; the all-red follows) in
+-- SIGNALS.phases' order, and every node's offset (seconds) by id.
+function CarModel.signals(plan)
+	local phases, acc = {}, 0
+	for _, ph in plan.SIGNALS.phases do
+		phases[ph.name] = { start = acc, green = ph.green, amber = ph.green + ph.amber }
+		acc += ph.green + ph.amber + ph.allred
+	end
+	local offsets = {}
+	for _, nd in plan.NODES do
+		offsets[nd.id] = nd.offset
+	end
+	return { cycle = plan.SIGNALS.cycle, phases = phases, offsets = offsets }
+end
+
+-- Phase ph (a CarModel.signals window) at a node of offset `off` at time t: "green", "amber" or "red" (its all-red
+-- and the other phases), and the seconds since the phase's start (negative before it in the cycle). No allocation.
+function CarModel.phase(sig, off: number, ph, t: number): (string, number)
+	local rel = (t - off) % sig.cycle - ph.start
+	if rel >= 0 and rel < ph.green then
+		return "green", rel
+	elseif rel >= ph.green and rel < ph.amber then
+		return "amber", rel
+	end
+	return "red", rel
 end
 
 -- The CARS index of a loop's slot (1-based, in CARS order).

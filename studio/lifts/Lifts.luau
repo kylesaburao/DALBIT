@@ -19,7 +19,10 @@
 --     the door line, facing in. The ticket holds the doors open (at most OpenHold s) until ticket.close(), which shuts
 --     them and yields until they are shut (at most timeout); then Life despawns the party. With to (a live floor other
 --     than floor: the street), close() first gives the car a car call to to, so it rides down with the party's call
---     lit, as theirs. The car then serves its car calls, any player's included, or stays idle.
+--     lit, as theirs, and the party rides in it; ticket.landed(timeout) then yields until the car's doors open at to
+--     (true; false when they did not within timeout, or there is no ride) and holds them open until nobody is left in
+--     the cab (the Scan's riders; at most OpenHold s), or until ticket.out(), called when no one is stepping out. The car then serves its car calls, any player's
+--     included, or stays idle.
 --   - Every wait honours its timeout, so nothing strands. A ticket nobody hands back lets its car go after timeout +
 --     OpenHold.
 --
@@ -43,7 +46,8 @@
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
 --     per floor; LeafTag, DisplayTag, PlayerAttribute, ArrowUp, ArrowDown, OpenText, CloseText, DisplayArrow,
---     DisplaySplit; every Kit.Lifts.Hud entry; Font, PanelColor (the lobby's stone), TextColor (its brass).
+--     DisplaySplit, RideFar; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; Font, PanelColor (the lobby's stone),
+--     TextColor (its brass).
 --   Cars.<car> (Configuration per car): Bank; Floor (where it stands; a ride's start floor while riding), Dir (1, -1,
 --     0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); DoorState (Closed, Opening, Open, Closing),
 --     DoorT0, DoorFrom (the fraction open at DoorT0), DoorDuration (Opening and Closing); Calls (its lit car calls,
@@ -99,15 +103,15 @@ function Lifts.pick(openUntil: { number }, now: number, rng): number
 	return soonest
 end
 
--- n plan points in front of door inside the lobby (cfg: Step, SpotGap, SpotRow): rows across the door (along y), each
--- next row SpotGap further into the lobby
+-- n plan points in front of door inside the lobby (cfg: FrontStep, SpotGap, SpotRow): rows across the door (along y),
+-- the first FrontStep from the lobby wall's face, each next row SpotGap further into the lobby
 function Lifts.front(door, n: number, cfg): { { number } }
 	local out = {}
 	for i = 1, n do
 		local row = (i - 1) // cfg.SpotRow
 		local inRow = math.min(cfg.SpotRow, n - row * cfg.SpotRow)
 		local col = (i - 1) % cfg.SpotRow
-		local x = door.face + door.inward * (cfg.Step + row * cfg.SpotGap)
+		local x = door.face + door.inward * (cfg.FrontStep + row * cfg.SpotGap)
 		-- across, inward turned a quarter: the west bank's first spot is its southmost, the east bank's its northmost
 		local y = door.mid + door.inward * (col - (inRow - 1) / 2) * cfg.SpotGap
 		table.insert(out, { x, y })
@@ -186,7 +190,7 @@ local DOORS = Lifts.doors(Plan)
 
 -- LiftRequest's actions and the door states (Dispatch's), shared with LiftClient
 local ACTION_FLOOR, ACTION_OPEN, ACTION_CLOSE = "Floor", "Open", "Close"
-local OPEN, CLOSED = "Open", "Closed"
+local OPEN, OPENING, CLOSED = "Open", "Opening", "Closed"
 -- the car state attributes LiftClient reads, in Dispatch.state's terms
 local STATE_KEYS = {
 	Floor = "floor", Dir = "dir", Riding = "riding", RideFrom = "from", RideTo = "to", RideT0 = "t0",
@@ -379,6 +383,9 @@ local function tend(t: number)
 	for rec in tickets do
 		if clockNow >= rec.expires then
 			rec.finish()
+		elseif rec.untilEmpty and not stateOf(rec.car).occupied then
+			-- the party has stepped out (the Scan's riders): the doors may close
+			rec.finish()
 		elseif rec.hold then
 			local s = stateOf(rec.car)
 			if not s.riding and s.floor == rec.floor and s.doors ~= CLOSED then
@@ -435,12 +442,14 @@ local function clientSide(floors: { string })
 	end
 	for _, name in {
 		"LeafTag", "DisplayTag", "PlayerAttribute", "ArrowUp", "ArrowDown", "OpenText", "CloseText", "DisplayArrow",
-		"DisplaySplit",
+		"DisplaySplit", "RideFar",
 	} do
 		config:SetAttribute(name, L[name])
 	end
-	for name, value in L.Hud do
-		config:SetAttribute(name, value)
+	for _, entries in { L.Hud, L.Rumble } do
+		for name, value in entries do
+			config:SetAttribute(name, value)
+		end
 	end
 	config:SetAttribute("Font", Kit.Detail.SIGN_FONT)
 	config:SetAttribute("PanelColor", Kit.Finish.LobbyWall[2])
@@ -695,6 +704,30 @@ function Lifts.depart(floor: string, n: number, timeout: number, to: string?)
 			local s = stateOf(car)
 			return s.riding or s.floor ~= floor or s.doors == CLOSED
 		end, until_)
+	end
+	local held = nil
+	function ticket.landed(limit: number): boolean
+		if not (to and to ~= floor and live[to]) then
+			return false
+		end
+		local at = waitFor(function()
+			local s = stateOf(car)
+			return not s.riding and s.floor == to and (s.doors == OPENING or s.doors == OPEN)
+		end, os.clock() + limit)
+		if not at then
+			return false
+		end
+		held = { car = car, floor = to, hold = true, untilEmpty = true, expires = os.clock() + L.OpenHold }
+		function held.finish()
+			tickets[held] = nil
+		end
+		tickets[held] = true
+		return true
+	end
+	function ticket.out()
+		if held then
+			held.finish()
+		end
 	end
 	return ticket
 end

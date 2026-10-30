@@ -163,7 +163,7 @@ function Props.cut(m, x, y, z, yaw, food)
 	return Props.block(m, "Cut", x, y, z, D.CUT_L, D.CUT_W, D.CUT_H, yaw, food)
 end
 
--- Oak cutting board.
+-- Oak cutting board (the district's noodle bar, Shops.luau).
 function Props.board(m, x, y, z, yaw)
 	return Props.block(m, "Board", x, y, z, D.BOARD_L, D.BOARD_W, D.BOARD_T, yaw, P.Oak)
 end
@@ -513,11 +513,12 @@ function Props.frame(m, axis, a0, a1, c, out, z0, z1, f)
 end
 
 -- Steam off a disc (Props.disc, a Kit.cylinder: its local X is up, so it rises off the Right face): a ParticleEmitter
--- "Steam" with the default texture, built off and tagged Kit.Motion.SteamTag; the client motion script gives it the
--- Kit.Motion steam values and starts it on each client. No light. Returns the emitter.
+-- "Steam" in Kit.Motion.SteamTexture (the engine's smoke), built off and tagged Kit.Motion.SteamTag; the client motion
+-- script gives it the Kit.Motion steam values and starts it on each client. No light. Returns the emitter.
 function Props.steam(disc)
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Steam"
+	e.Texture = Kit.Motion.SteamTexture
 	e.EmissionDirection = Enum.NormalId.Right
 	e.Enabled = false
 	e:AddTag(Kit.Motion.SteamTag)

@@ -1,0 +1,11 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1479,7 +1479,7 @@
+ 
+ 
+ # core-side dining, under CORE_RAFT
+-DINING_CORE = tuple((x, CORE_SIDE_TABLE_Y, 6, 0, SIDES_BOTH) for x in CORE_SIDE_TABLE_X)
++DINING_CORE = tuple((x, y, 4, 1, SIDES_BOTH) for x in (111.5, 128.5) for y in (148, 162))   # (5c3 core c)
+ BOOTHS_CORE = ()
+ BENCHES_CORE = ()
+ 

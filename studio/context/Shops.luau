@@ -5,7 +5,8 @@
 -- (district_plan.py's step E block); seat heights from Plan; finishes from Kit.Palette, Kit.Finish and
 -- Context.Finish; furniture, shelving, the ladder, the screen, cushions, downlights and props from DalbitBuild's
 -- Furniture, Fitout and Props, read-only. The interior shell (the floor finish, the wall linings, the skirting and
--- the ceiling) is locked (Kit.structural); fittings, goods, furniture and lights are not.
+-- the ceiling) is locked (Kit.structural); fittings, goods, furniture and lights are not. The lights and the glow
+-- strips are tagged lit all day (Kit.dayNight, Kit.Atmosphere.DayNight.allDay).
 -- Mirror of studio/context/Shops.luau in the project folder.
 local SS = game:GetService("ServerStorage")
 local Kit = require(SS.DalbitBuild.Kit)
@@ -26,6 +27,7 @@ local FT, DT, GT, MW, MD = D.FINISH_T, D.DIFFUSER_T, D.GLASS_T, D.MULLION, D.MUL
 local ST = D.WALL_SHELF_T
 local DECOR = { decor = true, CastShadow = false }
 local GLOW = { decor = true, CastShadow = false }
+local ALL_DAY = Kit.Atmosphere.DayNight.allDay -- the lights' and glow strips' OnAt: lit at every hour
 
 -- finishes by name: a Kit palette entry, a Kit finish or a Context finish
 local function fin(name)
@@ -226,7 +228,7 @@ local function downlights(c, n, d)
 	local I = c.I
 	for _, a in spread(I.a0, I.a1, n) do
 		local x, y = c.pt(a, d)
-		Fitout.downlight(c.m, x, y, G + c.zc, DOWNLIGHT, "ShopDown")
+		Kit.dayNight(Fitout.downlight(c.m, x, y, G + c.zc, DOWNLIGHT, "ShopDown"), ALL_DAY)
 	end
 end
 
@@ -277,6 +279,7 @@ local function cooler(c, w, u0, u1, fr, split, fill)
 	wbox(c, w, "CoolerEnd", u1 - MW, 0, z0, u1, fr.d, z1, f)
 	local back = wbox(c, w, "CoolerGlow", u0 + MW, 0, z0, u1 - MW, DT, z1, P.Glow, GLOW)
 	Kit.light(back, "ShopCase", face(c, w.room))
+	Kit.dayNight(back, ALL_DAY)
 	local n = math.max(1, math.round((u1 - u0) / fr.door))
 	local e = {}
 	for k = 0, n do
@@ -385,6 +388,7 @@ local function lantern(c, a, d, lt)
 	local body = box(c, "Lantern", a - b, d - b, zt - lt.cap - lt.h, a + b, d + b, zt - lt.cap, F.Upholstery, GLOW)
 	box(c, "LanternBase", a - h, d - h, zt - lt.h - 2 * lt.cap, a + h, d + h, zt - lt.cap - lt.h, P.Fin, DECOR)
 	Kit.light(body, "ShopLantern")
+	Kit.dayNight(body, ALL_DAY)
 end
 
 -- the steam off a pot's broth (a Kit.cylinder: its Right face looks up): one faint, slow ParticleEmitter with the
@@ -541,8 +545,8 @@ local function noodle(c)
 	-- the hood over the range up to the ceiling, its glow strip along its underside (the kitchen's own light)
 	local hd = S.hood
 	wbox(c, B, "Hood", B.u0, 0, c.zf + hd.z, B.u1, hd.d, c.zc, steel)
-	wbox(c, B, "HoodGlow", B.u0 + MW, hd.d - MW - D.GLOW_W, c.zf + hd.z - DT, B.u1 - MW, hd.d - MW, c.zf + hd.z, P.Glow,
-		GLOW)
+	Kit.dayNight(wbox(c, B, "HoodGlow", B.u0 + MW, hd.d - MW - D.GLOW_W, c.zf + hd.z - DT, B.u1 - MW, hd.d - MW,
+		c.zf + hd.z, P.Glow, GLOW), ALL_DAY)
 	-- grease filters along the hood's underside behind the glow strip, about PANEL_W each
 	local nf = math.max(1, math.round((B.u1 - B.u0) / D.PANEL_W))
 	local fw = (B.u1 - B.u0 - 2 * MW) / nf
@@ -631,14 +635,16 @@ local function noodle(c)
 		local a, d = B.pt(u, v1)                         -- over the bar's front edge, clear of the menu boards
 		lantern(c, a, d, Q.lantern)
 	end
-	-- a noren over the way into the kitchen: a rod from the left wall to the bar's end at the door head, fabric panels
+	-- a noren over the way into the kitchen: a rod from the left wall's slats to the bar's end at the door head, fabric
+	-- panels
 	local nr2 = S.noren
 	local zd = c.zf + Plan.DOOR_H
-	wbox(c, B, "NorenRod", B.u0, v0 + Q.counter_d / 2 - D.ROD / 2, zd - D.ROD, c0, v0 + Q.counter_d / 2 + D.ROD / 2, zd,
+	local n0 = B.u0 + S.slats.t
+	wbox(c, B, "NorenRod", n0, v0 + Q.counter_d / 2 - D.ROD / 2, zd - D.ROD, c0, v0 + Q.counter_d / 2 + D.ROD / 2, zd,
 		P.Fin, DECOR)
-	local pw = (c0 - B.u0) / nr2.panels
+	local pw = (c0 - n0) / nr2.panels
 	for k = 0, nr2.panels - 1 do
-		local u = B.u0 + k * pw
+		local u = n0 + k * pw
 		wbox(c, B, "Noren", u + D.SEAM_W / 2, v0 + Q.counter_d / 2 - D.FABRIC_T / 2, zd - D.ROD - nr2.h,
 			u + pw - D.SEAM_W / 2, v0 + Q.counter_d / 2 + D.FABRIC_T / 2, zd - D.ROD, fin(nr2.finish), DECOR)
 	end
@@ -821,8 +827,9 @@ local function flower(c)
 				wood)
 		end
 	end
-	box(c, "WorkShelf", am - wt.w / 2 + wt.leg / 2, dm - wt.d / 2 + wt.leg / 2, c.zf + wt.shelf - ST,
-		am + wt.w / 2 - wt.leg / 2, dm + wt.d / 2 - wt.leg / 2, c.zf + wt.shelf, wood)
+	-- the shelf's edges COPLANAR_SET inside the legs' outer faces, so no face is shared
+	local sw, sd = wt.w / 2 - wt.leg / 2 - D.COPLANAR_SET, wt.d / 2 - wt.leg / 2 - D.COPLANAR_SET
+	box(c, "WorkShelf", am - sw, dm - sd, c.zf + wt.shelf - ST, am + sw, dm + sd, c.zf + wt.shelf, wood)
 	local xr0, yr0 = c.pt(am - wt.w / 2 + wt.leg, dm - wt.d / 2 + wt.roll)
 	local xr1, yr1 = c.pt(am + wt.w / 2 - wt.leg, dm - wt.d / 2 + wt.roll)
 	Kit.tube(c.m, "PaperRoll", xr0, yr0, G + ztop + wt.roll, xr1, yr1, G + ztop + wt.roll, wt.roll, F.Upholstery, DECOR)
@@ -879,7 +886,8 @@ local function books(c)
 			i += 1
 		end
 	end
-	-- a shelf run on wall w from u0 to u1, its plan axis, wall plane and the direction into the room
+	-- a shelf run on wall w from u0 to u1 (its plan axis, wall plane and the direction into the room from w); ladder:
+	-- {u0, u1} along w for a rolling ladder's rail on its front
 	local function run(w, u0, u1, ladder)
 		local xa, ya = wxy(c, w, u0, 0)
 		local xb, yb = wxy(c, w, u1, 0)
@@ -892,13 +900,23 @@ local function books(c)
 		local levels = Fitout.wallShelves(c.m, axis, lo, hi, c0, out, G + c.zf, G + c.zf + S.shelf_h, frame_, {
 			depth = S.shelf_d,
 			bay = S.bay,
-			ladder = ladder and { a = (lo + hi) / 2, frame = frame_.frame, trim = P.Brass } or nil,
 		})
 		for _, lv in levels do
 			spines(axis, c0, out, lv)
 		end
+		if ladder then
+			-- the ladder's rail between ladder[1] and ladder[2] along the run (Fitout.ladder), on the shelves' front
+			local pa, pb = { wxy(c, w, ladder[1], S.shelf_d) }, { wxy(c, w, ladder[2], S.shelf_d) }
+			local k = axis == "x" and 1 or 2
+			local r0, r1 = math.min(pa[k], pb[k]), math.max(pa[k], pb[k])
+			Fitout.ladder(c.m, axis, r0, r1, (r0 + r1) / 2, c0 + out * S.shelf_d, out, G + c.zf, G + c.zf + S.shelf_h,
+				{ frame = frame_.frame, trim = P.Brass })
+		end
 	end
-	run(W.back, W.back.u0, W.back.u1, true)
+	-- the back run's ladder rail stops a bracket clear of the left run's front (its brackets' tops would share the
+	-- left run's top face) and of the right wall's lining
+	local rr = D.LEDGE_RAIL_R
+	run(W.back, W.back.u0, W.back.u1, { W.back.u0 + S.shelf_d + rr + D.COPLANAR_SET, W.back.u1 - rr })
 	run(W.left, I.d0 + Q.aisle, I.d1 - FT - S.shelf_d)
 	-- the counter on the right wall, the staff's strip behind it; a till and a stack of books on it
 	local R = W.right
@@ -998,6 +1016,7 @@ local function phone(c)
 	local head = wbox(c, B, "LampHead", bm - lp.head / 2, lp.base - lp.head / 2, zt + lp.h - MW - lp.head / 2,
 		bm + lp.head / 2, lp.base + lp.head / 2, zt + lp.h - MW, P.Hood, DECOR)
 	Kit.light(head, "ShopTask")
+	Kit.dayNight(head, ALL_DAY)
 	-- the parts bins over the bench: a shelf of small drawers
 	local pb = S.bins
 	local zb = zt + pb.z
@@ -1025,7 +1044,8 @@ local function phone(c)
 	wbox(c, B, "CaseEnd", c1 - GT, v0 + GT, c.zf + gc.base, c1, v1 - GT, zc - GT, P.Glass)
 	local zs = c.zf + (gc.base + gc.h) / 2
 	wbox(c, B, "CaseShelf", c0 + GT, v0 + GT, zs - GT, c1 - GT, v1 - GT, zs, P.Glass)
-	wbox(c, B, "CaseGlow", c0 + GT, v0 + GT, zc - GT - DT, c1 - GT, v0 + GT + D.GLOW_W, zc - GT, P.Glow, GLOW)
+	Kit.dayNight(wbox(c, B, "CaseGlow", c0 + GT, v0 + GT, zc - GT - DT, c1 - GT, v0 + GT + D.GLOW_W, zc - GT, P.Glow,
+		GLOW), ALL_DAY)
 	-- devices on both levels: a phone lying on a small stand, its screen up
 	local dv = S.device
 	local n = math.max(1, math.floor((c1 - c0) / dv.pitch))
