@@ -516,7 +516,7 @@ UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   (UMBRA_CHANDELIERS: a gold frame, crystal drops, a glow
                   core; bottom +11) over every cluster of three or more
                   seats and every booth table.
-                  Seating, about 72 seats, organic rather than a grid: nine
+                  Seating, 82 seats, organic rather than a grid: nine
                   authored clusters (UMBRA_CLUSTERS), staggered and turned
                   12, 20 or 25 degrees, some chairs pushed or twisted toward
                   a neighbour, about 3 apart: a small round dark-stone table
@@ -1371,8 +1371,8 @@ Workspace.Dalbit.Building, built by Build.building: the whole 240 x 240 plate,
 both floors, fitted out: the main floor, portal and east wing (phase 3) and
 the lower floor (phase 4), lit and with sound (phase 5b), with ECLIPSE in full
 detail (phase 5c1) and HWA lower and UMBRA in full detail (phase 5c2).
-27,364 parts, all anchored, 312 lights (212 casting shadows) and 109 audio
-instances (snapshot 27785 / 107815809, lines / checksum). The cap is 80,000
+27,364 parts, all anchored, 312 lights (212 casting shadows), 12 audio players
+and 35 audio emitters (snapshot 27785 / 107815809, lines / checksum). The cap is 80,000
 parts for Dalbit and the context together. studio/snapshots/building.sums
 holds its rows
 (Snapshot.rows, one per system, zone and Props folder). 4,200 of its parts
@@ -1571,10 +1571,9 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   balustrade's shoe); the dead-end north-dining aisle at x 136 (6.4 between
   chair backs, closed by the portal glass) only for radius 2.5 or less.
   Avatars walk both.
-- Pathfinding on the lower floor, the same limit (accepted by the user, G4-2):
-  "north private rooms (front)" (74, 198), width 12, is found only for agent
-  radius 5 or less; the lane is 13.40 built (stool seat 190.60 to the room
-  front 204.00), and avatars walk it. NPCs there use radius <= 5.
+- Pathfinding on the lower floor: "north private rooms (front)" (74, 198),
+  width 12, is found at agent radius 6 (the lane is 13.40 built, stool seat
+  190.60 to the room front 204.00).
 - UMBRA aisle exception (section 4, U10): 3 between seat groups; NPCs do not
   fit between them, so Play pathfinding to UMBRA's seats uses radius <= 1.5.
 - Pathfinding, for the director and the user to accept (phase 5c2's walk
@@ -1588,6 +1587,10 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   change, the user's call.
 - The dolsot steam uses the default ParticleEmitter texture; the user judges
   it in Play.
+- Not yet looked at closely (phase 5c2's step agents asked for these): the
+  club lounge chair at 24 parts (HWA bar lounge and UMBRA), the double stiles
+  where a panelled field starts above a sideboard or byeongpung, the candle
+  flame colour, the salt-brick tone and the 7-high glass cases.
 - Deferred nits (the user: finish the core, postpone the nits):
   - pale floor joints: every 0.1 joint of UMBRA's boards and the lower HWA
     tiles shows the pale deck beneath (a crack of light in capture 21); the

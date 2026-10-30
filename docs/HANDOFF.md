@@ -75,7 +75,7 @@ dancing from an ECLIPSE-styled HUD, and camera shake on the beat.
   the extras, panelling, cladding and signs, 26 hidden downlights and the ceiling services. UMBRA: club
   lounge chairs, the card table, the piano, library, fireplace, humidor, gramophone and fans, a Lacquer
   ceiling with gold reveals. Ambient, the shared client motion script. Building 27785 / 107815809:
-  27,364 parts, 312 lights (212 shadowed), 109 audio instances; 4,200 structural (Context 8,794,
+  27,364 parts, 312 lights (212 shadowed), 12 audio players and 35 audio emitters; 4,200 structural (Context 8,794,
   unchanged); with the context 36,294 of 80,000 parts. Walk gate: 271 targets, 13 NoPath, 6 of them
   accepted and 7 for the director and the user to accept (DECISIONS, the walkability bullet). Open for
   the user: the very dark private rooms, the steam texture, the pale floor joints.
