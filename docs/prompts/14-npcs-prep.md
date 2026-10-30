@@ -1,6 +1,6 @@
 # Prompt 14: NPCs prep (phase 6a, offline stage)
 
-Written by the director session (`k-bbq-roblox-5c2-bf`) for the next free builder (b1 after its 5c2 commit), to keep the pipeline full (the user, 2026-10-30: "You are responsible for ensuring continuous work pipelining").
+Written by the director session (`k-bbq-roblox-5c2-bf`) for b4 (started by the user, 2026-10-30), to keep the pipeline full (the user, 2026-10-30: "You are responsible for ensuring continuous work pipelining").
 
 ````text
 This session prepares phase 6a of docs/ROADMAP.md (NPCs) while other builders hold the place. The 6a scope is the ROADMAP's 6a row, in full: read it first. This stage is the interview, the design and offline code. Place work comes when the director releases the place to you.
