@@ -1092,3 +1092,25 @@ Brief `docs/prompts/09-structural-lock.md`; record `docs/structural-lock-notes.m
 | 5s-5 | Row granularity (item 8) | (a) Folder nesting, zone and Props separate (rec) / (b) zone and Props merged / (c) by ModelStreamingMode | **(a)** (rec): `Snapshot.rows(root, modelRows)`; Building `false` (a row per system, zone and Props folder), Context `true` (a row per tower, `OwnTower`, `Taxis`) | Current |
 | 5s-6 | The ECLIPSE cases (2026-10-30) | — | Locked (rec): DancePit (steps, floor, rim risers, rim rail), SunkenLounge, VipLedge (its rail strips unlocked), the ECLIPSE DjPlatform Plinth only, the VipRestroomDoor whole (a door that never opens, like the FireDoor). **PitNosings and LoungeNosings locked with the steps**, against rec (unlocked as lit parts). Unlocked (rec): Mirrors, AcousticPanels, the leaning ledges and the column drink rings. No 6e cases: its runtime sits outside the Building | Current |
 | 5s-7 | Who decides lock cases (the user: "Please stop also asking for roblox part lock, that's trivial") | — | **The builder classifies new lock cases by the 5s-3 rule** and records them here, without asking | Current |
+
+## Atmosphere (2026-10-30, phase 5d builder session b3)
+
+Brief `docs/prompts/13-atmosphere-prep.md` (offline stage; the answers in its §5); notes `docs/detail-notes/5d/`
+(`bugs.md`, `sound-design.md`, `time-of-day.md`, `audio-candidates.md`). Questions went through the director.
+
+| # | Question | Options | Decision | Status |
+|---|---|---|---|---|
+| 5d-1 | Where players hear from (bug 3: the music mutes with the camera on the floor) | (a) the character's head (rec) / (b) the camera, kept off the floor by a script / (c) the camera as today | **(a)** (rec): `SoundService.DefaultListenerLocation` Character, the user's yes to the SoundService write (made at the 5d swap). ClubMuffle reads the listener where SoundService puts it | Current |
+| 5d-2 | The club on the main floor over it (bug 1: heard in the open-air portal) | (a) silent (rec) / (b) a faint low thump | **(a)** (rec): ClubMuffle's Above state, `Kit.Sound.Muffle.Above` volume 0, for a listener over the lower ceiling | Current |
+| 5d-3 | ECLIPSE's SW corner (bug 2: no speaker near it) | (a) a west-wall speaker, the bar speaker's twin, and an 8th emitter (rec) / (b) a ceiling speaker / (c) both | **(a)** (rec): `Plan.CLUB_SW_SPEAKER` (146, 99), its sound point `CLUB_SW_SOUND` (156, 99), the acoustic panels broken round it (`CLUB_SW_SPEAKER_BAY`); b3 adds them in a marked 5d block of `render_plan.py` | Current |
+| 5d-4 | Zone playlists | (a) one player per zone, a server shuffle, synced to the server clock, with skip and pick for a phase 6 DJ (rec) / (b) a fixed order / (c) by the time of day | **(a)** (rec): `Kit.Sound.Playlists`, `Kit.Sound.Sync`; `studio/sound/` (Playlists, Sound, MusicSync) | Current |
+| 5d-5 | The city's lights through dusk | (a) 30% lit at golden hour, the rest floor by floor to blue hour; crowns, bridges and halls from 18.10 (rec) / (b) only crowns, bridges and halls / (c) none | **(a)** (rec) | Current |
+| 5d-6 | How dark the night is | (a) Brightness 0.8 then 0.5, soft moon shadows, no stars (rec) / (b) 0.2 / (c) (a) plus about 400 stars | **(c)**, against the rec: moonlit, Brightness 0.8 at blue hour and 0.5 at night, plus about 400 stars | Current |
+| 5d-7 | The cycle's length and the skip back | (a) about 38 minutes, then a 20 s cloud bank through the junction (a brightness dip on the lower floor) (rec) / (b) an exposure blink / (c) 45 minutes | **(a)** (rec); the keyframes as proposed (`time-of-day.md` §2): Golden 17.65 (today's frozen Lighting), Sunset 18.05, Blue 18.45, Night 19.25, held to 19.50 | Current |
+| 5d-8 | A transient Lighting test window before building the cycle | (a) yes, when b3 holds the place (rec) / (b) build from estimates | The director's call, no user question: **in scope under the standing yes**; b3 runs it when it holds the place | Current |
+
+### Made while building (phase 5d)
+
+- **One club box** (b3's call, confirmed by the director): `Kit.clubBox()`, from the dance pit's floor to the lower ceiling inside the club's walls, is ClubMuffle's Inside box and ClubLife's `ClubMin..ClubMax`. ClubMuffle's own box had run from the lower floor's level (Y 0) to the main floor's (Y 20), so a camera on the pit floor (Y −2) read as outside the club (bug 3's dance-floor case).
+- **UMBRA's bookcase door into ECLIPSE** joins the flush door in ClubMuffle (b3's call, confirmed): each door serves the listeners beyond the club-box face its hinge is in, so UMBRA hears the set Open while that bookcase is open.
+- **NPC sound with 6a (b4):** 5d owns the walla beds, kitchen bustle, grill sizzle and footsteps (NPC footsteps by the tag `DalbitNpc`); 6a sets a `WallaLevel` attribute (0..1) on each walla zone's `Sound_<zone>` from its seated count, and owns its NPCs' one-shots (host greeting, kitchen calls). Pending the user's round 3.
