@@ -2,9 +2,8 @@
 -- an indoor hood lowers HOOD_DROP and its light (if it has one) warms; a terrace vent
 -- rises VENT_RISE. Both return when the last seat empties. The hood's rod keeps its top
 -- on the raft and the vent's posts keep their bottoms on the table top; both lengthen.
--- The grill's own sizzle (Systems.Sound; DECISIONS 5d-11) eases with them from Kit.Sound.Sizzle's
--- rest to its seated volume: the fader of the carrier the table's Sizzle attribute names, in the
--- building's Sound folder (none in the vertical slice, which has no sound).
+-- The grill's own sizzle (Build.sizzle; DECISIONS 5d-11) eases with them from Kit.Sound.Sizzle's
+-- rest to its seated volume: the fader the table's ObjectValue Sizzle names.
 -- Template: Build.grillTable clones it into a table model. Mirror of
 -- studio/build/Build/SeatResponse.server.luau in the project folder.
 local TweenService = game:GetService("TweenService")
@@ -35,16 +34,9 @@ for _, p in assembly:GetDescendants() do
 end
 local restColor = light and light.Color
 
--- the Sound folder beside this table's system folder, up the table's ancestors
-local sizzle = nil
-local key = tableModel:GetAttribute("Sizzle")
-local up = tableModel.Parent
-while key and up and not sizzle do
-	local sound = up:FindFirstChild("Sound")
-	local c = sound and sound:FindFirstChild(key, true)
-	sizzle = c and c:FindFirstChild("Fader")
-	up = up.Parent
-end
+-- the grill's sizzle fader (Build.sizzle; none in the vertical slice, which has no sound)
+local ref = tableModel:FindFirstChild("Sizzle")
+local sizzle = ref and ref.Value
 
 local seats = {}
 for _, d in tableModel:GetDescendants() do
