@@ -157,7 +157,15 @@ Lift lobby        Brass architraves round the lift doors, a call panel and a
                   over its middle (5c3-31), a planter with a clipped shrub;
                   on the south wall the directory, over the console
                   the floor number, by the fire stair door its plate and an
-                  exit sign (section 15).
+                  exit sign (section 15). Lit dramatic and dim (brief 13
+                  item 23, Kit.LiftHall; every lift hall, G, 150, 151 and
+                  181, the same way): mostly dark under a dim fill from
+                  the ceiling (the Kit's darkest floor value), with tight
+                  warm spots, shadowed, from hidden carriers on the
+                  ceiling: one on each lift door and the floor in front of
+                  it, one on the floor number, one on the vase and one on
+                  each planter. The exit sign and the call buttons glow on
+                  their own (Neon).
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
                   an oatmeal sofa against the core with an armchair at each
                   end of an A7 table on slim legs, on a rug. Over the
@@ -1038,7 +1046,13 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   shadows): grill hoods (HoodLight SpotLight 3 / 16 / 60 deg)
                   and embers (EmberLight PointLight 1.2 / 8, fire colour) on
                   every grill table; oak-raft downlights (0.3 / 25); the
-                  portal soffit lines; the lift-lobby ceilings; the light
+                  portal soffit lines; the lift halls (Kit.LiftHall, all
+                  shadowed: the ceiling's fill LiftHallFill SurfaceLight
+                  0.5 / 24, the darkest floor value; a LiftDoorSpot
+                  SpotLight at 2 on each lift door; LiftSignSpot,
+                  LiftVaseSpot and LiftPlanterSpot at the picture light's
+                  brightness; each spot's Angle and Range follow from
+                  the hall's geometry); the light
                   shaft; the kitchen trough hood and butcher case; the
                   wordmark washers; table lamps (main lounge, bar lounge,
                   UMBRA); the HWA coves; the back-bars; the communal trench;
@@ -1070,7 +1084,7 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   hoods). Every light phase 5c3 adds casts no shadow; the
                   hood and ember lights of the main floor's 45 grill places
                   keep their shared Kit.Light entries, shadowed (item 4: a
-                  table's lights keep their values). 396 lights, 233 of
+                  table's lights keep their values). 415 lights, 252 of
                   them casting shadows (the offline build's count, section
                   18); small accent lights (a few
                   studs of range, or behind fabric) cast none. A part with
@@ -2160,8 +2174,9 @@ inside them, props in each zone's Props folder:
              in 2-stud bands with brass rings.
   Core       Both floors: banded outer walls, the 12-wide core door with
              brass pocket leaves, the lift lobby (dark stone walls, floor and
-             ceiling at +14, six pairs of brass lift door leaves, shut in
-             Edit, not structural, slid open by the lifts: section 22), the
+             ceiling at +14 with its dim fill, six pairs of brass lift door
+             leaves, shut in Edit, not structural, slid open by the lifts:
+             section 22, a spot over each pair on a hidden carrier), the
              service lift door (west on the main floor, north below) and the
              fire stair door (lobby back wall above, core north face below),
              both closed.
