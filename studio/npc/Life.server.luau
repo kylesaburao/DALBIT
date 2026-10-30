@@ -23,10 +23,11 @@
 -- RegroupWait after the first (a guest who could not get there is set onto its seat), and fails when none got there.
 -- Seated, each guest plays Machine.activity's animation over the sit. Its table's jobs (Order, Serve, Bill) go to the
 -- service queue under the table's area (HouseRules.area). Leaving, it gathers in its floor's lift lobby
--- (HouseRules.lobbySpot), each guest walking there; once everyone is there it calls a lift (Lifts.depart, down to the street floor
--- where there is one: the doors open), steps to the ticket's spots (a guest still stepping BoardPatience after the lift came is set onto its spot,
--- brief 14 §5 item 6), and is removed once the ticket's close has shut the doors; a call that times out is made again,
--- LiftTries in all, and after that the party is removed where it stands, in the lobby.
+-- (HouseRules.lobbySpot), each guest walking there; once everyone is there it calls a lift (Lifts.depart, down to the
+-- street floor where there is one: the doors open), steps to the ticket's spots (a guest still stepping BoardPatience
+-- after the lift came is set onto its spot, brief 14 §5 item 6), and is removed once the ticket's close has shut the
+-- doors; a call that times out is made again, LiftTries in all, and after that the party is removed where it stands, in
+-- the lobby.
 -- At server start the house fills at once, each party placed in its seats part-way through its stay (HouseRules.warm),
 -- without walking.
 -- ECLIPSE (a club venue): Seek claims a free pit spot (ClubSpots, shared with ClubLife's dancers) for each guest; then
