@@ -2033,7 +2033,8 @@ Kit.Detail.COPLANAR_SET = 2 * Kit.Detail.COPLANAR_TOL
 -- never coplanar
 Kit.Detail.INLAY_STEP = Kit.Detail.COPLANAR_SET
 
--- ======== phase 5c3, Build/Dining: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) =-- (section start)
+-- ======== phase 5c3, Build/Dining: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
 -- Main-floor dining (Build.Dining): its finish roles, each an existing Palette entry (one, DiningWear, an entry's
 -- material in another's colour, as ShaftCore and Onggi compose), and its sizes, each with its reason, derived where
 -- it relates to an existing value.
@@ -4834,7 +4835,6 @@ for _, name in {
 } do
 	Kit.Atmosphere.Panel[name] = Kit.ClubLife.Client[name]
 end
-=======
 -- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track of the club's playlist, by its
 -- Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
 -- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst. Each is
