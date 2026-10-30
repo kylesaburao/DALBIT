@@ -4,6 +4,19 @@
     104997607967276
   ],
   "emitLegacyScripts": false,
+  "globIgnorePaths": [
+    "studio/*/tests",
+    "studio/*/tests/**",
+    "studio/club/ClubLife.server.luau",
+    "studio/club/ClubLooks.luau",
+    "studio/lifts/Rumble.luau",
+    "studio/lifts/LiftClient.client.luau",
+    "studio/sound/MusicSync.client.luau",
+    "studio/sound/Footsteps.client.luau",
+    "studio/player/Sprint.server.luau",
+    "studio/sky/DalbitSky.server.luau",
+    "studio/npc/HouseClient.client.luau"
+  ],
   "tree": {
     "$className": "DataModel",
     "$ignoreUnknownInstances": true,
@@ -11,208 +24,12 @@
       "$className": "ServerStorage",
       "$ignoreUnknownInstances": true,
       "DalbitBuild": {
-        "$className": "Folder",
-        "$ignoreUnknownInstances": true,
-        "Plan": {
-          "$path": "studio/build/Plan.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Kit": {
-          "$path": "studio/build/Kit.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Snapshot": {
-          "$path": "studio/build/Snapshot.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Build": {
-          "$path": "studio/build/Build.luau",
-          "$ignoreUnknownInstances": true,
-          "Ambient": {
-            "$path": "studio/build/Build/Ambient.client.luau",
-            "$properties": {
-              "RunContext": "Client",
-              "Disabled": true
-            },
-            "$ignoreUnknownInstances": true
-          },
-          "Club": {
-            "$path": "studio/build/Build/Club.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "MusicRooms": {
-            "$path": "studio/build/Build/MusicRooms.client.luau",
-            "$properties": {
-              "RunContext": "Client",
-              "Disabled": true
-            },
-            "$ignoreUnknownInstances": true
-          },
-          "ClubRig": {
-            "$path": "studio/build/Build/ClubRig.client.luau",
-            "$properties": {
-              "RunContext": "Client",
-              "Disabled": true
-            },
-            "$ignoreUnknownInstances": true
-          },
-          "Core": {
-            "$path": "studio/build/Build/Core.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "DoorSwing": {
-            "$path": "studio/build/Build/DoorSwing.server.luau",
-            "$properties": {
-              "RunContext": "Legacy",
-              "Disabled": false
-            },
-            "$ignoreUnknownInstances": true
-          },
-          "Facade": {
-            "$path": "studio/build/Build/Facade.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "Fitout": {
-            "$path": "studio/build/Build/Fitout.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "Furniture": {
-            "$path": "studio/build/Build/Furniture.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "Props": {
-            "$path": "studio/build/Build/Props.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "Raft": {
-            "$path": "studio/build/Build/Raft.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "SeatResponse": {
-            "$path": "studio/build/Build/SeatResponse.server.luau",
-            "$properties": {
-              "RunContext": "Legacy",
-              "Disabled": false
-            },
-            "$ignoreUnknownInstances": true
-          },
-          "Stair": {
-            "$path": "studio/build/Build/Stair.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "Structure": {
-            "$path": "studio/build/Build/Structure.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "Surfaces": {
-            "$path": "studio/build/Build/Surfaces.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "Walls": {
-            "$path": "studio/build/Build/Walls.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "Dining": {
-            "$path": "studio/build/Build/Dining.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "Hall": {
-            "$path": "studio/build/Build/Hall.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "Service": {
-            "$path": "studio/build/Build/Service.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "Circulation": {
-            "$path": "studio/build/Build/Circulation.luau",
-            "$ignoreUnknownInstances": true
-          },
-          "Architecture": {
-            "$path": "studio/build/Build/Architecture.luau",
-            "$ignoreUnknownInstances": true
-          }
-        }
+        "$path": "studio/build",
+        "$ignoreUnknownInstances": true
       },
       "DalbitContext": {
-        "$className": "Folder",
-        "$ignoreUnknownInstances": true,
-        "Build5o": {
-          "$path": "studio/context/Build5o.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "CarModel": {
-          "$path": "studio/context/CarModel.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "CarMotion": {
-          "$path": "studio/context/CarMotion.client.luau",
-          "$properties": {
-            "RunContext": "Client",
-            "Disabled": true
-          },
-          "$ignoreUnknownInstances": true
-        },
-        "Context": {
-          "$path": "studio/context/Context.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "ContextPlan": {
-          "$path": "studio/context/ContextPlan.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "District": {
-          "$path": "studio/context/District.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "DistrictSound": {
-          "$path": "studio/context/DistrictSound.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "DistrictPlan": {
-          "$path": "studio/context/DistrictPlan.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Shophouse": {
-          "$path": "studio/context/Shophouse.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Shops": {
-          "$path": "studio/context/Shops.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "SkyGarden": {
-          "$path": "studio/context/SkyGarden.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "SkyGardenPlan": {
-          "$path": "studio/context/SkyGardenPlan.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "SkyGardenSound": {
-          "$path": "studio/context/SkyGardenSound.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "StreetSound": {
-          "$path": "studio/context/StreetSound.client.luau",
-          "$properties": {
-            "RunContext": "Client",
-            "Disabled": true
-          },
-          "$ignoreUnknownInstances": true
-        },
-        "TaxiMotion": {
-          "$path": "studio/context/TaxiMotion.client.luau",
-          "$properties": {
-            "RunContext": "Client",
-            "Disabled": true
-          },
-          "$ignoreUnknownInstances": true
-        },
-        "Traffic": {
-          "$path": "studio/context/Traffic.luau",
-          "$ignoreUnknownInstances": true
-        }
+        "$path": "studio/context",
+        "$ignoreUnknownInstances": true
       },
       "DalbitAnims": {
         "$path": "studio/anim/out"
@@ -250,48 +67,12 @@
         }
       },
       "DalbitLifts": {
-        "$className": "Folder",
-        "$ignoreUnknownInstances": true,
-        "Lifts": {
-          "$path": "studio/lifts/Lifts.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Dispatch": {
-          "$path": "studio/lifts/Dispatch.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "LiftBuild": {
-          "$path": "studio/lifts/LiftBuild.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "LiftServer": {
-          "$path": "studio/lifts/LiftServer.server.luau",
-          "$properties": {
-            "RunContext": "Legacy",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        }
+        "$path": "studio/lifts",
+        "$ignoreUnknownInstances": true
       },
       "DalbitSound": {
-        "$className": "Folder",
-        "$ignoreUnknownInstances": true,
-        "Playlists": {
-          "$path": "studio/sound/Playlists.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Ambience": {
-          "$path": "studio/sound/Ambience.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Sound": {
-          "$path": "studio/sound/Sound.server.luau",
-          "$properties": {
-            "RunContext": "Legacy",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        }
+        "$path": "studio/sound",
+        "$ignoreUnknownInstances": true
       },
       "DalbitPlayer": {
         "$className": "Folder",
@@ -306,16 +87,8 @@
         }
       },
       "DalbitDisplay": {
-        "$className": "Folder",
-        "$ignoreUnknownInstances": true,
-        "Display": {
-          "$path": "studio/display/Display.server.luau",
-          "$properties": {
-            "RunContext": "Legacy",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        }
+        "$path": "studio/display",
+        "$ignoreUnknownInstances": true
       },
       "DalbitSky": {
         "$className": "Folder",
@@ -330,140 +103,20 @@
         }
       },
       "DalbitNpcs": {
-        "$className": "Folder",
-        "$ignoreUnknownInstances": true,
-        "NpcBody": {
-          "$path": "studio/npc/NpcBody.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "NpcWalk": {
-          "$path": "studio/npc/NpcWalk.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Claims": {
-          "$path": "studio/npc/Claims.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "SeatGroups": {
-          "$path": "studio/npc/SeatGroups.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Machine": {
-          "$path": "studio/npc/Machine.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Service": {
-          "$path": "studio/npc/Service.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Seating": {
-          "$path": "studio/npc/Seating.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Population": {
-          "$path": "studio/npc/Population.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Staff": {
-          "$path": "studio/npc/Staff.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "NpcLooks": {
-          "$path": "studio/npc/NpcLooks.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "HouseLooks": {
-          "$path": "studio/npc/HouseLooks.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "HouseLookData": {
-          "$path": "studio/npc/HouseLookData.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Garments": {
-          "$path": "studio/npc/Garments.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "ClubSpots": {
-          "$path": "studio/npc/ClubSpots.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "HouseRules": {
-          "$path": "studio/npc/HouseRules.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Life": {
-          "$path": "studio/npc/Life.server.luau",
-          "$properties": {
-            "RunContext": "Legacy",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        }
+        "$path": "studio/npc",
+        "$ignoreUnknownInstances": true
       },
       "DalbitStreets": {
-        "$className": "Folder",
-        "$ignoreUnknownInstances": true,
-        "StreetSignal": {
-          "$path": "studio/streets/StreetSignal.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "StreetRoute": {
-          "$path": "studio/streets/StreetRoute.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "StreetStream": {
-          "$path": "studio/streets/StreetStream.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "StreetLookData": {
-          "$path": "studio/streets/StreetLookData.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "StreetLooks": {
-          "$path": "studio/streets/StreetLooks.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "StreetGuests": {
-          "$path": "studio/streets/StreetGuests.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Streets": {
-          "$path": "studio/streets/Streets.server.luau",
-          "$properties": {
-            "RunContext": "Legacy",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        }
+        "$path": "studio/streets",
+        "$ignoreUnknownInstances": true
       }
     },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "$ignoreUnknownInstances": true,
       "DalbitClub": {
-        "$className": "Folder",
-        "$ignoreUnknownInstances": true,
-        "ClubShake": {
-          "$path": "studio/club/ClubShake.client.luau",
-          "$properties": {
-            "RunContext": "Client",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        },
-        "DanceHud": {
-          "$path": "studio/club/DanceHud.client.luau",
-          "$properties": {
-            "RunContext": "Client",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        },
-        "ClubCues": {
-          "$path": "studio/club/ClubCues.luau",
-          "$ignoreUnknownInstances": true
-        }
+        "$path": "studio/club",
+        "$ignoreUnknownInstances": true
       },
       "DalbitLifts": {
         "$className": "Folder",
@@ -502,72 +155,12 @@
         }
       },
       "DalbitPlayer": {
-        "$className": "Folder",
-        "$ignoreUnknownInstances": true,
-        "Sprint": {
-          "$path": "studio/player/Sprint.client.luau",
-          "$properties": {
-            "RunContext": "Client",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        }
+        "$path": "studio/player",
+        "$ignoreUnknownInstances": true
       },
       "DalbitSky": {
-        "$className": "Folder",
-        "$ignoreUnknownInstances": true,
-        "CityLights": {
-          "$path": "studio/sky/CityLights.client.luau",
-          "$properties": {
-            "RunContext": "Client",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        },
-        "DayNight": {
-          "$path": "studio/sky/DayNight.client.luau",
-          "$properties": {
-            "RunContext": "Client",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        },
-        "RainLevel": {
-          "$path": "studio/sky/RainLevel.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "SkyCycle": {
-          "$path": "studio/sky/SkyCycle.client.luau",
-          "$properties": {
-            "RunContext": "Client",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        },
-        "SkyPanel": {
-          "$path": "studio/sky/SkyPanel.client.luau",
-          "$properties": {
-            "RunContext": "Client",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        },
-        "SkyRead": {
-          "$path": "studio/sky/SkyRead.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "SkyLit": {
-          "$path": "studio/sky/SkyLit.luau",
-          "$ignoreUnknownInstances": true
-        },
-        "Weather": {
-          "$path": "studio/sky/Weather.client.luau",
-          "$properties": {
-            "RunContext": "Client",
-            "Disabled": false
-          },
-          "$ignoreUnknownInstances": true
-        }
+        "$path": "studio/sky",
+        "$ignoreUnknownInstances": true
       },
       "DalbitNpcs": {
         "$className": "Folder",
