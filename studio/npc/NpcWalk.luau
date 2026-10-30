@@ -5,8 +5,10 @@
 --   NpcWalk.playerRoots()            -- every player character's HumanoidRootPart
 --   NpcWalk.newPath(cfg)             -- a PathfindingService path for an NPC: no jumping or climbing
 --   NpcWalk.sidestep(npc, toward)    -- a step aside from the nearest player just ahead, or nil
---   NpcWalk.walkTo(npc, goal, reach, through) -- walk to goal (a floor point); true on arrival within reach, else
---                                    -- false and why ("NoPath" or "Stuck"); through: arrive still walking
+--   NpcWalk.walkTo(npc, goal, reach, through, points) -- walk to goal (a floor point); true on arrival within reach,
+--                                    -- else false and why ("NoPath" or "Stuck"); through: arrive still walking; points:
+--                                    -- a kept path's waypoints to goal, followed instead of planning one
+--   NpcWalk.waypoints(cfg, from, to) -- a path's waypoints from from to to, for a caller to keep, or nil when none
 --   NpcWalk.stats                    -- counts since the server started (below), for the Play run
 --   NpcWalk.publish(folder, period)  -- write stats onto folder's attributes every period seconds while it is parented
 --   NpcWalk.walkBack(npc, goal, reach, face) -- walk back to a spot as a plain walk (a dancer pushed off its spot),
@@ -44,8 +46,8 @@
 --
 -- stats: walkTicks (walk updates) and slowTicks (those of them, after a path's first, with the walker under MovingSpeed
 -- short of its goal: stopped mid-walk, by a blocker or a stall); paths (ComputeAsync calls: a walk's first and each
--- re-plan), raycasts (floorUnder's and floorBy's), floorHits (floorBy calls answered from what was kept), overlaps
--- (clear's box queries) and approaches (calls).
+-- re-plan, and waypoints'), pathHits (walks begun on a kept path instead), raycasts (floorUnder's and floorBy's),
+-- floorHits (floorBy calls answered from what was kept), overlaps (clear's box queries) and approaches (calls).
 --
 -- cfg: AgentRadius, AgentHeight, WaypointSpacing, WaypointLookahead, StuckTime, WaypointReach (a step off a seat's
 -- arrival), ProgressMin, BlockedTime, Tick, AvoidRadius, AvoidCone, AvoidStep, MovingSpeed, ApproachGap (past a seat's
@@ -63,7 +65,16 @@ local SeatMemo = require(script.Parent:WaitForChild("SeatMemo"))
 
 local NpcWalk = {}
 
-NpcWalk.stats = { walkTicks = 0, slowTicks = 0, paths = 0, raycasts = 0, floorHits = 0, overlaps = 0, approaches = 0 }
+NpcWalk.stats = {
+	walkTicks = 0,
+	slowTicks = 0,
+	paths = 0,
+	pathHits = 0,
+	raycasts = 0,
+	floorHits = 0,
+	overlaps = 0,
+	approaches = 0,
+}
 
 -- every seat's floorBy points, as found
 local nearby = SeatMemo.new()
@@ -278,6 +289,18 @@ function NpcWalk.newPath(cfg)
 	})
 end
 
+-- a path's waypoints from from to to (floor points), or nil when there is none: for a caller that walks the same way
+-- again and keeps them (walkTo's points)
+function NpcWalk.waypoints(cfg, from, to)
+	local path = NpcWalk.newPath(cfg)
+	NpcWalk.stats.paths += 1
+	local ok = pcall(path.ComputeAsync, path, from, to)
+	if not ok or path.Status ~= Enum.PathStatus.Success then
+		return nil
+	end
+	return path:GetWaypoints()
+end
+
 -- a step aside from the nearest player within AvoidRadius ahead of the walker, or nil
 function NpcWalk.sidestep(npc, toward)
 	local cfg = npc.cfg
@@ -309,25 +332,32 @@ end
 -- when no path is found, false and "Stuck" after StuckTime without progress. It never moves the walker without
 -- walking. A seated walker is unseated (its seat's claim is the caller's to release). Arrival stops the walker, except
 -- through: it walks on toward goal, so a caller walking on at once (the next piece of a longer way) never stops it.
-function NpcWalk.walkTo(npc, goal, reach, through)
+-- points (a kept path to goal, NpcWalk.waypoints) is followed first instead of a planned path; having no live path, it
+-- is re-planned only by the no-progress rule (BlockedTime), not by a path's Blocked event.
+function NpcWalk.walkTo(npc, goal, reach, through, points)
 	local cfg = npc.cfg
 	if npc.humanoid.SeatPart then
 		NpcBody.unseat(npc)
 	end
 	NpcBody.hold(npc, false)
-	local path = NpcWalk.newPath(cfg)
+	local path = nil
 	-- the stuck clock: the last progress, kept across re-plans
 	local progressed = os.clock()
 	while true do
-		NpcWalk.stats.paths += 1
-		local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
-		if not ok or path.Status ~= Enum.PathStatus.Success then
-			npc.humanoid:MoveTo(npc.root.Position)
-			return false, "NoPath"
+		if points then
+			NpcWalk.stats.pathHits += 1
+		else
+			path = path or NpcWalk.newPath(cfg)
+			NpcWalk.stats.paths += 1
+			local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
+			if not ok or path.Status ~= Enum.PathStatus.Success then
+				npc.humanoid:MoveTo(npc.root.Position)
+				return false, "NoPath"
+			end
+			points = path:GetWaypoints()
 		end
-		local points = path:GetWaypoints()
 		local index, blocked = math.min(2, #points), false
-		local conn = path.Blocked:Connect(function(at)
+		local conn = path and path.Blocked:Connect(function(at)
 			if at >= index then
 				blocked = true
 			end
@@ -365,13 +395,19 @@ function NpcWalk.walkTo(npc, goal, reach, through)
 				blocked = true
 			end
 			if os.clock() - progressed > cfg.StuckTime then
-				conn:Disconnect()
+				if conn then
+					conn:Disconnect()
+				end
 				npc.humanoid:MoveTo(npc.root.Position)
 				return false, "Stuck"
 			end
 			task.wait(cfg.Tick)
 		end
-		conn:Disconnect()
+		if conn then
+			conn:Disconnect()
+		end
+		-- a re-plan plans afresh from where it stands
+		points = nil
 		if arrived then
 			if not through then
 				npc.humanoid:MoveTo(npc.root.Position)
