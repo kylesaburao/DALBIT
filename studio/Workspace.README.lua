@@ -1382,7 +1382,7 @@ the main floor's dining level: Build's hwaPoints spreads its points about
 32 apart over the open floor (cells of the floor inside the perimeter wall,
 west of the club's wall and south of the north rooms; each at the centre of
 its open part, the core, the stair, the centre column, the columns and the
-west rooms being holes), and each private room has one at its table; Linear
+west rooms being holes), and each private room one at each of its tables; Linear
 near 16, far 40, the tracks at 0.08 (Kit's HWA_MUSIC; the model in
 docs/detail-notes/5d/tools/hwa_field.py). SoundService:
 AcousticSimulationEnabled on (walls and floors muffle), DefaultListenerLocation
