@@ -250,6 +250,10 @@ Kit.Display = {
 	-- The arrow, drawn in dots: rows top to bottom, comma-separated, "#" a lit dot (Led) and "." none, pointing up;
 	-- the down arrow is the same rows bottom to top. Each dot is square, the arrow's height over its rows.
 	Arrow = "...#...,..###..,.#####.,#######,..###..,..###..,..###..",
+	-- The door symbols in the arrow's dots and rows, so they stand beside it: open, two triangles pointing out from a
+	-- centre bar; close, two pointing in to it
+	DoorOpen = "...#.#.#...,..##.#.##..,.###.#.###.,####.#.####,.###.#.###.,..##.#.##..,...#.#.#...",
+	DoorClose = "#....#....#,##...#...##,###..#..###,####.#.####,###..#..###,##...#...##,#....#....#",
 	ArrowPeriod = 1,                      -- seconds of one step cycle while moving: a calm march
 }
 -- ArrowTravel: the share of the arrow's height it travels each ArrowPeriod while moving, two dot rows. The arrow
