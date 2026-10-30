@@ -4862,22 +4862,38 @@ Kit.Lifts = {
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
-	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the screen (below the topbar's
-	-- inset), so it scales on every screen
+	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the usable screen (the
+	-- ScreenGui's size, below Roblox's topbar inset), so it scales on every screen. S is the usable height in px.
+	-- A floor button is U x (1 - 2 Pad) x the panel's height share x S px tall, where
+	--   U = (1 - (R - 1) Gap) / (TitleRows + floorRows + 1) is a row's share of the panel's inside height,
+	--   floorRows = ceil(floors / columns) and R = floorRows + 2 rows (title, floors, doors).
+	-- With 4 floors and Pad 0.04, Gap 0.02, TitleRows 2:
+	--   desktop, one column: floorRows 4, R 6, U = 0.9 / 7 = 0.1286: a button is 0.1286 x 0.92 x 0.45 = 0.0532 S,
+	--     31.9 px at S = 600 (the Play viewport)
+	--   small, two columns: floorRows 2, R 4, U = 0.94 / 5 = 0.188: a button is 0.188 x 0.92 x 0.55 = 0.0951 S,
+	--     30.8 px at S = 324 (a 360-px phone height less a 36-px topbar inset; the inset runs 36 to 58 px)
 	Hud = {
-		Height = 0.45,          -- the panel's height, a share of the screen's: a title (two rows' height) and up to
-		                        -- six floor rows. A floor button is Height x (1 - 2 Pad) x the screen's height over
-		                        -- (floors + 1 + TitleRows) rows plus the gaps: with 4 floors, 0.0532 of the screen's
-		                        -- height, 35 px on a 720-px screen. No Height makes a button 44 px on a phone
-		                        -- (324 px under the inset: 38 px at the full height), so the share stays low, to keep
-		                        -- the panel clear of the chat above it and the thumbstick below it
+		Height = 0.45,          -- the panel's height, a share of the usable screen's height
 		Aspect = 0.55,          -- its width over its height: a floor's number beside its two-line name
+		FloorColumns = 1,       -- the floor buttons' columns, filled row by row with the highest floor first
+		ColumnGap = 0.04,       -- between the floor columns, a share of the panel's inside width (as DoorGap)
+		-- the small layout, for a usable height under SmallBelow: a grid of buttons, a bigger share of the height,
+		-- and the panel sits on a fixed bottom reserve instead of centred
+		SmallBelow = 420,       -- px of usable height: a phone's landscape height is at most about 430 px less its
+		                        -- 36-px inset, so 394 px or less; a tablet or a desktop window is taller than this
+		                        -- (the Play viewport is 600 px)
+		SmallColumns = 2,
+		SmallHeight = 0.55,     -- 0.55 x 324 = 178 px tall
+		SmallAspect = 1.1,      -- 196 px wide at that height: two buttons a share of 0.48 of 180 px (87 px) each
+		SmallBottom = 0.35,     -- the panel's bottom edge stands this share of the usable height up from the
+		                        -- screen's bottom: 0.35 x 324 = 113 px, 20 px over the 93 px the default
+		                        -- thumbstick's ring reaches on a phone (clear down to S = 93 / 0.35 = 266 px). The
+		                        -- top edge is then 1 - 0.55 - 0.35 = 0.10 of S (32 px) below the topbar's inset
 		Side = "Left",          -- the screen edge it sits on, "Left" or "Right": left, clear of the staff and dance
-		                        -- discs at the right edge. Centred in the screen's height: below the chat window
-		                        -- at the top and above the touch controls (the default thumbstick's ring reaches
-		                        -- 93 px up from the bottom edge on a phone, 186 px on a tablet; the panel's bottom
-		                        -- is 0.275 of the screen's height up from it). Roblox's topbar buttons are in the
-		                        -- inset the ScreenGui leaves free
+		                        -- discs at the right edge. The desktop panel is centred in the usable height. The
+		                        -- default thumbstick's ring reaches 93 px up from the bottom edge on a phone and
+		                        -- 186 px on a tablet; the desktop panel's bottom is 0.275 of the usable height up
+		                        -- from it. Roblox's topbar buttons are in the inset the ScreenGui leaves free
 		Margin = 0.02,          -- from the Side's edge, a share of the screen's width
 		Pad = 0.04,             -- inside the panel on every side, a share of its size
 		Gap = 0.02,             -- between rows, a share of the panel's inside height
