@@ -120,6 +120,7 @@ docs/HANDOFF.md; docs/ROADMAP.md; the place README in full; docs/DECISIONS.md (F
      3. The colour alternates every 16 bars (about 32 s) at most, and cuts at once on each drop.
      4. Item 14's lasers: LASER_FADE 0.75 s (rec), so the beams are visible about 32% of the time instead of 40%, at the same burst rate.
      The fallback of 2–4 small par lights on the halo is used only if the Play test shows the rim too weak (the director's call, as b2 recommended: test first).
+   - **Haze extent (the user to b2 directly, 2026-10-29, watching the wash test): "The fog/mist is too high - it should encomapss the entire dance floor".** This replaces "fades to near-black below head height" and the haze box at about 10.5–13.5: the haze fills the whole pit as a column from the pit floor to the halo's underside, with the dancers inside it, over the pit's footprint only (not past the rim onto the bar and door side). b2 measures the frame time from inside the haze at dancer height.
 18. The 5c2 layout of HWA lower and UMBRA (the user, 2026-10-29; b1's proposals on branch `5c2-layout` 24387a0, crops in docs/detail-notes/5c2-layout/; checks re-run by the director's subagent: columns 1728/0, drink rings 244/0, walkability main 102/102 and lower 152/152, SVG identical). 5c2:
    1. The communal grill counter: stools 4 apart, the counter extended east to x 128, 42 seats (rec). ECLIPSE's flush door is unchanged.
    2. The bar lounge: 7 slightly compact groups, 28 seats, with the full reading nook by the UMBRA door (rec).
