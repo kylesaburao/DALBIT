@@ -291,21 +291,14 @@ function Circulation.runs(level)
 		-- the block's walls: one open run from the south door round the block to the north door
 		local t, h = Plan.RR_WALL, Plan.RR_WALL / 2
 		local x0, y0, x1, y1 = b[1], b[2], b[3], b[4]
-		add(
-			"Wall",
-			F.RestroomBlock,
-			nil,
-			{
-				{ x1 - h, rooms[1].door[1] },
-				{ x1 - h, y0 + h },
-				{ x0 + h, y0 + h },
-				{ x0 + h, y1 - h },
-				{ x1 - h, y1 - h },
-				{ x1 - h, rooms[#rooms].door[2] },
-			},
-			{ across = t, z0 = zF - D.FINISH_T, z1 = zCeil + D.LOBBY_CEILING_T },
-			{}
-		)
+		add("Wall", F.RestroomBlock, nil, {
+			{ x1 - h, rooms[1].door[1] },
+			{ x1 - h, y0 + h },
+			{ x0 + h, y0 + h },
+			{ x0 + h, y1 - h },
+			{ x1 - h, y1 - h },
+			{ x1 - h, rooms[#rooms].door[2] },
+		}, { across = t, z0 = zF - D.FINISH_T, z1 = zCeil + D.LOBBY_CEILING_T }, {})
 		-- the brass line round the cap's top edge on its three open faces, from the glass
 		local bd = D.BRASS_LINE_D / 2
 		local zc = zCeil + D.LOBBY_CEILING_T + D.RR_CAP_T
