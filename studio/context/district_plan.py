@@ -978,7 +978,8 @@ def places_deck(g):
     S = D["sign"]
     names = D["deck_names"]
     towers = DETAIL_BUILDINGS["towers"]
-    boxes = [nd["box"] for nd in NODES.values()]
+    # none over a node (its signal heads hang in the band) or a street lobby pavilion (its name plate rises into it)
+    boxes = [nd["box"] for nd in NODES.values()] + g_pavilions()
     signs = []
 
     def place(x0, y0, x1, y1, face, text):
@@ -1068,7 +1069,9 @@ def check_places(bld):
     h = m["group"]
     for x, y in m["tables"]:
         fp.append((x - h, y - h, x + h, y + h, "sunken"))
-    return check_walk_clear(fp, "plaza benches, totem, lanterns, pool; market tents, tables and stools")
+    h = DETAIL_PLACES["post"]["w"] / 2
+    fp += [(q[0] - h, q[1] - h, q[0] + h, q[1] + h, "deck") for q in places_deck(g_all(bld))["posts"]]
+    return check_walk_clear(fp, "plaza benches, totem, lanterns, pool; market tents, tables and stools; deck posts")
 
 # --- step B: the district's buildings (studio/context/Shophouse.luau) -------------------
 # Shophouse rows, back buildings, edge frontage, the 6 enterable shops, the near towers' street
