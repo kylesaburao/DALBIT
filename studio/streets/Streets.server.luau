@@ -9,7 +9,7 @@
 -- Every walker is a position on the server (StreetRoute's walker: a route, a leg and the studs along it), spread evenly
 -- round its route at start, WALK.per_route a route. Every Tick the walkers without bodies move on (StreetRoute.advance:
 -- waiting at a crossing's curb for the walk, starting only with the time to finish it). Every StreamTick the walkers
--- within the client's streaming radius (workspace.StreamingTargetRadius) plus InMargin of a player gain bodies, and
+-- within the client's streaming radius (Kit.Streets.StreamRadius) plus InMargin of a player gain bodies, and
 -- those past that plus OutMargin lose them (StreetStream.want), so a body is made where no client streams it yet and
 -- appears the way the district does.
 --
@@ -412,7 +412,7 @@ local function stream()
 		local p = root.Position
 		table.insert(players, { p.X, p.Y, p.Z })
 	end
-	local inRadius = workspace.StreamingTargetRadius + S.InMargin
+	local inRadius = S.StreamRadius + S.InMargin
 	dropGuests(players, inRadius)
 	streamKeepers(players, inRadius)
 	local want = StreetStream.want(points, players, bodied, inRadius, inRadius + S.OutMargin)
