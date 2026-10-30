@@ -370,8 +370,6 @@ Kit.Sound.Assets = {
 		why = "the dining zones: the same restaurant-jazz album", volume = 0.3 },
 	DiningNearTheWindow = { id = 138384476501129, name = "Background Jazz Near the Window (DistroKid, ARVO Ambient Field)",
 		why = "the dining zones: the same album; tables by the glass", volume = 0.3 },
-	DiningWaiting = { id = 1837629598, name = "Waiting (APM, Richard Brown)",
-		why = "the dining zones: an APM minimal ambient cue, the quiet future among the jazz", volume = 0.3 },
 	HwaMoonlightRomance = { id = 80000517899797, name = "Moonlight Lounge Romance (DistroKid, Lounge Music Serenity)",
 		why = "the lower floor: slow late-night lounge; Dalbit is moonlight", volume = HWA_MUSIC },
 	HwaMoonlightWhisper = { id = 80001685221451, name = "Moonlight Whisper Lounge (DistroKid, Diana Jonews)",
@@ -628,7 +626,7 @@ Kit.Sound.Rooms = {
 -- the next starts on time (DECISIONS 5d-36).
 Kit.Sound.Playlists = {
 	Dj = { "MusicDj", "DjSmoothHorizon", "DjAfterhours", "DjSerenityBay", "DjHouseInTheSky" },
-	Dining = { "MusicDining", "DiningQuietJazz", "DiningTableForTwo", "DiningNearTheWindow", "DiningWaiting" },
+	Dining = { "MusicDining", "DiningQuietJazz", "DiningTableForTwo", "DiningNearTheWindow" },
 	Hwa = { "MusicLower", "HwaMoonlightRomance", "HwaMoonlightWhisper", "HwaPlaceWithoutTime" },
 	Eclipse = { "MusicEclipse", "EclipseDarkTechno", "EclipseDarkHouse", "EclipseTechnoPulse", "EclipseMinimalTechno" },
 	Umbra = { "MusicUmbra", "UmbraEmptyJazzBar", "UmbraPianoBarJazz", "UmbraSeatNearStage" },
