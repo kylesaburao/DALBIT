@@ -202,6 +202,9 @@ user feels it in 2.2.
 
 ## 2. Session 2: two players (the user starts it)
 
+Deferred to live play (the user's call): this release checks these in the published game, not in Studio. The
+sprint and the lift doors and call prompts are checked in a one-player Play run instead.
+
 1. Ask the user: Test > Clients and Servers, 2 players, Start. Wait for both characters.
 2. `list_roblox_studios` again: the server and each client may list as their own instance with the same placeId.
    Identify each by `game:GetService("RunService"):IsServer()` and `Players.LocalPlayer.Name` (Player1, Player2).
