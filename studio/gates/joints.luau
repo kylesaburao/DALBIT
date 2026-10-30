@@ -120,6 +120,7 @@ local ACCEPT_COPLANAR = {
 	{ "CoatRack_[%d%._]+%.Coat$", "CoatRack_[%d%._]+%.Coat$", "coats hung side by side (DECISIONS 5j-47)" },
 	{ "Booth_%d+%.Welt$", "Booth_%d+%.Welt$", "booth seat welts meeting at the corner seat (DECISIONS 5j-47)" },
 	{ "Sofa_%d+%.Welt$", "Sofa_%d+%.BackFrame$", "neighbouring sofas' welt and back frame (DECISIONS 5j-47)" },
+	{ "Sofa_%d+%.Welt$", "Sofa_%d+%.Arm$", "neighbouring sofas' welt and arm (DECISIONS 5j-47)" },
 	{ "Chair_%u%d+%.BackWelt$", "Booster_%u%d+%.Tenon$",
 		"a booster's tenon against its chair's back welt (DECISIONS 5j-47)" },
 	{ "Chair_%u%d+%.BackRail$", "Booster_%u%d+%.BoosterBoard$",
