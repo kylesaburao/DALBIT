@@ -1972,13 +1972,8 @@ do
 	d.FLOOR_SIGN_LINE = 0.5    -- the lobby's floor number: its larger lines
 	d.SIGN_OVER_HEAD = 1       -- a sign over a door head: its foot this far over DOOR_H (clear of a casing, under
 	                           -- the hall's hanji field at DOOR_H + BAND)
-	d.SIGN_BLADE_Z = (Plan.AVATAR_H + Plan.DOOR_H) / 2 -- the wayfinding blade's centre: over a standing head, under
-	                           -- the door head
 	d.FLOOR_NUMBER_LOWER = 150 -- the lower floor's tower floor (the user, item 23.6): about 600 m at about 4 m a floor
 	d.FLOOR_NUMBER_MAIN = d.FLOOR_NUMBER_LOWER + 1
-	d.MENU_BOX_W = 3.4          -- the main lobby's L3 menu light box: width, in the wall segment east of the core door
-	d.MENU_BOX_Z0 = 3          -- its foot over the floor
-	d.MENU_BOX_LINES = 7       -- its text lines (the heading, a gap, five dishes): sets its height
 end
 -- The restrooms' hidden downlight, one per room over its aisle: from LOBBY_H a Range of 16 reaches the floor with
 -- margin; a lobby ceiling's brightness spread over a smaller room; no shadows, as every light 5c3 adds.
@@ -2015,8 +2010,6 @@ Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators:
 Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
 Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
 Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
-Kit.Finish.MenuFrame = Kit.Palette.Brass            -- the L3 menu light box: brass frame,
-Kit.Finish.MenuFace = Kit.Finish.Upholstery         -- a cream face lit from behind
 Kit.Finish.CapRail = Kit.Palette.Brass              -- the stair guards' cap rail
 Kit.Finish.Nosing = Kit.Palette.Glow                -- the treads' lit nosings: warm Glow, no lights
 Kit.Finish.PendantGlobe = Kit.Finish.ShaftCore      -- the opal globes: the light shaft's cream lantern core

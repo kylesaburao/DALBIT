@@ -31,8 +31,6 @@ local MAIN_VENUES = FLOOR_MAIN .. "  화 HWA"
 local TEXT = {
 	men = "남자 화장실\nMEN",
 	women = "여자 화장실\nWOMEN",
-	restroomsWest = "화장실 →\nRESTROOMS", -- read facing south: west is to the right
-	restroomsEast = "← 화장실\nRESTROOMS", -- read facing north: west is to the left
 	directory = "달빛 DALBIT\n" .. MAIN_VENUES .. "\n" .. LOWER_VENUES,
 	stairTop = "아래층\nDOWN\n" .. LOWER_VENUES,
 	stairFoot = "위층\nUP\n" .. MAIN_VENUES,
@@ -40,8 +38,6 @@ local TEXT = {
 	exit = "비상구 EXIT",
 	staff = "직원 전용\nSTAFF ONLY",
 	hwa = "화\nHWA",
-	menu = "메뉴 MENU\n\n한우 HANWOO\n숙성 삼겹살 AGED PORK BELLY\n양념 갈비 MARINATED SHORT RIB\n"
-		.. "된장찌개 DOENJANG JJIGAE\n냉면 NAENGMYEON",
 }
 
 local function zFloorOf(level)
@@ -986,48 +982,7 @@ function Circulation.lobby(f, level)
 			)
 		end
 	end
-	-- the restrooms' wayfinding blade on the core door's west reveal: a plate standing out of the reveal into the
-	-- opening, mid-way through the wall, lettered on both faces
-	local yb = Plan.CORE[2] + Plan.CORE_WALL / 2
-	sign(
-		m,
-		"RestroomsBlade",
-		"x",
-		cd[1] + D.SIGN_W / 2,
-		yb - D.SIGN_T / 2,
-		1,
-		zF + D.SIGN_BLADE_Z,
-		D.SIGN_W,
-		TEXT.restroomsEast,
-		D.SIGN_LINE,
-		{ back = TEXT.restroomsWest }
-	)
 	if level == "main" then
-		-- the L3 menu light box on the south wall east of the core door, its cream face lit from behind. Decor, as the
-		-- other signs: it stands out beside the core door's 12-wide opening, where a solid box closes the lobby's
-		-- width-12 routes
-		local ac = (cd[2] + lx1) / 2
-		local mh = D.MENU_BOX_LINES * D.SIGN_LINE * D.SIGN_LEADING + 2 * (D.SIGN_MARGIN + D.MULLION)
-		local mz0 = zF + D.MENU_BOX_Z0
-		local box = Instance.new("Model")
-		box.Name = "MenuBox"
-		Fitout.backlitPanel(
-			box,
-			"x",
-			ac - D.MENU_BOX_W / 2,
-			ac + D.MENU_BOX_W / 2,
-			ly0,
-			1,
-			mz0,
-			mz0 + mh,
-			F.MenuFrame,
-			F.MenuFace,
-			P.Glow,
-			DECOR
-		)
-		local menuFace = box:FindFirstChild("PanelFabric")
-		lettering(menuFace, Fitout.SIDE_FACE.N, TEXT.menu, D.SIGN_LINE, F.SignText, 0)
-		box.Parent = m
 		-- the fire stair's door: its plate on the closed leaf's lobby face, the exit sign over it on the back wall
 		local fd = Plan.FIRE_DOOR_MAIN
 		local fa = (fd[1] + fd[2]) / 2
