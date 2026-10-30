@@ -171,7 +171,7 @@ CYCLE = 60
 PHASES = [  # name, green, amber, all-red (s), in order
     ("A", 16, 3, 1),
     ("B", 16, 3, 1),
-    ("P", 12, 6, 2),     # P: walk, flashing don't-walk, all-red
+    ("P", 12, 6, 2),     # P: walk, the green walker flashing (Seoul), all-red
 ]
 AMBER_ENTRY = 1.0        # a car may still cross the stop line this long into amber
 REACTION = 1.0           # a stopped leader moves this long after its green starts
@@ -327,7 +327,7 @@ CAR_RANGE = 700     # cars move within this of the camera: past it the haze leav
 SIGNAL_RANGE = 400  # lamps change within this: a 1-stud lamp past it is under two pixels at 1080p
 CAR_CHUNK = 20      # cars per build chunk: about 800 parts, under Kit.chunk's 1,000
 LAMP_TAG = "DalbitSignalLamp"   # CollectionService tag of the signal lamps (District builds them, CarMotion lights them)
-FLASH_HZ = 1        # the pedestrian heads' flash in the P phase's flash window: once a second, as Seoul's
+FLASH_HZ = 1        # the green walker's flash in the P phase's flash window: once a second, as Seoul's
 
 # --- blocks -------------------------------------------------------------------------
 def curb(sid, side):
