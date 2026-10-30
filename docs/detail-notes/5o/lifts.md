@@ -18,11 +18,18 @@ with 6a is agreed with b4 (below).
      rides, about 4 s for 150↔151.
   3. A chime, and the doors open on the destination floor.
   - Everyone inside rides together.
-- **The HUD.** A black-and-brass panel, shown only while your character is inside a car. It has:
-  - a button per floor (the number, plus the Korean and English names);
+- **The HUD.** A black-and-brass panel at the screen's left (Kit.Lifts.Hud.Side), centred, 0.45 of the screen's
+  usable height (under Roblox's topbar inset), shown only while your character is inside a car. It has:
+  - a button per floor (the number, plus the Korean and English names), in one column, the highest first;
   - door open and door close;
   - the current floor and the direction.
   - The floor you chose stays lit until the car stops there.
+  - On a small screen (usable height under Kit.Lifts.Hud.SmallBelow, 420 px: a phone), the floor buttons go in a
+    2x2 grid (the highest floor first, row by row), the panel is 0.55 of the height and stands 0.35 of it up from
+    the bottom, clear of the default thumbstick's ring (93 px up from the bottom on a phone). A floor button is
+    0.0951 of the usable height there (31 px at 324 px, a 360-px phone less its inset), against 0.0532 (32 px at
+    600 px) in the desktop layout. The layout is re-chosen while the HUD is open. The arithmetic is in the comment
+    on Kit.Lifts.Hud.
 - **Floors and names** (Kit.Lifts, extended from 6a's keys; the names are a round 2 question):
   - G: 거리 STREET
   - 150: 아래층 LOWER, the UMBRA and ECLIPSE floor

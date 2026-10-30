@@ -51,8 +51,8 @@ never start, stop or repoint Rojo.
 | Port | Serves | Into |
 |---|---|---|
 | 34872 | main (the main checkout) | DALBIT, placeId `104997607967276` |
-| 34873 | b1's 5o worktree | TestPlace2, placeId `72231162201649` |
-| 34874 | b4's 6a worktree | TestPlace, placeId `135283198056591` |
+| 34873 | the testplace2 worktree (detached at the user's commit) | TestPlace2, placeId `72231162201649` |
+| 34874 | the testplace worktree (detached at the user's commit) | TestPlace, placeId `135283198056591` |
 
 DALBIT is on 34872 (main) only. The scratch places are described in
 [studio-mcp.md](studio-mcp.md).

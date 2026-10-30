@@ -387,8 +387,8 @@ end)
 -- ---------------------------------------------------------------- shared values
 test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLife's", function()
 	local shared = {
-		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "WalkSpeed", "WalkAnimRef",
-		"MovingSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
+		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "WalkSpeed", "MovingSpeed",
+		"WalkStride", "RunStride", "StrideHipHeight", "RunSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
 		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",
 		"WalkBackReach", "DriftTimeout", "SettleTime",
@@ -396,6 +396,15 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 	for _, name in shared do
 		truthy(CL[name] ~= nil, "Kit.ClubLife." .. name .. " is missing")
 		eq(N[name], CL[name], "Kit.Npc." .. name)
+	end
+end)
+
+test("the NPCs walk at their walking paces: each under RunSpeed, and the walk and run both have ids", function()
+	truthy(CL.Default.Walk ~= nil and CL.Default.Run ~= nil, "Kit.ClubLife.Default has a Walk and a Run")
+	truthy(CL.MovingSpeed < CL.RunSpeed, "MovingSpeed under RunSpeed")
+	-- at height scale 1, the strictest for a rig no shorter than the reference
+	for _, name in { "WalkSpeed", "DriftSpeed" } do
+		truthy(CL[name] < CL.RunSpeed, "Kit.ClubLife." .. name .. " under RunSpeed")
 	end
 end)
 

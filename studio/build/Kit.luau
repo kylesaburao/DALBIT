@@ -1021,14 +1021,16 @@ Kit.Atmosphere.Rain = {
 
 -- Who may cue the sky and the rain (brief 13 section 5 item 6): the place's owner (the creating user, or the
 -- creating group's owner) and every member of the staff community, through the sky panel (SkyPanel) or by chat
--- command through TextChatService. Not 6c's roleplay shift staff. Stays on the server; SkyPanel names `attribute`
--- and `remote` too (it can't require Kit).
+-- command through TextChatService. Not 6c's roleplay shift staff. The same people teleport to the lift lobbies from
+-- the panel's TELEPORT chips or /tp (Kit.Lifts.Floors' teleport spots). Stays on the server; SkyPanel names
+-- `attribute` and `remote` too (it can't require Kit).
 Kit.Atmosphere.Staff = {
 	group = 802018614,                               -- the Roblox community (group) whose members are staff
-	commands = { sky = "/sky", rain = "/rain" },     -- "/sky golden", "/rain on" and so on
+	commands = { sky = "/sky", rain = "/rain", tp = "/tp" }, -- "/sky golden", "/rain on", "/tp 181" and so on
 	attribute = "SkyStaff",                          -- true on a staff Player (set by the server), so their client
 	                                                 -- shows the sky panel; unset on anyone else
-	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires
+	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires; the server
+	                                                 -- fires it back at a teleporting player for the fade
 	gap = 0.5,                                       -- seconds: a request closer than this to the same player's last
 	                                                 -- is dropped, so a spammed chip can't thrash the cycle
 	retry = 30,                                      -- seconds between a joining player's group checks while the
@@ -1038,10 +1040,17 @@ Kit.Atmosphere.Staff = {
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look and spacing are
 -- the dance HUD's own (ReplicatedStorage.ClubLife, Kit.ClubLife.Client); its chips are the cues themselves, in
 -- these orders (each comma-joined, as Kit.ClubLife.Client.Dances). The jumps fill KeyColumns to a row; the other
--- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width.
+-- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width. The
+-- teleports (Teleports and TeleportLabels, set with Kit.Lifts below) fill KeyColumns to a row too. TIME, RAIN and
+-- TELEPORT scroll in one list under the heading, so the panel stands at most MaxHeight of the screen.
 Kit.Atmosphere.Panel = {
-	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as many columns as the rain cues' one row
-	Title = "Staff", -- the disc's label and the panel's first heading, both in letter-spaced capitals
+	KeyColumns = 3, -- the jumps' and the teleports' chips per row: the six jumps in two rows, as many columns as the
+	                -- rain cues' one row
+	Title = "Staff", -- the disc's label and the panel's first heading (alone on its row), in letter-spaced capitals
+	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
+	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
+	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
+	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
@@ -4620,10 +4629,13 @@ end
 -- player dancing. ServerScriptService.DalbitClub.ClubLife reads this table at run time and
 -- publishes Client (and Anim as Anim_<Name>) as attributes of ReplicatedStorage.ClubLife.
 Kit.ClubLife = {
-	-- Roblox's default R15 animations (the player Animate script's own), load-tested in DALBIT's
-	-- Play on 2026-10-29 (Length > 0), for the NPCs' walk, idle and sit
+	-- Roblox's default R15 animations, for the NPCs' walk, run, idle and sit: Walk and Run are the standard walk and
+	-- run a default avatar's HumanoidDescription carries (their KeyframeSequences are named 913402848_walk and
+	-- 913376220_run); Idle and Sit the player Animate script's own, load-tested in DALBIT's Play on 2026-10-29
+	-- (Length > 0)
 	Default = {
-		Walk = 507777826,
+		Walk = 913402848,
+		Run = 913376220,
 		Idle = 507766666,
 		Sit = 2506281703,
 	},
@@ -4656,8 +4668,14 @@ Kit.ClubLife = {
 	SpotReach = 1.5,            -- arrived at a spot within this
 	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
 	WalkSpeed = 8,              -- a stroll, slower than a player
-	WalkAnimRef = 8,            -- the speed the default walk's stride matches
 	MovingSpeed = 0.5,          -- above this speed the walk plays
+	-- the stride speeds (studs a second) the walk and run match at their authored rate, on a rig of StrideHipHeight;
+	-- a rig's height scale is its HipHeight over StrideHipHeight. From Roblox's R15 Animate script
+	-- (humanoidAnimateR15), whose blend was "established empirically using" this walk: it plays the walk at rate 1
+	-- where speed / 16 * 1.25 / heightScale is its normalizedWalkSpeed 0.5, and the run where it is normalizedRunSpeed 1
+	WalkStride = 16 * 0.5 / 1.25,
+	RunStride = 16 * 1 / 1.25,
+	StrideHipHeight = 2,        -- the Animate script's HumanoidHipHeight: the HipHeight of a rig at height scale 1
 	Tick = 0.2,                 -- seconds between crowd updates
 	WaypointReach = 2,          -- a step off a seat has reached its floor point within this (NpcWalk.stepOff)
 	WaypointSpacing = 4,        -- studs between a path's waypoints (PathfindingService's own default, set here so the
@@ -4780,6 +4798,10 @@ Kit.ClubLife.DriftReach = { Kit.ClubLife.SpotSpacing, 2 * Kit.ClubLife.SpotSpaci
 -- studs off its spot past which a dancer walks back on the navmesh rather than shuffling: further than any drift
 -- starts from (its longest reach, from up to SpotReach off the old spot), so only a dancer pushed off the floor's reach
 Kit.ClubLife.WalkBackReach = Kit.ClubLife.DriftReach[2] + Kit.ClubLife.SpotReach
+-- the speed (studs a second, on a rig of StrideHipHeight; times a rig's height scale) above which the run plays
+-- rather than the walk: midway between their strides, so neither plays at over half again or under three quarters of
+-- its authored rate. Every NPC's walking pace is under it.
+Kit.ClubLife.RunSpeed = (Kit.ClubLife.WalkStride + Kit.ClubLife.RunStride) / 2
 -- the HUD's type is the house's sign type
 Kit.ClubLife.Client.Font = Kit.Detail.SIGN_FONT
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
@@ -4793,7 +4815,9 @@ Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
 -- lobby, MAIN, LOWER, DoorName, SlideTime, OpenHold, Step, SpotGap, SpotRow) keep 6a's values.
 -- Floors by key (the key is what the displays and the HUD show): each with its level z, its lift lobby (a dotted path
 -- under Workspace.Dalbit.Building; a floor whose lobby is not built yet is left out of the lifts until it is), and its
--- Korean and English names (the user's round 2: place names). n, the number a floor counter runs by, is set below.
+-- Korean and English names (the user's round 2: place names), and short, a one-word English name where en is
+-- longer (the sky panel's teleport chips). n, the number a floor counter runs by, short where it is unset (en) and
+-- the staff teleport's spot are set below.
 Kit.Lifts = {
 	Floors = {
 		["150"] = { z = Plan.Z_LOWER, lobby = "Core.CoreLower.LiftLobby", ko = "아래층", en = "LOWER" }, -- the lower floor
@@ -4867,12 +4891,39 @@ Kit.Lifts = {
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
-	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the screen, so it scales on
-	-- every screen and stays a thumb's size on a phone
+	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the usable screen (the
+	-- ScreenGui's size, below Roblox's topbar inset), so it scales on every screen. S is the usable height in px.
+	-- A floor button is U x (1 - 2 Pad) x the panel's height share x S px tall, where
+	--   U = (1 - (R - 1) Gap) / (TitleRows + floorRows + 1) is a row's share of the panel's inside height,
+	--   floorRows = ceil(floors / columns) and R = floorRows + 2 rows (title, floors, doors).
+	-- With 4 floors and Pad 0.04, Gap 0.02, TitleRows 2:
+	--   desktop, one column: floorRows 4, R 6, U = 0.9 / 7 = 0.1286: a button is 0.1286 x 0.92 x 0.45 = 0.0532 S,
+	--     31.9 px at S = 600 (the Play viewport)
+	--   small, two columns: floorRows 2, R 4, U = 0.94 / 5 = 0.188: a button is 0.188 x 0.92 x 0.55 = 0.0951 S,
+	--     30.8 px at S = 324 (a 360-px phone height less a 36-px topbar inset; the inset runs 36 to 58 px)
 	Hud = {
-		Height = 0.6,           -- the panel's height, a share of the screen's: a title and up to six rows a thumb can hit
+		Height = 0.45,          -- the panel's height, a share of the usable screen's height
 		Aspect = 0.55,          -- its width over its height: a floor's number beside its two-line name
-		Margin = 0.02,          -- from the screen's right edge, a share of its width
+		FloorColumns = 1,       -- the floor buttons' columns, filled row by row with the highest floor first
+		ColumnGap = 0.04,       -- between the floor columns, a share of the panel's inside width (as DoorGap)
+		-- the small layout, for a usable height under SmallBelow: a grid of buttons, a bigger share of the height,
+		-- and the panel sits on a fixed bottom reserve instead of centred
+		SmallBelow = 420,       -- px of usable height: a phone's landscape height is at most about 430 px less its
+		                        -- 36-px inset, so 394 px or less; a tablet or a desktop window is taller than this
+		                        -- (the Play viewport is 600 px)
+		SmallColumns = 2,
+		SmallHeight = 0.55,     -- 0.55 x 324 = 178 px tall
+		SmallAspect = 1.1,      -- 196 px wide at that height: two buttons a share of 0.48 of 180 px (87 px) each
+		SmallBottom = 0.35,     -- the panel's bottom edge stands this share of the usable height up from the
+		                        -- screen's bottom: 0.35 x 324 = 113 px, 20 px over the 93 px the default
+		                        -- thumbstick's ring reaches on a phone (clear down to S = 93 / 0.35 = 266 px). The
+		                        -- top edge is then 1 - 0.55 - 0.35 = 0.10 of S (32 px) below the topbar's inset
+		Side = "Left",          -- the screen edge it sits on, "Left" or "Right": left, clear of the staff and dance
+		                        -- discs at the right edge. The desktop panel is centred in the usable height. The
+		                        -- default thumbstick's ring reaches 93 px up from the bottom edge on a phone and
+		                        -- 186 px on a tablet; the desktop panel's bottom is 0.275 of the usable height up
+		                        -- from it. Roblox's topbar buttons are in the inset the ScreenGui leaves free
+		Margin = 0.02,          -- from the Side's edge, a share of the screen's width
 		Pad = 0.04,             -- inside the panel on every side, a share of its size
 		Gap = 0.02,             -- between rows, a share of the panel's inside height
 		TitleRows = 2,          -- the title (the current floor and the direction) stands as tall as two button rows
@@ -4923,11 +4974,44 @@ if okContext then
 	-- on the deck (SkyGardenPlan.Z). The 181 lift lobby: SkyGarden.build's Core181 (Core.floor) inside the SkyGarden
 	-- model, which Workspace.DalbitContext holds (the path resolves under Workspace)
 	Kit.Lifts.Floors["181"] = { z = Plan.Z_DECK_TOP + ContextPlan.OWN.junction_gap + Plan.Z_DECK_TOP - Plan.Z_SOFFIT
-		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN" }
+		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN",
+		short = "GARDEN" }
 end
 -- each floor's counter number: its key as a number, the street's GroundN
 for key, f in Kit.Lifts.Floors do
 	f.n = tonumber(key) or Kit.Lifts.GroundN
+	f.short = f.short or f.en
+end
+-- The staff teleport's landing (the sky panel's TELEPORT chips and /tp; ServerScriptService.DalbitSky.Sky): one plan
+-- point for every floor, as the lobbies stack over one another (Lifts.start serves every floor through the same
+-- doors). The west bank's door line is the lobby's west face (Lifts.doors); the spot stands FrontStep into the lobby
+-- from it, where the NPC parties' first row stands (Lifts.front), at the lobby's middle along its length, in front of
+-- the bank's middle door, and faces into the lobby, away from the doors. Each floor's teleport is that point on its
+-- level (world space); the server stands the character's root on it by its Humanoid's HipHeight and half the root.
+Kit.Lifts.Teleport = {
+	x = Plan.LOBBY[1] + Kit.Lifts.FrontStep,
+	y = (Plan.LOBBY[2] + Plan.LOBBY[4]) / 2,
+	toward = 1, -- along plan x: into the lobby from its west face
+}
+for _, f in Kit.Lifts.Floors do
+	f.teleport = Kit.world(Kit.Lifts.Teleport.x, Kit.Lifts.Teleport.y, f.z)
+end
+-- the sky panel's teleport chips (published on SkySync's Panel): the floors lowest first, as the lifts' Floors, and
+-- each chip's label, the floor's key and its short name
+do
+	local keys = {}
+	for key in Kit.Lifts.Floors do
+		table.insert(keys, key)
+	end
+	table.sort(keys, function(a, b)
+		return Kit.Lifts.Floors[a].z < Kit.Lifts.Floors[b].z
+	end)
+	local labels = {}
+	for i, key in keys do
+		labels[i] = key .. " " .. Kit.Lifts.Floors[key].short
+	end
+	Kit.Atmosphere.Panel.Teleports = table.concat(keys, ",")
+	Kit.Atmosphere.Panel.TeleportLabels = table.concat(labels, ",")
 end
 -- the cab's ceiling light, on its Glow diffuser: the lobby ceiling's, so the cab reads as lit as the lobby it opens
 -- onto (its Range reaches the floor from the lobby's taller ceiling, so from the cab's too)
@@ -5306,8 +5390,11 @@ Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
 Kit.Npc.Fade = Kit.ClubLife.Fade
 Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
 Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
-Kit.Npc.WalkAnimRef = Kit.ClubLife.WalkAnimRef
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
+Kit.Npc.WalkStride = Kit.ClubLife.WalkStride
+Kit.Npc.RunStride = Kit.ClubLife.RunStride
+Kit.Npc.StrideHipHeight = Kit.ClubLife.StrideHipHeight
+Kit.Npc.RunSpeed = Kit.ClubLife.RunSpeed
 Kit.Npc.Tick = Kit.ClubLife.Tick
 Kit.Npc.WaypointReach = Kit.ClubLife.WaypointReach
 Kit.Npc.WaypointSpacing = Kit.ClubLife.WaypointSpacing
