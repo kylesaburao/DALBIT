@@ -1,0 +1,509 @@
+-- Offline tests of the joint helper's planner (Kit.Joint.plan) and the joints gate's geometry
+-- (Kit.Joint.audit), on plain numbers: no Roblox runtime. Kit.luau and Plan.luau are passed in as
+-- source text and loaded in a shim environment (plain stand-ins for script, require, Color3, Enum,
+-- Vector3; the part helpers are never called). Run from the repo root:
+--   luau studio/gates/tests/joints_test.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" \
+--     "$(git show origin/main:studio/build/Kit.luau)"
+-- The third argument (optional) is another Kit to compare against: every value it defines must be
+-- unchanged in the Kit under test (the helper is opt-in: nothing that exists changes).
+-- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
+local planSrc, kitSrc, baseSrc = ...
+assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source as arguments (see the header)")
+
+-- shims ---------------------------------------------------------------------------------------
+local function enumProxy(path)
+	return setmetatable({ Name = path }, {
+		__index = function(t, k)
+			local v = enumProxy(path .. "." .. tostring(k))
+			rawset(t, k, v)
+			return v
+		end,
+		__tostring = function()
+			return path
+		end,
+	})
+end
+local V3
+V3 = {
+	__index = function(v, k)
+		if k == "Magnitude" then
+			return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+		end
+		return nil
+	end,
+	__add = function(a, b)
+		return V3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
+	end,
+	__sub = function(a, b)
+		return V3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z)
+	end,
+	__mul = function(a, b)
+		if type(a) == "number" then
+			a, b = b, a
+		end
+		return V3.new(a.X * b, a.Y * b, a.Z * b)
+	end,
+}
+function V3.new(x, y, z)
+	return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V3)
+end
+
+local function load(src, name, plan)
+	local env = setmetatable({
+		script = { Parent = { Plan = "Plan" } },
+		require = function()
+			return plan
+		end,
+		Color3 = {
+			fromRGB = function(r, g, b)
+				return { R = r / 255, G = g / 255, B = b / 255 }
+			end,
+			new = function(r, g, b)
+				return { R = r, G = g, B = b }
+			end,
+		},
+		Enum = enumProxy("Enum"),
+		Vector3 = { new = V3.new, xAxis = V3.new(1, 0, 0), yAxis = V3.new(0, 1, 0), zAxis = V3.new(0, 0, 1) },
+	}, { __index = _G })
+	local f = assert(loadstring(src, name))
+	setfenv(f, env)
+	return f()
+end
+
+local Plan = load(planSrc, "Plan")
+local Kit = load(kitSrc, "Kit", Plan)
+local J, D = Kit.Joint, Kit.Detail
+
+-- checks ----------------------------------------------------------------------------------------
+local failures, checks = {}, 0
+local function check(ok, what)
+	checks += 1
+	print((ok and "pass " or "FAIL ") .. what)
+	if not ok then
+		table.insert(failures, what)
+	end
+end
+local function near(a, b, eps)
+	return math.abs(a - b) <= (eps or 1e-9)
+end
+
+-- plain vectors (as Kit's own, kept local to the test)
+local function add(a, b)
+	return { a[1] + b[1], a[2] + b[2], a[3] + b[3] }
+end
+local function sub(a, b)
+	return { a[1] - b[1], a[2] - b[2], a[3] - b[3] }
+end
+local function mul(a, s)
+	return { a[1] * s, a[2] * s, a[3] * s }
+end
+local function dot(a, b)
+	return a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+end
+local function cross(a, b)
+	return { a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1] }
+end
+local function unit(a)
+	return mul(a, 1 / math.sqrt(dot(a, a)))
+end
+
+-- planner pieces -> gate records (what the gate builds from parts)
+local function records(pieces, key, prefix, list)
+	list = list or {}
+	for i, p in pieces do
+		table.insert(list, { path = (prefix or "Run") .. "." .. p.role .. i, shape = p.shape, pos = p.centre,
+			axes = { p.x, p.y, p.z }, size = p.size, key = key or "Glass" })
+	end
+	return list
+end
+local function audit(list)
+	return J.audit(list, { up = J.UP })
+end
+local function strictlyInside(p, x, eps)
+	local q = sub(x, p.centre)
+	local axes = { p.x, p.y, p.z }
+	local l = {}
+	for i = 1, 3 do
+		l[i] = dot(q, axes[i])
+		if math.abs(l[i]) >= p.size[i] / 2 - eps then
+			return false
+		end
+	end
+	if p.shape == "Wedge" then
+		local y, z = p.size[2], p.size[3]
+		return (l[2] * z - l[3] * y) / math.sqrt(y * y + z * z) < -eps
+	end
+	return true
+end
+local function asRecord(p)
+	return { shape = p.shape, pos = p.centre, axes = { p.x, p.y, p.z }, size = p.size }
+end
+
+-- The oracle for a corner at P (incoming along a, outgoing along b, in a plane with normal n, width w,
+-- depth d): the ideal joined shape is each strip up to the mitre line. Points sampled round the
+-- corner: strictly inside the ideal must lie in a piece; strictly outside must lie in none; no point
+-- may lie strictly inside two pieces (no overlap: glass reads darker where it doubles).
+-- tee = true: a T instead (a through along a, the branch leaving P along b): the ideal is the through
+-- strip and the branch strip on its side of the through member's centre line; a number gives the
+-- through member's width when it is not w (0: a plumb cut, the branch alone up to the line).
+-- reach: the sampled half-width round P (default three widths).
+local function oracle(pieces, P, a, b, n, w, d, label, tee, reach)
+	local eps = 1e-6
+	local hw = w / 2
+	local pa, pb = cross(n, a), cross(n, b)
+	local bis = add(a, b) -- the mitre line's normal: incoming side negative
+	local side = unit(sub(b, mul(a, dot(a, b)))) -- across the through member, toward the branch
+	local function ideal(x)
+		local q = sub(x, P)
+		local dd = d / 2 - math.abs(dot(q, n))
+		if tee then
+			local inA = (type(tee) == "number" and tee or w) / 2 - math.abs(dot(q, pa))
+			local inB = math.min(hw - math.abs(dot(q, pb)), dot(q, side))
+			return math.min(dd, math.max(inA, inB))
+		end
+		local inA = math.min(hw - math.abs(dot(q, pa)), -dot(q, bis) / math.sqrt(dot(bis, bis)))
+		local inB = math.min(hw - math.abs(dot(q, pb)), dot(q, bis) / math.sqrt(dot(bis, bis)))
+		return math.min(dd, math.max(inA, inB)) -- signed margin
+	end
+	local missed, stray, doubled, samples = 0, 0, 0, 0
+	local r = reach or 3 * w
+	local steps = 41
+	for i = 0, steps do
+		for j = 0, steps do
+			for k = 0, 4 do
+				-- an irrational shift keeps samples off the faces
+				local x = add(P, add(add(mul(a, -r + 2 * r * (i + 0.137) / steps), mul(pa, -r + 2 * r * (j + 0.291) / steps)),
+					mul(n, d * (k - 2 + 0.173) / 5)))
+				local m = ideal(x)
+				local count, touched = 0, false
+				for _, p in pieces do
+					if strictlyInside(p, x, eps) then
+						count += 1
+					end
+					if J.distTo(asRecord(p), x) <= eps then
+						touched = true
+					end
+				end
+				samples += 1
+				if m > eps and not touched then
+					missed += 1
+				end
+				if m < -eps and count > 0 then
+					stray += 1
+				end
+				if count > 1 then
+					doubled += 1
+				end
+			end
+		end
+	end
+	check(missed == 0 and stray == 0 and doubled == 0, string.format(
+		"%s: %d samples, %d open inside the ideal, %d solid outside it, %d doubled", label, samples, missed, stray,
+		doubled))
+end
+
+local function count(pieces, role, shape)
+	local c = 0
+	for _, p in pieces do
+		if p.role == role and (shape == nil or p.shape == shape) then
+			c += 1
+		end
+	end
+	return c
+end
+local function clean(res, label, kind, n)
+	check(#res.offenders == 0 and (kind == nil or res.joints[kind] == n), string.format(
+		"%s: gate %d offenders, joints corner %d tee %d end %d lap %d", label, #res.offenders, res.joints.corner,
+		res.joints.tee, res.joints["end"], res.joints.lap))
+end
+local function flagged(res, label, field, value)
+	local o = res.offenders[1]
+	check(#res.offenders == 1 and near(o[field], value, 1e-6), string.format("%s: gate flags %s %.4f (want %.4f), %d offenders",
+		label, field, o and o[field] or -1, value, #res.offenders))
+end
+
+local G, H = D.GLASS_T, Plan.BALUSTRADE_H
+local glass = { across = G, z0 = 0, z1 = H }
+local X, Y, Z, UP = { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 }, J.UP
+
+-- 1. L corner, each right-angle rule -----------------------------------------------------------
+do
+	local pts = { { 0, 0 }, { 10, 0 }, { 10, 8 } }
+	local butt = J.plan(pts, glass)
+	local m1, m2 = butt[1], butt[2]
+	check(#butt == 2 and near(m1.centre[1] + m1.size[1] / 2, 10 + G / 2) and near(m2.centre[2] - m2.size[1] / 2, G / 2),
+		"L butt: the incoming member runs to the other's outer face, the outgoing starts on its inner face")
+	check(near(m1.centre[3], H / 2) and near(m1.size[2], H) and near(m1.size[3], G), "L butt: section and band")
+	oracle(butt, { 10, 0, H / 2 }, X, Y, UP, G, H, "L butt")
+	clean(audit(records(butt)), "L butt", "corner", 1)
+	local out = J.plan(pts, glass, { through = "out" })
+	oracle(out, { 10, 0, H / 2 }, X, Y, UP, G, H, "L butt, outgoing through")
+	clean(audit(records(out)), "L butt, outgoing through", "corner", 1)
+	local block = J.plan(pts, glass, { corner = "block" })
+	check(count(block, "corner", "Block") == 1, "L block: one corner block")
+	oracle(block, { 10, 0, H / 2 }, X, Y, UP, G, H, "L block")
+	clean(audit(records(block)), "L block", "corner", 1)
+	local mitre = J.plan(pts, glass, { corner = "mitre" })
+	check(count(mitre, "corner", "Wedge") == 2, "L mitre: two wedges")
+	oracle(mitre, { 10, 0, H / 2 }, X, Y, UP, G, H, "L mitre")
+	clean(audit(records(mitre)), "L mitre", "corner", 1)
+end
+
+-- 2. A 135-degree corner (the user's angled glass dividers) -------------------------------------
+do
+	local s = math.sqrt(0.5)
+	local pts = { { 0, 0 }, { 10, 0 }, { 10 + 8 * s, 8 * s } }
+	local p = J.plan(pts, glass)
+	check(count(p, "corner", "Wedge") == 2, "135: mitred with two wedges")
+	oracle(p, { 10, 0, H / 2 }, X, { s, s, 0 }, UP, G, H, "135 mitre")
+	clean(audit(records(p)), "135 mitre", "corner", 1)
+	-- a sharp turn (45-degree inside angle) and a shallow one
+	local sharp = J.plan({ { 0, 0 }, { 10, 0 }, { 10 - 8 * s, 8 * s } }, glass)
+	oracle(sharp, { 10, 0, H / 2 }, X, { -s, s, 0 }, UP, G, H, "45 inside mitre")
+	clean(audit(records(sharp)), "45 inside mitre", "corner", 1)
+	local c, sn = math.cos(math.rad(10)), math.sin(math.rad(10))
+	local shallow = J.plan({ { 0, 0 }, { 10, 0 }, { 10 + 8 * c, 8 * sn } }, glass)
+	oracle(shallow, { 10, 0, H / 2 }, X, { c, sn, 0 }, UP, G, H, "170 mitre")
+	clean(audit(records(shallow)), "170 mitre", "corner", 1)
+end
+
+-- 3. A closed loop -----------------------------------------------------------------------------
+do
+	local pts = { { 0, 0 }, { 10, 0 }, { 14, 4 }, { 14, 10 }, { 0, 10 } }
+	local p = J.plan(pts, glass, { closed = true })
+	check(count(p, "member") == 5 and count(p, "corner", "Wedge") == 4, "loop: five members, two mitred corners")
+	clean(audit(records(p)), "loop", "corner", 5)
+	local s = math.sqrt(0.5)
+	oracle(p, { 10, 0, H / 2 }, X, { s, s, 0 }, UP, G, H, "loop, mitred corner")
+	oracle(p, { 0, 0, H / 2 }, { 0, -1, 0 }, X, UP, G, H, "loop, closing corner")
+	-- traversed the other way: the same shape
+	local back = J.plan({ pts[5], pts[4], pts[3], pts[2], pts[1] }, glass, { closed = true })
+	clean(audit(records(back)), "loop reversed", "corner", 5)
+end
+
+-- 4. A T, square and angled -------------------------------------------------------------------
+do
+	local through = J.plan({ { 0, 0 }, { 20, 0 } }, glass)
+	local branch = J.plan({ { 10, 0 }, { 10, 8 } }, glass, { start = { abut = G, across = X } })
+	check(near(branch[1].centre[2] - branch[1].size[1] / 2, G / 2), "T: the branch stops on the through member's face")
+	local list = records(through, "Glass", "Through")
+	records(branch, "Glass", "Branch", list)
+	clean(audit(list), "T", "tee", 1)
+	local s = math.sqrt(0.5)
+	local angled = J.plan({ { 10, 0 }, { 16, 6 } }, glass, { start = { abut = G, across = X } })
+	local l2 = records(through, "Glass", "Through")
+	records(angled, "Glass", "Angled", l2)
+	clean(audit(l2), "T at 45 degrees", "tee", 1)
+	check(count(angled, "corner", "Wedge") == 1 and count(branch, "corner") == 0,
+		"T: a wedge fills the far side at 45 degrees, none when square")
+	local both = table.clone(through)
+	for _, p in angled do
+		table.insert(both, p)
+	end
+	oracle(both, { 10, 0, H / 2 }, X, { s, s, 0 }, UP, G, H, "T at 45 degrees", true)
+	local sq = table.clone(through)
+	table.insert(sq, branch[1])
+	oracle(sq, { 10, 0, H / 2 }, X, Y, UP, G, H, "T square", true)
+	-- the branch at the finish end, arriving the other way
+	local arriving = J.plan({ { 4, 6 }, { 10, 0 } }, glass, { finish = { abut = G, across = X } })
+	local l3 = records(through, "Glass", "Through")
+	records(arriving, "Glass", "Arriving", l3)
+	clean(audit(l3), "T at 45 degrees, at the finish end", "tee", 1)
+end
+
+-- 4b. A plumb cut: a pitched member (a sloped stair guard, drawn in its glass plane) whose ends stop
+-- on the vertical line through their points: abut a zero-width member running up --------------------
+do
+	local hGuard = Plan.STAIR_RISER + Plan.LANDING_SLAB + H -- a guard's height across its slope
+	local pitch = { across = hGuard, depth = G, normal = X }
+	local rise = Plan.STAIR_RISER * 10 / Plan.STAIR_TREAD -- ten studs of run at the stair's pitch
+	local p0, p1 = { 0, 0, 0 }, { 0, 10, rise }
+	local plumb = { abut = 0, across = UP }
+	local p = J.plan({ p0, p1 }, pitch, { start = plumb, finish = plumb })
+	check(count(p, "corner", "Wedge") == 2, "plumb cut: a wedge at each end of a pitched member")
+	local u = unit(sub(p1, p0))
+	oracle(p, p0, UP, u, X, hGuard, G, "plumb cut, the low end", 0, 10 / 2)
+	oracle(p, p1, UP, mul(u, -1), X, hGuard, G, "plumb cut, the high end", 0, 10 / 2)
+end
+
+-- 5. Free ends --------------------------------------------------------------------------------
+do
+	local p = J.plan({ { 2, 3 }, { 9, 3 } }, glass)
+	check(near(p[1].centre[1] - p[1].size[1] / 2, 2) and near(p[1].centre[1] + p[1].size[1] / 2, 9),
+		"free ends stop on their points")
+	local e = J.plan({ { 2, 3 }, { 9, 3 } }, glass, { start = { extend = G }, finish = { extend = -G } })
+	check(near(e[1].centre[1] - e[1].size[1] / 2, 2 - G) and near(e[1].centre[1] + e[1].size[1] / 2, 9 - G),
+		"extend runs past (or short of) the point")
+	local res = audit(records(p))
+	check(#res.offenders == 0 and res.joints.corner + res.joints.tee + res.joints["end"] == 0, "a lone run: no joints")
+end
+
+-- 6. The LED right angle on a wall (horizontal meets vertical, same depth) -----------------------
+do
+	local led = { across = D.GLOW_W, depth = D.DIFFUSER_T } -- face width on the wall, depth off it
+	local y = -D.DIFFUSER_T / 2 -- the wall's face at plan y = 0, the strip on its south side
+	local p = J.plan({ { 0, y, 3 }, { 10, y, 3 }, { 10, y, 8 } }, led)
+	check(near(p[1].centre[2], y) and near(p[2].centre[2], y) and near(math.abs(p[1].y[2]), 1),
+		"LED: both strips at one depth, the normal off the wall")
+	check(near(p[1].centre[1] + p[1].size[1] / 2, 10 + D.GLOW_W / 2) and near(p[2].centre[3] - p[2].size[1] / 2, 3 + D.GLOW_W / 2),
+		"LED: the horizontal strip runs to the vertical one's outer edge, the vertical starts on its top")
+	oracle(p, { 10, y, 3 }, X, Z, Y, D.GLOW_W, D.DIFFUSER_T, "LED corner")
+	clean(audit(records(p, "Neon")), "LED corner", "corner", 1)
+	-- a straight vertical strip needs its normal
+	local ok = pcall(J.plan, { { 0, y, 0 }, { 0, y, 5 } }, led)
+	local ok2, v = pcall(J.plan, { { 0, y, 0 }, { 0, y, 5 } }, { across = D.GLOW_W, depth = D.DIFFUSER_T, normal = Y })
+	check(not ok and ok2 and #v == 1, "a straight vertical strip asks for section.normal and builds with it")
+end
+
+-- 7. The gate flags deliberate faults ------------------------------------------------------------
+local function moved(pieces, i, by)
+	local out = table.clone(pieces)
+	out[i] = table.clone(pieces[i])
+	out[i].centre = add(pieces[i].centre, by)
+	return out
+end
+local function grown(pieces, i, by)
+	local out = table.clone(pieces)
+	local p = table.clone(pieces[i])
+	p.size = { p.size[1] + by, p.size[2], p.size[3] }
+	p.centre = add(p.centre, mul(p.x, by / 2))
+	out[i] = p
+	return out
+end
+do
+	local L = J.plan({ { 0, 0 }, { 10, 0 }, { 10, 8 } }, glass)
+	local fault = 0.2
+	flagged(audit(records(moved(L, 2, { 0, fault, 0 }))), "L, the outgoing member short by 0.2", "gap", fault)
+	flagged(audit(records(grown(L, 1, fault))), "L, the through member 0.2 past the other's outer face", "plane", fault)
+	flagged(audit(records(moved(L, 2, { 0, 0, fault }))), "L, the outgoing member 0.2 high", "height", fault)
+	-- the old way: both members run to the centre-line point (Kit.segment, Kit.box to the corner)
+	local old = {
+		{ shape = "Block", role = "member", centre = { 5, 0, H / 2 }, x = X, y = UP, z = cross(X, UP), size = { 10, H, G } },
+		{ shape = "Block", role = "member", centre = { 10, 4, H / 2 }, x = Y, y = UP, z = cross(Y, UP), size = { 8, H, G } },
+	}
+	flagged(audit(records(old)), "L to the centre-line point (the old way)", "gap", G / 2)
+	-- 135 degrees, both to the centre-line point: the outer notch
+	local s = math.sqrt(0.5)
+	local b = { s, s, 0 }
+	local old135 = {
+		old[1],
+		{ shape = "Block", role = "member", centre = add({ 10, 0, H / 2 }, mul(b, 4)), x = b, y = UP, z = cross(b, UP), size = { 8, H, G } },
+	}
+	flagged(audit(records(old135)), "135 to the centre-line point (the old way)", "gap", G / 2 * math.tan(math.rad(22.5)))
+	-- two panels end to end, one 0.1 off the line (stepped) and one with a 0.1 gap
+	local a1 = J.plan({ { 0, 0 }, { 10, 0 } }, glass)
+	local a2 = J.plan({ { 10, 0 }, { 20, 0 } }, glass)
+	local list = records(a1, "Glass", "A")
+	records(moved(a2, 1, { 0, 0.1, 0 }), "Glass", "B", list)
+	flagged(audit(list), "end to end, 0.1 out of plane", "plane", 0.1)
+	local l2 = records(a1, "Glass", "A")
+	records(moved(a2, 1, { 0.1, 0, 0 }), "Glass", "B", l2)
+	flagged(audit(l2), "end to end, a 0.1 gap", "gap", 0.1)
+	local l3 = records(a1, "Glass", "A")
+	records(a2, "Glass", "B", l3)
+	clean(audit(l3), "end to end, flush", "end", 1)
+	-- the same gap filled by a mullion (another finish): met, not open
+	local l4 = records(a1, "Glass", "A")
+	records(moved(a2, 1, { D.MULLION, 0, 0 }), "Glass", "B", l4)
+	table.insert(l4, { path = "Mullion", shape = "Block", pos = { 10 + D.MULLION / 2, 0, H / 2 }, axes = { X, Y, Z },
+		size = { D.MULLION, D.MULLION_D, H }, key = "Metal" })
+	local r4 = audit(l4)
+	check(#r4.offenders == 0 and r4.met >= 1, "end to end across a mullion: met, no offender")
+	-- the LED strips at different depths (the user's second capture)
+	local led = { across = D.GLOW_W, depth = D.DIFFUSER_T }
+	local y = -D.DIFFUSER_T / 2
+	local p = J.plan({ { 0, y, 3 }, { 10, y, 3 }, { 10, y, 8 } }, led)
+	flagged(audit(records(moved(p, 2, { 0, -0.05, 0 }), "Neon")), "LED corner, the vertical strip 0.05 prouder", "plane", 0.05)
+	-- a T whose branch stops 0.2 short
+	local through = J.plan({ { 0, 0 }, { 20, 0 } }, glass)
+	local branch = J.plan({ { 10, 0 }, { 10, 8 } }, glass, { start = { abut = G, across = X } })
+	local l5 = records(through, "Glass", "Through")
+	records(moved(branch, 1, { 0, 0.2, 0 }), "Glass", "Branch", l5)
+	flagged(audit(l5), "T, the branch 0.2 short", "gap", 0.2)
+	-- a member shorter than JOINT_REACH (a 1-stud bay of ECLIPSE's glass lines): the neighbours past its
+	-- far end are in reach too, and its far end makes no joint with the corner at its near end
+	local line = { across = D.CLUB_LINE, z0 = 0, z1 = D.CLUB_LINE }
+	local shortL = J.plan({ { 0, 0 }, { 1, 0 }, { 1, 8 } }, line)
+	local nextRun = J.plan({ { 1, 0 }, { 7, 0 } }, line, { start = { abut = D.CLUB_LINE, across = Y } })
+	local l7 = records(shortL, "Neon", "Short")
+	records(nextRun, "Neon", "Next", l7)
+	clean(audit(l7), "a member shorter than JOINT_REACH, then an L and an end-to-end run", "end", 1)
+	-- a different family (another finish) is not paired
+	local l6 = records(moved(L, 2, { 0, fault, 0 }))
+	l6[2].key = "Metal"
+	check(#audit(l6).offenders == 0, "members of different finishes are not paired")
+	-- a T with a short arm: a sill (MULLION_D deep, MULLION high) running on past a mullion's face (a
+	-- facade wing line's first bay) to end on another part (the portal glass, another finish); the
+	-- same sill ending free is a stub
+	local function box(path, c, size, key)
+		return { path = path, shape = "Block", pos = c, axes = { X, Y, Z }, size = size, key = key or "Metal" }
+	end
+	local arm = 1 -- the sill's run past the mullion's centre line, under JOINT_REACH
+	local sill = box("Sill", { 10 / 2, 0, D.MULLION / 2 }, { 10, D.MULLION_D, D.MULLION })
+	local mullion = box("Mullion", { arm, 0, H / 2 }, { D.MULLION, D.MULLION_D, H })
+	local endGlass = box("EndGlass", { -G / 2, 0, H / 2 }, { G, 4 * D.MULLION_D, H }, "Glass")
+	local onGlass = audit({ sill, mullion, endGlass })
+	check(#onGlass.offenders == 0 and onGlass.joints.tee >= 1, string.format(
+		"a sill running on past a mullion to end on another part is a T: %d offenders, %d tees", #onGlass.offenders,
+		onGlass.joints.tee))
+	flagged(audit({ sill, mullion }), "the same sill ending free past the mullion is a stub", "plane",
+		arm - D.MULLION / 2)
+end
+
+-- 8. Recognition: what the gate reads as a linear member ------------------------------------------
+do
+	local function rec(size)
+		return { shape = "Block", pos = { 0, 0, 0 }, axes = { X, Y, Z }, size = size, key = "k" }
+	end
+	check(#J.views(rec({ 10, 0.3, 0.3 }), UP) == 1, "a rail is a bar")
+	check(#J.views(rec({ 10, 0.3, H }), UP) == 2, "an upright glass panel is a run and a stack")
+	check(#J.views(rec({ 4, 4, D.FINISH_T }), UP) == 0, "a floor tile is not a member")
+	check(#J.views(rec({ 2, 2, 2 }), UP) == 0, "a cube is not a member")
+	check(#J.views(rec({ 0.1, 0.3, 8 }), UP) == 1 and J.views(rec({ 0.1, 0.3, 8 }), UP)[1].axis == Z,
+		"a vertical strip is a bar up its length")
+end
+
+-- 9. Kit is otherwise unchanged (the helper is opt-in) -------------------------------------------
+if baseSrc then
+	local Base = load(baseSrc, "KitBase", Plan)
+	local diffs = {}
+	local function same(a, b, path, seen)
+		if type(a) ~= type(b) then
+			table.insert(diffs, path)
+			return
+		end
+		if type(a) == "table" then
+			if seen[a] then
+				return
+			end
+			seen[a] = true
+			for k, v in a do
+				same(v, b[k], path .. "." .. tostring(k), seen)
+			end
+		elseif type(a) == "function" then
+			return -- code: compared by the snapshots in Studio
+		elseif a ~= b and not (type(a) == "number" and a ~= a and b ~= b) then
+			table.insert(diffs, path)
+		end
+	end
+	for k, v in Base do
+		if k ~= "Plan" then
+			same(v, Kit[k], "Kit." .. tostring(k), {})
+		end
+	end
+	local added = {}
+	for k in Kit.Detail do
+		if Base.Detail[k] == nil then
+			table.insert(added, k)
+		end
+	end
+	table.sort(added)
+	check(#diffs == 0, "every value of the base Kit is unchanged (" .. #diffs .. " differ" ..
+		(#diffs > 0 and (": " .. table.concat(diffs, ", ")) or "") .. "); new Detail: " .. table.concat(added, ", "))
+end
+
+print(string.format("%d checks, %d failures", checks, #failures))
+if #failures > 0 then
+	error("FAILED: " .. table.concat(failures, "; "))
+end
+print("ALL PASS")
