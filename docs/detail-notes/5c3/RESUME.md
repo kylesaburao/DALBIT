@@ -30,11 +30,11 @@ b2 HOLDS THE PLACE for 5j, then 5c3. b3 (5d) is next in line, then b4 (6a). Keep
 
 ## Next steps, in order
 1. **Fix the duplicate Kit.Detail names.** Rename the 5c3 ones (hall's TABLET_* → HOST_TABLET_*, service's TIN_*, MEAT_CUTS and CUP_* → prefixed names), update their users, and add a duplicate-name check to a test. Re-run the mock; Lower/Eclipse must then be unchanged.
-2. **Brief 08 item 25** (agent "item25" on branch 5c3-item25):
+2. **Brief 08 item 25: DONE and merged into 5c3** (784cd09). The mock now gives 50,351 parts, 386 lights, 233 shadowed (+7 RoomDown lights). It was built by agent "item25" on branch 5c3-item25:
    - a dim, warm hidden light per private room (ROOM_DOWNLIGHTS in render_plan, Kit.Light.RoomDown, no shadows);
    - the dolsot steam on the engine's smoke texture;
    - the director's nit: name the bare 3 and 4 passed to roomTrim at Build.luau about 2528 and 2537.
-   Merge the branch to 5c3, then to main.
+   Merged to 5c3; it reaches main with the next merge. The steam change also reaches the kitchen stockpots, and the 3 and 4 are now ROOM_FACE_S/E/N/W. Its open question: north room 4's east bay (the table at 138) gets no room light, because column B3 sits between its two tables. Keep one light per room, as the user asked, and note it at the end review.
 3. **The joints gate refinement** (agent "gate" on branch 5c3-gate):
    - scope by family: structural, plus Material Glass, plus Neon strips, plus named trims;
    - parallel members offset by more than their sections aren't a joint;
