@@ -1675,6 +1675,21 @@ car (LiftCar), seated, dead or already teleporting; otherwise it fades the
 player's screen to black (Panel.TeleportFadeOut, 0.5 s; a black sheet in
 the ScreenGui TeleportFade, above the panel), streams the spot in, moves
 the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
+Emote wheel (phase 5q, DECISIONS 5q-b4-3): a black glass disc of slice chips
+in the lift HUD's look (every colour, transparency, font and line width read
+from ReplicatedStorage.DalbitDisplay, Kit.Display), opened by a small glass
+disc "이모트 Emote" on the right edge (Kit.Emotes.ButtonSlot 2 steps above
+the dance disc's spot) or by the key B (Kit.Emotes.Key); a tap works on
+touch. Its slices are Kit.Emotes.List in three pages the hub steps through
+(Gestures, Dances, Classic): the 6a and 6e animations a player can use (Toast,
+Bow and the eight dances, by Kit.Npc.Anim key) and Roblox's default emotes
+(wave, point, cheer, laugh, dance, dance2, dance3, by Humanoid:PlayEmote). A
+press anywhere in a slice's wedge plays it on the player's own Animator (Action
+priority); the same slice again stops it; one emote at a time. It ends on
+walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
+death or respawn. Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel and
+Wheel (the slice geometry); ServerScriptService.DalbitPlayer.Emotes publishes
+the values on ReplicatedStorage.DalbitPlayer.Emotes.
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
 script string uses it (the user, 2026-10-29). Separate words with a space or
 a line break instead.
@@ -2359,7 +2374,8 @@ and ReplicatedStorage.DalbitSky (sections 9, 13, 15), ServerScriptService.
 DalbitPlayer and ReplicatedStorage.DalbitPlayer (Sprint: while Shift is held
 a player's WalkSpeed is its spawn WalkSpeed times Kit.Player.SprintScale,
 published on ReplicatedStorage.DalbitPlayer.Config; Shift Lock is off,
-StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's), and the ECLIPSE life
+StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's; the emote
+wheel, EmoteWheel with Wheel and the server's Emotes, section 15), and the ECLIPSE life
 scripts (section 14); at run time the servers make ReplicatedStorage.SoundSync
 and ReplicatedStorage.SkySync. ServerStorage also holds the 5c1 backups,
 deleted under docs/prompts/10-preview-publish.md after the director's review:
