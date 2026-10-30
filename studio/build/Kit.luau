@@ -329,7 +329,8 @@ Kit.Sound.Assets = {
 		why = "the hall DJ: deep house for an arrival hall", volume = 0.5 },
 	MusicDining = { id = 1842214884, name = "Mellowment (APM)",
 		why = "quiet music in the dining zones: the longer, mellower of the two APM candidates", volume = 0.3 },
-	Sizzle = { id = 9114542867, name = "Fry Or Sizzle 1 (PSE)", why = "the grills in the dining zones", volume = 0.3 },
+	Sizzle = { id = 9114542867, name = "Fry Or Sizzle 1 (PSE)", why = "the grill tables: the first sizzle loop",
+		volume = 0.3 },
 	Wind = { id = 9114057128, name = "Desert Wind Whistley Light Gusts 2 (PSE)", why = "wind in the open portal",
 		volume = 0.4 },
 	Leaves = { id = 9116248034, name = "Leaf Movement 3 (PSE)", why = "the portal garden's trees; no birds at 600 m",
@@ -337,39 +338,552 @@ Kit.Sound.Assets = {
 	MusicLower = { id = 110831173378858, name = "Moonlight Lounge (DistroKid)",
 		why = "deeper, slower music on the lower floor; Dalbit is moonlight", volume = 0.35 },
 	BarWalla = { id = 9112746607, name = "Bar Walla Los Angeles 1 (PSE)",
-		why = "bar sounds on the lower floor, low so the talk stays a murmur", volume = 0.15 },
+		why = "HWA's walla: a small crowd at a bar with glass and ice, low so the talk stays a murmur", volume = 0.15 },
 	MusicEclipse = { id = 132406979286759, name = "Modern Techno Instrumental Mix (DistroKid)",
 		why = "the club's set: the longest techno candidate, so the fewest repeats", volume = 0.8 },
 	MusicUmbra = { id = 92315202227466, name = "Blue Hour Jazz (DistroKid)", why = "low, close jazz in the speakeasy at dusk",
 		volume = 0.3 },
 	UmbraTone = { id = 9125446543, name = "Deep AC Hum 1 (PSE)", why = "UMBRA's low room tone", volume = 0.15 },
+
+	-- playlist tracks (DECISIONS 5d-10), each at its zone's in-use track's volume; the user's Play review is the
+	-- audition
+	DjSmoothHorizon = { id = 129946272187651, name = "Smooth Horizon (DistroKid, Aura Veraz)",
+		why = "the hall DJ: the in-use track's deep-house lounge family, smooth", volume = 0.5 },
+	DjAfterhours = { id = 136675939357510, name = "Afterhours Vibe (DistroKid, Aura Veraz)",
+		why = "the hall DJ: the same album, an after-hours tone for the evening", volume = 0.5 },
+	DjSerenityBay = { id = 102043756780351, name = "Serenity Bay (DistroKid, Chillout Lounge Music)",
+		why = "the hall DJ: over four minutes of lounge house, so few changes", volume = 0.5 },
+	DjHouseInTheSky = { id = 1835490471, name = "House In The Sky (APM, After In Paris)",
+		why = "the hall DJ: an APM nu-jazz house cue (a Roblox-held catalogue) named for a tower in the sky",
+		volume = 0.5 },
+	DiningQuietJazz = { id = 122197983100024, name = "Quiet Jazz for Restaurant Nights (DistroKid, ARVO Ambient Field)",
+		why = "the dining zones: quiet restaurant jazz, over four minutes", volume = 0.3 },
+	DiningTableForTwo = { id = 134524664210033, name = "Table for Two (DistroKid, ARVO Ambient Field)",
+		why = "the dining zones: the same restaurant-jazz album", volume = 0.3 },
+	DiningNearTheWindow = { id = 138384476501129, name = "Background Jazz Near the Window (DistroKid, ARVO Ambient Field)",
+		why = "the dining zones: the same album; tables by the glass", volume = 0.3 },
+	DiningWaiting = { id = 1837629598, name = "Waiting (APM, Richard Brown)",
+		why = "the dining zones: an APM minimal ambient cue, the quiet future among the jazz", volume = 0.3 },
+	HwaMoonlightRomance = { id = 80000517899797, name = "Moonlight Lounge Romance (DistroKid, Lounge Music Serenity)",
+		why = "the lower floor: slow late-night lounge; Dalbit is moonlight", volume = 0.35 },
+	HwaMoonlightWhisper = { id = 80001685221451, name = "Moonlight Whisper Lounge (DistroKid, Diana Jonews)",
+		why = "the lower floor: the longest slow lounge track (5.9 min)", volume = 0.35 },
+	HwaPlaceWithoutTime = { id = 119722312754654, name = "A Place Without Time (DistroKid, Nym.o)",
+		why = "the lower floor: downtempo electronica, deep and slow, more future than jazz", volume = 0.35 },
+	EclipseDarkTechno = { id = 81363891323914, name = "Dark Techno (DistroKid, Oro Loco)",
+		why = "the club's set: the in-use track's album, six minutes of dark techno", volume = 0.8 },
+	EclipseDarkHouse = { id = 130686419149176, name = "Club Music 2026 Dark House (DistroKid, Oro Loco)",
+		why = "the club's set: the same album, five minutes of dark house", volume = 0.8 },
+	EclipseTechnoPulse = { id = 80225919436233, name = "Deep House Techno Pulse (DistroKid, Deep House Sanctuary)",
+		why = "the club's set: five minutes of deep house techno", volume = 0.8 },
+	EclipseMinimalTechno = { id = 95955214052101, name = "Deep Focus Futuristic Minimal Techno (DistroKid, Love Sleep Repeat)",
+		why = "the club's set: futuristic, restrained minimal techno", volume = 0.8 },
+	UmbraEmptyJazzBar = { id = 135265275902947, name = "Empty Jazz Bar (DistroKid, NOIR TOM JAZZ)",
+		why = "the speakeasy: the in-use track's album, low sax", volume = 0.3 },
+	UmbraPianoBarJazz = { id = 1841984324, name = "Piano Bar Jazz (b) (APM, KPM Main Series)",
+		why = "the speakeasy: APM smooth piano-bar jazz, nearly four minutes", volume = 0.3 },
+	UmbraSeatNearStage = { id = 123478785061928, name = "A Seat Near the Stage (DistroKid, NY Piano Lounge)",
+		why = "the speakeasy: a late-night piano trio", volume = 0.3 },
+
+	-- the grill tables' second and third sizzle loops (DECISIONS 5d-11), at the first's volume
+	Sizzle2 = { id = 9114542880, name = "Fry Or Sizzle 2 (PSE)",
+		why = "the grill tables: the second sizzle loop, the same session as the first, 32 s", volume = 0.3 },
+	Sizzle3 = { id = 93132518920784, name = "Frying Halloumi Cheese (DistroKid, Human Sound Recorder)",
+		why = "the grill tables: the third sizzle loop, 72 s; the only other long pan sizzle in the library "
+			.. "(not auditioned: the user's Play review decides)", volume = 0.3 },
+	-- the walla beds (DECISIONS 5d-11); HWA's is BarWalla above
+	WallaDining = { id = 9112862817, name = "Restaurant Ambience 4 (PSE)",
+		why = "the dining zones' murmur: distant silverware and glass, a 61 s loop", volume = 0.2 },
+	WallaUmbra = { id = 9112832954, name = "Murmur Walla 1 (PSE)",
+		why = "the speakeasy's murmur: a small group, subdued, a 56 s loop", volume = 0.12 },
+	-- the city at the portal (DECISIONS 5d-12); lowpass: an AudioFilter's cut-off (Hz) after the player
+	Traffic = { id = 9112798079, name = "Japanese Traffic 3 (PSE)",
+		why = "far traffic at the portal's open ends: a hotel's 5th-floor recording, the highest in the library, "
+			.. "low-passed to read as 600 m down", volume = 0.35, lowpass = 700 },
+	Gusts = { id = 9113286969, name = "Barstow Wind Light Blustery Low Howl 2 (PSE)",
+		why = "gusts at the portal's open ends, lower than the portal's whistling wind", volume = 0.3 },
+	TaxiHum = { id = 9125548429, name = "Energy Pass Bys Slow Buzzing Synth Drone Hum (PSE, 27 s)",
+		why = "an air taxi's hover hum: a soft synth drone, quiet future", volume = 0.5 },
+	TaxiHumAlt = { id = 9125548393, name = "Energy Pass Bys Slow Buzzing Synth Drone Hum (PSE, 28 s)",
+		why = "the same hum's other take, on every other craft so neighbouring craft don't play one loop", volume = 0.5 },
+	-- the small sounds (DECISIONS 5d-17): one-shots
+	FlushOpen = { id = 9119569390, name = "Stairwell Door 1 (PSE)",
+		why = "the ECLIPSE flush door opening: a heavy metal door and its latch", volume = 0.5 },
+	FlushClose = { id = 9114153594, name = "Door Slams 8 (PSE)",
+		why = "the ECLIPSE flush door closing: the heavy thud and latch", volume = 0.5 },
+	BookcaseOpen = { id = 9114135682, name = "Door Creak 1 (PSE)",
+		why = "UMBRA's bookcase doors opening: a short wood creak (2.3 s)", volume = 0.4 },
+	BookcaseClose = { id = 9120838740, name = "Wood Door Creak Squeak 1 (PSE)",
+		why = "UMBRA's bookcase doors closing: a wood creak and squeak", volume = 0.4 },
+	LiftDing = { id = 9114302479, name = "Elevator Bell Synth Chimes 11 (PSE)",
+		why = "a lift arriving in the lift lobby: a pure synth chime, no door noise (the lifts are scenery)",
+		volume = 0.4 },
+	ChairScrape1 = { id = 9113776616, name = "Chair Scrape 1 (PSE)", why = "a chair pushed on a hard floor as someone sits",
+		volume = 0.4 },
+	ChairScrape3 = { id = 9113776775, name = "Chair Scrape 3 (PSE)", why = "the scrape's variant, so sitting doesn't repeat",
+		volume = 0.4 },
+	KitchenPanRattle = { id = 9125720578, name = "Pan Rattle Movement On Stove Placing On Off (PSE)",
+		why = "kitchen bustle: a pan set on the range", volume = 0.35 },
+	KitchenPanScrape = { id = 9114542854, name = "Fry Pan Scrape Stove 1 (PSE)", why = "kitchen bustle: a pan scraped",
+		volume = 0.35 },
+	KitchenPlate = { id = 9117654146, name = "Plate China Or Ceramic 1 (PSE)", why = "kitchen bustle: a plate set down",
+		volume = 0.35 },
+	KitchenPlates = { id = 9117656067, name = "Plates Moving Dishes 1 (PSE)",
+		why = "kitchen bustle: plates and utensils moved (7 s)", volume = 0.3 },
+	KitchenPots = { id = 9117857275, name = "Pots And Pans 2 (PSE)", why = "kitchen bustle: a muffled pots-and-pans clatter",
+		volume = 0.25 },
+	-- UMBRA's fire and gramophone (DECISIONS 5d-17): loops
+	Fire = { id = 9112780193, name = "Fireplace Constant Burning Flame 1 (PSE)",
+		why = "UMBRA's fireplace: a crackly constant flame, a 36 s loop", volume = 0.35 },
+	Record = { id = 1847366261, name = "Shellac Record Noise (APM)",
+		why = "UMBRA's gramophone under the jazz: 78 rpm surface noise, a gramophone's own records, 92 s "
+			.. "(not auditioned)", volume = 0.15 },
+	-- rain (DECISIONS 5d-15): loops; the lower floor's a quieter recording at a lower volume
+	RainGlass = { id = 9112856881, name = "Rain On Window 1 (PSE)",
+		why = "rain on the main floor's glass and into the portal: medium-heavy rain on a window", volume = 0.4 },
+	RainLower = { id = 9112858540, name = "Rain Through Nearly Closed Window 1 (PSE)",
+		why = "rain heard on the lower floor: distant and constant, quieter than the main floor's", volume = 0.2 },
 }
+-- The walla (DECISIONS 5d-11, agreed with 6a): per walla zone of Kit.Sound.Zones, the asset of its murmur bed, which
+-- runs through its own fader. 6a sets the number attribute `attribute` (0..1, from the zone's seated count) on the
+-- zone's Sound_<zone>; the server (ServerScriptService.DalbitSound) eases the fader over `ease` seconds to floor +
+-- level * (full - floor). Unset is the floor: an empty room still murmurs a little.
+Kit.Sound.Walla = {
+	attribute = "WallaLevel",
+	zones = { Dining = "WallaDining", Hwa = "BarWalla", Umbra = "WallaUmbra" },
+	floor = 0.35,
+	full = 1,
+	ease = 3,     -- seconds: a room fills or empties gradually, never in a step
+}
+-- BarWalla was tuned (phase 5b) at its volume above as an always-on bed; as HWA's walla its empty-room floor keeps
+-- that level, so a full HWA is louder than today and an empty one sounds as it did
+Kit.Sound.Assets.BarWalla.volume /= Kit.Sound.Walla.floor
 -- Zones: the assets each zone's emitters play, and the emitters' roll-off: full volume within near
 -- studs, silent beyond far, falling by `mode` (InverseTapered: quickly near the source, the usual
--- choice; Linear: evenly). Build places the emitters at the zone's plan points.
+-- choice; Linear: evenly). Build places the emitters at the zone's plan points. Options:
+--   faded    sounds that run through their own AudioFader (named <key>Fader), each with its built volume; the server
+--            sets them (the walla, the rain and the portal's wind in the rain)
+--   oneShot  its players neither loop nor play on their own; the server plays one now and then: every {min, max}
+--            seconds at random, or (voices) on a cue
+--   voices   instead of plan points: this many carriers, each with its own players, which the server moves to where
+--            the sound happens (the chair scrape, to the Seat)
+--   muffle   ECLIPSE's set: see Kit.Sound.Muffle
+-- An asset's `lowpass` puts an AudioFilter of type lowpassFilter at that cut-off (Hz) after its player.
 local TAPERED, LINEAR = Enum.DistanceAttenuationMode.InverseTapered, Enum.DistanceAttenuationMode.Linear
+Kit.Sound.lowpassFilter = Enum.AudioFilterType.Lowpass24dB -- a moderate slope: distance, not a wall
+local WALLA = Kit.Sound.Walla
 Kit.Sound.Zones = {
 	Lobby = { sounds = { "LobbyHum" }, mode = TAPERED, near = 4, far = 30 },
 	Water = { sounds = { "Water" }, mode = TAPERED, near = 4, far = 40 },
 	-- the hall DJ carries through the main floor's interior (the user), fading evenly
 	Dj = { sounds = { "MusicDj" }, mode = LINEAR, near = 20, far = 180 },
-	Dining = { sounds = { "MusicDining", "Sizzle" }, mode = TAPERED, near = 10, far = 60 },
-	Portal = { sounds = { "Wind", "Leaves" }, mode = TAPERED, near = 10, far = 80 },
-	Hwa = { sounds = { "MusicLower", "BarWalla" }, mode = TAPERED, near = 10, far = 60 },
+	-- the grill tables' sizzle is each table's own (Kit.Sound.Sizzle)
+	Dining = { sounds = { "MusicDining", WALLA.zones.Dining }, faded = { [WALLA.zones.Dining] = WALLA.floor },
+		mode = TAPERED, near = 10, far = 60 },
+	-- the wind rises in the rain (Kit.Sound.Rain), so it runs through a fader at 1 when dry
+	Portal = { sounds = { "Wind", "Leaves" }, faded = { Wind = 1 }, mode = TAPERED, near = 10, far = 80 },
+	-- the city at the portal's open ends (DECISIONS 5d-12): far traffic and gusts
+	City = { sounds = { "Traffic", "Gusts" }, mode = TAPERED, near = 10, far = 60 },
+	-- BarWalla is HWA's walla, so the bar sounds rise with HWA's seated count
+	Hwa = { sounds = { "MusicLower", WALLA.zones.Hwa }, faded = { [WALLA.zones.Hwa] = WALLA.floor },
+		mode = TAPERED, near = 10, far = 60 },
 	-- speakers throughout the club, so it sounds about the same anywhere in it (the user; measured
 	-- within about 4 dB); muffle: through a fader and low-pass filter that ClubMuffle sets on each
 	-- client
 	Eclipse = { sounds = { "MusicEclipse" }, mode = TAPERED, near = 35, far = 80, muffle = true },
-	Umbra = { sounds = { "MusicUmbra", "UmbraTone" }, mode = TAPERED, near = 6, far = 40 },
+	Umbra = { sounds = { "MusicUmbra", "UmbraTone", WALLA.zones.Umbra }, faded = { [WALLA.zones.Umbra] = WALLA.floor },
+		mode = TAPERED, near = 6, far = 40 },
+	-- UMBRA's fireplace and gramophone, heard only close (DECISIONS 5d-17)
+	Fire = { sounds = { "Fire" }, mode = TAPERED, near = 3, far = 25 },
+	Record = { sounds = { "Record" }, mode = TAPERED, near = 2, far = 12 },
+	-- rain (DECISIONS 5d-15): on the main floor's glass and in the portal, and quieter on the lower floor; dry (0)
+	-- as built, raised by the server from the rain schedule (Kit.Sound.Rain)
+	Rain = { sounds = { "RainGlass" }, faded = { RainGlass = 0 }, mode = TAPERED, near = 10, far = 60 },
+	RainLower = { sounds = { "RainLower" }, faded = { RainLower = 0 }, mode = TAPERED, near = 10, far = 50 },
+	-- a lift arriving now and then in the lift lobby, on both floors (one floor can't hear the other's)
+	Lift = { sounds = { "LiftDing" }, oneShot = true, every = { 30, 90 }, mode = TAPERED, near = 4, far = 30 },
+	-- kitchen bustle from single pot, pan and plate sounds (the library's "Restaurant Kitchen" beds are mislabelled
+	-- surgery-lab ambience)
+	Kitchen = {
+		sounds = { "KitchenPanRattle", "KitchenPanScrape", "KitchenPlate", "KitchenPlates", "KitchenPots" },
+		oneShot = true, every = { 1.5, 6 }, mode = TAPERED, near = 4, far = 35,
+	},
+	-- a chair scrape wherever anyone sits (any Seat): enough voices for a table sitting down together
+	Scrape = { sounds = { "ChairScrape1", "ChairScrape3" }, oneShot = true, voices = 4, mode = TAPERED, near = 3,
+		far = 25 },
+}
+-- Each grill table's sizzle (DECISIONS 5d-11): an emitter at the table's grill with its own fader, wired to one of
+-- the floor's `loops` (one player per loop per floor), dealt so that the nearest tables play different loops (one
+-- loop on many nearby emitters phases). The fader is `rest` while the table is empty and `seated` while anyone sits
+-- there (SeatResponse eases it with the hood).
+Kit.Sound.Sizzle = {
+	loops = { "Sizzle", "Sizzle2", "Sizzle3" },
+	mode = TAPERED,
+	near = 3,
+	far = 18,
+	rest = 0.35,
+	seated = 1,
+}
+-- The rain (DECISIONS 5d-15): the server reads the rain level (0..1) from the sky's schedule
+-- (ReplicatedStorage.DalbitSky.RainLevel on ReplicatedStorage.SkySync) every `interval` seconds and sets each rain
+-- fader (zone -> sound) to it, and the portal's wind fader to 1 + level * windLift (the wind stronger in the rain).
+Kit.Sound.Rain = {
+	faders = { Rain = "RainGlass", RainLower = "RainLower" },
+	wind = { Portal = "Wind" },
+	windLift = 0.5,
+	interval = 0.5,   -- seconds; a shower fades in over minutes, so each step is too small to hear
+}
+-- Door sounds (DECISIONS 5d-17), by kind of swing door (Walls.swing): the assets DoorSwing plays as it opens and as
+-- it closes, from an emitter on the leaf.
+Kit.Sound.Doors = {
+	Flush = { open = "FlushOpen", close = "FlushClose" },
+	Bookcase = { open = "BookcaseOpen", close = "BookcaseClose" },
+	mode = TAPERED,
+	near = 4,
+	far = 30,
+}
+-- An air taxi's hum (DECISIONS 5d-12), added to each craft on the client by TaxiMotion (Context.taxis writes these as
+-- attributes on the Taxis model): the craft take `sounds` in turn.
+Kit.Sound.TaxiHum = {
+	sounds = { "TaxiHum", "TaxiHumAlt" },
+	mode = TAPERED,
+	near = 40,    -- a craft is 24 long: full volume within a couple of lengths
+	far = 500,    -- the routes keep 300 from the plate (context_plan.py TAXI_CLEAR): heard from the nearer legs
+}
+-- Footsteps (DECISIONS 5d-9): Roblox's own footstep (RbxCharacterSounds' Running), varied by the material under each
+-- character (Humanoid.FloorMaterial) by a client script (ReplicatedStorage.DalbitSound.Footsteps). Groups: a volume
+-- and a playback speed (pitch with it) as multiples of the engine's own, and the Enum.Material names in the group;
+-- any other material keeps the engine's. Npc: a model tagged npcTag (6a's NPCs) has no RbxCharacterSounds, so it
+-- gets its own running sound from the engine's footstep file, at RbxCharacterSounds' Running volume, speed and
+-- roll-off, played while it moves faster than `moving` (RbxCharacterSounds' own threshold).
+Kit.Sound.Footsteps = {
+	interval = 0.1,   -- seconds between checks of each character's floor: a stride is about 0.3 s
+	probe = 2.5,      -- studs a ray reaches below HipHeight and the root's half height for the floor when FloorMaterial
+	                  -- reads Air: an R6's 2-stud legs (its HipHeight is 0) and a step
+	npcTag = "DalbitNpc",
+	Groups = {
+		-- stone, slate and marble: crisp
+		Crisp = { volume = 1, speed = 1.1, materials = { "Slate", "Marble", "Limestone", "Concrete", "Granite",
+			"Basalt", "Pavement", "Cobblestone", "Brick", "Sandstone", "Rock", "CeramicTiles", "Glass" } },
+		-- wood: lower and warmer
+		Wood = { volume = 0.9, speed = 0.85, materials = { "Wood", "WoodPlanks" } },
+		-- fabric: soft and quiet
+		Soft = { volume = 0.35, speed = 0.8, materials = { "Fabric", "Carpet", "Leather", "Rubber" } },
+		-- grass: dull
+		Grass = { volume = 0.6, speed = 0.7, materials = { "Grass", "LeafyGrass", "Ground", "Mud", "Sand" } },
+		-- metal: ringing
+		Metal = { volume = 1.1, speed = 1.25, materials = { "Metal", "DiamondPlate", "CorrodedMetal", "Foil" } },
+	},
+	Npc = {
+		asset = "rbxasset://sounds/action_footsteps_plastic.mp3", -- the engine's footstep file, not an upload
+		volume = 0.65,   -- RbxCharacterSounds' Running (the engine's PlayerScripts), so an NPC steps like a player
+		speed = 1.85,
+		mode = TAPERED,  -- RbxCharacterSounds' emitter falls as 5 / distance from 5 to 150: an inverse roll-off
+		near = 5,
+		far = 150,
+		moving = 0.5,    -- studs a second
+	},
 }
 -- ECLIPSE's set heard through its doors (ClubMuffle): low-pass cut-off (Hz) and volume, inside the
--- club (with the vestibule), outside with the flush door open, and outside with it closed.
+-- club (with the vestibule), outside on the lower floor with the flush door open, and with it
+-- closed. Above: the listener is over the lower ceiling (the main floor, the portal, the stair's
+-- upper flight), where the slab stands between it and the club; the set is off there.
+-- bass: the volume of the set's second path (DECISIONS 5d-12), its bass alone, low-passed hard (Bass) to emitters in
+-- HWA and UMBRA, so the beat is felt there beyond the doors' reach: off in the club (its own speakers carry it) and
+-- above it, a little lower with a door open (the main path carries more of it then).
 Kit.Sound.Muffle = {
 	filter = Enum.AudioFilterType.Lowpass24dB,
-	Inside = { frequency = 20000, volume = 1 },
-	Open = { frequency = 2500, volume = 0.8 },
-	Closed = { frequency = 400, volume = 0.35 },
+	Inside = { frequency = 20000, volume = 1, bass = 0 },
+	Open = { frequency = 2500, volume = 0.8, bass = 0.35 },
+	Closed = { frequency = 400, volume = 0.35, bass = 0.5 },
 	interval = 0.2, -- seconds between checks of the listener's place and the door
+	Bass = {
+		filter = Enum.AudioFilterType.Lowpass24dB, -- the slope the place already runs; at 120 Hz the kick and bass only
+		frequency = 120,
+		mode = TAPERED,
+		near = 10,
+		far = 45,
+	},
+}
+-- silent, so its cut-off doesn't matter: it keeps Closed's, so the filter doesn't sweep on the way up
+Kit.Sound.Muffle.Above = { frequency = Kit.Sound.Muffle.Closed.frequency, volume = 0, bass = 0 }
+
+-- Zone playlists (phase 5d; the user: a server shuffle, synced): per zone of Kit.Sound.Zones, the
+-- Assets its music player plays in turn, the first being the sound Build names the player by. The
+-- server (ServerScriptService.DalbitSound) shuffles each list, plays all of it before any repeats and
+-- never one track twice running, times each track by its length on the server clock and publishes
+-- the track and its start on the player; each client seeks to that shared moment (MusicSync), late
+-- joiners included. Sync: the CollectionService tag on every playlist player; how far (seconds) a
+-- client may stray from the shared moment before it seeks; how long (seconds) the server waits for a
+-- track to load before skipping it.
+Kit.Sound.Playlists = {
+	Dj = { "MusicDj", "DjSmoothHorizon", "DjAfterhours", "DjSerenityBay", "DjHouseInTheSky" },
+	Dining = { "MusicDining", "DiningQuietJazz", "DiningTableForTwo", "DiningNearTheWindow", "DiningWaiting" },
+	Hwa = { "MusicLower", "HwaMoonlightRomance", "HwaMoonlightWhisper", "HwaPlaceWithoutTime" },
+	Eclipse = { "MusicEclipse", "EclipseDarkTechno", "EclipseDarkHouse", "EclipseTechnoPulse", "EclipseMinimalTechno" },
+	Umbra = { "MusicUmbra", "UmbraEmptyJazzBar", "UmbraPianoBarJazz", "UmbraSeatNearStage" },
+}
+Kit.Sound.Sync = {
+	tag = "DalbitMusic",
+	tolerance = 0.5,   -- a seek is heard as a skip, so only past half a second
+	loadTimeout = 10,
+}
+
+-- ECLIPSE with its vestibule as a world box (min, max): inside the faces of its west wall (INT_X) and
+-- the partition, from the dance pit's floor to the lower ceiling. ClubMuffle's Inside box, and
+-- ClubLife's ClubMin..ClubMax for the club's client scripts.
+function Kit.clubBox()
+	local a = Kit.world(Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T, Plan.Z_LOWER - Plan.PIT_DEPTH)
+	local b = Kit.world(Plan.PLATE, Plan.PLATE, Plan.Z_LOWER_CEIL)
+	return a:Min(b), a:Max(b)
+end
+
+-- A lower-floor room as a world box (min, max) over the plan rectangle x0..x1, y0..y1, from the floor to
+-- the lower ceiling: the room a door into ECLIPSE opens onto, which ClubMuffle opens the set to while that
+-- door is open (the flush door HWA's, UMBRA's bookcase UMBRA's).
+function Kit.lowerRoom(x0, y0, x1, y1)
+	local a, b = Kit.world(x0, y0, Plan.Z_LOWER), Kit.world(x1, y1, Plan.Z_LOWER_CEIL)
+	return a:Min(b), a:Max(b)
+end
+
+-- The dusk-to-night cycle (phase 5d; docs/detail-notes/5d/time-of-day.md, the user's answers). The server
+-- (ServerScriptService.DalbitSky) keeps one clock and publishes these tables on ReplicatedStorage.SkySync, each
+-- table a Configuration of the same name and each value an attribute of the same name (except Staff, which stays on
+-- the server, and Wind, which reaches the clients only in the carriers' frames the server derives from it); every
+-- client (SkyCycle) moves Lighting and its children locally from them, so nothing replicates and the saved place
+-- stays at Golden.
+-- The cycle runs the Segments in order, each key's values interpolated into the next's (numbers linearly, colours
+-- by Color3:Lerp), then the Skip: a cloud bank through the junction, behind which every value switches from
+-- NightEnd back to Golden.
+-- Keys: per keyframe, its ClockTime and every value that moves, grouped by the instance that carries it (the
+-- Lighting service itself, or Lighting's child of that class) under its property names; every key has the same
+-- groups and properties. Golden is today's frozen look (README section 9) exactly. Held at every hour, so not here:
+-- Ambient (the interiors' and the lower floor's tuning, LS2 and LS14), Bloom, ColorCorrection's Contrast,
+-- Saturation and Tint, ShadowSoftness, EnvironmentSpecularScale, the sky's angular sizes, LightingStyle and
+-- GeographicLatitude.
+Kit.Atmosphere = {}
+Kit.Atmosphere.Keys = {
+	-- today's frozen values, every one (README section 9; the frame S7 and LS1 to LS4 were judged at)
+	Golden = {
+		ClockTime = 17.65,
+		Lighting = {
+			Brightness = 2.2,
+			OutdoorAmbient = rgb(120, 106, 98),
+			ExposureCompensation = -0.3,
+			ColorShift_Top = rgb(255, 206, 160),
+			ColorShift_Bottom = rgb(0, 0, 0),
+			EnvironmentDiffuseScale = 1,
+		},
+		Atmosphere = { Density = 0.35, Offset = 0.2, Color = rgb(250, 180, 120), Decay = rgb(230, 140, 80),
+			Glare = 0.6, Haze = 2.6 },
+		SunRaysEffect = { Intensity = 0.05 },
+		Sky = { StarCount = 0 },
+	},
+	-- the sun on the horizon in the corridor gap, seen from the west glass
+	Sunset = {
+		ClockTime = 18.05,
+		Lighting = {
+			Brightness = 2.0,                        -- a low sun is weaker
+			OutdoorAmbient = rgb(112, 94, 90),       -- the sky's fill dims toward dusk
+			ExposureCompensation = -0.25,            -- the main floor's eye starts to open
+			ColorShift_Top = rgb(255, 176, 120),     -- the light deepens toward orange
+			ColorShift_Bottom = rgb(20, 12, 8),      -- the city's warm glow from below begins
+			EnvironmentDiffuseScale = 0.95,          -- the sky's own light starts to fade
+		},
+		Atmosphere = {
+			Density = 0.36,                          -- the haze thickens a little as the air cools
+			Offset = 0.2,                            -- the horizon line holds
+			Color = rgb(250, 168, 112),              -- the warm haze (LS4) reddens: the last of the sun
+			Decay = rgb(230, 116, 64),               -- the glow round the sun goes redder
+			Glare = 0.9,                             -- widens that glow; Decay only shows with Glare above 0
+			Haze = 2.6,                              -- the ring's fade tiers hold
+		},
+		SunRaysEffect = { Intensity = 0.10 },        -- the rays reach through the gap
+		Sky = { StarCount = 0 },                     -- still too light for stars
+	},
+	-- the sun is down and the sky dominates; the moon, low in the ESE, is the directional light
+	Blue = {
+		ClockTime = 18.45,
+		Lighting = {
+			Brightness = 0.8,                        -- the moon's light: soft, weak shadows (the user)
+			OutdoorAmbient = rgb(70, 80, 108),       -- the sky's fill turns blue and darker
+			ExposureCompensation = -0.1,             -- eyes adapt; the hood pools read stronger on the main floor
+			ColorShift_Top = rgb(150, 170, 215),     -- cool light from the blue sky
+			ColorShift_Bottom = rgb(36, 24, 14),     -- the city glow grows as its lights come on
+			EnvironmentDiffuseScale = 0.85,          -- the sky's light fades on
+		},
+		Atmosphere = {
+			Density = 0.38,                          -- the evening haze thickens on
+			Offset = 0.15,                           -- the haze line drops as the horizon darkens
+			Color = rgb(112, 124, 164),              -- the haze turns blue
+			Decay = rgb(190, 110, 80),               -- a warm residue on the west horizon
+			Glare = 0.3,                             -- still lets that residue show
+			Haze = 2.0,                              -- clearer, so the coming city lights carry further
+		},
+		SunRaysEffect = { Intensity = 0 },           -- no sun
+		Sky = { StarCount = 0 },                     -- the stars ramp in after Blue (the user)
+	},
+	-- the moon at about 14 degrees over a dark navy sky
+	Night = {
+		ClockTime = 19.25,
+		Lighting = {
+			Brightness = 0.5,                        -- soft moon shadows (the user)
+			OutdoorAmbient = rgb(34, 40, 58),        -- the dark navy sky
+			ExposureCompensation = 0,                -- the main floor's adapted eye
+			ColorShift_Top = rgb(170, 184, 220),     -- cool moonlight
+			ColorShift_Bottom = rgb(48, 32, 20),     -- the sodium-amber city glow from below
+			EnvironmentDiffuseScale = 0.7,           -- keeps the skybox's night colour from greying the exterior
+		},
+		Atmosphere = {
+			Density = 0.40,                          -- keeps the ring's fade order
+			Offset = 0.1,                            -- the night horizon sits low
+			Color = rgb(56, 62, 88),                 -- the haze at night
+			Decay = rgb(110, 76, 58),                -- the city's warmth in the haze
+			Glare = 0,                               -- nothing left to glare
+			Haze = 1.6,                              -- clearer night air: lit floors read out to the ghost tier
+		},
+		SunRaysEffect = { Intensity = 0 },           -- no sun
+		Sky = { StarCount = 400 },                   -- a few stars above the haze (the user)
+	},
+}
+-- the night hold's end: Night's look with the clock creeping on, so the moon keeps rising
+Kit.Atmosphere.Keys.NightEnd = table.clone(Kit.Atmosphere.Keys.Night)
+Kit.Atmosphere.Keys.NightEnd.ClockTime = 19.5
+
+-- The cycle, in order: each segment takes its `from` key's look into its `to` key's over `seconds`. Each `from`
+-- is also a staff cue (go to that key and hold).
+local MINUTE = 60 -- seconds
+Kit.Atmosphere.Segments = {
+	{ from = "Golden", to = "Sunset", seconds = 12 * MINUTE },  -- golden hour: the frozen look and the corridor
+	{ from = "Sunset", to = "Blue", seconds = 10 * MINUTE },    -- the sun sets into the gap; the sky goes blue
+	{ from = "Blue", to = "Night", seconds = 8 * MINUTE },      -- blue hour into night as the city lights come on
+	{ from = "Night", to = "NightEnd", seconds = 8 * MINUTE },  -- the night hold, the moon still rising
+}
+
+-- The skip from NightEnd back to Golden: a cloud bank fills the junction, every value switches at the middle of
+-- its hold, and it clears onto golden hour. On the main floor and outside (open through the portal), the Cloud
+-- targets; on the lower floor, where no daylight reaches and a fog in the club would read wrong, the Dip instead,
+-- down before the switch and back after it. SkyCycle blends the two by the camera's height.
+Kit.Atmosphere.Skip = {
+	inS = 8,     -- seconds the cloud takes to fill: the skyline fades, then the sky and the moon
+	holdS = 4,   -- seconds fully clouded, the switch at its middle
+	outS = 8,    -- seconds the cloud takes to clear onto golden hour
+	dipS = 2,    -- seconds the lower floor's dip takes down, and back
+	Cloud = {
+		Atmosphere = {
+			Density = 0.85,                          -- thick enough to hide the sky and the moon
+			Offset = 0,                              -- the cloud reaches down to the horizon
+			Color = rgb(150, 150, 156),              -- grey-white cloud
+			Glare = 0,                               -- no glow through it
+			Haze = 8,                                -- the skyline fades out first
+		},
+		SunRaysEffect = { Intensity = 0 },           -- no rays through cloud
+	},
+	-- ColorCorrection.Brightness is no tuning value (the place's own value is the rest), so it is free for a fade
+	Dip = { ColorCorrectionEffect = { Brightness = -0.3 } },
+}
+
+-- SkySync's own attributes, same names and values. LowerExposure: the lower floor keeps Golden's exposure at every
+-- hour (its rooms have no daylight to lose; LS14); the main floor and outside take each key's.
+Kit.Atmosphere.Client = {
+	UpdateInterval = 0.5,   -- seconds between updates while nothing fades: the sun moves about 0.007 degrees in one
+	Ease = 20,              -- seconds a staff cue takes to ease from the old look to the new
+	LowerExposure = Kit.Atmosphere.Keys.Golden.Lighting.ExposureCompensation,
+	ContextRoot = "DalbitContext",   -- Workspace's context folder (README section 20)
+}
+
+-- The staff cues besides the keys (the Segments' `from`): Cycle runs on the shared clock (the default), Hold
+-- freezes where it is, Resume carries on from where it is held.
+Kit.Atmosphere.Cues = { cycle = "Cycle", hold = "Hold", resume = "Resume" }
+
+-- The attributes the server writes on SkySync besides the tables above, and what each holds. SkyCycle reads them
+-- by these names (it can't require Kit, so it names them too, as ClubShake names Kit.ClubLife.Client's).
+Kit.Atmosphere.Attributes = {
+	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden",
+	Cue = "the staff cue in force; the server turns it into the clock attributes below",
+	HoldAt = "seconds into the cycle it is held at; unset while it runs",
+	CueAt = "the server time of the last cue; clients ease Ease seconds from it",
+	CueFrom = "seconds into the cycle shown just before that cue: where a client joining mid-ease starts",
+	LowerTop = "world height of Plan.Z_LOWER_CEIL: a camera below it is on the lower floor",
+	MainEye = "world height of a standing head on the main floor, Plan.Z_MAIN + Plan.AVATAR_H",
+	RainStart = "the server time the shower in force starts fading in; unset when none is planned",
+	RainEnd = "the server time it starts fading out (dry outS later); unset while a staff shower has no end",
+	RainCue = "the staff rain cue in force (Rain.Cues): the server turns it into RainStart and RainEnd",
+}
+
+-- The wind the cloud deck drifts on and the rain leans on: the compass bearing it blows toward, degrees clockwise
+-- from plan north (plan +y), as context_plan.py measures bearings. Seoul's prevailing westerlies.
+Kit.Atmosphere.Wind = { toward = 100 }
+
+-- Evening showers (DECISIONS 5d-15; time-of-day.md section 6). The server plans each cycle's shower (shared by
+-- everyone) and publishes it as RainStart and RainEnd; ReplicatedStorage.DalbitSky.RainLevel turns them into the
+-- level, 0..1 (linear: up over inS from RainStart, down over outS from RainEnd), which the clients' rain, SkyCycle's
+-- rain look and the rain sounds all read. Published on SkySync as the Rain Configuration, with the carriers the
+-- server derives from Plan (Carriers). The drops' texture is Kit.Detail.HAZE_TEXTURE, set by the server.
+Kit.Atmosphere.Rain = {
+	chance = 0.35,                                   -- a shower in about one cycle in three (the user)
+	length = { min = 4 * MINUTE, max = 6 * MINUTE }, -- seconds from RainStart to RainEnd: about five minutes
+	after = { key = "Sunset", seconds = 2 * MINUTE },-- the earliest start: the sun down; dry again before the skip
+	inS = 45,                                        -- seconds to fade in
+	outS = 45,                                       -- seconds to fade out
+	tick = 1,                                        -- seconds between the server's checks of the schedule
+	-- staff cues: Auto plans by chance, On rains from now until another cue, Off stops it (and this cycle's plan)
+	Cues = { auto = "Auto", on = "On", off = "Off" },
+	-- the look while it rains, taken by the level times the floor's weight (the main floor and outside, as the
+	-- skip's cloud): Shift added, Scale multiplied at full rain
+	Shift = { Atmosphere = { Density = 0.06, Haze = 1.5 } },     -- wetter, greyer air
+	Scale = { Lighting = { Brightness = 0.6 }, Atmosphere = { Glare = 0 } }, -- dimmer under the shower, no glare
+	-- a client-made Terrain.Clouds overhead (unless the place has its own): Cover by the level
+	Overcast = { Cover = 0.85, Density = 0.7 },
+	range = 120,                                     -- studs: glass drops show within this of the camera
+	-- drops on the outside of the facade glass (the main floor's, and UMBRA's and ECLIPSE's tinted runs): each
+	-- sits, then slides and stretches into a streak
+	Drop = {
+		size = { min = 0.15, max = 0.35 },           -- a soft round drop
+		life = { min = 3, max = 6 },                 -- seconds
+		fall = 3,                                    -- studs/s^2 down the glass
+		Drag = 1.5,                                  -- seconds to lose half its speed, so a drop slides slowly
+		squash = 0.6,                                -- stretched this much by the end of its life
+		Transparency = 0.35,
+		LightInfluence = 1,
+		Color = Kit.Palette.Glass[2],                -- the glass's own colour
+		rate = 0.01,                                 -- drops a second per square stud of glass at full rain
+		off = 0.1,                                   -- studs outside the glass face
+		depth = 0.1,                                 -- the carrier's thickness
+		run = 24,                                    -- studs of glass per carrier, so only those near the camera emit
+	},
+	-- rain falling past the facade, from strips round the plate's edge at the deck top (never over the plate:
+	-- particles pass through parts)
+	Streak = {
+		Texture = "rbxasset://textures/particles/SquareParticle.png", -- the engine's plain square
+		size = { min = 0.4, max = 0.6 },
+		speed = { min = 70, max = 90 },              -- studs/s
+		life = 2.5,                                  -- seconds: about 200 studs of fall, past both floors
+		squash = 3,                                  -- the engine's most: a long thin streak
+		Transparency = 0.75,
+		LightInfluence = 0.5,                        -- half lit, so the streaks still catch the city's glow at night
+		Color = rgb(200, 206, 212),                  -- pale grey rain
+		lean = 10,                                   -- degrees from the vertical toward the wind
+		out = 40,                                    -- studs: the strips run from the plate's edge out this far
+		depth = 2,                                   -- the strips' thickness
+		rate = 0.02,                                 -- streaks a second per square stud of strip at full rain
+		run = 80,                                    -- studs of strip per carrier
+	},
+	-- rain blowing into the portal's open ends, in the Streak's look: from a strip just outside each end under the
+	-- soffit, slanting in so it lands reach - depth to reach studs inside the end, over the terrace ends and loungers
+	Portal = {
+		reach = 10,                                  -- studs in at the floor from the strip's inner edge
+		depth = 4,                                   -- studs: the strip's width outside the end
+		speed = 80,                                  -- studs/s down; the life is the fall from the soffit to the floor
+		rate = 0.05,                                 -- streaks a second per square stud of strip at full rain
+	},
+}
+
+-- Who may cue the sky and the rain (DECISIONS 5d-16): the place's owner (the creating user, or the creating
+-- group's owner) and these user ids, by chat command through TextChatService. Not 6c's roleplay shift staff.
+Kit.Atmosphere.Staff = {
+	userIds = {},
+	commands = { sky = "/sky", rain = "/rain" },     -- "/sky golden", "/rain on" and so on
 }
 
 -- Detailing that the plan does not dimension. One entry per value.
@@ -1979,13 +2493,8 @@ do
 	d.FLOOR_SIGN_LINE = 0.5    -- the lobby's floor number: its larger lines
 	d.SIGN_OVER_HEAD = 1       -- a sign over a door head: its foot this far over DOOR_H (clear of a casing, under
 	                           -- the hall's hanji field at DOOR_H + BAND)
-	d.SIGN_BLADE_Z = (Plan.AVATAR_H + Plan.DOOR_H) / 2 -- the wayfinding blade's centre: over a standing head, under
-	                           -- the door head
 	d.FLOOR_NUMBER_LOWER = 150 -- the lower floor's tower floor (the user, item 23.6): about 600 m at about 4 m a floor
 	d.FLOOR_NUMBER_MAIN = d.FLOOR_NUMBER_LOWER + 1
-	d.MENU_BOX_W = 3.4          -- the main lobby's L3 menu light box: width, in the wall segment east of the core door
-	d.MENU_BOX_Z0 = 3          -- its foot over the floor
-	d.MENU_BOX_LINES = 7       -- its text lines (the heading, a gap, five dishes): sets its height
 end
 -- The restrooms' hidden downlight, one per room over its aisle: from LOBBY_H a Range of 16 reaches the floor with
 -- margin; a lobby ceiling's brightness spread over a smaller room; no shadows, as every light 5c3 adds.
@@ -2022,8 +2531,6 @@ Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators:
 Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
 Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
 Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
-Kit.Finish.MenuFrame = Kit.Palette.Brass            -- the L3 menu light box: brass frame,
-Kit.Finish.MenuFace = Kit.Finish.Upholstery         -- a cream face lit from behind
 Kit.Finish.CapRail = Kit.Palette.Brass              -- the stair guards' cap rail
 Kit.Finish.Nosing = Kit.Palette.Glow                -- the treads' lit nosings: warm Glow, no lights
 Kit.Finish.PendantGlobe = Kit.Finish.ShaftCore      -- the opal globes: the light shaft's cream lantern core
