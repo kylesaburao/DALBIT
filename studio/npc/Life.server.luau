@@ -262,7 +262,9 @@ local greetAt, greetDir = HouseRules.greetSpot(Plan, hostPlan, C.GreetGap)
 
 -- staff posts (Kit.Npc.Staff's post keys): beside a counter or desk (rect, side, gap), staff sharing one spread along
 -- it, facing it unless toward says otherwise; floor: a key of Kit.Lifts.Floors
-local serviceLift = { Plan.SVC_LIFT[1], Plan.CORE[4], Plan.SVC_LIFT[3], Plan.CORE[4] } -- the core's north face along it
+-- the core's north face along the service lift east of its lower door: the servers' stations there stand off the
+-- pickup in front of the door
+local serviceLift = { Plan.SVC_DOOR_LOWER[2], Plan.CORE[4], Plan.SVC_LIFT[3], Plan.CORE[4] }
 local serviceDoor = { Plan.SVC_DOOR_LOWER[1], Plan.CORE[4], Plan.SVC_DOOR_LOWER[2], Plan.CORE[4] }
 local POSTS = {
 	HostDesk = { rect = Plan.HOST_DESK, side = "S", gap = C.CounterGap, toward = greetAt, floor = MAIN },
@@ -275,7 +277,7 @@ local POSTS = {
 	CoatCheck = { rect = Plan.COAT_CHECK, side = "N", gap = C.CounterGap, floor = LOWER },
 	Podium = { rect = Plan.SECURITY_PODIUM, side = "W", gap = C.CounterGap, floor = LOWER },
 	VipStand = { rect = Plan.VIP_HOST_STAND, side = "S", gap = C.CounterGap, floor = LOWER },
-	-- the servers' stations: the pass's dining side upstairs, along the service lift downstairs
+	-- the servers' stations: the pass's dining side upstairs, along the service lift east of its door downstairs
 	Station = { rect = Plan.KITCHEN_PASS, side = "N", gap = C.AisleGap, floor = MAIN },
 	ServiceLift = { rect = serviceLift, side = "N", gap = C.AisleGap, floor = LOWER },
 }

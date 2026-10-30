@@ -218,7 +218,7 @@ local pickups = {
 }
 local stations = { -- by the roster's post key (Life's POSTS: Station, ServiceLift)
 	Station = { rect = Plan.KITCHEN_PASS, side = "N" },
-	ServiceLift = { rect = { Plan.SVC_LIFT[1], Plan.CORE[4], Plan.SVC_LIFT[3], Plan.CORE[4] }, side = "N" },
+	ServiceLift = { rect = { Plan.SVC_DOOR_LOWER[2], Plan.CORE[4], Plan.SVC_LIFT[3], Plan.CORE[4] }, side = "N" },
 }
 local count = {}
 for _, e in C.Staff do
