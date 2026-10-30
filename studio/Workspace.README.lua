@@ -1357,7 +1357,9 @@ like ECLIPSE LIFE's, not building geometry.
         swing doors open (HoldOpen); a walk gives up only when truly
         stuck (no path, or no progress for StuckTime), and one to a
         standing place that gave up ends with a reset onto it, the reason
-        warned. Club guests walk back to their spot as the dancers do.
+        warned; a leaving guest still walking to its lift WalkPatience
+        after the lift came is set onto its lift spot. Club guests walk
+        back to their spot as the dancers do.
   Walla    WallaLevel (0..1) on Building.Sound.Sound_Dining, Sound_Hwa and
         Sound_Umbra from each zone's seated count, for 5d's beds.
   Values   Kit.Npc (every tunable, the roster, the 11 animation ids) and

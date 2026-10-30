@@ -22,7 +22,8 @@
 -- RegroupWait after the first (a guest who could not get there is set onto its seat), and fails when none got there.
 -- Seated, each guest plays Machine.activity's animation over the sit. Its table's jobs (Order, Serve, Bill) go to the
 -- service queue under the table's area (HouseRules.area). Leaving, it calls a lift on its floor (Lifts.depart: the
--- doors open), walks to the ticket's spots, waits for everyone, and is removed once the ticket's close has shut the
+-- doors open), walks to the ticket's spots, waits for everyone (a guest still walking WalkPatience after the lift came
+-- is set onto its spot, brief 14 §5 item 6), and is removed once the ticket's close has shut the
 -- doors; a call that times out is made again, LiftTries in all, and after that the party is removed where it stands.
 -- At server start the house fills at once, each party placed in its seats part-way through its stay (HouseRules.warm),
 -- without walking.
@@ -398,7 +399,7 @@ local function go(r, goal, reach, to)
 end
 
 -- set r onto feet (a floor point), facing toward when given: the reset, the only move without walking, made only
--- after a walk gave up (why, warned when given)
+-- after a walk gave up or at a leaving party's lift deadline (why, warned when given)
 local function setOnto(r, feet, toward, why)
 	if why then
 		warn("Life: " .. tostring(r.name) .. " set onto its place: " .. why)
@@ -1078,7 +1079,7 @@ local function callLift(p)
 	if not ticket or #ticket.spots == 0 then
 		return
 	end
-	p.depart = ticket
+	p.depart, p.departAt, p.departLate = ticket, os.clock(), false
 	setWants(p, function(_, k)
 		local spot = ticket.spots[(k - 1) % #ticket.spots + 1]
 		return { kind = "Walk", points = { snap(spot.Position) }, reach = C.SpotReach, reset = true,
@@ -1086,7 +1087,9 @@ local function callLift(p)
 	end)
 end
 
--- the walk out: a lift called, everyone at its spots (each walk ends there, on foot or reset), the doors shut on them
+-- the walk out: a lift called, everyone at its spots (each walk ends there, on foot or reset), the doors shut on them.
+-- The party's deadline: a guest still walking to its spot WalkPatience after the lift came is set onto it, in the
+-- lift lobby (its walk then arrives at once), so no party waits at its lift for ever
 local function leaveStep(p, now)
 	if not p.entered or regroupStep(p, now) then
 		return
@@ -1111,6 +1114,15 @@ local function leaveStep(p, now)
 		p.calling = true
 		task.spawn(callLift, p)
 		return
+	end
+	if not p.departLate and now - p.departAt >= C.WalkPatience then
+		p.departLate = true
+		for _, m in p.members do
+			local w = m.want
+			if w and w.epoch == p.epoch and not w.done and m.npc and m.npc.model.Parent then
+				setOnto(m, w.points[1], w.face, "still walking to its lift after WalkPatience")
+			end
+		end
 	end
 	if verdict(p, now, math.huge) then
 		local leaving = table.clone(p.members)
