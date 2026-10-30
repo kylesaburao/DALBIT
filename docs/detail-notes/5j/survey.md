@@ -113,3 +113,13 @@ BALUSTRADE_H 3.5, STAIR_RISER 1, STAIR_TREAD 3, LANDING_SLAB 1.
 - Booth cap rail: back BACK_T 0.5 + 2 CAP_OVER 0.08, CAP_RAIL_T 0.15.
 - Coffer: UMBRA_COFFER_W 1 x COFFER_D 1.
 - Deck edge: RECESS 0.15 band; fascia FASCIA_T 0.6.
+
+## Studio checks (b2, 2026-10-30, in b1's between-writes window; nothing parented to Workspace)
+
+- **WedgePart orientation matches the planner, `distTo` and the test oracle.** A WedgePart of Size (1, 2, 4) in a scratch WorldModel under ServerStorage, destroyed in the same call: rays straight down hit the slope at y +0.90, 0.00 and -0.90 at local z +1.8, 0 and -1.8. That's y = z·Y/Z, so the slope runs from the top back to the bottom front. Rays from +Z hit the full back face at z +2.00 at both heights. The solid is the bottom back, with the right angle at (-Y/2, +Z/2).
+- **Capability.** `Color3:ToHex` and `CFrame.XVector` both work at execute_luau's level.
+- **`Kit.run`'s conversion.** I planned four runs offline: a straight +x run, a 135° mitre, a block corner and a plumb-cut pitched member. Each was built in Studio with `Kit.run`'s conversion code verbatim (`CFrame.fromMatrix(Kit.world(...), worldDir(x), worldDir(y))`), unparented.
+  - The straight run equals `Kit.boxAt` with the same size, a position difference of 0 and an axis difference of 0.
+  - The Studio parts' CFrames and sizes, read back and fed to `Kit.Joint.audit` offline, give 2 corners, 4 met and 0 offenders.
+  - With the wedges taken out, the mitre opens at 0.2071 (the gate catches it).
+- **Still to run when I hold the place:** the gate on the full Building, for timing and offender counts. That's the start of the place audit.
