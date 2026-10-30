@@ -26,6 +26,80 @@ local function sloped(m, name, x0, x1, ya, zaBot, yb, zbBot, h, finish, opts)
 	return p
 end
 
+-- The void's balustrade on the main floor (plan points {x, y} on its centre line, for
+-- Facade.balustradeRuns): on the slab outside the void, its shoe's inner face on the void's edge,
+-- from the top of the west flight's inner guard round the north, east and south edges and up the
+-- west edge to the north run's outer face line, open over the top of the west flight.
+function Stair.voidRailPoints()
+	local vx0, vy0, vx1, vy1 = Plan.VOID[1], Plan.VOID[2], Plan.VOID[3], Plan.VOID[4]
+	local sd = D.SHOE_D / 2
+	return { { Plan.FLIGHT_W[1][2], vy1 + sd }, { vx1 + sd, vy1 + sd }, { vx1 + sd, vy0 - sd }, { vx0 - sd, vy0 - sd },
+		{ vx0 - sd, vy1 + 2 * sd } }
+end
+
+-- The stair's glass guards as Kit.run specs { name, points, section, finish, opts } (pure: Plan and
+-- Kit only), on every open edge outside the 12-wide flights:
+--   the flights' sloped guards, each a run in its own glass plane (points {x, y, z} on its centre
+--     line, section across the slope): from the flight's soffit line (a riser and the waist below
+--     the nosings) up to BALUSTRADE_H above the nosings, with plumb ends (the vertical line through
+--     each end point), so they meet the vertical landing guards and the void balustrade face to face;
+--   the landing's south, west and east edges, one plan run whose south member runs through both
+--     corners;
+--   the slots between the shaft and each flight, across at LANDING_N.
+function Stair.guardRuns()
+	local vx0, vy0, vx1, vy1 = Plan.VOID[1], Plan.VOID[2], Plan.VOID[3], Plan.VOID[4]
+	local w0, w1 = Plan.FLIGHT_W[1][1], Plan.FLIGHT_W[1][2]
+	local e0, e1 = Plan.FLIGHT_W[2][1], Plan.FLIGHT_W[2][2]
+	local tread, riser, slab = Plan.STAIR_TREAD, Plan.STAIR_RISER, Plan.LANDING_SLAB
+	local zL, zM = Plan.Z_LANDING, Plan.Z_MAIN
+	local yN = Plan.LANDING_N
+	local yLow = Plan.LANDING_Y + tread
+	local g = D.GLASS_T
+	local foot = riser + slab
+	local hGuard = foot + Plan.BALUSTRADE_H
+	local cosA = tread / math.sqrt(tread * tread + riser * riser)
+	local plumb = { abut = 0, across = Kit.Joint.UP }
+	local function sloped(name, x, bot, ya, yb)
+		local function pt(y)
+			return { x, y, bot(y) + hGuard / 2 }
+		end
+		return { name = name, points = { pt(ya), pt(yb) }, section = { across = hGuard * cosA, depth = g,
+			normal = { 1, 0, 0 } }, finish = P.Glass, opts = { start = plumb, finish = plumb } }
+	end
+	-- west flight nosings: zM at the slab edge down to zL + riser at yLow
+	local function westBot(y)
+		return zM + (y - vy1) * riser / tread - foot
+	end
+	-- east flight nosings: zL at yLow down to riser at the void edge (the guard's foot is inside
+	-- the solid flight)
+	local function eastBot(y)
+		return zL - (y - yLow) * riser / tread - foot
+	end
+	-- the west outer guard ends where its top meets the main floor; above that the slab edge and
+	-- the void balustrade guard the flight. The west inner guard ends at the slab edge, where its
+	-- top meets the main floor's BALUSTRADE_H; a level piece of its band carries it on to the void
+	-- balustrade's north glass (whose west end runs past it to its outer face), tops flush.
+	local yWestEnd = vy1 - Plan.BALUSTRADE_H * tread / riser
+	local yNorthGlass = Stair.voidRailPoints()[1][2] - g / 2
+	local zGuardTop = zL + Plan.BALUSTRADE_H
+	local slot = { across = g, z0 = zL, z1 = zGuardTop }
+	return {
+		sloped("WestFlightOuter", w0 - g / 2, westBot, yN, yWestEnd),
+		sloped("WestFlightInner", w1 + g / 2, westBot, yN, vy1),
+		{ name = "WestFlightInnerEnd", points = { { w1 + g / 2, vy1 }, { w1 + g / 2, yNorthGlass } },
+			section = { across = g, z0 = westBot(vy1), z1 = westBot(vy1) + hGuard }, finish = P.Glass, opts = {} },
+		sloped("EastFlightInner", e0 - g / 2, eastBot, yN, vy1),
+		sloped("EastFlightOuter", e1 + g / 2, eastBot, yN, vy1),
+		{ name = "Landing", points = { { vx0 - g / 2, yN }, { vx0 - g / 2, vy0 - g / 2 }, { vx1 + g / 2, vy0 - g / 2 },
+			{ vx1 + g / 2, yN } }, section = { across = g, z0 = zL - slab, z1 = zGuardTop }, finish = P.Glass,
+			opts = { through = { [2] = "out", [3] = "in" } } },
+		{ name = "SlotWest", points = { { w1 + g, yN + g / 2 }, { Plan.SHAFT[1], yN + g / 2 } }, section = slot,
+			finish = P.Glass, opts = {} },
+		{ name = "SlotEast", points = { { Plan.SHAFT[3], yN + g / 2 }, { e0 - g, yN + g / 2 } }, section = slot,
+			finish = P.Glass, opts = {} },
+	}
+end
+
 function Stair.stair(folder, name)
 	local m, flush = Kit.chunk(name)
 	local vx0, vy0, vx1, vy1 = Plan.VOID[1], Plan.VOID[2], Plan.VOID[3], Plan.VOID[4]
@@ -55,55 +129,12 @@ function Stair.stair(folder, name)
 		local ya = ly + k * tread
 		Kit.box(m, "EastStep" .. k, e0, ya, zDeck, e1, ya + tread, top, c)
 	end
-	-- guards: glass on every open edge, outside the 12-wide flights. Sloped guards run from
-	-- the west flight's soffit line (a riser and the waist below the nosings) up to
-	-- BALUSTRADE_H above the nosings.
-	local g = D.GLASS_T
-	local foot = riser + slab
-	local hGuard = foot + Plan.BALUSTRADE_H
+	-- guards (Stair.guardRuns) and the void's balustrade (Stair.voidRailPoints)
 	local guards = Instance.new("Model")
 	guards.Name = "Guards"
-	-- west flight nosings: zM at the slab edge down to zL + riser at yLow
-	local westBot = function(y)
-		return zM + (y - vy1) * riser / tread - foot
-	end
-	-- the west outer guard ends where its top meets the main floor; above that the slab edge
-	-- and the void balustrade guard the flight
-	local yWestEnd = vy1 - Plan.BALUSTRADE_H * tread / riser
-	sloped(guards, "WestFlightOuter", w0 - g, w0, Plan.LANDING_N, westBot(Plan.LANDING_N), yWestEnd,
-		westBot(yWestEnd), hGuard, P.Glass)
-	sloped(guards, "WestFlightInner", w1, w1 + g, Plan.LANDING_N, westBot(Plan.LANDING_N), vy1, westBot(vy1), hGuard,
-		P.Glass)
-	-- east flight nosings: zL at yLow down to riser at the void edge (the guard's foot is
-	-- inside the solid flight)
-	local eastBot = function(y)
-		return zL - (y - yLow) * riser / tread - foot
-	end
-	sloped(guards, "EastFlightInner", e0 - g, e0, Plan.LANDING_N, eastBot(Plan.LANDING_N), vy1, eastBot(vy1), hGuard,
-		P.Glass)
-	sloped(guards, "EastFlightOuter", e1, e1 + g, Plan.LANDING_N, eastBot(Plan.LANDING_N), vy1, eastBot(vy1), hGuard,
-		P.Glass)
-	-- landing edges: south (people walk under it to the bar), west, east, and across the
-	-- slots between the shaft and each flight
-	local zGuardTop = zL + Plan.BALUSTRADE_H
-	Kit.box(guards, "LandingSouth", vx0 - g, vy0 - g, zL - slab, vx1 + g, vy0, zGuardTop, P.Glass)
-	Kit.box(guards, "LandingWest", vx0 - g, vy0, zL - slab, vx0, Plan.LANDING_N, zGuardTop, P.Glass)
-	Kit.box(guards, "LandingEast", vx1, vy0, zL - slab, vx1 + g, Plan.LANDING_N, zGuardTop, P.Glass)
-	local sx0, sx1 = Plan.SHAFT[1], Plan.SHAFT[3]
-	Kit.box(guards, "SlotWest", w1 + g, Plan.LANDING_N, zL, sx0, Plan.LANDING_N + g, zGuardTop, P.Glass)
-	Kit.box(guards, "SlotEast", sx1, Plan.LANDING_N, zL, e0 - g, Plan.LANDING_N + g, zGuardTop, P.Glass)
+	Facade.buildRuns(guards, Stair.guardRuns())
 	guards.Parent = m
-	-- the void's balustrade on the main floor, on the slab outside the void, open at the
-	-- top of the west flight
-	local sd = D.SHOE_D / 2
-	local zTop = zM + Plan.BALUSTRADE_H
-	local rail = Instance.new("Model")
-	rail.Name = "VoidBalustrade"
-	Facade.balustrade(rail, "North", w1, vy1 + sd, vx1 + 2 * sd, vy1 + sd, zM, zTop)
-	Facade.balustrade(rail, "East", vx1 + sd, vy0 - 2 * sd, vx1 + sd, vy1, zM, zTop)
-	Facade.balustrade(rail, "South", vx0 - 2 * sd, vy0 - sd, vx1 + 2 * sd, vy0 - sd, zM, zTop)
-	Facade.balustrade(rail, "West", vx0 - sd, vy0, vx0 - sd, vy1 + 2 * sd, zM, zTop)
-	rail.Parent = m
+	Facade.balustradeRun(m, "VoidBalustrade", Stair.voidRailPoints(), zM, zM + Plan.BALUSTRADE_H)
 	-- light shaft: a glass skin around a recessed glow core, lower floor to soffit, the core
 	-- lighting out from each of its four sides
 	local shaft = Instance.new("Model")

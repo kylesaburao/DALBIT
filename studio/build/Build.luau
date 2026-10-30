@@ -334,40 +334,18 @@ end
 -- lower floor's glass in front of its solid walls (house Glass) and along UMBRA and ECLIPSE, which
 -- are open to it (Plan.TINTED_GLASS, in TintedGlass), fins under the open portal.
 function Systems.Envelope(f)
-	local w = PLATE - G
-	local x0, x1 = Plan.INT_X, Plan.PORTAL_X1
 	local zM, zS, zL, zC = Plan.Z_MAIN, Plan.Z_SOFFIT, Plan.Z_LOWER, Plan.Z_LOWER_CEIL
-	local main = {
-		{ "South", "x", G, -1, G, x0, { cornerA0 = true } },
-		{ "North", "x", w, 1, G, x0, { cornerA0 = true } },
-		{ "West", "y", G, -1, G, w, {} },
-		{ "WingSouth", "x", G, -1, x1, w, { cornerA1 = true } },
-		{ "WingNorth", "x", w, 1, x1, w, { cornerA1 = true } },
-		{ "East", "y", w, 1, G, w, {} },
-	}
-	for _, l in main do
-		Facade.facadeBays(f, "Glass" .. l[1], "Fins" .. l[1],
-			{ axis = l[2], c = l[3], outward = l[4], a0 = l[5], a1 = l[6], origin = G }, zM, zS, zL, zS, l[7])
+	for _, l in Facade.mainLines() do
+		Facade.facadeBays(f, "Glass" .. l.name, "Fins" .. l.name, l, zM, zS, zL, zS, l.opts)
 	end
-	local lower = {
-		{ "LowerSouth", "x", G, -1, G, x0, { noFins = true, cornerA0 = true } },
-		{ "LowerSouthPortal", "x", G, -1, x0, x1, {} },
-		{ "LowerSouthWing", "x", G, -1, x1, w, { noFins = true, cornerA1 = true } },
-		{ "LowerNorth", "x", w, 1, G, x0, { noFins = true, cornerA0 = true } },
-		{ "LowerNorthPortal", "x", w, 1, x0, x1, {} },
-		{ "LowerNorthWing", "x", w, 1, x1, w, { noFins = true, cornerA1 = true } },
-		{ "LowerWest", "y", G, -1, G, w, { noFins = true } },
-		{ "LowerEast", "y", w, 1, G, w, { noFins = true } },
-	}
-	for _, l in lower do
-		l[7].tints = {}
+	for _, l in Facade.lowerLines() do
+		l.opts.tints = {}
 		for _, t in tintedLines() do
-			if t.axis == l[2] and t.c == l[3] then
-				table.insert(l[7].tints, { t.a0, t.a1, F.TintedGlass })
+			if t.axis == l.axis and t.c == l.c then
+				table.insert(l.opts.tints, { t.a0, t.a1, F.TintedGlass })
 			end
 		end
-		Facade.facadeBays(f, "Glass" .. l[1], "Fins" .. l[1],
-			{ axis = l[2], c = l[3], outward = l[4], a0 = l[5], a1 = l[6], origin = G }, zL, zC, zL, zC, l[7])
+		Facade.facadeBays(f, "Glass" .. l.name, "Fins" .. l.name, l, zL, zC, zL, zC, l.opts)
 	end
 end
 
