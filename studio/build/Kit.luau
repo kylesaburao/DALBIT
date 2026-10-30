@@ -5389,18 +5389,23 @@ Kit.SkyArt = {
 	                                -- space (여백) and the granite's lit faces
 	K = rgb(30, 32, 42),            -- the ink: a cool pine-soot black, never pure black, so the darkest tile reads as
 	                                -- shadow, not a hole in the ceiling (R4)
-	Ink1 = 0.92,                    -- 焦墨, charred (R4's darkest): the forest's layered cores and the deep clefts
-	Ink2 = 0.77,                    -- 濃墨, dense: the forest masses, the granite's cleft edges, the pavilion's roof
-	Ink3 = 0.62,                    -- 重墨, heavy: the earthen hills' mass, the granite's vertical stroke lines
-	Ink4 = 0.47,                    -- 淡墨, light: the hills' lit slopes, the granite's shaded faces
-	Ink5 = 0.32,                    -- 淸墨, clear: the granite's half-tone, the far peaks
-	Ink6 = 0.17,                    -- the palest wash: the granite's faces and the mist's fringe
-	Indigo = rgb(169, 189, 200),    -- 쪽, pale indigo (담채): the far peaks and their haze at the medallion's far rim (R4)
+	Ink1 = 0.92,                    -- 焦墨, charred (R4's darkest): the layered near-black of the forests and the summit,
+	                                -- the pines, the pavilion's roof, the darkest Mi dots
+	Ink2 = 0.77,                    -- 濃墨, dense: the granite's deep clefts and shadow edges, the hills' hollows, the
+	                                -- forests' needle streaks, Mi dots
+	Ink3 = 0.62,                    -- 重墨, heavy: the granite's vertical stroke lines and contours, the hills' lower
+	                                -- slopes, the summit's wet streaks
+	Ink4 = 0.47,                    -- 淡墨, light: the hills' bodies under their dots, the granite's lit-side strokes
+	Ink5 = 0.32,                    -- 淸墨, clear: the hills' lit crests, the granite's shaded faces, the mist's inner fringe
+	Ink6 = 0.17,                    -- the palest wash: the granite's faces, the hills' ridge lines (Inwang: ridges pale),
+	                                -- the mist's outer fringe, the haze behind the far peaks
+	Indigo = rgb(169, 189, 200),    -- 쪽, pale indigo (담채): the far peaks behind the granite at the medallion's far rim (R4)
 	IndigoNight = 0.5,              -- at night the indigo follows the drifting paper (R4) by its ratio to Paper, keeping
 	                                -- this share of that ratio's tint, so on the cool night paper it stays a pale wash
 	                                -- instead of the most saturated blue on the ceiling
-	Ochre = rgb(208, 171, 114),     -- 황토, a pale ochre wash (담채) on a few earthen hills (R4)
-	Moon = rgb(238, 206, 128),      -- 달빛, the house's name: the moon in the empty north-east sky, a pale gold disk
+	Ochre = rgb(208, 171, 114),     -- 황토, a pale ochre wash (담채) on the lit slopes of a few earthen hills (R4)
+	Moon = rgb(238, 206, 128),      -- 달빛, the house's name: the moon in the empty sky over the summit (the painting's
+	                                -- top 여백, over the deck), a pale gold disk
 	Halo = 0.4,                     -- the moon's faint halo ring: this share of the moon's gold over the paper, by day
 	                                -- over Paper with Moon, at night over the drifting paper with MoonNight
 	Seal = rgb(165, 75, 60),        -- 낙관, the red seal: aged cinnabar, a dull brick red (R4)
