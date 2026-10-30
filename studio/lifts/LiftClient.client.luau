@@ -8,9 +8,10 @@
 -- it); a car leaf from its Cab's CFrame times LiftShut. Linear in time, as the dispatch reckons a reopening door.
 -- Client-side CFrames only, so nothing replicates; a leaf streamed out and in again is a fresh, shut copy and is
 -- picked up by its tag.
--- Displays. Every display tagged DisplayTag shows its car's floor (during a ride the number runs from the start floor's
--- to the destination's, by the floors' numbers: G counts as GroundN and shows G), its direction arrow, and the Korean
--- and English names of that floor (the destination's during a ride).
+-- Displays. Every display tagged DisplayTag (over each landing door and in each car) shows its car's floor (during a
+-- ride the number runs from the start floor's to the destination's, by the floors' numbers: G counts as GroundN and
+-- shows G), its direction arrow (Kit.Display's dot-drawn arrow, marching the way the car goes while it rides), and
+-- the Korean and English names of that floor (the destination's during a ride) on one line below.
 -- HUD. While the player's attribute PlayerAttribute names a car: a panel at the screen's edge Kit.Lifts.Hud.Side
 -- names, in the house UI kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display): black glass with a faint LED edge;
 -- the title, the current floor in the dot font and the dot-drawn arrow, which marches in the car's direction while it
@@ -95,11 +96,6 @@ local function shown(s: Instance, t: number): (string, string?)
 	return floor or "", floor
 end
 
-local function arrowOf(s: Instance): string
-	local dir = s:GetAttribute("Dir") or 0
-	return if dir > 0 then cfg("ArrowUp") elseif dir < 0 then cfg("ArrowDown") else ""
-end
-
 local function setText(label: Instance?, text: string)
 	if label and label.Text ~= text then
 		label.Text = text
@@ -161,6 +157,21 @@ local function doors(t: number)
 	end
 end
 
+-- the arrow's march (Kit.Display, from ReplicatedStorage.DalbitDisplay; LiftGui.arrowAt, on the server clock so every
+-- arrow steps together): the arrow's top in its box, a share of the box's height
+local LiftGui = require(folder:WaitForChild("LiftGui"))
+local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
+local ARROW_ROWS = #string.split(look:GetAttribute("Arrow"), ",")
+local ARROW_TRAVEL, ARROW_PERIOD = look:GetAttribute("ArrowTravel"), look:GetAttribute("ArrowPeriod")
+local ARROW_BOX = LiftGui.box(ARROW_ROWS, ARROW_TRAVEL)
+
+-- car state s's arrow way (1 up, -1 down, 0 none) and its top's share of the box at time t
+local function march(s: Instance, t: number): (number, number)
+	local dir = s:GetAttribute("Dir") or 0
+	local row = LiftGui.arrowAt(t, dir, s:GetAttribute("Riding") == true, ARROW_ROWS, ARROW_TRAVEL, ARROW_PERIOD)
+	return dir, row / ARROW_BOX
+end
+
 local function boards(t: number)
 	for plate in displays do
 		local s = cars:FindFirstChild(plate:GetAttribute("LiftCar") or "")
@@ -169,16 +180,26 @@ local function boards(t: number)
 			local text, floor = shown(s, t)
 			local ko, en = names(floor)
 			setText(gui:FindFirstChild("Number"), text)
-			setText(gui:FindFirstChild("Arrow"), arrowOf(s))
-			setText(gui:FindFirstChild("Ko"), ko)
-			setText(gui:FindFirstChild("En"), en)
+			setText(gui:FindFirstChild("Name"), if floor then ko .. " " .. en else "")
+			local box = gui:FindFirstChild("ArrowBox")
+			if box then
+				local dir, k = march(s, t)
+				local at = UDim2.fromScale(0, k)
+				for _, a in box:GetChildren() do
+					local on = (a.Name == "Up" and dir > 0) or (a.Name == "Down" and dir < 0)
+					if a.Visible ~= on then
+						a.Visible = on
+					end
+					if on and a.Position ~= at then
+						a.Position = at
+					end
+				end
+			end
 		end
 	end
 end
 
 -- ---------------------------------------------------------------- the HUD
-local LiftGui = require(folder:WaitForChild("LiftGui"))
-local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
 local function kit(name: string): any
 	return look:GetAttribute(name)
 end
@@ -301,9 +322,7 @@ end
 -- The title's arrow: Kit.Display's dots (an Up and a Down glyph, one shown while the car has a direction) in a box of
 -- square dots, as tall as the title, the arrow ArrowTravel of its height shorter than the box; the glyph's place in
 -- the box is LiftGui.arrowAt's, in whole dot rows.
-local ARROW, TRAVEL, PERIOD = kit("Arrow"), kit("ArrowTravel"), kit("ArrowPeriod")
-local arrowRows, arrowColumns, arrowLit = LiftGui.dots(ARROW)
-local boxRows = LiftGui.box(arrowRows, TRAVEL)
+local arrowRows, arrowColumns, arrowLit = LiftGui.dots(kit("Arrow"))
 local arrowCell = Instance.new("Frame")
 arrowCell.Name = "Arrow"
 arrowCell.Position = UDim2.fromScale(split, 0)
@@ -318,12 +337,12 @@ arrowBox.Size = UDim2.fromScale(1, 1)
 arrowBox.BackgroundTransparency = 1
 arrowBox.Parent = arrowCell
 local boxAspect = Instance.new("UIAspectRatioConstraint")
-boxAspect.AspectRatio = arrowColumns / boxRows -- square dots
+boxAspect.AspectRatio = arrowColumns / ARROW_BOX -- square dots
 boxAspect.Parent = arrowBox
 local glyphs = {} -- 1 (up) and -1 (down) -> the glyph's frame
 for _, dir in { 1, -1 } do
 	local g = dots(arrowBox, if dir > 0 then "Up" else "Down", arrowRows, arrowColumns, arrowLit, dir < 0, 0)
-	g.Size = UDim2.fromScale(1, arrowRows / boxRows)
+	g.Size = UDim2.fromScale(1, arrowRows / ARROW_BOX)
 	g.Visible = false
 	glyphs[dir] = g
 end
@@ -337,8 +356,8 @@ local function arrow(s: Instance, t: number)
 	end
 	local g = glyphs[math.sign(dir)]
 	if g then
-		local row = LiftGui.arrowAt(t, dir, s:GetAttribute("Riding") == true, arrowRows, TRAVEL, PERIOD)
-		g.Position = UDim2.fromScale(0, row / boxRows)
+		local row = LiftGui.arrowAt(t, dir, s:GetAttribute("Riding") == true, ARROW_ROWS, ARROW_TRAVEL, ARROW_PERIOD)
+		g.Position = UDim2.fromScale(0, row / ARROW_BOX)
 	end
 end
 
