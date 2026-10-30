@@ -1021,14 +1021,16 @@ Kit.Atmosphere.Rain = {
 
 -- Who may cue the sky and the rain (brief 13 section 5 item 6): the place's owner (the creating user, or the
 -- creating group's owner) and every member of the staff community, through the sky panel (SkyPanel) or by chat
--- command through TextChatService. Not 6c's roleplay shift staff. Stays on the server; SkyPanel names `attribute`
--- and `remote` too (it can't require Kit).
+-- command through TextChatService. Not 6c's roleplay shift staff. The same people teleport to the lift lobbies from
+-- the panel's TELEPORT chips or /tp (Kit.Lifts.Floors' teleport spots). Stays on the server; SkyPanel names
+-- `attribute` and `remote` too (it can't require Kit).
 Kit.Atmosphere.Staff = {
 	group = 802018614,                               -- the Roblox community (group) whose members are staff
-	commands = { sky = "/sky", rain = "/rain" },     -- "/sky golden", "/rain on" and so on
+	commands = { sky = "/sky", rain = "/rain", tp = "/tp" }, -- "/sky golden", "/rain on", "/tp 181" and so on
 	attribute = "SkyStaff",                          -- true on a staff Player (set by the server), so their client
 	                                                 -- shows the sky panel; unset on anyone else
-	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires
+	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires; the server
+	                                                 -- fires it back at a teleporting player for the fade
 	gap = 0.5,                                       -- seconds: a request closer than this to the same player's last
 	                                                 -- is dropped, so a spammed chip can't thrash the cycle
 	retry = 30,                                      -- seconds between a joining player's group checks while the
@@ -1038,10 +1040,17 @@ Kit.Atmosphere.Staff = {
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look and spacing are
 -- the dance HUD's own (ReplicatedStorage.ClubLife, Kit.ClubLife.Client); its chips are the cues themselves, in
 -- these orders (each comma-joined, as Kit.ClubLife.Client.Dances). The jumps fill KeyColumns to a row; the other
--- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width.
+-- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width. The
+-- teleports (Teleports and TeleportLabels, set with Kit.Lifts below) fill KeyColumns to a row too. TIME, RAIN and
+-- TELEPORT scroll in one list under the heading, so the panel stands at most MaxHeight of the screen.
 Kit.Atmosphere.Panel = {
-	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as many columns as the rain cues' one row
-	Title = "Staff", -- the disc's label and the panel's first heading, both in letter-spaced capitals
+	KeyColumns = 3, -- the jumps' and the teleports' chips per row: the six jumps in two rows, as many columns as the
+	                -- rain cues' one row
+	Title = "Staff", -- the disc's label and the panel's first heading (alone on its row), in letter-spaced capitals
+	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
+	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
+	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
+	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
@@ -4788,7 +4797,9 @@ Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
 -- lobby, MAIN, LOWER, DoorName, SlideTime, OpenHold, Step, SpotGap, SpotRow) keep 6a's values.
 -- Floors by key (the key is what the displays and the HUD show): each with its level z, its lift lobby (a dotted path
 -- under Workspace.Dalbit.Building; a floor whose lobby is not built yet is left out of the lifts until it is), and its
--- Korean and English names (the user's round 2: place names). n, the number a floor counter runs by, is set below.
+-- Korean and English names (the user's round 2: place names), and short, a one-word English name where en is
+-- longer (the sky panel's teleport chips). n, the number a floor counter runs by, short where it is unset (en) and
+-- the staff teleport's spot are set below.
 Kit.Lifts = {
 	Floors = {
 		["150"] = { z = Plan.Z_LOWER, lobby = "Core.CoreLower.LiftLobby", ko = "아래층", en = "LOWER" }, -- the lower floor
@@ -4918,11 +4929,44 @@ if okContext then
 	-- on the deck (SkyGardenPlan.Z). The 181 lift lobby: SkyGarden.build's Core181 (Core.floor) inside the SkyGarden
 	-- model, which Workspace.DalbitContext holds (the path resolves under Workspace)
 	Kit.Lifts.Floors["181"] = { z = Plan.Z_DECK_TOP + ContextPlan.OWN.junction_gap + Plan.Z_DECK_TOP - Plan.Z_SOFFIT
-		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN" }
+		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN",
+		short = "GARDEN" }
 end
 -- each floor's counter number: its key as a number, the street's GroundN
 for key, f in Kit.Lifts.Floors do
 	f.n = tonumber(key) or Kit.Lifts.GroundN
+	f.short = f.short or f.en
+end
+-- The staff teleport's landing (the sky panel's TELEPORT chips and /tp; ServerScriptService.DalbitSky.Sky): one plan
+-- point for every floor, as the lobbies stack over one another (Lifts.start serves every floor through the same
+-- doors). The west bank's door line is the lobby's west face (Lifts.doors); the spot stands FrontStep into the lobby
+-- from it, where the NPC parties' first row stands (Lifts.front), at the lobby's middle along its length, in front of
+-- the bank's middle door, and faces into the lobby, away from the doors. Each floor's teleport is that point on its
+-- level (world space); the server stands the character's root on it by its Humanoid's HipHeight and half the root.
+Kit.Lifts.Teleport = {
+	x = Plan.LOBBY[1] + Kit.Lifts.FrontStep,
+	y = (Plan.LOBBY[2] + Plan.LOBBY[4]) / 2,
+	toward = 1, -- along plan x: into the lobby from its west face
+}
+for _, f in Kit.Lifts.Floors do
+	f.teleport = Kit.world(Kit.Lifts.Teleport.x, Kit.Lifts.Teleport.y, f.z)
+end
+-- the sky panel's teleport chips (published on SkySync's Panel): the floors lowest first, as the lifts' Floors, and
+-- each chip's label, the floor's key and its short name
+do
+	local keys = {}
+	for key in Kit.Lifts.Floors do
+		table.insert(keys, key)
+	end
+	table.sort(keys, function(a, b)
+		return Kit.Lifts.Floors[a].z < Kit.Lifts.Floors[b].z
+	end)
+	local labels = {}
+	for i, key in keys do
+		labels[i] = key .. " " .. Kit.Lifts.Floors[key].short
+	end
+	Kit.Atmosphere.Panel.Teleports = table.concat(keys, ",")
+	Kit.Atmosphere.Panel.TeleportLabels = table.concat(labels, ",")
 end
 -- the cab's ceiling light, on its Glow diffuser: the lobby ceiling's, so the cab reads as lit as the lobby it opens
 -- onto (its Range reaches the floor from the lobby's taller ceiling, so from the cab's too)

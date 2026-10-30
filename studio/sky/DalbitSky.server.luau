@@ -67,10 +67,18 @@
 -- again next time). Each player's Staff.attribute is set true once they pass, for their client's sky panel
 -- (ReplicatedStorage.DalbitSky.SkyPanel); a failed check at join is retried every Staff.retry seconds while they
 -- stay. Two ways in, both through one `request(player, attribute, value)`: the panel fires SkySync's RemoteEvent
--- Staff.remote with ("Cue", a sky cue) or ("RainCue", a rain cue), and the chat commands (TextChatCommands under
--- TextChatService, Staff.commands) "/sky sunrise|noon|golden|sunset|blue|night|cycle" and "/rain auto|on|off",
--- case-insensitive. A request is dropped unless both are strings, it comes Staff.gap seconds or more after that
--- player's last, the player is staff and the value is one of that attribute's cues; then setCue or setRainCue.
+-- Staff.remote with ("Cue", a sky cue), ("RainCue", a rain cue) or ("Teleport", a floor key of Panel.Teleports), and
+-- the chat commands (TextChatCommands under TextChatService, Staff.commands) "/sky
+-- sunrise|noon|golden|sunset|blue|night|cycle", "/rain auto|on|off" and "/tp g|150|151|181", case-insensitive. A
+-- request is dropped unless both are strings, it comes Staff.gap seconds or more after that player's last, the
+-- player is staff and the value is one of that attribute's cues; then setCue, setRainCue or teleport.
+-- The teleport (to Kit.Lifts.Floors[key].teleport, on that floor's lift lobby floor just outside the west bank's
+-- doors) is refused while the player's Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated
+-- (SeatPart), without a living character, or while their last teleport is still under way. Otherwise the server fires
+-- Staff.remote back at the player with ("Fade", "Out"), and their SkyPanel fades the screen to black over
+-- Panel.TeleportFadeOut; it waits that long, checks again, streams the spot in (RequestStreamAroundAsync), stands
+-- the character's root on it (PivotTo, facing into the lobby), and fires ("Fade", "In") whatever happened, so the
+-- screen comes back over Panel.TeleportFadeIn. A refusal fires nothing.
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
 -- Script at ServerScriptService.DalbitSky.Sky. Mirror of studio/sky/DalbitSky.server.luau in the project folder.
@@ -668,11 +676,14 @@ end
 local member = {}
 -- each player's last request (os.clock), for Staff.gap
 local last = {}
+-- the players whose teleport is under way (from the fade out to the fade in)
+local moving = {}
 -- the players whose group check has failed and been warned of (once each, though it is retried)
 local warned = {}
 Players.PlayerRemoving:Connect(function(player)
 	member[player] = nil
 	last[player] = nil
+	moving[player] = nil
 	warned[player] = nil
 end)
 
@@ -719,10 +730,57 @@ for _, p in Players:GetPlayers() do
 	task.spawn(joined, p)
 end
 
--- what a request may set: SkySync's attribute, its cues, and the one entry point that sets it
+-- ---------------------------------------------------------------- the staff teleport
+local L = Kit.Lifts
+local floors = string.split(A.Panel.Teleports, ",") -- the floor keys a teleport may name
+local into = Kit.world(L.Teleport.toward, 0, 0) - Kit.world(0, 0, 0) -- the way a landed teleporter faces
+
+-- the player's Humanoid and root while they may teleport: alive, not seated and not in a lift car; else nil
+local function free(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = humanoid and humanoid.RootPart
+	if not root or humanoid.Health <= 0 or humanoid.SeatPart or player:GetAttribute(L.PlayerAttribute) ~= nil then
+		return nil
+	end
+	return humanoid, root
+end
+
+-- fire the fade at the player's screen while they are still here
+local function fade(player, way)
+	if player.Parent then
+		remote:FireClient(player, "Fade", way)
+	end
+end
+
+-- The teleport (request's entry point for "Teleport"): to floor's spot behind the screen's fade. Yields.
+local function teleport(floor, player)
+	if moving[player] or not free(player) then
+		return
+	end
+	moving[player] = true
+	fade(player, "Out")
+	task.wait(A.Panel.TeleportFadeOut)
+	local spot = L.Floors[floor].teleport
+	pcall(player.RequestStreamAroundAsync, player, spot)
+	local humanoid, root = free(player)
+	if humanoid and player.Parent then
+		local character = player.Character
+		-- the root stands HipHeight and half its height over the floor; the model pivots so the root lands there
+		local at = CFrame.lookAt(spot, spot + into) + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+		character:PivotTo(at * root.CFrame:ToObjectSpace(character:GetPivot()))
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+	fade(player, "In")
+	moving[player] = nil
+end
+
+-- what a request may set: SkySync's attribute or the teleport, its values, and the one entry point that takes one
+-- (with the requesting player)
 local targets = {
 	Cue = { cues = skyCues, set = setCue },
 	RainCue = { cues = rainCues, set = setRainCue },
+	Teleport = { cues = floors, set = teleport },
 }
 
 -- The one way a player's request is applied (the panel's remote and the chat commands): both values strings, the
@@ -742,7 +800,7 @@ local function request(player, attribute, value)
 	end
 	last[player] = now
 	if mark(player) then
-		target.set(value)
+		target.set(value, player)
 	end
 end
 remote.OnServerEvent:Connect(request)
@@ -776,3 +834,4 @@ local function command(name, attribute)
 end
 command("sky", "Cue")
 command("rain", "RainCue")
+command("tp", "Teleport")
