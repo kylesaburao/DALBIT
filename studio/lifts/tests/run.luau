@@ -443,6 +443,27 @@ test("a reserved car takes no hall calls until released", function()
 	eq(#ofKind(events, "RideStart", "B"), 1, "B comes")
 end)
 
+test("a reserved car rides on its own car call, shut, opens there and holds open; still no hall calls", function()
+	local d = bank({ "A", "B" }, { A = "150", B = "181" })
+	eq(d:summon("G", 0), "A", "the nearest empty idle car, moved to G")
+	d:car("A", "151", 1)
+	d:hall("181", 1)
+	same(lines(ofKind(d:step(100), "RideStart", "A")), { "RideStart A t=1 G>151 d=5.25" }, "it rides G to 151")
+	local st = d:state("A")
+	truthy(st.floor == "151" and st.doors == "Open" and st.reserved, "open at 151, reserved, held")
+	same(lines(d:step(200)), {}, "it holds open while reserved")
+	eq(#ofKind(d:step(200), "HallServed", "A"), 0, "the hall call went to B, not A")
+	d:release("A", 200)
+	same(lines(d:step(210)), {
+		"DoorsClosing A t=206 151 from=1 d=2",
+		"DoorsClosed A t=208 151",
+	}, "released: the dwell restarts, then it closes")
+	-- a reserved car with no call of its own still never leaves
+	local e = bank({ "A" })
+	eq(e:summon("151", 0), "A")
+	same(lines(e:step(100)), {}, "no call, no ride")
+end)
+
 -- ---------------------------------------------------------------- rides
 test("ride durations match cfg.ride for all 12 ordered pairs, function and table forms", function()
 	local n = 0
