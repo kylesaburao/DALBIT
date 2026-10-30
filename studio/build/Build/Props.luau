@@ -536,6 +536,19 @@ function Props.dolsot(m, x, y, z)
 	return zt
 end
 
+-- Tasting flight (E4) along plan yaw `yaw`: a walnut board FLIGHT_T thick with FLIGHT_CUPS ceramic cups (opaque, so it
+-- draws behind Glass) FLIGHT_CUP_R round in a row on it, SETTING_GAP apart and from its edges.
+function Props.flight(m, x, y, z, yaw)
+	local n, r, gap = D.FLIGHT_CUPS, D.FLIGHT_CUP_R, D.SETTING_GAP
+	local len = n * 2 * r + (n + 1) * gap
+	local zt = Props.block(m, "FlightBoard", x, y, z, len, 2 * r + 2 * gap, D.FLIGHT_T, yaw, P.Walnut)
+	for i = 1, n do
+		local dx, dy = toward(yaw, (i - (n + 1) / 2) * (2 * r + gap))
+		Props.disc(m, "FlightCup", x + dx, y + dy, zt, r, D.SHOT_H, P.Ceramic)
+	end
+	return zt + D.SHOT_H
+end
+
 -- ---------------------------------------------------------------- table setting
 -- The plan yaw of direction (dx, dy).
 local function yawOf(dx, dy)
@@ -556,15 +569,30 @@ local function rowAcross(a, items)
 	end
 end
 
--- The full banchan spread of a grill table with geometry g, at points a along its axis from its centre and c across
--- it. At each place: the plate PLATE_EDGE in from the long edge, the chopsticks across the table on a rest under
--- their inner ends and the spoon beside them on the diner's right, the rice bowl on the left, the water cup past the
--- spoon. Each end of the grill: four banchan (a dish and its food, Kit.Finish.Banchan in turn) in two rows from
--- BANCHAN_CLEAR beyond the rim. Between neighbouring places on a side, by the grill's well, in turn: the meat
--- platter with the tongs and scissors on it, the dolsot. Across the high end: two shot glasses round the soju bottle,
--- the ssam basket, the napkin box, the table number; across the low end: the utensil box, the sauce trio, the call
--- button, the menu card facing the table. About 86 parts on a 4-seat table.
-function Props.spreadSetting(m, g)
+-- A place's pieces along the table's axis from the plate's centre: the chopsticks (beside), the spoon (spoonAt) and
+-- the water cup (cupAt) on the diner's right, the rice bowl (bowlAt) on the left; and the place's reach each way, to
+-- the rice bowl's rim (left) and the cup's (right).
+local function placeOffsets()
+	local o = { beside = D.PLATE_R + D.CHOPSTICK_GAP + D.CHOPSTICK_W / 2 }
+	o.spoonAt = o.beside + D.CHOPSTICK_W / 2 + D.CHOPSTICK_GAP + D.SPOON_BOWL_R
+	o.cupAt = o.spoonAt + D.SPOON_BOWL_R + D.CHOPSTICK_GAP + D.CUP_R
+	o.bowlAt = D.PLATE_R + D.CHOPSTICK_GAP + D.RICE_BOWL_R
+	o.left, o.right = o.bowlAt + D.RICE_BOWL_R, o.cupAt + D.CUP_R
+	return o
+end
+
+-- How far a place (Props.places) reaches along the table's axis from its plate's centre: {left, right}, to the
+-- diner's left and right.
+function Props.placeReach()
+	local o = placeOffsets()
+	return { left = o.left, right = o.right }
+end
+
+-- The places of a table with geometry g (cx, cy, along, depth, zTop, places {a, sign}: Furniture.tableGeometry's, or
+-- any counter's), at points a along its axis from its centre and c across it. At each place: the plate PLATE_EDGE in
+-- from the long edge, the chopsticks across the table on a rest under their inner ends and the spoon beside them on
+-- the diner's right, the rice bowl on the left, the water cup past the spoon.
+function Props.places(m, g)
 	local cx, cy, ux, uy = g.cx, g.cy, g.along[1], g.along[2]
 	local z = g.zTop
 	local function at(a, c)
@@ -574,27 +602,44 @@ function Props.spreadSetting(m, g)
 	local acrossYaw = ux ~= 0 and 90 or 0
 	local across = g.depth / 2 - D.PLATE_EDGE - D.PLATE_R
 	local flip = uy * uy - ux * ux
-	local beside = D.PLATE_R + D.CHOPSTICK_GAP + D.CHOPSTICK_W / 2
-	local spoonAt = beside + D.CHOPSTICK_W / 2 + D.CHOPSTICK_GAP + D.SPOON_BOWL_R
-	local cupAt = spoonAt + D.SPOON_BOWL_R + D.CHOPSTICK_GAP + D.CUP_R
-	local bowlAt = D.PLATE_R + D.CHOPSTICK_GAP + D.RICE_BOWL_R
-	local bySide = { [1] = {}, [-1] = {} }
+	local o = placeOffsets()
 	for _, p in g.places do
 		local r = p.sign * flip -- the diner's right hand, along the axis
 		local c = p.sign * across
-		table.insert(bySide[p.sign], p.a)
 		local x, y = at(p.a, c)
 		Props.plate(m, x, y, z)
-		x, y = at(p.a + r * beside, c - p.sign * (D.CHOPSTICK_L / 2 - D.REST_W))
+		x, y = at(p.a + r * o.beside, c - p.sign * (D.CHOPSTICK_L / 2 - D.REST_W))
 		local zr = Props.chopstickRest(m, x, y, z, alongYaw)
-		x, y = at(p.a + r * beside, c)
+		x, y = at(p.a + r * o.beside, c)
 		Props.chopsticks(m, x, y, zr, acrossYaw)
-		x, y = at(p.a + r * spoonAt, c)
+		x, y = at(p.a + r * o.spoonAt, c)
 		Props.spoon(m, x, y, z, yawOf(-p.sign * uy, -p.sign * ux))
-		x, y = at(p.a - r * bowlAt, c)
+		x, y = at(p.a - r * o.bowlAt, c)
 		Props.riceBowl(m, x, y, z)
-		x, y = at(p.a + r * cupAt, c)
+		x, y = at(p.a + r * o.cupAt, c)
 		Props.waterCup(m, x, y, z)
+	end
+	return m
+end
+
+-- The full banchan spread of a grill table with geometry g, at points a along its axis from its centre and c across
+-- it: its places (Props.places); at each end of the grill four banchan (a dish and its food, Kit.Finish.Banchan in
+-- turn) in two rows from BANCHAN_CLEAR beyond the rim. Between neighbouring places on a side, by the grill's well,
+-- in turn: the meat platter with the tongs and scissors on it, the dolsot. Across the high end: two shot glasses round
+-- the soju bottle, the ssam basket, the napkin box, the table number; across the low end: the utensil box, the sauce
+-- trio, the call button, the menu card facing the table. About 86 parts on a 4-seat table.
+function Props.spreadSetting(m, g)
+	local cx, cy, ux, uy = g.cx, g.cy, g.along[1], g.along[2]
+	local z = g.zTop
+	local function at(a, c)
+		return cx + ux * a + uy * c, cy + uy * a + ux * c
+	end
+	local alongYaw = ux ~= 0 and 0 or 90
+	local acrossYaw = ux ~= 0 and 90 or 0
+	Props.places(m, g)
+	local bySide = { [1] = {}, [-1] = {} }
+	for _, p in g.places do
+		table.insert(bySide[p.sign], p.a)
 	end
 	-- the banchan, four at each end of the grill
 	local a1 = g.grillR + D.BANCHAN_CLEAR + D.BANCHAN_R
