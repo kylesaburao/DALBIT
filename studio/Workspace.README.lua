@@ -1312,10 +1312,12 @@ ECLIPSE           The one exception to slow and small, inside the club
                   CueMap_<key>): there ClubCues (ReplicatedStorage.
                   DalbitClub) fires drop, break and burst looks at the
                   track's own times from the player's Track and
-                  TimePosition, CueLead early, and the detector fires none
-                  (docs/detail-notes/eclipse-cues/README.md). Every map
-                  ships empty, so every track uses the detector until its
-                  times are logged. The haze puffs drift and turn slowly;
+                  TimePosition, and the detector fires none: the lasers'
+                  rise starts CueLead early, a drop's flashes and wash cut
+                  land on the time (docs/detail-notes/eclipse-cues/
+                  README.md). The maps hold b4's high-confidence times from
+                  docs/detail-notes/eclipse-cues/cues.md, builds left out.
+                  The haze puffs drift and turn slowly;
                   the mist drifts the same way, steady. The clock runs on
                   frame time and drifts toward
                   workspace:GetServerTimeNow(), so every player sees about

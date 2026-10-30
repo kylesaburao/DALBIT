@@ -1,9 +1,14 @@
 -- Offline tests for ECLIPSE's cue maps (the pure module studio/club/ClubCues.luau). Run from the repo root:
---     luau studio/club/tests/cues.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails. The lead, the
--- seek jump and the maps below are the tests' own (Kit.ClubLife.Client's shape, not its numbers), so the expectations
--- don't move when Kit is tuned. ClubRig's use of the result (the detector held off while a map is active) is not
+--     luau studio/club/tests/cues.luau -a "$(cat studio/build/Kit.luau)" \
+--       "$(cat docs/detail-notes/eclipse-cues/cues.md)"
+-- The two arguments are the sources of Kit (its Kit.ClubLife.Cues strings) and of b4's measured cue lists; the test of
+-- the real maps checks each Kit string against its track's "High confidence only (no builds)" string in cues.md and
+-- its parsed count against that track's high-confidence rows other than builds. It prints one line per test and ends
+-- with the totals; it exits with an error when a test fails. The lead, the seek jump and the other maps are the
+-- tests' own (Kit.ClubLife.Client's shape, not its numbers), so the expectations don't move when Kit is tuned.
+-- ClubRig's use of the result (the looks each list starts, the detector held off while a map is active) is not
 -- covered here.
+local kitSrc, cuesMd = ...
 local ClubCues = require("../ClubCues")
 
 local passed, failed = 0, {}
@@ -27,51 +32,59 @@ end
 
 local LEAD, JUMP = 0.1, 0.25
 local DT = 1 / 60 -- a frame at 60 Hz
-local MAP = "10:build,20:drop,35.5:break,40:burst,52.25:drop"
+local MAP = "10 build, 20 drop, 35.5 break, 40 burst, 52.25 drop"
 
 -- a reader on `track` driven frame by frame; at(pos) steps it to pos (the advance since the last frame as the frame
--- time, unless dt is given) and returns the kinds fired, joined, and whether the track is mapped
+-- time, unless dt is given) and returns the early and due kinds, each joined, and whether the track is mapped. Its
+-- warnings collect in p.warnings.
 local function player(track: string?, map: string?)
-	local r, prev = ClubCues.new(), nil
-	local p = {}
-	function p.at(pos: number, dt: number?, newTrack: string?, newMap: string?): (string, boolean)
+	local p = { warnings = {} }
+	local r, prev = ClubCues.new(function(message)
+		table.insert(p.warnings, message)
+	end), nil
+	function p.at(pos: number, dt: number?, newTrack: string?, newMap: string?): (string, string, boolean)
 		if newTrack then
 			track, map = newTrack, newMap
 		end
-		local fired, mapped = ClubCues.step(r, track, map, pos, prev, dt or (prev and pos - prev or DT), LEAD, JUMP)
+		local early, due, mapped = ClubCues.step(r, track, map, pos, prev, dt or (prev and pos - prev or DT), LEAD, JUMP)
 		prev = pos
-		return table.concat(fired, ","), mapped
+		return table.concat(early, ","), table.concat(due, ","), mapped
 	end
-	-- plays from a to b at DT a frame, returning every kind fired ("<position> <kinds>") and the positions they fired at
-	function p.play(a: number, b: number): ({ string }, { number })
-		local out, at, pos = {}, {}, a
+	-- plays from a to b at DT a frame: every early and every due firing ("<position> <kinds>"), and the positions of
+	-- each
+	function p.play(a: number, b: number): ({ string }, { string }, { number }, { number })
+		local early, due, earlyAt, dueAt, pos = {}, {}, {}, {}, a
 		while pos <= b do
-			local fired = p.at(pos, DT)
-			if fired ~= "" then
-				table.insert(out, string.format("%.3f %s", pos, fired))
-				table.insert(at, pos)
+			local e, d = p.at(pos, DT)
+			if e ~= "" then
+				table.insert(early, string.format("%.3f %s", pos, e))
+				table.insert(earlyAt, pos)
+			end
+			if d ~= "" then
+				table.insert(due, string.format("%.3f %s", pos, d))
+				table.insert(dueAt, pos)
 			end
 			pos += DT
 		end
-		return out, at
+		return early, due, earlyAt, dueAt
 	end
 	return p
 end
 
 test("parse: entries sorted by time, spaces allowed, equal times keep their order", function()
-	local cues, bad = ClubCues.parse(" 40:burst , 10.25 : drop,10.25:break,0:build ")
+	local cues, bad = ClubCues.parse(" 40 burst ,10.25  drop,10.25 break,0 build ")
 	truthy(#bad == 0, "bad entries: " .. table.concat(bad, "|"))
 	local got = {}
 	for _, c in cues do
-		table.insert(got, c.t .. ":" .. c.kind)
+		table.insert(got, c.t .. " " .. c.kind)
 	end
-	truthy(table.concat(got, ",") == "0:build,10.25:drop,10.25:break,40:burst", table.concat(got, ","))
+	truthy(table.concat(got, ",") == "0 build,10.25 drop,10.25 break,40 burst", table.concat(got, ","))
 end)
 
-test("parse: unreadable entries are returned and skipped", function()
-	local cues, bad = ClubCues.parse("5:drop,x:drop,6:boom,-1:drop,7,,8:burst")
-	truthy(#cues == 2 and cues[1].t == 5 and cues[2].t == 8, "cues " .. #cues)
-	truthy(table.concat(bad, "|") == "x:drop|6:boom|-1:drop|7", table.concat(bad, "|"))
+test("parse: unreadable entries are returned trimmed and skipped", function()
+	local cues, bad = ClubCues.parse("5 drop, x drop,6 boom, -1 drop,7,,8:burst, 9 burst")
+	truthy(#cues == 2 and cues[1].t == 5 and cues[2].t == 9, "cues " .. #cues)
+	truthy(table.concat(bad, "|") == "x drop|6 boom|-1 drop|7|8:burst", table.concat(bad, "|"))
 end)
 
 test("parse: empty and nil give no cues", function()
@@ -81,68 +94,90 @@ test("parse: empty and nil give no cues", function()
 	end
 end)
 
-test("plays in order, each the lead ahead of its time, once", function()
-	local fired, at = player("A", MAP).play(0, 60)
-	truthy(#fired == 5, "fired " .. table.concat(fired, "; "))
+test("plays in order: each early the lead ahead of its time and due on it, once each", function()
+	local early, due, earlyAt, dueAt = player("A", MAP).play(0, 60)
+	truthy(#early == 5 and #due == 5, "early " .. table.concat(early, "; ") .. " / due " .. table.concat(due, "; "))
 	local kinds, times = {}, { 10, 20, 35.5, 40, 52.25 }
-	for i, f in fired do
-		table.insert(kinds, string.match(f, "%S+$"))
-		-- the first frame at or past t - LEAD
-		local early = times[i] - at[i]
-		truthy(early <= LEAD + 1e-9 and early > LEAD - DT - 1e-9, f .. ": " .. early .. " s early")
+	for i in early do
+		truthy(string.match(early[i], "%S+$") == string.match(due[i], "%S+$"), early[i] .. " / " .. due[i])
+		table.insert(kinds, string.match(early[i], "%S+$"))
+		-- early on the first frame at or past t - LEAD, due on the first at or past t
+		local ahead, late = times[i] - earlyAt[i], dueAt[i] - times[i]
+		truthy(ahead <= LEAD + 1e-9 and ahead > LEAD - DT - 1e-9, early[i] .. ": " .. ahead .. " s early")
+		truthy(late >= -1e-9 and late < DT + 1e-9, due[i] .. ": " .. late .. " s late")
 	end
 	truthy(table.concat(kinds, ",") == "build,drop,break,burst,drop", table.concat(kinds, ","))
 end)
 
-test("no double fire: a still or slow player fires a cue once", function()
+test("no double fire: a still or slow player fires a cue once early and once due", function()
 	local p = player("A", MAP)
 	p.at(19, DT)
-	local first = p.at(19.95, 0.95)
-	truthy(first == "drop", "first " .. first)
+	local e = p.at(19.95, 0.95)
+	truthy(e == "drop", "early " .. e)
 	for _ = 1, 30 do
 		-- paused (no advance) and then crawling on past the cue
-		truthy(p.at(19.95, DT) == "", "fired again while paused")
+		local e2, d2 = p.at(19.95, DT)
+		truthy(e2 == "" and d2 == "", "fired again while paused")
 	end
-	truthy(p.at(19.96, DT) == "" and p.at(20.2, 0.24) == "", "fired again after it")
+	local e3, d3 = p.at(20, 0.05)
+	truthy(e3 == "" and d3 == "drop", "due " .. d3)
+	local e4, d4 = p.at(20.2, 0.2)
+	truthy(e4 == "" and d4 == "", "fired again after it")
 end)
 
 test("cues together in one frame fire in time order", function()
-	local p = player("A", "20:drop,20.05:burst,20.08:break")
+	local p = player("A", "20 drop, 20.05 burst, 20.08 break")
 	p.at(19.8)
-	truthy(p.at(20, 0.2) == "drop,burst,break", "not in order")
+	local e, d = p.at(20.1, 0.3)
+	truthy(e == "drop,burst,break" and d == "drop,burst,break", e .. " / " .. d)
 end)
 
 test("seek forward: the cues passed are skipped, the ones ahead fire", function()
 	local p = player("A", MAP)
 	p.at(5)
-	truthy(p.at(5 + DT) == "", "fired before the seek")
+	p.at(5 + DT)
 	-- MusicSync seeks past the build and the first drop
-	truthy(p.at(30, DT) == "", "fired across a seek")
-	local fired = p.play(30 + DT, 41)
-	truthy(#fired == 2 and fired[1]:find("break") and fired[2]:find("burst"), table.concat(fired, "; "))
+	local e, d = p.at(30, DT)
+	truthy(e == "" and d == "", "fired across a seek")
+	local early, due = p.play(30 + DT, 41)
+	truthy(#early == 2 and early[1]:find("break") and early[2]:find("burst") and #due == 2, table.concat(early, "; "))
 end)
 
 test("seek back: the cues ahead fire again, nothing behind the new position", function()
 	local p = player("A", MAP)
 	p.play(0, 45)
-	truthy(p.at(15, DT) == "", "fired across a seek back")
-	local fired = p.play(15 + DT, 21)
-	truthy(#fired == 1 and fired[1]:find("drop"), table.concat(fired, "; "))
+	local e, d = p.at(15, DT)
+	truthy(e == "" and d == "", "fired across a seek back")
+	local early, due = p.play(15 + DT, 21)
+	truthy(#early == 1 and early[1]:find("drop") and #due == 1, table.concat(early, "; "))
 end)
 
-test("a jump just under the seek limit is play, not a seek", function()
+test("a jump under the seek limit is play, not a seek", function()
 	local p = player("A", MAP)
 	p.at(19.5, DT)
 	-- a long frame: the player advanced with it
-	truthy(p.at(20, 0.5) == "drop", "the drop inside a long frame was lost")
+	local e, d = p.at(20, 0.5)
+	truthy(e == "drop" and d == "drop", "the drop inside a long frame was lost")
 	-- the player stalled while the frame ran, by under the limit
-	truthy(p.at(20.1, DT + JUMP * 0.9) == "", "fired again")
+	e, d = p.at(20.1, DT + JUMP * 0.9)
+	truthy(e == "" and d == "", "fired again")
 end)
 
-test("a seek landing inside the lead fires the cue still ahead", function()
+test("a seek landing inside the lead fires the cue early at once and due on its time", function()
 	local p = player("A", MAP)
 	p.at(5)
-	truthy(p.at(19.95, DT) == "drop", "the drop just ahead was lost")
+	local e, d = p.at(19.95, DT)
+	truthy(e == "drop" and d == "", "the drop just ahead was lost")
+	e, d = p.at(20, 0.05)
+	truthy(e == "" and d == "drop", "not due on its time")
+end)
+
+test("a seek landing between early and due skips the due too (the music passed it)", function()
+	local p = player("A", MAP)
+	p.at(19.9, DT)
+	p.at(19.95)
+	local e, d = p.at(25, DT)
+	truthy(e == "" and d == "", "fired across the seek")
 end)
 
 test("a track change resets: the new track's cues from its position", function()
@@ -150,48 +185,102 @@ test("a track change resets: the new track's cues from its position", function()
 	p.play(0, 25)
 	-- the next track starts with its Track attribute first, while the player is still at the old track's end, then
 	-- the player is back at 0, then MusicSync seeks to the shared moment
-	truthy(p.at(25 + DT, DT, "B", "0.2:drop,3:burst") == "", "fired on the track change")
-	truthy(p.at(0, DT) == "", "fired at the new track's start")
-	truthy(p.at(0.5, DT) == "", "fired across the seek to the shared moment")
-	local fired = p.play(0.5 + DT, 4)
-	truthy(#fired == 1 and fired[1]:find("burst"), table.concat(fired, "; "))
+	for _, step in { { 25 + DT, "B", "0.2 drop, 3 burst" }, { 0 }, { 0.5 } } do
+		local e, d = p.at(step[1], DT, step[2], step[3])
+		truthy(e == "" and d == "", "fired at " .. step[1])
+	end
+	local early = p.play(0.5 + DT, 4)
+	truthy(#early == 1 and early[1]:find("burst"), table.concat(early, "; "))
 end)
 
 test("a track change back to the same map starts it afresh", function()
 	local p = player("A", MAP)
 	p.play(0, 25)
 	p.at(0, DT, "B", "")
-	truthy(p.at(0, DT, "A", MAP) == "", "fired on the change")
-	local fired = p.play(DT, 21)
-	truthy(#fired == 2, table.concat(fired, "; "))
+	local e, d = p.at(0, DT, "A", MAP)
+	truthy(e == "" and d == "", "fired on the change")
+	local early = p.play(DT, 21)
+	truthy(#early == 2, table.concat(early, "; "))
 end)
 
 test("a retimed map re-indexes like a seek", function()
 	local p = player("A", MAP)
 	p.play(0, 15)
-	truthy(p.at(15 + DT, DT, "A", "12:drop,16:burst") == "", "fired on the retime")
-	local fired = p.play(15 + 2 * DT, 17)
-	truthy(#fired == 1 and fired[1]:find("burst"), table.concat(fired, "; "))
+	local e, d = p.at(15 + DT, DT, "A", "12 drop, 16 burst")
+	truthy(e == "" and d == "", "fired on the retime")
+	local early = p.play(15 + 2 * DT, 17)
+	truthy(#early == 1 and early[1]:find("burst"), table.concat(early, "; "))
 end)
 
 test("empty, unknown and missing tracks: nothing fired, not mapped", function()
-	for _, case in { { "A", "" }, { "A", nil }, { nil, nil }, { "A", "x:drop" } } do
+	for _, case in { { "A", "" }, { "A", nil }, { nil, nil }, { "A", "x drop" } } do
 		local p = player(case[1], case[2])
-		local fired, mapped = p.at(0)
+		local fired, mapped = "", false
 		for _ = 1, 120 do
-			local f, m = p.at(0)
-			fired, mapped = fired .. f, mapped or m
+			local e, d, m = p.at(0)
+			fired, mapped = fired .. e .. d, mapped or m
 		end
 		truthy(fired == "" and not mapped, tostring(case[1]) .. " / " .. tostring(case[2]))
 	end
 end)
 
 test("mapped while the track has a cue, before and after them all", function()
-	local p = player("A", "5:drop")
-	local _, before = p.at(0)
+	local p = player("A", "5 drop")
+	local _, _, before = p.at(0)
 	p.play(DT, 10)
-	local _, after = p.at(10 + DT)
+	local _, _, after = p.at(10 + DT)
 	truthy(before and after, "mapped " .. tostring(before) .. " " .. tostring(after))
+end)
+
+test("a typo warns once per track key and map, naming the key and the entry", function()
+	local p = player("A", "5 drop, 6 dorp")
+	p.play(0, 7)
+	truthy(#p.warnings == 1 and p.warnings[1] == "ClubCues: A entry '6 dorp' skipped", table.concat(p.warnings, "|"))
+	-- another track and back: the same map warns no more
+	p.at(0, DT, "B", "1 burst")
+	p.at(0, DT, "A", "5 drop, 6 dorp")
+	truthy(#p.warnings == 1, "warned again: " .. table.concat(p.warnings, "|"))
+	-- a retimed map with a new typo warns for it
+	p.at(0, DT, "A", "5 drop, 7 brk")
+	truthy(#p.warnings == 2 and p.warnings[2] == "ClubCues: A entry '7 brk' skipped", table.concat(p.warnings, "|"))
+	-- a clean map never warns
+	local q = player("C", MAP)
+	q.play(0, 60)
+	truthy(#q.warnings == 0, table.concat(q.warnings, "|"))
+end)
+
+test("the real maps: each Kit string is cues.md's high-confidence string, every entry read", function()
+	truthy(kitSrc and cuesMd, "pass Kit.luau and cues.md source as arguments (see the header)")
+	local block = string.match(kitSrc, "\nKit%.ClubLife%.Cues = {\n(.-)\n}")
+	truthy(block, "no Kit.ClubLife.Cues table in Kit")
+	local kit = {}
+	for key, map in string.gmatch(block, "(%w+) = \"([^\"]*)\"") do
+		kit[key] = map
+	end
+	local playlist = string.match(kitSrc, "\n\tEclipse = { (\"[^}]*\") },")
+	truthy(playlist, "no Kit.Sound.Playlists.Eclipse in Kit")
+	local tracks = 0
+	for key in string.gmatch(playlist, "\"(%w+)\"") do
+		tracks += 1
+		-- the track's section of cues.md: from its heading to the next heading
+		local section = string.match(cuesMd, "\n### " .. key .. "\n(.-)\n##")
+			or string.match(cuesMd, "\n### " .. key .. "\n(.*)$")
+		truthy(section, key .. ": no section in cues.md")
+		local high = string.match(section, "High confidence only %(no builds%): `\"([^\"]*)\"`")
+		truthy(high, key .. ": no high-confidence string in cues.md")
+		truthy(kit[key] == high, key .. ": Kit's string is not cues.md's")
+		local rows = 0
+		for kind, confidence in string.gmatch(section, "\n| [%d%.]+ | (%a+) | (%a+) |") do
+			if confidence == "high" and kind ~= "build" then
+				rows += 1
+			end
+		end
+		local cues, bad = ClubCues.parse(kit[key])
+		truthy(#bad == 0, key .. ": unread entries " .. table.concat(bad, "|"))
+		truthy(rows > 0 and #cues == rows, key .. ": " .. #cues .. " cues, " .. rows .. " high-confidence rows")
+		print(string.format("      %s: %d cues", key, #cues))
+	end
+	truthy(tracks == 5, tracks .. " tracks on the playlist")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

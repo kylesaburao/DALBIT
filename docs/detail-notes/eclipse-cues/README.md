@@ -12,19 +12,25 @@ chosen fix (per-track cue maps, approved for after the publish). Run the tools f
 ## Cue maps: the data format
 
 The fix is built: `studio/club/ClubCues.luau` (ReplicatedStorage.DalbitClub.ClubCues) reads the maps for ClubRig;
-`luau studio/club/tests/cues.luau` tests it offline.
+`studio/club/tests/cues.luau` tests it offline (the run line is in its header) and checks Kit's strings against
+`cues.md`.
 
 - **Where:** `Kit.ClubLife.Cues` in `studio/build/Kit.luau`, one string per track of `Kit.Sound.Playlists.Eclipse`,
   keyed by its `Kit.Sound.Assets` key. ClubLife publishes each as the attribute `CueMap_<key>` of
   ReplicatedStorage.ClubLife when the server starts, so new times need no Building rebuild.
-- **Format:** comma-separated `t:kind` entries, for example `"31.25:build,46.80:drop,108.40:break,139.10:burst"`.
-  `t` is seconds of the track's TimePosition, two decimals; spaces are allowed and the order is free. An entry
-  that doesn't read is skipped.
+- **Data:** each track's "High confidence only (no builds)" string from `cues.md`, copied verbatim. The
+  low-confidence rows and the builds stay out until the user's check in Play.
+- **Format:** `cues.md`'s own: comma-separated `t kind` entries, for example `"11.65 break, 16.05 drop, 76.10 burst"`.
+  `t` is seconds of the track's TimePosition, two decimals; spaces round an entry are allowed and the order is free.
+  An entry that doesn't read is skipped, with one warning per track key and map in the client's output:
+  `ClubCues: <key> entry '<text>' skipped`.
 - **Kinds:** `drop` starts the rig's drop (head and strobe flashes, the wash cut, the lasers, the club's Drop
   count); `burst` starts a peak's burst (the lasers and the heads' opening); `break` ends a running drop and burst
-  at once (the rig has no falling-energy look); `build` is accepted and does nothing (the rig has no pre-look).
-- **Timing:** a cue fires `CueLead` seconds before `t` (derived in Kit so the lasers' fan is a quarter open at
-  `t`). A jump of the player's TimePosition over `SeekJump` (half MusicSync's seek tolerance) against the frame's
-  advance (a seek, a loop) or a new track skips the cues the music has passed.
-- **Fallback:** an empty map (every track as shipped) leaves that track to the loudness detector. While a mapped
-  track plays, the detector fires no drop or peak; the level, motion, swell and Beat still follow the music.
+  (the rig has no falling-energy look); `build` is accepted and does nothing (the rig has no pre-look).
+- **Timing:** what ramps starts `CueLead` seconds before `t` (derived in Kit so the lasers' fan is a quarter open at
+  `t`): a drop's burst and a burst cue's peak. What is instant lands on `t` itself (the first frame at or past it):
+  a drop's flashes, the wash cut and the Drop count, and a break. A jump of the player's TimePosition over `SeekJump`
+  (half MusicSync's seek tolerance) against the frame's advance (a seek, a loop) or a new track skips the cues the
+  music has passed.
+- **Fallback:** an empty map leaves that track to the loudness detector. While a mapped track plays, the detector
+  fires no drop or peak; the level, motion, swell and Beat still follow the music.
