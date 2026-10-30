@@ -29,7 +29,7 @@ below is from it, by id).
 | The city at the portal (5d-12) | zone City; `Kit.Sound.TaxiHum`; `Context.taxis` (attributes); `TaxiMotion.client.luau` | written |
 | Footsteps (5d-9) | `Kit.Sound.Footsteps`; `Ambience.luau` publishes it; `studio/sound/Footsteps.client.luau` | written |
 | Doors (5d-17) | `Kit.Sound.Doors`; `Walls.swing(..., sound)`; `DoorSwing.server.luau` | written |
-| Lift, kitchen, chair scrape, fire, record (5d-17) | zones Lift, Kitchen, Scrape, Fire, Record; `Ambience.luau` | written |
+| Lift, kitchen, fire, record (5d-17; nothing on sitting, 5d-20) | zones Lift, Kitchen, Fire, Record; `Ambience.luau` | written |
 | Rain (5d-15) | zones Rain, RainLower; `Kit.Sound.Rain`; `Ambience.luau` with the sky's `RainLevel` | written |
 
 Rojo: `ServerScriptService.DalbitSound.Ambience` (ModuleScript, started by `Sound` after the playlists) and
@@ -118,8 +118,7 @@ isn't seated.
 - Kitchen (at `Plan.KITCHEN`'s centre): Pan Rattle Movement On Stove (9125720578), Fry Pan Scrape Stove 1
   (9114542854), Plate China Or Ceramic 1 (9117654146), Plates Moving Dishes 1 (9117656067), Pots And Pans 2
   (9117857275), one every 1.5-6 s at random. Not Restaurant Kitchen 1/2 (surgery-lab ambience).
-- Chair scrape: Chair Scrape 1 and 3 (9113776616, 9113776775) on four movable voices; the server moves the next
-  voice to any Seat in the building that gets an occupant (players and NPCs) and plays one.
+- Sitting makes no sound (5d-20: the user removed the chair scrape); a grill's sizzle still rises while seated.
 - UMBRA: Fireplace Constant Burning Flame 1 (9112780193) at `Plan.UMBRA_FIREPLACE` (near 3, far 25); Shellac Record
   Noise (1847366261, APM, 78 rpm noise; not auditioned) at `Plan.UMBRA_GRAMOPHONE` (near 2, far 12).
 
@@ -141,7 +140,7 @@ floor's north and west glass. Both faders are 0 as built. Every 0.5 s the server
   one: its sizzle rises over TWEEN_TIME with the hood and falls when the last seat empties; the soban too. Audition
   Sizzle3 (Frying Halloumi): if it has voices or isn't a sizzle, swap it in `Kit.Sound.Sizzle.loops`.
 - **Startup:** the rain hookup waits for `ReplicatedStorage.DalbitSky.RainLevel` (the Sky writer's Rojo entry);
-  without it the rain stays dry and the rest runs. The chair scrape walks the building's descendants once at start.
+  without it the rain stays dry and the rest runs.
 - **Walla:** in the server view set `WallaLevel` on Sound_Dining, Sound_Hwa, Sound_Umbra to 0, 0.5, 1 and remove
   it: the murmur eases between the floor and full; an empty room still murmurs.
 - **Bass path** per ClubMuffle state: in the club (Inside: none of the bass carriers heard), in HWA with the flush
@@ -156,9 +155,9 @@ floor's north and west glass. Both faders are 0 as built. Every 0.5 s the server
 - **Rain fader:** a staff rain cue: the rain on the main floor's glass and in the portal fades in over inS, the
   lower floor quieter, the portal's wind rises; it fades out over outS after the stop.
 - **Doors:** the flush door's open and close (heavy), each bookcase's creaks; none at run start.
-- **Small sounds:** the lift ding now and then in each lobby; kitchen bustle by the pass; a chair scrape on sitting
-  anywhere (chairs, stools, banquettes, the soban's cushions); the fire by the fireplace and the record crackle by
-  the gramophone, under the jazz. Server-played AudioPlayers (one-shots, the scrape, doors) must be heard on every
+- **Small sounds:** the lift ding now and then in each lobby; kitchen bustle by the pass; nothing on sitting
+  anywhere; the fire by the fireplace and the record crackle by
+  the gramophone, under the jazz. Server-played AudioPlayers (one-shots, doors) must be heard on every
   client, as the playlists' are.
 
 ## Walk-listen (the place stage)
