@@ -2697,8 +2697,9 @@ Kit.Finish.Nosing = Kit.Palette.Glow                -- the treads' lit nosings: 
 Kit.Finish.PendantGlobe = Kit.Finish.ShaftCore      -- the opal globes: the light shaft's cream lantern core
 Kit.Finish.PendantRod = Kit.Palette.Brass
 -- item 25 (5c2 follow-ups)
--- The HWA lower private rooms' hidden downlight, one per room (Plan.ROOM_DOWNLIGHTS), a dim warm fill for rooms the
--- hoods alone leave dark: in Kit.LightColor, the one warm temperature; half the seating downlights' brightness, as the
+-- The HWA lower private rooms' hidden downlight, one per room and one per bay where a column splits a room
+-- (Plan.ROOM_DOWNLIGHTS), a dim warm fill for rooms the hoods alone leave dark: in Kit.LightColor, the one warm
+-- temperature; half the seating downlights' brightness, as the
 -- walkways', so the hoods stay the brightest pools in a room; their Range, which reaches the floor from
 -- Z_LOWER_CEIL; a 90 degree cone, which pools about Z_LOWER_CEIL in radius on the floor, so one light reaches a
 -- room's walls; no shadows, as every light 5c3 adds. HoodLight stays as it is.
