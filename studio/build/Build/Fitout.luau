@@ -2816,6 +2816,15 @@ function Fitout.platform(m, r, z, rise, f, opts)
 	return zt
 end
 
+-- The geometry (Furniture.tableGeometry) of a soban over plan rect r standing on z (Fitout.soban): a 4-seat grill
+-- table's, its long axis along r's longer side, its floor SOBAN_Z - TABLE_TOP_Z off z so its top's underside is
+-- SOBAN_Z over z. Its setting and its hood (hung from that floor, as over a table) read it.
+function Fitout.sobanGeometry(r, z)
+	local Furniture = require(script.Parent.Furniture)
+	return Furniture.tableGeometry((r[1] + r[3]) / 2, (r[2] + r[4]) / 2, z + Plan.SOBAN_Z - Plan.TABLE_TOP_Z,
+		{ rot = r[4] - r[2] > r[3] - r[1], seats = 2 * 2 })
+end
+
 -- A soban (A16's low table) over plan rect r, a 4-seat grill table's top in plan, standing on z (the platform), its
 -- top's underside SOBAN_Z over it and TABLE_TOP_T thick: the top in the A7 profile (Furniture.wellTop, f.field,
 -- f.border, f.inlay), with opts.grill round a square well GRILL_WELL_MARGIN beyond the grill: an f.well well plate
@@ -2826,9 +2835,8 @@ end
 function Fitout.soban(m, r, z, f, opts)
 	opts = opts or {}
 	local Furniture = require(script.Parent.Furniture)
-	local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
-	local rot = r[4] - r[2] > r[3] - r[1]
-	local g = Furniture.tableGeometry(cx, cy, z + Plan.SOBAN_Z - Plan.TABLE_TOP_Z, { rot = rot, seats = 2 * 2 })
+	local g = Fitout.sobanGeometry(r, z)
+	local cx, cy = g.cx, g.cy
 	local sx, sy = r[3] - r[1], r[4] - r[2]
 	local o = D.CSG_OVERRUN
 	if opts.grill then

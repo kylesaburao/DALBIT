@@ -1501,6 +1501,10 @@ do
 	d.SOBAN_LEG_FOOT = 0.2     -- at the foot, on carved feet
 	d.TASSEL = 0.25            -- a floor cushion's corner tassel's length
 	d.TASSEL_W = 0.06          -- its section
+	d.SIDEBOARD_H = Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T -- a room sideboard's top: level with the grill tables' tops
+	d.ROOM_ART_W = Plan.SEAT_PITCH -- a private room's wall art piece along its side wall: one place at the table
+	d.ROOM_ART_H = 3           -- its height
+	d.ROOM_ART_Z = d.BYEONG_H  -- its foot over the floor: over a seated head, as the byeongpung's top
 	-- the all-zone items (I2, I3, I5, I6, I7, I9, E6) built at the later steps
 	d.PANELLING_SLAT = 0.4     -- I2 walnut panelling slats' width; it stops where registered pieces stand (no plan depth)
 	d.PANELLING_D = 0.1        -- the panelling off its wall

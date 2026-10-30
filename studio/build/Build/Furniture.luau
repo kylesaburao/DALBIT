@@ -806,11 +806,18 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 		vent(m, g, zFloor, opts.rot and { "S", "N" } or { "W", "E" })
 	end
 	if opts.seatResponse then
-		local s = script.Parent.SeatResponse:Clone()
-		s.Enabled = true
-		s.Parent = m
+		Furniture.seatResponse(m)
 	end
 	return flush(folder)
+end
+
+-- The seating-response script (Build.SeatResponse) in model m, enabled: it moves m's HoodAssembly while any Seat in m
+-- is occupied (a grill table's, or the soban's with its floor cushions).
+function Furniture.seatResponse(m)
+	local s = script.Parent.SeatResponse:Clone()
+	s.Enabled = true
+	s.Parent = m
+	return s
 end
 
 -- Cabana: CABANA square centred on plan (cx, cy), posts from the slab zSlab up to an
