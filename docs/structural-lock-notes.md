@@ -2,6 +2,21 @@
 
 Brief: `docs/prompts/09-structural-lock.md`. Builder: BA1 (the session name at the time).
 
+## Final record (b1, 2026-10-30)
+
+Built and gated; waits for the director's review. Everything below this section is the working record (the pause record and the designs are history).
+
+- **Release and branches.** `5s-r1` (e999cec) pushed as a backup, then rebased onto main with the dropped docs commit (496b9a1) redone; merged into main (add8a9a, then bd1b5bd with the ECLIPSE lock calls). Rojo is the director's, on the main checkout; b1 goes live by merging into main.
+- **Preconditions (read-only, before any write).** All 27 Rojo-mapped scripts equal origin/main's mirrors; no session lock; Building 13551 / 766342801, Context 8930 / 717132973.
+- **Classification as built** (DECISIONS 5s-3 to 5s-6). Systems: Structure, Core (walls, lobby, the fixed lift, service-lift and fire doors), Envelope (glass, fins, mullions, parked panels, portal ends), Stair, the rafts and soffit, the floors and sheets, the walls (hidden doors included), the lower ceilings; zones: the main-floor DJ Plinth, the water channels, the kitchen CounterWall and BackUpstand, the HWA coves, UMBRA's bulkhead, coffers and pilasters; ECLIPSE: SunkenLounge, DancePit, VipLedge, PitNosings, LoungeNosings, the VipRestroomDoor and the DjPlatform Plinth. Context: every tower and the own tower; the taxis unlocked.
+- **Item 12, proof on the live place.** `Snapshot.rows` totals: Building 13551 / 766342801, Context 8930 / 717132973, an unparented `Build.slice` 487 / 393438148: equal to the old full-text snapshots. A one-part change (a CoveLip moved 0.5 in an unparented copy of Lower/HwaCoves and Lower/Bar): `rows changed 1 removed 1 added 1`, exactly two diff lines. (A part carrying a SurfaceLight moves its light's line too: four lines.)
+- **Item 10.** `studio/snapshots/building.sums`, `context.sums` and `vertical-slice.sums` written byte for byte from those returns (row counts add up to each total). `building.txt`, `context.txt`, `vertical-slice.txt` and `vertical-slice-gate-a.txt` removed (no gate used the last).
+- **Build.** The user's standing yes (BUILDER "Process rules", confirmed to b1 directly). `Building_Kit` built from a fresh clone (11 systems, 15 zones, 11 props steps; 13,178 parts) beside the live Building: `Snapshot.diff` against the live one 0 changed rows; instance classes, script sources, the 424 attributes, streaming modes and sign texts identical; no references from outside. Swapped in (old Building to `ServerStorage.Building_Pre5s`). `DalbitContext_Kit` built the same way (skyline, own tower, taxis): 0 changed rows, 40 attributes and the streaming modes identical; swapped in (old to `ServerStorage.Context_Pre5s`).
+- **Gates.** locks.luau on the live roots: Building structural 2983, locked 2983, anchored 2983, not structural 10195 with 0 locked: PASS; Context structural 8794, locked 8794, anchored 8794, not structural 136 (the taxis) with 0 locked: PASS. Phase-end rows of both equal `building.sums` and `context.sums` byte for byte. The slice is exact (built by the locking modules). No literals added: the lock calls take chunk models and parts only.
+- **Backups.** `Building_Pre5s` and `Context_Pre5s` deleted after the gate (BUILDER "Process rules"). The seven 5c1 `Building_*` backups are not b1's and stay for brief 10.
+- **Docs.** TOOLING "Snapshot" and "Structural lock" (the docs commit), README §17 items 5, 7, 8, 9, §18, §19 (the device lighting-cost item dropped: the user, no FPS checks), §20; HANDOFF (snapshot row, 5s state, the structural-lock rule, the F9 lines dropped); BUILDER (frame time out of the Play gates); DECISIONS "Structural lock".
+- **Open.** `docs/DIRECTOR.md` line 284 still names `vertical-slice.txt` (the director's file).
+
 ## Pause record (2026-10-28, form: pause)
 - Phase / step: 5s not started. Item 1 (classify) is answered; waiting for the director's 5c1 review and release before the precondition checks.
 - HEAD: this file's commit, on top of ff5d437 (pushed). Uncommitted on purpose: none of BA1's. Everything else in `git status` belongs to BA2's 5c1 work.
