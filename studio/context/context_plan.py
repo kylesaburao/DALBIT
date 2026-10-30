@@ -353,7 +353,7 @@ DETAIL = dict(
               canopy_h=2.2, canopy_w=0.7, canopy_at=0.12, canopy_sink=0.5, frame=[0.4, 2.4, 0.72],
               fin=[4, 3, 0.5], fin_z=0.8, skid=[0.5, 0.4, 1]),
 )
-# lit panel ends: on the face's member grid subdivided to about twice the people's margin, so a panel one
+# lit panel ends: on the face's member grid halved down to about twice the people's margin, so a panel one
 # pitch long still holds a person, and an end lies on a member's centre line or clear of its sides
 DETAIL["floor"]["lit_pitch"] = 2 * DETAIL["floor"]["person_margin"]
 SEED = 20261028                         # per-tower seeds derive from it (lit floors, people, trees)
