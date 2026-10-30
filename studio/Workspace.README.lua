@@ -1127,6 +1127,10 @@ Rain              Occasional showers at night (DECISIONS 5d-15, 5d-18;
 Staff cues        The place's owner and the members of group 802018614
                   set the hour and the rain from the sky panel or by chat
                   command (section 15); the server checks every request.
+                  A time cue (Kit.Atmosphere.Jumps) eases to that key
+                  over 20 s and holds it; Cycle eases back to the
+                  automatic day on the shared clock, which is set once
+                  at the server's start (DECISIONS 5d-31).
 
 
 10. GREENERY
@@ -1539,13 +1543,17 @@ the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc,
 "하늘" over "SKY", sits on the right edge (in ECLIPSE directly above the
 dance disc) and opens the panel to its left, in the dance HUD's look and
-spacing: STAFF over 하늘 SKY; TIME, a chip per time of the cycle
-(Kit.Atmosphere.Panel.Keys), then Hold, Resume and Cycle; RAIN, On, Off and
-Auto. The chips of the cues in force are lit violet, read from SkySync's Cue
-and RainCue. A tap fires ReplicatedStorage.SkySync.Request; the server drops
-any request that isn't a known cue, comes within 0.5 s of the same player's
-last, or isn't from staff. The chat commands /sky (a time, hold, resume or
-cycle) and /rain (on, off or auto) are the backup for the same people,
+spacing, in three columns (DECISIONS 5d-31): STAFF over 하늘 SKY; TIME, the
+jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON GOLDEN over SUNSET BLUE
+NIGHT, then CYCLE across the full row; RAIN, ON OFF AUTO in one row. Every
+row fills the panel's width, which is the jumps' three chips. A time chip
+jumps to that time and holds it; CYCLE returns to the automatic 20-minute
+day on the shared clock, where it stands now. TIME's heading shows the held
+time's name, or Cycle; the chips of the cues in force are lit violet, read
+from SkySync's Cue and RainCue. A tap fires ReplicatedStorage.SkySync.Request;
+the server drops any request that isn't a known cue, comes within 0.5 s of
+the same player's last, or isn't from staff. The chat commands /sky (a time
+or cycle) and /rain (on, off or auto) are the backup for the same people,
 through the same check (server-side TextChatCommands).
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
 script string uses it (the user, 2026-10-29). Separate words with a space or

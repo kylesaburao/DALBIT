@@ -4,17 +4,16 @@
 -- saved place stays at Golden.
 --
 -- Where the day stands: the server time since CycleStart, modulo the period (the Segments' seconds, which loop), or
--- HoldAt while held. In a segment, every value is its `from` key's interpolated into its `to` key's by how far the
--- segment has run (numbers linearly, colours by Color3:Lerp; ClockTime with them, forward through midnight, so it
--- is the same as interpolating by ClockTime).
+-- HoldAt while a jump holds it. In a segment, every value is its `from` key's interpolated into its `to` key's by
+-- how far the segment has run (numbers linearly, colours by Color3:Lerp; ClockTime with them, forward through
+-- midnight, so it is the same as interpolating by ClockTime).
 -- The floor: the camera's height gives a weight from 0 below LowerTop (the lower floor) to 1 above MainEye (the
 -- main floor and outside); with no camera it is 1. ExposureCompensation runs from LowerExposure to the look's by
 -- it, so the lower floor keeps its tuned exposure at every hour and the stair blends the two.
 -- The moonrise and the moonset: the engine switches the moon's light on (and off) at once, at full strength,
 -- somewhere in Moonrise's (Moonset's) early..late (ClockTimes), so Brightness is 0 across each bracket and eases
 -- (smoothstep) back to the look's over `fade` either side of it. It goes by the ClockTime shown, so it holds under
--- every cue: a hold inside a bracket stays dark, a jump to a key (never in a fade) or an ease through it passes it
--- softly.
+-- every cue: a jump holds a key (never in a fade), and an ease through a bracket passes it softly.
 -- Rain: the rain level (RainLevel, 0..1) times the floor's weight takes the look by Rain.Shift (added) and
 -- Rain.Scale (multiplied at full rain), so a shower greys and dims the main floor and outside, never the club.
 -- Cues: when CueAt changes, the look eases from the one shown to the new one over Ease seconds (ClockTime the
