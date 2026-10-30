@@ -1113,15 +1113,15 @@ STREET = dict(
                                # brass rim, a shrub in it (sizes drawn)
     cart=dict(l=3.6, w=2, deck_z=1.2, deck_t=0.2, wheel_r=0.5, handle=3.4, grip_r=0.1, parcel=(1.4, 1.2, 1.1)),
                                # a delivery cart: a deck on two rollers, a handle at one end, two parcels on it
-    cafe_step=3,               # one front in this many (of the wide streets' shop rows) is a cafe with two sets out
-    board_step=2,              # one front in this many gets a menu board
-    crate_step=5,              # one front in this many gets crates
-    cart_step=11,              # one front in this many has a delivery cart
-    pot_step=2,                # one front in this many (of those with nothing else on that side) has a potted plant
-    rack_step=4,               # one wide-sidewalk bench or bin slot in this many holds a bike rack instead
+    cafe_step=2,               # one front in this many (of the wide streets' shop rows) is a cafe with two sets out
+    board_step=1,              # one front in this many gets a menu board
+    crate_step=3,              # one front in this many gets crates
+    cart_step=5,               # one front in this many has a delivery cart
+    pot_step=1,                # one front in this many (of those with nothing else on that side) has a potted plant
+    rack_step=3,               # one wide-sidewalk bench or bin slot in this many holds a bike rack instead
     rack_bikes=2,              # bikes parked at a rack
     deck_items=20,             # benches and planters on the deck, each
-    deck_pitch=24,             # the deck pieces' pitch along a span's edge
+    deck_pitch=16,             # the deck pieces' pitch along a span's edge (two paving cells)
     life_gap=0.5,              # street life stands this far off another piece, a door spot or a walk line's clearance
     maple_lane_clear=1,        # a median maple's leaves over a lane clear the tallest car in its inner lane by this
 )
@@ -1501,6 +1501,9 @@ def street_plan(g, bld):
     for name, r, horizontal, sg, a, k in cand:
         width = (r[3] - r[1]) if horizontal else (r[2] - r[0])
         kinds = [q for q in ("bench", "planter") if width - 2 * gw - st_size(q)[1] >= MIN_WIDTH["deck"]]
+        # where the deck has room for one piece across, the sides take turns
+        if width - 2 * gw - 2 * min(st_size(q)[1] for q in kinds) < MIN_WIDTH["deck"] and (k + (sg > 0)) % 2:
+            continue
         kind = kinds[(k + (sg > 0)) % len(kinds)]
         ln, dep = st_size(kind)
         edge = (r[1] if sg < 0 else r[3]) if horizontal else (r[0] if sg < 0 else r[2])
@@ -1548,7 +1551,10 @@ def street_plan(g, bld):
 
         def spot(at, u, v):
             """The footprint of a piece u by v at `at` along the front, life_gap off the facade, or None where it
-            would meet a walker's line, another piece or a crosswalk, or stand off the paving."""
+            would leave less than a walker's width (twice WALK_CLEAR) of the walk in front (`room`) beside it, meet a
+            walker's line, another piece or a crosswalk, or stand off the paving."""
+            if S["life_gap"] + v + 2 * WALK_CLEAR > room:
+                return None
             dist = S["life_gap"] + v / 2
             x, y = (at, face + f[1] * dist) if horizontal else (face + f[0] * dist, at)
             fp = st_rect(x, y, f, u, v)
@@ -1572,6 +1578,14 @@ def street_plan(g, bld):
                 S=b_["rect"][1] + b_["sw"]["S"], N=b_["rect"][3] - b_["sw"]["N"], W=b_["rect"][0] + b_["sw"]["W"],
                 E=b_["rect"][2] - b_["sw"]["E"])[bd["front"]] else None
         wide = sid is not None and ST[sid]["sw"][0] >= 12
+        # the walk in front: a street row's sidewalk past its furniture band, or its half of an alley (the row across
+        # has the other half)
+        if sid is not None:
+            room = b_["sw"][bd["front"]] - G["fz"]
+        else:
+            mid = ((r[0] + r[2]) / 2 + f[0] * _JOINT, (r[1] + r[3]) / 2 + f[1] * _JOINT)
+            al = [a for _, a in ALLEYS if contains(a, *mid)]
+            room = ((al[0][3] - al[0][1]) if horizontal else (al[0][2] - al[0][0])) / 2 if al else 0
         roll = rng.random()
         if wide and gap_w >= cafe_u + 2 * S["life_gap"] and roll < 1 / S["cafe_step"]:
             if all(spot(at, cafe_u, cafe_v) for at in gaps):
@@ -1637,6 +1651,29 @@ def check_street(bld):
         print(f"    {b}")
     ok &= report(not bad, f"{len(fps)} solid street pieces keep {WALK_CLEAR:g} (AgentRadius) off {len(legs)} walker "
                  f"lines and the G doors' way out" + ("" if not bad else f": {len(bad)} do not"))
+    # the deck's least width beside its pieces: across each span, past the guards and every piece level with it
+    gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
+    deck_fps = [r for k, r, lv in fps if lv == "deck"]
+    narrow_ = []
+    for r in deck_fps:
+        span = [q for _, q, kind in DECK if contains(q, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2)][0]
+        horizontal = span[2] - span[0] >= span[3] - span[1]
+        ax = 0 if horizontal else 1
+        level = [q for q in deck_fps if q[ax] < r[ax + 2] and r[ax] < q[ax + 2] and contains(span, (q[0] + q[2]) / 2, (q[1] + q[3]) / 2)]
+        taken_ = sum(q[3 - ax] - q[1 - ax] for q in level)
+        if span[3 - ax] - span[1 - ax] - 2 * gw - taken_ < MIN_WIDTH["deck"] - 1e-6:
+            narrow_.append([round(v, 1) for v in r])
+    ok &= report(not narrow_, f"{len(deck_fps)} deck pieces leave the deck's least width {MIN_WIDTH['deck']} clear beside them"
+                 + ("" if not narrow_ else f": {narrow_[:4]}"))
+    # the median maples' leaves: over a lane only above the tallest car of the median's inner lanes, plus a margin
+    inner = max(CAR_TYPES[t]["h"] for Lp in LOOPS for ln in Lp["lanes"] if ln == ST["BV"]["lanes"] - 1
+                for pl in Lp["platoons"] for t in pl)
+    slabs = [tuple(rr(q[:4])) for q, _ in g["regions"]["Street_BV"]["slabs"]]
+    low = [(m["x"], m["y"]) for m in s["medians"] for q in m["clusters"]
+           if q[2] - q[3] * MP["MAPLE"]["cluster_h"] / 2 < inner + S["maple_lane_clear"]
+           and not any(contains(grow(sl, -q[3] * 0.71), q[0], q[1]) for sl in slabs)]
+    ok &= report(not low, f"{len(s['medians'])} median maples: leaves over a lane clear the inner lanes' tallest car "
+                 f"({inner:g}) by {S['maple_lane_clear']}" + ("" if not low else f": {low[:4]}"))
     keepers = [k["at"] for k in shop_keepers(bld).values()]
     near = [k for k, r, lv in fps if any(contains(grow(r, WALK_CLEAR), *q) for q in keepers)]
     ok &= report(not near, "no street piece within the walker clearance of a shopkeeper's spot")
@@ -4500,7 +4537,10 @@ def g_export(bld):
         # rows: heads {kind, x, y, z, face x, y, along x, y, approach, phase, lamps, arrow}; blades {x, y, z,
         # along x, y, face x, y, street}; arms {to x, y, z}; stops and zebras {x0, y0, x1, y1, leg or along};
         # slabs {x0, y0, x1, y1, finish}; lines {x0, y0, x1, y1, colour or axis}; cols {x, y, span, axis};
-        # furniture {x, y, face x, y}
+        # furniture {x, y, face x, y}; street (StreetKit's pieces, street_plan): poles, benches, bins, planters, racks,
+        # cafe_sets, boards, crates, carts, pots, deck_benches, deck_planters {x, y, face x, y}; lanterns and
+        # bollards {x, y}; trees {x, y, seed}; medians and troughs' maple: maple_plan.py's records; joints by model
+        # {x0, y0, x1, y1}; cafes: DP.BUILDINGS indices of the cafe fronts
         D=DETAIL_GROUND, road_z=ROAD_Z, plate_t=G["plate_t"], unit_ceiling_z=g["market"]["ceiling_z"],
         plates=[rr(r) for r in g["plates"]], pit=rr(PIT),
         edges={k: [rr(r) for r in v] for k, v in g_edge_rows().items()},
