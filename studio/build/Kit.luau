@@ -4694,7 +4694,15 @@ Kit.ClubLife = {
 		DjWave = 109823182998253,      -- Hina: waves to the crowd (once)
 	},
 	-- the crowd (ClubLife, on the server)
-	Dancers = 12,               -- the club's dancers (the user's looks: 8 women, 4 men)
+	Dancers = 12,               -- the club's dancers (the user's looks: 8 women, 4 men): a fixed cast, present at every
+	                            -- crowd level (the club's share of a level is the house's ECLIPSE parties)
+	-- the club event (phase 5q, brief 18 §5 item 3): ServerStorage.<folder> carries the boolean attribute `event`, set
+	-- by the staff's event mode, and the number attribute `count`, the event-only dancers alive (the Life script's,
+	-- which brings them in by lift as house parties do); agreed with b3
+	Event = { folder = "DalbitClub", event = "Event", count = "EventDancers" },
+	EventDancers = 12,          -- the event-only dancers while Event is true: the club's own twelve again, a full floor
+	EventGap = { 3, 6 },        -- seconds between their parties' arrivals: a surge, under the house's ArrivalGap
+	EventItinerary = "Eclipse", -- their parties' itinerary (a Kit.Npc.Itineraries form): the club alone
 	NpcScale = 1.2,             -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
 	DanceTime = { 120, 240 },   -- seconds per dance stint (the user: 2 to 4 minutes)
 	SitTime = { 60, 120 },      -- seconds per sit (the user: 1 to 2 minutes)
@@ -5356,6 +5364,17 @@ Kit.Npc = {
 	ThinPerPlayer = 1,          -- customers fewer per player (the user's round 3): the crowd stays about as busy
 	ThinFloor = 12,             -- the thinning stops here (the user's round 3)
 	SeatsPerPlayer = 6,         -- seats each player takes off the NPC ceiling: one table's worth
+	-- the crowd level (phase 5q, brief 18 §1 item 3): ReplicatedStorage.<folder>.<name> (a Configuration) carries the
+	-- string attribute `attribute`, one of CrowdScale's keys, written by the server only (the staff's Crowd verb and
+	-- event mode, b3's); missing or unknown, it reads as `default`. Cap and ThinFloor are scaled by the level's
+	-- factor (rounded); the seat reserve (SeatsPerPlayer) and the thinning per player are not, so players keep their
+	-- seats at every level. A lower level only slows arrivals until the house has thinned to it; nobody is sent home
+	Crowd = { folder = "DalbitNpcs", name = "Crowd", attribute = "Level", default = "Normal" },
+	CrowdScale = {
+		Low = 0.5,              -- 18 customers: a quiet evening, half the house
+		Normal = 1,             -- 36: the user's 30 to 40
+		Busy = 1.4,             -- 50: packed, and the seat reserve still bites first with many players
+	},
 	FreeTablesFloor = 2,        -- tables every zone keeps free for players (all of a smaller zone's)
 	SeatSlack = 2,              -- spare seats still counted a fit, so parties spread rather than pack two-tops
 	-- arrivals
@@ -5571,6 +5590,11 @@ Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
 Kit.Npc.Dances = Kit.ClubLife.Dances
 Kit.Npc.MoveChange = Kit.ClubLife.MoveChange
 Kit.Npc.DanceSpeed = Kit.ClubLife.DanceSpeed
+-- the club event: its attributes and its event-only dancers, which the Life script brings in as house parties
+Kit.Npc.Event = Kit.ClubLife.Event
+Kit.Npc.EventDancers = Kit.ClubLife.EventDancers
+Kit.Npc.EventGap = Kit.ClubLife.EventGap
+Kit.Npc.EventItinerary = Kit.ClubLife.EventItinerary
 -- the club's animations (the dances, Hina's DJ loops) by reference, beside the 6a set
 for name, id in Kit.ClubLife.Anim do
 	if Kit.Npc.Anim[name] == nil then

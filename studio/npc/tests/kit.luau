@@ -391,11 +391,32 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 		"WalkStride", "RunStride", "StrideHipHeight", "RunSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
 		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",
-		"WalkBackReach", "DriftTimeout", "SettleTime",
+		"WalkBackReach", "DriftTimeout", "SettleTime", "Event", "EventDancers", "EventGap", "EventItinerary",
 	}
 	for _, name in shared do
 		truthy(CL[name] ~= nil, "Kit.ClubLife." .. name .. " is missing")
 		eq(N[name], CL[name], "Kit.Npc." .. name)
+	end
+end)
+
+test("the crowd levels: Normal is the Cap as tuned, the default is a level, Low under it and Busy over it", function()
+	eq(N.CrowdScale.Normal, 1, "Kit.Npc.CrowdScale.Normal")
+	truthy(N.CrowdScale[N.Crowd.default] ~= nil, "Kit.Npc.Crowd.default is a CrowdScale level")
+	truthy(N.CrowdScale.Low > 0 and N.CrowdScale.Low < 1, "Low between 0 and 1")
+	truthy(N.CrowdScale.Busy > 1, "Busy over 1")
+	for _, key in { "folder", "name", "attribute", "default" } do
+		truthy(type(N.Crowd[key]) == "string", "Kit.Npc.Crowd." .. key .. " is a name")
+	end
+end)
+
+test("the club event: its parties go to club venues, its dancers and gap are set", function()
+	for _, venue in string.split(CL.EventItinerary, ">") do
+		truthy(N.Venues[venue] and N.Venues[venue].club, "EventItinerary venue " .. venue .. " is a club venue")
+	end
+	truthy(CL.EventDancers >= 1, "EventDancers at least one")
+	truthy(CL.EventGap[1] > 0 and CL.EventGap[1] <= CL.EventGap[2], "EventGap a range")
+	for _, key in { "folder", "event", "count" } do
+		truthy(type(CL.Event[key]) == "string", "Kit.ClubLife.Event." .. key .. " is a name")
 	end
 end)
 

@@ -8,7 +8,7 @@
 -- PitCenter: the pit floor's centre; PitRadii: the pit's world x and z half-extents, the semi-axes of its inscribed
 -- oval) and one attribute Anim_<Name> per Kit.ClubLife.Anim id. They are all set before any NPC spawns.
 --
--- Dancers: each cycles dance -> sit -> dance for ever. It dances at a free spot in the pit (spots on a SpotSpacing
+-- Dancers: each cycles dance -> sit -> dance for ever (no sitting during the club event, below). It dances at a free spot in the pit (spots on a SpotSpacing
 -- grid inside the pit floor's oval, SpotInset in from its edges) for DanceTime seconds, then walks to a free Seat in
 -- the ECLIPSE zone (Workspace.Dalbit.Building.Lower.Eclipse, the VIP ledge included, found again after a Building
 -- swap; a seat with an Occupant or one another NPC is heading for is skipped; a bench seat with no near place to stand
@@ -26,6 +26,13 @@
 -- back after SettleTime; pushed off the floor's reach (further than WalkBackReach), or not back by DriftTimeout, it stops
 -- dancing and walks back on the navmesh as a plain walk, then dances again. It faces the DJ the whole time (an AlignOrientation, AutoRotate off), so it shuffles across
 -- the floor rather than turning round, and a new spot's facing is a smooth turn, not a jump.
+--
+-- The club event (phase 5q): while ServerStorage.<Kit.ClubLife.Event.folder>'s Event attribute is true (the folder
+-- and its attributes made here when missing), every dancer dances: a sitter stands and walks to a free spot, a stint
+-- is held till the event ends, and nobody goes to sit; then the cycle resumes, each stint running on part-way through
+-- a new one. Hina stays at the decks. The event's extra dancers are the Life script's (by lift, as the club's
+-- customers come), which writes their count, EventDancers, on the same folder; this script's 12 are a fixed cast at
+-- every crowd level.
 --
 -- Physics: the NPCs are solid, unanchored and server-owned, their parts NpcHeft times their material's density, so a
 -- player walking into one pushes it a little; FallingDown and Ragdoll are off, so a push never topples one. A sitter is
@@ -137,6 +144,26 @@ end
 workspace.ChildAdded:Connect(excludeHouse)
 
 local npcs = {} -- every NPC this script spawned, to free its claims
+
+-- the club event: ServerStorage.<Event.folder>'s Event attribute (the staff's event mode sets it), the folder and its
+-- attributes made when missing (false, and no event dancers: the Life script brings those and counts them)
+local EVENT = C.Event
+local clubState = ServerStorage:FindFirstChild(EVENT.folder)
+if not clubState then
+	clubState = Instance.new("Folder")
+	clubState.Name = EVENT.folder
+	clubState.Parent = ServerStorage
+end
+if clubState:GetAttribute(EVENT.event) == nil then
+	clubState:SetAttribute(EVENT.event, false)
+end
+if clubState:GetAttribute(EVENT.count) == nil then
+	clubState:SetAttribute(EVENT.count, 0)
+end
+local eventOn = clubState:GetAttribute(EVENT.event) == true
+clubState:GetAttributeChangedSignal(EVENT.event):Connect(function()
+	eventOn = clubState:GetAttribute(EVENT.event) == true
+end)
 
 script.Destroying:Connect(function()
 	crowd:Destroy()
@@ -284,7 +311,8 @@ local function walkBack(npc, goal)
 	danceTrack(npc)
 end
 
--- Dance on npc.spot for duration, facing the DJ: the move changes every MoveChange seconds; every DriftGap seconds it
+-- Dance on npc.spot for duration (held while the club event is on; when it ends the stint runs on part-way through a
+-- new one, so the dancers leave the floor one at a time), facing the DJ: the move changes every MoveChange seconds; every DriftGap seconds it
 -- drifts to a free spot DriftReach away; pushed SpotReach off its spot, it shuffles back after SettleTime. A drift or
 -- shuffle ends on arrival within SpotReach; one that has not got there by DriftTimeout, or a dancer pushed further
 -- than WalkBackReach off its spot (off the floor's reach), walks back.
@@ -298,10 +326,16 @@ local function dance(npc, duration)
 	danceTrack(npc)
 	local now = os.clock()
 	local stop, nextMove, nextDrift = now + duration, now + rng:NextNumber(C.MoveChange[1], C.MoveChange[2]), driftGap()
-	local movingSince, offSince = nil, nil
-	while os.clock() < stop and npc.model.Parent do
+	local movingSince, offSince, holding = nil, nil, false
+	while (os.clock() < stop or eventOn) and npc.model.Parent do
 		task.wait(C.Tick)
 		now = os.clock()
+		if eventOn then
+			holding = true
+		elseif holding then
+			holding = false
+			stop = math.max(stop, now + rng:NextNumber(C.StartMin, C.DanceTime[2]))
+		end
 		if now >= nextMove then
 			danceTrack(npc)
 			nextMove = now + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
@@ -440,9 +474,10 @@ local function goSit(npc)
 	return false
 end
 
+-- sit for duration, or until the club event starts
 local function sit(npc, duration)
 	local stop = os.clock() + duration
-	while os.clock() < stop and npc.humanoid.SeatPart do
+	while os.clock() < stop and npc.humanoid.SeatPart and not eventOn do
 		task.wait(C.Tick)
 		animate(npc)
 	end
@@ -478,7 +513,7 @@ local function dancerLoop(npc, dancing, first)
 		dance(npc, first or rng:NextNumber(C.DanceTime[1], C.DanceTime[2]))
 		first = nil
 		release(npc)
-		if goSit(npc) then
+		if not eventOn and goSit(npc) then
 			sit(npc, rng:NextNumber(C.SitTime[1], C.SitTime[2]))
 		end
 		dancing = goDance(npc)
