@@ -12,6 +12,8 @@
 -- Build5o.swap(kind, built) moves the live model to ServerStorage as a backup (<name>_Pre5o) and parents the new one
 -- where Kit.Lifts.Floors' lobby paths expect it, a chunk per write with a task.wait() after each.
 -- Build5o.settings() sets Workspace.FallenPartsDestroyHeight from ContextPlan.FALL_Z.
+-- Nothing here runs long without a yield (the user's rule): the constructors yield after every chunk (Kit.chunk's
+-- flush), the swap after every write, the counts after every chunk's worth of parts.
 -- Mirror of studio/context/Build5o.luau in the project folder (ServerStorage.DalbitContext.Build5o).
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -60,13 +62,25 @@ local function chunkSize()
 	return require(ServerStorage.DalbitContext.SkyGardenPlan:Clone()).CHUNK
 end
 
+-- Calls fn on every descendant of root, yielding (task.wait) after each chunk's worth of them, so no Studio call runs
+-- long without a yield (the user's rule).
+local function walk(root, fn)
+	local cap = chunkSize()
+	for i, d in root:GetDescendants() do
+		fn(d)
+		if i % cap == 0 then
+			task.wait()
+		end
+	end
+end
+
 -- Counts under root, one line: parts, lights, structural (marked by Kit.structural), locked, unanchored, seats,
 -- models, scripts (client motion and sound scripts cloned in) and audio players.
 function Build5o.counts(root)
 	local mark = liveKit().STRUCTURAL
 	local n = { parts = 0, lights = 0, structural = 0, locked = 0, unanchored = 0, seats = 0, models = 0, scripts = 0,
 		audio = 0 }
-	for _, d in root:GetDescendants() do
+	walk(root, function(d)
 		if d:IsA("BasePart") then
 			n.parts += 1
 			if d:GetAttribute(mark) == true then
@@ -90,7 +104,7 @@ function Build5o.counts(root)
 		elseif d:IsA("AudioPlayer") then
 			n.audio += 1
 		end
-	end
+	end)
 	return string.format("%s parts %d lights %d structural %d locked %d unanchored %d seats %d models %d scripts %d "
 		.. "audio players %d", root:GetFullName(), n.parts, n.lights, n.structural, n.locked, n.unanchored, n.seats,
 		n.models, n.scripts, n.audio)
@@ -154,19 +168,18 @@ function Build5o.status(kind)
 	end
 	if job.state == "running" then
 		local parts = 0
-		for _, d in job.folder:GetDescendants() do
+		walk(job.folder, function(d)
 			if d:IsA("BasePart") then
 				parts += 1
 			end
-		end
+		end)
 		return string.format("%s: running %.0f s, %d parts so far", kind, os.clock() - job.t0, parts)
 	end
 	return string.format("%s: %s in %.0f s: %s", kind, job.state, job.seconds, tostring(job.result))
 end
 
 -- ---------------------------------------------------------------- swap into the place
--- Moves inst into parent (nil: out of the DataModel) a chunk per write, with a task.wait() after each write into or
--- out of the DataModel: a container holding more than cap parts and holding containers moves empty, its children
+-- Moves inst into parent (nil: out of the DataModel) a chunk per write, with a task.wait() after each: a container holding more than cap parts and holding containers moves empty, its children
 -- following one by one (a live one's children leave first); anything else (a constructor's chunk, a part) moves whole.
 local function partsIn(inst, cap)
 	local n = 0
@@ -195,12 +208,9 @@ local function live(inst)
 end
 
 local function move(inst, parent, cap)
-	local write = live(inst) or live(parent)
 	if partsIn(inst, cap) <= cap or not holdsContainers(inst) then
 		inst.Parent = parent
-		if write then
-			task.wait()
-		end
+		task.wait()
 		return
 	end
 	local kids = inst:GetChildren()
@@ -209,9 +219,7 @@ local function move(inst, parent, cap)
 		move(k, nil, cap)
 	end
 	inst.Parent = parent
-	if write then
-		task.wait()
-	end
+	task.wait()
 	for _, k in kids do
 		move(k, inst, cap)
 	end
