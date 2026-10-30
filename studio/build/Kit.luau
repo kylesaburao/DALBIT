@@ -1041,6 +1041,7 @@ Kit.Atmosphere.Staff = {
 -- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width.
 Kit.Atmosphere.Panel = {
 	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as many columns as the rain cues' one row
+	Title = "Staff", -- the disc's label and the panel's first heading, both in letter-spaced capitals
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
