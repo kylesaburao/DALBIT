@@ -252,6 +252,22 @@ local function blade(f, m, a, z0, z1, w, t, arm, name, rng, kind)
 end
 
 -- ---------------------------------------------------------------- shopfronts
+-- A brass pull bar (I4) at a on a glass leaf whose face is the plane d = dFace, standing toward s (+1: +d, -1: -d)
+-- on two standoffs, centred at counter height over the floor z0. Unlocked, as the house's door hardware.
+local function pull(f, m, a, dFace, s, z0)
+	local r, zc, hl, set = D.DOOR_PULL_R, z0 + Plan.COUNTER_Z, D.DOOR_PULL_L / 2, D.DOOR_PULL_SET
+	local function at(o0, o1)
+		return math.min(dFace + s * o0, dFace + s * o1), math.max(dFace + s * o0, dFace + s * o1)
+	end
+	local b0, b1 = at(set, set + 2 * r)
+	fbox(f, m, "DoorPull", a - r, b0, zc - hl, a + r, b1, zc + hl, F.ArchTrim)
+	local s0, s1 = at(0, set)
+	for _, e in { -1, 1 } do
+		local zs = zc + e * (hl - D.DOOR_PULL_IN)
+		fbox(f, m, "PullStandoff", a - r, s0, zs - r, a + r, s1, zs + r, F.ArchTrim)
+	end
+end
+
 -- Shopfront glazing in frame f across a0..a1 with its glass on d = gd..gd + GLASS_T: a stall riser from z0 up to zs,
 -- glass up to the head zh, bronze mullions (MULLION wide, MULLION_D deep, centred on the glass) at bay edges about
 -- `bay` apart, the end mullions flush with a0 and a1; a door opening da0..da1 from z0 up to its head bar at zd and a
@@ -306,18 +322,15 @@ local function glazing(f, m, a0, a1, gd, z0, zs, zh, da0, da1, zd, bay, riser, o
 		local zt = zd < zh and zd or zh - FT
 		fbox(f, m, "DoorLeaf", da0 - w, m1, z0 + D.COPLANAR_SET, da0, m1 + D.LEAF_T, zt, P.Glass)
 		fbox(f, m, "DoorLeaf", da1, m1, z0 + D.COPLANAR_SET, da1 + w, m1 + D.LEAF_T, zt, P.Glass)
+		-- each parked leaf's pull on its room face at its leading edge
+		pull(f, m, da0 - D.DOOR_PULL_IN, m1 + D.LEAF_T, 1, z0)
+		pull(f, m, da1 + D.DOOR_PULL_IN, m1 + D.LEAF_T, 1, z0)
 	else
 		local l0 = gd + GT / 2 - D.LEAF_T / 2
 		fbox(f, m, "DoorLeaf", da0, l0, zt0, da1, l0 + D.LEAF_T, zd, P.Glass, true)
-		-- the pull at the leaf's free end (away from the jamb nearer the frontage's middle), counter height
+		-- the pull at the leaf's free end (away from the jamb nearer the frontage's middle)
 		local ap = (da0 + da1) / 2 < (a0 + a1) / 2 and da0 + D.DOOR_PULL_IN or da1 - D.DOOR_PULL_IN
-		local r, zc, hl = D.DOOR_PULL_R, z0 + Plan.COUNTER_Z, D.DOOR_PULL_L / 2
-		fbox(f, m, "DoorPull", ap - r, l0 - D.DOOR_PULL_SET - 2 * r, zc - hl, ap + r, l0 - D.DOOR_PULL_SET, zc + hl,
-			F.ArchTrim)
-		for _, s in { -1, 1 } do
-			local zs2 = zc + s * (hl - D.DOOR_PULL_IN)
-			fbox(f, m, "PullStandoff", ap - r, l0 - D.DOOR_PULL_SET, zs2 - r, ap + r, l0, zs2 + r, F.ArchTrim)
-		end
+		pull(f, m, ap, l0, -1, z0)
 	end
 end
 

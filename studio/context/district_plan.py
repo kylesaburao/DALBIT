@@ -1102,7 +1102,16 @@ DETAIL_POLISH = dict(
                                                        # the shops' ceilings are small)
         tile=1,                # the wall tiles behind a counter: 0.3 m squares
         tile_h=7,              # tiled from the counter's top up 2.1 m
-        mat=(4, 2.5),          # the door mat inside each shop: as wide as the door's opening, a stride deep
+        mat=(4, 2.5),          # the door mat inside each shop: across the door's opening, a stride deep
+        goods=dict(facings=2, low=0.75,
+                   why="each shelf cell holds two packs side by side, every other one three quarters as tall"),
+        cove_walls={"bookshop": "left"},   # the lit cove's wall where not the front (the reading nook's lantern hangs there)
+        hood="Hood",           # the noodle bar's hood: matte black (a large Metal face mirrors the sky indoors)
+        backs={                # behind the keeper's counter, where its wall is free (the others have shelving there)
+            "noodle bar": dict(wall="back", full=True, tiles="Ceramic", z1=["hood", "z"]),   # a splashback to the hood
+            "flower shop": dict(wall="back", tiles="Ceramic"),
+            "bookshop": dict(wall="right", slats=dict(_SLATS, finish="Walnut")),
+        },
     ),
     # D. the near towers' street-lobby pavilions (b1's call: a bench, planters and a directory each)
     pavilion=dict(

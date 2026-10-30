@@ -1591,6 +1591,38 @@ return {
 			tile = 1,
 			tile_h = 7,
 			mat = {4, 2.5},
+			goods = {
+				facings = 2,
+				low = 0.75,
+				why = "each shelf cell holds two packs side by side, every other one three quarters as tall",
+			},
+			cove_walls = {
+				bookshop = "left",
+			},
+			hood = "Hood",
+			backs = {
+				["noodle bar"] = {
+					wall = "back",
+					full = true,
+					tiles = "Ceramic",
+					z1 = {"hood", "z"},
+				},
+				["flower shop"] = {
+					wall = "back",
+					tiles = "Ceramic",
+				},
+				bookshop = {
+					wall = "right",
+					slats = {
+						pitch = 0.8,
+						w = 0.4,
+						t = 0.2,
+						z = 3,
+						why = "vertical timber slats 0.12 m wide, 0.24 m apart, from a 0.9 m wainscot to the ceiling",
+						finish = "Walnut",
+					},
+				},
+			},
 		},
 		pavilion = {
 			bench = {8.0, 2.5},
