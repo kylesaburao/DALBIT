@@ -16,10 +16,10 @@ local function ease(u: number): number
 	return (1 - math.cos(math.pi * math.clamp(u, 0, 1))) / 2
 end
 
--- noise track k at time s: smooth, within -1..1 (math.noise runs about -0.5..0.5; each track off the lattice, where
--- it is 0)
+-- noise track k at time s: smooth, within -1..1 (math.noise runs about -0.5..0.5). Each track runs midway between
+-- two lattice rows (on a row the noise is 0), two rows from the next track's, so no two share a row
 local function track(s: number, k: number): number
-	return math.clamp(2 * math.noise(s, k + 1 / 2), -1, 1)
+	return math.clamp(2 * math.noise(s, 2 * k + 1 / 2), -1, 1)
 end
 
 -- the camera's offset in its own frame at t seconds into a ride of d seconds: x right, y up (studs), and the roll about
