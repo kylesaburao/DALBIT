@@ -136,7 +136,7 @@ end
 -- Swing doors are built parked open, turned this many plan degrees about the hinge from closed
 -- (a half turn, flat against the wall).
 local DOOR_SWING = 180
--- the ECLIPSE flush door's leaf: Systems.Lower builds it, Systems.Sound finds it for ClubMuffle
+-- the ECLIPSE flush door's leaf: Systems.Lower builds it, Systems.Sound finds it for MusicRooms
 local FLUSH_LEAF = "FlushDoorLeaf"
 -- the club's set: its Kit.Sound zone and asset, which Systems.Sound names its chunk and player by and
 -- ECLIPSE's light rig follows
@@ -623,16 +623,95 @@ local function newPlayer(parent, key, oneShot)
 	return player
 end
 
+-- HWA's sound points (Kit.Sound.Zones.Hwa, DECISIONS 5d-34), a regular spread over its open floor: the floor inside
+-- the perimeter wall (LOWER_WALL), west of the club's wall and south of the north rooms, cut into cells about `pitch`
+-- square. The holes are the core, the stair (its void), the centre column's arms, the columns and the west rooms. A
+-- cell at least HWA_COVER open gets a point at the centre of its open part, sampled a stud apart (the plan's unit),
+-- or at the open spot nearest that centre when it falls in a hole, so the points hug the holes rather than leave the
+-- floor beside them bare. The private rooms' points are their tables (Systems.Sound).
+local HWA_COVER = 0.15 -- a cell less open than this is a sliver beside a hole, which its neighbours cover
+local function hwaPoints(pitch)
+	local wi = Plan.LOWER_WALL[2]
+	local box = { wi, wi, Plan.INT_X, Plan.NORTH_ROOM_Y }
+	local c, arm, span = Plan.CROSS, Plan.CROSS_ARM / 2, Plan.CROSS_SPAN / 2
+	local holes = {
+		rect(Plan.CORE), rect(Plan.VOID), { c[1] - span, c[2] - arm, c[1] + span, c[2] + arm },
+		{ c[1] - arm, c[2] - span, c[1] + arm, c[2] + span },
+	}
+	for _, r in Plan.WEST_ROOMS do
+		table.insert(holes, { 0, r[1], Plan.WEST_ROOM_X, r[2] })
+	end
+	for _, col in Plan.COLS do
+		local r = Plan.COL_R
+		table.insert(holes, { col[1] - r, col[2] - r, col[1] + r, col[2] + r })
+	end
+	local function open(x, y)
+		for _, h in holes do
+			if x > h[1] and x < h[3] and y > h[2] and y < h[4] then
+				return false
+			end
+		end
+		return true
+	end
+	local nx = math.max(1, math.round((box[3] - box[1]) / pitch))
+	local ny = math.max(1, math.round((box[4] - box[2]) / pitch))
+	local cw, ch = (box[3] - box[1]) / nx, (box[4] - box[2]) / ny
+	local out = {}
+	for i = 0, nx - 1 do
+		for j = 0, ny - 1 do
+			local x0, y0 = box[1] + i * cw, box[2] + j * ch
+			local spots, sx, sy, total = {}, 0, 0, 0
+			for u = 0.5, cw, 1 do
+				for v = 0.5, ch, 1 do
+					total += 1
+					if open(x0 + u, y0 + v) then
+						table.insert(spots, { x0 + u, y0 + v })
+						sx += x0 + u
+						sy += y0 + v
+					end
+				end
+			end
+			if #spots >= HWA_COVER * total then
+				local p = { sx / #spots, sy / #spots }
+				if not open(p[1], p[2]) then
+					local best = math.huge
+					for _, s in spots do
+						local d = (s[1] - p[1]) ^ 2 + (s[2] - p[2]) ^ 2
+						if d < best then
+							best, p = d, s
+						end
+					end
+				end
+				table.insert(out, p)
+			end
+		end
+	end
+	return out
+end
+
+-- A door into ECLIPSE for MusicRooms (`music`): an ObjectValue Door_<name> holding the door's leaf (DoorSwing
+-- publishes its Open attribute), with the music zone of the room it opens onto (Room) and its opening's centre at
+-- plan (p[1], p[2]) at ear height above the lower floor (At), from which the set's spill fades (Kit.Sound.Muffle). Run
+-- again, it replaces the reference.
+local function clubDoor(music, name, leaf, room, p)
+	local ref = music:FindFirstChild("Door_" .. name) or Instance.new("ObjectValue")
+	ref.Name = "Door_" .. name
+	ref.Value = leaf
+	ref:SetAttribute("Room", room)
+	ref:SetAttribute("At", Kit.world(p[1], p[2], Plan.Z_LOWER + D.SOUND_Z))
+	ref.Parent = music
+end
+
 -- Sound (README section 14, Kit.Sound): per zone a hidden carrier SOUND_Z above its floor at each of
 -- its plan points, with an AudioEmitter rolling off by the zone's mode between its near and far, and
 -- one AudioPlayer per sound wired to every emitter of its zone, so they play in step: looping, or a
 -- one-shot the server plays (ServerScriptService.DalbitSound). After a player, an AudioFilter where
--- its asset has a lowpass, and an AudioFader for a faded sound, which the server sets. A
--- muffled zone's sounds run player -> AudioFader -> AudioFilter -> emitters, and its ClubMuffle sets
--- the fader and filter on each client by where the listener is and whether a door into ECLIPSE on its
--- side is open (the flush door here; UMBRA's zone adds its bookcase); a second path takes the set's
--- bass alone, player -> BassFader -> BassFilter, to carriers at HWA's and UMBRA's points, and
--- ClubMuffle sets that fader too. The grills' sizzle is Build.sizzle's, after the zones.
+-- its asset has a lowpass, and an AudioFader for a faded sound, which the server or MusicRooms sets. A
+-- muffled zone's sounds run player -> AudioFader -> AudioFilter -> emitters. Then MusicRooms, the client
+-- script that sets every music zone's fader (and the muffled zone's filter) by where the listener is
+-- (Kit.Sound.Rooms): a Zone_<zone> ObjectValue per music zone holding its fader, with its floor, whether it is
+-- the floor's first (Rest) and its rooms (Room<i>, world Rects), and a Door_<name> per door into ECLIPSE (the flush
+-- door here; UMBRA's zone adds its bookcase). The grills' sizzle is Build.sizzle's, after the zones.
 function Systems.Sound(f)
 	local S, zM, zL = Kit.Sound, Plan.Z_MAIN, Plan.Z_LOWER
 	local function centre(r, z)
@@ -654,6 +733,7 @@ function Systems.Sound(f)
 	end
 	local half = PLATE / 2
 	local portalX = (Plan.INT_X + Plan.PORTAL_X1) / 2
+	local roomTables = join(Tables.northRooms(), Tables.westRooms())
 	local points = {
 		Lobby = { centre(Plan.LOBBY, zM), centre(Plan.LOBBY, zL) },
 		Water = { centre(Plan.CHANNELS[1], zM), centre(Plan.CHANNELS[2], zM) },
@@ -666,7 +746,8 @@ function Systems.Sound(f)
 		Portal = { centre({ Plan.INT_X, 0, Plan.PORTAL_X1, half }, zM), centre({ Plan.INT_X, half, Plan.PORTAL_X1, PLATE }, zM) },
 		-- the portal's two open ends
 		City = { { portalX, 0, zM }, { portalX, PLATE, zM } },
-		Hwa = on(Plan.LOUNGE_GROUPS, zL),
+		-- the open floor's spread and every private room's tables
+		Hwa = on(join(hwaPoints(S.Zones.Hwa.pitch), roomTables), zL),
 		-- the DJ, the dance floor's corners, the VIP ledge, the service bar and the SW corner's two wall speakers
 		Eclipse = {
 			centre(Plan.DJ_PLATFORM, zL), { Plan.DANCE[1], Plan.DANCE[2], zL }, { Plan.DANCE[3], Plan.DANCE[2], zL },
@@ -683,7 +764,7 @@ function Systems.Sound(f)
 	-- rain where the glass is: the main floor's dining rafts (along its north and south glass, and the wing's) and
 	-- the portal; on the lower floor, the private rooms' tables along its north and west glass
 	points.Rain = join(points.Dining, points.Portal)
-	points.RainLower = on(join(Tables.northRooms(), Tables.westRooms()), zL)
+	points.RainLower = on(roomTables, zL)
 	-- key's player in `parent` with its filter and fader (see above) in `parent`; returns the player and the chain's
 	-- last instance
 	local function chain(parent, key, zone)
@@ -710,6 +791,7 @@ function Systems.Sound(f)
 		end
 		return player, out
 	end
+	local M = S.Muffle
 	for name, zone in S.Zones do
 		local m, flush = Kit.chunk("Sound_" .. name)
 		local emitters = {}
@@ -720,7 +802,6 @@ function Systems.Sound(f)
 		for _, key in zone.sounds do
 			local player, out = chain(m, key, zone)
 			if zone.muffle then
-				local M = S.Muffle
 				local fader = Instance.new("AudioFader")
 				fader.Name = key .. "Fader"
 				fader.Parent = m
@@ -732,46 +813,6 @@ function Systems.Sound(f)
 				wire(m, player, fader)
 				wire(m, fader, filter)
 				out = filter
-				-- the bass path: off the same player, to HWA's and UMBRA's points
-				local bassFader = Instance.new("AudioFader")
-				bassFader.Name = key .. "BassFader"
-				bassFader.Volume = M.Inside.bass
-				bassFader.Parent = m
-				local bassFilter = Instance.new("AudioFilter")
-				bassFilter.Name = key .. "BassFilter"
-				bassFilter.FilterType = M.Bass.filter
-				bassFilter.Frequency = M.Bass.frequency
-				bassFilter.Parent = m
-				wire(m, player, bassFader)
-				wire(m, bassFader, bassFilter)
-				for i, p in join(points.Hwa, points.Umbra) do
-					local _, e = carrier(m, "Bass_" .. i, p, p[3] + D.SOUND_Z, M.Bass)
-					wire(m, bassFilter, e)
-				end
-				local muffle = script.ClubMuffle:Clone()
-				local inMin, inMax = Kit.clubBox()
-				muffle:SetAttribute("InsideMin", inMin)
-				muffle:SetAttribute("InsideMax", inMax)
-				for _, state in { "Inside", "Open", "Closed", "Above" } do
-					muffle:SetAttribute(state .. "Frequency", M[state].frequency)
-					muffle:SetAttribute(state .. "Volume", M[state].volume)
-					muffle:SetAttribute(state .. "Bass", M[state].bass)
-				end
-				muffle:SetAttribute("Interval", M.interval)
-				for k, v in {
-					Door = f.Parent.Lower:FindFirstChild(FLUSH_LEAF, true), Fader = fader, Filter = filter, BassFader = bassFader,
-				} do
-					local ref = Instance.new("ObjectValue")
-					ref.Name = k
-					ref.Value = v
-					ref.Parent = muffle
-				end
-				-- the flush door opens onto HWA, the lower floor west of the club's wall
-				local roomMin, roomMax = Kit.lowerRoom(0, 0, Plan.INT_X, PLATE)
-				muffle.Door:SetAttribute("RoomMin", roomMin)
-				muffle.Door:SetAttribute("RoomMax", roomMax)
-				muffle.Enabled = true
-				muffle.Parent = m
 			end
 			for _, e in emitters do
 				wire(m, out, e)
@@ -779,6 +820,59 @@ function Systems.Sound(f)
 		end
 		flush(f)
 	end
+	-- MusicRooms. Dining's rooms: north dining from its rafts' south edge; south dining east of the hall's east water
+	-- channel and south of the way to the portal door; the east wing to its glass line. The hall, the lobby, the
+	-- kitchen, core-side dining and the portal are the main floor's rest (the DJ). ECLIPSE's room is the club box's
+	-- footprint; UMBRA's runs east of the club's wall up to the club box, the partition's doorway included; HWA is the
+	-- lower floor's rest.
+	local R = S.Rooms
+	local clubMin, clubMax = Kit.clubBox()
+	local rooms = {
+		Dining = {
+			Kit.worldRect(0, math.min(Plan.NORTH_RAFTS[1][2], Plan.NORTH_RAFTS[2][2]), Plan.INT_X, PLATE),
+			Kit.worldRect(Plan.CHANNELS[2][3], 0, Plan.INT_X, Plan.PORTAL_DOOR[1]),
+			Kit.worldRect(Plan.PORTAL_X1, 0, PLATE, PLATE),
+		},
+		Eclipse = { Rect.new(clubMin.X, clubMin.Z, clubMax.X, clubMax.Z) },
+		Umbra = { Kit.worldRect(Plan.INT_X + Plan.INT_WALL, 0, PLATE, Plan.PARTITION_Y + Plan.PARTITION_T) },
+	}
+	local music = script.MusicRooms:Clone()
+	music:SetAttribute("Interval", R.interval)
+	music:SetAttribute("Fade", R.fade)
+	-- the floor's weight runs from the lower ceiling up to the main floor's level
+	music:SetAttribute("FloorLow", Kit.world(0, 0, Plan.Z_LOWER_CEIL).Y)
+	music:SetAttribute("FloorHigh", Kit.world(0, 0, zM).Y)
+	for _, state in { "Inside", "Open" } do
+		music:SetAttribute(state .. "Frequency", M[state].frequency)
+		music:SetAttribute(state .. "Volume", M[state].volume)
+	end
+	music:SetAttribute("OpenReach", M.Open.reach)
+	for _, floor in { "Main", "Lower" } do
+		for i, name in R[floor] do
+			local key, zone = S.Playlists[name][1], f["Sound_" .. name]
+			local ref = Instance.new("ObjectValue")
+			ref.Name = "Zone_" .. name
+			ref.Value = zone[key .. "Fader"]
+			ref:SetAttribute("Floor", floor)
+			ref:SetAttribute("Rest", i == 1)
+			for k, r in rooms[name] or {} do
+				ref:SetAttribute("Room" .. k, r)
+			end
+			if S.Zones[name].muffle then
+				local filter = Instance.new("ObjectValue")
+				filter.Name = "Filter"
+				filter.Value = zone[key .. "Filter"]
+				filter.Parent = ref
+			end
+			ref.Parent = music
+		end
+	end
+	-- the flush door opens onto HWA, the lower floor's rest
+	local cd = Plan.CLUB_DOOR
+	clubDoor(music, FLUSH_LEAF, f.Parent.Lower:FindFirstChild(FLUSH_LEAF, true), R.Lower[1],
+		{ Plan.INT_X + Plan.INT_WALL / 2, (cd[1] + cd[2]) / 2 })
+	music.Enabled = true
+	music.Parent = f
 end
 
 Build.SYSTEMS = {
@@ -3656,31 +3750,25 @@ function Zones.Lower.Umbra(f)
 		Walls.swing(leaf, b.hinge[1], b.hinge[2], zL, b.width, DOOR_SWING,
 			{ (b.r[1] + b.r[3]) / 2, (b.r[2] + b.r[4]) / 2 }, back, "Bookcase")
 		flushLeaf(f)
-		-- its UMBRA face read as a door (5c3-29): the casing on the fixed wall, and a BookcaseSpot over the opening
-		-- on a hidden carrier under the bulkhead, its back on the wall face, as the library's
+		-- its UMBRA face read as a door (5c3-29): the casing on the fixed wall; and its shut face lit (item 30), a
+		-- DoorFaceSpot on a hidden carrier under the bulkhead DOOR_H out into UMBRA, turned to the face's middle
 		m, flush = Kit.chunk(b.name .. "Casing")
 		umbraDoorCasing(m, b)
 		local a, t = (b.a0 + b.a1) / 2, D.CARRIER_T
-		local q = b.c + b.out * t
-		local r = b.axis == "x" and { a - t / 2, math.min(b.c, q), a + t / 2, math.max(b.c, q) }
-			or { math.min(b.c, q), a - t / 2, math.max(b.c, q), a + t / 2 }
-		local carrier = Kit.box(m, "DoorSpot", r[1], r[2], zSoffit - t, r[3], r[4], zSoffit, P.Invisible,
-			{ decor = true, CastShadow = false })
+		local q = b.c + b.out * Plan.DOOR_H
+		local function at(u, v, z)
+			return b.axis == "x" and Kit.world(u, v, z) or Kit.world(v, u, z)
+		end
+		local carrier = Kit.boxAt(m, "DoorSpot", 0, 0, 0, t, t, t, 0, P.Invisible, { decor = true, CastShadow = false })
+		carrier.CFrame = CFrame.lookAt(at(a, q, zSoffit - t / 2), at(a, b.c, zL + Plan.DOOR_H / 2))
 		carrier.CanQuery = false
-		Kit.light(carrier, "BookcaseSpot")
+		Kit.light(carrier, "DoorFaceSpot")
 		flush(f)
 		if b.club then
-			-- a door into ECLIPSE: ClubMuffle opens the set to UMBRA while it is open (built after
+			-- a door into ECLIPSE: MusicRooms lets the set spill into UMBRA by it while it is open (built after
 			-- Systems.Sound, so the zone adds the reference, replacing a rebuilt zone's)
-			local muffle = f.Parent.Parent.Sound["Sound_" .. CLUB_SOUND[1]].ClubMuffle
-			local ref = muffle:FindFirstChild("Door_" .. b.name) or Instance.new("ObjectValue")
-			ref.Name = "Door_" .. b.name
-			ref.Value = leaf
-			-- it opens onto UMBRA: east of the club's west wall, south of the partition
-			local roomMin, roomMax = Kit.lowerRoom(Plan.INT_X + Plan.INT_WALL, 0, PLATE, Plan.PARTITION_Y)
-			ref:SetAttribute("RoomMin", roomMin)
-			ref:SetAttribute("RoomMax", roomMax)
-			ref.Parent = muffle
+			clubDoor(f.Parent.Parent.Sound.MusicRooms, b.name, leaf, "Umbra",
+				{ (b.r[1] + b.r[3]) / 2, (b.r[2] + b.r[4]) / 2 })
 		end
 	end
 end

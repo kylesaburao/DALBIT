@@ -3,7 +3,7 @@
 -- unchanged). Values come from Kit.ClubLife; geometry from Plan, never typed.
 --
 -- Client values: ReplicatedStorage.ClubLife (a Configuration) carries one attribute per Kit.ClubLife.Client entry
--- (same name and value), the club's geometry in world space (ClubMin and ClubMax: ClubMuffle's club box from the pit
+-- (same name and value), the club's geometry in world space (ClubMin and ClubMax: the club box, Kit.clubBox, from the pit
 -- floor to the ceiling; VestibuleMin and VestibuleMax: the vestibule with its walls, which the club box contains;
 -- PitCenter: the pit floor's centre; PitRadii: the pit's world x and z half-extents, the semi-axes of its inscribed
 -- oval) and one attribute Anim_<Name> per Kit.ClubLife.Anim id. They are all set before any NPC spawns.
@@ -75,7 +75,7 @@ local function box(x0, y0, z0, x1, y1, z1)
 	return a:Min(b), a:Max(b)
 end
 
--- the club with its vestibule, ClubMuffle's box (Kit.clubBox)
+-- the club with its vestibule (Kit.clubBox)
 local clubMin, clubMax = Kit.clubBox()
 local v, vw = Plan.VESTIBULE, Plan.VESTIBULE_WALL
 local vestMin, vestMax = box(v[1], v[2] - vw, zL, v[3] + vw, v[4] + vw, Plan.Z_LOWER_CEIL)

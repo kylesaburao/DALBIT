@@ -1,0 +1,320 @@
+# Gates
+
+Open when you run a gate (at the phase start and end, after a swap, in a
+review) or read a gate result. The gate scripts are in `studio/gates/`:
+`pathfinding.luau` (Play mode, every exported target; hold the swing doors
+open with `HoldOpen` first), `clearances.luau` (built clearances, Edit mode),
+`locks.luau` (the structural lock, Edit mode) and `joints.luau` (joints and
+coplanar faces, Edit mode). Offline tests are in `studio/gates/tests/`, each
+described in its header; `python3 studio/gates/tests/build_mock_test.py`
+(from the repo root) is the offline smoke build of `Build.building` and
+`Build.slice` on a mock of the Roblox API.
+
+What runs when:
+
+- **Snapshots only at the phase start and end**, not after every build step
+  (the process rules). The locks gate and the joints gate run with them.
+- The plan checks run on every layout change ([plan.md](plan.md)).
+- Gates that need Play mode run on a Sonnet subagent ([place.md](place.md)).
+- No FPS, frame-time or MicroProfiler checks (the process rules). F9 for
+  script errors and the part cap still apply.
+
+## Snapshots: prove two builds are the same
+
+Gates call `Snapshot.rows` and `Snapshot.diff` in Studio, so only numbers and
+changed lines leave Studio; a snapshot's full text is never exported (the
+user, 2026-10-28: it is wasteful).
+
+```lua
+local S = require(game.ServerStorage.DalbitBuild:Clone().Snapshot)
+return S.rows(workspace.Dalbit.Building, false)
+-- on a mismatch, against the old Building's backup in ServerStorage:
+-- return S.diff(game.ServerStorage.<backup>, workspace.Dalbit.Building, false)
+```
+
+```lua
+-- the slice: reference built by the backup modules, candidate by the current ones
+local S = require(game.ServerStorage.DalbitBuild:Clone().Snapshot)
+local a, b = Instance.new("Folder"), Instance.new("Folder")
+require(game.ServerStorage.DalbitBuild_<backup>:Clone().Build).slice(a)
+require(game.ServerStorage.DalbitBuild:Clone().Build).slice(b)
+return S.diff(a, b, false)
+```
+
+The tables in `studio/snapshots/`, each written byte for byte from the Studio
+return (current totals in [`docs/STATE.md`](../STATE.md)):
+
+- `building.sums`: `rows(Workspace.Dalbit.Building, false)`; a row per system,
+  zone and Props folder; retaken at each Building swap.
+- `context.sums`: `rows(Workspace.DalbitContext, true)`; a row per tower,
+  `OwnTower` and `Taxis`.
+- `vertical-slice.sums`: `rows(<an unparented Build.slice>, false)`, what
+  `Build.slice` must reproduce (the `VerticalSlice` folder is no longer in
+  the place).
+
+### `rows` and `diff`
+
+- `Snapshot.rows(root, modelRows)` returns one row per key, in key order,
+  then the total row:
+  ```
+  <key> count <n> checksum <sum>
+  (total) count <N> checksum <S>
+  ```
+  A line's key is the path of Folders below the root, joined by `/` (the
+  root's own name is never in it), up to the first ancestor that is not a
+  Folder; with `modelRows` true, when that ancestor is a Model its name ends
+  the key. Lines with no Folder (or row Model) above them go in the
+  `(root)` row. `count` counts lines, not parts. A row's checksum is taken
+  as `take`'s, over its own sorted lines; every line is in exactly one row,
+  so the row counts add up to the total. The `(total)` row is the whole
+  root and equals `take`'s last line. Every row ends in `\n`, so the return
+  is byte-identical to its `.sums` file: save it and `cmp` the two. Building
+  and the slice pass `false` (a row per system, zone and Props folder, e.g.
+  `Lower/Eclipse` and `Lower/Eclipse/Props`); the context passes `true` (a
+  row per tower, `OwnTower` and `Taxis`).
+- `Snapshot.diff(a, b, modelRows, cap)` compares reference `a` (the backup,
+  or the live copy when the candidate is built unparented) with candidate
+  `b`, row by row:
+  ```
+  a (total) count <n> checksum <sum>
+  b (total) count <n> checksum <sum>
+  rows changed <k> removed <r> added <s>
+  - <key> | <line>
+  + <key> | <line>
+  ```
+  `-` lines are only in `a`, `+` lines only in `b`, in key order, at most
+  `cap` of them (default `Snapshot.DIFF_CAP`, which keeps one
+  `execute_luau` return small); the counts cover every changed line. A part
+  that moved to another row shows as `-` in one row and `+` in the other.
+- Always require Snapshot from a fresh clone of the current `DalbitBuild`,
+  whatever modules built the roots: a `DalbitBuild_*` backup's own Snapshot
+  may lack `rows` and `diff`.
+- On a slice mismatch, build a reference slice unparented with the backup
+  modules (`ServerStorage.DalbitBuild_*`, kept until the phase gate passes)
+  and diff the new slice against it.
+
+### What a snapshot line holds
+
+`Snapshot.take(root)` writes one line per BasePart, per Light and per audio
+instance under root, without names (so repeated names and hierarchy don't
+matter), sorted by the full line text:
+
+- part: `part <ClassName>[/<Shape>] <Material> rgb r,g,b t <Transparency>
+  refl <Reflectance> anchored collide touch shadow pos x,y,z size x,y,z
+  ori x,y,z`, plus `usePartColor` for a union. `/<Shape>` is added for a
+  `Part` so a cylinder never matches a block.
+- light: `light <ClassName> rgb r,g,b brightness range angle face shadows at
+  <parent part position>`; `-` for a PointLight's angle and face.
+- audio: `audio AudioPlayer <asset> volume v looping b autoplay b`,
+  `audio AudioEmitter <DistanceAttenuationMode> bounds near,far at
+  emitter@<part position>`, `audio AudioFader volume v`, `audio AudioFilter
+  <FilterType> frequency f`, `audio Wire <source> -> <target>`, a wire end
+  being a player's asset, an emitter's `emitter@<position>` or a class name.
+  A build without audio gives the same text as before audio lines existed.
+- Numbers are `%.3f` (0.001); `-0.000` is written `0.000`. Colours are
+  `floor(c * 255 + 0.5)`.
+- The last line is `count <n> checksum <sum>`; sum is the rolling checksum
+  (`sum = (sum * 31 + byte) % 1000000007`) over every byte before that line
+  (each body line ends in `\n`).
+
+The field list is a superset of the kit-lock brief's (it adds Shape,
+Reflectance, CanTouch, CastShadow and UsePartColor). It cannot see union
+geometry (only the bounding box), names, hierarchy, scripts or the Lighting
+service; check those separately (the kit-lock session compared a names +
+class + PrimaryPart tree of both builds and the SeatResponse source).
+
+### Tracing a snapshot diff to constants (kit-lock Gate B)
+
+Build into unparented folders from a fresh clone, overriding constants on the
+required `Plan` / `Kit` tables before each `Build.slice` call: all old values
+(must equal the old reference), all new values, each group alone, and all new
+values minus each group. Read the removed and added lines from
+`Snapshot.diff` (the old build as `a`). A line removed or added in the full
+diff depends on group g when it changes with g alone (removed lines) or
+disappears when only g is reverted (added lines). Every changed line must
+depend on at least one changed group.
+
+Phase 3's VENT trace used the same method on the slice terrace grill: the new
+kit with `VENT_Z` and `VENT_T` overridden back reproduced the old slice and
+`building.txt` exactly; each of the four changed vent lines changed with
+`VENT_Z` alone, `VENT_T` alone or both; the same was then done for
+`VENT_BRASS`. The candidate went to the director before `vertical-slice.txt`
+was re-baselined.
+
+**Tracing a light change** (phase 5b): index both builds' lines by instance
+(a part by its name, a light by `<type> < <parent name>`), then count the
+lines each tag adds or removes; every changed line must belong to an
+intended fixture or part. The script was that session's `gate_trace.luau`
+(copied snapshot line functions, test tooling only).
+
+## Structural lock: `studio/gates/locks.luau`
+
+The fixed architecture people walk on, lean on or look through is locked:
+floors, slabs, columns, walls, façades, glass and guards, stairs, the core,
+every context tower and `OwnTower`. `Locked` stops the Studio editor
+selecting or dragging a part in the viewport; scripts are unaffected (the
+swing doors, the strips and the taxis move by CFrame). Anything that opens or
+moves, gives light or sound, or is furniture, fittings or props stays
+editable. Lock cases are the builder's call by this rule ("Please stop also
+asking for roblox part lock, that's trivial"), recorded in DECISIONS.
+
+- **One rule, in the Kit.** `Kit.structural(target)` marks target and every
+  BasePart under it with the attribute named `Kit.STRUCTURAL`, sets
+  `Locked`, and errors on a part that is not anchored. The structural
+  constructors call it at build time, so every rebuild and swap stays
+  locked; nothing is locked by default. Every new structural piece calls it.
+- **The gate** (Edit mode, read-only). For every BasePart under
+  `Workspace.Dalbit.Building` and `Workspace.DalbitContext` it reports the
+  structural parts and how many are Locked and Anchored (pass: all), and the
+  non-structural parts that are Locked (pass: 0). It names the first
+  failures, and a root with no structural parts fails. It reads the
+  attribute name from the Kit and keeps no list of its own. To gate sibling
+  builds, set `_G.gateRoots` to a list of their folders first; it is cleared
+  on use. It runs with the snapshot gates.
+- **Hand edits** (the user, in the Studio command bar, with the model
+  selected in the Explorer). Unlock:
+  ```lua
+  for _, m in game.Selection:Get() do local l = m:GetDescendants(); table.insert(l, m); for _, p in l do if p:IsA("BasePart") then p.Locked = false end end end
+  ```
+  Relock (only parts carrying the Kit's structural attribute):
+  ```lua
+  local A = require(game.ServerStorage.DalbitBuild:Clone().Kit).STRUCTURAL; for _, m in game.Selection:Get() do local l = m:GetDescendants(); table.insert(l, m); for _, p in l do if p:IsA("BasePart") and p:GetAttribute(A) then p.Locked = true end end end
+  ```
+  A hand edit to structure goes back into `render_plan.py` (layout) or the
+  Kit (finishes and details), or the next rebuild undoes it.
+
+## Joints and coplanar faces: `studio/gates/joints.luau`
+
+The rules are the "Joints" and "No z-fighting" process rules in
+[`BUILDER.md`](../BUILDER.md): linear members that meet build through the Kit
+joint helper and pass this gate, and no two parts share a face plane where
+both show. The gate also flags coplanar overlapping faces. It runs with the
+snapshot gates (Edit mode, read-only); `_G.gateRoots` gates sibling builds as
+for the locks gate. What it counts, its tolerances and its exemptions are in
+the script's header; each exemption is also a row in DECISIONS (5j). Brief:
+`docs/prompts/12-joints.md`.
+
+## Walkability gate in Play mode
+
+Pathfinding to every exported target, from the arrival point of its floor,
+with `AgentRadius = width / 2` and `AgentHeight = AVATAR_H`
+(`AgentCanJump = false`).
+
+- `ComputeAsync` can report `Success` for a goal it cannot reach, ending at
+  the barrier in front of it (outside the façade glass, past a portal end).
+  Count a target reached only when the last waypoint is within 1 stud of the
+  goal (horizontally).
+- The navmesh is built from 4-stud voxels, so a passage exactly 12 wide can
+  fail at radius 6 (the cross-floor route at the stair turn passes at 5).
+  Run controls that must fail (a closed lift, a 6-wide door at radius 6, the
+  12-wide core door at radius 7) to show the gate discriminates.
+- Targets are found on the floor by a downward ray from 4 above the floor
+  level, so the pit (−2) and the VIP ledge (+1) need no z in the export.
+- **Swing doors** (the ECLIPSE flush door and the two UMBRA bookcases) close
+  at run start. Before the gate, set the attribute `HoldOpen` true on each
+  door model and wait `SWING_TIME` plus a margin; the leaves open and stay
+  open. The control is **both bookcases closed**: UMBRA has two entrances,
+  so closing one still leaves a route; with both closed every UMBRA target
+  fails (phase 4: 0 of 40 reached).
+- The gate uses each target's own width: UMBRA's seat targets are width 3,
+  so radius 1.5 (README §4's UMBRA exception).
+- Probe a failure at radius 6 down to 1 and walk it with an avatar before
+  calling it a navmesh limit.
+- The navmesh rounds some 4.8 gaps between channel cubes open and others
+  shut, so a control path across a channel at radius 3 can detour through
+  another gap. Avatars can step through every gap.
+- NPCs crossing floors path at radius ≤ 5 (DECISIONS G1).
+- No walk test is required in 5c (the user's choice, DECISIONS 5c-2).
+
+Results so far (the accepted navmesh limits are in README §19):
+
+- Phase 3: 138 of 144 pass; the six NoPath are navmesh limits the user
+  accepted: the four width-12 hall targets beside the 12.00-wide lanes fail
+  only at radius 6, and a dead-end 6.4 aisle at x 136 fails at radius ≥ 3.
+- Phase 4: 179 targets, 7 failed, all navmesh limits the user accepted: the
+  6 of phase 3 and "north private rooms (front)" (74, 198), width 12, NoPath
+  at radius 6 and 5.5, passing at 5, 13.40 built. Controls: lifts and fire
+  stair NoPath; lobbies at radius 7 NoPath; the UMBRA doors NoPath at radius
+  6, pass at 3; G1 NoPath at 6.
+- Phase 5c2: 271 targets (102 main, 169 lower), 13 NoPath: the 6 of phase 3;
+  the two targets at ECLIPSE's high-top stools at (156, 113), passing at
+  radius 2; and west room 3's five targets at radius 3, passing at 2 (an
+  avatar walks in; room 4's identical 8-wide gap between its tables passes).
+  The last 7 wait for the director's and the user's acceptance (DECISIONS
+  5c2).
+
+## Seat-response test in Play mode
+
+For each case (a new terrace grill, the slice terrace grill, a new light-less
+table, a slice table with its HoodLight, a banquette bench Seat): record the
+assembly's parts (world Y of centre, top, bottom, size; a union by bounding
+box) and any HoodLight colour; `PivotTo` the player's character above the
+Seat and call `Seat:Sit(humanoid)`; wait `TWEEN_TIME` + 1 and record again;
+then set `humanoid.Sit = false`, destroy the SeatWeld, `PivotTo` an aisle
+point, wait again and record. Pass: a vent rises `VENT_RISE` with its posts
+lengthening from fixed bottoms, and its risen top stays below the seated
+head's bottom (the chin: 23.969 for an R15, the risen top 23.800); a hood
+drops `HOOD_DROP` with its rod's top fixed at the raft; a HoodLight tweens to
+`LightColorSeated` and back; everything returns exactly; no console errors.
+
+## Built clearances: `studio/gates/clearances.luau`
+
+Run it with `execute_luau` (datamodel `Edit`). It casts rays both ways from a
+probe point against collidable parts under the root and prints one line per
+measure: label, built, plan value, the parts hit. Probes and plan values come
+from `Plan` (and `Kit.Detail` for build-detail sizes).
+
+- Root: `Workspace.Dalbit.Building` by default; to gate another build (a
+  sibling rebuild), set `_G.gateRoot` to its folder first. It is cleared on
+  use, and the first output line names the root measured.
+- **Probe height:** probe at the height of the surface the plan registers,
+  not blindly at one height: just above the floor for channel cubes, just
+  under `COUNTER_Z` for standing-table and work tops, through a grill table's
+  top or its chairs' backs, under `BALUSTRADE_H` for the void balustrade.
+  Where the plan registers a reach round an obstacle (`STAND_REACH`), the
+  line measures the solid edge and its plan value adds the reach.
+- A line reads short of its plan value where the plan measures to a glass
+  centreline or a void edge and the ray hits the glass face or the
+  balustrade shoe (phase 3: six such lines, all above the standard).
+- The leaves are measured as built, parked open: decor (props, glow and LED
+  strips, brass rings) counts as open; Seats and the swing leaves are solid.
+- **Lower-floor lines (phase 4)**: the glass bar's ends, staff aisle and door
+  line; the UMBRA and service bar staff aisles; the communal lanes (13.40 /
+  13.40); each private room's screen door; the bar-lounge aisles and the
+  group north of B2; the pit rim to the DJ plinth; the VIP booth arm; the
+  service stools to the pit rail; the flush door's and both bookcases' clear
+  widths with their leaves parked; the UMBRA inside target to the south
+  glass; the UMBRA spine (west wall to the westmost seat, probed on the
+  seat's box edge away from the bar-lounge doorway, so the ray can't leave
+  through it: 12.40); one aisle between clusters; cluster to the bar stools;
+  the chandelier bottom (11.00) and bulkhead underside (14.00); and the
+  heights of the glass-bar top and stool, the communal top, a room hood, the
+  pit ceiling and a VIP seat.
+- Expected off plan, by design (phase 4): the glass-bar ends 7.45 / 8 and
+  door line 12.35 / 12.9 (the glass on its strip's centreline), the VIP arm
+  0.45 / 0 and the service stools 14.05 / 13.9 (rails off the edge lines);
+  the UMBRA aisle 3.38 / 3.08 and cluster to stools 10.79 / 9.32, wider than
+  plan because the plan registers turned seats by their bounding boxes; and
+  phase 2–3's known lines.
+- Measured by ray outside the file (phase 4): the DJ plinth to the east glass
+  0.15, the UMBRA booth backs to the south glass 0.15.
+- **Phase 5c2** (100 lines, all within 0.05 of plan or at a documented glass
+  offset): west room 1 (`WEST_RESTROOM_ROOM`) has no screen door to probe;
+  the UMBRA inside target's lane ends at the piano (plan 33 - 17.7 = 15.3,
+  built 16.10); the lower ceiling probe meets a ceiling detector at 15.88,
+  as the ceiling services hang below the ceiling.
+
+## Audio checks in Play mode
+
+Put an AudioListener on the camera, wire it to an AudioAnalyzer and read
+`RmsLevel` (averaged over 2–3 s); wire a second analyzer off the AudioPlayer
+to normalise by the track's own level (listener/source). To hear one sound
+alone, set the other players' Volume to 0 on the client (local, not
+replicated; restart Play after).
+
+## Persistent streaming check in Play mode
+
+`Workspace.StreamingEnabled` is on, so on the client count the BaseParts
+under `workspace.DalbitContext` and compare with the snapshot's count in
+`studio/snapshots/context.sums`: every Persistent model streams to every
+client. Check the snapshots again after Play.
