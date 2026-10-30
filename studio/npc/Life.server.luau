@@ -280,9 +280,32 @@ local PICKUPS = {
 local function place(spec, k, n)
 	local p = if spec.rect then HouseRules.post(spec.rect, spec.side, spec.gap, HouseRules.slot(k, n))
 		else { at = spec.at, toward = spec.toward }
+	local at = floorPoint(p.at, spec.floor)
+	if spec.rect and not NpcWalk.clear(at, cfg) then
+		-- furniture on the slot (the layout moved round the plan's posts): the nearest clear spot along the same side,
+		-- StandRoom apart, else the slot as it is
+		local r = spec.rect
+		local length = if spec.side == "N" or spec.side == "S" then r[3] - r[1] else r[4] - r[2]
+		local step, base = C.StandRoom / length, HouseRules.slot(k, n)
+		for i = 1, math.floor(length / C.StandRoom) do
+			local found = false
+			for _, t in { base + i * step, base - i * step } do
+				if t >= 0 and t <= 1 then
+					local q = HouseRules.post(r, spec.side, spec.gap, t)
+					local qa = floorPoint(q.at, spec.floor)
+					if NpcWalk.clear(qa, cfg) then
+						p, at, found = q, qa, true
+						break
+					end
+				end
+			end
+			if found then
+				break
+			end
+		end
+	end
 	local toward = spec.toward or p.toward
-	return { at = floorPoint(p.at, spec.floor), face = Kit.world(toward[1], toward[2], FLOORS[spec.floor].z),
-		plan = p.at }
+	return { at = at, face = Kit.world(toward[1], toward[2], FLOORS[spec.floor].z), plan = p.at }
 end
 
 local hostPost = place(POSTS.HostDesk, 1, 1)
@@ -436,13 +459,8 @@ local function standUp(r)
 	end
 	r.seat, r.clubSeat = nil, false
 	if wasSeated and r.approach then
-		hold(npc, false)
-		npc.humanoid:MoveTo(r.approach)
-		local t0 = os.clock()
-		while os.clock() - t0 < C.StandTime and (flat(npc.root.Position) - flat(r.approach)).Magnitude > C.WaypointReach do
-			task.wait(C.Tick)
-			animate(npc)
-		end
+		-- off the furniture onto the floor, so the next path starts there (NpcWalk.stepOff)
+		NpcWalk.stepOff(npc, r.approach)
 	end
 	r.approach = nil
 end
