@@ -122,6 +122,12 @@ docs/HANDOFF.md; docs/ROADMAP.md; the place README in full; docs/DECISIONS.md (F
    6. The open floor: add the two 4-seat grill tables with hoods on rods, at (102, 26) and (137, 150), 8 seats (rec).
    7. UMBRA's sofa cluster: fix the overlap, with the armchairs at the sofa's ends, 0.10 clear, seats unchanged (rec).
    HWA lower goes from 84 to 130 seats. The hidden HWA downlights (item 5) follow this layout.
+19. 5c2 round 3 (the user, 2026-10-29, all as rec; b1's furniture design e879daa on `5c2-layout`, docs/detail-notes/5c2-layout/furniture-design.md, estimating about +15,500 parts, total near 37,500 of 80,000). 5c2:
+   1. UMBRA's ceiling between the coffers: **Lacquer with a Gold reveal line** like the bulkhead's (a Kit.Finish change, approved).
+   2. The reading nook's two armchairs: **a new warm cognac leather** Palette entry (approved in principle; b1 picks the value and shows it at the end review).
+   3. Exit signs: **a new small, dim ExitGreen** Neon entry, the one exception to README §7's no painted accent colours (approved).
+   4. Motion: **5c2 writes the one shared client motion script** (fireplace flicker, wicker fans, plant sway, stone-pot steam; values in Kit), and 5c3 extends it rather than adding a second. ECLIPSE's ClubRig stays separate.
+   The director's answers to b1's own items: Finish entries that only name existing Palette colours are reported, not asked; E7's louvres go in the ceiling duct over the trench; Club.beerTower stays in Club and is called from there; the structural-lock cases for 5c2's new pieces come at the 5c2 build under the 5s rule.
 - Not in scope: Lighting service values, sound, the context, gameplay, Kit.Palette or Kit.Finish changes without the user's yes (ask through me), anti-climb measures (keep it fun: README §17 item 6).
 
 ## 3. Values and code rules (binding)
