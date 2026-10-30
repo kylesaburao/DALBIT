@@ -63,3 +63,4 @@ Notes in docs/detail-notes/5d/ on your branch. Report to the director: the bug d
    23. Sunrise: **composed**: the sunset mirrored cooler (pink and gold in the east), the moon setting softly, the city going dark by floor to full sun.
    24. Timing: **linger on golden hour**: day 9, sunset 2.5, night 7, sunrise 1.5 minutes (20 in all), golden hour about a minute.
    25. Rain: **night only**, about one night in three, about 5 of its 7 minutes, with the approved greying and overcast.
+11. ECLIPSE's SW corner (the user, 2026-10-30, rec; b3's play-test 2: (150,86) −7.7 dB against the 4 dB target, the moved wall speaker no help): **a second club emitter** in the SW corner, tuned to the target with no hot spot; a Plan constant in b3's marked render_plan.py block; measured in b3's sky Play run.
