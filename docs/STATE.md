@@ -7,8 +7,8 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 ## The live numbers
 
-- **Building** `Workspace.Dalbit.Building`: 51400 / 749058634, 50,423 parts,
-  built from main 64d4ba4 (5c3 and 5d with its sound fixes)
+- **Building** `Workspace.Dalbit.Building`: 51400 / 647842532, 50,423 parts,
+  built from main c8fe7b1 (5c3 with items 30 and 31, and 5d with its sound fixes)
   (`studio/snapshots/building.sums`).
 - **Context** `Workspace.DalbitContext`: 8930 / 717132973, 8,930 parts, 8,794
   of them structural (`studio/snapshots/context.sums`); unchanged by the sky.
