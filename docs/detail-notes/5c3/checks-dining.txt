@@ -1,0 +1,516 @@
+dining checks (5c3 survey, worktree 5c3-layout at 1017f84); each variant = dining-base.diff + its own diff, run on a scratch copy.
+Lines: the plan's own checks (column clearance, drink rings, corona, UMBRA spine, walkability) plus diag lines: hoods under rafts (hood circle inside a raft, clear of cut-outs), furniture-to-furniture gaps below 6 involving dining pieces (not a plan check), seat counts.
+
+===== baseline (repo render_plan.py, unchanged; dining-base.diff alone gives an identical SVG)
+2520x1860
+column clearance (min 6): 2079 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+  tightest   3.20  line array 4
+  tightest   3.20  line array 2
+  tightest   4.08  outer halo cable 202.5
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+
+===== wing-b: wing-b
+column clearance (min 6): 2187 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C1
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 114 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 44 checked, 0 failing; tightest raft-edge margin 1.0 (booth 233,40)
+main furniture gaps below 6: 0
+seats: {'south': 36, 'core': 12, 'north': 108, 'wing': 88, 'platform': 0, 'ledge stools': 0} grill seats: 244
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4] sobans: [] ledges: [] stations: 0
+
+===== north-b: north-b
+column clearance (min 6): 2097 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 106 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 36 checked, 0 failing; tightest raft-edge margin 1.1 (booth 137.5,180.0)
+main furniture gaps below 6: 3
+  gap (0.0, 'kitchen back upstand', (3, 134, 6, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen pass', (6, 164, 36, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen west counter', (6, 134, 10, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+seats: {'south': 36, 'core': 12, 'north': 112, 'wing': 48, 'platform': 0, 'ledge stools': 0} grill seats: 208
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {6: 10, 2: 2}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [6, 6, 6, 6] sobans: [] ledges: [] stations: 0
+
+===== north-c: north-c
+column clearance (min 6): 2106 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 108 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 37 checked, 0 failing; tightest raft-edge margin 0.5 (north 81.5,200)
+main furniture gaps below 6: 3
+  gap (0.0, 'kitchen back upstand', (3, 134, 6, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen pass', (6, 164, 36, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen west counter', (6, 134, 10, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+seats: {'south': 36, 'core': 12, 'north': 110, 'wing': 48, 'platform': 0, 'ledge stools': 0} grill seats: 206
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {2: 4, 6: 9}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [6, 6, 6, 6] sobans: [] ledges: [] stations: 0
+
+===== south-b: south-b
+column clearance (min 6): 2079 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 34 checked, 0 failing; tightest raft-edge margin 1.6 (north banquette 80,229.0)
+main furniture gaps below 6: 0
+seats: {'south': 36, 'core': 12, 'north': 108, 'wing': 48, 'platform': 0, 'ledge stools': 0} grill seats: 204
+tables: {'south': {6: 3}, 'core': {6: 2}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [6, 6, 6] sobans: [] ledges: [] stations: 0
+
+===== south-c: south-c
+column clearance (min 6): 2088 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  main   south dining table ↔ column B1
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 104 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 35 checked, 0 failing; tightest raft-edge margin 0.0 (booth 139.5,36)
+main furniture gaps below 6: 0
+seats: {'south': 34, 'core': 12, 'north': 108, 'wing': 48, 'platform': 0, 'ledge stools': 0} grill seats: 202
+tables: {'south': {6: 3}, 'core': {6: 2}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [4, 4, 4, 4] sobans: [] ledges: [] stations: 0
+
+===== core-b: core-b
+column clearance (min 6): 2088 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 104 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 35 checked, 0 failing; tightest raft-edge margin 1.0 (core 138,155)
+main furniture gaps below 6: 0
+seats: {'south': 36, 'core': 12, 'north': 108, 'wing': 48, 'platform': 0, 'ledge stools': 0} grill seats: 204
+tables: {'south': {6: 6}, 'core': {2: 1, 6: 1, 4: 1}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [] sobans: [] ledges: [] stations: 0
+
+===== core-c: core-c
+column clearance (min 6): 2097 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 106 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 36 checked, 0 failing; tightest raft-edge margin 1.6 (north banquette 80,229.0)
+main furniture gaps below 6: 0
+seats: {'south': 36, 'core': 16, 'north': 108, 'wing': 48, 'platform': 0, 'ledge stools': 0} grill seats: 208
+tables: {'south': {6: 6}, 'core': {4: 4}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [] sobans: [] ledges: [] stations: 0
+
+===== platform-core: platform-core
+column clearance (min 6): 2088 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 34 checked, 0 failing; tightest raft-edge margin 1.6 (north banquette 80,229.0)
+main furniture gaps below 6: 0
+seats: {'south': 36, 'core': 0, 'north': 108, 'wing': 48, 'platform': 12, 'ledge stools': 0} grill seats: 204
+tables: {'south': {6: 6}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [] sobans: [6, 6] ledges: [] stations: 0
+
+===== platform-north: platform-north
+column clearance (min 6): 2079 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  main   floor-seating platform ↔ column A3
+  tightest    6.0  main   floor-seating platform ↔ column B3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 106 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 34 checked, 0 failing; tightest raft-edge margin 2.6 (north 136,182)
+main furniture gaps below 6: 0
+seats: {'south': 36, 'core': 12, 'north': 84, 'wing': 48, 'platform': 24, 'ledge stools': 0} grill seats: 204
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {6: 14}, 'wing': {6: 8}} booths: [] sobans: [6, 6, 6, 6] ledges: [] stations: 0
+
+===== ledge-wing: ledge-wing
+column clearance (min 6): 2097 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 104 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 34 checked, 0 failing; tightest raft-edge margin 1.6 (north banquette 80,229.0)
+main furniture gaps below 6: 0
+seats: {'south': 36, 'core': 12, 'north': 108, 'wing': 48, 'platform': 0, 'ledge stools': 34} grill seats: 204
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [] sobans: [] ledges: [((236, 27, 237, 113), 17), ((236, 127, 237, 213), 17)] stations: 0
+
+===== ledge-hall: ledge-hall
+column clearance (min 6): 2097 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 104 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 34 checked, 0 failing; tightest raft-edge margin 1.6 (north banquette 80,229.0)
+main furniture gaps below 6: 2
+  gap (1.0, 'DJ booth', (53.0, 6, 83.0, 15.5), 'window ledge', (36, 3, 52, 7.6))
+  gap (1.0, 'DJ booth', (53.0, 6, 83.0, 15.5), 'window ledge', (84, 3, 100, 7.6))
+seats: {'south': 36, 'core': 12, 'north': 108, 'wing': 48, 'platform': 0, 'ledge stools': 6} grill seats: 204
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [] sobans: [] ledges: [((36, 3, 52, 4), 3), ((84, 3, 100, 4), 3)] stations: 0
+
+===== ledge-south: ledge-south
+column clearance (min 6): 2088 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 103 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 34 checked, 0 failing; tightest raft-edge margin 1.6 (north banquette 80,229.0)
+main furniture gaps below 6: 0
+seats: {'south': 36, 'core': 12, 'north': 108, 'wing': 48, 'platform': 0, 'ledge stools': 3} grill seats: 204
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [] sobans: [] ledges: [((127, 3, 143, 4), 3)] stations: 0
+
+===== ledge-lounge: ledge-lounge
+column clearance (min 6): 2088 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 103 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 34 checked, 0 failing; tightest raft-edge margin 1.6 (north banquette 80,229.0)
+main furniture gaps below 6: 0
+seats: {'south': 36, 'core': 12, 'north': 108, 'wing': 48, 'platform': 0, 'ledge stools': 3} grill seats: 204
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [] sobans: [] ledges: [((3, 94, 4, 113), 3)] stations: 0
+
+===== stations: stations
+column clearance (min 6): 2115 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 106 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 34 checked, 0 failing; tightest raft-edge margin 1.6 (north banquette 80,229.0)
+main furniture gaps below 6: 0
+seats: {'south': 36, 'core': 12, 'north': 108, 'wing': 48, 'platform': 0, 'ledge stools': 0} grill seats: 204
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [] sobans: [] ledges: [] stations: 4
+
+===== wing-c: wing-c
+column clearance (min 6): 2169 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C1
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 110 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 42 checked, 0 failing; tightest raft-edge margin 1.6 (north banquette 80,229.0)
+main furniture gaps below 6: 0
+seats: {'south': 36, 'core': 12, 'north': 108, 'wing': 64, 'platform': 0, 'ledge stools': 0} grill seats: 220
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8, 2: 8}} booths: [] sobans: [] ledges: [] stations: 0
+
+===== rec: north-c + south-b + platform-core + wing-c + ledge-wing + ledge-hall + stations
+column clearance (min 6): 2277 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C1
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 124 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 45 checked, 0 failing; tightest raft-edge margin 0.5 (north 81.5,200)
+main furniture gaps below 6: 5
+  gap (0.0, 'kitchen back upstand', (3, 134, 6, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen pass', (6, 164, 36, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen west counter', (6, 134, 10, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (1.0, 'DJ booth', (53.0, 6, 83.0, 15.5), 'window ledge', (36, 3, 52, 7.6))
+  gap (1.0, 'DJ booth', (53.0, 6, 83.0, 15.5), 'window ledge', (84, 3, 100, 7.6))
+seats: {'south': 36, 'core': 0, 'north': 110, 'wing': 64, 'platform': 12, 'ledge stools': 40} grill seats: 222
+tables: {'south': {6: 3}, 'north': {2: 4, 6: 9}, 'north banquette': {6: 4}, 'wing': {6: 8, 2: 8}} booths: [6, 6, 6, 6, 6, 6, 6] sobans: [6, 6] ledges: [((236, 27, 237, 113), 17), ((236, 127, 237, 213), 17), ((36, 3, 52, 4), 3), ((84, 3, 100, 4), 3)] stations: 4
+
+===== combo-core-b+north-c: north-c + core-b + stations
+column clearance (min 6): 2151 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 114 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 38 checked, 0 failing; tightest raft-edge margin 0.5 (north 81.5,200)
+main furniture gaps below 6: 3
+  gap (0.0, 'kitchen back upstand', (3, 134, 6, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen pass', (6, 164, 36, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen west counter', (6, 134, 10, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+seats: {'south': 36, 'core': 12, 'north': 110, 'wing': 48, 'platform': 0, 'ledge stools': 0} grill seats: 206
+tables: {'south': {6: 6}, 'core': {2: 1, 6: 1, 4: 1}, 'north': {2: 4, 6: 9}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [6, 6, 6, 6] sobans: [] ledges: [] stations: 4
+
+===== combo-core-c+north-c: north-c + core-c + stations
+column clearance (min 6): 2160 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 116 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 39 checked, 0 failing; tightest raft-edge margin 0.5 (north 81.5,200)
+main furniture gaps below 6: 3
+  gap (0.0, 'kitchen back upstand', (3, 134, 6, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen pass', (6, 164, 36, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen west counter', (6, 134, 10, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+seats: {'south': 36, 'core': 16, 'north': 110, 'wing': 48, 'platform': 0, 'ledge stools': 0} grill seats: 210
+tables: {'south': {6: 6}, 'core': {4: 4}, 'north': {2: 4, 6: 9}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [6, 6, 6, 6] sobans: [] ledges: [] stations: 4
+
+===== combo-platform-north+north-c: north-c + platform-north + stations
+column clearance (min 6): 2142 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  main   floor-seating platform ↔ column A3
+  tightest    6.0  main   floor-seating platform ↔ column B3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 116 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 37 checked, 0 failing; tightest raft-edge margin 0.5 (north 81.5,200)
+main furniture gaps below 6: 3
+  gap (0.0, 'kitchen back upstand', (3, 134, 6, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen pass', (6, 164, 36, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen west counter', (6, 134, 10, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+seats: {'south': 36, 'core': 12, 'north': 86, 'wing': 48, 'platform': 24, 'ledge stools': 0} grill seats: 206
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {2: 4, 6: 9}, 'wing': {6: 8}} booths: [6, 6, 6, 6] sobans: [6, 6, 6, 6] ledges: [] stations: 4
+
+===== combo-wing-b+rest: north-c + south-b + platform-core + wing-b + ledge-hall + ledge-south + ledge-lounge + stations
+column clearance (min 6): 2295 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C1
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 128 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 47 checked, 0 failing; tightest raft-edge margin 0.5 (north 81.5,200)
+main furniture gaps below 6: 5
+  gap (0.0, 'kitchen back upstand', (3, 134, 6, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen pass', (6, 164, 36, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen west counter', (6, 134, 10, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (1.0, 'DJ booth', (53.0, 6, 83.0, 15.5), 'window ledge', (36, 3, 52, 7.6))
+  gap (1.0, 'DJ booth', (53.0, 6, 83.0, 15.5), 'window ledge', (84, 3, 100, 7.6))
+seats: {'south': 36, 'core': 0, 'north': 110, 'wing': 88, 'platform': 12, 'ledge stools': 12} grill seats: 246
+tables: {'south': {6: 3}, 'north': {2: 4, 6: 9}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [6, 6, 6, 6, 6, 6, 6, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4] sobans: [6, 6] ledges: [((36, 3, 52, 4), 3), ((84, 3, 100, 4), 3), ((127, 3, 143, 4), 3), ((3, 94, 4, 113), 3)] stations: 4
+
+===== combo-all-ledges-wing-a: ledge-wing + ledge-hall + ledge-south + ledge-lounge + stations
+column clearance (min 6): 2169 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 112 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 34 checked, 0 failing; tightest raft-edge margin 1.6 (north banquette 80,229.0)
+main furniture gaps below 6: 2
+  gap (1.0, 'DJ booth', (53.0, 6, 83.0, 15.5), 'window ledge', (36, 3, 52, 7.6))
+  gap (1.0, 'DJ booth', (53.0, 6, 83.0, 15.5), 'window ledge', (84, 3, 100, 7.6))
+seats: {'south': 36, 'core': 12, 'north': 108, 'wing': 48, 'platform': 0, 'ledge stools': 46} grill seats: 204
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [] sobans: [] ledges: [((236, 27, 237, 113), 17), ((236, 127, 237, 213), 17), ((36, 3, 52, 4), 3), ((84, 3, 100, 4), 3), ((127, 3, 143, 4), 3), ((3, 94, 4, 113), 3)] stations: 4
+
+===== combo-south-c+stations: south-c + stations + ledge-south
+column clearance (min 6): 2133 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  main   south dining table ↔ column B1
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 109 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 35 checked, 0 failing; tightest raft-edge margin 0.0 (booth 139.5,36)
+main furniture gaps below 6: 1
+  gap (2.5, 'dining booth', (135.5, 28.5, 143.5, 43.5), 'service station', (141.5, 18, 143.5, 26))
+seats: {'south': 34, 'core': 12, 'north': 108, 'wing': 48, 'platform': 0, 'ledge stools': 3} grill seats: 202
+tables: {'south': {6: 3}, 'core': {6: 2}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8}} booths: [4, 4, 4, 4] sobans: [] ledges: [((127, 3, 143, 4), 3)] stations: 4
+
+===== wing-c+ledge: wing-c + ledge-wing
+column clearance (min 6): 2187 pairs checked, 0 below minimum
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.2  main   east wing table ↔ column C1
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 112 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+hoods under rafts: 42 checked, 0 failing; tightest raft-edge margin 1.6 (north banquette 80,229.0)
+main furniture gaps below 6: 0
+seats: {'south': 36, 'core': 12, 'north': 108, 'wing': 64, 'platform': 0, 'ledge stools': 34} grill seats: 220
+tables: {'south': {6: 6}, 'core': {6: 2}, 'north': {6: 14}, 'north banquette': {6: 4}, 'wing': {6: 8, 2: 8}} booths: [] sobans: [] ledges: [((236, 27, 237, 113), 17), ((236, 127, 237, 213), 17)] stations: 0
+
+
+===== full plan output for the recommended set (rp_rec.py)
+2520x1860
+column clearance (min 6): 2277 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C1
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+  tightest   3.20  line array 4
+  tightest   3.20  line array 2
+  tightest   4.08  outer halo cable 202.5
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 124 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+
+===== dining rec + extras-recommended.diff + restrooms-a.diff (patched in that order on top of rp_rec.py)
+column clearance (min 6): 2628 pairs checked, 0 below minimum
+column drink rings (min 6): 338 pairs checked, 0 below minimum
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 141 targets from (68.0, 138), 0 unreachable
+walkability lower: 181 targets from (82.0, 100.0), 0 unreachable
+main furniture gaps below 6: 5
+  gap (0.0, 'kitchen back upstand', (3, 134, 6, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen pass', (6, 164, 36, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (0.0, 'kitchen west counter', (6, 134, 10, 168), 'dining booth', (3.0, 168.0, 15.0, 184.0))
+  gap (1.0, 'DJ booth', (53.0, 6, 83.0, 15.5), 'window ledge', (36, 3, 52, 7.6))
+  gap (1.0, 'DJ booth', (53.0, 6, 83.0, 15.5), 'window ledge', (84, 3, 100, 7.6))
+seats: {'south': 36, 'core': 0, 'north': 110, 'wing': 64, 'platform': 12, 'ledge stools': 40} grill seats: 222
+tables: {'south': {6: 3}, 'north': {2: 4, 6: 9}, 'north banquette': {6: 4}, 'wing': {6: 8, 2: 8}} booths: [6, 6, 6, 6, 6, 6, 6] sobans: [6, 6] ledges: [((236, 27, 237, 113), 17), ((236, 127, 237, 213), 17), ((36, 3, 52, 4), 3), ((84, 3, 100, 4), 3)] stations: 4
+
+===== the same combined file through the plan's own __main__ (extras_report raises on the core-side platform; see dining.md)
+2520x1860
+column clearance (min 6): 2628 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C1
+column drink rings (min 6): 338 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+restrooms (variant a):
+extras: nearest free-standing neighbour (walls, the core, glass and water pieces left out)
+  meat display fridge      1.0  to host desk
+  waiting lounge           1.0  to coffee bar
+  coffee bar               1.0  to waiting lounge
+  wine wall                2.0  to restroom E vanity
+  hall planter            10.6  to south dining table
+  vase plinth             13.6  to hall planter
+  channel lantern          5.2  to hall planter
+  patio heater             3.2  to terrace grill
+  lawn game table          8.0  to terrace grill
+  lean rail                0.0  to telescope
+  telescope                0.0  to lean rail
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-kyle-Desktop-k-bbq-roblox-5c2/3429d6c0-d70e-4251-a8ca-49ce7756dbf8/scratchpad/dining/comp/render_plan.py", line 3564, in <module>
+    extras_report()
+  File "/private/tmp/claude-501/-Users-kyle-Desktop-k-bbq-roblox-5c2/3429d6c0-d70e-4251-a8ca-49ce7756dbf8/scratchpad/dining/comp/render_plan.py", line 566, in extras_report
+    pairs.append(("wine wall ↔ core-side tables (route north)", min(rect_gap(WINE_WALL, t) for t in tabs),
+ValueError: min() arg is an empty sequence

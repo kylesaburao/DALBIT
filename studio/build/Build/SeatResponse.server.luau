@@ -2,6 +2,8 @@
 -- an indoor hood lowers HOOD_DROP and its light (if it has one) warms; a terrace vent
 -- rises VENT_RISE. Both return when the last seat empties. The hood's rod keeps its top
 -- on the raft and the vent's posts keep their bottoms on the table top; both lengthen.
+-- The grill's own sizzle (Build.sizzle; DECISIONS 5d-11) eases with them from Kit.Sound.Sizzle's
+-- rest to its seated volume: the fader the table's ObjectValue Sizzle names.
 -- Template: Build.grillTable clones it into a table model. Mirror of
 -- studio/build/Build/SeatResponse.server.luau in the project folder.
 local TweenService = game:GetService("TweenService")
@@ -31,6 +33,10 @@ for _, p in assembly:GetDescendants() do
 	end
 end
 local restColor = light and light.Color
+
+-- the grill's sizzle fader (Build.sizzle; none in the vertical slice, which has no sound)
+local ref = tableModel:FindFirstChild("Sizzle")
+local sizzle = ref and ref.Value
 
 local seats = {}
 for _, d in tableModel:GetDescendants() do
@@ -66,6 +72,10 @@ local function update()
 	end
 	if light then
 		TweenService:Create(light, info, { Color = occupied and Kit.LightColorSeated or restColor }):Play()
+	end
+	if sizzle then
+		local Z = Kit.Sound.Sizzle
+		TweenService:Create(sizzle, info, { Volume = occupied and Z.seated or Z.rest }):Play()
 	end
 end
 

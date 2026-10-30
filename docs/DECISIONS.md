@@ -331,7 +331,7 @@ adds them to `render_plan.py` first and re-runs both checks.
 | F16 | VIP ledge + service bar | **Black with white edge light** (rec): a thin cool-white strip along the VIP rail and the service-bar edge. |
 | F17 | UMBRA hidden doors | **Bookcase / shelf** (user's choice; rec was a walnut panel) that swings open, at both doors (bar lounge and ECLIPSE). |
 | F18 | UMBRA mood | **Dark walnut + oxblood leather** (rec): walnut panelled walls, oxblood Fabric booths and armchairs, dark stone bar with brass edge, dim backlit back-bar. |
-| F19 | Communal grill | **One long trench grill** (user's choice; rec was a grill per pair): a continuous ember trench down the counter's centreline under a long brass-edged grate, with **downdraft extraction only** (user's choice; rec was a long hood beam): nothing overhead, so the low ceiling stays clear. **plan** (drawing). |
+| F19 | Communal grill | **One long trench grill** (user's choice; rec was a grill per pair): a continuous ember trench down the counter's centreline under a long brass-edged grate, with **downdraft extraction only** (user's choice; rec was a long hood beam): nothing overhead, so the low ceiling stays clear. **plan** (drawing). Amended in 5c2 (5c2-4, item 21.1, against rec): a shallow duct over the trench carries its louvres and 7 downlights. |
 | F20 | Private-room screens | **Translucent cream fabric in thin walnut frames** (rec), lit from inside, glowing when occupied. |
 | F21 | HWA lower-floor finishes | **Dark slate tile floor, board-formed concrete walls, dark sprayed-concrete ceiling** (rec), lit by hidden coves. |
 
@@ -606,7 +606,7 @@ session.
 | # | Question | Decision |
 |---|---|---|
 | 1 | Part budget | **Full prop tier (rec)**, about 1,325 parts (851 fit-out, 473 props), target ≤ 1,450. |
-| 2a | F19 communal grill drawing | **One trench (rec)**: `TRENCH_W` 2 on the counter's centreline, `TRENCH_INSET` 2 from each end, brass-edged grate, downdraft only; 16 stools a side at `STOOL_PITCH` 5. |
+| 2a | F19 communal grill drawing | **One trench (rec)**: `TRENCH_W` 2 on the counter's centreline, `TRENCH_INSET` 2 from each end, brass-edged grate, downdraft only; 16 stools a side at `STOOL_PITCH` 5. Superseded in 5c2 (5c2-1, item 18.1): 21 a side at `COMMUNAL_STOOL_PITCH` 4, the counter to x 128. |
 | 2b | m4: VIP booth 2 overhangs the ledge by 2 | **Booths side by side at x 174 and 190 (rec)**; widening the ledge east to 208 passed the checks but stood the east rail 2.8 from C2. |
 | 2c | North room 4's table, 3.2 to its west wall | **Keep (rec)**: the gap is at the unseated end; both seated sides are reached at 6.0 past the east end. |
 | 2d | Bar depths and staff access | **Accepted (rec)**: `BAR_DEPTH` 3 and `BACK_BAR_D` 3 on all three bars, `BAR_END` 8 (glass-bar counter ends 7.2 clear of the side glass, 7 stools), width-6 targets behind each counter. |
@@ -1092,3 +1092,236 @@ Brief `docs/prompts/09-structural-lock.md`; record `docs/structural-lock-notes.m
 | 5s-5 | Row granularity (item 8) | (a) Folder nesting, zone and Props separate (rec) / (b) zone and Props merged / (c) by ModelStreamingMode | **(a)** (rec): `Snapshot.rows(root, modelRows)`; Building `false` (a row per system, zone and Props folder), Context `true` (a row per tower, `OwnTower`, `Taxis`) | Current |
 | 5s-6 | The ECLIPSE cases (2026-10-30) | — | Locked (rec): DancePit (steps, floor, rim risers, rim rail), SunkenLounge, VipLedge (its rail strips unlocked), the ECLIPSE DjPlatform Plinth only, the VipRestroomDoor whole (a door that never opens, like the FireDoor). **PitNosings and LoungeNosings locked with the steps**, against rec (unlocked as lit parts). Unlocked (rec): Mirrors, AcousticPanels, the leaning ledges and the column drink rings. No 6e cases: its runtime sits outside the Building | Current |
 | 5s-7 | Who decides lock cases (the user: "Please stop also asking for roblox part lock, that's trivial") | — | **The builder classifies new lock cases by the 5s-3 rule** and records them here, without asking | Current |
+
+## 5c2: HWA lower and UMBRA detail (2026-10-30, b1)
+
+Brief `docs/prompts/08-detail-refinement.md` (items 18 to 21 and 24); design
+`docs/detail-notes/5c2-layout/build-design.md` (with `layout.md` and `furniture-design.md` beside it). The user's
+answers came through the director; "(rec)" marks b1's recommendation, **against rec** the user choosing otherwise.
+Rows 5c2-1 to 5c2-7 record the user's answers that 5c2 built, 5c2-8 an agreement with b2, and the rest b1's calls
+under the brief's standing yes. The commits are `326187a~3..40de017` on main.
+
+| # | Question | Options | Decision | Status |
+|---|---|---|---|---|
+| 5c2-1 | Item 18, the layout (the user, 2026-10-29) | b1's proposals on `5c2-layout` | The communal counter: stools 4 apart (`COMMUNAL_STOOL_PITCH`), the counter to x 128, 21 a side (rec). The bar lounge: 7 compact groups (`LOUNGE_GROUPS`) with the full reading nook by the UMBRA door (rec). North room 4: a second 4-top east of B3 with its own screen gap (rec). The west rooms: two 4-tops each, turned along the room (rec; see 5c2-8 for room 1 and 5c2-6 for room 2). Walkways: **point targets only**, against rec (no keep-clear lane check). The open floor: two 4-tops with hoods on rods at (102, 26) and (137, 150) (rec). UMBRA's sofa cluster: the armchairs at the sofa's ends, 0.10 clear, seats unchanged (rec) | Current |
+| 5c2-2 | Item 19, round 3 (the user, all rec) | — | UMBRA's ceiling between the coffers **Lacquer with a Gold reveal line** (a Kit.Finish change, approved). A new **CognacLeather** Palette entry for the nook's armchairs and a new small, dim **ExitGreen** Neon entry for the exit signs, the one exception to README §7's no painted accents (both approved in principle, values b1's). **One shared client motion script** (fire flicker, fans, plant sway, stone-pot steam; values in Kit) that 5c3 extends; ClubRig stays separate. The director: Finish entries that only name existing Palette colours are reported, not asked; the louvres go in the duct over the trench; `Club.beerTower` stays in Club; lock cases are settled at the build under the 5s rule | Current |
+| 5c2-3 | Item 20, UMBRA extras (the user, all rec) | — | UMBRA keeps its seats. The baby grand in the foyer inside the HWA bookcase door, outside its swing; the library wall with its rolling ladder on the west wall from the parked leaf to the partition, 1.5 deep, the spine kept at 12; the fireplace set into the library's middle with a raised hearth; the humidor on the partition by the back-bar, outside the speak door's swing. b1's placements (the card table on cluster 1, the gramophone, 4 wicker fans, the salon art, the HWA extras) stand | Current |
+| 5c2-4 | Item 21.1, the communal duct | Keep F19's nothing overhead (rec) / a shallow duct | **A shallow duct over the trench**, against rec, with the louvres and all 7 trench downlights in its underside, as shallow as the design allows. It amends F19. Built: `HWA_DUCT` (x 46 to 126) with its underside at `Kit.Detail.HWA_DUCT_UNDER` (15.2, `Z_LOWER_CEIL - DUCT_HANG - DUCT_H`), `DUCT_H` 0.3 (a louvre's 0.25 plus a 0.05 skin), hangers standing on collars, 6 louvres (`HWA_LOUVRES`) | Current |
+| 5c2-5 | Item 21.2, the onggi glaze | A Finish from existing colours (rec) | **As rec**: Finish `Onggi` = Walnut's colour in the Ceramic's SmoothPlastic | Current |
+| 5c2-6 | Item 21.3 and 21.4, floor seating (A16) | Drop A16 (rec) / a platform | **A raised platform**, against rec, in west room 2 (`WEST_PLATFORM_ROOM` 1): one riser high on the back and far walls, a soban at `SOBAN_Z` 1.4 above it, 4 floor cushions; the room's first table stays. **The soban gets a grill** (rec): set into its top, with a hood on a rod from the ceiling, its hood and ember lights and the seating response. The whole soban group is one model, so sitting on a cushion lowers its hood | Current |
+| 5c2-7 | Item 24, the HWA inlay (the user, 2026-10-30: "It should read in the direction for people coming down the staircase") | — | **The lettering turned to read upright to guests coming down the stair** and off its foot (the label's Rotation 90, aa090ac); `Lower/HwaExtras` rebuilt live with identical rows; a Play capture shows "화 HWA" upright from the stair. Any other floor zone-name inlay reads upright along the main direction people arrive from | Current; binding for 5c3's inlays |
+| 5c2-8 | West room 1 and the 5c3 restroom pair (brief 08 item 23.1a, agreed with b2) | — | **West room 1 is left unfurnished for 5c3's lower restroom pair**: `WEST_RESTROOM_ROOM` = 0 (0-based into `WEST_ROOMS`), its `WEST_ROOM_TABLES` entry empty; its walk targets, ceiling services, coat rack, sideboard, byeongpung and art dropped, and its screen front not registered in the walk grid (a18d981). The build skips its screen front and leaf and all its furniture; the shell walls, the floor, its cove, the front line at x 36 and the A1 pocket's shelves stay: an empty room with an open front. `export_luau.py` exports empty tuples as `{}`, nested and top-level (75585aa) | Current; 5c3 (b2) builds the restrooms there |
+| 5c2-9 | How the build ran | — | b1 split design steps 1 to 13 among worktree agents run in parallel (steps 1–2, 3–4, 5–6, 7–9, 10, 11, 12, 13), each on its own branch. A worktree agent can't run git on the main checkout, so **b1 merged their branches into main** (fast-forward) and Rojo synced each merge; b1 checked each merged step's rows and ran step 14, the swap and the gates | Current |
+| 5c2-10 | Lock cases (the 5s-7 rule, b1's call) | — | **Locked:** the floor-seating platform's deck, risers, nosings and kick (raised floor, like the VIP ledge); the communal duct, its hangers and louvres (fixed ceiling services; item 21 confirms); the fireplace's hearth, surround, back panel and mantel (6 parts; built into the library wall, the hearth is floor); the E6 inlay (its chunk, 49 parts; floor); the room trims (panelling, skirting and crown in N1–N4 and W2–W4), the column cladding (A1, A2, A3, B1, B3, B2) and the thresholds, the UMBRA door's included (wall cladding, part of the column, floor); the I6 ceiling services (170 parts; fixed to the ceiling face); UMBRA's gold coffer reveals (112, in the Ceiling chunk; ceiling, like the coffers); the I10 sills (5) and blind pocket fascias (2) (glazing frame). **Unlocked:** the soban, cushions and the byeongpung on the platform; the fire's embers, logs and light; the downlights' rings and diffusers (130 parts); the glass-bar door pulls, exit signs and staff sign; the blinds, fans, library and ladder, humidor, piano, lamps, art, shelf glow and lever; every piece of furniture, fitting and prop. Building **4,200 structural**; Context 8,794, unchanged; the locks gate passes on both | Current |
+| 5c2-11 | New Finish roles (reported, not asked: each names existing Palette entries) | — | HwaSeat (CharcoalWool), HwaPiping (Hood), HwaTrim (Brass), HwaJoinery (Oak), HwaTop (BlackStone), HwaThrow and UmbraThrow (the cream Fabric, opaque), HwaMirror and UmbraMirror (Water), SaltBrick (Pork), UmbraPiping (Gold), NookLeather (CognacLeather), ExitSign (ExitGreen), Onggi (5c2-5); and two the build added: **BarIce** (the Crystal colour, opaque: the glass bar's ice) and **UmbraWicker** (the Oak colour in Fabric: the fans' blades). **UmbraCeiling = Lacquer** (5c2-2's approval) | Current |
+| 5c2-12 | New Palette entries (5c2-2, the user's item 7e for the wool) | Starting values (design §2.5) | **Kept at their starting values**: CharcoalWool Fabric 62,60,58; CognacLeather Leather 92,58,38; ExitGreen Neon 40,160,90. Step 14 ran on the live Building in Play captures after the swap instead of a test model, and nothing read wrong. The Kit.Light entries HwaDown, HwaWalkDown, PictureLight and Fireplace stay at the design's starting values too | Current; the user sees them at the end review |
+| 5c2-13 | UMBRA's sconces | — | **Six of the nine sconces dropped** where the library and the humidor cover the wall (no sconce behind shelving); 3 stay. The card table keeps its fringe lamp only. UMBRA's lights 43 (37 shadowed) to 41 (33) | Current |
+| 5c2-14 | Smaller calls (b1) | — | Back-bar mirrors in **one level** (`MIRROR_LEVELS` 1: three levels by five bays would be 75 parts on the glass bar). The duct's **joints midway between each louvre and the next downlight**, so no collar crosses a louvre (2c9b4bb). The **skirting stands proud of the panelling**: `SKIRTING_D` from `PANELLING_D + RECESS` (48c4644; `THRESHOLD_W` dropped, unread). The **bar-lounge wall stays unpanelled** (R9; ECLIPSE's door face is there). HWA's planter boxes stand their lip's recess in from the registered square, so lips meet flush and stay off the walls (2837fd5) | Current |
+
+### Made while building (phase 5c2, reported to the director)
+
+- **Rooms and the open floor** (steps 3–4): chair wear HwaPiping; the art canvases and byeongpung panels
+  Upholstery (opaque cream), their frames ScreenFrame walnut; the north rooms' art on the west wall. The platform:
+  an Oak deck, RoomWall risers, HwaTrim nosings, a HwaPiping kick; the soban walnut with a brass inlay and a
+  stainless well; the cushions' tassels HwaTrim; the soban's hood hangs on a rod. New Kit.Detail `SIDEBOARD_H`,
+  `ROOM_ART_W`, `ROOM_ART_H`, `ROOM_ART_Z`; `Fitout.sobanGeometry` and `Furniture.seatResponse` factored out.
+  Rooms ran above the estimate (kumiko: N4's front 119 parts; byeongpung 30 against 15).
+- **Communal and the glass bar** (steps 5–6): the communal stools without stretchers; the shared spread alternates
+  banchan and sauces with an ssam basket per gap; the counter top split by `TOP_EDGE_IN` with a brass line along
+  each long face; tasting flights of 4 ceramic cups (opaque); no glass washer (its tumblers would be transparent
+  behind Glass). Communal ran +1,955 lines against about 1,950 estimated, the bar +602 against about 520 (under-bar
+  props).
+- **Bar lounge, nook and extras** (steps 7–9): the nook's rug a 12 x 22 rectangle over `NOOK_RUG`; its side table
+  `NOOK_SIDE_HALF` 1.4; the cases 7 high; the shelving from the floor to `DOOR_H` with bare top boards; the bench's
+  back `LOUNGE_SOFA_H`; leak lines at both jambs of the UMBRA door; the salt bricks in the zone, the cuts in Props;
+  `HWA_TREE_H` derived to stay under the landing's soffit. The club lounge chair is 24 parts (the design said
+  about 40).
+- **HwaDetail** (step 10): panel fields continue above the pieces standing against them; the byeongpung keeps a
+  trim gap of about 0.06 (it is freestanding); the skirting runs behind the legged sideboards; the flush door's
+  threshold filled; the staff-only sign one plate; the exit signs read "비상구 EXIT" in cream.
+  `Fitout.screenLeaves` and `Facade.parkedPanels` factored out, output unchanged.
+- **UMBRA** (step 11): booths keep a plinth without an LED line (design); the art canvases cycle Upholstery,
+  TealVelvet, Walnut and Lacquer; the humidor `DOOR_H` tall; menus on the booth tables only; the mantel's overhang
+  overlaps the library's end uprights (no coplanar faces); the sofa to armchair gap built 0.21 (at least 0.10).
+  The bookcase hint: a ShelfGlow and a Lever book (attribute `Opens` = `Bookcase_Hwa`) on the HWA leaf.
+- **Ceiling** (step 13): 26 hidden downlights (16 HwaDown over the seating, the 7 over the trench flush in the
+  duct's underside; 10 HwaWalkDown) and the I6 services: 300 parts, 26 lights, 16 shadowed. No overlaps near the
+  ceiling; the tightest gap 1.06, to a cove lip. `Kit.Detail.SERVICE_RIM` = `DOWNLIGHT_RING`; `Fitout.ceilingService`
+  new.
+- **Motion** (step 12): `Build/Ambient.client.luau`, cloned by `Build.motion(root)` last in `Build.building`; its
+  values are attributes on the script, read live, so they can be tuned in Play. The main floor's portal and lounge
+  trees don't sway (`spec.sway` off): 5c3's call.
+- **Plan**: extra exports `HWA_HOOD_RODS` and `HWA_CEILING_CLEAR` (the overhead check's only users); no
+  `HWA_PANEL_D` (the panelling's depth is `Kit.Detail.PANELLING_D`). Constructor signatures that differ from the
+  design: `louvre(m, r, z, f)` a horizontal panel; `duct` takes a ceiling height and `opts.holes`; `fireplace`
+  `opts.depth` and `opts.hearth`; `piano` builds its bench; `vitrine` returns its inside layout; `soban` returns
+  its table geometry.
+- **The swap**: `Building_Kit` built from main 9c3c04e: 27,364 parts, 312 lights (212 shadowed), 0 unanchored,
+  Ambient enabled. Its rows equal the live Building's in 27 rows (Main, EastWing, Portal, Structure, Core, Stair,
+  Envelope, Lighting, Spawn, Lower/Eclipse and its Props, Lower/HwaCoves, Lower/GlassBar); `Lower` changed only in
+  the CeilingUmbra skin (Charcoal Concrete to Lacquer SmoothPlastic), `Sound` by the two new lounge groups'
+  emitters, and the 5c2 zones. The old Building went to `ServerStorage.Building_Pre5c2`. Live gates: locks
+  4,200 of 4,200; Context 8,794; the context rows equal `context.sums`; the slice 487 / 393438148 equals its sums;
+  the Building **27785 / 107815809** (`building.sums`, 40de017). Dalbit plus the context: 36,294 of 80,000 parts.
+  After Play the rows and locks were unchanged; the backups `Building_Pre5c2` and `DalbitBuild_Pre5c2` are
+  deleted.
+- **Clearances gate** (`studio/gates/clearances.luau`, 100 lines): every line within 0.05 of plan or at a
+  documented glass offset. Two probes updated (aa090ac): no screen door at the restroom room, and the UMBRA inside
+  target's lane ends at the piano (plan 33 - 17.7 = 15.3, built 16.10). The lower ceiling probe meets a ceiling
+  detector at 15.88 (the services hang below the ceiling).
+- **Walkability in Play** (doors held open): 271 targets (102 main, 169 lower), 13 NoPath. 6 are the main floor's
+  accepted G1-class navmesh limits. 2 are the ECLIPSE high-top stools' targets at (156, 113), which pass at radius
+  2; ECLIPSE's rows are unchanged byte for byte, and 5c1 ran no walk test, so this is a first finding, not a 5c2
+  change. 5 are west room 3's targets at radius 3, which pass at radius 2; an avatar walks into the room (world X 32.5,
+  Z -150). It is the navmesh class of G4-2: the 8-wide gap between the room's tables, where room 4's
+  identical gap passes. **For the director and the user to accept**, not accepted.
+- **Seat response**: `GrillTable_39_220`'s hood 8.40, seated 7.60, back to 8.40. Its HoodLight equals pre-5c2's
+  (Left face, Brightness 3, Range 16, Angle 60, shadows).
+- **Bookcase_Hwa**: with `HoldOpen` off the leaf closes, and its Lever and ShelfGlow move with it (0.000 off their
+  places relative to the leaf).
+- **Ambient on the client only**: the fans turn, the UMBRA trees sway (0.55 degrees sampled), the fire flickers
+  (1.20 to 0.98), steam runs on 10 of the 13 stone pots within its Range; in the server view nothing moves. The
+  steam uses the default texture, for the user to judge.
+- **Console**: only the known `rbxassetid://203785492` lines (Studio or a plugin, README §19).
+
+### Open for the user (5c2)
+
+- **The private rooms read very dark** in the Play captures (north room 1: its hood light only). The HoodLight
+  equals pre-5c2's and the rooms have no downlights by design (item 5's downlights light the open floor), so more
+  light there is a Lighting or `Kit.Light` change that needs the user's yes.
+- **The steam's texture**: the dolsot steam uses the default ParticleEmitter texture.
+- **The pale floor joints** (the deferred nit, `docs/patches/lower-floor-underlay.md`): the bright thin line on the
+  lower floor in front of north room 1's screen front, seen in the 5c2 captures, is taken as one of them.
+- **The walk results** above: west room 3 at radius 3 and the ECLIPSE high-top stools at radius 2.
+
+## Joints and trim alignment (2026-10-30, phase 5j builder session b2)
+
+Brief `docs/prompts/12-joints.md`; survey `docs/detail-notes/5j/survey.md` (its G, L and O numbers below). The user
+set the rule; every other row is b2's call under the standing yes in scope (BUILDER.md "Process rules"). Built on
+branches `5j` and `5j-shell` (88f3bef to dda3157), proved by the offline tests in `studio/gates/tests/`, merged into
+main at 2ce932a and swapped into the place (46f6ec9, 5j-16). The gate's refinement and the remaining fixes run at
+5c3's place hold (README §19).
+
+| # | Question | Options | Decision | Status |
+|---|---|---|---|---|
+| 5j-1 | The rule (the user, 2026-10-30: "Add in a phase to correct these trim misalignments or parts not connecting. Things like glass side rails and glass divider walls are not actually meeting at corners or angles, leaving gaps or weird misalignments. Also ensure a rule that this issue doesn't happen again") | — | **Linear members that meet build through the Kit joint helper and pass `studio/gates/joints.luau`**, run with the snapshot gates (README §17 item 10, BUILDER.md) | Current; binding |
+| 5j-2 | The helper (brief §2 A) | One helper for every family | **`Kit.Joint.plan`** (pure: corner points and a section in, plain piece specs out) **and `Kit.run`** (builds them). Each member sized point to point; a right angle butted by default (the through member to the other's outer face, the other stopping on its inner face) or filled with a corner block; any other turn mitred with two wedges; an open end free, extended, abutting a through member (a wedge fills an angled T) or a **plumb cut** (`abut = 0` across up: a pitched member ending on the vertical line through its point, dd2bc58). Pure, so `joints_test.luau` runs it with the luau CLI; `Kit.run`'s conversion was checked in Studio on unparented parts in b1's between-writes window (survey, "Studio checks") | Current |
+| 5j-3 | The gate (brief §2 B) | — | **`joints.luau`**: every visible block, cylinder and wedge under each root as a plain record; `Kit.Joint.audit` takes linear members (`JOINT_ASPECT` 4: bars and upright panels), groups them in families (one Material and Color, one kind, sections within `JOINT_SECTION` 1/4), pairs each end with family members within `JOINT_REACH` (`INT_WALL`) as an end, lap, corner or tee joint, and flags any gap, out-of-plane or out-of-height offset over `JOINT_TOL` (`SEAM_W` / 10) that no other part fills. Accepted exceptions go in its `EXEMPT` list, each with a row here (none yet); it names the first 20 offenders, worst first | Current |
+| 5j-4 | Short members (the ECLIPSE fixes, 288d4e3) | — | **A member shorter than `JOINT_REACH` pairs each end on its own**: its far end no longer joins its near end's joints, which gave false corner and lap offenders on ECLIPSE's 1-stud first glass bay. `joints_test` covers it | Current |
+| 5j-5 | The tee rule (7f830f2) | Every run-on a corner / a run-on to another part a T | **A run-on is a tee only when its end runs on past the other member's outer face to another part** (a facade wing line's sill running on past its first mullion to the portal glass it ends on: designed). A run-on whose end is free stays a corner, and its poke flags it, so a stub in the air still fails | Current |
+| 5j-6 | The flights' guards at the landing (G1; dda3157) | — | The sloped guards met the landing's guards 0.67 out of height, their square ends leaning. **Every sloped guard ends on plumb cuts; the outer guards meet the landing's band at `GUARD_JOINT_W` = `LANDING_Y` (62) and `GUARD_JOINT_E` = `LANDING_Y` + `STAIR_TREAD` (65)**, where each flight's nosing line reaches the landing, so the two share their top and bottom there; **the landing's band hangs one riser below the landing's underside**, as the flights' guards below their soffit. Headroom under it 8 against `AVATAR_H` 5.5. `render_plan.py` exports both points; both plan checks unchanged; the stair's offline offenders 2 to 0 | Current |
+| 5j-7 | The east inner T (G1) | — | **Flush**: the east inner guard starts with a level piece of the landing's band, `EastFlightInnerLanding`, from its slot guard to `GUARD_JOINT_E`, its top level with the slot guard's | Current |
+| 5j-8 | The west inner T (G1) | Flush / keep the step | **The 0.667 step is kept**: the west flight's nosing at `LANDING_N` stands above the landing, so a flush joint with the west slot guard would leave an unguarded pocket. README §19 | Current; accepted |
+| 5j-9 | The void balustrade (G2, G4) | — | **One run through its corners**: shoe and glass on one centre line from `Stair.voidRailPoints` through `Facade.balustradeRun`; the west inner guard ends at the slab edge and a level piece of its band carries it on to the north glass, tops flush | Current |
+| 5j-10 | The facade corners (G8) | — | **A square `MULLION_D` post at each plate corner, owned by the west or east line** (`postA0` / `postA1`); the meeting line leaves its corner mullion out and stops its glass, sill and head on the post (`Facade.bayRuns`, pure; `facadeBays` builds it) | Current |
+| 5j-11 | The fins (G9) | — | **Each fin seated on its mullion's outer face as a member plus a wedge** (`Kit.run`, its start abutting the mullion). At `FIN_ANGLE` the root cut is 0.662 long on the 0.3 mullion, so it overhangs the mullion either side: no gap, no offender. The look is an end-review note (README §19) | Current; end review |
+| 5j-12 | ECLIPSE's rails, strips and glass (G5–G7, L1, L2; 288d4e3) | — | The pit rim rails, the VIP rails and their LED strips build with `Kit.run` from `Club.pitRailLines` / `Club.vipRailLines` (butt corners, no corner pieces). **The glass bar's extents come from `Club.glassBarLines`** (`Kit.Joint.plan`): the north glass runs to the side glasses' outer faces, the sides stop on its inner face, the end mullions stand on the side lines' planes; `Facade.glassLine` still builds the three lines. `Club.glassLines` is one `Kit.run` per order on the north glass: each bay's sill line turns up its mullion and the next bay's butts against it | Current |
+| 5j-13 | Who owns the balustrade specs (4e4caf3) | — | **`Facade.balustradeRun`** (with `balustradeRuns`, pure) is the one owner of the shoe and glass specs: the void balustrade and the pit and VIP rails build through it; `Club.balustradeRuns` folded in | Current |
+| 5j-14 | Deferred to the place audit | — | The survey's smaller cases wait for the gate on the live Building, which decides each (fix in its constructor, or `EXEMPT` with a row here): the booths' `CapInlay` (O3), the HWA coves' glow at the corners and the south run's start at the bar glass (O7), UMBRA's two coffer spots (O5, a `render_plan.py` change if real), the deck edges' brass lines (O6), the ECLIPSE coffee tables' glow ring and brass band corners (L3), the sunken lounge sofas' back frames (O4: check the 5c1 intent first) | Open |
+| 5j-15 | Proof offline | — | `joints_test` (the planner and the audit), `joints_shell_test` (the guards, the void balustrade and the facade bays: the survey's misfits before, 0 offenders after, footprints unchanged but at the joints, 89e9fc7) and `joints_club_test` (the ECLIPSE fixes, 0 after) | Current |
+| 5j-16 | 5j in the place (46f6ec9) | — | The Building rebuilt from main with the joint fixes and swapped in: `building.sums` 27955 / 165926067, `vertical-slice.sums` 494 / 987864264 (the 7 fin wedges); locks pass, Building 4,370 of 4,370 structural, Context 8,794; headroom under the landing glass 8.00. **The joints gate on structural members: 496 to 483 offenders**, 5j's targets cleared. About 300 are raft slats 0.15 below their fascias, which 5c3's G2 rebuilds; the rest are false positives for the gate's refinement (scope by family, so the glass rails, dividers and LED strips are covered where they aren't structural; parallel members offset by more than their sections are no joint), `EXEMPT` candidates (door-leaf seams, the parked portal panels' frames, each to get a row here), `GlassNorth`'s head, mullion and sill at (144, 236) to look at, and 5j-14's cases | Open: the refinement and re-gate after 5c3's swap |
+
+## Main-floor detail (2026-10-30, phase 5c3 builder session b2)
+
+Brief `docs/prompts/08-detail-refinement.md` §2 items 7–10, 22 and 23 (23.1a for the restrooms); notes
+`docs/detail-notes/5c3/` (`questions.md`, `dining.md`, `extras.md`, `restrooms.md`, `budget.md`, the variants and
+crops, `checks-final-plan.txt`). The user's answers came through the director; "(rec)" marks b2's recommendation,
+**against rec** the user choosing otherwise. Rows 5c3-1 to 5c3-10 are the user's answers (rounds 1 and 2), 5c3-11 the
+split agreed with b1 for 5c2, 5c3-24 the user's item 25, and the rest b2's calls under the standing yes in scope, shown at the end review. b2
+built it as five worktree agents (dining, hall, service, circulation, architecture), one module and one marked Kit
+section each, merged into `5c3` with 5j; tested offline, its place run pending (README §18 gives the offline build's
+counts, §19 the place run).
+
+| # | Question | Options | Decision | Status |
+|---|---|---|---|---|
+| 5c3-1 | Restrooms (item 23.1) | Lift shafts as restrooms: a (rec), a2, c; b outside the core | **All rejected** (the user: "Your options make no sense. An elevator is not a washroom"): the lifts stay lifts, the service lift included | Superseded by 5c3-2 |
+| 5c3-2 | Restrooms re-proposed outside the lifts (item 23.1a; `restrooms.md` §6) | Main: lounge-north (rec) / lounge-shift; lower: west room 1 (rec) / room 3 / room 4 | **Lounge-north and west room 1** (both rec). Main: a two-room block at x 3–20, y 75–106 on the south-west lounge's west glass, replacing its north sofa group (`LOUNGE_Y` one group); 6.0 to A2, the lane along the water 12.6. Lower: the pair in west room 1's footprint and front line. 3 stalls a room; every lift stays. Signs 남자 화장실 / MEN, 여자 화장실 / WOMEN, and 화장실 / RESTROOMS with an arrow on the core door's west reveal on both floors. Final plan: columns 2637/0, rings 342/0, main 141/141, lower 176/176 | Current |
+| 5c3-3 | East wing (item 23.2) | c banquette plus window bar (rec) / b banquette plus booths / a as now | **c** (rec): eight 6-tops on a banquette on the portal glass, eight 2-tops down the middle, a window bar of 34 stools on the east glass. **Amends F9** | Current |
+| 5c3-4 | The moon (item 23.3) | a round and backlit, in the shaft's cream (rec) / b stepped, orthogonal / c round, unlit Ceramic, one shadowed SpotLight | **a** (rec): a round disc 16 across on the core's south face, 24 to 40 above the main floor, `Kit.Finish.Moon`, backlit through a glass skin like the light shaft. **README §8's third recorded round exception**; the stair pendant is opal globes, so the hall has one moon | Current |
+| 5c3-5 | Celadon (item 23.4) | a new entry (rec) / white Ceramic / Soju glass | **a** (rec): `Celadon = { SmoothPlastic, rgb(150, 178, 158), Reflectance = 0.15 }`, on the vases and small ceramics only; the user's yes to the palette change | Current |
+| 5c3-6 | Exposed glow on the terrace (item 23.5) | a glow only, heaters as embers (rec) / b plus about 6 real lights / c none | **b**, against rec: the string lights' bulbs low Glow, plus **6 real lights**, one `StringLight` per string (a string over each terrace grill's row); **the heaters glow as Embers under a grille with one unshadowed `PatioHeater` each**, flickering. **A README §9 terrace-only exception** | Current |
+| 5c3-7 | Floor signs (item 23.6) | 150층 / 151층 (rec) / SKY 1 / SKY 2 / none | **150층 / 151층** (rec): `FLOOR_NUMBER_LOWER` 150, the main floor one more | Current |
+| 5c3-8 | ECLIPSE on the signs (item 23.7) | 이클립스 (rec) / 월식 / English only | **English only**, against rec | Current |
+| 5c3-9 | C4/C5 taps and mirror on a floor with no bar (item 23.8) | at the C9 coffee bar (rec) / the north station / skip | **At the coffee bar** (rec): the two-tap tower with invented brands 한빛 HANBIT and 구름 GURUM, a brass-framed mirror, the reeded front and under-counter kit | Current |
+| 5c3-10 | G5 pebbles (item 23.9) | skip (rec) / make the water lighter | b2's call: **skipped**. The water is opaque, so pebbles under it can't be seen; the seokdeung and lotus go in | Current |
+| 5c3-11 | The lower pair against 5c2 (`restrooms.md` §7; DECISIONS 5c2-8) | — | Agreed by b1 and b2: **5c2 empties west room 1** (`WEST_RESTROOM_ROOM` = 0: no tables, targets, ceiling services, screen front or dressing; the shell walls, floor, cove, front line at x 36 and the A1 pocket's shelves stay); **5c3 builds the pair inside its shell walls**, no doubled walls: the structural front with two doors, the partition, stalls, vanities, ceilings and targets. `RR_LOWER_ROOM` reads `WEST_ROOMS[WEST_RESTROOM_ROOM]`; no tuple filter | Current |
+| 5c3-12 | Dining layout (item 7c; `dining.md`) | per zone, a to c | **North c** (6-seat booths at both glass ends; row 1 a 2-top and five 6-tops; row 2 staggered, 2-tops either side of the raft joint and at its east end; it also removes the x 136 dead-end aisle), **south b** (three booths on the portal glass, the west 6-tops kept), **core-side: the floor-seating platform** (G4, A16, A17: two 6-seat sobans with grills and hoods, cushions, byeongpung; the north-glass alternative would have replaced F7's banquette), window ledges on the wing's east glass and either side of the DJ (no other glass run fits 3 stools clear of the columns), four walnut stations. 2-tops use the `seats = 2` geometry (a 4 x 5 top, `HOOD_R_SMALL`). 45 grill places (34 before) | Current |
+| 5c3-13 | Setback off the glass (b43e726) | — | **`GLASS_FURNITURE_SET` 0.5**: built-in seating and stations stand that far off a glass line, clear of the mullions' inner half; the north-west booths take it too | Current |
+| 5c3-14 | The waiting lounge (item 8; `extras.md` Q1) | A keep the south-west lounge / B in front of the wordmark (rec) / C on the core's west face | **B**: a sofa group in front of the wordmark, on the arrival line, mirroring the host desk; the meat fridge a stud east of the desk, against the core; the coffee bar round the corner on the core's west face; the hanji lantern over the lounge's front. The restrooms took the south-west lounge's north group, which made B the clearer choice | Current |
+| 5c3-15 | The wine wall (G7; Q3) | a the core's east face (rec) / b a glass cellar in place of the lounge tree's plinth / c a high display on the core's south face | **The core's east face**, facing core-side dining; the route north past it kept 12.0 (to the floor-seating platform) | Current |
+| 5c3-16 | The hall's greenery (item 8: planters "along the hall and between rafts") | — | **Between the rafts doesn't fit**: every spot breaks a 6 aisle or the 12.00 lanes beside the void. The hall gets **the two head planters, the living wall over the coffee bar and three celadon vase plinths**, with the seokdeung and lotus in the channels. **A hall amendment to README §10's "one quiet gesture per space"**, under the user's own pick | Current |
+| 5c3-17 | The kitchen pantry (H3; Q7) | on the existing shelves (rec) / a floor rack | **On the existing east-wall shelves**, no plan change; a pot rack over the island. The full kitchen and H2–H6 fit today's footprints | Current |
+| 5c3-18 | The restroom doors | — | **Working swing doors** (`Walls.swing`, `DoorSwing`), as the other doors, for privacy: each swings a quarter turn into its room to lie on the shared wall's lining. The pathfinding gate holds them open (`HoldOpen`) | Current |
+| 5c3-19 | Shadows on the new lights | — | **Every light 5c3 adds casts no shadow** (the restroom downlights and stair globes too, 62d9d5f). The hood and ember lights of the main floor's 45 grill places keep their shared shadowed `Kit.Light` entries (item 4), so the shadowed count rises by the 11 new places' 22 less the lounge's removed lamp: offline 386 lights, 233 shadowed, against 5c2's 312 and 212 (with item 25's seven unshadowed RoomDown, 5c3-24) | Current |
+| 5c3-20 | Upholstery and frames (item 7a, 7e) | — | **Main-floor chair frames walnut** (`DiningFrame`, item 7a's slim walnut frames; README §12 had said oak chairs), **the built-ins oak**; seats **OatmealLinen** 196,182,156 (b2's starting value, item 7e approved in principle; warm, darker than the cabana cream so the seats read against the pale oak), shown at the end review. The lounge's sofas take it through a finish option on `Fitout.sofa` (its default stays Upholstery). The portal keeps the cream (`LawnSeat` Upholstery, piped `MainSeat`) | Current; the user sees it at the end review |
+| 5c3-21 | Finish roles (reported, not asked: each names existing Palette entries) | — | `MainSeat` OatmealLinen, `Vase` Celadon, `Moon` the shaft's cream core; **`TerraceThrow` CharcoalWool** (the blankets: a cream throw would vanish against the oatmeal seats, the cream cabanas and the pale paving); **`DiningWear` a composition**, OatmealLinen's Fabric in the Concrete colour (the A6 sit-zones, as ShaftCore and Onggi compose); **`DiningPiping` CognacLeather**; the rest in README §7 | Current |
+| 5c3-22 | Lock cases (the 5s-7 rule, b2's call; each module's header or Kit section records them) | — | **Circulation**: locked the restroom blocks' shells, walls, linings, ceilings, thresholds and door casings, the main block's cap, the lift doors' architraves, the stair's cap rail and nosings; unlocked the door leaves, stalls, vanities, basins, taps, mirrors, downlights, WCs, accessories, lobby furniture, the pendant and the signs. **Architecture**: locked the panelling, skirting, crown, casings, cladding, ceiling services, thresholds, inlays, sills and shade pockets; unlocked the hardware on leaves, the blinds and the mats. **Hall**: locked the hanji field's grid and hanji (wall cladding); unlocked its lit sheets, the moon (art with a light), the living and wine walls (fittings with lights, as the back-bars), the coffee bar (5s-3: built-in bar counters stay unlocked), the planters and trees, the seokdeung. **Dining**: the floor-seating platform locked (`Fitout.platform`, as 5c2-10's); the rest is furniture. **Service**: nothing new locked (the kitchen's counter walls and back upstand stay locked; the ripple sheets move) | Current |
+| 5c3-23 | Kit names defined twice (4192621) | — | The unswapped 5c3 candidate's diff showed ECLIPSE's lectern tablets resized: hall's Kit section redefined 5c1's, 5c2's and service's `TABLET_*`, `TIN_*`, `MEAT_CUTS` and `CUP_*`, a later section's value silently overriding an earlier one's. **Hall's renamed** (`HOST_TABLET_*`, `MEAT_TRAY_CUTS`, `TEA_TIN_*`, `BAR_CUP_*`; the meat fridge's trays back to 2 cuts each, where service's 8 had overridden them), and **`build_mock_test.py` now fails first on any `Kit.Detail`, `Kit.Light` or `Kit.Motion` name defined twice in Kit.luau** (README §17 item 10) | Current |
+| 5c3-24 | Brief 08 item 25, 5c2's follow-ups (the user, 2026-10-30, both rec; 784cd09) | — | **One dim, warm hidden downlight per furnished HWA private room** (`ROOM_DOWNLIGHTS`, `Kit.Light.RoomDown`: half a `HwaDown`'s brightness, its range, a 90 deg cone, no shadows), the hoods unchanged; north room 4's east table, past B3, gets none of its own (one per room, as asked; an end-review note). **The stone pots' and stockpots' steam in the engine's smoke texture** (`Kit.Motion.SteamTexture`), fainter and slower; the grill smoke keeps the default texture. The rooms' trim faces named (`ROOM_FACE_*`) | Current |
+
+### Made while building (phase 5c3, reported to the director)
+
+- **Plan**: the answered layout on main's plan (49482cd: Plan.luau 496 constants, 317 targets); the plan states the
+  chosen restrooms only (d606c91); the lower block no longer filters room 1's screen front, which 5c2's `lower_plan`
+  skips (b324db1). Final checks: columns 2637/0, rings 342/0, corona 16/0, UMBRA spine 12.05, HWA overhead 88/0,
+  main 141/141, lower 176/176.
+- **Merge**: the branches went into `5c3` in the order 5j (with 5j-shell), dining, hall, service, circulation,
+  architecture, dining first because service calls `Build.Dining`'s `CHAIR`, `TABLE`, `SETTING`, `placeCount` and
+  `numberPlate`. Detail names prefixed where peers clashed (a later `Kit.Detail.X` would silently override an
+  earlier one).
+- **Integration**: `Systems.Main` no longer builds the slice's two tables (Main/Dining does, 0f264fd); the hall's
+  `HALL_FIELD_Z` folded into one name, `WALL_DATUM` = `DOOR_H` + `BAND` (677b5ee); `Props.board`, `Props.knife` and
+  the old kitchen shelf counts removed, nothing builds them since the kitchen's props rework (ab46822); the head
+  planters keep their brass-lined rim, which 5j's short-member guard passes (2042106); the heater's core reads
+  `Palette.Ember` (d4df607, found by the offline build).
+- **The offline build** (`studio/gates/tests/build_mock_test.luau` and its driver `build_mock_test.py`, f8ff0c5):
+  `Build.building` and `Build.slice` on a mock of the Roblox API. Building 50,279 parts, 386 lights (233 shadowed),
+  after 5c3-23 and item 25; with the context's 8,930, about 59,210 of the 80,000 cap. The slice 529 parts (G2's raft detail and 5j's corner
+  posts and fin wedges), so `vertical-slice.sums` re-baselines at the place run with `building.sums`. The window
+  ledges ran over their estimate (2,392 parts against 1,900; a stool is about 55), fine under the cap.
+- **Ambient**: grill smoke shares one puff look with 5c2's steam (`Smoke` values, 11873b3); the terrace grills
+  flicker without smoke, their vents taking it; the ripple is a new kind (`RippleTag`).
+
+### Open for the place run (5j and 5c3)
+
+- The joints gate's refinement and the re-gate after the swap (5j-16), then 5j-14's cases. The pathfinding gate holds
+  the four restroom doors open; the clearances gate already measures the dining from the `DINING_*` tuples (920f58b).
+- The kitchen door's parked leaf against `KITCHEN_PASS`: `kitchenLayout` stops the pass at the leaf; confirm it.
+- The terrace vents' clearance over the full spread (soju and dolsot; the vent's underside 3.0 against the table top
+  2.6).
+- Ambient's new effects in Play (the grill smoke may read as sparkles with the default texture); the moon's glow;
+  the L1 corner's "different depth" on ECLIPSE's north glass lines.
+- The sibling build, the gates (clearances, locks, joints, snapshot), the swap, a Play check and a few captures;
+  `building.sums` and `vertical-slice.sums` re-taken, the structural count set.
+
+## Atmosphere (2026-10-30, phase 5d builder session b3)
+
+Brief `docs/prompts/13-atmosphere-prep.md` (offline stage; the answers in its §5); notes `docs/detail-notes/5d/`
+(`bugs.md`, `sound-design.md`, `time-of-day.md`, `audio-candidates.md`). Questions went through the director.
+
+| # | Question | Options | Decision | Status |
+|---|---|---|---|---|
+| 5d-1 | Where players hear from (bug 3: the music mutes with the camera on the floor) | (a) the character's head (rec) / (b) the camera, kept off the floor by a script / (c) the camera as today | **(a)** (rec): `SoundService.DefaultListenerLocation` Character, the user's yes to the SoundService write (made at the 5d swap). ClubMuffle reads the listener where SoundService puts it | Current |
+| 5d-2 | The club on the main floor over it (bug 1: heard in the open-air portal) | (a) silent (rec) / (b) a faint low thump | **(a)** (rec): ClubMuffle's Above state, `Kit.Sound.Muffle.Above` volume 0, for a listener over the lower ceiling | Current |
+| 5d-3 | ECLIPSE's SW corner (bug 2: no speaker near it) | (a) a west-wall speaker, the bar speaker's twin, and an 8th emitter (rec) / (b) a ceiling speaker / (c) both | **(a)** (rec): `Plan.CLUB_SW_SPEAKER` (146, 99), its sound point `CLUB_SW_SOUND` (156, 99), the acoustic panels broken round it (`CLUB_SW_SPEAKER_BAY`); b3 adds them in a marked 5d block of `render_plan.py` | Current |
+| 5d-4 | Zone playlists | (a) one player per zone, a server shuffle, synced to the server clock, with skip and pick for a phase 6 DJ (rec) / (b) a fixed order / (c) by the time of day | **(a)** (rec): `Kit.Sound.Playlists`, `Kit.Sound.Sync`; `studio/sound/` (Playlists, Sound, MusicSync) | Current |
+| 5d-5 | The city's lights through dusk | (a) 30% lit at golden hour, the rest floor by floor to blue hour; crowns, bridges and halls from 18.10 (rec) / (b) only crowns, bridges and halls / (c) none | **(a)** (rec) | Current |
+| 5d-6 | How dark the night is | (a) Brightness 0.8 then 0.5, soft moon shadows, no stars (rec) / (b) 0.2 / (c) (a) plus about 400 stars | **(c)**, against the rec: moonlit, Brightness 0.8 at blue hour and 0.5 at night, plus about 400 stars | Current |
+| 5d-7 | The cycle's length and the skip back | (a) about 38 minutes, then a 20 s cloud bank through the junction (a brightness dip on the lower floor) (rec) / (b) an exposure blink / (c) 45 minutes | **(a)** (rec); the keyframes as proposed (`time-of-day.md` §2): Golden 17.65 (today's frozen Lighting), Sunset 18.05, Blue 18.45, Night 19.25, held to 19.50 | Current |
+| 5d-8 | A transient Lighting test window before building the cycle | (a) yes, when b3 holds the place (rec) / (b) build from estimates | The director's call, no user question: **in scope under the standing yes**; b3 runs it when it holds the place | Current |
+| 5d-9 | Footsteps (the licensed library has no human footsteps) | (a) Roblox's own footstep, varied by floor material, for players and tagged NPCs (rec) / (b) the library's robot steps / (c) Roblox's default unchanged | **(a)** (rec) | Current |
+| 5d-10 | The playlists' tracks | (a) b3's lists, 4-5 a zone, auditioned by the user in Play after the build (rec) / (b) the user names tracks first | **(a)** (rec); ECLIPSE's light rig is rechecked on each new club track (its burst rate) | Current |
+| 5d-11 | Grill sizzle and crowd walla | (a) a sizzle per grill table from three loops dealt in turn, louder while seated, and a murmur per zone rising with the seated count (rec) / (b) a fixed murmur / (c) today's per-zone sizzle and bar walla | **(a)** (rec); 6a drives the murmur through WallaLevel | Current |
+| 5d-12 | ECLIPSE's bass downstairs; the city at the portal | (a) a quiet bass-only copy of the set in HWA and UMBRA, and far traffic, gusts and air-taxi hums at the portal (rec) / (b) the city only / (c) neither | **(a)** (rec) | Current |
+| 5d-13 | Process (the director, 2026-10-30) | — | b3 edits `context_plan.py` on 5d in a marked 5d block (the city lights and the cloud deck), re-exporting ContextPlan.luau with its checks passing; README §9 records the frozen ColorShift_Bottom 0,0,0 and ShadowSoftness 0.2 (values unchanged) | Current |
+| 5d-14 | Clouds below the junction (Roblox's Clouds object has no altitude) | (a) a deep deck of particle banks (the engine's smoke texture) about 220-400 studs below the plate, under the taxis, tinted by the time (rec) / (b) higher, the taxis in it / (c) parts / (d) none | **(a)** (rec) | Current |
+| 5d-15 | Rain on the glass | (a) evening showers, about one cycle in three, about 5 minutes, after sunset only: drops and streaks on the facade, rain past it and into the portal's ends, rain sounds (rec) / (b) glass only / (c) any time | **(a)** (rec); a staff cue starts or stops it | Current |
+| 5d-16 | Who counts as staff for the sky and rain cues | (a) the place's owner plus a user-id list in Kit, by chat command; a group rank and phase 6's staff UI later (rec) / (b) a group rank / (c) the owner only | **(a)** (rec); not 6c's roleplay shift staff | Current |
+| 5d-17 | The small sounds | (a) all: door sounds (flush thud, bookcase creak, portal slide), the lift ding, chair scrape, kitchen bustle from single sounds, UMBRA's fire and record crackle, auditioned in Play (rec) / (b) drop some | **(a)** (rec) | Current |
+| 5d-18 | Rain's effect on the light (not named in 5d-15) | (a) on the main floor and outside, the sky greys (Atmosphere Density +0.06, Haze +1.5, Brightness ×0.6, Glare off) under a Clouds overcast (Cover up to 0.85), fading with the rain (rec) / (b) the greying only / (c) neither | **(a)** (rec): `Kit.Atmosphere.Rain` Shift, Scale and Overcast; the club and lower floor untouched; judged in the transient test window | Current |
+
+### Made while building (phase 5d)
+
+- **One club box** (b3's call, confirmed by the director): `Kit.clubBox()`, from the dance pit's floor to the lower ceiling inside the club's walls, is ClubMuffle's Inside box and ClubLife's `ClubMin..ClubMax`. ClubMuffle's own box had run from the lower floor's level (Y 0) to the main floor's (Y 20), so a camera on the pit floor (Y −2) read as outside the club (bug 3's dance-floor case).
+- **UMBRA's bookcase door into ECLIPSE** joins the flush door in ClubMuffle (b3's call, confirmed): each door serves the listeners beyond the club-box face its hinge is in, so UMBRA hears the set Open while that bookcase is open.
+- **NPC sound with 6a (b4):** 5d owns the walla beds, kitchen bustle, grill sizzle and footsteps (NPC footsteps by the tag `DalbitNpc`); 6a sets a `WallaLevel` attribute (0..1) on each walla zone's `Sound_<zone>` from its seated count, and owns its NPCs' one-shots (host greeting, kitchen calls). Pending the user's round 3.

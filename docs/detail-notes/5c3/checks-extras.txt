@@ -1,0 +1,606 @@
+===== extras-host-A (coffee_wordmark)
+2520x1860
+column clearance (min 6): 2097 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)
+  meat display fridge      1.0  to host desk
+  coffee bar              16.0  to host desk
+  ok    7.2 (need 6.0)  meat fridge ↔ host-desk target
+  ok   13.5 (need 6.0)  coffee bar ↔ stair-top target
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+  tightest   3.20  line array 4
+  tightest   3.20  line array 2
+  tightest   4.08  outer halo cable 202.5
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 103 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+
+===== extras-host-B (lounge_wordmark, coffee_west)
+2520x1860
+column clearance (min 6): 2106 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)
+  meat display fridge      1.0  to host desk
+  waiting lounge           1.0  to coffee bar
+  coffee bar               1.0  to waiting lounge
+  ok    6.5 (need 6.0)  waiting lounge ↔ stair-top target
+  ok    2.0 (need  0)  waiting lounge ↔ core door jamb
+  ok    7.2 (need 6.0)  meat fridge ↔ host-desk target
+  ok   19.7 (need 6.0)  coffee bar ↔ stair-top target
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+  tightest   3.20  line array 4
+  tightest   3.20  line array 2
+  tightest   4.08  outer halo cable 202.5
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 104 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+
+===== extras-host-C (lounge_west, coffee_wordmark)
+2520x1860
+column clearance (min 6): 2106 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)
+  meat display fridge      1.0  to host desk
+  waiting lounge           4.0  to coffee bar
+  coffee bar               4.0  to waiting lounge
+  ok   13.5 (need 6.0)  waiting lounge ↔ stair-top target
+  ok    6.0 (need  6)  waiting lounge ↔ kitchen (passage mouth)
+  ok    7.2 (need 6.0)  meat fridge ↔ host-desk target
+  ok   13.5 (need 6.0)  coffee bar ↔ stair-top target
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+  tightest   3.20  line array 4
+  tightest   3.20  line array 2
+  tightest   4.08  outer halo cable 202.5
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 104 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+
+===== extras-wine-east (wine_east)
+2520x1860
+column clearance (min 6): 2097 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)
+  meat display fridge      1.0  to host desk
+  wine wall               13.0  to core-side table
+  ok    7.2 (need 6.0)  meat fridge ↔ host-desk target
+  ok   13.0 (need 12)  wine wall ↔ nearest piece east (route north)
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+  tightest   3.20  line array 4
+  tightest   3.20  line array 2
+  tightest   4.08  outer halo cable 202.5
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 103 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+
+===== extras-hall (hall)
+2520x1860
+column clearance (min 6): 2133 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)
+  meat display fridge      1.0  to host desk
+  hall planter            10.6  to south dining table
+  vase plinth             13.6  to hall planter
+  channel lantern          5.2  to hall planter
+  ok    7.2 (need 6.0)  meat fridge ↔ host-desk target
+  ok   19.5 (need 6.0)  hall planters ↔ stair-top target
+  ok   12.6 (need 12.6)  west head planter ↔ stair void (as the cube rows)
+  ok   12.6 (need 12.6)  stair void ↔ east head planter (as the cube rows)
+  ok   11.5 (need 6.0)  vase plinths ↔ host-desk target
+  ok   13.2 (need 12)  east head planter ↔ centre column's south arm (way to the portal)
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+  tightest   3.20  line array 4
+  tightest   3.20  line array 2
+  tightest   4.08  outer halo cable 202.5
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+
+===== extras-kitchen-pantry (pantry)
+2520x1860
+column clearance (min 6): 2097 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)
+  meat display fridge      1.0  to host desk
+  kitchen pantry rack      0.0  to butcher display
+  ok    7.2 (need 6.0)  meat fridge ↔ host-desk target
+  ok    6.0 (need  6)  kitchen east aisle at the pantry rack
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+  tightest   3.20  line array 4
+  tightest   3.20  line array 2
+  tightest   4.08  outer halo cable 202.5
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+
+===== extras-portal (portal)
+2520x1860
+column clearance (min 6): 2205 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)
+  meat display fridge      1.0  to host desk
+  patio heater             3.2  to terrace grill
+  lawn game table          8.0  to terrace grill
+  lean rail                0.0  to telescope
+  telescope                0.0  to lean rail
+  ok    7.2 (need 6.0)  meat fridge ↔ host-desk target
+  ok   15.8 (need  6)  game table ↔ cabanas
+  ok    8.0 (need  6)  game table ↔ terrace chairs (lawn lane)
+  ok    8.2 (need  6)  telescopes ↔ loungers
+  ok    8.4 (need  6)  loungers ↔ lean rail
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+  tightest   3.20  line array 4
+  tightest   3.20  line array 2
+  tightest   4.08  outer halo cable 202.5
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 109 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+
+===== extras-recommended (lounge_wordmark, coffee_west, wine_east, hall, portal)
+2520x1860
+column clearance (min 6): 2277 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)
+  meat display fridge      1.0  to host desk
+  waiting lounge           1.0  to coffee bar
+  coffee bar               1.0  to waiting lounge
+  wine wall               13.0  to core-side table
+  hall planter            10.6  to south dining table
+  vase plinth             13.6  to hall planter
+  channel lantern          5.2  to hall planter
+  patio heater             3.2  to terrace grill
+  lawn game table          8.0  to terrace grill
+  lean rail                0.0  to telescope
+  telescope                0.0  to lean rail
+  ok    6.5 (need 6.0)  waiting lounge ↔ stair-top target
+  ok    2.0 (need  0)  waiting lounge ↔ core door jamb
+  ok    7.2 (need 6.0)  meat fridge ↔ host-desk target
+  ok   19.7 (need 6.0)  coffee bar ↔ stair-top target
+  ok   13.0 (need 12)  wine wall ↔ nearest piece east (route north)
+  ok   19.5 (need 6.0)  hall planters ↔ stair-top target
+  ok   12.6 (need 12.6)  west head planter ↔ stair void (as the cube rows)
+  ok   12.6 (need 12.6)  stair void ↔ east head planter (as the cube rows)
+  ok   11.5 (need 6.0)  vase plinths ↔ host-desk target
+  ok   13.2 (need 12)  east head planter ↔ centre column's south arm (way to the portal)
+  ok   15.8 (need  6)  game table ↔ cabanas
+  ok    8.0 (need  6)  game table ↔ terrace chairs (lawn lane)
+  ok    8.2 (need  6)  telescopes ↔ loungers
+  ok    8.4 (need  6)  loungers ↔ lean rail
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+  tightest   3.20  line array 4
+  tightest   3.20  line array 2
+  tightest   4.08  outer halo cable 202.5
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 112 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
+
+===== combined: dining-base + dining-platform-core + dining-north-c + dining-south-b + dining-wing-c + dining-stations + dining-ledge-hall + extras-recommended + restrooms-a (applied in that order with patch -p1)
+2520x1860
+column clearance (min 6): 2610 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C1
+column drink rings (min 6): 338 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+restrooms (variant a):
+  ok  main  restroom W: room 11.00 x 11.00, aisle 6.00 (need 6), door 6.0 at 139.0-145.0, 2 stalls 4.50x5.00  4.50x5.00, vanity 6.0 long (2 basins)
+  ok  main  restroom E: room 11.00 x 11.00, aisle 6.00 (need 6), door 6.0 at 139.0-145.0, 2 stalls 4.50x5.00  4.50x5.00, vanity 6.0 long (2 basins)
+  ok  lower restroom W: room 11.00 x 11.00, aisle 6.00 (need 6), door 6.0 at 139.0-145.0, 2 stalls 4.50x5.00  4.50x5.00, vanity 6.0 long (2 basins)
+  ok  lower restroom E: room 11.00 x 11.00, aisle 6.00 (need 6), door 6.0 at 139.0-145.0, 2 stalls 4.50x5.00  4.50x5.00, vanity 6.0 long (2 basins)
+  ok  main  lobby between the benches 16.80 (need 12); console 7.0 x 1.5, lobby left before it 30.5 deep
+  ok  lower lobby between the benches 16.80 (need 12); console 8.0 x 1.5, lobby left before it 30.5 deep
+extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)
+  meat display fridge      1.0  to host desk
+  waiting lounge           1.0  to coffee bar
+  coffee bar               1.0  to waiting lounge
+  wine wall               12.0  to floor-seating platform
+  hall planter            10.6  to south dining table
+  vase plinth             13.6  to hall planter
+  channel lantern          5.2  to hall planter
+  patio heater             3.2  to terrace grill
+  lawn game table          8.0  to terrace grill
+  lean rail                0.0  to telescope
+  telescope                0.0  to lean rail
+  ok    6.5 (need 6.0)  waiting lounge ↔ stair-top target
+  ok    2.0 (need  0)  waiting lounge ↔ core door jamb
+  ok    7.2 (need 6.0)  meat fridge ↔ host-desk target
+  ok   19.7 (need 6.0)  coffee bar ↔ stair-top target
+  ok   12.0 (need 12)  wine wall ↔ nearest piece east (route north)
+  ok   19.5 (need 6.0)  hall planters ↔ stair-top target
+  ok   12.6 (need 12.6)  west head planter ↔ stair void (as the cube rows)
+  ok   12.6 (need 12.6)  stair void ↔ east head planter (as the cube rows)
+  ok   11.5 (need 6.0)  vase plinths ↔ host-desk target
+  ok   13.2 (need 12)  east head planter ↔ centre column's south arm (way to the portal)
+  ok   15.8 (need  6)  game table ↔ cabanas
+  ok    8.0 (need  6)  game table ↔ terrace chairs (lawn lane)
+  ok    8.2 (need  6)  telescopes ↔ loungers
+  ok    8.4 (need  6)  loungers ↔ lean rail
+corona clearance (min 2): 16 rig points checked, 0 below minimum
+  tightest   3.20  line array 4
+  tightest   3.20  line array 2
+  tightest   4.08  outer halo cable 202.5
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 139 targets from (68.0, 138), 0 unreachable
+walkability lower: 181 targets from (82.0, 100.0), 0 unreachable

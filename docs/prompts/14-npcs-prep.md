@@ -24,3 +24,26 @@ Send the director the design decisions as numbered questions (options, a recomme
 ## 4. Report
 Notes in docs/detail-notes/6a/ on your branch. Report: the design, the questions, the code and tests written, the branch hash.
 ````
+
+## 5. Answers
+
+1. 6a round 1 (the user, 2026-10-30, all as rec; b4's questions on `6a`):
+   1. Customers come in **parties of 1–6**, seated together at one table (or side by side at a counter or bar), eating, paying and leaving together; some go on to UMBRA or ECLIPSE.
+   2. Giving way to players: **seat reserve**: each player reserves a table's worth plus a free-table floor per zone; finishing parties aren't replaced; nobody despawns in view; NPCs never take a player's table.
+   3. The host **greets only**; the party walks itself to its table (an escort can come with 6b).
+   4. **About 10 custom animations** through the 6e pipeline (studio/anim/build_anims.py), uploaded by the user under the DALBIT group (the 6e-8 exception extended); default emotes until then.
+   b4's own calls (shared NPC modules with ClubLife, agent radii, Kit.Npc, ServerScriptService.DalbitNpcs, its own Workspace folder) stand.
+2. 6a round 2 (the user, 2026-10-30, all as rec; b4's `6a` 6554435):
+   5. Lifts: **the doors open** (client-side slide) for arriving and leaving parties; parties use the stair between venues.
+   6. Staff: **the full house, about 17** (host; 4 main-floor servers; 2 lower servers fetching from the service lift; 2 line cooks and 1 at the pass; bartenders at the glass bar, UMBRA and ECLIPSE; a hall DJ; ECLIPSE coat check, security and VIP host).
+   7. Uniforms **by venue**: HWA front of house black with a long charcoal apron (host in a black suit); kitchen white chef coats; UMBRA bartender black waistcoat over white; ECLIPSE all black, security in a black suit. No logos.
+   8. Customers: **a curated pool of about 40 looks**, each used once per server, each judged by the Sonnet look-check; all NPCs 1.2×.
+3. 6a round 3 (the user, 2026-10-30; b4's `6a` 985eada):
+   9. Thinning: **one per player** (rec): NPC customers = 36 − 1 per player, never under 12, with the seat reserve on top; parties over the count finish early and walk out.
+   10. Hoods: **NPC tables too** (rec).
+   11. Speech: **gestures plus the host's one line** (rec), "어서 오세요" over "Welcome to DALBIT".
+   12. Staff and players before 6b: **servers also visit seated players with the tablet** (against rec: host only), a look only with no menu yet; the host greets players from the lobby.
+4. 6a round 4, clothing (the user, 2026-10-30, all as rec; b4's docs/detail-notes/6a/catalog.md on `6a`):
+   13. **Any Roblox-made catalogue item** (priced, free or off sale); still no uploads and no third-party items.
+   14. **Build the missing pieces from Parts** welded to the body: HWA's long charcoal apron, the chef-coat front with a white apron over a white tee, UMBRA's black waistcoat; the charcoal Business Coat as the suit jacket and the pale slate Dress Shirt as the white shirt. Each judged by the Sonnet look-check from captures.
+   15. **Add a shoe slot**: dress shoes for staff and smarter customers, sneakers for the casual ones (the club's look format too).
