@@ -78,7 +78,9 @@ local function oneShots(sound)
 				while true do
 					task.wait(rng:NextNumber(zone.every[1], zone.every[2]))
 					local player = model:FindFirstChild(zone.sounds[rng:NextInteger(1, #zone.sounds)])
-					if player and not player.IsPlaying then
+					if player then
+						-- a restart, whatever the server's playback state reads
+						player:Stop()
 						player.TimePosition = 0
 						player:Play()
 					end
