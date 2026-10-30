@@ -1326,8 +1326,11 @@ counts, §19 the place run).
 - Ambient's effects in Play (the grill smoke with the default texture, the dolsot steam on the engine's smoke
   texture); the moon's glow; the L1 corner's "different depth" on ECLIPSE's north glass lines.
 - Checked at the 5c3 swap: the kitchen door's parked leaf touches the pass at x 34.8 without overlap; the terrace
-  vents clear the tallest piece under them (the grill rim) by 0.40; locks 5,741 of 5,741 and the context 8,794;
-  `building.sums` 50774 / 911578918 and `vertical-slice.sums` 538 / 371746808 (0fc6008).
+  vents clear the tallest piece under them (the grill rim) by 0.40.
+- The place run of 5c3 with items 25 to 29, the joints and coplanar work and 5d (main e73f08f): 50,415 parts; joints
+  0 offenders and coplanar 0 open in Studio (5j-48); locks 5,745 of 5,745 and the context 8,794; the walk gate 20 of
+  317 short, the same G1-class list (5c3-26); `building.sums` 51347 / 904244168 and `vertical-slice.sums` 538 /
+  371746808.
 
 ## Atmosphere (2026-10-30, phase 5d builder session b3)
 

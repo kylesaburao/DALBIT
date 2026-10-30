@@ -1993,13 +1993,11 @@ the lower floor (phase 4), lit and with sound (phase 5b), with ECLIPSE in full
 detail (phase 5c1), HWA lower and UMBRA in full detail (phase 5c2), every
 joint built by the joint rule (phase 5j) and the main floor, portal and east
 wing in detail with the restrooms, lobbies and stair (phase 5c3), and its
-sound for phase 5d (section 14). The place's live Building is phase 5d's
-swap (Snapshot.rows 51337 / 261119098, 50,396 parts). Phase 5c3's counts
-below are the offline build's (studio/gates/tests/build_mock_test.py, with
-5d's sound): 50,410 parts, 395 lights (233 casting shadows), the slice 529
-parts (the rafts' G2 detail); its swap re-takes building.sums and
-vertical-slice.sums (Snapshot.rows, one row per system, zone and Props
-folder) and the structural count. The cap is 80,000 parts for Dalbit and the
+sound for phase 5d (section 14). The place's live Building is built from
+main e73f08f (phases 5c3 and 5d): 50,415 parts, 395 lights (233 casting
+shadows), Snapshot.rows 51347 / 904244168 (building.sums, one row per
+system, zone and Props folder), 5,745 structural parts; the slice 529 parts,
+vertical-slice.sums 538 / 371746808. The cap is 80,000 parts for Dalbit and the
 context together. Its root also holds Ambient, the client motion script
 (section 13). One folder per system; the fit-out sits in zone folders inside
 them, props in each zone's Props folder:
