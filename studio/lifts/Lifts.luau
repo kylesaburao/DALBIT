@@ -49,8 +49,9 @@
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
---     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, ArrowUp, ArrowDown, OpenText, CloseText, DisplayArrow,
---     DisplaySplit, RideFar; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; Font, PanelColor (the lobby's stone),
+--     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, ArrowUp, ArrowDown, OpenText, CloseText, RideFar;
+--     ArrowPeriod and ArrowTravel (the displays' arrow scroll, LiftBuild's look values); every Kit.Lifts.Hud and
+--     Kit.Lifts.Rumble entry; Font, PanelColor (the lobby's stone),
 --     TextColor (its brass).
 --   Cars.<car> (Configuration per car): Bank; Floor (where it stands; a ride's start floor while riding), Dir (1, -1,
 --     0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); DoorState (Closed, Opening, Open, Closing),
@@ -483,9 +484,12 @@ local function clientSide(floors: { string })
 	end
 	for _, name in {
 		"LeafTag", "DisplayTag", "CallTag", "PlayerAttribute", "ArrowUp", "ArrowDown", "OpenText", "CloseText",
-		"DisplayArrow", "DisplaySplit", "RideFar",
+		"RideFar",
 	} do
 		config:SetAttribute(name, L[name])
+	end
+	for _, name in { "ArrowPeriod", "ArrowTravel" } do
+		config:SetAttribute(name, LiftBuild.LOOK[name])
 	end
 	for _, entries in { L.Hud, L.Rumble } do
 		for name, value in entries do

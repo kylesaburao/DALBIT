@@ -7,8 +7,9 @@ with 6a is agreed with b4 (below).
 - **Lobbies.**
   - Each lift lobby (150, 151, the street lobby at G and the Sky Garden's at 181) has two banks of three brass
     doors, as built now.
-  - Over every door is a small dark-stone display with the car's floor number, its direction arrow, and the floor's
-    Korean and English name in brass.
+  - Over every door, and inside each car over its doors, is an LED display (DECISIONS 5o-35): black glass in a brass
+    bezel, the car's floor number and direction arrow in cool white dot-matrix digits (the arrow scrolling while the
+    car rides), and the floor's Korean and English name smaller below.
   - Each bank has one call panel with a ProximityPrompt, "Call lift": black glass in a brass bezel, with round
     up and down buttons (no up on the top floor, no down on the bottom). Their rings stay lit until a car of that
     bank opens there (DECISIONS 5o-34). Its prompt is off for a player inside a car, and the server ignores a call from one

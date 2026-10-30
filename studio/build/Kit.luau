@@ -4882,10 +4882,22 @@ Kit.Lifts = {
 		                        -- across, so the signs' resolution would draw a mark in about ten pixels; four times
 		                        -- it keeps the engraving sharp at arm's length
 	},
-	Display = { gap = 0.5, h = 1.5, t = 0.1 }, -- the dark-stone display over each landing door, as wide as the door:
-	                            -- gap above the door head, h tall, t proud of the wall
-	DisplayArrow = 0.15,        -- the display's arrow column, a share of its width
-	DisplaySplit = 0.5,         -- where the floor names start, a share of its width (the arrow and number before it)
+	-- the LED floor displays (LiftBuild: over every landing door and over each car's doors inside): a black glass
+	-- faceplate in a brass bezel, as wide as the door, with a black screen inset in it carrying the digits (a
+	-- SurfaceGui): the car's floor and its direction arrow on the top band, the floor's Korean and English names
+	-- smaller below. Its height (h) is set below the table, from the Building's floor indicator over the door
+	Display = {
+		gap = 0.15,             -- clear of the door architrave's head under it and the floor indicator over it
+		t = 0.1,                -- the faceplate's glass, proud of the wall
+		inset = 0.1,            -- the screen's edge in from the bezel's, all round: a black glass border
+		pps = 2 * Kit.Detail.WORDMARK_PPS, -- the screen's SurfaceGui pixels per stud: the names stand about a third
+		                        -- of a stud high, so twice the signs' resolution keeps them crisp across the lobby
+		band = 0.6,             -- the top band's share of the screen's height (the floor and the arrow); the names
+		                        -- take the rest
+		arrow = { 0.15, 0.35 }, -- the arrow's column, shares of the screen's width
+		number = { 0.35, 0.85 }, -- the floor's column
+		name = { 0.05, 0.95 },  -- the names' line
+	},
 	ArrowUp = "▲",
 	ArrowDown = "▼",
 	OpenText = "◀|▶",           -- the HUD's door open and door close buttons
@@ -4941,6 +4953,17 @@ Kit.Lifts = {
 		SettleRoll = 0.05,      -- degrees of roll in the settle
 	},
 }
+-- The displays' height: over a landing door, from the brass architrave's head (DOOR_H + LIFT_FRAME_W) a gap up, to a
+-- gap under the foot of the Building's floor indicator over the same door on the main and lower floors
+-- (Circulation.lobby: one INDICATOR_TEXT line on a sign plate, centred between the architrave's head and the lobby
+-- ceiling). The car's display is as tall, centred on the band between its door head and its ceiling.
+do
+	local d, dp = Kit.Detail, Kit.Lifts.Display
+	local head = Plan.DOOR_H + d.LIFT_FRAME_W
+	local indicator = d.INDICATOR_TEXT * d.SIGN_LEADING + 2 * d.SIGN_MARGIN
+	dp.z0 = head + dp.gap -- the landing display's foot over the floor
+	dp.h = (head + Plan.LOBBY_H) / 2 - indicator / 2 - dp.gap - dp.z0
+end
 -- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
 -- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)
 Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
