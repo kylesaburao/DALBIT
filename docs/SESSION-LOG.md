@@ -1240,3 +1240,192 @@ which is temporary. Git history starts from the documented end state.
   were deleted at the user's yes.
 - **Open at the end of this record:** the user's published-client F9 check
   and music review.
+
+## 21. ECLIPSE detail (phase 5c1, builder sessions "BA2" and "b2", 2026-10-28 to 2026-10-29)
+
+- Brief: `docs/prompts/08-detail-refinement.md` (§2 items 6–14 for 5c1), sent by the director
+  before phase 5b's commit, with the detail catalogue `08b-detail-catalogue.md`. BA2 built the
+  phase until the pause; after the resume the user named the same role b2 (DIRECTOR-HANDOFF), and
+  b2 finished it. Design questions went to the director as numbered lists; the director put
+  them to the user and wrote the answers into the brief. Some answers the user gave the builder
+  directly, and the builder sent the director a one-line note quoting each. BA2, then b2, made the
+  decisions, the questions and the confirmations with the user; subagents did the rest, each
+  report reviewed by the builder as a claim to check: a plan writer (`render_plan.py`), writers W1
+  (the rig), W2 (furniture and dressing) and W3 (waves and halo) for the Kit and Build code and
+  its unparented tests, a tooling agent (Rojo), Play-check and capture agents, and Sonnet agents
+  for checksums, snapshots and mirror checks. Briefs in `docs/detail-notes/5c1-briefs/`; the
+  working record and pause record in `docs/detail-notes/5c1.md`; decisions in DECISIONS "ECLIPSE
+  detail" (5c-1 to 17r, 5c1-a to 5c1-g).
+- **Preconditions and orient** (2026-10-28, while 5b finished; read-only): the README and the 21
+  DalbitBuild and DalbitContext scripts matched their mirrors; Building 7931 / 259199450, context
+  8930 / 717132973, slice 487 / 393438148; ServerStorage held DalbitBuild and DalbitContext only.
+  Survey agents wrote the furniture catalogue and lighting survey (`docs/detail-notes/surveys/`)
+  and the layout survey of both floors (`docs/detail-notes/layout-survey/`, crops 01–12; its HWA
+  lower ideas wait for 5c2).
+- **The user's interviews, through the director** (DECISIONS 5c-1 to 11f): the club lighting
+  (item 6), the 5c interview (item 7), the additional furniture (8), more detail (9), the
+  catalogue picks (10), the laser correction to BA2 ("lasers in clubs and events cannot shoot
+  down ..."), the phase split ("treat it more like 3 phases"), the cap ("Raise cap to 80k"), and
+  ECLIPSE's north end and walls (11), including the service bar correction ("keep the bar in the
+  current shape").
+- **Plan** (the plan writer): the ECLIPSE fit-out in `render_plan.py`: high-tops (6 with stools, 3
+  standing), pit and wall ledges, column drink rings, the edge-lit banquettes, the sunken sofa
+  lounge, the west alcove, the VIP rail tables, host stand, restroom door and champagne wall, the
+  photo wall, the registered flush-door leaf, and the overhead rig for the drawing. Checks: columns
+  1611 pairs, 0 below; a new drink-ring check 218 pairs, 0 below; walkability main 102 / 102, lower
+  111 / 111. `Plan.luau` 344 constants (+60), 213 targets (+34). Crops 00–04 in
+  `docs/detail-captures/plan/`. BA2 sent the §5 list; a director's Sonnet subagent verified the
+  plan, and the user said yes to ClubDoor = Black (5c1-b). W2's build counts 47 new seats
+  (banquettes 18, sofas 8, high-top stools 14, VIP rail stools 7); the director's plan check had said 49.
+- **W1, the rig** (writer W1; unparented tests from a cloned kit): the moving heads, strobes and
+  line arrays on a box truss, the DJ gear and speaker stacks, the LED wall and the console's LED
+  face, the violet lasers, the haze machines, the pit nosings, the flush door's HWA face (LED
+  frame, plaque, violet leak), 7 more strips over the bar and the north floor, the north glass's
+  mullion and sill lines, and ClubRig with its cues (Music, Scan, Strobe, Hold, Off). Swapped in
+  with the user's yes; the 5b building went to `ServerStorage.Building_Phase5b`. W1:
+  9276 / 750619669, 224 lights (195 shadowed).
+- **Play after W1**: the heads' motion jittered (fixed in W2), and the captures missed moving
+  SpotLight pools that the user saw in the live view (TOOLING). Captures
+  `5c1-play-01-rig-from-ledge.jpg` and `5c1-play-02-rig-from-north.jpg`.
+- **W2, furniture and dressing** (writer W2): the furniture families, parametric for 5c2 and 5c3
+  (bar and counter stools, booster, high-top, ledge, column ring, lounge banquette and sofa, the
+  A11 booth, A7 round and rect tops, counter table, bar counter and under-bar kit), and all of
+  ECLIPSE's dressing (bottle service, champagne wall, coat check, photo wall, the service bar's
+  front and under-bar kit, the back-bar display, acoustic panels, mirrors); the laser rule (10b),
+  the jitter fix, the VIP sweep by range and the LED levels. Gate: 13286 / 591439003 (+4010 lines:
+  the Eclipse zone +4121 −122, `EclipseFloor` +3 −1, `SunkenLounge` +5, `MegaDeckBelow` +5 −1,
+  traced); the slice exact; 0 unanchored; 12,949 parts; lights 224 → 234, shadowed 195. Swapped
+  in; W1 went to `Building_5c1Rig`. Report: `docs/detail-notes/5c1-w2-report.md`.
+- **Play check after W2** (live 13286 / 591439003): no drop in 92 s of the real track (fast/slow
+  peaks 1.344, 1.222, 1.166 against `DROP_RATIO` 1.6); the flash cap held (15 onsets in 5 s, at
+  most 3 in any second); smooth (heads at most 3.41° a frame pan and 3.00 tilt at about 54 fps;
+  lasers 1.0° a frame); lasers lowest 13.35, none of 70 samples under 11.1; the VIP sweep landed
+  77–83 % on the VIP half. Capture `5c1-play-03-club-after-w2.jpg`: the LED wall and console face
+  were the brightest thing in a very dark room. No errors from ClubRig, StripMotion or ClubMuffle;
+  three console errors for `rbxassetid://203785492` ("Asset type does not match"), source unknown.
+- **Rojo** (the user to the director: "install rojo"): Rojo 7.7.1 and its plugin installed; BA2's
+  tooling agent wrote `default.project.json` (23 scripts), proved it offline with `rojo build`
+  and compared it read-only with the place (`docs/detail-notes/rojo-setup.md`). After a Studio
+  restart and the user's yes, the user pressed Connect; from then on mirror saves synced into
+  `ServerStorage.DalbitBuild`.
+- **Items 12 and 13** (the director's interview, 2026-10-28): the ceiling lines as subtle kinetic
+  waves, and a floating double halo replacing the truss. **W3 Stage 1** (the user approved a
+  transient model): one wave line and the rings built as `W3_Prototype` in Workspace, measured,
+  captured and destroyed; the live Building unchanged. The user: "Smoother rings, then build".
+  **W3 Stage 2**: 16 wave lines (875 bars, each line's light on a carrier), the two-ring bronze
+  halo (`HALO_SAG` 0.01: outer 128 pieces, inner 68) with the heads and strobes on ring clamps,
+  the arrays on cable pairs; `DROP_RATIO` 1.2, `LED_BASE` 0.15, `LED_PEAK` 0.5. Plan: 346
+  constants, 213 targets, crop `plan/05-halo-w3.png`. Gate: 14143 / 649372306, only Lower/Eclipse
+  changed (+1861 −1004); slice exact; 13,806 parts; 234 lights, 195 shadowed; heads' lowest swing
+  11.10; laser worst margin 3.50. Swapped in; W2 went to `Building_5c1Furniture`. Report:
+  `docs/detail-notes/5c1-w3-report.md`.
+- **The pause** (2026-10-29T06:58Z; the user: "Once the ring is in, we will stop and save."):
+  BA2 wrote the pause record at the top of `docs/detail-notes/5c1.md`, stopped `rojo serve`,
+  committed the WIP (d98d792) and asked the user to press Disconnect and save. The record step
+  was left for the resume. After the pause the user found W3 "too crowded" (the roadmap's 5c1
+  row).
+- **Resume** (2026-10-29; director `k-bbq-roblox-7a`; the user named the 5c1 builder b2): b2
+  checked HEAD, the tree and the live Building (14143 / 649372306) and started `rojo serve`
+  (Rojo 7.7.1). `ServerStorage.__Rojo_SessionLock` was still in the place (Value nil, saved with
+  the place before the pause); b2 left it for the plugin to take over on Connect. The user pressed
+  Connect, and every mapped script matched its mirror: Rojo maps 23 scripts, DalbitBuild's 20
+  plus DalbitContext's 3 (the pause record's "all 23 scripts" in DalbitBuild was loose wording).
+- **Item 14, the wave lines out** (14a, 14b; to b2 directly: "Yes, remove (Recommended)"): the
+  module push removed `Club.waveLine`, the Strips chunk and the wave motion, and moved the halo
+  glow's breathing from StripMotion to ClubRig; `HALO_CEIL_CLEAR` 0.3 replaced the wave clearance
+  (margin 1.51; the halo didn't move). A sibling build, the gate and the swap: 13236 / 717942931,
+  12,915 parts, 218 lights, 179 shadowed (−891 parts: 875 bars and 16 carriers; −16 shadowed
+  SurfaceLights). W3 went to `ServerStorage.Building_5c1Waves`. Commit e28b988. The user saved
+  the place.
+- **The ceiling options** (14b, 14c; to b2 directly: "Yes, temporary tests (Recommended)"): four
+  test models over the pit, outside the Building, each deleted after its capture: (1) bare, (2)
+  the 9 5b strips, (3) a 2-strip frame on the pit's long edges, (4) the corona. Captures
+  `5c1-ceiling-1a`…`4b` (commit 7c1dfdd). b2 recommended (1); the user chose **(4), dimmed**,
+  against rec, and the lasers **on peaks only** (option c, as rec). To b2 directly: "Yes, test
+  then build (Recommended)", and for the corona's lights "Shadowed", against b2's rec of no shadows.
+- **Corona level test** (14d): the corona at three levels from camera b
+  (`5c1-corona-tune-k25`, `k40`, `k60`); `CORONA_GLOW` 0.4.
+- **The corona and the peak-only lasers** (14c–14h): `Plan.CORONA` and `CORONA_LIGHTS` from
+  `DANCE`; the strip constants retired and the arrays' and VIP speakers' positions re-owned under
+  `CLUB_RIG_GRID` with identical numbers; StripMotion (and its Rojo node), `STRIP_*` and
+  `Kit.Light.Strip` retired; the clearances gate's pit-ceiling ray moved to the pit centre; a new
+  plan check, the corona's clearance from every halo cable and line-array point (16 points, 0
+  below 2, tightest 3.20). `Club.corona` cuts the oval into 148 pieces (worst sag 0.0093) with 8
+  shadowed `Corona` lights on hidden carriers (CanQuery false). Gate: 13400 / 263282296, 13,071
+  parts, 226 lights, 187 shadowed; the removal build went to `Building_5c1NoWaves`. Commit dfbe97c;
+  captures `5c1-corona-a`, `-b` (c3e67c9).
+- **Play check (a) and the laser drought** (a Play-check agent; the user: the lasers never
+  fired). Captures `5c1-play-04-ledge`, `-05-up` (c127d19). Cause (DECISIONS 14i): the swell gate
+  used the raw level's range on the twice-smoothed swell, so it never opened, and the knee test
+  was true 89% of the time. A 10 Hz client log of one 227.9 s loop and a Python port of the burst
+  rule (`docs/detail-notes/5c1-tools/laser/`) gave the burst table; the user chose about 5.1
+  bursts a minute, against b2's rec of 3.8 (14j). The VIP sweep restored to item 13's requirement
+  (14k): the two heads nearest the ledge by plan; a raw ray test read 50% / 11% on the ledge
+  because rays stopped on the VIP rail glass, which passes light; with it excluded, 94% / 85%.
+  The heads' motion, by one written definition: at most 0.82 of the speed cap, 20 reversals in
+  60 s. The `rbxassetid://203785492` errors traced to Studio or a plugin, not the place (in no
+  property of 86,635 instances or 345 scripts; they start as the plugins load). Commit 8d4a38e,
+  built and swapped; the corona build went to `Building_5c1Corona`. Play after the retune: 5.5
+  bursts a minute, the signal on about 22%, beams visible about 40%; halo glow p5 0.41, median
+  0.85, p95 0.99. Captures `5c1-play-06-burst`, `-07-rest`, `-08-burst-up` (8da9b38).
+- **Item 15, table lights** (the user: "Eclipse club tables should have a subtle dim table light -
+  right now it's just pitch black"): the scope ("bar tables, the couch tables on the north side",
+  then the VIP rail tables); b2's three fitting options with unparented tests; the user chose
+  the cordless puck (against rec: a lit inlay line), no shadows (rec), all banquette tables
+  (against rec). Test on clones in Workspace (`docs/detail-notes/5c1-tools/tablelights/`), the
+  editor camera moved first; captures `5c1-tablelight-B-1`, `-2` (HighTop_4 close and wide) and
+  `-3` (a cocktail table) (4f5c096); the user: brighter, with a wider pool (rec). 28 pucks, 40
+  unshadowed lights (DECISIONS 15a–15d).
+- **Item 16**: the round forms kept in ECLIPSE (the user, as rec), a second README §8 exception.
+- **Item 17, the colour wash** (the user: "I want diffuse club lighting active with the music",
+  two reference photos): violet and deep blue only (against rec), beams on bursts, medium local
+  haze, the halo, corona and pucks white (all rec); b2's method approved (the heads as the wash;
+  the blue rgb(24,64,255) / lens 28,58,224; 16-bar phrases with a cut on drops; LASER_FADE 0.75).
+  A Play-mode client test (`docs/detail-notes/5c1-tools/wash/wash-test.client.luau`) with captures
+  `5c1-wash-0`…`7` and `f01`…`f10` (50503ed). Its findings: the first test's head beams pointed
+  up (the attachment frame; fixed to the light's own Face); dark saturated Neon may not bloom;
+  Studio RenderCPU about 5–6 ms with the haze adding at most about 1.5 ms, GPU unmeasured. The
+  user's answers during the test (DECISIONS 17h–17r): the haze fills the whole pit, then thins
+  past the rim, plus a constant white mist over the rest of the club; softer shafts, capped and
+  fading with length (after f08); the heads flash in place on drops (against b2's rec of a sweep
+  to the centre); the head beams on with the music; haze "in between" plus 4 halo pars; the
+  burst's haze lift halved (after f03); lasers blue only (after a violet/white/blue cycle and a
+  per-beam mix were briefly asked for); "Other than that, assume approved and build for deploy".
+  Code in bc1bd8b (WIP).
+- **The final build** (items 15 and 17 in one sibling rebuild): gate 13551 / 766342801,
+  13,178 parts, 270 lights, 187 shadowed; slice
+  487 / 393438148; the burst-retune build went to `Building_5c1Lasers` (13400 / 263282296).
+  The closing Play check: 358 s of the set on the client: every head shaft runs down (104,256 frames, 0 up); head beams off 25%, soft 44%, full 26%; the long shafts at the cap, never over; lasers blue in every burst frame, 5.2 bursts/min, lowest point 13.35; 12 colour changes (10 cuts on drops, 2 crossfades after 32 s phrases); halo, corona and pucks white; puck lights at their Kit values; flash in place (max 87.7°/s toward straight down, under the 90°/s cap); RenderCPU 5.15–5.37 ms (NW, inside the pit haze, inside the mist); console only the three rbxassetid://203785492 errors (not ours).
+- **Captures** (each sent to the director as taken; the editor camera moved to the view first;
+  world camera → world look-at, world = (plan x, plan z, −plan y)) in `docs/detail-captures/`:
+
+  | File | View | Camera (world) → look-at (world) |
+  |---|---|---|
+  | `5c1-play-01-rig-from-ledge.jpg` | the rig from the VIP ledge, Play (after W1) | not recorded |
+  | `5c1-play-02-rig-from-north.jpg` | the rig from the north, Play (after W1) | not recorded |
+  | `5c1-play-03-club-after-w2.jpg` | the club after W2, Play | (160, 7, −196) → (205, 2, −160) |
+  | `5c1-w3-proto-01-wave.jpg`, `-02-wave.jpg` | W3 prototype from the pit floor, half a wavelength apart | (212, 1, −158) → (194, 15.4, −176) |
+  | `5c1-ceiling-1a.jpg`, `2a`, `3a`, `4a` | ceiling options 1–4, camera a | (168, 10, −210) → (196, −1, −150) |
+  | `5c1-ceiling-1b.jpg`, `2b`, `3b`, `4b` | ceiling options 1–4, camera b | (212, 1, −158) → (194, 15.4, −176) |
+  | `5c1-corona-tune-k25.jpg`, `k40`, `k60` | the corona at 0.25, 0.40 and 0.60 of the halo's glow | camera b |
+  | `5c1-corona-a.jpg`, `-b.jpg` | the corona in the live build | cameras a and b |
+  | `5c1-play-04-ledge.jpg`, `-05-up.jpg` | Play check (a): from the ledge, up from the pit | 04: world (186,8,−100) → (195,13,−170); 05: (212,1,−158) → (194,15.4,−176) |
+  | `5c1-play-06-burst.jpg`, `-07-rest.jpg`, `-08-burst-up.jpg` | the lasers on a burst, at rest, a burst from the pit | 06, 07: world (168,10,−210) → (196,−1,−150); 08: (212,1,−158) → (194,15.4,−176) |
+  | `5c1-tablelight-B-1.jpg` | puck test, HighTop_4 close, a standing guest's eyes | (160.9, 4.8, −143.9) → (158, 3.6, −141) |
+  | `5c1-tablelight-B-2.jpg` | puck test, HighTop_4 wide, from the pit's west ledge | (175.5, 5.5, −143.9) → (158, 3.6, −141) |
+  | `5c1-tablelight-B-3.jpg` | puck test, Banquette_1's middle cocktail table, seated eyes | (234.75, 3.95, −94.8) → (231.3, 1.4, −96) |
+  | `5c1-wash-0`…`7` | wash test: rest (high, low, up, stronger), burst, soft | world (168,10,−210) → (196,−1,−150) (0 four studs higher); 3, 4, 6 up from the pit (212,1,−158) → (194,15.4,−176) |
+  | `5c1-wash-f01`…`f06` | wash test from the NW: rest, soft, burst in violet and in blue | world (168,10,−210) → (196,−1,−150) |
+  | `5c1-wash-f07`…`f10` | wash test up from the pit: rest, soft, burst with lasers (violet), rest (blue) | world (212,1,−158) → (194,15.4,−176) |
+  | `5c1-final-01`…`05` | the closing zone set | 01, 02: world (168,10,−210) → (196,−1,−150); 03: (212,1,−158) → (194,15.4,−176); 04: north sunken lounge, seated on Sofa_2, (171,2.3,−227.5) → (197.5,0.5,−228); 05: HighTop_4 close, (160.9,4.8,−143.9) → (158,3.6,−141) |
+
+  The W3 prototype captures show the live truss and flat strips (the Building was W2's) and the
+  faceted Stage 1 rings. Plan crops `plan/00-eclipse-before.png` to `05-halo-w3.png`.
+- **Backups in ServerStorage**, deleted under brief 10 after the director's review and the user's
+  yes: `Building_Phase5b` (7931 / 259199450), `Building_5c1Rig` (9276 / 750619669),
+  `Building_5c1Furniture` (13286 / 591439003), `Building_5c1Waves` (14143 / 649372306),
+  `Building_5c1NoWaves` (13236 / 717942931), `Building_5c1Corona` (13400 / 263282296),
+  `Building_5c1Lasers` (13400 / 263282296).
+- **Open at the end of this record:** the director's review; brief 10 (ROADMAP 5p: the cleanup and
+  the public preview); the user's published-client F9 check (187 shadowed lights);
+  README §19's 5c1 items. Phase commit the "5c1: phase commit" commit.

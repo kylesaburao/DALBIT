@@ -242,7 +242,7 @@ director's recommendation, except signage):
 | B1 | How guests reach UMBRA | **Own hidden entry**: a second hidden 6-wide door in the bar-lounge wall (x 144, y 27-33, `UMBRA_DOOR` in `render_plan.py`) so UMBRA can be visited alone and the walk can run HWA → UMBRA → ECLIPSE. The hidden door from ECLIPSE stays. Supersedes "speakeasy only via the club". Checks: 0/792 below 6; main 54/54, lower 33/33. |
 | B2 | Venue of the rest of the lower floor | **HWA**: glass bar, communal grill, bar lounge and private rooms belong to HWA. |
 | B3 | ECLIPSE lighting vs the one-warm-colour rule | **Club-only exception**: cool moonlight-white and controlled, music-driven light inside ECLIPSE only, invisible from HWA and UMBRA (README §9). |
-| B4 | Signage | **DALBIT only** (the user's choice; the recommendation was DALBIT + HWA + ECLIPSE). Venue names appear only in the UI. |
+| B4 | Signage | **DALBIT only** (the user's choice; the recommendation was DALBIT + HWA + ECLIPSE). Venue names appear only in the UI. Superseded for the zone names by 5c's subtle signage (ECLIPSE detail 9b). |
 
 ## Kit lock (2026-10-27, phase 1 builder session)
 
@@ -326,8 +326,8 @@ adds them to `render_plan.py` first and re-runs both checks.
 | # | Topic | Decision |
 |---|---|---|
 | F13 | Glass-bar back-bar | **Glowing walnut shelves with rich bottles** (rec): hidden warm light behind translucent panels. |
-| F14 | ECLIPSE lighting | **Rave treatment** (user's own answer): parallel overhead LED strips running **north–south** across the room, **white only** with rave motion (strobes, chases, pulses), driven by the music. Supersedes B3's "corona" wording; the white-only, club-only, invisible-from-HWA/UMBRA limits stand. |
-| F15 | ECLIPSE room | **All black, strips only** (rec): matte black walls, ceiling and floor; pit floor black polished stone reflecting the strips. |
+| F14 | ECLIPSE lighting | **Rave treatment** (user's own answer): parallel overhead LED strips running **north–south** across the room, **white only** with rave motion (strobes, chases, pulses), driven by the music. Supersedes B3's "corona" wording; the white-only, club-only, invisible-from-HWA/UMBRA limits stand. ECLIPSE amended in 5c1: a violet, then violet and blue, accent (6a, 17a); the strips retired, overhead the halo, the corona, the heads and the strobes (14g). |
+| F15 | ECLIPSE room | **All black, strips only** (rec): matte black walls, ceiling and floor; pit floor black polished stone reflecting the strips. The room stays all black; "strips only" superseded in 5c1 (14g, 17). |
 | F16 | VIP ledge + service bar | **Black with white edge light** (rec): a thin cool-white strip along the VIP rail and the service-bar edge. |
 | F17 | UMBRA hidden doors | **Bookcase / shelf** (user's choice; rec was a walnut panel) that swings open, at both doors (bar lounge and ECLIPSE). |
 | F18 | UMBRA mood | **Dark walnut + oxblood leather** (rec): walnut panelled walls, oxblood Fabric booths and armchairs, dark stone bar with brass edge, dim backlit back-bar. |
@@ -614,7 +614,7 @@ session.
 | 2f | UMBRA booths 1 off the wall with 2-wide gaps | **Flush to the south wall, side by side at x 152 / 168 / 184 (rec).** |
 | 2g | Private-room screens | **`SCREEN_DOOR` 8 walk-in gap centred on each table (rec)**, the rest screen. |
 | 2h | ECLIPSE drawing | **Accepted (rec)**: the pit's "lit floor" checker removed (F15), the strips drawn, a width-6 "club DJ (front)" target. |
-| 3 | ECLIPSE strips (F14) | **Strips plus a white-only motion script now (rec)**: chase, strobe and pulse on a loop; hooked to the music in phase 5b/6. |
+| 3 | ECLIPSE strips (F14) | **Strips plus a white-only motion script now (rec)**: chase, strobe and pulse on a loop; hooked to the music in phase 5b/6. Superseded in 5c1 (ECLIPSE detail 14g). |
 | 4 | UMBRA bookcase doors (F17) | **A working swing now (rec)**: a ProximityPrompt swings the bookcase open and it closes behind you; the pathfinding gates run with both doors open, and the walk test goes through the prompts. |
 | 5 | Values the plan and Kit lacked | **All accepted as listed (rec)**: `BAR_SEAT_Z` 2.2 (derived from `COUNTER_Z` and the seated table-to-seat offset), `FOOTREST_Z` 1.0, the communal counter at table height (top 2.6, walnut block stools at `SEAT_Z`), the trench and back-bar sections from existing details, `BOOTH_BACK_H` 4.5, `ARMCHAIR_ARM` 0.4, `COVE_DROP` 1, `COVE_D` 1.5, `SWING_TIME` 1, `AUTO_CLOSE` 4, the strip motion timings. |
 | 6 | Palette / Finish | **All approved (rec)**, as starting values (a change after the capture loop goes back to the user with captures): `Kit.Palette` Oxblood (Fabric 92,32,34), LedWhite (Neon 222,228,236), PolishedBlack (Marble 24,24,26, Reflectance 0.25: 6c (a)); `Kit.Finish` UmbraWall → Walnut, PitFloor, BarSoju / BarBrown (opaque), Screen (the cabana Fabric); lower-floor chairs and seats Walnut. |
@@ -773,7 +773,7 @@ recommendation; **against rec** marks the user choosing otherwise.
 | LS6 | Raft uplights | **Off, downlight only (rec)** / dim | **Off**: the uplight and its carrier are gone; the downlight 0.3 / 25 casts shadows so it doesn't light the floor below | Current |
 | LS7 | Audio API | **New Audio API (rec)** / legacy Sound | **New**: AudioPlayer → (AudioFader → AudioFilter) → AudioEmitter; acoustic simulation works only on it | Current |
 | LS8 | The club heard outside its doors | (i) thicker, heavier door leaves / **(ii) a client low-pass and volume drop keyed to the zone and the flush door's state (rec)** / (iii) both | The user chose **(i)**, against rec; a transient test showed no effect (flush leaf 0.4, 1 and 2 studs: −1 to −3 dB just outside, inside round-to-round noise; the inner door is open by design, and the docs give occlusion only as AudioCanCollide on/off, no thickness). The user then chose **(ii)**: ClubMuffle, 400 Hz / 0.35 with the door closed (the muffle alone −9.2 dB, measured with the first single club emitter), 2500 Hz / 0.8 open; door leaves unchanged. With LS15's speakers the set just outside the closed door is about 33 dB under the dance floor | Current |
-| LS9 | Strips and the music | **Driven by the music, in 5b (rec)** / phase 6 | **5b**: a client StripMotion scales each lit strip and its light by the club set's level (an AudioAnalyzer off its AudioPlayer, before distance, so every player sees the same beat) | Current |
+| LS9 | Strips and the music | **Driven by the music, in 5b (rec)** / phase 6 | **5b**: a client StripMotion scales each lit strip and its light by the club set's level (an AudioAnalyzer off its AudioPlayer, before distance, so every player sees the same beat) | Superseded in 5c1: the strips retired (ECLIPSE detail 14g); ClubRig drives the rig from the same analyzer source |
 | LS10 | Music | **BA1 picks one per zone, the user reviews in Play (rec)** | Picked by length, library and title (no track can be heard from a script): Deep Hotel Lobby (hall DJ), Mellowment (dining), Moonlight Lounge (lower HWA), Modern Techno Instrumental Mix (ECLIPSE), Blue Hour Jazz (UMBRA); Kit.Sound records each with its reason | Current; the user may swap any |
 | LS11 | Audio in the gate | **Extend Snapshot with audio lines (the director's call, rec)** / a separate manifest | **Snapshot**: one line per AudioPlayer, AudioEmitter, AudioFader, AudioFilter and Wire; unchanged for a build without audio | Current |
 | LS12 | Private-room screens "glowing when occupied" | **Static glow now, occupancy in phase 6 (the director's call, rec)** | The rooms' hood and ember lights glow through the translucent screens; occupancy is phase 6 gameplay | Current |
@@ -819,3 +819,227 @@ recommendation; **against rec** marks the user choosing otherwise.
   must sit on a junction floor; no check guarded it); Context's remaining
   geometry literals moved into `context_plan.py` (DESIGNS and a DETAIL
   table), each value unchanged, traced in place.
+
+## ECLIPSE detail (2026-10-28 to 2026-10-29, phase 5c1 builder sessions BA2 and b2)
+
+Phase 5c1 was built by the builder session BA2 until the pause (2026-10-29T06:58Z) and finished by
+b2, the name the user gave the same role at the resume on 2026-10-29. The director interviewed the
+user on brief 08 §2 items 6–13 and 16–17 and wrote each answer into the brief
+(`docs/prompts/08-detail-refinement.md`); items 14–15 and the rows marked **5c1-** were BA2's or
+b2's questions, put to the user through the director or asked directly ("to b2 directly", "to BA2
+directly"). "(rec)" marks the recommendation: the director's for items 6–13, the builder's
+otherwise (the row says whose where it matters); **against rec** marks the user choosing
+otherwise. Rows are numbered by brief item and letter. Items 7a–7j are the interview for all of
+phase 5c, recorded here once; 5c2 and 5c3 build most of them. The working record is
+`docs/detail-notes/5c1.md` (its final record lists every value), with the writers' reports
+(`5c1-w2-report.md`, `5c1-w3-report.md`), their briefs (`5c1-briefs/`), the Rojo setup
+(`rojo-setup.md`) and the test tools and data (`5c1-tools/`); the captures are in
+`docs/detail-captures/`. Every place write was confirmed with the user in the builder's session.
+
+| # | Question | Options | Decision | Status |
+|---|---|---|---|---|
+| 5c-1 | How phase 5c runs (the user: "I expect phase 5c will grow quite large, treat it more like 3 phases") | Split by floor (rec) / split by area | **By area, three phases**, against rec: 5c1 ECLIPSE (BA2, then b2), 5c2 HWA lower and UMBRA (BA1, then b1, after phase 5s), 5c3 the main floor and everything else. The builders alternate (rec), and the user reviews the captures at the end of each phase (rec) | Current; replaces 7i's single review |
+| 5c-2 | Part cap | 4× the building's parts / higher | The user: "Raise total part cap to 4x what it is now", then **"Raise cap to 80k"**: Dalbit plus the context at most 80,000, so Dalbit may grow to 71,070. And: "Skip walk test and frame rate budgets" (no frame-time gate, no avatar walk test in 5c) | Current |
+| 6a | ECLIPSE light colour ("the club should have lights flashing down as well. The lights should also be on swivel mounts scanning across the club") | White only (rec) / deep blue (the second rec) / violet/UV | **White plus one accent, violet/UV**, against rec twice. Amends F14's white-only rule for the rig's fixtures. The value was approved in principle and chosen by BA2: Palette `UvViolet` { Neon, 118,64,232 } (laser lenses, the door leak) and `Kit.LightColorUv` 140,80,255 | Current: the door leak and the wash's violet (17a); the heads' alternating white/violet cycle retired by 17e |
+| 6b | Scanning heads | **8 moving heads on swivel mounts in the rig above the pit (rec)** / fewer | **8 heads (rec)**, scanning the dance floor and the VIP ledge; mount and yoke built as detailed block fixtures with separate pan and tilt parts | Current; they hang from the halo (13a) |
+| 6c | Beams | Visible Beam instances (rec) / pools only | **Pools only**, against rec: SpotLight pools that move across floor, walls and people; no beam geometry on the heads | Superseded by 17b and 17l: visible head beams in loud passages and on bursts; at rest the heads are a wide wash (17e) |
+| 6d | Down-flashers | Strobes only (rec) / heads only / both | **Both**, against rec: strobe fixtures firing straight down over the pit, and the heads snap down and flash on drops | Current for the 6 strobes on the halo; the heads' snap-down retired by 17k (they flash in place) |
+| 6e | What drives the motion | The music only (rec) / the music now, DJ and staff cues in phase 6 | **Music now, cues later**, against rec: one client script (ClubRig) on the club set's AudioAnalyzer; the Rig model's `Cue` attribute (Music, Scan, Strobe, Hold, Off) is phase 6's hook | Current |
+| 6f | Flash safety | **At most 3 flashes per second (rec)** / none | **3 per second (rec)**, `Kit.Detail.FLASH_MAX_RATE`, strobes and head flashes together | Current; with the strips retired (14g) it covers every flash in the club |
+| 6g | Shadows for the moving heads | None (rec) / on | **On**, against rec: the 8 heads cast shadows; the shadowed total goes into the user's published-client F9 check | Current |
+| 6h | Snapshot of moving fixtures (the brief's rule) | — | The snapshot records the fixtures and lights at rest; motion is client-side only, and nothing it sets replicates | Current |
+| 7a | Chair style (5c interview) | **Korean modern (rec)** | **Korean modern (rec)**: slim walnut frames, tapered legs with stretchers, upholstered seat and back with seams and piping, a curved back rail. 5c1 built the stool families with hooks for the armchair and side chair | Current; 5c2 and 5c3 build the family |
+| 7b | Detail tier | Rich / **very rich (rec)** | **Very rich (rec)**: chairs about 30–50 parts, tables 40–80, booths 60+. Asked what gives if the list exceeds it, the user raised the cap (5c-2) rather than trim anything | Current |
+| 7c | Main-floor layout | **Mixed 2-, 4- and 6-seat tables, staggered rows, booths and banquettes along the glass and partitions (rec)** | **As rec**, keeping every route width | Current; 5c3 |
+| 7d | HWA lower density | **A busy restaurant (rec)** | **As rec**: 4- and 6-seat grill tables and booths at the minimum aisles and routes, more lounge chairs, sideboards and decor in the private rooms | Current; 5c2 |
+| 7e | Upholstery | Oatmeal everywhere (rec) / per zone | **Per zone**, against rec: oatmeal linen on the main floor, charcoal wool in HWA lower, UMBRA keeps its own; new Palette entries approved in principle, values shown at each end review. ECLIPSE's leather is 10d | Current; 5c2 and 5c3 |
+| 7f | Grill hoods | **Detailed, same size and lights (rec)** | **As rec**: telescoping duct, brass rim, baffle ring, filter grille | Current; 5c2 and 5c3 |
+| 7g | Table settings | **A full banchan spread (rec)** | **As rec** | Current; 5c2 and 5c3 |
+| 7h | Coverage | — | **Everything**: bars and stools, lounges, cabanas, UMBRA (its overlapping seats too), the terrace and portal, the host desk, DJ booth and kitchen | Current |
+| 7i | Review | Approve a prototype of each family first (rec) / build it all, review at the end | **Build it all, review at the end**, against rec | Superseded by 5c-1: a review at the end of each phase |
+| 7j | Order | Main dining first (rec) / the club rig first | **The club rig first**, against rec | Done: W1 built the rig first |
+| 8a | ECLIPSE pit rim (additional furniture interview) | **High-tops with brass footrings on the pit's upper rim (rec)**, plus leaning ledges with a foot rail | **As rec, with the ledges** | Current: 6 high-tops with 14 counter stools, 3 standing tops (11a), pit ledges on the west and north rail runs, 2 wall ledges |
+| 8b | Along the tinted glass | **Low black leather banquettes with cocktail tables, edge-lit white (rec)** | **As rec** | Current, as amended by 11a and 11f: three runs on the east glass and the west alcove; the north glass holds the sunken lounge |
+| 8c | VIP ledge | **Bottle service (rec)**, a lit champagne wall, a raised rail table with stools | **All three** | Current |
+| 8d | Vestibule, bar and sound | **A coat check (rec)**, a lit ECLIPSE wordmark photo wall, a bar-back display, visible speakers at the 7 sound positions | **All** | Current |
+| 9a | ECLIPSE's flush door from the stair foot | **A white edge glow and a sign (rec)** | **As rec**: a thin cool-white LED frame round the black door, a small backlit ECLIPSE plaque, a violet light under the door pulsing with the music | Current |
+| 9b | Signage | **Subtle (rec)**: small brass or backlit zone signs (HWA, ECLIPSE; nothing for UMBRA), restrooms, stair and floor numbers, Korean and English | **Subtle (rec)**. In 5c1: ECLIPSE's plaque by the flush door, and the photo wall's wordmark (8d). **Supersedes B4** for the zone names | Current; the rest in 5c3 |
+| 10a | The detail catalogue's 5c1 picks (`docs/prompts/08b-detail-catalogue.md`) | — | **D2 DJ booth gear (rec), D3 truss grid, D6 LED wall, D8 lit pit nosings (rec), D9 acoustic panels, D4 haze machines (a very faint haze at most), D7 violet lasers (Beam lines from the DJ booth, the one place Beams are allowed), D11/D12 coat-check extras, a VIP host stand and a VIP restroom door**; not D5, D10 or C6; and the all-zone items in ECLIPSE's own zones | Current; D3 superseded by the halo (13a) |
+| 10b | Lasers (the user's correction to BA2, 2026-10-28) | — | "lasers in clubs and events cannot shoot down because they hit the eyes of people. The laser should raycast all the way to the natural termination point rather than ending early, and they cannot project into eye level; either they project upwards or the project just above the head". Every beam stays at or above a head clearance derived from `Plan.AVATAR_H` plus a named Kit margin along its whole length, never aims down into the crowd, and runs to its raycast hit. **Binding for every laser in later phases** | Current; values under "Made while building"; it holds for the blue lasers and the head beams (17l) |
+| 10c | The flash cap's scope (BA2's question) | The cap covers the strips too (rec) / the new strobes and heads only | **New strobes and heads only**, against rec: the strips kept `STRIP_STROBE` (about 8.3 flashes a second) | Superseded by 14g: the strips are retired |
+| 10d | ECLIPSE seating (BA2's question) | **ClubLeather { Leather, 26,24,24 } (rec)** | **ClubLeather (rec)**, for ECLIPSE seating only | Current |
+| 11a | ECLIPSE's north floor (north-end interview) | **A standing drink zone of high-tops (rec)** / a sunken sofa lounge / both; layout: **the lounge along the north glass facing the city, the high-tops between it and the pit's north rim nearest the bar (rec)** | **Both**, in the recommended layout | Current: 3 standing tops; `CLUB_LOUNGE` one riser down (−1) with two U groups of sofas round lit coffee tables |
+| 11b | ECLIPSE's north glass | **Lit mullion frames: thin white LED on the mullions and sill that may pulse with the music (rec)** / mirror panels | **Both** | Current: the lines chase with the music; a mirror in every second lounge bay |
+| 11c | The service bar | An L-return along the glass (rec) / keep its shape; a lit glass front, a mirror back-bar, a bottle tower | The user first chose the L-return, then: **"keep the bar in the current shape"**. None of the extras | Current |
+| 11d | The NE corner and the columns | Something in the corner; mirror cladding with LED rings on the columns (rec) / drink-ledge rings | **Nothing in the corner** (the user: a concrete column stands there); **drink-ledge rings at standing height on ECLIPSE's columns**, against rec | Current: rings on C2 and C3 |
+| 11e | The ceiling over the bar and the standing zone | **Music-driven strips extended over them (rec)** | **As rec**: 7 more strips (`CLUB_STRIPS_EXTRA`) at the same pitch | Superseded by 12a, then removed (14a, 14g) |
+| 11f | ECLIPSE's west wall | Leave it as the bar's backdrop (rec) / a small lounge alcove with a banquette | **The alcove**, against rec, between the vestibule and the bar | Current: 2 seats (6 long) |
+| 12a | The ceiling LED lines (the user: "I was thinking the same line, but an undulating on the vertical axis like a sine wave composed of rectangular segments") | **Same lines and pitch as chains of short tilted LedWhite bars; kinetic and music-driven, smooth; a phase-shifted ripple (all rec)** | **As rec** | Superseded by 14a: removed |
+| 12b | The wave's depth | Deep, truss lowered (the user's first answer) / subtle | **Subtle**: "it's not supposed to be a huge obvious effect - subtle is better". Truss and rig unchanged, the trough above them. Built in W3: 16 lines, 875 bars, amplitude 0.15–0.5 | Superseded by 14a: removed |
+| 13a | Mounting the club's fixtures (the user: "The metal truss is cliche - propose alternative mounting mechanisms") | Fixtures hung on thin cables (rec) / a floating halo / others | **A floating halo** over the dance pit, against rec: a designed centrepiece that echoes the moon (Dalbit, moonlight) | Current; supersedes D3's truss (the truss and its drop cables removed in W3) |
+| 13b | The halo's form | A single oval (rec) / two nested rings | **Two nested rings**, against rec: an outer oval following the pit and a smaller inner ring, like a moon's halo, on fine cables | Current: `HALO_OUTER` 15 × 30, `HALO_INNER` radius 8, both on (195, 170); 12 cables |
+| 13c | The halo's finish | **Dark bronze with a thin moonlight-white glow along the inner edge, breathing with the music (rec)** | **As rec**. The glow is a lit part (LedWhite), no light instances; BA2 reused the facade fins' bronze (`ClubHalo` = Fin), so no palette change | Current; the breathing runs in ClubRig (14a) |
+| 13d | Fixtures on the halo | Heads round the rings; strobes on the rings; **the four line arrays on their own cables at the pit's corners (rec)** | **As listed (rec)**: outer oval 4 heads (N, S, E, W) and 4 strobes (diagonals); inner ring 4 heads (diagonals) and 2 strobes (N, S) | Current |
+| 13e | The rings' smoothness (after the faceted Stage 1 capture) | — | The user: **"Smoother rings, then build"**: each straight band piece stays within `HALO_SAG` 0.01 of the true curve (outer 128 pieces, inner 68) | Current |
+| 14a | The wave lines (the user, 2026-10-29, after W3: "the current visual look is too crowded") | Remove them (rec) | **Removed**: their bars, carriers and client motion, and the Plan and Kit values only they used. The halo stays; its glow breathes to the music on its own. To b2 directly: **"Yes, remove (Recommended)"**: a module push, a sibling build, the gate and the swap, with W3 kept as `Building_5c1Waves` until the review. Built: 13236 / 717942931 (12,915 parts, 218 lights, 179 shadowed) | Current; supersedes 12a, 12b and 11e |
+| 14b | How to show the ceiling options | Temporary tests (rec) | To b2 directly: **"Yes, temporary tests (Recommended)"**: each option's test model over the pit, outside the Building, deleted after its capture | Done |
+| 14c | ECLIPSE's ceiling after the waves (captures `5c1-ceiling-1a`…`4b`) | (1) bare: the halo the one centrepiece (b2's rec) / (2) the 9 straight 5b strips / (3) a 2-strip frame on the pit's long edges / (4) the corona (b2's second choice) | **(4), the corona, dimmed**, against rec: one thin LedWhite oval flush under the ceiling round the halo, tracing the pit's inscribed oval (19 × 36), with 8 lights on hidden carriers; built dimmer than the test capture so its bloom stays below the halo's glow, breathing with the halo's glow. A corona round the pit was the README's wording before F14 (R9) | Current |
+| 14d | How to set the corona's level | **A temporary dim-level test, then the build (rec)** | To b2 directly: **"Yes, test then build (Recommended)"**: three levels captured (`5c1-corona-tune-k25`, `k40`, `k60`), then the build, with the removal build kept as `Building_5c1NoWaves`. `CORONA_GLOW` 0.4 of the halo's glow | Current |
+| 14e | The corona's 8 lights | No shadows (b2's rec) / shadowed | To b2 directly: **"Shadowed"**, against rec. The shadowed total goes 179 → 187 | Current |
+| 14f | The lasers (b2's options a–c) | **(c) peaks only (rec)** | **Peaks only (rec)**: dark at idle and in quiet passages; under the Music cue the fan fires on drops (the heads' and strobes' detector) and on peaks, and fades after, never a flash. A ClubRig change and Kit values, no part change; 7 beams per emitter. Scan, Hold and Strobe keep the lasers on, Off darkens them; 10b holds | Current in intent; the peak rule superseded by 14j (one club-wide burst signal) |
+| 14g | The retired straight strips (the director's brief) | Remove the template, its Kit values and Plan's strip constants unless the corona reuses them | **Retired**: the StripMotion template, Kit `STRIP_*` and `Kit.Light.Strip`, Plan `ECLIPSE_STRIP_PITCH`, `ECLIPSE_STRIP_X`, `ECLIPSE_STRIP_Y` and `CLUB_STRIPS_EXTRA`. b2 re-owned the Plan values derived from the strip pitch (the line arrays' and VIP speakers' positions) under the rig grid `CLUB_RIG_GRID` with identical exported numbers, so nothing moved | Current; supersedes F14's white strips overhead in ECLIPSE (overhead now: the halo, the corona, the heads, the strobes and the lasers) and F15's "strips only" |
+| 14h | The corona build (14c–14e) | — | `Plan.CORONA` (195, 170, 19, 36) and `CORONA_LIGHTS` (every 45°); `Club.corona` shares the halo's sag-limited cutter (148 pieces, worst sag 0.0093); 8 hidden carriers (CanQuery false) with `Kit.Light.Corona`, shadowed; `CORONA_GLOW` 0.4. Build 13400 / 263282296 (13,071 parts, 226 lights, 187 shadowed), commit dfbe97c | Current |
+| 14i | The lasers never fired (the user, after the corona build); b2's Play check found the cause | — | The swell gate used the raw RmsLevel's range (`HALO_LEVEL_LO`/`HI` 0.07 / 0.38) on the twice-smoothed swell (max about 0.22), so it never opened; the knee test was true 89% of the time. A 10 Hz client log of one 227.9 s loop: the swell's p5 0.090, p25 0.131, p50 0.180, p75 0.192, p95 0.215, max 0.225; drops 1.88 a minute (`docs/detail-notes/5c1-tools/laser/`) | Finding |
+| 14j | The laser burst rate (b2's table, below) | r 1.08, s 0.192: 3.8 a minute, 14% (b2's rec) / the others in the table | **r 1.05, s 0.180: about 5.1 a minute, on 23% of the time**, against rec. `HALO_LEVEL_LO`/`HI` 0.090 / 0.215 (the swell's p5..p95), so the halo and corona breathe over their full range; one club-wide burst signal: drops always, plus peaks (fast / slow ≥ `CLUB_BURST_RATIO` 1.05 while the swell's lift is over `CLUB_BURST_SWELL` 0.72, which is s 0.180 on that range), held `CLUB_BURST_HOLD` 2.5 s, then `CLUB_BURST_COOL` 4 s; used by the lasers and the head beams (17). Verified in Play: 5.5 bursts a minute, the signal on about 22%, beams visible about 40% with a 1.5 s fade (hence 17g); halo glow p5 0.41, median 0.85, p95 0.99 | Current |
+| 14k | The VIP sweep (the director: restores item 13's requirement, no new decision) | — | `HEAD_VIP_HEADS` 2: the two heads nearest the VIP ledge in plan (Head_4, Head_7), each sweeping the part of the ledge within `HEAD_VIP_REACH` 0.9 of its Range (60, the SpotLight maximum): shares 0.687 and 0.207 (the north edge with the rail tables). 94% and 85% of their pools land on the ledge (W2: 77–83%) | Current |
+| 15a | ECLIPSE's tables (the user: "Eclipse club tables should have a subtle dim table light - right now it's just pitch black") | — | Which tables (the user): **"bar tables, the couch tables on the north side"**, then **"yes include vip rail tables"**. Subtle and dim: a small pool on the top, the club kept dark | Amended by 15c |
+| 15b | The fitting (b2's options, each with a test) | (A) a lit inlay line in the top (b2's rec) / (B) a cordless puck / (C) a light under the rim | **(B) the puck**, against rec: a small black puck with a violet band and a white diffuser, the light inside, replacing the unlit cordless lamps | Current |
+| 15c | Shadows; scope | **No shadows (rec)**; the sunken lounge's tables only (rec) / all banquette tables | **No shadows (rec)**; **all banquette tables**, against rec: the high-tops and standing tops, the 2 coffee tables, the 2 VIP rail tables, every east-glass cocktail table and the alcove's | Current: 28 pucks (6 high-tops, 3 standing tops, 8 cocktail, 4 on the coffee tables, 7 on the VIP rail tables, one per stool: b2's call); 40 unshadowed lights |
+| 15d | The puck's level (after captures `tablelight-B-1`, `-2`) | **Brighter, with a wider pool (rec)** | **As rec**: the whole top, glasses and hands, faces faintly, the floor dark. `PUCK_REACH` 7/8 of the light's height over the floor (an unshadowed light passes through the top); `TablePuck` PointLight 2.5 / 3.28; on low tables `TablePuckLow` 2.5 / 1.36 plus `TablePuckUp` (SpotLight up, 150°, Range 5.5, 1.5) | Current |
+| 16 | Round forms in ECLIPSE (built in W2 with no recorded answer) | **Keep them round (rec)** / square them | **Kept round (rec)**: ECLIPSE's round high-tops, cocktail tables and stools echo the halo and corona ovals. **A second exception to README §8**, after UMBRA's (U1), for the club only; the rest of the building stays square | Current |
+| 17a | ECLIPSE's room light (the user: "I want diffuse club lighting active with the music", two reference photos) | Cycling saturated colours incl. red and cyan (rec) / violet and deep blue only | **Violet and deep blue only**, against rec: one saturated colour fills the room at a time; the air glows, a few bright blooming sources, dancers as silhouettes | Current |
+| 17b | Beams | **Beams on bursts (rec)** | **As rec**: the heads open into visible beams on bursts. Supersedes 6c for bursts | Amended by 17l |
+| 17c | Haze | **Medium, local to ECLIPSE (rec)** | **As rec**; the Lighting service and its Atmosphere stay frozen | Amended by 17h, 17m–17o |
+| 17d | Fixed white | **The halo, the corona and the table lights stay white (rec)** | **As rec**: a constant moon over a changing room | Current |
+| 17e | The method (b2's design: no new lights; the 8 heads are the wash at rest, wide, short, dim, breathing, with two hot lenses walking the halo; on bursts they narrow and open visible Beams that fade above head height; one haze emitter over the pit) | **All as rec** | The blue approved: light rgb(24,64,255), lens Neon rgb(28,58,224) (`Kit.LightColorBlue`, `Palette.BlueLed`, `Finish.ClubBlue`); violet reuses the UV accent. The heads' sharp pools and the VIP sweep show only on bursts; every head takes the room's one colour, retiring 6a's alternating white/violet heads | Current |
+| 17f | Colour changes | **Every 16 bars at most, a cut on each drop (rec)** | **As rec**: `WASH_PHRASE_MIN`/`MAX` 16 bars at `WASH_BPM` 120, a 2-bar crossfade, a cut on drops | Current |
+| 17g | The lasers' fade | **0.75 s (rec)** | **As rec**: `LASER_FADE` = `MOTION_SMOOTH` / 2 = 0.75, so the beams show about 32% of the time instead of 40% at the same burst rate | Current |
+| 17h | Haze extent (the user to b2 directly, watching the wash test: "The fog/mist is too high - it should encomapss the entire dance floor") | — | The haze fills the whole pit, from the pit floor to the halo's underside, rim to rim, the dancers inside it. Replaces "fades to near-black below head height" and the 10.5–13.5 band | Current, amended by 17n |
+| 17i | The shafts' glow (the user to the director) | **Softened (rec)** | **As rec**: the outer glow fades, so the shafts read as soft cones with a brighter core; and (after f08) each shaft stops widening past `BEAM_CAP` 2 straight-down lengths and thins with length | Current |
+| 17j | The lasers' colour (the user to the director) | **Follow the room's colour (rec)** | **As rec** | Superseded by 17p |
+| 17k | The heads on a drop (the user to b2 directly: "When the head beams flash, they seem to immediately aim straight down like a bug") | A smooth sweep to the pit centre (b2's rec) / flash in place | **Flash in place**, against rec: the heads keep scanning and flash where they point; only the strobes flash straight down. Retires 6d's snap-down; under the Strobe cue the heads flash in place too | Current |
+| 17l | How often the head beams show (the user to b2 directly: "Please make the headbeams fire more often - it looks like they don't for the majority of the time") | **On with the music (rec)** | **As rec**: soft shafts (`HEAD_BEAM_SOFT` 0.5) whenever the swell's lift is over `HEAD_BEAM_SWELL` 0.4 (72.7% of the loop), full on each burst, fading only in quiet stretches; the lasers stay burst-only. Amends "at rest: no beams" | Current |
+| 17m | Haze strength (the user to the director) | **In between (rec)** | **As rec**: about 1.5 × the test's baseline (`HAZE_WASH_DENSITY` 0.0125, `HAZE_WASH_BRIGHTNESS` 2), plus 4 par SpotLights on the outer ring's cable points (`Plan.WASH_PARS`, `Kit.Light.ClubPar`, unshadowed), dimmer than the stronger test. CPU cost about +1.5 ms at most; GPU not measurable in Studio | Current |
+| 17n | The haze's edge (the user: "Please make the haze diffuse more naturally past the dance floor, rather than seem to just stop") | — | Densest over the pit, thinning past the rim: `HAZE_RINGS` 2 rings `HAZE_SIZE` wide, each `HAZE_RING_FALL` 0.5 as dense and opaque | Current |
+| 17o | Ambient mist (the user: "Add a subtle constant moving white haze/mist outside of the dance floor") | — | A thin white mist over the rest of ECLIPSE (not the pit, not the vestibule), steady, drifting, not following the music: `HAZE_MIST_DENSITY` 0.0015, `HAZE_MIST_T` 0.96, `HAZE_MIST_BRIGHTNESS` 0.5 | Current |
+| 17p | The lasers' colours (the user: "Final club request: lasers should cycle between purple, white, blue", then "individual lasers can differ in color too", then after f09: "Sorry correction for laser: keep it as blue only") | — | **Blue only** (`Kit.LightColorBlue`, `ClubBlue` lenses) in every wash colour and every burst. Supersedes 17j, the cycle and the per-beam mix; 10b holds | Current |
+| 17q | The burst's haze lift (after f03) | **Half (rec)** | **As rec**: `HAZE_WASH_BURST` 0.5 (×1.5 on a burst, not ×2), so the DJ's LED wall stays readable | Current |
+| 17r | Approval (the user to the director: "Other than that, assume approved and build for deploy") | — | Every open 5c1 test item approved at its current values (the shaft cap and fade, `HAZE_WASH_BURST` 0.5, the haze edge, the mist, the retuned pucks, blue-only lasers); one sibling rebuild, the gate, the swap, the Play check, the zone captures, the record step, the commit. The last scope change for 5c1 | Done |
+| 5c1-a | ECLIPSE plan (BA2's §5 list, verified by the director: columns 1611 / 0, drink rings 218 / 0, walkability 102 / 102 and 111 / 111) | — | **Accepted by the director**; the crops went to the user | Current |
+| 5c1-b | The club door's finish (BA2's §5) | **ClubDoor = Black (rec)** | **Yes (rec)**: the user's yes for that Finish change | Current |
+| 5c1-c | Commits (to BA2 directly) | Commit and push automatically | **"Yes confirmed"** | Current (the standing order, BUILDER.md) |
+| 5c1-d | Module pushes (the user to the director, 2026-10-28: "install rojo") | — | Rojo 7.7.1 and its plugin installed; BA2 set up `default.project.json` after W2 (proved offline with `rojo build`), and the first connect ran with the user's yes. Modules are pushed by Rojo, never retyped | Current |
+| 5c1-e | Snapshot gates (the user, 2026-10-28: a whole snapshot's text export is wasteful) | — | **Count and checksum computed in Studio**, any diff done in Studio; `studio/snapshots/building.txt` is not regenerated in 5c1 (phase 5s replaces the text files with per-model checksum tables) | Current |
+| 5c1-f | W3's prototype | A transient model in Workspace | **Approved by the user**: `W3_Prototype` (one wave line and the rings) parented for the measurements and captures, then destroyed | Done |
+| 5c1-g | The pause (the user: "Once the ring is in, we will stop and save.") | — | W3 swapped in, the record written, Rojo stopped, the WIP committed (d98d792) | Done |
+
+Laser burst options (14j), from b2's simulation of the burst rule on the logged loop (drops always
+fire; a peak holds 2.5 s, cooldown 4 s; r is the fast / slow ratio, s the swell gate):
+
+| Rule | Bursts a minute | Lasers on |
+|---|---|---|
+| Drops only | 1.8 | 6% |
+| r 1.10 | 3.0 | |
+| r 1.08, s 0.192 (b2's rec) | 3.8 | 14% |
+| r 1.08, s 0.180 | 4.1 | |
+| r 1.05, s 0.192 | 4.6 | |
+| **r 1.05, s 0.180 (the user's pick)** | **5.1** | **23%** |
+
+### Made while building (phase 5c1, reported to the director)
+
+- **Plan, while laying out** (BA2's plan writer): no leaning ledge on the pit's south rail (the
+  6.8 aisle to the VIP gap can't lose the depth); the west pit ledges stop half a primary route
+  past the vestibule's corners, so the routes round the inner door keep 12.5; no ledge on the
+  vestibule's outer east wall (it would cut the inner door ↔ pit route to 10.8); the north band's
+  3 tops are standing tops with no stools, registered as the top alone; the east banquette
+  between the DJ and C3 stays at y 190–206, out of C3's ring clearance; the west alcove fits 6
+  long (2 seats) and blocks the bartender's south entry (the north entry still reaches "service
+  bar (behind)"); the VIP east rail table ends at x 205, 6 from C2's ring; the line arrays hang
+  about 5.7 in from the pit-corner sound points, and no sound point moved; the lower walk check's
+  perimeter boundary applies only west of `INT_X` (east of it the tinted glass is the edge); the
+  flush door's parked leaf is registered (`CLUB_DOOR_LEAF`, `DOOR_LEAF_T` = Kit's `LEAF_T`).
+  New checks: the drink rings against the columns (218 pairs) and, with the corona, its clearance
+  from every halo cable and line-array point.
+- **A Club module and a ClubRig script**: the rig's and the club's constructors live in
+  `Build/Club.luau`; ClubRig is its own client Script template beside ClubMuffle, cloned into the
+  Rig model, which streams whole (`ModelStreamingMode` Atomic).
+- **Kit.Light for the rig**: `ClubHead` SpotLight 3 / 60 / 20° with shadows (Range 60 is the
+  engine's cap, so a head on the halo reaches the pit floor at any tilt and the VIP ledge's
+  middle from the halo's south half); `ClubStrobe` SurfaceLight 4 / 20 down, no shadows;
+  `ClubLedWall` 1 / 24, no shadows; `ClubDoorLeak` violet 1 / 6 / 120°, no shadows; `ClubPhoto`
+  1 / 8, no shadows. Every light W2 added has no shadows.
+- **Finishes** (no palette change beyond 6a and 10d): `ClubRigging` (Hood; W3 renamed it from
+  ClubTruss), `ClubFixture`, `ClubMetal`, `ClubCable`, `ClubCone`, `ClubLens`, `ClubLine`,
+  `ClubUv`, `ClubPlaque`, `ClubHalo` (Fin), `ClubSeat` (ClubLeather), `ClubPiping` (Hood),
+  `ClubTrim` (Brass), `ClubTop` (PolishedBlack), `ClubSteel`, `ClubIce`, `ClubAcoustic`,
+  `ClubMirror` (Water: a smoked mirror; a true silver mirror needs a new palette entry, the
+  user's call), `ClubLoungeFloor`, `ClubThrow` (the cream Fabric, opaque), the lists
+  `ClubBottles` and `Coats`. The service bar's foot rail is brass, as the ledges' rails.
+- **The deck under the sunken lounge**: `Structure/MegaDeckBelow`'s north strip splits round
+  `BodyUnderLounge`, the one shell change outside ECLIPSE's zone, traced.
+- **Laser values** (10b): `LASER_HEAD_CLEAR` 1; `LASER_MIN_Z` = `VIP_RISE` + `COUNTER_Z` +
+  `AVATAR_H` + `LASER_HEAD_CLEAR` = 11.1, the design floor; the emitters' beam origin on the lens
+  face at plan z 13.35; pitch from `LASER_RISE` (2.60°, derived so every beam reaches the ceiling
+  before the west wall's climbable tops) to 6°, upward only; each beam raycast every frame
+  (characters and the lasers excluded) to its hit, at most `LASER_MAX_REACH` (the club box's
+  diagonal). The gate samples every stud of every beam against the highest standable surface
+  below it: worst margin 3.52 after W2, 3.50 after W3, over the DJ console. At level pitch it
+  had failed by −2.15 over the service back-bar.
+- **The rig's jitter** (seen in Play after W1): speed and spread followed a 0.15 s level, so the
+  scan moved on every beat. Now they follow `move`, smoothed over `MOTION_SMOOTH` 1.5 s; a local
+  dt clock drifts toward the server's over `CLOCK_RESYNC` 10 s; heads ease over `HEAD_EASE`
+  0.25 s under the speed cap; a head takes the nearer of its two equivalent pan and tilt pairs,
+  so a target passing underneath never whips the yoke; the drop detector's averages are 0.6 s and
+  4 s.
+- **Play-check fixes after W2**: no drop fired in 92 s of the real track (peaks 1.344, 1.222,
+  1.166 against 1.6), so `DROP_RATIO` is 1.2 (fires on the two strong build-ups; W3 offered 1.3,
+  the strongest only); the LED wall and console face were the brightest thing in the club, so
+  `LED_BASE` 0.15 and `LED_PEAK` 0.5, rising only past `LED_KNEE` 0.6.
+- **Head reach** (W3): a pit scan target beyond a head's Range comes in along the floor toward the
+  point under it, so every pool lands. W3's VIP rule (the first in-range head and every
+  `HEAD_VIP_EVERY`-th) left only the south head in range; 14k replaced it.
+- **The halo's derived heights**: `HEAD_HANG` 2.4094 from the head's parts; `HALO_Z` =
+  `CLUB_RIG_MIN_Z` + `HEAD_HANG` + `HALO_LIFT` (0.1, so the heads' lowest swing gates at 11.10
+  without a float slip) = 13.5094; the line arrays' cabinets derived so their bumpers top out
+  level with the halo's underside; 12 cables, the outer ones midway between the outer fixtures.
+- **Without the waves** (14a): `HALO_CEIL_CLEAR` 0.3 under the corona's plane (a diffuser's
+  thickness under the ceiling) replaces the wave clearance (the halo's top has 1.51; the halo didn't move). The halo glow's breathing
+  moved from StripMotion to ClubRig: the level smoothed twice over `HALO_SWELL_TAU`, mapped over
+  `HALO_LEVEL_LO`..`HI` (re-measured in 14i–14j as the swell's own p5..p95, 0.090–0.215) from
+  `HALO_GLOW_MIN` to full; Off darkens it and Hold holds it full. ClubRig's PeakFall and Quiet come from
+  `CLUB_PEAK_FALL` and `CLUB_QUIET`; `LED_DIM` holds its own 0.85.
+- **The corona** (14c–14e): `Plan.CORONA` is derived from `DANCE` (centre (195, 170), semi-axes
+  19 × 36, round the halo's 15 × 30); `Club.corona` cuts its 148 pieces with the halo's
+  sag-limited cutter (`HALO_SAG` 0.01; worst sag 0.0093), each GLOW_W wide and DIFFUSER_T thick; 8 hidden carriers (CanQuery false) at `Plan.CORONA_LIGHTS` (every 45°)
+  carry `Kit.Light.Corona`, a SurfaceLight facing down, Range 16, shadowed; it sits in the Rig
+  model and breathes with the halo's glow at `CORONA_GLOW` 0.4 of it (set by the 14d test, from
+  the ceiling options' camera b).
+- **The burst signal** (14j): `LASER_KNEE` and `LASER_SWELL` are gone; ClubRig keeps one
+  club-wide `burst` (drops, plus peaks by `CLUB_BURST_*`) for the lasers and the head beams. The
+  burst rule is ported to Python in `docs/detail-notes/5c1-tools/laser/sim_burst.py` (5.09 a minute,
+  on 0.233 of the logged loop).
+- **The VIP rail glass passes light**: it casts no shadow (CastShadow false, Transparency 0.75), so
+  a ray test of the VIP pools must exclude it; a raw ray test read 50% and 11% on the ledge
+  against 94% and 85% with it excluded (14k).
+- **The heads' smoothness**, one written definition (per-frame steps at about 120 fps; a reversal
+  is two consecutive steps over 0.5° with opposite signs within 0.25 s): at most 0.82 of the
+  speed cap; 20 reversals in 60 s.
+- **Pucks** (15): `Club.tablePuck` (a black foot, a violet line, an opaque LedWhite diffuser
+  holding the lights, a black cap; 4 parts) stands beside each tea light, `PUCK_SET` away from
+  the guests (`Club.puckBeside`); `PUCK_R` = 2 × `TEALIGHT_R`, `PUCK_H` = `PUCK_R`. The three
+  standing tops' cordless lamps are gone, and with them `Props.cordlessLamp`; `Kit.Detail.CORDLESS_H`
+  is left with no user (Club.lectern uses the other CORDLESS_* values), to remove later.
+- **The wash's build** (17): the heads' burst state is `ClubHead`; at rest ClubRig opens them to
+  `WASH_ANGLE` 100°, `WASH_LEVEL` 0.5 and `WASH_RANGE` (the rig's lowest point to the pit floor,
+  13), lenses at `WASH_LENS` 0.3 with two hot cores going round the halo every `WASH_CORE_TURN`
+  16 s. Each lens carries two Beams (Core and Glow, additive, self-lit, built dark), ending
+  `BEAM_HEAD_CLEAR` (AVATAR_H + LASER_HEAD_CLEAR) over the floor they aim at, so no shaft reaches
+  eye level. The first Play test's beams pointed up: their attachments now take the light's own
+  Face. The haze is `Club.hazeBox` boxes in the Rig's Wash model: the pit column (from half a puff
+  over the pit floor to `HALO_Z`), 2 rings of 4 boxes, and 6 mist boxes over the rest of the club
+  outside the vestibule; each box's rate is its density times its plan area. `WASH_BPM` 120 is the
+  set's nominal tempo, not read from the music (its drops fall on multiples of about 16 s).
+- **Console errors** for `rbxassetid://203785492` ("Asset type does not match"): in no property of
+  86,635 instances or in any of 345 scripts; they first appear as the plugins load, after Rojo's
+  widgets. Recorded as not ours (Studio or a plugin).
+- **Rojo project design** (`docs/detail-notes/rojo-setup.md`): one node per mirror file (Build
+  keeps `Build.luau` beside `Build/`), `$ignoreUnknownInstances` on every node, so Rojo never
+  deletes an instance it doesn't map; `emitLegacyScripts` false with each Script's `RunContext`
+  and `Disabled` stated; `servePlaceIds` limited to DALBIT; Workspace, the README and the
+  building are never mapped. With StripMotion's node gone it maps 22 scripts (DalbitBuild 19,
+  DalbitContext 3).
+- **Left as found**: `facingSide` exists twice (Build's local, strict on −90; Fitout's export,
+  mod 360); the cocktail and coffee tables are about 20 and 13 parts, under the 40–80 table
+  target.
+- **Totals at the phase commit (the "5c1: phase commit" commit)**: Building 13551 / 766342801, 13,178 parts,
+  270 lights, 187 casting shadows.

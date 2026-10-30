@@ -126,6 +126,18 @@
           "$ignoreUnknownInstances": true
         }
       }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$ignoreUnknownInstances": true,
+      "README": {
+        "$path": "studio/readme/README.server.lua",
+        "$properties": {
+          "RunContext": "Legacy",
+          "Disabled": true
+        },
+        "$ignoreUnknownInstances": true
+      }
     }
   }
 }
