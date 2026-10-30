@@ -1460,11 +1460,11 @@ Kit.ClubLife = {
 		ShakeClub = 0.25,     -- strength at the club's tables and bar: barely felt
 		ShakePit = 1,         -- strength in the dance pit: full
 		ShakeRim = 0.15,      -- the falloff from pit to club strength past the pit's oval, a fraction of its radii
-		ShakeAngle = 0.4375,  -- camera roll and pitch at full strength, degrees
-		ShakeMove = 0.05,     -- camera offset at full strength, studs
+		ShakeAngle = 0.503,   -- camera roll and pitch at full strength, degrees
+		ShakeMove = 0.0575,   -- camera offset at full strength, studs
 		ShakeFreq = 9,        -- Hz of the jitter's direction: a buzz, not a sway
 		ShakeSwellMin = 0.4,  -- the beat pulse's scale in quiet passages (1 at full swell), so they still pulse
-		ShakeDrop = 2,        -- a drop's jolt against one beat's pulse: ShakeAngle x 2 = 0.875 degrees at full
+		ShakeDrop = 2,        -- a drop's jolt against one beat's pulse: ShakeAngle x 2 at full
 		ShakeDropDecay = 0.6, -- seconds a drop's jolt takes to fade
 		-- the bass beat (ClubRig's Beat attribute, from the club set's spectrum)
 		BeatHz = 150,         -- the top of the kick and bass band summed for onsets
@@ -1478,6 +1478,10 @@ Kit.ClubLife = {
 		SliderMax = 2,
 		SliderStep = 0.1,
 		SliderDefault = 1,
+		ShakeSliderMin = 0,   -- the shake slider's floor (the user's 0x to 2x): 0 turns the shake off
+		ShakeSliderMax = 2,   -- its top: twice the tuned shake, for players who want more
+		ShakeSliderStep = 0.1, -- fine enough to tune by feel, coarse enough to land on round values
+		ShakeSliderDefault = 1, -- the shake as tuned above; also ClubShake's value while ClubShakeScale is unset
 		CheckInterval = 0.25, -- seconds between the in-club checks: the HUD follows within a quarter second
 		DisplayOrder = 5,     -- above the default GUIs, under the core UI
 		ReferenceHeight = 720, -- the viewport height the pixel sizes below are drawn for
@@ -1502,5 +1506,8 @@ Kit.ClubLife = {
 		AccentColor = Kit.Palette.UvViolet[2], -- the one accent: the active state only
 	},
 }
+-- the HUD's random DANCE mode changes move as often as the club's dancers do (MoveChange, seconds)
+Kit.ClubLife.Client.RandomMin = Kit.ClubLife.MoveChange[1]
+Kit.ClubLife.Client.RandomMax = Kit.ClubLife.MoveChange[2]
 
 return Kit
