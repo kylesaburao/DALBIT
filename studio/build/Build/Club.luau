@@ -1112,17 +1112,6 @@ local function chains(segs)
 	return out
 end
 
--- A glass balustrade along points: the Shoe SHOE_D wide and SHOE_H high on zBase, and the Glass GLASS_T
--- thick from zBase to zTop, both on the points' centre line so they turn each corner together.
-function Club.balustradeRuns(points, zBase, zTop)
-	return {
-		{ name = "Shoe", points = points, section = { across = D.SHOE_D, z0 = zBase, z1 = zBase + D.SHOE_H },
-			finish = P.Fin, opts = {} },
-		{ name = "Glass", points = points, section = { across = D.GLASS_T, z0 = zBase, z1 = zTop }, finish = P.Glass,
-			opts = {} },
-	}
-end
-
 -- The dance pit's rim rails: Plan.PIT_RAILS (lines on the rim) joined where they share a corner, each
 -- line set SHOE_D / 2 into the pit, so the shoe's outer face stands on the rim. A list of point lists.
 function Club.pitRailLines()
