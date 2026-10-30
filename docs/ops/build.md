@@ -190,7 +190,8 @@ snapshot:
   block (`CITY`, `CLOUDS`).
 - **Lifts (5o)**: `studio/lifts/`: `Lifts`, `Dispatch`, `LiftBuild` and
   `LiftServer` (ServerScriptService.DalbitLifts), `LiftClient`
-  (ReplicatedStorage.DalbitLifts, RunContext Client); offline tests in
+  (ReplicatedStorage.DalbitLifts, RunContext Client) and `Rumble` (beside it, the
+  ride's camera rumble); offline tests in
   `studio/lifts/tests/` ([gates.md](gates.md), "5o offline harnesses").
   Values in `Kit.Lifts`. Design:
   [`docs/detail-notes/5o/lifts.md`](../detail-notes/5o/lifts.md); README
