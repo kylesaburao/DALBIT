@@ -7,7 +7,9 @@
 -- board-formed planter trough, lounger, long stone bench; and the lower floor's: seat block and
 -- armchair, U booth, back-bar, bar foot rail, ember trench, ceiling cove, room screens, bookcase door;
 -- and UMBRA's: placing a piece built about the origin, round table, chandelier, inlaid rug, bulkhead,
--- pilaster, sconce, backlit panel.
+-- pilaster, sconce, backlit panel; and phase 5c2's for HWA lower and UMBRA: lounge chair, sideboard, lit glass
+-- cabinet, wall shelving and library ladder, slatted screen, planter, floor lamp, picture light, fireplace, piano,
+-- ceiling fan, duct, louvre, downlight, byeongpung, coat rack, raised platform, soban, floor cushion.
 -- Each builds into the model it is given; the caller chunks one object per model.
 -- Plan rects are {x0, y0, x1, y1}; sides are "S", "N", "W", "E".
 -- Mirror of studio/build/Build/Fitout.luau in the project folder.
@@ -2664,7 +2666,9 @@ end
 -- A hidden downlight (item 5) centred on plan (cx, cy) under a ceiling (or a duct's underside) at zCeil: a square
 -- f.ring trim ring DOWNLIGHT_RING wide and DOWNLIGHT_H deep from its shared corners (Kit.trimRect), DOWNLIGHT square
 -- outside, and in it, up at the ceiling, an f.glow diffuser (decor) with its light of kind `kind` (default HwaDown)
--- shining down: a lit square recessed in a black ring. Not structure: a fitting that gives light.
+-- shining down: a lit square recessed in a black ring. Not structure: a fitting that gives light. In a duct's
+-- underside (Fitout.duct, its hole left open), pass zCeil as the underside plus DOWNLIGHT_H, so the ring sits inside
+-- the duct flush with its underside.
 function Fitout.downlight(m, cx, cy, zCeil, f, kind)
 	local s = D.DOWNLIGHT / 2
 	local r = { cx - s, cy - s, cx + s, cy + s }
