@@ -420,7 +420,7 @@ function READS.tailor(f, m, a0, a1, d0, back, zf, rng)
 	for _, a in { a0 + MW, a1 - MW } do
 		fbox(f, m, "RailPost", a - MW / 2, dr - MW / 2, zf, a + MW / 2, dr + MW / 2, zr, P.Walnut)
 	end
-	fbox(f, m, "GarmentRail", a0 + MW * 3 / 2, dr - MW / 4, zr - MW / 2, a1 - MW * 3 / 2, dr + MW / 4, zr, P.Brass)
+	fbox(f, m, "GarmentRail", a0 + MW + MW / 2, dr - MW / 2, zr - MW / 2, a1 - MW - MW / 2, dr + MW / 2, zr, P.Brass)
 	for i, a in Props.spread(a0 + MW * 2, a1 - MW * 2, c.garments) do
 		fbox(f, m, "Coat", a - D.COAT_T / 2, dr - D.COAT_W / 2, zr - MW / 2 - D.COAT_L, a + D.COAT_T / 2, dr + D.COAT_W / 2,
 			zr - MW / 2, F.Coats[(i - 1) % #F.Coats + 1])
@@ -1252,8 +1252,17 @@ local HALL_SERVICE = { trim = F.HwaTrim, body = P.Hood, grille = P.Grate }
 local serviceN = 0
 local function coffer(m, a0, b0, a1, b1, zc, south)
 	for _, e in { { b1, -1 }, south and { b0, 1 } or nil } do
-		local _, glow = Fitout.cove(m, "x", a0, a1, e[1], e[2], G + zc, CF.SlabEdge, { light = false })
+		-- the ledge and lip are fixed to the ceiling (locked); the strip glows (not)
+		local cm = Instance.new("Model")
+		cm.Name = "Cove"
+		local _, glow = Fitout.cove(cm, "x", a0, a1, e[1], e[2], G + zc, CF.SlabEdge, { light = false })
 		Kit.dayNight(glow, ALL_DAY)
+		for _, p in cm:GetChildren() do
+			if p ~= glow then
+				add(p, true)
+			end
+		end
+		cm.Parent = m
 	end
 	for _, x in Props.spread(a0, a1, X.hall.services) do
 		serviceN += 1
@@ -1401,7 +1410,7 @@ local function concourse(parent, m, desk, zc, zbm)
 	local spots = Props.spread(desk[1], desk[3], X5.props)
 	Props.tray(dm, spots[1], dy, zd, D.BOOK_D, D.BOOK_D, 0)
 	Props.disc(dm, "Vase", spots[2], dy, zd, D.CUP_R, D.BOTTLE_H, F.Vase)
-	Props.block(dm, "Tablet", spots[3], dy, zd, D.BOOK_D, D.BOOK_D * 3 / 4, MW / 2, 0, P.Hood)
+	Props.block(dm, "Tablet", spots[3], dy, zd, D.BOOK_D, D.BOOK_D / 2, MW / 2, 0, P.Hood)
 	Props.disc(dm, "Bell", spots[4], dy, Props.disc(dm, "BellBase", spots[4], dy, zd, D.CUP_R, MW / 2, P.Brass),
 		D.CUP_R / 2, MW, P.Brass)
 	dflush(parent)

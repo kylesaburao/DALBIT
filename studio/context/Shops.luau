@@ -1100,7 +1100,7 @@ local function phone(c)
 end
 
 -- 5g's finish on every shop (DETAIL_POLISH.shop): one lit cove (Fitout.cove, its Cove light) along the shopfront
--- under the ceiling, washing it; ceiling services (I6, HWA's kinds and finishes) on the quarter lines across the
+-- under the ceiling, washing it; ceiling services (I6, HWA's kinds and finishes) on X.service_lines across the
 -- depth, clear of the downlights' middle row; tiling or slats behind the keeper's counter where its wall is free
 -- (X.backs); and a door mat inside the opening.
 local SERVICE = { trim = F.HwaTrim, body = P.Hood, grille = P.Grate }
@@ -1118,12 +1118,21 @@ local function polish(c, kind)
 	local at = axis == "x" and ya or xa
 	local out = axis == "x" and (yi > ya and 1 or -1) or (xi > xa and 1 or -1)
 	local lo, hi = axis == "x" and math.min(xa, xb) or math.min(ya, yb), axis == "x" and math.max(xa, xb) or math.max(ya, yb)
-	local _, glow = Fitout.cove(c.m, axis, lo, hi, at, out, G + c.zc, fin(c.S.ceiling))
+	-- the ledge and lip are fixed to the ceiling (locked); the strip and its light are not
+	local cm = Instance.new("Model")
+	cm.Name = "Cove"
+	local _, glow = Fitout.cove(cm, axis, lo, hi, at, out, G + c.zc, fin(c.S.ceiling))
 	Kit.dayNight(glow, ALL_DAY)
+	for _, p in cm:GetChildren() do
+		if p ~= glow then
+			Kit.structural(p)
+		end
+	end
+	cm.Parent = c.m
 	-- the services
 	local n = math.max(1, math.floor((I.a1 - I.a0) / X.service_pitch))
 	local k = 0
-	for _, q in { 1 / 4, 3 / 4 } do
+	for _, q in X.service_lines do
 		local d = I.d0 + (I.d1 - FT - I.d0) * q
 		for _, a in spread(I.a0 + FT, I.a1 - FT, n) do
 			k += 1

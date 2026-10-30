@@ -1098,8 +1098,10 @@ DETAIL_POLISH = dict(
     # C. the six enterable shops (Shops.luau)
     shop=dict(
         services=("sprinkler", "detector", "speaker", "diffuser"),   # I6 kinds in turn on each shop's grid
-        service_pitch=2 * plan_scalar("PAVING") / 2,   # a service every paving module across the ceiling (HWA's grid halved:
-                                                       # the shops' ceilings are small)
+        service_pitch=plan_scalar("PAVING"),   # a service every paving module across a shop's ceiling: HWA's grid
+                                               # (two modules) halved, the shops' ceilings being small
+        service_lines=[0.25, 0.75],   # the services' rows across the depth: the quarter lines, clear of the downlights'
+                                      # middle row
         tile=1,                # the wall tiles behind a counter: 0.3 m squares
         tile_h=7,              # tiled from the counter's top up 2.1 m
         mat=(4, 2.5),          # the door mat inside each shop: across the door's opening, a stride deep
