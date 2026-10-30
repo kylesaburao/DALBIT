@@ -4779,6 +4779,36 @@ Kit.ClubLife.WalkBackReach = Kit.ClubLife.DriftReach[2] + Kit.ClubLife.SpotReach
 Kit.ClubLife.Client.Font = Kit.Detail.SIGN_FONT
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
 Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
+-- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track of the club's playlist, by its
+-- Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
+-- "t:kind,t:kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst. Each is
+-- published as the client attribute CueMap_<key>, so retiming needs no rebuild; an empty map leaves the track to the
+-- rig's loudness detector.
+Kit.ClubLife.Cues = {
+	MusicEclipse = "",
+	EclipseDarkTechno = "",
+	EclipseDarkHouse = "",
+	EclipseTechnoPulse = "",
+	EclipseMinimalTechno = "",
+}
+for key in Kit.ClubLife.Cues do
+	assert(table.find(Kit.Sound.Playlists.Eclipse, key), "Kit.ClubLife.Cues." .. key .. ": not on ECLIPSE's playlist")
+end
+for _, key in Kit.Sound.Playlists.Eclipse do
+	Kit.ClubLife.Client["CueMap_" .. key] = Kit.ClubLife.Cues[key] or ""
+end
+-- how far the lasers' fan (and the heads' burst opening) has opened when a cue's moment comes: a quarter, where it
+-- reads as on (docs/detail-notes/eclipse-cues/lag-report.txt)
+Kit.ClubLife.CueOpen = 0.25
+-- seconds ahead of its time a cue fires: the fan rises linearly over a flash gap (1 / FLASH_MAX_RATE) shown through a
+-- cosine ease, so it reaches CueOpen this long after the burst starts. The drop's flashes and the wash cut
+-- land the same frame, this much before the music: under the 125 ms by which sound may trail picture before it is
+-- noticed (ITU-R BT.1359)
+Kit.ClubLife.Client.CueLead = math.acos(1 - 2 * Kit.ClubLife.CueOpen) / math.pi / Kit.Detail.FLASH_MAX_RATE
+-- seconds the player's TimePosition may stray from a frame's advance before the cue reader takes it for a jump (a seek
+-- or a loop) and skips the cues it passed: half the smallest seek MusicSync makes (Kit.Sound.Sync.tolerance), far over
+-- a frame's drift
+Kit.ClubLife.Client.SeekJump = Kit.Sound.Sync.tolerance / 2
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
