@@ -8,14 +8,9 @@
 -- PLACEHOLDERS: the entries below are four of the club's dancer looks (ClubLooks.LOOKS) under their own names, so an
 -- event dancer never shares a model name with a regular. The real rave and clubbing catalogue picks replace them
 -- after a Studio look-check.
--- Rojo syncs it with studio/club into ReplicatedStorage.DalbitClub; it requires ClubLooks from
--- ServerScriptService.DalbitClub (erroring when it is absent), so it loads on the server only.
 -- Mirror of studio/club/EventLooks.luau in the project folder.
-local ServerScriptService = game:GetService("ServerScriptService")
-
 -- found, not waited for: the Life script requires this inside its controller pass, which must never hang
-local club = ServerScriptService:FindFirstChild("DalbitClub")
-local ClubLooks = require(assert(club and club:FindFirstChild("ClubLooks"), "EventLooks: no ClubLooks") :: ModuleScript)
+local ClubLooks = require(assert(script.Parent:FindFirstChild("ClubLooks"), "EventLooks: no ClubLooks") :: ModuleScript)
 
 local EventLooks = {}
 
