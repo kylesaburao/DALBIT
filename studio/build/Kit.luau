@@ -1419,15 +1419,15 @@ Kit.Detail.LOUNGE_TABLE_SPOTS = 3     -- the waiting lounge table's spots along 
 Kit.Detail.MEAT_FRIDGE_H = Plan.AVATAR_H -- as tall as a standing guest: the cuts at eye level
 Kit.Detail.MEAT_SHELVES = 2           -- shelves over its base: three levels of trays
 Kit.Detail.MEAT_TRAYS = 4             -- trays on each level: twelve (extras)
-Kit.Detail.MEAT_CUTS = 2              -- cuts on each tray, across the fridge's depth
+Kit.Detail.MEAT_TRAY_CUTS = 2         -- cuts on each tray, across the fridge's depth
 -- G8, the host desk's top: equal cells along the desk, west to east
 Kit.Detail.DESK_CELLS = 5             -- tablet, pen pot, mints, bell, menu holder
-Kit.Detail.TABLET_W = 0.9             -- the reservation tablet's long side
-Kit.Detail.TABLET_D = 0.6
-Kit.Detail.TABLET_T = 0.05
-Kit.Detail.TABLET_TILT = 20           -- degrees it leans back from upright on its stand
-Kit.Detail.TABLET_STAND = 0.25        -- its brass stand's foot, square
-Kit.Detail.TABLET_STAND_H = 0.3       -- the stand's height to the tablet's middle
+Kit.Detail.HOST_TABLET_W = 0.9        -- the reservation tablet's long side
+Kit.Detail.HOST_TABLET_D = 0.6
+Kit.Detail.HOST_TABLET_T = 0.05
+Kit.Detail.HOST_TABLET_TILT = 20      -- degrees it leans back from upright on its stand
+Kit.Detail.HOST_TABLET_STAND = 0.25   -- its brass stand's foot, square
+Kit.Detail.HOST_TABLET_STAND_H = 0.3  -- the stand's height to the tablet's middle
 Kit.Detail.PENPOT_R = 0.12
 Kit.Detail.PENPOT_H = 0.3
 Kit.Detail.PENS = 3
@@ -1467,12 +1467,12 @@ Kit.Detail.KETTLE_R = 0.28            -- the kettle: body, lid, spout, handle
 Kit.Detail.KETTLE_H = 0.5
 Kit.Detail.KETTLE_SPOUT = 0.35
 Kit.Detail.TINS = 3                   -- tea tins
-Kit.Detail.TIN_R = 0.14
-Kit.Detail.TIN_H = 0.35
+Kit.Detail.TEA_TIN_R = 0.14
+Kit.Detail.TEA_TIN_H = 0.35
 Kit.Detail.CUP_STACKS = 2             -- cup-and-saucer stacks
 Kit.Detail.CUPS_PER_STACK = 3
-Kit.Detail.CUP_R = 0.13
-Kit.Detail.CUP_H = 0.16
+Kit.Detail.BAR_CUP_R = 0.13
+Kit.Detail.BAR_CUP_H = 0.16
 Kit.Detail.SAUCER_R = 0.22
 Kit.Detail.SAUCER_T = 0.03
 Kit.Detail.TAP_BRAND_W = 0.3          -- C4: a branded tap handle's face: wide enough for its name
@@ -1485,7 +1485,7 @@ Kit.Detail.GLASS_WASHER = 1.4         -- the countertop glass washer, a cube
 Kit.Detail.TEA_SPOTS = 3              -- the tea cell's spots along the bar: the kettle, the tins, the cups
 -- the mirror's foot over the bar top: clear over the espresso machine with its cups warming on it (the tallest piece
 -- against the panel)
-Kit.Detail.COFFEE_MIRROR_SILL = Kit.Detail.ESPRESSO_H + Kit.Detail.BRASS_LINE + Kit.Detail.SAUCER_T + Kit.Detail.CUP_H
+Kit.Detail.COFFEE_MIRROR_SILL = Kit.Detail.ESPRESSO_H + Kit.Detail.BRASS_LINE + Kit.Detail.SAUCER_T + Kit.Detail.BAR_CUP_H
 	+ Kit.Detail.SEAM_W
 assert(Kit.Detail.COFFEE_MIRROR_SILL > Kit.Detail.COFFEE_RAIL_Z + Kit.Detail.BOTTLE_H + Kit.Detail.NECK_H
 	and Kit.Detail.COFFEE_MIRROR_SILL > Kit.Detail.GRINDER_H + Kit.Detail.HOPPER_H, "Kit: the coffee bar's mirror sill")

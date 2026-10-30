@@ -1039,7 +1039,7 @@ end
 -- A cup on its saucer, standing on z at plan (x, y); returns the cup's top.
 local function cup(m, x, y, z)
 	local zs = Props.disc(m, "Saucer", x, y, z, D.SAUCER_R, D.SAUCER_T, P.Ceramic)
-	return Props.disc(m, "Cup", x, y, zs, D.CUP_R, D.CUP_H, P.Ceramic)
+	return Props.disc(m, "Cup", x, y, zs, D.BAR_CUP_R, D.BAR_CUP_H, P.Ceramic)
 end
 
 -- G8: on the host desk, west to east: the reservation tablet on its brass stand, the pen pot, the stone bowl of
@@ -1047,12 +1047,12 @@ end
 local function deskProps(f)
 	local xs, y, z = Hall.desk()
 	local m, flush = Kit.chunk("HostDeskTop")
-	local st = D.TABLET_STAND
+	local st = D.HOST_TABLET_STAND
 	local zf = Props.block(m, "TabletFoot", xs[1], y, z, st, st, D.MAT_T, 0, P.Brass)
-	Props.block(m, "TabletStem", xs[1], y, zf, D.SEAM_W, D.SEAM_W, D.TABLET_STAND_H, 0, P.Brass)
+	Props.block(m, "TabletStem", xs[1], y, zf, D.SEAM_W, D.SEAM_W, D.HOST_TABLET_STAND_H, 0, P.Brass)
 	local tablet =
-		Kit.boxAt(m, "Tablet", xs[1], y, zf + D.TABLET_STAND_H, D.TABLET_W, D.TABLET_D, D.TABLET_T, 0, P.Water, PROP)
-	tablet.CFrame *= CFrame.Angles(math.rad(D.TABLET_TILT), 0, 0) -- its screen tipped toward the hall
+		Kit.boxAt(m, "Tablet", xs[1], y, zf + D.HOST_TABLET_STAND_H, D.HOST_TABLET_W, D.HOST_TABLET_D, D.HOST_TABLET_T, 0, P.Water, PROP)
+	tablet.CFrame *= CFrame.Angles(math.rad(D.HOST_TABLET_TILT), 0, 0) -- its screen tipped toward the hall
 	local zp = Props.disc(m, "PenPot", xs[2], y, z, D.PENPOT_R, D.PENPOT_H, P.BlackStone)
 	for k = 1, D.PENS do
 		local a = TURN * k / D.PENS
@@ -1125,7 +1125,7 @@ local function fridgeProps(f)
 		for _, x in Props.spread(q[1], q[3], D.MEAT_TRAYS) do
 			k += 1
 			local zt = Props.tray(m, x, cy, z, tx, ty, 0)
-			for j, fy in Props.spread(q[2], q[4], D.MEAT_CUTS) do
+			for j, fy in Props.spread(q[2], q[4], D.MEAT_TRAY_CUTS) do
 				Props.cut(m, x, fy, zt, Props.alternate(j) * D.CUT_YAW, (k + j) % 2 == 0 and P.Beef or P.Pork)
 			end
 		end
@@ -1169,8 +1169,8 @@ local function coffeeProps(f)
 		P.Brass
 	)
 	for k, x in Props.spread(c.r[1], c.px, D.TINS) do
-		local zz = Props.disc(m, "TeaTin", x, ys[2], zt, D.TIN_R, D.TIN_H, k % 2 == 0 and P.Brass or P.BlackStone)
-		Props.disc(m, "TinLid", x, ys[2], zz, D.TIN_R + D.COLLAR_D, D.SAUCER_T, P.Brass)
+		local zz = Props.disc(m, "TeaTin", x, ys[2], zt, D.TEA_TIN_R, D.TEA_TIN_H, k % 2 == 0 and P.Brass or P.BlackStone)
+		Props.disc(m, "TinLid", x, ys[2], zz, D.TEA_TIN_R + D.COLLAR_D, D.SAUCER_T, P.Brass)
 	end
 	for _, x in Props.spread(c.r[1], c.px, D.CUP_STACKS) do
 		Props.stack(D.CUPS_PER_STACK, zt, function(z)
