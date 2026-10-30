@@ -129,7 +129,7 @@ Scope (the user): 6a ends at built, gated NPCs; no 6b. Place order 5c2, 5j, 5c3,
 - Tests, from the repo root: `luau studio/npc/tests/run.luau` (27: the machine, the service queue, seating,
   population, staff, claims, and a simulated three-hour evening with 40 players arriving),
   `luau studio/npc/tests/seatgroups.luau` (18), `luau studio/npc/tests/life.luau` (22: the runtime's pure rules,
-  with plan-region checks of greet, regroup and lift spots), `luau studio/npc/tests/looks.luau` (12: every look's
+  with plan-region checks of greet, regroup and lift spots), `sh studio/npc/tests/kit.sh` (19: Kit's 6a cross-references, against the real Kit with Roblox stubs), `luau studio/npc/tests/looks.luau` (12: every look's
   slots, kinds and intent, no twins with the club, the roster's uniforms, the garments).
 - `luau-analyze`: only Roblox globals and types are unknown (no definitions file is installed).
 - ClubLife now uses NpcBody, NpcWalk, Claims, ClubSpots and NpcLooks. Every move was audited as identical (the pit's
