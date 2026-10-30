@@ -415,6 +415,10 @@ test("a lift's door stays open past a party's walk to or from it", function()
 	truthy(L.OpenHold > N.WalkPatience, string.format("Lifts.OpenHold %s <= WalkPatience %s", tostring(L.OpenHold), tostring(N.WalkPatience)))
 end)
 
+test("a lift's door stays open past a leaving guest's step to it", function()
+	truthy(N.BoardPatience > 0 and L.OpenHold > N.BoardPatience, string.format("BoardPatience %s, Lifts.OpenHold %s", tostring(N.BoardPatience), tostring(L.OpenHold)))
+end)
+
 test("a walker re-plans before it is stuck; no walk timeout is left", function()
 	truthy(CL.StuckTime > CL.BlockedTime, string.format("StuckTime %s <= BlockedTime %s", tostring(CL.StuckTime), tostring(CL.BlockedTime)))
 	truthy(CL.WalkTimeout == nil and CL.Replans == nil, "Kit.ClubLife still has WalkTimeout or Replans")

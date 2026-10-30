@@ -305,6 +305,20 @@ test("regroupSpot: a club party gathers in the vestibule, clear of the podium an
 	end
 end)
 
+test("lobbySpot: a leaving party gathers in the lift lobby's middle, clear of the doors' first row of spots", function()
+	local centre, dir = HouseRules.lobbySpot(PLAN)
+	same({ centre }, "(68,134)", "the lobby's middle")
+	same({ dir }, "(0,1)", "rows step along the lobby, between the banks")
+	local step = 2 -- the doors' first row stands this far in (Lifts.front's cfg below)
+	for n = 1, 6 do
+		for k, p in HouseRules.spread(centre, dir, n, 3, 3) do
+			eq(inside(p, PLAN.LOBBY), true, "guest " .. k .. " of " .. n .. " in the lobby")
+			eq(p[1] - PLAN.LOBBY[1] > step and PLAN.LOBBY[3] - p[1] > step, true,
+				"guest " .. k .. " of " .. n .. " further in than the doors' first row")
+		end
+	end
+end)
+
 test("Lifts.front: every spot of every door inside the lobby, for parties of 1 to 6", function()
 	local cfg = { Step = 2, SpotGap = 3, SpotRow = 3 }
 	for _, d in Lifts.doors(PLAN) do
