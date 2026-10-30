@@ -245,9 +245,10 @@ def earth_zone(cv):
 
 # ---------------------------------------------------------------- earth: hills, Mi dots, forest
 def paint_hill(cv, name, uc, vb, a, b, ochre, zone, ochre_mask, strokes=False):
-    """A soft earthen hill (토산) in Inwang's tones: a pale ridge line over a lit crest, a dark body thick with Mi dots
-    (미점) in staggered rows under the ridge, a darker hollow at its foot; moss dots (태점) on the ridge. strokes: the
-    summit's dark dome, its face also swept by vertical strokes of the darkest ink (Inwang's 쇄찰)."""
+    """A soft earthen hill (토산) in Inwang's tones: a pale ridge line over a lit crest, a mid body thick with dark Mi
+    dots (미점) in staggered rows under the ridge, darkening to a hollow at its foot; moss dots (태점) on the ridge;
+    ochre: its lit slope (left) washed pale for the ochre. strokes: the summit's near-black dome instead, its face
+    swept again and again by vertical strokes of the darkest ink (Inwang's 쇄찰), with a waterfall of bare paper."""
     t = cv.t
     rng = cv.rng(name)
     srng = cv.shape_rng(name)
