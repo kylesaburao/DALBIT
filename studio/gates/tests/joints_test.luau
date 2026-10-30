@@ -420,10 +420,34 @@ do
 	local l5 = records(through, "Glass", "Through")
 	records(moved(branch, 1, { 0, 0.2, 0 }), "Glass", "Branch", l5)
 	flagged(audit(l5), "T, the branch 0.2 short", "gap", 0.2)
+	-- a member shorter than JOINT_REACH (a 1-stud bay of ECLIPSE's glass lines): the neighbours past its
+	-- far end are in reach too, and its far end makes no joint with the corner at its near end
+	local line = { across = D.CLUB_LINE, z0 = 0, z1 = D.CLUB_LINE }
+	local shortL = J.plan({ { 0, 0 }, { 1, 0 }, { 1, 8 } }, line)
+	local nextRun = J.plan({ { 1, 0 }, { 7, 0 } }, line, { start = { abut = D.CLUB_LINE, across = Y } })
+	local l7 = records(shortL, "Neon", "Short")
+	records(nextRun, "Neon", "Next", l7)
+	clean(audit(l7), "a member shorter than JOINT_REACH, then an L and an end-to-end run", "end", 1)
 	-- a different family (another finish) is not paired
 	local l6 = records(moved(L, 2, { 0, fault, 0 }))
 	l6[2].key = "Metal"
 	check(#audit(l6).offenders == 0, "members of different finishes are not paired")
+	-- a T with a short arm: a sill (MULLION_D deep, MULLION high) running on past a mullion's face (a
+	-- facade wing line's first bay) to end on another part (the portal glass, another finish); the
+	-- same sill ending free is a stub
+	local function box(path, c, size, key)
+		return { path = path, shape = "Block", pos = c, axes = { X, Y, Z }, size = size, key = key or "Metal" }
+	end
+	local arm = 1 -- the sill's run past the mullion's centre line, under JOINT_REACH
+	local sill = box("Sill", { 10 / 2, 0, D.MULLION / 2 }, { 10, D.MULLION_D, D.MULLION })
+	local mullion = box("Mullion", { arm, 0, H / 2 }, { D.MULLION, D.MULLION_D, H })
+	local endGlass = box("EndGlass", { -G / 2, 0, H / 2 }, { G, 4 * D.MULLION_D, H }, "Glass")
+	local onGlass = audit({ sill, mullion, endGlass })
+	check(#onGlass.offenders == 0 and onGlass.joints.tee >= 1, string.format(
+		"a sill running on past a mullion to end on another part is a T: %d offenders, %d tees", #onGlass.offenders,
+		onGlass.joints.tee))
+	flagged(audit({ sill, mullion }), "the same sill ending free past the mullion is a stub", "plane",
+		arm - D.MULLION / 2)
 end
 
 -- 8. Recognition: what the gate reads as a linear member ------------------------------------------
