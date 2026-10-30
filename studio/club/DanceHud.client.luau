@@ -2,13 +2,14 @@
 -- local character's HumanoidRootPart is in the club (inside ClubMin..ClubMax and not inside the vestibule
 -- VestibuleMin..VestibuleMax, checked every CheckInterval seconds); it opens a panel with the moves (the Dances attribute), a
 -- DANCE chip for random mode (a random uploaded move, then a different one every RandomMin..RandomMax
--- seconds, like the club's dancers; picking a move, STOP, tapping DANCE again or anything that stops a
--- dance ends it), a STOP chip, a speed slider (SliderMin..SliderMax in SliderStep steps) and a
+-- seconds, like the club's dancers; picking a move, tapping DANCE again or anything that stops a dance ends
+-- it), a speed slider (SliderMin..SliderMax in SliderStep steps) and a
 -- camera-shake slider (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local
 -- player's attribute ClubShakeScale or, unset, ShakeSliderDefault) that sets ClubShakeScale (a number; 0 is
 -- no shake; ClubShake reads it). Both sliders come from one helper and look alike. A move plays looped at
--- Action priority on the character's Animator and keeps playing while walking; jumping, sitting, leaving the club or
--- respawning stops it. A dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
+-- Action priority on the character's Animator and keeps playing while walking; every chip toggles, so tapping
+-- the playing move (or DANCE in random mode) stops it, and so do jumping, sitting, leaving the club or
+-- respawning. A dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
 -- Look (ECLIPSE's own language, docs/detail-notes/6e-hud-design.md): near-black glass in the club's Black,
 -- thin LedWhite hairlines like the halo's glow lines and the door's LED frame, the plaque's font in
 -- quiet uppercase with tracked headings, and UvViolet as the one accent, for the active state only. The
@@ -323,8 +324,6 @@ gapBetween(false)
 local actions = section()
 local randomButton, randomStroke = pill(actions, "Dance", UDim2.new(1, 0, 0, chipH))
 randomButton.LayoutOrder = nextOrder()
-local stopButton = pill(actions, "Stop", UDim2.new(1, 0, 0, chipH))
-stopButton.LayoutOrder = nextOrder()
 gapBetween(true)
 
 -- A slider section: a tracked-capitals heading with its value (as "1.0×") on the right, RowGap above a
@@ -545,7 +544,6 @@ for _, m in MOVES do
 		play(m[1])
 	end)
 end
-stopButton.Activated:Connect(stopDance)
 randomButton.Activated:Connect(function()
 	if randomOn then
 		stopDance()
