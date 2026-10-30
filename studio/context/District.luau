@@ -827,7 +827,8 @@ function District.build(folder)
 	shelter(B)
 	furniture(B, rng)
 	B:finish()
-	-- the buildings and the cars, when their modules are present (a module that fails to load warns)
+	-- the buildings, the cars and the street's sound, when their modules are present (a module that fails to
+	-- load warns)
 	local function optional(name)
 		local child = script.Parent:FindFirstChild(name)
 		if not child then
@@ -849,6 +850,11 @@ function District.build(folder)
 	local Traffic = optional("Traffic")
 	if Traffic then
 		Traffic.build(folder)
+	end
+	-- the street's sound carriers and its client sound, after the cars (it clones into folder.Traffic)
+	local DistrictSound = optional("DistrictSound")
+	if DistrictSound then
+		DistrictSound.build(folder)
 	end
 	return folder, B.models
 end
