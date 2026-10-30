@@ -66,3 +66,6 @@ Further design questions (the district's character, the Sky Garden's plan, car m
 ## 5. Gates and report
 Both plan checks (and the context checks) pass; the joints and locks gates pass; snapshots at the start and end; a ride from every floor to every floor works in Play with two players; a few showcase captures (the street, a tower base, the Sky Garden, the HUD). Report to the director with the part totals against the new cap and the commit hash.
 ````
+
+## 1e. Round 4 (the user, 2026-10-30)
+13. Signal lamps: **new signal colours** (against rec: reuse Kimchi, Gold and ExitGreen): SignalRed, SignalAmber and SignalGreen added to Context.Finish at standard traffic-signal hues (the user's yes), lit as Neon on the active phase only; Kimchi, Gold and ExitGreen keep their single uses.
