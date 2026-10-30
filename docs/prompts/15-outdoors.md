@@ -37,6 +37,13 @@ b1's notes stand: FallenPartsDestroyHeight set below the ground from ContextPlan
 6. Lift names: **place names** (rec): G 거리 STREET; 150 아래층 LOWER; 151 달빛 DALBIT; 181 하늘정원 SKY GARDEN.
 7. The G lobby: **the grand lobby** (rec): double height, both lift banks, a dark-stone and brass concierge desk with the 달빛 DALBIT wordmark, a glass front onto a stone plaza, an entrance canopy.
 8. Shops: **about 6 enterable small interiors** (against rec: not enterable): a convenience store, a tea shop, a noodle bar, a flower shop, a bookshop, a phone repair, about 300 parts each; the other shopfronts glazed and lit inside but not enterable.
+
+## 1c. Round 3 (the user, 2026-10-30, all as rec; b1's district draft on `5o` c2b1bdb, docs/context-captures/district/district-plan.png, checked by the director)
+9. District parts: **keep the full draft, about 79k** (place total about 160k, under the cap).
+10. The Sky Garden plan: **natural**: the lobby opens south onto a stone axis walk; the south half a reflecting pool with a jeongja reached by stepping stones; three low terraces round the core (east and north) with planting, rocks and moss; the observation deck along the whole west edge with 6 telescopes; a perimeter walk behind low glass guards; bollards, step lights and lanterns at dusk.
+11. Planting: **a Korean garden** (pine, maple, bamboo, azalea, moss, rocks) with **MapleRed** added to the Palette (the user's yes).
+12. Cars: **five muted bodies**: TaxiBody pearl, and new **CarGraphite, CarSilver, CarChampagne, CarMidnight** (the user's yes); robotaxis and buses in TaxiBody with a brass line.
+b1's own calls (deck at +24, a 30-stud maeul bus, every corner signalled, no green waves, no tunnel portals, E's lobby on its west face) stand.
 ## 2. Who holds what
 - Until 6a's commit, others hold the place (5c2 b1 → 5j, 5c3 b2 → 5d b3 → 6a b4). Work offline in your own worktree on branch `5o`: no place writes, no Play, no captures; read-only Studio calls only in the holder's between-writes window. Rojo is the director's and serves main.
 - Coordinate with b4 [ebb58d]: 6a slides the lift doors client-side for arriving parties; 5o's elevators replace that with real cars, and NPC parties then call and ride them. Agree the interface.
