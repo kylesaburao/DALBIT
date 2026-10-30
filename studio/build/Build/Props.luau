@@ -512,13 +512,27 @@ function Props.frame(m, axis, a0, a1, c, out, z0, z1, f)
 	return z1
 end
 
+-- Steam off a disc (Props.disc, a Kit.cylinder: its local X is up, so it rises off the Right face): a ParticleEmitter
+-- "Steam" with the default texture, built off and tagged Kit.Motion.SteamTag; the client motion script gives it the
+-- Kit.Motion steam values and starts it on each client. No light. Returns the emitter.
+function Props.steam(disc)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Steam"
+	e.EmissionDirection = Enum.NormalId.Right
+	e.Enabled = false
+	e:AddTag(Kit.Motion.SteamTag)
+	e.Parent = disc
+	return e
+end
+
 -- Dolsot (a stone pot) on a walnut trivet: the pot, a rim band, and the stew in Kit.Finish.Stew a foot below its
--- rim.
+-- rim, steaming (Props.steam).
 function Props.dolsot(m, x, y, z)
 	local zp = Props.block(m, "Trivet", x, y, z, D.TRIVET, D.TRIVET, D.TRIVET_T, 0, P.Walnut)
 	local zt = Props.disc(m, "Dolsot", x, y, zp, D.DOLSOT_R, D.DOLSOT_H, P.BlackStone)
 	Props.disc(m, "DolsotRim", x, y, zt - D.HANDLE_H, D.DOLSOT_R + D.FOOT_H, D.HANDLE_H, P.BlackStone)
-	Props.disc(m, "Stew", x, y, zt - D.FOOT_H, D.DOLSOT_R - D.FOOT_INSET, D.FOOT_H / 2, Kit.Finish.Stew)
+	local zs = zt - D.FOOT_H
+	Props.steam(Kit.cylinder(m, "Stew", x, y, zs, zs + D.FOOT_H / 2, D.DOLSOT_R - D.FOOT_INSET, Kit.Finish.Stew, PROP))
 	return zt
 end
 
