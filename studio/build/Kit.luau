@@ -364,6 +364,27 @@ Kit.Sound.Muffle = {
 -- silent, so its cut-off doesn't matter: it keeps Closed's, so the filter doesn't sweep on the way up
 Kit.Sound.Muffle.Above = { frequency = Kit.Sound.Muffle.Closed.frequency, volume = 0 }
 
+-- Zone playlists (phase 5d; the user: a server shuffle, synced): per zone of Kit.Sound.Zones, the
+-- Assets its music player plays in turn, the first being the sound Build names the player by. The
+-- server (ServerScriptService.DalbitSound) shuffles each list, plays all of it before any repeats and
+-- never one track twice running, times each track by its length on the server clock and publishes
+-- the track and its start on the player; each client seeks to that shared moment (MusicSync), late
+-- joiners included. Sync: the CollectionService tag on every playlist player; how far (seconds) a
+-- client may stray from the shared moment before it seeks; how long (seconds) the server waits for a
+-- track to load before skipping it.
+Kit.Sound.Playlists = {
+	Dj = { "MusicDj" },
+	Dining = { "MusicDining" },
+	Hwa = { "MusicLower" },
+	Eclipse = { "MusicEclipse" },
+	Umbra = { "MusicUmbra" },
+}
+Kit.Sound.Sync = {
+	tag = "DalbitMusic",
+	tolerance = 0.5,   -- a seek is heard as a skip, so only past half a second
+	loadTimeout = 10,
+}
+
 -- ECLIPSE with its vestibule as a world box (min, max): inside the faces of its west wall (INT_X) and
 -- the partition, from the dance pit's floor to the lower ceiling. ClubMuffle's Inside box, and
 -- ClubLife's ClubMin..ClubMax for the club's client scripts.

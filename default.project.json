@@ -168,6 +168,22 @@
           "$path": "studio/club/ClubLooks.luau",
           "$ignoreUnknownInstances": true
         }
+      },
+      "DalbitSound": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Playlists": {
+          "$path": "studio/sound/Playlists.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Sound": {
+          "$path": "studio/sound/Sound.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
       }
     },
     "ReplicatedStorage": {
@@ -186,6 +202,18 @@
         },
         "DanceHud": {
           "$path": "studio/club/DanceHud.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitSound": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "MusicSync": {
+          "$path": "studio/sound/MusicSync.client.luau",
           "$properties": {
             "RunContext": "Client",
             "Disabled": false
