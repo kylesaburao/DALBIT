@@ -81,8 +81,9 @@ the director and their subagents. The technical quirks and recipes are in
   and keep their mirrors in `studio/` byte-identical, checked by checksum.
   Push with Rojo (`default.project.json`, recipe in TOOLING). Never retype a
   module through a tool call.
-- Rojo doesn't map `Workspace.README`. Keep the README and its mirror
-  identical by checksum, using the recipe in TOOLING.
+- Rojo maps `Workspace.README` too (from `studio/readme/README.server.lua`,
+  a symlink to the mirror `studio/Workspace.README.lua`), so a saved README
+  mirror reaches the place like a module. Confirm by checksum (TOOLING).
 - **Rojo is a writer.** While `rojo serve` is connected, every save to a
   mirror under `studio/build` or `studio/context` writes into the place
   straight away. So:
@@ -110,9 +111,12 @@ runs this at its phase start, after any Studio restart, after its own
 compaction or a resume from a pause, and whenever the check in step 1
 fails:
 
-1. **Check.** Is a server answering (`curl -s localhost:34872/api/rojo`), and
-   is the plugin connected (`ServerStorage.__Rojo_SessionLock` exists)?
-   If both are yes, skip to step 5.
+1. **Check.** Rojo is connected only when all three hold: the session lock
+   `ServerStorage.__Rojo_SessionLock` exists, `curl -s
+   localhost:34872/api/rojo` answers, and the lock's Value is set. A lock
+   whose Value is nil is stale (saved into the place while connected): the
+   plugin takes it over on Connect, so don't delete it. If all three hold,
+   skip to step 5.
 2. **Make connecting a no-op.** Confirm by checksum that every mapped
    script in the place equals its mirror in the repo. If one differs,
    connecting would overwrite it with the repo copy: stop, and work out

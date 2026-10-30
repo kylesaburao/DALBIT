@@ -21,8 +21,9 @@
     string replacements. Used to create and update `Workspace.README`.
   - `script_read`: returns content with line numbers.
 - `Workspace.README` is a **disabled** Script whose whole Source is one
-  `--[==[ … ]==]` comment block. Keep `studio/Workspace.README.lua` identical
-  to it. To verify they match, compare length + a rolling checksum:
+  `--[==[ … ]==]` comment block. Rojo maps it from `studio/Workspace.README.lua`
+  (through the symlink `studio/readme/README.server.lua`), so saving the mirror
+  while Rojo is connected updates the place. To verify they match, compare length + a rolling checksum:
   ```lua
   local s = workspace.README.Source
   local sum = 0
@@ -45,7 +46,35 @@ checksum recipe above).
 | `Plan` | `Plan.luau` | Generated from `render_plan.py` (below). Layout: positions, footprints, heights, door sizes, wall thicknesses, fin angle, spawns, rails, and the walkability `TARGETS` (`{level, name, points, width}`) and `ARRIVAL_MAIN` / `ARRIVAL_LOWER`. |
 | `Kit` | `Kit.luau` | `Kit.world/yaw` (plan → world), `Kit.SLICE`, `Kit.Palette`, `Kit.Finish` (which palette entry a piece uses), `Kit.LightColor*`, `Kit.Light` (one entry per light fixture type; `Kit.light(part, kind, face)` builds it), `Kit.Sound` (assets with library names and reasons, zones, the club muffle), `Kit.Detail` (every finish dimension, timing, seed; one entry each, derived ones such as `VENT_BRASS` computed from others), helpers `box/boxAt/cylinder/segment/subtract/light/folder/chunk/bands/tone/finish`. `Kit.folder` asserts that an existing child of the name is a Folder. |
 | `Snapshot` | `Snapshot.luau` | `take(root)`, `lines(root)`, `sum(s)` (below). |
-| `Build` | `Build.luau` | `Build.building(root)`: systems → zones → props. The shell, one folder per system in `Build.SYSTEMS` (`Build.system(root, name)` builds one); the fit-out, one zone folder inside its system's folder per `{system, zone}` in `Build.ZONES` (`Build.zone(root, system, name)`); the props, a `Props` folder inside the zone's folder per entry in `Build.PROPS` (`Build.props(root, system, name)`). `Build.slice(root)`: the vertical slice (regression gate). Children: `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture`, `Walls`, `Core`, `Stair`, `Fitout` (fit-out constructors), `Props` (prop templates and table settings) (ModuleScripts, mirrored in `Build/*.luau`) and the Script templates `SeatResponse` and `DoorSwing` (`Build/*.server.luau`) and `StripMotion` and `ClubMuffle` (RunContext Client, `Build/*.client.luau`). |
+| `Build` | `Build.luau` | `Build.building(root)`: systems → zones → props. The shell, one folder per system in `Build.SYSTEMS` (`Build.system(root, name)` builds one); the fit-out, one zone folder inside its system's folder per `{system, zone}` in `Build.ZONES` (`Build.zone(root, system, name)`); the props, a `Props` folder inside the zone's folder per entry in `Build.PROPS` (`Build.props(root, system, name)`). `Build.slice(root)`: the vertical slice (regression gate). Children: `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture`, `Walls`, `Core`, `Stair`, `Fitout` (fit-out constructors), `Props` (prop templates and table settings), `Club` (ECLIPSE: the halo, the corona, the rig's fixtures and par cans, the haze boxes, the table pucks, speakers, DJ gear, LED walls, lasers, the club's dressing) (ModuleScripts, mirrored in `Build/*.luau`) and the Script templates `SeatResponse` and `DoorSwing` (`Build/*.server.luau`) and `ClubMuffle` and `ClubRig` (RunContext Client, `Build/*.client.luau`). |
+
+
+### Pushing modules: Rojo
+
+Modules reach the place through Rojo (7.7.1, with its Studio plugin), never by retyping a
+Source through a tool call. The project, its design and the offline proof are in
+`docs/detail-notes/rojo-setup.md`; the start-up steps (ask the user to press Connect every time)
+are in `docs/BUILDER.md`, "Starting Rojo".
+
+- `default.project.json` at the repo root maps 22 scripts and nothing else: DalbitBuild's 19
+  (`Plan`, `Kit`, `Snapshot`, `Build` and its 15 children) and DalbitContext's 3. Never map
+  Workspace, `Workspace.README` or the building.
+- Start: from the repo root, `rojo serve default.project.json` in the background; check it with
+  `curl -s localhost:34872/api/rojo`. The user presses Connect in the plugin (Plugins tab) with
+  Two-Way Sync off. Then every saved mirror under `studio/build` or `studio/context` writes its
+  Source into the place at once: check each pushed module's length and checksum against its
+  mirror (the recipe above) before building from it.
+- **A stale session lock.** `ServerStorage.__Rojo_SessionLock` exists while the plugin is
+  connected, with its Value set. If the place was saved while connected, the lock is saved with
+  it and is still there after a restart, with its Value nil: no session is live. Leave it; the
+  plugin takes it over on Connect (seen at the 5c1 resume). Connected means all three: the lock
+  exists, the server answers, and the lock's Value is set.
+- **Rojo never deletes what it doesn't map** (`$ignoreUnknownInstances` on every node). A script
+  whose node leaves the project stays in the place: delete it there by hand, with the user's yes,
+  and confirm the folder's children equal the project's nodes. A new module file needs its node in
+  `default.project.json` before it syncs.
+- Stop: disconnect in the plugin and stop `rojo serve` at the phase commit and before a pause or
+  compaction. Tell the user to save after any durable push.
 
 - `Plan` is generated:
   ```bash
@@ -53,7 +82,7 @@ checksum recipe above).
   ```
   It exports every numeric UPPER_CASE constant of `render_plan.py`, then
   draws the sheet (`render_plan.build()`) to collect the walkability targets
-  and writes them as `TARGETS` (284 constants and 179 targets). Push it into the place (e.g. `multi_edit`, or
+  and writes them as `TARGETS` (346 constants and 213 targets). Push it into the place (e.g. `multi_edit`, or
   set `Source` from `execute_luau` with the text in a long-bracket string)
   and compare checksums.
 - **`require` caches modules for the whole Edit session.** After changing a
@@ -109,22 +138,8 @@ checksum recipe above).
   ```
   To rebuild one zone later, destroy its folder (props included) and run
   `Build.zone` and, where it has props, `Build.props`.
-- **Pushing a module by line patch** (phase 4; HttpService is disabled in
-  the place, so a module can't be fetched from a local server, and a whole
-  module is too long for one `execute_luau` call). From the place, return one
-  short hash per line of the module's `Source` (`h = (h * 31 + byte) % 65521`
-  per line, as 4 hex digits) and save them locally. Diff them against the
-  same hashes of the mirror with Python's `difflib.SequenceMatcher`, then
-  generate one Luau script that rebuilds the new Source from the old lines:
-  `C(a, b)` copies old lines a..b, `T([==[ … ]==])` inserts new text (assert
-  the text holds no `]==]`). The script computes the rolling checksum of
-  the result and sets `Source` only when its length and checksum equal the
-  mirror's, then returns both. Re-check every module against its mirror
-  afterwards. Phase 5b generated the same script from a local copy of the
-  Source already in the place (the last pushed text) instead of line hashes:
-  `push.py <base file> <new file> <instance path>` (difflib on lines; it
-  asserts the base's line count, then the result's length and checksum).
-  A delegated subagent ran the generated files verbatim, one per call.
+- **Pushing a module**: with Rojo (above). The line-patch scripts of phases 4–5b are retired:
+  BUILDER.md forbids retyping a module through a tool call.
 - Constructors take the target folder first, build a Model outside the
   DataModel (`Kit.chunk`), parent it and yield (`flush`), and return it.
 - Observed 2026-10-27:
@@ -172,6 +187,35 @@ checksum recipe above).
     fight it, and build no anti-climb measures (README §17).
   - Requiring a lone `Kit` clone fails (`Kit` requires its sibling `Plan`):
     clone the whole `DalbitBuild` folder.
+- Observed 2026-10-28 and 2026-10-29 (phase 5c1):
+  - **`screen_capture` can miss moving SpotLight pools** that render in the live view: the
+    moving heads' pools were missing from the Play captures after W1 (`5c1-play-01`, `-02`) while
+    the user saw them live. Judge moving light in Play with the user, not from captures alone.
+  - **Saving a capture**: `screen_capture` returns the image with a line
+    `[Image: source: <path>]`, the JPEG it saved locally. Copy that file into the phase's captures
+    folder under its record name (`cp "<path>" docs/detail-captures/<name>.jpg`); that copy is the
+    saved capture.
+  - **Local lights render from the editor camera** (the phase 5b observation below) bit the 5c1
+    puck test too: a puck's pool only shows when the editor camera is near it. Move the editor
+    camera first (`docs/detail-notes/5c1-tools/tablelights/stage2-camera.luau`), wait about 2.5 s,
+    then capture at the same position.
+  - **A smoothed signal needs its own range.** A threshold measured on the raw `RmsLevel`
+    (0.07–0.38) never opened when applied to ClubRig's twice-smoothed swell (max about 0.22): the
+    lasers never fired. Log the very signal a rule reads (a 10 Hz client log over one loop of the
+    set, `docs/detail-notes/5c1-tools/laser/`) and take its percentiles, then simulate the rule
+    on the log before building (`sim_burst.py`).
+  - **A ray test of light must skip parts that don't cast shadows.** The VIP rail's glass
+    (CastShadow false, Transparency 0.75) passes light but stops rays: a ray test of the VIP pools
+    read 50% and 11% on the ledge, against 94% and 85% with the glass excluded.
+  - **An invisible part still stops a raycast** while `CanQuery` is true: W3's wave-line carriers
+    (Transparency 1) ended the laser beams 0.1 under the ceiling. Hidden carriers that a client
+    raycast should pass through need `CanQuery` false (the corona's carriers have it).
+  - **A Beam's attachments live in their part's frame**: the first wash test's head beams pointed
+    up because their End attachment used the wrong axis; they now run along the light's own Face.
+  - **Dark saturated Neon may not bloom** (the wash's violet and blue lenses and haze): judge the
+    glow in Play.
+  - `luau-analyze` reports `Fitout.luau` as "too complex to typecheck" (a type-inference limit,
+    not a syntax error); it builds and runs.
 
 ## Context kit in the place: `ServerStorage.DalbitContext`
 
@@ -305,8 +349,8 @@ in `studio/context/` (compare with the checksum recipe above).
     shows what the file loaded as.
   - **StreamingEnabled and client scripts**: a client Script can start
     before the parts it needs have streamed in. Stream its model whole
-    (`ModelStreamingMode` Atomic, the Strips model) or look a reference up
-    on every use (ClubMuffle's door).
+    (`ModelStreamingMode` Atomic: ECLIPSE's Rig model, which holds ClubRig)
+    or look a reference up on every use (ClubMuffle's door).
   - **Audio checks** (Play, client): put an AudioListener on the camera,
     wire it to an AudioAnalyzer and read `RmsLevel` (averaged over 2–3 s);
     wire a second analyzer off the AudioPlayer to normalise by the track's
@@ -415,9 +459,12 @@ look-at) recorded in SESSION-LOG: `docs/slice-captures/`,
 `docs/fitout-lower-captures/` (phase 4; plan crops and the §4 proposals in
 `plan/`, the facade tint test in `tint/`), `docs/context-captures/` (phase
 5a; the plan sketch in `plan/`, the signature towers' elevations, in-place
-test and ring captures in `signature/`). Camera positions are given in plan
-coordinates (x, y, z) and passed as world (x, z, −y); the context's are
-recorded in world coordinates.
+test and ring captures in `signature/`), `docs/lighting-captures/` (phase 5b)
+and `docs/detail-captures/` (phase 5c; files named by phase, `5c1-*`, plan
+crops in `plan/`). Camera positions up to phase 4 are given in plan
+coordinates (x, y, z) and passed as world (x, z, −y); the context's and phase
+5c1's are recorded in world coordinates. Save each capture by copying the file
+`screen_capture` names (above).
 `screen_capture` returns a 1830 × 1080 JPEG; hide the avatar
 (`Transparency` 1, Play only) or park it out of frame.
 
@@ -469,7 +516,12 @@ print(len(b), b[:i].count(b'\n'), s, b[i:])"
 ```
 - `studio/snapshots/building.txt`: the building lit and with sound
   (phase 5b): 7,931 lines, checksum 259199450, exported through the Studio
-  log.
+  log. It is not regenerated from phase 5c1 on (the user: a whole snapshot's
+  text export is wasteful): the gate is the count and checksum computed in
+  Studio, any diff done in Studio against the backup copy. The live building
+  at the 5c1 commit is 13551 / 766342801 (recorded in
+  `docs/detail-notes/5c1.md`); phase 5s replaces the text files with
+  per-model checksum tables.
 - `studio/snapshots/context.txt`: `Workspace.DalbitContext` (8,930 lines,
   checksum 717132973), exported through the Studio log (above).
 - `studio/snapshots/vertical-slice.txt`: the slice `Build.slice` must still
@@ -558,10 +610,12 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
     registers each seated side as its own target.
 - Expected output when everything is fine:
   ```
-  column clearance (min 6): 1242 pairs checked, 0 below minimum
+  column clearance (min 6): 1611 pairs checked, 0 below minimum
   ...ok lines for each walkway...
+  column drink rings (min 6): 218 pairs checked, 0 below minimum
+  corona clearance (min 2): 16 rig points checked, 0 below minimum
   walkability main: 102 targets from (68.0, 138), 0 unreachable
-  walkability lower: 77 targets from (82.0, 100.0), 0 unreachable
+  walkability lower: 111 targets from (82.0, 100.0), 0 unreachable
   ```
 - When you add furniture, register it with `reg` (or draw it with `table`)
   and add a `target` for it. Otherwise the checks can't see it, which is
@@ -598,3 +652,10 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   signature-tower code (unparented builds and elevations) and a Sonnet
   subagent to export `studio/snapshots/context.txt`, each reviewed by BA1.
   Who did what is in SESSION-LOG §19.
+- ECLIPSE detail (2026-10-28 to 2026-10-29, phase 5c1): BA2, then b2, used a plan writer
+  (`render_plan.py`), writers W1 (the rig), W2 (furniture and dressing) and W3 (waves and halo)
+  for the Kit and Build code and its unparented tests, a tooling agent (the Rojo project and its
+  offline proof), Play-check, test and capture agents (the laser log, the puck and wash tests;
+  their tools in `docs/detail-notes/5c1-tools/`), and Sonnet agents for checksums, snapshots and
+  mirror checks; each report reviewed by the builder. Briefs in `docs/detail-notes/5c1-briefs/`;
+  who did what is in SESSION-LOG §21.

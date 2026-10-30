@@ -24,8 +24,8 @@ sessions, read `docs/DIRECTOR.md` (the role) and `docs/DIRECTOR-HANDOFF.md`
 - Place context (design language, plan, binding decisions, workflow, open
   items) lives in `Workspace.README`, a disabled comment-only Script. Read it
   in full before exploring or changing the place, and keep it current.
-  `studio/Workspace.README.lua` is a byte-identical copy; when one changes,
-  update the other (checksum recipe in `docs/TOOLING.md`).
+  `studio/Workspace.README.lua` is a byte-identical copy that Rojo pushes into
+  the place (with the modules); confirm by checksum (`docs/TOOLING.md`).
 - `plans/render_plan.py` is the source of truth for plan coordinates. It
   renders `plans/sky-junction-c3.png` and prints the column-clearance and
   walkability checks. Change the layout there first, make both checks pass,

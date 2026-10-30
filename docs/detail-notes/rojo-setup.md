@@ -49,11 +49,16 @@ Design:
 
 ### Never map
 
-The project maps these modules and nothing else. Never add `Workspace`, `Workspace.README`, the
-building (`Workspace.Dalbit.*`), its backups, Lighting, SoundService, StarterPlayer, or any other
-service or instance. The README stays a comment-only Script kept byte-identical by hand (and by
-its checksum); the building is built by `Build.building` and checked by its snapshot, never synced
-from files. Any change to this rule needs the user's yes.
+The project maps these modules and `Workspace.README`, and nothing else. The README node (the
+user, 2026-10-29: "Why can't you just use ROJO?") is a Script with RunContext Legacy and Disabled
+true, from `studio/readme/README.server.lua`, a symlink to the mirror `studio/Workspace.README.lua`
+(Rojo makes a Script only from a `.server` file name). Its `Workspace` parent and the node itself
+carry `$ignoreUnknownInstances`, so nothing else in Workspace is touched (checked at the first
+connect: Building and DalbitContext snapshots unchanged). Never add the building
+(`Workspace.Dalbit.*`), its backups, Lighting, SoundService, StarterPlayer, or any other service
+or instance: the building is built by `Build.building` and checked by its snapshot, never synced
+from files. Rojo reloads a changed project tree only on a restart of `rojo serve` and a new
+Connect. Any further change to this rule needs the user's yes.
 
 ## Offline proof
 

@@ -309,40 +309,125 @@ ECLIPSE (club)    Under the portal and east wing, top two thirds (north of
                   the partition at y 80): solid black walls on its HWA and
                   UMBRA sides; open to its north and east facades, whose
                   EclipseGlass has no wall behind it. All black (F15):
-                  walls, ceiling, floor and furniture. Entry is a 2-stage
-                  door on the club axis (y 170): the flush door in the
-                  bar-lounge wall -> vestibule with the coat-check counter
-                  and the security podium -> inner door (open flat against
-                  the vestibule wall) -> 12-wide lane -> the dance floor.
-                  The flush door is a swing door (DoorSwing), hinged at its
+                  walls, ceiling and floor; its furniture black leather
+                  (ClubLeather) with matte black piping, brass trim and
+                  polished black stone tops. Entry is a 2-stage door on the
+                  club axis (y 170): the flush door in the bar-lounge wall
+                  -> vestibule -> inner door (open flat against the
+                  vestibule wall) -> 12-wide lane -> the dance floor. The
+                  flush door is a swing door (DoorSwing), hinged at its
                   north jamb on the HWA face: closed, it is flush with that
-                  face, so the club stays unseen from HWA; one
-                  ProximityPrompt at its middle opens it out into the bar
-                  lounge (the way out of the club), and it closes again
-                  AUTO_CLOSE seconds after the last character leaves. The
-                  dance floor IS the room: a sunken pit at -2 (two 1-stud
-                  risers), x 176-214, y 134-206, its step and floor in
-                  polished black stone, a glass rail on the rim with step
-                  openings on the axis and at north and south. Overhead,
-                  nine white LED strips (ECLIPSE_STRIP_X, every 4 over the
-                  pit's width) run north-south flush under the ceiling for
-                  the club's full depth, from the partition to the glass;
-                  StripMotion loops them on each client through chase,
-                  strobe and pulse (about 8 s each), lit by the club's music. The DJ platform (DJ_PLATFORM) runs to
-                  the east glass: a black plinth, the console facing the
-                  pit with a white strip on its pit face, the DJ behind it
-                  with their back to the glass, and a speaker closing each
-                  end so guests cannot walk behind. Supporting only: the
-                  service bar against the bar-lounge wall (SERVICE_BAR,
-                  black, a white strip along its front, seven black stools
-                  on its east side, a back-bar with white strips and
-                  bottles behind a 6-wide staff aisle) and the VIP ledge to
+                  face; one ProximityPrompt at its middle opens it out into
+                  the bar lounge (the way out of the club), and it closes
+                  again AUTO_CLOSE seconds after the last character leaves.
+                  On the HWA face its black leaf (ClubDoor) sits in a thin
+                  cool-white LED frame, a small backlit ECLIPSE plaque
+                  stands south of it (CLUB_DOOR_PLAQUE), and violet light
+                  leaks under it, pulsing with the music: all that shows
+                  of the club from HWA. The vestibule holds the coat-check
+                  counter with its coats, the security podium, and a lit
+                  ECLIPSE wordmark photo wall on its south wall's inside
+                  face (PHOTO_WALL) with a floor mark before it.
+                  The dance floor IS the room: a sunken pit at -2 (two
+                  1-stud risers), x 176-214, y 134-206, its step and floor
+                  in polished black stone with lit white nosings on the
+                  step edges, a glass rail on the rim with step openings on
+                  the axis and at north and south. Leaning ledges with a
+                  brass foot rail stand outside the rail's west runs
+                  (stopped short of the vestibule's routes) and north runs
+                  (stopped clear of C3's ring); the south runs, facing the
+                  aisle to the VIP gap, stay plain rails.
+                  Overhead floats the halo: two nested dark bronze rings
+                  (ClubHalo) on fine steel cables, an outer oval following
+                  the pit (HALO_OUTER, 15 x 30) and an inner circle
+                  (HALO_INNER, radius 8), both on the pit's centre (195,
+                  170), their underside at HALO_Z (13.51), each with a thin
+                  white glow line along its inner edge. Each ring is cut
+                  into short straight pieces within HALO_SAG of the true
+                  curve, with a joint collar about every HALO_SEG. Eight
+                  moving heads hang from ring clamps (four at the outer
+                  oval's N, S, E and W, four on the inner ring's
+                  diagonals), six strobes between them (the outer oval's
+                  diagonals, the inner ring's N and S) and four par cans on
+                  the outer ring's cable points nearest the pit's ends
+                  (WASH_PARS); twelve cables carry the rings. Round the
+                  halo, flush under the ceiling, runs the corona: a thin
+                  white oval tracing the pit's inscribed oval (CORONA,
+                  19 x 36 on the same centre) with 8 lights on hidden
+                  carriers (CORONA_LIGHTS, every 45 deg), dimmer than the
+                  halo's glow. A haze fills the pit from its floor to the
+                  halo and thins past the rim in two rings, glowing in the
+                  room's colour; a faint white mist drifts over the rest
+                  of the club (not the vestibule). A visible speaker
+                  stands at each of the club's seven sound points: four
+                  line arrays flown on their own cable pairs at the pit's
+                  corners (CLUB_ARRAYS, on the rigging grid CLUB_RIG_GRID),
+                  a ceiling pair over the VIP ledge, a wall speaker over
+                  the service back-bar, and the DJ's stacks. Nothing in the
+                  rig hangs below CLUB_RIG_MIN_Z (twice AVATAR_H) over a
+                  walkable floor.
+                  The DJ platform (DJ_PLATFORM) runs to the east glass: a
+                  black plinth; the console facing the pit, with a white
+                  strip and an LED face panel on its pit face, the DJ gear
+                  on it (two CDJs, a mixer, a laptop on a stand,
+                  headphones, cable runs) and a booth monitor at each end;
+                  the DJ behind it with their back to the glass, before an
+                  LED wall of white panels (CLUB_LED_WALL); a detailed
+                  speaker stack (cabinets, grilles, woofer cones) closing
+                  each end so guests cannot walk behind, a blue laser
+                  emitter on top of each (CLUB_LASERS), and a haze machine
+                  between each stack and the console (CLUB_HAZE).
+                  Round the pit, the club's round forms (section 8):
+                  high-tops (CLUB_HIGHTOPS) with polished black tops and
+                  brass footrings, six with counter stools (three
+                  two-tops on the west floor, a four-top at its north end,
+                  two two-tops in the south-east corner) and three
+                  standing tops in the north band (CLUB_STANDING_TOPS);
+                  leaning ledges on the west wall south of the vestibule
+                  and on the vestibule's south wall (CLUB_WALL_LEDGES); a
+                  drink-ledge ring at standing height round each of
+                  columns C2 and C3 (CLUB_COL_RINGS). Low tufted
+                  black-leather banquettes (CLUB_BANQUETTES) with a white
+                  LED toe line and a low round cocktail table per two
+                  seats: three runs on the east glass (south of C2, from
+                  C2 to the DJ's south stack, from the north stack to 14
+                  short of C3) and a two-seat alcove on the west wall
+                  between the vestibule and the back-bar. Along the north
+                  glass the sunken sofa lounge (CLUB_LOUNGE), one riser
+                  down at -1 with a lit nosing: two U groups of leather
+                  sofas with throw cushions round lit coffee tables, open
+                  north to the city. Mirror panels fill every second glass
+                  bay behind it; thin LED lines on the north glass's
+                  mullions and sill chase with the music. Black acoustic
+                  panels on the west wall and the partition's north face
+                  (CLUB_ACOUSTIC_RUNS). Every high-top, standing top,
+                  cocktail and coffee table and the VIP rail tables carry
+                  white table pucks (28: a black puck with a violet band
+                  and a white diffuser, beside the tea light).
+                  Supporting only: the service bar against the bar-lounge
+                  wall (SERVICE_BAR) in its plan shape: black, a reeded
+                  front over a kick plate, a leather bumper rail, a white
+                  LED line and a brass foot rail, an under-bar station
+                  (mats, ice well, garnish, glass washer) and a beer tower;
+                  seven bar stools on its east side (round leather
+                  cushions on swivels, turned posts, footrings); the
+                  back-bar with a lit bottle display, glass racks and an
+                  ice trough behind a 6-wide staff aisle. The VIP ledge to
                   the south at +1 (x 166-206, y 82-126), railed on its
                   north, west and east edges with a white strip on top of
                   each rail, the one riser at the 6-wide rail gap (x
-                  186-192), and two black U booths side by side (VIP_BOOTH_X
-                  174 and 190), their backs on the partition. This is a
-                  club, not a bar.
+                  186-192) with a host stand at its east jamb;
+                  counter-height rail tables inside the north rail on both
+                  sides of the gap (VIP_RAIL_TABLE) with seven stools,
+                  looking down at the pit and the DJ; two black U booths
+                  side by side (VIP_BOOTH_X 174 and 190), backs on the
+                  partition, tufted and lit at their plinths, with bottle
+                  service on their tables (a presenter tray, an ice bucket
+                  with bottles, sparkler bottles, flutes); the lit
+                  champagne wall on the partition behind and above them
+                  (VIP_CHAMPAGNE_WALL); a decor restroom door in the
+                  partition west of the booths (VIP_RESTROOM_DOOR). This
+                  is a club, not a bar.
 UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   Dense, after a real speakeasy (DECISIONS U1-U17), teal and
                   gold. Solid walls only at the bar-lounge wall and the
@@ -394,7 +479,9 @@ Main floor        Warm stone and oak: pale Limestone / Sandstone, pale Marble
                   accents.
 Lower floor       HWA: the same family one value darker: black tile
                   (Slate), charcoal concrete, walnut-toned Wood. ECLIPSE:
-                  black throughout, a polished black pit, white LED only.
+                  black throughout, a polished black pit, black leather,
+                  brass trim, a dark bronze halo, white LED and a violet or
+                  deep blue wash (light, not paint).
                   UMBRA: dark lacquer, teal velvet and gold (the user's
                   choice, DECISIONS U4), walnut boards.
 Structure         Raw board-formed Concrete (columns, stair, deck edges).
@@ -439,8 +526,8 @@ user's approval; built-in Material, Color3 RGB):
   Soju glass         Glass           90,150,100  Transparency 0.3, bottles
   Brown glass        Glass          110, 70, 40  Transparency 0.3, bottles
   Oxblood            Fabric          92, 32, 34  unused (U4)
-  LED white          Neon           222,228,236  ECLIPSE strips and edge
-                                                strips only (F14, F16)
+  LED white          Neon           222,228,236  ECLIPSE's LED lines, glow
+                                                lines, corona, panels, lenses
   Polished black     Marble          24, 24, 26  Reflectance 0.25: dance pit
   Teal velvet        Fabric          24, 78, 82  UMBRA seating
   Lacquer            SmoothPlastic   22, 24, 30  Reflectance 0.12: UMBRA
@@ -452,6 +539,11 @@ user's approval; built-in Material, Color3 RGB):
   Eclipse glass      Glass           12, 12, 14  Reflectance 0.25,
                                                 Transparency 0.5: the tinted
                                                 lower facade (ECLIPSE, UMBRA)
+  UV violet          Neon           118, 64,232  ECLIPSE only: the door leak,
+                                                the wash's violet lenses
+  Blue LED           Neon            28, 58,224  ECLIPSE only: the wash's
+                                                blue lenses, the laser lenses
+  Club leather       Leather         26, 24, 24  ECLIPSE seating only
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
 BlackStone with Brass lift doors; lower HWA board-formed Charcoal walls,
 Charcoal ceiling, BlackStone 16 x 16 tiles; UMBRA Lacquer walls, Charcoal
@@ -469,6 +561,16 @@ UMBRA faces);
 UmbraSeat TealVelvet, UmbraFrame Lacquer, UmbraGold Gold; TintedGlass
 EclipseGlass; BarSoju and BarBrown the soju and brown glass without their
 transparency (the glass bar's bottles); Books, the book-spine tones in turn.
+ECLIPSE (phase 5c1): ClubDoor Black; ClubRigging and ClubFixture Hood (plates,
+heads, strobes, pars, cabinets, lasers, haze machines, DJ gear); ClubMetal Grate
+(grilles, fins, plates); ClubCable Stainless; ClubCone Black; ClubLens and
+ClubLine LedWhite; ClubUv UvViolet (the door leak; head and par lenses in
+violet); ClubBlue BlueLed (the laser lenses; head and par lenses in blue);
+ClubPlaque Black; ClubHalo Fin (the halo's dark bronze); ClubSeat ClubLeather;
+ClubPiping Hood; ClubTrim Brass; ClubTop PolishedBlack; ClubSteel Stainless;
+ClubIce Crystal; ClubAcoustic Hood; ClubMirror Water (a smoked mirror);
+ClubLoungeFloor PolishedBlack; ClubThrow the cream Fabric, opaque; ClubBottles
+(soju, brown and crystal glass) and Coats, in turn.
 Build code reads all of these from ServerStorage.DalbitBuild.Kit
 (Kit.Palette, Kit.Finish).
 The context (section 20) reuses Kit.Palette and adds its own finishes in
@@ -481,9 +583,11 @@ in section 20. Changing them needs the user's approval too.
 -------
 Orthogonal, on one grid. Curves only for signature elements: the cylindrical
 mega-columns and the grill hoods. Furniture is chunky and rectilinear, no thin
-spindly legs. UMBRA exception (U1, U16): round tables, and its seat clusters
-turned off the grid (UMBRA_TILT_S/M/L 12, 20, 25 degrees); the rest of the
-building stays square.
+spindly legs. Two exceptions, each for its own venue: UMBRA (U1, U16), round
+tables and its seat clusters turned off the grid (UMBRA_TILT_S/M/L 12, 20, 25
+degrees); ECLIPSE (DECISIONS "ECLIPSE detail" 16), round high-tops, cocktail
+tables and stools that echo the halo's rings and the corona overhead, and the
+drink-ledge rings round its columns. The rest of the building stays square.
 
 
 9. LIGHT
@@ -492,28 +596,75 @@ Time of day       Fixed golden hour into dusk.
 Rule              All architectural light is hidden: coves, wall washers,
                   glowing panels, the light shaft. The only visible fixtures
                   are the grill hoods / pendants and a few small brass lamps;
-                  in UMBRA only, its chandeliers and small gold lamps (U2).
-                  One warm colour temperature everywhere except inside
-                  ECLIPSE (below).
+                  in UMBRA only, its chandeliers and small gold lamps (U2);
+                  in ECLIPSE only, its light rig and table pucks. One warm
+                  colour temperature everywhere except inside ECLIPSE
+                  (below).
 Mood by zone      Main floor bright and open; lower floor dark and intimate;
                   club and speakeasy dimmest.
 Light colour      255,196,140 (about 2800 K) for every light; a seated hood
                   warms to 255,176,112. The one exception is fire: grill
                   ember PointLights are 255,156,84.
-ECLIPSE           The one zone exception, inside the club only: white-only
-                  LED strips overhead, running north-south across the room,
-                  with rave motion (strobes, chases, pulses) driven by the
-                  music (DECISIONS F14): nine exposed LedWhite Neon strips
-                  flush under the ceiling, each with a white SurfaceLight
-                  (Kit.LightColorLed, the LedWhite colour), looped by the
-                  StripMotion script on each client, which scales each lit
-                  strip and its light by the level of the club's set. The
-                  flush door keeps them unseen from HWA.
+ECLIPSE           The one zone exception, inside the club only (B3, F14;
+                  DECISIONS "ECLIPSE detail" 6, 10b, 14, 15, 17): a colour
+                  wash driven by the music, one saturated colour at a time,
+                  violet (Kit.LightColorUv) or deep blue
+                  (Kit.LightColorBlue), changing every 16 bars at most (a
+                  crossfade) and cutting on each drop; and fixed white
+                  (Kit.LightColorLed) for the halo, the corona and the
+                  table pucks, a constant moon over a changing room. The
+                  haze glows in the wash's colour (self-lit, no light
+                  instances), breathing with the set's swell (the raw
+                  level smoothed twice over HALO_SWELL_TAU, mapped over
+                  HALO_LEVEL_LO..HI, the swell's own p5..p95), lifted by
+                  HAZE_WASH_BURST on a burst; the mist is a steady faint
+                  white. At rest the eight moving heads (ClubHead
+                  SpotLights, shadowed: the user's choice) open wide and
+                  dim (WASH_ANGLE, WASH_LEVEL, their light dying out at the
+                  pit floor), rimming heads and shoulders from above in
+                  the room's colour, two hot lenses walking round the
+                  halo; the four par cans (ClubPar, no shadows) add a soft
+                  rim. In the set's louder passages (the swell over
+                  HEAD_BEAM_SWELL) the heads show soft visible shafts. On
+                  a burst (a drop, or a peak by CLUB_BURST_*, about five a
+                  minute) they narrow to their ClubHead cone, their pools
+                  and the VIP sweep show, and the shafts flare to full;
+                  every shaft ends a standing head plus LASER_HEAD_CLEAR
+                  over the floor it aims at. On a drop the heads flash
+                  white where they point and the six strobes (ClubStrobe,
+                  no shadows) flash straight down; flashes come at most
+                  FLASH_MAX_RATE (3) a second, the user's cap. The two
+                  lasers on the DJ stacks fan 7 blue Beam lines each: dark
+                  between bursts, full through a burst, fading over
+                  LASER_FADE; every beam tilts upward, stays at or above
+                  LASER_MIN_Z (a head standing on a counter on the VIP
+                  ledge, plus LASER_HEAD_CLEAR) along its whole length and
+                  ends where it hits (the user's rule, DECISIONS
+                  "ECLIPSE detail" 10b). The halo's glow lines and the
+                  corona are lit parts that breathe with the swell (from
+                  HALO_GLOW_MIN of full; the corona at CORONA_GLOW of the
+                  halo's glow), the corona over 8 Corona SurfaceLights
+                  facing down (Range 16, shadowed: the user's choice).
+                  Each table puck holds unshadowed white lights whose
+                  range stops short of the floor (PUCK_REACH): the top,
+                  glasses and hands, faces faintly. The LED wall and the
+                  console's LED face sit low (LED_BASE) and rise to
+                  LED_PEAK only on peaks. Small white LED lights without
+                  shadows: the VIP rail strips, the service bar's and
+                  back-bar's lines, the banquette toes, the coffee tables'
+                  under-glow, the champagne wall and the photo wall; lit
+                  parts only: the pit and lounge nosings, the north
+                  glass's lines and the flush door's frame. ClubRig drives
+                  the rig on each client from the club's set (section 13).
+                  The flush door keeps the club unseen from HWA: its LED
+                  frame, its plaque and the violet leak under it are all
+                  that shows there.
 Neon              The only self-lit material. Use it only recessed and at low
                   value (Glow and Embers in section 7); real illumination
                   comes from SurfaceLight / SpotLight / PointLight. The
-                  exceptions are ECLIPSE's exposed LED strips (F14) and
-                  UMBRA's chandelier cores.
+                  exceptions are ECLIPSE's exposed LED (the halo's glow
+                  lines, the corona, its LED lines, panels, lenses and
+                  pucks) and UMBRA's chandelier cores.
 Fixtures          Every light is built by Kit.light from its fixture type's
                   Kit.Light entry (class, brightness, range, angle, face,
                   shadows): grill hoods (HoodLight SpotLight 3 / 16 / 60 deg)
@@ -524,8 +675,9 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   wordmark washers; table lamps (main lounge, bar lounge,
                   UMBRA); the HWA coves; the back-bars; the communal trench;
                   UMBRA's chandeliers, sconces and banquette panels;
-                  ECLIPSE's strips, rail strips and LED edges. 201 lights,
-                  180 of them casting shadows; small accent lights (a few
+                  ECLIPSE's rig, pars, corona, pucks, rail strips and LED
+                  edges. 270 lights, 187 of them
+                  casting shadows; small accent lights (a few
                   studs of range, or behind fabric) cast none. A part with
                   a light inside it casts no shadow (lamp shades,
                   chandelier cores), or it would box the light in.
@@ -580,12 +732,22 @@ Behaviour         Every grill table responds (SeatResponse) while any Seat
 -------------
 Main floor: oak chairs, built-in oak banquettes, dark-stone standing tables
 in the hall. Lower floor: in HWA walnut chairs, bar stools on black posts, low
-block stools and seat blocks; in ECLIPSE black U booths and stools; in UMBRA
-big teal velvet lounge chairs (4 x 4) and a sofa round small round tables,
-teal banquettes, U booths and bar stools, lacquer frames, gold trims. Lounge:
-low cream-upholstered sofas on oak. Portal cabanas: oak frames with cream
-fabric that sways in the wind. Portal ends: oak loungers with cream cushions,
-long dark-stone benches.
+block stools and seat blocks; in UMBRA big teal velvet lounge chairs (4 x 4)
+and a sofa round small round tables, teal banquettes, U booths and bar stools,
+lacquer frames, gold trims; in ECLIPSE black leather (ClubLeather) with matte
+black piping, brass trim and polished black stone tops: round bar stools (a
+welted cushion on a swivel, a turned post, a footring, a disc base on sabots),
+square counter stools (splayed tapered legs on sabots, a brass front
+stretcher), round high-tops on turned pedestals with brass footrings, leaning
+ledges and column rings with brass foot rails, low tufted banquettes and
+sunken-lounge sofas with throw cushions and lit toes, round cocktail tables
+and lit coffee tables, U booths with tufted backs and lit plinths,
+counter-height rail tables, the service bar's reeded front and under-bar kit,
+and a white table puck on every bar-height and lounge table. ECLIPSE's
+families are parametric constructors (section 17) that the later fit-out
+phases reuse. Lounge: low cream-upholstered sofas on oak. Portal cabanas: oak
+frames with cream fabric that sways in the wind. Portal ends: oak loungers
+with cream cushions, long dark-stone benches.
 
 
 13. MOTION
@@ -605,6 +767,27 @@ Air taxis         8 craft on 3 fixed closed routes (ContextPlan.ROUTES:
                   same sky. The server's craft stay parked at their
                   routes' waypoints, so nothing replicates and the
                   snapshot stays stable. Section 20.
+ECLIPSE           The one exception to slow and small, inside the club
+                  only. ClubRig, a Script with RunContext Client in the
+                  Eclipse zone's Rig model, moves and lights the rig on each
+                  client from the club's set (an AudioAnalyzer off its
+                  AudioPlayer, before distance and muffling): the heads
+                  scan with speed and spread following the set's energy
+                  (smoothed over MOTION_SMOOTH), easing toward their
+                  targets under their speed caps, and flash where they
+                  point on a drop; the two heads nearest the VIP ledge
+                  sweep it in turn; the wash changes colour on phrases and
+                  drops; the beams, the lasers and the haze follow the
+                  swell and the bursts; the LED walls, the halo's glow, the
+                  corona, the north glass's lines and the door leak follow
+                  the level. The haze puffs drift and turn slowly; the mist
+                  drifts the same way, steady. The clock runs on frame time
+                  and drifts toward workspace:GetServerTimeNow(), so every
+                  player sees about the same show. The rig's Cue attribute
+                  (Music, Scan, Strobe, Hold, Off) is phase 6's hook for DJ
+                  and staff control. Parts are anchored and move by CFrame
+                  from the rest pose the server keeps, so nothing
+                  replicates and the snapshot stays stable.
 
 
 14. SOUND
@@ -638,8 +821,11 @@ UI is minimal and editorial: off-white and charcoal panels, thin brass rules,
 clean sans-serif with a Korean typeface for headings, food-photograph item
 cards. The brand is a discreet brass wordmark, "달빛 · DALBIT" (Korean +
 Latin), at the core door and on the host desk (brass text on a dark-stone
-plate) and on the mega-deck band facing the city. It is the only sign in the
-building: the venue names HWA, UMBRA and ECLIPSE appear only in the UI.
+plate) and on the mega-deck band facing the city. It is the house's only sign.
+The venues' names stay quiet: ECLIPSE shows its name on a small backlit plaque
+beside its flush door and on the lit wordmark photo wall in its vestibule
+(DECISIONS "ECLIPSE detail" 9b); phase 5c3 adds the other subtle signs (HWA,
+restrooms, stairs and floors; nothing for UMBRA).
 
 
 16. SKYLINE (2100)
@@ -799,11 +985,15 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
        Raft       raft (with cut-outs round columns: fascia, recessed
                   brass line, hangers moved clear), raftLights (downlight
                   carriers round the cut-outs), soffit, soffitLights
-       Furniture  chair, stool (post or block), grillTable (12 x 6 or
-                  8 x 5, hood or vent, a hood on a rod from a ceiling
-                  (zRaft), seating response, chair finish,
-                  each long side chairs, none or a caller's seat builder),
-                  tableGeometry (shared with the table settings), cabana
+       Furniture  chair, stool (post, block, bar or counter, with back,
+                  footring, swivel and joinery options), booster, highTop
+                  (A7 top, spider, turned pedestal, footring, its stools),
+                  grillTable (12 x 6 or 8 x 5, hood or vent, a hood on a
+                  rod from a ceiling (zRaft), seating response, chair
+                  finish, each long side chairs, none or a caller's seat
+                  builder), tableGeometry (shared with the table
+                  settings), cabana; cushion, footring, turnedPost and
+                  discBase shared with the other families
        Fitout     block (recessed kick, panel seams, brass line), wordmark,
                   channel, standingTable, sofa, loungeTable, lamp,
                   banquette and banquetteSeat, tree (seeded, angular,
@@ -816,9 +1006,27 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   bookcaseLayout, place (turns a model built about the
                   origin onto a plan point and yaw), roundTable,
                   chandelier, rug, soffit (bulkhead with reveal), pilaster,
-                  sconce, backlitPanel
+                  sconce, backlitPanel; tufts, cushionRow, pedestal,
+                  tableTop (A7 edge band, border and inlay), ledge,
+                  ledgeRing, loungeBanquette, counterTable, barCounter,
+                  barWorkZ, underBar and underBarLayout; roundTable,
+                  loungeTable, booth (A11) and backBar take opts
+       Club       ECLIPSE: halo (the nested rings: band pieces, glow
+                  lines, joint collars, ring clamps and cables, carrying
+                  the heads, strobes and par cans), corona (the white oval
+                  in sag-limited pieces and its hidden light carriers),
+                  movingHead (with its burst beams), strobe, washPar,
+                  hazeBox (a haze or mist emitter box), lineArray,
+                  ceilingSpeaker, wallSpeaker, monitor, speakerStack,
+                  djGear, ledWall, laser, hazeMachine, pitNosings,
+                  doorFace (LED frame, violet leak, plaque), glassLines,
+                  lectern (host stand, podium), decorDoor, bottleWall,
+                  coatCheck, photoWall, acousticPanels, mirrorPanels,
+                  rimLines, beerTower, tablePuck and puckBeside
        Props      tableware, cookware, food, bottles, tumblers, shakers,
-                  books, menus, DJ gear and a grill table's setting; every
+                  books, menus, DJ gear, a grill table's setting, and
+                  ECLIPSE's bottle service, champagne, spirits, sparklers,
+                  flutes, ice buckets, tea lights and jiggers; every
                   prop a plain block or
                   cylinder, decor (no collision, no touch), no shadow
        SeatResponse  Script template cloned into every grill table: hood
@@ -832,15 +1040,61 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   pathfinding gate); parts under a "Carry" ObjectValue (the
                   books) move with it; the attribute Open tells whether it is
                   open.
-       StripMotion  Script template (RunContext Client) cloned into
-                  ECLIPSE's Strips model (streamed whole, Atomic): chase,
-                  strobe and pulse in a loop (STRIP_* timings, as
-                  attributes), each lit strip and its SurfaceLight scaled by
-                  the club's set (an AudioAnalyzer off its AudioPlayer).
+       ClubRig    Script template (RunContext Client) cloned into the
+                  Eclipse zone's Rig model (streamed whole, Atomic): the
+                  rig's motion and light from the club's set (sections 9,
+                  13), the cues on the rig's Cue attribute, its values as
+                  attributes Build writes from Kit, and ObjectValues to the
+                  set's AudioPlayer (Music) and the door leak (Door).
        ClubMuffle  Script template (RunContext Client) cloned into the
                   club's sound: sets its fader and filter by where the
                   listener is and whether the flush door is open (section
                   14).
+   ECLIPSE's rig values live in Plan and Kit.Detail, each with its reason
+   (docs/detail-notes/5c1.md lists them all):
+     halo       Plan HALO_OUTER and HALO_INNER, and per ring the fixtures'
+                and cables' parametric angles (HALO_*_HEADS, *_STROBES,
+                *_CABLES), WASH_PARS; Kit HALO_W, HALO_D, HALO_SEG,
+                HALO_SAG, HALO_ARC_STEPS, HALO_COLLAR and HALO_LIFT;
+                derived HEAD_HANG, HALO_Z (CLUB_RIG_MIN_Z + HEAD_HANG +
+                HALO_LIFT) and HALO_TOP, which Kit asserts stays
+                HALO_CEIL_CLEAR under the corona's plane; the swell's
+                HALO_LEVEL_LO and HALO_LEVEL_HI (its p5 and p95 over one
+                loop of the set), HALO_SWELL_TAU and HALO_GLOW_MIN.
+     corona     Plan CORONA (derived from DANCE) and CORONA_LIGHTS; Kit
+                CORONA_GLOW (its glow as a fraction of the halo's) and
+                Kit.Light.Corona; its pieces GLOW_W wide and DIFFUSER_T
+                thick, cut by the halo's HALO_SAG rule.
+     bursts     DROP_FAST, DROP_SLOW, DROP_RATIO, DROP_TIME,
+                DROP_COOLDOWN; CLUB_BURST_RATIO, CLUB_BURST_SWELL,
+                CLUB_BURST_HOLD, CLUB_BURST_COOL.
+     wash       WASH_ANGLE, WASH_LEVEL, derived WASH_RANGE, WASH_LENS,
+                WASH_CORE_TURN, WASH_CORE_SHARP, WASH_BPM, WASH_BEATS,
+                WASH_PHRASE_MIN, WASH_PHRASE_MAX, WASH_FADE_BARS; the head
+                beams' BEAM_T, BEAM_GLOW_T, BEAM_GLOW_W, BEAM_CORE_W,
+                BEAM_BRIGHTNESS, BEAM_CAP, BEAM_FADE_STEPS, HEAD_BEAM_SOFT,
+                HEAD_BEAM_SWELL, derived BEAM_HEAD_CLEAR, BEAM_REF_LEN and
+                HEAD_BEAM_EASE; the haze's HAZE_WASH_DENSITY, HAZE_WASH_T,
+                HAZE_WASH_BRIGHTNESS, HAZE_WASH_BURST, HAZE_RINGS,
+                HAZE_RING_FALL, HAZE_WASH_DRIFT, HAZE_WASH_SPIN,
+                HAZE_WASH_FADE, derived HAZE_WASH_LO and HAZE_WASH_HI; the
+                mist's HAZE_MIST_DENSITY, HAZE_MIST_T and
+                HAZE_MIST_BRIGHTNESS; the pars' PAR_R, PAR_L and
+                Kit.Light.ClubPar.
+     lasers     Kit LASER_BEAMS, LASER_FAN, LASER_SWEEP, LASER_PERIOD,
+                LASER_TILT, LASER_TILT_PERIOD, LASER_WIDTH, LASER_T and
+                LASER_HEAD_CLEAR; derived LASER_FADE (MOTION_SMOOTH / 2,
+                at least 1 / FLASH_MAX_RATE), LASER_RISE, LASER_MIN_Z
+                (VIP_RISE + COUNTER_Z + AVATAR_H + LASER_HEAD_CLEAR) and
+                LASER_MAX_REACH (the club box's diagonal).
+     pucks      PUCK_R, PUCK_H, PUCK_GAP, PUCK_SET and PUCK_REACH;
+                Kit.Light.TablePuck, TablePuckLow and TablePuckUp.
+     the rest   Plan CLUB_RIG_MIN_Z (twice AVATAR_H), CLUB_RIG_GRID (the
+                rigging grid the line arrays and the VIP speakers stand
+                on) and CLUB_ARRAYS; Kit HEAD_* (sizes, speeds, scan, the
+                VIP heads), FLASH_MAX_RATE, FLASH_ON, LEVEL_SMOOTH,
+                MOTION_SMOOTH, CLOCK_RESYNC, CLUB_PEAK_FALL, CLUB_QUIET,
+                LED_BASE, LED_PEAK, LED_KNEE and LED_DIM.
    Lights: every fixture builds its light (Kit.light from Kit.Light); no
    build step leaves one out.
    Build code holds no plan coordinates or finish values: layout changes go
@@ -882,20 +1136,33 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    of DalbitContext, its snapshot compared with an unparented build, and
    Workspace.Dalbit.Building's snapshot unchanged. Recipes in
    docs/TOOLING.md.
+8. Modules reach the place through Rojo: default.project.json at the repo
+   root maps the 22 module scripts of ServerStorage.DalbitBuild (19) and
+   ServerStorage.DalbitContext (3) and this README to their mirrors, and
+   nothing else (never the building). While rojo serve is connected,
+   each saved mirror writes into the place at once. Only the builder holding
+   the place runs and connects it, with Two-Way Sync off, and disconnects it
+   at its phase commit and before a pause. Rojo never deletes an instance it
+   does not map. The README's mirror reaches it through a .server.lua symlink.
+   Recipes in docs/TOOLING.md and docs/detail-notes/rojo-setup.md.
 
 
 18. CURRENT BUILD: SHELL AND FIT-OUT OF BOTH FLOORS
 ---------------------------------------------------
 Workspace.Dalbit.Building, built by Build.building: the whole 240 x 240 plate,
 both floors, fitted out: the main floor, portal and east wing (phase 3) and
-the lower floor (phase 4), lit and with sound (phase 5b). 7,627 parts, all
-anchored, 201 lights and 103 audio instances (snapshot 7,931 lines, checksum
-259199450). The lower-floor fit-out adds 2,061
-parts over phase 3's 5,552 lines (phase target <= 2,400).
-studio/snapshots/building.txt holds this snapshot. One folder per
-system; the fit-out sits in zone folders inside them, props in each zone's
+the lower floor (phase 4), lit and with sound (phase 5b), with ECLIPSE in full
+detail (phase 5c1). 13,178 parts, all anchored, 270
+lights (187 casting shadows) and 103 audio instances (snapshot
+13551 / 766342801, lines / checksum). The cap is 80,000 parts for Dalbit and
+the context together. studio/snapshots/building.txt holds phase 5b's text
+(7,931 lines, checksum 259199450); from phase 5c1 on, the gate is the count
+and checksum computed in Studio (docs/detail-notes/5c1.md records them), and
+phase 5s replaces the text files with per-model checksum tables. One folder
+per system; the fit-out sits in zone folders inside them, props in each zone's
 Props folder:
-  Structure  Mega-decks below (-12..0, dropped under the dance pit) and
+  Structure  Mega-decks below (-12..0, dropped under the dance pit and the
+             sunken lounge) and
              above (68..80) with board-formed edge bands and the recessed
              brass line on all four faces; main slab (16.2..19.8) with the
              stair void, a shallow recess under each water channel
@@ -948,7 +1215,9 @@ Props folder:
              ECLIPSE Black; UMBRA's and ECLIPSE's run to the facade
              mullions); the dance pit (riser, step at -1, floor at -2, step
              and floor PolishedBlack, glass rim rail on the step with the
-             plan's three openings); the VIP ledge (+1, glass rails outside
+             plan's three openings); the sunken lounge (SunkenLounge: its
+             floor at -1 and four risers, the EclipseFloor cut round it);
+             the VIP ledge (+1, glass rails outside
              its north, west and east edges, open at x 186-192); perimeter
              walls behind the facade along HWA only (none along ECLIPSE and
              UMBRA, open to their tinted glass); the bar-lounge wall and the
@@ -966,10 +1235,22 @@ Props folder:
              trench, 32 stools; settings, meat), BarLounge 80 + Props 30
              (five groups with lamps; bottles, tumblers), Rooms 385 + Props 88 (eight
              4-seat grill tables with hoods and the seating response,
-             screens; settings), HwaCoves 15, Eclipse 95 + Props 74
-             (strips with StripMotion, DJ platform, VIP booths and rail
-             strips, service bar, coat check, podium; DJ gear, bottles,
-             tumblers), Umbra 830 + Props 209 (bulkhead, coffers, ten
+             screens; settings), HwaCoves 15, Eclipse 5,027 +
+             Props 682 (the DJ platform with its gear,
+             stacks and monitors; the VIP booths, rail strips, rail
+             tables, host stand, restroom door and champagne wall; the
+             service bar with its stools, under-bar kit and back-bar; the
+             coat check, podium and photo wall; pit and wall ledges,
+             column rings, high-tops and standing tops, banquettes and
+             cocktail tables, the lounge's sofas and coffee tables, each
+             table with its pucks, mirrors, acoustic panels; the door
+             face, pit nosings, speakers and haze machines; the Rig model
+             with the halo, its heads, strobes and par cans, the corona,
+             the Wash model's haze and mist boxes, the line arrays, the
+             LED wall and face, the lasers, the north glass's lines and
+             ClubRig; bottle service, champagne, bottles, coat-check
+             props and tea lights), Umbra 830 + Props 209 (bulkhead,
+             coffers, ten
              chandeliers, nine clusters with rugs, two banquette runs,
              three booths, the bar, two potted trees, pilasters and
              sconces, the two bookcase doors with DoorSwing; bottles,
@@ -984,7 +1265,7 @@ Props folder:
 Every grill table (48: 26 indoor on the main floor, 6 terrace, 8 east wing,
 8 in the private rooms) has the seating response. Three swing doors carry
 DoorSwing (the flush door, Bookcase_Hwa, Bookcase_Eclipse); the Eclipse zone's
-Strips model carries StripMotion. Every fixture carries its light (section 9). The
+Rig model carries ClubRig. Every fixture carries its light (section 9). The
 shell's lines equal the full-shell build except, from phase 3, the slab
 recess, the floor tiles trimmed to the channels and the slice terrace grill's
 vent (VENT_Z, VENT_T, VENT_BRASS), and, from phase 4 (each traced): the eight
@@ -993,27 +1274,57 @@ pieces and floor in PolishedBlack; UMBRA's walls in Lacquer, the bar-lounge
 wall's and partition's ends run on to the mullions; FlushDoorLeaf parked on
 the HWA face; PerimeterNorth_Eclipse, PerimeterEast_Eclipse,
 PerimeterSouth_Umbra and PerimeterEast_Umbra gone; EclipseFloor and
-UmbraFloor run on to the glass; the five tinted lower panes. The shell's lawn
-chunk is named LawnBed.
+UmbraFloor run on to the glass; the five tinted lower panes; and, from phase
+5c1 (traced): MegaDeckBelow's north strip split round BodyUnderLounge under the
+sunken lounge, and EclipseFloor cut round the lounge. The shell's lawn chunk is
+named LawnBed.
 Outside the building: Workspace.README, ServerStorage.DalbitBuild (Plan, Kit,
 Snapshot, Build with Structure, Facade, Surfaces, Raft, Furniture, Walls,
-Core, Stair, Fitout, Props, SeatResponse, DoorSwing, StripMotion, ClubMuffle),
-ServerStorage.DalbitContext (ContextPlan, Context, TaxiMotion) and
+Core, Stair, Fitout, Props, Club, SeatResponse, DoorSwing, ClubMuffle,
+ClubRig), ServerStorage.DalbitContext (ContextPlan, Context, TaxiMotion) and
 Workspace.DalbitContext (the context, section 20), Lighting (Sky,
 Atmosphere, Bloom, SunRays, ColorCorrection), SoundService (acoustic
-simulation on). ServerStorage holds DalbitBuild and DalbitContext only.
+simulation on). ServerStorage also holds the 5c1 backups, deleted under
+docs/prompts/10-preview-publish.md after the director's review:
+Building_Phase5b (7931 / 259199450), Building_5c1Rig (9276 / 750619669),
+Building_5c1Furniture (13286 / 591439003), Building_5c1Waves
+(14143 / 649372306), Building_5c1NoWaves (13236 / 717942931),
+Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
+(13400 / 263282296).
 
 
 19. OPEN ITEMS
 --------------
 - Lighting cost on players' devices: Studio reads only RenderCPU (7.9 ms
-  in every zone with all 201 lights, 180 casting shadows, and sound); shadow
-  maps cost mostly GPU, which reads 0 in Studio. The user checks a published
-  client with F9 / MicroProfiler; if it is heavy, turn shadows off by class
-  in Kit.Light (embers first, then lamps, then raft downlights). Clients
-  below graphics quality 4 drop shadows themselves.
+  in every zone with phase 5b's 201 lights, 180 casting shadows, and sound;
+  about 5-6 ms in ECLIPSE with the wash and its haze, the haze adding at most
+  about 1.5 ms); shadow maps and particles cost mostly GPU, which reads 0 in
+  Studio. The building has 270 lights, 187
+  casting shadows, ECLIPSE's 8 moving heads and 8 corona lights among them by
+  the user's choice. The user checks a published client with F9 /
+  MicroProfiler; if it is heavy, turn shadows off by class in Kit.Light
+  (embers first, then lamps, then raft downlights). Clients below graphics
+  quality 4 drop shadows themselves. Phase 5c has no frame-time gate (the
+  user's choice).
+- Bloom on ECLIPSE's dark saturated colours: the violet and blue Neon
+  lenses and the coloured haze may bloom weakly, or not at all on some
+  devices; judge them in the published client.
 - Music audition: the five tracks were picked by length, library and title
   (Kit.Sound); the user reviews them in Play and may swap any.
+- Console errors: three "Asset type does not match" errors for
+  rbxassetid://203785492 in Studio. The id is in no property of the place's
+  86,635 instances and in none of its 345 scripts, and the errors start as
+  Studio's plugins load: Studio or a plugin, not the place.
+- Kit.Detail.CORDLESS_H has no user (Club.lectern uses CORDLESS_R,
+  CORDLESS_SHADE_H and CORDLESS_STEM_R); remove it in a later phase.
+- facingSide exists twice: Build's local (strict on -90) and Fitout's
+  export (mod 360). Build's could call Fitout's with identical output.
+- ECLIPSE's cocktail and coffee tables are about 20 and 13 parts, under
+  the 40-80 target for tables (small, low pieces); more detail on request.
+- ClubMirror is Water, a smoked mirror; a true silver mirror needs a new
+  palette entry (the user's call).
+- luau-analyze reports Fitout as "too complex to typecheck" (a
+  type-inference limit; it builds and runs).
 - Private-room screens glow with their rooms' light; glowing only when a
   room is occupied is phase 6 gameplay.
 - The channel water still reads dark: it is opaque reflective Glass, so
