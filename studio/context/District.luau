@@ -25,7 +25,7 @@ local District = {}
 
 -- Finishes: palette entries, and two compositions of a palette material with a palette colour (no new
 -- colour): the road is asphalt in the Charcoal walls' colour, the centre line the tableware's paint in
--- brass's colour. The signal lenses' lit colours are palette colours (CarMotion lights them).
+-- brass's colour. The signal lenses' lit colours are Context.Finish's signal entries (CarMotion lights them).
 local F = {
 	Road = { M.Asphalt, P.Charcoal[2] },
 	Paving = P.Paving,
@@ -59,9 +59,10 @@ local F = {
 	LampLens = P.Glow,
 }
 District.Finish = F
+local CF = Context.Finish
 District.LitColor = {
-	red = P.Kimchi[2], amber = P.Gold[2], green = P.ExitGreen[2], arrow = P.ExitGreen[2],
-	walk = P.ExitGreen[2], dont = P.Kimchi[2],
+	red = CF.SignalRed[2], amber = CF.SignalAmber[2], green = CF.SignalGreen[2], arrow = CF.SignalGreen[2],
+	walk = CF.SignalGreen[2], dont = CF.SignalRed[2],
 }
 
 -- Out of reach (heads, arms, canopies, lenses, markings): no collision. Uprights a walker meets at street level

@@ -508,7 +508,7 @@ STAIRS = [
     ("S-H1", (262, -60, 276, -12), "S", "street", "deck"),
     ("S-H2", (340, -302, 388, -288), "W", "street", "deck"),
     ("S-H6", (-200, -300, -152, -286), "E", "street", "deck"),
-    ("S-JADE", (362, -146, 376, -98), "N", "street", "deck"),
+    ("S-JADE", (362, -148, 376, -100), "N", "street", "deck"),
     ("S-E", (636, -84, 650, -36), "S", "street", "deck"),
     ("S-H5", (194, 466, 242, 480), "E", "street", "deck"),
     ("S-GUREUM", (-30, 492, -16, 540), "N", "street", "deck"),
@@ -2308,6 +2308,18 @@ def g_split_long(r, axis_max):
 PIT = (min(u[0] for u in MARKET_UNITS), SUNKEN[1], max(u[2] for u in MARKET_UNITS), SUNKEN[3])
 
 
+def g_pavilions():
+    """Step B's street lobby pavilions (DETAIL_BUILDINGS lobby): w wide, proj deep off each near tower's lobby face."""
+    L = DETAIL_BUILDINGS["lobby"]
+    out = []
+    for n in NEAR:
+        x, y = lobby_point(n)
+        w, p = L["w"], L["proj"]
+        out.append(dict(N=(x - w / 2, y, x + w / 2, y + p), S=(x - w / 2, y - p, x + w / 2, y),
+                        E=(x, y - w / 2, x + p, y + w / 2), W=(x - p, y - w / 2, x, y + w / 2))[LOBBY_FACE[n]])
+    return out
+
+
 def g_district_bounds():
     rs = [b["rect"] for b in BLOCKS] + list(edge_strips().values()) + list(roadways().values())
     r = (min(q[0] for q in rs), min(q[1] for q in rs), max(q[2] for q in rs), max(q[3] for q in rs))
@@ -2835,8 +2847,8 @@ def g_escalators(bld):
     ew = G["esc"]["w"]
     run = DECK_Z * TREAD
     lots = [b["rect"] for b in bld if b["level"] == "street"]
-    hard = list(roadways().values()) + lots + [s[1] for s in STAIRS] + [PIT, POOL, SHELTER]
-    hard += [r for _, r in sidewalk_rects()] + list(edge_strips().values())
+    hard = list(roadways().values()) + lots + [s[1] for s in STAIRS] + [PIT, POOL, SHELTER] + g_pavilions()
+    sidewalks = [r for _, r in sidewalk_rects()] + list(edge_strips().values())
     hard += [c for nd in NODES.values() for _, c, _ in crosswalks(nd)]
     out = {}
 
@@ -2846,16 +2858,25 @@ def g_escalators(bld):
         n = max(1, int(math.dist(a[:2], b[:2])))
         return any(contains(c, a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n + 1))
 
+    def lands(c, hi, deck):
+        """c's high end lies on deck's facing edge, its whole width on it."""
+        e = dict(N=c[3], S=c[1], E=c[2], W=c[0])[hi]
+        f = dict(N=deck[1], S=deck[3], E=deck[0], W=deck[2])[hi]
+        lo, up = (c[0], c[2]) if hi in "NS" else (c[1], c[3])
+        d0, d1 = (deck[0], deck[2]) if hi in "NS" else (deck[1], deck[3])
+        return abs(e - f) < 1e-6 and d0 - 1e-6 <= lo and up <= d1 + 1e-6
+
     def clear(c, hi, deck, taken):
-        land = stair_landing(("", c, hi, "", ""), "high")
-        if not overlaps(grow(land, 1e-6), deck) or any(overlaps(c, q) for q in hard + taken):
+        if not lands(c, hi, deck) or any(overlaps(c, q) for q in hard + taken):
             return False
-        for _, al in ALLEYS:            # an alley it stands in keeps its minimum width
-            if overlaps(c, al):
-                i = inter(c, al)
-                left = narrow(al) - (i[3] - i[1] if al[2] - al[0] > al[3] - al[1] else i[2] - i[0])
-                if left < MIN_WIDTH["alley"]:
-                    return False
+        # a sidewalk or alley it stands in keeps its minimum width beside it
+        for kind, rs in (("sidewalk", sidewalks), ("alley", [r for _, r in ALLEYS])):
+            for al in rs:
+                if overlaps(c, al):
+                    i = inter(c, al)
+                    left = narrow(al) - (i[3] - i[1] if al[2] - al[0] > al[3] - al[1] else i[2] - i[0])
+                    if left < MIN_WIDTH[kind]:
+                        return False
         if any(crosses(c, a, b) for a, b in walks):
             return False
         top = G["esc"]["land"]
@@ -3072,7 +3093,7 @@ def g_column_free(x, y, esc, bld):
     bad = list(roadways().values())
     bad += [c for nd in NODES.values() for _, c, _ in crosswalks(nd)]
     bad += [st[1] for st in STAIRS] + [e[0] for e in esc.values()] + [b["rect"] for b in bld if b["level"] == "street"]
-    bad += list(tower_rects().values()) + [PIT, POOL, SHELTER]
+    bad += list(tower_rects().values()) + [PIT, POOL, SHELTER] + g_pavilions()
     on_median = any(contains(grow(m, -G["curb_w"] - r), x, y) for m in medians())
     if on_median:
         bad = [q for q in bad if q not in roadways().values()]
@@ -3244,7 +3265,7 @@ def g_furniture(bld, esc, cols):
     plan = furniture()
     # what this step adds on the walks: no plan point may stand on it
     hard = [grow(e[0], 2) for e in esc.values()] + [(c[0] - 3, c[1] - 3, c[0] + 3, c[1] + 3) for c in cols]
-    hard += [grow(st[1], 2) for st in STAIRS] + [grow(SHELTER, 2)]
+    hard += [grow(st[1], 2) for st in STAIRS] + [grow(SHELTER, 2)] + [grow(r, 2) for r in g_pavilions()]
     avoid = [grow(r, 4) for nd in NODES.values() for _, r, _ in crosswalks(nd)]
     avoid += [grow(SHELTER, 4)] + [grow(r, 6) for _, r in forecourts()] + [grow(FORECOURT, -1)] + hard
     plan = [(k, p) for k, p in plan if not any(contains(a, *p) for a in hard)]
@@ -3322,18 +3343,20 @@ def g_furniture(bld, esc, cols):
                         out["bollard"].append([round(p[0], 2), round(p[1], 2)])
     # planters flank each near tower's forecourt at the lobby; a bike rack on each forecourt
     Pl = G["planter"]
+    off = DETAIL_BUILDINGS["lobby"]["proj"] + Pl["l"]       # past the lobby pavilion
     for n, r in forecourts():
         lx, ly = lobby_point(n)
-        if r[2] - r[0] < r[3] - r[1]:
-            yy = ly + (Pl["l"] if ly < r[3] - 1e-6 else -Pl["l"]) if False else (r[1] + Pl["l"] if abs(ly - r[1]) < 1e-6 else r[3] - Pl["l"])
+        dx, dy = dict(N=(0, 1), S=(0, -1), E=(1, 0), W=(-1, 0))[LOBBY_FACE[n]]   # out from the lobby face
+        if dx == 0:
+            yy = ly + dy * off
             for xx in (r[0] + Pl["w"], r[2] - Pl["w"]):
                 out["planter"].append([round(xx, 2), round(yy, 2), 0, 1])
-            out["rack"].append([round(r[0] + Pl["w"], 2), round((r[1] + r[3]) / 2, 2), 0, 1])
+            out["rack"].append([round(r[0] + Pl["w"], 2), round(ly + dy * (off + Pl["l"]), 2), 0, 1])
         else:
-            xx = r[0] + Pl["l"] if abs(lx - r[0]) < 1e-6 else r[2] - Pl["l"]
+            xx = lx + dx * off
             for yy in (r[1] + Pl["w"], r[3] - Pl["w"]):
                 out["planter"].append([round(xx, 2), round(yy, 2), 1, 0])
-            out["rack"].append([round((r[0] + r[2]) / 2, 2), round(r[1] + Pl["w"], 2), 1, 0])
+            out["rack"].append([round(lx + dx * (off + Pl["l"]), 2), round(r[1] + Pl["w"], 2), 1, 0])
     out["rack"].append([SHELTER[0] - G["rack"]["l"], (SHELTER[1] + SHELTER[3]) / 2, 1, 0])
     out["bin"].append([SHELTER[2] + G["bin"]["w"] * 2, (SHELTER[1] + SHELTER[3]) / 2, 0, -1])
     return out
@@ -3385,10 +3408,14 @@ def check_ground(bld):
     nl = len(g["furniture"]["lamp"])
     print(f"    street lamps: {nl} (one per {walk_len / nl:.0f} of block sidewalk; edge strips at {G['lamp']['edge_step']})")
     print(f"    escalators: " + ", ".join(f"{k} {v[0]} up {v[1]}" for k, v in g["esc"].items()))
-    under = [n for n, r, hi in [(st[0], st[1], st[2]) for st in STAIRS if st[4] == "deck"] +
-             [(k, v[0], v[1]) for k, v in g["esc"].items()] if any(overlaps(r, d) for _, d, _ in DECK)]
-    if under:
-        print(f"    note: these reach under the deck's edge (their top step overlaps its slab): {', '.join(under)}")
+    under = [n for n, r in [(st[0], st[1]) for st in STAIRS] + [(k + " escalator", v[0]) for k, v in g["esc"].items()]
+             if any(overlaps(r, d) for _, d, _ in DECK)]
+    ok &= report(not under, "no stair or escalator reaches under a deck span (each meets its deck edge flush)" +
+                 ("" if not under else ": " + ", ".join(under)))
+    pav = [k for k, pts in g["furniture"].items() for q in pts if any(contains(r, q[0], q[1]) for r in g_pavilions())]
+    pav += ["column" for c in g["deck"]["cols"] if any(contains(grow(r, G["col_r"]), c[0], c[1]) for r in g_pavilions())]
+    ok &= report(not pav, "nothing of the ground stands in a street lobby pavilion (step B's)" +
+                 ("" if not pav else ": " + ", ".join(pav)))
     return ok
 
 
