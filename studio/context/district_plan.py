@@ -1263,8 +1263,10 @@ def st_walk_zone(rect, side, sw, c0, c1):
 
 def st_joints(cuts):
     """The sidewalks' paving joints by model: strips JOINT wide on the house's paving grid (absolute multiples of
-    PAVING, so neighbouring walks line up), over each walking zone; the lines along the walk run whole, the lines
-    across stop on them (tees); every strip is cut round `cuts` (grates, stairs, columns, pavilions, the shelter)."""
+    PAVING, so neighbouring walks line up), over each walking zone. The lines along the walk run whole but round
+    `cuts` (grates, stairs, columns, pavilions, the shelter), each piece ending on a cross line's far face, so it
+    closes that line's crossing (a tee or a corner, never a loose end beside another); the lines across run between
+    the along lines present at them (tees), and a piece that meets a cut is left out whole."""
     out = {}
     h = _JOINT / 2
     for model, rect, side, sw, c0, c1 in st_sides():
@@ -1274,21 +1276,34 @@ def st_joints(cuts):
 
         def R(p, q, s, t):
             return (p, s, q, t) if horizontal else (s, p, t, q)
+
+        def hit(q):
+            return any(overlaps(c, q) for c in cuts)
         along = [k * _PAVING for k in range(math.floor(j0 / _PAVING) + 1, math.ceil(j1 / _PAVING))
                  if j0 + _PAVING / 2 <= k * _PAVING <= j1 - _PAVING / 2]
-        strips = [R(a0, a1, c - h, c + h) for c in along]
-        bounds = [j0] + [x for c in along for x in (c - h, c + h)] + [j1]
-        for k in range(math.floor(a0 / _PAVING) + 1, math.ceil(a1 / _PAVING)):
-            a = k * _PAVING
-            if a - a0 < _PAVING / 2 or a1 - a < _PAVING / 2:
-                continue
-            for i in range(0, len(bounds), 2):
-                strips.append(R(a - h, a + h, bounds[i], bounds[i + 1]))
+        lines = [k * _PAVING for k in range(math.floor(a0 / _PAVING) + 1, math.ceil(a1 / _PAVING))
+                 if k * _PAVING - a0 >= _PAVING / 2 and a1 - k * _PAVING >= _PAVING / 2]
         rows = out.setdefault(model, [])
-        for q in strips:
-            for p in subtract(q, [c for c in cuts if overlaps(c, q)]):
-                if p[2] - p[0] > _JOINT / 2 + 1e-6 and p[3] - p[1] > _JOINT / 2 + 1e-6 and max(p[2] - p[0], p[3] - p[1]) > _JOINT:
-                    rows.append(rr(p))
+        gaps = {}                            # along line -> the cut spans it leaves out, snapped to the cross lines
+        for c in along:
+            spans = [(a0, a1)]
+            for q in cuts:
+                if not overlaps(q, R(a0, a1, c - h, c + h)):
+                    continue
+                lo, hi = (q[0], q[2]) if horizontal else (q[1], q[3])
+                g0 = math.floor((lo - h) / _PAVING) * _PAVING     # the last cross line clear before the cut
+                g1 = math.ceil((hi + h) / _PAVING) * _PAVING      # the first after it
+                spans = [p for a, b in spans for p in ((a, min(b, g0 + h)), (max(a, g1 - h), b)) if p[1] - p[0] > _JOINT]
+            gaps[c] = spans
+            for a, b in spans:
+                rows.append(rr(R(a, b, c - h, c + h)))
+        for g in lines:
+            here = [c for c in along if any(a <= g - h and g + h <= b for a, b in gaps[c])]
+            bounds = [j0] + [x for c in here for x in (c - h, c + h)] + [j1]
+            for i in range(0, len(bounds), 2):
+                q = R(g - h, g + h, bounds[i], bounds[i + 1])
+                if bounds[i + 1] - bounds[i] > _JOINT and not hit(q):
+                    rows.append(rr(q))
     return out
 
 
@@ -1449,6 +1464,15 @@ def street_plan(g, bld):
     # the doors' forecourt between the two maple troughs stays open (the axis and the wordmark inlay)
     benches = [b for b in benches if not (contains(STONE_N, b[0], b[1]) and abs(b[0] - LOBBY_AXIS) < gap)]
     benches, bins, racks = settled(benches, "bench"), settled(bins, "bin"), settled(racks, "rack")
+    # a bench square on the walk keeps its feet off the furniture band's ends (their faces would share a plane)
+    ends = []
+    for model, r, side, sw, c0, c1 in st_sides():
+        e = dict(S=r[1], N=r[3], W=r[0], E=r[2])[side]
+        sg = 1 if side in "SW" else -1
+        f0, f1 = sorted((e + sg * G["curb_w"], e + sg * G["fz"]))
+        for a in (((r[0] + c0, r[2] - c1)) if side in "SN" else ((r[1] + c0, r[3] - c1))):
+            ends.append(grow((a, f0, a, f1) if side in "SN" else (f0, a, f1, a), _JOINT))
+    benches = [b for b in benches if not any(overlaps(st_rect(b[0], b[1], (b[2], b[3]), *st_size("bench")), q) for q in ends)]
     planters = [list(p) for p in F["planter"] if st_clear(st_rect(p[0], p[1], (p[2], p[3]), *st_size("planter")), "street", legs)]
     bollards = [list(p) for p in F["bollard"] if st_clear(st_rect(p[0], p[1], (0, 1), *st_size("bollard")), "street", legs)]
 

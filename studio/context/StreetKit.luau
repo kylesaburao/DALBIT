@@ -69,17 +69,11 @@ local function lcyl(m, name, fr, u, v, z0, z1, r, finish, opts)
 	return Kit.cylinder(m, name, cx, cy, fr.z + z0, fr.z + z1, r, finish, opts)
 end
 
--- a tube or a square member between frame points {u, v, z}
+-- a tube between frame points {u, v, z}
 local function ltube(m, name, fr, p, q, r, finish, opts)
 	local ax, ay = at(fr, p[1], p[2])
 	local bx, by = at(fr, q[1], q[2])
 	return Kit.tube(m, name, ax, ay, fr.z + p[3], bx, by, fr.z + q[3], r, finish, opts)
-end
-
-local function lseg(m, name, fr, p, q, w, finish, opts)
-	local ax, ay = at(fr, p[1], p[2])
-	local bx, by = at(fr, q[1], q[2])
-	return Kit.segment(m, name, ax, ay, fr.z + p[3], bx, by, fr.z + q[3], w, finish, opts)
 end
 
 -- --------------------------------------------------------------------------------------------- lamps
@@ -280,7 +274,7 @@ local function bike(m, fr, u, v)
 	local rear, bb = { u - b2, v, r }, { u, v, r }
 	local seat, head, front = { u - b2 / 2, v, Bk.z }, { u + b2 / 2, v, Bk.z }, { u + b2, v, r }
 	for _, q in { { rear, bb }, { bb, seat }, { seat, head }, { head, bb }, { head, front } } do
-		lseg(m, "BikeFrame", fr, q[1], q[2], Bk.frame, F.Bronze)
+		ltube(m, "BikeFrame", fr, q[1], q[2], Bk.frame / 2, F.Bronze)
 	end
 	local sd = Bk.saddle
 	lbox(m, "BikeSaddle", fr, seat[1] - sd[1] / 2, seat[1] + sd[1] / 2, v - sd[2] / 2, v + sd[2] / 2, Bk.z, Bk.z + sd[3],
@@ -306,8 +300,9 @@ function StreetKit.rack(m, x, y, z, f)
 	end
 end
 
--- The A-frame menu board: two dark painted panels leaning together to a brass hinge, the menu lettered in brass on
--- the street's side (Korean over English).
+-- The A-frame menu board: two dark painted panels leaning together to a brass hinge (the back one DT narrower each
+-- side, so where they meet under the hinge no edge face lies in the other's plane), the menu lettered in brass on the
+-- street's side (Korean over English).
 function StreetKit.board(m, x, y, z, f)
 	local Bd = S.board
 	local fr = frame(x, y, z, f)
@@ -319,7 +314,7 @@ function StreetKit.board(m, x, y, z, f)
 		local look = (p1 - p0).Unit
 		local p = Instance.new("Part")
 		p.Name = "MenuBoard"
-		p.Size = Vector3.new(Bd.w, Bd.t, (p1 - p0).Magnitude)
+		p.Size = Vector3.new(s > 0 and Bd.w or Bd.w - 2 * DT, Bd.t, (p1 - p0).Magnitude)
 		p.CFrame = CFrame.fromMatrix((p0 + p1) / 2, ax, look:Cross(ax))
 		Kit.finish(p, F.Board)
 		p.Parent = m
