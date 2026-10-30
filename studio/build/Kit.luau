@@ -2774,8 +2774,11 @@ local okContext, ContextPlan = pcall(function()
 	return require(game:GetService("ServerStorage"):FindFirstChild("DalbitContext"):FindFirstChild("ContextPlan"))
 end)
 if okContext then
-	-- the street lobby at the ground (5o's district build gives its lobby path)
-	Kit.Lifts.Floors.G = { z = ContextPlan.GROUND_Z, ko = "거리", en = "STREET" }
+	-- the street lobby at the ground: the G lift lobby in Dalbit's G hall (Shophouse.hall builds it with Core.floor
+	-- into the district's Block_DALBIT; the path resolves under Workspace), its tiles' top a floor finish above the
+	-- street's slab, as the other floors' z are their finished floors
+	Kit.Lifts.Floors.G = { z = ContextPlan.GROUND_Z + Kit.Detail.FINISH_T,
+		lobby = "DalbitDistrict.Block_DALBIT.CoreG.LiftLobby", ko = "거리", en = "STREET" }
 	-- the Sky Garden on JunctionAbove's deck: the sky junction repeats OWN.junction_gap above Dalbit's deck top
 	-- (Context.ownTower), and its floor is the top of its deck, as thick as Dalbit's (Z_DECK_TOP - Z_SOFFIT); 5o's Sky
 	-- Garden build gives its lobby path
