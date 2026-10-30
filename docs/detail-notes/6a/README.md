@@ -105,11 +105,57 @@ tablet**, a look only (against the rec of host only), and the host greets player
 Scope (the user): 6a ends at built, gated NPCs; no 6b. Place order 5c2, 5j, 5c3, 5d, then 6a.
 
 ## Code and tests
-- `studio/npc/`: Claims, Machine, Service, Seating, Population (pure), NpcBody and NpcWalk (runtime).
-- `luau studio/npc/tests/run.luau` runs the offline tests: the machine's paths, timers, early leave and stray
-  events; the service queue; the seat reserve and best fit; arrivals and leavers; claims. It also runs a simulated
-  three-hour evening of the pure modules together, with 40 players arriving in the second hour. It checks that no
-  party is stuck past its bound, customers stay under the ceiling, and a broken zone floor is mended within a bill.
-- `luau-analyze` reports no errors on the pure modules except the Roblox global `script` in Population's require
-  line. On the runtime modules it reports only Roblox globals (no definitions file is installed).
-- Seat-group approaches: `plans/npc_approaches.py`, results in `approaches.md`.
+- Pure (offline-tested): `studio/npc/` Claims, Machine, Service, Seating, Population, Staff, HouseRules, ClubSpots;
+  SeatGroups' grouping functions.
+- Runtime: `studio/npc/Life.server.luau` (ServerScriptService.DalbitNpcs.Life: parties, staff, the host, visits,
+  walla), NpcBody, NpcWalk, NpcLooks (describe, restPose and build, shared with ClubLooks), HouseLooks (the looks:
+  filled from `catalog.md` after round 4), SeatGroups; `studio/npc/HouseClient.client.luau` (the host's bubble).
+- Lifts: `studio/lifts/Lifts.luau` (ServerScriptService.DalbitLifts.Lifts), the contract agreed with b1 for 5o:
+  `arrive(floor, n, timeout)` and `depart(floor, n, timeout)` return tickets with spots and open, done or close.
+  Floors "150" (lower) and "151" (main), and every value, are in `Kit.Lifts`. The stub slides the existing doors
+  client-side (`studio/lifts/LiftStub.client.luau`, ReplicatedStorage.DalbitLifts.LiftStub), so the user's round 2
+  Q5 holds if 6a ships before 5o (the director). 5o replaces the stub's insides and deletes LiftStub. In the stub,
+  departing guests vanish in the lobby once the doors shut.
+- Swing doors: a walk into or out of UMBRA or ECLIPSE holds the three swing doors open (`HoldOpen`, as the
+  pathfinding gate does; `Kit.Npc.Doors`), so the bookcases visibly swing for NPCs and the club leaks while they
+  pass.
+- The two lower servers also serve UMBRA's tables (no UMBRA server in the round 2 roster; its bartender keeps the
+  bar). Walla zones follow 5d: Dining (main-floor dining and the east wing), Hwa and Umbra.
+- Values: `Kit.Npc` (party, staff, roster, posts, work loops, the 11 animation ids, club guests, walla) and
+  `Kit.Lifts`. Body and walk values reference `Kit.ClubLife`, one source.
+- Tests, from the repo root: `luau studio/npc/tests/run.luau` (26: the machine, the service queue, seating,
+  population, staff, claims, and a simulated three-hour evening with 40 players arriving),
+  `luau studio/npc/tests/seatgroups.luau` (18), `luau studio/npc/tests/life.luau` (18: the runtime's pure rules,
+  with plan-region checks of greet, regroup and lift spots).
+- `luau-analyze`: only Roblox globals and types are unknown (no definitions file is installed).
+- ClubLife now uses NpcBody, NpcWalk, Claims, ClubSpots and NpcLooks. Every move was audited as identical (the pit's
+  85 spots in the same order). It is re-gated in Play with 6e's gate when b4 holds the place.
+- Animations: 11 in `studio/anim/out` (Eat, Drink, Chat, Laugh, Toast, Grill, Bow, Cook, Pour, CarryTray, Tablet),
+  uploaded by the user, ids in `Kit.Npc.Anim`; contact sheets in `anim-sheets/`.
+- Seat-group approaches: `plans/npc_approaches.py`, results in `approaches.md`; seat groups and posts in
+  `seat-groups.md`.
+
+## Play checklist (when b4 holds the place)
+1. Life starts with every module mapped and no errors; ClubLife's 6e gate passes again (dancers and Hina unchanged,
+   pit spots shared without collisions).
+2. Every animation id loads in DALBIT (group-owned); NPCs are 1.2x, tagged `DalbitNpc`, with no names shown.
+3. Lifts on both floors: the stub pairs the leaves, each slides its own width; arrivals appear once the doors are
+   open; the doors close after done or close.
+4. The host's greet spots clear the door path and the desk; the bow and the two-line bubble show; a player leaving
+   the core is greeted once.
+5. Seat approaches at every group type, UMBRA at radius 1.5 and the communal counter; the forced sit after a failed
+   walk.
+6. Hoods and vents respond at NPC tables (round 3).
+7. The swing doors open for NPC walks and close after.
+8. Cross-floor parties use the stair; HWA parties reach UMBRA and ECLIPSE.
+9. Servers: table points on the floor, the pickups at the pass and the service lift, CarryTray and Tablet; counter
+   gaps at every post.
+10. The hall DJ at the console; door staff's occasional Tablet.
+11. Club guests dance facing the console, sit, regroup in the vestibule and leave.
+12. Seated activities play over the sit pose without breaking it.
+13. WallaLevel once 5d's Sound_Dining, Sound_Hwa and Sound_Umbra exist.
+14. A seated player gets one Visit; player tables evict NPC parties, which pay and walk out.
+15. The warm start fills about 36 customers; a long session keeps every party within its bounds (the ROADMAP gate:
+    a full evening without getting stuck).
+16. A Building swap re-warms the house.
+17. Looks: every outfit judged by a Sonnet subagent from captures (the clothing rule).

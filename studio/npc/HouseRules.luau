@@ -1,0 +1,195 @@
+-- The house life's rules (phase 6a): the decisions the Life script (ServerScriptService.DalbitNpcs.Life) makes beyond
+-- the party and staff machines, as pure functions over plain numbers and tables, so the offline tests drive them. No
+-- Roblox API. A plan point is { x, y }; values come from cfg (Kit.Npc, passed in, never required).
+--
+--   HouseRules.regroup(results, n, now, wait) -- a party walk's verdict: "Arrived", "Failed" or nil (still walking)
+--       results[i]: member i's walk, nil while walking, else { ok = boolean, at = when it ended }. Arrived when every
+--       member is done and one got there (or the party has no members), or wait seconds after the first got there;
+--       Failed when every member is done and none got there.
+--   HouseRules.spread(centre, dir, n, gap, perRow) -- n plan points for a group standing together: rows of perRow
+--       across dir, gap apart, centred on the line through centre; the first row at centre, each next row gap further
+--       along dir (dir a plan vector, its length ignored)
+--   HouseRules.post(rect, side, gap, along) -- a post beside a counter or desk: { at, toward }, at gap out from rect's
+--       side ("N", "S", "E" or "W"), along of the way along that side (0 its west or south end, 1 the other; nil the
+--       middle), toward the point on the side straight in front, so whoever stands there faces the rect
+--   HouseRules.slot(k, n)              -- the k-th of n evenly spaced places along a side: k / (n + 1)
+--   HouseRules.greetSpot(plan, host, gap) -- where an arriving party stops for the host's bow, and the way its rows
+--       step: midway between the core door's middle (CORE_DOOR, in the core's south face) and the host's post (host),
+--       gap south of that face, rows stepping on south, away from the core
+--   HouseRules.regroupSpot(plan, gap)  -- where a party leaving ECLIPSE gathers, and the way its rows step: inside the
+--       club's flush door (CLUB_DOOR, in the bar-lounge wall at INT_X), gap into the vestibule, rows stepping on east
+--   HouseRules.area(zone, y, cfg)      -- the service area of a table in zone whose centre is at plan y: cfg.Areas splits
+--       a zone at a plan y into a south and a north area; any other zone is its own area
+--   HouseRules.walla(seated, seats, cfg) -- { [walla zone] = level 0..1 }: cfg.Walla lists each walla zone's seat zones;
+--       the level is the zone's seated count over cfg.WallaFull of its seats, at most 1 (0 with no seats)
+--   HouseRules.visits(open, sitting)   -- the tables a player sat down at since the last call, and those they left:
+--       started, ended (lists of keys, sorted); open (a set) is updated to sitting
+--   HouseRules.floorAt(z, floors)      -- the key of the floor (floors = { [key] = { z = height } }) nearest height z
+--   HouseRules.takeLook(count, inUse, rng) -- a random look index in 1..count not in inUse (a set), or nil
+--   HouseRules.pickOther(weights, current, rng) -- a weighted pick that is not current when anything else has weight
+--   HouseRules.warm(party, now, cfg, rng) -- a party whose seats are claimed, moved by the machine's own events to its
+--       stay, with what is left of it drawn between cfg.StartMin (or the whole stay, if shorter) and the whole stay
+-- Mirror of studio/npc/HouseRules.luau in the project folder.
+local HouseRules = {}
+
+-- the machine: by instance in the place, by path in the offline tests
+local Machine = require(if script then script.Parent.Machine else "./Machine")
+
+function HouseRules.regroup(results: { any }, n: number, now: number, wait: number): string?
+	local done, ok, first = 0, 0, math.huge
+	for i = 1, n do
+		local r = results[i]
+		if r ~= nil then
+			done += 1
+			if r.ok then
+				ok += 1
+				first = math.min(first, r.at)
+			end
+		end
+	end
+	if done == n then
+		return if ok > 0 or n == 0 then "Arrived" else "Failed"
+	end
+	if ok > 0 and now - first >= wait then
+		return "Arrived"
+	end
+	return nil
+end
+
+function HouseRules.spread(centre: { number }, dir: { number }, n: number, gap: number, perRow: number): { { number } }
+	local len = math.sqrt(dir[1] ^ 2 + dir[2] ^ 2)
+	local fx, fy = dir[1] / len, dir[2] / len
+	-- across: dir turned a quarter
+	local ax, ay = -fy, fx
+	local out = {}
+	for i = 1, n do
+		local row = (i - 1) // perRow
+		local inRow = math.min(perRow, n - row * perRow)
+		local col = (i - 1) % perRow
+		local off = (col - (inRow - 1) / 2) * gap
+		local back = row * gap
+		table.insert(out, { centre[1] + fx * back + ax * off, centre[2] + fy * back + ay * off })
+	end
+	return out
+end
+
+function HouseRules.post(rect: { number }, side: string, gap: number, along: number?): { at: { number }, toward: { number } }
+	local t = along or 0.5
+	local x0, y0, x1, y1 = rect[1], rect[2], rect[3], rect[4]
+	local x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+	if side == "N" then
+		return { at = { x, y1 + gap }, toward = { x, y1 } }
+	elseif side == "S" then
+		return { at = { x, y0 - gap }, toward = { x, y0 } }
+	elseif side == "E" then
+		return { at = { x1 + gap, y }, toward = { x1, y } }
+	elseif side == "W" then
+		return { at = { x0 - gap, y }, toward = { x0, y } }
+	end
+	error("HouseRules.post: unknown side " .. tostring(side))
+end
+
+function HouseRules.slot(k: number, n: number): number
+	return k / (n + 1)
+end
+
+function HouseRules.greetSpot(plan, host: { number }, gap: number): ({ number }, { number })
+	local door = (plan.CORE_DOOR[1] + plan.CORE_DOOR[2]) / 2
+	return { (door + host[1]) / 2, plan.CORE[2] - gap }, { 0, -1 }
+end
+
+function HouseRules.regroupSpot(plan, gap: number): ({ number }, { number })
+	return { plan.INT_X + plan.INT_WALL + gap, (plan.CLUB_DOOR[1] + plan.CLUB_DOOR[2]) / 2 }, { 1, 0 }
+end
+
+function HouseRules.area(zone: string, y: number, cfg): string
+	local split = cfg.Areas and cfg.Areas[zone]
+	if not split then
+		return zone
+	end
+	return if y >= split.y then split.north else split.south
+end
+
+function HouseRules.walla(seated: { [string]: number }, seats: { [string]: number }, cfg): { [string]: number }
+	local out = {}
+	for name, zones in cfg.Walla do
+		local s, cap = 0, 0
+		for _, zone in zones do
+			s += seated[zone] or 0
+			cap += seats[zone] or 0
+		end
+		out[name] = if cap > 0 then math.min(1, s / (cap * cfg.WallaFull)) else 0
+	end
+	return out
+end
+
+local function sortedKeys(set: { [any]: any }): { any }
+	local out = {}
+	for k in set do
+		table.insert(out, k)
+	end
+	table.sort(out, function(a, b)
+		return tostring(a) < tostring(b)
+	end)
+	return out
+end
+
+function HouseRules.visits(open: { [any]: boolean }, sitting: { [any]: boolean }): ({ any }, { any })
+	local started, ended = {}, {}
+	for _, k in sortedKeys(sitting) do
+		if not open[k] then
+			table.insert(started, k)
+		end
+	end
+	for _, k in sortedKeys(open) do
+		if not sitting[k] then
+			table.insert(ended, k)
+		end
+	end
+	table.clear(open)
+	for k in sitting do
+		open[k] = true
+	end
+	return started, ended
+end
+
+function HouseRules.floorAt(z: number, floors: { [string]: { z: number } }): string?
+	local best, bestD = nil, math.huge
+	for _, key in sortedKeys(floors) do
+		local d = math.abs(z - floors[key].z)
+		if d < bestD then
+			best, bestD = key, d
+		end
+	end
+	return best
+end
+
+function HouseRules.takeLook(count: number, inUse: { [number]: boolean }, rng): number?
+	local free = {}
+	for i = 1, count do
+		if not inUse[i] then
+			table.insert(free, i)
+		end
+	end
+	if #free == 0 then
+		return nil
+	end
+	return free[rng:NextInteger(1, #free)]
+end
+
+function HouseRules.pickOther(weights: { [any]: number }, current: any, rng): any
+	local others = table.clone(weights)
+	others[current] = nil
+	return Machine.pick(others, rng) or Machine.pick(weights, rng)
+end
+
+function HouseRules.warm(party, now: number, cfg, rng)
+	for _, event in { "Arrived", "Greeted", "Found", "Arrived", "Served", "Served" } do
+		Machine.handle(party, event, now, cfg, rng)
+	end
+	assert(party.state == "Stay", "HouseRules.warm: the party did not reach its stay (" .. party.state .. ")")
+	local whole = party.deadline - now
+	party.deadline = now + rng:NextNumber(math.min(cfg.StartMin, whole), whole)
+end
+
+return HouseRules
