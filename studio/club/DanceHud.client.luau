@@ -7,9 +7,9 @@
 -- camera-shake slider (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local
 -- player's attribute ClubShakeScale or, unset, ShakeSliderDefault) that sets ClubShakeScale (a number; 0 is
 -- no shake; ClubShake reads it). Both sliders come from one helper and look alike. A move plays looped at
--- Action priority on the character's Animator and keeps playing while walking; every chip toggles, so tapping
--- the playing move (or DANCE in random mode) stops it, and so do jumping, sitting, leaving the club or
--- respawning. A dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
+-- Action priority on the character's Animator and keeps playing while walking and jumping; every chip
+-- toggles, so tapping the playing move (or DANCE in random mode) stops it, and so do sitting, leaving the
+-- club or respawning. A dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
 -- Look (ECLIPSE's own language, docs/detail-notes/6e-hud-design.md): near-black glass in the club's Black,
 -- thin LedWhite hairlines like the halo's glow lines and the door's LED frame, the plaque's font in
 -- quiet uppercase with tracked headings, and UvViolet as the one accent, for the active state only. The
@@ -570,11 +570,6 @@ local function bind(character: Model)
 	stopDance()
 	humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	animator = (humanoid :: Humanoid):WaitForChild("Animator") :: Animator
-	table.insert(charConnections, (humanoid :: Humanoid).Jumping:Connect(function(active)
-		if active then
-			stopDance()
-		end
-	end))
 	table.insert(charConnections, (humanoid :: Humanoid).Seated:Connect(function(active)
 		if active then
 			stopDance()
