@@ -270,8 +270,9 @@ end
 
 -- Every Kit.run the circulation zones build on a level ("main" or "lower": the restroom pair and the lift lobby;
 -- "stair": the cap rail), with its finish and, for a room's pieces, the room's key:
--- { { name, points, section, opts, finish, room } }. The build and the offline joint test read the same list.
-function Circulation.runs(level)
+-- { { name, points, section, opts, finish, room } }. The build and the offline joint test read the same list. zF: the
+-- level's floor (default the level's own: Circulation.lobby passes another floor's).
+function Circulation.runs(level, zF)
 	local out = {}
 	local function add(name, finish, room, pts, sec, opts)
 		table.insert(out, { name = name, points = pts, section = sec, opts = opts, finish = finish, room = room })
@@ -279,7 +280,7 @@ function Circulation.runs(level)
 	if level == "stair" then
 		return Circulation.capRuns(Circulation.guardRuns())
 	end
-	local zF = zFloorOf(level)
+	zF = zF or zFloorOf(level)
 	local zCeil = zF + Plan.LOBBY_H
 	local b = level == "main" and Plan.RR_BLOCK_MAIN or Plan.RR_BLOCK_LOWER
 	local rooms = Circulation.rooms(level)
@@ -840,75 +841,80 @@ end
 -- indicators at every lift door, the benches, the console with flowers, the planters, the directory and the floor
 -- number; on the main floor also the fire stair's plate and exit sign, and the house's signs outside the lobby
 -- (Circulation.signs). No restroom sign and no menu at the lift portal (brief 08 item 26).
-function Circulation.lobby(f, level)
-	local zF = zFloorOf(level)
+-- at (optional): the same lobby on another floor (the ground district's G lobby, laid out as the lower floor's):
+-- { zF = its floor, plate = {ko, en} (the floor number plate's two lines), hardware = false (no call panels or floor
+-- indicators: the lifts' landing panels and displays stand there) }.
+function Circulation.lobby(f, level, at)
+	local zF = at and at.zF or zFloorOf(level)
 	local zCeil = zF + Plan.LOBBY_H
 	local lx0, ly0, lx1, ly1 = Plan.LOBBY[1], Plan.LOBBY[2], Plan.LOBBY[3], Plan.LOBBY[4]
 	local floorNo = level == "main" and D.FLOOR_NUMBER_MAIN or D.FLOOR_NUMBER_LOWER
 	local m, flush = Kit.chunk("LiftFrames")
-	for _, r in named(Circulation.runs(level), "LiftFrame") do
+	for _, r in named(Circulation.runs(level, zF), "LiftFrame") do
 		build(m, r)
 	end
 	Kit.structural(m)
 	flush(f)
-	-- call panels (up over down) on each door's core-door side, and the floor indicator over each door
-	m, flush = Kit.chunk("LiftHardware")
-	local zInd = (zF + Plan.DOOR_H + D.LIFT_FRAME_W + zCeil) / 2
-	local zc = zF + D.CALL_PANEL_Z
-	local hb = D.CALL_BUTTON / 2
-	for _, side in { { lx0, 1 }, { lx1, -1 } } do
-		local c, out = side[1], side[2]
-		for _, o in liftDoors() do
-			local a = o[1] - D.LIFT_FRAME_W - D.CALL_PANEL_SET
-			Fitout.offFace(
-				m,
-				"CallPanel",
-				"y",
-				a - D.CALL_PANEL_W / 2,
-				a + D.CALL_PANEL_W / 2,
-				c,
-				out,
-				0,
-				D.SIGN_T,
-				zc - D.CALL_PANEL_H / 2,
-				zc + D.CALL_PANEL_H / 2,
-				F.CallPanel,
-				DECOR
-			)
-			for _, s in { -1, 1 } do
-				local zb = zc + s * D.CALL_BUTTON
+	if not (at and at.hardware == false) then
+		-- call panels (up over down) on each door's core-door side, and the floor indicator over each door
+		m, flush = Kit.chunk("LiftHardware")
+		local zInd = (zF + Plan.DOOR_H + D.LIFT_FRAME_W + zCeil) / 2
+		local zc = zF + D.CALL_PANEL_Z
+		local hb = D.CALL_BUTTON / 2
+		for _, side in { { lx0, 1 }, { lx1, -1 } } do
+			local c, out = side[1], side[2]
+			for _, o in liftDoors() do
+				local a = o[1] - D.LIFT_FRAME_W - D.CALL_PANEL_SET
 				Fitout.offFace(
 					m,
-					"CallButton",
+					"CallPanel",
 					"y",
-					a - hb,
-					a + hb,
+					a - D.CALL_PANEL_W / 2,
+					a + D.CALL_PANEL_W / 2,
 					c,
 					out,
+					0,
 					D.SIGN_T,
-					D.SIGN_T + D.RECESS,
-					zb - hb,
-					zb + hb,
-					F.CallButton,
+					zc - D.CALL_PANEL_H / 2,
+					zc + D.CALL_PANEL_H / 2,
+					F.CallPanel,
 					DECOR
 				)
+				for _, s in { -1, 1 } do
+					local zb = zc + s * D.CALL_BUTTON
+					Fitout.offFace(
+						m,
+						"CallButton",
+						"y",
+						a - hb,
+						a + hb,
+						c,
+						out,
+						D.SIGN_T,
+						D.SIGN_T + D.RECESS,
+						zb - hb,
+						zb + hb,
+						F.CallButton,
+						DECOR
+					)
+				end
+				sign(
+					m,
+					"FloorIndicator",
+					"y",
+					(o[1] + o[2]) / 2,
+					c,
+					out,
+					zInd,
+					D.INDICATOR_W,
+					tostring(floorNo),
+					D.INDICATOR_TEXT,
+					{ plate = F.LiftIndicator, color = F.CallButton, light = 0 }
+				)
 			end
-			sign(
-				m,
-				"FloorIndicator",
-				"y",
-				(o[1] + o[2]) / 2,
-				c,
-				out,
-				zInd,
-				D.INDICATOR_W,
-				tostring(floorNo),
-				D.INDICATOR_TEXT,
-				{ plate = F.LiftIndicator, color = F.CallButton, light = 0 }
-			)
 		end
+		flush(f)
 	end
-	flush(f)
 	-- benches, the console with its flowers, the planters
 	for i, piece in Circulation.lobbyPieces(level) do
 		local r = piece.rect
@@ -995,7 +1001,8 @@ function Circulation.lobby(f, level)
 				-1,
 				zF + D.WORDMARK_CORE_Z,
 				D.SIGN_W,
-				floorName(floorNo) .. "\nFLOOR " .. tostring(floorNo),
+				at and at.plate and (at.plate[1] .. "\n" .. at.plate[2])
+					or (floorName(floorNo) .. "\nFLOOR " .. tostring(floorNo)),
 				D.FLOOR_SIGN_LINE
 			)
 		end
