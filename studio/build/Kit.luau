@@ -307,10 +307,11 @@ Kit.Motion = {
 	FanSpeed = 45,                  -- degrees a second: a slow wicker fan, one turn in 8 s
 	SwayAngle = 2,                  -- degrees a canopy leans either way
 	SwayPeriod = 7,                 -- seconds: one sway and back
-	SteamRate = 2,                  -- puffs a second from a stone pot
-	SteamLife = 2.5,                -- seconds each puff lives
-	SteamSpeed = 0.4,               -- studs a second it rises
-	SteamSize = 0.6,                -- a puff's size
+	SteamRate = 1.5,                -- puffs a second from a stone pot: a thin wisp, not a cloud
+	SteamLife = 3,                  -- seconds each puff lives
+	SteamSpeed = 0.3,               -- studs a second it rises: slow
+	SteamSize = 0.4,                -- a puff's size, growing to twice it: about a stone pot's width (the smoke
+	                                -- texture, SteamTexture, fills its square, so a puff reads its full size)
 	SteamTransparency = 0.85,       -- faint
 	Range = 120,                    -- studs from the camera within which the script moves anything
 }
@@ -1418,15 +1419,15 @@ Kit.Detail.LOUNGE_TABLE_SPOTS = 3     -- the waiting lounge table's spots along 
 Kit.Detail.MEAT_FRIDGE_H = Plan.AVATAR_H -- as tall as a standing guest: the cuts at eye level
 Kit.Detail.MEAT_SHELVES = 2           -- shelves over its base: three levels of trays
 Kit.Detail.MEAT_TRAYS = 4             -- trays on each level: twelve (extras)
-Kit.Detail.MEAT_CUTS = 2              -- cuts on each tray, across the fridge's depth
+Kit.Detail.MEAT_TRAY_CUTS = 2         -- cuts on each tray, across the fridge's depth
 -- G8, the host desk's top: equal cells along the desk, west to east
 Kit.Detail.DESK_CELLS = 5             -- tablet, pen pot, mints, bell, menu holder
-Kit.Detail.TABLET_W = 0.9             -- the reservation tablet's long side
-Kit.Detail.TABLET_D = 0.6
-Kit.Detail.TABLET_T = 0.05
-Kit.Detail.TABLET_TILT = 20           -- degrees it leans back from upright on its stand
-Kit.Detail.TABLET_STAND = 0.25        -- its brass stand's foot, square
-Kit.Detail.TABLET_STAND_H = 0.3       -- the stand's height to the tablet's middle
+Kit.Detail.HOST_TABLET_W = 0.9        -- the reservation tablet's long side
+Kit.Detail.HOST_TABLET_D = 0.6
+Kit.Detail.HOST_TABLET_T = 0.05
+Kit.Detail.HOST_TABLET_TILT = 20      -- degrees it leans back from upright on its stand
+Kit.Detail.HOST_TABLET_STAND = 0.25   -- its brass stand's foot, square
+Kit.Detail.HOST_TABLET_STAND_H = 0.3  -- the stand's height to the tablet's middle
 Kit.Detail.PENPOT_R = 0.12
 Kit.Detail.PENPOT_H = 0.3
 Kit.Detail.PENS = 3
@@ -1466,12 +1467,12 @@ Kit.Detail.KETTLE_R = 0.28            -- the kettle: body, lid, spout, handle
 Kit.Detail.KETTLE_H = 0.5
 Kit.Detail.KETTLE_SPOUT = 0.35
 Kit.Detail.TINS = 3                   -- tea tins
-Kit.Detail.TIN_R = 0.14
-Kit.Detail.TIN_H = 0.35
+Kit.Detail.TEA_TIN_R = 0.14
+Kit.Detail.TEA_TIN_H = 0.35
 Kit.Detail.CUP_STACKS = 2             -- cup-and-saucer stacks
 Kit.Detail.CUPS_PER_STACK = 3
-Kit.Detail.CUP_R = 0.13
-Kit.Detail.CUP_H = 0.16
+Kit.Detail.BAR_CUP_R = 0.13
+Kit.Detail.BAR_CUP_H = 0.16
 Kit.Detail.SAUCER_R = 0.22
 Kit.Detail.SAUCER_T = 0.03
 Kit.Detail.TAP_BRAND_W = 0.3          -- C4: a branded tap handle's face: wide enough for its name
@@ -1484,7 +1485,7 @@ Kit.Detail.GLASS_WASHER = 1.4         -- the countertop glass washer, a cube
 Kit.Detail.TEA_SPOTS = 3              -- the tea cell's spots along the bar: the kettle, the tins, the cups
 -- the mirror's foot over the bar top: clear over the espresso machine with its cups warming on it (the tallest piece
 -- against the panel)
-Kit.Detail.COFFEE_MIRROR_SILL = Kit.Detail.ESPRESSO_H + Kit.Detail.BRASS_LINE + Kit.Detail.SAUCER_T + Kit.Detail.CUP_H
+Kit.Detail.COFFEE_MIRROR_SILL = Kit.Detail.ESPRESSO_H + Kit.Detail.BRASS_LINE + Kit.Detail.SAUCER_T + Kit.Detail.BAR_CUP_H
 	+ Kit.Detail.SEAM_W
 assert(Kit.Detail.COFFEE_MIRROR_SILL > Kit.Detail.COFFEE_RAIL_Z + Kit.Detail.BOTTLE_H + Kit.Detail.NECK_H
 	and Kit.Detail.COFFEE_MIRROR_SILL > Kit.Detail.GRINDER_H + Kit.Detail.HOPPER_H, "Kit: the coffee bar's mirror sill")
@@ -2020,6 +2021,24 @@ Kit.Finish.CapRail = Kit.Palette.Brass              -- the stair guards' cap rai
 Kit.Finish.Nosing = Kit.Palette.Glow                -- the treads' lit nosings: warm Glow, no lights
 Kit.Finish.PendantGlobe = Kit.Finish.ShaftCore      -- the opal globes: the light shaft's cream lantern core
 Kit.Finish.PendantRod = Kit.Palette.Brass
+-- item 25 (5c2 follow-ups)
+-- The HWA lower private rooms' hidden downlight, one per room (Plan.ROOM_DOWNLIGHTS), a dim warm fill for rooms the
+-- hoods alone leave dark: in Kit.LightColor, the one warm temperature; half the seating downlights' brightness, as the
+-- walkways', so the hoods stay the brightest pools in a room; their Range, which reaches the floor from
+-- Z_LOWER_CEIL; a 90 degree cone, which pools about Z_LOWER_CEIL in radius on the floor, so one light reaches a
+-- room's walls; no shadows, as every light 5c3 adds. HoodLight stays as it is.
+Kit.Light.RoomDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.HwaDown.Brightness / 2,
+	Range = Kit.Light.HwaDown.Range, Angle = 90, Shadows = false }
+-- The stone pots' and stockpots' steam texture (Props.steam): the engine's own Smoke texture, a soft grey puff that
+-- ships with Roblox (no upload), in place of a ParticleEmitter's default sparkle
+Kit.Motion.SteamTexture = "rbxasset://textures/particles/smoke_main.dds"
+-- A private room's wall faces as roomLoop (Build) walks them, counter-clockwise from the south-west corner: their
+-- indices name a room's front (its screen) and back wall to roomTrim. A north room's front is its south face and its
+-- back its north; a west room's front its east face and its back its west.
+Kit.Detail.ROOM_FACE_S = 1
+Kit.Detail.ROOM_FACE_E = 2
+Kit.Detail.ROOM_FACE_N = 3
+Kit.Detail.ROOM_FACE_W = 4
 -- (section end: Build/Circulation)
 -- ======================================================================================================
 
@@ -3332,7 +3351,7 @@ Kit.ClubLife = {
 	Anim = {
 		Bounce = 82640534607084,      -- easy groove
 		TwoStep = 113557548708337,     -- easy groove
-		ArmSway = 134356442482570,     -- easy groove
+		ArmSway = 125056486195435,     -- easy groove
 		FistPump = 73927205451932,    -- energetic
 		Shuffle = 88956306828852,     -- energetic
 		Jump = 125083698323687,        -- energetic

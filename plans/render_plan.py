@@ -1098,7 +1098,19 @@ HWA_HOOD_RODS = tuple((tx, NORTH_ROOM_TABLE_Y) for (_, _, tx) in NORTH_ROOMS) + 
     (((WEST_SOBAN[0] + WEST_SOBAN[2]) / 2, (WEST_SOBAN[1] + WEST_SOBAN[3]) / 2),) + \
     tuple(HWA_OPEN_TABLES)                  # (x, y) where HWA lower's hood rods meet the ceiling: over each grill
                                             # table's centre (the private rooms', the soban's, the open floor's)
-HWA_CEILING_CLEAR = SEAT_PITCH / 2          # the least plan distance from a ceiling service or an exit sign to a
+# --- 5c3: room downlights ---
+# One hidden ceiling downlight per HWA lower private room (brief 08 item 25.1), over its table zone and clear of its
+# hood rods: in a north room, over its own table (NORTH_ROOMS' table x) half a table length east of the hood, as the
+# open-floor tables' (HWA_DOWN_SEATING); in a west room, midway between its two hood rods (its two tables, or its
+# table and the soban), over the aisle between them. The restroom room (WEST_RESTROOM_ROOM) has its own lights.
+_west_room_rods = tuple(tuple(sorted(y for (x, y) in HWA_HOOD_RODS if x < WEST_ROOM_X and y0 < y < y1))
+                        for (y0, y1) in WEST_ROOMS)   # (y, …) per west room: its hood rods
+ROOM_DOWNLIGHTS = tuple((tx + SEAT_PITCH, NORTH_ROOM_TABLE_Y) for (_, _, tx) in NORTH_ROOMS) + \
+    tuple((WEST_ROOM_TABLE_X, round((ys[0] + ys[-1]) / 2, 2)) for k, ys in enumerate(_west_room_rods)
+          if k != WEST_RESTROOM_ROOM)       # (x, y) the private rooms' hidden downlights, north rooms then west
+                                            # (rounded: no float noise in the export; overhead: drawn, not registered)
+# --- end 5c3 ---
+HWA_CEILING_CLEAR = SEAT_PITCH / 2         # the least plan distance from a ceiling service or an exit sign to a
                                             # downlight, a hood rod, the duct or a wall: room for a downlight's trim
                                             # and a service's plate side by side with a gap between
 
@@ -1130,6 +1142,9 @@ def overhead_gap(x, y, points, rects, circles):
 
 _overhead = tuple(HWA_DOWN_SEATING) + tuple(HWA_DOWN_WALK) + HWA_HOOD_RODS + tuple((x, y) for (x, y, _) in
                                                                                     HWA_EXIT_SIGNS)
+# --- 5c3: room downlights ---
+_overhead += ROOM_DOWNLIGHTS                # the ceiling services keep clear of the room downlights too
+# --- end 5c3 ---
 _walls = hwa_ceiling_walls()
 _tiles = [LOWER_TILE / 2 + k * LOWER_TILE for k in range(PLATE // LOWER_TILE)]   # the slate tiles' centre lines
 _restroom = (LOWER_WALL[1], WEST_ROOMS[WEST_RESTROOM_ROOM][0], WEST_ROOM_X, WEST_ROOMS[WEST_RESTROOM_ROOM][1])   # its rect
@@ -2782,7 +2797,12 @@ def lower_plan(v, sec_y):
     for (x, y) in HWA_DOWN_SEATING + HWA_DOWN_WALK:   # hidden ceiling downlights (not registered: overhead)
         out.append(v.circle(x, y, 1.6, fill=LIGHT, opacity="0.35"))
         out.append(v.circle(x, y, 0.6, fill=LIGHT, stroke=BRASS, stroke_width=0.4))
-    for r in ROOM_COAT_RACKS:                   # inside each room's screen, by its walk-in gap
+    # --- 5c3: room downlights ---
+    for (x, y) in ROOM_DOWNLIGHTS:              # one per private room, drawn as the HWA downlights
+        out.append(v.circle(x, y, 1.6, fill=LIGHT, opacity="0.35"))
+        out.append(v.circle(x, y, 0.6, fill=LIGHT, stroke=BRASS, stroke_width=0.4))
+    # --- end 5c3 ---
+    for r in ROOM_COAT_RACKS:                  # inside each room's screen, by its walk-in gap
         out.append(v.rect(*r, fill=WALNUT, stroke=BRASS, stroke_width=0.5))
         out.append(v.circle((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, ROOM_COAT_RACK / 4, fill=BRASS))
         reg("lower", "room coat rack", *r)
@@ -3364,14 +3384,21 @@ def umbra_spine_report():
 
 
 def overhead_report():
-    """HWA lower's overhead pieces (exit signs, ceiling services) clear every downlight, hood rod and the duct by
-    HWA_CEILING_CLEAR in plan; the services also clear the walls (they are placed so)."""
+    """HWA lower's overhead pieces (exit signs, ceiling services, room downlights) clear every downlight, hood rod and
+    the duct by HWA_CEILING_CLEAR in plan; the services and room downlights also clear the walls and columns (the
+    services are placed so)."""
     gaps = []
     for (x, y, _) in HWA_EXIT_SIGNS:
-        gaps.append((overhead_gap(x, y, tuple(HWA_DOWN_SEATING) + tuple(HWA_DOWN_WALK) + HWA_HOOD_RODS,
-                                  [HWA_DUCT], []), f"exit sign ({x:g}, {y:g})"))
+        gaps.append((overhead_gap(x, y, tuple(HWA_DOWN_SEATING) + tuple(HWA_DOWN_WALK) + HWA_HOOD_RODS +
+                                  ROOM_DOWNLIGHTS, [HWA_DUCT], []), f"exit sign ({x:g}, {y:g})"))
     for (x, y) in HWA_CEILING_SERVICES:
         gaps.append((overhead_gap(x, y, _overhead, *_walls), f"ceiling service ({x:g}, {y:g})"))
+    # --- 5c3: room downlights ---
+    # each room downlight clears every hood rod, every other overhead piece, the walls and the columns
+    for (x, y) in ROOM_DOWNLIGHTS:
+        gaps.append((overhead_gap(x, y, tuple(q for q in _overhead if q != (x, y)), *_walls),
+                     f"room downlight ({x:g}, {y:g})"))
+    # --- end 5c3 ---
     gaps.sort()
     bad = [g for g in gaps if g[0] < HWA_CEILING_CLEAR - 1e-6]
     print(f"HWA overhead clearance (min {HWA_CEILING_CLEAR:g}): {len(gaps)} pieces checked, {len(bad)} below minimum")
