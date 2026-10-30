@@ -1381,8 +1381,9 @@ Kit.Motion.SmokeTransparency = 0.9   -- fainter than the stone pots' steam
 -- (section start)
 -- The hall, host side and lounge (Build/Hall; docs/detail-notes/5c3/extras.md). Heights are above the main floor
 -- unless named otherwise. Entries of 5c2's block below (MIRROR_FRAME_W, FRAME_D, VITRINE_*) are read at build time.
--- the hall's upper datum: one board band over the door heads, the line architecture's core panelling tops at
-Kit.Detail.HALL_FIELD_Z = Plan.DOOR_H + Kit.Detail.BAND
+-- the main floor's wall datum: one board band over the door heads; the hall's hanji field and wine wall, the core's
+-- panelling and the columns' upper cladding band all stop at it
+Kit.Detail.WALL_DATUM = Plan.DOOR_H + Kit.Detail.BAND
 -- the moon (item 23: round, backlit; the third README section 8 curve exception): a disc on the core's south face
 Kit.Detail.MOON_D = 16                -- across (item 23)
 Kit.Detail.MOON_X = (Plan.CORE_DOOR[1] + Plan.CORE_DOOR[2]) / 2 -- on the entry axis: centred over the core door
@@ -1408,7 +1409,7 @@ do
 	local edge = (Kit.Detail.MOON_X - Kit.Detail.MOON_D / 2 - Plan.CORE[1]) / pitch
 	assert(edge == math.floor(edge) and Kit.Detail.MOON_D / pitch == math.floor(Kit.Detail.MOON_D / pitch),
 		"Kit: the moon must fill whole hanji columns")
-	assert(Kit.Detail.MOON_Z0 > Kit.Detail.HALL_FIELD_Z and Kit.Detail.MOON_Z0 + Kit.Detail.MOON_D < Kit.Detail.HANJI_Z1,
+	assert(Kit.Detail.MOON_Z0 > Kit.Detail.WALL_DATUM and Kit.Detail.MOON_Z0 + Kit.Detail.MOON_D < Kit.Detail.HANJI_Z1,
 		"Kit: the moon must sit inside the hanji field")
 end
 -- L5, the hanji lantern wordmark over the waiting lounge's front, facing the top of the west flight
@@ -1416,7 +1417,7 @@ Kit.Detail.LANTERN_W = 4              -- square in plan (extras Q6a)
 Kit.Detail.LANTERN_H = 10             -- tall: "달빛" stacked over "DALBIT"
 Kit.Detail.LANTERN_X = (Plan.WAIT_LOUNGE[1] + Plan.WAIT_LOUNGE[3]) / 2 -- centred on the waiting lounge
 Kit.Detail.LANTERN_Y = Plan.WAIT_LOUNGE[2] - Kit.Detail.LANTERN_W / 2 -- its north face on the lounge's front line
-Kit.Detail.LANTERN_Z0 = Kit.Detail.HALL_FIELD_Z -- its bottom one band over the door heads (item 23: DOOR_H + 2)
+Kit.Detail.LANTERN_Z0 = Kit.Detail.WALL_DATUM -- its bottom one band over the door heads (item 23: DOOR_H + 2)
 Kit.Detail.LANTERN_POST = 0.3         -- its oak posts' and rails' section
 Kit.Detail.LANTERN_SPLIT = 2.5        -- the "DALBIT" panel's height at the foot, under the middle rail
 Kit.Detail.LANTERN_CAP_T = 0.2        -- the oak lid and foot plate
@@ -2042,8 +2043,6 @@ Kit.Finish.PendantRod = Kit.Palette.Brass
 -- section, so the sizes derived from them are worked out in Build/Architecture.
 do
 	local d = Kit.Detail
-	-- the wall datum: the panelling's top, the column cladding's upper band, hall's hanji field and wine wall
-	d.WALL_DATUM = Plan.DOOR_H + d.BAND -- over the floor: one board band over the door heads
 	-- I2 walnut panelling: slats on a dark backing, a brass line in each gap, a brass cap on top
 	d.PANELLING_PITCH = 1.5            -- slats about this far apart (the brief's pitch)
 	d.PANELLING_CAP_H = d.BRASS_LINE_D -- the brass cap's height on the panelling's top, flush with the slats' face
