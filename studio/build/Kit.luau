@@ -2481,7 +2481,7 @@ do
 	d.SIGN_LINE = 0.24         -- a text line's height: quieter than the ECLIPSE plaque's PLAQUE_TEXT
 	d.SIGN_LEADING = 1.4       -- a line's pitch as a multiple of its height
 	d.SIGN_MARGIN = 0.15       -- the plate's margin round its text
-	d.SIGN_W = 2.4             -- a door, wayfinding, fire-stair, floor or staff plate: fits "RESTROOMS" at SIGN_LINE
+	d.SIGN_W = 2.4             -- a door, fire-stair, floor or staff plate
 	d.SIGN_WIDE_W = 3.6        -- the directory and the stair plates: fits "150층  화 HWA  ECLIPSE"; the directory fills
 	                           -- the lobby's 4 of wall west of the core door less a margin
 	d.SIGN_SMALL_W = 1.2       -- the HWA plate on the host desk's end
