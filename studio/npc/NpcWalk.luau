@@ -13,8 +13,9 @@
 --   NpcWalk.floorUnder(p, above, cfg) -- the floor under a point (cfg.FloorExclude ignored, a Seat not a floor), or nil
 --   NpcWalk.clear(p, cfg)            -- whether a body can stand at p (a floor point): no collidable part but the caller's
 --                                    -- NPCs in a StandRoom-wide box from StandStep over the floor to AgentHeight
---   NpcWalk.approaches(seat, cfg)    -- the floor points to stand on to take seat: its front, then either side, the
---                                    -- clear ones first (a front under a table, or a side against the next chair, last)
+--   NpcWalk.approaches(seat, cfg)    -- the floor points (below the seat) to stand on to take seat: its front, then
+--                                    -- either side, else behind it; the clear ones first (a front under a table, or a
+--                                    -- side against the next chair, last)
 --   NpcWalk.stepOff(npc, point)      -- off a seat to point (its approach): walked for StandTime, else set onto it
 --
 -- Walking uses PathfindingService (AgentRadius and AgentHeight, no jumping). A walker with no progress (a new
@@ -74,18 +75,26 @@ function NpcWalk.clear(p, cfg): boolean
 end
 
 -- where to stand to take a seat: ApproachGap past its front edge (its LookVector, the way a sitter faces), else
--- past either side, on the floor; the clear ones first, in that order
+-- past either side, on the floor; behind it only when none of those is; the clear ones first, in that order. A floor
+-- is below the seat's bottom: a hit higher up is a table or counter top, not a place to stand.
 function NpcWalk.approaches(seat, cfg)
 	local cf, size = seat.CFrame, seat.Size
+	local bottom = seat.Position.Y - size.Y / 2
 	local out = {}
-	for _, q in { { cf.LookVector, size.Z }, { cf.RightVector, size.X }, { -cf.RightVector, size.X } } do
+	local function try(q)
 		local dir = flat(q[1])
 		if dir.Magnitude > 0 then
 			local p = NpcWalk.floorUnder(seat.Position + dir.Unit * (q[2] / 2 + cfg.ApproachGap), size.Y, cfg)
-			if p then
+			if p and p.Y <= bottom then
 				table.insert(out, p)
 			end
 		end
+	end
+	for _, q in { { cf.LookVector, size.Z }, { cf.RightVector, size.X }, { -cf.RightVector, size.X } } do
+		try(q)
+	end
+	if #out == 0 then
+		try({ -cf.LookVector, size.Z })
 	end
 	local clear, blocked = {}, {}
 	for _, p in out do
