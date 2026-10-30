@@ -372,8 +372,18 @@ Kit.Motion = {
 }
 
 -- The player's movement (studio/player; the client script Sprint reads it from ReplicatedStorage.DalbitPlayer.Config).
+-- On a touch screen a disc beside Roblox's jump button (PlayerGui.TouchGui's JumpButton) toggles sprint.
 Kit.Player = {
-	SprintScale = 1.33, -- WalkSpeed while Shift is held, as a multiple of the character's spawn WalkSpeed
+	SprintScale = 1.33,     -- WalkSpeed while Shift is held (or the touch disc is on), as a multiple of the
+	                        -- character's spawn WalkSpeed
+	SprintLabel = "Run",    -- the touch disc's word, in letter-spaced capitals
+	SprintDiscShare = 0.7,  -- the disc's diameter, a share of the jump button's: smaller, so the jump stays the main key
+	SprintDiscGap = 0.2,    -- its gap left of the jump button, a share of the jump button's size: clear of a thumb on it
+	-- the jump button's size and its right and bottom offsets (px) where the TouchGui has none to measure: Roblox's
+	-- own small-screen layout (the TouchJump control module)
+	SprintJumpSize = 70,
+	SprintJumpRight = 25,
+	SprintJumpBottom = 20,
 }
 
 -- Sound (README section 14), from the Roblox audio library: licensed partner audio, no uploads.
@@ -5288,9 +5298,10 @@ Kit.Settings = {
 		RailHeight = 12,           -- px of a slider's glass rail, its LED fill inside the ring: reads as a level, and
 		                           -- its touch area is the taller SliderHitHeight
 		-- the groups (the Mixer): a player tagged MusicTag (the zone playlists, Kit.Sound.Sync) or playing a
-		-- playlist's track is Music; one in a character or an NPC (a model with a Humanoid: the footsteps) is
+		-- playlist's track is MusicGroup; one in a character or an NPC (a model with a Humanoid: the footsteps) is
 		-- CharacterGroup; one playing an asset in Groups is that group; anything else is DefaultGroup
 		MusicTag = Kit.Sound.Sync.tag,
+		MusicGroup = "Music",
 		CharacterGroup = "Effects",
 		DefaultGroup = "Ambience",
 		LegacyGroup = "Effects",   -- the local SoundGroup of every legacy Sound (the classic character sounds)
@@ -5316,9 +5327,10 @@ do
 	-- grills' sizzle, the kitchen's bustle, the lobby's lift ding, the doors, and the cars' hum and chime. There are no
 	-- UI sounds.
 	local D = Kit.Sound.Doors
-	S.Groups = { Music = {}, Effects = {} }
+	S.Groups = { [C.MusicGroup] = {}, Effects = {} }
+	local music = S.Groups[C.MusicGroup]
 	for _, list in Kit.Sound.Playlists do
-		table.move(list, 1, #list, #S.Groups.Music + 1, S.Groups.Music)
+		table.move(list, 1, #list, #music + 1, music)
 	end
 	for _, list in {
 		Kit.Sound.Sizzle.loops, Kit.Sound.Zones.Kitchen.sounds, Kit.Sound.Zones.Lift.sounds,
@@ -5332,7 +5344,7 @@ do
 			assert(Kit.Sound.Assets[key], "Kit.Settings.Groups." .. group .. ": no asset " .. key)
 		end
 	end
-	for _, name in { C.CharacterGroup, C.DefaultGroup, C.LegacyGroup } do
+	for _, name in { C.MusicGroup, C.CharacterGroup, C.DefaultGroup, C.LegacyGroup } do
 		assert(table.find(S.Sliders, name), "Kit.Settings.Client: " .. name .. " is not a slider")
 	end
 	-- reduce motion's player attribute, for the scripts that read their values elsewhere: ClubShake and ClubRig (from
