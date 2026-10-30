@@ -1157,6 +1157,43 @@ DETAIL_POLISH = dict(
 DETAIL_POLISH["front"]["cafe_names"] = [n for n in DETAIL_BUILDINGS["names"] if any(
     w in n[1] for w in ("NOODLES", "BAKERY", "GIMBAP", "CAFE", "TOFU", "COFFEE", "GUKBAP", "DUMPLINGS", "TTEOKBOKKI",
                         "HOTTEOK", "TEA"))]
+
+
+def polish_vista(bld, reach=60.0):
+    """The vista faces (5g B, the survey's): a shophouse's or edge building's blank end wall (a face that is not its
+    street front) that closes a walkway's long axis within `reach` (a block's depth), clear of every other building:
+    [building index (1-based, as DistrictPlan.BUILDINGS), face]. Shophouse.luau dresses their upper storeys."""
+    out = set()
+    for _, r, lv, _ in walkways():
+        w, h = r[2] - r[0], r[3] - r[1]
+        if lv != "street" or max(w, h) < 2 * min(w, h):
+            continue
+        along = w > h
+        for end in (0, 1):
+            best = None
+            for i, b in enumerate(bld):
+                q = b["rect"]
+                if along and q[1] < r[3] - 1 and q[3] > r[1] + 1:
+                    d, face = (r[0] - q[2], "E") if end == 0 else (q[0] - r[2], "W")
+                elif not along and q[0] < r[2] - 1 and q[2] > r[0] + 1:
+                    d, face = (r[1] - q[3], "N") if end == 0 else (q[1] - r[3], "S")
+                else:
+                    continue
+                if d >= 0 and (best is None or d < best[0]):
+                    best = (d, i, face)
+            if best and best[0] < reach:
+                _, i, face = best
+                b = bld[i]
+                if b["tag"] in ("back", "market") or b["front"] == face or b.get("shop"):
+                    continue
+                q = b["rect"]
+                strip = {"N": (q[0], q[3], q[2], q[3] + 1), "S": (q[0], q[1] - 1, q[2], q[1]),
+                         "E": (q[2], q[1], q[2] + 1, q[3]), "W": (q[0] - 1, q[1], q[0], q[3])}[face]
+                if not any(j != i and overlaps(o["rect"], strip) for j, o in enumerate(bld)):
+                    out.add((i + 1, face))
+    return [list(v) for v in sorted(out)]
+
+
 _H = DETAIL_POLISH["hall"]
 _ax = LOBBY_AXIS
 assert _H["aisle"] >= MIN_WIDTH["plaza"], "5g hall: the aisle is narrower than a plaza's way"
@@ -4551,7 +4588,7 @@ def export_luau(path_out, bld, furn):
         STOREY=dict(ground=GROUND_STOREY, upper=FLOOR),
         DETAIL_BUILDINGS=DETAIL_BUILDINGS,
         DETAIL_SHOPS=DETAIL_SHOPS,
-        DETAIL_POLISH=DETAIL_POLISH,
+        DETAIL_POLISH=dict(DETAIL_POLISH, vista=polish_vista(bld)),
         KEEPERS={n: dict(at=rr(k["at"]), faces=rr(k["faces"]), level=k["level"], z=r1(float(k["z"])),
                          counter={q: (r1(float(v)) if q != "wall" else v) for q, v in k["counter"].items()})
                  for n, k in shop_keepers(bld).items()},
