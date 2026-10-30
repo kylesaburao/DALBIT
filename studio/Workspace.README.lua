@@ -845,8 +845,9 @@ does not build them, so the Building snapshot is unchanged.
         goal (the last resort). Hina rotates her DJ loops and reactions at
         the console.
   Player dancing   DanceHud plays the picked move on the player's own
-        character (it replicates); walking keeps it playing; Stop, a jump,
-        leaving the club or respawning stops it. DANCE plays random moves,
+        character (it replicates); walking keeps it playing. Every chip
+        toggles: tapping the playing move (or DANCE) stops it, and so do a
+        jump, sitting, leaving the club or respawning. DANCE plays random moves,
         changing as often as the NPCs do. The SHAKE slider (0x-2x, the
         player attribute ClubShakeScale) scales the camera shake.
   Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
