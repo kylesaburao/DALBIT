@@ -44,8 +44,14 @@ end
 --     the nosings) up to BALUSTRADE_H above the nosings, with plumb ends (the vertical line through
 --     each end point), so they meet the vertical landing guards and the void balustrade face to face;
 --   the landing's south, west and east edges, one plan run whose south member runs through both
---     corners;
---   the slots between the shaft and each flight, across at LANDING_N.
+--     corners, as tall as a sloped guard (a riser and the slab below the landing up to BALUSTRADE_H
+--     above it): it meets the outer sloped guards where the nosing lines reach the landing
+--     (Plan.GUARD_JOINT_W, GUARD_JOINT_E), so the two bands share their top and bottom at the joint;
+--   the east inner guard's start, a level piece of the landing's band from the slot guard to
+--     GUARD_JOINT_E (tops level with the slot guard's);
+--   the slots between the shaft and each flight, across at LANDING_N. The west inner guard's top
+--     at LANDING_N stands above the west slot guard's (its flight's nosing there is above the
+--     landing): the T there keeps that step.
 function Stair.guardRuns()
 	local vx0, vy0, vx1, vy1 = Plan.VOID[1], Plan.VOID[2], Plan.VOID[3], Plan.VOID[4]
 	local w0, w1 = Plan.FLIGHT_W[1][1], Plan.FLIGHT_W[1][2]
@@ -53,7 +59,7 @@ function Stair.guardRuns()
 	local tread, riser, slab = Plan.STAIR_TREAD, Plan.STAIR_RISER, Plan.LANDING_SLAB
 	local zL, zM = Plan.Z_LANDING, Plan.Z_MAIN
 	local yN = Plan.LANDING_N
-	local yLow = Plan.LANDING_Y + tread
+	local yLow = Plan.LANDING_Y + tread -- the east flight's lowest nosing
 	local g = D.GLASS_T
 	local foot = riser + slab
 	local hGuard = foot + Plan.BALUSTRADE_H
@@ -83,16 +89,19 @@ function Stair.guardRuns()
 	local yNorthGlass = Stair.voidRailPoints()[1][2] - g / 2
 	local zGuardTop = zL + Plan.BALUSTRADE_H
 	local slot = { across = g, z0 = zL, z1 = zGuardTop }
+	local landing = { across = g, z0 = zL - foot, z1 = zGuardTop }
+	local yW, yE = Plan.GUARD_JOINT_W, Plan.GUARD_JOINT_E
 	return {
-		sloped("WestFlightOuter", w0 - g / 2, westBot, yN, yWestEnd),
+		sloped("WestFlightOuter", w0 - g / 2, westBot, yW, yWestEnd),
 		sloped("WestFlightInner", w1 + g / 2, westBot, yN, vy1),
 		{ name = "WestFlightInnerEnd", points = { { w1 + g / 2, vy1 }, { w1 + g / 2, yNorthGlass } },
 			section = { across = g, z0 = westBot(vy1), z1 = westBot(vy1) + hGuard }, finish = P.Glass, opts = {} },
-		sloped("EastFlightInner", e0 - g / 2, eastBot, yN, vy1),
-		sloped("EastFlightOuter", e1 + g / 2, eastBot, yN, vy1),
-		{ name = "Landing", points = { { vx0 - g / 2, yN }, { vx0 - g / 2, vy0 - g / 2 }, { vx1 + g / 2, vy0 - g / 2 },
-			{ vx1 + g / 2, yN } }, section = { across = g, z0 = zL - slab, z1 = zGuardTop }, finish = P.Glass,
-			opts = { through = { [2] = "out", [3] = "in" } } },
+		{ name = "EastFlightInnerLanding", points = { { e0 - g / 2, yN }, { e0 - g / 2, yE } }, section = landing,
+			finish = P.Glass, opts = {} },
+		sloped("EastFlightInner", e0 - g / 2, eastBot, yE, vy1),
+		sloped("EastFlightOuter", e1 + g / 2, eastBot, yE, vy1),
+		{ name = "Landing", points = { { vx0 - g / 2, yW }, { vx0 - g / 2, vy0 - g / 2 }, { vx1 + g / 2, vy0 - g / 2 },
+			{ vx1 + g / 2, yE } }, section = landing, finish = P.Glass, opts = { through = { [2] = "out", [3] = "in" } } },
 		{ name = "SlotWest", points = { { w1 + g, yN + g / 2 }, { Plan.SHAFT[1], yN + g / 2 } }, section = slot,
 			finish = P.Glass, opts = {} },
 		{ name = "SlotEast", points = { { Plan.SHAFT[3], yN + g / 2 }, { e0 - g, yN + g / 2 } }, section = slot,

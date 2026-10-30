@@ -177,6 +177,10 @@ Monolithic stair  Board-formed concrete U-stair, 40 x 40 void at x 48-88,
                   and the landing and across the slots beside the shaft,
                   outside the 12-wide flights; glass balustrade around the
                   void on the main floor, open at the top of the west flight.
+                  The landing's guards hang a riser below its underside, as
+                  the flights' do below their soffit, so each flight's guard
+                  meets the landing's flush where its nosing line reaches the
+                  landing (GUARD_JOINT_W y 62, GUARD_JOINT_E y 65).
 Light shaft       A tall slot (x 62-74, y 64-90) between the flights, from
                   the lower floor to the soffit: a cream lantern inside a
                   glass skin. It anchors the void and lights it: a
@@ -248,7 +252,8 @@ Facade            Full-height glass between kinetic vertical fins.
 ------------------
 Stair foot        The east flight lands north of the void. The underside of
                   the west flight and the +10 landing is walkable (headroom
-                  9+), so from the foot you walk under the stair straight to
+                  9+, 8 under the landing's edge guards), so from the foot
+                  you walk under the stair straight to
                   the bar; 12-wide walkways also run around both sides.
 Glass bar         South of the stair, x 42-94, y 5-40, glass on three sides
                   to the ceiling, double glass door (x 48-60) under the west
