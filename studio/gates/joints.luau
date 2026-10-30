@@ -67,6 +67,12 @@ local EXEMPT = {
 	{ "%.Person$", "window figures: silhouettes, not runs (DECISIONS 5j-49)", joints = true },
 	-- roof tiles (the Sky Garden jeongja's Giwa courses): each course laps the one below, as roof tiles do
 	{ "%.Giwa$", "roof tile courses: lapping by design (DECISIONS 5j-49)", joints = true },
+	-- the district's road markings (District: Zebra bars, StopLine, LaneLine, CentreLine): painted pieces, separate by
+	-- design, not runs
+	{ "%.Zebra$", "road markings: painted pieces, separate by design (DECISIONS 5j-50)", joints = true },
+	{ "%.StopLine$", "road markings: painted pieces, separate by design (DECISIONS 5j-50)", joints = true },
+	{ "%.LaneLine$", "road markings: painted pieces, separate by design (DECISIONS 5j-50)", joints = true },
+	{ "%.CentreLine$", "road markings: painted pieces, separate by design (DECISIONS 5j-50)", joints = true },
 }
 
 -- Accepted joints: { pattern a, pattern b (either order), reason with its DECISIONS row }: an offender whose two
@@ -93,6 +99,8 @@ local ACCEPT = {
 	{ "Ceiling%.Coffer$", "Ceiling%.Coffer$", "UMBRA's coffer grid at its two spots (5j-14 O5) (DECISIONS 5j-34)" },
 	{ "Ceiling%.CofferReveal$", "Ceiling%.CofferReveal$",
 		"UMBRA's coffer grid at its two spots (5j-14 O5) (DECISIONS 5j-34)" },
+	{ "%.WindowHead$", "%.WindowHead$",
+		"shophouse punched windows: per-window heads in line over a pier (DECISIONS 5j-50)" },
 	{ "%.PanelGlow$", "%.PanelGlow$",
 		"UMBRA banquette: two backlit panels either side of its sections' gap (DECISIONS 5j-35)" },
 }
