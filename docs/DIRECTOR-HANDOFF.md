@@ -4,9 +4,17 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-10-29, before the director's compaction (see Live state).
+**Last updated:** 2026-10-30, director session `k-bbq-roblox-5c2-bf` took the role (see Live state).
 
-## Live state (2026-10-29, written before the director's compaction): read this first
+## Live state (2026-10-30): read this first
+
+- **Sessions:** director `k-bbq-roblox-5c2-bf` [c9b8f6] (runs from the 5c2 worktree but commits director docs on main in the main checkout); **b1** [8c45f3], **b2** [3a19c0] (fresh sessions; the user named them). The user: "Do not ask me for trivial asks such as committing or pushing."
+- The 2026-10-29 stop is over. 6e is done and published, so the publish hold is moot.
+- **5s (b1): released** with brief 09's 2026-10-30 amendment (HEAD 8a43615; push 5s-r1 first, rebase onto main, 6e runtime outside the Building, ECLIPSE lock cases to the director). b1 holds the place. Then 5c2 (b1; 5c2-r1 rebases onto main).
+- **5c3 (b2): interview prep started offline** under brief 08 item 22 (worktree ../k-bbq-roblox-5c3, branch 5c3-layout off origin/5c2-r1, no Studio calls). Its questions come to the director; fold the open user items into the first round.
+- **Open with the user (non-blocking):** the live F9 check (SpectrumEnabled client CPU, 187 shadowed lights); NpcHeft by feel.
+
+## Live state (2026-10-29, written before the director's compaction)
 
 - **6e ECLIPSE life (2026-10-29 to 2026-10-30, run by a separate session at the user's direction, brief 11): DONE AND PUBLISHED (fc8954d).** Record: docs/detail-notes/6e.md; DECISIONS 6e-1 to 6e-28; ROADMAP row 6e. Club NPCs (12 dancers + Hina the DJ), 13 uploaded animations (group-owned ids in Kit.ClubLife.Anim), the dance HUD and the camera shake; scripts Rojo-mapped into ServerScriptService.DalbitClub and ReplicatedStorage.DalbitClub (Building 13551 / 766342801 unchanged). Rojo is stopped. b1's 5s-r1 and 5c2-r1 must rebase onto main (Kit, Fitout, Club, ClubRig, default.project.json and the README changed); 5s's lock rules should treat the runtime scripts and Workspace.DalbitCrowd as outside the Building. The dashboard is a fresh board in this login's account, https://claude.ai/artifact/6bVrYoKWYz5KAkD19gppX6 (the user's choice: the old board belongs to another organization), filled from docs/dashboard/*.json with the 6e row, 5p Done and the open questions. Open: the user judges NpcHeft by feel; SpectrumEnabled's client CPU in the live F9 check.
 The pause below is over (resumed 2026-10-29 by director session `k-bbq-roblox-7a`). The user names the builders **b1** [cfe7fc] and **b2** [21b608]; reuse them if `ListAgents` still shows them. The Sonnet `dash-updater` is a subagent of this director session (reuse it by name while the session lasts; spawn a new one otherwise).
