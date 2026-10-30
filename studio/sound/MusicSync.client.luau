@@ -5,9 +5,10 @@
 -- own IsPlaying never changes at a track change); then its TimePosition is set to the time since TrackStart, when
 -- it is more than Tolerance seconds off. It runs when a track starts, when the asset changes, when this client
 -- finishes loading it, when the player stops and when the player streams in, so a late joiner starts mid-track.
--- A player the server has stopped is not started: past the track's end the clock is outside the window. While a track plays, the next one's asset (the player's NextAsset
--- attribute, published by the server as it preloads it) is loaded on a silent local player wired to nothing, so the
--- track change finds it loaded; it is dropped once that track has started. Nothing it sets replicates.
+-- A player the server has stopped is not started: past the track's end the clock is outside the window.
+-- While a track plays, the next one's asset (the player's NextAsset attribute, published by the server as it
+-- preloads it) is loaded on a silent local player wired to nothing, so the track change finds it loaded; it is
+-- dropped once that track has started. Nothing it sets replicates.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSound.MusicSync. Mirror of
 -- studio/sound/MusicSync.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
