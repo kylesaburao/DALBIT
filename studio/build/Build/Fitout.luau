@@ -788,11 +788,13 @@ end
 --              f.pad, with buttons (Fitout.tufts) in f.tuft (default f.pad);
 --   f.rail     {finish, inlay}: a cap rail CAP_RAIL_T thick, CAP_OVER beyond each back's faces, with an inlay
 --              line along its top;
---   f.plinth   {line, light}: the seat frames on a toe recess KICK_H high set back KICK_D, a `line` lit line
---              under the overhang along each toe, the first with a light of kind `light` shining down;
+--   f.plinth   {line, light}: the seat frames on a toe recess KICK_H high set back KICK_D; with a `line`, a lit
+--              line under the overhang along each toe, the first with a light of kind `light` shining down;
 --   f.welt     the seats as A5 cushions (body, top panel as the Seat, welts in f.welt);
 --   f.top      {field, border, inlay}: the table's top with the A7 profile (Fitout.tableTop), on a turned
 --              pedestal with f.trim collars over a disc base with an f.trim rim on sabots.
+--              With f.rim too (phase 5c2), the round table with that profile, its turned pedestal and disc base
+--              (Fitout.roundTable opts).
 function Fitout.booth(m, r, back, zFloor, f)
 	local bt, deep = D.BACK_T, Plan.BOOTH_ARM - D.BACK_T
 	local zSeat = zFloor + Plan.SEAT_Z
@@ -848,10 +850,12 @@ function Fitout.booth(m, r, back, zFloor, f)
 			Kit.box(m, "Frame", b[1], b[2], zk, b[3], b[4], zc, f.frame)
 			local toe = inset(b, facing, D.KICK_D)
 			Kit.box(m, "FrameToe", toe[1], toe[2], zFloor, toe[3], toe[4], zk, f.frame)
-			local line = onFace(m, "ToeLine", toe, facing, 0, D.CLUB_LINE, zk - D.CLUB_LINE, zk, f.plinth.line,
-				{ decor = true, CastShadow = false })
-			if i == 1 then
-				Kit.light(line, f.plinth.light, Enum.NormalId.Bottom)
+			if f.plinth.line then
+				local line = onFace(m, "ToeLine", toe, facing, 0, D.CLUB_LINE, zk - D.CLUB_LINE, zk, f.plinth.line,
+					{ decor = true, CastShadow = false })
+				if i == 1 then
+					Kit.light(line, f.plinth.light, Enum.NormalId.Bottom)
+				end
 			end
 		else
 			Kit.box(m, "Frame", b[1], b[2], zFloor, b[3], b[4], zc, f.frame)
@@ -868,7 +872,8 @@ function Fitout.booth(m, r, back, zFloor, f)
 	local c, h = Fitout.boothTable(r, back), Plan.BOOTH_TABLE_HALF
 	local zTop = zFloor + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T
 	if f.rim then
-		Fitout.roundTable(m, c[1], c[2], h, zFloor, zTop, Plan.TABLE_TOP_T, f.table, f.rim)
+		Fitout.roundTable(m, c[1], c[2], h, zFloor, zTop, Plan.TABLE_TOP_T, f.table, f.rim,
+			f.top and { top = f.top, collar = f.trim, base = { trim = f.trim } })
 		return m
 	end
 	local zUnder = zTop - Plan.TABLE_TOP_T

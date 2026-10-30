@@ -109,7 +109,7 @@ Kit.Finish = {
 	HwaCeiling = Kit.Palette.Charcoal,
 	HwaFloor = Kit.Palette.BlackStone,        -- lower HWA: dark slate tiles
 	UmbraWall = Kit.Palette.Lacquer,          -- UMBRA: dark lacquered walls (U4)
-	UmbraCeiling = Kit.Palette.Charcoal,
+	UmbraCeiling = Kit.Palette.Lacquer,       -- UMBRA's ceiling between the coffers: lacquered, as its walls (item 19)
 	UmbraFloor = Kit.Palette.Walnut,
 	EclipseWall = Kit.Palette.Black,
 	EclipseCeiling = Kit.Palette.Black,
@@ -173,6 +173,7 @@ Kit.Finish = {
 	UmbraMirror = Kit.Palette.Water,          -- the UMBRA back-bar's mirrors
 	NookLeather = Kit.Palette.CognacLeather,  -- the reading nook's two armchairs
 	ExitSign = Kit.Palette.ExitGreen,         -- exit signs (item 19)
+	UmbraWicker = { Kit.Palette.Fabric[1], Kit.Palette.Oak[2] }, -- UMBRA's fan blades: pale oak in a woven material
 	-- onggi glaze (item 21): Walnut's colour in the tableware's SmoothPlastic, a dark brown glaze, as ShaftCore composes
 	Onggi = { Kit.Palette.Ceramic[1], Kit.Palette.Walnut[2] },
 }
@@ -1588,6 +1589,26 @@ do
 	d.STAFF_SIGN_W = 2 * d.EXIT_SIGN_W -- L4 staff-only sign's width: two exit signs', for its two lines of text
 	d.STAFF_SIGN_H = 2 * d.EXIT_SIGN_H -- its height: two lines
 	d.STAFF_SIGN_TEXT = d.EXIT_SIGN_TEXT -- its text's height: the exit signs'
+end
+
+-- 5c2 step 11: UMBRA's furniture, salon art, glazing detail (I10). One entry per value, each with its reason.
+do
+	local d = Kit.Detail
+	d.CLUB_CHAIR_PROUD = math.max(d.DOOR_T, d.WELT_D) -- a lounge chair's arm fronts and welts stand this far out of
+	                           -- its rect: UMBRA's club chairs are built this far inside their CLUB_CHAIR_HALF box, so
+	                           -- the plan's gaps between neighbouring seats hold on the built parts
+	d.HUMIDOR_SHELVES = 3      -- the humidor's shelves between its base and cap
+	d.ART_PITCH = 3            -- a salon hang's columns about this wide along its wall line (F5)
+	d.ART_GAP = 0.3            -- between its frames, and in from its band's edges
+	d.ART_SPLIT = 0.4          -- a column's lower frame takes this share of the band, the next column's the rest
+	d.UMBRA_SILL_D = d.MULLION_D / 2 -- I10: the inside sill board in front of the facade's sill: half a mullion deep
+	d.UMBRA_SILL_H = d.MULLION -- its height: flush with the facade sill's top
+	d.BLIND_POCKET_D = 0.6     -- I10: the shade pocket under the bulkhead, from the mullions' inner face to its fascia
+	d.BLIND_POCKET_H = 0.5     -- its fascia's height under the bulkhead
+	d.BLIND_R = 0.15           -- a rolled blind's roll radius, inside the pocket
+	d.BLIND_DROP = 0.8         -- each blind lowered this far under the pocket
+	d.BLIND_T = 0.03           -- its fabric's thickness
+	d.BLIND_BAR = 0.08         -- its bottom bar's section
 end
 
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
