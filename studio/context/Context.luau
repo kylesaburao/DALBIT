@@ -167,10 +167,10 @@ end
 -- a slab edge per piece into m; into dm a spandrel per piece of the floor below (`below`, where
 -- the outline changes at the line; default pieces) and, when `canLight` and the floor draws lit,
 -- lit window panels with people on the exterior faces. A lit panel's ends lie on the face's member
--- grid (`grid`, the step of the fins or mullions on it, as finPositions spaces them; default
--- T.fin_step) subdivided to about L.lit_pitch, so an end falls on a member's centre line or clear of
--- it, never level with its side.
-local function floorLine(m, dm, pieces, z, T, rng, canLight, below, grid)
+-- grid (`grid`, the step of the finest members on it, and `skip`, another family's step they split,
+-- spaced as finPositions spaces them; default T.fin_step) halved down to about L.lit_pitch, so an end falls on a member's centre line or clear of
+-- it, never level with its side; each person stands inside one bay of that grid.
+local function floorLine(m, dm, pieces, z, T, rng, canLight, below, grid, skip)
 	local gi = T.glass_in
 	local L = DT.floor
 	grid = grid or T.fin_step
@@ -200,15 +200,28 @@ local function floorLine(m, dm, pieces, z, T, rng, canLight, below, grid)
 					end
 					-- both ends move inward to the grid, counted from the face's end as finPositions counts; a
 					-- panel shorter than a step is left out
-					local step = 2 * f.h / math.max(1, math.floor(2 * f.h / grid + 0.5))
-					step /= math.max(1, math.floor(step / L.lit_pitch))
+					local n = math.max(1, math.floor(2 * f.h / grid + 0.5))
+					if skip then
+						local bays = math.max(1, math.floor(2 * f.h / skip + 0.5))
+						n = bays * math.max(1, math.floor(n / bays + 0.5))
+					end
+					local step = 2 * f.h / n
+					-- halved while the halves stay at least lit_pitch
+					while step / 2 >= L.lit_pitch do
+						step /= 2
+					end
 					a = -f.h + math.ceil((a + f.h) / step) * step
 					b = -f.h + math.floor((b + f.h) / step) * step
 					if b > a then
 						onFace(dm, "Lit", f, a, b, -gi, -gi + L.lit_t, lz0, lz1, P.Glow)
+						-- each person stands in one bay of the grid, centred, no wider than the bay less a
+						-- member's half width and a coplanar step at each side, so no fin, mullion, groove or
+						-- louvre (on the grid, none wider than T's fins or mullions) passes through a figure
+						local bays = math.floor((b - a) / step + 0.5)
+						local room = step - 2 * (math.max(T.fin_w, T.fin2_w) / 2 + SET)
 						for _ = 1, T.people do
-							local q = rng:NextNumber(a + L.person_margin, b - L.person_margin)
-							local w = rng:NextNumber(L.person_w[1], L.person_w[2])
+							local q = a + (rng:NextInteger(1, bays) - 1 / 2) * step
+							local w = math.min(rng:NextNumber(L.person_w[1], L.person_w[2]), room)
 							local ph = rng:NextNumber(L.person_h[1], L.person_h[2])
 							onFace(dm, "Person", f, q - w / 2, q + w / 2, -gi + L.lit_t, -gi + L.person_d, lz0, lz0 + ph, P.Hood)
 						end
@@ -629,8 +642,8 @@ end
 -- prisms {prism = {A, B, C}}. Each band between breakpoints takes the shape at its middle, and
 -- equal neighbours merge into one plate. Every floor line gets floorLine round the rects of
 -- floor(z) (default shape; false: no floor lines), taken half a floor above the line, with its
--- spandrels on the rects half a floor below; `grid` is the step of the members on the faces, for
--- the lit panels (floorLine). s = {zs, shape, floor, glass, grid}
+-- spandrels on the rects half a floor below; `grid` and `skip` give the members on the faces, for
+-- the lit panels (floorLine). s = {zs, shape, floor, glass, grid, skip}
 function Context.stack(k, s)
 	local T, zs = k.T, s.zs
 	local function glaze(pieces, z0, z1)
@@ -667,7 +680,7 @@ function Context.stack(k, s)
 		return out
 	end
 	while z < top do
-		floorLine(k.m, k.dm, rects(z + FLOOR / 2), z, T, k.rng, z + FLOOR < top, rects(z - FLOOR / 2), s.grid)
+		floorLine(k.m, k.dm, rects(z + FLOOR / 2), z, T, k.rng, z + FLOOR < top, rects(z - FLOOR / 2), s.grid, s.skip)
 		z += FLOOR
 	end
 end
@@ -968,7 +981,7 @@ function designs.jade_pagoda(k, D)
 	local jade = fin(D.glass)
 	local E = D.eave
 	local base = { c = c, hx = k.hx * D.base, hy = k.hy * D.base }
-	Context.stack(k, { zs = { G, D.base_top }, glass = jade, shape = function()
+	Context.stack(k, { zs = { G, D.base_top }, glass = jade, grid = D.mullion, skip = T.fin_step, shape = function()
 		return { base }
 	end })
 	for _, f in faces(c, base.hx, base.hy) do
@@ -1503,7 +1516,7 @@ local function slabTower(k, D, p, top, setbacks, crown)
 		end
 		local z = z0 + FLOOR
 		while z < z1 do
-			floorLine(k.m, k.dm, { q }, z, T, k.rng, z + FLOOR < z1)
+			floorLine(k.m, k.dm, { q }, z, T, k.rng, z + FLOOR < z1, nil, D.mullion, T.fin_step)
 			z += FLOOR
 		end
 		slab(k.m, "Cap", q.c, q.hx + T.slab_out, q.hy + T.slab_out, z1 - D.cap, z1, P.Concrete)
