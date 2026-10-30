@@ -5357,8 +5357,7 @@ Kit.Streets = {
 	Tick = 0.5,                 -- seconds between moves of the walkers without bodies, and between curb checks
 	StreamTick = 1,             -- seconds between the checks of which walkers have bodies
 	StreamRadius = 1024,        -- studs: the client's streaming radius. It mirrors Workspace.StreamingTargetRadius, which
-	                            -- scripts can't read. docs/ops/release-check.md (settings table) records the property as
-	                            -- the default, and 1024 is Roblox's default; the release check confirms it from Properties
+	                            -- scripts can't read (DALBIT's, read from Properties), and must change with it
 	InMargin = 32,              -- studs past StreamRadius where a walker gains its body: no client streams it there
 	                            -- yet, so it appears as the district streams in
 	OutMargin = 96,             -- studs further where it loses its body: a player pacing at the edge does not churn
