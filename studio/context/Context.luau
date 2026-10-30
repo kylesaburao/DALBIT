@@ -1523,7 +1523,9 @@ function Context.ownTower(folder)
 	flush(model)
 	seg("Below", downJ + jh, Plan.Z_DECK_BOT)
 	junction("JunctionBelow", downJ)
-	seg("Base", CP.GROUND_Z, downJ)
+	-- the Base starts on the podium: the G lobby hall's double height (district_plan.py LOBBY_H, 2 x FLOOR), whose
+	-- two storeys round the hall the district's Shophouse builds (Shophouse.hall: the podium, Persistent)
+	seg("Base", CP.GROUND_Z + 2 * FLOOR, downJ)
 	return Kit.structural(model)
 end
 

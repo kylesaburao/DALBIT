@@ -1,0 +1,1100 @@
+-- Dalbit district buildings (phase 5o, step B): the shophouse rows, the back buildings, the edge frontage and
+-- the sunken market's shopfronts (DistrictPlan.BUILDINGS), the six enterable shops (DistrictPlan.SHOPS), the near
+-- towers' street lobbies (DistrictPlan.LOBBIES) and Dalbit's G lobby hall inside the own tower's podium
+-- (DistrictPlan.PLAZAS.lobby_hall). Dimensions come from DistrictPlan.DETAIL_BUILDINGS (district_plan.py's step B
+-- block); finishes from Kit.Palette, Kit.Finish and Context.Finish; the G lift lobby from Build.Core.
+-- District.build calls Shophouse.build(parentAt, folder): parentAt(x, y) is the block Model that holds plan point
+-- (x, y), and every building's chunk Models flush there; the own tower's podium is one Persistent Model in folder.
+-- Structure (masses, facades, glass, slabs, awnings, unlit signs, the lobbies' and the hall's shells) is locked
+-- (Kit.structural); props, outdoor units, light boxes, glow panels, open door leaves and furniture are not.
+-- Mirror of studio/context/Shophouse.luau in the project folder.
+local SS = game:GetService("ServerStorage")
+local Kit = require(SS.DalbitBuild.Kit)
+local BuildModules = SS.DalbitBuild.Build
+local Core = require(BuildModules.Core)
+local Walls = require(BuildModules.Walls)
+local Surfaces = require(BuildModules.Surfaces)
+local Fitout = require(BuildModules.Fitout)
+local Context = require(script.Parent.Context)
+local CP = require(script.Parent.ContextPlan)
+local DP = require(script.Parent.DistrictPlan)
+local Plan, P, D, F, CF = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish, Context.Finish
+
+local Shophouse = {}
+
+local B = DP.DETAIL_BUILDINGS
+local S = B.sign
+local G = DP.GROUND_Z                          -- the street's world height; every z below is above the street
+local H0, FL = DP.STOREY.ground, DP.STOREY.upper
+local GT, MD, MW = D.GLASS_T, D.MULLION_D, D.MULLION
+local FT, DT = D.FINISH_T, D.DIFFUSER_T
+
+-- facade finishes by name: a Kit palette entry or a Context finish
+local function finishOf(name)
+	return P[name] or CF[name]
+end
+-- painted panels: {panel, letters}; banners and awnings: fabric
+local PAINTED = { { P.Stone, P.Hood }, { P.Oak, P.Hood }, { F.Upholstery, P.Walnut }, { P.Charcoal, P.Stone },
+	{ P.Fin, P.Stone } }
+local BANNER = { { F.Upholstery, P.Walnut }, { P.Charcoal, P.Stone }, { P.CharcoalWool, P.Oak } }
+local AWNING = { P.Fabric, P.CharcoalWool, F.Upholstery, P.Charcoal }
+-- goods on shelves, in turn: colour from the goods (README section 7)
+local GOODS = { P.Kimchi, P.Greens, P.Oak, F.Upholstery, P.Walnut, P.Brass, P.Pork, P.Ceramic, P.Stainless, P.Bark,
+	P.Charcoal }
+
+-- ---------------------------------------------------------------- parts
+local made = 0                                 -- parts made by this module (chunk sizes)
+local function add(p, lock)
+	made += 1
+	if lock then
+		Kit.structural(p)
+	end
+	return p
+end
+
+-- Kit.box at heights above the street
+local function box(m, name, x0, y0, z0, x1, y1, z1, fin, lock, opts)
+	return add(Kit.box(m, name, x0, y0, G + z0, x1, y1, G + z1, fin, opts), lock)
+end
+
+local function pick(rng, list)
+	return list[rng:NextInteger(1, #list)]
+end
+
+-- A building's local frame on plan rect r: a along its street face (left to right seen from the street), d inward
+-- from the face, z above the street. out: the street face's NormalId on an unturned part; along, back: the faces
+-- looking toward +a and -a.
+local N = Enum.NormalId
+local OUT = { S = N.Back, N = N.Front, W = N.Left, E = N.Right }
+local ALONG = { S = N.Right, N = N.Left, W = N.Back, E = N.Front }
+local BACK = { S = N.Left, N = N.Right, W = N.Front, E = N.Back }
+local function frame(r, front)
+	local x0, y0, x1, y1 = r[1], r[2], r[3], r[4]
+	local f = { front = front, out = OUT[front], along = ALONG[front], back = BACK[front] }
+	if front == "S" then
+		f.W, f.D = x1 - x0, y1 - y0
+		function f.pt(a, d)
+			return x0 + a, y0 + d
+		end
+	elseif front == "N" then
+		f.W, f.D = x1 - x0, y1 - y0
+		function f.pt(a, d)
+			return x1 - a, y1 - d
+		end
+	elseif front == "W" then
+		f.W, f.D = y1 - y0, x1 - x0
+		function f.pt(a, d)
+			return x0 + d, y1 - a
+		end
+	else
+		f.W, f.D = y1 - y0, x1 - x0
+		function f.pt(a, d)
+			return x1 - d, y0 + a
+		end
+	end
+	return f
+end
+
+-- a box in frame f from (a0, d0, z0) to (a1, d1, z1)
+local function fbox(f, m, name, a0, d0, z0, a1, d1, z1, fin, lock, opts)
+	local xa, ya = f.pt(a0, d0)
+	local xb, yb = f.pt(a1, d1)
+	return box(m, name, math.min(xa, xb), math.min(ya, yb), z0, math.max(xa, xb), math.max(ya, yb), z1, fin, lock,
+		opts)
+end
+
+-- a plate t thick across a0..a1 in frame f whose middle runs from (d0, z0) to (d1, z1): a sloped awning
+local function slope(f, m, name, a0, a1, d0, z0, d1, z1, t, fin, lock)
+	local am = (a0 + a1) / 2
+	local xa, ya = f.pt(am, d0)
+	local xb, yb = f.pt(am, d1)
+	local pa, pb = Kit.world(xa, ya, G + z0), Kit.world(xb, yb, G + z1)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = Vector3.new(a1 - a0, t, (pb - pa).Magnitude)
+	p.CFrame = CFrame.lookAt((pa + pb) / 2, pb)
+	Kit.finish(p, fin)
+	p.Parent = m
+	return add(p, lock)
+end
+
+-- a vertical cylinder at frame point (a, d)
+local function fcyl(f, m, name, a, d, z0, z1, r, fin, lock, opts)
+	local x, y = f.pt(a, d)
+	return add(Kit.cylinder(m, name, x, y, G + z0, G + z1, r, fin, opts), lock)
+end
+
+-- ---------------------------------------------------------------- lettering
+-- SurfaceGui text on a part's face: lines = {{text, share of the face's height}, ...} from the top inside the
+-- margin S.pad, each scaled to fit its line. lit: the sign lights itself (a light box), so the world's light
+-- does not dim it.
+local function lettering(part, face, lines, colour, font, lit)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = S.pps
+	gui.LightInfluence = lit and 0 or 1
+	local y = S.pad
+	for _, line in lines do
+		local l = Instance.new("TextLabel")
+		l.Position = UDim2.fromScale(S.pad, y)
+		l.Size = UDim2.fromScale(1 - 2 * S.pad, line[2])
+		l.BackgroundTransparency = P.Invisible.Transparency
+		l.Text = line[1]
+		l.Font = font
+		l.TextScaled = true
+		l.TextColor3 = colour
+		l.Parent = gui
+		y += line[2]
+	end
+	gui.Parent = part
+	return gui
+end
+
+-- Korean over English
+local function twoLines(name)
+	return { { name[1], S.kr }, { name[2], S.en } }
+end
+
+-- the Korean name stacked one syllable a line, for blades and banners
+local function stacked(name)
+	local out = {}
+	for _, c in utf8.codes(name[1]) do
+		local ch = utf8.char(c)
+		if ch ~= " " then
+			table.insert(out, ch)
+		end
+	end
+	return { { table.concat(out, "\n"), 1 - 2 * S.pad } }
+end
+
+-- A sign on the street face of frame f over a0..a1 and z0..z1, its back on the plane d = d0 and standing toward the
+-- street: "brass" (brass letters on a dark-stone plate), "painted" (a painted panel) or "lit" (a bronze light box
+-- with a backlit Glow face: unlocked, as it lights).
+local function sign(f, m, a0, a1, z0, z1, d0, style, name, rng)
+	local lines = twoLines(name)
+	if style == "lit" then
+		fbox(f, m, "SignBox", a0, d0 - S.box_d, z0, a1, d0, z1, P.Fin)
+		local face = fbox(f, m, "SignLight", a0 + MW, d0 - S.box_d - DT, z0 + MW, a1 - MW, d0 - S.box_d, z1 - MW, P.Glow,
+			false, { CastShadow = false })
+		lettering(face, f.out, lines, P.Hood[2], D.SIGN_FONT, true)
+		return face
+	end
+	local fin, ink, font = P.BlackStone, P.Brass, D.SIGN_FONT
+	if style ~= "brass" then
+		local pair = pick(rng, PAINTED)
+		fin, ink, font = pair[1], pair[2], Enum.Font[S.font_painted]
+	end
+	local p = fbox(f, m, "Sign", a0, d0 - S.t, z0, a1, d0, z1, fin, true)
+	lettering(p, f.out, lines, ink[2], font, false)
+	return p
+end
+
+-- A vertical sign standing out from the street face at a (its middle), from the face's plane out `out` past an arm
+-- gap `arm`, z0..z1, w deep from the face (along d) and t thick (along a), with the Korean name stacked on both
+-- faces; two bronze arms hold it. lit: a bronze blade with Glow faces (a light box); fabric: a banner.
+local function blade(f, m, a, z0, z1, w, t, arm, name, rng, kind)
+	local a0, a1 = a - t / 2, a + t / 2
+	for _, z in { z0 + MW, z1 - 2 * MW } do
+		fbox(f, m, "SignArm", a - MW / 2, -arm, z, a + MW / 2, 0, z + MW, P.Fin, true)
+	end
+	local lines = stacked(name)
+	if kind == "lit" then
+		fbox(f, m, "SignBlade", a0, -arm - w, z0, a1, -arm, z1, P.Fin)
+		for _, s in { -1, 1 } do
+			local face = fbox(f, m, "SignLight", s > 0 and a1 or a0 - DT, -arm - w + MW, z0 + MW, s > 0 and a1 + DT or a0,
+				-arm - MW, z1 - MW, P.Glow, false, { CastShadow = false })
+			lettering(face, s > 0 and f.along or f.back, lines, P.Hood[2], D.SIGN_FONT, true)
+		end
+		return
+	end
+	local fin, ink, font = P.BlackStone, P.Brass, D.SIGN_FONT
+	if kind == "fabric" then
+		local pair = pick(rng, BANNER)
+		fin, ink, font = pair[1], pair[2], Enum.Font[S.font_painted]
+	elseif kind == "painted" then
+		local pair = pick(rng, PAINTED)
+		fin, ink, font = pair[1], pair[2], Enum.Font[S.font_painted]
+	end
+	local p = fbox(f, m, "SignBlade", a0, -arm - w, z0, a1, -arm, z1, fin, true)
+	lettering(p, f.along, lines, ink[2], font, false)
+	lettering(p, f.back, lines, ink[2], font, false)
+end
+
+-- ---------------------------------------------------------------- shopfronts
+-- Shopfront glazing in frame f across a0..a1 with its glass on d = gd..gd + GLASS_T: a stall riser from z0 up to zs,
+-- glass up to the head zh, bronze mullions (MULLION wide, MULLION_D deep, centred on the glass) at bay edges about
+-- `bay` apart, the end mullions flush with a0 and a1; a door opening da0..da1 from z0 up to its head bar at zd, a
+-- transom light over it. open: a pair of glass leaves slid open behind the glass beside the opening (unlocked);
+-- otherwise one closed glass leaf.
+local function glazing(f, m, a0, a1, gd, z0, zs, zh, da0, da1, zd, bay, riser, open)
+	local m0, m1 = gd + GT / 2 - MD / 2, gd + GT / 2 + MD / 2
+	local function mullion(a, zb)
+		fbox(f, m, "Mullion", a - MW / 2, m0, zb, a + MW / 2, m1, zh, P.Fin, true)
+	end
+	local function run(s0, s1, c0, c1)
+		-- a fixed run from s0 to s1 (its outer ends), mullions centred at c0 and c1 at its ends
+		if s1 - s0 <= MW then
+			return
+		end
+		fbox(f, m, "Riser", s0, m0, z0, s1, m1, zs, riser, true)
+		local n = math.max(1, math.floor((s1 - s0) / bay + 1 / 2))
+		for k = 0, n do
+			local c = c0 + (c1 - c0) * k / n
+			if k > 0 and k < n then
+				mullion(c, zs)
+			end
+			if k < n then
+				fbox(f, m, "ShopGlass", c, gd, zs, c0 + (c1 - c0) * (k + 1) / n, gd + GT, zh, P.Glass, true)
+			end
+		end
+	end
+	-- the end mullions and the door jambs stand on z0
+	mullion(a0 + MW / 2, z0)
+	mullion(a1 - MW / 2, z0)
+	mullion(da0 - MW / 2, z0)
+	mullion(da1 + MW / 2, z0)
+	run(a0, da0 - MW, a0 + MW / 2, da0 - MW / 2)
+	run(da1 + MW, a1, da1 + MW / 2, a1 - MW / 2)
+	fbox(f, m, "DoorHead", da0, m0, zd, da1, m1, zd + MW, P.Fin, true)
+	fbox(f, m, "Transom", da0, gd, zd + MW, da1, gd + GT, zh, P.Glass, true)
+	if open then
+		local w = (da1 - da0) / 2
+		fbox(f, m, "DoorLeaf", da0 - w, m1, z0, da0, m1 + D.LEAF_T, zd, P.Glass)
+		fbox(f, m, "DoorLeaf", da1, m1, z0, da1 + w, m1 + D.LEAF_T, zd, P.Glass)
+	else
+		fbox(f, m, "DoorLeaf", da0, gd + GT / 2 - D.LEAF_T / 2, z0, da1, gd + GT / 2 + D.LEAF_T / 2, zd, P.Glass, true)
+	end
+end
+
+-- Shelves against the plane d = d1 (their backs) from a0 to a1: a carcass shelf_d deep and h tall in `fin`, and
+-- `tiers` rows of goods on its front, each split into `split` blocks of goods colours.
+local function shelving(f, m, a0, a1, d1, z0, h, depth, tiers, split, fin, rng)
+	fbox(f, m, "Shelf", a0, d1 - depth / 2, z0, a1, d1, z0 + h, fin)
+	local tier = h / tiers
+	for k = 0, tiers - 1 do
+		local zb = z0 + k * tier
+		fbox(f, m, "ShelfBoard", a0, d1 - depth, zb, a1, d1 - depth / 2, zb + MW, fin)
+		local w = (a1 - a0) / split
+		for j = 0, split - 1 do
+			fbox(f, m, "Goods", a0 + j * w + MW, d1 - depth + MW, zb + MW, a0 + (j + 1) * w - MW, d1 - depth / 2,
+				zb + tier - MW, pick(rng, GOODS))
+		end
+	end
+end
+
+-- The lit interior read behind a shopfront (not enterable): a floor, a back wall panel, a Glow ceiling and simple
+-- props (shelves, a counter, tables), between a0..a1 and d0..d1 under the ceiling z1.
+local function interiorRead(f, m, a0, a1, d0, d1, z0, z1, rng)
+	local fin = finishOf(pick(rng, B.interiors))
+	local q = B.props
+	fbox(f, m, "ShopFloor", a0, d0, z0, a1, d1, z0 + FT, fin, true)
+	fbox(f, m, "ShopWall", a0, d1 - FT, z0 + FT, a1, d1, z1 - DT, fin, true)
+	fbox(f, m, "ShopGlow", a0, d0, z1 - DT, a1, d1, z1, P.Glow, false, { CastShadow = false })
+	local zf, back = z0 + FT, d1 - FT
+	local kind = pick(rng, { "shelves", "counter", "tables" })
+	if kind == "shelves" then
+		shelving(f, m, a0, a1, back, zf, q.shelf_h, q.shelf_d * 2, 2, 2, P.Walnut, rng)
+	elseif kind == "counter" then
+		local mid = (a0 + a1) / 2
+		fbox(f, m, "Counter", a0, back - q.shelf_d - q.counter_d * 2, zf, mid, back - q.shelf_d - q.counter_d,
+			zf + Plan.COUNTER_Z, pick(rng, { P.Oak, P.Walnut, P.BlackStone }))
+		shelving(f, m, a0, a1, back, zf, q.shelf_h, q.shelf_d, 2, 1, P.Oak, rng)
+	else
+		local t = q.table / 2
+		for k = 1, q.tables do
+			local c = a0 + (a1 - a0) * k / (q.tables + 1)
+			local dc = (d0 + back) / 2
+			fbox(f, m, "Table", c - t, dc - t, zf + Plan.TABLE_TOP_Z - Plan.TABLE_TOP_T, c + t, dc + t,
+				zf + Plan.TABLE_TOP_Z, P.Oak)
+			fbox(f, m, "TableLeg", c - MW, dc - MW, zf, c + MW, dc + MW, zf + Plan.TABLE_TOP_Z - Plan.TABLE_TOP_T,
+				P.Fin)
+		end
+		fbox(f, m, "Counter", a0, back - q.counter_d, zf, a1, back, zf + Plan.COUNTER_Z, P.Walnut)
+	end
+end
+
+-- a building's facade finish and its tone (brick-like runs of the house's toned concrete)
+local function facade(rng)
+	local fin = finishOf(pick(rng, B.finishes))
+	return fin, { color = Kit.tone(fin[2], pick(rng, B.tones)) }
+end
+
+-- ---------------------------------------------------------------- upper storeys and roofs
+-- The window rhythm across a facade W wide: {a0, a1} per window, evenly spaced or in pairs (seeded).
+local function windows(W, rng)
+	local ww = rng:NextNumber(B.win_w[1], B.win_w[2])
+	local gap = B.win_gap
+	local out = {}
+	local paired = rng:NextNumber() < 1 / 2 and W >= 2 * (2 * ww + gap) + gap * 2
+	if paired then
+		local pw = 2 * ww + gap
+		local k = math.max(1, math.floor((W - gap * 2) / (pw + gap * 2)))
+		local pier = (W - k * pw) / (k + 1)
+		for j = 0, k - 1 do
+			local a = pier + j * (pw + pier)
+			table.insert(out, { a, a + ww })
+			table.insert(out, { a + ww + gap, a + pw })
+		end
+	else
+		local k = math.max(1, math.floor((W - gap) / (ww + gap)))
+		local pier = (W - k * ww) / (k + 1)
+		for j = 0, k - 1 do
+			local a = pier + j * (ww + pier)
+			table.insert(out, { a, a + ww })
+		end
+	end
+	return out
+end
+
+-- One upper storey's punched facade at floor z0 in frame f: spandrel and lintel bands, piers between the windows,
+-- the glass (or drawn curtains) set back win_reveal behind the face, a stone sill under each window.
+local function punched(f, m, z0, wins, fin, fo, rng)
+	local W, rv = f.W, B.win_reveal
+	local zs, zh = z0 + B.win[1], z0 + B.win[2]
+	fbox(f, m, "Spandrel", 0, 0, z0, W, rv, zs, fin, true, fo)
+	fbox(f, m, "Lintel", 0, 0, zh, W, rv, z0 + FL, fin, true, fo)
+	local prev = 0
+	for _, w in wins do
+		fbox(f, m, "Pier", prev, 0, zs, w[1], rv, zh, fin, true, fo)
+		fbox(f, m, "Sill", w[1] - MW, -MW, zs, w[2] + MW, rv - GT, zs + MW, CF.SlabEdge, true)
+		fbox(f, m, "WindowHead", w[1] - MW, -MW, zh - MW, w[2] + MW, 0, zh, CF.SlabEdge, true)
+		local pane = rng:NextNumber() < B.curtain and F.Upholstery or CF.TowerGlass
+		fbox(f, m, "Window", w[1], rv - GT, zs + MW, w[2], rv, zh, pane, true)
+		local c = (w[1] + w[2]) / 2
+		fbox(f, m, "WindowMullion", c - MW / 2, rv - GT - MW, zs + MW, c + MW / 2, rv - GT, zh, P.Fin, true)
+		prev = w[2]
+	end
+	fbox(f, m, "Pier", prev, 0, zs, W, rv, zh, fin, true, fo)
+	-- the floor line: a string course proud of the face, level with the neighbours' (every row shares the storeys)
+	fbox(f, m, "StringCourse", 0, -MW, z0 - MW, W, 0, z0, CF.SlabEdge, true)
+end
+
+-- One upper storey of a glass facade: a bronze band at the floor, the glass set back, bronze mullions every bay.
+local function curtainWall(f, m, z0)
+	local W, rv = f.W, B.win_reveal
+	local zb = z0 + B.band
+	fbox(f, m, "Band", 0, 0, z0, W, rv, zb, P.Fin, true)
+	fbox(f, m, "Window", 0, rv - GT, zb, W, rv, z0 + FL, CF.TowerGlass, true)
+	local n = math.max(1, math.floor(W / B.bay + 1 / 2))
+	for k = 0, n do
+		local a = math.clamp(k * W / n, MW / 2, W - MW / 2)
+		fbox(f, m, "Mullion", a - MW / 2, 0, zb, a + MW / 2, rv - GT, z0 + FL, P.Fin, true)
+	end
+end
+
+-- A balcony at floor z0 across a0..a1 in front of the face: its slab, glass guards on three sides and a bronze top
+-- rail run through the shared corner points (Kit.trimRun), meeting the facade.
+local function balcony(f, m, a0, a1, z0)
+	local q = B.balcony
+	fbox(f, m, "BalconySlab", a0, -q.proj, z0 - q.t, a1, 0, z0, CF.SlabEdge, true)
+	local zr = z0 + q.rail - q.post
+	fbox(f, m, "BalconyGuard", a0, -q.proj, z0, a0 + GT, 0, zr, P.Glass, true)
+	fbox(f, m, "BalconyGuard", a1 - GT, -q.proj, z0, a1, 0, zr, P.Glass, true)
+	fbox(f, m, "BalconyGuard", a0 + GT, -q.proj, z0, a1 - GT, -q.proj + GT, zr, P.Glass, true)
+	local h = q.post / 2
+	local pts = {}
+	for _, ad in { { a0 + h, 0 }, { a0 + h, -q.proj + h }, { a1 - h, -q.proj + h }, { a1 - h, 0 } } do
+		local x, y = f.pt(ad[1], ad[2])
+		table.insert(pts, { x, y, G + zr + h })
+	end
+	for _, p in Kit.trimRun(m, "BalconyRail", pts, { 0, 0, 1 }, q.post, q.post, P.Fin) do
+		add(p, true)
+	end
+end
+
+-- An outdoor air-conditioning unit under a window: its casing and a grille face (unlocked: it runs).
+local function acUnit(f, m, a, zt)
+	local q = B.ac
+	fbox(f, m, "AcUnit", a - q.w / 2, -q.d, zt - q.h, a + q.w / 2, 0, zt, P.Ceramic)
+	fbox(f, m, "AcGrille", a - q.w / 2 + MW, -q.d - DT, zt - q.h + MW, a + q.w / 2 - MW, -q.d, zt - MW, P.Grate)
+end
+
+-- The roof of plan rect r at z: a parapet ring (Kit.trimRect), a water tank on its stand, a condenser box and, on
+-- some, the stair head; placed in the roof's middle away from the parapet.
+local function roof(m, r, z, fin, fo, rng)
+	local pt = B.parapet_t
+	for _, p in Kit.trimRect(m, "Parapet", r, G + z, G + z + B.parapet, pt, fin, fo) do
+		add(p, true)
+	end
+	local tk, pl, hut = B.tank, B.plant, B.hut
+	local x0, y0, x1, y1 = r[1] + pt, r[2] + pt, r[3] - pt, r[4] - pt
+	local wide = x1 - x0 >= y1 - y0
+	-- the tank at one end of the roof's long axis, the plant at the other
+	local tx = wide and (rng:NextNumber() < 1 / 2 and x0 + tk.r or x1 - tk.r) or (x0 + x1) / 2
+	local ty = wide and (y0 + y1) / 2 or (rng:NextNumber() < 1 / 2 and y0 + tk.r or y1 - tk.r)
+	box(m, "TankStand", tx - tk.r, ty - tk.r, z, tx + tk.r, ty + tk.r, z + tk.stand, P.Fin, true)
+	add(Kit.cylinder(m, "Tank", tx, ty, G + z + tk.stand, G + z + tk.stand + tk.h, tk.r, P.Stainless), true)
+	local px = wide and x0 + x1 - tx or (x0 + x1) / 2
+	local py = wide and (y0 + y1) / 2 or y0 + y1 - ty
+	local hw, hd = pl.w / 2, pl.d / 2
+	if not wide then
+		hw, hd = hd, hw
+	end
+	box(m, "Plant", px - hw, py - hd, z, px + hw, py + hd, z + pl.h, P.Stainless)
+	for _, s in { -1, 1 } do
+		local vx = wide and px or px + s * (hw + B.vent.r)
+		local vy = wide and py + s * (hd + B.vent.r) or py
+		add(Kit.cylinder(m, "Vent", vx, vy, G + z, G + z + B.vent.h, B.vent.r, P.Stainless), true)
+	end
+	local cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+	if rng:NextNumber() < hut.share and math.min(x1 - x0, y1 - y0) > hut.w + tk.r * 2 then
+		box(m, "StairHead", cx - hut.w / 2, cy - hut.d / 2, z, cx + hut.w / 2, cy + hut.d / 2, z + hut.h, fin, true, fo)
+	end
+	-- the aerial mast in a roof corner opposite the tank
+	local ax = tx < cx and x1 - B.mast.r * 2 or x0 + B.mast.r * 2
+	local ay = ty < cy and y1 - B.mast.r * 2 or y0 + B.mast.r * 2
+	add(Kit.cylinder(m, "Mast", ax, ay, G + z, G + z + B.mast.h, B.mast.r, P.Fin), true)
+end
+
+-- ---------------------------------------------------------------- the families
+-- A shophouse: the ground storey (a lit shopfront under a fascia sign and the first floor's slab band, an awning, on
+-- some a fixed canopy over the sign), the upper storeys (punched windows in a seeded rhythm with balconies, outdoor
+-- units and stacked signs, or a glass facade), blade signs and banners, and the roof. shop: the enterable shop's
+-- record when this building holds one (its ground storey is then built by the shop).
+local enterableShell -- defined with the enterable shops below
+local function shophouse(m, b, rng, name, shop)
+	local f = frame(b.rect, b.front)
+	local W, Dp = f.W, f.D
+	local n = b.storeys
+	local top = H0 + (n - 1) * FL
+	local fin, fo = facade(rng)
+	local pr, gd = B.pier, B.reveal
+	local idp = gd + GT + B.interior
+	local zb = H0 - B.band
+	if not shop then
+		fbox(f, m, "Mass", 0, idp, 0, W, Dp, B.shop_h, fin, true, fo)
+		fbox(f, m, "ShopPier", 0, 0, 0, pr, idp, B.shop_h, fin, true, fo)
+		fbox(f, m, "ShopPier", W - pr, 0, 0, W, idp, B.shop_h, fin, true, fo)
+		fbox(f, m, "Fascia", 0, 0, B.shop_h, W, Dp, zb, fin, true, fo)
+		fbox(f, m, "SlabBand", 0, 0, zb, W, Dp, H0, CF.SlabEdge, true)
+		-- the door at the middle or at one end
+		local dw = B.door_w
+		local spots = { (W - dw) / 2, pr + MW * 2, W - pr - MW * 2 - dw }
+		local da0 = pick(rng, spots)
+		glazing(f, m, pr, W - pr, gd, 0, B.stall, B.shop_h, da0, da0 + dw, Plan.DOOR_H, B.bay, P.BlackStone)
+		interiorRead(f, m, pr, W - pr, gd + MD, idp, 0, B.shop_h, rng)
+		-- the fascia sign: the building's light box, else brass or painted
+		local style = b.sign == "lit" and "lit" or pick(rng, S.styles)
+		sign(f, m, pr + S.inset, W - pr - S.inset, B.shop_h + S.inset, zb - S.inset, 0,
+			style == "lit" and "lit" or (style == "brass" and "brass" or "painted"), name, rng)
+		local aw = B.awning
+		if rng:NextNumber() < aw.share then
+			local fab = pick(rng, AWNING)
+			local zl = B.shop_h - aw.drop
+			slope(f, m, "Awning", pr, W - pr, 0, B.shop_h, -aw.proj, zl, aw.t, fab, true)
+			fbox(f, m, "AwningValance", pr, -aw.proj - aw.t, zl - aw.valance, W - pr, -aw.proj, zl, fab, true)
+		end
+		if rng:NextNumber() < B.canopy.share then
+			fbox(f, m, "Canopy", 0, -B.canopy.proj, zb - B.canopy.t, W, 0, zb, P.Fin, true)
+		end
+		if style == "banner" then
+			local q = S.banner
+			local a = da0 > W / 2 and pr / 2 or W - pr / 2
+			blade(f, m, a, H0 + FL - q.h, H0 + FL, q.w, MW, MW, name, rng, "fabric")
+		end
+	else
+		enterableShell(m, b, f, shop, fin, fo, rng, name)
+	end
+	if n < 2 then
+		roof(m, b.rect, H0, fin, fo, rng)
+		return
+	end
+	-- upper storeys
+	fbox(f, m, "Mass", 0, B.win_reveal, H0, W, Dp, top, fin, true, fo)
+	local glass = rng:NextNumber() < B.glass_share
+	local wins = windows(W, rng)
+	local upper = rng:NextNumber() < S.upper.share
+	for s = 2, n do
+		local z0 = H0 + (s - 2) * FL
+		if glass then
+			curtainWall(f, m, z0)
+		else
+			punched(f, m, z0, wins, fin, fo, rng)
+			local zs = z0 + B.win[1]
+			if upper and s <= 1 + S.upper.storeys then
+				-- a stacked sign across the spandrel: another business upstairs
+				sign(f, m, wins[1][1], wins[#wins][2], zs - MW - S.upper.h, zs - MW, 0, "painted", pick(rng, B.names), rng)
+			else
+				for _, w in wins do
+					if rng:NextNumber() < B.ac.share / #wins then
+						acUnit(f, m, (w[1] + w[2]) / 2, zs - MW)
+					end
+				end
+			end
+			if s > 2 and rng:NextNumber() < B.balcony.share then
+				local w = pick(rng, wins)
+				balcony(f, m, math.max(0, w[1] - B.win_gap / 2), math.min(W, w[2] + B.win_gap / 2), z0)
+			end
+		end
+	end
+	-- a downpipe from the roof to the slab band at the right-hand end of the facade
+	fcyl(f, m, "Downpipe", W - MW, -MW, H0, top, MW / 2, CF.SlabEdge, true)
+	-- a blade sign on the upper floors at one end of the facade
+	local q = S.blade
+	if rng:NextNumber() < q.share then
+		local h = math.min(rng:NextNumber(q.h[1], q.h[2]), top - H0 - MW * 2)
+		local a = rng:NextNumber() < 1 / 2 and pr / 2 or W - pr / 2
+		local kind = b.sign == "lit" and "lit" or pick(rng, { "brass", "painted" })
+		blade(f, m, a, H0 + MW, H0 + MW + h, q.w, q.t, q.arm, name, rng, kind)
+	end
+	roof(m, b.rect, top, fin, fo, rng)
+end
+
+-- A back building in a block's interior: a mass with banded windows on all four faces (the faces seen over the
+-- rows), each band run past the corners on the north and south faces so the bands meet flush, and its roof.
+local function backBuilding(m, b, rng)
+	local r = b.rect
+	local fin, fo = facade(rng)
+	local top = H0 + (b.storeys - 1) * FL
+	box(m, "Mass", r[1], r[2], 0, r[3], r[4], top, fin, true, fo)
+	local t = GT
+	for s = 1, b.storeys do
+		local z0 = s == 1 and 0 or H0 + (s - 2) * FL
+		local zs, zh = z0 + B.win[1], z0 + B.win[2]
+		box(m, "WindowBand", r[1] - t, r[2] - t, zs, r[3] + t, r[2], zh, CF.TowerGlass, true)
+		box(m, "WindowBand", r[1] - t, r[4], zs, r[3] + t, r[4] + t, zh, CF.TowerGlass, true)
+		box(m, "WindowBand", r[1] - t, r[2], zs, r[1], r[4], zh, CF.TowerGlass, true)
+		box(m, "WindowBand", r[3], r[2], zs, r[3] + t, r[4], zh, CF.TowerGlass, true)
+	end
+	roof(m, r, top, fin, fo, rng)
+end
+
+-- An edge-frontage building (the outer side of the edge streets): a glazed ground storey with a painted fascia sign
+-- and, on some, an awning; banded upper windows with bronze mullions; a parapet and a tank.
+local function edgeBuilding(m, b, rng, name)
+	local f = frame(b.rect, b.front)
+	local W, Dp = f.W, f.D
+	local fin, fo = facade(rng)
+	local top = H0 + (b.storeys - 1) * FL
+	local pr, gd = B.pier, B.reveal
+	fbox(f, m, "Mass", 0, gd + GT, 0, W, Dp, H0, fin, true, fo)
+	if top > H0 then
+		fbox(f, m, "Mass", 0, 0, H0, W, Dp, top, fin, true, fo)
+	end
+	fbox(f, m, "ShopPier", 0, 0, 0, pr, gd + GT, B.shop_h, fin, true, fo)
+	fbox(f, m, "ShopPier", W - pr, 0, 0, W, gd + GT, B.shop_h, fin, true, fo)
+	fbox(f, m, "Fascia", 0, 0, B.shop_h, W, gd + GT, H0, fin, true, fo)
+	fbox(f, m, "ShopGlass", pr, gd, B.stall, W - pr, gd + GT, B.shop_h, CF.TowerGlass, true)
+	fbox(f, m, "Riser", pr, gd, 0, W - pr, gd + GT, B.stall, P.BlackStone, true)
+	sign(f, m, pr + S.inset, W - pr - S.inset, B.shop_h + S.inset, H0 - B.band - S.inset, 0,
+		b.sign == "lit" and "lit" or "painted", name, rng)
+	local aw = B.awning
+	if rng:NextNumber() < aw.share then
+		slope(f, m, "Awning", pr, W - pr, 0, B.shop_h, -aw.proj, B.shop_h - aw.drop, aw.t, pick(rng, AWNING), true)
+	end
+	local nm = math.max(1, math.floor(W / B.bay + 1 / 2))
+	for s = 2, b.storeys do
+		local z0 = H0 + (s - 2) * FL
+		local zs, zh = z0 + B.win[1], z0 + B.win[2]
+		fbox(f, m, "WindowBand", 0, -GT, zs, W, 0, zh, CF.TowerGlass, true)
+		fbox(f, m, "Sill", 0, -GT - MW, zs - MW, W, 0, zs, CF.SlabEdge, true)
+		for k = 1, nm - 1 do
+			local a = k * W / nm
+			fbox(f, m, "Mullion", a - MW / 2, -GT - MW, zs, a + MW / 2, -GT, zh, P.Fin, true)
+		end
+	end
+	fbox(f, m, "Parapet", 0, 0, top, W, B.parapet_t, top + B.parapet, fin, true, fo)
+	local tk = B.tank
+	local a = rng:NextNumber(tk.r * 2, W - tk.r * 2)
+	fcyl(f, m, "Tank", a, Dp / 2, top, top + tk.h, tk.r, P.Stainless, true)
+end
+
+-- ---------------------------------------------------------------- the enterable shops' shells
+-- Shops.luau (5o-shops) builds the six walk-in interiors into the shell's chunk; without it the shell stands empty.
+local okShops, Shops = pcall(function()
+	return require(script.Parent.Shops)
+end)
+
+-- parts under a model
+local function partsIn(m)
+	local n = 0
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			n += 1
+		end
+	end
+	return n
+end
+local shopParts = 0                            -- parts of the shops' shells and interiors (their own family)
+local pendingShops = {}                        -- {chunk, parent} per enterable shop, flushed after the rows
+
+-- the interior's volume and door for Shops.build, in frame(s.rect, s.front) terms
+local function callShops(m, s, inner)
+	if okShops then
+		Shops.build(m, s, inner)
+	end
+end
+
+-- An enterable shop's shell in its building's ground storey: the building's ground mass round the shop rect, and
+-- in the shop rect (frame f = frame(s.rect, s.front)) the side walls (the piers, full depth), the back wall, the
+-- fascia and slab band over the ceiling, the shopfront glazing with the door opening per the plan's door (two
+-- glass leaves slid open), the fascia sign and the awning. The interior volume is left for Shops.build.
+enterableShell = function(_, b, bf, s, fin, fo, rng, _name)
+	local m, flush = Kit.chunk("Shop_" .. string.gsub(s.kind, " ", ""))
+	local before = made
+	for _, q in Surfaces.minus(b.rect, { s.rect }) do
+		box(m, "Mass", q[1], q[2], 0, q[3], q[4], H0 - B.band, fin, true, fo)
+		box(m, "SlabBand", q[1], q[2], H0 - B.band, q[3], q[4], H0, CF.SlabEdge, true)
+	end
+	local f = frame(s.rect, s.front)
+	local W, Dd = f.W, f.D
+	local pr, gd, ceil = B.pier, B.reveal, B.shop.ceil
+	local zb = H0 - B.band
+	fbox(f, m, "ShopPier", 0, 0, 0, pr, Dd, ceil, fin, true, fo)
+	fbox(f, m, "ShopPier", W - pr, 0, 0, W, Dd, ceil, fin, true, fo)
+	fbox(f, m, "ShopBackWall", pr, Dd - B.shop.wall, 0, W - pr, Dd, ceil, fin, true, fo)
+	fbox(f, m, "Fascia", 0, 0, ceil, W, Dd, zb, fin, true, fo)
+	fbox(f, m, "SlabBand", 0, 0, zb, W, Dd, H0, CF.SlabEdge, true)
+	-- the door: centred on the plan's door point, two shop doors wide
+	local dx, dy = s.door[1], s.door[2]
+	local mid
+	for _, a in { 0, W } do
+		local x, y = f.pt(a, 0)
+		if mid == nil then
+			mid = (s.front == "S" or s.front == "N") and math.abs(dx - x) or math.abs(dy - y)
+		end
+	end
+	local da0, da1 = mid - B.door_w, mid + B.door_w
+	glazing(f, m, pr, W - pr, gd, 0, B.stall, ceil, da0, da1, Plan.DOOR_H, B.bay, P.BlackStone, true)
+	local style = b.sign == "lit" and "lit" or pick(rng, { "brass", "painted" })
+	sign(f, m, pr + S.inset, W - pr - S.inset, ceil + S.inset, zb - S.inset, 0, style, B.shops[s.kind], rng)
+	local aw = B.awning
+	local fab = pick(rng, AWNING)
+	local zl = ceil - aw.drop
+	slope(f, m, "Awning", pr, W - pr, 0, ceil, -aw.proj, zl, aw.t, fab, true)
+	fbox(f, m, "AwningValance", pr, -aw.proj - aw.t, zl - aw.valance, W - pr, -aw.proj, zl, fab, true)
+	made = before
+	callShops(m, s, {
+		a0 = pr, a1 = W - pr, d0 = gd + GT / 2 + MD / 2, d1 = Dd - B.shop.wall, z0 = 0, z1 = ceil,
+		door = { da0, da1 }, zd = Plan.DOOR_H,
+	})
+	table.insert(pendingShops, { m = m, flush = flush, parent = b.parent })
+end
+
+-- A sunken-market unit's shopfront in its opening (the unit rect's front face; District builds the unit's side
+-- walls, back wall, floor and ceiling): glazing between the side walls up to the ceiling with a door, a lit
+-- interior read (not for the tea shop, whose interior Shops.build makes), and a blade sign hung from the ceiling on
+-- a side wall's end. shop: the tea shop's record.
+local function marketFront(m, b, rng, name, shop)
+	local f = frame(b.rect, b.front)
+	local W, Dd = f.W, f.D
+	local GD = DP.GROUND
+	local z0, ceil, wall = DP.SUNKEN.z, GD.unit_ceiling_z, GD.D.market.unit_wall
+	local gd = B.reveal
+	local da0, da1 = W / 2 - B.door_w / 2, W / 2 + B.door_w / 2
+	if shop then
+		da0, da1 = W / 2 - B.door_w, W / 2 + B.door_w
+		name = B.shops[shop.kind]
+	end
+	glazing(f, m, wall, W - wall, gd, z0, z0 + B.stall, ceil, da0, da1, z0 + Plan.DOOR_H, B.bay, P.BlackStone,
+		shop ~= nil)
+	if shop then
+		callShops(m, shop, {
+			a0 = wall, a1 = W - wall, d0 = gd + GT / 2 + MD / 2, d1 = Dd - GD.D.market.wall, z0 = z0, z1 = ceil,
+			door = { da0, da1 }, zd = z0 + Plan.DOOR_H,
+		})
+	else
+		interiorRead(f, m, wall, W - wall, gd + MD, gd + GT + B.interior, z0, ceil, rng)
+	end
+	local q = S.blade
+	blade(f, m, wall / 2, ceil - S.upper.h, ceil, q.w, q.t, q.arm, name, rng, b.sign == "lit" and "lit" or "painted")
+end
+
+-- ---------------------------------------------------------------- the near towers' street lobbies
+-- plan rect of frame f between (a0, d0) and (a1, d1)
+local function frect(f, a0, d0, a1, d1)
+	local xa, ya = f.pt(a0, d0)
+	local xb, yb = f.pt(a1, d1)
+	return { math.min(xa, xb), math.min(ya, yb), math.max(xa, xb), math.max(ya, yb) }
+end
+
+-- A glazed lobby pavilion against a tower's lobby face (frame f: d = 0 its street front, d = proj the tower face):
+-- a stone floor, a roof slab running on as a canopy with a bronze fascia, the tower's name in brass on a dark-stone
+-- plate on the canopy, a glazed front with a pair of glass doors slid open, glass sides, a dark-stone back wall on
+-- the tower face, a lit ceiling, a concierge desk and two planters.
+local function pavilion(f, m, names)
+	local q = B.lobby
+	local W, Dd, h, t = f.W, f.D, q.h, q.t
+	fbox(f, m, "LobbyFloor", 0, 0, 0, W, Dd, FT, P.Stone, true)
+	fbox(f, m, "LobbyRoof", 0, -q.canopy, h, W, Dd, h + t, CF.SlabEdge, true)
+	fbox(f, m, "LobbyFascia", -MW, -q.canopy - MW, h, W + MW, -q.canopy, h + t, P.Fin, true)
+	fbox(f, m, "LobbyFascia", -MW, -q.canopy, h, 0, Dd, h + t, P.Fin, true)
+	fbox(f, m, "LobbyFascia", W, -q.canopy, h, W + MW, Dd, h + t, P.Fin, true)
+	local p = fbox(f, m, "SignTower", W / 2 - q.bay, -q.canopy, h + t, W / 2 + q.bay, -q.canopy + S.t, h + t + S.upper.h,
+		P.BlackStone, true)
+	lettering(p, f.out, twoLines(names), P.Brass[2], D.SIGN_FONT, false)
+	glazing(f, m, 0, W, 0, FT, FT + B.stall, h, W / 2 - q.door / 2, W / 2 + q.door / 2, FT + Plan.DOOR_H, q.bay,
+		P.BlackStone, true)
+	local m1 = GT / 2 + MD / 2
+	fbox(f, m, "LobbyGlass", 0, m1, FT, GT, Dd - t, h, P.Glass, true)
+	fbox(f, m, "LobbyGlass", W - GT, m1, FT, W, Dd - t, h, P.Glass, true)
+	fbox(f, m, "LobbyWall", 0, Dd - t, FT, W, Dd, h, P.BlackStone, true)
+	local glow = fbox(f, m, "LobbyGlow", GT, m1, h - DT, W - GT, Dd - t, h, P.Glow, false, { CastShadow = false })
+	Kit.light(glow, "LobbyCeiling")
+	-- the desk against the back wall on the axis, its brass line toward the doors; planters at the back corners
+	local cd = B.props.counter_d
+	Fitout.block(m, "Desk", frect(f, W / 2 - q.bay / 2, Dd - t - cd * 2, W / 2 + q.bay / 2, Dd - t), G + FT,
+		G + FT + Plan.COUNTER_Z, P.BlackStone, { kick = { [f.front] = true }, brass = f.front })
+	local pl = B.hall.planter / 2
+	for _, a in { GT, W - GT - pl } do
+		fbox(f, m, "Planter", a, Dd - t - pl, FT, a + pl, Dd - t, FT + Plan.COUNTER_Z / 2, P.BlackStone)
+		fbox(f, m, "Planting", a, Dd - t - pl, FT + Plan.COUNTER_Z / 2, a + pl, Dd - t, FT + Plan.COUNTER_Z / 2 + pl,
+			P.Foliage, false, { decor = true })
+	end
+end
+
+function Shophouse.lobbies(parentAt)
+	local q = B.lobby
+	local hw = q.w / 2
+	for name, pt in DP.LOBBIES do
+		local face = q.faces[name]
+		if face then
+			local x, y = pt[1], pt[2]
+			local r
+			if face == "S" then
+				r = { x - hw, y - q.proj, x + hw, y }
+			elseif face == "N" then
+				r = { x - hw, y, x + hw, y + q.proj }
+			elseif face == "W" then
+				r = { x - q.proj, y - hw, x, y + hw }
+			else
+				r = { x, y - hw, x + q.proj, y + hw }
+			end
+			local m, flush = Kit.chunk("Lobby_" .. name)
+			pavilion(frame(r, face), m, B.towers[name])
+			flush(parentAt(x, y))
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- Dalbit's G lobby hall and the podium
+-- The own tower's podium (Persistent, as the tower above it): the tower's two storeys round the G hall in the
+-- tower's own language (Context.segment's): the dark glass mass inside the glass line less the hall and the core,
+-- bronze fins every FIN_STEP on every face (Context's fin positions, so they run on into the Base segment above)
+-- except in front of the hall, the corner piers, and the slab edge at the hall's top where the Base segment starts.
+-- Unlike the skyline it is in reach, so it collides.
+local function podium(folder)
+	local m, flush = Kit.chunk("OwnTowerPodium")
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local L, gi = Plan.PLATE, Plan.GLASS_IN
+	local hr = DP.PLAZAS.lobby_hall
+	local zt = DP.PLAZAS.lobby_h
+	local e = CP.DETAIL.floor.edge
+	for _, r in Surfaces.minus({ gi, gi, L - gi, L - gi }, { hr, Plan.CORE }) do
+		box(m, "Glass", r[1], r[2], 0, r[3], r[4], zt - e, CF.TowerGlass, true)
+	end
+	local n = math.floor(L / Plan.FIN_STEP + 1 / 2)
+	local fw, fd = D.FIN_T / 2, Plan.FIN_DEPTH
+	for i = 1, n - 1 do
+		local a = i * L / n
+		if a < hr[1] or a > hr[3] then
+			box(m, "Fin", a - fw, 0, 0, a + fw, fd, zt, P.Fin, true)
+		end
+		box(m, "Fin", a - fw, L - fd, 0, a + fw, L, zt, P.Fin, true)
+		box(m, "Fin", 0, a - fw, 0, fd, a + fw, zt, P.Fin, true)
+		box(m, "Fin", L - fd, a - fw, 0, L, a + fw, zt, P.Fin, true)
+	end
+	local pw = gi * 2
+	for _, x in { 0, L - pw } do
+		for _, y in { 0, L - pw } do
+			box(m, "Pier", x, y, 0, x + pw, y + pw, zt, P.Concrete, true)
+		end
+	end
+	local so = CP.OWN.slab_out
+	box(m, "SlabEdge", -so, -so, zt - e, L + so, L + so, zt + e, CF.SlabEdge, true)
+	flush(folder)
+	return m
+end
+
+-- Dalbit's G lobby hall (Q7) in the podium: a double-height stone hall from the glass front on the tower's glass
+-- line to the core, with the G lift lobby (Build.Core, as the 150 and 151 lobbies, so the lift doors match), a
+-- dark-stone floor border and axis runner with brass lines, stone side walls with dark-stone pilasters and a brass
+-- line at the lift lobby's ceiling height, a coffered ceiling with glow panels (six lit), a glazed front with two
+-- door openings (glass leaves slid open) and transoms at the door head and the canopy, the concierge desk with the
+-- wordmark (as the main floor's host desk), the core's wordmark, two stone benches, two trees in planters, and the
+-- entrance canopy over the plaza.
+function Shophouse.hall(parentAt, folder)
+	local H = B.hall
+	local hr = DP.PLAZAS.lobby_hall
+	local x0, y0, x1, y1 = hr[1], hr[2], hr[3], hr[4]
+	local zt = DP.PLAZAS.lobby_h
+	local zc = zt - CP.DETAIL.floor.edge         -- the ceiling: the podium slab's underside
+	local doors = DP.PLAZAS.lobby_doors
+	local ax = (doors[1] + doors[2]) / 2
+	local parent = parentAt((Plan.CORE[1] + Plan.CORE[3]) / 2, (Plan.CORE[2] + Plan.CORE[4]) / 2)
+	podium(folder)
+	-- the G lift lobby: the core's walls up to the hall's ceiling, its lift lobby, the closed service and fire doors
+	-- on the north face (as the lower floor's)
+	local zF = G + FT
+	local sv, fi = Plan.SVC_DOOR_LOWER, Plan.FIRE_DOOR_LOWER
+	Core.floor(parent, "CoreG", zF, G, G + zc, Walls.bands(zF, G + zc, G, G + zc), {
+		south = { Plan.CORE_DOOR },
+		service = { face = "north", sv[1], sv[2] },
+		fire = { face = "north", fi[1], fi[2] },
+	}, B.seed)
+	local m, flush = Kit.chunk("Hall")
+	local f = frame(hr, "S")
+	local w = H.wall
+	-- floor
+	for _, p in Kit.trimRect(m, "FloorBorder", hr, G, G + FT, H.border, P.BlackStone) do
+		add(p, true)
+	end
+	local ix0, iy0, ix1, iy1 = x0 + H.border, y0 + H.border, x1 - H.border, y1 - H.border
+	local rx0, rx1 = ax - H.runner / 2, ax + H.runner / 2
+	box(m, "Floor", ix0, iy0, 0, rx0, iy1, FT, P.Stone, true)
+	box(m, "Floor", rx1, iy0, 0, ix1, iy1, FT, P.Stone, true)
+	box(m, "RunnerBrass", rx0, iy0, 0, rx0 + MW, iy1, FT, P.Brass, true)
+	box(m, "Runner", rx0 + MW, iy0, 0, rx1 - MW, iy1, FT, P.BlackStone, true)
+	box(m, "RunnerBrass", rx1 - MW, iy0, 0, rx1, iy1, FT, P.Brass, true)
+	-- walls: the side walls behind the glass front's mullions, the north wall either side of the core
+	local yf = y0 + GT / 2 + MD / 2
+	box(m, "Wall", x0, yf, FT, x0 + w, y1, zc, P.Stone, true)
+	box(m, "Wall", x1 - w, yf, FT, x1, y1, zc, P.Stone, true)
+	box(m, "Wall", x0 + w, y1 - w, FT, Plan.CORE[1], y1, zc, P.Stone, true)
+	box(m, "Wall", Plan.CORE[3], y1 - w, FT, x1 - w, y1, zc, P.Stone, true)
+	-- pilasters every `pitch` from the north wall, and the brass line between them
+	local zl = FT + Plan.LOBBY_H
+	for _, side in { { x0 + w, 1 }, { x1 - w, -1 } } do
+		local xw, s = side[1], side[2]
+		local xa, xb = math.min(xw, xw + s * w), math.max(xw, xw + s * w)
+		local xla, xlb = math.min(xw, xw + s * MW), math.max(xw, xw + s * MW)
+		local prev = y1 - w
+		local yp = y1 - w - H.pitch
+		while yp - H.pilaster / 2 > yf + H.pitch / 2 do
+			box(m, "Pilaster", xa, yp - H.pilaster / 2, FT, xb, yp + H.pilaster / 2, zc, P.BlackStone, true)
+			box(m, "WallBrass", xla, yp + H.pilaster / 2, zl, xlb, prev, zl + MW, P.Brass, true)
+			prev = yp - H.pilaster / 2
+			yp -= H.pitch
+		end
+		box(m, "WallBrass", xla, yf, zl, xlb, prev, zl + MW, P.Brass, true)
+	end
+	-- coffered ceiling: beams across and along, a glow panel in each coffer, lights in the lit ones
+	local nx, ny = H.coffers[1], H.coffers[2]
+	local cx0, cx1, cy0, cy1 = x0 + w, x1 - w, yf, y1 - w
+	local zbm = zc - H.beam_d
+	local hb = H.beam / 2
+	local function cx(i)
+		return cx0 + (cx1 - cx0) * i / nx
+	end
+	local function cy(j)
+		return cy0 + (cy1 - cy0) * j / ny
+	end
+	for i = 1, nx - 1 do
+		box(m, "Beam", cx(i) - hb, cy0, zbm, cx(i) + hb, cy1, zc, CF.SlabEdge, true)
+	end
+	local lit = {}
+	for _, li in { { H.lit[1], nx, "x" }, { H.lit[2], ny, "y" } } do
+		lit[li[3]] = {}
+		for k = 0, li[1] - 1 do
+			lit[li[3]][math.round(1 + (li[2] - 1) * k / (li[1] - 1))] = true
+		end
+	end
+	for j = 1, ny do
+		for i = 1, nx do
+			local a0 = i == 1 and cx0 or cx(i - 1) + hb
+			local a1 = i == nx and cx1 or cx(i) - hb
+			if j < ny then
+				box(m, "Beam", a0, cy(j) - hb, zbm, a1, cy(j) + hb, zc, CF.SlabEdge, true)
+			end
+			local b0 = j == 1 and cy0 or cy(j - 1) + hb
+			local b1 = j == ny and cy1 or cy(j) - hb
+			local glow = box(m, "CeilingGlow", a0 + H.beam, b0 + H.beam, zc - DT, a1 - H.beam, b1 - H.beam, zc, P.Glow,
+				false, { CastShadow = false })
+			if lit.x[i] and lit.y[j] then
+				Kit.light(glow, "Soffit")
+			end
+		end
+	end
+	-- the glass front on the glass line: mullions at bay edges either side of the doors and between the two door
+	-- openings; transoms at the door head and at the canopy; panes between; two leaves parked beside each opening
+	local zd, zk = FT + Plan.DOOR_H, DP.PLAZAS.canopy_z
+	local m0, m1 = GT / 2 - MD / 2, GT / 2 + MD / 2
+	local W = x1 - x0
+	local da0, da1 = doors[1] - x0, doors[2] - x0
+	local dm = (da0 + da1) / 2
+	local centres = {}
+	local function run(s0, s1)
+		local k = math.max(1, math.floor((s1 - s0) / H.front_bay + 1 / 2))
+		for i = 0, k do
+			table.insert(centres, s0 + (s1 - s0) * i / k)
+		end
+	end
+	run(MW / 2, da0 - MW / 2)
+	table.insert(centres, dm)
+	run(da1 + MW / 2, W - MW / 2)
+	for _, c in centres do
+		fbox(f, m, "Mullion", c - MW / 2, m0, FT, c + MW / 2, m1, zc, P.Fin, true)
+	end
+	local rows = { { FT, zd - MW / 2 }, { zd + MW / 2, zk - MW / 2 }, { zk + MW / 2, zc } }
+	for k = 1, #centres - 1 do
+		local c0, c1 = centres[k], centres[k + 1]
+		local door = c0 >= da0 - MW and c1 <= da1 + MW
+		for r, row in rows do
+			if not (door and r == 1) then
+				fbox(f, m, "HallGlass", c0, 0, row[1], c1, GT, row[2], P.Glass, true)
+			end
+		end
+		for _, z in { zd, zk } do
+			fbox(f, m, "Transom", c0 + MW / 2, m0, z - MW / 2, c1 - MW / 2, m1, z + MW / 2, P.Fin, true)
+		end
+		if door then
+			-- the opening's two leaves stacked open behind the glass on its outer side
+			local lw = (c1 - c0) / 2
+			local out = c0 < dm and -1 or 1
+			local edge = out < 0 and c0 or c1
+			for t = 0, 1 do
+				local dl = m1 + t * D.LEAF_T
+				fbox(f, m, "DoorLeaf", edge + out * MW / 2, dl, FT, edge + out * (MW / 2 + lw * 2), dl + D.LEAF_T,
+					zd - MW / 2, P.Glass)
+			end
+		end
+	end
+	-- the concierge desk east of the axis, its front toward the doors, and the wordmarks
+	local cz = Plan.CORE[2]
+	local desk = { ax + H.desk_off, cz - H.desk_set - H.desk[2], ax + H.desk_off + H.desk[1], cz - H.desk_set }
+	Fitout.block(m, "Desk", desk, G + FT, G + FT + Plan.COUNTER_Z, P.BlackStone,
+		{ kick = { S = true, W = true, E = true, N = true }, brass = "S" })
+	Fitout.wordmark(m, "Wordmark", (desk[1] + desk[3]) / 2, desk[2], G + FT + D.WORDMARK_DESK_Z, -1)
+	local wm = Plan.WORDMARK
+	Fitout.wordmark(m, "Wordmark", (wm[1] + wm[3]) / 2, cz, G + FT + D.WORDMARK_CORE_Z, -1)
+	-- stone benches facing each other across the hall, before the pilasters
+	local ym, bl, bd = (y0 + y1) / 2, H.bench[1] / 2, H.bench[2]
+	Fitout.bench(m, { x0 + w * 2, ym - bl, x0 + w * 2 + bd, ym + bl }, G + FT, G + FT + Plan.SEAT_Z, -90, P.BlackStone)
+	Fitout.bench(m, { x1 - w * 2 - bd, ym - bl, x1 - w * 2, ym + bl }, G + FT, G + FT + Plan.SEAT_Z, 90, P.BlackStone)
+	-- trees in dark-stone planters at the front corners (the house's bare angular tree)
+	local hp = H.planter / 2
+	for _, px in { x0 + w * 2 + hp, x1 - w * 2 - hp } do
+		local py = yf + w + hp
+		local zTop = G + FT + D.TREE_PLINTH_H
+		Kit.box(m, "Planter", px - hp, py - hp, G + FT, px + hp, py + hp, zTop, P.BlackStone)
+		Fitout.tree(m, px, py, zTop, {
+			height = D.TREE_H, trunk = D.TREE_TRUNK, stems = D.TREE_STEMS, levels = D.TREE_LEVELS,
+			lean = D.TREE_LEAN, kink = D.TREE_KINK, branch = D.TREE_BRANCH, branchLen = D.TREE_BRANCH_LEN,
+			taper = D.TREE_TAPER, seed = D.TREE_SEED + px, finish = P.Bark, collideBelow = G + FT + Plan.AVATAR_H,
+		})
+	end
+	-- the entrance canopy over the plaza: a slab with a brass edge on its three free sides, two glow strips with
+	-- lights under it, and two bronze rods hanging it from the podium's face at the hall's top
+	local c = DP.PLAZAS.canopy
+	local zk1 = DP.PLAZAS.canopy_z
+	local zk0 = zk1 - H.canopy_t
+	box(m, "Canopy", c[1], c[2], zk0, c[3], c[4], zk1, CF.SlabEdge, true)
+	box(m, "CanopyBrass", c[1] - MW, c[2] - MW, zk0, c[3] + MW, c[2], zk1, P.Brass, true)
+	box(m, "CanopyBrass", c[1] - MW, c[2], zk0, c[1], c[4], zk1, P.Brass, true)
+	box(m, "CanopyBrass", c[3], c[2], zk0, c[3] + MW, c[4], zk1, P.Brass, true)
+	for k = 1, H.strips do
+		local yc = c[2] + (c[4] - c[2]) * k / (H.strips + 1)
+		local strip = box(m, "CanopyGlow", c[1] + H.border, yc - D.GLOW_W / 2, zk0 - DT, c[3] - H.border,
+			yc + D.GLOW_W / 2, zk0, P.Glow, false, { CastShadow = false })
+		Kit.light(strip, "Soffit")
+	end
+	for _, xr in { c[1] + H.border, c[3] - H.border } do
+		add(Kit.tube(m, "CanopyRod", xr, c[2] + H.border, G + zk1, xr, c[4], G + zc, H.rod, P.Fin), true)
+	end
+	flush(parent)
+end
+
+-- ---------------------------------------------------------------- entry
+-- Builds every family into chunk Models flushed into parentAt(x, y)'s Model (the podium into folder); returns the
+-- part counts per family.
+function Shophouse.build(parentAt, folder)
+	made = 0
+	shopParts = 0
+	pendingShops = {}
+	local counts = {}
+	local shops = {}
+	for _, s in DP.SHOPS do
+		shops[s.building] = s
+	end
+	-- chunks per family and block: a new chunk when the block changes or the chunk is full
+	local open, serial = {}, {}
+	local function chunkFor(family, parent)
+		local c = open[family]
+		if c and (c.parent ~= parent or made - c.start >= B.chunk) then
+			c.flush(c.parent)
+			c = nil
+		end
+		if not c then
+			serial[family] = (serial[family] or 0) + 1
+			local m, flush = Kit.chunk(family .. "_" .. serial[family])
+			c = { m = m, flush = flush, parent = parent, start = made }
+			open[family] = c
+		end
+		return c.m
+	end
+	local function count(family, n)
+		counts[family] = (counts[family] or 0) + n
+	end
+	-- buildings, grouped by their block so each chunk fills from one block
+	local order = {}
+	for i, row in DP.BUILDINGS do
+		local r = { row[1], row[2], row[3], row[4] }
+		local b = { i = i, rect = r, front = row[5], storeys = row[6], sign = row[7], level = row[8], tag = row[9] }
+		b.parent = parentAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2)
+		table.insert(order, b)
+	end
+	table.sort(order, function(a, b)
+		if a.parent ~= b.parent then
+			return a.parent.Name < b.parent.Name
+		end
+		return a.i < b.i
+	end)
+	for _, b in order do
+		local rng = Random.new(B.seed + b.i)
+		local name = pick(rng, B.names)
+		local before = made
+		local family
+		if b.tag == "back" then
+			if not DP.TRIM_BACK then
+				family = "Back"
+				backBuilding(chunkFor(family, b.parent), b, rng)
+			end
+		elseif b.tag == "edge" then
+			if not DP.TRIM_BACK then
+				family = "Edge"
+				edgeBuilding(chunkFor(family, b.parent), b, rng, name)
+			end
+		elseif b.tag == "market" then
+			if shops[b.i] then
+				local m, flush = Kit.chunk("Shop_" .. string.gsub(shops[b.i].kind, " ", ""))
+				marketFront(m, b, rng, name, shops[b.i])
+				made = before
+				table.insert(pendingShops, { m = m, flush = flush, parent = b.parent })
+			else
+				family = "Market"
+				marketFront(chunkFor(family, b.parent), b, rng, name)
+			end
+		else
+			family = "Shophouses"
+			shophouse(chunkFor(family, b.parent), b, rng, name, shops[b.i])
+		end
+		if family then
+			count(family, made - before)
+		end
+	end
+	for _, c in open do
+		c.flush(c.parent)
+	end
+	for _, s in pendingShops do
+		count("Shops", partsIn(s.m))
+		s.flush(s.parent)
+	end
+	-- the lobbies and the hall hold Fitout and Core pieces: count their models
+	local n0 = partsIn(folder)
+	Shophouse.lobbies(parentAt)
+	Shophouse.hall(parentAt, folder)
+	local lobbies, hall = 0, 0
+	for _, d in folder:GetDescendants() do
+		if d:IsA("Model") and (string.find(d.Name, "^Lobby_") ~= nil) then
+			lobbies += partsIn(d)
+		elseif d:IsA("Model") and (d.Name == "Hall" or d.Name == "CoreG" or d.Name == "OwnTowerPodium") then
+			hall += partsIn(d)
+		end
+	end
+	count("Lobbies", lobbies)
+	count("Hall", hall)
+	return counts, n0
+end
+
+return Shophouse

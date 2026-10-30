@@ -556,6 +556,139 @@ INTERIOR_FILL = True      # back buildings fill each block's interior behind the
 SERVICE_LANE = 6          # gap round back buildings (service lanes, not on the walk network)
 STOREYS = {2: (4, 6), 1: (3, 5), 0: (3, 4), "edge": (3, 4)}
 
+# --- step B: the district's buildings (studio/context/Shophouse.luau) -------------------
+# Shophouse rows, back buildings, edge frontage, the 6 enterable shops, the near towers' street
+# lobbies and Dalbit's G lobby hall with the own tower's podium. Studs; heights above the street.
+TRIM_BACK = False         # round 3 Q9 (the user: the full draft): True drops the edge frontage and the back buildings
+
+
+def plan_scalar(name):
+    """A plain number of studio/build/Plan.luau."""
+    return float(re.search(r"^\t" + name + r" = (-?[\d.]+),$", PLAN_TEXT, re.M).group(1))
+
+
+_DOOR_H = plan_scalar("DOOR_H")           # the house's door height
+_SEAT_PITCH = plan_scalar("SEAT_PITCH")   # one seat per this much bench
+_SHOP_H = _DOOR_H + 4                     # shopfront head: the door plus a transom light
+_FASCIA = GROUND_STOREY - DECK_DEPTH - _SHOP_H
+_WIN = (6, 16)                            # an upper storey's window: sill and head above its floor
+DETAIL_BUILDINGS = dict(
+    seed=SEED,                 # the plan's seed; each building adds its row index
+    chunk=800,                 # parts per chunk before it flushes (the brief: about 1,000 or fewer)
+    # ground storey of a shophouse (GROUND_STOREY tall)
+    stall=1,                   # stall riser under the shopfront glass (0.3 m)
+    shop_h=_SHOP_H,            # shopfront glass head: the door plus a 4-stud transom light
+    fascia=_FASCIA,            # the sign band over the shopfront, up to the first floor's slab band
+    band=DECK_DEPTH,           # the first floor's slab band, as deep as the deck it meets
+    reveal=1,                  # shopfront glass set back behind the piers and the fascia
+    pier=2,                    # the piers at both ends of a frontage (0.6 m)
+    interior=8,                # the lit interior read behind the glass (2.4 m: a front room)
+    bay=8,                     # shopfront mullion pitch target (2.4 m panes)
+    door_w=4,                  # a shop door (1.2 m)
+    awning=dict(share=0.7, proj=5, drop=2, valance=1, t=0.2,
+                why="fabric awning over the shopfront glass: 1.5 m out, falling 0.6 m, a 0.3 m valance"),
+    canopy=dict(share=0.35, proj=3, t=0.8,
+                why="a fixed bronze canopy under the slab band: the second layer of awnings (Q2)"),
+    props=dict(shelf_d=1.5, shelf_h=7, counter_d=2, table=3, tables=2, goods=0.6,
+               why="shelves 0.45 m deep and 2.1 m tall, a 0.6 m counter, 0.9 m tables, goods rows 0.18 m high"),
+    # upper storeys (FLOOR each)
+    win=_WIN,                  # sill 1.8 m, head 4.8 m above the storey's floor
+    win_w=(4, 8),              # window width range (1.2 to 2.4 m), seeded per building
+    win_gap=2,                 # the least pier between windows
+    curtain=0.25,              # windows with drawn cream curtains, the rest dark glass
+    win_reveal=1,              # windows set back behind the facade plane
+    balcony=dict(share=0.2, proj=3, t=0.6, rail=3.5, post=0.3,
+                 why="0.9 m deep balcony; its guard 1.05 m high"),
+    ac=dict(share=0.4, w=3, d=2, h=2.5, why="an outdoor air-conditioning unit on a bracket under a window"),
+    glass_share=0.12,          # buildings with a full glass upper facade (bronze mullions) instead of punched windows
+    parapet=3.5,               # roof parapet (1.05 m guard)
+    parapet_t=0.6,
+    tank=dict(r=2.5, h=5, stand=2, why="a rooftop water tank on its stand (Seoul rooftops)"),
+    plant=dict(w=6, d=4, h=3, why="a rooftop condenser box"),
+    hut=dict(share=0.4, w=8, d=6, h=8, why="the stair head on the roof"),
+    vent=dict(r=0.5, h=3, why="two vent stacks by the condenser"),
+    mast=dict(r=0.15, h=10, why="a slender aerial mast at a roof corner"),
+    finishes=["Concrete", "Stone", "Paving", "Charcoal", "SlabEdge", "Fin", "BlackStone"],   # Kit and Context finishes
+    tones=[-10, -5, 0, 5, 10],  # RGB steps on a facade's finish, as the house tones its concrete bands (brick-like runs)
+    interiors=["Oak", "Walnut", "Stone", "Charcoal", "Concrete"],   # the lit interior's back wall and floor
+    # signs (Q5): mostly unlit; one in four a backlit light box (the plan's per-building `sign`)
+    sign=dict(
+        t=0.3,                 # a plate's thickness, proud of the fascia
+        inset=1,               # the fascia plate stops this far from the piers and the band
+        box_d=1,               # a light box's depth
+        pps=20,                # SurfaceGui pixels per stud: crisp at street range (10 to 40 studs) on ~1,500 signs
+        kr=0.58,               # the Korean line's share of a plate's height (the larger, on top)
+        en=0.3,                # the English line's share, under it
+        pad=0.06,              # margin round the text, a share of the plate
+        font_painted="GothamBold",   # painted panels and banners: a heavier stroke reads as brush-painted from across the street
+        blade=dict(share=0.5, w=3, h=(12, 30), t=0.6, arm=1,
+                   why="vertical blade signs 0.9 m out from the facade, 3.6 to 9 m tall (Seoul's stacked blades)"),
+        upper=dict(share=0.35, h=4, storeys=2, why="stacked signs under the windows of the first two upper floors (Q2)"),
+        banner=dict(share=0.2, w=2.5, h=10, why="a vertical fabric banner on bronze arms beside the shopfront, over the first floor"),
+        styles=["brass", "painted", "banner"],   # unlit styles, in turn by the building's seeded draw
+    ),
+    names=[  # original Korean-over-English shop names (no brands)
+        ["골목 칼국수", "GOLMOK NOODLES"], ["소나무 약국", "PINE PHARMACY"], ["바다 횟집", "SEASIDE FISH"],
+        ["별빛 제과", "STARLIGHT BAKERY"], ["하늘 세탁", "SKY LAUNDRY"], ["은행나무 안경", "GINKGO OPTICAL"],
+        ["새벽 김밥", "DAWN GIMBAP"], ["구름 다방", "CLOUD CAFE"], ["노을 철물", "DUSK HARDWARE"],
+        ["들꽃 미용실", "WILDFLOWER HAIR"], ["옥 반찬가게", "JADE SIDE DISHES"], ["바람 자전거", "WIND CYCLES"],
+        ["달무리 문구", "HALO STATIONERY"], ["한옥 떡집", "HANOK RICE CAKES"], ["물결 수산", "WAVE FISHMONGER"],
+        ["봄날 꽃차", "SPRING TEA"], ["대나무 한의원", "BAMBOO CLINIC"], ["돌담 순두부", "STONEWALL TOFU"],
+        ["모래 신발", "SAND SHOES"], ["산들 정육", "BREEZE BUTCHER"], ["작은 시계방", "LITTLE WATCHES"],
+        ["푸른 과일", "GREEN FRUIT"], ["오솔길 커피", "TRAIL COFFEE"], ["무지개 문방구", "RAINBOW PENS"],
+        ["단풍 국밥", "MAPLE GUKBAP"], ["햇살 치과", "SUNNY DENTAL"], ["고요 서예", "QUIET CALLIGRAPHY"],
+        ["새싹 반찬", "SPROUT DELI"], ["강변 만두", "RIVERSIDE DUMPLINGS"], ["밤하늘 사진관", "NIGHT SKY PHOTO"],
+        ["은하 전자", "GALAXY REPAIRS"], ["솔바람 한복", "PINE WIND HANBOK"], ["누리 부동산", "NURI REALTY"],
+        ["둥지 가구", "NEST FURNITURE"], ["빗방울 우산", "RAINDROP UMBRELLAS"], ["징검다리 학원", "STEPPING STONES ACADEMY"],
+        ["호롱 등공방", "LAMP WORKSHOP"], ["매화 떡볶이", "PLUM TTEOKBOKKI"], ["바둑 기원", "GO CLUB"],
+        ["시냇물 두부", "BROOK TOFU"], ["초록 채소", "GREEN GROCER"], ["달팽이 수선", "SNAIL TAILORS"],
+        ["바위 등산", "ROCK OUTDOORS"], ["보름 호떡", "FULL MOON HOTTEOK"], ["다람쥐 장난감", "SQUIRREL TOYS"],
+        ["연못 도자기", "POND CERAMICS"], ["산마루 차집", "RIDGE TEAROOM"], ["별자리 문고", "CONSTELLATION BOOKS"],
+    ],
+    shops={  # the 6 enterable shops (Q8): sign names
+        "convenience store": ["모퉁이 편의점", "CORNER MART"],
+        "tea shop": ["차향 찻집", "CHAHYANG TEA HOUSE"],
+        "noodle bar": ["골목 국수", "ALLEY NOODLE BAR"],
+        "flower shop": ["들꽃 꽃집", "WILDFLOWER FLORIST"],
+        "bookshop": ["달무리 서점", "HALO BOOKS"],
+        "phone repair": ["빠른 수리", "QUICK FIX PHONES"],
+    },
+    shop=dict(
+        ceil=_SHOP_H,          # an enterable shop's ceiling at the shopfront head: the fascia and band cover the plenum
+        wall=1,                # its back wall (0.3 m); its side walls are the piers; Shops.luau builds the interior
+    ),
+    # the near towers' street lobbies: a glazed pavilion against the tower's lobby face
+    lobby=dict(w=32, proj=12, h=_SHOP_H + _FASCIA, canopy=4, t=1, bay=8, door=8, faces=LOBBY_FACE,
+               why="32 x 12 pavilion (9.6 x 3.6 m), its roof at the shopfronts' fascia top; canopy 1.2 m beyond"),
+    towers={  # the developers' designs (README section 16), Korean over English
+        "NW": ["한지등 타워", "HANJI LANTERN"], "NE-a": ["단청 타워 동", "DANCHEONG TWINS EAST"],
+        "NE-b": ["단청 타워 서", "DANCHEONG TWINS WEST"], "E": ["옥탑 타워", "JADE PAGODA"],
+        "SE": ["용정원 타워", "DRAGON GARDEN"], "SW": ["연꽃별 타워", "LOTUS STAR"],
+    },
+    # Dalbit's G lobby hall (Q7) inside the own tower's base, and the podium round it
+    hall=dict(
+        wall=1,                # stone cladding on the hall's walls
+        pilaster=2,            # dark-stone pilasters on the side walls
+        pitch=16,              # their pitch
+        border=2,              # the floor's dark-stone border
+        runner=CORE_DOOR[1] - CORE_DOOR[0],   # the dark-stone runner on the axis, as wide as the core door
+        beam=2,                # ceiling coffer beams: width
+        beam_d=3,              # their depth below the ceiling
+        coffers=(4, 5),        # coffers across (x) and along (y) the hall
+        lit=(2, 3),            # coffers with a light, across and along (6 lights)
+        front_bay=8,           # the glass front's mullion pitch either side of the doors
+        doors=2,               # door openings in LOBBY_DOORS, each a pair of glass leaves parked open
+        desk=(2 * plan_scalar("HOST_DESK_W"), plan_scalar("HOST_DESK_D")),   # the concierge desk: twice the host desk's width
+        desk_off=14,           # the desk's west end east of the lobby axis
+        desk_set=24,           # its front this far south of the core's south face
+        bench=(4 * _SEAT_PITCH, 3),   # stone benches along the side walls: four seats each
+        planter=6,             # square planters with a tree at the front corners
+        canopy_t=1.5,          # the entrance canopy's slab
+        rod=0.3,               # its two hanger rods' radius
+        strips=2,              # glow strips (with lights) under the canopy, evenly across its depth
+    ),
+)
+
 # --- street furniture ---------------------------------------------------------------
 FURNITURE_STEP = dict(tree=24, lamp=36, bench=72, bin=72, bollard=0)
 
@@ -803,7 +936,7 @@ def buildings():
                     placed += fill_strip(rng, s, front, d, b["density"], placed,
                                          [e for e in ex if e != ar], b["id"])
     # block interiors: back buildings behind the rows, with SERVICE_LANE gaps (not shopfronts)
-    if INTERIOR_FILL:
+    if INTERIOR_FILL and not TRIM_BACK:
         for b in BLOCKS:
             x0, y0, x1, y1 = b["rect"]
             w = b["sw"]
@@ -831,7 +964,7 @@ def buildings():
                 N=((es["N"][0], es["N"][3], es["N"][2], es["N"][3] + EDGE_DEPTH), "S"),
                 E=((es["E"][2], es["E"][1], es["E"][2] + EDGE_DEPTH, es["E"][3]), "W"),
                 S=((es["S"][0], es["S"][1] - EDGE_DEPTH, es["S"][2], es["S"][1]), "N"))
-    for k, (r, front) in rows.items():
+    for k, (r, front) in ([] if TRIM_BACK else rows.items()):
         placed += fill_strip(rng, r, front, EDGE_DEPTH, "edge", placed, [grow(t, SETBACK) for t in tower_rects().values()], "edge")
     # the sunken market's units
     for i, r in enumerate(MARKET_UNITS):
@@ -3685,6 +3818,8 @@ def export_luau(path_out, bld, furn):
         SHOPS=[dict(kind=b["shop"]["kind"], rect=rr(b["shop"]["rect"]), door=rr(b["shop"]["door"]), front=b["front"],
                     level=b["level"], building=i + 1) for i, b in enumerate(bld) if b.get("shop")],
         STOREY=dict(ground=GROUND_STOREY, upper=FLOOR),
+        DETAIL_BUILDINGS=DETAIL_BUILDINGS,
+        TRIM_BACK=TRIM_BACK,
         FURNITURE={k: [rr(p) for q, p in furn if q == k] for k in sorted({q for q, _ in furn})},
         CAR_TYPES={k: dict(len=v["len"], wid=v["wid"], h=v["h"]) for k, v in CAR_TYPES.items()},
         MOTION=dict(accel=ACCEL, decel=DECEL, follow_lag=FOLLOW_LAG, rest_gap=REST_GAP, overhang=list(OVERHANG)),
