@@ -295,7 +295,8 @@ Calls and the characters' root Y read back):
 district and the garden built from a tree with 5o-atmos2 merged (step 8, items 10 and 11 pass). Move the player
 with `game.Players.LocalPlayer.Character:PivotTo(CFrame.new(x, y + 4, z))` at the world point, then wait 3 s for
 streaming. World = (plan x, -2000 + z, -plan y) on the ground, (plan x, 692.2 + z, -plan y) in the garden. Where a
-level matters, paste this probe into the call: the mean RmsLevel at the head over 2 s, the client copies of the
+level matters, paste this probe into the call (docs/ops/gates.md "Audio checks", at the head, where the place's
+listener is): the mean RmsLevel over 2 s, the client copies of the
 players named in `mute` under `root` at Volume 0 meanwhile (nothing replicates):
 ```lua
 local function level(root, mute)
