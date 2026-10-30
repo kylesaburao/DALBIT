@@ -217,6 +217,48 @@ Kit.LightColorUv = rgb(140, 80, 255)
 -- lasers' one colour (the user: blue only).
 Kit.LightColorBlue = rgb(24, 64, 255)
 
+-- The house UI kit (docs/ops/rules.md "Screen UI"): every screen UI and every digital display draws its look from
+-- these values: black glass, cool-white LED type, flush glass buttons with thin rings, the active option lit. Colours
+-- are palette entries' own; a dim or resting state is the same colour at a transparency. Each UI's sizes and spacing
+-- stay in its own Kit block. ServerScriptService.DalbitDisplay.Display publishes every entry as an attribute of
+-- ReplicatedStorage.DalbitDisplay (a Configuration), so every value here is a Color3, a number or a string; a client
+-- rebuilds a font as Font.new(family, Enum.FontWeight[weight]).
+Kit.Display = {
+	Led = Kit.Palette.LedWhite[2],        -- the LED colour of text, digits, arrows and lit rings: the user's cool white
+	LedDim = 0.5,                         -- transparency over Led of unlit text (a button at rest): reads as off beside
+	                                      -- a lit one and stays legible on the glass
+	Font = "rbxasset://fonts/families/PressStart2P.json", -- digits and the arrow: Press Start 2P (Enum.Font.Arcade's
+	                                      -- family), square dots on one grid, so digits read as a dot-matrix LED and
+	                                      -- the dot-drawn Arrow shares their look; Latin only, so words that need
+	                                      -- Hangul go in LabelFont
+	FontWeight = "Regular",               -- Press Start 2P's one weight
+	LabelFont = "rbxasset://fonts/families/GothamSSm.json", -- words and headings: the family of the house's sign
+	                                      -- type (Kit.Detail.SIGN_FONT, Enum.Font.GothamMedium), clean beside the dots;
+	                                      -- named as a family because an Enum.Font can't be rebuilt from an attribute
+	LabelFontWeight = "Medium",           -- SIGN_FONT's weight
+	Glass = Kit.Palette.Water[2],         -- a panel's black glass: the house's dark smoked glass
+	GlassTransparency = 0.15,             -- nearly opaque: a hint of the scene behind, LED text still crisp on it
+	GlassEdge = Kit.Palette.LedWhite[2],  -- a panel's edge line: Led, RingWidth wide
+	GlassEdgeTransparency = 0.7,          -- a faint line that frames the glass without reading as a ring
+	Button = Kit.Palette.Water[2],        -- a button's face: the panel's own glass, so it sits flush
+	ButtonTransparency = 0.5,             -- over a panel it darkens the glass a touch: a flush key, not a raised one
+	Ring = Kit.Palette.LedWhite[2],       -- a button's ring at rest: Led
+	RingTransparency = 0.6,               -- between the edge line and lit: present, never mistaken for lit
+	RingLit = Kit.Palette.LedWhite[2],    -- the lit ring of the selected, queued or active option: full Led
+	RingWidth = 2,                        -- px of a GUI ring and of a panel's edge: a thin line that still reads lit
+	                                      -- on a phone
+	-- The arrow, drawn in dots: rows top to bottom, comma-separated, "#" a lit dot (Led) and "." none, pointing up;
+	-- the down arrow is the same rows bottom to top. Each dot is square, the arrow's height over its rows.
+	Arrow = "...#...,..###..,.#####.,#######,..###..,..###..,..###..",
+	ArrowPeriod = 1,                      -- seconds of one step cycle while moving: a calm march
+}
+-- ArrowTravel: the share of the arrow's height it travels each ArrowPeriod while moving, two dot rows. The arrow
+-- stands in a box (1 + ArrowTravel) of its height tall. Moving, it steps one dot row at a time in its direction from
+-- one end of the box to the other, holding each of its (ArrowTravel x rows + 1) places an equal share of ArrowPeriod,
+-- then starts again; the cycle runs on the server clock (workspace:GetServerTimeNow() % ArrowPeriod), so every arrow
+-- steps together. Still, it stands at the box's middle.
+Kit.Display.ArrowTravel = 2 / #string.split(Kit.Display.Arrow, ",")
+
 -- Light fixtures, one entry per type: the light's class and its properties (brightness,
 -- range in studs, angle in degrees). Kit.light builds one, named by its type, in
 -- Kit.LightColor with shadows unless the entry says otherwise. Small accent lights (a few
