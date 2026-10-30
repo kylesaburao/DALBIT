@@ -1,10 +1,11 @@
 # Release check: the clean Play run before publishing
 
 Open when the place is about to be published: after 6a and 5o are on main and built in the place, and b1's 5o
-close is done (its backups deleted, `LiftStub` gone). A Sonnet subagent of the place holder runs sessions 1 and 2
-in DALBIT (placeId `104997607967276`); the user starts session 2's clients and does section 4. The gates
-themselves are in [gates.md](gates.md); the lift and district mechanics in b1's
-`docs/detail-notes/5o/place-runbook.md` §9 and section 5 below.
+close is done (its `*_Pre5o` backups deleted, `LiftStub` gone). A Sonnet subagent of the place holder runs session 1
+(one Play run over the route) in DALBIT (placeId `104997607967276`, picked by placeId, never by instance id); the user
+starts session 2's clients and does section 4. The gates themselves are in [gates.md](gates.md); the place's build
+steps and its lean Play run are in b1's `docs/detail-notes/5o/place-runbook.md` (§6), 6a's in
+`docs/detail-notes/6a/runbook.md`; section 5 below holds the longer 5o checks, which are not part of the release gate.
 
 ## 0. Before Play (Edit)
 
@@ -12,15 +13,24 @@ themselves are in [gates.md](gates.md); the lift and district mechanics in b1's
 2. `list_roblox_studios`; pick DALBIT by placeId (TestPlace and TestPlace2 are open too). `get_studio_state` is
    Edit.
 3. Snapshot rows of `Workspace.Dalbit.Building` equal `studio/snapshots/building.sums` ([gates.md](gates.md),
-   "Snapshots"); the Context, the district and the Sky Garden have no `.sums` after 5o. A mismatch: stop and report (an unsaved or wrong place).
+   "Snapshots"). The Building's rows do not see the lift leaves' lock or tags, so 5o's rebuild leaves them equal.
+   `context.sums` is not compared (the Context is rebuilt with the Sky Garden), and the district and the garden have no
+   `.sums`. A mismatch: stop and report (an unsaved or wrong place).
 4. Read and record: `workspace.StreamingEnabled` (true), `workspace.FallenPartsDestroyHeight` (equal to
    `require(game.ServerStorage.DalbitContext.ContextPlan).FALL_Z`), and, each in a `pcall`,
    `game.SoundService.DefaultListenerLocation` (Character), `game.SoundService.AcousticSimulationEnabled` (true),
    `game.TextChatService.ChatVersion` (TextChatService: the `/sky` commands need it). What `execute_luau` can't read,
    try with `inspect_instance`, else list it for the user (section 4).
+5. **The scripts and leftovers.** `ServerScriptService` holds `DalbitClub`, `DalbitLifts`, `DalbitNpcs`, `DalbitSky`,
+   `DalbitSound` and `DalbitStreets`; `ReplicatedStorage` holds `DalbitClub`, `DalbitLifts`, `DalbitNpcs`, `DalbitSky`
+   and `DalbitSound` (`default.project.json`); `ReplicatedStorage.DalbitLifts` holds only `LiftClient` and `Rumble`;
+   `ServerStorage` holds no `*_Pre5o` backup. `workspace.DalbitContext.SkyGarden` and `workspace.DalbitDistrict` exist.
+6. **The part total is under the cap** ([rules.md](rules.md), "The part cap"): the BaseParts under
+   `workspace.Dalbit.Building`, `workspace.DalbitContext` and `workspace.DalbitDistrict`, summed, with the count per
+   root recorded.
 
-Conventions: world = (plan x, height, -plan y). Heights: lower floor 0, stair landing 10, main floor 20; G and 181 from
-`Kit.Lifts.Floors[key].z` (server). Client calls are `execute_luau` with datamodel Client, server calls with Server.
+Conventions: world = (plan x, height, -plan y). Heights: lower floor 0, stair landing 10, main floor 20; every lift floor's
+level (G, 150, 151, 181) is `Kit.Lifts.Floors[key].z` (server). Client calls are `execute_luau` with datamodel Client, server calls with Server.
 Move the character on the plate by a client `PivotTo` to 4 above the floor; **reach G and 181 only by riding**: the
 ride streams the destination in (`RequestStreamAroundAsync`), a long teleport does not.
 
@@ -33,14 +43,18 @@ ride streams the destination in (`RequestStreamAroundAsync`), a long teleport do
 1. **Console**: `get_console_output`. Pass: no errors from our scripts (DalbitNpcs, DalbitLifts, DalbitSky,
    DalbitSound, DalbitClub, DalbitStreets, the district's and the Building's scripts); no "Failed to load
    animation" (the 6a and 6e ids are group-owned: they load only in a place of the DALBIT group); no track "didn't
-   load". The `rbxassetid://203785492` lines are Studio's. List every Life or ClubLife "set onto" warning with its
-   reason (allowed, but reported).
+   load". The `rbxassetid://203785492` lines are Studio's. List every Life, ClubLife or Streets "set onto" warning
+   with its reason (allowed, but reported).
 2. **Spawn**: the root stands on the main floor in the lift lobby, about plan (68, 138), height about 23.
-3. **NPCs (server)**:
+3. **The house's NPCs (server)**: bodies are named by their look (HouseLooks), not by the roster, so the staff are
+   told by the look names of `HouseLooks.STAFF`.
    ```lua
-   local K = require(game.ServerStorage.DalbitBuild.Kit).Npc
+   local K = require(game.ServerStorage.DalbitBuild.Kit)
+   local HL = require(game.ServerScriptService.DalbitNpcs.HouseLooks)
+   local N = K.Npc
    local staff, n = {}, { staff = 0, guests = 0, seated = 0, moved = 0 }
-   for _, e in K.Staff do staff[e.name] = true end
+   for _, pool in HL.STAFF do for _, look in pool do staff[look.name] = true end end
+   for _, e in N.Staff do staff[e.name] = true end -- a post with no look pool: named by its roster entry
    local before = {}
    for _, m in workspace.DalbitHouse:GetChildren() do before[m] = m:GetPivot().Position end
    task.wait(10)
@@ -51,23 +65,40 @@ ride streams the destination in (`RequestStreamAroundAsync`), a long teleport do
        if (m:GetPivot().Position - p).Magnitude > 2 then n.moved += 1 end
      end
    end
-   n.ceiling = math.max(K.ThinFloor, K.Cap - #game.Players:GetPlayers() * K.ThinPerPlayer)
-   n.crowd = #workspace.DalbitCrowd:GetChildren()
+   n.ceiling = math.max(N.ThinFloor, N.Cap - #game.Players:GetPlayers() * N.ThinPerPlayer)
+   n.crowd, n.crowdWant = #workspace.DalbitCrowd:GetChildren(), K.ClubLife.Dancers + 1
    return n
    ```
-   Pass: staff equals `#K.Staff`; guests at most the ceiling and at least `K.ThinFloor`; at least half the guests
-   seated; at least one NPC moved; the crowd is ECLIPSE's 12 dancers and Hina. Roots off the plate are fine (parties
-   ride up from G); a root under `FALL_Z` is a fail.
+   Pass: staff equals `#K.Npc.Staff`; guests at most the ceiling (the house's seats can only lower it) and at least
+   `Npc.ThinFloor`; at least half the guests seated; at least one NPC moved; the crowd equals `crowdWant` (ECLIPSE's
+   dancers and Hina). Roots off the plate are fine (parties ride up from G); a root under `FALL_Z` is a fail.
 4. **Persistent streaming (client)**: the BaseParts under `workspace.DalbitContext`, less those under its `SkyGarden`,
-   equal the server's count of the same parts (the towers and OwnTower are Persistent; the garden's
+   equal the server's count of the same parts (the towers, OwnTower and the Taxis are Persistent; the garden's
    sub-models are Atomic and stream by distance). Record the client's BaseParts under `workspace.DalbitDistrict`
-   (n0: the Persistent podium only, far under the server's count).
+   (n0: the Persistent OwnTowerPodium only, far under the server's count).
 5. **The sky panel (client)**: `LocalPlayer:GetAttribute("SkyStaff")` is true and `PlayerGui.SkyPanel` exists (the
    Studio player is the owner; if not, report it and skip 6).
 6. Fire `game.ReplicatedStorage.SkySync.Request:FireServer("Cue", "Night")`. Pass: the server's
    `ReplicatedStorage.SkySync` Cue reads Night; after 25 s the client's `Lighting.ClockTime` equals
    `SkySync.Keys.Night:GetAttribute("ClockTime")` and holds. Then `("RainCue", "On")`: RainStart is set.
    Then `("Cue", "Cycle")` and `("RainCue", "Auto")`: Cue Cycle, CycleStart unchanged.
+7. **The NPC lift rides (server)**: start a watcher that counts the rides no player is in, by whether they start at the
+   street floor (a party arriving) or end at it (a party leaving); 1.4 reads it.
+   ```lua
+   local street = require(game.ServerStorage.DalbitBuild.Kit).Npc.StreetFloor
+   local S = game.ServerStorage
+   S:SetAttribute("RelUp", 0); S:SetAttribute("RelDown", 0)
+   for _, car in game.ReplicatedStorage.DalbitLifts.Cars:GetChildren() do
+     car:GetAttributeChangedSignal("Riding"):Connect(function()
+       if not car:GetAttribute("Riding") then return end
+       task.wait(0.3) -- the ride's other attributes and the riders' LiftCar settle
+       for _, p in game.Players:GetPlayers() do if p:GetAttribute("LiftCar") == car.Name then return end end
+       local key = if car:GetAttribute("RideFrom") == street then "RelUp" elseif car:GetAttribute("RideTo") == street then "RelDown" else nil
+       if key then S:SetAttribute(key, S:GetAttribute(key) + 1) end
+     end)
+   end
+   return "watching"
+   ```
 
 ### 1.2 The route
 
@@ -113,7 +144,11 @@ studs at each stop marked N (`DalbitCrowd` in ECLIPSE).
 The stair (10): walk it with `character_navigation` top to landing to foot, reading the root after each move
 (it can stop short); the Dj and Hwa faders sum to 1 all the way.
 
-### 1.3 The lifts: 150 to G to 181 to 151
+### 1.3 The lifts and the outdoors: 150 to G, 181, 150, 151
+
+The user's route for the 5o run (brief 15 §5): ride G, 181, 150, 151 with the HUD, walk the street at G and the Sky
+Garden at 181, and check the console. The player starts it at the lower lift lobby (route stop 20), so the first ride
+is 150 to G.
 
 A ride (client, from a lift lobby):
 1. Step to the nearest call panel: the `ProximityPrompt` under `workspace.DalbitLifts` nearest the root; `PivotTo` 4
@@ -125,29 +160,42 @@ A ride (client, from a lift lobby):
 4. `game.ReplicatedStorage.DalbitLifts.LiftRequest:FireServer(car, "Floor", dest)`.
 
 Pass: DoorState goes Closing, Closed, and `Riding` true with `RideTo` dest; the doors open at dest about
-`RideDuration` after `RideT0` (a far ride about 9 s); the root rises or falls by exactly
-`Floors[dest].z - Floors[here].z` (server Kit, within 0.5); the HUD shows inside and hides once the root has
-stepped 6 studs out into the lobby; no console error.
+`RideDuration` after `RideT0` (`Kit.Lifts.RideFar` for a far ride, `RideNear` between 150 and 151); the root rises or
+falls by exactly `Floors[dest].z - Floors[here].z` (server Kit, within 0.5); the HUD shows inside and hides once the
+root has stepped out into the lobby; no console error from DalbitLifts. The camera rumble is felt, not measured: the
+user feels it in 2.2.
 
-1. **150 to G.** At G, wait 10 s, then on the client: the BaseParts under `workspace.DalbitDistrict` (n1) far
-   above n0; a ray down from the root hits the lobby floor; the root's height holds for 10 s; the Humanoid alive
-   and not respawned. The cars move: a car under the district's Traffic model has another pivot 2 s later. If
-   `workspace.DalbitStreets` exists, the server holds walker bodies while the player is at G.
-2. **A far block.** On the server pick a `workspace.DalbitDistrict` model about 300 to 600 studs from the
-   root, ray down from 200 above its pivot for its top, call `player:RequestStreamAroundAsync(top)`, then `PivotTo`
-   there (client). Pass: that model's BaseParts on the client equal the server's (Atomic: all of it), the ray down
-   hits, the root holds 10 s. Walk back to the G lobby (`character_navigation`, or the same stream-then-move).
-3. **G to 181.** At 181: the client's BaseParts under `workspace.DalbitContext.SkyGarden` are near the server's;
-   the ray down hits the paving; the root holds. Walk out 30 studs (`character_navigation`) and back. After 60 s
-   at 181, record the client's district count again (n2). Pass: n2 at most n1. Parts leave only under memory
-   pressure with the default StreamOutBehavior, so n2 equal to n1 is recorded, not failed; a fail is anything
-   missing near the player or anything falling.
-4. **181 to 151.** Back at the spawn's lobby. Fader checks are for the plate only: at G and 181 the floor weight
-   puts Hwa or Dj at 1 with their emitters far out of hearing.
+1. **150 to G, then the street.** At G, wait 10 s, then on the client: the BaseParts under `workspace.DalbitDistrict`
+   (n1) far above n0; a ray down from the root hits the lobby floor; the root's height holds for 10 s; the Humanoid
+   alive and not respawned. Walk from the G hall out onto the plaza and the boulevard's sidewalk and back
+   (`character_navigation`); at each stop the ray down hits paving and the root stays above `FALL_Z`. The cars move: a
+   car under `workspace.DalbitDistrict.Traffic` has another pivot 2 s later (client). The street's NPCs (server):
+   ```lua
+   local before = {}
+   for _, m in workspace[require(game.ServerStorage.DalbitBuild.Kit).Streets.Folder]:GetChildren() do
+     if m:FindFirstChildOfClass("Humanoid") then before[m] = m:GetPivot().Position end
+   end
+   task.wait(10)
+   local n, moved = 0, 0
+   for m, p in before do
+     n += 1
+     if m.Parent and (m:GetPivot().Position - p).Magnitude > 2 then moved += 1 end
+   end
+   return n .. " bodies, " .. moved .. " moved"
+   ```
+   Pass: at least one body and at least one moved (walkers have bodies only near a player; the keepers stand still).
+2. **G to 181, then the garden.** At 181: the client's BaseParts under `workspace.DalbitContext.SkyGarden` are near the
+   server's; the ray down hits the paving; the root holds. Walk out along the axis walk and back
+   (`character_navigation`); nothing falls or goes missing near the player.
+3. **181 to 150, then 150 to 151.** Back at the spawn's lobby on 151. Fader checks are for the plate only: at G and 181
+   the floor weight puts Hwa or Dj at 1 with their emitters far out of hearing.
 
 ### 1.4 Close session 1
 
-1. `get_console_output` again (as 1.1.1); NPC census again (1.1.3): no NPC root under `FALL_Z`, the crowd still 13.
+1. `get_console_output` again (as 1.1.1); NPC census again (1.1.3): no NPC root under `FALL_Z`, the crowd still
+   `crowdWant`. Read the lift watcher (1.1.7): `game.ServerStorage:GetAttribute("RelUp")` and `("RelDown")` are each at
+   least 1 (parties came up from G and left down to it; if the run was shorter than `Kit.Npc.Venues.Hwa.stay`'s upper
+   bound, report RelDown as open).
 2. Stop Play (`start_stop_play`); `get_studio_state` is Edit.
 
 ## 2. Session 2: two players (the user starts it)
@@ -166,20 +214,36 @@ The reserve: every zone keeps `Kit.Npc.FreeTablesFloor` tables free for players,
 parties home (they pay and walk out). The thinning: NPC guests are `Cap` less `ThinPerPlayer` per player, never
 under `ThinFloor`.
 1. Server census (1.1.3) 3 minutes after the second join. Pass: guests at most the two-player ceiling.
-2. Free tables (server): in each zone folder of `Kit.Npc.Zones` under the Building (and its `Strays`), count the
-   tables whose Seats all have no `Occupant`. Pass: each zone at least `FreeTablesFloor`, or all of a smaller zone's.
-3. Pick a zone at exactly `FreeTablesFloor` free; sit Player1 and Player2 at two of its free tables (server:
-   `seat:Sit(character.Humanoid)`). Pass within 3 minutes: one NPC party there stands (its guests' `SeatPart`
+2. Free tables (server): the zones' tables as the house sees them (`SeatGroups`, `Claims`, `Seating`):
+   ```lua
+   local D = game.ServerScriptService.DalbitNpcs
+   local SG, Claims, Seating = require(D.SeatGroups), require(D.Claims), require(D.Seating)
+   local N = require(game.ServerStorage.DalbitBuild.Kit).Npc
+   local out = {}
+   for zone, s in Seating.stats(SG.view(SG.scan(workspace.Dalbit.Building, N), game.Players:GetPlayers(), nil, N)) do
+     table.insert(out, string.format("%s tables %d free %d npc %d need %d", zone, s.tables, s.freeTables, s.npcTables,
+       Seating.required(s.tables, N)))
+   end
+   table.sort(out)
+   return table.concat(out, "\n")
+   ```
+   Pass: each zone's free count is at least its `need`.
+3. Pick a zone whose free count equals its `need` and that has an NPC table (`SG.scan` groups: `g.zone`, `g.seats`; a
+   table is free when no seat has an `Occupant` and `Claims.isFree(seat)`); sit Player1 and Player2 at free tables of it
+   (server: `seat:Sit(character.Humanoid)`). Pass within 3 minutes: one NPC party there stands (its guests' `SeatPart`
    nil) and walks out by the lift lobby, nobody vanishes in view, no NPC sits at either player's table. Watch
    for a server bringing the tablet to a seated player (the Visit; note it, not gated). Stand both players up
-   (`Humanoid.Sit = false`).
+   (`Humanoid.Sit = false`). If no zone is at its floor, report the eviction as unread (6a's runbook item 14 has the
+   census).
 
 ### 2.2 A shared ride
 
 Both players at the main floor's lift lobby; Player1 calls (1.3 step 1); both `PivotTo` into the opened car; Player1
 fires `LiftRequest(car, "Floor", "150")`. Pass: both players' `LiftCar` name the car during the ride, both roots
-move by `Floors["150"].z - Floors["151"].z`, the doors open about `RideDuration` (the near ride, about 4 s)
-after `RideT0`, both HUDs show inside and hide outside (the user looks at a window the agent can't reach).
+move by `Floors["150"].z - Floors["151"].z`, the doors open `RideDuration` (the near ride, `Kit.Lifts.RideNear`)
+after `RideT0`, both HUDs show inside and hide outside (the user looks at a window the agent can't reach), and the
+user feels the camera rumble. A second call from the other bank's panel sends that bank's car. A player standing in
+the door line while the doors close: DoorState goes back to Opening, at most `Kit.Lifts.ReopenLimit` times per closing.
 
 ### 2.3 Synced music
 
@@ -207,9 +271,10 @@ On each client run 1.2's music read at about the same time. Pass: on both, every
 ## 3. After Play and the report
 
 1. Edit: the Building's rows still equal `building.sums` (section 0 step 3); no Play-only folder saved
-   (`DalbitHouse`, `DalbitLifts`, `DalbitStreets` absent in Edit).
-2. Report to the holder: one line per check (pass or fail with the numbers read), the "set onto" warnings, n0, n1
-   and n2, and anything left for the user. The runner fixes nothing.
+   (`Workspace.DalbitHouse`, `DalbitCrowd`, `DalbitLifts` and `DalbitStreets` absent in Edit).
+2. Report to the holder: one line per check (pass or fail with the numbers read), the part count per root against the
+   cap, the "set onto" warnings, n0 and n1, the lift watcher's two counts, and anything left for the user. The runner
+   fixes nothing.
 
 ## 4. The user's publish checklist
 
@@ -218,14 +283,14 @@ The place is already live (6e), so this is an update: Publish overwrites it.
 1. The release check passed; Studio in Edit; no Play running.
 2. ServerStorage holds `DalbitBuild`, `DalbitContext`, `DalbitAnims` and `__Rojo_SessionLock` (the director's Rojo
    stays connected; it is harmless in the file). Any `Building_*`, `DalbitBuild_*` or `*_Pre5o` backup, or the
-   seven 5c1 backups (`docs/STATE.md`), is a leftover: b1 deletes its own; the others go only with your yes.
+   5c1 backups (listed in `docs/STATE.md`), is a leftover: b1 deletes its own; the others go only with your yes.
 3. Settings:
 
    | Setting | Value | Who |
    |---|---|---|
    | Workspace.StreamingEnabled | true | already set (5a) |
    | ModelStreamingMode | the towers, OwnTower and the podium Persistent; district models, Traffic, the Sky Garden's sub-models, the lift cars and ECLIPSE's Rig Atomic; the district's Ground plates Default | set by the constructors at build time; nothing by hand |
-   | Workspace.FallenPartsDestroyHeight | -2040 (`ContextPlan.FALL_Z`, under the street) | b1 sets (`Build5o.settings()`); you confirm it reads -2040 in Properties, and set it only if b1's write was refused |
+   | Workspace.FallenPartsDestroyHeight | `ContextPlan.FALL_Z` (under the street) | b1 sets (`Build5o.settings()`); you confirm Properties reads `FALL_Z`, and set it only if b1's write was refused |
    | Workspace.StreamingTargetRadius, StreamingMinRadius | defaults | already set; you read both from Properties for the record |
    | Workspace.StreamOutBehavior, StreamingIntegrityMode | defaults | already set |
    | SoundService.DefaultListenerLocation | Character | already set (5d) |
@@ -239,21 +304,22 @@ The place is already live (6e), so this is an update: Publish overwrites it.
 4. **Save first**: File > Save (Ctrl+S). Studio's file is saved only by you.
 5. Then File > Publish to Roblox.
 6. Re-check the maturity questionnaire against what shipped since the last publish (UMBRA's card table and chips,
-   5o's shops and district).
+   6a's NPCs in catalog clothing, 5o's shops, street and Sky Garden).
 7. After publishing: join the live game, press F9 for errors and audio or animation load failures, ride a lift
-   once and walk a few rooms.
+   to G and to 181 and walk a few rooms.
 
-## 5. The 5o checks (the district, the Sky Garden, the lifts, the sound and the sky)
+## 5. The longer 5o checks (the district, the Sky Garden, the lifts, the sound and the sky)
 
-The long list of 5o's place checks, which the place run's lean gate leaves to this release check. Each is a
-Sonnet subagent's work in DALBIT after the 5o close; the place holder reads the results with the report (section 3).
-The place's build steps are in `docs/detail-notes/5o/place-runbook.md`.
+The long list that 5o's lean place gate (DECISIONS 5o-29) leaves out. It is not part of the release gate (sections 0 to
+3): the director asks for a check here only when a fault points at it. Each is a Sonnet subagent's work in DALBIT; the
+place holder reads the results with the report (section 3). The place's build steps are in
+`docs/detail-notes/5o/place-runbook.md`.
 
 ### 5.1 Studio-only looks and counts (Edit)
 
 Move the editor camera first, wait, then capture at the same position (TOOLING, phase 5b: local lights render from
 the editor camera): `workspace.CurrentCamera.CFrame = CFrame.lookAt(eye, target); task.wait(2.5)`, then
-`screen_capture` with the same camera. World = (plan x, GROUND_Z + z, -plan y) on the ground (GROUND_Z -2000);
+`screen_capture` with the same camera. World = (plan x, GROUND_Z + z, -plan y) on the ground (`ContextPlan.GROUND_Z`);
 (plan x, z, -plan y) elsewhere. Each is a look for the holder and the director, kept as a capture only where it shows a fault.
 1. **Car wedge slopes**: the six car types' nose and tail wedges slope the right way (Traffic, parked at t = 0).
 2. **Awnings**: the shophouse awnings' pitch and their ends against the facades.
@@ -261,23 +327,23 @@ the editor camera): `workspace.CurrentCamera.CFrame = CFrame.lookAt(eye, target)
    backlit boxes (about one shop in four) at Kit.Glow.
 4. **Glass behind glass in the shops**: Roblox draws no transparent part behind a Glass part (TOOLING): the six
    enterable shops' fridges, cases and goods seen through the shopfront glass.
-5. **The noodle steam**: the noodle bar (plan about (450, -84)) steam's look.
+5. **The noodle steam**: the noodle bar's (`DistrictPlan.SHOPS`, kind "noodle bar") pot steam's look.
 6. **The jeongja roof**: the hips, the giwa rows and the apex cap (Sky Garden, plan (136, 56)).
 7. **The lobby pavilions against each tower's face**: the six near towers' street lobbies (NW, NE-a, NE-b on their
    south faces, E on its west face, SE and SW on their north faces) meet their tower's face flush.
 8. **Dragon Garden's crown posts and spine collars** (SE, plan centre (420, -470)): the posts and collars land on
    their rings.
-9. **DistrictPlan's source loads** (about 270 KB):
+9. **DistrictPlan's source loads**:
    `return #game.ServerStorage.DalbitContext.DistrictPlan.Source` equals the file's bytes (`wc -c
    studio/context/DistrictPlan.luau`), and step 4's build ran from it.
-10. **The sound and the day-night tags are built** (one call; counts from the offline mock of 5o-atmos2): in
+10. **The sound and the day-night tags are built** (one call; the counts are `docs/detail-notes/5o-atmos/design.md`'s): in
     `DalbitDistrict`, 43 Atomic `Sound_Traffic_<i>_<j>` / `Sound_Walla_<i>_<j>` models, each with one AudioPlayer
     (`StreetTraffic` or `StreetWalla`, Volume 0.3) and 725 carriers in all; 20 `Crossing_<node>` models, each a
     `Crossing` player (Looping and AutoPlay false) and 116 carriers in all tagged `DalbitCrossing` with Node and Phase;
     `Traffic.StreetSound` Enabled with HumAsset1, HumAsset2 and CrossingTag. In `DalbitContext.SkyGarden`: `Sound_Wind`
     (`Wind`), `Sound_Water` (`GardenWater`), `Sound_Garden` (`Birds`, `Insects`, `BirdsFader`, `InsectsFader` at
     Volume 1, tagged `DayNight`, Sound "day" / "night", FadeS 8).
-11. **The DayNight tags by group** (`CollectionService:GetTagged("DayNight")`, by part name and OnAt): street, by
+11. **The DayNight tags by group** (the offline mock's counts; `CollectionService:GetTagged("DayNight")`, by part name and OnAt): street, by
     kind: LampLens 382, StallLamp 4, ShelterLight 1; all day, OnAt 0: SignLight 245, ShopGlow 433, CeilingGlow 20,
     LobbyGlow 6, CanopyGlow 2 (Shophouse) and DownlightGlow 10, CoolerGlow 2, Lantern 5, LampHead 1, HoodGlow 1,
     CaseGlow 1 (the shops); garden, by kind: BollardLens 15, StepLight 6, Lantern 4, Uplight 4; and the 2 faders.
@@ -298,7 +364,7 @@ Test > Clients and Servers with 2 players and the holder reads the server and cl
   task.wait(require(game.ServerStorage.DalbitBuild:Clone().Kit).Detail.SWING_TIME + 1)
   return "held"
   ```
-  The results as main's last run (the lift leaves stand shut and collide while a car is away, as before).
+  Pass: the NoPath targets are DECISIONS 5c3-26's accepted set (the lift leaves stand shut and collide while a car is away).
 
 The checks (each: the call, then the server's attributes `ReplicatedStorage.DalbitLifts.Cars.<car>` Floor, DoorState,
 Calls and the characters' root Y read back):
@@ -306,15 +372,15 @@ Calls and the characters' root Y read back):
    bank's call panel (`character_navigation`), press its prompt (`user_keyboard_input` E), wait for a car's DoorState
    Open, walk in, choose the floor on the HUD (`user_mouse_input`, or from the client:
    `game.ReplicatedStorage.DalbitLifts.LiftRequest:FireServer(car, "Floor", key)`). Pass: the doors shut, the counter
-   runs (RideFar 9 s; RideNear 4 s for 150 and 151), the chime, the doors open at the destination, the rider's root Y
-   is the destination's floor plus the same height above it, the HUD's floor reads the destination. TestPlace2:
-   151 to 181 lands flush (the root at 696 on the 692.2 floor); 181 to G about 9 s, the root at -1996, doors open.
+   runs (`Kit.Lifts.RideFar`; `RideNear` for 150 and 151), the chime, the doors open at the destination, the rider's
+   root Y is the destination's `Kit.Lifts.Floors[key].z` plus the same height above it, the HUD's floor reads the
+   destination.
 2. **Shared rides**: both players in one car, one picks a floor; both arrive together. A second call from the other
    bank's panel sends that bank's car.
 3. **The door reopen**: a player standing in the door line while it closes: DoorState goes back to Opening, at most
    ReopenLimit times per closing.
 4. **The HUD only inside**: the player attribute LiftCar is set only while the root is in a Cab, and the HUD shows
-   only then (the client's PlayerGui), on both players (seen in TestPlace2 with one player).
+   only then (the client's PlayerGui), on both players.
 5. **NPC tickets** (6a): house parties ride up from G (arrive with from) and open at their floor; departing parties
    ride down to G and walk out at the street (5o-peds' StreetGuests); no party stuck past its timeout + OpenHold.
 6. **The street and the garden**: a player rides to G and walks out of the G hall onto the plaza, crosses at a signal
@@ -330,7 +396,7 @@ Calls and the characters' root Y read back):
 (datamodel Client, player 1, unless marked Server); its "listen" line is for the user's Play review. They need the
 district and the garden built from a tree with 5o-atmos2 merged (5.1 items 10 and 11 pass). Move the player
 with `game.Players.LocalPlayer.Character:PivotTo(CFrame.new(x, y + 4, z))` at the world point, then wait 3 s for
-streaming. World = (plan x, -2000 + z, -plan y) on the ground, (plan x, 692.2 + z, -plan y) in the garden. Where a
+streaming. World = (plan x, GROUND_Z + z, -plan y) on the ground, (plan x, `Floors["181"].z` + z, -plan y) in the garden. Where a
 level matters, paste this probe into the call (docs/ops/gates.md "Audio checks", at the head, where the place's
 listener is): the mean RmsLevel over 2 s, the client copies of the
 players named in `mute` under `root` at Volume 0 meanwhile (nothing replicates):
