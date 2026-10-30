@@ -370,8 +370,6 @@ Kit.Sound.Assets = {
 		why = "the dining zones: the same restaurant-jazz album", volume = 0.3 },
 	DiningNearTheWindow = { id = 138384476501129, name = "Background Jazz Near the Window (DistroKid, ARVO Ambient Field)",
 		why = "the dining zones: the same album; tables by the glass", volume = 0.3 },
-	DiningWaiting = { id = 1837629598, name = "Waiting (APM, Richard Brown)",
-		why = "the dining zones: an APM minimal ambient cue, the quiet future among the jazz", volume = 0.3 },
 	HwaMoonlightRomance = { id = 80000517899797, name = "Moonlight Lounge Romance (DistroKid, Lounge Music Serenity)",
 		why = "the lower floor: slow late-night lounge; Dalbit is moonlight", volume = HWA_MUSIC },
 	HwaMoonlightWhisper = { id = 80001685221451, name = "Moonlight Whisper Lounge (DistroKid, Diana Jonews)",
@@ -628,7 +626,7 @@ Kit.Sound.Rooms = {
 -- the next starts on time (DECISIONS 5d-36).
 Kit.Sound.Playlists = {
 	Dj = { "MusicDj", "DjSmoothHorizon", "DjAfterhours", "DjSerenityBay", "DjHouseInTheSky" },
-	Dining = { "MusicDining", "DiningQuietJazz", "DiningTableForTwo", "DiningNearTheWindow", "DiningWaiting" },
+	Dining = { "MusicDining", "DiningQuietJazz", "DiningTableForTwo", "DiningNearTheWindow" },
 	Hwa = { "MusicLower", "HwaMoonlightRomance", "HwaMoonlightWhisper", "HwaPlaceWithoutTime" },
 	Eclipse = { "MusicEclipse", "EclipseDarkTechno", "EclipseDarkHouse", "EclipseTechnoPulse", "EclipseMinimalTechno" },
 	Umbra = { "MusicUmbra", "UmbraEmptyJazzBar", "UmbraPianoBarJazz", "UmbraSeatNearStage" },
@@ -2697,8 +2695,9 @@ Kit.Finish.Nosing = Kit.Palette.Glow                -- the treads' lit nosings: 
 Kit.Finish.PendantGlobe = Kit.Finish.ShaftCore      -- the opal globes: the light shaft's cream lantern core
 Kit.Finish.PendantRod = Kit.Palette.Brass
 -- item 25 (5c2 follow-ups)
--- The HWA lower private rooms' hidden downlight, one per room (Plan.ROOM_DOWNLIGHTS), a dim warm fill for rooms the
--- hoods alone leave dark: in Kit.LightColor, the one warm temperature; half the seating downlights' brightness, as the
+-- The HWA lower private rooms' hidden downlight, one per room and one per bay where a column splits a room
+-- (Plan.ROOM_DOWNLIGHTS), a dim warm fill for rooms the hoods alone leave dark: in Kit.LightColor, the one warm
+-- temperature; half the seating downlights' brightness, as the
 -- walkways', so the hoods stay the brightest pools in a room; their Range, which reaches the floor from
 -- Z_LOWER_CEIL; a 90 degree cone, which pools about Z_LOWER_CEIL in radius on the floor, so one light reaches a
 -- room's walls; no shadows, as every light 5c3 adds. HoodLight stays as it is.
@@ -3391,6 +3390,37 @@ local function endOffset(spec, pt, u, hw, normal, depth, where, addWedge)
 		assert(sinA * hw > tol, "Kit.Joint.plan: the " .. where .. " end runs along the member it abuts")
 		local offset = -(spec.abut / 2 + hw * cosA) / sinA
 		local nu = across(vmul(u, -1), acr) -- from the through member toward this one
+		if spec.seat and spec.seat < 2 * hw / sinA - tol then
+			-- Seated on a face spec.seat wide along spec.across, centred where the centre line crosses the face,
+			-- that the plain cut (2 hw / sinA long) overhangs. In the face's frame (a along the face toward the
+			-- lean, n out of it, from that crossing) the member's sides cross the face at -+hw / sinA. The member
+			-- stops square at height e and two wedges fill the root: one on the face from under the end face's
+			-- trailing corner T to the seat's leading end P, its upright leg up to T, and one on the end face (its
+			-- hypotenuse) with its right angle on P. Thales fixes e: P lies on the circle on the end face, so the
+			-- root narrows from the end face to the seat with no free length, and the member beyond stays whole.
+			local h = spec.seat / 2
+			local c, s = sinA, cosA -- the cos and sin of the member's lean off the face's normal
+			local lean = vmul(acr, vdot(vmul(u, -1), acr) < 0 and -1 or 1)
+			local e = c * (h * s + math.sqrt(hw * hw - h * h * c * c))
+			local o = vsub(pt, vmul(u, spec.abut / 2 / sinA))
+			local function at(a, n)
+				return vadd(o, vadd(vmul(lean, a), vmul(nu, n)))
+			end
+			local ta = e * s / c - hw * c
+			assert(ta >= -h - tol, "Kit.Joint.plan: the seat at the " .. where .. " is too narrow for the member's lean")
+			local tr, ld = at(ta, e + hw * s), at(e * s / c + hw * c, e - hw * s)
+			local q, p = at(ta, 0), at(h, 0)
+			assert(math.abs(vdot(vsub(tr, p), vsub(ld, p))) <= tol, "Kit.Joint.plan: the seated root's wedge is not square")
+			-- a wedge with its right angle at r and legs to a and b
+			local function rightWedge(r, a, b)
+				local ya, zb = vsub(a, r), vsub(r, b)
+				local y, z = vunit(ya), vunit(zb)
+				addWedge(vmul(vadd(a, b), 1 / 2), vcross(y, z), y, { depth, vlen(ya), vlen(zb) })
+			end
+			rightWedge(q, p, tr)
+			rightWedge(p, ld, tr)
+			return -(spec.abut / 2 + e) / sinA
+		end
 		local m = vcross(normal, u)
 		local side = vdot(m, nu)
 		if math.abs(side) * 2 * hw > tol then
@@ -3422,7 +3452,8 @@ end
 --   start, finish  an open run's ends: nil or "free" (stop on the point), { extend = d } (run past
 --            it by d, negative stops short), { abut = width, across = direction } (stop on the near
 --            face of a through member that wide, centred on the point and running along that
---            direction: a T; at an angle a wedge fills the far side). { abut = 0, across = Kit.Joint.UP }
+--            direction: a T; at an angle a wedge fills the far side; with seat = w, a face only w wide that
+--            the angled cut would overhang, the root narrows onto it in two wedges). { abut = 0, across = Kit.Joint.UP }
 --            is a plumb cut: a pitched member (a sloped guard, drawn in its own plane) stops on the
 --            vertical line through its point
 --   corner   the right-angle rule, one for all or a table by point index: "butt" (default: the
@@ -3650,24 +3681,128 @@ local function sectionMatch(a, b)
 	return math.abs(a[1] - b[1]) <= f * math.max(a[1], b[1]) and math.abs(a[2] - b[2]) <= f * math.max(a[2], b[2])
 end
 
+-- Boxes on a ladder of grids: cubic cells `base` studs a side, each next level's twice the last. A box is filed in
+-- the first level where it meets at most `most` cells, in each cell it meets there. query(lo, hi, out, stamp, gen)
+-- appends to out the ids filed in the cells the box lo..hi meets on every level, each once (stamp[id] = gen): every
+-- box that meets lo..hi shares one of its level's cells with it, so none is missed (more may come back).
+local function levelGrid(base, most)
+	local levels, top = {}, 0
+	local grid = {}
+	function grid.add(id, lo, hi)
+		local size, l = base, 1
+		local c0, c1 = {}, {}
+		while true do
+			for a = 1, 3 do
+				c0[a], c1[a] = math.floor(lo[a] / size), math.floor(hi[a] / size)
+			end
+			if (c1[1] - c0[1] + 1) * (c1[2] - c0[2] + 1) * (c1[3] - c0[3] + 1) <= most then
+				break
+			end
+			size *= 2
+			l += 1
+		end
+		local lv = levels[l]
+		if not lv then
+			lv = { size = size, cells = {}, filled = {} }
+			levels[l] = lv
+			top = math.max(top, l)
+		end
+		for i = c0[1], c1[1] do
+			local ci = lv.cells[i]
+			if not ci then
+				ci = {}
+				lv.cells[i] = ci
+			end
+			for j = c0[2], c1[2] do
+				local cj = ci[j]
+				if not cj then
+					cj = {}
+					ci[j] = cj
+				end
+				for k = c0[3], c1[3] do
+					local list = cj[k]
+					if not list then
+						list = {}
+						cj[k] = list
+						table.insert(lv.filled, { i, j, k, list })
+					end
+					table.insert(list, id)
+				end
+			end
+		end
+	end
+	local function take(list, out, stamp, gen)
+		for _, id in list do
+			if stamp[id] ~= gen then
+				stamp[id] = gen
+				table.insert(out, id)
+			end
+		end
+	end
+	function grid.query(lo, hi, out, stamp, gen)
+		for l = 1, top do
+			local lv = levels[l]
+			if lv then
+				local s = lv.size
+				local i0, i1 = math.floor(lo[1] / s), math.floor(hi[1] / s)
+				local j0, j1 = math.floor(lo[2] / s), math.floor(hi[2] / s)
+				local k0, k1 = math.floor(lo[3] / s), math.floor(hi[3] / s)
+				if (i1 - i0 + 1) * (j1 - j0 + 1) * (k1 - k0 + 1) > #lv.filled then
+					-- a box over more cells than the level has filled reads the filled ones
+					for _, c in lv.filled do
+						if c[1] >= i0 and c[1] <= i1 and c[2] >= j0 and c[2] <= j1 and c[3] >= k0 and c[3] <= k1 then
+							take(c[4], out, stamp, gen)
+						end
+					end
+				else
+					for i = i0, i1 do
+						local ci = lv.cells[i]
+						if ci then
+							for j = j0, j1 do
+								local cj = ci[j]
+								if cj then
+									for k = k0, k1 do
+										local list = cj[k]
+										if list then
+											take(list, out, stamp, gen)
+										end
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return grid
+end
+
 -- A uniform grid over the records' bounding boxes, cell `cell`; returns near(p, radius) (radius at
 -- most cell): the indices of the records whose boxes come within radius of p's cell neighbourhood.
--- A record over more cells than one query visits (three a side) goes on a list every query reads
--- (slabs, floors, long walls), so no record fills thousands of cells.
+-- A record over more cells than one query visits (three a side) is big (slabs, floors, long walls): it
+-- goes on a levelGrid instead, so no record fills thousands of cells, and near returns the big records
+-- whose boxes come within radius (and a cell, for rounding) of p, in record order, before the grid's.
+-- Every caller keeps only records within radius of p by distTo, and distTo is at least the distance to
+-- the record's box, so the big records left out are ones no caller keeps. The cell's slack is far over
+-- the rounding of float32 axes at these coordinates.
 local function cellIndex(records, cell)
-	local cells, big = {}, {}
 	local visit = 3 * 3 * 3
+	local cells, big = {}, levelGrid(cell, visit)
+	local boxLo, boxHi = {}, {}
 	for idx, r in records do
-		local lo, hi = {}, {}
+		local lo, hi, wlo, whi = {}, {}, {}, {}
 		for a = 1, 3 do
 			local e = 0
 			for i = 1, 3 do
 				e += math.abs(r.axes[i][a]) * r.size[i] / 2
 			end
+			wlo[a], whi[a] = r.pos[a] - e, r.pos[a] + e
 			lo[a], hi[a] = math.floor((r.pos[a] - e) / cell), math.floor((r.pos[a] + e) / cell)
 		end
 		if (hi[1] - lo[1] + 1) * (hi[2] - lo[2] + 1) * (hi[3] - lo[3] + 1) > visit then
-			table.insert(big, idx)
+			boxLo[idx], boxHi[idx] = wlo, whi
+			big.add(idx, wlo, whi)
 		else
 			for i = lo[1], hi[1] do
 				for j = lo[2], hi[2] do
@@ -3684,18 +3819,34 @@ local function cellIndex(records, cell)
 			end
 		end
 	end
+	local stamp, gen = {}, 0
+	local qlo, qhi = {}, {}
 	return function(p, radius)
-		local out, seen = {}, {}
-		for _, idx in big do
-			seen[idx] = true
-			table.insert(out, idx)
+		gen += 1
+		local out = {}
+		for a = 1, 3 do
+			qlo[a], qhi[a] = p[a] - radius - cell, p[a] + radius + cell
 		end
+		big.query(qlo, qhi, out, stamp, gen)
+		local n = 0
+		for _, idx in out do
+			local lo, hi = boxLo[idx], boxHi[idx]
+			if lo[1] <= qhi[1] and hi[1] >= qlo[1] and lo[2] <= qhi[2] and hi[2] >= qlo[2] and lo[3] <= qhi[3]
+				and hi[3] >= qlo[3] then
+				n += 1
+				out[n] = idx
+			end
+		end
+		for i = #out, n + 1, -1 do
+			out[i] = nil
+		end
+		table.sort(out)
 		for i = math.floor((p[1] - radius) / cell), math.floor((p[1] + radius) / cell) do
 			for j = math.floor((p[2] - radius) / cell), math.floor((p[2] + radius) / cell) do
 				for k = math.floor((p[3] - radius) / cell), math.floor((p[3] + radius) / cell) do
 					for _, idx in cells[i .. "," .. j .. "," .. k] or {} do
-						if not seen[idx] then
-							seen[idx] = true
+						if stamp[idx] ~= gen then
+							stamp[idx] = gen
 							table.insert(out, idx)
 						end
 					end
@@ -4036,9 +4187,12 @@ function Joint.coplanar(records, opts)
 	local tol, skip = Kit.Detail.COPLANAR_TOL, opts.skip
 	-- faces bucketed by normal (rounded to tol) and plane offset (in tol-wide slabs; a face is looked up in its slab
 	-- and both neighbours), and within a bucket on a grid of CELL-stud cubes over each face's box (a face over more
-	-- cells than MAX_CELLS goes on its bucket's list every query of that bucket reads: floors, long walls)
+	-- cells than MAX_CELLS is big: it goes on its bucket's list, which faces read through a levelGrid: floors, long
+	-- walls)
 	local CELL, MAX_CELLS = 2 * Kit.Detail.JOINT_REACH, 8
 	local buckets, nFaces = {}, 0
+	-- per normal key, per axis: the least and greatest of its faces' normals (lo, hi) and of their sizes (absLo, absHi)
+	local spread = {}
 	local function nkey(n)
 		return math.round(n[1] / tol) .. "," .. math.round(n[2] / tol) .. "," .. math.round(n[3] / tol)
 	end
@@ -4055,7 +4209,21 @@ function Joint.coplanar(records, opts)
 					f.key = nkey(n)
 					f.slab = math.floor(f.d / tol)
 					nFaces += 1
+					f.id = nFaces
 					table.insert(faces, f)
+					local sp = spread[f.key]
+					if not sp then
+						sp = { lo = { n[1], n[2], n[3] }, hi = { n[1], n[2], n[3] }, absLo = {}, absHi = {} }
+						for a = 1, 3 do
+							sp.absLo[a], sp.absHi[a] = math.abs(n[a]), math.abs(n[a])
+						end
+						spread[f.key] = sp
+					end
+					for a = 1, 3 do
+						sp.lo[a], sp.hi[a] = math.min(sp.lo[a], n[a]), math.max(sp.hi[a], n[a])
+						local m = math.abs(n[a])
+						sp.absLo[a], sp.absHi[a] = math.min(sp.absLo[a], m), math.max(sp.absHi[a], m)
+					end
 					local bkey = f.key .. "|" .. f.slab
 					local b = buckets[bkey]
 					if not b then
@@ -4139,31 +4307,105 @@ function Joint.coplanar(records, opts)
 				at = at, area = (hi[1] - lo[1]) * (hi[2] - lo[2]) })
 		end
 	end
+	-- Which faces of a bucket can overlap f. overlap(f, g) passes only when, along g.u and along g.v, f's rectangle
+	-- reaches g's; so some point y of g's rectangle lies, in g's plane, within f's projection on it, and on every world
+	-- axis a, g.c - f.c = (g.c - y) + (y - f.c) is at most g's box (its extent e[a]) plus f's projection's extent
+	-- (at most (f.hu + f.hv) sqrt(1 - g.n[a]^2)) plus how far f.c lies off g's plane times |g.n[a]|. That offset is
+	-- g.d - f.d (at most tol, as try requires) less f.c . (g.n - f.n) (at most f.c's size per axis times the spread
+	-- of the normals in the key). A face reads its buckets' levelGrids (each face filed by its box) over the box those
+	-- terms give it, the key's normals taken at their least and greatest per axis, and a CELL more, far over the
+	-- rounding of float32 axes. The faces it skips are ones whose try would do nothing, and the rest run in the order
+	-- the bucket's big list and its cells give them, so each pair's first overlap and the list's order are those of
+	-- trying every face.
+	local function fileOn(grid, id, g)
+		local lo, hi = {}, {}
+		g.e = {}
+		for a = 1, 3 do
+			g.e[a] = math.abs(g.u[a]) * g.hu + math.abs(g.v[a]) * g.hv
+			lo[a], hi[a] = g.c[a] - g.e[a], g.c[a] + g.e[a]
+		end
+		grid.add(id, lo, hi)
+	end
+	-- the bucket's big faces on a levelGrid by face id; its small faces on another by rank, the order reading its
+	-- cells meets each first (the cells table is complete and unchanged, so the order is the same on every read)
+	local function bigGrid(b)
+		if not b.bigGrid then
+			b.bigGrid = levelGrid(CELL, MAX_CELLS)
+			for _, g in b.big do
+				fileOn(b.bigGrid, g.id, g)
+			end
+		end
+		return b.bigGrid
+	end
+	local function smallGrid(b)
+		if not b.smallGrid then
+			b.smallGrid, b.byRank = levelGrid(CELL, MAX_CELLS), {}
+			for _, list in b.cells do
+				for _, g in list do
+					if not g.rank then
+						table.insert(b.byRank, g)
+						g.rank = #b.byRank
+						fileOn(b.smallGrid, g.rank, g)
+					end
+				end
+			end
+		end
+		return b.smallGrid
+	end
+	local stamp, gen = {}, 0
+	local qlo, qhi, half = {}, {}, {}
+	-- the ids grid returns for f's box (half its extents) whose faces (byId) have boxes meeting it, ascending
+	local function read(grid, byId, f)
+		gen += 1
+		local ids = {}
+		grid.query(qlo, qhi, ids, stamp, gen)
+		local n = 0
+		for _, id in ids do
+			local g = byId[id]
+			if math.abs(g.c[1] - f.c[1]) <= half[1] + g.e[1] and math.abs(g.c[2] - f.c[2]) <= half[2] + g.e[2]
+				and math.abs(g.c[3] - f.c[3]) <= half[3] + g.e[3] then
+				n += 1
+				ids[n] = id
+			end
+		end
+		for i = #ids, n + 1, -1 do
+			ids[i] = nil
+		end
+		table.sort(ids)
+		return ids
+	end
 	for _, f in faces do
+		local sp, off = spread[f.key], tol
+		for a = 1, 3 do
+			off += (sp.hi[a] - sp.lo[a]) * math.abs(f.c[a])
+		end
+		for a = 1, 3 do
+			half[a] = (f.hu + f.hv) * math.sqrt(math.max(0, 1 - sp.absLo[a] ^ 2)) + off * sp.absHi[a] + CELL
+			qlo[a], qhi[a] = f.c[a] - half[a], f.c[a] + half[a]
+		end
+		local small = (f.hi[1] - f.lo[1] + 1) * (f.hi[2] - f.lo[2] + 1) * (f.hi[3] - f.lo[3] + 1) <= MAX_CELLS
 		for ds = -1, 1 do
 			local b = buckets[f.key .. "|" .. (f.slab + ds)]
 			if b then
-				for _, g in b.big do
-					try(f, g)
+				if #b.big > 0 then
+					for _, id in read(bigGrid(b), faces, f) do
+						try(f, faces[id])
+					end
 				end
-				if #b.big > 0 or next(b.cells) then
-					-- a big face reads every cell of its bucket; a small one the cells of its own box
-					if f.lo and (f.hi[1] - f.lo[1] + 1) * (f.hi[2] - f.lo[2] + 1) * (f.hi[3] - f.lo[3] + 1) <= MAX_CELLS then
-						for x = f.lo[1], f.hi[1] do
-							for y = f.lo[2], f.hi[2] do
-								for z = f.lo[3], f.hi[3] do
-									for _, g in b.cells[x .. "," .. y .. "," .. z] or {} do
-										try(f, g)
-									end
+				-- a small face reads the cells of its own box; a big one the bucket's small faces near it
+				if small then
+					for x = f.lo[1], f.hi[1] do
+						for y = f.lo[2], f.hi[2] do
+							for z = f.lo[3], f.hi[3] do
+								for _, g in b.cells[x .. "," .. y .. "," .. z] or {} do
+									try(f, g)
 								end
 							end
 						end
-					else
-						for _, list in b.cells do
-							for _, g in list do
-								try(f, g)
-							end
-						end
+					end
+				elseif next(b.cells) then
+					for _, rank in read(smallGrid(b), b.byRank, f) do
+						try(f, b.byRank[rank])
 					end
 				end
 			end

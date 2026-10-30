@@ -506,8 +506,9 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
                   Each furnished room has one hidden downlight by its
                   table or between its two (ROOM_DOWNLIGHTS, RoomDown: a
                   dim warm fill, item 25), its hoods still the brightest
-                  pools; north room 4's east table, past column B3, has
-                  none of its own.
+                  pools; north room 4 has one over each bay either side
+                  of column B3, each over its table's end nearest the
+                  column.
 Open floor        Two 4-seat grill tables (HWA_OPEN_TABLES, (102, 26) and
                   (137, 150), long axis x), as the rooms' tables, their
                   hoods on rods from the lower ceiling.
@@ -525,8 +526,9 @@ HWA detail        Walnut panelling on the private rooms' back walls (the
                   HWA (A1, A2, A3, B1, B3, B2); thresholds at the
                   doorways, the UMBRA door's included; pulls on the
                   glass-bar door's leaves; three exit signs
-                  (HWA_EXIT_SIGNS, "비상구 EXIT" on ExitGreen) and a
-                  staff-only sign.
+                  (HWA_EXIT_SIGNS, the house's one exit sign,
+                  Circulation.exitSign, hung from the ceiling on rods)
+                  and a staff-only sign.
 HWA ceiling       Twenty-six hidden downlights, each a lit square recessed
                   in a black ring: 16 over the seating (HWA_DOWN_SEATING,
                   the seven over the trench in the duct's underside) and
@@ -1064,7 +1066,7 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   hoods). Every light phase 5c3 adds casts no shadow; the
                   hood and ember lights of the main floor's 45 grill places
                   keep their shared Kit.Light entries, shadowed (item 4: a
-                  table's lights keep their values). 395 lights, 233 of
+                  table's lights keep their values). 396 lights, 233 of
                   them casting shadows (the offline build's count, section
                   18); small accent lights (a few
                   studs of range, or behind fabric) cast none. A part with
@@ -2114,8 +2116,9 @@ them, props in each zone's Props folder:
              fins 0..68 every 6, turned 25 deg toward the west on the south
              face and parallel on the others; at each plate corner a square
              MULLION_D post owned by the west or east line, the meeting
-             line's glass, sill and head stopping on it; each fin seated on
-             its mullion's outer face as a member plus a wedge, Kit.run);
+             line's glass, sill and head stopping on it; each fin seated
+             within its mullion's or corner post's outer face, its root
+             narrowed onto it by two wedges, Kit.run);
              the lower floor's glass and
              mullions (0..16) all round, with fins 0..16 under the open
              portal: house Glass in front of HWA's solid walls, EclipseGlass
@@ -2228,7 +2231,7 @@ them, props in each zone's Props folder:
              DoorSwing, the HWA one with its lit shelf and Lever; bottles,
              drinks, candles, lamps, menus, books). Phase 5c3's lower zones
              (offline): Restrooms 160 (the new front, both rooms), Lobby 83;
-             and Rooms gains the seven RoomDown downlights (item 25).
+             and Rooms gains the eight RoomDown downlights (item 25).
   Lighting   The south raft's downlight and the portal soffit light lines
              for the full length (three lines).
   Spawn      LobbySpawn: plan (68, 138), facing south.
@@ -2402,16 +2405,6 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - The west stair inner guard's T with its slot guard keeps a 0.667 step: its
   flight's nosing at LANDING_N stands above the landing, and a flush joint
   there would leave an unguarded pocket (DECISIONS 5j). Kept.
-- The facade fins' roots: each fin's root, cut on its mullion's outer face at
-  FIN_ANGLE, is 0.662 long against the mullion's 0.3 face, so it overhangs
-  the mullion either side (seated as member plus wedge, no gap). A note for
-  the end review.
-- Exit signs differ between the floors: HWA lower's hang on rods
-  (Lower/HwaDetail), the main floor's are wall- or transom-mounted with
-  Ceramic lettering (Circulation). Unify at the end review if wanted.
-- The I10 mullion detail is built twice, by Build/Architecture on the main
-  floor and by Build.luau's UMBRA zone (a local); one constructor could
-  serve both.
 - ECLIPSE life (phase 6e, docs/detail-notes/6e.md): the dancers' push
   (Kit.ClubLife.NpcHeft 3) is the user's to judge in Play; ClubRig's
   SpectrumEnabled costs client CPU (watch it in the live F9 check); the
