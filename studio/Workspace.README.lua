@@ -692,10 +692,7 @@ UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   bookcase with books on its outside face (HWA, ECLIPSE)
                   and a plain lacquer panel on UMBRA's (the HWA one also
                   carries a lit shelf and a Lever book that swing with
-                  it). Inside its frame on the shelves' side, a thin warm
-                  LED border (Fitout.bookcaseBorder, 5c3-28) swings with
-                  it, lighting the books when the leaf is parked open in
-                  UMBRA; a swing door
+                  it); a swing door
                   (DoorSwing) with one ProximityPrompt, it turns 180 into
                   UMBRA and closes again after AUTO_CLOSE. The 12-wide spine
                   (UMBRA_SPINE) runs along the west wall between them.

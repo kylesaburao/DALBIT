@@ -2964,9 +2964,6 @@ end
 -- neighbouring spots meet; warm (Kit.LightColor); no shadows, as every light 5c3 adds.
 Kit.Light.BookcaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
 	Brightness = Kit.Light.PictureLight.Brightness / 2, Range = Kit.Light.HwaDown.Range, Angle = 90, Shadows = false }
--- The bookcase doors' LED border (Fitout.bookcaseBorder): its front this far behind the case's front edges, so the
--- strip stays behind the uprights' and boards' face and no face of it lies in theirs
-Kit.Detail.BOOK_LED_SET = Kit.Detail.DIFFUSER_T
 
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
 function Kit.bands(z0, z1)
