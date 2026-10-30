@@ -10,7 +10,7 @@
 -- faster than NpcMoving over a floor and isn't seated. Nothing it sets replicates. Values: Kit.Sound.Footsteps,
 -- published by the server (Ambience).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSound.Footsteps. Mirror of
--- studio/sound/Footsteps.client.luau in the project folder.
+-- studio/sound/client/Footsteps.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
