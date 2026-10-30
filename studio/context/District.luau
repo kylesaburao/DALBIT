@@ -64,7 +64,10 @@ District.LitColor = {
 	walk = P.ExitGreen[2], dont = P.Kimchi[2],
 }
 
+-- Out of reach (heads, arms, canopies, lenses, markings): no collision. Uprights a walker meets at street level
+-- (poles, trunks, cabinets) collide like the bollards and benches, without shadows.
 local DECOR = { decor = true, CastShadow = false }
+local UPRIGHT = { CastShadow = false }
 local SOLID = {}
 local ROAD_Z = G.road_z
 local PLATE_T = G.plate_t
@@ -444,8 +447,8 @@ local function signals(B)
 				top = math.max(top, t + D.head.rim)
 			end
 			local m = B:sink(name, "Signals", true)
-			Kit.cylinder(m, "SignalPole", x, y, 0, top, D.pole_r, F.Pole, DECOR)
-			Kit.cylinder(m, "SignalBase", x, y, 0, D.base.h, D.base.r, F.Pole, DECOR)
+			Kit.cylinder(m, "SignalPole", x, y, 0, top, D.pole_r, F.Pole, UPRIGHT)
+			Kit.cylinder(m, "SignalBase", x, y, 0, D.base.h, D.base.r, F.Pole, UPRIGHT)
 			for _, a in pole.arms do
 				Kit.segment(m, "MastArm", x, y, a[3], a[1], a[2], a[3], D.arm_t, F.Pole, DECOR)
 			end
@@ -465,7 +468,7 @@ local function signals(B)
 		if #n.cabinet > 0 then
 			local C = D.cabinet
 			Kit.boxAt(B:sink(name, "Signals", true), "SignalCabinet", n.cabinet[1], n.cabinet[2], C.h / 2, C.w, C.d, C.h, 0,
-				F.Pole, DECOR)
+				F.Pole, UPRIGHT)
 		end
 	end
 end
@@ -688,7 +691,7 @@ function District.tree(m, x, y, z, rng, grate)
 	if grate then
 		Kit.boxAt(m, "TreeGrate", x, y, z + PLATE_T, T.grate, T.grate, 2 * PLATE_T, 0, F.Grate, DECOR)
 	end
-	Kit.boxAt(m, "Trunk", x, y, z + T.clear / 2, T.trunk, T.trunk, T.clear, 0, F.Bark, DECOR)
+	Kit.boxAt(m, "Trunk", x, y, z + T.clear / 2, T.trunk, T.trunk, T.clear, 0, F.Bark, UPRIGHT)
 	Kit.boxAt(m, "Canopy", x, y, z + T.clear + sz * CT.garden.canopy_h / 2, sz, sz, sz * CT.garden.canopy_h,
 		rng:NextNumber(0, CT.tree.yaw), F.Foliage, DECOR)
 	Kit.boxAt(m, "Canopy", x, y, z + T.clear + sz * CT.garden.top_rise + sz * CT.garden.top_h / 2, sz * CT.tree.top,
@@ -708,7 +711,7 @@ local function furniture(B, rng)
 		local m = sink(l[1], l[2])
 		local x, y, fx, fy = l[1], l[2], l[3], l[4]
 		-- the head leans over the walk (toward face) on its arm
-		Kit.cylinder(m, "LampPole", x, y, 0, L.h, L.r, F.Pole, DECOR)
+		Kit.cylinder(m, "LampPole", x, y, 0, L.h, L.r, F.Pole, UPRIGHT)
 		local hx, hy = x + fx * L.arm, y + fy * L.arm
 		Kit.segment(m, "LampArm", x, y, L.h, hx, hy, L.h, 2 * L.r, F.Pole, DECOR)
 		local hw = math.abs(fx) > math.abs(fy)
@@ -786,14 +789,27 @@ function District.build(folder)
 	shelter(B)
 	furniture(B, rng)
 	B:finish()
-	local okS, Shophouse = pcall(require, script.Parent:FindFirstChild("Shophouse"))
-	if okS and Shophouse then
+	-- the buildings and the cars, when their modules are present (a module that fails to load warns)
+	local function optional(name)
+		local child = script.Parent:FindFirstChild(name)
+		if not child then
+			return nil
+		end
+		local ok, mod = pcall(require, child)
+		if not ok then
+			warn("District.build: " .. name .. " did not load: " .. tostring(mod))
+			return nil
+		end
+		return mod
+	end
+	local Shophouse = optional("Shophouse")
+	if Shophouse then
 		Shophouse.build(function(x, y)
 			return B:model(regionAt(x, y))
 		end, folder)
 	end
-	local okT, Traffic = pcall(require, script.Parent:FindFirstChild("Traffic"))
-	if okT and Traffic then
+	local Traffic = optional("Traffic")
+	if Traffic then
 		Traffic.build(folder)
 	end
 	return folder, B.models
