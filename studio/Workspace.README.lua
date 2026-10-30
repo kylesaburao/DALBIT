@@ -1054,8 +1054,9 @@ service)          cast shadows), PrioritizeLightingQuality on. ClockTime 17.65 w
                   (plan south) as latitude rises above ~23.4, so latitude is
                   the knob for sun azimuth. Brightness 2.2, Exposure -0.3,
                   Ambient 37,34,32, OutdoorAmbient 120,106,98,
-                  ColorShift_Top 255,206,160, EnvironmentDiffuseScale 1,
-                  EnvironmentSpecularScale 0.6, GlobalShadows on.
+                  ColorShift_Top 255,206,160, ColorShift_Bottom 0,0,0,
+                  EnvironmentDiffuseScale 1, EnvironmentSpecularScale 0.6,
+                  GlobalShadows on, ShadowSoftness 0.2.
                   Atmosphere: Density 0.35, Offset 0.2, Color 250,180,120,
                   Decay 230,140,80, Glare 0.6, Haze 2.6. Sky: default
                   skybox (its moon kept), StarCount 0. Bloom: Intensity 0.5, Size 24,
@@ -1248,16 +1249,29 @@ carrier at ear height (SOUND_Z) at each of its plan points carries an
 AudioEmitter (rolling off by the zone's mode between its near and far), and
 one looping AudioPlayer per sound is wired to every emitter of its zone, so
 they play in step. The hall DJ fades evenly (Linear) across the main floor's
-interior; the club has seven speakers (the DJ, the dance floor's corners, the
-VIP ledge, the service bar) and sounds within about 4 dB anywhere in it. SoundService: AcousticSimulationEnabled on (walls and
-floors muffle), DefaultListenerLocation Camera. The club's set runs through an
-AudioFader and a low-pass AudioFilter that ClubMuffle sets on each client:
-open inside ECLIPSE and its vestibule; outside it, 2500 Hz at 0.8 with the
-flush door open and 400 Hz at 0.35 with it closed (DoorSwing publishes the
-door's Open attribute). Just outside the closed door the set is about 33 dB
+interior; the club has eight speakers (the DJ, the dance floor's corners, the
+VIP ledge, the service bar and the SW corner's wall speaker, CLUB_SW_SPEAKER)
+and sounds within about 4 dB anywhere in it. SoundService: AcousticSimulationEnabled on (walls and
+floors muffle), DefaultListenerLocation Character (DECISIONS 5d-1; Camera until
+the 5d swap). The club's set runs through an AudioFader and a low-pass
+AudioFilter that ClubMuffle sets on each client, by where the listener is:
+open in the club box (Kit.clubBox: ECLIPSE and its vestibule, from the dance
+pit's floor to the lower ceiling); silent over the lower ceiling (the main
+floor and the portal, DECISIONS 5d-2); elsewhere on the lower floor 2500 Hz at
+0.8 while a door into the club on the listener's side is open (the flush door
+for HWA, UMBRA's bookcase for UMBRA; DoorSwing publishes each door's Open
+attribute) and 400 Hz at 0.35 with it closed. Just outside the closed door the set is about 33 dB
 under the dance floor and low-passed; the acoustic simulation alone gives
 about 0 dB there at any door thickness (DECISIONS LS8). The music was picked by length, library and
 title; the user's Play review is the audition.
+Playlists (phase 5d, DECISIONS 5d-4): each zone's music player plays the
+tracks of Kit.Sound.Playlists in a server shuffle (every track once before
+any repeats), timed on the server clock; every client seeks to the shared
+moment, late joiners included. Runtime scripts Rojo maps (studio/sound/):
+ServerScriptService.DalbitSound (Playlists, a ModuleScript with skip, pick
+and current for a phase 6 DJ; Sound, the Script that starts it) and
+ReplicatedStorage.DalbitSound.MusicSync (RunContext Client); the values the
+clients read are on ReplicatedStorage.SoundSync.
 
 
 ECLIPSE LIFE (phase 6e)
