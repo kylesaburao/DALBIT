@@ -924,11 +924,18 @@ end
 -- The open kitchen's layout: zTop, zWall (work tops, counter wall); xWall (the east wall's
 -- inside face); clip(r) (a footprint stopped at that face and at the parked door leaf); pass;
 -- line (the west counter), with cx, cy its centre and a0..a1 the run of its units, each
--- {name, b0, b1, plate} (the appliance's span along the line and its plate); isl, ix, iy, sink,
--- tap (the island, its centre, the sink cut and the tap block); butcher, butcherFront, zCase
--- (the display case, the side it faces and its body's top); shelves, each {rect, z0, z1},
--- from the lowest; back (the upstand between the west facade and the kitchen, standing inside
--- the mullions).
+-- {name, b0, b1, plate, stock} (the appliance's span along the line, its plate, and on the
+-- stockpot range stock = true), and bays, the fridge bays either side {a0, a1}; isl, ix, iy
+-- (the island and its centre); block (the butcher block over its south half); dish, racks (the
+-- dishwasher along its north edge and the rack stacks at its ends), sink, tap (the sink cut,
+-- long along plan x, between the dishwasher and the island's middle, and the tap block);
+-- butcher, butcherFront, zCase (the display case, the side it faces and its body's top);
+-- shelves, each {rect, z0, z1}, from the lowest (the pantry); zClear (the underside of
+-- anything hung over a walkway: above head height, as the lowest shelf); walkIn {y0, y1} (the
+-- walk-in door's frame on the east wall, WALKIN_GAP north of the counter-wall piece) and
+-- handSink {y0, y1} (between the walk-in's parked leaf and the kitchen door); printer (the
+-- ticket printer on the pass); back (the upstand between the west facade and the kitchen,
+-- standing inside the mullions).
 local function kitchenLayout()
 	local K = {}
 	local zM = Plan.Z_MAIN
@@ -949,53 +956,96 @@ local function kitchenLayout()
 	local w = Plan.KITCHEN_WEST
 	local line = { w[1], south[1][4], w[3], K.pass[2] }
 	K.line = line
-	-- the appliances centred along the west counter, LINE_UNIT each
-	local names = { "Griddle", "Range", "Griddle" }
+	-- the appliances centred along the west counter, LINE_UNIT each, from the south (the user's answer)
+	local names = { "Griddle", "Range", "Range", "Griddle" }
+	assert(#names == D.LINE_UNITS, "kitchenLayout: the line's units and Kit.Detail.LINE_UNITS disagree")
 	local u = D.LINE_UNIT
 	K.cx, K.cy = (line[1] + line[3]) / 2, (line[2] + line[4]) / 2
 	K.a0, K.a1 = K.cy - #names * u / 2, K.cy + #names * u / 2
 	K.units = {}
+	local ranges = 0
 	for i, name in names do
 		local b0 = K.a0 + (i - 1) * u
-		table.insert(K.units, { name = name, b0 = b0, b1 = b0 + u, plate = Fitout.plate(line, "E", b0, b0 + u) })
+		if name == "Range" then
+			ranges += 1
+		end
+		table.insert(K.units, {
+			name = name, b0 = b0, b1 = b0 + u, plate = Fitout.plate(line, "E", b0, b0 + u),
+			stock = name == "Range" and ranges == 2, -- the second range carries the stockpots (H6)
+		})
 	end
-	-- the sink centred in the island's top, the tap block on the basin's east edge
+	K.bays = { { line[2], K.a0 }, { K.a1, line[4] } }
+	-- the island: the butcher block over its south half; along its north edge the dishwasher between
+	-- two rack stacks; the sink between the dishwasher and the island's middle
 	local isl = Plan.KITCHEN_ISLAND
 	local ix, iy = (isl[1] + isl[3]) / 2, (isl[2] + isl[4]) / 2
 	K.isl, K.ix, K.iy = isl, ix, iy
-	K.sink = { ix - D.SINK_W / 2, iy - D.SINK_L / 2, ix + D.SINK_W / 2, iy + D.SINK_L / 2 }
-	K.tap = { K.sink[3], iy - D.TAP / 2, K.sink[3] + D.TAP, iy + D.TAP / 2 }
+	local bi = D.BUTCHER_BLOCK_IN
+	K.block = { isl[1] + bi, isl[2] + bi, isl[3] - bi, iy - bi }
+	local dy1 = isl[4] - D.DISH_IN
+	local dy0 = dy1 - D.DISH_D
+	local rx0, rx1 = isl[1] + D.DISH_IN, isl[3] - D.DISH_IN
+	K.racks = {
+		{ rx0, dy1 - D.RACK_S, rx0 + D.RACK_S, dy1 },
+		{ rx1 - D.RACK_S, dy1 - D.RACK_S, rx1, dy1 },
+	}
+	K.dish = { rx0 + D.RACK_S + D.DISH_GAP, dy0, rx1 - D.RACK_S - D.DISH_GAP, dy1 }
+	local sy = (iy + dy0) / 2
+	K.sink = { ix - D.SINK_L / 2, sy - D.SINK_W / 2, ix + D.SINK_L / 2, sy + D.SINK_W / 2 }
+	K.tap = { K.sink[3], sy - D.TAP / 2, K.sink[3] + D.TAP, sy + D.TAP / 2 }
 	K.butcher, K.butcherFront, K.zCase = rect(Plan.BUTCHER), "S", zM + D.BUTCHER_BODY_H
+	K.zClear = zM + Plan.AVATAR_H + D.WALL_SHELF_CLEAR
 	-- two wall shelves on the east wall's inside face, from the kitchen's south end to the door
 	K.shelves = {}
 	for i = 1, 2 do
-		local z = zM + Plan.AVATAR_H + D.WALL_SHELF_CLEAR + (i - 1) * D.WALL_SHELF_STEP
+		local z = K.zClear + (i - 1) * D.WALL_SHELF_STEP
 		table.insert(K.shelves, { rect = { xWall - D.WALL_SHELF_D, k[2], xWall, d[1] }, z0 = z, z1 = z + D.WALL_SHELF_T })
 	end
+	-- the walk-in door north of the counter-wall piece, its leaf parked north of it; the hand sink
+	-- centred between the leaf and the kitchen door
+	local wy0 = 0
+	for _, r in south do
+		if r[3] >= xWall then
+			wy0 = math.max(wy0, r[4])
+		end
+	end
+	wy0 += D.WALKIN_GAP
+	K.walkIn = { wy0, wy0 + D.WALKIN_W }
+	local leafEnd = K.walkIn[2] + D.WALKIN_W - 2 * D.WALKIN_FRAME_W
+	local hm = (leafEnd + d[1]) / 2
+	K.handSink = { hm - D.HAND_SINK_W / 2, hm + D.HAND_SINK_W / 2 }
+	-- the ticket printer at the pass's east end, inside the gantry's east post
+	local px1 = K.pass[3] - D.GANTRY_IN - D.GANTRY_W - D.PRINTER_GAP
+	local pm = (K.pass[2] + K.pass[4]) / 2
+	K.printer = { px1 - D.PRINTER_W, pm - D.PRINTER_D / 2, px1, pm + D.PRINTER_D / 2 }
 	local b = Plan.KITCHEN_BACK
 	K.back = { b[1] + D.MULLION_D / 2, b[2], b[3], b[4] }
 	return K
 end
 
--- Open kitchen (F4): the kitchen raft; stainless counters on their plan footprints with work
--- tops at COUNTER_Z: the west counter as the cooking line (griddles and a range set in its
--- top, knob rails and doors under them, fridge doors either side) under a trough hood hung
--- from the raft, the island with its sink and doors on its west and east faces, the pass open
--- to north dining above its top; the glass butcher case facing the hall between the
--- KITCHEN_COUNTER_H counter-wall pieces; a stainless upstand filling the strip between the west
--- facade and the kitchen up to KITCHEN_COUNTER_H, one part so its faces are flat (it closes
--- the strip behind the lounge sofas); two wall shelves above head height on the east
--- wall's inside face, south of its door. Where footprints overlap, the counter wall and the
--- pass keep the corners and the west counter runs between them; nothing passes the east
--- wall's inside face, and a counter that meets the wall where its door leaf is parked
--- (Systems.Main) stops at the leaf. The layout comes from kitchenLayout, shared with the
--- kitchen's props.
+-- Open kitchen (F4, H1-H6): the kitchen raft; stainless counters on their plan footprints with
+-- work tops at COUNTER_Z: the west counter as the cooking line (griddle, range, stockpot range,
+-- griddle set in its top with burners, a grease lip, knob rails, knobs and doors under them,
+-- fridge doors with displays either side) under a trough hood hung from the raft, the island
+-- (the butcher block with its knife block over its south half; the dish pit's dishwasher, rack
+-- stacks and sink over its north half) with doors on its west and east faces, the pass open to
+-- north dining above its top with its heat-lamp gantry, ticket rail and printer; the glass
+-- butcher case facing the hall between the KITCHEN_COUNTER_H counter-wall pieces with the meat
+-- rail over the aisle behind it; a stainless upstand filling the strip between the west facade
+-- and the kitchen up to KITCHEN_COUNTER_H, one part so its faces are flat (it closes the strip
+-- behind the lounge sofas); on the east wall's inside face the two pantry shelves above head
+-- height south of its door, the walk-in door with its strip curtain and parked leaf, and the
+-- hand sink; the pot rack over the island. Where footprints overlap, the counter wall and the
+-- pass keep the corners and the west counter runs between them; nothing passes the east wall's
+-- inside face, and a counter that meets the wall where its door leaf is parked (Systems.Main)
+-- stops at the leaf. The layout comes from kitchenLayout, shared with the kitchen's props.
 function Zones.Main.Kitchen(f)
+	local Service = Build.Service
 	local zM = Plan.Z_MAIN
 	local K = kitchenLayout()
 	local zTop, zWall = K.zTop, K.zWall
 	local zKick, zUnder = zM + D.KICK_H, zTop - D.TOP_T
-	local line, cx, cy, a0, a1 = K.line, K.cx, K.cy, K.a0, K.a1
+	local line, cx, cy = K.line, K.cx, K.cy
 	zoneRaft(f, "Kitchen", Plan.KITCHEN_RAFT)
 	-- cooking line: the appliances centred along the west counter, fridge doors in the bays
 	-- either side
@@ -1008,9 +1058,10 @@ function Zones.Main.Kitchen(f)
 	for _, unit in K.units do
 		Fitout.appliance(m, unit.name, line, "E", unit.b0, unit.b1, zM, zTop)
 	end
-	for _, bay in { { line[2], a0 }, { a1, line[4] } } do
+	for _, bay in K.bays do
 		Fitout.doors(m, "FridgeDoor", line, "E", bay[1], bay[2], zKick, zUnder - D.SEAM_W, P.Stainless)
 	end
+	Service.lineFittings(m, line, K.units, K.bays, zTop, zKick, zUnder - D.SEAM_W)
 	flush(f)
 	-- the trough hood over the appliances, its hangers under the raft's west fascia where the
 	-- hood's centreline lies west of the raft
@@ -1018,7 +1069,7 @@ function Zones.Main.Kitchen(f)
 	local hx = math.max(cx, Plan.KITCHEN_RAFT[1] + D.FASCIA_T / 2)
 	Fitout.troughHood(m, cx, cy, zTop + D.TROUGH_CLEAR, hx, Plan.Z_RAFT)
 	flush(f)
-	-- island: the sink centred in its top with the tap block on the basin's east edge
+	-- island: the sink in its north half with the tap block on the basin's east end
 	m, flush = Kit.chunk("Island")
 	local isl, sink, tap = K.isl, K.sink, K.tap
 	Fitout.counter(m, "Island", isl, zM, zTop, P.Stainless, {
@@ -1033,13 +1084,26 @@ function Zones.Main.Kitchen(f)
 		Fitout.doors(m, "Door", isl, side, isl[2], isl[4], zKick, zUnder - D.SEAM_W, P.Stainless)
 	end
 	flush(f)
-	-- pass: panel seams on its dining face
+	m, flush = Kit.chunk("ButcherBlock")
+	Service.butcherBlock(m, K.block, zTop)
+	flush(f)
+	m, flush = Kit.chunk("DishPit")
+	Service.dishPit(m, K.dish, K.racks, zTop)
+	flush(f)
+	m, flush = Kit.chunk("PotRack")
+	Service.potRack(m, isl, K.zClear, Plan.Z_RAFT)
+	flush(f)
+	-- pass: panel seams on its dining face; the gantry, ticket rail and printer on it
 	m, flush = Kit.chunk("Pass")
 	Fitout.counter(m, "Pass", K.pass, zM, zTop, P.Stainless, { kick = { S = true, N = true }, seams = { N = true } })
+	Service.pass(m, K.pass, zTop, K.printer)
 	flush(f)
-	-- butcher display facing the hall, between the counter-wall pieces
+	-- butcher display facing the hall, between the counter-wall pieces; the meat rail behind it
 	m, flush = Kit.chunk("ButcherDisplay")
 	Fitout.displayCase(m, K.butcher, K.butcherFront, zM, K.zCase, zWall)
+	flush(f)
+	m, flush = Kit.chunk("MeatRail")
+	Service.meatRail(m, K.butcher, K.zClear, Plan.Z_RAFT)
 	flush(f)
 	for _, r in Plan.KITCHEN_SOUTH do
 		local c = K.clip(r)
@@ -1059,6 +1123,17 @@ function Zones.Main.Kitchen(f)
 		Kit.box(m, "WallShelf", r[1], r[2], s.z0, r[3], r[4], s.z1, P.Stainless)
 	end
 	flush(f)
+	m, flush = Kit.chunk("WalkIn")
+	Service.walkIn(m, K.xWall, K.walkIn[1], K.walkIn[2], zM, zM + D.WALKIN_H)
+	flush(f)
+	m, flush = Kit.chunk("HandSink")
+	Service.handSink(m, K.xWall, K.handSink[1], K.handSink[2], zTop)
+	flush(f)
+end
+
+-- The hall's water (K2): a ripple sheet over each channel (Build.Service.ripples).
+function Zones.Main.Water(f)
+	Build.Service.ripples(f)
 end
 
 -- Terrace: every terrace grill but the slice's (Systems.Portal).
@@ -2314,6 +2389,7 @@ Build.ZONES = {
 	{ "Lower", "HwaCoves" }, { "Lower", "Eclipse" }, { "Lower", "Umbra" },
 	{ "Main", "Restrooms" }, { "Lower", "Restrooms" }, { "Main", "Lobby" }, { "Lower", "Lobby" }, { "Main", "Stair" },
 	{ "Main", "Architecture" },
+	{ "Main", "Water" },
 }
 
 function Build.zone(root, system, name)
