@@ -718,7 +718,7 @@ return {
 			Night = {64, 70, 92},
 			NightEnd = {64, 70, 92},
 			Dawn = {146, 152, 186},
-			Sunrise = {250, 206, 200},
+			Sunrise = {250, 172, 188},
 			Noon = {236, 236, 232},
 		},
 		taxi_gap = 30,

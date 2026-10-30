@@ -222,3 +222,6 @@ Use subagents wherever you can, to keep your context lean, and Sonnet subagents 
 
 Work in steps: orient → design unparented (while 5b finishes) → propose (stop for answers) → build by zone → gates → verify → record.
 ````
+
+30. UMBRA's shut doors from inside (the user, 2026-10-30, rec; b2's item 29 captures: the gold casing and pull bar read, the leaf face dim): **a soft warm spot aimed at each door face** from inside UMBRA, so a shut door reads as a lit panel; the bookcase spots unchanged. By b2 in its next place slot (after 5d), with the lower core-door capture in Play and the angled-divider capture.
+31. The lower lift lobby's sign (the user, 2026-10-30, a screenshot: "Flower covering elevator sign"): the console's bud vase stands in front of the 150층 / FLOOR 150 plate and hides the text. The vase moves to the console's end (or the plate rises clear), the plate reads whole from eye height; the twin at 151 and every sign plate checked for props in front of them. By b2 with item 30, coordinating with b1 (5o renames the lift labels), with a capture.

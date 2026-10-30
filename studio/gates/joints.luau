@@ -40,8 +40,9 @@ assert(Kit.Joint and Kit.Joint.member,
 	"DalbitBuild.Kit has no Joint.member: push the Kit with the joint helper and its scope first")
 local tol = Kit.Detail.JOINT_TOL
 
--- Accepted exceptions: { Lua pattern on the part's full name, reason (with its DECISIONS row) }. A
--- part that matches is left out of the pairing; it still fills other joints as a solid. Each pattern
+-- Accepted exceptions: { Lua pattern on the part's full name, reason (with its DECISIONS row), joints = true when
+-- only the joint pairing leaves it out (the coplanar check still compares its faces) }. A part that matches is
+-- left out of the pairing; it still fills other joints as a solid. Each pattern
 -- is anchored at the end of the full name, on the part's own name (and, for the LED walls, its
 -- model's), so it can't take in a run by its folder.
 local EXEMPT = {
@@ -61,6 +62,17 @@ local EXEMPT = {
 	-- than its cell, a grout joint; a tile trimmed to a strip reads as a member
 	{ "%.Tile$", "floor tiles: a JOINT grout joint between pieces (DECISIONS 5j-23)" },
 	{ "%.Tile_[%d%.%-]+_[%d%.%-]+$", "floor tiles: a JOINT grout joint between pieces (DECISIONS 5j-23)" },
+	-- the context towers' window figures (Context's Person parts, in the lit windows): scattered silhouettes in
+	-- Glass or Neon, not runs; their faces against the glazing stay in the coplanar check
+	{ "%.Person$", "window figures: silhouettes, not runs (DECISIONS 5j-49)", joints = true },
+	-- roof tiles (the Sky Garden jeongja's Giwa courses): each course laps the one below, as roof tiles do
+	{ "%.Giwa$", "roof tile courses: lapping by design (DECISIONS 5j-49)", joints = true },
+	-- the district's road markings (District: Zebra bars, StopLine, LaneLine, CentreLine): painted pieces, separate by
+	-- design, not runs
+	{ "%.Zebra$", "road markings: painted pieces, separate by design (DECISIONS 5j-50)", joints = true },
+	{ "%.StopLine$", "road markings: painted pieces, separate by design (DECISIONS 5j-50)", joints = true },
+	{ "%.LaneLine$", "road markings: painted pieces, separate by design (DECISIONS 5j-50)", joints = true },
+	{ "%.CentreLine$", "road markings: painted pieces, separate by design (DECISIONS 5j-50)", joints = true },
 }
 
 -- Accepted joints: { pattern a, pattern b (either order), reason with its DECISIONS row }: an offender whose two
@@ -87,6 +99,8 @@ local ACCEPT = {
 	{ "Ceiling%.Coffer$", "Ceiling%.Coffer$", "UMBRA's coffer grid at its two spots (5j-14 O5) (DECISIONS 5j-34)" },
 	{ "Ceiling%.CofferReveal$", "Ceiling%.CofferReveal$",
 		"UMBRA's coffer grid at its two spots (5j-14 O5) (DECISIONS 5j-34)" },
+	{ "%.WindowHead$", "%.WindowHead$",
+		"shophouse punched windows: per-window heads in line over a pier (DECISIONS 5j-50)" },
 	{ "%.PanelGlow$", "%.PanelGlow$",
 		"UMBRA banquette: two backlit panels either side of its sections' gap (DECISIONS 5j-35)" },
 }
@@ -116,10 +130,13 @@ local ACCEPT_COPLANAR = {
 		"HWA ceiling's edge on the perimeter wall's face (DECISIONS 5j-46)" },
 	-- furniture details, each a design overlap of one piece (DECISIONS 5j-47)
 	{ "%.Foliage$", "%.Foliage$", "a tree's seeded foliage clumps (DECISIONS 5j-47)" },
+	{ "%.%a+Leaves$", "%.%a+Leaves$", "a tree's seeded leaf clumps (maples, bamboo) (DECISIONS 5j-49)" },
+	{ "LivingWall%.Clump$", "LivingWall%.Clump$", "the living wall's seeded clumps (DECISIONS 5j-47)" },
 	{ "%.UmbrellaCanopy$", "%.UmbrellaValance$", "umbrella valance hung from its canopy's edge (DECISIONS 5j-47)" },
 	{ "CoatRack_[%d%._]+%.Coat$", "CoatRack_[%d%._]+%.Coat$", "coats hung side by side (DECISIONS 5j-47)" },
 	{ "Booth_%d+%.Welt$", "Booth_%d+%.Welt$", "booth seat welts meeting at the corner seat (DECISIONS 5j-47)" },
 	{ "Sofa_%d+%.Welt$", "Sofa_%d+%.BackFrame$", "neighbouring sofas' welt and back frame (DECISIONS 5j-47)" },
+	{ "Sofa_%d+%.Welt$", "Sofa_%d+%.Arm$", "neighbouring sofas' welt and arm (DECISIONS 5j-47)" },
 	{ "Chair_%u%d+%.BackWelt$", "Booster_%u%d+%.Tenon$",
 		"a booster's tenon against its chair's back welt (DECISIONS 5j-47)" },
 	{ "Chair_%u%d+%.BackRail$", "Booster_%u%d+%.BoosterBoard$",
@@ -153,9 +170,9 @@ end
 local function vec(v)
 	return { v.X, v.Y, v.Z }
 end
-local function exempt(r)
+local function exempt(r, forJoints)
 	for _, e in EXEMPT do
-		if string.find(r.path, e[1]) then
+		if (forJoints or not e.joints) and string.find(r.path, e[1]) then
 			return true
 		end
 	end
@@ -205,7 +222,7 @@ for _, root in roots do
 		end
 	end
 	local res = Kit.Joint.audit(records, { up = { 0, 1, 0 }, skip = function(r)
-		return not Kit.Joint.member(r) or exempt(r)
+		return not Kit.Joint.member(r) or exempt(r, true)
 	end })
 	-- accepted pairs out of the offenders, counted by entry
 	local kept, byEntry = {}, {}

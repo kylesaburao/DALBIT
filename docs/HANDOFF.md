@@ -87,16 +87,17 @@ dancing from an ECLIPSE-styled HUD, and camera shake on the beat.
 - **Phase 5d, atmosphere (b3): built and swapped into the place** (brief `docs/prompts/13-atmosphere-prep.md`;
   DECISIONS "Atmosphere" 5d-1 to 5d-25; notes `docs/detail-notes/5d/`; README §9, §13 to §16, §18 to §20).
   Live: zone playlists in a synced server shuffle; a sizzle at all 64 grills, rising while seated; walla
-  beds that 6a drives through `WallaLevel`; ECLIPSE's bass in HWA and UMBRA; the club silent upstairs and
-  heard from the character's head (`DefaultListenerLocation` Character); an eighth club speaker in the SW
+  beds that 6a drives through `WallaLevel`; one music zone at each spot, by floor and room (MusicRooms; the
+  club silent outside its doors but for a short spill by an open door); HWA's music even across all of HWA;
+  the listener at the character's head (`DefaultListenerLocation` Character); an eighth club speaker in the SW
   corner; the city and taxi hums at the portal; door sounds, the lift chime, kitchen bustle, UMBRA's fire
   and record; footsteps by material for players and `DalbitNpc` NPCs; no sound on sitting. The sky moves
   on each client from one server clock (the saved Lighting stays the frozen golden hour), with the city's
   lights waking floor by floor, the cloud deck, stars and warm windows at night, showers with rain on the
   glass and in the portal, and a staff sky panel for the owner and group 802018614 (chat commands as a
-  backup). Building 51337 / 261119098, 50,396 parts; the context's rows unchanged by the sky. Open: the
-  user's audition of the playlists and small sounds, ClubRig's burst rate per club track, the SW corner's
-  level, the Play tests left in the notes (README §19).
+  backup). The Building is built from main 64d4ba4 (5c3 and 5d with its sound fixes): 51400 / 749058634, 50,423 parts; the context's rows unchanged by the sky. Open: the
+  user's audition of the playlists and small sounds, ClubRig's burst rate per club track, Play-test 4
+  (docs/detail-notes/5d/playtest-3.md), the Play tests left in the notes (README §19).
 
 - **Phase 5c2, HWA lower and UMBRA detail: built and gated, waits for the director's review and the
   user's end review** (brief `docs/prompts/08-detail-refinement.md` items 18 to 21 and 24; design
@@ -195,7 +196,7 @@ until the pause and finished by b2 after the resume. Its full record, with every
 - **Kit** (`ServerStorage.DalbitBuild`, mirrored in `studio/build/`): Plan (generated, with
   `TARGETS`), Kit, Snapshot, Build (+ Structure, Facade, Surfaces, Raft, Furniture, Walls, Core,
   Stair, Fitout, Props, Club, and the Script templates SeatResponse, DoorSwing and the client
-  ClubMuffle and ClubRig). README §17. Modules reach the place through Rojo, which the director
+  MusicRooms and ClubRig). README §17. Modules reach the place through Rojo, which the director
   serves from the main checkout (`default.project.json`: the 23 kit modules, the README and the 6e
   scripts; BUILDER.md "Process rules", TOOLING).
 - **Plan checks:** 0 of 2097 column pairs below 6; drink rings 324 pairs, 0 below 6; the corona

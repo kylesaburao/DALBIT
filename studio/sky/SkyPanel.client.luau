@@ -4,15 +4,19 @@
 -- members of the staff community. Nothing is built for anyone else. The server checks every request again; this
 -- panel only asks.
 -- Chips: TIME, the jumps in the day's order (Kit.Atmosphere.Jumps: Sunrise, Noon, Golden, Sunset, Blue, Night, three
--- to a row: go there and hold), then Hold, Resume and Cycle; RAIN, On, Off and Auto. A chip fires SkySync's RemoteEvent Request (Kit.Atmosphere.Staff.remote) with
+-- to a row: go to that time and hold it), then Cycle across the full row (the automatic day on the shared clock);
+-- RAIN, On, Off and Auto in one row. A chip fires SkySync's RemoteEvent Request (Kit.Atmosphere.Staff.remote) with
 -- ("Cue", its cue) or ("RainCue", its cue). The chip of the cue in force (SkySync's Cue and RainCue attributes) is
--- lit, and each heading shows that cue on its right; both follow the attributes, never the tap.
+-- lit, and each heading shows that cue on its right (TIME: the held key's name, or Cycle); both follow the
+-- attributes, never the tap.
 -- Look: the dance HUD's own (studio/club/DanceHud.client.luau, docs/detail-notes/6e-hud-design.md), every number,
 -- colour and the font read from ReplicatedStorage.ClubLife (Kit.ClubLife.Client): a dark disc with a thin LED rim
 -- ("하늘" over "SKY"), a near-black glass panel with an LED hairline, tracked-capital headings, pill chips with the
 -- violet accent for the cue in force only, the same 8-px grid, fade and UIScale by viewport height. The chips'
--- order and columns come from SkySync's Panel and Cues Configurations (Kit.Atmosphere.Panel); the chips are as wide
--- as the longest cue plus ChipPaddingX each side, and each grid's chips share the panel's width.
+-- order and the jumps' columns come from SkySync's Panel Configuration (Kit.Atmosphere.Panel); the other sky cues
+-- share one row, as do the rain cues. The panel is as wide as its widest set, each chip there as wide as that
+-- set's longest cue plus ChipPaddingX each side, and every row's chips fill that width (rows are horizontal lists,
+-- which never wrap), so no column is empty.
 -- Placement: the dance disc's spot one ButtonSize + ButtonGap higher (right edge, clear of the thumbstick and the
 -- jump button), so it sits directly above the dance disc in ECLIPSE and alone above the screen's middle elsewhere;
 -- its panel opens to its left, centred on it, as the dance panel does on the dance disc. It shows everywhere.
@@ -162,21 +166,21 @@ local toggleEn = label(toggle, "SKY", UDim2.new(), labelText)
 toggleEn.AutomaticSize = Enum.AutomaticSize.XY
 toggleEn.LayoutOrder = 2
 
--- The panel's content width: the widest grid, each `columns` chips as wide as the longest cue at ChipTextSize
+-- Each set's columns: the jumps KeyColumns to a row; the other sky cues one row, as the rain cues.
+local keyCols: number = panelCfg:GetAttribute("KeyColumns")
+local cueCols, rainCols = #CUES, #RAIN_CUES
+-- The panel's content width: the widest set, each its columns of chips as wide as its longest cue at ChipTextSize
 -- plus ChipPaddingX each side (rounded up to the Grid), RowGap between.
-local keyColumns: number = panelCfg:GetAttribute("KeyColumns")
-local cueColumns: number = panelCfg:GetAttribute("CueColumns")
 local fineStep: number = cfg("Grid")
-local chipW = 0
-for _, set in { KEYS, CUES, RAIN_CUES } do
-	for _, cue in set do
+local contentW = 0
+for _, set in { { KEYS, keyCols }, { CUES, cueCols }, { RAIN_CUES, rainCols } } do
+	local cues, columns = set[1], set[2]
+	local chipW = 0
+	for _, cue in cues do
 		local w = TextService:GetTextSize(string.upper(cue), chipText, FONT, Vector2.new(math.huge, math.huge)).X
 		chipW = math.max(chipW, w)
 	end
-end
-chipW = math.ceil((chipW + chipPadX * 2) / fineStep) * fineStep
-local contentW = 0
-for _, columns in { keyColumns, cueColumns } do
+	chipW = math.ceil((chipW + chipPadX * 2) / fineStep) * fineStep
 	contentW = math.max(contentW, chipW * columns + rowGap * (columns - 1))
 end
 
@@ -266,24 +270,29 @@ local function row(parent, left: string, right: string)
 	return r
 end
 
--- A grid of chips in `parent`, `columns` to a row sharing its width; each chip asks for (attribute, its cue).
--- Returns the chips by cue.
+-- Rows of chips in `parent`, `columns` to a row. Each row is a horizontal list, which never wraps (a grid layout
+-- whose cells fill its width exactly may put one fewer on a row), and each chip is (content width less the RowGaps)
+-- / columns wide, so every row fills the content width. Each chip asks for (attribute, its cue). Returns the chips by
+-- cue.
 local function chips(parent, cues: { string }, columns: number, attribute: string)
-	local grid = Instance.new("Frame")
-	grid.BackgroundTransparency = 1
-	grid.Size = UDim2.fromScale(1, 0)
-	grid.AutomaticSize = Enum.AutomaticSize.Y
-	grid.LayoutOrder = nextOrder()
-	grid.Parent = parent
-	local layout = Instance.new("UIGridLayout")
-	layout.CellPadding = UDim2.fromOffset(rowGap, rowGap)
-	layout.CellSize = UDim2.new(1 / columns, -rowGap * (columns - 1) / columns, 0, chipH)
-	layout.FillDirectionMaxCells = columns
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = grid
+	local cellW = (contentW - rowGap * (columns - 1)) / columns
 	local out = {}
+	local line = nil
 	for i, cue in cues do
-		local b, s = pill(grid, cue)
+		if (i - 1) % columns == 0 then
+			line = Instance.new("Frame")
+			line.BackgroundTransparency = 1
+			line.Size = UDim2.new(1, 0, 0, chipH)
+			line.LayoutOrder = nextOrder()
+			line.Parent = parent
+			local layout = Instance.new("UIListLayout")
+			layout.FillDirection = Enum.FillDirection.Horizontal
+			layout.Padding = UDim.new(0, rowGap)
+			layout.SortOrder = Enum.SortOrder.LayoutOrder
+			layout.Parent = line
+		end
+		local b, s = pill(line, cue)
+		b.Size = UDim2.fromOffset(cellW, chipH)
 		b.LayoutOrder = i
 		b.Activated:Connect(function()
 			remote:FireServer(attribute, cue)
@@ -297,14 +306,14 @@ row(section(), "Staff", "하늘 SKY")
 rule()
 local timeBox = section()
 local timeNow = row(timeBox, "Time", "")
-local skyChips = chips(timeBox, KEYS, keyColumns, "Cue")
-for cue, chip in chips(timeBox, CUES, cueColumns, "Cue") do
+local skyChips = chips(timeBox, KEYS, keyCols, "Cue")
+for cue, chip in chips(timeBox, CUES, cueCols, "Cue") do
 	skyChips[cue] = chip
 end
 rule()
 local rainBox = section()
 local rainNow = row(rainBox, "Rain", "")
-local rainChips = chips(rainBox, RAIN_CUES, cueColumns, "RainCue")
+local rainChips = chips(rainBox, RAIN_CUES, rainCols, "RainCue")
 
 -- State ----------------------------------------------------------------------------------------
 

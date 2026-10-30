@@ -2,7 +2,9 @@
 -- AudioPlayer with the playlist tag (ReplicatedStorage.SoundSync's Tag), once it is loaded and playing, its
 -- TimePosition is set to the time since its TrackStart attribute on the server clock, when it is more than
 -- Tolerance seconds off. It runs when a track starts, when this client finishes loading it, and when the player
--- streams in, so a late joiner starts mid-track. Nothing it sets replicates.
+-- streams in, so a late joiner starts mid-track. While a track plays, the next one's asset (the player's NextAsset
+-- attribute, published by the server as it preloads it) is loaded on a silent local player wired to nothing, so the
+-- track change finds it loaded; it is dropped once that track has started. Nothing it sets replicates.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSound.MusicSync. Mirror of
 -- studio/sound/MusicSync.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -32,8 +34,23 @@ local function follow(player)
 	local function again()
 		sync(player)
 	end
+	local preload = nil -- the silent player loading NextAsset
+	player:GetAttributeChangedSignal("NextAsset"):Connect(function()
+		if preload then
+			preload:Destroy()
+		end
+		preload = Instance.new("AudioPlayer")
+		preload.Asset = player:GetAttribute("NextAsset") or ""
+		preload.Parent = script
+	end)
 	player:GetAttributeChangedSignal("TrackStart"):Connect(again)
-	player:GetPropertyChangedSignal("IsReady"):Connect(again)
+	player:GetPropertyChangedSignal("IsReady"):Connect(function()
+		if preload and player.IsReady and preload.Asset == player.Asset then
+			preload:Destroy()
+			preload = nil
+		end
+		sync(player)
+	end)
 	player:GetPropertyChangedSignal("IsPlaying"):Connect(again)
 	sync(player)
 end

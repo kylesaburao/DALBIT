@@ -40,8 +40,8 @@
             "$path": "studio/build/Build/Club.luau",
             "$ignoreUnknownInstances": true
           },
-          "ClubMuffle": {
-            "$path": "studio/build/Build/ClubMuffle.client.luau",
+          "MusicRooms": {
+            "$path": "studio/build/Build/MusicRooms.client.luau",
             "$properties": {
               "RunContext": "Client",
               "Disabled": true

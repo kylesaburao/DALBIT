@@ -329,6 +329,10 @@ Kit.Motion = {
 -- volume. The music was picked by length, library and title (a track can't be heard from a
 -- script); the user's Play review is the audition.
 Kit.Sound = {}
+-- HWA's music level: its emitters cover the whole of HWA and overlap (Kit.Sound.Zones.Hwa), so each track plays this low
+-- to put the floor at about the main floor's dining level (DECISIONS 5d-34; the field's model,
+-- docs/detail-notes/5d/tools/hwa_field.py)
+local HWA_MUSIC = 0.08
 Kit.Sound.Assets = {
 	LobbyHum = { id = 9125446564, name = "Command Room Tone Deep Air Conditioning Hum 2 (PSE)",
 		why = "the lift lobby's muffled hum", volume = 0.4 },
@@ -344,9 +348,11 @@ Kit.Sound.Assets = {
 	Leaves = { id = 9116248034, name = "Leaf Movement 3 (PSE)", why = "the portal garden's trees; no birds at 600 m",
 		volume = 0.3 },
 	MusicLower = { id = 110831173378858, name = "Moonlight Lounge (DistroKid)",
-		why = "deeper, slower music on the lower floor; Dalbit is moonlight", volume = 0.35 },
+		why = "deeper, slower music on the lower floor; Dalbit is moonlight", volume = HWA_MUSIC },
+	-- 3/7 of the music's level (7.4 dB under it), the balance tuned in phase 5b
 	BarWalla = { id = 9112746607, name = "Bar Walla Los Angeles 1 (PSE)",
-		why = "HWA's walla: a small crowd at a bar with glass and ice, low so the talk stays a murmur", volume = 0.15 },
+		why = "HWA's walla: a small crowd at a bar with glass and ice, low so the talk stays a murmur",
+		volume = HWA_MUSIC * 3 / 7 },
 	MusicEclipse = { id = 132406979286759, name = "Modern Techno Instrumental Mix (DistroKid)",
 		why = "the club's set: the longest techno candidate, so the fewest repeats", volume = 0.8 },
 	MusicUmbra = { id = 92315202227466, name = "Blue Hour Jazz (DistroKid)", why = "low, close jazz in the speakeasy at dusk",
@@ -373,11 +379,11 @@ Kit.Sound.Assets = {
 	DiningWaiting = { id = 1837629598, name = "Waiting (APM, Richard Brown)",
 		why = "the dining zones: an APM minimal ambient cue, the quiet future among the jazz", volume = 0.3 },
 	HwaMoonlightRomance = { id = 80000517899797, name = "Moonlight Lounge Romance (DistroKid, Lounge Music Serenity)",
-		why = "the lower floor: slow late-night lounge; Dalbit is moonlight", volume = 0.35 },
+		why = "the lower floor: slow late-night lounge; Dalbit is moonlight", volume = HWA_MUSIC },
 	HwaMoonlightWhisper = { id = 80001685221451, name = "Moonlight Whisper Lounge (DistroKid, Diana Jonews)",
-		why = "the lower floor: the longest slow lounge track (5.9 min)", volume = 0.35 },
+		why = "the lower floor: the longest slow lounge track (5.9 min)", volume = HWA_MUSIC },
 	HwaPlaceWithoutTime = { id = 119722312754654, name = "A Place Without Time (DistroKid, Nym.o)",
-		why = "the lower floor: downtempo electronica, deep and slow, more future than jazz", volume = 0.35 },
+		why = "the lower floor: downtempo electronica, deep and slow, more future than jazz", volume = HWA_MUSIC },
 	EclipseDarkTechno = { id = 81363891323914, name = "Dark Techno (DistroKid, Oro Loco)",
 		why = "the club's set: the in-use track's album, six minutes of dark techno", volume = 0.8 },
 	EclipseDarkHouse = { id = 130686419149176, name = "Club Music 2026 Dark House (DistroKid, Oro Loco)",
@@ -459,14 +465,15 @@ Kit.Sound.Walla = {
 	full = 1,
 	ease = 3,     -- seconds: a room fills or empties gradually, never in a step
 }
--- BarWalla was tuned (phase 5b) at its volume above as an always-on bed; as HWA's walla its empty-room floor keeps
--- that level, so a full HWA is louder than today and an empty one sounds as it did
+-- BarWalla's volume above is its level in an empty HWA, its walla floor, so a full HWA is louder
 Kit.Sound.Assets.BarWalla.volume /= Kit.Sound.Walla.floor
 -- Zones: the assets each zone's emitters play, and the emitters' roll-off: full volume within near
 -- studs, silent beyond far, falling by `mode` (InverseTapered: quickly near the source, the usual
 -- choice; Linear: evenly). Build places the emitters at the zone's plan points. Options:
 --   faded    sounds that run through their own AudioFader (named <key>Fader), each with its built volume; the server
---            sets them (the walla, the rain and the portal's wind in the rain)
+--            sets them (the walla, the rain and the portal's wind in the rain), and MusicRooms sets the music zones'
+--            on each client (Kit.Sound.Rooms; built at 1)
+--   pitch    the zone's points are a regular spread over its floor about this many studs apart (Build: HWA's)
 --   oneShot  its players neither loop nor play on their own; the server plays one now and then: every {min, max}
 --            seconds at random
 --   muffle   ECLIPSE's set: see Kit.Sound.Muffle
@@ -477,24 +484,29 @@ local WALLA = Kit.Sound.Walla
 Kit.Sound.Zones = {
 	Lobby = { sounds = { "LobbyHum" }, mode = TAPERED, near = 4, far = 30 },
 	Water = { sounds = { "Water" }, mode = TAPERED, near = 4, far = 40 },
-	-- the hall DJ carries through the main floor's interior (the user), fading evenly
-	Dj = { sounds = { "MusicDj" }, mode = LINEAR, near = 20, far = 180 },
+	-- the hall DJ carries through the hall (the user), fading evenly: far reaches the hall's far corners, where it
+	-- meets north dining (NORTH_RAFTS' south edge) at the west wall and at INT_X, about 180 from DJ_SPOT; MusicRooms
+	-- keeps it out of the dining rooms and off the lower floor
+	Dj = { sounds = { "MusicDj" }, faded = { MusicDj = 1 }, mode = LINEAR, near = 20, far = 180 },
 	-- the grill tables' sizzle is each table's own (Kit.Sound.Sizzle)
-	Dining = { sounds = { "MusicDining", WALLA.zones.Dining }, faded = { [WALLA.zones.Dining] = WALLA.floor },
-		mode = TAPERED, near = 10, far = 60 },
+	Dining = { sounds = { "MusicDining", WALLA.zones.Dining },
+		faded = { MusicDining = 1, [WALLA.zones.Dining] = WALLA.floor }, mode = TAPERED, near = 10, far = 60 },
 	-- the wind rises in the rain (Kit.Sound.Rain), so it runs through a fader at 1 when dry
 	Portal = { sounds = { "Wind", "Leaves" }, faded = { Wind = 1 }, mode = TAPERED, near = 10, far = 80 },
 	-- the city at the portal's open ends (DECISIONS 5d-12): far traffic and gusts
 	City = { sounds = { "Traffic", "Gusts" }, mode = TAPERED, near = 10, far = 60 },
-	-- BarWalla is HWA's walla, so the bar sounds rise with HWA's seated count
-	Hwa = { sounds = { "MusicLower", WALLA.zones.Hwa }, faded = { [WALLA.zones.Hwa] = WALLA.floor },
-		mode = TAPERED, near = 10, far = 60 },
+	-- BarWalla is HWA's walla, so the bar sounds rise with HWA's seated count. Its points cover the whole of HWA
+	-- (DECISIONS 5d-34): a regular spread over the open floor `pitch` apart and one at each private room's table, rolling
+	-- off evenly, so every spot hears a few of them; pitch, near and far keep the modelled field within about 6 dB
+	-- over the open floor and the rooms (docs/detail-notes/5d/tools/hwa_field.py)
+	Hwa = { sounds = { "MusicLower", WALLA.zones.Hwa }, faded = { MusicLower = 1, [WALLA.zones.Hwa] = WALLA.floor },
+		mode = LINEAR, near = 16, far = 40, pitch = 32 },
 	-- speakers throughout the club, so it sounds about the same anywhere in it (the user; measured
-	-- within about 4 dB); muffle: through a fader and low-pass filter that ClubMuffle sets on each
+	-- within about 4 dB); muffle: through a fader and low-pass filter that MusicRooms sets on each
 	-- client
 	Eclipse = { sounds = { "MusicEclipse" }, mode = TAPERED, near = 35, far = 80, muffle = true },
-	Umbra = { sounds = { "MusicUmbra", "UmbraTone", WALLA.zones.Umbra }, faded = { [WALLA.zones.Umbra] = WALLA.floor },
-		mode = TAPERED, near = 6, far = 40 },
+	Umbra = { sounds = { "MusicUmbra", "UmbraTone", WALLA.zones.Umbra },
+		faded = { MusicUmbra = 1, [WALLA.zones.Umbra] = WALLA.floor }, mode = TAPERED, near = 6, far = 40 },
 	-- UMBRA's fireplace and gramophone, heard only close (DECISIONS 5d-17)
 	Fire = { sounds = { "Fire" }, mode = TAPERED, near = 3, far = 25 },
 	Record = { sounds = { "Record" }, mode = TAPERED, near = 2, far = 12 },
@@ -583,29 +595,33 @@ Kit.Sound.Footsteps = {
 		moving = 0.5,    -- studs a second
 	},
 }
--- ECLIPSE's set heard through its doors (ClubMuffle): low-pass cut-off (Hz) and volume, inside the
--- club (with the vestibule), outside on the lower floor with the flush door open, and with it
--- closed. Above: the listener is over the lower ceiling (the main floor, the portal, the stair's
--- upper flight), where the slab stands between it and the club; the set is off there.
--- bass: the volume of the set's second path (DECISIONS 5d-12), its bass alone, low-passed hard (Bass) to emitters in
--- HWA and UMBRA, so the beat is felt there beyond the doors' reach: off in the club (its own speakers carry it) and
--- above it, a little lower with a door open (the main path carries more of it then).
+-- ECLIPSE's set heard through its doors (MusicRooms; DECISIONS 5d-33): its low-pass cut-off (Hz) and volume inside the
+-- club (with the vestibule), and through an open door: Open's at the door's opening, falling evenly to nothing `reach`
+-- studs from it, and only in the room that door opens onto (the flush door HWA, UMBRA's bookcase UMBRA). With the doors
+-- shut nothing of the club is heard outside it, and on the main floor nothing at all (Kit.Sound.Rooms).
 Kit.Sound.Muffle = {
 	filter = Enum.AudioFilterType.Lowpass24dB,
-	Inside = { frequency = 20000, volume = 1, bass = 0 },
-	Open = { frequency = 2500, volume = 0.8, bass = 0.35 },
-	Closed = { frequency = 400, volume = 0.35, bass = 0.5 },
-	interval = 0.2, -- seconds between checks of the listener's place and the door
-	Bass = {
-		filter = Enum.AudioFilterType.Lowpass24dB, -- the slope the place already runs; at 120 Hz the kick and bass only
-		frequency = 120,
-		mode = TAPERED,
-		near = 10,
-		far = 45,
-	},
+	Inside = { frequency = 20000, volume = 1 },
+	-- reach: a short spill by the door, none deep in the room: HWA's nearest seats to the flush door (its open grill
+	-- table at Plan.HWA_OPEN_TABLES' (137, 150), about 21 off) hear it faintly, the bar lounge not at all
+	Open = { frequency = 2500, volume = 0.8, reach = 24 },
 }
--- silent, so its cut-off doesn't matter: it keeps Closed's, so the filter doesn't sweep on the way up
-Kit.Sound.Muffle.Above = { frequency = Kit.Sound.Muffle.Closed.frequency, volume = 0, bass = 0 }
+
+-- The music each client hears (MusicRooms; DECISIONS 5d-35): one music zone at each spot. Each floor lists its music
+-- zones; a zone plays in its rooms (Systems.Sound derives them from Plan: on the main floor Dining's are the north and
+-- south dining rooms and the east wing; on the lower floor ECLIPSE's is Kit.clubBox and UMBRA's its room), and the
+-- floor's first zone everywhere else on that floor (the hall with the portal; HWA). Each zone's music runs through its
+-- fader (<key>Fader, the zone's Kit.Sound.Playlists first key), which MusicRooms sets on each client to the floor's
+-- weight times the room's: the room's moves between 0 and 1 over `fade` seconds as the listener crosses into or out
+-- of it, and the floor's runs with the listener's height from 0 below the lower ceiling (the lower floor, and the
+-- stair from its landing down) to 1 at the main floor's level, so the stair's upper flight crosses from one floor's music to
+-- the other's. ECLIPSE's own level outside its room is its door spill (Kit.Sound.Muffle).
+Kit.Sound.Rooms = {
+	Main = { "Dj", "Dining" },
+	Lower = { "Hwa", "Eclipse", "Umbra" },
+	fade = 1,       -- seconds: a walker (the default WalkSpeed) covers 16 studs in it, a threshold rather than a room
+	interval = 0.2, -- seconds between checks of the listener's place and the doors
+}
 
 -- Zone playlists (phase 5d; the user: a server shuffle, synced): per zone of Kit.Sound.Zones, the
 -- Assets its music player plays in turn, the first being the sound Build names the player by. The
@@ -614,7 +630,8 @@ Kit.Sound.Muffle.Above = { frequency = Kit.Sound.Muffle.Closed.frequency, volume
 -- the track and its start on the player; each client seeks to that shared moment (MusicSync), late
 -- joiners included. Sync: the CollectionService tag on every playlist player; how far (seconds) a
 -- client may stray from the shared moment before it seeks; how long (seconds) the server waits for a
--- track to load before skipping it.
+-- track to load before skipping it; how long (seconds) before a track's end the server starts loading the next, so
+-- the next starts on time (DECISIONS 5d-36).
 Kit.Sound.Playlists = {
 	Dj = { "MusicDj", "DjSmoothHorizon", "DjAfterhours", "DjSerenityBay", "DjHouseInTheSky" },
 	Dining = { "MusicDining", "DiningQuietJazz", "DiningTableForTwo", "DiningNearTheWindow", "DiningWaiting" },
@@ -627,22 +644,23 @@ Kit.Sound.Sync = {
 	tolerance = 0.5,   -- a seek is heard as a skip, so only past half a second
 	loadTimeout = 10,
 }
+-- room for one track to fail to load and the next drawn to load in its place, both before the end
+Kit.Sound.Sync.lead = 2 * Kit.Sound.Sync.loadTimeout
 
 -- ECLIPSE with its vestibule as a world box (min, max): inside the faces of its west wall (INT_X) and
--- the partition, from the dance pit's floor to the lower ceiling. ClubMuffle's Inside box, and
--- ClubLife's ClubMin..ClubMax for the club's client scripts.
+-- the partition, from the dance pit's floor to the lower ceiling. ECLIPSE's room for MusicRooms (its plan
+-- footprint), and ClubLife's ClubMin..ClubMax for the club's client scripts.
 function Kit.clubBox()
 	local a = Kit.world(Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T, Plan.Z_LOWER - Plan.PIT_DEPTH)
 	local b = Kit.world(Plan.PLATE, Plan.PLATE, Plan.Z_LOWER_CEIL)
 	return a:Min(b), a:Max(b)
 end
 
--- A lower-floor room as a world box (min, max) over the plan rectangle x0..x1, y0..y1, from the floor to
--- the lower ceiling: the room a door into ECLIPSE opens onto, which ClubMuffle opens the set to while that
--- door is open (the flush door HWA's, UMBRA's bookcase UMBRA's).
-function Kit.lowerRoom(x0, y0, x1, y1)
-	local a, b = Kit.world(x0, y0, Plan.Z_LOWER), Kit.world(x1, y1, Plan.Z_LOWER_CEIL)
-	return a:Min(b), a:Max(b)
+-- The plan rectangle x0..x1, y0..y1 as a world Rect over X (its X) and Z (its Y): a room MusicRooms places the
+-- listener in by its footprint (Kit.Sound.Rooms).
+function Kit.worldRect(x0, y0, x1, y1)
+	local a, b = Kit.world(x0, y0, 0), Kit.world(x1, y1, 0)
+	return Rect.new(math.min(a.X, b.X), math.min(a.Z, b.Z), math.max(a.X, b.X), math.max(a.Z, b.Z))
 end
 
 -- The day (phase 5d; docs/detail-notes/5d/time-of-day.md, DECISIONS 5d-26 to 5d-29): a full 24 h of ClockTime
@@ -796,22 +814,29 @@ do
 		Sky = { StarCount = 0, SunAngularSize = 0 }, -- the stars gone; the sun's disc still hidden below the horizon
 	}
 	-- the sun about 0.7 degrees up in the east: Sunset mirrored, cooler, pink and gold at the eastern horizon; the
-	-- sun's direct light back by here (the mirror of its going by 17.95)
+	-- sun's direct light back by here (the mirror of its going by 17.95). Each colour keeps about Sunset's
+	-- saturation with its hue turned cooler (pink for orange, gold for red): through this Density and Haze a pastel
+	-- haze reads as flat grey (docs/detail-notes/5d/playtest-3.md, the sunrise capture), while Sunset's saturated
+	-- colours read warm.
 	K.Sunrise = {
 		ClockTime = mirror(K.Sunset.ClockTime),
 		Lighting = {
 			Brightness = 2.0,                        -- Sunset's: the low sun's light returning
-			OutdoorAmbient = rgb(108, 96, 98),       -- Sunset's fill, cooler
+			OutdoorAmbient = rgb(112, 90, 100),      -- a rose sky fill: Sunset's strength and saturation, pink for
+			                                         -- its warm grey
 			ExposureCompensation = -0.25,            -- as Sunset
-			ColorShift_Top = rgb(255, 196, 160),     -- gold with pink: cooler than Sunset's orange
+			ColorShift_Top = rgb(255, 204, 128),     -- the low sun's gold: about Sunset's saturation, yellower than
+			                                         -- its orange
 			ColorShift_Bottom = rgb(12, 10, 10),     -- the last of the city's glow
 			EnvironmentDiffuseScale = 0.95,          -- as Sunset
 		},
 		Atmosphere = {
-			Density = 0.36,                          -- as Sunset
+			Density = 0.36,                          -- as Sunset: at Sunset's Density and Haze its colours read
+			                                         -- warm, so the colours, not the haze, set the look
 			Offset = 0.2,                            -- as Sunset
-			Color = rgb(236, 176, 170),              -- a pink haze
-			Decay = rgb(240, 170, 96),               -- the gold glow round the rising sun
+			Color = rgb(250, 128, 148),              -- a rose haze: about Sunset's saturation, pink for its orange
+			Decay = rgb(255, 200, 90),               -- the gold glow round the rising sun: about Sunset's
+			                                         -- saturation, gold for its red
 			Glare = 0.9,                             -- as Sunset: widens that glow
 			Haze = 2.6,                              -- as Sunset
 		},
@@ -859,7 +884,8 @@ Kit.Atmosphere.Segments = {
 	{ from = "Noon", to = "Golden", seconds = 5 * MINUTE },     -- the afternoon, into golden hour
 }
 
--- The keys a staff cue may jump to (go there and hold), in the day's order: the sky panel's chips and /sky's words.
+-- The keys a staff cue may jump to (go there and hold that time), in the day's order: the sky panel's chips and
+-- /sky's words.
 Kit.Atmosphere.Jumps = { "Sunrise", "Noon", "Golden", "Sunset", "Blue", "Night" }
 
 -- The moonrise (DECISIONS 5d-22). The Lighting test measured the moon's directional light switching on at once,
@@ -868,7 +894,7 @@ Kit.Atmosphere.Jumps = { "Sunrise", "Noon", "Golden", "Sunset", "Blue", "Night" 
 -- at, and fades it down to there and back up from there over fadeS seconds of the cycle's own pace (the server turns
 -- them into ClockTime by the segment the bracket falls in, and asserts the fades stay inside it, so no key's
 -- ClockTime is in one). The moonset is its mirror (Sun): the moon's light leaving between 4.77 and 4.80, held at 0
--- the same way (to confirm in the test window). Being by ClockTime, both hold under every cue, ease and hold.
+-- the same way (to confirm in the test window). Being by ClockTime, both hold under every cue and ease.
 Kit.Atmosphere.Moonrise = {
 	early = 19.20, -- ClockTime: the moon's light measured still off
 	late = 19.23,  -- ClockTime: measured on
@@ -896,16 +922,16 @@ Kit.Atmosphere.Client = {
 	ContextRoot = "DalbitContext",   -- Workspace's context folder (README section 20)
 }
 
--- The staff cues besides the Jumps: Cycle runs on the shared clock (the default), Hold freezes where it is, Resume
--- carries on from where it is held.
-Kit.Atmosphere.Cues = { cycle = "Cycle", hold = "Hold", resume = "Resume" }
+-- The staff cue besides the Jumps: Cycle runs the automatic day on the shared clock (the default), and from a jump
+-- rejoins that clock where it stands now.
+Kit.Atmosphere.Cues = { cycle = "Cycle" }
 
 -- The attributes the server writes on SkySync besides the tables above, and what each holds. SkyCycle reads them
 -- by these names (it can't require Kit, so it names them too, as ClubShake names Kit.ClubLife.Client's).
 Kit.Atmosphere.Attributes = {
-	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden",
-	Cue = "the staff cue in force; the server turns it into the clock attributes below",
-	HoldAt = "seconds into the cycle it is held at; unset while it runs",
+	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden; fixed from the server's start",
+	Cue = "the staff cue in force, a jump's key or Cycle; the server turns it into the clock attributes below",
+	HoldAt = "seconds into the cycle of the key a jump holds; unset while it cycles",
 	CueAt = "the server time of the last cue; clients ease Ease seconds from it",
 	CueFrom = "seconds into the cycle shown just before that cue: where a client joining mid-ease starts",
 	LowerTop = "world height of Plan.Z_LOWER_CEIL: a camera below it is on the lower floor",
@@ -950,7 +976,8 @@ Kit.Atmosphere.Rain = {
 		life = { min = 3, max = 6 },                 -- seconds
 		fall = 3,                                    -- studs/s^2 down the glass
 		Drag = 1.5,                                  -- seconds to lose half its speed, so a drop slides slowly
-		squash = 0.6,                                -- stretched this much by the end of its life
+		squash = -0.6,                               -- stretched this much down the glass by the end of its life:
+		                                             -- negative, as Streak.squash
 		Transparency = 0.35,
 		LightInfluence = 1,
 		Color = Kit.Palette.Glass[2],                -- the glass's own colour
@@ -966,7 +993,11 @@ Kit.Atmosphere.Rain = {
 		size = { min = 0.4, max = 0.6 },
 		speed = { min = 70, max = 90 },              -- studs/s
 		life = 2.5,                                  -- seconds: about 200 studs of fall, past both floors
-		squash = 3,                                  -- the engine's most: a long thin streak
+		squash = -3,                                 -- a long thin streak along its fall, the engine's longest
+		                                             -- (Squash runs -3 to 3); negative because under
+		                                             -- VelocityParallel a positive Squash stretches a particle
+		                                             -- across its travel (horizontal dashes in Play), a negative
+		                                             -- one along it
 		Transparency = 0.75,
 		LightInfluence = 0.5,                        -- half lit, so the streaks still catch the city's glow at night
 		Color = rgb(200, 206, 212),                  -- pale grey rain
@@ -1006,15 +1037,15 @@ Kit.Atmosphere.Staff = {
 
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look and spacing are
 -- the dance HUD's own (ReplicatedStorage.ClubLife, Kit.ClubLife.Client); its chips are the cues themselves, in
--- these orders (each comma-joined, as Kit.ClubLife.Client.Dances).
+-- these orders (each comma-joined, as Kit.ClubLife.Client.Dances). The jumps fill KeyColumns to a row; the other
+-- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width.
 Kit.Atmosphere.Panel = {
-	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as wide as the rows below
-	CueColumns = 3, -- the other cues' and the rain cues' chips per row: each set in one row
+	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as many columns as the rain cues' one row
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
 	Kit.Atmosphere.Panel.Keys = table.concat(Kit.Atmosphere.Jumps, ",")                 -- the day's order
-	Kit.Atmosphere.Panel.Cues = table.concat({ C.hold, C.resume, C.cycle }, ",")
+	Kit.Atmosphere.Panel.Cues = table.concat({ C.cycle }, ",")
 	Kit.Atmosphere.Panel.RainCues = table.concat({ RC.on, RC.off, RC.auto }, ",")
 end
 
@@ -3080,7 +3111,8 @@ end
 do
 	local d = Kit.Detail
 	d.PANEL_RAIL = d.MULLION        -- I2 panelling: each field's frame rails, as wide as the screens' frames
-	d.THRESHOLD_T = d.MARK_T        -- I9 threshold strip's thickness on the tiles: as thin as a floor mark
+	d.THRESHOLD_T = d.INLAY_STEP + d.COPLANAR_SET -- I9 threshold strip's thickness on the tiles: its top COPLANAR_SET
+	                                             -- over the inlay field's (INLAY_STEP), which it crosses at the portal
 	d.EXIT_SIGN_ROD_R = d.DOOR_PULL_R -- I7 exit sign's hanging rods' radius: a door pull bar's
 	d.STAFF_SIGN_W = 2 * d.EXIT_SIGN_W -- L4 staff-only sign's width: two exit signs', for its two lines of text
 	d.STAFF_SIGN_H = 2 * d.EXIT_SIGN_H -- its height: two lines
@@ -4100,9 +4132,11 @@ function Joint.coplanar(records, opts)
 			seen[key] = true
 			local mu, mv = (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2
 			local at = vadd(f.c, vadd(vmul(f.u, mu), vmul(f.v, mv)))
-			-- hidden: just outside the faces (2 tol along the normal) at the overlap's centre lies inside a part, so
-			-- the shared face is buried in a solid (a leaf in its pocket, a tenon in its leg)
-			local out = vadd(at, vmul(f.n, 2 * tol))
+			-- hidden: just outside the faces at the overlap's centre lies inside a part, so the shared face is buried
+			-- in a solid (a leaf in its pocket, a tenon in its leg). The probe stands 1.5 tol out: past either face
+			-- (each within tol of the plane) and short of a part set COPLANAR_SET (2 tol) back, whose face it would
+			-- otherwise land on exactly, where Studio's float32 positions decide it either way
+			local out = vadd(at, vmul(f.n, 1.5 * tol))
 			for _, j in near(out, 0) do
 				if distTo(records[j], out) == 0 then
 					return

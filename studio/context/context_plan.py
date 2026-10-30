@@ -406,7 +406,8 @@ CLOUDS = dict(
     colors=dict(Golden=[255, 226, 200], Sunset=[255, 200, 170], Blue=[140, 150, 184], Night=[64, 70, 92],
                 NightEnd=[64, 70, 92],     # Night's: the night held through midnight
                 Dawn=[146, 152, 186],      # Blue's, a little cooler
-                Sunrise=[250, 206, 200],   # pink and gold, cooler than Sunset's
+                Sunrise=[250, 172, 188],   # pink tops, cooler than Sunset's: its saturation, so the haze
+                                           # doesn't wash them grey (Kit.Atmosphere.Keys.Sunrise)
                 Noon=[236, 236, 232]),     # white tops under the high sun
     taxi_gap=30,
     seed=SEED,

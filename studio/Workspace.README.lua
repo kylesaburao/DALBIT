@@ -1131,6 +1131,10 @@ Rain              Occasional showers at night (DECISIONS 5d-15, 5d-18;
 Staff cues        The place's owner and the members of group 802018614
                   set the hour and the rain from the sky panel or by chat
                   command (section 15); the server checks every request.
+                  A time cue (Kit.Atmosphere.Jumps) eases to that key
+                  over 20 s and holds it; Cycle eases back to the
+                  automatic day on the shared clock, which is set once
+                  at the server's start (DECISIONS 5d-31).
 
 
 10. GREENERY
@@ -1340,12 +1344,17 @@ Rain              Weather, while it rains (section 9), on each client:
 (phase 5d)        drops on the outside of the facade glass (the main
                   floor's, and UMBRA's and ECLIPSE's tinted runs), only
                   within Range of the camera, that sit, then slide and
-                  stretch into streaks; streaks falling past the facade
-                  from strips round the plate's edge at the deck top,
-                  leaning with the wind and never over the plate; and
-                  rain blowing into the portal's open ends, landing about
-                  6-10 studs in, the middle under the soffit dry.
-                  Values in Kit.Atmosphere.Rain (Drop, Streak, Portal).
+                  stretch down the glass into streaks; streaks falling
+                  past the facade from strips round the plate's edge at
+                  the deck top, 10 degrees off the vertical with the
+                  wind and never over the plate; and rain blowing into
+                  the portal's open ends, about 12 degrees off the
+                  vertical, landing about 6-10 studs in, the middle
+                  under the soffit dry. Every rain particle is
+                  VelocityParallel with a negative Squash, which
+                  stretches it along its fall (a positive one stretches
+                  it across). Values in Kit.Atmosphere.Rain (Drop,
+                  Streak, Portal; DECISIONS 5d-30).
 Sky carriers      The deck's banks and the rain's emitters are made on
                   each client from frames the server derives from Plan
                   and publishes on SkySync, so the Building's and the
@@ -1358,8 +1367,8 @@ Zoned: a muffled hum and now and then a lift's chime in the lift lobbies;
 water and the DJ in the entrance hall; a sizzle at every grill table, a
 murmur and quiet music in the dining zones; kitchen bustle by the pass; wind,
 leaves and the city (far traffic, gusts, the air taxis' hum) in the portal;
-deeper, slower music, a bar crowd and the club's bass on the lower floor; the
-club's set behind its doors; low and close in the speakeasy, with its fire
+deeper, slower music and a bar crowd through the whole of HWA; the club's set
+behind its doors; low and close in the speakeasy, with its fire
 and the gramophone's crackle; rain on the glass in a shower; footsteps by
 floor material everywhere. Nothing sounds when anyone sits, player or NPC
 (the user, DECISIONS 5d-20); a grill's sizzle still rises while it is used.
@@ -1373,35 +1382,49 @@ in step: looping, or in a oneShot zone (the lift's chime at both lobbies
 every 30-90 s; the kitchen's five pan, pot and plate sounds, one every 1.5-6
 s) a one-shot the server plays at random. An asset with a lowpass (the far
 traffic, cut at 700 Hz to read as 600 m down) runs through an AudioFilter,
-and a zone's faded sounds (the walla, the rain, the portal's wind) through
-their own AudioFader, which the server sets. The zones: Lobby, Water, Dj,
-Dining, Portal, City (the portal's two open ends), Hwa, Eclipse, Umbra, Fire
-(UMBRA's fireplace), Record (UMBRA's gramophone), Rain, RainLower, Lift and
-Kitchen. The hall DJ fades evenly (Linear) across the main floor's
-interior; the club has eight speakers (the DJ, the dance floor's corners, the
-VIP ledge, the service bar and the SW corner's wall speaker, CLUB_SW_SPEAKER)
-and sounds within about 4 dB anywhere in it. SoundService:
+and a zone's faded sounds (the walla, the rain, the portal's wind, and the
+music zones' music) through their own AudioFader, which the server or
+MusicRooms sets. The zones: Lobby, Water, Dj, Dining, Portal, City (the
+portal's two open ends), Hwa, Eclipse, Umbra, Fire (UMBRA's fireplace),
+Record (UMBRA's gramophone), Rain, RainLower, Lift and Kitchen. The hall DJ
+fades evenly (Linear) across the hall; the club has eight speakers (the DJ,
+the dance floor's corners, the VIP ledge, the service bar and the SW corner's
+wall speaker, CLUB_SW_SPEAKER) and sounds within about 4 dB anywhere in it.
+HWA's music and bar crowd (DECISIONS 5d-34) reach the whole of HWA at about
+the main floor's dining level: Build's hwaPoints spreads its points about
+32 apart over the open floor (cells of the floor inside the perimeter wall,
+west of the club's wall and south of the north rooms; each at the centre of
+its open part, the core, the stair, the centre column, the columns and the
+west rooms being holes), and each private room one at each of its tables; Linear
+near 16, far 40, the tracks at 0.08 (Kit's HWA_MUSIC; the model in
+docs/detail-notes/5d/tools/hwa_field.py). SoundService:
 AcousticSimulationEnabled on (walls and floors muffle), DefaultListenerLocation
 Character (DECISIONS 5d-1): players hear from the character's head, not
 from the camera, which can sit low against a floor.
-ClubMuffle: the club's set runs through an AudioFader and a low-pass
-AudioFilter that ClubMuffle sets on each client by where the listener is (the
-character's head; the camera while there is no character): open in the club
-box (Kit.clubBox: ECLIPSE and its vestibule, from the dance pit's floor to the
-lower ceiling; ClubLife's ClubMin..ClubMax is the same box); silent over the
-lower ceiling (the main floor and the portal, DECISIONS 5d-2); elsewhere on
-the lower floor 2500 Hz at 0.8 while a door into the club on the listener's
-side is open (the flush door for HWA, UMBRA's bookcase for UMBRA; DoorSwing
-publishes each door's Open attribute) and 400 Hz at 0.35 with it closed. Just
-outside the closed door the set is about 33 dB under the dance floor and
-low-passed; the acoustic simulation alone gives about 0 dB there at any door
-thickness (DECISIONS LS8). A second path off the same player carries the
-set's bass alone (DECISIONS 5d-12): BassFader, then BassFilter (Lowpass24dB
-at 120 Hz), to carriers Bass_<i> at HWA's lounge groups and UMBRA's
-chandeliers (near 10, far 45), so the beat is felt beyond the doors' reach;
-ClubMuffle sets it by state (Kit.Sound.Muffle: off in the club and above it,
-0.35 with a door open, 0.5 with it closed). ClubRig and ClubShake read the
-player before both paths.
+MusicRooms (DECISIONS 5d-33, 5d-35): one music zone at each spot. Every music
+zone's music runs through its fader (<key>Fader), and the club's also through
+a low-pass AudioFilter; MusicRooms (Building/Sound, a client script) sets them
+on each client every 0.2 s by where the listener is (the character's head;
+the camera while there is no character), each change a short linear tween.
+The floor: the head's height from the lower ceiling to the main floor's
+level weighs the main floor's zones (Dj, Dining) against the lower floor's
+(Hwa, Eclipse, Umbra), so neither floor hears the other's music and the
+stair's upper flight crosses between them (the sky's exposure blend starts
+at the same lower ceiling but tops out at a standing head, MainEye, which a
+head never reaches on the floor itself). The room (Kit.Sound.Rooms, rooms
+from Plan in Systems.Sound): Dining plays in north dining (from its rafts'
+south edge, y 172), south dining (east of the hall's east water channel, x
+104, and south of the way to the portal door, y 90) and the east wing; the
+DJ everywhere else on the main floor: the hall, the lift lobby, the kitchen,
+core-side dining and the portal. ECLIPSE plays in the club box (Kit.clubBox:
+ECLIPSE and its vestibule; ClubLife's ClubMin..ClubMax is the same box),
+UMBRA in its room, HWA everywhere else on the lower floor. A crossing fades
+over 1 s. Outside its room the club is heard only through an open door into
+the listener's room (the flush door for HWA, UMBRA's bookcase for UMBRA;
+DoorSwing publishes each door's Open attribute): 2500 Hz at 0.8 at the
+door's opening, fading evenly to nothing 24 studs from it
+(Kit.Sound.Muffle); with the doors shut nothing of the club is heard outside
+it. ClubRig and ClubShake read the player before the fader.
 Grill sizzle (DECISIONS 5d-11): Build.sizzle, run after the zones, finds
 every grill table with the seating response (64), each carrying its grill's
 top as SizzleAt (Furniture.seatResponse). Per floor a chunk Sizzle_Main or
@@ -1440,12 +1463,15 @@ private-room tables along the lower floor's north and west glass), their
 faders 0 as built; every 0.5 s the server sets them to the rain level
 (ReplicatedStorage.DalbitSky.RainLevel, the sky's own formula) and lifts the
 portal's wind by up to half.
-Playlists (DECISIONS 5d-4, 5d-10): each music zone's player (Dj, Dining,
-Hwa, Eclipse, Umbra) plays the tracks of Kit.Sound.Playlists, four or five
-each, in a server shuffle (every track once before any repeats, never one
-twice running), timed on the server clock; every client seeks to the shared
-moment, late joiners included. The tracks were picked by length, library and
-title; the user's Play review is the audition.
+Playlists (DECISIONS 5d-4, 5d-10, 5d-36): each music zone's player (Dj,
+Dining, Hwa, Eclipse, Umbra) plays the tracks of Kit.Sound.Playlists, four or
+five each, in a server shuffle (every track once before any repeats, never
+one twice running), timed on the server clock; every client seeks to the
+shared moment, late joiners included. The next track is loaded 20 s
+(Kit.Sound.Sync.lead) before the current one ends, on the server and, from
+its NextAsset attribute, on every client, so the change has no gap; one that
+doesn't load is dropped and the next drawn. The tracks were picked by
+length, library and title; the user's Play review is the audition.
 Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
   ServerScriptService.DalbitSound  Playlists (ModuleScript: the shuffle, and
         skip, pick and current for a phase 6 DJ), Ambience (ModuleScript:
@@ -1455,7 +1481,8 @@ Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
         RunContext Client).
   ReplicatedStorage.SoundSync      the values the clients read: the
         playlist tag and seek tolerance, and the Footsteps Configuration;
-        each playlist player carries its Track and TrackStart attributes.
+        each playlist player carries its Track, TrackStart and NextAsset
+        attributes.
 
 
 ECLIPSE LIFE (phase 6e)
@@ -1538,13 +1565,17 @@ the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc,
 "하늘" over "SKY", sits on the right edge (in ECLIPSE directly above the
 dance disc) and opens the panel to its left, in the dance HUD's look and
-spacing: STAFF over 하늘 SKY; TIME, a chip per time of the cycle
-(Kit.Atmosphere.Panel.Keys), then Hold, Resume and Cycle; RAIN, On, Off and
-Auto. The chips of the cues in force are lit violet, read from SkySync's Cue
-and RainCue. A tap fires ReplicatedStorage.SkySync.Request; the server drops
-any request that isn't a known cue, comes within 0.5 s of the same player's
-last, or isn't from staff. The chat commands /sky (a time, hold, resume or
-cycle) and /rain (on, off or auto) are the backup for the same people,
+spacing, in three columns (DECISIONS 5d-31): STAFF over 하늘 SKY; TIME, the
+jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON GOLDEN over SUNSET BLUE
+NIGHT, then CYCLE across the full row; RAIN, ON OFF AUTO in one row. Every
+row fills the panel's width, which is the jumps' three chips. A time chip
+jumps to that time and holds it; CYCLE returns to the automatic 20-minute
+day on the shared clock, where it stands now. TIME's heading shows the held
+time's name, or Cycle; the chips of the cues in force are lit violet, read
+from SkySync's Cue and RainCue. A tap fires ReplicatedStorage.SkySync.Request;
+the server drops any request that isn't a known cue, comes within 0.5 s of
+the same player's last, or isn't from staff. The chat commands /sky (a time
+or cycle) and /rain (on, off or auto) are the backup for the same people,
 through the same check (server-side TextChatCommands).
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
 script string uses it (the user, 2026-10-29). Separate words with a space or
@@ -1834,10 +1865,10 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   13), the cues on the rig's Cue attribute, its values as
                   attributes Build writes from Kit, and ObjectValues to the
                   set's AudioPlayer (Music) and the door leak (Door).
-       ClubMuffle  Script template (RunContext Client) cloned into the
-                  club's sound: sets its fader and filter by where the
-                  listener is and whether the flush door is open (section
-                  14).
+       MusicRooms Script template (RunContext Client) cloned into the
+                  Building's Sound folder: sets every music zone's fader
+                  and the club's filter by the listener's floor and room
+                  and the doors into ECLIPSE (section 14).
        Ambient    Script template (RunContext Client) that
                   Build.motion(root) clones once into the Building's root,
                   last in Build.building, with the Kit.Motion values as
@@ -2024,13 +2055,11 @@ the lower floor (phase 4), lit and with sound (phase 5b), with ECLIPSE in full
 detail (phase 5c1), HWA lower and UMBRA in full detail (phase 5c2), every
 joint built by the joint rule (phase 5j) and the main floor, portal and east
 wing in detail with the restrooms, lobbies and stair (phase 5c3), and its
-sound for phase 5d (section 14). The place's live Building is phase 5d's
-swap (Snapshot.rows 51337 / 261119098, 50,396 parts). Phase 5c3's counts
-below are the offline build's (studio/gates/tests/build_mock_test.py, with
-5d's sound): 50,410 parts, 395 lights (233 casting shadows), the slice 529
-parts (the rafts' G2 detail); its swap re-takes building.sums and
-vertical-slice.sums (Snapshot.rows, one row per system, zone and Props
-folder) and the structural count. The cap is 80,000 parts for Dalbit and the
+sound for phase 5d (section 14). The place's live Building is built from
+main 64d4ba4 (phases 5c3 and 5d): 50,423 parts, 395 lights (233 casting
+shadows), Snapshot.rows 51400 / 749058634 (building.sums, one row per
+system, zone and Props folder), 5,745 structural parts; the slice 529 parts,
+vertical-slice.sums 538 / 371746808. The cap is 80,000 parts for Dalbit and the
 context together. Its root also holds Ambient, the client motion script
 (section 13). One folder per system; the fit-out sits in zone folders inside
 them, props in each zone's Props folder:
@@ -2184,13 +2213,13 @@ them, props in each zone's Props folder:
              emitter carriers with their AudioEmitters, its AudioPlayers
              (looping, or one-shots the server plays), their filters and
              faders and their Wires; Sound_Eclipse also the set's fader
-             and filter, the bass path (BassFader, BassFilter and the 17
-             Bass_<i> carriers in HWA and UMBRA) and ClubMuffle. Then
+             and filter. MusicRooms, with a Zone_<zone> per music zone
+             and a Door_<name> per door into ECLIPSE. Then
              Sizzle_Main and Sizzle_Lower (Build.sizzle): three sizzle
              loops each and a carrier with its emitter and fader at each
-             of the 64 grills. 140 carriers in all (76 zone and bass, 64
-             sizzle) and 31 AudioPlayers; each swing door holds its own
-             DoorOpen and DoorClose players and emitter (section 14).
+             of the 64 grills. 148 carriers in all (84 zone, 32 of them
+             HWA's; 64 sizzle) and 31 AudioPlayers; each swing door holds
+             its own DoorOpen and DoorClose players and emitter (section 14).
 Every grill table (64: the main floor's 45 grill places, 29 west of the portal
 and 16 in the east wing; 6 terrace; 13 on the lower floor) has the seating
 response; the main floor's grills smoke and flicker, the terrace's flicker
@@ -2215,7 +2244,7 @@ corner posts and fin wedges, and the south raft's G2 caps and turnbuckles
 Outside the building: Workspace.README, ServerStorage.DalbitBuild (Plan, Kit,
 Snapshot, Build with Structure, Facade, Surfaces, Raft, Furniture, Walls,
 Core, Stair, Fitout, Props, Club, Dining, Hall, Service, Circulation,
-Architecture, SeatResponse, DoorSwing, ClubMuffle, ClubRig, Ambient),
+Architecture, SeatResponse, DoorSwing, MusicRooms, ClubRig, Ambient),
 ServerStorage.DalbitContext (ContextPlan, Context, TaxiMotion) and
 Workspace.DalbitContext (the context, section 20), Lighting (Sky,
 Atmosphere, Bloom, SunRays, ColorCorrection; the saved golden-hour look,
@@ -2247,8 +2276,11 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - ECLIPSE's SW corner: the eighth speaker's level there against the pit
   centre, to be within the club's 4 dB; if it stays outside, move its
   sound point or add a second.
-- Phase 5d's Play tests still to run: time-of-day.md section 9 and
-  sound-design.md "Play tests" (docs/detail-notes/5d/).
+- Phase 5d's Play tests still to run: time-of-day.md section 9,
+  sound-design.md "Play tests" and playtest-3.md "Play-test 4, sound"
+  (HWA's even field, the club silent with its doors shut and its spill only
+  near an open door, one music zone at each spot on both floors, a track
+  change with no gap; docs/detail-notes/5d/).
 - A staff member in ECLIPSE with both the dance panel and the sky panel
   open sees them overlap; close one to use the other.
 - Console errors: three "Asset type does not match" errors for
