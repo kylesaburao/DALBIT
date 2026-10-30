@@ -60,6 +60,9 @@ deck, rain, staff commands). The three bugs, from bugs.md:
   mute; ClubMuffle Inside in the pit.
 - Sync: two clients, the second joining mid-track: the same TimePosition within `Kit.Sound.Sync.tolerance`;
   the same sky time and the same lit floors; door and muffle state right after a join and a respawn.
+- Playlists on the server: the probe player (under the Playlists module) loads a track and reads its
+  TimeLength; the zone's music plays on until the next is ready; a track change replicates (Asset, Play)
+  and clients seek to TrackStart.
 - ECLIPSE's light rig on each new club track: bursts about 5 a minute (5c1's gate); retune its Kit values
   if a track runs off.
 - F9: no script errors on server or client.
