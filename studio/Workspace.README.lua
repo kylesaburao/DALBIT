@@ -1189,12 +1189,12 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    rows unchanged. Recipes in docs/TOOLING.md.
 8. Modules reach the place through Rojo: default.project.json at the repo
    root maps the 22 module scripts of ServerStorage.DalbitBuild (19) and
-   ServerStorage.DalbitContext (3) and this README to their mirrors, and
-   nothing else (never the building). While rojo serve is connected,
-   each saved mirror writes into the place at once. Only the builder holding
-   the place runs and connects it, with Two-Way Sync off, and disconnects it
-   at its phase commit and before a pause. Rojo never deletes an instance it
-   does not map. The README's mirror reaches it through a .server.lua symlink.
+   ServerStorage.DalbitContext (3), this README, the ECLIPSE life scripts
+   and ServerStorage.DalbitAnims (section 14) to their mirrors, and nothing
+   else (never the building). The director serves it from the main checkout,
+   always on, with Two-Way Sync off, so every mirror merged into main writes
+   into the place at once; builders work in their own worktrees and go live
+   by merging into main. Rojo never deletes an instance it does not map. The README's mirror reaches it through a .server.lua symlink.
    Recipes in docs/TOOLING.md and docs/detail-notes/rojo-setup.md.
 9. Structural lock: Kit.structural sets the Kit.STRUCTURAL attribute and
    Locked on the fixed architecture, so the editor can't drag it (scripts
@@ -1212,10 +1212,9 @@ the lower floor (phase 4), lit and with sound (phase 5b), with ECLIPSE in full
 detail (phase 5c1). 13,178 parts, all anchored, 270
 lights (187 casting shadows) and 103 audio instances (snapshot
 13551 / 766342801, lines / checksum). The cap is 80,000 parts for Dalbit and
-the context together. studio/snapshots/building.txt holds phase 5b's text
-(7,931 lines, checksum 259199450); from phase 5c1 on, the gate is the count
-and checksum computed in Studio (docs/detail-notes/5c1.md records them), and
-phase 5s replaces the text files with per-model checksum tables. One folder
+the context together. studio/snapshots/building.sums holds its rows
+(Snapshot.rows, one per system, zone and Props folder). 2,983 of its parts
+are structural and locked (section 17 item 9). One folder
 per system; the fit-out sits in zone folders inside them, props in each zone's
 Props folder:
   Structure  Mega-decks below (-12..0, dropped under the dance pit and the
@@ -1352,17 +1351,6 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 
 19. OPEN ITEMS
 --------------
-- Lighting cost on players' devices: Studio reads only RenderCPU (7.9 ms
-  in every zone with phase 5b's 201 lights, 180 casting shadows, and sound;
-  about 5-6 ms in ECLIPSE with the wash and its haze, the haze adding at most
-  about 1.5 ms); shadow maps and particles cost mostly GPU, which reads 0 in
-  Studio. The building has 270 lights, 187
-  casting shadows, ECLIPSE's 8 moving heads and 8 corona lights among them by
-  the user's choice. The user checks a published client with F9 /
-  MicroProfiler; if it is heavy, turn shadows off by class in Kit.Light
-  (embers first, then lamps, then raft downlights). Clients below graphics
-  quality 4 drop shadows themselves. Phase 5c has no frame-time gate (the
-  user's choice).
 - Bloom on ECLIPSE's dark saturated colours: the violet and blue Neon
   lenses and the coloured haze may bloom weakly, or not at all on some
   devices; judge them in the published client.
@@ -1437,8 +1425,9 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 Workspace.DalbitContext, built by Context.build from the kit in
 ServerStorage.DalbitContext: the skyline, Dalbit's own tower and the air
 taxis (sections 13, 16). 8,930 parts, no lights (snapshot 8,930 lines,
-checksum 717132973, held in studio/snapshots/context.txt): Skyline 7,281,
-OwnTower 1,513, Taxis 136 (8 craft of 17 parts).
+checksum 717132973; its rows in studio/snapshots/context.sums): Skyline 7,281,
+OwnTower 1,513, Taxis 136 (8 craft of 17 parts). The skyline's and the own tower's
+8,794 parts are structural and locked (section 17 item 9); the taxis are not.
   Skyline    A Folder with one Persistent model per slot (NW, NE-a with
              both sky bridges, NE-b, E, SE, SW, N-far, S-far, ESE-mid,
              WNW-mid, WSW-mid), each built by its design's recipe

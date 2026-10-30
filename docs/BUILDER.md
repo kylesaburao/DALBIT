@@ -167,8 +167,8 @@ Send nothing to Studio between steps 1 and 3.
 
 **Play mode and captures**
 
-- Gates that need Play mode (pathfinding, walk, seat response, audio and
-  frame time) run in Play. Stop Play as soon as the run ends, restore every
+- Gates that need Play mode (pathfinding, walk, seat response and audio)
+  run in Play. Stop Play as soon as the run ends, restore every
   transient change, and leave Studio in Edit mode at every safe point.
 - Take captures one at a time: a hung `screen_capture` costs a 5-minute
   timeout, and if one hangs, stop it and retake the shot. Move the editor
