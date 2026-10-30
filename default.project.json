@@ -288,6 +288,14 @@
           },
           "$ignoreUnknownInstances": true
         },
+        "SkyPanel": {
+          "$path": "studio/sky/SkyPanel.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
         "SkyRead": {
           "$path": "studio/sky/SkyRead.luau",
           "$ignoreUnknownInstances": true
