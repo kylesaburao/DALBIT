@@ -59,9 +59,8 @@ local MAX_PART = 2048                       -- Roblox's largest part dimension
 local DT = CP.DETAIL                        -- detailing of the shared constructors
 -- The coplanar step: a member that would share a face with another (in one plane, overlapping) stands this far
 -- proud of it or stops this far short of it, so the two never z-fight. Twice the joints tolerance, past the joints
--- gate's coplanar check with room to spare and flush to the eye (main's Kit.Detail.COPLANAR_SET, not yet in this
--- branch's Kit).
-local SET = 2 * D.JOINT_TOL
+-- gate's coplanar check with room to spare and flush to the eye.
+local SET = D.COPLANAR_SET
 
 -- The parts of model within the players' reach collide: every part whose lowest point lies below plan height top
 -- (its vertical extent from its CFrame and Size, so turned and tilted parts count right). Only CanCollide changes;

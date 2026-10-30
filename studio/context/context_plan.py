@@ -374,7 +374,8 @@ CITY = dict(
     on_at_start=0.3,
     windows=dict(near=dict(first=17.75, last=18.35),
                  own=dict(first=17.75, last=18.35),
-                 mid=dict(first=17.90, last=18.45)),   # deeper in the haze, so they read later
+                 mid=dict(first=17.90, last=18.45),    # deeper in the haze, so they read later
+                 far=dict(first=18.00, last=18.45)),   # the farthest ring starts later; every window ends by full_by
     full_by="Blue",
     features=dict(LanternCore=18.10, FinialGlow=18.10,   # the crowns light as the sun goes
                   RoomCeiling=18.15, BridgeCeiling=18.15, HallCeiling=18.20),
@@ -423,7 +424,7 @@ def catmull(p0, p1, p2, p3, t):
 def checks_5d():
     """The city's windows cover every lit tier, and every taxi route clears the cloud deck."""
     ok = True
-    lit = [k for k, v in TIERS.items() if v["lit"] > 0] + (["own"] if OWN["lit"] > 0 else [])
+    lit = sorted({t["tier"] for t in TOWERS} if TIER["lit"] > 0 else set()) + (["own"] if OWN["lit"] > 0 else [])
     missing = [k for k in lit if k not in CITY["windows"]]
     bad = [k for k, w in CITY["windows"].items() if not w["first"] < w["last"]]
     good = not missing and not bad

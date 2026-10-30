@@ -671,6 +671,10 @@ return {
 				first = 17.9,
 				last = 18.45,
 			},
+			far = {
+				first = 18.0,
+				last = 18.45,
+			},
 		},
 		full_by = "Blue",
 		features = {
