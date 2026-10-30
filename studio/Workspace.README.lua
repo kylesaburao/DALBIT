@@ -39,7 +39,9 @@ Brand        DALBIT (달빛, "moonlight"): one house, three venues, one evening
              Fire -> Shadow -> Darkness; each venue can be visited alone.
 Fidelity     PC-first fidelity. Geometry is Parts and unions only (no custom
              meshes). Built-in Roblox materials only (no MaterialVariants, no
-             uploaded textures).
+             uploaded textures). One exception (phase 6e, the user): the club's
+             dance and DJ animations are uploaded animation assets that Claude
+             constructs and the user uploads; ids live in Kit.ClubLife.
 References   Contemporary Seoul hospitality interiors (concrete, pale oak,
              stainless, terrazzo, hidden light), Pan Pacific Orchard's sky
              garden for the portal, and transfer-slab towers with massive
@@ -132,7 +134,7 @@ Spawn             Inside the core: the lift lobby (spawn at plan 68, 138,
                   doors, a ceiling 14 above the floor, low and dim:
                   compression before release.
 Core door         South face on the entry axis (x = 68). West of the door
-                  the wordmark: a dark-stone plate with "달빛 · DALBIT" in
+                  the wordmark: a dark-stone plate with "달빛 DALBIT" in
                   brass, centred on x 55, 6.5 above the floor. East of it
                   the host desk stands flush against the core (x 76-82): a
                   6 x 2.5 dark-stone block 3.6 high on a recessed kick, a
@@ -815,17 +817,45 @@ about 0 dB there at any door thickness (DECISIONS LS8). The music was picked by 
 title; the user's Play review is the audition.
 
 
+ECLIPSE LIFE (phase 6e; exact names provisional until finalised)
+Runtime scripts, not building geometry: Rojo maps them and Build.building
+does not build them, so the Building snapshot is unchanged.
+  ServerScriptService.DalbitClub   ClubLife (Script): reads Kit and Plan,
+        publishes the client values, spawns and runs the NPCs. ClubLooks
+        (ModuleScript): the 13 looks, HumanoidDescription and restPose.
+  ReplicatedStorage.DalbitClub     ClubShake (camera shake, Hina's drop
+        hands-up) and DanceHud (dance button, move picker, speed slider,
+        shake switch): Scripts with RunContext Client.
+  ReplicatedStorage.ClubLife       Configuration of attributes ClubLife sets:
+        one per Kit.ClubLife.Client entry, ClubMin/ClubMax (club box without
+        the vestibule), PitCenter, PitRadii and Anim_<Name> per animation.
+  Workspace.DalbitCrowd            the 12 dancers and Hina (outside the
+        Building). Solid, no name tags; they cycle between the pit and any
+        free Seat in ECLIPSE (dance 2-4 min, sit 1-2 min).
+  Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
+        (0..1), Beat (0..1 bass envelope), Burst (boolean) and Drop (+1 per
+        drop); ClubShake reads them. The shake is club-only (not the
+        vestibule), strongest in the pit.
+  Values       Kit.ClubLife holds every tunable (animation ids, timings,
+        physics, shake, slider range) with its reason; geometry comes from
+        Plan. NPC animation is played on the server except Hina's drop
+        hands-up (client-side).
+
+
 15. UI AND BRAND
 ----------------
 UI is minimal and editorial: off-white and charcoal panels, thin brass rules,
 clean sans-serif with a Korean typeface for headings, food-photograph item
-cards. The brand is a discreet brass wordmark, "달빛 · DALBIT" (Korean +
+cards. The brand is a discreet brass wordmark, "달빛 DALBIT" (Korean +
 Latin), at the core door and on the host desk (brass text on a dark-stone
 plate) and on the mega-deck band facing the city. It is the house's only sign.
 The venues' names stay quiet: ECLIPSE shows its name on a small backlit plaque
 beside its flush door and on the lit wordmark photo wall in its vestibule
 (DECISIONS "ECLIPSE detail" 9b); phase 5c3 adds the other subtle signs (HWA,
 restrooms, stairs and floors; nothing for UMBRA).
+No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
+script string uses it (the user, 2026-10-29). Separate words with a space or
+a line break instead.
 
 
 16. SKYLINE (2100)
