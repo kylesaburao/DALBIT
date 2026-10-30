@@ -1511,7 +1511,8 @@ do
 	d.PANELLING_D = 0.1        -- the panelling off its wall
 	d.PANELLING_REVEAL = 0.05  -- the brass reveal between slats
 	d.SKIRTING_H = 0.5         -- I3 skirting height
-	d.SKIRTING_D = 0.08        -- its depth off the wall
+	d.SKIRTING_D = d.PANELLING_D + d.RECESS -- its depth off the wall: proud of the panelling by a recessed line's depth,
+	                           -- so the skirting owns the floor line under the panelled walls
 	d.CROWN_H = 0.4            -- I3 crown moulding's height under the ceiling
 	d.CROWN_D = 0.15           -- its depth off the wall
 	d.CLAD_BAND_H = d.RING_H   -- I5 column cladding's brass bands: as the columns' rings
@@ -1525,7 +1526,6 @@ do
 	d.EXIT_SIGN_T = 0.1        -- its thickness
 	d.EXIT_SIGN_DROP = 0.6     -- it hangs this far under the ceiling on its rods
 	d.EXIT_SIGN_TEXT = 0.25    -- its text's height
-	d.THRESHOLD_W = 0.4        -- I9 threshold strip's width
 	d.INLAY_TILE = 1           -- E6 floor inlay's tiles' side
 	d.INLAY_PLATE = 2          -- its brass logo plate's side
 	-- 5c2 steps 5-6: the communal duct and the glass bar
