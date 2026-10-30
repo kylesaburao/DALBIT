@@ -1,0 +1,216 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -3257,8 +3257,213 @@
+     print(f"UMBRA spine (min {CLEAR_PRIMARY}): {'ok ' if gap >= CLEAR_PRIMARY - 1e-6 else 'LOW'} {gap:5.2f} at y {y}"
+           f" ({a} ↔ {b})")
+     return 0 if gap >= CLEAR_PRIMARY - 1e-6 else 1
++
++
++# --- 5c3: restrooms ---
++# One restroom pair per floor (brief 08 section 2 item 9) in floor space outside the core: the lifts stay lifts.
++# Each pair is a stone block of two rooms with doors on a route; the lift lobby's floor pieces (catalogue J2) are
++# drawn and checked too. RESTROOM_MAIN and RESTROOM_LOWER pick the layout under review:
++#   main  "lounge-north"   the block takes the south-west lounge's north group, against the west glass; the
++#                          lounge keeps its south group and the tree
++#         "lounge-shift"   both lounge groups move south (the first CLEAR_COLUMN off column A1) and the block takes
++#                          the north end; the tree goes
++#   lower "room1" / "room3" / "room4"   the pair replaces that west private room (5c2's), doors on its front
++RESTROOM_MAIN = "lounge-north"
++RESTROOM_LOWER = "room1"
++
++RR_DOOR = CLEAR_AISLE                       # restroom door width: an aisle's width, so each room is reached at it
++RR_STALL_D = 5                              # stall depth: a WC and an inward-swinging door with an R15 standing
++                                            # inside (AVATAR_H tall, about 2 across)
++RR_STALL_W = 4.5                            # stall width at least (a stall door of 3 plus its jambs)
++RR_STALLS_MAX = 3                           # stalls per room at most
++RR_VANITY_D = 2                             # stone vanity counter off its wall: a basin's depth
++RR_BASIN_PITCH = 3                          # one stone basin per 3 of vanity
++RR_WALL = ROOM_WALL                         # the restroom block's walls
++LOBBY_BENCH_D = 1.6                         # lift lobby bench depth off the side wall: a seat and a thin back
++LOBBY_CONSOLE_D = 1.5                       # lift lobby console table depth off the back wall
++LOBBY_PLANTER = 2                           # lift lobby planter, square
++
++_RR_COL_N = RING[1] - COL_R - CLEAR_COLUMN  # a block's north face: CLEAR_COLUMN south of column A2
++if RESTROOM_MAIN == "lounge-north":
++    RR_BLOCK_MAIN = (GLASS_IN, LOUNGE_TREE[1] + LOUNGE_PLINTH / 2 + CLEAR_AISLE, LOUNGE_SOFA_X[1][1], _RR_COL_N)
++                                            # against the west glass, an aisle north of the tree's plinth, as wide as
++                                            # the lounge (its east face keeps the lane along the water), to A2's 6
++    LOUNGE_Y = LOUNGE_Y[:1]
++else:
++    _g1 = RING[0] + COL_R + CLEAR_COLUMN + LOUNGE_SOFA_HALF   # the south group CLEAR_COLUMN off A1
++    LOUNGE_Y = (_g1, _g1 + 2 * LOUNGE_SOFA_HALF + CLEAR_AISLE)
++    RR_BLOCK_MAIN = (GLASS_IN, LOUNGE_Y[1] + LOUNGE_SOFA_HALF + CLEAR_AISLE, LOUNGE_SOFA_X[1][1], _RR_COL_N)
++RR_LOWER_ROOM = {"room1": WEST_ROOMS[0], "room3": WEST_ROOMS[2], "room4": WEST_ROOMS[3]}[RESTROOM_LOWER]   # (y0, y1)
++RR_BLOCK_LOWER = (LOWER_WALL[1], RR_LOWER_ROOM[0], WEST_ROOM_X, RR_LOWER_ROOM[1])   # the west room's whole footprint
++
++
++def _rr_rooms(level):
++    """The pair on a level: [(name, interior rect, door (a0, a1) along y in the east wall)]. The block is split
++    north-south into two rooms; each door is on the block's east face at the shared wall's side, on whole studs
++    (the walk grid has a point on a 6-wide door's axis)."""
++    x0, y0, x1, y1 = RR_BLOCK_MAIN if level == "main" else RR_BLOCK_LOWER
++    t = RR_WALL
++    ym = (y0 + y1) / 2
++    ix0 = x0 + (t if level == "main" else 0)   # the lower block's west wall is the perimeter wall
++    s = (ix0, y0 + t, x1 - t, ym - t / 2)
++    n = (ix0, ym + t / 2, x1 - t, y1 - t)
++    sa, na = math.floor(s[3] - RR_DOOR), math.ceil(n[1])
++    return [("restroom S", s, (sa, sa + RR_DOOR)), ("restroom N", n, (na, na + RR_DOOR))]
+ 
+ 
++def _rr_fit(room, door):
++    """(stalls [rect], vanity rect, aisle target, aisle width): stalls along the west wall facing east, the aisle
++    in front of them, the vanity on the east wall beside the door with the backlit mirror over it."""
++    x0, y0, x1, y1 = room
++    n = min(RR_STALLS_MAX, int((y1 - y0) // RR_STALL_W))
++    sw = (y1 - y0) / n
++    stalls = [(x0, y0 + i * sw, x0 + RR_STALL_D, y0 + (i + 1) * sw) for i in range(n)]
++    if door[0] - y0 > y1 - door[1]:         # the door at the room's north end: the vanity south of it
++        vanity = (x1 - RR_VANITY_D, y0, x1, door[0])
++    else:
++        vanity = (x1 - RR_VANITY_D, door[1], x1, y1)
++    aisle = (x0 + RR_STALL_D + CLEAR_AISLE / 2, (y0 + y1) / 2)
++    return stalls, vanity, aisle, vanity[0] - (x0 + RR_STALL_D)
++
++
++def _lobby_pieces(level):
++    """The lift lobby's floor pieces on a level: (name, rect, approach face or None)."""
++    lx0, ly0, lx1, ly1 = LOBBY
++    west, _ = lift_shafts()
++    jamb = (LIFT_SIZE - LIFT_DOOR) / 2
++    a0, a1 = west[0][3] - jamb, west[1][1] + jamb          # the wall between the south and middle lift doors
++    mid, bl = (a0 + a1) / 2, (a1 - a0) - 1                 # half a stud of wall either side
++    out = [("lobby bench", (lx0, mid - bl / 2, lx0 + LOBBY_BENCH_D, mid + bl / 2), "E"),
++           ("lobby bench", (lx1 - LOBBY_BENCH_D, mid - bl / 2, lx1, mid + bl / 2), "W")]
++    fw = FIRE_DOOR_MAIN[1] - FIRE_DOOR_MAIN[0]
++    c0, c1 = (lx0 + 1, FIRE_DOOR_MAIN[0] - 1) if level == "main" else (AXIS_X - fw / 2, AXIS_X + fw / 2)
++    out.append(("lobby console", (c0, ly1 - LOBBY_CONSOLE_D, c1, ly1), "S"))
++    p = LOBBY_PLANTER
++    out.append(("lobby planter", (lx1 - p, ly1 - p, lx1, ly1), None))
++    if level == "lower":
++        out.append(("lobby planter", (lx0, ly1 - p, lx0 + p, ly1), None))
++    return out
++
++
++def _rr_register(level):
++    x0, y0, x1, y1 = RR_BLOCK_MAIN if level == "main" else RR_BLOCK_LOWER
++    t = RR_WALL
++    rooms = _rr_rooms(level)
++    ym = (y0 + y1) / 2
++    if level == "main":
++        reg(level, "restroom wall", x0, y0, x0 + t, y1, kind="solid")
++    for r in ((x0, y0, x1, y0 + t), (x0, ym - t / 2, x1, ym + t / 2), (x0, y1 - t, x1, y1)):
++        reg(level, "restroom wall", *r, kind="solid")
++    wall_with_openings(level, x1 - t, y0, x1, y1, [d for (_, _, d) in rooms], horizontal=False)
++    for (name, room, door) in rooms:
++        stalls, vanity, aisle, _ = _rr_fit(room, door)
++        reg(level, name + " stalls", stalls[0][0], stalls[0][1], stalls[-1][2], stalls[-1][3])
++        reg(level, name + " vanity", *vanity)
++        target(level, name + " (aisle)", [aisle])
++        target(level, name + " (vanity)", [front_point(vanity, "W")])
++    if level == "main":                     # the lane along the water stays a primary route beside the block
++        target(level, "lounge lane (restroom block)", [((x1 + CHANNEL_CUBES[0][0]) / 2, min(ym, CHANNELS[0][3]))],
++               CLEAR_PRIMARY)
++    for (name, r, f) in _lobby_pieces(level):
++        reg(level, name, *r)
++        if f:
++            target(level, name, [front_point(r, f)])
++
++
++def _rr_draw(v, level):
++    out = []
++    x0, y0, x1, y1 = RR_BLOCK_MAIN if level == "main" else RR_BLOCK_LOWER
++    lw = max(0.5, v.sc * 0.14)
++    out.append(v.rect(x0, y0, x1, y1, fill=POCHE))
++    for (name, room, door) in _rr_rooms(level):
++        out.append(v.rect(*room, fill="#e6e1d8"))
++        out.append(v.rect(x1 - RR_WALL - 0.2, door[0], x1 + 0.2, door[1], fill="#e6e1d8"))
++        out.append(v.line(x1, door[0], x1, door[1], stroke=WALNUT, stroke_width=lw * 3))
++        stalls, vanity, aisle, _ = _rr_fit(room, door)
++        for (sx0, sy0, sx1, sy1) in stalls:
++            out.append(v.rect(sx0, sy0, sx1, sy1, fill="#d3cbbd", stroke=INK, stroke_width=0.6))
++            out.append(v.circle((sx0 + sx1) / 2 - 0.6, (sy0 + sy1) / 2, 0.9, fill=PAPER, stroke=INK, stroke_width=0.5))
++            out.append(v.line(sx1, (sy0 + sy1) / 2 - 1.5, sx1, (sy0 + sy1) / 2 + 1.5, stroke=WALNUT,
++                              stroke_width=lw * 3))
++        out.append(v.rect(*vanity, fill=DARK_STONE, stroke=INK, stroke_width=0.6))
++        vx0, vy0, vx1, vy1 = vanity
++        nb = max(1, int((vy1 - vy0) // RR_BASIN_PITCH))
++        for i in range(nb):
++            out.append(v.circle((vx0 + vx1) / 2, vy0 + (i + 0.5) * (vy1 - vy0) / nb, 0.6, fill="#cfc8bc"))
++        out.append(v.line(vx1, vy0, vx1, vy1, stroke=LIGHT, stroke_width=lw * 4))   # the backlit mirror
++        out.append(v.text(aisle[0] + 1, aisle[1], "WC", size=max(6, v.sc * 1.6), fill=INK, weight=700, halo=False))
++    for (name, r, f) in _lobby_pieces(level):
++        fill = {"lobby bench": WALNUT, "lobby console": DARK_STONE, "lobby planter": PLANT}[name]
++        out.append(v.rect(*r, fill=fill, stroke=BRASS, stroke_width=0.5))
++    return out
++
++
++_main_plan_orig, _lower_plan_orig, _clearance_orig = main_plan, lower_plan, clearance_report
++
++
++def main_plan(v):
++    if RESTROOM_MAIN == "lounge-shift":     # the tree gives way: drawn under the block, its plinth not registered
++        global LOUNGE_TREE
++        LOUNGE_TREE = ((RR_BLOCK_MAIN[0] + RR_BLOCK_MAIN[2]) / 2, (RR_BLOCK_MAIN[1] + RR_BLOCK_MAIN[3]) / 2)
++    out, sec_y = _main_plan_orig(v)
++    OBST[:] = [o for o in OBST if o[1] != "lounge tree plinth"] if RESTROOM_MAIN == "lounge-shift" else OBST
++    _rr_register("main")
++    return out + _rr_draw(v, "main"), sec_y
++
++
++def lower_plan(v, sec_y):
++    out = _lower_plan_orig(v, sec_y)
++    _rr_register("lower")
++    return out + _rr_draw(v, "lower")
++
++
++def clearance_report():
++    _clearance_orig()
++    print(f"restrooms (main {RESTROOM_MAIN}, lower {RESTROOM_LOWER}):")
++    for level in ("main", "lower"):
++        b = RR_BLOCK_MAIN if level == "main" else RR_BLOCK_LOWER
++        print(f"  {level:5s} block x {b[0]}-{b[2]}, y {b[1]}-{b[3]} ({b[2] - b[0]:.1f} x {b[3] - b[1]:.1f})")
++        for (name, room, door) in _rr_rooms(level):
++            stalls, vanity, aisle, a = _rr_fit(room, door)
++            rx0, ry0, rx1, ry1 = room
++            st = "  ".join(f"{s[2] - s[0]:.2f}x{s[3] - s[1]:.2f}" for s in stalls)
++            vl = vanity[3] - vanity[1]
++            print(f"  {'ok ' if a >= CLEAR_AISLE - 1e-6 else 'LOW'} {level:5s} {name}: room {rx1 - rx0:.2f} x "
++                  f"{ry1 - ry0:.2f}, aisle {a:.2f} (need {CLEAR_AISLE}), door {door[1] - door[0]:.0f} at y "
++                  f"{door[0]}-{door[1]}, {len(stalls)} stalls {st}, vanity {vl:.1f} long "
++                  f"({max(1, int(vl // RR_BASIN_PITCH))} basins)")
++    b = RR_BLOCK_MAIN
++    cubes = CHANNEL_CUBES[0][0]
++    rows = [("main", "restroom block ↔ west channel cubes (lane)", cubes - b[2], CLEAR_PRIMARY),
++            ("main", "restroom block ↔ column A2", RING[1] - COL_R - b[3], CLEAR_COLUMN),
++            ("main", "restroom block ↔ nearest lounge piece",
++             b[1] - (LOUNGE_TREE[1] + LOUNGE_PLINTH / 2 if RESTROOM_MAIN == "lounge-north"
++                     else LOUNGE_Y[-1] + LOUNGE_SOFA_HALF), CLEAR_AISLE)]
++    if RESTROOM_MAIN == "lounge-shift":
++        rows.append(("main", "south lounge group ↔ column A1",
++                     LOUNGE_Y[0] - LOUNGE_SOFA_HALF - (RING[0] + COL_R), CLEAR_COLUMN))
++        rows.append(("main", "lounge groups apart", LOUNGE_Y[1] - LOUNGE_Y[0] - 2 * LOUNGE_SOFA_HALF, CLEAR_AISLE))
++    for (lv, n, gap, need) in rows:
++        print(f"  {'ok ' if gap >= need - 1e-6 else 'LOW'} {lv:5s} {gap:5.2f} (need {need:2d})  {n}")
++    for level in ("main", "lower"):
++        ps = _lobby_pieces(level)
++        benches = [r for (n, r, f) in ps if n == "lobby bench"]
++        gap = benches[1][0] - benches[0][2]
++        print(f"  {'ok ' if gap >= CLEAR_PRIMARY - 1e-6 else 'LOW'} {level:5s} {gap:5.2f} (need {CLEAR_PRIMARY})  "
++              f"lift lobby between the benches")
++
++
++# the lower pair replaces a west private room: its tables, screen front, sideboard and byeongpung go
++_keep = [k for k, r in enumerate(WEST_ROOMS) if r != RR_LOWER_ROOM]
++_in_room = lambda r: r[0] < WEST_ROOM_X and RR_LOWER_ROOM[0] <= r[1] and r[3] <= RR_LOWER_ROOM[1]
++WEST_ROOMS = tuple(WEST_ROOMS[k] for k in _keep)
++WEST_SCREEN_DOORS = tuple(WEST_SCREEN_DOORS[k] for k in _keep)
++WEST_ROOM_TABLES = tuple(WEST_ROOM_TABLES[k] for k in _keep)
++ROOM_SIDEBOARDS = tuple(r for r in ROOM_SIDEBOARDS if not _in_room(r))
++BYEONGPUNG = tuple(r for r in BYEONGPUNG if not _in_room(r))
++# --- end 5c3 ---
++
++
+ if __name__ == "__main__":
+     svg, W, H = build()
+     Path(sys.argv[1]).write_text(svg, encoding="utf-8")

@@ -1,0 +1,18 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1523,7 +1523,14 @@
+ 
+ 
+ # walnut service stations (item 8), one per dining area
+-STATIONS = ()                               # (x0, y0, x1, y1, face): face is the yaw of its open front
++STATIONS = ((60, CORE[3], 60 + STATION_L, CORE[3] + STATION_D, FACE_N),   # north: the core's blank north face
++            (INT_X - 0.5 - STATION_D, 18, INT_X - 0.5, 18 + STATION_L, FACE_W),   # south: the portal glass,
++                                            # south of the tables, east of B1
++            (INT_X - 0.5 - STATION_D, 132, INT_X - 0.5, 132 + STATION_L, FACE_W),   # core-side: the portal
++                                            # glass, between the centre column and the tables
++            (PORTAL_X1 + 0.5, 213, PORTAL_X1 + 0.5 + STATION_D, 213 + STATION_L, FACE_E))   # east wing: the
++                                            # portal glass at its north end, west of C3 (by the sliding opening it
++                                            # would close the only way north past C2 once the window ledge is in)
+ 
+ 
+ DINING_BOOTHS = BOOTHS_SOUTH + BOOTHS_CORE + BOOTHS_NORTH + BOOTHS_WING

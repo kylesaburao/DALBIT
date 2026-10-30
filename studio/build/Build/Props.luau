@@ -163,21 +163,6 @@ function Props.cut(m, x, y, z, yaw, food)
 	return Props.block(m, "Cut", x, y, z, D.CUT_L, D.CUT_W, D.CUT_H, yaw, food)
 end
 
--- Oak cutting board.
-function Props.board(m, x, y, z, yaw)
-	return Props.block(m, "Board", x, y, z, D.BOARD_L, D.BOARD_W, D.BOARD_T, yaw, P.Oak)
-end
-
--- Knife centred on (x, y), its stainless blade toward plan yaw `yaw` and its black handle behind.
-function Props.knife(m, x, y, z, yaw)
-	local l = D.KNIFE_L + D.KNIFE_HANDLE_L
-	local bx, by = toward(yaw, (l - D.KNIFE_L) / 2)
-	local top = Props.block(m, "Blade", x + bx, y + by, z, D.KNIFE_L, D.KNIFE_W, D.KNIFE_T, yaw, P.Stainless)
-	local hx, hy = toward(yaw, -(l - D.KNIFE_HANDLE_L) / 2)
-	return math.max(top, Props.block(m, "KnifeHandle", x + hx, y + hy, z, D.KNIFE_HANDLE_L, D.KNIFE_HANDLE_W,
-		D.KNIFE_HANDLE_T, yaw, P.Hood))
-end
-
 -- Stainless gastronorm tray with `food` heaped in it, GN_LIP in from its edges.
 function Props.gastronorm(m, x, y, z, yaw, food)
 	local top = Props.block(m, "Gastronorm", x, y, z, D.GN_L, D.GN_W, D.GN_H, yaw, P.Stainless)
