@@ -6,7 +6,8 @@ the code on `main` (d621dd6) and on `origin/5o` (cda5aa6); rows marked "(on 5o, 
 Lengths are in seconds, from the comments in `studio/build/Kit.luau` and the audio surveys
 (`docs/detail-notes/5d/audio-candidates.md`, and on 5o `docs/detail-notes/5o-atmos/audio-candidates.md`); "unknown"
 means the repo records none. An asset used in several zones is listed in each. The place's sound assets are all in
-`Kit.Sound.Assets`; the playlists are `Kit.Sound.Playlists`.
+`Kit.Sound.Assets`; the playlists are `Kit.Sound.Playlists`. To add or remove a music track, follow
+[adding-music.md](adding-music.md).
 
 ## Main floor DJ
 
