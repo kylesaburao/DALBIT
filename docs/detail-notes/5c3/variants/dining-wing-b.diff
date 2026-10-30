@@ -1,0 +1,26 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1496,9 +1496,20 @@
+ 
+ 
+ # east wing, under WING_RAFT
+-DINING_WING = tuple((WING_TABLE_X, y, 6, 0, SIDES_BOTH) for y in WING_TABLE_Y)
+-BOOTHS_WING = ()
+-BENCHES_WING = ()
++WING_BANQUETTE_X = PORTAL_X1 + 0.5 + BANQUETTE_DEPTH + BANQUETTE_GAP + TABLE_DEPTH / 2   # the bench on the
++                                            # portal glass (its line PORTAL_X1, half a stud thick), its tables
++                                            # BANQUETTE_GAP off it
++WING_BANQUETTE_Y = (39, 59, 79, 99, 140, 160, 180, 200)   # two runs of four at the north banquette's pitch (20),
++                                            # broken on the sliding opening and around C2
++DINING_WING = tuple((WING_BANQUETTE_X, y, 6, 1, SIDES_HIGH) for y in WING_BANQUETTE_Y)   # (5c3 wing b) the
++                                            # west glass banquette's tables, long axis y, chairs on the room side
++BOOTHS_WING = tuple((PLATE - GLASS_IN - SEAT_PITCH, y, 4, 0, FACE_W) for y in
++                    (40, 55, 70, 85, 100, 140, 155, 170, 185, 200))   # 4-seat booths on the east glass, back to
++                                            # back, mouths west onto the spine; clear of C1-C3 by CLEAR_COLUMN
++BENCHES_WING = ((PORTAL_X1 + 0.5, WING_BANQUETTE_Y[0] - TABLE_DEPTH, PORTAL_X1 + 0.5 + BANQUETTE_DEPTH,
++                  WING_BANQUETTE_Y[3] + TABLE_DEPTH),
++                (PORTAL_X1 + 0.5, WING_BANQUETTE_Y[4] - TABLE_DEPTH, PORTAL_X1 + 0.5 + BANQUETTE_DEPTH,
++                 WING_BANQUETTE_Y[7] + TABLE_DEPTH))   # the portal glass banquette, two runs
+ 
+ 
+ # window bar ledges (item 9): counters on the glass with bar stools facing the view, no grill; the east wing's

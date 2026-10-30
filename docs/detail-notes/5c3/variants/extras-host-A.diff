@@ -1,0 +1,132 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -372,6 +372,109 @@
+ CABANA_BAND = 1                             # depth of the cabana's top band
+ LAWN_RISE = 0.6
+ 
++# --- 5c3: extras ---
++# Main-floor and portal extras (phase 5c3, brief 08 §2 items 8 and 10): positions and walk targets only; the
++# pieces' own dimensions belong in Kit.Detail. Drawn, registered and reported by extras_main / extras_report.
++MEAT_FRIDGE = (HOST_DESK[2] + HWA_PIECE_GAP, HOST_DESK[1], HOST_DESK[2] + HWA_PIECE_GAP + AGING_CABINET_L, CORE[1])
++                                            # G3: the lit meat display fridge beside the host desk, as deep as the
++                                            # desk (so the desk's width-12 target keeps its 6), as long as HWA's
++                                            # dry-aging cabinet, a piece gap east of the desk
++COFFEE_BAR = (WORDMARK[2] - 3 * SEAT_PITCH, CORE[1] - HOST_DESK_D, WORDMARK[2], CORE[1])
++                                            # C9: the coffee and tea bar under the wordmark, west of the core door,
++                                            # as deep as the host desk, three grill-table seats long
++
++
++def extras_main(v):
++    """The 5c3 extras on the main floor and the portal: drawn, registered and given walk targets."""
++    out = []
++    L = lambda *a, **k: out.append(v.text(*a, **k))
++    r = MEAT_FRIDGE
++    out.append(v.rect(*r, fill="#f2d9c4", stroke=EMBER, stroke_width=1))
++    reg("main", "meat display fridge", *r)
++    L((r[0] + r[2]) / 2, r[1] - 2.2, "MEAT", size=7, weight=700, fill="#9a4f25", spacing=1)
++    r = COFFEE_BAR
++    out.append(v.rect(*r, fill=OAK, stroke=INK, stroke_width=1))
++    out.append(v.line(r[0], r[1], r[0], r[3], stroke=BRASS, stroke_width=1.4) if r[2] == CORE[0]
++               else v.line(r[0], r[1], r[2], r[1], stroke=BRASS, stroke_width=1.4))
++    reg("main", "coffee bar", *r)
++    face = "W" if r[2] == CORE[0] else "S"
++    target("main", "coffee bar", [front_point(r, face)])
++    L(r[0] - 3.2 if face == "W" else (r[0] + r[2]) / 2, (r[1] + r[3]) / 2 if face == "W" else r[1] - 2.2,
++      "COFFEE", size=7, weight=700, spacing=1, rotate=-90 if face == "W" else 0)
++    return out
++
++
++def extras_report():
++    """The 5c3 extras' measured clearances: each piece's nearest registered neighbour on its floor (the script has
++    no furniture-to-furniture check), and the named pairs that bind them."""
++    mine = ("meat display fridge", "waiting lounge", "coffee bar", "wine wall", "hall planter", "vase plinth",
++            "channel lantern", "kitchen pantry rack", "patio heater", "lawn game table", "lean rail", "telescope")
++    items = [o for o in OBST if o[0] == "main"]
++    print("extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)")
++    seen = set()
++    for o in items:
++        if o[1] not in mine or o[1] in seen:
++            continue
++        same = [p for p in items if p[1] == o[1]]
++        best = min(((rect_gap(p[3:], q[3:]), q[1]) for p in same for q in items
++                    if q[1] != o[1] and q[2] != "solid" and q[1] != "core"
++                    and not (CORE[0] <= q[3] and q[5] <= CORE[2] and CORE[1] <= q[4] and q[6] <= CORE[3])),
++                   default=(0, "-"))
++        seen.add(o[1])
++        print(f"  {o[1]:22} {best[0]:5.1f}  to {best[1]}")
++    def pt_gap(pt, names):
++        return min(math.hypot(max(0, q[3] - pt[0], pt[0] - q[5]), max(0, q[4] - pt[1], pt[1] - q[6]))
++                   for q in items if q[1] in names)
++    tgt = {t[1]: t[2][0] for t in TARGETS if t[0] == "main"}
++    pairs = []
++    if "WAIT_LOUNGE" in globals():
++        pairs.append(("waiting lounge ↔ stair-top target", pt_gap(tgt["stair top"], ("waiting lounge",)),
++                      CLEAR_PRIMARY / 2))
++        pairs.append(("waiting lounge ↔ kitchen (passage mouth)", KITCHEN[1] - WAIT_LOUNGE[3], CLEAR_AISLE)
++                     if WAIT_LOUNGE[2] == CORE[0] else
++                     ("waiting lounge ↔ core door jamb", CORE_DOOR[0] - WAIT_LOUNGE[2], 0))
++    pairs.append(("meat fridge ↔ host-desk target", pt_gap(tgt["host desk"], ("meat display fridge",)),
++                  CLEAR_PRIMARY / 2))
++    if "COFFEE_BAR" in globals():
++        pairs.append(("coffee bar ↔ stair-top target", pt_gap(tgt["stair top"], ("coffee bar",)), CLEAR_PRIMARY / 2))
++    if "WINE_WALL" in globals():
++        east = [q[3:] for q in OBST if q[0] == "main" and q[2] != "solid" and q[3] >= WINE_WALL[2]
++                and q[4] < WINE_WALL[3] and q[6] > WINE_WALL[1]]   # every piece east of it in its band, raised
++                                            # floors included: whatever the core-side layout is
++        if east:
++            pairs.append(("wine wall ↔ nearest piece east (route north)", min(rect_gap(WINE_WALL, t) for t in east),
++                          CLEAR_PRIMARY))
++    if "HALL_PLANTERS" in globals():
++        pairs.append(("hall planters ↔ stair-top target", pt_gap(tgt["stair top"], ("hall planter",)),
++                      CLEAR_PRIMARY / 2))
++        cubes = (VOID[0] - (CHANNELS[0][2] - CHANNEL_CUBE_INSET), CHANNELS[1][0] + CHANNEL_CUBE_INSET - VOID[2])
++        pairs.append(("west head planter ↔ stair void (as the cube rows)", VOID[0] - HALL_PLANTERS[0][2], round(cubes[0], 2)))
++        pairs.append(("stair void ↔ east head planter (as the cube rows)", HALL_PLANTERS[1][0] - VOID[2], round(cubes[1], 2)))
++        pairs.append(("vase plinths ↔ host-desk target", pt_gap(tgt["host desk"], ("vase plinth",)),
++                      CLEAR_PRIMARY / 2))
++        arm = (CROSS[0] - CROSS_ARM / 2, CROSS[1] - CROSS_SPAN / 2, CROSS[0] + CROSS_ARM / 2, CROSS[1] + CROSS_SPAN / 2)
++        pairs.append(("east head planter ↔ centre column's south arm (way to the portal)",
++                      rect_gap(HALL_PLANTERS[1], arm), CLEAR_PRIMARY))
++    if "PANTRY_RACK" in globals():
++        pairs.append(("kitchen east aisle at the pantry rack", PANTRY_RACK[0] - KITCHEN_ISLAND[2], CLEAR_AISLE))
++    if "GAME_TABLE" in globals():
++        cab = [q[3:] for q in items if q[1] == "cabana"]
++        gx, gy = GAME_TABLE
++        gr = (gx - GAME_REACH, gy - GAME_REACH, gx + GAME_REACH, gy + GAME_REACH)
++        west = [q[5] for q in items if q[1] == "terrace grill" and q[5] <= gr[0]]
++        lng = [q[3:] for q in items if q[1] == "loungers"]
++        tel = [(x - PEDESTAL_W / 2, y - PEDESTAL_W / 2, x + PEDESTAL_W / 2, y + PEDESTAL_W / 2) for (x, y) in TELESCOPES]
++        if cab:
++            pairs.append(("game table ↔ cabanas", min(rect_gap(gr, c) for c in cab), CLEAR_AISLE))
++        if west:
++            pairs.append(("game table ↔ terrace chairs (lawn lane)", gr[0] - max(west), CLEAR_AISLE))
++        if lng:
++            pairs.append(("telescopes ↔ loungers", min(rect_gap(t, q) for t in tel for q in lng), CLEAR_AISLE))
++            pairs.append(("loungers ↔ lean rail", min(rect_gap(r, q) for r in LEAN_RAILS for q in lng), CLEAR_AISLE))
++    for label, g, need in pairs:
++        print(f"  {'ok ' if g >= need - 1e-6 else 'LOW'} {g:5.1f} (need {need:2})  {label}")
++# --- end 5c3 ---
++
+ 
+ def attrs(a):
+     out = []
+@@ -1614,6 +1717,9 @@
+         for xx in range(INT_X, PORTAL_X1 + 1, 4):
+             out.append(v.circle(xx, yy, 0.45, fill=INK))
+ 
++    # --- 5c3: extras ---
++    out += extras_main(v)
++    # --- end 5c3 ---
+     out += columns(v)
+ 
+     # ---- labels
+@@ -2806,6 +2912,9 @@
+     Path(sys.argv[1]).write_text(svg, encoding="utf-8")
+     print(f"{W}x{H}")
+     clearance_report()
++    # --- 5c3: extras ---
++    extras_report()
++    # --- end 5c3 ---
+     corona_report()
+     umbra_spine_report()
+     walk_report()

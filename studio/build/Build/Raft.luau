@@ -56,8 +56,9 @@ local function holeFascia(m, h, zLow, zHigh, back)
 	Kit.box(m, "CutoutFascia_E", b[3], b[2], zLow, e[3], b[4], zHigh, P.Oak)
 end
 
--- Raft over rect with its underside at z: fascia, slats, glow diffuser, top panel and
--- one hanger near each corner up to zHang. cutouts (optional): plan rects inside the
+-- Raft over rect with its underside at z: fascia, slats with a brass cap SLAT_CAP long at
+-- each end (G2), glow diffuser, top panel and one hanger near each corner up to zHang: a rod
+-- with a turnbuckle TURNBUCKLE_RISE over the raft's top and a lock nut at each of its ends (G2). cutouts (optional): plan rects inside the
 -- raft's inner rect, each with FASCIA_T to spare, left open (e.g. around a column). Each
 -- has a fascia around it like the outer one, its lowest BRASS_LINE set back RECESS with a
 -- brass line centred on the set-back face (the deck edge's recessed line); slats, glow
@@ -74,14 +75,21 @@ function Raft.raft(folder, name, rect, z, zHang, cutouts)
 	Kit.box(m, "Fascia_N", x0, y1 - f, z, x1, y1, top, P.Oak)
 	Kit.box(m, "Fascia_W", x0, i[2], z, x0 + f, i[4], top, P.Oak)
 	Kit.box(m, "Fascia_E", x1 - f, i[2], z, x1, i[4], top, P.Oak)
+	local cap = D.SLAT_CAP
+	local zs = z + D.RAFT_SLAT_D
 	for n, c in slatCentres(x0, i[1], i[3]) do
 		for _, s in Surfaces.minus({ c - SLAT_W / 2, i[2], c + SLAT_W / 2, i[4] }, holes) do
-			Kit.box(m, "Slat" .. n, s[1], s[2], z, s[3], s[4], z + D.RAFT_SLAT_D, P.Oak, { decor = true })
+			-- a piece too short for its two caps stays plain oak
+			local c0 = s[4] - s[2] > 2 * cap and cap or 0
+			Kit.box(m, "Slat" .. n, s[1], s[2] + c0, z, s[3], s[4] - c0, zs, P.Oak, { decor = true })
+			if c0 > 0 then
+				Kit.box(m, "SlatCap", s[1], s[2], z, s[3], s[2] + cap, zs, P.Brass, { decor = true })
+				Kit.box(m, "SlatCap", s[1], s[4] - cap, z, s[3], s[4], zs, P.Brass, { decor = true })
+			end
 		end
 	end
-	local dz = z + D.RAFT_SLAT_D
 	for _, r in Surfaces.minus(i, holes) do
-		Kit.box(m, "GlowDiffuser", r[1], r[2], dz, r[3], r[4], dz + D.DIFFUSER_T, P.Glow, { decor = true })
+		Kit.box(m, "GlowDiffuser", r[1], r[2], zs, r[3], r[4], zs + D.DIFFUSER_T, P.Glow, { decor = true })
 		Kit.box(m, "TopPanel", r[1], r[2], top - D.TOP_PANEL_T, r[3], r[4], top, P.Oak)
 	end
 	local zLine = z + D.BRASS_LINE
@@ -106,7 +114,13 @@ function Raft.raft(folder, name, rect, z, zHang, cutouts)
 				end
 			end
 		end
-		Kit.box(m, "Hanger", hx - hh, hy - hh, top, hx + hh, hy + hh, zHang, P.Grate, { decor = true })
+		Kit.cylinder(m, "Hanger", hx, hy, top, zHang, hh, P.Grate, { decor = true })
+		local zt = top + D.TURNBUCKLE_RISE
+		local tl, nh, nut = D.TURNBUCKLE_L / 2, D.TURNBUCKLE_NUT_H, D.TURNBUCKLE_NUT / 2
+		Kit.cylinder(m, "Turnbuckle", hx, hy, zt - tl, zt + tl, D.TURNBUCKLE_R, P.Brass, { decor = true })
+		for _, zn in { zt - tl - nh, zt + tl } do
+			Kit.box(m, "TurnbuckleNut", hx - nut, hy - nut, zn, hx + nut, hy + nut, zn + nh, P.Grate, { decor = true })
+		end
 	end
 	return Kit.structural(flush(folder))
 end

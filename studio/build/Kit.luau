@@ -87,6 +87,11 @@ Kit.Palette = {
 	CharcoalWool = { M.Fabric, rgb(62, 60, 58) },      -- HWA lower upholstery: darker than the Charcoal walls, warmer than Hood
 	CognacLeather = { M.Leather, rgb(92, 58, 38) },    -- the reading nook's armchairs: a warm cognac against the charcoal
 	ExitGreen = { M.Neon, rgb(40, 160, 90) },          -- exit signs only, small and dim: the one exception to no painted accents
+	-- phase 5c3 (the user, items 7 and 23; starting values, shown at the end review)
+	OatmealLinen = { M.Fabric, rgb(196, 182, 156) },   -- main-floor upholstery (item 7): a warm oatmeal, darker than the
+	                                                   -- cabana cream so the seats read against the pale Oak
+	Celadon = { M.SmoothPlastic, rgb(150, 178, 158), Reflectance = 0.15 }, -- celadon vases and small ceramics only
+	                                                   -- (item 23): tilted cool so it still reads green under the 2800 K light
 }
 -- Which palette entry each piece uses, where the choice is a finish decision.
 Kit.Finish = {
@@ -176,6 +181,10 @@ Kit.Finish = {
 	UmbraWicker = { Kit.Palette.Fabric[1], Kit.Palette.Oak[2] }, -- UMBRA's fan blades: pale oak in a woven material
 	-- onggi glaze (item 21): Walnut's colour in the tableware's SmoothPlastic, a dark brown glaze, as ShaftCore composes
 	Onggi = { Kit.Palette.Ceramic[1], Kit.Palette.Walnut[2] },
+	-- the main floor and everything else (phase 5c3)
+	MainSeat = Kit.Palette.OatmealLinen,      -- main-floor upholstery: chairs, stools, booths, banquettes, cushions
+	Vase = Kit.Palette.Celadon,               -- the hall's celadon vases and the 2-tops' bud vases
+	Moon = { Kit.Palette.Fabric[1], Kit.Palette.Fabric[2] }, -- the hall's moon: the light shaft's cream core, backlit
 }
 -- Book spines on the bookcase shelves, in turn.
 Kit.Finish.Books = {
@@ -500,7 +509,6 @@ Kit.Detail = {
 	BUTCHER_BODY_H = 2.4,   -- butcher display: stainless body under the glass case
 	CASE_SHELF_T = 0.15,    -- butcher case inner shelf thickness
 	GLOW_LIP = 0.15,        -- stainless lip either side of the butcher case's glow strip, RECESS below the strip
-	TROUGH_L = 12,          -- trough hood length along the cooking line
 	TROUGH_D = 2.5,         -- trough hood depth across the line
 	TROUGH_H = 1,           -- trough hood height
 	TROUGH_CLEAR = 10,      -- trough hood underside above the work top
@@ -559,15 +567,6 @@ Kit.Detail = {
 	CUT_W = 0.7,            -- cut width
 	CUT_H = 0.25,           -- cut height: fits under the butcher case's glass top on a shelf tray
 	CUT_YAW = 12,           -- degrees: cuts and slices turned alternately either way, so a row looks laid by hand
-	BOARD_L = 3,            -- oak cutting board length
-	BOARD_W = 2,            -- board depth
-	BOARD_T = 0.15,         -- board thickness
-	KNIFE_L = 1.1,          -- knife blade length
-	KNIFE_W = 0.18,         -- blade width
-	KNIFE_T = 0.04,         -- blade thickness
-	KNIFE_HANDLE_L = 0.5,   -- knife handle length behind the blade
-	KNIFE_HANDLE_W = 0.12,  -- handle width
-	KNIFE_HANDLE_T = 0.08,  -- handle thickness
 	GN_L = 2,               -- gastronorm tray length
 	GN_W = 1.2,             -- gastronorm tray width
 	GN_H = 0.4,             -- gastronorm tray height
@@ -586,10 +585,6 @@ Kit.Detail = {
 	LINE_TOOL_CELLS = 4,    -- the cooking line's south bay: a crock and seasoning tins, one per cell
 	PASS_SLOTS = 12,        -- equal slots along the pass, one tray or bowl stack each
 	PASS_BOWL_SLOTS = 2,    -- slots at each end of the pass holding bowl stacks; the rest hold trays
-	SHELF_STACKS = 2,       -- plate stacks at the lower wall shelf's south end
-	SHELF_CELL = 2,         -- shelf length per plate stack
-	LOWER_BOTTLES = 6,      -- bottles on the lower wall shelf after its plate stacks
-	UPPER_BOTTLES = 12,     -- bottles along the upper wall shelf
 	BOTTLE_R = 0.2,         -- bottle body radius
 	BOTTLE_H = 0.65,        -- bottle body height
 	NECK_R = 0.08,          -- bottle neck radius
@@ -1286,6 +1281,806 @@ Kit.Detail.JOINT_SECTION = 1 / 4
 -- is wider than twice it).
 Kit.Detail.JOINT_REACH = Plan.INT_WALL
 assert(2 * Kit.Detail.JOINT_REACH < Plan.LIFT_DOOR, "Kit: JOINT_REACH would pair the ends either side of a door")
+
+-- ======== phase 5c3, Build/Dining: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- Main-floor dining (Build.Dining): its finish roles, each an existing Palette entry (one, DiningWear, an entry's
+-- material in another's colour, as ShaftCore and Onggi compose), and its sizes, each with its reason, derived where
+-- it relates to an existing value.
+-- Korean modern chairs', boosters' and counter stools' frames (item 7: slim walnut frames)
+Kit.Finish.DiningFrame = Kit.Palette.Walnut
+-- welts and piping on the oatmeal: a leather welt in the walnut frames' warm tone
+Kit.Finish.DiningPiping = Kit.Palette.CognacLeather
+Kit.Finish.DiningTrim = Kit.Palette.Brass          -- sabots, footrings, inlays, pulls, foot rails, bezels, nosings
+Kit.Finish.DiningJoinery = Kit.Palette.Oak         -- A3 through-tenon ends on the walnut frames
+-- A6 sit-zones: the linen a shade darker and greyer where it is sat on (the board-formed concrete's colour in the
+-- seat's Fabric)
+Kit.Finish.DiningWear = { Kit.Palette.OatmealLinen[1], Kit.Palette.Concrete[2] }
+Kit.Finish.DiningTop = Kit.Palette.BlackStone      -- grill table tops (README section 11: a dark stone top)
+Kit.Finish.DiningSteel = Kit.Palette.Stainless     -- grill wells, water pitchers
+Kit.Finish.DiningShadow = Kit.Palette.Hood         -- gas cabinets, the platform's recessed kick, the POS screen's body
+-- built-in booth and banquette benches and shelves, the platform's deck and risers (README section 12: built-in oak)
+Kit.Finish.DiningBench = Kit.Palette.Oak
+-- service stations (item 8: walnut), window ledges, sobans, byeongpung frames
+Kit.Finish.DiningWood = Kit.Palette.Walnut
+Kit.Finish.DiningPanel = Kit.Finish.Upholstery     -- the byeongpung's painted panels: the cream fabric, opaque
+Kit.Finish.DiningScreen = Kit.Palette.Glow         -- the POS display: the low-value glow, recessed in its bezel
+Kit.Finish.DiningStem = Kit.Palette.Greens         -- the bud vases' stems: colour from plants (section 7)
+Kit.Finish.DiningBloom = Kit.Palette.Ceramic       -- their single white blooms
+do
+	local d = Kit.Detail
+	-- benches (Fitout.loungeBanquette): booths and the glass banquettes
+	d.DINING_BENCH_BACK_D = Plan.BANQUETTE_DEPTH - (Plan.CLUB_BANQUETTE_D - Plan.CLUB_BANQUETTE_BACK) -- a bench's back,
+	                           -- frame and cushion, so its seat is as deep as ECLIPSE's banquette seats
+	d.DINING_BANQUETTE_BACK_H = Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T -- a glass banquette's back and its shelf: level with
+	                           -- the table tops, so the view over it stays open (a booth's back is BOOTH_BACK_H)
+	-- the floor-seating platform (G4, A16)
+	d.DINING_PLATFORM_RISE = Plan.STAIR_RISER -- its top over the floor: one stair riser, as 5c2's west platform
+	                           -- (WEST_PLATFORM_RISE)
+	-- the walnut service stations (item 8)
+	d.STATION_H = Plan.COUNTER_Z -- a station's top: a server's standing work top (SIDEBOARD_H is a private room's,
+	                           -- at table height)
+	d.STATION_DOORS = Plan.STATION_L / Plan.SEAT_PITCH -- its doors: one per place setting's length of it
+	d.STATION_DRAWERS = 2 * d.STATION_DOORS -- its drawers over them, two a door: cutlery, spoons and chopsticks,
+	                           -- napkins, menus
+	d.GALLERY_H = 0.3          -- the gallery rail round its top's back and ends: keeps plates and pitchers on
+	d.GALLERY_T = d.STRETCHER  -- its section: a stretcher's
+	d.GALLERY_RETURN = Plan.STATION_D / 2 -- its end returns: half the top's depth, so the front stays open
+	d.STATION_ITEMS = 7        -- pieces along its top: the POS, two plate stacks, a bowl stack, two pitchers, a
+	                           -- utensil box
+	d.STATION_CUPS = 2         -- water cups in front of each pitcher
+	d.PITCHER_R = 0.22         -- a water pitcher's radius
+	d.PITCHER_H = 0.5          -- its height
+	d.PITCHER_HANDLE = 0.06    -- its handle's section
+	d.PITCHER_SPOUT = 0.12     -- its spout's reach past the rim
+	d.POS_BASE_R = 0.2         -- the POS screen's stand: its base's radius
+	d.POS_STEM_H = 0.25        -- its stem's height
+	d.POS_W = 0.6              -- the screen's width
+	d.POS_H = 0.4              -- its height
+	d.POS_T = 0.05             -- its thickness
+	d.POS_TILT = 20            -- degrees it leans back from upright, toward the server
+	d.POS_BEZEL = 0.03         -- the screen's bezel round its display
+	-- the 2-tops' bud vases (B10)
+	d.VASE_R = 0.1             -- a bud vase's radius
+	d.VASE_H = 0.25            -- its body's height
+	d.VASE_NECK_R = 0.05       -- its neck's radius
+	d.VASE_NECK_H = 0.08       -- its neck's height
+	d.STEM_W = 0.02            -- the stem's section
+	d.STEM_H = 0.4             -- its height over the neck
+	d.BLOOM_R = 0.06           -- the bloom's radius
+	d.BLOOM_H = 0.05           -- its height
+	-- the table numbers' digits (L2), on the number plate's faces
+	d.TABLE_NUMBER_TEXT = 0.15 -- the digits' height: under the number plate's (NUMBER_PLATE_H), a margin round them
+end
+-- grill smoke (item 8; Furniture.grill's motion, run by the client motion script): faint puffs off the embers that rise
+-- into the hood and die at its rim
+Kit.Motion.SmokeTag = "AmbientSmoke" -- grill smoke ParticleEmitters
+Kit.Motion.SmokeRate = 3             -- puffs a second off a grill
+Kit.Motion.SmokeSpeed = 1.5          -- studs a second they rise: a slow drift into the hood's draught
+Kit.Motion.SmokeLife = (Plan.HOOD_Z[1] - Plan.TABLE_TOP_Z - Plan.TABLE_TOP_T) / Kit.Motion.SmokeSpeed -- seconds each
+                                     -- puff lives: it rises from the top to the hood's rim
+Kit.Motion.SmokeSize = 0.8           -- a puff's size
+Kit.Motion.SmokeTransparency = 0.9   -- fainter than the stone pots' steam
+-- (section end: Build/Dining)
+-- ======================================================================================================
+
+-- ======== phase 5c3, Build/Hall: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- The hall, host side and lounge (Build/Hall; docs/detail-notes/5c3/extras.md). Heights are above the main floor
+-- unless named otherwise. Entries of 5c2's block below (MIRROR_FRAME_W, FRAME_D, VITRINE_*) are read at build time.
+-- the main floor's wall datum: one board band over the door heads; the hall's hanji field and wine wall, the core's
+-- panelling and the columns' upper cladding band all stop at it
+Kit.Detail.WALL_DATUM = Plan.DOOR_H + Kit.Detail.BAND
+-- the moon (item 23: round, backlit; the third README section 8 curve exception): a disc on the core's south face
+Kit.Detail.MOON_D = 16                -- across (item 23)
+Kit.Detail.MOON_X = (Plan.CORE_DOOR[1] + Plan.CORE_DOOR[2]) / 2 -- on the entry axis: centred over the core door
+Kit.Detail.MOON_Z0 = Plan.Z_RAFT - Plan.Z_MAIN -- its bottom on the line the hall's rafts float on
+Kit.Detail.MOON_T = 0.4               -- the cream core's thickness
+Kit.Detail.MOON_GAP = 0.3             -- the core's back off the hanji grid's face: its mount hides behind it
+Kit.Detail.MOON_SKIN_GAP = 0.1        -- the glass skin in front of the core, as the light shaft's
+Kit.Detail.MOON_SKIN_T = 0.1          -- the skin's thickness
+Kit.Detail.MOON_MOUNT_R = Kit.Detail.MOON_D / 8 -- the dark mount behind the core: well inside its rim
+-- maria on the core's face, each {across, up, radius} as fractions of the moon's radius: a few soft darker patches
+Kit.Detail.MOON_MARIA = { { -0.3, 0.25, 0.22 }, { 0.22, 0.32, 0.15 }, { 0.08, -0.2, 0.28 }, { -0.28, -0.38, 0.12 } }
+Kit.Detail.MOON_MARE_T = 0.05         -- a mare's thickness on the core, inside the skin gap
+Kit.Detail.MOON_MARE_TONE = -12       -- its RGB step from the moon's cream: a faint grey
+-- the hanji field (item 8 art): an oak grid over backlit hanji on the core's south face, the moon set in it
+Kit.Detail.HANJI_Z1 = Plan.Z_SOFFIT - Plan.Z_MAIN - 2 * Kit.Detail.BAND -- two board bands under the soffit, clear
+                                      -- of architecture's crown ring there
+Kit.Detail.HANJI_COLS = 6             -- grid columns across the core's 48: 8 each, so the moon fills two exactly
+Kit.Detail.HANJI_ROWS = 3             -- grid rows: the moon spans the upper two
+Kit.Detail.HANJI_W = Kit.Detail.MULLION -- the grid's oak members, as a backlit panel's frame
+Kit.Detail.HANJI_D = Kit.Detail.MULLION_D -- their depth off the wall; the hanji sits at mid-depth
+do
+	local pitch = (Plan.CORE[3] - Plan.CORE[1]) / Kit.Detail.HANJI_COLS
+	local edge = (Kit.Detail.MOON_X - Kit.Detail.MOON_D / 2 - Plan.CORE[1]) / pitch
+	assert(edge == math.floor(edge) and Kit.Detail.MOON_D / pitch == math.floor(Kit.Detail.MOON_D / pitch),
+		"Kit: the moon must fill whole hanji columns")
+	assert(Kit.Detail.MOON_Z0 > Kit.Detail.WALL_DATUM and Kit.Detail.MOON_Z0 + Kit.Detail.MOON_D < Kit.Detail.HANJI_Z1,
+		"Kit: the moon must sit inside the hanji field")
+end
+-- L5, the hanji lantern wordmark over the waiting lounge's front, facing the top of the west flight
+Kit.Detail.LANTERN_W = 4              -- square in plan (extras Q6a)
+Kit.Detail.LANTERN_H = 10             -- tall: "달빛" stacked over "DALBIT"
+Kit.Detail.LANTERN_X = (Plan.WAIT_LOUNGE[1] + Plan.WAIT_LOUNGE[3]) / 2 -- centred on the waiting lounge
+Kit.Detail.LANTERN_Y = Plan.WAIT_LOUNGE[2] - Kit.Detail.LANTERN_W / 2 -- its north face on the lounge's front line
+Kit.Detail.LANTERN_Z0 = Kit.Detail.WALL_DATUM -- its bottom one band over the door heads (item 23: DOOR_H + 2)
+Kit.Detail.LANTERN_POST = 0.3         -- its oak posts' and rails' section
+Kit.Detail.LANTERN_SPLIT = 2.5        -- the "DALBIT" panel's height at the foot, under the middle rail
+Kit.Detail.LANTERN_CAP_T = 0.2        -- the oak lid and foot plate
+Kit.Detail.LANTERN_CABLE_R = 0.03     -- its two fine hanging cables to the soffit
+Kit.Detail.LANTERN_PPS = 10           -- its SurfaceGui pixels per stud: the letters are studs tall
+-- the waiting lounge (WAIT_LOUNGE): sofa, armchairs and table as Plan splits it; heights as the hall lounge's
+Kit.Detail.WAIT_ARMCHAIR_SEATS = 1    -- seats in each armchair (Fitout.loungeChair's opts.n)
+Kit.Detail.WAIT_ARM_W = 0.5           -- an armchair's arms on its 3-square footprint: a seat 2 wide between them
+Kit.Detail.LOUNGE_TABLE_SPOTS = 3     -- the waiting lounge table's spots along it: the menus, (open), the bud vase
+-- G3, the meat display fridge beside the host desk
+Kit.Detail.MEAT_FRIDGE_H = Plan.AVATAR_H -- as tall as a standing guest: the cuts at eye level
+Kit.Detail.MEAT_SHELVES = 2           -- shelves over its base: three levels of trays
+Kit.Detail.MEAT_TRAYS = 4             -- trays on each level: twelve (extras)
+Kit.Detail.MEAT_CUTS = 2              -- cuts on each tray, across the fridge's depth
+-- G8, the host desk's top: equal cells along the desk, west to east
+Kit.Detail.DESK_CELLS = 5             -- tablet, pen pot, mints, bell, menu holder
+Kit.Detail.TABLET_W = 0.9             -- the reservation tablet's long side
+Kit.Detail.TABLET_D = 0.6
+Kit.Detail.TABLET_T = 0.05
+Kit.Detail.TABLET_TILT = 20           -- degrees it leans back from upright on its stand
+Kit.Detail.TABLET_STAND = 0.25        -- its brass stand's foot, square
+Kit.Detail.TABLET_STAND_H = 0.3       -- the stand's height to the tablet's middle
+Kit.Detail.PENPOT_R = 0.12
+Kit.Detail.PENPOT_H = 0.3
+Kit.Detail.PENS = 3
+Kit.Detail.PEN_R = 0.02
+Kit.Detail.PEN_L = 0.45               -- a pen's length: it stands out of the pot
+Kit.Detail.MINT_BOWL_R = 0.3          -- the stone bowl of mints
+Kit.Detail.MINT_BOWL_H = 0.12
+Kit.Detail.MINTS = 4
+Kit.Detail.MINT_R = 0.05
+Kit.Detail.MINT_H = 0.04
+Kit.Detail.BELL_R = 0.18              -- the brass call bell: base, dome and knob
+Kit.Detail.BELL_H = 0.16
+Kit.Detail.BELL_KNOB = 0.04
+Kit.Detail.MENU_HOLDER_W = 0.5        -- the oak menu holder along the desk; the menus stand in it on edge
+Kit.Detail.MENU_HOLDER_H = 0.3
+Kit.Detail.MENU_STAND = 4             -- menus in the holder
+-- C9, the coffee and tea bar (COFFEE_BAR) with C2-C5: equal cells along it, south to north
+Kit.Detail.COFFEE_CELLS = 4           -- tea, espresso, the tap tower, the ice well and glass washer
+Kit.Detail.COFFEE_PANEL_T = 0.1       -- the oak back panel on the core's face behind it, up to DOOR_H
+Kit.Detail.COFFEE_RAIL_Z = 0.2        -- the wall speed rail's tray over the bar top, behind the taps and well
+Kit.Detail.COFFEE_RAIL_BOTTLES = 8    -- soju and brown bottles standing in it
+Kit.Detail.COFFEE_MIRROR_INSET = 0.6  -- the mirror's frame in from the panel's ends and top
+Kit.Detail.MIRROR_BEVEL_W = 0.08      -- C5: the bevel round the glass inside the brass frame
+Kit.Detail.MIRROR_BEVEL_D = 0.03      -- the bevel stands this much proud of the glass
+Kit.Detail.ESPRESSO_W = 1.8           -- the espresso machine along the bar
+Kit.Detail.ESPRESSO_D = 1.2
+Kit.Detail.ESPRESSO_H = 1.3
+Kit.Detail.ESPRESSO_GROUPS = 2        -- its brass group heads, each with a portafilter
+Kit.Detail.GROUP_R = 0.14
+Kit.Detail.PORTAFILTER_L = 0.5        -- the handle out from the group
+Kit.Detail.ESPRESSO_TRAY = 0.3        -- its drip tray out from the front
+Kit.Detail.GRINDER_W = 0.5            -- the grinder beside it, square
+Kit.Detail.GRINDER_H = 0.9
+Kit.Detail.HOPPER_R = 0.22
+Kit.Detail.HOPPER_H = 0.4
+Kit.Detail.KETTLE_R = 0.28            -- the kettle: body, lid, spout, handle
+Kit.Detail.KETTLE_H = 0.5
+Kit.Detail.KETTLE_SPOUT = 0.35
+Kit.Detail.TINS = 3                   -- tea tins
+Kit.Detail.TIN_R = 0.14
+Kit.Detail.TIN_H = 0.35
+Kit.Detail.CUP_STACKS = 2             -- cup-and-saucer stacks
+Kit.Detail.CUPS_PER_STACK = 3
+Kit.Detail.CUP_R = 0.13
+Kit.Detail.CUP_H = 0.16
+Kit.Detail.SAUCER_R = 0.22
+Kit.Detail.SAUCER_T = 0.03
+Kit.Detail.TAP_BRAND_W = 0.3          -- C4: a branded tap handle's face: wide enough for its name
+Kit.Detail.TAP_BRAND_H = 0.8
+Kit.Detail.TAP_BRAND_T = 0.12
+Kit.Detail.TAP_BRAND_PITCH = 0.6      -- between the two taps
+Kit.Detail.TAP_BRAND_PPS = 4 * Kit.Detail.WORDMARK_PPS -- the handle is small: four times the wordmark's density
+Kit.Detail.ICE_WELL_W = 1.2           -- the drop-in ice well along the bar (WELL_D high over the top)
+Kit.Detail.GLASS_WASHER = 1.4         -- the countertop glass washer, a cube
+Kit.Detail.TEA_SPOTS = 3              -- the tea cell's spots along the bar: the kettle, the tins, the cups
+-- the mirror's foot over the bar top: clear over the espresso machine with its cups warming on it (the tallest piece
+-- against the panel)
+Kit.Detail.COFFEE_MIRROR_SILL = Kit.Detail.ESPRESSO_H + Kit.Detail.BRASS_LINE + Kit.Detail.SAUCER_T + Kit.Detail.CUP_H
+	+ Kit.Detail.SEAM_W
+assert(Kit.Detail.COFFEE_MIRROR_SILL > Kit.Detail.COFFEE_RAIL_Z + Kit.Detail.BOTTLE_H + Kit.Detail.NECK_H
+	and Kit.Detail.COFFEE_MIRROR_SILL > Kit.Detail.GRINDER_H + Kit.Detail.HOPPER_H, "Kit: the coffee bar's mirror sill")
+-- G6, the living wall on the core's west face over the coffee bar, from DOOR_H up to the raft line
+Kit.Detail.LIVING_TROUGH_D = 1        -- its trough at the foot (extras)
+Kit.Detail.LIVING_TROUGH_H = 0.8
+Kit.Detail.LIVING_FRAME_W = Kit.Detail.MULLION -- its dark bronze frame's members
+Kit.Detail.LIVING_FRAME_D = 0.8       -- their depth off the wall: the clumps sit inside it
+Kit.Detail.LIVING_CELL = 1.6          -- the planting grid's pitch
+Kit.Detail.LIVING_CLUMP = { 1.2, 1.8 } -- a clump's side, between these
+Kit.Detail.LIVING_CLUMP_D = { 0.5, 0.8 } -- its depth off the wall, between these
+assert(Kit.Detail.LIVING_CLUMP[2] < Kit.Detail.JOINT_ASPECT * Kit.Detail.LIVING_CLUMP_D[1],
+	"Kit: a living-wall clump must not read as a panel to the joints gate")
+Kit.Detail.LIVING_SEED = 2100
+Kit.Detail.LIVING_SWAY_EVERY = 3      -- every third clump sways (K3)
+-- G7, the lit wine wall on the core's east face, up to the hall's datum
+Kit.Detail.WINE_PLINTH_H = 0.8        -- its dark-stone plinth
+Kit.Detail.WINE_CAP_H = 0.6           -- its bronze cap
+Kit.Detail.WINE_END_T = 0.4           -- its bronze end panels
+Kit.Detail.WINE_FRAME_W = Kit.Detail.MULLION -- the front frame and mullions, as the facade's
+Kit.Detail.WINE_FRAME_D = Kit.Detail.MULLION
+Kit.Detail.WINE_BAYS = 6              -- bays along its 26
+Kit.Detail.WINE_ROWS = 6              -- shelves of lying bottles in each bay
+Kit.Detail.WINE_PER_ROW = 7           -- bottles on each shelf: 252 in all (budget 370 for the wall)
+Kit.Detail.WINE_UPRIGHT_T = 0.2       -- the oak uprights behind the mullions
+Kit.Detail.WINE_BOTTLE_R = 0.18       -- a lying wine bottle's radius; its length fills the cellar's depth
+Kit.Detail.WINE_GLOWS = 3             -- the back glow's pieces, each with its CaseGlow light toward the room
+-- the head planters (HALL_PLANTERS): board-formed concrete with a brass line, planting, a small tree and two ferns
+Kit.Detail.HEAD_PLANTER_H = Kit.Detail.CUBE_HIGH -- as the high stepping stones: the last stone grows a tree
+Kit.Detail.HEAD_RIM = 0.25            -- the rim round the planting, PLANTER_GRASS_DROP over the soil
+Kit.Detail.HEAD_GRASS_T = 0.1         -- the low planting's layer on the soil
+-- the head planters' small trees (Fitout.tree's spec)
+Kit.Detail.HEAD_TREE_H = 7            -- height of the stems over the planting: a small tree, under the rafts' line
+Kit.Detail.HEAD_TREE_TRUNK = 0.3      -- stem section at the base
+Kit.Detail.HEAD_TREE_STEMS = 2
+Kit.Detail.HEAD_TREE_LEVELS = 3
+Kit.Detail.HEAD_TREE_LEAN = 10        -- degrees: lean, kink and branch keep the canopy over its planter's lane side
+Kit.Detail.HEAD_TREE_KINK = 10        -- degrees
+Kit.Detail.HEAD_TREE_BRANCH = 30      -- degrees
+Kit.Detail.HEAD_TREE_BRANCH_LEN = 0.6 -- branch length as a fraction of its stem segment
+Kit.Detail.HEAD_TREE_TAPER = 0.7      -- section ratio from one level to the next (and stem to branch)
+Kit.Detail.HEAD_TREE_SEED = 2111      -- the tree in planter i grows from seed HEAD_TREE_SEED + i
+Kit.Detail.HEAD_TREE_FOLIAGE = 0.9    -- a foliage cube's side on every tip
+Kit.Detail.FERN_FRONDS = 5            -- fronds round a fern's root
+Kit.Detail.FROND_L = 0.9
+Kit.Detail.FROND_W = 0.25
+Kit.Detail.FROND_T = 0.05
+Kit.Detail.FROND_PITCH = 35           -- degrees a frond arches out from upright
+Kit.Detail.FERN_INSET = 0.7           -- a fern's root in from its planter's end
+-- the celadon vase plinths (VASE_PLINTHS), west to east
+Kit.Detail.VASE_PLINTH_H = { 2.4, 3, 2.7 } -- staggered tops, so the three read as a group
+Kit.Detail.VASE_SCALE = { 1, 1.25, 0.9 } -- each vase's size against VASE_PROFILE
+-- a maebyeong's profile from its foot up, each {radius, height}: a broad shoulder, a short neck and a lip
+Kit.Detail.VASE_PROFILE = { { 0.22, 0.1 }, { 0.32, 0.35 }, { 0.42, 0.5 }, { 0.36, 0.3 }, { 0.16, 0.2 }, { 0.2, 0.06 } }
+Kit.Detail.BUD_VASE_SCALE = 0.4       -- the bud vase on the waiting lounge's table: the same profile, small
+-- G5, the seokdeung (CHANNEL_LANTERNS) standing in the channels, heights over the floor
+Kit.Detail.SEOK_BASE_TOP = 0.4        -- its base, the plan's square, up out of the water
+Kit.Detail.SEOK_SHAFT = 0.6           -- its shaft, square
+Kit.Detail.SEOK_SHAFT_TOP = 1.8
+Kit.Detail.SEOK_DECK = 1.4            -- the platform under the firebox, square
+Kit.Detail.SEOK_DECK_T = 0.3
+Kit.Detail.SEOK_POST = 0.25           -- the firebox's corner posts
+Kit.Detail.SEOK_BOX_H = 0.9           -- the firebox's height
+Kit.Detail.SEOK_CORE = 0.6            -- its glowing core, square
+Kit.Detail.SEOK_EAVE = 1.8            -- the roof's eave, square
+Kit.Detail.SEOK_EAVE_T = 0.3
+Kit.Detail.SEOK_ROOF = 1              -- the roof's upper step, square
+Kit.Detail.SEOK_ROOF_T = 0.35
+Kit.Detail.SEOK_FINIAL = 0.3
+Kit.Detail.SEOK_FINIAL_H = 0.35
+-- G5 lotus: pads floating in the gaps between cubes (gap i lies between cubes i and i + 1), per channel west to east
+Kit.Detail.LOTUS_GAPS = { { 3, 6, 8 }, { 2, 5, 7 } } -- off the lanterns' end gaps, staggered between the channels
+Kit.Detail.LOTUS_PAD_R = { 0.6, 0.45 } -- two pads a gap, one in each half of the channel
+Kit.Detail.LOTUS_PAD_T = 0.05
+Kit.Detail.LOTUS_FLOWER_R = 0.22      -- a flower on the larger pad of every other gap
+Kit.Detail.LOTUS_FLOWER_H = 0.15
+Kit.Detail.LOTUS_HEART_R = 0.08
+Kit.Detail.LOTUS_SEED = 2100
+-- G2, raft detail (Build/Raft)
+Kit.Detail.SLAT_CAP = 0.2             -- a brass cap's length at each slat end
+Kit.Detail.TURNBUCKLE_R = 0.12        -- the turnbuckle on each hanger rod
+Kit.Detail.TURNBUCKLE_L = 0.8
+Kit.Detail.TURNBUCKLE_RISE = 4        -- its middle over the raft's top: seen from the floor beside the raft
+Kit.Detail.TURNBUCKLE_NUT = 0.3       -- the lock nuts at its ends, square
+Kit.Detail.TURNBUCKLE_NUT_H = 0.12
+-- lights: all hidden (README section 9) and unshadowed (small accents, or inside a lit part)
+-- the living wall's washer in its trough's lip, shining up the planting to the raft line
+Kit.Light.LivingWash = { class = "SurfaceLight", Face = Enum.NormalId.Top, Brightness = 1,
+	Range = Plan.Z_RAFT - Plan.Z_MAIN - Plan.DOOR_H, Angle = 45, Shadows = false }
+-- the moon's core lights its glass skin like the light shaft (item 23), with the shaft's brightness and reach;
+-- nothing stands in front of it to shadow
+Kit.Light.Moon = { class = "SurfaceLight", Brightness = Kit.Light.Shaft.Brightness, Range = Kit.Light.Shaft.Range,
+	Shadows = false }
+-- a seokdeung's fire: half an ember light, a small pool on the water
+Kit.Light.Seokdeung = { class = "PointLight", Color = Kit.LightColorEmber,
+	Brightness = Kit.Light.EmberLight.Brightness / 2, Range = Kit.Light.EmberLight.Range, Shadows = false }
+-- the hanji lantern's light inside its paper (a part with a light inside casts no shadow): a table lamp's
+-- brightness, reaching from its middle down to the floor
+Kit.Light.Lantern = { class = "PointLight", Brightness = Kit.Light.Lamp.Brightness,
+	Range = Kit.Detail.LANTERN_Z0 + Kit.Detail.LANTERN_H / 2, Shadows = false }
+-- finishes
+Kit.Finish.HallMirror = Kit.Palette.Water        -- C5: the coffee bar's mirror, a smoked mirror as HWA's
+Kit.Finish.CoffeeBumper = Kit.Palette.CognacLeather -- C2: the bar's padded bumper, warm leather on pale oak
+Kit.Finish.RugLine = Kit.Palette.CharcoalWool    -- the main-floor rugs' inlay lines
+Kit.Finish.Hanji = Kit.Finish.Screen             -- the hanji field: the translucent cream screen fabric
+Kit.Finish.LanternPaper = Kit.Finish.Upholstery  -- L5's paper: the cream fabric, opaque, round its light
+Kit.Finish.Seokdeung = Kit.Palette.Concrete      -- G5's stone lanterns
+-- the wine wall's bottles in turn: dark glass and brown glass, opaque (Roblox draws nothing transparent behind Glass)
+Kit.Finish.WineBottles = { Kit.Palette.Water, Kit.Finish.BarBrown }
+-- the living wall's clumps, picked in turn by its seed: colour from plants (section 7)
+Kit.Finish.LivingWall = { Kit.Palette.Foliage, Kit.Palette.Greens, Kit.Palette.Lawn }
+-- (section end: Build/Hall)
+-- ======================================================================================================
+
+-- ======== phase 5c3, Build/Service: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- the ripple sheets' motion (K2), slow and small
+Kit.Motion.RippleTag = "AmbientRipple" -- the channels' ripple sheets
+Kit.Motion.RippleAmplitude = 0.03      -- studs a sheet bobs either way
+Kit.Motion.RipplePeriod = 6            -- seconds: one bob and back
+Kit.Motion.RippleTilt = 0.3            -- degrees a sheet tilts either way about its long axis: the sheen moves
+do
+	local d = Kit.Detail
+	-- the kitchen (H1-H6)
+	d.LINE_UNITS = 4           -- the cooking line's appliances (the user's answer): griddle, range, stockpot range, griddle
+	d.TROUGH_L = d.LINE_UNITS * d.LINE_UNIT -- the trough hood covers the whole line
+	d.RANGE_BURNERS = 6        -- a range's burners, in two columns on its plate (a six-burner range)
+	d.GRIDDLE_KNOBS = 3        -- a griddle's knobs: one per heat zone across it
+	d.RANGE_BURNER_R = 0.45          -- a burner ring's radius: three fit along a LINE_UNIT plate with a margin
+	d.RANGE_BURNER_H = 0.15          -- its height over the plate (the pans on a range stand on it)
+	d.GREASE_W = 0.3           -- a griddle's grease lip along its plate's front edge: width
+	d.GREASE_H = 0.1           -- its height over the plate
+	d.LINE_KNOB = 0.2               -- a knob's side on the knob rail (KNOB_RAIL_H high)
+	d.LINE_KNOB_D = 0.15            -- how far it stands off the rail
+	d.FRIDGE_DISPLAY_W = 0.8          -- a fridge's (and the dishwasher's) temperature display: width
+	d.FRIDGE_DISPLAY_H = 0.4          -- its height
+	d.FRIDGE_DISPLAY_T = 0.05         -- its thickness off the door
+	d.BUTCHER_BLOCK_IN = 0.5   -- the butcher block (H5) in from the island's edges and its middle line
+	d.BUTCHER_BLOCK_H = 0.6            -- its height over the work top: a thick end-grain block
+	d.BUTCHER_BLOCK_TILE = 2           -- its end-grain squares' side, about
+	d.BUTCHER_BLOCK_TONE = 8           -- RGB step of alternate squares either way: the end grain reads, the oak stays oak
+	d.KNIFE_BLOCK_W = 0.6      -- the knife block on the butcher block: along plan x
+	d.KNIFE_BLOCK_D = 1.2      -- along plan y
+	d.KNIFE_BLOCK_H = 0.8      -- its height
+	d.KNIFE_BLOCK_IN = 0.4     -- in from the butcher block's east edge
+	d.CLEAVERS = 3             -- cleaver handles standing in it
+	d.CLEAVER_HANDLE = 0.5     -- a handle's length out of the block
+	d.CLEAVER_HANDLE_W = 0.12  -- its section
+	d.STEEL_R = 0.05           -- the sharpening steel's radius
+	d.STEEL_L = 1              -- its length out of the block
+	d.DISH_D = 2.4             -- the dish pit's (H4) dishwasher across the island (plan y)
+	d.DISH_IN = 0.3            -- it and its rack stacks in from the island's north and end edges
+	d.DISH_GAP = 0.2           -- between the dishwasher and a rack stack
+	d.DISH_H = 2.2             -- the dishwasher's body over the work top
+	d.DISH_HOOD_H = 0.4        -- its hood over the body
+	d.DISH_HOOD_OVER = 0.1     -- the hood's overhang round the body
+	d.DISH_CURTAIN_T = 0.05    -- the dark strip curtain at each end, off the body
+	d.DISH_CURTAIN_IN = 0.3    -- its edges in from the body's edges and top
+	d.DISH_RACK_S = 1.8             -- a dish rack's side (the island's rack stacks)
+	d.DISH_RACK_H = 0.35            -- a rack's height
+	d.DISH_RACK_STACK = 4           -- racks a stack
+	d.DISH_RACK_TONE = 10           -- RGB step of alternate racks either way, so the stack reads as racks
+	d.MEAT_RAIL_OFF = 1.5      -- the meat rail (H5) off the butcher case's kitchen face, over the aisle
+	d.MEAT_RAIL_IN = 1         -- its rods in from the case's ends
+	d.MEAT_RAIL_W = 0.2        -- its section
+	d.RACK_HOOK_L = 0.4             -- a meat or pot hook's drop
+	d.RACK_HOOK_W = 0.06            -- its section
+	d.MEAT_CUTS = 8            -- hanging cuts along the rail
+	d.MEAT_CUT_W = 0.7         -- a hanging cut's width along the rail
+	d.MEAT_CUT_D = 0.4         -- its depth
+	d.MEAT_CUT_L = 1.4         -- its length; its bottom stays above head height (the wall shelves' clearance)
+	d.POT_RACK_IN = 2          -- the pot rack (H3) in from the island's edges
+	d.POT_RACK_W = 0.15        -- its frame's section
+	d.POT_RACK_ROD = 0.1       -- its rods' section: two thirds of the frame's and over the hooks', so neither pairs
+	                           -- with them at the joints gate
+	d.POTS_PER_SIDE = 3        -- pots along each of its sides along plan x
+	d.HANGING_POT_R = 0.5              -- a stock pot's radius, and a saucepan's (in turn)
+	d.HANGING_POT_R_SMALL = 0.35
+	d.HANGING_POT_H = 0.6              -- a hanging pot's height; its bottom stays above head height
+	d.HANGING_POT_HANDLE = 0.6         -- its handle's length out from the rim
+	d.HANGING_POT_HANDLE_T = 0.08      -- its handle's thickness
+	d.GANTRY_IN = 0.6          -- the pass's heat-lamp gantry (H2): its posts in from the pass's ends
+	d.GANTRY_W = 0.2           -- its section
+	d.GANTRY_H = 2.6           -- its bar's top over the pass top: the lamps clear the plates and the hands under them
+	d.HEAT_LAMPS = 6           -- heat lamps along it
+	d.HEAT_LAMP_DROP = 0.4     -- a lamp's cord under the bar
+	d.HEAT_LAMP_H = 0.5        -- its shade's height
+	d.HEAT_LAMP_R = 0.35       -- its shade's radius
+	d.HEAT_LAMP_WALL = 0.05   -- its lens in from the shade's rim
+	d.HEAT_LAMP_CORD = 0.04         -- a cord's section
+	d.TICKET_RAIL_D = 0.08     -- the ticket rail on the bar's kitchen face: depth
+	d.TICKET_RAIL_H = 0.15     -- its height
+	d.ORDER_TICKETS = 8        -- order tickets on it; far enough apart that no two read as one strip with a gap
+	d.ORDER_TICKET_W = 0.35    -- an order ticket's width
+	d.ORDER_TICKET_H = 0.5     -- its length hanging under the rail
+	d.ORDER_TICKET_T = 0.02    -- its thickness
+	d.PRINTER_W = 0.6          -- the ticket printer on the pass: along the pass
+	d.PRINTER_D = 0.6          -- across it
+	d.PRINTER_H = 0.4          -- its height
+	d.PRINTER_GAP = 0.3        -- in from the gantry's east post
+	d.PRINTER_PAPER = 0.25     -- its ticket's width: narrower than a hung ticket, so the two never read as one run
+	d.PRINTER_PAPER_L = 0.3    -- its length out of the printer
+	d.WALKIN_GAP = 1           -- the walk-in door's frame north of the counter-wall piece on the east wall
+	d.WALKIN_W = 4             -- its frame's outer width
+	d.WALKIN_HEAD_CLEAR = 0.2  -- its head under the lower wall shelf
+	d.WALKIN_H = Plan.AVATAR_H + d.WALL_SHELF_CLEAR - d.WALKIN_HEAD_CLEAR -- its head over the floor
+	d.WALKIN_FRAME_W = 0.3     -- its frame's members' width
+	d.WALKIN_FRAME_D = 0.25    -- their depth off the wall
+	d.WALKIN_DARK_T = 0.05     -- the dark panel in the opening, off the wall
+	d.CURTAIN_STRIP_W = 0.7            -- a strip curtain strip's width
+	d.CURTAIN_STRIP_PITCH = 0.6        -- strips about this far apart, so neighbours overlap
+	d.CURTAIN_STRIP_T = 0.04           -- a strip's thickness
+	d.CURTAIN_STRIP_STEP = 0.07        -- alternate strips this much further off the panel: past a strip's thickness and
+	                           -- JOINT_TOL, so overlapping strips never touch
+	d.CURTAIN_STRIP_HEM = 0.3          -- the strips' hem over the floor
+	d.WALKIN_LEAF_T = 0.3      -- the parked leaf's thickness
+	d.WALKIN_LEAF_GAP = 0.05   -- its gap over the floor
+	d.WALKIN_KICK_T = 0.03      -- its kick plate's thickness (KICK_PLATE_H high)
+	d.WALKIN_HINGES = 3        -- hinges on its jamb edge
+	d.WALKIN_HINGE_D = 0.08           -- a hinge's depth off the leaf
+	d.WALKIN_HINGE_H = 0.4            -- its height
+	d.WALKIN_HINGE_W = 0.15           -- its width
+	d.WALKIN_HANDLE_Z = 3.4    -- the lever handle's middle over the floor: a standing avatar's hand
+	d.WALKIN_HANDLE_IN = 0.4   -- in from the leaf's free edge
+	d.WALKIN_HANDLE_L = 1.2    -- its length
+	d.HAND_SINK_W = 2          -- the wall-hung hand sink along the wall
+	d.HAND_SINK_D = 0.8        -- its depth off the wall (the east aisle keeps 6.4)
+	d.HAND_SINK_H = 1.2        -- its body under the rim (its rim at COUNTER_Z)
+	d.HAND_SINK_RIM = 0.15     -- its rim round the basin
+	d.HAND_BASIN_D = 0.5       -- the basin's depth under the rim
+	d.HAND_DISPENSER_Z = 1.2        -- the soap and towel dispensers' bottoms over the sink's rim
+	d.HAND_DISPENSER_D = 0.3        -- their depth off the wall
+	d.HAND_DISPENSER_W = 0.4        -- the soap dispenser's width
+	d.HAND_DISPENSER_H = 0.6        -- its height
+	d.HAND_TOWEL_W = 0.8            -- the towel dispenser's width
+	d.HAND_TOWEL_H = 0.9            -- its height
+	d.STOCKPOT_R = 0.65        -- a stockpot's radius (H6): two fit along a range's plate
+	d.STOCKPOT_H = 1.2         -- its height
+	d.PANTRY_JARS = 8          -- onggi jars of gochujang and doenjang along the lower pantry shelf (H3)
+	d.PANTRY_JAR_R = 0.45      -- a jar's radius: inside the shelf's depth
+	d.PANTRY_JAR_H = 0.9       -- its height
+	d.RICE_SACKS = 4           -- rice sacks on the south half of the upper shelf
+	d.PANTRY_TINS = 6          -- seasoning tins on its north half
+	d.RICE_SACK_W = 1          -- a sack along the shelf
+	d.RICE_SACK_D = 0.8        -- across it: inside the shelf's depth
+	d.RICE_SACK_H = 1          -- its height
+	d.SACK_NECK = 0.3          -- its tied neck's side
+	d.SACK_NECK_H = 0.25       -- the neck's height
+	d.DISH_PLATE_STACKS = 2    -- plate stacks on each rack stack (the plates moved from the wall shelf)
+	-- the terrace and portal (J1, J4, J6)
+	d.HEATER_BASE_T = 0.2      -- a patio heater's base plate (and a telescope's)
+	d.HEATER_POST = 0.3        -- its post's section
+	d.HEATER_HEAD_Z = Plan.AVATAR_H + 1 -- its burner head's bottom: a stud over a standing head
+	d.HEATER_HEAD_H = 1.2      -- the burner head's height
+	d.HEATER_CORE = 0.5        -- its ember core's side
+	d.HEATER_BAR = 0.06        -- a grille bar's section
+	d.HEATER_BARS = 3          -- grille bars each side
+	d.HEATER_CAP = 2.4         -- the reflector cap's side
+	d.HEATER_CAP_T = 0.15      -- its thickness
+	d.HEATER_FINIAL = 0.2      -- the finial's height
+	d.STRING_CLEAR = 2         -- the light strings' lowest point over a door's height and a cabana's top (the user's
+	                           -- DOOR_H + 2)
+	d.STRING_SAG = 1.5         -- a string's sag at mid-span
+	d.STRING_SEGS = 6          -- straight wire pieces along a string
+	d.STRING_WIRE = 0.06       -- the wire's section
+	d.STRING_BULB_PITCH = 3    -- bulbs about this far apart
+	d.STRING_BULB = 0.25              -- a bulb's side
+	d.STRING_BULB_DROP = 0.2          -- a bulb's centre under the wire
+	d.STRING_PLATE = 0.4       -- a string's eye plate on the glass line: side
+	d.STRING_PLATE_T = 0.05    -- its thickness
+	d.BLANKET_W = 1.8          -- a folded throw over a chair's back: width (the chair is CHAIR_W)
+	d.BLANKET_T = 0.08         -- its thickness
+	d.BLANKET_FALL = 1         -- its fall down the back's front
+	d.BLANKET_FALL_BACK = 1.6  -- its fall behind the chair
+	-- the Korean chair's back cushion front face, from the chair's centre along its facing (Furniture's koreanChair:
+	-- the back legs' centre, half a leg, the back pad)
+	d.CHAIR_BACK_FRONT = -(Plan.CHAIR_DEPTH / 2 - d.STOOL_LEG_INSET - d.STOOL_LEG / 2) + d.STOOL_LEG / 2 + d.BACK_PAD_T
+	d.LOUNGER_RAIL = 0.25      -- a lounger's frame rails: width
+	d.LOUNGER_RAIL_H = 0.3     -- their depth
+	d.LOUNGER_LEG = 0.35       -- its legs' section: a third thicker than the rails
+	d.LOUNGER_SLATS = 6        -- slats across inside the frame
+	d.LOUNGER_SLAT_T = 0.1     -- their thickness, on the frame
+	d.LOUNGER_SLAT_GAP = 0.15  -- between slats
+	d.LOUNGER_TOWEL_R = 0.2            -- the rolled towel's radius
+	d.UMBRELLA_GAPS = { 1, 4 } -- each lounger row's umbrellas stand in the gaps after these loungers (LOUNGER_X)
+	d.UMBRELLA_BASE = 1.4      -- an umbrella's stone base: side (inside the gap between loungers)
+	d.UMBRELLA_BASE_T = 0.3    -- its thickness
+	d.UMBRELLA_POLE = 0.2      -- the pole's section
+	d.UMBRELLA_HEAD_CLEAR = 1.5 -- the canopy's underside over a standing head
+	d.UMBRELLA_Z = Plan.AVATAR_H + d.UMBRELLA_HEAD_CLEAR -- the canopy's underside over the floor
+	d.UMBRELLA_COLLAR = 0.3    -- the brass collar's height
+	d.UMBRELLA_HUB = 0.4       -- the hub's side and height under the canopy
+	d.UMBRELLA_S = 6           -- the canopy's side: over the two loungers either side
+	d.UMBRELLA_CROWN = 1.2     -- the crown's side over the canopy
+	d.UMBRELLA_CROWN_H = 0.6   -- its height
+	d.UMBRELLA_FINIAL = 0.25   -- the finial's height
+	d.VALANCE_T = d.FABRIC_T   -- the valance: the fabric's thickness
+	d.VALANCE_H = 0.5          -- its drop
+	d.PINE_H = 14              -- a pine's height over the grass (the angular trees' PLANTER_TREE_H, less)
+	d.PINE_TRUNK = 0.6         -- its trunk's section at the base
+	d.PINE_TRUNK_SEGS = 3      -- trunk sections
+	d.PINE_TAPER = 0.8         -- each section's side over the one below's
+	d.PINE_CROWN_Z = 0.35      -- the needles start this far up its height
+	d.PINE_TIERS = 6           -- tiers of needles
+	d.PINE_SPREAD = 5          -- the lowest tier's side; turned, it stays inside the trough and off the glass
+	d.PINE_TIER_H = 1          -- a tier's thickness
+	d.PINE_TWIST = 15          -- degrees each tier turns from the one below (and each herb clump from the last)
+	d.PINE_JITTER = 5          -- degrees of seeded jitter on a tier's turn
+	d.PINE_TONE = 25           -- RGB step darker than Foliage: pine needles
+	d.HERB_EDGE_T = 0.15       -- the herb box's oak edge board: thickness
+	d.HERB_EDGE_H = 0.3        -- its height over the grass
+	d.HERB_ROWS = 2            -- herb rows along the bay, either side of its tree
+	d.HERB_CLUMPS = 5          -- clumps a row
+	d.HERB_S = 0.9             -- a clump's side
+	d.HERB_H = 0.7             -- its height
+	d.TELESCOPE_EYE_DROP = 0.5           -- a standing avatar's eyes under the top of its head
+	d.TELESCOPE_EYE = Plan.AVATAR_H - d.TELESCOPE_EYE_DROP -- a telescope's pivot (and about its eyepiece) over the floor
+	d.TELESCOPE_COLUMN = 0.3   -- its column's section
+	d.TELESCOPE_YOKE = 0.4     -- its yoke's side
+	d.TELESCOPE_TILT = 10      -- degrees its barrel tilts up toward the view
+	d.TELESCOPE_L = 2.4        -- its barrel's length
+	d.TELESCOPE_R = 0.25       -- its barrel's radius
+	d.EYEPIECE_L = 0.4         -- its eyepiece's length
+	d.EYEPIECE_R = 0.1         -- its eyepiece's radius
+	d.LEAN_LEDGE_T = d.LEDGE_T -- the lean rail's ledge: as thick as ECLIPSE's ledges
+	d.LEAN_POST = 0.2          -- its posts' section
+	d.LEAN_POST_PITCH = Plan.PAVING -- posts about one paving tile apart
+	d.LEAN_FOOT_Z = 0.8        -- the lean rail's foot rail over the floor: a foot's rest
+	d.BADUK_S = 2.8            -- the baduk board's side on the game table's soban
+	d.BADUK_H = 0.4            -- its thickness
+	d.BADUK_BORDER_IN = 0.2    -- its border line in from its edges
+	d.BADUK_LINE = 0.04        -- the line's width
+	d.BADUK_STAR = 0.05        -- a star point's radius
+	d.BADUK_STAR_IN = 0.5      -- the outer star points in from the border line
+	d.BADUK_BOWL_R = 0.3       -- a stone bowl's radius, beside the board
+	d.BADUK_BOWL_H = 0.3       -- its height
+	d.BADUK_STONE = 0.09       -- a stone's radius
+	d.BADUK_STONE_H = 0.04     -- its height
+	d.BADUK_STONES = 3         -- stones of each colour on the board
+	d.DRAPE_TIE_Z = 4          -- a cabana drape's tie band over the lawn: a standing avatar's waist and a little more
+	d.DRAPE_TIE = 0.3          -- the tie band's height
+	d.DRAPE_BUNCH = 0.8        -- a tied-back drape's gathered width
+	d.DRAPE_BUNCH_T = 0.3      -- its thickness
+	d.DRAPE_FLARE = 0.6        -- its skirt flares this much wider under the tie, toward the cabana's middle
+	d.CABANA_TABLE_S = 3       -- the cabana's low table's side
+	d.CABANA_TEAPOT_R = 0.25          -- the teapot's radius
+	d.CABANA_TEAPOT_H = 0.35          -- its height
+	d.CABANA_TEAPOT_LID_H = 0.05      -- its lid's height
+	d.CABANA_CUP_R = 0.12          -- a tea cup's radius
+	d.CABANA_CUP_H = 0.15          -- its height
+	d.CABANA_LANTERN = 0.5            -- the cabana lantern's side
+	d.CABANA_LANTERN_BASE = 0.08      -- its base's and cap's height
+	d.CABANA_LANTERN_GLASS = 0.06     -- its glow core in from its glass
+	d.CABANA_LANTERN_H = 0.7          -- its glass's height
+	-- the channels' ripple sheets (K2)
+	d.RIPPLE_T = 0.03          -- a ripple sheet's thickness
+	d.RIPPLE_TRANSPARENCY = 0.85 -- nearly clear: a moving sheen over the dark water, never a second surface
+	local half = 0
+	for _, c in Plan.CHANNELS do
+		half = math.max(half, (c[3] - c[1]) / 2 - d.KERB)
+	end
+	-- how far over the water's top the sheet reaches at most: its thickness, its bob both ways and its tilt's rise at
+	-- the edge of the widest channel (the lotus pads float on this)
+	d.RIPPLE_REACH = d.RIPPLE_T
+		+ 2 * (Kit.Motion.RippleAmplitude + half * math.sin(math.rad(Kit.Motion.RippleTilt)))
+end
+-- the terrace's and the kitchen's lights: none casts shadows (small, many, or behind fabric and grilles)
+-- a heat lamp over the pass: a small warm pool on the plates (on its cylinder lens, whose local -X faces down)
+Kit.Light.HeatLamp = { class = "SpotLight", Face = Enum.NormalId.Left, Brightness = 0.6, Range = 4, Angle = 70,
+	Shadows = false }
+-- a patio heater: an ember light's colour and brightness, a table's reach; it flickers (the client motion script)
+Kit.Light.PatioHeater = { class = "PointLight", Color = Kit.LightColorEmber, Brightness = 1.2, Range = 8, Shadows = false }
+-- a light string's one real light (the user's answer: glow plus about six lights along the strings; a README section
+-- 9 terrace exception): soft and wide, a fixture's warm white
+Kit.Light.StringLight = { class = "PointLight", Brightness = 0.5, Range = 12, Shadows = false }
+-- a cabana lantern: a candle's fire colour, a small reach; it flickers
+Kit.Light.CabanaLantern = { class = "PointLight", Color = Kit.LightColorEmber, Brightness = 0.6, Range = 6,
+	Shadows = false }
+-- finishes
+Kit.Finish.LawnTop = Kit.Palette.Oak            -- the lawn's low tables (the game table, the cabanas'): the portal's oak
+Kit.Finish.LawnTrim = Kit.Palette.Brass         -- their inlay; the floor cushions' tassels
+Kit.Finish.LawnSeat = Kit.Finish.Upholstery     -- the lawn's floor cushions and the loungers' cushions: the portal's cream
+Kit.Finish.LawnPiping = Kit.Finish.MainSeat     -- their welts: the main floor's oatmeal, a quiet line on the cream
+Kit.Finish.CabanaFanFrame = Kit.Palette.Oak     -- the cabana fans: oak, as the cabanas
+Kit.Finish.CabanaFanBlade = Kit.Finish.Upholstery -- their blade panels: the cabana's cream, opaque
+-- the terrace blankets: charcoal wool, not the cream, because a cream throw would vanish against the oatmeal seats,
+-- the cream cabanas and the pale paving; the charcoal reads as a warm wool throw at dusk
+Kit.Finish.TerraceThrow = Kit.Palette.CharcoalWool
+Kit.Finish.Sacking = Kit.Finish.MainSeat        -- the rice sacks: a woven oatmeal
+Kit.Finish.Ripple = Kit.Palette.Water           -- the ripple sheets: the water's own glass (made nearly clear)
+Kit.Finish.Herbs = { Kit.Palette.Greens, Kit.Palette.Foliage, Kit.Palette.Lawn } -- the herb box's clumps, in turn
+-- (section end: Build/Service)
+-- ======================================================================================================
+
+-- ======== phase 5c3, Build/Circulation: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- Restrooms, lift lobbies, the stair's detail and the signs (Build/Circulation; restrooms.md §4–§6, brief 08 item
+-- 23.1a). This section runs before phase 5c2's entries below, so it derives only from the main table and Plan.
+do
+	local d = Kit.Detail
+	-- the restroom pairs (Plan RR_*): shell, linings, ceilings
+	d.RR_LINING_T = 0.1        -- the stone veneer lining each restroom's walls; it stands inside the plan's room rect
+	d.RR_CAP_T = d.LOBBY_CEILING_T -- the main block's top cap over its ceilings: a ceiling slab's thickness
+	d.RR_CASING_W = d.MULLION  -- the brass casing round a restroom door's outside: a mullion's face, as architecture's
+	d.RR_CASING_D = d.RECESS   -- the casing's stand off the wall face
+	d.RR_THRESHOLD_T = d.BRASS_LINE_D -- the brass threshold strip's rise over the floor at each restroom door
+	-- stalls (Plan RR_STALL_D deep, at least RR_STALL_W wide)
+	d.RR_STALL_T = 0.15        -- stall partition, front and door panel thickness: a compact laminate panel
+	d.RR_STALL_GAP = 0.6       -- the gap under the partitions, fronts and doors
+	d.RR_STALL_TOP = Plan.AVATAR_H + 1 -- their top: a stud over a standing avatar's head, so the head stays hidden
+	d.RR_STALL_DOOR = 3        -- a stall door's width: the door render_plan's RR_STALL_W ("a stall door of 3 plus its
+	                           -- jambs") is sized round
+	assert(d.RR_STALL_DOOR < Plan.RR_STALL_W, "Kit: a stall door is wider than the narrowest stall")
+	d.RR_STALL_AJAR = 45       -- degrees a stall door stands open into its stall: parked half open, static
+	d.RR_HEADRAIL = 0.15       -- the brass headrail over the stall fronts: square section
+	d.RR_HOOK = 0.15           -- a stall's coat hook: a brass block on the partition, square
+	d.RR_HOOK_Z = Plan.AVATAR_H -- its height: a standing avatar's reach
+	d.RR_ROLL = 0.4            -- a toilet-roll holder: a brass box this square on the stall's side
+	d.RR_ROLL_Z = Plan.SEAT_Z + 1 -- its centre: a stud over the seat, at a seated hand
+	-- the WC (one per stall, against its back wall, facing the door)
+	d.WC_W = 1.2               -- the pan's width
+	d.WC_D = 2                 -- the pan's reach off the back wall, cistern included
+	d.WC_CISTERN_D = 0.6       -- the cistern's depth off the back wall
+	d.WC_CISTERN_H = Plan.TABLE_TOP_Z + 0.5 -- the cistern's top: a little over a table top, under a seated back
+	d.WC_SEAT_T = 0.1          -- the seat ring on the pan, its top at Plan.SEAT_Z (a seated R15's seat)
+	-- the vanity (Plan RR_VANITY_D deep), its basins (one per RR_BASIN_PITCH) and the backlit mirror
+	d.RR_VANITY_Z = (Plan.TABLE_TOP_Z + Plan.COUNTER_Z) / 2 -- the counter's top: between a table and a bar counter,
+	                           -- where a standing avatar's hands reach a basin
+	d.BASIN_W = 1.4            -- a stone vessel basin, square on the counter
+	d.BASIN_H = 0.4            -- its height over the counter
+	d.BASIN_BOWL = 0.2         -- the bowl's rim width: the dark bowl inset this far from the basin's sides
+	d.SPOUT_H = 0.8            -- the brass wall tap's spout over the counter, out of the lining to the basin's middle
+	d.SPOUT_T = 0.1            -- the spout's square section
+	d.RR_MIRROR_GAP = 0.4      -- the mirror's foot over the spout
+	d.RR_MIRROR_HALO = d.PLAQUE_HALO -- the mirror's lit halo beyond its frame, glowing on the wall (backlit)
+	-- accessories
+	d.TOWEL_W = 1              -- the paper-towel cabinet on the wall beyond the vanity: width
+	d.TOWEL_H = 1.4            -- its height
+	d.TOWEL_D = 0.4            -- its depth off the wall
+	d.BIN_W = 1                -- the waste bin under the towel cabinet, square
+	d.BIN_H = 2                -- its height
+	d.SOAP_W = 0.25            -- a soap dispenser beside each tap, square
+	d.SOAP_H = 0.6             -- its height over the counter
+	d.POWDER_BENCH_L = 2 * Plan.SEAT_PITCH -- the lower pair's powder bench: two seats long, on the outer wall
+	d.POWDER_BENCH_D = 2 * d.SEAT_T + 1 -- its depth: a seat and its frame
+	-- the lift lobbies (Plan LOBBY_*, J2)
+	d.LIFT_FRAME_W = d.MULLION -- the brass architrave round each lift door: a mullion's face
+	d.LIFT_FRAME_D = 2 * d.RECESS -- its stand off the lobby wall (restrooms.md §4: about 0.3 proud)
+	d.CALL_PANEL_W = 0.4       -- a call-button plate beside each lift door, on its core-door side
+	d.CALL_PANEL_H = 1         -- its height
+	d.CALL_PANEL_Z = Plan.COUNTER_Z -- its centre over the floor: a hand's height, the bar counter's
+	d.CALL_PANEL_SET = 0.5     -- its centre this far past the architrave's outer edge
+	d.CALL_BUTTON = 0.16       -- a call button (up, down), square, lit
+	d.INDICATOR_W = 1          -- the floor indicator over each lift door: width
+	d.INDICATOR_TEXT = 0.36    -- its digits' height
+	d.CONSOLE_Z = Plan.COUNTER_Z -- the lobby console's top: a host desk's height
+	d.CONSOLE_VASE_W = 0.6             -- the console's celadon vase, square
+	d.CONSOLE_VASE_H = 1               -- its height
+	d.FLOWER_STEMS = 3                -- flower stems in the vase
+	d.FLOWER_STEM_L = 1.6             -- a stem's length out of the vase
+	d.FLOWER_STEM_T = 0.06            -- its diameter (a round stem)
+	d.FLOWER_LEAN = 15           -- degrees each stem leans from upright, fanned evenly round
+	d.FLOWER_BLOOM = 0.3              -- a white bloom on each stem's tip, square
+	d.LOBBY_PLANT_H = 2        -- the planters' clipped box shrub: its height over the soil, twice the soil's width
+	-- the stair (J3)
+	d.CAP_RAIL_W = 2 * d.GLASS_T -- the brass cap rail on every stair guard: twice the glass, so it reads as a rail and
+	                           -- overhangs each face by half a glass (a hand's grip)
+	d.CAP_RAIL_H = d.MULLION   -- its height: a mullion's face
+	d.PENDANT_GLOBE = 1.6      -- an opal globe's diameter
+	d.PENDANT_GLOBES = 5       -- globes in the landing pendant's cluster
+	d.PENDANT_SPREAD = 1.6     -- globes stand round a circle this far from the pendant's axis (one on it)
+	d.PENDANT_STEP = 1.2       -- each globe hangs this much lower than the one before
+	d.PENDANT_ROD = 0.06       -- the brass rods' square section, from one canopy plate at the soffit
+	d.PENDANT_CANOPY = 2 * d.PENDANT_SPREAD + d.PENDANT_GLOBE -- the canopy plate: wide enough for every rod
+	-- signs (restrooms.md §5): brass plates with BlackStone text in SIGN_FONT, as sharp as the wordmark's
+	d.SIGN_T = d.WORDMARK_T    -- a plate's thickness: as the wordmark plate
+	d.SIGN_LINE = 0.24         -- a text line's height: quieter than the ECLIPSE plaque's PLAQUE_TEXT
+	d.SIGN_LEADING = 1.4       -- a line's pitch as a multiple of its height
+	d.SIGN_MARGIN = 0.15       -- the plate's margin round its text
+	d.SIGN_W = 2.4             -- a door, wayfinding, fire-stair, floor or staff plate: fits "RESTROOMS" at SIGN_LINE
+	d.SIGN_WIDE_W = 3.6        -- the directory and the stair plates: fits "150층  화 HWA  ECLIPSE"; the directory fills
+	                           -- the lobby's 4 of wall west of the core door less a margin
+	d.SIGN_SMALL_W = 1.2       -- the HWA plate on the host desk's end
+	d.FLOOR_SIGN_LINE = 0.5    -- the lobby's floor number: its larger lines
+	d.SIGN_OVER_HEAD = 1       -- a sign over a door head: its foot this far over DOOR_H (clear of a casing, under
+	                           -- the hall's hanji field at DOOR_H + BAND)
+	d.SIGN_BLADE_Z = (Plan.AVATAR_H + Plan.DOOR_H) / 2 -- the wayfinding blade's centre: over a standing head, under
+	                           -- the door head
+	d.FLOOR_NUMBER_LOWER = 150 -- the lower floor's tower floor (the user, item 23.6): about 600 m at about 4 m a floor
+	d.FLOOR_NUMBER_MAIN = d.FLOOR_NUMBER_LOWER + 1
+	d.MENU_BOX_W = 3.4          -- the main lobby's L3 menu light box: width, in the wall segment east of the core door
+	d.MENU_BOX_Z0 = 3          -- its foot over the floor
+	d.MENU_BOX_LINES = 7       -- its text lines (the heading, a gap, five dishes): sets its height
+end
+-- The restrooms' hidden downlight, one per room over its aisle: from LOBBY_H a Range of 16 reaches the floor with
+-- margin; a lobby ceiling's brightness spread over a smaller room; no shadows, as every light 5c3 adds.
+Kit.Light.RestroomDown =
+	{ class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 16, Angle = 90, Shadows = false }
+-- The stair's landing pendant: a warm light in two of its opal globes, reaching the landing (DOOR_H below the
+-- pendant, plus the flights' fall); no shadows, as every light 5c3 adds (the globes hold the light and cast none).
+Kit.Light.StairGlobe = { class = "PointLight", Brightness = 1, Range = 24, Shadows = false }
+-- Finishes (aliases of palette entries)
+Kit.Finish.RestroomBlock = Kit.Palette.BlackStone   -- the main block's walls, cap and the lower pair's partition core
+Kit.Finish.RestroomLining = Kit.Palette.Stone       -- the rooms' wall linings and ceilings: the hall's warm stone, pale
+Kit.Finish.RestroomFront = Kit.Finish.RoomWall      -- the lower pair's new front: walnut, as the private rooms' shell
+Kit.Finish.RestroomDoor = Kit.Palette.Walnut        -- restroom door leaves and the stall doors
+Kit.Finish.Stall = Kit.Palette.BlackStone           -- the stall partitions and fronts: dark stone, as the vanity
+Kit.Finish.RestroomTrim = Kit.Palette.Brass         -- casings, thresholds, pulls, the headrail, hooks, holders, taps
+Kit.Finish.Vanity = Kit.Palette.BlackStone          -- the dark stone vanity counter
+Kit.Finish.Basin = Kit.Palette.Stone                -- the pale stone vessel basins
+Kit.Finish.BasinBowl = Kit.Palette.Water            -- the bowl's dark wet inside
+Kit.Finish.Wc = Kit.Palette.Ceramic                 -- the WCs
+Kit.Finish.RestroomMirror = Kit.Palette.Water               -- the vanity mirror: opaque dark reflective glass
+Kit.Finish.MirrorGlow = Kit.Palette.Glow            -- its halo and the hidden sheet carrying its light
+Kit.Finish.RestroomAccessory = Kit.Palette.Stainless        -- towel cabinet, bin, soap dispensers
+Kit.Finish.LobbyBench = Kit.Palette.Walnut          -- the lobby benches
+Kit.Finish.LobbyConsole = Kit.Palette.Walnut        -- the lobby console
+Kit.Finish.FlowerStem = Kit.Palette.Foliage               -- the console's flower stems
+Kit.Finish.FlowerBloom = Kit.Palette.Ceramic              -- its white blooms (colour from plants: white flowers)
+Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the lobby planters' box, lip and soil
+Kit.Finish.PlanterLip = Kit.Palette.Brass
+Kit.Finish.PlanterSoil = Kit.Palette.Bark
+Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
+Kit.Finish.CallPanel = Kit.Palette.Hood             -- the call-button plates: matte black, as the indicators
+Kit.Finish.CallButton = Kit.Palette.Glow            -- lit buttons, low value
+Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators: matte black faces, Glow digits
+Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
+Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
+Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
+Kit.Finish.MenuFrame = Kit.Palette.Brass            -- the L3 menu light box: brass frame,
+Kit.Finish.MenuFace = Kit.Finish.Upholstery         -- a cream face lit from behind
+Kit.Finish.CapRail = Kit.Palette.Brass              -- the stair guards' cap rail
+Kit.Finish.Nosing = Kit.Palette.Glow                -- the treads' lit nosings: warm Glow, no lights
+Kit.Finish.PendantGlobe = Kit.Finish.ShaftCore      -- the opal globes: the light shaft's cream lantern core
+Kit.Finish.PendantRod = Kit.Palette.Brass
+-- (section end: Build/Circulation)
+-- ======================================================================================================
+
+-- ======== phase 5c3, Build/Architecture: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- The main floor's architecture detail (I2-I6, I9, I10, entrance inlays and mats). It also reads the sizes 5c2 set
+-- for these items (PANELLING_*, SKIRTING_*, CROWN_*, CLAD_*, SERVICE_*, THRESHOLD_T). That block runs after this
+-- section, so the sizes derived from them are worked out in Build/Architecture.
+do
+	local d = Kit.Detail
+	-- I2 walnut panelling: slats on a dark backing, a brass line in each gap, a brass cap on top
+	d.PANELLING_PITCH = 1.5            -- slats about this far apart (the brief's pitch)
+	d.PANELLING_CAP_H = d.BRASS_LINE_D -- the brass cap's height on the panelling's top, flush with the slats' face
+	-- I4 door hardware
+	d.CASING_W = d.MULLION             -- a door casing's members: as the facade's mullions
+	d.CASING_PROUD = d.RECESS          -- a casing past whatever it frames (the wall, or the skirting where panelled)
+	d.HARDWARE_T = d.DOOR_PULL_R       -- a kick or push plate's thickness on its leaf, and a push bar's half section
+	d.PUSH_PLATE_W = 0.4               -- a swing leaf's push plate: width
+	d.PUSH_PLATE_H = 1.6               -- and height, centred at counter height
+	d.PANIC_BRACKET = 2 * d.DOOR_PULL_SET -- a fire door's push bar end bracket: square, as deep as the bar stands off
+	-- I5 column cladding: the stone base and two brass bands, the upper on the wall datum
+	d.CLAD_BAND_UPPER = d.WALL_DATUM   -- the upper band's top over the floor
+	-- I6 ceiling services (Fitout.ceilingService) on a grid under the rafts and the soffit (no plan constant on the
+	-- main floor: the grid derives from the paving's)
+	d.SERVICE_PITCH = 2 * Plan.PAVING  -- the grid's pitch: every second paving joint, as the soffit's light lines
+	d.SERVICE_ORIGIN = Plan.PAVING     -- its first line from the plate's south-west corner: half a pitch, so no point
+	                                   -- lands on a ring column's centre line
+	d.SERVICE_CLEAR = Plan.HOOD_R      -- a point's least distance from a hood's rod: never over a hood's canopy
+	-- I10 mullion detail per bay: a stone sill at the glass's foot, a shade pocket at its head, the blind rolled up
+	-- under the pocket
+	d.SILL_H = d.MULLION               -- the inner sill's height: level with the facade's own sill bar
+	d.SILL_D = d.MULLION               -- its depth in from the mullions' inner face
+	d.BLIND_ROLL = 0.35                -- the rolled blind's square section
+	d.POCKET_H = 2 * d.BLIND_ROLL      -- the shade pocket's height under the soffit: twice the roll, which it houses
+	d.POCKET_D = d.BLIND_ROLL + d.MULLION -- its depth in from the mullions: the roll and a lip
+	-- entrance inlays (both sides of both sliding openings) and the mat in front of the core door
+	d.INLAY_D = 5                      -- an inlay's depth each side of its threshold: a stride and a half
+	d.INLAY_LINE = 0.15                -- its outer brass line's width
+	d.INLAY_INNER = d.INLAY_LINE / 2   -- its inner brass line's: half, so the joints gate reads the two rings apart
+	d.INLAY_BORDER = 1                 -- the inner rings' distance in from the outer ring and the threshold: the two
+	                                   -- inner rings stand over JOINT_REACH apart, and each side's is over it wide
+	d.ENTRANCE_MAT_D = 4               -- the core door's mat: one stride deep
+end
+Kit.Finish.PanelSlat = Kit.Palette.Walnut       -- I2 slats: walnut against the pale stone and oak
+Kit.Finish.PanelBack = Kit.Palette.Hood         -- the backing behind them: matte black, so the slats read
+Kit.Finish.ArchTrim = Kit.Palette.Brass         -- brass lines, caps, bands, casings, thresholds, inlay lines, hardware
+Kit.Finish.Skirting = Kit.Palette.BlackStone    -- I3 skirting: black stone, as the floor's other accents
+Kit.Finish.Crown = Kit.Palette.Oak              -- I3 crown at the soffit: oak, as the rafts under it
+Kit.Finish.ServiceCasing = Kit.Palette.Stainless -- the service lift's casing: as its stainless leaves
+Kit.Finish.ColumnBase = Kit.Palette.BlackStone  -- I5 column bases
+Kit.Finish.ServiceTrim = Kit.Palette.Stainless  -- I6 sprinklers
+Kit.Finish.ServiceBody = Kit.Palette.Ceramic    -- I6 detectors and the speakers' and diffusers' plates: pale glazed white
+Kit.Finish.ServiceGrille = Kit.Palette.Grate    -- I6 speaker grilles and diffuser faces
+Kit.Finish.Sill = Kit.Palette.BlackStone        -- I10 sills
+Kit.Finish.ShadePocket = Kit.Palette.Fin        -- I10 shade pockets: dark bronze, as the mullions
+Kit.Finish.Blind = Kit.Palette.OatmealLinen     -- I10 rolled blinds: the main floor's linen
+Kit.Finish.InlayField = Kit.Palette.BlackStone  -- the inlays' outer field
+Kit.Finish.InlayCentre = Kit.Palette.Stone      -- their centre: the warm floor stone, framed
+Kit.Finish.Mat = Kit.Palette.CharcoalWool       -- entrance mats: dark wool
+-- (section end: Build/Architecture)
+-- ======================================================================================================
 
 -- HWA lower and UMBRA furniture, fittings and dressing (phase 5c2; furniture-design.md). One entry per value, each with
 -- its reason; derived where it relates to an existing value.
