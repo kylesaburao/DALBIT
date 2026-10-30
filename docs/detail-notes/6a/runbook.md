@@ -29,6 +29,8 @@ code; where the code builds a path from Plan or Kit, the snippet does the same.
 - Test actions on the test player's own character are allowed (teleport, sit, raise WalkSpeed, anchor). The only other
   writes are named where they occur: the swing doors' `HoldOpen` (item 5, restored in the same call), the item 16
   Building swap, and the item 17 lineup models. All vanish when Play stops.
+- The 5o contract extension is not assumed: `Kit.Lifts.STREET` is unset today, so parties arrive and leave at the two
+  floors of `Kit.Lifts.Floors`. If 5o sets it (a street floor and its attributes), re-read items 3 and 8 before running.
 - A call that yields for more than about 90 s (T, G, V, S) may hit the tool's timeout. If it does, cut the loop count on
   its first lines; the verdict lines need no other change.
 - Captures: one at a time (a hung `screen_capture` costs 5 minutes). For a lit view, move the Client camera first, wait
