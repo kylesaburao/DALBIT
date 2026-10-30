@@ -87,6 +87,11 @@ Kit.Palette = {
 	CharcoalWool = { M.Fabric, rgb(62, 60, 58) },      -- HWA lower upholstery: darker than the Charcoal walls, warmer than Hood
 	CognacLeather = { M.Leather, rgb(92, 58, 38) },    -- the reading nook's armchairs: a warm cognac against the charcoal
 	ExitGreen = { M.Neon, rgb(40, 160, 90) },          -- exit signs only, small and dim: the one exception to no painted accents
+	-- phase 5c3 (the user, items 7 and 23; starting values, shown at the end review)
+	OatmealLinen = { M.Fabric, rgb(196, 182, 156) },   -- main-floor upholstery (item 7): a warm oatmeal, darker than the
+	                                                   -- cabana cream so the seats read against the pale Oak
+	Celadon = { M.SmoothPlastic, rgb(150, 178, 158), Reflectance = 0.15 }, -- celadon vases and small ceramics only
+	                                                   -- (item 23): tilted cool so it still reads green under the 2800 K light
 }
 -- Which palette entry each piece uses, where the choice is a finish decision.
 Kit.Finish = {
@@ -174,6 +179,10 @@ Kit.Finish = {
 	ExitSign = Kit.Palette.ExitGreen,         -- exit signs (item 19)
 	-- onggi glaze (item 21): Walnut's colour in the tableware's SmoothPlastic, a dark brown glaze, as ShaftCore composes
 	Onggi = { Kit.Palette.Ceramic[1], Kit.Palette.Walnut[2] },
+	-- the main floor and everything else (phase 5c3)
+	MainSeat = Kit.Palette.OatmealLinen,      -- main-floor upholstery: chairs, stools, booths, banquettes, cushions
+	Vase = Kit.Palette.Celadon,               -- the hall's celadon vases and the 2-tops' bud vases
+	Moon = { Kit.Palette.Fabric[1], Kit.Palette.Fabric[2] }, -- the hall's moon: the light shaft's cream core, backlit
 }
 -- Book spines on the bookcase shelves, in turn.
 Kit.Finish.Books = {

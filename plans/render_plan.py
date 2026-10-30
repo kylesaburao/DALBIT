@@ -3379,14 +3379,9 @@ def overhead_report():
 # --- 5c3: restrooms ---
 # One restroom pair per floor (brief 08 section 2 item 9) in floor space outside the core: the lifts stay lifts.
 # Each pair is a stone block of two rooms with doors on a route; the lift lobby's floor pieces (catalogue J2) are
-# drawn and checked too. RESTROOM_MAIN and RESTROOM_LOWER pick the layout under review:
-#   main  "lounge-north"   the block takes the south-west lounge's north group, against the west glass; the
-#                          lounge keeps its south group and the tree
-#         "lounge-shift"   both lounge groups move south (the first CLEAR_COLUMN off column A1) and the block takes
-#                          the north end; the tree goes
-#   lower "room1" / "room3" / "room4"   the pair replaces that west private room (5c2's), doors on its front
-RESTROOM_MAIN = "lounge-north"
-RESTROOM_LOWER = "room1"
+# drawn and checked too. Main floor: the block takes the south-west lounge's north group, against the west glass;
+# the lounge keeps its south group and the tree. Lower floor: the pair takes the west private room 5c2 leaves
+# unfurnished (WEST_RESTROOM_ROOM), doors on its front.
 
 RR_DOOR = CLEAR_AISLE                       # restroom door width: an aisle's width, so each room is reached at it
 RR_STALL_D = 5                              # stall depth: a WC and an inward-swinging door with an R15 standing
@@ -3401,15 +3396,10 @@ LOBBY_CONSOLE_D = 1.5                       # lift lobby console table depth off
 LOBBY_PLANTER = 2                           # lift lobby planter, square
 
 _RR_COL_N = RING[1] - COL_R - CLEAR_COLUMN  # a block's north face: CLEAR_COLUMN south of column A2
-if RESTROOM_MAIN == "lounge-north":
-    RR_BLOCK_MAIN = (GLASS_IN, LOUNGE_TREE[1] + LOUNGE_PLINTH / 2 + CLEAR_AISLE, LOUNGE_SOFA_X[1][1], _RR_COL_N)
+RR_BLOCK_MAIN = (GLASS_IN, LOUNGE_TREE[1] + LOUNGE_PLINTH / 2 + CLEAR_AISLE, LOUNGE_SOFA_X[1][1], _RR_COL_N)
                                             # against the west glass, an aisle north of the tree's plinth, as wide as
                                             # the lounge (its east face keeps the lane along the water), to A2's 6
-    LOUNGE_Y = LOUNGE_Y[:1]
-else:
-    _g1 = RING[0] + COL_R + CLEAR_COLUMN + LOUNGE_SOFA_HALF   # the south group CLEAR_COLUMN off A1
-    LOUNGE_Y = (_g1, _g1 + 2 * LOUNGE_SOFA_HALF + CLEAR_AISLE)
-    RR_BLOCK_MAIN = (GLASS_IN, LOUNGE_Y[1] + LOUNGE_SOFA_HALF + CLEAR_AISLE, LOUNGE_SOFA_X[1][1], _RR_COL_N)
+LOUNGE_Y = LOUNGE_Y[:1]                     # the lounge keeps its south group
 RR_LOWER_ROOM = WEST_ROOMS[WEST_RESTROOM_ROOM]   # (y0, y1): the west room 5c2 leaves unfurnished for the pair
 RR_BLOCK_LOWER = (LOWER_WALL[1], RR_LOWER_ROOM[0], WEST_ROOM_X, RR_LOWER_ROOM[1])   # the west room's whole footprint
 
@@ -3520,11 +3510,7 @@ _main_plan_orig, _lower_plan_orig, _clearance_orig = main_plan, lower_plan, clea
 
 
 def main_plan(v):
-    if RESTROOM_MAIN == "lounge-shift":     # the tree gives way: drawn under the block, its plinth not registered
-        global LOUNGE_TREE
-        LOUNGE_TREE = ((RR_BLOCK_MAIN[0] + RR_BLOCK_MAIN[2]) / 2, (RR_BLOCK_MAIN[1] + RR_BLOCK_MAIN[3]) / 2)
     out, sec_y = _main_plan_orig(v)
-    OBST[:] = [o for o in OBST if o[1] != "lounge tree plinth"] if RESTROOM_MAIN == "lounge-shift" else OBST
     _rr_register("main")
     return out + _rr_draw(v, "main"), sec_y
 
@@ -3537,7 +3523,7 @@ def lower_plan(v, sec_y):
 
 def clearance_report():
     _clearance_orig()
-    print(f"restrooms (main {RESTROOM_MAIN}, lower {RESTROOM_LOWER}):")
+    print("restrooms:")
     for level in ("main", "lower"):
         b = RR_BLOCK_MAIN if level == "main" else RR_BLOCK_LOWER
         print(f"  {level:5s} block x {b[0]}-{b[2]}, y {b[1]}-{b[3]} ({b[2] - b[0]:.1f} x {b[3] - b[1]:.1f})")
@@ -3555,12 +3541,7 @@ def clearance_report():
     rows = [("main", "restroom block ↔ west channel cubes (lane)", cubes - b[2], CLEAR_PRIMARY),
             ("main", "restroom block ↔ column A2", RING[1] - COL_R - b[3], CLEAR_COLUMN),
             ("main", "restroom block ↔ nearest lounge piece",
-             b[1] - (LOUNGE_TREE[1] + LOUNGE_PLINTH / 2 if RESTROOM_MAIN == "lounge-north"
-                     else LOUNGE_Y[-1] + LOUNGE_SOFA_HALF), CLEAR_AISLE)]
-    if RESTROOM_MAIN == "lounge-shift":
-        rows.append(("main", "south lounge group ↔ column A1",
-                     LOUNGE_Y[0] - LOUNGE_SOFA_HALF - (RING[0] + COL_R), CLEAR_COLUMN))
-        rows.append(("main", "lounge groups apart", LOUNGE_Y[1] - LOUNGE_Y[0] - 2 * LOUNGE_SOFA_HALF, CLEAR_AISLE))
+             b[1] - (LOUNGE_TREE[1] + LOUNGE_PLINTH / 2), CLEAR_AISLE)]
     for (lv, n, gap, need) in rows:
         print(f"  {'ok ' if gap >= need - 1e-6 else 'LOW'} {lv:5s} {gap:5.2f} (need {need:2d})  {n}")
     for level in ("main", "lower"):
