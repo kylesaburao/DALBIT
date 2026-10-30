@@ -3592,22 +3592,41 @@ def g_cross_beams(cols, rects, beams):
     for loop in beams:
         for a, b in zip(loop, loop[1:] + loop[:1]):
             edge.append(grow((min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])), bw / 2))
+    segs = [(a, b) for loop in beams for a, b in zip(loop, loop[1:] + loop[:1])]
     out = []
     for x, y, name, axis in cols:
         # the beam runs across the span: along y on an x-running span
         if axis == "x":
             lo, hi = g_extent(xs, ys, cells, x, y, "y")
-            r = (x - bw / 2, lo + bw, x + bw / 2, hi - bw)
         else:
             lo, hi = g_extent(xs, ys, cells, x, y, "x")
-            r = (lo + bw, y - bw / 2, hi - bw, y + bw / 2)
-        if r[2] <= r[0] or r[3] <= r[1]:
+        k = 0 if axis == "x" else 1             # the coordinate across the beam
+
+        def piece(c):
+            """The piece through the column on the line c (across the beam) between the edge beams and
+            earlier cross beams, if a whole beam wide."""
+            r = (c - bw / 2, lo + bw, c + bw / 2, hi - bw) if k == 0 else (lo + bw, c - bw / 2, hi - bw, c + bw / 2)
+            if r[2] <= r[0] or r[3] <= r[1]:
+                return None
+            p = (c, y) if k == 0 else (x, c)
+            for q in subtract(r, [e for e in edge + out if overlaps(e, r)]):
+                if contains(q, *p) and min(q[2] - q[0], q[3] - q[1]) >= bw - 1e-6 and \
+                        max(q[2] - q[0], q[3] - q[1]) > bw:
+                    return q
+            return None
+        q = piece((x, y)[k])
+        if q is None:
             continue
-        # the piece through the column between the edge beams and earlier cross beams, if a whole beam wide
-        for q in subtract(r, [e for e in edge + out if overlaps(e, r)]):
-            if contains(q, x, y) and min(q[2] - q[0], q[3] - q[1]) >= bw - 1e-6 and \
-                    max(q[2] - q[0], q[3] - q[1]) > bw:
-                out.append(q)
+        # a piece within a beam's width of a parallel edge beam that ends where it ends runs on that edge beam's
+        # line instead, continuing it end to end (still over the column's cap), so the two never meet off-plane
+        p0, p1 = q[1 - k], q[3 - k]
+        for a, b in segs:
+            if abs(a[k] - b[k]) < 1e-6 and 0 < abs(a[k] - (x, y)[k]) < bw:
+                s0, s1 = sorted((a[1 - k], b[1 - k]))
+                if -1e-6 < s0 - p1 < bw or -1e-6 < p0 - s1 < bw:
+                    q = piece(a[k]) or q
+                    break
+        out.append(q)
     return [rr(r) for r in out]
 
 
