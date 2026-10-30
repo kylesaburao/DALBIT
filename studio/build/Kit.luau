@@ -255,6 +255,10 @@ Kit.Display = {
 	DoorOpen = "...#.#.#...,..##.#.##..,.###.#.###.,####.#.####,.###.#.###.,..##.#.##..,...#.#.#...",
 	DoorClose = "#....#....#,##...#...##,###..#..###,####.#.####,###..#..###,##...#...##,#....#....#",
 	ArrowPeriod = 1,                      -- seconds of one step cycle while moving: a calm march
+	-- The screen's right-edge discs, top to bottom, comma-separated: each disc stands at its index among the discs
+	-- this player has (a disc the player lacks takes no place), at the dance HUD's disc spacing
+	-- (Kit.ClubLife.Client)
+	EdgeButtons = "Staff,Emote,Settings",
 }
 -- ArrowTravel: the share of the arrow's height it travels each ArrowPeriod while moving, two dot rows. The arrow
 -- stands in a box (1 + ArrowTravel) of its height tall. Moving, it steps one dot row at a time in its direction from
