@@ -44,3 +44,8 @@ Notes in docs/detail-notes/5d/ on your branch. Report to the director: the bug d
    11. **Per-table sizzle** (three loops dealt in turn, louder when seated) **and a murmur that follows the seated count** (6a sets WallaLevel per zone).
    12. **Both**: a bass-only copy of the club's set in HWA and UMBRA (never upstairs), and the city at the portal (far traffic, gusts, a hum on each air taxi).
    Director's calls on b3's process questions: b3 may edit context_plan.py on `5d` in a marked 5d block (re-export ContextPlan.luau, its checks passing), as with render_plan.py; and b3 adds the frozen ColorShift_Bottom 0,0,0 and ShadowSoftness 0.2 to README §9 as a record of existing values (no change to Lighting).
+4. 5d round 4 (the user, 2026-10-30, all as rec; b3's `5d` df43235):
+   13. Clouds: **a deep particle deck** 220–400 studs below the plate, under the taxis' lowest route, tinted by the time of day.
+   14. Rain: **evening showers**, about one cycle in three, about 5 minutes, after sunset only; drops and streaks on the façade glass, rain past the façade and into the portal, rain sounds.
+   15. Sky staff: **the owner plus a Kit list of user ids**, by chat command (/sky, /rain), moving to a group rank and phase 6's staff UI later.
+   16. Small sounds: **all of them**, auditioned by the user in Play.
