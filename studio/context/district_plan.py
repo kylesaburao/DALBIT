@@ -1050,6 +1050,21 @@ def street_face(name):
     raise KeyError(t["design"])
 
 
+def lobby_cheek(name):
+    """Where the glass behind a near tower's lobby pavilion falls away from its back on a slant, the pavilion's
+    side walls run back to it as cheeks: (how far behind the back the glass is in the sides' outer plane, how
+    much nearer it comes per stud inward). None where the face behind the back is parallel to it."""
+    t = [q for q in CP["TOWERS"] if q["name"] == name][0]
+    if t["design"] != "lotus_star":
+        return None
+    D, T = CP["DESIGNS"][t["design"]], CP["TIER"]
+    h = min(t["s"]) / 2 * D["side"] * D["scales"][0]
+    corner = (h - T["glass_in"]) * math.sqrt(2)     # the 45-degree square's glass corner on the face's axis
+    # its two facets run at 45 degrees from that corner: the glass is the lobby's half width nearer the
+    # centre at the sides, and comes one stud nearer the back per stud inward
+    return (street_face(name) - (corner - DETAIL_BUILDINGS["lobby"]["w"] / 2), 1)
+
+
 def lobby_point(name):
     """Where a tower's street lobby meets it: Dalbit's on its core's axis, a near tower's on its street
     face (street_face) at the centre of its lobby face."""
@@ -4274,6 +4289,7 @@ def export_luau(path_out, bld, furn):
         ALLEYS=[dict(name=n, rect=rr(r)) for n, r in ALLEYS],
         TRANSIT=dict(shelter=rr(SHELTER), bus_front_x=BUS_STOP_FRONT, dwell=BUS_DWELL),
         LOBBIES={n: rr(lobby_point(n)) for n in NEAR + ["Dalbit"]},
+        LOBBY_CHEEKS={n: rr(lobby_cheek(n)) for n in NEAR if lobby_cheek(n)},
         # rows, to keep the module small: x0, y0, x1, y1, front, storeys, sign, level, block
         BUILDING_FIELDS=["x0", "y0", "x1", "y1", "front", "storeys", "sign", "level", "block"],
         BUILDINGS=[rr(b["rect"]) + [b["front"], b["storeys"], b["sign"], b["level"], b["tag"]] for b in bld],
