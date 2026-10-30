@@ -691,8 +691,9 @@ service)          cast shadows), PrioritizeLightingQuality on. ClockTime 17.65 w
                   (plan south) as latitude rises above ~23.4, so latitude is
                   the knob for sun azimuth. Brightness 2.2, Exposure -0.3,
                   Ambient 37,34,32, OutdoorAmbient 120,106,98,
-                  ColorShift_Top 255,206,160, EnvironmentDiffuseScale 1,
-                  EnvironmentSpecularScale 0.6, GlobalShadows on.
+                  ColorShift_Top 255,206,160, ColorShift_Bottom 0,0,0,
+                  EnvironmentDiffuseScale 1, EnvironmentSpecularScale 0.6,
+                  GlobalShadows on, ShadowSoftness 0.2.
                   Atmosphere: Density 0.35, Offset 0.2, Color 250,180,120,
                   Decay 230,140,80, Glare 0.6, Haze 2.6. Sky: default
                   skybox (its moon kept), StarCount 0. Bloom: Intensity 0.5, Size 24,

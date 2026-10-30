@@ -1108,6 +1108,11 @@ Brief `docs/prompts/13-atmosphere-prep.md` (offline stage; the answers in its §
 | 5d-6 | How dark the night is | (a) Brightness 0.8 then 0.5, soft moon shadows, no stars (rec) / (b) 0.2 / (c) (a) plus about 400 stars | **(c)**, against the rec: moonlit, Brightness 0.8 at blue hour and 0.5 at night, plus about 400 stars | Current |
 | 5d-7 | The cycle's length and the skip back | (a) about 38 minutes, then a 20 s cloud bank through the junction (a brightness dip on the lower floor) (rec) / (b) an exposure blink / (c) 45 minutes | **(a)** (rec); the keyframes as proposed (`time-of-day.md` §2): Golden 17.65 (today's frozen Lighting), Sunset 18.05, Blue 18.45, Night 19.25, held to 19.50 | Current |
 | 5d-8 | A transient Lighting test window before building the cycle | (a) yes, when b3 holds the place (rec) / (b) build from estimates | The director's call, no user question: **in scope under the standing yes**; b3 runs it when it holds the place | Current |
+| 5d-9 | Footsteps (the licensed library has no human footsteps) | (a) Roblox's own footstep, varied by floor material, for players and tagged NPCs (rec) / (b) the library's robot steps / (c) Roblox's default unchanged | **(a)** (rec) | Current |
+| 5d-10 | The playlists' tracks | (a) b3's lists, 4-5 a zone, auditioned by the user in Play after the build (rec) / (b) the user names tracks first | **(a)** (rec); ECLIPSE's light rig is rechecked on each new club track (its burst rate) | Current |
+| 5d-11 | Grill sizzle and crowd walla | (a) a sizzle per grill table from three loops dealt in turn, louder while seated, and a murmur per zone rising with the seated count (rec) / (b) a fixed murmur / (c) today's per-zone sizzle and bar walla | **(a)** (rec); 6a drives the murmur through WallaLevel | Current |
+| 5d-12 | ECLIPSE's bass downstairs; the city at the portal | (a) a quiet bass-only copy of the set in HWA and UMBRA, and far traffic, gusts and air-taxi hums at the portal (rec) / (b) the city only / (c) neither | **(a)** (rec) | Current |
+| 5d-13 | Process (the director, 2026-10-30) | — | b3 edits `context_plan.py` on 5d in a marked 5d block (the city lights and the cloud deck), re-exporting ContextPlan.luau with its checks passing; README §9 records the frozen ColorShift_Bottom 0,0,0 and ShadowSoftness 0.2 (values unchanged) | Current |
 
 ### Made while building (phase 5d)
 
