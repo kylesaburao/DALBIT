@@ -234,7 +234,12 @@ end
 local Kit = load(kitSrc, "Kit", { Parent = { Plan = "Plan" } }, function()
 	return Plan
 end)
-local Context = { Plan = ContextPlan, Finish = {} }
+-- Context's finishes as stand-ins: any entry is a material and a colour
+local Context = { Plan = ContextPlan, Finish = setmetatable({}, {
+	__index = function()
+		return { "Material", { R = 0, G = 0, B = 0 } }
+	end,
+}) }
 local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit }
 local parent = setmetatable({}, {
 	__index = function(_, k)

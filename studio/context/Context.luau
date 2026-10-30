@@ -28,6 +28,11 @@ Context.Finish = {
 	-- the Sky Garden's autumn maples (the user's yes, round 3 Q11, 2026-10-30): a deep danpung red, muted toward brown
 	-- so it reads as leaves at dusk, in Foliage's leafy material
 	MapleRed = { M.LeafyGrass, rgb(150, 50, 34) },
+	-- the ground district's signal lenses, lit (the user's new colours, brief 15 section 1e item 13): standard
+	-- traffic-signal hues as Neon, which CarMotion sets on a lit lens; the built lens is dark (District: Water)
+	SignalRed = { M.Neon, rgb(230, 36, 28) },    -- stop and don't walk: a signal red, a touch toward orange as LEDs read
+	SignalAmber = { M.Neon, rgb(245, 158, 18) }, -- amber: the yellow-orange between the two
+	SignalGreen = { M.Neon, rgb(18, 196, 132) }, -- go, the arrow and walk: Korea's blue-green signal green
 }
 local F = Context.Finish
 -- Signature-tower finishes, approved by the user (2026-10-28) as starting values to be judged in
