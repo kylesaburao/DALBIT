@@ -23,13 +23,16 @@ b2 has HANDED THE PLACE BACK TO b3 after the 5c3 place run.
   - the earlier stair rail angle and VIP LED corner (first 5c3 swap): blob-1793381644260, blob-1793381548267.
 
 ## Open
-- The lower core-door reveal is too dark in Edit (ClockTime 17.65, no lobby light). Retake it in Play in a later slot.
-- The angled divider panels have no capture yet.
-- The UMBRA door leaves are dim when shut: the BookcaseSpot barely lifts them. Raising it is the user's call (a light value).
-- 5o side task (the director's ask): joints and coplanar on b1's constructors.
-  - Worktree /Users/kyle/Desktop/k-bbq-roblox-5o-gate (local branch 5o-gate, never pushed).
-  - Harness: scratchpad h/gate5o.py <repo> own|skyline|traffic|lifts.
-  - Interim findings are sent to b1, and its 5o-joints agent is applying them.
-  - Next: merge origin/5o again and gate District, Shophouse and SkyGarden.
-  - Mine to do: a `%.Person$` EXEMPT with its DECISIONS row, and fix the Traffic mock's PivotTo.
+- **Next place slot** (after b3's 5d):
+  1. Merge branches 5c3-doorspot (item 30, DoorFaceSpot, cf6e44a) and 5c3-signs (item 31, vase at the console's west end, e34c65a) into main, then run the mock.
+  2. Rebuild, diff, swap and gate (joints and coplanar, locks, walk).
+  3. Captures: the shut UMBRA doors lit, both lobby floor signs clear, the lower core door in Play, the angled dividers.
+  4. Rows, report.
+  - Per BUILDER.md (3be5007), delegate Studio, Play and captures to subagents.
+- 5o gates (the director's side task):
+  - Worktree /Users/kyle/Desktop/k-bbq-roblox-5o-gate (local only).
+  - Harness h/gate5o.py <repo> own|skyline|traffic|lifts|district|garden in this session's scratchpad. District takes about 40 min.
+  - The gate is on main: e0135d6 and 42e1dc5 (5j-49, 5j-50).
+  - b1's agents are fixing the District list (scratchpad h/5o_district.txt) and the 14 Person-in-fin overlaps. Rerun District once on b1's hash.
+- Sign scan: scratchpad h/signscan.py <repo> (148 signs, 7x7 rays plus an eye line).
 - End-review notes: north room 4's east bay has no light; the fin overhang; the exit-sign styles; I10 is built twice.
