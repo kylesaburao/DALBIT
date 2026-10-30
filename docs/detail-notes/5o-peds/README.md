@@ -15,7 +15,7 @@ pedestrians on its own branch, offline, while it waits for the place. The interf
   signalised node's crosswalk. This is the plan's own test, and the 14 crossings it counts are the plan's 14. At the
   curb a walker waits for the walk phase (`P`, the all-walk scramble). It starts only while the walk and flash left cover
   the crossing at `WALK.speed` (the rule in DistrictPlan's header). Every crossing fits in one walk, which the tests check.
-- **Bodies near players.** A walker gains a body within `workspace.StreamingTargetRadius + InMargin` of a player and
+- **Bodies near players.** A walker gains a body within `Kit.Streets.StreamRadius + InMargin` of a player and
   loses it `OutMargin` further out (`StreetStream.want`). No client streams a body that far out yet, so bodies appear the
   way the district streams in, never in view. A removed body's walker carries on from the nearest point of its leg.
 - **Walking with a body.** The body walks each leg in `SegmentStep` pieces with 6a's `NpcWalk.walkTo`. Each piece is a
