@@ -1581,20 +1581,33 @@ function Zones.Lower.Communal(f)
 	end
 end
 
--- Bar lounge: per group a square dark-stone low table with a brass lamp LAMP_INSET in from its
--- north-east corner, and four walnut seat blocks facing it, each with its back on the side away from
--- the table.
+-- HWA lower's lounge seating (phase 5c2): the lounge chairs (A13, A14, A5, A6) in charcoal wool on walnut with brass
+-- sabots, cream throws; the reading nook's armchairs in cognac leather; the low tables' A7 tops on walnut legs.
+local HWA_LOUNGE = {
+	frame = F.LowerSeat, seat = F.HwaSeat, piping = F.HwaPiping, trim = F.HwaTrim, throw = F.HwaThrow, wear = F.HwaPiping,
+}
+local NOOK_CHAIR = { frame = F.LowerSeat, seat = F.NookLeather, piping = F.HwaPiping, trim = F.HwaTrim, throw = F.HwaThrow }
+local HWA_LOW_TABLE = {
+	top = { field = F.HwaTop, border = F.HwaTop, inlay = F.HwaTrim },
+	legs = { frame = F.LowerSeat, trim = F.HwaTrim, joinery = F.HwaJoinery },
+}
+
+-- Bar lounge (phase 5c2): per group a square dark-stone low table on walnut legs (HWA_LOW_TABLE) with a detailed
+-- brass lamp LAMP_INSET in from its north-east corner, and four club lounge chairs (Fitout.loungeChair, HWA_LOUNGE,
+-- LOUNGE_ARM_W arms, tufted, a throw on each) facing it, each with its back on the side away from the table.
 function Zones.Lower.BarLounge(f)
+	local zTop = zL + Plan.LOUNGE_TABLE_H
+	local arms = { w = D.LOUNGE_ARM_W, z = zL + D.SOFA_ARM_H }
 	for _, g in Plan.LOUNGE_GROUPS do
 		local m, flush = Kit.chunk("LoungeGroup_" .. g[1] .. "_" .. g[2])
-		Fitout.loungeTable(m, square(g[1], g[2], Plan.LOUNGE_LOW_HALF), zL, zL + Plan.LOUNGE_TABLE_H, P.BlackStone)
+		Fitout.loungeTable(m, square(g[1], g[2], Plan.LOUNGE_LOW_HALF), zL, zTop, F.HwaTop, HWA_LOW_TABLE)
 		local c = Plan.LOUNGE_LOW_HALF - D.LAMP_INSET
-		Fitout.lamp(m, g[1] + c, g[2] + c, zL + Plan.LOUNGE_TABLE_H)
+		Fitout.lamp(m, g[1] + c, g[2] + c, zTop, F.HwaTrim, { kind = "brass" })
 		for _, s in loungeSeats(g) do
 			local seat = Instance.new("Model")
-			seat.Name = "SeatBlock_" .. s[3]
-			Fitout.seatBlock(seat, square(s[1], s[2], Plan.LOUNGE_SEAT_HALF), s[3], zL, zL + Plan.SEAT_Z,
-				zL + Plan.LOUNGE_SOFA_H, { frame = F.LowerSeat })
+			seat.Name = "LoungeChair_" .. s[3]
+			Fitout.loungeChair(seat, square(s[1], s[2], Plan.LOUNGE_SEAT_HALF), s[3], zL, zL + Plan.SEAT_Z,
+				zL + Plan.LOUNGE_SOFA_H, HWA_LOUNGE, { shape = "club", arms = arms, tuft = true, throw = true })
 			seat.Parent = m
 		end
 		flush(f)
@@ -1707,6 +1720,210 @@ end
 function Zones.Lower.HwaOpen(f)
 	for _, t in Tables.hwaOpen() do
 		hwaGrillTable(f, t, false)
+	end
+end
+
+-- HWA lower's casework, planters and screens (phase 5c2): the lit cases (walnut, the aging cabinet with a salt-brick
+-- back; the fridges matte black), the planters (walnut, a brass lip), the slatted screens and the wall shelving.
+local HWA_CASE = { frame = F.LowerSeat, back = F.LowerSeat, glass = P.Glass, shelf = F.LowerSeat, glow = P.Glow }
+local AGING_CASE = { frame = F.LowerSeat, back = F.SaltBrick, glass = P.Glass, glow = P.Glow }
+local HWA_FRIDGE = { frame = P.Hood, back = P.Hood, glass = P.Glass, shelf = P.Stainless, glow = P.Glow }
+local HWA_PLANTER = { box = F.LowerSeat, lip = F.HwaTrim, soil = P.Bark }
+local HWA_SLATS = { plinth = F.HwaPiping, frame = F.ScreenFrame, slat = F.ScreenFrame }
+local HWA_SHELVING = { frame = F.LowerSeat, board = F.LowerSeat }
+
+-- The tree in HWA planter i (Fitout.tree's spec): UMBRA's slim angular tree, HWA_TREE_H high.
+local function hwaTree(i)
+	return {
+		height = D.HWA_TREE_H, trunk = D.PLANTER_TREE_TRUNK, stems = D.PLANTER_TREE_STEMS, levels = D.PLANTER_TREE_LEVELS,
+		lean = D.UMBRA_TREE_LEAN, kink = D.UMBRA_TREE_KINK, branch = D.UMBRA_TREE_BRANCH,
+		branchLen = D.UMBRA_TREE_BRANCH_LEN, taper = D.PLANTER_TREE_TAPER, seed = D.HWA_TREE_SEED + i, finish = P.Bark,
+		collideBelow = zL + Plan.AVATAR_H, foliage = { finish = P.Foliage, size = D.UMBRA_FOLIAGE },
+	}
+end
+
+-- A thin plan rect's centre plane: its run axis ("x" or "y"), its ends along it and its centre across it.
+local function centrePlane(r)
+	if r[3] - r[1] >= r[4] - r[2] then
+		return "x", r[1], r[3], (r[2] + r[4]) / 2
+	end
+	return "y", r[2], r[4], (r[1] + r[3]) / 2
+end
+
+-- HWA_SHELVES as wall runs, each {axis, a0, a1, c (the wall face), out (into the room)}: a run whose low edge is
+-- on the perimeter wall's face stands out from it; the others stand out from their far edge (a room wall).
+local function hwaShelves()
+	local wi, out = Plan.LOWER_WALL[2], {}
+	for _, r in Plan.HWA_SHELVES do
+		local axis, a0, a1 = centrePlane(r)
+		local lo = axis == "x" and r[2] or r[1]
+		local hi = axis == "x" and r[4] or r[3]
+		local onWall = lo == wi
+		table.insert(out, { axis = axis, a0 = a0, a1 = a1, c = onWall and lo or hi, out = onWall and 1 or -1 })
+	end
+	return out
+end
+
+-- The HWA shelving's height: up to the door head, under the ceiling coves.
+local function shelvingTop()
+	return zL + Plan.DOOR_H
+end
+
+-- The UMBRA-door nook (phase 5c2, item 9) on the bar-lounge wall's HWA face: the reading corner at NOOK_READING (two
+-- wing chairs in cognac leather facing each other across a small square side table, a floor lamp between the table
+-- and the wall), the rug before the door over NOOK_RUG, the lit glass case north of the door and the plant group (three
+-- planters) south of it (NOOK_DISPLAYS), the waiting bench (NOOK_BENCH: lift seats, an arm at each end), the picture
+-- light over the bookcase door, and a warm Glow leak line up each jamb in the reveal in front of the leaf (no light).
+function Zones.Lower.Nook(f)
+	local ix, ud = Plan.INT_X, Plan.UMBRA_DOOR
+	local m, flush = Kit.chunk("ReadingNook")
+	local nx, ny = Plan.NOOK_READING[1], Plan.NOOK_READING[2]
+	local co = Plan.CLUB_CHAIR_OFF
+	for _, s in { { ny + co, "N" }, { ny - co, "S" } } do
+		local chair = Instance.new("Model")
+		chair.Name = "WingChair_" .. s[2]
+		Fitout.loungeChair(chair, square(nx, s[1], Plan.CLUB_CHAIR_HALF), s[2], zL, zL + Plan.SEAT_Z, zL + D.NOOK_WING_H,
+			NOOK_CHAIR, { shape = "wing", seatD = D.CLUB_SEAT_D, tuft = true, throw = true })
+		chair.Parent = m
+	end
+	local b = D.FLOOR_LAMP_BASE / 2
+	Fitout.loungeTable(m, square(nx - b, ny, D.NOOK_SIDE_HALF), zL, zL + Plan.LOUNGE_TABLE_H, F.HwaTop, HWA_LOW_TABLE)
+	Fitout.floorLamp(m, nx + Plan.CLUB_TABLE_HALF - b, ny, zL, { frame = F.HwaPiping, trim = F.HwaTrim, shade = F.Upholstery })
+	flush(f)
+	m, flush = Kit.chunk("NookRug")
+	local rr = Plan.NOOK_RUG
+	Fitout.rug(m, { (rr[3] - rr[1]) / 2, (rr[4] - rr[2]) / 2 }, zL, { field = F.HwaSeat, band = F.Upholstery, line = F.HwaTrim })
+	Fitout.place(m, (rr[1] + rr[3]) / 2, (rr[2] + rr[4]) / 2, 0)
+	flush(f)
+	m, flush = Kit.chunk("NookCase")
+	Fitout.vitrine(m, Plan.NOOK_DISPLAYS[1], "E", zL, zL + D.VITRINE_H, HWA_CASE, nil, { shelves = D.FRIDGE_SHELVES })
+	flush(f)
+	local pots = Build.Props.row(Plan.NOOK_DISPLAYS[2], math.round(Plan.NOOK_DISPLAY_L / Plan.HWA_PLANTER))
+	for i, p in pots do
+		m, flush = Kit.chunk("NookPlanter_" .. i)
+		Fitout.planter(m, square(p[1], p[2], Plan.HWA_PLANTER / 2), zL, HWA_PLANTER, hwaTree(#Plan.HWA_PLANTERS + i))
+		flush(f)
+	end
+	m, flush = Kit.chunk("NookBench")
+	local nb = Plan.NOOK_BENCH
+	Fitout.loungeBanquette(m, nb, FACING.W, zL, math.round((nb[4] - nb[2]) / Plan.SEAT_PITCH), HWA_LOUNGE, {
+		backD = D.SOFA_BACK_T, backH = Plan.LOUNGE_SOFA_H, lo = "arm", hi = "arm", liftSeat = F.HwaTrim, tuft = true,
+	})
+	flush(f)
+	m, flush = Kit.chunk("BookcaseHint")
+	Fitout.pictureLight(m, "y", (ud[1] + ud[2]) / 2, ix, -1, zL + Plan.DOOR_H + D.PICTURE_PLATE,
+		{ frame = F.HwaTrim, glow = P.Glow })
+	local t = D.DIFFUSER_T
+	for _, y in { { ud[1], ud[1] + t }, { ud[2] - t, ud[2] } } do
+		Kit.box(m, "LeakLine", ix, y[1], zL, ix + D.LEAF_T, y[2], zL + Plan.DOOR_H, P.Glow, { decor = true, CastShadow = false })
+	end
+	flush(f)
+end
+
+-- The E6 floor inlay at the stair foot (HWA_INLAY), INLAY_T on the floor: an HwaTrim ring INLAY_RING wide round
+-- it; inside, whole INLAY_TILE tiles in a checker of the dark stone a TONE either way; at its centre the logo plate
+-- INLAY_PLATE square in its own ring, "화 HWA" in brass on its top.
+local function hwaInlay(m)
+	local r, w = Plan.HWA_INLAY, D.INLAY_RING
+	local z1 = zL + D.INLAY_T
+	local o = { decor = true }
+	Kit.trimRect(m, "InlayRing", r, zL, z1, w, F.HwaTrim, o)
+	local x0, y0 = r[1] + w, r[2] + w
+	local n = math.round((r[3] - r[1] - 2 * w) / D.INLAY_TILE)
+	local s = (r[3] - r[1] - 2 * w) / n
+	local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+	local hole = D.INLAY_PLATE / 2 + w
+	for i = 0, n - 1 do
+		for j = 0, n - 1 do
+			local q = { x0 + i * s, y0 + j * s, x0 + (i + 1) * s, y0 + (j + 1) * s }
+			local inside = q[1] >= cx - hole and q[3] <= cx + hole and q[2] >= cy - hole and q[4] <= cy + hole
+			if not inside then
+				local tone = (i + j) % 2 == 0 and D.TONE or -D.TONE
+				Kit.box(m, "InlayTile", q[1], q[2], zL, q[3], q[4], z1, P.BlackStone,
+					{ decor = true, color = Kit.tone(P.BlackStone[2], tone) })
+			end
+		end
+	end
+	Kit.trimRect(m, "InlayPlateRing", square(cx, cy, hole), zL, z1, w, F.HwaTrim, o)
+	local plate = Kit.box(m, "InlayPlate", cx - hole + w, cy - hole + w, zL, cx + hole - w, cy + hole - w, z1, P.BlackStone, o)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = D.WORDMARK_PPS
+	gui.LightInfluence = D.WORDMARK_LIGHT
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = P.Invisible.Transparency
+	label.Text = "화 HWA"
+	label.Font = D.SIGN_FONT
+	label.TextSize = D.INLAY_TEXT * D.WORDMARK_PPS
+	label.TextColor3 = F.HwaTrim[2]
+	label.Parent = gui
+	gui.Parent = plate
+end
+
+-- The aging cabinet's salt-brick wall (SaltBrick): courses SALT_BRICK_H high (as many whole courses as fit, sized to
+-- fill) across the inside L (Fitout.vitrineLayout) from its floor to its top, laid in running bond (every other course
+-- starts with a half brick) SALT_BRICK_L long, SALT_BRICK_D proud of the back panel, each brick a TILE_TONE either way.
+local function saltBricks(m, r, back, L)
+	local q = L.rect
+	local alongX = back == "N" or back == "S"
+	local a0, a1 = alongX and q[1] or q[2], alongX and q[3] or q[4]
+	local face = ({ S = q[2], N = q[4], W = q[1], E = q[3] })[back]
+	local out = (back == "S" or back == "W") and 1 or -1
+	local rows = math.floor((L.zTop - L.zFloor) / D.SALT_BRICK_H)
+	local h = (L.zTop - L.zFloor) / rows
+	local n = math.round((a1 - a0) / D.SALT_BRICK_L)
+	local bl = (a1 - a0) / n
+	for k = 0, rows - 1 do
+		local z = L.zFloor + k * h
+		local shift = k % 2 * bl / 2
+		for j = 0, n do
+			local b0, b1 = math.max(a0, a0 + j * bl - shift), math.min(a1, a0 + (j + 1) * bl - shift)
+			if b1 > b0 then
+				local tone = Build.Props.alternate(j + k) * D.TILE_TONE
+				Fitout.offFace(m, "SaltBrick", alongX and "x" or "y", b0, b1, face, out, 0, D.SALT_BRICK_D, z, z + h,
+					F.SaltBrick, { color = Kit.tone(F.SaltBrick[2], tone) })
+			end
+		end
+	end
+end
+
+-- HWA lower's extras (phase 5c2, furniture-design §3.6): the E6 inlay at the stair foot (floor: structure, its own
+-- chunk first); the lit dry-aging cabinet (AGING_CABINET: hanging rails, a salt-brick back), the lit soju and kimchi
+-- fridges (SOJU_FRIDGE, KIMCHI_FRIDGE), each against the wall behind its approach; the slatted screens (HWA_SCREENS)
+-- up to the door head; the planters with their trees (HWA_PLANTERS); the wall shelving (HWA_SHELVES, the two in the
+-- A1 pocket meeting in its corner: one height, one board step).
+function Zones.Lower.HwaExtras(f)
+	local m, flush = Kit.chunk("Inlay")
+	hwaInlay(m)
+	Kit.structural(m)
+	flush(f)
+	m, flush = Kit.chunk("AgingCabinet")
+	local ac = Plan.AGING_CABINET
+	local L = Fitout.vitrine(m, ac, "S", zL, zL + D.VITRINE_H, AGING_CASE, nil, { rails = D.AGING_RAILS })
+	saltBricks(m, ac, "S", L)
+	flush(f)
+	for _, c in { { "SojuFridge", Plan.SOJU_FRIDGE, "N" }, { "KimchiFridge", Plan.KIMCHI_FRIDGE, "E" } } do
+		m, flush = Kit.chunk(c[1])
+		Fitout.vitrine(m, c[2], c[3], zL, zL + D.VITRINE_H, HWA_FRIDGE, nil, { shelves = D.FRIDGE_SHELVES })
+		flush(f)
+	end
+	for i, r in Plan.HWA_SCREENS do
+		m, flush = Kit.chunk("SlatScreen_" .. i)
+		local axis, a0, a1, c = centrePlane(r)
+		Fitout.slatScreen(m, axis, a0, a1, c, zL, zL + Plan.DOOR_H, HWA_SLATS)
+		flush(f)
+	end
+	for i, c in Plan.HWA_PLANTERS do
+		m, flush = Kit.chunk("Planter_" .. i)
+		Fitout.planter(m, square(c[1], c[2], Plan.HWA_PLANTER / 2), zL, HWA_PLANTER, hwaTree(i))
+		flush(f)
+	end
+	for i, s in hwaShelves() do
+		m, flush = Kit.chunk("Shelving_" .. i)
+		Fitout.wallShelves(m, s.axis, s.a0, s.a1, s.c, s.out, zL, shelvingTop(), HWA_SHELVING, { depth = Plan.HWA_SHELF_D })
+		flush(f)
 	end
 end
 
@@ -2365,7 +2582,7 @@ Build.ZONES = {
 	{ "Main", "Hall" }, { "Main", "Lounge" }, { "Main", "Dining" }, { "EastWing", "Dining" }, { "Main", "Kitchen" },
 	{ "Portal", "Terrace" }, { "Portal", "Lawn" }, { "Portal", "Garden" },
 	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "HwaOpen" },
-	{ "Lower", "HwaCoves" }, { "Lower", "Eclipse" }, { "Lower", "Umbra" },
+	{ "Lower", "Nook" }, { "Lower", "HwaExtras" }, { "Lower", "HwaCoves" }, { "Lower", "Eclipse" }, { "Lower", "Umbra" },
 }
 
 function Build.zone(root, system, name)
@@ -2695,16 +2912,154 @@ function PropZones.Lower.Communal(f)
 	flush(f)
 end
 
--- Bar lounge: a soju bottle in the middle of each table and a tumbler toward each seat, half way
--- to the table's edge.
+-- A tea light (B9) in HWA lower: a brass holder, a cream candle, a warm glow for its flame.
+local function hwaTeaLight(m, x, y, z)
+	Props.teaLight(m, x, y, z, F.HwaTrim, P.Ceramic, P.Glow)
+end
+
+-- Bar lounge: on each table a soju bottle in the middle and a tumbler toward each seat, half way to the table's
+-- edge (B4); a tea light (B9) in the corner opposite the lamp; a standing menu card (B6) in the north-west corner,
+-- facing west.
 function PropZones.Lower.BarLounge(f)
 	local z = zL + Plan.LOUNGE_TABLE_H
 	local h = Plan.LOUNGE_LOW_HALF / 2
+	local c = Plan.LOUNGE_LOW_HALF - D.LAMP_INSET
 	for _, g in Plan.LOUNGE_GROUPS do
 		local m, flush = Kit.chunk("Drinks_" .. g[1] .. "_" .. g[2])
 		Props.bottle(m, g[1], g[2], z, P.SojuGlass)
 		for _, s in loungeSeats(g) do
 			Props.tumbler(m, g[1] + math.sign(s[1] - g[1]) * h, g[2] + math.sign(s[2] - g[2]) * h, z)
+		end
+		hwaTeaLight(m, g[1] - c, g[2] - c, z)
+		Props.menuCard(m, g[1] - c, g[2] + c, z, FACING.W)
+		flush(f)
+	end
+end
+
+-- The levels of a case's inside L (Fitout.vitrineLayout): its floor, then each shelf's top.
+local function caseLevels(L)
+	local out = { L.zFloor }
+	for _, z in L.shelves do
+		table.insert(out, z)
+	end
+	return out
+end
+
+-- Centres along the long axis of a case's inside L, about `pitch` apart: {x, y} each.
+local function caseRow(L, pitch)
+	local q = L.rect
+	return (Props.row(q, math.max(1, math.floor(math.max(q[3] - q[1], q[4] - q[2]) / pitch))))
+end
+
+-- A small onggi jar (ONGGI_SMALL of a big one) in the Onggi glaze, standing on z.
+local function smallOnggi(m, x, y, z)
+	return Props.onggi(m, x, y, z, D.ONGGI_R * D.ONGGI_SMALL, D.ONGGI_H * D.ONGGI_SMALL, F.Onggi)
+end
+
+-- A kimchi jar: a small onggi's size in kimchi with a matte black lid, opaque.
+local function kimchiJar(m, x, y, z)
+	local r, h = D.ONGGI_R * D.ONGGI_SMALL, D.ONGGI_H * D.ONGGI_SMALL
+	local zl = Props.disc(m, "KimchiJar", x, y, z, r, h - D.ONGGI_LID_H, P.Kimchi)
+	return Props.disc(m, "KimchiJarLid", x, y, zl, r, D.ONGGI_LID_H, P.Hood)
+end
+
+-- The UMBRA-door nook: in the glass case, on its floor and each shelf, a row of small onggi jars, bowl stacks and
+-- brown decanters in turn, opaque behind the glass; on the reading side table, two books lying one on the other and
+-- a tea light.
+function PropZones.Lower.Nook(f)
+	local m, flush = Kit.chunk("CaseCeramics")
+	local L = Fitout.vitrineLayout(Plan.NOOK_DISPLAYS[1], "E", zL, zL + D.VITRINE_H, { shelves = D.FRIDGE_SHELVES })
+	local kinds = { smallOnggi, Props.bowlStack, function(mm, x, y, z)
+		return Props.decanter(mm, x, y, z, F.BarBrown)
+	end }
+	for _, z in caseLevels(L) do
+		for i, p in caseRow(L, D.PROP_PITCH) do
+			kinds[(i - 1) % #kinds + 1](m, p[1], p[2], z)
+		end
+	end
+	flush(f)
+	m, flush = Kit.chunk("SideTable")
+	local x, y = Plan.NOOK_READING[1] - D.FLOOR_LAMP_BASE / 2, Plan.NOOK_READING[2]
+	local z = zL + Plan.LOUNGE_TABLE_H
+	for i = 1, D.SIDE_TABLE_BOOKS do
+		z = Props.block(m, "Book", x, y, z, D.BOOK_H, D.BOOK_D, D.BOOK_W, (i - 1) * D.MENU_YAW, F.Books[i])
+	end
+	hwaTeaLight(m, x - D.NOOK_SIDE_HALF / 2, y + D.NOOK_SIDE_HALF / 2, zL + Plan.LOUNGE_TABLE_H)
+	flush(f)
+end
+
+-- HWA lower's extras: in the aging cabinet AGING_CUTS cuts on each rail, beef and pork fat caps in turn, each on a
+-- hook; in the soju fridge, on its floor and each shelf, a row of bottles, soju glass and white makgeolli in turn; in
+-- the kimchi fridge rows of kimchi jars; on the wall shelving, per bay, the bottom board a big onggi jar each
+-- 2 PROP_PITCH, the next small jars, the next bowl stacks each 2 PROP_PITCH, the next a row of books over half the bay,
+-- and the boards above kept bare.
+function PropZones.Lower.HwaExtras(f)
+	local m, flush = Kit.chunk("AgingCuts")
+	local L = Fitout.vitrineLayout(Plan.AGING_CABINET, "S", zL, zL + D.VITRINE_H, { rails = D.AGING_RAILS })
+	local k = 0
+	for _, q in L.rails do
+		local alongX = q[2] == q[4]
+		for _, a in Props.spread(alongX and q[1] or q[2], alongX and q[3] or q[4], D.AGING_CUTS) do
+			local x, y = alongX and a or q[1], alongX and q[2] or a
+			local zh = q[5] - D.AGING_HOOK
+			Props.block(m, "Hook", x, y, zh, D.HOOK_POST, D.HOOK_POST, D.AGING_HOOK, 0, P.Stainless)
+			k += 1
+			Props.block(m, "HangingCut", x, y, zh - D.AGING_CUT_H, D.AGING_CUT_W, D.AGING_CUT_D, D.AGING_CUT_H,
+				alongX and 0 or 90, k % 2 == 1 and P.Beef or P.Pork)
+		end
+	end
+	flush(f)
+	m, flush = Kit.chunk("SojuBottles")
+	L = Fitout.vitrineLayout(Plan.SOJU_FRIDGE, "N", zL, zL + D.VITRINE_H, { shelves = D.FRIDGE_SHELVES })
+	for _, z in caseLevels(L) do
+		for i, p in caseRow(L, D.CASE_BOTTLE_PITCH) do
+			Props.bottle(m, p[1], p[2], z, i % 2 == 1 and F.BarSoju or P.Ceramic)
+		end
+	end
+	flush(f)
+	m, flush = Kit.chunk("KimchiJars")
+	L = Fitout.vitrineLayout(Plan.KIMCHI_FRIDGE, "E", zL, zL + D.VITRINE_H, { shelves = D.FRIDGE_SHELVES })
+	for _, z in caseLevels(L) do
+		for _, p in caseRow(L, D.PROP_PITCH) do
+			kimchiJar(m, p[1], p[2], z)
+		end
+	end
+	flush(f)
+	local z1 = shelvingTop()
+	for i, s in hwaShelves() do
+		m, flush = Kit.chunk("ShelfProps_" .. i)
+		local S = Fitout.wallShelvesLayout(s.a0, s.a1, zL, z1, { depth = Plan.HWA_SHELF_D })
+		local across = s.c + s.out * S.depth / 2
+		local yaw = s.axis == "x" and 0 or 90
+		local function at(a)
+			if s.axis == "x" then
+				return a, across
+			end
+			return across, a
+		end
+		local function fit(b0, b1, w)
+			return Props.spread(b0, b1, math.max(1, math.floor((b1 - b0) / w)))
+		end
+		for _, bay in S.bays do
+			local b0, b1 = bay[1], bay[2]
+			local zs = S.boards
+			for _, a in fit(b0, b1, 2 * D.PROP_PITCH) do
+				local x, y = at(a)
+				Props.onggi(m, x, y, zs[1], D.ONGGI_R, D.ONGGI_H, F.Onggi)
+			end
+			for _, a in fit(b0, b1, D.PROP_PITCH) do
+				local x, y = at(a)
+				smallOnggi(m, x, y, zs[2])
+			end
+			for _, a in fit(b0, b1, 2 * D.PROP_PITCH) do
+				local x, y = at(a)
+				Props.bowlStack(m, x, y, zs[3])
+			end
+			for n, a in fit(b0, (b0 + b1) / 2, D.BOOK_W) do
+				local x, y = at(a)
+				Props.book(m, x, y, zs[4], D.BOOK_H - (n - 1) % D.BOOK_SIZES * D.BOOK_DROP, yaw,
+					F.Books[(n - 1) % #F.Books + 1])
+			end
 		end
 		flush(f)
 	end
@@ -2920,7 +3275,7 @@ end
 Build.PROPS = {
 	{ "Main", "Dining" }, { "EastWing", "Dining" }, { "Main", "Kitchen" }, { "Main", "Hall" }, { "Portal", "Terrace" },
 	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "HwaOpen" },
-	{ "Lower", "Eclipse" }, { "Lower", "Umbra" },
+	{ "Lower", "Nook" }, { "Lower", "HwaExtras" }, { "Lower", "Eclipse" }, { "Lower", "Umbra" },
 }
 
 function Build.props(root, system, name)

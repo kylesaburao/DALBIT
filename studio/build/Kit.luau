@@ -1539,6 +1539,40 @@ do
 	d.FLIGHT_AT = 2            -- a flight stands before this stool from each end of the glass bar
 end
 
+-- 5c2 steps 7-9: the bar lounge, the UMBRA-door nook and the HWA extras (furniture-design.md §3.4-3.6).
+do
+	local d = Kit.Detail
+	d.LOUNGE_ARM_W = d.SOFA_ARM_W / 2 -- an HWA lounge chair's arms: half a sofa's, so its LOUNGE_SEAT_HALF square keeps
+	                           -- a seat wide enough to sit in (furniture-design §3.4: 0.5 or less at this size)
+	d.NOOK_WING_H = d.BOOTH_BACK_H -- a reading wing chair's back and wings: a booth back's, over a seated head
+	d.NOOK_SIDE_HALF = Plan.CLUB_TABLE_HALF - d.FLOOR_LAMP_BASE / 2 -- the nook's square side table: a club table's less
+	                           -- half a floor lamp's base, so the lamp stands between it and the wall inside the chairs' rect
+	d.VITRINE_H = 7            -- a lit glass case's or fridge's top: over a standing head (AVATAR_H), under DOOR_H
+	d.FRIDGE_SHELVES = 3       -- shelves in the soju and kimchi fridges and the nook's case
+	d.SALT_BRICK_L = 1         -- a salt brick's length along the aging cabinet's back wall
+	d.SALT_BRICK_H = d.SALT_BRICK_L / 2 -- its course height: half its length, a brick's proportion
+	d.SALT_BRICK_D = d.RECESS  -- its face proud of the cabinet's back panel, as a recessed line is deep
+	d.AGING_RAILS = 2          -- hanging rails along the aging cabinet
+	d.AGING_CUTS = 3           -- cuts hanging on each rail
+	d.AGING_CUT_W = 0.5        -- a hanging cut's width along its rail
+	d.AGING_CUT_D = 0.3        -- its depth across the rail
+	d.AGING_CUT_H = 1.2        -- its length down from its hook: clear of the base under the rails
+	d.AGING_HOOK = 0.2         -- the hook between the rail and the cut
+	d.ONGGI_R = Plan.HWA_SHELF_D / 2 - d.SEAM_W -- a big onggi jar's radius: HWA shelving is an onggi's depth, less a seam
+	d.ONGGI_H = 2 * d.ONGGI_R  -- its height: as tall as it is wide, a round belly
+	d.ONGGI_SMALL = 1 / 2      -- a small jar (in the cases, on the upper shelves) at this fraction of a big one
+	d.SIDE_TABLE_BOOKS = 2     -- books lying on the nook's side table, one on the other
+	d.PROP_PITCH = 1.2         -- props in a row in a case or on a shelf about this far apart: a small jar and a gap
+	d.CASE_BOTTLE_PITCH = d.SPEED_RAIL_D -- bottles in a row in a fridge this far apart, as on a speed rail
+	d.HWA_TREE_H = Plan.Z_LANDING - Plan.LANDING_SLAB - d.HWA_PLANTER_H - d.UMBRA_FOLIAGE -- an HWA planter tree's stems
+	                           -- over its soil: with its foliage it stays under the landing's soffit over the shaft planters
+	d.HWA_TREE_SEED = 2120     -- the HWA planter trees grow from seeds HWA_TREE_SEED + i
+	d.INLAY_RING = d.INLAY_TILE / 2 -- the E6 inlay's brass rings' width: half a tile, so whole tiles fill between the
+	                           -- outer ring and the logo plate's ring (HWA_INLAY_S and INLAY_PLATE are whole tiles)
+	d.INLAY_T = d.RUG_T        -- the inlay's thickness on the floor: a rug layer's, flush to the eye, never coplanar
+	d.INLAY_TEXT = 0.6         -- the "화 HWA" text's height on the logo plate
+end
+
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
 function Kit.bands(z0, z1)
 	local n = math.max(1, math.floor((z1 - z0) / Kit.Detail.BAND + 0.5))

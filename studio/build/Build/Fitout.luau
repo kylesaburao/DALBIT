@@ -1356,7 +1356,8 @@ local function shrink(r, d)
 	return { r[1] + d, r[2] + d, r[3] - d, r[4] - d }
 end
 
--- Inlaid rug (U3), square of half-side h centred on plan (0, 0) (Fitout.place turns and places it),
+-- Inlaid rug (U3), square of half-side h (or, with h a pair {hx, hy}, a rect hx by hy half: its lozenge and the
+-- lozenge's tips only where they fit inside the band) centred on plan (0, 0) (Fitout.place turns and places it),
 -- its underside at z, all decor, in layers RUG_T thick: the f.field square; on it a f.band border
 -- RUG_BAND wide, a f.line inlay RUG_LINE wide inside it, and a second line a band's width further in;
 -- a centred lozenge (a square turned half a right angle) RUG_LOZENGE across in f.band, a f.line one
@@ -1367,7 +1368,11 @@ function Fitout.rug(m, h, z, f)
 	local z1 = z + t
 	local z2 = z1 + t
 	local z3 = z2 + t
-	local sq = { -h, -h, h, h }
+	local hx, hy = h, h
+	if type(h) == "table" then
+		hx, hy = h[1], h[2]
+	end
+	local sq = { -hx, -hy, hx, hy }
 	Kit.box(m, "RugField", sq[1], sq[2], z, sq[3], sq[4], z1, f.field, o)
 	local band = shrink(sq, D.RUG_BAND)
 	local line = shrink(band, D.RUG_LINE)
@@ -1385,14 +1390,22 @@ function Fitout.rug(m, h, z, f)
 	local L, b = D.RUG_LOZENGE, D.RUG_BAND
 	local L2 = L - 2 * b
 	local L3 = L2 - 2 * b
-	Kit.boxAt(m, "RugLozenge", 0, 0, (z1 + z2) / 2, L, L, t, turn, f.band, o)
-	Kit.boxAt(m, "RugLozenge", 0, 0, (z2 + z3) / 2, L2, L2, t, turn, f.line, o)
-	Kit.boxAt(m, "RugLozenge", 0, 0, (z3 + z3 + t) / 2, L3, L3, t, turn, f.field, o)
 	-- a tip of the turned square: its corner (L/2, L/2) turned onto the axis
 	local q = math.rad(turn)
 	local tip = L / 2 * (math.cos(q) + math.sin(q))
-	local c = h - b / 2
-	for _, p in { { tip, 0 }, { -tip, 0 }, { 0, tip }, { 0, -tip }, { c, c }, { -c, c }, { c, -c }, { -c, -c } } do
+	-- a rect rug leaves out the lozenge and its tips where they would reach past the inside of its band
+	local lozenge = type(h) ~= "table" or tip + D.RUG_TIP <= math.min(hx, hy) - b
+	if lozenge then
+		Kit.boxAt(m, "RugLozenge", 0, 0, (z1 + z2) / 2, L, L, t, turn, f.band, o)
+		Kit.boxAt(m, "RugLozenge", 0, 0, (z2 + z3) / 2, L2, L2, t, turn, f.line, o)
+		Kit.boxAt(m, "RugLozenge", 0, 0, (z3 + z3 + t) / 2, L3, L3, t, turn, f.field, o)
+	end
+	local cx, cy = hx - b / 2, hy - b / 2
+	local tips = { { cx, cy }, { -cx, cy }, { cx, -cy }, { -cx, -cy } }
+	if lozenge then
+		tips = { { tip, 0 }, { -tip, 0 }, { 0, tip }, { 0, -tip }, table.unpack(tips) }
+	end
+	for _, p in tips do
 		Kit.boxAt(m, "RugTip", p[1], p[2], (z2 + z3) / 2, D.RUG_TIP, D.RUG_TIP, t, turn, f.line, o)
 	end
 	return m
@@ -2190,8 +2203,7 @@ end
 -- plane; inside, opts.shelves f.shelf shelves evenly between base and cap, and opts.rails stainless rails along it
 -- under the cap (hanging cuts); a glow strip (f.glow, decor) along the front under the cap with a light of kind
 -- `light` shining down (default CaseGlow). Roblox draws nothing transparent behind Glass: fill it with opaque
--- props. Returns its inside {rect, zFloor (the base's top), zTop (the cap's underside), shelves (their tops),
--- rails ({x0, y0, x1, y1, z} each)}. About 12 parts with no shelves or rails.
+-- props. Returns its inside (Fitout.vitrineLayout). About 12 parts with no shelves or rails.
 function Fitout.vitrine(m, r, back, zFloor, zTop, f, light, opts)
 	opts = opts or {}
 	local fore = OPPOSITE[back]
@@ -2211,21 +2223,39 @@ function Fitout.vitrine(m, r, back, zFloor, zTop, f, light, opts)
 	for _, side in BESIDE[back] do
 		onFace(m, "VitrineGlass", sideZone, side, -(mu + g) / 2, -(mu - g) / 2, zb, zc, f.glass)
 	end
-	local inner = sideZone
+	local L = Fitout.vitrineLayout(r, back, zFloor, zTop, opts)
+	local inner = L.rect
+	for _, z in L.shelves do
+		Kit.box(m, "VitrineShelf", inner[1], inner[2], z - D.WALL_SHELF_T, inner[3], inner[4], z, f.shelf)
+	end
+	local glow = faceRect(inner, fore, -D.GLOW_W, 0)
+	local gp = Kit.box(m, "VitrineGlow", glow[1], glow[2], zc - D.DIFFUSER_T, glow[3], glow[4], zc, f.glow,
+		{ decor = true, CastShadow = false })
+	Kit.light(gp, light or "CaseGlow")
+	for _, q in L.rails do
+		Kit.tube(m, "VitrineRail", q[1], q[2], q[5], q[3], q[4], q[5], D.LEDGE_RAIL_R, P.Stainless)
+	end
+	return L
+end
+
+-- The inside of a Fitout.vitrine over rect r against a wall on its `back` side, on zFloor, its top at zTop, with
+-- its opts (shelves, rails), for its props: {rect (inside the glass, the posts and the back), zFloor (the base's
+-- top), zTop (the cap's underside), shelves (their tops, evenly between), rails ({x0, y0, x1, y1, z} each: evenly
+-- across its depth, VITRINE_RAIL_DROP under the cap)}.
+function Fitout.vitrineLayout(r, back, zFloor, zTop, opts)
+	opts = opts or {}
+	local fore = OPPOSITE[back]
+	local zb, zc = zFloor + D.VITRINE_BASE_H, zTop - D.VITRINE_CAP_H
+	local mu = D.MULLION
+	local inner = inset(inset(r, fore, mu), back, D.BACK_T)
 	for _, side in BESIDE[back] do
 		inner = inset(inner, side, mu)
 	end
 	local L = { rect = inner, zFloor = zb, zTop = zc, shelves = {}, rails = {} }
 	local n = opts.shelves or 0
 	for i = 1, n do
-		local z = zb + i * (zc - zb) / (n + 1)
-		Kit.box(m, "VitrineShelf", inner[1], inner[2], z - D.WALL_SHELF_T, inner[3], inner[4], z, f.shelf)
-		table.insert(L.shelves, z)
+		table.insert(L.shelves, zb + i * (zc - zb) / (n + 1))
 	end
-	local glow = faceRect(inner, fore, -D.GLOW_W, 0)
-	local gp = Kit.box(m, "VitrineGlow", glow[1], glow[2], zc - D.DIFFUSER_T, glow[3], glow[4], zc, f.glow,
-		{ decor = true, CastShadow = false })
-	Kit.light(gp, light or "CaseGlow")
 	local k = opts.rails or 0
 	local zr = zc - D.VITRINE_RAIL_DROP
 	local alongX = back == "N" or back == "S"
@@ -2241,7 +2271,6 @@ function Fitout.vitrine(m, r, back, zFloor, zTop, f, light, opts)
 			x0 = inner[1] + t * (inner[3] - inner[1])
 			x1 = x0
 		end
-		Kit.tube(m, "VitrineRail", x0, y0, zr, x1, y1, zr, D.LEDGE_RAIL_R, P.Stainless)
 		table.insert(L.rails, { x0, y0, x1, y1, zr })
 	end
 	return L
@@ -2255,35 +2284,54 @@ end
 -- the top front (Fitout.ladder). Returns the levels {b0, b1, z (the board's top), depth} for the props.
 function Fitout.wallShelves(m, axis, a0, a1, c, out, z0, z1, f, opts)
 	opts = opts or {}
-	local d = opts.depth or D.WALL_SHELF_D
-	local t, st = D.BACK_T, D.WALL_SHELF_T
-	local n = math.max(1, math.round((a1 - a0) / (opts.bay or D.SHELF_BAY)))
-	local step = opts.step or D.WALL_SHELF_STEP
-	local zs = {}
-	local z = z0 + st
-	while z <= z1 - st do
-		table.insert(zs, z)
-		z += step
-	end
-	table.insert(zs, z1)
-	local levels = {}
-	for i = 0, n do
-		local a = a0 + t / 2 + i * (a1 - a0 - t) / n
+	local L = Fitout.wallShelvesLayout(a0, a1, z0, z1, opts)
+	local d, t, st = L.depth, D.BACK_T, D.WALL_SHELF_T
+	for i, a in L.uprights do
 		offFace(m, "Upright", axis, a - t / 2, a + t / 2, c, out, 0, d, z0, z1, f.frame)
-		if i < n then
-			local b0, b1 = a + t / 2, a0 + t / 2 + (i + 1) * (a1 - a0 - t) / n - t / 2
-			for _, zt in zs do
-				offFace(m, "Board", axis, b0, b1, c, out, 0, d, zt - st, zt, f.board)
-				if zt < z1 then
-					table.insert(levels, { b0 = b0, b1 = b1, z = zt, depth = d })
-				end
+		local bay = L.bays[i]
+		if bay then
+			for _, zt in L.boards do
+				offFace(m, "Board", axis, bay[1], bay[2], c, out, 0, d, zt - st, zt, f.board)
 			end
 		end
 	end
 	if opts.ladder then
 		Fitout.ladder(m, axis, a0, a1, opts.ladder.a, c + out * d, out, z0, z1, opts.ladder)
 	end
-	return levels
+	return L.levels
+end
+
+-- The layout of a Fitout.wallShelves run from a0 to a1 along its wall, from z0 to z1, with its opts (depth, bay,
+-- step), for its props: {depth, uprights (their centres along the run, one flush at each end), bays ({b0, b1}
+-- between each pair), boards (the boards' tops: z0 plus a board, every step, one flush with z1), levels ({b0, b1,
+-- z (a board's top), depth} for every board under z1)}.
+function Fitout.wallShelvesLayout(a0, a1, z0, z1, opts)
+	opts = opts or {}
+	local d = opts.depth or D.WALL_SHELF_D
+	local t, st = D.BACK_T, D.WALL_SHELF_T
+	local n = math.max(1, math.round((a1 - a0) / (opts.bay or D.SHELF_BAY)))
+	local step = opts.step or D.WALL_SHELF_STEP
+	local L = { depth = d, uprights = {}, bays = {}, boards = {}, levels = {} }
+	local z = z0 + st
+	while z <= z1 - st do
+		table.insert(L.boards, z)
+		z += step
+	end
+	table.insert(L.boards, z1)
+	for i = 0, n do
+		local a = a0 + t / 2 + i * (a1 - a0 - t) / n
+		table.insert(L.uprights, a)
+		if i < n then
+			local b0, b1 = a + t / 2, a0 + t / 2 + (i + 1) * (a1 - a0 - t) / n - t / 2
+			table.insert(L.bays, { b0, b1 })
+			for _, zt in L.boards do
+				if zt < z1 then
+					table.insert(L.levels, { b0 = b0, b1 = b1, z = zt, depth = d })
+				end
+			end
+		end
+	end
+	return L
 end
 
 -- A library's rolling ladder on a shelf front at c (across plan `axis`), its rail from a0 to a1 along it, standing out
