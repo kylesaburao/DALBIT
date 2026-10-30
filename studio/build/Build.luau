@@ -636,8 +636,8 @@ end
 -- its plan points, with an AudioEmitter rolling off by the zone's mode between its near and far, and
 -- one looping AudioPlayer per sound wired to every emitter of its zone, so they play in step. A
 -- muffled zone's sounds run player -> AudioFader -> AudioFilter -> emitters, and its ClubMuffle sets
--- the fader and filter on each client by where the listener is and whether the ECLIPSE flush door is
--- open.
+-- the fader and filter on each client by where the listener is and whether a door into ECLIPSE on its
+-- side is open (the flush door here; UMBRA's zone adds its bookcase).
 function Systems.Sound(f)
 	local S, zM, zL = Kit.Sound, Plan.Z_MAIN, Plan.Z_LOWER
 	local function centre(r, z)
@@ -1313,7 +1313,7 @@ end
 -- the wall less LEAF_T and flush with UMBRA's face; the side its shelves face (HWA, ECLIPSE); the
 -- opening's width; and its hinge on UMBRA's face (UMBRA_DOOR's north jamb, SPEAK_DOOR's east
 -- jamb), about which it is parked swung DOOR_SWING into UMBRA, flat on the wall over its plan
--- footprint (UMBRA_DOOR_LEAF, SPEAK_DOOR_LEAF).
+-- footprint (UMBRA_DOOR_LEAF, SPEAK_DOOR_LEAF); club marks the one into ECLIPSE.
 local function bookcases()
 	local iw, py = Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y
 	local ud, sd = Plan.UMBRA_DOOR, Plan.SPEAK_DOOR
@@ -1324,7 +1324,7 @@ local function bookcases()
 		},
 		{
 			name = "Bookcase_Eclipse", r = { sd[1], py, sd[2], py + Plan.PARTITION_T - D.LEAF_T }, face = "N",
-			width = sd[2] - sd[1], hinge = { sd[2], py },
+			width = sd[2] - sd[1], hinge = { sd[2], py }, club = true,
 		},
 	}
 end
@@ -2275,6 +2275,15 @@ function Zones.Lower.Umbra(f)
 		Walls.swing(leaf, b.hinge[1], b.hinge[2], zL, b.width, DOOR_SWING,
 			{ (b.r[1] + b.r[3]) / 2, (b.r[2] + b.r[4]) / 2 }, back)
 		flushLeaf(f)
+		if b.club then
+			-- a door into ECLIPSE: ClubMuffle opens the set to UMBRA while it is open (built after
+			-- Systems.Sound, so the zone adds the reference, replacing a rebuilt zone's)
+			local muffle = f.Parent.Parent.Sound["Sound_" .. CLUB_SOUND[1]].ClubMuffle
+			local ref = muffle:FindFirstChild("Door_" .. b.name) or Instance.new("ObjectValue")
+			ref.Name = "Door_" .. b.name
+			ref.Value = leaf
+			ref.Parent = muffle
+		end
 	end
 end
 
