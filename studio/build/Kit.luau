@@ -1539,6 +1539,12 @@ do
 	d.FLIGHT_AT = 2            -- a flight stands before this stool from each end of the glass bar
 end
 
+-- 5c2 step 13: HWA lower's ceiling services (I6)
+do
+	local d = Kit.Detail
+	d.SERVICE_RIM = d.DOWNLIGHT_RING -- a speaker grille's or diffuser's frame round its face: a downlight's ring
+end
+
 -- 5c2 steps 7-9: the bar lounge, the UMBRA-door nook and the HWA extras (furniture-design.md §3.4-3.6).
 do
 	local d = Kit.Detail
