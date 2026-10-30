@@ -351,7 +351,9 @@ Kit.Sound.Zones = {
 	Umbra = { sounds = { "MusicUmbra", "UmbraTone" }, mode = TAPERED, near = 6, far = 40 },
 }
 -- ECLIPSE's set heard through its doors (ClubMuffle): low-pass cut-off (Hz) and volume, inside the
--- club (with the vestibule), outside with the flush door open, and outside with it closed.
+-- club (with the vestibule), outside on the lower floor with the flush door open, and with it
+-- closed. Above: the listener is over the lower ceiling (the main floor, the portal, the stair's
+-- upper flight), where the slab stands between it and the club; the set is off there.
 Kit.Sound.Muffle = {
 	filter = Enum.AudioFilterType.Lowpass24dB,
 	Inside = { frequency = 20000, volume = 1 },
@@ -359,6 +361,17 @@ Kit.Sound.Muffle = {
 	Closed = { frequency = 400, volume = 0.35 },
 	interval = 0.2, -- seconds between checks of the listener's place and the door
 }
+-- silent, so its cut-off doesn't matter: it keeps Closed's, so the filter doesn't sweep on the way up
+Kit.Sound.Muffle.Above = { frequency = Kit.Sound.Muffle.Closed.frequency, volume = 0 }
+
+-- ECLIPSE with its vestibule as a world box (min, max): inside the faces of its west wall (INT_X) and
+-- the partition, from the dance pit's floor to the lower ceiling. ClubMuffle's Inside box, and
+-- ClubLife's ClubMin..ClubMax for the club's client scripts.
+function Kit.clubBox()
+	local a = Kit.world(Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T, Plan.Z_LOWER - Plan.PIT_DEPTH)
+	local b = Kit.world(Plan.PLATE, Plan.PLATE, Plan.Z_LOWER_CEIL)
+	return a:Min(b), a:Max(b)
+end
 
 -- Detailing that the plan does not dimension. One entry per value.
 Kit.Detail = {
