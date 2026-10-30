@@ -1041,6 +1041,8 @@ local function arrive(p)
 		end
 	end
 	if not alive or not partySet[p] then
+		-- removed (or the script stopped) while its lift came, before it held the ticket: the ticket goes back here
+		finishArrival(p)
 		return
 	end
 	if ticket and #ticket.spots > 0 then
@@ -1680,6 +1682,7 @@ end
 -- ---------------------------------------------------------------- visits and walla
 -- the service areas some server covers: a player's visit is posted only there
 local served = HouseRules.covered(C.Staff)
+local wallaSent = {} -- walla model -> the level last written on it: a level is written only when it changes
 
 local function visitsAndWalla(players, now)
 	local characters = {}
@@ -1724,7 +1727,8 @@ local function visitsAndWalla(players, now)
 	end
 	for name, level in HouseRules.walla(seated, seatsByZone, C) do
 		local model = find(building, string.format(C.WallaModel, name))
-		if model then
+		if model and wallaSent[model] ~= level then
+			wallaSent[model] = level
 			model:SetAttribute(C.WallaAttribute, level)
 		end
 	end
@@ -1772,6 +1776,7 @@ local function newBuilding(b)
 	q = Service.new()
 	table.clear(visitOpen)
 	table.clear(visitGroup)
+	table.clear(wallaSent)
 	local ok, err = pcall(scan, b)
 	if not ok then
 		warn("Life: the new Building's seat groups: " .. tostring(err))
