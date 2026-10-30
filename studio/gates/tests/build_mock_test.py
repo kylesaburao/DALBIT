@@ -8,6 +8,7 @@ chunk in a temporary folder, runs it with luau and exits with its status. Run fr
 """
 import glob
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -25,8 +26,42 @@ def long_string(text):
     return "[" + "=" * level + "[\n" + text + "]" + "=" * level + "]"
 
 
+def duplicate_kit_names(path):
+    """Kit.Detail, Kit.Light and Kit.Motion names defined more than once in Kit.luau: a later section's value
+    silently overrides an earlier one. Forms: a key in the Kit.Detail = { ... } literal, Kit.<Table>.NAME = ...,
+    and d.NAME = ... where `local d = Kit.Detail`."""
+    defs = {}
+    in_literal = False
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            if line.startswith("Kit.Detail = {"):
+                in_literal = True
+                continue
+            if in_literal and line.startswith("}"):
+                in_literal = False
+            m = in_literal and re.match(r"^\t([A-Z][A-Z_0-9]*)\s*=", line)
+            if m:
+                key = "Detail." + m.group(1)
+            else:
+                m = re.match(r"^\s*Kit\.(Detail|Light|Motion)\.([A-Z][A-Za-z_0-9]*)\s*=", line)
+                if m:
+                    key = m.group(1) + "." + m.group(2)
+                else:
+                    m = re.match(r"^\s*d\.([A-Z][A-Z_0-9]*)\s*=", line)
+                    if not m:
+                        continue
+                    key = "Detail." + m.group(1)
+            defs.setdefault(key, []).append(n)
+    return {k: v for k, v in defs.items() if len(v) > 1}
+
+
 def main():
-    paths = sorted(glob.glob(os.path.join(BUILD, "*.luau")) + glob.glob(os.path.join(BUILD, "Build", "*.luau")))
+    dups = duplicate_kit_names(os.path.join(BUILD, "Kit.luau"))
+    for key, lines in sorted(dups.items()):
+        print("FAIL duplicate Kit.%s at Kit.luau lines %s" % (key, ", ".join(map(str, lines))))
+    if dups:
+        return 1
+    paths =sorted(glob.glob(os.path.join(BUILD, "*.luau")) + glob.glob(os.path.join(BUILD, "Build", "*.luau")))
     entries = []
     for path in paths:
         key = os.path.relpath(path, BUILD).replace(os.sep, "/")

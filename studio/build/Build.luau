@@ -1980,7 +1980,8 @@ end
 -- byeongpung behind each west-room table and the soban (BYEONGPUNG), a coat rack by each walk-in gap
 -- (ROOM_COAT_RACKS). West room 2's floor seating: the raised platform (structure, locked, its own chunk first),
 -- then the soban with its grill, its 4 floor cushions facing it, its detailed hood on a rod from the ceiling hung as
--- over a table (from the soban's own floor, Fitout.sobanGeometry) and the seating response, all in one model.
+-- over a table (from the soban's own floor, Fitout.sobanGeometry) and the seating response, all in one model. Each
+-- furnished room's hidden downlight (ROOM_DOWNLIGHTS, Kit.Light.RoomDown; fittings, unlocked), as HWA's.
 function Zones.Lower.Rooms(f)
 	for _, set in { { Tables.northRooms(), false }, { Tables.westRooms(), true } } do
 		for _, t in set[1] do
@@ -2033,6 +2034,15 @@ function Zones.Lower.Rooms(f)
 		Fitout.coatRack(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zL, case)
 		flush(f)
 	end
+	-- each room's hidden downlight (item 25), as HWA's (Fitout.downlight) flush under the ceiling, in RoomDown
+	m, flush = Kit.chunk("RoomDown")
+	for _, c in Plan.ROOM_DOWNLIGHTS do
+		local light = Instance.new("Model")
+		light.Name = "Downlight_" .. c[1] .. "_" .. c[2]
+		Fitout.downlight(light, c[1], c[2], Plan.Z_LOWER_CEIL, HWA_DOWNLIGHT_FINISH, "RoomDown")
+		light.Parent = m
+	end
+	flush(f)
 end
 
 -- HWA lower's open floor (phase 5c2): the two 4-seat grill tables (HWA_OPEN_TABLES), long axis east-west, as the
@@ -2148,7 +2158,7 @@ end
 
 -- The E6 floor inlay at the stair foot (HWA_INLAY), INLAY_T on the floor: an HwaTrim ring INLAY_RING wide round
 -- it; inside, whole INLAY_TILE tiles in a checker of the dark stone a TONE either way; at its centre the logo plate
--- INLAY_PLATE square in its own ring, "화 HWA" in brass on its top.
+-- INLAY_PLATE square in its own ring, "화 HWA" in brass on its top, upright to guests coming down the stair.
 local function hwaInlay(m)
 	local r, w = Plan.HWA_INLAY, D.INLAY_RING
 	local z1 = zL + D.INLAY_T
@@ -2184,6 +2194,9 @@ local function hwaInlay(m)
 	label.Font = D.SIGN_FONT
 	label.TextSize = D.INLAY_TEXT * D.WORDMARK_PPS
 	label.TextColor3 = F.HwaTrim[2]
+	-- a Top-face SurfaceGui on an unturned part reads with its top toward plan west; guests come down the stair
+	-- heading plan north (the flights run north to the stair foot), so the lettering turns a right angle clockwise
+	label.Rotation = 90
 	label.Parent = gui
 	gui.Parent = plate
 end
@@ -2579,8 +2592,8 @@ function Zones.Lower.HwaDetail(f)
 	for i, r in Plan.NORTH_ROOMS do
 		local m, flush = Kit.chunk("NorthRoom" .. i .. "_Trim")
 		local o0, o1 = r[1] + ri, r[2] - ri
-		roomTrim(m, { r[1] + rw, ny + rw, r[2] - rw, W1 }, 1, o0, o1,
-			Fitout.screenLeaves(o0, o1, northRoomGaps(i), r[1] + rw, r[2] - rw), 3)
+		roomTrim(m, { r[1] + rw, ny + rw, r[2] - rw, W1 }, D.ROOM_FACE_S, o0, o1,
+			Fitout.screenLeaves(o0, o1, northRoomGaps(i), r[1] + rw, r[2] - rw), D.ROOM_FACE_N)
 		Kit.structural(m)
 		flush(f)
 	end
@@ -2588,8 +2601,8 @@ function Zones.Lower.HwaDetail(f)
 		if i ~= restroomRoom() then
 			local m, flush = Kit.chunk("WestRoom" .. i .. "_Trim")
 			local o0, o1 = r[1] + ri, r[2] - ri
-			roomTrim(m, { wi, r[1] + rw, wx - rw, r[2] - rw }, 2, o0, o1,
-				Fitout.screenLeaves(o0, o1, { Plan.WEST_SCREEN_DOORS[i] }, r[1] + rw, r[2] - rw), 4)
+			roomTrim(m, { wi, r[1] + rw, wx - rw, r[2] - rw }, D.ROOM_FACE_E, o0, o1,
+				Fitout.screenLeaves(o0, o1, { Plan.WEST_SCREEN_DOORS[i] }, r[1] + rw, r[2] - rw), D.ROOM_FACE_W)
 			Kit.structural(m)
 			flush(f)
 		end
