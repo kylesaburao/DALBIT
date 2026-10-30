@@ -54,7 +54,6 @@ return {
 			box = 0.88,
 			col = 0.12,
 			col_top = 0.07,
-			col_in = 0.94,
 			belt = 240,
 			belt_h = 40,
 			chord = 3,
@@ -135,7 +134,7 @@ return {
 				twist = -40,
 				narrow = 0.8,
 				beam = 3,
-				post = 3,
+				post = 2,
 			},
 		},
 		lotus_star = {
@@ -188,7 +187,6 @@ return {
 			node_h = 8,
 			node_lip = 3,
 			node_finish = "Oak",
-			diagonals = {{1, 3, 1, 1}, {1, 4, -1, 1}, {2, 3, 1, -1}, {2, 4, -1, -1}},
 			groove = 24,
 		},
 		ink_stone = {
@@ -444,6 +442,7 @@ return {
 			person_w = {1.2, 3},
 			person_h = {4.5, 6.5},
 			person_d = 0.8,
+			lit_pitch = 4,
 		},
 		brass = {
 			proud = 0.1,

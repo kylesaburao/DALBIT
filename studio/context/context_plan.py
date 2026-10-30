@@ -102,8 +102,9 @@ DESIGNS = dict(
     dancheong_frame=dict(
         target=1560, frame="FrameRed",   # the twins' mean: NE-a carries the bridges
         box=0.88,                     # the glass box's half side
-        col=0.12, col_top=0.07,       # column side (share of the slot side) at the ground and the top
-        col_in=0.94,                  # the top stage's outer face; each belt steps the frame in
+        # column side (share of the slot side) at the ground and the top; every stage keeps the ground
+        # stage's centre line, so each belt steps the outer face in by half the narrowing
+        col=0.12, col_top=0.07,
         belt=240, belt_h=40,          # studs: belt spacing (on multiples of it from the datum) and depth
         chord=3, brace=2.5, roof=4,   # studs: truss chord and V-brace sections, roof slab
         gongpo=dict(n=3, step=2.5, h=4),      # bracket blocks per corner, each this much wider each side, and tall
@@ -138,7 +139,10 @@ DESIGNS = dict(
         deck=4, core=0.45, knot_core=0.3, cols=3, col_r=3,   # garden deck (studs), glass core shares, columns per side and radius
         trees=2, knot_trees=3, tree=[14, 22],          # trees per side, canopy sizes (studs)
         helix=5, spine=3,             # corner spines: floors per straight run, section (studs)
-        crown=dict(h=160, levels=4, twist=-40, narrow=0.8, beam=3, post=3),  # open frame: height, ring levels, further turn (degrees), top half side share, sections
+        # open frame: height, ring levels, further turn (degrees), top half side share, sections (the
+        # posts slimmer than the ring beams by more than the joints gate's quarter, so a post landing on a
+        # ring reads as its own member, not the ring turning)
+        crown=dict(h=160, levels=4, twist=-40, narrow=0.8, beam=3, post=2),
     ),
     # SW: a Kuala Lumpur house. An octagram becoming a sixteen-pointed star; a lotus cap.
     lotus_star=dict(
@@ -163,8 +167,6 @@ DESIGNS = dict(
         # node rings: spacing, height, lip proud of the slab-edge line (studs), a pale finish
         # against the dark glass
         node=80, node_h=8, node_lip=3, node_finish="Oak",
-        # culm pairs meeting on a diagonal: faces q and r, and the corner (x, y signs) they share
-        diagonals=[[1, 3, 1, 1], [1, 4, -1, 1], [2, 3, 1, -1], [2, 4, -1, -1]],
         groove=24,                    # studs: vertical groove spacing
     ),
     # WNW: a stone-and-ink house. Leaning limestone piers like brush strokes; an inkstone cap.
@@ -310,7 +312,8 @@ DETAIL = dict(
     # floor lines: slab-edge half height, spandrel proud of the glass line, lit panel thickness;
     # lit panels: shortest on a partly covered face (room for its people), gap past the covered
     # part, latest start and length range (shares of the half face); people: margin from the
-    # panel ends, width and height ranges, outer face off the glass
+    # panel ends, width and height ranges, outer face off the glass; the pitch a panel's ends keep on
+    # the face's member grid (set below)
     floor=dict(edge=0.4, spandrel_out=0.3, lit_t=0.2, lit_min=8, lit_gap=1, lit_start=0.3,
                lit_len=[0.4, 1.4], person_margin=2, person_w=[1.2, 3], person_h=[4.5, 6.5], person_d=0.8),
     brass=dict(proud=0.1, half=0.2),       # brass lines on decks, eaves and bridges: proud, half height
@@ -350,6 +353,9 @@ DETAIL = dict(
               canopy_h=2.2, canopy_w=0.7, canopy_at=0.12, canopy_sink=0.5, frame=[0.4, 2.4, 0.72],
               fin=[4, 3, 0.5], fin_z=0.8, skid=[0.5, 0.4, 1]),
 )
+# lit panel ends: on the face's member grid subdivided to about twice the people's margin, so a panel one
+# pitch long still holds a person, and an end lies on a member's centre line or clear of its sides
+DETAIL["floor"]["lit_pitch"] = 2 * DETAIL["floor"]["person_margin"]
 SEED = 20261028                         # per-tower seeds derive from it (lit floors, people, trees)
 
 # Part estimate: towers from their design's target (DESIGNS).
