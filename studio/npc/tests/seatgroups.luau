@@ -271,6 +271,43 @@ test("seats: a copy in the group's order", function()
 	eq(#g.seats, 3, "the group's own list is untouched")
 end)
 
+-- ---------------------------------------------------------------- entry (benches)
+-- a booth bench's three 3.9-wide seats at a 4-stud pitch (GrillTable_137.5_180's: x 133.5, 137.5, 141.5), the glass
+-- at the high end: only the open end's seat is near its approach
+local function benchRow(nears)
+	local row = {}
+	for i, n in nears do
+		row[i] = { a = 129.5 + 4 * i, w = 3.9, near = n }
+	end
+	return row
+end
+
+test("entry: a booth seat closed by the glass, and the middle one, are taken from the open end", function()
+	local row = benchRow({ true, false, false })
+	eq(SeatGroups.entry(row, 3, 2), 1, "the glass end")
+	eq(SeatGroups.entry(row, 2, 2), 1, "the middle")
+	eq(SeatGroups.entry(row, 1, 2), nil, "the open end sits from the floor")
+end)
+
+test("entry: the nearest near seat, either way along (the glass at the low end; a near seat at each end)", function()
+	eq(SeatGroups.entry(benchRow({ false, false, true }), 1, 2), 3, "glass at the low end")
+	local both = benchRow({ true, false, false, true })
+	eq(SeatGroups.entry(both, 2, 2), 1, "second: the low end")
+	eq(SeatGroups.entry(both, 3, 2), 4, "third: the high end")
+end)
+
+test("entry: none when no seat of the bench is near", function()
+	eq(SeatGroups.entry(benchRow({ false, false, false }), 2, 2), nil)
+end)
+
+test("entry: a gap a body fits in ends the bench", function()
+	-- seats at 0, 4 and 10, 3.9 wide: 0.1 between the first two, 2.1 before the third
+	local row = { { a = 0, w = 3.9, near = true }, { a = 4, w = 3.9, near = false }, { a = 10, w = 3.9, near = false } }
+	eq(SeatGroups.entry(row, 2, 2), 1, "joined")
+	eq(SeatGroups.entry(row, 3, 2), nil, "past the gap")
+	eq(SeatGroups.entry(row, 3, 2.5), 1, "a wider gap allowed")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

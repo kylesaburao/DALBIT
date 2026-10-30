@@ -2,7 +2,7 @@
 -- them each time the NPC script asks. The grouping (docs/detail-notes/6a/seat-groups.md) is pure functions over
 -- plain numbers, so the offline tests drive it; the Roblox scanning is a thin layer over them. Values come from cfg
 -- (Kit.Npc, passed in, never required): Zones, Strays, PartyMax, BarRun, CommunalRun, SeatFloorProbe (how far under
--- a seat the floor ray looks for its group's centre) and PlayerNear.
+-- a seat the floor ray looks for its group's centre) and PlayerNear; for benches, ApproachGap, SitReach and StandRoom.
 --
 -- Where: every Seat in a zone of cfg.Zones (Building.<System>.<Zone>, with its venue), and the tables of cfg.Strays
 -- (built outside any zone) in their neighbours' zone. A seat's holder is its outermost Model under the zone folder
@@ -26,6 +26,15 @@
 --       party's (isParty(owner); every owner when isParty is nil); player: a seat a player's character sits on, or a
 --       player's HumanoidRootPart within cfg.PlayerNear (flat) of its centre. players: the Players to count.
 --   SeatGroups.seats(group)                    -- its seats in seating order (along a run, round a table)
+--
+-- Benches (brief 14 §5 item 7): a seat whose first approach (approaches(seat, cfg)[1], NpcWalk.approaches passed in)
+-- is not near it (within its longest half-side + ApproachGap + SitReach, flat), such as a booth seat closed by the
+-- glass, is taken from the nearest seat of its bench that has a near one, sliding along the bench (NpcWalk.slide).
+-- Its bench: the Seats under the same parent facing the same way, in line with it (within half its depth and half its
+-- height), joined side by side (less than StandRoom, a body's width, between neighbours' edges).
+--   SeatGroups.bench(seat, cfg, approaches)    -- nil when seat is sat on from the floor, else { from (the bench's
+--       seat it is taken from), seat, path (the seats from from to seat, both included), points (from's approaches) }
+--   SeatGroups.clear(bench, humanoid)          -- no one but humanoid sits on its path
 -- Pure, on plain numbers (a point is { x, y }):
 --   SeatGroups.chunk(n, size)          -- 1..n in contiguous runs of size; the last run holds the remainder
 --   SeatGroups.order(values)           -- the indices of values, smallest value first (ties by index)
@@ -34,6 +43,9 @@
 --   SeatGroups.nearest(points, centres) -- per centre, the indices of the points nearest it (a tie: the first centre)
 --   SeatGroups.rows(rows, size)        -- facing rows (each a list of positions along them) ordered along, size
 --                                      -- columns a group: each group a list of { row, index }, column by column
+--   SeatGroups.entry(row, j, gap)      -- a bench's seats in order along it, each { a (along it), w (its width), near };
+--                                      -- the index of the nearest near seat seat j is taken from, joined to it
+--                                      -- (neighbours' edges less than gap apart), or nil when j is near or none is
 -- Mirror of studio/npc/SeatGroups.luau in the project folder.
 local SeatGroups = {}
 
@@ -149,6 +161,24 @@ function SeatGroups.rows(rows: { { number } }, size: number): { { { number } } }
 		table.insert(out, group)
 	end
 	return out
+end
+
+function SeatGroups.entry(row: { { a: number, w: number, near: boolean } }, j: number, gap: number): number?
+	if row[j].near then
+		return nil
+	end
+	local best, bestD = nil, math.huge
+	for _, step in { -1, 1 } do
+		local k = j
+		while row[k + step] and math.abs(row[k + step].a - row[k].a) - (row[k].w + row[k + step].w) / 2 < gap do
+			k += step
+			local d = math.abs(row[k].a - row[j].a)
+			if row[k].near and d < bestD then
+				best, bestD = k, d
+			end
+		end
+	end
+	return best
 end
 
 -- ---------------------------------------------------------------- the place
@@ -466,6 +496,60 @@ end
 
 function SeatGroups.seats(group): { any }
 	return table.clone(group.seats)
+end
+
+-- whether a seat's first approach (points[1]) is near it: within its longest half-side + ApproachGap + SitReach
+-- (flat), so sitting from there is a step, not a pull across the furniture
+local function near(seat, points, cfg): boolean
+	local p = points[1]
+	return p ~= nil and math.sqrt((p.X - seat.Position.X) ^ 2 + (p.Z - seat.Position.Z) ^ 2)
+		<= math.max(seat.Size.X, seat.Size.Z) / 2 + cfg.ApproachGap + cfg.SitReach
+end
+
+function SeatGroups.bench(seat, cfg, approaches): any
+	if near(seat, approaches(seat, cfg), cfg) then
+		return nil
+	end
+	local cf = seat.CFrame
+	local row = {}
+	for _, s in seat.Parent:GetChildren() do
+		local off = s:IsA("Seat") and s.Position - seat.Position
+		if
+			off
+			and s.CFrame.LookVector:Dot(cf.LookVector) > 1 - 1e-3
+			and math.abs(off:Dot(cf.LookVector)) <= seat.Size.Z / 2
+			and math.abs(off:Dot(cf.UpVector)) <= seat.Size.Y / 2
+		then
+			local points = if s == seat then {} else approaches(s, cfg)
+			table.insert(row, { a = off:Dot(cf.RightVector), w = s.Size.X, near = s ~= seat and near(s, points, cfg),
+				seat = s, points = points })
+		end
+	end
+	table.sort(row, function(u, v)
+		return u.a < v.a
+	end)
+	local j = 1
+	while row[j].seat ~= seat do
+		j += 1
+	end
+	local i = SeatGroups.entry(row, j, cfg.StandRoom)
+	if not i then
+		return nil
+	end
+	local path = {}
+	for k = i, j, if i < j then 1 else -1 do
+		table.insert(path, row[k].seat)
+	end
+	return { from = row[i].seat, seat = seat, path = path, points = row[i].points }
+end
+
+function SeatGroups.clear(bench, humanoid): boolean
+	for _, s in bench.path do
+		if s.Occupant and s.Occupant ~= humanoid then
+			return false
+		end
+	end
+	return true
 end
 
 return SeatGroups

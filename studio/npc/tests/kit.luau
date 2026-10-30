@@ -389,7 +389,7 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 	local shared = {
 		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "WalkSpeed", "WalkAnimRef",
 		"MovingSpeed", "Tick", "WaypointReach", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
-		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "FloorProbe", "SeatChoice",
+		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",
 		"WalkBackReach", "DriftTimeout", "SettleTime",
 	}
