@@ -18,7 +18,6 @@ The hall's playlist, shuffled by the server.
 | Smooth Horizon (DistroKid, Aura Veraz) | https://create.roblox.com/store/asset/129946272187651 | 191 s | Hall DJ playlist |
 | Afterhours Vibe (DistroKid, Aura Veraz) | https://create.roblox.com/store/asset/136675939357510 | 180 s | Hall DJ playlist |
 | Serenity Bay (DistroKid, Chillout Lounge Music) | https://create.roblox.com/store/asset/102043756780351 | 255 s | Hall DJ playlist |
-| House In The Sky (APM, After In Paris) | https://create.roblox.com/store/asset/1835490471 | 133 s | Hall DJ playlist |
 
 ## Dining
 
