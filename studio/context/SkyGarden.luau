@@ -268,7 +268,11 @@ function SkyGarden.pavilion(garden)
 		Kit.boxAt(m, "Bracket", p[1], p[2] + sy * (out - B.w) / 2, zTop + B.gap / 2, B.bracket[2], out + B.w, B.gap, 0, F.Timber)
 	end
 	-- the roof
-	local R, rings = pv.roof, pv.rings
+	-- the roof's rings: {half size, plan z}, from the plan's {half size, level}
+	local R, rings = pv.roof, {}
+	for _, ring in pv.rings do
+		table.insert(rings, { ring[1], z(ring[2]) })
+	end
 	local a0, z0 = rings[1][1], rings[1][2]
 	local a1 = rings[2][1]
 	Kit.box(m, "Ceiling", cx - a1, cy - a1, z0 - R.ceil_t, cx + a1, cy + a1, z0, F.Timber)
