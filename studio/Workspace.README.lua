@@ -525,8 +525,9 @@ HWA detail        Walnut panelling on the private rooms' back walls (the
                   HWA (A1, A2, A3, B1, B3, B2); thresholds at the
                   doorways, the UMBRA door's included; pulls on the
                   glass-bar door's leaves; three exit signs
-                  (HWA_EXIT_SIGNS, "비상구 EXIT" on ExitGreen) and a
-                  staff-only sign.
+                  (HWA_EXIT_SIGNS, the house's one exit sign,
+                  Circulation.exitSign, hung from the ceiling on rods)
+                  and a staff-only sign.
 HWA ceiling       Twenty-six hidden downlights, each a lit square recessed
                   in a black ring: 16 over the seating (HWA_DOWN_SEATING,
                   the seven over the trench in the duct's underside) and
@@ -2353,9 +2354,6 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   FIN_ANGLE, is 0.662 long against the mullion's 0.3 face, so it overhangs
   the mullion either side (seated as member plus wedge, no gap). A note for
   the end review.
-- Exit signs differ between the floors: HWA lower's hang on rods
-  (Lower/HwaDetail), the main floor's are wall- or transom-mounted with
-  Ceramic lettering (Circulation). Unify at the end review if wanted.
 - The I10 mullion detail is built twice, by Build/Architecture on the main
   floor and by Build.luau's UMBRA zone (a local); one constructor could
   serve both.
