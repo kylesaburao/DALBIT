@@ -15,6 +15,9 @@
 -- its English one; lit in brass while it is one of the car's calls), and door open and door close. The buttons fire
 -- LiftRequest (car, "Floor", floor), (car, "Open") and (car, "Close"). Sized in shares of the screen with an
 -- aspect-ratio constraint, so it fits a phone; buttons take touch, mouse and gamepad (Activated).
+-- Calls. While PlayerAttribute names a car (the server's Scan finds the player's root in its Cab), every call panel's
+-- ProximityPrompt (on the parts tagged CallTag) is turned off locally, and back on once it names none: no calls from
+-- inside a car (the server ignores a rider's call too).
 -- Rumble. While the player's car is Riding and their character is alive, the camera takes the ride's jolt, rumble and
 -- settle (ReplicatedStorage.DalbitLifts.Rumble, from the car's RideT0 and RideDuration): bound to the render step just
 -- after the camera's update, laid on its fresh CFrame each frame, and taken back off just before the next update, so
@@ -95,6 +98,7 @@ end
 -- ---------------------------------------------------------------- tagged parts
 local leaves = {} -- leaf -> the CFrame it was first seen at
 local displays = {} -- display part -> true
+local callPanels = {} -- call panel part -> true
 
 local function watch(tag: string, set, value: (Instance) -> any)
 	CollectionService:GetInstanceAddedSignal(tag):Connect(function(part)
@@ -115,6 +119,9 @@ watch(cfg("LeafTag"), leaves, function(part)
 	return part.CFrame
 end)
 watch(cfg("DisplayTag"), displays, function()
+	return true
+end)
+watch(cfg("CallTag"), callPanels, function()
 	return true
 end)
 
@@ -376,10 +383,22 @@ if player.Character then
 	task.spawn(watchCharacter, player.Character)
 end
 
+-- every call panel's prompt on, or off while the player is in a car; looked up each frame, as a panel streamed in again
+-- is a fresh copy with its prompt on
+local function prompts(on: boolean)
+	for part in callPanels do
+		local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
+		if prompt and prompt.Enabled ~= on then
+			prompt.Enabled = on
+		end
+	end
+end
+
 local function hud(t: number)
 	current = player:GetAttribute(cfg("PlayerAttribute"))
 	local s = current and cars:FindFirstChild(current)
 	gui.Enabled = s ~= nil
+	prompts(current == nil)
 	if riding() then
 		startRumble()
 	else

@@ -45,7 +45,7 @@
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
---     per floor; LeafTag, DisplayTag, PlayerAttribute, ArrowUp, ArrowDown, OpenText, CloseText, DisplayArrow,
+--     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, ArrowUp, ArrowDown, OpenText, CloseText, DisplayArrow,
 --     DisplaySplit, RideFar; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; Font, PanelColor (the lobby's stone),
 --     TextColor (its brass).
 --   Cars.<car> (Configuration per car): Bank; Floor (where it stands; a ride's start floor while riding), Dir (1, -1,
@@ -55,8 +55,12 @@
 --   LiftRequest (RemoteEvent): client -> server (car, action, floor), action "Floor" (with floor), "Open" or "Close";
 --     honoured only while the player's root is inside that car's Cab.
 --   Leaves (tagged LeafTag): LiftCar, LiftSlide (the world offset fully open), and LiftFloor (a landing's) or LiftShut
---     (a car's: its shut CFrame in its Cab's frame). Displays (tagged DisplayTag): LiftCar. Call panels: Lit.
---   Players: the LiftCar attribute (Kit.Lifts.PlayerAttribute) while their character's root is in a Cab.
+--     (a car's: its shut CFrame in its Cab's frame). Displays (tagged DisplayTag): LiftCar. Call panels (tagged
+--     CallTag): Lit.
+--   Players: the LiftCar attribute (Kit.Lifts.PlayerAttribute) while their character's root is in a Cab (the Scan).
+--     A player with it set is a rider: their client turns every call panel's prompt off, and the server ignores a call
+--     panel triggered by them. The NPCs' tickets call through Dispatch, not the prompts, so riders' calls alone are
+--     ignored.
 -- Mirror of studio/lifts/Lifts.luau in the project folder (ServerScriptService.DalbitLifts.Lifts).
 local Lifts = {}
 
@@ -125,6 +129,9 @@ end
 --   front, back    the car's outer faces (x); frontIn: the front wall's inner face, the door line; backIn: the back
 --                  wall's inner face
 --   y0, y1         the car's sides (y), yIn0 and yIn1 the side walls' inner faces
+--   leaves         the car's two door leaves along y, { {a0, mid}, {mid, a1} }: butted at the door's middle with no
+--                  joint, so the shut doors leave no sightline out of the cab; each as wide as the jamb beside it
+--                  (open, it parks in that jamb, COPLANAR_SET past it: LiftBuild.slide)
 function Lifts.shaft(plan, door, cfg)
 	local out = -door.inward
 	local front = door.face + out * (plan.LOBBY_WALL + cfg.CarGap)
@@ -141,6 +148,7 @@ function Lifts.shaft(plan, door, cfg)
 		y1 = y1,
 		yIn0 = y0 + cfg.CarWall,
 		yIn1 = y1 - cfg.CarWall,
+		leaves = { { door.a0, door.mid }, { door.mid, door.a1 } },
 	}
 end
 
@@ -441,8 +449,8 @@ local function clientSide(floors: { string })
 		config:SetAttribute("En_" .. key, f.en)
 	end
 	for _, name in {
-		"LeafTag", "DisplayTag", "PlayerAttribute", "ArrowUp", "ArrowDown", "OpenText", "CloseText", "DisplayArrow",
-		"DisplaySplit", "RideFar",
+		"LeafTag", "DisplayTag", "CallTag", "PlayerAttribute", "ArrowUp", "ArrowDown", "OpenText", "CloseText",
+		"DisplayArrow", "DisplaySplit", "RideFar",
 	} do
 		config:SetAttribute(name, L[name])
 	end
@@ -547,8 +555,11 @@ function Lifts.start()
 		for _, floor in floors do
 			local panel = built.landings[floor].panels[b]
 			bank.panels[floor] = { part = panel.part, lamp = panel.lamp, lit = false }
-			panel.prompt.Triggered:Connect(function()
-				Dispatch.hall(bank.d, floor, now())
+			-- a hall call, unless the player is a rider (no calls from inside a car)
+			panel.prompt.Triggered:Connect(function(player: Player)
+				if player:GetAttribute(L.PlayerAttribute) == nil then
+					Dispatch.hall(bank.d, floor, now())
+				end
 			end)
 		end
 		banks[b] = bank

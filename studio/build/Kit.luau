@@ -4807,6 +4807,8 @@ Kit.Lifts = {
 	Banks = { "West", "East" }, -- the banks in that order, LIFTS_PER_BANK cars each, each with its own dispatch
 	LeafTag = "LiftLeaf",       -- CollectionService tag on every landing and car door leaf the clients slide
 	DisplayTag = "LiftDisplay", -- CollectionService tag on every landing display
+	CallTag = "LiftCall",       -- CollectionService tag on every landing call panel: each client turns its prompt off
+	                            -- while the player is in a car
 	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
 	PromptText = "Call lift",   -- the call panels' ProximityPrompt action
 	GroundN = 0,                -- the street's number for the floor counters: G counts as floor 0 (the user)
