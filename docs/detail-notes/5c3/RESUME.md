@@ -1,44 +1,38 @@
 # b2 resume note (2026-10-30)
 
-b2 has HANDED THE PLACE TO b3 (5d). b2 gets a slot back for the joints and item 26 swap.
+b2 has HANDED THE PLACE BACK TO b3 after the 5c3 place run.
 
 ## Done
-- **5j live**, rows 46f6ec9.
-- **5c3 live**, built from main 2286ee3: 50,279 parts, swapped in.
-  - Rows on main at 0fc6008: building.sums 50774 / 911578918, vertical-slice.sums 538 / 371746808.
-  - Backups deleted.
-  - Locks PASS: 5,741/5,741; context 8,794/8,794.
-- **Clearances** on the main floor read as designed:
-  - core to void reads 19.5, where the vase plinth and the vitrine meet the probe;
-  - the water probe hits the SeokDeck in the channel, by design;
-  - the terrace vents clear the full spread by 0.40;
-  - the kitchen leaf touches the pass at x 34.8 without overlapping.
-- **Walk gate** (Play, HoldOpen on all 7 doors): the MenuBox fix (231113e) is applied in the place. 20 of 317 targets still fail:
-  - 19 pass at radius minus 0.5 (G1-class).
-  - The 20th is the east-wing table pair at (223.5, 82.5), a chair aisle built 6.43 wide. It passes at radius 2.
-  - 9 failed on the old Building too: DJ front, the standing-table lanes, the lower west rooms and the club stool.
-  - The new ones are the restroom aisles, the lounge lane (12.45 built) and that east-wing aisle.
-  - **Record them as G1-class in DECISIONS.**
-- **Joints**, refined gate (5c3-gate, merged): 444 in Studio, equal to the offline mock.
-- **Brief 08 item 26** (on 5c3 at fe1bc59, NOT on main): the restroom blade and the MenuBox are removed. The z-fighting fix and the coplanar check are with the gate agent.
-- **Captures** are in the session tool-results:
-  - stair guard joint: blob-1793381644260;
-  - VIP strip corner: blob-1793381548267;
-  - hall and moon: blob-1793381666949;
-  - north dining: blob-1793381668772;
-  - terrace: blob-1793381670440;
-  - the user's view: blob-1793381675798.
-  - All are under /Users/kyle/.claude/projects/-Users-kyle-Desktop-k-bbq-roblox-5c2/3429d6c0-d70e-4251-a8ca-49ce7756dbf8/tool-results/.
+- **Live Building** built from main e73f08f (5c3 with items 25 to 29, the joints and coplanar work, and 5d up to b3's 9af82d2): 50,415 parts.
+  - Rows on main at d703864: building.sums 51347 / 904244168; vertical-slice.sums 538 / 371746808, unchanged.
+  - Backup Building_Pre5c3b deleted. Building_Pre5d is b3's.
+- **Gates in Studio:**
+  - joints: 0 offenders, 68 accepted;
+  - coplanar: 0 open, 241 accepted by row, 270 untextured;
+  - locks: 5,745/5,745, context 8,794;
+  - walk: 20 of 317 short, the same G1-class list as 5c3-26.
+- **Studio found 61 coplanar overlaps that the mock missed** (float32 at the probe and plane boundaries).
+  - Fixed in f0a911f and e73f08f: the 1.5 tol probe, THRESHOLD_T over the inlay field, the west waist inset, and the sofa arm and living-wall clump accepts.
+  - DECISIONS 5j-48. The place run, not the mock, is the final word on coplanar.
+- **Captures** are in this session's tool-results (/Users/kyle/.claude/projects/-Users-kyle-Desktop-k-bbq-roblox-5c2/3429d6c0-d70e-4251-a8ca-49ce7756dbf8/tool-results/):
+  - main core-door reveal: blob-1793387572399;
+  - UMBRA clusters: blob-1793387602640;
+  - library: blob-1793387607697;
+  - HWA door open and shut: blob-1793387616547, blob-1793387646083;
+  - ECLIPSE door open and shut: blob-1793387624130, blob-1793387647634;
+  - the earlier stair rail angle and VIP LED corner (first 5c3 swap): blob-1793381644260, blob-1793381548267.
 
-## Next
-- Items 26 to 29 and the gate agent's joints and coplanar work are merged and on main at 666d49f.
-  - Main's offline mock: 50,406 parts, 395 lights: ALL PASS.
-  - Offline joints and coplanar: PASS.
-- b2 asked b3 [fdc998] for the slot and the director is told. On "PLACE YOURS":
-  1. Stop Play, check that _G.buildRun clones DalbitBuild, and rebuild from main.
-  2. Diff, then swap (back up to Building_Pre5c3b; leave Building_Pre5d alone).
-  3. Gate in Studio: joints with coplanar, locks, and the walk gate with HoldOpen.
-  4. Capture the lower and main core-door reveals, UMBRA from the spine, the library wall, and both UMBRA doors from inside.
-  5. Record the rows, delete the backup, and hand the place back to b3.
-  6. Report to the director with the hashes and captures, and the UmbraGold-not-brass note.
-- End-review notes: north room 4's east bay has no room light; the fin overhang; the exit-sign styles; I10 is built twice.
+## Open
+- **Next place slot** (after b3's 5d):
+  1. Merge branches 5c3-doorspot (item 30, DoorFaceSpot, cf6e44a) and 5c3-signs (item 31, vase at the console's west end, e34c65a) into main, then run the mock.
+  2. Rebuild, diff, swap and gate (joints and coplanar, locks, walk).
+  3. Captures: the shut UMBRA doors lit, both lobby floor signs clear, the lower core door in Play, the angled dividers.
+  4. Rows, report.
+  - Per BUILDER.md (3be5007), delegate Studio, Play and captures to subagents.
+- 5o gates (the director's side task):
+  - Worktree /Users/kyle/Desktop/k-bbq-roblox-5o-gate (local only).
+  - Harness h/gate5o.py <repo> own|skyline|traffic|lifts|district|garden in this session's scratchpad. District takes about 40 min.
+  - The gate is on main: e0135d6 and 42e1dc5 (5j-49, 5j-50).
+  - b1's agents are fixing the District list (scratchpad h/5o_district.txt) and the 14 Person-in-fin overlaps. Rerun District once on b1's hash.
+- Sign scan: scratchpad h/signscan.py <repo> (148 signs, 7x7 rays plus an eye line).
+- End-review notes: north room 4's east bay has no light; the fin overhang; the exit-sign styles; I10 is built twice.

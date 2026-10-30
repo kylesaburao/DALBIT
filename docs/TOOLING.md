@@ -358,7 +358,7 @@ in `studio/context/`; Rojo keeps the place equal to main.
   - **StreamingEnabled and client scripts**: a client Script can start
     before the parts it needs have streamed in. Stream its model whole
     (`ModelStreamingMode` Atomic: ECLIPSE's Rig model, which holds ClubRig)
-    or look a reference up on every use (ClubMuffle's door).
+    or look a reference up on every use (MusicRooms' faders and doors).
   - **Audio checks** (Play, client): put an AudioListener on the camera,
     wire it to an AudioAnalyzer and read `RmsLevel` (averaged over 2–3 s);
     wire a second analyzer off the AudioPlayer to normalise by the track's
@@ -366,7 +366,7 @@ in `studio/context/`; Rojo keeps the place equal to main.
     players' Volume to 0 on the client (local, not replicated; restart Play
     after).
   - **Rebuilding the Sound system alone** (`Build.system(root, "Sound")`)
-    leaves ClubMuffle without UMBRA's bookcase door (the UMBRA zone adds
+    leaves MusicRooms without UMBRA's bookcase door (the UMBRA zone adds
     it) and ClubRig's Music reference on the old player: rebuild the
     Lower/Eclipse and Lower/Umbra zones after it. Those zones need a
     Sound folder beside them, so they can't be built without the systems.

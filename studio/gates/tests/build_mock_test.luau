@@ -635,6 +635,18 @@ for _, d in methods.GetDescendants(root) do
 		end
 	end
 end
+-- the audio graph's instances per class (every Audio class and Wire, from the counts above)
+local audioNames = {}
+for class in audio do
+	if string.match(class, "^Audio") or class == "Wire" then
+		table.insert(audioNames, class)
+	end
+end
+table.sort(audioNames)
+print("Audio by class:")
+for _, n in audioNames do
+	print(string.format("  %-28s %4d", n, audio[n]))
+end
 table.sort(names)
 print("Lights by name:")
 for _, n in names do
