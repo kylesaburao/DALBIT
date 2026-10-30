@@ -1452,7 +1452,9 @@ end
 --   start, finish  an open run's ends: nil or "free" (stop on the point), { extend = d } (run past
 --            it by d, negative stops short), { abut = width, across = direction } (stop on the near
 --            face of a through member that wide, centred on the point and running along that
---            direction: a T; at an angle a wedge fills the far side)
+--            direction: a T; at an angle a wedge fills the far side). { abut = 0, across = Kit.Joint.UP }
+--            is a plumb cut: a pitched member (a sloped guard, drawn in its own plane) stops on the
+--            vertical line through its point
 --   corner   the right-angle rule, one for all or a table by point index: "butt" (default: the
 --            through member runs past the corner point by half the other's width, to its outer face;
 --            the other stops on the through member's inner face; no extra part), "block" (both stop

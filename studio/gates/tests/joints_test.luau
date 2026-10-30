@@ -144,8 +144,10 @@ end
 -- corner: strictly inside the ideal must lie in a piece; strictly outside must lie in none; no point
 -- may lie strictly inside two pieces (no overlap: glass reads darker where it doubles).
 -- tee = true: a T instead (a through along a, the branch leaving P along b): the ideal is the through
--- strip and the branch strip on its side of the through member's centre line.
-local function oracle(pieces, P, a, b, n, w, d, label, tee)
+-- strip and the branch strip on its side of the through member's centre line; a number gives the
+-- through member's width when it is not w (0: a plumb cut, the branch alone up to the line).
+-- reach: the sampled half-width round P (default three widths).
+local function oracle(pieces, P, a, b, n, w, d, label, tee, reach)
 	local eps = 1e-6
 	local hw = w / 2
 	local pa, pb = cross(n, a), cross(n, b)
@@ -155,7 +157,7 @@ local function oracle(pieces, P, a, b, n, w, d, label, tee)
 		local q = sub(x, P)
 		local dd = d / 2 - math.abs(dot(q, n))
 		if tee then
-			local inA = hw - math.abs(dot(q, pa))
+			local inA = (type(tee) == "number" and tee or w) / 2 - math.abs(dot(q, pa))
 			local inB = math.min(hw - math.abs(dot(q, pb)), dot(q, side))
 			return math.min(dd, math.max(inA, inB))
 		end
@@ -164,7 +166,7 @@ local function oracle(pieces, P, a, b, n, w, d, label, tee)
 		return math.min(dd, math.max(inA, inB)) -- signed margin
 	end
 	local missed, stray, doubled, samples = 0, 0, 0, 0
-	local r = 3 * w
+	local r = reach or 3 * w
 	local steps = 41
 	for i = 0, steps do
 		for j = 0, steps do
@@ -307,6 +309,21 @@ do
 	local l3 = records(through, "Glass", "Through")
 	records(arriving, "Glass", "Arriving", l3)
 	clean(audit(l3), "T at 45 degrees, at the finish end", "tee", 1)
+end
+
+-- 4b. A plumb cut: a pitched member (a sloped stair guard, drawn in its glass plane) whose ends stop
+-- on the vertical line through their points: abut a zero-width member running up --------------------
+do
+	local hGuard = Plan.STAIR_RISER + Plan.LANDING_SLAB + H -- a guard's height across its slope
+	local pitch = { across = hGuard, depth = G, normal = X }
+	local rise = Plan.STAIR_RISER * 10 / Plan.STAIR_TREAD -- ten studs of run at the stair's pitch
+	local p0, p1 = { 0, 0, 0 }, { 0, 10, rise }
+	local plumb = { abut = 0, across = UP }
+	local p = J.plan({ p0, p1 }, pitch, { start = plumb, finish = plumb })
+	check(count(p, "corner", "Wedge") == 2, "plumb cut: a wedge at each end of a pitched member")
+	local u = unit(sub(p1, p0))
+	oracle(p, p0, UP, u, X, hGuard, G, "plumb cut, the low end", 0, 10 / 2)
+	oracle(p, p1, UP, mul(u, -1), X, hGuard, G, "plumb cut, the high end", 0, 10 / 2)
 end
 
 -- 5. Free ends --------------------------------------------------------------------------------
