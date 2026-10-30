@@ -75,6 +75,7 @@ Kit.Palette = {
 	LedWhite = { M.Neon, rgb(222, 228, 236) },          -- ECLIPSE only: cool-white LED strips (F14, F16)
 	PolishedBlack = { M.Marble, rgb(24, 24, 26), Reflectance = 0.25 }, -- ECLIPSE dance pit: polished black stone (F15)
 	TealVelvet = { M.Fabric, rgb(24, 78, 82) },         -- UMBRA seating (U4, U6)
+	RoyalVelvet = { M.Fabric, rgb(30, 44, 112) },       -- UMBRA's second velvet: half its lounge clusters (5c3-27)
 	Lacquer = { M.SmoothPlastic, rgb(22, 24, 30), Reflectance = 0.12 }, -- UMBRA walls, furniture frames, ceiling
 	Crystal = { M.Glass, rgb(240, 232, 214), Transparency = 0.35 }, -- UMBRA chandelier drops
 	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
@@ -131,6 +132,7 @@ Kit.Finish = {
 	Bookcase = Kit.Palette.Walnut,            -- both UMBRA bookcase doors (F17): the shelves' side
 	BookcaseInside = Kit.Palette.Lacquer,     -- their plain UMBRA-side panel, matching UMBRA's walls (U8)
 	UmbraSeat = Kit.Palette.TealVelvet,       -- UMBRA upholstery: chairs, banquettes, booths, stools
+	UmbraSeatRoyal = Kit.Palette.RoyalVelvet, -- UMBRA's royal-blue lounge clusters: their seats and rug fields (5c3-27)
 	UmbraFrame = Kit.Palette.Lacquer,         -- UMBRA furniture frames and bases, bulkhead, coffers, pilasters
 	UmbraGold = Kit.Palette.Gold,             -- UMBRA gold detailing (U6)
 	TintedGlass = Kit.Palette.EclipseGlass,   -- the lower facade's tinted runs (Plan.TINTED_GLASS)
@@ -637,15 +639,15 @@ function Kit.lowerRoom(x0, y0, x1, y1)
 	return a:Min(b), a:Max(b)
 end
 
--- The dusk-to-night cycle (phase 5d; docs/detail-notes/5d/time-of-day.md, the user's answers). The server
--- (ServerScriptService.DalbitSky) keeps one clock and publishes these tables on ReplicatedStorage.SkySync, each
--- table a Configuration of the same name and each value an attribute of the same name (except Staff, which stays on
--- the server, and Wind, which reaches the clients only in the carriers' frames the server derives from it); every
--- client (SkyCycle) moves Lighting and its children locally from them, so nothing replicates and the saved place
--- stays at Golden.
--- The cycle runs the Segments in order, each key's values interpolated into the next's (numbers linearly, colours
--- by Color3:Lerp), then the Skip: a cloud bank through the junction, behind which every value switches from
--- NightEnd back to Golden.
+-- The day (phase 5d; docs/detail-notes/5d/time-of-day.md, DECISIONS 5d-26 to 5d-29): a full 24 h of ClockTime
+-- looping in 20 real minutes, continuously. The server (ServerScriptService.DalbitSky) keeps one clock and publishes
+-- these tables on ReplicatedStorage.SkySync, each table a Configuration of the same name and each value an attribute
+-- of the same name, except: Staff stays on the server; Wind reaches the clients only in the carriers' frames the
+-- server derives from it; Jumps reaches them as Panel.Keys; CityGlow as City.Glow; Moonrise as the Moonrise and
+-- Moonset brackets in ClockTime. Every client (SkyCycle) moves Lighting and its children locally from them, so
+-- nothing replicates and the saved place stays at Golden.
+-- The cycle runs the Segments in order and loops, each key's values interpolated into the next's (numbers
+-- linearly, colours by Color3:Lerp, ClockTime forward through midnight).
 -- Keys: per keyframe, its ClockTime and every value that moves, grouped by the instance that carries it (the
 -- Lighting service itself, or Lighting's child of that class) under its property names; every key has the same
 -- groups and properties. Golden is today's frozen look (README section 9) exactly. Held at every hour, so not here:
@@ -656,8 +658,17 @@ end
 -- bearing 256 degrees, and its direct light is gone by 17.95; there is no directional light from about 18.0 to
 -- 19.2; the moon's comes on at once near 19.21 (Moonrise, below). So Brightness sets the sun's strength up to
 -- Sunset and the moon's from the moonrise; between, it lights nothing directly and only carries the ramp from one
--- to the other.
+-- to the other. The dawn is the dusk mirrored about noon (Sun, below): every dawn ClockTime and value is an
+-- estimate, to confirm in the test window.
 Kit.Atmosphere = {}
+
+-- The sun's day: `set` measured (the Lighting test: 18.000), `rise` the same distance before noon, as the sun's
+-- path is symmetric at this latitude (to confirm in the test window). mirror(t) = rise + set - t is the dawn hour
+-- matching the dusk hour t; day is Lighting.ClockTime's loop, the engine's 24 hours.
+Kit.Atmosphere.Sun = { rise = 6.0, set = 18.0, day = 24 }
+local function mirror(t)
+	return Kit.Atmosphere.Sun.rise + Kit.Atmosphere.Sun.set - t
+end
 Kit.Atmosphere.Keys = {
 	-- today's frozen values, every one (README section 9; the frame S7 and LS1 to LS4 were judged at)
 	Golden = {
@@ -746,60 +757,131 @@ Kit.Atmosphere.Keys = {
 		Sky = { StarCount = 2000, SunAngularSize = 0 }, -- a field of stars above the haze (DECISIONS 5d-24)
 	},
 }
--- the disc keeps its frozen size until Sunset, then shrinks to nothing by Blue; back behind the skip's cloud
+-- the disc keeps its frozen size until Sunset, then shrinks to nothing by Blue (the sun below the horizon)
 Kit.Atmosphere.Keys.Sunset.Sky.SunAngularSize = Kit.Atmosphere.Keys.Golden.Sky.SunAngularSize
--- the night hold's end: Night's look with the clock creeping on, so the moon keeps rising
-Kit.Atmosphere.Keys.NightEnd = table.clone(Kit.Atmosphere.Keys.Night)
-Kit.Atmosphere.Keys.NightEnd.ClockTime = 19.5
 
--- The cycle, in order: each segment takes its `from` key's look into its `to` key's over `seconds`. Each `from`
--- is also a staff cue (go to that key and hold).
+-- The dawn keys, each its dusk key mirrored about noon (Sun), all to confirm in the test window.
+do
+	local K = Kit.Atmosphere.Keys
+	-- the night's end: Night's look held through midnight, at Night's mirror hour, just before the moonset
+	K.NightEnd = table.clone(K.Night)
+	K.NightEnd.ClockTime = mirror(K.Night.ClockTime)
+	-- before dawn: Blue's mirror, a little cooler, with a pink residue on the east horizon; no directional light
+	-- (the mirror of 18.0 to 19.2)
+	K.Dawn = {
+		ClockTime = mirror(K.Blue.ClockTime),
+		Lighting = {
+			Brightness = 0.8,                        -- lights nothing directly: the ramp from the moon's to the sun's
+			OutdoorAmbient = rgb(66, 78, 110),       -- Blue's fill, a shade cooler: the night's chill
+			ExposureCompensation = -0.1,             -- as Blue: the eye still adapted
+			ColorShift_Top = rgb(150, 170, 215),     -- Blue's cool light from the sky
+			ColorShift_Bottom = rgb(28, 22, 18),     -- the city's glow from below, fading as it goes dark
+			EnvironmentDiffuseScale = 0.85,          -- as Blue
+		},
+		Atmosphere = {
+			Density = 0.38,                          -- as Blue
+			Offset = 0.15,                           -- as Blue
+			Color = rgb(116, 126, 168),              -- Blue's haze, a little cooler
+			Decay = rgb(200, 130, 140),              -- a pink residue on the east horizon, where the sun will rise
+			Glare = 0.3,                             -- lets that residue show, as Blue's
+			Haze = 2.0,                              -- as Blue
+		},
+		SunRaysEffect = { Intensity = 0 },           -- no sun
+		Sky = { StarCount = 0, SunAngularSize = 0 }, -- the stars gone; the sun's disc still hidden below the horizon
+	}
+	-- the sun about 0.7 degrees up in the east: Sunset mirrored, cooler, pink and gold at the eastern horizon; the
+	-- sun's direct light back by here (the mirror of its going by 17.95). Each colour keeps about Sunset's
+	-- saturation with its hue turned cooler (pink for orange, gold for red): through this Density and Haze a pastel
+	-- haze reads as flat grey (docs/detail-notes/5d/playtest-3.md, the sunrise capture), while Sunset's saturated
+	-- colours read warm.
+	K.Sunrise = {
+		ClockTime = mirror(K.Sunset.ClockTime),
+		Lighting = {
+			Brightness = 2.0,                        -- Sunset's: the low sun's light returning
+			OutdoorAmbient = rgb(112, 90, 100),      -- a rose sky fill: Sunset's strength and saturation, pink for
+			                                         -- its warm grey
+			ExposureCompensation = -0.25,            -- as Sunset
+			ColorShift_Top = rgb(255, 204, 128),     -- the low sun's gold: about Sunset's saturation, yellower than
+			                                         -- its orange
+			ColorShift_Bottom = rgb(12, 10, 10),     -- the last of the city's glow
+			EnvironmentDiffuseScale = 0.95,          -- as Sunset
+		},
+		Atmosphere = {
+			Density = 0.36,                          -- as Sunset: at Sunset's Density and Haze its colours read
+			                                         -- warm, so the colours, not the haze, set the look
+			Offset = 0.2,                            -- as Sunset
+			Color = rgb(250, 128, 148),              -- a rose haze: about Sunset's saturation, pink for its orange
+			Decay = rgb(255, 200, 90),               -- the gold glow round the rising sun: about Sunset's
+			                                         -- saturation, gold for its red
+			Glare = 0.9,                             -- as Sunset: widens that glow
+			Haze = 2.6,                              -- as Sunset
+		},
+		SunRaysEffect = { Intensity = 0.10 },        -- as Sunset: rays at the horizon
+		Sky = { StarCount = 0, SunAngularSize = K.Golden.Sky.SunAngularSize }, -- the disc back at its frozen size
+	}
+	-- a clear high noon (DECISIONS 5d-27), halfway between sunrise and sunset
+	K.Noon = {
+		ClockTime = (Kit.Atmosphere.Sun.rise + Kit.Atmosphere.Sun.set) / 2,
+		Lighting = {
+			Brightness = 3,                          -- the high sun at full strength (the user)
+			OutdoorAmbient = rgb(150, 148, 145),     -- a bright, near-neutral sky fill (the user)
+			ExposureCompensation = -0.5,             -- the main floor's eye closed down for the bright day (the user)
+			ColorShift_Top = rgb(255, 250, 240),     -- neutral daylight, a touch warm (the user)
+			ColorShift_Bottom = K.Golden.Lighting.ColorShift_Bottom, -- no city glow from below by day: Golden's
+			EnvironmentDiffuseScale = K.Golden.Lighting.EnvironmentDiffuseScale, -- the sky's full light: Golden's
+		},
+		Atmosphere = {
+			Density = 0.30,                          -- a thinner haze (the user)
+			Offset = K.Golden.Atmosphere.Offset,     -- the horizon line holds: Golden's
+			Color = rgb(200, 196, 190),              -- a pale warm grey (the user)
+			Decay = rgb(214, 208, 198),              -- pale too, so nothing colours the haze round the sun
+			Glare = 0,                               -- no glow round the high sun (the user)
+			Haze = 1.2,                              -- clear midday air (the user)
+		},
+		SunRaysEffect = { Intensity = 0 },           -- off at noon (the user)
+		Sky = { StarCount = 0, SunAngularSize = K.Golden.Sky.SunAngularSize }, -- the frozen disc
+	}
+end
+
+-- The day, in order from Golden (the saved look, where the server starts it) round to Golden again: each segment
+-- takes its `from` key's look into its `to` key's over `seconds`. The real time (DECISIONS 5d-29): sunset 2.5
+-- minutes (Golden to Blue, lingering on golden hour), night 7 (Blue to Dawn), sunrise 1.5 (Dawn to Sunrise), day 9
+-- (Sunrise to Golden). The moonrise and the moonset each fall inside one segment (the server asserts it).
 local MINUTE = 60 -- seconds
 Kit.Atmosphere.Segments = {
-	{ from = "Golden", to = "Sunset", seconds = 12 * MINUTE },  -- golden hour: the frozen look and the corridor
-	{ from = "Sunset", to = "Blue", seconds = 10 * MINUTE },    -- the sun sets into the gap; the sky goes blue
-	{ from = "Blue", to = "Night", seconds = 8 * MINUTE },      -- blue hour into night as the city lights come on
-	{ from = "Night", to = "NightEnd", seconds = 8 * MINUTE },  -- the night hold, the moon still rising
+	{ from = "Golden", to = "Sunset", seconds = 1.5 * MINUTE }, -- golden hour lingers: the frozen look, the corridor
+	{ from = "Sunset", to = "Blue", seconds = 1 * MINUTE },     -- the sun sets into the gap; the sky goes blue
+	{ from = "Blue", to = "Night", seconds = 2.5 * MINUTE },    -- blue hour into night, the city lights coming on
+	                                                            -- and the moonrise
+	{ from = "Night", to = "NightEnd", seconds = 2 * MINUTE },  -- the night through midnight
+	{ from = "NightEnd", to = "Dawn", seconds = 2.5 * MINUTE }, -- the moonset; the stars fade
+	{ from = "Dawn", to = "Sunrise", seconds = 1.5 * MINUTE },  -- sunrise; the city goes dark floor by floor
+	{ from = "Sunrise", to = "Noon", seconds = 4 * MINUTE },    -- the morning
+	{ from = "Noon", to = "Golden", seconds = 5 * MINUTE },     -- the afternoon, into golden hour
 }
 
--- The skip from NightEnd back to Golden: a cloud bank fills the junction, every value switches at the middle of
--- its hold, and it clears onto golden hour. On the main floor and outside (open through the portal), the Cloud
--- targets; on the lower floor, where no daylight reaches and a fog in the club would read wrong, the Dip instead,
--- down before the switch and back after it. SkyCycle blends the two by the camera's height.
-Kit.Atmosphere.Skip = {
-	inS = 8,     -- seconds the cloud takes to fill: the skyline fades, then the sky and the moon
-	holdS = 4,   -- seconds fully clouded, the switch at its middle
-	outS = 8,    -- seconds the cloud takes to clear onto golden hour
-	dipS = 2,    -- seconds the lower floor's dip takes down, and back
-	Cloud = {
-		Atmosphere = {
-			Density = 0.85,                          -- thick enough to hide the sky and the moon
-			Offset = 0,                              -- the cloud reaches down to the horizon
-			Color = rgb(150, 150, 156),              -- grey-white cloud
-			Glare = 0,                               -- no glow through it
-			Haze = 8,                                -- the skyline fades out first
-		},
-		SunRaysEffect = { Intensity = 0 },           -- no rays through cloud
-	},
-	-- ColorCorrection.Brightness is no tuning value (the place's own value is the rest), so it is free for a fade
-	Dip = { ColorCorrectionEffect = { Brightness = -0.3 } },
-}
+-- The keys a staff cue may jump to (go there and hold that time), in the day's order: the sky panel's chips and
+-- /sky's words.
+Kit.Atmosphere.Jumps = { "Sunrise", "Noon", "Golden", "Sunset", "Blue", "Night" }
 
 -- The moonrise (DECISIONS 5d-22). The Lighting test measured the moon's directional light switching on at once,
 -- at full strength with hard shadows, somewhere between ClockTime 19.20 and 19.23 (call it 19.21). So SkyCycle
 -- takes Lighting.Brightness (the light's only strength) to 0 across that whole bracket, whichever moment it switches
 -- at, and fades it down to there and back up from there over fadeS seconds of the cycle's own pace (the server turns
--- them into ClockTime by the segment the bracket falls in, and asserts the fades stay inside it). Being by ClockTime,
--- it holds under every cue, ease and hold, and the skip jumps the clock past it behind the cloud.
+-- them into ClockTime by the segment the bracket falls in, and asserts the fades stay inside it, so no key's
+-- ClockTime is in one). The moonset is its mirror (Sun): the moon's light leaving between 4.77 and 4.80, held at 0
+-- the same way (to confirm in the test window). Being by ClockTime, both hold under every cue and ease.
 Kit.Atmosphere.Moonrise = {
 	early = 19.20, -- ClockTime: the moon's light measured still off
 	late = 19.23,  -- ClockTime: measured on
-	fadeS = 6,     -- seconds of the cycle the light takes down to the bracket and back up from it
+	fadeS = 3,     -- seconds of the cycle the light takes down to the bracket and back up from it: at the Blue to
+	               -- Night pace, the fade-up ends before Night's ClockTime
 }
 
 -- The lit windows' warm night glow (DECISIONS 5d-24): CityLights blends each lit panel's colour from its own
--- (Kit.Palette.Glow) toward Context.Finish.NightGlow's from the `from` key's ClockTime to the `to` key's, on each client only.
--- The server publishes it in SkySync's City (as Glow, with the two ClockTimes and the colour).
+-- (Kit.Palette.Glow) toward Context.Finish.NightGlow's from the `from` key's ClockTime to the `to` key's, and back
+-- over the mirror hours before sunrise, on each client only. The server publishes it in SkySync's City (as Glow,
+-- with the two ClockTimes and the colour).
 Kit.Atmosphere.CityGlow = {
 	from = "Blue",
 	to = "Night",
@@ -809,22 +891,23 @@ Kit.Atmosphere.CityGlow = {
 -- SkySync's own attributes, same names and values. LowerExposure: the lower floor keeps Golden's exposure at every
 -- hour (its rooms have no daylight to lose; LS14); the main floor and outside take each key's.
 Kit.Atmosphere.Client = {
-	UpdateInterval = 0.5,   -- seconds between updates while nothing fades: the sun moves about 0.007 degrees in one
+	UpdateInterval = 0.1,   -- seconds between updates while nothing eases: the sun moves under 0.04 degrees in one by
+	                        -- day (the moon about 0.12 at midnight's pace)
 	Ease = 20,              -- seconds a staff cue takes to ease from the old look to the new
 	LowerExposure = Kit.Atmosphere.Keys.Golden.Lighting.ExposureCompensation,
 	ContextRoot = "DalbitContext",   -- Workspace's context folder (README section 20)
 }
 
--- The staff cues besides the keys (the Segments' `from`): Cycle runs on the shared clock (the default), Hold
--- freezes where it is, Resume carries on from where it is held.
-Kit.Atmosphere.Cues = { cycle = "Cycle", hold = "Hold", resume = "Resume" }
+-- The staff cue besides the Jumps: Cycle runs the automatic day on the shared clock (the default), and from a jump
+-- rejoins that clock where it stands now.
+Kit.Atmosphere.Cues = { cycle = "Cycle" }
 
 -- The attributes the server writes on SkySync besides the tables above, and what each holds. SkyCycle reads them
 -- by these names (it can't require Kit, so it names them too, as ClubShake names Kit.ClubLife.Client's).
 Kit.Atmosphere.Attributes = {
-	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden",
-	Cue = "the staff cue in force; the server turns it into the clock attributes below",
-	HoldAt = "seconds into the cycle it is held at; unset while it runs",
+	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden; fixed from the server's start",
+	Cue = "the staff cue in force, a jump's key or Cycle; the server turns it into the clock attributes below",
+	HoldAt = "seconds into the cycle of the key a jump holds; unset while it cycles",
 	CueAt = "the server time of the last cue; clients ease Ease seconds from it",
 	CueFrom = "seconds into the cycle shown just before that cue: where a client joining mid-ease starts",
 	LowerTop = "world height of Plan.Z_LOWER_CEIL: a camera below it is on the lower floor",
@@ -838,22 +921,24 @@ Kit.Atmosphere.Attributes = {
 -- from plan north (plan +y), as context_plan.py measures bearings. Seoul's prevailing westerlies.
 Kit.Atmosphere.Wind = { toward = 100 }
 
--- Evening showers (DECISIONS 5d-15; time-of-day.md section 6). The server plans each cycle's shower (shared by
+-- Night showers (DECISIONS 5d-15, 5d-29; time-of-day.md section 6). The server plans each cycle's shower (shared by
 -- everyone) and publishes it as RainStart and RainEnd; ReplicatedStorage.DalbitSky.RainLevel turns them into the
 -- level, 0..1 (linear: up over inS from RainStart, down over outS from RainEnd), which the clients' rain, SkyCycle's
 -- rain look and the rain sounds all read. Published on SkySync as the Rain Configuration, with the carriers the
 -- server derives from Plan (Carriers). The drops' texture is Kit.Detail.HAZE_TEXTURE, set by the server.
 Kit.Atmosphere.Rain = {
-	chance = 0.35,                                   -- a shower in about one cycle in three (the user)
-	length = { min = 4 * MINUTE, max = 6 * MINUTE }, -- seconds from RainStart to RainEnd: about five minutes
-	after = { key = "Sunset", seconds = 2 * MINUTE },-- the earliest start: the sun down; dry again before the skip
+	chance = 0.35,                                   -- a shower in about one night in three (the user)
+	length = { min = 4 * MINUTE, max = 6 * MINUTE }, -- seconds from RainStart to RainEnd: about five of the night's
+	                                                 -- seven minutes
+	night = { from = "Blue", to = "Dawn" },          -- the night: a shower fades in from `from` at the earliest and
+	                                                 -- is dry by `to` (the server asserts the longest fits)
 	inS = 45,                                        -- seconds to fade in
 	outS = 45,                                       -- seconds to fade out
 	tick = 1,                                        -- seconds between the server's checks of the schedule
 	-- staff cues: Auto plans by chance, On rains from now until another cue, Off stops it (and this cycle's plan)
 	Cues = { auto = "Auto", on = "On", off = "Off" },
-	-- the look while it rains, taken by the level times the floor's weight (the main floor and outside, as the
-	-- skip's cloud): Shift added, Scale multiplied at full rain
+	-- the look while it rains, taken by the level times the floor's weight (the main floor and outside): Shift
+	-- added, Scale multiplied at full rain
 	Shift = { Atmosphere = { Density = 0.06, Haze = 1.5 } },     -- wetter, greyer air
 	Scale = { Lighting = { Brightness = 0.6 }, Atmosphere = { Glare = 0 } }, -- dimmer under the shower, no glare
 	-- a client-made Terrain.Clouds overhead (unless the place has its own): Cover by the level
@@ -867,7 +952,8 @@ Kit.Atmosphere.Rain = {
 		life = { min = 3, max = 6 },                 -- seconds
 		fall = 3,                                    -- studs/s^2 down the glass
 		Drag = 1.5,                                  -- seconds to lose half its speed, so a drop slides slowly
-		squash = 0.6,                                -- stretched this much by the end of its life
+		squash = -0.6,                               -- stretched this much down the glass by the end of its life:
+		                                             -- negative, as Streak.squash
 		Transparency = 0.35,
 		LightInfluence = 1,
 		Color = Kit.Palette.Glass[2],                -- the glass's own colour
@@ -883,7 +969,11 @@ Kit.Atmosphere.Rain = {
 		size = { min = 0.4, max = 0.6 },
 		speed = { min = 70, max = 90 },              -- studs/s
 		life = 2.5,                                  -- seconds: about 200 studs of fall, past both floors
-		squash = 3,                                  -- the engine's most: a long thin streak
+		squash = -3,                                 -- a long thin streak along its fall, the engine's longest
+		                                             -- (Squash runs -3 to 3); negative because under
+		                                             -- VelocityParallel a positive Squash stretches a particle
+		                                             -- across its travel (horizontal dashes in Play), a negative
+		                                             -- one along it
 		Transparency = 0.75,
 		LightInfluence = 0.5,                        -- half lit, so the streaks still catch the city's glow at night
 		Color = rgb(200, 206, 212),                  -- pale grey rain
@@ -923,19 +1013,15 @@ Kit.Atmosphere.Staff = {
 
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look and spacing are
 -- the dance HUD's own (ReplicatedStorage.ClubLife, Kit.ClubLife.Client); its chips are the cues themselves, in
--- these orders (each comma-joined, as Kit.ClubLife.Client.Dances).
+-- these orders (each comma-joined, as Kit.ClubLife.Client.Dances). The jumps fill KeyColumns to a row; the other
+-- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width.
 Kit.Atmosphere.Panel = {
-	KeyColumns = 2, -- the keys' chips per row: two by two
-	CueColumns = 3, -- the other cues' and the rain cues' chips per row: each set in one row
+	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as many columns as the rain cues' one row
 }
 do
-	local keys = {}
-	for _, seg in Kit.Atmosphere.Segments do
-		table.insert(keys, seg.from)
-	end
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
-	Kit.Atmosphere.Panel.Keys = table.concat(keys, ",")                                -- the cycle's order
-	Kit.Atmosphere.Panel.Cues = table.concat({ C.hold, C.resume, C.cycle }, ",")
+	Kit.Atmosphere.Panel.Keys = table.concat(Kit.Atmosphere.Jumps, ",")                 -- the day's order
+	Kit.Atmosphere.Panel.Cues = table.concat({ C.cycle }, ",")
 	Kit.Atmosphere.Panel.RainCues = table.concat({ RC.on, RC.off, RC.auto }, ",")
 end
 
@@ -1559,7 +1645,6 @@ Kit.Detail = {
 	TOP_EDGE_IN = 0.1,      -- edge band (the profile's lower half) in from the top's edge
 	TOP_BORDER = 0.25,      -- darker border width round the field
 	INLAY_W = 0.05,         -- brass inlay line width
-	INLAY_STEP = 0.01,      -- each ring of a top this much below the next ring in: flush to the eye, never coplanar
 	TABLE_LEG = 0.3,        -- counter table leg section
 	TABLE_LEG_STEP = 4,     -- counter table legs about this far apart along it
 	APRON_H = 0.3,          -- counter table apron height under the top
@@ -1849,6 +1934,18 @@ Kit.Detail.JOINT_SECTION = 1 / 4
 -- is wider than twice it).
 Kit.Detail.JOINT_REACH = Plan.INT_WALL
 assert(2 * Kit.Detail.JOINT_REACH < Plan.LIFT_DOOR, "Kit: JOINT_REACH would pair the ends either side of a door")
+-- Coplanar overlap (z-fighting; the user's brief 08 item 26): two parts' faces facing the same way, in one plane
+-- within this many studs and overlapping in area, flicker. The joint tolerance: a face set off another by less than
+-- the joints gate's largest step is one plane to the eye and to the depth buffer at room distances.
+Kit.Detail.COPLANAR_TOL = Kit.Detail.JOINT_TOL
+-- The one offset that keeps two faces out of one plane: a decorative piece (inlay, welt, wear panel, ring of a top)
+-- stands this far proud of, or sits this far back from, the face it lies on, and one member of a joint that would
+-- share a face with another stops this far short of it. Twice COPLANAR_TOL, so past the check with room to spare;
+-- still flush to the eye.
+Kit.Detail.COPLANAR_SET = 2 * Kit.Detail.COPLANAR_TOL
+-- each ring of a top this much below the next ring in, an inlay or wear panel this much proud: flush to the eye,
+-- never coplanar
+Kit.Detail.INLAY_STEP = Kit.Detail.COPLANAR_SET
 
 -- ======== phase 5c3, Build/Dining: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
 -- (section start)
@@ -2532,20 +2629,15 @@ do
 	d.SIGN_LINE = 0.24         -- a text line's height: quieter than the ECLIPSE plaque's PLAQUE_TEXT
 	d.SIGN_LEADING = 1.4       -- a line's pitch as a multiple of its height
 	d.SIGN_MARGIN = 0.15       -- the plate's margin round its text
-	d.SIGN_W = 2.4             -- a door, wayfinding, fire-stair, floor or staff plate: fits "RESTROOMS" at SIGN_LINE
+	d.SIGN_W = 2.4             -- a door, fire-stair, floor or staff plate
 	d.SIGN_WIDE_W = 3.6        -- the directory and the stair plates: fits "150층  화 HWA  ECLIPSE"; the directory fills
 	                           -- the lobby's 4 of wall west of the core door less a margin
 	d.SIGN_SMALL_W = 1.2       -- the HWA plate on the host desk's end
 	d.FLOOR_SIGN_LINE = 0.5    -- the lobby's floor number: its larger lines
 	d.SIGN_OVER_HEAD = 1       -- a sign over a door head: its foot this far over DOOR_H (clear of a casing, under
 	                           -- the hall's hanji field at DOOR_H + BAND)
-	d.SIGN_BLADE_Z = (Plan.AVATAR_H + Plan.DOOR_H) / 2 -- the wayfinding blade's centre: over a standing head, under
-	                           -- the door head
 	d.FLOOR_NUMBER_LOWER = 150 -- the lower floor's tower floor (the user, item 23.6): about 600 m at about 4 m a floor
 	d.FLOOR_NUMBER_MAIN = d.FLOOR_NUMBER_LOWER + 1
-	d.MENU_BOX_W = 3.4          -- the main lobby's L3 menu light box: width, in the wall segment east of the core door
-	d.MENU_BOX_Z0 = 3          -- its foot over the floor
-	d.MENU_BOX_LINES = 7       -- its text lines (the heading, a gap, five dishes): sets its height
 end
 -- The restrooms' hidden downlight, one per room over its aisle: from LOBBY_H a Range of 16 reaches the floor with
 -- margin; a lobby ceiling's brightness spread over a smaller room; no shadows, as every light 5c3 adds.
@@ -2582,8 +2674,6 @@ Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators:
 Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
 Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
 Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
-Kit.Finish.MenuFrame = Kit.Palette.Brass            -- the L3 menu light box: brass frame,
-Kit.Finish.MenuFace = Kit.Finish.Upholstery         -- a cream face lit from behind
 Kit.Finish.CapRail = Kit.Palette.Brass              -- the stair guards' cap rail
 Kit.Finish.Nosing = Kit.Palette.Glow                -- the treads' lit nosings: warm Glow, no lights
 Kit.Finish.PendantGlobe = Kit.Finish.ShaftCore      -- the opal globes: the light shaft's cream lantern core
@@ -2988,7 +3078,8 @@ end
 do
 	local d = Kit.Detail
 	d.PANEL_RAIL = d.MULLION        -- I2 panelling: each field's frame rails, as wide as the screens' frames
-	d.THRESHOLD_T = d.MARK_T        -- I9 threshold strip's thickness on the tiles: as thin as a floor mark
+	d.THRESHOLD_T = d.INLAY_STEP + d.COPLANAR_SET -- I9 threshold strip's thickness on the tiles: its top COPLANAR_SET
+	                                             -- over the inlay field's (INLAY_STEP), which it crosses at the portal
 	d.EXIT_SIGN_ROD_R = d.DOOR_PULL_R -- I7 exit sign's hanging rods' radius: a door pull bar's
 	d.STAFF_SIGN_W = 2 * d.EXIT_SIGN_W -- L4 staff-only sign's width: two exit signs', for its two lines of text
 	d.STAFF_SIGN_H = 2 * d.EXIT_SIGN_H -- its height: two lines
@@ -3014,6 +3105,14 @@ do
 	d.BLIND_T = 0.03           -- its fabric's thickness
 	d.BLIND_BAR = 0.08         -- its bottom bar's section
 end
+-- 5c3, brief 08 item 28: UMBRA's bookcase accent light.
+-- The library's spots (BookSpot), one per shelf bay on a hidden carrier under the bulkhead just out from the shelves'
+-- front, shining down the shelves: half the picture light's brightness, as subtle as the user asked; their Range,
+-- which reaches the floor from Z_LOWER_CEIL, so each one grazes the whole height the library rises to the bulkhead;
+-- a 90 degree cone, which spreads about a bay's width along the shelves within a couple of studs of the top, so
+-- neighbouring spots meet; warm (Kit.LightColor); no shadows, as every light 5c3 adds.
+Kit.Light.BookcaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
+	Brightness = Kit.Light.PictureLight.Brightness / 2, Range = Kit.Light.HwaDown.Range, Angle = 90, Shadows = false }
 
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
 function Kit.bands(z0, z1)
@@ -3448,7 +3547,8 @@ end
 -- A record is a plain part for the gate: { path, shape = "Block" | "Wedge" | "Cylinder", pos,
 -- axes = { X, Y, Z } (unit), size = { X, Y, Z }, key (its finish: Material and Color) }, and for the
 -- gate's scope (Joint.member) optionally structural (true when locked as structure) and material (the
--- Material's name).
+-- Material's name), and door (the working swing door it belongs to: records on either side of a door's boundary
+-- are never paired, nor their faces compared).
 local function halfAlong(r, d)
 	local h = 0
 	for i = 1, 3 do
@@ -3771,6 +3871,13 @@ function Joint.audit(records, opts)
 			end
 			return
 		end
+		-- one family by their sorted sections, but not across the meeting: along n (the depth both show at
+		-- the joint) one is deeper than the other by more than JOINT_SECTION, so the shallower member dies
+		-- into the deeper one's face (raft slats into their fascia, flush beneath), not one run turning
+		local depthM, depthN = 2 * halfAlong(M.rec, n), 2 * halfAlong(N.rec, n)
+		if math.abs(depthM - depthN) > D.JOINT_SECTION * math.max(depthM, depthN) then
+			return
+		end
 		-- the closest points of the two centre lines, and their crossing P half way between
 		local t, r, PM, PN, skew = closest(M, N)
 		if s * t <= 0 then
@@ -3875,7 +3982,7 @@ function Joint.audit(records, opts)
 			local partners, joined = {}, false
 			for _, j in near(E, reach) do
 				for _, N in byRec[j] or {} do
-					if N.rec ~= M.rec and N.family == M.family and distTo(N.rec, E) <= reach then
+					if N.rec ~= M.rec and N.family == M.family and N.rec.door == M.rec.door and distTo(N.rec, E) <= reach then
 						table.insert(partners, N)
 						joined = joined or not apart(M, E, N)
 					end
@@ -3888,6 +3995,156 @@ function Joint.audit(records, opts)
 	end
 	return { records = #records, members = #views, families = nFamilies, joints = joints, met = met,
 		offenders = offenders }
+end
+
+-- Coplanar overlaps (Kit.Detail.COPLANAR_TOL; studio/gates/joints.luau reports them as their own count): every
+-- face of every block record (wedges and cylinders are left out) against every other record's faces with the same
+-- outward normal (within COPLANAR_TOL across the face) and in one plane (within COPLANAR_TOL): when the two
+-- rectangles overlap by more than COPLANAR_TOL both ways in that plane, the pair z-fights (a sign or trim flush with
+-- the wall it is set into, two caps over one strip). Faces that only meet at an edge, or face each other (one part
+-- on another), are not overlaps, nor is a shared face buried in a solid (just outside it, at the overlap's centre,
+-- another part). opts.skip(rec) as Joint.audit's. Returns { faces, overlaps = list of
+-- { a, b (paths), at (the overlap's centre), normal, area, same (one finish: the flicker shows least) } } (each
+-- pair once, at the first overlap found).
+function Joint.coplanar(records, opts)
+	opts = opts or {}
+	local tol, skip = Kit.Detail.COPLANAR_TOL, opts.skip
+	-- faces bucketed by normal (rounded to tol) and plane offset (in tol-wide slabs; a face is looked up in its slab
+	-- and both neighbours), and within a bucket on a grid of CELL-stud cubes over each face's box (a face over more
+	-- cells than MAX_CELLS goes on its bucket's list every query of that bucket reads: floors, long walls)
+	local CELL, MAX_CELLS = 2 * Kit.Detail.JOINT_REACH, 8
+	local buckets, nFaces = {}, 0
+	local function nkey(n)
+		return math.round(n[1] / tol) .. "," .. math.round(n[2] / tol) .. "," .. math.round(n[3] / tol)
+	end
+	local faces = {}
+	for idx, r in records do
+		if r.shape == "Block" and not (skip and skip(r)) then
+			for i = 1, 3 do
+				for _, sg in { -1, 1 } do
+					local n = vmul(r.axes[i], sg)
+					local c = vadd(r.pos, vmul(n, r.size[i] / 2))
+					local j, k = i % 3 + 1, (i + 1) % 3 + 1
+					local f = { rec = idx, n = n, c = c, u = r.axes[j], v = r.axes[k], hu = r.size[j] / 2,
+						hv = r.size[k] / 2, d = vdot(n, c) }
+					f.key = nkey(n)
+					f.slab = math.floor(f.d / tol)
+					nFaces += 1
+					table.insert(faces, f)
+					local bkey = f.key .. "|" .. f.slab
+					local b = buckets[bkey]
+					if not b then
+						b = { cells = {}, big = {} }
+						buckets[bkey] = b
+					end
+					local lo, hi = {}, {}
+					for a = 1, 3 do
+						local e = math.abs(f.u[a]) * f.hu + math.abs(f.v[a]) * f.hv + tol
+						lo[a], hi[a] = math.floor((c[a] - e) / CELL), math.floor((c[a] + e) / CELL)
+					end
+					f.lo, f.hi = lo, hi
+					if (hi[1] - lo[1] + 1) * (hi[2] - lo[2] + 1) * (hi[3] - lo[3] + 1) > MAX_CELLS then
+						table.insert(b.big, f)
+					else
+						for x = lo[1], hi[1] do
+							for y = lo[2], hi[2] do
+								for z = lo[3], hi[3] do
+									local ck = x .. "," .. y .. "," .. z
+									local list = b.cells[ck]
+									if not list then
+										list = {}
+										b.cells[ck] = list
+									end
+									table.insert(list, f)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	-- the overlap of face g's rectangle with face f's: separating axes of two rectangles in one plane (f's u and v,
+	-- and g's); when they overlap, its extent along f's axes
+	local function overlap(f, g)
+		local q = vsub(g.c, f.c)
+		local lo, hi = {}, {}
+		for t, ax in { f.u, f.v, g.u, g.v } do
+			local cq = vdot(q, ax)
+			local hf = math.abs(vdot(f.u, ax)) * f.hu + math.abs(vdot(f.v, ax)) * f.hv
+			local hg = math.abs(vdot(g.u, ax)) * g.hu + math.abs(vdot(g.v, ax)) * g.hv
+			local a0, a1 = math.max(-hf, cq - hg), math.min(hf, cq + hg)
+			if a1 - a0 <= tol then
+				return nil
+			end
+			if t <= 2 then
+				lo[t], hi[t] = a0, a1
+			end
+		end
+		return lo, hi
+	end
+	local overlaps, seen = {}, {}
+	local near = cellIndex(records, Kit.Detail.JOINT_REACH)
+	local function try(f, g)
+		if g.rec == f.rec or math.abs(g.d - f.d) > tol or records[g.rec].door ~= records[f.rec].door then
+			return
+		end
+		local a, b = math.min(f.rec, g.rec), math.max(f.rec, g.rec)
+		local key = a .. ":" .. b
+		if seen[key] then
+			return
+		end
+		local lo, hi = overlap(f, g)
+		if lo then
+			seen[key] = true
+			local mu, mv = (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2
+			local at = vadd(f.c, vadd(vmul(f.u, mu), vmul(f.v, mv)))
+			-- hidden: just outside the faces at the overlap's centre lies inside a part, so the shared face is buried
+			-- in a solid (a leaf in its pocket, a tenon in its leg). The probe stands 1.5 tol out: past either face
+			-- (each within tol of the plane) and short of a part set COPLANAR_SET (2 tol) back, whose face it would
+			-- otherwise land on exactly, where Studio's float32 positions decide it either way
+			local out = vadd(at, vmul(f.n, 1.5 * tol))
+			for _, j in near(out, 0) do
+				if distTo(records[j], out) == 0 then
+					return
+				end
+			end
+			table.insert(overlaps, { a = records[a].path, b = records[b].path, normal = f.n,
+				same = records[a].key ~= nil and records[a].key == records[b].key, ka = records[a].key, kb = records[b].key,
+				at = at, area = (hi[1] - lo[1]) * (hi[2] - lo[2]) })
+		end
+	end
+	for _, f in faces do
+		for ds = -1, 1 do
+			local b = buckets[f.key .. "|" .. (f.slab + ds)]
+			if b then
+				for _, g in b.big do
+					try(f, g)
+				end
+				if #b.big > 0 or next(b.cells) then
+					-- a big face reads every cell of its bucket; a small one the cells of its own box
+					if f.lo and (f.hi[1] - f.lo[1] + 1) * (f.hi[2] - f.lo[2] + 1) * (f.hi[3] - f.lo[3] + 1) <= MAX_CELLS then
+						for x = f.lo[1], f.hi[1] do
+							for y = f.lo[2], f.hi[2] do
+								for z = f.lo[3], f.hi[3] do
+									for _, g in b.cells[x .. "," .. y .. "," .. z] or {} do
+										try(f, g)
+									end
+								end
+							end
+						end
+					else
+						for _, list in b.cells do
+							for _, g in list do
+								try(f, g)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return { faces = nFaces, overlaps = overlaps }
 end
 
 -- Plan direction -> world direction (Kit.world without the origin).

@@ -546,7 +546,77 @@ do
 	check(#scoped.offenders == 0 and scoped.met >= 1, "scope: a post outside the scope still fills the glass's gap")
 end
 
+-- 8d. Depth across: a shallower member dying into a deeper one's face -----------------------------
+do
+	local function box(path, c, size)
+		return { path = path, shape = "Block", pos = c, axes = { X, Y, Z }, size = size, key = "Oak" }
+	end
+	-- a raft's fascia (0.65 thick, 1 tall) and a slat (1 wide, 0.7 deep) butting its inner face, undersides flush:
+	-- one family by their sorted sections
+	local function raft(depth)
+		return audit({ box("Fascia", { 5, 0, 0.5 }, { 10, 0.65, 1 }),
+			box("Slat", { 5, 4.325, depth / 2 }, { 1, 8, depth }) })
+	end
+	local slat = raft(0.7)
+	check(#slat.offenders == 0, "a slat 0.7 deep into a fascia 1 tall, flush beneath: not one run turning ("
+		.. #slat.offenders .. " offenders)")
+	flagged(raft(0.85), "the same slat 0.85 deep (within JOINT_SECTION across): its centre 0.075 low", "height", 0.075)
+end
+
+-- 8e. Coplanar overlaps (Kit.Joint.coplanar) -------------------------------------------------------
+do
+	local tolC = D.COPLANAR_TOL
+	local function box(path, c, size, key)
+		return { path = path, shape = "Block", pos = c, axes = { X, Y, Z }, size = size, key = key or "Stone" }
+	end
+	local wall = box("Wall", { 0, 0, 5 }, { 20, 1, 10 })
+	-- a sign 0.1 thick set into the wall's south face (y = -0.5), its face flush
+	local flush = J.coplanar({ wall, box("Sign", { 0, -0.45, 5 }, { 4, 0.1, 2 }, "Metal") })
+	check(#flush.overlaps == 1 and near(flush.overlaps[1].area, 8, 1e-6) and not flush.overlaps[1].same,
+		"a sign flush in a wall face: one overlap, its area 8, two finishes (" .. #flush.overlaps .. ")")
+	check(#J.coplanar({ wall, box("Sign", { 0, -0.55 - 2 * tolC, 5 }, { 4, 0.1, 2 }, "Metal") }).overlaps == 0,
+		"a sign standing proud of the wall: no overlap")
+	check(#J.coplanar({ wall, box("Plinth", { 0, 0, -0.5 }, { 20, 1, 1 }) }).overlaps == 0,
+		"a wall standing on a plinth (faces facing each other): no overlap")
+	check(#J.coplanar({ wall, box("Next", { 20, 0, 5 }, { 20, 1, 10 }) }).overlaps == 0,
+		"two walls end to end (faces meeting at an edge): no overlap")
+	-- a leaf buried in the wall, its top face level with the joint between two courses: the face is inside the
+	-- upper course, so it can't flicker
+	local lower, upper = box("Course1", { 0, 0, 2.5 }, { 20, 1, 5 }), box("Course2", { 0, 0, 7.5 }, { 20, 1, 5 })
+	check(#J.coplanar({ lower, upper, box("Leaf", { 0, 0, 2.5 }, { 4, 0.4, 5 }, "Metal") }).overlaps == 0,
+		"a leaf buried in a wall, its top level with a course joint: no overlap")
+	check(#J.coplanar({ wall, box("Sign", { 0, -0.45, 5 }, { 4, 0.1, 2 }, "Metal") }, { skip = function(r)
+		return r.path == "Sign"
+	end }).overlaps == 0, "an exempt part is left out")
+end
+
+-- 8f. Working swing doors: no pairing or face check across a door's boundary ----------------------
+do
+	local led = { across = D.GLOW_W, depth = D.DIFFUSER_T }
+	local y = -D.DIFFUSER_T / 2
+	local p = J.plan({ { 0, y, 3 }, { 10, y, 3 }, { 10, y, 8 } }, led)
+	local list = records(J.plan({ { 0, y, 3 }, { 10, y, 3 }, { 10, y, 8 } }, led), "Neon")
+	local fault = records(moved(p, 2, { 0, 0.2, 0 }), "Neon")
+	fault[2].door = "Leaf"
+	local across = audit(fault)
+	check(#across.offenders == 0 and across.joints.corner == 0,
+		"a strip on a swing door's leaf and one off it: not paired (the leaf is built parked open)")
+	fault[1].door = "Leaf"
+	local same = audit(fault)
+	check(#same.offenders == 1, "both strips on the same leaf: still paired, the fault flagged (" .. #same.offenders .. ")")
+	list[1].door, list[2].door = "Leaf", "Leaf"
+	clean(audit(list), "a leaf's own corner, joined: clean", "corner", 1)
+	local wall = { path = "Wall", shape = "Block", pos = { 0, 0, 5 }, axes = { X, Y, Z }, size = { 20, 1, 10 }, key = "Stone" }
+	local sign = { path = "Sign", shape = "Block", pos = { 0, -0.45, 5 }, axes = { X, Y, Z }, size = { 4, 0.1, 2 },
+		key = "Metal", door = "Leaf" }
+	check(#J.coplanar({ wall, sign }).overlaps == 0, "faces across a swing door's boundary are not compared")
+end
+
 -- 9. Kit is otherwise unchanged (the helper is opt-in) -------------------------------------------
+-- values changed on purpose, each with its DECISIONS row
+local CHANGED = {
+	["Kit.Detail.INLAY_STEP"] = "COPLANAR_SET: an inlay or a top's ring stands past COPLANAR_TOL (DECISIONS 5j-40)",
+}
 if baseSrc then
 	local Base = load(baseSrc, "KitBase", Plan)
 	local diffs = {}
@@ -565,7 +635,7 @@ if baseSrc then
 			end
 		elseif type(a) == "function" then
 			return -- code: compared by the snapshots in Studio
-		elseif a ~= b and not (type(a) == "number" and a ~= a and b ~= b) then
+		elseif a ~= b and not (type(a) == "number" and a ~= a and b ~= b) and not CHANGED[path] then
 			table.insert(diffs, path)
 		end
 	end

@@ -377,7 +377,7 @@ CITY = dict(
 # size.max / 2 inside them. Puffs drift at `speed` along the wind (Kit.Atmosphere.Wind); each bank's
 # rate is rate * (1 +/- rate_jitter), drawn from `seed`, so the deck is patchy and the towers' lower
 # segments show between banks. Transparency runs edge -> mid -> edge over a puff's life; colours by sky
-# key, interpolated by ClockTime. taxi_gap: the least clearance from a taxi's lowest point (its route's
+# key, interpolated by ClockTime round the day. taxi_gap: the least clearance from a taxi's lowest point (its route's
 # spline as TaxiMotion flies it, less the bob, the body's radius and the skid) to the deck's top.
 PARTICLE_LIFE_CAP = 20                 # seconds: Roblox ends a particle by about then whatever its Lifetime (measured in
                                        # 5d's Lighting test window: puffs set to 60 s gone by 20.8 s)
@@ -391,7 +391,13 @@ CLOUDS = dict(
     speed=1.5,                           # studs a second
     transparency=dict(edge=1, mid=0.55),
     light_influence=1,                   # the sun lights the tops at golden hour
-    colors=dict(Golden=[255, 226, 200], Sunset=[255, 200, 170], Blue=[140, 150, 184], Night=[64, 70, 92]),
+    # by sky key (Kit.Atmosphere.Keys), round the day; the dawn keys' to confirm in the test window
+    colors=dict(Golden=[255, 226, 200], Sunset=[255, 200, 170], Blue=[140, 150, 184], Night=[64, 70, 92],
+                NightEnd=[64, 70, 92],     # Night's: the night held through midnight
+                Dawn=[146, 152, 186],      # Blue's, a little cooler
+                Sunrise=[250, 172, 188],   # pink tops, cooler than Sunset's: its saturation, so the haze
+                                           # doesn't wash them grey (Kit.Atmosphere.Keys.Sunrise)
+                Noon=[236, 236, 232]),     # white tops under the high sun
     taxi_gap=30,
     seed=SEED,
 )
