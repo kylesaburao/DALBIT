@@ -632,6 +632,16 @@ function SkyGarden.build(folder)
 	SkyGarden.maples(garden)
 	SkyGarden.bamboo(garden)
 	SkyGarden.shrubs(garden)
+	-- the garden's sound, when its module is present (a module that fails to load warns)
+	local sound = script.Parent:FindFirstChild("SkyGardenSound")
+	if sound then
+		local ok, mod = pcall(require, sound)
+		if ok then
+			mod.build(garden)
+		else
+			warn("SkyGarden.build: SkyGardenSound did not load: " .. tostring(mod))
+		end
+	end
 	return garden
 end
 

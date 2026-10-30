@@ -2811,4 +2811,18 @@ Kit.Light.GardenLantern = { class = "PointLight", Brightness = 0.8, Range = 14 }
 -- a feature pine's uplight at its foot, up into the canopy (Range reaches the tallest pine's top), with shadows
 Kit.Light.GardenUplight = { class = "SpotLight", Face = Enum.NormalId.Top, Brightness = 1, Range = 36, Angle = 40 }
 
+-- The district's six enterable shops (phase 5o, Shops.luau): warm and short, three lights a shop.
+-- a shop's ceiling downlight (Fitout.downlight): Range 16 reaches the floor from the 14-stud shop ceiling (the tea
+-- shop's 11.5) with margin; half a HwaDown, as a small lit room needs no more; shadows on (fittings stand under it)
+Kit.Light.ShopDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 0.5, Range = 16, Angle = 90 }
+-- the Glow back of a fridge or a flower chiller (its face the one toward the room): the goods and the aisle in front;
+-- a backlit panel, so no shadows
+Kit.Light.ShopCase = { class = "SurfaceLight", Brightness = 0.6, Range = 6, Shadows = false }
+-- a fabric lantern (the noodle bar's three, the tea counter's, the reading nook's): a lamp's reach (Kit.Light.Lamp),
+-- dimmer, with shadows off the bar, the cushions and the chair
+Kit.Light.ShopLantern = { class = "PointLight", Brightness = 0.8, Range = 8 }
+-- the phone repair's bench lamp: a narrow pool on the work mat under it, no shadows
+Kit.Light.ShopTask = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 6, Angle = 60,
+	Shadows = false }
+
 return Kit
