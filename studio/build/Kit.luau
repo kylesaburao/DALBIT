@@ -217,6 +217,52 @@ Kit.LightColorUv = rgb(140, 80, 255)
 -- lasers' one colour (the user: blue only).
 Kit.LightColorBlue = rgb(24, 64, 255)
 
+-- The house UI kit (docs/ops/rules.md "Screen UI"): every screen UI and every digital display draws its look from
+-- these values: black glass, cool-white LED type, flush glass buttons with thin rings, the active option lit. Colours
+-- are palette entries' own; a dim or resting state is the same colour at a transparency. Each UI's sizes and spacing
+-- stay in its own Kit block. ServerScriptService.DalbitDisplay.Display publishes every entry as an attribute of
+-- ReplicatedStorage.DalbitDisplay (a Configuration), so every value here is a Color3, a number or a string; a client
+-- rebuilds a font as Font.new(family, Enum.FontWeight[weight]).
+Kit.Display = {
+	Led = Kit.Palette.LedWhite[2],        -- the LED colour of text, digits, arrows and lit rings: the user's cool white
+	LedDim = 0.5,                         -- transparency over Led of unlit text (a button at rest): reads as off beside
+	                                      -- a lit one and stays legible on the glass
+	Font = "rbxasset://fonts/families/PressStart2P.json", -- digits and the arrow: Press Start 2P (Enum.Font.Arcade's
+	                                      -- family), square dots on one grid, so digits read as a dot-matrix LED and
+	                                      -- the dot-drawn Arrow shares their look; Latin only, so words that need
+	                                      -- Hangul go in LabelFont
+	FontWeight = "Regular",               -- Press Start 2P's one weight
+	LabelFont = "rbxasset://fonts/families/GothamSSm.json", -- words and headings: the family of the house's sign
+	                                      -- type (Kit.Detail.SIGN_FONT, Enum.Font.GothamMedium), clean beside the dots;
+	                                      -- named as a family because an Enum.Font can't be rebuilt from an attribute
+	LabelFontWeight = "Medium",           -- SIGN_FONT's weight
+	Glass = Kit.Palette.Water[2],         -- a panel's black glass: the house's dark smoked glass
+	GlassTransparency = 0.15,             -- nearly opaque: a hint of the scene behind, LED text still crisp on it
+	GlassEdge = Kit.Palette.LedWhite[2],  -- a panel's edge line: Led, RingWidth wide
+	GlassEdgeTransparency = 0.7,          -- a faint line that frames the glass without reading as a ring
+	Button = Kit.Palette.Water[2],        -- a button's face: the panel's own glass, so it sits flush
+	ButtonTransparency = 0.5,             -- over a panel it darkens the glass a touch: a flush key, not a raised one
+	Ring = Kit.Palette.LedWhite[2],       -- a button's ring at rest: Led
+	RingTransparency = 0.6,               -- between the edge line and lit: present, never mistaken for lit
+	RingLit = Kit.Palette.LedWhite[2],    -- the lit ring of the selected, queued or active option: full Led
+	RingWidth = 2,                        -- px of a GUI ring and of a panel's edge: a thin line that still reads lit
+	                                      -- on a phone
+	-- The arrow, drawn in dots: rows top to bottom, comma-separated, "#" a lit dot (Led) and "." none, pointing up;
+	-- the down arrow is the same rows bottom to top. Each dot is square, the arrow's height over its rows.
+	Arrow = "...#...,..###..,.#####.,#######,..###..,..###..,..###..",
+	-- The door symbols in the arrow's dots and rows, so they stand beside it: open, two triangles pointing out from a
+	-- centre bar; close, two pointing in to it
+	DoorOpen = "...#.#.#...,..##.#.##..,.###.#.###.,####.#.####,.###.#.###.,..##.#.##..,...#.#.#...",
+	DoorClose = "#....#....#,##...#...##,###..#..###,####.#.####,###..#..###,##...#...##,#....#....#",
+	ArrowPeriod = 1,                      -- seconds of one step cycle while moving: a calm march
+}
+-- ArrowTravel: the share of the arrow's height it travels each ArrowPeriod while moving, two dot rows. The arrow
+-- stands in a box (1 + ArrowTravel) of its height tall. Moving, it steps one dot row at a time in its direction from
+-- one end of the box to the other, holding each of its (ArrowTravel x rows + 1) places an equal share of ArrowPeriod,
+-- then starts again; the cycle runs on the server clock (workspace:GetServerTimeNow() % ArrowPeriod), so every arrow
+-- steps together. Still, it stands at the box's middle.
+Kit.Display.ArrowTravel = 2 / #string.split(Kit.Display.Arrow, ",")
+
 -- Light fixtures, one entry per type: the light's class and its properties (brightness,
 -- range in studs, angle in degrees). Kit.light builds one, named by its type, in
 -- Kit.LightColor with shadows unless the entry says otherwise. Small accent lights (a few
@@ -233,7 +279,8 @@ Kit.Light = {
 	Trough = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 12 },
 	CaseGlow = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 6, Shadows = false },
 	Lamp = { class = "PointLight", Brightness = 1.2, Range = 8 },
-	-- core and stair (the shaft's face is its side's)
+	-- core and stair (the shaft's face is its side's); LobbyCeiling is a district shophouse's lit lobby ceiling
+	-- (Shophouse), the lift halls have their own fill (Kit.LiftHall)
 	LobbyCeiling = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24 },
 	Shaft = { class = "SurfaceLight", Brightness = 0.6, Range = 16 },
 	-- lower floor
@@ -322,6 +369,11 @@ Kit.Motion = {
 	                                -- texture, SteamTexture, fills its square, so a puff reads its full size)
 	SteamTransparency = 0.85,       -- faint
 	Range = 120,                    -- studs from the camera within which the script moves anything
+}
+
+-- The player's movement (studio/player; the client script Sprint reads it from ReplicatedStorage.DalbitPlayer.Config).
+Kit.Player = {
+	SprintScale = 1.33, -- WalkSpeed while Shift is held, as a multiple of the character's spawn WalkSpeed
 }
 
 -- Sound (README section 14), from the Roblox audio library: licensed partner audio, no uploads.
@@ -1016,14 +1068,16 @@ Kit.Atmosphere.Rain = {
 
 -- Who may cue the sky and the rain (brief 13 section 5 item 6): the place's owner (the creating user, or the
 -- creating group's owner) and every member of the staff community, through the sky panel (SkyPanel) or by chat
--- command through TextChatService. Not 6c's roleplay shift staff. Stays on the server; SkyPanel names `attribute`
--- and `remote` too (it can't require Kit).
+-- command through TextChatService. Not 6c's roleplay shift staff. The same people teleport to the lift lobbies from
+-- the panel's TELEPORT chips or /tp (Kit.Lifts.Floors' teleport spots). Stays on the server; SkyPanel names
+-- `attribute` and `remote` too (it can't require Kit).
 Kit.Atmosphere.Staff = {
 	group = 802018614,                               -- the Roblox community (group) whose members are staff
-	commands = { sky = "/sky", rain = "/rain" },     -- "/sky golden", "/rain on" and so on
+	commands = { sky = "/sky", rain = "/rain", tp = "/tp" }, -- "/sky golden", "/rain on", "/tp 181" and so on
 	attribute = "SkyStaff",                          -- true on a staff Player (set by the server), so their client
 	                                                 -- shows the sky panel; unset on anyone else
-	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires
+	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires; the server
+	                                                 -- fires it back at a teleporting player for the fade
 	gap = 0.5,                                       -- seconds: a request closer than this to the same player's last
 	                                                 -- is dropped, so a spammed chip can't thrash the cycle
 	retry = 30,                                      -- seconds between a joining player's group checks while the
@@ -1033,9 +1087,17 @@ Kit.Atmosphere.Staff = {
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look and spacing are
 -- the dance HUD's own (ReplicatedStorage.ClubLife, Kit.ClubLife.Client); its chips are the cues themselves, in
 -- these orders (each comma-joined, as Kit.ClubLife.Client.Dances). The jumps fill KeyColumns to a row; the other
--- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width.
+-- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width. The
+-- teleports (Teleports and TeleportLabels, set with Kit.Lifts below) fill KeyColumns to a row too. TIME, RAIN and
+-- TELEPORT scroll in one list under the heading, so the panel stands at most MaxHeight of the screen.
 Kit.Atmosphere.Panel = {
-	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as many columns as the rain cues' one row
+	KeyColumns = 3, -- the jumps' and the teleports' chips per row: the six jumps in two rows, as many columns as the
+	                -- rain cues' one row
+	Title = "Staff", -- the disc's label and the panel's first heading (alone on its row), in letter-spaced capitals
+	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
+	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
+	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
+	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
@@ -2626,13 +2688,6 @@ do
 	-- the lift lobbies (Plan LOBBY_*, J2)
 	d.LIFT_FRAME_W = d.MULLION -- the brass architrave round each lift door: a mullion's face
 	d.LIFT_FRAME_D = 2 * d.RECESS -- its stand off the lobby wall (restrooms.md §4: about 0.3 proud)
-	d.CALL_PANEL_W = 0.4       -- a call-button plate beside each lift door, on its core-door side
-	d.CALL_PANEL_H = 1         -- its height
-	d.CALL_PANEL_Z = Plan.COUNTER_Z -- its centre over the floor: a hand's height, the bar counter's
-	d.CALL_PANEL_SET = 0.5     -- its centre this far past the architrave's outer edge
-	d.CALL_BUTTON = 0.16       -- a call button (up, down), square, lit
-	d.INDICATOR_W = 1          -- the floor indicator over each lift door: width
-	d.INDICATOR_TEXT = 0.36    -- its digits' height
 	d.CONSOLE_Z = Plan.COUNTER_Z -- the lobby console's top: a host desk's height
 	d.CONSOLE_VASE_W = 0.6             -- the console's celadon vase, square
 	d.CONSOLE_VASE_H = 1               -- its height
@@ -2696,9 +2751,20 @@ Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the lobby planters' box, 
 Kit.Finish.PlanterLip = Kit.Palette.Brass
 Kit.Finish.PlanterSoil = Kit.Palette.Bark
 Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
-Kit.Finish.CallPanel = Kit.Palette.Hood             -- the call-button plates: matte black, as the indicators
-Kit.Finish.CallButton = Kit.Palette.Glow            -- lit buttons, low value
-Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators: matte black faces, Glow digits
+Kit.Finish.LiftCarWall = Kit.Palette.Stainless      -- the lift cars' walls (sides, back, front wall and head): brushed stainless
+Kit.Finish.LiftCarCeiling = Kit.Palette.Stainless   -- the lift cars' ceilings
+Kit.Finish.LiftCarDoor = Kit.Palette.Stainless      -- the lift cars' inner door leaves (the landing leaves stay LiftDoor's brass)
+-- the lifts' own button plates (LiftBuild: the landings' call panels and the cars' panels; Kit.Lifts.Button)
+Kit.Finish.LiftButtonPlate = Kit.Palette.Water      -- the faceplates: black glass, the house's smoked mirror
+Kit.Finish.LiftButtonBezel = Kit.Finish.LiftDoor    -- the bezel round each faceplate: the lift doors' brass
+-- the displays' screens and the button caps: Kit.Display.Glass in a plain material (Hood's), as their LED marks are
+-- SurfaceGuis drawn on them
+Kit.Finish.LiftScreen = { Kit.Palette.Hood[1], Kit.Display.Glass }
+Kit.Finish.LiftButton = Kit.Finish.LiftScreen       -- the round button caps
+-- a button's ring at rest and lit: Kit.Display's Ring at its RingTransparency, and RingLit, in the LED's own lit
+-- material (Palette.LedWhite's)
+Kit.Finish.LiftButtonRing = { Kit.Palette.LedWhite[1], Kit.Display.Ring, Transparency = Kit.Display.RingTransparency }
+Kit.Finish.LiftButtonLit = { Kit.Palette.LedWhite[1], Kit.Display.RingLit }
 Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
 Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
 Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
@@ -4614,10 +4680,13 @@ end
 -- player dancing. ServerScriptService.DalbitClub.ClubLife reads this table at run time and
 -- publishes Client (and Anim as Anim_<Name>) as attributes of ReplicatedStorage.ClubLife.
 Kit.ClubLife = {
-	-- Roblox's default R15 animations (the player Animate script's own), load-tested in DALBIT's
-	-- Play on 2026-10-29 (Length > 0), for the NPCs' walk, idle and sit
+	-- Roblox's default R15 animations, for the NPCs' walk, run, idle and sit: Walk and Run are the standard walk and
+	-- run a default avatar's HumanoidDescription carries (their KeyframeSequences are named 913402848_walk and
+	-- 913376220_run); Idle and Sit the player Animate script's own, load-tested in DALBIT's Play on 2026-10-29
+	-- (Length > 0)
 	Default = {
-		Walk = 507777826,
+		Walk = 913402848,
+		Run = 913376220,
 		Idle = 507766666,
 		Sit = 2506281703,
 	},
@@ -4650,10 +4719,21 @@ Kit.ClubLife = {
 	SpotReach = 1.5,            -- arrived at a spot within this
 	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
 	WalkSpeed = 8,              -- a stroll, slower than a player
-	WalkAnimRef = 8,            -- the speed the default walk's stride matches
 	MovingSpeed = 0.5,          -- above this speed the walk plays
+	-- the stride speeds (studs a second) the walk and run match at their authored rate, on a rig of StrideHipHeight;
+	-- a rig's height scale is its HipHeight over StrideHipHeight. From Roblox's R15 Animate script
+	-- (humanoidAnimateR15), whose blend was "established empirically using" this walk: it plays the walk at rate 1
+	-- where speed / 16 * 1.25 / heightScale is its normalizedWalkSpeed 0.5, and the run where it is normalizedRunSpeed 1
+	WalkStride = 16 * 0.5 / 1.25,
+	RunStride = 16 * 1 / 1.25,
+	StrideHipHeight = 2,        -- the Animate script's HumanoidHipHeight: the HipHeight of a rig at height scale 1
 	Tick = 0.2,                 -- seconds between crowd updates
-	WaypointReach = 2,          -- the next waypoint within this
+	WaypointReach = 2,          -- a step off a seat has reached its floor point within this (NpcWalk.stepOff)
+	WaypointSpacing = 4,        -- studs between a path's waypoints (PathfindingService's own default, set here so the
+	                            -- lookahead below is measured against it)
+	WaypointLookahead = 4,      -- a walker heads for the next waypoint once within this of the current one, so it never
+	                            -- reaches one and stops: past WaypointReach plus a Tick's walk, so a late tick still turns
+	                            -- it in time; at most WaypointSpacing, so it cuts a corner by under a waypoint's gap
 	ProgressMin = 1,            -- studs gained that count as progress
 	BlockedTime = 2.5,          -- seconds without progress before a re-plan
 	StuckTime = 8,              -- seconds without progress (one clock across re-plans) before a walker is stuck and gives
@@ -4769,10 +4849,49 @@ Kit.ClubLife.DriftReach = { Kit.ClubLife.SpotSpacing, 2 * Kit.ClubLife.SpotSpaci
 -- studs off its spot past which a dancer walks back on the navmesh rather than shuffling: further than any drift
 -- starts from (its longest reach, from up to SpotReach off the old spot), so only a dancer pushed off the floor's reach
 Kit.ClubLife.WalkBackReach = Kit.ClubLife.DriftReach[2] + Kit.ClubLife.SpotReach
+-- the speed (studs a second, on a rig of StrideHipHeight; times a rig's height scale) above which the run plays
+-- rather than the walk: midway between their strides, so neither plays at over half again or under three quarters of
+-- its authored rate. Every NPC's walking pace is under it.
+Kit.ClubLife.RunSpeed = (Kit.ClubLife.WalkStride + Kit.ClubLife.RunStride) / 2
 -- the HUD's type is the house's sign type
 Kit.ClubLife.Client.Font = Kit.Detail.SIGN_FONT
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
 Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
+-- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track of the club's playlist, by its
+-- Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
+-- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst. Each is
+-- published as the client attribute CueMap_<key>, so retiming needs no rebuild; an empty map leaves the track to the
+-- rig's loudness detector. Each string is b4's measured "High confidence only (no builds)" list, verbatim from
+-- docs/detail-notes/eclipse-cues/cues.md (studio/club/tests/cues.luau checks them against it); its low-confidence
+-- rows and builds wait for the user's check in Play.
+Kit.ClubLife.Cues = {
+	MusicEclipse = "11.65 break, 16.05 drop, 27.65 break, 32.05 drop, 60.00 break, 64.05 drop, 91.65 break, 96.05 drop, 119.65 break, 160.05 drop, 187.65 break, 192.05 drop, 219.65 break, 224.05 break",
+	EclipseDarkTechno = "42.90 break, 47.25 drop, 74.35 break, 78.70 drop, 106.10 break, 110.20 drop, 133.35 break, 141.65 drop, 164.85 break, 236.10 drop, 263.20 break, 267.55 drop, 290.75 break, 299.05 drop, 322.25 break, 330.50 drop, 362.60 break",
+	EclipseDarkHouse = "31.60 drop, 54.85 break, 63.10 drop, 90.20 break, 94.55 drop, 117.75 break, 126.05 drop, 149.20 break, 186.30 break, 189.00 drop, 212.20 break, 220.45 drop, 243.65 break, 251.95 drop, 275.15 break, 283.40 drop, 299.30 break",
+	EclipseTechnoPulse = "11.10 break, 15.25 drop, 28.25 break, 30.50 drop, 41.55 break, 45.70 drop, 56.75 break, 60.95 drop, 76.10 burst, 83.80 burst, 91.35 drop, 117.60 break, 121.75 drop, 137.70 break, 144.50 burst, 152.05 drop, 163.10 break, 167.25 drop, 178.30 break, 182.40 drop, 193.40 break, 197.50 drop, 208.55 break, 212.65 drop, 223.60 break, 227.70 burst, 229.55 break, 235.25 drop, 246.25 break, 250.35 drop, 296.75 break",
+	EclipseMinimalTechno = "27.45 break, 30.25 drop, 58.10 break, 60.45 drop, 86.85 break, 90.60 drop, 105.65 drop, 137.65 break, 143.25 burst, 147.00 burst, 150.75 drop, 206.95 break, 210.75 drop, 217.90 break",
+}
+for key in Kit.ClubLife.Cues do
+	assert(table.find(Kit.Sound.Playlists.Eclipse, key), "Kit.ClubLife.Cues." .. key .. ": not on ECLIPSE's playlist")
+end
+for _, key in Kit.Sound.Playlists.Eclipse do
+	Kit.ClubLife.Client["CueMap_" .. key] = Kit.ClubLife.Cues[key] or ""
+end
+-- how far the lasers' fan (and the heads' burst opening) has opened when a cue's moment comes: a quarter, where it
+-- reads as on (docs/detail-notes/eclipse-cues/lag-report.txt)
+Kit.ClubLife.CueOpen = 0.25
+-- seconds ahead of its time a cue's burst starts to rise: the fan rises linearly over a flash gap (1 / FLASH_MAX_RATE)
+-- shown through a cosine ease, so it reaches CueOpen this long after the burst starts. A drop's instant parts (its
+-- flashes, the wash cut) wait for the time itself
+Kit.ClubLife.Client.CueLead = math.acos(1 - 2 * Kit.ClubLife.CueOpen) / math.pi / Kit.Detail.FLASH_MAX_RATE
+-- seconds the player's TimePosition may stray from a frame's advance before the cue reader takes it for a jump (a seek
+-- or a loop) and skips the cues it passed: half the smallest seek MusicSync makes (Kit.Sound.Sync.tolerance), far over
+-- a frame's drift
+Kit.ClubLife.Client.SeekJump = Kit.Sound.Sync.tolerance / 2
+-- seconds either side of a burst cue's time in which the rig's detector starts no peak of its own: a peak's burst and
+-- the cooldown after it (CLUB_BURST_HOLD + CLUB_BURST_COOL), the detector's own least spacing between two peaks, so a
+-- cued burst never doubles with a detected one and elsewhere the detector's peaks run
+Kit.ClubLife.Client.CuePeakWindow = Kit.Detail.CLUB_BURST_HOLD + Kit.Detail.CLUB_BURST_COOL
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
@@ -4782,7 +4901,9 @@ Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
 -- lobby, MAIN, LOWER, DoorName, SlideTime, OpenHold, Step, SpotGap, SpotRow) keep 6a's values.
 -- Floors by key (the key is what the displays and the HUD show): each with its level z, its lift lobby (a dotted path
 -- under Workspace.Dalbit.Building; a floor whose lobby is not built yet is left out of the lifts until it is), and its
--- Korean and English names (the user's round 2: place names). n, the number a floor counter runs by, is set below.
+-- Korean and English names (the user's round 2: place names), and short, a one-word English name where en is
+-- longer (the sky panel's teleport chips). n, the number a floor counter runs by, short where it is unset (en) and
+-- the staff teleport's spot are set below.
 Kit.Lifts = {
 	Floors = {
 		["150"] = { z = Plan.Z_LOWER, lobby = "Core.CoreLower.LiftLobby", ko = "아래층", en = "LOWER" }, -- the lower floor
@@ -4793,6 +4914,7 @@ Kit.Lifts = {
 	LOWER = "150",              -- the lower floor's key
 	STREET = "G",               -- the street floor's key: where the house's parties come in from and leave to by lift
 	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides its own width
+	                            -- and COPLANAR_SET (LiftBuild.slide)
 	SlideTime = 1,              -- seconds a door's leaves take to slide open or shut (the dispatch's door time)
 	OpenHold = 90,              -- seconds an NPC ticket holds a car's doors open at most for its party to come out or go
 	                            -- in: past a walk to or from it (Kit.Npc.WalkPatience) and a regroup
@@ -4807,6 +4929,8 @@ Kit.Lifts = {
 	Banks = { "West", "East" }, -- the banks in that order, LIFTS_PER_BANK cars each, each with its own dispatch
 	LeafTag = "LiftLeaf",       -- CollectionService tag on every landing and car door leaf the clients slide
 	DisplayTag = "LiftDisplay", -- CollectionService tag on every landing display
+	CallTag = "LiftCall",       -- CollectionService tag on every landing call panel: each client turns its prompt off
+	                            -- while the player is in a car
 	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
 	PromptText = "Call lift",   -- the call panels' ProximityPrompt action
 	GroundN = 0,                -- the street's number for the floor counters: G counts as floor 0 (the user)
@@ -4822,7 +4946,7 @@ Kit.Lifts = {
 	                            -- CarFront)
 	-- the car (built at its shaft behind its lobby door: Lifts.shaft)
 	CarGap = 0.1,               -- running clearance between a car and its shaft's walls: a sill gap of about 3 cm
-	CarWall = Kit.Detail.LEAF_T, -- the cab's side and back walls: stone panels as thin as a door leaf, so the cab is as
+	CarWall = Kit.Detail.LEAF_T, -- the cab's side and back walls: stainless panels as thin as a door leaf, so the cab is as
 	                            -- roomy as the shaft allows
 	CarFront = Plan.LOBBY_WALL, -- the cab's front wall, as thick as the lobby's: its leaves slide into it as the
 	                            -- landing leaves slide into theirs
@@ -4830,21 +4954,56 @@ Kit.Lifts = {
 	CarHead = (Plan.LOBBY_H - Plan.DOOR_H) / 2, -- the cab's ceiling above its door head: half the lobby's, so the cab
 	                            -- reads lower than the lobby it opens onto
 	CarCeilingT = Kit.Detail.LOBBY_CEILING_T, -- the cab's ceiling slab, as the lobby's
-	DiffuserInset = 1.5,        -- the ceiling diffuser stops this far from the cab's walls: a lit panel in a stone border
+	DiffuserInset = 1.5,        -- the ceiling diffuser stops this far from the cab's walls: a lit panel in a stainless border
 	DiffuserRing = 0.2,         -- the brass frame round the diffuser, this wide
 	RailZ = 3,                  -- the brass handrail's top above the cab floor: about 0.9 m
 	RailW = 0.2,                -- its square section
 	RailSet = 0.3,              -- its back off the wall face: room for a hand
-	CarPanel = { w = 1, h = 3, t = 0.1, z = 4.5 }, -- the cab's brass operating plate beside the doors (the HUD works
-	                            -- it): w along the wall, h tall, t proud, its centre z above the cab floor at hand height
+	CarPanel = { t = 0.1, z = 4.5, pad = 0.35 }, -- the cab's operating panel on the front wall beside the doors: a
+	                            -- mirror of the HUD, which works the lift. A button per live floor (highest at the top)
+	                            -- over the door open and door close pair: t proud, its centre z above the cab floor at
+	                            -- hand height, pad from its outline to the outermost buttons' centres; its width and
+	                            -- height follow from the buttons (one Button.pitch across, a pitch a row)
 	-- the landings (on every floor whose lobby is built, against the lobby's lift walls)
-	CallPanel = { w = 1, h = 2, t = 0.1, z = 4 }, -- a bank's brass call panel on its wall between its first two doors:
-	                            -- w along the wall, h tall, t proud, its centre z above the floor at hand height
-	Lamp = { w = 0.5, t = 0.1 }, -- the call button's lamp, square, proud of the panel: brass, Glow while a call waits
-	Display = { gap = 0.5, h = 1.5, t = 0.1 }, -- the dark-stone display over each landing door, as wide as the door:
-	                            -- gap above the door head, h tall, t proud of the wall
-	DisplayArrow = 0.15,        -- the display's arrow column, a share of its width
-	DisplaySplit = 0.5,         -- where the floor names start, a share of its width (the arrow and number before it)
+	CallPanel = { w = 1, h = 2, t = 0.1, z = 4 }, -- a bank's call panel on its wall between its first two doors: w along
+	                            -- the wall, h tall, t proud, its centre z above the floor at hand height. An up button
+	                            -- over a down button, the up one left off the top floor and the down one off the bottom
+	                            -- floor; the bank's one hall call has no direction, so both light while it waits
+	-- the button plates' parts (both panels): a black glass faceplate (Finish.LiftButtonPlate) in a brass bezel, and
+	-- flush round buttons, each a cap (Finish.LiftButton) with its LED mark (a SurfaceGui on the cap, Kit.Display's
+	-- Led, dimmed by LedDim until lit) in a thin ring (Finish.LiftButtonRing at rest, LiftButtonLit lit). The ring
+	-- stands COPLANAR_SET proud of the glass and the cap COPLANAR_SET proud of the ring: flush to the eye, never
+	-- coplanar
+	Bezel = 0.03,               -- the bezel's width round the faceplate's outline; it stands COPLANAR_SET prouder than
+	                            -- the glass inside it
+	Button = {
+		r = 0.15,               -- a cap's radius: 0.3 across, about a fingertip's press
+		ring = 0.03,            -- the lit ring's width round the cap
+		pitch = 0.5,            -- between buttons' centres, across and up: a ring's width clear of the next ring
+		                        -- several times over
+		mark = 0.7,             -- the mark's box (a floor key, an arrow drawn in dots), a share of the cap's width:
+		                        -- inside the cap's circle (its inscribed square is 0.707 of it)
+		pps = 4 * Kit.Detail.WORDMARK_PPS, -- the marks' SurfaceGui pixels per stud: a cap is a few tenths of a stud
+		                        -- across, so the signs' resolution would draw a mark in about ten pixels; four times
+		                        -- it keeps it sharp at arm's length
+	},
+	-- the LED floor displays (LiftBuild: over every landing door and over each car's doors inside): a black glass
+	-- faceplate in a brass bezel, as wide as the door, with a black screen inset in it carrying the digits (a
+	-- SurfaceGui): the car's floor and its direction arrow on the top band, the floor's Korean and English names
+	-- smaller below. Its height (h) and the landing display's foot (z0) are set below the table
+	Display = {
+		gap = 0.15,             -- clear of the door head or architrave under it and of the car's ceiling over it
+		t = 0.1,                -- the faceplate's glass, proud of the wall
+		inset = 0.1,            -- the screen's edge in from the bezel's, all round: a black glass border
+		pps = 2 * Kit.Detail.WORDMARK_PPS, -- the screen's SurfaceGui pixels per stud: the names stand about a third
+		                        -- of a stud high, so twice the signs' resolution keeps them crisp across the lobby
+		band = 0.6,             -- the top band's share of the screen's height (the floor and the arrow); the names
+		                        -- take the rest
+		arrow = { 0.15, 0.35 }, -- the arrow's column, shares of the screen's width: its box (Kit.Display's, the top
+		                        -- band tall) stands centred in it
+		number = { 0.35, 0.85 }, -- the floor's column
+		name = { 0.05, 0.95 },  -- the names' line
+	},
 	ArrowUp = "▲",
 	ArrowDown = "▼",
 	OpenText = "◀|▶",           -- the HUD's door open and door close buttons
@@ -4853,12 +5012,39 @@ Kit.Lifts = {
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
-	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the screen, so it scales on
-	-- every screen and stays a thumb's size on a phone
+	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the usable screen (the
+	-- ScreenGui's size, below Roblox's topbar inset), so it scales on every screen. S is the usable height in px.
+	-- A floor button is U x (1 - 2 Pad) x the panel's height share x S px tall, where
+	--   U = (1 - (R - 1) Gap) / (TitleRows + floorRows + 1) is a row's share of the panel's inside height,
+	--   floorRows = ceil(floors / columns) and R = floorRows + 2 rows (title, floors, doors).
+	-- With 4 floors and Pad 0.04, Gap 0.02, TitleRows 2:
+	--   desktop, one column: floorRows 4, R 6, U = 0.9 / 7 = 0.1286: a button is 0.1286 x 0.92 x 0.45 = 0.0532 S,
+	--     31.9 px at S = 600 (the Play viewport)
+	--   small, two columns: floorRows 2, R 4, U = 0.94 / 5 = 0.188: a button is 0.188 x 0.92 x 0.55 = 0.0951 S,
+	--     30.8 px at S = 324 (a 360-px phone height less a 36-px topbar inset; the inset runs 36 to 58 px)
 	Hud = {
-		Height = 0.6,           -- the panel's height, a share of the screen's: a title and up to six rows a thumb can hit
+		Height = 0.45,          -- the panel's height, a share of the usable screen's height
 		Aspect = 0.55,          -- its width over its height: a floor's number beside its two-line name
-		Margin = 0.02,          -- from the screen's right edge, a share of its width
+		FloorColumns = 1,       -- the floor buttons' columns, filled row by row with the highest floor first
+		ColumnGap = 0.04,       -- between the floor columns, a share of the panel's inside width (as DoorGap)
+		-- the small layout, for a usable height under SmallBelow: a grid of buttons, a bigger share of the height,
+		-- and the panel sits on a fixed bottom reserve instead of centred
+		SmallBelow = 420,       -- px of usable height: a phone's landscape height is at most about 430 px less its
+		                        -- 36-px inset, so 394 px or less; a tablet or a desktop window is taller than this
+		                        -- (the Play viewport is 600 px)
+		SmallColumns = 2,
+		SmallHeight = 0.55,     -- 0.55 x 324 = 178 px tall
+		SmallAspect = 1.1,      -- 196 px wide at that height: two buttons a share of 0.48 of 180 px (87 px) each
+		SmallBottom = 0.35,     -- the panel's bottom edge stands this share of the usable height up from the
+		                        -- screen's bottom: 0.35 x 324 = 113 px, 20 px over the 93 px the default
+		                        -- thumbstick's ring reaches on a phone (clear down to S = 93 / 0.35 = 266 px). The
+		                        -- top edge is then 1 - 0.55 - 0.35 = 0.10 of S (32 px) below the topbar's inset
+		Side = "Left",          -- the screen edge it sits on, "Left" or "Right": left, clear of the staff and dance
+		                        -- discs at the right edge. The desktop panel is centred in the usable height. The
+		                        -- default thumbstick's ring reaches 93 px up from the bottom edge on a phone and
+		                        -- 186 px on a tablet; the desktop panel's bottom is 0.275 of the usable height up
+		                        -- from it. Roblox's topbar buttons are in the inset the ScreenGui leaves free
+		Margin = 0.02,          -- from the Side's edge, a share of the screen's width
 		Pad = 0.04,             -- inside the panel on every side, a share of its size
 		Gap = 0.02,             -- between rows, a share of the panel's inside height
 		TitleRows = 2,          -- the title (the current floor and the direction) stands as tall as two button rows
@@ -4889,6 +5075,14 @@ Kit.Lifts = {
 		SettleRoll = 0.05,      -- degrees of roll in the settle
 	},
 }
+-- The displays' height: the car's band between its door head and its ceiling (CarHead), less a gap at each edge, so
+-- the car's display fills it; the landing's is as tall, its foot a gap over the brass architrave's head
+-- (DOOR_H + LIFT_FRAME_W).
+do
+	local dp = Kit.Lifts.Display
+	dp.h = Kit.Lifts.CarHead - 2 * dp.gap
+	dp.z0 = Plan.DOOR_H + Kit.Detail.LIFT_FRAME_W + dp.gap -- the landing display's foot over the floor
+end
 -- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
 -- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)
 Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
@@ -4909,15 +5103,120 @@ if okContext then
 	-- on the deck (SkyGardenPlan.Z). The 181 lift lobby: SkyGarden.build's Core181 (Core.floor) inside the SkyGarden
 	-- model, which Workspace.DalbitContext holds (the path resolves under Workspace)
 	Kit.Lifts.Floors["181"] = { z = Plan.Z_DECK_TOP + ContextPlan.OWN.junction_gap + Plan.Z_DECK_TOP - Plan.Z_SOFFIT
-		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN" }
+		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN",
+		short = "GARDEN" }
 end
 -- each floor's counter number: its key as a number, the street's GroundN
 for key, f in Kit.Lifts.Floors do
 	f.n = tonumber(key) or Kit.Lifts.GroundN
+	f.short = f.short or f.en
 end
--- the cab's ceiling light, on its Glow diffuser: the lobby ceiling's, so the cab reads as lit as the lobby it opens
--- onto (its Range reaches the floor from the lobby's taller ceiling, so from the cab's too)
-Kit.Light.LiftCar = table.clone(Kit.Light.LobbyCeiling)
+-- The staff teleport's landing (the sky panel's TELEPORT chips and /tp; ServerScriptService.DalbitSky.Sky): one plan
+-- point for every floor, as the lobbies stack over one another (Lifts.start serves every floor through the same
+-- doors). The west bank's door line is the lobby's west face (Lifts.doors); the spot stands FrontStep into the lobby
+-- from it, where the NPC parties' first row stands (Lifts.front), at the lobby's middle along its length, in front of
+-- the bank's middle door, and faces into the lobby, away from the doors. Each floor's teleport is that point on its
+-- level (world space); the server stands the character's root on it by its Humanoid's HipHeight and half the root.
+Kit.Lifts.Teleport = {
+	x = Plan.LOBBY[1] + Kit.Lifts.FrontStep,
+	y = (Plan.LOBBY[2] + Plan.LOBBY[4]) / 2,
+	toward = 1, -- along plan x: into the lobby from its west face
+}
+for _, f in Kit.Lifts.Floors do
+	f.teleport = Kit.world(Kit.Lifts.Teleport.x, Kit.Lifts.Teleport.y, f.z)
+end
+-- the sky panel's teleport chips (published on SkySync's Panel): the floors lowest first, as the lifts' Floors, and
+-- each chip's label, the floor's key and its short name
+do
+	local keys = {}
+	for key in Kit.Lifts.Floors do
+		table.insert(keys, key)
+	end
+	table.sort(keys, function(a, b)
+		return Kit.Lifts.Floors[a].z < Kit.Lifts.Floors[b].z
+	end)
+	local labels = {}
+	for i, key in keys do
+		labels[i] = key .. " " .. Kit.Lifts.Floors[key].short
+	end
+	Kit.Atmosphere.Panel.Teleports = table.concat(keys, ",")
+	Kit.Atmosphere.Panel.TeleportLabels = table.concat(labels, ",")
+end
+-- the cab's ceiling light, on its Glow diffuser: Brightness 1.5, so the cab reads as a lit box against the dim lift
+-- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (DOOR_H + CarHead), puts the cab floor well
+-- inside the light's falloff; shadows on (Kit.light's default)
+Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24 }
+
+-- The lift halls (G, 150, 151 and 181; brief 13 item 23): dramatic and dim. A dim fill from the ceiling slab keeps
+-- the floor walkable (Core.floor); tight warm spots, shadows on, pick out each lift door and the floor in front of it
+-- (Core.floor, so every hall), and the floor number plate, the console's vase and the planters (Circulation.lobby,
+-- 150 and 151). The exit sign and the call buttons glow on their own (Neon) and take no light. Each spot hangs from a
+-- hidden carrier on the ceiling (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry
+-- (LOBBY_H, DOOR_H, LIFT_DOOR and the pieces' sizes). Brightnesses are starting values, set at the halls' look in
+-- the place.
+Kit.LiftHall = {}
+local LH = Kit.LiftHall
+-- the darkest floor value: the dimmest ceiling fill (a SurfaceLight's Brightness under the frozen Lighting's ambient)
+-- at which a hall's dark stone floor still reads, so a guest crosses it without missing a step or an edge and the
+-- spots' pools stand out of it: as the HWA walkways' downlights (HwaWalkDown), which light a dark floor that guests
+-- only cross
+LH.DARKEST_FLOOR = 0.5
+-- a spot's target lies this fraction of its Range away: a SpotLight fades to nothing at its Range, so a target at
+-- four fifths of it still gets a pool that reads (an HWA downlight meets its floor at the same fraction)
+LH.REACH = 0.8
+-- a spot's centre over the hall's floor: its carrier's top against the ceiling's underside
+LH.MOUNT_Z = Plan.LOBBY_H - Kit.Detail.CARRIER_T / 2
+-- a door spot's set-out from the lift leaves' hall face: as far out as the ceiling stands over the door head, so the
+-- beam comes down the leaves steeply, under the floor indicator over the head, onto the floor at their foot
+LH.DOOR_SET = Plan.LOBBY_H - Plan.DOOR_H
+-- the sign spot's set-out from the floor number plate's face: the mount's height over the plate's middle, so it
+-- shines at the plate 45 degrees down, its reflection thrown to the floor and not at a guest reading it
+LH.SIGN_SET = LH.MOUNT_Z - Kit.Detail.WORDMARK_CORE_Z
+-- the full angle in degrees of a cone that spans `width` at `dist` along its axis
+local function cone(width, dist)
+	return math.deg(2 * math.atan(width / 2 / dist))
+end
+local doorReach = math.sqrt(LH.DOOR_SET ^ 2 + LH.MOUNT_Z ^ 2) -- a door spot to the door's foot
+local signReach = math.sqrt(2) * LH.SIGN_SET -- the sign spot to the plate's middle, 45 degrees down
+local vaseReach = LH.MOUNT_Z - Kit.Detail.CONSOLE_Z -- the vase spot down to the console's top
+-- the fill (one per hall, the ceiling slab's): the darkest floor value; Range 24, the tested reach for this ceiling,
+-- puts the floor (LOBBY_H down) well inside the falloff, where a Range of LOBBY_H leaves it black; shadows on, so
+-- the benches and planters ground themselves
+Kit.Light.LiftHallFill = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = LH.DARKEST_FLOOR,
+	Range = 24 }
+-- the door spot (one per lift door), aimed at the door's foot on the leaves' face (Front, its carrier turned to look
+-- there): Brightness 2, the hall's brightest, as the doors are what a guest looks for, and under a grill hood's
+-- (HoodLight), the house's brightest pools; Angle just spans the door's width (LIFT_DOOR) at its foot, so the pool
+-- runs up the leaves and onto the floor in front and the jambs stay dark; Range puts the foot at REACH of it
+Kit.Light.LiftDoorSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = 2,
+	Range = doorReach / LH.REACH, Angle = cone(Plan.LIFT_DOOR, doorReach) }
+-- the sign spot on the floor number plate (Front, aimed at its middle): the picture light's Brightness, so the
+-- plaque reads without glare; Angle spans the plate's width (SIGN_W) at its middle; Range puts the middle at REACH
+Kit.Light.LiftSignSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = Kit.Light.PictureLight.Brightness,
+	Range = signReach / LH.REACH, Angle = cone(Kit.Detail.SIGN_W, signReach) }
+-- the vase spot, straight down over the console's vase: the picture light's Brightness, a small accent; Angle spans
+-- the console's depth (LOBBY_CONSOLE_D) at its top, so the vase, its flowers and a disc of the stone top are lit and
+-- the wall behind only grazed; Range puts the top at REACH of it
+Kit.Light.LiftVaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.PictureLight.Brightness,
+	Range = vaseReach / LH.REACH, Angle = cone(Plan.LOBBY_CONSOLE_D, vaseReach) }
+-- the planter spot, straight down over a planter: the picture light's Brightness, so the dark foliage reads; Angle
+-- spans the planter (LOBBY_PLANTER) at its foot, so the shrub and the lip are lit and the floor round it stays dark;
+-- Range puts the foot at REACH of it
+Kit.Light.LiftPlanterSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
+	Brightness = Kit.Light.PictureLight.Brightness, Range = LH.MOUNT_Z / LH.REACH,
+	Angle = cone(Plan.LOBBY_PLANTER, LH.MOUNT_Z) }
+
+-- A lift hall spot of fixture type `kind` (Kit.Light) into m, on a hidden carrier (CARRIER_T square, not queryable)
+-- centred on world point `from`: turned to look at world point `to` (the spot's Face is Front), or, without `to`,
+-- square to the world (its Face is Bottom: straight down, a line CFrame.lookAt cannot turn to). Returns the carrier.
+function LH.spot(m, kind, from, to)
+	local t = Kit.Detail.CARRIER_T
+	local c = Kit.boxAt(m, kind, 0, 0, 0, t, t, t, 0, Kit.Palette.Invisible, { decor = true, CastShadow = false })
+	c.CFrame = to and CFrame.lookAt(from, to) or CFrame.new(from)
+	c.CanQuery = false
+	Kit.light(c, kind)
+	return c
+end
 
 -- The Sky Garden (phase 5o, SkyGarden.luau): dusk light, warm, dim and short. About 30 fixtures in all.
 -- a bollard's lens beside a walk: a pool on the paving about a walk wide; too small to throw a shadow worth its cost
@@ -5154,6 +5453,8 @@ Kit.Npc = {
 	SpawnGap = 0.2,             -- seconds between starting characters at server start: the house's 50-odd builds are
 	                            -- spread out rather than asked of the engine at once
 	AgentRadiusUmbra = 1.5,     -- the path agent into and out of UMBRA's seat groups: its aisles are 3 wide (U10)
+	StatsFolder = "DalbitNpcStats", -- ServerStorage folder whose attributes carry the walking counts (NpcWalk.stats)
+	StatsTick = 5,              -- seconds between writes of those counts
 	NarrowVenues = { Umbra = true }, -- the venues whose walks use AgentRadiusUmbra
 	-- the swing doors (by their Build names) a walk into or out of a venue holds open through their HoldOpen
 	-- attribute, as the pathfinding gate does: DoorSwing closes them at run start and opens them only for a player's
@@ -5290,10 +5591,15 @@ Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
 Kit.Npc.Fade = Kit.ClubLife.Fade
 Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
 Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
-Kit.Npc.WalkAnimRef = Kit.ClubLife.WalkAnimRef
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
+Kit.Npc.WalkStride = Kit.ClubLife.WalkStride
+Kit.Npc.RunStride = Kit.ClubLife.RunStride
+Kit.Npc.StrideHipHeight = Kit.ClubLife.StrideHipHeight
+Kit.Npc.RunSpeed = Kit.ClubLife.RunSpeed
 Kit.Npc.Tick = Kit.ClubLife.Tick
 Kit.Npc.WaypointReach = Kit.ClubLife.WaypointReach
+Kit.Npc.WaypointSpacing = Kit.ClubLife.WaypointSpacing
+Kit.Npc.WaypointLookahead = Kit.ClubLife.WaypointLookahead
 Kit.Npc.ProgressMin = Kit.ClubLife.ProgressMin
 Kit.Npc.BlockedTime = Kit.ClubLife.BlockedTime
 Kit.Npc.StuckTime = Kit.ClubLife.StuckTime
@@ -5364,7 +5670,8 @@ Kit.Streets = {
 	                            -- bodies
 	SegmentStep = 48,           -- studs per path piece along a leg: short paths re-plan cheaply round the market stalls
 	                            -- and deck columns between waypoints (b1's advice: path between them, never straight)
-	Reach = 2,                  -- a piece's end reached within this: about a body's width
+	Reach = 2,                  -- a crossing's curb reached within this: about a body's width (every other piece's end
+	                            -- is walked through, handed on within Kit.Npc.WaypointLookahead)
 	SpawnProbe = 8,             -- studs above a walker's plan point the floor raycast starts, to find the paving's top
 	-- a shopkeeper at its counter: mostly standing (Idle: no action over the idle), now and then working on a tablet
 	-- (the till, an order); a pick every gap seconds, as the house's door staff do (Kit.Npc.Work.Watch)

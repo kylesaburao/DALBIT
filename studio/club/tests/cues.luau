@@ -1,0 +1,389 @@
+-- Offline tests for ECLIPSE's cue maps (the pure module studio/club/ClubCues.luau), and the release check's gate on
+-- the maps' data (docs/ops/release-check.md). Run from the repo root:
+--     luau studio/club/tests/cues.luau -a "$(cat studio/build/Kit.luau)" \
+--       "$(cat docs/detail-notes/eclipse-cues/cues.md)" "$(ls docs/detail-notes/eclipse-cues)"
+-- The three arguments are the sources of Kit (its Kit.ClubLife.Cues strings and Kit.Sound.Playlists.Eclipse), of b4's
+-- measured cue lists and the file names in their folder (the loudness logs, <key>.csv). The test of the real maps
+-- fails when a Cues key is not on ECLIPSE's playlist, when a Kit string is not its track's "High confidence only (no
+-- builds)" string in cues.md, when an entry doesn't read, or when its count is not that track's high-confidence rows
+-- other than builds. It warns (and passes) for a playlist track with no map, which plays on the rig's loudness
+-- detector, for a track with no log, and for a cues.md section or log of a key off the playlist; each message points
+-- to docs/ops/adding-music.md. It prints one line per test, the warnings, and ends with the totals; it exits with an
+-- error when a test fails. The lead, the seek jump and the other maps are the tests' own (Kit.ClubLife.Client's shape,
+-- not its numbers), so the expectations don't move when Kit is tuned.
+-- ClubRig's use of the result (the looks each list starts, the detector held off while a map is active) is not
+-- covered here.
+local kitSrc, cuesMd, cueFiles = ...
+local ClubCues = require("../ClubCues")
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function truthy(v, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
+local LEAD, JUMP, WINDOW = 0.1, 0.25, 6
+local DT = 1 / 60 -- a frame at 60 Hz
+local MAP = "10 build, 20 drop, 35.5 break, 40 burst, 52.25 drop"
+
+-- a reader on `track` driven frame by frame; at(pos) steps it to pos (the advance since the last frame as the frame
+-- time, unless dt is given) and returns the early and due kinds, each joined, and whether the map holds off the
+-- detector's drops and its peaks. Its warnings collect in p.warnings.
+local function player(track: string?, map: string?)
+	local p = { warnings = {} }
+	local r, prev = ClubCues.new(function(message)
+		table.insert(p.warnings, message)
+	end), nil
+	function p.at(pos: number, dt: number?, newTrack: string?, newMap: string?): (string, string, boolean, boolean)
+		if newTrack then
+			track, map = newTrack, newMap
+		end
+		local early, due, drops, peaks = ClubCues.step(r, track, map, pos, prev, dt or (prev and pos - prev or DT), LEAD,
+			JUMP, WINDOW)
+		prev = pos
+		return table.concat(early, ","), table.concat(due, ","), drops, peaks
+	end
+	-- plays from a to b at DT a frame: every early and every due firing ("<position> <kinds>"), and the positions of
+	-- each
+	function p.play(a: number, b: number): ({ string }, { string }, { number }, { number })
+		local early, due, earlyAt, dueAt, pos = {}, {}, {}, {}, a
+		while pos <= b do
+			local e, d = p.at(pos, DT)
+			if e ~= "" then
+				table.insert(early, string.format("%.3f %s", pos, e))
+				table.insert(earlyAt, pos)
+			end
+			if d ~= "" then
+				table.insert(due, string.format("%.3f %s", pos, d))
+				table.insert(dueAt, pos)
+			end
+			pos += DT
+		end
+		return early, due, earlyAt, dueAt
+	end
+	return p
+end
+
+test("parse: entries sorted by time, spaces allowed, equal times keep their order", function()
+	local cues, bad = ClubCues.parse(" 40 burst ,10.25  drop,10.25 break,0 build ")
+	truthy(#bad == 0, "bad entries: " .. table.concat(bad, "|"))
+	local got = {}
+	for _, c in cues do
+		table.insert(got, c.t .. " " .. c.kind)
+	end
+	truthy(table.concat(got, ",") == "0 build,10.25 drop,10.25 break,40 burst", table.concat(got, ","))
+end)
+
+test("parse: unreadable entries are returned trimmed and skipped", function()
+	local cues, bad = ClubCues.parse("5 drop, x drop,6 boom, -1 drop,7,,8:burst, 9 burst")
+	truthy(#cues == 2 and cues[1].t == 5 and cues[2].t == 9, "cues " .. #cues)
+	truthy(table.concat(bad, "|") == "x drop|6 boom|-1 drop|7|8:burst", table.concat(bad, "|"))
+end)
+
+test("parse: empty and nil give no cues", function()
+	for _, s in { "", " ", nil } do
+		local cues, bad = ClubCues.parse(s)
+		truthy(#cues == 0 and #bad == 0, "got " .. #cues .. " cues, " .. #bad .. " bad")
+	end
+end)
+
+test("plays in order: each early the lead ahead of its time and due on it, once each", function()
+	local early, due, earlyAt, dueAt = player("A", MAP).play(0, 60)
+	truthy(#early == 5 and #due == 5, "early " .. table.concat(early, "; ") .. " / due " .. table.concat(due, "; "))
+	local kinds, times = {}, { 10, 20, 35.5, 40, 52.25 }
+	for i in early do
+		truthy(string.match(early[i], "%S+$") == string.match(due[i], "%S+$"), early[i] .. " / " .. due[i])
+		table.insert(kinds, string.match(early[i], "%S+$"))
+		-- early on the first frame at or past t - LEAD, due on the first at or past t
+		local ahead, late = times[i] - earlyAt[i], dueAt[i] - times[i]
+		truthy(ahead <= LEAD + 1e-9 and ahead > LEAD - DT - 1e-9, early[i] .. ": " .. ahead .. " s early")
+		truthy(late >= -1e-9 and late < DT + 1e-9, due[i] .. ": " .. late .. " s late")
+	end
+	truthy(table.concat(kinds, ",") == "build,drop,break,burst,drop", table.concat(kinds, ","))
+end)
+
+test("no double fire: a still or slow player fires a cue once early and once due", function()
+	local p = player("A", MAP)
+	p.at(19, DT)
+	local e = p.at(19.95, 0.95)
+	truthy(e == "drop", "early " .. e)
+	for _ = 1, 30 do
+		-- paused (no advance) and then crawling on past the cue
+		local e2, d2 = p.at(19.95, DT)
+		truthy(e2 == "" and d2 == "", "fired again while paused")
+	end
+	local e3, d3 = p.at(20, 0.05)
+	truthy(e3 == "" and d3 == "drop", "due " .. d3)
+	local e4, d4 = p.at(20.2, 0.2)
+	truthy(e4 == "" and d4 == "", "fired again after it")
+end)
+
+test("cues together in one frame fire in time order", function()
+	local p = player("A", "20 drop, 20.05 burst, 20.08 break")
+	p.at(19.8)
+	local e, d = p.at(20.1, 0.3)
+	truthy(e == "drop,burst,break" and d == "drop,burst,break", e .. " / " .. d)
+end)
+
+test("seek forward: the cues passed are skipped, the ones ahead fire", function()
+	local p = player("A", MAP)
+	p.at(5)
+	p.at(5 + DT)
+	-- MusicSync seeks past the build and the first drop
+	local e, d = p.at(30, DT)
+	truthy(e == "" and d == "", "fired across a seek")
+	local early, due = p.play(30 + DT, 41)
+	truthy(#early == 2 and early[1]:find("break") and early[2]:find("burst") and #due == 2, table.concat(early, "; "))
+end)
+
+test("seek back: the cues ahead fire again, nothing behind the new position", function()
+	local p = player("A", MAP)
+	p.play(0, 45)
+	local e, d = p.at(15, DT)
+	truthy(e == "" and d == "", "fired across a seek back")
+	local early, due = p.play(15 + DT, 21)
+	truthy(#early == 1 and early[1]:find("drop") and #due == 1, table.concat(early, "; "))
+end)
+
+test("a jump under the seek limit is play, not a seek", function()
+	local p = player("A", MAP)
+	p.at(19.5, DT)
+	-- a long frame: the player advanced with it
+	local e, d = p.at(20, 0.5)
+	truthy(e == "drop" and d == "drop", "the drop inside a long frame was lost")
+	-- the player stalled while the frame ran, by under the limit
+	e, d = p.at(20.1, DT + JUMP * 0.9)
+	truthy(e == "" and d == "", "fired again")
+end)
+
+test("a seek landing inside the lead fires the cue early at once and due on its time", function()
+	local p = player("A", MAP)
+	p.at(5)
+	local e, d = p.at(19.95, DT)
+	truthy(e == "drop" and d == "", "the drop just ahead was lost")
+	e, d = p.at(20, 0.05)
+	truthy(e == "" and d == "drop", "not due on its time")
+end)
+
+test("a seek landing between early and due skips the due too (the music passed it)", function()
+	local p = player("A", MAP)
+	p.at(19.9, DT)
+	p.at(19.95)
+	local e, d = p.at(25, DT)
+	truthy(e == "" and d == "", "fired across the seek")
+end)
+
+test("a track change resets: the new track's cues from its position", function()
+	local p = player("A", MAP)
+	p.play(0, 25)
+	-- the next track starts with its Track attribute first, while the player is still at the old track's end, then
+	-- the player is back at 0, then MusicSync seeks to the shared moment
+	for _, step in { { 25 + DT, "B", "0.2 drop, 3 burst" }, { 0 }, { 0.5 } } do
+		local e, d = p.at(step[1], DT, step[2], step[3])
+		truthy(e == "" and d == "", "fired at " .. step[1])
+	end
+	local early = p.play(0.5 + DT, 4)
+	truthy(#early == 1 and early[1]:find("burst"), table.concat(early, "; "))
+end)
+
+test("a track change back to the same map starts it afresh", function()
+	local p = player("A", MAP)
+	p.play(0, 25)
+	p.at(0, DT, "B", "")
+	local e, d = p.at(0, DT, "A", MAP)
+	truthy(e == "" and d == "", "fired on the change")
+	local early = p.play(DT, 21)
+	truthy(#early == 2, table.concat(early, "; "))
+end)
+
+test("a retimed map re-indexes like a seek", function()
+	local p = player("A", MAP)
+	p.play(0, 15)
+	local e, d = p.at(15 + DT, DT, "A", "12 drop, 16 burst")
+	truthy(e == "" and d == "", "fired on the retime")
+	local early = p.play(15 + 2 * DT, 17)
+	truthy(#early == 1 and early[1]:find("burst"), table.concat(early, "; "))
+end)
+
+test("empty, unknown and missing tracks: nothing fired, nothing held off", function()
+	for _, case in { { "A", "" }, { "A", nil }, { nil, nil }, { "A", "x drop" }, { "A", "5 burts" } } do
+		local p = player(case[1], case[2])
+		local fired, held = "", false
+		for _ = 1, 120 do
+			local e, d, drops, peaks = p.at(0)
+			fired, held = fired .. e .. d, held or drops or peaks
+		end
+		truthy(fired == "" and not held, tostring(case[1]) .. " / " .. tostring(case[2]))
+	end
+end)
+
+test("held off per event: drops by any map, peaks only near a burst cue", function()
+	-- each map with, per position, whether the detector's peaks are held off there (drops always are)
+	for _, case in {
+		{ "5 drop, 9 break", { [0] = false, [7] = false, [30] = false } },
+		{ "5 break", { [0] = false, [30] = false } },
+		{ "5 build", { [0] = false, [30] = false } },
+		{ "5 drop, 9 burts", { [0] = false, [9] = false } },
+		-- the window, WINDOW either side of the burst's time
+		{ "20 burst", { [0] = false, [20 - WINDOW - 0.1] = false, [20 - WINDOW + 0.1] = true, [20] = true,
+			[20 + WINDOW - 0.1] = true, [20 + WINDOW + 0.1] = false, [60] = false } },
+		-- two bursts: held near each, free between them and after
+		{ "5 drop, 10 burst, 30 break, 40 burst", { [0] = false, [5] = true, [10] = true, [17] = false, [25] = false,
+			[35] = true, [46.5] = false } },
+	} do
+		local positions = {}
+		for pos in case[2] do
+			table.insert(positions, pos)
+		end
+		table.sort(positions)
+		local p = player("A", case[1])
+		for _, pos in positions do
+			-- each position reached by a seek, so the rule holds wherever playback lands
+			local _, _, drops, peaks = p.at(pos, DT)
+			truthy(drops == true and peaks == case[2][pos],
+				string.format("%s at %g: drops %s, peaks %s", case[1], pos, tostring(drops), tostring(peaks)))
+		end
+	end
+end)
+
+test("a burst cue's window holds the detector's peaks through playback, and a track change carries the rule", function()
+	local p = player("A", "20 burst")
+	local held = {}
+	local pos = 0
+	while pos <= 40 do
+		local _, _, _, peaks = p.at(pos, DT)
+		if peaks then
+			table.insert(held, pos)
+		end
+		pos += DT
+	end
+	local first, last = held[1], held[#held]
+	truthy(first and math.abs(first - (20 - WINDOW)) <= DT and math.abs(last - (20 + WINDOW)) <= DT,
+		string.format("held from %s to %s", tostring(first), tostring(last)))
+	local _, _, _, peaks = p.at(20, DT)
+	truthy(peaks, "burst map not holding peaks at its burst")
+	_, _, _, peaks = p.at(20, DT, "B", "20 drop")
+	truthy(not peaks, "the next track's map has no burst: peaks still held")
+	local drops
+	_, _, drops, peaks = p.at(20, DT, "C", "")
+	truthy(not drops and not peaks, "an unmapped track still held")
+end)
+
+test("a typo warns once per track key and map, naming the key and the entry", function()
+	local p = player("A", "5 drop, 6 dorp")
+	p.play(0, 7)
+	truthy(#p.warnings == 1 and p.warnings[1] == "ClubCues: A entry '6 dorp' skipped", table.concat(p.warnings, "|"))
+	-- another track and back: the same map warns no more
+	p.at(0, DT, "B", "1 burst")
+	p.at(0, DT, "A", "5 drop, 6 dorp")
+	truthy(#p.warnings == 1, "warned again: " .. table.concat(p.warnings, "|"))
+	-- a retimed map with a new typo warns for it
+	p.at(0, DT, "A", "5 drop, 7 brk")
+	truthy(#p.warnings == 2 and p.warnings[2] == "ClubCues: A entry '7 brk' skipped", table.concat(p.warnings, "|"))
+	-- a clean map never warns
+	local q = player("C", MAP)
+	q.play(0, 60)
+	truthy(#q.warnings == 0, table.concat(q.warnings, "|"))
+end)
+
+local GUIDE = "see docs/ops/adding-music.md"
+local warnings = {}
+
+test("the real maps: each Kit string is cues.md's high-confidence string, every entry read, every key on the playlist",
+	function()
+	truthy(kitSrc and cuesMd and cueFiles,
+		"pass Kit.luau, cues.md and the eclipse-cues folder's file names as arguments (see the header)")
+	local block = string.match(kitSrc, "\nKit%.ClubLife%.Cues = {\n(.-)\n}")
+	truthy(block, "no Kit.ClubLife.Cues table in Kit")
+	local kit = {}
+	for key, map in string.gmatch(block, "(%w+) = \"([^\"]*)\"") do
+		kit[key] = map
+	end
+	local playlist = string.match(kitSrc, "\n\tEclipse = { (\"[^}]*\") },")
+	truthy(playlist, "no Kit.Sound.Playlists.Eclipse in Kit")
+	local files, onList, problems = {}, {}, {}
+	for name in string.gmatch(cueFiles, "[^\n]+") do
+		files[name] = true
+	end
+	local function problem(text: string)
+		table.insert(problems, text)
+	end
+	for key in string.gmatch(playlist, "\"(%w+)\"") do
+		onList[key] = true
+		if not files[key .. ".csv"] then
+			table.insert(warnings, key .. ": no loudness log " .. key .. ".csv in docs/detail-notes/eclipse-cues; "
+				.. GUIDE)
+		end
+		local map = kit[key]
+		if not map or map == "" then
+			table.insert(warnings, key .. ": no cue map in Kit.ClubLife.Cues; it plays on the loudness detector until "
+				.. "mapped; " .. GUIDE)
+			continue
+		end
+		-- the track's section of cues.md: from its heading to the next heading
+		local section = string.match(cuesMd, "\n### " .. key .. "\n(.-)\n##")
+			or string.match(cuesMd, "\n### " .. key .. "\n(.*)$")
+		local high = section and string.match(section, "High confidence only %(no builds%): `\"([^\"]*)\"`")
+		if not high then
+			problem(key .. ": has a cue map but no cues.md section with a high-confidence string")
+			continue
+		end
+		if map ~= high then
+			problem(key .. ": Kit.ClubLife.Cues string is not cues.md's high-confidence string (copy it verbatim)")
+		end
+		local rows = 0
+		for kind, confidence in string.gmatch(section, "\n| [%d%.]+ | (%a+) | (%a+) |") do
+			if confidence == "high" and kind ~= "build" then
+				rows += 1
+			end
+		end
+		local cues, bad = ClubCues.parse(map)
+		if #bad > 0 then
+			problem(key .. ": unread entries " .. table.concat(bad, "|"))
+		end
+		if #cues ~= rows then
+			problem(key .. ": " .. #cues .. " cues, " .. rows .. " high-confidence rows in cues.md's table")
+		end
+		print(string.format("      %s: %d cues", key, #cues))
+	end
+	for key in kit do
+		if not onList[key] then
+			problem(key .. ": in Kit.ClubLife.Cues but not on Kit.Sound.Playlists.Eclipse (remove its map, or add the "
+				.. "track to the playlist)")
+		end
+	end
+	for key in string.gmatch(cuesMd, "\n### (%w+)\n") do
+		if not onList[key] then
+			table.insert(warnings, key .. ": a cues.md section for a track off the playlist; " .. GUIDE)
+		end
+	end
+	for name in files do
+		local key = string.match(name, "^(%w+)%.csv$")
+		if key and not onList[key] then
+			table.insert(warnings, name .. ": a loudness log for a track off the playlist; " .. GUIDE)
+		end
+	end
+	truthy(#problems == 0, table.concat(problems, "; ") .. "; " .. GUIDE)
+end)
+
+for _, w in warnings do
+	print("WARN  " .. w)
+end
+print(string.format("%d passed, %d failed, %d warnings", passed, #failed, #warnings))
+if #failed > 0 then
+	error("FAILED: " .. table.concat(failed, ", "))
+end
+print("ALL PASS")
