@@ -9,8 +9,9 @@ with 6a is agreed with b4 (below).
     doors, as built now.
   - Over every door is a small dark-stone display with the car's floor number, its direction arrow, and the floor's
     Korean and English name in brass.
-  - Each bank has one brass call panel with a ProximityPrompt, "Call lift". Its lamp stays lit until a car of that
-    bank opens there. Its prompt is off for a player inside a car, and the server ignores a call from one
+  - Each bank has one call panel with a ProximityPrompt, "Call lift": black glass in a brass bezel, with round
+    up and down buttons (no up on the top floor, no down on the bottom). Their rings stay lit until a car of that
+    bank opens there (DECISIONS 5o-34). Its prompt is off for a player inside a car, and the server ignores a call from one
     (DECISIONS 5o-33).
 - **The ride.**
   1. The doors close, then the car hums.
