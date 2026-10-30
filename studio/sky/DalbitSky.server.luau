@@ -10,10 +10,15 @@
 -- space, LowerTop (Plan.Z_LOWER_CEIL) and MainEye (Plan.Z_MAIN + Plan.AVATAR_H, a standing avatar's top, as Plan
 -- has no eye height), between which SkyCycle blends the lower floor's exposure into the main floor's. Every value is
 -- set before SkySync is parented, and every key is checked to carry Golden's groups and properties.
+-- Moonrise (Kit.Atmosphere.Moonrise) is a child Configuration of early, late and fade, all ClockTimes: the server
+-- turns fadeS into ClockTime at the pace of the segment the bracket falls in. Cues (Kit.Atmosphere.Cues) and Panel
+-- (Kit.Atmosphere.Panel) are child Configurations too, for the sky panel, and the staff's RemoteEvent
+-- (Kit.Atmosphere.Staff.remote) is a child of SkySync (see Staff below).
 -- For the sky clients (ReplicatedStorage.DalbitSky), three more Configurations, each with what the server derives:
 --   City: ContextPlan.CITY (the city's lights), with Towers, one Configuration per skyline tower named as its
---     model, its tier an attribute (a tower not in it is the own tower). Each window is checked to end by the
---     full_by key's ClockTime.
+--     model, its tier an attribute (a tower not in it is the own tower), and Glow: the lit panels' night glow
+--     (Context.Finish.NightGlow's Color, the Kit.Atmosphere.CityGlow keys' ClockTimes as from and to, and steps).
+--     Each window is checked to end by the full_by key's ClockTime.
 --   Clouds: ContextPlan.CLOUDS's look (the texture Kit.Detail.HAZE_TEXTURE, Colors as Color3 by key), and
 --     Carriers: each bank's world CFrame (its look vector along Kit.Atmosphere.Wind, the puffs' drift), Size and
 --     Rate.
@@ -52,15 +57,21 @@
 -- rewriting them only so the level carries on from where it is: a stop fades out from the level shown, a start
 -- fades in from it, and a shower still to come waits until the last has dried.
 --
--- Staff (DECISIONS 5d-16): isStaff, the one check (a group rank and phase 6's staff UI later extend it), passes the
--- place's owner (game.CreatorId when a user created it; the group's owner when a group did) and
--- Kit.Atmosphere.Staff.userIds. The chat commands (TextChatCommands under TextChatService, Staff.commands) are
--- "/sky golden|sunset|blue|night|hold|resume|cycle" and "/rain auto|on|off", case-insensitive; the server checks
--- the sender and calls setCue or setRainCue, and ignores anyone else. Setting Cue or RainCue in Studio's server view
--- does the same for tests.
--- Destroying this script removes SkySync and the commands.
+-- Staff (Kit.Atmosphere.Staff): isStaff(player), the one check, passes the place's owner (game.CreatorId when a
+-- user created it; the group's owner when a group did) and any member of the community Staff.group
+-- (Player:IsInGroup, kept per player for the session once it answers; a failed call passes no one and is asked
+-- again next time). Each player's Staff.attribute is set true once they pass, for their client's sky panel
+-- (ReplicatedStorage.DalbitSky.SkyPanel); a failed check at join is retried every Staff.retry seconds while they
+-- stay. Two ways in, both through one `request(player, attribute, value)`: the panel fires SkySync's RemoteEvent
+-- Staff.remote with ("Cue", a sky cue) or ("RainCue", a rain cue), and the chat commands (TextChatCommands under
+-- TextChatService, Staff.commands) "/sky golden|sunset|blue|night|hold|resume|cycle" and "/rain auto|on|off",
+-- case-insensitive. A request is dropped unless both are strings, it comes Staff.gap seconds or more after that
+-- player's last, the player is staff and the value is one of that attribute's cues; then setCue or setRainCue.
+-- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
+-- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
 -- Script at ServerScriptService.DalbitSky.Sky. Mirror of studio/sky/DalbitSky.server.luau in the project folder.
 local GroupService = game:GetService("GroupService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local TextChatService = game:GetService("TextChatService")
@@ -68,7 +79,9 @@ local TextChatService = game:GetService("TextChatService")
 local DalbitBuild = ServerStorage:WaitForChild("DalbitBuild")
 local Kit = require(DalbitBuild:WaitForChild("Kit"))
 local Plan = require(DalbitBuild:WaitForChild("Plan"))
-local CP = require(ServerStorage:WaitForChild("DalbitContext"):WaitForChild("ContextPlan"))
+local DalbitContext = ServerStorage:WaitForChild("DalbitContext")
+local CP = require(DalbitContext:WaitForChild("ContextPlan"))
+local Context = require(DalbitContext:WaitForChild("Context"))
 local rainLevel = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("RainLevel"))
 
 local A = Kit.Atmosphere
@@ -103,6 +116,21 @@ end
 local switchS = cycleS + skip.inS + skip.holdS / 2 -- the switch, at the middle of the cloud's hold
 local period = cycleS + skip.inS + skip.holdS + skip.outS
 
+-- the moonrise in ClockTime: the bracket, and fadeS seconds turned into ClockTime at the pace of the segment the
+-- bracket falls in, every fade inside that segment (so a jump to its keys never lands in one)
+local moon = A.Moonrise
+local moonrise = nil
+for _, seg in A.Segments do
+	local c0, c1 = A.Keys[seg.from].ClockTime, A.Keys[seg.to].ClockTime
+	if moon.early >= c0 and moon.late <= c1 then
+		local fade = moon.fadeS * (c1 - c0) / seg.seconds
+		assert(moon.early - fade >= c0 and moon.late + fade <= c1,
+			"Kit.Atmosphere.Moonrise: a fade reaches past the " .. seg.from .. " to " .. seg.to .. " segment")
+		moonrise = { early = moon.early, late = moon.late, fade = fade }
+	end
+end
+assert(moonrise, "Kit.Atmosphere.Moonrise: the bracket falls in no one segment")
+
 -- a shower's earliest start, seconds into the cycle; the longest must still be dry before the skip
 assert(keyAt[R.after.key], "Kit.Atmosphere.Rain.after: " .. tostring(R.after.key) .. " starts no segment")
 local rainFrom = keyAt[R.after.key] + R.after.seconds
@@ -135,6 +163,13 @@ end
 city.Towers = {}
 for _, t in CP.TOWERS do
 	city.Towers[t.name] = { tier = t.tier }
+end
+-- the lit panels' night glow: Context.Finish.NightGlow's colour, taken from the CityGlow keys' ClockTimes
+do
+	local g = A.CityGlow
+	local from, to = A.Keys[g.from], A.Keys[g.to]
+	assert(from and to and from.ClockTime < to.ClockTime, "Kit.Atmosphere.CityGlow: its keys don't run forward")
+	city.Glow = { Color = Context.Finish.NightGlow[2], from = from.ClockTime, to = to.ClockTime, steps = g.steps }
 end
 
 -- ---------------------------------------------------------------- the cloud deck
@@ -376,7 +411,10 @@ local function fill(c, tbl)
 	end
 end
 fill(config, A.Client)
-fill(config, { Keys = A.Keys, Segments = A.Segments, Skip = skip, City = city, Clouds = clouds, Rain = rain })
+fill(config, {
+	Keys = A.Keys, Segments = A.Segments, Skip = skip, City = city, Clouds = clouds, Rain = rain,
+	Cues = A.Cues, Panel = A.Panel, Moonrise = moonrise,
+})
 
 -- the server's own attributes, each named in Kit.Atmosphere.Attributes
 local function put(name, value)
@@ -411,7 +449,7 @@ local function known(cue)
 	return false
 end
 
--- The staff override's one entry point for the sky: the staff command calls it once isStaff has passed the sender.
+-- The staff override's one entry point for the sky: `request` below calls it once the sender and the cue pass.
 -- The Cue handler below applies the cue.
 local function setCue(cue)
 	put("Cue", cue)
@@ -565,6 +603,11 @@ config:GetAttributeChangedSignal("RainCue"):Connect(function()
 	reconcile()
 end)
 
+-- the sky panel's way in: a child of SkySync, so it goes with it (SkyRead skips it); connected under staff, below
+local remote = Instance.new("RemoteEvent")
+remote.Name = A.Staff.remote
+remote.Parent = config
+
 config.Parent = ReplicatedStorage
 
 task.spawn(function()
@@ -580,6 +623,9 @@ script.Destroying:Connect(function()
 	for _, c in commands do
 		c:Destroy()
 	end
+	for _, p in Players:GetPlayers() do
+		p:SetAttribute(A.Staff.attribute, nil)
+	end
 end)
 
 -- ---------------------------------------------------------------- staff
@@ -592,14 +638,99 @@ else
 	if ok and info.Owner then
 		ownerId = info.Owner.Id
 	else
-		warn("DalbitSky: the creating group's owner couldn't be read; staff is Kit.Atmosphere.Staff.userIds only")
+		warn("DalbitSky: the creating group's owner couldn't be read; staff is the members of Kit.Atmosphere.Staff.group")
 	end
 end
 
--- The one staff check (a group rank and phase 6's staff UI extend it later).
-local function isStaff(userId: number): boolean
-	return userId == ownerId or table.find(A.Staff.userIds, userId) ~= nil
+-- each player's answer from the group service (true or false), kept for the session; none until it answers
+local member = {}
+-- each player's last request (os.clock), for Staff.gap
+local last = {}
+-- the players whose group check has failed and been warned of (once each, though it is retried)
+local warned = {}
+Players.PlayerRemoving:Connect(function(player)
+	member[player] = nil
+	last[player] = nil
+	warned[player] = nil
+end)
+
+-- The one staff check: the owner, or a member of Staff.group. Yields while the group service answers; nil when it
+-- couldn't (no access this time, asked again next time).
+local function isStaff(player): boolean?
+	if player.UserId == ownerId then
+		return true
+	end
+	if member[player] == nil then
+		local ok, inGroup = pcall(player.IsInGroup, player, A.Staff.group)
+		if not ok then
+			if not warned[player] and player.Parent then
+				warned[player] = true
+				warn("DalbitSky: the group check for " .. player.Name .. " failed (retrying): " .. tostring(inGroup))
+			end
+			return nil
+		end
+		if not player.Parent then
+			return inGroup -- left while it was asked: nothing to keep
+		end
+		member[player] = inGroup
+	end
+	return member[player]
 end
+
+-- isStaff, and on a pass the player's Staff.attribute, so their client shows the panel
+local function mark(player): boolean?
+	local staff = isStaff(player)
+	if staff then
+		player:SetAttribute(A.Staff.attribute, true)
+	end
+	return staff
+end
+
+-- check each joining player (and those already in), again every Staff.retry seconds while the service fails
+local function joined(player)
+	while player.Parent and config.Parent and mark(player) == nil do
+		task.wait(A.Staff.retry)
+	end
+end
+Players.PlayerAdded:Connect(joined)
+for _, p in Players:GetPlayers() do
+	task.spawn(joined, p)
+end
+
+local skyCues = {}
+for _, seg in A.Segments do
+	table.insert(skyCues, seg.from)
+end
+for _, cue in A.Cues do
+	table.insert(skyCues, cue)
+end
+-- what a request may set: SkySync's attribute, its cues, and the one entry point that sets it
+local targets = {
+	Cue = { cues = skyCues, set = setCue },
+	RainCue = { cues = rainCues, set = setRainCue },
+}
+
+-- The one way a player's request is applied (the panel's remote and the chat commands): both values strings, the
+-- attribute a target and the value one of its cues, Staff.gap or more since the player's last request, and the
+-- player staff. Anything else is dropped without a word.
+local function request(player, attribute, value)
+	if type(attribute) ~= "string" or type(value) ~= "string" then
+		return
+	end
+	local target = targets[attribute]
+	if not target or not table.find(target.cues, value) then
+		return
+	end
+	local now = os.clock()
+	if last[player] and now - last[player] < A.Staff.gap then
+		return
+	end
+	last[player] = now
+	if mark(player) then
+		target.set(value)
+	end
+end
+remote.OnServerEvent:Connect(request)
 
 -- the cue among `cues` whose lower case is `word`
 local function match(cues, word)
@@ -610,32 +741,23 @@ local function match(cues, word)
 	end
 	return nil
 end
-local skyCues = {}
-for _, seg in A.Segments do
-	table.insert(skyCues, seg.from)
-end
-for _, cue in A.Cues do
-	table.insert(skyCues, cue)
-end
 
 -- a chat command (server side, so Triggered carries the sender's TextSource): its first word after the alias, in
--- lower case, picks a cue among `cues`, set by `set` when the sender is staff
-local function command(name, cues, set)
+-- lower case, picks a cue of `attribute`'s target, requested as the sender
+local function command(name, attribute)
 	local c = Instance.new("TextChatCommand")
 	c.Name = "Dalbit_" .. name
 	c.PrimaryAlias = A.Staff.commands[name]
 	c.Triggered:Connect(function(source, text)
-		if not isStaff(source.UserId) then
-			return
-		end
+		local player = Players:GetPlayerByUserId(source.UserId)
 		local word = string.match(text, "^%S+%s+(%S+)")
-		local cue = word and match(cues, string.lower(word))
-		if cue then
-			set(cue)
+		local cue = word and match(targets[attribute].cues, string.lower(word))
+		if player and cue then
+			request(player, attribute, cue)
 		end
 	end)
 	c.Parent = TextChatService
 	table.insert(commands, c)
 end
-command("sky", skyCues, setCue)
-command("rain", rainCues, setRainCue)
+command("sky", "Cue")
+command("rain", "RainCue")

@@ -418,10 +418,6 @@ Kit.Sound.Assets = {
 	LiftDing = { id = 9114302479, name = "Elevator Bell Synth Chimes 11 (PSE)",
 		why = "a lift arriving in the lift lobby: a pure synth chime, no door noise (the lifts are scenery)",
 		volume = 0.4 },
-	ChairScrape1 = { id = 9113776616, name = "Chair Scrape 1 (PSE)", why = "a chair pushed on a hard floor as someone sits",
-		volume = 0.4 },
-	ChairScrape3 = { id = 9113776775, name = "Chair Scrape 3 (PSE)", why = "the scrape's variant, so sitting doesn't repeat",
-		volume = 0.4 },
 	KitchenPanRattle = { id = 9125720578, name = "Pan Rattle Movement On Stove Placing On Off (PSE)",
 		why = "kitchen bustle: a pan set on the range", volume = 0.35 },
 	KitchenPanScrape = { id = 9114542854, name = "Fry Pan Scrape Stove 1 (PSE)", why = "kitchen bustle: a pan scraped",
@@ -464,9 +460,7 @@ Kit.Sound.Assets.BarWalla.volume /= Kit.Sound.Walla.floor
 --   faded    sounds that run through their own AudioFader (named <key>Fader), each with its built volume; the server
 --            sets them (the walla, the rain and the portal's wind in the rain)
 --   oneShot  its players neither loop nor play on their own; the server plays one now and then: every {min, max}
---            seconds at random, or (voices) on a cue
---   voices   instead of plan points: this many carriers, each with its own players, which the server moves to where
---            the sound happens (the chair scrape, to the Seat)
+--            seconds at random
 --   muffle   ECLIPSE's set: see Kit.Sound.Muffle
 -- An asset's `lowpass` puts an AudioFilter of type lowpassFilter at that cut-off (Hz) after its player.
 local TAPERED, LINEAR = Enum.DistanceAttenuationMode.InverseTapered, Enum.DistanceAttenuationMode.Linear
@@ -508,9 +502,6 @@ Kit.Sound.Zones = {
 		sounds = { "KitchenPanRattle", "KitchenPanScrape", "KitchenPlate", "KitchenPlates", "KitchenPots" },
 		oneShot = true, every = { 1.5, 6 }, mode = TAPERED, near = 4, far = 35,
 	},
-	-- a chair scrape wherever anyone sits (any Seat): enough voices for a table sitting down together
-	Scrape = { sounds = { "ChairScrape1", "ChairScrape3" }, oneShot = true, voices = 4, mode = TAPERED, near = 3,
-		far = 25 },
 }
 -- Each grill table's sizzle (DECISIONS 5d-11): an emitter at the table's grill with its own fader, wired to one of
 -- the floor's `loops` (one player per loop per floor), dealt so that the nearest tables play different loops (one
@@ -659,8 +650,13 @@ end
 -- Lighting service itself, or Lighting's child of that class) under its property names; every key has the same
 -- groups and properties. Golden is today's frozen look (README section 9) exactly. Held at every hour, so not here:
 -- Ambient (the interiors' and the lower floor's tuning, LS2 and LS14), Bloom, ColorCorrection's Contrast,
--- Saturation and Tint, ShadowSoftness, EnvironmentSpecularScale, the sky's angular sizes, LightingStyle and
+-- Saturation and Tint, ShadowSoftness, EnvironmentSpecularScale, the moon's angular size, LightingStyle and
 -- GeographicLatitude.
+-- The light itself (the Lighting test at latitude 37.5, DECISIONS 5d-21 to 5d-24): the sun sets at ClockTime 18.00,
+-- bearing 256 degrees, and its direct light is gone by 17.95; there is no directional light from about 18.0 to
+-- 19.2; the moon's comes on at once near 19.21 (Moonrise, below). So Brightness sets the sun's strength up to
+-- Sunset and the moon's from the moonrise; between, it lights nothing directly and only carries the ramp from one
+-- to the other.
 Kit.Atmosphere = {}
 Kit.Atmosphere.Keys = {
 	-- today's frozen values, every one (README section 9; the frame S7 and LS1 to LS4 were judged at)
@@ -677,13 +673,15 @@ Kit.Atmosphere.Keys = {
 		Atmosphere = { Density = 0.35, Offset = 0.2, Color = rgb(250, 180, 120), Decay = rgb(230, 140, 80),
 			Glare = 0.6, Haze = 2.6 },
 		SunRaysEffect = { Intensity = 0.05 },
-		Sky = { StarCount = 0 },
+		Sky = { StarCount = 0, SunAngularSize = 21 }, -- the frozen sun disc (README section 9, lighting-sound-notes)
 	},
-	-- the sun on the horizon in the corridor gap, seen from the west glass
+	-- the sun about 0.7 degrees up in the corridor gap, seen from the west glass, its glare and rays showing; it
+	-- sets at 18.00 (DECISIONS 5d-21)
 	Sunset = {
-		ClockTime = 18.05,
+		ClockTime = 17.95,
 		Lighting = {
-			Brightness = 2.0,                        -- a low sun is weaker
+			Brightness = 2.0,                        -- the sun's direct light is gone by here: this only shapes
+			                                         -- the fade from Golden's
 			OutdoorAmbient = rgb(112, 94, 90),       -- the sky's fill dims toward dusk
 			ExposureCompensation = -0.25,            -- the main floor's eye starts to open
 			ColorShift_Top = rgb(255, 176, 120),     -- the light deepens toward orange
@@ -699,13 +697,13 @@ Kit.Atmosphere.Keys = {
 			Haze = 2.6,                              -- the ring's fade tiers hold
 		},
 		SunRaysEffect = { Intensity = 0.10 },        -- the rays reach through the gap
-		Sky = { StarCount = 0 },                     -- still too light for stars
+		Sky = { StarCount = 0 },                     -- still too light for stars; its SunAngularSize is Golden's (below)
 	},
-	-- the sun is down and the sky dominates; the moon, low in the ESE, is the directional light
+	-- the sun is down and the sky dominates; no directional light (none until the moonrise)
 	Blue = {
 		ClockTime = 18.45,
 		Lighting = {
-			Brightness = 0.8,                        -- the moon's light: soft, weak shadows (the user)
+			Brightness = 0.8,                        -- lights nothing directly: the ramp toward the moon's
 			OutdoorAmbient = rgb(70, 80, 108),       -- the sky's fill turns blue and darker
 			ExposureCompensation = -0.1,             -- eyes adapt; the hood pools read stronger on the main floor
 			ColorShift_Top = rgb(150, 170, 215),     -- cool light from the blue sky
@@ -721,13 +719,15 @@ Kit.Atmosphere.Keys = {
 			Haze = 2.0,                              -- clearer, so the coming city lights carry further
 		},
 		SunRaysEffect = { Intensity = 0 },           -- no sun
-		Sky = { StarCount = 0 },                     -- the stars ramp in after Blue (the user)
+		-- the stars ramp in after Blue (the user); the sun's disc, drawn below the horizon, has shrunk to nothing
+		-- since Sunset, so it shows as no pale disc in the west glass (DECISIONS 5d-23)
+		Sky = { StarCount = 0, SunAngularSize = 0 },
 	},
 	-- the moon at about 14 degrees over a dark navy sky
 	Night = {
 		ClockTime = 19.25,
 		Lighting = {
-			Brightness = 0.5,                        -- soft moon shadows (the user)
+			Brightness = 0.5,                        -- the moonlight's strength (the user), from the moonrise
 			OutdoorAmbient = rgb(34, 40, 58),        -- the dark navy sky
 			ExposureCompensation = 0,                -- the main floor's adapted eye
 			ColorShift_Top = rgb(170, 184, 220),     -- cool moonlight
@@ -743,9 +743,11 @@ Kit.Atmosphere.Keys = {
 			Haze = 1.6,                              -- clearer night air: lit floors read out to the ghost tier
 		},
 		SunRaysEffect = { Intensity = 0 },           -- no sun
-		Sky = { StarCount = 400 },                   -- a few stars above the haze (the user)
+		Sky = { StarCount = 2000, SunAngularSize = 0 }, -- a field of stars above the haze (DECISIONS 5d-24)
 	},
 }
+-- the disc keeps its frozen size until Sunset, then shrinks to nothing by Blue; back behind the skip's cloud
+Kit.Atmosphere.Keys.Sunset.Sky.SunAngularSize = Kit.Atmosphere.Keys.Golden.Sky.SunAngularSize
 -- the night hold's end: Night's look with the clock creeping on, so the moon keeps rising
 Kit.Atmosphere.Keys.NightEnd = table.clone(Kit.Atmosphere.Keys.Night)
 Kit.Atmosphere.Keys.NightEnd.ClockTime = 19.5
@@ -781,6 +783,27 @@ Kit.Atmosphere.Skip = {
 	},
 	-- ColorCorrection.Brightness is no tuning value (the place's own value is the rest), so it is free for a fade
 	Dip = { ColorCorrectionEffect = { Brightness = -0.3 } },
+}
+
+-- The moonrise (DECISIONS 5d-22). The Lighting test measured the moon's directional light switching on at once,
+-- at full strength with hard shadows, somewhere between ClockTime 19.20 and 19.23 (call it 19.21). So SkyCycle
+-- takes Lighting.Brightness (the light's only strength) to 0 across that whole bracket, whichever moment it switches
+-- at, and fades it down to there and back up from there over fadeS seconds of the cycle's own pace (the server turns
+-- them into ClockTime by the segment the bracket falls in, and asserts the fades stay inside it). Being by ClockTime,
+-- it holds under every cue, ease and hold, and the skip jumps the clock past it behind the cloud.
+Kit.Atmosphere.Moonrise = {
+	early = 19.20, -- ClockTime: the moon's light measured still off
+	late = 19.23,  -- ClockTime: measured on
+	fadeS = 6,     -- seconds of the cycle the light takes down to the bracket and back up from it
+}
+
+-- The lit windows' warm night glow (DECISIONS 5d-24): CityLights blends each lit panel's colour from its own
+-- (Kit.Palette.Glow) toward Context.Finish.NightGlow's from the `from` key's ClockTime to the `to` key's, on each client only.
+-- The server publishes it in SkySync's City (as Glow, with the two ClockTimes and the colour).
+Kit.Atmosphere.CityGlow = {
+	from = "Blue",
+	to = "Night",
+	steps = 64, -- the blend moves in this many steps, so the panels are recoloured a step at a time, not every update
 }
 
 -- SkySync's own attributes, same names and values. LowerExposure: the lower floor keeps Golden's exposure at every
@@ -882,12 +905,39 @@ Kit.Atmosphere.Rain = {
 	},
 }
 
--- Who may cue the sky and the rain (DECISIONS 5d-16): the place's owner (the creating user, or the creating
--- group's owner) and these user ids, by chat command through TextChatService. Not 6c's roleplay shift staff.
+-- Who may cue the sky and the rain (brief 13 section 5 item 6): the place's owner (the creating user, or the
+-- creating group's owner) and every member of the staff community, through the sky panel (SkyPanel) or by chat
+-- command through TextChatService. Not 6c's roleplay shift staff. Stays on the server; SkyPanel names `attribute`
+-- and `remote` too (it can't require Kit).
 Kit.Atmosphere.Staff = {
-	userIds = {},
+	group = 802018614,                               -- the Roblox community (group) whose members are staff
 	commands = { sky = "/sky", rain = "/rain" },     -- "/sky golden", "/rain on" and so on
+	attribute = "SkyStaff",                          -- true on a staff Player (set by the server), so their client
+	                                                 -- shows the sky panel; unset on anyone else
+	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires
+	gap = 0.5,                                       -- seconds: a request closer than this to the same player's last
+	                                                 -- is dropped, so a spammed chip can't thrash the cycle
+	retry = 30,                                      -- seconds between a joining player's group checks while the
+	                                                 -- group service fails
 }
+
+-- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look and spacing are
+-- the dance HUD's own (ReplicatedStorage.ClubLife, Kit.ClubLife.Client); its chips are the cues themselves, in
+-- these orders (each comma-joined, as Kit.ClubLife.Client.Dances).
+Kit.Atmosphere.Panel = {
+	KeyColumns = 2, -- the keys' chips per row: two by two
+	CueColumns = 3, -- the other cues' and the rain cues' chips per row: each set in one row
+}
+do
+	local keys = {}
+	for _, seg in Kit.Atmosphere.Segments do
+		table.insert(keys, seg.from)
+	end
+	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
+	Kit.Atmosphere.Panel.Keys = table.concat(keys, ",")                                -- the cycle's order
+	Kit.Atmosphere.Panel.Cues = table.concat({ C.hold, C.resume, C.cycle }, ",")
+	Kit.Atmosphere.Panel.RainCues = table.concat({ RC.on, RC.off, RC.auto }, ",")
+end
 
 -- Detailing that the plan does not dimension. One entry per value.
 Kit.Detail = {

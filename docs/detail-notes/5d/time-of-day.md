@@ -88,8 +88,8 @@ The Lighting service values live only in the place, not in Kit. README §9 is th
 | ClockTime | Sun elevation | Sun bearing | Moon elevation | Moon bearing | Notes |
 |---|---|---|---|---|---|
 | 17.65 | +5.1° (measured) | 255.9° (measured) | −5.2° (measured) | ~104° (measured) | Today. The sun grazes the south facade, in the corridor |
-| 18.05 | ≈ +0.4° | ≈ 257–260° | ≈ −0.4° | ≈ 104° | The sun sits on the horizon in the corridor gap, seen from the west glass |
-| 18.08 | ≈ 0° | ≈ 258–260° | ≈ 0° | ≈ 104° | Sunset and moonrise (estimate) |
+| 17.95 | ≈ +0.7° | ≈ 256° | — | — | The Sunset key (DECISIONS 5d-21): the sun just up in the corridor gap, seen from the west glass; its direct light is already gone (measured) |
+| 18.00 | 0° (measured) | 256° (measured) | — | — | Sunset (the Lighting test) |
 | 18.45 | ≈ −4.4° | — | ≈ +4.4° | ≈ 104–106° | Blue hour (civil twilight is 0° to −6°) |
 | 19.25 | ≈ −14° | — | ≈ +14° | ≈ 106–110° | Night (nautical twilight ends at −12°) |
 | 19.50 | ≈ −17° | — | ≈ +17° | ≈ 107–112° | Night hold ends |
@@ -97,12 +97,19 @@ The Lighting service values live only in the place, not in Kit. README §9 is th
 **The corridor:**
 - Between Golden and Sunset the sun stays between bearings about 256° and 260°, inside the clear gap. The flanking towers are WSW-mid at 222°, WNW-mid at 298° and SW at 207°, and every corridor margin is at least 245 studs (context_plan.py run, 2026-10-30).
 - A 4° drift at 600–800 studs moves the sun 40–55 studs, well inside those margins.
-- **So yes, the sun goes down the corridor: it sets into the gap seen from the west glass at about 18.08.** After sunset the corridor no longer matters.
+- **So yes, the sun goes down the corridor: it sets into the gap seen from the west glass at 18.00 (measured).** After sunset the corridor no longer matters.
 
 **The moon and the Jade Pagoda (estimate):**
 - Seen from the plate centre, tower E (the Jade Pagoda, centre 790,20, 260 × 220, top 1,100) covers bearings of about 89–111°, up to about 60° of elevation. A moon at 104–110° is hidden behind it all evening from the centre and the north half of the east glass.
 - From the plate's south-east corner the tower covers about 79–102°, so the moon shows there: UMBRA's east and south glass, the east wing's south end and the portal's south end.
 - Q10 asks whether to steer it.
+
+**Measured in the Lighting test (latitude 37.5), which the keys follow (DECISIONS 5d-21 to 5d-24):**
+- The sun sets at ClockTime 18.000, bearing 256°, and its direct light is gone by 17.95.
+- There is no directional light from about 18.0 to 19.2.
+- The moon's directional light switches on at once between 19.20 and 19.23 (about 19.21), at full strength with hard shadows. The moonrise fade (below) hides that.
+- The sun's disc stays drawn below the horizon, a pale disc in the west glass at Blue unless shrunk (Sky.SunAngularSize below).
+- The sun's light is gone by 17.95 with no pop; the moon's switch is the one pop, hidden by the moonrise fade.
 
 ### Keyframe values
 
@@ -112,31 +119,34 @@ Interpolation:
 
 Values that don't move (with the reason):
 - **Ambient 37,34,32** stays at all keyframes. It sets the occluded interiors: lower HWA, UMBRA and ECLIPSE were tuned on it (LS2, LS14). They have no daylight to lose, so their look must not change with the time.
-- **Bloom 0.5 / 24 / 1.8**, **ColorCorrection** Contrast, Saturation and Tint, **ShadowSoftness 0.2**, **EnvironmentSpecularScale 0.6**, the Sky angular sizes, **LightingStyle** and **GeographicLatitude** don't move either. Exception: GeographicLatitude moves under Q10 (b).
+- **Bloom 0.5 / 24 / 1.8**, **ColorCorrection** Contrast, Saturation and Tint, **ShadowSoftness 0.2**, **EnvironmentSpecularScale 0.6**, the moon's angular size (11), **LightingStyle** and **GeographicLatitude** don't move either. Exception: GeographicLatitude moves under Q10 (b).
 
 Exposure moves on the main floor and outside only. On the lower floor it stays −0.3, blended by the camera's height across the stair (§4).
 
-| Key | ClockTime | Brightness | OutdoorAmbient | Exposure (main floor) | ColorShift_Top | ColorShift_Bottom | EnvDiffuseScale | Atm Density | Atm Offset | Atm Color | Atm Decay | Atm Glare | Atm Haze | SunRays Intensity | Sky StarCount |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Golden | 17.65 | 2.2 | 120,106,98 | −0.3 | 255,206,160 | 0,0,0 | 1 | 0.35 | 0.2 | 250,180,120 | 230,140,80 | 0.6 | 2.6 | 0.05 | 0 |
-| Sunset | 18.05 | 2.0 | 112,94,90 | −0.25 | 255,176,120 | 20,12,8 | 0.95 | 0.36 | 0.2 | 250,168,112 | 230,116,64 | 0.9 | 2.6 | 0.10 | 0 |
-| Blue | 18.45 | 0.8 | 70,80,108 | −0.1 | 150,170,215 | 36,24,14 | 0.85 | 0.38 | 0.15 | 112,124,164 | 190,110,80 | 0.3 | 2.0 | 0 | 0 |
-| Night | 19.25 | 0.5 | 34,40,58 | 0 | 170,184,220 | 48,32,20 | 0.7 | 0.40 | 0.1 | 56,62,88 | 110,76,58 | 0 | 1.6 | 0 | 0 (Q2: 400) |
-| NightEnd | 19.50 | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night |
-| Skip (cloud pass) | 19.50 → 17.65 | — | — | — | — | — | — | → 0.85 | → 0 | → 150,150,156 | — | → 0 | → 8 | 0 | — |
+| Key | ClockTime | Brightness | OutdoorAmbient | Exposure (main floor) | ColorShift_Top | ColorShift_Bottom | EnvDiffuseScale | Atm Density | Atm Offset | Atm Color | Atm Decay | Atm Glare | Atm Haze | SunRays Intensity | Sky StarCount | Sky SunAngularSize |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Golden | 17.65 | 2.2 | 120,106,98 | −0.3 | 255,206,160 | 0,0,0 | 1 | 0.35 | 0.2 | 250,180,120 | 230,140,80 | 0.6 | 2.6 | 0.05 | 0 | 21 |
+| Sunset | 17.95 | 2.0 | 112,94,90 | −0.25 | 255,176,120 | 20,12,8 | 0.95 | 0.36 | 0.2 | 250,168,112 | 230,116,64 | 0.9 | 2.6 | 0.10 | 0 | 21 (Golden's) |
+| Blue | 18.45 | 0.8 | 70,80,108 | −0.1 | 150,170,215 | 36,24,14 | 0.85 | 0.38 | 0.15 | 112,124,164 | 190,110,80 | 0.3 | 2.0 | 0 | 0 | 0 |
+| Night | 19.25 | 0.5 | 34,40,58 | 0 | 170,184,220 | 48,32,20 | 0.7 | 0.40 | 0.1 | 56,62,88 | 110,76,58 | 0 | 1.6 | 0 | 2000 | 0 |
+| NightEnd | 19.50 | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night | = Night |
+| Skip (cloud pass) | 19.50 → 17.65 | — | — | — | — | — | — | → 0.85 | → 0 | → 150,150,156 | — | → 0 | → 8 | 0 | — | — |
+
+Brightness is the directional light's strength, and there is none from about 18.0 to the moonrise: so Sunset's 2.0 and Blue's 0.8 only shape the ramp from the sun's 2.2 to the moon's 0.5, and the moonrise takes it to 0 across the switch (below).
 
 Reasons per row:
 - **Golden:** today's frozen values, unchanged (see above).
-- **Sunset:** the sun at the horizon in the corridor gap.
+- **Sunset (17.95, DECISIONS 5d-21):** the sun about 0.7° up in the corridor gap, glare and rays still showing; it sets at 18.00.
   - The light deepens toward orange: ColorShift_Top and the haze Color and Decay go redder, so the frozen warm2 haze (LS4) reads as the last of the sun.
   - Glare 0.9 widens the glow round the sun, since Decay only shows with Glare above 0 (lighting-sound-notes:266).
   - SunRays double so the rays reach through the gap.
-  - Brightness drops a little: a low sun is weaker.
+  - Brightness 2.0: the sun's direct light is gone by 17.95 (measured), so it lights nothing; it only shapes the fade from Golden's.
   - Exposure starts to open.
   - A faint warm ColorShift_Bottom starts the city glow from below.
 - **Blue:** the sun is down and the sky dominates.
   - OutdoorAmbient and the haze turn blue and darker; Decay keeps a warm residue on the west horizon while Glare (0.3) still lets it show.
-  - Brightness 0.8: the directional light is now the moon's, low in the ESE (Q2), so its shadows are soft and weak.
+  - Brightness 0.8: no directional light at all at this hour (measured), so it lights nothing; it is the ramp toward the moon's 0.5.
+  - The sun's disc, drawn below the horizon, has shrunk from 21 at Sunset to 0 (DECISIONS 5d-23), so no pale disc shows in the west glass. It is back to 21 at Golden, behind the skip's cloud. The saved SunAngularSize stays 21.
   - SunRays go to 0 (no sun).
   - Haze drops to 2.0 so the coming city lights carry further.
   - Exposure −0.1 compensates as eyes adapt, which also makes the hood pools read stronger on the main floor (§4).
@@ -146,20 +156,21 @@ Reasons per row:
   - Haze 1.6 is clearer night air, so lit floors read out to the ghost tier. Density 0.40 keeps the ring's fade order.
   - EnvironmentDiffuseScale 0.7 keeps the skybox's night colour from greying the exterior.
   - Exposure 0 is the main floor's adapted eye.
+  - StarCount 2000 (DECISIONS 5d-24): 400 showed as a handful of dots. The stars ramp in from Blue's 0.
+  - The lit windows warm toward 255,190,120 from Blue to Night (§9, the night glow).
+- **The moonrise (DECISIONS 5d-22):** the moon's light switches on at once somewhere between 19.20 and 19.23, at full strength with hard shadows. Each client takes Lighting.Brightness to 0 across that whole bracket and eases it (smoothstep) down to it and up from it over `Kit.Atmosphere.Moonrise.fadeS` (6) seconds of segment C's pace, 0.01 h: dark from 19.20 to 19.23, full again by 19.24, before the Night key. It goes by the ClockTime shown, so a cue never pops it (§9).
 - **NightEnd:** the clock creeps on from 19.25 to 19.5 during the hold so the moon keeps rising and nothing is frozen. The values equal Night.
 - **Skip:** a cloud bank passes through the junction (below). ClockTime and every value switch from NightEnd to Golden behind it.
 
 Unknowns for the test:
-- Whether Roblox dims its own directional light when the moon takes over, so Brightness 0.8 and 0.5 may need retuning.
 - Whether Atmosphere.Color is scaled by the sky's light at night (the hue is a guess at the lit result).
-- Whether the shadows pop when the light source switches from sun to moon at about 18.08. That moment falls inside segment B, so it must be judged in Play.
 
 ### Durations
 
 | Segment | From → to | ClockTime | Real time | Clock speed |
 |---|---|---|---|---|
-| A, golden hour | Golden → Sunset | 17.65 → 18.05 | 12 min | 2 game-min a minute |
-| B, sunset into blue | Sunset → Blue | 18.05 → 18.45 | 10 min | 2.4 |
+| A, golden hour | Golden → Sunset | 17.65 → 17.95 | 12 min | 1.5 game-min a minute |
+| B, sunset into blue | Sunset → Blue | 17.95 → 18.45 | 10 min | 3 |
 | C, blue into night | Blue → Night | 18.45 → 19.25 | 8 min | 6 |
 | D, night hold | Night → NightEnd | 19.25 → 19.50 | 8 min | 1.9 |
 | E, the skip | NightEnd → Golden | 19.50 → 17.65 | 20 s | hidden |
@@ -392,16 +403,17 @@ The deck values go in **ContextPlan.CLOUDS** (context_plan.py). It is part of th
   - `Resume`: the server rewrites CycleStart so the cycle continues from the held clock with no jump.
 - **Rain:** a second attribute, `RainCue` (`Auto`, `On`, `Off`).
 - **Who counts as staff:**
-  - Interim: the place's creator (`game.CreatorId` when the creator is a user, or the group owner) plus `Kit.Atmosphere.Staff.userIds`.
+  - The place's owner (`game.CreatorId` when the creator is a user, or the creating group's owner) and every member of the community 802018614 (`Kit.Atmosphere.Staff.group`, checked on the server with `Player:IsInGroup`; brief 13 §5 item 6). One server check, `isStaff`, for both ways in.
   - Phase 6c's player staff roles (server, cook, DJ shifts) are roleplay. They don't count unless the user wants them to (Q7).
 - **How staff set it:**
-  - A `TextChatCommand` (`/sky golden|sunset|blue|night|hold|cycle`, `/rain on|off|auto`) whose client fires a RemoteEvent `SkyCue`. The server checks the sender is staff and writes the attribute; anyone else is ignored.
-  - The phase 6 staff UI later fires the same RemoteEvent.
+  - The sky panel (`SkyPanel`, staff only): a disc above the dance disc opening a panel of chips, in the dance HUD's look. It fires the RemoteEvent `SkySync.Request` with `("Cue", cue)` or `("RainCue", cue)`.
+  - Server-side `TextChatCommand`s (`/sky golden|sunset|blue|night|hold|resume|cycle`, `/rain on|off|auto`), the backup.
+  - The server checks each request (strings, a known cue, the sender's rate, the sender is staff) and writes the attribute; anyone else is ignored.
   - In Studio, setting the attribute on the server view works for tests.
 
 ### Where each value lives
 
-- **Kit.Atmosphere:** the Lighting keyframes, the cycle, the cue, the staff list, the rain, and exposure by floor.
+- **Kit.Atmosphere:** the Lighting keyframes, the cycle, the cue, the staff community, the rain, and exposure by floor.
 - **ContextPlan:** the city lights and the cloud deck (context values, generated by context_plan.py).
 - **Kit.Sound:** the rain sounds.
 - No literal in a script: the scripts read the replicated attributes.
@@ -416,7 +428,7 @@ Kit.Atmosphere = {
 			Atmosphere = { Density = 0.35, Offset = 0.2, Color = rgb(250, 180, 120), Decay = rgb(230, 140, 80),
 				Glare = 0.6, Haze = 2.6 },
 			SunRays = { Intensity = 0.05 }, Sky = { StarCount = 0 }, CloudColor = rgb(255, 226, 200) },
-		Sunset = { ClockTime = 18.05, ... },   -- section 2's table
+		Sunset = { ClockTime = 17.95, ... },   -- section 2's table
 		Blue = { ClockTime = 18.45, ... },
 		Night = { ClockTime = 19.25, ... },
 		NightEnd = { ClockTime = 19.5, from = "Night" },
@@ -434,7 +446,7 @@ Kit.Atmosphere = {
 	Exposure = { LowerFromKey = "Golden" },
 	Interior = {},   -- empty: no per-fixture factor (Q8 option (b) fills it)
 	Cue = { ease = 20 },   -- seconds to ease to a keyframe cue
-	Staff = { creator = true, userIds = {} },
+	Staff = { group = 802018614 },   -- and the place's owner
 	Rain = { chance = 0.35, minutes = { 4, 6 }, rampS = 45, earliest = { "Sunset", 2 }, range = 120,
 		Density = 0.06, Haze = 1.5, Brightness = 0.4, CloudCover = 0.85, CloudDensity = 0.7, WindLift = 0.2,
 		Drop = { size = { 0.15, 0.35 }, life = { 3, 6 }, fall = 3, drag = 1.5, squash = 0.6, transparency = 0.35 },
@@ -521,7 +533,7 @@ Blocking items first. Round 1 is Q1–Q4.
 
 ---
 
-## 9. Built: the city's lights, the cloud deck, the rain and the staff commands
+## 9. Built: the city's lights, the cloud deck, the rain and the staff panel and commands
 
 Written offline on branch 5d (no Studio calls), on top of the engine (Kit.Atmosphere, DalbitSky, SkyCycle). Nothing here writes a part on the server, so `Workspace.DalbitContext` stays 8930 / 717132973 and the building's snapshot is unchanged.
 
@@ -530,14 +542,17 @@ Written offline on branch 5d (no Studio calls), on top of the engine (Kit.Atmosp
 | What | File (place path) |
 |---|---|
 | City-light and cloud-deck values, with their checks | `studio/context/context_plan.py`, the block `# ---- 5d: ... ----` to `# ---- end 5d ----` (`CITY`, `CLOUDS`, `checks_5d`), exported as `ContextPlan.CITY` and `ContextPlan.CLOUDS` |
-| Wind, rain, staff values; the new SkySync attributes | `studio/build/Kit.luau`: `Kit.Atmosphere.Wind`, `.Rain`, `.Staff`, `.Attributes` (RainStart, RainEnd, RainCue), `.Client.ContextRoot` |
-| Publishing, the rain schedule, the staff commands | `studio/sky/DalbitSky.server.luau` (ServerScriptService.DalbitSky.Sky) |
+| Wind, rain, staff and panel values; the new SkySync attributes | `studio/build/Kit.luau`: `Kit.Atmosphere.Wind`, `.Rain`, `.Staff`, `.Panel`, `.Attributes` (RainStart, RainEnd, RainCue), `.Client.ContextRoot` |
+| Publishing, the rain schedule, the staff check, the panel's remote and the staff commands | `studio/sky/DalbitSky.server.luau` (ServerScriptService.DalbitSky.Sky) |
+| The staff's sky panel | `studio/sky/SkyPanel.client.luau` (ReplicatedStorage.DalbitSky.SkyPanel, RunContext Client) |
+| The moonrise and the night glow's timing | `studio/build/Kit.luau`: `Kit.Atmosphere.Moonrise`, `.CityGlow`; applied in SkyCycle and CityLights |
+| The night glow's colour | `studio/context/Context.luau`: `Context.Finish.NightGlow` (never built; published by DalbitSky in City.Glow) |
 | The rain level, one formula for every reader | `studio/sky/RainLevel.luau` (ReplicatedStorage.DalbitSky.RainLevel, a ModuleScript returning `function(sync, now)`) |
 | Reading SkySync as a table | `studio/sky/SkyRead.luau` (ReplicatedStorage.DalbitSky.SkyRead), used by SkyCycle, CityLights and Weather |
 | The rain's look on Lighting | `studio/sky/SkyCycle.client.luau` (Rain.Shift and Rain.Scale by the level times the floor's weight) |
 | The city's lights | `studio/sky/CityLights.client.luau` (ReplicatedStorage.DalbitSky.CityLights, RunContext Client) |
 | The cloud deck and the rain's particles | `studio/sky/Weather.client.luau` (ReplicatedStorage.DalbitSky.Weather, RunContext Client) |
-| Rojo | `default.project.json`: CityLights, RainLevel, SkyRead and Weather under ReplicatedStorage.DalbitSky |
+| Rojo | `default.project.json`: CityLights, RainLevel, SkyPanel, SkyRead and Weather under ReplicatedStorage.DalbitSky |
 
 ### What was built
 
@@ -545,6 +560,13 @@ Written offline on branch 5d (no Studio calls), on top of the engine (Kit.Atmosp
 - `City`: ContextPlan.CITY, plus `Towers` (one Configuration per skyline tower, named as its model, with its `tier`). DalbitSky asserts every window ends by the `full_by` key's ClockTime (Blue).
 - `Clouds`: the deck's look (Kit.Detail.HAZE_TEXTURE, the sizes, life, speed, transparency, Colors as Color3 by key) and `Carriers`: nine banks' world CFrames (look vector along Kit.Atmosphere.Wind), sizes and rates.
 - `Rain`: Kit.Atmosphere.Rain, plus `Carriers` derived from Plan: 54 Drop runs (the main floor's glass, Plan.GLASS_IN in from the plate edge less the portal's span, and the lower floor's Plan.TINTED_GLASS runs), 16 Streak strips round the plate's edge on Plan.Z_DECK_TOP, 2 Portal strips under the soffit at the open ends. Each has its kind, world CFrame, Size and Rate at full rain; a Portal strip also its Speed and Lifetime (the fall from Z_SOFFIT to Z_MAIN: each streak ends on the floor or at most 2.8 studs into the 4-stud main slab, asserted). The Streak strips run in from Rain.Streak.out outside the plate's edge to an inset DalbitSky derives on the sides the wind blows toward the plate (west 17.5 studs, north 3.3, and 0.2 south and 0.1 east for the strips' own tilt): a streak drifts tan(lean) per stud of fall, and DalbitSky asserts that no streak's start, nor where it reaches Plan.Z_DECK_BOT, is over the plate. Below the deck bottom the west streaks drift on into the own tower's opaque curtain wall, which hides them.
+
+**Round 5 (DECISIONS 5d-21 to 5d-24, from the Lighting test).**
+- Sunset at 17.95 (§2). Golden unchanged.
+- **The moonrise.** `Kit.Atmosphere.Moonrise = { early = 19.20, late = 19.23, fadeS = 6 }`, the measured bracket of the moon's switch. DalbitSky turns fadeS into ClockTime at the pace of the segment the bracket falls in (Blue to Night: 0.01 h) and asserts both fades stay inside that segment; it publishes `Moonrise` (early, late, fade) on SkySync. SkyCycle multiplies Lighting.Brightness by smoothstep(distance of the shown ClockTime outside early..late / fade): 0 across the bracket, whenever in it the engine switches, and the look's own value 0.01 h either side. Under cues: a jump to Night lands at 19.25, past the fade, at full moonlight; an ease through the bracket (any cue from before it to after it, or back) dims and brightens through it instead of popping; a Hold inside the bracket holds it dark until the next cue; Hold in the skip holds on NightEnd or Golden, both clear of it; the skip's switch jumps the clock from 19.5 to 17.65 behind the cloud, never through the bracket. Rain's Brightness scale multiplies on top.
+- **The sun's disc.** `Sky.SunAngularSize` is in every key: 21 at Golden (the frozen value) and Sunset (Golden's), 0 at Blue, Night and NightEnd. So it shrinks from 17.95 to 18.45 and is 21 again at Golden, switched behind the skip's cloud. Only the client writes it; the saved place keeps 21.
+- **Stars.** Night's StarCount 2000.
+- **The night glow.** `Context.Finish.NightGlow` (Neon, 255,190,120; the user's yes in 5d-24) is published by DalbitSky as `City.Glow` with `Kit.Atmosphere.CityGlow`'s keys' ClockTimes (Blue 18.45 to Night 19.25) and steps (64). CityLights blends each Lit panel's Color from its own (Kit.Palette.Glow) toward it by the ClockTime, in 64 steps, recolouring the panels only when the step changes. People and the feature glows keep their colour. Client only: the context snapshot doesn't change.
 
 **City lights (CityLights).** As section 3: Transparency only, keyed by tower and floor line, FNV-1a hash, 30% lit from golden hour, the rest by tier window (near and own 17.75 to 18.35, mid 17.90 to 18.45), features from 18.10 / 18.15 / 18.20. It runs off `Lighting.ClockTime`, which SkyCycle sets on the client, so staff cues, eases and the skip (the reset behind the cloud) carry the lights with no extra code. Parts are found at start and as they stream in.
 
@@ -557,7 +579,13 @@ Written offline on branch 5d (no Studio calls), on top of the engine (Kit.Atmosp
 - Look: SkyCycle adds Rain.Shift (Atmosphere Density +0.06, Haze +1.5) and multiplies Rain.Scale (Brightness × 0.6, Glare × 0) at full rain, by the level times the floor's weight (the main floor and outside only, like the skip's cloud). A client-made `Terrain.Clouds` (only if the place has none) takes Cover 0.85 × the level, Density 0.7.
 - Particles: Drop runs emit only within 120 studs of the camera; Streak and Portal strips at any distance. Drops are smoke_main.dds at 0.15 to 0.35, sliding down (3 studs/s², Drag 1.5) and stretching (Squash 0 to 0.6), in the glass's colour. Streaks are SquareParticle.png (in the engine's content folder), Squash 3, 70 to 90 studs/s, leaning 10° toward the wind. The portal streaks land 5.7 to 9.8 studs inside each end (the strip's tilted box adds a little to Rain.Portal's 6 to 10).
 
-**Staff (DalbitSky).** `isStaff(userId)` is the one check: the place's owner (game.CreatorId when a user created the place; the group's owner, read once with GroupService, when a group did) or a member of `Kit.Atmosphere.Staff.userIds` (empty). Two server-side `TextChatCommand`s under TextChatService: `/sky golden|sunset|blue|night|hold|resume|cycle` and `/rain auto|on|off` (case-insensitive). The server checks the sender and calls `setCue` / `setRainCue`; anyone else is ignored. Setting `Cue` or `RainCue` on SkySync in Studio's server view does the same.
+**Staff (DalbitSky, SkyPanel).**
+- **Who:** `isStaff(player)` is the one check: the place's owner (game.CreatorId when a user created the place; the group's owner, read once with GroupService, when a group did) or a member of the community `Kit.Atmosphere.Staff.group` (802018614), asked with `Player:IsInGroup` in a pcall. The answer is kept per player for the session; a failed call passes no one and is asked again on the next request.
+- **The panel's flag:** the server sets the Player attribute `SkyStaff` (`Staff.attribute`) true for each player who passes, at join and for players already in; a join check that fails is retried every `Staff.retry` (30) seconds while they stay. Anyone else has no attribute, and their client builds nothing.
+- **The remote:** `ReplicatedStorage.SkySync.Request` (`Staff.remote`), a RemoteEvent the server creates with SkySync (SkyRead skips it). The client fires `Request:FireServer(attribute, cue)` with `attribute` "Cue" (Golden, Sunset, Blue, Night, Hold, Resume or Cycle) or "RainCue" (On, Off or Auto), the SkySync attribute it asks to set. The server drops it unless both are strings, the cue is one of that attribute's, it comes `Staff.gap` (0.5) seconds or more after the same player's last request, and the player is staff; then it calls `setCue` / `setRainCue`. Nothing the client sends is trusted, and a refused request gets no answer.
+- **The panel (SkyPanel):** a disc ("하늘" over "SKY") at the dance disc's spot one ButtonSize + ButtonGap higher, so directly above the dance disc in ECLIPSE and alone on the right edge elsewhere; it shows everywhere for staff. Its panel opens to the disc's left, centred on it: STAFF / 하늘 SKY; TIME with the cue in force on the right, the keys two by two, then Hold, Resume and Cycle in a row; RAIN with the rain cue in force, then On, Off and Auto. The chip of each cue in force is lit violet, from SkySync's Cue and RainCue (never from the tap). Every number, colour and the font are the dance HUD's (ReplicatedStorage.ClubLife), so it needs ClubLife running; the orders and columns are `Kit.Atmosphere.Panel`, published as SkySync's Panel Configuration (with Cues, Kit.Atmosphere.Cues).
+- **The chat commands:** two server-side `TextChatCommand`s under TextChatService, `/sky golden|sunset|blue|night|hold|resume|cycle` and `/rain auto|on|off` (case-insensitive), go through the same request check as the panel.
+- Setting `Cue` or `RainCue` on SkySync in Studio's server view does the same for tests.
 
 ### Choices made while building (where the brief left room)
 
@@ -566,7 +594,10 @@ Written offline on branch 5d (no Studio calls), on top of the engine (Kit.Atmosp
 - **One wind** (`Kit.Atmosphere.Wind.toward`, 100°, Seoul's westerlies) for the deck's drift and the streaks' lean.
 - **RainCue On has no end** until Off or Auto, so staff can hold rain through an event; Auto never rains while the sky is held.
 - **The rain level is linear** (no smoothstep), so the server's continuity rule is exact.
-- **Commands are server-side TextChatCommands**: Triggered carries the sender's TextSource on the server, so no RemoteEvent is needed. Phase 6's staff UI can call the same cues by setting the attributes from the server.
+- **Commands are server-side TextChatCommands**: Triggered carries the sender's TextSource on the server, so they need no RemoteEvent; the panel's RemoteEvent and the commands share one request check.
+- **The remote names the SkySync attribute it asks to set** ("Cue" or "RainCue") rather than a new kind word: the client already reads those names.
+- **The panel's flag is named in `Kit.Atmosphere.Staff.attribute`**, not `Kit.Atmosphere.Attributes`: that table lists SkySync's own attributes (the server asserts every one it writes is there), and `SkyStaff` is on the Player.
+- **Both panels open at once overlap** for a staff member in ECLIPSE: the dance panel is tall and centred, the sky panel opens above its middle. Close one to use the other; neither script knows the other.
 - **Streak LightInfluence 0.5** (section 6 gave none): fully lit streaks would vanish at night.
 - **Needs a yes before it ships (Lighting is frozen):** the rain's Lighting change (Rain.Shift: Atmosphere Density +0.06, Haze +1.5; Rain.Scale: Brightness × 0.6, Glare × 0, at full rain) and the client-made `Terrain.Clouds` overcast (Rain.Overcast) come from section 6's proposal, which made the overcast conditional on a test; DECISIONS 5d-15 names the drops, streaks, portal rain and sounds, not these. Both are built and on. `Rain.Shift = {}` with `Rain.Scale = {}` turns the Lighting change off, and removing `Rain.Overcast` (with its one use in Weather) the overcast. Streak LightInfluence 0.5 is also a new value.
 
@@ -583,4 +614,10 @@ Run in Studio Play (client view unless noted); press F9 for script errors first.
 6. **The rain on the glass from inside.** On the main floor near the west, south, north and east glass and in the east wing: drops sit and slide into streaks on the outside, in the glass's colour; drops only near the camera (walk 120 studs away and back). In UMBRA and ECLIPSE, faint drops on the tinted glass.
 7. **The overcast.** During rain, whether the client's `Terrain.Clouds` reads well with the Atmosphere at golden hour (staff On) and at night; if not, drop `Rain.Overcast` (ask b3).
 8. **Staff commands, as the owner.** Check `TextChatService.ChatVersion` is TextChatService (the commands need it). In Play Solo as the place's owner: `/sky night`, `/sky hold`, `/sky resume`, `/sky cycle`, `/rain on`, `/rain off`, `/rain auto`; each changes the sky or rain as cued, with the 20 s ease. The command text isn't posted to chat.
-9. **Staff commands, as a non-staff player.** "Start server" with two players in the Test tab (their user ids are negative, so neither is the owner): `/sky night` and `/rain on` do nothing, and no error shows.
+9. **Staff commands, as a non-staff player.** "Start server" with two players in the Test tab (their user ids are negative, so neither is the owner nor a group member): `/sky night` and `/rain on` do nothing, and no error shows.
+10. **The sky panel, as a group member.** Play (or a live server) as a member of community 802018614 who doesn't own the place, and once as the owner: the 하늘 SKY disc shows on the right edge above the middle, in the main dining room, the lower floor and ECLIPSE (there directly above the dance disc, not overlapping it). Open and close it; it fades like the dance panel. Each TIME chip (Golden, Sunset, Blue, Night, Hold, Resume, Cycle) and RAIN chip (On, Off, Auto) changes the sky or rain as the matching chat command does; the lit chip and the heading's right text follow the cue in force, also when the cue is changed by `/sky` or `/rain`. Tapping chips fast: only one request in each half second is taken. On a phone (or the device emulator) the disc and panel scale down and stay clear of the thumbstick and jump button.
+11. **The sky panel, as a non-member.** In the two-player test above: no 하늘 SKY disc, and no `SkyPanel` ScreenGui under PlayerGui. A forged request from a non-member's client (in its command bar: `game.ReplicatedStorage.SkySync.Request:FireServer("Cue", "Night")`, and `("RainCue", "On")`) changes nothing and shows no error; nor does a staff client's request with a bad value (`("Cue", "Noon")`, `("Lighting", "Night")`, `(1, 2)`). Watch the server output for `DalbitSky: the group check for ... failed`: it shows at most once per player, and means the group service errored for that player (they get no panel until a retry passes).
+12. **The chat commands still work for staff.** As a group member who isn't the owner: `/sky night` and `/rain on` act as in test 8 and light the matching chips on the panel.
+13. **The moonrise has no pop.** From the main floor's east side and the portal (where the moon's shadows fall), let the cycle run through 19.20 to 19.24 (`/sky blue`, then `/sky resume` once the ease is done, and wait about 7 minutes 30 seconds: 18.45 to 19.20 at segment C's pace): no moonlight, then it rises over about 6 seconds with no sudden shadows. Then `/sky night` from Golden and from Blue (the 20 s ease passes the switch: it brightens softly at the end), `/sky golden` from Night (it dims and goes, no flash), and Cycle through the skip (no pop behind the cloud). Hold at 19.21: dark, as intended, until the next cue.
+14. **No sun disc at Blue.** `/sky blue`, look west through the west glass and the portal's north end: no pale disc low in the west. At Golden and Sunset the disc is its usual size; after the skip it is back at Golden.
+15. **Night's stars and warm windows.** `/sky night`, look up and out from the portal and the glass: a field of stars above the haze, not a handful. The lit window panels across the skyline read warm amber (255,190,120), not dull brown; at Blue they are still the usual glow, and they warm through the Blue to Night segment. After the skip they are back to their own colour. Two clients show the same.

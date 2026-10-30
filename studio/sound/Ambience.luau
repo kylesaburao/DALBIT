@@ -10,8 +10,7 @@
 --     visuals can't drift; 0 while either is missing.
 --   One-shots (DECISIONS 5d-17): per oneShot zone with `every` (the lift ding, the kitchen bustle), one of its sounds
 --     at random, every min..max seconds at random, unless that sound is still playing.
---   Chair scrape (DECISIONS 5d-17): whenever any Seat in the building gets an occupant, the next of the Scrape zone's
---     voices moves to the seat and plays one of its sounds.
+--   Nothing sounds when someone sits (DECISIONS 5d-20).
 --   Footsteps (DECISIONS 5d-9): Kit.Sound.Footsteps published for the clients (Footsteps, the client script) as
 --     ReplicatedStorage.SoundSync.Footsteps, a Configuration: Interval, Probe, NpcTag and Npc<Name> per Npc value
 --     (Mode by name); its child Materials, an attribute per material name holding its group's name; its child Groups,
@@ -24,8 +23,6 @@ local TweenService = game:GetService("TweenService")
 
 local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
 local S = Kit.Sound
-
-local SCRAPE = "Scrape" -- the Kit.Sound.Zones entry whose voices sound where anyone sits
 
 local Ambience = {}
 local rng = Random.new()
@@ -90,40 +87,6 @@ local function oneShots(sound)
 	end
 end
 
-local function scrapes(sound, building)
-	local zone = S.Zones[SCRAPE]
-	local model = sound:WaitForChild("Sound_" .. SCRAPE)
-	local voices = {}
-	for i = 1, zone.voices do
-		voices[i] = model:WaitForChild("Voice_" .. i)
-	end
-	local turn = 1
-	local function sat(seat)
-		local voice = voices[turn]
-		turn = turn % #voices + 1
-		voice.CFrame = CFrame.new(seat.Position)
-		local player = voice:FindFirstChild(zone.sounds[rng:NextInteger(1, #zone.sounds)])
-		if player then
-			player:Stop()
-			player.TimePosition = 0
-			player:Play()
-		end
-	end
-	local function watch(d)
-		if d:IsA("Seat") then
-			d:GetPropertyChangedSignal("Occupant"):Connect(function()
-				if d.Occupant then
-					sat(d)
-				end
-			end)
-		end
-	end
-	for _, d in building:GetDescendants() do
-		watch(d)
-	end
-	building.DescendantAdded:Connect(watch)
-end
-
 local function footsteps()
 	local F = S.Footsteps
 	local config = Instance.new("Configuration")
@@ -160,12 +123,10 @@ end
 
 function Ambience.start()
 	footsteps()
-	local building = workspace:WaitForChild("Dalbit"):WaitForChild("Building")
-	local sound = building:WaitForChild("Sound")
+	local sound = workspace:WaitForChild("Dalbit"):WaitForChild("Building"):WaitForChild("Sound")
 	task.spawn(walla, sound)
 	task.spawn(rain, sound)
 	task.spawn(oneShots, sound)
-	task.spawn(scrapes, sound, building)
 end
 
 return Ambience

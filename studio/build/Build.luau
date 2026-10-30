@@ -627,8 +627,7 @@ end
 -- its plan points, with an AudioEmitter rolling off by the zone's mode between its near and far, and
 -- one AudioPlayer per sound wired to every emitter of its zone, so they play in step: looping, or a
 -- one-shot the server plays (ServerScriptService.DalbitSound). After a player, an AudioFilter where
--- its asset has a lowpass, and an AudioFader for a faded sound, which the server sets. A voiced zone
--- has carriers instead of plan points, each with its own players, which the server moves. A
+-- its asset has a lowpass, and an AudioFader for a faded sound, which the server sets. A
 -- muffled zone's sounds run player -> AudioFader -> AudioFilter -> emitters, and its ClubMuffle sets
 -- the fader and filter on each client by where the listener is and whether a door into ECLIPSE on its
 -- side is open (the flush door here; UMBRA's zone adds its bookcase); a second path takes the set's
@@ -678,8 +677,6 @@ function Systems.Sound(f)
 		Fire = { centre(Plan.UMBRA_FIREPLACE, zL) },
 		Record = { centre(Plan.UMBRA_GRAMOPHONE, zL) },
 		Kitchen = { centre(Plan.KITCHEN, zM) },
-		-- the voices wait at the plate's centre on the lower floor until the server moves one
-		Scrape = { { half, half, zL } },
 	}
 	points.Lift = points.Lobby
 	-- rain where the glass is: the main floor's dining rafts (along its north and south glass, and the wing's) and
@@ -714,18 +711,6 @@ function Systems.Sound(f)
 	end
 	for name, zone in S.Zones do
 		local m, flush = Kit.chunk("Sound_" .. name)
-		if zone.voices then
-			local p = points[name][1]
-			for i = 1, zone.voices do
-				local c, e = carrier(m, "Voice_" .. i, p, p[3] + D.SOUND_Z, zone)
-				for _, key in zone.sounds do
-					local _, out = chain(c, key, zone)
-					wire(c, out, e)
-				end
-			end
-			flush(f)
-			continue
-		end
 		local emitters = {}
 		for i, p in points[name] do
 			local _, e = carrier(m, "Emitter_" .. i, p, p[3] + D.SOUND_Z, zone)
