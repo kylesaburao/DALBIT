@@ -20,8 +20,8 @@
 --     them and yields until they are shut (at most timeout); then Life despawns the party. With to (a live floor other
 --     than floor: the street), close() first gives the car a car call to to, so it rides down with the party's call
 --     lit, as theirs, and the party rides in it; ticket.landed(timeout) then yields until the car's doors open at to
---     (true; false when they did not within timeout, or there is no ride) and holds them open (at most OpenHold s)
---     until ticket.out(), called when the party has stepped out. The car then serves its car calls, any player's
+--     (true; false when they did not within timeout, or there is no ride) and holds them open until nobody is left in
+--     the cab (the Scan's riders; at most OpenHold s), or until ticket.out(), called when no one is stepping out. The car then serves its car calls, any player's
 --     included, or stays idle.
 --   - Every wait honours its timeout, so nothing strands. A ticket nobody hands back lets its car go after timeout +
 --     OpenHold.
@@ -382,6 +382,9 @@ local function tend(t: number)
 	for rec in tickets do
 		if clockNow >= rec.expires then
 			rec.finish()
+		elseif rec.untilEmpty and not stateOf(rec.car).occupied then
+			-- the party has stepped out (the Scan's riders): the doors may close
+			rec.finish()
 		elseif rec.hold then
 			local s = stateOf(rec.car)
 			if not s.riding and s.floor == rec.floor and s.doors ~= CLOSED then
@@ -711,7 +714,7 @@ function Lifts.depart(floor: string, n: number, timeout: number, to: string?)
 		if not at then
 			return false
 		end
-		held = { car = car, floor = to, hold = true, expires = os.clock() + L.OpenHold }
+		held = { car = car, floor = to, hold = true, untilEmpty = true, expires = os.clock() + L.OpenHold }
 		function held.finish()
 			tickets[held] = nil
 		end
