@@ -49,7 +49,15 @@ local function edgeBand(m, edge, z0, z1)
 				{ color = Kit.tone(P.Concrete[2], b[3] * D.TONE) })
 		end
 	end
-	edgeBox(m, "BrassLine", edge.axis, edge.a0, edge.a1, back - D.BRASS_LINE_D / 2, back + D.BRASS_LINE_D / 2,
+	-- at a deck corner (edge.corners) the lines butt as the bands do: a "through" edge's line (its band the full
+	-- length) runs to the other line's outer face, a "butt" edge's line (its band stopping RECESS short) to the
+	-- through line's inner face, so the two meet flush in the groove
+	local l0, l1 = edge.a0, edge.a1
+	if edge.corners then
+		local e = edge.corners == "through" and D.RECESS - D.BRASS_LINE_D / 2 or D.BRASS_LINE_D / 2
+		l0, l1 = l0 + e, l1 - e
+	end
+	edgeBox(m, "BrassLine", edge.axis, l0, l1, back - D.BRASS_LINE_D / 2, back + D.BRASS_LINE_D / 2,
 		mid - half, mid + half, P.Brass, { decor = true })
 end
 
@@ -73,7 +81,7 @@ function Structure.megaDeck(folder, name, bodies, z0, z1, edge)
 end
 
 -- Mega-deck between z0 and z1 with body blocks {name, rect, zTop?} (zTop overrides z1, e.g.
--- under a recess) and an edge band on each edge {name, axis, c, a0, a1, outward}. The
+-- under a recess) and an edge band on each edge {name, axis, c, a0, a1, outward, corners?}. The
 -- caller sets the bodies back RECESS from the banded faces.
 function Structure.deck(folder, name, bodies, z0, z1, edges)
 	local m, flush = Kit.chunk(name)

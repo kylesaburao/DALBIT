@@ -1,7 +1,7 @@
--- The city's lights through dusk (phase 5d; DECISIONS 5d-5; docs/detail-notes/5d/time-of-day.md section 3), on
--- each client: from ReplicatedStorage.SkySync's City (ContextPlan.CITY, published by ServerScriptService.DalbitSky.Sky)
--- it switches the context's lit window panels, their people and the feature glows by the sky's ClockTime, which
--- SkyCycle sets on this client (so a staff cue, its ease and the skip back to golden hour all carry the lights).
+-- The city's lights through the day (phase 5d; DECISIONS 5d-5, 5d-28; docs/detail-notes/5d/time-of-day.md section
+-- 3), on each client: from ReplicatedStorage.SkySync's City (ContextPlan.CITY, published by
+-- ServerScriptService.DalbitSky.Sky) it switches the context's lit window panels, their people and the feature
+-- glows by the sky's ClockTime, which SkyCycle sets on this client (so a staff cue and its ease carry the lights).
 -- Only Transparency changes, and only here: an off part is fully transparent and shows what is behind it (an off
 -- panel its tower's own curtain wall), an on part its own value, read when it is found. The server's parts never
 -- change, so the context's snapshot doesn't.
@@ -13,12 +13,14 @@
 -- floors (a bottom within float error of a half step could key differently on two clients: that line comes on at
 -- another time there, its panel and people still together). A line with h below City.on_at_start is lit from golden
 -- hour; the rest come on at a ClockTime spread linearly by h across its tower's tier's window (City.Towers; a tower
--- not there is the own tower).
--- Features: a part named in City.features is on from that ClockTime. Parts are found at start and as they stream in.
+-- not there is the own tower), and go off again at that hour's dawn mirror (SkySync's Sun: rise + set - it), so at
+-- sunrise the city goes dark floor by floor in the reverse order, down to the lines lit all day.
+-- Features: a part named in City.features is on from that ClockTime to its dawn mirror. Parts are found at start and
+-- as they stream in.
 -- The night glow (DECISIONS 5d-24): every lit panel's Color blends from its own (Kit.Palette.Glow, read when it is
 -- found) toward City.Glow.Color (Context.Finish.NightGlow) as the ClockTime runs from Glow.from to Glow.to (the Blue
--- and Night keys), in Glow.steps steps, so the panels are recoloured only when the step changes. Like Transparency,
--- only on this client.
+-- and Night keys), and back over their dawn mirrors, in Glow.steps steps, so the panels are recoloured only when the
+-- step changes. Like Transparency, only on this client.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSky.CityLights. Mirror of studio/sky/CityLights.client.luau
 -- in the project folder.
 local Lighting = game:GetService("Lighting")
@@ -28,6 +30,12 @@ local read = require(script.Parent:WaitForChild("SkyRead"))
 
 local v = read(ReplicatedStorage:WaitForChild("SkySync"))
 local city = v.City
+local sun = v.Sun
+-- the dawn hour matching dusk hour t (an always-lit line's -inf mirrors to +inf: lit all day)
+local function mirror(t)
+	return sun.rise + sun.set - t
+end
+local noon = (sun.rise + sun.set) / 2
 local root = workspace:WaitForChild(v.ContextRoot)
 local OWN = "own" -- the own tower's window in City.windows (ContextPlan.CITY)
 local OFF = 1 -- an off part's Transparency: fully transparent
@@ -48,16 +56,22 @@ local function hash(s: string): number
 end
 
 -- ---------------------------------------------------------------- the parts
-local items = {} -- {at = the ClockTime it is on from, parts = {part}, on = whether it is shown on}
+local items = {} -- {at = the ClockTime it is on from (to its mirror), parts = {part}, on = whether it is shown on}
 local lines = {} -- tower name .. "|" .. a City.key_step bucket of the bottom -> {{bottom, item}} of its floor lines
 local rest = setmetatable({}, { __mode = "k" }) -- part -> its own Transparency
 local glow = city.Glow
 local own = setmetatable({}, { __mode = "k" }) -- lit panel -> its own Color
 local glowStep = nil -- the night glow's step last applied, 0..glow.steps
 
--- the night glow's step at ClockTime t
+-- whether something on from dusk hour `at` is lit at ClockTime t: from `at` through midnight to its dawn mirror
+local function lit(at, t)
+	return t >= at or t < mirror(at)
+end
+
+-- the night glow's step at ClockTime t (a morning hour by its dusk mirror)
 local function stepAt(t)
-	return math.round(math.clamp((t - glow.from) / (glow.to - glow.from), 0, 1) * glow.steps)
+	local dusk = if t < noon then mirror(t) else t
+	return math.round(math.clamp((dusk - glow.from) / (glow.to - glow.from), 0, 1) * glow.steps)
 end
 
 local function tint(part, step)
@@ -101,7 +115,7 @@ local function add(part)
 	local item
 	local feature = city.features[part.Name]
 	if feature then
-		item = { at = feature, parts = {}, on = Lighting.ClockTime >= feature }
+		item = { at = feature, parts = {}, on = lit(feature, Lighting.ClockTime) }
 		table.insert(items, item)
 	elseif part.Name == city.panel or part.Name == city.person then
 		local tower = towerOf(part)
@@ -120,7 +134,7 @@ local function add(part)
 		end
 		if not item then
 			local at = lineAt(tower.Name .. "|" .. math.round(bottom / city.key_step), tower)
-			item = { at = at, parts = {}, on = Lighting.ClockTime >= at }
+			item = { at = at, parts = {}, on = lit(at, Lighting.ClockTime) }
 			table.insert(items, item)
 			local here = tower.Name .. "|" .. bucket
 			lines[here] = lines[here] or {}
@@ -148,7 +162,7 @@ local function update()
 		end
 	end
 	for _, item in items do
-		local on = t >= item.at
+		local on = lit(item.at, t)
 		if on ~= item.on then
 			item.on = on
 			for _, part in item.parts do
