@@ -21,7 +21,12 @@ local CollectionService = game:GetService("CollectionService")
 
 local TURN = 2 * math.pi -- a full turn, in radians
 local root = script.Parent
-local M = script:GetAttributes() -- the Kit.Motion values
+-- the Kit.Motion values, read live from the script's attributes (so they can be tuned in Play)
+local M = setmetatable({}, {
+	__index = function(_, name)
+		return script:GetAttribute(name)
+	end,
+})
 
 -- each moving part's CFrame in its piece's Pivot frame, taken the first time it is seen: only this script moves it
 -- and only on this client, so a part first seen (built, or streamed in) is at rest

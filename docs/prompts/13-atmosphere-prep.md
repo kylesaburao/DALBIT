@@ -24,3 +24,12 @@ Send the director the design decisions as numbered questions (options, a recomme
 ## 4. Report
 Notes in docs/detail-notes/5d/ on your branch. Report to the director: the bug diagnoses, the design proposals, the code written, and the branch hash.
 ````
+
+## 5. Answers
+
+1. 5d round 1 (the user, 2026-10-30, all as rec; b3's docs/detail-notes/5d/bugs.md on `5d` 50e275f):
+   1. Listener: **the character's head** (SoundService.DefaultListenerLocation = Character). The user's yes to this SoundService write.
+   2. The club on the main floor above it: **silent** (a fourth muffle state, Above, for listeners above the lower ceiling).
+   3. ECLIPSE's SW corner: **a wall speaker** on the west wall at about plan (146, 99), aimed east, the twin of the service bar's BarSpeaker, with an 8th emitter at its aim. b3 adds `CLUB_SW_SPEAKER` to render_plan.py on `5d` in its own marked block (the director's call), with both checks passing, and rebases before merging.
+   4. Playlists: **server shuffle, synced** (one AudioPlayer per zone; the server publishes the track and its start time; a later player DJ uses the same call).
+   b3's own calls stand: one club box owner (Kit.clubBox), and UMBRA's bookcase door added to ClubMuffle.
