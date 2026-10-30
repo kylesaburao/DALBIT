@@ -121,3 +121,34 @@ shoe pairs.
 - Status of off-sale items. As in catalog.md, 89 of the 122 ids are off sale rather than free; the user's round 4 rule
   (any Roblox-made item that is free or off sale, no priced item on sale) covers them, and the shoe bundles are
   priced on sale as bundles but their left and right assets are off sale on their own, as the house uses them.
+
+## Shopkeepers (`StreetLookData.SHOPKEEPERS`)
+
+One keeper for each enterable shop of the ground district, keyed by the DistrictPlan SHOPS `kind`, each look's `role` its
+kind. Three women and three men, in their twenties to sixties. Verified the same way as the pedestrians: 7 more item ids
+checked live (creator Roblox, name and type matching; none priced and on sale), all thumbnails looked at; the file now
+names 129 distinct ids, 35 on sale at 0 Robux and 94 off sale. The test holds them to the same twin rule against the 24
+pedestrians, the house's customers and staff, and the club (run in a scratch tree with the 6a worktree's `studio/npc`
+and `studio/club`: 15 passed, 0 failed).
+
+| Kind | Name | Intent | Key items with ids |
+|---|---|---|---|
+| flower shop | Mirae | Florist in her forties: a long charcoal apron tied at the back over a navy floral blouse and olive trousers; brown top knot; grey slip-on canvas shoes | Apron (Part garment); Pants-StraightLeg-Green 7272483155, Floral Blouse - Blue 9728276637; Honey Face 76385104; Top Knot - Brown 9244060144; Canvas Shoes - Gray |
+| phone repair | Dohwan | Repair technician in his thirties: black collared work jacket over a grey tee and black trousers, thin black glasses; short black fringe; black high tops | Pants-StraightLeg-Black 7272465495, Basic T-Shirt - Gray 9112474888, Jacket of Inspiration 18536299665; Smile 144075659; Short Fringe - Black 7193401217; Dave - Glasses 14533526450; High Tops - Black |
+| convenience store | Chaeri | Clerk in her twenties on the night shift: a sleeveless deep navy top over a pale slate-blue work shirt, black trousers; long black hair with bangs, tired half-lidded look; white sneakers | Pants-StraightLeg-Black, Shirt - Dress Shirt - Pastel Blue 8044144258, Tank Top - Blue 11572102984 (last layer); Chill 7074764; Straight Bangs - Black 6993754725; Sneakers - White |
+| noodle bar | Bongsoo | Noodle cook in his fifties, stocky: a white sleeveless top under a long charcoal apron, black trousers, stubble; ash brown hair; black work boots | Apron (Part garment); Pants-StraightLeg-Black, Tank Top - White 11599979943; Dr. Smyth Face 86487660; Short Brunette Hair 12272148196; Work Boots - Black |
+| bookshop | Seokjin | Bookseller in his forties: a cream knit in a cardigan's place over a blue pinstripe shirt and charcoal tartan trousers, thin black glasses; brown medium hair; brown dress shoes | Pants-Tartan-Grey 7192679765, Fancy Button Down - Striped Blue 8044130718, Knit Sweater - Beige 6984769289; Max Face 86485370; Medium Middle Part - Brown 7193437847; Dave - Glasses; Dress Shoes - Brown |
+| tea shop | Sunja | Tea keeper in her sixties, calm: a cream-white blouse with ruffled cap sleeves and a long pale sage-yellow skirt with a small purple sprig print; black bun; beige flats | Chiffon Skirt - Light Yellow 9274520393, Ruffled V-Neck - White 9621010876; Woman Face 86487766; Black Bun 77800029; Flats - Beige |
+
+What is not a real item, and what stands in:
+- Apron. No Roblox-made apron exists (catalogue search for "apron": no results). The florist and the noodle cook carry
+  `garments = { "Apron" }`, the house's Part garment (Garments, the user's round 4, Q14), which the street's builder must
+  dress as HouseLooks.build does; without that the two looks lack the apron their intents name.
+- Vest. None exists. The clerk wears a sleeveless navy top as the last layer over a shirt, which reads as a vest.
+- Cardigan. None exists. The bookseller wears a crew-neck knit over a shirt.
+- Hanbok. None exists (search for hanbok, kimono, tunic, linen: nothing). The tea keeper's cream blouse and pale
+  long skirt are a calm linen-toned look, not a hanbok.
+- Work shirt and jacket. Roblox's own chest-patch work shirts are logo items and not used; the clerk's pale blue shirt is
+  plain. Dave - Jacket carries a logo square and is not used; the repair tech's Jacket of Inspiration is plain.
+- Not tried on a rig: the Apron garment over the florist's blouse and the noodle cook's tank, and the navy tank layered
+  over the clerk's shirt.

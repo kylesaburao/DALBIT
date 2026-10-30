@@ -1,9 +1,9 @@
--- Offline tests for the street pedestrians' looks (phase 5o): StreetLookData's 24 looks, checked against what NpcLooks
--- can wear, the house's looks (HouseLookData) and the club's 13 looks. Run from the repo root:
+-- Offline tests for the street's looks (phase 5o): StreetLookData's 24 pedestrians and 6 shopkeepers, checked against
+-- what NpcLooks can wear, the house's looks (HouseLookData) and the club's 13 looks. Run from the repo root:
 --     luau studio/streets/tests/looks.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. NpcLooks and
 -- ClubLooks touch Roblox at load, so what this checks against them is typed here as the tests' own, by hand from those
--- files: the kinds NpcLooks.describe takes per slot and the club's looks. HouseLookData is pure data and is loaded when
+-- files: the kinds NpcLooks.describe takes per slot, the club's looks, Garments' kinds and DistrictPlan's shop kinds. HouseLookData is pure data and is loaded when
 -- the module exists (it reaches this checkout through main); without it the checks against the house's looks are
 -- skipped with a printed note.
 local StreetLookData = require("../StreetLookData")
@@ -62,6 +62,12 @@ local SLOT_KINDS = {
 }
 local BODY_PARTS = { "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" } -- each body slot takes its own name's kind
 local SCALES = { "height", "width", "depth", "head", "proportion", "bodyType" }
+
+-- Garments.KINDS (the house's Part garments), typed here because Garments is not in this checkout
+local GARMENT_KINDS = { Apron = true, ChefFront = true, Waistcoat = true }
+
+-- DistrictPlan.SHOPS' kinds: the enterable shops of the ground district, one shopkeeper each
+local SHOP_KINDS = { "flower shop", "phone repair", "convenience store", "noodle bar", "bookshop", "tea shop" }
 
 local BLACK_JEANS = 382537569 -- the classic pants base under every layered outfit, as the house's looks wear
 
@@ -123,6 +129,20 @@ local CLUB = {
 
 -- ---------------------------------------------------------------- helpers
 local PEDESTRIANS = StreetLookData.PEDESTRIANS
+local SHOPKEEPERS = StreetLookData.SHOPKEEPERS
+
+-- every street look with where it is: { look, where }; the pedestrians in order, then the shopkeepers by kind
+local function streetLooks()
+	local out = {}
+	for i, l in PEDESTRIANS do
+		table.insert(out, { look = l, where = `pedestrian {i} {tostring(l.name)}` })
+	end
+	for _, kind in SHOP_KINDS do
+		local l = SHOPKEEPERS[kind]
+		table.insert(out, { look = l, where = `shopkeeper {kind} {tostring(l and l.name)}` })
+	end
+	return out
+end
 
 local function skinKey(c): string
 	return string.format("%d,%d,%d", math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255))
@@ -185,9 +205,32 @@ test("there are 24 pedestrians, 12 women then 12 men", function()
 	end
 end)
 
+test("there are six shopkeepers, one per shop kind, the kinds exactly DistrictPlan's six", function()
+	local n = 0
+	for kind, l in SHOPKEEPERS do
+		n += 1
+		check(table.find(SHOP_KINDS, kind), `a shopkeeper for {kind}, which is not a shop kind`)
+		eq(l.role, kind, `{l.name}'s role`)
+	end
+	eq(n, #SHOP_KINDS, "shopkeepers")
+	for _, kind in SHOP_KINDS do
+		check(SHOPKEEPERS[kind], "no shopkeeper for " .. kind)
+	end
+end)
+
+test("the shopkeepers are three women and three men", function()
+	local women = 0
+	for _, kind in SHOP_KINDS do
+		if SHOPKEEPERS[kind].body then
+			women += 1
+		end
+	end
+	eq(women, 3, "women")
+end)
+
 test("every look has every slot NpcLooks needs, shoes and an intent", function()
-	for i, l in PEDESTRIANS do
-		local w = `{i} {tostring(l.name)}`
+	for _, e in streetLooks() do
+		local l, w = e.look, e.where
 		check(type(l.name) == "string" and #l.name > 0, w .. ": no name")
 		check(l.skin and type(l.skin.R) == "number", w .. ": no skin")
 		for _, s in SCALES do
@@ -196,21 +239,32 @@ test("every look has every slot NpcLooks needs, shoes and an intent", function()
 		check(l.head and l.face and l.pants and l.hair, w .. ": a classic slot is empty")
 		check(#l.layered > 0, w .. ": no layered clothes")
 		check(type(l.accessories) == "table", w .. ": no accessories list")
-		check(type(l.garments) == "table" and #l.garments == 0, w .. ": garments are the house uniforms'")
+		check(type(l.garments) == "table", w .. ": no garments list")
 		check(l.shoes and l.shoes.left and l.shoes.right, w .. ": no shoes")
 		check(l.shoes.left.id ~= l.shoes.right.id, w .. ": one shoe twice")
-		check(l.role == nil, w .. ": a role")
 		check(type(l.intent) == "string" and #l.intent > 0, w .. ": no intent")
 		check(not string.find(l.intent, "\n"), w .. ": the intent is more than one line")
 		check(not string.find(l.intent, "\u{00B7}"), w .. ": a middle dot in the intent")
 	end
 end)
 
-test("every item id is a positive integer of a kind its slot takes", function()
+test("the pedestrians have no role and no garments; a shopkeeper's garments are Garments' kinds", function()
 	for i, l in PEDESTRIANS do
-		for _, x in wornItems(l) do
+		check(l.role == nil, `{i} {l.name}: a role`)
+		eq(#l.garments, 0, `{i} {l.name}'s garments`)
+	end
+	for kind, l in SHOPKEEPERS do
+		for _, g in l.garments do
+			check(GARMENT_KINDS[g], `{kind} {l.name}: no garment {g}`)
+		end
+	end
+end)
+
+test("every item id is a positive integer of a kind its slot takes", function()
+	for _, e in streetLooks() do
+		for _, x in wornItems(e.look) do
 			local it = x.item
-			local w = `{i} {l.name}`
+			local w = e.where
 			check(it, `{w}: {x.slot} is empty`)
 			local whole = type(it.id) == "number" and it.id == math.floor(it.id)
 			check(whole and it.id > 0, `{w}: {x.slot} id {it.id}`)
@@ -233,8 +287,8 @@ test("an id has one name and one kind everywhere, the house's included", functio
 			seen[it.id] = it
 		end
 	end
-	for _, l in PEDESTRIANS do
-		visit(l)
+	for _, e in streetLooks() do
+		visit(e.look)
 	end
 	for _, e in houseLooks() do
 		visit(e.look)
@@ -242,16 +296,18 @@ test("an id has one name and one kind everywhere, the house's included", functio
 end)
 
 test("Black Jeans is the classic pants base under every look", function()
-	for i, l in PEDESTRIANS do
-		eq(l.pants.id, BLACK_JEANS, `{i} {l.name}'s pants`)
+	for _, e in streetLooks() do
+		eq(e.look.pants.id, BLACK_JEANS, `{e.where}'s pants`)
 	end
 end)
 
-test("skin is one of the twelve tones, and the street uses a spread of them", function()
+test("skin is one of the twelve tones, and the pedestrians use a spread of them", function()
 	local used, tones = {}, 0
-	for i, l in PEDESTRIANS do
+	for _, e in streetLooks() do
+		check(SKIN_TONES[skinKey(e.look.skin)], `{e.where}: skin {skinKey(e.look.skin)} is not one of the twelve tones`)
+	end
+	for _, l in PEDESTRIANS do
 		local k = skinKey(l.skin)
-		check(SKIN_TONES[k], `{i} {l.name}: skin {k} is not one of the twelve tones`)
 		if not used[k] then
 			used[k] = true
 			tones += 1
@@ -261,9 +317,9 @@ test("skin is one of the twelve tones, and the street uses a spread of them", fu
 end)
 
 test("no look wears an item with a logo or patch", function()
-	for i, l in PEDESTRIANS do
-		for _, x in wornItems(l) do
-			check(not LOGO_ITEMS[x.item.id], `{i} {l.name} wears {LOGO_ITEMS[x.item.id]}`)
+	for _, e in streetLooks() do
+		for _, x in wornItems(e.look) do
+			check(not LOGO_ITEMS[x.item.id], `{e.where} wears {LOGO_ITEMS[x.item.id]}`)
 		end
 	end
 end)
@@ -276,18 +332,19 @@ test("every name is unique, the club's and the house's included", function()
 	for _, e in houseLooks() do
 		names[e.look.name] = e.where
 	end
-	for i, l in PEDESTRIANS do
-		check(not names[l.name], `{i} {l.name} is taken ({names[l.name]})`)
-		names[l.name] = `street {i}`
+	for _, e in streetLooks() do
+		check(not names[e.look.name], `{e.where} is taken ({names[e.look.name]})`)
+		names[e.look.name] = e.where
 	end
 end)
 
 test("no twins among the street's looks: no two share face, hair and skin", function()
 	local seen = {}
-	for i, l in PEDESTRIANS do
+	for _, e in streetLooks() do
+		local l = e.look
 		local k = `{l.face.id}|{l.hair.id}|{skinKey(l.skin)}`
-		check(not seen[k], `{i} {l.name} twins {seen[k]}`)
-		seen[k] = `{i} {l.name}`
+		check(not seen[k], `{e.where} twins {seen[k]}`)
+		seen[k] = e.where
 	end
 end)
 
@@ -296,9 +353,10 @@ test("no street look twins a club look (face, hair and skin)", function()
 	for _, c in CLUB do
 		club[`{c[2]}|{c[3]}|{c[4]}`] = c[1]
 	end
-	for i, l in PEDESTRIANS do
+	for _, e in streetLooks() do
+		local l = e.look
 		local k = `{l.face.id}|{l.hair.id}|{skinKey(l.skin)}`
-		check(not club[k], `{i} {l.name} twins club {club[k]}`)
+		check(not club[k], `{e.where} twins club {club[k]}`)
 	end
 end)
 
@@ -312,9 +370,10 @@ test("no street look twins a house look (face, hair and skin)", function()
 		local l = e.look
 		house[`{l.face.id}|{l.hair.id}|{skinKey(l.skin)}`] = e.where
 	end
-	for i, l in PEDESTRIANS do
+	for _, e in streetLooks() do
+		local l = e.look
 		local k = `{l.face.id}|{l.hair.id}|{skinKey(l.skin)}`
-		check(not house[k], `{i} {l.name} twins {house[k]}`)
+		check(not house[k], `{e.where} twins {house[k]}`)
 	end
 end)
 
@@ -327,10 +386,11 @@ test("no street look twins another look by face picture, hair and skin (the club
 		local l = e.look
 		seen[`{faceArt(l.face.id)}|{l.hair.id}|{skinKey(l.skin)}`] = e.where
 	end
-	for i, l in PEDESTRIANS do
+	for _, e in streetLooks() do
+		local l = e.look
 		local k = `{faceArt(l.face.id)}|{l.hair.id}|{skinKey(l.skin)}`
-		check(not seen[k], `{i} {l.name} twins {seen[k]} (the same face picture)`)
-		seen[k] = `street {i} {l.name}`
+		check(not seen[k], `{e.where} twins {seen[k]} (the same face picture)`)
+		seen[k] = e.where
 	end
 end)
 

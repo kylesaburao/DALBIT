@@ -5,13 +5,16 @@
 -- Roblox), so the offline tests load it. The street's script wears it on characters through NpcLooks.
 --
 --   StreetLookData.PEDESTRIANS  -- { Look }: 12 women, then 12 men
+--   StreetLookData.SHOPKEEPERS  -- { [kind] = Look }: the keeper of each enterable shop, by its DistrictPlan SHOPS kind;
+--                               -- each look's role is its kind. Plain working clothes; the apron is a Part garment
+--                               -- (the house's Garments kind), since no Roblox-made apron exists.
 --
 -- The mix: people heading home from work (trench coats, blazers), students and casual walkers (hoodies, parkas, denim
 -- and flannel), a few people out for the evening (leather jackets) and two older people. The palette is black, charcoal,
 -- navy, camel, olive, cream and denim, with a few accents. Items: any Roblox-made catalogue item that is free or off
 -- sale, never an upload or a third party's; no logos, no costumes. Shoes are a shoe bundle's two layered assets. Bags are
 -- Back accessories, hats are Hat accessories, glasses are Face accessories. No two looks here, in HouseLookData or in
--- ClubLooks share face, hair and skin together.
+-- ClubLooks share face, hair and skin together. The shopkeepers are held to the same rule.
 -- Mirror of studio/streets/StreetLookData.luau in the project folder.
 local StreetLookData = {}
 
@@ -73,6 +76,9 @@ local ITEMS = table.freeze({
 	SHORT_FRINGE_BROWN = item(9243976603, "Short Fringe - Brown", "Hair"),
 	SHORT_AND_SLEEK_BLACK = item(9243992729, "Short and Sleek - Black", "Hair"),
 	SIDE_PART_BROWN = item(7193419595, "Side Part - Brown", "Hair"),
+	BLACK_BUN = item(77800029, "Black Bun", "Hair"),
+	SHORT_FRINGE_BLACK = item(7193401217, "Short Fringe - Black", "Hair"),
+	STRAIGHT_BANGS_BLACK = item(6993754725, "Straight Bangs - Black", "Hair"),
 	STRAIGHT_BANGS_BROWN = item(7193449810, "Straight Bangs - Brown", "Hair"),
 	SURFER_BROWN = item(9244033194, "Surfer - Brown", "Hair"),
 	TOP_KNOT_BROWN = item(9244060144, "Top Knot - Brown", "Hair"),
@@ -101,7 +107,9 @@ local ITEMS = table.freeze({
 	FANCY_BUTTON_DOWN_STRIPED_BLUE = item(8044130718, "Fancy Button Down - Striped Blue", "Shirt"),
 	FLANNEL_GRAY = item(9284547327, "Flannel - Gray", "Shirt"), -- charcoal and black check
 	FLANNEL_TAN = item(9284557034, "Flannel - Tan", "Shirt"), -- brown and tan check
+	FLORAL_BLOUSE_BLUE = item(9728276637, "Floral Blouse - Blue", "Shirt"), -- navy with a pale rose and lily print
 	PUFFY_V_NECK_TAN = item(9728263448, "Puffy V-Neck - Tan", "Shirt"),
+	RUFFLED_V_NECK_WHITE = item(9621010876, "Ruffled V-Neck - White", "Shirt"), -- cream-white, ruffled sleeves
 	SHIRT_DRESS_SHIRT_PASTEL_BLUE = item(8044144258, "Shirt - Dress Shirt - Pastel Blue", "Shirt"), -- a very pale slate blue
 	TIE_FRONT_TOP_WHITE = item(9240752338, "Tie-Front Top - White", "Shirt"),
 	-- Layered clothing: knitwear.
@@ -112,6 +120,7 @@ local ITEMS = table.freeze({
 	BUSINESS_COAT_GRAY = item(8516638468, "Business Coat - Gray", "Jacket"), -- dark grey olive
 	BUSINESS_COAT_SALMON = item(8516655378, "Business Coat - Salmon", "Jacket"), -- coral
 	DENIM_JACKET_LIGHT_WASH = item(8516609675, "Denim Jacket - Light Wash", "Jacket"),
+	JACKET_OF_INSPIRATION = item(18536299665, "Jacket of Inspiration", "Jacket"), -- a black collared work jacket
 	HOODED_JACKET_GRAY = item(8516620262, "Hooded Jacket - Gray", "Jacket"), -- a dark grey hooded field jacket
 	LEATHER_JACKET_BLACK = item(7192549218, "Leather Jacket - Black", "Jacket"),
 	LEATHER_JACKET_BROWN = item(6984767443, "Leather Jacket - Brown", "Jacket"),
@@ -131,6 +140,7 @@ local ITEMS = table.freeze({
 	PANTS_TARTAN_GREY = item(7192679765, "Pants-Tartan-Grey", "Pants"),
 	-- Layered clothing: skirts.
 	CHIFFON_SKIRT_BLACK = item(9274510026, "Chiffon Skirt - Black", "DressSkirt"),
+	CHIFFON_SKIRT_LIGHT_YELLOW = item(9274520393, "Chiffon Skirt - Light Yellow", "DressSkirt"), -- pale cream, a fine print
 	SKIRT_JEAN_BLACK = item(9284483200, "Skirt-Jean-Black", "DressSkirt"),
 })
 
@@ -270,7 +280,7 @@ end
 local function look(build, spec)
 	return table.freeze({
 		name = spec.name,
-		role = spec.role,
+		role = spec.role, -- a shopkeeper's role is its shop's kind
 		skin = spec.skin,
 		scales = spec.scales,
 		head = build.head,
@@ -281,7 +291,7 @@ local function look(build, spec)
 		hair = spec.hair,
 		accessories = table.freeze(spec.accessories or {}),
 		shoes = spec.shoes,
-		garments = table.freeze({}),
+		garments = table.freeze(spec.garments or {}),
 		intent = spec.intent,
 	})
 end
@@ -562,6 +572,94 @@ StreetLookData.PEDESTRIANS = table.freeze({
 		shoes = SHOES.WORK_BOOTS_BLACK,
 		intent = "Commuter: cream trench over a black knit and brown cargo trousers; full black afro; a tan canvas "
 			.. "backpack with two straps; black work boots; ebony skin",
+	}),
+})
+
+-- The shopkeepers by shop kind (DistrictPlan SHOPS): a working outfit that reads as that shop's keeper, plain and without
+-- logos. Three women and three men, in their twenties to sixties. Roblox has no apron, vest, cardigan or hanbok: the
+-- florist and the noodle cook wear the house's Apron garment (Garments), the clerk a sleeveless navy top over a shirt in
+-- the vest's place, the bookseller a knit in the cardigan's, and the tea keeper a pale linen-toned blouse and skirt.
+StreetLookData.SHOPKEEPERS = table.freeze({
+	["flower shop"] = look(FEMALE_BUILD, {
+		name = "Mirae",
+		role = "flower shop",
+		skin = SKIN.LIGHT_WARM,
+		scales = scales(0.95, 0.75, FEMALE_SHAPE),
+		face = ITEMS.HONEY_FACE,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_GREEN, ITEMS.FLORAL_BLOUSE_BLUE },
+		hair = ITEMS.TOP_KNOT_BROWN,
+		garments = { "Apron" },
+		shoes = SHOES.CANVAS_GRAY,
+		intent = "Florist in her forties: a long charcoal apron tied at the back over a navy floral blouse and olive "
+			.. "trousers; brown top knot; grey slip-on canvas shoes; light warm skin",
+	}),
+	["phone repair"] = look(MALE_BUILD, {
+		name = "Dohwan",
+		role = "phone repair",
+		skin = SKIN.WARM_BEIGE,
+		scales = scales(1.01, 0.84, MALE_SHAPE),
+		face = ITEMS.SMILE,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.BASIC_T_SHIRT_GRAY, ITEMS.JACKET_OF_INSPIRATION },
+		hair = ITEMS.SHORT_FRINGE_BLACK,
+		accessories = { ITEMS.DAVE_GLASSES },
+		shoes = SHOES.HIGH_TOPS_BLACK,
+		intent = "Repair technician in his thirties: black collared work jacket over a grey tee and black trousers, "
+			.. "thin black glasses; short black fringe; black high tops; warm beige skin",
+	}),
+	["convenience store"] = look(FEMALE_BUILD, {
+		name = "Chaeri",
+		role = "convenience store",
+		skin = SKIN.IVORY,
+		scales = scales(0.94, 0.72, FEMALE_SHAPE),
+		face = ITEMS.CHILL,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.SHIRT_DRESS_SHIRT_PASTEL_BLUE, ITEMS.TANK_TOP_BLUE },
+		hair = ITEMS.STRAIGHT_BANGS_BLACK,
+		shoes = SHOES.SNEAKERS_WHITE,
+		intent = "Clerk in her twenties on the night shift: a sleeveless deep navy top worn over a pale slate-blue work "
+			.. "shirt, black trousers; long black hair with bangs, a tired half-lidded look; white sneakers; ivory skin",
+	}),
+	["noodle bar"] = look(MALE_BUILD, {
+		name = "Bongsoo",
+		role = "noodle bar",
+		skin = SKIN.TAN,
+		scales = scales(0.98, 0.9, MALE_SHAPE),
+		face = ITEMS.DR_SMYTH_FACE_86487660,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.TANK_TOP_WHITE },
+		hair = ITEMS.SHORT_BRUNETTE_HAIR,
+		garments = { "Apron" },
+		shoes = SHOES.WORK_BOOTS_BLACK,
+		intent = "Noodle cook in his fifties, stocky: a white sleeveless top under a long charcoal apron tied at the "
+			.. "back, black trousers, stubble; ash brown hair; black work boots; tan skin",
+	}),
+	["bookshop"] = look(MALE_BUILD, {
+		name = "Seokjin",
+		role = "bookshop",
+		skin = SKIN.LIGHT_NEUTRAL,
+		scales = scales(1.0, 0.85, MALE_SHAPE),
+		face = ITEMS.MAX_FACE,
+		layered = {
+			ITEMS.PANTS_TARTAN_GREY,
+			ITEMS.FANCY_BUTTON_DOWN_STRIPED_BLUE,
+			ITEMS.KNIT_SWEATER_BEIGE,
+		},
+		hair = ITEMS.MEDIUM_MIDDLE_PART_BROWN,
+		accessories = { ITEMS.DAVE_GLASSES },
+		shoes = SHOES.DRESS_BROWN,
+		intent = "Bookseller in his forties: a cream knit in a cardigan's place over a blue pinstripe shirt and "
+			.. "charcoal tartan trousers, thin black glasses; brown medium hair; brown dress shoes; light neutral skin",
+	}),
+	["tea shop"] = look(FEMALE_BUILD, {
+		name = "Sunja",
+		role = "tea shop",
+		skin = SKIN.PORCELAIN,
+		scales = scales(0.92, 0.73, FEMALE_SHAPE),
+		face = ITEMS.WOMAN_FACE,
+		layered = { ITEMS.CHIFFON_SKIRT_LIGHT_YELLOW, ITEMS.RUFFLED_V_NECK_WHITE },
+		hair = ITEMS.BLACK_BUN,
+		shoes = SHOES.FLATS_BEIGE,
+		intent = "Tea keeper in her sixties, calm: a cream-white blouse with ruffled cap sleeves and a long "
+			.. "pale sage-yellow skirt with a small purple sprig print, the soft linen tones of a tea house; black bun; "
+			.. "beige flats; porcelain skin",
 	}),
 })
 
