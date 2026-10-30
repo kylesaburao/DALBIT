@@ -2,7 +2,7 @@ Core count 245 checksum 294974504
 EastWing count 150 checksum 333893848
 EastWing/Dining count 5727 checksum 385259841
 EastWing/Dining/Props count 1205 checksum 827505689
-Envelope count 656 checksum 616326950
+Envelope count 816 checksum 830075871
 Lighting count 11 checksum 533952514
 Lower count 320 checksum 882413724
 Lower/Bar count 551 checksum 997766999
@@ -16,7 +16,7 @@ Lower/Eclipse/Props count 682 checksum 478533990
 Lower/GlassBar count 35 checksum 665437044
 Lower/HwaCeiling count 326 checksum 418345654
 Lower/HwaCoves count 20 checksum 660468352
-Lower/HwaDetail count 706 checksum 680824443
+Lower/HwaDetail count 706 checksum 441894816
 Lower/HwaExtras count 473 checksum 51793912
 Lower/HwaExtras/Props count 409 checksum 791712057
 Lower/HwaOpen count 518 checksum 195445407
@@ -25,7 +25,7 @@ Lower/Lobby count 82 checksum 352069087
 Lower/Nook count 262 checksum 965782742
 Lower/Nook/Props count 65 checksum 525461352
 Lower/Restrooms count 174 checksum 395925184
-Lower/Rooms count 3738 checksum 899891990
+Lower/Rooms count 3744 checksum 764140215
 Lower/Rooms/Props count 981 checksum 34731653
 Lower/Umbra count 3485 checksum 940187053
 Lower/Umbra/Props count 1192 checksum 103812294
@@ -51,4 +51,4 @@ Sound count 696 checksum 157493988
 Spawn count 1 checksum 928018657
 Stair count 56 checksum 422725877
 Structure count 443 checksum 967227558
-(total) count 51400 checksum 647842532
+(total) count 51566 checksum 5952460
