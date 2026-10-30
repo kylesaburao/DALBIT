@@ -270,8 +270,9 @@ end
 
 -- Every Kit.run the circulation zones build on a level ("main" or "lower": the restroom pair and the lift lobby;
 -- "stair": the cap rail), with its finish and, for a room's pieces, the room's key:
--- { { name, points, section, opts, finish, room } }. The build and the offline joint test read the same list.
-function Circulation.runs(level)
+-- { { name, points, section, opts, finish, room } }. The build and the offline joint test read the same list. zF: the
+-- level's floor (default the level's own: Circulation.lobby passes another floor's).
+function Circulation.runs(level, zF)
 	local out = {}
 	local function add(name, finish, room, pts, sec, opts)
 		table.insert(out, { name = name, points = pts, section = sec, opts = opts, finish = finish, room = room })
@@ -279,7 +280,7 @@ function Circulation.runs(level)
 	if level == "stair" then
 		return Circulation.capRuns(Circulation.guardRuns())
 	end
-	local zF = zFloorOf(level)
+	zF = zF or zFloorOf(level)
 	local zCeil = zF + Plan.LOBBY_H
 	local b = level == "main" and Plan.RR_BLOCK_MAIN or Plan.RR_BLOCK_LOWER
 	local rooms = Circulation.rooms(level)
@@ -841,13 +842,15 @@ end
 -- the floor number); on the main floor also the fire stair's plate and exit sign, and the house's signs outside the
 -- lobby (Circulation.signs). The call panels and displays at the doors are LiftBuild's. No restroom sign and no menu
 -- at the lift portal (brief 08 item 26).
-function Circulation.lobby(f, level)
-	local zF = zFloorOf(level)
+-- at (optional): the same lobby on another floor (the ground district's G lobby, laid out as the lower floor's):
+-- { zF = its floor, plate = {ko, en} (the floor number plate's two lines) }.
+function Circulation.lobby(f, level, at)
+	local zF = at and at.zF or zFloorOf(level)
 	local zCeil = zF + Plan.LOBBY_H
 	local lx0, ly0, lx1, ly1 = Plan.LOBBY[1], Plan.LOBBY[2], Plan.LOBBY[3], Plan.LOBBY[4]
 	local floorNo = level == "main" and D.FLOOR_NUMBER_MAIN or D.FLOOR_NUMBER_LOWER
 	local m, flush = Kit.chunk("LiftFrames")
-	for _, r in named(Circulation.runs(level), "LiftFrame") do
+	for _, r in named(Circulation.runs(level, zF), "LiftFrame") do
 		build(m, r)
 	end
 	Kit.structural(m)
@@ -940,7 +943,7 @@ function Circulation.lobby(f, level)
 				-1,
 				zF + D.WORDMARK_CORE_Z,
 				D.SIGN_W,
-				floorName(floorNo) .. "\nFLOOR " .. tostring(floorNo),
+				at and at.plate and (at.plate[1] .. "\n" .. at.plate[2]) or (floorName(floorNo) .. "\nFLOOR " .. tostring(floorNo)),
 				D.FLOOR_SIGN_LINE
 			)
 			-- its spot (Kit.LiftHall): on the ceiling SIGN_SET out from the plate's face, aimed at the plate's middle
