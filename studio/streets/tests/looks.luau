@@ -201,7 +201,8 @@ end
 test("there are 24 pedestrians, 12 women then 12 men", function()
 	eq(#PEDESTRIANS, 24, "pedestrians")
 	for i, l in PEDESTRIANS do
-		check((l.body ~= nil) == (i <= 12), `{i} {l.name}: {if i <= 12 then "a woman has" else "a man has no"} body parts`)
+		local torso = l.body and l.body.Torso.name
+		check(torso == (if i <= 12 then "Woman Torso" else "Man Torso"), `{i} {l.name}: {if i <= 12 then "the Woman" else "the Man"} body`)
 	end
 end)
 
@@ -221,7 +222,9 @@ end)
 test("the shopkeepers are three women and three men", function()
 	local women = 0
 	for _, kind in SHOP_KINDS do
-		if SHOPKEEPERS[kind].body then
+		local torso = SHOPKEEPERS[kind].body.Torso.name
+		check(torso == "Woman Torso" or torso == "Man Torso", kind .. ": the Woman or the Man body")
+		if torso == "Woman Torso" then
 			women += 1
 		end
 	end
