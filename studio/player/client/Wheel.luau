@@ -30,13 +30,13 @@ function Wheel.direction(i: number, n: number): (number, number)
 	return math.sin(a), -math.cos(a)
 end
 
--- the index (from 0) of disc `mine` among the right-edge discs `order` (Kit.Display.EdgeButtons, split, top to bottom)
--- that this player has: has[name] == false takes a disc out, any other name counts. nil when `mine` isn't listed
+-- the position (from 1) of disc `mine` among the right-edge discs `order` (Kit.Display.EdgeButtons, split) that this
+-- player has: has[name] == false takes a disc out, any other name counts. nil when `mine` isn't listed
 function Wheel.slot(order: { string }, mine: string, has: { [string]: boolean }): number?
 	local count = 0
 	for _, name in order do
 		if name == mine then
-			return count
+			return count + 1
 		end
 		if has[name] ~= false then
 			count += 1

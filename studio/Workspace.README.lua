@@ -1679,8 +1679,8 @@ the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
 Emote wheel (phase 5q, DECISIONS 5q-b4-3): a black glass disc of slice chips
 in the lift HUD's look (every colour, transparency, font and line width read
 from ReplicatedStorage.DalbitDisplay, Kit.Display), opened by a small glass
-disc "이모트 Emote" on the right edge (Kit.Emotes.ButtonSlot 2 steps above
-the dance disc's spot) or by the key B (Kit.Emotes.Key); a tap works on
+disc "이모트 Emote" on the right edge (its place in Kit.Display.EdgeButtons: 2
+steps above the dance disc's spot for staff, 1 for everyone else) or by the key B (Kit.Emotes.Key); a tap works on
 touch. Its slices are Kit.Emotes.List in three pages the hub steps through
 (Gestures, Dances, Classic): the 6a and 6e animations a player can use (Toast,
 Bow and the eight dances, by Kit.Npc.Anim key) and Roblox's default emotes
