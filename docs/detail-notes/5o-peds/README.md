@@ -33,6 +33,12 @@ pedestrians on its own branch, offline, while it waits for the place. The interf
   nearest them (`StreetRoute.exit`: route 1, the plaza and market loop) and on along it, crossings included. A guest is
   removed once no player is within the out radius, so nobody despawns in view.
 
+- **Shopkeepers** (the director's item 2; b1's `DistrictPlan.KEEPERS`). One keeper per enterable shop, in its shop's
+  look (`StreetLookData.SHOPKEEPERS`; the florist and the noodle cook wear the house's Part apron). Each is anchored at
+  its spot behind the counter facing the counter, mostly standing, now and then working on a tablet
+  (`Kit.Streets.KeeperWork`). It has a body by the pedestrians' rule on its spot, so it is there whenever its shop
+  streams in near a player.
+
 ## Code and tests
 
 - Pure, tested offline: `studio/streets/StreetSignal.luau`, `StreetRoute.luau`, `StreetStream.luau`, `StreetLookData.luau`; `StreetGuests.luau` is the shared hand-off table.
@@ -59,8 +65,10 @@ one paragraph on the pedestrians at landing.
    except where something blocks the way.
 4. Crossings: walkers wait at the curb facing across, cross only on the scramble, and are off the road before the cars'
    green (b1's car timeline).
-5. Leaving guests: a house party's car rides down to G and opens; the guests walk out of the car and the hall on foot
+5. Shopkeepers: each stands behind its counter facing it, in its look (the aprons on the florist and the noodle cook),
+   present whenever its shop is streamed in, gone only out of range; the tea shop's keeper on its sunken floor.
+6. Leaving guests: a house party's car rides down to G and opens; the guests walk out of the car and the hall on foot
    (no "set onto" warning on their way out), the doors wait until the cab is empty, and they walk off along the plaza
    route and are gone only out of every player's range. With GuestMax guests already out, the next party's car opens
    empty. A failed landing removes the party wherever its car stands.
-6. Looks: the Sonnet look-check against each look's intent from captures. No street look matches a house or club look.
+7. Looks: the Sonnet look-check against each look's intent from captures. No street look matches a house or club look.

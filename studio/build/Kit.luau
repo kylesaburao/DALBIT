@@ -2843,6 +2843,9 @@ Kit.Streets = {
 	                            -- and deck columns between waypoints (b1's advice: path between them, never straight)
 	Reach = 2,                  -- a piece's end reached within this: about a body's width
 	SpawnProbe = 8,             -- studs above a walker's plan point the floor raycast starts, to find the paving's top
+	-- a shopkeeper at its counter: mostly standing (Idle: no action over the idle), now and then working on a tablet
+	-- (the till, an order); a pick every gap seconds, as the house's door staff do (Kit.Npc.Work.Watch)
+	KeeperWork = { anims = { "Tablet" }, weights = { Idle = 3, Tablet = 1 }, gap = { 6, 15 } },
 	GuestMax = 12,              -- the house's leaving guests on the street at once (StreetGuests): two or three parties;
 	                            -- a party with no room is removed in its shut car, so a player waiting at the street
 	                            -- lifts never gathers a crowd
