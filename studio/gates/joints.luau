@@ -3,6 +3,9 @@
 -- Workspace.Dalbit.Building) every visible Part (block or cylinder) and WedgePart becomes a plain
 -- record, and Kit.Joint.audit does the geometry (pure, tested offline by
 -- studio/gates/tests/joints_test.luau):
+--   scope: Kit.Joint.member: structural parts, every Glass and Neon part, and the trim families
+--     Kit.Joint.TRIMS names (brass lines, cap rails, nosings, foot rails, skirtings), outside Props
+--     folders; every other part still fills joints as a solid
 --   linear members: blocks at least Kit.Detail.JOINT_ASPECT times as long as their section's larger
 --     side (bars), or upright panels at least that many times as tall as thick (glass, dividers,
 --     walls); level plates (floors, tops, tiles), wedges and cylinders are not members but still fill
@@ -11,6 +14,8 @@
 --     JOINT_SECTION of each other
 --   joints: each member end paired with every family member within JOINT_REACH of it: end to end,
 --     lapped, a corner or a T
+--   apart: members whose sections clear each other across the pair don't meet (parallel: two runs
+--     side by side; angled: the next course of a stack, when the end already meets one in line)
 --   offenders: an end gap, an out-of-plane offset or an out-of-height offset over JOINT_TOL, unless
 --     another part fills the gap (a post, a mullion, a corner piece)
 -- Each root's report: its full name; parts, members, families; joints by kind; offenders by kind and
@@ -24,12 +29,31 @@ local roots = _G.gateRoots or { workspace.Dalbit.Building }
 _G.gateRoots = nil
 -- Kit requires its sibling Plan, so copy the whole kit folder (a fresh require, as clearances.luau)
 local Kit = require(game.ServerStorage.DalbitBuild:Clone().Kit)
-assert(Kit.Joint, "DalbitBuild.Kit has no Joint: push the Kit with the joint helper first")
+assert(Kit.Joint and Kit.Joint.member,
+	"DalbitBuild.Kit has no Joint.member: push the Kit with the joint helper and its scope first")
 local tol = Kit.Detail.JOINT_TOL
 
 -- Accepted exceptions: { Lua pattern on the part's full name, reason (with its DECISIONS row) }. A
--- part that matches is left out of the pairing; it still fills other joints as a solid.
-local EXEMPT = {}
+-- part that matches is left out of the pairing; it still fills other joints as a solid. Each pattern
+-- is anchored on the part's own name (after the last dot), so it can't take in a run by its folder.
+local EXEMPT = {
+	-- door leaves (Walls.door, Core.floor: LiftDoor, ServiceLiftDoor, FireDoor; CoreDoorLeaf, DoorLeaf):
+	-- they move, and a pair meets at a SEAM_W seam by design
+	{ "%.%a*Door$", "door leaves: a working seam between leaves that move (DECISIONS 5j)" },
+	{ "%.%a*DoorLeaf$", "door leaves: a working seam between leaves that move (DECISIONS 5j)" },
+	-- parked sliding panels (Facade.glassLine's panel(): Panel<tag>Frame<side>, Panel<tag>Glass, tag a
+	-- line end letter with an optional stack digit): they stand PANEL_OFFSET off the glass line, parked
+	-- beside the opening, so their frames pass the jambs, mullions and head without meeting them
+	{ "%.Panel%u%d?Frame%u$", "parked sliding panel frames: off the line by PANEL_OFFSET (DECISIONS 5j)" },
+	{ "%.Panel%u%d?Glass$", "parked sliding panel glass: off the line by PANEL_OFFSET (DECISIONS 5j)" },
+	-- the LED walls' panels (Club.ledWall into the Rig's LedWall and LedFace): a screen's grid of tiles
+	-- LED_GAP apart, not a run
+	{ "%.Led%a+%.Panel$", "LED wall grid: panels LED_GAP apart by design (DECISIONS 5j)" },
+	-- floor tiles (Surfaces.tileField: "Tile", or "Tile_<x0>_<y0>" when named): each piece JOINT smaller
+	-- than its cell, a grout joint; a tile trimmed to a strip reads as a member
+	{ "%.Tile$", "floor tiles: a JOINT grout joint between pieces (DECISIONS 5j)" },
+	{ "%.Tile_[%d%.%-]+_[%d%.%-]+$", "floor tiles: a JOINT grout joint between pieces (DECISIONS 5j)" },
+}
 
 local function vec(v)
 	return { v.X, v.Y, v.Z }
@@ -65,11 +89,15 @@ for _, root in roots do
 					axes = { vec(cf.XVector), vec(cf.YVector), vec(cf.ZVector) },
 					size = vec(p.Size),
 					key = p.Material.Name .. " " .. p.Color:ToHex(),
+					structural = p:GetAttribute(Kit.STRUCTURAL) == true,
+					material = p.Material.Name,
 				})
 			end
 		end
 	end
-	local res = Kit.Joint.audit(records, { up = { 0, 1, 0 }, skip = exempt })
+	local res = Kit.Joint.audit(records, { up = { 0, 1, 0 }, skip = function(r)
+		return not Kit.Joint.member(r) or exempt(r)
+	end })
 	local j = res.joints
 	table.insert(out, "root " .. root:GetFullName())
 	table.insert(out, string.format("parts %d  members %d  families %d", res.records, res.members, res.families))
