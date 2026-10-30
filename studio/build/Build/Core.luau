@@ -1,9 +1,9 @@
 -- Core constructor: the core's board-formed outer walls on one floor with their doors, and
--- the lift lobby inside (dark stone walls, floor and low ceiling with its downlight, brass lift
--- doors). Structure, locked (Kit.structural): the walls, the lift lobby, the lobby floor and the
--- closed service-lift and fire doors; the core door's pocket leaves and the lift doors' leaves (they
--- open: ServerScriptService.DalbitLifts switches their collision and each client slides them) stay
--- editable.
+-- the lift lobby inside (dark stone walls, floor and low ceiling with its dim fill, brass lift
+-- doors, a spot on each lift door: Kit.LiftHall). Structure, locked (Kit.structural): the walls,
+-- the lift lobby, the lobby floor and the closed service-lift and fire doors; the core door's
+-- pocket leaves and the lift doors' leaves (they open: ServerScriptService.DalbitLifts switches
+-- their collision and each client slides them) and the spots' carriers stay editable.
 -- Mirror of studio/build/Build/Core.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Walls = require(script.Parent.Walls)
@@ -99,10 +99,22 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 	end
 	local ceiling = Kit.box(lobby, "LobbyCeiling", lx0 - lw, ly0, zCeil, lx1 + lw, ly1 + lw, zCeil + D.LOBBY_CEILING_T,
 		F.LobbyWall)
-	Kit.light(ceiling, "LobbyCeiling")
+	Kit.light(ceiling, "LiftHallFill")
 	for _, part in lobby:GetChildren() do
 		if not liftLeaves[part] then
 			Kit.structural(part)
+		end
+	end
+	-- a door spot over each lift door (Kit.LiftHall; light, so after the lock): on the ceiling DOOR_SET out from the
+	-- leaves' hall face (they stand on the wall's centre line), aimed at the door's foot on that face
+	local LH = Kit.LiftHall
+	for _, w in side do
+		local out = w.c0 < lx0 and 1 or -1
+		local face = (w.c0 + w.c1) / 2 + out * D.LEAF_T / 2
+		for _, o in liftDoors do
+			local a = (o[1] + o[2]) / 2
+			LH.spot(lobby, "LiftDoorSpot", Kit.world(face + out * LH.DOOR_SET, a, zFloor + LH.MOUNT_Z),
+				Kit.world(face, a, zFloor))
 		end
 	end
 	leaves.Parent = m

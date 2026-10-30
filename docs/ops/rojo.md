@@ -51,8 +51,8 @@ never start, stop or repoint Rojo.
 | Port | Serves | Into |
 |---|---|---|
 | 34872 | main (the main checkout) | DALBIT, placeId `104997607967276` |
-| 34873 | b1's 5o worktree | TestPlace2, placeId `72231162201649` |
-| 34874 | b4's 6a worktree | TestPlace, placeId `135283198056591` |
+| 34873 | the testplace2 worktree (detached at the user's commit) | TestPlace2, placeId `72231162201649` |
+| 34874 | the testplace worktree (detached at the user's commit) | TestPlace, placeId `135283198056591` |
 
 DALBIT is on 34872 (main) only. The scratch places are described in
 [studio-mcp.md](studio-mcp.md).
@@ -98,3 +98,7 @@ connection ends when Studio closes or `rojo serve` stops.
   [merge-and-record.md](merge-and-record.md).
 - **`require` caches modules for the whole Edit session**: after a sync,
   require a fresh clone ([build.md](build.md)).
+
+## The test places' project files
+
+Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`. Rojo serve does not reload a changed project file: a branch that adds or moves a mapping (a new script file) needs the director to restart that port, and the user then reconnects the place. Tell the director whenever your change adds a mapping, before you rely on it. The same holds for DALBIT on 34872 when such a change merges to main.
