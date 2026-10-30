@@ -99,22 +99,22 @@ CollectionService:GetInstanceAddedSignal(TR.lamp_tag):Connect(addLamp)
 CollectionService:GetInstanceRemovedSignal(TR.lamp_tag):Connect(removeLamp)
 
 -- Whether a lamp is lit at t: car heads green (or an arrow) in their phase's green, amber in its
--- amber, red otherwise; pedestrian heads walk in the P green, don't-walk flashing in its amber (the
--- flash window) and steady otherwise.
+-- amber, red otherwise; pedestrian heads as Seoul's: the green walker steady in the P green and
+-- flashing in its amber (the flash window), the red walker dark then and steady otherwise.
 local function lit(l, t): boolean
 	local rel = (t - l.off) % CYCLE - l.ph.start
 	local c = l.colour
 	local green = rel >= 0 and rel < l.ph.green
-	if c == "green" or c == "arrow" or c == "walk" then
+	if c == "green" or c == "arrow" then
 		return green
 	end
 	local amber = rel >= l.ph.green and rel < l.ph.amber
 	if c == "amber" then
 		return amber
-	elseif c == "red" then
+	elseif c == "walk" then
+		return green or (amber and math.floor(2 * rel * TR.flash_hz) % 2 == 0)
+	elseif c == "red" or c == "dont" then
 		return not (green or amber)
-	elseif c == "dont" then
-		return not green and (not amber or math.floor(2 * rel * TR.flash_hz) % 2 == 0)
 	end
 	return false
 end
