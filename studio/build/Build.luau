@@ -2857,8 +2857,8 @@ end
 -- (each structure, locked: wall cladding, column, floor)
 -- - the glass bar's parked door leaves' pulls (I4, Facade.parkedPanels): a brass bar on standoffs (as a decor door's)
 --   up the leading stile of each leaf's open face;
--- - the exit signs (I7) at HWA_EXIT_SIGNS: an ExitSign light box hung EXIT_SIGN_DROP under the ceiling on two brass
---   rods, "비상구 EXIT" on its face (built-in font, unlit, so it reads as lit);
+-- - the exit signs (I7) at HWA_EXIT_SIGNS: the house's exit sign (Circulation.exitSign) hung EXIT_SIGN_DROP under
+--   the ceiling on its rods, its face toward the sign's plan yaw (north or south);
 -- - a staff-only plate (L4) on the core's north face over the service-lift door.
 -- The bar-lounge wall stays unpanelled (build-design 6 R9: its reading by the bookcase door is b1's call).
 function Zones.Lower.HwaDetail(f)
@@ -2966,32 +2966,12 @@ function Zones.Lower.HwaDetail(f)
 	flush(f)
 	-- exit signs
 	m, flush = Kit.chunk("ExitSigns")
-	local zTop = zC - D.EXIT_SIGN_DROP
-	local sw, sh = D.EXIT_SIGN_W, D.EXIT_SIGN_H
+	local zFoot = zC - D.EXIT_SIGN_DROP - D.EXIT_SIGN_H
 	for _, e in Plan.HWA_EXIT_SIGNS do
 		local x, y, yaw = e[1], e[2], e[3]
-		local box = Kit.boxAt(m, "ExitSign", x, y, zTop - sh / 2, sw, D.EXIT_SIGN_T, sh, yaw, F.ExitSign)
-		-- the rods stand half the sign's height in from its ends
-		local ux, uy = math.cos(math.rad(yaw)), math.sin(math.rad(yaw))
-		local ra = (sw - sh) / 2
-		for _, k in { -1, 1 } do
-			local rx, ry = x + k * ux * ra, y + k * uy * ra
-			Kit.cylinder(m, "ExitSignRod", rx, ry, zTop, zC, D.EXIT_SIGN_ROD_R, F.HwaTrim, decor)
-		end
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Front
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = D.PLAQUE_PPS
-		gui.LightInfluence = 0
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = P.Invisible.Transparency
-		label.Text = "비상구 EXIT"
-		label.Font = D.SIGN_FONT
-		label.TextSize = D.EXIT_SIGN_TEXT * D.PLAQUE_PPS
-		label.TextColor3 = F.HwaThrow[2]
-		label.Parent = gui
-		gui.Parent = box
+		assert(yaw == Fitout.FACING.N or yaw == Fitout.FACING.S, "HWA_EXIT_SIGNS: a sign faces north or south")
+		local out = yaw == Fitout.FACING.N and 1 or -1
+		Build.Circulation.exitSign(m, "x", x, y - out * D.EXIT_SIGN_T / 2, out, zFoot, zC)
 	end
 	flush(f)
 	-- the staff-only plate over the service-lift door
