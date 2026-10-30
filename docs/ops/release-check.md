@@ -83,6 +83,10 @@ ride streams the destination in (`RequestStreamAroundAsync`), a long teleport do
    `ReplicatedStorage.SkySync` Cue reads Night; after 25 s the client's `Lighting.ClockTime` equals
    `SkySync.Keys.Night:GetAttribute("ClockTime")` and holds. Then `("RainCue", "On")`: RainStart is set.
    Then `("Cue", "Cycle")` and `("RainCue", "Auto")`: Cue Cycle, CycleStart unchanged.
+   Then the staff teleport, 1 s apart, `("Teleport", key)` for each key of `SkySync.Panel`'s `Teleports` (G, 150,
+   151, 181). Pass: each lands in that floor's lift lobby, the character's root over `Kit.Lifts.Floors[key].teleport`
+   (plan 61.5, 134 at the floor's level), with the screen faded out and back; fired again while the player's `LiftCar`
+   attribute is set (standing in a car), it is refused: no fade and no move.
 7. **The NPC lift rides (server)**: start a watcher that counts the rides no player is in, by whether they start at the
    street floor (a party arriving) or end at it (a party leaving); 1.4 reads it.
    ```lua
