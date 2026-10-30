@@ -167,6 +167,17 @@ docs/HANDOFF.md; docs/ROADMAP.md; the place README in full; docs/DECISIONS.md (F
    - Allowed: reading the repo and mirrors, part estimates per furniture piece read from the mirrors' constructors, plan prototypes in that worktree's render_plan.py (both checks pass; a crop per proposal), notes in docs/detail-notes/5c3/. Not allowed: any Studio call (b1 holds the place), place writes, Play mode, captures, edits on main or on b1's branches. render_plan.py stays a prototype on 5c3-layout until 5c2 lands.
    - Survey the main floor and everything else in §2's 5c3 list (items 1, 2, 7, 8, 9 and item 10's 5c3 catalogue picks), then send the director the §5 list for 5c3 as numbered questions (options, a recommendation, the reasoning, crops and checks, the part budget against the 80,000 cap after 5c2's projected total). The director asks the user in rounds of up to four.
    - Item 9's restrooms (one pair per floor beside each lift lobby) touch the lower floor too: propose the lower pair against 5c2's plan, and flag any overlap with 5c2's build for the director.
+23. 5c3 rounds 1 and 2 (the user, 2026-10-30; b2's docs/detail-notes/5c3/questions.md on `5c3-layout` 0fae432, crops in docs/detail-notes/5c3/crops/; against-rec marked):
+   1. Restrooms: **all lift-shaft options rejected** (the user: "Your options make no sense. An elevator is not a washroom"). The lifts stay lifts. b2 re-proposes one pair per floor from real floor space outside the lift shafts (back of house, the SVC room, the kitchen side, the lounge edge, or the west rooms), with crops and both checks, and the director asks again.
+   2. East wing: **banquette + window bar** (rec): eight 6-tops on a banquette on the portal glass, eight 2-tops down the middle, a 34-stool window bar on the east glass. This amends F9.
+   3. The hall moon: **round, backlit** (rec), in the light shaft's cream Fabric; a third README §8 curve exception.
+   4. **Celadon added** (rec): Celadon { SmoothPlastic, rgb(150, 178, 158) }, Reflectance 0.15 (a new §7 accent; the user's yes to the palette change).
+   5. Terrace: **glow plus about 6 real lights along the strings** (against rec: glow only); heaters as embers under a grille with one unshadowed light each. A §9 exception.
+   6. Floor signs: **150층 / 151층** (rec).
+   7. ECLIPSE signs: **English only** (against rec: 이클립스).
+   8. C4/C5 taps and mirror: **at the C9 coffee bar** (rec), the two-tap tower (한빛 HANBIT, 구름 GURUM) and a brass-framed mirror.
+   9. G5 pebbles: b2's call (rec: skip).
+   b2's own decisions listed in questions.md stand and are shown at the end review.
 ## 3. Values and code rules (binding)
 - Layout goes in render_plan.py first. Both checks must pass (column clearance ≥ 6, exact walkability with a target for every new seat group), then re-render, then export_luau.py. Plan.luau is generated only.
 - Furniture dimensions go in Kit.Detail, each with a reason, derived from existing values where they relate (seat heights, table heights for R15). Build code holds no numeric literals beyond the allowed kinds (README; the phase 4 brief §3 lists them). Grep EVERY module for literals, Context included.
