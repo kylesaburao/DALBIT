@@ -179,6 +179,7 @@ docs/HANDOFF.md; docs/ROADMAP.md; the place README in full; docs/DECISIONS.md (F
    8. C4/C5 taps and mirror: **at the C9 coffee bar** (rec), the two-tap tower (한빛 HANBIT, 구름 GURUM) and a brass-framed mirror.
    9. G5 pebbles: b2's call (rec: skip).
    b2's own decisions listed in questions.md stand and are shown at the end review.
+24. The HWA floor inlay at the stair foot reads the wrong way (the user, 2026-10-30: "At the bottom of the staircase there is a floorplate that reads \"HWA\". It should read in the direction for people coming down the staircase. Right now, it looks rotated orthogonal to the axis of travelling on the staircase"). Turn the lettering so it reads upright to someone walking down the stair and off its foot (Plan HWA_INLAY / HWA_INLAY_S). Any other floor zone-name inlay follows the same rule: it reads upright along the main direction people arrive from. Fixed in 5c2 by b1 (lower floor).
 ## 3. Values and code rules (binding)
 - Layout goes in render_plan.py first. Both checks must pass (column clearance ≥ 6, exact walkability with a target for every new seat group), then re-render, then export_luau.py. Plan.luau is generated only.
 - Furniture dimensions go in Kit.Detail, each with a reason, derived from existing values where they relate (seat heights, table heights for R15). Build code holds no numeric literals beyond the allowed kinds (README; the phase 4 brief §3 lists them). Grep EVERY module for literals, Context included.
