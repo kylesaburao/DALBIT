@@ -101,16 +101,22 @@ local function onFace(m, name, f, a0, a1, d0, d1, z0, z1, finish)
 	return Kit.box(m, name, math.min(xa, xb), math.min(ya, yb), z0, math.max(xa, xb), math.max(ya, yb), z1, finish, OPT)
 end
 
--- Fin positions along a face of half length h, every `step`, corners excluded; `skip` drops
--- positions on another fin family's grid.
+-- Fin positions along a face of half length h, every `step`, corners excluded. `skip` is another
+-- fin family's step on the same face: the positions then split each of its bays evenly and leave
+-- out its own positions, so no member sits inside one of its fins.
 local function finPositions(h, step, skip)
 	local out = {}
 	local n = math.floor(2 * h / step + 0.5)
+	local per = 1
+	if skip then
+		local bays = math.max(1, math.floor(2 * h / skip + 0.5))
+		per = math.max(1, math.floor(n / bays + 0.5))
+		n = bays * per
+	end
 	local s = 2 * h / n
 	for i = 1, n - 1 do
-		local a = -h + i * s
-		if not skip or math.abs((a + h) / skip - math.floor((a + h) / skip + 0.5)) > 1e-6 then
-			table.insert(out, a)
+		if not skip or i % per ~= 0 then
+			table.insert(out, -h + i * s)
 		end
 	end
 	return out
@@ -439,15 +445,16 @@ local function ring(m, name, p, grow, depth, z0, z1, finish)
 end
 
 -- Vertical fins on face f every `step` (corners excluded; with `clear`, none within clear * f.h of
--- the face centre, where another piece of the outline covers it), `w` wide, d0..d1 out from the
--- face, from z0 to z1, split like plate.
-local function louvres(m, name, f, z0, z1, step, w, d0, d1, finish, clear)
+-- the face centre, where another piece of the outline covers it; with `skip`, another family's
+-- fin step on the face, none on its fins: finPositions), `w` wide, d0..d1 out from the face, from
+-- z0 to z1, split like plate.
+local function louvres(m, name, f, z0, z1, step, w, d0, d1, finish, clear, skip)
 	if z1 <= z0 then
 		return
 	end
 	local n = math.ceil((z1 - z0) / MAX_PART)
 	local h = (z1 - z0) / n
-	for _, a in finPositions(f.h, step) do
+	for _, a in finPositions(f.h, step, skip) do
 		if not clear or math.abs(a) >= clear * f.h then
 			for i = 0, n - 1 do
 				onFace(m, name, f, a - w / 2, a + w / 2, d0, d1, z0 + i * h, z0 + (i + 1) * h, finish)
@@ -850,7 +857,7 @@ function designs.jade_pagoda(k, D)
 	end })
 	for _, f in faces(c, base.hx, base.hy) do
 		louvres(k.m, "Fin", f, G, D.base_top, T.fin_step, T.fin_w, -T.fin_d, 0, P.Fin)
-		louvres(k.dm, "Mullion", f, G, D.base_top, D.mullion, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin)
+		louvres(k.dm, "Mullion", f, G, D.base_top, D.mullion, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin, nil, T.fin_step)
 	end
 	local zTop = t.top - D.finial.h
 	local wsum = 0
@@ -1314,7 +1321,7 @@ local function slabTower(k, D, p, top, setbacks, crown)
 		plate(k.m, "Glass", q, z0, z1, F.TowerGlass, -T.glass_in)
 		for _, f in faces(q.c, q.hx, q.hy) do
 			louvres(k.m, "Fin", f, z0, z1, T.fin_step, T.fin_w, -T.fin_d, 0, P.Fin)
-			louvres(k.dm, "Mullion", f, z0, z1, D.mullion, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin)
+			louvres(k.dm, "Mullion", f, z0, z1, D.mullion, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin, nil, T.fin_step)
 		end
 		local z = z0 + FLOOR
 		while z < z1 do
@@ -1357,7 +1364,11 @@ end
 function designs.sky_park(k, D)
 	local c, t = k.c, k.t
 	local sl = {}
-	for _, q in D.slabs do
+	for i, q in D.slabs do
+		if i > 1 then
+			k.flush()
+			k.open("Shaft")
+		end
 		local p = { c = { c[1] + q.x * k.hx, c[2] + q.y * k.hy }, hx = q.w * k.hx, hy = q.d * k.hy }
 		slabTower(k, D, p, math.floor(q.top * t.top / FLOOR) * FLOOR, q.setbacks, q.crown)
 		table.insert(sl, p)
@@ -1399,7 +1410,11 @@ end
 -- inside, planting along the floor, and a roof garden.
 function designs.conservatory_ring(k, D)
 	local c, t = k.c, k.t
-	for _, q in D.towers do
+	for i, q in D.towers do
+		if i > 1 then
+			k.flush()
+			k.open("Shaft")
+		end
 		local p = { c = { c[1] + q.x * k.hx, c[2] + q.y * k.hy }, hx = q.s * k.hx, hy = q.s * k.hx }
 		slabTower(k, D, p, math.floor(q.top * t.top / FLOOR) * FLOOR, q.setbacks, q.crown)
 	end
