@@ -4550,7 +4550,7 @@ Kit.Lifts = {
 	-- sound (5d owns sound: b3 picks the ride's hum and the arrival chime)
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
-	Chime = Kit.Sound.Assets.LiftDing.id, -- the arrival chime's asset id (0: no chime): the lobbies' lift chime
+	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
 	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the screen, so it scales on
 	-- every screen and stays a thumb's size on a phone
 	Hud = {

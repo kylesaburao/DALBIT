@@ -54,7 +54,7 @@ local function rect(xa: number, ya: number, xb: number, yb: number): { number }
 end
 
 -- Car i behind door (a Lifts.doors entry) in shaft s (Lifts.shaft), its floor at z, into folder. Returns its record:
--- { name, model, cab, leaves, hum, chime (nil without an asset), zone, zoneSize (the doorway, in the Cab's frame) }.
+-- { name, model, cab, leaves, hum, chime, zone, zoneSize (the doorway, in the Cab's frame) }.
 function LiftBuild.car(folder: Instance, i: number, door, s, z: number)
 	local m, flush = Kit.chunk(L.CarName .. i)
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -104,13 +104,8 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number)
 	-- the hum loops while Lifts plays it, through a ride
 	local hum = Kit.Audio.player(cab, L.Hum, true, false, "Hum")
 	Kit.Audio.wire(cab, hum, emitter)
-	-- the chime's slot: an AudioPlayer that plays once b3 picks its asset (Kit.Lifts.Chime)
-	local chime = Instance.new("AudioPlayer")
-	chime.Name = "Chime"
-	if L.Chime ~= 0 then
-		chime.Asset = "rbxassetid://" .. L.Chime
-	end
-	chime.Parent = cab
+	-- the arrival chime, a one-shot Lifts plays as the doors open
+	local chime = Kit.Audio.player(cab, L.Chime, false, false, "Chime")
 	Kit.Audio.wire(cab, chime, emitter)
 	-- the leaves, in the front wall's middle as the landing's are in theirs
 	local axis = Kit.world(0, 1, 0) - Kit.world(0, 0, 0)
@@ -132,7 +127,7 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number)
 		cab = cab,
 		leaves = leaves,
 		hum = hum,
-		chime = if L.Chime ~= 0 then chime else nil,
+		chime = chime,
 		zone = cab.CFrame:ToObjectSpace(CFrame.new(zoneCentre)),
 		zoneSize = Vector3.new(d[3] - d[1], Plan.DOOR_H, d[4] - d[2]),
 	}
