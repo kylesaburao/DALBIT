@@ -35,7 +35,8 @@
 -- product over AvoidCone). It updates every Tick seconds.
 --
 -- stats: walkTicks (walk updates) and slowTicks (those of them, after a path's first, with the walker under MovingSpeed
--- short of its goal: stopped mid-walk, by a blocker or a stall).
+-- short of its goal: stopped mid-walk, by a blocker or a stall); paths (ComputeAsync calls: a walk's first and each
+-- re-plan), raycasts (floorUnder's and floorBy's), overlaps (clear's box queries) and approaches (calls).
 --
 -- cfg: AgentRadius, AgentHeight, WaypointSpacing, WaypointLookahead, StuckTime, WaypointReach (a step off a seat's
 -- arrival), ProgressMin, BlockedTime, Tick, AvoidRadius, AvoidCone, AvoidStep, MovingSpeed, ApproachGap (past a seat's
@@ -52,7 +53,7 @@ local NpcBody = require(script.Parent:WaitForChild("NpcBody"))
 
 local NpcWalk = {}
 
-NpcWalk.stats = { walkTicks = 0, slowTicks = 0 }
+NpcWalk.stats = { walkTicks = 0, slowTicks = 0, paths = 0, raycasts = 0, overlaps = 0, approaches = 0 }
 
 local function flat(p)
 	return Vector3.new(p.X, 0, p.Z)
@@ -74,6 +75,7 @@ function NpcWalk.floorUnder(p, above, cfg)
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	rayParams.FilterDescendantsInstances = cfg.FloorExclude
+	NpcWalk.stats.raycasts += 1
 	local hit = workspace:Raycast(p + Vector3.new(0, above, 0), Vector3.new(0, -(above + cfg.FloorProbe), 0), rayParams)
 	if hit and not hit.Instance:IsA("Seat") then
 		return hit.Position
@@ -88,6 +90,7 @@ function NpcWalk.clear(p, cfg): boolean
 	params.RespectCanCollide = true
 	local h = cfg.AgentHeight - cfg.StandStep
 	local box = CFrame.new(p + Vector3.new(0, cfg.StandStep + h / 2, 0))
+	NpcWalk.stats.overlaps += 1
 	return #workspace:GetPartBoundsInBox(box, Vector3.new(cfg.StandRoom, h, cfg.StandRoom), params) == 0
 end
 
@@ -100,6 +103,7 @@ local function sees(seat, p, cfg)
 	params.RespectCanCollide = true
 	local up = Vector3.new(0, cfg.AgentHeight / 2, 0)
 	local from = seat.Position + up
+	NpcWalk.stats.raycasts += 1
 	return workspace:Raycast(from, p + up - from, params) == nil
 end
 
@@ -121,6 +125,7 @@ end
 -- next StandRoom further out, StandDirs points each: a seat inside a bench or booth is reached from its open end).
 -- Empty when there is none.
 function NpcWalk.approaches(seat, cfg)
+	NpcWalk.stats.approaches += 1
 	local cf, size = seat.CFrame, seat.Size
 	local out = {}
 	local function try(off)
@@ -256,6 +261,7 @@ function NpcWalk.walkTo(npc, goal, reach, through)
 	-- the stuck clock: the last progress, kept across re-plans
 	local progressed = os.clock()
 	while true do
+		NpcWalk.stats.paths += 1
 		local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
 		if not ok or path.Status ~= Enum.PathStatus.Success then
 			npc.humanoid:MoveTo(npc.root.Position)
