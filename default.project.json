@@ -468,6 +468,10 @@
           "$path": "studio/lifts/Rumble.luau",
           "$ignoreUnknownInstances": true
         },
+        "LiftGui": {
+          "$path": "studio/lifts/LiftGui.luau",
+          "$ignoreUnknownInstances": true
+        },
         "LiftClient": {
           "$path": "studio/lifts/LiftClient.client.luau",
           "$properties": {
