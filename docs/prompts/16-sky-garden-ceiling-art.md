@@ -16,7 +16,16 @@ Read first: CLAUDE.md, docs/HANDOFF.md, docs/BUILDER.md (the process rules at th
 4. Method: **a parts mosaic** (rec): a grid of thin glowing tiles, one colour each, forming the painting; no uploads.
 This is an exception to README §1's no-neon and one-warm-colour rules, for this ceiling only; record it in the README and DECISIONS.
 
-5. Research and detail (the user, 2026-10-30: "Yes after publish, ask it to spend a lot of time on the detail and research on actual Korean art of the style"): research real sansuhwa first (Jeong Seon's true-view landscapes, An Gyeon, Kim Hong-do, Sim Sa-jeong; wash gradation, texture strokes, mist planes, the high vantage, 여백, the ink-and-pale-colour palette; how such work is lit at night today) into docs/detail-notes/5g/ink-research.md with sources; compose from a named reference; choose the tile size so strokes and gradations read from the garden floor and spend the parts the detail needs within the cap; previews at two tile sizes to the user before building. Quality over speed.
+5. Research and detail (the user, 2026-10-30: "Yes after publish, ask it to spend a lot of time on the detail and research on actual Korean art of the style"): research real sansuhwa first (Jeong Seon's true-view landscapes, An Gyeon, Kim Hong-do, Sim Sa-jeong; wash gradation, texture strokes, mist planes, the high vantage, 여백, the ink-and-pale-colour palette; how such work is lit at night today) into docs/detail-notes/5g/ink-research.md with sources; compose from a named reference; choose the tile size so strokes and gradations read from the garden floor and spend the parts the detail needs within the cap; previews at two tile sizes to the user before building. Quality over speed. The research runs on several Sonnet subagents with online search in parallel, one per strand (the user: "It should use multiple agents, and online research through sonnet"), synthesized by b2.
+
+## 1a. The lighting (the user's interview, 2026-10-30, all as rec)
+6. Brightness: **bold, like the photo**: a strong luminous ceiling that reads from the street and the other towers, softer than the club; the pale washes glow, the dark ink stays dark.
+7. Spill: **soft**: a few hidden lights tint the deck, pool and guards faintly in the art's tones, so the ceiling reads as the garden's light at night.
+8. Drift: **moonlit to dawn**: cool silver-blue washes after dusk, deepening toward midnight, warming with faint ochre and rose before sunrise; from the shared sky clock.
+9. Day and weather: **painted by day, mist in rain**: by day no glow, an ink painting on pale paper in daylight; it wakes with the city lights at dusk; in night rain it dims a little and softens.
+10. Source: **a backlit panel**: an even glow behind the whole surface, like lit silk, with thin dark seams between panels like silk mounts.
+11. Edge: **a brass frame line**: a thin brass reveal round the art and round the core and columns, like a scroll's mount.
+12. The garden's own lights: **dimmed a touch at night** so the ceiling leads, still safe to walk.
 
 ## 2. Who holds what
 - Offline now, in your own worktree off main; b1 [8c45f3] owns SkyGarden.luau and the garden plan, so agree with b1 where the soffit is and whether the art is its own constructor (recommended: its own module, its own plan block). DALBIT is held by b3 for the release check, then the user publishes; your place slot comes after the publish. TestPlace (b4's) or TestPlace2 (b1's) for a Studio look, with their owner's okay.
@@ -31,3 +40,11 @@ Delegate per docs/ops/subagents.md; Play on Sonnet.
 ## 4. Questions and gates
 Questions to the director, numbered, with a recommendation. Lean gate: builds clean, the part total under the cap, joints and coplanar on the new model, one Sonnet Play look at noon and at night, two captures.
 ````
+
+## Answers on the v3 previews (the user, 2026-10-30, all as rec)
+1. Tile size **1 stud** (about 8k parts).
+2. **Pre-stretched for the deck**: compressed anamorphically along the deck's view line so it reads as an upright landscape from the deck eye; some squash from directly below is accepted.
+3. **Fainter seams**: the panel joints thin and near the paper tone.
+4. **Night glow warmer and softer**: a dimmer warm-cream silk glow, lantern-like, not cool near-white.
+5. The pre-stretch (answer 2) is withdrawn: an anamorphosis reads from one point only, and here that point is inside a column with the lift core in front of it (b2's renders). The user (2026-10-30, rec) chose **v4, not stretched**: the v3 medallion with the moon over the north peak, the pavilion and pines in a mist clearing near the middle, faint seams, a red seal; about 7.7k parts.
+6. Night glow **about 25% brighter** than the dimmed preview (rec), the same warm lantern-cream tone.

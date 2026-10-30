@@ -1,0 +1,50 @@
+# Prompt 18: quality of life (phase 5q)
+
+Written by the director session (`k-bbq-roblox-5c2-bf`) from the user's interview of 2026-10-30. The user: "Elaborate out some other ideas like the QoL work being done right now". Builders: b3, b4 and b2, each after its current queue.
+
+````text
+This brief covers phase 5q: player settings, wayfinding, staff tools and general polish. Each builder does only its own items (§2).
+
+Read first: docs/HANDOFF.md, docs/BUILDER.md (the process rules at the top), this brief, studio/Workspace.README.lua, and docs/ops/studio-mcp.md (test places for building and gating; DALBIT only for the apply step).
+
+## 1. The user's answers (2026-10-30)
+Every new UI follows the standing screen-UI rule (docs/ops/rules.md, "Screen UI"): the lift HUD's design language from the shared Kit.Display values (b3 defines them), working on phones.
+1. **Player settings**: a gear button opening a settings panel. Each player's choices persist on their own client through a small DataStore-backed attribute set by the server.
+   - Volume sliders for three groups: music (the DJs, the club, HWA's music), ambience (walla, rain, street, garden) and effects (lift chime and hum, grill, UI). They scale SoundGroups and never touch the zone mix's own values.
+   - Reduce motion: turns off the lift camera rumble and dims ECLIPSE's strobes and fast laser flashes for that player only.
+   - A mobile sprint button: an on-screen run toggle on touch devices at Kit.Player.SprintScale, hidden on keyboards.
+2. **Wayfinding: directory boards** in every lift hall (G, 150, 151, 181), lit in the lift displays' style, listing each floor's venues in Korean and English. No zone toasts, minimap or player teleport (not chosen).
+3. **Staff tools** in the STAFF panel (isStaff, re-checked on the server, Staff.gap rate limit; chat commands beside /sky, /rain and /tp):
+   - Music controls per venue (HWA, the hall DJ, ECLIPSE): skip, pause and resume, pick a track. Server-wide, kept in step with the cue maps.
+   - Crowd level: Low, Normal or Busy, scaling the NPC customer count, with the seat reserve for players intact.
+   - Announcement banner: a short typed message shown to all players as an LED banner for a Kit duration, text-filtered through TextService.
+   - Event mode: one button that sets night, plays party tracks in the hall and ECLIPSE, sets the crowd to Busy and fills the club; pressed again, it restores the previous state.
+4. **Polish**:
+   - A loading screen: the 달빛 DALBIT wordmark (no middle dot) over the night skyline while the world streams in around the spawn, fading out when it's ready (ReplicatedFirst).
+   - Sit on any seat: a ProximityPrompt on every free player-usable seat (tables, booth benches with the slide, bar stools, the lobby benches, garden benches). Hidden while it's occupied or NPC-reserved; never takes a seated player's spot.
+   - An emote wheel: a radial menu of the 6a and 6e custom animations suitable for players (cheers, toast, the dance moves), plus the default emotes; stops on movement.
+   - Photo mode: hide all UI, a free camera bounded to a radius around the character, slow speed and FOV controls, exit on a key or button.
+
+## 2. Who does what
+- **b3**: 1 (settings, volume, reduce motion, mobile sprint), 3 (music controls, announcement banner, event mode; the crowd-level server hook comes from b4), 4 loading screen.
+- **b4**: 2 (directory boards, with the lift displays), 3 crowd level (the NPC side and the panel row, with b3), 4 sit on any seat, 4 emote wheel.
+- **b2**: 4 photo mode, after the ceiling art.
+Coordinate shared pieces directly: Kit.Display (b3), the STAFF panel layout (b3), the seat reservations (b4).
+
+## 3. Gates (lean)
+luau-analyze clean, the offline tests passing; built and gated in your test place (TestPlace for the Building, TestPlace2 for the full world); one Sonnet Play run for your items, with captures of each new UI; then merge to main, a DALBIT glance and a SAVE POINT. Script-only items go live through Rojo. Directory boards that are part of the Building need a rebuild slot from the director.
+
+## 4. Questions and report
+Design questions go to the director as numbered questions with a recommendation. Report each item's commit and its Play result.
+````
+
+## 5. Answers after the brief (the user, 2026-10-30)
+1. Event party music: ECLIPSE plays DarkTechno, DarkHouse and TechnoPulse; b3 picks 2-3 upbeat house tracks for the hall for the user to audition, ECLIPSE's set the fallback (rec).
+2. Loading screen: the LED wordmark on black glass (rec).
+3. The club fill (the user's own answer: "Every Dances, Extra Dancers, and more characters dressed in Rave, Clubbing attire"): every club NPC dances; extra event-only dancers; a new rave and clubbing look set (catalogue items, the Sonnet look-check). By b4 through a hook event mode calls.
+4. Reduce motion also zeroes ECLIPSE's camera shake (the director's call).
+5. Music controls for the hall, HWA and ECLIPSE only (the director's call).
+6. A new ECLIPSE track without a cue map warns and runs on the loudness detector (the user: "In general music should have the metadata generated; if it isn't, it should fall back to the old logic").
+7. The looks lean to nightlife (the user, 2026-10-30: "In general, Eclipse club NPCs should read more as Ravers and Clubbers. If that means you need to adjust the global and club ratio, do so. DALBIT is intended more for nightlife"): ECLIPSE always draws from the rave and clubbing look set; the house pool shifts to going-out evening wear; the street stays a city mix with some night-out looks. By b4 with item 3.
+   Refined (the user, 2026-10-30: "Upscale Nightlife"): polished going-out wear, sleek black, tailored pieces, statement jackets, designer-feeling club looks without brands; not grungy festival wear.
+8. The VIP dance spot (the user, 2026-10-30, a screenshot: "The middle standing area in the VIP section can also serve as a dancing platform for a smaller amount of NPCs"): 4-6 ClubLife dancers (rec), always, with more in event mode (rec), in the general club look (against rec: a VIP subset), on a lit floor inlay pulsing on the cue map (against rec: lighting only; a Building change). Dancers by b4, the inlay and its pulse by b3.

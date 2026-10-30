@@ -42,11 +42,16 @@
 --                                stops; the chime plays
 -- Every Scan s: who is in each Cab (occupied; each player's LiftCar attribute) and who stands in each open or closing
 -- doorway (blocked).
+-- The buttons (LiftBuild's panels) are lit here, on the server, which replicates: the ring's finish
+-- (Kit.Finish.LiftButtonLit, else LiftButtonRing) and the mark full Led (else dimmed by Kit.Display.LedDim). A call
+-- panel's while its bank's hall call waits at its floor; a car panel's floor button while that floor is one of the
+-- car's calls (a player's or an NPC ticket's), its open button while the doors open and its close button while they
+-- close.
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
---     per floor; LeafTag, DisplayTag, PlayerAttribute, ArrowUp, ArrowDown, OpenText, CloseText, DisplayArrow,
---     DisplaySplit, RideFar; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; Font, PanelColor (the lobby's stone),
+--     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, ArrowUp, ArrowDown, OpenText, CloseText, RideFar;
+--     every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; Font, PanelColor (the lobby's stone),
 --     TextColor (its brass).
 --   Cars.<car> (Configuration per car): Bank; Floor (where it stands; a ride's start floor while riding), Dir (1, -1,
 --     0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); DoorState (Closed, Opening, Open, Closing),
@@ -55,8 +60,12 @@
 --   LiftRequest (RemoteEvent): client -> server (car, action, floor), action "Floor" (with floor), "Open" or "Close";
 --     honoured only while the player's root is inside that car's Cab.
 --   Leaves (tagged LeafTag): LiftCar, LiftSlide (the world offset fully open), and LiftFloor (a landing's) or LiftShut
---     (a car's: its shut CFrame in its Cab's frame). Displays (tagged DisplayTag): LiftCar. Call panels: Lit.
---   Players: the LiftCar attribute (Kit.Lifts.PlayerAttribute) while their character's root is in a Cab.
+--     (a car's: its shut CFrame in its Cab's frame). Displays (tagged DisplayTag): LiftCar. Call panels (tagged
+--     CallTag): Lit.
+--   Players: the LiftCar attribute (Kit.Lifts.PlayerAttribute) while their character's root is in a Cab (the Scan).
+--     A player with it set is a rider: their client turns every call panel's prompt off, and the server ignores a call
+--     panel triggered by them. The NPCs' tickets call through Dispatch, not the prompts, so riders' calls alone are
+--     ignored.
 -- Mirror of studio/lifts/Lifts.luau in the project folder (ServerScriptService.DalbitLifts.Lifts).
 local Lifts = {}
 
@@ -125,6 +134,9 @@ end
 --   front, back    the car's outer faces (x); frontIn: the front wall's inner face, the door line; backIn: the back
 --                  wall's inner face
 --   y0, y1         the car's sides (y), yIn0 and yIn1 the side walls' inner faces
+--   leaves         the car's two door leaves along y, { {a0, mid}, {mid, a1} }: butted at the door's middle with no
+--                  joint, so the shut doors leave no sightline out of the cab; each as wide as the jamb beside it
+--                  (open, it parks in that jamb, COPLANAR_SET past it: LiftBuild.slide)
 function Lifts.shaft(plan, door, cfg)
 	local out = -door.inward
 	local front = door.face + out * (plan.LOBBY_WALL + cfg.CarGap)
@@ -141,6 +153,7 @@ function Lifts.shaft(plan, door, cfg)
 		y1 = y1,
 		yIn0 = y0 + cfg.CarWall,
 		yIn1 = y1 - cfg.CarWall,
+		leaves = { { door.a0, door.mid }, { door.mid, door.a1 } },
 	}
 end
 
@@ -190,7 +203,7 @@ local DOORS = Lifts.doors(Plan)
 
 -- LiftRequest's actions and the door states (Dispatch's), shared with LiftClient
 local ACTION_FLOOR, ACTION_OPEN, ACTION_CLOSE = "Floor", "Open", "Close"
-local OPEN, OPENING, CLOSED = "Open", "Opening", "Closed"
+local OPEN, OPENING, CLOSING, CLOSED = "Open", "Opening", "Closing", "Closed"
 -- the car state attributes LiftClient reads, in Dispatch.state's terms
 local STATE_KEYS = {
 	Floor = "floor", Dir = "dir", Riding = "riding", RideFrom = "from", RideTo = "to", RideT0 = "t0",
@@ -312,8 +325,40 @@ local function onEvent(e)
 	end
 end
 
--- the car's state attributes, each set only when it changes; an empty car standing at another floor (summoned) is
--- moved there first
+-- a button (LiftBuild's { ring, marks }) lit or at rest: its ring's finish, and its mark full Led or dimmed
+local function light(button, lit: boolean)
+	Kit.finish(button.ring, if lit then Kit.Finish.LiftButtonLit else Kit.Finish.LiftButtonRing)
+	local dim = if lit then 0 else Kit.Display.LedDim
+	for _, mark in button.marks do
+		if mark:IsA("TextLabel") then
+			mark.TextTransparency = dim
+		else
+			mark.BackgroundTransparency = dim
+		end
+	end
+end
+
+-- the car panel's buttons from its state s: a floor's lit while it is one of the car's calls, open while the doors
+-- open, close while they close; each set only when it changes
+local function carButtons(car, s)
+	local calls = {}
+	for _, key in s.calls do
+		calls[key] = true
+	end
+	local want = { [car.buttons.open] = s.doors == OPENING, [car.buttons.close] = s.doors == CLOSING }
+	for key, button in car.buttons.floors do
+		want[button] = calls[key] == true
+	end
+	for button, lit in want do
+		if (car.lit[button] or false) ~= lit then
+			car.lit[button] = lit
+			light(button, lit)
+		end
+	end
+end
+
+-- the car's state attributes, each set only when it changes, and its panel's buttons with them; an empty car standing at
+-- another floor (summoned) is moved there first
 local function publish(car)
 	local s = stateOf(car)
 	if not s.riding and s.floor ~= car.at then
@@ -324,6 +369,9 @@ local function publish(car)
 		values[attr] = s[key]
 	end
 	values.Calls = table.concat(s.calls, ",")
+	if values.Calls ~= car.shown.Calls or values.DoorState ~= car.shown.DoorState then
+		carButtons(car, s)
+	end
 	for attr, value in values do
 		if car.shown[attr] ~= value then
 			car.shown[attr] = value
@@ -339,14 +387,16 @@ local function publish(car)
 	end
 end
 
--- the call panels' lamps: lit while their bank has a hall call waiting at their floor
-local function lamps(bank)
+-- the call panels' buttons: lit while their bank has a hall call waiting at their floor
+local function callButtons(bank)
 	for floor, panel in bank.panels do
 		local lit = Dispatch.lit(bank.d, floor)
 		if panel.lit ~= lit then
 			panel.lit = lit
 			panel.part:SetAttribute("Lit", lit)
-			Kit.finish(panel.lamp, if lit then Kit.Palette.Glow else Kit.Finish.LiftDoor)
+			for _, button in panel.buttons do
+				light(button, lit)
+			end
 		end
 	end
 end
@@ -364,7 +414,7 @@ local function scan(t: number)
 			end
 		end
 		local doors = stateOf(car).doors
-		if doors == OPEN or doors == "Closing" then
+		if doors == OPEN or doors == CLOSING then
 			if next(rootsIn(car.cab.CFrame * car.zone, car.zoneSize)) then
 				Dispatch.blocked(car.bank.d, car.name, t)
 			end
@@ -441,8 +491,8 @@ local function clientSide(floors: { string })
 		config:SetAttribute("En_" .. key, f.en)
 	end
 	for _, name in {
-		"LeafTag", "DisplayTag", "PlayerAttribute", "ArrowUp", "ArrowDown", "OpenText", "CloseText", "DisplayArrow",
-		"DisplaySplit", "RideFar",
+		"LeafTag", "DisplayTag", "CallTag", "PlayerAttribute", "ArrowUp", "ArrowDown", "OpenText", "CloseText",
+		"RideFar",
 	} do
 		config:SetAttribute(name, L[name])
 	end
@@ -533,7 +583,7 @@ function Lifts.start()
 			local i = (b - 1) * Plan.LIFTS_PER_BANK + k
 			local car = built.cars[i]
 			car.bank, car.door, car.shaft = bank, DOORS[i], shafts[i]
-			car.at, car.shown, car.landing = L.MAIN, {}, {}
+			car.at, car.shown, car.landing, car.lit = L.MAIN, {}, {}, {}
 			car.state = Instance.new("Configuration")
 			car.state.Name = car.name
 			car.state:SetAttribute("Bank", name)
@@ -546,9 +596,12 @@ function Lifts.start()
 		bank.d = Dispatch.new(cfg, ids, homes)
 		for _, floor in floors do
 			local panel = built.landings[floor].panels[b]
-			bank.panels[floor] = { part = panel.part, lamp = panel.lamp, lit = false }
-			panel.prompt.Triggered:Connect(function()
-				Dispatch.hall(bank.d, floor, now())
+			bank.panels[floor] = { part = panel.part, buttons = panel.buttons, lit = false }
+			-- a hall call, unless the player is a rider (no calls from inside a car)
+			panel.prompt.Triggered:Connect(function(player: Player)
+				if player:GetAttribute(L.PlayerAttribute) == nil then
+					Dispatch.hall(bank.d, floor, now())
+				end
 			end)
 		end
 		banks[b] = bank
@@ -595,7 +648,7 @@ function Lifts.start()
 			for _, car in bank.cars do
 				publish(car)
 			end
-			lamps(bank)
+			callButtons(bank)
 		end
 	end)
 	ready = true

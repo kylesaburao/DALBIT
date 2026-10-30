@@ -19,15 +19,21 @@ steps and its lean Play run are in b1's `docs/detail-notes/5o/place-runbook.md` 
 4. Read and record: `workspace.StreamingEnabled` (true), `workspace.FallenPartsDestroyHeight` (equal to
    `require(game.ServerStorage.DalbitContext.ContextPlan).FALL_Z`), and, each in a `pcall`,
    `game.SoundService.DefaultListenerLocation` (Character), `game.SoundService.AcousticSimulationEnabled` (true),
-   `game.TextChatService.ChatVersion` (TextChatService: the `/sky` commands need it). What `execute_luau` can't read,
+   `game.TextChatService.ChatVersion` (TextChatService: the `/sky` commands need it),
+   `game.StarterPlayer.EnableMouseLockOption` (false: Shift is Sprint's). What `execute_luau` can't read,
    try with `inspect_instance`, else list it for the user (section 4).
-5. **The scripts and leftovers.** `ServerScriptService` holds `DalbitClub`, `DalbitLifts`, `DalbitNpcs`, `DalbitSky`,
-   `DalbitSound` and `DalbitStreets`; `ReplicatedStorage` holds `DalbitClub`, `DalbitLifts`, `DalbitNpcs`, `DalbitSky`
-   and `DalbitSound` (`default.project.json`); `ReplicatedStorage.DalbitLifts` holds only `LiftClient` and `Rumble`;
-   `ServerStorage` holds no `*_Pre5o` backup. `workspace.DalbitContext.SkyGarden` and `workspace.DalbitDistrict` exist.
+5. **The scripts and leftovers.** `ServerScriptService` holds `DalbitClub`, `DalbitLifts`, `DalbitNpcs`, `DalbitPlayer`,
+   `DalbitSky`, `DalbitSound` and `DalbitStreets`; `ReplicatedStorage` holds `DalbitClub`, `DalbitLifts`, `DalbitNpcs`,
+   `DalbitPlayer`, `DalbitSky` and `DalbitSound` (`default.project.json`);
+   `ReplicatedStorage.DalbitLifts` holds only `LiftClient` and `Rumble`; `ServerStorage` holds no `*_Pre5o` backup. `workspace.DalbitContext.SkyGarden` and `workspace.DalbitDistrict` exist.
 6. **The part total is under the cap** ([rules.md](rules.md), "The part cap"): the BaseParts under
    `workspace.Dalbit.Building`, `workspace.DalbitContext` and `workspace.DalbitDistrict`, summed, with the count per
    root recorded.
+7. **The music's metadata (offline, from the repo root on main).** The cues test
+   ([adding-music.md](adding-music.md), section 4) ends `ALL PASS`:
+   `luau studio/club/tests/cues.luau -a "$(cat studio/build/Kit.luau)" "$(cat docs/detail-notes/eclipse-cues/cues.md)" "$(ls docs/detail-notes/eclipse-cues)"`.
+   A failure: stop and report (the save waits for the fix). Report each `WARN` line for the user: an ECLIPSE track with
+   no cue map ships on the light rig's loudness detector, so it ships only by the user's choice.
 
 Conventions: world = (plan x, height, -plan y). Heights: lower floor 0, stair landing 10, main floor 20; every lift floor's
 level (G, 150, 151, 181) is `Kit.Lifts.Floors[key].z` (server). Client calls are `execute_luau` with datamodel Client, server calls with Server.
@@ -82,6 +88,10 @@ ride streams the destination in (`RequestStreamAroundAsync`), a long teleport do
    `ReplicatedStorage.SkySync` Cue reads Night; after 25 s the client's `Lighting.ClockTime` equals
    `SkySync.Keys.Night:GetAttribute("ClockTime")` and holds. Then `("RainCue", "On")`: RainStart is set.
    Then `("Cue", "Cycle")` and `("RainCue", "Auto")`: Cue Cycle, CycleStart unchanged.
+   Then the staff teleport: `("Teleport", key)` for each key of `SkySync.Panel`'s `Teleports` (G, 150, 151, 181),
+   each after the last one's fade has come back in. Pass: each lands in that floor's lift lobby, the character's root
+   over `Kit.Lifts.Floors[key].teleport` (plan 61.5, 134 at the floor's level), with the screen faded out and back;
+   fired again while the player's `LiftCar` attribute is set (standing in a car), it is refused: no fade and no move.
 7. **The NPC lift rides (server)**: start a watcher that counts the rides no player is in, by whether they start at the
    street floor (a party arriving) or end at it (a party leaving); 1.4 reads it.
    ```lua
@@ -157,7 +167,8 @@ A ride (client, from a lift lobby):
 2. Poll `game.ReplicatedStorage.DalbitLifts.Cars` for a car with `Floor` this floor and `DoorState` Open; `PivotTo`
    into its `Cab` (`workspace.DalbitLifts[car]:FindFirstChild("Cab", true)`).
 3. Wait for `LocalPlayer:GetAttribute("LiftCar")` to name the car; `PlayerGui.LiftHud.Enabled` is true.
-4. `game.ReplicatedStorage.DalbitLifts.LiftRequest:FireServer(car, "Floor", dest)`.
+4. `game.ReplicatedStorage.DalbitLifts.LiftRequest:FireServer(carName, "Floor", dest)`, with `carName` the car's
+   name as a string (the server ignores an Instance).
 
 Pass: DoorState goes Closing, Closed, and `Riding` true with `RideTo` dest; the doors open at dest about
 `RideDuration` after `RideT0` (`Kit.Lifts.RideFar` for a far ride, `RideNear` between 150 and 151); the root rises or
@@ -200,6 +211,9 @@ user feels it in 2.2.
 
 ## 2. Session 2: two players (the user starts it)
 
+Deferred to live play (the user's call): this release checks these in the published game, not in Studio. The
+sprint and the lift doors and call prompts are checked in a one-player Play run instead.
+
 1. Ask the user: Test > Clients and Servers, 2 players, Start. Wait for both characters.
 2. `list_roblox_studios` again: the server and each client may list as their own instance with the same placeId.
    Identify each by `game:GetService("RunService"):IsServer()` and `Players.LocalPlayer.Name` (Player1, Player2).
@@ -207,6 +221,8 @@ user feels it in 2.2.
    players' `TrackStart`) or ask the user to read the value in that window's command bar.
 3. Neither test player is staff (negative user ids): no `PlayerGui.SkyPanel` and no `SkyStaff` on either. A
    forged `SkySync.Request:FireServer("Cue", "Night")` from a client changes nothing.
+4. Sprint (each client): hold Shift and the character runs faster (`Humanoid.WalkSpeed` is the base times
+   `Kit.Player.SprintScale`, read on the client), returns to the base on release, and does nothing while typing in chat.
 
 ### 2.1 Seat reserve and thinning (6a)
 
@@ -280,7 +296,7 @@ On each client run 1.2's music read at about the same time. Pass: on both, every
 
 The place is already live (6e), so this is an update: Publish overwrites it.
 
-1. The release check passed; Studio in Edit; no Play running.
+1. The release check passed, its section 0 step 7 (the music's metadata) included; Studio in Edit; no Play running.
 2. ServerStorage holds `DalbitBuild`, `DalbitContext`, `DalbitAnims` and `__Rojo_SessionLock` (the director's Rojo
    stays connected; it is harmless in the file). Any `Building_*`, `DalbitBuild_*` or `*_Pre5o` backup, or the
    5c1 backups (listed in `docs/STATE.md`), is a leftover: b1 deletes its own; the others go only with your yes.
@@ -295,6 +311,7 @@ The place is already live (6e), so this is an update: Publish overwrites it.
    | Workspace.StreamOutBehavior, StreamingIntegrityMode | defaults | already set |
    | SoundService.DefaultListenerLocation | Character | already set (5d) |
    | SoundService.AcousticSimulationEnabled | true | already set (5d) |
+   | StarterPlayer.EnableMouseLockOption | false (Shift sprints; no Shift Lock) | already set (the user's choice) |
    | Lighting | the frozen golden hour | unchanged; the sky's day runs on the clients |
    | Game Settings > Avatar | R15 | unchanged; confirm |
    | Ownership | the DALBIT group (the 6e and 6a animations are group-owned) | confirm |
@@ -371,7 +388,7 @@ Calls and the characters' root Y read back):
 1. **A ride from every floor to every floor**: G, 150, 151, 181, each to the other three (12 rides). Walk a player to a
    bank's call panel (`character_navigation`), press its prompt (`user_keyboard_input` E), wait for a car's DoorState
    Open, walk in, choose the floor on the HUD (`user_mouse_input`, or from the client:
-   `game.ReplicatedStorage.DalbitLifts.LiftRequest:FireServer(car, "Floor", key)`). Pass: the doors shut, the counter
+   `game.ReplicatedStorage.DalbitLifts.LiftRequest:FireServer(carName, "Floor", key)`). Pass: the doors shut, the counter
    runs (`Kit.Lifts.RideFar`; `RideNear` for 150 and 151), the chime, the doors open at the destination, the rider's
    root Y is the destination's `Kit.Lifts.Floors[key].z` plus the same height above it, the HUD's floor reads the
    destination.
@@ -456,7 +473,7 @@ A staff sky jump: `game.ReplicatedStorage.SkySync.Request:FireServer("Cue", cue)
       to "Noon" the same. Pass: each eases through values
       between 0 and 1 to Birds 0 and Insects 1 at ClockTime 19.25, then back at 12. Stay at Noon for check 9.
    7. *Lift hum and chime.* Inside a car (check 1), one call: the probe's listener and analyzer, then
-      `LiftRequest:FireServer(car, "Floor", key)`, then every 0.1 s for 25 s the Riding attribute of
+      `LiftRequest:FireServer(carName, "Floor", key)`, then every 0.1 s for 25 s the Riding attribute of
       `ReplicatedStorage.DalbitLifts.Cars[car]`,
       `workspace.DalbitLifts[car].Cab.Hum.IsPlaying`, `.Chime.IsPlaying` and RmsLevel. Pass: Hum plays while Riding
       (its first 0.2 s aside) and never else; Chime plays within 0.5 s of Riding ending; the level riding is above

@@ -213,7 +213,7 @@ In the repo, run from the repo root:
   `district_plan.py --car-samples` and the signal schedule (36 passed).
 - `luau studio/lifts/tests/run.luau`: Dispatch (24 passed, a soak among them).
 - `luau studio/lifts/tests/lifts.luau`: the cars' geometry and ride times
-  (5 passed, the lobby front spots among them).
+  (6 passed, the lobby front spots and the butted car leaves among them).
 - `luau studio/lifts/tests/rumble.luau`: the ride's camera rumble (5 passed:
   zero outside the ride, bounded, continuous at 60 Hz, a far ride stronger
   than the hop, the jolt and the settle in place).

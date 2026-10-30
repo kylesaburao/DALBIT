@@ -15,10 +15,13 @@
 --
 -- A body is built from its look (it yields while the catalogue loads; the walker moves on meanwhile), set on the
 -- floor under the walker's point facing along its leg, tagged Kit.Npc.Tag, in Workspace.<Kit.Streets.Folder>. It then
--- walks its legs in SegmentStep pieces with NpcWalk.walkTo; at a crossing's curb it turns to face across and waits
--- (StreetSignal.waitFor), turning smoothly with its facing AlignOrientation. A piece that gives up (no path, or stuck) is the one reset: the body is set onto the piece's
--- end, the reason warned. A body that loses its place in the stream is removed, and one whose walk errors or that
--- something else removed is let go; either way its walker carries on from the point of its leg nearest where it stood.
+-- walks its legs in SegmentStep pieces with NpcWalk.walkTo, on each piece's kept path (planned once, on the piece's
+-- first walk from its leg's start, for every body after; walkBody), each piece's end walked through (NpcWalk.walkTo's
+-- through) but a crossing's curb: there it stops, turns to face across and waits (StreetSignal.waitFor), turning
+-- smoothly with its facing AlignOrientation. A piece that gives up (no path, or stuck) is the one reset: the body is
+-- set onto the piece's end, the reason warned. A body that loses its place in the stream is removed, and one whose
+-- walk errors or that something else removed is let go; either way its walker carries on from the point of its leg
+-- nearest where it stood.
 --
 -- Shopkeepers: one in each enterable shop (DistrictPlan.KEEPERS: its spot behind the counter, the point it faces and its
 -- floor height), in its shop's look (StreetLooks.SHOPKEEPERS), anchored at the spot facing the counter, now and then
@@ -129,6 +132,13 @@ local function faceDone(npc)
 end
 
 -- ---------------------------------------------------------------- a body's walk
+-- each piece's path (StreetRoute.kept by route, leg and piece; NpcWalk.waypoints from the piece's start on the leg to
+-- its end, nil when there is none): the routes are fixed, so a leg walked from its start walks the same pieces each
+-- time and every body there follows the one path, planning afresh only when it is blocked (walkTo's re-plan). Kept
+-- paths are found here at runtime, on a piece's first walk, never saved or precomputed, so the navmesh they are planned
+-- on has every static prop in it. A piece whose walk gave up is found again next time.
+local pieces = {}
+
 local function walkBody(wk, gen)
 	local npc = wk.npc
 	local route = routes[wk.w.route]
@@ -147,12 +157,28 @@ local function walkBody(wk, gen)
 			end
 			faceDone(npc)
 		end
-		for _, d in StreetRoute.stops(leg, w.s, S.SegmentStep) do
+		-- it stops only at a crossing's curb; every other piece's end is walked through (NpcWalk.walkTo's through),
+		-- handed on to the next piece within WaypointLookahead as a waypoint is
+		local curb = route.legs[w.leg % #route.legs + 1].crossing
+		-- a leg begun part-way (a body new mid-leg) has pieces of its own, planned as it walks them; so does a body
+		-- further than a waypoint's gap from its piece's start (pushed aside)
+		local fromStart = w.s <= 0
+		for k, d in StreetRoute.stops(leg, w.s, S.SegmentStep) do
 			if not live() then
 				return
 			end
+			local start = worldOf(StreetRoute.at(route, w))
 			local goal = worldOf(StreetRoute.at(route, { route = w.route, leg = w.leg, s = d }))
-			local ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, S.Reach)
+			local here = npc.root.Position
+			local points = nil
+			if fromStart and Vector3.new(here.X - start.X, 0, here.Z - start.Z).Magnitude <= cfg.WaypointSpacing then
+				points = StreetRoute.kept(pieces, w, k, function()
+					return NpcWalk.waypoints(cfg, start, goal)
+				end)
+			end
+			local through = not (curb and d >= leg.len)
+			local ok, arrived, why =
+				pcall(NpcWalk.walkTo, npc, goal, if through then cfg.WaypointLookahead else S.Reach, through, points)
 			if not live() then
 				return
 			end
@@ -160,6 +186,9 @@ local function walkBody(wk, gen)
 				arrived, why = false, tostring(arrived)
 			end
 			if not arrived then
+				if points then
+					StreetRoute.forget(pieces, w, k)
+				end
 				warn("Streets: " .. wk.name .. " set onto its way: " .. tostring(why))
 				NpcWalk.setOnto(npc, goal)
 			end
@@ -263,17 +292,21 @@ local function streamKeepers(players, inRadius: number)
 end
 
 -- ---------------------------------------------------------------- the house's leaving guests
--- a handed-over guest: out of the hall between its doors, to its route's start, then along the route
+-- a handed-over guest: out of the hall between its doors, to its route's start, then along the route, walking through
+-- both (a pedestrian's piece ends) but a crossing's curb
 local function walkGuest(wk, gen)
 	local npc = wk.npc
-	for _, p in { exitDoor, routes[wk.w.route].legs[1].a } do
+	local first = routes[wk.w.route].legs[1]
+	for _, p in { exitDoor, first.a } do
 		local goal = worldOf(p)
+		local through = not (p == first.a and first.crossing)
+		local reach = if through then cfg.WaypointLookahead else S.Reach
 		-- the first path after the car's move down may find no navmesh yet (it rebuilds round the moved car): no path
 		-- is tried again until StuckTime has passed
 		local since = os.clock()
 		local ok, arrived, why
 		repeat
-			ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, S.Reach)
+			ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, through)
 			if not (alive and wk.gen == gen and npc.model.Parent) then
 				return
 			end

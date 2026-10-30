@@ -19,6 +19,9 @@
 --   StreetRoute.at(route, w)            -- w's plan point { x, y, z }
 --   StreetRoute.stops(leg, s, step)     -- the distances along leg past s to walk to in turn: every step studs, then
 --                                       -- its end
+--   StreetRoute.kept(pieces, w, k, find) -- find()'s value for piece k (stops from the leg's start) of w's route and
+--                                       -- leg: found on the first call, kept after (nil included)
+--   StreetRoute.forget(pieces, w, k)    -- drop that piece's kept value, so the next call finds it again
 --   StreetRoute.world(plan, p)          -- a plan point's world x, y, z (world Y = GROUND_Z + z, Z = -y)
 --   StreetRoute.exit(plan, cfg)         -- the way out of the street lift hall: door (the plan point { x, y, z } on the
 --                                       -- hall's front between its doors, PLAZAS.lobby_hall and lobby_doors) and
@@ -151,6 +154,39 @@ function StreetRoute.stops(leg: Leg, s: number, step: number): { number }
 	end
 	table.insert(out, leg.len)
 	return out
+end
+
+-- the stand-in for a kept nil
+local NONE = false
+
+-- pieces: route -> leg -> piece -> value (NONE for nil)
+local function pieceRow(pieces, w: Walker)
+	local legs = pieces[w.route]
+	if not legs then
+		legs = {}
+		pieces[w.route] = legs
+	end
+	local row = legs[w.leg]
+	if not row then
+		row = {}
+		legs[w.leg] = row
+	end
+	return row
+end
+
+function StreetRoute.kept(pieces, w: Walker, k: number, find: () -> any): any
+	local row = pieceRow(pieces, w)
+	local v = row[k]
+	if v == nil then
+		v = find()
+		row[k] = if v == nil then NONE else v
+		return v
+	end
+	return if v == NONE then nil else v
+end
+
+function StreetRoute.forget(pieces, w: Walker, k: number)
+	pieceRow(pieces, w)[k] = nil
 end
 
 function StreetRoute.exit(plan, cfg): ({ number }, number)

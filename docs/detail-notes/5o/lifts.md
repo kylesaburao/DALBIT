@@ -7,21 +7,31 @@ with 6a is agreed with b4 (below).
 - **Lobbies.**
   - Each lift lobby (150, 151, the street lobby at G and the Sky Garden's at 181) has two banks of three brass
     doors, as built now.
-  - Over every door is a small dark-stone display with the car's floor number, its direction arrow, and the floor's
-    Korean and English name in brass.
-  - Each bank has one brass call panel with a ProximityPrompt, "Call lift". Its lamp stays lit until a car of that
-    bank opens there.
+  - Over every door, and inside each car over its doors, is an LED display (DECISIONS 5o-35): black glass in a brass
+    bezel, the car's floor number and direction arrow in cool white dot-matrix digits (the arrow marching while the
+    car rides), and the floor's Korean and English name smaller below.
+  - Each bank has one call panel with a ProximityPrompt, "Call lift": black glass in a brass bezel, with round
+    up and down buttons (no up on the top floor, no down on the bottom). Their rings stay lit until a car of that
+    bank opens there (DECISIONS 5o-34). Its prompt is off for a player inside a car, and the server ignores a call from one
+    (DECISIONS 5o-33).
 - **The ride.**
   1. The doors close, then the car hums.
   2. The floor counter inside runs from the start floor's number to the destination's: about 9 s for the long
      rides, about 4 s for 150↔151.
   3. A chime, and the doors open on the destination floor.
   - Everyone inside rides together.
-- **The HUD.** A black-and-brass panel, shown only while your character is inside a car. It has:
-  - a button per floor (the number, plus the Korean and English names);
+- **The HUD.** A black-and-brass panel at the screen's left (Kit.Lifts.Hud.Side), centred, 0.45 of the screen's
+  usable height (under Roblox's topbar inset), shown only while your character is inside a car. It has:
+  - a button per floor (the number, plus the Korean and English names), in one column, the highest first;
   - door open and door close;
   - the current floor and the direction.
   - The floor you chose stays lit until the car stops there.
+  - On a small screen (usable height under Kit.Lifts.Hud.SmallBelow, 420 px: a phone), the floor buttons go in a
+    2x2 grid (the highest floor first, row by row), the panel is 0.55 of the height and stands 0.35 of it up from
+    the bottom, clear of the default thumbstick's ring (93 px up from the bottom on a phone). A floor button is
+    0.0951 of the usable height there (31 px at 324 px, a 360-px phone less its inset), against 0.0532 (32 px at
+    600 px) in the desktop layout. The layout is re-chosen while the HUD is open. The arithmetic is in the comment
+    on Kit.Lifts.Hud.
 - **Floors and names** (Kit.Lifts, extended from 6a's keys; the names are a round 2 question):
   - G: 거리 STREET
   - 150: 아래층 LOWER, the UMBRA and ECLIPSE floor
