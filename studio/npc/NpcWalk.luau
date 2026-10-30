@@ -190,6 +190,8 @@ function NpcWalk.slide(npc, from, to): boolean
 	-- off from and into to in one step, with no frame between for the body to drop
 	NpcBody.unseat(npc)
 	NpcBody.sitDown(npc, to)
+	-- the seat hand-off settles a tick later, as every sit's does
+	task.wait(npc.cfg.Tick)
 	return npc.humanoid.SeatPart == to
 end
 
