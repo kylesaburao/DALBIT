@@ -2090,7 +2090,7 @@ end
 
 -- The E6 floor inlay at the stair foot (HWA_INLAY), INLAY_T on the floor: an HwaTrim ring INLAY_RING wide round
 -- it; inside, whole INLAY_TILE tiles in a checker of the dark stone a TONE either way; at its centre the logo plate
--- INLAY_PLATE square in its own ring, "화 HWA" in brass on its top.
+-- INLAY_PLATE square in its own ring, "화 HWA" in brass on its top, upright to guests coming down the stair.
 local function hwaInlay(m)
 	local r, w = Plan.HWA_INLAY, D.INLAY_RING
 	local z1 = zL + D.INLAY_T
@@ -2126,6 +2126,9 @@ local function hwaInlay(m)
 	label.Font = D.SIGN_FONT
 	label.TextSize = D.INLAY_TEXT * D.WORDMARK_PPS
 	label.TextColor3 = F.HwaTrim[2]
+	-- a Top-face SurfaceGui on an unturned part reads with its top toward plan west; guests come down the stair
+	-- heading plan north (the flights run north to the stair foot), so the lettering turns a right angle clockwise
+	label.Rotation = 90
 	label.Parent = gui
 	gui.Parent = plate
 end
