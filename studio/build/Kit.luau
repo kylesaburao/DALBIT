@@ -5019,7 +5019,7 @@ Kit.Lifts = {
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
-	-- the HUD (LiftClient, its layout in studio/lifts/LiftGui.luau, measured by studio/lifts/tests/hud.luau): shown
+	-- the HUD (LiftClient, its layout in studio/lifts/client/LiftGui.luau, measured by studio/lifts/tests/hud.luau): shown
 	-- while the player's character is in a car; its look is the house UI kit's (Kit.Display), its sizes these, shares
 	-- of the usable screen (the ScreenGui's size, below Roblox's topbar inset), so it scales on every screen. S is the
 	-- usable height in px.
