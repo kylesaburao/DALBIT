@@ -126,7 +126,7 @@ local DOOR_SWING = 180
 -- the ECLIPSE flush door's leaf: Systems.Lower builds it, Systems.Sound finds it for ClubMuffle
 local FLUSH_LEAF = "FlushDoorLeaf"
 -- the club's set: its Kit.Sound zone and asset, which Systems.Sound names its chunk and player by and
--- the ECLIPSE strips' motion follows
+-- ECLIPSE's light rig follows
 local CLUB_SOUND = { "Eclipse", "MusicEclipse" }
 
 -- The lower facade mullions' inner faces stand this far in from the plate's edges: walls and
@@ -1554,8 +1554,8 @@ end
 -- heads and strobes on its rings, the line arrays on their cables aimed at the pit centre, the LED wall
 -- behind the DJ and the console's LED face, the lasers on the DJ stacks fanned toward the pit centre,
 -- the north glass's LED lines, and the ClubRig motion script (driven by the club's set, so
--- Systems.Sound comes first, and reaching the door's leak through the ObjectValue Door). Returns the
--- halo's model (its glow breathes with the strips' waves).
+-- Systems.Sound comes first; breathing the halo's glow with the set's swell; reaching the door's leak
+-- through the ObjectValue Door).
 local function clubRig(f)
 	local zC = Plan.Z_LOWER_CEIL
 	local dn = Plan.DANCE
@@ -1590,7 +1590,7 @@ local function clubRig(f)
 	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	rig:SetAttribute("Cue", "Music")
 	flushRig(f)
-	local halo = Club.halo(rig, {
+	Club.halo(rig, {
 		{ oval = Plan.HALO_OUTER, heads = Plan.HALO_OUTER_HEADS, strobes = Plan.HALO_OUTER_STROBES,
 			cables = Plan.HALO_OUTER_CABLES },
 		{ oval = Plan.HALO_INNER, heads = Plan.HALO_INNER_HEADS, strobes = Plan.HALO_INNER_STROBES,
@@ -1646,7 +1646,8 @@ local function clubRig(f)
 		LedSmooth = D.LED_SMOOTH, HeadEase = D.HEAD_EASE, ClockResync = D.CLOCK_RESYNC, LedBase = D.LED_BASE,
 		LedKnee = D.LED_KNEE, LedPeak = D.LED_PEAK, HeadRange = Kit.Light.ClubHead.Range,
 		LeakBrightness = Kit.Light.ClubDoorLeak.Brightness, PitMin = pitMin, PitMax = pitMax, VipMin = vipMin,
-		VipMax = vipMax,
+		VipMax = vipMax, GlowMin = D.HALO_GLOW_MIN, LevelLo = D.HALO_LEVEL_LO, LevelHi = D.HALO_LEVEL_HI,
+		SwellTau = D.HALO_SWELL_TAU,
 	} do
 		motion:SetAttribute(k, val)
 	end
@@ -1658,7 +1659,6 @@ local function clubRig(f)
 	end
 	motion.Enabled = true
 	motion.Parent = rig
-	return halo
 end
 
 -- The VIP champagne wall's arguments for Club.bottleWall and Club.bottleWallSpots: on the partition's
@@ -1820,53 +1820,13 @@ local function clubFurniture(f)
 	flush(f)
 end
 
--- ECLIPSE (F14-F16): the white LED lines under the ceiling (the pit's and the further ones to their west),
--- each a kinetic wave (Club.waveLine) with its light, and their motion script (driven by the club's set, so
--- Systems.Sound comes first; the halo's glow breathes with their swell); the DJ's black plinth, console (white strip on its pit face), speaker stacks and booth
+-- ECLIPSE (F14-F16): the DJ's black plinth, console (white strip on its pit face), speaker stacks and booth
 -- monitors; the two black VIP booths on the ledge; a white strip on top of each VIP rail; the black
 -- service bar (Fitout.block, white strip on its front) with its stools and back-bar; the coat-check
 -- counter and the security podium; then the light rig and club detail (clubRig).
 function Zones.Lower.Eclipse(f)
-	local zC = Plan.Z_LOWER_CEIL
 	local w = D.GLOW_W / 2
-	local m, flush = Kit.chunk("Strips")
-	-- each line's wave runs WAVE_PHASE_STEP ahead of its western neighbour's, a strip pitch away
-	local function wave(x, y0, y1)
-		local r = inMullions({ x - w, y0, x + w, y1 })
-		local phase = math.rad(D.WAVE_PHASE_STEP) * (x - Plan.ECLIPSE_STRIP_X[1]) / Plan.ECLIPSE_STRIP_PITCH
-		Club.waveLine(m, "Line", x, r[2], r[4], D.WAVE_MID, zC, phase, "Strip")
-	end
-	local sy = Plan.ECLIPSE_STRIP_Y
-	for _, x in Plan.ECLIPSE_STRIP_X do
-		wave(x, sy[1], sy[2])
-	end
-	-- the further lines west of the pit's (Plan.CLUB_STRIPS_EXTRA, north-south lines {x, y0, x, y1}) over
-	-- the service bar and the north floor, in the same model, so the chase runs on across them
-	for _, s in Plan.CLUB_STRIPS_EXTRA do
-		wave(s[1], s[2], s[4])
-	end
-	-- the motion script reads its timings, the waves' values and the lines' lit brightness from attributes,
-	-- the club's set (Systems.Sound) through Music and the halo's glow through Halo (set once the rig is
-	-- built); the model streams to a client whole (StreamingEnabled is on), so the script starts with every
-	-- line in place
-	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	local motion = script.StripMotion:Clone()
-	for k, v in {
-		Step = D.STRIP_STEP, Strobe = D.STRIP_STROBE, Pulse = D.STRIP_PULSE, Mode = D.STRIP_MODE, Dim = D.STRIP_DIM,
-		PeakFall = D.STRIP_PEAK_FALL, Quiet = D.STRIP_QUIET, LitBrightness = Kit.Light.Strip.Brightness,
-		AmpIdle = D.WAVE_AMP_IDLE, AmpMax = D.WAVE_AMP_MAX, LevelLo = D.WAVE_LEVEL_LO, LevelHi = D.WAVE_LEVEL_HI,
-		SwellTau = D.WAVE_SWELL_TAU, Roll = D.WAVE_ROLL, WaveLength = D.WAVE_LENGTH, GlowMin = D.HALO_GLOW_MIN,
-	} do
-		motion:SetAttribute(k, v)
-	end
-	local music = Instance.new("ObjectValue")
-	music.Name = "Music"
-	music.Value = f.Parent.Parent.Sound["Sound_" .. CLUB_SOUND[1]][CLUB_SOUND[2]]
-	music.Parent = motion
-	motion.Enabled = true
-	motion.Parent = m
-	flush(f)
-	m, flush = Kit.chunk("DjPlatform")
+	local m, flush = Kit.chunk("DjPlatform")
 	local zP, console, zConsole = clubConsole()
 	local p = inMullions(Plan.DJ_PLATFORM)
 	Kit.box(m, "Plinth", p[1], p[2], zL, p[3], p[4], zP, F.ClubFurniture)
@@ -1898,10 +1858,7 @@ function Zones.Lower.Eclipse(f)
 	flush(f)
 	lowerBar(f, "ServiceBar", lowerBars().Service)
 	clubFurniture(f)
-	local haloRef = Instance.new("ObjectValue")
-	haloRef.Name = "Halo"
-	haloRef.Value = clubRig(f)
-	haloRef.Parent = motion
+	clubRig(f)
 end
 
 -- UMBRA (F17, U1-U9): dense, teal and gold. The lacquered bulkhead round the room with its gold
