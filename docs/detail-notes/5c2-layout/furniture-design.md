@@ -445,6 +445,8 @@ lounge chairs (about 2,700 in all). Each can be scaled without changing the fami
 
 ## 10. Questions
 
+**Answered (the user, 2026-10-29, all as recommended; brief 08 §2 item 19):** Q5 UMBRA ceiling Lacquer with a Gold reveal; Q1 the nook's armchairs in a new cognac leather (b1 picks the value, shown at the end review); Q4 a new small, dim ExitGreen; Q3 one shared client motion script written in 5c2, which 5c3 extends (ClubRig stays separate). The director agreed b1's items: Finish role names are reported, not asked; E7's louvres go in the duct over the trench; Club.beerTower stays in Club; the lock cases for the new pieces are settled at the 5c2 build by the 5s rule. Q2 (UMBRA placement) went to the user as round 4 with the crops in layout.md "Extras". Decided by b1: the 7 trench downlights sit in the duct's underside between its louvres (layout.md "Extras").
+
 ### For the user (via the director): the briefs leave these open
 
 - **Q1. The nook's leather armchairs.** (a) widen ClubLeather to the nook; (b) a new brown leather Palette
