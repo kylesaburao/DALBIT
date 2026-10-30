@@ -75,6 +75,7 @@ Kit.Palette = {
 	LedWhite = { M.Neon, rgb(222, 228, 236) },          -- ECLIPSE only: cool-white LED strips (F14, F16)
 	PolishedBlack = { M.Marble, rgb(24, 24, 26), Reflectance = 0.25 }, -- ECLIPSE dance pit: polished black stone (F15)
 	TealVelvet = { M.Fabric, rgb(24, 78, 82) },         -- UMBRA seating (U4, U6)
+	RoyalVelvet = { M.Fabric, rgb(30, 44, 112) },       -- UMBRA's second velvet: half its lounge clusters (5c3-27)
 	Lacquer = { M.SmoothPlastic, rgb(22, 24, 30), Reflectance = 0.12 }, -- UMBRA walls, furniture frames, ceiling
 	Crystal = { M.Glass, rgb(240, 232, 214), Transparency = 0.35 }, -- UMBRA chandelier drops
 	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
@@ -131,6 +132,7 @@ Kit.Finish = {
 	Bookcase = Kit.Palette.Walnut,            -- both UMBRA bookcase doors (F17): the shelves' side
 	BookcaseInside = Kit.Palette.Lacquer,     -- their plain UMBRA-side panel, matching UMBRA's walls (U8)
 	UmbraSeat = Kit.Palette.TealVelvet,       -- UMBRA upholstery: chairs, banquettes, booths, stools
+	UmbraSeatRoyal = Kit.Palette.RoyalVelvet, -- UMBRA's royal-blue lounge clusters: their seats and rug fields (5c3-27)
 	UmbraFrame = Kit.Palette.Lacquer,         -- UMBRA furniture frames and bases, bulkhead, coffers, pilasters
 	UmbraGold = Kit.Palette.Gold,             -- UMBRA gold detailing (U6)
 	TintedGlass = Kit.Palette.EclipseGlass,   -- the lower facade's tinted runs (Plan.TINTED_GLASS)
@@ -1559,7 +1561,6 @@ Kit.Detail = {
 	TOP_EDGE_IN = 0.1,      -- edge band (the profile's lower half) in from the top's edge
 	TOP_BORDER = 0.25,      -- darker border width round the field
 	INLAY_W = 0.05,         -- brass inlay line width
-	INLAY_STEP = 0.01,      -- each ring of a top this much below the next ring in: flush to the eye, never coplanar
 	TABLE_LEG = 0.3,        -- counter table leg section
 	TABLE_LEG_STEP = 4,     -- counter table legs about this far apart along it
 	APRON_H = 0.3,          -- counter table apron height under the top
@@ -1849,6 +1850,18 @@ Kit.Detail.JOINT_SECTION = 1 / 4
 -- is wider than twice it).
 Kit.Detail.JOINT_REACH = Plan.INT_WALL
 assert(2 * Kit.Detail.JOINT_REACH < Plan.LIFT_DOOR, "Kit: JOINT_REACH would pair the ends either side of a door")
+-- Coplanar overlap (z-fighting; the user's brief 08 item 26): two parts' faces facing the same way, in one plane
+-- within this many studs and overlapping in area, flicker. The joint tolerance: a face set off another by less than
+-- the joints gate's largest step is one plane to the eye and to the depth buffer at room distances.
+Kit.Detail.COPLANAR_TOL = Kit.Detail.JOINT_TOL
+-- The one offset that keeps two faces out of one plane: a decorative piece (inlay, welt, wear panel, ring of a top)
+-- stands this far proud of, or sits this far back from, the face it lies on, and one member of a joint that would
+-- share a face with another stops this far short of it. Twice COPLANAR_TOL, so past the check with room to spare;
+-- still flush to the eye.
+Kit.Detail.COPLANAR_SET = 2 * Kit.Detail.COPLANAR_TOL
+-- each ring of a top this much below the next ring in, an inlay or wear panel this much proud: flush to the eye,
+-- never coplanar
+Kit.Detail.INLAY_STEP = Kit.Detail.COPLANAR_SET
 
 -- ======== phase 5c3, Build/Dining: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
 -- (section start)
@@ -2532,20 +2545,15 @@ do
 	d.SIGN_LINE = 0.24         -- a text line's height: quieter than the ECLIPSE plaque's PLAQUE_TEXT
 	d.SIGN_LEADING = 1.4       -- a line's pitch as a multiple of its height
 	d.SIGN_MARGIN = 0.15       -- the plate's margin round its text
-	d.SIGN_W = 2.4             -- a door, wayfinding, fire-stair, floor or staff plate: fits "RESTROOMS" at SIGN_LINE
+	d.SIGN_W = 2.4             -- a door, fire-stair, floor or staff plate
 	d.SIGN_WIDE_W = 3.6        -- the directory and the stair plates: fits "150층  화 HWA  ECLIPSE"; the directory fills
 	                           -- the lobby's 4 of wall west of the core door less a margin
 	d.SIGN_SMALL_W = 1.2       -- the HWA plate on the host desk's end
 	d.FLOOR_SIGN_LINE = 0.5    -- the lobby's floor number: its larger lines
 	d.SIGN_OVER_HEAD = 1       -- a sign over a door head: its foot this far over DOOR_H (clear of a casing, under
 	                           -- the hall's hanji field at DOOR_H + BAND)
-	d.SIGN_BLADE_Z = (Plan.AVATAR_H + Plan.DOOR_H) / 2 -- the wayfinding blade's centre: over a standing head, under
-	                           -- the door head
 	d.FLOOR_NUMBER_LOWER = 150 -- the lower floor's tower floor (the user, item 23.6): about 600 m at about 4 m a floor
 	d.FLOOR_NUMBER_MAIN = d.FLOOR_NUMBER_LOWER + 1
-	d.MENU_BOX_W = 3.4          -- the main lobby's L3 menu light box: width, in the wall segment east of the core door
-	d.MENU_BOX_Z0 = 3          -- its foot over the floor
-	d.MENU_BOX_LINES = 7       -- its text lines (the heading, a gap, five dishes): sets its height
 end
 -- The restrooms' hidden downlight, one per room over its aisle: from LOBBY_H a Range of 16 reaches the floor with
 -- margin; a lobby ceiling's brightness spread over a smaller room; no shadows, as every light 5c3 adds.
@@ -2582,8 +2590,6 @@ Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators:
 Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
 Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
 Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
-Kit.Finish.MenuFrame = Kit.Palette.Brass            -- the L3 menu light box: brass frame,
-Kit.Finish.MenuFace = Kit.Finish.Upholstery         -- a cream face lit from behind
 Kit.Finish.CapRail = Kit.Palette.Brass              -- the stair guards' cap rail
 Kit.Finish.Nosing = Kit.Palette.Glow                -- the treads' lit nosings: warm Glow, no lights
 Kit.Finish.PendantGlobe = Kit.Finish.ShaftCore      -- the opal globes: the light shaft's cream lantern core
@@ -3014,6 +3020,14 @@ do
 	d.BLIND_T = 0.03           -- its fabric's thickness
 	d.BLIND_BAR = 0.08         -- its bottom bar's section
 end
+-- 5c3, brief 08 item 28: UMBRA's bookcase accent light.
+-- The library's spots (BookSpot), one per shelf bay on a hidden carrier under the bulkhead just out from the shelves'
+-- front, shining down the shelves: half the picture light's brightness, as subtle as the user asked; their Range,
+-- which reaches the floor from Z_LOWER_CEIL, so each one grazes the whole height the library rises to the bulkhead;
+-- a 90 degree cone, which spreads about a bay's width along the shelves within a couple of studs of the top, so
+-- neighbouring spots meet; warm (Kit.LightColor); no shadows, as every light 5c3 adds.
+Kit.Light.BookcaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
+	Brightness = Kit.Light.PictureLight.Brightness / 2, Range = Kit.Light.HwaDown.Range, Angle = 90, Shadows = false }
 
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
 function Kit.bands(z0, z1)
@@ -3448,7 +3462,8 @@ end
 -- A record is a plain part for the gate: { path, shape = "Block" | "Wedge" | "Cylinder", pos,
 -- axes = { X, Y, Z } (unit), size = { X, Y, Z }, key (its finish: Material and Color) }, and for the
 -- gate's scope (Joint.member) optionally structural (true when locked as structure) and material (the
--- Material's name).
+-- Material's name), and door (the working swing door it belongs to: records on either side of a door's boundary
+-- are never paired, nor their faces compared).
 local function halfAlong(r, d)
 	local h = 0
 	for i = 1, 3 do
@@ -3771,6 +3786,13 @@ function Joint.audit(records, opts)
 			end
 			return
 		end
+		-- one family by their sorted sections, but not across the meeting: along n (the depth both show at
+		-- the joint) one is deeper than the other by more than JOINT_SECTION, so the shallower member dies
+		-- into the deeper one's face (raft slats into their fascia, flush beneath), not one run turning
+		local depthM, depthN = 2 * halfAlong(M.rec, n), 2 * halfAlong(N.rec, n)
+		if math.abs(depthM - depthN) > D.JOINT_SECTION * math.max(depthM, depthN) then
+			return
+		end
 		-- the closest points of the two centre lines, and their crossing P half way between
 		local t, r, PM, PN, skew = closest(M, N)
 		if s * t <= 0 then
@@ -3875,7 +3897,7 @@ function Joint.audit(records, opts)
 			local partners, joined = {}, false
 			for _, j in near(E, reach) do
 				for _, N in byRec[j] or {} do
-					if N.rec ~= M.rec and N.family == M.family and distTo(N.rec, E) <= reach then
+					if N.rec ~= M.rec and N.family == M.family and N.rec.door == M.rec.door and distTo(N.rec, E) <= reach then
 						table.insert(partners, N)
 						joined = joined or not apart(M, E, N)
 					end
@@ -3888,6 +3910,154 @@ function Joint.audit(records, opts)
 	end
 	return { records = #records, members = #views, families = nFamilies, joints = joints, met = met,
 		offenders = offenders }
+end
+
+-- Coplanar overlaps (Kit.Detail.COPLANAR_TOL; studio/gates/joints.luau reports them as their own count): every
+-- face of every block record (wedges and cylinders are left out) against every other record's faces with the same
+-- outward normal (within COPLANAR_TOL across the face) and in one plane (within COPLANAR_TOL): when the two
+-- rectangles overlap by more than COPLANAR_TOL both ways in that plane, the pair z-fights (a sign or trim flush with
+-- the wall it is set into, two caps over one strip). Faces that only meet at an edge, or face each other (one part
+-- on another), are not overlaps, nor is a shared face buried in a solid (just outside it, at the overlap's centre,
+-- another part). opts.skip(rec) as Joint.audit's. Returns { faces, overlaps = list of
+-- { a, b (paths), at (the overlap's centre), normal, area, same (one finish: the flicker shows least) } } (each
+-- pair once, at the first overlap found).
+function Joint.coplanar(records, opts)
+	opts = opts or {}
+	local tol, skip = Kit.Detail.COPLANAR_TOL, opts.skip
+	-- faces bucketed by normal (rounded to tol) and plane offset (in tol-wide slabs; a face is looked up in its slab
+	-- and both neighbours), and within a bucket on a grid of CELL-stud cubes over each face's box (a face over more
+	-- cells than MAX_CELLS goes on its bucket's list every query of that bucket reads: floors, long walls)
+	local CELL, MAX_CELLS = 2 * Kit.Detail.JOINT_REACH, 8
+	local buckets, nFaces = {}, 0
+	local function nkey(n)
+		return math.round(n[1] / tol) .. "," .. math.round(n[2] / tol) .. "," .. math.round(n[3] / tol)
+	end
+	local faces = {}
+	for idx, r in records do
+		if r.shape == "Block" and not (skip and skip(r)) then
+			for i = 1, 3 do
+				for _, sg in { -1, 1 } do
+					local n = vmul(r.axes[i], sg)
+					local c = vadd(r.pos, vmul(n, r.size[i] / 2))
+					local j, k = i % 3 + 1, (i + 1) % 3 + 1
+					local f = { rec = idx, n = n, c = c, u = r.axes[j], v = r.axes[k], hu = r.size[j] / 2,
+						hv = r.size[k] / 2, d = vdot(n, c) }
+					f.key = nkey(n)
+					f.slab = math.floor(f.d / tol)
+					nFaces += 1
+					table.insert(faces, f)
+					local bkey = f.key .. "|" .. f.slab
+					local b = buckets[bkey]
+					if not b then
+						b = { cells = {}, big = {} }
+						buckets[bkey] = b
+					end
+					local lo, hi = {}, {}
+					for a = 1, 3 do
+						local e = math.abs(f.u[a]) * f.hu + math.abs(f.v[a]) * f.hv + tol
+						lo[a], hi[a] = math.floor((c[a] - e) / CELL), math.floor((c[a] + e) / CELL)
+					end
+					f.lo, f.hi = lo, hi
+					if (hi[1] - lo[1] + 1) * (hi[2] - lo[2] + 1) * (hi[3] - lo[3] + 1) > MAX_CELLS then
+						table.insert(b.big, f)
+					else
+						for x = lo[1], hi[1] do
+							for y = lo[2], hi[2] do
+								for z = lo[3], hi[3] do
+									local ck = x .. "," .. y .. "," .. z
+									local list = b.cells[ck]
+									if not list then
+										list = {}
+										b.cells[ck] = list
+									end
+									table.insert(list, f)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	-- the overlap of face g's rectangle with face f's: separating axes of two rectangles in one plane (f's u and v,
+	-- and g's); when they overlap, its extent along f's axes
+	local function overlap(f, g)
+		local q = vsub(g.c, f.c)
+		local lo, hi = {}, {}
+		for t, ax in { f.u, f.v, g.u, g.v } do
+			local cq = vdot(q, ax)
+			local hf = math.abs(vdot(f.u, ax)) * f.hu + math.abs(vdot(f.v, ax)) * f.hv
+			local hg = math.abs(vdot(g.u, ax)) * g.hu + math.abs(vdot(g.v, ax)) * g.hv
+			local a0, a1 = math.max(-hf, cq - hg), math.min(hf, cq + hg)
+			if a1 - a0 <= tol then
+				return nil
+			end
+			if t <= 2 then
+				lo[t], hi[t] = a0, a1
+			end
+		end
+		return lo, hi
+	end
+	local overlaps, seen = {}, {}
+	local near = cellIndex(records, Kit.Detail.JOINT_REACH)
+	local function try(f, g)
+		if g.rec == f.rec or math.abs(g.d - f.d) > tol or records[g.rec].door ~= records[f.rec].door then
+			return
+		end
+		local a, b = math.min(f.rec, g.rec), math.max(f.rec, g.rec)
+		local key = a .. ":" .. b
+		if seen[key] then
+			return
+		end
+		local lo, hi = overlap(f, g)
+		if lo then
+			seen[key] = true
+			local mu, mv = (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2
+			local at = vadd(f.c, vadd(vmul(f.u, mu), vmul(f.v, mv)))
+			-- hidden: just outside the faces (2 tol along the normal) at the overlap's centre lies inside a part, so
+			-- the shared face is buried in a solid (a leaf in its pocket, a tenon in its leg)
+			local out = vadd(at, vmul(f.n, 2 * tol))
+			for _, j in near(out, 0) do
+				if distTo(records[j], out) == 0 then
+					return
+				end
+			end
+			table.insert(overlaps, { a = records[a].path, b = records[b].path, normal = f.n,
+				same = records[a].key ~= nil and records[a].key == records[b].key, ka = records[a].key, kb = records[b].key,
+				at = at, area = (hi[1] - lo[1]) * (hi[2] - lo[2]) })
+		end
+	end
+	for _, f in faces do
+		for ds = -1, 1 do
+			local b = buckets[f.key .. "|" .. (f.slab + ds)]
+			if b then
+				for _, g in b.big do
+					try(f, g)
+				end
+				if #b.big > 0 or next(b.cells) then
+					-- a big face reads every cell of its bucket; a small one the cells of its own box
+					if f.lo and (f.hi[1] - f.lo[1] + 1) * (f.hi[2] - f.lo[2] + 1) * (f.hi[3] - f.lo[3] + 1) <= MAX_CELLS then
+						for x = f.lo[1], f.hi[1] do
+							for y = f.lo[2], f.hi[2] do
+								for z = f.lo[3], f.hi[3] do
+									for _, g in b.cells[x .. "," .. y .. "," .. z] or {} do
+										try(f, g)
+									end
+								end
+							end
+						end
+					else
+						for _, list in b.cells do
+							for _, g in list do
+								try(f, g)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return { faces = nFaces, overlaps = overlaps }
 end
 
 -- Plan direction -> world direction (Kit.world without the origin).
