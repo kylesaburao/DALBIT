@@ -136,11 +136,8 @@ function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
 		end
 		a += mu.pitch
 	end
-	local function panel(tag, p0, p1, extra)
-		if p1 > line.a1 then
-			return
-		end
-		local side = opts.panelSide * (Plan.PANEL_OFFSET + (extra or 0))
+	local function panel(q)
+		local tag, p0, p1, side = q.tag, q.p0, q.p1, q.off
 		local pre = "Panel" .. tag
 		onLine(m, line, pre .. "Frame" .. line.lo, p0, p0 + mw, side - h, side + h, zFloor, zDoor, P.Fin)
 		onLine(m, line, pre .. "Frame" .. line.hi, p1 - mw, p1, side - h, side + h, zFloor, zDoor, P.Fin)
@@ -156,16 +153,31 @@ function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
 		end
 		onLine(m, line, "Head", d0, d1, -h, h, zDoor, zDoor + mw, P.Fin)
 		onLine(m, line, "Transom", d0, d1, -g, g, zDoor + mw, z1, P.Glass)
-		local half = (o[2] - o[1]) / 2
-		if opts.stackHi then
-			panel(line.hi .. "1", o[2], o[2] + half)
-			panel(line.hi .. "2", o[2], o[2] + half, depth)
-		else
-			panel(line.lo, o[1] - half, o[1])
-			panel(line.hi, o[2], o[2] + half)
+		for _, q in Facade.parkedPanels(line, o, opts) do
+			panel(q)
 		end
 	end
 	return Kit.structural(flush(folder))
+end
+
+-- The parked panels of opening o {d0, d1} on glass line `line` (Facade.glassLine's line and opts), in build order:
+-- each {tag, p0, p1, off}, its span p0..p1 along the line (its frame's outer edges) and its centre plane `off` across
+-- it; a panel past line.a1 is left out.
+function Facade.parkedPanels(line, o, opts)
+	local half = (o[2] - o[1]) / 2
+	local list
+	if opts.stackHi then
+		list = { { line.hi .. "1", o[2], o[2] + half }, { line.hi .. "2", o[2], o[2] + half, D.MULLION_D } }
+	else
+		list = { { line.lo, o[1] - half, o[1] }, { line.hi, o[2], o[2] + half } }
+	end
+	local out = {}
+	for _, q in list do
+		if q[3] <= line.a1 then
+			table.insert(out, { tag = q[1], p0 = q[2], p1 = q[3], off = opts.panelSide * (Plan.PANEL_OFFSET + (q[4] or 0)) })
+		end
+	end
+	return out
 end
 
 -- Open end of the portal at plate edge y = edgeY, between the glass lines x0 and x1;

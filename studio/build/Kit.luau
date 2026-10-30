@@ -114,7 +114,7 @@ Kit.Finish = {
 	HwaCeiling = Kit.Palette.Charcoal,
 	HwaFloor = Kit.Palette.BlackStone,        -- lower HWA: dark slate tiles
 	UmbraWall = Kit.Palette.Lacquer,          -- UMBRA: dark lacquered walls (U4)
-	UmbraCeiling = Kit.Palette.Charcoal,
+	UmbraCeiling = Kit.Palette.Lacquer,       -- UMBRA's ceiling between the coffers: lacquered, as its walls (item 19)
 	UmbraFloor = Kit.Palette.Walnut,
 	EclipseWall = Kit.Palette.Black,
 	EclipseCeiling = Kit.Palette.Black,
@@ -138,6 +138,7 @@ Kit.Finish = {
 	-- a transparent part behind Glass and the bar is glass on three sides
 	BarSoju = { Kit.Palette.SojuGlass[1], Kit.Palette.SojuGlass[2] },
 	BarBrown = { Kit.Palette.BrownGlass[1], Kit.Palette.BrownGlass[2] },
+	BarIce = { Kit.Palette.Crystal[1], Kit.Palette.Crystal[2] }, -- the glass bar's ice: the crystal, opaque
 	-- ECLIPSE light rig, sound and DJ gear (phase 5c1)
 	ClubRigging = Kit.Palette.Hood,           -- black rigging: ceiling and wall plates for the speakers and line arrays
 	ClubFixture = Kit.Palette.Hood,           -- moving heads, strobes, speaker cabinets, lasers, haze machines, DJ gear
@@ -177,6 +178,7 @@ Kit.Finish = {
 	UmbraMirror = Kit.Palette.Water,          -- the UMBRA back-bar's mirrors
 	NookLeather = Kit.Palette.CognacLeather,  -- the reading nook's two armchairs
 	ExitSign = Kit.Palette.ExitGreen,         -- exit signs (item 19)
+	UmbraWicker = { Kit.Palette.Fabric[1], Kit.Palette.Oak[2] }, -- UMBRA's fan blades: pale oak in a woven material
 	-- onggi glaze (item 21): Walnut's colour in the tableware's SmoothPlastic, a dark brown glaze, as ShaftCore composes
 	Onggi = { Kit.Palette.Ceramic[1], Kit.Palette.Walnut[2] },
 	-- the main floor and everything else (phase 5c3)
@@ -294,11 +296,11 @@ Kit.Light = {
 }
 
 -- The shared client motion script (Build.Ambient, item 19.4; README section 13): its CollectionService tags and its
--- values, which Build sets as attributes on the script's parent. Slow and small. Starting values, confirmed in Play.
+-- values, which Build.motion sets as attributes on the script. Slow and small. Starting values, confirmed in Play.
 Kit.Motion = {
 	FlickerTag = "AmbientFlicker",  -- fire lights and embers that flicker
 	FanTag = "AmbientFan",          -- ceiling fans' Blades models, turning about their Pivot attribute
-	SwayTag = "AmbientSway",        -- tree canopies that sway
+	SwayTag = "AmbientSway",        -- tree-canopy parts, leaning about their tree's Pivot attribute
 	SteamTag = "AmbientSteam",      -- stone-pot steam ParticleEmitters
 	FlickerMin = 0.7,               -- a flickering light's brightness falls to this fraction of its rest value at most
 	FlickerRate = 6,                -- noise steps a second: a slow fire's flicker, never a strobe
@@ -1630,7 +1632,8 @@ do
 	d.PANELLING_D = 0.1        -- the panelling off its wall
 	d.PANELLING_REVEAL = 0.05  -- the brass reveal between slats
 	d.SKIRTING_H = 0.5         -- I3 skirting height
-	d.SKIRTING_D = 0.08        -- its depth off the wall
+	d.SKIRTING_D = d.PANELLING_D + d.RECESS -- its depth off the wall: proud of the panelling by a recessed line's depth,
+	                           -- so the skirting owns the floor line under the panelled walls
 	d.CROWN_H = 0.4            -- I3 crown moulding's height under the ceiling
 	d.CROWN_D = 0.15           -- its depth off the wall
 	d.CLAD_BAND_H = d.RING_H   -- I5 column cladding's brass bands: as the columns' rings
@@ -1644,9 +1647,88 @@ do
 	d.EXIT_SIGN_T = 0.1        -- its thickness
 	d.EXIT_SIGN_DROP = 0.6     -- it hangs this far under the ceiling on its rods
 	d.EXIT_SIGN_TEXT = 0.25    -- its text's height
-	d.THRESHOLD_W = 0.4        -- I9 threshold strip's width
 	d.INLAY_TILE = 1           -- E6 floor inlay's tiles' side
 	d.INLAY_PLATE = 2          -- its brass logo plate's side
+	-- 5c2 steps 5-6: the communal duct and the glass bar
+	d.HWA_DUCT_UNDER = Plan.Z_LOWER_CEIL - d.DUCT_HANG - d.DUCT_H -- the communal duct's underside (Fitout.duct under
+	                           -- the lower ceiling): the trench downlights' rings sit in it, flush with it
+	d.MIRROR_LEVELS = 1        -- back-bar mirrors (C5) in this many levels up from the cabinet top: the bottles' level at
+	                           -- a seated guest's eye; the shelves above stay open
+	d.FLIGHT_CUPS = 4          -- a tasting flight's ceramic cups (E4) in a row on its board
+	d.FLIGHT_CUP_R = d.SHOT_R  -- a cup's radius: a shot glass's
+	d.FLIGHT_T = d.TRIVET_T    -- the board's thickness: a trivet's
+	d.FLIGHT_AT = 2            -- a flight stands before this stool from each end of the glass bar
+end
+
+-- 5c2 step 13: HWA lower's ceiling services (I6)
+do
+	local d = Kit.Detail
+	d.SERVICE_RIM = d.DOWNLIGHT_RING -- a speaker grille's or diffuser's frame round its face: a downlight's ring
+end
+
+-- 5c2 steps 7-9: the bar lounge, the UMBRA-door nook and the HWA extras (furniture-design.md §3.4-3.6).
+do
+	local d = Kit.Detail
+	d.LOUNGE_ARM_W = d.SOFA_ARM_W / 2 -- an HWA lounge chair's arms: half a sofa's, so its LOUNGE_SEAT_HALF square keeps
+	                           -- a seat wide enough to sit in (furniture-design §3.4: 0.5 or less at this size)
+	d.NOOK_WING_H = d.BOOTH_BACK_H -- a reading wing chair's back and wings: a booth back's, over a seated head
+	d.NOOK_SIDE_HALF = Plan.CLUB_TABLE_HALF - d.FLOOR_LAMP_BASE / 2 -- the nook's square side table: a club table's less
+	                           -- half a floor lamp's base, so the lamp stands between it and the wall inside the chairs' rect
+	d.VITRINE_H = 7            -- a lit glass case's or fridge's top: over a standing head (AVATAR_H), under DOOR_H
+	d.FRIDGE_SHELVES = 3       -- shelves in the soju and kimchi fridges and the nook's case
+	d.SALT_BRICK_L = 1         -- a salt brick's length along the aging cabinet's back wall
+	d.SALT_BRICK_H = d.SALT_BRICK_L / 2 -- its course height: half its length, a brick's proportion
+	d.SALT_BRICK_D = d.RECESS  -- its face proud of the cabinet's back panel, as a recessed line is deep
+	d.AGING_RAILS = 2          -- hanging rails along the aging cabinet
+	d.AGING_CUTS = 3           -- cuts hanging on each rail
+	d.AGING_CUT_W = 0.5        -- a hanging cut's width along its rail
+	d.AGING_CUT_D = 0.3        -- its depth across the rail
+	d.AGING_CUT_H = 1.2        -- its length down from its hook: clear of the base under the rails
+	d.AGING_HOOK = 0.2         -- the hook between the rail and the cut
+	d.ONGGI_R = Plan.HWA_SHELF_D / 2 - d.SEAM_W -- a big onggi jar's radius: HWA shelving is an onggi's depth, less a seam
+	d.ONGGI_H = 2 * d.ONGGI_R  -- its height: as tall as it is wide, a round belly
+	d.ONGGI_SMALL = 1 / 2      -- a small jar (in the cases, on the upper shelves) at this fraction of a big one
+	d.SIDE_TABLE_BOOKS = 2     -- books lying on the nook's side table, one on the other
+	d.PROP_PITCH = 1.2         -- props in a row in a case or on a shelf about this far apart: a small jar and a gap
+	d.CASE_BOTTLE_PITCH = d.SPEED_RAIL_D -- bottles in a row in a fridge this far apart, as on a speed rail
+	d.HWA_TREE_H = Plan.Z_LANDING - Plan.LANDING_SLAB - d.HWA_PLANTER_H - d.UMBRA_FOLIAGE -- an HWA planter tree's stems
+	                           -- over its soil: with its foliage it stays under the landing's soffit over the shaft planters
+	d.HWA_TREE_SEED = 2120     -- the HWA planter trees grow from seeds HWA_TREE_SEED + i
+	d.INLAY_RING = d.INLAY_TILE / 2 -- the E6 inlay's brass rings' width: half a tile, so whole tiles fill between the
+	                           -- outer ring and the logo plate's ring (HWA_INLAY_S and INLAY_PLATE are whole tiles)
+	d.INLAY_T = d.RUG_T        -- the inlay's thickness on the floor: a rug layer's, flush to the eye, never coplanar
+	d.INLAY_TEXT = 0.6         -- the "화 HWA" text's height on the logo plate
+end
+
+-- 5c2 step 10: HWA lower's all-zone detail (Lower/HwaDetail)
+do
+	local d = Kit.Detail
+	d.PANEL_RAIL = d.MULLION        -- I2 panelling: each field's frame rails, as wide as the screens' frames
+	d.THRESHOLD_T = d.MARK_T        -- I9 threshold strip's thickness on the tiles: as thin as a floor mark
+	d.EXIT_SIGN_ROD_R = d.DOOR_PULL_R -- I7 exit sign's hanging rods' radius: a door pull bar's
+	d.STAFF_SIGN_W = 2 * d.EXIT_SIGN_W -- L4 staff-only sign's width: two exit signs', for its two lines of text
+	d.STAFF_SIGN_H = 2 * d.EXIT_SIGN_H -- its height: two lines
+	d.STAFF_SIGN_TEXT = d.EXIT_SIGN_TEXT -- its text's height: the exit signs'
+end
+
+-- 5c2 step 11: UMBRA's furniture, salon art, glazing detail (I10). One entry per value, each with its reason.
+do
+	local d = Kit.Detail
+	d.CLUB_CHAIR_PROUD = math.max(d.DOOR_T, d.WELT_D) -- a lounge chair's arm fronts and welts stand this far out of
+	                           -- its rect: UMBRA's club chairs are built this far inside their CLUB_CHAIR_HALF box, so
+	                           -- the plan's gaps between neighbouring seats hold on the built parts
+	d.HUMIDOR_SHELVES = 3      -- the humidor's shelves between its base and cap
+	d.ART_PITCH = 3            -- a salon hang's columns about this wide along its wall line (F5)
+	d.ART_GAP = 0.3            -- between its frames, and in from its band's edges
+	d.ART_SPLIT = 0.4          -- a column's lower frame takes this share of the band, the next column's the rest
+	d.UMBRA_SILL_D = d.MULLION_D / 2 -- I10: the inside sill board in front of the facade's sill: half a mullion deep
+	d.UMBRA_SILL_H = d.MULLION -- its height: flush with the facade sill's top
+	d.BLIND_POCKET_D = 0.6     -- I10: the shade pocket under the bulkhead, from the mullions' inner face to its fascia
+	d.BLIND_POCKET_H = 0.5     -- its fascia's height under the bulkhead
+	d.BLIND_R = 0.15           -- a rolled blind's roll radius, inside the pocket
+	d.BLIND_DROP = 0.8         -- each blind lowered this far under the pocket
+	d.BLIND_T = 0.03           -- its fabric's thickness
+	d.BLIND_BAR = 0.08         -- its bottom bar's section
 end
 
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
