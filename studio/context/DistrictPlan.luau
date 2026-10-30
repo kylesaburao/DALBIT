@@ -1059,7 +1059,8 @@ return {
 			h = 10,
 			why = "a slender aerial mast at a roof corner",
 		},
-		finishes = {"Concrete", "Stone", "Paving", "Charcoal", "SlabEdge", "Fin", "BlackStone"},
+		finishes = {"Concrete", "Stone", "Paving", "Charcoal", "Fin", "BlackStone"},
+		well = 3.0,
 		tones = {-10, -5, 0, 5, 10},
 		interiors = {"Oak", "Walnut", "Stone", "Charcoal", "Concrete"},
 		sign = {
@@ -1109,7 +1110,7 @@ return {
 		lobby = {
 			w = 32,
 			proj = 12,
-			h = 20.0,
+			h = 14.0,
 			canopy = 4,
 			t = 1,
 			bay = 8,
@@ -1122,7 +1123,7 @@ return {
 				SE = "N",
 				SW = "N",
 			},
-			why = "32 x 12 pavilion (9.6 x 3.6 m), its roof at the shopfronts' fascia top; canopy 1.2 m beyond",
+			why = "32 x 12 pavilion (9.6 x 3.6 m), as tall as a shopfront, so its roof and name plate stay under the deck's underside where a bridge passes over (NE-b); canopy 1.2 m beyond",
 		},
 		towers = {
 			NW = {"한지등 타워", "HANJI LANTERN"},

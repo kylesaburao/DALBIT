@@ -610,7 +610,8 @@ DETAIL_BUILDINGS = dict(
     hut=dict(share=0.4, w=8, d=6, h=8, why="the stair head on the roof"),
     vent=dict(r=0.5, h=3, why="two vent stacks by the condenser"),
     mast=dict(r=0.15, h=10, why="a slender aerial mast at a roof corner"),
-    finishes=["Concrete", "Stone", "Paving", "Charcoal", "SlabEdge", "Fin", "BlackStone"],   # Kit and Context finishes
+    finishes=["Concrete", "Stone", "Paving", "Charcoal", "Fin", "BlackStone"],   # Kit finishes (SlabEdge is the copings')
+    well=SERVICE_LANE / 2,     # a back building's face nearer another building than this is a light well: no window band
     tones=[-10, -5, 0, 5, 10],  # RGB steps on a facade's finish, as the house tones its concrete bands (brick-like runs)
     interiors=["Oak", "Walnut", "Stone", "Charcoal", "Concrete"],   # the lit interior's back wall and floor
     # signs (Q5): mostly unlit; one in four a backlit light box (the plan's per-building `sign`)
@@ -660,8 +661,9 @@ DETAIL_BUILDINGS = dict(
         wall=1,                # its back wall (0.3 m); its side walls are the piers; Shops.luau builds the interior
     ),
     # the near towers' street lobbies: a glazed pavilion against the tower's lobby face
-    lobby=dict(w=32, proj=12, h=_SHOP_H + _FASCIA, canopy=4, t=1, bay=8, door=8, faces=LOBBY_FACE,
-               why="32 x 12 pavilion (9.6 x 3.6 m), its roof at the shopfronts' fascia top; canopy 1.2 m beyond"),
+    lobby=dict(w=32, proj=12, h=_SHOP_H, canopy=4, t=1, bay=8, door=8, faces=LOBBY_FACE,
+               why="32 x 12 pavilion (9.6 x 3.6 m), as tall as a shopfront, so its roof and name plate stay under the "
+                   "deck's underside where a bridge passes over (NE-b); canopy 1.2 m beyond"),
     towers={  # the developers' designs (README section 16), Korean over English
         "NW": ["한지등 타워", "HANJI LANTERN"], "NE-a": ["단청 타워 동", "DANCHEONG TWINS EAST"],
         "NE-b": ["단청 타워 서", "DANCHEONG TWINS WEST"], "E": ["옥탑 타워", "JADE PAGODA"],
