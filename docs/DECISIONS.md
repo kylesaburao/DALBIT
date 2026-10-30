@@ -1113,6 +1113,10 @@ Brief `docs/prompts/13-atmosphere-prep.md` (offline stage; the answers in its §
 | 5d-11 | Grill sizzle and crowd walla | (a) a sizzle per grill table from three loops dealt in turn, louder while seated, and a murmur per zone rising with the seated count (rec) / (b) a fixed murmur / (c) today's per-zone sizzle and bar walla | **(a)** (rec); 6a drives the murmur through WallaLevel | Current |
 | 5d-12 | ECLIPSE's bass downstairs; the city at the portal | (a) a quiet bass-only copy of the set in HWA and UMBRA, and far traffic, gusts and air-taxi hums at the portal (rec) / (b) the city only / (c) neither | **(a)** (rec) | Current |
 | 5d-13 | Process (the director, 2026-10-30) | — | b3 edits `context_plan.py` on 5d in a marked 5d block (the city lights and the cloud deck), re-exporting ContextPlan.luau with its checks passing; README §9 records the frozen ColorShift_Bottom 0,0,0 and ShadowSoftness 0.2 (values unchanged) | Current |
+| 5d-14 | Clouds below the junction (Roblox's Clouds object has no altitude) | (a) a deep deck of particle banks (the engine's smoke texture) about 220-400 studs below the plate, under the taxis, tinted by the time (rec) / (b) higher, the taxis in it / (c) parts / (d) none | **(a)** (rec) | Current |
+| 5d-15 | Rain on the glass | (a) evening showers, about one cycle in three, about 5 minutes, after sunset only: drops and streaks on the facade, rain past it and into the portal's ends, rain sounds (rec) / (b) glass only / (c) any time | **(a)** (rec); a staff cue starts or stops it | Current |
+| 5d-16 | Who counts as staff for the sky and rain cues | (a) the place's owner plus a user-id list in Kit, by chat command; a group rank and phase 6's staff UI later (rec) / (b) a group rank / (c) the owner only | **(a)** (rec); not 6c's roleplay shift staff | Current |
+| 5d-17 | The small sounds | (a) all: door sounds (flush thud, bookcase creak, portal slide), the lift ding, chair scrape, kitchen bustle from single sounds, UMBRA's fire and record crackle, auditioned in Play (rec) / (b) drop some | **(a)** (rec) | Current |
 
 ### Made while building (phase 5d)
 
