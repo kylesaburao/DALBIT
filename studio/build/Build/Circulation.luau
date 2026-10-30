@@ -172,8 +172,12 @@ function Circulation.capRuns(guards)
 		local s = r.section
 		local cap
 		if s.z0 then
-			cap = { name = r.name .. "Cap", points = r.points,
-				section = { across = D.CAP_RAIL_W, z0 = s.z1, z1 = s.z1 + D.CAP_RAIL_H }, opts = r.opts }
+			cap = {
+				name = r.name .. "Cap",
+				points = r.points,
+				section = { across = D.CAP_RAIL_W, z0 = s.z1, z1 = s.z1 + D.CAP_RAIL_H },
+				opts = r.opts,
+			}
 		else
 			local off = (s.across + D.CAP_RAIL_H) / 2
 			local pts, n = r.points, #r.points
@@ -192,12 +196,18 @@ function Circulation.capRuns(guards)
 			for i = 2, n - 1 do
 				local a, b = perps[i - 1], perps[i]
 				local k = off / (1 + a[1] * b[1] + a[2] * b[2] + a[3] * b[3])
-				table.insert(capPts, { pts[i][1] + k * (a[1] + b[1]), pts[i][2] + k * (a[2] + b[2]),
-					pts[i][3] + k * (a[3] + b[3]) })
+				table.insert(
+					capPts,
+					{ pts[i][1] + k * (a[1] + b[1]), pts[i][2] + k * (a[2] + b[2]), pts[i][3] + k * (a[3] + b[3]) }
+				)
 			end
 			table.insert(capPts, lift(pts[n], perps[n - 1]))
-			cap = { name = r.name .. "Cap", points = capPts,
-				section = { across = D.CAP_RAIL_H, depth = D.CAP_RAIL_W, normal = s.normal }, opts = r.opts }
+			cap = {
+				name = r.name .. "Cap",
+				points = capPts,
+				section = { across = D.CAP_RAIL_H, depth = D.CAP_RAIL_W, normal = s.normal },
+				opts = r.opts,
+			}
 		end
 		cap.finish = F.CapRail
 		table.insert(out, cap)
@@ -214,8 +224,11 @@ local function uFrame(axis, a0, a1, c, out, zFloor, zHead, w, d)
 		return axis == "x" and { a, cc, z } or { cc, a, z }
 	end
 	local h = w / 2
-	return { pt(a0 - h, zFloor), pt(a0 - h, zHead + h), pt(a1 + h, zHead + h), pt(a1 + h, zFloor) },
-		{ across = w, depth = d, normal = axis == "x" and { 0, 1, 0 } or { 1, 0, 0 } }, {}
+	return { pt(a0 - h, zFloor), pt(a0 - h, zHead + h), pt(a1 + h, zHead + h), pt(a1 + h, zFloor) }, {
+		across = w,
+		depth = d,
+		normal = axis == "x" and { 0, 1, 0 } or { 1, 0, 0 },
+	}, {}
 end
 
 -- A room's lining run (plan run, z0..z1) on the inside of rect r, its door a0..a1 in the east side: from the door
@@ -243,27 +256,18 @@ local function liningRun(r, door, z0, z1)
 	return pts, { across = L, z0 = z0, z1 = z1 }, {}
 end
 
--- The tap on a basin: a post from the counter up SPOUT_H, then the spout reaching over the basin toward `out`
--- (-1: plan west), in the upright plane through the basin's centre (plan y = cy).
-local function tapRun(xPost, cy, zTop, out)
-	local h = D.SPOUT_T / 2
-	return { { xPost, cy, zTop }, { xPost, cy, zTop + D.SPOUT_H - h }, { xPost + out * D.SPOUT_REACH, cy, zTop + D.SPOUT_H - h } },
-		{ across = D.SPOUT_T, depth = D.SPOUT_T, normal = { 0, 1, 0 } }, {}
-end
-
--- A vanity's basins: { { rect, xPost, cy } }, one per RR_BASIN_PITCH of its length (render_plan's count), each a
--- BASIN_W square set toward the room with its tap's post between it and the wall.
+-- A vanity's basins: { { rect, xBack, cy } }, one per RR_BASIN_PITCH of its length (render_plan's count), each a
+-- BASIN_W square centred in the counter's depth; xBack: the middle of the strip between it and the wall.
 local function basins(vanity)
 	local vx0, vy0, vx1, vy1 = vanity[1], vanity[2], vanity[3], vanity[4]
 	local len = vy1 - vy0
 	local nb = math.max(1, math.floor(len / Plan.RR_BASIN_PITCH))
-	local m = (vx1 - vx0 - D.BASIN_W - 2 * D.SPOUT_T) / 2 -- the margin in front of the basin
+	local m = (vx1 - vx0 - D.BASIN_W) / 2
 	local hb = D.BASIN_W / 2
 	local out = {}
 	for i = 1, nb do
 		local cy = vy0 + (2 * i - 1) * len / (2 * nb)
-		table.insert(out, { rect = { vx0 + m, cy - hb, vx0 + m + D.BASIN_W, cy + hb },
-			xPost = (vx0 + m + D.BASIN_W + vx1) / 2, cy = cy })
+		table.insert(out, { rect = { vx0 + m, cy - hb, vx1 - m, cy + hb }, xBack = vx1 - m / 2, cy = cy })
 	end
 	return out
 end
@@ -287,62 +291,113 @@ function Circulation.runs(level)
 		-- the block's walls: one open run from the south door round the block to the north door
 		local t, h = Plan.RR_WALL, Plan.RR_WALL / 2
 		local x0, y0, x1, y1 = b[1], b[2], b[3], b[4]
-		add("Wall", F.RestroomBlock, nil, { { x1 - h, rooms[1].door[1] }, { x1 - h, y0 + h }, { x0 + h, y0 + h },
-			{ x0 + h, y1 - h }, { x1 - h, y1 - h }, { x1 - h, rooms[#rooms].door[2] } },
-			{ across = t, z0 = zF - D.FINISH_T, z1 = zCeil + D.LOBBY_CEILING_T }, {})
+		add(
+			"Wall",
+			F.RestroomBlock,
+			nil,
+			{
+				{ x1 - h, rooms[1].door[1] },
+				{ x1 - h, y0 + h },
+				{ x0 + h, y0 + h },
+				{ x0 + h, y1 - h },
+				{ x1 - h, y1 - h },
+				{ x1 - h, rooms[#rooms].door[2] },
+			},
+			{ across = t, z0 = zF - D.FINISH_T, z1 = zCeil + D.LOBBY_CEILING_T },
+			{}
+		)
 		-- the brass line round the cap's top edge on its three open faces, from the glass
 		local bd = D.BRASS_LINE_D / 2
 		local zc = zCeil + D.LOBBY_CEILING_T + D.RR_CAP_T
-		add("CapLine", F.RestroomTrim, nil,
+		add(
+			"CapLine",
+			F.RestroomTrim,
+			nil,
 			{ { x0, y0 - bd }, { x1 + bd, y0 - bd }, { x1 + bd, y1 + bd }, { x0, y1 + bd } },
-			{ across = D.BRASS_LINE_D, z0 = zc - D.BRASS_LINE, z1 = zc }, {})
+			{ across = D.BRASS_LINE_D, z0 = zc - D.BRASS_LINE, z1 = zc },
+			{}
+		)
 	end
+	-- the doors' brass casing on the block's front: one frame round both doors (the pier between them is cased
+	-- whole by a post, Circulation.restrooms)
+	add(
+		"Casing",
+		F.RestroomTrim,
+		nil,
+		uFrame(
+			"y",
+			rooms[1].door[1],
+			rooms[#rooms].door[2],
+			b[3],
+			1,
+			zF,
+			zF + Plan.DOOR_H,
+			D.RR_CASING_W,
+			D.RR_CASING_D
+		)
+	)
 	for _, rm in rooms do
 		add("Lining", F.RestroomLining, rm.key, liningRun(rm.room, rm.door, zF, zCeil))
-		add("Casing", F.RestroomTrim, rm.key, uFrame("y", rm.door[1], rm.door[2], b[3], 1, zF, zF + Plan.DOOR_H,
-			D.RR_CASING_W, D.RR_CASING_D))
 		local _, vanity = Circulation.fit(lined(rm.room), rm.door)
 		local zTop = zF + D.RR_VANITY_Z
 		for _, bs in basins(vanity) do
-			add("Tap", F.RestroomTrim, rm.key, tapRun(bs.xPost, bs.cy, zTop, -1))
 			local q = inset(bs.rect, D.BASIN_BOWL / 2)
-			add("Basin", F.Basin, rm.key, { { q[1], q[2] }, { q[3], q[2] }, { q[3], q[4] }, { q[1], q[4] } },
-				{ across = D.BASIN_BOWL, z0 = zTop, z1 = zTop + D.BASIN_H }, { closed = true })
+			add(
+				"Basin",
+				F.Basin,
+				rm.key,
+				{ { q[1], q[2] }, { q[3], q[2] }, { q[3], q[4] }, { q[1], q[4] } },
+				{ across = D.BASIN_BOWL, z0 = zTop, z1 = zTop + D.BASIN_H },
+				{ closed = true }
+			)
 		end
 	end
 	-- the lift doors' architraves, on both side walls of the lobby
 	for _, side in { { Plan.LOBBY[1], 1 }, { Plan.LOBBY[3], -1 } } do
 		for _, o in liftDoors() do
-			add("LiftFrame", F.LiftFrame, nil, uFrame("y", o[1], o[2], side[1], side[2], zF, zF + Plan.DOOR_H,
-				D.LIFT_FRAME_W, D.LIFT_FRAME_D))
+			add(
+				"LiftFrame",
+				F.LiftFrame,
+				nil,
+				uFrame("y", o[1], o[2], side[1], side[2], zF, zF + Plan.DOOR_H, D.LIFT_FRAME_W, D.LIFT_FRAME_D)
+			)
 		end
 	end
 	return out
 end
 
 -- A room's stall panels (plain boxes: plan rects with z0..z1) in its lined rect lr: the partitions between the
--- stalls, the front pieces round the doors, and the doors' spans { {a0, a1} } on the front. The front's east face
--- lies on the stalls' depth line; each partition stops on the front's back face; each door is centred on its stall.
--- Returns the panels, the doors, and the front's west and east faces (plan x).
+-- stalls, the front's pilasters round the doors, and the doors' spans { {a0, a1} } on the front. The front's east
+-- face lies on the stalls' depth line; each partition runs through to it, and the pilasters either side stop on the
+-- partition's faces; each door is centred on its stall. Returns the panels, the doors, and the front's west and east
+-- faces (plan x).
 function Circulation.stallPanels(stalls, lr, zF)
 	local T = D.RR_STALL_T
 	local z0, z1 = zF + D.RR_STALL_GAP, zF + D.RR_STALL_TOP
 	local xf1 = stalls[1][3]
 	local xf0 = xf1 - T
 	local panels, doors = {}, {}
-	for i = 1, #stalls - 1 do
-		local y = stalls[i][4]
-		table.insert(panels, { name = "StallPartition", rect = { lr[1], y - T / 2, xf0, y + T / 2 }, z0 = z0, z1 = z1 })
+	local function pilaster(a0, a1)
+		table.insert(panels, { name = "StallFront", rect = { xf0, a0, xf1, a1 }, z0 = z0, z1 = z1 })
 	end
 	local pos = lr[2]
-	for _, s in stalls do
+	for i, s in stalls do
 		local cy = (s[2] + s[4]) / 2
 		local d = { cy - D.RR_STALL_DOOR / 2, cy + D.RR_STALL_DOOR / 2 }
-		table.insert(panels, { name = "StallFront", rect = { xf0, pos, xf1, d[1] }, z0 = z0, z1 = z1 })
+		pilaster(pos, d[1])
 		table.insert(doors, d)
 		pos = d[2]
+		if i < #stalls then
+			local y = s[4]
+			table.insert(
+				panels,
+				{ name = "StallPartition", rect = { lr[1], y - T / 2, xf1, y + T / 2 }, z0 = z0, z1 = z1 }
+			)
+			pilaster(pos, y - T / 2)
+			pos = y + T / 2
+		end
 	end
-	table.insert(panels, { name = "StallFront", rect = { xf0, pos, xf1, lr[4] }, z0 = z0, z1 = z1 })
+	pilaster(pos, lr[4])
 	return panels, doors, xf0, xf1
 end
 
@@ -391,8 +446,21 @@ end
 local function sign(m, name, axis, a, c, out, zc, w, text, line, opts)
 	opts = opts or {}
 	local h = lineCount(text) * line * D.SIGN_LEADING + 2 * D.SIGN_MARGIN
-	local plate = Fitout.offFace(m, name, axis, a - w / 2, a + w / 2, c, out, 0, D.SIGN_T, zc - h / 2, zc + h / 2,
-		opts.plate or F.Sign, DECOR)
+	local plate = Fitout.offFace(
+		m,
+		name,
+		axis,
+		a - w / 2,
+		a + w / 2,
+		c,
+		out,
+		0,
+		D.SIGN_T,
+		zc - h / 2,
+		zc + h / 2,
+		opts.plate or F.SignPlate,
+		DECOR
+	)
 	local color, light = opts.color or F.SignText, opts.light or D.WORDMARK_LIGHT
 	lettering(plate, Fitout.SIDE_FACE[Fitout.outSide(axis, out)], text, line, color, light)
 	if opts.back then
@@ -404,8 +472,21 @@ end
 -- An exit sign (I7) on a wall face at c, centred at a, its foot zFoot: ExitSign green with white lettering,
 -- self-lit (no light).
 local function exitSign(m, axis, a, c, out, zFoot)
-	local plate = Fitout.offFace(m, "ExitSign", axis, a - D.EXIT_SIGN_W / 2, a + D.EXIT_SIGN_W / 2, c, out, 0,
-		D.EXIT_SIGN_T, zFoot, zFoot + D.EXIT_SIGN_H, F.ExitSign, DECOR)
+	local plate = Fitout.offFace(
+		m,
+		"ExitSign",
+		axis,
+		a - D.EXIT_SIGN_W / 2,
+		a + D.EXIT_SIGN_W / 2,
+		c,
+		out,
+		0,
+		D.EXIT_SIGN_T,
+		zFoot,
+		zFoot + D.EXIT_SIGN_H,
+		F.ExitSign,
+		DECOR
+	)
 	lettering(plate, Fitout.SIDE_FACE[Fitout.outSide(axis, out)], TEXT.exit, D.EXIT_SIGN_TEXT, F.ExitText, 0)
 	return plate
 end
@@ -431,8 +512,18 @@ local function doorLeaf(f, name, c, a0, a1, zF, hingeEnd, face, xi)
 	local zc = zF + Plan.COUNTER_Z
 	for _, s in { -1, 1 } do
 		local xc = c + s * (lt / 2 + D.DOOR_PULL_SET)
-		Kit.box(m, "Pull", xc - r, ap - r, zc - D.DOOR_PULL_L / 2, xc + r, ap + r, zc + D.DOOR_PULL_L / 2, F.RestroomTrim,
-			DECOR)
+		Kit.box(
+			m,
+			"Pull",
+			xc - r,
+			ap - r,
+			zc - D.DOOR_PULL_L / 2,
+			xc + r,
+			ap + r,
+			zc + D.DOOR_PULL_L / 2,
+			F.RestroomTrim,
+			DECOR
+		)
 	end
 	-- The hinge: with u = plan y and v = -plan x (into the room), the turn takes (u, v) to
 	-- (hu - sigma * (v - hv), hv + sigma * (u - hu)). Solved so the open leaf's face toward the shared wall lies on
@@ -474,9 +565,9 @@ local function wc(m, x0, cy, zF)
 	Kit.box(m, "WcSeat", x0 + D.WC_CISTERN_D, cy - hw, zSeat - D.WC_SEAT_T, x0 + D.WC_D, cy + hw, zSeat, F.Wc)
 end
 
--- One restroom into f: its shell pieces (lining, ceiling, threshold, casing; locked), the stalls with their doors,
+-- One restroom into f: its shell pieces (lining, ceiling, threshold; locked), the stalls with their doors,
 -- WCs, holders and hooks, the vanity with its bowls and soap, the backlit mirror, the downlight, the towel cabinet
--- and bin, the sign beside the door, on the lower floor the powder bench; the basin rims and taps in their own
+-- and bin, the sign beside the door, on the lower floor the powder bench; the basin rims in their own
 -- chunk; the door leaf in its own.
 local function room(f, level, rm, runs, xEast, text)
 	local zF = zFloorOf(level)
@@ -487,14 +578,22 @@ local function room(f, level, rm, runs, xEast, text)
 	local m, flush = Kit.chunk("Restroom" .. rm.key)
 	local shell = Instance.new("Model")
 	shell.Name = "Shell"
-	for _, name in { "Lining", "Casing" } do
-		for _, run in named(runs, name, rm.key) do
-			build(shell, run)
-		end
+	for _, run in named(runs, "Lining", rm.key) do
+		build(shell, run)
 	end
 	Kit.box(shell, "Ceiling", r[1], r[2], zCeil, r[3], r[4], zCeil + D.LOBBY_CEILING_T, F.RestroomLining)
-	Kit.box(shell, "Threshold", xEast - Plan.RR_WALL, door[1], zF, xEast, door[2], zF + D.RR_THRESHOLD_T, F.RestroomTrim,
-		DECOR)
+	Kit.box(
+		shell,
+		"Threshold",
+		xEast - Plan.RR_WALL,
+		door[1],
+		zF,
+		xEast,
+		door[2],
+		zF + D.RR_THRESHOLD_T,
+		F.RestroomTrim,
+		DECOR
+	)
 	shell.Parent = m
 	Kit.structural(shell)
 	-- stalls
@@ -503,7 +602,7 @@ local function room(f, level, rm, runs, xEast, text)
 	local z0, z1 = zF + D.RR_STALL_GAP, zF + D.RR_STALL_TOP
 	for _, p in panels do
 		local q = p.rect
-		Kit.box(m, p.name, q[1], q[2], p.z0, q[3], q[4], p.z1, F.RestroomDoor)
+		Kit.box(m, p.name, q[1], q[2], p.z0, q[3], q[4], p.z1, F.Stall)
 	end
 	local xfc, hr = (xf0 + xf1) / 2, D.RR_HEADRAIL / 2
 	Kit.box(m, "Headrail", xfc - hr, lr[2], z1, xfc + hr, lr[4], z1 + D.RR_HEADRAIL, F.RestroomTrim)
@@ -517,20 +616,59 @@ local function room(f, level, rm, runs, xEast, text)
 		local hb = D.RR_ROLL / 2
 		local xr = s[1] + D.WC_D + hb
 		local zr = zF + D.RR_ROLL_Z
-		Fitout.offFace(m, "RollHolder", "x", xr - hb, xr + hb, yN, -1, 0, D.RR_ROLL, zr - hb, zr + hb, F.RestroomTrim, DECOR)
+		Fitout.offFace(
+			m,
+			"RollHolder",
+			"x",
+			xr - hb,
+			xr + hb,
+			yN,
+			-1,
+			0,
+			D.RR_ROLL,
+			zr - hb,
+			zr + hb,
+			F.RestroomTrim,
+			DECOR
+		)
 		local hk = D.RR_HOOK / 2
 		local xh, zh = xf0 - D.RR_HOOK * 2, zF + D.RR_HOOK_Z
 		Fitout.offFace(m, "Hook", "x", xh - hk, xh + hk, yN, -1, 0, D.RR_HOOK, zh - hk, zh + hk, F.RestroomTrim, DECOR)
 	end
-	-- vanity, the basins' dark bowls (their rims are runs, built below) and soap
+	-- vanity, the basins' dark bowls (their rims are runs, built below), the wall-mounted taps (a brass spout out of
+	-- the lining over each basin's middle, under the mirror) and soap
 	local zTop = zF + D.RR_VANITY_Z
 	Fitout.block(m, "Vanity", vanity, zF, zTop, F.Vanity, { kick = { W = true }, brass = "W" })
+	local hs, ht = D.SOAP_W / 2, D.SPOUT_T / 2
+	local zs = zTop + D.SPOUT_H
 	for _, bs in basins(vanity) do
 		local q = inset(bs.rect, D.BASIN_BOWL)
 		Kit.box(m, "BasinBowl", q[1], q[2], zTop, q[3], q[4], zTop + D.BASIN_BOWL, F.BasinBowl)
-		local hs = D.SOAP_W / 2
+		Kit.box(
+			m,
+			"Tap",
+			(bs.rect[1] + bs.rect[3]) / 2,
+			bs.cy - ht,
+			zs - ht,
+			vanity[3],
+			bs.cy + ht,
+			zs + ht,
+			F.RestroomTrim,
+			DECOR
+		)
 		local ys = bs.cy + D.BASIN_W / 2
-		Kit.box(m, "Soap", bs.xPost - hs, ys - hs, zTop, bs.xPost + hs, ys + hs, zTop + D.SOAP_H, F.Accessory, DECOR)
+		Kit.box(
+			m,
+			"Soap",
+			bs.xBack - hs,
+			ys - hs,
+			zTop,
+			bs.xBack + hs,
+			ys + hs,
+			zTop + D.SOAP_H,
+			F.RestroomAccessory,
+			DECOR
+		)
 	end
 	-- the backlit mirror over the vanity on the east lining, and its glowing halo on the wall round its frame (half
 	-- the panel's glow sheet thick, so the two never share a face)
@@ -538,9 +676,22 @@ local function room(f, level, rm, runs, xEast, text)
 	local mz1 = mz0 + D.BACKLIT_H
 	local ma0, ma1 = vanity[2] + D.BACKLIT_GAP, vanity[4] - D.BACKLIT_GAP
 	local hh = D.RR_MIRROR_HALO
-	Fitout.offFace(m, "MirrorHalo", "y", ma0 - hh, ma1 + hh, lr[3], -1, 0, D.DIFFUSER_T / 2, mz0 - hh, mz1 + hh,
-		F.MirrorGlow, DECOR)
-	Fitout.backlitPanel(m, "y", ma0, ma1, lr[3], -1, mz0, mz1, F.RestroomTrim, F.Mirror, F.MirrorGlow)
+	Fitout.offFace(
+		m,
+		"MirrorHalo",
+		"y",
+		ma0 - hh,
+		ma1 + hh,
+		lr[3],
+		-1,
+		0,
+		D.DIFFUSER_T / 2,
+		mz0 - hh,
+		mz1 + hh,
+		F.MirrorGlow,
+		DECOR
+	)
+	Fitout.backlitPanel(m, "y", ma0, ma1, lr[3], -1, mz0, mz1, F.RestroomTrim, F.RestroomMirror, F.MirrorGlow)
 	-- the downlight over the aisle
 	Fitout.downlight(m, aisle[1], aisle[2], zCeil, { ring = F.RestroomTrim, glow = P.Glow }, "RestroomDown")
 	-- the towel cabinet and the bin under it on the outer wall, beside the vanity's room-side face
@@ -550,9 +701,36 @@ local function room(f, level, rm, runs, xEast, text)
 	end
 	local xt1 = vanity[1] - D.BACKLIT_GAP
 	local xt0 = xt1 - D.TOWEL_W
-	Fitout.offFace(m, "TowelCabinet", "x", xt0, xt1, yo, oo, 0, D.TOWEL_D, mz0, mz0 + D.TOWEL_H, F.Accessory, DECOR)
+	Fitout.offFace(
+		m,
+		"TowelCabinet",
+		"x",
+		xt0,
+		xt1,
+		yo,
+		oo,
+		0,
+		D.TOWEL_D,
+		mz0,
+		mz0 + D.TOWEL_H,
+		F.RestroomAccessory,
+		DECOR
+	)
 	local xb = (xt0 + xt1) / 2
-	Fitout.offFace(m, "Bin", "x", xb - D.BIN_W / 2, xb + D.BIN_W / 2, yo, oo, 0, D.BIN_W, zF, zF + D.BIN_H, F.Accessory)
+	Fitout.offFace(
+		m,
+		"Bin",
+		"x",
+		xb - D.BIN_W / 2,
+		xb + D.BIN_W / 2,
+		yo,
+		oo,
+		0,
+		D.BIN_W,
+		zF,
+		zF + D.BIN_H,
+		F.RestroomAccessory
+	)
 	-- the lower floor's spare floor takes the powder bench, on the outer wall between the stalls and the cabinet
 	if level == "lower" then
 		local cx, hl = (xf1 + xt0) / 2, D.POWDER_BENCH_L / 2
@@ -567,23 +745,30 @@ local function room(f, level, rm, runs, xEast, text)
 	local a = vanity[2] < door[1] and door[1] - off or door[2] + off
 	sign(m, "RestroomSign", "y", a, xEast, 1, zF + D.PLAQUE_Z, D.SIGN_W, text, D.SIGN_LINE)
 	flush(f)
-	-- the basin rims and taps
+	-- the basin rims
 	local bm, bflush = Kit.chunk("Basins" .. rm.key)
-	for _, name in { "Basin", "Tap" } do
-		for _, run in named(runs, name, rm.key) do
-			build(bm, run)
-		end
+	for _, run in named(runs, "Basin", rm.key) do
+		build(bm, run)
 	end
 	bflush(f)
 	-- the door leaf
 	local face = partitionNorth and r[4] - D.RR_LINING_T or r[2] + D.RR_LINING_T
-	doorLeaf(f, "RestroomDoor" .. rm.key, xEast - Plan.RR_WALL / 2, door[1], door[2], zF, partitionNorth and "a1" or "a0",
-		face, r[3])
+	doorLeaf(
+		f,
+		"RestroomDoor" .. rm.key,
+		xEast - Plan.RR_WALL / 2,
+		door[1],
+		door[2],
+		zF,
+		partitionNorth and "a1" or "a0",
+		face,
+		r[3]
+	)
 end
 
 -- The restroom pair on `level` ("main" or "lower") into f: the block's shell (locked; on the main floor its walls,
 -- the pier between the doors, the lintels, the partition and the cap with its brass line; on the lower floor the new
--- front round the two doors inside 5c2's room shell, and the partition), then each room.
+-- front round the two doors inside 5c2's room shell, and the partition; on both the doors' casing), then each room.
 function Circulation.restrooms(f, level)
 	local zF = zFloorOf(level)
 	local zTop = zF + Plan.LOBBY_H + D.LOBBY_CEILING_T
@@ -621,6 +806,26 @@ function Circulation.restrooms(f, level)
 		Kit.box(m, "Front", x1 - t, pos, zB, x1, y1 - Plan.ROOM_OPEN_INSET, zF + Plan.DOOR_H, F.RestroomFront)
 		Kit.box(m, "Partition", x0, ym - t / 2, zB, x1 - t, ym + t / 2, zTop, F.RestroomBlock)
 	end
+	-- the doors' casing, and the post casing the pier between them
+	for _, r in named(runs, "Casing") do
+		build(m, r)
+	end
+	for i = 1, #rooms - 1 do
+		Fitout.offFace(
+			m,
+			"CasingPost",
+			"y",
+			rooms[i].door[2],
+			rooms[i + 1].door[1],
+			x1,
+			1,
+			0,
+			D.RR_CASING_D,
+			zF,
+			zF + Plan.DOOR_H,
+			F.RestroomTrim
+		)
+	end
 	Kit.structural(m)
 	flush(f)
 	local texts = { S = TEXT.men, N = TEXT.women }
@@ -653,15 +858,52 @@ function Circulation.lobby(f, level)
 		local c, out = side[1], side[2]
 		for _, o in liftDoors() do
 			local a = o[1] - D.LIFT_FRAME_W - D.CALL_PANEL_SET
-			Fitout.offFace(m, "CallPanel", "y", a - D.CALL_PANEL_W / 2, a + D.CALL_PANEL_W / 2, c, out, 0, D.SIGN_T,
-				zc - D.CALL_PANEL_H / 2, zc + D.CALL_PANEL_H / 2, F.CallPanel, DECOR)
+			Fitout.offFace(
+				m,
+				"CallPanel",
+				"y",
+				a - D.CALL_PANEL_W / 2,
+				a + D.CALL_PANEL_W / 2,
+				c,
+				out,
+				0,
+				D.SIGN_T,
+				zc - D.CALL_PANEL_H / 2,
+				zc + D.CALL_PANEL_H / 2,
+				F.CallPanel,
+				DECOR
+			)
 			for _, s in { -1, 1 } do
 				local zb = zc + s * D.CALL_BUTTON
-				Fitout.offFace(m, "CallButton", "y", a - hb, a + hb, c, out, D.SIGN_T, D.SIGN_T + D.RECESS, zb - hb, zb + hb,
-					F.CallButton, DECOR)
+				Fitout.offFace(
+					m,
+					"CallButton",
+					"y",
+					a - hb,
+					a + hb,
+					c,
+					out,
+					D.SIGN_T,
+					D.SIGN_T + D.RECESS,
+					zb - hb,
+					zb + hb,
+					F.CallButton,
+					DECOR
+				)
 			end
-			sign(m, "FloorIndicator", "y", (o[1] + o[2]) / 2, c, out, zInd, D.INDICATOR_W, tostring(floorNo),
-				D.INDICATOR_TEXT, { plate = F.Indicator, color = F.CallButton, light = 0 })
+			sign(
+				m,
+				"FloorIndicator",
+				"y",
+				(o[1] + o[2]) / 2,
+				c,
+				out,
+				zInd,
+				D.INDICATOR_W,
+				tostring(floorNo),
+				D.INDICATOR_TEXT,
+				{ plate = F.LiftIndicator, color = F.CallButton, light = 0 }
+			)
 		end
 	end
 	flush(f)
@@ -673,27 +915,58 @@ function Circulation.lobby(f, level)
 			Fitout.bench(m, r, zF, zF + Plan.SEAT_Z, FACING[piece.face], F.LobbyBench)
 		elseif piece.name == "console" then
 			local zTop = zF + D.CONSOLE_Z
-			Fitout.block(m, "Console", r, zF, zTop, F.LobbyConsole, { kick = { S = true, W = true, E = true }, brass = "S" })
+			Fitout.block(
+				m,
+				"Console",
+				r,
+				zF,
+				zTop,
+				F.LobbyConsole,
+				{ kick = { S = true, W = true, E = true }, brass = "S" }
+			)
 			local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
-			local hv = D.VASE_W / 2
-			Kit.box(m, "Vase", cx - hv, cy - hv, zTop, cx + hv, cy + hv, zTop + D.VASE_H, F.Vase, DECOR)
-			local zs = zTop + D.VASE_H
-			local lean = math.rad(D.STEM_LEAN)
-			for k = 1, D.STEMS do
-				local hd = TURN * (k - 1) / D.STEMS
-				local ex = cx + math.sin(lean) * math.cos(hd) * D.STEM_L
-				local ey = cy + math.sin(lean) * math.sin(hd) * D.STEM_L
-				local ez = zs + math.cos(lean) * D.STEM_L
-				Kit.segment(m, "Stem", cx, cy, zTop + D.VASE_H / 2, ex, ey, ez, D.STEM_T, F.Stem, DECOR)
-				Kit.boxAt(m, "Bloom", ex, ey, ez, D.BLOOM, D.BLOOM, D.BLOOM, 0, F.Bloom, DECOR)
+			local hv = D.CONSOLE_VASE_W / 2
+			Kit.box(m, "Vase", cx - hv, cy - hv, zTop, cx + hv, cy + hv, zTop + D.CONSOLE_VASE_H, F.Vase, DECOR)
+			local zs = zTop + D.CONSOLE_VASE_H
+			local lean = math.rad(D.FLOWER_LEAN)
+			for k = 1, D.FLOWER_STEMS do
+				local hd = TURN * (k - 1) / D.FLOWER_STEMS
+				local ex = cx + math.sin(lean) * math.cos(hd) * D.FLOWER_STEM_L
+				local ey = cy + math.sin(lean) * math.sin(hd) * D.FLOWER_STEM_L
+				local ez = zs + math.cos(lean) * D.FLOWER_STEM_L
+				-- round stems (plants are organic), from the vase's middle out through its mouth
+				Kit.tube(
+					m,
+					"Stem",
+					cx,
+					cy,
+					zTop + D.CONSOLE_VASE_H / 2,
+					ex,
+					ey,
+					ez,
+					D.FLOWER_STEM_T / 2,
+					F.FlowerStem,
+					DECOR
+				)
+				Kit.boxAt(
+					m,
+					"Bloom",
+					ex,
+					ey,
+					ez,
+					D.FLOWER_BLOOM,
+					D.FLOWER_BLOOM,
+					D.FLOWER_BLOOM,
+					0,
+					F.FlowerBloom,
+					DECOR
+				)
 			end
 		else
-			Fitout.planter(m, r, zF, { box = F.PlanterBox, lip = F.PlanterLip, soil = F.Soil }, {
-				height = D.LOBBY_PLANT_H, trunk = 2 * D.STEM_T, stems = D.PLANTER_TREE_STEMS, levels = 1,
-				lean = D.STEM_LEAN, kink = D.UMBRA_TREE_KINK, branch = D.UMBRA_TREE_BRANCH,
-				branchLen = D.UMBRA_TREE_BRANCH_LEN, taper = D.PLANTER_TREE_TAPER, seed = D.LOBBY_PLANT_SEED + i,
-				finish = F.Stem, collideBelow = zF, foliage = { finish = P.Foliage, size = D.LOBBY_PLANT_FOLIAGE },
-			})
+			-- a clipped box shrub on the planter's soil, as wide as the soil
+			local zSoil = Fitout.planter(m, r, zF, { box = F.PlanterBox, lip = F.PlanterLip, soil = F.PlanterSoil })
+			local q = inset(r, D.PLANTER_WALL)
+			Kit.box(m, "Shrub", q[1], q[2], zSoil, q[3], q[4], zSoil + D.LOBBY_PLANT_H, P.Foliage, DECOR)
 		end
 		flush(f)
 	end
@@ -706,32 +979,74 @@ function Circulation.lobby(f, level)
 	for _, piece in Circulation.lobbyPieces(level) do
 		if piece.name == "console" then
 			local r = piece.rect
-			sign(m, "FloorNumber", "x", (r[1] + r[3]) / 2, ly1, -1, zF + D.WORDMARK_CORE_Z, D.SIGN_W,
-				floorName(floorNo) .. "\nFLOOR " .. tostring(floorNo), D.FLOOR_SIGN_LINE)
+			sign(
+				m,
+				"FloorNumber",
+				"x",
+				(r[1] + r[3]) / 2,
+				ly1,
+				-1,
+				zF + D.WORDMARK_CORE_Z,
+				D.SIGN_W,
+				floorName(floorNo) .. "\nFLOOR " .. tostring(floorNo),
+				D.FLOOR_SIGN_LINE
+			)
 		end
 	end
 	-- the restrooms' wayfinding blade on the core door's west reveal: a plate standing out of the reveal into the
 	-- opening, mid-way through the wall, lettered on both faces
 	local yb = Plan.CORE[2] + Plan.CORE_WALL / 2
-	sign(m, "RestroomsBlade", "x", cd[1] + D.SIGN_W / 2, yb - D.SIGN_T / 2, 1, zF + D.SIGN_BLADE_Z, D.SIGN_W,
-		TEXT.restroomsEast, D.SIGN_LINE, { back = TEXT.restroomsWest })
+	sign(
+		m,
+		"RestroomsBlade",
+		"x",
+		cd[1] + D.SIGN_W / 2,
+		yb - D.SIGN_T / 2,
+		1,
+		zF + D.SIGN_BLADE_Z,
+		D.SIGN_W,
+		TEXT.restroomsEast,
+		D.SIGN_LINE,
+		{ back = TEXT.restroomsWest }
+	)
 	if level == "main" then
 		-- the L3 menu light box on the south wall east of the core door, its cream face lit from behind
 		local ac = (cd[2] + lx1) / 2
-		local mh = D.MENU_LINES * D.SIGN_LINE * D.SIGN_LEADING + 2 * (D.SIGN_MARGIN + D.MULLION)
-		local mz0 = zF + D.MENU_Z0
+		local mh = D.MENU_BOX_LINES * D.SIGN_LINE * D.SIGN_LEADING + 2 * (D.SIGN_MARGIN + D.MULLION)
+		local mz0 = zF + D.MENU_BOX_Z0
 		local box = Instance.new("Model")
 		box.Name = "MenuBox"
-		Fitout.backlitPanel(box, "x", ac - D.MENU_W / 2, ac + D.MENU_W / 2, ly0, 1, mz0, mz0 + mh, F.MenuFrame, F.MenuFace,
-			P.Glow)
+		Fitout.backlitPanel(
+			box,
+			"x",
+			ac - D.MENU_BOX_W / 2,
+			ac + D.MENU_BOX_W / 2,
+			ly0,
+			1,
+			mz0,
+			mz0 + mh,
+			F.MenuFrame,
+			F.MenuFace,
+			P.Glow
+		)
 		local menuFace = box:FindFirstChild("PanelFabric")
 		lettering(menuFace, Fitout.SIDE_FACE.N, TEXT.menu, D.SIGN_LINE, F.SignText, 0)
 		box.Parent = m
 		-- the fire stair's door: its plate on the closed leaf's lobby face, the exit sign over it on the back wall
 		local fd = Plan.FIRE_DOOR_MAIN
 		local fa = (fd[1] + fd[2]) / 2
-		sign(m, "FireStairSign", "x", fa, ly1 + Plan.LOBBY_WALL / 2 - D.LEAF_T / 2, -1, zF + D.PLAQUE_Z, D.SIGN_W,
-			TEXT.fireStair, D.SIGN_LINE)
+		sign(
+			m,
+			"FireStairSign",
+			"x",
+			fa,
+			ly1 + Plan.LOBBY_WALL / 2 - D.LEAF_T / 2,
+			-1,
+			zF + D.PLAQUE_Z,
+			D.SIGN_W,
+			TEXT.fireStair,
+			D.SIGN_LINE
+		)
 		exitSign(m, "x", fa, ly1, -1, zF + Plan.DOOR_H + D.SIGN_OVER_HEAD)
 	end
 	flush(f)
@@ -755,18 +1070,46 @@ function Circulation.signs(f)
 	exitSign(m, "y", (wd[1] + wd[2]) / 2, Plan.PORTAL_X1 + g, 1, zExit)
 	-- the service lift's closed leaves stand on the core wall's centre line
 	local sd = Plan.SVC_DOOR_MAIN
-	sign(m, "StaffSign", "y", (sd[1] + sd[2]) / 2, Plan.CORE[1] + Plan.CORE_WALL / 2 - D.LEAF_T / 2, -1,
-		zF + D.PLAQUE_Z, D.SIGN_W, TEXT.staff, D.SIGN_LINE)
-	-- the kitchen door's passage face: on architecture's panelling south of its casing, on its slats' face (the bare
-	-- wall until that panelling is in this Kit)
+	sign(
+		m,
+		"StaffSign",
+		"y",
+		(sd[1] + sd[2]) / 2,
+		Plan.CORE[1] + Plan.CORE_WALL / 2 - D.LEAF_T / 2,
+		-1,
+		zF + D.PLAQUE_Z,
+		D.SIGN_W,
+		TEXT.staff,
+		D.SIGN_LINE
+	)
+	-- the kitchen door's passage face: on architecture's panelling south of its casing, on the slats' face
 	local kd = Plan.KITCHEN_DOOR
-	local dd = D :: any
-	local panel = dd.PANELLING_SLAT_D and dd.PANELLING_D + dd.PANELLING_SLAT_D or 0
-	sign(m, "StaffSign", "y", kd[1] - D.MULLION - D.SIGN_MARGIN - D.SIGN_W / 2, Plan.KITCHEN[3] + panel, 1,
-		zF + D.PLAQUE_Z, D.SIGN_W, TEXT.staff, D.SIGN_LINE)
+	sign(
+		m,
+		"StaffSign",
+		"y",
+		kd[1] - D.MULLION - D.SIGN_MARGIN - D.SIGN_W / 2,
+		Plan.KITCHEN[3] + D.PANELLING_D,
+		1,
+		zF + D.PLAQUE_Z,
+		D.SIGN_W,
+		TEXT.staff,
+		D.SIGN_LINE
+	)
 	-- the HWA plate on the host desk's west end, at the desk wordmark's height
 	local hd = Plan.HOST_DESK
-	sign(m, "HwaSign", "y", (hd[2] + hd[4]) / 2, hd[1], -1, zF + D.WORDMARK_DESK_Z, D.SIGN_SMALL_W, TEXT.hwa, D.SIGN_LINE)
+	sign(
+		m,
+		"HwaSign",
+		"y",
+		(hd[2] + hd[4]) / 2,
+		hd[1],
+		-1,
+		zF + D.WORDMARK_DESK_Z,
+		D.SIGN_SMALL_W,
+		TEXT.hwa,
+		D.SIGN_LINE
+	)
 	flush(f)
 end
 
@@ -839,8 +1182,18 @@ function Circulation.stair(f)
 	m, flush = Kit.chunk("StairSigns")
 	local topH = lineCount(TEXT.stairTop) * D.SIGN_LINE * D.SIGN_LEADING + 2 * D.SIGN_MARGIN
 	local yN = vy1 + D.SHOE_D / 2 + D.GLASS_T / 2
-	sign(m, "StairTopSign", "x", w1 + D.SIGN_MARGIN + D.SIGN_WIDE_W / 2, yN, 1,
-		Plan.Z_MAIN + Plan.BALUSTRADE_H - D.SIGN_MARGIN - topH / 2, D.SIGN_WIDE_W, TEXT.stairTop, D.SIGN_LINE)
+	sign(
+		m,
+		"StairTopSign",
+		"x",
+		w1 + D.SIGN_MARGIN + D.SIGN_WIDE_W / 2,
+		yN,
+		1,
+		Plan.Z_MAIN + Plan.BALUSTRADE_H - D.SIGN_MARGIN - topH / 2,
+		D.SIGN_WIDE_W,
+		TEXT.stairTop,
+		D.SIGN_LINE
+	)
 	local ya = vy1 - D.SIGN_MARGIN - D.SIGN_WIDE_W / 2
 	local foot = riser + Plan.LANDING_SLAB
 	local bot = Plan.Z_LANDING - (ya - (ly + tread)) * riser / tread - foot

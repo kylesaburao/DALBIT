@@ -1348,10 +1348,9 @@ do
 	d.BASIN_W = 1.4            -- a stone vessel basin, square on the counter
 	d.BASIN_H = 0.4            -- its height over the counter
 	d.BASIN_BOWL = 0.2         -- the bowl's rim width: the dark bowl inset this far from the basin's sides
-	d.SPOUT_H = 0.8            -- the brass tap's post over the counter, behind the basin
-	d.SPOUT_REACH = 0.6        -- the spout's reach over the basin
-	d.SPOUT_T = 0.1            -- the post's and spout's square section
-	d.RR_MIRROR_GAP = 0.4      -- the mirror's foot over the tap's top
+	d.SPOUT_H = 0.8            -- the brass wall tap's spout over the counter, out of the lining to the basin's middle
+	d.SPOUT_T = 0.1            -- the spout's square section
+	d.RR_MIRROR_GAP = 0.4      -- the mirror's foot over the spout
 	d.RR_MIRROR_HALO = d.PLAQUE_HALO -- the mirror's lit halo beyond its frame, glowing on the wall (backlit)
 	-- accessories
 	d.TOWEL_W = 1              -- the paper-towel cabinet on the wall beyond the vanity: width
@@ -1372,19 +1371,16 @@ do
 	d.CALL_PANEL_SET = 0.5     -- its centre this far past the architrave's outer edge
 	d.CALL_BUTTON = 0.16       -- a call button (up, down), square, lit
 	d.INDICATOR_W = 1          -- the floor indicator over each lift door: width
-	d.INDICATOR_H = 0.5        -- its height
 	d.INDICATOR_TEXT = 0.36    -- its digits' height
 	d.CONSOLE_Z = Plan.COUNTER_Z -- the lobby console's top: a host desk's height
-	d.VASE_W = 0.6             -- the console's celadon vase, square
-	d.VASE_H = 1               -- its height
-	d.STEMS = 3                -- flower stems in the vase
-	d.STEM_L = 1.6             -- a stem's length out of the vase
-	d.STEM_T = 0.06            -- its square section
-	d.STEM_LEAN = 15           -- degrees each stem leans from upright, fanned evenly round
-	d.BLOOM = 0.3              -- a white bloom on each stem's tip, square
-	d.LOBBY_PLANT_H = 4        -- the planters' plants: stems' height over the soil, under the lobby's ceiling
-	d.LOBBY_PLANT_SEED = 1510  -- the planters' plants grow from seeds LOBBY_PLANT_SEED + i
-	d.LOBBY_PLANT_FOLIAGE = 1  -- their foliage cubes
+	d.CONSOLE_VASE_W = 0.6             -- the console's celadon vase, square
+	d.CONSOLE_VASE_H = 1               -- its height
+	d.FLOWER_STEMS = 3                -- flower stems in the vase
+	d.FLOWER_STEM_L = 1.6             -- a stem's length out of the vase
+	d.FLOWER_STEM_T = 0.06            -- its diameter (a round stem)
+	d.FLOWER_LEAN = 15           -- degrees each stem leans from upright, fanned evenly round
+	d.FLOWER_BLOOM = 0.3              -- a white bloom on each stem's tip, square
+	d.LOBBY_PLANT_H = 2        -- the planters' clipped box shrub: its height over the soil, twice the soil's width
 	-- the stair (J3)
 	d.CAP_RAIL_W = 2 * d.GLASS_T -- the brass cap rail on every stair guard: twice the glass, so it reads as a rail and
 	                           -- overhangs each face by half a glass (a hand's grip)
@@ -1411,9 +1407,9 @@ do
 	                           -- the door head
 	d.FLOOR_NUMBER_LOWER = 150 -- the lower floor's tower floor (the user, item 23.6): about 600 m at about 4 m a floor
 	d.FLOOR_NUMBER_MAIN = d.FLOOR_NUMBER_LOWER + 1
-	d.MENU_W = 3.4             -- the main lobby's L3 menu light box: width, in the wall segment east of the core door
-	d.MENU_Z0 = 3              -- its foot over the floor
-	d.MENU_LINES = 7           -- its text lines (the heading, a gap, five dishes): sets its height
+	d.MENU_BOX_W = 3.4          -- the main lobby's L3 menu light box: width, in the wall segment east of the core door
+	d.MENU_BOX_Z0 = 3          -- its foot over the floor
+	d.MENU_BOX_LINES = 7       -- its text lines (the heading, a gap, five dishes): sets its height
 end
 -- The restrooms' hidden downlight, one per room over its aisle: from LOBBY_H a Range of 16 reaches the floor with
 -- margin; a lobby ceiling's brightness spread over a smaller room; shadows on, so the stall partitions cast.
@@ -1426,27 +1422,28 @@ Kit.Light.StairGlobe = { class = "PointLight", Brightness = 1, Range = 24 }
 Kit.Finish.RestroomBlock = Kit.Palette.BlackStone   -- the main block's walls, cap and the lower pair's partition core
 Kit.Finish.RestroomLining = Kit.Palette.Stone       -- the rooms' wall linings and ceilings: the hall's warm stone, pale
 Kit.Finish.RestroomFront = Kit.Finish.RoomWall      -- the lower pair's new front: walnut, as the private rooms' shell
-Kit.Finish.RestroomDoor = Kit.Palette.Walnut        -- restroom door leaves and the stall partitions, fronts and doors
+Kit.Finish.RestroomDoor = Kit.Palette.Walnut        -- restroom door leaves and the stall doors
+Kit.Finish.Stall = Kit.Palette.BlackStone           -- the stall partitions and fronts: dark stone, as the vanity
 Kit.Finish.RestroomTrim = Kit.Palette.Brass         -- casings, thresholds, pulls, the headrail, hooks, holders, taps
 Kit.Finish.Vanity = Kit.Palette.BlackStone          -- the dark stone vanity counter
 Kit.Finish.Basin = Kit.Palette.Stone                -- the pale stone vessel basins
 Kit.Finish.BasinBowl = Kit.Palette.Water            -- the bowl's dark wet inside
 Kit.Finish.Wc = Kit.Palette.Ceramic                 -- the WCs
-Kit.Finish.Mirror = Kit.Palette.Water               -- the vanity mirror: opaque dark reflective glass
+Kit.Finish.RestroomMirror = Kit.Palette.Water               -- the vanity mirror: opaque dark reflective glass
 Kit.Finish.MirrorGlow = Kit.Palette.Glow            -- its halo and the hidden sheet carrying its light
-Kit.Finish.Accessory = Kit.Palette.Stainless        -- towel cabinet, bin, soap dispensers
+Kit.Finish.RestroomAccessory = Kit.Palette.Stainless        -- towel cabinet, bin, soap dispensers
 Kit.Finish.LobbyBench = Kit.Palette.Walnut          -- the lobby benches
 Kit.Finish.LobbyConsole = Kit.Palette.Walnut        -- the lobby console
-Kit.Finish.Stem = Kit.Palette.Foliage               -- the console's flower stems
-Kit.Finish.Bloom = Kit.Palette.Ceramic              -- its white blooms (colour from plants: white flowers)
+Kit.Finish.FlowerStem = Kit.Palette.Foliage               -- the console's flower stems
+Kit.Finish.FlowerBloom = Kit.Palette.Ceramic              -- its white blooms (colour from plants: white flowers)
 Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the lobby planters' box, lip and soil
 Kit.Finish.PlanterLip = Kit.Palette.Brass
-Kit.Finish.Soil = Kit.Palette.Bark
+Kit.Finish.PlanterSoil = Kit.Palette.Bark
 Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
-Kit.Finish.CallPanel = Kit.Palette.Brass
+Kit.Finish.CallPanel = Kit.Palette.Hood             -- the call-button plates: matte black, as the indicators
 Kit.Finish.CallButton = Kit.Palette.Glow            -- lit buttons, low value
-Kit.Finish.Indicator = Kit.Palette.Hood             -- the floor indicators: matte black faces, Glow digits
-Kit.Finish.Sign = Kit.Palette.Brass                 -- every sign plate but the exit signs
+Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators: matte black faces, Glow digits
+Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
 Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
 Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
 Kit.Finish.MenuFrame = Kit.Palette.Brass            -- the L3 menu light box: brass frame,
