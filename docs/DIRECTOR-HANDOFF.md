@@ -12,6 +12,7 @@ user asks the director to stop, or before the session ends or compacts.
 - The 2026-10-29 stop is over. 6e is done and published, so the publish hold is moot.
 - **5s (b1): released** with brief 09's 2026-10-30 amendment (HEAD 8a43615; push 5s-r1 first, rebase onto main, 6e runtime outside the Building, ECLIPSE lock cases to the director). b1 holds the place. Then 5c2 (b1; 5c2-r1 rebases onto main).
 - **5c3 (b2): interview prep started offline** under brief 08 item 22 (worktree ../k-bbq-roblox-5c3, branch 5c3-layout off origin/5c2-r1, no Studio calls). Its questions come to the director; fold the open user items into the first round.
+- **Rojo always on** (the user, 2026-10-30: "Please just operate with ROJO always on"): the place holder keeps `rojo serve` running through its hold and syncs every module and the README through it; only the holder serves. Relayed to b1 and b2.
 - **Open with the user (non-blocking):** the live F9 check (SpectrumEnabled client CPU, 187 shadowed lights); NpcHeft by feel.
 
 ## Live state (2026-10-29, written before the director's compaction)
