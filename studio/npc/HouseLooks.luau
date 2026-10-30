@@ -1,7 +1,7 @@
--- The house's looks (phase 6a): the customers' pool and the staff's uniforms, as data in NpcLooks' Look shape (skin,
--- the six body scales and Roblox-made catalogue items, each id beside its catalogue name). Server only. The Life script
--- builds them through build(look); describe and build are NpcLooks', so a house look and a club look are made the
--- same way.
+-- The house's looks (phase 6a): the customers' pool and the staff's uniforms (HouseLookData's, in NpcLooks' Look
+-- shape) and the code that wears one on a character. Server only. The Life script builds them through build(look);
+-- describe and build are NpcLooks', so a house look and a club look are made the same way, and a uniform's Part
+-- garments (Garments) go on after.
 --
 --   HouseLooks.CUSTOMERS  -- { Look }: the curated pool of smart-casual evening looks (the user's round 2, Q8); the
 --                         -- Life script wears each on at most one NPC at a time
@@ -10,13 +10,19 @@
 --                         -- uniform; the k-th staff member in a uniform wears its k-th look (round again when there
 --                         -- are fewer looks than staff)
 --   HouseLooks.TORSO      -- the torso colour under the clothes (NpcLooks' base layer)
---   HouseLooks.build(look) -- a fresh character, unparented, at rest pose (NpcLooks.build with TORSO)
--- A customer or staff member with no look here is built plain (NpcLooks.plain) by the Life script, so it runs before
--- the looks are filled in.
+--   HouseLooks.build(look) -- a fresh character, unparented, at rest pose (NpcLooks.build with TORSO), dressed in the
+--                          -- look's garments (Garments.dress with Kit.Npc.Garments)
+-- A customer or staff member with no look here is built plain (NpcLooks.plain) by the Life script.
+-- The garments go on here, before NpcBody.spawn scales the model (Model:ScaleTo), which scales them with the rig.
 -- Mirror of studio/npc/HouseLooks.luau in the project folder.
 local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
 
-local NpcLooks = require(ServerScriptService:WaitForChild("DalbitNpcs"):WaitForChild("NpcLooks"))
+local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
+local NpcLooks = require(DalbitNpcs:WaitForChild("NpcLooks"))
+local Garments = require(DalbitNpcs:WaitForChild("Garments"))
+local HouseLookData = require(DalbitNpcs:WaitForChild("HouseLookData"))
+local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
 
 local HouseLooks = {}
 
@@ -24,12 +30,14 @@ export type Look = NpcLooks.Look
 
 HouseLooks.TORSO = NpcLooks.BASE_LAYER
 
-HouseLooks.CUSTOMERS = table.freeze({}) :: { Look }
+HouseLooks.CUSTOMERS = HouseLookData.CUSTOMERS :: { Look }
 
-HouseLooks.STAFF = table.freeze({}) :: { [string]: { Look } }
+HouseLooks.STAFF = HouseLookData.STAFF :: { [string]: { Look } }
 
 function HouseLooks.build(look: Look): Model
-	return NpcLooks.build(look, HouseLooks.TORSO)
+	local model = NpcLooks.build(look, HouseLooks.TORSO)
+	Garments.dress(model, look.garments, Kit.Npc.Garments)
+	return model
 end
 
 return table.freeze(HouseLooks)

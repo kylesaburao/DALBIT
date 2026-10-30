@@ -20,6 +20,8 @@
 --       club's flush door (CLUB_DOOR, in the bar-lounge wall at INT_X), gap into the vestibule, rows stepping on east
 --   HouseRules.area(zone, y, cfg)      -- the service area of a table in zone whose centre is at plan y: cfg.Areas splits
 --       a zone at a plan y into a south and a north area; any other zone is its own area
+--   HouseRules.covered(roster)         -- the set of service areas some server covers (a roster entry's zones)
+--   HouseRules.interleave(a, b)        -- a's and b's items taken by turns (a first), the longer list's rest after
 --   HouseRules.walla(seated, seats, cfg) -- { [walla zone] = level 0..1 }: cfg.Walla lists each walla zone's seat zones;
 --       the level is the zone's seated count over cfg.WallaFull of its seats, at most 1 (0 with no seats)
 --   HouseRules.visits(open, sitting)   -- the tables a player sat down at since the last call, and those they left:
@@ -108,6 +110,29 @@ function HouseRules.area(zone: string, y: number, cfg): string
 		return zone
 	end
 	return if y >= split.y then split.north else split.south
+end
+
+function HouseRules.covered(roster: { any }): { [string]: boolean }
+	local out = {}
+	for _, entry in roster do
+		for _, area in entry.zones or {} do
+			out[area] = true
+		end
+	end
+	return out
+end
+
+function HouseRules.interleave(a: { any }, b: { any }): { any }
+	local out = {}
+	for i = 1, math.max(#a, #b) do
+		if a[i] ~= nil then
+			table.insert(out, a[i])
+		end
+		if b[i] ~= nil then
+			table.insert(out, b[i])
+		end
+	end
+	return out
 end
 
 function HouseRules.walla(seated: { [string]: number }, seats: { [string]: number }, cfg): { [string]: number }

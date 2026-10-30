@@ -105,11 +105,13 @@ tablet**, a look only (against the rec of host only), and the host greets player
 Scope (the user): 6a ends at built, gated NPCs; no 6b. Place order 5c2, 5j, 5c3, 5d, then 6a.
 
 ## Code and tests
-- Pure (offline-tested): `studio/npc/` Claims, Machine, Service, Seating, Population, Staff, HouseRules, ClubSpots;
+- Pure (offline-tested): `studio/npc/` Claims, Machine, Service, Seating, Population, Staff, HouseRules, ClubSpots,
+  HouseLookData (the 40 customer looks and the staff's uniforms, with shoes, garments and each look's intent);
   SeatGroups' grouping functions.
 - Runtime: `studio/npc/Life.server.luau` (ServerScriptService.DalbitNpcs.Life: parties, staff, the host, visits,
-  walla), NpcBody, NpcWalk, NpcLooks (describe, restPose and build, shared with ClubLooks), HouseLooks (the looks:
-  filled from `catalog.md` after round 4), SeatGroups; `studio/npc/HouseClient.client.luau` (the host's bubble).
+  walla), NpcBody, NpcWalk, NpcLooks (describe, restPose and build, shared with ClubLooks; an optional shoe pair),
+  HouseLooks (wears HouseLookData's looks, then their garments), Garments (the apron, the chef front and the waistcoat
+  from Parts welded to the rig, the user's round 4; `catalog.md` section 5), SeatGroups; `studio/npc/HouseClient.client.luau` (the host's bubble).
 - Lifts: `studio/lifts/Lifts.luau` (ServerScriptService.DalbitLifts.Lifts), the contract agreed with b1 for 5o:
   `arrive(floor, n, timeout)` and `depart(floor, n, timeout)` return tickets with spots and open, done or close.
   Floors "150" (lower) and "151" (main), and every value, are in `Kit.Lifts`. The stub slides the existing doors
@@ -121,12 +123,14 @@ Scope (the user): 6a ends at built, gated NPCs; no 6b. Place order 5c2, 5j, 5c3,
   pass.
 - The two lower servers also serve UMBRA's tables (no UMBRA server in the round 2 roster; its bartender keeps the
   bar). Walla zones follow 5d: Dining (main-floor dining and the east wing), Hwa and Umbra.
-- Values: `Kit.Npc` (party, staff, roster, posts, work loops, the 11 animation ids, club guests, walla) and
+- Values: `Kit.Npc` (party, staff, roster, posts, work loops, the 11 animation ids, club guests, walla, the garments'
+  colours) and
   `Kit.Lifts`. Body and walk values reference `Kit.ClubLife`, one source.
-- Tests, from the repo root: `luau studio/npc/tests/run.luau` (26: the machine, the service queue, seating,
+- Tests, from the repo root: `luau studio/npc/tests/run.luau` (27: the machine, the service queue, seating,
   population, staff, claims, and a simulated three-hour evening with 40 players arriving),
-  `luau studio/npc/tests/seatgroups.luau` (18), `luau studio/npc/tests/life.luau` (18: the runtime's pure rules,
-  with plan-region checks of greet, regroup and lift spots).
+  `luau studio/npc/tests/seatgroups.luau` (18), `luau studio/npc/tests/life.luau` (22: the runtime's pure rules,
+  with plan-region checks of greet, regroup and lift spots), `luau studio/npc/tests/looks.luau` (12: every look's
+  slots, kinds and intent, no twins with the club, the roster's uniforms, the garments).
 - `luau-analyze`: only Roblox globals and types are unknown (no definitions file is installed).
 - ClubLife now uses NpcBody, NpcWalk, Claims, ClubSpots and NpcLooks. Every move was audited as identical (the pit's
   85 spots in the same order). It is re-gated in Play with 6e's gate when b4 holds the place.
@@ -134,6 +138,16 @@ Scope (the user): 6a ends at built, gated NPCs; no 6b. Place order 5c2, 5j, 5c3,
   uploaded by the user, ids in `Kit.Npc.Anim`; contact sheets in `anim-sheets/`.
 - Seat-group approaches: `plans/npc_approaches.py`, results in `approaches.md`; seat groups and posts in
   `seat-groups.md`.
+
+- Review (an independent read-only subagent, after the runtime was written): nine findings, all fixed. Parties
+  already going no longer cause repeat evictions; only seated players evict; stragglers are set onto their seats;
+  ClubLife's floor rays ignore the house's NPCs; club seat claims are per guest; a server passes over an
+  unreachable job for `JobCooldown`; failed threads mark their guests and Arrive has a deadline (`ArriveLimit`); a
+  failed rescan after a Building swap is retried; Visits are posted only where a server works.
+- Looks (round 4): a shoe slot in NpcLooks (the club's looks build as before); Part garments in
+  `studio/npc/Garments.luau` (Apron, ChefFront, Waistcoat, welded to the torso, sized from the rig's parts, colours
+  from the Palette through `Kit.Npc.Garments`); the data in `studio/npc/HouseLookData.luau` (40 customers, 17 staff
+  looks over 7 uniforms, each with its intent for the Sonnet judge); picks and reasons in `catalog.md` section 5.
 
 ## Play checklist (when b4 holds the place)
 1. Life starts with every module mapped and no errors; ClubLife's 6e gate passes again (dancers and Hina unchanged,
@@ -158,4 +172,8 @@ Scope (the user): 6a ends at built, gated NPCs; no 6b. Place order 5c2, 5j, 5c3,
 15. The warm start fills about 36 customers; a long session keeps every party within its bounds (the ROADMAP gate:
     a full evening without getting stuck).
 16. A Building swap re-warms the house.
-17. Looks: every outfit judged by a Sonnet subagent from captures (the clothing rule).
+17. Looks: every outfit judged by a Sonnet subagent from captures against its intent (the clothing rule); the
+    garments' fit and standoff, the waistcoat's V (WedgePart orientation), the apron ties at the hands, layered
+    shoes on the Woman body, and whether the waistcoat and chef front hide the white shirt's chest patch.
+18. Stragglers set onto their seats; servers reach UMBRA's wall-backed seats through the approach points; club
+    dancers never stand or sit on house guests.

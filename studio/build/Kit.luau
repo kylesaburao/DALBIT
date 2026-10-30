@@ -2153,6 +2153,18 @@ Kit.Npc = {
 	WallaFull = 0.5,            -- the share of a zone's seats taken at which its walla is full: a busy room, not packed
 	WallaModel = "Sound.Sound_%s", -- a walla zone's model under the Building (Build's Systems.Sound names)
 	WallaAttribute = "WallaLevel", -- the attribute 5d's walla reads
+	-- the uniforms' Part garments (studio/npc/Garments.luau, the user's round 4, Q14: the apron, the chef coat's front
+	-- and the waistcoat), dressed by HouseLooks.build: the cloth's material, then each piece's colour as a Palette
+	-- entry (a cloth piece takes the entry's colour in Cloth, a button the entry's material and colour). Their sizes
+	-- are Garments' fractions of the rig's own parts.
+	Garments = {
+		Cloth = M.Fabric,              -- cloth reads as cloth, whatever finish the colour's Palette entry has
+		Apron = Kit.Palette.Charcoal,  -- HWA front of house's long apron (round 2): charcoal over the black uniform
+		ChefWhite = Kit.Palette.Ceramic, -- the kitchen's chef coat front and apron: the Palette's white
+		ChefButton = Kit.Palette.Hood, -- the chef coat's buttons: matte black on the white
+		Waistcoat = Kit.Palette.Black, -- UMBRA's bartender's black waistcoat (round 2)
+		WaistcoatButton = Kit.Palette.Gold, -- its buttons: UMBRA's gold detailing
+	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
 	Client = {
 		HostLine = "어서 오세요\nWelcome to DALBIT", -- the host's greeting (the user's round 3), two lines
@@ -2197,5 +2209,11 @@ for name, id in Kit.ClubLife.Anim do
 		Kit.Npc.Anim[name] = id
 	end
 end
+-- a server passes over a job it could not reach for this long, leaving it to the others, so one unreachable table
+-- does not hold the newer jobs back (seconds)
+Kit.Npc.JobCooldown = 30
+-- an arriving party not out of the lift by now (a lift call and a walk, each at its longest) is failed and removed,
+-- so none waits in Arrive for ever (seconds)
+Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.WalkTimeout
 
 return Kit

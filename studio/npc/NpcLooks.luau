@@ -1,8 +1,8 @@
 -- Turning a look into a character (phases 6e and 6a), shared by every NPC script's looks (ClubLooks' crowd, the
 -- house's HouseLooks). Server only. A look is data: skin, the six body scales and Roblox-made catalogue items (each
--- id kept beside its catalogue name); describe(look, torso) turns it into a HumanoidDescription and build(look,
--- torso) into a rig the caller parents and places. The torso colour is the caller's: a base layer under the layered
--- clothes, so a gap between a top and the trousers reads as clothing.
+-- id kept beside its catalogue name), optionally a pair of layered shoes; describe(look, torso) turns it into a
+-- HumanoidDescription and build(look, torso) into a rig the caller parents and places. The torso colour is the
+-- caller's: a base layer under the layered clothes, so a gap between a top and the trousers reads as clothing.
 --
 --   NpcLooks.describe(look, torso)   -- the look's HumanoidDescription
 --   NpcLooks.buildFrom(desc, name)   -- a fresh R15 character from desc named name, unparented, at rest pose; yields
@@ -37,6 +37,9 @@ export type Scales = {
 }
 -- Body parts by HumanoidDescription property; a look without one wears the default body.
 export type Body = { Torso: Item, LeftArm: Item, RightArm: Item, LeftLeg: Item, RightLeg: Item }
+-- A pair of layered shoes (a shoe bundle's two assets, kinds LeftShoe and RightShoe); a look without one wears the
+-- body's own feet under its classic pants.
+export type Shoes = { left: Item, right: Item }
 export type Look = {
 	name: string,
 	role: string?, -- the caller's (ClubLooks.DANCER or ClubLooks.DJ; a house look's uniform or none)
@@ -49,6 +52,9 @@ export type Look = {
 	layered: { Item }, -- innermost first
 	hair: Item,
 	accessories: { Item },
+	shoes: Shoes?, -- worn inside the layered clothes, so the trousers fall over them
+	garments: { string }?, -- a house look's Part garments (Garments' kinds), dressed by HouseLooks.build
+	intent: string?, -- a house look's intended appearance in one line, what its captures are judged against
 }
 
 local CONSTANTS = table.freeze({
@@ -70,6 +76,8 @@ local CONSTANTS = table.freeze({
 		Pants = Enum.AccessoryType.Pants,
 		Shorts = Enum.AccessoryType.Shorts,
 		DressSkirt = Enum.AccessoryType.DressSkirt,
+		LeftShoe = Enum.AccessoryType.LeftShoe,
+		RightShoe = Enum.AccessoryType.RightShoe,
 	}),
 })
 
@@ -113,14 +121,27 @@ function NpcLooks.describe(look: Look, torso: Color3): HumanoidDescription
 	desc.HatAccessory = table.concat(slots.Hat, ",")
 	desc.FaceAccessory = table.concat(slots.Face, ",")
 	desc.BackAccessory = table.concat(slots.Back, ",")
-	if #look.layered > 0 then
+	-- The layered list, innermost first: the shoes (when the look has them, so the trousers fall over them), then the
+	-- clothes in the look's order. Without shoes the list is the look's layered clothes alone.
+	local worn: { Item } = {}
+	local shoes = look.shoes
+	if shoes then
+		expect(shoes.left, "LeftShoe")
+		expect(shoes.right, "RightShoe")
+		table.insert(worn, shoes.left)
+		table.insert(worn, shoes.right)
+	end
+	for _, it in look.layered do
+		table.insert(worn, it)
+	end
+	if #worn > 0 then
 		local layered = {}
-		for order, it in look.layered do
+		for order, it in worn do
 			local accessoryType = CONSTANTS.LAYERS[it.kind]
 			assert(accessoryType, `NpcLooks: {it.name} is not layered clothing ({it.kind})`)
 			table.insert(layered, { AssetId = it.id, AccessoryType = accessoryType, IsLayered = true, Order = order })
 		end
-		-- false: the list holds only layered clothing; the rigid accessories set above stay.
+		-- false: the list holds only layered clothing and shoes; the rigid accessories set above stay.
 		desc:SetAccessories(layered, false)
 	end
 	return desc
