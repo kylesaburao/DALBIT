@@ -153,6 +153,11 @@ docs/HANDOFF.md; docs/ROADMAP.md; the place README in full; docs/DECISIONS.md (F
    2. The library wall with the rolling ladder runs along the west wall from the parked bookcase leaf north to the partition, 1.5 deep, with the spine kept at 12.
    3. The fireplace is set into the middle of the library wall with a raised hearth; the glass humidor goes on the partition by the back-bar, outside the door's swing.
    b1's own placements (the card table on cluster 1, the gramophone, 4 wicker fans, the salon art, and the HWA lower extras) stand as listed in layout.md "Extras".
+21. 5c2 round 5 (the user, 2026-10-29; b1's build design 00bf18d/bddbcb8, docs/detail-notes/5c2-layout/build-design.md). 5c2:
+   1. **A shallow duct over the communal trench** (against the rec of keeping F19's nothing overhead): it amends F19. A shallow duct runs over the trench with the E7 louvres and all 7 trench downlights in its underside, as prototyped. Keep it as shallow as the design allows, so the low ceiling stays as open as possible.
+   2. The onggi jars: **a dark brown-glaze Finish** made from existing Palette colours (rec).
+   3. A16 floor seating: **one west room becomes floor seating** (against the rec of dropping A16): its second table becomes a raised platform with a low soban table and about 4 bangseok cushions. It's a plan change: both checks must pass, with a walkability target for the platform's seats and a crop to the director before it's built.
+   The lock cases b1 listed for the new pieces stand (the 5s rule); the duct and louvres are locked.
 - Not in scope: Lighting service values, sound, the context, gameplay, Kit.Palette or Kit.Finish changes without the user's yes (ask through me), anti-climb measures (keep it fun: README §17 item 6).
 
 ## 3. Values and code rules (binding)
