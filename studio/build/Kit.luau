@@ -4893,7 +4893,7 @@ Kit.ClubLife.Client.SeekJump = Kit.Sound.Sync.tolerance / 2
 -- cued burst never doubles with a detected one and elsewhere the detector's peaks run
 Kit.ClubLife.Client.CuePeakWindow = Kit.Detail.CLUB_BURST_HOLD + Kit.Detail.CLUB_BURST_COOL
 
--- The emote wheel (phase 5q, studio/player/EmoteWheel.client.luau): a radial menu of the 6a and 6e animations a player
+-- The emote wheel (phase 5q, studio/player/client/EmoteWheel.client.luau): a radial menu of the 6a and 6e animations a player
 -- can use, and Roblox's default emotes, opened by a small on-screen button or Key. ServerScriptService.DalbitPlayer.
 -- Emotes publishes this table on ReplicatedStorage.DalbitPlayer.Emotes (every number and string as an attribute, List
 -- and Groups as JSON, each anim key resolved to its id). The wheel's look is Kit.Display's.
@@ -5125,7 +5125,7 @@ Kit.Lifts = {
 		Transparency = 0.1,     -- the panel's dark stone, nearly opaque
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
 	},
-	-- the ride's camera rumble (LiftClient, studio/lifts/Rumble.luau): the local player's view only, while their root
+	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
 	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's
 	-- strength is the ride's length over RideFar's, so the 150 and 151 hop rumbles at RideNear / RideFar of a far ride
 	Rumble = {

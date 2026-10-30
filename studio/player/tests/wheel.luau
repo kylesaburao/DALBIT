@@ -1,8 +1,8 @@
--- Offline tests for the emote wheel's slice geometry (phase 5q: the pure module studio/player/Wheel.luau). Run from the
+-- Offline tests for the emote wheel's slice geometry (phase 5q: the pure module studio/player/client/Wheel.luau). Run from the
 -- repo root:
 --     luau studio/player/tests/wheel.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local Wheel = require("../Wheel")
+local Wheel = require("../client/Wheel")
 
 local passed, failed = 0, {}
 

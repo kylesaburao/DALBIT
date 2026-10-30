@@ -2,7 +2,7 @@
 -- client draws with it and the offline tests (studio/player/tests/wheel.luau) drive it. A wheel of n slices has slice 1
 -- centred straight up and the rest clockwise, 2 pi / n apart; each slice's wedge reaches half a step either side of its
 -- centre. Offsets are screen offsets from the wheel's centre: x right, y down.
--- ModuleScript at ReplicatedStorage.DalbitPlayer.Wheel. Mirror of studio/player/Wheel.luau in the project folder.
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.Wheel. Mirror of studio/player/client/Wheel.luau in the project folder.
 local Wheel = {}
 
 local TAU = 2 * math.pi
