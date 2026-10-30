@@ -58,6 +58,7 @@ context, or one resumed after compaction. To take it on, read this file and
 
 ## Responsibilities
 
+- **Pipelining (the user, 2026-10-30: "You are responsible for ensuring continuous work pipelining").** The director keeps every builder working at all times. It subscribes to each builder's idle notice, and on each one checks what that builder is waiting for. No builder waits on another builder's subagent or commit: small shared changes (plan constants, export fixes) land on main ahead of long builds, and a builder without the place always has its next phase's offline work (interview, design, build code against agreed names, gates). Each builder runs independent steps as parallel subagents; only place writes are serial. When a builder will be free soon, the director has its next brief ready.
 - **Briefs.** Write one prompt per phase as `docs/prompts/NN-<phase>.md`,
   inside a ```` ```text ```` fence, for a fresh session that has no context.
   Every brief carries the binding rules below and a report format. Commit and push

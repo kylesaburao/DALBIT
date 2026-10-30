@@ -1261,6 +1261,29 @@ Kit.Detail.LOUNGE_BACK_H = Kit.Detail.CLUB_BACK_H
 Kit.Detail.LEDGE_RAIL_R = Kit.Detail.FOOT_RAIL / 2
 -- The speed rail: as deep as a bottle is wide, with a seam either side.
 Kit.Detail.SPEED_RAIL_D = 2 * Kit.Detail.BOTTLE_R + 2 * Kit.Detail.SEAM_W
+-- Joints (phase 5j: Kit.Joint, Kit.run and studio/gates/joints.luau). The largest end gap, step past a
+-- face or offset between centre lines that a joint may leave, in studs: a tenth of the thinnest built
+-- lines (SEAM_W, CLUB_LINE), so no gap the eye can find at arm's length passes, while the float error of
+-- plan arithmetic (about a millionth of a stud) never fails. The planner's "right angle" and "straight on"
+-- snaps derive from it and the member's own width (the turn at which the misfit across the width reaches
+-- it), so no angle threshold is kept.
+Kit.Detail.JOINT_TOL = Kit.Detail.SEAM_W / 10
+-- A part is a linear member when it is at least this many times as long as its section's larger side (a
+-- bar: rails, strips, nosings, mullions, trims), or stands upright at least this many times as tall as it
+-- is thick (a panel: glass, dividers, walls). Four: the members the rule is for are ten or more (a 0.3
+-- glass or rail on runs of several studs, a 0.1 strip); the stocky pieces it must leave alone (cubes,
+-- plinths, cushions, blocks, posts' feet) are under three.
+Kit.Detail.JOINT_ASPECT = 4
+-- Two linear members of one finish are one family when each side of their sections agrees within this
+-- fraction of the larger: a quarter, so a trim built slightly off its size still has to meet its run,
+-- while a rail and a cap of the same metal (a third or less of each other) are told apart.
+Kit.Detail.JOINT_SECTION = 1 / 4
+-- The search radius round each member's end, in studs: the largest miss the gate looks for, one wall's
+-- thickness (INT_WALL, the thickest linear member): an end set on the wrong face of its partner, or
+-- short by a frame or a reveal. Ends farther apart are designed openings (the narrowest door, LIFT_DOOR,
+-- is wider than twice it).
+Kit.Detail.JOINT_REACH = Plan.INT_WALL
+assert(2 * Kit.Detail.JOINT_REACH < Plan.LIFT_DOOR, "Kit: JOINT_REACH would pair the ends either side of a door")
 
 -- HWA lower and UMBRA furniture, fittings and dressing (phase 5c2; furniture-design.md). One entry per value, each with
 -- its reason; derived where it relates to an existing value.
@@ -1714,6 +1737,615 @@ function Kit.subtract(parent, name, base, cutters, finish, opts)
 	Kit.finish(u, finish, opts)
 	u.Parent = parent
 	return u
+end
+
+-- Joints (phase 5j; the user: "glass side rails and glass divider walls are not actually meeting at
+-- corners or angles"). Linear members that meet build through Kit.run and pass
+-- studio/gates/joints.luau. Kit.Joint holds the pure geometry both use, on plain {x, y, z} arrays and
+-- plain records (no Roblox types), so it runs offline (studio/gates/tests/joints_test.luau):
+--   Kit.Joint.plan    corner points in, plain piece specs out (the planner behind Kit.run)
+--   Kit.Joint.views   how the gate reads a part as a linear member
+--   Kit.Joint.audit   the gate's families, pairing and offsets
+-- Tolerances: Kit.Detail.JOINT_TOL, JOINT_ASPECT, JOINT_SECTION and JOINT_REACH.
+local Joint = {}
+Kit.Joint = Joint
+-- Plan up (plan z). Kit.Joint.audit takes the up of its records' frame (the gate passes world up).
+Joint.UP = { 0, 0, 1 }
+
+local function vadd(a, b)
+	return { a[1] + b[1], a[2] + b[2], a[3] + b[3] }
+end
+local function vsub(a, b)
+	return { a[1] - b[1], a[2] - b[2], a[3] - b[3] }
+end
+local function vmul(a, s)
+	return { a[1] * s, a[2] * s, a[3] * s }
+end
+local function vdot(a, b)
+	return a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+end
+local function vcross(a, b)
+	return { a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1] }
+end
+local function vlen(a)
+	return math.sqrt(vdot(a, a))
+end
+local function vunit(a)
+	return vmul(a, 1 / vlen(a))
+end
+-- The unit direction of a across u (a less its component along the unit u).
+local function across(a, u)
+	return vunit(vsub(a, vmul(u, vdot(a, u))))
+end
+local function perVertex(v, i, default)
+	if type(v) == "table" then
+		return v[i] or default
+	end
+	return v or default
+end
+
+-- An open run's end offset along its outward direction u from its point pt (positive runs past the
+-- point); an angled T also adds its wedge through addWedge(centre, x, y, size).
+local function endOffset(spec, pt, u, hw, normal, depth, where, addWedge)
+	local tol = Kit.Detail.JOINT_TOL
+	if spec == nil or spec == "free" then
+		return 0
+	elseif spec.extend then
+		return spec.extend
+	elseif spec.abut then
+		-- Stop on the near face of a through member spec.abut wide, centred on the point and running
+		-- along spec.across. Square, the end face lies on that face. At an angle, the end face's
+		-- nearer corner touches it and a wedge fills the triangle between the end face, the far side
+		-- and the face, so nothing doubles (glass reads darker where two pieces overlap).
+		local acr = vunit(spec.across)
+		assert(math.abs(vdot(acr, normal)) * spec.abut <= tol,
+			"Kit.Joint.plan: the member abutted at the " .. where .. " is not in the run's plane")
+		local cosA, sinA = math.abs(vdot(u, acr)), vlen(vcross(u, acr))
+		assert(sinA * hw > tol, "Kit.Joint.plan: the " .. where .. " end runs along the member it abuts")
+		local offset = -(spec.abut / 2 + hw * cosA) / sinA
+		local nu = across(vmul(u, -1), acr) -- from the through member toward this one
+		local m = vcross(normal, u)
+		local side = vdot(m, nu)
+		if math.abs(side) * 2 * hw > tol then
+			local mFar = vmul(m, side > 0 and 1 or -1) -- toward the end face's corner farther from the face
+			local l = 2 * hw * cosA / sinA -- the far side's run from the end face to the face
+			local e = vadd(pt, vmul(u, offset))
+			local y = vmul(mFar, -1)
+			local z = vmul(u, -1)
+			addWedge(vadd(e, vmul(u, l / 2)), vcross(y, z), y, { depth, 2 * hw, l })
+		end
+		return offset
+	end
+	error("Kit.Joint.plan: unknown end at the " .. where)
+end
+
+-- The planner. A run of linear members of one section through `points`, each member sized from point
+-- to point and every corner resolved by one rule; returns a list of pieces
+--   { shape = "Block" | "Wedge", role = "member" | "corner", index (segment or point), centre,
+--     x, y, z (the part's axes, unit), size = { X, Y, Z } }
+-- all in plan coordinates (Kit.run turns them into parts).
+-- section, a plan run: { across = thickness in plan, z0, z1 = the height band }; points are {x, y}.
+-- section, a run in any plane: { across = width in the plane, depth = size along the normal,
+--   normal = the plane's normal (optional when the run turns) }; points are {x, y, z} on the centre line.
+--   A run drawn on a wall (an LED strip going along and up it) has the wall's normal: depth is how
+--   proud it stands, across its face width, so the strips meet at one depth.
+-- A member's axes: x along the run, y the normal, z across (plan runs: y is up, as Kit.boxAt).
+-- opts:
+--   closed   true: the last point joins the first (a loop); every point is a corner
+--   start, finish  an open run's ends: nil or "free" (stop on the point), { extend = d } (run past
+--            it by d, negative stops short), { abut = width, across = direction } (stop on the near
+--            face of a through member that wide, centred on the point and running along that
+--            direction: a T; at an angle a wedge fills the far side). { abut = 0, across = Kit.Joint.UP }
+--            is a plumb cut: a pitched member (a sloped guard, drawn in its own plane) stops on the
+--            vertical line through its point
+--   corner   the right-angle rule, one for all or a table by point index: "butt" (default: the
+--            through member runs past the corner point by half the other's width, to its outer face;
+--            the other stops on the through member's inner face; no extra part), "block" (both stop
+--            half a width short and a block fills the corner) or "mitre" (as any other angle)
+--   through  for "butt", which member runs through, one for all or by point index: "in" (default,
+--            the member arriving at the point) or "out"
+-- Every other turn is mitred in blocks: both members stop square at the inner corner and two wedges
+-- fill the rest (meeting on the mitre line). Snaps: a turn whose misfit across the width is within
+-- JOINT_TOL is straight on (both ends square on the point), one within JOINT_TOL of a right angle is
+-- a right angle.
+function Joint.plan(points, section, opts)
+	opts = opts or {}
+	local tol = Kit.Detail.JOINT_TOL
+	local pts, depth, normal = {}, section.depth, section.normal
+	if section.z0 then
+		local zc = (section.z0 + section.z1) / 2
+		for i, p in points do
+			pts[i] = { p[1], p[2], zc }
+		end
+		depth, normal = section.z1 - section.z0, Joint.UP
+	else
+		for i, p in points do
+			pts[i] = { p[1], p[2], p[3] }
+		end
+	end
+	local w = section.across
+	assert(w and w > 0 and depth and depth > 0, "Kit.Joint.plan: the section needs across and depth (or z0 < z1)")
+	local hw = w / 2
+	local closed = opts.closed == true
+	local n = #pts
+	assert(n >= (closed and 3 or 2), "Kit.Joint.plan: too few points")
+	local segs = {}
+	for i = 1, closed and n or n - 1 do
+		local a, b = pts[i], pts[i % n + 1]
+		local d = vsub(b, a)
+		local l = vlen(d)
+		assert(l > tol, "Kit.Joint.plan: points " .. i .. " and " .. (i % n + 1) .. " coincide")
+		segs[i] = { from = a, to = b, dir = vmul(d, 1 / l), len = l, s0 = 0, s1 = 0 }
+	end
+	local ns = #segs
+	if normal then
+		normal = vunit(normal)
+	else
+		-- the turn with the largest sine gives the plane
+		local best = 0
+		for i = 1, closed and ns or ns - 1 do
+			local c = vcross(segs[i].dir, segs[i % ns + 1].dir)
+			if vlen(c) > best then
+				best, normal = vlen(c), c
+			end
+		end
+		if normal and best * hw > tol then
+			normal = vunit(normal)
+			-- one sign whichever way the run is drawn: up, else toward +x, else toward +y
+			local key: { number } = { vdot(normal, Joint.UP), normal[1], normal[2] }
+			for _, c in key do
+				if math.abs(c) > tol then
+					if c < 0 then
+						normal = vmul(normal, -1)
+					end
+					break
+				end
+			end
+		else
+			assert(math.abs(vdot(segs[1].dir, Joint.UP)) * segs[1].len <= tol,
+				"Kit.Joint.plan: a straight run off the level needs section.normal")
+			normal = Joint.UP
+		end
+	end
+	for i, g in segs do
+		assert(math.abs(vdot(g.dir, normal)) * g.len <= tol, "Kit.Joint.plan: segment " .. i .. " leaves the run's plane")
+	end
+
+	local corners = {}
+	local function corner(shape, index, centre, x, y, size)
+		table.insert(corners, { shape = shape, role = "corner", index = index, centre = centre, x = x, y = y,
+			z = vcross(x, y), size = size })
+	end
+	-- Both members stop square at the inner corner, e from the point; two wedges fill the kite between
+	-- them, each a right triangle from its member's end face out to the outer corner, extruded through
+	-- the depth (a wedge's right angle is at its local bottom back: -Y/2, +Z/2).
+	local function mitre(v, p, sin, sout, e)
+		local a, b = sin.dir, sout.dir
+		sin.s1, sout.s0 = -e, -e
+		local iIn, iOut = across(b, a), across(vmul(a, -1), b)
+		local zA, zB = vmul(a, -1), b
+		corner("Wedge", v, p, vcross(iIn, zA), iIn, { depth, w, 2 * e })
+		corner("Wedge", v, p, vcross(iOut, zB), iOut, { depth, w, 2 * e })
+	end
+	for v = closed and 1 or 2, closed and n or n - 1 do
+		local sin, sout = segs[(v - 2) % ns + 1], segs[v]
+		local a, b, p = sin.dir, sout.dir, pts[v]
+		local c, s = vdot(a, b), vlen(vcross(a, b))
+		if hw * s <= tol * (1 + c) then
+			-- straight on: both ends square on the point
+		elseif math.abs(c) * w <= tol * s then
+			local rule = perVertex(opts.corner, v, "butt")
+			if rule == "butt" then
+				if perVertex(opts.through, v, "in") == "in" then
+					sin.s1, sout.s0 = hw, -hw
+				else
+					sin.s1, sout.s0 = -hw, hw
+				end
+			elseif rule == "block" then
+				sin.s1, sout.s0 = -hw, -hw
+				corner("Block", v, p, a, normal, { w, depth, w })
+			elseif rule == "mitre" then
+				mitre(v, p, sin, sout, hw)
+			else
+				error("Kit.Joint.plan: unknown corner rule " .. tostring(rule))
+			end
+		else
+			assert(1 + c > tol, "Kit.Joint.plan: the run turns back on itself at point " .. v)
+			-- the mitre's reach past the inner corner: half the width times tan(turn / 2)
+			mitre(v, p, sin, sout, hw * s / (1 + c))
+		end
+	end
+	if closed then
+		assert(opts.start == nil and opts.finish == nil, "Kit.Joint.plan: a closed run has no ends")
+	else
+		segs[1].s0 = endOffset(opts.start, pts[1], vmul(segs[1].dir, -1), hw, normal, depth, "start",
+			function(centre, x, y, size)
+				corner("Wedge", 1, centre, x, y, size)
+			end)
+		segs[ns].s1 = endOffset(opts.finish, pts[n], segs[ns].dir, hw, normal, depth, "finish",
+			function(centre, x, y, size)
+				corner("Wedge", n, centre, x, y, size)
+			end)
+	end
+
+	local pieces = {}
+	for i, g in segs do
+		local l = g.len + g.s0 + g.s1
+		assert(l > tol, "Kit.Joint.plan: member " .. i .. " is shorter than its corner trims")
+		local centre = vadd(vmul(vadd(g.from, g.to), 1 / 2), vmul(g.dir, (g.s1 - g.s0) / 2))
+		table.insert(pieces, { shape = "Block", role = "member", index = i, centre = centre, x = g.dir, y = normal,
+			z = vcross(g.dir, normal), size = { l, depth, w } })
+	end
+	for _, k in corners do
+		table.insert(pieces, k)
+	end
+	return pieces
+end
+
+-- A record is a plain part for the gate: { path, shape = "Block" | "Wedge" | "Cylinder", pos,
+-- axes = { X, Y, Z } (unit), size = { X, Y, Z }, key (its finish: Material and Color) }.
+local function halfAlong(r, d)
+	local h = 0
+	for i = 1, 3 do
+		h += math.abs(vdot(d, r.axes[i])) * r.size[i] / 2
+	end
+	return h
+end
+
+-- Distance from point p to record r's solid (0 inside). A wedge is its box under the slope from its
+-- top back to its bottom front; outside it the larger of the box and slope distances is used (a lower
+-- bound, exact on the faces and at the corners the planner's wedges are checked at). A cylinder counts
+-- as its box.
+local function distTo(r, p)
+	local q = vsub(p, r.pos)
+	local acc, l = 0, {}
+	for i = 1, 3 do
+		l[i] = vdot(q, r.axes[i])
+		local d = math.abs(l[i]) - r.size[i] / 2
+		if d > 0 then
+			acc += d * d
+		end
+	end
+	local dist = math.sqrt(acc)
+	if r.shape == "Wedge" then
+		local y, z = r.size[2], r.size[3]
+		dist = math.max(dist, (l[2] * z - l[3] * y) / math.sqrt(y * y + z * z))
+	end
+	return dist
+end
+Joint.distTo = distTo
+
+-- How the gate reads a record as linear members: a list of views
+--   { rec, kind = "run" | "stack", axis (unit), hl (half length), thin, other (the section's axes),
+--     sec = { larger side, smaller side } }
+-- Only blocks are members (wedges and cylinders still close joints as solids).
+--   A bar: its longest side at least JOINT_ASPECT times the next; one "run" view along it.
+--   An upright panel: not a bar, its thinnest axis level (it leans less than JOINT_TOL over its
+--   height) and the next side at least JOINT_ASPECT times the thinnest: a "run" view along its level
+--   axis (its section the height and thickness: the corners in plan) and a "stack" view up it (its
+--   section the length and thickness: panels stacked on it). Level plates (floors, tops, soffits,
+--   tiles) are not members.
+function Joint.views(r, up)
+	local D = Kit.Detail
+	if r.shape ~= "Block" then
+		return {}
+	end
+	local s = r.size
+	local o = { 1, 2, 3 }
+	table.sort(o, function(i, j)
+		return s[i] > s[j]
+	end)
+	local L, M, T = o[1], o[2], o[3]
+	if s[L] >= D.JOINT_ASPECT * s[M] then
+		return { { rec = r, kind = "run", axis = r.axes[L], hl = s[L] / 2, thin = r.axes[T], other = r.axes[M],
+			sec = { s[M], s[T] } } }
+	end
+	if s[M] >= D.JOINT_ASPECT * s[T] and math.abs(vdot(r.axes[T], up)) * 2 * halfAlong(r, up) <= D.JOINT_TOL then
+		local run, vert = L, M
+		if math.abs(vdot(r.axes[L], up)) > math.abs(vdot(r.axes[M], up)) then
+			run, vert = M, L
+		end
+		return {
+			{ rec = r, kind = "run", axis = r.axes[run], hl = s[run] / 2, thin = r.axes[T], other = r.axes[vert],
+				sec = { s[vert], s[T] } },
+			{ rec = r, kind = "stack", axis = r.axes[vert], hl = s[vert] / 2, thin = r.axes[T], other = r.axes[run],
+				sec = { s[run], s[T] } },
+		}
+	end
+	return {}
+end
+
+local function sectionMatch(a, b)
+	local f = Kit.Detail.JOINT_SECTION
+	return math.abs(a[1] - b[1]) <= f * math.max(a[1], b[1]) and math.abs(a[2] - b[2]) <= f * math.max(a[2], b[2])
+end
+
+-- A uniform grid over the records' bounding boxes, cell `cell`; returns near(p, radius) (radius at
+-- most cell): the indices of the records whose boxes come within radius of p's cell neighbourhood.
+-- A record over more cells than one query visits (three a side) goes on a list every query reads
+-- (slabs, floors, long walls), so no record fills thousands of cells.
+local function cellIndex(records, cell)
+	local cells, big = {}, {}
+	local visit = 3 * 3 * 3
+	for idx, r in records do
+		local lo, hi = {}, {}
+		for a = 1, 3 do
+			local e = 0
+			for i = 1, 3 do
+				e += math.abs(r.axes[i][a]) * r.size[i] / 2
+			end
+			lo[a], hi[a] = math.floor((r.pos[a] - e) / cell), math.floor((r.pos[a] + e) / cell)
+		end
+		if (hi[1] - lo[1] + 1) * (hi[2] - lo[2] + 1) * (hi[3] - lo[3] + 1) > visit then
+			table.insert(big, idx)
+		else
+			for i = lo[1], hi[1] do
+				for j = lo[2], hi[2] do
+					for k = lo[3], hi[3] do
+						local key = i .. "," .. j .. "," .. k
+						local list = cells[key]
+						if not list then
+							list = {}
+							cells[key] = list
+						end
+						table.insert(list, idx)
+					end
+				end
+			end
+		end
+	end
+	return function(p, radius)
+		local out, seen = {}, {}
+		for _, idx in big do
+			seen[idx] = true
+			table.insert(out, idx)
+		end
+		for i = math.floor((p[1] - radius) / cell), math.floor((p[1] + radius) / cell) do
+			for j = math.floor((p[2] - radius) / cell), math.floor((p[2] + radius) / cell) do
+				for k = math.floor((p[3] - radius) / cell), math.floor((p[3] + radius) / cell) do
+					for _, idx in cells[i .. "," .. j .. "," .. k] or {} do
+						if not seen[idx] then
+							seen[idx] = true
+							table.insert(out, idx)
+						end
+					end
+				end
+			end
+		end
+		return out
+	end
+end
+
+-- The gate's geometry. records: a list of records (above); opts.up: the up of their frame (default
+-- plan up); opts.skip(rec): true leaves a record out of the pairing (an accepted exception; it still
+-- closes joints as a solid). Linear members (Joint.views) fall into families: one finish (key), one
+-- kind, sections matching within JOINT_SECTION. For each end of each member, every member of its
+-- family whose solid lies within JOINT_REACH of the end is a partner, and the pair is one joint:
+--   "end"     parallel (within the planner's straight-on snap) and end to end: gap = the open length
+--             between the ends; plane / height = the offset between their centre lines at the end,
+--             across the member's thin side / its other side
+--   "lap"     parallel, one running back past the other's end, their sections overlapping: gap = the
+--             overlap
+--   "corner"  meeting at an angle, both ends at the crossing of their centre lines: gap = the larger
+--             of how far either end stops short of the inner corner's line across it and how far
+--             the outer and inner corners (where the outer faces meet, and the inner faces) lie from
+--             both members; plane = how far either end face pokes past the other's outer face
+--   "tee"     one end at the side of a member that runs on past the crossing: gap = how far the end
+--             face stops short of the side face, along the member; plane = how far it passes the
+--             far face
+-- For an angled pair the offset between their centre lines along the pair's normal goes to height
+-- when the normal is nearer vertical than level (plan runs: tops out of line), else to plane (a run
+-- on a wall: one strip prouder than the other). A gap filled by another part (a post, a mullion, a
+-- corner piece) is met, not open. A joint whose gap, plane or height exceeds JOINT_TOL is an
+-- offender. Returns { records, members, families, joints = { corner, tee, end, lap } (counts),
+-- met (gaps found filled by another part), offenders = list of
+-- { kind, a, b (paths), at (the joint point), gap, plane, height } }.
+function Joint.audit(records, opts)
+	opts = opts or {}
+	local D = Kit.Detail
+	local up, skip = opts.up or Joint.UP, opts.skip
+	local tol, reach = D.JOINT_TOL, D.JOINT_REACH
+	local near = cellIndex(records, reach)
+	local views, byRec, families, nFamilies = {}, {}, {}, 0
+	for idx, r in records do
+		if not (skip and skip(r)) then
+			for _, v in Joint.views(r, up) do
+				local fkey = r.key .. "|" .. v.kind
+				local list = families[fkey]
+				if not list then
+					list = {}
+					families[fkey] = list
+				end
+				for _, f in list do
+					if sectionMatch(f.sec, v.sec) then
+						v.family = f
+						break
+					end
+				end
+				if not v.family then
+					v.family = { sec = v.sec }
+					table.insert(list, v.family)
+					nFamilies += 1
+				end
+				table.insert(views, v)
+				v.id = #views
+				byRec[idx] = byRec[idx] or {}
+				table.insert(byRec[idx], v)
+			end
+		end
+	end
+
+	local joints = { corner = 0, tee = 0, ["end"] = 0, lap = 0 }
+	local offenders, seen, met = {}, {}, 0
+	local function report(kind, M, N, at, gap, plane, height)
+		local key = kind .. ":" .. math.min(M.id, N.id) .. ":" .. math.max(M.id, N.id)
+		if seen[key] then
+			return
+		end
+		seen[key] = true
+		joints[kind] += 1
+		if gap > tol or plane > tol or height > tol then
+			table.insert(offenders, { kind = kind, a = M.rec.path, b = N.rec.path, at = at, gap = gap, plane = plane,
+				height = height })
+		end
+	end
+	-- p lies in a part other than a and b (a post, a mullion, a corner piece)
+	local function filled(p, a, b)
+		for _, j in near(p, tol) do
+			local r = records[j]
+			if r ~= a and r ~= b and distTo(r, p) <= tol then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function check(M, s, u, E, N)
+		local a, b = M.axis, N.axis
+		local c, sn = math.abs(vdot(a, b)), vlen(vcross(a, b))
+		local parallel = sn == 0
+		local n
+		if not parallel then
+			n = vmul(vcross(a, b), 1 / sn)
+			local hwIn = math.max(halfAlong(M.rec, vcross(n, a)), halfAlong(N.rec, vcross(n, b)))
+			parallel = hwIn * sn <= tol * (1 + c)
+		end
+		if parallel then
+			local gap = vdot(vsub(N.rec.pos, E), u) - halfAlong(N.rec, u)
+			local q = vsub(E, N.rec.pos)
+			q = vsub(q, vmul(b, vdot(q, b)))
+			local plane, height = math.abs(vdot(q, M.thin)), math.abs(vdot(q, M.other))
+			if gap >= -tol then
+				if gap > tol and filled(vadd(E, vmul(u, gap / 2)), M.rec, N.rec) then
+					met += 1
+					return
+				end
+				report("end", M, N, E, math.max(gap, 0), plane, height)
+			elseif halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane > tol
+				and halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height > tol then
+				report("lap", M, N, E, -gap, plane, height)
+			end
+			return
+		end
+		-- the closest points of the two centre lines, and their crossing P half way between
+		local w0 = vsub(M.rec.pos, N.rec.pos)
+		local B, Dm, En = vdot(a, b), vdot(a, w0), vdot(b, w0)
+		local den = 1 - B * B
+		local t, r = (B * En - Dm) / den, (En - B * Dm) / den
+		local PM, PN = vadd(M.rec.pos, vmul(a, t)), vadd(N.rec.pos, vmul(b, r))
+		local P = vmul(vadd(PM, PN), 1 / 2)
+		local dM = M.hl - s * t -- how far M's end runs past P
+		if math.abs(dM) > reach then
+			return
+		end
+		local dN = N.hl - math.abs(r) -- how far N's nearer end runs past P
+		local skew, nUp = vlen(vsub(PN, PM)), math.abs(vdot(n, up))
+		local plane, height = 0, 0
+		if nUp >= math.sqrt(1 - nUp * nUp) then
+			height = skew
+		else
+			plane = skew
+		end
+		if math.abs(dN) <= reach then
+			local uN = vmul(b, r >= 0 and 1 or -1)
+			local iM, iN = across(vmul(uN, -1), u), across(vmul(u, -1), uN)
+			local hwM, hwN = halfAlong(M.rec, iM), halfAlong(N.rec, iN)
+			local k, m = vdot(u, iN), vdot(iM, iN)
+			local O = vadd(P, vadd(vmul(u, (m * hwM - hwN) / k), vmul(iM, -hwM)))
+			local I = vadd(P, vadd(vmul(u, (hwN - m * hwM) / k), vmul(iM, hwM)))
+			-- each end reaches at least the inner corner's line across it (else it stops short, past
+			-- the corner square, where O and I are still covered)
+			local EN = vadd(N.rec.pos, vmul(uN, N.hl))
+			local gap = 0
+			for _, e in { { E, u, dM }, { EN, uN, dN } } do
+				local short = vdot(vsub(I, P), e[2]) - e[3]
+				if short > tol then
+					if filled(vadd(e[1], vmul(e[2], short / 2)), M.rec, N.rec) then
+						met += 1
+					else
+						gap = math.max(gap, short)
+					end
+				end
+			end
+			for _, X in { O, I } do
+				local d = math.min(distTo(M.rec, X), distTo(N.rec, X))
+				if d > tol then
+					if filled(X, M.rec, N.rec) then
+						met += 1
+					else
+						gap = math.max(gap, d)
+					end
+				end
+			end
+			local poke = 0
+			for _, sg in { -1, 1 } do
+				poke = math.max(poke, -vdot(vsub(vadd(E, vmul(iM, sg * hwM)), P), iN) - hwN,
+					-vdot(vsub(vadd(EN, vmul(iN, sg * hwN)), P), iM) - hwM)
+			end
+			report("corner", M, N, P, gap, math.max(plane, poke), height)
+		elseif dN > reach then
+			local nu = across(vmul(u, -1), b) -- from N's centre line toward M
+			local mM = vcross(n, a)
+			local hwM, hwN = halfAlong(M.rec, mM), halfAlong(N.rec, nu)
+			local k = vdot(u, nu)
+			local gap, poke = 0, 0
+			for _, sg in { -1, 1 } do
+				local X = vadd(E, vmul(mM, sg * hwM))
+				local sx = vdot(vsub(X, P), nu)
+				local short = (hwN - sx) / k -- along M, from its end corner to N's near face
+				if short > tol then
+					if filled(vadd(X, vmul(u, short / 2)), M.rec, N.rec) then
+						met += 1
+					else
+						gap = math.max(gap, short)
+					end
+				end
+				poke = math.max(poke, -hwN - sx)
+			end
+			report("tee", M, N, E, gap, math.max(plane, poke), height)
+		end
+	end
+
+	for _, M in views do
+		for _, s in { -1, 1 } do
+			local u = vmul(M.axis, s)
+			local E = vadd(M.rec.pos, vmul(u, M.hl))
+			for _, j in near(E, reach) do
+				for _, N in byRec[j] or {} do
+					if N.rec ~= M.rec and N.family == M.family and distTo(N.rec, E) <= reach then
+						check(M, s, u, E, N)
+					end
+				end
+			end
+		end
+	end
+	return { records = #records, members = #views, families = nFamilies, joints = joints, met = met,
+		offenders = offenders }
+end
+
+-- Plan direction -> world direction (Kit.world without the origin).
+local function worldDir(v)
+	return Vector3.new(v[1], v[3], -v[2])
+end
+
+-- Builds the run Kit.Joint.plan(points, section, opts) describes into parent: the members named
+-- `name`, the corner pieces `name .. "Corner"` (Part blocks and WedgeParts), finished as Kit.finish
+-- with finish and opts (opts.cornerFinish, when given, finishes the corner pieces instead: a frame
+-- finish at glass corners). Returns the parts in plan order (members, then corner pieces).
+function Kit.run(parent, name, points, section, finish, opts)
+	opts = opts or {}
+	local parts = {}
+	for _, s in Joint.plan(points, section, opts) do
+		local isCorner = s.role == "corner"
+		local p = Instance.new(s.shape == "Wedge" and "WedgePart" or "Part")
+		p.Name = isCorner and name .. "Corner" or name
+		p.Size = Vector3.new(s.size[1], s.size[2], s.size[3])
+		p.CFrame = CFrame.fromMatrix(Kit.world(s.centre[1], s.centre[2], s.centre[3]), worldDir(s.x), worldDir(s.y))
+		Kit.finish(p, isCorner and opts.cornerFinish or finish, opts)
+		p.Parent = parent
+		table.insert(parts, p)
+	end
+	return parts
 end
 
 -- Structural lock: the fixed architecture people walk on, lean on or look through (floors,
