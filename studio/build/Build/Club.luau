@@ -1,13 +1,14 @@
 -- ECLIPSE club constructors (phase 5c1): the halo (nested bronze rings on fine cables, a glow line along
--- each, carrying fixtures on ring clamps); moving heads (a base on a ring clamp, a yoke that pans, a head
+-- each, carrying fixtures on ring clamps); the corona (a thin LED oval flush under the ceiling round the halo,
+-- with its lights on hidden carriers); moving heads (a base on a ring clamp, a yoke that pans, a head
 -- that tilts, a lens with its SpotLight) and strobes hung under the halo; flown line arrays on cables,
 -- ceiling and wall speakers, booth monitors and the DJ's speaker stacks; the DJ gear on the club console; LED
 -- walls of named panels; the violet lasers (the one place Beams are allowed); haze machines; the pit's lit
 -- nosings; the flush door's HWA face (LED frame, violet leak, backlit plaque); thin LED lines on a facade
 -- run's mullions and sill. Each builds into the model it is given, or returns a new Model the caller parents;
 -- the caller chunks one object per model. Every size comes from Kit.Detail, every finish from Kit.Finish;
--- positions are the caller's (Plan). Fixtures that move (heads) and parts that glow (panels, lines, lenses)
--- are built at rest: Build.ClubRig moves and dims them on each client.
+-- positions are the caller's (Plan). Fixtures that move (heads) and parts that glow (panels, lines, lenses,
+-- beams) are built at rest: Build.ClubRig moves and dims them on each client.
 -- Local frames: a fixture is built in frame(x, y, z, yaw), whose local a runs along plan yaw `yaw`,
 -- b along yaw + 90 (plan left), z up; at(cf, a, b, z) is a point in it, block() a box in it.
 -- Mirror of studio/build/Build/Club.luau in the project folder.
@@ -27,6 +28,9 @@ local DOWN = CFrame.Angles(0, 0, -TURN / 4)
 -- small decor (gear, cables, lenses, lit lines): no collision, no touch, no shadow; a lens or a lit part
 -- with its light inside casts no shadow, or it would box the light in
 local DECOR = { decor = true, CastShadow = false }
+-- The halo's glow at rest, as a fraction of full: its Glow lines' Transparency as Kit.finish builds them (F.ClubLine,
+-- DECOR), on Build.ClubRig's scale (Transparency LED_DIM * (1 - glow)). The corona's rest follows it.
+local HALO_REST_GLOW = 1 - (DECOR.Transparency or F.ClubLine.Transparency or 0) / D.LED_DIM
 -- the plan yaw that turns a frame's a toward each plan side
 local SIDE_YAW = { E = 0, N = 90, W = 180, S = -90 }
 Club.SIDE_YAW = SIDE_YAW
@@ -274,6 +278,37 @@ local function ovalCuts(o)
 	return cuts
 end
 
+-- The straight pieces round oval o, one between each two neighbouring cuts (ovalCuts): a list of {p (its first
+-- joint, plan {x, y}), L (its chord's length), yaw (the chord's plan yaw), ta and tb (the tangents of half the
+-- turn at its first and last joint), collar (its first cut's)}. A piece w wide centred on its chord and mitred
+-- so its outer edge meets the next spans -w / 2 * ta to L + w / 2 * tb along the chord; its inner edge, w / 2 * ta
+-- to L - w / 2 * tb.
+local function ovalPieces(o)
+	local cuts = ovalCuts(o)
+	local pts = {}
+	for j, c in cuts do
+		pts[j] = { oval(o, c.th) }
+	end
+	local n = #pts
+	local yaws = {}
+	for j = 1, n do
+		local p, q = pts[j], pts[j % n + 1]
+		yaws[j] = toward(p[1], p[2], q[1], q[2])
+	end
+	-- the tangent of half the (leftward) turn at joint j, from chord j - 1 to chord j
+	local function half(j)
+		local turn = math.rad(yaws[j] - yaws[(j - 2) % n + 1])
+		return math.tan(((turn + TURN / 2) % TURN - TURN / 2) / 2)
+	end
+	local pieces = {}
+	for j = 1, n do
+		local p, q = pts[j], pts[j % n + 1]
+		pieces[j] = { p = p, L = math.sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2), yaw = yaws[j], ta = half(j),
+			tb = half(j % n + 1), collar = cuts[j].collar }
+	end
+	return pieces
+end
+
 -- A model built here, parented into `parent` and yielded on, as Kit.chunk's flush does.
 local function flushInto(m, parent)
 	m.Parent = parent
@@ -284,7 +319,7 @@ end
 -- The halo (item 13): nested rings over the dance pit, their undersides at zUnder, hung from the ceiling
 -- zCeil. Each ring is {oval = {cx, cy, rx, ry}, heads, strobes, cables}, the last three lists of parametric
 -- angles (degrees) round its oval. In Model "Halo" in rig, per ring a chunk Ring_i: the dark bronze band in
--- short straight pieces (ovalCuts), each mitred so its outer edge meets the next; a joint collar at every
+-- short straight pieces (ovalPieces), each mitred so its outer edge meets the next; a joint collar at every
 -- segment's first joint, square to the joint's bisector; along the inner face's lower edge, GLOW_W high, a LedWhite Glow line
 -- that Build.ClubRig breathes with the music's swell (a lit part, no light); and a ring clamp with its cable
 -- at each cable angle that carries no fixture. The heads (Club.movingHead) go into a chunk Heads in rig and
@@ -304,34 +339,16 @@ function Club.halo(rig, rings, zUnder, zCeil)
 	for i, ring in rings do
 		local o = ring.oval
 		local m, flush = Kit.chunk("Ring_" .. i)
-		local cuts = ovalCuts(o)
-		local pts = {}
-		for j, c in cuts do
-			pts[j] = { oval(o, c.th) }
-		end
-		local n = #pts
-		local yaws = {}
-		for j = 1, n do
-			local p, q = pts[j], pts[j % n + 1]
-			yaws[j] = toward(p[1], p[2], q[1], q[2])
-		end
-		-- the tangent of half the (leftward) turn at joint j, from chord j - 1 to chord j
-		local function half(j)
-			local turn = math.rad(yaws[j] - yaws[(j - 2) % n + 1])
-			return math.tan(((turn + TURN / 2) % TURN - TURN / 2) / 2)
-		end
-		for j = 1, n do
-			local p, q = pts[j], pts[j % n + 1]
-			local L = math.sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2)
-			local ta, tb = half(j), half(j % n + 1)
-			local cf = frame(p[1], p[2], zUnder, yaws[j])
+		for _, pc in ovalPieces(o) do
+			local p, L, ta, tb = pc.p, pc.L, pc.ta, pc.tb
+			local cf = frame(p[1], p[2], zUnder, pc.yaw)
 			-- the band spans its outer edge's mitred length; the glow, on the inner face, the inner edge's
 			local a0, a1 = -w / 2 * ta, L + w / 2 * tb
 			block(m, "Band", cf, (a0 + a1) / 2, 0, dd / 2, a1 - a0, w, dd, F.ClubHalo)
 			local g0, g1 = w / 2 * ta, L - w / 2 * tb
 			block(m, "Glow", cf, (g0 + g1) / 2, w / 2 + g / 2, D.GLOW_W / 2, g1 - g0, g, D.GLOW_W, F.ClubLine, DECOR)
-			if cuts[j].collar then
-				block(m, "Collar", frame(p[1], p[2], zUnder, yaws[j] - math.deg(math.atan(ta))), 0, 0, dd / 2,
+			if pc.collar then
+				block(m, "Collar", frame(p[1], p[2], zUnder, pc.yaw - math.deg(math.atan(ta))), 0, 0, dd / 2,
 					D.HALO_COLLAR, w + ct, dd + ct, F.ClubHalo)
 			end
 		end
@@ -364,6 +381,33 @@ function Club.halo(rig, rings, zUnder, zCeil)
 		flush(halo)
 	end
 	return halo
+end
+
+-- The corona (item 14): a thin LED oval flush under the ceiling zCeil round the halo, on oval o {cx, cy, rx, ry},
+-- with a light at each parametric angle (degrees) in `lights`. In Model "Corona" in rig (a chunk): the oval in
+-- LedWhite Glow pieces GLOW_W wide and DIFFUSER_T thick, its top on the ceiling, cut as the halo's bands are
+-- (ovalPieces, each within HALO_SAG of the curve) and mitred so each outer edge meets the next; and at each light
+-- angle a hidden Carrier (a GLOW_W square, DIFFUSER_T thick, just under the oval, along its tangent) with its
+-- Kit.Light Corona. Build.ClubRig breathes the pieces and the lights with the halo's glow, at CORONA_GLOW of it;
+-- they are built at rest, at CORONA_GLOW of the halo's glow at rest (HALO_REST_GLOW). Returns the model.
+function Club.corona(rig, o, lights, zCeil)
+	local m, flush = Kit.chunk("Corona")
+	local w, t = D.GLOW_W, D.DIFFUSER_T
+	local glow = D.CORONA_GLOW * HALO_REST_GLOW
+	local lit = { decor = true, CastShadow = false, Transparency = D.LED_DIM * (1 - glow) }
+	for _, pc in ovalPieces(o) do
+		local a0, a1 = -w / 2 * pc.ta, pc.L + w / 2 * pc.tb
+		block(m, "Glow", frame(pc.p[1], pc.p[2], zCeil, pc.yaw), (a0 + a1) / 2, 0, -t / 2, a1 - a0, w, t, F.ClubLine,
+			lit)
+	end
+	for _, deg in lights do
+		local x, y, yaw = oval(o, math.rad(deg))
+		local carrier = block(m, "Carrier", frame(x, y, zCeil, yaw), 0, 0, -t - t / 2, w, w, t, F.ClubLine,
+			{ decor = true, CastShadow = false, Transparency = 1 })
+		Kit.light(carrier, "Corona").Brightness = Kit.Light.Corona.Brightness * glow
+	end
+	flush(rig)
+	return m
 end
 
 -- ---------------------------------------------------------------- speakers
@@ -661,8 +705,9 @@ end
 -- centre stand below zMin; on the lens's front face an Attachment Origin and per beam an Attachment Target
 -- (Index attribute), the fan's beams spread evenly over LASER_FAN and tilted LASER_RISE up (the fan never
 -- points down), each ending at rest where it leaves the plan rect `bounds` (the club's walls and glass) or
--- meets the ceiling zCeil, whichever is nearer, with a thin LightColorUv Beam from Origin to it.
--- Build.ClubRig sweeps, spreads and tilts the fan (upward only) and ends each beam where a ray along it hits.
+-- meets the ceiling zCeil, whichever is nearer, with a thin LightColorUv Beam from Origin to it, built dark
+-- (disabled): the fan's rest is its idle state. Build.ClubRig fires the fan on peaks, sweeps, spreads and tilts
+-- it (upward only) and ends each beam where a ray along it hits.
 -- Returns the model.
 function Club.laser(name, x, y, z, yaw, bounds, zMin, zCeil)
 	local m = model(name)
@@ -712,6 +757,7 @@ function Club.laser(name, x, y, z, yaw, bounds, zMin, zCeil)
 		beam.LightInfluence = 0
 		beam.FaceCamera = true
 		beam.Segments = 1
+		beam.Enabled = false
 		beam.Parent = lens
 	end
 	return m

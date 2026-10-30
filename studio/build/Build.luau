@@ -1551,11 +1551,12 @@ end
 -- ledge's middle at ear height and the service bar's wall speaker (its lowest point at CLUB_RIG_MIN_Z)
 -- aimed at the bar's front; the haze machines on the DJ platform, aimed at the pit centre. Then the Rig
 -- model (streamed whole): the halo (Plan.HALO_OUTER and HALO_INNER, its underside at HALO_Z) with the moving
--- heads and strobes on its rings, the line arrays on their cables aimed at the pit centre, the LED wall
--- behind the DJ and the console's LED face, the lasers on the DJ stacks fanned toward the pit centre,
--- the north glass's LED lines, and the ClubRig motion script (driven by the club's set, so
--- Systems.Sound comes first; breathing the halo's glow with the set's swell; reaching the door's leak
--- through the ObjectValue Door).
+-- heads and strobes on its rings, the corona (Plan.CORONA) flush under the ceiling round it with its lights
+-- (Plan.CORONA_LIGHTS), the line arrays on their cables aimed at the pit centre, the LED wall behind the DJ and
+-- the console's LED face, the lasers on the DJ stacks fanned toward the pit centre (built dark), the north
+-- glass's LED lines, and the ClubRig motion script (driven by the club's set, so Systems.Sound comes first;
+-- breathing the halo's glow with the set's swell and the corona's with the halo's; firing the lasers on peaks;
+-- reaching the door's leak through the ObjectValue Door).
 local function clubRig(f)
 	local zC = Plan.Z_LOWER_CEIL
 	local dn = Plan.DANCE
@@ -1596,6 +1597,7 @@ local function clubRig(f)
 		{ oval = Plan.HALO_INNER, heads = Plan.HALO_INNER_HEADS, strobes = Plan.HALO_INNER_STROBES,
 			cables = Plan.HALO_INNER_CABLES },
 	}, D.HALO_Z, zC)
+	Club.corona(rig, Plan.CORONA, Plan.CORONA_LIGHTS, zC)
 	for i, q in Plan.CLUB_ARRAYS do
 		flushModel(Club.lineArray("Array_" .. i, q[1], q[2], D.HALO_Z, zC, pitX, pitY), rig)
 	end
@@ -1637,7 +1639,7 @@ local function clubRig(f)
 		HeadBrightness = Kit.Light.ClubHead.Brightness, UvCycle = D.HEAD_UV_CYCLE, UvEvery = D.HEAD_UV_EVERY,
 		White = Kit.LightColorLed, Uv = Kit.LightColorUv, LensWhite = F.ClubLens[2], LensUv = F.ClubUv[2],
 		FlashMaxRate = D.FLASH_MAX_RATE, FlashOn = D.FLASH_ON, StrobeBrightness = Kit.Light.ClubStrobe.Brightness,
-		LevelSmooth = D.LEVEL_SMOOTH, PeakFall = D.STRIP_PEAK_FALL, Quiet = D.STRIP_QUIET, DropFast = D.DROP_FAST,
+		LevelSmooth = D.LEVEL_SMOOTH, PeakFall = D.CLUB_PEAK_FALL, Quiet = D.CLUB_QUIET, DropFast = D.DROP_FAST,
 		DropSlow = D.DROP_SLOW, DropRatio = D.DROP_RATIO, DropTime = D.DROP_TIME, DropCooldown = D.DROP_COOLDOWN,
 		Dim = D.LED_DIM, LedMode = D.LED_MODE, LedWave = D.LED_WAVE, LedBrightness = Kit.Light.ClubLedWall.Brightness,
 		LaserFan = D.LASER_FAN, LaserTilt = D.LASER_TILT, LaserTiltPeriod = D.LASER_TILT_PERIOD, LaserRise = D.LASER_RISE,
@@ -1647,7 +1649,8 @@ local function clubRig(f)
 		LedKnee = D.LED_KNEE, LedPeak = D.LED_PEAK, HeadRange = Kit.Light.ClubHead.Range,
 		LeakBrightness = Kit.Light.ClubDoorLeak.Brightness, PitMin = pitMin, PitMax = pitMax, VipMin = vipMin,
 		VipMax = vipMax, GlowMin = D.HALO_GLOW_MIN, LevelLo = D.HALO_LEVEL_LO, LevelHi = D.HALO_LEVEL_HI,
-		SwellTau = D.HALO_SWELL_TAU,
+		SwellTau = D.HALO_SWELL_TAU, CoronaGlow = D.CORONA_GLOW, CoronaBrightness = Kit.Light.Corona.Brightness,
+		LaserKnee = D.LASER_KNEE, LaserFade = D.LASER_FADE, LaserT = D.LASER_T, LaserSwell = D.LASER_SWELL,
 	} do
 		motion:SetAttribute(k, val)
 	end

@@ -188,7 +188,8 @@ DJ_CLUB_SPEAKERS = ((DJ_CLUB[0], DJ_PLATFORM[1], DJ_PLATFORM[2], DJ_PLATFORM[1] 
                     (DJ_CLUB[0], DJ_CLUB[3] + DJ_CLUB_SPEAKER_GAP, DJ_PLATFORM[2],
                      DJ_CLUB[3] + DJ_CLUB_SPEAKER_GAP + DJ_CLUB_SPEAKER_D))
 SCREEN_DOOR = 8                             # walk-in gap in each private room's screen, centred on its table
-ECLIPSE_STRIP_PITCH = 4                     # overhead LED strips, north-south across ECLIPSE over the pit's width
+CLUB_RIG_GRID = 4                           # ECLIPSE's rigging grid over the pit: ceiling rigging points (the line
+                                            # arrays, the VIP speakers) on north-south lines this far apart
 NORTH_ROOM_TABLE_Y = 220                    # north private-room tables (long axis x)
 WEST_ROOM_TABLE_X = 20                      # west private-room tables (long axis y)
 
@@ -751,9 +752,6 @@ def umbra_coffers():
 
 
 UMBRA_COFFERS = umbra_coffers()
-ECLIPSE_STRIP_X = tuple(DANCE[0] + ECLIPSE_STRIP_PITCH / 2 + i * ECLIPSE_STRIP_PITCH
-                        for i in range(int((DANCE[2] - DANCE[0]) // ECLIPSE_STRIP_PITCH)))
-ECLIPSE_STRIP_Y = (PARTITION_Y + PARTITION_T, PLATE - GLASS_IN)   # the club's full depth, to its facade glass
 TINTED_GLASS = ((INT_X, PLATE - GLASS_IN, PLATE - GLASS_IN, PLATE - GLASS_IN),         # the lower facade east of
                 (PLATE - GLASS_IN, GLASS_IN, PLATE - GLASS_IN, PLATE - GLASS_IN),        # INT_X as lines (north,
                 (INT_X, GLASS_IN, PLATE - GLASS_IN, GLASS_IN))                           # east, south): black-tinted
@@ -981,10 +979,16 @@ HALO_INNER_HEADS = (45, 135, 225, 315)      # 4 moving heads on the inner ring's
 HALO_INNER_STROBES = (90, 270)              # 2 strobes at N and S
 halo_fix = sorted(HALO_OUTER_HEADS + HALO_OUTER_STROBES)
 HALO_OUTER_CABLES = tuple((a + b) / 2 for a, b in zip(halo_fix, halo_fix[1:] + [halo_fix[0] + 360]))   # 8 cables
-                                            # midway between the outer fixtures: at the fixtures, the E point
-                                            # (cx + rx) would rise through a strip line's wave
-HALO_INNER_CABLES = (0, 90, 180, 270)       # 4 cables at E, N, W and S, N and S on the strobes' clamps; each
-                                            # cable stands a stud from the nearest strip line
+                                            # midway between the outer fixtures, so the ring's 8 loads and its 8
+                                            # cables alternate round it and every clamp carries one of them
+HALO_INNER_CABLES = (0, 90, 180, 270)       # 4 cables at E, N, W and S: N and S on the strobes' clamps, E and W
+                                            # on their own clamps between the inner heads, so the circle hangs
+                                            # level from its four quarters
+CORONA = ((DANCE[0] + DANCE[2]) / 2, (DANCE[1] + DANCE[3]) / 2, (DANCE[2] - DANCE[0]) / 2,
+          (DANCE[3] - DANCE[1]) / 2)        # (cx, cy, rx, ry) the corona: a thin LED oval flush under the ceiling
+                                            # round the halo, the dance pit's inscribed oval on the halo's centre
+CORONA_LIGHTS = tuple(range(0, 360, 45))    # 8 lights on hidden carriers under the corona, at parametric angles
+                                            # (as the halo's) evenly round it, one per octant
 
 
 def halo_point(o, deg):
@@ -993,15 +997,19 @@ def halo_point(o, deg):
     return (o[0] + o[2] * math.cos(t), o[1] + o[3] * math.sin(t))
 
 
-club_gaps = tuple(x + ECLIPSE_STRIP_PITCH / 2 for x in ECLIPSE_STRIP_X[:-1])   # between neighbouring strips
-club_tx, club_ty = (club_gaps[0], club_gaps[-1]), (DANCE[1] + ECLIPSE_STRIP_PITCH, DANCE[3] - ECLIPSE_STRIP_PITCH)
+club_grid = tuple(float(DANCE[0] + k * CLUB_RIG_GRID) for k in range(1, int((DANCE[2] - DANCE[0]) // CLUB_RIG_GRID)))
+                                            # the rig grid's lines inside the pit, from its west edge; the pit's width
+                                            # is not a whole number of grids, so the odd part falls at its east end
+                                            # (floats, so the export prints the rig's x as the place's Plan has them)
+club_tx, club_ty = (club_grid[0], club_grid[-1]), (DANCE[1] + CLUB_RIG_GRID, DANCE[3] - CLUB_RIG_GRID)
 CLUB_ARRAYS = ((club_tx[0], club_ty[0]), (club_tx[1], club_ty[0]), (club_tx[0], club_ty[1]),
-               (club_tx[1], club_ty[1]))    # flown line arrays, each on its own pair of cables, in the outer strip
-                                            # gaps a strip pitch in from the pit's ends, nearest the sound points at
+               (club_tx[1], club_ty[1]))    # flown line arrays, each on its own pair of cables, on the outer rig
+                                            # grid lines a grid in from the pit's ends, nearest the sound points at
                                             # DANCE's corners (same order: SW, SE, NW, NE)
-CLUB_SPEAKER_PAIR = 3 * ECLIPSE_STRIP_PITCH   # the VIP's ceiling pair, a cabinet each side of the ledge's centre:
-                                            # that centre lies on a strip, so an odd number of strip pitches apart
-                                            # puts each cabinet's ceiling plate in a strip gap
+CLUB_SPEAKER_PAIR = 3 * CLUB_RIG_GRID       # the VIP's ceiling pair, a cabinet each side of the ledge's centre:
+                                            # that centre lies half a grid off the rig grid, so an odd number of
+                                            # grids apart puts each cabinet's ceiling plate on a grid line (the west
+                                            # one in line with the west arrays)
 CLUB_VIP_SPEAKERS = tuple(((VIP_LEDGE[0] + VIP_LEDGE[2]) / 2 + s * CLUB_SPEAKER_PAIR / 2,
                            (VIP_LEDGE[1] + VIP_LEDGE[3]) / 2) for s in (-1, 1))   # (x, y), about its sound point
 CLUB_BAR_SPEAKER = (INT_X + INT_WALL, (SERVICE_BAR[1] + SERVICE_BAR[3]) / 2)   # wall speaker over the back-bar, on the
@@ -1015,12 +1023,6 @@ CLUB_HAZE_SET = 1                           # haze machine centre back from the 
 CLUB_HAZE = ((DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB_SPEAKERS[0][3] + DJ_CLUB[1]) / 2),
              (DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB[3] + DJ_CLUB_SPEAKERS[1][1]) / 2))   # in the gaps between the
                                             # console's ends and the speakers
-CLUB_STRIPS_EXTRA = tuple((x, VESTIBULE[3], x, club_e) for x in
-                          (ECLIPSE_STRIP_X[0] - k * ECLIPSE_STRIP_PITCH for k in
-                           range(1, int((ECLIPSE_STRIP_X[0] - INT_X - INT_WALL) // ECLIPSE_STRIP_PITCH))))   # more
-                                            # music-driven strips at the same pitch, west of the pit's, over the
-                                            # service bar and the north floor, north of the vestibule, stopping a
-                                            # pitch short of the west wall
 CLUB_ACOUSTIC_RUNS = (                      # (x0, y0, x1, y1, face): black fabric panels on the wall faces, skipping
                                             # the vestibule, the back-bar, the doors and the champagne wall
     (INT_X + INT_WALL, PARTITION_Y + PARTITION_T, INT_X + INT_WALL, VESTIBULE[1], FACE_E),
@@ -1520,11 +1522,16 @@ def eclipse_fitout(v):
         r = (x0, y0, x0 + d, y1) if face == FACE_E else (x0, y0, x1, y0 + d)
         out.append(v.rect(*r, fill="#1a1817", stroke="#57504a", stroke_width=0.4))
 
-    # overhead (not registered; nothing hangs below CLUB_RIG_MIN_Z over a walkable floor): the extra strips, the
-    # halo's two rings with their heads, strobes and cables, the line arrays, the VIP and bar speakers; on the
-    # DJ platform the LED wall, lasers and haze machines
-    for (x0, y0, x1, y1) in CLUB_STRIPS_EXTRA:
-        out.append(v.line(x0, y0, x1, y1, stroke=edge, stroke_width=0.5, opacity="0.55", stroke_dasharray="6 3"))
+    # overhead (not registered; nothing hangs below CLUB_RIG_MIN_Z over a walkable floor): the corona flush
+    # under the ceiling (dashed, as a ceiling feature) with its 8 lights, the halo's two rings with their heads,
+    # strobes and cables, the line arrays, the VIP and bar speakers; on the DJ platform the LED wall, lasers and
+    # haze machines
+    ring = [halo_point(CORONA, d) for d in range(360)]
+    out.append(f'<polyline points="{" ".join(f"{v.X(x):.2f},{v.Y(y):.2f}" for x, y in ring + ring[:1])}" '
+               f'fill="none" stroke="#f4f6f8" stroke-width="{0.5 * v.sc:.2f}" opacity="0.7" '
+               f'stroke-dasharray="6 3"/>')
+    for d in CORONA_LIGHTS:
+        out.append(v.circle(*halo_point(CORONA, d), 0.4, fill="#f4f6f8", opacity="0.85"))
     for o, heads, strobes, cables in ((HALO_OUTER, HALO_OUTER_HEADS, HALO_OUTER_STROBES, HALO_OUTER_CABLES),
                                       (HALO_INNER, HALO_INNER_HEADS, HALO_INNER_STROBES, HALO_INNER_CABLES)):
         ring = [halo_point(o, d) for d in range(360)]
@@ -1646,9 +1653,6 @@ def lower_plan(v, sec_y):
                    f'stroke-width="1.2" marker-end="url(#arr)" opacity="0.8"/>')
     target("lower", "dance floor", [((px0 + px1) / 2, CLUB_AXIS_Y)])
     target("lower", "club DJ (front)", [((px1 + DJ_CLUB[0]) / 2, CLUB_AXIS_Y)])
-    for x in ECLIPSE_STRIP_X:                   # overhead LED strips (ceiling), white only
-        out.append(v.line(x, ECLIPSE_STRIP_Y[0], x, ECLIPSE_STRIP_Y[1], stroke="#f4f6f8", stroke_width=0.5,
-                          opacity="0.55", stroke_dasharray="6 3"))
 
     # DJ platform against the façade wall: console in front, DJ behind it, speakers closing both sides
     jx0, jy0, jx1, jy1 = DJ_CLUB
@@ -2362,9 +2366,35 @@ def clearance_report():
         print(f"  {'ok ' if g >= need else 'LOW'} {g:5.1f} (need {need:2})  {label}")
 
 
+corona_clear = 2                            # in plan, the corona's line stays at least this far from every halo
+                                            # cable and line-array point: past an array's cable pair and ceiling
+                                            # plates and a halo cable's ceiling cup, so nothing on the ceiling
+                                            # meets the ring (a check margin only: not exported, Build never reads it)
+
+
+def oval_gap(o, x, y, samples=3600):
+    """Plan distance from (x, y) to oval o's line, sampled every tenth of a degree."""
+    return min(math.dist((x, y), halo_point(o, 360 * i / samples)) for i in range(samples))
+
+
+def corona_report():
+    """The corona clears every halo cable and line-array point in plan by corona_clear."""
+    pts = [(f"outer halo cable {d:g}", halo_point(HALO_OUTER, d)) for d in HALO_OUTER_CABLES]
+    pts += [(f"inner halo cable {d:g}", halo_point(HALO_INNER, d)) for d in HALO_INNER_CABLES]
+    pts += [(f"line array {i + 1}", q) for i, q in enumerate(CLUB_ARRAYS)]
+    gaps = sorted((oval_gap(CORONA, *q), name) for name, q in pts)
+    bad = [g for g in gaps if g[0] < corona_clear - 1e-6]
+    print(f"corona clearance (min {corona_clear}): {len(gaps)} rig points checked, {len(bad)} below minimum")
+    for g, name in gaps[:3]:
+        print(f"  tightest  {g:5.2f}  {name}")
+    for g, name in bad:
+        print(f"  VIOLATION {g:5.2f}  {name}")
+
+
 if __name__ == "__main__":
     svg, W, H = build()
     Path(sys.argv[1]).write_text(svg, encoding="utf-8")
     print(f"{W}x{H}")
     clearance_report()
+    corona_report()
     walk_report()
