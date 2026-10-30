@@ -27,8 +27,8 @@ Every Seat is a `Kit.boxAt(..., {className="Seat"})`, mostly named "Seat" (`Benc
 | Lower.BarLounge | 7 `LoungeGroup_x_y`, each `SeatBlock_N/S/E/W` | 28 |
 | Lower.Rooms | 10 `GrillTable_x_y` (4 chairs); a `Soban` with 4 floor cushions and SeatResponse | 44 |
 | Lower.HwaOpen | 2 `GrillTable_x_y` (4 seats) | 8 |
-| Lower.Eclipse | high-top stools 2,2,2,4,2,2; `Banquette_1..4` 7,5,4,2 with 3,2,2,1 cocktail tables; `Sofa_1..6` 2,1,1,2,1,1; `VipRailTable_1/_2` 5 and 2; `VipBooth_174/_190` 9 each; `ServiceBarStools` 7 | 56 |
-| Lower.Umbra | `Cluster_1..9.ClubSeat_j` 4,3,2,2,3,4,4,4,3 (cluster 6 has a 2-seat sofa); `Banquette_1/_2` 6 `BenchSeat` plus `ClubSeat_1..3` each; `Booth_152/_168/_184` 9 each; `UmbraBarStools` 7 | 72 |
+| Lower.Eclipse | high-top stools 2,2,2,4,2,2; `Banquette_1..4` 7,5,4,2 with 3,2,2,1 cocktail tables; `Sofa_1..6` 2,1,1,2,1,1; `VipRailTable_1/_2` 5 and 2; `VipBooth_174/_190` 9 each; `ServiceBarStools` 7 | 72 (the zone total read 56; the rows add to 72; recount in the place) |
+| Lower.Umbra | `Cluster_1..9.ClubSeat_j` 4,3,2,2,3,4,4,4,3 (cluster 6 has a 2-seat sofa); `Banquette_1/_2` 6 `BenchSeat` plus `ClubSeat_1..3` each; `Booth_152/_168/_184` 9 each; `UmbraBarStools` 7 | 81 (README says about 72; the rows add to 81; recount in the place) |
 
 ## Grouping rules
 1. A model holding a `SeatResponse` script is one table; its descendant Seats are the group (every GrillTable and
