@@ -145,6 +145,11 @@ docs/HANDOFF.md; docs/ROADMAP.md; the place README in full; docs/DECISIONS.md (F
    3. Exit signs: **a new small, dim ExitGreen** Neon entry, the one exception to README §7's no painted accent colours (approved).
    4. Motion: **5c2 writes the one shared client motion script** (fireplace flicker, wicker fans, plant sway, stone-pot steam; values in Kit), and 5c3 extends it rather than adding a second. ECLIPSE's ClubRig stays separate.
    The director's answers to b1's own items: Finish entries that only name existing Palette colours are reported, not asked; E7's louvres go in the ceiling duct over the trench; Club.beerTower stays in Club and is called from there; the structural-lock cases for 5c2's new pieces come at the 5c2 build under the 5s rule.
+20. 5c2 round 4, UMBRA extras (the user, 2026-10-29, all as rec; b1's `5c2-layout` 7ff4506, crops u1–u3 and x0–x4 in docs/detail-notes/5c2-layout/; checks re-run by the director's subagent: columns 2070/0, drink rings 320/0, walkability 102/102 and 172/172, UMBRA spine 12.05, SVG identical; the staff route clears the kimchi fridge by at least 6.8). UMBRA keeps 72 seats. 5c2:
+   1. The baby grand piano corner sits in the foyer just inside the HWA bookcase door, outside its swing.
+   2. The library wall with the rolling ladder runs along the west wall from the parked bookcase leaf north to the partition, 1.5 deep, with the spine kept at 12.
+   3. The fireplace is set into the middle of the library wall with a raised hearth; the glass humidor goes on the partition by the back-bar, outside the door's swing.
+   b1's own placements (the card table on cluster 1, the gramophone, 4 wicker fans, the salon art, and the HWA lower extras) stand as listed in layout.md "Extras".
 - Not in scope: Lighting service values, sound, the context, gameplay, Kit.Palette or Kit.Finish changes without the user's yes (ask through me), anti-climb measures (keep it fun: README §17 item 6).
 
 ## 3. Values and code rules (binding)
