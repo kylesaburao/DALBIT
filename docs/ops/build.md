@@ -1,0 +1,190 @@
+# Building: the kits and the recipes
+
+Open when you write Build or Context code, or build, rebuild or swap in the
+place. The rules for the place are in [place.md](place.md); the gates the
+recipes end with are in [gates.md](gates.md).
+
+## Build kit: `ServerStorage.DalbitBuild`
+
+Every module is mirrored byte for byte in `studio/build/`; Rojo keeps the
+place equal to main ([rojo.md](rojo.md)).
+
+| Module | Mirror | What it holds |
+|---|---|---|
+| `Plan` | `Plan.luau` | Generated from `render_plan.py` (below). Layout: positions, footprints, heights, door sizes, wall thicknesses, fin angle, spawns, rails, and the walkability `TARGETS` (`{level, name, points, width}`) and `ARRIVAL_MAIN` / `ARRIVAL_LOWER`. |
+| `Kit` | `Kit.luau` | `Kit.world/yaw` (plan → world), `Kit.SLICE`, `Kit.Palette`, `Kit.Finish` (which palette entry a piece uses), `Kit.LightColor*`, `Kit.Light` (one entry per light fixture type; `Kit.light(part, kind, face)` builds it), `Kit.Sound` (assets with library names and reasons, zones, the club muffle), `Kit.Detail` (every finish dimension, timing, seed; one entry each, derived ones such as `VENT_BRASS` computed from others), `Kit.Motion`, `Kit.ClubLife`, `Kit.Atmosphere`, `Kit.structural` and `Kit.STRUCTURAL`, helpers `box/boxAt/cylinder/segment/subtract/light/folder/chunk/bands/tone/finish`. `Kit.folder` asserts that an existing child of the name is a Folder. |
+| `Snapshot` | `Snapshot.luau` | `take(root)`, `lines(root)`, `sum(s)`, `rows`, `diff` ([gates.md](gates.md)). |
+| `Build` | `Build.luau` | `Build.building(root)`: systems → zones → props → motion. The shell, one folder per system in `Build.SYSTEMS` (`Build.system(root, name)` builds one); the fit-out, one zone folder inside its system's folder per `{system, zone}` in `Build.ZONES` (`Build.zone(root, system, name)`); the props, a `Props` folder inside the zone's folder per entry in `Build.PROPS` (`Build.props(root, system, name)`); last, `Build.motion(root)` clones the `Ambient` client motion script into root with the `Kit.Motion` values as its attributes and enables it. `Build.slice(root)`: the vertical slice (regression gate). Children (ModuleScripts, mirrored in `Build/*.luau`) include `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture`, `Walls`, `Core`, `Stair`, `Fitout` (fit-out constructors), `Props` (prop templates and table settings) and `Club` (ECLIPSE: the halo, the corona, the rig's fixtures and par cans, the haze boxes, the table pucks, speakers, DJ gear, LED walls, lasers, the club's dressing), and the Script templates `SeatResponse` and `DoorSwing` (`Build/*.server.luau`) and `ClubRig`, `MusicRooms` and `Ambient` (RunContext Client, `Build/*.client.luau`). `default.project.json` lists every child. |
+
+The full module list and what each holds is in README §17.
+
+## Generating `Plan`
+
+```bash
+cd plans && python3 export_luau.py ../studio/build/Plan.luau
+```
+
+It exports every numeric UPPER_CASE constant of `render_plan.py`, then draws
+the sheet (`render_plan.build()`) to collect the walkability targets and
+writes them as `TARGETS`. It reaches the place through Rojo, like every
+module. Never hand-edit it.
+
+## Requiring modules in Studio
+
+- **`require` caches modules for the whole Edit session.** After a module's
+  `Source` changes, `require(game.ServerStorage.DalbitBuild.Kit)` still
+  returns the old table. Require a fresh clone of the whole folder instead;
+  inside the clone `script.Parent` still resolves:
+  ```lua
+  local c = game.ServerStorage.DalbitBuild:Clone()
+  local Build, Snapshot = require(c.Build), require(c.Snapshot)
+  ```
+- Requiring a lone `Kit` clone fails (`Kit` requires its sibling `Plan`):
+  clone the whole `DalbitBuild` folder.
+- Constructors take the target folder first, build a Model outside the
+  DataModel (`Kit.chunk`), parent it and yield (`flush`), and return it.
+
+## Recipes (the builder's standing yes within its brief)
+
+**Build the shell**: build into `Workspace.Dalbit.Building` one system per
+call from a fresh clone, and compare the whole folder with an unparented
+`Build.building` of the same clone and with `studio/snapshots/building.sums`:
+
+```lua
+local c = game.ServerStorage.DalbitBuild:Clone()
+local Build, S = require(c.Build), require(c.Snapshot)
+local f = Build.system(workspace.Dalbit.Building, "Stair")  -- after destroying the old system folder
+return S.rows(workspace.Dalbit.Building, false)
+```
+
+**Rebuild the slice** in the place (it changes the place; the standing yes
+covers it):
+
+```lua
+local c = game.ServerStorage.DalbitBuild:Clone()
+local Build, S = require(c.Build), require(c.Snapshot)
+local root = Instance.new("Folder"); root.Name = "VerticalSlice_Kit"; root.Parent = workspace.Dalbit
+Build.slice(root)
+return S.rows(root, false)
+```
+
+`Build.slice` also builds into an unparented Folder, which leaves the place
+unchanged: use that for experiments and diffs. Its rows must equal
+`studio/snapshots/vertical-slice.sums`.
+
+**Build the fit-out and swap.** Build a sibling folder, not inside the live
+Building, then swap:
+
+1. Merge the changed modules into main; Rojo syncs them into the place.
+2. From a fresh clone, build `Workspace.Dalbit.Building_Kit` with
+   `Build.system` for every entry of `Build.SYSTEMS`, then `Build.zone` for
+   every `Build.ZONES` entry, then `Build.props` for every `Build.PROPS`
+   entry, one call each group with a `task.wait()` per step, then
+   `Build.motion(root)` once, then compare
+   `S.diff(workspace.Dalbit.Building, workspace.Dalbit.Building_Kit, false)`:
+   only the phase's intended changes may show. Stop at an unanchored part or
+   a change outside `Workspace.Dalbit`.
+3. Before any gate, move the old `Building` to ServerStorage as a backup
+   (`Building_<name>`) and rename `Building_Kit` to `Building`. Two Buildings
+   in Workspace overlap part for part, which doubles colliders, Seats and
+   SpawnLocations and contaminates pathfinding, walk tests and captures.
+4. Run the gates on the live `Building` (the locks and joints gates with
+   them), then take its rows for the phase end; the builder deletes its own
+   backup once its phase gate passes.
+
+```lua
+local c = game.ServerStorage.DalbitBuild:Clone()
+local Build, S = require(c.Build), require(c.Snapshot)
+local f = Build.zone(workspace.Dalbit.Building_Kit, "Main", "Kitchen")
+return S.rows(f, false)
+```
+
+To rebuild one zone later, destroy its folder (props included) and run
+`Build.zone` and, where it has props, `Build.props`.
+
+**Rebuilding the Sound system alone** (`Build.system(root, "Sound")`) leaves
+MusicRooms without UMBRA's bookcase door (the UMBRA zone adds it) and
+ClubRig's Music reference on the old player: rebuild the Lower/Eclipse and
+Lower/Umbra zones after it. Those zones need a Sound folder beside them, so
+they can't be built without the systems.
+
+**ClubRig in the live Rig** is a copy of its template: copy the Source after
+changing the template.
+
+## Shared constructors and the Ambient API
+
+- **Ambient** (README §13, `Build/Ambient.client.luau`), the shared client
+  motion script: a constructor tags a moving piece with a `Kit.Motion` tag
+  (`FlickerTag` on a light or ember part; `FanTag` on a `Blades` model with a
+  `Pivot` CFrame attribute; `SwayTag` on canopy parts with their tree's
+  `Pivot`; `SteamTag` on a ParticleEmitter built off), and
+  `Build.motion(root)` installs the script once with the `Kit.Motion` values
+  as attributes it reads live. New effects extend this script rather than
+  adding a second. The main floor's portal and lounge trees don't sway
+  (`spec.sway` off).
+- `Fitout.downlight(m, cx, cy, zCeil, f, kind)`: a lit square in a black
+  ring, `Kit.Light` `HwaDown` by default or `HwaWalkDown`; in a duct, pass its
+  underside plus `DOWNLIGHT_H`; not structural.
+- `Fitout.ceilingService(m, kind, cx, cy, zCeil, f)`: sprinkler, detector,
+  speaker grille or diffuser; structural.
+- The furniture families are parametric constructors; their options are in
+  `docs/detail-notes/5c1-w2-report.md`.
+- `export_luau.py` exports empty tuples as `{}` (DECISIONS 5c2-8).
+
+## Context kit: `ServerStorage.DalbitContext`
+
+The context (README §13, §16, §20) has its own kit, mirrored byte for byte in
+`studio/context/`; Rojo keeps the place equal to main.
+
+| Module | Mirror | What it holds |
+|---|---|---|
+| `ContextPlan` | `ContextPlan.luau` | Generated from `context_plan.py` ([plan.md](plan.md)): `GROUND_Z`, `FADE_GONE`, `TIERS`, `OWN`, `DESIGNS`, `SIGNATURE_FINISHES`, `JUNCTION_H`, `JUNCTION_DECK`, `BRIDGE`, `TAXI`, `DETAIL` (the constructors' own sizes: floor, brass, lawn, tree, junction, mast, crown, bridge, garden, taxi), `TOWERS` (with a seed each), `ROUTES`. |
+| `Context` | `Context.luau` | `Context.Finish`; constructors `segment`, `junction`, `crown`, `mast`, `bridge`, `stack`, `garden`, the design recipes in `Context.designs`, `tower`, `ownTower`, `skyline`, `taxi`, `taxis`, `build(root)`. It requires `ServerStorage.DalbitBuild.Kit` (the live folder, not a clone) read-only for the plan → world mapping, the palette and the part helpers, and its sibling `ContextPlan`. |
+| `TaxiMotion` | `TaxiMotion.client.luau` | Script template (RunContext Client, disabled); `Context.taxis` clones it, enabled, into the Taxis model. |
+
+**Build the context in place.** Merge the changed modules into main (Rojo
+syncs them). Take `S.rows(workspace.Dalbit.Building, false)` before and
+after: the context build must leave it unchanged. Build from a fresh clone,
+one step per call, holding the clone in `_G` (it persists between
+`execute_luau` calls):
+
+```lua
+local c = game.ServerStorage.DalbitContext:Clone(); _G.ctxClone = c
+local Context = require(c.Context)
+local sky = Instance.new("Folder"); sky.Name = "Skyline"; sky.Parent = workspace.DalbitContext
+Context.skyline(sky)
+-- next calls: require(_G.ctxClone.Context).ownTower(workspace.DalbitContext)
+--             require(_G.ctxClone.Context).taxis(workspace.DalbitContext)
+```
+
+The reference is the same clone built unparented,
+`Context.build(Instance.new("Folder"))`; compare the two with
+`require(game.ServerStorage.DalbitBuild:Clone().Snapshot).rows(root, true)`
+and with `studio/snapshots/context.sums`. Before a rebuild, move the old
+models to a ServerStorage backup; the builder deletes it once its phase gate
+passes. `Context.tower` parents each tower Model before flushing its chunks,
+so each write into the DataModel is one chunk. Context requires the live
+`DalbitBuild.Kit`, so `require` caching applies to it: after changing a
+DalbitBuild module in the same Edit session, the context build can still see
+the old Kit.
+
+## Runtime scripts outside the Building
+
+Rojo maps these outside `Workspace.Dalbit.Building`, so they don't change its
+snapshot:
+
+- **ECLIPSE life (6e)**: `studio/club/` and `studio/anim/`: `ClubLife` and
+  `ClubLooks` (ServerScriptService.DalbitClub), `ClubShake` and `DanceHud`
+  (ReplicatedStorage.DalbitClub, RunContext Client); the animation generator
+  and its `.rbxmx` (also `ServerStorage.DalbitAnims`). Values in
+  `Kit.ClubLife`. Record: [`docs/detail-notes/6e.md`](../detail-notes/6e.md).
+- **Sound (5d)**: `studio/sound/`: `Playlists`, `Ambience` and `Sound`
+  (ServerScriptService.DalbitSound), `MusicSync` and `Footsteps`
+  (ReplicatedStorage.DalbitSound, RunContext Client). Values in `Kit.Sound`;
+  the building's audio is `Systems.Sound` and `Build.sizzle`.
+- **Sky (5d)**: `studio/sky/`: `Sky` (ServerScriptService.DalbitSky: the
+  clock, the rain schedule, the staff check, panel requests and chat
+  commands), `SkyCycle`, `CityLights`, `Weather` and `SkyPanel`
+  (ReplicatedStorage.DalbitSky, RunContext Client), `SkyRead` and `RainLevel`
+  (ModuleScripts). Values in `Kit.Atmosphere` and `context_plan.py`'s 5d
+  block (`CITY`, `CLOUDS`).

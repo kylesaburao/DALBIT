@@ -1,5 +1,7 @@
 # Global pause protocol
 
+Open when the user says "pause" or "resume".
+
 When the user says "pause" (everything, or a named session), the director
 brings every session to a safe stop and makes sure the state is written
 down, committed and pushed, so the work can resume later from the files,
@@ -48,10 +50,9 @@ their current call (the dashboard agent included), then leave them idle.
 
 ### 2. Builder: stop and write it down
 
-1. Stop Rojo: disconnect the plugin and stop `rojo serve` (BUILDER.md), and
-   note it in the record. Then reach a safe point. Don't start new zones,
-   writers or subagents; let a
-   running subagent finish its current step or stop it.
+1. Reach a safe point. Don't start new zones, writers or subagents; let a
+   running subagent finish its current step or stop it. Builders never stop
+   Rojo (the process rules).
 2. Write the **pause record** at the top of the phase notes (template
    below): replaced, not appended.
 3. Move everything durable into the repo: answers not yet in DECISIONS,
@@ -115,8 +116,9 @@ DIRECTOR.md "Taking the role" and reads the handoff's pause section first.
 3. Send each builder **RESUME**: its notes path, anything decided during the
    pause, and the first action from its record. A fresh builder session gets
    the brief pointer as at a phase start.
-4. The builder holding the place starts Rojo (BUILDER.md, "Starting Rojo":
-   the user presses Connect). Each builder re-reads `BUILDER.md`, its brief and its pause record, checks
+4. The director restarts Rojo and the auto-pull loop and, if the plugin
+   dropped, asks the user to press Connect ([`ops/rojo.md`](ops/rojo.md)).
+   Each builder re-reads `BUILDER.md`, its brief and its pause record, checks
    the place, and replies `RESUMED: <step>`. The director updates the
    dashboard and removes the pause section from the handoff (it stays in
    git history).

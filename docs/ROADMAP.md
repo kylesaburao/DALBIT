@@ -8,26 +8,28 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
 ## Every phase
 
 1. The director writes the phase prompt (kept in `docs/prompts/`).
-2. The builder session reads `HANDOFF.md` and the full `Workspace.README`,
-   then confirms its plan with the user before modifying the place.
+2. The builder session reads `HANDOFF.md`, `BUILDER.md` and the full
+   `Workspace.README`; its questions go through the director, and an answered
+   brief is a standing yes within its scope.
 3. Layout changes go through `plans/render_plan.py` first; both checks must
    pass (column clearance and walkability), then `plans/export_luau.py`
    regenerates `studio/build/Plan.luau`. Generated files are never edited by
    hand.
-4. The builder reports: captures, measured clearances in the built geometry,
-   instance tree and part count, new or changed values, README and mirror
-   checksums.
+4. The builder reports: a few showcase captures, measured clearances in the
+   built geometry, snapshot rows against the `.sums`, the gates (locks, joints
+   and coplanar), new or changed values, and the commit hash.
 5. The director reviews:
    - re-runs `render_plan.py` and `export_luau.py` and diffs the outputs
      against the repo;
-   - compares length and checksum of every place script with its repo mirror
-     (`Workspace.README`, `ServerStorage.DalbitBuild.*`);
-   - inspects the place's instance tree and measures key clearances;
+   - reads the place independently (a Sonnet subagent): snapshot rows against
+     the `.sums`, the locks gate, unanchored parts, the joints and coplanar gate;
    - judges the captures against the design language;
-   - checks `DECISIONS.md`, `HANDOFF.md` and `SESSION-LOG.md` are current.
+   - checks `DECISIONS.md` and `HANDOFF.md` are current
+     ([`ops/review.md`](ops/review.md)).
 6. The director gives a verdict: pass, or numbered fixes sent back to the
    builder (repeat 4–6).
-7. The builder commits after the user approves.
+7. The builder commits, merges into main and pushes as it goes (the standing
+   yes); the director records the verdict in the phase's row.
 
 ## Phases
 
