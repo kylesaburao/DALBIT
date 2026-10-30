@@ -321,6 +321,10 @@ local globals: any = {
 		return { x, y }
 	end },
 	Random = RandomShim,
+	-- Walls.swing's door sounds (5d): an emitter's distance bounds
+	NumberRange = { new = function(a, b)
+		return { Min = a, Max = b or a }
+	end },
 	task = { wait = function() end },
 }
 env = setmetatable(globals, { __index = _G })
