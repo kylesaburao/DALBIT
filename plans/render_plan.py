@@ -1623,9 +1623,16 @@ CLUB_SW_SPEAKER = (INT_X + INT_WALL, (CLUB_HIGHTOPS[0][1] + CLUB_HIGHTOPS[1][1])
                                             # east: the twin of the bar speaker at that wall's other end
 CLUB_SW_SOUND = (CLUB_HIGHTOPS[0][0], CLUB_SW_SPEAKER[1])   # its sound point (the 8th club emitter), on the
                                             # high-tops' line between their stools
-CLUB_SW_SPEAKER_BAY = 2                     # the break in the west wall's acoustic panels round it: one panel
-                                            # (Kit.Detail.ACOUSTIC_PANEL) wide, clear of the 1.4-wide cabinet
-                                            # (Kit.Detail.SPK_W), which the plan can't read
+CLUB_SW_SPEAKER_BAY = 2                     # the break in the west wall's acoustic panels round each SW speaker:
+                                            # one panel (Kit.Detail.ACOUSTIC_PANEL) wide, clear of the 1.4-wide
+                                            # cabinet (Kit.Detail.SPK_W), which the plan can't read
+CLUB_SW_CORNER_SPEAKER = (INT_X + INT_WALL, (PARTITION_Y + PARTITION_T + CLUB_HIGHTOPS[0][1]) / 2)   # a second
+                                            # wall speaker for the corner itself (brief 13 item 11): on the west
+                                            # wall's face midway between the partition and the southern high-top
+CLUB_SW_CORNER_REACH = 4                    # its sound point's distance out from the wall: where the Play test's
+                                            # emitter on the corner stood (bugs.md, Play-test 2)
+CLUB_SW_CORNER_SOUND = (CLUB_SW_CORNER_SPEAKER[0] + CLUB_SW_CORNER_REACH, CLUB_SW_CORNER_SPEAKER[1])   # the 9th
+                                            # club emitter
 # ---- end 5d ----
 CLUB_LED_WALL_T = 1                         # LED panel wall behind the DJ
 CLUB_LED_WALL = (club_e - CLUB_LED_WALL_T, DJ_CLUB[1], club_e, DJ_CLUB[3])   # against the east glass, as long as
@@ -1638,9 +1645,11 @@ CLUB_HAZE = ((DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB_SPEAKERS[0][3] + DJ_CLUB[1]) 
                                             # console's ends and the speakers
 CLUB_ACOUSTIC_RUNS = (                      # (x0, y0, x1, y1, face): black fabric panels on the wall faces, skipping
                                             # the vestibule, the back-bar, the doors, the champagne wall and the
-                                            # SW speaker
-    (INT_X + INT_WALL, PARTITION_Y + PARTITION_T, INT_X + INT_WALL, CLUB_SW_SPEAKER[1] - CLUB_SW_SPEAKER_BAY / 2,
-     FACE_E),                               # 5d: the west wall's south run, broken for the SW speaker
+                                            # SW speakers
+    (INT_X + INT_WALL, PARTITION_Y + PARTITION_T, INT_X + INT_WALL,
+     CLUB_SW_CORNER_SPEAKER[1] - CLUB_SW_SPEAKER_BAY / 2, FACE_E),   # 5d: the west wall's south runs, broken for
+    (INT_X + INT_WALL, CLUB_SW_CORNER_SPEAKER[1] + CLUB_SW_SPEAKER_BAY / 2, INT_X + INT_WALL,   # the two SW speakers
+     CLUB_SW_SPEAKER[1] - CLUB_SW_SPEAKER_BAY / 2, FACE_E),
     (INT_X + INT_WALL, CLUB_SW_SPEAKER[1] + CLUB_SW_SPEAKER_BAY / 2, INT_X + INT_WALL, VESTIBULE[1], FACE_E),
     (INT_X + INT_WALL, VESTIBULE[3], INT_X + INT_WALL, SERVICE_BACK[1], FACE_E),
     (INT_X + INT_WALL, SERVICE_BACK[3], INT_X + INT_WALL, club_e, FACE_E),
@@ -2394,7 +2403,7 @@ def eclipse_fitout(v):
             out.append(v.circle(*halo_point(o, d), 0.35, fill=edge))
     for (x, y) in CLUB_ARRAYS + CLUB_VIP_SPEAKERS:
         out.append(v.rect(x - 1, y - 1, x + 1, y + 1, fill=BLACK, stroke=CLUB_INK, stroke_width=0.6))
-    for bx, by in (CLUB_BAR_SPEAKER, CLUB_SW_SPEAKER):
+    for bx, by in (CLUB_BAR_SPEAKER, CLUB_SW_SPEAKER, CLUB_SW_CORNER_SPEAKER):
         out.append(v.rect(bx, by - 1, bx + 1, by + 1, fill=BLACK, stroke=CLUB_INK, stroke_width=0.6))
     out.append(v.rect(*CLUB_LED_WALL, fill=edge, opacity="0.85"))
     for (x, y) in CLUB_LASERS:
