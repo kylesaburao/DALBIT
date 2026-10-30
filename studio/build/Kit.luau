@@ -1971,8 +1971,14 @@ Kit.Npc = {
 	FoodWait = 45,              -- seconds for the food after the order
 	PayWait = 40,               -- seconds for the bill
 	SeekTries = 3,              -- failed walks to seats before the party moves on
-	-- the seat reserve (the user's round 1: players always get seats)
+	-- the staff (Staff): seconds a server spends at a table per job, and the host per greeting
+	ActTime = { Order = 8, Serve = 4, Bill = 5, Visit = 6 }, -- an order on the tablet takes longest; a tray is set
+	                            -- down quickly; a player's visit (the user's round 3, a look only) about an order's
+	GreetTime = 3,              -- the host's bow and line, one arrival at a time
+	-- the seat reserve (the user's round 1: players always get seats) and the thinning (round 3)
 	Cap = 36,                   -- NPC customers at most (the user's 30 to 40)
+	ThinPerPlayer = 1,          -- customers fewer per player (the user's round 3): the crowd stays about as busy
+	ThinFloor = 12,             -- the thinning stops here (the user's round 3)
 	SeatsPerPlayer = 6,         -- seats each player takes off the NPC ceiling: one table's worth
 	FreeTablesFloor = 2,        -- tables every zone keeps free for players (all of a smaller zone's)
 	SeatSlack = 2,              -- spare seats still counted a fit, so parties spread rather than pack two-tops

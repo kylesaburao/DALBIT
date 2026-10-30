@@ -8,6 +8,7 @@ local Service = require("../Service")
 local Seating = require("../Seating")
 local Population = require("../Population")
 local Claims = require("../Claims")
+local Staff = require("../Staff")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -73,10 +74,12 @@ local CFG = {
 	PartyMax = 6,
 	GreetWait = 5,
 	SeekTries = 3,
-	OrderWait = 20,
-	FoodWait = 30,
-	PayWait = 20,
+	OrderWait = 40,
+	FoodWait = 45,
+	PayWait = 40,
 	ActivityGap = { 4, 8 },
+	ActTime = { Order = 6, Serve = 3, Bill = 4, Visit = 5 },
+	GreetTime = 3,
 	Venues = {
 		Hwa = { host = true, order = true, stay = { 300, 600 } },
 		Umbra = { host = false, order = true, stay = { 200, 400 } },
@@ -89,6 +92,8 @@ local CFG = {
 	FreeTablesFloor = 2,
 	SeatSlack = 2,
 	Cap = 36,
+	ThinPerPlayer = 1,
+	ThinFloor = 12,
 	SeatsPerPlayer = 6,
 	ArrivalGap = { 20, 40 },
 	RetryGap = 5,
@@ -288,6 +293,20 @@ test("Service: give back and drop", function()
 	eq(Service.JOB.Pay, "Bill")
 end)
 
+test("Service: a player's visit is served like an order and sends no event", function()
+	local q = Service.new()
+	local s = Staff.newServer("s", { Dining = true }, 0)
+	local key = { player = true }
+	Service.post(q, "Visit", key, "Dining", 0)
+	Staff.update(s, q, 0, CFG)
+	eq(s.state, "ToTable", "straight to the table")
+	Staff.handle(s, "Arrived", 5, q, CFG)
+	eq(Staff.update(s, q, 5 + CFG.ActTime.Visit, CFG), nil, "no party event")
+	eq(s.state, "Returning")
+	eq(#q.jobs, 0, "the visit is done")
+	eq(pcall(Service.post, q, "Dance", 1, "Dining", 0), false, "unknown kinds are refused")
+end)
+
 -- ---------------------------------------------------------------- Seating
 local function groups(spec: { { any } }): { any }
 	local out = {}
@@ -333,10 +352,13 @@ test("Seating: best fit within the slack, right venue, big enough", function()
 end)
 
 -- ---------------------------------------------------------------- Population
-test("Population: the ceiling is the cap, less a table per player", function()
+test("Population: the ceiling thins one per player to the floor, under the seat reserve", function()
 	eq(Population.customersMax(0, 400, CFG), 36)
-	eq(Population.customersMax(10, 400, CFG), 36, "400 seats: ten players don't bite")
-	eq(Population.customersMax(10, 90, CFG), 30, "90 seats, ten players: 30")
+	eq(Population.customersMax(10, 400, CFG), 26, "ten players: 26")
+	eq(Population.customersMax(24, 400, CFG), 12, "24 players: the floor of 12")
+	eq(Population.customersMax(40, 400, CFG), 12, "never under the floor while seats allow")
+	eq(Population.customersMax(10, 90, CFG), 26, "90 seats, ten players: thinning bites first (30 by seats)")
+	eq(Population.customersMax(14, 100, CFG), 16, "100 seats, 14 players: the seat reserve bites (22 by thinning)")
 	eq(Population.customersMax(20, 90, CFG), 0, "never negative")
 	local t = Population.itinerary("Hwa>Umbra")
 	eq(#t, 2)
@@ -395,6 +417,77 @@ test("Population: leavers by zone first, then the excess, furthest into the stay
 	eq(#out, 2, "2 + 4 guests cover 4 over")
 end)
 
+-- ---------------------------------------------------------------- Staff
+test("Staff: a server takes an order, acts, finishes, returns", function()
+	local q = Service.new()
+	local s = Staff.newServer("s1", { Dining = true }, 0)
+	eq(Staff.update(s, q, 0, CFG), nil, "nothing to do")
+	eq(s.state, "AtPost")
+	Service.post(q, "Order", 7, "Dining", 1)
+	Staff.update(s, q, 2, CFG)
+	eq(s.state, "ToTable", "an order goes straight to the table")
+	eq(Staff.goal(s), "Table")
+	Staff.handle(s, "Arrived", 10, q, CFG)
+	eq(s.state, "Acting")
+	eq(Staff.update(s, q, 15.9, CFG), nil, "still taking the order")
+	local done = Staff.update(s, q, 16, CFG)
+	eq(done and done.party, 7, "finished the party's job")
+	eq(done.event, "Served")
+	eq(s.state, "Returning")
+	eq(Staff.goal(s), "Post")
+	Staff.handle(s, "Arrived", 20, q, CFG)
+	eq(s.state, "AtPost")
+end)
+
+test("Staff: a serve goes by the pickup; a failed walk gives the job back", function()
+	local q = Service.new()
+	local a = Staff.newServer("a", { Dining = true }, 0)
+	local b = Staff.newServer("b", { Dining = true }, 0)
+	Service.post(q, "Serve", 3, "Dining", 0)
+	Staff.update(a, q, 1, CFG)
+	eq(a.state, "ToPickup")
+	eq(Staff.goal(a), "Pickup")
+	Staff.handle(a, "Arrived", 5, q, CFG)
+	eq(a.state, "ToTable", "tray picked up")
+	Staff.handle(a, "Failed", 8, q, CFG)
+	eq(a.state, "Returning")
+	Staff.update(b, q, 9, CFG)
+	eq(b.state, "ToPickup", "another server takes it")
+	eq(b.job.party, 3)
+end)
+
+test("Staff: a job whose party moved on is abandoned on the way", function()
+	local q = Service.new()
+	local s = Staff.newServer("s", { Rooms = true }, 0)
+	Service.post(q, "Bill", 4, "Rooms", 0)
+	Staff.update(s, q, 0, CFG)
+	Service.drop(q, 4)
+	Staff.update(s, q, 1, CFG)
+	eq(s.state, "Returning")
+	eq(s.job, nil)
+	eq(Staff.handle(s, "Arrived", 1, q, CFG), true)
+	eq(s.state, "AtPost")
+	eq(Staff.handle(s, "Arrived", 2, q, CFG), false, "an arrival at the post means nothing")
+end)
+
+test("Staff: the host greets arrivals in turn", function()
+	local h = Staff.newHost(0)
+	Staff.arrive(h, "p1", 1)
+	Staff.arrive(h, "p1", 1)
+	Staff.arrive(h, "player", nil)
+	Staff.arrive(h, "p2", 2)
+	eq(#h.queue, 3, "no double entries")
+	eq(Staff.updateHost(h, 0, CFG), nil, "starts the first greeting")
+	eq(h.state, "Greeting")
+	Staff.arrive(h, "p1", 1)
+	eq(#h.queue, 2, "the one being greeted is not queued again")
+	local g = Staff.updateHost(h, 3, CFG)
+	eq(g and g.party, 1, "greeted after GreetTime")
+	Staff.leave(h, "player")
+	Staff.updateHost(h, 3, CFG)
+	eq(h.current.key, "p2", "a player who walked on is skipped")
+end)
+
 -- ---------------------------------------------------------------- Claims
 test("Claims: one holder per key, release and releaseAll", function()
 	Claims.reset()
@@ -443,17 +536,22 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 	for _, x in g do
 		seats += x.capacity
 	end
-	local WALK, FAIL, SERVERS, SERVE_TIME = 15, 0.1, 4, 8
+	local WALK, FAIL, SERVERS = 15, 0.1, 6
 	local pop, q = Population.new(0), Service.new()
 	local parties, tableOf, nextId = {}, {}, 0
-	local servers = {}
+	-- staff: SERVERS servers on all the served zones and the host, through Staff; a server's walk takes STAFF_WALK
+	local STAFF_WALK = 10
+	local servers, serverWalk = {}, {}
 	for i = 1, SERVERS do
-		servers[i] = { id = i, job = nil, until_ = 0 }
+		servers[i] = Staff.newServer(i, { Dining = true, Rooms = true, Communal = true, Umbra = true }, 0)
 	end
+	local host = Staff.newHost(0)
 	local players, playerTables = 0, {}
 	local worstStuck, maxCustomers, worstFloorGap = 0, 0, 0
 	local floorBrokenSince = {}
 	local gone = 0
+	local timedOut, events = 0, 0
+	local overSince, worstOver = nil, 0
 
 	local function customers()
 		local n = 0
@@ -503,20 +601,24 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 		for _, p in Population.leavers(parties, view, Seating.evictions(g, cfg), cfg) do
 			Machine.handle(p, "Leave", now, cfg, r)
 		end
-		-- servers
-		for _, s in servers do
-			if s.job and now >= s.until_ then
-				local ev = Service.finish(q, s.job)
-				local p = parties[s.job.party]
-				if ev and p then
-					Machine.handle(p, ev, now, cfg, r)
-				end
-				s.job = nil
+		-- servers: a walk ends after STAFF_WALK (a share fail); a finished job moves its party on
+		for _, sv in servers do
+			local goal = Staff.goal(sv)
+			if goal and not serverWalk[sv] then
+				serverWalk[sv] = now + STAFF_WALK
+			elseif goal and now >= serverWalk[sv] then
+				serverWalk[sv] = nil
+				Staff.handle(sv, r:NextNumber() < FAIL and "Failed" or "Arrived", now, q, cfg)
 			end
-			if not s.job then
-				s.job = Service.take(q, s.id, { Dining = true, Rooms = true, Communal = true, Umbra = true }, now)
-				s.until_ = now + SERVE_TIME
+			local done = Staff.update(sv, q, now, cfg)
+			if done and parties[done.party] and Machine.handle(parties[done.party], done.event, now, cfg, r) then
+				events += 1
 			end
+		end
+		-- the host
+		local greeted = Staff.updateHost(host, now, cfg)
+		if greeted and parties[greeted.party] then
+			Machine.handle(parties[greeted.party], "Greeted", now, cfg, r)
 		end
 		-- parties
 		for _, p in parties do
@@ -533,7 +635,8 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 						now, cfg, r)
 				end
 			elseif p.state == "Greet" then
-				Machine.handle(p, "Greeted", now, cfg, r)
+				Staff.arrive(host, p.id, p.id)
+				Machine.tick(p, now, cfg, r)
 			elseif p.state == "Seek" then
 				freeTable(p)
 				local t = Seating.choose(g, Machine.venue(p), p.size, cfg, r)
@@ -545,10 +648,16 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 					Machine.handle(p, "NoSeats", now, cfg, r)
 				end
 			else
-				Machine.tick(p, now, cfg, r)
+				local waiting = p.state == "Order" or p.state == "Wait" or p.state == "Pay"
+				if Machine.tick(p, now, cfg, r) and waiting then
+					timedOut += 1
+				end
 			end
 			if p.state ~= before then
 				p.seen = p.state
+				if before == "Greet" then
+					Staff.leave(host, p.id)
+				end
 				Service.drop(q, p.id)
 				local kind = Service.JOB[p.state]
 				if kind and tableOf[p] then
@@ -569,9 +678,15 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 				end
 			end
 		end
+		-- the ceiling falls as players arrive; parties over it pay and walk out, so an overshoot lasts at most a
+		-- bill and a walk
 		maxCustomers = math.max(maxCustomers, customers())
-		truthy(customers() <= math.max(Population.customersMax(players, seats, cfg), 0) + cfg.PartyMax,
-			"customers within the ceiling (one arriving party of slack) at " .. now)
+		if customers() > Population.customersMax(players, seats, cfg) + cfg.PartyMax then
+			overSince = overSince or now
+			worstOver = math.max(worstOver, now - overSince)
+		else
+			overSince = nil
+		end
 		-- floors: a broken floor is mended within a stay's worth of time (parties pay and walk out)
 		for zone, s in Seating.stats(g) do
 			if s.freeTables < Seating.required(s.tables, cfg) and s.npcTables > 0 then
@@ -591,11 +706,15 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 		end
 	end
 	print(string.format("      parties %d, gone %d, peak customers %d, worst party time %.2f of its bound, "
-		.. "worst broken floor %d s", nextId, gone, maxCustomers, worstStuck, worstFloorGap))
+		.. "worst broken floor %d s, served by staff %d, timed out %d, longest over the ceiling %d s, customers at the "
+		.. "end %d with %d players", nextId, gone, maxCustomers, worstStuck, worstFloorGap, events, timedOut, worstOver,
+		customers(), players))
+	truthy(worstOver <= cfg.PayWait + 2 * WALK, "over the ceiling for longer than a bill and a walk: " .. worstOver)
+	truthy(events > 10 * timedOut, "the servers, not the timers, serve nearly every party")
 	truthy(worstStuck <= 1, "a party took longer than its bound")
 	truthy(maxCustomers >= 30, "the house fills to the 30s: " .. maxCustomers)
 	truthy(worstFloorGap > 0, "the players broke a floor, so the mending was tested")
-	truthy(worstFloorGap <= cfg.PayWait + SERVE_TIME + 1, "a broken floor mended within a bill: " .. worstFloorGap)
+	truthy(worstFloorGap <= cfg.PayWait + 1, "a broken floor mended within a bill's wait: " .. worstFloorGap)
 end)
 
 -- ---------------------------------------------------------------- totals
