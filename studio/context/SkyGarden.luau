@@ -97,7 +97,10 @@ end
 -- lobby's back wall (the main floor's pattern), the lift lobby and its doors.
 function SkyGarden.core(garden)
 	local c = SG.CORE181
-	local m = Core.floor(garden, "Core181", SG.Z, SG.SLAB, SG.CEIL, Walls.bands(SG.Z, SG.CEIL, SG.SLAB, SG.CEIL), {
+	-- whole board bands from the floor (as the 150 and 151 cores' bands, so the door heads fall on band lines), the
+	-- last one cut at the deck above
+	local zBands = SG.Z + D.BAND * math.floor((SG.CEIL - SG.Z) / D.BAND + 1 / 2)
+	local m = Core.floor(garden, "Core181", SG.Z, SG.SLAB, SG.CEIL, Walls.bands(SG.Z, zBands, SG.SLAB, SG.CEIL), {
 		south = { Plan.CORE_DOOR },
 		service = { face = "west", c.service[1], c.service[2] },
 		fire = { face = "lobby", c.fire[1], c.fire[2] },
@@ -217,8 +220,10 @@ function SkyGarden.pool(garden)
 	box(m, "Landing", pl.landing, SG.SLAB, z(pl.rim_h), F.Granite)
 	local rng = Random.new(SG.SEED)
 	for _, s in SG.STONES do
-		local h = z(pl.rim_h) - SG.SLAB
-		Kit.boxAt(m, "SteppingStone", s.c[1], s.c[2], SG.SLAB + h / 2, s.l, s.w, h, s.yaw, F.Granite,
+		-- set into the basin's stone floor, half its thickness, so no face lies on the basin's
+		local z0 = z(0) - SG.FT / 2
+		local h = z(pl.rim_h) - z0
+		Kit.boxAt(m, "SteppingStone", s.c[1], s.c[2], z0 + h / 2, s.l, s.w, h, s.yaw, F.Granite,
 			{ color = Kit.tone(F.Granite[2], rng:NextInteger(-SG.TONE.stone, SG.TONE.stone)) })
 	end
 	flush(true)
@@ -305,16 +310,17 @@ function SkyGarden.pavilion(garden)
 			end
 		end
 	end
-	-- hip ridges and the upturned tips at the corners
+	-- each hip ridge: one run (Kit.run, mitred at every bend) from its upturned tip down to the eave corner and up the
+	-- rings to the apex cap's corner, in the hip's upright plane
 	local h = R.hip_w / 2
 	for _, sx in { -1, 1 } do
 		for _, sy in { -1, 1 } do
-			for k = 1, #rings - 1 do
-				local ao, zo, ai, zi = rings[k][1], rings[k][2], rings[k + 1][1], rings[k + 1][2]
-				Kit.segment(m, "Hip", cx + sx * ao, cy + sy * ao, zo + h, cx + sx * ai, cy + sy * ai, zi + h, R.hip_w, F.Giwa)
+			local pts = { { cx + sx * (a0 + R.tip), cy + sy * (a0 + R.tip), z0 + h + R.tip_rise } }
+			for _, ring in rings do
+				table.insert(pts, { cx + sx * ring[1], cy + sy * ring[1], ring[2] + h })
 			end
-			Kit.segment(m, "HipTip", cx + sx * a0, cy + sy * a0, z0 + h, cx + sx * (a0 + R.tip), cy + sy * (a0 + R.tip),
-				z0 + h + R.tip_rise, R.hip_w, F.Giwa)
+			local d = math.sqrt(sx * sx + sy * sy)
+			Kit.run(m, "Hip", pts, { across = R.hip_w, depth = R.hip_w, normal = { -sy / d, sx / d, 0 } }, F.Giwa)
 		end
 	end
 	local aK, zK = rings[#rings][1], rings[#rings][2]
@@ -324,24 +330,34 @@ function SkyGarden.pavilion(garden)
 		Kit.cylinder(m, "Finial", cx, cy, zf, zf + d[2], d[1], F.Giwa)
 		zf += d[2]
 	end
-	-- the railing: top, middle and low rails on one run round the posts' line (Kit.trimRun: flush corners, free ends
-	-- at the entrance), and balusters between the low and top rails
+	-- the railing: on each side a top, a middle and a low rail between the corner posts (ending on the posts' faces,
+	-- where their corners touch the round) or the entrance's free ends, and balusters butting the rails between them
 	local Ra = pv.railing
-	for _, rail in { { "RailTop", Ra.top }, { "RailMid", Ra.mid }, { "RailLow", Ra.low } } do
-		local pts = {}
-		for _, p in pv.rail_run do
-			table.insert(pts, { p[1], p[2], zm + rail[2] - Ra.w / 2 })
-		end
-		Kit.trimRun(m, rail[1], pts, { 0, 0, 1 }, Ra.w, Ra.w, F.Timber)
-	end
-	for i = 1, #pv.rail_run - 1 do
-		local p, q = pv.rail_run[i], pv.rail_run[i + 1]
+	local hw = Ra.w / 2
+	local onPost = math.sqrt(pv.post_r * pv.post_r - hw * hw)   -- a rail's end where its corners meet the post
+	local run = pv.rail_run
+	for i = 1, #run - 1 do
+		local p, q = run[i], run[i + 1]
 		local len = math.abs(q[1] - p[1]) + math.abs(q[2] - p[2])
 		local ux, uy = (q[1] - p[1]) / len, (q[2] - p[2]) / len
-		local d = Ra.pitch
-		while d < len - Ra.pitch / 2 do
-			Kit.boxAt(m, "Baluster", p[1] + ux * d, p[2] + uy * d, zm + (Ra.low + Ra.top - Ra.w) / 2, Ra.baluster, Ra.baluster,
-				Ra.top - Ra.low - Ra.w, 0, F.Timber)
+		-- the run's first and last points are the entrance's free ends; every other point is a post
+		local a = i > 1 and onPost or 0
+		local b = len - (i + 1 < #run and onPost or 0)
+		local function along(name, d0, d1, z0, z1, w)
+			local x0, y0 = p[1] + ux * d0, p[2] + uy * d0
+			local x1, y1 = p[1] + ux * d1, p[2] + uy * d1
+			local ox, oy = math.abs(uy) * w / 2, math.abs(ux) * w / 2
+			Kit.box(m, name, math.min(x0, x1) - ox, math.min(y0, y1) - oy, z0, math.max(x0, x1) + ox, math.max(y0, y1) + oy,
+				z1, F.Timber)
+		end
+		for _, rail in { { "RailTop", Ra.top }, { "RailMid", Ra.mid }, { "RailLow", Ra.low } } do
+			along(rail[1], a, b, zm + rail[2] - Ra.w, zm + rail[2], Ra.w)
+		end
+		local hb = Ra.baluster / 2
+		local d = a + Ra.pitch
+		while d < b - Ra.pitch / 2 do
+			along("Baluster", d - hb, d + hb, zm + Ra.low, zm + Ra.mid - Ra.w, Ra.baluster)
+			along("Baluster", d - hb, d + hb, zm + Ra.mid, zm + Ra.top - Ra.w, Ra.baluster)
 			d += Ra.pitch
 		end
 	end
@@ -602,8 +618,9 @@ function SkyGarden.shrubs(garden)
 	end
 	local rng = Random.new(SG.SEED)
 	for _, r in SG.ROCKS do
-		local h = r[6] + SG.FT
-		Kit.boxAt(m, "Rock", r[1], r[2], z(r[3]) - SG.FT + h / 2, r[4], r[5], h, r[7], F.Rock, {
+		-- set half into the moss, so no face lies on the moss's
+		local h = r[6] + SG.FT / 2
+		Kit.boxAt(m, "Rock", r[1], r[2], z(r[3]) - SG.FT / 2 + h / 2, r[4], r[5], h, r[7], F.Rock, {
 			className = r[8] and "WedgePart" or nil,
 			color = Kit.tone(F.Rock[2], rng:NextInteger(-SG.TONE.rock, SG.TONE.rock)),
 		})
