@@ -18,10 +18,14 @@
 -- is reset onto its goal, the only time an NPC moves without walking after it spawns. A walker steps aside from a
 -- player just ahead of it.
 --
--- Physics: the NPCs are solid and the server owns them. A dancer's HumanoidRootPart is anchored while it dances, so a
--- player cannot shove it (anchoring is exact and costs nothing; a heavy CustomPhysicalProperties would still give a
--- little and fights the Humanoid's own balance); a player who walks into it makes it shuffle ShuffleStep away and
--- re-anchor. A sitter is welded to its anchored seat. Hina's root is anchored behind the club console, facing the pit.
+-- While it dances a dancer drifts: every DriftGap seconds it walks at DriftSpeed to a free spot DriftReach from its
+-- own (giving up its old spot), its dance playing over the walk. Pushed more than SpotReach off its spot, it eases
+-- back after SettleTime. It faces the DJ the whole time (an AlignOrientation, AutoRotate off), so it shuffles across
+-- the floor rather than turning round, and a new spot's facing is a smooth turn, not a jump.
+--
+-- Physics: the NPCs are solid, unanchored and server-owned, their parts NpcHeft times their material's density, so a
+-- player walking into one pushes it a little; FallingDown and Ragdoll are off, so a push never topples one. A sitter is
+-- welded to its anchored seat. Hina's root is anchored behind the club console, facing the pit.
 --
 -- Animation runs here, so it replicates: dances from Kit.ClubLife.Anim (each dancer favours FavouriteCount of the
 -- Favourites, changing move every MoveChange seconds at a free tempo in DanceSpeed); walk, idle and sit from
@@ -34,7 +38,6 @@ local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
-local TweenService = game:GetService("TweenService")
 
 local DalbitBuild = ServerStorage:WaitForChild("DalbitBuild")
 local Kit = require(DalbitBuild:WaitForChild("Kit"))
@@ -149,10 +152,13 @@ local function flat(p)
 	return Vector3.new(p.X, 0, p.Z)
 end
 
-local function freeSpot(npc)
+-- reserve a random free spot (no player within half a SpotSpacing) for npc; near (a point) limits it to the spots
+-- DriftReach from near
+local function freeSpot(npc, near)
 	local roots, free = playerRoots(), {}
 	for i, p in spots do
-		if not reserved[i] then
+		local d = near and (flat(p) - flat(near)).Magnitude
+		if not reserved[i] and (not near or (d >= C.DriftReach[1] and d <= C.DriftReach[2])) then
 			local clear = true
 			for _, r in roots do
 				if (flat(r.Position) - flat(p)).Magnitude < C.SpotSpacing / 2 then
@@ -254,7 +260,7 @@ local function setBase(npc, name)
 	if t then
 		t:Play(C.Fade)
 		if name == "Walk" then
-			t:AdjustSpeed(C.WalkSpeed / C.WalkAnimRef)
+			t:AdjustSpeed(npc.humanoid.WalkSpeed / C.WalkAnimRef)
 		end
 	end
 end
@@ -362,7 +368,27 @@ local function spawnNpc(look)
 		Enum.HumanoidStateType.Swimming, Enum.HumanoidStateType.Dead, Enum.HumanoidStateType.Seated } do
 		humanoid:SetStateEnabled(s, false)
 	end
-	return { name = look.name, model = model, humanoid = humanoid, root = root, animator = animator, baseTracks = {} }
+	-- NpcHeft times each part's material density, its other properties the material's own
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			local m = PhysicalProperties.new(p.Material)
+			p.CustomPhysicalProperties = PhysicalProperties.new(m.Density * C.NpcHeft, m.Friction, m.Elasticity,
+				m.FrictionWeight, m.ElasticityWeight)
+		end
+	end
+	-- the dancer's facing (on only while it dances): root upright, turned to align.CFrame at FaceResponsiveness
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "Facing"
+	attachment.Parent = root
+	local align = Instance.new("AlignOrientation")
+	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	align.Attachment0 = attachment
+	align.MaxTorque = math.huge
+	align.Responsiveness = C.FaceResponsiveness
+	align.Enabled = false
+	align.Parent = root
+	return { name = look.name, model = model, humanoid = humanoid, root = root, animator = animator, baseTracks = {},
+		align = align }
 end
 
 -- parent at cf (feet), then load the base tracks (an Animator loads only in the DataModel); the engine settles the
@@ -500,56 +526,68 @@ local function danceTrack(npc)
 	end
 end
 
-local function turnTo(npc, cf)
-	local target = cf + Vector3.new(0, rootHeight(npc), 0)
-	TweenService:Create(npc.root, TweenInfo.new(C.TurnTime), { CFrame = target }):Play()
+local function driftGap()
+	return os.clock() + rng:NextNumber(C.DriftGap[1], C.DriftGap[2])
 end
 
--- shuffle ShuffleStep away from a player within ShoveRadius, then hold again
-local function shuffle(npc, from)
-	local away = flat(npc.root.Position) - flat(from)
-	if away.Magnitude < 1e-3 then
-		away = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1))
-	end
-	local cf = npc.root.CFrame
-	hold(npc, false)
-	npc.humanoid:MoveTo(npc.root.Position + away.Unit * C.ShuffleStep)
-	local t0 = os.clock()
-	while os.clock() - t0 < C.ShuffleTime do
-		task.wait(C.Tick)
-	end
-	npc.humanoid:MoveTo(npc.root.Position)
-	hold(npc, true)
-	npc.root.CFrame = CFrame.new(npc.root.Position) * cf.Rotation
-end
-
+-- Dance on npc.spot for duration, facing the DJ: the move changes every MoveChange seconds; every DriftGap seconds it
+-- drifts to a free spot DriftReach away; pushed SpotReach off its spot, it eases back after SettleTime. A drift or
+-- ease-back ends on arrival within SpotReach or past DriftTimeout.
 local function dance(npc, duration)
-	local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
-	hold(npc, true)
-	turnTo(npc, danceFacing(feet))
+	local h = npc.humanoid
+	hold(npc, false)
+	h.AutoRotate = false
+	h.WalkSpeed = C.DriftSpeed
+	npc.align.CFrame = danceFacing(spots[npc.spot]).Rotation
+	npc.align.Enabled = true
 	danceTrack(npc)
 	local now = os.clock()
-	local stop, nextMove, nextShuffle = now + duration, now + rng:NextNumber(C.MoveChange[1], C.MoveChange[2]),
-		now + C.TurnTime
-	while os.clock() < stop do
+	local stop, nextMove, nextDrift = now + duration, now + rng:NextNumber(C.MoveChange[1], C.MoveChange[2]), driftGap()
+	local movingSince, offSince = nil, nil
+	while os.clock() < stop and npc.model.Parent do
 		task.wait(C.Tick)
 		now = os.clock()
 		if now >= nextMove then
 			danceTrack(npc)
 			nextMove = now + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
 		end
-		if now >= nextShuffle then
-			for _, r in playerRoots() do
-				if (flat(r.Position) - flat(npc.root.Position)).Magnitude < C.ShoveRadius then
-					shuffle(npc, r.Position)
-					nextShuffle = os.clock() + C.ShuffleCooldown
-					break
-				end
+		local goal = spots[npc.spot]
+		local off = (flat(npc.root.Position) - flat(goal)).Magnitude
+		if movingSince then
+			if off <= C.SpotReach or now - movingSince > C.DriftTimeout then
+				movingSince = nil
+				h:MoveTo(npc.root.Position)
+				nextDrift = driftGap()
+			else
+				h:MoveTo(goal)
 			end
+		elseif now >= nextDrift then
+			local i = freeSpot(npc, goal)
+			if i then
+				reserved[npc.spot] = nil
+				npc.spot = i
+				npc.align.CFrame = danceFacing(spots[i]).Rotation
+				movingSince, offSince = now, nil
+				h:MoveTo(spots[i])
+			else
+				nextDrift = driftGap()
+			end
+		elseif off > C.SpotReach then
+			offSince = offSince or now
+			if now - offSince >= C.SettleTime then
+				movingSince, offSince = now, nil
+				h:MoveTo(goal)
+			end
+		else
+			offSince = nil
 		end
+		animate(npc)
 	end
+	h:MoveTo(npc.root.Position)
+	npc.align.Enabled = false
+	h.AutoRotate = true
+	h.WalkSpeed = C.WalkSpeed
 	setAction(npc, nil)
-	hold(npc, false)
 end
 
 -- ---------------------------------------------------------------- the cycle
