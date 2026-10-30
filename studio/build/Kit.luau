@@ -1333,6 +1333,29 @@ function Kit.subtract(parent, name, base, cutters, finish, opts)
 	return u
 end
 
+-- Structural lock: the fixed architecture people walk on, lean on or look through (floors,
+-- slabs, columns, walls, facades, glass, stairs, guards, the core, the context towers).
+-- Kit.structural(target) marks target, when it is a BasePart, and every BasePart under it with
+-- the attribute named Kit.STRUCTURAL and sets Locked, so the Studio editor can't select or
+-- drag it; scripts are unaffected. It asserts each one is Anchored, and returns target.
+-- Nothing is locked by default: the constructors that build structure call it, and anything
+-- that opens or moves, gives light or sound, or is furniture, fittings or props stays
+-- editable. The locks gate (studio/gates/locks.luau) decides structural by the attribute.
+Kit.STRUCTURAL = "Structural"
+
+function Kit.structural(target)
+	local list = target:GetDescendants()
+	table.insert(list, target)
+	for _, p in list do
+		if p:IsA("BasePart") then
+			assert(p.Anchored, "Kit.structural: " .. p:GetFullName() .. " is not anchored")
+			p:SetAttribute(Kit.STRUCTURAL, true)
+			p.Locked = true
+		end
+	end
+	return target
+end
+
 -- The light of fixture type `kind` (Kit.Light) on part, named by its type; face, when given,
 -- is the face it shines from.
 function Kit.light(part, kind, face)

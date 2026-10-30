@@ -1447,6 +1447,7 @@ end
 -- A skyline tower from its ContextPlan entry, into `folder` as one Persistent model: its design's
 -- recipe builds into chunk models (<name>_Shaft, _Crown, ...), with the fine-detail families
 -- (mullions, spandrels, lit panels, people) in <name>_Detail, which a client LOD switch can hide.
+-- The whole tower is structure, locked (Kit.structural).
 function Context.tower(folder, t)
 	local D = CP.DESIGNS[t.design]
 	local T = CP.TIERS[t.tier]
@@ -1466,12 +1467,12 @@ function Context.tower(folder, t)
 	k.open("Shaft")
 	designs[t.design](k, D)
 	k.flush()
-	return model
+	return Kit.structural(model)
 end
 
 -- Dalbit's own tower: the plate's footprint continues above the deck top and below the deck
 -- bottom with the junction's facade values (Plan), and repeats the sky junction once above
--- and once below, CP.OWN.junction_gap away.
+-- and once below, CP.OWN.junction_gap away. All of it is structure, locked (Kit.structural).
 function Context.ownTower(folder)
 	local O = CP.OWN
 	local T = {
@@ -1516,7 +1517,7 @@ function Context.ownTower(folder)
 	seg("Below", downJ + jh, Plan.Z_DECK_BOT)
 	junction("JunctionBelow", downJ)
 	seg("Base", CP.GROUND_Z, downJ)
-	return model
+	return Kit.structural(model)
 end
 
 -- Every skyline tower (a design's sky bridges are inside its tower's model).

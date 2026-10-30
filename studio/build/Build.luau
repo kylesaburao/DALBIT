@@ -592,6 +592,7 @@ function Systems.Lower(f)
 	skin("CeilingHwa", { po, po, ix, P1 }, F.HwaCeiling, { rect(Plan.VOID), rect(Plan.CORE) })
 	skin("CeilingUmbra", { ix, po, P1, py }, F.UmbraCeiling)
 	skin("CeilingEclipse", { ix, py, P1, P1 }, F.EclipseCeiling)
+	Kit.structural(ceil)
 	flushCeil(f)
 end
 
@@ -766,7 +767,8 @@ function Zones.Main.Hall(f)
 	local dj, flushDj = Kit.chunk("DjBooth")
 	local zP, console, zConsole = djConsole()
 	local b = Plan.DJ_BASE
-	Kit.box(dj, "Plinth", b[1], b[2], zM, b[3], b[4], zP, P.BlackStone)
+	-- the plinth is a raised floor: structure, locked; the console and speakers are not
+	Kit.structural(Kit.box(dj, "Plinth", b[1], b[2], zM, b[3], b[4], zP, P.BlackStone))
 	Fitout.block(dj, "Console", console, zP, zConsole, P.BlackStone,
 		{ kick = { S = true, N = true, W = true, E = true }, brass = "N" })
 	for _, s in Plan.DJ_SPEAKERS do
@@ -783,7 +785,8 @@ function Zones.Main.Hall(f)
 				table.insert(cubes, c)
 			end
 		end
-		Fitout.channel(m, rect(ch), zM, zWater, zWater - D.BASIN_D, cubes)
+		-- the channel sits in the slab's recess: structure, locked, its cubes included
+		Kit.structural(Fitout.channel(m, rect(ch), zM, zWater, zWater - D.BASIN_D, cubes))
 		flush(f)
 	end
 	for _, sx in Plan.STAND_X do
@@ -1014,12 +1017,13 @@ function Zones.Main.Kitchen(f)
 	for _, r in Plan.KITCHEN_SOUTH do
 		local c = K.clip(r)
 		m, flush = Kit.chunk("CounterWall_" .. c[1])
-		Fitout.block(m, "CounterWall", c, zM, zWall, F.KitchenWall, { kick = { S = true, N = true } })
+		-- full height to zWall: structure, locked
+		Kit.structural(Fitout.block(m, "CounterWall", c, zM, zWall, F.KitchenWall, { kick = { S = true, N = true } }))
 		flush(f)
 	end
 	m, flush = Kit.chunk("BackUpstand")
 	local b = K.back
-	Kit.box(m, "BackUpstand", b[1], b[2], zM, b[3], b[4], zWall, F.KitchenWall)
+	Kit.structural(Kit.box(m, "BackUpstand", b[1], b[2], zM, b[3], b[4], zWall, F.KitchenWall))
 	flush(f)
 	-- wall shelves on the east wall's inside face, from the kitchen's south end to the door
 	m, flush = Kit.chunk("WallShelves")
@@ -1536,6 +1540,8 @@ function Zones.Lower.HwaCoves(f)
 	for _, run in runs do
 		Fitout.cove(m, "y", run[1], run[2], Plan.WEST_ROOM_X, 1, zC, F.HwaCove)
 	end
+	-- the coves are ceiling architecture: structure, locked, with the glow strip hidden in each ledge
+	Kit.structural(m)
 	flush(f)
 end
 
@@ -2034,6 +2040,8 @@ function Zones.Lower.Umbra(f)
 			Kit.box(m, "Coffer", c[1] - w, c[2], zC - D.COFFER_D, c[1] + w, c[4], zC, F.UmbraFrame)
 		end
 	end
+	-- the bulkhead and coffers are ceiling architecture: structure, locked
+	Kit.structural(m)
 	flush(f)
 	for i, c in Plan.UMBRA_CHANDELIERS do
 		m, flush = Kit.chunk("Chandelier_" .. i)

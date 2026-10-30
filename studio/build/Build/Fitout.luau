@@ -1190,12 +1190,13 @@ end
 
 -- Pilaster on a wall face at c (across plan `axis`), centred at a along it, standing out in direction
 -- `out` (+1/-1): PILASTER_W wide and PILASTER_D deep from z0 to z1 in `finish`, with a `capital`
--- line (decor) BRASS_LINE high round its top, BRASS_LINE_D proud.
+-- line (decor) BRASS_LINE high round its top, BRASS_LINE_D proud. Both are structure, locked
+-- (Kit.structural); the sconces built into the same model are not.
 function Fitout.pilaster(m, axis, a, c, out, z0, z1, finish, capital)
 	local w, d = D.PILASTER_W / 2, D.BRASS_LINE_D
-	offFace(m, "Pilaster", axis, a - w, a + w, c, out, 0, D.PILASTER_D, z0, z1, finish)
-	offFace(m, "PilasterCapital", axis, a - w - d, a + w + d, c, out, 0, D.PILASTER_D + d, z1 - D.BRASS_LINE, z1, capital,
-		{ decor = true })
+	Kit.structural(offFace(m, "Pilaster", axis, a - w, a + w, c, out, 0, D.PILASTER_D, z0, z1, finish))
+	Kit.structural(offFace(m, "PilasterCapital", axis, a - w - d, a + w + d, c, out, 0, D.PILASTER_D + d,
+		z1 - D.BRASS_LINE, z1, capital, { decor = true }))
 	return m
 end
 

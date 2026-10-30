@@ -4,6 +4,8 @@
 -- A line runs along plan axis "x" or "y" at the fixed other coordinate c. Positions on
 -- it are "along" values; offsets across it are in the plan's positive direction of the
 -- other axis.
+-- Bays, glass lines (their parked panels included) and portal ends are structure, locked
+-- (Kit.structural); a balustrade is locked with the chunk it is built into.
 -- Mirror of studio/build/Build/Facade.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Plan, P, D = Kit.Plan, Kit.Palette, Kit.Detail
@@ -87,9 +89,9 @@ function Facade.facadeBays(folder, glassName, finsName, line, z0, z1, finZ0, fin
 	end
 	if opts.noFins then
 		fins:Destroy()
-		return flushGlass(folder), nil
+		return Kit.structural(flushGlass(folder)), nil
 	end
-	return flushGlass(folder), flushFins(folder)
+	return Kit.structural(flushGlass(folder)), Kit.structural(flushFins(folder))
 end
 
 -- Glass line {axis, c, a0, a1, lo, hi} from z0 to z1 (glass, mullions, jambs) with
@@ -163,7 +165,7 @@ function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
 			panel(line.hi, o[2], o[2] + half)
 		end
 	end
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 -- Open end of the portal at plate edge y = edgeY, between the glass lines x0 and x1;
@@ -177,7 +179,7 @@ function Facade.portalEnd(folder, name, x0, x1, edgeY, inward, zSlab, zFloor, z1
 	Kit.box(m, "BalustradeShoe", x0 + g, y - D.SHOE_D / 2, zSlab, x1 - g, y + D.SHOE_D / 2, zSlab + D.SHOE_H, P.Fin)
 	Kit.box(m, "BalustradeGlass", x0 + g, y - g, zSlab, x1 - g, y + g, zFloor + Plan.BALUSTRADE_H, P.Glass)
 	Kit.box(m, "PortalEndInvisibleWall", x0 - g, edgeY, zFloor, x1 + g, y, z1, P.Invisible)
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 -- Glass balustrade on a shoe along the straight run (x0, y0)-(x1, y1) (one coordinate

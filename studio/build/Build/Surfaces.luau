@@ -1,5 +1,5 @@
 -- Surface constructors: tiled floor fields (stone, paving) and the portal lawn.
--- Plan rects are {x0, y0, x1, y1}.
+-- Plan rects are {x0, y0, x1, y1}. Every chunk is structure, locked (Kit.structural).
 -- Mirror of studio/build/Build/Surfaces.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Plan, P, D = Kit.Plan, Kit.Palette, Kit.Detail
@@ -75,7 +75,7 @@ function Surfaces.tileField(folder, name, rect, zTop, finish, seed, order, holes
 			end
 		end
 	end
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 -- Lawn on rect, from the slab zSlab up to zTop, with a stone kerb on every side not in
@@ -101,7 +101,7 @@ function Surfaces.lawn(folder, name, rect, zSlab, zTop, cut)
 		Kit.box(m, "KerbE", ix1, y0, zSlab, x1, y1, zTop, P.Stone)
 	end
 	Kit.box(m, "Turf", ix0, iy0, zSlab, ix1, iy1, zTop, P.Lawn)
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 -- Boards `width` wide running north-south over rect, FINISH_T thick with their top at
@@ -115,7 +115,7 @@ function Surfaces.boards(folder, name, rect, zTop, finish, width)
 		Kit.box(m, "Board", x, rect[2], zTop - D.FINISH_T, x1 - D.JOINT, rect[4], zTop, finish)
 		x = x1
 	end
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 -- One finish surface FINISH_T thick with its top at zTop over each rect in rects.
@@ -124,7 +124,7 @@ function Surfaces.sheet(folder, name, rects, zTop, finish)
 	for _, r in rects do
 		Kit.box(m, "Sheet", r[1], r[2], zTop - D.FINISH_T, r[3], r[4], zTop, finish)
 	end
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 -- rect minus each hole, as non-overlapping rects (exported for build code).

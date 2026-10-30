@@ -1,6 +1,7 @@
 -- Stair constructor: the monolithic board-formed U-stair in the void (west flight with a
 -- sloped soffit you can walk under, landing, east flight solid to the floor), its glass
 -- guards, the void's balustrade on the main floor and the light shaft between the flights.
+-- All of it is structure, locked (Kit.structural), the light shaft's core with its lights.
 -- Mirror of studio/build/Build/Stair.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Facade = require(script.Parent.Facade)
@@ -116,7 +117,7 @@ function Stair.stair(folder, name)
 		Kit.light(core, "Shaft", face)
 	end
 	shaft.Parent = m
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 return Stair
