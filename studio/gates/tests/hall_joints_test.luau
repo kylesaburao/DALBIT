@@ -1,6 +1,6 @@
 -- Offline joints test of the hall's runs (Build/Hall, phase 5c3): every run Hall.runs lists (the coffee bar's mirror
 -- frame and bevel, the living wall's frame and trough line, the wine wall's frame and mullions, the hanji grid, the
--- lantern's rails, the head planters' brass lines) is planned by Kit.Joint.plan exactly as Kit.run builds
+-- lantern's rails, the head planters' rims and brass lines) is planned by Kit.Joint.plan exactly as Kit.run builds
 -- it, joined by the plain boxes that meet them (Hall.boxes: the lantern's posts), and audited together by
 -- Kit.Joint.audit, the joints gate's geometry: 0 offenders, and every T where a member stops on another found. No
 -- Roblox runtime: Plan.luau, Kit.luau and Hall.luau are passed in as source text and loaded in a shim environment
@@ -120,7 +120,7 @@ local groups = {
 }
 for i, r in Plan.HALL_PLANTERS do
 	local q = Hall.planter(r)
-	table.insert(groups, { "head planter " .. i .. " brass line", { q.brass }, 0 })
+	table.insert(groups, { "head planter " .. i .. " rim and brass line", { q.rim, q.brass }, 0 })
 end
 for _, g in groups do
 	local list = {}
