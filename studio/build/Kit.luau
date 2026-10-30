@@ -1937,4 +1937,48 @@ Kit.ClubLife.Client.Font = Kit.Detail.SIGN_FONT
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
 Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
 
+-- The house's NPCs (phase 6a, docs/detail-notes/6a/README.md): customer parties and staff, run by
+-- ServerScriptService.DalbitNpcs from the pure modules Machine, Seating, Service and Population, which read these
+-- values (passed in, never required).
+Kit.Npc = {
+	-- parties (the user's round 1: parties of 1 to 6, seated together)
+	PartyMax = 6,               -- the largest party: one grill table's six seats
+	PartySizes = { [1] = 1, [2] = 4, [3] = 2, [4] = 3, [5] = 1, [6] = 1 }, -- weights: couples and fours most, as a
+	                            -- KBBQ evening; singles and big tables now and then
+	-- itineraries, weighted: venues joined by ">" in order (the brand's Fire, Shadow, Darkness evening); most
+	-- parties come for the BBQ, some go on, a few come for UMBRA or ECLIPSE alone (each venue can be visited alone)
+	Itineraries = { Hwa = 6, ["Hwa>Umbra"] = 2, ["Hwa>Eclipse"] = 2, ["Hwa>Umbra>Eclipse"] = 1, Umbra = 1, Eclipse = 1 },
+	-- per venue: host greets on arrival, servers take orders and bills, seconds at the seats, the club's dance
+	Venues = {
+		Hwa = { host = true, order = true, stay = { 360, 720 } },   -- a meal of 6 to 12 minutes: long enough to
+		                                                            -- read as dining, short enough to keep turning
+		Umbra = { host = false, order = true, stay = { 240, 480 } }, -- a drink or two
+		Eclipse = { host = false, order = false, stay = { 180, 420 }, club = true }, -- dancing and sitting with the crowd
+	},
+	-- a seated guest's animations, weighted per venue and state (the 6a animation names); Default where a
+	-- state has none
+	Activities = {
+		Hwa = {
+			Stay = { Eat = 4, Grill = 3, Chat = 3, Drink = 2, Laugh = 1, Toast = 1 },
+			Default = { Chat = 3, Drink = 1, Laugh = 1 },
+		},
+		Umbra = { Default = { Drink = 3, Chat = 3, Laugh = 1, Toast = 1 } },
+	},
+	ActivityGap = { 4, 10 },    -- seconds between a guest's animation picks: lively without twitching
+	-- waits stand in for a server that does not come, so no party is ever stranded
+	GreetWait = 6,              -- seconds at the host desk at most
+	OrderWait = 40,             -- seconds for a server to take the order
+	FoodWait = 45,              -- seconds for the food after the order
+	PayWait = 40,               -- seconds for the bill
+	SeekTries = 3,              -- failed walks to seats before the party moves on
+	-- the seat reserve (the user's round 1: players always get seats)
+	Cap = 36,                   -- NPC customers at most (the user's 30 to 40)
+	SeatsPerPlayer = 6,         -- seats each player takes off the NPC ceiling: one table's worth
+	FreeTablesFloor = 2,        -- tables every zone keeps free for players (all of a smaller zone's)
+	SeatSlack = 2,              -- spare seats still counted a fit, so parties spread rather than pack two-tops
+	-- arrivals
+	ArrivalGap = { 15, 35 },    -- seconds between parties: the house refills about as fast as parties finish
+	RetryGap = 5,               -- seconds before a party that could not be seated is tried again
+}
+
 return Kit
