@@ -5,7 +5,7 @@
 -- RainStart it is 0, and with no RainEnd (a staff shower) it never falls. The server rewrites the two so the level
 -- never jumps. The one formula for every reader: the clients' rain (Weather), SkyCycle's rain look and the rain
 -- sounds.
--- ModuleScript at ReplicatedStorage.DalbitSky.RainLevel. Mirror of studio/sky/RainLevel.luau in the project folder.
+-- ModuleScript at ReplicatedStorage.DalbitSky.RainLevel. Mirror of studio/sky/client/RainLevel.luau in the project folder.
 return function(sync, now: number): number
 	local start = sync:GetAttribute("RainStart")
 	if type(start) ~= "number" then

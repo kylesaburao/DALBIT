@@ -2,7 +2,7 @@
 -- hour `at` is lit from it through midnight to its dawn mirror, rise + set - at, so the dawn goes dark in the reverse
 -- order of the dusk. An always-lit `at` of -inf mirrors to +inf: lit at every hour. The one rule for CityLights (the
 -- skyline's floors and features) and DayNight (the outdoor lights and the garden's day and night sounds).
--- ModuleScript at ReplicatedStorage.DalbitSky.SkyLit. Mirror of studio/sky/SkyLit.luau in the project folder.
+-- ModuleScript at ReplicatedStorage.DalbitSky.SkyLit. Mirror of studio/sky/client/SkyLit.luau in the project folder.
 return function(sun)
 	local hours = {}
 	-- the dawn hour matching dusk hour t

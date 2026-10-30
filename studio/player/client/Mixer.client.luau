@@ -17,7 +17,7 @@
 -- (the classic character sounds) with no SoundGroup goes in a local SoundGroup at LegacyGroup's volume.
 -- It follows Workspace and SoundService as instances arrive (streamed carriers, the clients' own taxis, street cars and
 -- NPC footsteps), and a Wire whose ends change. Nothing it makes or sets replicates.
--- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Mixer. Mirror of studio/player/Mixer.client.luau in the
+-- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Mixer. Mirror of studio/player/client/Mixer.client.luau in the
 -- project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")

@@ -16,7 +16,7 @@
 -- /tp in chat) and ("Fade", "In") once the character stands on the new floor; a full-screen black sheet in its own
 -- ScreenGui (TeleportFade, over the whole screen and above the panel) fades in over the Panel's TeleportFadeOut and
 -- out over its TeleportFadeIn.
--- Look: the dance HUD's own (studio/club/DanceHud.client.luau, docs/detail-notes/6e-hud-design.md), every number,
+-- Look: the dance HUD's own (studio/club/client/DanceHud.client.luau, docs/detail-notes/6e-hud-design.md), every number,
 -- colour and the font read from ReplicatedStorage.ClubLife (Kit.ClubLife.Client): a dark disc with a thin LED rim
 -- (its label Kit.Atmosphere.Panel.Title, the panel's first heading too), a near-black glass panel with an LED hairline, tracked-capital headings, pill chips with the
 -- violet accent for the cue in force only, the same 8-px grid, fade and UIScale by viewport height. The chips'
@@ -29,7 +29,7 @@
 -- Placement: the dance disc's spot one ButtonSize + ButtonGap higher (right edge, clear of the thumbstick and the
 -- jump button), so it sits directly above the dance disc in ECLIPSE and alone above the screen's middle elsewhere;
 -- its panel opens to its left, centred on it, as the dance panel does on the dance disc. It shows everywhere.
--- The GUI is built in code (ResetOnSpawn false). Mirror of studio/sky/SkyPanel.client.luau in the project folder;
+-- The GUI is built in code (ResetOnSpawn false). Mirror of studio/sky/client/SkyPanel.client.luau in the project folder;
 -- Rojo maps it to ReplicatedStorage.DalbitSky.SkyPanel (a Script, RunContext Client).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

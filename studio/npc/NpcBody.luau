@@ -12,14 +12,19 @@
 --   NpcBody.sitDown(npc, seat)       -- seat it in seat, the only time seating is enabled
 --   NpcBody.loadTrack(animator, id, priority, looped) -- a loaded track, or nil (id nil or 0, or it fails to load)
 --   NpcBody.loadSet(npc, names, priority, looped)     -- name -> track for the names in cfg.Anim that load
---   NpcBody.setBase(npc, name)       -- the base track (Walk, Idle, Sit or nil)
+--   NpcBody.setBase(npc, name)       -- the base track (Walk, Run, Idle, Sit or nil)
+--   NpcBody.gait(speed, heightScale, hasRun, cfg) -- the base track for a flat root speed and its rate (pure)
 --   NpcBody.animate(npc)             -- the state animator: picks the base track from what the humanoid is doing
 --   NpcBody.setAction(npc, track)    -- the action track (a dance, a DJ loop) over the base, or none
 --
 -- cfg: NpcScale (the whole model's scale), WalkSpeed, NpcHeft (part density over its material's own),
--- FaceResponsiveness (the facing AlignOrientation), Default (Walk, Idle and Sit animation ids), Anim (name -> id),
--- Fade (seconds a track fades), MovingSpeed (above it the walk plays), WalkAnimRef (the speed the walk's stride
--- matches).
+-- FaceResponsiveness (the facing AlignOrientation), Default (Walk, Run, Idle and Sit animation ids), Anim (name -> id),
+-- Fade (seconds a track fades), MovingSpeed (above it the walk plays), WalkStride and RunStride (the speeds the
+-- walk's and run's strides match at rate 1 on a rig of StrideHipHeight), StrideHipHeight (a rig's height scale is its
+-- HipHeight over it), RunSpeed (above it, times the height scale, the run plays).
+--
+-- Walking: the walk or run plays by the root's actual flat speed, at the rate its stride matches that speed on this
+-- rig (speed / (stride * height scale)), set on every animate call, so the feet keep pace whatever moves the body.
 --
 -- The record: name, model, humanoid, root, animator, baseTracks, align (an AlignOrientation on the root, off until
 -- the caller enables it), cfg; the animator adds base, action and acting.
@@ -58,7 +63,7 @@ function NpcBody.loadSet(npc, names, priority, looped)
 	return out
 end
 
--- The state animator: the base track (Walk, Idle or Sit) by what the humanoid is doing, none while an action
+-- The state animator: the base track (Walk, Run, Idle or Sit) by what the humanoid is doing, none while an action
 -- (a dance or a DJ loop) plays.
 function NpcBody.setBase(npc, name)
 	if npc.base == name then
@@ -72,10 +77,19 @@ function NpcBody.setBase(npc, name)
 	local t = name and npc.baseTracks[name]
 	if t then
 		t:Play(cfg.Fade)
-		if name == "Walk" then
-			t:AdjustSpeed(npc.humanoid.WalkSpeed / cfg.WalkAnimRef)
-		end
 	end
+end
+
+-- The base track for a flat root speed and the rate to play it at: Idle at MovingSpeed or under; the run above
+-- RunSpeed times heightScale (when the rig has one); else the walk. A walk or run plays at the rate its stride
+-- matches speed on a rig of heightScale; Idle at its own.
+function NpcBody.gait(speed, heightScale, hasRun, cfg)
+	if speed <= cfg.MovingSpeed then
+		return "Idle", 1
+	elseif hasRun and speed > cfg.RunSpeed * heightScale then
+		return "Run", speed / (cfg.RunStride * heightScale)
+	end
+	return "Walk", speed / (cfg.WalkStride * heightScale)
 end
 
 function NpcBody.animate(npc)
@@ -83,10 +97,15 @@ function NpcBody.animate(npc)
 		NpcBody.setBase(npc, nil)
 	elseif npc.humanoid.Sit then
 		NpcBody.setBase(npc, "Sit")
-	elseif flat(npc.root.AssemblyLinearVelocity).Magnitude > npc.cfg.MovingSpeed then
-		NpcBody.setBase(npc, "Walk")
 	else
-		NpcBody.setBase(npc, "Idle")
+		local cfg = npc.cfg
+		local name, rate = NpcBody.gait(flat(npc.root.AssemblyLinearVelocity).Magnitude,
+			npc.humanoid.HipHeight / cfg.StrideHipHeight, npc.baseTracks.Run ~= nil, cfg)
+		NpcBody.setBase(npc, name)
+		local t = npc.baseTracks[name]
+		if t then
+			t:AdjustSpeed(rate)
+		end
 	end
 end
 
@@ -196,9 +215,10 @@ function NpcBody.enter(npc, cf, parent)
 	npc.model.Parent = parent
 	task.wait()
 	NpcBody.own(npc)
-	for _, name in { "Walk", "Idle", "Sit" } do
+	for _, name in { "Walk", "Run", "Idle", "Sit" } do
+		local moving = name == "Walk" or name == "Run"
 		npc.baseTracks[name] = NpcBody.loadTrack(npc.animator, npc.cfg.Default[name],
-			name == "Walk" and Enum.AnimationPriority.Movement or Enum.AnimationPriority.Idle, true)
+			moving and Enum.AnimationPriority.Movement or Enum.AnimationPriority.Idle, true)
 	end
 end
 

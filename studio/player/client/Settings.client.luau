@@ -13,7 +13,7 @@
 -- ClubShake and ClubRig read) and goes to the server through the RemoteEvent Remote, at most once each ChangeGap
 -- seconds per setting and always ending on the last value. The panel is the truth for its own settings from then
 -- on: an attribute the server sets to an older value on its way to the latest is set back locally.
--- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Settings. Mirror of studio/player/Settings.client.luau
+-- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Settings. Mirror of studio/player/client/Settings.client.luau
 -- in the project folder.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
