@@ -5,16 +5,22 @@
 --   NpcWalk.playerRoots()            -- every player character's HumanoidRootPart
 --   NpcWalk.newPath(cfg)             -- a PathfindingService path for an NPC: no jumping or climbing
 --   NpcWalk.sidestep(npc, toward)    -- a step aside from the nearest player just ahead, or nil
---   NpcWalk.walkTo(npc, goal, reach) -- walk to goal (a floor point); true on arrival within reach
+--   NpcWalk.walkTo(npc, goal, reach) -- walk to goal (a floor point); true on arrival within reach, else false and
+--                                    -- why ("NoPath" or "Stuck")
+--   NpcWalk.walkBack(npc, goal, reach, face) -- walk back to a spot as a plain walk (a dancer pushed off its spot),
+--                                    -- set onto it only when stuck; true when it walked there, else false and why
+--   NpcWalk.setOnto(npc, goal, face) -- the reset: set onto goal (a floor point) facing face (a rotation), or as it is
 --   NpcWalk.floorUnder(p, above, cfg) -- the floor under a point (cfg.FloorExclude ignored, a Seat not a floor), or nil
 --   NpcWalk.approaches(seat, cfg)    -- the floor points to stand on to take seat: its front, then either side
 --
 -- Walking uses PathfindingService (AgentRadius and AgentHeight, no jumping). A walker with no progress (a new
--- waypoint, or ProgressMin closer to this one) for BlockedTime re-plans; after Replans re-plans, or with no path, it
--- gives up; past WalkTimeout it is reset onto its goal. It steps AvoidStep aside from the nearest player within
--- AvoidRadius ahead of it (the dot product over AvoidCone). It updates every Tick seconds.
+-- waypoint, or ProgressMin closer to this one) for BlockedTime re-plans. It gives up only when it is truly stuck: no
+-- path, or no progress for StuckTime (one clock across its re-plans). However long a walk takes, a walker making
+-- progress keeps walking; nothing here moves an NPC without walking except setOnto, which callers use only after a
+-- walk gave up. It steps AvoidStep aside from the nearest player within AvoidRadius ahead of it (the dot product over
+-- AvoidCone). It updates every Tick seconds.
 --
--- cfg: AgentRadius, AgentHeight, Replans, WalkTimeout, WaypointReach, ProgressMin, BlockedTime, Tick, AvoidRadius,
+-- cfg: AgentRadius, AgentHeight, StuckTime, WaypointReach, ProgressMin, BlockedTime, Tick, AvoidRadius,
 -- AvoidCone, AvoidStep, ApproachGap (past a seat's edge), FloorProbe (the floor raycast's depth under a point),
 -- FloorExclude (the instances the floor raycast ignores: the caller's NPCs), and NpcBody's.
 -- Mirror of studio/npc/NpcWalk.luau in the project folder.
@@ -105,21 +111,23 @@ function NpcWalk.sidestep(npc, toward)
 	return npc.root.Position + side * cfg.AvoidStep + dir
 end
 
--- Walk to goal (a floor point) along a path; true on arrival within reach. Re-plans when blocked; false after
--- Replans re-plans or when no path is found; resets onto the goal past WalkTimeout. A seated walker is unseated (its
--- seat's claim is the caller's to release).
+-- Walk to goal (a floor point) along a path; true on arrival within reach. Re-plans when blocked; false and "NoPath"
+-- when no path is found, false and "Stuck" after StuckTime without progress. It never moves the walker without
+-- walking. A seated walker is unseated (its seat's claim is the caller's to release).
 function NpcWalk.walkTo(npc, goal, reach)
 	local cfg = npc.cfg
 	if npc.humanoid.SeatPart then
 		NpcBody.unseat(npc)
 	end
 	NpcBody.hold(npc, false)
-	local started = os.clock()
 	local path = NpcWalk.newPath(cfg)
-	for _ = 0, cfg.Replans do
+	-- the stuck clock: the last progress, kept across re-plans
+	local progressed = os.clock()
+	while true do
 		local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
 		if not ok or path.Status ~= Enum.PathStatus.Success then
-			return false
+			npc.humanoid:MoveTo(npc.root.Position)
+			return false, "NoPath"
 		end
 		local points = path:GetWaypoints()
 		local index, blocked = math.min(2, #points), false
@@ -128,15 +136,10 @@ function NpcWalk.walkTo(npc, goal, reach)
 				blocked = true
 			end
 		end)
-		local lastIndex, lastDist, lastTime = index, math.huge, os.clock()
+		-- a new path's first distance is where it starts, not progress
+		local lastIndex, lastDist, lastTime = index, nil, os.clock()
 		local arrived = false
 		while not blocked do
-			if os.clock() - started > cfg.WalkTimeout then
-				conn:Disconnect()
-				NpcBody.unseat(npc)
-				npc.model:PivotTo(CFrame.new(goal + Vector3.new(0, NpcBody.rootHeight(npc), 0)) * npc.root.CFrame.Rotation)
-				return true
-			end
 			if (flat(npc.root.Position) - flat(goal)).Magnitude <= reach then
 				arrived = true
 				break
@@ -148,12 +151,19 @@ function NpcWalk.walkTo(npc, goal, reach)
 			end
 			npc.humanoid:MoveTo(NpcWalk.sidestep(npc, wp) or wp)
 			NpcBody.animate(npc)
-			-- progress: a new waypoint, or ProgressMin closer to this one, within BlockedTime
+			-- progress: a new waypoint, or ProgressMin closer to this one; none for BlockedTime re-plans
 			local d = (flat(npc.root.Position) - flat(wp)).Magnitude
-			if index ~= lastIndex or d < lastDist - cfg.ProgressMin then
-				lastIndex, lastDist, lastTime = index, d, os.clock()
+			if index ~= lastIndex or (lastDist and d < lastDist - cfg.ProgressMin) then
+				lastIndex, lastDist, lastTime, progressed = index, d, os.clock(), os.clock()
+			elseif not lastDist then
+				lastDist = d
 			elseif os.clock() - lastTime > cfg.BlockedTime then
 				blocked = true
+			end
+			if os.clock() - progressed > cfg.StuckTime then
+				conn:Disconnect()
+				npc.humanoid:MoveTo(npc.root.Position)
+				return false, "Stuck"
 			end
 			task.wait(cfg.Tick)
 		end
@@ -164,8 +174,31 @@ function NpcWalk.walkTo(npc, goal, reach)
 			return true
 		end
 	end
-	npc.humanoid:MoveTo(npc.root.Position)
-	return false
+end
+
+-- the reset: set onto goal (a floor point), facing face (a rotation) or as it stands; off any seat first
+function NpcWalk.setOnto(npc, goal, face)
+	NpcBody.unseat(npc)
+	npc.model:PivotTo(CFrame.new(goal + Vector3.new(0, NpcBody.rootHeight(npc), 0)) * (face or npc.root.CFrame.Rotation))
+end
+
+-- Walk back to goal (a dancer's spot it was pushed or drifted off) on the navmesh as a plain walk: its facing
+-- AlignOrientation off, AutoRotate on, at cfg.WalkSpeed, then all three as they were (the caller stops and restarts
+-- its dance). Set onto goal facing face only when the walk gave up (truly stuck); true when it walked there, else
+-- false and why. An error is raised again once its posture is restored.
+function NpcWalk.walkBack(npc, goal, reach, face)
+	local h = npc.humanoid
+	local aligned, autoRotate, speed = npc.align.Enabled, h.AutoRotate, h.WalkSpeed
+	npc.align.Enabled, h.AutoRotate, h.WalkSpeed = false, true, npc.cfg.WalkSpeed
+	local ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach)
+	npc.align.Enabled, h.AutoRotate, h.WalkSpeed = aligned, autoRotate, speed
+	if not ok then
+		error(arrived, 0)
+	end
+	if not arrived then
+		NpcWalk.setOnto(npc, goal, face)
+	end
+	return arrived, why
 end
 
 return NpcWalk

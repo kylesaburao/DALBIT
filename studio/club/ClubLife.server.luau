@@ -14,13 +14,15 @@
 -- another NPC is heading for is skipped), sits for SitTime seconds, and walks back to a free spot. At start about
 -- StartDancing of them dance and the rest sit, each part-way through its time, so they come and go one at a time.
 -- Walking uses PathfindingService (AgentRadius from Kit, no jumping; the pit is reached by its steps). A walker with
--- no progress for BlockedTime re-plans, after Replans re-plans it tries another seat or spot, and past WalkTimeout it
--- is reset onto its goal, the only time an NPC moves without walking after it spawns. A walker steps aside from a
+-- no progress for BlockedTime re-plans; truly stuck (no path, or no progress for StuckTime) it tries another seat or
+-- spot; stuck on every try for a spot, or stuck walking back to its own, it is reset onto the spot, the reason warned:
+-- the only time an NPC moves without walking after it spawns. A walker making progress is never reset, however long it takes. A walker steps aside from a
 -- player just ahead of it.
 --
 -- While it dances a dancer drifts: every DriftGap seconds it walks at DriftSpeed to a free spot DriftReach from its
--- own (giving up its old spot), its dance playing over the walk. Pushed more than SpotReach off its spot, it eases
--- back after SettleTime. It faces the DJ the whole time (an AlignOrientation, AutoRotate off), so it shuffles across
+-- own (giving up its old spot), its dance playing over the walk. Pushed more than SpotReach off its spot, it shuffles
+-- back after SettleTime; pushed off the floor's reach (further than DriftReach), or not back by DriftTimeout, it stops
+-- dancing and walks back on the navmesh as a plain walk, then dances again. It faces the DJ the whole time (an AlignOrientation, AutoRotate off), so it shuffles across
 -- the floor rather than turning round, and a new spot's facing is a smooth turn, not a jump.
 --
 -- Physics: the NPCs are solid, unanchored and server-owned, their parts NpcHeft times their material's density, so a
@@ -56,8 +58,7 @@ local ClubSpots = require(DalbitNpcs:WaitForChild("ClubSpots"))
 local C = Kit.ClubLife
 local rng = Random.new()
 
-local rootHeight, hold, facing, unseat, sitDown = NpcBody.rootHeight, NpcBody.hold, NpcBody.facing, NpcBody.unseat,
-	NpcBody.sitDown
+local hold, facing, unseat, sitDown = NpcBody.hold, NpcBody.facing, NpcBody.unseat, NpcBody.sitDown
 local animate, setAction = NpcBody.animate, NpcBody.setAction
 local walkTo = NpcWalk.walkTo
 
@@ -256,9 +257,21 @@ local function driftGap()
 	return os.clock() + rng:NextNumber(C.DriftGap[1], C.DriftGap[2])
 end
 
+-- off its spot further than a shuffle will do: stop dancing, walk back on the navmesh (NpcWalk.walkBack, set onto the
+-- spot only when stuck, the reason warned), dance again
+local function walkBack(npc, goal)
+	setAction(npc, nil)
+	local arrived, why = NpcWalk.walkBack(npc, goal, C.SpotReach, npc.align.CFrame.Rotation)
+	if not arrived then
+		warn("ClubLife: " .. tostring(npc.name) .. " set onto its spot: " .. tostring(why))
+	end
+	danceTrack(npc)
+end
+
 -- Dance on npc.spot for duration, facing the DJ: the move changes every MoveChange seconds; every DriftGap seconds it
--- drifts to a free spot DriftReach away; pushed SpotReach off its spot, it eases back after SettleTime. A drift or
--- ease-back ends on arrival within SpotReach or past DriftTimeout.
+-- drifts to a free spot DriftReach away; pushed SpotReach off its spot, it shuffles back after SettleTime. A drift or
+-- shuffle ends on arrival within SpotReach; one that has not got there by DriftTimeout, or a dancer pushed further
+-- than DriftReach off its spot (off the floor's reach), walks back.
 local function dance(npc, duration)
 	local h = npc.humanoid
 	hold(npc, false)
@@ -280,9 +293,13 @@ local function dance(npc, duration)
 		local goal = spots[npc.spot]
 		local off = (flat(npc.root.Position) - flat(goal)).Magnitude
 		if movingSince then
-			if off <= C.SpotReach or now - movingSince > C.DriftTimeout then
+			if off <= C.SpotReach then
 				movingSince = nil
 				h:MoveTo(npc.root.Position)
+				nextDrift = driftGap()
+			elseif now - movingSince > C.DriftTimeout then
+				movingSince = nil
+				walkBack(npc, goal)
 				nextDrift = driftGap()
 			else
 				h:MoveTo(goal)
@@ -298,6 +315,9 @@ local function dance(npc, duration)
 			else
 				nextDrift = driftGap()
 			end
+		elseif off > C.DriftReach[2] then
+			offSince = nil
+			walkBack(npc, goal)
 		elseif off > C.SpotReach then
 			offSince = offSince or now
 			if now - offSince >= C.SettleTime then
@@ -324,18 +344,22 @@ local function release(npc)
 	end
 end
 
--- walk to a free pit spot (TargetTries spots), else reset onto one; true when standing on a spot
+-- walk to a free pit spot (TargetTries spots), else (stuck on every try) reset onto one, the reason warned; true when
+-- standing on a spot
 local function goDance(npc)
 	if npc.humanoid.SeatPart then
 		standUp(npc)
 	end
+	local why
 	for _ = 1, C.TargetTries do
 		local i = freeSpot(npc)
 		if not i then
 			break
 		end
 		npc.spot = i
-		if walkTo(npc, spots[i], C.SpotReach) then
+		local arrived
+		arrived, why = walkTo(npc, spots[i], C.SpotReach)
+		if arrived then
 			return true
 		end
 		release(npc)
@@ -345,8 +369,10 @@ local function goDance(npc)
 		return false
 	end
 	npc.spot = i
-	unseat(npc)
-	npc.model:PivotTo(danceFacing(spots[i]) + Vector3.new(0, rootHeight(npc), 0))
+	if why then
+		warn("ClubLife: " .. tostring(npc.name) .. " set onto a pit spot: " .. why)
+	end
+	NpcWalk.setOnto(npc, spots[i], danceFacing(spots[i]).Rotation)
 	return true
 end
 

@@ -388,9 +388,10 @@ end)
 test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLife's", function()
 	local shared = {
 		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "WalkSpeed", "WalkAnimRef",
-		"MovingSpeed", "Tick", "WaypointReach", "ProgressMin", "BlockedTime", "Replans", "WalkTimeout", "TargetTries",
+		"MovingSpeed", "Tick", "WaypointReach", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
 		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "FloorProbe", "SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",
+		"DriftReach", "DriftTimeout", "SettleTime",
 	}
 	for _, name in shared do
 		truthy(CL[name] ~= nil, "Kit.ClubLife." .. name .. " is missing")
@@ -404,14 +405,20 @@ test("party spacing is the lifts' spot spacing", function()
 end)
 
 -- ---------------------------------------------------------------- timings
-test("Kit.Npc.ArriveLimit == LiftWait + WalkTimeout; JobCooldown > 0; ThinFloor <= Cap", function()
-	eq(N.ArriveLimit, N.LiftWait + N.WalkTimeout, "ArriveLimit")
+test("Kit.Npc.ArriveLimit == LiftWait + WalkPatience; JobCooldown > 0; ThinFloor <= Cap", function()
+	eq(N.ArriveLimit, N.LiftWait + N.WalkPatience, "ArriveLimit")
 	truthy(N.JobCooldown > 0, "JobCooldown is " .. tostring(N.JobCooldown))
 	truthy(N.ThinFloor <= N.Cap, string.format("ThinFloor %s exceeds Cap %s", tostring(N.ThinFloor), tostring(N.Cap)))
 end)
 
-test("a lift's door stays open past a walk's reset", function()
-	truthy(L.OpenHold > N.WalkTimeout, string.format("Lifts.OpenHold %s <= WalkTimeout %s", tostring(L.OpenHold), tostring(N.WalkTimeout)))
+test("a lift's door stays open past a party's walk to or from it", function()
+	truthy(L.OpenHold > N.WalkPatience, string.format("Lifts.OpenHold %s <= WalkPatience %s", tostring(L.OpenHold), tostring(N.WalkPatience)))
+end)
+
+test("a walker re-plans before it is stuck; no walk timeout is left", function()
+	truthy(CL.StuckTime > CL.BlockedTime, string.format("StuckTime %s <= BlockedTime %s", tostring(CL.StuckTime), tostring(CL.BlockedTime)))
+	truthy(CL.WalkTimeout == nil and CL.Replans == nil, "Kit.ClubLife still has WalkTimeout or Replans")
+	truthy(N.WalkTimeout == nil and N.Replans == nil, "Kit.Npc still has WalkTimeout or Replans")
 end)
 
 -- ---------------------------------------------------------------- totals

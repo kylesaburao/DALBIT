@@ -1301,11 +1301,14 @@ does not build them, so the Building snapshot is unchanged.
         Building), scaled 1.2x, no name tags. Dancers cycle between the pit
         and any free Seat in ECLIPSE (dance 2-4 min, sit 1-2 min); while
         dancing they drift between free pit spots facing the DJ, solid and
-        pushable (3x their material density), easing back to their spot.
-        Walkers step round a player ahead; a blocked walker re-plans, then
-        picks another seat or spot; past WalkTimeout it is set onto its
-        goal (the last resort). Hina rotates her DJ loops and reactions at
-        the console.
+        pushable (3x their material density), shuffling back to their
+        spot; pushed off the floor's reach, or not back by DriftTimeout,
+        they stop dancing and walk back on the navmesh. Walkers step round
+        a player ahead; a blocked walker re-plans; only a truly stuck one
+        (no path, or no progress for StuckTime) picks another seat or spot,
+        and one stuck on every try is set onto its goal (the last resort,
+        the reason warned). A walker making progress is never set onto
+        anything. Hina rotates her DJ loops and reactions at the console.
   Player dancing   DanceHud plays the picked move on the player's own
         character (it replicates); walking and jumping keep it playing.
         Every chip toggles: tapping the playing move (or DANCE) stops it,
@@ -1351,8 +1354,10 @@ like ECLIPSE LIFE's, not building geometry.
         sits at a free table. Club guests dance and sit among the dancers.
         Cooks, bartenders, the hall DJ and ECLIPSE's door staff keep
         their posts. Walks into or out of UMBRA and ECLIPSE hold their
-        swing doors open (HoldOpen); a failed walk to a standing place
-        ends with a reset onto it.
+        swing doors open (HoldOpen); a walk gives up only when truly
+        stuck (no path, or no progress for StuckTime), and one to a
+        standing place that gave up ends with a reset onto it, the reason
+        warned. Club guests walk back to their spot as the dancers do.
   Walla    WallaLevel (0..1) on Building.Sound.Sound_Dining, Sound_Hwa and
         Sound_Umbra from each zone's seated count, for 5d's beds.
   Values   Kit.Npc (every tunable, the roster, the 11 animation ids) and

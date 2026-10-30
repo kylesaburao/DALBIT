@@ -31,8 +31,10 @@
 -- party then regroups inside the club's door before it goes on.
 -- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10).
 -- A walk into or out of a venue behind swing doors (Kit.Npc.Doors) holds them open with their HoldOpen attribute while
--- it lasts. A walk that cannot be made to a standing place (the lift, the host desk, a pit spot, a post) is reset onto
--- its goal, so nobody is left stuck; a guest is removed only at a lift (or after LiftTries calls with no lift).
+-- it lasts. A walk gives up only when truly stuck (NpcWalk: no path, or no progress for StuckTime); one to a standing
+-- place (the lift, the host desk, a pit spot, a post) that gave up is reset onto its goal, the reason warned, so nobody
+-- is left stuck, and a walker making progress is never reset; a guest is removed only at a lift (or after LiftTries
+-- calls with no lift).
 --
 -- Staff (Kit.Npc.Staff): posts from Plan (HouseRules.post). Servers walk the service queue (Staff): to the pickup (the
 -- kitchen pass upstairs, the service lift downstairs) for a Serve, to the table, acting there (Tablet for an order, a
@@ -375,7 +377,8 @@ local function holdDoors(venues)
 	end
 end
 
--- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`; true on arrival
+-- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`; true on arrival, else
+-- false and why (NpcWalk.walkTo's reason, or the error)
 local function go(r, goal, reach, to)
 	local npc = r.npc
 	local venues = doorVenues(r.at, to)
@@ -384,22 +387,23 @@ local function go(r, goal, reach, to)
 		holdDoors(venues)
 	end
 	npc.cfg = if C.NarrowVenues[r.at] or C.NarrowVenues[to] then narrowCfg else cfg
-	local ok, arrived = pcall(NpcWalk.walkTo, npc, goal, reach)
+	local ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach)
 	npc.cfg = cfg
 	r.walking, r.doorVenues = false, nil
 	if not ok then
 		warn("Life: " .. tostring(r.name) .. " could not walk: " .. tostring(arrived))
-		return false
+		return false, "error"
 	end
-	return arrived
+	return arrived, why
 end
 
--- set r onto feet (a floor point), facing toward when given: the reset, the only move without walking
-local function setOnto(r, feet, toward)
-	local npc = r.npc
-	unseat(npc)
-	local cf = if toward then facing(feet, toward) else CFrame.new(feet) * npc.root.CFrame.Rotation
-	npc.model:PivotTo(cf + Vector3.new(0, rootHeight(npc), 0))
+-- set r onto feet (a floor point), facing toward when given: the reset, the only move without walking, made only
+-- after a walk gave up (why, warned when given)
+local function setOnto(r, feet, toward, why)
+	if why then
+		warn("Life: " .. tostring(r.name) .. " set onto its place: " .. why)
+	end
+	NpcWalk.setOnto(r.npc, feet, if toward then facing(feet, toward).Rotation else nil)
 end
 
 -- turn r where it stands to face a point
@@ -478,15 +482,15 @@ end
 -- a Walk want: { points (tried in order, TargetTries of them), reach, to (the venue it ends in), reset (set onto the
 -- first point when no walk got there), face (a point to face on arrival) }
 local function walkWant(r, want)
-	local ok = false
+	local ok, why = false, nil
 	for k = 1, math.min(#want.points, C.TargetTries) do
-		if go(r, want.points[k], want.reach, want.to) then
-			ok = true
+		ok, why = go(r, want.points[k], want.reach, want.to)
+		if ok then
 			break
 		end
 	end
 	if not ok and want.reset and want.points[1] then
-		setOnto(r, want.points[1], want.face)
+		setOnto(r, want.points[1], want.face, why)
 		ok = true
 	end
 	if ok then
@@ -526,8 +530,10 @@ local function releaseSpot(r)
 	end
 end
 
--- dance on r.spot facing the DJ for duration, or until its want changes: a move every MoveChange seconds, easing back
--- onto the spot when pushed SpotReach off it
+-- dance on r.spot facing the DJ for duration, or until its want changes: a move every MoveChange seconds. Pushed
+-- SpotReach off its spot it shuffles back after SettleTime, dancing; pushed off the floor's reach (further than
+-- DriftReach), or not back by DriftTimeout, it stops dancing and walks back on the navmesh (NpcWalk.walkBack, set onto
+-- the spot only when stuck, the reason warned), as ClubLife's dancers do
 local function dance(r, duration, want)
 	local npc = r.npc
 	local h = npc.humanoid
@@ -537,7 +543,7 @@ local function dance(r, duration, want)
 	npc.align.CFrame = (facing(spot, djAt) * CFrame.Angles(0, math.rad(rng:NextNumber(-C.FaceJitter, C.FaceJitter)), 0))
 		.Rotation
 	npc.align.Enabled = true
-	local stop, nextMove = os.clock() + duration, 0
+	local stop, nextMove, offSince = os.clock() + duration, 0, nil
 	while os.clock() < stop and r.want == want and alive and npc.model.Parent do
 		if os.clock() >= nextMove then
 			local names = r.danceNames
@@ -548,8 +554,23 @@ local function dance(r, duration, want)
 			end
 			nextMove = os.clock() + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
 		end
-		if (flat(npc.root.Position) - flat(spot)).Magnitude > C.SpotReach then
-			h:MoveTo(spot)
+		local off, now = (flat(npc.root.Position) - flat(spot)).Magnitude, os.clock()
+		if off > C.DriftReach[2] or (offSince and off > C.SpotReach and now - offSince > C.SettleTime + C.DriftTimeout) then
+			offSince = nil
+			setAction(npc, nil)
+			local arrived, why = NpcWalk.walkBack(npc, spot, C.SpotReach, npc.align.CFrame.Rotation)
+			if not arrived then
+				warn("Life: " .. tostring(r.name) .. " set onto its spot: " .. tostring(why))
+			end
+			nextMove = 0
+		elseif off > C.SpotReach then
+			offSince = offSince or now
+			if now - offSince >= C.SettleTime then
+				h:MoveTo(spot)
+			end
+		elseif offSince then
+			offSince = nil
+			h:MoveTo(npc.root.Position)
 		end
 		animate(npc)
 		task.wait(C.Tick)
@@ -616,8 +637,9 @@ local function clubCycle(r, want)
 			local i = free[rng:NextInteger(1, #free)]
 			Claims.claim(ClubSpots.key(i), r.party)
 			r.spot = i
-			if not go(r, spots[i], C.SpotReach, r.at) then
-				setOnto(r, spots[i], djAt)
+			local arrived, why = go(r, spots[i], C.SpotReach, r.at)
+			if not arrived then
+				setOnto(r, spots[i], djAt, why)
 			end
 		end
 		dance(r, rng:NextNumber(C.ClubDanceTime[1], C.ClubDanceTime[2]), want)
