@@ -1562,6 +1562,7 @@ return {
 				why = "a bronze shade pocket in the head reveal, under the fascia: the house's I10 at a shopfront",
 			},
 			kinds = {"shelves", "counter", "tables", "cafe", "salon", "tailor"},
+			market_kinds = {"tables", "cafe"},
 			cafe = {
 				machine = {1.6, 1.2, 1.4},
 				cups = 3,
@@ -1618,7 +1619,7 @@ return {
 			},
 			news = {
 				kiosk = {96.0, 106.5, 106.0, 109.0},
-				rack = {94.0, 113.5, 110.0, 115.0},
+				rack = {94.0, 112.0, 110.0, 115.0},
 				tiers = 3,
 				rise = 1.2,
 				stand = {98.0, 98.0, 106.0, 101.0},
