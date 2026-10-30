@@ -15,15 +15,16 @@
 -- (Machine), the players' visits, walla and the doors. Each party, server and step runs in a pcall: one that errors is
 -- warned about and, for a party, sent out of the house, and the rest go on.
 --
--- Parties: a party arrives by lift on its first venue's floor once its guests are built (Lifts.arrive, the ticket's
+-- Parties: a party arrives by lift on its first venue's floor once its guests are built, riding up from the street
+-- (Kit.Npc.StreetFloor) where the lifts have a street floor (Lifts.arrive, the ticket's
 -- open, the guests set on its spots; done once the party has moved on) and at HWA walks to the host desk for its bow.
 -- Seek claims a whole table for it (Seating.choose, owner the party) and each guest walks to its seat
 -- (SeatGroups.seats order) in its own thread; a party moves on when every guest is there or
 -- RegroupWait after the first (a guest who could not get there is set onto its seat), and fails when none got there.
 -- Seated, each guest plays Machine.activity's animation over the sit. Its table's jobs (Order, Serve, Bill) go to the
 -- service queue under the table's area (HouseRules.area). Leaving, it gathers in its floor's lift lobby
--- (HouseRules.lobbySpot), each guest walking there; once everyone is there it calls a lift (Lifts.depart: the doors
--- open), steps to the ticket's spots (a guest still stepping BoardPatience after the lift came is set onto its spot,
+-- (HouseRules.lobbySpot), each guest walking there; once everyone is there it calls a lift (Lifts.depart, down to the street floor
+-- where there is one: the doors open), steps to the ticket's spots (a guest still stepping BoardPatience after the lift came is set onto its spot,
 -- brief 14 §5 item 6), and is removed once the ticket's close has shut the doors; a call that times out is made again,
 -- LiftTries in all, and after that the party is removed where it stands, in the lobby.
 -- At server start the house fills at once, each party placed in its seats part-way through its stay (HouseRules.warm),
@@ -886,7 +887,7 @@ local function arrive(p)
 	end
 	local ticket = nil
 	if #ready > 0 then
-		local ok, res = pcall(Lifts.arrive, C.Venues[p.itinerary[1]].arrive, #ready, C.LiftWait)
+		local ok, res = pcall(Lifts.arrive, C.Venues[p.itinerary[1]].arrive, #ready, C.LiftWait, C.StreetFloor)
 		if ok and res then
 			ticket = res
 			p.arrival = ticket
@@ -1065,7 +1066,7 @@ end
 
 -- call a lift on the party's floor (Lifts.depart yields until its doors are open); then the walk to its spots
 local function callLift(p)
-	local ok, ticket = pcall(Lifts.depart, p.leaveFloor, #p.members, C.LiftWait)
+	local ok, ticket = pcall(Lifts.depart, p.leaveFloor, #p.members, C.LiftWait, C.StreetFloor)
 	p.calling = false
 	if not ok then
 		warn("Life: party " .. p.id .. " could not call a lift: " .. tostring(ticket))

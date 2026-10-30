@@ -4282,6 +4282,8 @@ Kit.Npc = {
 	-- calling a lift (Lifts.arrive, Lifts.depart): the party's patience, so no lift strands it
 	LiftWait = 30,              -- seconds a party waits on one call before giving up on it
 	LiftTries = 3,              -- calls a leaving party makes before it is taken out of the house where it stands
+	-- the street floor parties ride up from and down to (Lifts.arrive's from, Lifts.depart's to), set below from
+	-- Kit.Lifts.STREET: none where the lifts have no street floor, and the car is then summoned at the party's floor
 	-- the host (the user's round 1: greet only; round 3: players too)
 	GreetGap = 5,               -- studs south of the core's face where an arriving party's first row stops for its
 	                            -- bow, clear of the core door and the host desk
@@ -4426,6 +4428,7 @@ Kit.Npc.WalkPatience = 45
 -- is set onto it (brief 14 §5 item 6): the step is a few studs across the lobby, so only a guest held up there reaches
 -- it, and the doors (Lifts.OpenHold) stay open well past it
 Kit.Npc.BoardPatience = 15
+Kit.Npc.StreetFloor = Kit.Lifts.STREET
 -- an arriving party not out of the lift by now (a lift call and a walk, each at its longest) is failed and removed,
 -- so none waits in Arrive for ever (seconds)
 Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.WalkPatience
