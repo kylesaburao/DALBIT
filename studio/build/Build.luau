@@ -114,6 +114,7 @@ end
 -- ---------------------------------------------------------------- full shell
 local F = Kit.Finish
 local Walls, Surfaces, Facade, Furniture = Build.Walls, Build.Surfaces, Build.Facade, Build.Furniture
+local Club = Build.Club
 local PLATE, G = Plan.PLATE, Plan.GLASS_IN
 
 local function rect(r)
@@ -451,6 +452,18 @@ local function vipLevels()
 	return zVip, zVip + Plan.BALUSTRADE_H
 end
 
+-- A glass balustrade on a shoe along plan points (Club.balustradeRuns, built with Kit.run): a Model
+-- `name` in parent holding the Shoe and Glass parts.
+local function railRun(parent, name, points, zBase, zTop)
+	local m = Instance.new("Model")
+	m.Name = name
+	for _, r in Club.balustradeRuns(points, zBase, zTop) do
+		Kit.run(m, r.name, r.points, r.section, r.finish, r.opts)
+	end
+	m.Parent = parent
+	return m
+end
+
 function Systems.Lower(f)
 	local zL, zC = Plan.Z_LOWER, Plan.Z_LOWER_CEIL
 	local z0, z1 = zL - D.FINISH_T, zC + D.FINISH_T
@@ -501,18 +514,9 @@ function Systems.Lower(f)
 		{ dn[1], dn[2] + t, dn[1] + t, dn[4] - t }, { dn[3] - t, dn[2] + t, dn[3], dn[4] - t } } do
 		Kit.box(pit, "RimRiser", r[1], r[2], zStep, r[3], r[4], zL, F.EclipseFloor)
 	end
-	-- the rim rail stands on the step just inside the rim
-	local sd = D.SHOE_D / 2
-	local cxm, cym = (dn[1] + dn[3]) / 2, (dn[2] + dn[4]) / 2
-	for _, s in Plan.PIT_RAILS do
-		local ax, ay, bx, by = s[1], s[2], s[3], s[4]
-		if ax == bx then
-			local x = ax + (ax < cxm and sd or -sd)
-			Facade.balustrade(pit, "RimRail", x, ay, x, by, zStep, zL + Plan.BALUSTRADE_H)
-		else
-			local y = ay + (ay < cym and sd or -sd)
-			Facade.balustrade(pit, "RimRail", ax, y, bx, y, zStep, zL + Plan.BALUSTRADE_H)
-		end
+	-- the rim rail stands on the step just inside the rim, one run per stretch between openings
+	for _, pts in Club.pitRailLines() do
+		railRun(pit, "RimRail", pts, zStep, zL + Plan.BALUSTRADE_H)
 	end
 	-- the pit's floor, steps and rim rail: structure, locked
 	Kit.structural(pit)
@@ -522,13 +526,8 @@ function Systems.Lower(f)
 	local v = Plan.VIP_LEDGE
 	local zVip, zRail = vipLevels()
 	Kit.box(vip, "Ledge", v[1], v[2], z0, v[3], v[4], zVip, F.EclipseFloor)
-	for _, r in Plan.VIP_RAILS do
-		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
-		if r[3] - r[1] < r[4] - r[2] then
-			Facade.balustrade(vip, "Rail", cx, r[2], cx, r[4], zL, zRail)
-		else
-			Facade.balustrade(vip, "Rail", r[1], cy, r[3], cy, zL, zRail)
-		end
+	for _, pts in Club.vipRailLines() do
+		railRun(vip, "Rail", pts, zL, zRail)
 	end
 	-- a raised floor and its guards: structure, locked (the rail strips are their own chunk, unlocked)
 	Kit.structural(vip)
@@ -593,15 +592,19 @@ function Systems.Lower(f)
 	flushRooms(f)
 	-- glass bar: glass on three sides to the ceiling, double glass door with both leaves parked
 	-- inside beside the opening
-	local bg, bt = Plan.BAR_GLASS, Plan.BAR_GLASS_T
+	-- (Club.glassBarLines sizes the three lines so their glass meets at the corners)
+	local bg = Plan.BAR_GLASS
 	local bar = Kit.folder(f, "GlassBar")
-	Facade.glassLine(bar, "GlassNorth", { axis = "x", c = bg[4] - bt / 2, a0 = bg[1], a1 = bg[3], lo = "W", hi = "E" },
-		z0, zC, zL, { Plan.BAR_DOOR },
-		{ endA0 = true, endA1 = true, mullions = { origin = bg[1], pitch = Plan.BAR_MULLION }, panelSide = -1,
-			stackHi = true })
-	for _, side in { { "GlassWest", bg[1] + bt / 2 }, { "GlassEast", bg[3] - bt / 2 } } do
-		Facade.glassLine(bar, side[1], { axis = "y", c = side[2], a0 = bg[2], a1 = bg[4] - bt, lo = "S", hi = "N" },
-			z0, zC, zL, {}, { mullions = { origin = bg[2], pitch = Plan.BAR_MULLION }, panelSide = -1 })
+	local _, barLines = Club.glassBarLines(z0, zC)
+	for _, b in barLines do
+		if b.line.axis == "x" then
+			Facade.glassLine(bar, b.name, b.line, z0, zC, zL, { Plan.BAR_DOOR },
+				{ endA0 = true, endA1 = true, mullions = { origin = bg[1], pitch = Plan.BAR_MULLION }, panelSide = -1,
+					stackHi = true })
+		else
+			Facade.glassLine(bar, b.name, b.line, z0, zC, zL, {},
+				{ mullions = { origin = bg[2], pitch = Plan.BAR_MULLION }, panelSide = -1 })
+		end
 	end
 	-- ceilings: a finish skin under the slab per zone
 	local ceil, flushCeil = Kit.chunk("Ceilings")
@@ -753,7 +756,6 @@ end
 
 -- ---------------------------------------------------------------- fit-out
 local Fitout = Build.Fitout
-local Club = Build.Club
 local Zones = { Main = {}, EastWing = {}, Portal = {}, Lower = {} } -- Zones[system][zone](folder)
 
 -- The host desk's rect and top, against the core east of the core door.
@@ -2096,7 +2098,6 @@ end
 -- service bar (Fitout.block, white strip on its front) with its stools and back-bar; the coat-check
 -- counter and the security podium; then the light rig and club detail (clubRig).
 function Zones.Lower.Eclipse(f)
-	local w = D.GLOW_W / 2
 	local m, flush = Kit.chunk("DjPlatform")
 	local zP, console, zConsole = clubConsole()
 	local p = inMullions(Plan.DJ_PLATFORM)
@@ -2120,12 +2121,13 @@ function Zones.Lower.Eclipse(f)
 		flush(f)
 	end
 	m, flush = Kit.chunk("VipRailStrips")
-	for _, r in Plan.VIP_RAILS do
-		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
-		local z1 = zRail + D.DIFFUSER_T
-		local q = r[3] - r[1] < r[4] - r[2] and { cx - w, r[2], cx + w, r[4] } or { r[1], cy - w, r[3], cy + w }
-		local strip = Kit.box(m, "RailStrip", q[1], q[2], zRail, q[3], q[4], z1, P.LedWhite, { decor = true })
-		Kit.light(strip, "RailStrip")
+	for _, pts in Club.vipRailLines() do
+		local r = Club.vipStripRun(pts, zRail)
+		for _, strip in Kit.run(m, r.name, r.points, r.section, r.finish, r.opts) do
+			if strip.Name == r.name then
+				Kit.light(strip, "RailStrip")
+			end
+		end
 	end
 	flush(f)
 	lowerBar(f, "ServiceBar", lowerBars().Service)
