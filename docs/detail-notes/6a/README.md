@@ -39,8 +39,9 @@ Round 1 (rec): players always find a table. `studio/npc/Seating.luau` keeps `Fre
 zone (all of them in a zone that small), so an NPC party only takes a table when one more stays free after it.
 `studio/npc/Population.luau` caps customers at `Cap` and at the house's customer seats less `SeatsPerPlayer` per
 player. When players take a zone's free tables, `Seating.evictions` names the zone and `Population.leavers` sends
-home the parties furthest into their stay. They pay and walk out. With about 400 seats this reserve lowers the NPC
-count only at about 60 players. Whether the house should also thin visibly as players arrive is a round 3 note.
+home the parties furthest into their stay. They pay and walk out. The house also thins as players arrive (round 3,
+rec): customers are `Cap` less `ThinPerPlayer` per player, never under `ThinFloor` (36 less one per player, at
+least 12). The seat reserve alone would only bite at about 60 players.
 
 Arrivals: one party every `ArrivalGap` seconds. Its size comes from `PartySizes` and its itinerary from
 `Itineraries`. A party that can't be seated now is tried again after `RetryGap`. At server start the house fills
@@ -49,7 +50,23 @@ at once (warm), each party placed part-way through its stay.
 ### Staff and the service queue
 Seated parties raise jobs in `studio/npc/Service.luau`: Order (tablet), Serve (tray), Bill. A server covers some
 zones and takes the oldest open job in them. A finished job sends the party its event (Served, Billed). The
-roster, posts and uniforms are round 2 (Q6, Q7).
+server machine is `studio/npc/Staff.luau`: AtPost, then ToPickup (Serve only: the kitchen pass upstairs, the service
+lift downstairs), ToTable, Acting for `ActTime`, Returning. The host keeps a queue of arrivals and greets them in
+turn (`GreetTime`). By round 3, against the rec, a player sitting down raises a Visit: a server comes by with the
+tablet, a look only, with no menu and no event. The host greets players too.
+
+The roster (round 2, rec, about 17): the host at the host desk; 4 main-floor servers (south and core-side dining,
+north dining, terrace and east wing, a floater); 2 lower HWA servers, who fetch from the service lift; 2 cooks on
+the kitchen line and 1 at the pass; bartenders at the glass bar, UMBRA's bar and ECLIPSE's service bar; a DJ at
+the hall's console (Hina stays in ECLIPSE); ECLIPSE's coat check, security at the podium and the VIP host. Players
+replace them in 6c, which is out of this release's scope.
+
+Uniforms (round 2, rec): HWA front of house in a black shirt and trousers with a long charcoal apron, the host in
+a black suit; the kitchen in white chef coats; UMBRA's bartender in a black waistcoat over a white shirt; ECLIPSE's
+staff all in black, security in a black suit. Customers come from a curated pool of about 40 smart-casual evening
+looks, each used by at most one NPC at a time and judged once from captures. Parties arrive and leave by lift, and
+the doors open client-side (round 2, rec). Speech is gestures plus the host's line, "어서 오세요" over "Welcome to
+DALBIT" (round 3, rec). Hoods drop at NPC tables too (round 3, rec).
 
 ### Shared mechanics with ECLIPSE life (integrator's decisions)
 - `studio/npc/NpcBody.luau` (spawn from a look, enter, own and hold, seat and unseat, the state animator) and
@@ -80,9 +97,12 @@ Cook, Pour, CarryTray, Tablet. They play at Action priority over the default wal
 ## Questions and answers
 Round 1 (the user, 2026-10-30, all rec; brief 14 §5): parties of 1–6; the seat reserve; the host greets only;
 about 10 custom animations through the 6e pipeline.
-Round 2 (sent 2026-10-30): Q5 lift arrival (doors open client-side, rec), Q6 staff roster (about 17, rec), Q7
-uniforms by venue (rec), Q8 a curated pool of about 40 customer looks (rec).
-Round 3 (to send): hoods dropping at NPC tables, chat bubbles or gestures only, thinning with players.
+Round 2 (the user, 2026-10-30, all rec; brief 14 §5 item 2): Q5 lift doors open client-side, Q6 the full roster
+of about 17, Q7 uniforms by venue, Q8 a curated pool of about 40 customer looks.
+Round 3 (the user, 2026-10-30; brief 14 §5 item 3): Q9 thin by one per player, at least 12 (rec); Q10 hoods drop at
+NPC tables (rec); Q11 gestures plus the host's line (rec); Q12 **servers also visit seated players with the
+tablet**, a look only (against the rec of host only), and the host greets players.
+Scope (the user): 6a ends at built, gated NPCs; no 6b. Place order 5c2, 5j, 5c3, 5d, then 6a.
 
 ## Code and tests
 - `studio/npc/`: Claims, Machine, Service, Seating, Population (pure), NpcBody and NpcWalk (runtime).

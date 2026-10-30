@@ -2,9 +2,10 @@
 -- who it is, and which parties go home early when players need their tables. Pure Luau, no Roblox API: the runtime
 -- passes in what it sees (players, customers, the seat groups) and a canSeat check, so the offline tests drive it.
 --
--- Customers number at most customersMax: cfg.Cap (the user's 30 to 40), and never more than the house's customer
--- seats less cfg.SeatsPerPlayer for each player (the seat reserve, the user's round 1; Seating keeps each zone's
--- free tables). Parties arrive one at a time, cfg.ArrivalGap apart, a size drawn from cfg.PartySizes and an
+-- Customers number at most customersMax: cfg.Cap (the user's 30 to 40) less cfg.ThinPerPlayer for each player, never
+-- under cfg.ThinFloor (the house thins as players arrive, the user's round 3), and never more than the house's
+-- customer seats less cfg.SeatsPerPlayer for each player (the seat reserve, the user's round 1; Seating keeps each
+-- zone's free tables). Parties arrive one at a time, cfg.ArrivalGap apart, a size drawn from cfg.PartySizes and an
 -- itinerary from cfg.Itineraries ("Hwa>Umbra": HWA, then UMBRA); one that can't be seated in its first venue now is
 -- tried again after cfg.RetryGap. At server start the house fills at once (warm), each party placed part-way
 -- through its stay by the runtime, so the evening is already going.
@@ -37,7 +38,8 @@ function Population.new(now: number): State
 end
 
 function Population.customersMax(players: number, seats: number, cfg): number
-	return math.max(0, math.min(cfg.Cap, seats - players * cfg.SeatsPerPlayer))
+	local thinned = math.max(cfg.ThinFloor, cfg.Cap - players * cfg.ThinPerPlayer)
+	return math.max(0, math.min(thinned, seats - players * cfg.SeatsPerPlayer))
 end
 
 function Population.itinerary(key: string): { string }
