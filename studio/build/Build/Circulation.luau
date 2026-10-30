@@ -527,7 +527,7 @@ local function doorLeaf(f, name, c, a0, a1, zF, hingeEnd, face, xi)
 	local hx, hy = -hv, hu
 	local yaw = math.deg(sigma * TURN / 4)
 	Walls.park(m, hx, hy, yaw)
-	Walls.swing(m, hx, hy, zF, a1 - a0, yaw, { c, (a0 + a1) / 2 }, leaf)
+	Walls.swing(m, hx, hy, zF, a1 - a0, yaw, { c, (a0 + a1) / 2 }, leaf, "Flush")
 	flush(f)
 	return m
 end
