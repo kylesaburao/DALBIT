@@ -1416,6 +1416,11 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   switch that hides the "_Detail" models at a distance (section 20);
   StreamingMesh imposters are an option.
 - Ordering flow and staff roleplay mechanics are not designed yet.
+- ECLIPSE life (phase 6e, docs/detail-notes/6e.md): the dancers' push
+  (Kit.ClubLife.NpcHeft 3) is the user's to judge in Play; ClubRig's
+  SpectrumEnabled costs client CPU (watch it in the live F9 check); the
+  dance's stop on sitting is checked by reading only; DJ control by
+  players and Hina yielding the decks are a later phase.
 
 
 20. CURRENT BUILD: CONTEXT
