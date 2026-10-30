@@ -150,9 +150,9 @@ Core door         South face on the entry axis (x = 68). West of the door
                   walnut holder of oak-bound menus (G8). The service lift
                   opens west into the kitchen's door on the main floor and
                   north toward the communal counter on the lower floor.
-Lift lobby        Brass architraves round the lift doors, a call panel and a
-                  floor indicator at each; two walnut benches facing across
-                  the lobby, a walnut console with a celadon vase of white
+Lift lobby        Brass architraves round the lift doors (the call panels and
+                  displays at them are LiftBuild's); two walnut benches
+                  facing across the lobby, a walnut console with a celadon vase of white
                   flowers at its west end, clear of the floor number plate
                   over its middle (5c3-31), a planter with a clipped shrub;
                   on the south wall the directory, over the console
