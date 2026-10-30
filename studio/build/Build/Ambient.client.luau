@@ -11,6 +11,7 @@
 --   Fan      a fan's Blades model turns about its Pivot attribute at FanSpeed degrees a second
 --   Sway     each tree-canopy part leans about its tree's Pivot attribute, SwayAngle either way over SwayPeriod
 --   Steam    a stone pot's steam ParticleEmitter takes the Steam values and runs
+--   Smoke    (phase 5c3, by the SmokeTag attribute) a grill's smoke ParticleEmitter takes the Smoke values and runs
 --   Ripple   (phase 5c3, by the RippleTag attribute) a channel's ripple sheet bobs RippleAmplitude and tilts
 --            RippleTilt degrees about its long axis, a quarter period apart, over RipplePeriod
 -- A piece's place in plan sets its phase, so neighbouring pieces don't move in step. Phase 5c3 extends it.
@@ -62,16 +63,18 @@ local function flicker(at, t)
 	return M.FlickerMin + (1 - M.FlickerMin) * n
 end
 
--- the steam emitter's look, from the Steam values: puffs that grow to twice SteamSize as they rise, fading in to
--- SteamTransparency halfway through their life and out again
-local function steamLook(e)
-	e.Rate = M.SteamRate
-	e.Lifetime = NumberRange.new(M.SteamLife)
-	e.Speed = NumberRange.new(M.SteamSpeed)
-	e.Size = NumberSequence.new(M.SteamSize, 2 * M.SteamSize)
+-- a steam or smoke emitter's look, from the values named prefix .. Rate, Life, Speed, Size and Transparency
+-- (prefix "Steam" or "Smoke"): puffs that grow to twice their Size as they rise, fading in to their Transparency
+-- halfway through their life and out again
+local function puffLook(e, prefix)
+	local size = M[prefix .. "Size"]
+	e.Rate = M[prefix .. "Rate"]
+	e.Lifetime = NumberRange.new(M[prefix .. "Life"])
+	e.Speed = NumberRange.new(M[prefix .. "Speed"])
+	e.Size = NumberSequence.new(size, 2 * size)
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(1 / 2, M.SteamTransparency),
+		NumberSequenceKeypoint.new(1 / 2, M[prefix .. "Transparency"]),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 end
@@ -137,7 +140,23 @@ local effects = {
 		-- an emitter that is off (as built, or streamed back in) takes the look and starts
 		step = function(piece)
 			if not piece.Enabled then
-				steamLook(piece)
+				puffLook(piece, "Steam")
+				piece.Enabled = true
+			end
+		end,
+		stop = function(piece)
+			piece.Enabled = false
+		end,
+	},
+	-- phase 5c3: a grill's smoke emitter (Furniture.grill with opts.motion), as the steam with the Smoke values
+	Smoke = {
+		tag = "SmokeTag",
+		rest = function(_piece)
+			return {}
+		end,
+		step = function(piece)
+			if not piece.Enabled then
+				puffLook(piece, "Smoke")
 				piece.Enabled = true
 			end
 		end,

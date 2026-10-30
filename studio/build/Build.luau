@@ -409,7 +409,8 @@ end
 -- Terrace grill at (TERRACE_X, gy), long axis north-south, with its vent and the seating
 -- response, at the main floor's tier (Build.Dining's chair and table finishes): Korean chairs,
 -- every other one with a folded throw over its back (Build.Service.blanket; on the east side the
--- odd places, on the west the even ones: half the chairs).
+-- odd places, on the west the even ones: half the chairs); its embers flicker on each client, with
+-- no smoke, which the downdraft vent takes (opts.motion "flicker").
 local function terraceGrill(f, gy)
 	local Dining = Build.Dining :: any
 	local zM = Plan.Z_MAIN
@@ -424,6 +425,7 @@ local function terraceGrill(f, gy)
 	end
 	Furniture.grillTable(f, "TerraceGrill_" .. Plan.TERRACE_X .. "_" .. gy, Plan.TERRACE_X, gy, zM, {
 		rot = true, cover = "vent", seatResponse = true, detail = Dining.TABLE, sides = { seat(true), seat(false) },
+		motion = "flicker",
 	})
 end
 
