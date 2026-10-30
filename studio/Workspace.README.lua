@@ -1322,9 +1322,9 @@ each lift lobby the directory (달빛 DALBIT, then "151층  화 HWA" and
 "150층  화 HWA  ECLIPSE") and the floor number (151층 FLOOR 151 on the main floor,
 150층 FLOOR 150 below: the user, item 23.6); the restroom plates (남자 화장실
 MEN, 여자 화장실 WOMEN); the core door's reveal and the lift lobbies carry no
-restroom sign and no menu (the user, brief 08 item 26); the stair's top plate (아래층
-DOWN with the lower floor's venues) and foot plate (위층 UP with the main
-floor's); the fire stair's plate (비상계단 FIRE STAIR); staff-only plates
+restroom sign and no menu (the user, brief 08 item 26); the stair's top plate
+(아래층 DOWN with the lower floor's venues) and foot plate (위층 UP with the
+main floor's); the fire stair's plate (비상계단 FIRE STAIR); staff-only plates
 (직원 전용 STAFF ONLY) on the service lift's and the kitchen's doors; a 화 HWA
 plate on the host desk; the main floor's exit signs (비상구 EXIT, white on
 ExitSign) over the core door and the far sides of the sliding openings and by
