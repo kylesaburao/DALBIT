@@ -4429,6 +4429,9 @@ Kit.Npc.WalkPatience = 45
 -- it, and the doors (Lifts.OpenHold) stay open well past it
 Kit.Npc.BoardPatience = 15
 Kit.Npc.StreetFloor = Kit.Lifts.STREET
+-- the ServerScriptService folder of the street's scripts (5o's ground pedestrians), whose StreetGuests takes the
+-- leaving guests at the street floor; where it is absent, a party is removed in its shut car
+Kit.Npc.StreetScripts = "DalbitStreets"
 -- an arriving party not out of the lift by now (a lift call and a walk, each at its longest) is failed and removed,
 -- so none waits in Arrive for ever (seconds)
 Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.WalkPatience
