@@ -199,7 +199,9 @@ On each client run 1.2's music read at about the same time. Pass: on both, every
    end
    return string.format("%.3f %d", game.Lighting.ClockTime, n)
    ```
-   Pass: the same ClockTime (`SkySync.Keys.Sunset`'s) and the same lit count on both. Set Cue back to Cycle.
+   Pass: the same ClockTime (`SkySync.Keys.Sunset`'s) and lit counts within a few of each other (a floor line whose
+   switch hour falls on the eased ClockTime can round differently on each client; time-of-day.md). Set Cue back to
+   Cycle.
 3. Console on the server and both clients: as 1.1.1. Then the user stops the test; `get_studio_state` is Edit.
 
 ## 3. After Play and the report
