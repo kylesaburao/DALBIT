@@ -53,7 +53,7 @@ place's `Workspace.README`.
 | ECLIPSE life (6e) | [`studio/club/`](../studio/club/), [`studio/anim/`](../studio/anim/) | Runtime scripts outside the Building. Record: [`detail-notes/6e.md`](detail-notes/6e.md); README §14 "ECLIPSE LIFE". |
 | Sound runtime (5d) | [`studio/sound/`](../studio/sound/) | Record: [`detail-notes/5d/`](detail-notes/5d/); README §14. |
 | Sky runtime (5d) | [`studio/sky/`](../studio/sky/) | README §9, §13, §15. |
-| Lifts runtime (5o) | [`studio/lifts/`](../studio/lifts/) | `Lifts`, `Dispatch`, `LiftBuild`, `LiftServer` and `LiftClient`; offline tests in `tests/`. Values in `Kit.Lifts`. Design: [`detail-notes/5o/lifts.md`](detail-notes/5o/lifts.md); README §22, §25. |
+| Lifts runtime (5o) | [`studio/lifts/`](../studio/lifts/) | `Lifts`, `Dispatch`, `LiftBuild`, `LiftServer`, `LiftClient` and `Rumble`; offline tests in `tests/`. Values in `Kit.Lifts`. Design: [`detail-notes/5o/lifts.md`](detail-notes/5o/lifts.md); README §22, §25. |
 | Ground district and Sky Garden (5o) | [`studio/context/`](../studio/context/) | `district_plan.py` → `DistrictPlan.luau` and `skygarden_plan.py` → `SkyGardenPlan.luau` (sources of truth with their checks, [`ops/plan.md`](ops/plan.md)), their constructors and `Build5o` ([`ops/build.md`](ops/build.md)); offline tests in `tests/`. README §23, §24; the place steps: [`detail-notes/5o/place-runbook.md`](detail-notes/5o/place-runbook.md). |
 | Gate scripts | [`studio/gates/`](../studio/gates/) | Pathfinding, clearances, locks, joints; offline tests in `tests/` ([`ops/gates.md`](ops/gates.md)). |
 | Snapshots | [`studio/snapshots/`](../studio/snapshots/) | `building.sums`, `context.sums`, `vertical-slice.sums`, each byte for byte the return of `Snapshot.rows` ([`ops/gates.md`](ops/gates.md)). |

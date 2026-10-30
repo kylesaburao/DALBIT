@@ -1989,7 +1989,7 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    root maps the module and Script templates of ServerStorage.DalbitBuild
    and ServerStorage.DalbitContext, this README, the lifts
    (ServerScriptService.DalbitLifts: Lifts, Dispatch, LiftBuild,
-   LiftServer; ReplicatedStorage.DalbitLifts LiftClient; section 22), the
+   LiftServer; ReplicatedStorage.DalbitLifts LiftClient, Rumble; section 22), the
    ECLIPSE life scripts
    and ServerStorage.DalbitAnims (section 14), the sound scripts (studio/sound/,
    section 14) and the sky scripts (studio/sky/: ServerScriptService.DalbitSky
@@ -2538,8 +2538,10 @@ Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
                 dispatch per bank), LiftBuild (the cars, call panels and
                 displays), LiftServer (calls Lifts.start).
                 ReplicatedStorage.DalbitLifts: LiftClient (RunContext
-                Client: the doors' slide, the displays, the HUD). Values
-                in Kit.Lifts.
+                Client: the doors' slide, the displays, the HUD, the
+                camera rumble while riding) and Rumble (the rumble's pure
+                curve: a jolt, a rumble scaled by the ride's length, a
+                settle). Values in Kit.Lifts.
 Cars            Built at server start into Workspace.DalbitLifts, outside
                 the Building, so the Building's snapshot never sees them
                 move: Lift1 to Lift6 (the west bank from the south, then

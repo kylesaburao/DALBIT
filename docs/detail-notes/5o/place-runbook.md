@@ -31,7 +31,7 @@ director.**
    (`execute_luau`: `return game.ServerStorage.__Rojo_SessionLock.Value ~= nil`). If not: `ROJO CONNECT NEEDED` to the
    director.
 6. **Leftovers Rojo does not delete** (it never deletes what it doesn't map), with the user's yes: 6a's stub
-   `ReplicatedStorage.DalbitLifts.LiftStub`. Then `ReplicatedStorage.DalbitLifts` holds only `LiftClient`, and
+   `ReplicatedStorage.DalbitLifts.LiftStub`. Then `ReplicatedStorage.DalbitLifts` holds only `LiftClient` and `Rumble`, and
    `ServerScriptService.DalbitLifts` holds `Lifts`, `Dispatch`, `LiftBuild`, `LiftServer`:
    ```lua
    local a, b = {}, {}
