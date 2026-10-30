@@ -790,22 +790,29 @@ do
 		Sky = { StarCount = 0, SunAngularSize = 0 }, -- the stars gone; the sun's disc still hidden below the horizon
 	}
 	-- the sun about 0.7 degrees up in the east: Sunset mirrored, cooler, pink and gold at the eastern horizon; the
-	-- sun's direct light back by here (the mirror of its going by 17.95)
+	-- sun's direct light back by here (the mirror of its going by 17.95). Each colour keeps about Sunset's
+	-- saturation with its hue turned cooler (pink for orange, gold for red): through this Density and Haze a pastel
+	-- haze reads as flat grey (docs/detail-notes/5d/playtest-3.md, the sunrise capture), while Sunset's saturated
+	-- colours read warm.
 	K.Sunrise = {
 		ClockTime = mirror(K.Sunset.ClockTime),
 		Lighting = {
 			Brightness = 2.0,                        -- Sunset's: the low sun's light returning
-			OutdoorAmbient = rgb(108, 96, 98),       -- Sunset's fill, cooler
+			OutdoorAmbient = rgb(112, 90, 100),      -- a rose sky fill: Sunset's strength and saturation, pink for
+			                                         -- its warm grey
 			ExposureCompensation = -0.25,            -- as Sunset
-			ColorShift_Top = rgb(255, 196, 160),     -- gold with pink: cooler than Sunset's orange
+			ColorShift_Top = rgb(255, 204, 128),     -- the low sun's gold: about Sunset's saturation, yellower than
+			                                         -- its orange
 			ColorShift_Bottom = rgb(12, 10, 10),     -- the last of the city's glow
 			EnvironmentDiffuseScale = 0.95,          -- as Sunset
 		},
 		Atmosphere = {
-			Density = 0.36,                          -- as Sunset
+			Density = 0.36,                          -- as Sunset: at Sunset's Density and Haze its colours read
+			                                         -- warm, so the colours, not the haze, set the look
 			Offset = 0.2,                            -- as Sunset
-			Color = rgb(236, 176, 170),              -- a pink haze
-			Decay = rgb(240, 170, 96),               -- the gold glow round the rising sun
+			Color = rgb(250, 128, 148),              -- a rose haze: about Sunset's saturation, pink for its orange
+			Decay = rgb(255, 200, 90),               -- the gold glow round the rising sun: about Sunset's
+			                                         -- saturation, gold for its red
 			Glare = 0.9,                             -- as Sunset: widens that glow
 			Haze = 2.6,                              -- as Sunset
 		},
