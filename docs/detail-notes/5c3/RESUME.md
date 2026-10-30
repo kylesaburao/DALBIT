@@ -31,19 +31,14 @@ b2 has HANDED THE PLACE TO b3 (5d). b2 gets a slot back for the joints and item 
   - All are under /Users/kyle/.claude/projects/-Users-kyle-Desktop-k-bbq-roblox-5c2/3429d6c0-d70e-4251-a8ca-49ce7756dbf8/tool-results/.
 
 ## Next
-1. The gate agent (ab78bac7607d761c1) is on branch 5c3-joints:
-   - drive the 444 to 0, or to classes each with an EXEMPT entry or a DECISIONS row (5j-17 onward);
-   - add the coplanar (z-fighting) check with a Kit tolerance;
-   - fix the core-door reveal and lobby z-fighting.
-   Merge it into 5c3 and run the mock and the tests.
-2. Add DECISIONS rows: the walk gate's G1-class list and the MenuBox finding. Update the README and DECISIONS counts (the mock gives 50,271 parts and 385 lights after item 26; recheck after the joints work).
-3. Merge 5c3 into main. Ask b3 [fdc998] for a slot. Rebuild from main (it carries 5d if merged), then:
-   - diff;
-   - swap (back up to Building_Pre5c3b);
-   - re-gate: joints with the coplanar check, locks, and the walk gate;
-   - capture the fixed core-door reveal from the hall;
-   - rows;
-   - delete the backup;
-   - hand the place back to b3;
-   - report 5j plus 5c3 to the director (uds:/tmp/cc-socks/94026.sock).
-4. End-review notes: north room 4's east bay has no room light; the fin overhang; the exit-sign styles; I10 is built twice.
+- Items 26 to 29 and the gate agent's joints and coplanar work are merged and on main at 666d49f.
+  - Main's offline mock: 50,406 parts, 395 lights: ALL PASS.
+  - Offline joints and coplanar: PASS.
+- b2 asked b3 [fdc998] for the slot and the director is told. On "PLACE YOURS":
+  1. Stop Play, check that _G.buildRun clones DalbitBuild, and rebuild from main.
+  2. Diff, then swap (back up to Building_Pre5c3b; leave Building_Pre5d alone).
+  3. Gate in Studio: joints with coplanar, locks, and the walk gate with HoldOpen.
+  4. Capture the lower and main core-door reveals, UMBRA from the spine, the library wall, and both UMBRA doors from inside.
+  5. Record the rows, delete the backup, and hand the place back to b3.
+  6. Report to the director with the hashes and captures, and the UmbraGold-not-brass note.
+- End-review notes: north room 4's east bay has no room light; the fin overhang; the exit-sign styles; I10 is built twice.
