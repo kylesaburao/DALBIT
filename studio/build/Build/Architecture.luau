@@ -6,20 +6,22 @@
 -- offline test (studio/gates/tests/architecture_test.luau) audits exactly what Architecture.main builds.
 -- Locks (the 5s rule): panelling, skirting, crown, casings, cladding, ceiling services, thresholds, inlays,
 -- sills and shade pockets are fixed to a wall, floor, column or ceiling face: Kit.structural. The door
--- hardware on leaves, the rolled blinds and the mats stay editable. Every piece is decor: none
--- collides, so nothing here restricts players.
+-- hardware on leaves, the rolled blinds and the mats stay editable. Every piece is decor (none collides, so
+-- nothing here restricts players) but the ceiling services, which Fitout.ceilingService builds overhead.
 -- Mirror of studio/build/Build/Architecture.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
+local Facade = require(script.Parent.Facade)
+local Fitout = require(script.Parent.Fitout)
+local Furniture = require(script.Parent.Furniture)
 local Plan, D, F = Kit.Plan, Kit.Detail, Kit.Finish
 
 local Architecture = {}
 
--- Sizes derived from 5c2's block (PANELLING_D, SKIRTING_D, SERVICE_GRILLE), which Kit runs after the 5c3
--- sections, so they are worked out here.
-local PANEL_FACE = D.PANELLING_D + D.PANELLING_SLAT_D -- the slats' face off the wall
-local SKIRT_D = PANEL_FACE + D.SKIRTING_D -- the skirting's depth: past the slats
-local RING_STEP = D.SERVICE_GRILLE / (2 * D.SERVICE_RINGS) -- a diffuser ring in from the one above it
--- Floor-flush pieces (thresholds, inlays, the mat): from the slab's top through the tiles to a step over them.
+-- Sizes derived from 5c2's block (PANELLING_D), which Kit runs after the 5c3 sections, so they are worked out here.
+-- The panelling is PANELLING_D deep, as 5c2's: the backing in its back half, the slats in its front half.
+local SLAT_D = D.PANELLING_D / 2 -- a slat's depth, and the backing's
+local REVEAL_D = SLAT_D / 2 -- a gap's brass line off the backing: half a slat, so it reads in the shadow between them
+-- Floor-flush pieces (inlays, mats): from the slab's top through the tiles to a step over them.
 local Z_FLUSH0, Z_FLUSH1 = Plan.Z_MAIN - D.FINISH_T, Plan.Z_MAIN + D.INLAY_STEP
 
 -- ---------------------------------------------------------------- geometry helpers
@@ -49,17 +51,17 @@ local function subtract(a0, a1, cuts)
 	return out
 end
 
--- A booth's footprint (render_plan.py's booth_bbox): the table's top along its axis, a bench BANQUETTE_GAP off
--- each long side, BANQUETTE_DEPTH deep.
+-- A booth's footprint (render_plan.py's booth_bbox): its table's top along the axis (Furniture.tableGeometry), a
+-- bench BANQUETTE_GAP off each long side, BANQUETTE_DEPTH deep.
 local function boothRect(b)
-	local cx, cy, seats, rot = b[1], b[2], b[3], b[4]
-	local length = Plan.SEAT_PITCH * (seats // 2)
-	local depth = seats == 6 and Plan.TABLE_DEPTH or Plan.TABLE_DEPTH_SMALL
-	local half = depth / 2 + Plan.BANQUETTE_GAP + Plan.BANQUETTE_DEPTH
-	if rot ~= 0 then
-		return { cx - half, cy - length / 2, cx + half, cy + length / 2 }
+	local cx, cy = b[1], b[2]
+	local g = Furniture.tableGeometry(cx, cy, Plan.Z_MAIN, { seats = b[3], rot = b[4] ~= 0 })
+	local half = g.depth / 2 + Plan.BANQUETTE_GAP + Plan.BANQUETTE_DEPTH
+	local hx, hy = g.length / 2, half
+	if b[4] ~= 0 then
+		hx, hy = half, g.length / 2
 	end
-	return { cx - length / 2, cy - half, cx + length / 2, cy + half }
+	return { cx - hx, cy - hy, cx + hx, cy + hy }
 end
 
 -- The first four values of each entry (a plan rect; some lists carry a facing after it).
@@ -176,8 +178,10 @@ end
 -- ---------------------------------------------------------------- the plan as data
 
 -- Piece specs: { kind = "run", chunk, name, points, section, opts, finish (a Kit.Finish key), lock },
--- { kind = "box", chunk, name, r = {x0, y0, z0, x1, y1, z1}, finish, lock } and
--- { kind = "cyl", chunk, name, cx, cy, z0, z1, r, finish, lock }.
+-- { kind = "box", chunk, name, r = {x0, y0, z0, x1, y1, z1}, finish, lock },
+-- { kind = "cyl", chunk, name, cx, cy, z0, z1, r, finish, lock } (upright),
+-- { kind = "tube", chunk, name, a = {x, y, z}, b = {x, y, z}, r, finish, lock } and
+-- { kind = "service", chunk, name, service (Fitout.ceilingService's kind), x, y, z, lock } (Fitout's own parts).
 local Spec = {}
 Spec.__index = Spec
 
@@ -185,17 +189,53 @@ local function newSpec()
 	return setmetatable({ list = {} }, Spec)
 end
 function Spec:run(chunk, name, points, section, finish, lock, opts)
-	table.insert(self.list, { kind = "run", chunk = chunk, name = name, points = points, section = section,
-		opts = opts or {}, finish = finish, lock = lock })
+	table.insert(self.list, {
+		kind = "run",
+		chunk = chunk,
+		name = name,
+		points = points,
+		section = section,
+		opts = opts or {},
+		finish = finish,
+		lock = lock,
+	})
 end
 function Spec:box(chunk, name, x0, y0, z0, x1, y1, z1, finish, lock)
-	table.insert(self.list, { kind = "box", chunk = chunk, name = name,
-		r = { math.min(x0, x1), math.min(y0, y1), math.min(z0, z1), math.max(x0, x1), math.max(y0, y1),
-			math.max(z0, z1) }, finish = finish, lock = lock })
+	table.insert(self.list, {
+		kind = "box",
+		chunk = chunk,
+		name = name,
+		r = {
+			math.min(x0, x1),
+			math.min(y0, y1),
+			math.min(z0, z1),
+			math.max(x0, x1),
+			math.max(y0, y1),
+			math.max(z0, z1),
+		},
+		finish = finish,
+		lock = lock,
+	})
 end
 function Spec:cyl(chunk, name, cx, cy, z0, z1, r, finish, lock)
-	table.insert(self.list, { kind = "cyl", chunk = chunk, name = name, cx = cx, cy = cy, z0 = z0, z1 = z1, r = r,
-		finish = finish, lock = lock })
+	table.insert(self.list, {
+		kind = "cyl",
+		chunk = chunk,
+		name = name,
+		cx = cx,
+		cy = cy,
+		z0 = z0,
+		z1 = z1,
+		r = r,
+		finish = finish,
+		lock = lock,
+	})
+end
+function Spec:tube(chunk, name, a, b, r, finish, lock)
+	table.insert(
+		self.list,
+		{ kind = "tube", chunk = chunk, name = name, a = a, b = b, r = r, finish = finish, lock = lock }
+	)
 end
 -- A box along segment s from along a0 to a1, o0..o1 into the room off its face, z0..z1.
 function Spec:segBox(chunk, name, s, a0, a1, o0, o1, z0, z1, finish, lock)
@@ -305,13 +345,31 @@ local function mullionDetail(S)
 			table.insert(sills, cut)
 		end
 		for _, p in splitPath(sills) do
-			S:run(chunk, "Sill", centreLine(p, D.SILL_D / 2), { across = D.SILL_D, z0 = zM, z1 = zM + D.SILL_H },
-				"Sill", true)
+			S:run(
+				chunk,
+				"Sill",
+				centreLine(p, D.SILL_D / 2),
+				{ across = D.SILL_D, z0 = zM, z1 = zM + D.SILL_H },
+				"Sill",
+				true
+			)
 		end
-		S:run(chunk, "ShadePocket", centreLine(path, D.POCKET_D / 2), { across = D.POCKET_D, z0 = zPocket, z1 = zS },
-			"ShadePocket", true)
-		S:run(chunk, "Blind", centreLine(path, D.POCKET_D / 2),
-			{ across = D.BLIND_ROLL, z0 = zPocket - D.BLIND_ROLL, z1 = zPocket }, "Blind", false)
+		S:run(
+			chunk,
+			"ShadePocket",
+			centreLine(path, D.POCKET_D / 2),
+			{ across = D.POCKET_D, z0 = zPocket, z1 = zS },
+			"ShadePocket",
+			true
+		)
+		S:run(
+			chunk,
+			"Blind",
+			centreLine(path, D.POCKET_D / 2),
+			{ across = D.BLIND_ROLL, z0 = zPocket - D.BLIND_ROLL, z1 = zPocket },
+			"Blind",
+			false
+		)
 	end
 end
 
@@ -323,8 +381,14 @@ end
 local function panelled(S, path)
 	local zM = Plan.Z_MAIN
 	local zSkirt = zM + D.SKIRTING_H
-	S:run("Skirting", "Skirting", centreLine(path, SKIRT_D / 2), { across = SKIRT_D, z0 = zM, z1 = zSkirt },
-		"Skirting", true)
+	S:run(
+		"Skirting",
+		"Skirting",
+		centreLine(path, D.SKIRTING_D / 2),
+		{ across = D.SKIRTING_D, z0 = zM, z1 = zSkirt },
+		"Skirting",
+		true
+	)
 	local groups, g = {}, nil
 	for _, s in path do
 		if g and g.h == s.h then
@@ -343,22 +407,58 @@ local function panelled(S, path)
 			}
 		end
 		local zCap = zM + grp.h - D.PANELLING_CAP_H
-		S:run("Panelling", "Backing", centreLine(grp.segs, D.PANELLING_D / 2),
-			{ across = D.PANELLING_D, z0 = zSkirt, z1 = zCap }, "PanelBack", true, ends(D.PANELLING_D))
-		S:run("Panelling", "Cap", centreLine(grp.segs, PANEL_FACE / 2),
-			{ across = PANEL_FACE, z0 = zCap, z1 = zM + grp.h }, "ArchTrim", true, ends(PANEL_FACE))
+		S:run(
+			"Panelling",
+			"Backing",
+			centreLine(grp.segs, SLAT_D / 2),
+			{ across = SLAT_D, z0 = zSkirt, z1 = zCap },
+			"PanelBack",
+			true,
+			ends(SLAT_D)
+		)
+		S:run(
+			"Panelling",
+			"Cap",
+			centreLine(grp.segs, D.PANELLING_D / 2),
+			{ across = D.PANELLING_D, z0 = zCap, z1 = zM + grp.h },
+			"ArchTrim",
+			true,
+			ends(D.PANELLING_D)
+		)
 		for _, s in grp.segs do
 			local lo, hi = math.min(s.a0, s.a1), math.max(s.a0, s.a1)
 			local n = math.max(1, math.floor((hi - lo) / D.PANELLING_PITCH + 0.5))
 			local pitch = (hi - lo) / n
 			for k = 1, n do
 				local a = lo + (k - 0.5) * pitch
-				S:segBox("Panelling", "Slat", s, a - D.PANELLING_SLAT / 2, a + D.PANELLING_SLAT / 2, D.PANELLING_D,
-					PANEL_FACE, zSkirt, zCap, "PanelSlat", true)
+				S:segBox(
+					"Panelling",
+					"Slat",
+					s,
+					a - D.PANELLING_SLAT / 2,
+					a + D.PANELLING_SLAT / 2,
+					SLAT_D,
+					D.PANELLING_D,
+					zSkirt,
+					zCap,
+					"PanelSlat",
+					true
+				)
 				if k < n then
 					local r = a + pitch / 2
-					S:segBox("Panelling", "Reveal", s, r - D.PANELLING_REVEAL / 2, r + D.PANELLING_REVEAL / 2,
-						D.PANELLING_D, D.PANELLING_D + D.PANELLING_REVEAL_D, zSkirt, zCap, "ArchTrim", true)
+					S:segBox(
+						"Panelling",
+						"Reveal",
+						s,
+						r - D.PANELLING_REVEAL / 2,
+						r + D.PANELLING_REVEAL / 2,
+						SLAT_D,
+						SLAT_D + REVEAL_D,
+						zSkirt,
+						zCap,
+						"ArchTrim",
+						true
+					)
 				end
 			end
 		end
@@ -377,8 +477,14 @@ local function casing(S, name, s, a0, a1, depth, finish)
 		return { p[1], p[2], z }
 	end
 	local normal = s.axis == "x" and { 0, s.out, 0 } or { s.out, 0, 0 }
-	S:run("Casings", name, { pt(lo, zM), pt(lo, zHead), pt(hi, zHead), pt(hi, zM) },
-		{ across = w, depth = depth, normal = normal }, finish, true)
+	S:run(
+		"Casings",
+		name,
+		{ pt(lo, zM), pt(lo, zHead), pt(hi, zHead), pt(hi, zM) },
+		{ across = w, depth = depth, normal = normal },
+		finish,
+		true
+	)
 end
 
 -- I2, I3 and the casings on the panelled faces: the core's (hall builds on its south face, its west face south of
@@ -399,7 +505,7 @@ local function walls(S)
 	table.insert(against, Plan.WINE_WALL)
 	for _, s in core do
 		for _, r in against do
-			local span = touching(s, r, SKIRT_D)
+			local span = touching(s, r, D.SKIRTING_D)
 			if span then
 				table.insert(s.cuts, span)
 			end
@@ -409,10 +515,24 @@ local function walls(S)
 	-- inner face round the corner onto the east wall's passage face, which the kitchen door's casing interrupts
 	local x0 = Plan.GLASS_IN + D.MULLION_D / 2 + D.SILL_D
 	local kitchen = {
-		{ axis = "x", c = K[2], out = -1, a0 = x0, a1 = K[3], h = Plan.KITCHEN_COUNTER_H,
-			cuts = { { Plan.BUTCHER[1], Plan.BUTCHER[3] } } },
-		{ axis = "y", c = K[3], out = 1, a0 = K[2], a1 = K[4], h = math.min(h, Plan.KITCHEN_WALL_H),
-			cuts = { { kd[1] - cw, kd[2] + cw } } },
+		{
+			axis = "x",
+			c = K[2],
+			out = -1,
+			a0 = x0,
+			a1 = K[3],
+			h = Plan.KITCHEN_COUNTER_H,
+			cuts = { { Plan.BUTCHER[1], Plan.BUTCHER[3] } },
+		},
+		{
+			axis = "y",
+			c = K[3],
+			out = 1,
+			a0 = K[2],
+			a1 = K[4],
+			h = math.min(h, Plan.KITCHEN_WALL_H),
+			cuts = { { kd[1] - cw, kd[2] + cw } },
+		},
 	}
 	for _, set in { core, kitchen } do
 		for _, p in splitPath(set) do
@@ -421,14 +541,24 @@ local function walls(S)
 	end
 	-- the casings: the core door's on the bare south face; the service lift's and the kitchen door's on panelled
 	-- faces, standing past the skirting
-	casing(S, "CoreDoorCasing", { axis = "x", c = C[2], out = -1 }, Plan.CORE_DOOR[1], Plan.CORE_DOOR[2],
-		D.CASING_PROUD, "ArchTrim")
-	casing(S, "ServiceLiftCasing", core[3], svc[1], svc[2], SKIRT_D + D.CASING_PROUD, "ServiceCasing")
-	casing(S, "KitchenDoorCasing", kitchen[2], kd[1], kd[2], SKIRT_D + D.CASING_PROUD, "ArchTrim")
+	casing(
+		S,
+		"CoreDoorCasing",
+		{ axis = "x", c = C[2], out = -1 },
+		Plan.CORE_DOOR[1],
+		Plan.CORE_DOOR[2],
+		D.CASING_PROUD,
+		"ArchTrim"
+	)
+	casing(S, "ServiceLiftCasing", core[3], svc[1], svc[2], D.SKIRTING_D + D.CASING_PROUD, "ServiceCasing")
+	casing(S, "KitchenDoorCasing", kitchen[2], kd[1], kd[2], D.SKIRTING_D + D.CASING_PROUD, "ArchTrim")
 	-- the crown: a closed ring round the core's outer faces under the soffit
 	local o = D.CROWN_D / 2
 	S:run("Crown", "Crown", {
-		{ C[1] - o, C[2] - o }, { C[3] + o, C[2] - o }, { C[3] + o, C[4] + o }, { C[1] - o, C[4] + o },
+		{ C[1] - o, C[2] - o },
+		{ C[3] + o, C[2] - o },
+		{ C[3] + o, C[4] + o },
+		{ C[1] - o, C[4] + o },
 	}, { across = D.CROWN_D, z0 = Plan.Z_SOFFIT - D.CROWN_H, z1 = Plan.Z_SOFFIT }, "Crown", true, { closed = true })
 end
 
@@ -444,119 +574,228 @@ local function hardware(S)
 	local t, hl = D.HARDWARE_T, D.DOOR_PULL_L / 2
 	local C, cd = Plan.CORE, Plan.CORE_DOOR
 	local mid = C[2] + Plan.CORE_WALL / 2
-	S:box("DoorHardware", "EdgePull", cd[1], mid - D.LEAF_T / 2, zc - hl, cd[1] + D.RECESS, mid + D.LEAF_T / 2,
-		zc + hl, "ArchTrim", false)
-	S:box("DoorHardware", "EdgePull", cd[2] - D.RECESS, mid - D.LEAF_T / 2, zc - hl, cd[2], mid + D.LEAF_T / 2,
-		zc + hl, "ArchTrim", false)
+	S:box(
+		"DoorHardware",
+		"EdgePull",
+		cd[1],
+		mid - D.LEAF_T / 2,
+		zc - hl,
+		cd[1] + D.RECESS,
+		mid + D.LEAF_T / 2,
+		zc + hl,
+		"ArchTrim",
+		false
+	)
+	S:box(
+		"DoorHardware",
+		"EdgePull",
+		cd[2] - D.RECESS,
+		mid - D.LEAF_T / 2,
+		zc - hl,
+		cd[2],
+		mid + D.LEAF_T / 2,
+		zc + hl,
+		"ArchTrim",
+		false
+	)
 	-- the kitchen leaf: parked flat on the wall's kitchen face beyond its a1 jamb (Systems.Main)
 	local kd = Plan.KITCHEN_DOOR
 	local xFace = Plan.KITCHEN[3] - Plan.ROOM_WALL - D.LEAF_T
 	local y0, y1 = kd[2], kd[2] + (kd[2] - kd[1])
-	S:box("DoorHardware", "KickPlate", xFace - t, y0 + D.SEAM_W, zM, xFace, y1 - D.SEAM_W, zM + D.KICK_PLATE_DOOR,
-		"ArchTrim", false)
+	S:box(
+		"DoorHardware",
+		"KickPlate",
+		xFace - t,
+		y0 + D.SEAM_W,
+		zM,
+		xFace,
+		y1 - D.SEAM_W,
+		zM + D.KICK_PLATE_DOOR,
+		"ArchTrim",
+		false
+	)
 	local yp = y1 - D.DOOR_PULL_IN
-	S:box("DoorHardware", "PushPlate", xFace - t, yp - D.PUSH_PLATE_W / 2, zc - D.PUSH_PLATE_H / 2, xFace,
-		yp + D.PUSH_PLATE_W / 2, zc + D.PUSH_PLATE_H / 2, "ArchTrim", false)
+	S:box(
+		"DoorHardware",
+		"PushPlate",
+		xFace - t,
+		yp - D.PUSH_PLATE_W / 2,
+		zc - D.PUSH_PLATE_H / 2,
+		xFace,
+		yp + D.PUSH_PLATE_W / 2,
+		zc + D.PUSH_PLATE_H / 2,
+		"ArchTrim",
+		false
+	)
 	-- the fire door: closed on the lobby back wall's centre line
 	local fd = Plan.FIRE_DOOR_MAIN
 	local yLeaf = Plan.LOBBY[4] + Plan.LOBBY_WALL / 2 - D.LEAF_T / 2
-	S:box("DoorHardware", "KickPlate", fd[1] + D.SEAM_W, yLeaf - t, zM, fd[2] - D.SEAM_W, yLeaf,
-		zM + D.KICK_PLATE_DOOR, "ArchTrim", false)
+	S:box(
+		"DoorHardware",
+		"KickPlate",
+		fd[1] + D.SEAM_W,
+		yLeaf - t,
+		zM,
+		fd[2] - D.SEAM_W,
+		yLeaf,
+		zM + D.KICK_PLATE_DOOR,
+		"ArchTrim",
+		false
+	)
 	local b = D.PANIC_BRACKET
 	local xa, xb = fd[1] + D.DOOR_PULL_IN, fd[2] - D.DOOR_PULL_IN
 	local yBar = yLeaf - D.DOOR_PULL_SET
 	for _, x in { xa, xb } do
-		S:box("DoorHardware", "PushBarBracket", x - b / 2, yBar - t, zc - b / 2, x + b / 2, yLeaf, zc + b / 2,
-			"ArchTrim", false)
+		S:box(
+			"DoorHardware",
+			"PushBarBracket",
+			x - b / 2,
+			yBar - t,
+			zc - b / 2,
+			x + b / 2,
+			yLeaf,
+			zc + b / 2,
+			"ArchTrim",
+			false
+		)
 	end
 	S:box("DoorHardware", "PushBar", xa + b / 2, yBar - t, zc - t, xb - b / 2, yBar + t, zc + t, "ArchTrim", false)
-	-- the sliding openings' parked panels (Systems.Portal: Facade.glassLine with its panels PANEL_OFFSET on the
-	-- lines' west side): per door the lo panel ends at the lo jamb, the hi panel starts at the hi jamb
-	local g = D.GLASS_T / 2
+	-- the sliding openings' parked panels (Facade.parkedPanels on the portal's glass lines, as Systems.Portal builds
+	-- them: panels on the lines' west side): a round pull bar on two standoffs up each face of the leading stile, as
+	-- the glass bar's leaves below
+	local h, set, pr = D.MULLION_D / 2, D.DOOR_PULL_SET, D.DOOR_PULL_R
 	for _, o in { { Plan.INT_X, Plan.PORTAL_DOOR }, { Plan.PORTAL_X1, Plan.WING_DOOR } } do
-		local x = o[1] - Plan.PANEL_OFFSET
-		for _, y in { o[2][1] - D.DOOR_PULL_IN, o[2][2] + D.DOOR_PULL_IN } do
-			for _, side in { -1, 1 } do
-				local xg, xp = x + side * g, x + side * (g + D.DOOR_PULL_SET)
-				S:box("DoorHardware", "PullBar", xp - t, y - t, zc - hl, xp + t, y + t, zc + hl, "ArchTrim", false)
-				for _, z in { zc - hl + t, zc + hl - t } do
-					S:box("DoorHardware", "PullStandoff", xg, y - t / 2, z - t / 2, xp - side * t, y + t / 2,
-						z + t / 2, "ArchTrim", false)
+		local line = { axis = "y", c = o[1], a0 = 0, a1 = Plan.PLATE, lo = "S", hi = "N" }
+		for _, q in Facade.parkedPanels(line, o[2], { panelSide = -1 }) do
+			local lead = q.p0 >= o[2][2] and q.p0 + D.MULLION / 2 or q.p1 - D.MULLION / 2
+			for _, out in { -1, 1 } do
+				local face = line.c + q.off + out * h
+				S:tube(
+					"DoorHardware",
+					"PullBar",
+					{ face + out * set, lead, zc - hl },
+					{ face + out * set, lead, zc + hl },
+					pr,
+					"ArchTrim",
+					false
+				)
+				for _, z in { zc - hl + pr, zc + hl - pr } do
+					S:tube(
+						"DoorHardware",
+						"PullStandoff",
+						{ face, lead, z },
+						{ face + out * set, lead, z },
+						pr / 2,
+						"ArchTrim",
+						false
+					)
 				end
 			end
 		end
 	end
 end
 
--- I9: a brass strip flush with the floor across each opening: the core door (on the lobby floor's edge), the
--- kitchen door, the sliding openings (on their glass lines), and the closed service-lift and fire doors (from the
--- wall's face to the leaf, where the floor stops in the opening).
+-- I9: a brass strip THRESHOLD_T on the tiles across each opening, as deep as what it passes through: the core
+-- door's wall, the kitchen door's wall, the sliding openings' jambs (on their glass lines); and flush with the floor
+-- from the wall's face to the leaf in the closed service-lift and fire doors, where the floor stops in the opening.
 local function thresholds(S)
-	local C = Plan.CORE
-	local w = D.THRESHOLD_W
-	local function strip(name, axis, c, a0, a1, across)
+	local C, zM = Plan.CORE, Plan.Z_MAIN
+	local zOn, zIn = { zM, zM + D.THRESHOLD_T }, { zM - D.FINISH_T, zM }
+	local function strip(name, axis, c0, c1, a0, a1, z)
+		local c = (c0 + c1) / 2
 		local p0 = axis == "x" and { a0, c } or { c, a0 }
 		local p1 = axis == "x" and { a1, c } or { c, a1 }
-		S:run("Thresholds", name, { p0, p1 }, { across = across, z0 = Z_FLUSH0, z1 = Z_FLUSH1 }, "ArchTrim", true)
+		S:run("Thresholds", name, { p0, p1 }, { across = math.abs(c1 - c0), z0 = z[1], z1 = z[2] }, "ArchTrim", true)
 	end
-	strip("Threshold_CoreDoor", "x", C[2], Plan.CORE_DOOR[1], Plan.CORE_DOOR[2], w)
-	strip("Threshold_Kitchen", "y", Plan.KITCHEN[3] - Plan.ROOM_WALL / 2, Plan.KITCHEN_DOOR[1], Plan.KITCHEN_DOOR[2], w)
-	strip("Threshold_Portal", "y", Plan.INT_X, Plan.PORTAL_DOOR[1], Plan.PORTAL_DOOR[2], w)
-	strip("Threshold_Wing", "y", Plan.PORTAL_X1, Plan.WING_DOOR[1], Plan.WING_DOOR[2], w)
+	local cd, kd = Plan.CORE_DOOR, Plan.KITCHEN_DOOR
+	strip("Threshold_CoreDoor", "x", C[2], C[2] + Plan.CORE_WALL, cd[1], cd[2], zOn)
+	strip("Threshold_Kitchen", "y", Plan.KITCHEN[3] - Plan.ROOM_WALL, Plan.KITCHEN[3], kd[1], kd[2], zOn)
+	local h = D.MULLION_D / 2
+	strip("Threshold_Portal", "y", Plan.INT_X - h, Plan.INT_X + h, Plan.PORTAL_DOOR[1], Plan.PORTAL_DOOR[2], zOn)
+	strip("Threshold_Wing", "y", Plan.PORTAL_X1 - h, Plan.PORTAL_X1 + h, Plan.WING_DOOR[1], Plan.WING_DOOR[2], zOn)
 	local reveal = Plan.CORE_WALL / 2 - D.LEAF_T / 2
-	strip("Threshold_ServiceLift", "y", C[1] + reveal / 2, Plan.SVC_DOOR_MAIN[1], Plan.SVC_DOOR_MAIN[2], reveal)
+	strip("Threshold_ServiceLift", "y", C[1], C[1] + reveal, Plan.SVC_DOOR_MAIN[1], Plan.SVC_DOOR_MAIN[2], zIn)
 	local fire = Plan.LOBBY_WALL / 2 - D.LEAF_T / 2
-	strip("Threshold_FireDoor", "x", Plan.LOBBY[4] + fire / 2, Plan.FIRE_DOOR_MAIN[1], Plan.FIRE_DOOR_MAIN[2], fire)
+	strip(
+		"Threshold_FireDoor",
+		"x",
+		Plan.LOBBY[4],
+		Plan.LOBBY[4] + fire,
+		Plan.FIRE_DOOR_MAIN[1],
+		Plan.FIRE_DOOR_MAIN[2],
+		zIn
+	)
 end
 
 -- A closed ring of line width w round the inside of plan rect r, its outer faces on r, from Z_FLUSH0 to z1.
 local function ring(S, name, r, w, z1)
 	local o = w / 2
-	S:run("Inlays", name, { { r[1] + o, r[2] + o }, { r[3] - o, r[2] + o }, { r[3] - o, r[4] - o }, { r[1] + o, r[4] - o } },
-		{ across = w, z0 = Z_FLUSH0, z1 = z1 }, "ArchTrim", true, { closed = true })
+	S:run(
+		"Inlays",
+		name,
+		{ { r[1] + o, r[2] + o }, { r[3] - o, r[2] + o }, { r[3] - o, r[4] - o }, { r[1] + o, r[4] - o } },
+		{ across = w, z0 = Z_FLUSH0, z1 = z1 },
+		"ArchTrim",
+		true,
+		{ closed = true }
+	)
 end
 
--- Entrance inlays, flush with the floor, on both sides of both sliding openings, each up to INLAY_D deep beside its
--- threshold and clear of the benches and stations there: an outer brass ring round a black-stone field, an inner
--- ring one step higher round the centre (the warm stone on the portal side, a mat on the inner side, where people
--- come in from the open air). The core door's mat in a brass ring, in front of the door on the hall side.
+-- Entrance inlays, flush with the floor, one across each sliding opening, INLAY_D deep either side of its threshold
+-- and clear of the benches and stations there: an outer brass ring round the whole, a black-stone field each side of
+-- the threshold, and on each side an inner ring one step higher round the centre, INLAY_BORDER in (the warm stone on
+-- the portal side, a mat on the inner side, where people come in from the open air). The core door's mat in a brass
+-- ring, in front of the door on the hall side.
 local function inlays(S)
-	local hw = D.THRESHOLD_W / 2
+	local hw = D.MULLION_D / 2 -- the sliding openings' thresholds' half depth
 	local pieces = rects(Plan.DINING_BENCHES)
 	for _, r in rects(Plan.STATIONS) do
 		table.insert(pieces, r)
 	end
-	local l, li, b = D.INLAY_LINE, D.INLAY_INNER, D.INLAY_BORDER
+	local l, li, b, d = D.INLAY_LINE, D.INLAY_INNER, D.INLAY_BORDER, D.INLAY_D
 	local z2 = Z_FLUSH1 + D.INLAY_STEP
 	for _, o in { { Plan.INT_X, Plan.PORTAL_DOOR, -1 }, { Plan.PORTAL_X1, Plan.WING_DOOR, 1 } } do
 		local x, door, indoor = o[1], o[2], o[3]
+		local cuts = {}
+		for _, r in pieces do
+			if r[1] < x + hw + d and r[3] > x - hw - d then
+				table.insert(cuts, { r[2], r[4] })
+			end
+		end
+		local best
+		for _, sp in subtract(door[1], door[2], cuts) do
+			if not best or sp[2] - sp[1] > best[2] - best[1] then
+				best = sp
+			end
+		end
+		local y0, y1 = best[1], best[2]
+		ring(S, "InlayLine", { x - hw - d, y0, x + hw + d, y1 }, l, Z_FLUSH1)
 		for _, side in { -1, 1 } do
-			local xa, xb = x + side * hw, x + side * (hw + D.INLAY_D)
-			local x0, x1 = math.min(xa, xb), math.max(xa, xb)
-			local cuts = {}
-			for _, r in pieces do
-				if r[1] < x1 and r[3] > x0 then
-					table.insert(cuts, { r[2], r[4] })
-				end
+			local function across(a0, a1)
+				local xa, xb = x + side * a0, x + side * a1
+				return math.min(xa, xb), math.max(xa, xb)
 			end
-			local best
-			for _, sp in subtract(door[1], door[2], cuts) do
-				if not best or sp[2] - sp[1] > best[2] - best[1] then
-					best = sp
-				end
-			end
-			local r = { x0, best[1], x1, best[2] }
-			ring(S, "InlayLine", r, l, Z_FLUSH1)
-			S:box("Inlays", "InlayField", r[1] + l, r[2] + l, Z_FLUSH0, r[3] - l, r[4] - l, Z_FLUSH1, "InlayField", true)
-			local ri = { r[1] + b, r[2] + b, r[3] - b, r[4] - b }
-			ring(S, "InlayInner", ri, li, z2)
+			local f0, f1 = across(hw, hw + d - l)
+			S:box("Inlays", "InlayField", f0, y0 + l, Z_FLUSH0, f1, y1 - l, Z_FLUSH1, "InlayField", true)
+			local i0, i1 = across(hw + b, hw + d - b)
+			ring(S, "InlayInner", { i0, y0 + b, i1, y1 - b }, li, z2)
 			local mat = side == indoor
-			S:box("Inlays", mat and "Mat" or "InlayCentre", ri[1] + li, ri[2] + li, Z_FLUSH0, ri[3] - li, ri[4] - li, z2,
-				mat and "Mat" or "InlayCentre", not mat)
+			S:box(
+				"Inlays",
+				mat and "Mat" or "InlayCentre",
+				i0 + li,
+				y0 + b + li,
+				Z_FLUSH0,
+				i1 - li,
+				y1 - b - li,
+				z2,
+				mat and "Mat" or "InlayCentre",
+				not mat
+			)
 		end
 	end
 	local C, cd = Plan.CORE, Plan.CORE_DOOR
-	local r = { cd[1], C[2] - hw - D.ENTRANCE_MAT_D, cd[2], C[2] - hw }
+	local r = { cd[1], C[2] - D.ENTRANCE_MAT_D, cd[2], C[2] }
 	ring(S, "MatLine", r, l, Z_FLUSH1)
 	S:box("Inlays", "Mat", r[1] + l, r[2] + l, Z_FLUSH0, r[3] - l, r[4] - l, Z_FLUSH1, "Mat", false)
 end
@@ -589,13 +828,29 @@ local function cladding(S)
 	-- the bands' centre line, half their width off the cross's faces, round its twelve corners
 	local ai, si = Plan.CROSS_ARM / 2 + p / 2, Plan.CROSS_SPAN / 2 + p / 2
 	local outline = {
-		{ cx + si, cy - ai }, { cx + si, cy + ai }, { cx + ai, cy + ai }, { cx + ai, cy + si }, { cx - ai, cy + si },
-		{ cx - ai, cy + ai }, { cx - si, cy + ai }, { cx - si, cy - ai }, { cx - ai, cy - ai }, { cx - ai, cy - si },
-		{ cx + ai, cy - si }, { cx + ai, cy - ai },
+		{ cx + si, cy - ai },
+		{ cx + si, cy + ai },
+		{ cx + ai, cy + ai },
+		{ cx + ai, cy + si },
+		{ cx - ai, cy + si },
+		{ cx - ai, cy + ai },
+		{ cx - si, cy + ai },
+		{ cx - si, cy - ai },
+		{ cx - ai, cy - ai },
+		{ cx - ai, cy - si },
+		{ cx + ai, cy - si },
+		{ cx + ai, cy - ai },
 	}
 	for _, band in bands do
-		S:run("ColumnCladding", "CrossBand", outline, { across = p, z0 = band[1], z1 = band[2] }, "ArchTrim", true,
-			{ closed = true })
+		S:run(
+			"ColumnCladding",
+			"CrossBand",
+			outline,
+			{ across = p, z0 = band[1], z1 = band[2] },
+			"ArchTrim",
+			true,
+			{ closed = true }
+		)
 	end
 end
 
@@ -615,8 +870,14 @@ function Architecture.servicePoints()
 	table.insert(skip, { cx - s, cy - a, cx + s, cy + a })
 	local rods = {}
 	for _, list in
-		{ Plan.DINING_SOUTH, Plan.DINING_NORTH, Plan.DINING_NORTH_BANQUETTE, Plan.DINING_WING, Plan.DINING_BOOTHS,
-			Plan.DINING_SOBANS }
+		{
+			Plan.DINING_SOUTH,
+			Plan.DINING_NORTH,
+			Plan.DINING_NORTH_BANQUETTE,
+			Plan.DINING_WING,
+			Plan.DINING_BOOTHS,
+			Plan.DINING_SOBANS,
+		}
 	do
 		for _, t in list do
 			table.insert(rods, { t[1], t[2] })
@@ -667,34 +928,23 @@ function Architecture.servicePoints()
 	return out
 end
 
--- I6 fixtures, plain square blocks hanging from the ceiling plane: half the points a sprinkler (a plate and its
--- head), the rest in turn a smoke detector (a body and its lens), a speaker (three stepped squares: trim, grille,
--- cap) and a supply diffuser (SERVICE_RINGS stepped squares, metal and grille in turn). A chunk per grid row.
+-- I6 fixtures (Fitout.ceilingService, as HWA lower's): half the points a sprinkler, the rest in turn a supply
+-- diffuser, a speaker and a smoke detector. A chunk per grid row.
+local SERVICE_KINDS = { "diffuser", "speaker", "detector" }
 local function services(S)
-	local t = D.SERVICE_T
 	for _, p in Architecture.servicePoints() do
-		local x, y, zc, i, j = p[1], p[2], p[3], p[4], p[5]
-		local chunk = "Services_" .. j
-		local function square(name, side, z0, z1, finish)
-			S:box(chunk, name, x - side / 2, y - side / 2, z0, x + side / 2, y + side / 2, z1, finish, true)
-		end
-		if (i + j) % 2 == 0 then
-			square("Sprinkler", 2 * D.SERVICE_R, zc - t, zc, "ServiceMetal")
-			square("SprinklerHead", D.SERVICE_R, zc - t - D.SERVICE_HEAD, zc - t, "ServiceMetal")
-		else
-			local kind = ((i + j - 1) // 2) % 3
-			if kind == 0 then
-				square("Detector", 2 * D.SERVICE_R, zc - 2 * t, zc, "Detector")
-				square("DetectorLens", D.SERVICE_R, zc - 3 * t, zc - 2 * t, "Detector")
-			else
-				local rings = kind == 1 and D.SERVICE_RINGS - 1 or D.SERVICE_RINGS
-				local name = kind == 1 and "Speaker" or "Diffuser"
-				for k = 0, rings - 1 do
-					square(name, D.SERVICE_GRILLE - 2 * k * RING_STEP, zc - (k + 1) * t, zc - k * t,
-						k % 2 == 0 and "ServiceMetal" or "ServiceGrille")
-				end
-			end
-		end
+		local i, j = p[4], p[5]
+		local kind = (i + j) % 2 == 0 and "sprinkler" or SERVICE_KINDS[((i + j - 1) // 2) % #SERVICE_KINDS + 1]
+		table.insert(S.list, {
+			kind = "service",
+			chunk = "Services_" .. j,
+			name = "Service_" .. p[1] .. "_" .. p[2],
+			service = kind,
+			x = p[1],
+			y = p[2],
+			z = p[3],
+			lock = true,
+		})
 	end
 end
 
@@ -725,6 +975,7 @@ function Architecture.main(f)
 		table.insert(chunks[p.chunk], p)
 	end
 	local opts = { decor = true }
+	local serviceFinish = { trim = F.ServiceTrim, body = F.ServiceBody, grille = F.ServiceGrille }
 	for _, name in order do
 		local m, flush = Kit.chunk(name)
 		for _, p in chunks[name] do
@@ -737,8 +988,18 @@ function Architecture.main(f)
 			elseif p.kind == "box" then
 				local r = p.r
 				parts = { Kit.box(m, p.name, r[1], r[2], r[3], r[4], r[5], r[6], finish, opts) }
-			else
+			elseif p.kind == "cyl" then
 				parts = { Kit.cylinder(m, p.name, p.cx, p.cy, p.z0, p.z1, p.r, finish, opts) }
+			elseif p.kind == "tube" then
+				local a, b = p.a, p.b
+				parts = { Kit.tube(m, p.name, a[1], a[2], a[3], b[1], b[2], b[3], p.r, finish, opts) }
+			else
+				-- Fitout.ceilingService builds and locks its own parts (fixed to the ceiling face), as HWA lower's
+				local service = Instance.new("Model")
+				service.Name = p.name
+				Fitout.ceilingService(service, p.service, p.x, p.y, p.z, serviceFinish)
+				service.Parent = m
+				parts = {}
 			end
 			if p.lock then
 				for _, part in parts do
