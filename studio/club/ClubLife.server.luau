@@ -18,7 +18,7 @@
 -- Walking uses PathfindingService (AgentRadius from Kit, no jumping; the pit is reached by its steps). A walker with
 -- no progress for BlockedTime re-plans; truly stuck (no path, or no progress for StuckTime) it tries another seat or
 -- spot; stuck on every try for a spot, or stuck walking back to its own, it is reset onto the spot, the reason warned:
--- the only time an NPC moves without walking after it spawns. A walker making progress is never reset, however long it takes. A walker steps aside from a
+-- the only time an NPC moves without walking after it spawns, besides a sitter's slide along a bench. A walker making progress is never reset, however long it takes. A walker steps aside from a
 -- player just ahead of it.
 --
 -- While it dances a dancer drifts: every DriftGap seconds it walks at DriftSpeed to a free spot DriftReach from its
