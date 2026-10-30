@@ -58,7 +58,10 @@ connect: Building and DalbitContext snapshots unchanged). Never add the building
 (`Workspace.Dalbit.*`), its backups, Lighting, SoundService, StarterPlayer, or any other service
 or instance: the building is built by `Build.building` and checked by its snapshot, never synced
 from files. Rojo reloads a changed project tree only on a restart of `rojo serve` and a new
-Connect. Any further change to this rule needs the user's yes.
+Connect. The symlink needs a checkout that keeps symlinks (git `core.symlinks` true; macOS does):
+without them the file holds the path text and Rojo would push that as the README. Rojo watches
+the symlink's path, not its target: if a README edit doesn't reach the place, run
+`touch -h studio/readme/README.server.lua`, then confirm by checksum. Any further change to this rule needs the user's yes.
 
 ## Offline proof
 

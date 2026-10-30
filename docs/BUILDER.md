@@ -129,8 +129,9 @@ fails:
    ("ROJO CONNECT NEEDED"), which relays it and the reply. A director
    message is not the user's yes.
 5. **Verify.** Read-only: the session lock is present, every mapped
-   script still matches its mirror, and the Building snapshot is
-   unchanged. Record "Rojo connected" in the phase notes.
+   script (the README included) still matches its mirror, and the Building
+   and DalbitContext snapshots are unchanged (Workspace is mapped for the
+   README; `$ignoreUnknownInstances` is what keeps Rojo off the rest). Record "Rojo connected" in the phase notes.
 
 Until Rojo is connected, push no modules and build nothing that depends on
 a module change. Never retype modules through a tool call as a stand-in.
