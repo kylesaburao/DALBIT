@@ -157,7 +157,8 @@ A ride (client, from a lift lobby):
 2. Poll `game.ReplicatedStorage.DalbitLifts.Cars` for a car with `Floor` this floor and `DoorState` Open; `PivotTo`
    into its `Cab` (`workspace.DalbitLifts[car]:FindFirstChild("Cab", true)`).
 3. Wait for `LocalPlayer:GetAttribute("LiftCar")` to name the car; `PlayerGui.LiftHud.Enabled` is true.
-4. `game.ReplicatedStorage.DalbitLifts.LiftRequest:FireServer(car, "Floor", dest)`.
+4. `game.ReplicatedStorage.DalbitLifts.LiftRequest:FireServer(carName, "Floor", dest)`, with `carName` the car's
+   name as a string (the server ignores an Instance).
 
 Pass: DoorState goes Closing, Closed, and `Riding` true with `RideTo` dest; the doors open at dest about
 `RideDuration` after `RideT0` (`Kit.Lifts.RideFar` for a far ride, `RideNear` between 150 and 151); the root rises or
@@ -373,7 +374,7 @@ Calls and the characters' root Y read back):
 1. **A ride from every floor to every floor**: G, 150, 151, 181, each to the other three (12 rides). Walk a player to a
    bank's call panel (`character_navigation`), press its prompt (`user_keyboard_input` E), wait for a car's DoorState
    Open, walk in, choose the floor on the HUD (`user_mouse_input`, or from the client:
-   `game.ReplicatedStorage.DalbitLifts.LiftRequest:FireServer(car, "Floor", key)`). Pass: the doors shut, the counter
+   `game.ReplicatedStorage.DalbitLifts.LiftRequest:FireServer(carName, "Floor", key)`). Pass: the doors shut, the counter
    runs (`Kit.Lifts.RideFar`; `RideNear` for 150 and 151), the chime, the doors open at the destination, the rider's
    root Y is the destination's `Kit.Lifts.Floors[key].z` plus the same height above it, the HUD's floor reads the
    destination.
@@ -458,7 +459,7 @@ A staff sky jump: `game.ReplicatedStorage.SkySync.Request:FireServer("Cue", cue)
       to "Noon" the same. Pass: each eases through values
       between 0 and 1 to Birds 0 and Insects 1 at ClockTime 19.25, then back at 12. Stay at Noon for check 9.
    7. *Lift hum and chime.* Inside a car (check 1), one call: the probe's listener and analyzer, then
-      `LiftRequest:FireServer(car, "Floor", key)`, then every 0.1 s for 25 s the Riding attribute of
+      `LiftRequest:FireServer(carName, "Floor", key)`, then every 0.1 s for 25 s the Riding attribute of
       `ReplicatedStorage.DalbitLifts.Cars[car]`,
       `workspace.DalbitLifts[car].Cab.Hum.IsPlaying`, `.Chime.IsPlaying` and RmsLevel. Pass: Hum plays while Riding
       (its first 0.2 s aside) and never else; Chime plays within 0.5 s of Riding ending; the level riding is above
