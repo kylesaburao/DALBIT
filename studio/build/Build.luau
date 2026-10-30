@@ -1631,6 +1631,29 @@ local function isCardTable(c)
 	return c[1] == Plan.UMBRA_CARD_TABLE[1] and c[2] == Plan.UMBRA_CARD_TABLE[2]
 end
 
+-- Each UMBRA cluster's velvet (5c3-27), by its index in Plan.UMBRA_CLUSTERS: the first cluster's is TealVelvet
+-- (F.UmbraSeat); every later one takes the other velvet from its nearest earlier cluster's (nearest by table centre,
+-- the earlier in Plan order on a tie), TealVelvet or RoyalVelvet (F.UmbraSeatRoyal). So the colours alternate from
+-- each cluster to its neighbour round the room and split about half and half; only clusters standing in a triangle
+-- (an odd ring of neighbours) can't all differ, and there the later one differs from its nearest. A cluster's seats
+-- and its rug's field take its velvet.
+local function clusterSeatFinishes()
+	local C = Plan.UMBRA_CLUSTERS
+	local out = { F.UmbraSeat }
+	for k = #out + 1, #C do
+		local nearest, best = 1, math.huge
+		for j = 1, k - 1 do
+			local dx, dy = C[k][1] - C[j][1], C[k][2] - C[j][2]
+			local d = dx * dx + dy * dy
+			if d < best then
+				nearest, best = j, d
+			end
+		end
+		out[k] = out[nearest] == F.UmbraSeat and F.UmbraSeatRoyal or F.UmbraSeat
+	end
+	return out
+end
+
 -- Every UMBRA table's centre and top {x, y, z, r, kind}: the clusters' (kind "club", or "card" for the card
 -- table), the banquettes' (small round tables at LOUNGE_TABLE_H, "club") and the booths' (round,
 -- BOOTH_TABLE_HALF, at table height, "booth").
@@ -1681,12 +1704,18 @@ end
 -- deep and n times as wide, less CLUB_CHAIR_PROUD all round so nothing stands out of the box; arms as wide as the
 -- lounge sofas' (SOFA_ARM_W, up to SOFA_ARM_H), its tufted back up to CLUB_BACK_H, n Seats CLUB_SEAT_D deep against
 -- the back at SEAT_Z; a sofa with a throw on each back cushion. Built about the origin and placed (Fitout.place).
-local function clubSeat(parent, name, x, y, yaw, n)
+-- seat: its upholstery (default UMBRA_SEATING's, F.UmbraSeat; a cluster's from clusterSeatFinishes).
+local function clubSeat(parent, name, x, y, yaw, n, seat)
 	local m = Instance.new("Model")
 	m.Name = name
 	local h, p = Plan.CLUB_CHAIR_HALF, D.CLUB_CHAIR_PROUD
+	local f = UMBRA_SEATING
+	if seat then
+		f = table.clone(UMBRA_SEATING)
+		f.seat = seat
+	end
 	Fitout.loungeChair(m, { -n * h + p, -h + p, n * h - p, h - p }, "S", zL, zL + Plan.SEAT_Z, zL + D.CLUB_BACK_H,
-		UMBRA_SEATING, {
+		f, {
 			shape = "club", arms = { w = D.SOFA_ARM_W, z = zL + D.SOFA_ARM_H }, seatD = D.CLUB_SEAT_D, n = n, tuft = true,
 			throw = n > 1,
 		})
@@ -1747,10 +1776,10 @@ end
 local function shelfGlow(m, b)
 	local L = Fitout.bookcaseLayout(b.r, b.face, zL, zL + Plan.DOOR_H)
 	local z = L.shelves[hintShelf(L)] - D.WALL_SHELF_T
-	local q, g = L.between, D.GLOW_W
+	local q, g, s = L.between, D.GLOW_W, D.BOOK_LED_SET
 	local strip = ({
-		W = { q[1], q[2], q[1] + g, q[4] }, E = { q[3] - g, q[2], q[3], q[4] },
-		S = { q[1], q[2], q[3], q[2] + g }, N = { q[1], q[4] - g, q[3], q[4] },
+		W = { q[1] + s, q[2], q[1] + s + g, q[4] }, E = { q[3] - s - g, q[2], q[3] - s, q[4] },
+		S = { q[1], q[2] + s, q[3], q[2] + s + g }, N = { q[1], q[4] - s - g, q[3], q[4] - s },
 	})[b.face]
 	local glow = Kit.box(m, "ShelfGlow", strip[1], strip[2], z - D.DIFFUSER_T, strip[3], strip[4], z, P.Glow,
 		{ decor = true, CastShadow = false })
@@ -3358,9 +3387,11 @@ function Zones.Lower.Umbra(f)
 		Fitout.ceilingFan(m, c[1], c[2], zC, { frame = F.UmbraGold, blade = F.UmbraWicker })
 		flush(f)
 	end
-	-- clusters, each with its rug when it has a chandelier: the rug square reaches RUG_MARGIN past the
-	-- farthest seat's outer edge (dist + CLUB_CHAIR_HALF)
+	-- clusters, each in its velvet (clusterSeatFinishes), with its rug when it has a chandelier: the rug square
+	-- reaches RUG_MARGIN past the farthest seat's outer edge (dist + CLUB_CHAIR_HALF), its field in the cluster's
+	-- velvet, matching its seats, its band and gold lines as every UMBRA rug's
 	local rugFinish = { field = F.UmbraSeat, band = F.Upholstery, line = F.UmbraGold }
+	local velvets = clusterSeatFinishes()
 	for k, c in Plan.UMBRA_CLUSTERS do
 		m, flush = Kit.chunk("Cluster_" .. k)
 		if isCardTable(c) then
@@ -3369,7 +3400,7 @@ function Zones.Lower.Umbra(f)
 			clubTable(m, c[1], c[2])
 		end
 		for j, s in clusterSeats(c) do
-			clubSeat(m, "ClubSeat_" .. j, s.x, s.y, s.yaw, s.n)
+			clubSeat(m, "ClubSeat_" .. j, s.x, s.y, s.yaw, s.n, velvets[k])
 		end
 		if underChandelier(c[1], c[2]) then
 			local reach = 0
@@ -3378,7 +3409,7 @@ function Zones.Lower.Umbra(f)
 			end
 			local rug = Instance.new("Model")
 			rug.Name = "Rug"
-			Fitout.rug(rug, reach + D.RUG_MARGIN, zL, rugFinish)
+			Fitout.rug(rug, reach + D.RUG_MARGIN, zL, { field = velvets[k], band = rugFinish.band, line = rugFinish.line })
 			Fitout.place(rug, c[1], c[2], c[3])
 			rug.Parent = m
 		end
@@ -3466,14 +3497,25 @@ function Zones.Lower.Umbra(f)
 	-- the library wall: walnut shelving from the floor to the bulkhead, UMBRA_LIBRARY_D deep, its rolling ladder parked
 	-- on the run north of the fireplace (clear of the spine by cluster 5); the fireplace between the runs, its hearth
 	-- UMBRA_HEARTH_D out, its stone surround, hearth and walnut mantel structure (Fitout.fireplace); the mantel's ends
-	-- run into the runs' end uprights
+	-- run into the runs' end uprights. Over each shelf bay a BookcaseSpot (5c3-28) grazing down the shelves, on a hidden
+	-- carrier (CARRIER_T square, not queryable) under the bulkhead, its back on the shelves' front
 	local runs = libraryRuns()
+	local t = D.CARRIER_T
 	for i, run in runs do
 		m, flush = Kit.chunk("Library_" .. i)
+		local opts = { depth = Plan.UMBRA_LIBRARY_D }
 		Fitout.wallShelves(m, "y", run[1], run[2], iw, 1, zL, zSoffit, { frame = F.Bookcase, board = F.Bookcase }, {
-			depth = Plan.UMBRA_LIBRARY_D,
+			depth = opts.depth,
 			ladder = i == #runs and { a = (run[1] + run[2]) / 2, frame = F.Bookcase, trim = F.UmbraGold } or nil,
 		})
+		local x = iw + opts.depth
+		for _, bay in Fitout.wallShelvesLayout(run[1], run[2], zL, zSoffit, opts).bays do
+			local a = (bay[1] + bay[2]) / 2
+			local carrier = Kit.box(m, "BookSpot", x, a - t / 2, zSoffit - t, x + t, a + t / 2, zSoffit, P.Invisible,
+				{ decor = true, CastShadow = false })
+			carrier.CanQuery = false
+			Kit.light(carrier, "BookcaseSpot")
+		end
 		flush(f)
 	end
 	local fp = Plan.UMBRA_FIREPLACE
@@ -3545,6 +3587,9 @@ function Zones.Lower.Umbra(f)
 	for _, b in bookcases() do
 		local leaf, flushLeaf = Kit.chunk(b.name)
 		local back = Fitout.bookcase(leaf, b.r, b.face, zL, zL + Plan.DOOR_H, F.Bookcase, F.BookcaseInside)
+		-- its LED border (5c3-28) on the shelves' side, in the leaf so it swings with it: the leaf stands clear of the
+		-- bulkhead, so no spot reaches it
+		Fitout.bookcaseBorder(leaf, b.r, b.face, zL, zL + Plan.DOOR_H, P.Glow)
 		if b.hint then
 			shelfGlow(leaf, b)
 		end

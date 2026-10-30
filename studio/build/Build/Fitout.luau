@@ -5,7 +5,8 @@
 -- counter with a work top and cut-outs, undercounter doors, cooking-line appliance, glass
 -- display case (and the layout of its inside), trough hood; and the portal garden's:
 -- board-formed planter trough, lounger, long stone bench; and the lower floor's: seat block and
--- armchair, U booth, back-bar, bar foot rail, ember trench, ceiling cove, room screens, bookcase door;
+-- armchair, U booth, back-bar, bar foot rail, ember trench, ceiling cove, room screens, bookcase door
+-- and its LED border;
 -- and UMBRA's: placing a piece built about the origin, round table, chandelier, inlaid rug, bulkhead,
 -- pilaster, sconce, backlit panel; and phase 5c2's for HWA lower and UMBRA: lounge chair, sideboard, lit glass
 -- cabinet, wall shelving and library ladder, slatted screen, planter, floor lamp, picture light, fireplace, piano,
@@ -1263,6 +1264,28 @@ function Fitout.bookcase(m, r, face, z0, z1, finish, backFinish)
 		Kit.box(m, "Shelf", b[1], b[2], z - t, b[3], b[4], z, finish)
 	end
 	return back
+end
+
+-- The LED border inside a Fitout.bookcase leaf over rect r with its shelves open to the `face` side, from z0 to z1
+-- (5c3-28): a closed Kit.run loop of `finish` strips (decor, no shadows) round the inside of the case's frame, on
+-- the uprights' inner faces, under the top board and on the bottom board, DIFFUSER_T thick off those faces and
+-- GLOW_W deep back into the case, its front BOOK_LED_SET behind the case's front edges, so the frame's face hides it
+-- seen square on and it lights the books. Its corners meet by the joints rule; the shelves cross it.
+function Fitout.bookcaseBorder(m, r, face, z0, z1, finish)
+	local L = Fitout.bookcaseLayout(r, face, z0, z1)
+	local b, h = L.between, D.DIFFUSER_T / 2
+	local alongX = face == "N" or face == "S"
+	local out = (face == "N" or face == "E") and 1 or -1
+	local front = ({ W = r[1], E = r[3], S = r[2], N = r[4] })[face]
+	local c = front - out * (D.BOOK_LED_SET + D.GLOW_W / 2)
+	local a0, a1 = (alongX and b[1] or b[2]) + h, (alongX and b[3] or b[4]) - h
+	local zb, zt = z0 + D.WALL_SHELF_T + h, z1 - D.WALL_SHELF_T - h
+	local function pt(a, z)
+		return alongX and { a, c, z } or { c, a, z }
+	end
+	return Kit.run(m, "BookcaseLed", { pt(a0, zb), pt(a1, zb), pt(a1, zt), pt(a0, zt) },
+		{ across = D.DIFFUSER_T, depth = D.GLOW_W, normal = alongX and { 0, out, 0 } or { out, 0, 0 } }, finish,
+		{ closed = true, decor = true, CastShadow = false })
 end
 
 -- ---------------------------------------------------------------- UMBRA (U1-U9)
