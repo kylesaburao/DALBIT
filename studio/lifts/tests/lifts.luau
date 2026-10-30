@@ -81,7 +81,7 @@ test("shaft: the east car mirrors it", function()
 	near(s3.y1, 149, "inside the lobby's north wall line at 150")
 end)
 
-test("shaft: the car's two leaves butt at the door's middle, light-tight, each as wide as the jamb it parks in", function()
+test("shaft: the car's leaves butt at the door's middle, each as wide as the jamb it parks in", function()
 	local d = DOORS[1]
 	local s = Lifts.shaft(PLAN, d, CFG)
 	eq(#s.leaves, 2, "two leaves")
