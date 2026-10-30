@@ -4694,13 +4694,12 @@ Kit.ClubLife = {
 		DjWave = 109823182998253,      -- Hina: waves to the crowd (once)
 	},
 	-- the crowd (ClubLife, on the server)
-	Dancers = 12,               -- the club's dancers (the user's looks: 8 women, 4 men): a fixed cast, present at every
-	                            -- crowd level (the club's share of a level is the house's ECLIPSE parties)
+	Dancers = 12,               -- the club's dancers (the user's looks: 8 women, 4 men)
 	-- the club event (phase 5q, brief 18 §5 item 3): ServerStorage.<folder> carries the boolean attribute `event`, set
 	-- by the staff's event mode, and the number attribute `count`, the event-only dancers alive (the Life script's,
-	-- which brings them in by lift as house parties do); agreed with b3
+	-- which brings them in by lift as house parties do); agreed with b3. Dancers is a fixed cast at every crowd level
+	-- (the club's share of a level is the house's ECLIPSE parties); EventDancers (set below) doubles it for the event
 	Event = { folder = "DalbitClub", event = "Event", count = "EventDancers" },
-	EventDancers = 12,          -- the event-only dancers while Event is true: the club's own twelve again, a full floor
 	EventGap = { 3, 6 },        -- seconds between their parties' arrivals: a surge, under the house's ArrivalGap
 	EventItinerary = "Eclipse", -- their parties' itinerary (a Kit.Npc.Itineraries form): the club alone
 	NpcScale = 1.2,             -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
@@ -4835,6 +4834,8 @@ Kit.ClubLife = {
 		AccentColor = Kit.Palette.UvViolet[2], -- the one accent: the active state only
 	},
 }
+-- the event-only dancers while Event is true: as many again as the club's own, a full floor
+Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
 -- the HUD's random DANCE mode changes move as often as the club's dancers do (MoveChange, seconds)
 Kit.ClubLife.Client.RandomMin = Kit.ClubLife.MoveChange[1]
 Kit.ClubLife.Client.RandomMax = Kit.ClubLife.MoveChange[2]
@@ -5371,9 +5372,9 @@ Kit.Npc = {
 	-- seats at every level. A lower level only slows arrivals until the house has thinned to it; nobody is sent home
 	Crowd = { folder = "DalbitNpcs", name = "Crowd", attribute = "Level", default = "Normal" },
 	CrowdScale = {
-		Low = 0.5,              -- 18 customers: a quiet evening, half the house
-		Normal = 1,             -- 36: the user's 30 to 40
-		Busy = 1.4,             -- 50: packed, and the seat reserve still bites first with many players
+		Low = 0.5,              -- a quiet evening: half the house
+		Normal = 1,             -- Cap as tuned
+		Busy = 1.4,             -- packed; with many players the seat reserve still bites first
 	},
 	FreeTablesFloor = 2,        -- tables every zone keeps free for players (all of a smaller zone's)
 	SeatSlack = 2,              -- spare seats still counted a fit, so parties spread rather than pack two-tops
