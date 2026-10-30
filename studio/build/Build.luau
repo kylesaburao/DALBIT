@@ -23,6 +23,11 @@ local Build = {
 	Fitout = require(script.Fitout),
 	Props = require(script.Props),
 	Club = require(script.Club),
+	Dining = require(script.Dining),
+	Hall = require(script.Hall),
+	Service = require(script.Service),
+	Circulation = require(script.Circulation),
+	Architecture = require(script.Architecture),
 }
 
 -- Temporary bounds on the slice's cut edges and its spawn; removed as the rest of the
@@ -2280,12 +2285,34 @@ function Zones.Lower.Umbra(f)
 	end
 end
 
+-- Phase 5c3's new zones: wired here, built in their modules.
+function Zones.Main.Restrooms(f)
+	Build.Circulation.restrooms(f, "main")
+end
+function Zones.Lower.Restrooms(f)
+	Build.Circulation.restrooms(f, "lower")
+end
+function Zones.Main.Lobby(f)
+	Build.Circulation.lobby(f, "main")
+end
+function Zones.Lower.Lobby(f)
+	Build.Circulation.lobby(f, "lower")
+end
+function Zones.Main.Stair(f)
+	Build.Circulation.stair(f)
+end
+function Zones.Main.Architecture(f)
+	Build.Architecture.main(f)
+end
+
 -- Fit-out zones in build order, each {system, zone}: built into the system's folder.
 Build.ZONES = {
 	{ "Main", "Hall" }, { "Main", "Lounge" }, { "Main", "Dining" }, { "EastWing", "Dining" }, { "Main", "Kitchen" },
 	{ "Portal", "Terrace" }, { "Portal", "Lawn" }, { "Portal", "Garden" },
 	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "HwaOpen" },
 	{ "Lower", "HwaCoves" }, { "Lower", "Eclipse" }, { "Lower", "Umbra" },
+	{ "Main", "Restrooms" }, { "Lower", "Restrooms" }, { "Main", "Lobby" }, { "Lower", "Lobby" }, { "Main", "Stair" },
+	{ "Main", "Architecture" },
 }
 
 function Build.zone(root, system, name)

@@ -1294,6 +1294,31 @@ Kit.Detail.JOINT_SECTION = 1 / 4
 Kit.Detail.JOINT_REACH = Plan.INT_WALL
 assert(2 * Kit.Detail.JOINT_REACH < Plan.LIFT_DOOR, "Kit: JOINT_REACH would pair the ends either side of a door")
 
+-- ======== phase 5c3, Build/Dining: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- (section end: Build/Dining)
+-- ======================================================================================================
+
+-- ======== phase 5c3, Build/Hall: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- (section end: Build/Hall)
+-- ======================================================================================================
+
+-- ======== phase 5c3, Build/Service: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- (section end: Build/Service)
+-- ======================================================================================================
+
+-- ======== phase 5c3, Build/Circulation: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- (section end: Build/Circulation)
+-- ======================================================================================================
+
+-- ======== phase 5c3, Build/Architecture: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
+-- (section start)
+-- (section end: Build/Architecture)
+-- ======================================================================================================
+
 -- HWA lower and UMBRA furniture, fittings and dressing (phase 5c2; furniture-design.md). One entry per value, each with
 -- its reason; derived where it relates to an existing value.
 do
