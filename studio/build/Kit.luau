@@ -2879,7 +2879,9 @@ function Joint.plan(points, section, opts)
 end
 
 -- A record is a plain part for the gate: { path, shape = "Block" | "Wedge" | "Cylinder", pos,
--- axes = { X, Y, Z } (unit), size = { X, Y, Z }, key (its finish: Material and Color) }.
+-- axes = { X, Y, Z } (unit), size = { X, Y, Z }, key (its finish: Material and Color) }, and for the
+-- gate's scope (Joint.member) optionally structural (true when locked as structure) and material (the
+-- Material's name).
 local function halfAlong(r, d)
 	local h = 0
 	for i = 1, 3 do
@@ -3012,11 +3014,40 @@ local function cellIndex(records, cell)
 	end
 end
 
+-- The gate's scope: which records it pairs (the rest still close joints as solids). A record may carry
+-- structural (the part has the Kit.STRUCTURAL attribute) and material (its Material's name). Members:
+--   the fixed architecture (structural: walls, glass, facades, guards, stairs, raft fascias)
+--   every Glass part and every Neon part (the glass rails and dividers, the LED and glow strips the
+--   user named, wherever they are built)
+--   the trim families named in Joint.TRIMS, by part name (brass lines, cap rails, nosings, foot rails,
+--   skirtings built as fit-out)
+-- except anything in a Props folder (Build.PROPS: tableware, food, bottles, menus, art; decor, never
+-- joined). Furniture has no marker of its own (its models are named per piece), so its glass and
+-- Neon stay in scope.
+Joint.TRIMS = { "BrassLine", "CapRail", "Nosing", "FootRail", "Skirting" }
+function Joint.member(r)
+	local path = r.path or ""
+	if string.find(path, ".Props.", 1, true) then
+		return false
+	end
+	if r.structural or r.material == "Glass" or r.material == "Neon" then
+		return true
+	end
+	local name = string.match(path, "([^%.]+)$") or path
+	for _, t in Joint.TRIMS do
+		if string.find(name, t, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
 -- The gate's geometry. records: a list of records (above); opts.up: the up of their frame (default
--- plan up); opts.skip(rec): true leaves a record out of the pairing (an accepted exception; it still
--- closes joints as a solid). Linear members (Joint.views) fall into families: one finish (key), one
--- kind, sections matching within JOINT_SECTION. For each end of each member, every member of its
--- family whose solid lies within JOINT_REACH of the end is a partner, and the pair is one joint:
+-- plan up); opts.skip(rec): true leaves a record out of the pairing (out of scope, Joint.member, or an
+-- accepted exception; it still closes joints as a solid). Linear members (Joint.views) fall into
+-- families: one finish (key), one kind, sections matching within JOINT_SECTION. For each end of each
+-- member, every member of its family whose solid lies within JOINT_REACH of the end is a partner, and
+-- the pair is one joint:
 --   "end"     parallel (within the planner's straight-on snap) and end to end: gap = the open length
 --             between the ends; plane / height = the offset between their centre lines at the end,
 --             across the member's thin side / its other side
@@ -3031,6 +3062,11 @@ end
 --             the end's outer face to another part (a sill on past a mullion to the glass it ends
 --             on): gap = how far the end face stops short of the side face, along the member;
 --             plane = how far it passes the far face
+-- Members apart (their sections clear of each other, or only touching, across the pair) do not meet:
+-- parallel ones are two runs side by side (stacked rails, bands either side of a line, a duct's two
+-- sides) and are not paired; angled ones are not paired when the end already meets a family member in
+-- line with it (the next course of a stack passing the corner), and are judged otherwise (a strip set
+-- a depth off its partner is still flagged).
 -- For an angled pair the offset between their centre lines along the pair's normal goes to height
 -- when the normal is nearer vertical than level (plan runs: tops out of line), else to plane (a run
 -- on a wall: one strip prouder than the other). A gap filled by another part (a post, a mullion, a
@@ -3098,30 +3134,70 @@ function Joint.audit(records, opts)
 		return false
 	end
 
-	local function check(M, s, u, E, N)
+	-- The pair M, N as lines: parallel (within the planner's straight-on snap), else their unit normal n,
+	-- |a x b| and |a . b|.
+	local function lines(M, N)
 		local a, b = M.axis, N.axis
 		local c, sn = math.abs(vdot(a, b)), vlen(vcross(a, b))
-		local parallel = sn == 0
-		local n
-		if not parallel then
-			n = vmul(vcross(a, b), 1 / sn)
-			local hwIn = math.max(halfAlong(M.rec, vcross(n, a)), halfAlong(N.rec, vcross(n, b)))
-			parallel = hwIn * sn <= tol * (1 + c)
+		if sn == 0 then
+			return true, nil, sn, c
 		end
+		local n = vmul(vcross(a, b), 1 / sn)
+		local hwIn = math.max(halfAlong(M.rec, vcross(n, a)), halfAlong(N.rec, vcross(n, b)))
+		return hwIn * sn <= tol * (1 + c), n, sn, c
+	end
+	-- The offset of M's end E from N's centre line, across M's thin side and along its other side
+	-- (parallel members).
+	local function offsets(M, E, N)
+		local q = vsub(E, N.rec.pos)
+		q = vsub(q, vmul(N.axis, vdot(q, N.axis)))
+		return math.abs(vdot(q, M.thin)), math.abs(vdot(q, M.other))
+	end
+	-- The closest points of the two centre lines (M's at a + t, N's at b + r) and the offset between
+	-- them along n (angled members).
+	local function closest(M, N)
+		local a, b = M.axis, N.axis
+		local w0 = vsub(M.rec.pos, N.rec.pos)
+		local B, Dm, En = vdot(a, b), vdot(a, w0), vdot(b, w0)
+		local den = 1 - B * B
+		local t, r = (B * En - Dm) / den, (En - B * Dm) / den
+		local PM, PN = vadd(M.rec.pos, vmul(a, t)), vadd(N.rec.pos, vmul(b, r))
+		return t, r, PM, PN, vlen(vsub(PN, PM))
+	end
+	-- Apart: the two sections are clear of each other (or only touch, within tol) across the pair, so
+	-- the members pass side by side, one above the other or one in front of the other, and do not meet.
+	-- Parallel: across M's thin side or along its other side (two runs side by side: stacked rails or
+	-- bands, a duct's two sides). Angled: along n (a course of a stack passing the corner of the next).
+	local function apart(M, E, N)
+		local par, n = lines(M, N)
+		if par then
+			local plane, height = offsets(M, E, N)
+			return halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane <= tol
+				or halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height <= tol
+		end
+		local skew = select(5, closest(M, N))
+		return halfAlong(M.rec, n) + halfAlong(N.rec, n) - skew <= tol
+	end
+
+	-- joined: M's end E already meets another member of its family that is not apart from it
+	local function check(M, s, u, E, N, joined)
+		local a, b = M.axis, N.axis
+		local parallel, n, sn = lines(M, N)
 		if parallel then
 			local gap = vdot(vsub(N.rec.pos, E), u) - halfAlong(N.rec, u)
-			local q = vsub(E, N.rec.pos)
-			q = vsub(q, vmul(b, vdot(q, b)))
-			local plane, height = math.abs(vdot(q, M.thin)), math.abs(vdot(q, M.other))
+			local plane, height = offsets(M, E, N)
+			if halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane <= tol
+				or halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height <= tol then
+				-- side by side, not in line: two runs (apart), not one run's joint
+				return
+			end
 			if gap >= -tol then
 				if gap > tol and filled(vadd(E, vmul(u, gap / 2)), M.rec, N.rec) then
 					met += 1
 					return
 				end
 				report("end", M, N, E, math.max(gap, 0), plane, height)
-			elseif gap + 2 * halfAlong(N.rec, u) + 2 * M.hl > tol
-				and halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane > tol
-				and halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height > tol then
+			elseif gap + 2 * halfAlong(N.rec, u) + 2 * M.hl > tol then
 				-- N runs back over M (one lying past M's other end meets that end instead: a member shorter
 				-- than JOINT_REACH has its neighbours beyond both ends in reach)
 				report("lap", M, N, E, -gap, plane, height)
@@ -3129,23 +3205,25 @@ function Joint.audit(records, opts)
 			return
 		end
 		-- the closest points of the two centre lines, and their crossing P half way between
-		local w0 = vsub(M.rec.pos, N.rec.pos)
-		local B, Dm, En = vdot(a, b), vdot(a, w0), vdot(b, w0)
-		local den = 1 - B * B
-		local t, r = (B * En - Dm) / den, (En - B * Dm) / den
+		local t, r, PM, PN, skew = closest(M, N)
 		if s * t <= 0 then
 			-- the crossing is nearer M's other end, which makes this joint (a member shorter than
 			-- JOINT_REACH has both ends in reach of it)
 			return
 		end
-		local PM, PN = vadd(M.rec.pos, vmul(a, t)), vadd(N.rec.pos, vmul(b, r))
+		if joined and halfAlong(M.rec, n) + halfAlong(N.rec, n) - skew <= tol then
+			-- apart along n, and M's end already meets a member in line with it: N is the next course
+			-- of a stack passing the corner (a deck's bands either side of its brass line), not a
+			-- second joint. An end with no other partner is still judged (a strip set a depth off).
+			return
+		end
 		local P = vmul(vadd(PM, PN), 1 / 2)
 		local dM = M.hl - s * t -- how far M's end runs past P
 		if math.abs(dM) > reach then
 			return
 		end
 		local dN = N.hl - math.abs(r) -- how far N's nearer end runs past P
-		local skew, nUp = vlen(vsub(PN, PM)), math.abs(vdot(n, up))
+		local nUp = math.abs(vdot(n, up))
 		local plane, height = 0, 0
 		if nUp >= math.sqrt(1 - nUp * nUp) then
 			height = skew
@@ -3227,12 +3305,17 @@ function Joint.audit(records, opts)
 		for _, s in { -1, 1 } do
 			local u = vmul(M.axis, s)
 			local E = vadd(M.rec.pos, vmul(u, M.hl))
+			local partners, joined = {}, false
 			for _, j in near(E, reach) do
 				for _, N in byRec[j] or {} do
 					if N.rec ~= M.rec and N.family == M.family and distTo(N.rec, E) <= reach then
-						check(M, s, u, E, N)
+						table.insert(partners, N)
+						joined = joined or not apart(M, E, N)
 					end
 				end
+			end
+			for _, N in partners do
+				check(M, s, u, E, N, joined)
 			end
 		end
 	end
