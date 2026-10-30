@@ -1348,10 +1348,13 @@ Kit.Detail.LANTERN_CABLE_R = 0.03     -- its two fine hanging cables to the soff
 Kit.Detail.LANTERN_PPS = 10           -- its SurfaceGui pixels per stud: the letters are studs tall
 -- the waiting lounge (WAIT_LOUNGE): sofa, armchairs and table as Plan splits it; heights as the hall lounge's
 Kit.Detail.WAIT_ARMCHAIR_SEATS = 1    -- seats in each armchair (Fitout.loungeChair's opts.n)
+Kit.Detail.WAIT_ARM_W = 0.5           -- an armchair's arms on its 3-square footprint: a seat 2 wide between them
+Kit.Detail.LOUNGE_TABLE_SPOTS = 3     -- the waiting lounge table's spots along it: the menus, (open), the bud vase
 -- G3, the meat display fridge beside the host desk
 Kit.Detail.MEAT_FRIDGE_H = Plan.AVATAR_H -- as tall as a standing guest: the cuts at eye level
 Kit.Detail.MEAT_SHELVES = 2           -- shelves over its base: three levels of trays
 Kit.Detail.MEAT_TRAYS = 4             -- trays on each level: twelve (extras)
+Kit.Detail.MEAT_CUTS = 2              -- cuts on each tray, across the fridge's depth
 -- G8, the host desk's top: equal cells along the desk, west to east
 Kit.Detail.DESK_CELLS = 5             -- tablet, pen pot, mints, bell, menu holder
 Kit.Detail.TABLET_W = 0.9             -- the reservation tablet's long side
@@ -1381,8 +1384,6 @@ Kit.Detail.COFFEE_CELLS = 4           -- tea, espresso, the tap tower, the ice w
 Kit.Detail.COFFEE_PANEL_T = 0.1       -- the oak back panel on the core's face behind it, up to DOOR_H
 Kit.Detail.COFFEE_RAIL_Z = 0.2        -- the wall speed rail's tray over the bar top, behind the taps and well
 Kit.Detail.COFFEE_RAIL_BOTTLES = 8    -- soju and brown bottles standing in it
-Kit.Detail.COFFEE_MIRROR_SILL = Kit.Detail.COFFEE_RAIL_Z + Kit.Detail.BOTTLE_H + Kit.Detail.NECK_H + Kit.Detail.SEAM_W
-                                      -- the mirror's foot over the bar top: clear over the rail's bottles
 Kit.Detail.COFFEE_MIRROR_INSET = 0.6  -- the mirror's frame in from the panel's ends and top
 Kit.Detail.MIRROR_BEVEL_W = 0.08      -- C5: the bevel round the glass inside the brass frame
 Kit.Detail.MIRROR_BEVEL_D = 0.03      -- the bevel stands this much proud of the glass
@@ -1416,6 +1417,13 @@ Kit.Detail.TAP_BRAND_PITCH = 0.6      -- between the two taps
 Kit.Detail.TAP_BRAND_PPS = 4 * Kit.Detail.WORDMARK_PPS -- the handle is small: four times the wordmark's density
 Kit.Detail.ICE_WELL_W = 1.2           -- the drop-in ice well along the bar (WELL_D high over the top)
 Kit.Detail.GLASS_WASHER = 1.4         -- the countertop glass washer, a cube
+Kit.Detail.TEA_SPOTS = 3              -- the tea cell's spots along the bar: the kettle, the tins, the cups
+-- the mirror's foot over the bar top: clear over the espresso machine with its cups warming on it (the tallest piece
+-- against the panel)
+Kit.Detail.COFFEE_MIRROR_SILL = Kit.Detail.ESPRESSO_H + Kit.Detail.BRASS_LINE + Kit.Detail.SAUCER_T + Kit.Detail.CUP_H
+	+ Kit.Detail.SEAM_W
+assert(Kit.Detail.COFFEE_MIRROR_SILL > Kit.Detail.COFFEE_RAIL_Z + Kit.Detail.BOTTLE_H + Kit.Detail.NECK_H
+	and Kit.Detail.COFFEE_MIRROR_SILL > Kit.Detail.GRINDER_H + Kit.Detail.HOPPER_H, "Kit: the coffee bar's mirror sill")
 -- G6, the living wall on the core's west face over the coffee bar, from DOOR_H up to the raft line
 Kit.Detail.LIVING_TROUGH_D = 1        -- its trough at the foot (extras)
 Kit.Detail.LIVING_TROUGH_H = 0.8
@@ -1440,10 +1448,10 @@ Kit.Detail.WINE_PER_ROW = 7           -- bottles on each shelf: 252 in all (budg
 Kit.Detail.WINE_UPRIGHT_T = 0.2       -- the oak uprights behind the mullions
 Kit.Detail.WINE_BOTTLE_R = 0.18       -- a lying wine bottle's radius; its length fills the cellar's depth
 Kit.Detail.WINE_GLOWS = 3             -- the back glow's pieces, each with its CaseGlow light toward the room
--- the head planters (HALL_PLANTERS): board-formed concrete with a brass line, a small tree and two ferns
+-- the head planters (HALL_PLANTERS): board-formed concrete with a brass line, planting, a small tree and two ferns
 Kit.Detail.HEAD_PLANTER_H = Kit.Detail.CUBE_HIGH -- as the high stepping stones: the last stone grows a tree
-Kit.Detail.HEAD_RIM = 0.25            -- the rim round the planting
-Kit.Detail.HEAD_GRASS_T = 0.1         -- the low planting's layer on the soil
+Kit.Detail.HEAD_RIM = 0.25            -- the stone border round the planting on its top
+Kit.Detail.HEAD_GRASS_T = 0.1         -- the low planting's layer on the top
 -- small trees (Fitout.tree's spec; foliage the cubes' side)
 Kit.Detail.HEAD_TREE = {
 	height = 7, trunk = 0.3, stems = 2, levels = 3, lean = 10, kink = 10, branch = 30, branchLen = 0.6, taper = 0.7,
