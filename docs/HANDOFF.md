@@ -1,62 +1,76 @@
 # Handoff: start here
 
 This file lets a new session (human or Claude) pick up Dalbit (달빛) with no
-memory of the sessions that produced it (2026-10-27 to 2026-10-29). Read it
-first, then the files it points to.
+memory of the sessions that produced it. Read it first, then open what your
+task needs.
 
 ## What the project is
 
 A Roblox experience: a Korean BBQ restaurant on a two-floor structural "sky
 junction" about 600 m up a ~1,200 m Seoul megatall, in the year 2100, with a
 "quiet future" tone. Players hang out, do light roleplay, and sit at grill
-tables they can order from. The full design language is settled; the whole
-physical shell is built from a locked, data-driven kit (phase 2 of the
-roadmap), the main floor, portal and east wing are fitted out (phase 3), and
-so is the lower floor: HWA's bars, rooms and lounge, the ECLIPSE club and the
-UMBRA speakeasy (phase 4). Around it stands the context: a ring of signature
-towers, Dalbit's own tower above and below the junction, and air taxis
-(phase 5a). Both floors are lit and have zoned sound (phase 5b), and the
-detail pass has begun: the ECLIPSE club is detailed in full, its light rig
-hung from a floating halo over a music-driven colour wash (phase 5c1), and
-HWA's lower floor and UMBRA are detailed in full, with hidden downlights over
-HWA's seating and slow client-side ambient motion (phase 5c2). The club
-has life (phase 6e, published): 12 NPC dancers and Hina the NPC DJ, player
-dancing from an ECLIPSE-styled HUD, and camera shake on the beat.
+tables they can order from. The design language is settled and lives in the
+place's `Workspace.README`.
+
+## Current state
+
+- Built: the whole shell from a locked, data-driven kit; both floors fitted
+  out and detailed (the main floor, HWA's bars, rooms and lounge, the ECLIPSE
+  club and the UMBRA speakeasy); the context (a ring of signature towers,
+  Dalbit's own tower, air taxis); lighting, zoned sound, the sky's day cycle
+  and weather (5d); ECLIPSE's life (12 NPC dancers and Hina the NPC DJ, the
+  dance HUD; published). Every linear member meets flush (5j).
+- Still to come: 6a NPCs, 5o (the ground city, the lifts and the Sky
+  Garden; built offline on branch `5o`, its place work after 6a), then the
+  gameplay phases. The phase order and each phase's status:
+  [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
+  live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),
+  "Live state".
+- What each phase built, the live snapshot numbers and the open items:
+  [`STATE.md`](STATE.md).
+- Palette and Lighting are frozen: ask the user before changing them.
+
+## How to work
+
+- Your role's entry doc: [`BUILDER.md`](BUILDER.md) or
+  [`DIRECTOR.md`](DIRECTOR.md).
+- The binding build rules (plan first, clearances, values, materials, players
+  may climb, no middle dot): [`ops/rules.md`](ops/rules.md).
+- Procedures by topic, each opened when a task needs it:
+  [`ops/README.md`](ops/README.md).
 
 ## Where everything lives
 
 | What | Where | Notes |
 |---|---|---|
 | Design language (canonical, inside the place) | Roblox Studio place **DALBIT**, placeId `104997607967276`, script `Workspace.README` | Disabled, comment-only Script. Read it in full before touching the place (user's global rule). |
-| Same README, verbatim copy | [`studio/Workspace.README.lua`](../studio/Workspace.README.lua) | Byte-identical to the place copy; Rojo pushes it (through `studio/readme/README.server.lua`, a symlink). |
-| Plan coordinates (source of truth) | [`plans/render_plan.py`](../plans/render_plan.py) | Every coordinate, the drawing, and the clearance and walkability checks. |
+| Same README, verbatim copy | [`studio/Workspace.README.lua`](../studio/Workspace.README.lua) | Rojo pushes it (through `studio/readme/README.server.lua`, a symlink). |
+| Plan coordinates (source of truth) | [`plans/render_plan.py`](../plans/render_plan.py) | Every coordinate, the drawing, and the clearance and walkability checks ([`ops/plan.md`](ops/plan.md)). |
 | Plan sheet | [`plans/sky-junction-c3.png`](../plans/sky-junction-c3.png) / `.svg` | Main floor, lower floor, section A–A, legend, key decisions. Regenerate, never hand-edit. |
 | Plan data for Studio | [`plans/export_luau.py`](../plans/export_luau.py) → [`studio/build/Plan.luau`](../studio/build/Plan.luau) | Generated mirror of `ServerStorage.DalbitBuild.Plan`. |
-| Build kit | [`studio/build/`](../studio/build/) | Mirrors of `ServerStorage.DalbitBuild`: `Kit.luau` (mapping, palette, details, helpers), `Snapshot.luau`, `Build.luau` + `Build/*.luau` (constructors incl. `Fitout`, `Props` and `Club`, the Script templates `SeatResponse`, `DoorSwing`, `ClubMuffle`, `ClubRig` and `Ambient`, `Build.building`, `Build.zone`, `Build.props`, `Build.motion`, `Build.slice`). Pushed into the place by Rojo (`default.project.json` at the repo root). |
-| Context kit | [`studio/context/`](../studio/context/) | Mirrors of `ServerStorage.DalbitContext`: `ContextPlan.luau` (generated by `context_plan.py`, the source of truth for every context value, with its checks), `Context.luau` (constructors, design recipes, `Context.Finish`), `TaxiMotion.client.luau` (the client motion Script template); plus `render_elevations.py` (offline elevations of the towers from Snapshot lines). README §16, §20. |
-| ECLIPSE life (phase 6e) | [`studio/club/`](../studio/club/), [`studio/anim/`](../studio/anim/) | Runtime scripts Rojo maps outside the Building: `ClubLife` and `ClubLooks` (ServerScriptService.DalbitClub), `ClubShake` and `DanceHud` (ReplicatedStorage.DalbitClub, RunContext Client); the animation generator and its 13 `.rbxmx` (also `ServerStorage.DalbitAnims`). Values in `Kit.ClubLife`. Record: [`docs/detail-notes/6e.md`](detail-notes/6e.md); README §14 "ECLIPSE LIFE". |
-| Sound runtime (phase 5d) | [`studio/sound/`](../studio/sound/) | Scripts Rojo maps outside the Building: `Playlists`, `Ambience` and `Sound` (ServerScriptService.DalbitSound), `MusicSync` and `Footsteps` (ReplicatedStorage.DalbitSound, RunContext Client). Values in `Kit.Sound`; the building's audio is `Systems.Sound` and `Build.sizzle`. Record: [`docs/detail-notes/5d/`](detail-notes/5d/); README §14. |
-| Lifts runtime (phase 5o) | [`studio/lifts/`](../studio/lifts/) | `Lifts`, `Dispatch`, `LiftBuild` and `LiftServer` (ServerScriptService.DalbitLifts), `LiftClient` (ReplicatedStorage.DalbitLifts, RunContext Client); offline tests in `studio/lifts/tests/`. Values in `Kit.Lifts`. Design [`docs/detail-notes/5o/lifts.md`](detail-notes/5o/lifts.md); README §22, §25. |
-| Ground district and Sky Garden (phase 5o) | [`studio/context/`](../studio/context/) | `district_plan.py` → `DistrictPlan.luau` and `skygarden_plan.py` → `SkyGardenPlan.luau` (sources of truth with their checks); `District`, `Shophouse`, `Shops`, `Traffic`, `CarModel`, `DistrictSound`, `SkyGarden`, `SkyGardenSound`, the client templates `CarMotion` and `StreetSound`; `Build5o` (the place build). README §23, §24; the place steps [`docs/detail-notes/5o/place-runbook.md`](detail-notes/5o/place-runbook.md). |
-| Sky runtime (phase 5d) | [`studio/sky/`](../studio/sky/) | Scripts Rojo maps: `Sky` (ServerScriptService.DalbitSky: the clock, the rain schedule, the staff check, panel requests and chat commands), `SkyCycle`, `CityLights`, `Weather` and `SkyPanel` (ReplicatedStorage.DalbitSky, RunContext Client), `SkyRead` and `RainLevel` (ModuleScripts). Values in `Kit.Atmosphere` and `context_plan.py`'s 5d block (`CITY`, `CLOUDS`). README §9, §13, §15. |
-| Gate scripts | [`studio/gates/`](../studio/gates/) | `pathfinding.luau` (Play mode, every exported target; hold the swing doors open with `HoldOpen` first), `clearances.luau` (built clearances, Edit mode), `locks.luau` (the structural lock, Edit mode). |
-| Snapshots | [`studio/snapshots/`](../studio/snapshots/) | Checksum tables, each byte for byte the return of `Snapshot.rows` in Studio (TOOLING "Snapshot: prove two builds are the same"): `building.sums` (`Workspace.Dalbit.Building`, a row per system, zone and Props folder; retaken at each Building swap), `context.sums` (`Workspace.DalbitContext`, a row per tower, `OwnTower` and `Taxis`; total 8930 / 717132973), `vertical-slice.sums` (what `Build.slice` must reproduce, unparented; total 538 / 371746808). A mismatch is diffed in Studio with `Snapshot.diff`. |
-| Captures | [`docs/slice-captures/`](slice-captures/), [`docs/kit-lock-captures/`](kit-lock-captures/), [`docs/shell-captures/`](shell-captures/), [`docs/fitout-main-captures/`](fitout-main-captures/), [`docs/fitout-lower-captures/`](fitout-lower-captures/), [`docs/context-captures/`](context-captures/), [`docs/lighting-captures/`](lighting-captures/), [`docs/detail-captures/`](detail-captures/) | Verification views of the slice (before and after kit lock), the full shell, the main-floor fit-out, the lower-floor fit-out, the context, the lighting and the 5c detail pass (plan crops in each fit-out folder's `plan/` and in `detail-captures/plan/`; the facade tint test in `fitout-lower-captures/tint/`; the context's haze tests, test towers and first ring at the top level, its plan sketch in `plan/`, and the signature towers' elevations, in-place test and ring captures in `signature/`; 5c1's Play checks, ceiling options, corona, puck and wash tests and final views as `detail-captures/5c1-*`). Camera positions are in SESSION-LOG. |
-| Phase 5b working notes | [`docs/lighting-sound-notes.md`](lighting-sound-notes.md) | BA1's chronological record of phase 5b (test windows, measurements, proposals, the user's answers, the build, gates, captures); superseded proposals in it are history. Captures in `docs/lighting-captures/`. |
-| Phase 5a working notes | [`docs/context-notes.md`](context-notes.md) | BA1's chronological record of phase 5a (measurements, proposals, the user's answers, builds, gates, captures), merged into the shared docs; superseded proposals in it are history. |
-| Phase 5c working notes | [`docs/detail-notes/`](detail-notes/) | Per phase: `5c1.md` (5c1's final record with every value, then its build notes), the writers' reports (`5c1-w2-report.md`, `5c1-w3-report.md`), their briefs (`5c1-briefs/`), the Rojo setup (`rojo-setup.md`), the test tools and data (`5c1-tools/`: the laser log and burst simulation, the puck and wash tests), the surveys (`surveys/`, `layout-survey/`) and the tools (`tools/`). |
-| Phase prompts and the director | [`docs/prompts/`](prompts/), [`docs/DIRECTOR.md`](DIRECTOR.md), [`docs/DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md) | The director's brief for each phase, its role and its live state. |
-| Plan reviews | [`docs/reviews/`](reviews/) | The first Fable review and the re-review (READY WITH FIXES, resolved in phase 2). |
-| Deferred patches | [`docs/patches/`](patches/) | `lower-floor-underlay.md`: the approved dark-underlay fix for the pale floor joints, not applied (README §19). |
-| Roadmap | [`docs/ROADMAP.md`](ROADMAP.md) | Phases 0–7 and the director review loop. |
-| Brand identity (DALBIT: HWA, UMBRA, ECLIPSE) | [`docs/BRAND.md`](BRAND.md) | The user's brand document, verbatim; how it maps onto the plan is DECISIONS "Brand". |
-| Every decision with its answer | [`docs/DECISIONS.md`](DECISIONS.md) | Interview rounds Q1–Q52 plus every later correction, with what superseded what. |
-| Chronological record of the session | [`docs/SESSION-LOG.md`](SESSION-LOG.md) | Every user request, in order, and what was done. |
-| How the plan evolved | [`docs/PLAN-EVOLUTION.md`](PLAN-EVOLUTION.md) | The five early layout options, C2, C3, and each later revision. |
-| Independent review + resolution | [`docs/reviews/2026-10-27-fable-plan-review.md`](reviews/2026-10-27-fable-plan-review.md) | Verbatim findings and how each was fixed. |
-| Tools and commands | [`docs/TOOLING.md`](TOOLING.md) | Studio MCP usage and quirks, render pipeline, checks. |
-| Reference photos | [`reference-images/`](../reference-images/) | 5 interior photos from the user + 3 images the user pasted in chat (see below). |
-| User's correction screenshots | [`docs/feedback-screenshots/`](feedback-screenshots/) | Crops the user sent when pointing at problems in the plan. |
+| Build kit | [`studio/build/`](../studio/build/) | Mirrors of `ServerStorage.DalbitBuild` ([`ops/build.md`](ops/build.md)). Pushed into the place by Rojo (`default.project.json` at the repo root, [`ops/rojo.md`](ops/rojo.md)). |
+| Context kit | [`studio/context/`](../studio/context/) | Mirrors of `ServerStorage.DalbitContext`, `context_plan.py` and `render_elevations.py`. README §16, §20. |
+| ECLIPSE life (6e) | [`studio/club/`](../studio/club/), [`studio/anim/`](../studio/anim/) | Runtime scripts outside the Building. Record: [`detail-notes/6e.md`](detail-notes/6e.md); README §14 "ECLIPSE LIFE". |
+| Sound runtime (5d) | [`studio/sound/`](../studio/sound/) | Record: [`detail-notes/5d/`](detail-notes/5d/); README §14. |
+| Sky runtime (5d) | [`studio/sky/`](../studio/sky/) | README §9, §13, §15. |
+| Lifts runtime (5o) | [`studio/lifts/`](../studio/lifts/) | `Lifts`, `Dispatch`, `LiftBuild`, `LiftServer` and `LiftClient`; offline tests in `tests/`. Values in `Kit.Lifts`. Design: [`detail-notes/5o/lifts.md`](detail-notes/5o/lifts.md); README §22, §25. |
+| Ground district and Sky Garden (5o) | [`studio/context/`](../studio/context/) | `district_plan.py` → `DistrictPlan.luau` and `skygarden_plan.py` → `SkyGardenPlan.luau` (sources of truth with their checks, [`ops/plan.md`](ops/plan.md)), their constructors and `Build5o` ([`ops/build.md`](ops/build.md)); offline tests in `tests/`. README §23, §24; the place steps: [`detail-notes/5o/place-runbook.md`](detail-notes/5o/place-runbook.md). |
+| Gate scripts | [`studio/gates/`](../studio/gates/) | Pathfinding, clearances, locks, joints; offline tests in `tests/` ([`ops/gates.md`](ops/gates.md)). |
+| Snapshots | [`studio/snapshots/`](../studio/snapshots/) | `building.sums`, `context.sums`, `vertical-slice.sums`, each byte for byte the return of `Snapshot.rows` ([`ops/gates.md`](ops/gates.md)). |
+| Captures | `docs/*-captures/` | Per phase ([`ops/captures.md`](ops/captures.md)). |
+| Phase working notes | [`detail-notes/`](detail-notes/), [`lighting-sound-notes.md`](lighting-sound-notes.md), [`context-notes.md`](context-notes.md), [`structural-lock-notes.md`](structural-lock-notes.md) | Per phase: records (`5c1.md` with every value, `6e.md`, `5d/`), the writers' reports and briefs (`5c1-briefs/`), test tools and data (`5c1-tools/`), surveys (`surveys/`, `layout-survey/`), tools (`tools/`), the Rojo setup (`detail-notes/rojo-setup.md`). Superseded proposals in them are history. |
+| Phase prompts and the director | [`prompts/`](prompts/), [`DIRECTOR.md`](DIRECTOR.md), [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md) | The director's brief for each phase, its role and its live state. |
+| Plan reviews | [`reviews/`](reviews/) | The first Fable review ([`reviews/2026-10-27-fable-plan-review.md`](reviews/2026-10-27-fable-plan-review.md), verbatim findings and how each was fixed) and the re-review (READY WITH FIXES, resolved in phase 2). |
+| Deferred patches | [`patches/`](patches/) | `lower-floor-underlay.md`: the approved dark-underlay fix for the pale floor joints, not applied (README §19). |
+| Roadmap | [`ROADMAP.md`](ROADMAP.md) | The phases and the director review loop. |
+| Brand identity (DALBIT: HWA, UMBRA, ECLIPSE) | [`BRAND.md`](BRAND.md) | The user's brand document, verbatim; how it maps onto the plan is DECISIONS "Brand". |
+| Every decision with its answer | [`DECISIONS.md`](DECISIONS.md) | Every interview round and correction, with what superseded what. |
+| Chronological record to 5c2 | [`SESSION-LOG.md`](SESSION-LOG.md) | Every user request, in order, and what was done; camera positions of the early captures. No longer kept. |
+| How the plan evolved | [`PLAN-EVOLUTION.md`](PLAN-EVOLUTION.md) | The five early layout options, C2, C3, and each later revision. |
+| Tools and commands | [`ops/README.md`](ops/README.md) | Topic docs; [`TOOLING.md`](TOOLING.md) maps its old sections to them. |
+| Phase dashboard | https://claude.ai/artifact/6bVrYoKWYz5KAkD19gppX6 | Sources and update recipe in [`dashboard/`](dashboard/README.md). |
+| Reference photos | [`reference-images/`](../reference-images/) | Below. |
+| User's correction screenshots | [`feedback-screenshots/`](feedback-screenshots/) | Crops the user sent when pointing at problems in the plan. |
 | Agent instructions | [`CLAUDE.md`](../CLAUDE.md) | Loaded automatically by Claude Code in this folder. |
 
 ### Reference images
@@ -67,247 +81,4 @@ dancing from an ECLIPSE-styled HUD, and camera shake on the beat.
 | `pan-pacific-orchard-sky-garden.png` | Pasted by the user (Pan Pacific Orchard, Singapore) | The open-air "wind portal" sky garden |
 | `transfer-slab-tower-construction.png` | Pasted by the user (tower under construction) | Transfer slabs + massively sized round columns |
 | `nightclub-concentric-layout.png` | Pasted by the user ("Concentrics" club map, © 2006 Fabled Environments) | Club organisation: entry sequence, dance floor as the focus. Adapted to square geometry. |
-
-## Current state (phase 5o prepared offline; phase 5d, atmosphere, 2026-10-30)
-
-- **Phase 5o, ground city, lifts and Sky Garden (b1): built offline on branch `5o`, place work pending after 6a**
-  (brief `docs/prompts/15-outdoors.md`; DECISIONS "5o" 5o-1 to 5o-28; README §16 to §26; the place's steps in
-  order in `docs/detail-notes/5o/place-runbook.md`). Every tower and Dalbit's own tower at full detail from the
-  ground, one TIER, the parts within the players' reach colliding; the ground district round the towers' feet at
-  GROUND_Z (streets, signals, the +24 deck and bridges, the sunken market, shophouse rows, six enterable shops with
-  keepers' spots, the near towers' street lobbies, Dalbit's G lobby hall, 40 cars on one schedule, the street's
-  sound; b4's 24 walkers on `5o-peds`); the six passenger lifts (shared dispatch, the stationary ride, the HUD,
-  displays, 6a's tickets) to G, 150, 151 and 181; the open-air Sky Garden on JunctionAbove; FallenPartsDestroyHeight
-  at ContextPlan.FALL_Z (-2040). b1's test build in TestPlace2: Context 19,904, Sky Garden 7,073, District 71,634,
-  Building 50,351, about 149k of the 250,000 cap; locks PASS; rides 151 to 181 and 181 to G and the HUD checked in
-  Play. Not yet in DALBIT: the place's rows, locks, Play checks and captures are TBD (the runbook's steps 1 to 11).
-  The joints and coplanar gate runs on the 5o builds offline only (the user's rule: no long non-yielding run in
-  Studio).
-
-- **Phase 5d, atmosphere (b3): built and swapped into the place** (brief `docs/prompts/13-atmosphere-prep.md`;
-  DECISIONS "Atmosphere" 5d-1 to 5d-25; notes `docs/detail-notes/5d/`; README §9, §13 to §16, §18 to §20).
-  Live: zone playlists in a synced server shuffle; a sizzle at all 64 grills, rising while seated; walla
-  beds that 6a drives through `WallaLevel`; one music zone at each spot, by floor and room (MusicRooms; the
-  club silent outside its doors but for a short spill by an open door); HWA's music even across all of HWA;
-  the listener at the character's head (`DefaultListenerLocation` Character); an eighth club speaker in the SW
-  corner; the city and taxi hums at the portal; door sounds, the lift chime, kitchen bustle, UMBRA's fire
-  and record; footsteps by material for players and `DalbitNpc` NPCs; no sound on sitting. The sky moves
-  on each client from one server clock (the saved Lighting stays the frozen golden hour), with the city's
-  lights waking floor by floor, the cloud deck, stars and warm windows at night, showers with rain on the
-  glass and in the portal, and a staff sky panel for the owner and group 802018614 (chat commands as a
-  backup). The Building is built from main 64d4ba4 (5c3 and 5d with its sound fixes): 51400 / 749058634, 50,423 parts; the context's rows unchanged by the sky. Open: the
-  user's audition of the playlists and small sounds, ClubRig's burst rate per club track, Play-test 4
-  (docs/detail-notes/5d/playtest-3.md), the Play tests left in the notes (README §19).
-
-- **Phase 5c2, HWA lower and UMBRA detail: built and gated, waits for the director's review and the
-  user's end review** (brief `docs/prompts/08-detail-refinement.md` items 18 to 21 and 24; design
-  `docs/detail-notes/5c2-layout/build-design.md`; DECISIONS "5c2: HWA lower and UMBRA detail" 5c2-1 to
-  5c2-14 with its "Open for the user"; README §6 to §13, §17 to §19). HWA lower: Korean modern chairs,
-  detailed grill tables and hoods with full settings, the communal counter's duct and louvres, seven
-  lounge groups, the reading nook, the floor-seating platform with its grilled soban in west room 2,
-  the extras, panelling, cladding and signs, 26 hidden downlights and the ceiling services. UMBRA: club
-  lounge chairs, the card table, the piano, library, fireplace, humidor, gramophone and fans, a Lacquer
-  ceiling with gold reveals. Ambient, the shared client motion script. Building 27785 / 107815809:
-  27,364 parts, 312 lights (212 shadowed), 12 audio players and 35 audio emitters; 4,200 structural (Context 8,794,
-  unchanged); with the context 36,294 of 80,000 parts. Walk gate: 271 targets, 13 NoPath, 6 of them
-  accepted and 7 for the director and the user to accept (DECISIONS, the walkability bullet). Open for
-  the user: the very dark private rooms, the steam texture, the pale floor joints.
-- **What 5c3 (b2) inherits from 5c2:**
-  - `WEST_RESTROOM_ROOM` (0: west room 1, y 40 to 72), left for the lower restroom pair: an empty walnut
-    room with an open front on x 36, its shell walls, floor and cove, the A1 pocket's shelves; no walk
-    targets, ceiling services, coat rack, sideboard, byeongpung or art there. `export_luau.py` exports
-    empty tuples as `{}` (DECISIONS 5c2-8).
-  - Ambient's tag and effect API (README §13, `Build/Ambient.client.luau`): a constructor tags a moving
-    piece with a `Kit.Motion` tag (`FlickerTag` on a light or ember part; `FanTag` on a `Blades` model
-    with a `Pivot` CFrame attribute; `SwayTag` on canopy parts with their tree's `Pivot`; `SteamTag` on a
-    ParticleEmitter built off), and `Build.motion(root)` installs the script once with the `Kit.Motion`
-    values as attributes it reads live. 5c3 extends this script with its effects rather than adding a
-    second; the main floor's portal and lounge trees don't sway (`spec.sway` off), b2's call.
-  - The downlight and service constructors: `Fitout.downlight(m, cx, cy, zCeil, f, kind)` (a lit square in
-    a black ring, `Kit.Light` `HwaDown` by default or `HwaWalkDown`; in a duct, pass its underside plus
-    `DOWNLIGHT_H`; not structural) and `Fitout.ceilingService(m, kind, cx, cy, zCeil, f)` (sprinkler,
-    detector, speaker grille or diffuser; structural).
-
-- **Phase 5s, structural lock and lean snapshots: built, waits for the director's review** (brief
-  `docs/prompts/09-structural-lock.md`; DECISIONS "Structural lock" 5s-1 to 5s-7; record
-  `docs/structural-lock-notes.md`). `Kit.structural` marks and locks the fixed architecture as it is
-  built (README §17 item 9): Building 2,983 of 13,178 parts, Context 8,794 of 8,930 (all but the
-  taxis); `studio/gates/locks.luau` passes on both. The snapshot gate is `Snapshot.rows` per model
-  against the `.sums` tables, any diff done in Studio by `Snapshot.diff`; the full text snapshots are
-  gone. The rebuilt Building and Context equal their pre-lock rows exactly.
-- **Phase 6e, ECLIPSE life: done and published** (fc8954d; brief `docs/prompts/11-eclipse-life.md`;
-  DECISIONS "ECLIPSE life" 6e-1 to 6e-27; full record `docs/detail-notes/6e.md`). Run by a separate
-  session at the user's direction, between 5c1 and 5s. 12 NPC dancers and Hina the DJ (13 animations the
-  user uploaded under the DALBIT group; ids in `Kit.ClubLife.Anim`), drifting and pushable on the floor,
-  sitting anywhere in the club; a dance HUD in ECLIPSE's look (8 toggle moves, random DANCE, SPEED and
-  SHAKE sliders); camera shake on the beat from ClubRig's new club signal. The scripts are Rojo-mapped
-  outside the Building, so its snapshot stays 13551 / 766342801; the live Rig's ClubRig is a copy of its
-  template (copy the Source after changing it). The middle dot "·" is banned from the game (rule below).
-
-The phase 5c1 state below still holds for everything else.
-
-Phases 4, 5a and 5b are built, reviewed (pass) and committed (f4818bc, 263a255, 85df4a0).
-Phase 5c1 is committed (the "5c1: phase commit" commit) and waits for the director's review. It was built by BA2
-until the pause and finished by b2 after the resume. Its full record, with every value, is
-`docs/detail-notes/5c1.md` ("Final record").
-
-- **Phase 5c1** (README §6–§9, §12, §13, §15, §17–§19; DECISIONS "ECLIPSE detail" 5c-1 to 17r):
-  ECLIPSE in full detail. Overhead, the halo (two nested dark bronze rings on fine cables, a
-  white glow line on each breathing with the set) carries 8 moving heads, 6 strobes and 4 par
-  cans; round it, the corona, a dim white oval flush under the ceiling with 8 shadowed lights.
-  The room light is a music-driven colour wash, one colour at a time (violet or deep blue,
-  16-bar phrases, a cut on drops): a haze filling the dance pit and thinning past its rim glows
-  in it, the heads are a wide dim wash at rest, soft beams in loud passages and full beams on
-  bursts (one club-wide burst signal, about 5 a minute), flashing in place on drops; a constant
-  white mist over the rest of the club; blue lasers on the DJ stacks fire on bursts only and
-  never go below head clearance (the user's laser rule, binding for every later laser). The
-  halo, the corona and 28 table pucks stay white. Also the LED wall, the DJ gear, a visible
-  speaker at each of the seven sound points, lit pit nosings and the flush door's face (LED
-  frame, plaque, violet leak). On the floor: round high-tops (a second README §8 exception),
-  leaning ledges, column drink rings, edge-lit banquettes, the sunken sofa lounge on the north
-  glass, the west alcove, the VIP rail tables, bottle service and the champagne wall, the coat
-  check and photo wall, the service bar's front and under-bar kit. ClubRig runs the rig on each
-  client, with the cues Music, Scan, Strobe, Hold and Off for phase 6. The furniture families are
-  parametric constructors for 5c2 and 5c3 (their options in `docs/detail-notes/5c1-w2-report.md`).
-  Building 13551 / 766342801: 13,178 parts, 270 lights
-  (187 casting shadows), 103 audio instances; slice 487 / 393438148.
-- **Phase 5b** (README §9, §14, DECISIONS LS0–LS16): LightingStyle Realistic, Ambient 37,34,32,
-  Exposure −0.3, a warmer haze; every fixture's light from `Kit.Light`; zoned sound from
-  `Kit.Sound` (12 library assets, 33 emitters), acoustic simulation on, the club muffled outside
-  its doors on each client (ClubMuffle).
-- **Studio place:** `Workspace.Dalbit.Building` holds the shell on both floors and the fit-out
-  of both (README §5, §6, §18), built by `Build.building` (systems → zones → props). The lower
-  floor: HWA's glass bar, communal trench grill, bar lounge, eight private rooms and coves;
-  ECLIPSE (above), behind the flush door; UMBRA (dense, teal and gold: nine organic clusters,
-  banquettes, booths on the glass, the bar, coffers and ten chandeliers). ECLIPSE's north and
-  east and UMBRA's east and south facades are black-tinted EclipseGlass with no wall behind.
-  Three swing doors (the flush door, the two UMBRA bookcases) open by ProximityPrompt and close
-  themselves (DoorSwing). All 53 grill tables have the seating response. ServerStorage holds
-  `DalbitBuild`, `DalbitContext` and the 5c1 backups (`Building_Phase5b`, `Building_5c1Rig`,
-  `Building_5c1Furniture`, `Building_5c1Waves`, `Building_5c1NoWaves`, `Building_5c1Corona`,
-  `Building_5c1Lasers`; counts in README §18), deleted under brief 10. Spawn: the main-floor
-  lift lobby, plan (68, 138), facing south.
-- **Context** (phase 5a, README §13, §16, §20): `Workspace.DalbitContext`, built by
-  `Context.build`: 10 signature towers in 11 slots, Dalbit's own tower above and below the
-  junction, and 8 air taxis on 3 routes moved on each client by TaxiMotion. 8,930 parts, all
-  anchored decor without shadows, in Persistent models; fine detail in `_Detail` models for a
-  phase 7 LOD switch. Snapshot 8930 / 717132973 (`studio/snapshots/context.sums`). Kit
-  `ServerStorage.DalbitContext`, mirrored in `studio/context/`.
-- **Kit** (`ServerStorage.DalbitBuild`, mirrored in `studio/build/`): Plan (generated, with
-  `TARGETS`), Kit, Snapshot, Build (+ Structure, Facade, Surfaces, Raft, Furniture, Walls, Core,
-  Stair, Fitout, Props, Club, and the Script templates SeatResponse, DoorSwing and the client
-  MusicRooms and ClubRig). README §17. Modules reach the place through Rojo, which the director
-  serves from the main checkout (`default.project.json`: the 23 kit modules, the README and the 6e
-  scripts; BUILDER.md "Process rules", TOOLING).
-- **Plan checks:** 0 of 2097 column pairs below 6; drink rings 324 pairs, 0 below 6; the corona
-  16 rig points, 0 below 2; the UMBRA spine 12.05; HWA overhead clearance 88 pieces, 0 below 2;
-  walkability (exact Euclidean, per seated side) main 102/102, lower 169/169. `Plan.luau` 424
-  constants, 271 targets.
-- **Gates:** snapshot gates are `Snapshot.rows` computed in Studio and compared with the `.sums`
-  tables, any diff done there by `Snapshot.diff` (the user's rule), at the phase start and end; the
-  locks gate runs with them. 5c1: the slice exact; the heads' lowest swing 11.10, over
-  `CLUB_RIG_MIN_Z` 11; the laser gate's worst margin above a standing head 3.50 (W3, over the
-  DJ console); the VIP heads' pools 94% and 85% on the ledge; bursts 5.5 a minute in Play. No
-  walk test is required in 5c (the user's choice, DECISIONS 5c-2); 5c1 ran none, and 5c2 ran the
-  pathfinding gate regardless. 5c2: locks 4,200 of 4,200 and Context 8,794; the slice and
-  context rows equal their sums; clearances 100 lines within 0.05 of plan or at documented glass
-  offsets; pathfinding in Play 271 targets, 13 NoPath (6 accepted, 7 pending acceptance: DECISIONS
-  5c2); the seat response, `Bookcase_Hwa`'s swing with its lever and glow, and Ambient checked in Play
-  (TOOLING).
-- **Frozen:** `Kit.Palette` (with phase 4's approved Oxblood (unused), LedWhite, PolishedBlack,
-  TealVelvet, Lacquer, Crystal, Gold and EclipseGlass, 5c1's UvViolet, BlueLed and
-  ClubLeather, and 5c2's CharcoalWool, CognacLeather and ExitGreen), `Kit.Finish` and the Lighting values (README §7, §9); the context's
-  `Context.Finish` (README §20) needs the user's yes too.
-- **World mapping:** plan x → world +X, plan y → world −Z, plan z → world +Y, plate SW corner
-  at world (0, 0, 0). LightingStyle Realistic, GeographicLatitude 37.5.
-- **Open items** (README §19): bloom on the dark violet and blue; the unused `Kit.Detail.CORDLESS_H`; `facingSide` twice; ECLIPSE's
-  cocktail and coffee tables under the table target; ClubMirror a smoked mirror; the
-  `rbxassetid://203785492` console errors (Studio or a plugin, not the place); the user's
-  audition of the music; the private rooms very dark in Play and the dolsot steam's default
-  texture (the user's calls, DECISIONS 5c2 "Open for the user"); the 5c2 walk results pending
-  acceptance; the channel water; screen glow on occupancy (phase 6); the navmesh limits and the UMBRA aisle exception;
-  the deferred nits; phase 7's client LOD switch.
-
-## Next steps
-
-The phase order and the review loop are in [`docs/ROADMAP.md`](ROADMAP.md). The goal now is the
-user's "publish ASAP". Phase 5c1 is committed: the director reviews it independently (snapshots
-by checksum), then brief 10 (`docs/prompts/10-preview-publish.md`, ROADMAP 5p): remove the build
-leftovers (the seven `Building_*` backups, the Rojo session lock, test attributes and test-only
-instances), check the publish settings and the client, and the user publishes the preview
-publicly. Phase 5s (the structural lock and per-model checksum gates) is built and waits for the
-director's review. Phase 5c2 (HWA lower and UMBRA) is built and gated and waits for the director's
-review and the user's end review. 5c3 and 5d are in the place; the user auditions 5d's playlists and
-small sounds in Play (README section 19). Then phase 6
-(gameplay); the deferred nits wait for the user; the context's LOD switch is phase 7.
-
-## Rules that bind future work
-
-- **Layout changes go through `plans/render_plan.py` first**: edit it, run it
-  (it prints the checks), make both checks pass, re-render the PNG, then build.
-  See TOOLING.md for commands.
-- **Clearance standard:** primary routes ≥ 12 studs, aisles ≥ 6, furniture and
-  room walls ≥ 6 from any column, every seat/room/door/zone reachable. The
-  one exception: UMBRA's aisles between seat groups are 3 (README §4, U10).
-- **Built-in Roblox materials only, Parts/unions only** (no custom meshes, no
-  MaterialVariants, no uploaded textures).
-- **Single height datum:** lower finished floor = ±0. Main floor +20, rafts
-  +44, soffit +68, deck top +80, deck bottom −12, dance pit −2, VIP ledge +1.
-- **Keep `Workspace.README` current**, and keep `studio/Workspace.README.lua`
-  identical to it. The same goes for every module in `ServerStorage.DalbitBuild`
-  and its mirror in `studio/build/`, and in `ServerStorage.DalbitContext` and
-  its mirror in `studio/context/`. Module mirrors reach the place through
-  Rojo, run and connected only by the builder holding the place (BUILDER.md
-  "Starting Rojo"); never retype a module through a tool call.
-- **Palette and Lighting are frozen** (README §7, §9): ask the user before
-  changing `Kit.Palette`, `Kit.Finish` or any Lighting value.
-- **Build code reads coordinates from `Plan` and finishes from `Kit`**; it
-  never types plan coordinates or finish values (README §17). `Plan.luau` is generated: re-run
-  `plans/export_luau.py` after changing `render_plan.py`, never hand-edit it.
-- **Context values go through `studio/context/context_plan.py` first**
-  (README §17 item 7): tower slots, designs, tiers, the own tower, the taxi
-  routes and motion. Run it, keep its checks passing (sun corridor, gap to
-  the plate, taxi clearances), re-export `ContextPlan.luau` (never
-  hand-edited) and push it. Context finishes live in `Context.Finish`; the
-  context reads building values from `Plan` and `Kit` read-only.
-- **No middle dot in the game** (the user, 2026-10-29: "remove "·" from
-  everywhere in the game, and document to not add it ever again"): no sign,
-  label, UI text or script string in the place uses U+00B7. Use a space or a
-  line break. The wordmark is "달빛 DALBIT" (README §15).
-- **Players may climb** (the user, 2026-10-28): "Please don't over engineer
-  anti jump. Let players stand on tables." and "This is a game, keep it fun.
-  Preventing standing on tables is restrictive." Build no anti-climb or
-  anti-jump measures; barriers only where the plan needs them (envelope,
-  edges, room and back-of-house access such as the kitchen's west upstand);
-  ask the director before any other restriction (README §17).
-- **Structural lock:** every new structural piece uses the Kit's lock rule (`Kit.structural`,
-  README §17 item 9), and the locks gate (`studio/gates/locks.luau`) runs with the snapshot
-  gates. Lock cases are the builder's call by the 5s rule (the user: "Please stop also asking for
-  roblox part lock, that's trivial"), recorded in DECISIONS.
-- **Builders use subagents** wherever possible, Sonnet ones for mechanical
-  tasks, with one writer at a time to the place, `render_plan.py`,
-  `context_plan.py`, the README and the Build and Context modules
-  (DECISIONS D1–D3).
-- The user's global instructions (in `~/.claude/CLAUDE.md` / `~/.llm/AGENTS.md`)
-  apply: read `Workspace.README` in full before exploring or changing the
-  place; confirm before modifying the user's game; no magic values in code;
-  current-state comments only.
-
-## How the user works (observed so far)
-
-- Prefers structured interviews with `AskUserQuestion`, numbered questions and
-  a recommended option; usually takes the recommendation but overrides with
-  specific ideas (e.g. the terrace vent that rises when someone sits).
-- Asks to see plans rendered in chat first (ASCII), then as high-fidelity
-  images.
-- Reviews plans closely and sends cropped screenshots of problems. Circulation
-  and spacing are what they check most: anywhere a player can't walk, two
-  things collide, or a column blocks a route. Verify walkability before
-  presenting a plan.
-- Wants to see screenshots as the work goes: captures and plan crops go to
-  the director as soon as they are taken, with their camera positions.
-- Puts play first: "This is a game, keep it fun." Players may climb and
-  stand on furniture.
-- Thinks in terms of real architecture (transfer slabs, mega-columns, 2-stage
-  club entries) and wants the result to read as a coherent building, not
-  scattered furniture ("this is not a bar, it is a club").
+| `umbra-dense-speakeasy.jpg` | Saved from the user's reference | UMBRA's dense speakeasy layout |

@@ -3146,6 +3146,13 @@ end
 -- neighbouring spots meet; warm (Kit.LightColor); no shadows, as every light 5c3 adds.
 Kit.Light.BookcaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
 	Brightness = Kit.Light.PictureLight.Brightness / 2, Range = Kit.Light.HwaDown.Range, Angle = 90, Shadows = false }
+-- 5c3, brief 08 item 30: each UMBRA bookcase door's shut face lit as a panel among the dark shelves. A soft warm spot
+-- on a hidden carrier under the bulkhead, DOOR_H out into UMBRA from the door's face, aimed at the face's middle
+-- (Front, the carrier turned to look at it): the picture light's brightness, twice the library's grazing spots, so
+-- the door is the brightest panel along the wall without a hot spot; the library spots' Range, which reaches the face
+-- from there; a 45 degree cone, which takes in the door's height at that distance with a soft edge past the casing.
+Kit.Light.DoorFaceSpot = { class = "SpotLight", Face = Enum.NormalId.Front,
+	Brightness = Kit.Light.PictureLight.Brightness, Range = Kit.Light.BookcaseSpot.Range, Angle = 45, Shadows = false }
 
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
 function Kit.bands(z0, z1)
