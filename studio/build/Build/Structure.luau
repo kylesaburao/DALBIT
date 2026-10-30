@@ -1,6 +1,6 @@
 -- Structure constructors: floor slab, mega-deck with its board-formed edge bands and
 -- recessed brass line, mega-column with brass rings, cruciform centre column.
--- Plan rects are {x0, y0, x1, y1}.
+-- Plan rects are {x0, y0, x1, y1}. Every chunk is structure, locked (Kit.structural).
 -- Mirror of studio/build/Build/Structure.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Plan, P, D = Kit.Plan, Kit.Palette, Kit.Detail
@@ -20,7 +20,7 @@ function Structure.slab(folder, name, bodies, z0, z1, strips)
 		local r = s[2]
 		Kit.box(m, s[1], r[1], r[2], z1, r[3], r[4], z1 + D.FINISH_T, P.Concrete)
 	end
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 -- Box from an edge's along range a0..a1, across range c0..c1 (plan y for axis "x", plan x
@@ -69,7 +69,7 @@ function Structure.megaDeck(folder, name, bodies, z0, z1, edge)
 		Kit.box(m, b[1], r[1], y0, z0, r[3], y1, z1, P.Concrete)
 	end
 	edgeBand(m, { axis = "x", c = edge.y, a0 = edge.x0, a1 = edge.x1, outward = edge.outward }, z0, z1)
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 -- Mega-deck between z0 and z1 with body blocks {name, rect, zTop?} (zTop overrides z1, e.g.
@@ -87,7 +87,7 @@ function Structure.deck(folder, name, bodies, z0, z1, edges)
 		edgeBand(em, e, z0, z1)
 		em.Parent = m
 	end
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 -- Round mega-column at plan (cx, cy) from z0 to z1: board bands, brass rings at both ends.
@@ -100,7 +100,7 @@ function Structure.megaColumn(folder, name, cx, cy, z0, z1)
 	local ringR = Plan.COL_R + D.RECESS
 	Kit.cylinder(m, "BrassRing_Base", cx, cy, z0, z0 + D.RING_H, ringR, P.Brass, { decor = true })
 	Kit.cylinder(m, "BrassRing_Capital", cx, cy, z1 - D.RING_H, z1, ringR, P.Brass, { decor = true })
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 -- Cruciform column centred on plan (cx, cy): two crossing arms `arm` thick and `span`
@@ -118,7 +118,7 @@ function Structure.cruciform(folder, name, cx, cy, arm, span, z0, z1)
 	end
 	cross("BrassRing_Base", z0, z0 + D.RING_H, D.RECESS, P.Brass, { decor = true })
 	cross("BrassRing_Capital", z1 - D.RING_H, z1, D.RECESS, P.Brass, { decor = true })
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 return Structure

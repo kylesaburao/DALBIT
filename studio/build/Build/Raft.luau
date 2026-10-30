@@ -1,6 +1,7 @@
 -- Oak raft and soffit constructors: the floating oak-slat raft with its hidden light
 -- carriers, and the portal's oak-slat soffit with its recessed light lines.
--- Plan rects are {x0, y0, x1, y1}; slats run north-south.
+-- Plan rects are {x0, y0, x1, y1}; slats run north-south. Rafts and soffits are structure,
+-- locked (Kit.structural); their light carriers are not.
 -- Mirror of studio/build/Build/Raft.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Surfaces = require(script.Parent.Surfaces)
@@ -107,7 +108,7 @@ function Raft.raft(folder, name, rect, z, zHang, cutouts)
 		end
 		Kit.box(m, "Hanger", hx - hh, hy - hh, top, hx + hh, hy + hh, zHang, P.Grate, { decor = true })
 	end
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 -- The raft's hidden light: a downlight carrier under the glow diffuser, carrierT thick over
@@ -131,7 +132,7 @@ function Raft.soffit(folder, name, rect, zSoffit)
 		Kit.box(m, "Slat", c - SLAT_W / 2, rect[2], zSoffit - Plan.SLAT_DEPTH, c + SLAT_W / 2, rect[4], zSoffit,
 			P.Oak, { decor = true })
 	end
-	return flush(folder)
+	return Kit.structural(flush(folder))
 end
 
 -- Soffit light lines: on every second paving joint from rect's west edge, moved half a

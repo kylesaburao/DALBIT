@@ -1,6 +1,7 @@
 -- Core constructor: the core's board-formed outer walls on one floor with their doors, and
 -- the lift lobby inside (dark stone walls, floor and low ceiling with its downlight, brass lift
--- doors).
+-- doors). Structure, locked (Kit.structural): the walls, the whole lift lobby, the lobby floor and
+-- the closed service-lift and fire doors; the core door's pocket leaves stay editable.
 -- Mirror of studio/build/Build/Core.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Walls = require(script.Parent.Walls)
@@ -53,7 +54,8 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 		Walls.door(leaves, "CoreDoorLeaf", "pocket", faces.south, o[1], o[2], zFloor, F.CoreDoor)
 	end
 	local s = doors.service
-	Walls.door(leaves, "ServiceLiftDoor", "closed", faces[s.face], s[1], s[2], zFloor, F.ServiceDoor, { leaves = 2 })
+	local _, service = Walls.door(leaves, "ServiceLiftDoor", "closed", faces[s.face], s[1], s[2], zFloor, F.ServiceDoor,
+		{ leaves = 2 })
 	-- lift lobby: side walls with the lift doors, back wall, floor, ceiling
 	local lx0, ly0, lx1, ly1 = Plan.LOBBY[1], Plan.LOBBY[2], Plan.LOBBY[3], Plan.LOBBY[4]
 	local lw = Plan.LOBBY_WALL
@@ -81,10 +83,18 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 	local f = doors.fire
 	Walls.wall(lobby, "LobbyBackWall", back, zBase, zCeil, F.LobbyWall,
 		f.face == "lobby" and openings({ { f[1], f[2] } }) or {})
-	Walls.door(leaves, "FireDoor", "closed", f.face == "lobby" and back or faces[f.face], f[1], f[2], zFloor, F.FireDoor)
+	local _, fire = Walls.door(leaves, "FireDoor", "closed", f.face == "lobby" and back or faces[f.face], f[1], f[2],
+		zFloor, F.FireDoor)
+	-- the closed doors never open: cladding on the core walls
+	for _, closed in { service, fire } do
+		for _, leaf in closed do
+			Kit.structural(leaf)
+		end
+	end
 	local ceiling = Kit.box(lobby, "LobbyCeiling", lx0 - lw, ly0, zCeil, lx1 + lw, ly1 + lw, zCeil + D.LOBBY_CEILING_T,
 		F.LobbyWall)
 	Kit.light(ceiling, "LobbyCeiling")
+	Kit.structural(lobby)
 	leaves.Parent = m
 	lobby.Parent = m
 	flush(folder)

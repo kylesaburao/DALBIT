@@ -46,7 +46,8 @@ end
 -- built like the wall around it but without collision, so it reads as wall and can be
 -- walked through (a hidden door). bands: optional list of {za, zb, tone} (Kit.bands) that
 -- splits the wall into board bands toned +/-TONE; without bands, horizontal runs with the
--- same openings merge into one piece.
+-- same openings merge into one piece. Every wall is structure: each piece, hidden doors
+-- included, is locked (Kit.structural); door leaves (Walls.door) are not.
 function Walls.wall(m, name, w, z0, z1, finish, openings, bands)
 	local cuts = { z0, z1 }
 	for _, b in bands or {} do
@@ -100,12 +101,14 @@ function Walls.wall(m, name, w, z0, z1, finish, openings, bands)
 	for _, l in levels do
 		for _, s in subtract(w.a0, w.a1, l.open) do
 			for _, piece in subtract(s[1], s[2], l.hidden) do
-				onAxis(m, name, w.axis, piece[1], piece[2], w.c0, w.c1, l.za, l.zb, finish, opts(false, l.tone))
+				Kit.structural(onAxis(m, name, w.axis, piece[1], piece[2], w.c0, w.c1, l.za, l.zb, finish,
+					opts(false, l.tone)))
 			end
 			for _, h in l.hidden do
 				local p0, p1 = math.max(h[1], s[1]), math.min(h[2], s[2])
 				if p1 > p0 then
-					onAxis(m, name .. "_HiddenDoor", w.axis, p0, p1, w.c0, w.c1, l.za, l.zb, finish, opts(true, l.tone))
+					Kit.structural(onAxis(m, name .. "_HiddenDoor", w.axis, p0, p1, w.c0, w.c1, l.za, l.zb, finish,
+						opts(true, l.tone)))
 				end
 			end
 		end
