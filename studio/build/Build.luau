@@ -1139,6 +1139,14 @@ local HWA_TABLE = {
 }
 local HWA_SOBAN = { field = F.LowerSeat, border = F.LowerSeat, inlay = F.HwaTrim, well = P.Stainless, frame = F.LowerSeat }
 local HWA_CUSHION = { seat = F.HwaSeat, piping = F.HwaPiping, tassel = F.HwaTrim }
+-- HWA lower's detailed stools (communal, glass bar; phase 5c2): charcoal wool on walnut frames, brass trim
+local HWA_STOOL = { seat = F.HwaSeat, piping = F.HwaPiping, frame = F.LowerSeat, trim = F.HwaTrim }
+-- the glass bar's under-bar stations in order along it (Fitout.underBar): no glass washer, whose rack's glasses would
+-- be transparent behind the bar's Glass
+local HWA_STATIONS = { "mat", "well", "garnish", "mat", "garnish", "well", "mat" }
+-- the communal duct (E5): dark sheet, dark joint collars, brass hangers; its louvres (E7): brass frames, dark blades
+local HWA_DUCT_FINISH = { body = P.Hood, collar = P.Grate, hanger = F.HwaTrim }
+local HWA_LOUVRE_FINISH = { frame = F.HwaTrim, blade = P.Grate }
 
 -- Square rect of half-side h centred on plan (x, y).
 local function square(x, y, h)
@@ -1171,6 +1179,17 @@ local function lowerBars()
 			stools = Plan.BAR_STOOLS, seat = F.LowerSeat, post = P.Hood,
 			back = rect(Plan.BACK_BAR), wall = "S", backFinish = P.Walnut, glow = P.Glow, glowLight = "BackBar",
 			bottles = { F.BarSoju, F.BarBrown },
+			-- phase 5c2: the C2 front with a brass edge line, the C3 under-bar (opaque ice and speed-rail bottles), a
+			-- beer tower, the detailed stools with backs (C8), mirrors in the back-bar (C5)
+			detail = {
+				counter = { body = P.Walnut, top = F.HwaTop, bumper = F.HwaSeat, kick = F.HwaTrim },
+				underBar = { steel = P.Stainless, mat = F.HwaPiping, ice = F.BarIce },
+				stations = HWA_STATIONS,
+				tower = { steel = P.Stainless, mat = F.HwaPiping, handles = { F.LowerSeat, F.HwaTrim } },
+				railBottles = { F.BarSoju, F.BarBrown },
+			},
+			stoolKind = "counter", stoolFinishes = HWA_STOOL, stoolOpts = { back = true, joinery = F.HwaJoinery, swivel = true },
+			backOpts = { mirrors = { mirror = F.HwaMirror, frame = F.HwaTrim } },
 		},
 		Service = {
 			counter = rect(Plan.SERVICE_BAR), front = "E", finish = F.ClubFurniture, edge = "led",
@@ -1185,6 +1204,7 @@ local function lowerBars()
 				underBar = { steel = F.ClubSteel, mat = F.ClubPiping, ice = F.ClubIce },
 				stations = CLUB_STATIONS,
 				tower = { steel = F.ClubSteel, mat = F.ClubPiping, handles = { F.ClubFixture, P.Ceramic } },
+				railBottles = F.ClubBottles,
 			},
 			stoolKind = "bar", stoolFinishes = CLUB_STOOL,
 			backOpts = { underGlow = P.LedWhite },
@@ -1226,7 +1246,7 @@ local function lowerBar(f, name, b)
 	if d then
 		local staff = OPPOSITE[b.front]
 		local zWork = Fitout.barCounter(m, "Counter", b.counter, b.front, zL, zTop, d.counter,
-			{ underBar = true, ledLight = "Led" })
+			{ underBar = true, ledLight = "Led", edge = b.edge })
 		Fitout.underBar(m, b.counter, staff, zWork, d.stations, d.underBar)
 		-- the beer tower in the middle of the top's staff half, its taps toward the staff
 		local r = b.counter
@@ -1246,7 +1266,7 @@ local function lowerBar(f, name, b)
 	for i, c in barStools(b) do
 		if b.stoolKind then
 			Furniture.stool(m, "Stool_" .. i, c[1], c[2], FACING[OPPOSITE[b.front]], zL, zL + Plan.BAR_SEAT_Z, b.stoolKind,
-				b.stoolFinishes)
+				b.stoolFinishes, b.stoolOpts)
 		else
 			Furniture.stool(m, "Stool_" .. i, c[1], c[2], FACING[OPPOSITE[b.front]], zL, zL + Plan.BAR_SEAT_Z, "post",
 				{ seat = b.seat, post = b.post })
@@ -1482,21 +1502,69 @@ function Zones.Lower.Bar(f)
 	lowerBar(f, "Bar", lowerBars().Bar)
 end
 
--- Communal grill (F19): the dark-stone counter at table height, built round its ember trench (no
--- CSG); the trench with its grate, brass rim and downdraft slots, nothing overhead; a row of low
--- walnut block stools along each long side, facing it.
+-- The communal duct (E5, item 21) over HWA_DUCT under the lower ceiling: its louvres (E7, HWA_LOUVRES, each across
+-- the duct inside its side skins), the trench downlights' squares (the HWA_DOWN_SEATING points inside it, DOWNLIGHT
+-- square), all left open in its underside (holes); its joints at the louvres' middles, clear of the downlights;
+-- zUnder, its underside's height (Kit.Detail.HWA_DUCT_UNDER), in which the downlights' rings sit flush
+-- (Fitout.downlight at zUnder + DOWNLIGHT_H).
+local function hwaDuct()
+	local r, sk, h = rect(Plan.HWA_DUCT), D.DUCT_SKIN, D.DOWNLIGHT / 2
+	local alongX = r[3] - r[1] >= r[4] - r[2]
+	local duct = {
+		rect = r, zCeil = Plan.Z_LOWER_CEIL, zUnder = D.HWA_DUCT_UNDER, louvres = {}, downlights = {}, holes = {},
+		joints = {},
+	}
+	for _, q in Plan.HWA_LOUVRES do
+		local l = alongX and { q[1], r[2] + sk, q[3], r[4] - sk } or { r[1] + sk, q[2], r[3] - sk, q[4] }
+		table.insert(duct.louvres, l)
+		table.insert(duct.holes, l)
+		table.insert(duct.joints, alongX and (q[1] + q[3]) / 2 or (q[2] + q[4]) / 2)
+	end
+	for _, c in Plan.HWA_DOWN_SEATING do
+		if c[1] > r[1] and c[1] < r[3] and c[2] > r[2] and c[2] < r[4] then
+			table.insert(duct.downlights, c)
+			table.insert(duct.holes, { c[1] - h, c[2] - h, c[1] + h, c[2] + h })
+		end
+	end
+	table.sort(duct.joints)
+	return duct
+end
+
+-- Communal grill (F19, E2, E5, E7): the dark-stone counter at table height, built round its ember trench (no CSG),
+-- a brass line along both long faces under its top, the top in the A7 edge profile along them (its lower half set in
+-- TOP_EDGE_IN); the trench with its grate, brass rim and downdraft slots, a stainless liner, a raised plate ledge and
+-- the cooks' tongs on a rail at each end; the shallow duct over it (hwaDuct; structure, locked by its constructors, its
+-- own chunk); a row of low detailed stools with backs along each long side, facing it.
 function Zones.Lower.Communal(f)
 	local C = communal()
 	local m, flush = Kit.chunk("CommunalCounter")
-	Fitout.block(m, "Counter", C.counter, zL, C.zTop, P.BlackStone,
-		{ kick = ALL_SIDES, holes = { Fitout.trenchHole(C.trench) } })
-	Fitout.emberTrench(m, C.trench, zL + D.KICK_H, C.zTop, P.BlackStone)
+	local c, hole = C.counter, Fitout.trenchHole(C.trench)
+	local zU = C.zTop - Plan.TABLE_TOP_T
+	local zm = (zU + C.zTop) / 2
+	Fitout.block(m, "Counter", c, zL, zU, P.BlackStone,
+		{ kick = ALL_SIDES, holes = { hole }, brass = { S = true, N = true }, lineFinish = F.HwaTrim })
+	for _, q in Surfaces.minus(c, { hole }) do
+		Kit.box(m, "CounterTop", q[1], q[2], zm, q[3], q[4], C.zTop, F.HwaTop)
+	end
+	for _, q in Surfaces.minus({ c[1], c[2] + D.TOP_EDGE_IN, c[3], c[4] - D.TOP_EDGE_IN }, { hole }) do
+		Kit.box(m, "CounterEdge", q[1], q[2], zU, q[3], q[4], zm, F.HwaTop)
+	end
+	Fitout.emberTrench(m, C.trench, zL + D.KICK_H, C.zTop, P.BlackStone,
+		{ liner = P.Stainless, ledge = F.HwaTop, hooks = F.HwaTrim })
+	flush(f)
+	m, flush = Kit.chunk("Duct")
+	local duct = hwaDuct()
+	local r = duct.rect
+	Fitout.duct(m, r[1], r[2], r[3], r[4], duct.zCeil, HWA_DUCT_FINISH, { holes = duct.holes, joints = duct.joints })
+	for _, q in duct.louvres do
+		Fitout.louvre(m, q, duct.zUnder, HWA_LOUVRE_FINISH)
+	end
 	flush(f)
 	for _, row in C.rows do
 		m, flush = Kit.chunk("Stools_" .. row.side)
 		for i, s in row.stools do
-			Furniture.stool(m, "Stool_" .. i, s[1], s[2], FACING[OPPOSITE[row.side]], zL, zL + Plan.SEAT_Z, "block",
-				{ seat = F.LowerSeat })
+			Furniture.stool(m, "Stool_" .. i, s[1], s[2], FACING[OPPOSITE[row.side]], zL, zL + Plan.SEAT_Z, "counter",
+				HWA_STOOL, { back = true, stretchers = false })
 		end
 		flush(f)
 	end
@@ -2472,12 +2540,68 @@ local function glassPair(m, x, y, z, h)
 	end
 end
 
--- Glass bar: opaque bottles on the back-bar; shakers and ice tongs in turn along the counter.
--- Nothing transparent: the bar is glass on three sides.
+-- A bar's under-bar props (Fitout.underBarLayout; ECLIPSE's service bar, the glass bar): SPEED_BOTTLES bottles
+-- (detail.railBottles in turn) standing in each station's stretch of the speed rail; per station: on a mat a shaker
+-- and two jiggers (in the under-bar's steel); in a garnish tray GARNISH_CELLS fills (kimchi red, greens, onion white
+-- and pork pink in turn); on the washer's rack RACK_GLASSES tumblers.
+local function underBarProps(f, b)
+	local d = b.detail
+	local staff = OPPOSITE[b.front]
+	local L = Fitout.underBarLayout(b.counter, staff, Fitout.barWorkZ(zL + Plan.COUNTER_Z), d.stations)
+	local m, flush = Kit.chunk("UnderBar")
+	local zWork = Fitout.barWorkZ(zL + Plan.COUNTER_Z)
+	local alongX = staff == "N" or staff == "S"
+	local q = L.rail
+	local fills = { P.Kimchi, P.Greens, P.Ceramic, P.Pork }
+	local k = 0
+	for _, c in L.cells do
+		local r = c.rect
+		local a0, a1 = alongX and r[1] or r[2], alongX and r[3] or r[4]
+		for _, a in Props.spread(a0, a1, D.SPEED_BOTTLES) do
+			k += 1
+			local x, y = alongX and a or (q[1] + q[3]) / 2, alongX and (q[2] + q[4]) / 2 or a
+			Props.bottle(m, x, y, L.zRail + D.SPEED_RAIL_T, d.railBottles[(k - 1) % #d.railBottles + 1])
+		end
+		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+		if c.kind == "mat" then
+			local z = zWork + 2 * D.MAT_T
+			local s = (a1 - a0) / 2 / 2
+			Props.shaker(m, alongX and cx - s or cx, alongX and cy or cy - s, z)
+			for _, o in { 0, s } do
+				Props.jigger(m, alongX and cx + o or cx, alongX and cy or cy + o, z, d.underBar.steel)
+			end
+		elseif c.kind == "garnish" then
+			for j, a in Props.spread(a0, a1, D.GARNISH_CELLS) do
+				local w = (a1 - a0) / D.GARNISH_CELLS - D.SEAM_W
+				local dpt = (alongX and r[4] - r[2] or r[3] - r[1]) - D.SEAM_W
+				Props.block(m, "Garnish", alongX and a or cx, alongX and cy or a, zWork + D.GN_H - D.FOOD_H,
+					alongX and w or dpt, alongX and dpt or w, D.FOOD_H + D.FOOD_H, 0, fills[(j - 1) % #fills + 1])
+			end
+		elseif c.kind == "washer" then
+			for _, a in Props.spread(a0, a1, D.RACK_GLASSES) do
+				Props.tumbler(m, alongX and a or cx, alongX and cy or a, zWork + D.RACK_T)
+			end
+		end
+	end
+	flush(f)
+end
+
+-- Glass bar: opaque bottles on the back-bar; the under-bar's props (underBarProps); shakers and ice tongs in turn
+-- along the counter; a tasting flight (E4) along the front PLATE_EDGE in from its face before the FLIGHT_AT-th stool
+-- from each end. Nothing transparent: the bar is glass on three sides.
 function PropZones.Lower.Bar(f)
 	local b = lowerBars().Bar
 	backBarBottles(f, "BackBar", b)
-	local m, flush = Kit.chunk("BarTools")
+	underBarProps(f, b)
+	local m, flush = Kit.chunk("Flights")
+	local stools = barStools(b)
+	-- the glass bar's front is its north side (lowerBars)
+	local y = b.counter[4] - D.PLATE_EDGE - D.FLIGHT_CUP_R - D.SETTING_GAP
+	for _, i in { D.FLIGHT_AT, #stools + 1 - D.FLIGHT_AT } do
+		Props.flight(m, stools[i][1], y, zL + Plan.COUNTER_Z, 0)
+	end
+	flush(f)
+	m, flush = Kit.chunk("BarTools")
 	local z = zL + Plan.COUNTER_Z
 	local cells, yaw = Props.row(b.counter, 2 * D.BAR_TOOL_SETS)
 	for i, c in cells do
@@ -2490,28 +2614,62 @@ function PropZones.Lower.Bar(f)
 	flush(f)
 end
 
--- Communal counter: at each stool a plate PLATE_EDGE in from the counter's edge and chopsticks across
--- the counter beside it on the diner's right; a banchan between every second stool and the next,
--- kimchi and greens in turn; beef and pork slices in turn along the trench's grate, either side of
--- its centreline.
+-- Communal counter: at each stool its place (Props.places: plate, rice bowl, spoon, chopsticks on a rest, water cup);
+-- in the free span between neighbouring places on a side (from one's reach to the next's, Props.placeReach), the shared
+-- spread side by side along the counter, SETTING_GAP apart, centred, in turn: a banchan (Kit.Finish.Banchan in turn)
+-- and the sauce trio across the counter, then the ssam basket and the tongs across it; beef and pork slices in turn
+-- along the trench's grate, either side of its centreline.
 function PropZones.Lower.Communal(f)
 	local C = communal()
 	local c, z = C.counter, C.zTop
-	local beside = D.PLATE_R + D.CHOPSTICK_GAP + D.CHOPSTICK_W / 2
-	local inset = D.PLATE_EDGE + D.PLATE_R
+	local reach = Props.placeReach()
+	local foods = F.Banchan
+	local k = 0
 	for _, row in C.rows do
 		local m, flush = Kit.chunk("Settings_" .. row.side)
 		-- a diner on the south row faces north, their right hand east; the other way round on the north
-		local right = row.side == "S" and 1 or -1
-		local py = row.side == "S" and c[2] + inset or c[4] - inset
-		local k = 0
-		for i, s in row.stools do
-			Props.plate(m, s[1], py, z)
-			Props.chopsticks(m, s[1] + right * beside, py, z, 90)
-			local nextStool = row.stools[i + 1]
-			if Props.alternate(i) < 0 and nextStool then
+		local sign = row.side == "N" and 1 or -1
+		local g = {
+			cx = (c[1] + c[3]) / 2, cy = (c[2] + c[4]) / 2, along = { 1, 0 }, depth = c[4] - c[2], zTop = z, places = {},
+		}
+		for _, s in row.stools do
+			table.insert(g.places, { a = s[1] - g.cx, sign = sign })
+		end
+		Props.places(m, g)
+		local py = g.cy + sign * (g.depth / 2 - D.PLATE_EDGE - D.PLATE_R)
+		local east, west = sign < 0 and reach.right or reach.left, sign < 0 and reach.left or reach.right
+		for i = 1, #row.stools - 1 do
+			local lo, hi = row.stools[i][1] + east, row.stools[i + 1][1] - west
+			local items
+			if Props.alternate(i) < 0 then
 				k += 1
-				Props.banchan(m, (s[1] + nextStool[1]) / 2, py, z, Props.alternate(k) < 0 and P.Kimchi or P.Greens)
+				local food = foods[(k - 1) % #foods + 1]
+				items = {
+					{ 2 * D.BANCHAN_R, function(x)
+						Props.banchan(m, x, py, z, food)
+					end },
+					{ 2 * D.SAUCE_R, function(x)
+						Props.sauceTrio(m, x, py, z, 90)
+					end },
+				}
+			else
+				items = {
+					{ 2 * D.BASKET_R, function(x)
+						Props.ssam(m, x, py, z)
+					end },
+					{ D.TONGS_W, function(x)
+						Props.tongs(m, x, py, z, 90)
+					end },
+				}
+			end
+			local w = (#items - 1) * D.SETTING_GAP
+			for _, it in items do
+				w += it[1]
+			end
+			local x = (lo + hi - w) / 2
+			for _, it in items do
+				it[2](x + it[1] / 2)
+				x += it[1] + D.SETTING_GAP
 			end
 		end
 		flush(f)
@@ -2612,51 +2770,6 @@ local function clubBackBarProps(f, b)
 		end
 		flush(f)
 	end
-end
-
--- ECLIPSE's under-bar props (Fitout.underBarLayout): SPEED_BOTTLES bottles standing in each station's stretch
--- of the speed rail; per station: on a mat a shaker and two jiggers; in a garnish tray GARNISH_CELLS fills
--- (kimchi red, greens, onion white and pork pink in turn); on the washer's rack RACK_GLASSES tumblers.
-local function underBarProps(f, b)
-	local d = b.detail
-	local staff = OPPOSITE[b.front]
-	local L = Fitout.underBarLayout(b.counter, staff, Fitout.barWorkZ(zL + Plan.COUNTER_Z), d.stations)
-	local m, flush = Kit.chunk("UnderBar")
-	local zWork = Fitout.barWorkZ(zL + Plan.COUNTER_Z)
-	local alongX = staff == "N" or staff == "S"
-	local q = L.rail
-	local fills = { P.Kimchi, P.Greens, P.Ceramic, P.Pork }
-	local k = 0
-	for _, c in L.cells do
-		local r = c.rect
-		local a0, a1 = alongX and r[1] or r[2], alongX and r[3] or r[4]
-		for _, a in Props.spread(a0, a1, D.SPEED_BOTTLES) do
-			k += 1
-			local x, y = alongX and a or (q[1] + q[3]) / 2, alongX and (q[2] + q[4]) / 2 or a
-			Props.bottle(m, x, y, L.zRail + D.SPEED_RAIL_T, F.ClubBottles[(k - 1) % #F.ClubBottles + 1])
-		end
-		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
-		if c.kind == "mat" then
-			local z = zWork + 2 * D.MAT_T
-			local s = (a1 - a0) / 2 / 2
-			Props.shaker(m, alongX and cx - s or cx, alongX and cy or cy - s, z)
-			for _, o in { 0, s } do
-				Props.jigger(m, alongX and cx + o or cx, alongX and cy or cy + o, z, F.ClubSteel)
-			end
-		elseif c.kind == "garnish" then
-			for j, a in Props.spread(a0, a1, D.GARNISH_CELLS) do
-				local w = (a1 - a0) / D.GARNISH_CELLS - D.SEAM_W
-				local dpt = (alongX and r[4] - r[2] or r[3] - r[1]) - D.SEAM_W
-				Props.block(m, "Garnish", alongX and a or cx, alongX and cy or a, zWork + D.GN_H - D.FOOD_H,
-					alongX and w or dpt, alongX and dpt or w, D.FOOD_H + D.FOOD_H, 0, fills[(j - 1) % #fills + 1])
-			end
-		elseif c.kind == "washer" then
-			for _, a in Props.spread(a0, a1, D.RACK_GLASSES) do
-				Props.tumbler(m, alongX and a or cx, alongX and cy or a, zWork + D.RACK_T)
-			end
-		end
-	end
-	flush(f)
 end
 
 -- ECLIPSE: the club DJ's gear along the console (north-south, Club.djGear); the service back-bar (mixed

@@ -133,6 +133,7 @@ Kit.Finish = {
 	-- a transparent part behind Glass and the bar is glass on three sides
 	BarSoju = { Kit.Palette.SojuGlass[1], Kit.Palette.SojuGlass[2] },
 	BarBrown = { Kit.Palette.BrownGlass[1], Kit.Palette.BrownGlass[2] },
+	BarIce = { Kit.Palette.Crystal[1], Kit.Palette.Crystal[2] }, -- the glass bar's ice: the crystal, opaque
 	-- ECLIPSE light rig, sound and DJ gear (phase 5c1)
 	ClubRigging = Kit.Palette.Hood,           -- black rigging: ceiling and wall plates for the speakers and line arrays
 	ClubFixture = Kit.Palette.Hood,           -- moving heads, strobes, speaker cabinets, lasers, haze machines, DJ gear
@@ -1527,6 +1528,15 @@ do
 	d.THRESHOLD_W = 0.4        -- I9 threshold strip's width
 	d.INLAY_TILE = 1           -- E6 floor inlay's tiles' side
 	d.INLAY_PLATE = 2          -- its brass logo plate's side
+	-- 5c2 steps 5-6: the communal duct and the glass bar
+	d.HWA_DUCT_UNDER = Plan.Z_LOWER_CEIL - d.DUCT_HANG - d.DUCT_H -- the communal duct's underside (Fitout.duct under
+	                           -- the lower ceiling): the trench downlights' rings sit in it, flush with it
+	d.MIRROR_LEVELS = 1        -- back-bar mirrors (C5) in this many levels up from the cabinet top: the bottles' level at
+	                           -- a seated guest's eye; the shelves above stay open
+	d.FLIGHT_CUPS = 4          -- a tasting flight's ceramic cups (E4) in a row on its board
+	d.FLIGHT_CUP_R = d.SHOT_R  -- a cup's radius: a shot glass's
+	d.FLIGHT_T = d.TRIVET_T    -- the board's thickness: a trivet's
+	d.FLIGHT_AT = 2            -- a flight stands before this stool from each end of the glass bar
 end
 
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
