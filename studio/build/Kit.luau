@@ -1388,22 +1388,22 @@ Kit.ClubLife = {
 		Idle = 507766666,
 		Sit = 2506281703,
 	},
-	-- the uploaded animations (built by studio/anim/build_anims.py, uploaded by the user under the
-	-- group that owns DALBIT); 0 = not uploaded yet, and that track is skipped
+	-- the uploaded animations (built by studio/anim/build_anims.py from its pose data, uploaded by the
+	-- user); an id of 0 is skipped
 	Anim = {
-		Bounce = 0,      -- easy groove
-		TwoStep = 0,     -- easy groove
-		ArmSway = 0,     -- easy groove
-		FistPump = 0,    -- energetic
-		Shuffle = 0,     -- energetic
-		Jump = 0,        -- energetic
-		Spin = 0,        -- showy
-		HandsUpWave = 0, -- showy
-		DjDecks = 0,     -- Hina: hands on the decks, head nod (loop)
-		DjHeadphone = 0, -- Hina: a headphone cup pressed to one ear (loop)
-		DjHandsUp = 0,   -- Hina: hands up, then back to the decks (loop; also once on each drop)
-		DjPoint = 0,     -- Hina: points at the crowd (once)
-		DjWave = 0,      -- Hina: waves to the crowd (once)
+		Bounce = 82640534607084,      -- easy groove
+		TwoStep = 113557548708337,     -- easy groove
+		ArmSway = 134356442482570,     -- easy groove
+		FistPump = 73927205451932,    -- energetic
+		Shuffle = 88956306828852,     -- energetic
+		Jump = 125083698323687,        -- energetic
+		Spin = 97088282320473,        -- showy
+		HandsUpWave = 139697627411429, -- showy
+		DjDecks = 138149035280019,     -- Hina: hands on the decks, head nod (loop)
+		DjHeadphone = 85225637022367, -- Hina: a headphone cup pressed to one ear (loop)
+		DjHandsUp = 125751467177610,   -- Hina: hands up, then back to the decks (loop; also once on each drop)
+		DjPoint = 134957542423636,     -- Hina: points at the crowd (once)
+		DjWave = 109823182998253,      -- Hina: waves to the crowd (once)
 	},
 	-- the crowd (ClubLife, on the server)
 	Dancers = 12,               -- the club's dancers (the user's looks: 8 women, 4 men)
@@ -1479,7 +1479,6 @@ Kit.ClubLife = {
 		SliderStep = 0.1,
 		SliderDefault = 1,
 		CheckInterval = 0.25, -- seconds between the in-club checks: the HUD follows within a quarter second
-		MoveThreshold = 0.1,  -- MoveDirection over this stops the dance: ignores stick noise, not a real step
 		DisplayOrder = 5,     -- above the default GUIs, under the core UI
 		ReferenceHeight = 720, -- the viewport height the pixel sizes below are drawn for
 		MinScale = 0.7,       -- the UIScale's clamp: compact on phones, not huge on 4K

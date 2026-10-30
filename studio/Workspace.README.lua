@@ -817,7 +817,7 @@ about 0 dB there at any door thickness (DECISIONS LS8). The music was picked by 
 title; the user's Play review is the audition.
 
 
-ECLIPSE LIFE (phase 6e; exact names provisional until finalised)
+ECLIPSE LIFE (phase 6e)
 Runtime scripts, not building geometry: Rojo maps them and Build.building
 does not build them, so the Building snapshot is unchanged.
   ServerScriptService.DalbitClub   ClubLife (Script): reads Kit and Plan,
@@ -827,11 +827,19 @@ does not build them, so the Building snapshot is unchanged.
         hands-up) and DanceHud (dance button, move picker, speed slider,
         shake switch): Scripts with RunContext Client.
   ReplicatedStorage.ClubLife       Configuration of attributes ClubLife sets:
-        one per Kit.ClubLife.Client entry, ClubMin/ClubMax (club box without
-        the vestibule), PitCenter, PitRadii and Anim_<Name> per animation.
+        one per Kit.ClubLife.Client entry, ClubMin/ClubMax (the club box,
+        vestibule included) and VestibuleMin/VestibuleMax (in the club =
+        inside the first, outside the second), PitCenter, PitRadii and
+        Anim_<Name> per animation (the user's uploads, all 13 loading).
   Workspace.DalbitCrowd            the 12 dancers and Hina (outside the
-        Building). Solid, no name tags; they cycle between the pit and any
-        free Seat in ECLIPSE (dance 2-4 min, sit 1-2 min).
+        Building), scaled 1.2x, no name tags. Dancers cycle between the pit
+        and any free Seat in ECLIPSE (dance 2-4 min, sit 1-2 min); while
+        dancing they drift between free pit spots facing the DJ, solid and
+        pushable (3x their material density), easing back to their spot.
+        Hina rotates her DJ loops and reactions at the console.
+  Player dancing   DanceHud plays the picked move on the player's own
+        character (it replicates); walking keeps it playing; Stop, a jump,
+        leaving the club or respawning stops it.
   Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
         (0..1), Beat (0..1 bass envelope), Burst (boolean) and Drop (+1 per
         drop); ClubShake reads them. The shake is club-only (not the

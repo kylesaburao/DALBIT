@@ -3,8 +3,8 @@
 -- VestibuleMin..VestibuleMax, checked every CheckInterval seconds); it opens a panel with the 8 moves, a
 -- speed slider (SliderMin..SliderMax in SliderStep steps) and a camera-shake switch that sets the local
 -- player's attribute ClubShakeOn (boolean; nil means on; ClubShake reads it). A move plays looped at
--- Action priority on the character's Animator; moving, jumping, leaving the club or respawning stops it. A
--- dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
+-- Action priority on the character's Animator and keeps playing while walking; jumping, leaving the club or
+-- respawning stops it. A dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
 -- Look (ECLIPSE's own language, docs/detail-notes/6e-hud-design.md): near-black glass in the club's Black,
 -- thin LedWhite hairlines like the halo's glow lines and the door's LED frame, the plaque's GothamMedium in
 -- quiet uppercase with tracked headings, and UvViolet as the one accent, for the active state only. The
@@ -489,11 +489,6 @@ local function bind(character: Model)
 	stopDance()
 	humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	animator = (humanoid :: Humanoid):WaitForChild("Animator") :: Animator
-	table.insert(charConnections, (humanoid :: Humanoid):GetPropertyChangedSignal("MoveDirection"):Connect(function()
-		if playing and (humanoid :: Humanoid).MoveDirection.Magnitude > cfg("MoveThreshold") then
-			stopDance()
-		end
-	end))
 	table.insert(charConnections, (humanoid :: Humanoid).Jumping:Connect(function(active)
 		if active then
 			stopDance()
