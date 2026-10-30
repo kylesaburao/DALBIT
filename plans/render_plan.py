@@ -213,6 +213,11 @@ STAIR_TREAD = (VOID[3] - LANDING_Y) // ((Z_MAIN - Z_LANDING) // STAIR_RISER)   #
                                             # lowest tread is flush with the landing
 ARRIVAL_MAIN = LOBBY_SPAWN                  # walkability start, main floor
 LANDING_N = SHAFT[1]                        # the landing runs north to the light shaft between the flights
+# --- 5j: stair guards ---
+GUARD_JOINT_W = LANDING_Y                   # the west flight's guards meet the landing's where its nosing line
+                                            # reaches the landing (the lowest tread is flush with it): their tops
+                                            # level there, the joint plumb
+GUARD_JOINT_E = LANDING_Y + STAIR_TREAD     # the east flight's (its lowest tread, flush with the landing, ends here)
 ARRIVAL_LOWER = ((FLIGHT_W[1][0] + FLIGHT_W[1][1]) / 2, VOID[3] + CLEAR_PRIMARY / 2 + 2)   # stair foot
 
 # ---------------------------------------------------------------- furniture and detail dimensions
