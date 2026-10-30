@@ -1436,3 +1436,12 @@ which is temporary. Git history starts from the documented end state.
 - User on the animations: "You construct the animations and provide them as assets for me to upload".
 - User: asked to expedite with up to 5 concurrent subagents, "Just focus on ship", no extreme long playtests; later allowed 3 more subagents, and said yes to this session holding the place.
 - Claude wrote brief 11 (`docs/prompts/11-eclipse-life.md`), added ROADMAP phase 6e, and ran the code, looks, animation, shake and HUD workstreams in parallel in the worktree on branch `6e-eclipse-life`.
+- After the build (2026-10-29 to 2026-10-30), in Play with the user: "The NPCs look a bit short" (30%, then
+  "Make them 20% taller from baseline": 1.2×); "Make the baseline camera shake 25% stronger"; "The NPCs should
+  walk a bit across the dance floor as they are dancing - permit player collision to slightly push them"; the
+  user uploaded the 13 animations; "Player dancing should still work while walking"; "increase overall camera
+  shake by 15%, and add a slider for camera shake strength multipler to replace ON OFF switch"; "Add a button
+  "DANCE" which randomly cycles through"; "Apply modern website margin/padding to the UI"; "Please remove "·"
+  from everywhere in the game, and document to not add it ever again"; the user published (d3b0c5e); a two-axis
+  code review (standards, spec) and its corrections; "STOP button is redundant - remove it"; the user published
+  again (fc8954d) and closed the session. Record: `docs/detail-notes/6e.md`; DECISIONS 6e-16 to 6e-27.
