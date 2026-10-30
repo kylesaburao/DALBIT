@@ -2751,6 +2751,20 @@ Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the lobby planters' box, 
 Kit.Finish.PlanterLip = Kit.Palette.Brass
 Kit.Finish.PlanterSoil = Kit.Palette.Bark
 Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
+Kit.Finish.LiftCarWall = Kit.Palette.Stainless      -- the lift cars' walls (sides, back, front wall and head): brushed stainless
+Kit.Finish.LiftCarCeiling = Kit.Palette.Stainless   -- the lift cars' ceilings
+Kit.Finish.LiftCarDoor = Kit.Palette.Stainless      -- the lift cars' inner door leaves (the landing leaves stay LiftDoor's brass)
+-- the lifts' own button plates (LiftBuild: the landings' call panels and the cars' panels; Kit.Lifts.Button)
+Kit.Finish.LiftButtonPlate = Kit.Palette.Water      -- the faceplates: black glass, the house's smoked mirror
+Kit.Finish.LiftButtonBezel = Kit.Finish.LiftDoor    -- the bezel round each faceplate: the lift doors' brass
+-- the displays' screens and the button caps: Kit.Display.Glass in a plain material (Hood's), as their LED marks are
+-- SurfaceGuis drawn on them
+Kit.Finish.LiftScreen = { Kit.Palette.Hood[1], Kit.Display.Glass }
+Kit.Finish.LiftButton = Kit.Finish.LiftScreen       -- the round button caps
+-- a button's ring at rest and lit: Kit.Display's Ring at its RingTransparency, and RingLit, in the LED's own lit
+-- material (Palette.LedWhite's)
+Kit.Finish.LiftButtonRing = { Kit.Palette.LedWhite[1], Kit.Display.Ring, Transparency = Kit.Display.RingTransparency }
+Kit.Finish.LiftButtonLit = { Kit.Palette.LedWhite[1], Kit.Display.RingLit }
 Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
 Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
 Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
@@ -4932,7 +4946,7 @@ Kit.Lifts = {
 	                            -- CarFront)
 	-- the car (built at its shaft behind its lobby door: Lifts.shaft)
 	CarGap = 0.1,               -- running clearance between a car and its shaft's walls: a sill gap of about 3 cm
-	CarWall = Kit.Detail.LEAF_T, -- the cab's side and back walls: stone panels as thin as a door leaf, so the cab is as
+	CarWall = Kit.Detail.LEAF_T, -- the cab's side and back walls: stainless panels as thin as a door leaf, so the cab is as
 	                            -- roomy as the shaft allows
 	CarFront = Plan.LOBBY_WALL, -- the cab's front wall, as thick as the lobby's: its leaves slide into it as the
 	                            -- landing leaves slide into theirs
@@ -4940,21 +4954,56 @@ Kit.Lifts = {
 	CarHead = (Plan.LOBBY_H - Plan.DOOR_H) / 2, -- the cab's ceiling above its door head: half the lobby's, so the cab
 	                            -- reads lower than the lobby it opens onto
 	CarCeilingT = Kit.Detail.LOBBY_CEILING_T, -- the cab's ceiling slab, as the lobby's
-	DiffuserInset = 1.5,        -- the ceiling diffuser stops this far from the cab's walls: a lit panel in a stone border
+	DiffuserInset = 1.5,        -- the ceiling diffuser stops this far from the cab's walls: a lit panel in a stainless border
 	DiffuserRing = 0.2,         -- the brass frame round the diffuser, this wide
 	RailZ = 3,                  -- the brass handrail's top above the cab floor: about 0.9 m
 	RailW = 0.2,                -- its square section
 	RailSet = 0.3,              -- its back off the wall face: room for a hand
-	CarPanel = { w = 1, h = 3, t = 0.1, z = 4.5 }, -- the cab's brass operating plate beside the doors (the HUD works
-	                            -- it): w along the wall, h tall, t proud, its centre z above the cab floor at hand height
+	CarPanel = { t = 0.1, z = 4.5, pad = 0.35 }, -- the cab's operating panel on the front wall beside the doors: a
+	                            -- mirror of the HUD, which works the lift. A button per live floor (highest at the top)
+	                            -- over the door open and door close pair: t proud, its centre z above the cab floor at
+	                            -- hand height, pad from its outline to the outermost buttons' centres; its width and
+	                            -- height follow from the buttons (one Button.pitch across, a pitch a row)
 	-- the landings (on every floor whose lobby is built, against the lobby's lift walls)
-	CallPanel = { w = 1, h = 2, t = 0.1, z = 4 }, -- a bank's brass call panel on its wall between its first two doors:
-	                            -- w along the wall, h tall, t proud, its centre z above the floor at hand height
-	Lamp = { w = 0.5, t = 0.1 }, -- the call button's lamp, square, proud of the panel: brass, Glow while a call waits
-	Display = { gap = 0.5, h = 1.5, t = 0.1 }, -- the dark-stone display over each landing door, as wide as the door:
-	                            -- gap above the door head, h tall, t proud of the wall
-	DisplayArrow = 0.15,        -- the display's arrow column, a share of its width
-	DisplaySplit = 0.5,         -- where the floor names start, a share of its width (the arrow and number before it)
+	CallPanel = { w = 1, h = 2, t = 0.1, z = 4 }, -- a bank's call panel on its wall between its first two doors: w along
+	                            -- the wall, h tall, t proud, its centre z above the floor at hand height. An up button
+	                            -- over a down button, the up one left off the top floor and the down one off the bottom
+	                            -- floor; the bank's one hall call has no direction, so both light while it waits
+	-- the button plates' parts (both panels): a black glass faceplate (Finish.LiftButtonPlate) in a brass bezel, and
+	-- flush round buttons, each a cap (Finish.LiftButton) with its LED mark (a SurfaceGui on the cap, Kit.Display's
+	-- Led, dimmed by LedDim until lit) in a thin ring (Finish.LiftButtonRing at rest, LiftButtonLit lit). The ring
+	-- stands COPLANAR_SET proud of the glass and the cap COPLANAR_SET proud of the ring: flush to the eye, never
+	-- coplanar
+	Bezel = 0.03,               -- the bezel's width round the faceplate's outline; it stands COPLANAR_SET prouder than
+	                            -- the glass inside it
+	Button = {
+		r = 0.15,               -- a cap's radius: 0.3 across, about a fingertip's press
+		ring = 0.03,            -- the lit ring's width round the cap
+		pitch = 0.5,            -- between buttons' centres, across and up: a ring's width clear of the next ring
+		                        -- several times over
+		mark = 0.7,             -- the mark's box (a floor key, an arrow drawn in dots), a share of the cap's width:
+		                        -- inside the cap's circle (its inscribed square is 0.707 of it)
+		pps = 4 * Kit.Detail.WORDMARK_PPS, -- the marks' SurfaceGui pixels per stud: a cap is a few tenths of a stud
+		                        -- across, so the signs' resolution would draw a mark in about ten pixels; four times
+		                        -- it keeps it sharp at arm's length
+	},
+	-- the LED floor displays (LiftBuild: over every landing door and over each car's doors inside): a black glass
+	-- faceplate in a brass bezel, as wide as the door, with a black screen inset in it carrying the digits (a
+	-- SurfaceGui): the car's floor and its direction arrow on the top band, the floor's Korean and English names
+	-- smaller below. Its height (h) and the landing display's foot (z0) are set below the table
+	Display = {
+		gap = 0.15,             -- clear of the door head or architrave under it and of the car's ceiling over it
+		t = 0.1,                -- the faceplate's glass, proud of the wall
+		inset = 0.1,            -- the screen's edge in from the bezel's, all round: a black glass border
+		pps = 2 * Kit.Detail.WORDMARK_PPS, -- the screen's SurfaceGui pixels per stud: the names stand about a third
+		                        -- of a stud high, so twice the signs' resolution keeps them crisp across the lobby
+		band = 0.6,             -- the top band's share of the screen's height (the floor and the arrow); the names
+		                        -- take the rest
+		arrow = { 0.15, 0.35 }, -- the arrow's column, shares of the screen's width: its box (Kit.Display's, the top
+		                        -- band tall) stands centred in it
+		number = { 0.35, 0.85 }, -- the floor's column
+		name = { 0.05, 0.95 },  -- the names' line
+	},
 	ArrowUp = "▲",
 	ArrowDown = "▼",
 	OpenText = "◀|▶",           -- the HUD's door open and door close buttons
@@ -5006,7 +5055,7 @@ Kit.Lifts = {
 		Transparency = 0.1,     -- the panel's dark stone, nearly opaque
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
 	},
-	-- the ride's camera rumble (LiftClient, studio/lifts/Rumble.luau): the local player's view only, while their root
+	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
 	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's
 	-- strength is the ride's length over RideFar's, so the 150 and 151 hop rumbles at RideNear / RideFar of a far ride
 	Rumble = {
@@ -5026,6 +5075,14 @@ Kit.Lifts = {
 		SettleRoll = 0.05,      -- degrees of roll in the settle
 	},
 }
+-- The displays' height: the car's band between its door head and its ceiling (CarHead), less a gap at each edge, so
+-- the car's display fills it; the landing's is as tall, its foot a gap over the brass architrave's head
+-- (DOOR_H + LIFT_FRAME_W).
+do
+	local dp = Kit.Lifts.Display
+	dp.h = Kit.Lifts.CarHead - 2 * dp.gap
+	dp.z0 = Plan.DOOR_H + Kit.Detail.LIFT_FRAME_W + dp.gap -- the landing display's foot over the floor
+end
 -- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
 -- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)
 Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2

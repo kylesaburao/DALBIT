@@ -534,6 +534,7 @@ env = setmetatable({
 		}
 	end },
 	typeof = typeOf, require = requireModule, tick = os.clock, time = os.clock,
+	Font = { new = function(family, weight) return { Family = family, Weight = weight } end },
 	warn = function(...) end,
 }, { __index = _G })
 
