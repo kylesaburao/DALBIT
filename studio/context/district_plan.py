@@ -485,7 +485,103 @@ def TF(name, side):
     return dict(W=r[0], S=r[1], E=r[2], N=r[3])[side]
 
 
-# Deck network at DECK_Z: (id, rect, kind). Base links end on a tower face (its +DECK_Z base entry).
+assert DECK_Z - DECK_DEPTH == FLOOR   # the deck's underside is at the towers' first floor line (deck_face)
+
+
+def deck_face(name, side):
+    """Where the deck meets a near tower's face on `side` (N/S: a y, E/W: an x): (walk, beam). The beams hang from
+    the walking slab down to the towers' first floor line, so they stop on the outer face of the slab-edge band
+    there (slab_out past the slab line); the walking slab and its guards run on to the outermost line above that
+    band: the glass with its lit panels and people standing person_d off it (on the jade podium, its mullions; its
+    fins notched out of the slab: deck_fins). The floor
+    plates at the deck are Context.stack's band from one floor to two, shaped at its middle."""
+    t = [q for q in CP["TOWERS"] if q["name"] == name][0]
+    D, T, L = CP["DESIGNS"][t["design"]], CP["TIER"], CP["DETAIL"]["floor"]
+    hx, hy = t["s"][0] / 2, t["s"][1] / 2
+    s = min(hx, hy)
+    zm = FLOOR + FLOOR / 2                      # the band's middle above the ground
+    people = -T["glass_in"] + L["person_d"]     # the people's outer face, off the slab line
+    if t["design"] == "hanji_lantern":
+        zl = t["top"] - D["lantern"]["h"] - D["lantern"]["cap"] - GROUND_Z
+        z1 = math.floor(D["profile"][1][0] * zl / FLOOR + 1 / 2) * FLOOR   # the first fold, on the floor grid
+        h = s * (D["profile"][0][2] + (D["profile"][1][1] - D["profile"][0][2]) * zm / z1)
+        walk = h + people
+    elif t["design"] == "dancheong_frame":
+        h = hx * D["box"]
+        walk = h + people
+    elif t["design"] == "jade_pagoda":
+        h = (hx if side in "EW" else hy) * D["base"]
+        # its mullions stand fin2_d off the glass; its fins, out to the slab line, are notched out (deck_fins)
+        walk = h - T["glass_in"] + max(L["person_d"], T["fin2_d"])
+    elif t["design"] == "dragon_garden":
+        zc = t["top"] - D["crown"]["h"] - GROUND_Z
+        h = s * (D["side"] + (D["side_top"] - D["side"]) * zm / zc)
+        walk = h + people
+    elif t["design"] == "lotus_star":
+        h = s * D["side"] * D["scales"][0]      # the unturned square's face, between the star points
+        walk = h + people
+    else:
+        raise KeyError(t["design"])
+    beam = h + T["slab_out"]
+    (cx, cy), sg = t["c"], (1 if side in "NE" else -1)
+    c = cy if side in "NS" else cx
+    return c + sg * walk, c + sg * beam
+
+
+def deck_fins(name, side):
+    """The jade podium's fins on a face (Context's louvres: every fin_step, corners excluded, as finPositions
+    spaces them; fin_w wide, from the slab line fin_d in) as plan rects."""
+    t = _tower(name)
+    if t["design"] != "jade_pagoda":
+        return []
+    D, T = CP["DESIGNS"][t["design"]], CP["TIER"]
+    (cx, cy), hx, hy = t["c"], t["s"][0] / 2 * D["base"], t["s"][1] / 2 * D["base"]
+    h, o = (hy, hx) if side in "EW" else (hx, hy)          # the face's half length, its distance out
+    n = math.floor(2 * h / T["fin_step"] + 1 / 2)
+    sg = 1 if side in "NE" else -1
+    out = []
+    for i in range(1, n):
+        a = -h + i * 2 * h / n
+        d0, d1 = sorted((sg * o, sg * (o - T["fin_d"])))
+        if side in "NS":
+            out.append((cx + a - T["fin_w"] / 2, cy + d0, cx + a + T["fin_w"] / 2, cy + d1))
+        else:
+            out.append((cx + d0, cy + a - T["fin_w"] / 2, cx + d1, cy + a + T["fin_w"] / 2))
+    return out
+
+
+def deck_links(r):
+    """The near towers' faces a deck rect ends on: (tower, side), its end on the tower's walk line."""
+    out = []
+    for t in NEAR:
+        for side in "NSEW":
+            e = dict(N=r[1], S=r[3], E=r[0], W=r[2])[side]       # the rect's end facing that face
+            if abs(e - DW(t, side)) < 1e-6 and overlaps(grow(r, 0.01), TOWERS[t]["rect"]):
+                out.append((t, side))
+    return out
+
+
+def deck_struct(r):
+    """A deck rect's structure (edge beams, columns, cross beams): its ends on towers pulled back from the walk
+    line to the beam line (deck_face)."""
+    q = list(r)
+    for t, side in deck_links(r):
+        q[dict(N=1, S=3, E=0, W=2)[side]] = deck_face(t, side)[1]
+    return tuple(q)
+
+
+def DW(name, side):
+    """The deck's walk line on a near tower's face (deck_face)."""
+    return deck_face(name, side)[0]
+
+
+def _tower(name):
+    return [q for q in CP["TOWERS"] if q["name"] == name][0]
+
+
+
+
+# Deck network at DECK_Z: (id, rect, kind). Base links end on a tower face (deck_face's walk line).
 DECK = [
     ("H1", (244, -140, 276, -60), "hub"),
     ("SPINE", (246, -60, 260, 396), "deck"),
@@ -499,9 +595,9 @@ DECK = [
     ("BR-north", (246, 396, 260, 466), "bridge"),
     ("H5", (242, 466, 288, 556), "hub"),
     ("GUREUM", (TF("NW", "E"), 540, 242, 556), "deck"),
-    ("BR-NEa", (288, 540, TF("NE-a", "W"), 556), "bridge"),
-    ("BR-twins", (TF("NE-a", "E"), 592, TF("NE-b", "W"), 608), "bridge"),
-    ("BR-E-NEb", (768, TF("E", "N"), 784, TF("NE-b", "S")), "bridge"),
+    ("BR-NEa", (288, 540, DW("NE-a", "W"), 556), "bridge"),
+    ("BR-twins", (DW("NE-a", "E"), 592, DW("NE-b", "W"), 608), "bridge"),
+    ("BR-E-NEb", (768, DW("E", "N"), 784, DW("NE-b", "S")), "bridge"),
 ]
 # Stairs: (id, rect, high-end side, from level, to level). The run is the rise times TREAD.
 STAIRS = [
@@ -1974,7 +2070,10 @@ def check_footprints(bld, walks):
     items += [(n, r) for n, r, lv, k in walks]
     items += [("median", r) for r in medians()]
     # a near tower's own forecourt runs from its street face (lobby_point) out across its footprint's margin
-    bad = [(n, t) for n, r in items for t, tr in towers.items() if overlaps(r, tr) and n != "forecourt " + t]
+    # a deck link runs across its own tower's footprint margin to the tower's face (deck_links)
+    links = {"deck " + n: [t for t, _ in deck_links(r)] for n, r, _ in DECK}
+    bad = [(n, t) for n, r in items for t, tr in towers.items()
+           if overlaps(r, tr) and n != "forecourt " + t and t not in links.get(n, [])]
     for n, t in bad[:8]:
         print(f"    overlap: {n} on {t}")
     ok &= report(not bad, f"{len(items)} pieces against {len(towers)} tower footprints (mid towers included)")
@@ -2375,7 +2474,7 @@ def ped_routes():
                                         (A, -6, s), (269, -6, s)]),
         ("Deck north: NW and NE-a", [(269, -8, s), (269, -12, s), (269, -60, d), (253, -60, d), (253, 470, d),
                                      (266, 548, d), (TF("NW", "E") + 2, 548, d), (266, 548, d),
-                                     (TF("NE-a", "W") - 2, 548, d), (266, 548, d), (253, 470, d), (253, -60, d),
+                                     (DW("NE-a", "W") - 2, 548, d), (266, 548, d), (253, 470, d), (253, -60, d),
                                      (269, -60, d), (269, -12, s)]),
         ("Avenue-east circuit", [(490, 490, s), (490, nsn, s), (cNSAV, nsn, s), (cNSAV, nss, s), (ave, nss, s),
                                  (ave, -92, s), (jgw, -92, s), (jgw, nss, s), (cNSAV, nss, s), (cNSAV, nsn, s)]),
@@ -3243,9 +3342,18 @@ def g_deck(esc, bld):
     """The deck's slab pieces, the guard runs (with their free ends), the edge-beam loops, columns
     and cross beams."""
     rects = [r for _, r, _ in DECK]
-    slabs = g_union_rects(rects)
+    links = {(t, side) for r in rects for t, side in deck_links(r)}
+    # the walking slab, notched round the jade podium's fins where it runs past their line
+    fins = [f for t, side in links for f in deck_fins(t, side)]
+    slabs = g_union_rects(rects, [f for f in fins if any(overlaps(f, r) for r in rects)])
     loops = g_outline(rects)
-    towers = list(tower_rects().values())
+    struct = [deck_struct(r) for r in rects]
+    # the ends open onto a tower: on its walk line, or (BR-SE, BR-SW, JADE, GUREUM, still to move onto a flat
+    # stretch of their towers) on its footprint's face
+    ends = [(t, side, DW(t, side)) for t, side in links]
+    ends += [(t, side, TF(t, side)) for r in rects for t in NEAR for side in "NSEW"
+             if abs(dict(N=r[1], S=r[3], E=r[0], W=r[2])[side] - TF(t, side)) < 1e-6
+             and overlaps(grow(r, 0.01), TOWERS[t]["rect"])]
     gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
     arrivals = g_arrivals(esc)
 
@@ -3255,13 +3363,16 @@ def g_deck(esc, bld):
         ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
         ox, oy = uy, -ux                        # outward
         cuts = []
-        for t in towers:
-            # the stretch of this edge with a tower just outside it
-            px, py = a[0] + ox * 0.5, a[1] + oy * 0.5
-            if abs(ux) > 0.5 and t[1] < py < t[3]:
-                t0, t1 = sorted(((t[0] - a[0]) / ux, (t[2] - a[0]) / ux))
-            elif abs(uy) > 0.5 and t[0] < px < t[2]:
-                t0, t1 = sorted(((t[1] - a[1]) / uy, (t[3] - a[1]) / uy))
+        for t, side, w in ends:
+            # the stretch of this edge on a tower's walk line, the tower beyond it
+            n = dict(N=(0, -1), S=(0, 1), E=(-1, 0), W=(1, 0))[side]       # outward from the deck toward the tower
+            tr = TOWERS[t]["rect"]
+            if (ox, oy) != n:
+                continue
+            if abs(ux) > 0.5 and abs(a[1] - w) < 1e-6:
+                t0, t1 = sorted(((tr[0] - a[0]) / ux, (tr[2] - a[0]) / ux))
+            elif abs(uy) > 0.5 and abs(a[0] - w) < 1e-6:
+                t0, t1 = sorted(((tr[1] - a[1]) / uy, (tr[3] - a[1]) / uy))
             else:
                 continue
             if t1 > 0 and t0 < L:
@@ -3295,6 +3406,12 @@ def g_deck(esc, bld):
 
     guards = []
     beams = []
+    # the edge beams run round the structure's outline (its tower ends on the beam line)
+    for lp in g_outline(struct):
+        bw = G["beam_w"]
+        beams.append([[round(p[0] + (g_inward(lp[i - 1], p)[0] + g_inward(p, lp[(i + 1) % len(lp)])[0]) * bw / 2, 3),
+                       round(p[1] + (g_inward(lp[i - 1], p)[1] + g_inward(p, lp[(i + 1) % len(lp)])[1]) * bw / 2, 3)]
+                      for i, p in enumerate(lp)])
     for lp in loops:
         n = len(lp)
         inset = []
@@ -3303,10 +3420,6 @@ def g_deck(esc, bld):
             nin = g_inward(a, p)
             nout = g_inward(p, b)
             inset.append((p[0] + (nin[0] + nout[0]) * gw / 2, p[1] + (nin[1] + nout[1]) * gw / 2))
-        bw = G["beam_w"]
-        beams.append([[round(p[0] + (g_inward(lp[i - 1], p)[0] + g_inward(p, lp[(i + 1) % n])[0]) * bw / 2, 3),
-                       round(p[1] + (g_inward(lp[i - 1], p)[1] + g_inward(p, lp[(i + 1) % n])[1]) * bw / 2, 3)]
-                      for i, p in enumerate(lp)])
         # kept stretches per edge, on the inset line (parameters along the outline edge)
         kept = []
         for i in range(n):
@@ -3389,7 +3502,7 @@ def g_deck(esc, bld):
                 runs.append(dict(closed=False, pts=[[round(v, 3) for v in p] for p in pts], start=start, finish=finish))
         guards += runs
     cols = g_columns(esc, bld)
-    cross = g_cross_beams(cols, rects, beams)
+    cross = g_cross_beams(cols, struct, beams)
     return dict(slabs=[rr(r) for r in slabs], guards=guards, beams=beams, cols=cols, cross=cross)
 
 
@@ -3424,7 +3537,7 @@ def g_columns(esc, bld):
     stand in a road, a crosswalk, a stair, a lot or a tower; columns of overlapping rects closer than
     a column's width merge."""
     out = []
-    for name, r, _ in DECK:
+    for name, r in [(n, deck_struct(q)) for n, q, _ in DECK]:
         along_x = (r[2] - r[0]) >= (r[3] - r[1])
         a0, a1 = (r[0], r[2]) if along_x else (r[1], r[3])
         b0, b1 = (r[1], r[3]) if along_x else (r[0], r[2])
