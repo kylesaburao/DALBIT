@@ -1,18 +1,33 @@
--- Sprint on the local player's character: while LeftShift or RightShift is held, the Humanoid's WalkSpeed is the
--- base times SprintScale (Kit.Player.SprintScale, published by Sprint, the server script, on ReplicatedStorage.
--- DalbitPlayer.Config). The base is the WalkSpeed the Humanoid has at spawn. It yields to other systems: a Shift
--- the chat or a TextBox took is ignored, sprint doesn't start (or ends) while seated, and the release restores the
--- base only if WalkSpeed is still the value sprint set, so a lift, seat or cutscene that set its own keeps it. Bound
--- again on each spawn; its connections last one character. NPCs are untouched: only the LocalPlayer's character.
+-- Sprint on the local player's character: while LeftShift or RightShift is held, or the touch disc is on, the
+-- Humanoid's WalkSpeed is the base times SprintScale (Kit.Player.SprintScale, published by the server script on
+-- ReplicatedStorage.DalbitPlayer.Config). The base is the WalkSpeed the Humanoid has at spawn. It yields to other
+-- systems: a Shift the chat or a TextBox took is ignored, sprint doesn't start (or ends) while seated, and the release
+-- restores the base only if WalkSpeed is still the value sprint set, so a lift, seat or cutscene that set its own keeps
+-- it. Bound again on each spawn; its connections last one character. NPCs are untouched: only the LocalPlayer's
+-- character.
+-- The touch disc (phase 5q, README section 27): on a touch screen whose last input was a touch, a disc in the house UI
+-- kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display: black glass, a ring lit while on, its word SprintLabel)
+-- stands SprintDiscGap of the jump button's size left of Roblox's jump button (PlayerGui.TouchGui's JumpButton),
+-- centred on it, SprintDiscShare of its size across; with no jump button to measure, where Roblox's small-screen one
+-- stands (SprintJumpSize, SprintJumpRight, SprintJumpBottom). A tap turns sprint on or off as a held Shift does, by
+-- the same start and stop and the same seated rule; a respawn turns it off. Hidden on keyboards, mice and gamepads.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of studio/player/Sprint.client.luau in
 -- the project folder.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
-local scale: number = script.Parent:WaitForChild("Config"):GetAttribute("SprintScale")
+local config = script.Parent:WaitForChild("Config")
+local function cfg(name: string): any
+	return config:GetAttribute(name)
+end
+local scale: number = cfg("SprintScale")
 
 local KEYS = { Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift }
+local TOUCH = "Touch" -- the touch disc's entry among the held keys while it is on
+local toggleTouch: (() -> ())? = nil -- the bound character's toggle, nil between characters
+local showTouch: (boolean) -> () -- lights the disc's ring (set below)
 
 local connections = {}
 local function unbind()
@@ -20,6 +35,8 @@ local function unbind()
 		c:Disconnect()
 	end
 	table.clear(connections)
+	toggleTouch = nil
+	showTouch(false)
 end
 
 local function bind(character: Model)
@@ -46,6 +63,19 @@ local function bind(character: Model)
 	local function clear()
 		table.clear(down)
 		stop()
+		showTouch(false)
+	end
+	toggleTouch = function()
+		if down[TOUCH] then
+			down[TOUCH] = nil
+			if next(down) == nil then
+				stop()
+			end
+		else
+			down[TOUCH] = true
+			start()
+		end
+		showTouch(down[TOUCH] == true)
 	end
 
 	table.insert(connections, UserInputService.InputBegan:Connect(function(input, processed)
@@ -72,6 +102,101 @@ local function bind(character: Model)
 	end))
 	table.insert(connections, humanoid.Died:Connect(clear))
 end
+
+-- ---------------------------------------------------------------- the touch disc
+local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
+local function kit(name: string): any
+	return look:GetAttribute(name)
+end
+local gui = Instance.new("ScreenGui")
+gui.Name = "SprintTouch"
+gui.ResetOnSpawn = false
+gui.ScreenInsets = Enum.ScreenInsets.None -- screen px; the jump button is placed from AbsolutePositions
+gui.Enabled = false
+local disc = Instance.new("TextButton")
+disc.Name = "Sprint"
+disc.AutoButtonColor = false
+disc.AnchorPoint = Vector2.new(1, 0.5)
+disc.BackgroundColor3 = kit("Glass")
+disc.BackgroundTransparency = kit("GlassTransparency")
+disc.BorderSizePixel = 0
+disc.Text = string.upper(cfg("SprintLabel"))
+disc.TextColor3 = kit("Led")
+disc.FontFace = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")])
+disc.TextScaled = true
+local round = Instance.new("UICorner")
+round.CornerRadius = UDim.new(0.5, 0)
+round.Parent = disc
+local textPad = Instance.new("UIPadding") -- the word clear of the round edge
+local inset = UDim.new(1 - cfg("SprintDiscShare"), 0)
+textPad.PaddingLeft, textPad.PaddingRight, textPad.PaddingTop, textPad.PaddingBottom = inset, inset, inset, inset
+textPad.Parent = disc
+local ring = Instance.new("UIStroke")
+ring.Thickness = kit("RingWidth")
+ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+ring.Parent = disc
+disc.Parent = gui
+showTouch = function(on: boolean)
+	ring.Color = if on then kit("RingLit") else kit("Ring")
+	ring.Transparency = if on then 0 else kit("RingTransparency")
+	disc.TextTransparency = if on then 0 else kit("LedDim")
+end
+showTouch(false)
+disc.Activated:Connect(function()
+	if toggleTouch then
+		toggleTouch()
+	end
+end)
+
+-- the jump button, once the touch controls have made it
+local function jumpButton(): GuiObject?
+	local touch = player:FindFirstChildOfClass("PlayerGui"):FindFirstChild("TouchGui")
+	local button = touch and touch:FindFirstChild("JumpButton", true)
+	return if button and button:IsA("GuiObject") then button else nil
+end
+
+-- beside the jump button: left of it by SprintDiscGap of its size, centred on it
+local watchedJump: GuiObject? = nil
+local function place()
+	local jump = jumpButton()
+	local size, right, middle
+	if jump then
+		size = jump.AbsoluteSize.Y
+		local at = jump.AbsolutePosition - gui.AbsolutePosition
+		right, middle = at.X, at.Y + size / 2
+		if jump ~= watchedJump then
+			watchedJump = jump
+			jump:GetPropertyChangedSignal("AbsolutePosition"):Connect(place)
+			jump:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+		end
+	else
+		local screen = gui.AbsoluteSize
+		size = cfg("SprintJumpSize")
+		right = screen.X - cfg("SprintJumpRight") - size
+		middle = screen.Y - cfg("SprintJumpBottom") - size / 2
+	end
+	local d = size * cfg("SprintDiscShare")
+	disc.Size = UDim2.fromOffset(d, d)
+	disc.Position = UDim2.fromOffset(right - size * cfg("SprintDiscGap"), middle)
+end
+
+-- shown on a touch screen while the last input is a touch
+local function visible()
+	local touching = UserInputService.TouchEnabled and UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+	if touching then
+		place()
+	end
+	gui.Enabled = touching
+end
+UserInputService.LastInputTypeChanged:Connect(visible)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(visible)
+gui.Parent = player:WaitForChild("PlayerGui")
+gui.Parent.DescendantAdded:Connect(function(inst)
+	if inst.Name == "JumpButton" then
+		visible()
+	end
+end)
+visible()
 
 player.CharacterAdded:Connect(bind)
 player.CharacterRemoving:Connect(unbind)
