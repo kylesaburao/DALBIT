@@ -18,6 +18,8 @@ Files:
 
 ## 1. Restrooms (brief 08 item 9)
 
+**Superseded.** The user rejected every lift-shaft option (a, a2, c): "Your options make no sense. An elevator is not a washroom". The lifts stay lifts, the service lift included. The re-proposal is in section 6. This section stays as the record of what was measured.
+
 The sizes follow README §2 and §4: doors 10 high; restroom doors 6 wide (an aisle's width, as the bookcase doors, so each room is reached at width 6); every room aisle at least 6. Each restroom has two walkability targets at width 6: its aisle and its vanity front. Stall interiors are not targets: stalls can be entered in Play, but their 3-wide doors are below the walk width, so they are not checked. Stalls are 5 deep (a WC and an inward-swinging door with an R15, `AVATAR_H` 5.5, standing inside) and at least 4.5 wide.
 
 | Option | Where | Room (each) | Fits | Lobby after | Checks |
@@ -53,7 +55,7 @@ Baseline: columns 2079/0, rings 320/0, corona 16/0, spine 12.05, main 102/102, l
 
 The west room can't grow the same way, because the service lift pins it. The result would be an uneven pair and a door moved on 5c2's frontage.
 
-**Recommendation: a.**
+**Recommendation (rejected by the user; see section 6): a.**
 - It changes nothing outside the core on either floor. It can't collide with the kitchen, the host side, the hall, the staff lane or anything in 5c2's plan, and every check outside the core is unchanged.
 - The lobby still reads as a lift lobby: four brass doors, two a side, around the spawn.
 - The restroom doors sit at the lobby's quiet back half, behind the spawn's facing direction, next to the fire door.
@@ -130,7 +132,7 @@ Stair (J3):
 
 Rules: subtle, brass or backlit plates with SurfaceGui text in a built-in font (the `Club` plaque pattern), Korean and English, no middle dot (U+00B7). Words are separated by a space, and the Korean and English sit on separate lines unless shown on one line here. Nothing names UMBRA.
 
-Two questions decide the texts:
+Answered (via b2): floor numbers 150층 (lower) and 151층 (main); ECLIPSE signs in English only. The texts below use these answers. The options as they were put:
 - **Floor numbers.** Nothing in the repo names them. Options:
   - (a) tower floor numbers, like a real sky-lobby restaurant: for example, lower floor 150층 / 150F and main floor 151층 / 151F, from about 600 m at about 4 m a floor (rec);
   - (b) junction-relative names such as "SKY 1" / "SKY 2";
@@ -144,14 +146,14 @@ Two questions decide the texts:
 
 | # | Sign | Korean / English text | Position | Count |
 |---|---|---|---|---|
-| S1 | Restroom door signs | west: "남자 화장실" / "MEN"; east: "여자 화장실" / "WOMEN" | on the lobby side wall's segment just north of each restroom door (y 145-150), centred at `PLAQUE_Z` (5) | 4 (2 a floor) |
-| S2 | Restroom wayfinding | "화장실" / "RESTROOMS" | on the core door's east reveal (the 2-deep jamb face), eye height, both floors | 2 |
+| S1 | Restroom door signs | south room: "남자 화장실" / "MEN"; north room: "여자 화장실" / "WOMEN" | on each restroom block's front (the door wall), beside each door on its vanity side, centred at `PLAQUE_Z` (5) (section 6) | 4 (2 a floor) |
+| S2 | Restroom wayfinding | "화장실" / "RESTROOMS" with an arrow | main floor: on the core door's west reveal, pointing west toward the lounge; lower floor: on the core door's west reveal, pointing west toward the west rooms (section 6) | 2 |
 | S3 | Floor number | "151층" / "FLOOR 151"; lower: "150층" / "FLOOR 150" | lobby back wall: main above the console, lower centred above its console | 2 |
 | S4 | Lift floor indicators | "151" / "150" (digits) | over each lift door | 8 |
-| S5 | Directory | "달빛 DALBIT", then "151층  화 HWA", then "150층  화 HWA  이클립스 ECLIPSE" (each on its own line) | inside face of the south wall, west of the core door, both lobbies | 2 |
+| S5 | Directory | "달빛 DALBIT", then "151층  화 HWA", then "150층  화 HWA  ECLIPSE" (each on its own line) | inside face of the south wall, west of the core door, both lobbies | 2 |
 | S6 | L3 menu light box | "메뉴" / "MENU", then for example "한우 HANWOO", "숙성 삼겹살 AGED PORK BELLY", "양념 갈비 MARINATED SHORT RIB", "된장찌개 DOENJANG JJIGAE", "냉면 NAENGMYEON" (no prices) | main lobby, inside the south wall east of the core door (agreed with extras) | 1 |
 | S7 | HWA zone sign, main floor | "화" / "HWA" | a small brass plate on the host desk's front beside the wordmark plate (extras chose this; their meat fridge at x 83-91 rules out the core face east of the desk) | 1 |
-| S8 | Stair top | "아래층" / "DOWN", then "150층  화 HWA  이클립스 ECLIPSE" | a brass plate on the void balustrade's end at the open top of the west flight (x 48, y 92) | 1 |
+| S8 | Stair top | "아래층" / "DOWN", then "150층  화 HWA  ECLIPSE" | a brass plate on the void balustrade's end at the open top of the west flight (x 48, y 92) | 1 |
 | S9 | Stair foot | "위층" / "UP", then "151층  화 HWA" | on the east flight's east side face near its foot | 1 |
 | S10 | Fire stair door | "비상계단" / "FIRE STAIR" | main floor: on the fire door (lobby back wall, x 67-75). Lower floor: on the core's north face (5c2's face; flag) | 1 (+1) |
 | S11 | Exit sign (I7, `ExitGreen`) | "비상구" / "EXIT" | over the main fire door on the lobby side. The lower one over x 78-86 is 5c2's `HWA_EXIT_SIGNS` | 1 |
@@ -163,3 +165,116 @@ Not a sign, but worth noting: the worktree branch (from 5c2-r1) still has the wo
 ## Part estimates (sent to budget)
 
 Option a's restrooms: about 78 parts and 2 lights per room, about 310 parts for 4 rooms (a2 about 360, c about 500, b about 410, and b also removes about 350-450 from 5c2's room 3). Lobbies: about 175 parts for both. Stair: about 135. Signs: about 36. Budget's grill-table estimate already includes a 3-part number stand, so L2 adds nothing unless the stand grows (+2 a table at 5 parts). My scope with option a comes to about 656 parts and 11 lights (budget.md carries these figures).
+
+## 6. Re-proposal outside the lifts
+
+The user rejected every lift-shaft option ("Your options make no sense. An elevator is not a washroom"). The lifts stay lifts, the service lift (`SVC_LIFT`) included, and nothing here uses a shaft. The lift lobby keeps its six brass doors; the lobby (J2) and stair (J3) design in section 4 stands unchanged (its pieces are in these diffs too).
+
+**Base.** All measurements are against the settled layout: 5c3-layout 0fae432 plus `dining-base`, `dining-{north-c,south-b,platform-core,wing-c,ledge-wing,ledge-hall,stations}` and `extras-recommended`, applied in that order. The base checks: columns 2475/0, rings 320/0, corona 16/0, spine 12.05, main 134/134, lower 174/174.
+
+**Files.**
+- Diffs, each applying on top of that stack: `variants/restrooms2-lounge-north-room1.diff` (rec), `restrooms2-lounge-shift-room1.diff`, `restrooms2-lounge-north-room3.diff`, `restrooms2-lounge-north-room4.diff`. Each is one marked block before `if __name__`. It wraps `main_plan`, `lower_plan` and `clearance_report`, and rebinds `LOUNGE_Y` and the west-room tuples. `RESTROOM_MAIN` and `RESTROOM_LOWER` pick the option.
+- Crops (magenta = measured): `crops/restrooms2-lounge-north-main.png`, `restrooms2-lounge-shift-main.png`, `restrooms2-room1-lower.png`, `restrooms2-room3-lower.png`, `restrooms2-room4-lower.png`.
+- Check output: `checks-restrooms2.txt`.
+
+**The pair's design (every option).** Each pair is one block of two rooms (south and north), split by a shared wall.
+- Doors are 6 wide, on the block's east face, by the shared wall, on whole studs, so the walk grid has a point on each door's axis.
+- In each room:
+  - stalls (5 deep, at least 4.5 wide, at most 3) stand along the west wall, facing east;
+  - a 6-plus aisle runs in front of them;
+  - the stone vanity and its backlit mirror are on the door wall beside the door.
+- The walls are `ROOM_WALL` (0.8). On the main floor the block is a stone box `LOBBY_H` (14) high with its own ceiling: the lobby's compression height, low against the 48-tall hall.
+- Each room has two width-6 targets, its aisle and its vanity front.
+- Stall interiors are enterable but not checked (3-wide doors), and swing sweeps aren't checked.
+
+### Main floor
+
+| Option | Block | Rooms | Costs | Checks |
+|---|---|---|---|---|
+| **lounge-north (rec)** | x 3-20, y 75-106: against the west glass, from an aisle north of the lounge tree's plinth to column A2's 6 | two 15.4 x 14.3 rooms; 3 stalls 5 x 4.77, a vanity 8.2 long (2 basins), aisle 8.4, doors at y 84-90 and 91-97 | the lounge's north sofa group (2 sofas, table, lamp; one target); 31 of the lounge's west glass is behind the block | columns 2565/0, rings 328/0, corona 16/0, spine 12.05, main 141/141, lower 176/176 |
+| lounge-shift | x 3-20, y 78-106 | two 15.4 x 12.8 rooms; 2 stalls 5 x 6.4, a vanity 6.2 long (2 basins), aisle 8.4 | both sofa groups kept but moved south (y 42 and 64), the south one exactly `CLEAR_COLUMN` 6.0 off A1, 6.0 apart; the lounge's tree (a README feature) goes | columns 2565/0, rings 328/0, corona 16/0, spine 12.05, main 142/142, lower 176/176 |
+
+Measured clearances for both:
+- the block's east face keeps the lane along the water at 12.6 to the cube row (a new width-12 target "lounge lane (restroom block)");
+- 6.0 to column A2;
+- 6.0 to the nearest lounge piece (the tree's plinth in lounge-north, the north sofa group in lounge-shift).
+
+The doors face the lane, which guests reach from the hall at the channel's head, between extras' head planters and A2.
+
+Places measured and found not to fit (a pair needs a 6 aisle plus 5-deep stalls, 11 or more clear, plus walls):
+- **The kitchen's south end:** the butcher display's face (y 134) is 6.0 from column A2 (y 128), and that strip is the butcher counter's approach target.
+- **The kitchen's north end:** the pass (y 168) is 8.2 from north c's nearest table (y 176.2), and dining's west booth starts at y 168.
+- **The service passage (x 36-44):** 8 wide, and it is the only way from the service lift to the kitchen door.
+- **North of the core:** dining's service station (y 164-166) leaves 10.2 to the tables at 176.2.
+- **The core's south and west faces:** extras' host-B lounge, wordmark, host desk, meat fridge, coffee bar and living wall.
+- **The east wing, the portal, south dining and core-side dining:** all full in the settled sets.
+- **The south end of the lounge, around column A1:** too shallow for two rooms with the tree kept (20 deep where 24.4 is needed).
+
+**Rec: lounge-north.** It is the only real floor space on the main floor that holds a pair without cutting a route or a dining seat. It sits beside the waiting lounge, off the entrance hall but out of its sight lines. Its doors face the 12.6 lane along the water. It keeps the tree, and its rooms are the roomier ones (3 stalls). It costs one waiting group of two sofas, and extras' host-B lounge in front of the wordmark now gives the hall its main waiting seats. lounge-shift keeps all four sofas but loses the tree, and pins the south group to exactly 6.0 from A1.
+
+### Lower floor
+
+Each option replaces one of 5c2's west private rooms with the pair, keeping the room's footprint (x 5-36), its front line (x 36) and its walls. The rooms are 30.2 wide, more than a pair needs: the spare floor takes a powder bench or stays open. A smaller pair would strand floor behind it, because a restroom's door has to be on the front.
+
+| Option | Room | Doors face | Checks |
+|---|---|---|---|
+| **room1 (rec)** | west room 1, y 40-72: two 30.2 x 14.8 rooms, 3 stalls 5 x 4.93, vanity 8.2 (2 basins) | the open floor west of the stair: 12.0 to the west flight's line, the walk-under lane 18 east, near the glass bar's door; the staff route's south leg (x 40) passes it | lower 176/176 (with any main option) |
+| room4 | west room 4, y 166-196: two 30.2 x 13.8 rooms, 3 stalls 5 x 4.6, vanity 7.2 | the communal counter's west end (8.0 to its stools), 3.3 north of the staff route's corner, where every plate from the service lift turns | lower 176/176 |
+| room3 | west room 3, y 136-166 | the 8.0 staff lane between the room fronts and the core's west face (the kimchi fridge across it), the only way to the room | lower 176/176 |
+
+Rooms 1, 3 and 4 each hold two 4-tops. Room 2 holds the floor-seating platform (A16, the user's choice) and is not offered.
+
+**Rec: room1.** It is the closest to the glass bar and the stair foot, where guests drink. Its frontage is open floor (12 to the flight, the walk-under lane beside it), not the walled staff lane (room 3). It isn't at the corner where the service route turns (room 4). The staff route only passes it on its way to the bar door.
+
+**What any lower option costs 5c2 (flag to the director):**
+- 8 seats: the room's two 4-top grill tables with 8 Korean chairs, 2 detailed hoods, 2 full settings, the A9 drawers and A10 benches, and their B5 call buttons.
+- 4 lights: 2 HoodLight and 2 EmberLight.
+- The room's sideboard (`ROOM_SIDEBOARDS`), its 2 byeongpung (`BYEONGPUNG`), its translucent screen front with the kumiko leaf (F20, E3), its wall art piece, and its future coat rack (`ROOM_COAT_RACKS`, 5c2 step 1). The front becomes a solid wall with two doors.
+- 5c2 rows that change: `Lower/Rooms` (+Props), `Lower/HwaExtras` (sideboard), `Lower/HwaDetail` (the back-wall panelling I2, the coat rack).
+- `Lower/HwaCoves` (a locked row) can stay unchanged if the restroom front keeps the room front's line (x 35.2-36) and the cove above it, as the diffs do.
+- 5c2's I6 ceiling-services grid over the room is replaced by the restrooms' own ceilings and downlights.
+- With room1: the A1 pocket's shelves on room 1's south wall (outer face, `HWA_SHELVES`) stay.
+- With room3: the soju fridge on room 3's south wall stays on the restroom's outer wall.
+- With room4: north room 1 and the communal counter are unaffected.
+- Nothing touches the core, the staff route's targets, the downlights, the inlay or the nook.
+
+### Parts and lights (my estimates; the old option a was 310 parts and 8 lights)
+
+| Option | Adds | Removes | Net |
+|---|---|---|---|
+| lounge-north | about 178: shell 30 (walls, ceilings, floor, linings, top cap); per room 74 (door 7, 3 stalls 34, vanity 15, mirror 5, downlight 2, accessories 10); 4 lights (mirror and downlight per room) | the north sofa group, about 25 | about +150 parts, +4 lights |
+| lounge-shift | about 156 (2 stalls a room); 4 lights | the tree and its plinth, about 25 | about +130, +4 |
+| room1 / room3 / room4 | about 175; 4 lights | about 785 from 5c2's room (2 tables 108, 8 chairs 368, 2 hoods 38, 2 settings 170, sideboard 25, 2 byeongpung 30, screen front and kumiko 40, art 5); 4 lights | about -610, 0 lights |
+
+Rec (lounge-north and room1) together: about 353 added and 810 removed, net about -457 parts, +4 lights. Budget carries it in budget.md as -432 (+178, +175, -785) and +4 lights, because its §4.2 already counts the lounge group as replaced (its message to me). The old -8 lift-door credit is gone.
+
+### Lock split (the 5s rule)
+
+- **Structural, `Kit.structural`:** each block's walls (the lower block's new front wall too, replacing the unlocked screen front), wall linings and wainscot, ceilings, floor finish, door frames, and the main block's top cap. This is fixed architecture people lean on and walk on.
+- **Unlocked:** door leaves, stall partitions and stall doors (the private-room screens precedent), the vanity (a built-in counter, like the back-bars), basins, taps, the backlit mirror and the downlights (they give light), WCs, accessories and signs.
+- **Rows:** each pair in a new zone row (`Main/Restrooms`, `Lower/Restrooms`, each with Props). The `Core` row doesn't change.
+
+### Signs (section 5 with the answers folded in)
+
+Floor numbers are 150층 (lower) and 151층 (main). ECLIPSE signs are English only.
+- S1, the restroom door signs, move to each block's front, beside each door on its vanity side: "남자 화장실" / "MEN" on the south room and "여자 화장실" / "WOMEN" on the north.
+- S2, the "화장실" / "RESTROOMS" wayfinding plate, goes on the core door's west reveal on each floor, with an arrow pointing west: to the lounge on the main floor, to the west rooms on the lower floor.
+- The directory and the stair-top plate read "150층  화 HWA  ECLIPSE".
+
+### From extras (their check, their message)
+
+extras applied each `restrooms2-lounge-*` diff with `extras-recommended`. Their checks: columns 2367/0, main 119/119 (lounge-shift 120/120), lower 176/176, every extras pair unchanged, no physical clash. Their counts are lower than mine (columns 2565/0, main 141/141 or 142/142) only because they applied the diff with `extras-recommended` alone, without the dining stack.
+- Their nearest piece is the west head planter on the cube line (x 32.6-35.4, y 92-94), so the lane stays 12.6.
+- Their L5 hanji lantern hangs over the host-B waiting lounge at about (51, 103), not in this lounge.
+- Their consequences:
+  - lounge-shift removes the tree plinth, so their wine-wall option Q3b (a glass cellar in place of the plinth) goes with it;
+  - either option weakens their host option A (the south-west lounge kept as the waiting area), which makes host-B the clearer rec;
+  - the living wall on the core's west face still works.
+
+### What b2 needs if the rec is chosen
+
+- Constants `RR_BLOCK_MAIN`, `RR_LOWER_ROOM`/`RR_BLOCK_LOWER`, `RR_*` and `LOBBY_*` through `export_luau.py`.
+- The lounge's `LOUNGE_Y` becomes one group.
+- The final plan should express the removed west room directly, not by filtering tuples, so the exported `WEST_ROOMS` and its derived tuples stay consistent with the Luau builders (`Tables.westRooms` reads `WEST_ROOM_TABLES`).
+- README §5 (lounge, restrooms) and §6 (west rooms: three, with the restroom pair) change, plus a DECISIONS entry.
+- The sheet's "LOUNGE" label overlaps the block and moves at the build.

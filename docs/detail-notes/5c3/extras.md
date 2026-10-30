@@ -449,3 +449,22 @@ To check any diff by hand:
 1. Apply it to a copy of `plans/render_plan.py`.
 2. Run `PYTHONDONTWRITEBYTECODE=1 python3 rp.py out.svg`.
 3. Read the "extras:" lines after the clearance report.
+
+## 10. Update: restrooms move into the south-west lounge
+
+The user rejected the lift-shaft restrooms. Restrooms' new main-floor pair is a stone block against the west
+glass, with two layouts:
+- **lounge-north (rec):** x 3–20, y 75–106. It replaces the lounge's north sofa group.
+- **lounge-shift:** y 78–106. The sofa groups move south and the tree goes.
+
+I applied each `restrooms2-lounge-*` diff together with extras-recommended:
+- columns 2367/0;
+- main 119/119 (lounge-shift 120/120);
+- lower 176/176;
+- every extras pair unchanged.
+
+None of my pieces is in the south-west lounge. Two effects on my questions:
+- **Q3b goes with lounge-shift.** That option puts a glass cellar in place of the tree plinth, and lounge-shift
+  removes the tree.
+- **Host-A weakens under either layout,** because it keeps the south-west lounge as the waiting area. That
+  makes host-B the clearer rec.
