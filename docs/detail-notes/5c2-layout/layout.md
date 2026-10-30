@@ -264,6 +264,8 @@ Neither check covers the swing sweeps. Each is a 6-radius half-disc from its hin
 | `HWA_INLAY` (8 square) | 78–86, 96–104 at the stair foot | flush in the floor, so walkable |
 | `HWA_DUCT`, `HWA_LOUVRES` | the duct over the trench, as long and wide as it (46–126, 183–185); 6 louvre panels, each 6 long, midway between the trench downlights | overhead, not registered |
 
+**Left to judgment (layout Q5, point targets only):** the drawn staff route's centreline (x 40) passes 2 from the kimchi fridge's face. A 6 band on that line would take 1 of the fridge, but the walkable lane there is 14 wide, into the pocket.
+
 **Not a user question, but b1 must decide:** 7 of the `HWA_DOWN_SEATING` downlights sit on the trench centreline (b3c502a, confirmed by the director). The duct runs over that same line. The plan has the downlights in the duct's underside, between the louvre panels. The alternative is the 14-light row over the stool lines from the downlights section above. E7's louvres are in the duct (Q10's rec).
 
 Crops: `x0-hwa-lower-extras.png` (the whole floor), `x1-hwa-west-pockets.png`, `x2-hwa-south-east.png`, `x4-hwa-stair-foot.png`.
@@ -298,7 +300,7 @@ Measured, with magenta lines in the crops:
 - **Q3b:** the hearth is 10.0 from the bar's line.
 
 **Small pieces (b1's call, no question):**
-- `UMBRA_GRAMOPHONE` (2 square) stands north of the south-east tree on the east glass, at 235–237, 12.2–14.2: ≥ 8 to C1, its target at width 3.
+- `UMBRA_GRAMOPHONE` (2 square) stands north of the south-east tree on the east glass, at 235–237, 12.2–14.2: ≥ 8 to C1. Its target is a decor target at UMBRA's seat width (3). At 6 it would fail, 1.5 from the tree's pot.
 - `UMBRA_CARD_TABLE` = cluster 1's centre (164.5, 28.5): the square card table on the round table's footprint, drawn over it, with its 4 seats kept.
 - `UMBRA_FANS`: the 4 whole coffer bays farthest from any chandelier, among those with no chandelier that clear every column (`umbra_fans()`): (188, 37), (188, 49), (200, 25), (212, 49). The bay at 206–218 × 19–31 is excluded by C1.
 - `UMBRA_ART`: wall lines for the salon hang: the west wall over the piano, the partition west of the speak door, over the back-bar's two ends, and over the north banquette. The design's "west wall above the spine" is now the library.
