@@ -465,8 +465,8 @@ local function standUp(r)
 	r.approach = nil
 end
 
--- walk to one of seat's approaches (TargetTries of them) and sit; force: set onto the first approach when no walk got
--- there; true when seated
+-- walk to one of seat's approaches (TargetTries of them) and sit from there; force: set onto the first approach (onto
+-- the seat itself when it has none) when no walk got there; true when seated
 local function takeSeat(r, seat, force, to)
 	local npc = r.npc
 	if not seat.Parent then
@@ -491,8 +491,8 @@ local function takeSeat(r, seat, force, to)
 	end
 	r.approach = at
 	r.at = to
-	local off = (flat(npc.root.Position) - flat(seat.Position)).Magnitude
-	if seat.Occupant or off > C.SitReach + seat.Size.Magnitude / 2 then
+	-- sat from where it stands: within SitReach of the approach it got to
+	if seat.Occupant or (flat(npc.root.Position) - flat(at)).Magnitude > C.SitReach then
 		return false
 	end
 	sitDown(npc, seat)
@@ -1387,8 +1387,9 @@ local function serverWant(s, goal)
 	elseif goal == "Post" then
 		return { kind = "Walk", points = { s.post.at }, reach = C.SpotReach, reset = true, face = s.post.face }
 	end
-	-- the table, the job's party's or the visited one: behind its seats (ServeGap past each back edge), by turns with
-	-- the seats' own approaches (a wall-backed booth or bench has no floor behind), each kind nearest first
+	-- the table, the job's party's or the visited one: behind its seats (ServeGap past each back edge, where a body
+	-- fits: NpcWalk.floorBy and clear), by turns with the seats' own approaches (a wall-backed booth or bench has no
+	-- floor behind), each kind nearest first
 	local job = s.m.job
 	local group = job and (if type(job.party) == "table" then job.party.group else visitGroup[job.party])
 	local behind, beside = {}, {}
@@ -1396,8 +1397,8 @@ local function serverWant(s, goal)
 		for _, seat in group.seats do
 			local back = flat(seat.CFrame.LookVector)
 			if back.Magnitude > 1e-3 and seat.Parent then
-				local p = NpcWalk.floorUnder(seat.Position - back.Unit * (seat.Size.Z / 2 + C.ServeGap), seat.Size.Y, cfg)
-				if p then
+				local p = NpcWalk.floorBy(seat, -back.Unit * (seat.Size.Z / 2 + C.ServeGap), cfg)
+				if p and NpcWalk.clear(p, cfg) then
 					table.insert(behind, p)
 				end
 				for _, a in NpcWalk.approaches(seat, cfg) do
