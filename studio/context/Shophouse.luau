@@ -349,7 +349,7 @@ end
 
 -- One upper storey's punched facade at floor z0 in frame f: spandrel and lintel bands, piers between the windows,
 -- the glass (or drawn curtains) set back win_reveal behind the face, a stone sill under each window.
-local function punched(f, m, z0, wins, fin, fo, rng)
+local function punched(f, m, z0, wins, fin, fo, rng, bal)
 	local W, rv = f.W, B.win_reveal
 	local zs, zh = z0 + B.win[1], z0 + B.win[2]
 	fbox(f, m, "Spandrel", 0, 0, z0, W, rv, zs, fin, true, fo)
@@ -366,8 +366,14 @@ local function punched(f, m, z0, wins, fin, fo, rng)
 		prev = w[2]
 	end
 	fbox(f, m, "Pier", prev, 0, zs, W, rv, zh, fin, true, fo)
-	-- the floor line: a string course proud of the face, level with the neighbours' (every row shares the storeys)
-	fbox(f, m, "StringCourse", 0, -MW, z0 - MW, W, 0, z0, CF.SlabEdge, true)
+	-- the floor line: a string course proud of the face, level with the neighbours' (every row shares the storeys),
+	-- stopping at a balcony's slab (bal: its a0, a1), which carries the line there
+	local runs = bal and { { 0, bal[1] }, { bal[2], W } } or { { 0, W } }
+	for _, r in runs do
+		if r[2] > r[1] then
+			fbox(f, m, "StringCourse", r[1], -MW, z0 - MW, r[2], 0, z0, CF.SlabEdge, true)
+		end
+	end
 end
 
 -- One upper storey of a glass facade: a bronze band at the floor, the glass set back, bronze mullions every bay.
@@ -510,9 +516,16 @@ local function shophouse(m, b, rng, name, shop)
 		if glass then
 			curtainWall(f, m, z0)
 		else
-			punched(f, m, z0, wins, fin, fo, rng)
+			local stacked = upper and s <= 1 + S.upper.storeys
+			-- a balcony over one window (not on a storey with a stacked sign, whose plate spans the windows)
+			local bal
+			if s > 2 and not stacked and rng:NextNumber() < B.balcony.share then
+				local w = pick(rng, wins)
+				bal = { math.max(0, w[1] - B.win_gap / 2), math.min(W, w[2] + B.win_gap / 2) }
+			end
+			punched(f, m, z0, wins, fin, fo, rng, bal)
 			local zs = z0 + B.win[1]
-			if upper and s <= 1 + S.upper.storeys then
+			if stacked then
 				-- a stacked sign across the spandrel: another business upstairs
 				sign(f, m, wins[1][1], wins[#wins][2], zs - MW - S.upper.h, zs - MW, 0, "painted", pick(rng, B.names), rng)
 			else
@@ -522,9 +535,8 @@ local function shophouse(m, b, rng, name, shop)
 					end
 				end
 			end
-			if s > 2 and rng:NextNumber() < B.balcony.share then
-				local w = pick(rng, wins)
-				balcony(f, m, math.max(0, w[1] - B.win_gap / 2), math.min(W, w[2] + B.win_gap / 2), z0)
+			if bal then
+				balcony(f, m, bal[1], bal[2], z0)
 			end
 		end
 	end
@@ -623,6 +635,8 @@ local pendingShops = {}                        -- {chunk, parent} per enterable 
 local function callShops(m, s, inner)
 	if okShops then
 		Shops.build(m, s, inner)
+	else
+		warn("Shophouse: Shops.luau did not load; the " .. s.kind .. "'s shell stands empty: " .. tostring(Shops))
 	end
 end
 
@@ -732,11 +746,13 @@ local function pavilion(f, m, names)
 	fbox(f, m, "LobbyWall", 0, Dd - t, FT, W, Dd, h, P.BlackStone, true)
 	local glow = fbox(f, m, "LobbyGlow", GT, m1, h - DT, W - GT, Dd - t, h, P.Glow, false, { CastShadow = false })
 	Kit.light(glow, "LobbyCeiling")
-	-- the desk against the back wall on the axis, its brass line toward the doors; planters at the back corners
+	-- the desk against the back wall beside the east planter, off the axis the walkers take to the lobby point, its
+	-- brass line toward the doors; planters at the back corners
 	local cd = B.props.counter_d
-	Fitout.block(m, "Desk", frect(f, W / 2 - q.bay / 2, Dd - t - cd * 2, W / 2 + q.bay / 2, Dd - t), G + FT,
-		G + FT + Plan.COUNTER_Z, P.BlackStone, { kick = { [f.front] = true }, brass = f.front })
 	local pl = B.hall.planter / 2
+	local da = W - GT - pl - q.bay
+	Fitout.block(m, "Desk", frect(f, da, Dd - t - cd * 2, da + q.bay, Dd - t), G + FT,
+		G + FT + Plan.COUNTER_Z, P.BlackStone, { kick = { [f.front] = true }, brass = f.front })
 	for _, a in { GT, W - GT - pl } do
 		fbox(f, m, "Planter", a, Dd - t - pl, FT, a + pl, Dd - t, FT + Plan.COUNTER_Z / 2, P.BlackStone)
 		fbox(f, m, "Planting", a, Dd - t - pl, FT + Plan.COUNTER_Z / 2, a + pl, Dd - t, FT + Plan.COUNTER_Z / 2 + pl,
@@ -945,7 +961,7 @@ function Shophouse.hall(parentAt, folder)
 			local edge = out < 0 and c0 or c1
 			for t = 0, 1 do
 				local dl = m1 + t * D.LEAF_T
-				fbox(f, m, "DoorLeaf", edge + out * MW / 2, dl, FT, edge + out * (MW / 2 + lw * 2), dl + D.LEAF_T,
+				fbox(f, m, "DoorLeaf", edge + out * MW / 2, dl, FT, edge + out * (MW / 2 + lw), dl + D.LEAF_T,
 					zd - MW / 2, P.Glass)
 			end
 		end
@@ -990,7 +1006,7 @@ function Shophouse.hall(parentAt, folder)
 		Kit.light(strip, "Soffit")
 	end
 	for _, xr in { c[1] + H.border, c[3] - H.border } do
-		add(Kit.tube(m, "CanopyRod", xr, c[2] + H.border, G + zk1, xr, c[4], G + zc, H.rod, P.Fin), true)
+		add(Kit.tube(m, "CanopyRod", xr, c[2] + H.border, G + zk1, xr, -CP.OWN.slab_out, G + zc, H.rod, P.Fin), true)
 	end
 	flush(parent)
 end
