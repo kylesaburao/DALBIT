@@ -1,0 +1,16 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1471,10 +1471,9 @@
+ 
+ 
+ # south dining (hall, east of the water), under SOUTH_RAFT
+-DINING_SOUTH = tuple((x, y, 6, 0, SIDES_BOTH) for x in SOUTH_TABLE_X for y in SOUTH_TABLE_Y)   # (cx, cy, seats,
+-                                            # rot, sides) grill tables: seats 6, 4 or 2; rot 1 turns the long axis
+-                                            # north-south
+-BOOTHS_SOUTH = ()                           # (cx, cy, seats, rot, mouth): grill booths, the mouth the open end's yaw
++DINING_SOUTH = tuple((SOUTH_TABLE_X[0], y, 6, 0, SIDES_BOTH) for y in SOUTH_TABLE_Y)   # (5c3 south b)
++BOOTHS_SOUTH = tuple((INT_X - 0.5 - 3 * SEAT_PITCH / 2, y, 6, 0, FACE_W) for y in (42, 58, 74))   # 6-seat
++                                            # booths on the portal glass, back to back, mouths west
+ BENCHES_SOUTH = ()                          # built-in oak benches (x0, y0, x1, y1) seating tables' bench sides
+ 
+ 

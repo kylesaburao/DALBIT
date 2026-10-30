@@ -1,0 +1,12 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1502,7 +1502,8 @@
+ 
+ 
+ # window bar ledges (item 9): counters on the glass with bar stools facing the view, no grill; the east wing's
+-LEDGES_WING = ()
++LEDGES_WING = ledge_runs(PLATE - GLASS_IN, GLASS_IN, PLATE - GLASS_IN, FACE_W, False)   # the east
++                                            # glass, broken round C1-C3
+ 
+ 
+ # the hall's south glass, beside the DJ
