@@ -5624,4 +5624,36 @@ Kit.Streets = {
 	                            -- lifts never gathers a crowd
 }
 
+-- Sit on any seat (phase 5q, b4's; ServerScriptService.DalbitNpcs.SeatPrompts): a ProximityPrompt on every Seat in
+-- the roots below, shown while the seat is free (no Occupant, not Disabled, not reserved in Claims). The prompt keeps
+-- the default ProximityPrompt look and its default Exclusivity (one prompt per key at a time, the nearest), so a table
+-- of six shows one "Sit", on the seat the player is nearest.
+Kit.Seats = {
+	-- the Workspace paths whose Seats get a prompt: the Building, the ground district and the Sky Garden (the paths the
+	-- lift floors' lobbies resolve under, Kit.Lifts.Floors); the rest of DalbitContext (the towers, the air taxis,
+	-- whose "Seat" parts are plain Parts) has no Seat
+	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
+	Name = "SitPrompt",         -- the prompt's name in its seat
+	ActionText = "Sit",
+	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
+	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
+	-- are reached from the aisle, while the next table's stay out of reach
+	Distance = Plan.TABLE_DEPTH + Plan.SEAT_PITCH / 2,
+	-- the prompt shows without a clear line from the camera: a seat at a table or in a booth is often behind the table
+	-- top or the booth's arm, and the short Distance keeps it to the seats around the player (the lift call's prompt
+	-- does the same)
+	LineOfSight = false,
+	-- studs the server allows past Distance when a prompt is triggered: the client checks Distance against where it
+	-- sees its character, which the server sees a moment late, about a running stride
+	Reach = 4,
+	-- seconds between checks of every prompt against Claims (it has no change signal; an Occupant change shows at
+	-- once): a reservation hides its seats' prompts within this, and a press in between is refused by the server's
+	-- re-check
+	Tick = 0.5,
+	-- the Workspace folders of the NPCs' bodies (Life's house, ClubLife's crowd, the street's walkers): left out, with
+	-- every player's character, when the bench slide looks for room to stand by a seat (NpcWalk.clear), so a body in
+	-- the way does not hide a bench's open end
+	BodyFolders = { "DalbitHouse", "DalbitCrowd", Kit.Streets.Folder },
+}
+
 return Kit
