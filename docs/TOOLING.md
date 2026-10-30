@@ -57,10 +57,12 @@ Source through a tool call. The project, its design and the offline proof are in
 (BUILDER.md "Process rules"); builders work in their own worktrees and go live by merging into
 main, and never start, stop or repoint it.
 
-- `default.project.json` at the repo root maps DalbitBuild's 20 modules (`Plan`, `Kit`,
-  `Snapshot`, `Build` and its 16 children), DalbitContext's 3, `Workspace.README` (through the
-  symlink `studio/readme/README.server.lua`), the ECLIPSE life scripts (`ServerScriptService` and
-  `ReplicatedStorage.DalbitClub`) and `ServerStorage.DalbitAnims`. Never the building.
+- `default.project.json` at the repo root maps DalbitBuild's modules (`Plan`, `Kit`, `Snapshot`,
+  `Build` and its children), DalbitContext's (the context, the district, the Sky Garden and
+  `Build5o`, with their Script templates), `Workspace.README` (through the symlink
+  `studio/readme/README.server.lua`), the runtime scripts (`ServerScriptService` and
+  `ReplicatedStorage`: DalbitClub, DalbitLifts, DalbitSound, DalbitSky) and
+  `ServerStorage.DalbitAnims`. Never the building.
 - Serve: `rojo serve default.project.json` from the main checkout, in the background; check it
   with `curl -s localhost:34872/api/rojo`. The user presses Connect in the plugin (Plugins tab)
   with Two-Way Sync off; when it drops, the director asks for a reconnect (`ROJO CONNECT
@@ -368,6 +370,84 @@ in `studio/context/`; Rojo keeps the place equal to main.
     it) and ClubRig's Music reference on the old player: rebuild the
     Lower/Eclipse and Lower/Umbra zones after it. Those zones need a
     Sound folder beside them, so they can't be built without the systems.
+
+## Phase 5o: the district, the Sky Garden and the lifts
+
+README sections 21 to 26; DECISIONS "5o"; the place's steps in order are
+`docs/detail-notes/5o/place-runbook.md`.
+
+### The plans
+
+Each prints its checks and exits non-zero on a fail; each `.luau` argument gets its export
+(generated, never hand-edited: re-export after any change, and the export must equal the file
+byte for byte). `district_plan.py` and `skygarden_plan.py` read `context_plan.py` and
+`studio/build/Plan.luau`, so re-run all three after a change to either.
+```bash
+cd studio/context
+python3 context_plan.py OUT.svg ContextPlan.luau            # the towers, FALL_Z (5o block)
+python3 district_plan.py OUT.svg DistrictPlan.luau          # checks 1-7, E (keepers), F (fall height); about 10 s
+python3 district_plan.py --car-samples                      # samples for tests/carmodel.luau
+python3 skygarden_plan.py OUT.svg SkyGardenPlan.luau        # needs numpy (the walkability grid)
+```
+To prove an export unchanged, write it to a temp file and `cmp` it with the repo's.
+
+### The build order in the place
+
+`Build5o` (`studio/context/Build5o.luau`, `ServerStorage.DalbitContext.Build5o`, run only from
+`execute_luau`): from a fresh session after the Rojo sync (`Build5o.kitFresh()` reads `fresh`),
+1. the Building rebuilt by "Build the fit-out in place" (the lift leaves are unlocked; the rows
+   stay equal to `building.sums`);
+2. `Build5o.spawn("context", folder)`, polled with `Build5o.status`, then `Build5o.swap("context",
+   folder)` (the old one to `ServerStorage.DalbitContext_Pre5o`);
+3. the same for `"district"` (`Workspace.DalbitDistrict`);
+4. `Build5o.garden(folder)` and `Build5o.swap("garden", folder)` into the new
+   `Workspace.DalbitContext` (after the context);
+5. `Build5o.settings()` (FallenPartsDestroyHeight);
+6. the locks gate with `_G.gateRoots` the Building, the Context and the District; rows to
+   `studio/snapshots/context.sums`, `district.sums`, `skygarden.sums`.
+
+Every Build5o function yields (task.wait) after each chunk, write or chunk's worth of counted
+parts: **no long non-yielding run in any Studio** (the user's rule, 2026-10-30). For the same
+reason **the joints and coplanar gate never runs in Studio on the 5o builds**; it runs offline
+(below). The locks gate runs in Studio (fast on all three roots).
+
+Measured in b1's TestPlace2 (2026-10-30): Context 19,904 parts in 1.2 s, Sky Garden 7,073 in
+0.4 s, District 71,634 in 4.2 s, Building 50,351 in 9.1 s.
+
+### Loading scripts into a place without Rojo
+
+Setting `Script.Source` fails for a source over 200,000 characters (Kit.luau, Build.luau and
+DistrictPlan.luau are over it); write those with `ScriptEditorService:UpdateSourceAsync` (b1's
+TestPlace2). With Rojo connected, Rojo writes them.
+
+### 5o offline harnesses
+
+In the repo, run from the repo root:
+- `luau studio/context/tests/district.luau -a "$(cat studio/build/Kit.luau)" "$(cat
+  studio/context/District.luau)" "$(cat studio/context/DistrictSound.luau)" "$(cat
+  studio/context/SkyGardenSound.luau)"`: District.build on stand-ins (the ground: 10,147 parts,
+  388 lights, 73 models, chunks at most D.chunk, every part within GROUND_Z - 20 .. + 100, the
+  signal lamps unlocked and tagged, the day-night tags), and the street's and the garden's sound;
+  ends `ALL PASS`. It does not run Shophouse or Traffic.
+- `luau studio/context/tests/carmodel.luau`: CarModel against `district_plan.py --car-samples` and
+  the signal schedule (36 passed).
+- `luau studio/lifts/tests/run.luau`: Dispatch (24 passed, a soak among them).
+- `luau studio/lifts/tests/lifts.luau`: the cars' geometry and ride times (4 passed).
+
+In session scratchpads (not kept: the scratchpad goes with its session). **Proposed**: move each
+into the repo as a test with its runner, the context and district ones into `studio/context/tests/`,
+the joints one into `studio/gates/tests/`:
+- b2's 5o joints and coplanar harness, `gate5o.py <repo> own|skyline|traffic|lifts|garden|district`
+  (scratchpad `3429d6c0-…/scratchpad/h/`): builds each family on build_mock_test's mock and runs
+  `studio/gates/joints.luau` on it. The only 5o joints gate.
+- b1's step G mock (scratchpad `3d80ea50-…/scratchpad/b5o/run.sh <repo>`): the real Kit and every
+  DalbitContext module on count-b's Roblox mock, extended with Clone, IsDescendantOf, CFrame
+  Inverse and task.spawn; runs Build5o's builds, swaps (the largest write, the backups, the
+  lobby paths) and settings. The buildings and shops (`count-b/run.sh`, `count-e/integ.sh`:
+  59,383 parts), the Sky Garden (`sg/run.sh`: needs a CollectionService stub since b3's day
+  tags), the traffic (`count-traffic/run.sh`: 1,623 parts) and the towers' seeded count
+  (`count/run.sh`: needs DistrictPlan and Kit.Detail's JOINT_ASPECT and COPLANAR_SET in its stub
+  Kit, or the mock instead) sit beside it.
 
 ## Walkability gate in Play mode
 
