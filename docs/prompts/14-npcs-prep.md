@@ -24,3 +24,12 @@ Send the director the design decisions as numbered questions (options, a recomme
 ## 4. Report
 Notes in docs/detail-notes/6a/ on your branch. Report: the design, the questions, the code and tests written, the branch hash.
 ````
+
+## 5. Answers
+
+1. 6a round 1 (the user, 2026-10-30, all as rec; b4's questions on `6a`):
+   1. Customers come in **parties of 1–6**, seated together at one table (or side by side at a counter or bar), eating, paying and leaving together; some go on to UMBRA or ECLIPSE.
+   2. Giving way to players: **seat reserve**: each player reserves a table's worth plus a free-table floor per zone; finishing parties aren't replaced; nobody despawns in view; NPCs never take a player's table.
+   3. The host **greets only**; the party walks itself to its table (an escort can come with 6b).
+   4. **About 10 custom animations** through the 6e pipeline (studio/anim/build_anims.py), uploaded by the user under the DALBIT group (the 6e-8 exception extended); default emotes until then.
+   b4's own calls (shared NPC modules with ClubLife, agent radii, Kit.Npc, ServerScriptService.DalbitNpcs, its own Workspace folder) stand.
