@@ -855,66 +855,64 @@ function Circulation.lobby(f, level, at)
 	end
 	Kit.structural(m)
 	flush(f)
-	if not (at and at.hardware == false) then
-		-- call panels (up over down) on each door's core-door side, and the floor indicator over each door
-		m, flush = Kit.chunk("LiftHardware")
-		local zInd = (zF + Plan.DOOR_H + D.LIFT_FRAME_W + zCeil) / 2
-		local zc = zF + D.CALL_PANEL_Z
-		local hb = D.CALL_BUTTON / 2
-		for _, side in { { lx0, 1 }, { lx1, -1 } } do
-			local c, out = side[1], side[2]
-			for _, o in liftDoors() do
-				local a = o[1] - D.LIFT_FRAME_W - D.CALL_PANEL_SET
+	-- call panels (up over down) on each door's core-door side, and the floor indicator over each door
+	m, flush = Kit.chunk("LiftHardware")
+	local zInd = (zF + Plan.DOOR_H + D.LIFT_FRAME_W + zCeil) / 2
+	local zc = zF + D.CALL_PANEL_Z
+	local hb = D.CALL_BUTTON / 2
+	for _, side in (at and at.hardware == false) and {} or { { lx0, 1 }, { lx1, -1 } } do
+		local c, out = side[1], side[2]
+		for _, o in liftDoors() do
+			local a = o[1] - D.LIFT_FRAME_W - D.CALL_PANEL_SET
+			Fitout.offFace(
+				m,
+				"CallPanel",
+				"y",
+				a - D.CALL_PANEL_W / 2,
+				a + D.CALL_PANEL_W / 2,
+				c,
+				out,
+				0,
+				D.SIGN_T,
+				zc - D.CALL_PANEL_H / 2,
+				zc + D.CALL_PANEL_H / 2,
+				F.CallPanel,
+				DECOR
+			)
+			for _, s in { -1, 1 } do
+				local zb = zc + s * D.CALL_BUTTON
 				Fitout.offFace(
 					m,
-					"CallPanel",
+					"CallButton",
 					"y",
-					a - D.CALL_PANEL_W / 2,
-					a + D.CALL_PANEL_W / 2,
+					a - hb,
+					a + hb,
 					c,
 					out,
-					0,
 					D.SIGN_T,
-					zc - D.CALL_PANEL_H / 2,
-					zc + D.CALL_PANEL_H / 2,
-					F.CallPanel,
+					D.SIGN_T + D.RECESS,
+					zb - hb,
+					zb + hb,
+					F.CallButton,
 					DECOR
 				)
-				for _, s in { -1, 1 } do
-					local zb = zc + s * D.CALL_BUTTON
-					Fitout.offFace(
-						m,
-						"CallButton",
-						"y",
-						a - hb,
-						a + hb,
-						c,
-						out,
-						D.SIGN_T,
-						D.SIGN_T + D.RECESS,
-						zb - hb,
-						zb + hb,
-						F.CallButton,
-						DECOR
-					)
-				end
-				sign(
-					m,
-					"FloorIndicator",
-					"y",
-					(o[1] + o[2]) / 2,
-					c,
-					out,
-					zInd,
-					D.INDICATOR_W,
-					tostring(floorNo),
-					D.INDICATOR_TEXT,
-					{ plate = F.LiftIndicator, color = F.CallButton, light = 0 }
-				)
 			end
+			sign(
+				m,
+				"FloorIndicator",
+				"y",
+				(o[1] + o[2]) / 2,
+				c,
+				out,
+				zInd,
+				D.INDICATOR_W,
+				tostring(floorNo),
+				D.INDICATOR_TEXT,
+				{ plate = F.LiftIndicator, color = F.CallButton, light = 0 }
+			)
 		end
-		flush(f)
 	end
+	flush(f)
 	-- benches, the console with its flowers, the planters
 	for i, piece in Circulation.lobbyPieces(level) do
 		local r = piece.rect
@@ -1001,8 +999,7 @@ function Circulation.lobby(f, level, at)
 				-1,
 				zF + D.WORDMARK_CORE_Z,
 				D.SIGN_W,
-				at and at.plate and (at.plate[1] .. "\n" .. at.plate[2])
-					or (floorName(floorNo) .. "\nFLOOR " .. tostring(floorNo)),
+				at and at.plate and (at.plate[1] .. "\n" .. at.plate[2]) or (floorName(floorNo) .. "\nFLOOR " .. tostring(floorNo)),
 				D.FLOOR_SIGN_LINE
 			)
 		end
