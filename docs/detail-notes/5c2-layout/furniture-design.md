@@ -7,6 +7,10 @@ the catalogue `docs/prompts/08b-detail-catalogue.md`, the answered layout (`docs
 `Build/Furniture.luau`, `Build/Fitout.luau`, `Build/Props.luau`, `Build/Club.luau`, `Kit.luau`), the 5c1 reports
 (`docs/detail-notes/5c1.md`, `docs/detail-notes/5c1-w2-report.md`) and README §6–9, §11, §12, §18 and §19.
 
+**Status:** the executable plan is `build-design.md` (this folder); where they differ, it governs. Every piece
+marked (plan pending) below is now placed in `render_plan.py` (layout.md "Extras"), and Q2 is answered (brief 08
+§2 item 20). Q7 and Q8 are still open.
+
 Nothing here has been built or measured. Part counts are estimates from the existing constructors' measured
 counts (the W2 report) plus a block-by-block outline. b1 should confirm each family with an unparented build
 before it builds a zone.
@@ -174,7 +178,7 @@ unsure). Table: BlackStone field and border, Brass inlay and bezel, Stainless we
 | Low stool with back (E2, A15, A6) | `COMMUNAL_STOOLS` (pitch 4, x 44–128), both sides | `Furniture.stool` kind `counter`, zSeat = SEAT_Z, `{ back = true, stretchers = false, joinery = Oak }` | 34 | 42 | 1,428 |
 | Counter detail | `COMMUNAL` | `Fitout.block` as now, plus a brass line and the A7 edge band along both long edges | — | 1 | 12 |
 | Trench detail (E2) | the trench | `Fitout.emberTrench` + `opts` {liner (a stainless trough), hooks (cooks' tongs on a rail at each end), ledge} | — | 1 | 40 |
-| Extraction louvres (E7) | (plan pending, Q10) | `Fitout.louvre` | 15 | 2 | 30 |
+| Extraction louvres (E7) | `HWA_LOUVRES`: 6 panels in the duct's underside (Q10 answered) | `Fitout.louvre` | 8 | 6 | 48 |
 | Ceiling ducts with brass hangers (E5) | over `COMMUNAL`'s centreline, under Z_LOWER_CEIL | `Fitout.duct` | — | 1 run | 55 |
 | Settings per stool | both rows | Props: plate, rice bowl, spoon, chopsticks on a rest, water cup | 8 | 42 | 336 |
 | Shared spread | along the counter, one per 2 stools a side | Props: 2 banchan, sauce trio, ssam, tongs | 10 | 21 | 210 |
@@ -246,11 +250,11 @@ trace their audio lines.
 | Lit dry-aging cabinet with hanging cuts and a salt-brick back wall | the west pocket between west rooms 2 and 3 (x 5–36, y 104–136, round column A2), on the perimeter wall | `Fitout.vitrine { rails }` + salt bricks (a 0.5 grid, toned) + Props cuts (Beef, Pork fat caps) | 110 | 1 | 110 |
 | Lit soju/makgeolli fridge | the same pocket, or the SW pocket by the glass bar (x 5–42, y 5–40, round A1) | `Fitout.vitrine { shelves }` + bottles (BarSoju, Ceramic makgeolli) | 65 | 1 | 65 |
 | Kimchi fridge (E8), lit, with jars | "by the service area": the core's west face by the service lift door, off the staff lane | `Fitout.vitrine` + jars | 40 | 1 | 40 |
-| Slatted walnut screens | breaking the open floor into pockets: around the open-floor tables, the nook's south edge, the pocket by B1 | `Fitout.slatScreen` | 16 | 6 | 96 |
-| Planters | beside the screens | `Fitout.planter` | 20 | 6 | 120 |
+| Slatted walnut screens | `HWA_SCREENS`: the A2 pocket's two wings, west of the reading nook, between the glass bar and open table 1 | `Fitout.slatScreen` | 16 | 4 | 64 |
+| Planters | `HWA_PLANTERS`: two at the light shaft's base, the A1 pocket's two south corners, the nook screen's foot | `Fitout.planter` | 20 | 5 | 100 |
 | Wall shelving with onggi jars, ceramics, books | the south wall east of the glass bar (cove run), the west pockets | `Fitout.wallShelves` + Props | 45 | 3 | 135 |
 | Korean tile floor inlay with the HWA logo in brass (E6) | the stair foot (`ARRIVAL_LOWER`), flush on the floor | a structural inlay (rings, tiles, a brass "화 HWA" SurfaceGui plate) | 40 | 1 | 40 |
-| Byeongpung screens (A17) | behind the west-room seats along the back walls (9.7 clear) where they fit | a folding screen of 6 panels (frames, painted fabric panels) | 15 | 4 | 60 |
+| Byeongpung screens (A17) | behind the west-room seats along the back walls (9.7 clear) where they fit | a folding screen of 6 panels (frames, painted fabric panels); `BYEONGPUNG` fits 8, built in Lower/Rooms (build-design.md) | 15 | 8 | 120 |
 | Floor seating (A16) | Q8: no room found | — | — | 0 | 0 |
 
 ### 3.7 HWA lower: private rooms detail (E3; Lower/Rooms)
@@ -278,7 +282,7 @@ trace their audio lines.
 | K3 plants swaying (the nook group, the planters) | 0 | client-side tween; script ownership in Q3 |
 | K4 stone-pot steam | 0 | a dolsot (stone pot) in each spread with a faint ParticleEmitter (default texture); script and values per Q3 |
 | K2 water ripple | — | n/a: no water feature downstairs |
-| Hidden downlights (item 5), `HWA_DOWN_SEATING` (16) + `HWA_DOWN_WALK` (about 12) | 2 × 28 = 56 | `Fitout.downlight`; a new Kit.Light `HwaDown` (§6) |
+| Hidden downlights (item 5), `HWA_DOWN_SEATING` (16) + `HWA_DOWN_WALK` (10) | 2 × 26 = 52 | `Fitout.downlight`; a new Kit.Light `HwaDown` (§6) |
 
 ## 4. UMBRA (Lower/Umbra)
 
@@ -287,7 +291,7 @@ stools square (`counter` kind), because §8's round exception covers its tables 
 
 | Piece | Where | Constructor | Est. | × | Parts |
 |---|---|---|---|---|---|
-| Club armchair (A13, A5, A6, A14) | the `UMBRA_CLUSTERS` seats (27) + one per banquette table (6) | `Fitout.loungeChair` shape `club`, CLUB_CHAIR_HALF, arms 0.8 (G4-3), seatD CLUB_SEAT_D, UMBRA_SEATING | 45 | 33 | 1,485 |
+| Club armchair (A13, A5, A6, A14) | the `UMBRA_CLUSTERS` seats (27) + one per banquette table (6) | `Fitout.loungeChair` shape `club`, CLUB_CHAIR_HALF, arms 0.8 (G4-3), seatD CLUB_SEAT_D, the UMBRA finishes (UmbraSeat, UmbraFrame, UmbraGold) | 45 | 33 | 1,485 |
 | Two-seat sofa | `UMBRA_CLUSTERS[6]` (the item 18.7 fix: armchairs at its ends) | `Fitout.loungeChair { n = 2 }` | 70 | 1 | 70 |
 | Round table, A7 | 8 clusters (cluster 1 becomes the card table) + 6 banquette tables | `Fitout.roundTable` opts {top, collar, spider, base} | 30 | 14 | 420 |
 | Card table (F4), square, TealVelvet baize (§5) | replaces cluster 1's round table (164.5, 28.5): 4 seats kept, same footprint (2 × CLUB_TABLE_HALF) | `Fitout.counterTable` low + props (cards, chips, a lamp) | 55 | 1 | 55 |
@@ -353,7 +357,7 @@ them to the director):
 
 | Light | Kit.Light | Count | Shadows | Notes |
 |---|---|---|---|---|
-| Hidden HWA downlights (item 5) | new `HwaDown`: SurfaceLight, Face Bottom, Angle ~90, Range ~16 (Z_LOWER_CEIL), low brightness, measured against README §9 ("dark and intimate, but readable") | about 28 | Q6 (rec: on over the seating, off over the walkways) | positions are in render_plan.py (`HWA_DOWN_SEATING`, `HWA_DOWN_WALK`) |
+| Hidden HWA downlights (item 5) | new `HwaDown` (16) and `HwaWalkDown` (10): the starting values are layout.md's (SurfaceLight Bottom, Range 20, Angle 60, Brightness 1 and 0.5), measured against README §9 ("dark and intimate, but readable") | 26 | b1's, measured in Studio (proposal: on over the seating, off over the walkways) | positions are in render_plan.py (`HWA_DOWN_SEATING`, `HWA_DOWN_WALK`) |
 | Grill tables | HoodLight, EmberLight (unchanged) | +7, +7 | as now (on) | item 4: they move with the tables |
 | Bar-lounge lamps | Lamp | +2 | as now | |
 | Nook floor lamp, piano lamp, card-table lamp | Lamp | +3 | on (as Lamp) | |
