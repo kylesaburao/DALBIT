@@ -4810,6 +4810,10 @@ Kit.ClubLife.Client.CueLead = math.acos(1 - 2 * Kit.ClubLife.CueOpen) / math.pi 
 -- or a loop) and skips the cues it passed: half the smallest seek MusicSync makes (Kit.Sound.Sync.tolerance), far over
 -- a frame's drift
 Kit.ClubLife.Client.SeekJump = Kit.Sound.Sync.tolerance / 2
+-- seconds either side of a burst cue's time in which the rig's detector starts no peak of its own: a peak's burst and
+-- the cooldown after it (CLUB_BURST_HOLD + CLUB_BURST_COOL), the detector's own least spacing between two peaks, so a
+-- cued burst never doubles with a detected one and elsewhere the detector's peaks run
+Kit.ClubLife.Client.CuePeakWindow = Kit.Detail.CLUB_BURST_HOLD + Kit.Detail.CLUB_BURST_COOL
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,

@@ -13,14 +13,19 @@ LO, HI, TAU = k("HALO_LEVEL_LO"), k("HALO_LEVEL_HI"), k("HALO_SWELL_TAU")
 block = re.search(r"\nKit\.ClubLife\.Cues = \{\n(.*?)\n\}", kit, re.S).group(1)
 maps = dict(re.findall(r'(\w+) = "([^"]*)"', block))
 DT = 1 / 60
+# Kit.ClubLife.Client.CuePeakWindow: no detector peak this near a burst cue's time
+WINDOW = BH + BC
 
-def replay(path):
+def replay(path, bursts=()):
+    """the track's length and its detector drops and peaks; with burst cue times, the peaks the rig shows: each cue's
+    (it starts a peak's burst, so the detector's cooldown follows it) and the detector's outside WINDOW of any cue"""
     rows = [(float(r["t"]), float(r["rms"])) for r in csv.DictReader(open(path))]
     end = rows[-1][0]
     fast = slow = None
     settle = swell = LO
     clock, drop_until, peak_until = 0.0, -math.inf, -math.inf
     drops = peaks = 0
+    pending = sorted(bursts)
     i, level, t = 0, 0.0, 0.0
     while t <= end:
         while i < len(rows) and rows[i][0] <= t:
@@ -38,19 +43,27 @@ def replay(path):
         if clock > SLOW and clock > drop_until + COOL and slow > QUIET and fast > slow * RATIO:
             drop_until = clock + DTIME
             drops += 1
-        if clock > SLOW and clock > peak_until + BC and fast > slow * BR and lift > BS:
+        while pending and pending[0] <= t:
+            pending.pop(0)
+            peak_until = clock + BH
+            peaks += 1
+        held = any(abs(t - b) < WINDOW for b in bursts)
+        if not held and clock > SLOW and clock > peak_until + BC and fast > slow * BR and lift > BS:
             peak_until = clock + BH
             peaks += 1
         t += DT
     return end, drops, peaks
 
-print("track                 min   old drops/min  new drops/min  old peaks/min  new peaks/min  (peaks from)")
+print("track                 min   old drops/min  new drops/min  old peaks/min  new peaks/min  (new peaks; counts: old drops, new drops, old peaks, new peaks)")
 tot = [0] * 5
 for key in ["MusicEclipse", "EclipseDarkTechno", "EclipseDarkHouse", "EclipseTechnoPulse", "EclipseMinimalTechno"]:
-    end, drops, peaks = replay(f"{repo}/docs/detail-notes/eclipse-cues/{key}.csv")
-    kinds = [e.split()[1] for e in maps[key].split(",") if e.strip()]
-    nd, nb = kinds.count("drop"), kinds.count("burst")
-    new_peaks, src = (nb, "cues") if nb else (peaks, "detector")
+    path = f"{repo}/docs/detail-notes/eclipse-cues/{key}.csv"
+    end, drops, peaks = replay(path)
+    entries = [e.split() for e in maps[key].split(",") if e.strip()]
+    nd = sum(1 for _, kind in entries if kind == "drop")
+    bursts = [float(t) for t, kind in entries if kind == "burst"]
+    _, _, new_peaks = replay(path, bursts)
+    src = f"{len(bursts)} cued + {new_peaks - len(bursts)} detected"
     m = end / 60
     print(f"{key:<21} {m:4.2f}  {drops/m:13.2f}  {nd/m:13.2f}  {peaks/m:13.2f}  {new_peaks/m:13.2f}  ({src}: {drops} {nd} {peaks} {new_peaks})")
     for j, v in enumerate((m, drops, nd, peaks, new_peaks)):

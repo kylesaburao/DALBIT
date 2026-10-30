@@ -1315,8 +1315,9 @@ ECLIPSE           The one exception to slow and small, inside the club
                   TimePosition: the lasers' rise starts CueLead early, a
                   drop's flashes and wash cut land on the time
                   (docs/detail-notes/eclipse-cues/README.md). There the
-                  detector fires no drops, and no peaks if the map has a
-                  burst entry (otherwise its peaks still run). The maps
+                  detector fires no drops, and no peaks within
+                  CuePeakWindow of a burst entry (elsewhere its peaks still
+                  run). The maps
                   hold b4's high-confidence times from
                   docs/detail-notes/eclipse-cues/cues.md, builds left out.
                   The haze puffs drift and turn slowly; the mist drifts the
