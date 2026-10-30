@@ -1618,18 +1618,33 @@ the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
 labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge (in ECLIPSE directly above the
 dance disc) and opens the panel to its left, in the dance HUD's look and
-spacing, in three columns (DECISIONS 5d-31): STAFF over 하늘 SKY; TIME, the
-jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON GOLDEN over SUNSET BLUE
-NIGHT, then CYCLE across the full row; RAIN, ON OFF AUTO in one row. Every
-row fills the panel's width, which is the jumps' three chips. A time chip
-jumps to that time and holds it; CYCLE returns to the automatic 20-minute
-day on the shared clock, where it stands now. TIME's heading shows the held
-time's name, or Cycle; the chips of the cues in force are lit violet, read
-from SkySync's Cue and RainCue. A tap fires ReplicatedStorage.SkySync.Request;
-the server drops any request that isn't a known cue, comes within 0.5 s of
-the same player's last, or isn't from staff. The chat commands /sky (a time
-or cycle) and /rain (on, off or auto) are the backup for the same people,
-through the same check (server-side TextChatCommands).
+spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
+one list: TIME, the jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON
+GOLDEN over SUNSET BLUE NIGHT, then CYCLE across the full row; RAIN, ON OFF
+AUTO in one row; TELEPORT, a chip per lift floor lowest first, three to a
+row: G STREET 150 LOWER 151 DALBIT over 181 GARDEN (Panel.Teleports and
+TeleportLabels, from Kit.Lifts.Floors' keys and short names). The panel is
+as wide as its widest set of chips (the teleports'); the list stands at
+most Panel.MaxHeight (0.65) of the screen, never past its top, and scrolls
+beyond that, so on a phone TIME shows and RAIN and TELEPORT scroll up. A
+time chip jumps to that time and holds it; CYCLE returns to the automatic
+20-minute day on the shared clock, where it stands now. TIME's heading
+shows the held time's name, or Cycle; the chips of the cues in force are
+lit violet, read from SkySync's Cue and RainCue. A tap fires
+ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
+cue) or ("Teleport", a floor key); the server drops any request that isn't
+a known cue or floor, comes within 0.5 s of the same player's last, or
+isn't from staff. The chat commands /sky (a time or cycle), /rain (on, off
+or auto) and /tp (g, 150, 151 or 181, any case) are the backup for the
+same people, through the same check (server-side TextChatCommands).
+A teleport lands on that floor's lift lobby floor, FrontStep (3.5) in from
+the west bank's doors at the lobby's middle, before its middle door, facing
+into the lobby (Kit.Lifts.Teleport; plan 61.5, 134 on every floor). The
+server refuses it, with no word and no fade, while the player is in a lift
+car (LiftCar), seated, dead or already teleporting; otherwise it fades the
+player's screen to black (Panel.TeleportFadeOut, 0.5 s; a black sheet in
+the ScreenGui TeleportFade, above the panel), streams the spot in, moves
+the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
 script string uses it (the user, 2026-10-29). Separate words with a space or
 a line break instead.
@@ -2624,12 +2639,22 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 (RequestStreamAroundAsync); then the car and everyone in
                 its Cab move by PivotTo to the destination, the chime
                 sounds and the doors open. Everyone inside rides together.
-HUD             A black-and-brass panel at the screen's right, shown only
-                while the player's attribute LiftCar names a car: the
-                current floor and arrow, a button per floor (number,
-                Korean over English, lit while called), door open and
-                close. Buttons fire LiftRequest; the server honours it
-                only from inside that car. Sized in shares of the screen.
+HUD             A black-and-brass panel at the screen's left (Kit.Lifts.Hud.
+                Side), centred in the usable height (under the topbar's
+                inset) and 0.45 of it tall, shown only while the player's
+                attribute LiftCar names a car: the current floor and arrow,
+                a button per floor (number, Korean over English, lit while
+                called; one column, the highest first), door open and
+                close. Under Hud.SmallBelow (420 px of usable height: a
+                phone) the small layout: the floors in 2 columns, 0.55 of
+                the height, 0.35 up from the bottom (clear of the
+                thumbstick's ring), a floor button about 31 px tall at 324
+                px of height. Re-chosen while the HUD is open. Buttons fire
+                LiftRequest; the server honours it only from inside that
+                car. Sized in shares of the screen.
+Staff teleport  Staff also reach every floor's lift lobby, just outside
+                the west bank's doors, by the sky panel's TELEPORT chips
+                or /tp (section 15); never from inside a car.
 Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
