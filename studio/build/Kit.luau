@@ -1506,7 +1506,6 @@ Kit.Detail = {
 	TOP_EDGE_IN = 0.1,      -- edge band (the profile's lower half) in from the top's edge
 	TOP_BORDER = 0.25,      -- darker border width round the field
 	INLAY_W = 0.05,         -- brass inlay line width
-	INLAY_STEP = 0.01,      -- each ring of a top this much below the next ring in: flush to the eye, never coplanar
 	TABLE_LEG = 0.3,        -- counter table leg section
 	TABLE_LEG_STEP = 4,     -- counter table legs about this far apart along it
 	APRON_H = 0.3,          -- counter table apron height under the top
@@ -1800,9 +1799,14 @@ assert(2 * Kit.Detail.JOINT_REACH < Plan.LIFT_DOOR, "Kit: JOINT_REACH would pair
 -- within this many studs and overlapping in area, flicker. The joint tolerance: a face set off another by less than
 -- the joints gate's largest step is one plane to the eye and to the depth buffer at room distances.
 Kit.Detail.COPLANAR_TOL = Kit.Detail.JOINT_TOL
--- A through-tenon's wedge stands this far inside the tenon's top and bottom: past COPLANAR_TOL, so its faces don't
--- share the tenon's planes, and well under the joint tolerance's eye.
-Kit.Detail.WEDGE_SET = 2 * Kit.Detail.COPLANAR_TOL
+-- The one offset that keeps two faces out of one plane: a decorative piece (inlay, welt, wear panel, ring of a top)
+-- stands this far proud of, or sits this far back from, the face it lies on, and one member of a joint that would
+-- share a face with another stops this far short of it. Twice COPLANAR_TOL, so past the check with room to spare;
+-- still flush to the eye.
+Kit.Detail.COPLANAR_SET = 2 * Kit.Detail.COPLANAR_TOL
+-- each ring of a top this much below the next ring in, an inlay or wear panel this much proud: flush to the eye,
+-- never coplanar
+Kit.Detail.INLAY_STEP = Kit.Detail.COPLANAR_SET
 
 -- ======== phase 5c3, Build/Dining: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
 -- (section start)
@@ -3395,7 +3399,8 @@ end
 -- A record is a plain part for the gate: { path, shape = "Block" | "Wedge" | "Cylinder", pos,
 -- axes = { X, Y, Z } (unit), size = { X, Y, Z }, key (its finish: Material and Color) }, and for the
 -- gate's scope (Joint.member) optionally structural (true when locked as structure) and material (the
--- Material's name).
+-- Material's name), and door (the working swing door it belongs to: records on either side of a door's boundary
+-- are never paired, nor their faces compared).
 local function halfAlong(r, d)
 	local h = 0
 	for i = 1, 3 do
@@ -3829,7 +3834,7 @@ function Joint.audit(records, opts)
 			local partners, joined = {}, false
 			for _, j in near(E, reach) do
 				for _, N in byRec[j] or {} do
-					if N.rec ~= M.rec and N.family == M.family and distTo(N.rec, E) <= reach then
+					if N.rec ~= M.rec and N.family == M.family and N.rec.door == M.rec.door and distTo(N.rec, E) <= reach then
 						table.insert(partners, N)
 						joined = joined or not apart(M, E, N)
 					end
@@ -3933,7 +3938,7 @@ function Joint.coplanar(records, opts)
 	local overlaps, seen = {}, {}
 	local near = cellIndex(records, Kit.Detail.JOINT_REACH)
 	local function try(f, g)
-		if g.rec == f.rec or math.abs(g.d - f.d) > tol then
+		if g.rec == f.rec or math.abs(g.d - f.d) > tol or records[g.rec].door ~= records[f.rec].door then
 			return
 		end
 		local a, b = math.min(f.rec, g.rec), math.max(f.rec, g.rec)
@@ -3955,7 +3960,7 @@ function Joint.coplanar(records, opts)
 				end
 			end
 			table.insert(overlaps, { a = records[a].path, b = records[b].path, normal = f.n,
-				same = records[a].key ~= nil and records[a].key == records[b].key,
+				same = records[a].key ~= nil and records[a].key == records[b].key, ka = records[a].key, kb = records[b].key,
 				at = at, area = (hi[1] - lo[1]) * (hi[2] - lo[2]) })
 		end
 	end

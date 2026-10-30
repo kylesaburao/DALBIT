@@ -1758,6 +1758,10 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    end on its own. Any gap, out-of-plane or out-of-height offset over
    JOINT_TOL (a tenth of SEAM_W) that no other part fills is an offender;
    accepted exceptions go in the gate's EXEMPT list with a DECISIONS row.
+   The same gate runs the coplanar check (z-fighting; Kit.Joint.coplanar):
+   no two visible faces facing one way in one plane within COPLANAR_TOL may
+   overlap; a decorative piece or a meeting member stands COPLANAR_SET off
+   its host face (DECISIONS 5j-36 to 5j-47).
    The geometry is pure (plain arrays, no Roblox types), so the offline tests
    in studio/gates/tests/ run it with the luau CLI: joints_test (the
    planner and the audit), joints_shell_test and joints_club_test (5j's

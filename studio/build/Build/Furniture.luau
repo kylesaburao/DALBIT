@@ -66,13 +66,15 @@ local function cushion(m, cx, cy, yaw, sx, sy, z0, z1, f, seat)
 		Kit.boxAt(m, seat and "Seat" or "CushionPanel", cx, cy, (zp + z1) / 2, sx, sy, D.PANEL_T, yaw, f.seat,
 			seat and { className = "Seat" } or nil)
 		Kit.boxAt(m, "Welt", cx, cy, zp, sx + 2 * w, sy + 2 * w, wh, yaw, f.piping, { decor = true })
-		Kit.boxAt(m, "Welt", cx, cy, z0 + wh / 2, sx + 2 * w, sy + 2 * w, wh, yaw, f.piping, { decor = true })
+		-- the foot welt COPLANAR_SET up the body, so its underside is not the body's
+		Kit.boxAt(m, "Welt", cx, cy, z0 + D.COPLANAR_SET + wh / 2, sx + 2 * w, sy + 2 * w, wh, yaw, f.piping,
+			{ decor = true })
 		return
 	end
 	Kit.cylinder(m, "Cushion", cx, cy, z0, zp, sx, f.seat)
 	Kit.cylinder(m, "CushionPanel", cx, cy, zp, z1, sx, f.seat)
 	Kit.cylinder(m, "Welt", cx, cy, zp - wh / 2, zp + wh / 2, sx + w, f.piping, { decor = true })
-	Kit.cylinder(m, "Welt", cx, cy, z0, z0 + wh, sx + w, f.piping, { decor = true })
+	Kit.cylinder(m, "Welt", cx, cy, z0 + D.COPLANAR_SET, z0 + D.COPLANAR_SET + wh, sx + w, f.piping, { decor = true })
 	if seat then
 		local s = math.sqrt(2 * sx * sx) -- the inscribed square's side
 		Kit.boxAt(m, "Seat", cx, cy, (zp + z1) / 2, s, s, D.PANEL_T, yaw, f.seat,
@@ -222,13 +224,14 @@ function koreanChair(m, cx, cy, yaw, zFloor, zSeat, zBackTop, f, arms)
 				local tx, ty = at(su * au, sv * (vf + lw / 2 + D.TENON / 2))
 				Kit.boxAt(m, "Tenon", tx, ty, zs, D.STRETCHER, D.TENON, D.STRETCHER, yaw, f.joinery, { decor = true })
 				local wx, wy = at(su * au, sv * (vf + lw / 2 + D.TENON))
-				Kit.boxAt(m, "Wedge", wx, wy, zs, D.WEDGE_W, D.WEDGE_W, D.STRETCHER - 2 * D.WEDGE_SET, yaw, f.frame,
+				Kit.boxAt(m, "Wedge", wx, wy, zs, D.WEDGE_W, D.WEDGE_W, D.STRETCHER - 2 * D.COPLANAR_SET, yaw, f.frame,
 					{ decor = true })
 			end
 		end
 	end
+	-- the H's cross stretcher ends on the side stretchers' inner faces (run into them it shares their top and bottom)
 	local x, y = at(0, 0)
-	Kit.boxAt(m, "Stretcher", x, y, zs, 2 * au, D.STRETCHER, D.STRETCHER, yaw, f.frame)
+	Kit.boxAt(m, "Stretcher", x, y, zs, 2 * au - D.STRETCHER, D.STRETCHER, D.STRETCHER, yaw, f.frame)
 	x, y = at(0, vf)
 	Kit.boxAt(m, "Stretcher", x, y, zFront, 2 * au - legAt(zFront), D.STRETCHER, D.STRETCHER, yaw, f.frame)
 	-- the seat cushion (its top panel the Seat) from the stiles' front faces to the front legs' front faces
@@ -256,7 +259,9 @@ function koreanChair(m, cx, cy, yaw, zFloor, zSeat, zBackTop, f, arms)
 	for k = 1, D.CREST_SEGS do
 		local th = -h + (k - 1 / 2) * step
 		local px, py = at(R * math.sin(th) * math.cos(step / 2), vc - R * math.cos(th) * math.cos(step / 2))
-		Kit.boxAt(m, "Crest", px, py, (zCrest + zBackTop) / 2, len, D.CREST_T, D.CREST_H, yaw + math.deg(th), f.frame)
+		-- every second piece COPLANAR_SET inside its neighbours' top and bottom, where their run-on ends overlap
+		local hh = D.CREST_H - (k % 2 == 0 and 2 * D.COPLANAR_SET or 0)
+		Kit.boxAt(m, "Crest", px, py, (zCrest + zBackTop) / 2, len, D.CREST_T, hh, yaw + math.deg(th), f.frame)
 	end
 	if arms then
 		local zArm = zSeat + D.CHAIR_ARM_RISE
@@ -300,13 +305,16 @@ local function barStool(m, cx, cy, yaw, zFloor, zSeat, f, opts)
 		local rear = -(r - D.STOOL_PAN_INSET)
 		for _, s in { -1, 1 } do
 			local x, y = local2(cx, cy, yaw, s * r / 2, rear)
-			Kit.boxAt(m, "BackPost", x, y, (zPan + zb - ph) / 2, D.STOOL_BACK_POST, D.STOOL_BACK_POST, zb - ph - zPan, yaw,
+			-- each post rises from COPLANAR_SET inside the seat's underside (its foot buried, not sharing that face)
+			local z0 = zPan + D.COPLANAR_SET
+			Kit.boxAt(m, "BackPost", x, y, (z0 + zb - ph) / 2, D.STOOL_BACK_POST, D.STOOL_BACK_POST, zb - ph - z0, yaw,
 				f.frame)
 		end
 		local x, y = local2(cx, cy, yaw, 0, rear - D.STOOL_BACK_T / 2)
 		Kit.boxAt(m, "BackPad", x, y, zb - ph / 2, r, D.STOOL_BACK_T, ph, yaw, f.seat)
-		Kit.boxAt(m, "BackWelt", x, y, zb - ph / 2, r + 2 * D.WELT_D, D.STOOL_BACK_T - 2 * D.WELT_D, ph + 2 * D.WELT_D, yaw,
-			f.piping, { decor = true })
+		-- the welt COPLANAR_SET thinner each side than the pad less its welts, clear of the posts' faces
+		Kit.boxAt(m, "BackWelt", x, y, zb - ph / 2, r + 2 * D.WELT_D, D.STOOL_BACK_T - 2 * D.WELT_D - 2 * D.COPLANAR_SET,
+			ph + 2 * D.WELT_D, yaw, f.piping, { decor = true })
 	end
 end
 
@@ -386,8 +394,8 @@ local function counterStool(m, cx, cy, yaw, zFloor, zSeat, f, opts)
 				Kit.segment(m, "Tenon", tx - ux * D.TENON / 2, ty - uy * D.TENON / 2, zRing, tx + ux * D.TENON / 2,
 					ty + uy * D.TENON / 2, zRing, D.STRETCHER, opts.joinery, { decor = true })
 				local wx, wy = tx + s * ux * D.TENON / 2, ty + s * uy * D.TENON / 2
-				Kit.segment(m, "Wedge", wx, wy, zRing - D.STRETCHER / 2 + D.WEDGE_SET, wx, wy,
-					zRing + D.STRETCHER / 2 - D.WEDGE_SET, D.WEDGE_W,
+				Kit.segment(m, "Wedge", wx, wy, zRing - D.STRETCHER / 2 + D.COPLANAR_SET, wx, wy,
+					zRing + D.STRETCHER / 2 - D.COPLANAR_SET, D.WEDGE_W,
 					f.frame, { decor = true })
 			end
 		end
@@ -397,12 +405,14 @@ local function counterStool(m, cx, cy, yaw, zFloor, zSeat, f, opts)
 		local ph = D.STOOL_BACK_H / 2
 		for _, su in { -1, 1 } do
 			local x, y = local2(cx, cy, yaw, su * a, -a)
-			Kit.boxAt(m, "BackPost", x, y, (zc + zb) / 2, D.STOOL_LEG_FOOT, D.STOOL_LEG_FOOT, zb - zc, yaw, f.frame)
+			-- rising from COPLANAR_SET inside the cushion's underside
+			local z0 = zc + D.COPLANAR_SET
+			Kit.boxAt(m, "BackPost", x, y, (z0 + zb) / 2, D.STOOL_LEG_FOOT, D.STOOL_LEG_FOOT, zb - z0, yaw, f.frame)
 		end
 		local x, y = local2(cx, cy, yaw, 0, -a)
 		Kit.boxAt(m, "BackPad", x, y, zb - ph / 2, 2 * a - D.STOOL_LEG_FOOT, D.STOOL_BACK_T, ph, yaw, f.seat)
-		Kit.boxAt(m, "BackWelt", x, y, zb - ph / 2, 2 * a - D.STOOL_LEG_FOOT + 2 * D.WELT_D, D.STOOL_BACK_T - 2 * D.WELT_D,
-			ph + 2 * D.WELT_D, yaw, f.piping, { decor = true })
+		Kit.boxAt(m, "BackWelt", x, y, zb - ph / 2, 2 * a - D.STOOL_LEG_FOOT + 2 * D.WELT_D,
+			D.STOOL_BACK_T - 2 * D.WELT_D - 2 * D.COPLANAR_SET, ph + 2 * D.WELT_D, yaw, f.piping, { decor = true })
 	end
 end
 
@@ -684,16 +694,20 @@ Furniture.grill = grill
 function Furniture.wellTop(m, cx, cy, sx, sy, zU, zTop, well, f)
 	local Surfaces = require(script.Parent.Surfaces)
 	local zm, st = (zU + zTop) / 2, D.INLAY_STEP
-	local function layer(name, inset, z0, z1, finish, opts)
+	-- each layer under the field stands back from the well by `back` (a step of COPLANAR_SET per layer), so at the
+	-- well's edge only the field's face shows and no two layers share it
+	local function layer(name, inset, back, z0, z1, finish, opts)
 		local q = { cx - sx / 2 + inset, cy - sy / 2 + inset, cx + sx / 2 - inset, cy + sy / 2 - inset }
-		for _, p in Surfaces.minus(q, { well }) do
+		local w = { well[1] - back, well[2] - back, well[3] + back, well[4] + back }
+		for _, p in Surfaces.minus(q, { w }) do
 			Kit.box(m, name, p[1], p[2], z0, p[3], p[4], z1, finish, opts)
 		end
 	end
-	layer("TopEdge", D.TOP_EDGE_IN, zU, zm, f.border)
-	layer("TopBorder", 0, zm, zTop - 2 * st, f.border)
-	layer("TopInlay", D.TOP_BORDER, zm, zTop - st, f.inlay, { decor = true })
-	layer("TopField", D.TOP_BORDER + D.INLAY_W, zm, zTop, f.field)
+	local cs = D.COPLANAR_SET
+	layer("TopEdge", D.TOP_EDGE_IN, 0, zU, zm, f.border)
+	layer("TopBorder", 0, 2 * cs, zm, zTop - 2 * st, f.border)
+	layer("TopInlay", D.TOP_BORDER, cs, zm, zTop - st, f.inlay, { decor = true })
+	layer("TopField", D.TOP_BORDER + D.INLAY_W, 0, zm, zTop, f.field)
 end
 
 -- The detailed grill table's top and base (A7, A8, A9, A10; phase 5c2) for geometry g (Furniture.tableGeometry) on
@@ -754,7 +768,8 @@ local function detailTable(m, g, zFloor, f)
 	local zd = zU - D.GRILL_DRAWER_H
 	for _, s in { -1, 1 } do
 		local a0, a1 = s * (e - D.GRILL_DRAWER_D), s * e
-		box("Drawer", math.min(a0, a1), math.max(a0, a1), -dc, dc, zd, zU, f.border)
+		-- its top COPLANAR_SET under the cabinet's
+		box("Drawer", math.min(a0, a1), math.max(a0, a1), -dc, dc, zd, zU - D.COPLANAR_SET, f.border)
 		local zp = (zd + zU) / 2
 		box("DrawerPull", s > 0 and e or -e - D.HANDLE_D, s > 0 and e + D.HANDLE_D or -e, -dc / 2, dc / 2, zp - D.HANDLE_H / 2,
 			zp + D.HANDLE_H / 2, f.trim, { decor = true })
