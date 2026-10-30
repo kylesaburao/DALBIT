@@ -32,8 +32,9 @@
 -- With every car reserved the call waits unassigned and is assigned as soon as a car is released.
 --
 -- Reserving. summon (6a's arrive) takes an idle, empty car with nothing to serve, moves it to a floor with its doors
--- closed, and reserves it until release: a reserved car takes no hall calls, does not leave, and stays open once
--- opened. Empty repositioning happens only in summon; a hall call never moves a car but by riding.
+-- closed, and reserves it until release: a reserved car takes no hall calls, leaves only for its own car calls (6a's
+-- arrive from another floor: summoned there, it rides to the party's floor with its doors shut and opens there), and
+-- stays open once opened. Empty repositioning happens only in summon; a hall call never moves a car but by riding.
 --
 --   Dispatch.new(cfg, carIds, homeFloors)  -- carIds: the cars' ids in index order; homeFloors[id]: its floor key
 --   Dispatch.hall(d, floor, now)           -- the bank's call button
@@ -360,9 +361,9 @@ function Dispatch._fire(self, car)
 end
 
 -- when the car's next transition is due: its deadline; now for an idle car with work; never for a reserved car that
--- is idle or open (held)
+-- is open (held) or idle with no car call of its own
 function Dispatch._due(self, car): number
-	if car.reserved and (car.state == "Idle" or car.state == "Open") then
+	if car.reserved and (car.state == "Open" or (car.state == "Idle" and next(car.calls) == nil)) then
 		return math.huge
 	end
 	if car.state == "Idle" then
