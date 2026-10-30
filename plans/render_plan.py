@@ -690,9 +690,12 @@ _west_slots = tuple(tuple((b + d) / 2 + s * (2 * SEAT_PITCH + WEST_ROOM_TABLE_GA
 WEST_PLATFORM_ROOM = 1                      # the west room (0-based index into WEST_ROOMS; Luau room i + 1) whose
                                             # second table place is the floor-seating platform (A16): the second
                                             # room, the deepest pair's, its platform half backing onto the A2 pocket
-WEST_ROOM_TABLES = tuple(ys[:1] if k == WEST_PLATFORM_ROOM else ys for k, ys in enumerate(_west_slots))   # (y, …)
-                                            # per west room: its 4-seat grill tables, long axis y, at
-                                            # WEST_ROOM_TABLE_X; two per room, one in the platform room (its first)
+WEST_RESTROOM_ROOM = 0   # the west room (0-based index into WEST_ROOMS) that becomes the lower
+                                            # restroom pair (5c3; brief 08 item 23.1a): left unfurnished in 5c2
+WEST_ROOM_TABLES = tuple(() if k == WEST_RESTROOM_ROOM else ys[:1] if k == WEST_PLATFORM_ROOM else ys
+                         for k, ys in enumerate(_west_slots))   # (y, …) per west room: its 4-seat grill tables,
+                                            # long axis y, at WEST_ROOM_TABLE_X; two per room, one in the platform
+                                            # room (its first), none in the restroom room
 WEST_PLATFORM_RISE = STAIR_RISER            # the platform's top above the room floor: one 1-stud riser (README
                                             # section 4), as the VIP ledge's VIP_RISE; players step up onto it
 WEST_PLATFORM = tuple(round(c, 2) for c in (LOWER_WALL[1], _west_slots[WEST_PLATFORM_ROOM][1] - SEAT_PITCH,
@@ -801,9 +804,10 @@ ROOM_SIDEBOARD_L = WEST_ROOM_TABLE_GAP - 2 * HWA_PIECE_GAP   # a private-room si
 ROOM_SIDEBOARDS = tuple((tx - ROOM_SIDEBOARD_L / 2, PLATE - LOWER_WALL[1] - ROOM_SIDEBOARD_D,
                          tx + ROOM_SIDEBOARD_L / 2, PLATE - LOWER_WALL[1]) for (_, _, tx) in NORTH_ROOMS) + \
     tuple((LOWER_WALL[1], (b + d) / 2 - ROOM_SIDEBOARD_L / 2, LOWER_WALL[1] + ROOM_SIDEBOARD_D,
-           (b + d) / 2 + ROOM_SIDEBOARD_L / 2) for (b, d) in WEST_ROOMS)   # (x0, y0, x1, y1), one per private
-                                            # room on its back wall: behind the table a north room's screen door is
-                                            # centred on, and between a west room's two tables
+           (b + d) / 2 + ROOM_SIDEBOARD_L / 2) for k, (b, d) in enumerate(WEST_ROOMS)
+          if k != WEST_RESTROOM_ROOM)   # (x0, y0, x1, y1), one per private room on its back wall: behind the
+                                            # table a north room's screen door is centred on, and between a west
+                                            # room's two tables; none in the restroom room
 BYEONGPUNG = tuple((LOWER_WALL[1], y0, LOWER_WALL[1] + BYEONGPUNG_D, y1) for (y0, y1) in
                    sorted([(y - SEAT_PITCH, y + SEAT_PITCH) for ys in WEST_ROOM_TABLES for y in ys] +
                           [(WEST_SOBAN[1], WEST_SOBAN[3])]))   # (x0, y0, x1, y1) folding screens on the west rooms'
@@ -843,9 +847,10 @@ ROOM_COAT_RACKS = tuple((a[0], c[0], a[1], c[1]) for (a, c) in
                          for (x0, x1, _), (d0, d1) in zip(NORTH_ROOMS, NORTH_SCREEN_DOORS))) + \
     tuple((c[0], a[0], c[1], a[1]) for (a, c) in
           (coat_rack(y0 + ROOM_OPEN_INSET, y1 - ROOM_OPEN_INSET, d0, d1, WEST_ROOM_X - ROOM_WALL, -1)
-           for (y0, y1), (d0, d1) in zip(WEST_ROOMS, WEST_SCREEN_DOORS)))   # (x0, y0, x1, y1) one standing coat
-                                            # rack per private room, inside its screen by the walk-in gap the
-                                            # room's first table faces (registered; no target of its own)
+           for k, ((y0, y1), (d0, d1)) in enumerate(zip(WEST_ROOMS, WEST_SCREEN_DOORS))
+           if k != WEST_RESTROOM_ROOM))   # (x0, y0, x1, y1) one standing coat rack per private room (none in the
+                                            # restroom room), inside its screen by the walk-in gap the room's first
+                                            # table faces (registered; no target of its own)
 HWA_EXIT_SIGN_SET = HWA_PIECE_GAP           # an exit sign hangs this far out from its doorway's wall line
 HWA_EXIT_SIGNS = ((sum(FIRE_DOOR_LOWER) / 2, CORE[3] + HWA_EXIT_SIGN_SET, FACE_N),
                   (ARRIVAL_LOWER[0], VOID[3] + HWA_EXIT_SIGN_SET, FACE_N),
@@ -894,13 +899,15 @@ _overhead = tuple(HWA_DOWN_SEATING) + tuple(HWA_DOWN_WALK) + HWA_HOOD_RODS + tup
                                                                                     HWA_EXIT_SIGNS)
 _walls = hwa_ceiling_walls()
 _tiles = [LOWER_TILE / 2 + k * LOWER_TILE for k in range(PLATE // LOWER_TILE)]   # the slate tiles' centre lines
+_restroom = (LOWER_WALL[1], WEST_ROOMS[WEST_RESTROOM_ROOM][0], WEST_ROOM_X, WEST_ROOMS[WEST_RESTROOM_ROOM][1])   # its rect
 HWA_CEILING_SERVICES = tuple((x, y) for y in _tiles for x in _tiles
                              if LOWER_WALL[1] < x < INT_X and LOWER_WALL[1] < y < PLATE - LOWER_WALL[1]
+                             and not (_restroom[0] < x < _restroom[2] and _restroom[1] < y < _restroom[3])
                              and overhead_gap(x, y, _overhead, *_walls) >= HWA_CEILING_CLEAR)   # (x, y) HWA lower's
                                             # ceiling services (sprinklers, detectors, speaker grilles, diffusers)
                                             # over the slate tiles' centres, each HWA_CEILING_CLEAR from every
-                                            # downlight, hood rod, exit sign, the duct and every wall (overhead:
-                                            # drawn, not registered)
+                                            # downlight, hood rod, exit sign, the duct and every wall, none in the
+                                            # restroom room (overhead: drawn, not registered)
 
 
 def umbra_banquettes():
