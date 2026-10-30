@@ -190,7 +190,7 @@ end
 function Hall.wine()
 	local r = Plan.WINE_WALL
 	local zp = Plan.Z_MAIN + D.WINE_PLINTH_H
-	local zTop = Plan.Z_MAIN + D.HALL_FIELD_Z
+	local zTop = Plan.Z_MAIN + D.WALL_DATUM
 	local zc = zTop - D.WINE_CAP_H
 	local fw, fd = D.WINE_FRAME_W, D.WINE_FRAME_D
 	local h = fw / 2
@@ -242,7 +242,7 @@ end
 function Hall.hanji()
 	local face = Plan.CORE[2]
 	local x0, x1 = Plan.CORE[1], Plan.CORE[3]
-	local z0, z1 = Plan.Z_MAIN + D.HALL_FIELD_Z, Plan.Z_MAIN + D.HANJI_Z1
+	local z0, z1 = Plan.Z_MAIN + D.WALL_DATUM, Plan.Z_MAIN + D.HANJI_Z1
 	local C, R = D.HANJI_COLS, D.HANJI_ROWS
 	local xs, zs = {}, {}
 	for k = 0, C do
