@@ -32,20 +32,33 @@
 -- Kit.ClubLife.Default by a small state animator (sitting -> Sit, moving -> Walk, else Idle), since the built
 -- characters have no Animate script. Hina rotates the DjLoops every DjLoopTime seconds and now and then plays one of
 -- the DjReacts; her drop hands-up is ClubShake's, on each client. An id of 0 (not uploaded yet) is skipped. Every NPC
--- updates at Tick, not per frame. Destroying this script removes the crowd and the client values.
+-- updates at Tick, not per frame. Destroying this script removes the crowd and the client values and frees its NPCs'
+-- seats and spots.
+--
+-- Bodies, animation and walking are the shared modules in ServerScriptService.DalbitNpcs (NpcBody, NpcWalk), given
+-- Kit.ClubLife's values; seats and pit spots are reserved in its Claims, which every NPC script shares, so the house's
+-- NPCs and the dancers never head for the same one.
 -- Mirror of studio/club/ClubLife.server.luau in the project folder.
-local PathfindingService = game:GetService("PathfindingService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local DalbitBuild = ServerStorage:WaitForChild("DalbitBuild")
 local Kit = require(DalbitBuild:WaitForChild("Kit"))
 local Plan = require(DalbitBuild:WaitForChild("Plan"))
 local ClubLooks = require(script.Parent:WaitForChild("ClubLooks"))
+local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
+local NpcBody = require(DalbitNpcs:WaitForChild("NpcBody"))
+local NpcWalk = require(DalbitNpcs:WaitForChild("NpcWalk"))
+local Claims = require(DalbitNpcs:WaitForChild("Claims"))
 
 local C = Kit.ClubLife
 local rng = Random.new()
+
+local rootHeight, hold, facing, unseat, sitDown = NpcBody.rootHeight, NpcBody.hold, NpcBody.facing, NpcBody.unseat,
+	NpcBody.sitDown
+local animate, setAction = NpcBody.animate, NpcBody.setAction
+local walkTo = NpcWalk.walkTo
 
 -- ---------------------------------------------------------------- geometry (as Build derives it)
 local zL = Plan.Z_LOWER
@@ -105,9 +118,19 @@ local crowd = Instance.new("Folder")
 crowd.Name = "DalbitCrowd"
 crowd.Parent = workspace
 
+-- the modules' values: Kit.ClubLife's, with the path agent's height and the floor raycast ignoring the crowd
+local cfg = table.clone(C)
+cfg.AgentHeight = Plan.AVATAR_H
+cfg.FloorExclude = { crowd }
+
+local npcs = {} -- every NPC this script spawned, to free its claims
+
 script.Destroying:Connect(function()
 	crowd:Destroy()
 	config:Destroy()
+	for _, npc in npcs do
+		Claims.releaseAll(npc)
+	end
 end)
 
 -- ---------------------------------------------------------------- pit spots and seats
@@ -135,17 +158,9 @@ for _, d in zone:GetDescendants() do
 	end
 end
 
-local reserved = {} -- spot index or Seat -> the NPC heading for or using it
-
-local function playerRoots()
-	local out = {}
-	for _, p in Players:GetPlayers() do
-		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-		if root then
-			table.insert(out, root)
-		end
-	end
-	return out
+-- a pit spot's key in Claims
+local function pitKey(i)
+	return "Pit:" .. i
 end
 
 local function flat(p)
@@ -155,10 +170,10 @@ end
 -- reserve a random free spot (no player within half a SpotSpacing) for npc; near (a point) limits it to the spots
 -- DriftReach from near
 local function freeSpot(npc, near)
-	local roots, free = playerRoots(), {}
+	local roots, free = NpcWalk.playerRoots(), {}
 	for i, p in spots do
 		local d = near and (flat(p) - flat(near)).Magnitude
-		if not reserved[i] and (not near or (d >= C.DriftReach[1] and d <= C.DriftReach[2])) then
+		if Claims.isFree(pitKey(i)) and (not near or (d >= C.DriftReach[1] and d <= C.DriftReach[2])) then
 			local clear = true
 			for _, r in roots do
 				if (flat(r.Position) - flat(p)).Magnitude < C.SpotSpacing / 2 then
@@ -175,330 +190,47 @@ local function freeSpot(npc, near)
 		return nil
 	end
 	local i = free[rng:NextInteger(1, #free)]
-	reserved[i] = npc
+	Claims.claim(pitKey(i), npc)
 	return i
 end
 
 local function freeSeats()
 	local out = {}
 	for _, s in seats do
-		if not reserved[s] and not s.Occupant and not s.Disabled and s.Parent then
+		if Claims.isFree(s) and not s.Occupant and not s.Disabled and s.Parent then
 			table.insert(out, s)
 		end
 	end
 	return out
 end
 
--- the floor under a point, or nil (the crowd ignored)
-local rayParams = RaycastParams.new()
-rayParams.FilterType = Enum.RaycastFilterType.Exclude
-rayParams.FilterDescendantsInstances = { crowd }
-local function floorUnder(p, above)
-	local hit = workspace:Raycast(p + Vector3.new(0, above, 0), Vector3.new(0, -(above + C.FloorProbe), 0), rayParams)
-	if hit and not hit.Instance:IsA("Seat") then
-		return hit.Position
-	end
-	return nil
-end
-
--- where to stand to take a seat: ApproachGap past its front edge (its LookVector, the way a sitter faces), else
--- past either side, on the floor
-local function approaches(seat)
-	local cf, size = seat.CFrame, seat.Size
-	local out = {}
-	for _, q in { { cf.LookVector, size.Z }, { cf.RightVector, size.X }, { -cf.RightVector, size.X } } do
-		local dir = flat(q[1])
-		if dir.Magnitude > 0 then
-			local p = floorUnder(seat.Position + dir.Unit * (q[2] / 2 + C.ApproachGap), size.Y)
-			if p then
-				table.insert(out, p)
-			end
-		end
-	end
-	return out
-end
-
--- ---------------------------------------------------------------- animation
-local function loadTrack(animator, id, priority, looped)
-	if not id or id == 0 then
-		return nil
-	end
-	local anim = Instance.new("Animation")
-	anim.AnimationId = "rbxassetid://" .. id
-	local ok, track = pcall(animator.LoadAnimation, animator, anim)
-	if not ok then
-		warn("ClubLife: cannot load animation " .. id .. ": " .. tostring(track))
-		return nil
-	end
-	track.Priority = priority
-	track.Looped = looped
-	return track
-end
-
-local function loadSet(animator, names, priority, looped)
-	local out = {}
-	for _, name in names do
-		local t = loadTrack(animator, C.Anim[name], priority, looped)
-		if t then
-			out[name] = t
-		end
-	end
-	return out
-end
-
--- The state animator: the base track (Walk, Idle or Sit) by what the humanoid is doing, none while an action
--- (a dance or a DJ loop) plays.
-local function setBase(npc, name)
-	if npc.base == name then
-		return
-	end
-	if npc.base and npc.baseTracks[npc.base] then
-		npc.baseTracks[npc.base]:Stop(C.Fade)
-	end
-	npc.base = name
-	local t = name and npc.baseTracks[name]
-	if t then
-		t:Play(C.Fade)
-		if name == "Walk" then
-			t:AdjustSpeed(npc.humanoid.WalkSpeed / C.WalkAnimRef)
-		end
-	end
-end
-
-local function animate(npc)
-	if npc.acting then
-		setBase(npc, nil)
-	elseif npc.humanoid.Sit then
-		setBase(npc, "Sit")
-	elseif flat(npc.root.AssemblyLinearVelocity).Magnitude > C.MovingSpeed then
-		setBase(npc, "Walk")
-	else
-		setBase(npc, "Idle")
-	end
-end
-
-local function setAction(npc, track)
-	if npc.action == track then
-		return
-	end
-	if npc.action then
-		npc.action:Stop(C.Fade)
-	end
-	npc.action = track
-	npc.acting = track ~= nil
-	if track then
-		track:Play(C.Fade)
-	end
-	animate(npc)
-end
-
 -- ---------------------------------------------------------------- bodies
-local function rootHeight(npc)
-	return npc.humanoid.HipHeight + npc.root.Size.Y / 2
-end
-
-local function own(npc)
-	if not npc.root.Anchored then
-		pcall(npc.root.SetNetworkOwner, npc.root, nil)
-	end
-end
-
-local function hold(npc, anchored)
-	npc.root.Anchored = anchored
-	own(npc)
-end
-
-local function facing(feet, toward)
-	local t = Vector3.new(toward.X, feet.Y, toward.Z)
-	return CFrame.lookAt(feet, t)
-end
-
 -- a dancer faces the DJ, give or take FaceJitter
 local function danceFacing(feet)
 	return facing(feet, djFeet) * CFrame.Angles(0, math.rad(rng:NextNumber(-C.FaceJitter, C.FaceJitter)), 0)
-end
-
--- off any seat it is in, with seating disabled again (a Seat seats any Humanoid that touches it, so an NPC can sit
--- only while sitDown enables it)
-local function unseat(npc)
-	local seat = npc.humanoid.SeatPart
-	if seat then
-		local weld = seat:FindFirstChild("SeatWeld")
-		if weld then
-			weld:Destroy()
-		end
-	end
-	npc.humanoid.Sit = false
-	npc.humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
-end
-
--- seat it in seat deliberately, the only time seating is enabled
-local function sitDown(npc, seat)
-	npc.humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
-	seat:Sit(npc.humanoid)
 end
 
 -- unseat and give up its seat
 local function standUp(npc)
 	unseat(npc)
 	if npc.seat then
-		reserved[npc.seat] = nil
+		Claims.release(npc.seat, npc)
 		npc.seat = nil
 	end
 end
 
 local function spawnNpc(look)
-	local ok, model = pcall(ClubLooks.build, look)
-	if not ok then
-		warn("ClubLife: skipping " .. tostring(look.name) .. ": " .. tostring(model))
+	local npc, err = NpcBody.spawn(look, ClubLooks.build, cfg)
+	if not npc then
+		warn("ClubLife: skipping " .. tostring(look.name) .. ": " .. tostring(err))
 		return nil
 	end
-	model:ScaleTo(C.NpcScale)
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	local root = model:FindFirstChild("HumanoidRootPart")
-	local animator = humanoid:FindFirstChildOfClass("Animator")
-	if not animator then
-		animator = Instance.new("Animator")
-		animator.Parent = humanoid
-	end
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	humanoid.WalkSpeed = C.WalkSpeed
-	humanoid.BreakJointsOnDeath = false
-	for _, s in { Enum.HumanoidStateType.FallingDown, Enum.HumanoidStateType.Ragdoll, Enum.HumanoidStateType.Climbing,
-		Enum.HumanoidStateType.Swimming, Enum.HumanoidStateType.Dead, Enum.HumanoidStateType.Seated } do
-		humanoid:SetStateEnabled(s, false)
-	end
-	-- NpcHeft times each part's material density, its other properties the material's own
-	for _, p in model:GetDescendants() do
-		if p:IsA("BasePart") then
-			local m = PhysicalProperties.new(p.Material)
-			p.CustomPhysicalProperties = PhysicalProperties.new(m.Density * C.NpcHeft, m.Friction, m.Elasticity,
-				m.FrictionWeight, m.ElasticityWeight)
-		end
-	end
-	-- the dancer's facing (on only while it dances): root upright, turned to align.CFrame at FaceResponsiveness
-	local attachment = Instance.new("Attachment")
-	attachment.Name = "Facing"
-	attachment.Parent = root
-	local align = Instance.new("AlignOrientation")
-	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	align.Attachment0 = attachment
-	align.MaxTorque = math.huge
-	align.Responsiveness = C.FaceResponsiveness
-	align.Enabled = false
-	align.Parent = root
-	return { name = look.name, model = model, humanoid = humanoid, root = root, animator = animator, baseTracks = {},
-		align = align }
+	table.insert(npcs, npc)
+	return npc
 end
 
--- parent at cf (feet), then load the base tracks (an Animator loads only in the DataModel); the engine settles the
--- rig a frame after it is parented, so nothing is anchored before then
 local function enter(npc, cf)
-	npc.model:PivotTo(cf + Vector3.new(0, rootHeight(npc), 0))
-	npc.model.Parent = crowd
-	task.wait()
-	own(npc)
-	for _, name in { "Walk", "Idle", "Sit" } do
-		npc.baseTracks[name] = loadTrack(npc.animator, C.Default[name],
-			name == "Walk" and Enum.AnimationPriority.Movement or Enum.AnimationPriority.Idle, true)
-	end
-end
-
--- ---------------------------------------------------------------- walking
-local function newPath()
-	return PathfindingService:CreatePath({
-		AgentRadius = C.AgentRadius,
-		AgentHeight = Plan.AVATAR_H,
-		AgentCanJump = false,
-		AgentCanClimb = false,
-	})
-end
-
--- a step aside from the nearest player within AvoidRadius ahead of the walker, or nil
-local function sidestep(npc, toward)
-	local pos = flat(npc.root.Position)
-	local dir = flat(toward) - pos
-	if dir.Magnitude < 1e-3 then
-		return nil
-	end
-	dir = dir.Unit
-	local best, bestD
-	for _, r in playerRoots() do
-		local off = flat(r.Position) - pos
-		local d = off.Magnitude
-		if d < C.AvoidRadius and d > 1e-3 and off.Unit:Dot(dir) > C.AvoidCone and (not bestD or d < bestD) then
-			best, bestD = off, d
-		end
-	end
-	if not best then
-		return nil
-	end
-	local side = Vector3.new(-dir.Z, 0, dir.X)
-	if side:Dot(best) > 0 then
-		side = -side
-	end
-	return npc.root.Position + side * C.AvoidStep + dir
-end
-
--- Walk to goal (a floor point) along a path; true on arrival within reach. Re-plans when blocked; false after
--- Replans re-plans or when no path is found; resets onto the goal past WalkTimeout.
-local function walkTo(npc, goal, reach)
-	if npc.humanoid.SeatPart then
-		unseat(npc)
-	end
-	hold(npc, false)
-	local started = os.clock()
-	local path = newPath()
-	for _ = 0, C.Replans do
-		local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
-		if not ok or path.Status ~= Enum.PathStatus.Success then
-			return false
-		end
-		local points = path:GetWaypoints()
-		local index, blocked = math.min(2, #points), false
-		local conn = path.Blocked:Connect(function(at)
-			if at >= index then
-				blocked = true
-			end
-		end)
-		local lastIndex, lastDist, lastTime = index, math.huge, os.clock()
-		local arrived = false
-		while not blocked do
-			if os.clock() - started > C.WalkTimeout then
-				conn:Disconnect()
-				unseat(npc)
-				npc.model:PivotTo(CFrame.new(goal + Vector3.new(0, rootHeight(npc), 0)) * npc.root.CFrame.Rotation)
-				return true
-			end
-			if (flat(npc.root.Position) - flat(goal)).Magnitude <= reach then
-				arrived = true
-				break
-			end
-			local wp = points[index].Position
-			if (flat(npc.root.Position) - flat(wp)).Magnitude <= C.WaypointReach and index < #points then
-				index += 1
-				wp = points[index].Position
-			end
-			npc.humanoid:MoveTo(sidestep(npc, wp) or wp)
-			animate(npc)
-			-- progress: a new waypoint, or ProgressMin closer to this one, within BlockedTime
-			local d = (flat(npc.root.Position) - flat(wp)).Magnitude
-			if index ~= lastIndex or d < lastDist - C.ProgressMin then
-				lastIndex, lastDist, lastTime = index, d, os.clock()
-			elseif os.clock() - lastTime > C.BlockedTime then
-				blocked = true
-			end
-			task.wait(C.Tick)
-		end
-		conn:Disconnect()
-		if arrived then
-			npc.humanoid:MoveTo(npc.root.Position)
-			animate(npc)
-			return true
-		end
-	end
-	npc.humanoid:MoveTo(npc.root.Position)
-	return false
+	NpcBody.enter(npc, cf, crowd)
 end
 
 -- ---------------------------------------------------------------- dancing
@@ -564,7 +296,7 @@ local function dance(npc, duration)
 		elseif now >= nextDrift then
 			local i = freeSpot(npc, goal)
 			if i then
-				reserved[npc.spot] = nil
+				Claims.release(pitKey(npc.spot), npc)
 				npc.spot = i
 				npc.align.CFrame = danceFacing(spots[i]).Rotation
 				movingSince, offSince = now, nil
@@ -593,7 +325,7 @@ end
 -- ---------------------------------------------------------------- the cycle
 local function release(npc)
 	if npc.spot then
-		reserved[npc.spot] = nil
+		Claims.release(pitKey(npc.spot), npc)
 		npc.spot = nil
 	end
 end
@@ -636,10 +368,10 @@ local function goSit(npc)
 	while #candidates > 0 and tries < C.TargetTries do
 		tries += 1
 		local seat = table.remove(candidates, rng:NextInteger(1, math.min(C.SeatChoice, #candidates)))
-		if not reserved[seat] and not seat.Occupant then
-			reserved[seat] = npc
+		if Claims.isFree(seat) and not seat.Occupant then
+			Claims.claim(seat, npc)
 			npc.seat = seat
-			for _, p in approaches(seat) do
+			for _, p in NpcWalk.approaches(seat, cfg) do
 				if walkTo(npc, p, C.SitReach) then
 					npc.approach = p
 					break
@@ -656,7 +388,7 @@ local function goSit(npc)
 				end
 				unseat(npc)
 			end
-			reserved[seat] = nil
+			Claims.release(seat, npc)
 			npc.seat = nil
 		end
 	end
@@ -712,8 +444,8 @@ end
 
 -- ---------------------------------------------------------------- Hina
 local function hinaLoop(npc)
-	local loops = loadSet(npc.animator, C.DjLoops, Enum.AnimationPriority.Action, true)
-	local reacts = loadSet(npc.animator, C.DjReacts, Enum.AnimationPriority.Action2, false)
+	local loops = NpcBody.loadSet(npc, C.DjLoops, Enum.AnimationPriority.Action, true)
+	local reacts = NpcBody.loadSet(npc, C.DjReacts, Enum.AnimationPriority.Action2, false)
 	local loopNames, reactNames = {}, {}
 	for _, n in C.DjLoops do
 		if loops[n] then
@@ -785,9 +517,9 @@ for k, look in dancerLooks do
 		local dancing, first = spot ~= nil, nil
 		if #list > 0 then
 			local seat = list[rng:NextInteger(1, #list)]
-			reserved[seat] = npc
+			Claims.claim(seat, npc)
 			npc.seat = seat
-			local at = approaches(seat)[1]
+			local at = NpcWalk.approaches(seat, cfg)[1]
 			npc.approach = at
 			enter(npc, at and facing(at, seat.Position)
 				or CFrame.new(seat.Position - Vector3.new(0, seat.Size.Y / 2, 0)))
@@ -803,7 +535,7 @@ for k, look in dancerLooks do
 			continue
 		end
 		-- favourites: FavouriteCount of the Favourites; the rest of the dances are the others; only loaded ones kept
-		npc.dances = loadSet(npc.animator, DANCES, Enum.AnimationPriority.Action, true)
+		npc.dances = NpcBody.loadSet(npc, DANCES, Enum.AnimationPriority.Action, true)
 		local favs = table.clone(C.Favourites)
 		npc.favourites, npc.others = {}, {}
 		while #npc.favourites < C.FavouriteCount and #favs > 0 do

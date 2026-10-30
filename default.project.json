@@ -168,6 +168,22 @@
           "$path": "studio/club/ClubLooks.luau",
           "$ignoreUnknownInstances": true
         }
+      },
+      "DalbitNpcs": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "NpcBody": {
+          "$path": "studio/npc/NpcBody.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "NpcWalk": {
+          "$path": "studio/npc/NpcWalk.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Claims": {
+          "$path": "studio/npc/Claims.luau",
+          "$ignoreUnknownInstances": true
+        }
       }
     },
     "ReplicatedStorage": {
