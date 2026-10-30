@@ -22,22 +22,48 @@ never start, stop or repoint Rojo.
 - Modules reach the place through Rojo (7.7.1, installed by Homebrew, with its
   Studio plugin in `~/Documents/Roblox/Plugins`), never by retyping a Source
   through a tool call.
-- `default.project.json` at the repo root maps every `ServerStorage.DalbitBuild`
-  module (`Plan`, `Kit`, `Snapshot`, `Build` and its children),
-  `ServerStorage.DalbitContext`'s modules (the context, the ground district,
-  the Sky Garden and `Build5o`, with their Script templates),
-  `Workspace.README` (from `studio/readme/README.server.lua`, a symlink to
-  the mirror `studio/Workspace.README.lua`), `ServerStorage.DalbitAnims`, and
-  the runtime scripts in `ServerScriptService` and `ReplicatedStorage`
-  (`DalbitClub`, `DalbitLifts`, `DalbitSound`, `DalbitSky`). Never the
-  building. The file is the list.
-- `"servePlaceIds": [104997607967276]`: the plugin refuses to sync into any
-  other place.
-- **Rojo never deletes what it doesn't map** (`$ignoreUnknownInstances` on
-  every node). A script whose node leaves the project stays in the place:
-  delete it there by hand, with the user's yes, and confirm the folder's
-  children equal the project's nodes. A new module file needs its node in
-  `default.project.json` before it syncs.
+- `default.project.json` at the repo root maps whole directories, not
+  files: `studio/build` is `ServerStorage.DalbitBuild` (the `Build` module is
+  `studio/build/Build/init.luau`, its children the rest of `Build/`),
+  `studio/context` is `ServerStorage.DalbitContext`, `studio/anim/out` is
+  `ServerStorage.DalbitAnims`; `studio/display` and `studio/streets` are
+  `ServerScriptService.DalbitDisplay` and `.DalbitStreets`. The script
+  directories that feed both sides are split: `studio/club`,
+  `studio/lifts`, `studio/sound`, `studio/player`, `studio/sky` and
+  `studio/npc` are `ServerScriptService.DalbitClub`, `.DalbitLifts`,
+  `.DalbitSound`, `.DalbitPlayer`, `.DalbitSky` and `.DalbitNpcs`, and
+  each one's `client/` subdirectory is the `ReplicatedStorage` folder of
+  the same name.
+  `Workspace.README` comes from `studio/readme/README.server.lua`, a symlink
+  to the mirror `studio/Workspace.README.lua`. Never the building.
+- **New script files sync live.** Drop a file into a mapped directory and
+  Rojo picks it up while serving: no project edit, no restart, no reconnect.
+  `Foo.luau` is a ModuleScript, `Foo.client.luau` a Script with RunContext
+  Client, `Foo.server.luau` a Script with RunContext **Server**
+  (`emitLegacyScripts` is false).
+- **Per-script properties go in a meta file** beside the script, named
+  without the `.server`/`.client` part: `Foo.meta.json` with
+  `{"properties": {"RunContext": "Legacy", "Disabled": false}}`. Every
+  existing `.server.luau` has one setting RunContext Legacy; give a new one
+  the same unless it should run as Server. The Script templates that must
+  not run (`Disabled: true`) say so there too.
+- **`tests` folders never ship**: `globIgnorePaths` in the project excludes
+  `studio/*/tests`. Non-script files (`.py`) are ignored by Rojo.
+- **Which side a file lands on is its directory.** In a split directory, a
+  file at the top level syncs to `ServerScriptService`, a file in
+  `client/` to `ReplicatedStorage` (`globIgnorePaths` keeps `studio/*/client`
+  out of the server folder). A file's instance name is its file name, so
+  `studio/sky/Sky.server.luau` is `ServerScriptService.DalbitSky.Sky`.
+- **Only a project-file change needs a serve restart.** Rojo serve does not
+  reload `default.project.json`: a new top-level mapping
+  needs the director to restart `rojo serve` and the user to reconnect.
+- **Rojo never deletes what it doesn't map** under the folders and services
+  (`$ignoreUnknownInstances`). A script whose file is deleted is removed
+  from the place by Rojo while connected. Scripts that come from a mapped
+  directory don't ignore unknown instances unless their meta file says
+  `"ignoreUnknownInstances": true` (`Build/init.meta.json` does): an
+  instance put under such a script in Studio, without a file, is deleted on
+  sync.
 - Workspace is mapped for the README; `$ignoreUnknownInstances` is what keeps
   Rojo off the rest.
 - While connected, every mirror that changes on main writes its Source into
@@ -101,4 +127,4 @@ connection ends when Studio closes or `rojo serve` stops.
 
 ## The test places' project files
 
-Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`. Rojo serve does not reload a changed project file: a branch that adds or moves a mapping (a new script file) needs the director to restart that port, and the user then reconnects the place. Tell the director whenever your change adds a mapping, before you rely on it. The same holds for DALBIT on 34872 when such a change merges to main.
+Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`. Rojo serve does not reload a changed project file: a branch that changes `default.project.json` (a new top-level mapping; a new, moved or renamed script file in a mapped directory needs none) needs the director to restart that port, and the user then reconnects the place. Tell the director whenever your change edits the project file, before you rely on it. The same holds for DALBIT on 34872 when such a change merges to main: the director pauses the auto-pull loop, merges, restarts `rojo serve`, and asks the user to reconnect.
