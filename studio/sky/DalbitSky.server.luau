@@ -21,9 +21,11 @@
 --     its kind (Drop, Streak or Portal), world CFrame (its look vector the way its particles fly), Size and Rate at
 --     full rain; a Portal carrier also its Speed and Lifetime. Drop: runs of Rain.Drop.run outside the main floor's
 --     glass (the plate's edge Plan.GLASS_IN in, less the portal's span) and the lower floor's tinted runs
---     (Plan.TINTED_GLASS). Streak: strips Rain.Streak.out wide round the plate's edge at Plan.Z_DECK_TOP, leaning
---     Rain.Streak.lean toward the wind. Portal: a strip outside each open end of the portal under the soffit,
---     slanting in so it lands Rain.Portal.reach in, its life the fall from Plan.Z_SOFFIT to Plan.Z_MAIN.
+--     (Plan.TINTED_GLASS). Streak: strips round the plate's edge on Plan.Z_DECK_TOP, from Rain.Streak.out outside it
+--     in to an inset on the sides the wind blows toward the plate, leaning Rain.Streak.lean toward the wind, so no
+--     streak falls over the plate above Plan.Z_DECK_BOT (asserted). Portal: a strip outside each open end of the
+--     portal under the soffit, slanting in so it lands Rain.Portal.reach in, its life the fall from Plan.Z_SOFFIT to
+--     Plan.Z_MAIN, so each ends on the floor or within the main slab (asserted).
 --
 -- The clock: CycleStart is workspace:GetServerTimeNow() at start, so a client's place in the cycle is the server
 -- time since CycleStart, modulo the period (the Segments' seconds, then the Skip's inS + holdS + outS): the same for
@@ -224,42 +226,130 @@ do
 		end
 	end
 
-	-- streak strips round the plate's edge: plan rects {x0, y0, x1, y1}, cut along their long side
+	-- half the world height a box of `size` spans at rotation `cf` (world up is +Y, Kit.world)
+	local function rise(cf, size)
+		return (math.abs(cf.RightVector.Y) * size.X + math.abs(cf.UpVector.Y) * size.Y
+			+ math.abs(cf.LookVector.Y) * size.Z) / 2
+	end
+	-- studs the asserts below allow for rounding: the insets and the portal's life are solved so their worst corners
+	-- end exactly on the line, and Vector3 and CFrame hold float32 (about 3e-5 at the plate's coordinates)
+	local EPS = 1e-3
+	-- a box's eight corners in world space
+	local function corners(cf, size)
+		local out = {}
+		for _, sx in { -1, 1 } do
+			for _, sy in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					table.insert(out, cf:PointToWorldSpace(size * Vector3.new(sx, sy, sz) / 2))
+				end
+			end
+		end
+		return out
+	end
+
+	-- Streak strips round the plate's edge, cut along the edge into pieces of at most St.run. Each is a box square
+	-- to the fall, lifted to sit on the deck top (the tilt lifts its far corners: `rise`, for the largest piece), and
+	-- runs from St.out outside its edge in to `inset` outside it. A streak drifts tan(lean) studs along the wind per
+	-- stud of fall, so across an edge it moves `slope` studs toward the plate per stud (the wind's share across the
+	-- edge toward the plate, 0 where it blows away): `inset` is the least for which the box's worst corner, at its
+	-- start and where it reaches Plan.Z_DECK_BOT, stays on or outside the plate's edge (asserted after). Below the
+	-- deck bottom the own tower's curtain wall (Context.ownTower, opaque) hides any that drift on into it.
 	local lean = math.rad(St.lean)
 	local fall = (down * math.cos(lean) + wind * math.sin(lean)).Unit
 	local o = St.out
-	for _, r in { { -o, -o, PLATE + o, 0 }, { -o, PLATE, PLATE + o, PLATE + o }, { -o, 0, 0, PLATE },
-		{ PLATE, 0, PLATE + o, PLATE } } do
-		local alongLong = r[3] - r[1] > r[4] - r[2]
-		local a0, a1 = if alongLong then r[1] else r[2], if alongLong then r[3] else r[4]
-		local mid = if alongLong then (r[2] + r[4]) / 2 else (r[1] + r[3]) / 2
+	local largest = Vector3.new(St.run, o, St.depth)
+	-- each edge: its outward plan normal and the axis its pieces run along
+	local edges = {
+		S = { n = { 0, -1 }, along = alongX },
+		N = { n = { 0, 1 }, along = alongX },
+		W = { n = { -1, 0 }, along = alongY },
+		E = { n = { 1, 0 }, along = alongY },
+	}
+	for name, e in edges do
+		local rot = frame(Vector3.zero, fall, e.along)
+		local m = worldDir(-e.n[1], -e.n[2], 0) -- across the edge toward the plate
+		local slope = math.tan(lean) * math.max(0, wind:Dot(m))
+		e.rise = rise(rot, largest)
+		-- how far in a box axis reaches toward the plate per stud of half size, at its start or at the deck bottom
+		local function k(axis)
+			return math.max(math.abs(axis:Dot(m)), math.abs(axis:Dot(m) + slope * axis.Y))
+		end
+		local kR, kU, kB = k(rot.RightVector), k(rot.UpVector), k(rot.LookVector)
+		-- the middle sits (inset + o) / 2 out; the worst corner (piece St.run, width o - inset) reaches in by
+		-- (St.run * kR + (o - inset) * kU + St.depth * kB) / 2, and the fall from the middle to the deck bottom by
+		-- slope * (its height above it): solved for inset
+		local fallZ = Plan.Z_DECK_TOP + e.rise - Plan.Z_DECK_BOT
+		e.inset = math.max(0, (St.run * kR + St.depth * kB + 2 * slope * fallZ - o * (1 - kU)) / (1 + kU))
+		assert(e.inset < o, "Kit.Atmosphere.Rain.Streak.out: no " .. name .. " strip left past the upwind inset")
+	end
+	local S, N, W, E = edges.S, edges.N, edges.W, edges.E
+	-- plan rects {x0, y0, x1, y1}: the south and north strips take the corners; the west and east run between them
+	for _, s in {
+		{ S, -o, -o, PLATE + o, -S.inset }, { N, -o, PLATE + N.inset, PLATE + o, PLATE + o },
+		{ W, -o, -S.inset, -W.inset, PLATE + N.inset }, { E, PLATE + E.inset, -S.inset, PLATE + o, PLATE + N.inset },
+	} do
+		local e = s[1]
+		local x0, y0, x1, y1 = s[2], s[3], s[4], s[5]
+		local alongLong = e.along == alongX
+		local a0, a1 = if alongLong then x0 else y0, if alongLong then x1 else y1
+		local mid = if alongLong then (y0 + y1) / 2 else (x0 + x1) / 2
+		local width = if alongLong then y1 - y0 else x1 - x0
 		pieces(a0, a1, St.run, function(a, len)
-			local z = Plan.Z_DECK_TOP + St.depth / 2
+			local z = Plan.Z_DECK_TOP + e.rise
 			local pos = if alongLong then Kit.world(a, mid, z) else Kit.world(mid, a, z)
 			table.insert(rain.Carriers, {
 				kind = "Streak",
-				CFrame = frame(pos, fall, if alongLong then alongX else alongY),
-				Size = Vector3.new(len, o, St.depth),
-				Rate = St.rate * len * o,
+				CFrame = frame(pos, fall, e.along),
+				Size = Vector3.new(len, width, St.depth),
+				Rate = St.rate * len * width,
 			})
 		end)
 	end
+	-- no streak's start, nor where it reaches the deck bottom, is over the plate: on one side of it, both are outside
+	local bottomY = Kit.world(0, 0, Plan.Z_DECK_BOT).Y
+	local function outside(p)
+		local x, y = p.X, -p.Z -- plan x, y (Kit.world)
+		return { -x, x - PLATE, -y, y - PLATE }
+	end
+	for _, c in rain.Carriers do
+		if c.kind == "Streak" then
+			for _, p in corners(c.CFrame, c.Size) do
+				local q = p + fall * ((p.Y - bottomY) / -fall.Y)
+				local op, oq, clear = outside(p), outside(q), -math.huge
+				for i = 1, 4 do
+					clear = math.max(clear, math.min(op[i], oq[i]))
+				end
+				assert(clear >= -EPS, "DalbitSky: a rain streak falls over the plate above the deck bottom")
+			end
+		end
+	end
 
-	-- a strip outside each open end of the portal, just under the soffit, slanting in
+	-- A strip outside each open end of the portal, its box's top at the soffit, slanting in: a streak falling the
+	-- floor-to-soffit `height` travels Po.reach in, and lives that fall, so each ends on the floor or within the
+	-- main slab below it (asserted).
 	local height = Plan.Z_SOFFIT - Plan.Z_MAIN
 	local across = Po.speed * Po.reach / height -- studs/s in, so a streak falling `height` travels `reach` in
+	local spanX = Plan.PORTAL_X1 - Plan.INT_X
 	for _, e in { { 0, 1 }, { PLATE, -1 } } do
 		local edge, inward = e[1], e[2]
 		local dir = (down * Po.speed + worldDir(0, inward, 0) * across)
-		table.insert(rain.Carriers, {
+		local size = Vector3.new(spanX, Po.depth, St.depth)
+		local up = rise(frame(Vector3.zero, dir.Unit, alongX), size)
+		local c = {
 			kind = "Portal",
 			CFrame = frame(Kit.world((Plan.INT_X + Plan.PORTAL_X1) / 2, edge - inward * Po.depth / 2,
-				Plan.Z_SOFFIT - St.depth / 2), dir.Unit, alongX),
-			Size = Vector3.new(Plan.PORTAL_X1 - Plan.INT_X, Po.depth, St.depth),
-			Rate = Po.rate * (Plan.PORTAL_X1 - Plan.INT_X) * Po.depth,
+				Plan.Z_SOFFIT - up), dir.Unit, alongX),
+			Size = size,
+			Rate = Po.rate * spanX * Po.depth,
 			Speed = dir.Magnitude,
 			Lifetime = height / Po.speed,
-		})
+		}
+		for _, p in corners(c.CFrame, c.Size) do
+			local z = p.Y - origin.Y - height -- plan z at the end of its life
+			assert(z <= Plan.Z_MAIN + EPS and z >= Plan.Z_LOWER_CEIL,
+				"DalbitSky: a portal streak ends above the floor or below the main slab")
+		end
+		table.insert(rain.Carriers, c)
 	end
 end
 
@@ -363,6 +453,12 @@ local plannedFor = nil -- the cycle (start .. ":" .. its count) it was rolled fo
 local rng = Random.new()
 put("RainCue", rainCue)
 
+-- the cycle running at `now`: its count since CycleStart, and its key (start .. ":" .. that count) for plannedFor
+local function cycleAt(now)
+	local n = (now - start) // period
+	return n, start .. ":" .. n
+end
+
 -- the shower that should be in force at `now`: {s, e} in server time (e nil: no end), or nil for dry
 local function wanted(now)
 	if rainCue == R.Cues.off then
@@ -372,8 +468,7 @@ local function wanted(now)
 	elseif holdAt then
 		return nil
 	end
-	local n = (now - start) // period
-	local cycle = start .. ":" .. n
+	local n, cycle = cycleAt(now)
 	if cycle ~= plannedFor then
 		plannedFor = cycle
 		planned = false
@@ -462,6 +557,11 @@ config:GetAttributeChangedSignal("RainCue"):Connect(function()
 		return
 	end
 	rainCue = cue
+	if cue == R.Cues.off then
+		-- this cycle's shower is dropped: the cycle counts as rolled dry, so Auto later in it doesn't roll again
+		planned = false
+		plannedFor = select(2, cycleAt(workspace:GetServerTimeNow()))
+	end
 	reconcile()
 end)
 
