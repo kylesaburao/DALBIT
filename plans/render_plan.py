@@ -255,7 +255,22 @@ NOOK_RUG = (INT_X - CLEAR_PRIMARY, NOOK_DISPLAYS[1][1], INT_X, NOOK_DISPLAYS[0][
 NOOK_BENCH = (INT_X - CHAIR_DEPTH, NOOK_DISPLAYS[0][3] + CLEAR_AISLE,
               INT_X, NOOK_DISPLAYS[0][3] + CLEAR_AISLE + 3 * SEAT_PITCH)   # the waiting bench along the bar-lounge
                                             # wall north of the glass case: three seats, as deep as a chair
-HOOD_R = 2.4                                # 6-seat hood radius
+HWA_CASE_D = NOOK_DISPLAY_D                 # HWA lower's lit glass cases off their wall (the soju and kimchi
+                                            # fridges): as deep as the nook's glass case
+AGING_CABINET_D = BACK_BAR_D                # the dry-aging cabinet off its wall: as deep as a back-bar, room for
+                                            # hanging cuts in front of its salt-brick back
+AGING_CABINET_L = 2 * SEAT_PITCH            # its length along the wall: two grill-table seats
+SOJU_FRIDGE_L = NOOK_DISPLAY_L              # the soju and makgeolli fridge's length: as the nook's glass case
+KIMCHI_FRIDGE_L = SEAT_PITCH                # the kimchi fridge's length: one grill-table seat, a single upright door
+HWA_SHELF_D = 1.5                           # HWA's wall shelving off its wall: an onggi jar's depth
+HWA_SCREEN_T = ROOM_WALL                    # slatted walnut screens: as thick as the private rooms' screens
+HWA_PLANTER = NOOK_DISPLAY_D                # HWA planter box side, square: as deep as the nook's plant group
+HWA_PIECE_GAP = 1                           # gap between neighbouring pieces on one wall (a room's sideboard and
+                                            # the folding screens either side of it)
+ROOM_SIDEBOARD_D = 2                        # private-room sideboards off the back wall: 4.7 left to the seat targets
+BYEONGPUNG_D = 1                            # a six-panel folding screen standing in a zigzag off a back wall
+HWA_INLAY_S = LOWER_TILE / 2                # the stair-foot floor inlay's side: half a slate tile
+HOOD_R = 2.4                               # 6-seat hood radius
 HOOD_R_SMALL = 2.0                          # 4-seat hood radius
 GRILL_R = 0.58                              # grill radius as a fraction of the hood radius
 TABLE_TOP_Z = 2.1                           # underside of the table top above its floor: clears a
@@ -482,6 +497,15 @@ def target(level, name, pts, width=CLEAR_AISLE):
     TARGETS.append((level, name, pts, width))
 
 
+def front_point(r, face, width=CLEAR_AISLE):
+    """A wall piece's approach target: the point half the width off the middle of its open face (r is x0, y0, x1,
+    y1; face is the way the open face looks: N, E, S or W)."""
+    x0, y0, x1, y1 = r
+    g = width / 2
+    return {"N": ((x0 + x1) / 2, y1 + g), "S": ((x0 + x1) / 2, y0 - g),
+            "E": (x1 + g, (y0 + y1) / 2), "W": (x0 - g, (y0 + y1) / 2)}[face]
+
+
 def table(v, level, name, cx, cy, **k):
     rot, sides = k.get("rot", False), k.get("sides", (True, True))
     x0, y0, x1, y1 = table_bbox(cx, cy, rot, sides, k.get("seats", 6))
@@ -699,7 +723,67 @@ NOOK_READING = (INT_X - CLUB_CHAIR_HALF, LOWER_WALL[1] + CLUB_CHAIR_HALF + CLUB_
                                             # side table (centre) in the corner south of the plants: a leather
                                             # armchair each side of it, north and south, facing it; the floor lamp
                                             # by the table on the wall side
-C1_CLEAR_Y = RING[0] + COL_R + CLEAR_COLUMN  # north of this, seating in UMBRA's east is clear of column C1
+# HWA lower's extras (5c2): each floor-standing piece is registered, and each display piece has an approach target
+AGING_CABINET = (LOWER_WALL[1], WEST_ROOMS[1][1], LOWER_WALL[1] + AGING_CABINET_L,
+                 WEST_ROOMS[1][1] + AGING_CABINET_D)   # the lit dry-aging cabinet on the second west room's north
+                                            # wall, from the perimeter wall: the corner of the pocket round column A2
+SOJU_FRIDGE = (LOWER_WALL[1], WEST_ROOMS[2][0] - HWA_CASE_D, LOWER_WALL[1] + SOJU_FRIDGE_L,
+               WEST_ROOMS[2][0])            # the lit soju and makgeolli fridge facing it across that pocket, on the
+                                            # third west room's south wall
+KIMCHI_FRIDGE = (CORE[0] - HWA_CASE_D, RING[1] - KIMCHI_FRIDGE_L / 2, CORE[0],
+                 RING[1] + KIMCHI_FRIDGE_L / 2)   # the lit kimchi fridge on the core's west face, on column A2's
+                                            # line: across the staff lane from the pocket's opening, where the lane
+                                            # widens into the pocket, on the staff route from the service lift
+_open1 = table_bbox(*HWA_OPEN_TABLES[0], seats=4)   # the open-floor table by the glass bar, with its chairs
+HWA_SCREENS = ((WEST_ROOM_X - HWA_SCREEN_T, WEST_ROOMS[1][1], WEST_ROOM_X, RING[1] - COL_R),
+               (WEST_ROOM_X - HWA_SCREEN_T, RING[1] + COL_R, WEST_ROOM_X, WEST_ROOMS[2][0]),
+               (NOOK_READING[0] - CLUB_CHAIR_HALF - CLEAR_AISLE - HWA_SCREEN_T, LOWER_WALL[1],
+                NOOK_READING[0] - CLUB_CHAIR_HALF - CLEAR_AISLE, NOOK_READING[1] + CLUB_CHAIR_OFF),
+               ((BAR_GLASS[2] + _open1[0] - HWA_SCREEN_T) / 2, _open1[1],
+                (BAR_GLASS[2] + _open1[0] + HWA_SCREEN_T) / 2, _open1[3]))   # slatted walnut screens (x0, y0, x1,
+                                            # y1): two in line with the west room fronts across the A2 pocket's
+                                            # mouth, from each room wall to column A2's face, so the opening frames
+                                            # the column; one west of the reading nook, an aisle from its armchairs,
+                                            # from the south wall to the north armchair's centre (where it keeps
+                                            # CLEAR_COLUMN to column B1); one in the gap
+                                            # between the glass bar and the open-floor table's unseated end
+HWA_PLANTERS = ((SHAFT[0] + HWA_PLANTER / 2, SHAFT[1] - HWA_PLANTER / 2),
+                (SHAFT[2] - HWA_PLANTER / 2, SHAFT[1] - HWA_PLANTER / 2),
+                (LOWER_WALL[1] + HWA_PLANTER / 2, LOWER_WALL[1] + HWA_PLANTER / 2),
+                (BAR_GLASS[0] - HWA_PLANTER / 2, LOWER_WALL[1] + HWA_PLANTER / 2),
+                (HWA_SCREENS[2][0] - HWA_PLANTER / 2, LOWER_WALL[1] + HWA_PLANTER / 2))   # (x, y) planter centres:
+                                            # two at the light shaft's base, under the landing in the shaft's light;
+                                            # the two south corners of the pocket round column A1; at the foot of
+                                            # the reading nook's screen, on its west side
+HWA_SHELVES = ((BAR_GLASS[2], LOWER_WALL[1], RING[1] - COL_R, LOWER_WALL[1] + HWA_SHELF_D),
+               (LOWER_WALL[1], WEST_ROOMS[0][0] - HWA_SHELF_D, WEST_ROOM_X, WEST_ROOMS[0][0]),
+               (LOWER_WALL[1], RING[0] + COL_R, LOWER_WALL[1] + HWA_SHELF_D, WEST_ROOMS[0][0] - HWA_SHELF_D))
+                                            # wall shelving (x0, y0, x1, y1) with onggi jars, ceramics and books:
+                                            # the south wall from the glass bar to column B1's west face, under its
+                                            # cove; in the pocket round column A1, the first west room's south wall
+                                            # and the west wall north of the column's face, meeting in the corner
+ROOM_SIDEBOARD_L = WEST_ROOM_TABLE_GAP - 2 * HWA_PIECE_GAP   # a private-room sideboard's length: fits between a
+                                            # west room's two tables, a gap from the folding screens behind them
+ROOM_SIDEBOARDS = tuple((tx - ROOM_SIDEBOARD_L / 2, PLATE - LOWER_WALL[1] - ROOM_SIDEBOARD_D,
+                         tx + ROOM_SIDEBOARD_L / 2, PLATE - LOWER_WALL[1]) for (_, _, tx) in NORTH_ROOMS) + \
+    tuple((LOWER_WALL[1], (b + d) / 2 - ROOM_SIDEBOARD_L / 2, LOWER_WALL[1] + ROOM_SIDEBOARD_D,
+           (b + d) / 2 + ROOM_SIDEBOARD_L / 2) for (b, d) in WEST_ROOMS)   # (x0, y0, x1, y1), one per private
+                                            # room on its back wall: behind the table a north room's screen door is
+                                            # centred on, and between a west room's two tables
+BYEONGPUNG = tuple((LOWER_WALL[1], y - SEAT_PITCH, LOWER_WALL[1] + BYEONGPUNG_D, y + SEAT_PITCH)
+                   for ys in WEST_ROOM_TABLES for y in ys)   # (x0, y0, x1, y1) folding screens on the west rooms'
+                                            # back wall, one behind each table, as long as the table
+HWA_INLAY = (ARRIVAL_LOWER[0] - HWA_INLAY_S / 2, ARRIVAL_LOWER[1] - HWA_INLAY_S / 2,
+             ARRIVAL_LOWER[0] + HWA_INLAY_S / 2, ARRIVAL_LOWER[1] + HWA_INLAY_S / 2)   # the tile inlay with the
+                                            # brass HWA logo, flush in the floor at the stair foot (walkable)
+HWA_DUCT = (COMMUNAL[0] + TRENCH_INSET, (COMMUNAL[1] + COMMUNAL[3] - TRENCH_W) / 2, COMMUNAL[2] - TRENCH_INSET,
+            (COMMUNAL[1] + COMMUNAL[3] + TRENCH_W) / 2)   # the extraction duct on brass hangers under the ceiling,
+                                            # over the trench and as long and wide as it (overhead, not registered)
+_trench_down = pitch_row(COMMUNAL[0], COMMUNAL[2], HWA_DOWN_PITCH)   # the downlights along the trench
+HWA_LOUVRES = tuple(((a + b) / 2 - HWA_DOWN_PITCH / 4, HWA_DUCT[1], (a + b) / 2 + HWA_DOWN_PITCH / 4, HWA_DUCT[3])
+                    for a, b in zip(_trench_down, _trench_down[1:]))   # louvred panels in the duct's underside,
+                                            # half a downlight pitch long, one midway between each two downlights
+C1_CLEAR_Y =RING[0] + COL_R + CLEAR_COLUMN  # north of this, seating in UMBRA's east is clear of column C1
 FACE_N, FACE_W, FACE_S, FACE_E = 0, 90, 180, 270   # plan yaws of a seat or front facing north, west, south,
                                             # east (the build's convention: counter-clockwise from north)
 
@@ -784,18 +868,93 @@ UMBRA_POT = 2.4                             # pot size of UMBRA's two potted tre
 UMBRA_PLANTS = ((INT_X + INT_WALL + UMBRA_POT / 2, UMBRA_BOOTH_Y + BOOTH / 2),    # in the glazed south corners,
                 (PLATE - GLASS_IN - UMBRA_POT / 2, UMBRA_BOOTH_Y + BOOTH / 2))    # west of the booths and south
                                             # of column C1; the build insets the glass side like the booths
+# UMBRA's extras (5c2): the library wall with its fireplace, the humidor, the piano corner, the gramophone, the
+# card table, the fans and the art
+UMBRA_LIBRARY_D = 1.5                       # the library wall's shelves off the west wall, with the rolling ladder
+                                            # parked flat on its rail: the spine keeps 12 to cluster 5 (13.55 clear
+                                            # of the wall); umbra_spine_report() checks it
+UMBRA_LIBRARY = (INT_X + INT_WALL, UMBRA_DOOR_LEAF[3], INT_X + INT_WALL + UMBRA_LIBRARY_D, PARTITION_Y)   # floor to
+                                            # ceiling along the spine, from the parked bookcase leaf to the partition
+UMBRA_FIREPLACE_W = 6                       # the fireplace surround's width along its wall (about 1.9 m)
+UMBRA_HEARTH_D = 1.5                        # the raised stone hearth in front of the surround
+UMBRA_FIREPLACE = (UMBRA_LIBRARY[0], (UMBRA_LIBRARY[1] + UMBRA_LIBRARY[3] - UMBRA_FIREPLACE_W) / 2,
+                   UMBRA_LIBRARY[2] + UMBRA_HEARTH_D, (UMBRA_LIBRARY[1] + UMBRA_LIBRARY[3] + UMBRA_FIREPLACE_W) / 2)
+                                            # set into the library, centred on its run, with its hearth: north of
+                                            # cluster 5, where the spine is widest
+UMBRA_HUMIDOR = (SPEAK_DOOR_LEAF[2], PARTITION_Y - NOOK_DISPLAY_D, UMBRA_BACK[0], PARTITION_Y)   # the lit glass
+                                            # humidor and whisky case on the partition, between the parked speak-door
+                                            # leaf and the back-bar, as deep as the nook's glass case
+UMBRA_PIANO_W = 4.5                         # a baby grand's case across the keyboard (about 1.45 m)
+UMBRA_PIANO_L = 5.5                         # its case, keyboard to tail (about 1.75 m)
+UMBRA_LAMP_S = 0.8                          # a floor lamp's base, square
+UMBRA_PIANO = ((INT_X + INT_WALL + UMBRA_BOOTH_X[0]) / 2, UMBRA_PLANTS[0][1] + UMBRA_POT / 2 + UMBRA_PIANO_L / 2,
+               FACE_N)                      # (x, y, yaw): the case's centre and the way its keyboard faces; in the
+                                            # foyer inside the bar-lounge bookcase door, between the west wall and
+                                            # the first booth, its tail at the south-west corner's tree
+
+
+def umbra_piano_parts(p):
+    """The piano corner's footprints (x0, y0, x1, y1) from (x, y, yaw), keyboard north or south: the case; the
+    bench at the keyboard, as wide and deep as a chair; the floor lamp beside the bench on the case's west edge; the
+    rug under them, a chair's depth past the bench (walkable)."""
+    cx, cy, yaw = p
+    s = 1 if yaw == FACE_N else -1
+    case = (cx - UMBRA_PIANO_W / 2, cy - UMBRA_PIANO_L / 2, cx + UMBRA_PIANO_W / 2, cy + UMBRA_PIANO_L / 2)
+    k = cy + s * UMBRA_PIANO_L / 2              # the keyboard edge
+    bench = (cx - CHAIR_W / 2, min(k, k + s * CHAIR_DEPTH), cx + CHAIR_W / 2, max(k, k + s * CHAIR_DEPTH))
+    lamp = (case[0], min(k, k + s * UMBRA_LAMP_S), case[0] + UMBRA_LAMP_S, max(k, k + s * UMBRA_LAMP_S))
+    far = k + s * 2 * CHAIR_DEPTH
+    rug = (case[0], min(cy - s * UMBRA_PIANO_L / 2, far), case[2], max(cy - s * UMBRA_PIANO_L / 2, far))
+    return case, bench, lamp, rug
+
+
+UMBRA_GRAMOPHONE_S = 2                      # the gramophone's record console, square
+UMBRA_GRAMOPHONE = (PLATE - GLASS_IN - UMBRA_GRAMOPHONE_S, UMBRA_PLANTS[1][1] + UMBRA_POT / 2, PLATE - GLASS_IN,
+                    UMBRA_PLANTS[1][1] + UMBRA_POT / 2 + UMBRA_GRAMOPHONE_S)   # by the south-east corner's tree,
+                                            # north of it on the east glass (inset like the tree)
+UMBRA_CARD_TABLE = UMBRA_CLUSTERS[0][:2]    # (x, y): the cluster whose round table is the square card table, on
+                                            # the same footprint (2 CLUB_TABLE_HALF square); its four seats stay
+UMBRA_ART = ((INT_X + INT_WALL, UMBRA_PLANTS[0][1] + UMBRA_POT / 2, INT_X + INT_WALL, UMBRA_DOOR[0]),
+             (INT_X + INT_WALL, PARTITION_Y, SPEAK_DOOR[0], PARTITION_Y),
+             (UMBRA_BACK[0], PARTITION_Y, UMBRA_BAR[0], PARTITION_Y),
+             (UMBRA_BAR[2], PARTITION_Y, UMBRA_BACK[2], PARTITION_Y),
+             (UMBRA_BANQUETTES[1][0], PARTITION_Y, UMBRA_BANQUETTES[1][2], PARTITION_Y))   # wall lines (x0, y0, x1,
+                                            # y1) for salon-hung art in gold frames: the west wall over the piano;
+                                            # the partition west of the speak door, over the back-bar's two ends
+                                            # and over the north banquette (wall-hung, not registered)
 UMBRA_COFFER_PITCH = 12                     # UMBRA's coffer grid, over the seating field only
 UMBRA_CHANDELIER_CLEAR = 3                  # a coffer beam stops this far from a chandelier's centre
 UMBRA_COFFER_W = 1                          # coffer beam width
+UMBRA_COFFER_FIELD = (UMBRA_SPINE[1], UMBRA_BOOTH_Y + BOOTH, UMBRA_BANQUETTES[0][0] - BANQUETTE_REACH,
+                      UMBRA_FRONT - BAR_STOOL_SET - STOOL_HALF)   # (x0, y0, x1, y1) the seating field under the
+                                            # coffers: east of the spine, between the booths and the bar stools,
+                                            # west of the east banquette's reach
+UMBRA_FAN_COUNT = 4                         # wicker ceiling fans in UMBRA's coffer bays
+UMBRA_FAN_R = 2                             # a fan's blade radius (about 1.3 m across)
+
+
+def umbra_fans():
+    """Fan centres (x, y): the UMBRA_FAN_COUNT whole coffer bays farthest from any chandelier, among the bays that
+    hold no chandelier and clear every column's face."""
+    x0, y0, x1, y1 = UMBRA_COFFER_FIELD
+    p = UMBRA_COFFER_PITCH
+    bays = [(x0 + i * p, y0 + j * p, x0 + (i + 1) * p, y0 + (j + 1) * p)
+            for i in range(int((x1 - x0) // p)) for j in range(int((y1 - y0) // p))]
+    free = [b for b in bays if not any(b[0] <= x <= b[2] and b[1] <= y <= b[3] for (x, y) in UMBRA_CHANDELIERS)
+            and all(math.hypot(max(b[0] - x, 0, x - b[2]), max(b[1] - y, 0, y - b[3])) >= COL_R for (x, y) in COLS)]
+    far = sorted(free, key=lambda b: -min(math.hypot((b[0] + b[2]) / 2 - x, (b[1] + b[3]) / 2 - y)
+                                          for (x, y) in UMBRA_CHANDELIERS))
+    return tuple(sorted(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for b in far[:UMBRA_FAN_COUNT]))
+
+
+UMBRA_FANS = umbra_fans()
 
 
 def umbra_coffers():
     """Coffer beam centre lines (x0, y0, x1, y1): a regular grid at UMBRA_COFFER_PITCH over the seating field
-    (east of the spine, between the booths and the bar stools, west of the east banquette's reach), each beam
-    broken where it passes within UMBRA_CHANDELIER_CLEAR of a chandelier, so the larger coffer holds it, and
-    stopped at any column's face."""
-    x0, x1 = UMBRA_SPINE[1], UMBRA_BANQUETTES[0][0] - BANQUETTE_REACH
-    y0, y1 = UMBRA_BOOTH_Y + BOOTH, UMBRA_FRONT - BAR_STOOL_SET - STOOL_HALF
+    (UMBRA_COFFER_FIELD), each beam broken where it passes within UMBRA_CHANDELIER_CLEAR of a chandelier, so the
+    larger coffer holds it, and stopped at any column's face."""
+    x0, y0, x1, y1 = UMBRA_COFFER_FIELD
     beams = []
     for horizontal, lo, hi, a0, a1 in ((True, y0, y1, x0, x1), (False, x0, x1, y0, y1)):
         c = lo + UMBRA_COFFER_PITCH
@@ -1818,6 +1977,48 @@ def lower_plan(v, sec_y):
         out.append(v.rect(px - h, py - h, px + h, py + h, fill="#22252b", stroke=BRASS, stroke_width=0.6))
         out.append(v.circle(px, py, UMBRA_POT, fill="#4a6a3c", opacity="0.5"))
         reg("lower", "speakeasy plant", px - h, py - h, px + h, py + h)
+    # UMBRA extras: the library wall with its fireplace, the humidor, the piano corner, the gramophone (registered,
+    # each with a target); the card table on its cluster; the fans and the art (overhead and wall-hung)
+    lb = UMBRA_LIBRARY
+    out.append(v.rect(*lb, fill=WALNUT, stroke=BRASS, stroke_width=0.5))
+    for y in range(math.ceil(lb[1]), math.floor(lb[3]), 2):   # shelf bays, drawn only
+        out.append(v.line(lb[0], y, lb[2], y, stroke=OAK_LT, stroke_width=0.3, opacity="0.6"))
+    reg("lower", "UMBRA library", *lb)
+    target("lower", "UMBRA library", [front_point((lb[0], lb[1], lb[2], (lb[1] + lb[3]) / 2), "E")])
+    fp = UMBRA_FIREPLACE
+    on_west = fp[0] <= INT_X + INT_WALL         # set into the west wall's library, or on the partition
+    out.append(v.rect(*fp, fill=STONE_LO, stroke=BRASS, stroke_width=0.6))
+    box = (fp[0], fp[1] + 1, fp[0] + UMBRA_LIBRARY_D, fp[3] - 1) if on_west else \
+        (fp[0] + 1, fp[3] - UMBRA_LIBRARY_D, fp[2] - 1, fp[3])   # the firebox in the surround (drawn only)
+    out.append(v.rect(*box, fill=BLACK))
+    out.append(v.rect(box[0] + 0.3, box[1] + 0.3, box[2] - 0.3, box[3] - 0.3, fill=EMBER))
+    reg("lower", "UMBRA fireplace", *fp)
+    target("lower", "UMBRA fireplace", [front_point(fp, "E" if on_west else "S")])
+    out.append(v.rect(*UMBRA_HUMIDOR, fill=GLASS, opacity="0.8", stroke=BRASS, stroke_width=0.6))
+    reg("lower", "UMBRA humidor", *UMBRA_HUMIDOR)
+    target("lower", "UMBRA humidor", [front_point(UMBRA_HUMIDOR, "E" if UMBRA_HUMIDOR[0] <= INT_X + INT_WALL else "S")])
+    case, bench, lamp, rug = umbra_piano_parts(UMBRA_PIANO)
+    out.append(v.rect(*rug, fill="#8a6a4a", opacity="0.35", stroke=BRASS, stroke_width=0.5))
+    out.append(v.rect(*case, fill=BLACK, stroke=BRASS, stroke_width=0.6))
+    out.append(v.rect(*bench, fill="#184e52", stroke=INK, stroke_width=0.5))
+    out.append(v.rect(*lamp, fill=LIGHT, stroke=BRASS, stroke_width=0.4))
+    for r, name in ((case, "UMBRA piano"), (bench, "UMBRA piano bench"), (lamp, "UMBRA piano lamp")):
+        reg("lower", name, *r)
+    target("lower", "UMBRA piano bench", [front_point(bench, "N" if UMBRA_PIANO[2] == FACE_N else "S", ua)], ua)
+    gr = UMBRA_GRAMOPHONE
+    out.append(v.rect(*gr, fill=WALNUT, stroke=BRASS, stroke_width=0.5))
+    out.append(v.circle((gr[0] + gr[2]) / 2, (gr[1] + gr[3]) / 2, UMBRA_GRAMOPHONE_S / 3, fill=BRASS))
+    reg("lower", "UMBRA gramophone", *gr)
+    target("lower", "UMBRA gramophone", [front_point(gr, "W", ua)], ua)
+    out.append(v.rect(UMBRA_CARD_TABLE[0] - th, UMBRA_CARD_TABLE[1] - th, UMBRA_CARD_TABLE[0] + th,
+                      UMBRA_CARD_TABLE[1] + th, fill="#184e52", stroke=BRASS, stroke_width=0.8))
+    for (x, y) in UMBRA_FANS:
+        out.append(v.circle(x, y, UMBRA_FAN_R, fill="none", stroke=CLUB_INK, stroke_width=0.6, opacity="0.6",
+                            stroke_dasharray="2 1.5"))
+    for r in UMBRA_ART:
+        out.append(v.line(*r, stroke=BRASS, stroke_width=1.6, stroke_dasharray="2.5 1.2"))
+    target("lower", "UMBRA hidden door (speak door, inside)", [(sum(SPEAK_DOOR) / 2, PARTITION_Y - CLEAR_AISLE)])   # an
+                                            # aisle in from the partition, through a 6-wide door
     target("lower", "UMBRA hidden door (outside)", [(INT_X - 6, sum(UMBRA_DOOR) / 2)], CLEAR_PRIMARY)
     target("lower", "UMBRA hidden door (inside)", [(INT_X + 6, sum(UMBRA_DOOR) / 2)])   # through a 6-wide door
     for r in (UMBRA_DOOR_LEAF, SPEAK_DOOR_LEAF):     # bookcase leaves parked open
@@ -1939,6 +2140,37 @@ def lower_plan(v, sec_y):
     out.append(v.rect(*NOOK_BENCH, fill=WALNUT, stroke=INK, stroke_width=0.6))
     reg("lower", "nook bench", *NOOK_BENCH)
     target("lower", "nook bench", [(NOOK_BENCH[0] - CLEAR_AISLE / 2, (NOOK_BENCH[1] + NOOK_BENCH[3]) / 2)])
+
+    # HWA extras: lit cases, shelving, screens, planters, sideboards and folding screens (registered; each display
+    # piece and sideboard with a target off its open face); the stair-foot inlay and the trench duct (not registered)
+    for r, name, face, fill in ((AGING_CABINET, "aging cabinet", "N", EMBER), (SOJU_FRIDGE, "soju fridge", "S", GLASS),
+                                (KIMCHI_FRIDGE, "kimchi fridge", "W", GLASS)):
+        out.append(v.rect(*r, fill=fill, opacity="0.75", stroke=BRASS, stroke_width=0.6))
+        reg("lower", name, *r)
+        target("lower", name, [front_point(r, face)])
+    for r, face in zip(HWA_SHELVES, ("N", "S", "E")):
+        out.append(v.rect(*r, fill=OAK, stroke=WALNUT, stroke_width=0.5))
+        reg("lower", "HWA shelving", *r)
+        target("lower", "HWA shelving", [front_point(r, face)])
+    for r in HWA_SCREENS:
+        out.append(v.rect(*r, fill=WALNUT, stroke=OAK, stroke_width=0.4, stroke_dasharray="1.5 1"))
+        reg("lower", "HWA screen", *r)
+    for (x, y) in HWA_PLANTERS:
+        h = HWA_PLANTER / 2
+        out.append(v.rect(x - h, y - h, x + h, y + h, fill=WALNUT, stroke=INK, stroke_width=0.4))
+        out.append(v.circle(x, y, HWA_PLANTER * 0.8, fill=PLANT, opacity="0.55"))
+        reg("lower", "HWA planter", x - h, y - h, x + h, y + h)
+    for r in ROOM_SIDEBOARDS:                   # on a north room's back wall (facing south) or a west room's (east)
+        out.append(v.rect(*r, fill=WALNUT, stroke=BRASS, stroke_width=0.5))
+        reg("lower", "room sideboard", *r)
+        target("lower", "room sideboard", [front_point(r, "S" if r[0] > LOWER_WALL[1] else "E")])
+    for r in BYEONGPUNG:
+        out.append(v.rect(*r, fill=OAK_LT, stroke=WALNUT, stroke_width=0.5, stroke_dasharray="2 1"))
+        reg("lower", "byeongpung", *r)
+    out.append(v.rect(*HWA_INLAY, fill=BRASS, fill_opacity="0.15", stroke=BRASS, stroke_width=0.8))
+    out.append(v.rect(*HWA_DUCT, fill="none", stroke=FAINT, stroke_width=0.8, stroke_dasharray="3 2"))
+    for r in HWA_LOUVRES:
+        out.append(v.rect(*r, fill=FAINT, opacity="0.35"))
     for (x, y) in HWA_DOWN_SEATING + HWA_DOWN_WALK:   # hidden ceiling downlights (not registered: overhead)
         out.append(v.circle(x, y, 1.6, fill=LIGHT, opacity="0.35"))
         out.append(v.circle(x, y, 0.6, fill=LIGHT, stroke=BRASS, stroke_width=0.4))
@@ -2461,9 +2693,36 @@ def clearance_report():
         print(f"  {'ok ' if g >= need else 'LOW'} {g:5.1f} (need {need:2})  {label}")
 
 
+def umbra_spine_report():
+    """UMBRA's spine (UMBRA_SPINE, binding at CLEAR_PRIMARY): the least clear width, at every WALK_STEP from the
+    parked bar-lounge bookcase leaf to a door's width short of the partition (the speak door's swing), between the
+    west wall or the pieces against it and the nearest registered piece east of them."""
+    w = INT_X + INT_WALL
+    lo, hi = UMBRA_DOOR_LEAF[3], PARTITION_Y - (SPEAK_DOOR[1] - SPEAK_DOOR[0])
+    boxes = [(x0, y0, x1, y1, name) for (lv, name, kind, x0, y0, x1, y1) in OBST
+             if lv == "lower" and x0 >= w - 1e-6 and y0 < hi and y1 > lo]
+    worst = None
+    for k in range(int((hi - lo) / WALK_STEP) + 1):
+        y = lo + k * WALK_STEP
+        here = [b for b in boxes if b[1] < y < b[3]]
+        wall = [b for b in here if b[0] <= w + 1e-6]
+        left = max([w] + [b[2] for b in wall])
+        east = [b for b in here if b[0] > left]
+        right = min(east, key=lambda b: b[0]) if east else None
+        gap = (right[0] if right else PLATE - GLASS_IN) - left
+        if worst is None or gap < worst[0]:
+            worst = (gap, y, max(wall, key=lambda b: b[2])[4] if wall else "west wall",
+                     right[4] if right else "glass")
+    gap, y, a, b = worst
+    print(f"UMBRA spine (min {CLEAR_PRIMARY}): {'ok ' if gap >= CLEAR_PRIMARY - 1e-6 else 'LOW'} {gap:5.2f} at y {y}"
+          f" ({a} ↔ {b})")
+    return 0 if gap >= CLEAR_PRIMARY - 1e-6 else 1
+
+
 if __name__ == "__main__":
     svg, W, H = build()
     Path(sys.argv[1]).write_text(svg, encoding="utf-8")
     print(f"{W}x{H}")
     clearance_report()
+    umbra_spine_report()
     walk_report()
