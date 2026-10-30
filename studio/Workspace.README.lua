@@ -2356,9 +2356,6 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - Exit signs differ between the floors: HWA lower's hang on rods
   (Lower/HwaDetail), the main floor's are wall- or transom-mounted with
   Ceramic lettering (Circulation). Unify at the end review if wanted.
-- The I10 mullion detail is built twice, by Build/Architecture on the main
-  floor and by Build.luau's UMBRA zone (a local); one constructor could
-  serve both.
 - ECLIPSE life (phase 6e, docs/detail-notes/6e.md): the dancers' push
   (Kit.ClubLife.NpcHeft 3) is the user's to judge in Play; ClubRig's
   SpectrumEnabled costs client CPU (watch it in the live F9 check); the
