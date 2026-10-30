@@ -824,9 +824,9 @@ function Circulation.restrooms(f, level)
 end
 
 -- The lift lobby's pieces on `level` into f: the brass lift-door architraves (locked), call panels and floor
--- indicators at every lift door, the benches, the console with flowers, the planters, the directory, the floor
--- number and the restrooms' wayfinding blade; on the main floor also the L3 menu light box, the fire stair's plate
--- and exit sign, and the house's signs outside the lobby (Circulation.signs).
+-- indicators at every lift door, the benches, the console with flowers, the planters, the directory and the floor
+-- number; on the main floor also the fire stair's plate and exit sign, and the house's signs outside the lobby
+-- (Circulation.signs). No restroom sign and no menu at the lift portal (brief 08 item 26).
 function Circulation.lobby(f, level)
 	local zF = zFloorOf(level)
 	local zCeil = zF + Plan.LOBBY_H
