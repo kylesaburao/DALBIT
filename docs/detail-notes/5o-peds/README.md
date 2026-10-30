@@ -36,7 +36,8 @@ pedestrians on its own branch, offline, while it waits for the place. The interf
 
 ## Landing
 
-The runtime needs 6a's `ServerScriptService.DalbitNpcs` (NpcBody, NpcWalk, NpcLooks) and `Kit.Npc`, so `5o-peds` lands
+The runtime reads `ServerStorage.DalbitContext.DistrictPlan`, which needs b1's mapping in `default.project.json` (asked
+2026-10-30). The runtime needs 6a's `ServerScriptService.DalbitNpcs` (NpcBody, NpcWalk, NpcLooks) and `Kit.Npc`, so `5o-peds` lands
 after 6a is on main. It merges into 5o (or main) once both are there. The branch carries no 6a files itself, because
 merging 6a into it would mean resolving 5o's lift rewrite, which is b1's. The README's district section (b1's) gets
 one paragraph on the pedestrians at landing.

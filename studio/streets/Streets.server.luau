@@ -16,9 +16,9 @@
 -- A body is built from its look (it yields while the catalogue loads; the walker moves on meanwhile), set on the
 -- floor under the walker's point facing along its leg, tagged Kit.Npc.Tag, in Workspace.<Kit.Streets.Folder>. It then
 -- walks its legs in SegmentStep pieces with NpcWalk.walkTo; at a crossing's curb it turns to face across and waits
--- (StreetSignal.waitFor). A piece that gives up (no path, or stuck) is the one reset: the body is set onto the piece's
--- end, the reason warned. A body that loses its place in the stream is removed and its walker carries on from the
--- point of its leg nearest where it stood.
+-- (StreetSignal.waitFor), turning smoothly with its facing AlignOrientation. A piece that gives up (no path, or stuck) is the one reset: the body is set onto the piece's
+-- end, the reason warned. A body that loses its place in the stream is removed, and one whose walk errors or that
+-- something else removed is let go; either way its walker carries on from the point of its leg nearest where it stood.
 --
 -- Each pass and each body's walk runs in a pcall: one that errors is warned about and the rest go on. Destroying this
 -- script removes the folder and every body.
@@ -83,13 +83,20 @@ local function pointOf(wk): Vector3
 	return worldOf(StreetRoute.at(routes[wk.w.route], wk.w))
 end
 
--- turn a body where it stands to face a point
+-- turn a body where it stands to face a point, smoothly (its facing AlignOrientation, AutoRotate off) until faceDone
 local function face(npc, toward: Vector3)
 	local feet = npc.root.Position - Vector3.new(0, NpcBody.rootHeight(npc), 0)
 	local d = Vector3.new(toward.X - feet.X, 0, toward.Z - feet.Z)
 	if d.Magnitude > 1e-3 then
-		npc.model:PivotTo(NpcBody.facing(feet, toward) + Vector3.new(0, NpcBody.rootHeight(npc), 0))
+		npc.humanoid.AutoRotate = false
+		npc.align.CFrame = NpcBody.facing(feet, toward).Rotation
+		npc.align.Enabled = true
 	end
+end
+
+local function faceDone(npc)
+	npc.align.Enabled = false
+	npc.humanoid.AutoRotate = true
 end
 
 -- ---------------------------------------------------------------- a body's walk
@@ -109,6 +116,7 @@ local function walkBody(wk, gen)
 				NpcBody.animate(npc)
 				task.wait(S.Tick)
 			end
+			faceDone(npc)
 		end
 		for _, d in StreetRoute.stops(leg, w.s, S.SegmentStep) do
 			if not live() then
@@ -136,6 +144,22 @@ local function walkBody(wk, gen)
 end
 
 -- ---------------------------------------------------------------- bodies in and out
+-- remove the body; the walker carries on from the point of its leg nearest where the body stood
+local function dropBody(wk)
+	wk.gen += 1
+	local npc = wk.npc
+	wk.npc = nil
+	if not npc then
+		return
+	end
+	local leg = routes[wk.w.route].legs[wk.w.leg]
+	local p = npc.root.Position
+	local x, y = p.X, -p.Z -- plan x and y (StreetRoute.world's inverse)
+	local along = ((x - leg.a[1]) * (leg.b[1] - leg.a[1]) + (y - leg.a[2]) * (leg.b[2] - leg.a[2])) / leg.len
+	wk.w.s = math.clamp(along, 0, leg.len)
+	npc.model:Destroy()
+end
+
 local function giveBody(wk)
 	wk.spawning = true
 	local gen = wk.gen
@@ -172,30 +196,21 @@ local function giveBody(wk)
 			local walked, walkErr = pcall(walkBody, wk, gen)
 			if not walked then
 				warn("Streets: " .. wk.name .. ": " .. tostring(walkErr))
+				if wk.gen == gen then
+					dropBody(wk) -- its walker carries on as a position; the stream gives it a new body
+				end
 			end
 		end)
 	end)
 end
 
--- remove the body; the walker carries on from the point of its leg nearest where the body stood
-local function dropBody(wk)
-	wk.gen += 1
-	local npc = wk.npc
-	wk.npc = nil
-	if not npc then
-		return
-	end
-	local leg = routes[wk.w.route].legs[wk.w.leg]
-	local p = npc.root.Position
-	local x, y = p.X, -p.Z -- plan x and y (StreetRoute.world's inverse)
-	local along = ((x - leg.a[1]) * (leg.b[1] - leg.a[1]) + (y - leg.a[2]) * (leg.b[2] - leg.a[2])) / leg.len
-	wk.w.s = math.clamp(along, 0, leg.len)
-	npc.model:Destroy()
-end
-
 local function stream()
 	local points, bodied = {}, {}
 	for k, wk in walkers do
+		if wk.npc and not wk.npc.model.Parent then
+			-- removed by something else (a fall, a swap): its walker carries on as a position
+			dropBody(wk)
+		end
 		local p = if wk.npc then wk.npc.root.Position else pointOf(wk)
 		points[k] = { p.X, p.Y, p.Z }
 		if wk.npc or wk.spawning then
@@ -230,12 +245,13 @@ local nextStream = 0
 while alive do
 	local ok, err = pcall(function()
 		local now = workspace:GetServerTimeNow()
+		local from = last
+		last = now
 		for _, wk in walkers do
 			if not wk.npc then
-				StreetRoute.advance(routes[wk.w.route], wk.w, last, now - last, SIGNALS, S, SPEED)
+				StreetRoute.advance(routes[wk.w.route], wk.w, from, now - from, SIGNALS, S, SPEED)
 			end
 		end
-		last = now
 		if os.clock() >= nextStream then
 			nextStream = os.clock() + S.StreamTick
 			stream()
