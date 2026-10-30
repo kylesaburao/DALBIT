@@ -79,7 +79,7 @@ local CLUB = {
 	{ "Jiwoo", 209995366, 80922251, "233,205,178", { 9274510026, 9118511264, 7272475646 } },
 	{ "Aoi", 7317793, 9244097555, "242,214,186", { 8721962419, 11625093004, 8516620262 } },
 	{ "Xinyi", 86487766, 7193448258, "240,219,200", { 7192695838, 9240758221 } },
-	{ "Haeun", 4018627046, 376527350, "236,210,182", { 7272465495, 9240757332, 8516648620 } },
+	{ "Haeun", 4018627046, 80922343, "236,210,182", { 7272465495, 9240757332, 8516648620 } },
 	{ "Jiayi", 209995366, 9244111257, "233,205,178", { 9274510026, 9240758221, 8516620262 } },
 	{ "Minjun", 86487700, 7193401217, "242,214,186", { 9112474888, 7192553841 } },
 	{ "Sota", 7074786, 9243976603, "245,228,214", { 9112474888, 7192549218 } },
@@ -88,7 +88,6 @@ local CLUB = {
 	{ "Hina", 209994875, 1772372988, "242,214,186", { 7192669177, 9118511264, 7272475646 } },
 }
 
-local BLACK_JEANS = 382537569 -- catalog.md: every house look's classic pants base
 
 -- ---------------------------------------------------------------- helpers
 local function skinKey(c): string
@@ -125,7 +124,9 @@ local function wornItems(l)
 	end
 	add(l.head, SLOT_KINDS.head, "head")
 	add(l.face, SLOT_KINDS.face, "face")
-	add(l.pants, SLOT_KINDS.pants, "pants")
+	if l.pants then
+		add(l.pants, SLOT_KINDS.pants, "pants")
+	end
 	add(l.hair, SLOT_KINDS.hair, "hair")
 	for _, it in l.layered do
 		add(it, SLOT_KINDS.layered, "layered")
@@ -154,7 +155,7 @@ test("every look has every slot NpcLooks needs, and an intent", function()
 		for _, s in SCALES do
 			check(type(l.scales[s]) == "number" and l.scales[s] > 0, w .. ": no scale " .. s)
 		end
-		check(l.head and l.face and l.pants and l.hair, w .. ": a classic slot is empty")
+		check(l.head and l.face and l.hair, w .. ": a classic slot is empty")
 		check(#l.layered > 0, w .. ": no layered clothes")
 		check(type(l.accessories) == "table", w .. ": no accessories list")
 		check(type(l.garments) == "table", w .. ": no garments list")
@@ -191,7 +192,7 @@ test("an id has one name and one kind everywhere", function()
 	end
 end)
 
-test("the customers: catalog.md's 40, 21 women and 19 men, 12 skin tones, Black Jeans under each", function()
+test("the customers: catalog.md's 40, 21 women and 19 men, 12 skin tones, no classic pants", function()
 	local customers = HouseLookData.CUSTOMERS
 	eq(#customers, 40, "customers")
 	local women, skins, tones = 0, {}, 0
@@ -206,7 +207,7 @@ test("the customers: catalog.md's 40, 21 women and 19 men, 12 skin tones, Black 
 			skins[k] = true
 			tones += 1
 		end
-		eq(l.pants.id, BLACK_JEANS, l.name .. "'s pants")
+		eq(l.pants, nil, l.name .. "'s classic pants (they paint shoes and cloth under the layered ones)")
 		eq(l.role, nil, l.name .. "'s role")
 		eq(#l.garments, 0, l.name .. "'s garments")
 	end

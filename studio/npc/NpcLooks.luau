@@ -38,7 +38,7 @@ export type Scales = {
 -- Body parts by HumanoidDescription property; a look without one wears the default body.
 export type Body = { Torso: Item, LeftArm: Item, RightArm: Item, LeftLeg: Item, RightLeg: Item }
 -- A pair of layered shoes (a shoe bundle's two assets, kinds LeftShoe and RightShoe); a look without one wears the
--- body's own feet under its classic pants.
+-- body's own feet (under its classic pants, when it has them).
 export type Shoes = { left: Item, right: Item }
 export type Look = {
 	name: string,
@@ -48,7 +48,7 @@ export type Look = {
 	head: Item,
 	body: Body?,
 	face: Item,
-	pants: Item,
+	pants: Item?, -- classic pants (the club's); none for a look whose layered clothes cover the legs
 	layered: { Item }, -- innermost first
 	hair: Item,
 	accessories: { Item },
@@ -111,7 +111,9 @@ function NpcLooks.describe(look: Look, torso: Color3): HumanoidDescription
 		desc.RightLeg = expect(body.RightLeg, "RightLeg")
 	end
 	desc.Face = expect(look.face, CONSTANTS.CLASSIC_FACE)
-	desc.Pants = expect(look.pants, CONSTANTS.CLASSIC_PANTS)
+	if look.pants then
+		desc.Pants = expect(look.pants, CONSTANTS.CLASSIC_PANTS)
+	end
 	desc.HairAccessory = tostring(expect(look.hair, CONSTANTS.HAIR))
 	local slots: { [string]: { string } } = { Hat = {}, Face = {}, Back = {} }
 	for _, it in look.accessories do

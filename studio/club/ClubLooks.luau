@@ -62,7 +62,7 @@ local ITEMS = table.freeze({
 	-- Hair.
 	BLACK_LONG_STRAIGHT = item(1772372988, "Black Long and Straight Hair", "Hair"),
 	BLACK_MESSY_BUN = item(80922251, "Black Messy Bun", "Hair"),
-	BLACK_PONYTAIL = item(376527350, "Black Ponytail", "Hair"),
+	BLACK_SYMMETRICAL_BOB = item(80922343, "Black Symmetrical Bob", "Hair"),
 	PONY_TAIL_BLACK = item(7193442167, "Pony Tail - Black", "Hair"),
 	PONY_TAIL_BROWN = item(9244097555, "Pony Tail - Brown", "Hair"),
 	WAVY_MIDDLE_PART_BLACK = item(9244111257, "Wavy Middle Part - Black", "Hair"),
@@ -77,7 +77,7 @@ local ITEMS = table.freeze({
 	-- Classic pants: dark, with their shoes. Black Slacks under a skirt reads as dark tights.
 	BLACK_JEANS_WHITE_SHOES = item(398633812, "Black Jeans with White Shoes", "ClassicPants"),
 	BLACK_SLACKS = item(129459077, "Black Slacks", "ClassicPants"),
-	DARK_GREEN_JEANS = item(144076760, "Dark Green Jeans", "ClassicPants"),
+	BLACK_CUFFED_PANTS = item(667684668, "Black Cuffed Pants", "ClassicPants"),
 	-- Layered clothing, men's.
 	GRAY_TSHIRT = item(9112474888, "Basic T-Shirt - Gray", "TShirt"),
 	BLACK_ZIP_HOODIE = item(7192553841, "Zip Hoodie - Black", "Jacket"),
@@ -246,7 +246,7 @@ ClubLooks.LOOKS = table.freeze({
 		face = ITEMS.CLASSIC_FEMALE_FACE,
 		pants = ITEMS.BLACK_SLACKS,
 		layered = { ITEMS.BLACK_STRAIGHT_LEG, ITEMS.BLACK_KNIT_SWEATER, ITEMS.STRIPED_BUSINESS_COAT },
-		hair = ITEMS.BLACK_PONYTAIL,
+		hair = ITEMS.BLACK_SYMMETRICAL_BOB,
 		accessories = { ITEMS.THICK_RIMMED_GLASSES },
 	}),
 	look(FEMALE_BUILD, {
@@ -275,7 +275,7 @@ ClubLooks.LOOKS = table.freeze({
 		skin = SKIN.PORCELAIN,
 		scales = scales(1.02, 0.84, 0.98, 0.4, 0.15),
 		face = ITEMS.CHECK_IT,
-		pants = ITEMS.DARK_GREEN_JEANS,
+		pants = ITEMS.BLACK_CUFFED_PANTS,
 		layered = { ITEMS.GRAY_TSHIRT, ITEMS.BLACK_LEATHER_JACKET },
 		hair = ITEMS.SHORT_FRINGE_BROWN,
 		accessories = { ITEMS.THICK_RIMMED_GLASSES },
@@ -287,7 +287,7 @@ ClubLooks.LOOKS = table.freeze({
 		skin = SKIN.IVORY,
 		scales = scales(0.99, 0.87, 1, 0.35, 0.1),
 		face = ITEMS.SMILE,
-		pants = ITEMS.DARK_GREEN_JEANS,
+		pants = ITEMS.BLACK_CUFFED_PANTS,
 		layered = { ITEMS.BLACK_KNIT_SWEATER },
 		hair = ITEMS.SHORT_SLEEK_BLACK,
 	}),

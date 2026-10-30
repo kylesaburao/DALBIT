@@ -42,7 +42,9 @@ local CONSTANTS = table.freeze({
 	CHEF_FLAP_EDGE = 0.3, -- of UpperTorso's width, right of the centre: the flap's edge, past the right row
 	CHEF_ROW = 0.17, -- of UpperTorso's width, each side of the centre: the two button rows
 	CHEF_BUTTON_HEIGHTS = table.freeze({ 0.3, 0.5, 0.7 }), -- of UpperTorso's height from its bottom: three per row
-	-- the waistcoat (on UpperTorso): a front with a V neckline, a back panel
+	-- the waistcoat (on UpperTorso): a front with a V neckline, and no back: a flat back panel stood off the shirt like a
+	-- board, and the shirt's flare poked through it on the Man body (TestPlace captures, 2026-10-30), so the white shirt
+	-- shows behind, as the apron's and the chef front's do
 	WAISTCOAT_DROP = 0.5, -- of LowerTorso's height, below UpperTorso's bottom: the front covers the trousers' waist
 	WAISTCOAT_V = 0.5, -- of UpperTorso's height from its bottom: the V's point
 	WAISTCOAT_TOP = 0.95, -- of UpperTorso's height from its bottom: the shoulders
@@ -187,8 +189,6 @@ local function waistcoat(ctx: Ctx, model: Model)
 		button(ctx, upper, `Button{k}`, 0, bottom + f * (v - bottom), z - thick / 2, C.BUTTON * s.X,
 			cfg.WaistcoatButton)
 	end
-	cloth(ctx, upper, "Back", Vector3.new(s.X, top - bottom, thick),
-		CFrame.new(0, (bottom + top) / 2, s.Z / 2 + off + thick / 2), colour)
 end
 
 local DRESS = table.freeze({
