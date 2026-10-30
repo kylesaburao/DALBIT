@@ -168,6 +168,30 @@
           "$path": "studio/club/ClubLooks.luau",
           "$ignoreUnknownInstances": true
         }
+      },
+      "DalbitLifts": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Lifts": {
+          "$path": "studio/lifts/Lifts.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Dispatch": {
+          "$path": "studio/lifts/Dispatch.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "LiftBuild": {
+          "$path": "studio/lifts/LiftBuild.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "LiftServer": {
+          "$path": "studio/lifts/LiftServer.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
       }
     },
     "ReplicatedStorage": {
@@ -186,6 +210,18 @@
         },
         "DanceHud": {
           "$path": "studio/club/DanceHud.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitLifts": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "LiftClient": {
+          "$path": "studio/lifts/LiftClient.client.luau",
           "$properties": {
             "RunContext": "Client",
             "Disabled": false
