@@ -4866,6 +4866,72 @@ Kit.ClubLife.Client.SeekJump = Kit.Sound.Sync.tolerance / 2
 -- cued burst never doubles with a detected one and elsewhere the detector's peaks run
 Kit.ClubLife.Client.CuePeakWindow = Kit.Detail.CLUB_BURST_HOLD + Kit.Detail.CLUB_BURST_COOL
 
+-- The emote wheel (phase 5q, studio/player/EmoteWheel.client.luau): a radial menu of the 6a and 6e animations a player
+-- can use, and Roblox's default emotes, opened by a small on-screen button or Key. ServerScriptService.DalbitPlayer.
+-- Emotes publishes this table on ReplicatedStorage.DalbitPlayer.Emotes (every number and string as an attribute, List
+-- and Groups as JSON, each anim key resolved to its id). The wheel's look is Kit.Display's.
+Kit.Emotes = {
+	Key = "B",                  -- the Enum.KeyCode that opens and closes the wheel
+	ButtonKo = "이모트",         -- the on-screen button's label, Korean over English
+	ButtonEn = "Emote",
+	ButtonSlot = 2,             -- the button stands this many ButtonSize + ButtonGap steps above the dance disc's spot
+	                            -- (right edge, vertically centred): the staff disc is one step up and the dance disc
+	                            -- is in the club only, so slot 2 is never shared
+	-- the button's spacing and the viewport scaling are the dance HUD's own (Kit.ClubLife.Client), one source
+	ScreenMargin = Kit.ClubLife.Client.ScreenMargin,
+	ButtonSize = Kit.ClubLife.Client.ButtonSize,
+	ButtonGap = Kit.ClubLife.Client.ButtonGap,
+	ReferenceHeight = Kit.ClubLife.Client.ReferenceHeight,
+	MinScale = Kit.ClubLife.Client.MinScale,
+	MaxScale = Kit.ClubLife.Client.MaxScale,
+	DisplayOrder = Kit.ClubLife.Client.DisplayOrder,
+	-- the wheel: a round glass disc, centred, WheelHeight of the usable screen's height across; the slices stand on a
+	-- ring round the hub, as shares of the disc's diameter. A pointer picks the slice by its angle, from the hub's edge
+	-- to the disc's edge, so a slice's whole wedge takes the tap, not just its chip
+	WheelHeight = 0.9,
+	HubShare = 0.28,            -- the hub: the page button at the centre
+	RingShare = 0.355,          -- the ring's radius: the slices' centres
+	ChipShare = 0.25,           -- a slice's chip diameter: at MaxSlices, 0.92 of the chord between neighbouring centres
+	MaxSlices = 8,              -- the most slices a page holds: its chips stay a thumb's width on a phone
+	LabelKoShare = 0.42,        -- a chip's Korean line, a share of its height
+	LabelEnShare = 0.28,        -- its English line, under the Korean one; both scale to fit the chip's width
+	LabelPad = 0.14,            -- a chip's side padding, a share of its width, so the text stays inside its circle
+	FadeTime = 0.2,             -- seconds an emote's animation takes to blend in and out
+	Priority = "Action",        -- the AnimationPriority a custom emote plays at: above the walk and idle
+	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
+	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
+	-- the pages, in the hub's order: key, Korean and English names. A page holds at most MaxSlices of the List
+	Groups = {
+		{ key = "Gestures", ko = "제스처", en = "Gestures" },
+		{ key = "Dances", ko = "춤", en = "Dances" },
+		{ key = "Classic", ko = "기본 춤", en = "Classic" },
+	},
+	-- the slices, in order round the wheel from the top, clockwise, by page. anim: a Kit.Npc.Anim key (the 6a and 6e
+	-- animations, one source of their ids), loop: whether it plays until stopped (the once-off ones are Kit.Npc.Once's);
+	-- emote: one of Roblox's default emote names, played by Humanoid:PlayEmote (the Animate script's own: it ends on
+	-- movement). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
+	-- and Laugh, which the default laugh stands for) are not here. Names are short so they fit a phone's chip
+	List = {
+		{ group = "Gestures", ko = "건배", en = "Toast", anim = "Toast", loop = false },
+		{ group = "Gestures", ko = "인사", en = "Bow", anim = "Bow", loop = false },
+		{ group = "Gestures", ko = "안녕", en = "Wave", emote = "wave" },
+		{ group = "Gestures", ko = "가리키기", en = "Point", emote = "point" },
+		{ group = "Gestures", ko = "환호", en = "Cheer", emote = "cheer" },
+		{ group = "Gestures", ko = "웃음", en = "Laugh", emote = "laugh" },
+		{ group = "Dances", ko = "바운스", en = "Bounce", anim = "Bounce", loop = true },
+		{ group = "Dances", ko = "투스텝", en = "2-Step", anim = "TwoStep", loop = true },
+		{ group = "Dances", ko = "스웨이", en = "Sway", anim = "ArmSway", loop = true },
+		{ group = "Dances", ko = "펌프", en = "Pump", anim = "FistPump", loop = true },
+		{ group = "Dances", ko = "셔플", en = "Shuffle", anim = "Shuffle", loop = true },
+		{ group = "Dances", ko = "점프", en = "Jump", anim = "Jump", loop = true },
+		{ group = "Dances", ko = "스핀", en = "Spin", anim = "Spin", loop = true },
+		{ group = "Dances", ko = "손들기", en = "Hands up", anim = "HandsUpWave", loop = true },
+		{ group = "Classic", ko = "춤 1", en = "Dance", emote = "dance" },
+		{ group = "Classic", ko = "춤 2", en = "Dance 2", emote = "dance2" },
+		{ group = "Classic", ko = "춤 3", en = "Dance 3", emote = "dance3" },
+	},
+}
+
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
 -- started by LiftServer; LiftBuild builds the cars, call panels and landing displays into Workspace.DalbitLifts at

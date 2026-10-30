@@ -303,6 +303,14 @@
             "Disabled": false
           },
           "$ignoreUnknownInstances": true
+        },
+        "Emotes": {
+          "$path": "studio/player/Emotes.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
         }
       },
       "DalbitDisplay": {
@@ -510,6 +518,18 @@
             "RunContext": "Client",
             "Disabled": false
           },
+          "$ignoreUnknownInstances": true
+        },
+        "EmoteWheel": {
+          "$path": "studio/player/EmoteWheel.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "Wheel": {
+          "$path": "studio/player/Wheel.luau",
           "$ignoreUnknownInstances": true
         }
       },
