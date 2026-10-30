@@ -1992,12 +1992,12 @@ do
 	d.MENU_BOX_LINES = 7       -- its text lines (the heading, a gap, five dishes): sets its height
 end
 -- The restrooms' hidden downlight, one per room over its aisle: from LOBBY_H a Range of 16 reaches the floor with
--- margin; a lobby ceiling's brightness spread over a smaller room; shadows on, so the stall partitions cast.
-Kit.Light.RestroomDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 16, Angle = 90 }
+-- margin; a lobby ceiling's brightness spread over a smaller room; no shadows, as every light 5c3 adds.
+Kit.Light.RestroomDown =
+	{ class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 16, Angle = 90, Shadows = false }
 -- The stair's landing pendant: a warm light in two of its opal globes, reaching the landing (DOOR_H below the
--- pendant, plus the flights' fall); shadows on, so the guards and people cast on the landing (the globes hold the
--- light and cast none).
-Kit.Light.StairGlobe = { class = "PointLight", Brightness = 1, Range = 24 }
+-- pendant, plus the flights' fall); no shadows, as every light 5c3 adds (the globes hold the light and cast none).
+Kit.Light.StairGlobe = { class = "PointLight", Brightness = 1, Range = 24, Shadows = false }
 -- Finishes (aliases of palette entries)
 Kit.Finish.RestroomBlock = Kit.Palette.BlackStone   -- the main block's walls, cap and the lower pair's partition core
 Kit.Finish.RestroomLining = Kit.Palette.Stone       -- the rooms' wall linings and ceilings: the hall's warm stone, pale

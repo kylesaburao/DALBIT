@@ -794,7 +794,8 @@ function Zones.Main.Lounge(f)
 		for i, sx in Plan.LOUNGE_SOFA_X do
 			local sofa = Instance.new("Model")
 			sofa.Name = "Sofa_" .. backs[i]
-			Fitout.sofa(sofa, { sx[1], ty - h, sx[2], ty + h }, backs[i], zM, zM + Plan.SEAT_Z, zM + Plan.LOUNGE_SOFA_H)
+			Fitout.sofa(sofa, { sx[1], ty - h, sx[2], ty + h }, backs[i], zM, zM + Plan.SEAT_Z, zM + Plan.LOUNGE_SOFA_H,
+				F.MainSeat)
 			sofa.Parent = m
 		end
 		local th = Plan.LOUNGE_TABLE_HALF
