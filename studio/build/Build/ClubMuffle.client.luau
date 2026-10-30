@@ -8,13 +8,13 @@
 -- ObjectValues named Door (the flush door) and Door_<name> (UMBRA's bookcase), each with the room it
 -- opens onto as the box RoomMin..RoomMax (Kit.lowerRoom: HWA, UMBRA); DoorSwing publishes each door's
 -- Open attribute. A door not yet streamed in reads as closed.
--- The listener is where SoundService.DefaultListenerLocation puts it: the character's head under
--- Character, else the camera (also while there's no character).
+-- The listener is the character's head, where SoundService.DefaultListenerLocation Character puts it
+-- (DECISIONS 5d-1; a client script can't read that property), else the camera while there's no
+-- character.
 -- Nothing it sets replicates. Values come from Kit.Sound.Muffle as attributes. Template (RunContext
 -- Client, disabled): Systems.Sound clones it into the muffled zone.
 -- Mirror of studio/build/Build/ClubMuffle.client.luau in the project folder.
 local Players = game:GetService("Players")
-local SoundService = game:GetService("SoundService")
 
 local fader, filter, bass = script.Fader.Value, script.Filter.Value, script.BassFader.Value
 local lo, hi = script:GetAttribute("InsideMin"), script:GetAttribute("InsideMax")
@@ -41,12 +41,10 @@ local function doorOpen(p)
 end
 
 local function listener()
-	if SoundService.DefaultListenerLocation == Enum.ListenerLocation.Character then
-		local character = Players.LocalPlayer.Character
-		local head = character and (character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart"))
-		if head then
-			return head.Position
-		end
+	local character = Players.LocalPlayer.Character
+	local head = character and (character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart"))
+	if head then
+		return head.Position
 	end
 	local camera = workspace.CurrentCamera
 	return camera and camera.CFrame.Position

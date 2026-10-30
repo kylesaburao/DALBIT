@@ -115,7 +115,9 @@ function Playlists.start()
 end
 
 local function zoneOf(zone)
-	return assert(zones[zone], "Playlists: no playlist zone " .. tostring(zone))
+	local z = zones[zone]
+	assert(z, "Playlists: no playlist zone " .. tostring(zone))
+	return z
 end
 
 function Playlists.skip(zone)
