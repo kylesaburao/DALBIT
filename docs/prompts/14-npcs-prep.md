@@ -38,3 +38,8 @@ Notes in docs/detail-notes/6a/ on your branch. Report: the design, the questions
    6. Staff: **the full house, about 17** (host; 4 main-floor servers; 2 lower servers fetching from the service lift; 2 line cooks and 1 at the pass; bartenders at the glass bar, UMBRA and ECLIPSE; a hall DJ; ECLIPSE coat check, security and VIP host).
    7. Uniforms **by venue**: HWA front of house black with a long charcoal apron (host in a black suit); kitchen white chef coats; UMBRA bartender black waistcoat over white; ECLIPSE all black, security in a black suit. No logos.
    8. Customers: **a curated pool of about 40 looks**, each used once per server, each judged by the Sonnet look-check; all NPCs 1.2×.
+3. 6a round 3 (the user, 2026-10-30; b4's `6a` 985eada):
+   9. Thinning: **one per player** (rec): NPC customers = 36 − 1 per player, never under 12, with the seat reserve on top; parties over the count finish early and walk out.
+   10. Hoods: **NPC tables too** (rec).
+   11. Speech: **gestures plus the host's one line** (rec), "어서 오세요" over "Welcome to DALBIT".
+   12. Staff and players before 6b: **servers also visit seated players with the tablet** (against rec: host only), a look only with no menu yet; the host greets players from the lobby.
