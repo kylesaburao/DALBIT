@@ -46,7 +46,8 @@
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
 --     per floor; LeafTag, DisplayTag, PlayerAttribute, ArrowUp, ArrowDown, OpenText, CloseText, DisplayArrow,
---     DisplaySplit; every Kit.Lifts.Hud entry; Font, PanelColor (the lobby's stone), TextColor (its brass).
+--     DisplaySplit, RideFar; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; Font, PanelColor (the lobby's stone),
+--     TextColor (its brass).
 --   Cars.<car> (Configuration per car): Bank; Floor (where it stands; a ride's start floor while riding), Dir (1, -1,
 --     0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); DoorState (Closed, Opening, Open, Closing),
 --     DoorT0, DoorFrom (the fraction open at DoorT0), DoorDuration (Opening and Closing); Calls (its lit car calls,
@@ -441,12 +442,14 @@ local function clientSide(floors: { string })
 	end
 	for _, name in {
 		"LeafTag", "DisplayTag", "PlayerAttribute", "ArrowUp", "ArrowDown", "OpenText", "CloseText", "DisplayArrow",
-		"DisplaySplit",
+		"DisplaySplit", "RideFar",
 	} do
 		config:SetAttribute(name, L[name])
 	end
-	for name, value in L.Hud do
-		config:SetAttribute(name, value)
+	for _, entries in { L.Hud, L.Rumble } do
+		for name, value in entries do
+			config:SetAttribute(name, value)
+		end
 	end
 	config:SetAttribute("Font", Kit.Detail.SIGN_FONT)
 	config:SetAttribute("PanelColor", Kit.Finish.LobbyWall[2])

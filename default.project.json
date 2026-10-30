@@ -332,6 +332,10 @@
       "DalbitLifts": {
         "$className": "Folder",
         "$ignoreUnknownInstances": true,
+        "Rumble": {
+          "$path": "studio/lifts/Rumble.luau",
+          "$ignoreUnknownInstances": true
+        },
         "LiftClient": {
           "$path": "studio/lifts/LiftClient.client.luau",
           "$properties": {
