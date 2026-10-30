@@ -1558,6 +1558,22 @@ def st_size(kind):
     )[kind]
 
 
+def st_crown():
+    """How far a street tree's crown reaches from its trunk (Fitout.tree at its steepest draw: every stem leaning
+    lean + kink, its last branch out from the top joint, a foliage cube's half diagonal), and its top."""
+    T = S["tree"]
+    rise = T["height"] / T["levels"]
+    tilt = math.radians(T["lean"] + T["kink"])
+    out = T["height"] * math.sin(tilt) + T["branch_len"] * rise * math.sin(tilt + math.radians(T["branch"]))
+    return out + T["foliage"] * HALF_DIAG, T["height"] + T["foliage"] * HALF_DIAG
+
+
+def st_overhead(x, y, reach):
+    """The deck spans and Dalbit's entrance canopy over a crown reaching `reach` round (x, y)."""
+    over = [r for _, r, _ in DECK] + [CANOPY]
+    return [r for r in over if overlaps(grow((x, y, x, y), reach), r)]
+
+
 def st_settle(x, y, f, kind, legs, walks, base=None):
     """Where a piece facing f (from the curb into the walk) at (x, y) stands clear of the walkers' lines: moved
     toward the curb a JOINT at a time while its base (a tree's grate; else the piece) stays on the paving (a
@@ -1732,7 +1748,7 @@ def street_plan(g, bld):
         b, side = side_of(t[0], t[1])
         f = tuple(-v for v in st_face(side)) if b else (0, 1)
         at = st_settle(t[0], t[1], f, "tree", legs, walks, "grate")
-        if at:
+        if at and not st_overhead(at[0], at[1], st_crown()[0]):     # no crown grows into a deck or the canopy
             trees.append([at[0], at[1], S["seed"] + len(trees)])   # each tree its own seed
     grates = [st_rect(t[0], t[1], (0, 1), Gr["w"], Gr["w"]) for t in trees]
 
@@ -1758,7 +1774,9 @@ def street_plan(g, bld):
                     if q[2] - h < inner + S["maple_lane_clear"] and not contains(grow(s, -q[3] * HALF_DIAG), q[0], q[1]):
                         return False
                 return True
-            medians_.append(st_maple(rng, x, y, 0, fits))
+            m = st_maple(rng, x, y, 0, fits)
+            if not st_overhead(x, y, m["reach"]):              # none grows into a deck span over the boulevard
+                medians_.append(m)
 
     # maple troughs: rows framing the pool on its north and south, in even cells across the plaza's west part, each
     # row midway between the pool and the next edge (the stone plaza, the boulevard's sidewalk); the south row only
@@ -1782,7 +1800,8 @@ def street_plan(g, bld):
     trough_rows = []
     for xx, yy in troughs:
         r = st_rect(xx, yy, (0, 1), T["w"], T["d"])
-        trough_rows.append(dict(rect=rr(r), maple=st_maple(rng, xx, yy, 0)))
+        m = st_maple(rng, xx, yy, 0, lambda m: not st_overhead(xx, yy, m["reach"]))
+        trough_rows.append(dict(rect=rr(r), maple=m))
 
     # benches, bins and bike racks in the wide sidewalks' bench and bin slots (every rack_step-th a rack); the
     # plazas' benches; bollards; planters; racks at the forecourts and the transit stop
@@ -2001,6 +2020,20 @@ def check_street(bld):
            and not any(contains(grow(sl, -q[3] * HALF_DIAG), q[0], q[1]) for sl in slabs)]
     ok &= report(not low, f"{len(s['medians'])} median maples: leaves over a lane clear the inner lanes' tallest car "
                  f"({inner:g}) by {S['maple_lane_clear']}" + ("" if not low else f": {low[:4]}"))
+    over = [("tree", t[:2]) for t in s["trees"] if st_overhead(t[0], t[1], st_crown()[0])]
+    over += [("maple", (m["x"], m["y"])) for m in s["medians"] + [t["maple"] for t in s["troughs"]]
+             if st_overhead(m["x"], m["y"], max(math.hypot(c[0] - m["x"], c[1] - m["y"]) + c[3] * HALF_DIAG
+                                                for c in m["clusters"]))]
+    ok &= report(not over, f"no tree's crown ({st_crown()[0]:.1f} round, {st_crown()[1]:.1f} high) or maple's reaches "
+                 f"under a deck span or the entrance canopy" + ("" if not over else f": {over[:4]}"))
+    # the plaza's pieces against the places' own (PLACES' benches, seokdeung, totem, inlay, the axis strip)
+    PD_ = DETAIL_PLACES
+    theirs = [q for q, _ in PD_["benches"]] + [grow((x, y, x, y), PD_["totem"]["w"] / 2) for x, y in [PD_["totem"]["c"]]]
+    theirs += [PD_["inlay"]] + [grow((LOBBY_AXIS, BVN, LOBBY_AXIS, STONE_N[3]), WALK_CLEAR)]
+    plaza_ = [r for k, r, lv in fps if any(overlaps(r, q) for q in [STONE_N, FORECOURT] + PLAZA_W)]
+    clash = [[round(v, 1) for v in r] for r in plaza_ if any(overlaps(r, q) for q in theirs)]
+    ok &= report(not clash, f"{len(plaza_)} street pieces on the plaza clear of its benches, totem, inlay and axis"
+                 + ("" if not clash else f": {clash[:4]}"))
     keepers = [k["at"] for k in shop_keepers(bld).values()]
     near = [k for k, r, lv in fps if any(contains(grow(r, WALK_CLEAR), *q) for q in keepers)]
     ok &= report(not near, "no street piece within the walker clearance of a shopkeeper's spot")
