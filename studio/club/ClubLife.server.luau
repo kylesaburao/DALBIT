@@ -10,10 +10,10 @@
 --
 -- Dancers: each cycles dance -> sit -> dance for ever. It dances at a free spot in the pit (spots on a SpotSpacing
 -- grid inside the pit floor's oval, SpotInset in from its edges) for DanceTime seconds, then walks to a free Seat in
--- the ECLIPSE zone (Workspace.Dalbit.Building.Lower.Eclipse, the VIP ledge included; a seat with an Occupant or one
--- another NPC is heading for is skipped; a bench seat with no near place to stand is taken from its bench's open end
--- and slid into, and left the same way: SeatGroups.bench, NpcWalk.slide), sits for SitTime seconds, and walks back to a
--- free spot. At start about
+-- the ECLIPSE zone (Workspace.Dalbit.Building.Lower.Eclipse, the VIP ledge included, found again after a Building
+-- swap; a seat with an Occupant or one another NPC is heading for is skipped; a bench seat with no near place to stand
+-- is taken from its bench's open end and slid into, and left the same way: SeatGroups.bench, NpcWalk.slide), sits for
+-- SitTime seconds, and walks back to a free spot. At start about
 -- StartDancing of them dance and the rest sit, each part-way through its time, so they come and go one at a time.
 -- Walking uses PathfindingService (AgentRadius from Kit, no jumping; the pit is reached by its steps). A walker with
 -- no progress for BlockedTime re-plans; truly stuck (no path, or no progress for StuckTime) it tries another seat or
@@ -150,11 +150,23 @@ end)
 -- spots on a SpotSpacing grid from the pit's centre, inside the floor's oval SpotInset in from its edges (ClubSpots)
 local spots = ClubSpots.spots(Plan, Kit.world, C)
 
-local zone = workspace:WaitForChild("Dalbit"):WaitForChild("Building"):WaitForChild("Lower"):WaitForChild("Eclipse")
-local seats = {}
-for _, d in zone:GetDescendants() do
-	if d:IsA("Seat") then
-		table.insert(seats, d)
+-- the ECLIPSE zone's seats, found again whenever Workspace.Dalbit's Building is a new one (a rebuild or a swap), as
+-- the Life script finds its tables again
+local dalbit = workspace:WaitForChild("Dalbit")
+dalbit:WaitForChild("Building"):WaitForChild("Lower"):WaitForChild("Eclipse")
+local seatsOf, seats = nil, {}
+local function scanSeats()
+	local b = dalbit:FindFirstChild("Building")
+	if b == seatsOf then
+		return
+	end
+	seatsOf, seats = b, {}
+	local lower = b and b:FindFirstChild("Lower")
+	local zone = lower and lower:FindFirstChild("Eclipse")
+	for _, d in (if zone then zone:GetDescendants() else {}) do
+		if d:IsA("Seat") then
+			table.insert(seats, d)
+		end
 	end
 end
 
@@ -193,6 +205,7 @@ local function freeSpot(npc, near)
 end
 
 local function freeSeats()
+	scanSeats()
 	local out = {}
 	for _, s in seats do
 		if Claims.isFree(s) and not s.Occupant and not s.Disabled and s.Parent then
@@ -383,7 +396,7 @@ local function goDance(npc)
 	return true
 end
 
--- walk to a free seat (TargetTries seats, nearest first) and sit; true when seated. A bench seat with no near place to
+-- walk to a free seat (TargetTries seats, nearest first; TargetTries of its approaches) and sit; true when seated. A bench seat with no near place to
 -- stand (SeatGroups.bench) is taken from its bench's open end and slid into (NpcWalk.slide), when no one sits on the way.
 local function goSit(npc)
 	local candidates = freeSeats()
@@ -401,9 +414,10 @@ local function goSit(npc)
 			npc.seat, npc.approach = seat, nil
 			local bench = SeatGroups.bench(seat, cfg, NpcWalk.approaches)
 			local first = if bench then bench.from else seat
-			for _, p in (if bench then bench.points else NpcWalk.approaches(seat, cfg)) do
-				if walkTo(npc, p, C.SitReach) then
-					npc.approach = p
+			local points = if bench then bench.points else NpcWalk.approaches(seat, cfg)
+			for k = 1, math.min(#points, C.TargetTries) do
+				if walkTo(npc, points[k], C.SitReach) then
+					npc.approach = points[k]
 					break
 				end
 			end
