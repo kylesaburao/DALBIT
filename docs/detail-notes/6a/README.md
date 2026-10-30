@@ -172,9 +172,9 @@ Scope (the user): 6a ends at built, gated NPCs; no 6b. Place order 5c2, 5j, 5c3,
 15. The warm start fills about 36 customers; a long session keeps every party within its bounds (the ROADMAP gate:
     a full evening without getting stuck).
 16. A Building swap re-warms the house.
-17. Looks: every outfit judged by a Sonnet subagent from captures against its intent (the clothing rule); the
-    garments' fit and standoff, the waistcoat's V (WedgePart orientation), the apron ties at the hands, layered
-    shoes on the Woman body, and whether the waistcoat and chef front hide the white shirt's chest patch.
+17. Looks: the clothing rule's judgement is done (TestPlace, 2026-10-30: all 100 house, street, keeper and club looks
+    pass the Sonnet judge from front and side captures; DECISIONS 6a-29). In DALBIT: every look wears its listed items
+    and garments, and three lineup rows (the staff, then customers) still read right under the house's dusk light.
 18. Stragglers set onto their seats; servers reach UMBRA's wall-backed seats through the approach points; club
     dancers never stand or sit on house guests.
 19. Walk back (6a-27): a dancer pushed a little off its spot shuffles back dancing; pushed off the pit, it stops,
