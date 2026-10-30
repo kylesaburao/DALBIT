@@ -2968,8 +2968,8 @@ end
 -- with the grill's hole and the grill (Furniture.grill); under it four short legs tapering from SOBAN_LEG to
 -- SOBAN_LEG_FOOT on carved f.frame feet, TABLE_BASE_INSET in from the top's corners, an apron and stretchers a quarter
 -- of the way up. Returns its geometry (Furniture.tableGeometry, the long axis along r's longer side) for the setting
--- and the hood. opts.seats (phase 5c3): a soban as that many seats' table top (Fitout.sobanGeometry; default 4). About
--- 30 parts with the grill.
+-- and the hood. Phase 5c3: opts.seats, a soban as that many seats' table top (Fitout.sobanGeometry; default 4);
+-- opts.motion, the grill's ember flicker and smoke (Furniture.grill). About 30 parts with the grill.
 function Fitout.soban(m, r, z, f, opts)
 	opts = opts or {}
 	local Furniture = require(script.Parent.Furniture)
@@ -2983,7 +2983,7 @@ function Fitout.soban(m, r, z, f, opts)
 		Furniture.wellTop(m, cx, cy, sx, sy, g.zU, g.zTop, well, f)
 		Kit.subtract(m, "WellPlate", Kit.box(nil, "WellPlate", well[1], well[2], g.zU, well[3], well[4], g.zTop, f.well),
 			{ Kit.cylinder(nil, "Cut", cx, cy, g.zU - o, g.zTop + o, g.grillR, f.well) }, f.well)
-		Furniture.grill(m, g)
+		Furniture.grill(m, g, opts.motion)
 	else
 		Fitout.tableTop(m, cx, cy, { sx, sy }, g.zU, g.zTop, f)
 	end

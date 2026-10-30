@@ -1301,19 +1301,22 @@ assert(2 * Kit.Detail.JOINT_REACH < Plan.LIFT_DOOR, "Kit: JOINT_REACH would pair
 -- Main-floor dining (Build.Dining): its finish roles, each an existing Palette entry (one, DiningWear, an entry's
 -- material in another's colour, as ShaftCore and Onggi compose), and its sizes, each with its reason, derived where
 -- it relates to an existing value.
-Kit.Finish.DiningFrame = Kit.Palette.Walnut        -- Korean modern chairs', boosters' and counter stools' frames (item 7: slim walnut frames)
-Kit.Finish.DiningPiping = Kit.Palette.CognacLeather -- welts and piping on the oatmeal: a leather welt in the walnut frames' warm tone
+-- Korean modern chairs', boosters' and counter stools' frames (item 7: slim walnut frames)
+Kit.Finish.DiningFrame = Kit.Palette.Walnut
+-- welts and piping on the oatmeal: a leather welt in the walnut frames' warm tone
+Kit.Finish.DiningPiping = Kit.Palette.CognacLeather
 Kit.Finish.DiningTrim = Kit.Palette.Brass          -- sabots, footrings, inlays, pulls, foot rails, bezels, nosings
 Kit.Finish.DiningJoinery = Kit.Palette.Oak         -- A3 through-tenon ends on the walnut frames
--- A6 sit-zones: the linen a shade darker and greyer where it is sat on (the board-formed concrete's colour in the seat's
--- Fabric)
+-- A6 sit-zones: the linen a shade darker and greyer where it is sat on (the board-formed concrete's colour in the
+-- seat's Fabric)
 Kit.Finish.DiningWear = { Kit.Palette.OatmealLinen[1], Kit.Palette.Concrete[2] }
 Kit.Finish.DiningTop = Kit.Palette.BlackStone      -- grill table tops (README section 11: a dark stone top)
 Kit.Finish.DiningSteel = Kit.Palette.Stainless     -- grill wells, water pitchers
 Kit.Finish.DiningShadow = Kit.Palette.Hood         -- gas cabinets, the platform's recessed kick, the POS screen's body
-Kit.Finish.DiningBench = Kit.Palette.Oak           -- built-in booth and banquette benches and shelves, the platform's deck and
-                                                   -- risers (README section 12: built-in oak)
-Kit.Finish.DiningWood = Kit.Palette.Walnut         -- service stations (item 8: walnut), window ledges, sobans, byeongpung frames
+-- built-in booth and banquette benches and shelves, the platform's deck and risers (README section 12: built-in oak)
+Kit.Finish.DiningBench = Kit.Palette.Oak
+-- service stations (item 8: walnut), window ledges, sobans, byeongpung frames
+Kit.Finish.DiningWood = Kit.Palette.Walnut
 Kit.Finish.DiningPanel = Kit.Finish.Upholstery     -- the byeongpung's painted panels: the cream fabric, opaque
 Kit.Finish.DiningScreen = Kit.Palette.Glow         -- the POS display: the low-value glow, recessed in its bezel
 Kit.Finish.DiningStem = Kit.Palette.Greens         -- the bud vases' stems: colour from plants (section 7)
@@ -1329,13 +1332,16 @@ do
 	d.DINING_PLATFORM_RISE = Plan.STAIR_RISER -- its top over the floor: one stair riser, as 5c2's west platform
 	                           -- (WEST_PLATFORM_RISE)
 	-- the walnut service stations (item 8)
-	d.STATION_H = Plan.COUNTER_Z -- a station's top: a server's standing work top (SIDEBOARD_H is a private room's, at table height)
+	d.STATION_H = Plan.COUNTER_Z -- a station's top: a server's standing work top (SIDEBOARD_H is a private room's,
+	                           -- at table height)
 	d.STATION_DOORS = Plan.STATION_L / Plan.SEAT_PITCH -- its doors: one per place setting's length of it
-	d.STATION_DRAWERS = 2 * d.STATION_DOORS -- its drawers over them, two a door: cutlery, spoons and chopsticks, napkins, menus
+	d.STATION_DRAWERS = 2 * d.STATION_DOORS -- its drawers over them, two a door: cutlery, spoons and chopsticks,
+	                           -- napkins, menus
 	d.GALLERY_H = 0.3          -- the gallery rail round its top's back and ends: keeps plates and pitchers on
 	d.GALLERY_T = d.STRETCHER  -- its section: a stretcher's
 	d.GALLERY_RETURN = Plan.STATION_D / 2 -- its end returns: half the top's depth, so the front stays open
-	d.STATION_ITEMS = 7        -- pieces along its top: the POS, two plate stacks, a bowl stack, two pitchers, a utensil box
+	d.STATION_ITEMS = 7        -- pieces along its top: the POS, two plate stacks, a bowl stack, two pitchers, a
+	                           -- utensil box
 	d.STATION_CUPS = 2         -- water cups in front of each pitcher
 	d.PITCHER_R = 0.22         -- a water pitcher's radius
 	d.PITCHER_H = 0.5          -- its height
@@ -1360,6 +1366,15 @@ do
 	-- the table numbers' digits (L2), on the number plate's faces
 	d.TABLE_NUMBER_TEXT = 0.15 -- the digits' height: under the number plate's (NUMBER_PLATE_H), a margin round them
 end
+-- grill smoke (item 8; Furniture.grill's motion, run by the client motion script): faint puffs off the embers that rise
+-- into the hood and die at its rim
+Kit.Motion.SmokeTag = "AmbientSmoke" -- grill smoke ParticleEmitters
+Kit.Motion.SmokeRate = 3             -- puffs a second off a grill
+Kit.Motion.SmokeSpeed = 1.5          -- studs a second they rise: a slow drift into the hood's draught
+Kit.Motion.SmokeLife = (Plan.HOOD_Z[1] - Plan.TABLE_TOP_Z - Plan.TABLE_TOP_T) / Kit.Motion.SmokeSpeed -- seconds each
+                                     -- puff lives: it rises from the top to the hood's rim
+Kit.Motion.SmokeSize = 0.8           -- a puff's size
+Kit.Motion.SmokeTransparency = 0.9   -- fainter than the stone pots' steam
 -- (section end: Build/Dining)
 -- ======================================================================================================
 
