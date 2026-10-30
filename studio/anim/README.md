@@ -109,23 +109,22 @@ from the account or group that owns DALBIT. For each file (the 13 ECLIPSE files 
 uploaded; the restaurant set adds 11: `Eat`, `Drink`, `Chat`, `Laugh`, `Toast`, `Grill`, `Bow`,
 `Cook`, `Pour`, `CarryTray`, `Tablet`):
 
-1. In Studio, add an R15 rig if the place has none to animate with: **Avatar > Rig Builder >
-   R15**, any block rig.
-2. Open the **Animation Editor** (Avatar tab; the import guide says Plugins tab) with that
-   rig selected, and save any placeholder animation once. That creates the saves folder:
-   **AnimSaves** under the rig, or **ServerStorage > RBX_ANIMSAVES > <rig name>** in current
-   Studio. Use whichever one appeared.
-3. In the Explorer, right-click that saves folder and choose **Insert from File**, then pick
-   the `.rbxmx` file from `studio/anim/out/`. It appears as a KeyframeSequence named after
-   the file. (The guide names `.rbxm` files; if the dialog will not take `.rbxmx`, build every
-   file into one `.rbxm` with the Rojo command above, insert that once, and drag each
-   KeyframeSequence you need into the saves folder.)
-4. In the Animation Editor, click **⋯ > Load** and pick that name. It should play on the
-   rig.
-5. Click **⋯ > Publish to Roblox**. Give it the same name. If DALBIT is group-owned, pick
-   the group in the **Creator** field. Click **Submit**.
-6. When the upload finishes, copy the animation's asset id from the Toolbox (your
-   animations).
+1. In the Explorer, right-click **ServerStorage** and choose **Insert from File**, then pick the
+   `.rbxmx` file. It appears in ServerStorage as a KeyframeSequence named after the file. If your
+   Studio's dialog will not take `.rbxmx`, build every file into one `.rbxm` with the Rojo command
+   above and insert that instead.
+2. Right-click the KeyframeSequence and choose **Save to Roblox**. Give it the file's name. If
+   DALBIT is group-owned, pick the group as the creator. Submit.
+3. Copy the animation's asset id from the dialog when it finishes, or from your animations in
+   the Toolbox if your Studio shows it there instead.
+4. Delete the KeyframeSequence from ServerStorage again (a scratch copy; the place does not
+   need it).
+
+If your Studio shows no **Save to Roblox** on the KeyframeSequence, use the Animation Editor
+instead: select any R15 rig (if your Studio shows **Avatar > Rig Builder**, it makes one), open the
+editor, and if your Studio shows **Load** in the editor's ⋯ menu, load the sequence there and
+use **⋯ > Publish to Roblox**. After loading, the track list should show only the joints the file
+keys (no legs in the restaurant set, only the left arm for CarryTray).
 
 Send the ids, each with its name, to the integrator. The ECLIPSE ids go into `Kit.ClubLife`
 as the animation entries; the club publishes each as the attribute `Anim_<Name>`. The
