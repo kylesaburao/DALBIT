@@ -458,9 +458,12 @@ local function sign(m, name, axis, a, c, out, zc, w, text, line, opts)
 	return plate
 end
 
--- An exit sign (I7) on a wall face at c, centred at a, its foot zFoot: ExitSign green with white lettering,
--- self-lit (no light).
-local function exitSign(m, axis, a, c, out, zFoot)
+-- An exit sign (I7), the house's one style for every exit sign: an ExitSign plate EXIT_SIGN_W wide, EXIT_SIGN_H
+-- high and EXIT_SIGN_T thick with TEXT.exit in ExitText on its face toward `out`, self-lit (no light). It stands
+-- on a wall face at c (across plan `axis`), centred at a, its foot zFoot; given zHang (a ceiling over a site with
+-- no wall to take it), it hangs from there instead, its back at c, on two HwaTrim rods half its height in from
+-- its ends.
+local function exitSign(m, axis, a, c, out, zFoot, zHang)
 	local plate = Fitout.offFace(
 		m,
 		"ExitSign",
@@ -477,6 +480,16 @@ local function exitSign(m, axis, a, c, out, zFoot)
 		DECOR
 	)
 	lettering(plate, Fitout.SIDE_FACE[Fitout.outSide(axis, out)], TEXT.exit, D.EXIT_SIGN_TEXT, F.ExitText, 0)
+	if zHang then
+		local mid, ra = c + out * D.EXIT_SIGN_T / 2, (D.EXIT_SIGN_W - D.EXIT_SIGN_H) / 2
+		for _, k in { -1, 1 } do
+			local x, y = a + k * ra, mid
+			if axis == "y" then
+				x, y = mid, a + k * ra
+			end
+			Kit.cylinder(m, "ExitSignRod", x, y, zFoot + D.EXIT_SIGN_H, zHang, D.EXIT_SIGN_ROD_R, F.HwaTrim, DECOR)
+		end
+	end
 	return plate
 end
 Circulation.sign = sign
