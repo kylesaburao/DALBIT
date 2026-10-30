@@ -534,3 +534,7 @@ Uniforms (each staff look differs in face, hair and skin; the pieces are the uni
 Customers: the 40 looks of section 4 unchanged, each with shoes: flats (black or beige) for most women, dress shoes
 (black or brown) with the blazers and shirts, white or grey sneakers and canvas shoes with the knits and tees, brown work
 boots for Idris's leather jacket.
+
+## Men's body (TestPlace, 2026-10-30)
+
+On Roblox's default blocky R15 body, layered tops balloon into boxes wider than the shoulders and the hands show as flat slabs (TestPlace captures of all 87 looks). The male looks wear Roblox's Man body (Man Torso 86500008, Man Right Arm 86500036, Man Left Arm 86500054, Man Left Leg 86500064, Man Right Leg 86500078; Roblox-made, off sale, checked live), the counterpart of the Woman body the female looks wear, and the tops wrap as they should.

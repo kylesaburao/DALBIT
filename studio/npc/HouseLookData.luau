@@ -39,6 +39,13 @@ local ITEMS = table.freeze({
 	WOMAN_LEFT_ARM = item(86499716, "Woman Left Arm", "LeftArm"),
 	WOMAN_LEFT_LEG = item(86499753, "Woman Left Leg", "LeftLeg"),
 	WOMAN_RIGHT_LEG = item(86499793, "Woman Right Leg", "RightLeg"),
+	-- Roblox's Man body (R15 parts), for the male looks: layered clothes wrap its arms and torso as they do the
+	-- Woman body's (on the default blocky body they balloon into boxes; TestPlace captures, 2026-10-30).
+	MAN_TORSO = item(86500008, "Man Torso", "Torso"),
+	MAN_RIGHT_ARM = item(86500036, "Man Right Arm", "RightArm"),
+	MAN_LEFT_ARM = item(86500054, "Man Left Arm", "LeftArm"),
+	MAN_LEFT_LEG = item(86500064, "Man Left Leg", "LeftLeg"),
+	MAN_RIGHT_LEG = item(86500078, "Man Right Leg", "RightLeg"),
 	-- Classic faces.
 	CHILL = item(7074764, "Chill", "ClassicFace"),
 	CLASSIC_FEMALE_FACE = item(4018627046, "Classic Female - Face", "ClassicFace"),
@@ -222,7 +229,7 @@ local SKIN = table.freeze({
 local BASE_PANTS = ITEMS.BLACK_JEANS
 
 -- Each presentation's head and body: the classic Woman or Man head (the face decal needs a classic head) and, for the
--- women, Roblox's Woman body; the men keep the default body, one with the rounder NeoClassic head.
+-- women, Roblox's Woman body; for the men, Roblox's Man body, one with the rounder NeoClassic head.
 local FEMALE_BUILD = table.freeze({
 	head = ITEMS.WOMAN_HEAD,
 	body = table.freeze({
@@ -233,8 +240,15 @@ local FEMALE_BUILD = table.freeze({
 		RightLeg = ITEMS.WOMAN_RIGHT_LEG,
 	}),
 })
-local MALE_BUILD = table.freeze({ head = ITEMS.MAN_HEAD })
-local ROUND_MALE_BUILD = table.freeze({ head = ITEMS.NEOCLASSIC_MALE_V2_HEAD })
+local MALE_BODY = table.freeze({
+	Torso = ITEMS.MAN_TORSO,
+	LeftArm = ITEMS.MAN_LEFT_ARM,
+	RightArm = ITEMS.MAN_RIGHT_ARM,
+	LeftLeg = ITEMS.MAN_LEFT_LEG,
+	RightLeg = ITEMS.MAN_RIGHT_LEG,
+})
+local MALE_BUILD = table.freeze({ head = ITEMS.MAN_HEAD, body = MALE_BODY })
+local ROUND_MALE_BUILD = table.freeze({ head = ITEMS.NEOCLASSIC_MALE_V2_HEAD, body = MALE_BODY })
 
 -- The scales a presentation shares (as the club's): head, proportion and body type; each look gives height and width.
 local FEMALE_SHAPE = table.freeze({ head = 0.97, proportion = 0.75, bodyType = 0.15 })

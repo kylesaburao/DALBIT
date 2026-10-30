@@ -196,8 +196,10 @@ test("the customers: catalog.md's 40, 21 women and 19 men, 12 skin tones, Black 
 	eq(#customers, 40, "customers")
 	local women, skins, tones = 0, {}, 0
 	for _, l in customers do
-		if l.body then
+		if l.body.Torso.name == "Woman Torso" then
 			women += 1
+		else
+			eq(l.body.Torso.name, "Man Torso", l.name .. "'s torso: the Woman or the Man body")
 		end
 		local k = skinKey(l.skin)
 		if not skins[k] then
