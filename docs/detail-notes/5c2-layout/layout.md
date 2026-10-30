@@ -53,6 +53,81 @@ Not counted above:
 - The glass bar's 7 stools, unchanged.
 - The nook's 2 armchairs and 3-seat bench (waiting, not dining).
 
+After item 21 (below), the private rooms seat 48 at 12 tables plus 4 on floor cushions: still 130 dining seats.
+
+## Item 21: the user's answers (2026-10-29, brief 08 §2 item 21)
+
+| Q | Answer |
+|---|---|
+| 1. Communal duct | Keep the shallow duct over the trench, with the louvres and all 7 trench downlights in its underside, as prototyped. Make it as shallow as possible (**against rec**). F19 is amended; b1 files that in DECISIONS |
+| 2. Onggi glaze | Finish `Onggi`: a dark brown glaze composed of existing Palette colours (rec) |
+| 3. Floor seating (A16) | One west room's second table becomes a raised platform (bangseok, ondol style) with a low soban and about 4 floor cushions (**against rec**, which was to drop A16) |
+
+### The room: west room 2 (y 72–104)
+
+The platform takes the room's second table place, the north half. Measured in `render_plan.py`:
+
+| Room | Depth | Platform length; soban end margins | Door to stair foot | Door to bar door | Staff route (x 40) | Platform half backs onto | Front faces |
+|---|---|---|---|---|---|---|---|
+| 1 (y 40–72) | 32 | 11.2; 1.6 | 63.7 | 24.1 | along its whole front | room 2 | the glass bar enclosure (6 away) and the walk-under lane's start at the bar door |
+| **2 (y 72–104)** | **32** | **11.2; 1.6** | **47.5** | **51.3** | along its whole front | **the A2 pocket's dead end (the aging cabinet's wall)** | the stair hall: the walk-under lane is 18 east of the screen |
+| 3 (y 136–166) | 30 | 10.2; 1.1 | 68.7 | 112.4 | along its whole front, 35 from the lift door | room 4, and the staff route's corner 4.7 off its north-east corner | the core's blank west face, across the 8-wide staff lane |
+| 4 (y 166–196) | 30 | 10.2; 1.1 | 93.2 | 142.1 | 4.7 of its front | the gap to the north rooms | the communal counter's west end, 8 away (first stool at x 46) |
+
+**Why room 2.**
+- Its platform half is the quietest second half. It backs onto the A2 pocket, a dead end with no seats.
+  - Room 3's backs onto room 4 and the corner where every plate from the service lift turns.
+  - Room 4 sits beside the 42-stool counter and its ember trench.
+  - Room 1 sits at the bar door, where the walk-under lane starts.
+- Room 2 is one of the two deeper rooms. That leaves 1.6 at each end of the soban, against 1.1 in rooms 3 and 4. The difference is small and isn't the deciding reason.
+- **The cost:** room 2's screen faces the stair hall. It is the room nearest the stair foot (47.5), and the walk-under lane passes 18 east of its front. The glowing screen and the floor strip inside it stand between the hall and the platform. Room 3's front faces only the staff lane, which is the quieter frontage, but every staff trip to rooms 1–2 and the bar passes it. Room 3 would have been my second choice.
+- The sideboard and the byeongpung fit in every room. In room 2:
+  - the sideboard stays at y 85–91, 1.0 off the platform's step edge;
+  - the byeongpung behind the soban stands on the platform, 8.3 from the west cushions.
+
+### What changed in `render_plan.py`
+
+- `WEST_PLATFORM_ROOM = 1` (0-based: west room 2; Luau room `i + 1`). `WEST_ROOM_TABLES` now lists each room's grill tables, `(80,)` for room 2, whose first table stays. The table places are the private `_west_slots`, which is not exported.
+- `WEST_PLATFORM_RISE = STAIR_RISER` (1): one 1-stud riser, as the VIP ledge.
+- `WEST_PLATFORM = (5, 92, 29.2, 103.2)`, 24.2 × 11.2:
+  - It runs from the back wall, and from where the replaced table ended (so the 8 aisle to the first table stays, on the screen door at y 84–92), to the room's far wall.
+  - A 6-wide floor strip is left inside the screen, where shoes come off.
+- `WEST_SOBAN = (17.5, 93.6, 22.5, 101.6)`: a 4-seat grill table's top, long axis y, on `WEST_ROOM_TABLE_X`, centred on the platform.
+- `SOBAN_Z = FLOOR_CUSHION_H + TABLE_TOP_Z − SEAT_Z` = 1.4: the top's underside above the platform. The top sits as far above the cushion as a table top above a chair seat.
+- `FLOOR_CUSHION = CHAIR_W` (2.4, square). `FLOOR_CUSHION_H = 0.5` is the floor seat's one literal; the soban's height follows from it.
+- `WEST_PLATFORM_CUSHIONS`: (15.5, 95.6), (15.5, 99.6), (24.5, 95.6), (24.5, 99.6). There are two on each long side, `CHAIR_GAP` off the soban and a `SEAT_PITCH` apart.
+- `BYEONGPUNG`: room 2's second screen follows the soban (y 93.6–101.6). There are still 8.
+- **Registration.** The platform is registered with a new kind, `"raised"`:
+  - the column rule applies to it;
+  - `walk_obstacles` skips it as it skips rooms, because one riser is walked onto.
+  - The soban and its cushions are one `item`.
+  - Each cushion has its own width-6 target, 3 off its outer face (`CLEAR_AISLE / 2`), as `table()` gives each seated side.
+- Drawn on the lower plan.
+
+Measured (crop `a1-west-room-2-platform.png`, magenta):
+- platform ↔ first table: 8.0;
+- platform ↔ screen: 6.0;
+- sideboard ↔ platform: 1.0;
+- soban ↔ step edge and soban ↔ far wall: 1.6 each;
+- west cushions ↔ byeongpung: 8.3;
+- east cushions ↔ the platform's edge: 3.5.
+
+The platform is flush on the back and far walls. The dots in the crop are the cushion targets.
+
+**Checks (worktree; full output in `checks-item21.txt`):**
+
+| | Before (extras, 5c2-layout bddbcb8) | With the platform |
+|---|---|---|
+| Column clearance | 2070 pairs, 0 below 6 | 2079, 0 (the platform is a new footprint; the soban's replaces the table's). Tightest still 6.0 |
+| Drink rings | 320 pairs, 0 below 6 | 320, 0 |
+| UMBRA spine | 12.05 | 12.05 |
+| Walkability, main | 102, 0 unreachable | 102, 0 |
+| Walkability, lower | 172, 0 unreachable | 174, 0 (−2 for the table's sides, +4 for the cushions) |
+
+**Seats.** HWA lower stays at 130. West rooms: 32 at tables becomes 28 at tables plus 4 on floor cushions. HWA lower: 126 at grill tables plus 4 on the floor.
+
+**Open for b1.** Should the soban carry a grill, and so a hood on a rod and its lights? It is drawn without one. No downlight covers the platform: `HWA_DOWN_SEATING` leaves the private rooms to their hoods.
+
 ## Proposals
 
 ### 1. Communal counter: stool pitch and east end (amendment; DECISIONS 2a)
@@ -130,6 +205,8 @@ Measured in each room:
 | **b. Two 4-tops per room (rec)** | **32** | 1728/0; lower 152/0 | `q4b-west-rooms-two-4tops.png` |
 | c. One rotated 6-top per room | 24 | 1692/0; lower 144/0 | `q4c-west-rooms-one-6top.png` |
 
+Item 21 later turned room 2's second table into the floor-seating platform (above).
+
 ### 5. Lanes the checks didn't guard (amendment; survey §6)
 
 **What changes.** Two point targets, each also in `Plan.TARGETS` for the Play-mode gate:
@@ -178,7 +255,7 @@ Without the two tables: 1710/0; lower 148/0. With them (rec): 1728/0; 152/0.
 
 - **Export.** `export_luau.py` was not run, so Plan.luau doesn't have the new constants yet.
 - **Build changes needed:**
-  - West rooms: read `WEST_ROOM_TABLES`. Build.luau derives the tables from `WEST_ROOM_TABLE_X` and the room centres today.
+  - West rooms: read `WEST_ROOM_TABLES`. Build.luau derives the tables from `WEST_ROOM_TABLE_X` and the room centres today. Build room 2's floor-seating platform from `WEST_PLATFORM*`, `WEST_SOBAN`, `SOBAN_Z` and `FLOOR_CUSHION*` (item 21).
   - North rooms: build `NORTH_ROOM_EXTRA_TABLES` with their screen gaps (`NORTH_EXTRA_SCREEN_DOORS`).
   - Build `HWA_OPEN_TABLES` with rod hoods.
   - Build the nook pieces.
@@ -260,13 +337,13 @@ Neither check covers the swing sweeps. Each is a 6-radius half-disc from its hin
 | `HWA_PLANTERS` (2 square) | two at the light shaft's base under the landing (62–64 and 72–74, y 62–64); the A1 pocket's two south corners; the nook screen's foot | 10 left under the landing (y 52–62); the walk-under lane stays 12 |
 | `HWA_SHELVES` (1.5 deep) | the south wall from the glass bar to B1's west face (94–112, under the cove); in the A1 pocket, west room 1's south wall (5–36) and the west wall north of A1 (y 28–38.5) | 14.2 to open table 1's south seats; 7.7 to B1 and to A1; the 6.0 aisle into the A1 pocket is kept |
 | `ROOM_SIDEBOARDS` (2 × 6) | 8: north rooms on the back wall behind the screen door's table (x 36, 58, 80, 99 to +6, y 233–235); west rooms on the back wall between the two tables (x 5–7) | 4.7 to the seat targets (layout above) |
-| `BYEONGPUNG` (1 deep, 8 long) | 8: behind every west-room table (x 5–6), `HWA_PIECE_GAP` 1 from each sideboard | 5.7 to the seat targets. They fit behind all 8 tables, so there are 8, not the design's 4 |
+| `BYEONGPUNG` (1 deep, 8 long) | 8: behind every west-room table and the soban (x 5–6), `HWA_PIECE_GAP` 1 from each sideboard (room 2's: on the platform, item 21) | 5.7 to the seat targets. They fit behind all 8 places, so there are 8, not the design's 4 |
 | `HWA_INLAY` (8 square) | 78–86, 96–104 at the stair foot | flush in the floor, so walkable |
 | `HWA_DUCT`, `HWA_LOUVRES` | the duct over the trench, as long and wide as it (46–126, 183–185); 6 louvre panels, each 6 long, midway between the trench downlights | overhead, not registered |
 
 **Left to judgment (layout Q5, point targets only):** the drawn staff route's centreline (x 40) passes 2 from the kimchi fridge's face. A 6 band on that line would take 1 of the fridge, but the walkable lane there is 14 wide, into the pocket.
 
-**Not a user question, but b1 must decide:** 7 of the `HWA_DOWN_SEATING` downlights sit on the trench centreline (b3c502a, confirmed by the director). The duct runs over that same line. The plan has the downlights in the duct's underside, between the louvre panels. The alternative is the 14-light row over the stool lines from the downlights section above. E7's louvres are in the duct (Q10's rec).
+**Not a user question, but b1 must decide:** 7 of the `HWA_DOWN_SEATING` downlights sit on the trench centreline (b3c502a, confirmed by the director). The duct runs over that same line. The plan has the downlights in the duct's underside, between the louvre panels. The alternative is the 14-light row over the stool lines from the downlights section above. E7's louvres are in the duct (Q10's rec). Item 21 settled this: the duct stays, with the louvres and the 7 downlights in its underside, as shallow as possible.
 
 Crops: `x0-hwa-lower-extras.png` (the whole floor), `x1-hwa-west-pockets.png`, `x2-hwa-south-east.png`, `x4-hwa-stair-foot.png`.
 

@@ -28,7 +28,8 @@ Repo root is the main checkout `/Users/kyle/Desktop/k-bbq-roblox` once this bran
 
 ## 1. Scope and non-goals
 
-**5c2 builds**, in HWA lower: the private rooms (13 grill tables: north 5, west 8), the two open-floor grill
+**5c2 builds**, in HWA lower: the private rooms (12 grill tables: north 5, west 7; and west room 2's
+floor-seating platform with its soban and 4 cushions, A16), the two open-floor grill
 tables (new zone `Lower/HwaOpen`), the communal grill (42 stools, trench detail, the E5 duct with the E7
 louvres), the glass bar (C2–C5, C8 stools), the bar lounge (7 groups), the UMBRA-door nook (new `Lower/Nook`)
 with the bookcase hint (item 9), the HWA extras (new `Lower/HwaExtras`), the all-zone I-items (new
@@ -40,8 +41,7 @@ shared client motion script (item 19.4).
 
 **Not 5c2:** ECLIPSE (5c1, done; `Lower/Eclipse` and `Lower/Eclipse/Props` rows stay identical); the main
 floor, terrace, east wing, kitchen, lobbies, restrooms, signage and K1 flicker of the main floor (5c3);
-staff areas (phase 6); the F8 lever's click (phase 6); Lighting service values, sound assets, the context;
-A16 floor seating unless the user answers Q8 otherwise (§2.4).
+staff areas (phase 6); the F8 lever's click (phase 6); Lighting service values, sound assets, the context.
 
 **Invariant:** every shared constructor gains kinds and opts only. With no new option given, its output is
 byte-identical, so `vertical-slice.sums` and every main-floor, terrace, wing, ECLIPSE and context row stay
@@ -72,6 +72,16 @@ outside its swing; the library wall on the west wall from the parked leaf to the
 kept at 12; the fireplace set into the library's middle with a raised hearth; the humidor on the partition by
 the back-bar, outside the speak door's swing. b1's own placements (card table on cluster 1, gramophone, 4
 fans, salon art, all HWA extras) stand as in layout.md "Extras".
+
+From item 21 (round 5, 2026-10-29; layout.md "Item 21"):
+1. The shallow duct over the communal trench stays, with the E7 louvres and all 7 trench downlights in its
+   underside, as prototyped, and as shallow as possible (**against rec**: b1 had recommended against it). F19
+   ("nothing overhead") is amended: b1 files that in DECISIONS at the record step (§6.5).
+2. Onggi glaze: Finish `Onggi` (new), a dark brown glaze composed of existing Palette colours (rec; step 9).
+3. Floor seating (A16): one west room's second table becomes a raised platform (bangseok, ondol style) with a
+   low soban and 4 floor cushions (**against rec**, which was to drop A16). b1's layout subagent chose west
+   room 2 (`WEST_PLATFORM_ROOM` = 1, Luau room 2); its first table stays. HWA lower: 126 grill-table seats and
+   4 floor seats, 130 in all, as before.
 
 Earlier 5c answers that bind here (item 7 unless noted):
 - Korean modern chair (rec); very rich tier: chairs 30–50 parts, tables 40–80, booths 60+ (rec); cap
@@ -121,10 +131,8 @@ shadows are b1's, measured in Studio. F19 reading confirmed: the 7 trench downli
 
 ### 2.4 Still open (ask through the director before the step named)
 
-- **Q7 onggi glaze** (before step 9): a Walnut-colour SmoothPlastic composition (a Finish change, needs the
-  user's yes; rec) or reuse an existing entry (Bark or BlackStone) as Finish `Onggi` (new; reported only).
-- **Q8 A16 floor seating** (before step 9): layout.md's grid search found no room. Rec: drop A16 in HWA
-  ("where they fit"); the other option converts one west room's second table. Default if unanswered: not built.
+None. Q7 (onggi glaze) and Q8 (A16 floor seating) were answered in item 21 (§2.1): the onggi Finish is set at
+step 2 and used at step 9; the platform is built at step 3.
 
 ### 2.5 Open values b1 sets in Studio (shown at the end review)
 
@@ -146,11 +154,11 @@ shadows are b1's, measured in Studio. F19 reading confirmed: the 7 trench downli
 2. Rebase `5c2-layout` onto main's HEAD (in the worktree). Conflicts expected only in `plans/render_plan.py`
    (5c1 replaced the strip constants with `CLUB_RIG_GRID`, `CORONA`, `CORONA_LIGHTS`) and the sheet (§6 R1).
    Re-render the sheet, run the checks and save the output as `docs/detail-notes/5c2-layout/checks-rebased.txt`.
-   Expected **(reconfirm)**: columns 2070/0, drink rings 320/0, UMBRA spine 12.05, walkability main 102/102,
-   lower 172/172.
+   Expected **(reconfirm)**: columns 2079/0, drink rings 320/0, UMBRA spine 12.05, walkability main 102/102,
+   lower 174/174.
 3. Re-export: `cd plans && python3 export_luau.py ../studio/build/Plan.luau`. Compared with main's Plan,
    exactly these existing constants change: `COMMUNAL`, `COMMUNAL_STOOLS`, `LOUNGE_GROUPS`, `LOUNGE_SEAT_OFF`,
-   `UMBRA_CLUSTERS`; 62 are new; nothing else (measured against df8ef69's export, which equals main's apart
+   `UMBRA_CLUSTERS`; 70 are new; nothing else (measured against df8ef69's export, which equals main's apart
    from 5c1's ECLIPSE constants; **(reconfirm)** after the rebase, since 5c1's record commit may touch
    render_plan). Commit on the branch, push it, then fast-forward main to it and push (b1,
    after the release). From here on all work is in the main checkout, which Rojo serves; the worktree never
@@ -209,10 +217,13 @@ Part deltas are estimates (furniture-design §3, §4, §9, with the corrected co
 
 **Step 2. Kit and the shared-constructor options, with no call-site change.**
 - Files: `studio/build/Kit.luau`, `Build/Furniture.luau`, `Build/Fitout.luau`, `Build/Props.luau`.
-- Kit: Palette `CharcoalWool`, `CognacLeather`, `ExitGreen`; the Finish roles in §2.3; `Finish.UmbraCeiling`
+- Kit: Palette `CharcoalWool`, `CognacLeather`, `ExitGreen`; the Finish roles in §2.3; Finish `Onggi` =
+  `{ Kit.Palette.Ceramic[1], Kit.Palette.Walnut[2] }` (Walnut's colour in the glazed tableware's SmoothPlastic,
+  as `ShaftCore` composes; item 21); `Finish.UmbraCeiling`
   stays Charcoal until step 11; Kit.Detail entries for every new dimension with its reason (chair, lounge
   chair, A8 grill, hood, setting, vitrine, piano, fireplace, fan, duct, louvre, downlight trim, sideboard,
-  shelves, slat screen, planter, byeongpung, inlay, panelling, mouldings, cladding, services, signs); Kit.Light
+  shelves, slat screen, planter, byeongpung, platform nosing and boards, soban, inlay, panelling, mouldings,
+  cladding, services, signs); Kit.Light
   `HwaDown`, `HwaWalkDown`, `PictureLight`, `Fireplace`; `Kit.Motion` (new, step 12's values).
 - New options, each off by default: `Furniture.chair(…, finish, kind, f)` kinds `"korean"`, `"korean_arm"`;
   `Furniture.stool` opts `stretchers`, `wear`; `Furniture.grillTable` opts `detail`, `chairKind`,
@@ -224,7 +235,7 @@ Part deltas are estimates (furniture-design §3, §4, §9, with the corrected co
   side, i0, i1, z0, z1)` (new) with `Fitout.screenFront` as a wrapper passing `{ { g0, g1 } }`.
 - New constructors (all new): `Fitout.loungeChair`, `sideboard`, `vitrine`, `wallShelves`, `slatScreen`,
   `planter`, `floorLamp`, `pictureLight`, `fireplace`, `piano`, `ceilingFan`, `duct`, `louvre`, `downlight`,
-  `byeongpung`, `coatRack`; Props `spoon`, `chopstickRest`, `riceBowl`, `waterCup`, `ssam`, `sauceTrio`,
+  `byeongpung`, `coatRack`, `platform`, `soban`, `floorCushion`; Props `spoon`, `chopstickRest`, `riceBowl`, `waterCup`, `ssam`, `sauceTrio`,
   `meatPlatter`, `scissors`, `callButton`, `napkinBox`, `utensilBox`, `menuCard`, `tableNumber`, `onggi`,
   `decanter`, `cigarBox`, `cards`, `chips`, `gramophone`, `frame`, `dolsot`. `Fitout.loungeChair` requires
   Furniture lazily inside the function, as Fitout already does, to reuse `Furniture.cushion`, `footring`,
@@ -233,15 +244,31 @@ Part deltas are estimates (furniture-design §3, §4, §9, with the corrected co
   new family (one piece each) with its part count against furniture-design §3–4 (chair about 46, grill table
   about 54, hood about 19, setting about 85, lounge chair about 40–45).
 
-**Step 3. `Lower/Rooms` + Props.** `Tables.westRooms` reads `WEST_ROOM_TABLES` (two per room, `rot` true);
+**Step 3. `Lower/Rooms` + Props.** `Tables.westRooms` reads `WEST_ROOM_TABLES` (each room's list: two tables,
+one in room `WEST_PLATFORM_ROOM + 1`; `rot` true);
 `Tables.northRooms` appends `NORTH_ROOM_EXTRA_TABLES` (its first field is a 0-based room index: Luau room
 `i + 1`); screens via `screenFrontGaps` with the N4 gap from `NORTH_EXTRA_SCREEN_DOORS` (its leaf parked clear
 of both gaps); grill tables `detail`, `chairKind = "korean"`, `hood = "detailed"`, chair f HWA_CHAIR; kumiko;
 sideboards (`ROOM_SIDEBOARDS`), the 8 byeongpung (`BYEONGPUNG`, in the rooms they stand in; furniture-design
-§8 had them in HwaExtras), coat racks (`ROOM_COAT_RACKS`), wall art; full settings with a dolsot.
-- May change: `Lower/Rooms`, `Lower/Rooms/Props`. Delta about +4,500 parts (13 tables, 52 chairs, E3,
-  settings, less 473 replaced); lights +5 HoodLight, +5 EmberLight (all shadowed).
-- Lock: none new (screens, furniture unlocked).
+§8 had them in HwaExtras; the one behind the soban stands on the platform, `WEST_PLATFORM_RISE` up), coat racks
+(`ROOM_COAT_RACKS`), wall art; full settings with a dolsot.
+- The floor seating (A16, item 21) in west room 2:
+  - `Fitout.platform(m, WEST_PLATFORM, z, WEST_PLATFORM_RISE, f)` (new): a deck of boards flush on the back and
+    far walls, riser faces with a nosing on its two open edges (the step edge facing the first table, and the
+    edge facing the floor strip inside the screen), a kick shadow line. About 15 parts.
+  - `Fitout.soban` (new) at `WEST_SOBAN`, top underside `SOBAN_Z` above the platform: top, apron, 4 short
+    carved legs, stretchers; about 15. Its setting as a table's (`Props.tableSetting`).
+  - `Fitout.floorCushion` (new; requires Furniture lazily, as `loungeChair`) at each of `WEST_PLATFORM_CUSHIONS`, `FLOOR_CUSHION` square and
+    `FLOOR_CUSHION_H` high, facing the soban: `Furniture.cushion` (A5: body, top panel as the Seat, 2 welts)
+    plus 4 corner tassels; about 8 each, 32 for the 4.
+  - Open for b1: whether the soban carries a grill (and so a hood on a rod and its lights). Drawn without; no
+    downlight covers the platform today.
+- May change: `Lower/Rooms`, `Lower/Rooms/Props`. Delta about +4,300 parts (12 tables, 48 chairs, the platform,
+  soban and 4 cushions about 62, E3, settings, less 473 replaced); lights +4 HoodLight, +4 EmberLight (all
+  shadowed).
+- Lock: the platform (deck, risers, nosings) structural: it is raised floor, like the VIP ledge. Call
+  `Kit.structural` on its parts in their own chunk, before the unlocked pieces. The soban, the cushions and the
+  byeongpung on it stay unlocked (§5.2).
 
 **Step 4. `Lower/HwaOpen` + Props (new zone and Build.PROPS entry).** `HWA_OPEN_TABLES`, long axis x, rod hoods
 (`zRaft = Plan.Z_LOWER_CEIL`), `seatResponse`, same options as step 3.
@@ -249,7 +276,8 @@ sideboards (`ROOM_SIDEBOARDS`), the 8 byeongpung (`BYEONGPUNG`, in the rooms the
 
 **Step 5. `Lower/Communal` + Props.** Stools `counter`, `SEAT_Z`, `{ back, stretchers = false, joinery }`,
 f HwaSeat; counter edge band and brass line; trench `{ liner, hooks, ledge }`; the duct over `HWA_DUCT` with
-`HWA_LOUVRES` in its underside (Kit.Detail duct depth is what step 13's trench downlights read);
+`HWA_LOUVRES` in its underside, as shallow as possible (item 21: the user kept it, against b1's rec; the least
+Kit.Detail depth that houses the louvres and the downlights' trim; it is what step 13's trench downlights read);
 per-stool settings and the shared spread.
 - May change: `Lower/Communal`, `Lower/Communal/Props`. Delta about +1,950 against R1. Lights: TrenchEmber
   kept, none added.
@@ -273,7 +301,7 @@ light over the UMBRA door's HWA face, the fixed jamb leak line (warm Glow, low v
 
 **Step 9. `Lower/HwaExtras` + Props (new zone).** `AGING_CABINET` (vitrine with rails, salt bricks, cuts),
 `SOJU_FRIDGE`, `KIMCHI_FRIDGE`, `HWA_SCREENS` (4 `slatScreen`), `HWA_PLANTERS` (5), `HWA_SHELVES` (3, with
-onggi, ceramics, books), `HWA_INLAY` (E6, flush, brass "화 HWA" SurfaceGui plate).
+onggi in Finish `Onggi`, ceramics, books), `HWA_INLAY` (E6, flush, brass "화 HWA" SurfaceGui plate).
 - May change: new rows `Lower/HwaExtras`, `Lower/HwaExtras/Props`. Delta about +690. Lights +3 CaseGlow.
 - Lock: the inlay structural.
 
@@ -350,6 +378,8 @@ or gives light or sound (precedents: back-bars, bookcase leaves, planters, scree
 | I10 mullion sill and shade pocket | lock | glazing frame (parked panels precedent) |
 | **E5 duct body, hangers, E7 louvres** | lock (borderline) | ceiling services fixed overhead, like the coves |
 | **Fireplace surround, raised hearth, mantel** | lock (borderline) | built into the library wall; the hearth is floor |
+| **Floor-seating platform** (A16: deck, risers, nosings) | lock | raised floor people walk on, like the VIP ledge |
+| Soban, floor cushions | unlock | furniture standing on the platform |
 | Fireplace embers, logs, fire light | unlock | gives light, flickers |
 | **I6 ceiling services** (sprinklers, detectors, speaker grilles, diffusers) | lock (borderline) | fixed to the ceiling face; no real sound |
 | **Downlight ring and diffuser** | unlock (borderline) | a light fixture; the CoveGlow precedent argues lock, but these are visible fittings, not hidden in a locked ledge |
@@ -366,7 +396,7 @@ or gives light or sound (precedents: back-bars, bookcase leaves, planters, scree
 1. After the swap, on the live Building: G-rows against step 13's accepted rows; G-slice; context rows equal
    `context.sums`; G-locks on both roots; `studio/gates/clearances.luau` (it reads `COMMUNAL`,
    `LOUNGE_GROUPS`, `UMBRA_CLUSTERS`: extend its probes to the new tables, nook and extras where it measures
-   seat clearances); the walkability gate in Play (lower targets, now 172); the seat-response test on one room
+   seat clearances); the walkability gate in Play (lower targets, now 174); the seat-response test on one room
    table and one open-floor table (the detailed hood and its duct sections move with `HoodAssembly`); DoorSwing
    on `Bookcase_Hwa` with its glow and lever. Each Play run with the user's yes.
 2. Light tuning in place if step 14 left doubt: transient edits on the live lights, then Kit and a rebuild of
@@ -380,7 +410,8 @@ or gives light or sound (precedents: back-bars, bookcase leaves, planters, scree
 5. Record (b1's paths): README §6 (lower floor), §7 (Palette entries, ExitGreen exception, the Finish roles,
    UmbraCeiling Lacquer), §8 (slim tapered legs), §9 (downlights, fringe and floor lamps, picture light,
    fireplace, fans as visible fixtures; light totals), the §6 communal line and DECISIONS F19 amended for the
-   duct, louvres and trench downlights over the trench (F19 said "nothing overhead"), §10 (planters and the nook group), §13 (the motion
+   duct, louvres and trench downlights over the trench (F19 said "nothing overhead"; item 21 keeps the duct,
+   against b1's rec), §6 and §11 the floor-seating platform in west room 2 (A16, item 21, against rec), §10 (planters and the nook group), §13 (the motion
    script), §17 item 4 (zones, constructors, Ambient), §18 counts, §19 open items; the mirror with its
    checksum; DECISIONS (5c2 section, every answer in §2 with rec and against-rec marks); SESSION-LOG; TOOLING
    (Ambient, new constructors in the module list); HANDOFF; the `.sums` files rewritten from the live rows;
@@ -408,6 +439,7 @@ or gives light or sound (precedents: back-bars, bookcase leaves, planters, scree
 - **R6. Rojo serves the main checkout.** Editing in the worktree after the merge syncs nothing; the worktree
   must never run Rojo.
 - **R7. Duct and trench downlights share one Kit.Detail depth** (steps 5 and 13); a change to one moves both.
+  Keep it the least that houses the louvres and the downlight trim (item 21: as shallow as possible).
 - **R8. Column cladding and clearances.** The tightest pairs are 6.0 (N4 table and open table 1 to B1/B3, the
   nook screen to B1), measured to `COL_R`. Precedent: `Structure.megaColumn` already builds its base and capital
   `BrassRing_*` proud by `D.RECESS`, as decor (no collision), and the plan check ignores them. Build the I5
@@ -421,7 +453,11 @@ or gives light or sound (precedents: back-bars, bookcase leaves, planters, scree
 - **R11. Light load.** About +36 shadowed lights. If the user's F9 check finds it heavy, `HwaDown` shadows off
   (the walkway class already has none).
 - **R12. Index bases.** Python tuples are 0-based in values: `NORTH_ROOM_EXTRA_TABLES` holds room index 3 for
-  room 4; `UMBRA_CLUSTERS[5]` in layout.md is Luau `[6]`.
+  room 4, and `WEST_PLATFORM_ROOM` 1 is west room 2; `UMBRA_CLUSTERS[5]` in layout.md is Luau `[6]`.
+- **R14. Sitting on the floor.** A Seat at `FLOOR_CUSHION_H` puts the R15 sit pose's legs forward into the
+  platform and under the soban. Check the pose on one cushion in the unparented build (and in the §6.1
+  seat-response test): the soban's `SOBAN_Z` clears the knees as a table does a chair's; if the shins sink through the deck,
+  that is a visual clip, not a collision (the Seat welds the avatar).
 - **R13. Baseline drift.** The part and light numbers in furniture-design §1 are W3 estimates. Use 5c1.md's
   final record and precondition 4's counts.
 
