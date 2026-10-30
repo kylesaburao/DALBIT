@@ -5399,27 +5399,26 @@ Kit.SkyArt = {
 	Ink5 = 0.32,                    -- 淸墨, clear: the hills' lit crests, the granite's shaded faces, the mist's inner fringe
 	Ink6 = 0.17,                    -- the palest wash: the granite's faces, the hills' ridge lines (Inwang: ridges pale),
 	                                -- the mist's outer fringe, the haze behind the far peaks
-	Indigo = rgb(169, 189, 200),    -- 쪽, pale indigo (담채): the far peaks behind the granite at the medallion's far rim (R4)
-	IndigoNight = 0.5,              -- at night the indigo follows the drifting paper (R4) by its ratio to Paper, keeping
-	                                -- this share of that ratio's tint, so on the cool night paper it stays a pale wash
-	                                -- instead of the most saturated blue on the ceiling
+	Indigo = rgb(169, 189, 200),    -- 쪽, pale indigo (담채): the far peaks behind the granite (R4); at night it keeps its
+	                                -- ratio to Paper, so on the warm night paper it stays a cool tint (R4)
 	Ochre = rgb(208, 171, 114),     -- 황토, a pale ochre wash (담채) on the lit slopes of a few earthen hills (R4)
-	Moon = rgb(238, 206, 128),      -- 달빛, the house's name: the moon in the empty sky over the summit (the painting's
-	                                -- top 여백, over the deck), a pale gold disk
+	Moon = rgb(238, 206, 128),      -- 달빛, the house's name: the moon in its own empty sky over the north peak's
+	                                -- shoulder, in sight of the deck, a pale gold disk
 	Halo = 0.4,                     -- the moon's faint halo ring: this share of the moon's gold over the paper, by day
 	                                -- over Paper with Moon, at night over the drifting paper with MoonNight
 	Seal = rgb(165, 75, 60),        -- 낙관, the red seal: aged cinnabar, a dull brick red (R4)
 	Pavilion = rgb(149, 103, 72),   -- 자석, umber (R4): the pavilion's posts, the one warm touch in the foreground
-	-- at night (the user: a bold glow, like lit silk): the paper glows and drifts with the sky clock, the ink reads as
-	-- shadow over it
-	Dusk = rgb(228, 236, 236),      -- the paper after dusk: moon white, a cool silver (R4)
-	Deep = rgb(196, 214, 242),      -- deep night: pale moonlight blue, a little lower in luma, so the drift stays in one
-	                                -- family of lightness (R4)
-	Predawn = rgb(248, 226, 204),   -- before sunrise: R4's lantern cream warmed with a rose tint
-	MoonNight = rgb(255, 236, 176), -- the moon at night: warm gold, the brightest tile at every drift key
+	-- at night (the user: a dimmer, warm-cream silk glow, lantern-like): the paper glows and drifts, small and warm, with
+	-- the sky clock, the ink reads as shadow over it; each key about four fifths as bright as a near-white glow
+	Dusk = rgb(204, 180, 140),      -- the paper after dusk: lantern cream (R4's hanji lantern, dimmed)
+	Deep = rgb(200, 188, 162),      -- deep night: a slightly paler moon-cream
+	Predawn = rgb(208, 174, 146),   -- before sunrise: lantern cream warmed with rose and ochre
+	MoonNight = rgb(255, 236, 176), -- the moon at night: warm gold, well the brightest tile at every drift key
 	SealNight = rgb(216, 60, 44),   -- the seal at night: a warm emissive red, like a small lantern (R4)
 	-- the tiles
-	Panel = 10,                     -- studs: the seam grid (the lit-silk panels' thin dark seams); no tile crosses a
+	Seam = 0.09,                    -- the panel seams: the current paper darkened by this share, day and night, so the
+	                                -- joints read faintly, close to the paper (the user), Kit.Detail.SEAM_W wide
+	Panel = 10,                     -- studs: the seam grid (the lit-silk panels' thin seams); no tile crosses a
 	                                -- seam; it divides the plate and both preview tile sizes, and puts a seam crossing
 	                                -- on every column's centre
 	Step = 0.12,                    -- the least luma ratio between neighbouring tones that still reads apart from the
