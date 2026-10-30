@@ -4978,6 +4978,8 @@ Kit.Lifts = {
 	                            -- the wall, h tall, t proud, its centre z above the floor at hand height. An up button
 	                            -- over a down button, the up one left off the top floor and the down one off the bottom
 	                            -- floor; the bank's one hall call has no direction, so both light while it waits
+	CallPrompt = 1,             -- the call prompt's attachment, this far over the call panel's top edge: the prompt
+	                            -- stands above the panel, clear of the buttons' rings, so their lit and dim state reads
 	-- the button plates' parts (both panels): a black glass faceplate (Finish.LiftButtonPlate) in a brass bezel, and
 	-- flush round buttons, each a cap (Finish.LiftButton) with its LED mark (a SurfaceGui on the cap, Kit.Display's
 	-- Led, dimmed by LedDim until lit) in a thin ring (Finish.LiftButtonRing at rest, LiftButtonLit lit). The ring
