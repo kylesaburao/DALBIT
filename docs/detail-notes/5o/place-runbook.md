@@ -234,6 +234,17 @@ the editor camera): `workspace.CurrentCamera.CFrame = CFrame.lookAt(eye, target)
 9. **DistrictPlan's source loads** (about 270 KB):
    `return #game.ServerStorage.DalbitContext.DistrictPlan.Source` equals the file's bytes (`wc -c
    studio/context/DistrictPlan.luau`), and step 4's build ran from it.
+10. **The sound and the day-night tags are built** (one call; counts from the offline mock of 5o-atmos2): in
+    `DalbitDistrict`, 43 Atomic `Sound_Traffic_<i>_<j>` / `Sound_Walla_<i>_<j>` models, each with one AudioPlayer
+    (`StreetTraffic` or `StreetWalla`, Volume 0.3) and 725 carriers in all; 20 `Crossing_<node>` models, each a
+    `Crossing` player (Looping and AutoPlay false) and 116 carriers in all tagged `DalbitCrossing` with Node and Phase;
+    `Traffic.StreetSound` Enabled with HumAsset1, HumAsset2 and CrossingTag. In `DalbitContext.SkyGarden`: `Sound_Wind`
+    (`Wind`), `Sound_Water` (`GardenWater`), `Sound_Garden` (`Birds`, `Insects`, `BirdsFader`, `InsectsFader` at
+    Volume 1, tagged `DayNight`, Sound "day" / "night", FadeS 8).
+11. **The DayNight tags by group** (`CollectionService:GetTagged("DayNight")`, by part name and OnAt): street, by
+    kind: LampLens 382, StallLamp 4, ShelterLight 1; all day, OnAt 0: SignLight 245, ShopGlow 433, CeilingGlow 20,
+    LobbyGlow 6, CanopyGlow 2 (Shophouse) and DownlightGlow 10, CoolerGlow 2, Lantern 5, LampHead 1, HoodGlow 1,
+    CaseGlow 1 (the shops); garden, by kind: BollardLens 15, StepLight 6, Lantern 4, Uplight 4; and the 2 faders.
 
 ## 9. Play, two players
 
@@ -278,6 +289,103 @@ Calls and the characters' root Y read back):
    players.
 7. **Console**: no errors from DalbitLifts, the district's client scripts, DalbitStreets or DalbitNpcs
    (`get_console_output`); the known `rbxassetid://203785492` lines are Studio's.
+
+**Sound and sky (checks 8 and 9).** The Play agent cannot hear: each check reads the state with `execute_luau`
+(datamodel Client, player 1, unless marked Server); its "listen" line is for the user's Play review. They need the
+district and the garden built from a tree with 5o-atmos2 merged (step 8, items 10 and 11 pass). Move the player
+with `game.Players.LocalPlayer.Character:PivotTo(CFrame.new(x, y + 4, z))` at the world point, then wait 3 s for
+streaming. World = (plan x, -2000 + z, -plan y) on the ground, (plan x, 692.2 + z, -plan y) in the garden. Where a
+level matters, paste this probe into the call: the mean RmsLevel at the head over 2 s, the client copies of the
+players named in `mute` under `root` at Volume 0 meanwhile (nothing replicates):
+```lua
+local function level(root, mute)
+  local saved = {}
+  for _, d in root:GetDescendants() do
+    if d:IsA("AudioPlayer") and table.find(mute, d.Name) then saved[d] = d.Volume; d.Volume = 0 end
+  end
+  local head = game.Players.LocalPlayer.Character.Head
+  local l, a, w = Instance.new("AudioListener"), Instance.new("AudioAnalyzer"), Instance.new("Wire")
+  l.Parent = head; a.Parent = head; w.SourceInstance = l; w.TargetInstance = a; w.Parent = a
+  task.wait(0.5)
+  local sum = 0
+  for _ = 1, 20 do task.wait(0.1); sum += a.RmsLevel end
+  l:Destroy(); a:Destroy()
+  for p, v in saved do p.Volume = v end
+  return sum / 20
+end
+```
+A staff sky jump: `game.ReplicatedStorage.SkySync.Request:FireServer("Cue", cue)` (the sky panel's remote). If
+`SkySync:GetAttribute("Cue")` is not `cue` 1 s later (Studio's test players have negative UserIds, so
+`LocalPlayer:GetAttribute("SkyStaff")` stays unset), set it on the Server: `SkySync:SetAttribute("Cue", cue)`. Wait
+30 s after a jump (the sky eases 20 s, the garden's faders 8 s more).
+
+8. **Sound.**
+   1. *Cells stream.* On the boulevard's north sidewalk, plan (200, -154): fewer than 43 `Sound_Traffic_*` /
+      `Sound_Walla_*` models are present, each player IsPlaying at its Edit Volume, every Wire in them with both
+      SourceInstance and TargetInstance set. Move to plan (900, 700) and recount. Pass: the set changes, no Wire
+      lacks an end, no Wire or audio warning in `get_console_output`.
+   2. *Traffic and walla by place.* `level(workspace.DalbitDistrict, {"StreetWalla", "Hum1", "Hum2", "Crossing"})`
+      (traffic) and `{"StreetTraffic", "Hum1", "Hum2", "Crossing"}` (walla) at the sidewalk and on the stone plaza at
+      plan (150, -20), over 120 studs (Traffic's far) from every street's centre line. Pass: traffic at the plaza under
+      half the sidewalk's; walla over 0 at both, at the sunken market's floor (170, -87, z -14) and the transit stop
+      (38, -149). Listen: the traffic bed along the street fading off it; no seam between cells.
+   3. *Crossing beeps.* At plan (120, -160), node BVxSS's north curb: `local T = workspace.DalbitDistrict.Traffic`,
+      `SIG = require(T.CarModel).signals(require(T.DistrictPlan))`, `ph` the phase named by a `Crossing_BVxSS`
+      carrier's Phase attribute; every 0.05 s from 2 s before that phase's start to 2 s after its amber (about 22 s)
+      read `require(T.CarModel).phase(SIG, SIG.offsets.BVxSS, ph, workspace:GetServerTimeNow())` and
+      `Crossing_BVxSS.Crossing`'s IsPlaying and TimePosition; a start is IsPlaying turning true or TimePosition
+      dropping. Pass: no start in "red"; 12 ± 1 in "green" (one a CrossingSteady, 1 s), 12 ± 1 in "amber" (2 x
+      TRAFFIC.flash_hz a second for 6 s); player 2 the same in the same cycle. Listen: the stand-in tone, its 0.8 s
+      against the flash's 0.5 s beat.
+   4. *Car hums.* `Traffic.StreetSound.Hum1` and `Hum2` IsPlaying, Looping, at the HumVolume1 / HumVolume2
+      attributes; a `HumEmitter` on the PrimaryPart of each of the 40 car models (those with a Loop attribute), and
+      some of their positions move over 1 s. On the sidewalk, `level(workspace.DalbitDistrict, {"StreetTraffic",
+      "StreetWalla", "Crossing"})` 10 times. Pass: the largest over twice the smallest, as cars pass. Listen: a hum
+      with each car, the two takes, none from far cars.
+   5. *Wind and water.* `SkyGarden.Sound_Wind.Wind` and `Sound_Water.GardenWater` IsPlaying (0.4, 0.2). Pass: on the
+      deck, plan (20, 120), `level(workspace.DalbitContext.SkyGarden, {"GardenWater", "Birds", "Insects"})` over 0;
+      beside the pool, plan (124, 88), `{"Wind", "Birds", "Insects"}` over 0. Listen: wind on the deck, water by the
+      pool and the stones.
+   6. *Birds by day, insects by night.* On the deck, `Sound_Garden.BirdsFader` and `InsectsFader` Volume against
+      `game.Lighting.ClockTime`: Birds 1 and Insects 0 from 6 (Sun.rise) to 18 (Sun.set), the reverse otherwise.
+      Jump to "Night", reading both every 2 s for 30 s, then to "Noon" the same. Pass: each eases through values
+      between 0 and 1 to Birds 0 and Insects 1 at ClockTime 19.25, then back at 12. Stay at Noon for check 9.
+   7. *Lift hum and chime.* Inside a car (check 1), one call: the probe's listener and analyzer, then
+      `LiftRequest:FireServer(car, "Floor", key)`, then every 0.1 s for 25 s the Riding attribute of
+      `ReplicatedStorage.DalbitLifts.Cars[car]`,
+      `workspace.DalbitLifts[car].Cab.Hum.IsPlaying`, `.Chime.IsPlaying` and RmsLevel. Pass: Hum plays while Riding
+      (its first 0.2 s aside) and never else; Chime plays within 0.5 s of Riding ending; the level riding is above
+      the second before. If the client never sees Hum play, read it on the Server. Listen: the chime against
+      LiftDing.
+9. **Day and night lights (DayNight, SkyLit).** Each reading is this call, which returns each tagged part's name with
+   "ok" when its state matches SkyLit's at this ClockTime (a part with a light: the light's Enabled; one without:
+   Neon), else "WRONG":
+   ```lua
+   local RS = game.ReplicatedStorage
+   local v = require(RS.DalbitSky.SkyRead)(RS.SkySync)
+   local DN, hours, t = v.DayNight, require(RS.DalbitSky.SkyLit)(v.Sun), game.Lighting.ClockTime
+   local n = {}
+   for _, p in game:GetService("CollectionService"):GetTagged(DN.tag) do
+     if p:IsA("BasePart") then
+       local l = p:FindFirstChildWhichIsA("Light")
+       local at = p:GetAttribute(DN.attribute) or (l and DN.kinds[l.Name])
+       local on = if l then l.Enabled else p.Material == Enum.Material.Neon
+       local k = p.Name .. (hours.lit(at, t) == on and " ok" or " WRONG")
+       n[k] = (n[k] or 0) + 1
+     end
+   end
+   local s = {}
+   for k, c in n do table.insert(s, k .. " " .. c) end
+   return string.format("ClockTime %.2f: ", t) .. table.concat(s, ", ")
+   ```
+   1. *Street at Noon* (the sidewalk, then the plaza). Pass: no WRONG; LampLens, StallLamp and ShelterLight off, a
+      LampLens's Material `DN.Off.Material` (Glass) and Color `DN.Off.Color`; the all-day parts (OnAt 0: SignLight,
+      ShopGlow, the lobbies, the hall, the canopy, the shops) on. Look: the lenses dark, the shops lit.
+   2. *Street at Night* (jump to "Night", 30 s). Pass: no WRONG; everything on, a LampLens Neon in its own colour.
+   3. *Garden arriving at Night*: only now move to the deck, plan (20, 120), so its parts stream in after the jump.
+      Pass: BollardLens, StepLight, Lantern and Uplight on at once, no WRONG. Then jump to "Noon": all four off.
+   4. *Back to the cycle*: jump to "Cycle". Pass: `SkySync` Cue "Cycle", ClockTime differs between two reads 5 s
+      apart, and the reading has no WRONG.
 
 After Play, the Edit rows of the Building, the Context and the District are unchanged (step 7.4's returns).
 
