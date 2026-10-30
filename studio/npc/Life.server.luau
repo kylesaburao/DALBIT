@@ -27,7 +27,9 @@
 -- street floor where there is one: the doors open), steps to the ticket's spots (a guest still stepping BoardPatience
 -- after the lift came is set onto its spot, brief 14 §5 item 6), and is removed once the ticket's close has shut the
 -- doors; a call that times out is made again, LiftTries in all, and after that the party is removed where it stands, in
--- the lobby.
+-- the lobby. Riding down to the street, once its car has opened there (the ticket's landed) it is handed to the street
+-- (StreetGuests, 5o's), which walks it off and removes it out of sight; with no street, or no room there, it is removed
+-- in the shut car.
 -- At server start the house fills at once, each party placed in its seats part-way through its stay (HouseRules.warm),
 -- without walking.
 -- ECLIPSE (a club venue): Seek claims a free pit spot (ClubSpots, shared with ClubLife's dancers) for each guest; then
@@ -715,6 +717,32 @@ local function animateOnly(r)
 end
 
 -- ---------------------------------------------------------------- guests and parties
+-- the street's hand-off (ServerScriptService.<Kit.Npc.StreetScripts>.StreetGuests, 5o's), or nil where the street
+-- does not run
+local function streetGuests()
+	local folder = ServerScriptService:FindFirstChild(C.StreetScripts)
+	local module = folder and folder:FindFirstChild("StreetGuests")
+	if not module then
+		return nil
+	end
+	local ok, guests = pcall(require, module)
+	return if ok then guests else nil
+end
+
+-- hand a guest's body to the street (its car open at the street floor): the street walks it off and removes it out of
+-- sight; here the guest is done (despawn then frees its claims and look, and leaves the body alone)
+local function handOver(m, guests)
+	local npc = m.npc
+	if m.dead or not npc or not npc.model.Parent then
+		return
+	end
+	m.dead = true
+	m.npc = nil
+	overlay(npc, nil)
+	setAction(npc, nil)
+	guests.hand(npc)
+end
+
 local function despawn(m)
 	m.dead = true
 	Claims.releaseAll(m)
@@ -1144,10 +1172,22 @@ local function leaveStep(p, now)
 	if verdict(p, now, math.huge) then
 		local leaving = table.clone(p.members)
 		local ticket = p.depart
+		-- riding down to the street, with the street there to take them: out at the street, else removed in the car
+		local guests = if ticket.landed then streetGuests() else nil
+		local handing = guests ~= nil and guests.room(#leaving)
 		task.spawn(function()
 			local ok, err = pcall(ticket.close)
 			if not ok then
 				warn("Life: party " .. p.id .. "'s lift would not close: " .. tostring(err))
+			end
+			if handing then
+				local landedOk, landed = pcall(ticket.landed, C.LiftWait)
+				if landedOk and landed then
+					for _, m in leaving do
+						handOver(m, guests)
+					end
+				end
+				pcall(ticket.out)
 			end
 			for _, m in leaving do
 				despawn(m)
