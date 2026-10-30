@@ -86,6 +86,16 @@ test("one slice takes the whole ring", function()
 	eq(Wheel.index(-0.3, 0, 1, INNER, OUTER), 1, "left")
 end)
 
+test("slot counts the discs before it that the player has", function()
+	local order = { "Staff", "Emote", "Settings" }
+	eq(Wheel.slot(order, "Emote", { Staff = true }), 1, "with the staff disc")
+	eq(Wheel.slot(order, "Emote", { Staff = false }), 0, "without it")
+	eq(Wheel.slot(order, "Emote", {}), 1, "a disc with no entry counts")
+	eq(Wheel.slot(order, "Settings", { Staff = false }), 1, "the last disc, staff absent")
+	eq(Wheel.slot(order, "Staff", { Staff = false }), 0, "first")
+	eq(Wheel.slot(order, "Dance", {}), nil, "not listed")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "), 0)

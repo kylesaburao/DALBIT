@@ -1,7 +1,8 @@
 -- The emote wheel's slice geometry (phase 5q; studio/player/EmoteWheel.client.luau): pure Luau on plain numbers, so the
 -- client draws with it and the offline tests (studio/player/tests/wheel.luau) drive it. A wheel of n slices has slice 1
 -- centred straight up and the rest clockwise, 2 pi / n apart; each slice's wedge reaches half a step either side of its
--- centre. Offsets are screen offsets from the wheel's centre: x right, y down.
+-- centre. Offsets are screen offsets from the wheel's centre: x right, y down. It also places the on-screen button among
+-- the right-edge discs.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.Wheel. Mirror of studio/player/client/Wheel.luau in the project folder.
 local Wheel = {}
 
@@ -27,6 +28,21 @@ end
 function Wheel.direction(i: number, n: number): (number, number)
 	local a = (i - 1) * TAU / n
 	return math.sin(a), -math.cos(a)
+end
+
+-- the index (from 0) of disc `mine` among the right-edge discs `order` (Kit.Display.EdgeButtons, split, top to bottom)
+-- that this player has: has[name] == false takes a disc out, any other name counts. nil when `mine` isn't listed
+function Wheel.slot(order: { string }, mine: string, has: { [string]: boolean }): number?
+	local count = 0
+	for _, name in order do
+		if name == mine then
+			return count
+		end
+		if has[name] ~= false then
+			count += 1
+		end
+	end
+	return nil
 end
 
 return Wheel

@@ -504,6 +504,8 @@ test("the emote wheel's stop states and priority are real names, and its button 
 	truthy(E.StopSpeed > 0, "StopSpeed")
 	truthy(string.find(E.StopStates, "Jumping", 1, true) and string.find(E.StopStates, "Seated", 1, true), "StopStates")
 	eq(E.Priority, "Action", "Priority")
+	truthy(string.find(Kit.Display.EdgeButtons, "Emote", 1, true), "Kit.Display.EdgeButtons has no Emote")
+	eq(E.StaffAttribute, Kit.Atmosphere.Staff.attribute, "StaffAttribute")
 	eq(E.ButtonSize, CL.Client.ButtonSize, "ButtonSize")
 	eq(E.ButtonGap, CL.Client.ButtonGap, "ButtonGap")
 	eq(E.ScreenMargin, CL.Client.ScreenMargin, "ScreenMargin")
