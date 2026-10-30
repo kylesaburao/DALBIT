@@ -1,11 +1,11 @@
--- Offline tests for the player settings (phase 5q: the pure modules studio/player/SettingsRules.luau and
--- studio/player/MixerGraph.luau). Run from the repo root:
+-- Offline tests for the player settings (phase 5q: the pure modules studio/player/client/SettingsRules.luau and
+-- studio/player/client/MixerGraph.luau). Run from the repo root:
 --     luau studio/player/tests/settings.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The settings'
 -- values below are the tests' own (Kit.Settings.Client's shape, not its numbers), except the HUD geometry, which takes
 -- the dance HUD's and the topbar's sizes as published, so the clearance checks follow Kit.
-local SettingsRules = require("../SettingsRules")
-local MixerGraph = require("../MixerGraph")
+local SettingsRules = require("../client/SettingsRules")
+local MixerGraph = require("../client/MixerGraph")
 
 local passed, failed = 0, {}
 

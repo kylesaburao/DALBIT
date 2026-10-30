@@ -4,7 +4,7 @@
 -- and driven by the offline tests (studio/player/tests/settings.luau). A Rules table is read from Kit.Settings.Client's
 -- names (fromConfig): an attribute reader of ReplicatedStorage.DalbitPlayer.Config.Settings on a client, the table
 -- itself on the server.
--- ModuleScript at ReplicatedStorage.DalbitPlayer.SettingsRules. Mirror of studio/player/SettingsRules.luau in the
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.SettingsRules. Mirror of studio/player/client/SettingsRules.luau in the
 -- project folder.
 local SettingsRules = {}
 

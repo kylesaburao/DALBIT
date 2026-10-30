@@ -1,5 +1,5 @@
--- Offline tests for the 6a NPC logic (pure modules: Machine, Service, Seating, Population, Claims). Run from the
--- repo root:
+-- Offline tests for the 6a NPC logic (pure modules: Machine, Service, Seating, Population, Claims, SeatMemo, and
+-- NpcBody's gait). Run from the repo root:
 --     luau studio/npc/tests/run.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
 -- are the tests' own (not Kit's), so the expectations don't move when Kit is tuned.
@@ -9,6 +9,8 @@ local Seating = require("../Seating")
 local Population = require("../Population")
 local Claims = require("../Claims")
 local Staff = require("../Staff")
+local SeatMemo = require("../SeatMemo")
+local NpcBody = require("../NpcBody")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -532,6 +534,122 @@ test("Claims: one holder per key, release and releaseAll", function()
 	Claims.claim("Pit:2", b)
 	Claims.release("Pit:2")
 	truthy(Claims.isFree("Pit:2"), "release without an owner frees it")
+end)
+
+-- ---------------------------------------------------------------- SeatMemo
+-- a stand-in seat (its CFrame and Size as plain values) and a find that counts its calls
+local function memoSeat()
+	return { CFrame = "cf A", Size = "size A" }
+end
+
+local function counted(value)
+	local f = { calls = 0 }
+	function f.find()
+		f.calls += 1
+		return value
+	end
+	return f
+end
+
+test("SeatMemo: found on the first call, kept on the next; per key and per cfg", function()
+	local memo, seat, cfg, other = SeatMemo.new(), memoSeat(), {}, {}
+	local f = counted("floor")
+	local v, kept = SeatMemo.get(memo, seat, cfg, "1,0,0", f.find)
+	eq(v, "floor", "first value")
+	eq(kept, false, "first call kept")
+	v, kept = SeatMemo.get(memo, seat, cfg, "1,0,0", f.find)
+	eq(v, "floor", "second value")
+	eq(kept, true, "second call kept")
+	eq(f.calls, 1, "finds after a miss and a hit")
+	SeatMemo.get(memo, seat, cfg, "-1,0,0", f.find)
+	SeatMemo.get(memo, seat, other, "1,0,0", f.find)
+	eq(f.calls, 3, "finds after another key and another cfg")
+end)
+
+test("SeatMemo: a nil value is kept too", function()
+	local memo, seat, cfg = SeatMemo.new(), memoSeat(), {}
+	local f = counted(nil)
+	eq(SeatMemo.get(memo, seat, cfg, "k", f.find), nil, "first value")
+	local v, kept = SeatMemo.get(memo, seat, cfg, "k", f.find)
+	eq(v, nil, "second value")
+	eq(kept, true, "second call kept")
+	eq(f.calls, 1, "finds")
+end)
+
+test("SeatMemo: a moved or resized seat's values are found again, every key", function()
+	local memo, seat, cfg = SeatMemo.new(), memoSeat(), {}
+	local a, b = counted("a"), counted("b")
+	SeatMemo.get(memo, seat, cfg, "a", a.find)
+	SeatMemo.get(memo, seat, cfg, "b", b.find)
+	seat.CFrame = "cf B"
+	local _, kept = SeatMemo.get(memo, seat, cfg, "a", a.find)
+	eq(kept, false, "kept after a move")
+	SeatMemo.get(memo, seat, cfg, "b", b.find)
+	eq(a.calls, 2, "a's finds after a move")
+	eq(b.calls, 2, "b's finds after a move")
+	SeatMemo.get(memo, seat, cfg, "a", a.find)
+	eq(a.calls, 2, "a's finds once moved and kept")
+	seat.Size = "size B"
+	SeatMemo.get(memo, seat, cfg, "a", a.find)
+	eq(a.calls, 3, "a's finds after a resize")
+end)
+
+test("SeatMemo: a new seat in the same place (a swapped-in Building's) is found afresh; its seats are weak keys", function()
+	local memo, cfg = SeatMemo.new(), {}
+	local f = counted("floor")
+	SeatMemo.get(memo, memoSeat(), cfg, "k", f.find)
+	SeatMemo.get(memo, memoSeat(), cfg, "k", f.find)
+	eq(f.calls, 2, "finds for two seats alike")
+	eq(getmetatable(memo).__mode, "k", "the memo's mode")
+end)
+
+-- ---------------------------------------------------------------- NpcBody.gait
+local GAIT = { MovingSpeed = 0.5, WalkStride = 6, RunStride = 12, RunSpeed = 9 }
+
+local function near(actual: number, expected: number, what: string)
+	if math.abs(actual - expected) > 1e-9 then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+test("NpcBody.gait: idle at MovingSpeed or under, at its own rate", function()
+	for _, speed in { 0, 0.3, GAIT.MovingSpeed } do
+		local name, rate = NpcBody.gait(speed, 1, true, GAIT)
+		eq(name, "Idle", "track at " .. speed)
+		eq(rate, 1, "rate at " .. speed)
+	end
+end)
+
+test("NpcBody.gait: a walking pace walks, at the rate its stride matches", function()
+	local name, rate = NpcBody.gait(6, 1, true, GAIT)
+	eq(name, "Walk", "track")
+	near(rate, 1, "rate at the walk's stride")
+	name, rate = NpcBody.gait(3, 1, true, GAIT)
+	eq(name, "Walk", "track at a drift")
+	near(rate, 0.5, "rate at half the stride")
+	name, rate = NpcBody.gait(GAIT.RunSpeed, 1, true, GAIT)
+	eq(name, "Walk", "track at RunSpeed itself")
+	near(rate, 1.5, "rate at RunSpeed")
+end)
+
+test("NpcBody.gait: the run only above RunSpeed, and only when the rig has one", function()
+	local name, rate = NpcBody.gait(12, 1, true, GAIT)
+	eq(name, "Run", "track")
+	near(rate, 1, "rate at the run's stride")
+	name, rate = NpcBody.gait(12, 1, false, GAIT)
+	eq(name, "Walk", "track with no run")
+	near(rate, 2, "the walk's rate with no run")
+end)
+
+test("NpcBody.gait: a taller rig strides further, so its rate and run threshold scale with it", function()
+	local name, rate = NpcBody.gait(7.2, 1.2, true, GAIT)
+	eq(name, "Walk", "track")
+	near(rate, 1, "rate at the walk's stride times the height scale")
+	name = NpcBody.gait(10, 1.2, true, GAIT)
+	eq(name, "Walk", "over RunSpeed but under it times the height scale")
+	name, rate = NpcBody.gait(14.4, 1.2, true, GAIT)
+	eq(name, "Run", "track")
+	near(rate, 1, "rate at the run's stride times the height scale")
 end)
 
 -- ---------------------------------------------------------------- an evening, simulated

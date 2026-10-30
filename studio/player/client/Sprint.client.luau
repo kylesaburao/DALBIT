@@ -11,8 +11,8 @@
 -- centred on it, SprintDiscShare of its size across; with no jump button to measure, where Roblox's small-screen one
 -- stands (SprintJumpSize, SprintJumpRight, SprintJumpBottom). A tap turns sprint on or off as a held Shift does, by
 -- the same start and stop and the same seated rule; a respawn turns it off. Hidden on keyboards, mice and gamepads.
--- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of studio/player/Sprint.client.luau in
--- the project folder.
+-- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of studio/player/client/Sprint.client.luau
+-- in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")

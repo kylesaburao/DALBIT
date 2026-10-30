@@ -21,7 +21,7 @@
 -- first frame and a jump (pos moved more than seekJump off prev + dt: a seek, a loop) re-index the reader: the cues the
 -- music has already passed (time under pos) are skipped unfired, and those still ahead fire as they come, early at
 -- once if already inside the lead.
--- ModuleScript at ReplicatedStorage.DalbitClub.ClubCues. Mirror of studio/club/ClubCues.luau in the project folder.
+-- ModuleScript at ReplicatedStorage.DalbitClub.ClubCues. Mirror of studio/club/client/ClubCues.luau in the project folder.
 local ClubCues = {}
 
 -- the kinds a cue may be (ClubRig: drop, the drop look; break, the drop and burst looks end; burst, a peak's
