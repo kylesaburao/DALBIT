@@ -1348,7 +1348,9 @@ function Kit.structural(target)
 	table.insert(list, target)
 	for _, p in list do
 		if p:IsA("BasePart") then
-			assert(p.Anchored, "Kit.structural: " .. p:GetFullName() .. " is not anchored")
+			if not p.Anchored then
+				error("Kit.structural: " .. p:GetFullName() .. " is not anchored")
+			end
 			p:SetAttribute(Kit.STRUCTURAL, true)
 			p.Locked = true
 		end
