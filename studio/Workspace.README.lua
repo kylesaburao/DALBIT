@@ -150,7 +150,7 @@ Lift lobby        Brass architraves round the lift doors, a call panel and a
                   floor indicator at each; two walnut benches facing across
                   the lobby, a walnut console with a celadon vase of white
                   flowers, a planter with a clipped shrub; on the south wall
-                  the directory and the L3 menu light box, over the console
+                  the directory, over the console
                   the floor number, by the fire stair door its plate and an
                   exit sign (section 15).
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
@@ -539,8 +539,8 @@ HWA coves         Charcoal cove ledges under the lower ceiling (COVE_DROP,
                   washes the ceiling.
 Lift lobby        The core's lift lobby repeats on the lower floor, its
                   12-wide door facing south onto the stair foot, with the
-                  main floor's lobby pieces (section 5) without the menu box
-                  and the fire stair's plate: its console on the axis, a
+                  main floor's lobby pieces (section 5) without the fire
+                  stair's plate: its console on the axis, a
                   planter in each back corner.
 Restrooms         The lower pair fills west room 1 (x 5-36, y 40-72;
                   WEST_RESTROOM_ROOM, DECISIONS 5c2-8) inside the room's
@@ -1025,7 +1025,7 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   ECLIPSE's rig, pars, corona, pucks, rail strips and LED
                   edges; on the main floor and portal (phase 5c3) the
                   restrooms' downlights and backlit mirrors (RestroomDown,
-                  Panel), the lobby's menu box (Panel), the hanji field's
+                  Panel), the hanji field's
                   glow sheets (Panel), the moon (Moon, the shaft's values),
                   the hanji lantern (Lantern), the living wall's washer
                   (LivingWash), the meat fridge and the wine wall
@@ -1321,14 +1321,14 @@ lettered in dark stone (SurfaceGui text), Korean over English (item 9): in
 each lift lobby the directory (달빛 DALBIT, then "151층  화 HWA" and
 "150층  화 HWA  ECLIPSE") and the floor number (151층 FLOOR 151 on the main floor,
 150층 FLOOR 150 below: the user, item 23.6); the restroom plates (남자 화장실
-MEN, 여자 화장실 WOMEN) and on the core door's west reveal on both floors a
-blade, 화장실 RESTROOMS with an arrow west; the stair's top plate (아래층
+MEN, 여자 화장실 WOMEN); the core door's reveal and the lift lobbies carry no
+restroom sign and no menu (the user, brief 08 item 26); the stair's top plate (아래층
 DOWN with the lower floor's venues) and foot plate (위층 UP with the main
 floor's); the fire stair's plate (비상계단 FIRE STAIR); staff-only plates
 (직원 전용 STAFF ONLY) on the service lift's and the kitchen's doors; a 화 HWA
 plate on the host desk; the main floor's exit signs (비상구 EXIT, white on
 ExitSign) over the core door and the far sides of the sliding openings and by
-the fire stair; the lobby's L3 menu light box; and each grill place's number
+the fire stair; and each grill place's number
 (L2). ECLIPSE is named in English only (the user, item 23.7, against rec);
 nothing names UMBRA.
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
