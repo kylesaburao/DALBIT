@@ -94,6 +94,7 @@ with 6a is agreed with b4 (below).
   - No literals in code beyond README §17's kinds.
 - **Gates.**
   - The offline dispatch tests.
-  - In Play with two players: a ride from every floor to every floor, plus shared rides, the doors' reopen,
-    and the HUD shown only inside.
-  - The locks gate (the cars are not structural); the joints gate.
+  - One short Play run on a Sonnet subagent: the ride G, 181, 150, 151 with the HUD and the camera rumble, and the
+    console. The ride from every floor to every floor, shared rides, the doors' reopen and the HUD shown only
+    inside are in `docs/ops/release-check.md` section 5.
+  - The locks gate (the cars are not structural); the Building's joints gate (the lifts are not gated).

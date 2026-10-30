@@ -105,7 +105,8 @@ end
 -- Returns { runs = glass, sill and head (Kit.run specs), posts = mullions and corner posts
 -- ({ name, box = {x0, y0, z0, x1, y1, z1}, finish }), fins = Kit.run specs (nil with noFins) }.
 -- A fin is a plan run from the mullion's centre line out at FIN_ANGLE to the facade normal,
--- abutting the mullion (its root cut on the mullion's outer face) and free FIN_DEPTH out.
+-- abutting the mullion (its root narrowed onto the mullion's or corner post's outer face, within its
+-- width) and free FIN_DEPTH out.
 function Facade.bayRuns(line, z0, z1, finZ0, finZ1, opts)
 	opts = opts or {}
 	local depth = D.MULLION_D
@@ -172,16 +173,19 @@ function Facade.bayRuns(line, z0, z1, finZ0, finZ1, opts)
 	local th = math.rad(normalAngle(line) + Plan.FIN_ANGLE)
 	local dir = { math.cos(th), math.sin(th) }
 	local toFace = h / (dir[1] * nrm[1] + dir[2] * nrm[2]) -- along the fin, from the line's centre to the face
-	local root = { abut = depth, across = line.axis == "x" and { 1, 0, 0 } or { 0, 1, 0 } }
+	local along = line.axis == "x" and { 1, 0, 0 } or { 0, 1, 0 }
 	local fin = { across = D.FIN_T, z0 = finZ0, z1 = finZ1 }
 	local k = math.ceil((line.a0 - line.origin) / Plan.FIN_STEP)
 	local a = line.origin + k * Plan.FIN_STEP
 	while a <= line.a1 do
-		if not ((a == line.a0 and corner0) or (a == line.a1 and corner1)) then
+		local atCorner = (a == line.a0 and corner0) or (a == line.a1 and corner1)
+		if not atCorner then
 			post(a, D.MULLION)
 		end
 		if out.fins then
 			local face = linePoint(line, a, line.outward * h)
+			-- the root seated within its mullion's or corner post's face
+			local root = { abut = depth, across = along, seat = atCorner and depth or D.MULLION }
 			table.insert(out.fins, { name = "Fin_" .. a,
 				points = { { face[1] - dir[1] * toFace, face[2] - dir[2] * toFace },
 					{ face[1] + dir[1] * Plan.FIN_DEPTH, face[2] + dir[2] * Plan.FIN_DEPTH } },

@@ -102,8 +102,9 @@ DESIGNS = dict(
     dancheong_frame=dict(
         target=1560, frame="FrameRed",   # the twins' mean: NE-a carries the bridges
         box=0.88,                     # the glass box's half side
-        col=0.12, col_top=0.07,       # column side (share of the slot side) at the ground and the top
-        col_in=0.94,                  # the top stage's outer face; each belt steps the frame in
+        # column side (share of the slot side) at the ground and the top; every stage keeps the ground
+        # stage's centre line, so each belt steps the outer face in by half the narrowing
+        col=0.12, col_top=0.07,
         belt=240, belt_h=40,          # studs: belt spacing (on multiples of it from the datum) and depth
         chord=3, brace=2.5, roof=4,   # studs: truss chord and V-brace sections, roof slab
         gongpo=dict(n=3, step=2.5, h=4),      # bracket blocks per corner, each this much wider each side, and tall
@@ -138,7 +139,10 @@ DESIGNS = dict(
         deck=4, core=0.45, knot_core=0.3, cols=3, col_r=3,   # garden deck (studs), glass core shares, columns per side and radius
         trees=2, knot_trees=3, tree=[14, 22],          # trees per side, canopy sizes (studs)
         helix=5, spine=3,             # corner spines: floors per straight run, section (studs)
-        crown=dict(h=160, levels=4, twist=-40, narrow=0.8, beam=3, post=3),  # open frame: height, ring levels, further turn (degrees), top half side share, sections
+        # open frame: height, ring levels, further turn (degrees), top half side share, sections (the
+        # posts slimmer than the ring beams by more than the joints gate's quarter, so a post landing on a
+        # ring reads as its own member, not the ring turning)
+        crown=dict(h=160, levels=4, twist=-40, narrow=0.8, beam=3, post=2),
     ),
     # SW: a Kuala Lumpur house. An octagram becoming a sixteen-pointed star; a lotus cap.
     lotus_star=dict(
@@ -163,8 +167,6 @@ DESIGNS = dict(
         # node rings: spacing, height, lip proud of the slab-edge line (studs), a pale finish
         # against the dark glass
         node=80, node_h=8, node_lip=3, node_finish="Oak",
-        # culm pairs meeting on a diagonal: faces q and r, and the corner (x, y signs) they share
-        diagonals=[[1, 3, 1, 1], [1, 4, -1, 1], [2, 3, 1, -1], [2, 4, -1, -1]],
         groove=24,                    # studs: vertical groove spacing
     ),
     # WNW: a stone-and-ink house. Leaning limestone piers like brush strokes; an inkstone cap.
@@ -310,7 +312,8 @@ DETAIL = dict(
     # floor lines: slab-edge half height, spandrel proud of the glass line, lit panel thickness;
     # lit panels: shortest on a partly covered face (room for its people), gap past the covered
     # part, latest start and length range (shares of the half face); people: margin from the
-    # panel ends, width and height ranges, outer face off the glass
+    # panel ends, width and height ranges, outer face off the glass; the pitch a panel's ends keep on
+    # the face's member grid (set below)
     floor=dict(edge=0.4, spandrel_out=0.3, lit_t=0.2, lit_min=8, lit_gap=1, lit_start=0.3,
                lit_len=[0.4, 1.4], person_margin=2, person_w=[1.2, 3], person_h=[4.5, 6.5], person_d=0.8),
     brass=dict(proud=0.1, half=0.2),       # brass lines on decks, eaves and bridges: proud, half height
@@ -350,7 +353,108 @@ DETAIL = dict(
               canopy_h=2.2, canopy_w=0.7, canopy_at=0.12, canopy_sink=0.5, frame=[0.4, 2.4, 0.72],
               fin=[4, 3, 0.5], fin_z=0.8, skid=[0.5, 0.4, 1]),
 )
+# lit panel ends: on the face's member grid halved down to about twice the people's margin, so a panel one
+# pitch long still holds a person, and an end lies on a member's centre line or clear of its sides
+DETAIL["floor"]["lit_pitch"] = 2 * DETAIL["floor"]["person_margin"]
 SEED = 20261028                         # per-tower seeds derive from it (lit floors, people, trees)
+
+# ---- 5d: the city's lights through dusk and the cloud deck (DECISIONS 5d-5, 5d-14) ----
+# Both run on each client only (ServerScriptService.DalbitSky publishes them on ReplicatedStorage.SkySync),
+# so the context's parts and its snapshot never change. ClockTimes are the sky's (Kit.Atmosphere.Keys).
+# The city's lights (docs/detail-notes/5d/time-of-day.md section 3): only Transparency changes, so an off
+# panel shows its tower's own curtain wall. A floor line is a tower's lit panels and their people at one
+# floor; each hashes to h in 0..1. Below on_at_start it is lit from golden hour; the rest come on at a
+# ClockTime spread linearly by h across its tier's window (first..last; the own tower's is `own`), so every
+# lit floor is on by the full_by key's ClockTime (blue hour; DalbitSky asserts it). Features: glows by part
+# name (Context.luau), on from their ClockTime; MastGlow and the taxis' PodGlow and Light stay on (aviation
+# and craft lights). panel, person: the part names Context.floorLine gives lit panels and people.
+# key_step: floor bottoms closer than this are one floor line (a panel and its people share the bottom,
+# up to float error; floor lines are a floor-to-floor apart).
+CITY = dict(
+    on_at_start=0.3,
+    windows=dict(near=dict(first=17.75, last=18.35),
+                 own=dict(first=17.75, last=18.35),
+                 mid=dict(first=17.90, last=18.45),    # deeper in the haze, so they read later
+                 far=dict(first=18.00, last=18.45)),   # the farthest ring starts later; every window ends by full_by
+    full_by="Blue",
+    features=dict(LanternCore=18.10, FinialGlow=18.10,   # the crowns light as the sun goes
+                  RoomCeiling=18.15, BridgeCeiling=18.15, HallCeiling=18.20),
+    panel="Lit", person="Person",
+    key_step=0.1,
+)
+# The cloud deck below the junction (time-of-day.md section 5): banks of slow puffs (the engine's smoke
+# texture, Kit.Detail.HAZE_TEXTURE), created on each client. grid x grid banks, each `cell` studs square,
+# centred on the plate. top, base: z of the deck as seen, puffs included, so the puffs' centres stay
+# size.max / 2 inside them. Puffs drift at `speed` along the wind (Kit.Atmosphere.Wind); each bank's
+# rate is rate * (1 +/- rate_jitter), drawn from `seed`, so the deck is patchy and the towers' lower
+# segments show between banks. Transparency runs edge -> mid -> edge over a puff's life; colours by sky
+# key, interpolated by ClockTime round the day. taxi_gap: the least clearance from a taxi's lowest point (its route's
+# spline as TaxiMotion flies it, less the bob, the body's radius and the skid) to the deck's top.
+PARTICLE_LIFE_CAP = 20                 # seconds: Roblox ends a particle by about then whatever its Lifetime (measured in
+                                       # 5d's Lighting test window: puffs set to 60 s gone by 20.8 s)
+CLOUDS = dict(
+    grid=3, cell=900,
+    top=-220, base=-400,                 # under the south taxis (z -130..-180), so they glide over the tops
+    size=dict(min=90, max=160),
+    life=dict(min=15, max=PARTICLE_LIFE_CAP),   # seconds: within the cap, so a puff fades out rather than vanishing
+    alive=45,                            # puffs alive in each bank at once: a continuous deck
+    rate_jitter=0.6,
+    speed=1.5,                           # studs a second
+    transparency=dict(edge=1, mid=0.55),
+    light_influence=1,                   # the sun lights the tops at golden hour
+    # by sky key (Kit.Atmosphere.Keys), round the day; the dawn keys' to confirm in the test window
+    colors=dict(Golden=[255, 226, 200], Sunset=[255, 200, 170], Blue=[140, 150, 184], Night=[64, 70, 92],
+                NightEnd=[64, 70, 92],     # Night's: the night held through midnight
+                Dawn=[146, 152, 186],      # Blue's, a little cooler
+                Sunrise=[250, 172, 188],   # pink tops, cooler than Sunset's: its saturation, so the haze
+                                           # doesn't wash them grey (Kit.Atmosphere.Keys.Sunrise)
+                Noon=[236, 236, 232]),     # white tops under the high sun
+    taxi_gap=30,
+    seed=SEED,
+)
+CLOUDS["rate"] = CLOUDS["alive"] / ((CLOUDS["life"]["min"] + CLOUDS["life"]["max"]) / 2)   # puffs a second per bank
+TAXI_SAMPLES = 24                       # spline samples per route segment, as TaxiMotion's SAMPLES
+
+
+def catmull(p0, p1, p2, p3, t):
+    """TaxiMotion's uniform Catmull-Rom point between p1 and p2."""
+    return tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t
+                        + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(p0, p1, p2, p3))
+
+
+def checks_5d():
+    """The city's windows cover every lit tier, and every taxi route clears the cloud deck."""
+    ok = True
+    lit = sorted({t["tier"] for t in TOWERS} if TIER["lit"] > 0 else set()) + (["own"] if OWN["lit"] > 0 else [])
+    missing = [k for k in lit if k not in CITY["windows"]]
+    bad = [k for k, w in CITY["windows"].items() if not w["first"] < w["last"]]
+    good = not missing and not bad
+    ok &= good
+    print("\ncity lights  " + ", ".join(f"{k} {w['first']}-{w['last']}" for k, w in CITY["windows"].items())
+          + f"; {CITY['on_at_start']:.0%} lit from golden hour  "
+          + ("ok" if good else f"FAIL (no window: {missing}; empty: {bad})"))
+    C = CLOUDS
+    below = TAXI["bob"] + TAXI["dia"] / 2 + DETAIL["taxi"]["skid"][1]   # a craft's lowest point under its path
+    box = (C["top"] - C["size"]["max"] / 2, C["base"] + C["size"]["max"] / 2)
+    good = box[0] >= box[1]
+    print(f"cloud deck   z {C['top']}..{C['base']} as seen; puff centres {box[1]:.0f}..{box[0]:.0f}  "
+          + ("ok" if good else "FAIL (thinner than a puff)"))
+    ok &= good
+    good = C["life"]["min"] <= C["life"]["max"] <= PARTICLE_LIFE_CAP
+    print(f"cloud puffs  live {C['life']['min']}-{C['life']['max']} s (cap {PARTICLE_LIFE_CAP}); "
+          f"{C['rate']:.2f} a second, about {C['alive']} alive per bank  " + ("ok" if good else "FAIL (over the cap)"))
+    ok &= good
+    print("taxi route  lowest z  over the deck top")
+    for rt in TAXI_ROUTES:
+        pts, n = rt["pts"], len(rt["pts"])
+        low = min(catmull(pts[(i - 1) % n], pts[i], pts[(i + 1) % n], pts[(i + 2) % n], s / TAXI_SAMPLES)[2]
+                  for i in range(n) for s in range(TAXI_SAMPLES)) - below
+        gap = low - C["top"]
+        good = gap >= C["taxi_gap"]
+        ok &= good
+        print(f"{rt['name'][:10]:10} {low:8.0f}  {gap:8.0f}  {'ok' if good else 'FAIL'}")
+    return ok
+# ---- end 5d ----
 
 # Part estimate: towers from their design's target (DESIGNS).
 PARTS_PER_TAXI = 20
@@ -362,6 +466,15 @@ OWN_TOWER_SHAFT = OWN["top"] - OWN["crown_h"] - GROUND_Z - (1 + OWN_TOWER_REPEAT
 OWN_TOWER_SEGMENTS = 4                   # up to the next junction and beyond it, the same below
 OWN_TOWER_JUNCTION_PARTS = 128            # an offline count of Context.junction with the plate's columns
 OWN_TOWER_CROWN_PARTS = 41                # an offline count of Context.crown with its mast
+
+# ---- 5o place settings (b1) ----
+# Workspace.FallenPartsDestroyHeight (Build5o.settings; b1's N1): the engine removes a falling body below it, and its
+# default lies far above the ground, so a player on the street would be removed. FALL_Z stands FALL_MARGIN under the
+# ground: two floor modules, under the district's lowest built part (the sunken market's slab; district_plan.py
+# checks it) with a floor to spare.
+FALL_MARGIN = 2 * OWN_TOWER_FLOOR
+FALL_Z = GROUND_Z - FALL_MARGIN
+# ---- end 5o place settings ----
 
 def rect(t):
     (cx, cy), (w, d) = t["c"], t["s"]
@@ -505,6 +618,7 @@ def checks():
         ok &= good
         print(f"{rt['name'][:10]:10} {length:6.0f}  {length / rt['speed']:5.0f}  {dplate:8.0f}"
               f"      {dtower:6.0f}  {'ok' if good else 'FAIL'}")
+    ok &= checks_5d()   # 5d: the city's lights and the cloud deck
     total = 0
     for t in TOWERS:
         t["parts"] = DESIGNS[t["design"]]["target"]
@@ -642,9 +756,10 @@ def export_luau(out):
         towers.append(d)
     routes = [dict(name=r["name"], craft=r["craft"], speed=r["speed"], pts=r["pts"]) for r in TAXI_ROUTES]
     designs = {k: {q: v for q, v in d.items() if q != "target"} for k, d in DESIGNS.items()}
-    data = dict(GROUND_Z=GROUND_Z, TIER=TIER, OWN=OWN, DESIGNS=designs,
+    data = dict(GROUND_Z=GROUND_Z, FALL_MARGIN=FALL_MARGIN, FALL_Z=FALL_Z, TIER=TIER, OWN=OWN, DESIGNS=designs,
                 SIGNATURE_FINISHES=SIGNATURE_FINISHES, JUNCTION_H=JUNCTION_H, JUNCTION_DECK=JUNCTION_DECK, BRIDGE=BRIDGE, TAXI=TAXI,
-                DETAIL=DETAIL, TOWERS=towers, ROUTES=routes)
+                DETAIL=DETAIL, TOWERS=towers, ROUTES=routes,
+                CITY=CITY, CLOUDS=CLOUDS)   # 5d: the city's lights and the cloud deck
     lines = ["-- Generated by studio/context/context_plan.py (the source of truth for context",
              "-- values; it prints the checks and draws the sketch). Do not edit; change the script",
              "-- and re-export. Units: studs. Plan frame: x east, y north, z above the datum.",

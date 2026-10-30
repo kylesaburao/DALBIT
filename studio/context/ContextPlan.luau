@@ -3,6 +3,8 @@
 -- and re-export. Units: studs. Plan frame: x east, y north, z above the datum.
 return {
 	GROUND_Z = -2000.0,
+	FALL_MARGIN = 40.0,
+	FALL_Z = -2040.0,
 	TIER = {
 		fin_step = 16,
 		fin_d = 3,
@@ -54,7 +56,6 @@ return {
 			box = 0.88,
 			col = 0.12,
 			col_top = 0.07,
-			col_in = 0.94,
 			belt = 240,
 			belt_h = 40,
 			chord = 3,
@@ -135,7 +136,7 @@ return {
 				twist = -40,
 				narrow = 0.8,
 				beam = 3,
-				post = 3,
+				post = 2,
 			},
 		},
 		lotus_star = {
@@ -188,7 +189,6 @@ return {
 			node_h = 8,
 			node_lip = 3,
 			node_finish = "Oak",
-			diagonals = {{1, 3, 1, 1}, {1, 4, -1, 1}, {2, 3, 1, -1}, {2, 4, -1, -1}},
 			groove = 24,
 		},
 		ink_stone = {
@@ -444,6 +444,7 @@ return {
 			person_w = {1.2, 3},
 			person_h = {4.5, 6.5},
 			person_d = 0.8,
+			lit_pitch = 4,
 		},
 		brass = {
 			proud = 0.1,
@@ -657,4 +658,71 @@ return {
 		speed = 50,
 		pts = {{-20, -330, -150}, {220, -330, -130}, {220, -850, -180}, {-20, -850, -160}},
 	}},
+	CITY = {
+		on_at_start = 0.3,
+		windows = {
+			near = {
+				first = 17.75,
+				last = 18.35,
+			},
+			own = {
+				first = 17.75,
+				last = 18.35,
+			},
+			mid = {
+				first = 17.9,
+				last = 18.45,
+			},
+			far = {
+				first = 18.0,
+				last = 18.45,
+			},
+		},
+		full_by = "Blue",
+		features = {
+			LanternCore = 18.1,
+			FinialGlow = 18.1,
+			RoomCeiling = 18.15,
+			BridgeCeiling = 18.15,
+			HallCeiling = 18.2,
+		},
+		panel = "Lit",
+		person = "Person",
+		key_step = 0.1,
+	},
+	CLOUDS = {
+		grid = 3,
+		cell = 900,
+		top = -220,
+		base = -400,
+		size = {
+			min = 90,
+			max = 160,
+		},
+		life = {
+			min = 15,
+			max = 20,
+		},
+		alive = 45,
+		rate_jitter = 0.6,
+		speed = 1.5,
+		transparency = {
+			edge = 1,
+			mid = 0.55,
+		},
+		light_influence = 1,
+		colors = {
+			Golden = {255, 226, 200},
+			Sunset = {255, 200, 170},
+			Blue = {140, 150, 184},
+			Night = {64, 70, 92},
+			NightEnd = {64, 70, 92},
+			Dawn = {146, 152, 186},
+			Sunrise = {250, 172, 188},
+			Noon = {236, 236, 232},
+		},
+		taxi_gap = 30,
+		seed = 20261028,
+		rate = 2.5714285714285716,
+	},
 }

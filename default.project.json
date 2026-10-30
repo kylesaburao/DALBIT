@@ -40,8 +40,8 @@
             "$path": "studio/build/Build/Club.luau",
             "$ignoreUnknownInstances": true
           },
-          "ClubMuffle": {
-            "$path": "studio/build/Build/ClubMuffle.client.luau",
+          "MusicRooms": {
+            "$path": "studio/build/Build/MusicRooms.client.luau",
             "$properties": {
               "RunContext": "Client",
               "Disabled": true
@@ -111,12 +111,36 @@
           "Walls": {
             "$path": "studio/build/Build/Walls.luau",
             "$ignoreUnknownInstances": true
+          },
+          "Dining": {
+            "$path": "studio/build/Build/Dining.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Hall": {
+            "$path": "studio/build/Build/Hall.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Service": {
+            "$path": "studio/build/Build/Service.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Circulation": {
+            "$path": "studio/build/Build/Circulation.luau",
+            "$ignoreUnknownInstances": true
+          },
+          "Architecture": {
+            "$path": "studio/build/Build/Architecture.luau",
+            "$ignoreUnknownInstances": true
           }
         }
       },
       "DalbitContext": {
         "$className": "Folder",
         "$ignoreUnknownInstances": true,
+        "Build5o": {
+          "$path": "studio/context/Build5o.luau",
+          "$ignoreUnknownInstances": true
+        },
         "CarModel": {
           "$path": "studio/context/CarModel.luau",
           "$ignoreUnknownInstances": true
@@ -141,6 +165,10 @@
           "$path": "studio/context/District.luau",
           "$ignoreUnknownInstances": true
         },
+        "DistrictSound": {
+          "$path": "studio/context/DistrictSound.luau",
+          "$ignoreUnknownInstances": true
+        },
         "DistrictPlan": {
           "$path": "studio/context/DistrictPlan.luau",
           "$ignoreUnknownInstances": true
@@ -159,6 +187,18 @@
         },
         "SkyGardenPlan": {
           "$path": "studio/context/SkyGardenPlan.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "SkyGardenSound": {
+          "$path": "studio/context/SkyGardenSound.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "StreetSound": {
+          "$path": "studio/context/StreetSound.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": true
+          },
           "$ignoreUnknownInstances": true
         },
         "TaxiMotion": {
@@ -233,6 +273,110 @@
           "$ignoreUnknownInstances": true
         }
       },
+      "DalbitSound": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Playlists": {
+          "$path": "studio/sound/Playlists.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Ambience": {
+          "$path": "studio/sound/Ambience.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Sound": {
+          "$path": "studio/sound/Sound.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitSky": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Sky": {
+          "$path": "studio/sky/DalbitSky.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitNpcs": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "NpcBody": {
+          "$path": "studio/npc/NpcBody.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "NpcWalk": {
+          "$path": "studio/npc/NpcWalk.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Claims": {
+          "$path": "studio/npc/Claims.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "SeatGroups": {
+          "$path": "studio/npc/SeatGroups.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Machine": {
+          "$path": "studio/npc/Machine.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Service": {
+          "$path": "studio/npc/Service.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Seating": {
+          "$path": "studio/npc/Seating.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Population": {
+          "$path": "studio/npc/Population.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Staff": {
+          "$path": "studio/npc/Staff.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "NpcLooks": {
+          "$path": "studio/npc/NpcLooks.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "HouseLooks": {
+          "$path": "studio/npc/HouseLooks.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "HouseLookData": {
+          "$path": "studio/npc/HouseLookData.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Garments": {
+          "$path": "studio/npc/Garments.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "ClubSpots": {
+          "$path": "studio/npc/ClubSpots.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "HouseRules": {
+          "$path": "studio/npc/HouseRules.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Life": {
+          "$path": "studio/npc/Life.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
       "DalbitStreets": {
         "$className": "Folder",
         "$ignoreUnknownInstances": true,
@@ -296,8 +440,100 @@
       "DalbitLifts": {
         "$className": "Folder",
         "$ignoreUnknownInstances": true,
+        "Rumble": {
+          "$path": "studio/lifts/Rumble.luau",
+          "$ignoreUnknownInstances": true
+        },
         "LiftClient": {
           "$path": "studio/lifts/LiftClient.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitSound": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "MusicSync": {
+          "$path": "studio/sound/MusicSync.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "Footsteps": {
+          "$path": "studio/sound/Footsteps.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitSky": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "CityLights": {
+          "$path": "studio/sky/CityLights.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "DayNight": {
+          "$path": "studio/sky/DayNight.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "RainLevel": {
+          "$path": "studio/sky/RainLevel.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "SkyCycle": {
+          "$path": "studio/sky/SkyCycle.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "SkyPanel": {
+          "$path": "studio/sky/SkyPanel.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "SkyRead": {
+          "$path": "studio/sky/SkyRead.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "SkyLit": {
+          "$path": "studio/sky/SkyLit.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Weather": {
+          "$path": "studio/sky/Weather.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitNpcs": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "HouseClient": {
+          "$path": "studio/npc/HouseClient.client.luau",
           "$properties": {
             "RunContext": "Client",
             "Disabled": false

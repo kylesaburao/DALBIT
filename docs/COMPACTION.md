@@ -1,5 +1,7 @@
 # Compaction protocol
 
+Open when the user asks to compact a session, or after an auto-compaction.
+
 Long sessions (the director and the builders) lose quality as their context
 grows ("context rot"), and Claude Code may auto-compact a session without
 warning. This protocol keeps every session ready to compact at any moment, and
@@ -49,10 +51,7 @@ standing rule, citing old values or hashes, contradicting the brief.
 5. The director writes the `/compact` line (section 6), sends it to the
    user, and tells the other builder whether to hold anything meanwhile.
 6. The user runs `/compact <line>` in the builder's session (or clears it).
-7. **Resume:** if it holds the place, the builder disconnected Rojo before
-   compacting (BUILDER.md), so it starts Rojo again per BUILDER.md
-   "Starting Rojo", asking the user to press Connect. Then it re-reads
-   `BUILDER.md`, its brief, and the state
+7. **Resume:** the builder re-reads `BUILDER.md`, its brief, and the state
    it wrote; checks `git log -1`, `git status` and the place (snapshot or
    the folders it named); then replies to the director `RESUMED: <step>,
    <any mismatch>`. The director replies with anything sent or decided while
@@ -66,7 +65,8 @@ standing rule, citing old values or hashes, contradicting the brief.
    names in use (the user's names), pending questions to the user, messages
    awaited, the dashboard agent's name, the next actions. Commit and push.
 3. Write the `/compact` line (section 6) and give it to the user.
-4. After the resume: follow "Taking the role" in `DIRECTOR.md`, but skip
+4. After the resume: follow "Taking the role" in `DIRECTOR.md` (it restarts
+   Rojo and the auto-pull loop, [`ops/rojo.md`](ops/rojo.md)), but skip
    asking for session names if the handoff lists them from this same
    session and `ListAgents` still shows them. Then message each builder:
    `DIRECTOR RESUMED: send anything queued since <time>`.

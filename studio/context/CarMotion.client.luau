@@ -4,7 +4,7 @@
 -- pose (the plan's car model: leader profile, platoon delay and back offset, the rear axle trailing
 -- the front), turned along its axles, its spokes turned by the distance it has run; every signal lamp
 -- (tag TRAFFIC.lamp_tag, built by District) within TRAFFIC.signal_range follows the phase schedule
--- (DistrictPlan.SIGNALS, each node's offset). Cars and lamps further away keep their last state. The
+-- (CarModel.signals: DistrictPlan.SIGNALS, each node's offset). Cars and lamps further away keep their last state. The
 -- server's cars stay where the build parked them.
 -- Mirror of studio/context/CarMotion.client.luau in the project folder.
 local RunService = game:GetService("RunService")
@@ -49,18 +49,9 @@ for _, m in model:GetDescendants() do
 	end
 end
 
--- signals: each phase's window in the cycle; lamps by part, kept in a list for the hot loop
-local CYCLE = DP.SIGNALS.cycle
-local PHASE = {}
-local acc = 0
-for _, ph in DP.SIGNALS.phases do
-	PHASE[ph.name] = { start = acc, green = ph.green, amber = ph.green + ph.amber }
-	acc += ph.green + ph.amber + ph.allred
-end
-local OFFSET = {}
-for _, nd in DP.NODES do
-	OFFSET[nd.id] = nd.offset
-end
+-- signals: the phase schedule (CarModel.signals); lamps by part, kept in a list for the hot loop
+local SIG = CarModel.signals(DP)
+local PHASE, OFFSET = SIG.phases, SIG.offsets
 local lamps, slotOf = {}, {}
 
 local function addLamp(p)
@@ -102,19 +93,16 @@ CollectionService:GetInstanceRemovedSignal(TR.lamp_tag):Connect(removeLamp)
 -- amber, red otherwise; pedestrian heads as Seoul's: the green walker steady in the P green and
 -- flashing in its amber (the flash window), the red walker dark then and steady otherwise.
 local function lit(l, t): boolean
-	local rel = (t - l.off) % CYCLE - l.ph.start
+	local state, rel = CarModel.phase(SIG, l.off, l.ph, t)
 	local c = l.colour
-	local green = rel >= 0 and rel < l.ph.green
 	if c == "green" or c == "arrow" then
-		return green
-	end
-	local amber = rel >= l.ph.green and rel < l.ph.amber
-	if c == "amber" then
-		return amber
+		return state == "green"
+	elseif c == "amber" then
+		return state == "amber"
 	elseif c == "walk" then
-		return green or (amber and math.floor(2 * rel * TR.flash_hz) % 2 == 0)
+		return state == "green" or (state == "amber" and math.floor(2 * rel * TR.flash_hz) % 2 == 0)
 	elseif c == "red" or c == "dont" then
-		return not (green or amber)
+		return state == "red"
 	end
 	return false
 end

@@ -2,14 +2,21 @@
 -- the real Kit (part helpers, Kit.run's joint planner, Kit.structural, Kit.light) and District over plain
 -- stand-ins for Instance, Vector3, CFrame, Enum and the services, and counts parts per family (the
 -- chunk names' last word), lights and locks. It catches runtime errors and the planner's assertions.
+-- Given their sources too, it runs the sound (phase 5o atmosphere): DistrictSound through District.build's call
+-- (with a stand-in Traffic model for the street script's clone) and SkyGardenSound.build on a stand-in garden, and
+-- checks their zones, wires and tags.
 -- Run from the repo root:
 --     luau studio/context/tests/district.luau -a "$(cat studio/build/Kit.luau)" "$(cat studio/context/District.luau)"
+-- and with the sound:
+--     luau studio/context/tests/district.luau -a "$(cat studio/build/Kit.luau)" "$(cat studio/context/District.luau)" \
+--         "$(cat studio/context/DistrictSound.luau)" "$(cat studio/context/SkyGardenSound.luau)"
 -- Prints the counts per family and model kind, then "ALL PASS" or the failures; errors on a failure.
-local kitSrc, districtSrc = ...
+local kitSrc, districtSrc, soundSrc, gardenSoundSrc = ...
 assert(kitSrc and districtSrc, "pass Kit.luau and District.luau source as arguments (see the header)")
 local Plan = require("../../build/Plan")
 local ContextPlan = require("../ContextPlan")
 local DistrictPlan = require("../DistrictPlan")
+local SkyGardenPlan = require("../SkyGardenPlan")
 
 -- stand-ins --------------------------------------------------------------------------------------
 local function enumProxy(path)
@@ -142,6 +149,20 @@ function Inst:GetFullName()
 	local p = rawget(self, "_p")
 	return (p.Parent and p.Parent:GetFullName() .. "." or "") .. tostring(p.Name)
 end
+-- a copy with its properties and attributes, no children (the street script's template)
+function Inst:Clone()
+	local o = setmetatable({ _p = table.clone(rawget(self, "_p")), _c = {}, _a = table.clone(rawget(self, "_a")) }, Inst)
+	rawget(o, "_p").Parent = nil
+	return o
+end
+function Inst:FindFirstChildOfClass(class)
+	for _, c in rawget(self, "_c") do
+		if c.ClassName == class then
+			return c
+		end
+	end
+	return nil
+end
 function Inst:FindFirstChild(name)
 	for _, c in rawget(self, "_c") do
 		if c.Name == name then
@@ -210,6 +231,11 @@ local env = setmetatable({
 		end,
 	},
 	Enum = enumProxy("Enum"),
+	NumberRange = {
+		new = function(a, b)
+			return { Min = a, Max = b }
+		end,
+	},
 	task = { wait = function() end },
 	Random = {
 		new = function(seed)
@@ -240,25 +266,36 @@ local Context = { Plan = ContextPlan, Finish = setmetatable({}, {
 		return { "Material", { R = 0, G = 0, B = 0 } }
 	end,
 }) }
-local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit }
-local parent = setmetatable({}, {
+local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit, SkyGardenPlan = SkyGardenPlan }
+local streetSound = new("Script")
+streetSound.Name = "StreetSound"
+local parent = setmetatable({ StreetSound = streetSound }, {
 	__index = function(_, k)
 		return modules[k] and k or nil
 	end,
 })
 parent.FindFirstChild = function(_, k)
-	return nil -- Shophouse and Traffic are not part of this harness
+	-- Shophouse and Traffic are not part of this harness; DistrictSound is when its source is given
+	return if k == "DistrictSound" and modules.DistrictSound then k else nil
 end
-local District = load(districtSrc, "District", { Parent = parent }, function(x)
+local function requireFn(x)
 	if x == nil then
 		error("module absent")
 	end
 	return modules[x]
-end)
+end
+local District = load(districtSrc, "District", { Parent = parent }, requireFn)
+if soundSrc then
+	modules.DistrictSound = load(soundSrc, "DistrictSound", { Parent = parent }, requireFn)
+end
 
 -- build and count ---------------------------------------------------------------------------------
 local folder = new("Folder")
 folder.Name = "DalbitDistrict"
+-- the stand-in for Traffic.build's model, which DistrictSound clones the street script into
+local trafficModel = new("Model")
+trafficModel.Name = "Traffic"
+trafficModel.Parent = folder
 local ok, err = pcall(District.build, folder)
 local failures = {}
 local function check(c, what)
@@ -273,12 +310,20 @@ if not ok then
 end
 
 local family, kinds, lights, locked, unlockedStruct, seats, models = {}, {}, 0, 0, {}, 0, 0
-local biggest, lampsLocked, lampsBad = 0, 0, 0
+local biggest, lampsLocked, lampsBad, dayNight, dayNightBad = 0, 0, 0, 0, 0
+local dayNightBy = {} -- tagged part name -> count
 -- the band of world heights round GROUND_Z the district's parts may stand in (b1's bound: the market's
 -- floor and the ground plate below the street, the deck's guards and the signal arms above)
 local BAND = { -20, 100 }
 local outside, firstOutside = 0, nil
+-- the sound's models (Sound_<zone>_<cell>, Crossing_<node>) and the stand-in Traffic are checked below
+local function isSound(model)
+	return string.match(model.Name, "^Sound_") or string.match(model.Name, "^Crossing_")
+end
 for _, model in folder:GetChildren() do
+	if isSound(model) or model == trafficModel then
+		continue
+	end
 	models += 1
 	local kind = string.match(model.Name, "^(%a+)")
 	for _, chunk in model:GetChildren() do
@@ -299,7 +344,16 @@ for _, model in folder:GetChildren() do
 				if d.ClassName == "Seat" then
 					seats += 1
 				end
-				if d:GetAttribute("@tag") then
+				if d:GetAttribute("@tag") == Kit.Atmosphere.DayNight.tag then
+					dayNight += 1
+					dayNightBy[d.Name] = (dayNightBy[d.Name] or 0) + 1
+					local kinds = 0
+					for kind in Kit.Atmosphere.DayNight.kinds do
+						kinds += if d:FindFirstChild(kind) then 1 else 0
+					end
+					dayNightBad += if kinds == 1 or d:GetAttribute(Kit.Atmosphere.DayNight.attribute) then 0 else 1
+				end
+				if d:GetAttribute("@tag") == DistrictPlan.TRAFFIC.lamp_tag then
 					if d.Locked then
 						lampsLocked += 1
 					end
@@ -354,6 +408,116 @@ check(outside == 0, "every part's world Y lies within GROUND_Z - 20 .. GROUND_Z 
 	(firstOutside and " (" .. outside .. " outside, e.g. " .. firstOutside .. ")" or ""))
 check(lampsLocked == 0, "the signal lamps are unlocked")
 check(lampsBad == 0, "every signal lamp carries Node, Phase, Approach, Colour and LitColor")
+local byName = {}
+for name, n in dayNightBy do
+	table.insert(byName, name .. " " .. n)
+end
+table.sort(byName)
+print(string.format("day-night lights %d (by part: %s)", dayNight, table.concat(byName, ", ")))
+check(dayNight > 0 and dayNightBad == 0, "every day-night light has its hour (one light of a known kind, or OnAt)")
+
+-- the sound ---------------------------------------------------------------------------------------
+-- every audio instance in a model; its wires' both ends must be in the same model (an Atomic model streams whole)
+local function audio(model)
+	local n = { players = 0, emitters = 0, faders = 0, wires = 0, carriers = 0, stray = 0 }
+	local inside = {}
+	for _, d in model:GetDescendants() do
+		inside[d] = true
+	end
+	for _, d in model:GetDescendants() do
+		local c = d.ClassName
+		if c == "AudioPlayer" then
+			n.players += 1
+		elseif c == "AudioEmitter" then
+			n.emitters += 1
+		elseif c == "AudioFader" then
+			n.faders += 1
+		elseif c == "Wire" then
+			n.wires += 1
+			if not (inside[d.SourceInstance] and inside[d.TargetInstance]) then
+				n.stray += 1
+			end
+		elseif isPart(c) then
+			n.carriers += 1
+		end
+	end
+	return n
+end
+local function sum(list)
+	local t = { models = 0, players = 0, emitters = 0, faders = 0, wires = 0, carriers = 0, stray = 0, atomic = 0 }
+	for _, m in list do
+		t.models += 1
+		if m.ModelStreamingMode == env.Enum.ModelStreamingMode.Atomic then
+			t.atomic += 1
+		end
+		for k, v in audio(m) do
+			t[k] += v
+		end
+	end
+	return t
+end
+local function report(name, t)
+	print(string.format("%s: %d models (%d atomic), %d carriers, %d players, %d emitters, %d faders, %d wires", name,
+		t.models, t.atomic, t.carriers, t.players, t.emitters, t.faders, t.wires))
+end
+if modules.DistrictSound then
+	local zones, crossings = {}, {}
+	for _, model in folder:GetChildren() do
+		if string.match(model.Name, "^Sound_") then
+			table.insert(zones, model)
+		elseif string.match(model.Name, "^Crossing_") then
+			table.insert(crossings, model)
+		end
+	end
+	local z, c = sum(zones), sum(crossings)
+	report("street zones", z)
+	report("crossings", c)
+	local signalled, badCarriers = 0, 0
+	for _, nd in DistrictPlan.NODES do
+		if nd.signal then
+			signalled += 1
+		end
+	end
+	for _, m in crossings do
+		for _, d in m:GetChildren() do
+			if isPart(d.ClassName) and (d:GetAttribute("@tag") ~= Kit.Sound.Crossing.tag or not d:GetAttribute("Node")
+				or not d:GetAttribute("Phase")) then
+				badCarriers += 1
+			end
+		end
+	end
+	check(z.models > 0 and z.atomic == z.models and c.atomic == c.models, "every sound model is Atomic")
+	check(z.stray == 0 and c.stray == 0, "every street wire's ends are in its own model")
+	check(z.emitters == z.carriers and z.wires == z.emitters, "a street zone's one player per sound feeds its emitters")
+	check(#crossings == signalled and c.players == signalled, "a crossing model and player per signalled node")
+	check(badCarriers == 0, "every crossing carrier is tagged with its Node and Phase")
+	local s = trafficModel:FindFirstChild("StreetSound")
+	check(s ~= nil and s.Enabled == true and s:GetAttribute("HumAsset1") ~= nil and s:GetAttribute("CrossingTag") ~= nil,
+		"the street script is cloned into Traffic, enabled, with its attributes")
+end
+if gardenSoundSrc then
+	local SkyGardenSound = load(gardenSoundSrc, "SkyGardenSound", { Parent = parent }, requireFn)
+	local garden = new("Model")
+	garden.Name = "SkyGarden"
+	local okG, errG = pcall(SkyGardenSound.build, garden)
+	check(okG, "SkyGardenSound.build runs" .. (okG and "" or ": " .. tostring(errG)))
+	if okG then
+		local g = sum(garden:GetChildren())
+		report("garden", g)
+		local DN = Kit.Atmosphere.DayNight
+		local day, night = 0, 0
+		for _, d in garden:GetDescendants() do
+			if d.ClassName == "AudioFader" and d:GetAttribute("@tag") == DN.tag then
+				day += if d:GetAttribute(DN.sound) == "day" then 1 else 0
+				night += if d:GetAttribute(DN.sound) == "night" then 1 else 0
+			end
+		end
+		check(g.models == #SkyGardenSound.ZONES and g.atomic == g.models, "a garden sound model per zone, Atomic")
+		check(g.stray == 0, "every garden wire's ends are in its own model")
+		check(day == 1 and night == 1, "the garden's birds and insects faders are tagged day and night")
+	end
+end
+
 if #failures > 0 then
 	error(#failures .. " failure(s)")
 end
