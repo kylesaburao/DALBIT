@@ -293,6 +293,18 @@
           "$ignoreUnknownInstances": true
         }
       },
+      "DalbitPlayer": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Sprint": {
+          "$path": "studio/player/Sprint.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
       "DalbitSky": {
         "$className": "Folder",
         "$ignoreUnknownInstances": true,
@@ -466,6 +478,18 @@
         },
         "Footsteps": {
           "$path": "studio/sound/Footsteps.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
+      "DalbitPlayer": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Sprint": {
+          "$path": "studio/player/Sprint.client.luau",
           "$properties": {
             "RunContext": "Client",
             "Disabled": false

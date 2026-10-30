@@ -2307,7 +2307,11 @@ Atmosphere, Bloom, SunRays, ColorCorrection; the saved golden-hour look,
 section 9), SoundService (acoustic simulation on, DefaultListenerLocation
 Character); the runtime scripts Rojo maps: ServerScriptService.DalbitSound
 and ReplicatedStorage.DalbitSound (section 14), ServerScriptService.DalbitSky
-and ReplicatedStorage.DalbitSky (sections 9, 13, 15), and the ECLIPSE life
+and ReplicatedStorage.DalbitSky (sections 9, 13, 15), ServerScriptService.
+DalbitPlayer and ReplicatedStorage.DalbitPlayer (Sprint: while Shift is held
+a player's WalkSpeed is its spawn WalkSpeed times Kit.Player.SprintScale,
+published on ReplicatedStorage.DalbitPlayer.Config; Shift Lock is off,
+StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's), and the ECLIPSE life
 scripts (section 14); at run time the servers make ReplicatedStorage.SoundSync
 and ReplicatedStorage.SkySync. ServerStorage also holds the 5c1 backups,
 deleted under docs/prompts/10-preview-publish.md after the director's review:
