@@ -35,17 +35,18 @@ local tol = Kit.Detail.JOINT_TOL
 
 -- Accepted exceptions: { Lua pattern on the part's full name, reason (with its DECISIONS row) }. A
 -- part that matches is left out of the pairing; it still fills other joints as a solid. Each pattern
--- is anchored on the part's own name (after the last dot), so it can't take in a run by its folder.
+-- is anchored at the end of the full name, on the part's own name (and, for the LED walls, its
+-- model's), so it can't take in a run by its folder.
 local EXEMPT = {
-	-- door leaves (Walls.door, Core.floor: LiftDoor, ServiceLiftDoor, FireDoor; CoreDoorLeaf, DoorLeaf):
-	-- they move, and a pair meets at a SEAM_W seam by design
+	-- door leaves (Walls.door's leaves, named <...>Door: LiftDoor, ServiceLiftDoor, FireDoor): they
+	-- move, and a pair meets at a SEAM_W seam by design
 	{ "%.%a*Door$", "door leaves: a working seam between leaves that move (DECISIONS 5j)" },
-	{ "%.%a*DoorLeaf$", "door leaves: a working seam between leaves that move (DECISIONS 5j)" },
-	-- parked sliding panels (Facade.glassLine's panel(): Panel<tag>Frame<side>, Panel<tag>Glass, tag a
-	-- line end letter with an optional stack digit): they stand PANEL_OFFSET off the glass line, parked
-	-- beside the opening, so their frames pass the jambs, mullions and head without meeting them
-	{ "%.Panel%u%d?Frame%u$", "parked sliding panel frames: off the line by PANEL_OFFSET (DECISIONS 5j)" },
-	{ "%.Panel%u%d?Glass$", "parked sliding panel glass: off the line by PANEL_OFFSET (DECISIONS 5j)" },
+	-- parked sliding panels' bottom rails (Facade.glassLine's panel(): Panel<tag>FrameB, tag a line end
+	-- letter with an optional stack digit): the panel stands PANEL_OFFSET off the glass line, parked
+	-- beside the opening, and its bottom rail passes the free feet of the line's mullions without
+	-- meeting them. The panel's stiles, top rail and glass stay gated (their crossings with the jambs
+	-- and head are apart and each end meets its own frame in line).
+	{ "%.Panel%u%d?FrameB$", "parked sliding panel bottom rails: off the line by PANEL_OFFSET (DECISIONS 5j)" },
 	-- the LED walls' panels (Club.ledWall into the Rig's LedWall and LedFace): a screen's grid of tiles
 	-- LED_GAP apart, not a run
 	{ "%.Led%a+%.Panel$", "LED wall grid: panels LED_GAP apart by design (DECISIONS 5j)" },
