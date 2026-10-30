@@ -358,6 +358,7 @@ function SkyGarden.pavilion(garden)
 		Kit.boxAt(m, "LanternCap", lx, ly, zt - L.cap / 2, L.w, L.w, L.cap, 0, F.Timber, DECOR)
 		local body = Kit.boxAt(m, "Lantern", lx, ly, zt - L.cap - L.h / 2, L.w, L.w, L.h, 0, F.Lantern, DECOR)
 		Kit.light(body, "GardenLantern")
+		Kit.dayNight(body) -- on at dusk (Kit.Atmosphere.DayNight)
 		Kit.boxAt(m, "LanternCap", lx, ly, zt - L.cap - L.h - L.cap / 2, L.w, L.w, L.cap, 0, F.Timber, DECOR)
 	end
 	local T = pv.tea
@@ -492,6 +493,7 @@ function SkyGarden.lights(garden)
 		Kit.box(m, "BollardPost", x - w, y - w, z0, x + w, y + w, z1, F.Fixture)
 		local lens = Kit.box(m, "BollardLens", x - w, y - w, z1, x + w, y + w, z2, F.Lens, { CastShadow = false })
 		Kit.light(lens, "GardenBollard")
+		Kit.dayNight(lens) -- on at dusk (Kit.Atmosphere.DayNight)
 		Kit.box(m, "BollardCap", x - w, y - w, z2, x + w, y + w, z3, F.Fixture)
 	end
 	local St = SG.STEP_LIGHT
@@ -514,11 +516,13 @@ function SkyGarden.lights(garden)
 				F.Lens, { CastShadow = false })
 		end
 		Kit.light(slot, "GardenStep", LOW_FACE[s.low])
+		Kit.dayNight(slot) -- on at dusk (Kit.Atmosphere.DayNight)
 	end
 	local U = SG.UPLIGHT
 	for _, u in SG.UPLIGHTS do
 		local fx = Kit.boxAt(m, "Uplight", u[1], u[2], z(u[3]) + U.h / 2, U.w, U.w, U.h, 0, F.Fixture)
 		Kit.light(fx, "GardenUplight")
+		Kit.dayNight(fx) -- on at dusk (Kit.Atmosphere.DayNight)
 	end
 	flush(false)
 end

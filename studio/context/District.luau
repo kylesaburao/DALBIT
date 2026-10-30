@@ -678,6 +678,7 @@ local function market(B)
 		local bulb = W.boxAt(p, "StallLamp", (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zs + S.stall_h - D.stall_light,
 			S.stall_post, S.stall_post, S.stall_post, 0, F.LampLens, DECOR)
 		Kit.light(bulb, "Lamp")
+		Kit.dayNight(bulb) -- on at dusk (Kit.Atmosphere.DayNight)
 	end
 end
 
@@ -718,6 +719,7 @@ local function shelter(B)
 	local light = W.box(p, "ShelterLight", r[1] + S.post, r[2] + S.post, S.h - S.roof_t - PLATE_T, r[3] - S.post,
 		r[4] - S.post, S.h - S.roof_t, F.LampLens, DECOR)
 	Kit.light(light, "Lamp")
+	Kit.dayNight(light) -- on at dusk (Kit.Atmosphere.DayNight)
 end
 
 -- ------------------------------------------------------------------------------- street furniture
@@ -758,6 +760,7 @@ local function furniture(B, rng)
 		local lens = W.boxAt(m, "LampLens", hx, hy, L.h - L.head.h - PLATE_T / 2, (hw and L.head.w or L.head.d) - L.r,
 			(hw and L.head.d or L.head.w) - L.r, PLATE_T, 0, F.LampLens, DECOR)
 		Kit.light(lens, "StreetLamp")
+		Kit.dayNight(lens) -- on at dusk (Kit.Atmosphere.DayNight)
 	end
 	local Bn = D.bench
 	for _, b in Fu.bench do

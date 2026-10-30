@@ -310,7 +310,7 @@ if not ok then
 end
 
 local family, kinds, lights, locked, unlockedStruct, seats, models = {}, {}, 0, 0, {}, 0, 0
-local biggest, lampsLocked, lampsBad = 0, 0, 0
+local biggest, lampsLocked, lampsBad, dayNight, dayNightBad = 0, 0, 0, 0, 0
 -- the band of world heights round GROUND_Z the district's parts may stand in (b1's bound: the market's
 -- floor and the ground plate below the street, the deck's guards and the signal arms above)
 local BAND = { -20, 100 }
@@ -342,6 +342,14 @@ for _, model in folder:GetChildren() do
 				end
 				if d.ClassName == "Seat" then
 					seats += 1
+				end
+				if d:GetAttribute("@tag") == Kit.Atmosphere.DayNight.tag then
+					dayNight += 1
+					local kinds = 0
+					for kind in Kit.Atmosphere.DayNight.kinds do
+						kinds += if d:FindFirstChild(kind) then 1 else 0
+					end
+					dayNightBad += if kinds == 1 or d:GetAttribute(Kit.Atmosphere.DayNight.attribute) then 0 else 1
 				end
 				if d:GetAttribute("@tag") == DistrictPlan.TRAFFIC.lamp_tag then
 					if d.Locked then
@@ -398,6 +406,8 @@ check(outside == 0, "every part's world Y lies within GROUND_Z - 20 .. GROUND_Z 
 	(firstOutside and " (" .. outside .. " outside, e.g. " .. firstOutside .. ")" or ""))
 check(lampsLocked == 0, "the signal lamps are unlocked")
 check(lampsBad == 0, "every signal lamp carries Node, Phase, Approach, Colour and LitColor")
+print(string.format("day-night lights %d (street lamps, the shelter and the market's stalls)", dayNight))
+check(dayNight > 0 and dayNightBad == 0, "every day-night light has its hour (one light of a known kind, or OnAt)")
 
 -- the sound ---------------------------------------------------------------------------------------
 -- every audio instance in a model; its wires' both ends must be in the same model (an Atomic model streams whole)
