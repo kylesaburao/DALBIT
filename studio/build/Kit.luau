@@ -828,7 +828,8 @@ Kit.Atmosphere.Rain = {
 	Scale = { Lighting = { Brightness = 0.6 }, Atmosphere = { Glare = 0 } }, -- dimmer under the shower, no glare
 	-- a client-made Terrain.Clouds overhead (unless the place has its own): Cover by the level
 	Overcast = { Cover = 0.85, Density = 0.7 },
-	range = 120,                                     -- studs: glass drops show within this of the camera
+	range = Kit.Motion.Range,                        -- studs: glass drops show within this of the camera, the motion
+	                                                 -- script's reach
 	-- drops on the outside of the facade glass (the main floor's, and UMBRA's and ECLIPSE's tinted runs): each
 	-- sits, then slides and stretches into a streak
 	Drop = {
@@ -857,7 +858,9 @@ Kit.Atmosphere.Rain = {
 		LightInfluence = 0.5,                        -- half lit, so the streaks still catch the city's glow at night
 		Color = rgb(200, 206, 212),                  -- pale grey rain
 		lean = 10,                                   -- degrees from the vertical toward the wind
-		out = 40,                                    -- studs: the strips run from the plate's edge out this far
+		out = 40,                                    -- studs: the strips run in from this far outside the plate's
+		                                             -- edge, to an inset DalbitSky derives on the sides the wind
+		                                             -- blows toward the plate (no streak over it above the deck)
 		depth = 2,                                   -- the strips' thickness
 		rate = 0.02,                                 -- streaks a second per square stud of strip at full rain
 		run = 80,                                    -- studs of strip per carrier
