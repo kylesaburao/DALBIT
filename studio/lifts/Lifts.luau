@@ -19,7 +19,10 @@
 --     the door line, facing in. The ticket holds the doors open (at most OpenHold s) until ticket.close(), which shuts
 --     them and yields until they are shut (at most timeout); then Life despawns the party. With to (a live floor other
 --     than floor: the street), close() first gives the car a car call to to, so it rides down with the party's call
---     lit, as theirs. The car then serves its car calls, any player's included, or stays idle.
+--     lit, as theirs, and the party rides in it; ticket.landed(timeout) then yields until the car's doors open at to
+--     (true; false when they did not within timeout, or there is no ride) and holds them open until nobody is left in
+--     the cab (the Scan's riders; at most OpenHold s), or until ticket.out(), called when no one is stepping out. The car then serves its car calls, any player's
+--     included, or stays idle.
 --   - Every wait honours its timeout, so nothing strands. A ticket nobody hands back lets its car go after timeout +
 --     OpenHold.
 --
@@ -186,7 +189,7 @@ local DOORS = Lifts.doors(Plan)
 
 -- LiftRequest's actions and the door states (Dispatch's), shared with LiftClient
 local ACTION_FLOOR, ACTION_OPEN, ACTION_CLOSE = "Floor", "Open", "Close"
-local OPEN, CLOSED = "Open", "Closed"
+local OPEN, OPENING, CLOSED = "Open", "Opening", "Closed"
 -- the car state attributes LiftClient reads, in Dispatch.state's terms
 local STATE_KEYS = {
 	Floor = "floor", Dir = "dir", Riding = "riding", RideFrom = "from", RideTo = "to", RideT0 = "t0",
@@ -378,6 +381,9 @@ local function tend(t: number)
 	local clockNow = os.clock()
 	for rec in tickets do
 		if clockNow >= rec.expires then
+			rec.finish()
+		elseif rec.untilEmpty and not stateOf(rec.car).occupied then
+			-- the party has stepped out (the Scan's riders): the doors may close
 			rec.finish()
 		elseif rec.hold then
 			local s = stateOf(rec.car)
@@ -695,6 +701,30 @@ function Lifts.depart(floor: string, n: number, timeout: number, to: string?)
 			local s = stateOf(car)
 			return s.riding or s.floor ~= floor or s.doors == CLOSED
 		end, until_)
+	end
+	local held = nil
+	function ticket.landed(limit: number): boolean
+		if not (to and to ~= floor and live[to]) then
+			return false
+		end
+		local at = waitFor(function()
+			local s = stateOf(car)
+			return not s.riding and s.floor == to and (s.doors == OPENING or s.doors == OPEN)
+		end, os.clock() + limit)
+		if not at then
+			return false
+		end
+		held = { car = car, floor = to, hold = true, untilEmpty = true, expires = os.clock() + L.OpenHold }
+		function held.finish()
+			tickets[held] = nil
+		end
+		tickets[held] = true
+		return true
+	end
+	function ticket.out()
+		if held then
+			held.finish()
+		end
 	end
 	return ticket
 end

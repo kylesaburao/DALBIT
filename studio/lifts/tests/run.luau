@@ -464,6 +464,29 @@ test("a reserved car rides on its own car call, shut, opens there and holds open
 	same(lines(e:step(100)), {}, "no call, no ride")
 end)
 
+test("a departing party's ride down: a car call while open, doorClose, the ride, open at G, held by doorOpen", function()
+	local d = bank({ "A" }, { A = "151" })
+	d:hall("151", 0)
+	d:step(0)
+	d:step(3) -- open at 151 (the depart ticket's car)
+	eq(d:state("A").doors, "Open", "open at 151")
+	d:car("A", "G", 4)
+	d:doorClose("A", 4)
+	local events = d:step(15)
+	same(lines(ofKind(events, "RideStart")), { "RideStart A t=8 151>G d=5.75" }, "it closes, then rides down")
+	eq(#ofKind(events, "CarCallServed"), 1, "the call at G is served: it opens there")
+	-- the landed ticket's hold (Lifts' tend: doorOpen while the doors are not shut) keeps it open past the dwell
+	local t = 15
+	local st = d:state("A")
+	truthy(st.floor == "G" and st.doors ~= "Closed", "open at G")
+	while t < 60 do
+		t += 1
+		d:doorOpen("A", t)
+		d:step(t)
+	end
+	eq(d:state("A").doors, "Open", "held open while the party steps out")
+end)
+
 -- ---------------------------------------------------------------- rides
 test("ride durations match cfg.ride for all 12 ordered pairs, function and table forms", function()
 	local n = 0
