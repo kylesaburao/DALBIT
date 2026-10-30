@@ -2605,9 +2605,12 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 (black glass in a brass bezel, an engraved up button over
                 a down one, none up on the top floor or down on the
                 bottom) with a ProximityPrompt ("Call lift"), both rings
-                lit while its bank's call waits there; and a dark-stone
-                display over every door: the car's floor, its arrow, the
-                floor's Korean and English names. No calls from inside a
+                lit while its bank's call waits there; and an LED
+                display over every door (DECISIONS 5o-35): black glass in
+                a brass bezel, cool white dot-matrix digits for the car's
+                floor and its arrow (scrolling while the car rides), the
+                floor's Korean and English names below. Each car has the
+                same display inside, over its doors. No calls from inside a
                 car: while a player's LiftCar attribute is set, their
                 client turns the call panels' prompts (tagged LiftCall)
                 off, and the server ignores a call they trigger

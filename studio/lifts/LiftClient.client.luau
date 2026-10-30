@@ -7,9 +7,10 @@
 -- it); a car leaf from its Cab's CFrame times LiftShut. Linear in time, as the dispatch reckons a reopening door.
 -- Client-side CFrames only, so nothing replicates; a leaf streamed out and in again is a fresh, shut copy and is
 -- picked up by its tag.
--- Displays. Every display tagged DisplayTag shows its car's floor (during a ride the number runs from the start floor's
--- to the destination's, by the floors' numbers: G counts as GroundN and shows G), its direction arrow, and the Korean
--- and English names of that floor (the destination's during a ride).
+-- Displays. Every display tagged DisplayTag (over each landing door and in each car) shows its car's floor (during a
+-- ride the number runs from the start floor's to the destination's, by the floors' numbers: G counts as GroundN and
+-- shows G), its direction arrow (scrolling the way the car goes while it rides: ArrowPeriod, ArrowTravel), and the
+-- Korean and English names of that floor (the destination's during a ride) on one line below.
 -- HUD. While the player's attribute PlayerAttribute names a car: a dark-stone panel with a brass hairline at the
 -- screen's edge Kit.Lifts.Hud.Side names, centred in the screen's height: the current floor and arrow, a button per
 -- floor (highest first: its number, its Korean name over its English one; lit in brass while it is one of the car's
@@ -151,6 +152,17 @@ local function doors(t: number)
 	end
 end
 
+-- the arrow's offset in its cell (a share of the cell's height, down positive) for car state s at time t: while the
+-- car rides, scrolling the way it goes, ArrowTravel cells each ArrowPeriod seconds, centred mid-scroll; else centred
+local function arrowShift(s: Instance, t: number): number
+	local t0 = s:GetAttribute("RideT0")
+	if not s:GetAttribute("Riding") or not t0 then
+		return 0
+	end
+	local phase = ((t - t0) / cfg("ArrowPeriod")) % 1
+	return -(s:GetAttribute("Dir") or 0) * (phase - 1 / 2) * cfg("ArrowTravel")
+end
+
 local function boards(t: number)
 	for plate in displays do
 		local s = cars:FindFirstChild(plate:GetAttribute("LiftCar") or "")
@@ -159,9 +171,15 @@ local function boards(t: number)
 			local text, floor = shown(s, t)
 			local ko, en = names(floor)
 			setText(gui:FindFirstChild("Number"), text)
-			setText(gui:FindFirstChild("Arrow"), arrowOf(s))
-			setText(gui:FindFirstChild("Ko"), ko)
-			setText(gui:FindFirstChild("En"), en)
+			setText(gui:FindFirstChild("Name"), if floor then ko .. " " .. en else "")
+			local arrow = gui:FindFirstChild("Arrow", true)
+			if arrow then
+				setText(arrow, arrowOf(s))
+				local at = UDim2.fromScale(0, arrowShift(s, t))
+				if arrow.Position ~= at then
+					arrow.Position = at
+				end
+			end
 		end
 	end
 end
