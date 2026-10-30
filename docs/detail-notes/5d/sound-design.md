@@ -7,8 +7,8 @@ below is from it, by id).
 ## Settled (round 1)
 
 - **Listener:** the character's head, `SoundService.DefaultListenerLocation` = Character (a place write
-  at the 5d swap; README §14). ClubMuffle follows whichever location is set.
-- **The club on the main floor:** silent (`Kit.Sound.Muffle.Above`, volume 0).
+  at the 5d swap; README §14). MusicRooms follows whichever location is set.
+- **The club on the main floor:** silent (MusicRooms' floor weight: no lower-floor music upstairs, 5d-35).
 - **ECLIPSE's SW corner:** a west-wall speaker at `Plan.CLUB_SW_SPEAKER` (146, 99), the 8th emitter at
   `CLUB_SW_SOUND` (156, 99), the west wall's acoustic panels broken round it (`CLUB_SW_SPEAKER_BAY`).
 - **Playlists:** one AudioPlayer per zone swaps its track; the server shuffles and times it; each
@@ -19,13 +19,14 @@ below is from it, by id).
 | What | Where | State |
 |---|---|---|
 | One club box | `Kit.clubBox()`; Systems.Sound; ClubLife | written, analyze-clean |
-| Muffle: Above, listener, doors per side | `Build/ClubMuffle.client.luau`; UMBRA zone adds its bookcase | written |
+| Music by floor and room, the club's muffle and door spill (5d-33, 5d-35) | `Kit.Sound.Rooms`, `Kit.Sound.Muffle`; `Build/MusicRooms.client.luau`; Systems.Sound (rooms, doors); UMBRA zone adds its bookcase | written, analyze-clean |
+| HWA's even music (5d-34) | `Kit.Sound.Zones.Hwa`, `HWA_MUSIC`; Build `hwaPoints`; `tools/hwa_field.py` | written, analyze-clean |
+| Playlist preload (5d-36) | `Kit.Sound.Sync.lead`; `studio/sound/Playlists.luau` (`nextTrack`, `play`), `MusicSync.client.luau` (NextAsset) | written, analyze-clean |
 | SW speaker and 8th emitter | `render_plan.py` 5d block; Plan.luau; Systems.Sound; the Eclipse zone's Speakers | written; both plan checks pass |
 | Playlists (5d-10) | `Kit.Sound.Playlists` (4-5 tracks a zone), `Kit.Sound.Sync`; `studio/sound/Playlists.luau`, `MusicSync.client.luau` | written |
 | Zone wiring, generalized | `Build.luau` Systems.Sound: per asset an optional low-pass (`lowpass`), per zone `faded` sounds (own fader), `oneShot` zones (server-played), `voices` (movable carriers) | written, analyze-clean |
 | Grill sizzle (5d-11) | `Kit.Sound.Sizzle`, `Kit.Sound.sizzleName`; `Build.luau` Tables.grills and Systems.Sound (chunks `Sizzle_Main`, `Sizzle_Lower`); `Furniture.seatResponse(m, sizzle)` (the table's Sizzle attribute); `SeatResponse.server.luau` | written |
 | Walla (5d-11) | `Kit.Sound.Walla`; faded sounds in Dining, Hwa, Umbra; `studio/sound/Ambience.luau` | written |
-| ECLIPSE's bass downstairs (5d-12) | `Kit.Sound.Muffle` (`bass` per state, `Bass`); Systems.Sound's muffle branch; `ClubMuffle.client.luau` | written |
 | The city at the portal (5d-12) | zone City; `Kit.Sound.TaxiHum`; `Context.taxis` (attributes); `TaxiMotion.client.luau` | written |
 | Footsteps (5d-9) | `Kit.Sound.Footsteps`; `Ambience.luau` publishes it; `studio/sound/Footsteps.client.luau` | written |
 | Doors (5d-17) | `Kit.Sound.Doors`; `Walls.swing(..., sound)`; `DoorSwing.server.luau` | written |
@@ -76,12 +77,72 @@ suits the glass bar and lounge, and one bed per zone keeps one owner); its asset
 Kit, so an empty HWA sounds as 5b tuned it (0.15) and a full one louder. Umbra: Murmur Walla 1 (9112832954, a small
 subdued group).
 
-### ECLIPSE's bass downstairs (5d-12)
+### One music zone at each spot (5d-33, 5d-35; brief 13 §5 items 12, 13 and 16)
 
-A second Wire off the club's AudioPlayer (the player ClubRig and ClubShake read is unchanged): BassFader ->
-BassFilter (Lowpass24dB, the slope the place already runs, at 120 Hz) -> carriers `Bass_<i>` at HWA's lounge groups and UMBRA's chandeliers (near 10,
-far 45). ClubMuffle sets BassFader per state: Inside 0 (the club's speakers carry it), Open 0.35, Closed 0.5, Above
-0 (never upstairs).
+MusicRooms (`Build/MusicRooms.client.luau`, a client script Systems.Sound clones into `Building.Sound`) owns every
+music zone's fader: `<key>Fader` after each zone's playlist player (`faded = { <key> = 1 }` in Kit; ECLIPSE's is its
+muffle fader, before its low-pass filter). Every 0.2 s it reads the listener (the head, else the camera) and sets each
+fader to the floor's weight times the room's, each change a linear tween over the interval.
+
+- **Floor:** the head's height from the lower ceiling (`Plan.Z_LOWER_CEIL`, the sky's LowerTop) to the main floor's
+  level (`Plan.Z_MAIN`) gives 0 to 1; the main floor's zones (Dj, Dining) take it, the lower floor's (Hwa, Eclipse,
+  Umbra) the rest. The sky's upper bound, MainEye (`Z_MAIN + AVATAR_H`, 25.5), is a standing avatar's top for the
+  camera; a head stands at about 24.5 there, which would leave a tenth of the lower floor's music on the main floor,
+  so the sound's top is the floor's level. The head crosses 16 to 20 while the feet climb about 11.5 to 15.5: the
+  lower part of the stair's upper flight, the landing (10) and below being the lower floor.
+- **Rooms** (plan rects, world Rects over X and Z): Dining in north dining {0, 172, 144, 240} (from `NORTH_RAFTS`' south
+  edge; the 4-stud gap between the two rafts stays inside it), south dining {104, 0, 144, 90} (east of the hall's east
+  water channel, `CHANNELS[2]`, and south of the way to the portal door, `PORTAL_DOOR`, so the walk to the portal
+  never crosses it), and the east wing {200, 0, 240, 240} (`PORTAL_X1` to the glass line); the DJ (the main floor's
+  rest) everywhere else on the main floor. On the lower floor ECLIPSE in the club box's footprint {146, 82, 240, 240},
+  UMBRA in {146, 0, 240, 82} (its doorway in the partition included), HWA (the rest) everywhere else. A crossing
+  fades over `Kit.Sound.Rooms.fade` (1 s).
+- **Places that are neither:** the lift lobby, the kitchen, the restrooms and core-side dining (`CORE_RAFT`, two
+  grills, not in the brief's dining list and with no Dining emitter: the DJ is what it hears today) keep the DJ, the
+  hall's music, as each opens onto the hall. The portal keeps the DJ too: it opens off the hall by its door, the DJ is
+  already the louder source there (Play-test 3: −25 to −40 against Dining's −35 to −57), and its own wind, leaves and
+  city carry its north half, beyond the DJ's far; the music changes at the wing's glass line, a wall with a door.
+  The DJ's roll-off stays (far 180 reaches the hall's north corners, about 180 from DJ_SPOT).
+- **The club:** in its room at Inside's level and cut-off; outside it, only through an open door into the listener's
+  room (the flush door HWA, UMBRA's bookcase UMBRA): Open's 0.8 at 2500 Hz at the opening's centre (an `At` attribute
+  from Plan at ear height, not the leaf, which moves as it swings and may not be streamed in), fading evenly to 0 at
+  `Kit.Sound.Muffle.Open.reach` (24) from it. Doors shut: nothing; the main floor: nothing (floor weight). The bass-only
+  copy (5d-12) is gone.
+
+### HWA's even music (5d-34)
+
+Play-test 3 measured HWA's music at −11 dB at the lounge groups and −40 or silence at the ends and west of x 78:
+all seven emitters stood on `LOUNGE_GROUPS`, six within 18 studs of each other, at 0.35 (near 10, far 60).
+
+- **Points (32):** Build's `hwaPoints(pitch)`: the floor inside the perimeter wall (x 5 to 144, y 5 to 204: west of
+  the club's wall, south of the north rooms) cut into 4 x 6 cells about 32 square; holes the core, the stair's void,
+  the centre column's arms, the columns and the west rooms; each cell at least 15% open gets a point at its open
+  part's centre (or the open spot nearest it), so the glass bar, the A1 and A2 pockets and the strip north of the west
+  rooms are covered (22 points); plus one at each private room's table (`Tables.northRooms()`, `westRooms()`: 10).
+  Open floor: (28.5, 21.5), (36.5, 49.7), (28.5, 121.0), (26.5, 196.3), (57.2, 21.5), (54.1, 49.1), (53.4, 93.6),
+  (54.7, 113.2), (52.2, 164.2), (57.2, 187.3), (92.0, 21.5), (95.0, 52.8), (95.4, 89.7), (94.9, 118.1), (97.6, 156.3),
+  (92.0, 187.3), (128.6, 21.9), (126.8, 54.7), (126.8, 87.8), (136.8, 122.0), (126.8, 154.2), (126.8, 187.3).
+- **Roll-off:** Linear, near 16, far 40 (the old InverseTapered 10/60 stacked).
+- **The model** (`tools/hwa_field.py`): a zone's emitters play one player in step and Play-test 3 shows their gains add
+  as amplitudes (the lounge cluster fits a coherent sum within 0.5 dB at every near point; a power sum misses by up to
+  7 dB). Fitted on the points within 20 studs of an emitter: one emitter at volume 0.3 within its near gives about
+  −22.8 dB in HWA and −26.6 in Dining (HWA's lower, enclosed room reflects more). With the rooms modelled as closed
+  (each heard only from its own table), the summed gain over HWA has its 5th to 95th percentile at −0.9 to 8.7 dB
+  (median 5.2): the open floor about 0 to 8.5, the one-table rooms 0, the two-table west rooms about 5.5. The far west
+  corner of the westmost north room, behind column A3, is the one dip (about −17, 10 studs of a 45-wide room).
+- **Level:** −30 dB (the dining rooms read −26 to −35) less the anchor and the summed gain: 0.08 for each HWA track
+  (`HWA_MUSIC`), giving a median of −29.0 dB on HWA's anchor and −32.8 on Dining's. BarWalla keeps 3/7 of the music's
+  level (its 5b balance, 7.4 dB under it) on the same points, so the bar crowd reads as before against the music,
+  now across all of HWA.
+
+### The playlists' preload (5d-36)
+
+`Kit.Sound.Sync.lead` (2 x loadTimeout, 20 s: room for one track to fail and the next to load) before a track's end the
+server probes the next (`nextTrack`: drawn, probed, a failure dropped and the next drawn), keeps the loaded probe
+until the swap, publishes its asset as the player's `NextAsset` (MusicSync loads it on a silent local player on each
+client, dropped once the track is ready there), and swaps at the end on the server clock. If the lead runs out (two
+failures in a row) the next starts as soon as one loads; with none left, the built track loops. skip and pick bump
+the token, which cancels a pending preload.
 
 ### The city at the portal (5d-12)
 
@@ -143,9 +204,7 @@ floor's north and west glass. Both faders are 0 as built. Every 0.5 s the server
   without it the rain stays dry and the rest runs.
 - **Walla:** in the server view set `WallaLevel` on Sound_Dining, Sound_Hwa, Sound_Umbra to 0, 0.5, 1 and remove
   it: the murmur eases between the floor and full; an empty room still murmurs.
-- **Bass path** per ClubMuffle state: in the club (Inside: none of the bass carriers heard), in HWA with the flush
-  door shut (Closed: the kick felt, nothing above 120 Hz), with it open (Open), in UMBRA with the bookcase shut and
-  open, and upstairs over the club (Above: silent).
+- **Music by room and floor:** `playtest-3.md` "Play-test 4, sound".
 - **Footsteps** per material: walk on stone or slate (the hall), marble, wood (decks, the platform), fabric (rugs),
   the lawn, metal; check which API the place runs (`SoundService.CharacterSoundsUseNewApi`) and that the change is
   heard on another client's character too. With 6a: a tagged NPC walking steps, stops when it stands or sits, and
@@ -166,4 +225,4 @@ Per zone, the character standing and the camera zoomed onto the floor: lobby, ha
 dining, the portal (over the pit, over the VIP ledge, the terrace, each open end), the east wing, the kitchen
 pass, HWA (stair foot, glass bar, bar lounge, outside the flush door), the vestibule, ECLIPSE (pit, step, VIP
 ledge, service bar, SW corner, north lounge), UMBRA (by the fireplace, by the gramophone, by the bookcase into
-ECLIPSE, both doors shut and each open). Each: what's heard, ClubMuffle's state, and the listener RMS by 5b's method.
+ECLIPSE, both doors shut and each open). Each: what's heard, MusicRooms' fader volumes (read on the client), and the listener RMS by 5b's method.

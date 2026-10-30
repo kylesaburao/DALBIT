@@ -323,6 +323,10 @@ Kit.Motion = {
 -- volume. The music was picked by length, library and title (a track can't be heard from a
 -- script); the user's Play review is the audition.
 Kit.Sound = {}
+-- HWA's music level: its emitters cover the whole of HWA and overlap (Kit.Sound.Zones.Hwa), so each track plays this low
+-- to put the floor at about the main floor's dining level (DECISIONS 5d-34; the field's model,
+-- docs/detail-notes/5d/tools/hwa_field.py)
+local HWA_MUSIC = 0.08
 Kit.Sound.Assets = {
 	LobbyHum = { id = 9125446564, name = "Command Room Tone Deep Air Conditioning Hum 2 (PSE)",
 		why = "the lift lobby's muffled hum", volume = 0.4 },
@@ -338,9 +342,11 @@ Kit.Sound.Assets = {
 	Leaves = { id = 9116248034, name = "Leaf Movement 3 (PSE)", why = "the portal garden's trees; no birds at 600 m",
 		volume = 0.3 },
 	MusicLower = { id = 110831173378858, name = "Moonlight Lounge (DistroKid)",
-		why = "deeper, slower music on the lower floor; Dalbit is moonlight", volume = 0.35 },
+		why = "deeper, slower music on the lower floor; Dalbit is moonlight", volume = HWA_MUSIC },
+	-- 3/7 of the music's level (7.4 dB under it), the balance tuned in phase 5b
 	BarWalla = { id = 9112746607, name = "Bar Walla Los Angeles 1 (PSE)",
-		why = "HWA's walla: a small crowd at a bar with glass and ice, low so the talk stays a murmur", volume = 0.15 },
+		why = "HWA's walla: a small crowd at a bar with glass and ice, low so the talk stays a murmur",
+		volume = HWA_MUSIC * 3 / 7 },
 	MusicEclipse = { id = 132406979286759, name = "Modern Techno Instrumental Mix (DistroKid)",
 		why = "the club's set: the longest techno candidate, so the fewest repeats", volume = 0.8 },
 	MusicUmbra = { id = 92315202227466, name = "Blue Hour Jazz (DistroKid)", why = "low, close jazz in the speakeasy at dusk",
@@ -367,11 +373,11 @@ Kit.Sound.Assets = {
 	DiningWaiting = { id = 1837629598, name = "Waiting (APM, Richard Brown)",
 		why = "the dining zones: an APM minimal ambient cue, the quiet future among the jazz", volume = 0.3 },
 	HwaMoonlightRomance = { id = 80000517899797, name = "Moonlight Lounge Romance (DistroKid, Lounge Music Serenity)",
-		why = "the lower floor: slow late-night lounge; Dalbit is moonlight", volume = 0.35 },
+		why = "the lower floor: slow late-night lounge; Dalbit is moonlight", volume = HWA_MUSIC },
 	HwaMoonlightWhisper = { id = 80001685221451, name = "Moonlight Whisper Lounge (DistroKid, Diana Jonews)",
-		why = "the lower floor: the longest slow lounge track (5.9 min)", volume = 0.35 },
+		why = "the lower floor: the longest slow lounge track (5.9 min)", volume = HWA_MUSIC },
 	HwaPlaceWithoutTime = { id = 119722312754654, name = "A Place Without Time (DistroKid, Nym.o)",
-		why = "the lower floor: downtempo electronica, deep and slow, more future than jazz", volume = 0.35 },
+		why = "the lower floor: downtempo electronica, deep and slow, more future than jazz", volume = HWA_MUSIC },
 	EclipseDarkTechno = { id = 81363891323914, name = "Dark Techno (DistroKid, Oro Loco)",
 		why = "the club's set: the in-use track's album, six minutes of dark techno", volume = 0.8 },
 	EclipseDarkHouse = { id = 130686419149176, name = "Club Music 2026 Dark House (DistroKid, Oro Loco)",
@@ -453,14 +459,15 @@ Kit.Sound.Walla = {
 	full = 1,
 	ease = 3,     -- seconds: a room fills or empties gradually, never in a step
 }
--- BarWalla was tuned (phase 5b) at its volume above as an always-on bed; as HWA's walla its empty-room floor keeps
--- that level, so a full HWA is louder than today and an empty one sounds as it did
+-- BarWalla's volume above is its level in an empty HWA, its walla floor, so a full HWA is louder
 Kit.Sound.Assets.BarWalla.volume /= Kit.Sound.Walla.floor
 -- Zones: the assets each zone's emitters play, and the emitters' roll-off: full volume within near
 -- studs, silent beyond far, falling by `mode` (InverseTapered: quickly near the source, the usual
 -- choice; Linear: evenly). Build places the emitters at the zone's plan points. Options:
 --   faded    sounds that run through their own AudioFader (named <key>Fader), each with its built volume; the server
---            sets them (the walla, the rain and the portal's wind in the rain)
+--            sets them (the walla, the rain and the portal's wind in the rain), and MusicRooms sets the music zones'
+--            on each client (Kit.Sound.Rooms; built at 1)
+--   pitch    the zone's points are a regular spread over its floor about this many studs apart (Build: HWA's)
 --   oneShot  its players neither loop nor play on their own; the server plays one now and then: every {min, max}
 --            seconds at random
 --   muffle   ECLIPSE's set: see Kit.Sound.Muffle
@@ -471,24 +478,29 @@ local WALLA = Kit.Sound.Walla
 Kit.Sound.Zones = {
 	Lobby = { sounds = { "LobbyHum" }, mode = TAPERED, near = 4, far = 30 },
 	Water = { sounds = { "Water" }, mode = TAPERED, near = 4, far = 40 },
-	-- the hall DJ carries through the main floor's interior (the user), fading evenly
-	Dj = { sounds = { "MusicDj" }, mode = LINEAR, near = 20, far = 180 },
+	-- the hall DJ carries through the hall (the user), fading evenly: far reaches the hall's far corners, where it
+	-- meets north dining (NORTH_RAFTS' south edge) at the west wall and at INT_X, about 180 from DJ_SPOT; MusicRooms
+	-- keeps it out of the dining rooms and off the lower floor
+	Dj = { sounds = { "MusicDj" }, faded = { MusicDj = 1 }, mode = LINEAR, near = 20, far = 180 },
 	-- the grill tables' sizzle is each table's own (Kit.Sound.Sizzle)
-	Dining = { sounds = { "MusicDining", WALLA.zones.Dining }, faded = { [WALLA.zones.Dining] = WALLA.floor },
-		mode = TAPERED, near = 10, far = 60 },
+	Dining = { sounds = { "MusicDining", WALLA.zones.Dining },
+		faded = { MusicDining = 1, [WALLA.zones.Dining] = WALLA.floor }, mode = TAPERED, near = 10, far = 60 },
 	-- the wind rises in the rain (Kit.Sound.Rain), so it runs through a fader at 1 when dry
 	Portal = { sounds = { "Wind", "Leaves" }, faded = { Wind = 1 }, mode = TAPERED, near = 10, far = 80 },
 	-- the city at the portal's open ends (DECISIONS 5d-12): far traffic and gusts
 	City = { sounds = { "Traffic", "Gusts" }, mode = TAPERED, near = 10, far = 60 },
-	-- BarWalla is HWA's walla, so the bar sounds rise with HWA's seated count
-	Hwa = { sounds = { "MusicLower", WALLA.zones.Hwa }, faded = { [WALLA.zones.Hwa] = WALLA.floor },
-		mode = TAPERED, near = 10, far = 60 },
+	-- BarWalla is HWA's walla, so the bar sounds rise with HWA's seated count. Its points cover the whole of HWA
+	-- (DECISIONS 5d-34): a regular spread over the open floor `pitch` apart and one at each private room's table, rolling
+	-- off evenly, so every spot hears a few of them; pitch, near and far keep the modelled field within about 6 dB
+	-- over the open floor and the rooms (docs/detail-notes/5d/tools/hwa_field.py)
+	Hwa = { sounds = { "MusicLower", WALLA.zones.Hwa }, faded = { MusicLower = 1, [WALLA.zones.Hwa] = WALLA.floor },
+		mode = LINEAR, near = 16, far = 40, pitch = 32 },
 	-- speakers throughout the club, so it sounds about the same anywhere in it (the user; measured
-	-- within about 4 dB); muffle: through a fader and low-pass filter that ClubMuffle sets on each
+	-- within about 4 dB); muffle: through a fader and low-pass filter that MusicRooms sets on each
 	-- client
 	Eclipse = { sounds = { "MusicEclipse" }, mode = TAPERED, near = 35, far = 80, muffle = true },
-	Umbra = { sounds = { "MusicUmbra", "UmbraTone", WALLA.zones.Umbra }, faded = { [WALLA.zones.Umbra] = WALLA.floor },
-		mode = TAPERED, near = 6, far = 40 },
+	Umbra = { sounds = { "MusicUmbra", "UmbraTone", WALLA.zones.Umbra },
+		faded = { MusicUmbra = 1, [WALLA.zones.Umbra] = WALLA.floor }, mode = TAPERED, near = 6, far = 40 },
 	-- UMBRA's fireplace and gramophone, heard only close (DECISIONS 5d-17)
 	Fire = { sounds = { "Fire" }, mode = TAPERED, near = 3, far = 25 },
 	Record = { sounds = { "Record" }, mode = TAPERED, near = 2, far = 12 },
@@ -577,29 +589,33 @@ Kit.Sound.Footsteps = {
 		moving = 0.5,    -- studs a second
 	},
 }
--- ECLIPSE's set heard through its doors (ClubMuffle): low-pass cut-off (Hz) and volume, inside the
--- club (with the vestibule), outside on the lower floor with the flush door open, and with it
--- closed. Above: the listener is over the lower ceiling (the main floor, the portal, the stair's
--- upper flight), where the slab stands between it and the club; the set is off there.
--- bass: the volume of the set's second path (DECISIONS 5d-12), its bass alone, low-passed hard (Bass) to emitters in
--- HWA and UMBRA, so the beat is felt there beyond the doors' reach: off in the club (its own speakers carry it) and
--- above it, a little lower with a door open (the main path carries more of it then).
+-- ECLIPSE's set heard through its doors (MusicRooms; DECISIONS 5d-33): its low-pass cut-off (Hz) and volume inside the
+-- club (with the vestibule), and through an open door: Open's at the door's opening, falling evenly to nothing `reach`
+-- studs from it, and only in the room that door opens onto (the flush door HWA, UMBRA's bookcase UMBRA). With the doors
+-- shut nothing of the club is heard outside it, and on the main floor nothing at all (Kit.Sound.Rooms).
 Kit.Sound.Muffle = {
 	filter = Enum.AudioFilterType.Lowpass24dB,
-	Inside = { frequency = 20000, volume = 1, bass = 0 },
-	Open = { frequency = 2500, volume = 0.8, bass = 0.35 },
-	Closed = { frequency = 400, volume = 0.35, bass = 0.5 },
-	interval = 0.2, -- seconds between checks of the listener's place and the door
-	Bass = {
-		filter = Enum.AudioFilterType.Lowpass24dB, -- the slope the place already runs; at 120 Hz the kick and bass only
-		frequency = 120,
-		mode = TAPERED,
-		near = 10,
-		far = 45,
-	},
+	Inside = { frequency = 20000, volume = 1 },
+	-- reach: a short spill by the door, none deep in the room: HWA's nearest seats to the flush door (its open grill
+	-- table at Plan.HWA_OPEN_TABLES' (137, 150), about 21 off) hear it faintly, the bar lounge not at all
+	Open = { frequency = 2500, volume = 0.8, reach = 24 },
 }
--- silent, so its cut-off doesn't matter: it keeps Closed's, so the filter doesn't sweep on the way up
-Kit.Sound.Muffle.Above = { frequency = Kit.Sound.Muffle.Closed.frequency, volume = 0, bass = 0 }
+
+-- The music each client hears (MusicRooms; DECISIONS 5d-35): one music zone at each spot. Each floor lists its music
+-- zones; a zone plays in its rooms (Systems.Sound derives them from Plan: on the main floor Dining's are the north and
+-- south dining rooms and the east wing; on the lower floor ECLIPSE's is Kit.clubBox and UMBRA's its room), and the
+-- floor's first zone everywhere else on that floor (the hall with the portal; HWA). Each zone's music runs through its
+-- fader (<key>Fader, the zone's Kit.Sound.Playlists first key), which MusicRooms sets on each client to the floor's
+-- weight times the room's: the room's moves between 0 and 1 over `fade` seconds as the listener crosses into or out
+-- of it, and the floor's runs with the listener's height from 0 below the lower ceiling (the lower floor, and the
+-- stair from its landing down) to 1 at the main floor's level, so the stair's upper flight crosses from one floor's music to
+-- the other's. ECLIPSE's own level outside its room is its door spill (Kit.Sound.Muffle).
+Kit.Sound.Rooms = {
+	Main = { "Dj", "Dining" },
+	Lower = { "Hwa", "Eclipse", "Umbra" },
+	fade = 1,       -- seconds: a walker (the default WalkSpeed) covers 16 studs in it, a threshold rather than a room
+	interval = 0.2, -- seconds between checks of the listener's place and the doors
+}
 
 -- Zone playlists (phase 5d; the user: a server shuffle, synced): per zone of Kit.Sound.Zones, the
 -- Assets its music player plays in turn, the first being the sound Build names the player by. The
@@ -608,7 +624,8 @@ Kit.Sound.Muffle.Above = { frequency = Kit.Sound.Muffle.Closed.frequency, volume
 -- the track and its start on the player; each client seeks to that shared moment (MusicSync), late
 -- joiners included. Sync: the CollectionService tag on every playlist player; how far (seconds) a
 -- client may stray from the shared moment before it seeks; how long (seconds) the server waits for a
--- track to load before skipping it.
+-- track to load before skipping it; how long (seconds) before a track's end the server starts loading the next, so
+-- the next starts on time (DECISIONS 5d-36).
 Kit.Sound.Playlists = {
 	Dj = { "MusicDj", "DjSmoothHorizon", "DjAfterhours", "DjSerenityBay", "DjHouseInTheSky" },
 	Dining = { "MusicDining", "DiningQuietJazz", "DiningTableForTwo", "DiningNearTheWindow", "DiningWaiting" },
@@ -621,22 +638,23 @@ Kit.Sound.Sync = {
 	tolerance = 0.5,   -- a seek is heard as a skip, so only past half a second
 	loadTimeout = 10,
 }
+-- room for one track to fail to load and the next drawn to load in its place, both before the end
+Kit.Sound.Sync.lead = 2 * Kit.Sound.Sync.loadTimeout
 
 -- ECLIPSE with its vestibule as a world box (min, max): inside the faces of its west wall (INT_X) and
--- the partition, from the dance pit's floor to the lower ceiling. ClubMuffle's Inside box, and
--- ClubLife's ClubMin..ClubMax for the club's client scripts.
+-- the partition, from the dance pit's floor to the lower ceiling. ECLIPSE's room for MusicRooms (its plan
+-- footprint), and ClubLife's ClubMin..ClubMax for the club's client scripts.
 function Kit.clubBox()
 	local a = Kit.world(Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T, Plan.Z_LOWER - Plan.PIT_DEPTH)
 	local b = Kit.world(Plan.PLATE, Plan.PLATE, Plan.Z_LOWER_CEIL)
 	return a:Min(b), a:Max(b)
 end
 
--- A lower-floor room as a world box (min, max) over the plan rectangle x0..x1, y0..y1, from the floor to
--- the lower ceiling: the room a door into ECLIPSE opens onto, which ClubMuffle opens the set to while that
--- door is open (the flush door HWA's, UMBRA's bookcase UMBRA's).
-function Kit.lowerRoom(x0, y0, x1, y1)
-	local a, b = Kit.world(x0, y0, Plan.Z_LOWER), Kit.world(x1, y1, Plan.Z_LOWER_CEIL)
-	return a:Min(b), a:Max(b)
+-- The plan rectangle x0..x1, y0..y1 as a world Rect over X (its X) and Z (its Y): a room MusicRooms places the
+-- listener in by its footprint (Kit.Sound.Rooms).
+function Kit.worldRect(x0, y0, x1, y1)
+	local a, b = Kit.world(x0, y0, 0), Kit.world(x1, y1, 0)
+	return Rect.new(math.min(a.X, b.X), math.min(a.Z, b.Z), math.max(a.X, b.X), math.max(a.Z, b.Z))
 end
 
 -- The day (phase 5d; docs/detail-notes/5d/time-of-day.md, DECISIONS 5d-26 to 5d-29): a full 24 h of ClockTime
@@ -3113,6 +3131,13 @@ end
 -- neighbouring spots meet; warm (Kit.LightColor); no shadows, as every light 5c3 adds.
 Kit.Light.BookcaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
 	Brightness = Kit.Light.PictureLight.Brightness / 2, Range = Kit.Light.HwaDown.Range, Angle = 90, Shadows = false }
+-- 5c3, brief 08 item 30: each UMBRA bookcase door's shut face lit as a panel among the dark shelves. A soft warm spot
+-- on a hidden carrier under the bulkhead, DOOR_H out into UMBRA from the door's face, aimed at the face's middle
+-- (Front, the carrier turned to look at it): the picture light's brightness, twice the library's grazing spots, so
+-- the door is the brightest panel along the wall without a hot spot; the library spots' Range, which reaches the face
+-- from there; a 45 degree cone, which takes in the door's height at that distance with a soft edge past the casing.
+Kit.Light.DoorFaceSpot = { class = "SpotLight", Face = Enum.NormalId.Front,
+	Brightness = Kit.Light.PictureLight.Brightness, Range = Kit.Light.BookcaseSpot.Range, Angle = 45, Shadows = false }
 
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
 function Kit.bands(z0, z1)
