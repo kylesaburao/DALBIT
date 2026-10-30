@@ -295,8 +295,10 @@ TIER = dict(fin_step=16, fin_d=3, fin_w=1, fin2_d=1.5, fin2_w=0.5,
             cols=3, trees=4)
 # Dalbit's own tower: fins, glass line and columns come from Plan (FIN_STEP, FIN_DEPTH,
 # GLASS_IN, COLS) in the Luau kit; these are its context-only values.
+# lobby_floors: the own tower's podium at the street, the G lobby hall's double height (phase 5o, the user's Q7);
+# the Base segment starts on it and the district's Shophouse builds it round the hall.
 OWN = dict(top=2000, junction_gap=600, lit=0.25, people=2,
-           slab_out=-0.5, spandrel=3, trees=8, crown_h=200, mast=240, seed=1)
+           slab_out=-0.5, spandrel=3, trees=8, crown_h=200, mast=240, seed=1, lobby_floors=2)
 JUNCTION_H = 60                          # neighbour junction floors, deck to deck
 JUNCTION_DECK = 8
 BRIDGE = dict(h=32, deck=6, roof=4, bay=12)   # sky bridge: clear height, deck, roof, truss bay

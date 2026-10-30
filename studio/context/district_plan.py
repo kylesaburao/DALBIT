@@ -171,7 +171,7 @@ CYCLE = 60
 PHASES = [  # name, green, amber, all-red (s), in order
     ("A", 16, 3, 1),
     ("B", 16, 3, 1),
-    ("P", 12, 6, 2),     # P: walk, flashing don't-walk, all-red
+    ("P", 12, 6, 2),     # P: walk, the green walker flashing (Seoul), all-red
 ]
 AMBER_ENTRY = 1.0        # a car may still cross the stop line this long into amber
 REACTION = 1.0           # a stopped leader moves this long after its green starts
@@ -327,7 +327,7 @@ CAR_RANGE = 700     # cars move within this of the camera: past it the haze leav
 SIGNAL_RANGE = 400  # lamps change within this: a 1-stud lamp past it is under two pixels at 1080p
 CAR_CHUNK = 20      # cars per build chunk: about 800 parts, under Kit.chunk's 1,000
 LAMP_TAG = "DalbitSignalLamp"   # CollectionService tag of the signal lamps (District builds them, CarMotion lights them)
-FLASH_HZ = 1        # the pedestrian heads' flash in the P phase's flash window: once a second, as Seoul's
+FLASH_HZ = 1        # the green walker's flash in the P phase's flash window: once a second, as Seoul's
 
 # --- blocks -------------------------------------------------------------------------
 def curb(sid, side):
@@ -460,7 +460,7 @@ DB = BL["DALBIT"]["rect"]                 # (-39, -162, 290, 408)
 BVN = curb("BV", +1) + ST["BV"]["sw"][1]  # back of the boulevard's north sidewalk (-146)
 LOBBY_HALL = (24.0, 3.0, 112.0, CORE[1])  # the G lobby hall: double height, both banks (b1's, Q7)
 LOBBY_DOORS = (LOBBY_AXIS - 12, LOBBY_AXIS + 12)
-LOBBY_H = 2 * FLOOR                       # double height
+LOBBY_H = CP["OWN"]["lobby_floors"] * FLOOR   # double height: the own tower's podium storeys (context_plan.py)
 CANOPY = (LOBBY_HALL[0] - 4, -24.0, LOBBY_HALL[2] + 4, 0.0)
 CANOPY_Z = GROUND_STOREY + 4
 STONE_N = (DB[0] + 8, -40.0, DB[2] - 14, 0.0)            # stone plaza across the tower's south face
@@ -508,7 +508,7 @@ STAIRS = [
     ("S-H1", (262, -60, 276, -12), "S", "street", "deck"),
     ("S-H2", (340, -302, 388, -288), "W", "street", "deck"),
     ("S-H6", (-200, -300, -152, -286), "E", "street", "deck"),
-    ("S-JADE", (362, -146, 376, -98), "N", "street", "deck"),
+    ("S-JADE", (362, -148, 376, -100), "N", "street", "deck"),
     ("S-E", (636, -84, 650, -36), "S", "street", "deck"),
     ("S-H5", (194, 466, 242, 480), "E", "street", "deck"),
     ("S-GUREUM", (-30, 492, -16, 540), "N", "street", "deck"),
@@ -568,6 +568,8 @@ def plan_scalar(name):
 
 
 _DOOR_H = plan_scalar("DOOR_H")           # the house's door height
+JUMP = 7.2                                # an R15's default jump height (JumpPower 50), studs
+REACH = DECK_Z + plan_scalar("AVATAR_H") + JUMP   # a player's reach on a tower's base: on the deck, jumping, a body tall
 _SEAT_PITCH = plan_scalar("SEAT_PITCH")   # one seat per this much bench
 _SHOP_H = _DOOR_H + 4                     # shopfront head: the door plus a transom light
 _FASCIA = GROUND_STOREY - DECK_DEPTH - _SHOP_H
@@ -688,6 +690,252 @@ DETAIL_BUILDINGS = dict(
         strips=2,              # glow strips (with lights) under the canopy, evenly across its depth
     ),
 )
+
+# --- step E: the six enterable shop interiors (studio/context/Shops.luau) ---------------
+# Built inside the volume Shophouse.shop leaves: its walls' inside faces, the floor's top and the ceiling plane.
+# Studs; heights above the shop's floor finish. Finishes by name: a Kit palette entry, a Kit finish or a Context
+# finish. Seat, counter and table heights come from Plan (COUNTER_Z, BAR_SEAT_Z, SEAT_Z, SOBAN_Z, FLOOR_CUSHION).
+_COUNTER_Z = plan_scalar("COUNTER_Z")
+_COUNTER_D = 2              # a counter's depth (0.6 m), as the house's counters
+_KEEPER_CLEAR = 2.5         # a shopkeeper NPC's spot stays this clear of every fitting (b1, for b4's keepers)
+_STAFF = 2 * _KEEPER_CLEAR  # the staff's strip behind a counter (1.5 m): its keeper stands at its middle
+_TILL = dict(len=8, w=1.2, d=0.9, base=0.3, screen=1, reader=0.4,
+             why="a till 0.36 m wide on a 0.1 m base, its screen 0.3 m tall, a card reader beside it; counter 2.4 m long")
+_SLATS = dict(pitch=0.8, w=0.4, t=0.2, z=3,
+              why="vertical timber slats 0.12 m wide, 0.24 m apart, from a 0.9 m wainscot to the ceiling")
+DETAIL_SHOPS = dict(
+    seed=SEED,                 # the plan's seed; each shop adds its building's index
+    aisle=6,                   # clear aisle (1.8 m: two R15s pass); the door's opening and parked leaves stay clear this deep
+    skirting=dict(h=0.4, t=0.1, why="a 0.12 m skirting, 0.03 m proud of the linings, round the side and back walls"),
+    down=2,                    # ShopDown downlights per shop; with the shop's case, lantern or lamp light, 3 lights a shop
+    counter_d=_COUNTER_D,
+    staff=_STAFF,
+    keeper_clear=_KEEPER_CLEAR,
+    shelf=dict(d=1.5, h=8, tiers=5, bay=4, why="wall shelving 0.45 m deep and 2.4 m tall, five shelves, 1.2 m bays"),
+    fill=0.6,                  # goods stand this share of a shelf's clear height
+    window_d=1.5,              # a window counter's depth along the shopfront glass (0.45 m)
+    goods=["Kimchi", "Greens", "Oak", "Upholstery", "Walnut", "Brass", "Pork", "Ceramic", "Stainless", "Bark",
+           "Charcoal"],        # goods colours in turn: colour from the goods (README section 7), as the shopfronts' reads
+    lantern=dict(w=1.4, h=1.8, cap=0.2, inset=0.1, drop=3,
+                 why="a square fabric lantern 0.42 m wide and 0.54 m tall on bronze caps, hung 0.9 m under the ceiling"),
+    kinds={
+        "convenience store": dict(
+            floor="Paving", wall="Stone", ceiling="Stone", counter="Oak", window="Oak", stool=["CharcoalWool", "Fin"],
+            fridge=dict(d=3, h=8, door=4, tiers=4, plinth=0.6, head=1, handle=2, finish="Fin",
+                        why="the fridge wall across the back: 0.9 m deep, 2.4 m tall, 1.2 m glass doors, four shelves"),
+            split=2,           # goods facings per bay or door on every shelf
+            dispenser=dict(w=1.5, d=1.2, h=2, tray=0.4, tap=0.8,
+                           why="the ramen station's hot-water dispenser, 0.45 x 0.36 x 0.6 m, its tap 0.24 m up"),
+            ramen_shelves=[2.5, 4.5],   # cup-noodle shelves over the ramen counter, above its top (0.75 and 1.35 m)
+            ramen_gap=1.6,     # the clear height a cup-noodle shelf's goods stand in
+            till=_TILL,
+            gondola=dict(n=2, d=3, h=5, tiers=3, bay=4,
+                         why="two double-sided gondolas 0.9 m deep and 1.5 m tall (low, so the store reads open)"),
+            sign=dict(w=6, h=1.2, drop=2, why="an aisle sign 1.8 x 0.36 m hung 0.6 m under the ceiling"),
+            aisles=[["라면 과자", "NOODLES AND SNACKS"], ["생활 용품", "HOUSEHOLD GOODS"]],
+        ),
+        "noodle bar": dict(
+            floor="BlackStone", wall="Charcoal", ceiling="Charcoal", counter="Oak", stool=["Walnut", "Fin"],
+            kitchen=_COUNTER_D + _STAFF,   # the bar's kitchen face from the back wall: the range and the cook's strip
+            pots=dict(n=4, r=0.9, h=1.4, broth=0.3, why="stock pots 0.54 m across and 0.42 m tall"),
+            broth="Stew",      # the broth: the house's stew colour
+            preps=4,           # prep stations on the range's right half: trays, a board and knife, a utensil crock
+            toppings=["Greens", "Kimchi", "Pork", "Ceramic"],
+            hood=dict(z=8, d=3, why="the hood over the range from 2.4 m up to the ceiling, 0.9 m deep"),
+            ladles=dict(start=1, len=6, n=7, drop=0.5, handle=1.2, bowl=0.25,
+                        why="a ladle rail 1.8 m long under the hood's front with seven ladles"),
+            rack=dict(len=4, h=6, hanks=8, hank=0.3, drop=2.5,
+                      why="a noodle drying rack 1.2 m long and 1.8 m tall, its hanks 0.75 m long"),
+            noodles="Upholstery",
+            ledge=dict(d=1, h=1, why="the raised pass on the bar's kitchen side, 0.3 m deep and 0.3 m high"),
+            setting=1,         # a place setting this far in from the bar's front
+            cup=1,             # the water cup beside the utensil box
+            menu=dict(w=5, h=2.5, t=0.2, drop=1,
+                      items=[["잔치국수", "BANQUET NOODLES"], ["비빔국수", "SPICY MIXED NOODLES"],
+                             ["칼국수", "KNIFE-CUT NOODLES"], ["콩국수", "COLD SOY NOODLES"]],
+                      why="painted menu boards 1.5 x 0.75 m hung 0.3 m under the ceiling over the pass"),
+            menu_finish="Oak",
+            slats=dict(_SLATS, pitch=0.6, why="walnut slats 0.12 m wide, 0.06 m apart: a closer rhythm in the small bar"),
+            lanterns=3,        # lanterns over the bar: the shop's three lights
+            noren=dict(panels=3, h=3, finish="CharcoalWool", why="a noren of three panels 0.9 m long at the kitchen's way in"),
+            onggi=dict(n=3, r=0.9, h=2, why="onggi jars along the glass, 0.54 m across and 0.6 m tall, every other one small"),
+        ),
+        "tea shop": dict(
+            floor="Oak", wall="Upholstery", ceiling="Oak", skirting="Walnut", counter="Walnut", stool=["Walnut", "Fin"],
+            counter_len=10,    # the timber counter's length along the left wall (3 m)
+            shelf=dict(d=1.5, h=7, tiers=4, bay=3.4, why="the tea wall: 0.45 m deep, 2.1 m tall, four shelves of jars"),
+            jars=1,            # jars per bay on each shelf
+            jar_finishes=["Onggi", "Ceramic", "Stone"],
+            teaset=dict(tray=2, t=0.1, pot_r=0.35, pot_h=0.6, cups=3, cup_r=0.18, cup_h=0.3,
+                        why="a walnut tray 0.6 m square, a pot 0.21 m across, small cups"),
+            screen_h=7,        # the hanji screen's height (2.1 m)
+            table=dict(w=5, d=3, gap=0.2, why="a soban 1.5 x 0.9 m; cushions 0.06 m off its long sides"),
+            tables=2,
+            cushion="CharcoalWool",
+            garden=dict(d=1.5, moss=0.2, plants=5, stone=0.4, shrub=1.6, leaf=0.5,
+                        why="a window garden 0.45 m deep behind the glass: moss, stones and shrubs 0.5 m tall"),
+            slats=_SLATS,
+        ),
+        "flower shop": dict(
+            floor="Concrete", wall="Stone", ceiling="Concrete", counter="Oak", stool=["Walnut", "Fin"],
+            blooms=["MapleRed", "Kimchi", "Pork", "Ceramic", "Upholstery"],
+            bloom_fallback="Beef",   # MapleRed's stand-in until Context.Finish carries it: the deep red food tone
+            bucket=dict(h=1, r=0.45, stems=0.5, stem_h=1, bloom=0.4,
+                        why="a florist's bucket 0.27 m across and 0.3 m tall, stems 0.3 m, bloom heads 0.12 m"),
+            stand=dict(tiers=3, tread=1.5, rise=1, pitch=1.6,
+                       why="a three-step stand on each side wall, 0.45 m treads, 0.3 m rises, a bucket every 0.48 m"),
+            chiller=dict(len=9, d=3, h=8, door=3, tiers=3, plinth=0.6, head=1, handle=2, finish="Fin", split=1,
+                         why="a flower chiller 2.7 m long with 0.9 m glass doors and three shelves of buckets"),
+            till=_TILL,
+            table=dict(w=6, d=4, leg=0.4, shelf=1, roll=0.4,
+                       why="the work table 1.8 x 1.2 m at counter height, a shelf 0.3 m up, a paper roll on it"),
+            bouquet=5,         # stems laid on the work table
+            hanging=dict(n=4, drop=1, pot=1, trail=1.5,
+                         why="hanging plants: 0.3 m pots 0.3 m under the ceiling, foliage trailing 0.45 m (over the door head)"),
+        ),
+        "bookshop": dict(
+            floor="Walnut", wall="Stone", ceiling="Oak", counter="Walnut", shelves="Walnut", stool=["Walnut", "Fin"],
+            shelf_h=10,        # tall shelves: 3 m, the ladder's reach
+            shelf_d=1.5,       # 0.45 m deep
+            bay=6,             # uprights about 1.8 m apart
+            books=dict(w=(0.4, 1), h=(1, 1.7), n=4, gap=0.05,
+                       why="book spines 0.12 to 0.3 m thick and 0.3 to 0.5 m tall, four a shelf"),
+            counter_len=8,     # the counter on the right wall (2.4 m)
+            till=_TILL,
+            display=dict(w=6, d=3, inset=0.6, pitch=1.5, stack=2, t=(0.15, 0.3), book=(1, 1.4),
+                         why="a display table 1.8 x 0.9 m of books laid flat in stacks of two"),
+            nook=dict(set=1, table=1.5, why="the reading chair 0.3 m off the glass, a side table 0.45 m square"),
+        ),
+        "phone repair": dict(
+            floor="Charcoal", wall="Concrete", ceiling="Concrete", counter="Walnut", stool=["CharcoalWool", "Fin"],
+            bench=dict(start=3, len=12, mat=(4, 1.4), phone=(0.5, 1, 0.08), tools=5, tool=0.8, trays=3, tray=0.8,
+                       why="the workbench 3.6 m long: a mat 1.2 x 0.42 m, an opened phone, tools and parts trays"),
+            lamp=dict(base=0.4, h=3, head=0.6, why="a bench lamp 0.9 m tall reaching over the mat"),
+            bins=dict(z=2.5, d=1, rows=4, cols=8, h=0.6, finishes=["Charcoal", "Stone", "Fin"],
+                      why="parts bins over the bench, 0.18 m drawers in four rows"),
+            case=dict(d=2.5, h=_COUNTER_Z, base=1.2, why="the glass counter 0.75 m deep at counter height on a 0.36 m base"),
+            device=dict(pitch=1.2, rows=2, w=0.6, l=1.2, stand=0.15, t=0.08,
+                        finishes=["Hood", "Fin", "Stainless", "Ceramic"],
+                        why="phones on stands in two rows on both levels of the case"),
+            cases=dict(board=0.3, t=0.2, w=0.9, h=1.6, z0=1, z1=9, pitch=1.2, row=2,
+                       finishes=["Hood", "Fin", "Stone", "Oak", "Charcoal", "Ceramic", "Walnut"],
+                       why="a wall of phone cases 0.27 x 0.48 m on a board, 0.6 m rows"),
+            waiting=2,         # waiting stools by the left wall
+        ),
+    },
+)
+DETAIL_SHOPS["kinds"]["phone repair"]["cases"]["d"] = (DETAIL_SHOPS["kinds"]["phone repair"]["cases"]["board"]
+                                                       + DETAIL_SHOPS["kinds"]["phone repair"]["cases"]["t"])  # the case wall's depth
+
+_KIT_TEXT = (HERE.parent / "build" / "Kit.luau").read_text()
+
+
+def kit_scalar(name):
+    """A plain number of Kit.Detail in studio/build/Kit.luau."""
+    return float(re.search(r"^\t" + name + r" = (-?[\d.]+),", _KIT_TEXT, re.M).group(1))
+
+
+_FT = kit_scalar("FINISH_T")      # a floor finish and a wall lining's thickness
+_GT = kit_scalar("GLASS_T")
+_MD = 2 * _GT                     # Kit.Detail.MULLION_D: a mullion's depth, twice the glass
+
+
+def shop_inner(s):
+    """A shop's frame and the interior Shophouse.shop gives Shops.build (Shops.luau's terms): a along the street face
+    (left to right seen from the street), d inward, pt(a, d) its plan point; the inside faces a0, a1, d0, d1; the
+    linings' faces aL, aR, dB; the door opening; and the wall frames (u along a wall, v out from its face)."""
+    x0, y0, x1, y1 = s["rect"]
+    f = s["front"]
+    W, Dp = (x1 - x0, y1 - y0) if f in ("S", "N") else (y1 - y0, x1 - x0)
+    pt = {"S": lambda a, d: (x0 + a, y0 + d), "N": lambda a, d: (x1 - a, y1 - d),
+          "W": lambda a, d: (x0 + d, y1 - a), "E": lambda a, d: (x1 - d, y0 + a)}[f]
+    dx, dy = s["door"]
+    da = {"S": dx - x0, "N": x1 - dx, "W": y1 - dy, "E": dy - y0}[f]
+    B = DETAIL_BUILDINGS
+    if s["level"] == "sunken":
+        side, back, z0 = DETAIL_GROUND["market"]["unit_wall"], DETAIL_GROUND["market"]["wall"], SUNKEN_Z
+    else:
+        side, back, z0 = B["pier"], B["shop"]["wall"], 0
+    a0, a1, d0, d1 = side, W - side, B["reveal"] + _GT / 2 + _MD / 2, Dp - back
+    aL, aR, dB = a0 + _FT, a1 - _FT, d1 - _FT
+    walls = dict(back=lambda u, v: (u, dB - v), front=lambda u, v: (u, d0 + v),
+                 left=lambda u, v: (aL + v, u), right=lambda u, v: (aR - v, u))
+    return dict(pt=pt, a0=a0, a1=a1, d0=d0, d1=d1, aL=aL, aR=aR, dB=dB, z=z0 + _FT,
+                door=(da - B["door_w"], da + B["door_w"]), walls=walls)
+
+
+def shop_counter(kind, I):
+    """The keeper's counter Shops.luau builds (its source of truth): its wall, u0..u1 along it, v0..v1 out from it,
+    and the staff's strip behind it (v range), where the keeper stands at the middle."""
+    Q = DETAIL_SHOPS
+    S = Q["kinds"][kind]
+    cd, st, ai = Q["counter_d"], Q["staff"], Q["aisle"]
+    if kind == "convenience store":   # the till on the right wall, in front of its goods wall
+        u0, v0 = I["d0"] + ai, Q["shelf"]["d"] + st
+        return dict(wall="right", u0=u0, u1=u0 + S["till"]["len"], v0=v0, v1=v0 + cd, strip=(Q["shelf"]["d"], v0))
+    if kind == "tea shop":            # the timber counter on the left wall, in front of the tea wall, at the back
+        v0 = S["shelf"]["d"] + st
+        return dict(wall="left", u0=I["dB"] - S["counter_len"], u1=I["dB"], v0=v0, v1=v0 + cd,
+                    strip=(S["shelf"]["d"], v0))
+    if kind == "noodle bar":          # the bar facing the open kitchen; the cook between it and the range
+        return dict(wall="back", u0=I["aL"] + st, u1=I["aR"], v0=S["kitchen"], v1=S["kitchen"] + cd,
+                    strip=(cd, S["kitchen"]))
+    if kind == "flower shop":         # on the back wall right of the chiller, between the side walls' stands
+        edge = S["stand"]["tiers"] * S["stand"]["tread"]
+        u0 = I["aL"] + edge + ai + S["chiller"]["len"] + ai / 2
+        return dict(wall="back", u0=u0, u1=I["aR"] - edge - ai / 2, v0=st, v1=st + cd, strip=(0, st))
+    if kind == "bookshop":            # on the right wall, an aisle short of the back shelves
+        u1 = I["dB"] - S["shelf_d"] - ai
+        return dict(wall="right", u0=u1 - S["counter_len"], u1=u1, v0=st, v1=st + cd, strip=(0, st))
+    if kind == "phone repair":        # the glass counter across the shop, the strip between it and the bench's stool
+        v0 = cd + st + plan_scalar("BAR_STOOL_SET")
+        return dict(wall="back", u0=I["aL"] + st, u1=I["aR"] - S["cases"]["d"] - ai, v0=v0, v1=v0 + S["case"]["d"],
+                    strip=(v0 - st, v0))
+    raise KeyError(kind)
+
+
+def shop_keepers(bld):
+    """KEEPERS: per enterable shop (by kind) its keeper's spot behind the counter (plan x, y, at the strip's middle
+    and the counter's middle), the point it faces (across the counter, half an aisle out), its level and floor
+    height above the street, and the counter in its wall frame (Shops.luau builds the counter there)."""
+    out = {}
+    for b in bld:
+        if not b.get("shop"):
+            continue
+        s = dict(b["shop"], front=b["front"], level=b["level"])
+        I = shop_inner(s)
+        c = shop_counter(s["kind"], I)
+        w = I["walls"][c["wall"]]
+        um = (c["u0"] + c["u1"]) / 2
+        at = I["pt"](*w(um, sum(c["strip"]) / 2))
+        faces = I["pt"](*w(um, c["v1"] + DETAIL_SHOPS["aisle"] / 2))
+        out[s["kind"]] = dict(at=at, faces=faces, level=s["level"], z=I["z"],
+                              counter={k: c[k] for k in ("wall", "u0", "u1", "v0", "v1")}, inner=I, c=c)
+    return out
+
+
+def check_keepers(bld):
+    print("\nE. shop keepers (step E: Shops.luau; DistrictPlan.KEEPERS)")
+    ok = True
+    clear = DETAIL_SHOPS["keeper_clear"]
+    for kind, k in shop_keepers(bld).items():
+        I, c = k["inner"], k["c"]
+        w = I["walls"][c["wall"]]
+        um, vm = (c["u0"] + c["u1"]) / 2, sum(c["strip"]) / 2
+        a, d = w(um, vm)
+        inside = I["aL"] + clear <= a <= I["aR"] - clear and I["d0"] + clear <= d <= I["dB"] - clear
+        # behind the counter, clear of it and of whatever bounds the strip on the other side (a wall, the shelving,
+        # the range, the bench), and off the customers' way in (the door's opening, its leaves and an aisle in)
+        strip = min(vm - c["strip"][0], c["strip"][1] - vm) >= clear - 1e-9 and c["u1"] - c["u0"] >= 2 * clear
+        behind = vm < c["v0"]
+        lo, hi = I["door"]
+        leaf = (hi - lo) / 2
+        door = lo - leaf <= a <= hi + leaf and d <= I["d0"] + DETAIL_SHOPS["aisle"]
+        good = inside and strip and behind and not door
+        ok &= report(good, f"{kind}: keeper at ({k['at'][0]:.1f}, {k['at'][1]:.1f}) behind the {c['wall']} counter, "
+                           f"{clear} clear each side of its strip, off the way in")
+    return ok
+
 
 # --- street furniture ---------------------------------------------------------------
 FURNITURE_STEP = dict(tree=24, lamp=36, bench=72, bin=72, bollard=0)
@@ -2308,6 +2556,18 @@ def g_split_long(r, axis_max):
 PIT = (min(u[0] for u in MARKET_UNITS), SUNKEN[1], max(u[2] for u in MARKET_UNITS), SUNKEN[3])
 
 
+def g_pavilions():
+    """Step B's street lobby pavilions (DETAIL_BUILDINGS lobby): w wide, proj deep off each near tower's lobby face."""
+    L = DETAIL_BUILDINGS["lobby"]
+    out = []
+    for n in NEAR:
+        x, y = lobby_point(n)
+        w, p = L["w"], L["proj"]
+        out.append(dict(N=(x - w / 2, y, x + w / 2, y + p), S=(x - w / 2, y - p, x + w / 2, y),
+                        E=(x, y - w / 2, x + p, y + w / 2), W=(x - p, y - w / 2, x, y + w / 2))[LOBBY_FACE[n]])
+    return out
+
+
 def g_district_bounds():
     rs = [b["rect"] for b in BLOCKS] + list(edge_strips().values()) + list(roadways().values())
     r = (min(q[0] for q in rs), min(q[1] for q in rs), max(q[2] for q in rs), max(q[3] for q in rs))
@@ -2835,8 +3095,8 @@ def g_escalators(bld):
     ew = G["esc"]["w"]
     run = DECK_Z * TREAD
     lots = [b["rect"] for b in bld if b["level"] == "street"]
-    hard = list(roadways().values()) + lots + [s[1] for s in STAIRS] + [PIT, POOL, SHELTER]
-    hard += [r for _, r in sidewalk_rects()] + list(edge_strips().values())
+    hard = list(roadways().values()) + lots + [s[1] for s in STAIRS] + [PIT, POOL, SHELTER] + g_pavilions()
+    sidewalks = [r for _, r in sidewalk_rects()] + list(edge_strips().values())
     hard += [c for nd in NODES.values() for _, c, _ in crosswalks(nd)]
     out = {}
 
@@ -2846,16 +3106,25 @@ def g_escalators(bld):
         n = max(1, int(math.dist(a[:2], b[:2])))
         return any(contains(c, a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n + 1))
 
+    def lands(c, hi, deck):
+        """c's high end lies on deck's facing edge, its whole width on it."""
+        e = dict(N=c[3], S=c[1], E=c[2], W=c[0])[hi]
+        f = dict(N=deck[1], S=deck[3], E=deck[0], W=deck[2])[hi]
+        lo, up = (c[0], c[2]) if hi in "NS" else (c[1], c[3])
+        d0, d1 = (deck[0], deck[2]) if hi in "NS" else (deck[1], deck[3])
+        return abs(e - f) < 1e-6 and d0 - 1e-6 <= lo and up <= d1 + 1e-6
+
     def clear(c, hi, deck, taken):
-        land = stair_landing(("", c, hi, "", ""), "high")
-        if not overlaps(grow(land, 1e-6), deck) or any(overlaps(c, q) for q in hard + taken):
+        if not lands(c, hi, deck) or any(overlaps(c, q) for q in hard + taken):
             return False
-        for _, al in ALLEYS:            # an alley it stands in keeps its minimum width
-            if overlaps(c, al):
-                i = inter(c, al)
-                left = narrow(al) - (i[3] - i[1] if al[2] - al[0] > al[3] - al[1] else i[2] - i[0])
-                if left < MIN_WIDTH["alley"]:
-                    return False
+        # a sidewalk or alley it stands in keeps its minimum width beside it
+        for kind, rs in (("sidewalk", sidewalks), ("alley", [r for _, r in ALLEYS])):
+            for al in rs:
+                if overlaps(c, al):
+                    i = inter(c, al)
+                    left = narrow(al) - (i[3] - i[1] if al[2] - al[0] > al[3] - al[1] else i[2] - i[0])
+                    if left < MIN_WIDTH[kind]:
+                        return False
         if any(crosses(c, a, b) for a, b in walks):
             return False
         top = G["esc"]["land"]
@@ -3072,7 +3341,7 @@ def g_column_free(x, y, esc, bld):
     bad = list(roadways().values())
     bad += [c for nd in NODES.values() for _, c, _ in crosswalks(nd)]
     bad += [st[1] for st in STAIRS] + [e[0] for e in esc.values()] + [b["rect"] for b in bld if b["level"] == "street"]
-    bad += list(tower_rects().values()) + [PIT, POOL, SHELTER]
+    bad += list(tower_rects().values()) + [PIT, POOL, SHELTER] + g_pavilions()
     on_median = any(contains(grow(m, -G["curb_w"] - r), x, y) for m in medians())
     if on_median:
         bad = [q for q in bad if q not in roadways().values()]
@@ -3244,7 +3513,7 @@ def g_furniture(bld, esc, cols):
     plan = furniture()
     # what this step adds on the walks: no plan point may stand on it
     hard = [grow(e[0], 2) for e in esc.values()] + [(c[0] - 3, c[1] - 3, c[0] + 3, c[1] + 3) for c in cols]
-    hard += [grow(st[1], 2) for st in STAIRS] + [grow(SHELTER, 2)]
+    hard += [grow(st[1], 2) for st in STAIRS] + [grow(SHELTER, 2)] + [grow(r, 2) for r in g_pavilions()]
     avoid = [grow(r, 4) for nd in NODES.values() for _, r, _ in crosswalks(nd)]
     avoid += [grow(SHELTER, 4)] + [grow(r, 6) for _, r in forecourts()] + [grow(FORECOURT, -1)] + hard
     plan = [(k, p) for k, p in plan if not any(contains(a, *p) for a in hard)]
@@ -3322,18 +3591,20 @@ def g_furniture(bld, esc, cols):
                         out["bollard"].append([round(p[0], 2), round(p[1], 2)])
     # planters flank each near tower's forecourt at the lobby; a bike rack on each forecourt
     Pl = G["planter"]
+    off = DETAIL_BUILDINGS["lobby"]["proj"] + Pl["l"]       # past the lobby pavilion
     for n, r in forecourts():
         lx, ly = lobby_point(n)
-        if r[2] - r[0] < r[3] - r[1]:
-            yy = ly + (Pl["l"] if ly < r[3] - 1e-6 else -Pl["l"]) if False else (r[1] + Pl["l"] if abs(ly - r[1]) < 1e-6 else r[3] - Pl["l"])
+        dx, dy = dict(N=(0, 1), S=(0, -1), E=(1, 0), W=(-1, 0))[LOBBY_FACE[n]]   # out from the lobby face
+        if dx == 0:
+            yy = ly + dy * off
             for xx in (r[0] + Pl["w"], r[2] - Pl["w"]):
                 out["planter"].append([round(xx, 2), round(yy, 2), 0, 1])
-            out["rack"].append([round(r[0] + Pl["w"], 2), round((r[1] + r[3]) / 2, 2), 0, 1])
+            out["rack"].append([round(r[0] + Pl["w"], 2), round(ly + dy * (off + Pl["l"]), 2), 0, 1])
         else:
-            xx = r[0] + Pl["l"] if abs(lx - r[0]) < 1e-6 else r[2] - Pl["l"]
+            xx = lx + dx * off
             for yy in (r[1] + Pl["w"], r[3] - Pl["w"]):
                 out["planter"].append([round(xx, 2), round(yy, 2), 1, 0])
-            out["rack"].append([round((r[0] + r[2]) / 2, 2), round(r[1] + Pl["w"], 2), 1, 0])
+            out["rack"].append([round(lx + dx * (off + Pl["l"]), 2), round(r[1] + Pl["w"], 2), 1, 0])
     out["rack"].append([SHELTER[0] - G["rack"]["l"], (SHELTER[1] + SHELTER[3]) / 2, 1, 0])
     out["bin"].append([SHELTER[2] + G["bin"]["w"] * 2, (SHELTER[1] + SHELTER[3]) / 2, 0, -1])
     return out
@@ -3385,10 +3656,14 @@ def check_ground(bld):
     nl = len(g["furniture"]["lamp"])
     print(f"    street lamps: {nl} (one per {walk_len / nl:.0f} of block sidewalk; edge strips at {G['lamp']['edge_step']})")
     print(f"    escalators: " + ", ".join(f"{k} {v[0]} up {v[1]}" for k, v in g["esc"].items()))
-    under = [n for n, r, hi in [(st[0], st[1], st[2]) for st in STAIRS if st[4] == "deck"] +
-             [(k, v[0], v[1]) for k, v in g["esc"].items()] if any(overlaps(r, d) for _, d, _ in DECK)]
-    if under:
-        print(f"    note: these reach under the deck's edge (their top step overlaps its slab): {', '.join(under)}")
+    under = [n for n, r in [(st[0], st[1]) for st in STAIRS] + [(k + " escalator", v[0]) for k, v in g["esc"].items()]
+             if any(overlaps(r, d) for _, d, _ in DECK)]
+    ok &= report(not under, "no stair or escalator reaches under a deck span (each meets its deck edge flush)" +
+                 ("" if not under else ": " + ", ".join(under)))
+    pav = [k for k, pts in g["furniture"].items() for q in pts if any(contains(r, q[0], q[1]) for r in g_pavilions())]
+    pav += ["column" for c in g["deck"]["cols"] if any(contains(grow(r, G["col_r"]), c[0], c[1]) for r in g_pavilions())]
+    ok &= report(not pav, "nothing of the ground stands in a street lobby pavilion (step B's)" +
+                 ("" if not pav else ": " + ", ".join(pav)))
     return ok
 
 
@@ -3898,7 +4173,12 @@ def export_luau(path_out, bld, furn):
                     level=b["level"], building=i + 1) for i, b in enumerate(bld) if b.get("shop")],
         STOREY=dict(ground=GROUND_STOREY, upper=FLOOR),
         DETAIL_BUILDINGS=DETAIL_BUILDINGS,
+        DETAIL_SHOPS=DETAIL_SHOPS,
+        KEEPERS={n: dict(at=rr(k["at"]), faces=rr(k["faces"]), level=k["level"], z=r1(float(k["z"])),
+                         counter={q: (r1(float(v)) if q != "wall" else v) for q, v in k["counter"].items()})
+                 for n, k in shop_keepers(bld).items()},
         TRIM_BACK=TRIM_BACK,
+        REACH=REACH,
         FURNITURE={k: [rr(p) for q, p in furn if q == k] for k in sorted({q for q, _ in furn})},
         CAR_TYPES={k: dict(len=v["len"], wid=v["wid"], h=v["h"]) for k, v in CAR_TYPES.items()},
         MOTION=dict(accel=ACCEL, decel=DECEL, follow_lag=FOLLOW_LAG, rest_gap=REST_GAP, overhang=list(OVERHANG)),
@@ -3951,6 +4231,7 @@ def main():
     ok &= check_clearance()
     ok &= check_ground(bld)
     ok &= check_car_kit()
+    ok &= check_keepers(bld)
     est = estimate(bld, furn)
     nb = len([b for b in bld if b["tag"] != "edge"])
     ne = len([b for b in bld if b["tag"] == "edge"])

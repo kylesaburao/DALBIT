@@ -234,7 +234,12 @@ end
 local Kit = load(kitSrc, "Kit", { Parent = { Plan = "Plan" } }, function()
 	return Plan
 end)
-local Context = { Plan = ContextPlan, Finish = {} }
+-- Context's finishes as stand-ins: any entry is a material and a colour
+local Context = { Plan = ContextPlan, Finish = setmetatable({}, {
+	__index = function()
+		return { "Material", { R = 0, G = 0, B = 0 } }
+	end,
+}) }
 local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit }
 local parent = setmetatable({}, {
 	__index = function(_, k)
@@ -269,6 +274,10 @@ end
 
 local family, kinds, lights, locked, unlockedStruct, seats, models = {}, {}, 0, 0, {}, 0, 0
 local biggest, lampsLocked, lampsBad = 0, 0, 0
+-- the band of world heights round GROUND_Z the district's parts may stand in (b1's bound: the market's
+-- floor and the ground plate below the street, the deck's guards and the signal arms above)
+local BAND = { -20, 100 }
+local outside, firstOutside = 0, nil
 for _, model in folder:GetChildren() do
 	models += 1
 	local kind = string.match(model.Name, "^(%a+)")
@@ -278,6 +287,12 @@ for _, model in folder:GetChildren() do
 		for _, d in chunk:GetDescendants() do
 			if isPart(d.ClassName) then
 				n += 1
+				-- every part stands at the ground: world Y within the district's band round GROUND_Z
+				local y = d.CFrame.Position.Y
+				if y < DistrictPlan.GROUND_Z + BAND[1] or y > DistrictPlan.GROUND_Z + BAND[2] then
+					outside += 1
+					firstOutside = firstOutside or d:GetFullName() .. " at Y " .. y
+				end
 				if d.Locked then
 					locked += 1
 				end
@@ -335,6 +350,8 @@ end
 print(string.format("models %d, largest chunk %d parts, lights %d, seats %d, locked parts %d, signal lamps %d",
 	models, biggest, lights, seats, locked, tags[DistrictPlan.TRAFFIC.lamp_tag] or 0))
 check(biggest <= DistrictPlan.GROUND.D.chunk, "every chunk holds at most D.chunk parts")
+check(outside == 0, "every part's world Y lies within GROUND_Z - 20 .. GROUND_Z + 100" ..
+	(firstOutside and " (" .. outside .. " outside, e.g. " .. firstOutside .. ")" or ""))
 check(lampsLocked == 0, "the signal lamps are unlocked")
 check(lampsBad == 0, "every signal lamp carries Node, Phase, Approach, Colour and LitColor")
 if #failures > 0 then

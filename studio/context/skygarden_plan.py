@@ -1181,12 +1181,12 @@ def check_drops():
             worst, where = float(d[k]), (k[0] * G, k[1] * G)
     ok = report(worst < 2 * RISER - 1e-6, f"inside the guard no drop reaches {2 * RISER:g} (largest {worst:g}"
                                           + (f" at {where}" if worst >= 2 else "") + "): no inner guards needed")
-    # the junction's deck is decor (no collision): every point inside the guard stands on a built surface but the
+    # every point inside the guard has a finished surface over the junction's bare deck (FT below the floor), but the
     # core and the columns (their round, and the collar strips' slivers within a strip's width of it)
     hole = np.isnan(h) & in_rect((GUARD, GUARD, PLATE - GUARD, PLATE - GUARD)) & ~in_rect_open(CORE)
     for c in COLS:
         hole &= np.hypot(GX - c[0], GY - c[1]) > COL_CLEAR + COLLAR_STEP
-    ok &= report(not hole.any(), f"every point inside the guard has a collidable surface ({int(hole.sum())} uncovered)")
+    ok &= report(not hole.any(), f"every point inside the guard has a finished surface ({int(hole.sum())} uncovered)")
     edge = np.concatenate([h[int(GUARD / G), :], h[-1 - int(GUARD / G), :], h[:, int(GUARD / G)], h[:, -1 - int(GUARD / G)]])
     top = np.nanmax(edge)
     ok &= report(GUARD_TOP - top >= GUARD_H - 1e-6,
