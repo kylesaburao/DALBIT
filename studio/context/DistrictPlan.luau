@@ -1588,6 +1588,7 @@ return {
 		shop = {
 			services = {"sprinkler", "detector", "speaker", "diffuser"},
 			service_pitch = 8.0,
+			service_lines = {0.25, 0.75},
 			tile = 1,
 			tile_h = 7,
 			mat = {4, 2.5},
