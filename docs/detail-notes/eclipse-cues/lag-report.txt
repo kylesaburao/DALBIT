@@ -1,0 +1,31 @@
+The drop lights trail the music by about 0.3-0.6 s (0.15-1.0 s overall); the logged run's median is 530 ms. Files are under studio/build.
+
+**Where the lag comes from**
+- **Source:** `AudioAnalyzer.RmsLevel` on the same player the client hears (ClubRig.client.luau:264-270, 330), so the music sync (Kit.luau:639) adds nothing.
+- **Averages:** fast 0.6 s at any frame rate (Kit:1420, ClubRig:322, 344), slow 4 s (Kit:1422).
+- **Crossing 1.2× slow** (Kit:1423), from my 60 fps simulation of a step from L to kL:
+  - 2×: 167 ms steady, 170-375 ms with a 120 BPM kick.
+  - 1.5×: 450 ms steady, 580-910 ms with the kick.
+  - 1.3× or less: never fires.
+  - A gradual rise fires partway up.
+- **After detection:** strobes and the wash cut land the same frame (ClubRig:349-363, 387-390). Lasers reach 25% after about 100 ms (Kit:1410, ClubRig:370). Plus a frame (17 ms).
+- **Bursts (peaks):** they also wait for the swell gate (Kit:1431, ClubRig:354), 0.5-1.4 s.
+
+**Measured** (5c1-tools/laser/laserlog.csv): 7 drops, 130-600 ms after the first loud sample (±130 ms). Other docs record only burst rates.
+
+**(a) Tighten:** Kit values and a rebuild (Build.luau:3159).
+- On a one-track log replay, fast 0.3 s with ratio 1.4: about 110 ms median, 1.8 drops a minute, no extra triggers. Two drops still land 0.3 s and 1.0 s late.
+- It breaks the "longer than a beat" rule (Kit:1420).
+- At ratio 1.2: 18 extra triggers, which swallow real drops through the cooldown (Kit:1427).
+
+**(b) Cue maps:** exact to a frame.
+- Read the player's `Track` attribute (sound/Playlists.luau:106) and `TimePosition`, not the server clock, which can be 0.5 s off. Skip a cue on any jump over 0.25 s (a seek).
+- Cues live as strings in Kit.ClubLife.Client (Kit:4775): new times need no rebuild. Unmapped tracks fall back to loudness.
+- Finding the times: a 24-min log of the five tracks in turn, or 6 min in parallel if muted players report levels.
+
+**Look-ahead:**
+- A muted player runs 1.2 s ahead with its own analyzer. On a detection, the rig finds the onset in that buffer and fires then, which cancels the spread.
+- Cost: ClubRig code (re-seeks, the next-track hand-off), one more audio stream and a rebuild.
+- Untested: whether an analyzer-only player reports levels. A 5-minute Play check settles it.
+
+**Recommendation:** run that check. If it passes, use look-ahead. If not, use cue maps. Skip (a).
