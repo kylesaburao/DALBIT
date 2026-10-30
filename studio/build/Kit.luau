@@ -5356,9 +5356,11 @@ Kit.Streets = {
 	CrossLevel = "street",      -- the level their crossings are on (a DistrictPlan.LEVELS key)
 	Tick = 0.5,                 -- seconds between moves of the walkers without bodies, and between curb checks
 	StreamTick = 1,             -- seconds between the checks of which walkers have bodies
-	InMargin = 32,              -- studs past the client's streaming radius (workspace.StreamingTargetRadius) where a
-	                            -- walker gains its body: no client streams it there yet, so it appears as the district
-	                            -- streams in
+	StreamRadius = 1024,        -- studs: the client's streaming radius. It mirrors Workspace.StreamingTargetRadius, which
+	                            -- scripts can't read. docs/ops/release-check.md (settings table) records the property as
+	                            -- the default, and 1024 is Roblox's default; the release check confirms it from Properties
+	InMargin = 32,              -- studs past StreamRadius where a walker gains its body: no client streams it there
+	                            -- yet, so it appears as the district streams in
 	OutMargin = 96,             -- studs further where it loses its body: a player pacing at the edge does not churn
 	                            -- bodies
 	SegmentStep = 48,           -- studs per path piece along a leg: short paths re-plan cheaply round the market stalls

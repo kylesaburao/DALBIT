@@ -29,6 +29,9 @@ Context.Finish = {
 	-- the Sky Garden's autumn maples (the user's yes, round 3 Q11, 2026-10-30): a deep danpung red, muted toward brown
 	-- so it reads as leaves at dusk, in Foliage's leafy material
 	MapleRed = { M.LeafyGrass, rgb(150, 50, 34) },
+	-- the Sky Garden pool's water (the user's yes, brief 15 section 1f item 15): a dark green-blue glass, part clear so the
+	-- slate basin shows below and the pool reads as water at night
+	GardenWater = { M.Glass, rgb(34, 62, 66), Transparency = 0.4, Reflectance = 0.2 },
 	-- the lit windows' warm glow at night (the user, DECISIONS 5d-24): never built; each client's CityLights blends
 	-- the Lit panels toward its colour from Blue to Night (Kit.Atmosphere.CityGlow), so the snapshot doesn't change
 	NightGlow = { M.Neon, rgb(255, 190, 120) },

@@ -1151,7 +1151,7 @@ return {
 			coffers = {4, 5},
 			lit = {2, 3},
 			front_bay = 8,
-			doors = 2,
+			leaves = 2,
 			desk = {12.0, 2.5},
 			desk_off = 14,
 			desk_set = 24,

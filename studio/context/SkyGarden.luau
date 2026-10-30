@@ -30,7 +30,7 @@ local F = {
 	Paving = P.Paving, Granite = P.Stone, Stone = P.Stone, Fill = P.Concrete, Moss = toned(P.Lawn, SG.TONE.moss),
 	Shoe = P.Stone, Glass = P.Glass, Rail = P.Brass, Nosing = P.Brass,
 	DeckFrame = P.Walnut, DeckBoard = P.Oak,
-	Rim = P.BlackStone, Basin = P.BlackStone, Water = P.Water,
+	Rim = P.BlackStone, Basin = P.BlackStone, Water = Context.Finish.GardenWater,
 	Timber = P.Walnut, Maru = P.Oak, Roof = P.BlackStone, Giwa = P.Charcoal, Lantern = P.Fabric,
 	Cushion = Kit.Finish.Upholstery,
 	Scope = P.Brass, ScopeStand = P.Fin, PlatePanel = P.Hood, PlateText = P.Ceramic, BenchLeg = P.Stone, Slat = P.Oak,
