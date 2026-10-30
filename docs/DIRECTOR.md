@@ -119,7 +119,7 @@ The rules for the place, which every session follows, are in
 `docs/BUILDER.md` ("Using Roblox Studio"). These rules add to them for the
 director:
 
-- **Rojo is the director's** (the user, 2026-10-30: "You should hold ROJO open rather than delegating because if b1 doesn't need it, then it decides to shutdown then my intent was not met."): the director keeps `rojo serve` running at all times (by default from the main checkout) and repoints it on a builder's `ROJO SERVE <path>`. It is the director's only write path into the place.
+- **Rojo is the director's** (the user, 2026-10-30: "You should hold ROJO open rather than delegating because if b1 doesn't need it, then it decides to shutdown then my intent was not met."): the director keeps `rojo serve` running at all times from the main checkout and never stops or repoints it for a builder (the user, 2026-10-30: "DO NOT LET BUILDER ASK YOU TO STOP. BUILDERS WORK ON WORKTREE, THEN THEIR CHANGES ARE MERGED INTO MAIN"); builders merge their worktree branch into main to go live. It is the director's only write path into the place.
 - **Read only.** Apart from Rojo, the director never writes to the place, never enters Play
   mode, and never changes the place's settings, Lighting or camera mode. It
   keeps this rule even to fix something small. Fixes go to the holding
