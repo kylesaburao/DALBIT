@@ -75,3 +75,6 @@ Report to the director with the part totals against the cap and the commit hash.
 
 ## 1e. Round 4 (the user, 2026-10-30)
 13. Signal lamps: **new signal colours** (against rec: reuse Kimchi, Gold and ExitGreen): SignalRed, SignalAmber and SignalGreen added to Context.Finish at standard traffic-signal hues (the user's yes), lit as Neon on the active phase only; Kimchi, Gold and ExitGreen keep their single uses.
+
+## 1f. The lift ride's feel (the user, 2026-10-30)
+14. "Please add a camera rumble/shake effect to elevator." Client-side for the local rider only: a small departure jolt after the doors shut, a low rumble through the ride, a gentle settle bump before the doors open; subtle smoothed camera offset and roll, ramping with the hum, stronger on long rides; values in Kit.Lifts; applied after the camera update so it never fights the player's camera, removed cleanly at the ride's end. By b1 in 5o, judged in the lean Play run.
