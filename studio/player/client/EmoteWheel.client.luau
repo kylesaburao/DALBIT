@@ -16,7 +16,7 @@
 -- loaded once and played at Priority, looped as the List says; a default emote goes through Humanoid:PlayEmote and the
 -- track it starts is caught from the Animator, so it ends the same way. One emote at a time. It ends when the character's
 -- flat root speed is over StopSpeed, when its Humanoid enters a StopStates state, when it finishes, or at respawn.
--- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.EmoteWheel. Mirror of studio/player/EmoteWheel.client.luau
+-- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.EmoteWheel. Mirror of studio/player/client/EmoteWheel.client.luau
 -- in the project folder.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")

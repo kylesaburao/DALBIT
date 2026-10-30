@@ -28,7 +28,7 @@ below is from it, by id).
 | Grill sizzle (5d-11) | `Kit.Sound.Sizzle`, `Kit.Sound.sizzleName`; `Build.luau` Tables.grills and Systems.Sound (chunks `Sizzle_Main`, `Sizzle_Lower`); `Furniture.seatResponse(m, sizzle)` (the table's Sizzle attribute); `SeatResponse.server.luau` | written |
 | Walla (5d-11) | `Kit.Sound.Walla`; faded sounds in Dining, Hwa, Umbra; `studio/sound/Ambience.luau` | written |
 | The city at the portal (5d-12) | zone City; `Kit.Sound.TaxiHum`; `Context.taxis` (attributes); `TaxiMotion.client.luau` | written |
-| Footsteps (5d-9) | `Kit.Sound.Footsteps`; `Ambience.luau` publishes it; `studio/sound/Footsteps.client.luau` | written |
+| Footsteps (5d-9) | `Kit.Sound.Footsteps`; `Ambience.luau` publishes it; `studio/sound/client/Footsteps.client.luau` | written |
 | Doors (5d-17) | `Kit.Sound.Doors`; `Walls.swing(..., sound)`; `DoorSwing.server.luau` | written |
 | Lift, kitchen, fire, record (5d-17; nothing on sitting, 5d-20) | zones Lift, Kitchen, Fire, Record; `Ambience.luau` | written |
 | Rain (5d-15) | zones Rain, RainLower; `Kit.Sound.Rain`; `Ambience.luau` with the sky's `RainLevel` | written |
