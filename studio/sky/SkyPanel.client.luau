@@ -11,7 +11,7 @@
 -- attributes, never the tap.
 -- Look: the dance HUD's own (studio/club/DanceHud.client.luau, docs/detail-notes/6e-hud-design.md), every number,
 -- colour and the font read from ReplicatedStorage.ClubLife (Kit.ClubLife.Client): a dark disc with a thin LED rim
--- ("하늘" over "SKY"), a near-black glass panel with an LED hairline, tracked-capital headings, pill chips with the
+-- (its label Kit.Atmosphere.Panel.Title, the panel's first heading too), a near-black glass panel with an LED hairline, tracked-capital headings, pill chips with the
 -- violet accent for the cue in force only, the same 8-px grid, fade and UIScale by viewport height. The chips'
 -- order and the jumps' columns come from SkySync's Panel Configuration (Kit.Atmosphere.Panel); the other sky cues
 -- share one row, as do the rain cues. The panel is as wide as its widest set, each chip there as wide as that
@@ -48,6 +48,7 @@ end
 local KEYS = string.split(panelCfg:GetAttribute("Keys"), ",")
 local CUES = string.split(panelCfg:GetAttribute("Cues"), ",")
 local RAIN_CUES = string.split(panelCfg:GetAttribute("RainCues"), ",")
+local TITLE: string = panelCfg:GetAttribute("Title") -- the disc's label and the first heading
 
 local panelColor, ledColor, accent = cfg("PanelColor"), cfg("LedColor"), cfg("AccentColor")
 local stroke: number = cfg("StrokeThickness")
@@ -140,7 +141,8 @@ local function tween(inst, goal)
 	TweenService:Create(inst, fade, goal):Play()
 end
 
--- The disc: the dance disc's form, one ButtonSize + ButtonGap above its spot. "하늘" over "SKY", a thin rim.
+-- The disc: the dance disc's form, one ButtonSize + ButtonGap above its spot. Its label is the panel's first
+-- heading (TITLE) in the heading's style, one line; a thin rim.
 local toggle = Instance.new("TextButton")
 toggle.Text = ""
 toggle.AutoButtonColor = false
@@ -154,17 +156,7 @@ corner(toggle, ROUND)
 toggle.Parent = gui
 local rim = hairline(toggle)
 rim.Transparency = 0
-local toggleList = Instance.new("UIListLayout")
-toggleList.HorizontalAlignment = Enum.HorizontalAlignment.Center
-toggleList.VerticalAlignment = Enum.VerticalAlignment.Center
-toggleList.SortOrder = Enum.SortOrder.LayoutOrder
-toggleList.Parent = toggle
-local toggleKo = label(toggle, "하늘", UDim2.new(), cfg("ToggleTextSize"))
-toggleKo.AutomaticSize = Enum.AutomaticSize.XY
-toggleKo.LayoutOrder = 1
-local toggleEn = label(toggle, "SKY", UDim2.new(), labelText)
-toggleEn.AutomaticSize = Enum.AutomaticSize.XY
-toggleEn.LayoutOrder = 2
+label(toggle, tracked(TITLE), UDim2.fromScale(1, 1), labelText)
 
 -- Each set's columns: the jumps KeyColumns to a row; the other sky cues one row, as the rain cues.
 local keyCols: number = panelCfg:GetAttribute("KeyColumns")
@@ -302,7 +294,7 @@ local function chips(parent, cues: { string }, columns: number, attribute: strin
 	return out
 end
 
-row(section(), "Staff", "하늘 SKY")
+row(section(), TITLE, "하늘 SKY")
 rule()
 local timeBox = section()
 local timeNow = row(timeBox, "Time", "")

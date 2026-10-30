@@ -1614,8 +1614,8 @@ Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.
 The server asks Player:IsInGroup once per player and keeps the answer for the
 session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
-panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc,
-"하늘" over "SKY", sits on the right edge (in ECLIPSE directly above the
+panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
+labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge (in ECLIPSE directly above the
 dance disc) and opens the panel to its left, in the dance HUD's look and
 spacing, in three columns (DECISIONS 5d-31): STAFF over 하늘 SKY; TIME, the
 jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON GOLDEN over SUNSET BLUE
