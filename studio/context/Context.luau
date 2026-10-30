@@ -20,6 +20,9 @@ Context.Finish = {
 	TowerGlass = { M.Glass, rgb(74, 76, 78), Reflectance = 0.15 }, -- opaque dark curtain wall
 	SlabEdge = { M.Concrete, rgb(176, 170, 160) },                 -- floor-plate edges
 	TaxiBody = { M.SmoothPlastic, rgb(222, 216, 206) },
+	-- the lit windows' warm glow at night (the user, DECISIONS 5d-24): never built; each client's CityLights blends
+	-- the Lit panels toward its colour from Blue to Night (Kit.Atmosphere.CityGlow), so the snapshot doesn't change
+	NightGlow = { M.Neon, rgb(255, 190, 120) },
 }
 local F = Context.Finish
 -- Signature-tower finishes, approved by the user (2026-10-28) as starting values to be judged in

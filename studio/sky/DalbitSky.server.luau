@@ -9,13 +9,16 @@
 -- by their index) and each value an attribute of its own name. It also carries the floor heights from Plan in world
 -- space, LowerTop (Plan.Z_LOWER_CEIL) and MainEye (Plan.Z_MAIN + Plan.AVATAR_H, a standing avatar's top, as Plan
 -- has no eye height), between which SkyCycle blends the lower floor's exposure into the main floor's. Every value is
--- set before SkySync is parented, and every key is checked to carry Golden's groups and properties. Cues
--- (Kit.Atmosphere.Cues) and Panel (Kit.Atmosphere.Panel) are child Configurations too, for the sky panel, and the
--- staff's RemoteEvent (Kit.Atmosphere.Staff.remote) is a child of SkySync (see Staff below).
+-- set before SkySync is parented, and every key is checked to carry Golden's groups and properties.
+-- Moonrise (Kit.Atmosphere.Moonrise) is a child Configuration of early, late and fade, all ClockTimes: the server
+-- turns fadeS into ClockTime at the pace of the segment the bracket falls in. Cues (Kit.Atmosphere.Cues) and Panel
+-- (Kit.Atmosphere.Panel) are child Configurations too, for the sky panel, and the staff's RemoteEvent
+-- (Kit.Atmosphere.Staff.remote) is a child of SkySync (see Staff below).
 -- For the sky clients (ReplicatedStorage.DalbitSky), three more Configurations, each with what the server derives:
 --   City: ContextPlan.CITY (the city's lights), with Towers, one Configuration per skyline tower named as its
---     model, its tier an attribute (a tower not in it is the own tower). Each window is checked to end by the
---     full_by key's ClockTime.
+--     model, its tier an attribute (a tower not in it is the own tower), and Glow: the lit panels' night glow
+--     (Context.Finish.NightGlow's Color, the Kit.Atmosphere.CityGlow keys' ClockTimes as from and to, and steps).
+--     Each window is checked to end by the full_by key's ClockTime.
 --   Clouds: ContextPlan.CLOUDS's look (the texture Kit.Detail.HAZE_TEXTURE, Colors as Color3 by key), and
 --     Carriers: each bank's world CFrame (its look vector along Kit.Atmosphere.Wind, the puffs' drift), Size and
 --     Rate.
@@ -76,7 +79,9 @@ local TextChatService = game:GetService("TextChatService")
 local DalbitBuild = ServerStorage:WaitForChild("DalbitBuild")
 local Kit = require(DalbitBuild:WaitForChild("Kit"))
 local Plan = require(DalbitBuild:WaitForChild("Plan"))
-local CP = require(ServerStorage:WaitForChild("DalbitContext"):WaitForChild("ContextPlan"))
+local DalbitContext = ServerStorage:WaitForChild("DalbitContext")
+local CP = require(DalbitContext:WaitForChild("ContextPlan"))
+local Context = require(DalbitContext:WaitForChild("Context"))
 local rainLevel = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("RainLevel"))
 
 local A = Kit.Atmosphere
@@ -111,6 +116,21 @@ end
 local switchS = cycleS + skip.inS + skip.holdS / 2 -- the switch, at the middle of the cloud's hold
 local period = cycleS + skip.inS + skip.holdS + skip.outS
 
+-- the moonrise in ClockTime: the bracket, and fadeS seconds turned into ClockTime at the pace of the segment the
+-- bracket falls in, every fade inside that segment (so a jump to its keys never lands in one)
+local moon = A.Moonrise
+local moonrise = nil
+for _, seg in A.Segments do
+	local c0, c1 = A.Keys[seg.from].ClockTime, A.Keys[seg.to].ClockTime
+	if moon.early >= c0 and moon.late <= c1 then
+		local fade = moon.fadeS * (c1 - c0) / seg.seconds
+		assert(moon.early - fade >= c0 and moon.late + fade <= c1,
+			"Kit.Atmosphere.Moonrise: a fade reaches past the " .. seg.from .. " to " .. seg.to .. " segment")
+		moonrise = { early = moon.early, late = moon.late, fade = fade }
+	end
+end
+assert(moonrise, "Kit.Atmosphere.Moonrise: the bracket falls in no one segment")
+
 -- a shower's earliest start, seconds into the cycle; the longest must still be dry before the skip
 assert(keyAt[R.after.key], "Kit.Atmosphere.Rain.after: " .. tostring(R.after.key) .. " starts no segment")
 local rainFrom = keyAt[R.after.key] + R.after.seconds
@@ -143,6 +163,13 @@ end
 city.Towers = {}
 for _, t in CP.TOWERS do
 	city.Towers[t.name] = { tier = t.tier }
+end
+-- the lit panels' night glow: Context.Finish.NightGlow's colour, taken from the CityGlow keys' ClockTimes
+do
+	local g = A.CityGlow
+	local from, to = A.Keys[g.from], A.Keys[g.to]
+	assert(from and to and from.ClockTime < to.ClockTime, "Kit.Atmosphere.CityGlow: its keys don't run forward")
+	city.Glow = { Color = Context.Finish.NightGlow[2], from = from.ClockTime, to = to.ClockTime, steps = g.steps }
 end
 
 -- ---------------------------------------------------------------- the cloud deck
@@ -386,7 +413,7 @@ end
 fill(config, A.Client)
 fill(config, {
 	Keys = A.Keys, Segments = A.Segments, Skip = skip, City = city, Clouds = clouds, Rain = rain,
-	Cues = A.Cues, Panel = A.Panel,
+	Cues = A.Cues, Panel = A.Panel, Moonrise = moonrise,
 })
 
 -- the server's own attributes, each named in Kit.Atmosphere.Attributes

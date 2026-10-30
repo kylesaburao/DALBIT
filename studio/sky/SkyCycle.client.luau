@@ -14,6 +14,10 @@
 -- main floor and outside); with no camera it is 1. ExposureCompensation runs from LowerExposure to the look's by
 -- it; the cloud is scaled by it and the dip by its complement, so the club never fogs and the main floor never
 -- blinks, and the stair blends the two.
+-- The moonrise: the engine switches the moon's light on at once, at full strength, somewhere in Moonrise's early..late
+-- (ClockTimes), so Brightness is 0 across that bracket and eases (smoothstep) back to the look's over `fade` either
+-- side of it. It goes by the ClockTime shown, so it holds under every cue: a hold inside it stays dark, a jump to
+-- Night (past it) or an ease through it passes it softly, and the skip jumps the clock past it behind the cloud.
 -- Rain: the rain level (RainLevel, 0..1) times the floor's weight takes the look by Rain.Shift (added) and
 -- Rain.Scale (multiplied at full rain), so a shower greys and dims the main floor and outside, never the club.
 -- Cues: when CueAt changes, the look eases from the one shown to the new one over Ease seconds; a client that
@@ -180,6 +184,10 @@ local function apply(look, w, r)
 	end
 	local l = out[Lighting.ClassName]
 	l.ExposureCompensation = mix(v.LowerExposure, l.ExposureCompensation, w)
+	-- the moonrise: the light's strength 0 across the measured switch, eased to and from it over `fade`
+	local moon = v.Moonrise
+	local c = look.ClockTime
+	l.Brightness *= smooth(math.max(moon.early - c, c - moon.late, 0) / moon.fade)
 	Lighting.ClockTime = look.ClockTime
 	for group, props in out do
 		local inst = target(group)
