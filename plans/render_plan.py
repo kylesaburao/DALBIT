@@ -662,6 +662,27 @@ WEST_ROOM_TABLE_GAP = math.ceil(CLEAR_AISLE / SEAT_PITCH) * SEAT_PITCH   # betwe
 WEST_ROOM_TABLES = tuple(tuple((b + d) / 2 + s * (2 * SEAT_PITCH + WEST_ROOM_TABLE_GAP) / 2 for s in (-1, 1))
                          for (b, d) in WEST_ROOMS)   # (y, y) per west room: two 4-seat tables, long axis y, at
                                             # WEST_ROOM_TABLE_X either side of the room's centred screen door
+HWA_DOWN_PITCH = 3 * SEAT_PITCH             # hidden ceiling downlights along the communal counter: one per three
+                                            # stools a side
+HWA_DOWN_SEATING = tuple((x, (COMMUNAL[1] + COMMUNAL[3]) / 2) for x in
+                         pitch_row(COMMUNAL[0], COMMUNAL[2], HWA_DOWN_PITCH)) + \
+    tuple(LOUNGE_GROUPS) + tuple((tx + SEAT_PITCH, ty) for (tx, ty) in HWA_OPEN_TABLES)   # (x, y) hidden downlights
+                                            # recessed in HWA lower's ceiling over its seating: along the communal
+                                            # counter's centreline, over each bar-lounge group's table, and over
+                                            # each open-floor table's east end, half its length off the hood
+HWA_DOWN_WALK = (ARRIVAL_LOWER,) + \
+    tuple((VOID[2] + CLEAR_PRIMARY / 2, y) for y in pitch_row(VOID[1], VOID[3], LOWER_TILE)) + \
+    tuple((x, BAR_GLASS[3] + CLEAR_PRIMARY / 2) for x in pitch_row(VOID[0], VOID[2], LOWER_TILE)) + \
+    (((CORE[2] + CROSS[0] - CROSS_SPAN / 2) / 2, CROSS[1]),
+     ((CORE[2] + CROSS[0] - CROSS_SPAN / 2) / 2, (CROSS[1] + CROSS_SPAN / 2 + CORE[3]) / 2),
+     (INT_X - CLEAR_PRIMARY / 2, CLUB_AXIS_Y),
+     ((NOOK_RUG[0] + NOOK_RUG[2]) / 2, (NOOK_RUG[1] + NOOK_RUG[3]) / 2),
+     (INT_X - CLEAR_PRIMARY / 2, (NOOK_BENCH[1] + NOOK_BENCH[3]) / 2))   # (x, y) hidden downlights over HWA
+                                            # lower's walkways, on their centrelines: the stair foot; east of the
+                                            # stair and along the glass bar, a slate tile apart; the lane between
+                                            # the core and the centre column and north of it; before the flush
+                                            # door; over the UMBRA-door rug; by the nook's bench. None over the
+                                            # private rooms (their hoods) or under the stair
 # the bookcase doors swing into UMBRA and park open flat against its face (180 deg, like every swing leaf),
 # from the hinge jamb named here: the bar-lounge one north of its opening, the ECLIPSE one east of it
 UMBRA_DOOR_LEAF = (INT_X + INT_WALL, UMBRA_DOOR[1], INT_X + 2 * INT_WALL, 2 * UMBRA_DOOR[1] - UMBRA_DOOR[0])
@@ -1918,6 +1939,9 @@ def lower_plan(v, sec_y):
     out.append(v.rect(*NOOK_BENCH, fill=WALNUT, stroke=INK, stroke_width=0.6))
     reg("lower", "nook bench", *NOOK_BENCH)
     target("lower", "nook bench", [(NOOK_BENCH[0] - CLEAR_AISLE / 2, (NOOK_BENCH[1] + NOOK_BENCH[3]) / 2)])
+    for (x, y) in HWA_DOWN_SEATING + HWA_DOWN_WALK:   # hidden ceiling downlights (not registered: overhead)
+        out.append(v.circle(x, y, 1.6, fill=LIGHT, opacity="0.35"))
+        out.append(v.circle(x, y, 0.6, fill=LIGHT, stroke=BRASS, stroke_width=0.4))
 
     out += stair_plan(v, "lower")
     out += core(v, spawn=False, svc_door="north")
