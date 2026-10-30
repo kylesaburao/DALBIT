@@ -8,14 +8,15 @@
 --   ClubCues.new(warn)         -- a reader: the track it follows, that track's cues and the next cues due; warn
 --                              -- (ClubRig passes Roblox's warn) takes "ClubCues: <key> entry '<text>' skipped" for
 --                              -- each entry of a track's map that doesn't read, once per track key and map
---   ClubCues.step(r, track, map, pos, prev, dt, lead, seekJump)
+--   ClubCues.step(r, track, map, pos, prev, dt, lead, seekJump, peakWindow)
 --                              -- one frame: the kinds coming due within the lead (early), the kinds reaching their
 --                              -- time (due), each in time order, and which of the loudness detector's events the map
---                              -- holds off: its drops while the map has any cue, its peaks while it has a burst cue
---                              -- (a map without one leaves the peaks to the detector). track is the player's Track
---                              -- attribute, map its cue string (nil or "" for none), pos and prev its TimePosition this
---                              -- frame and last (prev nil on the first), dt the playback this frame should have
---                              -- advanced it, lead the CueLead and seekJump the SeekJump (Kit.ClubLife.Client).
+--                              -- holds off: its drops while the map has any cue, its peaks while pos is within
+--                              -- peakWindow of a burst cue's time (either side), so a cued burst never doubles with
+--                              -- one of the detector's. track is the player's Track attribute, map its cue string (nil
+--                              -- or "" for none), pos and prev its TimePosition this frame and last (prev nil on the
+--                              -- first), dt the playback this frame should have advanced it, lead the CueLead,
+--                              -- seekJump the SeekJump and peakWindow the CuePeakWindow (Kit.ClubLife.Client).
 -- A cue is early once pos + lead reaches its time and due once pos does, each once. A new track, a changed map, the
 -- first frame and a jump (pos moved more than seekJump off prev + dt: a seek, a loop) re-index the reader: the cues the
 -- music has already passed (time under pos) are skipped unfired, and those still ahead fire as they come, early at
@@ -34,7 +35,7 @@ export type Reader = {
 	cues: { Cue },
 	early: number,
 	due: number,
-	bursts: boolean,
+	bursts: { number },
 	warn: (string) -> (),
 	warned: { [string]: string },
 }
@@ -59,7 +60,7 @@ function ClubCues.parse(map: string?): ({ Cue }, { string })
 end
 
 function ClubCues.new(warn: (string) -> ()): Reader
-	return { track = nil, map = nil, cues = {}, early = 1, due = 1, bursts = false, warn = warn, warned = {} }
+	return { track = nil, map = nil, cues = {}, early = 1, due = 1, bursts = {}, warn = warn, warned = {} }
 end
 
 -- the index of the first cue at or after time
@@ -72,16 +73,18 @@ local function from(cues: { Cue }, time: number): number
 end
 
 function ClubCues.step(r: Reader, track: string?, map: string?, pos: number, prev: number?, dt: number,
-	lead: number, seekJump: number): ({ string }, { string }, boolean, boolean)
+	lead: number, seekJump: number, peakWindow: number): ({ string }, { string }, boolean, boolean)
 	local early, due = {}, {}
 	local moved = track ~= r.track or map ~= r.map
 	if moved then
 		r.track, r.map = track, map
 		local bad
 		r.cues, bad = ClubCues.parse(map)
-		r.bursts = false
+		r.bursts = {}
 		for _, c in r.cues do
-			r.bursts = r.bursts or c.kind == "burst"
+			if c.kind == "burst" then
+				table.insert(r.bursts, c.t)
+			end
 		end
 		if track and #bad > 0 and r.warned[track] ~= map then
 			r.warned[track] = map :: string
@@ -103,7 +106,11 @@ function ClubCues.step(r: Reader, track: string?, map: string?, pos: number, pre
 		table.insert(due, r.cues[r.due].kind)
 		r.due += 1
 	end
-	return early, due, #r.cues > 0, r.bursts
+	local holdPeaks = false
+	for _, t in r.bursts do
+		holdPeaks = holdPeaks or math.abs(pos - t) < peakWindow
+	end
+	return early, due, #r.cues > 0, holdPeaks
 end
 
 return ClubCues

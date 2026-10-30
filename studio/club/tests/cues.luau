@@ -30,7 +30,7 @@ local function truthy(v, what: string)
 	end
 end
 
-local LEAD, JUMP = 0.1, 0.25
+local LEAD, JUMP, WINDOW = 0.1, 0.25, 6
 local DT = 1 / 60 -- a frame at 60 Hz
 local MAP = "10 build, 20 drop, 35.5 break, 40 burst, 52.25 drop"
 
@@ -47,7 +47,7 @@ local function player(track: string?, map: string?)
 			track, map = newTrack, newMap
 		end
 		local early, due, drops, peaks = ClubCues.step(r, track, map, pos, prev, dt or (prev and pos - prev or DT), LEAD,
-			JUMP)
+			JUMP, WINDOW)
 		prev = pos
 		return table.concat(early, ","), table.concat(due, ","), drops, peaks
 	end
@@ -225,31 +225,55 @@ test("empty, unknown and missing tracks: nothing fired, nothing held off", funct
 	end
 end)
 
-test("held off per event: drops by any map, peaks only by a map with a burst cue", function()
+test("held off per event: drops by any map, peaks only near a burst cue", function()
+	-- each map with, per position, whether the detector's peaks are held off there (drops always are)
 	for _, case in {
-		{ "5 drop, 9 break", true, false },
-		{ "5 break", true, false },
-		{ "5 build", true, false },
-		{ "5 burst", true, true },
-		{ "5 drop, 9 break, 12 burst", true, true },
-		{ "5 drop, 9 burts", true, false },
+		{ "5 drop, 9 break", { [0] = false, [7] = false, [30] = false } },
+		{ "5 break", { [0] = false, [30] = false } },
+		{ "5 build", { [0] = false, [30] = false } },
+		{ "5 drop, 9 burts", { [0] = false, [9] = false } },
+		-- the window, WINDOW either side of the burst's time
+		{ "20 burst", { [0] = false, [20 - WINDOW - 0.1] = false, [20 - WINDOW + 0.1] = true, [20] = true,
+			[20 + WINDOW - 0.1] = true, [20 + WINDOW + 0.1] = false, [60] = false } },
+		-- two bursts: held near each, free between them and after
+		{ "5 drop, 10 burst, 30 break, 40 burst", { [0] = false, [5] = true, [10] = true, [17] = false, [25] = false,
+			[35] = true, [46.5] = false } },
 	} do
+		local positions = {}
+		for pos in case[2] do
+			table.insert(positions, pos)
+		end
+		table.sort(positions)
 		local p = player("A", case[1])
-		-- before, between and after the cues: the same throughout the track
-		for _, pos in { 0, 7, 20 } do
+		for _, pos in positions do
+			-- each position reached by a seek, so the rule holds wherever playback lands
 			local _, _, drops, peaks = p.at(pos, DT)
-			truthy(drops == case[2] and peaks == case[3],
+			truthy(drops == true and peaks == case[2][pos],
 				string.format("%s at %g: drops %s, peaks %s", case[1], pos, tostring(drops), tostring(peaks)))
 		end
 	end
-	-- a track change carries the rule to the new map
-	local p = player("A", "5 burst")
-	local _, _, _, peaks = p.at(0)
-	truthy(peaks, "burst map not holding peaks")
-	_, _, _, peaks = p.at(0, DT, "B", "5 drop")
+end)
+
+test("a burst cue's window holds the detector's peaks through playback, and a track change carries the rule", function()
+	local p = player("A", "20 burst")
+	local held = {}
+	local pos = 0
+	while pos <= 40 do
+		local _, _, _, peaks = p.at(pos, DT)
+		if peaks then
+			table.insert(held, pos)
+		end
+		pos += DT
+	end
+	local first, last = held[1], held[#held]
+	truthy(first and math.abs(first - (20 - WINDOW)) <= DT and math.abs(last - (20 + WINDOW)) <= DT,
+		string.format("held from %s to %s", tostring(first), tostring(last)))
+	local _, _, _, peaks = p.at(20, DT)
+	truthy(peaks, "burst map not holding peaks at its burst")
+	_, _, _, peaks = p.at(20, DT, "B", "20 drop")
 	truthy(not peaks, "the next track's map has no burst: peaks still held")
 	local drops
-	_, _, drops, peaks = p.at(0, DT, "C", "")
+	_, _, drops, peaks = p.at(20, DT, "C", "")
 	truthy(not drops and not peaks, "an unmapped track still held")
 end)
 

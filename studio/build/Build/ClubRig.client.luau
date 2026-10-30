@@ -54,8 +54,8 @@
 -- lands on the time itself: a drop cue's burst (the lasers, the heads' opening and beams) rises from CueLead ahead and
 -- its flashes, wash cut and count come on the time; a burst cue starts a peak's burst CueLead ahead; a break cue ends
 -- the drop and the burst on its time (the rig has no look of its own for falling energy); a build cue does nothing.
--- The detector then starts no drop of its own, and no peak if the map has a burst cue (a map without one leaves the
--- peaks to it), while the level, the motion, the swell and the Beat still follow the music. A track with no map (or
+-- The detector then starts no drop of its own, and no peak within CuePeakWindow of a burst cue's time (so the two never
+-- double; elsewhere its peaks run), while the level, the motion, the swell and the Beat still follow the music. A track with no map (or
 -- before those values are here) keeps the detector.
 -- Motion runs on a frame-time clock that drifts toward workspace:GetServerTimeNow() over ClockResync seconds,
 -- so every player sees about the same scan and a clock re-sync never steps it; the heads ease toward their
@@ -378,8 +378,9 @@ RunService.RenderStepped:Connect(function(dt)
 	if music and life and life:GetAttribute("CueLead") then
 		local track, pos, lead = music:GetAttribute("Track"), music.TimePosition, life:GetAttribute("CueLead")
 		local early, due
-		early, due, holdDrops, holdPeaks = ClubCues.step(cueReader, track, track and life:GetAttribute("CueMap_" .. track), pos,
-			cuePos, dt * music.PlaybackSpeed, lead, life:GetAttribute("SeekJump"))
+		early, due, holdDrops, holdPeaks = ClubCues.step(cueReader, track,
+			track and life:GetAttribute("CueMap_" .. track), pos, cuePos, dt * music.PlaybackSpeed, lead,
+			life:GetAttribute("SeekJump"), life:GetAttribute("CuePeakWindow"))
 		cuePos = pos
 		if cue == "Music" then
 			-- lead ahead, the ramps: a drop's burst rises until its time, a burst cue's peak starts
@@ -407,7 +408,7 @@ RunService.RenderStepped:Connect(function(dt)
 	if cue == "Music" and not holdDrops and settled and slow > quiet and fast > slow * dropRatio then
 		startDrop()
 	end
-	-- a peak may start, unless the track's cue map holds peaks off (it has a burst cue), once the slow average has
+	-- a peak may start, unless the track's cue map holds peaks off (near a burst cue), once the slow average has
 	-- settled and BurstCool after the last peak's burst ended
 	local peakReady = clock > dropSlow and clock > peakUntil + burstCool
 	if cue == "Music" and not holdPeaks and peakReady and fast > slow * burstRatio and swellLift > burstSwell then
