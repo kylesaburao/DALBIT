@@ -5374,4 +5374,51 @@ Kit.Streets = {
 	                            -- lifts never gathers a crowd
 }
 
+-- ======== phase 5g: the Sky Garden's lit ceiling art (brief 16; docs/detail-notes/5g/ink-research.md) ========
+-- The painting's palette: a Korean ink landscape in Jeong Seon's manner, a mosaic of single-colour tiles on the
+-- soffit over the Sky Garden. Brief 16 section 1 makes it the user's one exception to README section 1's no-neon and
+-- one-warm-colour rules, for this ceiling only. studio/context/skyceiling_plan.py paints the tile grid from these
+-- values. Each ink step is K laid over the current paper at its coverage (paper:Lerp(K, coverage)): by day over
+-- Paper, at night over the drifting paper, so the pale steps follow the paper and the dark ones hold (research R4).
+-- The ink steps are six, on an even coverage ladder from R4's darkest, so that every step, the palest ink to the
+-- paper included, is at least Step apart in Rec.601 luma ratio (b2's ruling); the palest lands on the palest wash
+-- R4 measured on Inwang jesaekdo. The other colours hold through the night unless their comment says otherwise.
+Kit.SkyArt = {
+	-- by day: an unlit ink painting on pale paper
+	Paper = rgb(226, 214, 190),     -- the ground: aged, sized hanji, warm but darker than cream (R4); the mist, the empty
+	                                -- space (여백) and the granite's lit faces
+	K = rgb(30, 32, 42),            -- the ink: a cool pine-soot black, never pure black, so the darkest tile reads as
+	                                -- shadow, not a hole in the ceiling (R4)
+	Ink1 = 0.92,                    -- 焦墨, charred (R4's darkest): the forest's layered cores and the deep clefts
+	Ink2 = 0.77,                    -- 濃墨, dense: the forest masses, the granite's cleft edges, the pavilion's roof
+	Ink3 = 0.62,                    -- 重墨, heavy: the earthen hills' mass, the granite's vertical stroke lines
+	Ink4 = 0.47,                    -- 淡墨, light: the hills' lit slopes, the granite's shaded faces
+	Ink5 = 0.32,                    -- 淸墨, clear: the granite's half-tone, the far peaks
+	Ink6 = 0.17,                    -- the palest wash: the granite's faces and the mist's fringe
+	Indigo = rgb(169, 189, 200),    -- 쪽, pale indigo (담채): the far peaks and their haze at the medallion's far rim (R4)
+	IndigoNight = 0.5,              -- at night the indigo follows the drifting paper (R4) by its ratio to Paper, keeping
+	                                -- this share of that ratio's tint, so on the cool night paper it stays a pale wash
+	                                -- instead of the most saturated blue on the ceiling
+	Ochre = rgb(208, 171, 114),     -- 황토, a pale ochre wash (담채) on a few earthen hills (R4)
+	Moon = rgb(238, 206, 128),      -- 달빛, the house's name: the moon in the empty north-east sky, a pale gold disk
+	Halo = 0.4,                     -- the moon's faint halo ring: this share of the moon's gold over the paper, by day
+	                                -- over Paper with Moon, at night over the drifting paper with MoonNight
+	Seal = rgb(165, 75, 60),        -- 낙관, the red seal: aged cinnabar, a dull brick red (R4)
+	Pavilion = rgb(149, 103, 72),   -- 자석, umber (R4): the pavilion's posts, the one warm touch in the foreground
+	-- at night (the user: a bold glow, like lit silk): the paper glows and drifts with the sky clock, the ink reads as
+	-- shadow over it
+	Dusk = rgb(228, 236, 236),      -- the paper after dusk: moon white, a cool silver (R4)
+	Deep = rgb(196, 214, 242),      -- deep night: pale moonlight blue, a little lower in luma, so the drift stays in one
+	                                -- family of lightness (R4)
+	Predawn = rgb(248, 226, 204),   -- before sunrise: R4's lantern cream warmed with a rose tint
+	MoonNight = rgb(255, 236, 176), -- the moon at night: warm gold, the brightest tile at every drift key
+	SealNight = rgb(216, 60, 44),   -- the seal at night: a warm emissive red, like a small lantern (R4)
+	-- the tiles
+	Panel = 10,                     -- studs: the seam grid (the lit-silk panels' thin dark seams); no tile crosses a
+	                                -- seam; it divides the plate and both preview tile sizes, and puts a seam crossing
+	                                -- on every column's centre
+	Step = 0.12,                    -- the least luma ratio between neighbouring tones that still reads apart from the
+	                                -- garden floor under bloom (R3, R4)
+}
+
 return Kit
