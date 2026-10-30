@@ -22,7 +22,7 @@
 -- The cars. Lifts.doors(Plan) lists the six doors in Build/Core.luau's order (the west bank from the south, then the
 -- east); car i (Kit.Lifts.CarName .. i) stands behind door i in its shaft (Lifts.shaft), built by LiftBuild into
 -- Workspace.<Kit.Lifts.Folder> at Lifts.start with the call panels and landing displays of every floor whose lobby
--- (Kit.Lifts.Floors[key].lobby, under Workspace.Dalbit.Building) is built; the other floors are left out. Every car
+-- (Kit.Lifts.Floors[key].lobby: a path under Workspace.Dalbit.Building, else under Workspace) is built; the other floors are left out. Every car
 -- starts at Kit.Lifts.MAIN. A car's floor is flush with its landing's; it moves only by PivotTo, never visibly: at a
 -- ride's end with everyone inside (the stationary ride), and empty when summoned.
 --
@@ -481,7 +481,7 @@ function Lifts.start()
 	local building = workspace:WaitForChild("Dalbit"):WaitForChild("Building")
 	local lobbies, floors = {}, {}
 	for key, f in L.Floors do
-		local lobby = f.lobby and find(building, f.lobby)
+		local lobby = f.lobby and (find(building, f.lobby) or find(workspace, f.lobby))
 		if lobby then
 			lobbies[key] = lobby
 			live[key] = true
