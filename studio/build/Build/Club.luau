@@ -3,9 +3,10 @@
 -- with its lights on hidden carriers); moving heads (a base on a ring clamp, a yoke that pans, a head
 -- that tilts, a lens with its SpotLight) and strobes hung under the halo; flown line arrays on cables,
 -- ceiling and wall speakers, booth monitors and the DJ's speaker stacks; the DJ gear on the club console; LED
--- walls of named panels; the violet lasers (the one place Beams are allowed); haze machines; the pit's lit
+-- walls of named panels; the blue lasers and the heads' burst beams (item 17); haze machines and the colour
+-- wash's haze over the pit (item 17); the pit's lit
 -- nosings; the flush door's HWA face (LED frame, violet leak, backlit plaque); thin LED lines on a facade
--- run's mullions and sill. Each builds into the model it is given, or returns a new Model the caller parents;
+-- run's mullions and sill; the table pucks (item 15). Each builds into the model it is given, or returns a new Model the caller parents;
 -- the caller chunks one object per model. Every size comes from Kit.Detail, every finish from Kit.Finish;
 -- positions are the caller's (Plan). Fixtures that move (heads) and parts that glow (panels, lines, lenses,
 -- beams) are built at rest: Build.ClubRig moves and dims them on each client.
@@ -97,13 +98,57 @@ local function model(name)
 end
 
 -- ---------------------------------------------------------------- moving heads and strobes
+-- A head's burst beams (item 17) on its Lens (a cylinder whose local X is its aim): an Attachment Origin on the
+-- lens's face (`face` out along X, the ClubHead light's Face) and one End `len` beyond it, and two Beams between
+-- them, Core (BEAM_CORE_W times the lens's width at its root, BEAM_T) and Glow (BEAM_GLOW_W times as wide,
+-- BEAM_GLOW_T, carrying HAZE_TEXTURE so its edges fade), each widening to the ClubHead
+-- cone at End and fading to nothing there: additive (LightEmission 1) and self-lit, facing the camera, straight,
+-- in the wash's first colour (LightColorUv), built dark (disabled). Build.ClubRig opens them on bursts, moves End
+-- to the beam's visible end and widens, fades and colours them.
+local function headBeams(lens, face, len)
+	local origin = Instance.new("Attachment")
+	origin.Name = "Origin"
+	origin.Position = Vector3.new(face, 0, 0)
+	origin.Parent = lens
+	local stop = Instance.new("Attachment")
+	stop.Name = "End"
+	stop.Position = Vector3.new(face + len, 0, 0)
+	stop.Parent = lens
+	local w0 = 2 * D.HEAD_LENS_R * D.BEAM_CORE_W
+	local w1 = w0 + 2 * len * math.tan(math.rad(Kit.Light.ClubHead.Angle) / 2)
+	for _, spec in { { "Core", 1, D.BEAM_T }, { "Glow", D.BEAM_GLOW_W, D.BEAM_GLOW_T } } do
+		local beam = Instance.new("Beam")
+		beam.Name = spec[1]
+		beam.Attachment0 = origin
+		beam.Attachment1 = stop
+		beam.Color = ColorSequence.new(Kit.LightColorUv)
+		beam.Width0 = w0 * spec[2]
+		beam.Width1 = w1 * spec[2]
+		beam.Transparency = NumberSequence.new(spec[3], 1)
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Brightness = D.BEAM_BRIGHTNESS
+		beam.FaceCamera = true
+		beam.Segments = 1
+		if spec[1] == "Glow" then
+			-- the glow's edges fade (the smoke texture stretched once along it), so no flat panel reads from below
+			beam.Texture = D.HAZE_TEXTURE
+			beam.TextureMode = Enum.TextureMode.Stretch
+			beam.TextureLength = 1
+		end
+		beam.Enabled = false
+		beam.Parent = lens
+	end
+end
+
 -- A moving head `name` hung under zUnder at plan (x, y), its base along plan yaw `yaw`, at rest pointing
 -- straight down: what it hangs from (mount(m, cf) builds it in the head's frame cf at zUnder and returns
 -- the base's top, local z, and anchor(a), where a safety cable ties on a along the base; see ringMount);
 -- the base (display, vent, a carry handle on each end, a safety cable up to the mount); the pan bearing;
 -- Model "Pan" (the yoke: a crossbar and two arms with tilt hubs), with a CFrame attribute Pivot on the pan
 -- axis at the yoke's top; inside it Model "Tilt" (the head: body, axle, side panels, cooling fins on its
--- back, snout, bezel and the Lens with its ClubHead SpotLight), with Pivot on the tilt axis, its X along the
+-- back, snout, bezel and the Lens with its ClubHead SpotLight and its burst beams (headBeams, built at rest
+-- straight down to BEAM_HEAD_CLEAR over the pit floor)), with Pivot on the tilt axis, its X along the
 -- axis. Build.ClubRig turns Pan about its pivot's Y and Tilt about its pivot's X. Kit.Detail.HEAD_HANG is
 -- how far it hangs below zUnder with a ring clamp. Returns the model.
 function Club.movingHead(name, x, y, zUnder, yaw, mount)
@@ -157,6 +202,7 @@ function Club.movingHead(name, x, y, zUnder, yaw, mount)
 	post(tilt, "Bezel", cf, 0, 0, zN + lt / 2, lt, D.HEAD_SNOUT_R + D.HEAD_BEZEL, F.ClubFixture)
 	local lens = post(tilt, "Lens", cf, 0, 0, zN - lt / 2, lt, D.HEAD_LENS_R, F.ClubLens, DECOR)
 	Kit.light(lens, "ClubHead")
+	headBeams(lens, lt / 2, zUnder + zN - lt - (Plan.Z_LOWER - Plan.PIT_DEPTH + D.BEAM_HEAD_CLEAR))
 	tilt.Parent = pan
 	pan.Parent = m
 	return m
@@ -179,6 +225,22 @@ function Club.strobe(name, x, y, zUnder, yaw, mount)
 	local lens = block(m, "Lens", cf, 0, 0, zTop - h - D.CLUB_LINE / 2, l - 2 * c, w - 2 * c, D.CLUB_LINE, F.ClubLens,
 		DECOR)
 	Kit.light(lens, "ClubStrobe")
+	return m
+end
+
+-- A colour wash par can `name` (item 17) hung like a moving head (mount as Club.movingHead's), shining straight
+-- down: a can PAR_R round and PAR_L long under the mount, a bezel round its foot and the Lens (ClubUv) with its
+-- ClubPar SpotLight. Build.ClubRig colours and breathes it. Returns the model.
+function Club.washPar(name, x, y, zUnder, yaw, mount)
+	local m = model(name)
+	local cf = frame(x, y, zUnder, yaw)
+	local zTop = mount(m, cf)
+	local l, r, lt = D.PAR_L, D.PAR_R, D.HEAD_LENS_T
+	post(m, "Can", cf, 0, 0, zTop - l / 2, l, r, F.ClubFixture)
+	local zFoot = zTop - l
+	post(m, "Bezel", cf, 0, 0, zFoot - lt / 2, lt, r + D.HEAD_BEZEL, F.ClubFixture)
+	local lens = post(m, "Lens", cf, 0, 0, zFoot - lt - lt / 2, lt, r, F.ClubUv, DECOR)
+	Kit.light(lens, "ClubPar")
 	return m
 end
 
@@ -318,7 +380,7 @@ local function flushInto(m, parent)
 end
 
 -- The halo (item 13): nested rings over the dance pit, their undersides at zUnder, hung from the ceiling
--- zCeil. Each ring is {oval = {cx, cy, rx, ry}, heads, strobes, cables}, the last three lists of parametric
+-- zCeil. Each ring is {oval = {cx, cy, rx, ry}, heads, strobes, cables, pars (optional)}, the lists of parametric
 -- angles (degrees) round its oval. In Model "Halo" in rig, per ring a chunk Ring_i: the dark bronze band in
 -- short straight pieces (ovalPieces), each mitred so its outer edge meets the next; a joint collar at every
 -- segment's first joint, square to the joint's bisector; along the inner face's lower edge, GLOW_W high, a LedWhite Glow line
@@ -334,9 +396,11 @@ function Club.halo(rig, rings, zUnder, zCeil)
 	flushHeads(rig)
 	local strobes, flushStrobes = Kit.chunk("Strobes")
 	flushStrobes(rig)
+	local pars, flushPars = Kit.chunk("Pars")
+	flushPars(rig)
 	local w, dd, ct, g = D.HALO_W, D.HALO_D, D.CLAMP_T, D.CLUB_LINE
 	local zCable = zCeil - zUnder
-	local nHead, nStrobe = 0, 0
+	local nHead, nStrobe, nPar = 0, 0, 0
 	for i, ring in rings do
 		local o = ring.oval
 		local m, flush = Kit.chunk("Ring_" .. i)
@@ -372,6 +436,11 @@ function Club.halo(rig, rings, zUnder, zCeil)
 			nStrobe += 1
 			local x, y, yaw, mount = fixture(deg)
 			flushInto(Club.strobe("Strobe_" .. nStrobe, x, y, zUnder, yaw, mount), strobes)
+		end
+		for _, deg in ring.pars or {} do
+			nPar += 1
+			local x, y, yaw, mount = fixture(deg)
+			flushInto(Club.washPar("Par_" .. nPar, x, y, zUnder, yaw, mount), pars)
 		end
 		for _, deg in ring.cables do
 			if cabled[deg] then
@@ -702,12 +771,12 @@ local function toEdge(r, x, y, dx, dy)
 	return t
 end
 
--- A violet laser `name` standing on z at plan (x, y), aimed along plan yaw `yaw`: a base plate, a U yoke,
--- the emitter (cooling fins on top) and its ClubUv lens, raised on a LASER_STAND post should the lens's
+-- A blue laser `name` (the user: blue only) standing on z at plan (x, y), aimed along plan yaw `yaw`: a base plate,
+-- a U yoke, the emitter (cooling fins on top) and its ClubBlue lens, raised on a LASER_STAND post should the lens's
 -- centre stand below zMin; on the lens's front face an Attachment Origin and per beam an Attachment Target
 -- (Index attribute), the fan's beams spread evenly over LASER_FAN and tilted LASER_RISE up (the fan never
 -- points down), each ending at rest where it leaves the plan rect `bounds` (the club's walls and glass) or
--- meets the ceiling zCeil, whichever is nearer, with a thin LightColorUv Beam from Origin to it, built dark
+-- meets the ceiling zCeil, whichever is nearer, with a thin LightColorBlue Beam from Origin to it, built dark
 -- (disabled): the fan's rest is its idle state. Build.ClubRig fires the fan on peaks, sweeps, spreads and tilts
 -- it (upward only) and ends each beam where a ray along it hits.
 -- Returns the model.
@@ -727,7 +796,7 @@ function Club.laser(name, x, y, z, yaw, bounds, zMin, zCeil)
 		block(m, "Fin", cf, 0, s * w / 2 / 2, t + h + D.HEAD_FIN_H / 2, l, D.HEAD_FIN_T, D.HEAD_FIN_H, F.ClubMetal)
 	end
 	block(m, "Emitter", cf, 0, 0, zc, l, w, h, F.ClubFixture)
-	local lens = block(m, "Lens", cf, l / 2 + D.CLUB_LINE / 2, 0, zc, D.CLUB_LINE, D.LASER_LENS, D.LASER_LENS, F.ClubUv,
+	local lens = block(m, "Lens", cf, l / 2 + D.CLUB_LINE / 2, 0, zc, D.CLUB_LINE, D.LASER_LENS, D.LASER_LENS, F.ClubBlue,
 		DECOR)
 	-- the beams start on the lens's front face, outside every part (the lens's X points along the aim)
 	local face = Vector3.new(D.CLUB_LINE / 2, 0, 0)
@@ -751,7 +820,7 @@ function Club.laser(name, x, y, z, yaw, bounds, zMin, zCeil)
 		local beam = Instance.new("Beam")
 		beam.Attachment0 = origin
 		beam.Attachment1 = target
-		beam.Color = ColorSequence.new(Kit.LightColorUv)
+		beam.Color = ColorSequence.new(Kit.LightColorBlue)
 		beam.Width0 = D.LASER_WIDTH
 		beam.Width1 = D.LASER_WIDTH
 		beam.Transparency = NumberSequence.new(D.LASER_T)
@@ -803,6 +872,43 @@ function Club.hazeMachine(name, x, y, z, yaw, haze)
 		e.Parent = nozzle
 	end
 	return m
+end
+
+-- A haze box (item 17): in m an invisible box HazeWash over plan rect r from z0 to z1 (no collision, touch,
+-- query or shadow, so no ray, laser or beam stops on it), with a ParticleEmitter `name` filling its volume at
+-- `rate` puffs a second: broad soft puffs (HAZE_SIZE, HAZE_TEXTURE, living HAZE_LIFE to half of it) that drift and
+-- turn slowly and fade in and out over their life (HAZE_WASH_FADE) to transparency t, additive and self-lit
+-- (LightEmission 1, LightInfluence 0) in `color` at `brightness`, on when `on`. The colour wash's boxes (name Haze)
+-- are built off in LightColorUv: Build.ClubRig turns them on, colours them and breathes them with the set; the
+-- white mist's (name Mist) are built on and run by themselves. Returns the box.
+function Club.hazeBox(m, name, r, z0, z1, rate, t, color, brightness, on)
+	local box = Kit.box(m, "HazeWash", r[1], r[2], z0, r[3], r[4], z1, P.Invisible, { decor = true, CastShadow = false })
+	box.CanQuery = false
+	local e = Instance.new("ParticleEmitter")
+	e.Name = name
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.Rate = rate
+	e.Lifetime = NumberRange.new(D.HAZE_LIFE / 2, D.HAZE_LIFE)
+	e.Speed = NumberRange.new(0, D.HAZE_WASH_DRIFT)
+	-- any direction: the puffs wander, they don't stream
+	e.SpreadAngle = Vector2.new(math.deg(TURN / 2), math.deg(TURN / 2))
+	e.Size = NumberSequence.new(D.HAZE_SIZE)
+	e.Rotation = NumberRange.new(0, math.deg(TURN))
+	e.RotSpeed = NumberRange.new(-D.HAZE_WASH_SPIN, D.HAZE_WASH_SPIN)
+	local f = D.HAZE_WASH_FADE
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(f, t),
+		NumberSequenceKeypoint.new(1 - f, t), NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.Brightness = brightness
+	e.Texture = D.HAZE_TEXTURE
+	e.Enabled = on
+	e.Parent = box
+	return box
 end
 
 -- ---------------------------------------------------------------- lit lines
@@ -1267,6 +1373,33 @@ function Club.beerTower(m, x, y, z, yaw, f)
 			D.TAP_HANDLE_H, f.handles[(k - 1) % #f.handles + 1], DECOR)
 	end
 	return m
+end
+
+
+-- ---------------------------------------------------------------- table pucks (item 15)
+-- A table puck standing on a top at zTop at plan (x, y), PUCK_R round and PUCK_H high: a black foot FOOT_H high, a
+-- violet line FOOT_H high over it (the club's accent), an opaque LedWhite diffuser holding a light of each fixture
+-- type in `kinds` ({"TablePuck"} on bar-height tops, {"TablePuckLow", "TablePuckUp"} on low tables), a black cap
+-- FOOT_H high (it hides the source from above: the glow leaves by the sides). All opaque, so it draws behind the
+-- VIP rail's Glass. Four parts and one light per kind, all decor. Returns the diffuser.
+function Club.tablePuck(m, x, y, zTop, kinds)
+	local r, f = D.PUCK_R, D.FOOT_H
+	local z1 = zTop + D.PUCK_H
+	Kit.cylinder(m, "PuckFoot", x, y, zTop, zTop + f, r, F.ClubFurniture, DECOR)
+	Kit.cylinder(m, "PuckLine", x, y, zTop + f, zTop + 2 * f, r, F.ClubUv, DECOR)
+	local diffuser = Kit.cylinder(m, "PuckDiffuser", x, y, zTop + 2 * f, z1 - f, r, F.ClubLens, DECOR)
+	Kit.cylinder(m, "PuckCap", x, y, z1 - f, z1, r, F.ClubFurniture, DECOR)
+	for _, kind in kinds do
+		Kit.light(diffuser, kind)
+	end
+	return diffuser
+end
+
+-- The plan point beside a tea light at (x, y) where a puck stands: PUCK_SET along plan yaw `away` (the way the
+-- guests at that table face, so their drinks stand between them and the light).
+function Club.puckBeside(x, y, away)
+	local a = math.rad(away)
+	return x - D.PUCK_SET * math.sin(a), y + D.PUCK_SET * math.cos(a)
 end
 
 return Club

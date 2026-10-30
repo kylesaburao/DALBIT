@@ -1582,11 +1582,52 @@ end
 -- aimed at the bar's front; the haze machines on the DJ platform, aimed at the pit centre. Then the Rig
 -- model (streamed whole): the halo (Plan.HALO_OUTER and HALO_INNER, its underside at HALO_Z) with the moving
 -- heads and strobes on its rings, the corona (Plan.CORONA) flush under the ceiling round it with its lights
--- (Plan.CORONA_LIGHTS), the line arrays on their cables aimed at the pit centre, the LED wall behind the DJ and
+-- (Plan.CORONA_LIGHTS), the colour wash's haze over the pit (item 17: Wash, its band HAZE_WASH_LO to _HI), the
+-- line arrays on their cables aimed at the pit centre, the LED wall behind the DJ and
 -- the console's LED face, the lasers on the DJ stacks fanned toward the pit centre (built dark), the north
 -- glass's LED lines, and the ClubRig motion script (driven by the club's set, so Systems.Sound comes first;
 -- breathing the halo's glow with the set's swell and the corona's with the halo's; firing the lasers on bursts;
 -- sweeping the VIP ledge with the heads marked Vip; reaching the door's leak through the ObjectValue Door).
+-- The club's haze (item 17) into m, each box a Club.hazeBox. The colour wash (Haze, ClubRig drives it): a column
+-- over the pit dn, half a puff in from its rim, from HAZE_WASH_LO to HAZE_WASH_HI, at HAZE_WASH_DENSITY and
+-- HAZE_WASH_T; round it HAZE_RINGS rings HAZE_SIZE wide (each four boxes: north and south across, west and east
+-- between), from half a puff over the club's floor, each HAZE_RING_FALL as dense and as opaque as the one inside, so
+-- the haze thins past the rim with no edge. The white mist (Mist, steady): the rest of the club's plan, club, half a
+-- puff in from its walls and glass, outside the pit and the vestibule, at HAZE_MIST_DENSITY and HAZE_MIST_T in
+-- LightColorLed at HAZE_MIST_BRIGHTNESS. Every box's rate is its density times its plan area.
+local function washHaze(m, dn, club)
+	local h = D.HAZE_SIZE / 2
+	local zFloor, zTop = Plan.Z_LOWER + h, D.HAZE_WASH_HI
+	local function area(r)
+		return (r[3] - r[1]) * (r[4] - r[2])
+	end
+	local function wash(r, z0, k)
+		local f = D.HAZE_RING_FALL ^ k
+		Club.hazeBox(m, "Haze", r, z0, zTop, D.HAZE_WASH_DENSITY * f * area(r), 1 - (1 - D.HAZE_WASH_T) * f,
+			Kit.LightColorUv, D.HAZE_WASH_BRIGHTNESS, false)
+	end
+	wash({ dn[1] + h, dn[2] + h, dn[3] - h, dn[4] - h }, D.HAZE_WASH_LO, 0)
+	for k = 1, D.HAZE_RINGS do
+		local i, o = D.HAZE_SIZE * (k - 1), D.HAZE_SIZE * k
+		local a = { dn[1] - i, dn[2] - i, dn[3] + i, dn[4] + i }
+		local b = { dn[1] - o, dn[2] - o, dn[3] + o, dn[4] + o }
+		for _, r in { { b[1], a[4], b[3], b[4] }, { b[1], b[2], b[3], a[2] }, { b[1], a[2], a[1], a[4] },
+			{ a[3], a[2], b[3], a[4] } } do
+			wash(r, zFloor, k)
+		end
+	end
+	local c = { club[1] + h, club[2] + h, club[3] - h, club[4] - h }
+	local v = Plan.VESTIBULE
+	local vx = v[3] + h
+	for _, r in {
+		{ c[1], c[2], c[3], dn[2] }, { c[1], dn[4], c[3], c[4] }, { dn[3], dn[2], c[3], dn[4] },
+		{ vx, dn[2], dn[1], dn[4] }, { c[1], dn[2], vx, v[2] - h }, { c[1], v[4] + h, vx, dn[4] },
+	} do
+		Club.hazeBox(m, "Mist", r, zFloor, zTop, D.HAZE_MIST_DENSITY * area(r), D.HAZE_MIST_T, Kit.LightColorLed,
+			D.HAZE_MIST_BRIGHTNESS, true)
+	end
+end
+
 local function clubRig(f)
 	local zC = Plan.Z_LOWER_CEIL
 	local dn = Plan.DANCE
@@ -1623,12 +1664,15 @@ local function clubRig(f)
 	flushRig(f)
 	local rings = {
 		{ oval = Plan.HALO_OUTER, heads = Plan.HALO_OUTER_HEADS, strobes = Plan.HALO_OUTER_STROBES,
-			cables = Plan.HALO_OUTER_CABLES },
+			cables = Plan.HALO_OUTER_CABLES, pars = Plan.WASH_PARS },
 		{ oval = Plan.HALO_INNER, heads = Plan.HALO_INNER_HEADS, strobes = Plan.HALO_INNER_STROBES,
 			cables = Plan.HALO_INNER_CABLES },
 	}
 	Club.halo(rig, rings, D.HALO_Z, zC)
 	Club.corona(rig, Plan.CORONA, Plan.CORONA_LIGHTS, zC)
+	m, flush = Kit.chunk("Wash")
+	washHaze(m, dn, clubBox)
+	flush(rig)
 	for i, q in Plan.CLUB_ARRAYS do
 		flushModel(Club.lineArray("Array_" .. i, q[1], q[2], D.HALO_Z, zC, pitX, pitY), rig)
 	end
@@ -1687,12 +1731,20 @@ local function clubRig(f)
 		head:SetAttribute("VipHi", hi)
 	end
 	for k, val in {
-		PanSpeed = D.HEAD_PAN_SPEED, TiltSpeed = D.HEAD_TILT_SPEED, SnapSpeed = D.HEAD_SNAP_SPEED,
+		PanSpeed = D.HEAD_PAN_SPEED, TiltSpeed = D.HEAD_TILT_SPEED,
 		SpeedMin = D.HEAD_SPEED_MIN, TiltMax = D.HEAD_TILT_MAX, ScanPeriod = D.HEAD_SCAN_PERIOD,
 		ScanRatio = D.HEAD_SCAN_RATIO, SpreadMin = D.HEAD_SPREAD_MIN, VipPeriod = D.HEAD_VIP_PERIOD,
 		HeadMin = D.HEAD_MIN, HeadFlash = D.HEAD_FLASH, HeadBrightness = Kit.Light.ClubHead.Brightness,
-		UvCycle = D.HEAD_UV_CYCLE, UvEvery = D.HEAD_UV_EVERY,
-		White = Kit.LightColorLed, Uv = Kit.LightColorUv, LensWhite = F.ClubLens[2], LensUv = F.ClubUv[2],
+		White = Kit.LightColorLed, LensWhite = F.ClubLens[2],
+		WashA = Kit.LightColorUv, WashB = Kit.LightColorBlue, LensA = F.ClubUv[2], LensB = F.ClubBlue[2],
+		WashAngle = D.WASH_ANGLE, WashRange = D.WASH_RANGE, WashLevel = D.WASH_LEVEL, WashLens = D.WASH_LENS,
+		BurstAngle = Kit.Light.ClubHead.Angle, CoreTurn = D.WASH_CORE_TURN, CoreSharp = D.WASH_CORE_SHARP,
+		PhraseMin = D.WASH_PHRASE_MIN * D.WASH_BAR, PhraseMax = D.WASH_PHRASE_MAX * D.WASH_BAR,
+		WashFade = D.WASH_FADE_BARS * D.WASH_BAR, BeamT = D.BEAM_T, BeamGlowT = D.BEAM_GLOW_T,
+		BeamGlowW = D.BEAM_GLOW_W, BeamClear = D.BEAM_HEAD_CLEAR, LensR = D.HEAD_LENS_R,
+		HazeBrightness = D.HAZE_WASH_BRIGHTNESS, BeamCoreW = D.BEAM_CORE_W, HazeBurst = D.HAZE_WASH_BURST,
+		BeamSoft = D.HEAD_BEAM_SOFT, BeamSwell = D.HEAD_BEAM_SWELL, BeamEase = D.HEAD_BEAM_EASE,
+		ParBrightness = Kit.Light.ClubPar.Brightness, BeamCapLength = D.BEAM_CAP_LEN, BeamFadeSteps = D.BEAM_FADE_STEPS,
 		FlashMaxRate = D.FLASH_MAX_RATE, FlashOn = D.FLASH_ON, StrobeBrightness = Kit.Light.ClubStrobe.Brightness,
 		LevelSmooth = D.LEVEL_SMOOTH, PeakFall = D.CLUB_PEAK_FALL, Quiet = D.CLUB_QUIET, DropFast = D.DROP_FAST,
 		DropSlow = D.DROP_SLOW, DropRatio = D.DROP_RATIO, DropTime = D.DROP_TIME, DropCooldown = D.DROP_COOLDOWN,
@@ -1733,6 +1785,24 @@ local function loungeFloor()
 	return zL - Plan.CLUB_LOUNGE_DROP
 end
 
+-- Where each ECLIPSE table's tea lights stand, for the TeaLights props and the table pucks beside them (one owner,
+-- so the two can't drift apart): kind "cocktail" (t a CLUB_BANQUETTE_TABLES entry: one at its centre), "coffee" (t
+-- a CLUB_SOFA_GROUPS entry: two along it, half its half-length out from its centre) or "rail" (t a VIP_RAIL_TABLE
+-- entry, i its index: one at each stool, on the table's middle line). Returns a list of plan {x, y}.
+local function clubTeaLights(kind, t, i)
+	if kind == "cocktail" then
+		return { { t[1], t[2] } }
+	elseif kind == "coffee" then
+		local h = Plan.CLUB_COFFEE_HALF[1] / 2
+		return { { t[1] - h, t[2] }, { t[1] + h, t[2] } }
+	end
+	local out = {}
+	for _, x in Plan.VIP_RAIL_STOOLS[i] do
+		table.insert(out, { x, (t[2] + t[4]) / 2 })
+	end
+	return out
+end
+
 -- A sofa's ends along it (Fitout.loungeBanquette's lo and hi): the one facing the city across a U's foot
 -- runs under the side sofas' ends, a corner CLUB_SOFA_D long at each end; a side sofa's open (north) end
 -- is an arm.
@@ -1749,7 +1819,9 @@ end
 -- rings round C2 and C3; high-tops with counter stools and standing tops; the lounge banquettes along the
 -- glass and in the west alcove (toe-lit, shelved, tufted) with cocktail tables; the sunken lounge's sofas
 -- round lit coffee tables, its step's lit nosings and the mirror panels in its north bays; the VIP rail
--- tables with bar stools, the host stand, the restroom door and the champagne wall; the acoustic panels.
+-- tables with bar stools, the host stand, the restroom door and the champagne wall; the acoustic panels. Every
+-- table carries its pucks (item 15, Club.tablePuck) in its own chunk: one at a high-top's or standing top's centre,
+-- one beside each tea light (clubTeaLights) on the low tables and the VIP rail tables, away from the guests.
 local function clubFurniture(f)
 	local zVip = vipLevels()
 	local zTop = zL + Plan.COUNTER_Z
@@ -1794,11 +1866,13 @@ local function clubFurniture(f)
 		m, flush = Kit.chunk("HighTop_" .. i)
 		Furniture.highTop(m, "HighTop", t[1], t[2], Plan.CLUB_HIGHTOP_R, zL, zTop, hightop,
 			{ stools = Plan.CLUB_HIGHTOP_STOOLS[i], stool = stool })
+		Club.tablePuck(m, t[1], t[2], zTop, { "TablePuck" })
 		flush(f)
 	end
 	for i, t in Plan.CLUB_STANDING_TOPS do
 		m, flush = Kit.chunk("StandingTop_" .. i)
 		Furniture.highTop(m, "StandingTop", t[1], t[2], Plan.CLUB_HIGHTOP_R, zL, zTop, hightop)
+		Club.tablePuck(m, t[1], t[2], zTop, { "TablePuck" })
 		flush(f)
 	end
 	-- the lounge banquettes (their glass-side backs inside the mullions) and their cocktail tables
@@ -1814,6 +1888,10 @@ local function clubFurniture(f)
 			})
 		for _, t in Plan.CLUB_BANQUETTE_TABLES[i] do
 			Fitout.roundTable(m, t[1], t[2], Plan.CLUB_COCKTAIL_R, zL, zLow, D.LOUNGE_TOP_T, F.ClubFurniture, nil, cocktail)
+			for _, q in clubTeaLights("cocktail", t) do
+				local x, y = Club.puckBeside(q[1], q[2], b[5])
+				Club.tablePuck(m, x, y, zLow, { "TablePuckLow", "TablePuckUp" })
+			end
 		end
 		flush(f)
 	end
@@ -1834,6 +1912,11 @@ local function clubFurniture(f)
 		m, flush = Kit.chunk("CoffeeTable_" .. i)
 		Fitout.loungeTable(m, { g[1] - ch[1], g[2] - ch[2], g[1] + ch[1], g[2] + ch[2] }, zLg, zLg + Plan.LOUNGE_TABLE_H,
 			F.ClubFurniture, { top = CLUB_TOP, glow = { line = F.ClubLine, light = "Led" }, trim = F.ClubTrim })
+		-- toward the U's open north side (its foot sofa faces north)
+		for _, q in clubTeaLights("coffee", g) do
+			local x, y = Club.puckBeside(q[1], q[2], Plan.FACE_N)
+			Club.tablePuck(m, x, y, zLg + Plan.LOUNGE_TABLE_H, { "TablePuckLow", "TablePuckUp" })
+		end
 		flush(f)
 	end
 	m, flush = Kit.chunk("LoungeNosings")
@@ -1853,6 +1936,11 @@ local function clubFurniture(f)
 		for j, x in Plan.VIP_RAIL_STOOLS[i] do
 			Furniture.stool(m, "Stool_" .. j, x, Plan.VIP_RAIL_STOOL_Y, Plan.FACE_N, zVip, zVip + Plan.BAR_SEAT_Z, "bar",
 				CLUB_STOOL)
+		end
+		-- toward the rail (the stools face north)
+		for _, q in clubTeaLights("rail", t, i) do
+			local x, y = Club.puckBeside(q[1], q[2], Plan.FACE_N)
+			Club.tablePuck(m, x, y, zVip + Plan.COUNTER_Z, { "TablePuck" })
 		end
 		flush(f)
 	end
@@ -2419,8 +2507,8 @@ end
 -- ECLIPSE: the club DJ's gear along the console (north-south, Club.djGear); the service back-bar (mixed
 -- bottles, glass racks, an ice trough) and its under-bar (bottles in the speed rail, tools, garnish, glasses);
 -- bottle service on each VIP booth's table (Props.bottleService); champagne on every cell of the champagne
--- wall; a cordless lamp on every high-top and standing top; a tea light on every cocktail table, two on each
--- coffee table and one at each VIP rail stool; tickets, a tip jar and a card reader on the coat check.
+-- wall; the tea lights (clubTeaLights): one on every cocktail table, two on each coffee table and one at each
+-- VIP rail stool; tickets, a tip jar and a card reader on the coat check.
 function PropZones.Lower.Eclipse(f)
 	local _, c, zc = clubConsole()
 	local m, flush = Kit.chunk("DjGear")
@@ -2446,31 +2534,25 @@ function PropZones.Lower.Eclipse(f)
 	end
 	flush(f)
 	local zTop = zL + Plan.COUNTER_Z
-	m, flush = Kit.chunk("TableLamps")
-	for _, t in Plan.CLUB_HIGHTOPS do
-		Props.cordlessLamp(m, t[1], t[2], zTop, F.ClubTrim, F.ClubLens)
-	end
-	for _, t in Plan.CLUB_STANDING_TOPS do
-		Props.cordlessLamp(m, t[1], t[2], zTop, F.ClubTrim, F.ClubLens)
-	end
-	flush(f)
 	m, flush = Kit.chunk("TeaLights")
 	local zLow = zL + Plan.LOUNGE_TABLE_H
 	for _, run in Plan.CLUB_BANQUETTE_TABLES do
 		for _, t in run do
-			Props.teaLight(m, t[1], t[2], zLow, P.Glass, P.Ceramic, F.ClubLens)
+			for _, q in clubTeaLights("cocktail", t) do
+				Props.teaLight(m, q[1], q[2], zLow, P.Glass, P.Ceramic, F.ClubLens)
+			end
 		end
 	end
 	local zLg = loungeFloor() + Plan.LOUNGE_TABLE_H
 	for _, g in Plan.CLUB_SOFA_GROUPS do
-		for _, s in { -1, 1 } do
-			Props.teaLight(m, g[1] + s * Plan.CLUB_COFFEE_HALF[1] / 2, g[2], zLg, P.Glass, P.Ceramic, F.ClubLens)
+		for _, q in clubTeaLights("coffee", g) do
+			Props.teaLight(m, q[1], q[2], zLg, P.Glass, P.Ceramic, F.ClubLens)
 		end
 	end
 	local zv = vipLevels() + Plan.COUNTER_Z
 	for i, t in Plan.VIP_RAIL_TABLE do
-		for _, x in Plan.VIP_RAIL_STOOLS[i] do
-			Props.teaLight(m, x, (t[2] + t[4]) / 2, zv, P.Glass, P.Ceramic, F.ClubLens)
+		for _, q in clubTeaLights("rail", t, i) do
+			Props.teaLight(m, q[1], q[2], zv, P.Glass, P.Ceramic, F.ClubLens)
 		end
 	end
 	flush(f)

@@ -315,15 +315,6 @@ function Props.teaLight(m, x, y, z, holder, wax, flame)
 	return Props.disc(m, "Flame", x, y, zw, D.FLAME_R, D.FLAME_H, flame)
 end
 
--- Cordless table lamp: a `base` disc and stem, a glowing `shade`, a cap disc on it.
-function Props.cordlessLamp(m, x, y, z, base, shade)
-	local h, sh = D.CORDLESS_H, D.CORDLESS_SHADE_H
-	local zs = Props.disc(m, "LampFoot", x, y, z, D.CORDLESS_R, D.FOOT_H, base)
-	local zt = Props.disc(m, "LampStem", x, y, zs, D.CORDLESS_STEM_R, h - sh - D.FOOT_H - D.FOOT_H, base)
-	local zc = Props.disc(m, "LampShade", x, y, zt, D.CORDLESS_R, sh, shade)
-	return Props.disc(m, "LampCap", x, y, zc, D.CORDLESS_R, D.FOOT_H, base)
-end
-
 -- Jigger: two cups end to end, in `finish`.
 function Props.jigger(m, x, y, z, finish)
 	local zc = Props.disc(m, "Jigger", x, y, z, D.JIGGER_R, D.JIGGER_H, finish)
