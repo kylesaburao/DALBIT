@@ -372,7 +372,9 @@ local function goDance(npc)
 	end
 	npc.spot = i
 	if why then
-		warn("ClubLife: " .. tostring(npc.name) .. " set onto a pit spot: " .. why)
+		local p, s = npc.root.Position, spots[i]
+		warn(string.format("ClubLife: %s set onto a pit spot: %s (from %.0f,%.0f,%.0f to %.0f,%.0f,%.0f)",
+			tostring(npc.name), why, p.X, p.Y, p.Z, s.X, s.Y, s.Z))
 	end
 	NpcWalk.setOnto(npc, spots[i], danceFacing(spots[i]).Rotation)
 	return true
