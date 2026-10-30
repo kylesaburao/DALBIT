@@ -1786,7 +1786,9 @@ def ledge_runs(line, a0, a1, face, horizontal, keep=()):
 
 # south dining (hall, east of the water), under SOUTH_RAFT
 DINING_SOUTH = tuple((SOUTH_TABLE_X[0], y, 6, 0, SIDES_BOTH) for y in SOUTH_TABLE_Y)   # (5c3 south b)
-BOOTHS_SOUTH = tuple((INT_X - 0.5 - 3 * SEAT_PITCH / 2, y, 6, 0, FACE_W) for y in (42, 58, 74))   # 6-seat
+GLASS_FURNITURE_SET = 0.5                   # built-in seating and stations stand this far off a glass line: clear of
+                                            # the mullions' inner half (the build's MULLION_D / 2) with a little to spare
+BOOTHS_SOUTH = tuple((INT_X - GLASS_FURNITURE_SET - 3 * SEAT_PITCH / 2, y, 6, 0, FACE_W) for y in (42, 58, 74))   # 6-seat
                                             # booths on the portal glass, back to back, mouths west
 BENCHES_SOUTH = ()                          # built-in oak benches (x0, y0, x1, y1) seating tables' bench sides
 
@@ -1804,9 +1806,9 @@ DINING_NORTH = ((23.5, 182, 2, 0, SIDES_BOTH),) + \
                                                     (107.5, 6), (121.5, 2)))   # (5c3 north c) row 1: a 2-top
                                             # and five 6-tops; row 2 staggered half a pitch, 2-tops either side
                                             # of the raft joint and at its east end
-BOOTHS_NORTH = tuple((GLASS_IN + 3 * SEAT_PITCH / 2, KITCHEN[3] + (2 * k + 1) * booth_across[6] / 2, 6, 0,
+BOOTHS_NORTH = tuple((GLASS_IN + GLASS_FURNITURE_SET + 3 * SEAT_PITCH / 2, KITCHEN[3] + (2 * k + 1) * booth_across[6] / 2, 6, 0,
                       FACE_E) for k in (0, 1)) + \
-    tuple((INT_X - 0.5 - 3 * SEAT_PITCH / 2, 172 + (2 * k + 1) * booth_across[6] / 2, 6, 0, FACE_W) for k in (0, 1))
+    tuple((INT_X - GLASS_FURNITURE_SET - 3 * SEAT_PITCH / 2, 172 + (2 * k + 1) * booth_across[6] / 2, 6, 0, FACE_W) for k in (0, 1))
                                             # 6-seat booths, back to back, two on the west glass (the first flush
                                             # with the kitchen pass's north face) and two on the portal glass (from
                                             # y 172: an aisle off the core-side zone)
@@ -1856,7 +1858,7 @@ LEDGES_LOUNGE = ()
 
 
 # the floor-seating platform (G4, A16): one riser high, low sobans with a grill each, floor cushions
-DINING_PLATFORM = (106, 146, INT_X - 0.5, 166)   # (x0, y0, x1, y1) one riser high: x 106, the core route's
+DINING_PLATFORM = (106, 146, INT_X - GLASS_FURNITURE_SET, 166)   # (x0, y0, x1, y1) one riser high: x 106, the core route's
                                             # 12 off extras' wine wall (x 92-94) west of it; south of it the
                                             # core-side service station; north of it an aisle to north dining's
                                             # portal-glass booths; its sobans' targets 3 off their cushions inside it
@@ -1866,9 +1868,9 @@ DINING_SOBANS = tuple((x, 156, 6, 0) for x in CORE_SIDE_TABLE_X)   # (cx, cy, se
 
 # walnut service stations (item 8), one per dining area
 STATIONS = ((60, CORE[3], 60 + STATION_L, CORE[3] + STATION_D, FACE_N),   # north: the core's blank north face
-            (INT_X - 0.5 - STATION_D, 18, INT_X - 0.5, 18 + STATION_L, FACE_W),   # south: the portal glass,
+            (INT_X - GLASS_FURNITURE_SET - STATION_D, 18, INT_X - GLASS_FURNITURE_SET, 18 + STATION_L, FACE_W),   # south: the portal glass,
                                             # south of the tables, east of B1
-            (INT_X - 0.5 - STATION_D, 132, INT_X - 0.5, 132 + STATION_L, FACE_W),   # core-side: the portal
+            (INT_X - GLASS_FURNITURE_SET - STATION_D, 132, INT_X - GLASS_FURNITURE_SET, 132 + STATION_L, FACE_W),   # core-side: the portal
                                             # glass, between the centre column and the tables
             (PORTAL_X1 + 0.5, 213, PORTAL_X1 + 0.5 + STATION_D, 213 + STATION_L, FACE_E))   # east wing: the
                                             # portal glass at its north end, west of C3 (by the sliding opening it
@@ -2629,15 +2631,16 @@ def lower_plan(v, sec_y):
             out.append(v.line(d0, ny, d1, ny, stroke=PAPER, stroke_width=3.4))
         for x in [tx] + [x for (x, _) in extra]:
             out += table(v, "lower", "private-room table", x, NORTH_ROOM_TABLE_Y, sides=(True, True), seats=4)
-    for (b, d), (d0, d1), ys in zip(WEST_ROOMS, WEST_SCREEN_DOORS, WEST_ROOM_TABLES):
+    for k, ((b, d), (d0, d1), ys) in enumerate(zip(WEST_ROOMS, WEST_SCREEN_DOORS, WEST_ROOM_TABLES)):
         out.append(v.rect(wi, b, wx, d, fill="#b9ad9b", stroke=POCHE, stroke_width=1.6))
         out.append(v.line(wx, b + ri, wx, d - ri, stroke=LIGHT, stroke_width=3))
         reg("lower", "west private room", wi, b, wx, d, kind="room")
         for r in ((wi, b, wx, b + rw), (wi, d - rw, wx, d)):
             reg("lower", "room wall", *r, kind="solid")
         wall_with_openings("lower", wx - rw, b, wx, d, [(b + ri, d - ri)], horizontal=False)
-        wall_with_openings("lower", wx - rw, b + ri, wx, d - ri, [(d0, d1)], horizontal=False)   # screens
-        out.append(v.line(wx, d0, wx, d1, stroke=PAPER, stroke_width=3.4))
+        if k != WEST_RESTROOM_ROOM:                     # the restroom room has no screen front: its front stays open
+            wall_with_openings("lower", wx - rw, b + ri, wx, d - ri, [(d0, d1)], horizontal=False)   # screens
+            out.append(v.line(wx, d0, wx, d1, stroke=PAPER, stroke_width=3.4))
         for y in ys:
             out += table(v, "lower", "private-room table", WEST_ROOM_TABLE_X, y, rot=True, sides=(True, True),
                          seats=4)
@@ -3457,9 +3460,6 @@ def _rr_register(level):
     ym = (y0 + y1) / 2
     if level == "main":
         reg(level, "restroom wall", x0, y0, x0 + t, y1, kind="solid")
-    else:                                   # the block's front, with the restroom doors, replaces the room's screen front
-        OBST[:] = [o for o in OBST if not (o[0] == "lower" and o[1] == "wall" and o[3] >= x1 - t - 1e-6
-                                           and o[5] <= x1 + 1e-6 and o[4] >= y0 - 1e-6 and o[6] <= y1 + 1e-6)]
     for r in ((x0, y0, x1, y0 + t), (x0, ym - t / 2, x1, ym + t / 2), (x0, y1 - t, x1, y1)):
         reg(level, "restroom wall", *r, kind="solid")
     wall_with_openings(level, x1 - t, y0, x1, y1, [d for (_, _, d) in rooms], horizontal=False)
