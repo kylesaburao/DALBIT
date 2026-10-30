@@ -1,0 +1,605 @@
+-- Offline tests for the 6a NPC logic (pure modules: Machine, Service, Seating, Population, Claims). Run from the
+-- repo root:
+--     luau studio/npc/tests/run.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
+-- are the tests' own (not Kit's), so the expectations don't move when Kit is tuned.
+local Machine = require("../Machine")
+local Service = require("../Service")
+local Seating = require("../Seating")
+local Population = require("../Population")
+local Claims = require("../Claims")
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function truthy(v, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
+-- a seeded generator with Random's NextNumber and NextInteger (a 31-bit LCG: deterministic, good enough for tests)
+local function rngOf(seed: number)
+	local state = seed % 2147483647
+	if state <= 0 then
+		state += 2147483646
+	end
+	local r = {}
+	local function nextUnit(): number
+		state = (state * 48271) % 2147483647
+		return state / 2147483647
+	end
+	function r:NextNumber(lo: number?, hi: number?): number
+		local a, b = lo or 0, hi or 1
+		return a + (b - a) * nextUnit()
+	end
+	function r:NextInteger(lo: number, hi: number): number
+		return math.min(hi, lo + math.floor((hi - lo + 1) * nextUnit()))
+	end
+	return r
+end
+
+-- a generator that always draws the given unit value
+local function fixed(u: number)
+	return {
+		NextNumber = function(_, lo, hi)
+			local a, b = lo or 0, hi or 1
+			return a + (b - a) * u
+		end,
+		NextInteger = function(_, lo, hi)
+			return math.min(hi, lo + math.floor((hi - lo + 1) * u))
+		end,
+	}
+end
+
+local CFG = {
+	PartyMax = 6,
+	GreetWait = 5,
+	SeekTries = 3,
+	OrderWait = 20,
+	FoodWait = 30,
+	PayWait = 20,
+	ActivityGap = { 4, 8 },
+	Venues = {
+		Hwa = { host = true, order = true, stay = { 300, 600 } },
+		Umbra = { host = false, order = true, stay = { 200, 400 } },
+		Eclipse = { host = false, order = false, stay = { 180, 360 }, club = true },
+	},
+	Activities = {
+		Hwa = { Stay = { Eat = 4, Grill = 3, Chat = 3 }, Default = { Chat = 1 } },
+		Umbra = { Default = { Drink = 2, Chat = 3 } },
+	},
+	FreeTablesFloor = 2,
+	SeatSlack = 2,
+	Cap = 36,
+	SeatsPerPlayer = 6,
+	ArrivalGap = { 20, 40 },
+	RetryGap = 5,
+	PartySizes = { [1] = 1, [2] = 4, [3] = 2, [4] = 3, [5] = 1, [6] = 1 },
+	Itineraries = { Hwa = 6, ["Hwa>Umbra"] = 2, ["Hwa>Eclipse"] = 2, Umbra = 1, Eclipse = 1 },
+}
+
+local RNG = rngOf(7)
+
+-- ---------------------------------------------------------------- Machine
+test("Machine: HWA party runs arrive, greet, seat, order, eat, pay, leave", function()
+	local p = Machine.new(1, 4, { "Hwa" }, 0, CFG)
+	eq(p.state, "Arrive")
+	truthy(Machine.handle(p, "Arrived", 1, CFG, RNG), "Arrived handled")
+	eq(p.state, "Greet")
+	Machine.handle(p, "Greeted", 2, CFG, RNG)
+	eq(p.state, "Seek")
+	Machine.handle(p, "Found", 2, CFG, RNG)
+	eq(p.state, "ToSeats")
+	Machine.handle(p, "Arrived", 10, CFG, RNG)
+	eq(p.state, "Order")
+	truthy(Machine.seated(p), "seated in Order")
+	Machine.handle(p, "Served", 15, CFG, RNG)
+	eq(p.state, "Wait")
+	Machine.handle(p, "Served", 30, CFG, RNG)
+	eq(p.state, "Stay")
+	truthy(p.deadline >= 30 + 300 and p.deadline <= 30 + 600, "stay within the venue's range")
+	Machine.tick(p, p.deadline, CFG, RNG)
+	eq(p.state, "Pay")
+	Machine.handle(p, "Billed", p.since + 1, CFG, RNG)
+	eq(p.state, "Leave")
+	Machine.handle(p, "Arrived", p.since + 30, CFG, RNG)
+	eq(p.state, "Gone")
+end)
+
+test("Machine: timers stand in for a server that never comes", function()
+	local p = Machine.new(1, 2, { "Hwa" }, 0, CFG)
+	Machine.handle(p, "Arrived", 0, CFG, RNG)
+	eq(Machine.tick(p, 4.9, CFG, RNG), false, "greet not yet over")
+	Machine.tick(p, 5, CFG, RNG)
+	eq(p.state, "Seek", "greet timed out")
+	Machine.handle(p, "Found", 5, CFG, RNG)
+	Machine.handle(p, "Arrived", 6, CFG, RNG)
+	Machine.tick(p, 6 + CFG.OrderWait, CFG, RNG)
+	eq(p.state, "Wait")
+	Machine.tick(p, p.since + CFG.FoodWait, CFG, RNG)
+	eq(p.state, "Stay")
+	Machine.tick(p, p.deadline, CFG, RNG)
+	Machine.tick(p, p.since + CFG.PayWait, CFG, RNG)
+	eq(p.state, "Leave")
+end)
+
+test("Machine: itinerary moves on to the next venue; no host, no order in the club", function()
+	local p = Machine.new(1, 3, { "Hwa", "Eclipse" }, 0, CFG)
+	Machine.handle(p, "Arrived", 0, CFG, RNG)
+	Machine.handle(p, "Greeted", 0, CFG, RNG)
+	Machine.handle(p, "Found", 0, CFG, RNG)
+	Machine.handle(p, "Arrived", 0, CFG, RNG)
+	Machine.handle(p, "Served", 0, CFG, RNG)
+	Machine.handle(p, "Served", 0, CFG, RNG)
+	Machine.tick(p, p.deadline, CFG, RNG)
+	Machine.handle(p, "Billed", p.since, CFG, RNG)
+	eq(p.state, "Seek", "on to the club")
+	eq(Machine.venue(p), "Eclipse")
+	Machine.handle(p, "Found", p.since, CFG, RNG)
+	Machine.handle(p, "Arrived", p.since, CFG, RNG)
+	eq(p.state, "Stay", "the club has no order")
+	Machine.tick(p, p.deadline, CFG, RNG)
+	eq(p.state, "Leave", "the club has no bill; itinerary done")
+end)
+
+test("Machine: a party that arrives straight to UMBRA skips the greeting", function()
+	local p = Machine.new(1, 2, { "Umbra" }, 0, CFG)
+	Machine.handle(p, "Arrived", 0, CFG, RNG)
+	eq(p.state, "Seek")
+end)
+
+test("Machine: no seats moves on, failed walks retry then give up", function()
+	local p = Machine.new(1, 2, { "Umbra", "Eclipse" }, 0, CFG)
+	Machine.handle(p, "Arrived", 0, CFG, RNG)
+	Machine.handle(p, "NoSeats", 0, CFG, RNG)
+	eq(Machine.venue(p), "Eclipse", "no seats in UMBRA: on to the club")
+	eq(p.state, "Seek")
+	for i = 1, CFG.SeekTries - 1 do
+		Machine.handle(p, "Found", i, CFG, RNG)
+		Machine.handle(p, "Failed", i, CFG, RNG)
+		eq(p.state, "Seek", "retry " .. i)
+	end
+	Machine.handle(p, "Found", 9, CFG, RNG)
+	Machine.handle(p, "Failed", 9, CFG, RNG)
+	eq(p.state, "Leave", "out of tries on the last leg")
+end)
+
+test("Machine: early leave pays first when seated, skips the rest of the itinerary", function()
+	local p = Machine.new(1, 2, { "Hwa", "Umbra" }, 0, CFG)
+	Machine.handle(p, "Arrived", 0, CFG, RNG)
+	Machine.handle(p, "Greeted", 0, CFG, RNG)
+	Machine.handle(p, "Found", 0, CFG, RNG)
+	Machine.handle(p, "Arrived", 0, CFG, RNG)
+	Machine.handle(p, "Served", 0, CFG, RNG)
+	Machine.handle(p, "Served", 0, CFG, RNG)
+	truthy(Machine.handle(p, "Leave", 50, CFG, RNG), "leave handled")
+	eq(p.state, "Pay", "pays before going")
+	truthy(p.early, "marked early")
+	Machine.handle(p, "Billed", 55, CFG, RNG)
+	eq(p.state, "Leave", "UMBRA skipped")
+	eq(Machine.handle(p, "Leave", 56, CFG, RNG), false, "a second Leave is ignored")
+end)
+
+test("Machine: early leave while walking goes straight to the lift", function()
+	local p = Machine.new(1, 2, { "Hwa" }, 0, CFG)
+	Machine.handle(p, "Arrived", 0, CFG, RNG)
+	Machine.handle(p, "Greeted", 0, CFG, RNG)
+	Machine.handle(p, "Found", 0, CFG, RNG)
+	Machine.handle(p, "Leave", 1, CFG, RNG)
+	eq(p.state, "Leave")
+end)
+
+test("Machine: stray and late events are ignored", function()
+	local p = Machine.new(1, 2, { "Hwa" }, 0, CFG)
+	eq(Machine.handle(p, "Served", 0, CFG, RNG), false, "Served in Arrive")
+	eq(Machine.handle(p, "Billed", 0, CFG, RNG), false, "Billed in Arrive")
+	eq(p.state, "Arrive")
+	Machine.handle(p, "Failed", 0, CFG, RNG)
+	eq(p.state, "Gone", "a failed arrival removes the party")
+	eq(Machine.handle(p, "Arrived", 1, CFG, RNG), false, "nothing after Gone")
+	eq(Machine.tick(p, 1e9, CFG, RNG), false, "no timer after Gone")
+end)
+
+test("Machine: rejects bad parties", function()
+	eq(pcall(Machine.new, 1, 0, { "Hwa" }, 0, CFG), false, "size 0")
+	eq(pcall(Machine.new, 1, 7, { "Hwa" }, 0, CFG), false, "size 7")
+	eq(pcall(Machine.new, 1, 2, {}, 0, CFG), false, "empty itinerary")
+	eq(pcall(Machine.new, 1, 2, { "Nowhere" }, 0, CFG), false, "unknown venue")
+end)
+
+test("Machine: pick follows the weights and skips zero weights", function()
+	local counts = { a = 0, b = 0, c = 0 }
+	local r = rngOf(11)
+	for _ = 1, 4000 do
+		local k = Machine.pick({ a = 1, b = 3, c = 0 }, r)
+		counts[k] += 1
+	end
+	eq(counts.c, 0, "zero weight never picked")
+	truthy(counts.b > 2 * counts.a and counts.b < 4 * counts.a, "b about three times a: " .. counts.a .. "/" .. counts.b)
+	eq(Machine.pick({ a = 0 }, r), nil, "nothing to pick")
+	eq(Machine.pick({ a = 1, b = 1 }, fixed(0)), "a", "lowest draw takes the first key in order")
+	eq(Machine.pick({ a = 1, b = 1 }, fixed(0.999)), "b", "highest draw takes the last key")
+end)
+
+test("Machine: activity draws from the state's weights, else the venue default", function()
+	local p = Machine.new(1, 2, { "Hwa" }, 0, CFG)
+	p.state = "Stay"
+	local seen = {}
+	local r = rngOf(3)
+	for _ = 1, 200 do
+		local a = Machine.activity(p, CFG, r)
+		seen[a.anim] = true
+		truthy(a.duration >= 4 and a.duration <= 8, "gap in range")
+	end
+	truthy(seen.Eat and seen.Grill and seen.Chat, "all three eating activities")
+	p.state = "Order"
+	eq(Machine.activity(p, CFG, r).anim, "Chat", "default when the state has none")
+	local q = Machine.new(2, 2, { "Eclipse" }, 0, CFG)
+	q.state = "Stay"
+	eq(Machine.activity(q, CFG, r).anim, nil, "no activities in the club (it dances)")
+end)
+
+-- ---------------------------------------------------------------- Service
+test("Service: oldest job in the server's zones, one per party, finish sends the event", function()
+	local q = Service.new()
+	Service.post(q, "Order", 1, "Dining", 10)
+	Service.post(q, "Bill", 2, "Rooms", 5)
+	Service.post(q, "Serve", 3, "Dining", 12)
+	local job = Service.take(q, "s1", { Dining = true }, 20)
+	eq(job and job.party, 1, "oldest in Dining")
+	eq(Service.take(q, "s2", { Dining = true }, 20).party, 3, "the next open one")
+	eq(Service.take(q, "s3", { Dining = true }, 20), nil, "none left in Dining")
+	eq(Service.finish(q, job), "Served")
+	eq(Service.finish(q, job), nil, "finishing twice does nothing")
+	Service.post(q, "Bill", 2, "Rooms", 30)
+	eq(#Service.open(q, { Rooms = true }), 1, "a new job replaces the party's old one")
+end)
+
+test("Service: give back and drop", function()
+	local q = Service.new()
+	Service.post(q, "Order", 1, "Dining", 0)
+	local job = Service.take(q, "s1", { Dining = true }, 1)
+	Service.giveBack(q, "s1")
+	eq(job.staff, nil, "open again")
+	eq(Service.take(q, "s2", { Dining = true }, 2), job, "another server takes it")
+	Service.drop(q, 1)
+	eq(Service.finish(q, job), nil, "a dropped job sends nothing")
+	eq(#q.jobs, 0)
+	eq(Service.JOB.Order, "Order")
+	eq(Service.JOB.Wait, "Serve")
+	eq(Service.JOB.Pay, "Bill")
+end)
+
+-- ---------------------------------------------------------------- Seating
+local function groups(spec: { { any } }): { any }
+	local out = {}
+	for i, s in spec do
+		-- { zone, venue, capacity, free?, npc?, player? }
+		table.insert(out, { key = i, zone = s[1], venue = s[2], capacity = s[3], free = s[4] or s[3],
+			npc = s[5] or false, player = s[6] or false })
+	end
+	return out
+end
+
+test("Seating: keeps the floor of free tables per zone", function()
+	local g = groups({ { "Dining", "Hwa", 6 }, { "Dining", "Hwa", 6 }, { "Dining", "Hwa", 6 } })
+	truthy(Seating.choose(g, "Hwa", 4, CFG, RNG), "3 free, floor 2: one may go")
+	g[1].npc, g[1].free = true, 0
+	eq(Seating.choose(g, "Hwa", 4, CFG, RNG), nil, "2 free, floor 2: none may go")
+	g[2].player = true
+	eq(Seating.evictions(g, CFG).Dining, 1, "a player took one: one NPC party gives its table back")
+end)
+
+test("Seating: a small zone keeps all its tables free", function()
+	local g = groups({ { "Room", "Hwa", 4 } })
+	eq(Seating.required(1, CFG), 1)
+	eq(Seating.choose(g, "Hwa", 2, CFG, RNG), nil, "a one-table zone never fills")
+end)
+
+test("Seating: best fit within the slack, right venue, big enough", function()
+	local g = groups({
+		{ "A", "Hwa", 2 }, { "A", "Hwa", 2 }, { "A", "Hwa", 2 },
+		{ "B", "Hwa", 6 }, { "B", "Hwa", 6 }, { "B", "Hwa", 6 },
+		{ "U", "Umbra", 4 }, { "U", "Umbra", 4 }, { "U", "Umbra", 4 },
+	})
+	for _ = 1, 50 do
+		local c = Seating.choose(g, "Hwa", 2, CFG, RNG)
+		eq(c.capacity, 2, "a pair takes a two-top (6 is past the slack)")
+	end
+	eq(Seating.choose(g, "Hwa", 5, CFG, RNG).capacity, 6, "five need a six")
+	eq(Seating.choose(g, "Umbra", 5, CFG, RNG), nil, "no five-seat group in UMBRA")
+	eq(Seating.choose(g, "Umbra", 3, CFG, RNG).venue, "Umbra")
+	g[1].free = 1
+	g[2].player = true
+	eq(Seating.stats(g).A.freeTables, 1, "part-used and player tables are not free")
+end)
+
+-- ---------------------------------------------------------------- Population
+test("Population: the ceiling is the cap, less a table per player", function()
+	eq(Population.customersMax(0, 400, CFG), 36)
+	eq(Population.customersMax(10, 400, CFG), 36, "400 seats: ten players don't bite")
+	eq(Population.customersMax(10, 90, CFG), 30, "90 seats, ten players: 30")
+	eq(Population.customersMax(20, 90, CFG), 0, "never negative")
+	local t = Population.itinerary("Hwa>Umbra")
+	eq(#t, 2)
+	eq(t[2], "Umbra")
+end)
+
+test("Population: arrivals keep their gap and respect room and seating", function()
+	local st = Population.new(0)
+	local view = { players = 0, customers = 0, seats = 400, canSeat = function()
+		return true
+	end }
+	local r = rngOf(5)
+	local a = Population.arrival(st, view, 0, CFG, r)
+	truthy(a, "first arrival at once")
+	truthy(st.nextArrival >= 20 and st.nextArrival <= 40, "next within the gap")
+	eq(Population.arrival(st, view, 10, CFG, r), nil, "not before the gap")
+	view.customers = 35
+	local b = Population.arrival(st, view, 100, CFG, r)
+	truthy(b and b.size == 1, "one seat of room left: a single")
+	view.customers = 36
+	eq(Population.arrival(st, view, 200, CFG, r), nil, "full")
+	eq(st.nextArrival, 200 + CFG.RetryGap, "retry soon")
+	view.customers = 0
+	view.canSeat = function()
+		return false
+	end
+	eq(Population.arrival(st, view, 300, CFG, r), nil, "nowhere to sit")
+	truthy(Population.arrival(st, { players = 0, customers = 0, seats = 400, canSeat = function()
+		return true
+	end }, 300.1, CFG, r, true), "warm ignores the gap")
+end)
+
+test("Population: leavers by zone first, then the excess, furthest into the stay first", function()
+	local function party(id, size, state, since, zone)
+		return { id = id, size = size, state = state, since = since, early = false, zone = zone }
+	end
+	local ps = {
+		party(1, 4, "Stay", 100, "Dining"),
+		party(2, 2, "Stay", 50, "Dining"),
+		party(3, 6, "Order", 10, "Rooms"),
+		party(4, 3, "Leave", 0, "Dining"),
+		party(5, 2, "Wait", 20, "Rooms"),
+	}
+	local view = { players = 0, customers = 17, seats = 400, canSeat = function()
+		return true
+	end, zoneOf = function(p)
+		return p.zone
+	end }
+	local out = Population.leavers(ps, view, { Dining = 1 }, CFG)
+	eq(#out, 1, "one eviction, no excess")
+	eq(out[1].id, 2, "the Dining party furthest into its stay")
+	view.customers = 40 -- 4 over the cap
+	out = Population.leavers(ps, view, {}, CFG)
+	eq(out[1].id, 2, "excess: furthest into the stay first")
+	eq(out[2].id, 1, "until the excess is covered")
+	eq(#out, 2, "2 + 4 guests cover 4 over")
+end)
+
+-- ---------------------------------------------------------------- Claims
+test("Claims: one holder per key, release and releaseAll", function()
+	Claims.reset()
+	local a, b = {}, {}
+	truthy(Claims.claim("Pit:1", a), "a claims")
+	truthy(Claims.claim("Pit:1", a), "a again is fine")
+	eq(Claims.claim("Pit:1", b), false, "b can't")
+	Claims.release("Pit:1", b)
+	eq(Claims.owner("Pit:1"), a, "b can't release a's")
+	Claims.claim("Seat", a)
+	eq(#Claims.held(a), 2)
+	Claims.releaseAll(a)
+	truthy(Claims.isFree("Pit:1") and Claims.isFree("Seat"), "all freed")
+	Claims.claim("Pit:2", b)
+	Claims.release("Pit:2")
+	truthy(Claims.isFree("Pit:2"), "release without an owner frees it")
+end)
+
+-- ---------------------------------------------------------------- an evening, simulated
+-- The pure modules together over three hours of server time at 1 s steps: parties arrive, are seated by Seating,
+-- served by servers through Service, and leave; players arrive in the second hour and take tables. The runtime's
+-- walking is stood in for by fixed walk times, with a share of failed walks. Checks: no party is stuck (every party
+-- reaches Gone within a bound of its expected time), customers never exceed the ceiling, and each zone's floor of
+-- free tables is restored within a bound after players take tables.
+test("Evening: three hours, no party stuck, ceiling and floors hold", function()
+	local r = rngOf(2024)
+	local cfg = CFG
+	local spec = {}
+	for _ = 1, 26 do
+		table.insert(spec, { "Dining", "Hwa", 6 })
+	end
+	for _ = 1, 8 do
+		table.insert(spec, { "Rooms", "Hwa", 4 })
+	end
+	for _ = 1, 8 do
+		table.insert(spec, { "Communal", "Hwa", 4 })
+	end
+	for _ = 1, 14 do
+		table.insert(spec, { "Umbra", "Umbra", 4 })
+	end
+	for _ = 1, 10 do
+		table.insert(spec, { "Club", "Eclipse", 4 })
+	end
+	local g = groups(spec)
+	local seats = 0
+	for _, x in g do
+		seats += x.capacity
+	end
+	local WALK, FAIL, SERVERS, SERVE_TIME = 15, 0.1, 4, 8
+	local pop, q = Population.new(0), Service.new()
+	local parties, tableOf, nextId = {}, {}, 0
+	local servers = {}
+	for i = 1, SERVERS do
+		servers[i] = { id = i, job = nil, until_ = 0 }
+	end
+	local players, playerTables = 0, {}
+	local worstStuck, maxCustomers, worstFloorGap = 0, 0, 0
+	local floorBrokenSince = {}
+	local gone = 0
+
+	local function customers()
+		local n = 0
+		for _, p in parties do
+			if p.state ~= "Gone" then
+				n += p.size
+			end
+		end
+		return n
+	end
+	local function freeTable(p)
+		local t = tableOf[p]
+		if t then
+			t.npc, t.free = false, t.capacity
+			tableOf[p] = nil
+		end
+	end
+	local walking = {} -- party -> time its walk ends
+
+	for now = 0, 3 * 3600 do
+		-- players: one every 90 s in the second hour (40 in all), each taking a free HWA table, so the floors break
+		if now >= 3600 and now < 7200 and now % 90 == 0 then
+			players += 1
+			for _, t in g do
+				if t.venue == "Hwa" and t.free == t.capacity and not t.npc and not t.player then
+					t.player = true
+					table.insert(playerTables, t)
+					break
+				end
+			end
+		end
+		-- arrivals
+		local view = { players = players, customers = customers(), seats = seats, canSeat = function(venue, size)
+			return Seating.choose(g, venue, size, cfg, r) ~= nil
+		end, zoneOf = function(p)
+			return tableOf[p] and tableOf[p].zone
+		end }
+		local a = Population.arrival(pop, view, now, cfg, r, now == 0)
+		if a then
+			nextId += 1
+			local p = Machine.new(nextId, a.size, a.itinerary, now, cfg)
+			p.born = now
+			table.insert(parties, p)
+			walking[p] = now + WALK
+		end
+		-- early leavers
+		for _, p in Population.leavers(parties, view, Seating.evictions(g, cfg), cfg) do
+			Machine.handle(p, "Leave", now, cfg, r)
+		end
+		-- servers
+		for _, s in servers do
+			if s.job and now >= s.until_ then
+				local ev = Service.finish(q, s.job)
+				local p = parties[s.job.party]
+				if ev and p then
+					Machine.handle(p, ev, now, cfg, r)
+				end
+				s.job = nil
+			end
+			if not s.job then
+				s.job = Service.take(q, s.id, { Dining = true, Rooms = true, Communal = true, Umbra = true }, now)
+				s.until_ = now + SERVE_TIME
+			end
+		end
+		-- parties
+		for _, p in parties do
+			-- the state the harness last acted on: early leavers changed state outside this loop
+			local before = p.seen or "Arrive"
+			if p.state == "Arrive" or p.state == "ToSeats" or p.state == "Leave" then
+				if walking[p] and now >= walking[p] then
+					walking[p] = nil
+					local failed = r:NextNumber() < FAIL
+					if p.state == "ToSeats" and failed then
+						freeTable(p)
+					end
+					Machine.handle(p, failed and p.state ~= "Leave" and p.state ~= "Arrive" and "Failed" or "Arrived",
+						now, cfg, r)
+				end
+			elseif p.state == "Greet" then
+				Machine.handle(p, "Greeted", now, cfg, r)
+			elseif p.state == "Seek" then
+				freeTable(p)
+				local t = Seating.choose(g, Machine.venue(p), p.size, cfg, r)
+				if t then
+					t.npc, t.free = true, 0
+					tableOf[p] = t
+					Machine.handle(p, "Found", now, cfg, r)
+				else
+					Machine.handle(p, "NoSeats", now, cfg, r)
+				end
+			else
+				Machine.tick(p, now, cfg, r)
+			end
+			if p.state ~= before then
+				p.seen = p.state
+				Service.drop(q, p.id)
+				local kind = Service.JOB[p.state]
+				if kind and tableOf[p] then
+					Service.post(q, kind, p.id, tableOf[p].zone, now)
+				end
+				if p.state == "ToSeats" or p.state == "Leave" then
+					walking[p] = now + WALK
+				end
+				if p.state == "Leave" then
+					freeTable(p)
+				end
+				if p.state == "Gone" then
+					gone += 1
+					-- the longest any party may take: walks, waits and the longest stays of two legs
+					local bound = 2 * (600 + cfg.GreetWait + cfg.OrderWait + cfg.FoodWait + cfg.PayWait)
+						+ (2 * cfg.SeekTries + 2) * WALK
+					worstStuck = math.max(worstStuck, (now - p.born) / bound)
+				end
+			end
+		end
+		maxCustomers = math.max(maxCustomers, customers())
+		truthy(customers() <= math.max(Population.customersMax(players, seats, cfg), 0) + cfg.PartyMax,
+			"customers within the ceiling (one arriving party of slack) at " .. now)
+		-- floors: a broken floor is mended within a stay's worth of time (parties pay and walk out)
+		for zone, s in Seating.stats(g) do
+			if s.freeTables < Seating.required(s.tables, cfg) and s.npcTables > 0 then
+				floorBrokenSince[zone] = floorBrokenSince[zone] or now
+				worstFloorGap = math.max(worstFloorGap, now - floorBrokenSince[zone])
+			else
+				floorBrokenSince[zone] = nil
+			end
+		end
+	end
+	-- every party still in the house is within its bound
+	for _, p in parties do
+		if p.state ~= "Gone" then
+			local bound = 2 * (600 + cfg.GreetWait + cfg.OrderWait + cfg.FoodWait + cfg.PayWait)
+				+ (2 * cfg.SeekTries + 2) * WALK
+			truthy((3 * 3600 - p.born) <= bound, "party " .. p.id .. " stuck in " .. p.state)
+		end
+	end
+	print(string.format("      parties %d, gone %d, peak customers %d, worst party time %.2f of its bound, "
+		.. "worst broken floor %d s", nextId, gone, maxCustomers, worstStuck, worstFloorGap))
+	truthy(worstStuck <= 1, "a party took longer than its bound")
+	truthy(maxCustomers >= 30, "the house fills to the 30s: " .. maxCustomers)
+	truthy(worstFloorGap > 0, "the players broke a floor, so the mending was tested")
+	truthy(worstFloorGap <= cfg.PayWait + SERVE_TIME + 1, "a broken floor mended within a bill: " .. worstFloorGap)
+end)
+
+-- ---------------------------------------------------------------- totals
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, ", "))
+end

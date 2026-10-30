@@ -823,6 +823,9 @@ does not build them, so the Building snapshot is unchanged.
   ServerScriptService.DalbitClub   ClubLife (Script): reads Kit and Plan,
         publishes the client values, spawns and runs the NPCs. ClubLooks
         (ModuleScript): the 13 looks, HumanoidDescription and restPose.
+  ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
+        NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
+        approaches) and Claims (who holds which seat or pit spot).
   ReplicatedStorage.DalbitClub     ClubShake (camera shake, Hina's drop
         hands-up) and DanceHud (dance button, move picker, DANCE random
         mode, SPEED and SHAKE sliders): Scripts with RunContext Client.
@@ -1189,12 +1192,14 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    rows unchanged. Recipes in docs/TOOLING.md.
 8. Modules reach the place through Rojo: default.project.json at the repo
    root maps the 22 module scripts of ServerStorage.DalbitBuild (19) and
-   ServerStorage.DalbitContext (3), this README, the ECLIPSE life scripts
-   and ServerStorage.DalbitAnims (section 14) to their mirrors, and nothing
-   else (never the building). The director serves it from the main checkout,
-   always on, with Two-Way Sync off, so every mirror merged into main writes
-   into the place at once; builders work in their own worktrees and go live
-   by merging into main. Rojo never deletes an instance it does not map. The README's mirror reaches it through a .server.lua symlink.
+   ServerStorage.DalbitContext (3), this README, the ECLIPSE life scripts,
+   the shared NPC modules and ServerStorage.DalbitAnims (section 14) to
+   their mirrors, and nothing else (never the building). The director
+   serves it from the main checkout, always on, with Two-Way Sync off, so
+   every mirror merged into main writes into the place at once; builders
+   work in their own worktrees and go live by merging into main. Rojo never
+   deletes an instance it does not map. The README's mirror reaches it
+   through a .server.lua symlink.
    Recipes in docs/TOOLING.md and docs/detail-notes/rojo-setup.md.
 9. Structural lock: Kit.structural sets the Kit.STRUCTURAL attribute and
    Locked on the fixed architecture, so the editor can't drag it (scripts
