@@ -10,7 +10,7 @@
 -- preloads it) is loaded on a silent local player wired to nothing, so the track change finds it loaded; it is
 -- dropped once that track has started. Nothing it sets replicates.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSound.MusicSync. Mirror of
--- studio/sound/MusicSync.client.luau in the project folder.
+-- studio/sound/client/MusicSync.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

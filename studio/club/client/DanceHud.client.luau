@@ -21,7 +21,7 @@
 -- ChipPaddingX each side, and the panel's height follows its content.
 -- The GUI is built in code (ResetOnSpawn false) and scales with the viewport height. Every number and
 -- colour comes from the attributes of ReplicatedStorage.ClubLife (Kit.ClubLife.Client; ClubLife publishes
--- them), the club box and the animation ids included. Mirror of studio/club/DanceHud.client.luau in the
+-- them), the club box and the animation ids included. Mirror of studio/club/client/DanceHud.client.luau in the
 -- project folder; Rojo maps it to ReplicatedStorage.DalbitClub.DanceHud (a Script, RunContext Client).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

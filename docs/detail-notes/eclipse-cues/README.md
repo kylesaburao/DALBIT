@@ -16,7 +16,7 @@ chosen fix (per-track cue maps, approved for after the publish). Run the tools f
 
 ## Cue maps: the data format
 
-The fix is built: `studio/club/ClubCues.luau` (ReplicatedStorage.DalbitClub.ClubCues) reads the maps for ClubRig;
+The fix is built: `studio/club/client/ClubCues.luau` (ReplicatedStorage.DalbitClub.ClubCues) reads the maps for ClubRig;
 `studio/club/tests/cues.luau` tests it offline (the run line, with its three arguments, is in its header), checks
 Kit's strings against `cues.md` and is the release check's gate on the maps. Adding or removing a track:
 `docs/ops/adding-music.md`.

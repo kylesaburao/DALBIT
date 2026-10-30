@@ -81,7 +81,7 @@
 -- screen comes back over Panel.TeleportFadeIn. A refusal fires nothing.
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
--- Script at ServerScriptService.DalbitSky.Sky. Mirror of studio/sky/DalbitSky.server.luau in the project folder.
+-- Script at ServerScriptService.DalbitSky.Sky. Mirror of studio/sky/Sky.server.luau in the project folder.
 local GroupService = game:GetService("GroupService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

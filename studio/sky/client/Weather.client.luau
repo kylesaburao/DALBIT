@@ -12,7 +12,7 @@
 -- carriers emit at any distance. A Terrain.Clouds overhead, made here unless the place has its own, takes
 -- Rain.Overcast's Density and its Cover times the level.
 -- It updates every UpdateInterval seconds.
--- Script (RunContext Client) at ReplicatedStorage.DalbitSky.Weather. Mirror of studio/sky/Weather.client.luau in the
+-- Script (RunContext Client) at ReplicatedStorage.DalbitSky.Weather. Mirror of studio/sky/client/Weather.client.luau in the
 -- project folder.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
