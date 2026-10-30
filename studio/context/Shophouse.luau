@@ -481,6 +481,13 @@ for _, i in (DP.GROUND and DP.GROUND.street and DP.GROUND.street.cafes) or {} do
 	CAFES[i] = true
 end
 
+-- the vista faces per building (DistrictPlan.DETAIL_POLISH.vista: {building index, face})
+local VISTA = {}
+for _, v in X.vista or {} do
+	VISTA[v[1]] = VISTA[v[1]] or {}
+	table.insert(VISTA[v[1]], v[2])
+end
+
 -- a building's facade finish and its tone (brick-like runs of the house's toned concrete)
 local function facade(rng)
 	local fin = finishOf(pick(rng, B.finishes))
@@ -832,6 +839,33 @@ local function shophouse(m, b, rng, name, shop)
 			end
 			if bal then
 				balcony(f, m, bal[1], bal[2], z0)
+			end
+		end
+	end
+	-- the blank end walls that close a walkway's axis (DETAIL_POLISH.vista): a glass band per upper storey with its
+	-- sill and bronze mullions, as the edge frontage's
+	-- where two meet at a corner, the north or south face's band and sill run on over the other's ends
+	local vfaces = {}
+	for _, face in VISTA[b.i] or {} do
+		vfaces[face] = true
+	end
+	-- the faces at a north or south face's a = 0 and a = W ends
+	local ENDS = { S = { "W", "E" }, N = { "E", "W" } }
+	for _, face in VISTA[b.i] or {} do
+		local fs = frame(b.rect, face)
+		local Wf = fs.W
+		local nm = math.max(1, math.floor(Wf / B.bay + 1 / 2))
+		local e = ENDS[face]
+		local over0, over1 = e and vfaces[e[1]], e and vfaces[e[2]]
+		for s = 2, n do
+			local z0 = H0 + (s - 2) * FL
+			local zs, zh = z0 + B.win[1], z0 + B.win[2]
+			fbox(fs, m, "WindowBand", over0 and -GT or 0, -GT, zs, over1 and Wf + GT or Wf, 0, zh, CF.TowerGlass, true)
+			fbox(fs, m, "Sill", over0 and -GT - MW or 0, -GT - MW, zs - MW, over1 and Wf + GT + MW or Wf, 0, zs,
+				CF.SlabEdge, true)
+			for k = 1, nm - 1 do
+				local a = k * Wf / nm
+				fbox(fs, m, "Mullion", a - MW / 2, -GT - MW, zs, a + MW / 2, -GT, zh, P.Fin, true)
 			end
 		end
 	end
