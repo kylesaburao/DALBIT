@@ -145,7 +145,7 @@ local function seams(r, side, z0, z1)
 end
 
 -- Block over rect r from z0 to z1 in `finish`, on a kick KICK_H high set back KICK_D on
--- each side listed in opts.kick (a set of sides). opts.brass: the side whose face carries a
+-- each side listed in opts.kick (a set of sides). opts.brass: the side (or a set of sides) whose face carries a
 -- brass line BRASS_LINE high along its top edge, BRASS_LINE_D proud of the face, in opts.lineFinish
 -- (default Brass). opts.led: the side whose face carries a LedWhite strip GLOW_W high along its top
 -- edge, DIFFUSER_T proud.
@@ -173,8 +173,10 @@ function Fitout.block(m, name, r, z0, z1, finish, opts)
 	Kit.box(m, name .. "Kick", r[1] + (kick.W and k or 0), r[2] + (kick.S and k or 0), z0,
 		r[3] - (kick.E and k or 0), r[4] - (kick.N and k or 0), zKick, finish)
 	if opts.brass then
-		onFace(m, name .. "BrassLine", r, opts.brass, 0, D.BRASS_LINE_D, z1 - D.BRASS_LINE, z1, opts.lineFinish or P.Brass,
-			{ decor = true })
+		for side in type(opts.brass) == "table" and opts.brass or { [opts.brass] = true } do
+			onFace(m, name .. "BrassLine", r, side, 0, D.BRASS_LINE_D, z1 - D.BRASS_LINE, z1, opts.lineFinish or P.Brass,
+				{ decor = true })
+		end
 	end
 	if opts.led then
 		local led = onFace(m, name .. "Led", r, opts.led, 0, D.DIFFUSER_T, z1 - D.GLOW_W, z1, P.LedWhite, { decor = true })
@@ -917,7 +919,8 @@ end
 -- `shelf` (default finish), each with a `glow` strip (decor) DIFFUSER_T thick set RECESS down in the
 -- slot along its back edge, lit by a light of type glowLight (Kit.Light). opts.underGlow (phase 5c1): a lit
 -- line of that finish (decor) CLUB_LINE thick under each shelf's front edge, glowing down on the bottles below.
--- opts.mirrors {mirror, frame} (phase 5c2, C5): mirror panels in frames on the back panel in every level (above).
+-- opts.mirrors {mirror, frame} (phase 5c2, C5): mirror panels in frames on the back panel in the first MIRROR_LEVELS
+-- levels from the cabinet top (above).
 function Fitout.backBar(m, r, back, z0, zCab, z1, finish, glow, shelf, glowLight, opts)
 	local L = Fitout.backBarLayout(r, back, zCab, z1)
 	local kick = { [OPPOSITE[back]] = true }
@@ -951,7 +954,10 @@ function Fitout.backBar(m, r, back, z0, zCab, z1, finish, glow, shelf, glowLight
 		local n = math.max(1, math.round((a1 - a0) / D.MIRROR_BAY))
 		local w, fd, g = D.MIRROR_FRAME_W, 2 * D.MIRROR_T, D.MIRROR_GAP
 		local lo = zCab
-		for _, z in L.shelves do
+		for i, z in L.shelves do
+			if i > D.MIRROR_LEVELS then
+				break
+			end
 			local z0, z1 = lo + g, z - D.RECESS - D.DIFFUSER_T - g
 			for j = 0, n - 1 do
 				local b0, b1 = a0 + j * (a1 - a0) / n, a0 + (j + 1) * (a1 - a0) / n
@@ -2606,11 +2612,12 @@ end
 
 -- An extraction duct (E5) over plan rect x0..x1, y0..y1 along its longer side, hung under the ceiling zCeil: its
 -- top DUCT_HANG under the ceiling and DUCT_H deep (the least that houses a louvre panel or a downlight's trim);
--- segments about DUCT_SEG long, each a top, two sides and an underside DUCT_SKIN thick, the underside left open over
--- opts.holes (plan rects: the louvres, the downlights); an end cap at each end; an f.collar collar COLLAR_D proud and
+-- segments about DUCT_SEG long (or between the joints at opts.joints, positions along it in order), each a top, two
+-- sides and an underside DUCT_SKIN thick, the underside left open over opts.holes (plan rects: the louvres, the
+-- downlights); an end cap at each end, between the top and the underside; an f.collar collar COLLAR_D proud and
 -- DUCT_COLLAR_W wide round each joint (Kit.trimFrame in the section's plane); f.hanger hangers HANGER square from the
--- ceiling at each end and joint, DUCT_HANGER_IN in at the ends. Body f.body. The whole duct is structure
--- (Kit.structural). Returns its underside's height.
+-- ceiling at each end and joint (standing on its collar), DUCT_HANGER_IN in at the ends. Body f.body. The whole duct
+-- is structure (Kit.structural). Returns its underside's height.
 function Fitout.duct(m, x0, y0, x1, y1, zCeil, f, opts)
 	opts = opts or {}
 	local Surfaces = require(script.Parent.Surfaces)
@@ -2629,10 +2636,19 @@ function Fitout.duct(m, x0, y0, x1, y1, zCeil, f, opts)
 		end
 		return Kit.structural(p)
 	end
-	local n = math.max(1, math.round((a1 - a0) / D.DUCT_SEG))
+	local cuts = { a0 }
+	if opts.joints then
+		table.move(opts.joints, 1, #opts.joints, 2, cuts)
+	else
+		local n = math.max(1, math.round((a1 - a0) / D.DUCT_SEG))
+		for i = 1, n - 1 do
+			table.insert(cuts, a0 + i * (a1 - a0) / n)
+		end
+	end
+	table.insert(cuts, a1)
 	local holes = opts.holes or {}
-	for i = 0, n - 1 do
-		local b0, b1 = a0 + i * (a1 - a0) / n, a0 + (i + 1) * (a1 - a0) / n
+	for i = 1, #cuts - 1 do
+		local b0, b1 = cuts[i], cuts[i + 1]
 		box("DuctTop", b0, b1, c0, c1, zt - sk, zt, f.body)
 		box("DuctSide", b0, b1, c0, c0 + sk, zb, zt - sk, f.body)
 		box("DuctSide", b0, b1, c1 - sk, c1, zb, zt - sk, f.body)
@@ -2640,7 +2656,7 @@ function Fitout.duct(m, x0, y0, x1, y1, zCeil, f, opts)
 		for _, q in Surfaces.minus(under, holes) do
 			Kit.structural(Kit.box(m, "DuctUnder", q[1], q[2], zb, q[3], q[4], zb + sk, f.body))
 		end
-		if i > 0 then
+		if i > 1 then
 			local cd = D.COLLAR_D
 			for _, p in Kit.trimFrame(m, "DuctCollar", alongX and "y" or "x", c0 - cd, c1 + cd, b0, zb - cd, zt + cd, cd, D.DUCT_COLLAR_W,
 				f.collar) do
@@ -2649,13 +2665,15 @@ function Fitout.duct(m, x0, y0, x1, y1, zCeil, f, opts)
 		end
 	end
 	for _, e in { { a0, a0 + sk }, { a1 - sk, a1 } } do
-		box("DuctEnd", e[1], e[2], c0 + sk, c1 - sk, zb, zt - sk, f.body)
+		box("DuctEnd", e[1], e[2], c0 + sk, c1 - sk, zb + sk, zt - sk, f.body)
 	end
 	local hh = D.HANGER / 2
 	local cm = (c0 + c1) / 2
-	for i = 0, n do
-		local a = i == 0 and a0 + D.DUCT_HANGER_IN or i == n and a1 - D.DUCT_HANGER_IN or a0 + i * (a1 - a0) / n
-		box("DuctHanger", a - hh, a + hh, cm - hh, cm + hh, zt, zCeil, f.hanger)
+	for i, c in cuts do
+		local a = i == 1 and a0 + D.DUCT_HANGER_IN or i == #cuts and a1 - D.DUCT_HANGER_IN or c
+		-- at a joint the hanger stands on its collar
+		local z0 = (i == 1 or i == #cuts) and zt or zt + D.COLLAR_D
+		box("DuctHanger", a - hh, a + hh, cm - hh, cm + hh, z0, zCeil, f.hanger)
 	end
 	return zb
 end
