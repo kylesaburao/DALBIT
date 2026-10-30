@@ -1,19 +1,24 @@
 -- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): pure Luau, plain numbers and strings, so ClubRig
 -- fires its looks from it on each client and the offline tests (studio/club/tests/cues.luau) drive it. A track's cue
--- map is a string of comma-separated entries "t:kind", t in seconds of the track's TimePosition (two decimals), kind
--- one of ClubCues.KINDS; spaces round an entry or its parts are allowed, and the entries need not be in order.
+-- map is a string of comma-separated entries "t kind" (the form of cues.md, copied verbatim), t in seconds of the
+-- track's TimePosition (two decimals), kind one of ClubCues.KINDS; spaces round an entry are allowed, and the entries
+-- need not be in order.
 --   ClubCues.parse(map)        -- the map's cues sorted by time (equal times keep their order), and the entries it
---                              -- could not read (each as written)
---   ClubCues.new()             -- a reader: the track it follows, that track's cues and the next cue due
+--                              -- could not read (each trimmed)
+--   ClubCues.new(warn)         -- a reader: the track it follows, that track's cues and the next cues due; warn
+--                              -- (ClubRig passes Roblox's warn) takes "ClubCues: <key> entry '<text>' skipped" for
+--                              -- each entry of a track's map that doesn't read, once per track key and map
 --   ClubCues.step(r, track, map, pos, prev, dt, lead, seekJump)
---                              -- one frame: the kinds to fire now, in time order, and whether the track has a map
---                              -- (at least one cue). track is the player's Track attribute, map its cue string (nil or
---                              -- "" for none), pos and prev its TimePosition this frame and last (prev nil on the
---                              -- first), dt the playback this frame should have advanced it, lead the CueLead and
---                              -- seekJump the SeekJump (Kit.ClubLife.Client).
--- A cue is due once pos + lead reaches its time. A new track, a changed map, the first frame and a jump (pos moved
--- more than seekJump off prev + dt: a seek, a loop) re-index the reader: the cues the music has already passed (time
--- under pos) are skipped unfired, and those still ahead fire as they come due, the nearest at once if inside the lead.
+--                              -- one frame: the kinds coming due within the lead (early), the kinds reaching their
+--                              -- time (due), each in time order, and whether the track has a map (at least one cue).
+--                              -- track is the player's Track attribute, map its cue string (nil or "" for none), pos
+--                              -- and prev its TimePosition this frame and last (prev nil on the first), dt the playback
+--                              -- this frame should have advanced it, lead the CueLead and seekJump the SeekJump
+--                              -- (Kit.ClubLife.Client).
+-- A cue is early once pos + lead reaches its time and due once pos does, each once. A new track, a changed map, the
+-- first frame and a jump (pos moved more than seekJump off prev + dt: a seek, a loop) re-index the reader: the cues the
+-- music has already passed (time under pos) are skipped unfired, and those still ahead fire as they come, early at
+-- once if already inside the lead.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubCues. Mirror of studio/club/ClubCues.luau in the project folder.
 local ClubCues = {}
 
@@ -22,12 +27,20 @@ local ClubCues = {}
 ClubCues.KINDS = { drop = true, ["break"] = true, build = true, burst = true }
 
 export type Cue = { t: number, kind: string }
-export type Reader = { track: string?, map: string?, cues: { Cue }, index: number }
+export type Reader = {
+	track: string?,
+	map: string?,
+	cues: { Cue },
+	early: number,
+	due: number,
+	warn: (string) -> (),
+	warned: { [string]: string },
+}
 
 function ClubCues.parse(map: string?): ({ Cue }, { string })
 	local cues, bad = {}, {}
 	for entry in string.gmatch(map or "", "[^,]+") do
-		local t, kind = string.match(entry, "^%s*([^:%s]+)%s*:%s*(%a+)%s*$")
+		local t, kind = string.match(entry, "^%s*(%S+)%s+(%a+)%s*$")
 		local time = tonumber(t)
 		if time and time >= 0 and time < math.huge and ClubCues.KINDS[kind] then
 			-- after every cue at or before its time, so equal times keep their order
@@ -37,36 +50,54 @@ function ClubCues.parse(map: string?): ({ Cue }, { string })
 			end
 			table.insert(cues, at, { t = time, kind = kind })
 		elseif string.match(entry, "%S") then
-			table.insert(bad, entry)
+			table.insert(bad, string.match(entry, "^%s*(.-)%s*$"))
 		end
 	end
 	return cues, bad
 end
 
-function ClubCues.new(): Reader
-	return { track = nil, map = nil, cues = {}, index = 1 }
+function ClubCues.new(warn: (string) -> ()): Reader
+	return { track = nil, map = nil, cues = {}, early = 1, due = 1, warn = warn, warned = {} }
+end
+
+-- the index of the first cue at or after time
+local function from(cues: { Cue }, time: number): number
+	local i = 1
+	while cues[i] and cues[i].t < time do
+		i += 1
+	end
+	return i
 end
 
 function ClubCues.step(r: Reader, track: string?, map: string?, pos: number, prev: number?, dt: number,
-	lead: number, seekJump: number): ({ string }, boolean)
-	local fired = {}
+	lead: number, seekJump: number): ({ string }, { string }, boolean)
+	local early, due = {}, {}
 	local moved = track ~= r.track or map ~= r.map
 	if moved then
 		r.track, r.map = track, map
-		r.cues = ClubCues.parse(map)
+		local bad
+		r.cues, bad = ClubCues.parse(map)
+		if track and #bad > 0 and r.warned[track] ~= map then
+			r.warned[track] = map :: string
+			for _, entry in bad do
+				r.warn("ClubCues: " .. track .. " entry '" .. entry .. "' skipped")
+			end
+		end
 	end
 	if moved or prev == nil or math.abs(pos - prev - dt) > seekJump then
 		-- skip what the music has passed
-		r.index = 1
-		while r.cues[r.index] and r.cues[r.index].t < pos do
-			r.index += 1
-		end
+		r.early = from(r.cues, pos)
+		r.due = r.early
 	end
-	while r.cues[r.index] and r.cues[r.index].t <= pos + lead do
-		table.insert(fired, r.cues[r.index].kind)
-		r.index += 1
+	while r.cues[r.early] and r.cues[r.early].t <= pos + lead do
+		table.insert(early, r.cues[r.early].kind)
+		r.early += 1
 	end
-	return fired, #r.cues > 0
+	while r.cues[r.due] and r.cues[r.due].t <= pos do
+		table.insert(due, r.cues[r.due].kind)
+		r.due += 1
+	end
+	return early, due, #r.cues > 0
 end
 
 return ClubCues
