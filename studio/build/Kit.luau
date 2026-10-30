@@ -1319,37 +1319,29 @@ assert(2 * Kit.Detail.JOINT_REACH < Plan.LIFT_DOOR, "Kit: JOINT_REACH would pair
 -- ======== phase 5c3, Build/Architecture: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
 -- (section start)
 -- The main floor's architecture detail (I2-I6, I9, I10, entrance inlays and mats). It also reads the sizes 5c2 set
--- for these items (PANELLING_D, PANELLING_REVEAL, SKIRTING_*, CROWN_*, CLAD_*, SERVICE_R/T/GRILLE, THRESHOLD_W).
--- That block runs after this section, so the sizes derived from them are worked out in Build/Architecture.
+-- for these items (PANELLING_*, SKIRTING_*, CROWN_*, CLAD_*, SERVICE_*, THRESHOLD_T). That block runs after this
+-- section, so the sizes derived from them are worked out in Build/Architecture.
 do
 	local d = Kit.Detail
 	-- the wall datum: the panelling's top, the column cladding's upper band, hall's hanji field and wine wall
 	d.WALL_DATUM = Plan.DOOR_H + d.BAND -- over the floor: one board band over the door heads
 	-- I2 walnut panelling: slats on a dark backing, a brass line in each gap, a brass cap on top
 	d.PANELLING_PITCH = 1.5            -- slats about this far apart (the brief's pitch)
-	d.PANELLING_SLAT_D = 0.1           -- a slat's depth on the backing; the slats' face is PANELLING_D + this off
-	                                   -- the wall (circulation mounts its plates on it)
-	d.PANELLING_REVEAL_D = d.PANELLING_SLAT_D / 2 -- a gap's brass line off the backing: half a slat, so it reads
-	                                   -- in the shadow between them
 	d.PANELLING_CAP_H = d.BRASS_LINE_D -- the brass cap's height on the panelling's top, flush with the slats' face
 	-- I4 door hardware
 	d.CASING_W = d.MULLION             -- a door casing's members: as the facade's mullions
 	d.CASING_PROUD = d.RECESS          -- a casing past whatever it frames (the wall, or the skirting where panelled)
-	d.HARDWARE_T = d.DOOR_PULL_R       -- a kick or push plate's thickness on its leaf, and a pull bar's half section
+	d.HARDWARE_T = d.DOOR_PULL_R       -- a kick or push plate's thickness on its leaf, and a push bar's half section
 	d.PUSH_PLATE_W = 0.4               -- a swing leaf's push plate: width
 	d.PUSH_PLATE_H = 1.6               -- and height, centred at counter height
 	d.PANIC_BRACKET = 2 * d.DOOR_PULL_SET -- a fire door's push bar end bracket: square, as deep as the bar stands off
-	d.DOOR_STOP = 0.3                  -- a floor door stop's square foot
-	d.DOOR_STOP_H = 0.4                -- its height: under the open leaf's kick plate
 	-- I5 column cladding: the stone base and two brass bands, the upper on the wall datum
 	d.CLAD_BAND_UPPER = d.WALL_DATUM   -- the upper band's top over the floor
-	-- I6 ceiling services: plain blocks on a grid under the rafts and the soffit (no plan constant on the main floor:
-	-- the grid derives from the paving's)
+	-- I6 ceiling services (Fitout.ceilingService) on a grid under the rafts and the soffit (no plan constant on the
+	-- main floor: the grid derives from the paving's)
 	d.SERVICE_PITCH = 2 * Plan.PAVING  -- the grid's pitch: every second paving joint, as the soffit's light lines
 	d.SERVICE_ORIGIN = Plan.PAVING     -- its first line from the plate's south-west corner: half a pitch, so no point
 	                                   -- lands on a ring column's centre line
-	d.SERVICE_HEAD = 0.15              -- a sprinkler's head under its plate
-	d.SERVICE_RINGS = 4                -- a diffuser's stepped square rings (a speaker shows the outer three)
 	d.SERVICE_CLEAR = Plan.HOOD_R      -- a point's least distance from a hood's rod: never over a hood's canopy
 	-- I10 mullion detail per bay: a stone sill at the glass's foot, a shade pocket at its head, the blind rolled up
 	-- under the pocket
@@ -1359,11 +1351,12 @@ do
 	d.POCKET_H = 2 * d.BLIND_ROLL      -- the shade pocket's height under the soffit: twice the roll, which it houses
 	d.POCKET_D = d.BLIND_ROLL + d.MULLION -- its depth in from the mullions: the roll and a lip
 	-- entrance inlays (both sides of both sliding openings) and the mat in front of the core door
-	d.INLAY_D = 4                      -- an inlay's depth off its threshold: one stride
+	d.INLAY_D = 5                      -- an inlay's depth each side of its threshold: a stride and a half
 	d.INLAY_LINE = 0.15                -- its outer brass line's width
 	d.INLAY_INNER = d.INLAY_LINE / 2   -- its inner brass line's: half, so the joints gate reads the two rings apart
-	d.INLAY_BORDER = 1                 -- the inner ring's distance in from the outer
-	d.ENTRANCE_MAT_D = d.INLAY_D       -- the core door's mat: as deep as an inlay
+	d.INLAY_BORDER = 1                 -- the inner rings' distance in from the outer ring and the threshold: the two
+	                                   -- inner rings stand over JOINT_REACH apart, and each side's is over it wide
+	d.ENTRANCE_MAT_D = 4               -- the core door's mat: one stride deep
 end
 Kit.Finish.PanelSlat = Kit.Palette.Walnut       -- I2 slats: walnut against the pale stone and oak
 Kit.Finish.PanelBack = Kit.Palette.Hood         -- the backing behind them: matte black, so the slats read
@@ -1372,9 +1365,9 @@ Kit.Finish.Skirting = Kit.Palette.BlackStone    -- I3 skirting: black stone, as 
 Kit.Finish.Crown = Kit.Palette.Oak              -- I3 crown at the soffit: oak, as the rafts under it
 Kit.Finish.ServiceCasing = Kit.Palette.Stainless -- the service lift's casing: as its stainless leaves
 Kit.Finish.ColumnBase = Kit.Palette.BlackStone  -- I5 column bases
-Kit.Finish.ServiceMetal = Kit.Palette.Stainless -- I6 sprinkler plates and heads, diffuser and speaker trims
-Kit.Finish.ServiceGrille = Kit.Palette.Grate    -- I6 speaker grilles and diffuser cores
-Kit.Finish.Detector = Kit.Palette.Ceramic       -- I6 smoke detectors: a pale glazed white
+Kit.Finish.ServiceTrim = Kit.Palette.Stainless  -- I6 sprinklers
+Kit.Finish.ServiceBody = Kit.Palette.Ceramic    -- I6 detectors and the speakers' and diffusers' plates: pale glazed white
+Kit.Finish.ServiceGrille = Kit.Palette.Grate    -- I6 speaker grilles and diffuser faces
 Kit.Finish.Sill = Kit.Palette.BlackStone        -- I10 sills
 Kit.Finish.ShadePocket = Kit.Palette.Fin        -- I10 shade pockets: dark bronze, as the mullions
 Kit.Finish.Blind = Kit.Palette.OatmealLinen     -- I10 rolled blinds: the main floor's linen
