@@ -715,7 +715,8 @@ local function tea(c)
 		local off = tb.d / 2 + Plan.FLOOR_CUSHION / 2 + tb.gap
 		local zTop = c.zf + Plan.SOBAN_Z + Plan.TABLE_TOP_T
 		for _, s in { -1, 1 } do
-			for _, dd in spread(r[2], r[4], 2) do
+			-- two cushions a side, a cushion and the gap apart, so their corner tassels stay clear of each other
+			for _, dd in { d - (Plan.FLOOR_CUSHION + tb.gap) / 2, d + (Plan.FLOOR_CUSHION + tb.gap) / 2 } do
 				local x, y = c.pt(am + s * off, dd)
 				Fitout.floorCushion(c.m, x, y, yaw(c, s < 0 and "+a" or "-a"), G + c.zf, cushion)
 				-- a cup at the seat on the table's top

@@ -1052,6 +1052,113 @@ def check_keepers(bld):
     return ok
 
 
+# --- step 5g SHOPS: the shopfronts, the six shops, the pavilions and the G lobby hall to HWA's finish --------
+# (studio/context/Shophouse.luau and Shops.luau; brief 17 answers 3 and 5 and b1's calls). Studs; heights above
+# the floor they stand on unless named. Finishes by name as step B's and step E's.
+def plan_rects(name):
+    """A table of rects in studio/build/Plan.luau (name = {{x0, y0, x1, y1}, ...})."""
+    m = re.search(r"^\t" + name + r" = \{(.*)\},$", PLAN_TEXT, re.M)
+    return [[float(v) for v in g.split(",")] for g in re.findall(r"\{([^{}]*)\}", m.group(1))]
+
+
+_PITCH_HALL = DETAIL_BUILDINGS["hall"]["pitch"]
+_HALL_IN = (LOBBY_HALL[0] + DETAIL_BUILDINGS["hall"]["wall"], LOBBY_HALL[1],
+            LOBBY_HALL[2] - DETAIL_BUILDINGS["hall"]["wall"], LOBBY_HALL[3] - DETAIL_BUILDINGS["hall"]["wall"])
+_STRIDE = 2               # a stride: the clear the hall's pieces keep from the aisle and from each other
+_AISLE = (CORE_DOOR[1] - CORE_DOOR[0]) + 2 * _STRIDE   # the hall's clear way from the lift lobby to the doors: the
+                                                       # runner and a stride either side (b4's guests walk it out)
+_CH_X = [(r[0], r[2]) for r in plan_rects("CHANNELS")]   # the main hall's channels' x lines, so G's lie under them
+_CH_Y = (14.0, 78.0)      # G's channels: clear of the front planters and short of the lounge trees' planters
+_CUBE = 2.8               # a stepping cube's side, as the main hall's (Plan.CHANNEL_CUBES)
+_CUBE_PITCH = plan_scalar("PAVING")   # cubes one paving module apart, as the main hall's
+_LOUNGE_C = [(49.0, 52.0), (87.0, 52.0)]   # the two lounge groups' centres, west and east of the aisle
+_PLANTER = DETAIL_BUILDINGS["hall"]["planter"]
+# the front corners' trees where step B stands them: a wall's width off the glass front's inside face
+_FRONT_TREE_Y = LOBBY_HALL[1] + _GT / 2 + _MD / 2 + DETAIL_BUILDINGS["hall"]["wall"] + _PLANTER / 2
+_LOUNGE_TX = plan_table("LOUNGE_TABLE_X")
+_LOUNGE_HW = max(x for r in plan_rects("LOUNGE_SOFA_X") for x in r) - sum(_LOUNGE_TX) / 2   # a lounge group's half width
+DETAIL_POLISH = dict(
+    # B. the shopfronts' front rooms (Shophouse interiorRead; brief 17 answer 3) and their hardware (README I4, I9, I10)
+    front=dict(
+        ceiling="Charcoal",    # the front room's dark ceiling (brief 17 answer 3)
+        ceil_t=0.2,            # its plate: a finish's thickness; the strip sits recessed in it
+        strip_w=0.6,           # the one warm strip: twice the house's glow strip, so it reads through the glass at street range
+        sill=dict(proj=0.4, t=0.3, why="a dark-stone sill cap on the stall riser, 0.12 m proud of the mullions, 0.09 m thick"),
+        reveal=dict(h=0.6, why="a bronze shade pocket in the head reveal, under the fascia: the house's I10 at a shopfront"),
+        # the front rooms' kinds in turn by the building's seeded draw (Q: about six, from Props and Furniture)
+        kinds=["shelves", "counter", "tables", "cafe", "salon", "tailor"],
+        cafe=dict(machine=(1.6, 1.2, 1.4), cups=3, tables=2,
+                  why="an espresso machine 0.48 x 0.36 x 0.42 m on the back counter, cups, two standing tables"),
+        salon=dict(mirror=(3, 4), z=3, chairs=2, bottles=3,
+                   why="two mirrors 0.9 x 1.2 m on the back wall from 0.9 m up over a ledge of bottles, a chair at each"),
+        tailor=dict(table=(5, 2.5), bolt=0.4, bolts=3, garments=6,
+                    why="a cutting table 1.5 x 0.75 m with bolts of cloth, a rail of six garments on the back wall"),
+    ),
+    # C. the six enterable shops (Shops.luau)
+    shop=dict(
+        services=("sprinkler", "detector", "speaker", "diffuser"),   # I6 kinds in turn on each shop's grid
+        service_pitch=2 * plan_scalar("PAVING") / 2,   # a service every paving module across the ceiling (HWA's grid halved:
+                                                       # the shops' ceilings are small)
+        tile=1,                # the wall tiles behind a counter: 0.3 m squares
+        tile_h=7,              # tiled from the counter's top up 2.1 m
+        mat=(4, 2.5),          # the door mat inside each shop: as wide as the door's opening, a stride deep
+    ),
+    # D. the near towers' street-lobby pavilions (b1's call: a bench, planters and a directory each)
+    pavilion=dict(
+        bench=(2 * plan_scalar("SEAT_PITCH"), 2.5),   # a lounge bench of two seats, 0.75 m deep, against a side glass
+        directory=(4, 3, 3),   # a directory plate 1.2 x 0.9 m, its foot 0.9 m up on the back wall on the axis
+        entries=["엘리베이터  LIFTS", "스카이 로비  SKY LOBBY", "주차  PARKING"],   # its lines under the tower's name
+        planter=4,             # planters 1.2 m square either side of the doors inside (Fitout.planter)
+    ),
+    # E. Dalbit's G lobby hall: a busy concourse (brief 17 answer 5)
+    hall=dict(
+        aisle=_AISLE,
+        channels=[(x0, _CH_Y[0], x1, _CH_Y[1]) for x0, x1 in _CH_X],
+        rill=0.4,              # the channels' kerb over the hall floor: the street slab under the hall has no recess
+        cubes=[[(x0 + x1) / 2, y] for x0, x1 in _CH_X
+               for y in [_CH_Y[0] + _CUBE_PITCH / 2 + k * _CUBE_PITCH
+                         for k in range(int((_CH_Y[1] - _CH_Y[0]) // _CUBE_PITCH))]],
+        cube=_CUBE,
+        lanterns=[[(x0 + x1) / 2, y] for x0, x1 in _CH_X for y in (_CH_Y[0] + _CUBE_PITCH, _CH_Y[1] - _CUBE_PITCH)],
+        lantern=1.6,           # a seokdeung's base, as the main hall's (Plan.CHANNEL_LANTERNS)
+        lounges=_LOUNGE_C,
+        planters=[[LOBBY_HALL[0] + 2 * DETAIL_BUILDINGS["hall"]["wall"] + _PLANTER / 2, _FRONT_TREE_Y],
+                  [LOBBY_HALL[2] - 2 * DETAIL_BUILDINGS["hall"]["wall"] - _PLANTER / 2, _FRONT_TREE_Y]]
+                 + [[(x0 + x1) / 2, _CH_Y[1] + _PLANTER / 2 + 2 * _STRIDE] for x0, x1 in _CH_X]
+                 + [[x, y + plan_scalar("LOUNGE_SOFA_HALF") + _PLANTER / 2 + _STRIDE] for x, y in _LOUNGE_C],
+        maples=[5, 6],         # the lounge trees are Korean maples (brief 17 answer 2: maples at the G hall)
+        tile=2 * plan_scalar("PAVING"),   # the hall floor's stone slabs: 4.8 m, a grand hall's scale (joints on it)
+        coffee=dict(back=(28.0, 113.0, 42.0, _HALL_IN[3]), front=(31.0, 106.5, 42.0, 109.0), stools=3,
+                    menu=(10, 3), why="the coffee counter in the north-west alcove: a back counter on the wall with the "
+                    "machine, a front counter 3.3 m long with three stools, a painted menu over the back"),
+        news=dict(kiosk=(96.0, 106.5, 106.0, 109.0), rack=(94.0, 113.5, 110.0, _HALL_IN[3]), tiers=3, rise=1.2,
+                  stand=(98.0, 98.0, 106.0, 101.0),
+                  why="the newsstand in the north-east alcove: a kiosk counter, a three-tier magazine wall and a "
+                      "free-standing stand of papers"),
+        panel_h=plan_scalar("LOBBY_H"),   # walnut panelling up to the hall's brass line (the lift lobbies' ceiling)
+        services=2,            # ceiling services per coffer, on its long axis (I6)
+        mat=4,                 # the door mat's depth: one stride (Kit ENTRANCE_MAT_D's)
+        moon_gap=2 * 2,        # the hanji field's top two board bands under the coffer beams, as the main floor's under its soffit
+        props=4,               # the desk's props: a tray, a vase, a tablet and a bell
+    ),
+    lift=dict(plate=["거리", "STREET"]),   # the G lift lobby's floor plate (Kit.Lifts' G: 거리 STREET)
+)
+# the café and food names (Korean over English) that the fronts STREET spills café tables in front of take, in turn
+DETAIL_POLISH["front"]["cafe_names"] = [n for n in DETAIL_BUILDINGS["names"] if any(
+    w in n[1] for w in ("NOODLES", "BAKERY", "GIMBAP", "CAFE", "TOFU", "COFFEE", "GUKBAP", "DUMPLINGS", "TTEOKBOKKI",
+                        "HOTTEOK", "TEA"))]
+_H = DETAIL_POLISH["hall"]
+_ax = LOBBY_AXIS
+assert _H["aisle"] >= MIN_WIDTH["plaza"], "5g hall: the aisle is narrower than a plaza's way"
+_LH = plan_scalar("LOUNGE_SOFA_HALF")
+for _r in ([(x - _LOUNGE_HW, y - _LH, x + _LOUNGE_HW, y + _LH) for x, y in _H["lounges"]] + _H["channels"]
+           + [_H["coffee"]["back"], _H["coffee"]["front"], _H["news"]["kiosk"], _H["news"]["rack"], _H["news"]["stand"]]
+           + [(x - _PLANTER / 2, y - _PLANTER / 2, x + _PLANTER / 2, y + _PLANTER / 2) for x, y in _H["planters"]]):
+    assert _r[2] <= _ax - _H["aisle"] / 2 or _r[0] >= _ax + _H["aisle"] / 2, f"5g hall: {_r} stands in the aisle"
+    assert _HALL_IN[0] <= _r[0] and _r[2] <= _HALL_IN[2] and _HALL_IN[1] <= _r[1] and _r[3] <= _HALL_IN[3], \
+        f"5g hall: {_r} outside the hall"
+# --- end step 5g SHOPS ---
+
 # --- street furniture ---------------------------------------------------------------
 FURNITURE_STEP = dict(tree=24, lamp=36, bench=72, bin=72, bollard=0)
 
@@ -4434,6 +4541,7 @@ def export_luau(path_out, bld, furn):
         STOREY=dict(ground=GROUND_STOREY, upper=FLOOR),
         DETAIL_BUILDINGS=DETAIL_BUILDINGS,
         DETAIL_SHOPS=DETAIL_SHOPS,
+        DETAIL_POLISH=DETAIL_POLISH,
         KEEPERS={n: dict(at=rr(k["at"]), faces=rr(k["faces"]), level=k["level"], z=r1(float(k["z"])),
                          counter={q: (r1(float(v)) if q != "wall" else v) for q, v in k["counter"].items()})
                  for n, k in shop_keepers(bld).items()},
