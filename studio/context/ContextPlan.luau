@@ -28,6 +28,7 @@ return {
 		crown_h = 200,
 		mast = 240,
 		seed = 1,
+		lobby_floors = 2,
 	},
 	DESIGNS = {
 		hanji_lantern = {

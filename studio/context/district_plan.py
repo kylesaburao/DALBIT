@@ -460,7 +460,7 @@ DB = BL["DALBIT"]["rect"]                 # (-39, -162, 290, 408)
 BVN = curb("BV", +1) + ST["BV"]["sw"][1]  # back of the boulevard's north sidewalk (-146)
 LOBBY_HALL = (24.0, 3.0, 112.0, CORE[1])  # the G lobby hall: double height, both banks (b1's, Q7)
 LOBBY_DOORS = (LOBBY_AXIS - 12, LOBBY_AXIS + 12)
-LOBBY_H = 2 * FLOOR                       # double height
+LOBBY_H = CP["OWN"]["lobby_floors"] * FLOOR   # double height: the own tower's podium storeys (context_plan.py)
 CANOPY = (LOBBY_HALL[0] - 4, -24.0, LOBBY_HALL[2] + 4, 0.0)
 CANOPY_Z = GROUND_STOREY + 4
 STONE_N = (DB[0] + 8, -40.0, DB[2] - 14, 0.0)            # stone plaza across the tower's south face
@@ -568,6 +568,8 @@ def plan_scalar(name):
 
 
 _DOOR_H = plan_scalar("DOOR_H")           # the house's door height
+JUMP = 7.2                                # an R15's default jump height (JumpPower 50), studs
+REACH = DECK_Z + plan_scalar("AVATAR_H") + JUMP   # a player's reach on a tower's base: on the deck, jumping, a body tall
 _SEAT_PITCH = plan_scalar("SEAT_PITCH")   # one seat per this much bench
 _SHOP_H = _DOOR_H + 4                     # shopfront head: the door plus a transom light
 _FASCIA = GROUND_STOREY - DECK_DEPTH - _SHOP_H
@@ -3926,6 +3928,7 @@ def export_luau(path_out, bld, furn):
         STOREY=dict(ground=GROUND_STOREY, upper=FLOOR),
         DETAIL_BUILDINGS=DETAIL_BUILDINGS,
         TRIM_BACK=TRIM_BACK,
+        REACH=REACH,
         FURNITURE={k: [rr(p) for q, p in furn if q == k] for k in sorted({q for q, _ in furn})},
         CAR_TYPES={k: dict(len=v["len"], wid=v["wid"], h=v["h"]) for k, v in CAR_TYPES.items()},
         MOTION=dict(accel=ACCEL, decel=DECEL, follow_lag=FOLLOW_LAG, rest_gap=REST_GAP, overhang=list(OVERHANG)),
