@@ -9,8 +9,8 @@
 -- picked up by its tag.
 -- Displays. Every display tagged DisplayTag (over each landing door and in each car) shows its car's floor (during a
 -- ride the number runs from the start floor's to the destination's, by the floors' numbers: G counts as GroundN and
--- shows G), its direction arrow (scrolling the way the car goes while it rides: ArrowPeriod, ArrowTravel), and the
--- Korean and English names of that floor (the destination's during a ride) on one line below.
+-- shows G), its direction arrow (Kit.Display's dot-drawn arrow, marching the way the car goes while it rides), and
+-- the Korean and English names of that floor (the destination's during a ride) on one line below.
 -- HUD. While the player's attribute PlayerAttribute names a car: a dark-stone panel with a brass hairline at the
 -- screen's edge Kit.Lifts.Hud.Side names: the current floor and arrow, a button per floor (highest first, in
 -- FloorColumns columns filled row by row: its number, its Korean name over its English one; lit in brass while it is
@@ -32,6 +32,7 @@
 -- in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local folder = script.Parent
@@ -155,15 +156,26 @@ local function doors(t: number)
 	end
 end
 
--- the arrow's offset in its cell (a share of the cell's height, down positive) for car state s at time t: while the
--- car rides, scrolling the way it goes, ArrowTravel cells each ArrowPeriod seconds, centred mid-scroll; else centred
-local function arrowShift(s: Instance, t: number): number
-	local t0 = s:GetAttribute("RideT0")
-	if not s:GetAttribute("Riding") or not t0 then
-		return 0
+-- the arrow's march (Kit.Display, from ReplicatedStorage.DalbitDisplay): while the car moves, its arrow steps one dot
+-- row at a time its way through PLACES places in its box, each held an equal share of ArrowPeriod, on the server clock
+-- so every arrow steps together; still, it stands mid-box. The arrow's top in its box, a share of the box's height,
+-- for place k (0 at the top)
+local ui = ReplicatedStorage:WaitForChild("DalbitDisplay")
+local ROWS = #string.split(ui:GetAttribute("Arrow"), ",")
+local TRAVEL, PERIOD = ui:GetAttribute("ArrowTravel"), ui:GetAttribute("ArrowPeriod")
+local PLACES = math.round(TRAVEL * ROWS) + 1
+local function placeTop(k: number): number
+	return k / ROWS / (1 + TRAVEL)
+end
+
+-- car state s's arrow way (1 up, -1 down, 0 none) and its place in the box at time t
+local function march(s: Instance, t: number): (number, number)
+	local dir = s:GetAttribute("Dir") or 0
+	if dir == 0 or not s:GetAttribute("Riding") then
+		return dir, (PLACES - 1) / 2
 	end
-	local phase = ((t - t0) / cfg("ArrowPeriod")) % 1
-	return -(s:GetAttribute("Dir") or 0) * (phase - 1 / 2) * cfg("ArrowTravel")
+	local step = math.floor((t % PERIOD) / PERIOD * PLACES)
+	return dir, if dir > 0 then PLACES - 1 - step else step
 end
 
 local function boards(t: number)
@@ -175,12 +187,18 @@ local function boards(t: number)
 			local ko, en = names(floor)
 			setText(gui:FindFirstChild("Number"), text)
 			setText(gui:FindFirstChild("Name"), if floor then ko .. " " .. en else "")
-			local arrow = gui:FindFirstChild("Arrow", true)
-			if arrow then
-				setText(arrow, arrowOf(s))
-				local at = UDim2.fromScale(0, arrowShift(s, t))
-				if arrow.Position ~= at then
-					arrow.Position = at
+			local box = gui:FindFirstChild("ArrowBox")
+			if box then
+				local dir, k = march(s, t)
+				local at = UDim2.fromScale(0, placeTop(k))
+				for _, a in box:GetChildren() do
+					local on = (a.Name == "Up" and dir > 0) or (a.Name == "Down" and dir < 0)
+					if a.Visible ~= on then
+						a.Visible = on
+					end
+					if on and a.Position ~= at then
+						a.Position = at
+					end
 				end
 			end
 		end
