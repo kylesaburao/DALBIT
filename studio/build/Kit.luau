@@ -418,10 +418,6 @@ Kit.Sound.Assets = {
 	LiftDing = { id = 9114302479, name = "Elevator Bell Synth Chimes 11 (PSE)",
 		why = "a lift arriving in the lift lobby: a pure synth chime, no door noise (the lifts are scenery)",
 		volume = 0.4 },
-	ChairScrape1 = { id = 9113776616, name = "Chair Scrape 1 (PSE)", why = "a chair pushed on a hard floor as someone sits",
-		volume = 0.4 },
-	ChairScrape3 = { id = 9113776775, name = "Chair Scrape 3 (PSE)", why = "the scrape's variant, so sitting doesn't repeat",
-		volume = 0.4 },
 	KitchenPanRattle = { id = 9125720578, name = "Pan Rattle Movement On Stove Placing On Off (PSE)",
 		why = "kitchen bustle: a pan set on the range", volume = 0.35 },
 	KitchenPanScrape = { id = 9114542854, name = "Fry Pan Scrape Stove 1 (PSE)", why = "kitchen bustle: a pan scraped",
@@ -464,9 +460,7 @@ Kit.Sound.Assets.BarWalla.volume /= Kit.Sound.Walla.floor
 --   faded    sounds that run through their own AudioFader (named <key>Fader), each with its built volume; the server
 --            sets them (the walla, the rain and the portal's wind in the rain)
 --   oneShot  its players neither loop nor play on their own; the server plays one now and then: every {min, max}
---            seconds at random, or (voices) on a cue
---   voices   instead of plan points: this many carriers, each with its own players, which the server moves to where
---            the sound happens (the chair scrape, to the Seat)
+--            seconds at random
 --   muffle   ECLIPSE's set: see Kit.Sound.Muffle
 -- An asset's `lowpass` puts an AudioFilter of type lowpassFilter at that cut-off (Hz) after its player.
 local TAPERED, LINEAR = Enum.DistanceAttenuationMode.InverseTapered, Enum.DistanceAttenuationMode.Linear
@@ -508,9 +502,6 @@ Kit.Sound.Zones = {
 		sounds = { "KitchenPanRattle", "KitchenPanScrape", "KitchenPlate", "KitchenPlates", "KitchenPots" },
 		oneShot = true, every = { 1.5, 6 }, mode = TAPERED, near = 4, far = 35,
 	},
-	-- a chair scrape wherever anyone sits (any Seat): enough voices for a table sitting down together
-	Scrape = { sounds = { "ChairScrape1", "ChairScrape3" }, oneShot = true, voices = 4, mode = TAPERED, near = 3,
-		far = 25 },
 }
 -- Each grill table's sizzle (DECISIONS 5d-11): an emitter at the table's grill with its own fader, wired to one of
 -- the floor's `loops` (one player per loop per floor), dealt so that the nearest tables play different loops (one
@@ -882,12 +873,39 @@ Kit.Atmosphere.Rain = {
 	},
 }
 
--- Who may cue the sky and the rain (DECISIONS 5d-16): the place's owner (the creating user, or the creating
--- group's owner) and these user ids, by chat command through TextChatService. Not 6c's roleplay shift staff.
+-- Who may cue the sky and the rain (brief 13 section 5 item 6): the place's owner (the creating user, or the
+-- creating group's owner) and every member of the staff community, through the sky panel (SkyPanel) or by chat
+-- command through TextChatService. Not 6c's roleplay shift staff. Stays on the server; SkyPanel names `attribute`
+-- and `remote` too (it can't require Kit).
 Kit.Atmosphere.Staff = {
-	userIds = {},
+	group = 802018614,                               -- the Roblox community (group) whose members are staff
 	commands = { sky = "/sky", rain = "/rain" },     -- "/sky golden", "/rain on" and so on
+	attribute = "SkyStaff",                          -- true on a staff Player (set by the server), so their client
+	                                                 -- shows the sky panel; unset on anyone else
+	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires
+	gap = 0.5,                                       -- seconds: a request closer than this to the same player's last
+	                                                 -- is dropped, so a spammed chip can't thrash the cycle
+	retry = 30,                                      -- seconds between a joining player's group checks while the
+	                                                 -- group service fails
 }
+
+-- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look and spacing are
+-- the dance HUD's own (ReplicatedStorage.ClubLife, Kit.ClubLife.Client); its chips are the cues themselves, in
+-- these orders (each comma-joined, as Kit.ClubLife.Client.Dances).
+Kit.Atmosphere.Panel = {
+	KeyColumns = 2, -- the keys' chips per row: two by two
+	CueColumns = 3, -- the other cues' and the rain cues' chips per row: each set in one row
+}
+do
+	local keys = {}
+	for _, seg in Kit.Atmosphere.Segments do
+		table.insert(keys, seg.from)
+	end
+	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
+	Kit.Atmosphere.Panel.Keys = table.concat(keys, ",")                                -- the cycle's order
+	Kit.Atmosphere.Panel.Cues = table.concat({ C.hold, C.resume, C.cycle }, ",")
+	Kit.Atmosphere.Panel.RainCues = table.concat({ RC.on, RC.off, RC.auto }, ",")
+end
 
 -- Detailing that the plan does not dimension. One entry per value.
 Kit.Detail = {
