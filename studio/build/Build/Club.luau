@@ -164,8 +164,9 @@ function Club.movingHead(name, x, y, zUnder, yaw, mount)
 	for _, s in { -1, 1 } do
 		block(m, "Handle", cf, s * (bl / 2 + D.HANDLE_D), 0, zBase, D.HANDLE_H, bw / 2, D.HANDLE_H, F.ClubMetal)
 		for _, u in { -1, 1 } do
+			-- each post COPLANAR_SET inside the handle's top and bottom, clear of its faces
 			block(m, "HandlePost", cf, s * (bl / 2 + D.HANDLE_D / 2), u * bw / 2 / 2, zBase, D.HANDLE_D, D.HANDLE_H,
-				D.HANDLE_H, F.ClubMetal)
+				D.HANDLE_H - 2 * D.COPLANAR_SET, F.ClubMetal)
 		end
 	end
 	tube(m, "SafetyCable", pt(cf, bl / 2 - D.HANDLE_INSET, 0, zTop), anchor(bl / 2), D.RIG_CABLE_R, F.ClubCable,
@@ -404,12 +405,17 @@ function Club.halo(rig, rings, zUnder, zCeil)
 	for i, ring in rings do
 		local o = ring.oval
 		local m, flush = Kit.chunk("Ring_" .. i)
-		for _, pc in ovalPieces(o) do
+		local pieces = ovalPieces(o)
+		for k, pc in pieces do
 			local p, L, ta, tb = pc.p, pc.L, pc.ta, pc.tb
 			local cf = frame(p[1], p[2], zUnder, pc.yaw)
-			-- the band spans its outer edge's mitred length; the glow, on the inner face, the inner edge's
+			-- the band spans its outer edge's mitred length; the glow, on the inner face, the inner edge's. Every
+			-- second band stands COPLANAR_SET inside its neighbours' top and bottom, where their mitred ends overlap (the
+			-- last of an odd ring twice that, as it meets the first)
 			local a0, a1 = -w / 2 * ta, L + w / 2 * tb
-			block(m, "Band", cf, (a0 + a1) / 2, 0, dd / 2, a1 - a0, w, dd, F.ClubHalo)
+			local set = k % 2 == 0 and 1 or (k == #pieces and k > 1 and 2 or 0)
+			local bd = dd - 2 * set * D.COPLANAR_SET
+			block(m, "Band", cf, (a0 + a1) / 2, 0, dd / 2, a1 - a0, w, bd, F.ClubHalo)
 			local g0, g1 = w / 2 * ta, L - w / 2 * tb
 			block(m, "Glow", cf, (g0 + g1) / 2, w / 2 + g / 2, D.GLOW_W / 2, g1 - g0, g, D.GLOW_W, F.ClubLine, DECOR)
 			if pc.collar then
@@ -851,7 +857,9 @@ function Club.hazeMachine(name, x, y, z, yaw, haze)
 	local zt = f + h
 	block(m, "Handle", cf, 0, 0, zt + D.HANDLE_D, l / 2, D.HANDLE_H, D.HANDLE_H, F.ClubMetal)
 	for _, s in { -1, 1 } do
-		block(m, "HandlePost", cf, s * l / 2 / 2, 0, zt + D.HANDLE_D / 2, D.HANDLE_H, D.HANDLE_H, D.HANDLE_D, F.ClubMetal)
+		-- each post COPLANAR_SET narrower each side across the handle than the handle, clear of its faces
+		block(m, "HandlePost", cf, s * l / 2 / 2, 0, zt + D.HANDLE_D / 2, D.HANDLE_H, D.HANDLE_H - 2 * D.COPLANAR_SET,
+			D.HANDLE_D, F.ClubMetal)
 	end
 	block(m, "Display", cf, -l / 2 - D.CLUB_LINE / 2, 0, zc, D.CLUB_LINE, D.HEAD_DISPLAY_W, D.HEAD_DISPLAY_H, F.ClubLens,
 		DECOR)
@@ -875,7 +883,7 @@ function Club.hazeMachine(name, x, y, z, yaw, haze)
 end
 
 -- A haze box (item 17): in m an invisible box HazeWash over plan rect r from z0 to z1 (no collision, touch,
--- query or shadow, so no ray, laser or beam stops on it), with a ParticleEmitter `name` filling its volume at
+-- query, sound or shadow, so no ray, laser, beam or sound path stops on it), with a ParticleEmitter `name` filling its volume at
 -- `rate` puffs a second: broad soft puffs (HAZE_SIZE, HAZE_TEXTURE, living HAZE_LIFE to half of it) that drift and
 -- turn slowly and fade in and out over their life (HAZE_WASH_FADE) to transparency t, additive and self-lit
 -- (LightEmission 1, LightInfluence 0) in `color` at `brightness`, on when `on`. The colour wash's boxes (name Haze)
@@ -884,6 +892,7 @@ end
 function Club.hazeBox(m, name, r, z0, z1, rate, t, color, brightness, on)
 	local box = Kit.box(m, "HazeWash", r[1], r[2], z0, r[3], r[4], z1, P.Invisible, { decor = true, CastShadow = false })
 	box.CanQuery = false
+	box.AudioCanCollide = false
 	local e = Instance.new("ParticleEmitter")
 	e.Name = name
 	e.Shape = Enum.ParticleEmitterShape.Box

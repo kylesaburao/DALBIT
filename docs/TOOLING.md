@@ -363,6 +363,11 @@ in `studio/context/`; Rojo keeps the place equal to main.
     own level (listener/source). To hear one sound alone, set the other
     players' Volume to 0 on the client (local, not replicated; restart Play
     after).
+  - **Rebuilding the Sound system alone** (`Build.system(root, "Sound")`)
+    leaves ClubMuffle without UMBRA's bookcase door (the UMBRA zone adds
+    it) and ClubRig's Music reference on the old player: rebuild the
+    Lower/Eclipse and Lower/Umbra zones after it. Those zones need a
+    Sound folder beside them, so they can't be built without the systems.
 
 ## Walkability gate in Play mode
 
