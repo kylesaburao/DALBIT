@@ -1177,6 +1177,16 @@ function Fitout.screenFrontGaps(m, axis, o0, o1, gaps, c, side, i0, i1, z0, z1, 
 		Fitout.screen(m, "Screen", axis, lo, o1, c, z0, z1, opts)
 	end
 	local cl = c + side * (Plan.ROOM_WALL + D.MULLION) / 2
+	local leaves = Fitout.screenLeaves(o0, o1, gaps, i0, i1)
+	for _, l in leaves do
+		Fitout.screen(m, "Leaf", axis, l[1], l[2], cl, z0, z1, opts)
+	end
+	return leaves
+end
+
+-- The parked leaves' spans {b0, b1} of a room front (Fitout.screenFrontGaps's arguments, the parking rule above), in
+-- order along the opening.
+function Fitout.screenLeaves(o0, o1, gaps, i0, i1)
 	local leaves = {}
 	for k, g in gaps do
 		local g0, g1 = g[1], g[2]
@@ -1199,9 +1209,6 @@ function Fitout.screenFrontGaps(m, axis, o0, o1, gaps, c, side, i0, i1, z0, z1, 
 	end)
 	for k = 2, #leaves do
 		assert(leaves[k][1] >= leaves[k - 1][2], "Fitout.screenFrontGaps: two parked leaves overlap")
-	end
-	for _, l in leaves do
-		Fitout.screen(m, "Leaf", axis, l[1], l[2], cl, z0, z1, opts)
 	end
 	return leaves
 end
@@ -2961,6 +2968,7 @@ end
 
 -- Shared with Build.Club: a box off a wall face, a side's face and the side a direction looks toward.
 Fitout.offFace = offFace
+Fitout.inset = inset
 Fitout.SIDE_FACE = SIDE_FACE
 Fitout.outSide = outSide
 Fitout.OPPOSITE = OPPOSITE

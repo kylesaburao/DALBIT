@@ -1573,6 +1573,17 @@ do
 	d.INLAY_TEXT = 0.6         -- the "화 HWA" text's height on the logo plate
 end
 
+-- 5c2 step 10: HWA lower's all-zone detail (Lower/HwaDetail)
+do
+	local d = Kit.Detail
+	d.PANEL_RAIL = d.MULLION        -- I2 panelling: each field's frame rails, as wide as the screens' frames
+	d.THRESHOLD_T = d.MARK_T        -- I9 threshold strip's thickness on the tiles: as thin as a floor mark
+	d.EXIT_SIGN_ROD_R = d.DOOR_PULL_R -- I7 exit sign's hanging rods' radius: a door pull bar's
+	d.STAFF_SIGN_W = 2 * d.EXIT_SIGN_W -- L4 staff-only sign's width: two exit signs', for its two lines of text
+	d.STAFF_SIGN_H = 2 * d.EXIT_SIGN_H -- its height: two lines
+	d.STAFF_SIGN_TEXT = d.EXIT_SIGN_TEXT -- its text's height: the exit signs'
+end
+
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
 function Kit.bands(z0, z1)
 	local n = math.max(1, math.floor((z1 - z0) / Kit.Detail.BAND + 0.5))

@@ -121,6 +121,12 @@ local function rect(r)
 	return { r[1], r[2], r[3], r[4] }
 end
 
+-- A mega-column's grid label (A1 ... C3) from its plan centre c in Plan.COLS: the RING letter of its x, the RING
+-- number of its y.
+local function columnLabel(c)
+	return ({ "A", "B", "C" })[table.find(Plan.RING, c[1])] .. table.find(Plan.RING, c[2])
+end
+
 -- Swing doors are built parked open, turned this many plan degrees about the hinge from closed
 -- (a half turn, flat against the wall).
 local DOOR_SWING = 180
@@ -300,10 +306,8 @@ function Systems.Structure(f)
 		{ "FacadeLedge_W", { 0, G, G, w } }, { "FacadeLedge_WingS", { x1, 0, PLATE, G } },
 		{ "FacadeLedge_WingN", { x1, w, PLATE, PLATE } }, { "FacadeLedge_E", { w, G, PLATE, w } },
 	})
-	local names = { "A", "B", "C" }
 	for _, c in Plan.COLS do
-		local label = names[table.find(Plan.RING, c[1])] .. table.find(Plan.RING, c[2])
-		Build.Structure.megaColumn(f, "MegaColumn_" .. label, c[1], c[2], Plan.Z_LOWER, Plan.Z_SOFFIT)
+		Build.Structure.megaColumn(f, "MegaColumn_" .. columnLabel(c), c[1], c[2], Plan.Z_LOWER, Plan.Z_SOFFIT)
 	end
 	Build.Structure.cruciform(f, "CentreColumn_B2", Plan.CROSS[1], Plan.CROSS[2], Plan.CROSS_ARM, Plan.CROSS_SPAN,
 		Plan.Z_LOWER, Plan.Z_SOFFIT)
@@ -452,6 +456,15 @@ local function vipLevels()
 	return zVip, zVip + Plan.BALUSTRADE_H
 end
 
+-- The glass bar's north glass line and its glassLine options (Systems.Lower builds it; Zones.Lower.HwaDetail fits
+-- its parked leaves' pulls, Facade.parkedPanels).
+local function barNorthLine()
+	local bg, bt = Plan.BAR_GLASS, Plan.BAR_GLASS_T
+	return { axis = "x", c = bg[4] - bt / 2, a0 = bg[1], a1 = bg[3], lo = "W", hi = "E" },
+		{ endA0 = true, endA1 = true, mullions = { origin = bg[1], pitch = Plan.BAR_MULLION }, panelSide = -1,
+			stackHi = true }
+end
+
 function Systems.Lower(f)
 	local zL, zC = Plan.Z_LOWER, Plan.Z_LOWER_CEIL
 	local z0, z1 = zL - D.FINISH_T, zC + D.FINISH_T
@@ -596,10 +609,8 @@ function Systems.Lower(f)
 	-- inside beside the opening
 	local bg, bt = Plan.BAR_GLASS, Plan.BAR_GLASS_T
 	local bar = Kit.folder(f, "GlassBar")
-	Facade.glassLine(bar, "GlassNorth", { axis = "x", c = bg[4] - bt / 2, a0 = bg[1], a1 = bg[3], lo = "W", hi = "E" },
-		z0, zC, zL, { Plan.BAR_DOOR },
-		{ endA0 = true, endA1 = true, mullions = { origin = bg[1], pitch = Plan.BAR_MULLION }, panelSide = -1,
-			stackHi = true })
+	local northLine, northOpts = barNorthLine()
+	Facade.glassLine(bar, "GlassNorth", northLine, z0, zC, zL, { Plan.BAR_DOOR }, northOpts)
 	for _, side in { { "GlassWest", bg[1] + bt / 2 }, { "GlassEast", bg[3] - bt / 2 } } do
 		Facade.glassLine(bar, side[1], { axis = "y", c = side[2], a0 = bg[2], a1 = bg[4] - bt, lo = "S", hi = "N" },
 			z0, zC, zL, {}, { mullions = { origin = bg[2], pitch = Plan.BAR_MULLION }, panelSide = -1 })
@@ -1628,6 +1639,21 @@ local function restroomRoom()
 	return Plan.WEST_RESTROOM_ROOM + 1
 end
 
+-- North room i's walk-in gaps along its front, in order: its screen door and any second one (NORTH_ROOM_EXTRA_TABLES,
+-- whose first field is the 0-based room index).
+local function northRoomGaps(i)
+	local gaps = { Plan.NORTH_SCREEN_DOORS[i] }
+	for k, e in Plan.NORTH_ROOM_EXTRA_TABLES do
+		if e[1] + 1 == i then
+			table.insert(gaps, Plan.NORTH_EXTRA_SCREEN_DOORS[k])
+		end
+	end
+	table.sort(gaps, function(a, b)
+		return a[1] < b[1]
+	end)
+	return gaps
+end
+
 -- The floor-seating platform's room (A16) and the sides of WEST_PLATFORM that stand off its walls (open, stepped).
 local function platformSides()
 	local room, pl, rw = Plan.WEST_ROOMS[Plan.WEST_PLATFORM_ROOM + 1], Plan.WEST_PLATFORM, Plan.ROOM_WALL
@@ -1662,16 +1688,7 @@ function Zones.Lower.Rooms(f)
 	local screen = { kumiko = F.ScreenFrame }
 	for i, r in Plan.NORTH_ROOMS do
 		local m, flush = Kit.chunk("NorthRoom" .. i .. "_Screens")
-		local gaps = { Plan.NORTH_SCREEN_DOORS[i] }
-		for k, e in Plan.NORTH_ROOM_EXTRA_TABLES do
-			if e[1] + 1 == i then
-				table.insert(gaps, Plan.NORTH_EXTRA_SCREEN_DOORS[k])
-			end
-		end
-		table.sort(gaps, function(a, b)
-			return a[1] < b[1]
-		end)
-		Fitout.screenFrontGaps(m, "x", r[1] + ri, r[2] - ri, gaps, Plan.NORTH_ROOM_Y + rw / 2, 1, r[1] + rw, r[2] - rw, zL,
+		Fitout.screenFrontGaps(m, "x", r[1] + ri, r[2] - ri, northRoomGaps(i), Plan.NORTH_ROOM_Y + rw / 2, 1, r[1] + rw, r[2] - rw, zL,
 			zDoor, screen)
 		flush(f)
 	end
@@ -1957,6 +1974,423 @@ function Zones.Lower.HwaCoves(f)
 	end
 	-- the coves are ceiling architecture: structure, locked, with the glow strip hidden in each ledge
 	Kit.structural(m)
+	flush(f)
+end
+
+-- ---------------------------------------------------------------- HWA lower's all-zone detail (phase 5c2)
+-- A room's inside walls as a closed loop of wall faces round its inside rect q, counter-clockwise from the south-west
+-- corner (south, east, north, west): each {axis, c (the face across `axis`), a0, a1 (its ends in travel order),
+-- inward (+1/-1 across, into the room)}.
+local function roomLoop(q)
+	return {
+		{ axis = "x", c = q[2], a0 = q[1], a1 = q[3], inward = 1 },
+		{ axis = "y", c = q[3], a0 = q[2], a1 = q[4], inward = -1 },
+		{ axis = "x", c = q[4], a0 = q[3], a1 = q[1], inward = -1 },
+		{ axis = "y", c = q[1], a0 = q[4], a1 = q[2], inward = 1 },
+	}
+end
+
+local function segLen(s)
+	return math.abs(s.a1 - s.a0)
+end
+
+-- The distance t along wall face s (from its a0) of plan coordinate a along it.
+local function alongSeg(s, a)
+	return (s.a1 > s.a0 and 1 or -1) * (a - s.a0)
+end
+
+-- The plan coordinate along s at distance t from its a0.
+local function segAt(s, t)
+	return s.a0 + (s.a1 > s.a0 and t or -t)
+end
+
+-- The plan point {x, y, z} at distance t along wall face s, o off it into the room.
+local function wallPoint(s, t, o, z)
+	local a, c = segAt(s, t), s.c + s.inward * o
+	if s.axis == "x" then
+		return { a, c, z }
+	end
+	return { c, a, z }
+end
+
+-- The span {t0, t1} along wall face s that plan rect r covers where r comes within depth d of the face, or nil.
+local function touchSpan(s, r, d)
+	local lo, hi, b0, b1 = r[2], r[4], r[1], r[3]
+	if s.axis == "y" then
+		lo, hi, b0, b1 = r[1], r[3], r[2], r[4]
+	end
+	local near = s.inward > 0 and lo - s.c or s.c - hi
+	local far = s.inward > 0 and hi - s.c or s.c - lo
+	if near >= d or far <= 0 then
+		return nil
+	end
+	local t0, t1 = alongSeg(s, b0), alongSeg(s, b1)
+	t0, t1 = math.max(math.min(t0, t1), 0), math.min(math.max(t0, t1), segLen(s))
+	return t1 > t0 and { t0, t1 } or nil
+end
+
+-- Spans {t0, t1} less each of the cuts.
+local function minusSpans(spans, cuts)
+	for _, c in cuts do
+		local out = {}
+		for _, sp in spans do
+			if c[2] <= sp[1] or c[1] >= sp[2] then
+				table.insert(out, sp)
+			else
+				if c[1] > sp[1] then
+					table.insert(out, { sp[1], c[1] })
+				end
+				if c[2] < sp[2] then
+					table.insert(out, { c[2], sp[2] })
+				end
+			end
+		end
+		spans = out
+	end
+	return spans
+end
+
+-- The trim runs (Kit.trimRun points) w deep off a room's walls at height z: spans[i] lists the stretches {t0, t1} of
+-- loop face i the trim runs along (any shorter than w left out). A stretch that reaches its face's end joins the
+-- next face's stretch that starts at its start through their shared corner point; any other end is free, on its
+-- point (a jamb, a piece's side, a wall face). The loop must be broken somewhere.
+local function loopRuns(loop, spans, w, z)
+	local flat = {}
+	for i, list in spans do
+		table.sort(list, function(p, q)
+			return p[1] < q[1]
+		end)
+		for _, sp in list do
+			if sp[2] - sp[1] >= w then
+				table.insert(flat, { i = i, t0 = sp[1], t1 = sp[2] })
+			end
+		end
+	end
+	local n = #flat
+	local function joins(k)
+		local p, q = flat[k], flat[k % n + 1]
+		return q.i == p.i % #loop + 1 and p.t1 == segLen(loop[p.i]) and q.t0 == 0
+	end
+	local start
+	for k = 1, n do
+		if not joins((k - 2) % n + 1) then
+			start = k
+			break
+		end
+	end
+	local runs, run = {}, nil
+	if not start then
+		return runs
+	end
+	local h = w / 2
+	for j = 0, n - 1 do
+		local f = flat[(start - 1 + j) % n + 1]
+		local s = loop[f.i]
+		if not run then
+			run = { wallPoint(s, f.t0, h, z) }
+		end
+		if joins((start - 1 + j) % n + 1) then
+			table.insert(run, wallPoint(s, segLen(s) - h, h, z))
+		else
+			table.insert(run, wallPoint(s, f.t1, h, z))
+			table.insert(runs, run)
+			run = nil
+		end
+	end
+	return runs
+end
+
+-- I2 panelling (walnut slats with brass reveals) on wall face s over t0..t1 from zb to zt: a frame of PANEL_RAIL
+-- rails PANELLING_D deep round the field (Kit.trimFrame); inside it a brass backing in the back half of that depth,
+-- and walnut slats about PANELLING_SLAT wide in the front half, PANELLING_REVEAL apart and from the frame, filling
+-- it exactly. A field too narrow for one slat is left bare.
+local function panelField(m, s, t0, t1, zb, zt)
+	local w, pd, rv = D.PANEL_RAIL, D.PANELLING_D, D.PANELLING_REVEAL
+	local lo, hi = math.min(segAt(s, t0), segAt(s, t1)), math.max(segAt(s, t0), segAt(s, t1))
+	if hi - lo < 2 * w + D.PANELLING_SLAT then
+		return
+	end
+	Kit.trimFrame(m, "PanelRail", s.axis, lo, hi, s.c + s.inward * pd / 2, zb, zt, w, pd, F.RoomWall)
+	local i0, i1, z0, z1 = lo + w, hi - w, zb + w, zt - w
+	Fitout.offFace(m, "PanelReveal", s.axis, i0, i1, s.c, s.inward, 0, pd / 2, z0, z1, F.HwaTrim)
+	local n = math.max(1, math.round((i1 - i0 - rv) / (D.PANELLING_SLAT + rv)))
+	local sw = (i1 - i0 - (n + 1) * rv) / n
+	for k = 0, n - 1 do
+		local a = i0 + rv + k * (sw + rv)
+		Fitout.offFace(m, "PanelSlat", s.axis, a, a + sw, s.c, s.inward, pd / 2, pd, z0, z1, F.RoomWall)
+	end
+end
+
+-- One private room's wall trim (I2, I3) in m: the room's inside rect q, its front face index `front` in roomLoop(q)
+-- with the screen opening o0..o1 along it and the parked leaves' spans, its back face index `back`. Skirting
+-- (SKIRTING_H high, SKIRTING_D deep, Kit.trimRun) round the floor from jamb to jamb, stopping at the parked leaves,
+-- at each byeongpung (its frames stand on the wall) and at the floor-seating platform's riser face (WEST_PLATFORM,
+-- when it stands in the room; its kick is a shadow recess behind), and again on the platform's deck along the walls
+-- it backs onto; a crown (CROWN_H, CROWN_D) round
+-- under the ceiling (Kit.trimRect); and panelling fields (panelField) on the back wall between the skirting or the
+-- top of the piece standing against it (a sideboard, a byeongpung, the platform's skirting) and the crown, split
+-- where those tops change. The sideboards stand on legs set back from the wall, so the skirting runs behind them.
+local function roomTrim(m, q, front, o0, o1, leaves, back)
+	local loop = roomLoop(q)
+	local zC, zSk = Plan.Z_LOWER_CEIL, zL + D.SKIRTING_H
+	local pl, open = Plan.WEST_PLATFORM, platformSides()
+	local zDeck = zL + Plan.WEST_PLATFORM_RISE
+	local riser = rect(pl)
+	for side in open do
+		riser = Fitout.inset(riser, side, D.NOSING_OVER)
+	end
+	-- a byeongpung's span along a wall face, BYEONG_FRAME / 2 wider each side: its frames' posts turn with its folds,
+	-- so their corners stand that far past its rect at most
+	local fw = D.BYEONG_FRAME / 2
+	local function byeongSpan(s, r, d)
+		local sp = touchSpan(s, r, d)
+		return sp and { sp[1] - fw, sp[2] + fw }
+	end
+	local floorSpans, deckSpans = {}, {}
+	for i, s in loop do
+		local byeong = {}
+		for _, r in Plan.BYEONGPUNG do
+			local sp = byeongSpan(s, r, D.SKIRTING_D)
+			if sp then
+				table.insert(byeong, sp)
+			end
+		end
+		local cuts = table.clone(byeong)
+		local sp = touchSpan(s, riser, D.SKIRTING_D)
+		if sp then
+			table.insert(cuts, sp)
+		end
+		if i == front then
+			table.insert(cuts, { alongSeg(s, o0), alongSeg(s, o1) })
+			for _, l in leaves do
+				local t0, t1 = alongSeg(s, l[1]), alongSeg(s, l[2])
+				table.insert(cuts, { math.min(t0, t1), math.max(t0, t1) })
+			end
+		end
+		floorSpans[i] = minusSpans({ { 0, segLen(s) } }, cuts)
+		local deck = touchSpan(s, pl, D.SKIRTING_D)
+		deckSpans[i] = deck and minusSpans({ deck }, byeong) or {}
+	end
+	local zm = D.SKIRTING_H / 2
+	for _, set in { { floorSpans, zL }, { deckSpans, zDeck } } do
+		for _, run in loopRuns(loop, set[1], D.SKIRTING_D, set[2] + zm) do
+			Kit.trimRun(m, "Skirting", run, { 0, 0, 1 }, D.SKIRTING_D, D.SKIRTING_H, F.HwaPiping)
+		end
+	end
+	Kit.trimRect(m, "Crown", q, zC - D.CROWN_H, zC, D.CROWN_D, F.RoomWall)
+	-- the panelling's foot along the back wall: the tops of the pieces against it over the skirting's
+	local s = loop[back]
+	local tops = {}
+	local function top(sp, z)
+		if sp then
+			table.insert(tops, { math.max(sp[1], 0), math.min(sp[2], segLen(s)), z })
+		end
+	end
+	for _, r in Plan.ROOM_SIDEBOARDS do
+		top(touchSpan(s, r, D.PANELLING_D), zL + D.SIDEBOARD_H)
+	end
+	for _, r in Plan.BYEONGPUNG do
+		top(byeongSpan(s, r, D.PANELLING_D), (onPlatform(r) and zDeck or zL) + D.BYEONG_H)
+	end
+	top(touchSpan(s, pl, D.PANELLING_D), zDeck + D.SKIRTING_H)
+	local cuts = { 0, segLen(s) }
+	for _, t in tops do
+		table.insert(cuts, t[1])
+		table.insert(cuts, t[2])
+	end
+	table.sort(cuts)
+	local fields = {}
+	for k = 1, #cuts - 1 do
+		local t0, t1 = cuts[k], cuts[k + 1]
+		if t1 > t0 then
+			local zb = zSk
+			for _, t in tops do
+				if t[1] < t1 and t[2] > t0 then
+					zb = math.max(zb, t[3])
+				end
+			end
+			local last = fields[#fields]
+			if last and last[3] == zb then
+				last[2] = t1
+			else
+				table.insert(fields, { t0, t1, zb })
+			end
+		end
+	end
+	for _, fd in fields do
+		panelField(m, s, fd[1], fd[2], fd[3], zC - D.CROWN_H)
+	end
+end
+
+-- HWA lower's all-zone detail (phase 5c2: I2, I3, I4, I5, I7, I9, L4), its own zone so the Lower and Structure rows
+-- stay as built:
+-- - in each private room but the restroom room, the wall trim (roomTrim), its own chunk;
+-- - the column cladding (I5) on HWA's columns: a stone base CLAD_BASE_H high on the column's base ring and brass bands
+--   CLAD_BAND_H high on its top, at the door heads and under the ceiling, all as proud as the rings (decor, not in the
+--   plan's column check); on the cruciform B2 the base only, round its cross;
+-- - the threshold strips (I9): brass, THRESHOLD_T on the tiles across the glass bar's door between its jambs and
+--   each room's walk-in gaps between their screens, as deep as the jambs and stiles; and in the flush door's
+--   opening through the bar-lounge wall, flush with both floors;
+-- (each structure, locked: wall cladding, column, floor)
+-- - the glass bar's parked door leaves' pulls (I4, Facade.parkedPanels): a brass bar on standoffs (as a decor door's)
+--   up the leading stile of each leaf's open face;
+-- - the exit signs (I7) at HWA_EXIT_SIGNS: an ExitSign light box hung EXIT_SIGN_DROP under the ceiling on two brass
+--   rods, "비상구 EXIT" on its face (built-in font, unlit, so it reads as lit);
+-- - a staff-only plate (L4) on the core's north face over the service-lift door.
+-- The bar-lounge wall stays unpanelled (build-design 6 R9: its reading by the bookcase door is b1's call).
+function Zones.Lower.HwaDetail(f)
+	local rw, ri, wi, wx = Plan.ROOM_WALL, Plan.ROOM_OPEN_INSET, Plan.LOWER_WALL[2], Plan.WEST_ROOM_X
+	local ny, W1 = Plan.NORTH_ROOM_Y, PLATE - wi
+	local zC, zDoor = Plan.Z_LOWER_CEIL, zL + Plan.DOOR_H
+	for i, r in Plan.NORTH_ROOMS do
+		local m, flush = Kit.chunk("NorthRoom" .. i .. "_Trim")
+		local o0, o1 = r[1] + ri, r[2] - ri
+		roomTrim(m, { r[1] + rw, ny + rw, r[2] - rw, W1 }, 1, o0, o1,
+			Fitout.screenLeaves(o0, o1, northRoomGaps(i), r[1] + rw, r[2] - rw), 3)
+		Kit.structural(m)
+		flush(f)
+	end
+	for i, r in Plan.WEST_ROOMS do
+		if i ~= restroomRoom() then
+			local m, flush = Kit.chunk("WestRoom" .. i .. "_Trim")
+			local o0, o1 = r[1] + ri, r[2] - ri
+			roomTrim(m, { wi, r[1] + rw, wx - rw, r[2] - rw }, 2, o0, o1,
+				Fitout.screenLeaves(o0, o1, { Plan.WEST_SCREEN_DOORS[i] }, r[1] + rw, r[2] - rw), 4)
+			Kit.structural(m)
+			flush(f)
+		end
+	end
+	-- column cladding
+	local zBase, bh = zL + D.RING_H, D.CLAD_BAND_H
+	local zBaseTop = zBase + D.CLAD_BASE_H
+	local cr = Plan.COL_R + D.CLAD_PROUD
+	local decor = { decor = true }
+	for _, c in Plan.COLS do
+		if c[1] < Plan.INT_X then
+			local m, flush = Kit.chunk("Cladding_" .. columnLabel(c))
+			Kit.cylinder(m, "CladBase", c[1], c[2], zBase, zBaseTop, cr, F.HwaFloor, decor)
+			for _, z in { zBaseTop, zDoor - bh, zC - bh } do
+				Kit.cylinder(m, "CladBand", c[1], c[2], z, z + bh, cr, F.HwaTrim, decor)
+			end
+			Kit.structural(m)
+			flush(f)
+		end
+	end
+	local m, flush = Kit.chunk("Cladding_B2")
+	local cx, cy = Plan.CROSS[1], Plan.CROSS[2]
+	local a, b = Plan.CROSS_ARM / 2 + D.CLAD_PROUD, Plan.CROSS_SPAN / 2 + D.CLAD_PROUD
+	Kit.box(m, "CladBase", cx - a, cy - b, zBase, cx + a, cy + b, zBaseTop, F.HwaFloor, decor)
+	Kit.box(m, "CladBase", cx - b, cy - a, zBase, cx - a, cy + a, zBaseTop, F.HwaFloor, decor)
+	Kit.box(m, "CladBase", cx + a, cy - a, zBase, cx + b, cy + a, zBaseTop, F.HwaFloor, decor)
+	Kit.structural(m)
+	flush(f)
+	-- thresholds
+	m, flush = Kit.chunk("Thresholds")
+	local zT = zL + D.THRESHOLD_T
+	local line, lineOpts = barNorthLine()
+	local bd, h = Plan.BAR_DOOR, D.MULLION_D / 2
+	Kit.box(m, "Threshold", bd[1], line.c - h, zL, bd[2], line.c + h, zT, F.HwaTrim, decor)
+	local mu = D.MULLION / 2
+	for i in Plan.NORTH_ROOMS do
+		for _, g in northRoomGaps(i) do
+			local c = ny + rw / 2
+			Kit.box(m, "Threshold", g[1], c - mu, zL, g[2], c + mu, zT, F.HwaTrim, decor)
+		end
+	end
+	for i in Plan.WEST_ROOMS do
+		if i ~= restroomRoom() then
+			local g, c = Plan.WEST_SCREEN_DOORS[i], wx - rw / 2
+			Kit.box(m, "Threshold", c - mu, g[1], zL, c + mu, g[2], zT, F.HwaTrim, decor)
+		end
+	end
+	local cd = Plan.CLUB_DOOR
+	Kit.box(m, "Threshold", Plan.INT_X, cd[1], zL - D.FINISH_T, Plan.INT_X + Plan.INT_WALL, cd[2], zL, F.HwaTrim)
+	Kit.structural(m)
+	flush(f)
+	-- the glass bar's door pulls: on the leaf nearest the line its line-side face, on the farthest its far face
+	m, flush = Kit.chunk("BarDoorPulls")
+	local panels = Facade.parkedPanels(line, bd, lineOpts)
+	local zc, hl, set, pr = zL + Plan.COUNTER_Z, D.DOOR_PULL_L / 2, D.DOOR_PULL_SET, D.DOOR_PULL_R
+	local function pull(q, out)
+		local lead = q.p0 >= bd[2] and q.p0 + D.MULLION / 2 or q.p1 - D.MULLION / 2
+		local face = line.c + q.off + out * h
+		local function pt(o, z)
+			return lead, face + out * o, z
+		end
+		local ax, ay, az = pt(set, zc - hl)
+		local bx, by, bz = pt(set, zc + hl)
+		Kit.tube(m, "PullBar", ax, ay, az, bx, by, bz, pr, F.HwaTrim, decor)
+		for _, z in { zc - hl + pr, zc + hl - pr } do
+			local sx, sy, sz = pt(0, z)
+			local ex, ey, ez = pt(set, z)
+			Kit.tube(m, "PullStandoff", sx, sy, sz, ex, ey, ez, pr / 2, F.HwaTrim, decor)
+		end
+	end
+	local near, far = panels[1], panels[1]
+	for _, q in panels do
+		near = math.abs(q.off) < math.abs(near.off) and q or near
+		far = math.abs(q.off) > math.abs(far.off) and q or far
+	end
+	for _, q in panels do
+		local away = q.off > 0 and 1 or -1
+		if q == near then
+			pull(q, -away)
+		end
+		if q == far then
+			pull(q, away)
+		end
+	end
+	flush(f)
+	-- exit signs
+	m, flush = Kit.chunk("ExitSigns")
+	local zTop = zC - D.EXIT_SIGN_DROP
+	local sw, sh = D.EXIT_SIGN_W, D.EXIT_SIGN_H
+	for _, e in Plan.HWA_EXIT_SIGNS do
+		local x, y, yaw = e[1], e[2], e[3]
+		local box = Kit.boxAt(m, "ExitSign", x, y, zTop - sh / 2, sw, D.EXIT_SIGN_T, sh, yaw, F.ExitSign)
+		-- the rods stand half the sign's height in from its ends
+		local ux, uy = math.cos(math.rad(yaw)), math.sin(math.rad(yaw))
+		local ra = (sw - sh) / 2
+		for _, k in { -1, 1 } do
+			local rx, ry = x + k * ux * ra, y + k * uy * ra
+			Kit.cylinder(m, "ExitSignRod", rx, ry, zTop, zC, D.EXIT_SIGN_ROD_R, F.HwaTrim, decor)
+		end
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = D.PLAQUE_PPS
+		gui.LightInfluence = 0
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = P.Invisible.Transparency
+		label.Text = "비상구 EXIT"
+		label.Font = D.SIGN_FONT
+		label.TextSize = D.EXIT_SIGN_TEXT * D.PLAQUE_PPS
+		label.TextColor3 = F.HwaThrow[2]
+		label.Parent = gui
+		gui.Parent = box
+	end
+	flush(f)
+	-- the staff-only plate over the service-lift door
+	m, flush = Kit.chunk("StaffSign")
+	local sl, ssw, ssh = Plan.SVC_DOOR_LOWER, D.STAFF_SIGN_W / 2, D.STAFF_SIGN_H
+	local scx, scz = (sl[1] + sl[2]) / 2, zDoor + ssh
+	local plate = Fitout.offFace(m, "StaffSign", "x", scx - ssw, scx + ssw, Plan.CORE[4], 1, 0, D.PLAQUE_T,
+		scz - ssh / 2, scz + ssh / 2, F.HwaTrim, decor)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Fitout.SIDE_FACE[Fitout.outSide("x", 1)]
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = D.PLAQUE_PPS
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = P.Invisible.Transparency
+	label.Text = "직원 전용\nSTAFF ONLY"
+	label.Font = D.SIGN_FONT
+	label.TextSize = D.STAFF_SIGN_TEXT * D.PLAQUE_PPS
+	label.TextColor3 = F.HwaPiping[2]
+	label.Parent = gui
+	gui.Parent = plate
 	flush(f)
 end
 
@@ -2588,7 +3022,8 @@ Build.ZONES = {
 	{ "Main", "Hall" }, { "Main", "Lounge" }, { "Main", "Dining" }, { "EastWing", "Dining" }, { "Main", "Kitchen" },
 	{ "Portal", "Terrace" }, { "Portal", "Lawn" }, { "Portal", "Garden" },
 	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "HwaOpen" },
-	{ "Lower", "Nook" }, { "Lower", "HwaExtras" }, { "Lower", "HwaCoves" }, { "Lower", "Eclipse" }, { "Lower", "Umbra" },
+	{ "Lower", "Nook" }, { "Lower", "HwaExtras" }, { "Lower", "HwaDetail" }, { "Lower", "HwaCoves" },
+	{ "Lower", "Eclipse" }, { "Lower", "Umbra" },
 }
 
 function Build.zone(root, system, name)
