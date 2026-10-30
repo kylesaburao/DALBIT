@@ -3981,9 +3981,10 @@ Kit.ClubLife = {
 	WaypointReach = 2,          -- the next waypoint within this
 	ProgressMin = 1,            -- studs gained that count as progress
 	BlockedTime = 2.5,          -- seconds without progress before a re-plan
-	Replans = 1,                -- re-plans before trying another seat or spot: a blocked walker switches within a few seconds
-	TargetTries = 3,            -- seats or spots tried before the reset
-	WalkTimeout = 45,           -- seconds a walk may take before the reset onto its goal
+	StuckTime = 8,              -- seconds without progress (one clock across re-plans) before a walker is stuck and gives
+	                            -- up (the user: teleport only when truly stuck): several re-plans round a blocker, long
+	                            -- enough for a player standing in the way to move on
+	TargetTries = 3,            -- seats or spots tried before the reset, each walk given up stuck or with no path
 	SeatChoice = 6,             -- a random pick among this many nearest free seats
 	ApproachGap = 1.5,          -- stand this far past a seat's edge to sit
 	SitReach = 2.5,             -- sit within this of the approach point
@@ -3996,8 +3997,9 @@ Kit.ClubLife = {
 	DriftGap = { 6, 14 },       -- seconds between a dancer's drifts across the floor (the user: "walk a bit")
 	-- DriftReach (set below from SpotSpacing): studs to the spot a drift picks, the next spot or the one past it
 	DriftSpeed = 3,             -- a slow drift, under half the WalkSpeed stroll, so the dance reads over it
-	DriftTimeout = 6,           -- seconds a drift or ease-back may take: about twice the longest drift at DriftSpeed
-	SettleTime = 1.5,           -- seconds a dancer pushed SpotReach off its spot waits before easing back
+	DriftTimeout = 6,           -- seconds a drift or shuffle back may take before the dancer walks back instead: about
+	                            -- twice the longest drift at DriftSpeed
+	SettleTime = 1.5,           -- seconds a dancer pushed SpotReach off its spot waits before shuffling back
 	FaceResponsiveness = 10,    -- the dancer's AlignOrientation: turns to face the DJ in about half a second
 	FaceJitter = 20,            -- degrees a dancer may face off the DJ: still reads as facing the decks
 	Fade = 0.3,                 -- seconds a track fades in or out
@@ -4099,7 +4101,7 @@ Kit.Lifts = {
 	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides its own width
 	SlideTime = 1,              -- seconds a door's leaves take to slide open or shut
 	OpenHold = 90,              -- seconds an opened door waits at most for its party to come out or go in before it
-	                            -- shuts: past a walk's reset (Kit.ClubLife.WalkTimeout) and a regroup
+	                            -- shuts: past a walk to or from it (Kit.Npc.WalkPatience) and a regroup
 	Step = 2,                   -- studs into the lobby from the lift wall where the first row of spots stands: clear of
 	                            -- the sliding leaves
 	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room
@@ -4333,8 +4335,7 @@ Kit.Npc.Tick = Kit.ClubLife.Tick
 Kit.Npc.WaypointReach = Kit.ClubLife.WaypointReach
 Kit.Npc.ProgressMin = Kit.ClubLife.ProgressMin
 Kit.Npc.BlockedTime = Kit.ClubLife.BlockedTime
-Kit.Npc.Replans = Kit.ClubLife.Replans
-Kit.Npc.WalkTimeout = Kit.ClubLife.WalkTimeout
+Kit.Npc.StuckTime = Kit.ClubLife.StuckTime
 Kit.Npc.TargetTries = Kit.ClubLife.TargetTries
 Kit.Npc.AvoidRadius = Kit.ClubLife.AvoidRadius
 Kit.Npc.AvoidCone = Kit.ClubLife.AvoidCone
@@ -4348,6 +4349,9 @@ Kit.Npc.StartMin = Kit.ClubLife.StartMin
 Kit.Npc.SpotInset = Kit.ClubLife.SpotInset
 Kit.Npc.SpotSpacing = Kit.ClubLife.SpotSpacing
 Kit.Npc.SpotReach = Kit.ClubLife.SpotReach
+Kit.Npc.DriftReach = Kit.ClubLife.DriftReach
+Kit.Npc.DriftTimeout = Kit.ClubLife.DriftTimeout
+Kit.Npc.SettleTime = Kit.ClubLife.SettleTime
 Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
 Kit.Npc.Dances = Kit.ClubLife.Dances
 Kit.Npc.MoveChange = Kit.ClubLife.MoveChange
@@ -4361,8 +4365,12 @@ end
 -- a server passes over a job it could not reach for this long, leaving it to the others, so one unreachable table
 -- does not hold the newer jobs back (seconds)
 Kit.Npc.JobCooldown = 30
+-- the time a party's deadlines allow for a walk to or from a lift (ArriveLimit; Lifts.OpenHold outlasts it), seconds:
+-- the lobby to the host desk is a short walk, so this leaves room for a crowd. A walk is never cut short for it; only
+-- its party's deadline counts it
+Kit.Npc.WalkPatience = 45
 -- an arriving party not out of the lift by now (a lift call and a walk, each at its longest) is failed and removed,
 -- so none waits in Arrive for ever (seconds)
-Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.WalkTimeout
+Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.WalkPatience
 
 return Kit

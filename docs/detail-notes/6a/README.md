@@ -177,3 +177,7 @@ Scope (the user): 6a ends at built, gated NPCs; no 6b. Place order 5c2, 5j, 5c3,
     shoes on the Woman body, and whether the waistcoat and chef front hide the white shirt's chest patch.
 18. Stragglers set onto their seats; servers reach UMBRA's wall-backed seats through the approach points; club
     dancers never stand or sit on house guests.
+19. Walk back (6a-27): a dancer pushed a little off its spot shuffles back dancing; pushed off the pit, it stops,
+    walks back on the navmesh facing its way and dances again; a walker held up by a player waits and re-plans and is
+    not set anywhere; only a truly stuck walker is set onto its goal, with a "set onto" warning naming the reason
+    (NoPath or Stuck). Re-run ClubLife's 6e gate with this.
