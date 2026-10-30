@@ -2150,6 +2150,9 @@ DETAIL_GROUND = dict(
     max_part=2048,            # Roblox's largest part dimension
     curb_w=0.6,               # 18 cm granite curb
     turns=6,                  # turns in each curb fillet: 15 degrees each, chords about 6 studs
+    apron=APRON,              # the plan's flush corner apron inside each fillet
+    seed=SEED,                # the furniture's sizes and turns
+    chunk=900,                # parts per chunk model at most (the brief's "about 1,000")
     fz=4,                     # the sidewalk's furniture band, from the curb face (the plan's furniture stands 3 in)
     band_w=1,                 # a joint band of dark setts across the sidewalk
     band_step=40,             # one joint band per 40 of sidewalk (the plan's estimate)
@@ -2159,7 +2162,8 @@ DETAIL_GROUND = dict(
     centre_gap=0.5,           # the double yellow centre line's gap (streets of two lanes a way or more)
     bar_w=1.5, bar_pitch=3,   # crosswalk bars 45 cm wide with 45 cm gaps
     stop_w=1.5,               # 45 cm stop line
-    median_shrub=12,          # median planting: a shrub block every 12, a tree every third
+    median_shrub=12,          # median planting: a shrub block every 12,
+    median_tree=3,            # and every third of them a tree
     shrub=dict(w=4, h=2),     # median shrub block footprint across the median's soil and height
     # deck and bridges at DECK_Z
     slab_t=1.5,               # deck slab; the rest of DECK_DEPTH is the beams under it
@@ -2197,12 +2201,14 @@ DETAIL_GROUND = dict(
     # street furniture
     lamp=dict(h=14, r=0.3, arm=2.5, head=dict(w=1.6, d=0.8, h=0.4), step=40, edge_step=80),   # 4.2 m pole, one per
                               # 40 of sidewalk (half that on the outer edge strips)
-    bench=dict(l=6, d=2, back=2.2, leg=0.4, step=72),
-    bin=dict(w=1.2, h=3),
+    bench=dict(l=6, d=2, back=2.2, back_t=0.4, leg=0.4),   # a 1.8 m bench; back top above the seat
+    bin=dict(w=1.2, h=3, lid=0.3),
     bollard=dict(r=0.6, h=2.6),       # 80 cm stone bollards, a pair at each crosswalk end
     planter=dict(l=8, w=3, h=2),
     rack=dict(l=8, hoops=4, r=1.4, t=0.25),   # bike rack: a rail with four hoops
     tree=dict(trunk=1, clear=9, canopy=(14, 20), grate=4),   # street tree: 2.7 m clear trunk, 4-6 m canopy
+                              # (Context's tree pieces: CP.DETAIL tree and garden shares)
+    stall_light=4,            # a stall's lamp hangs this far under its canopy
 )
 G = DETAIL_GROUND
 ROAD_Z = G["road_z"]
@@ -2802,8 +2808,9 @@ def g_signals(nd, arrows):
                 continue
             px, py = pole["at"]
             off = G["pole_r"] + P_["d"] / 2
+            tall = 2 * G["head"]["pitch"] + 2 * G["head"]["rim"]      # two lamps stacked in the housing
             pole["heads"].append(dict(kind="ped", at=[round(px + face[0] * off, 3), round(py + face[1] * off, 3),
-                                                     P_["z"] + P_["lamp"] + P_["w"] - P_["lamp"]],
+                                                     P_["z"] + tall / 2],
                                       face=list(face), along=[-face[1], face[0]], approach=leg, phase="P",
                                       lamps=["dont", "walk"], arrow=""))
     cab = None
@@ -2873,9 +2880,11 @@ def g_escalators(bld):
         for _, deck, _ in DECK:
             x0, y0, x1, y1 = deck
             for h, (a0, a1) in dict(N=(x0, x1), S=(x0, x1), E=(y0, y1), W=(y0, y1)).items():
-                # an escalator below the deck's h edge rises toward it: its high side faces the edge
-                a = a0
-                while a + ew <= a1 + 1e-9:
+                # an escalator below the deck's h edge rises toward it: its high side faces the edge; it
+                # steps along the edge by TREAD, and may also line up with the stair's sides
+                at = [a0 + k * TREAD for k in range(int((a1 - a0 - ew) // TREAD) + 1)]
+                at += [v for v in ((r[0] - ew, r[2]) if h in "NS" else (r[1] - ew, r[3])) if a0 <= v <= a1 - ew]
+                for a in at:
                     if h == "N":
                         c = (a, y1, a + ew, y1 + run)
                         hs = "S"
@@ -2887,7 +2896,6 @@ def g_escalators(bld):
                         c, hs = (x0 - run, a, x0, a + ew), "E"
                     d = math.hypot((c[0] + c[2]) / 2 - cx, (c[1] + c[3]) / 2 - cy)
                     cands.append((d, c, hs, deck))
-                    a += TREAD
         for _, c, hs, deck in sorted(cands, key=lambda q: q[0]):
             if clear(c, hs, deck, taken):
                 out[st[0]] = (tuple(round(v, 3) for v in c), hs)
@@ -2920,13 +2928,15 @@ def g_deck(esc, bld):
         cuts = []
         for t in towers:
             # the stretch of this edge with a tower just outside it
-            ts = []
-            for k in range(int(L) + 1):
-                x, y = a[0] + ux * min(k, L), a[1] + uy * min(k, L)
-                if contains(t, x + ox * 0.5, y + oy * 0.5):
-                    ts.append(min(k, L))
-            if ts:
-                cuts.append((max(0, ts[0] - 1), min(L, ts[-1] + 1)))
+            px, py = a[0] + ox * 0.5, a[1] + oy * 0.5
+            if abs(ux) > 0.5 and t[1] < py < t[3]:
+                t0, t1 = sorted(((t[0] - a[0]) / ux, (t[2] - a[0]) / ux))
+            elif abs(uy) > 0.5 and t[0] < px < t[2]:
+                t0, t1 = sorted(((t[1] - a[1]) / uy, (t[3] - a[1]) / uy))
+            else:
+                continue
+            if t1 > 0 and t0 < L:
+                cuts.append((max(0, t0), min(L, t1), "tower"))
         for r, hi in arrivals:
             land = stair_landing(("", r, hi, "", ""), "high")
             mx, my = (land[0] + land[2]) / 2, (land[1] + land[3]) / 2
@@ -2943,7 +2953,7 @@ def g_deck(esc, bld):
                 continue
             t0, t1 = sorted((t0, t1))
             if t1 > 0 and t0 < L:
-                cuts.append((max(0, t0), min(L, t1)))
+                cuts.append((max(0, t0), min(L, t1), "arrival"))
         return sorted(cuts)
 
     guards = []
@@ -2965,17 +2975,17 @@ def g_deck(esc, bld):
         for i in range(n):
             a, b = lp[i], lp[(i + 1) % n]
             L = math.dist(a, b)
-            segs = [(0, L)]
-            for c0, c1 in openings(a, b):
+            segs = [[0, L, None, None]]
+            for c0, c1, kind in openings(a, b):
                 nxt = []
-                for s0, s1 in segs:
+                for s0, s1, k0, k1 in segs:
                     if c1 <= s0 or c0 >= s1:
-                        nxt.append((s0, s1))
+                        nxt.append([s0, s1, k0, k1])
                         continue
                     if s0 < c0:
-                        nxt.append((s0, c0))
+                        nxt.append([s0, c0, k0, kind])
                     if c1 < s1:
-                        nxt.append((c1, s1))
+                        nxt.append([c1, s1, kind, k1])
                 segs = nxt
             kept.append(segs)
         # chain into runs: a corner joins two edges when both are kept up to it
@@ -2993,18 +3003,25 @@ def g_deck(esc, bld):
                     A[1] + uy * t + (a[1] - A[1]) * (1 if abs(uy) < 1e-9 else 0))
         full = all(len(k) == 1 and k[0][0] <= 1e-9 and k[0][1] >= math.dist(lp[i], lp[(i + 1) % n]) - 1e-9
                    for i, k in enumerate(kept))
+        def cover(i, at_start):
+            """The kind of opening covering edge i's start (at_start) or its end."""
+            L = math.dist(lp[i], lp[(i + 1) % n])
+            for c0, c1, kind in openings(lp[i], lp[(i + 1) % n]):
+                if (at_start and c0 <= 1e-9) or (not at_start and c1 >= L - 1e-9):
+                    return kind
+            return "tower"
         if full:
             guards.append(dict(closed=True, pts=[[round(v, 3) for v in p] for p in inset]))
             continue
         pieces = []
         for i in range(n):
             L = math.dist(lp[i], lp[(i + 1) % n])
-            for s0, s1 in kept[i]:
-                pieces.append([i, s0, s1, L])
+            for s0, s1, k0, k1 in kept[i]:
+                pieces.append([i, s0, s1, L, k0, k1])
         # join a piece ending at its edge's end to the next edge's piece starting at 0
         runs = []
         used = set()
-        for k, (i, s0, s1, L) in enumerate(pieces):
+        for k, (i, s0, s1, L, k0, k1) in enumerate(pieces):
             if k in used:
                 continue
             if s0 <= 1e-9:
@@ -3012,10 +3029,11 @@ def g_deck(esc, bld):
                 if prev:
                     continue            # it continues another run
             run = [pt(i, s0)]
+            start = k0 if s0 > 1e-9 else cover((i - 1) % n, False)
             used.add(k)
             cur = k
             while True:
-                i, s0, s1, L = pieces[cur]
+                i, s0, s1, L, _, k1 = pieces[cur]
                 if s1 >= L - 1e-9:
                     nxt = [q for q, pq in enumerate(pieces) if pq[0] == (i + 1) % n and pq[1] <= 1e-9 and q not in used]
                     if nxt:
@@ -3024,8 +3042,14 @@ def g_deck(esc, bld):
                         used.add(cur)
                         continue
                 run.append(pt(i, s1))
+                finish = k1 if s1 < L - 1e-9 else cover((i + 1) % n, True)
                 break
-            runs.append(dict(closed=False, pts=[[round(v, 3) for v in p] for p in run]))
+            pts = []
+            for q in run:
+                if not pts or math.dist(pts[-1], q) > 1e-6:
+                    pts.append(q)
+            if len(pts) >= 2:
+                runs.append(dict(closed=False, pts=[[round(v, 3) for v in p] for p in pts], start=start, finish=finish))
         guards += runs
     cols = g_columns(esc, bld)
     cross = g_cross_beams(cols, rects)
@@ -3205,7 +3229,8 @@ def g_market():
     seq += [(o[0], o[1])]
     # join the last stretch to the first through the north-west corner
     runs[0] = seq + runs[0]
-    guards = [dict(closed=False, pts=[[round(v, 3) for v in p] for p in q]) for q in runs]
+    guards = [dict(closed=False, pts=[[round(v, 3) for v in p] for p in q], start="arrival", finish="arrival")
+              for q in runs]
     stalls = [rr(r) for r in STALLS]
     return dict(walls=walls, units=units, ceilings=ceilings, floor=rr(PIT), guards=guards, stalls=stalls,
                 ceiling_z=ceil)
@@ -3216,15 +3241,16 @@ def g_furniture(bld, esc, cols):
     """Lamps, trees, benches, bins, bollards, planters and bike racks: plan points (FURNITURE's trees
     and benches) plus the lamps on every sidewalk, benches and bins in the wide sidewalks' lamp slots,
     bollard pairs at the crosswalk ends."""
-    F = G
     plan = furniture()
+    # what this step adds on the walks: no plan point may stand on it
+    hard = [grow(e[0], 2) for e in esc.values()] + [(c[0] - 3, c[1] - 3, c[0] + 3, c[1] + 3) for c in cols]
+    hard += [grow(st[1], 2) for st in STAIRS] + [grow(SHELTER, 2)]
     avoid = [grow(r, 4) for nd in NODES.values() for _, r, _ in crosswalks(nd)]
-    avoid += [grow(SHELTER, 4)] + [grow(st[1], 2) for st in STAIRS] + [grow(e[0], 2) for e in esc.values()]
-    avoid += [grow(r, 6) for _, r in forecourts()] + [grow(FORECOURT, -1)]
-    avoid += [(c[0] - 3, c[1] - 3, c[0] + 3, c[1] + 3) for c in cols]
+    avoid += [grow(SHELTER, 4)] + [grow(r, 6) for _, r in forecourts()] + [grow(FORECOURT, -1)] + hard
+    plan = [(k, p) for k, p in plan if not any(contains(a, *p) for a in hard)]
     out = dict(tree=[], lamp=[], bench=[], bin=[], bollard=[], planter=[], rack=[])
     for k, (x, y) in plan:
-        if k == "tree" and not any(contains(a, x, y) for a in avoid[-len(cols) - len(esc) - 1:]):
+        if k == "tree":
             out["tree"].append([x, y])
     # benches and bins in the wide sidewalks' lamp slots, facing the sidewalk (back to the road)
     i = 0
@@ -3359,6 +3385,10 @@ def check_ground(bld):
     nl = len(g["furniture"]["lamp"])
     print(f"    street lamps: {nl} (one per {walk_len / nl:.0f} of block sidewalk; edge strips at {G['lamp']['edge_step']})")
     print(f"    escalators: " + ", ".join(f"{k} {v[0]} up {v[1]}" for k, v in g["esc"].items()))
+    under = [n for n, r, hi in [(st[0], st[1], st[2]) for st in STAIRS if st[4] == "deck"] +
+             [(k, v[0], v[1]) for k, v in g["esc"].items()] if any(overlaps(r, d) for _, d, _ in DECK)]
+    if under:
+        print(f"    note: these reach under the deck's edge (their top step overlaps its slab): {', '.join(under)}")
     return ok
 
 
@@ -3404,8 +3434,57 @@ def g_export(bld):
         escalators=[dict(stair=k, rect=list(v[0]), high=v[1]) for k, v in g["esc"].items()],
         market={k: v for k, v in g["market"].items() if k != "ceiling_z"},
         pool=dict(rect=rr(POOL)), shelter=dict(rect=rr(SHELTER)),
-        furniture=g["furniture"],
+        furniture=g["furniture"], bands=g_bands(),
     )
+
+
+def g_bands():
+    """Sidewalk bands by model: the dark-sett furniture band along each curb (from the curb's inner face
+    to fz) between the fillets, and joint bands across the rest of the sidewalk every band_step."""
+    out = {}
+    w, fz, bw = G["curb_w"], G["fz"], G["band_w"]
+
+    def side_bands(rect, side, sw, corner0, corner1):
+        """The bands of one sidewalk: side is the block's side it runs along (its curb's side)."""
+        x0, y0, x1, y1 = rect
+        horizontal = side in "SN"
+        a0, a1 = (x0, x1) if horizontal else (y0, y1)
+        a0, a1 = a0 + corner0, a1 - corner1
+        e = dict(S=y0, N=y1, W=x0, E=x1)[side]
+        sg = 1 if side in "SW" else -1
+        f0, f1 = sorted((e + sg * w, e + sg * fz))
+        j0, j1 = sorted((e + sg * fz, e + sg * sw))
+
+        def rect_of(a, b, c, d):
+            return (a, c, b, d) if horizontal else (c, a, d, b)
+        rects = [rect_of(a0, a1, f0, f1)]
+        n = int((a1 - a0) // G["band_step"])
+        for k in range(1, n + 1):
+            c = a0 + (a1 - a0) * k / (n + 1)
+            rects.append(rect_of(c - bw / 2, c + bw / 2, j0, j1))
+        return rects
+
+    for b in BLOCKS:
+        r = b["rect"]
+        bands = []
+        for side, sw in b["sw"].items():
+            if not sw or b[dict(W="w", S="s", E="e", N="n")[side]] is None:
+                continue
+            ends = []
+            for k in (0, 1):
+                if side in "SN":
+                    cx = r[0] if k == 0 else r[2]
+                    cy = r[1] if side == "S" else r[3]
+                else:
+                    cx = r[0] if side == "W" else r[2]
+                    cy = r[1] if k == 0 else r[3]
+                ends.append(FILLET if g_corner_kind(cx, cy) else 0)
+            bands += side_bands(r, side, sw, ends[0], ends[1])
+        out["Block_" + b["id"]] = [rr(q) for q in bands if q[2] - q[0] > 1e-6 and q[3] - q[1] > 1e-6]
+    for side, r in edge_strips().items():
+        street_side = dict(W="E", N="S", E="W", S="N")[side]
+        out["Edge_" + side] = [rr(q) for q in side_bands(r, street_side, EDGE_SIDEWALK, 0, 0)]
+    return out
 
 
 # ======================================================================================

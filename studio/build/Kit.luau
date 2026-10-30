@@ -286,6 +286,12 @@ Kit.Light = {
 	Fireplace = { class = "PointLight", Color = Kit.LightColorEmber, Brightness = 1.2, Range = 10 },
 }
 
+-- phase 5o step A: the ground district's street lamps (District.luau), a pool on the walk under each head: from a 14
+-- high head (DETAIL_GROUND lamp.h) Range 20 reaches the paving with margin and the wide cone spreads about the
+-- 40-stud lamp spacing; a lobby ceiling's brightness. No shadows: the sun and the towers cast the street's.
+Kit.Light.StreetLamp = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 20, Angle = 120,
+	Shadows = false }
+
 -- The shared client motion script (Build.Ambient, item 19.4; README section 13): its CollectionService tags and its
 -- values, which Build.motion sets as attributes on the script. Slow and small. Starting values, confirmed in Play.
 Kit.Motion = {
