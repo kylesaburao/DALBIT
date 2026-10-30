@@ -521,9 +521,19 @@ end
 --   finish        bark finish
 --   collideBelow  segments whose lower end is below this z collide; the rest are decor
 --   foliage       optional {finish, size}: a foliage cube on every stem and branch tip (decor)
+--   sway          optional: the canopy (the decor segments and the foliage) sways on each client: each of its
+--                 parts carries Kit.Motion.SwayTag and a "Pivot" attribute, the CFrame at the trunk's axis where
+--                 the canopy starts (collideBelow, or zBase when higher) that the client motion script leans it about
 function Fitout.tree(m, x, y, zBase, spec)
 	local rng = Random.new(spec.seed)
 	local rise = spec.height / spec.levels
+	local pivot = CFrame.new(Kit.world(x, y, math.max(zBase, spec.collideBelow)))
+	local function canopy(p)
+		if spec.sway then
+			p:AddTag(Kit.Motion.SwayTag)
+			p:SetAttribute("Pivot", pivot)
+		end
+	end
 	local function jitter(deg)
 		return math.rad(rng:NextNumber(-deg, deg))
 	end
@@ -534,11 +544,15 @@ function Fitout.tree(m, x, y, zBase, spec)
 		local b = { a[1] + dx * len, a[2] + dy * len, a[3] + dz * len }
 		local e = w / 2
 		local z0 = a[3] - dz * e
-		Kit.segment(m, name, a[1] - dx * e, a[2] - dy * e, z0, b[1] + dx * e, b[2] + dy * e, b[3] + dz * e, w,
-			spec.finish, if z0 < spec.collideBelow then nil else { decor = true })
+		local decor = z0 >= spec.collideBelow
+		local p = Kit.segment(m, name, a[1] - dx * e, a[2] - dy * e, z0, b[1] + dx * e, b[2] + dy * e, b[3] + dz * e, w,
+			spec.finish, if decor then { decor = true } else nil)
+		if decor then
+			canopy(p)
+		end
 		if tip and spec.foliage then
 			local s = spec.foliage.size
-			Kit.boxAt(m, "Foliage", b[1], b[2], b[3], s, s, s, 0, spec.foliage.finish, { decor = true })
+			canopy(Kit.boxAt(m, "Foliage", b[1], b[2], b[3], s, s, s, 0, spec.foliage.finish, { decor = true }))
 		end
 		return b
 	end
@@ -2325,7 +2339,8 @@ end
 -- A planter box over rect r on zFloor, HWA_PLANTER_H high: an f.box kick KICK_H high set back KICK_D; walls
 -- PLANTER_WALL thick from its shared corners (Kit.trimRect) up to a lip; the lip, PLANTER_WALL plus RECESS wide and
 -- LEDGE_T high, RECESS proud all round (Kit.trimRect, f.lip); f.soil inside up to PLANTER_GRASS_DROP under the top;
--- and, with `tree` (Fitout.tree's spec), a tree standing in the soil at its centre. Returns the soil's top.
+-- and, with `tree` (Fitout.tree's spec), a tree standing in the soil at its centre, its canopy swaying (spec.sway).
+-- Returns the soil's top.
 function Fitout.planter(m, r, zFloor, f, tree)
 	local w, zk = D.PLANTER_WALL, zFloor + D.KICK_H
 	local zTop = zFloor + D.HWA_PLANTER_H
@@ -2338,7 +2353,9 @@ function Fitout.planter(m, r, zFloor, f, tree)
 	local zSoil = zTop - D.PLANTER_GRASS_DROP
 	Kit.box(m, "Soil", inner[1], inner[2], zk, inner[3], inner[4], zSoil, f.soil)
 	if tree then
-		Fitout.tree(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zSoil, tree)
+		local spec = table.clone(tree)
+		spec.sway = true
+		Fitout.tree(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zSoil, spec)
 	end
 	return zSoil
 end
@@ -2395,7 +2412,8 @@ end
 -- back panel in the opening on the wall; an f.mantel shelf LEDGE_T thick on the surround, SHELF_OVER beyond its front
 -- and ends. In the opening on the hearth: an Ember bed FIRE_BED_IN in from the jambs and the back panel, with its
 -- Fireplace light, FIRE_LOGS f.log logs on it and two Grate bars across its front. The hearth, surround, back panel
--- and mantel are structure (Kit.structural); the fire is not. Returns the ember bed. About 13 parts.
+-- and mantel are structure (Kit.structural); the fire is not. The ember bed and its light carry Kit.Motion.FlickerTag
+-- (the client motion script flickers them). Returns the ember bed. About 13 parts.
 function Fitout.fireplace(m, axis, a0, a1, c, out, zFloor, f, opts)
 	opts = opts or {}
 	local depth = opts.depth or D.FIRE_SURROUND_D
@@ -2415,7 +2433,8 @@ function Fitout.fireplace(m, axis, a0, a1, c, out, zFloor, f, opts)
 	local o0, o1 = D.BACK_T + i, depth - i
 	local ember = offFace(m, "FireEmbers", axis, b0, b1, c, out, o0, o1, zh, zh + D.EMBER_T, P.Ember,
 		{ decor = true, CastShadow = false })
-	Kit.light(ember, "Fireplace")
+	ember:AddTag(Kit.Motion.FlickerTag)
+	Kit.light(ember, "Fireplace"):AddTag(Kit.Motion.FlickerTag)
 	local function pt(b, o)
 		if axis == "x" then
 			return b, c + out * o
@@ -2543,9 +2562,9 @@ end
 
 -- A wicker ceiling fan (F7, K5) centred on plan (cx, cy) under the ceiling zCeil: an f.frame canopy, a rod ROD
 -- square down FAN_DROP, a motor housing FAN_MOTOR_R round and FAN_MOTOR_H high with its cap; and FAN_BLADES blades
--- in a Model "Blades" (its "Pivot" attribute the CFrame they turn about, for the client motion script): each an
--- f.frame arm from the motor to FAN_ARM_IN and a blade from there to FAN_R, an f.blade wicker panel in an f.frame
--- edge from its shared corners (Kit.trimRun). About 33 parts.
+-- in a Model "Blades" (tagged Kit.Motion.FanTag, its "Pivot" attribute the CFrame the client motion script turns
+-- them about): each an f.frame arm from the motor to FAN_ARM_IN and a blade from there to FAN_R, an f.blade wicker
+-- panel in an f.frame edge from its shared corners (Kit.trimRun). About 33 parts.
 function Fitout.ceilingFan(m, cx, cy, zCeil, f)
 	Kit.cylinder(m, "FanCanopy", cx, cy, zCeil - D.CANOPY_T, zCeil, D.CANOPY_R, f.frame)
 	local zm = zCeil - D.FAN_DROP
@@ -2556,6 +2575,7 @@ function Fitout.ceilingFan(m, cx, cy, zCeil, f)
 	Kit.cylinder(m, "FanCap", cx, cy, zb - D.CANOPY_T, zb, D.FAN_MOTOR_R / 2, f.frame)
 	local blades = Instance.new("Model")
 	blades.Name = "Blades"
+	blades:AddTag(Kit.Motion.FanTag)
 	local zBlade = (zb + zm) / 2
 	blades:SetAttribute("Pivot", CFrame.new(Kit.world(cx, cy, zBlade)))
 	local fw, bw = D.FAN_FRAME_W, D.FAN_BLADE_W / 2

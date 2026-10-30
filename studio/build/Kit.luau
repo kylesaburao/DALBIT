@@ -285,11 +285,11 @@ Kit.Light = {
 }
 
 -- The shared client motion script (Build.Ambient, item 19.4; README section 13): its CollectionService tags and its
--- values, which Build sets as attributes on the script's parent. Slow and small. Starting values, confirmed in Play.
+-- values, which Build.motion sets as attributes on the script. Slow and small. Starting values, confirmed in Play.
 Kit.Motion = {
 	FlickerTag = "AmbientFlicker",  -- fire lights and embers that flicker
 	FanTag = "AmbientFan",          -- ceiling fans' Blades models, turning about their Pivot attribute
-	SwayTag = "AmbientSway",        -- tree canopies that sway
+	SwayTag = "AmbientSway",        -- tree-canopy parts, leaning about their tree's Pivot attribute
 	SteamTag = "AmbientSteam",      -- stone-pot steam ParticleEmitters
 	FlickerMin = 0.7,               -- a flickering light's brightness falls to this fraction of its rest value at most
 	FlickerRate = 6,                -- noise steps a second: a slow fire's flicker, never a strobe
