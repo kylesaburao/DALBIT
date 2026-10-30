@@ -8,18 +8,18 @@
 -- s), its floor flush with the floor's lobby floor:
 --   CarFloor       stone, behind the front wall, CarFloorT thick
 --   CarSill        brass, in the doorway under the leaves, the front wall's depth
---   CarJamb (2)    the front wall beside the door, CarFront thick, floor slab to roof
---   CarHead        the front wall over the door
---   CarWall (2)    the side walls, CarWall thick, from the back to the front wall, floor to ceiling
---   CarBack        the back wall between them
---   CarCeiling     stone, CarCeilingT thick, DOOR_H + CarHead over the floor
+--   CarJamb (2)    the front wall beside the door, CarFront thick, floor slab to roof; stainless (Finish.LiftCarWall)
+--   CarHead        the front wall over the door; stainless
+--   CarWall (2)    the side walls, CarWall thick, from the back to the front wall, floor to ceiling; stainless
+--   CarBack        the back wall between them; stainless
+--   CarCeiling     stainless (Finish.LiftCarCeiling), CarCeilingT thick, DOOR_H + CarHead over the floor
 --   CarDiffuser    a Glow panel under the ceiling, DiffuserInset in from the walls, with the LiftCar light
 --   DiffuserFrame  its brass ring (Kit.trimRect, 4 members)
 --   Handrail       brass along the side and back walls (Kit.trimRun, 3 members, the free ends butting the front wall)
 --   CarPanel       the brass operating plate on the front wall's inner face beside the door
---   CarDoor (2)    the brass leaves in the front wall's middle, LEAF_T thick, door high, on Lifts.shaft's leaves:
---                  butted at the door's middle, so the shut car is light-tight; tagged LeafTag with LiftCar, LiftShut
---                  (their shut CFrame in the Cab's frame) and LiftSlide
+--   CarDoor (2)    the stainless leaves (Finish.LiftCarDoor) in the front wall's middle, LEAF_T thick, door high, on
+--                  Lifts.shaft's leaves: butted at the door's middle, so the shut car is light-tight; tagged LeafTag
+--                  with LiftCar, LiftShut (their shut CFrame in the Cab's frame) and LiftSlide
 --   Cab            invisible, no collision, touch, query or audio collision: the inside, door line to back wall,
 --                  floor to ceiling; it carries the AudioEmitter (the lobby zone's roll-off) and the Hum and Chime
 --                  AudioPlayers wired to it
@@ -60,21 +60,21 @@ end
 function LiftBuild.car(folder: Instance, i: number, door, s, z: number)
 	local m, flush = Kit.chunk(L.CarName .. i)
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	local stone, brass = F.LobbyWall, F.LiftDoor
+	local wall, ceiling, carDoor, brass = F.LiftCarWall, F.LiftCarCeiling, F.LiftCarDoor, F.LiftDoor
 	local zBase = z - L.CarFloorT
 	local zTop = z + Plan.DOOR_H + L.CarHead -- the ceiling's underside
 	local zRoof = zTop + L.CarCeilingT
 	-- the floor and the front wall: sill, jambs, head
 	Kit.box(m, "CarFloor", s.back, s.y0, zBase, s.frontIn, s.y1, z, F.LobbyFloor)
 	Kit.box(m, "CarSill", s.frontIn, door.a0, zBase, s.front, door.a1, z, brass)
-	Kit.box(m, "CarJamb", s.frontIn, s.y0, zBase, s.front, door.a0, zRoof, stone)
-	Kit.box(m, "CarJamb", s.frontIn, door.a1, zBase, s.front, s.y1, zRoof, stone)
-	Kit.box(m, "CarHead", s.frontIn, door.a0, z + Plan.DOOR_H, s.front, door.a1, zRoof, stone)
+	Kit.box(m, "CarJamb", s.frontIn, s.y0, zBase, s.front, door.a0, zRoof, wall)
+	Kit.box(m, "CarJamb", s.frontIn, door.a1, zBase, s.front, s.y1, zRoof, wall)
+	Kit.box(m, "CarHead", s.frontIn, door.a0, z + Plan.DOOR_H, s.front, door.a1, zRoof, wall)
 	-- the side and back walls on the floor, the ceiling on them
-	Kit.box(m, "CarWall", s.back, s.y0, z, s.frontIn, s.yIn0, zTop, stone)
-	Kit.box(m, "CarWall", s.back, s.yIn1, z, s.frontIn, s.y1, zTop, stone)
-	Kit.box(m, "CarBack", s.back, s.yIn0, z, s.backIn, s.yIn1, zTop, stone)
-	Kit.box(m, "CarCeiling", s.back, s.y0, zTop, s.frontIn, s.y1, zRoof, stone)
+	Kit.box(m, "CarWall", s.back, s.y0, z, s.frontIn, s.yIn0, zTop, wall)
+	Kit.box(m, "CarWall", s.back, s.yIn1, z, s.frontIn, s.y1, zTop, wall)
+	Kit.box(m, "CarBack", s.back, s.yIn0, z, s.backIn, s.yIn1, zTop, wall)
+	Kit.box(m, "CarCeiling", s.back, s.y0, zTop, s.frontIn, s.y1, zRoof, ceiling)
 	-- the ceiling diffuser in its brass ring, with the cab's light
 	local inner = rect(s.backIn, s.yIn0, s.frontIn, s.yIn1)
 	local inset, ring = L.DiffuserInset, L.DiffuserRing
@@ -116,7 +116,7 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number)
 	local leaves = {}
 	for _, span in s.leaves do
 		table.insert(leaves,
-			Kit.box(m, "CarDoor", cx - t / 2, span[1], z, cx + t / 2, span[2], z + Plan.DOOR_H, F.LiftDoor))
+			Kit.box(m, "CarDoor", cx - t / 2, span[1], z, cx + t / 2, span[2], z + Plan.DOOR_H, carDoor))
 	end
 	for _, leaf in leaves do
 		leaf:SetAttribute("LiftCar", m.Name)
