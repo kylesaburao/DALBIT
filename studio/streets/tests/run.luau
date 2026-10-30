@@ -8,6 +8,7 @@ local StreetSignal = require("../StreetSignal")
 local StreetRoute = require("../StreetRoute")
 local StreetStream = require("../StreetStream")
 local DistrictPlan = require("../../context/DistrictPlan")
+local StreetLookData = require("../StreetLookData")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -217,6 +218,21 @@ test("exit: out of the street lift hall between its doors, onto the plaza route 
 	local p = DistrictPlan.WALK.routes[route].pts[1]
 	truthy(p[2] < hall[2], "the route starts outside the hall, on the plaza side")
 	truthy(math.abs(p[1] - door[1]) < (doors[2] - doors[1]) / 2, "in front of the doors")
+end)
+
+test("shopkeepers: every enterable shop has its keeper's spot and look, and every look a shop", function()
+	local shops = {}
+	for _, shop in DistrictPlan.SHOPS do
+		shops[shop.kind] = true
+		local k = DistrictPlan.KEEPERS[shop.kind]
+		truthy(k, shop.kind .. " has no keeper spot")
+		truthy(StreetLookData.SHOPKEEPERS[shop.kind], shop.kind .. " has no keeper look")
+		local r = shop.rect
+		truthy(k.at[1] >= r[1] and k.at[1] <= r[3] and k.at[2] >= r[2] and k.at[2] <= r[4], shop.kind .. "'s keeper is outside it")
+	end
+	for kind in StreetLookData.SHOPKEEPERS do
+		truthy(shops[kind], "a keeper look for no shop: " .. kind)
+	end
 end)
 
 test("stops: every step along the leg past s, then its end", function()

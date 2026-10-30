@@ -20,6 +20,11 @@
 -- end, the reason warned. A body that loses its place in the stream is removed, and one whose walk errors or that
 -- something else removed is let go; either way its walker carries on from the point of its leg nearest where it stood.
 --
+-- Shopkeepers: one in each enterable shop (DistrictPlan.KEEPERS: its spot behind the counter, the point it faces and its
+-- floor height), in its shop's look (StreetLooks.SHOPKEEPERS), anchored at the spot facing the counter, now and then
+-- playing a work animation (Kit.Streets.KeeperWork). A keeper has a body by the pedestrians' rule (StreetStream.want on
+-- its spot), so it is there whenever its shop streams in near a player.
+--
 -- The house's leaving guests (StreetGuests): Life hands a guest's body over once its car has opened at the street
 -- floor. Each pass takes the handed bodies into the folder; each walks out of the hall between its doors to the start of
 -- the route nearest them (StreetRoute.exit) and on along it as a pedestrian does, and is removed (and counted out) once
@@ -49,6 +54,7 @@ local S = Kit.Streets
 local SIGNALS, SPEED = DistrictPlan.SIGNALS, DistrictPlan.WALK.speed
 
 local alive = true
+local rng = Random.new()
 
 local old = workspace:FindFirstChild(S.Folder)
 if old then
@@ -72,6 +78,21 @@ for i, r in routes do
 	end
 end
 local exitDoor, exitRoute = StreetRoute.exit(DistrictPlan, S)
+local keepers = {}
+for kind, k in DistrictPlan.KEEPERS do
+	local look = StreetLooks.SHOPKEEPERS[kind]
+	if look then
+		table.insert(keepers, {
+			name = look.name,
+			look = look,
+			at = { k.at[1], k.at[2], k.z },
+			faces = { k.faces[1], k.faces[2], k.z },
+			gen = 0,
+		})
+	else
+		warn("Streets: no shopkeeper look for " .. kind)
+	end
+end
 local guests = {} -- the house's leaving guests on the street: walker records with a body from the start
 local looks = StreetLooks.PEDESTRIANS
 if #looks < #walkers then
@@ -151,6 +172,97 @@ local function walkBody(wk, gen)
 	end
 end
 
+-- ---------------------------------------------------------------- shopkeepers
+-- a weighted pick from { [name] = weight }
+local function pick(weights)
+	local total = 0
+	for _, w in weights do
+		total += w
+	end
+	local r = rng:NextNumber() * total
+	for name, w in weights do
+		r -= w
+		if r <= 0 then
+			return name
+		end
+	end
+	return next(weights)
+end
+
+local function keeperWork(kp, gen)
+	local npc = kp.npc
+	local work = S.KeeperWork
+	local tracks = NpcBody.loadSet(npc, work.anims, Enum.AnimationPriority.Action, true)
+	while alive and kp.gen == gen and npc.model.Parent do
+		local name = pick(work.weights)
+		NpcBody.setAction(npc, tracks[name])
+		NpcBody.animate(npc)
+		task.wait(rng:NextNumber(work.gap[1], work.gap[2]))
+	end
+end
+
+local function giveKeeper(kp)
+	kp.spawning = true
+	local gen = kp.gen
+	task.spawn(function()
+		local npc, err = NpcBody.spawn(kp.look, StreetLooks.build, cfg)
+		kp.spawning = false
+		if not npc then
+			warn("Streets: shopkeeper " .. kp.name .. " has no body: " .. tostring(err))
+			kp.failed = true
+			return
+		end
+		if not alive or kp.gen ~= gen or not kp.wanted then
+			npc.model:Destroy()
+			return
+		end
+		npc.model.Name = kp.name
+		CollectionService:AddTag(npc.model, Kit.Npc.Tag)
+		local feet = worldOf(kp.at)
+		local ok, enterErr = pcall(NpcBody.enter, npc, NpcBody.facing(feet, worldOf(kp.faces)), folder)
+		if not ok then
+			warn("Streets: shopkeeper " .. kp.name .. " could not enter: " .. tostring(enterErr))
+			npc.model:Destroy()
+			return
+		end
+		NpcBody.hold(npc, true)
+		kp.npc = npc
+		task.spawn(function()
+			local worked, workErr = pcall(keeperWork, kp, gen)
+			if not worked then
+				warn("Streets: shopkeeper " .. kp.name .. ": " .. tostring(workErr))
+			end
+		end)
+	end)
+end
+
+local function streamKeepers(players, inRadius: number)
+	local points, bodied = {}, {}
+	for k, kp in keepers do
+		if kp.npc and not kp.npc.model.Parent then
+			kp.gen += 1
+			kp.npc = nil
+		end
+		local p = worldOf(kp.at)
+		points[k] = { p.X, p.Y, p.Z }
+		if kp.npc or kp.spawning then
+			bodied[k] = true
+		end
+	end
+	local want = StreetStream.want(points, players, bodied, inRadius, inRadius + S.OutMargin)
+	for k, kp in keepers do
+		kp.wanted = want[k] == true
+		if kp.wanted and not kp.npc and not kp.spawning and not kp.failed then
+			giveKeeper(kp)
+		elseif not kp.wanted and kp.npc then
+			kp.gen += 1
+			kp.npc.model:Destroy()
+			kp.npc = nil
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- the house's leaving guests
 -- a handed-over guest: out of the hall between its doors, to its route's start, then along the route
 local function walkGuest(wk, gen)
 	local npc = wk.npc
@@ -302,6 +414,7 @@ local function stream()
 	end
 	local inRadius = workspace.StreamingTargetRadius + S.InMargin
 	dropGuests(players, inRadius)
+	streamKeepers(players, inRadius)
 	local want = StreetStream.want(points, players, bodied, inRadius, inRadius + S.OutMargin)
 	for k, wk in walkers do
 		wk.wanted = want[k] == true
