@@ -94,8 +94,9 @@ high-tops (156,92) and (156,106).
 
 ## Edge cases found on the way (5d scope, "muffle edge cases")
 
-- **UMBRA's bookcase door from ECLIPSE** (partition x 150–156) isn't in ClubMuffle: UMBRA always gets
-  Closed, even with that door open. Proposed: ClubMuffle takes every door into the club (the flush door
-  and this bookcase), Open if any is open. The bookcase is built in the zones, after Systems.Sound, so
-  the script finds it at runtime by name rather than by an ObjectValue set at build time.
+- **UMBRA's bookcase door from ECLIPSE** (partition x 150–156) wasn't in ClubMuffle: UMBRA always got
+  Closed, even with that door open. Fixed on 5d: every door into the club is an ObjectValue on ClubMuffle
+  with the room it opens onto (`Kit.lowerRoom`: the flush door HWA, the bookcase UMBRA); a listener in a
+  room whose door is open gets Open. The UMBRA zone adds the bookcase's reference (it is built after
+  Systems.Sound).
 - **Respawn:** handled by the listener's fallback to the camera while there's no character.
