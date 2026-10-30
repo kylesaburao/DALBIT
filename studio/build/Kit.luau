@@ -1296,6 +1296,68 @@ assert(2 * Kit.Detail.JOINT_REACH < Plan.LIFT_DOOR, "Kit: JOINT_REACH would pair
 
 -- ======== phase 5c3, Build/Dining: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
 -- (section start)
+-- Main-floor dining (Build.Dining): its finish roles, each an existing Palette entry (one, DiningWear, an entry's
+-- material in another's colour, as ShaftCore and Onggi compose), and its sizes, each with its reason, derived where
+-- it relates to an existing value.
+Kit.Finish.DiningFrame = Kit.Palette.Walnut        -- Korean modern chairs', boosters' and counter stools' frames (item 7: slim walnut frames)
+Kit.Finish.DiningPiping = Kit.Palette.CognacLeather -- welts and piping on the oatmeal: a leather welt in the walnut frames' warm tone
+Kit.Finish.DiningTrim = Kit.Palette.Brass          -- sabots, footrings, inlays, pulls, foot rails, bezels, nosings
+Kit.Finish.DiningJoinery = Kit.Palette.Oak         -- A3 through-tenon ends on the walnut frames
+-- A6 sit-zones: the linen a shade darker and greyer where it is sat on (the board-formed concrete's colour in the seat's
+-- Fabric)
+Kit.Finish.DiningWear = { Kit.Palette.OatmealLinen[1], Kit.Palette.Concrete[2] }
+Kit.Finish.DiningTop = Kit.Palette.BlackStone      -- grill table tops (README section 11: a dark stone top)
+Kit.Finish.DiningSteel = Kit.Palette.Stainless     -- grill wells, water pitchers
+Kit.Finish.DiningShadow = Kit.Palette.Hood         -- gas cabinets, the platform's recessed kick, the POS screen's body
+Kit.Finish.DiningBench = Kit.Palette.Oak           -- built-in booth and banquette benches and shelves, the platform's deck and
+                                                   -- risers (README section 12: built-in oak)
+Kit.Finish.DiningWood = Kit.Palette.Walnut         -- service stations (item 8: walnut), window ledges, sobans, byeongpung frames
+Kit.Finish.DiningPanel = Kit.Finish.Upholstery     -- the byeongpung's painted panels: the cream fabric, opaque
+Kit.Finish.DiningScreen = Kit.Palette.Glow         -- the POS display: the low-value glow, recessed in its bezel
+Kit.Finish.DiningStem = Kit.Palette.Greens         -- the bud vases' stems: colour from plants (section 7)
+Kit.Finish.DiningBloom = Kit.Palette.Ceramic       -- their single white blooms
+do
+	local d = Kit.Detail
+	-- benches (Fitout.loungeBanquette): booths and the glass banquettes
+	d.DINING_BENCH_BACK_D = Plan.BANQUETTE_DEPTH - (Plan.CLUB_BANQUETTE_D - Plan.CLUB_BANQUETTE_BACK) -- a bench's back,
+	                           -- frame and cushion, so its seat is as deep as ECLIPSE's banquette seats
+	d.DINING_BANQUETTE_BACK_H = Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T -- a glass banquette's back and its shelf: level with
+	                           -- the table tops, so the view over it stays open (a booth's back is BOOTH_BACK_H)
+	-- the floor-seating platform (G4, A16)
+	d.DINING_PLATFORM_RISE = Plan.STAIR_RISER -- its top over the floor: one stair riser, as 5c2's west platform
+	                           -- (WEST_PLATFORM_RISE)
+	-- the walnut service stations (item 8)
+	d.STATION_H = Plan.COUNTER_Z -- a station's top: a server's standing work top (SIDEBOARD_H is a private room's, at table height)
+	d.STATION_DOORS = Plan.STATION_L / Plan.SEAT_PITCH -- its doors: one per place setting's length of it
+	d.STATION_DRAWERS = 2 * d.STATION_DOORS -- its drawers over them, two a door: cutlery, spoons and chopsticks, napkins, menus
+	d.GALLERY_H = 0.3          -- the gallery rail round its top's back and ends: keeps plates and pitchers on
+	d.GALLERY_T = d.STRETCHER  -- its section: a stretcher's
+	d.GALLERY_RETURN = Plan.STATION_D / 2 -- its end returns: half the top's depth, so the front stays open
+	d.STATION_ITEMS = 7        -- pieces along its top: the POS, two plate stacks, a bowl stack, two pitchers, a utensil box
+	d.STATION_CUPS = 2         -- water cups in front of each pitcher
+	d.PITCHER_R = 0.22         -- a water pitcher's radius
+	d.PITCHER_H = 0.5          -- its height
+	d.PITCHER_HANDLE = 0.06    -- its handle's section
+	d.PITCHER_SPOUT = 0.12     -- its spout's reach past the rim
+	d.POS_BASE_R = 0.2         -- the POS screen's stand: its base's radius
+	d.POS_STEM_H = 0.25        -- its stem's height
+	d.POS_W = 0.6              -- the screen's width
+	d.POS_H = 0.4              -- its height
+	d.POS_T = 0.05             -- its thickness
+	d.POS_TILT = 20            -- degrees it leans back from upright, toward the server
+	d.POS_BEZEL = 0.03         -- the screen's bezel round its display
+	-- the 2-tops' bud vases (B10)
+	d.VASE_R = 0.1             -- a bud vase's radius
+	d.VASE_H = 0.25            -- its body's height
+	d.VASE_NECK_R = 0.05       -- its neck's radius
+	d.VASE_NECK_H = 0.08       -- its neck's height
+	d.STEM_W = 0.02            -- the stem's section
+	d.STEM_H = 0.4             -- its height over the neck
+	d.BLOOM_R = 0.06           -- the bloom's radius
+	d.BLOOM_H = 0.05           -- its height
+	-- the table numbers' digits (L2), on the number plate's faces
+	d.TABLE_NUMBER_TEXT = 0.15 -- the digits' height: under the number plate's (NUMBER_PLATE_H), a margin round them
+end
 -- (section end: Build/Dining)
 -- ======================================================================================================
 
