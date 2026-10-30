@@ -42,6 +42,13 @@ local ITEMS = table.freeze({
 	WOMAN_LEFT_ARM = item(86499716, "Woman Left Arm", "LeftArm"),
 	WOMAN_LEFT_LEG = item(86499753, "Woman Left Leg", "LeftLeg"),
 	WOMAN_RIGHT_LEG = item(86499793, "Woman Right Leg", "RightLeg"),
+	-- Roblox's Man body (R15 parts), for the male looks: layered clothes wrap it as they do the Woman body (on the
+	-- default blocky body they balloon into boxes; 6a's TestPlace captures, DECISIONS 6a-29).
+	MAN_TORSO = item(86500008, "Man Torso", "Torso"),
+	MAN_RIGHT_ARM = item(86500036, "Man Right Arm", "RightArm"),
+	MAN_LEFT_ARM = item(86500054, "Man Left Arm", "LeftArm"),
+	MAN_LEFT_LEG = item(86500064, "Man Left Leg", "LeftLeg"),
+	MAN_RIGHT_LEG = item(86500078, "Man Right Leg", "RightLeg"),
 	-- Classic faces.
 	WOMAN_FACE = item(86487766, "Woman Face", "ClassicFace"),
 	CLASSIC_FEMALE_FACE = item(4018627046, "Classic Female - Face", "ClassicFace"),
@@ -104,7 +111,7 @@ local SKIN = table.freeze({
 local TORSO_COLOUR = NpcLooks.BASE_LAYER
 
 -- Each presentation's head and body: the classic Woman or Man head (the face decal needs a classic head) and, for
--- the women, Roblox's Woman body; the men keep the default body.
+-- the women, Roblox's Woman body; the men, Roblox's Man body.
 local FEMALE_BUILD = table.freeze({
 	head = ITEMS.WOMAN_HEAD,
 	body = table.freeze({
@@ -115,7 +122,16 @@ local FEMALE_BUILD = table.freeze({
 		RightLeg = ITEMS.WOMAN_RIGHT_LEG,
 	}),
 })
-local MALE_BUILD = table.freeze({ head = ITEMS.MAN_HEAD })
+local MALE_BUILD = table.freeze({
+	head = ITEMS.MAN_HEAD,
+	body = table.freeze({
+		Torso = ITEMS.MAN_TORSO,
+		LeftArm = ITEMS.MAN_LEFT_ARM,
+		RightArm = ITEMS.MAN_RIGHT_ARM,
+		LeftLeg = ITEMS.MAN_LEFT_LEG,
+		RightLeg = ITEMS.MAN_RIGHT_LEG,
+	}),
+})
 
 local function scales(height: number, width: number, head: number, proportion: number, bodyType: number): Scales
 	return table.freeze({
