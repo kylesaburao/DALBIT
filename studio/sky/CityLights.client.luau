@@ -13,7 +13,7 @@
 -- floors (a bottom within float error of a half step could key differently on two clients: that line comes on at
 -- another time there, its panel and people still together). A line with h below City.on_at_start is lit from golden
 -- hour; the rest come on at a ClockTime spread linearly by h across its tower's tier's window (City.Towers; a tower
--- not there is the own tower), and go off again at that hour's dawn mirror (SkySync's Sun: rise + set - it), so at
+-- not there is the own tower), and go off again at that hour's dawn mirror (SkyLit, from SkySync's Sun), so at
 -- sunrise the city goes dark floor by floor in the reverse order, down to the lines lit all day.
 -- Features: a part named in City.features is on from that ClockTime to its dawn mirror. Parts are found at start and
 -- as they stream in.
@@ -27,15 +27,12 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local read = require(script.Parent:WaitForChild("SkyRead"))
+local SkyLit = require(script.Parent:WaitForChild("SkyLit"))
 
 local v = read(ReplicatedStorage:WaitForChild("SkySync"))
 local city = v.City
-local sun = v.Sun
--- the dawn hour matching dusk hour t (an always-lit line's -inf mirrors to +inf: lit all day)
-local function mirror(t)
-	return sun.rise + sun.set - t
-end
-local noon = (sun.rise + sun.set) / 2
+local hours = SkyLit(v.Sun)
+local mirror, lit, noon = hours.mirror, hours.lit, hours.noon
 local root = workspace:WaitForChild(v.ContextRoot)
 local OWN = "own" -- the own tower's window in City.windows (ContextPlan.CITY)
 local OFF = 1 -- an off part's Transparency: fully transparent
@@ -62,11 +59,6 @@ local rest = setmetatable({}, { __mode = "k" }) -- part -> its own Transparency
 local glow = city.Glow
 local own = setmetatable({}, { __mode = "k" }) -- lit panel -> its own Color
 local glowStep = nil -- the night glow's step last applied, 0..glow.steps
-
--- whether something on from dusk hour `at` is lit at ClockTime t: from `at` through midnight to its dawn mirror
-local function lit(at, t)
-	return t >= at or t < mirror(at)
-end
 
 -- the night glow's step at ClockTime t (a morning hour by its dusk mirror)
 local function stepAt(t)

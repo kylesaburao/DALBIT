@@ -4277,6 +4277,21 @@ function Kit.Audio.player(parent, key, looping, autoPlay, name)
 	return player
 end
 
+-- Plan points {x, y, z} spread over rect {x0, y0, x1, y1} at height z for an outdoor zone's emitters: the rect cut
+-- into the fewest equal cells no longer than `spacing` on either side, a point at each cell's centre (a long thin
+-- rect gets a line of points down its middle, a small one its centre).
+function Kit.Audio.spread(r, spacing, z)
+	local nx = math.max(1, math.ceil((r[3] - r[1]) / spacing))
+	local ny = math.max(1, math.ceil((r[4] - r[2]) / spacing))
+	local out = {}
+	for i = 1, nx do
+		for j = 1, ny do
+			table.insert(out, { r[1] + (i - 0.5) * (r[3] - r[1]) / nx, r[2] + (j - 0.5) * (r[4] - r[2]) / ny, z })
+		end
+	end
+	return out
+end
+
 -- key's player in `parent` for a zone of Kit.Sound.Zones (or Kit.Sound.Outdoor): looping and playing on its own, or
 -- neither in a oneShot zone; then an AudioFilter (<key>Filter) where its asset has a lowpass, and an AudioFader
 -- (<key>Fader, at its built volume) for one of the zone's faded sounds, each wired from the one before. Returns the
@@ -4533,9 +4548,9 @@ Kit.Lifts = {
 	OpenText = "◀|▶",           -- the HUD's door open and door close buttons
 	CloseText = "▶|◀",
 	-- sound (5d owns sound: b3 picks the ride's hum and the arrival chime)
-	Hum = "LobbyHum",           -- the ride's hum: a Kit.Sound.Assets key, the lobby's hum until b3's pick
+	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
-	Chime = 0,                  -- the arrival chime's asset id: 0 until b3's pick, and then no chime plays
+	Chime = Kit.Sound.Assets.LiftDing.id, -- the arrival chime's asset id (0: no chime): the lobbies' lift chime
 	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the screen, so it scales on
 	-- every screen and stays a thumb's size on a phone
 	Hud = {
@@ -4603,5 +4618,125 @@ Kit.Light.ShopLantern = { class = "PointLight", Brightness = 0.8, Range = 8 }
 -- the phone repair's bench lamp: a narrow pool on the work mat under it, no shadows
 Kit.Light.ShopTask = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 6, Angle = 60,
 	Shadows = false }
+
+-- ======== phase 5o atmosphere (b3; docs/detail-notes/5o-atmos/design.md): the street's and the Sky Garden's sound,
+-- the lifts' hum, and the outdoor lights on the 20-minute day ========
+
+-- Assets from the library survey (docs/detail-notes/5o-atmos/audio-candidates.md; none auditioned: the user's Play
+-- review decides)
+Kit.Sound.Assets.LiftHum = { id = 9119131979, name = "Shuttle Craft Mid Size Interior 1 (PSE)",
+	why = "a lift ride (Kit.Lifts.Hum): a steady cabin hum with no events, a 36 s loop; the library has no clean lift "
+		.. "motor, and a craft's cabin suits a quiet future lift", volume = 0.3 }
+Kit.Sound.Assets.StreetTraffic = { id = 9112822203, name = "Las Vegas Traffic 2 (PSE)",
+	why = "the street's traffic bed at ground level: sparse vehicles and distant pass-bys, no horns, a 39 s loop; no "
+		.. "electric-vehicle bed exists, so the near cars carry their own hum (Kit.Sound.CarHum)", volume = 0.3 }
+Kit.Sound.Assets.StreetWalla = { id = 9112787153, name = "Gas Town Canada 2 (PSE)",
+	why = "the sidewalks' and the plaza's crowd: tourists and light walla outdoors, a 62 s loop, no clear words",
+	volume = 0.3 }
+Kit.Sound.Assets.Crossing = { id = 9118777437, name = "Scanner Beeps 10 (PSE)",
+	why = "the crossings' walk signal: a short clean tone (0.8 s) the street script repeats; a stand-in, as the "
+		.. "library has no walk signal, Korean or other", volume = 0.4 }
+Kit.Sound.Assets.GardenWater = { id = 9120557315, name = "Water Fountain 2 (PSE)",
+	why = "the Sky Garden's pool and stepping stones: an outdoor fountain, splashing and plopping, no birds, 66 s; low, "
+		.. "as the pool is still and only its spill is heard", volume = 0.2 }
+Kit.Sound.Assets.Birds = { id = 9112832297, name = "Mountain Birds 2 (PSE)",
+	why = "the Sky Garden by day: light, distant birds in heavy air, a 40 s loop; sparse, for a garden this high",
+	volume = 0.3 }
+Kit.Sound.Assets.Insects = { id = 9112835862, name = "Night Ambience 1 (PSE)",
+	why = "the Sky Garden at night: a solitary cricket and owls, a 50 s loop; the gentlest night bed", volume = 0.3 }
+
+-- Outdoor zones (DistrictSound, SkyGardenSound), the shape of Kit.Sound.Zones but placed by those modules from
+-- DistrictPlan and SkyGardenPlan (Systems.Sound builds every Zones entry from the building's own points, so these
+-- stay apart). Each places its points `far` apart along its runs, so neighbouring emitters' reaches overlap by half
+-- and a bed has no gap. Garden: a faded pair the client (DayNight) swaps on the day: `day` while the sun is up,
+-- `night` from sunset to sunrise (Kit.Atmosphere.Sun), each eased over `fade` seconds; both built at full (1), each
+-- client setting the one off.
+Kit.Sound.Outdoor = {
+	-- along every street's centre line, at ear height over the road: the city's traffic between the cars' own hums
+	Traffic = { sounds = { "StreetTraffic" }, mode = TAPERED, near = 20, far = 120 },
+	-- along every sidewalk and across the plaza, the market and the transit stop: the crowd
+	Walla = { sounds = { "StreetWalla" }, mode = TAPERED, near = 8, far = 40 },
+	-- along the west observation deck, open to the sunset corridor (the portal's wind, Kit.Sound.Assets.Wind)
+	Wind = { sounds = { "Wind" }, mode = TAPERED, near = 10, far = 60 },
+	-- along the reflecting pool and at the stepping stones' crossing
+	Water = { sounds = { "GardenWater" }, mode = TAPERED, near = 6, far = 40 },
+	-- over the gardens: birds by day, insects at night
+	-- (fade: seconds, a slow change, never a cut; at the sunset pace a few game minutes)
+	Garden = { sounds = { "Birds", "Insects" }, faded = { Birds = 1, Insects = 1 }, day = "Birds", night = "Insects",
+		fade = 8, mode = TAPERED, near = 15, far = 60 },
+	-- the district's sound cells: a carrier's cell (cell x cell studs of plan) is an Atomic model holding one player
+	-- per sound wired to the cell's emitters, so a player streams in with the emitters it feeds and a client holds
+	-- only the nearby cells' players; about a quarter of the district's width
+	cell = 400,
+}
+-- The crossings' walk signal (DistrictSound builds it, the street script plays it): per signalled node a player of
+-- `sound`, wired to an emitter at each end of each of its crosswalks (the curbs, ear height); the street script plays
+-- it while the node's walk phase (P) is green, every `steady` seconds, and while it flashes once per lamp change
+-- (twice per TRAFFIC.flash_hz cycle), faster, as Seoul's signals speed up before the red. Each node's carriers are
+-- tagged `tag` so the script finds them as they stream.
+Kit.Sound.Crossing = {
+	sound = "Crossing",
+	tag = "DalbitCrossing",
+	steady = 1,       -- seconds: a calm tick, slower than the flash's beat (DistrictSound asserts it)
+	mode = TAPERED,
+	near = 3,         -- a pole's speaker: full at the curb
+	far = 25,         -- heard at the crosswalk's end and on the walk behind it, faint across the road
+}
+-- The ground cars' hum (the street script, on each client): an emitter on every car's body fed by `sounds` in turn
+-- (the air taxis' two takes, Kit.Sound.TaxiHum), one shared player per sound; the emitter's roll-off is the pass-by.
+-- far stays well inside TRAFFIC.car_range (asserted), so every car heard is one CarMotion moves.
+Kit.Sound.CarHum = {
+	sounds = Kit.Sound.TaxiHum.sounds,
+	mode = TAPERED,
+	near = 6,         -- about a car's length: full alongside
+	far = 60,         -- a street's width and a little: a car is heard crossing the next junction
+}
+
+-- The outdoor lights on the day (the district's street lamps, the transit shelter and the market stalls; the Sky
+-- Garden's lanterns, step lights, bollards and uplights): a part tagged `tag` (Kit.dayNight) is lit from a ClockTime
+-- to its dawn mirror (Kit.Atmosphere.Sun) by ReplicatedStorage.DalbitSky.DayNight on each client: its attribute
+-- `attribute` when set, else the hour of its light's kind (its Kit.Light child, by name) in `kinds`. Lit: its lights
+-- on and a Neon part its own finish; off: its lights off and a Neon part `off`'s, the dark lens the signal lenses
+-- show unlit (District's Lens). A tagged AudioFader (the garden's birds and insects) plays by day or by night instead.
+-- The shop interiors, the signs' light boxes and the lobbies stay lit all day (untagged); the signal lamps are
+-- CarMotion's. Published on SkySync as the DayNight Configuration.
+do
+	local A = Kit.Atmosphere
+	-- the garden at the sky junction lights as the sun goes down the corridor; the street last, at Blue, when every
+	-- lit skyline floor is on (ContextPlan.CITY.full_by; DalbitSky asserts the street is not earlier), so the
+	-- city wakes from the towers down to the street
+	local garden, street = A.Sun.set, A.Keys.Blue.ClockTime
+	A.DayNight = {
+		tag = "DayNight",
+		attribute = "OnAt",
+		kinds = {
+			GardenLantern = garden, GardenStep = garden, GardenBollard = garden, GardenUplight = garden,
+			StreetLamp = street, Lamp = street,
+		},
+		street = "StreetLamp", -- the kind DalbitSky checks against the city's full_by
+		off = Kit.Palette.Water,
+		-- a tagged AudioFader's attributes (SkyGardenSound): `sound` "day" or "night", when it plays; `fade` the
+		-- seconds it eases over
+		sound = "Sound",
+		fade = "FadeS",
+	}
+end
+
+-- Tag part for the day's lights (Kit.Atmosphere.DayNight): lit from ClockTime onAt (to its dawn mirror), or, without
+-- it, from its light's kind's hour. Returns part.
+function Kit.dayNight(part, onAt)
+	local DN = Kit.Atmosphere.DayNight
+	if onAt then
+		part:SetAttribute(DN.attribute, onAt)
+	else
+		local kind = nil
+		for k in DN.kinds do
+			kind = kind or (part:FindFirstChild(k) and k)
+		end
+		assert(kind, "Kit.dayNight: " .. part.Name .. " has no onAt and no light of a kind in Kit.Atmosphere.DayNight")
+	end
+	game:GetService("CollectionService"):AddTag(part, DN.tag)
+	return part
+end
 
 return Kit

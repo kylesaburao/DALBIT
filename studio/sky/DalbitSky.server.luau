@@ -15,7 +15,7 @@
 -- in. Cues (Kit.Atmosphere.Cues) and Panel
 -- (Kit.Atmosphere.Panel) are child Configurations too, for the sky panel, and the staff's RemoteEvent
 -- (Kit.Atmosphere.Staff.remote) is a child of SkySync (see Staff below).
--- For the sky clients (ReplicatedStorage.DalbitSky), three more Configurations, each with what the server derives:
+-- For the sky clients (ReplicatedStorage.DalbitSky), four more Configurations, each with what the server derives:
 --   City: ContextPlan.CITY (the city's lights), with Towers, one Configuration per skyline tower named as its
 --     model, its tier an attribute (a tower not in it is the own tower), and Glow: the lit panels' night glow
 --     (Context.Finish.NightGlow's Color, the Kit.Atmosphere.CityGlow keys' ClockTimes as from and to, and steps).
@@ -32,6 +32,9 @@
 --     streak falls over the plate above Plan.Z_DECK_BOT (asserted). Portal: a strip outside each open end of the
 --     portal under the soffit, slanting in so it lands Rain.Portal.reach in, its life the fall from Plan.Z_SOFFIT to
 --     Plan.Z_MAIN, so each ends on the floor or within the main slab (asserted).
+--   DayNight: Kit.Atmosphere.DayNight (the outdoor lights on the day) with `off` as Off, its Material by name and its
+--     Color; the street's hour is checked to be no earlier than City's full_by key, so the city wakes down to the
+--     street.
 --
 -- The clock: CycleStart is workspace:GetServerTimeNow() at start (the cycle at Golden, its first key), so a client's
 -- place in the day is the server time since CycleStart, modulo the period (the Segments' seconds, which loop with
@@ -193,6 +196,16 @@ do
 	local from, to = A.Keys[g.from], A.Keys[g.to]
 	assert(from and to and from.ClockTime < to.ClockTime, "Kit.Atmosphere.CityGlow: its keys don't run forward")
 	city.Glow = { Color = Context.Finish.NightGlow[2], from = from.ClockTime, to = to.ClockTime, steps = g.steps }
+end
+
+-- ---------------------------------------------------------------- the outdoor lights on the day
+local dayNight
+do
+	local DN = A.DayNight
+	assert(DN.kinds[DN.street] >= fullBy.ClockTime,
+		"Kit.Atmosphere.DayNight: the street lights before ContextPlan.CITY." .. city.full_by)
+	dayNight = { tag = DN.tag, attribute = DN.attribute, kinds = DN.kinds, sound = DN.sound, fade = DN.fade,
+		Off = { Material = DN.off[1].Name, Color = DN.off[2] } }
 end
 
 -- ---------------------------------------------------------------- the cloud deck
@@ -436,7 +449,7 @@ end
 fill(config, A.Client)
 fill(config, {
 	Keys = A.Keys, Segments = A.Segments, City = city, Clouds = clouds, Rain = rain,
-	Cues = A.Cues, Panel = A.Panel, Moonrise = moonrise, Moonset = moonset, Sun = sun,
+	Cues = A.Cues, Panel = A.Panel, Moonrise = moonrise, Moonset = moonset, Sun = sun, DayNight = dayNight,
 })
 
 -- the server's own attributes, each named in Kit.Atmosphere.Attributes
