@@ -57,8 +57,8 @@ Source through a tool call. The project, its design and the offline proof are in
 (BUILDER.md "Process rules"); builders work in their own worktrees and go live by merging into
 main, and never start, stop or repoint it.
 
-- `default.project.json` at the repo root maps DalbitBuild's 19 modules (`Plan`, `Kit`,
-  `Snapshot`, `Build` and its 15 children), DalbitContext's 3, `Workspace.README` (through the
+- `default.project.json` at the repo root maps DalbitBuild's 20 modules (`Plan`, `Kit`,
+  `Snapshot`, `Build` and its 16 children), DalbitContext's 3, `Workspace.README` (through the
   symlink `studio/readme/README.server.lua`), the ECLIPSE life scripts (`ServerScriptService` and
   `ReplicatedStorage.DalbitClub`) and `ServerStorage.DalbitAnims`. Never the building.
 - Serve: `rojo serve default.project.json` from the main checkout, in the background; check it
@@ -76,6 +76,9 @@ main, and never start, stop or repoint it.
   and confirm the folder's children equal the project's nodes. A new module file needs its node in
   `default.project.json` before it syncs.
 - Tell the user to save after any durable push.
+- **Worktree agents can't run git on the main checkout** (they can't `git -C` into it from their
+  worktree). A builder that runs agents in their own worktrees merges their branches into main itself
+  (fast-forward), and that merge is what Rojo syncs.
 
 - `Plan` is generated:
   ```bash
@@ -83,7 +86,7 @@ main, and never start, stop or repoint it.
   ```
   It exports every numeric UPPER_CASE constant of `render_plan.py`, then
   draws the sheet (`render_plan.build()`) to collect the walkability targets
-  and writes them as `TARGETS` (416 constants and 276 targets). It reaches the place
+  and writes them as `TARGETS` (424 constants and 271 targets). It reaches the place
   through Rojo, like every module.
 - **`require` caches modules for the whole Edit session.** After changing a
   module's `Source`, `require(game.ServerStorage.DalbitBuild.Kit)` still
@@ -394,6 +397,12 @@ level, so the pit (−2) and the VIP ledge (+1) need no z in the export.
   12.00-wide lanes fail only at radius 6, and a dead-end 6.4 aisle at x 136
   fails at radius ≥ 3. Probe a failure at radius 6 down to 1 and walk it with
   an avatar before calling it a navmesh limit.
+- Phase 5c2 result: 271 targets (102 main, 169 lower), 13 NoPath: the 6
+  of phase 3; the two targets at ECLIPSE's high-top stools at (156, 113),
+  passing at radius 2; and west room 3's five targets at radius 3, passing
+  at 2 (an avatar walks in; room 4's identical 8-wide gap between its
+  tables passes). The last 7 wait for the director's and the user's
+  acceptance (DECISIONS 5c2).
 - The navmesh rounds some 4.8 gaps between channel cubes open and others
   shut, so a control path across a channel at radius 3 can detour through
   another gap. Avatars can step through every gap.
@@ -452,6 +461,11 @@ from `Plan` (and `Kit.Detail` for build-detail sizes).
   phase 2–3's known lines.
 - Measured by ray outside the file (phase 4): the DJ plinth to the east glass
   0.15, the UMBRA booth backs to the south glass 0.15.
+- **Phase 5c2** (100 lines, all within 0.05 of plan or at a documented glass
+  offset): west room 1 (`WEST_RESTROOM_ROOM`) has no screen door to probe;
+  the UMBRA inside target's lane ends at the piano (plan 33 - 17.7 = 15.3,
+  built 16.10); the lower ceiling probe meets a ceiling detector at 15.88,
+  as the ceiling services hang below the ceiling.
 
 ## Structural lock
 
@@ -737,3 +751,7 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   their tools in `docs/detail-notes/5c1-tools/`), and Sonnet agents for checksums, snapshots and
   mirror checks; each report reviewed by the builder. Briefs in `docs/detail-notes/5c1-briefs/`;
   who did what is in SESSION-LOG §21.
+- HWA lower and UMBRA detail (2026-10-30, phase 5c2): b1 ran worktree agents in parallel, one per
+  design step group (steps 1–2, 3–4, 5–6, 7–9, 10, 11, 12, 13), each on its own branch, and merged
+  their branches into main; b1 ran the values check, the swap and the gates, with a Sonnet agent for
+  the clearances run. DECISIONS "5c2: HWA lower and UMBRA detail".
