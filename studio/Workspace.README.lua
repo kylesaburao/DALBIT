@@ -697,7 +697,7 @@ UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   and across its head (none on the hinge side, where the
                   leaf parks; the jamb clear of the leaf's sweep), a gold
                   push plate and pull bar on the leaf, and a hidden
-                  BookcaseSpot over it; a swing door
+                  DoorFaceSpot aimed at its shut face (item 30); a swing door
                   (DoorSwing) with one ProximityPrompt, it turns 180 into
                   UMBRA and closes again after AUTO_CLOSE. The 12-wide spine
                   (UMBRA_SPINE) runs along the west wall between them.
@@ -1042,9 +1042,10 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   sconces, banquette panels, humidor and fireplace
                   (Fireplace PointLight 1.2 / 10, fire colour, shadowed),
                   and its hidden spots under the bulkhead, one per library
-                  shelf bay and one over each bookcase door (BookcaseSpot
-                  SpotLight 0.5 / 20 / 90 deg, no shadows, 5c3-28,
-                  5c3-29);
+                  shelf bay (BookcaseSpot SpotLight 0.5 / 20 / 90 deg, no
+                  shadows, 5c3-28), and one DOOR_H out from each bookcase
+                  door aimed at its shut face (DoorFaceSpot SpotLight
+                  1 / 20 / 45 deg, no shadows, 5c3-30);
                   ECLIPSE's rig, pars, corona, pucks, rail strips and LED
                   edges; on the main floor and portal (phase 5c3) the
                   restrooms' downlights and backlit mirrors (RestroomDown,
