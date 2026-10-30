@@ -689,23 +689,9 @@ Kit.Detail = {
 	ARRAY_TILT = 4,         -- degrees: the top cabinet's down-tilt
 	ARRAY_SPLAY = 5,        -- degrees: each next cabinet turns down this much more (the J curve)
 	ARRAY_PLATE_T = 0.05,   -- rigging side plate thickness
-	-- kinetic wave lines (item 12; Club.waveLine, moved by Build.StripMotion on each client): every ceiling LED
-	-- line is a chain of short LedWhite bars, each tilted to the local slope, meeting end to end, and a sine wave
-	-- rolls along it; the user chose a subtle wave, a slow roll and a gentle music swell
-	WAVE_BAR = 2,           -- bar length target: a line takes the whole number of bars nearest its length over this
-	WAVE_LENGTH = 16,       -- crest to crest along a line: four strip pitches, so a crest reads as a long, slow swell
-	WAVE_PHASE_STEP = 45,   -- degrees each line's wave runs ahead of its western neighbour's (an eighth of a turn per
-	                        -- strip pitch): the crests run diagonally and a ripple sweeps over the room
-	WAVE_AMP_IDLE = 0.15,   -- amplitude with no music or at the set's quietest: the wave never stops
-	WAVE_AMP_MAX = 0.5,     -- amplitude at the set's loudest: the wave stays a subtle undulation
-	WAVE_LEVEL_LO = 0.07,   -- the club set's RmsLevel range measured in Play, its quiet passages ...
-	WAVE_LEVEL_HI = 0.38,   -- ... to its peaks: the smoothed level maps the amplitude from idle to max over it
-	WAVE_SWELL_TAU = 1.5,   -- seconds: the swell's smoothing (the level smoothed twice, each over half of this), so the
-	                        -- swell follows the set, not the beat
-	WAVE_ROLL = 3,          -- studs per second the wave rolls along its line: a slow roll
-	WAVE_HALO_CLEAR = 0.3,  -- the halo's top (bands and clamps) stays this far under the wave trough's underside
 	-- the halo (item 13; Club.halo): two nested bronze rings over the pit (Plan.HALO_OUTER, HALO_INNER) on fine
-	-- cables, carrying the moving heads and strobes on ring clamps, a LedWhite glow along each inner edge
+	-- cables, carrying the moving heads and strobes on ring clamps, a LedWhite glow along each inner edge that
+	-- Build.ClubRig breathes with the music's swell on each client
 	HALO_W = 1.2,           -- band width across the ring: a slim band at the 30-stud oval's scale
 	HALO_D = 0.8,           -- band depth
 	HALO_LIFT = 0.1,        -- the halo's underside sits this much over the heads' lowest swing point at CLUB_RIG_MIN_Z:
@@ -717,7 +703,13 @@ Kit.Detail = {
 	                        -- curvature needs
 	HALO_ARC_STEPS = 16,    -- arc-length samples per shortest piece, to place the cuts along an oval
 	HALO_COLLAR = 0.15,     -- joint collar width along the band at every segment joint, CLAMP_T / 2 proud of the band
-	HALO_GLOW_MIN = 0.4,    -- the glow's fraction of full at idle swell; the swell lifts it to full with the wave
+	HALO_GLOW_MIN = 0.4,    -- the glow's fraction of full at idle swell; the swell lifts it to full
+	HALO_LEVEL_LO = 0.07,   -- the club set's RmsLevel range measured in Play, its quiet passages ...
+	HALO_LEVEL_HI = 0.38,   -- ... to its peaks: the swell lifts the glow from HALO_GLOW_MIN to full over it
+	HALO_SWELL_TAU = 1.5,   -- seconds: the swell's smoothing (the level smoothed twice, each over half of this), so the
+	                        -- glow follows the set, not the beat
+	HALO_CEIL_CLEAR = 0.3,  -- the halo's top (bands and clamps) stays this far under the strip plane (a diffuser's
+	                        -- thickness under the ceiling), so any ceiling LED line keeps clear of it
 	HALO_CUP_R = 0.15,      -- ceiling cup at each halo cable's top: radius
 	HALO_CUP_H = 0.2,       -- ceiling cup height
 	-- speaker cabinets (VIP ceiling pair, service-bar wall speaker, booth monitors, DJ stacks)
@@ -1013,8 +1005,6 @@ Kit.Detail.CHANDELIER_INNER_R = Kit.Detail.CHANDELIER_R / 2
 -- ECLIPSE's thin LED lines (pit nosings, the door frame, the north glass's mullions and sill): as thin and
 -- as proud as a diffuser.
 Kit.Detail.CLUB_LINE = Kit.Detail.DIFFUSER_T
--- The wave's centre line: its crest at the strip plane (a diffuser under the ceiling), at the largest amplitude.
-Kit.Detail.WAVE_MID = Plan.Z_LOWER_CEIL - Kit.Detail.DIFFUSER_T - Kit.Detail.WAVE_AMP_MAX
 -- A moving head's swing: the farthest any part of its tilting head reaches from the tilt axis, across the axis
 -- (the bezel's rim under the snout, the lens's rim under the bezel, the body's back corner over its fins).
 do
@@ -1030,11 +1020,11 @@ do
 		- d.HEAD_ARM_W / 2 + d.HEAD_SWING
 	-- The halo's underside: the heads hung from it swing down to CLUB_RIG_MIN_Z plus HALO_LIFT, no lower.
 	d.HALO_Z = Plan.CLUB_RIG_MIN_Z + d.HEAD_HANG + d.HALO_LIFT
-	-- The wave trough's underside (a level bar at the trough) and the halo's top (its clamps' top plates over
-	-- the band): the halo stays WAVE_HALO_CLEAR under the wave.
-	d.WAVE_TROUGH = d.WAVE_MID - d.WAVE_AMP_MAX - d.DIFFUSER_T / 2
+	-- The halo's top (its clamps' top plates over the band): it stays HALO_CEIL_CLEAR under the strip plane
+	-- (a diffuser under the ceiling).
 	d.HALO_TOP = d.HALO_Z + d.HALO_D + d.CLAMP_T
-	assert(d.WAVE_TROUGH - d.HALO_TOP >= d.WAVE_HALO_CLEAR, "Kit: the halo's top is within WAVE_HALO_CLEAR of the wave")
+	assert(Plan.Z_LOWER_CEIL - d.DIFFUSER_T - d.HALO_TOP >= d.HALO_CEIL_CLEAR,
+		"Kit: the halo's top is within HALO_CEIL_CLEAR of the strip plane")
 	-- A line-array cabinet's height: an array's bumper tops out level with the halo's underside (HALO_Z), so
 	-- the rig reads as one plane, and the array (bumper, cabinets, and the last cabinet's front edge dropping
 	-- as it turns down) fills the band from there to the rig's lowest point over a walkable floor.

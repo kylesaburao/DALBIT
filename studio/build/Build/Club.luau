@@ -1,15 +1,13 @@
 -- ECLIPSE club constructors (phase 5c1): the halo (nested bronze rings on fine cables, a glow line along
--- each, carrying fixtures on ring clamps); the kinetic wave lines (ceiling LED lines as chains of tilted
--- bars); moving heads (a base on a ring clamp, a yoke that pans, a head that tilts, a lens with its
--- SpotLight) and strobes hung under the halo; flown line arrays on cables, ceiling and wall speakers, booth
--- monitors and the DJ's speaker stacks; the DJ gear on the club console; LED walls of named panels;
--- the violet lasers (the one place Beams are allowed); haze machines; the pit's lit nosings; the
--- flush door's HWA face (LED frame, violet leak, backlit plaque); thin LED lines on a facade run's
--- mullions and sill. Each builds into the model it is given, or returns a new Model the caller
--- parents; the caller chunks one object per model. Every size comes from Kit.Detail, every finish
--- from Kit.Finish; positions are the caller's (Plan). Fixtures that move (heads, wave bars) and parts
--- that glow (panels, lines, lenses) are built at rest: Build.ClubRig and Build.StripMotion move and dim
--- them on each client.
+-- each, carrying fixtures on ring clamps); moving heads (a base on a ring clamp, a yoke that pans, a head
+-- that tilts, a lens with its SpotLight) and strobes hung under the halo; flown line arrays on cables,
+-- ceiling and wall speakers, booth monitors and the DJ's speaker stacks; the DJ gear on the club console; LED
+-- walls of named panels; the violet lasers (the one place Beams are allowed); haze machines; the pit's lit
+-- nosings; the flush door's HWA face (LED frame, violet leak, backlit plaque); thin LED lines on a facade
+-- run's mullions and sill. Each builds into the model it is given, or returns a new Model the caller parents;
+-- the caller chunks one object per model. Every size comes from Kit.Detail, every finish from Kit.Finish;
+-- positions are the caller's (Plan). Fixtures that move (heads) and parts that glow (panels, lines, lenses)
+-- are built at rest: Build.ClubRig moves and dims them on each client.
 -- Local frames: a fixture is built in frame(x, y, z, yaw), whose local a runs along plan yaw `yaw`,
 -- b along yaw + 90 (plan left), z up; at(cf, a, b, z) is a point in it, block() a box in it.
 -- Mirror of studio/build/Build/Club.luau in the project folder.
@@ -288,7 +286,7 @@ end
 -- angles (degrees) round its oval. In Model "Halo" in rig, per ring a chunk Ring_i: the dark bronze band in
 -- short straight pieces (ovalCuts), each mitred so its outer edge meets the next; a joint collar at every
 -- segment's first joint, square to the joint's bisector; along the inner face's lower edge, GLOW_W high, a LedWhite Glow line
--- that Build.StripMotion breathes with the wave's swell (a lit part, no light); and a ring clamp with its cable
+-- that Build.ClubRig breathes with the music's swell (a lit part, no light); and a ring clamp with its cable
 -- at each cable angle that carries no fixture. The heads (Club.movingHead) go into a chunk Heads in rig and
 -- the strobes (Club.strobe) into Strobes, each on a ring clamp at its angle, its run along the ring's tangent;
 -- a fixture at a cable angle carries that cable on its clamp. Heads and strobes are numbered on through the
@@ -366,44 +364,6 @@ function Club.halo(rig, rings, zUnder, zCeil)
 		flush(halo)
 	end
 	return halo
-end
-
--- ---------------------------------------------------------------- kinetic wave lines
--- One ceiling LED line along plan y at x, from y0 to y1, as a kinetic wave (item 12): a Model `name` in m of n
--- LedWhite bars (n the whole number nearest the length over WAVE_BAR), GLOW_W wide and DIFFUSER_T thick, one
--- between each two neighbouring joints spaced evenly along the line, centred on and tilted to the chord between
--- them, and as long as the longest chord at WAVE_AMP_MAX's steepest slope, so neighbours always meet. The joints
--- ride a sine wave WAVE_LENGTH long about zMid, its phase at plan y `phase` (radians) plus a turn per
--- WAVE_LENGTH. Built at rest (WAVE_AMP_IDLE, not rolled). Build.StripMotion moves the bars on each client from
--- the line's attributes: Start (the first joint at zMid, world), Step (joint to joint, world), Phase0 (the first
--- joint's phase) and PhaseStep (radians per joint); a bar's Index is its place along the line, from 1 at y0.
--- The line's Kit.Light `light` shines from a still, invisible Carrier where a flat strip would be (DIFFUSER_T
--- under the ceiling zCeil, GLOW_W wide). Returns the model.
-function Club.waveLine(m, name, x, y0, y1, zMid, zCeil, phase, light)
-	local line = model(name)
-	local n = math.max(1, math.round((y1 - y0) / D.WAVE_BAR))
-	local s = (y1 - y0) / n
-	local k = TURN / D.WAVE_LENGTH
-	local start = Kit.world(x, y0, zMid)
-	local step = Kit.world(x, y0 + s, zMid) - start
-	local phase0, phaseStep = phase + k * y0, k * s
-	for key, v in { Start = start, Step = step, Phase0 = phase0, PhaseStep = phaseStep } do
-		line:SetAttribute(key, v)
-	end
-	local size = Vector3.new(D.GLOW_W, D.DIFFUSER_T, s * math.sqrt(1 + (D.WAVE_AMP_MAX * k) ^ 2))
-	local function joint(j)
-		return start + step * j + Vector3.yAxis * D.WAVE_AMP_IDLE * math.sin(phase0 + j * phaseStep)
-	end
-	for i = 1, n do
-		local p, q = joint(i - 1), joint(i)
-		part(line, "Bar", CFrame.lookAt((p + q) / 2, q), size, F.ClubLine, DECOR):SetAttribute("Index", i)
-	end
-	local w = D.GLOW_W / 2
-	local carrier = Kit.box(line, "Carrier", x - w, y0, zCeil - D.DIFFUSER_T, x + w, y1, zCeil, F.ClubLine,
-		{ decor = true, Transparency = 1 })
-	Kit.light(carrier, light)
-	line.Parent = m
-	return line
 end
 
 -- ---------------------------------------------------------------- speakers

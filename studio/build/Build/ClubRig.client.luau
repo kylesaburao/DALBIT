@@ -2,9 +2,9 @@
 -- the dance pit and the VIP ledge, snap straight down and flash on drops; the strobes fire on drops; every
 -- other head runs a slow violet cycle; the LED wall and the console's LED face run their patterns, the
 -- lasers sweep and spread their fan, the north glass's lines chase and the light under the flush door
--- pulses, all with the music's level.
--- The music: an AudioAnalyzer wired off the set's AudioPlayer (ObjectValue Music, the source StripMotion
--- follows) reads its level before distance and muffling. The level over its running peak (falling by
+-- pulses, all with the music's level; the halo's glow lines breathe with the set's swell.
+-- The music: an AudioAnalyzer wired off the set's AudioPlayer (ObjectValue Music) reads its level before
+-- distance and muffling. The level over its running peak (falling by
 -- PeakFall per second; full while the level stays under Quiet, no music) is smoothed over LevelSmooth
 -- seconds into `lvl` (0..1), which sets every light's brightness; over MotionSmooth seconds into `move`,
 -- which sets the heads' and the lasers' speed and spread (so the motion follows the set's energy, not each
@@ -13,12 +13,16 @@
 -- script has run DropSlow seconds); then for DropTime seconds (and not again for DropCooldown) the heads
 -- point straight down and flash with the strobes. Flashes come at most FlashMaxRate a second (the user's
 -- cap for the strobes and the heads, not the strips), each FlashOn seconds long.
+-- The halo's glow (the parts named Glow in the rig's Halo model) follows the swell: the raw level smoothed
+-- twice in turn, each over half of SwellTau seconds (from LevelLo, so joining mid-set swells in), so it
+-- turns smoothly even when the level steps on a beat; as the swell runs from LevelLo to LevelHi the glow
+-- rises from GlowMin of full to full.
 -- Cues: the rig model's Cue attribute (a string; phase 6 sets it on the server for DJ or staff control):
 --   "Music"  (default, or unset) the above;
---   "Scan"   the heads scan at full speed and spread, steady; no drop flashes;
+--   "Scan"   the heads scan at full speed and spread, steady; no drop flashes; the halo's glow on the swell;
 --   "Strobe" the heads point down and flash with the strobes at FlashMaxRate, continuously;
---   "Hold"   the heads and lasers stop where they are; every light steady at full;
---   "Off"    every rig light, panel, line and beam dark.
+--   "Hold"   the heads and lasers stop where they are; every light, and the halo's glow, steady at full;
+--   "Off"    every rig light, panel, line (the halo's glow too) and beam dark.
 -- Motion runs on a frame-time clock that drifts toward workspace:GetServerTimeNow() over ClockResync seconds,
 -- so every player sees about the same scan and a clock re-sync never steps it; the heads ease toward their
 -- targets (HeadEase) under a speed cap per frame (dt), taking whichever of the two equivalent pan and tilt
@@ -62,6 +66,7 @@ local laserSweep, laserPeriod = rad("LaserSweep"), a("LaserPeriod")
 local moveSmooth, ledSmooth, headEase, resync = a("MotionSmooth"), a("LedSmooth"), a("HeadEase"), a("ClockResync")
 local ledBase, ledPeak, ledKnee, headRange = a("LedBase"), a("LedPeak"), a("LedKnee"), a("HeadRange")
 local glassChase, leakBright = a("GlassChase"), a("LeakBrightness")
+local glowMin, levelLo, levelHi, swellTau = a("GlowMin"), a("LevelLo"), a("LevelHi"), a("SwellTau")
 local pitMin, pitMax, vipMin, vipMax = a("PitMin"), a("PitMax"), a("VipMin"), a("VipMax")
 
 -- the heads: per head its parts' offsets from the Pan and Tilt pivots, its lens and light
@@ -156,6 +161,17 @@ if glass then
 	end
 end
 
+-- the halo's glow lines
+local glows = {}
+local halo = rig:FindFirstChild("Halo")
+if halo then
+	for _, p in halo:GetDescendants() do
+		if p:IsA("BasePart") and p.Name == "Glow" then
+			table.insert(glows, p)
+		end
+	end
+end
+
 local analyzer = Instance.new("AudioAnalyzer")
 analyzer.SpectrumEnabled = false
 analyzer.Parent = script
@@ -195,6 +211,7 @@ local ledPatterns = {
 }
 
 local peak, lvl, move, ledLvl, fast, slow = 0, 1, 1, 1, nil, nil
+local settle, swell = levelLo, levelLo
 local clock, offset, lastFlash, dropUntil = 0, nil, -math.huge, -math.huge
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
@@ -215,6 +232,10 @@ RunService.RenderStepped:Connect(function(dt)
 	lvl += (beat - lvl) * (1 - math.exp(-dt / smooth))
 	move += (beat - move) * (1 - math.exp(-dt / moveSmooth))
 	ledLvl += (beat - ledLvl) * (1 - math.exp(-dt / ledSmooth))
+	-- the swell: the raw level smoothed twice, each over half of swellTau, whatever the cue
+	local swellEase = 1 - math.exp(-dt / (swellTau / 2))
+	settle += (level - settle) * swellEase
+	swell += (settle - swell) * swellEase
 	-- both drop averages start at the first level heard, so joining mid-set is not a drop
 	fast, slow = fast or level, slow or level
 	fast += (level - fast) * (1 - math.exp(-dt / dropFast))
@@ -352,6 +373,12 @@ RunService.RenderStepped:Connect(function(dt)
 	for _, q in lines do
 		local on = glow * (1 + math.cos(TURN * (t / glassChase - q[2] / lineCount))) / 2
 		q[1].Transparency = dim * (1 - on)
+	end
+	-- the halo's glow: from glowMin of full to full as the swell runs from levelLo to levelHi
+	local haloGlow = off and 0 or hold and 1
+		or glowMin + (1 - glowMin) * math.clamp((swell - levelLo) / (levelHi - levelLo), 0, 1)
+	for _, p in glows do
+		p.Transparency = dim * (1 - haloGlow)
 	end
 	-- the light under the flush door (it streams in with HWA, so it may not be here yet)
 	local leak = script.Door.Value
