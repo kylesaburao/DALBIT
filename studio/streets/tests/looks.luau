@@ -69,7 +69,6 @@ local GARMENT_KINDS = { Apron = true, ChefFront = true, Waistcoat = true }
 -- DistrictPlan.SHOPS' kinds: the enterable shops of the ground district, one shopkeeper each
 local SHOP_KINDS = { "flower shop", "phone repair", "convenience store", "noodle bar", "bookshop", "tea shop" }
 
-local BLACK_JEANS = 382537569 -- the classic pants base under every layered outfit, as the house's looks wear
 
 -- the 12 skin tones the club and the house use, as 0..255 channels
 local SKIN_TONES = {
@@ -98,6 +97,9 @@ local LOGO_ITEMS = {
 	[7272485361] = "Jacket-CroppedBomber-Black (a ROBLOX patch)",
 	[7193181030] = "Outerwear-Pullover-Hoodie-Blue (ROBLOX across the chest)",
 	[7192554838] = "Outerwear-Hoodie-White (ROBLOX across the chest)",
+	[7192669177] = "Pants-Jeans-BlackFeminine (a ROBLOX label at the waist)",
+	[18536299665] = "Jacket of Inspiration (a logo, text and emblem print across the back)",
+	[14533533493] = "Dave - Jacket (a logo square on the chest)",
 	[6984763785] = "Casual Sweats - Black (ROBLOX down the leg)",
 	[7192664790] = "Casual Sweats - Gray (ROBLOX down the leg)",
 }
@@ -118,7 +120,7 @@ local CLUB = {
 	{ "Jiwoo", 209995366, 80922251, "233,205,178", { 9274510026, 9118511264, 7272475646 } },
 	{ "Aoi", 7317793, 9244097555, "242,214,186", { 8721962419, 11625093004, 8516620262 } },
 	{ "Xinyi", 86487766, 7193448258, "240,219,200", { 7192695838, 9240758221 } },
-	{ "Haeun", 4018627046, 376527350, "236,210,182", { 7272465495, 9240757332, 8516648620 } },
+	{ "Haeun", 4018627046, 80922343, "236,210,182", { 7272465495, 9240757332, 8516648620 } },
 	{ "Jiayi", 209995366, 9244111257, "233,205,178", { 9274510026, 9240758221, 8516620262 } },
 	{ "Minjun", 86487700, 7193401217, "242,214,186", { 9112474888, 7192553841 } },
 	{ "Sota", 7074786, 9243976603, "245,228,214", { 9112474888, 7192549218 } },
@@ -177,7 +179,9 @@ local function wornItems(l)
 	end
 	add(l.head, SLOT_KINDS.head, "head")
 	add(l.face, SLOT_KINDS.face, "face")
-	add(l.pants, SLOT_KINDS.pants, "pants")
+	if l.pants then
+		add(l.pants, SLOT_KINDS.pants, "pants")
+	end
 	add(l.hair, SLOT_KINDS.hair, "hair")
 	for _, it in l.layered do
 		add(it, SLOT_KINDS.layered, "layered")
@@ -239,7 +243,7 @@ test("every look has every slot NpcLooks needs, shoes and an intent", function()
 		for _, s in SCALES do
 			check(type(l.scales[s]) == "number" and l.scales[s] > 0, w .. ": no scale " .. s)
 		end
-		check(l.head and l.face and l.pants and l.hair, w .. ": a classic slot is empty")
+		check(l.head and l.face and l.hair, w .. ": a classic slot is empty")
 		check(#l.layered > 0, w .. ": no layered clothes")
 		check(type(l.accessories) == "table", w .. ": no accessories list")
 		check(type(l.garments) == "table", w .. ": no garments list")
@@ -298,9 +302,9 @@ test("an id has one name and one kind everywhere, the house's included", functio
 	end
 end)
 
-test("Black Jeans is the classic pants base under every look", function()
+test("no look wears classic pants (they paint shoes and cloth under the layered ones), as the house's looks", function()
 	for _, e in streetLooks() do
-		eq(e.look.pants.id, BLACK_JEANS, `{e.where}'s pants`)
+		eq(e.look.pants, nil, `{e.where}'s classic pants`)
 	end
 end)
 

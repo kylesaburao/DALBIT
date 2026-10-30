@@ -66,7 +66,6 @@ local ITEMS = table.freeze({
 	WOMAN_FACE = item(86487766, "Woman Face", "ClassicFace"),
 	-- Hair.
 	BRAIDED_HAIR_COOL_BROWN = item(9244150641, "Braided Hair - Cool Brown", "Hair"),
-	CITY_LIFE_MAN_SHORT_HAIR = item(2490665888, "City Life Man - Short Hair", "Hair"), -- warm brown, combed to the side
 	CITY_LIFE_WOMAN_SHORT_BOB = item(2492675286, "City Life Woman - Short Bob", "Hair"), -- reads platinum or silver
 	CURLY_AFRO_BLACK = item(7193450455, "Curly Afro - Black", "Hair"),
 	CURLY_AFRO_COOL_BROWN = item(7193451306, "Curly Afro - Cool Brown", "Hair"),
@@ -94,9 +93,8 @@ local ITEMS = table.freeze({
 	-- Glasses (Face), hats (Hat) and bags (Back).
 	DAVE_GLASSES = item(14533526450, "Dave - Glasses", "Face"), -- thin black rectangular frames
 	BERET = item(10648578070, "Beret", "Hat"), -- burgundy
-	BLUE_NEWSBOY_CAP = item(264333558, "Blue Newsboy Cap", "Hat"), -- slate blue flat cap
+	OLIVE_TRILBY = item(100425085, "Olive Trilby", "Hat"), -- an olive and grey plaid bucket hat
 	BACKPACK = item(6485156628, "Backpack", "Back"), -- plain dark brown
-	BLACK_PURSE = item(10648584924, "Black Purse", "Back"), -- black tote with grey straps and a paw charm
 	NICK_THE_PHILOSOPHER_BACKPACK = item(6472409311, "Nick the Philosopher - Backpack", "Back"), -- slim, near black
 	RAY_THE_HIKER_BACKPACK = item(6444979472, "Ray the Hiker - Backpack", "Back"), -- plain navy
 	SAFARI_BACKPACK = item(18755913627, "Safari Backpack", "Back"), -- tan canvas with two straps
@@ -105,7 +103,7 @@ local ITEMS = table.freeze({
 	-- Layered clothing: tees and tanks.
 	BASIC_T_SHIRT_BLACK = item(9118511264, "Basic T-Shirt - Black", "TShirt"),
 	BASIC_T_SHIRT_GRAY = item(9112474888, "Basic T-Shirt - Gray", "TShirt"),
-	RAGLAN_GRAY_BLUE = item(7178738792, "T-Shirt-LongSleeve_Raglan-GrayBlue", "TShirt"), -- navy body, black sleeves
+	RAGLAN_GRAY_BLUE = item(7178738792, "T-Shirt-LongSleeve_Raglan-GrayBlue", "TShirt"), -- steel-blue body, black sleeves
 	TANK_TOP_BLUE = item(11572102984, "Tank Top - Blue", "TShirt"), -- deep navy
 	TANK_TOP_RED = item(11625089378, "Tank Top - Red", "TShirt"), -- deep burgundy
 	TANK_TOP_WHITE = item(11599979943, "Tank Top - White", "TShirt"),
@@ -125,9 +123,8 @@ local ITEMS = table.freeze({
 	KNIT_SWEATER_GRAY = item(9240758221, "Knit Sweater - Gray", "Sweater"),
 	-- Layered clothing: jackets and coats.
 	BUSINESS_COAT_GRAY = item(8516638468, "Business Coat - Gray", "Jacket"), -- dark grey olive
-	BUSINESS_COAT_SALMON = item(8516655378, "Business Coat - Salmon", "Jacket"), -- coral
+	COLLARED_LEATHER_JACKET_BROWN = item(7192547628, "Collared Leather Jacket - Brown", "Jacket"),
 	DENIM_JACKET_LIGHT_WASH = item(8516609675, "Denim Jacket - Light Wash", "Jacket"),
-	JACKET_OF_INSPIRATION = item(18536299665, "Jacket of Inspiration", "Jacket"), -- a black collared work jacket
 	HOODED_JACKET_GRAY = item(8516620262, "Hooded Jacket - Gray", "Jacket"), -- a dark grey hooded field jacket
 	LEATHER_JACKET_BLACK = item(7192549218, "Leather Jacket - Black", "Jacket"),
 	LEATHER_JACKET_BROWN = item(6984767443, "Leather Jacket - Brown", "Jacket"),
@@ -140,7 +137,6 @@ local ITEMS = table.freeze({
 	-- Layered clothing: trousers.
 	CARGO_PANTS_BROWN = item(6984740059, "Cargo Pants - Brown", "Pants"),
 	MOTORCYCLE_PANTS_BLACK = item(8721962419, "Motorcycle Pants - Black", "Pants"),
-	PANTS_JEANS_BLACK_FEMININE = item(7192669177, "Pants-Jeans-BlackFeminine", "Pants"), -- slightly distressed
 	PANTS_STRAIGHTLEG_BLACK = item(7272465495, "Pants-StraightLeg-Black", "Pants"),
 	PANTS_STRAIGHTLEG_GREEN = item(7272483155, "Pants-StraightLeg-Green", "Pants"), -- olive
 	PANTS_STRAIGHTLEG_WHITE = item(7272464582, "Pants-StraightLeg-White", "Pants"), -- cream
@@ -251,8 +247,9 @@ local SKIN = table.freeze({
 	EBONY = rgb(78, 52, 40),
 })
 
--- The classic pants under every look's layered clothes: Black Jeans, as the house's looks wear.
-local BASE_PANTS = ITEMS.BLACK_JEANS
+-- No classic pants, as the house's looks: a classic pants texture paints its own shoes and cloth on the legs, which
+-- show under the layered shoes and skirts (TestPlace captures, 2026-10-30). The legs are the look's skin under its
+-- layered clothes.
 
 -- Each presentation's head and body: the classic Woman or Man head (the face decal needs a classic head) and, for the
 -- women, Roblox's Woman body; for the men, Roblox's Man body, one with the rounder NeoClassic head.
@@ -300,7 +297,6 @@ local function look(build, spec)
 		head = build.head,
 		body = build.body,
 		face = spec.face,
-		pants = BASE_PANTS,
 		layered = table.freeze(spec.layered),
 		hair = spec.hair,
 		accessories = table.freeze(spec.accessories or {}),
@@ -320,10 +316,9 @@ StreetLookData.PEDESTRIANS = table.freeze({
 		face = ITEMS.WOMAN_FACE,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.KNIT_SWEATER_GRAY, ITEMS.TRENCH_COAT_BEIGE },
 		hair = ITEMS.FASHION_INDUSTRY_EXECUTIVE_HAIR,
-		accessories = { ITEMS.BLACK_PURSE },
 		shoes = SHOES.FLATS_BLACK,
-		intent = "Commuter: camel trench over a charcoal knit and black trousers; sleek black bob; a black tote with grey "
-			.. "straps on her back; black flats; light neutral skin",
+		intent = "Commuter: camel trench over a charcoal knit and black trousers; sleek black bob; black flats; light "
+			.. "neutral skin",
 	}),
 	look(FEMALE_BUILD, {
 		name = "Hayeon",
@@ -343,10 +338,9 @@ StreetLookData.PEDESTRIANS = table.freeze({
 		face = ITEMS.MISSY_FACE,
 		layered = { ITEMS.PANTS_TARTAN_GREY, ITEMS.FANCY_BUTTON_DOWN_STRIPED_BLUE, ITEMS.BUSINESS_COAT_GRAY },
 		hair = ITEMS.HAIR_FEMALE_003_BLACK,
-		accessories = { ITEMS.DAVE_GLASSES },
 		shoes = SHOES.DRESS_BLACK,
-		intent = "Office worker: dark grey-olive blazer over a blue pinstripe shirt and charcoal tartan trousers, thin "
-			.. "black glasses; long sleek black hair; black dress shoes; warm beige skin",
+		intent = "Office worker: dark grey-olive blazer over a blue pinstripe shirt and charcoal tartan trousers; long "
+			.. "sleek black hair; black dress shoes; warm beige skin",
 	}),
 	look(FEMALE_BUILD, {
 		name = "Yeji",
@@ -364,12 +358,12 @@ StreetLookData.PEDESTRIANS = table.freeze({
 		skin = SKIN.IVORY,
 		scales = scales(0.93, 0.73, FEMALE_SHAPE),
 		face = ITEMS.JOYFUL_SMILE,
-		layered = { ITEMS.PANTS_JEANS_BLACK_FEMININE, ITEMS.TANK_TOP_WHITE, ITEMS.ZIP_HOODIE_BLACK },
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.TANK_TOP_WHITE, ITEMS.ZIP_HOODIE_BLACK },
 		hair = ITEMS.PONY_TAIL_BLACK,
-		accessories = { ITEMS.SAFARI_BACKPACK },
+		accessories = { ITEMS.BACKPACK },
 		shoes = SHOES.HIGH_TOPS_WHITE,
-		intent = "Student: black zip hoodie over a white tank and black jeans; high black ponytail; a tan canvas "
-			.. "backpack with two straps; white high tops; ivory skin",
+		intent = "Student: black zip hoodie over a white tank and black trousers; high black ponytail; a plain dark brown "
+			.. "backpack; white high tops; ivory skin",
 	}),
 	look(FEMALE_BUILD, {
 		name = "Jia",
@@ -380,7 +374,7 @@ StreetLookData.PEDESTRIANS = table.freeze({
 		hair = ITEMS.BRAIDED_HAIR_COOL_BROWN,
 		accessories = { ITEMS.BACKPACK },
 		shoes = SHOES.CANVAS_GRAY,
-		intent = "Student: dark grey hooded jacket over a navy and black raglan tee and brown cargo trousers; brown "
+		intent = "Student: dark grey hooded jacket over a steel-blue and black raglan tee and brown cargo trousers; brown "
 			.. "braided bob; a plain dark brown backpack; grey slip-on canvas shoes; light warm skin",
 	}),
 	look(FEMALE_BUILD, {
@@ -425,7 +419,7 @@ StreetLookData.PEDESTRIANS = table.freeze({
 		hair = ITEMS.CITY_LIFE_WOMAN_SHORT_BOB,
 		accessories = { ITEMS.BERET },
 		shoes = SHOES.FLATS_BLACK,
-		intent = "Older woman: dark grey-olive coat over a camel blouse and charcoal tartan trousers; silver-white "
+		intent = "Older woman: dark grey-olive coat over a dusty pink blouse and charcoal tartan trousers; silver-white "
 			.. "short bob under a burgundy beret; the shortest of the street; black flats; light neutral skin",
 	}),
 	look(FEMALE_BUILD, {
@@ -444,11 +438,11 @@ StreetLookData.PEDESTRIANS = table.freeze({
 		skin = SKIN.DEEP_BROWN,
 		scales = scales(0.96, 0.74, FEMALE_SHAPE),
 		face = ITEMS.WOMAN_FACE,
-		layered = { ITEMS.PANTS_STRAIGHTLEG_WHITE, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.BUSINESS_COAT_SALMON },
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.KNIT_SWEATER_GRAY, ITEMS.COLLARED_LEATHER_JACKET_BROWN },
 		hair = ITEMS.SHORT_CURLS_BLACK,
-		shoes = SHOES.DRESS_BLACK,
-		intent = "Office worker: coral blazer over a near-black shirt and cream trousers, the street's one bright "
-			.. "accent; cropped black curls; black dress shoes; deep brown skin",
+		shoes = SHOES.WORK_BOOTS_BROWN,
+		intent = "Commuter: brown collared leather jacket over a charcoal knit and black trousers; cropped black curls; "
+			.. "brown work boots; deep brown skin",
 	}),
 	look(MALE_BUILD, {
 		name = "Jiho",
@@ -456,9 +450,9 @@ StreetLookData.PEDESTRIANS = table.freeze({
 		scales = scales(1.02, 0.86, MALE_SHAPE),
 		face = ITEMS.MAX_FACE,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_GREEN, ITEMS.SHIRT_DRESS_SHIRT_PASTEL_BLUE, ITEMS.TRENCH_COAT_BEIGE },
-		hair = ITEMS.CITY_LIFE_MAN_SHORT_HAIR,
+		hair = ITEMS.MEDIUM_MIDDLE_PART_BROWN,
 		shoes = SHOES.DRESS_BROWN,
-		intent = "Commuter: camel trench over a pale slate-blue shirt and olive trousers; brown side-combed hair; brown "
+		intent = "Commuter: camel trench over a pale slate-blue shirt and olive trousers; brown medium hair; brown "
 			.. "dress shoes; light warm skin",
 	}),
 	look(MALE_BUILD, {
@@ -548,10 +542,11 @@ StreetLookData.PEDESTRIANS = table.freeze({
 		face = ITEMS.CHILL,
 		layered = { ITEMS.PANTS_TARTAN_GREY, ITEMS.KNIT_SWEATER_GRAY, ITEMS.BUSINESS_COAT_GRAY },
 		hair = ITEMS.SHORT_BRUNETTE_HAIR,
-		accessories = { ITEMS.BLUE_NEWSBOY_CAP },
+		accessories = { ITEMS.OLIVE_TRILBY, ITEMS.DAVE_GLASSES },
 		shoes = SHOES.DRESS_BLACK,
-		intent = "Older man: dark grey-olive coat over a charcoal knit and tartan trousers, all grey; ash salt-and-pepper "
-			.. "hair under a slate-blue flat cap; stocky and a little shorter; black dress shoes; light neutral skin",
+		intent = "Older man: dark grey-olive coat over a charcoal knit and tartan trousers, all grey, thin black "
+			.. "glasses; light brown hair showing under an olive plaid bucket hat; stocky and a little shorter; black "
+			.. "dress shoes; light neutral skin",
 	}),
 	look(MALE_BUILD, {
 		name = "Yeongjae",
@@ -613,11 +608,11 @@ StreetLookData.SHOPKEEPERS = table.freeze({
 		skin = SKIN.WARM_BEIGE,
 		scales = scales(1.01, 0.84, MALE_SHAPE),
 		face = ITEMS.SMILE,
-		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.BASIC_T_SHIRT_GRAY, ITEMS.JACKET_OF_INSPIRATION },
+		layered = { ITEMS.PANTS_STRAIGHTLEG_GREEN, ITEMS.BASIC_T_SHIRT_GRAY, ITEMS.HOODED_JACKET_GRAY },
 		hair = ITEMS.SHORT_FRINGE_BLACK,
 		accessories = { ITEMS.DAVE_GLASSES },
 		shoes = SHOES.HIGH_TOPS_BLACK,
-		intent = "Repair technician in his thirties: black collared work jacket over a grey tee and black trousers, "
+		intent = "Repair technician in his thirties: dark grey hooded field jacket over a grey tee and olive trousers, "
 			.. "thin black glasses; short black fringe; black high tops; warm beige skin",
 	}),
 	["convenience store"] = look(FEMALE_BUILD, {
