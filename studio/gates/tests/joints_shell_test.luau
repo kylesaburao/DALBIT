@@ -261,6 +261,9 @@ end
 local function dot(a, b)
 	return a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
 end
+local function sub(a, b)
+	return { a[1] - b[1], a[2] - b[2], a[3] - b[3] }
+end
 
 -- records, as the joints gate builds them
 local function colour(c)
@@ -512,23 +515,6 @@ local g = D.GLASS_T
 
 -- 1. The stair: guards and the void balustrade ------------------------------------------------------
 local SLOPED = { "WestFlightOuter", "WestFlightInner", "EastFlightInner", "EastFlightOuter" }
--- the outer guards' joints with the landing guards: the hGuard heights (section 1d), not a joint
-local function hGuardPair(o)
-	for _, n in { "WestFlightOuter", "EastFlightOuter" } do
-		if (string.find(o.a, n) and string.find(o.b, "Landing")) or (string.find(o.b, n) and string.find(o.a, "Landing")) then
-			return true
-		end
-	end
-	return false
-end
-local function onlyHGuard(res)
-	for _, o in res.offenders do
-		if not hGuardPair(o) then
-			return false
-		end
-	end
-	return true
-end
 do
 	-- 1a. the pure specs, through the planner and the gate's geometry
 	local runs = Stair.guardRuns()
@@ -537,14 +523,15 @@ do
 	local res = J.audit(pure, { up = J.UP })
 	print("stair, pure specs: " .. summary(res))
 	listOffenders(res, "pure")
-	check(#res.offenders == 2 and onlyHGuard(res) and res.joints.corner == 10,
-		"stair specs: every joint meets but the two outer flight/landing joints (the hGuard heights, 1d)")
+	check(#res.offenders == 0 and res.joints.corner == 10, "stair specs: every joint meets")
 	local names = {}
 	for _, r in runs do
 		names[r.name] = r
 	end
-	check(names.WestFlightOuter and names.WestFlightInnerEnd and names.Landing and names.SlotWest and names.SlotEast
-		and #runs == 8, "Stair.guardRuns: the four sloped guards, the west inner guard's end, the landing U and the slots")
+	check(names.WestFlightOuter and names.WestFlightInnerEnd and names.EastFlightInnerLanding and names.Landing
+		and names.SlotWest and names.SlotEast and #runs == 9,
+		"Stair.guardRuns: the four sloped guards, the west inner guard's end, the east inner guard's level start, "
+		.. "the landing U and the slots")
 
 	-- 1b. the constructor as built, read back as the gate reads parts
 	local root = newRoot()
@@ -552,7 +539,8 @@ do
 	local recs = partRecords(root)
 	local built = J.audit(recs, { up = WORLD_UP })
 	print("stair, built: " .. summary(built) .. ", " .. partCount(root) .. " parts")
-	check(#built.offenders == 2 and onlyHGuard(built), "stair as built: the same two offenders as the specs, no other")
+	listOffenders(built, "built")
+	check(#built.offenders == 0, "stair as built: every joint meets")
 	local guardParts = #named(recs, "%.Guards%.") + #named(recs, "%.VoidBalustrade%.")
 	check(guardParts == #pure, string.format("stair as built: its guards and balustrade are the specs' %d pieces (%d)",
 		#pure, guardParts))
@@ -616,8 +604,8 @@ do
 		listOffenders(before, "before")
 		print(string.format("part count: stair %d -> %d (%+d)", partCount(oldRoot), partCount(root),
 			partCount(root) - partCount(oldRoot)))
-		check(partCount(root) - partCount(oldRoot) == 2 * #SLOPED + 1,
-			"stair: two wedges more per sloped guard (the plumb cuts) and the west inner guard's end, nothing else")
+		check(partCount(root) - partCount(oldRoot) == 2 * #SLOPED + 2, "stair: two wedges more per sloped guard (the "
+			.. "plumb cuts), the west inner guard's end and the east inner guard's level start, nothing else")
 		-- G4: the void balustrade's glass at its corners
 		local function rail(res, a, b)
 			return offender(res, "VoidBalustrade%." .. a .. "%.Glass", "VoidBalustrade%." .. b .. "%.Glass")
@@ -638,7 +626,7 @@ do
 		local line = string.format("%s: plumb ends on y %.2f and %.2f, lean %.3f, tops %.2f / %.2f, bottoms %.2f / %.2f",
 			n, pts[1][2], pts[2][2], nl, ends[1].top, ends[2].top, ends[1].bot, ends[2].bot)
 		if oldRecs then
-			local ol = lean(guard(oldRecs, n), pts[1][2], pts[2][2])
+			local ol = lean(guard(oldRecs, n), Plan.LANDING_N, pts[2][2]) -- every guard started on LANDING_N
 			line ..= string.format(" (before: lean %.3f)", ol)
 			check(near(ol, 0.825, 1e-3), n .. " before: the ends lean 0.825 off their declared y (survey G1/G3)")
 		end
@@ -683,37 +671,64 @@ do
 		check(#bal.offenders == 0 and bal.joints.corner == 6, "G4 after: the void balustrade alone: " .. summary(bal))
 	end
 
-	-- 1d. The hGuard heights (reported, not changed): at y = LANDING_N the sloped guards' tops and
-	-- bottoms against the landing guards'. A plumb joint can only be flush where both bands share
-	-- their top and bottom: the nosing line's level crossing (west y = LANDING_Y, east LANDING_Y +
-	-- STAIR_TREAD), with the landing guards' bottoms a riser lower (zL - riser - slab). That
-	-- proposal, planned here and not built, meets everywhere.
+	-- 1d. The flight/landing joints (b2's decision on the hGuard heights). A plumb joint is flush
+	-- only where both bands share their top and bottom: the outer sloped guards meet the landing U
+	-- where the nosing lines reach the landing (Plan.GUARD_JOINT_W, GUARD_JOINT_E), the U as tall as
+	-- a sloped guard (its bottom a riser below the landing's underside). The east inner guard starts
+	-- with a level piece of that band from its slot guard's T (tops level) to GUARD_JOINT_E; the west
+	-- inner guard's flight is above the landing at the slot guard (LANDING_N), so that T keeps a step.
 	do
-		local yN = Plan.LANDING_N
-		for _, n in { "WestFlightOuter", "EastFlightOuter" } do
-			local p = declared[n]
-			local _, ends = lean(guard(recs, n), p[1][2], p[2][2])
-			print(string.format("hGuard: %s at y %.0f: top %.3f bottom %.3f; landing guard top %.3f bottom %.3f", n, yN,
-				ends[1].top, ends[1].bot, zL + Plan.BALUSTRADE_H, zL - Plan.LANDING_SLAB))
+		local zTop = zL + Plan.BALUSTRADE_H
+		local zBot = zL - Plan.STAIR_RISER - Plan.LANDING_SLAB
+		local function band(rs, y)
+			local _, ends = lean(rs, y, y)
+			return ends[1].top, ends[1].bot
 		end
-		local proposal = Stair.guardRuns()
-		local foot = Plan.STAIR_RISER + Plan.LANDING_SLAB
-		local yW, yE = Plan.LANDING_Y, Plan.LANDING_Y + Plan.STAIR_TREAD
-		for _, r in proposal do
-			if r.name == "Landing" then
-				r.section = { across = r.section.across, z0 = zL - foot, z1 = r.section.z1 }
-				r.points[1] = { r.points[1][1], yW }
-				r.points[4] = { r.points[4][1], yE }
-			elseif r.name == "WestFlightOuter" or r.name == "EastFlightOuter" then
-				local a, b = r.points[1], r.points[2]
-				local y = r.name == "WestFlightOuter" and yW or yE
-				r.points[1] = { a[1], y, a[3] + (y - a[2]) / (b[2] - a[2]) * (b[3] - a[3]) }
+		-- the top and bottom of a pitched block's band (its length taken as unbounded: the old ends
+		-- leaned off their point) on the vertical line through its centre's x at plan y
+		local function vertical(r, y)
+			local base = world(plan(r.pos)[1], y, 0)
+			local lo, hi = -math.huge, math.huge
+			local long = 1
+			for k = 2, 3 do
+				if r.size[k] > r.size[long] then
+					long = k
+				end
 			end
+			for k = 1, 3 do
+				local a = r.axes[k]
+				local c = dot(sub(base, r.pos), a)
+				local d = a[2] -- the axis's share of world up
+				if k ~= long and math.abs(d) > 1e-12 then
+					local t0, t1 = (-r.size[k] / 2 - c) / d, (r.size[k] / 2 - c) / d
+					lo, hi = math.max(lo, math.min(t0, t1)), math.min(hi, math.max(t0, t1))
+				end
+			end
+			return hi - Kit.Y0, lo - Kit.Y0
 		end
-		local pl = planRecords(proposal)
-		planRecords(Facade.balustradeRuns(Stair.voidRailPoints(), zM, zM + Plan.BALUSTRADE_H), pl)
-		local pr = J.audit(pl, { up = J.UP })
-		check(#pr.offenders == 0, "hGuard proposal (planned, not built): " .. summary(pr))
+		for _, j in { { "WestFlightOuter", Plan.GUARD_JOINT_W }, { "EastFlightOuter", Plan.GUARD_JOINT_E },
+			{ "EastFlightInner", Plan.GUARD_JOINT_E } } do
+			local top, bot = band(guard(recs, j[1]), j[2])
+			local line = string.format("%s at y %g: top %.3f bottom %.3f, the landing's band %.3f / %.3f", j[1], j[2], top,
+				bot, zTop, zBot)
+			if oldRecs then
+				local ot, ob = vertical(named(oldRecs, "%.Guards%." .. j[1] .. "$")[1], Plan.LANDING_N)
+				line ..= string.format(" (before, at y %g: %.3f / %.3f against %.3f / %.3f)", Plan.LANDING_N, ot, ob,
+					zTop, zL - Plan.LANDING_SLAB)
+			end
+			check(near(top, zTop) and near(bot, zBot), line)
+		end
+		local eastStart = named(recs, "%.Guards%.EastFlightInnerLanding$")
+		local et, eb = band(eastStart, Plan.GUARD_JOINT_E)
+		check(#eastStart == 1 and near(et, zTop) and near(eb, zBot), string.format(
+			"the east inner guard's level start: band %.3f / %.3f, its top level with the slot guard's %.3f", et, eb, zTop))
+		local wt = band(guard(recs, "WestFlightInner"), Plan.LANDING_N)
+		print(string.format("kept: the west inner guard's T with its slot guard at y %g: top %.3f against %.3f (step %.3f)",
+			Plan.LANDING_N, wt, zTop, wt - zTop))
+		-- the landing U now hangs a riser lower: the headroom under it, against an avatar
+		local margin = zBot - Plan.Z_LOWER - Plan.AVATAR_H
+		check(margin > 0, string.format("headroom under the landing guards %.2f, AVATAR_H %.2f: margin %.2f", zBot - Plan.Z_LOWER,
+			Plan.AVATAR_H, margin))
 	end
 end
 
@@ -997,11 +1012,26 @@ if old then
 	end
 	local glassN = by["MonolithicStair.VoidBalustrade.Glass"] and by["MonolithicStair.VoidBalustrade.Glass"].n or 0
 	local shoeN = by["MonolithicStair.VoidBalustrade.Shoe"] and by["MonolithicStair.VoidBalustrade.Shoe"].n or 0
-	check(#changed == #SLOPED + 4 + 1 and sloped == #SLOPED and glassN == 4 and shoeN == 1 and #unpaired == 1
-		and unpaired[1] == "new MonolithicStair.Guards.WestFlightInnerEnd" and onGrid(changed, function(n)
-			return string.find(n, "Flight") ~= nil
-		end), "stair footprints: only the sloped guards, the balustrade's glass at three corners and its SE shoe "
-		.. "move (in plan, by GLASS_T / 2 steps); the one new block is the west inner guard's end")
+	-- the landing U: every member a riser lower at its foot, the west one ending at GUARD_JOINT_W and
+	-- the east one at GUARD_JOINT_E (from LANDING_N), nothing else
+	local landing = by["MonolithicStair.Guards.Landing"]
+	local landingOk = landing and landing.n == 3
+	for _, c in changed do
+		if c.name == "MonolithicStair.Guards.Landing" then
+			local d = c.d
+			landingOk = landingOk and near(d[3], -Plan.STAIR_RISER) and near(d[1], 0) and near(d[2], 0) and near(d[4], 0)
+				and near(d[6], 0) and (near(d[5], 0) or near(d[5], Plan.GUARD_JOINT_W - Plan.LANDING_N)
+				or near(d[5], Plan.GUARD_JOINT_E - Plan.LANDING_N))
+		end
+	end
+	table.sort(unpaired)
+	check(#changed == #SLOPED + 4 + 1 + 3 and sloped == #SLOPED and glassN == 4 and shoeN == 1 and landingOk
+		and #unpaired == 2 and unpaired[1] == "new MonolithicStair.Guards.EastFlightInnerLanding"
+		and unpaired[2] == "new MonolithicStair.Guards.WestFlightInnerEnd" and onGrid(changed, function(n)
+			return string.find(n, "Flight") ~= nil or string.find(n, "Landing") ~= nil
+		end), "stair footprints: only the sloped guards, the landing U (a riser lower, its ends on the guard "
+		.. "joints), the balustrade's glass at three corners and its SE shoe move; the new blocks are the inner "
+		.. "guards' end and start pieces")
 	local fa, fb = facade(old.Facade), facade(Facade)
 	changed, unpaired = footprintChanges(partRecords(fa), partRecords(fb), nm)
 	lines, by = changeSummary(changed)
