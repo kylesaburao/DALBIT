@@ -16,11 +16,18 @@
 --     lapped, a corner or a T
 --   apart: members whose sections clear each other across the pair don't meet (parallel: two runs
 --     side by side; angled: the next course of a stack, when the end already meets one in line)
+--   depth across: an angled pair whose depths along their common normal differ by more than
+--     JOINT_SECTION is a shallower member dying into a deeper one's face, not one run turning
 --   offenders: an end gap, an out-of-plane offset or an out-of-height offset over JOINT_TOL, unless
---     another part fills the gap (a post, a mullion, a corner piece)
+--     another part fills the gap (a post, a mullion, a corner piece); a pair that ACCEPT lists is
+--     counted as accepted, not failed
+--   coplanar overlaps (Kit.Joint.coplanar, z-fighting): every visible block not EXEMPT, two faces
+--     facing the same way in one plane within Kit.Detail.COPLANAR_TOL and overlapping in area; counted
+--     by class (the two parts' names) and failed unless ACCEPT_COPLANAR lists the pair
 -- Each root's report: its full name; parts, members, families; joints by kind; offenders by kind and
 -- by zone (the first two folders under the root); up to MAX_LISTED offenders, worst first, with the
--- kind, gap, plane and height in studs, the joint's plan point and both full names; PASS or FAIL.
+-- kind, gap, plane and height in studs, the joint's plan point and both full names; the accepted pairs
+-- by entry; the coplanar overlaps by class with up to MAX_LISTED named; PASS or FAIL.
 -- Exceptions: EXEMPT below (each one also a row in DECISIONS). Roots parameter: to gate other builds
 -- (e.g. sibling rebuilds), set _G.gateRoots to a list of their folders before running; it is cleared
 -- on use, so a later run gates the default again.
@@ -40,21 +47,60 @@ local tol = Kit.Detail.JOINT_TOL
 local EXEMPT = {
 	-- door leaves (Walls.door's leaves, named <...>Door: LiftDoor, ServiceLiftDoor, FireDoor): they
 	-- move, and a pair meets at a SEAM_W seam by design
-	{ "%.%a*Door$", "door leaves: a working seam between leaves that move (DECISIONS 5j)" },
+	{ "%.%a*Door$", "door leaves: a working seam between leaves that move (DECISIONS 5j-20)" },
 	-- parked sliding panels' bottom rails (Facade.glassLine's panel(): Panel<tag>FrameB, tag a line end
 	-- letter with an optional stack digit): the panel stands PANEL_OFFSET off the glass line, parked
 	-- beside the opening, and its bottom rail passes the free feet of the line's mullions without
 	-- meeting them. The panel's stiles, top rail and glass stay gated (their crossings with the jambs
 	-- and head are apart and each end meets its own frame in line).
-	{ "%.Panel%u%d?FrameB$", "parked sliding panel bottom rails: off the line by PANEL_OFFSET (DECISIONS 5j)" },
+	{ "%.Panel%u%d?FrameB$", "parked sliding panel bottom rails: off the line by PANEL_OFFSET (DECISIONS 5j-21)" },
 	-- the LED walls' panels (Club.ledWall into the Rig's LedWall and LedFace): a screen's grid of tiles
 	-- LED_GAP apart, not a run
-	{ "%.Led%a+%.Panel$", "LED wall grid: panels LED_GAP apart by design (DECISIONS 5j)" },
+	{ "%.Led%a+%.Panel$", "LED wall grid: panels LED_GAP apart by design (DECISIONS 5j-22)" },
 	-- floor tiles (Surfaces.tileField: "Tile", or "Tile_<x0>_<y0>" when named): each piece JOINT smaller
 	-- than its cell, a grout joint; a tile trimmed to a strip reads as a member
-	{ "%.Tile$", "floor tiles: a JOINT grout joint between pieces (DECISIONS 5j)" },
-	{ "%.Tile_[%d%.%-]+_[%d%.%-]+$", "floor tiles: a JOINT grout joint between pieces (DECISIONS 5j)" },
+	{ "%.Tile$", "floor tiles: a JOINT grout joint between pieces (DECISIONS 5j-23)" },
+	{ "%.Tile_[%d%.%-]+_[%d%.%-]+$", "floor tiles: a JOINT grout joint between pieces (DECISIONS 5j-23)" },
 }
+
+-- Accepted joints: { pattern a, pattern b (either order), reason with its DECISIONS row }: an offender whose two
+-- parts' full names match is counted under its entry, not failed. For a design the gate reads as a misfit where no
+-- general rule tells it apart; each pattern ends on the part's own name, and names the run's model where the part's
+-- name alone is too wide.
+local ACCEPT = {
+	{ "%.Corona%.Glow$", "%.Corona%.Glow$",
+		"ECLIPSE corona: chords of its oval, neighbours lapping at the sag angle (DECISIONS 5j-27)" },
+	{ "_Trim%.PanelRail$", "_Trim%.PanelRail$",
+		"HWA panelling: two fields' frames either side of a field too narrow for a slat, left bare (DECISIONS 5j-28)" },
+	{ "%.Mullion_%d+$", "%.ShadePocket$",
+		"shade pocket: butts the north head; it touches the corner post only along an edge (DECISIONS 5j-29)" },
+	{ "Envelope%.Glass%a+%.Glass$", "Portal%.Glass%a+%.Glass$",
+		"facade glass from the finished floor against glass down to the slab: the 0.1 is in the floor (DECISIONS 5j-30)" },
+	{ "Envelope%.Glass%a+%.Glass$", "GlassBar%.Glass%a+%.Glass$",
+		"facade glass from the finished floor against glass down to the slab: the 0.1 is in the floor (DECISIONS 5j-30)" },
+	{ "%.CapRail$", "%.CapRail$",
+		"booths side by side: each back's cap rail overhangs CAP_OVER over the shared line (DECISIONS 5j-31)" },
+	{ "Duct%.DuctSide$", "Duct%.DuctEnd$",
+		"duct box: the end panel stands on the underside panel, the side runs past it (DECISIONS 5j-32)" },
+	{ "LoungeNosings%.Nosing$", "GlassLines%.Line$",
+		"the lounge step's nosing and the glass line's strip 0.3 above it: two elements (DECISIONS 5j-33)" },
+	{ "Ceiling%.Coffer$", "Ceiling%.Coffer$", "UMBRA's coffer grid at its two spots (5j-14 O5) (DECISIONS 5j-34)" },
+	{ "Ceiling%.CofferReveal$", "Ceiling%.CofferReveal$",
+		"UMBRA's coffer grid at its two spots (5j-14 O5) (DECISIONS 5j-34)" },
+	{ "%.PanelGlow$", "%.PanelGlow$",
+		"UMBRA banquette: two backlit panels either side of its sections' gap (DECISIONS 5j-35)" },
+}
+-- Accepted coplanar overlaps, as ACCEPT (each with its DECISIONS row).
+local ACCEPT_COPLANAR = {}
+
+local function accepted(list, a, b)
+	for i, e in list do
+		if (string.find(a, e[1]) and string.find(b, e[2])) or (string.find(a, e[2]) and string.find(b, e[1])) then
+			return i
+		end
+	end
+	return nil
+end
 
 local function vec(v)
 	return { v.X, v.Y, v.Z }
@@ -99,6 +145,17 @@ for _, root in roots do
 	local res = Kit.Joint.audit(records, { up = { 0, 1, 0 }, skip = function(r)
 		return not Kit.Joint.member(r) or exempt(r)
 	end })
+	-- accepted pairs out of the offenders, counted by entry
+	local kept, byEntry = {}, {}
+	for _, o in res.offenders do
+		local i = accepted(ACCEPT, o.a, o.b)
+		if i then
+			byEntry[i] = (byEntry[i] or 0) + 1
+		else
+			table.insert(kept, o)
+		end
+	end
+	res.offenders = kept
 	local j = res.joints
 	table.insert(out, "root " .. root:GetFullName())
 	table.insert(out, string.format("parts %d  members %d  families %d", res.records, res.members, res.families))
@@ -142,7 +199,57 @@ for _, root in roots do
 	if #res.offenders > MAX_LISTED then
 		table.insert(out, string.format("  ... and %d more", #res.offenders - MAX_LISTED))
 	end
+	for i, e in ACCEPT do
+		if byEntry[i] then
+			table.insert(out, string.format("  accepted %4d  %s", byEntry[i], e[3]))
+		end
+	end
 	table.insert(out, string.format("tolerance %.3f (Kit.Detail.JOINT_TOL)", tol))
-	table.insert(out, #res.offenders == 0 and "PASS" or "FAIL")
+	-- coplanar overlaps
+	local cp = Kit.Joint.coplanar(records, { skip = exempt })
+	local classes, names, nOpen, cpAccepted, cpOpen = {}, {}, 0, {}, {}
+	local function base(path)
+		return (string.gsub(string.match(path, "([^%.]+)$") or path, "[_%d%.%-]+$", ""))
+	end
+	for _, o in cp.overlaps do
+		local i = accepted(ACCEPT_COPLANAR, o.a, o.b)
+		if i then
+			cpAccepted[i] = (cpAccepted[i] or 0) + 1
+		else
+			nOpen += 1
+			table.insert(cpOpen, o)
+			local x, y = base(o.a), base(o.b)
+			local k = (x < y and (x .. " | " .. y) or (y .. " | " .. x)) .. (o.same and "  (one finish)" or "")
+			if not classes[k] then
+				classes[k] = 0
+				table.insert(names, k)
+			end
+			classes[k] += 1
+		end
+	end
+	table.sort(names, function(p, q)
+		return classes[p] > classes[q] or (classes[p] == classes[q] and p < q)
+	end)
+	table.insert(out, string.format("coplanar overlaps %d (faces %d)", nOpen, cp.faces))
+	for _, k in names do
+		table.insert(out, string.format("  %5d  %s", classes[k], k))
+	end
+	table.sort(cpOpen, function(p, q)
+		return p.area > q.area
+	end)
+	for i = 1, math.min(MAX_LISTED, #cpOpen) do
+		local o = cpOpen[i]
+		local x, y, z = o.at[1], -o.at[3], o.at[2] - Kit.Y0
+		table.insert(out, string.format("  area %.3f at (%.2f, %.2f, %.2f) %s | %s", o.area, x, y, z, o.a, o.b))
+	end
+	for i, e in ACCEPT_COPLANAR do
+		if cpAccepted[i] then
+			table.insert(out, string.format("  accepted %4d  %s", cpAccepted[i], e[3]))
+		end
+	end
+	table.insert(out, string.format("tolerance %.3f (Kit.Detail.COPLANAR_TOL)", Kit.Detail.COPLANAR_TOL))
+	table.insert(out, "joints " .. (#res.offenders == 0 and "PASS" or "FAIL") .. "  coplanar "
+		.. (nOpen == 0 and "PASS" or "FAIL"))
+	table.insert(out, (#res.offenders == 0 and nOpen == 0) and "PASS" or "FAIL")
 end
 return table.concat(out, "\n")
