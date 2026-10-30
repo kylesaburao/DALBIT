@@ -1,6 +1,7 @@
 -- ECLIPSE's set heard through its doors (README section 14): on each client, every Interval seconds,
--- sets the club's AudioFilter cut-off and AudioFader volume (ObjectValues Filter and Fader) by where
--- the listener is: the Inside values in the club box InsideMin..InsideMax (Kit.clubBox: the club and
+-- sets the club's AudioFilter cut-off and AudioFader volume (ObjectValues Filter and Fader), and the
+-- volume of its bass path's fader (BassFader: the set's bass alone at HWA and UMBRA), by where the
+-- listener is: the Inside values in the club box InsideMin..InsideMax (Kit.clubBox: the club and
 -- its vestibule, from the dance pit's floor to the lower ceiling); the Above values over the box's
 -- top (the main floor and the portal, a slab away); else, on the lower floor, the Open values while a
 -- door on the listener's side of the club is open, or the Closed values. The doors are the
@@ -15,7 +16,7 @@
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 
-local fader, filter = script.Fader.Value, script.Filter.Value
+local fader, filter, bass = script.Fader.Value, script.Filter.Value, script.BassFader.Value
 local lo, hi = script:GetAttribute("InsideMin"), script:GetAttribute("InsideMax")
 local interval = script:GetAttribute("Interval")
 
@@ -64,5 +65,6 @@ while true do
 	end
 	filter.Frequency = script:GetAttribute(state .. "Frequency")
 	fader.Volume = script:GetAttribute(state .. "Volume")
+	bass.Volume = script:GetAttribute(state .. "Bass")
 	task.wait(interval)
 end

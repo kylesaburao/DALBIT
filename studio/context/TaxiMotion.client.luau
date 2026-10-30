@@ -3,6 +3,10 @@
 -- route's waypoints, at the route's constant speed, placed by the server clock so every player
 -- sees the same sky. The server's craft stay where the build parked them. Routes, speeds,
 -- slots and the bank and bob values are attributes the build wrote on the Taxis model.
+-- Each craft also gets its hum here (DECISIONS 5d-12), so the context build and its snapshot stay
+-- as they are: a looping AudioPlayer wired to an emitter in its body, which moves with it. The craft
+-- of a route take the hums HumAsset<i> (at HumVolume<i>) in turn by slot, rolling off by HumMode
+-- between HumNear and HumFar (Kit.Sound.TaxiHum, attributes the build wrote on the model).
 -- Mirror of studio/context/TaxiMotion.client.luau in the project folder.
 local RunService = game:GetService("RunService")
 
@@ -67,12 +71,43 @@ for _, f in model.Routes:GetChildren() do
 	routes[f.Name] = { path = sampleRoute(f), speed = f:GetAttribute("Speed"), craft = f:GetAttribute("Craft") }
 end
 
+local hums = 0
+while model:GetAttribute("HumAsset" .. hums + 1) do
+	hums += 1
+end
+
+local function hum(craft, slot)
+	local body = craft.PrimaryPart
+	if hums == 0 or not body then
+		return
+	end
+	local i = (slot - 1) % hums + 1
+	local player = Instance.new("AudioPlayer")
+	player.Name = "Hum"
+	player.Asset = model:GetAttribute("HumAsset" .. i)
+	player.Volume = model:GetAttribute("HumVolume" .. i)
+	player.Looping = true
+	player.AutoPlay = true
+	player.Parent = craft
+	local e = Instance.new("AudioEmitter")
+	e.Name = "HumEmitter"
+	e.DistanceAttenuationMode = Enum.DistanceAttenuationMode[model:GetAttribute("HumMode")]
+	e.DistanceAttenuationBounds = NumberRange.new(model:GetAttribute("HumNear"), model:GetAttribute("HumFar"))
+	e.Parent = body
+	local w = Instance.new("Wire")
+	w.SourceInstance = player
+	w.TargetInstance = e
+	w.Parent = player
+	player:Play()
+end
+
 local fleet = {}
 for _, m in model:GetChildren() do
 	if m:IsA("Model") and m:GetAttribute("Route") then
 		local r = routes["Route" .. m:GetAttribute("Route")]
 		local slot = m:GetAttribute("Slot")
 		table.insert(fleet, { model = m, route = r, offset = (slot - 1) / r.craft * r.path.total, phase = slot })
+		hum(m, slot)
 	end
 end
 

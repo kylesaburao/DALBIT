@@ -187,8 +187,9 @@ end
 -- AutoClose), puts one ProximityPrompt at `centre` (the plan point at the closed leaf's middle),
 -- half the avatar's height above zFloor, in an Attachment of the part `carrier`, and clones the
 -- script into target. The prompt needs no line of sight, so it shows from either side of the door
--- whatever the camera is behind.
-function Walls.swing(target, hx, hy, zFloor, width, openYaw, centre, carrier)
+-- whatever the camera is behind. `sound` names the door's kind in Kit.Sound.Doors: an emitter on
+-- carrier and two one-shot players in target, DoorOpen and DoorClose, which DoorSwing plays.
+function Walls.swing(target, hx, hy, zFloor, width, openYaw, centre, carrier, sound)
 	target:SetAttribute("Hinge", Kit.world(hx, hy, zFloor))
 	target:SetAttribute("HingeAxis", Vector3.yAxis)
 	target:SetAttribute("OpenYaw", openYaw)
@@ -205,6 +206,23 @@ function Walls.swing(target, hx, hy, zFloor, width, openYaw, centre, carrier)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = a
 	a.Parent = carrier
+	local S = Kit.Sound.Doors
+	local e = Instance.new("AudioEmitter")
+	e.DistanceAttenuationMode = S.mode
+	e.DistanceAttenuationBounds = NumberRange.new(S.near, S.far)
+	e.Parent = carrier
+	for name, key in { DoorOpen = S[sound].open, DoorClose = S[sound].close } do
+		local asset = Kit.Sound.Assets[key]
+		local player = Instance.new("AudioPlayer")
+		player.Name = name
+		player.Asset = "rbxassetid://" .. asset.id
+		player.Volume = asset.volume
+		player.Parent = target
+		local w = Instance.new("Wire")
+		w.SourceInstance = player
+		w.TargetInstance = e
+		w.Parent = player
+	end
 	local s = script.Parent.DoorSwing:Clone()
 	s.Enabled = true
 	s.Parent = target

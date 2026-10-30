@@ -8,6 +8,8 @@
 -- it moves. The parts under each ObjectValue named "Carry" in it (a bookcase's books) move with it.
 -- It publishes its state in the attribute Open (true from the moment it starts opening until it
 -- starts closing), which ClubMuffle reads for the doors into ECLIPSE (the flush door, the UMBRA bookcase).
+-- Each swing after run start (its silent closing) plays the door's AudioPlayer DoorOpen or
+-- DoorClose from the leaf (Walls.swing, Kit.Sound.Doors), if it has one.
 -- Template: Walls.swing clones it into each door. Mirror of
 -- studio/build/Build/DoorSwing.server.luau in the project folder.
 local TweenService = game:GetService("TweenService")
@@ -58,11 +60,20 @@ angle.Changed:Connect(function(a)
 	end
 end)
 
+local sounds = { [true] = door:FindFirstChild("DoorOpen"), [false] = door:FindFirstChild("DoorClose") }
+
 local isOpen, tween = true, nil
 local lastNear = os.clock()
+local started = false
 local function swing(open)
 	isOpen = open
 	door:SetAttribute("Open", open)
+	local sound = started and sounds[open]
+	if sound then
+		sound:Stop()
+		sound.TimePosition = 0
+		sound:Play()
+	end
 	lastNear = os.clock()
 	if tween then
 		tween:Cancel()
@@ -125,3 +136,4 @@ end)
 if not door:GetAttribute("HoldOpen") then
 	swing(false)
 end
+started = true
