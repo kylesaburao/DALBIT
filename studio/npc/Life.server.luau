@@ -22,9 +22,9 @@
 -- (SeatGroups.seats order) in its own thread; a party moves on when every guest is there or
 -- RegroupWait after the first (a guest who could not get there is set onto its seat), and fails when none got there.
 -- Seated, each guest plays Machine.activity's animation over the sit. Its table's jobs (Order, Serve, Bill) go to the
--- service queue under the table's area (HouseRules.area). Leaving, it gathers in its floor's lift lobby
--- (HouseRules.lobbySpot), each guest walking there; once everyone is there it calls a lift (Lifts.depart, down to the
--- street floor where there is one: the doors open), steps to the ticket's spots (a guest still stepping BoardPatience
+-- service queue under the table's area (HouseRules.area). Leaving, it gathers in its floor's lift lobby on spots
+-- claimed for it (HouseRules.lobbySpots), each guest walking there; once everyone is there it calls a lift
+-- (Lifts.depart, down to the street floor where there is one: the doors open), steps to the ticket's spots (a guest still stepping BoardPatience
 -- after the lift came is set onto its spot, brief 14 §5 item 6), and is removed once the ticket's close has shut the
 -- doors; a call that times out is made again, LiftTries in all, and after that the party is removed where it stands, in
 -- the lobby. Riding down to the street, once its car has opened there (the ticket's landed) it is handed to the street
@@ -243,7 +243,13 @@ local spots = ClubSpots.spots(Plan, Kit.world, C)
 local dj = Plan.DJ_CLUB
 local djAt = Kit.world((dj[1] + dj[3]) / 2, (dj[2] + dj[4]) / 2, Plan.Z_LOWER)
 local regroupAt, regroupDir = HouseRules.regroupSpot(Plan, C.AisleGap)
-local lobbyAt, lobbyDir = HouseRules.lobbySpot(Plan)
+-- where leaving parties gather in each floor's lift lobby (HouseRules.lobbySpots), the main floor's off its spawn pad
+local SPAWN_PAD = { Plan.LOBBY_SPAWN[1] - Kit.Detail.SPAWN / 2, Plan.LOBBY_SPAWN[2] - Kit.Detail.SPAWN / 2,
+	Plan.LOBBY_SPAWN[1] + Kit.Detail.SPAWN / 2, Plan.LOBBY_SPAWN[2] + Kit.Detail.SPAWN / 2 }
+local lobbySpots = {}
+for key in FLOORS do
+	lobbySpots[key] = HouseRules.lobbySpots(Plan, C.PartyGap, C.PartyRow, if key == MAIN then SPAWN_PAD else nil)
+end
 local CLUB_FLOOR = LOWER
 
 -- the host's post (south of the desk, which stands against the core) and where an arriving party stops for its bow,
@@ -898,6 +904,23 @@ local function standing(at, dir, n, floor)
 	return out
 end
 
+-- the lobby spots a leaving party gathers on, n of them on its floor (p.leaveFloor): free ones, claimed for the party
+-- (Claims) till its lift comes, so two parties never head for one spot; with too few free, the rest shared
+local function lobbyPoints(p, n)
+	local list = lobbySpots[p.leaveFloor]
+	local function key(i)
+		return "Lobby:" .. p.leaveFloor .. ":" .. i
+	end
+	local out = {}
+	for _, i in HouseRules.takeFree(n, #list, function(i)
+		return Claims.isFree(key(i))
+	end) do
+		Claims.claim(key(i), p)
+		table.insert(out, floorPoint(list[i], p.leaveFloor))
+	end
+	return out
+end
+
 -- the floor the party stands on now: its first guest's
 local function floorOf(p)
 	local m = p.members[1]
@@ -1132,6 +1155,8 @@ local function callLift(p)
 	if not ticket or #ticket.spots == 0 then
 		return
 	end
+	-- out of the lobby to the lift: its lobby spots are free for the next party
+	Claims.releaseAll(p)
 	p.depart, p.departAt, p.departLate = ticket, os.clock(), false
 	setWants(p, function(_, k)
 		local spot = ticket.spots[(k - 1) % #ticket.spots + 1]
@@ -1162,7 +1187,7 @@ local function leaveStep(p, now)
 			Claims.releaseAll(p)
 			p.group, p.area = nil, nil
 			p.leaveFloor = floorOf(p)
-			local pts = standing(lobbyAt, lobbyDir, #p.members, p.leaveFloor)
+			local pts = lobbyPoints(p, #p.members)
 			setWants(p, function(_, k)
 				return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true }
 			end)
