@@ -21,13 +21,13 @@ Lower/HwaExtras count 473 checksum 51793912
 Lower/HwaExtras/Props count 409 checksum 791712057
 Lower/HwaOpen count 518 checksum 195445407
 Lower/HwaOpen/Props count 172 checksum 86260703
-Lower/Lobby count 82 checksum 123890140
+Lower/Lobby count 82 checksum 352069087
 Lower/Nook count 262 checksum 965782742
 Lower/Nook/Props count 65 checksum 525461352
 Lower/Restrooms count 174 checksum 395925184
 Lower/Rooms count 3738 checksum 899891990
 Lower/Rooms/Props count 981 checksum 34731653
-Lower/Umbra count 3485 checksum 915972806
+Lower/Umbra count 3485 checksum 940187053
 Lower/Umbra/Props count 1192 checksum 103812294
 Main count 577 checksum 614118857
 Main/Architecture count 948 checksum 504231309
@@ -37,7 +37,7 @@ Main/Hall count 607 checksum 676466689
 Main/Hall/Props count 400 checksum 43631528
 Main/Kitchen count 307 checksum 500633571
 Main/Kitchen/Props count 180 checksum 541434430
-Main/Lobby count 79 checksum 818927119
+Main/Lobby count 79 checksum 704133564
 Main/Lounge count 61 checksum 11381775
 Main/Restrooms count 173 checksum 874651898
 Main/Stair count 54 checksum 86000864
@@ -51,4 +51,4 @@ Sound count 696 checksum 157493988
 Spawn count 1 checksum 928018657
 Stair count 56 checksum 422725877
 Structure count 443 checksum 967227558
-(total) count 51400 checksum 749058634
+(total) count 51400 checksum 647842532
