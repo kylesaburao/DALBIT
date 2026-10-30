@@ -54,7 +54,7 @@ run. A fast run (about 30 minutes) is possible: skip the soak in step 12 and rep
 | 8 | Server | 10:00 | V (a player sits at a free table: the Visit, 2 minutes) | 14 |
 | 9 | Server | 13:00 | EV (eviction: sit in a zone at its floor, 3 minutes) | 14 |
 | 10 | Client + captures | 17:00 | camera presets and 3 captures: greeting, lift doors, the pit | 3, 4, 11 |
-| 11 | Server | 22:00 | P (push a dancer: a ClubLife dancer, then a house guest), then arm B1 mode A (the lift trap waits for a departure) | 19 |
+| 11 | Server | 22:00 | PUSH (push a dancer: a ClubLife dancer, then a house guest), then arm B1 mode A (the lift trap waits for a departure) | 19 |
 | 12 | wait | 25:00 to 45:00 | soak, watchers only; when B1 mode A has fired (`trap_A_done`), arm mode B | 15, 19 |
 | 13 | Server | 45:00 | Z (readout of every watcher counter with the verdicts), L again, the straggler check | 3, 4, 7, 8, 9, 11, 15, 18, 19 |
 | 14 | Server | 48:00 | SW (Building swap) and its readout | 16 |
@@ -457,10 +457,21 @@ local dancing = function(m)
 	for _, n in KC.Dances do if t[ID[n]] then return true end end
 	return false
 end
-local first, range, danced, minPair, close, pairs_ = {}, {}, {}, math.huge, 0, 0
+local ClubSpots = require(SSS.DalbitNpcs.ClubSpots)
+local spots = ClubSpots.spots(Plan, Kit.world, C)
+local function nearestSpot(p) -- index and flat distance of the pit spot nearest p
+	local best, bd = nil, math.huge
+	for i, sp in spots do
+		local d = (Vector3.new(p.X, 0, p.Z) - Vector3.new(sp.X, 0, sp.Z)).Magnitude
+		if d < bd then best, bd = i, d end
+	end
+	return best, bd
+end
+local first, range, danced, minPair = {}, {}, {}, math.huge
+local still, offSpot, shared = 0, 0, 0
 local samples = 40
-for s = 1, samples do
-	local pitBodies = {}
+for _ = 1, samples do
+	local standing = {}
 	for _, folder in { crowd, house } do
 		for _, m in bodies(folder) do
 			local h, r = m:FindFirstChildOfClass("Humanoid"), m:FindFirstChild("HumanoidRootPart")
@@ -469,21 +480,29 @@ for s = 1, samples do
 				range[m] = math.max(range[m] or 0, (r.Position - first[m]).Magnitude)
 				if dancing(m) then danced[m] = true end
 			end
-			if not h.SeatPart and inR(pit.floor, r.Position) and math.abs(zOf(r.Position) - rootH(m) - pit.z) < Plan.AVATAR_H / 2 then table.insert(pitBodies, r) end
+			local inPit = not h.SeatPart and inR(pit.floor, r.Position) and math.abs(zOf(r.Position) - rootH(m) - pit.z) < Plan.AVATAR_H / 2
+			if inPit and Vector3.new(r.AssemblyLinearVelocity.X, 0, r.AssemblyLinearVelocity.Z).Magnitude <= C.MovingSpeed then
+				table.insert(standing, r)
+			end
 		end
 	end
-	for i = 1, #pitBodies do for j = i + 1, #pitBodies do
-		local a, b = pitBodies[i].Position, pitBodies[j].Position
-		local d = (Vector3.new(a.X, 0, a.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude
-		pairs_ += 1; minPair = math.min(minPair, d)
-		if d < KC.SpotSpacing - 2 * KC.SpotReach then close += 1 end
+	local byspot = {}
+	for _, r in standing do
+		local i, d = nearestSpot(r.Position)
+		still += 1
+		if d > KC.SpotReach then offSpot += 1 end
+		if byspot[i] and d <= KC.SpotReach and byspot[i].d <= KC.SpotReach then shared += 1 end
+		if not byspot[i] or d < byspot[i].d then byspot[i] = { d = d } end
+	end
+	for a = 1, #standing do for b = a + 1, #standing do
+		minPair = math.min(minPair, (Vector3.new(standing[a].Position.X, 0, standing[a].Position.Z) - Vector3.new(standing[b].Position.X, 0, standing[b].Position.Z)).Magnitude)
 	end end
 	task.wait(1)
 end
 local nDance, moved = 0, 0
 for m in danced do nDance += 1; if range[m] >= KC.DriftReach[1] - KC.SpotReach then moved += 1 end end
 say(nDance > 0 and moved * 2 >= nDance, "G dancers drift", moved .. " of " .. nDance .. " dancing dancers moved >= " .. (KC.DriftReach[1] - KC.SpotReach) .. " studs in " .. samples .. " s (6e: 3 to 10)")
-say(close == 0, "G pit spots shared without collisions", close .. " of " .. pairs_ .. " pair samples closer than " .. (KC.SpotSpacing - 2 * KC.SpotReach) .. " studs; closest " .. string.format("%.2f", minPair == math.huge and -1 or minPair))
+say(shared == 0 and offSpot * 20 <= still, "G pit spots shared without collisions", string.format("%d standing pit-body samples: %d with two bodies on one spot, %d farther than SpotReach from every spot; closest two bodies %.2f studs", still, shared, offSpot, minPair == math.huge and -1 or minPair))
 local hina = crowd:FindFirstChild("Hina")
 local djPlaying = false
 if hina then for _, n in KC.DjLoops do if tracks(hina)[ID[n]] then djPlaying = true end end end
@@ -492,10 +511,11 @@ return table.concat(out, "\n")
 ```
 
 Pass: at least half the dancing dancers move at least `DriftReach[1] - SpotReach` studs in 40 s (their drift gap is 6 to
-14 s; the 6e record says 3 to 10 studs in 20 s); no two pit bodies closer than `SpotSpacing - 2 * SpotReach` studs at
-any sample (two bodies each at the edge of their own spot); Hina anchored with a DJ loop playing. The dance, sit, dance
+14 s; the 6e record says 3 to 10 studs in 20 s); standing pit bodies (the club's dancers and the house's guests together)
+each within `SpotReach` of a spot, never two on the same spot, and at most 5 percent of the samples off every spot
+(a body in a drift or a shuffle is skipped: it is moving); Hina anchored with a DJ loop playing. The dance, sit, dance
 cycle (2 to 4 minutes, then 1 to 2) shows in the watcher's `crowd_sit` and `crowd_dance` counters, read in Z; the push
-and walk-back parts of the gate are item 19's P.
+and walk-back parts of the gate are item 19's PUSH.
 
 The sit-stops-the-dance change (6e open item) is covered by Z's `crowd_sit` (a seated dancer must not be playing a dance:
 the watcher counts `crowd_sit_dancing`, which must be 0).
@@ -611,14 +631,15 @@ local st = setmetatable({}, { __mode = "k" }) -- model -> its record
 local lifts, doors, prev = {}, {}, {}
 local function dist2(x, y, a) return math.sqrt((x - a[1]) ^ 2 + (y - a[2]) ^ 2) end
 
-local function arrivalOpenFor(pos)
+local function arrivalOpenFor(pos) -- seconds the lift door nearest pos has been open, or nil when it is shut
 	local f = HR.floorAt(zOf(pos), L.Floors)
-	local now, best = workspace:GetServerTimeNow(), nil
-	for name, v in state:GetAttributes() do
-		local ff = name:match("^Lift_(%w+)_%d+$")
-		if ff == f and v > now then best = math.max(best or -1, now - (v - L.OpenHold)) end
+	local now, best, bd = workspace:GetServerTimeNow(), nil, math.huge
+	for name, mid in state:GetAttributes() do
+		local ff, i = name:match("^LiftDoor_(%w+)_(%d+)$")
+		if ff == f and (mid - pos).Magnitude < bd then best, bd = i, (mid - pos).Magnitude end
 	end
-	return best
+	local v = best and state:GetAttribute("Lift_" .. f .. "_" .. best)
+	return v and v > now and now - (v - L.OpenHold) or nil
 end
 
 house.ChildAdded:Connect(function(m)
@@ -962,6 +983,7 @@ local SAMPLE = 6 -- seats per zone and type; set math.huge for every seat (sever
 local cfg = table.clone(C)
 cfg.AgentHeight, cfg.FloorExclude = Plan.AVATAR_H, { house, crowd }
 -- the one write: hold the three swing doors open for the test (Life does the same for its walks); restored below
+-- (door_* counters and 'set onto' warnings during this minute may be S's doing, not Life's)
 local held = {}
 for name in C.Doors do
 	local d = building:FindFirstChild(name, true)
@@ -1007,7 +1029,17 @@ for k, list in picked do
 	end
 	stat[k] = ok .. "/" .. n
 end
-for d, was in held do d:SetAttribute("HoldOpen", was) end
+for d, was in held do
+	-- not while a house body is at the door: Life may be walking it through (DoorSwing would start closing it)
+	local reach = d:GetAttribute("Reach") or C.PlayerNear
+	local t0 = os.clock()
+	local function near()
+		for _, m in bodies(house) do if (m.HumanoidRootPart.Position - d:GetPivot().Position).Magnitude < reach then return true end end
+		return false
+	end
+	while os.clock() - t0 < 20 and near() do task.wait(0.5) end
+	d:SetAttribute("HoldOpen", was)
+end
 local keys = {}
 for k in stat do table.insert(keys, k) end
 table.sort(keys)
@@ -1136,7 +1168,7 @@ local RECT = { HostDesk = Plan.HOST_DESK, KitchenLine = Plan.KITCHEN_WEST, Pass 
 	VipStand = Plan.VIP_HOST_STAND }
 local seatedBy, overlayOver, brokeSit, seatedN, off = {}, 0, 0, 0, {}
 local playedBy = {} -- roster name -> set of animation names seen
-local firstOff = {}
+local firstOff, lastSeat = {}, {}
 for _ = 1, 180 do -- 90 s at 0.5 s
 	for name, m in staff do
 		if m then
@@ -1153,7 +1185,10 @@ for _ = 1, 180 do -- 90 s at 0.5 s
 				local t = tracks(m)
 				local over, base = nil, t["rbxassetid://" .. C.Default.Sit]
 				for _, n in { "Eat", "Drink", "Chat", "Laugh", "Toast", "Grill" } do if t[ID[n]] then over = n end end
-				firstOff[m] = firstOff[m] or m.HumanoidRootPart.Position - seat.Position
+				if lastSeat[m] ~= seat then -- a new seat (a party moved on, a club guest sat again): measure from its own start
+					lastSeat[m] = seat
+					firstOff[m] = m.HumanoidRootPart.Position - seat.Position
+				end
 				if over then
 					seatedBy[over] = (seatedBy[over] or 0) + 1
 					overlayOver += 1
@@ -1299,9 +1334,10 @@ local SG = require(SSS.DalbitNpcs.SeatGroups)
 local plr = game.Players:GetPlayers()[1]
 local char = plr.Character
 local hum = char.Humanoid
+local ZONE = next(C.Areas) -- the zone Kit splits into two service areas: the main dining room
 local best
 for _, g in SG.scan(building, C) do
-	if g.zone == "Main.Dining" then
+	if g.zone == ZONE then
 		local free = true
 		for _, s in g.seats do if s.Occupant or not Claims.isFree(s) then free = false end end
 		if free then
@@ -1316,7 +1352,7 @@ for _, g in SG.scan(building, C) do
 		end
 	end
 end
-if not best then return "FAIL V no free table in Main.Dining clear of NPCs; try again in a minute" end
+if not best then return "FAIL V no free table in " .. ZONE .. " clear of NPCs; try again in a minute" end
 local seat = best.seats[1]
 char:PivotTo(seat.CFrame + Vector3.new(0, 3, 0))
 task.wait(0.3)
@@ -1350,7 +1386,7 @@ return "INFO V sat at " .. best.key .. "; read v_visits after 120 s (Z, or the o
 Read after 2 minutes (Server, P first): `return (A("v_visits") == 1 and "PASS" or "FAIL") .. " V visits at the player's table in 120 s: " .. A("v_visits") .. " (done: " .. tostring(log:GetAttribute("v_done")) .. ")"`. Then stand the player up: `game.Players:GetPlayers()[1].Character.Humanoid.Sit = false`.
 
 Pass: exactly 1 Visit (a server with the Tablet playing at the table within about a minute, `ActTime.Visit` seconds long) and
-no second one while the player stays seated. The visit is posted only in a zone some server covers; Main.Dining is
+no second one while the player stays seated. The visit is posted only in a zone some server covers; the zone V uses (`next(Kit.Npc.Areas)`, Main.Dining today) is
 covered. If 0 after 120 s the queue was long or the zone not covered: check which servers the table's area names.
 
 **EV (Server, P first), step 9:** the eviction. Run it as a census first; it sits the player only when a zone qualifies.
@@ -1474,13 +1510,13 @@ line(A("overlap") == 0, "Z/18 dancers on guests", A("overlap") .. " samples of a
 line(A("crowd_sit") > 0 and A("crowd_sit_dancing") == 0, "Z/1 crowd cycle", string.format("dancers seated in %d samples (%d of them playing a dance), standing in %d", A("crowd_sit"), A("crowd_sit_dancing"), A("crowd_stand")))
 line(A("umbra_visit") > 0 and A("umbra_wall_visit") > 0, "Z/18 UMBRA servers", string.format("server Tablet visits to UMBRA tables %d, to booths or banquettes %d", A("umbra_visit"), A("umbra_wall_visit")))
 -- 19
-table.insert(out, string.format("INFO Z/19 push P and trap B1 results are read from their own snippets; trap counters: %s", tostring(log:GetAttribute("trap_last"))))
+table.insert(out, string.format("INFO Z/19 PUSH and trap B1 results are read from their own snippets; trap counters: %s", tostring(log:GetAttribute("trap_last"))))
 return table.concat(out, "\n")
 ```
 
 Pass for item 15: `Z/15` lines all PASS, and L shows none of "never came out", "no lift came", "sent out", "could not walk" (no
 party stuck in Arrive, no lift failing, no thread erroring), over a run at least as long as the longest itinerary
-(printed in the `INFO` line, about 35 minutes). The ROADMAP gate ("a full evening without getting stuck") is a
+(printed in the `INFO` line: with the walk tolerance it is about an hour, against about 35 minutes for the longest evening a party really has). A 50-minute run is shorter than that bound, so the `age` line cannot fail in it; the `stuck standing` line, the cap, the teleport count and the warnings are what discriminate. To close the long-session half, let the soak run past the printed bound. The ROADMAP gate ("a full evening without getting stuck") is a
 longer run than this: report the minutes observed.
 
 ### Item 16. A Building swap re-warms the house
@@ -1688,7 +1724,7 @@ not set anywhere before `StuckTime`; a truly stuck walker is set onto its goal w
 a leaving party gathers in the lift lobby before it calls; a guest held off its door spot past `BoardPatience` is set
 onto it with a warning naming BoardPatience; ClubLife's 6e gate with this (item 1's G).
 
-**P (Server, P first), step 11: push a dancer with the test character.** Pushing is a test action on the player's
+**PUSH (Server, P first), step 11: push a dancer with the test character.** Pushing is a test action on the player's
 own character: it raises its WalkSpeed and runs it into the dancer, then restores both. It tries a ClubLife dancer
 (`WHO = "crowd"`) and a house club guest (`"house"`); run it once for each that is dancing.
 
@@ -1718,7 +1754,7 @@ for _, m in bodies(WHO == "crowd" and crowd or house) do
 		if not target or out_ > target.out_ then target = { m = m, out_ = out_ } end
 	end
 end
-if not target then return "INFO P no " .. WHO .. " dancer in the pit now; try later" end
+if not target then return "INFO PUSH no " .. WHO .. " dancer in the pit now; try later" end
 local m = target.m
 local spot = nearestSpot(m.HumanoidRootPart.Position)
 local dir = Vector3.new(m.HumanoidRootPart.Position.X - centre.X, 0, m.HumanoidRootPart.Position.Z - centre.Z).Unit
@@ -1762,8 +1798,8 @@ local verdict, why
 if peak <= C.SpotReach then verdict, why = false, "no push registered: the dancer never left its spot by more than SpotReach; raise RAM or ask the user to shove it"
 elseif shuffle then verdict, why = back and danceLost * 10 <= samples, "a small push: back dancing, lost the dance in " .. danceLost .. " of " .. samples .. " samples"
 else verdict, why = back and stoppedFar and danceLost > 0, "pushed off the floor's reach: stopped dancing while far " .. tostring(stoppedFar) .. ", back " .. tostring(back) end
-say(verdict, "P/19 " .. WHO .. " " .. m.Name, string.format("peak %.1f studs off its spot (SpotReach %.1f, WalkBackReach %.1f); %s; biggest step after the push, in one 0.25 s sample, %.1f studs", peak, C.SpotReach, C.WalkBackReach, why, maxStep))
-say(maxStep <= stepLimit, "P/19 no teleport", string.format("biggest step %.1f studs (limit %.1f)", maxStep, stepLimit))
+say(verdict, "PUSH/19 " .. WHO .. " " .. m.Name, string.format("peak %.1f studs off its spot (SpotReach %.1f, WalkBackReach %.1f); %s; biggest step after the push, in one 0.25 s sample, %.1f studs", peak, C.SpotReach, C.WalkBackReach, why, maxStep))
+say(maxStep <= stepLimit, "PUSH/19 no teleport", string.format("biggest step %.1f studs (limit %.1f)", maxStep, stepLimit))
 return table.concat(out, "\n")
 ```
 
@@ -1778,7 +1814,9 @@ dancer and for a house guest: both use `NpcWalk.walkBack`.
 **B1 (Server, P first), steps 11 and 12: the armed lift trap, run twice.** The test character waits for the next lift
 departure (a door that opens with no arrival after it) and stands on the door's first spot, anchored, for `HOLD`
 seconds. Mode A holds under `StuckTime`: the guest must wait and re-plan and not be set onto anything. Mode B holds past it:
-the guest must be set onto its spot with a warning naming `Stuck` or BoardPatience. Start it, then do other work: it
+the guest must be set onto its spot with a warning naming `Stuck`. A fully blocked guest gives up at `StuckTime`, before
+`BoardPatience` can apply (that deadline only acts on a walk still making progress), so this trap provokes the `Stuck`
+reset and cannot reach the BoardPatience branch. Start it, then do other work: it
 waits up to 10 minutes.
 
 ```lua
@@ -1841,8 +1879,7 @@ return "armed: mode " .. MODE .. ", hold " .. HOLD .. " s"
 
 Read each mode afterwards (Server, P first): `return log:GetAttribute("trap_last")` plus L for the warning text.
 Pass A: after the hold, no new `set onto its place` line (before equals after) and the party left by the lift (it
-leaves `left_lobby` growing). Pass B: one new `set onto its place: Stuck` or `... after BoardPatience` line, and the party
-still left. If the trap never fires (no departure in 10 minutes), re-arm it, or report it open. If the first spot is
+leaves `left_lobby` growing). Pass B: one new `set onto its place: Stuck` line, and the party still left. If the trap never fires (no departure in 10 minutes), re-arm it, or report it open. If the first spot is
 not the one a guest was heading for (a party of one or more always has a first spot), a single guest still tests the rule.
 
 The leaving-party gathering: the party is in the lobby when the door opens, which is why B1 waits 3 s after the door
