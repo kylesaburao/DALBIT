@@ -4418,9 +4418,9 @@ end
 -- a server passes over a job it could not reach for this long, leaving it to the others, so one unreachable table
 -- does not hold the newer jobs back (seconds)
 Kit.Npc.JobCooldown = 30
--- the time an arriving party's deadline allows for its walk from the lift (ArriveLimit; Lifts.OpenHold outlasts it),
--- seconds: the lobby to the host desk is a short walk, so this leaves room for a crowd. A walk is never cut short for
--- it; only the party's deadline counts it
+-- the time a party's deadlines allow for a walk from or to a lift (ArriveLimit; a leaving guest still walking to its
+-- lift spot after this is set onto it, brief 14 §5 item 6; Lifts.OpenHold outlasts it), seconds: the walks to and from
+-- the lobbies are short, so this leaves room for a crowd
 Kit.Npc.WalkPatience = 45
 -- an arriving party not out of the lift by now (a lift call and a walk, each at its longest) is failed and removed,
 -- so none waits in Arrive for ever (seconds)
