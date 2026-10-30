@@ -1015,17 +1015,55 @@ def tower_rects():
     return d
 
 
+def street_face(name):
+    """How far a near tower's outermost line at street level stands out from its centre on its lobby
+    face, across the lobby pavilion's width: Context.luau's base storey for the tower's design. The
+    footprint rect (ground_rect) holds the whole design's extents, so it stands off this line."""
+    t = [q for q in CP["TOWERS"] if q["name"] == name][0]
+    D, T = CP["DESIGNS"][t["design"]], CP["TIER"]
+    face = LOBBY_FACE[name]
+    hx, hy = t["s"][0] / 2, t["s"][1] / 2
+    half = hx if face in "EW" else hy           # the slot's half side across the lobby face
+    s = min(hx, hy)
+    if t["design"] == "hanji_lantern":
+        # a brass seam runs up each face's centre from the ground, seam wide, its inner face on the glass
+        # (glass_in inside the first fold's slab line); the face leans in above, so its foot is the outermost
+        return s * D["profile"][0][1] - T["glass_in"] + D["seam"]
+    if t["design"] == "dancheong_frame":
+        # the glass box (glass_in inside its slab line); the red columns stand at its corners, clear of the lobby
+        return hx * D["box"] - T["glass_in"]
+    if t["design"] == "jade_pagoda":
+        # the podium's fins (every fin_step, fewer than the lobby is wide) reach out to its slab line, proud of
+        # the glass and its mullions
+        return half * D["base"]
+    if t["design"] == "dragon_garden":
+        # the glass of the first floor's plate (Context.stack shapes a band at its middle; the twist and the
+        # corner spines start above the street), tapering from side toward side_top up to the crown
+        zc = t["top"] - D["crown"]["h"]
+        return s * (D["side"] + (D["side_top"] - D["side"]) * (FLOOR / 2) / (zc - GROUND_Z)) - T["glass_in"]
+    if t["design"] == "lotus_star":
+        # the square at yaws8's 45 degrees points a star corner along each face's axis; its stainless fin
+        # (fin d deep, w thick) sets fin w in from that corner and is the outermost line on the axis
+        h = s * D["side"] * D["scales"][0]
+        assert 45 in D["yaws8"]
+        return h * math.sqrt(2) + D["fin"]["d"] - D["fin"]["w"]
+    raise KeyError(t["design"])
+
+
 def lobby_point(name):
+    """Where a tower's street lobby meets it: Dalbit's on its core's axis, a near tower's on its street
+    face (street_face) at the centre of its lobby face."""
     if name == "Dalbit":
         return (LOBBY_AXIS, 0.0)
-    r = TOWERS[name]["rect"]
-    cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+    (cx, cy), d = [q["c"] for q in CP["TOWERS"] if q["name"] == name][0], street_face(name)
     face = LOBBY_FACE[name]
-    return dict(N=(cx, r[3]), S=(cx, r[1]), E=(r[2], cy), W=(r[0], cy))[face]
+    return dict(N=(cx, cy + d), S=(cx, cy - d), E=(cx + d, cy), W=(cx - d, cy))[face]
 
 
 def forecourts():
-    """A plaza strip from each near tower's lobby to the street, LOBBY_COURT wide."""
+    """A plaza strip from each near tower's lobby to the street, LOBBY_COURT wide. Its far end steps out
+    from the footprint's face, as the plaza ring grows from it (SETBACK, a whole number of steps), so the
+    two end together where the strip reaches the ring's edge."""
     out = []
     W = 40
     sws = [r for _, r in sidewalk_rects()]
@@ -1033,8 +1071,9 @@ def forecourts():
         x, y = lobby_point(n)
         face = LOBBY_FACE[n]
         d = dict(N=(0, 1), S=(0, -1), E=(1, 0), W=(-1, 0))[face]
+        f = TF(n, face)
         for L in range(2, 400, 2):
-            ex, ey = x + d[0] * L, y + d[1] * L
+            ex, ey = (x, f + d[1] * L) if d[0] == 0 else (f + d[0] * L, y)
             if any(contains(r, ex, ey) for r in sws):
                 break
         if d[0] == 0:
@@ -1919,7 +1958,8 @@ def check_footprints(bld, walks):
     items += [("deck " + n, r) for n, r, _ in DECK] + [("stair " + st[0], st[1]) for st in STAIRS]
     items += [(n, r) for n, r, lv, k in walks]
     items += [("median", r) for r in medians()]
-    bad = [(n, t) for n, r in items for t, tr in towers.items() if overlaps(r, tr)]
+    # a near tower's own forecourt runs from its street face (lobby_point) out across its footprint's margin
+    bad = [(n, t) for n, r in items for t, tr in towers.items() if overlaps(r, tr) and n != "forecourt " + t]
     for n, t in bad[:8]:
         print(f"    overlap: {n} on {t}")
     ok &= report(not bad, f"{len(items)} pieces against {len(towers)} tower footprints (mid towers included)")
