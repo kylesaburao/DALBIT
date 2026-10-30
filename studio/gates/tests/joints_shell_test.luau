@@ -730,23 +730,41 @@ local function facade(F)
 	end
 	return r
 end
--- The gate reads a sill or head and the first mullion past a line's end within JOINT_REACH as a
--- corner (the wing lines start at the portal glass, PORTAL_X1, 1 short of their first mullion): the
--- sill's 0.85 past the mullion is a "stub". A T in fact (the sill runs on to the portal glass line);
--- the same before and after, and reported to b2 as the gate's reading.
-local function portalEnd(o)
-	return string.find(o.a, "Wing") and (string.find(o.a, "%.Sill") or string.find(o.a, "%.Head"))
-		and string.find(o.b, "Mullion_" .. (Plan.GLASS_IN + math.ceil((Plan.PORTAL_X1 - Plan.GLASS_IN) / Plan.FIN_STEP)
-			* Plan.FIN_STEP) .. "$") and near(o.plane, Plan.GLASS_IN + math.ceil((Plan.PORTAL_X1 - Plan.GLASS_IN)
-			/ Plan.FIN_STEP) * Plan.FIN_STEP - Plan.PORTAL_X1 - D.MULLION / 2)
-end
-local function onlyPortalEnds(res)
-	for _, o in res.offenders do
-		if not portalEnd(o) then
-			return false
-		end
+-- The portal's glass lines (main floor), as Systems.Portal builds them: the wing lines' sills and
+-- heads run on past their first mullion to end on this glass, so the gate reads those as tees. Built
+-- once (Facade.glassLine is not part of the fixes) and added to every facade audit, world frame, as
+-- solids only (left out of the pairing: the joints within and against the portal lines are the
+-- Studio gate's, phase 5j's place audit).
+local portal = newRoot()
+do
+	local zSlab = Plan.Z_MAIN - D.FINISH_T
+	local mullions = { origin = Plan.GLASS_IN, pitch = Plan.PAVING }
+	for _, l in { { "GlassInterior", Plan.INT_X, Plan.PORTAL_DOOR }, { "GlassEast", Plan.PORTAL_X1, Plan.WING_DOOR } } do
+		Facade.glassLine(portal, l[1], { axis = "y", c = l[2], a0 = 0, a1 = Plan.PLATE, lo = "S", hi = "N" }, zSlab,
+			Plan.Z_SOFFIT, Plan.Z_MAIN, { l[3] }, { endA0 = true, endA1 = true, mullions = mullions, panelSide = -1 })
 	end
-	return true
+end
+local portalRecs = partRecords(portal)
+for _, r in portalRecs do
+	r.portal = true
+end
+local function notPortal(r)
+	return r.portal == true
+end
+local function withPortal(list)
+	local out = table.clone(list)
+	for _, r in portalRecs do
+		table.insert(out, r)
+	end
+	return out
+end
+-- a plan-frame record in the world frame (Kit.world)
+local function toWorld(r)
+	local function d(v)
+		return { v[1], v[3], -v[2] }
+	end
+	return { path = r.path, shape = r.shape, pos = world(r.pos[1], r.pos[2], r.pos[3]),
+		axes = { d(r.axes[1]), d(r.axes[2]), d(r.axes[3]) }, size = r.size, key = r.key }
 end
 do
 	-- 2a. the pure specs: every line's runs and posts, through the planner and the gate
@@ -776,19 +794,22 @@ do
 	end
 	add(Facade.mainLines(), Plan.Z_MAIN, Plan.Z_SOFFIT, Plan.Z_LOWER, Plan.Z_SOFFIT)
 	add(Facade.lowerLines(), Plan.Z_LOWER, Plan.Z_LOWER_CEIL, Plan.Z_LOWER, Plan.Z_LOWER_CEIL)
-	local res = J.audit(pure, { up = J.UP })
+	local inWorld = {}
+	for _, r in pure do
+		table.insert(inWorld, toWorld(r))
+	end
+	local res = J.audit(withPortal(inWorld), { up = WORLD_UP, skip = notPortal })
 	print("facade, pure specs: " .. summary(res))
 	listOffenders(res, "pure")
-	check(onlyPortalEnds(res) and #res.offenders == 8,
-		"facade specs: every joint meets but the gate's reading at the wing lines' portal ends (8, unchanged)")
+	check(#res.offenders == 0, "facade specs, with the portal's glass lines: every joint meets")
 
 	-- 2b. as built
 	local root = facade(Facade)
 	local recs = partRecords(root)
-	local built = J.audit(recs, { up = WORLD_UP })
+	local built = J.audit(withPortal(recs), { up = WORLD_UP, skip = notPortal })
 	print("facade, built: " .. summary(built) .. ", " .. partCount(root) .. " parts")
-	check(onlyPortalEnds(built) and #built.offenders == 8 and #recs == #pure,
-		"facade as built: the specs' pieces and offenders")
+	listOffenders(built, "built")
+	check(#built.offenders == 0 and #recs == #pure, "facade as built, with the portal's glass lines: the specs' pieces, 0 offenders")
 	check(locked(root), "facade as built: every part structural, locked and anchored (Kit.structural)")
 	-- G8: the glass models alone (sills, heads, posts, glass; the fins can hide a notch)
 	local glassOnly = {}
@@ -797,7 +818,7 @@ do
 			table.insert(glassOnly, r)
 		end
 	end
-	local gres = J.audit(glassOnly, { up = WORLD_UP })
+	local gres = J.audit(withPortal(glassOnly), { up = WORLD_UP, skip = notPortal })
 	local corners = 0
 	for _, l in Facade.mainLines() do
 		corners += (l.opts.postA0 and 1 or 0) + (l.opts.postA1 and 1 or 0)
@@ -816,10 +837,10 @@ do
 				table.insert(oldGlass, r)
 			end
 		end
-		local ob = J.audit(oldGlass, { up = WORLD_UP })
+		local ob = J.audit(withPortal(oldGlass), { up = WORLD_UP, skip = notPortal })
 		local notches = 0
 		for _, o in ob.offenders do
-			if not portalEnd(o) and near(o.gap, D.MULLION_D / 2) and o.kind == "corner" then
+			if near(o.gap, D.MULLION_D / 2) and o.kind == "corner" then
 				notches += 1
 			end
 		end
@@ -830,7 +851,7 @@ do
 			partCount(root) - partCount(oldRoot), nFins))
 		check(partCount(root) - partCount(oldRoot) == nFins, "facade: one wedge more per fin (its root), nothing else")
 	end
-	check(onlyPortalEnds(gres) and #gres.offenders == 8, line)
+	check(#gres.offenders == 0, line)
 	-- the outer corner of every corner, at sill and head height, lies in a sill or head
 	local G, w = Plan.GLASS_IN, Plan.PLATE - Plan.GLASS_IN
 	local h = D.MULLION_D / 2
