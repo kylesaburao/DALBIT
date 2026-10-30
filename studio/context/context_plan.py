@@ -115,7 +115,7 @@ DESIGNS = dict(
     ),
     # E: a southern trading house. Pagoda tiers that diminish and turn; upturned eaves.
     jade_pagoda=dict(
-        target=1240, glass="JadeGlass",
+        target=1190, glass="JadeGlass",
         base=0.94, base_top=-200,     # podium: shares of the slot halves, up to this z (studs)
         tiers=6, rise=0.85,           # each tier this share of the one below's height
         tier=0.86, narrow=0.8,        # first tier's half side (share of the slot's smaller half); each next tier's share
@@ -130,11 +130,11 @@ DESIGNS = dict(
     ),
     # SE: a green conglomerate's twisting dragon. The twist turns to a mid-height knot, then back.
     dragon_garden=dict(
-        target=1230,
+        target=1300,
         side=0.7, side_top=0.6,       # half side at the ground and the crown base: turned 45 degrees it stays in the slot
         twist_from=-600, twist=60,    # z (studs) where the twist starts; degrees at the knot
         knot=0.5, knot_h=80,          # knot floor: share of the twisting height; height (studs)
-        gardens=[-300, 140, 880, 1180], garden_h=40,   # open garden breaks: z, height (studs)
+        gardens=[-300, 140, 880, 1180], garden_h=40,   # open garden breaks: z, height (studs); more below (DESIGNS)
         deck=4, core=0.45, knot_core=0.3, cols=3, col_r=3,   # garden deck (studs), glass core shares, columns per side and radius
         trees=2, knot_trees=3, tree=[14, 22],          # trees per side, canopy sizes (studs)
         helix=5, spine=3,             # corner spines: floors per straight run, section (studs)
@@ -204,7 +204,7 @@ DESIGNS = dict(
     # "frame" (posts and rings round a core: height, core share, post section), "slope" (a wedge
     # roof rising toward plan direction rise) or "stepped" (caps, each a share of the one below).
     sky_park=dict(
-        target=2570,
+        target=2390,
         # slabs: centre offset (shares of the slot halves), half sizes (shares), top (share)
         slabs=[dict(x=-0.72, y=0, w=0.24, d=0.75, top=1.0, setbacks=[[0.72, 0.85], [0.88, 0.68]],
                     crown=dict(kind="frame", h=90, core=0.6, post=4)),
@@ -222,7 +222,7 @@ DESIGNS = dict(
     ),
     # S-far: a Chongqing-style group. Three towers with their own crowns and a conservatory ring.
     conservatory_ring=dict(
-        target=3350,
+        target=3280,
         # towers: centre offset (shares of the slot halves), half side (share), top (share)
         towers=[dict(x=-0.62, y=0.62, s=0.2, top=1.0, setbacks=[[0.7, 0.85], [0.86, 0.7]],
                      crown=dict(kind="frame", h=110, core=0.6, post=4)),
@@ -240,6 +240,12 @@ DESIGNS = dict(
                   lawn=0.6, shrub=30, shrub_w=8, plant_w=0.5, shrub_h=0.7),
     ),
 )
+# Dragon Garden's open garden breaks continue below the lowest placed one down to the ground, at
+# the spacing of the top pair (the design's garden every 15 floors).
+_dg = DESIGNS["dragon_garden"]
+_every = _dg["gardens"][-1] - _dg["gardens"][-2]
+_dg["gardens"] = list(range(_dg["gardens"][0] - _every, int(GROUND_Z), -_every))[::-1] + _dg["gardens"]
+
 # Signature-tower finishes, approved by the user (2026-10-28) as starting values to be judged in
 # the place. True shows the finish; False its fallback (SilverGlass, JadeGlass -> TowerGlass;
 # FrameRed -> Kit Fin bronze).
