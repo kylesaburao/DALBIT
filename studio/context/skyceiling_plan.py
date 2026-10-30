@@ -3,15 +3,15 @@
 
 Usage: skyceiling_plan.py [OUT_DIR]
 Source of truth for the ceiling painting (brief 16; b2's design, docs/detail-notes/5g/ink-research.md). It paints
-a Korean ink landscape in Jeong Seon's manner as a horizontal scroll: Inwang jesaekdo's dark rock and its mist band
-with dotted hills and pine forest on the left, Geumgang jeondo's pale granite fingers in vertical strokes on the
-right, a stream down the valley between them past a pavilion and its pines before the mist, pale-indigo far peaks,
-and a few warm accents: the moon (달빛) over the dark peak, the pavilion's posts, a red seal. The painting is
-procedural but art-directed and deterministic (a fixed seed). It is authored as the picture one eye on the
-observation deck sees and projected from that eye onto the soffit (an anamorphosis, below), then sampled into the
-1-stud tile grid with the lift core and the eight junction columns cut out (null cells). It prints the checks (PASS
-or FAIL lines, like skygarden_plan.py) and, given OUT_DIR, writes grid_1.json, the day-colour grid from below, the
-painting itself and day views from three eyes on the deck.
+a Korean ink landscape in Jeong Seon's manner: Geumgang jeondo's medallion (the default, ANAMORPHIC False), its pale
+granite fingers in vertical strokes against the dark earth half, where Birobong stands as Inwang jesaekdo's dark
+rock with the moon (달빛) over it, a mist band at its foot, dotted hills and pine forest; the stream down the valley
+between the halves past a pavilion and its pines before the mist; pale-indigo far peaks, a mist ring, empty paper
+(여백) in the corners, a red seal. The painting is procedural but art-directed and deterministic (a fixed seed),
+painted onto the 1-stud tile grid with the lift core and the eight junction columns cut out (null cells).
+ANAMORPHIC True instead paints a horizontal scroll as one eye on the deck sees it and projects it from that eye (the
+anamorphosis below; kept for comparison). It prints the checks (PASS or FAIL lines, like skygarden_plan.py) and,
+given OUT_DIR, writes the grid's JSON, its day colours from below and day views from three eyes on the deck.
 
 Frames: plan x east, plan y north on Dalbit's plate (as plans/render_plan.py); the art covers the whole plate. The
 painting's own axes (b2's ruling, so that it reads upright from the observation deck looking up and east): its up
@@ -129,61 +129,130 @@ def luma(c):
 
 
 # ======================================================================================
-# the composition: a horizontal scroll (Inwang jesaekdo's own format) in painting units, u right (south), v up (from
-# the far east low in the view to near overhead), as the eye sees it (see the anamorphosis below). Left: the north
-# peak, Inwang's dark rock, with the moon over its shoulder and a mist band at its foot, dotted hills and pine
-# forest below; the middle: the core standing in its cloud, the valley's stream coming down beside it; right: Geumgang
-# jeondo's pale granite fingers in rows, pale-indigo far peaks behind them, the pavilion and its pines before the
-# mist by the stream. From the eye the core hides most of the left half; the north deck sees it.
-# the stream (between the earth, left, and the granite, right): (v, u) points from its source under the cloud
-# down past the pavilion to its mouth, where the valley's mist takes it; below the mouth the line still parts them
-STREAM = [(188, 246), (166, 252), (142, 258), (118, 262), (94, 266), (72, 268), (52, 265), (32, 262), (10, 264)]
-STREAM_TOP = STREAM[0][0]
-STREAM_END = 40                           # its mouth (v)
-# the north peak (Birobong, in Inwang's dark rock dome): u, base v, half width, height, its profile exponents; its
-# crown lost in the core's cloud, its left shoulder low enough that the moon has its own sky over it
-NORTH_PEAK = (110, 104, 90, 96)
-NORTH_SHAPE = (2.0, 0.7)
-# the earthen hills below the mist band, far to near (u, base v, half width, height, ochre wash on the lit slope)
-HILLS = [(60, 64, 44, 30, True), (140, 70, 42, 26, False), (214, 62, 36, 26, True), (100, 36, 36, 24, False),
-         (170, 30, 34, 22, True), (236, 22, 22, 18, False)]
-# the pine forest masses (union of ellipses: u, v, half width, half height)
-FORESTS = [
-    [(44, 118, 22, 7), (70, 114, 16, 6)],                             # on the north peak's foot, over the band
-    [(100, 60, 26, 8), (124, 54, 16, 6), (80, 54, 12, 6)],            # among the lower hills
-    [(150, 26, 22, 7), (130, 30, 12, 6)],                             # the bottom
-    [(386, 44, 16, 12), (370, 30, 10, 7)],                            # the bottom right, by the near peaks
-]
-# the granite: Geumgang jeondo's fingers in rows, far to near: (u, base v, tip v, base width, lean in u per v); each
-# stands among two or three smaller shoulder spires
-PILLARS = [
-    (298, 160, 218, 22, 0.0), (324, 152, 222, 28, -0.03), (352, 148, 216, 26, 0.02), (380, 142, 212, 24, 0.0),
-    (408, 136, 204, 22, 0.02), (432, 130, 190, 18, 0.0),
-    (288, 116, 188, 22, 0.04), (316, 110, 194, 30, 0.0), (346, 106, 184, 26, -0.02), (376, 100, 178, 28, 0.02),
-    (406, 94, 162, 24, 0.0),
-    (280, 72, 142, 22, 0.03), (308, 66, 142, 28, -0.01), (338, 60, 130, 26, 0.02), (368, 54, 120, 24, 0.0),
-    (302, 22, 88, 26, 0.02), (334, 18, 82, 30, -0.02),
-]
-ROW_ENDS = (6, 11, 15)                    # the pillars before each index form a row; a mist lens follows each row
-LENSES = [(154, 280, 446, 2.5), (110, 276, 440, 2.5), (66, 274, 420, 2.0)]   # v, u0, u1, half height
-FOOT = 12                                 # a spire's dark foot below its base: the cleft where trees grow
-# the far range in pale indigo: distant peaks behind the far row (u, base width, tip v, height)
-FAR = [(312, 16, 230, 22), (340, 18, 233, 24), (368, 18, 231, 24), (396, 16, 228, 22), (424, 14, 222, 18)]
-HAZE = (292, 204)                         # the palest wash in the sky round them: from u, above v
-CORE_MIST = 10                            # the cloud round the core (painting units, plus a wave)
-BAND = (98, 7, 240)                       # Inwang's horizontal mist band at the north peak's foot: v, half height,
-                                          # u end
-BAY = 13                                  # the mist round a column standing in the painting
-EDGE = 8                                  # the painting dissolves into mist this far inside the frame and the plate
-MOON_C = (18, 168)                        # the moon's centre (u, v): over the north peak's left shoulder, in sight of
-                                          # the eye past the core and about 66 degrees up from the deck's north end
-MOON_R = 9                                # its radius
-HALO_W = 3                                # the halo ring's width
-SEAL_AT = (86, 22, 5)                     # the seal: its lower left corner (u, v) and side, in the bottom left 여백
-CLEARING = (292, 64, 22, 11)              # the mist the pavilion stands against: centre (u, v), half width, half height
-PAVILION_AT = (278, 52)                   # the pavilion's lower left corner (u, v): by the stream, before the mist,
-                                          # just right of the core as the eye sees it
-FG_PINES = [(272, 48, 26, 1), (306, 50, 20, -1)]   # its pines: u, base v, height, lean side
+# the composition
+# ANAMORPHIC: False paints Geumgang jeondo's medallion straight onto the soffit (v4, the default: it reads from
+# anywhere below); True paints a horizontal scroll as one eye on the deck sees it and projects it from that eye
+# (the user's anamorphosis trial: from the real deck spots it smears and the core hides half of it).
+ANAMORPHIC = False
+CEN = PLATE / 2                           # the medallion's centre: the plate's
+if ANAMORPHIC:
+    # a horizontal scroll (Inwang jesaekdo's own format) in painting units, u right (south), v up (from the far east
+    # low in the view to near overhead), as the eye sees it (see the anamorphosis below). Left: the north peak,
+    # Inwang's dark rock, with the moon over its shoulder and a mist band at its foot, dotted hills and pine forest
+    # below; the middle: the core standing in its cloud, the valley's stream coming down beside it; right: Geumgang
+    # jeondo's pale granite fingers in rows, pale-indigo far peaks behind them, the pavilion and its pines before the
+    # mist by the stream. From the eye the core hides most of the left half; the north deck sees it.
+    # the stream (between the earth, left, and the granite, right): (v, u) points from its source under the cloud
+    # down past the pavilion to its mouth, where the valley's mist takes it; below the mouth the line still parts them
+    STREAM = [(188, 246), (166, 252), (142, 258), (118, 262), (94, 266), (72, 268), (52, 265), (32, 262), (10, 264)]
+    STREAM_TOP = STREAM[0][0]
+    STREAM_END = 40                           # its mouth (v)
+    # the north peak (Birobong, in Inwang's dark rock dome): u, base v, half width, height, its profile exponents; its
+    # crown lost in the core's cloud, its left shoulder low enough that the moon has its own sky over it
+    NORTH_PEAK = (110, 104, 90, 96)
+    NORTH_SHAPE = (2.0, 0.7)
+    # the earthen hills below the mist band, far to near (u, base v, half width, height, ochre wash on the lit slope)
+    HILLS = [(60, 64, 44, 30, True), (140, 70, 42, 26, False), (214, 62, 36, 26, True), (100, 36, 36, 24, False),
+             (170, 30, 34, 22, True), (236, 22, 22, 18, False)]
+    # the pine forest masses (union of ellipses: u, v, half width, half height)
+    FORESTS = [
+        [(44, 118, 22, 7), (70, 114, 16, 6)],                             # on the north peak's foot, over the band
+        [(100, 60, 26, 8), (124, 54, 16, 6), (80, 54, 12, 6)],            # among the lower hills
+        [(150, 26, 22, 7), (130, 30, 12, 6)],                             # the bottom
+        [(386, 44, 16, 12), (370, 30, 10, 7)],                            # the bottom right, by the near peaks
+    ]
+    # the granite: Geumgang jeondo's fingers in rows, far to near: (u, base v, tip v, base width, lean in u per v); each
+    # stands among two or three smaller shoulder spires
+    PILLARS = [
+        (298, 160, 218, 22, 0.0), (324, 152, 222, 28, -0.03), (352, 148, 216, 26, 0.02), (380, 142, 212, 24, 0.0),
+        (408, 136, 204, 22, 0.02), (432, 130, 190, 18, 0.0),
+        (288, 116, 188, 22, 0.04), (316, 110, 194, 30, 0.0), (346, 106, 184, 26, -0.02), (376, 100, 178, 28, 0.02),
+        (406, 94, 162, 24, 0.0),
+        (280, 72, 142, 22, 0.03), (308, 66, 142, 28, -0.01), (338, 60, 130, 26, 0.02), (368, 54, 120, 24, 0.0),
+        (302, 22, 88, 26, 0.02), (334, 18, 82, 30, -0.02),
+    ]
+    ROW_ENDS = (6, 11, 15)                    # the pillars before each index form a row; a mist lens follows each row
+    LENSES = [(154, 280, 446, 2.5), (110, 276, 440, 2.5), (66, 274, 420, 2.0)]   # v, u0, u1, half height
+    FOOT = 12                                 # a spire's dark foot below its base: the cleft where trees grow
+    # the far range in pale indigo: distant peaks behind the far row (u, base width, tip v, height)
+    FAR = [(312, 16, 230, 22), (340, 18, 233, 24), (368, 18, 231, 24), (396, 16, 228, 22), (424, 14, 222, 18)]
+    HAZE = (292, 204)                         # the palest wash in the sky round them: from u, above v
+    CORE_MIST = 10                            # the cloud round the core (painting units, plus a wave)
+    BAND = (98, 7, 240)                       # Inwang's horizontal mist band at the north peak's foot: v, half height,
+                                              # u end
+    BAY = 13                                  # the mist round a column standing in the painting
+    EDGE = 8                                  # the painting dissolves into mist this far inside the frame and the plate
+    MOON_C = (18, 168)                        # the moon's centre (u, v): over the north peak's left shoulder,
+                                              # in sight of the eye past the core and about 66 degrees up from the
+                                              # deck's north end
+    MOON_R = 9                                # its radius
+    HALO_W = 3                                # the halo ring's width
+    SEAL_AT = (86, 22, 5)                     # the seal: its lower left corner (u, v) and side, in the bottom
+                                              # left 여백
+    CLEARING = (292, 64, 22, 11)              # the mist the pavilion stands against: centre (u, v), half width,
+                                              # half height
+    PAVILION_AT = (278, 52)                   # the pavilion's lower left corner (u, v): by the stream, before the mist,
+                                              # just right of the core as the eye sees it
+    FG_PINES = [(272, 48, 26, 1), (306, 50, 20, -1)]   # its pines: u, base v, height, lean side
+else:
+    # Geumgang jeondo's medallion, in the painting's axes on the plate: u = PLATE - plan y (right, south), v = PLATE -
+    # plan x (up, west: overhead the deck), in studs. The earth half (left, north) dark: Birobong as Inwang's dark peak
+    # with a lower shoulder, the moon in its own sky over them, the mist band at their foot, dotted hills and pine
+    # forest; the granite half (right, south) pale fingers in rows with pale-indigo far peaks; the core in a cloud at
+    # the summit; the stream down the valley between the halves past the pavilion and its pines before the mist.
+    R_MED = 112                           # the medallion's mean radius: the mass inside, the mist band and the
+                                          # corners outside (sized so paper is about 35-45 % of the art)
+    # the stream: (v, u) points from its source under the summit's cloud down past the pavilion to its mouth
+    STREAM = [(150, 132), (134, 124), (118, 114), (102, 108), (86, 106), (70, 110), (54, 112), (38, 110), (22, 112),
+              (6, 114)]
+    STREAM_TOP = STREAM[0][0]
+    STREAM_END = 60                       # its mouth (v)
+    # Birobong in Inwang's dark rock: a peak rising into the core's cloud (u, base v, half width, height; its profile
+    # exponents: pointed, the flanks concave), a lower dark shoulder in front of it on the left
+    NORTH_PEAK = (72, 112, 42, 94)
+    NORTH_SHAPE = (1.4, 1.6)
+    SHOULDER = (26, 100, 22, 36)
+    # the earthen hills below the mist band, far to near (u, base v, half width, height, ochre wash on the lit slope)
+    HILLS = [(84, 62, 24, 22, False), (46, 70, 34, 26, True), (22, 48, 20, 22, False), (62, 36, 30, 24, True),
+             (94, 26, 16, 18, False)]
+    # the pine forest masses (union of ellipses: u, v, half width, half height)
+    FORESTS = [
+        [(100, 118, 13, 6), (90, 114, 9, 5), (112, 122, 7, 5)],      # on the summit's foot, behind the pavilion
+        [(30, 62, 16, 8), (46, 56, 14, 6), (18, 54, 8, 6)],          # lower left, below the mist band
+        [(48, 28, 16, 8), (34, 36, 10, 6), (64, 24, 10, 5)],         # the bottom left
+        [(206, 44, 12, 14), (192, 30, 10, 7)],                        # the bottom right, by the near peaks
+    ]
+    # the granite: about ten major pillars, far rows to near (u, base v, tip v, base width, lean in u per v); each
+    # stands among two or three smaller shoulder spires
+    PILLARS = [
+        (152, 170, 226, 24, 0.0), (180, 158, 216, 28, -0.03), (205, 142, 196, 22, 0.03),
+        (140, 128, 192, 22, 0.04), (166, 118, 196, 30, 0.0), (194, 106, 172, 26, -0.02),
+        (130, 84, 150, 22, 0.03), (156, 76, 150, 28, -0.01), (184, 66, 130, 26, 0.02), (208, 60, 108, 18, 0.0),
+        (142, 30, 98, 26, 0.02), (168, 22, 92, 30, -0.02), (194, 30, 80, 22, 0.0),
+    ]
+    ROW_ENDS = (3, 6)                     # the pillars before each index form a row; a mist lens follows each row
+    LENSES = [(160, 136, 216, 2.5), (120, 126, 212, 2.5)]   # v, u0, u1, half height
+    FOOT = 12                             # a spire's dark foot below its base: the cleft where trees grow
+    # the far range in pale indigo: distant peaks behind the far row, out of the rim (u, width, height over the rim)
+    FAR = [(140, 14, 7), (164, 16, 9), (192, 16, 9), (214, 14, 6)]
+    HAZE = (12, 96, 10)                   # the palest wash behind them: from, to (degrees round from the painting's
+                                          # right), depth past the rim
+    CORE_MIST = 7                         # the core's cloud: its width round the core (plus a wave)
+    SUMMIT = (92, 118)                    # the cloud's opening from the core up to the sky: u0, u1
+    BAND = (100, 8, 84)                   # Inwang's horizontal mist band at the summit's foot: v, half height, u end
+    BAY = 13                              # the mist bay round each column at the medallion's rim
+    MOON_C = (42, 180)                    # the moon's centre (u, v): over the dark peak's shoulder, plan (60, 198),
+                                          # in sight of the deck's north end
+    MOON_SKY = 15                         # the empty paper round it; past that the summit's sky is washed in the
+                                          # palest ink (홍운탁월, clouds washed in to set off the moon)
+    MOON_R = 8                            # its radius (16 across)
+    HALO_W = 3                            # the halo ring's width
+    SEAL_AT = (44, 22, 4)                 # the seal: its lower left corner (u, v) and side, in the bottom left 여백
+    CLEARING = (94, 94, 15, 9)            # the mist the pavilion stands against, joining the band: centre (u, v),
+                                          # half width, half height
+    PAVILION_AT = (84, 84)                # the pavilion's lower left corner (u, v): by the stream, before the mist,
+                                          # at plan x about 150
+    FG_PINES = [(102, 80, 22, -1), (78, 82, 16, 1)]   # its pines: u, base v, height, lean side
 
 
 # ---------------------------------------------------------------- the anamorphosis (the user, via b2)
@@ -289,13 +358,18 @@ class Canvas:
 
     def __init__(self, t):
         self.t = t
-        self.nu, self.nv = int(math.ceil(NU / t)), int(math.ceil(NV / t))
+        if ANAMORPHIC:
+            self.nu, self.nv = int(math.ceil(NU / t)), int(math.ceil(NV / t))
+        else:
+            self.nu = self.nv = int(round(PLATE / t))
         self.U, self.V = np.meshgrid((np.arange(self.nu) + 0.5) * t, (np.arange(self.nv) + 0.5) * t, indexing="ij")
         self.L = np.zeros((self.nu, self.nv), np.int8)
         self.C = np.zeros((self.nu, self.nv), np.int8)
         self.keep = np.zeros((self.nu, self.nv), bool)          # rock: the mists between rows fringe only onto it
-        x, y = plan_of(self.U, self.V)
+        x, y = plan_of(self.U, self.V) if ANAMORPHIC else (PLATE - self.V, PLATE - self.U)
         self.X, self.Y = x, y                                    # each tile's point on the soffit
+        self.R = np.hypot(self.U - CEN, self.V - CEN)           # polar about the medallion's centre
+        self.TH = np.arctan2(self.V - CEN, self.U - CEN)
         self.plate = (x >= 0) & (x <= PLATE) & (y >= 0) & (y <= PLATE)
         self.core = (x >= CORE[0]) & (x <= CORE[2]) & (y >= CORE[1]) & (y <= CORE[3])
 
@@ -780,6 +854,163 @@ def cut_mask(t):
 
 
 # ---------------------------------------------------------------- the painting
+# ---------------------------------------------------------------- the medallion (ANAMORPHIC False)
+def ring_wave(rng, th, terms):
+    """A smooth wave round the circle (theta in radians): a sum of sines (amplitude, whole cycles)."""
+    return sum(a * np.sin(k * th + rng.uniform(0, 2 * math.pi)) for a, k in terms)
+
+
+def medallion_r(cv):
+    return R_MED + ring_wave(cv.shape_rng("rim"), cv.TH, [(2.5, 3), (1.6, 7), (0.8, 13)])
+
+
+def rect_dist(cv, r):
+    """Distance in studs from each cell centre to the rect (u0, v0, u1, v1), 0 inside."""
+    du = np.maximum(np.maximum(r[0] - cv.U, 0), cv.U - r[2])
+    dv = np.maximum(np.maximum(r[1] - cv.V, 0), cv.V - r[3])
+    return np.hypot(du, dv)
+
+
+def core_uv():
+    """The core in the painting's axes (u0, v0, u1, v1)."""
+    return (PLATE - CORE[3], PLATE - CORE[2], PLATE - CORE[1], PLATE - CORE[0])
+
+
+def col_uv(c):
+    """A column's centre in the painting's axes."""
+    return (PLATE - c[1], PLATE - c[0])
+
+
+def to_plan(a):
+    """A painting array [iu, iv] in plan order [y, x]: u and v both run against plan y and x."""
+    return a[::-1, ::-1]
+
+
+def medallion_mist(cv, rim, sky):
+    """Where the medallion is left as paper: the encircling band outside it, the cloud the core rises through (the
+    summit lost in it, opening up to the sky), the valley's mist widening down the stream to its mouth, Inwang's
+    horizontal band at the summit's foot, the clearing behind the pavilion, a bay round each column at the rim, and
+    the sky over the summit (sky)."""
+    srng = cv.shape_rng("mist")
+    outer = (cv.R > rim) & ~cv.keep
+    cu = core_uv()
+    ca = np.arctan2(cv.V - (cu[1] + cu[3]) / 2, cv.U - (cu[0] + cu[2]) / 2)
+    lobes = 5 * np.clip(np.sin(ca * 7 + srng.uniform(0, 6.3)), 0, None) ** 0.7 + \
+        3 * np.clip(np.sin(ca * 11 + srng.uniform(0, 6.3)), 0, None)
+    cloud = rect_dist(cv, cu) < CORE_MIST + lobes
+    s0, s1 = SUMMIT
+    opening = (cv.V > cu[3] - 4) & (cv.U > s0 + wave(srng, cv.V, [(2, 13)])) & \
+        (cv.U < s1 + wave(srng, cv.V, [(2, 11)]))
+    s = stream_u(cv.V)
+    valley = (cv.V < STREAM_TOP) & (np.abs(cv.U - s) < 1.5 + np.clip(STREAM_END + 6 - cv.V, 0, None) * 0.1 +
+                                    wave(srng, cv.V, [(0.8, 9)]))
+    bv, bh, bu = BAND
+    bmid = bv + wave(srng, cv.U, [(2.5, 47), (1.0, 17)])
+    btaper = np.clip((bu - cv.U) / 26, 0, 1) ** 0.6
+    band = (np.abs(cv.V - bmid) < bh * btaper) & (cv.U < bu)
+    bays = np.zeros_like(outer)
+    for c in COLS:
+        if abs(math.hypot(c[0] - CEN, c[1] - CEN) - R_MED) < BAY:
+            u, v = col_uv(c)
+            bays |= np.hypot(cv.U - u, cv.V - v) < BAY + wave(srng, np.arctan2(cv.V - v, cv.U - u) * 4,
+                                                                 [(1.5, 2 * math.pi)])
+    cu_, cv_, ca_, cb_ = CLEARING
+    clearing = ((cv.U - cu_) / ca_) ** 2 + ((cv.V - cv_) / cb_) ** 2 < 1 + 0.15 * wave(srng, cv.U, [(1, 7)])
+    return outer | cloud | opening | valley | band | bays | clearing | sky
+
+
+def medallion_far(cv, zone):
+    """The far range in pale indigo (담채; Geumgang's blue haze over its farthest peaks): flat distant peaks with no
+    texture (R3: far planes palest, untextured), behind the granite's far row and standing out of the rim."""
+    srng = cv.shape_rng("far")
+    for u, w, h in FAR:
+        vr = CEN + math.sqrt(max(0.0, R_MED ** 2 - (u - CEN) ** 2))
+        vt = vr + h
+        vb = vt - 3 * h - 16
+        f = (cv.V - vb) / (vt - vb)
+        half = w / 2 * np.clip(1 - np.clip(f, 0, 1) ** 2, 0, 1) ** 0.6 * (1 + wave(srng, cv.V, [(0.08, 13)]))
+        m = (np.abs(cv.U - u) <= half) & (cv.V <= vt) & (cv.V >= vb) & zone
+        cv.C[m] = INDIGO
+        cv.L[m] = 0
+        cv.keep |= m
+
+
+def medallion_haze(cv, rim):
+    """The palest ink washed into the sky behind the far peaks (Geumgang jeondo's grey-blue halo at its top), its
+    outer edge a soft, cloud-like line; it leaves the mist band's paper between it and the near rock."""
+    a0, a1, depth = HAZE
+    srng = cv.shape_rng("haze")
+    th = np.degrees(cv.TH) % 360
+    x = np.clip((th - a0) / (a1 - a0), 0, 1)
+    reach = depth * np.sin(math.pi * x) ** 0.5 + wave(srng, th, [(2.5, 23), (1.2, 9)])
+    m = (th > a0) & (th < a1) & (cv.R > rim + 2) & (cv.R < rim + reach) & (cv.C == 0) & (cv.L == 0)
+    cv.L[m] = 1
+
+
+def paint_moon_sky(cv, rim, sky):
+    """The summit's sky washed in the palest ink round an empty pocket of paper for the moon (홍운탁월: clouds
+    washed in to set off the moon), its edges soft, stopping short of the medallion's rim."""
+    srng = cv.shape_rng("moonsky")
+    u, v = MOON_C
+    d = np.hypot(cv.U - u, cv.V - v) + wave(srng, np.arctan2(cv.V - v, cv.U - u) * 5, [(1.5, 2 * math.pi)])
+    m = sky & (d > MOON_SKY) & (cv.R < rim - 2 + wave(srng, cv.TH * 40, [(1.5, 2 * math.pi)])) & (cv.L == 0)
+    cv.L[m] = 1
+
+
+def paint_medallion(t):
+    """The medallion at tile size t, painted straight onto the plate, in plan order [y, x], cut-outs null."""
+    cv = Canvas(t)
+    rim = medallion_r(cv)
+    inside = cv.R <= rim + 6
+    earth = earth_zone(cv) & inside
+    granite = ~earth & inside
+    # the granite half's ground: deep clefts, dark, with trees in them
+    cv.L[granite] = 5
+    gr = cv.rng("clefts")
+    dab = 2 if t == 1 else 1
+    for iu, iv in zip(*np.nonzero(granite)):
+        if gr.random() < 0.05 and iu + dab <= cv.nu:
+            cv.L[iu:iu + dab, iv] = 6
+    # the earth half: its ground below the band, Birobong and its shoulder, the hills far to near, the forests
+    cv.L[earth & (cv.V < BAND[0])] = 4
+    ochre = np.zeros_like(earth)
+    uc, vb, a, b = NORTH_PEAK
+    summit = paint_hill(cv, "birobong", uc, vb, a, b, False, earth, ochre, strokes=True, shape=NORTH_SHAPE)
+    uc, vb, a, b = SHOULDER
+    summit |= paint_hill(cv, "shoulder", uc, vb, a, b, False, earth, ochre, strokes=True)
+    for k, h in enumerate(HILLS):
+        paint_hill(cv, f"hill{k}", h[0], h[1], h[2], h[3], h[4], earth, ochre)
+    for k, f in enumerate(FORESTS[:3]):
+        paint_forest(cv, f"forest{k}", f)
+    sky = earth & (cv.V > BAND[0]) & ~summit & ~forest_mask(cv, FORESTS[0], "forest0") & (cv.U < SUMMIT[1])
+    # the granite: the far range, then the pillars far to near, a mist lens after each far row
+    rock = granite | ~inside
+    medallion_far(cv, rock)
+    for k, p in enumerate(PILLARS):
+        paint_pillar(cv, f"pillar{k}", p, rock)
+        if k + 1 in ROW_ENDS:
+            v, u0, u1, hh = LENSES[ROW_ENDS.index(k + 1)]
+            paint_lens(cv, f"lens{k}", v, u0, u1, hh)
+    paint_forest(cv, "forest3", FORESTS[3])
+    paint_stream(cv)
+    # mist over all of it; then the foreground in front of it (Inwang: the house and pines before the mist), the
+    # washes and the accents
+    m = medallion_mist(cv, rim, sky)
+    apply_mist(cv, m)
+    paint_moon_sky(cv, rim, sky)
+    for k, (u, v, h, side) in enumerate(FG_PINES):
+        paint_pine(cv, f"pine{k}", u, v, h, side)
+    paint_pavilion(cv)
+    medallion_haze(cv, rim)
+    sel = ochre & ~dilate(m, 2) & (cv.L <= 2) & (cv.L >= 1) & (cv.C == 0)
+    cv.C[sel] = OCHRE
+    paint_moon(cv)
+    paint_seal(cv)
+    codes = to_plan(cv.codes()).copy()
+    codes[cut_mask(t)] = NULL
+    return codes
+
+
 def paint_picture(t):
     """The painting itself, in painting units at tile size t: codes [iu, iv]."""
     cv = Canvas(t)
@@ -865,8 +1096,11 @@ def project(pic, t):
 
 
 def paint(t):
-    """The ceiling at tile size t (1 stud: the grid the user chose), in plan order [y, x], cut-outs null; and the
-    cells outside the eye's frame."""
+    """The ceiling at tile size t (1 stud: the grid the user chose), in plan order [y, x], cut-outs null; the cells
+    outside the eye's frame (none for the medallion); and the anamorphic painting itself (None for the medallion)."""
+    if not ANAMORPHIC:
+        codes = paint_medallion(t)
+        return codes, np.zeros(codes.shape, bool), None
     pic = paint_picture(PAINT_T)
     codes, out = project(pic, PAINT_T)
     if t != 1:
@@ -1032,9 +1266,11 @@ def eye_view(codes, cam, yaw, pitch, vfov, w=960, h=640):
 def main():
     print(f"sky ceiling: the soffit at z {CEIL:g}, {CEIL - FLOOR:g} over the garden floor; plate {PLATE:g}; "
           f"cut-outs: the core {CORE}, {len(COLS)} columns r {COL_CUT:g}; seams every {PANEL:g}")
-    print(f"anamorphosis: eye at plan {EYE} ({EYE_Z:g} over the floor, {CEIL - FLOOR - EYE_Z:g} under the soffit; "
-          f"in the column at {eye_column()}: a virtual centre); picture plane facing east, pitched {PITCH:g} deg; "
-          f"frame {ELEV[0]:g}-{ELEV[1]:g} deg up, +-{AZIM:g} deg; painting {NU} x {NV} units in {PAINT_T}-unit tiles")
+    if ANAMORPHIC:
+        print(f"anamorphosis: eye at plan {EYE} ({EYE_Z:g} over the floor, {CEIL - FLOOR - EYE_Z:g} under the soffit; "
+              f"in the column at {eye_column()}: a virtual centre); picture plane facing east, pitched {PITCH:g} "
+              f"deg; frame {ELEV[0]:g}-{ELEV[1]:g} deg up, +-{AZIM:g} deg; painting {NU} x {NV} units in {PAINT_T}-unit "
+              f"tiles")
     ok = check_tones()
     out_dir = sys.argv[1] if len(sys.argv) > 1 else None
     for t in TILES:
@@ -1043,14 +1279,16 @@ def main():
         ok &= good
         if out_dir:
             d = Path(out_dir)
-            (d / f"grid_{t}.json").write_text(json.dumps(to_json(t, codes, stats), separators=(",", ":")))
-            png(d / f"sky_day_{t}.png", day_image(codes, PNG_PX * t))
-            lut = np.array([DAY[n] for n in NAMES] + [STRUCTURE], np.uint8)
-            png(d / "sky_picture.png", np.repeat(np.repeat(lut[pic.T[::-1]], PNG_PX, 0), PNG_PX, 1))
+            tag = "_ana" if ANAMORPHIC else ""
+            (d / f"grid_{t}{tag}.json").write_text(json.dumps(to_json(t, codes, stats), separators=(",", ":")))
+            png(d / f"sky_day_{t}{tag}.png", day_image(codes, PNG_PX * t))
+            if pic is not None:
+                lut = np.array([DAY[n] for n in NAMES] + [STRUCTURE], np.uint8)
+                png(d / f"sky_picture{tag}.png", np.repeat(np.repeat(lut[pic.T[::-1]], PNG_PX, 0), PNG_PX, 1))
             for name, (cam, yaw, pitch, vfov) in VIEWS.items():
-                png(d / f"sky_view_{name}.png", eye_view(codes, cam, yaw, pitch, vfov))
-            print(f"    wrote grid_{t}.json, sky_day_{t}.png (from below, west at the top, north at the left), "
-                  f"sky_picture.png (the painting as the eye sees it) and sky_view_<eye|south|north>.png in {d}")
+                png(d / f"sky_view_{name}{tag}.png", eye_view(codes, cam, yaw, pitch, vfov))
+            print(f"    wrote grid_{t}{tag}.json, sky_day_{t}{tag}.png (from below, west at the top, north at the left)"
+                  f", sky_view_<eye|south|north>{tag}.png and, for the anamorphosis, sky_picture{tag}.png in {d}")
     print("\nchecks", "PASS" if ok else "FAIL")
     return ok
 
