@@ -67,23 +67,27 @@ Newest first. Older phases (0 to 4) are summarised in ROADMAP.
 ### 5d, atmosphere (b3)
 
 Brief `docs/prompts/13-atmosphere-prep.md`; DECISIONS "Atmosphere" 5d-1 to
-5d-25; notes `docs/detail-notes/5d/`; README §9, §13 to §16, §18 to §20. Live:
-zone playlists in a synced server shuffle; a sizzle at all 64 grills, rising
-while seated; walla beds that 6a drives through `WallaLevel`; one music zone
-at each spot, by floor and room (MusicRooms; the club silent outside its
-doors but for a short spill by an open door); HWA's music even across all of
-HWA; the listener at the character's head (`DefaultListenerLocation`
-Character); an eighth club speaker in the SW corner; the city and taxi hums
-at the portal; door sounds, the lift chime, kitchen bustle, UMBRA's fire and
+5d-36; notes `docs/detail-notes/5d/` (Play-tests in `playtest-3.md`); README
+§9, §13 to §16, §18 to §20. Live: zone playlists in a synced server shuffle,
+the next track loaded ahead and every client restarting a stopped zone
+player inside its track; a sizzle at all 64 grills, rising while seated;
+walla beds that 6a drives through `WallaLevel`; one music zone at each spot,
+by floor and room (MusicRooms: the hall the DJ, the dining rooms Dining, no
+music across the floors; the club silent outside its doors but for a short
+spill by an open door); HWA's music even across all of HWA, its rooms
+included; the listener at the character's head (`DefaultListenerLocation`
+Character); two SW corner speakers in ECLIPSE; the city and taxi hums at the
+portal; door sounds, the lift chime, kitchen bustle, UMBRA's fire and
 record; footsteps by material for players and `DalbitNpc` NPCs; no sound on
-sitting. The sky moves on each client from one server clock (the saved
-Lighting stays the frozen golden hour), with the city's lights waking floor
-by floor, the cloud deck, stars and warm windows at night, showers with rain
-on the glass and in the portal, and a staff sky panel for the owner and group
-802018614 (chat commands as a backup). Open: the user's audition of the
-playlists and small sounds, ClubRig's burst rate per club track, Play-test 4
-(`docs/detail-notes/5d/playtest-3.md`), the Play tests left in the notes
-(README §19).
+sitting. The sky runs a full 24 h day in 20 minutes on each client from one
+server clock (the saved Lighting stays the frozen golden hour), with the
+city's lights waking floor by floor at dusk and going dark at dawn, the
+cloud deck, stars and warm windows at night, showers at night with rain on
+the glass and in the portal, and a staff sky panel (time keys that hold,
+CYCLE, rain) for the owner and group 802018614 (chat commands as a backup).
+Open: the user's audition of the playlists and small sounds and of the rain
+by eye, ClubRig's burst rate per club track, the Play tests left in the
+notes (README §19).
 
 ### 5c3, the main floor and everything else, and 5j, joints (b2)
 

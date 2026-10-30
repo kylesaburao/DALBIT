@@ -286,3 +286,17 @@ hundred ms before the end, so the swap reaches clients before their copy ends. T
 
 Only the known `rbxassetid://203785492` lines (not the place's), plus one error from the subagent's own probe
 (AssistantCommand). No script errors from the place.
+
+## Track-change re-check (2026-10-30, after the MusicSync fix)
+
+One client, about 650 s watched (Sonnet subagent for b3). MusicSync now restarts a tagged player that isn't playing
+while the server clock is inside its track window, then seeks it.
+
+| Check | Result |
+|---|---|
+| Forced stops (local `Stop()` mid-track, 4 rounds over the 5 zones) | 20 of 20 playing again within 0.5 s (first play 0.005 to 0.011 s after the stop); seek error within the 0.5 s Tolerance, worst −0.35 s |
+| Track changes | 14 (12 natural: Dining 3, Umbra 3, Dj 2, Eclipse 2, Lower 2; 2 by `Playlists.skip`); no window over 0.1 s with a player stopped inside its track; error 1.5 s after each change −0.02 to −0.09 s |
+| Console | no script errors |
+
+The end-of-track race (the client's copy stopping before the new track's attributes arrive) didn't occur in this run,
+so the restart path is shown by the forced stops. Test 7: pass.
