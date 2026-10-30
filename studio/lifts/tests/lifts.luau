@@ -81,6 +81,18 @@ test("shaft: the east car mirrors it", function()
 	near(s3.y1, 149, "inside the lobby's north wall line at 150")
 end)
 
+test("shaft: the car's two leaves butt at the door's middle, light-tight, each as wide as the jamb it parks in", function()
+	local d = DOORS[1]
+	local s = Lifts.shaft(PLAN, d, CFG)
+	eq(#s.leaves, 2, "two leaves")
+	near(s.leaves[1][1], 120.5, "door 1 from 118 plus the 2.5 jamb")
+	near(s.leaves[1][2], 123, "leaf 1 ends at the door's middle")
+	near(s.leaves[2][1], 123, "leaf 2 starts where leaf 1 ends: no joint")
+	near(s.leaves[2][2], 125.5, "to the door's far edge")
+	near(s.leaves[1][2] - s.leaves[1][1], d.a0 - s.y0, "leaf 1 as wide as its jamb")
+	near(s.leaves[2][2] - s.leaves[2][1], s.y1 - d.a1, "leaf 2 as wide as its jamb")
+end)
+
 test("cab: rows of three from the door line inward, as many as fit before the back wall", function()
 	local s = Lifts.shaft(PLAN, DOORS[1], CFG)
 	-- inside 9.4 deep: rows at 2 and 5 from the door line; a third at 8 would stand 1.4 from the back wall, under Step

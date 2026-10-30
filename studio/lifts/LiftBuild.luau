@@ -17,14 +17,16 @@
 --   DiffuserFrame  its brass ring (Kit.trimRect, 4 members)
 --   Handrail       brass along the side and back walls (Kit.trimRun, 3 members, the free ends butting the front wall)
 --   CarPanel       the brass operating plate on the front wall's inner face beside the door
---   CarDoor (2)    the brass leaves in the front wall's middle (Walls.door, as the landing leaves); tagged LeafTag
---                  with LiftCar, LiftShut (their shut CFrame in the Cab's frame) and LiftSlide
+--   CarDoor (2)    the brass leaves in the front wall's middle, LEAF_T thick, door high, on Lifts.shaft's leaves:
+--                  butted at the door's middle, so the shut car is light-tight; tagged LeafTag with LiftCar, LiftShut
+--                  (their shut CFrame in the Cab's frame) and LiftSlide
 --   Cab            invisible, no collision, touch, query or audio collision: the inside, door line to back wall,
 --                  floor to ceiling; it carries the AudioEmitter (the lobby zone's roll-off) and the Hum and Chime
 --                  AudioPlayers wired to it
 -- A landing (Model Landing_<floor>), against each bank's lobby wall (Lifts.doors' faces) at the floor's level:
---   CallPanel      per bank, brass, centred between its first two doors at CallPanel.z, with a ProximityPrompt
---                  (PromptText) in an Attachment on its face; CallLamp, the button on it (brass; Lifts lights it Glow)
+--   CallPanel      per bank, brass, centred between its first two doors at CallPanel.z, tagged CallTag, with a
+--                  ProximityPrompt (PromptText) in an Attachment on its face; CallLamp, the button on it (brass; Lifts
+--                  lights it Glow)
 --   Display        per door, dark stone over the door head, as wide as the door, tagged DisplayTag with LiftCar; a
 --                  SurfaceGui toward the lobby with the labels Arrow, Number, Ko and En that LiftClient fills
 -- Mirror of studio/lifts/LiftBuild.luau in the project folder (ServerScriptService.DalbitLifts.LiftBuild).
@@ -33,19 +35,19 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local DalbitBuild = ServerStorage:WaitForChild("DalbitBuild")
 local Kit = require(DalbitBuild:WaitForChild("Kit"))
-local Walls = require(DalbitBuild:WaitForChild("Build"):WaitForChild("Walls"))
 
 local Plan, P, D, F = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish
 local L = Kit.Lifts
 
 local LiftBuild = {}
 
--- the world offset that slides leaf fully open: its own width along axis, away from the door's middle mid
+-- the world offset that slides leaf fully open: its own width and COPLANAR_SET along axis, away from the door's middle
+-- mid, so the open leaf's leading edge parks inside its jamb, never in the jamb's face (z-fighting)
 function LiftBuild.slide(leaf: BasePart, mid: Vector3, axis: Vector3): Vector3
 	local side = if (leaf.Position - mid):Dot(axis) >= 0 then 1 else -1
 	local along = leaf.CFrame:VectorToObjectSpace(axis)
 	local width = math.abs(along.X) * leaf.Size.X + math.abs(along.Y) * leaf.Size.Y + math.abs(along.Z) * leaf.Size.Z
-	return axis * side * width
+	return axis * side * (width + D.COPLANAR_SET)
 end
 
 -- the plan rect {x0, y0, x1, y1} between two x and two y in any order
@@ -107,11 +109,15 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number)
 	-- the arrival chime, a one-shot Lifts plays as the doors open
 	local chime = Kit.Audio.player(cab, L.Chime, false, false, "Chime")
 	Kit.Audio.wire(cab, chime, emitter)
-	-- the leaves, in the front wall's middle as the landing's are in theirs
+	-- the leaves, in the front wall's middle as the landing's are in theirs, meeting with no joint
 	local axis = Kit.world(0, 1, 0) - Kit.world(0, 0, 0)
-	local mid = Kit.world((s.front + s.frontIn) / 2, door.mid, z)
-	local _, leaves = Walls.door(m, "CarDoor", "closed", { axis = "y", c0 = s.frontIn, c1 = s.front }, door.a0, door.a1,
-		z, F.LiftDoor, { leaves = 2 })
+	local cx, t = (s.front + s.frontIn) / 2, D.LEAF_T
+	local mid = Kit.world(cx, door.mid, z)
+	local leaves = {}
+	for _, span in s.leaves do
+		table.insert(leaves,
+			Kit.box(m, "CarDoor", cx - t / 2, span[1], z, cx + t / 2, span[2], z + Plan.DOOR_H, F.LiftDoor))
+	end
 	for _, leaf in leaves do
 		leaf:SetAttribute("LiftCar", m.Name)
 		leaf:SetAttribute("LiftShut", cab.CFrame:ToObjectSpace(leaf.CFrame))
@@ -177,6 +183,7 @@ function LiftBuild.landing(folder: Instance, floor: string, doors)
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = a
 		a.Parent = panel
+		CollectionService:AddTag(panel, L.CallTag)
 		out.panels[b] = { part = panel, lamp = button, prompt = prompt }
 	end
 	local dp = L.Display

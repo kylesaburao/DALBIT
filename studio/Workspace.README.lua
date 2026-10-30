@@ -2594,14 +2594,20 @@ Landings        On every floor whose lobby is built: a brass call panel per
                 bank with a ProximityPrompt ("Call lift") and a lamp lit
                 while its call waits, and a dark-stone display over every
                 door: the car's floor, its arrow, the floor's Korean and
-                English names.
+                English names. No calls from inside a car: while a
+                player's LiftCar attribute is set, their client turns the
+                call panels' prompts (tagged LiftCall) off, and the
+                server ignores a call they trigger (DECISIONS 5o-33).
 Doors           The Building's LiftDoor leaves (not structural: section
                 17 item 9) and the cars' leaves are tagged LiftLeaf; each
                 client slides them from the cars' attributes on the
                 server clock; the server only switches their collision
-                while open, so NPCs walk through. Door times SlideTime;
-                Dwell open; a door line kept clear reopens them, at most
-                ReopenLimit times a closing.
+                while open, so NPCs walk through. A car's two leaves butt
+                at the door's middle, so a shut cab is light-tight; every
+                leaf slides its width plus COPLANAR_SET, its leading edge
+                parked inside the jamb, off the jamb's face (5o-33).
+                Door times SlideTime; Dwell open; a door line kept clear
+                reopens them, at most ReopenLimit times a closing.
 Dispatch        A hall call (the bank's panel) goes to the bank's
                 cheapest car by its time to the floor; car calls (the
                 HUD) add stops; each car serves the stops ahead in its
