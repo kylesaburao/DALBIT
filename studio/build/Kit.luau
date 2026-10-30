@@ -2641,13 +2641,6 @@ do
 	-- the lift lobbies (Plan LOBBY_*, J2)
 	d.LIFT_FRAME_W = d.MULLION -- the brass architrave round each lift door: a mullion's face
 	d.LIFT_FRAME_D = 2 * d.RECESS -- its stand off the lobby wall (restrooms.md §4: about 0.3 proud)
-	d.CALL_PANEL_W = 0.4       -- a call-button plate beside each lift door, on its core-door side
-	d.CALL_PANEL_H = 1         -- its height
-	d.CALL_PANEL_Z = Plan.COUNTER_Z -- its centre over the floor: a hand's height, the bar counter's
-	d.CALL_PANEL_SET = 0.5     -- its centre this far past the architrave's outer edge
-	d.CALL_BUTTON = 0.16       -- a call button (up, down), square, lit
-	d.INDICATOR_W = 1          -- the floor indicator over each lift door: width
-	d.INDICATOR_TEXT = 0.36    -- its digits' height
 	d.CONSOLE_Z = Plan.COUNTER_Z -- the lobby console's top: a host desk's height
 	d.CONSOLE_VASE_W = 0.6             -- the console's celadon vase, square
 	d.CONSOLE_VASE_H = 1               -- its height
@@ -2711,9 +2704,6 @@ Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the lobby planters' box, 
 Kit.Finish.PlanterLip = Kit.Palette.Brass
 Kit.Finish.PlanterSoil = Kit.Palette.Bark
 Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
-Kit.Finish.CallPanel = Kit.Palette.Hood             -- the call-button plates: matte black, as the indicators
-Kit.Finish.CallButton = Kit.Palette.Glow            -- lit buttons, low value
-Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators: matte black faces, Glow digits
 Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
 Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
 Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
