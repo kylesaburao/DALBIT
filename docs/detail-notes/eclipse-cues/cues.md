@@ -1,7 +1,9 @@
 # ECLIPSE cue times (measured, for the user's ear check)
 
-Cue data for the club rig's cue maps (see lag-report.txt). Nothing here is merged or in Kit yet. Times are
-TimePosition seconds of each track (the player's own clock, which the rig reads against the `Track` attribute).
+Cue data for the club rig's cue maps (see lag-report.txt). Each track's high-confidence string is its
+`Kit.ClubLife.Cues` entry, verbatim (`studio/club/tests/cues.luau` checks them; adding a track:
+`docs/ops/adding-music.md`). Times are TimePosition seconds of each track (the player's own clock, which the rig reads
+against the `Track` attribute).
 
 ## How it was measured
 
@@ -21,6 +23,8 @@ TimePosition seconds of each track (the player's own clock, which the rig reads 
   until the drop (a riser). Every list was checked against the 1 s mean timeline and 0.05 s views of the rms. A few
   entries (TechnoPulse 72.80, 76.10, 208.55, 227.70 and Minimal 142.20) were added or moved by hand after that check,
   and the confidence of 8 entries was set by hand.
+- The logger is `tools/log_relay.server.luau` and `tools/log_tracks.client.luau` with `tools/recv.py`; the automatic
+  part of the analysis is `tools/pick.py` (its rows, before the hand moves and confidences above).
 - jump = the mean rms over the 2 s after the cue (0.6 s guard) divided by the mean over the 2 s before. For a drop it
   is above 1, for a break below 1, for a burst the ratio into the burst.
 
@@ -45,7 +49,7 @@ advanced in step with the wired one (11.051 vs 11.051 at the end of the check).
 - break: the energy falls back (the first sample after the last loud kick hit; the kick or the bass drops out).
 - build: a riser before a drop or burst; informational only, always low confidence (short, 1 to 3 s).
 - burst: a short loud block of 1 to 2 s with quiet before and after.
-- confidence high: both the peak-hold and the mean rms change by a clear factor (about 1.6x or 0.62x or more) and the
+- confidence high: the peak-hold or the mean rms changes by a clear factor (about 1.6x or 0.62x or more) and the
   timeline agrees. Low: the step is gradual or small (a mid-energy shuffle), or the time was placed by eye.
 
 ## Cue lists as strings (all cues, and a high-confidence-only form)

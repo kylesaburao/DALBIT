@@ -37,3 +37,14 @@ luau-analyze clean, the offline tests passing; built and gated in your test plac
 ## 4. Questions and report
 Design questions go to the director as numbered questions with a recommendation. Report each item's commit and its Play result.
 ````
+
+## 5. Answers after the brief (the user, 2026-10-30)
+1. Event party music: ECLIPSE plays DarkTechno, DarkHouse and TechnoPulse; b3 picks 2-3 upbeat house tracks for the hall for the user to audition, ECLIPSE's set the fallback (rec).
+2. Loading screen: the LED wordmark on black glass (rec).
+3. The club fill (the user's own answer: "Every Dances, Extra Dancers, and more characters dressed in Rave, Clubbing attire"): every club NPC dances; extra event-only dancers; a new rave and clubbing look set (catalogue items, the Sonnet look-check). By b4 through a hook event mode calls.
+4. Reduce motion also zeroes ECLIPSE's camera shake (the director's call).
+5. Music controls for the hall, HWA and ECLIPSE only (the director's call).
+6. A new ECLIPSE track without a cue map warns and runs on the loudness detector (the user: "In general music should have the metadata generated; if it isn't, it should fall back to the old logic").
+7. The looks lean to nightlife (the user, 2026-10-30: "In general, Eclipse club NPCs should read more as Ravers and Clubbers. If that means you need to adjust the global and club ratio, do so. DALBIT is intended more for nightlife"): ECLIPSE always draws from the rave and clubbing look set; the house pool shifts to going-out evening wear; the street stays a city mix with some night-out looks. By b4 with item 3.
+   Refined (the user, 2026-10-30: "Upscale Nightlife"): polished going-out wear, sleek black, tailored pieces, statement jackets, designer-feeling club looks without brands; not grungy festival wear.
+8. The VIP dance spot (the user, 2026-10-30, a screenshot: "The middle standing area in the VIP section can also serve as a dancing platform for a smaller amount of NPCs"): 4-6 ClubLife dancers (rec), always, with more in event mode (rec), in the general club look (against rec: a VIP subset), on a lit floor inlay pulsing on the cue map (against rec: lighting only; a Building change). Dancers by b4, the inlay and its pulse by b3.

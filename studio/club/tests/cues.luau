@@ -1,14 +1,19 @@
--- Offline tests for ECLIPSE's cue maps (the pure module studio/club/ClubCues.luau). Run from the repo root:
+-- Offline tests for ECLIPSE's cue maps (the pure module studio/club/ClubCues.luau), and the release check's gate on
+-- the maps' data (docs/ops/release-check.md). Run from the repo root:
 --     luau studio/club/tests/cues.luau -a "$(cat studio/build/Kit.luau)" \
---       "$(cat docs/detail-notes/eclipse-cues/cues.md)"
--- The two arguments are the sources of Kit (its Kit.ClubLife.Cues strings) and of b4's measured cue lists; the test of
--- the real maps checks each Kit string against its track's "High confidence only (no builds)" string in cues.md and
--- its parsed count against that track's high-confidence rows other than builds. It prints one line per test and ends
--- with the totals; it exits with an error when a test fails. The lead, the seek jump and the other maps are the
--- tests' own (Kit.ClubLife.Client's shape, not its numbers), so the expectations don't move when Kit is tuned.
+--       "$(cat docs/detail-notes/eclipse-cues/cues.md)" "$(ls docs/detail-notes/eclipse-cues)"
+-- The three arguments are the sources of Kit (its Kit.ClubLife.Cues strings and Kit.Sound.Playlists.Eclipse), of b4's
+-- measured cue lists and the file names in their folder (the loudness logs, <key>.csv). The test of the real maps
+-- fails when a Cues key is not on ECLIPSE's playlist, when a Kit string is not its track's "High confidence only (no
+-- builds)" string in cues.md, when an entry doesn't read, or when its count is not that track's high-confidence rows
+-- other than builds. It warns (and passes) for a playlist track with no map, which plays on the rig's loudness
+-- detector, for a track with no log, and for a cues.md section or log of a key off the playlist; each message points
+-- to docs/ops/adding-music.md. It prints one line per test, the warnings, and ends with the totals; it exits with an
+-- error when a test fails. The lead, the seek jump and the other maps are the tests' own (Kit.ClubLife.Client's shape,
+-- not its numbers), so the expectations don't move when Kit is tuned.
 -- ClubRig's use of the result (the looks each list starts, the detector held off while a map is active) is not
 -- covered here.
-local kitSrc, cuesMd = ...
+local kitSrc, cuesMd, cueFiles = ...
 local ClubCues = require("../ClubCues")
 
 local passed, failed = 0, {}
@@ -294,8 +299,13 @@ test("a typo warns once per track key and map, naming the key and the entry", fu
 	truthy(#q.warnings == 0, table.concat(q.warnings, "|"))
 end)
 
-test("the real maps: each Kit string is cues.md's high-confidence string, every entry read", function()
-	truthy(kitSrc and cuesMd, "pass Kit.luau and cues.md source as arguments (see the header)")
+local GUIDE = "see docs/ops/adding-music.md"
+local warnings = {}
+
+test("the real maps: each Kit string is cues.md's high-confidence string, every entry read, every key on the playlist",
+	function()
+	truthy(kitSrc and cuesMd and cueFiles,
+		"pass Kit.luau, cues.md and the eclipse-cues folder's file names as arguments (see the header)")
 	local block = string.match(kitSrc, "\nKit%.ClubLife%.Cues = {\n(.-)\n}")
 	truthy(block, "no Kit.ClubLife.Cues table in Kit")
 	local kit = {}
@@ -304,31 +314,75 @@ test("the real maps: each Kit string is cues.md's high-confidence string, every 
 	end
 	local playlist = string.match(kitSrc, "\n\tEclipse = { (\"[^}]*\") },")
 	truthy(playlist, "no Kit.Sound.Playlists.Eclipse in Kit")
-	local tracks = 0
+	local files, onList, problems = {}, {}, {}
+	for name in string.gmatch(cueFiles, "[^\n]+") do
+		files[name] = true
+	end
+	local function problem(text: string)
+		table.insert(problems, text)
+	end
 	for key in string.gmatch(playlist, "\"(%w+)\"") do
-		tracks += 1
+		onList[key] = true
+		if not files[key .. ".csv"] then
+			table.insert(warnings, key .. ": no loudness log " .. key .. ".csv in docs/detail-notes/eclipse-cues; "
+				.. GUIDE)
+		end
+		local map = kit[key]
+		if not map or map == "" then
+			table.insert(warnings, key .. ": no cue map in Kit.ClubLife.Cues; it plays on the loudness detector until "
+				.. "mapped; " .. GUIDE)
+			continue
+		end
 		-- the track's section of cues.md: from its heading to the next heading
 		local section = string.match(cuesMd, "\n### " .. key .. "\n(.-)\n##")
 			or string.match(cuesMd, "\n### " .. key .. "\n(.*)$")
-		truthy(section, key .. ": no section in cues.md")
-		local high = string.match(section, "High confidence only %(no builds%): `\"([^\"]*)\"`")
-		truthy(high, key .. ": no high-confidence string in cues.md")
-		truthy(kit[key] == high, key .. ": Kit's string is not cues.md's")
+		local high = section and string.match(section, "High confidence only %(no builds%): `\"([^\"]*)\"`")
+		if not high then
+			problem(key .. ": has a cue map but no cues.md section with a high-confidence string")
+			continue
+		end
+		if map ~= high then
+			problem(key .. ": Kit.ClubLife.Cues string is not cues.md's high-confidence string (copy it verbatim)")
+		end
 		local rows = 0
 		for kind, confidence in string.gmatch(section, "\n| [%d%.]+ | (%a+) | (%a+) |") do
 			if confidence == "high" and kind ~= "build" then
 				rows += 1
 			end
 		end
-		local cues, bad = ClubCues.parse(kit[key])
-		truthy(#bad == 0, key .. ": unread entries " .. table.concat(bad, "|"))
-		truthy(rows > 0 and #cues == rows, key .. ": " .. #cues .. " cues, " .. rows .. " high-confidence rows")
+		local cues, bad = ClubCues.parse(map)
+		if #bad > 0 then
+			problem(key .. ": unread entries " .. table.concat(bad, "|"))
+		end
+		if #cues ~= rows then
+			problem(key .. ": " .. #cues .. " cues, " .. rows .. " high-confidence rows in cues.md's table")
+		end
 		print(string.format("      %s: %d cues", key, #cues))
 	end
-	truthy(tracks == 5, tracks .. " tracks on the playlist")
+	for key in kit do
+		if not onList[key] then
+			problem(key .. ": in Kit.ClubLife.Cues but not on Kit.Sound.Playlists.Eclipse (remove its map, or add the "
+				.. "track to the playlist)")
+		end
+	end
+	for key in string.gmatch(cuesMd, "\n### (%w+)\n") do
+		if not onList[key] then
+			table.insert(warnings, key .. ": a cues.md section for a track off the playlist; " .. GUIDE)
+		end
+	end
+	for name in files do
+		local key = string.match(name, "^(%w+)%.csv$")
+		if key and not onList[key] then
+			table.insert(warnings, name .. ": a loudness log for a track off the playlist; " .. GUIDE)
+		end
+	end
+	truthy(#problems == 0, table.concat(problems, "; ") .. "; " .. GUIDE)
 end)
 
-print(string.format("%d passed, %d failed", passed, #failed))
+for _, w in warnings do
+	print("WARN  " .. w)
+end
+print(string.format("%d passed, %d failed, %d warnings", passed, #failed, #warnings))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))
 end
