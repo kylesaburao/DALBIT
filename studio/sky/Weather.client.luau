@@ -6,7 +6,7 @@
 -- A carrier's emitter flies its particles along the carrier's look vector (EmissionDirection Front).
 -- Clouds: every bank emits at its Rate all the time, prefilled at start with a bank's worth of puffs; their colour
 -- follows the sky's ClockTime (set on this client by SkyCycle) between the keys in Clouds.Colors, by each key's
--- ClockTime (Keys), held past the first and the last.
+-- ClockTime (Keys), round the day: from the last key's through midnight to the first's.
 -- Rain: the level (RainLevel, 0..1, the same as the server's and the sounds') times each carrier's Rate. Drop
 -- carriers emit only within Rain.range of the camera (to the nearest point of the carrier). Streak and Portal
 -- carriers emit at any distance. A Terrain.Clouds overhead, made here unless the place has its own, takes
@@ -101,17 +101,18 @@ end
 table.sort(tints, function(a, b)
 	return a.t < b.t
 end)
+local DAY = v.Sun.day -- hours in ClockTime's loop
 local function tintAt(t)
-	if t <= tints[1].t then
-		return tints[1].color
-	end
 	for i = 2, #tints do
 		local a, b = tints[i - 1], tints[i]
-		if t <= b.t then
+		if t >= a.t and t <= b.t then
 			return a.color:Lerp(b.color, (t - a.t) / (b.t - a.t))
 		end
 	end
-	return tints[#tints].color
+	-- between the last key and the first, through midnight
+	local a, b = tints[#tints], tints[1]
+	local span = (b.t - a.t) % DAY
+	return a.color:Lerp(b.color, ((t - a.t) % DAY) / span)
 end
 
 -- the rain's carriers: {emitter, rate at full rain, part when it shows only near the camera, rate shown}

@@ -1,17 +1,18 @@
--- The dusk-to-night cycle's clock (phase 5d; docs/detail-notes/5d/time-of-day.md section 7), on the server: it
--- publishes Kit.Atmosphere and the context's sky values on ReplicatedStorage.SkySync (a Configuration), keeps the
--- one clock every client's SkyCycle runs from, plans the showers and takes the staff's chat commands. It never
+-- The day's clock (phase 5d, a 24 h day in 20 minutes; docs/detail-notes/5d/time-of-day.md section 7), on the
+-- server: it publishes Kit.Atmosphere and the context's sky values on ReplicatedStorage.SkySync (a Configuration),
+-- keeps the one clock every client's SkyCycle runs from, plans the showers and takes the staff's cues. It never
 -- touches Lighting or a part, so the saved place keeps today's look, Kit.Atmosphere.Keys.Golden, and neither
 -- snapshot changes.
 --
 -- Published: SkySync carries Kit.Atmosphere.Client as attributes (same names and values), and Keys, Segments and
--- Skip as child Configurations of the same names: a nested table is a nested Configuration (a list's entries named
+-- Sun as child Configurations of the same names: a nested table is a nested Configuration (a list's entries named
 -- by their index) and each value an attribute of its own name. It also carries the floor heights from Plan in world
 -- space, LowerTop (Plan.Z_LOWER_CEIL) and MainEye (Plan.Z_MAIN + Plan.AVATAR_H, a standing avatar's top, as Plan
 -- has no eye height), between which SkyCycle blends the lower floor's exposure into the main floor's. Every value is
 -- set before SkySync is parented, and every key is checked to carry Golden's groups and properties.
--- Moonrise (Kit.Atmosphere.Moonrise) is a child Configuration of early, late and fade, all ClockTimes: the server
--- turns fadeS into ClockTime at the pace of the segment the bracket falls in. Cues (Kit.Atmosphere.Cues) and Panel
+-- Moonrise (Kit.Atmosphere.Moonrise) and Moonset (its mirror about noon, by Sun) are child Configurations of early,
+-- late and fade, all ClockTimes: the server turns fadeS into ClockTime at the pace of the segment each bracket falls
+-- in. Cues (Kit.Atmosphere.Cues) and Panel
 -- (Kit.Atmosphere.Panel) are child Configurations too, for the sky panel, and the staff's RemoteEvent
 -- (Kit.Atmosphere.Staff.remote) is a child of SkySync (see Staff below).
 -- For the sky clients (ReplicatedStorage.DalbitSky), three more Configurations, each with what the server derives:
@@ -32,16 +33,16 @@
 --     portal under the soffit, slanting in so it lands Rain.Portal.reach in, its life the fall from Plan.Z_SOFFIT to
 --     Plan.Z_MAIN, so each ends on the floor or within the main slab (asserted).
 --
--- The clock: CycleStart is workspace:GetServerTimeNow() at start, so a client's place in the cycle is the server
--- time since CycleStart, modulo the period (the Segments' seconds, then the Skip's inS + holdS + outS): the same for
--- every player and a late joiner, with nothing sent per frame.
+-- The clock: CycleStart is workspace:GetServerTimeNow() at start (the cycle at Golden, its first key), so a client's
+-- place in the day is the server time since CycleStart, modulo the period (the Segments' seconds, which loop with
+-- no break): the same for every player and a late joiner, with nothing sent per frame. The segments are asserted
+-- to loop and their keys' ClockTimes to go once round the day.
 --
 -- Cues: the Cue attribute is the staff override. The server turns each new value into the clock attributes
 -- (CycleStart, HoldAt), which are all SkyCycle reads:
 --   Cycle (the default): run on the shared clock from CycleStart; from a hold, back to where the cycle is now.
---   Hold: freeze where it is (HoldAt). In the skip it holds on the nearer clear side instead: the skip's start
---     (NightEnd) before the switch, Golden after it.
---   Golden, Sunset, Blue, Night (each segment's `from` key): go to that key and hold.
+--   Hold: freeze where it is (HoldAt).
+--   Sunrise, Noon, Golden, Sunset, Blue, Night (Kit.Atmosphere.Jumps, each a key): go to that key and hold.
 --   Resume: rewrite CycleStart so the cycle carries on from where it is held; while it runs, nothing changes.
 -- Each applied cue sets CueFrom (where the cycle stood just before it) and CueAt (the server time), and each client
 -- eases from the look it showed to the new one over Kit.Atmosphere.Client.Ease seconds. An unknown value is put back.
@@ -49,8 +50,9 @@
 -- Rain: RainStart and RainEnd (server times) are the shower in force; ReplicatedStorage.DalbitSky.RainLevel turns
 -- them into the level every reader uses. RainCue (Rain.Cues) is the staff's rain override:
 --   Auto (the default): at each cycle's start (and again after a Resume) the server rolls Rain.chance; a shower
---     lasts Rain.length, starts no earlier than Rain.after past its key, and is dry (RainEnd + outS) before the
---     skip. While the sky is held (Hold or a key cue) none falls.
+--     lasts Rain.length, starts fading in no earlier than the Rain.night `from` key and is dry (RainEnd + outS) by
+--     its `to` key, so it falls only at night (the longest is asserted to fit). While the sky is held (Hold or a
+--     key cue) none falls.
 --   On: rain from now, with no end, held or not, until another rain cue.
 --   Off: dry, and this cycle's planned shower is dropped.
 -- Every Rain.tick seconds and on every cue the server reconciles RainStart and RainEnd with what should be falling,
@@ -64,8 +66,8 @@
 -- (ReplicatedStorage.DalbitSky.SkyPanel); a failed check at join is retried every Staff.retry seconds while they
 -- stay. Two ways in, both through one `request(player, attribute, value)`: the panel fires SkySync's RemoteEvent
 -- Staff.remote with ("Cue", a sky cue) or ("RainCue", a rain cue), and the chat commands (TextChatCommands under
--- TextChatService, Staff.commands) "/sky golden|sunset|blue|night|hold|resume|cycle" and "/rain auto|on|off",
--- case-insensitive. A request is dropped unless both are strings, it comes Staff.gap seconds or more after that
+-- TextChatService, Staff.commands) "/sky sunrise|noon|golden|sunset|blue|night|hold|resume|cycle" and
+-- "/rain auto|on|off", case-insensitive. A request is dropped unless both are strings, it comes Staff.gap seconds or more after that
 -- player's last, the player is staff and the value is one of that attribute's cues; then setCue or setRainCue.
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
@@ -85,8 +87,8 @@ local Context = require(DalbitContext:WaitForChild("Context"))
 local rainLevel = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("RainLevel"))
 
 local A = Kit.Atmosphere
-local skip = A.Skip
 local R = A.Rain
+local DAY = A.Sun.day -- hours in ClockTime's loop
 
 -- ---------------------------------------------------------------- the keys and the period
 -- every key carries Golden's groups and properties and no others, so a client can interpolate any two
@@ -106,35 +108,56 @@ for name, key in A.Keys do
 	sameShape(key, golden, name)
 end
 
--- each segment's start, seconds into the cycle, by its `from` key; cycleS: the segments' whole length
-local keyAt, cycleS = {}, 0
-for _, seg in A.Segments do
+-- each segment's start, seconds into the cycle, by its `from` key; period: the segments' whole length. The segments
+-- loop: each starts where the last ended, the last ends where the first starts.
+local keyAt, period = {}, 0
+for i, seg in A.Segments do
 	assert(A.Keys[seg.from] and A.Keys[seg.to], "Kit.Atmosphere.Segments: a key is missing")
-	keyAt[seg.from] = cycleS
-	cycleS += seg.seconds
+	local nextSeg = A.Segments[i % #A.Segments + 1]
+	assert(seg.to == nextSeg.from, "Kit.Atmosphere.Segments: " .. seg.to .. " doesn't lead on to " .. nextSeg.from)
+	keyAt[seg.from] = period
+	period += seg.seconds
 end
-local switchS = cycleS + skip.inS + skip.holdS / 2 -- the switch, at the middle of the cloud's hold
-local period = cycleS + skip.inS + skip.holdS + skip.outS
-
--- the moonrise in ClockTime: the bracket, and fadeS seconds turned into ClockTime at the pace of the segment the
--- bracket falls in, every fade inside that segment (so a jump to its keys never lands in one)
-local moon = A.Moonrise
-local moonrise = nil
+-- the hours from ClockTime a forward to b, through midnight
+local function ahead(a, b)
+	return (b - a) % DAY
+end
+-- the ClockTimes round the day add up to one day, so each segment runs forward
+local hours = 0
 for _, seg in A.Segments do
-	local c0, c1 = A.Keys[seg.from].ClockTime, A.Keys[seg.to].ClockTime
-	if moon.early >= c0 and moon.late <= c1 then
-		local fade = moon.fadeS * (c1 - c0) / seg.seconds
-		assert(moon.early - fade >= c0 and moon.late + fade <= c1,
-			"Kit.Atmosphere.Moonrise: a fade reaches past the " .. seg.from .. " to " .. seg.to .. " segment")
-		moonrise = { early = moon.early, late = moon.late, fade = fade }
-	end
+	hours += ahead(A.Keys[seg.from].ClockTime, A.Keys[seg.to].ClockTime)
 end
-assert(moonrise, "Kit.Atmosphere.Moonrise: the bracket falls in no one segment")
+assert(math.abs(hours - DAY) < 1e-6, "Kit.Atmosphere.Segments: the keys' ClockTimes don't go once round the day")
 
--- a shower's earliest start, seconds into the cycle; the longest must still be dry before the skip
-assert(keyAt[R.after.key], "Kit.Atmosphere.Rain.after: " .. tostring(R.after.key) .. " starts no segment")
-local rainFrom = keyAt[R.after.key] + R.after.seconds
-assert(rainFrom + R.length.max + R.outS <= cycleS, "Kit.Atmosphere.Rain: the longest shower isn't dry before the skip")
+-- The moonrise and its mirror, the moonset, in ClockTime: each bracket, and fadeS seconds turned into ClockTime at
+-- the pace of the segment the bracket falls in, every fade inside that segment (so a jump to its keys never lands
+-- in one).
+local function bracket(name, early, late)
+	for _, seg in A.Segments do
+		local c0 = A.Keys[seg.from].ClockTime
+		local span = ahead(c0, A.Keys[seg.to].ClockTime)
+		local a, b = ahead(c0, early), ahead(c0, late)
+		if a <= b and b <= span then
+			local fade = A.Moonrise.fadeS * span / seg.seconds
+			assert(a - fade >= 0 and b + fade <= span,
+				"Kit.Atmosphere.Moonrise: the " .. name .. "'s fade reaches past the " .. seg.from .. " to " .. seg.to
+					.. " segment")
+			return { early = early, late = late, fade = fade }
+		end
+	end
+	error("Kit.Atmosphere.Moonrise: the " .. name .. "'s bracket falls in no one segment")
+end
+local moonrise = bracket("moonrise", A.Moonrise.early, A.Moonrise.late)
+local sun = A.Sun
+local moonset = bracket("moonset", sun.rise + sun.set - A.Moonrise.late, sun.rise + sun.set - A.Moonrise.early)
+
+-- the night, seconds into the cycle: a shower fades in from its start at the earliest and is dry by its end; the
+-- longest must fit
+local night = R.night
+assert(keyAt[night.from] and keyAt[night.to] and keyAt[night.from] < keyAt[night.to],
+	"Kit.Atmosphere.Rain.night: its keys don't run forward within the cycle")
+local rainFrom, rainBy = keyAt[night.from], keyAt[night.to]
+assert(rainFrom + R.length.max + R.outS <= rainBy, "Kit.Atmosphere.Rain: the longest shower doesn't fit the night")
 
 -- ---------------------------------------------------------------- the world frames the sky clients need
 local origin = Kit.world(0, 0, 0)
@@ -412,8 +435,8 @@ local function fill(c, tbl)
 end
 fill(config, A.Client)
 fill(config, {
-	Keys = A.Keys, Segments = A.Segments, Skip = skip, City = city, Clouds = clouds, Rain = rain,
-	Cues = A.Cues, Panel = A.Panel, Moonrise = moonrise,
+	Keys = A.Keys, Segments = A.Segments, City = city, Clouds = clouds, Rain = rain,
+	Cues = A.Cues, Panel = A.Panel, Moonrise = moonrise, Moonset = moonset, Sun = sun,
 })
 
 -- the server's own attributes, each named in Kit.Atmosphere.Attributes
@@ -437,16 +460,17 @@ local function position(now)
 	return holdAt or (now - start) % period
 end
 
+-- the sky cues: the Jumps (each a key), then the others
+local skyCues = {}
+for _, key in A.Jumps do
+	assert(keyAt[key], "Kit.Atmosphere.Jumps: " .. key .. " starts no segment")
+	table.insert(skyCues, key)
+end
+for _, cue in A.Cues do
+	table.insert(skyCues, cue)
+end
 local function known(cue)
-	if keyAt[cue] then
-		return true
-	end
-	for _, c in A.Cues do
-		if c == cue then
-			return true
-		end
-	end
-	return false
+	return table.find(skyCues, cue) ~= nil
 end
 
 -- The staff override's one entry point for the sky: `request` below calls it once the sender and the cue pass.
@@ -461,13 +485,7 @@ local function apply(cue)
 	if cue == A.Cues.cycle then
 		holdAt = nil
 	elseif cue == A.Cues.hold then
-		if from < cycleS then
-			holdAt = from
-		elseif from < switchS then
-			holdAt = cycleS -- the skip's start: NightEnd, clear
-		else
-			holdAt = keyAt[A.Segments[1].from] -- the cycle's start: Golden
-		end
+		holdAt = from
 	elseif cue == A.Cues.resume then
 		if holdAt then
 			start = now - holdAt
@@ -512,7 +530,7 @@ local function wanted(now)
 		planned = false
 		if rng:NextNumber() < R.chance then
 			local len = rng:NextNumber(R.length.min, R.length.max)
-			local from = rng:NextNumber(rainFrom, cycleS - R.outS - len)
+			local from = rng:NextNumber(rainFrom, rainBy - R.outS - len)
 			planned = { from = from, to = from + len }
 		end
 	end
@@ -697,13 +715,6 @@ for _, p in Players:GetPlayers() do
 	task.spawn(joined, p)
 end
 
-local skyCues = {}
-for _, seg in A.Segments do
-	table.insert(skyCues, seg.from)
-end
-for _, cue in A.Cues do
-	table.insert(skyCues, cue)
-end
 -- what a request may set: SkySync's attribute, its cues, and the one entry point that sets it
 local targets = {
 	Cue = { cues = skyCues, set = setCue },

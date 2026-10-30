@@ -1,32 +1,29 @@
--- The dusk-to-night cycle (phase 5d; docs/detail-notes/5d/time-of-day.md), on each client: from
+-- The day (phase 5d, a 24 h day in 20 minutes; docs/detail-notes/5d/time-of-day.md), on each client: from
 -- ReplicatedStorage.SkySync (ServerScriptService.DalbitSky.Sky publishes it from Kit.Atmosphere) it works out where
--- the cycle stands and sets Lighting, its Atmosphere, Sky, SunRaysEffect and ColorCorrectionEffect locally, so
--- nothing replicates and the saved place stays at Golden.
+-- the day stands and sets Lighting, its Atmosphere, Sky and SunRaysEffect locally, so nothing replicates and the
+-- saved place stays at Golden.
 --
--- Where the cycle stands: the server time since CycleStart, modulo the period (the Segments' seconds, then the
--- skip's inS + holdS + outS), or HoldAt while held. In a segment, every value is its `from` key's interpolated into
--- its `to` key's by how far the segment has run (numbers linearly, colours by Color3:Lerp; ClockTime with them, so
--- it is the same as interpolating by ClockTime). In the skip, the look is NightEnd's until the middle of the hold
--- and Golden's after it, under the cloud and the dip: the cloud rises over inS, holds for holdS and clears over
--- outS, taking Skip.Cloud's properties to their targets; the dip goes down over dipS to the switch and back over
--- dipS after it, taking Skip.Dip's.
+-- Where the day stands: the server time since CycleStart, modulo the period (the Segments' seconds, which loop), or
+-- HoldAt while held. In a segment, every value is its `from` key's interpolated into its `to` key's by how far the
+-- segment has run (numbers linearly, colours by Color3:Lerp; ClockTime with them, forward through midnight, so it
+-- is the same as interpolating by ClockTime).
 -- The floor: the camera's height gives a weight from 0 below LowerTop (the lower floor) to 1 above MainEye (the
 -- main floor and outside); with no camera it is 1. ExposureCompensation runs from LowerExposure to the look's by
--- it; the cloud is scaled by it and the dip by its complement, so the club never fogs and the main floor never
--- blinks, and the stair blends the two.
--- The moonrise: the engine switches the moon's light on at once, at full strength, somewhere in Moonrise's early..late
--- (ClockTimes), so Brightness is 0 across that bracket and eases (smoothstep) back to the look's over `fade` either
--- side of it. It goes by the ClockTime shown, so it holds under every cue: a hold inside it stays dark, a jump to
--- Night (past it) or an ease through it passes it softly, and the skip jumps the clock past it behind the cloud.
+-- it, so the lower floor keeps its tuned exposure at every hour and the stair blends the two.
+-- The moonrise and the moonset: the engine switches the moon's light on (and off) at once, at full strength,
+-- somewhere in Moonrise's (Moonset's) early..late (ClockTimes), so Brightness is 0 across each bracket and eases
+-- (smoothstep) back to the look's over `fade` either side of it. It goes by the ClockTime shown, so it holds under
+-- every cue: a hold inside a bracket stays dark, a jump to a key (never in a fade) or an ease through it passes it
+-- softly.
 -- Rain: the rain level (RainLevel, 0..1) times the floor's weight takes the look by Rain.Shift (added) and
 -- Rain.Scale (multiplied at full rain), so a shower greys and dims the main floor and outside, never the club.
--- Cues: when CueAt changes, the look eases from the one shown to the new one over Ease seconds; a client that
--- joins during an ease starts it from the look at CueFrom.
+-- Cues: when CueAt changes, the look eases from the one shown to the new one over Ease seconds (ClockTime the
+-- shorter way round the day); a client that joins during an ease starts it from the look at CueFrom.
 -- Each group of values is set on the instance of its name's class, the Lighting service or Lighting's first child
--- of that class; one that is missing is left alone. A property no key sets (ColorCorrection's Brightness) rests at
+-- of that class; one that is missing is left alone. A property the rain changes that no key sets would rest at
 -- the instance's own value, read before the first write.
--- It updates every UpdateInterval seconds, and every frame while the skip or an ease runs or the camera moves
--- between the floors. SkySync's values are read again after any of its attributes changes.
+-- It updates every UpdateInterval seconds, and every frame while an ease runs or the camera moves between the
+-- floors. SkySync's values are read again after any of its attributes changes.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSky.SkyCycle. Mirror of studio/sky/SkyCycle.client.luau in
 -- the project folder.
 local Lighting = game:GetService("Lighting")
@@ -40,19 +37,17 @@ local sync = ReplicatedStorage:WaitForChild("SkySync")
 
 -- ---------------------------------------------------------------- the published values
 local v -- SkySync's values
-local segments, cycleS, switchS, period
+local segments, period, DAY
 local function load()
 	v = read(sync)
-	-- the Segments in order (their Configurations are named by index), and the cycle's times derived from them
-	segments, cycleS = {}, 0
+	-- the Segments in order (their Configurations are named by index), and the period, their whole length
+	segments, period = {}, 0
 	while v.Segments[tostring(#segments + 1)] do
 		local seg = v.Segments[tostring(#segments + 1)]
 		table.insert(segments, seg)
-		cycleS += seg.seconds
+		period += seg.seconds
 	end
-	local skip = v.Skip
-	switchS = cycleS + skip.inS + skip.holdS / 2 -- the switch, at the middle of the cloud's hold
-	period = cycleS + skip.inS + skip.holdS + skip.outS
+	DAY = v.Sun.day
 end
 load()
 
@@ -87,30 +82,33 @@ local function mix(a, b, k)
 	return a:Lerp(b, k) -- a Color3, the only other kind of value
 end
 
--- the look t seconds into the cycle: a key's ClockTime and groups, with how far in the cloud and the dip are
+-- ClockTime a carried by k toward b: forward through midnight, or (nearer) the shorter way round; in 0..DAY
+local function forward(a, b, k)
+	return (a + (b - a) % DAY * k) % DAY
+end
+local function nearer(a, b, k)
+	local d = (b - a) % DAY
+	if d > DAY / 2 then
+		d -= DAY
+	end
+	return (a + d * k) % DAY
+end
+
+-- the look t seconds into the cycle: a key's ClockTime and groups
 local function lookAt(t)
 	local keys = v.Keys
-	if t < cycleS then
-		local into = t
-		for _, seg in segments do
-			if into < seg.seconds then
-				local look = mix(keys[seg.from], keys[seg.to], into / seg.seconds)
-				look.cloud, look.dip = 0, 0
-				return look
-			end
-			into -= seg.seconds
+	local into = t
+	for _, seg in segments do
+		if into < seg.seconds then
+			local a, b = keys[seg.from], keys[seg.to]
+			local k = into / seg.seconds
+			local look = mix(a, b, k)
+			look.ClockTime = forward(a.ClockTime, b.ClockTime, k)
+			return look
 		end
+		into -= seg.seconds
 	end
-	local skip = v.Skip
-	local look = table.clone(keys[if t < switchS then segments[#segments].to else segments[1].from])
-	local s = t - cycleS
-	if s < skip.inS then
-		look.cloud = smooth(s / skip.inS)
-	else
-		look.cloud = 1 - smooth((s - skip.inS - skip.holdS) / skip.outS)
-	end
-	look.dip = 1 - smooth(math.abs(t - switchS) / skip.dipS)
-	return look
+	return table.clone(keys[segments[1].from]) -- the period's end is its start
 end
 
 -- ---------------------------------------------------------------- applying a look
@@ -154,13 +152,6 @@ local function each(out, changes, how)
 	end
 end
 
--- take out's values toward `targets` (group -> property -> value) by k
-local function toward(out, targets, k)
-	each(out, targets, function(base, value)
-		return mix(base, value, k)
-	end)
-end
-
 local function apply(look, w, r)
 	-- the look's groups, copied so the published tables are never written
 	local out = {}
@@ -169,9 +160,6 @@ local function apply(look, w, r)
 			out[group] = table.clone(props)
 		end
 	end
-	local skip = v.Skip
-	toward(out, skip.Cloud, look.cloud * w)
-	toward(out, skip.Dip, look.dip * (1 - w))
 	local rain = v.Rain
 	if rain and r * w > 0 then
 		local k = r * w
@@ -184,10 +172,11 @@ local function apply(look, w, r)
 	end
 	local l = out[Lighting.ClassName]
 	l.ExposureCompensation = mix(v.LowerExposure, l.ExposureCompensation, w)
-	-- the moonrise: the light's strength 0 across the measured switch, eased to and from it over `fade`
-	local moon = v.Moonrise
+	-- the moonrise and the moonset: the light's strength 0 across each switch, eased to and from it over `fade`
 	local c = look.ClockTime
-	l.Brightness *= smooth(math.max(moon.early - c, c - moon.late, 0) / moon.fade)
+	for _, moon in { v.Moonrise, v.Moonset } do
+		l.Brightness *= smooth(math.max(moon.early - c, c - moon.late, 0) / moon.fade)
+	end
 	Lighting.ClockTime = look.ClockTime
 	for group, props in out do
 		local inst = target(group)
@@ -239,10 +228,12 @@ RunService.Heartbeat:Connect(function()
 		end
 	end
 	local w = floorWeight()
-	if k or t >= cycleS or w ~= lastW or os.clock() - lastAt >= v.UpdateInterval then
+	if k or w ~= lastW or os.clock() - lastAt >= v.UpdateInterval then
 		local look = lookAt(t)
 		if k then
+			local clock = nearer(easeFrom.ClockTime, look.ClockTime, k)
 			look = mix(easeFrom, look, k)
+			look.ClockTime = clock
 		end
 		apply(look, w, rainLevel(sync, now))
 		shown, lastW, lastAt = look, w, os.clock()
