@@ -33,3 +33,8 @@ Notes in docs/detail-notes/5d/ on your branch. Report to the director: the bug d
    3. ECLIPSE's SW corner: **a wall speaker** on the west wall at about plan (146, 99), aimed east, the twin of the service bar's BarSpeaker, with an 8th emitter at its aim. b3 adds `CLUB_SW_SPEAKER` to render_plan.py on `5d` in its own marked block (the director's call), with both checks passing, and rebases before merging.
    4. Playlists: **server shuffle, synced** (one AudioPlayer per zone; the server publishes the track and its start time; a later player DJ uses the same call).
    b3's own calls stand: one club box owner (Kit.clubBox), and UMBRA's bookcase door added to ClubMuffle.
+2. 5d round 2, the dusk-to-night cycle (the user, 2026-10-30; b3's docs/detail-notes/5d/time-of-day.md on `5d` 70cf3e9; the keyframes Golden 17.65 (today's frozen Lighting), Sunset 18.05, Blue 18.45, Night 19.25, applied per client from a server clock, accepted as proposed):
+   5. City lights: **wake up floor by floor** (rec): 30% of the window panels lit at golden hour, the rest by floor line and tower from 17.75 to 18.45; crowns, bridges and halls from 18.10.
+   6. Night: **moonlit plus about 400 stars** (against rec: no stars); Brightness 0.8 at blue hour and 0.5 at night, soft moon shadows.
+   7. Loop: **about 38 minutes, then a 20-second cloud bank** through the junction that clears on golden hour; a short brightness dip on the lower floor (rec).
+   8. The test window (transient Lighting changes, all restored, nothing saved) is in scope under the standing yes: b3 runs it when it holds the place (the director's call; no question for the user).
