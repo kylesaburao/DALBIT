@@ -382,6 +382,7 @@ Kit.Detail = {
 	WORDMARK_TEXT = 0.44,   -- "달빛 DALBIT" text height on the plate
 	WORDMARK_PPS = 50,      -- wordmark SurfaceGui pixels per stud: sharp text at close range
 	WORDMARK_LIGHT = 1,     -- wordmark SurfaceGui LightInfluence: the text is lit like the plate
+	SIGN_FONT = Enum.Font.GothamMedium, -- the house's sign and UI type: the wordmark, ECLIPSE's plaque and photo wall, the dance HUD
 	WORDMARK_WASH_D = 0.6,  -- wordmark washer light (Kit.Light.WordmarkWash) out from the plate face
 	WORDMARK_DESK_Z = 2.2,  -- plate centre above the floor on the host desk front
 	WORDMARK_CORE_Z = 6.5,  -- plate centre above the floor on the core's south face: above head height
@@ -1422,8 +1423,8 @@ Kit.ClubLife = {
 	Tick = 0.2,                 -- seconds between crowd updates
 	WaypointReach = 2,          -- the next waypoint within this
 	ProgressMin = 1,            -- studs gained that count as progress
-	BlockedTime = 3,            -- seconds without progress before a re-plan
-	Replans = 2,                -- re-plans before trying another seat or spot
+	BlockedTime = 2.5,          -- seconds without progress before a re-plan
+	Replans = 1,                -- re-plans before trying another seat or spot: a blocked walker switches within a few seconds
 	TargetTries = 3,            -- seats or spots tried before the reset
 	WalkTimeout = 45,           -- seconds a walk may take before the reset onto its goal
 	SeatChoice = 6,             -- a random pick among this many nearest free seats
@@ -1436,12 +1437,12 @@ Kit.ClubLife = {
 	AvoidStep = 3,              -- the sidestep round a player
 	NpcHeft = 3,                -- NPC part density over its material's own: a player's push moves one a little, never flings it
 	DriftGap = { 6, 14 },       -- seconds between a dancer's drifts across the floor (the user: "walk a bit")
-	DriftReach = { 4, 8 },      -- studs to the spot a drift picks: the next spot or the one past it (SpotSpacing 4)
+	-- DriftReach (set below from SpotSpacing): studs to the spot a drift picks, the next spot or the one past it
 	DriftSpeed = 3,             -- a slow drift, under half the WalkSpeed stroll, so the dance reads over it
-	DriftTimeout = 6,           -- seconds a drift or ease-back may take: 8 studs at DriftSpeed is under 3, doubled
+	DriftTimeout = 6,           -- seconds a drift or ease-back may take: about twice the longest drift at DriftSpeed
 	SettleTime = 1.5,           -- seconds a dancer pushed SpotReach off its spot waits before easing back
 	FaceResponsiveness = 10,    -- the dancer's AlignOrientation: turns to face the DJ in about half a second
-	FaceJitter = 40,            -- degrees a dancer may face off the DJ
+	FaceJitter = 20,            -- degrees a dancer may face off the DJ: still reads as facing the decks
 	Fade = 0.3,                 -- seconds a track fades in or out
 	Dances = { "Bounce", "TwoStep", "ArmSway", "FistPump", "Shuffle", "Jump", "Spin", "HandsUpWave" },
 	Favourites = { "Bounce", "TwoStep", "ArmSway" }, -- the easy grooves the dancers favour
@@ -1464,15 +1465,16 @@ Kit.ClubLife = {
 		ShakeMove = 0.0575,   -- camera offset at full strength, studs
 		ShakeFreq = 9,        -- Hz of the jitter's direction: a buzz, not a sway
 		ShakeSwellMin = 0.4,  -- the beat pulse's scale in quiet passages (1 at full swell), so they still pulse
-		ShakeDrop = 2,        -- a drop's jolt against one beat's pulse: ShakeAngle x 2 at full
+		ShakeDrop = 2,        -- a drop's jolt against one beat's pulse, a multiple of ShakeAngle and ShakeMove
 		ShakeDropDecay = 0.6, -- seconds a drop's jolt takes to fade
 		-- the bass beat (ClubRig's Beat attribute, from the club set's spectrum)
 		BeatHz = 150,         -- the top of the kick and bass band summed for onsets
 		BeatFast = 0.03,      -- seconds, the fast average: follows a kick's attack
 		BeatSlow = 0.4,       -- seconds, the slow average: about one beat of baseline
 		BeatRatio = 1.4,      -- an onset when the fast average is this many times the slow one
-		BeatGap = 0.25,       -- seconds between onsets at least (caps them at 240 BPM)
+		BeatGap = 0.25,       -- seconds between onsets at least: faster than any club tempo, so no real kick is dropped
 		BeatDecay = 0.12,     -- seconds the Beat pulse takes to fade: a crisp pulse
+		SpectrumTopHz = 24000, -- the top of AudioAnalyzer:GetSpectrum()'s evenly spaced bins (half its 48 kHz sample rate)
 		-- the dance HUD (DanceHud), in ECLIPSE's own look (docs/detail-notes/6e-hud-design.md)
 		SliderMin = 0.5,      -- the speed slider's range and step (the user's 0.5x to 2x)
 		SliderMax = 2,
@@ -1495,7 +1497,7 @@ Kit.ClubLife = {
 		PanelPadding = 20,    -- inside the panel on every side, so nothing crowds its hairline
 		SectionGap = 16,      -- between the panel's sections (header, moves, DANCE/STOP, SPEED, SHAKE); an LED rule at the middle of some
 		RowGap = 8,           -- between chips in the move grid and between rows inside a section
-		MoveColumns = 2,      -- the move grid's columns: the 8 moves in 4 rows
+		MoveColumns = 2,      -- the move grid's columns: two chips fit the panel's width
 		ChipHeight = 36,      -- every chip, DANCE and STOP: a usable touch target
 		ChipPaddingX = 12,    -- at least this each side of a chip's text; the chips are sized from the longest move name
 		ChipTextSize = 14,    -- the chips' uppercase names: "HANDS-UP WAVE" fits one line
@@ -1520,5 +1522,11 @@ Kit.ClubLife = {
 -- the HUD's random DANCE mode changes move as often as the club's dancers do (MoveChange, seconds)
 Kit.ClubLife.Client.RandomMin = Kit.ClubLife.MoveChange[1]
 Kit.ClubLife.Client.RandomMax = Kit.ClubLife.MoveChange[2]
+-- a drift goes to the next pit spot or the one past it
+Kit.ClubLife.DriftReach = { Kit.ClubLife.SpotSpacing, 2 * Kit.ClubLife.SpotSpacing }
+-- the HUD's type is the house's sign type
+Kit.ClubLife.Client.Font = Kit.Detail.SIGN_FONT
+-- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
+Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
 
 return Kit

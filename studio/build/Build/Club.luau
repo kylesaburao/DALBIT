@@ -987,7 +987,7 @@ local function plaque(m, axis, a0, a1, c, out, zp, hh, text, textH, face)
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = P.Invisible.Transparency
 	label.Text = text
-	label.Font = Enum.Font.GothamMedium
+	label.Font = Kit.Detail.SIGN_FONT
 	label.TextSize = textH * D.PLAQUE_PPS
 	label.TextColor3 = F.ClubLine[2]
 	label.Parent = gui
@@ -1274,7 +1274,7 @@ function Club.photoWall(m, axis, a0, a1, c, out, zFloor, z1, f, light)
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = P.Invisible.Transparency
 	label.Text = "ECLIPSE"
-	label.Font = Enum.Font.GothamMedium
+	label.Font = Kit.Detail.SIGN_FONT
 	label.TextSize = D.PHOTO_TEXT * D.PLAQUE_PPS
 	label.TextColor3 = f.halo[2]
 	label.Parent = gui

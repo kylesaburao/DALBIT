@@ -1,16 +1,16 @@
 -- Player dancing in ECLIPSE (phase 6e, README section 17): a dance button that shows only while the
 -- local character's HumanoidRootPart is in the club (inside ClubMin..ClubMax and not inside the vestibule
--- VestibuleMin..VestibuleMax, checked every CheckInterval seconds); it opens a panel with the 8 moves, a
+-- VestibuleMin..VestibuleMax, checked every CheckInterval seconds); it opens a panel with the moves (the Dances attribute), a
 -- DANCE chip for random mode (a random uploaded move, then a different one every RandomMin..RandomMax
 -- seconds, like the club's dancers; picking a move, STOP, tapping DANCE again or anything that stops a
 -- dance ends it), a STOP chip, a speed slider (SliderMin..SliderMax in SliderStep steps) and a
 -- camera-shake slider (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local
 -- player's attribute ClubShakeScale or, unset, ShakeSliderDefault) that sets ClubShakeScale (a number; 0 is
 -- no shake; ClubShake reads it). Both sliders come from one helper and look alike. A move plays looped at
--- Action priority on the character's Animator and keeps playing while walking; jumping, leaving the club or
+-- Action priority on the character's Animator and keeps playing while walking; jumping, sitting, leaving the club or
 -- respawning stops it. A dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
 -- Look (ECLIPSE's own language, docs/detail-notes/6e-hud-design.md): near-black glass in the club's Black,
--- thin LedWhite hairlines like the halo's glow lines and the door's LED frame, the plaque's GothamMedium in
+-- thin LedWhite hairlines like the halo's glow lines and the door's LED frame, the plaque's font in
 -- quiet uppercase with tracked headings, and UvViolet as the one accent, for the active state only. The
 -- button is an eclipse: a dark disc with a thin bright rim that breathes with the club's Swell like the
 -- halo's glow (from the halo's own GlowMin on the ClubRig script); with no Rig streamed in it stays full.
@@ -36,17 +36,19 @@ local function cfg(name: string): any
 	return life:GetAttribute(name)
 end
 
--- The 8 dances in picker order: Anim_<key> attribute, display name.
-local MOVES = {
-	{ "Bounce", "Bounce" },
-	{ "TwoStep", "Two-step" },
-	{ "ArmSway", "Arm sway" },
-	{ "FistPump", "Fist pump" },
-	{ "Shuffle", "Shuffle" },
-	{ "Jump", "Jump" },
-	{ "Spin", "Spin" },
-	{ "HandsUpWave", "Hands-up wave" },
+-- Display names for dances whose name reads better spaced or hyphenated; any other shows its own name.
+local LABELS: { [string]: string } = {
+	TwoStep = "Two-step",
+	ArmSway = "Arm sway",
+	FistPump = "Fist pump",
+	HandsUpWave = "Hands-up wave",
 }
+
+-- The dances in picker order (the Dances attribute, comma-joined): Anim_<key> attribute, display name.
+local MOVES = {}
+for _, name in string.split(cfg("Dances"), ",") do
+	table.insert(MOVES, { name, LABELS[name] or name })
+end
 
 local clubMin: Vector3, clubMax: Vector3 = cfg("ClubMin"), cfg("ClubMax")
 local vestMin: Vector3, vestMax: Vector3 = cfg("VestibuleMin"), cfg("VestibuleMax")
@@ -62,7 +64,7 @@ local dimAlpha: number = cfg("DisabledTransparency")
 local hairAlpha: number = cfg("HairlineTransparency")
 local activeFill: number = cfg("ActiveFillTransparency")
 local fade = TweenInfo.new(cfg("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local FONT = Enum.Font.GothamMedium -- the ECLIPSE plaque's and photo wall's font (Build.Club)
+local FONT: Enum.Font = cfg("Font") -- the ECLIPSE plaque's and photo wall's font
 local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills, ECLIPSE's halo and corona forms
 
 local function animId(key: string): number
@@ -571,6 +573,11 @@ local function bind(character: Model)
 	humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	animator = (humanoid :: Humanoid):WaitForChild("Animator") :: Animator
 	table.insert(charConnections, (humanoid :: Humanoid).Jumping:Connect(function(active)
+		if active then
+			stopDance()
+		end
+	end))
+	table.insert(charConnections, (humanoid :: Humanoid).Seated:Connect(function(active)
 		if active then
 			stopDance()
 		end
