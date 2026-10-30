@@ -256,7 +256,7 @@ cfg.AgentHeight, cfg.FloorExclude = Plan.AVATAR_H, {}
 local groups = SG.scan(workspace.Dalbit.Building, C)
 local by, out = {}, {}
 for _, g in groups do
-	local ty = (string.match(g.key, "[^.]+$") or g.key):match("^%a+")
+	local ty = g.key:match(".*%.(%a+)") or g.key:match("^%a+")
 	local row = by[g.zone .. " " .. ty] or { groups = 0, seats = 0, noApproach = {}, noServe = {} }
 	by[g.zone .. " " .. ty] = row
 	row.groups += 1
@@ -983,7 +983,11 @@ local SG = require(SSS.DalbitNpcs.SeatGroups)
 local NW = require(SSS.DalbitNpcs.NpcWalk)
 local SAMPLE = 6 -- seats per zone and type; set math.huge for every seat (several minutes)
 local cfg = table.clone(C)
+-- the floor raycasts ignore the NPCs and every player's character (the player may stand on the arrival point)
 cfg.AgentHeight, cfg.FloorExclude = Plan.AVATAR_H, { house, crowd }
+for _, plr in game.Players:GetPlayers() do
+	if plr.Character then table.insert(cfg.FloorExclude, plr.Character) end
+end
 -- the one write: hold the three swing doors open for the test (Life does the same for its walks); restored below
 -- (door_* counters and 'set onto' warnings during this minute may be S's doing, not Life's)
 local held = {}
@@ -994,13 +998,12 @@ end
 task.wait(Kit.Detail.SWING_TIME + C.DoorSettle)
 local arrivals = { [L.MAIN] = Plan.ARRIVAL_MAIN, [L.LOWER] = Plan.ARRIVAL_LOWER }
 local function floorPt(p, z)
-	local hit = workspace:Raycast(Kit.world(p[1], p[2], z + Plan.AVATAR_H), Vector3.new(0, -2 * Plan.AVATAR_H, 0))
-	return hit and hit.Position or Kit.world(p[1], p[2], z)
+	return NW.floorUnder(Kit.world(p[1], p[2], z), Plan.AVATAR_H, cfg) or Kit.world(p[1], p[2], z)
 end
 local stat, fails = {}, {}
 local picked = {}
 for _, g in SG.scan(building, C) do
-	local ty = (string.match(g.key, "[^.]+$") or g.key):match("^%a+")
+	local ty = g.key:match(".*%.(%a+)") or g.key:match("^%a+")
 	local k = g.zone .. " " .. ty
 	picked[k] = picked[k] or {}
 	for _, s in g.seats do
