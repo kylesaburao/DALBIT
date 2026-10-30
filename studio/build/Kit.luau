@@ -275,7 +275,8 @@ Kit.Light = {
 	Trough = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 12 },
 	CaseGlow = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 6, Shadows = false },
 	Lamp = { class = "PointLight", Brightness = 1.2, Range = 8 },
-	-- core and stair (the shaft's face is its side's)
+	-- core and stair (the shaft's face is its side's); LobbyCeiling is a district shophouse's lit lobby ceiling
+	-- (Shophouse), the lift halls have their own fill (Kit.LiftHall)
 	LobbyCeiling = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24 },
 	Shaft = { class = "SurfaceLight", Brightness = 0.6, Range = 16 },
 	-- lower floor
@@ -2032,8 +2033,7 @@ Kit.Detail.COPLANAR_SET = 2 * Kit.Detail.COPLANAR_TOL
 -- never coplanar
 Kit.Detail.INLAY_STEP = Kit.Detail.COPLANAR_SET
 
--- ======== phase 5c3, Build/Dining: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
--- (section start)
+-- ======== phase 5c3, Build/Dining: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) =-- (section start)
 -- Main-floor dining (Build.Dining): its finish roles, each an existing Palette entry (one, DiningWear, an entry's
 -- material in another's colour, as ShaftCore and Onggi compose), and its sizes, each with its reason, derived where
 -- it relates to an existing value.
@@ -2683,13 +2683,6 @@ do
 	-- the lift lobbies (Plan LOBBY_*, J2)
 	d.LIFT_FRAME_W = d.MULLION -- the brass architrave round each lift door: a mullion's face
 	d.LIFT_FRAME_D = 2 * d.RECESS -- its stand off the lobby wall (restrooms.md §4: about 0.3 proud)
-	d.CALL_PANEL_W = 0.4       -- a call-button plate beside each lift door, on its core-door side
-	d.CALL_PANEL_H = 1         -- its height
-	d.CALL_PANEL_Z = Plan.COUNTER_Z -- its centre over the floor: a hand's height, the bar counter's
-	d.CALL_PANEL_SET = 0.5     -- its centre this far past the architrave's outer edge
-	d.CALL_BUTTON = 0.16       -- a call button (up, down), square, lit
-	d.INDICATOR_W = 1          -- the floor indicator over each lift door: width
-	d.INDICATOR_TEXT = 0.36    -- its digits' height
 	d.CONSOLE_Z = Plan.COUNTER_Z -- the lobby console's top: a host desk's height
 	d.CONSOLE_VASE_W = 0.6             -- the console's celadon vase, square
 	d.CONSOLE_VASE_H = 1               -- its height
@@ -2753,9 +2746,6 @@ Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the lobby planters' box, 
 Kit.Finish.PlanterLip = Kit.Palette.Brass
 Kit.Finish.PlanterSoil = Kit.Palette.Bark
 Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
-Kit.Finish.CallPanel = Kit.Palette.Hood             -- the call-button plates: matte black, as the indicators
-Kit.Finish.CallButton = Kit.Palette.Glow            -- lit buttons, low value
-Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators: matte black faces, Glow digits
 Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
 Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
 Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
@@ -4844,6 +4834,42 @@ for _, name in {
 } do
 	Kit.Atmosphere.Panel[name] = Kit.ClubLife.Client[name]
 end
+=======
+-- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track of the club's playlist, by its
+-- Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
+-- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst. Each is
+-- published as the client attribute CueMap_<key>, so retiming needs no rebuild; an empty map leaves the track to the
+-- rig's loudness detector. Each string is b4's measured "High confidence only (no builds)" list, verbatim from
+-- docs/detail-notes/eclipse-cues/cues.md (studio/club/tests/cues.luau checks them against it); its low-confidence
+-- rows and builds wait for the user's check in Play.
+Kit.ClubLife.Cues = {
+	MusicEclipse = "11.65 break, 16.05 drop, 27.65 break, 32.05 drop, 60.00 break, 64.05 drop, 91.65 break, 96.05 drop, 119.65 break, 160.05 drop, 187.65 break, 192.05 drop, 219.65 break, 224.05 break",
+	EclipseDarkTechno = "42.90 break, 47.25 drop, 74.35 break, 78.70 drop, 106.10 break, 110.20 drop, 133.35 break, 141.65 drop, 164.85 break, 236.10 drop, 263.20 break, 267.55 drop, 290.75 break, 299.05 drop, 322.25 break, 330.50 drop, 362.60 break",
+	EclipseDarkHouse = "31.60 drop, 54.85 break, 63.10 drop, 90.20 break, 94.55 drop, 117.75 break, 126.05 drop, 149.20 break, 186.30 break, 189.00 drop, 212.20 break, 220.45 drop, 243.65 break, 251.95 drop, 275.15 break, 283.40 drop, 299.30 break",
+	EclipseTechnoPulse = "11.10 break, 15.25 drop, 28.25 break, 30.50 drop, 41.55 break, 45.70 drop, 56.75 break, 60.95 drop, 76.10 burst, 83.80 burst, 91.35 drop, 117.60 break, 121.75 drop, 137.70 break, 144.50 burst, 152.05 drop, 163.10 break, 167.25 drop, 178.30 break, 182.40 drop, 193.40 break, 197.50 drop, 208.55 break, 212.65 drop, 223.60 break, 227.70 burst, 229.55 break, 235.25 drop, 246.25 break, 250.35 drop, 296.75 break",
+	EclipseMinimalTechno = "27.45 break, 30.25 drop, 58.10 break, 60.45 drop, 86.85 break, 90.60 drop, 105.65 drop, 137.65 break, 143.25 burst, 147.00 burst, 150.75 drop, 206.95 break, 210.75 drop, 217.90 break",
+}
+for key in Kit.ClubLife.Cues do
+	assert(table.find(Kit.Sound.Playlists.Eclipse, key), "Kit.ClubLife.Cues." .. key .. ": not on ECLIPSE's playlist")
+end
+for _, key in Kit.Sound.Playlists.Eclipse do
+	Kit.ClubLife.Client["CueMap_" .. key] = Kit.ClubLife.Cues[key] or ""
+end
+-- how far the lasers' fan (and the heads' burst opening) has opened when a cue's moment comes: a quarter, where it
+-- reads as on (docs/detail-notes/eclipse-cues/lag-report.txt)
+Kit.ClubLife.CueOpen = 0.25
+-- seconds ahead of its time a cue's burst starts to rise: the fan rises linearly over a flash gap (1 / FLASH_MAX_RATE)
+-- shown through a cosine ease, so it reaches CueOpen this long after the burst starts. A drop's instant parts (its
+-- flashes, the wash cut) wait for the time itself
+Kit.ClubLife.Client.CueLead = math.acos(1 - 2 * Kit.ClubLife.CueOpen) / math.pi / Kit.Detail.FLASH_MAX_RATE
+-- seconds the player's TimePosition may stray from a frame's advance before the cue reader takes it for a jump (a seek
+-- or a loop) and skips the cues it passed: half the smallest seek MusicSync makes (Kit.Sound.Sync.tolerance), far over
+-- a frame's drift
+Kit.ClubLife.Client.SeekJump = Kit.Sound.Sync.tolerance / 2
+-- seconds either side of a burst cue's time in which the rig's detector starts no peak of its own: a peak's burst and
+-- the cooldown after it (CLUB_BURST_HOLD + CLUB_BURST_COOL), the detector's own least spacing between two peaks, so a
+-- cued burst never doubles with a detected one and elsewhere the detector's peaks run
+Kit.ClubLife.Client.CuePeakWindow = Kit.Detail.CLUB_BURST_HOLD + Kit.Detail.CLUB_BURST_COOL
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
@@ -5052,9 +5078,81 @@ do
 	Kit.Atmosphere.Panel.Teleports = table.concat(keys, ",")
 	Kit.Atmosphere.Panel.TeleportLabels = table.concat(labels, ",")
 end
--- the cab's ceiling light, on its Glow diffuser: the lobby ceiling's, so the cab reads as lit as the lobby it opens
--- onto (its Range reaches the floor from the lobby's taller ceiling, so from the cab's too)
-Kit.Light.LiftCar = table.clone(Kit.Light.LobbyCeiling)
+-- the cab's ceiling light, on its Glow diffuser: Brightness 1.5, so the cab reads as a lit box against the dim lift
+-- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (DOOR_H + CarHead), puts the cab floor well
+-- inside the light's falloff; shadows on (Kit.light's default)
+Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24 }
+
+-- The lift halls (G, 150, 151 and 181; brief 13 item 23): dramatic and dim. A dim fill from the ceiling slab keeps
+-- the floor walkable (Core.floor); tight warm spots, shadows on, pick out each lift door and the floor in front of it
+-- (Core.floor, so every hall), and the floor number plate, the console's vase and the planters (Circulation.lobby,
+-- 150 and 151). The exit sign and the call buttons glow on their own (Neon) and take no light. Each spot hangs from a
+-- hidden carrier on the ceiling (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry
+-- (LOBBY_H, DOOR_H, LIFT_DOOR and the pieces' sizes). Brightnesses are starting values, set at the halls' look in
+-- the place.
+Kit.LiftHall = {}
+local LH = Kit.LiftHall
+-- the darkest floor value: the dimmest ceiling fill (a SurfaceLight's Brightness under the frozen Lighting's ambient)
+-- at which a hall's dark stone floor still reads, so a guest crosses it without missing a step or an edge and the
+-- spots' pools stand out of it: as the HWA walkways' downlights (HwaWalkDown), which light a dark floor that guests
+-- only cross
+LH.DARKEST_FLOOR = 0.5
+-- a spot's target lies this fraction of its Range away: a SpotLight fades to nothing at its Range, so a target at
+-- four fifths of it still gets a pool that reads (an HWA downlight meets its floor at the same fraction)
+LH.REACH = 0.8
+-- a spot's centre over the hall's floor: its carrier's top against the ceiling's underside
+LH.MOUNT_Z = Plan.LOBBY_H - Kit.Detail.CARRIER_T / 2
+-- a door spot's set-out from the lift leaves' hall face: as far out as the ceiling stands over the door head, so the
+-- beam comes down the leaves steeply, under the floor indicator over the head, onto the floor at their foot
+LH.DOOR_SET = Plan.LOBBY_H - Plan.DOOR_H
+-- the sign spot's set-out from the floor number plate's face: the mount's height over the plate's middle, so it
+-- shines at the plate 45 degrees down, its reflection thrown to the floor and not at a guest reading it
+LH.SIGN_SET = LH.MOUNT_Z - Kit.Detail.WORDMARK_CORE_Z
+-- the full angle in degrees of a cone that spans `width` at `dist` along its axis
+local function cone(width, dist)
+	return math.deg(2 * math.atan(width / 2 / dist))
+end
+local doorReach = math.sqrt(LH.DOOR_SET ^ 2 + LH.MOUNT_Z ^ 2) -- a door spot to the door's foot
+local signReach = math.sqrt(2) * LH.SIGN_SET -- the sign spot to the plate's middle, 45 degrees down
+local vaseReach = LH.MOUNT_Z - Kit.Detail.CONSOLE_Z -- the vase spot down to the console's top
+-- the fill (one per hall, the ceiling slab's): the darkest floor value; Range 24, the tested reach for this ceiling,
+-- puts the floor (LOBBY_H down) well inside the falloff, where a Range of LOBBY_H leaves it black; shadows on, so
+-- the benches and planters ground themselves
+Kit.Light.LiftHallFill = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = LH.DARKEST_FLOOR,
+	Range = 24 }
+-- the door spot (one per lift door), aimed at the door's foot on the leaves' face (Front, its carrier turned to look
+-- there): Brightness 2, the hall's brightest, as the doors are what a guest looks for, and under a grill hood's
+-- (HoodLight), the house's brightest pools; Angle just spans the door's width (LIFT_DOOR) at its foot, so the pool
+-- runs up the leaves and onto the floor in front and the jambs stay dark; Range puts the foot at REACH of it
+Kit.Light.LiftDoorSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = 2,
+	Range = doorReach / LH.REACH, Angle = cone(Plan.LIFT_DOOR, doorReach) }
+-- the sign spot on the floor number plate (Front, aimed at its middle): the picture light's Brightness, so the
+-- plaque reads without glare; Angle spans the plate's width (SIGN_W) at its middle; Range puts the middle at REACH
+Kit.Light.LiftSignSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = Kit.Light.PictureLight.Brightness,
+	Range = signReach / LH.REACH, Angle = cone(Kit.Detail.SIGN_W, signReach) }
+-- the vase spot, straight down over the console's vase: the picture light's Brightness, a small accent; Angle spans
+-- the console's depth (LOBBY_CONSOLE_D) at its top, so the vase, its flowers and a disc of the stone top are lit and
+-- the wall behind only grazed; Range puts the top at REACH of it
+Kit.Light.LiftVaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.PictureLight.Brightness,
+	Range = vaseReach / LH.REACH, Angle = cone(Plan.LOBBY_CONSOLE_D, vaseReach) }
+-- the planter spot, straight down over a planter: the picture light's Brightness, so the dark foliage reads; Angle
+-- spans the planter (LOBBY_PLANTER) at its foot, so the shrub and the lip are lit and the floor round it stays dark;
+-- Range puts the foot at REACH of it
+Kit.Light.LiftPlanterSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
+	Brightness = Kit.Light.PictureLight.Brightness, Range = LH.MOUNT_Z / LH.REACH,
+	Angle = cone(Plan.LOBBY_PLANTER, LH.MOUNT_Z) }
+
+-- A lift hall spot of fixture type `kind` (Kit.Light) into m, on a hidden carrier (CARRIER_T square, not queryable)
+-- centred on world point `from`: turned to look at world point `to` (the spot's Face is Front), or, without `to`,
+-- square to the world (its Face is Bottom: straight down, a line CFrame.lookAt cannot turn to). Returns the carrier.
+function LH.spot(m, kind, from, to)
+	local t = Kit.Detail.CARRIER_T
+	local c = Kit.boxAt(m, kind, 0, 0, 0, t, t, t, 0, Kit.Palette.Invisible, { decor = true, CastShadow = false })
+	c.CFrame = to and CFrame.lookAt(from, to) or CFrame.new(from)
+	c.CanQuery = false
+	Kit.light(c, kind)
+	return c
+end
 
 -- The Sky Garden (phase 5o, SkyGarden.luau): dusk light, warm, dim and short. About 30 fixtures in all.
 -- a bollard's lens beside a walk: a pool on the paving about a walk wide; too small to throw a shadow worth its cost

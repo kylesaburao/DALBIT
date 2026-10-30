@@ -459,6 +459,10 @@
             "Disabled": false
           },
           "$ignoreUnknownInstances": true
+        },
+        "ClubCues": {
+          "$path": "studio/club/ClubCues.luau",
+          "$ignoreUnknownInstances": true
         }
       },
       "DalbitLifts": {
