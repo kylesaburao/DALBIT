@@ -1,0 +1,83 @@
+# Adding music
+
+Open when a music track is added to or removed from a zone's playlist (`Kit.Sound.Playlists`: Dj, Dining, Hwa,
+Umbra, Eclipse). Every ECLIPSE track also gets a cue map: the drop, break and burst times its light rig fires on.
+A track with no map still plays; the rig runs it on its loudness detector, which trails the music (the fallback is in
+`studio/build/Build/ClubRig.client.luau`, the "Cue maps" comment at its head: "A track with no map ... keeps the
+detector"). The cues test warns about every unmapped track; mapping it is the normal step.
+
+## 1. Choose the track and check it loads
+
+- **Licensed library audio only**: the Creator Store library creators listed in
+  `docs/detail-notes/5d/audio-candidates.md`, "Method" (also how to search them). No user uploads and nothing of our
+  own. Pick from title, album, genre and length; no script can hear a track.
+- **It loads and reads its TimeLength.** A track that doesn't load within `Kit.Sound.Sync.loadTimeout` is dropped
+  from its zone for the server's life (`studio/sound/Playlists.luau`). Check in TestPlace (never DALBIT;
+  [studio-mcp.md](studio-mcp.md)) once its Kit entry and playlist key (section 2) are at TestPlace's commit: run the
+  logger of section 3 with `KEYS` set to the track's key and read its "loaded" line (true and a TimeLength); for a
+  non-ECLIPSE track, stop Play there.
+
+## 2. Kit, the audition list and the user's ear
+
+1. **`Kit.Sound.Assets` entry** (`studio/build/Kit.luau`, with the playlist tracks): the key is the zone's prefix and a
+   short name (`DjAfterhours`, `EclipseDarkTechno`). Fields: `id`; `name`, the store title with the library and
+   artist in brackets; `why`, what it brings to the zone; `volume`, the zone's other tracks' (read it from their
+   entries; HWA's is `HWA_MUSIC`). `lowpass` is for ambience, not music.
+2. **Playlist entry**: append the key to `Kit.Sound.Playlists.<Zone>`. Never put it first: the first key names the
+   player Build builds and its fader, so changing it is a Building rebuild ([build.md](build.md)).
+3. **[audio-audition.md](audio-audition.md)**: a row in the zone's table: the name as in Kit, the store link
+   `https://create.roblox.com/store/asset/<id>`, the TimeLength in whole seconds, "`<Zone>` playlist".
+4. **The user's audition, by ear**: the user plays the store link and hears it in Play, and decides. Ask through
+   [questions.md](questions.md). A rejected track comes out by section 5.
+
+## 3. ECLIPSE: the cue map
+
+The data and its format are in `docs/detail-notes/eclipse-cues/` (README.md; cues.md, "How it was measured" and
+"Kinds and confidence"). The tools are in its `tools/` folder, each with a header on how to run it.
+
+1. **Log it.** A Sonnet subagent in TestPlace, with TestPlace's worktree checked out at your commit
+   ([studio-mcp.md](studio-mcp.md), "The test places"). On this machine: `recv.py` into an empty scratch folder.
+   Start Play; run `log_relay.server.luau` (Server; it must return "true 200"), then `log_tracks.client.luau`
+   (Client) with `KEYS` set to the new keys. It returns at once and the tracks play in parallel, so the run takes the
+   longest track's TimeLength plus the load; poll `get_console_output` for "ALL DONE" with short calls, then stop
+   Play. Note each TimeLength from the "loaded" lines. Copy each `<key>.csv` into `docs/detail-notes/eclipse-cues/`.
+2. **Pick the cues**: `python3 docs/detail-notes/eclipse-cues/tools/pick.py docs/detail-notes/eclipse-cues/<key>.csv
+   --title "<name>" --length <TimeLength>` prints the track's cues.md section: the table and both strings. It is a
+   draft: drops at the first loud kick, breaks just after the last, builds always low confidence.
+3. **Write cues.md**: paste the section under "Cue lists as strings"; check each row against the levels (cues.md's
+   "How it was measured"); move, add or set a row's confidence by hand with a note, and keep both strings equal to
+   the table. Only high-confidence drops, breaks and bursts go to Kit; builds and low rows stay out until the light
+   check.
+4. **`Kit.ClubLife.Cues.<key>`**: the "High confidence only (no builds)" string, copied verbatim.
+5. **Offline tests**, from the repo root: the cues test (section 4), `python3 studio/gates/tests/build_mock_test.py`
+   (ALL PASS) and `luau-analyze` on what you changed.
+6. **The light check, by eye and ear**: the user, in Play in ECLIPSE (TestPlace at your commit), while the track
+   plays (the set's player's `Track` attribute names the playing track). If drops
+   feel late, use the build rows' times for them; confirmed low rows go high; wrong rows go. Each change is made in
+   cues.md first (table, both strings, a note), then copied to Kit.
+
+## 4. Merge, and before a save or publish
+
+Merge into main ([merge-and-record.md](merge-and-record.md)). Rojo writes Kit and the sound and club scripts into
+DALBIT at once ([rojo.md](rojo.md)). Playlists and cue maps are runtime data, read when a server starts, so there is
+no Building rebuild unless a zone's first key changed.
+
+**The gate**, run from the repo root before the user saves or publishes ([release-check.md](release-check.md),
+section 0):
+
+    luau studio/club/tests/cues.luau -a "$(cat studio/build/Kit.luau)" \
+      "$(cat docs/detail-notes/eclipse-cues/cues.md)" "$(ls docs/detail-notes/eclipse-cues)"
+
+It must end `ALL PASS`. It fails on a `Kit.ClubLife.Cues` key that is not on ECLIPSE's playlist, a Kit string that is
+not its cues.md high-confidence string, an entry that doesn't read, or a count that differs from cues.md's
+high-confidence rows. It prints `WARN` for an ECLIPSE track with no map (it ships on the detector), a track with no
+`<key>.csv`, and a cues.md section or log of a key off the playlist. Review every warning: an unmapped track ships
+only by choice. Each new track also has its audition row and the user's yes.
+
+## 5. Removing a track
+
+The reverse: its key from the playlist (if it is the first key, the next one becomes the built player: a rebuild),
+its `Kit.Sound.Assets` entry unless another zone uses it (search Kit for the key), and its audition row. For ECLIPSE
+also its `Kit.ClubLife.Cues` entry, its `<key>.csv` and its cues.md section. Kit asserts at load that every cue map
+is on the playlist, so a map left behind stops every script that requires Kit; the gate catches it offline. Then the
+tests and the merge as above.
