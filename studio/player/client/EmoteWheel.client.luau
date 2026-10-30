@@ -198,8 +198,8 @@ names(button, cfg("ButtonKo"), cfg("ButtonEn"))
 lit(button, false)
 button.disc.Parent = gui
 
--- the button's place among the right-edge discs: its index in Kit.Display.EdgeButtons among the discs this player has
--- (only the staff disc comes and goes: the Player attribute StaffAttribute, as the sky panel's), re-placed when that
+-- the button's place among the right-edge discs: its position in Kit.Display.EdgeButtons among the discs this player has,
+-- that many steps above the dance disc's spot (only the staff disc comes and goes: the Player attribute StaffAttribute, as the sky panel's), re-placed when that
 -- changes and when the viewport does
 local EDGE = string.split(look("EdgeButtons"), ",")
 local STAFF = cfg("StaffAttribute")
@@ -211,7 +211,7 @@ local function rescale()
 	local slot = Wheel.slot(EDGE, "Emote", { Staff = player:GetAttribute(STAFF) == true })
 	button.disc.Visible = slot ~= nil
 	button.disc.Size = UDim2.fromOffset(size, size)
-	button.disc.Position = UDim2.new(1, -cfg("ScreenMargin") * s, 0.5, ((slot or 0) - cfg("EdgeTop")) * step)
+	button.disc.Position = UDim2.new(1, -cfg("ScreenMargin") * s, 0.5, -(slot or 0) * step)
 end
 rescale()
 player:GetAttributeChangedSignal(STAFF):Connect(rescale)
