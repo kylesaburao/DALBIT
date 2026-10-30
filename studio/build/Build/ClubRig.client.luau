@@ -54,8 +54,9 @@
 -- lands on the time itself: a drop cue's burst (the lasers, the heads' opening and beams) rises from CueLead ahead and
 -- its flashes, wash cut and count come on the time; a burst cue starts a peak's burst CueLead ahead; a break cue ends
 -- the drop and the burst on its time (the rig has no look of its own for falling energy); a build cue does nothing.
--- The detector then starts no drop or peak of its own, while the level, the motion, the swell and the Beat still
--- follow the music. A track with no map (or before those values are here) keeps the detector.
+-- The detector then starts no drop of its own, and no peak if the map has a burst cue (a map without one leaves the
+-- peaks to it), while the level, the motion, the swell and the Beat still follow the music. A track with no map (or
+-- before those values are here) keeps the detector.
 -- Motion runs on a frame-time clock that drifts toward workspace:GetServerTimeNow() over ClockResync seconds,
 -- so every player sees about the same scan and a clock re-sync never steps it; the heads ease toward their
 -- targets (HeadEase) under a speed cap per frame (dt), taking whichever of the two equivalent pan and tilt
@@ -373,11 +374,11 @@ RunService.RenderStepped:Connect(function(dt)
 	-- passed; its cues act under "Music" only, without the detector's settling and cooldowns (those guard its own
 	-- guesses; the flashes keep their FlashMaxRate cap)
 	local life = ReplicatedStorage:FindFirstChild("ClubLife")
-	local mapped = false
+	local holdDrops, holdPeaks = false, false
 	if music and life and life:GetAttribute("CueLead") then
 		local track, pos, lead = music:GetAttribute("Track"), music.TimePosition, life:GetAttribute("CueLead")
 		local early, due
-		early, due, mapped = ClubCues.step(cueReader, track, track and life:GetAttribute("CueMap_" .. track), pos,
+		early, due, holdDrops, holdPeaks = ClubCues.step(cueReader, track, track and life:GetAttribute("CueMap_" .. track), pos,
 			cuePos, dt * music.PlaybackSpeed, lead, life:GetAttribute("SeekJump"))
 		cuePos = pos
 		if cue == "Music" then
@@ -400,16 +401,16 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end
-	-- a drop may start, on a track with no cue map, once the slow average has settled (joining mid-set is not a drop)
+	-- a drop may start, unless the track's cue map holds drops off, once the slow average has settled (joining mid-set is not a drop)
 	-- and after the cooldown
 	local settled = clock > dropSlow and clock > dropUntil + dropCool
-	if cue == "Music" and not mapped and settled and slow > quiet and fast > slow * dropRatio then
+	if cue == "Music" and not holdDrops and settled and slow > quiet and fast > slow * dropRatio then
 		startDrop()
 	end
-	-- a peak may start, on a track with no cue map, once the slow average has settled and BurstCool after the last
-	-- peak's burst ended
+	-- a peak may start, unless the track's cue map holds peaks off (it has a burst cue), once the slow average has
+	-- settled and BurstCool after the last peak's burst ended
 	local peakReady = clock > dropSlow and clock > peakUntil + burstCool
-	if cue == "Music" and not mapped and peakReady and fast > slow * burstRatio and swellLift > burstSwell then
+	if cue == "Music" and not holdPeaks and peakReady and fast > slow * burstRatio and swellLift > burstSwell then
 		startPeak()
 	end
 	-- the burst: a drop (or a mapped drop's rise), or a peak (the lasers fire on it)
