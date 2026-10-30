@@ -30,7 +30,7 @@ local NEON = Enum.Material.Neon
 local DAY, NIGHT = "day", "night" -- a fader's DayNight.sound attribute (Kit.Atmosphere.DayNight)
 
 -- ---------------------------------------------------------------- lights
-local parts = {} -- part -> {at, lights = {Light}, neon = {material, color} or nil, on}
+local parts = {} -- part -> {at, lights = {Light}, neon = {material, color, reflectance} or nil, on}
 
 local function showPart(part, item, on)
 	item.on = on
@@ -40,6 +40,7 @@ local function showPart(part, item, on)
 	if item.neon then
 		part.Material = if on then item.neon.material else OFF_MATERIAL
 		part.Color = if on then item.neon.color else DN.Off.Color
+		part.Reflectance = if on then item.neon.reflectance else DN.Off.Reflectance
 	end
 end
 
@@ -61,7 +62,7 @@ local function addPart(part)
 	end
 	local item = { at = at, lights = lights, on = nil }
 	if part.Material == NEON then
-		item.neon = { material = part.Material, color = part.Color }
+		item.neon = { material = part.Material, color = part.Color, reflectance = part.Reflectance }
 	end
 	parts[part] = item
 	showPart(part, item, hours.lit(at, Lighting.ClockTime))

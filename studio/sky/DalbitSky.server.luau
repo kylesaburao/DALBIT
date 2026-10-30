@@ -32,8 +32,8 @@
 --     streak falls over the plate above Plan.Z_DECK_BOT (asserted). Portal: a strip outside each open end of the
 --     portal under the soffit, slanting in so it lands Rain.Portal.reach in, its life the fall from Plan.Z_SOFFIT to
 --     Plan.Z_MAIN, so each ends on the floor or within the main slab (asserted).
---   DayNight: Kit.Atmosphere.DayNight (the outdoor lights on the day) with `off` as Off, its Material by name and its
---     Color; the street's hour is checked to be no earlier than City's full_by key, so the city wakes down to the
+--   DayNight: Kit.Atmosphere.DayNight (the outdoor lights on the day) with `off` as Off, its Material by name, its
+--     Color and its Reflectance; the street's hour is checked to be no earlier than City's full_by key, so the city wakes down to the
 --     street.
 --
 -- The clock: CycleStart is workspace:GetServerTimeNow() at start (the cycle at Golden, its first key), so a client's
@@ -205,7 +205,7 @@ do
 	assert(DN.kinds[DN.street] >= fullBy.ClockTime,
 		"Kit.Atmosphere.DayNight: the street lights before ContextPlan.CITY." .. city.full_by)
 	dayNight = { tag = DN.tag, attribute = DN.attribute, kinds = DN.kinds, sound = DN.sound, fade = DN.fade,
-		Off = { Material = DN.off[1].Name, Color = DN.off[2] } }
+		Off = { Material = DN.off[1].Name, Color = DN.off[2], Reflectance = DN.off.Reflectance or 0 } }
 end
 
 -- ---------------------------------------------------------------- the cloud deck
