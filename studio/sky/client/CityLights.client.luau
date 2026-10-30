@@ -21,7 +21,7 @@
 -- found) toward City.Glow.Color (Context.Finish.NightGlow) as the ClockTime runs from Glow.from to Glow.to (the Blue
 -- and Night keys), and back over their dawn mirrors, in Glow.steps steps, so the panels are recoloured only when the
 -- step changes. Like Transparency, only on this client.
--- Script (RunContext Client) at ReplicatedStorage.DalbitSky.CityLights. Mirror of studio/sky/CityLights.client.luau
+-- Script (RunContext Client) at ReplicatedStorage.DalbitSky.CityLights. Mirror of studio/sky/client/CityLights.client.luau
 -- in the project folder.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

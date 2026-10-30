@@ -5055,7 +5055,7 @@ Kit.Lifts = {
 		Transparency = 0.1,     -- the panel's dark stone, nearly opaque
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
 	},
-	-- the ride's camera rumble (LiftClient, studio/lifts/Rumble.luau): the local player's view only, while their root
+	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
 	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's
 	-- strength is the ride's length over RideFar's, so the 150 and 151 hop rumbles at RideNear / RideFar of a far ride
 	Rumble = {

@@ -1,4 +1,4 @@
--- Offline tests for ECLIPSE's cue maps (the pure module studio/club/ClubCues.luau), and the release check's gate on
+-- Offline tests for ECLIPSE's cue maps (the pure module studio/club/client/ClubCues.luau), and the release check's gate on
 -- the maps' data (docs/ops/release-check.md). Run from the repo root:
 --     luau studio/club/tests/cues.luau -a "$(cat studio/build/Kit.luau)" \
 --       "$(cat docs/detail-notes/eclipse-cues/cues.md)" "$(ls docs/detail-notes/eclipse-cues)"
@@ -14,7 +14,7 @@
 -- ClubRig's use of the result (the looks each list starts, the detector held off while a map is active) is not
 -- covered here.
 local kitSrc, cuesMd, cueFiles = ...
-local ClubCues = require("../ClubCues")
+local ClubCues = require("../client/ClubCues")
 
 local passed, failed = 0, {}
 

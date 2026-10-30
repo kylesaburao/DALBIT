@@ -263,7 +263,7 @@ The likely cause of the failures:
    true → true, which replicates as no change.
 2. The client's copy runs about 0.03 to 0.09 s behind the server. It reaches the old track's end at about the same
    moment and stops itself. When that local stop lands before the new Asset arrives, nothing tells it to play again.
-3. `studio/sound/MusicSync.client.luau` line 17 returns early when `not player.IsPlaying`, and the TrackStart handler
+3. `studio/sound/client/MusicSync.client.luau` line 17 returns early when `not player.IsPlaying`, and the TrackStart handler
    (line 46) never calls `Play()`. A stopped client player therefore loads the new asset and stays silent until a
    later change happens to restart it.
 
