@@ -15,10 +15,18 @@ local function model(parent, name)
 	return m
 end
 
+local koreanChair -- defined below, after the cushion it reuses
+
 -- Chair centred on plan (cx, cy), facing plan yaw `yaw` (0 faces north), standing on
 -- zFloor: seat (a Seat) with its top at zSeat, back up to zBackTop, base under the seat; all in
--- `finish` (default Oak).
-function Furniture.chair(parent, name, cx, cy, yaw, zFloor, zSeat, zBackTop, finish)
+-- `finish` (default Oak). kind (phase 5c2; default the 3-part chair above): "korean" or "korean_arm",
+-- the Korean modern chair (A1, A2) with finishes f (see koreanChair below); `finish` is then unused.
+function Furniture.chair(parent, name, cx, cy, yaw, zFloor, zSeat, zBackTop, finish, kind, f)
+	if kind == "korean" or kind == "korean_arm" then
+		local m = model(parent, name)
+		koreanChair(m, cx, cy, yaw, zFloor, zSeat, zBackTop, f, kind == "korean_arm")
+		return m
+	end
 	finish = finish or P.Oak
 	local m = model(parent, name)
 	local fx, fy = -math.sin(math.rad(yaw)), math.cos(math.rad(yaw))
@@ -137,11 +145,139 @@ local function discBase(m, cx, cy, r, zFloor, yaw, finish, trim)
 end
 Furniture.discBase = discBase
 
+-- An A6 sit-zone panel in `finish` (decor) on a cushion top at z centred on (cx, cy) turned by plan yaw `yaw`:
+-- the top sx by sy (or round, radius sx, with sy nil) less WEAR_INSET each side, INLAY_STEP proud.
+local function wearPanel(m, cx, cy, yaw, sx, sy, z, finish)
+	local i = D.WEAR_INSET
+	if sy then
+		Kit.boxAt(m, "Wear", cx, cy, z + D.INLAY_STEP / 2, sx - 2 * i, sy - 2 * i, D.INLAY_STEP, yaw, finish, { decor = true })
+	else
+		Kit.cylinder(m, "Wear", cx, cy, z, z + D.INLAY_STEP, sx - i, finish, { decor = true })
+	end
+end
+Furniture.wearPanel = wearPanel
+
+-- The Korean modern chair (A1; with arms, A2) centred on plan (cx, cy) facing plan yaw `yaw`, inside CHAIR_W by
+-- CHAIR_DEPTH, standing on zFloor: its Seat (the seat cushion's top panel) has its top at zSeat, and its crest
+-- rail stops at zBackTop (README section 11: the table top). Four legs tapering in STOOL_POST_SEGS sections from
+-- STOOL_LEG under the seat to STOOL_LEG_FOOT on brass sabots, the back two running on up as the back stiles in
+-- two sections; apron rails under the seat; an H of stretchers a quarter of the way up (two sides and a cross)
+-- and a front stretcher half way up, with A3 through-tenons and wedges where the side stretchers pierce the
+-- legs; the seat cushion (A5) with an A6 sit-zone panel; a back cushion with its welt over a mid rail; a crest
+-- rail curved back through CREST_ARC of a turn in CREST_SEGS mitred pieces, inside the chair's depth. With arms:
+-- an arm post on each front leg, an arm back to the stile and a padded cap. Finishes f: frame, seat, piping,
+-- trim (sabots), joinery (the tenon ends; none without it), wear (the A6 panel; none without it). About 48 parts
+-- (54 with arms).
+function koreanChair(m, cx, cy, yaw, zFloor, zSeat, zBackTop, f, arms)
+	local w, depth = Plan.CHAIR_W, Plan.CHAIR_DEPTH
+	local leg, foot = D.STOOL_LEG, D.STOOL_LEG_FOOT
+	local au = w / 2 - D.STOOL_LEG_INSET - leg / 2 -- the legs' centres across the chair
+	local vf = depth / 2 - D.STOOL_LEG_INSET - leg / 2 -- the front legs' centres forward of the chair's centre
+	local vb = -vf -- the back legs'
+	local zc = zSeat - D.STOOL_CUSHION_H -- the cushion's underside: the aprons' and the legs' top
+	local za = zc - D.STOOL_APRON_H
+	local z0 = zFloor + D.SABOT_H
+	local zCrest = zBackTop - D.CREST_H
+	local function at(u, v)
+		return local2(cx, cy, yaw, u, v)
+	end
+	-- a leg's side at height z, tapering from the foot to the top
+	local function legAt(z)
+		return foot + (leg - foot) * (z - z0) / (zc - z0)
+	end
+	local n = D.STOOL_POST_SEGS
+	for _, su in { -1, 1 } do
+		for _, v in { vf, vb } do
+			local x, y = at(su * au, v)
+			for i = 1, n do
+				local zb, zt = z0 + (i - 1) * (zc - z0) / n, z0 + i * (zc - z0) / n
+				local s = legAt((zb + zt) / 2)
+				Kit.boxAt(m, "Leg", x, y, (zb + zt) / 2, s, s, zt - zb, yaw, f.frame)
+			end
+			local s = foot + 2 * D.COLLAR_D
+			Kit.boxAt(m, "Sabot", x, y, zFloor + D.SABOT_H / 2, s, s, D.SABOT_H, yaw, f.trim)
+			if v == vb then
+				local zm = (zc + zCrest) / 2
+				for _, span in { { zc, zm }, { zm, zCrest } } do
+					Kit.boxAt(m, "Stile", x, y, (span[1] + span[2]) / 2, leg, leg, span[2] - span[1], yaw, f.frame)
+				end
+			end
+		end
+	end
+	-- aprons between the leg tops
+	for _, a in { { 0, vf, 2 * au - leg, D.STRETCHER }, { 0, vb, 2 * au - leg, D.STRETCHER },
+		{ au, 0, D.STRETCHER, vf - vb - leg }, { -au, 0, D.STRETCHER, vf - vb - leg } } do
+		local x, y = at(a[1], a[2])
+		Kit.boxAt(m, "Apron", x, y, (za + zc) / 2, a[3], a[4], zc - za, yaw, f.frame)
+	end
+	-- the H and the front stretcher; the side stretchers run into the legs, their tenons out of the legs' faces
+	local zs = zFloor + (zc - zFloor) / 2 / 2
+	local zFront = zFloor + (zc - zFloor) / 2
+	local lw = legAt(zs)
+	for _, su in { -1, 1 } do
+		local x, y = at(su * au, 0)
+		Kit.boxAt(m, "Stretcher", x, y, zs, D.STRETCHER, vf - vb, D.STRETCHER, yaw, f.frame)
+		if f.joinery then
+			for _, sv in { -1, 1 } do
+				local tx, ty = at(su * au, sv * (vf + lw / 2 + D.TENON / 2))
+				Kit.boxAt(m, "Tenon", tx, ty, zs, D.STRETCHER, D.TENON, D.STRETCHER, yaw, f.joinery, { decor = true })
+				local wx, wy = at(su * au, sv * (vf + lw / 2 + D.TENON))
+				Kit.boxAt(m, "Wedge", wx, wy, zs, D.WEDGE_W, D.WEDGE_W, D.STRETCHER, yaw, f.frame, { decor = true })
+			end
+		end
+	end
+	local x, y = at(0, 0)
+	Kit.boxAt(m, "Stretcher", x, y, zs, 2 * au, D.STRETCHER, D.STRETCHER, yaw, f.frame)
+	x, y = at(0, vf)
+	Kit.boxAt(m, "Stretcher", x, y, zFront, 2 * au - legAt(zFront), D.STRETCHER, D.STRETCHER, yaw, f.frame)
+	-- the seat cushion (its top panel the Seat) from the stiles' front faces to the front legs' front faces
+	local sx, sy = 2 * au + leg, vf - vb
+	x, y = at(0, leg / 2)
+	cushion(m, x, y, yaw, sx, sy, zc, zSeat, f, true)
+	if f.wear then
+		wearPanel(m, x, y, yaw, sx, sy, zSeat, f.wear)
+	end
+	-- the mid rail and the back cushion between the stiles
+	local bw = 2 * au - leg
+	local zr = zSeat + D.BACK_RAIL_H
+	x, y = at(0, vb)
+	Kit.boxAt(m, "BackRail", x, y, (zSeat + zr) / 2, bw, D.STRETCHER, zr - zSeat, yaw, f.frame)
+	x, y = at(0, vb + leg / 2 + D.BACK_PAD_T / 2)
+	Kit.boxAt(m, "BackCushion", x, y, (zr + zCrest) / 2, bw, D.BACK_PAD_T, zCrest - zr, yaw, f.seat)
+	Kit.boxAt(m, "BackWelt", x, y, (zr + zCrest) / 2, bw + 2 * D.WELT_D, D.BACK_PAD_T - 2 * D.WELT_D,
+		zCrest - zr + 2 * D.WELT_D, yaw, f.piping, { decor = true })
+	-- the crest rail: an arc from stile top to stile top, bowed back, each piece run on by its mitre
+	local h = TURN * D.CREST_ARC / 2
+	local R = au / math.sin(h)
+	local vc = vb + R * math.cos(h)
+	local step = 2 * h / D.CREST_SEGS
+	local len = 2 * R * math.sin(step / 2) + D.CREST_T * math.tan(step / 2)
+	for k = 1, D.CREST_SEGS do
+		local th = -h + (k - 1 / 2) * step
+		local px, py = at(R * math.sin(th) * math.cos(step / 2), vc - R * math.cos(th) * math.cos(step / 2))
+		Kit.boxAt(m, "Crest", px, py, (zCrest + zBackTop) / 2, len, D.CREST_T, D.CREST_H, yaw + math.deg(th), f.frame)
+	end
+	if arms then
+		local zArm = zSeat + D.CHAIR_ARM_RISE
+		local zt = zArm - D.ARM_CAP_T
+		for _, su in { -1, 1 } do
+			x, y = at(su * au, vf)
+			Kit.boxAt(m, "ArmPost", x, y, (zc + zt - D.ARM_T) / 2, foot, foot, zt - D.ARM_T - zc, yaw, f.frame)
+			x, y = at(su * au, 0)
+			Kit.boxAt(m, "Arm", x, y, zt - D.ARM_T / 2, D.ARM_W, vf - vb, D.ARM_T, yaw, f.frame)
+			Kit.boxAt(m, "ArmCap", x, y, zt + D.ARM_CAP_T / 2, D.ARM_W, vf - vb, D.ARM_CAP_T, yaw, f.seat)
+		end
+	end
+end
+
 -- Detailed bar-height stool (kind "bar": round seat, turned post, disc base). See Furniture.stool.
 local function barStool(m, cx, cy, yaw, zFloor, zSeat, f, opts)
 	local r = Plan.STOOL_HALF
 	local zc = zSeat - D.STOOL_CUSHION_H
 	cushion(m, cx, cy, yaw, r, nil, zc, zSeat, f, true)
+	if opts.wear then
+		wearPanel(m, cx, cy, yaw, r, nil, zSeat, opts.wear)
+	end
 	local zPan = zc - D.STOOL_PAN_T
 	Kit.cylinder(m, "SeatPan", cx, cy, zPan, zc, r - D.STOOL_PAN_INSET, f.frame)
 	local zTop = zPan
@@ -178,6 +314,9 @@ local function counterStool(m, cx, cy, yaw, zFloor, zSeat, f, opts)
 	local h = Plan.STOOL_HALF
 	local zc = zSeat - D.STOOL_CUSHION_H
 	cushion(m, cx, cy, yaw, 2 * h, 2 * h, zc, zSeat, f, true)
+	if opts.wear then
+		wearPanel(m, cx, cy, yaw, 2 * h, 2 * h, zSeat, opts.wear)
+	end
 	local a = h - D.STOOL_LEG_INSET - D.STOOL_LEG / 2
 	local zPan = zc - D.STOOL_PAN_T
 	Kit.boxAt(m, "SeatPan", cx, cy, (zPan + zc) / 2, 2 * a, 2 * a, D.STOOL_PAN_T, yaw, f.frame)
@@ -224,8 +363,8 @@ local function counterStool(m, cx, cy, yaw, zFloor, zSeat, f, opts)
 	end
 	-- stretchers at the footrest's height (the front one, under the knees, in trim), with through-tenons and
 	-- wedges on the legs' outer faces when opts.joinery gives their finish
-	local zRing = zSeat - Plan.SEAT_Z
-	for _, side in { { 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 } } do
+	local zRing = type(opts.stretchers) == "number" and zFloor + opts.stretchers or zSeat - Plan.SEAT_Z
+	for _, side in opts.stretchers ~= false and { { 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 } } or {} do
 		local ends = {}
 		for _, s in { -1, 1 } do
 			local su, sv = side[1] ~= 0 and side[1] or s, side[2] ~= 0 and side[2] or s
@@ -281,7 +420,9 @@ end
 --              (the front one brass), corner blocks: about 33 parts.
 -- opts (detailed kinds only): back (a low backrest on two posts; C8: none in ECLIPSE), footring (bar; default
 -- on), swivel (bar: default on; counter: default off), joinery (counter: the finish of through-tenon ends,
--- with wedges, where the stretchers pierce the legs: A3, for wood frames).
+-- with wedges, where the stretchers pierce the legs: A3, for wood frames); phase 5c2: stretchers (counter: false
+-- for none, or a height above zFloor; default the footrest's height, zSeat - SEAT_Z), wear (the finish of an A6
+-- sit-zone panel on the cushion; none without it).
 function Furniture.stool(parent, name, cx, cy, yaw, zFloor, zSeat, kind, finishes, opts)
 	local m = model(parent, name)
 	if kind == "bar" then
@@ -367,8 +508,12 @@ function Furniture.highTop(parent, name, cx, cy, r, zFloor, zTop, f, opts)
 end
 
 -- Hood over (cx, cy) on a floor at zFloor, hanging by a rod from zRaft, with its light
--- (HoodLight).
-local function hood(parent, cx, cy, r, zFloor, zRaft)
+-- (HoodLight). detailed (item 7, phase 5c2; same size and light): an inner baffle ring under the diffuser, a
+-- filter grille of Grate bars HOOD_FILTER_PITCH apart under it, HOOD_DUCT_SECTIONS telescoping duct sections up
+-- the rod's line over half the hood's top to zRaft, each HOOD_DUCT_STEP narrower, with a collar at each joint,
+-- all in the HoodAssembly (they move with the hood; only the Rod stretches); and a ceiling canopy at zRaft in
+-- `parent` (it stays put).
+local function hood(parent, cx, cy, r, zFloor, zRaft, detailed)
 	local m = model(parent, "HoodAssembly")
 	local z0, z1 = zFloor + Plan.HOOD_Z[1], zFloor + Plan.HOOD_Z[2]
 	local o, rIn = D.CSG_OVERRUN, r - D.HOOD_WALL
@@ -384,8 +529,36 @@ local function hood(parent, cx, cy, r, zFloor, zRaft)
 	local h = D.ROD / 2
 	Kit.box(m, "Rod", cx - h, cy - h, z1, cx + h, cy + h, zRaft, P.Hood, { decor = true })
 	m.PrimaryPart = body
+	if detailed then
+		local zb = zCavity - D.DIFFUSER_T
+		local zf = zb - D.HOOD_BAFFLE_H
+		local rb = rIn - D.HOOD_BAFFLE_W
+		Kit.subtract(m, "HoodBaffle", Kit.cylinder(nil, "HoodBaffle", cx, cy, zf, zb, rIn, P.Hood),
+			{ Kit.cylinder(nil, "Cut", cx, cy, zf - o, zb + o, rb, P.Hood) }, P.Hood, { decor = true })
+		local bar = D.GRATE_BAR
+		local k = math.floor((rb - bar / 2) / D.HOOD_FILTER_PITCH)
+		for i = -k, k do
+			local d = i * D.HOOD_FILTER_PITCH
+			local len = 2 * math.sqrt(rb ^ 2 - (math.abs(d) + bar / 2) ^ 2)
+			Kit.box(m, "HoodFilter", cx - len / 2, cy + d - bar / 2, zf - bar, cx + len / 2, cy + d + bar / 2, zf, P.Grate,
+				{ decor = true, CastShadow = false })
+		end
+		local n = D.HOOD_DUCT_SECTIONS
+		local L = (zRaft - z1) / 2 / n
+		for i = 1, n do
+			local za = z1 + (i - 1) * L
+			local rd = D.HOOD_DUCT_R - (i - 1) * D.HOOD_DUCT_STEP
+			Kit.cylinder(m, "HoodDuct", cx, cy, za, za + L, rd, P.Hood, { decor = true })
+			if i > 1 then
+				local rc = D.HOOD_DUCT_R - (i - 2) * D.HOOD_DUCT_STEP + D.COLLAR_D
+				Kit.cylinder(m, "HoodDuctCollar", cx, cy, za - D.COLLAR_H / 2, za + D.COLLAR_H / 2, rc, P.Brass, { decor = true })
+			end
+		end
+		Kit.cylinder(parent, "HoodCanopy", cx, cy, zRaft - D.CANOPY_T, zRaft, D.CANOPY_R, P.Hood, { decor = true })
+	end
 	return m
 end
+Furniture.hood = hood
 
 -- Terrace vent along the long axis of the table with geometry g (Furniture.tableGeometry) on
 -- two posts standing on its top.
@@ -458,32 +631,15 @@ function Furniture.tableGeometry(cx, cy, zFloor, opts)
 	return g
 end
 
--- Grill table centred on plan (cx, cy) on a floor at zFloor (geometry from
--- Furniture.tableGeometry). opts:
---   rot           long axis north-south (default east-west)
---   seats         6 (12 x 6 top, HOOD_R) or 4 (8 x 5 top, HOOD_R_SMALL); default 6
---   sides         {high, low}: what seats the +y (+x when rot) and -y (-x) long sides: true for
---                 chairs, false for none, or a function(model, label, x, y, yaw) called for each
---                 place in place of a chair (label e.g. "N1", (x, y) the chair's centre, yaw its
---                 facing), to seat it with something the caller builds into the table's model
---   cover         "hood" (hangs from zRaft) or "vent"
---   zRaft         hood rod top
---   seatResponse  add the seating-response script (Build.SeatResponse)
---   chairFinish   the chairs' finish (default Oak)
-function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
-	local m, flush = Kit.chunk(name)
-	local g = Furniture.tableGeometry(cx, cy, zFloor, opts)
-	local length, depth, grillR, rIn, size = g.length, g.depth, g.grillR, g.rIn, g.size
+-- The grill set into a top with geometry g (Furniture.tableGeometry, or any table with cx, cy, grillR, rIn, zU, zTop,
+-- along, size): a flush brass rim round the hole, the Grate pan, the Ember bed EMBER_PIT under the top with its
+-- EmberLight, and the Grate bars GRATE_PITCH apart under the top.
+local function grill(m, g)
+	local cx, cy, grillR, rIn, size = g.cx, g.cy, g.grillR, g.rIn, g.size
 	local ux, uy = g.along[1], g.along[2]
 	local zU, zTop = g.zU, g.zTop
 	local o = D.CSG_OVERRUN
-	-- top with the grill hole, pedestal, rim, pan, embers, grate
-	local sx, sy = size(length, depth)
-	m.PrimaryPart = Kit.subtract(m, "Top",
-		Kit.boxAt(nil, "Top", cx, cy, (zU + zTop) / 2, sx, sy, Plan.TABLE_TOP_T, 0, P.BlackStone),
-		{ Kit.cylinder(nil, "Cut", cx, cy, zU - o, zTop + o, grillR, P.BlackStone) }, P.BlackStone)
-	sx, sy = size(Plan.PEDESTAL_W, D.PEDESTAL_D)
-	Kit.boxAt(m, "Pedestal", cx, cy, (zFloor + zU) / 2, sx, sy, zU - zFloor, 0, P.BlackStone)
+	local sx, sy
 	Kit.subtract(m, "GrillRim",
 		Kit.cylinder(nil, "GrillRim", cx, cy, zU, zTop, grillR, Kit.Finish.GrillRim),
 		{ Kit.cylinder(nil, "Cut", cx, cy, zU - o, zTop + o, rIn, Kit.Finish.GrillRim) }, Kit.Finish.GrillRim,
@@ -502,6 +658,137 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 		Kit.boxAt(m, "GrateBar", cx + uy * d, cy + ux * d, zTop - D.GRATE_DROP - bar / 2, sx, sy, bar, 0, P.Grate,
 			{ decor = true })
 	end
+end
+Furniture.grill = grill
+
+-- A table top sx by sy centred on plan (cx, cy) from zU to zTop in the A7 profile (Fitout.tableTop's layers: an
+-- f.border edge band TOP_EDGE_IN in from the edge under the f.border border, an f.inlay brass line TOP_BORDER in, the
+-- f.field field), each layer built as the boxes round the plan rect `well` it leaves open (no CSG).
+function Furniture.wellTop(m, cx, cy, sx, sy, zU, zTop, well, f)
+	local Surfaces = require(script.Parent.Surfaces)
+	local zm, st = (zU + zTop) / 2, D.INLAY_STEP
+	local function layer(name, inset, z0, z1, finish, opts)
+		local q = { cx - sx / 2 + inset, cy - sy / 2 + inset, cx + sx / 2 - inset, cy + sy / 2 - inset }
+		for _, p in Surfaces.minus(q, { well }) do
+			Kit.box(m, name, p[1], p[2], z0, p[3], p[4], z1, finish, opts)
+		end
+	end
+	layer("TopEdge", D.TOP_EDGE_IN, zU, zm, f.border)
+	layer("TopBorder", 0, zm, zTop - 2 * st, f.border)
+	layer("TopInlay", D.TOP_BORDER, zm, zTop - st, f.inlay, { decor = true })
+	layer("TopField", D.TOP_BORDER + D.INLAY_W, zm, zTop, f.field)
+end
+
+-- The detailed grill table's top and base (A7, A8, A9, A10; phase 5c2) for geometry g (Furniture.tableGeometry) on
+-- zFloor, in place of the plain top and pedestal: the top in the A7 profile (Fitout.tableTop's layers: edge band,
+-- border, brass inlay line, field), each layer four boxes round a square well GRILL_WELL_MARGIN beyond the grill
+-- hole (no CSG); a stainless well plate filling the square, with the grill's round hole (a union); a Grate ring
+-- round the grate; a gas cabinet in place of the pedestal (its footprint), on a brass kick set back KICK_D, with a
+-- door and its handle on its high end and a vent strip and two burner knobs with bezels on its low end; a drawer
+-- front with a brass pull under each unseated end of the top (A9); and a brass bag hook under the top's long
+-- edge at every place (A10). The grill's rim, pan, embers and bars are grillTable's. Finishes f: field, border,
+-- inlay, well, cabinet, trim. Returns the well plate. About 49 parts for a 4-seat table.
+local function detailTable(m, g, zFloor, f)
+	local cx, cy, size = g.cx, g.cy, g.size
+	local ux, uy = g.along[1], g.along[2]
+	local zU, zTop = g.zU, g.zTop
+	local o = D.CSG_OVERRUN
+	local sx, sy = size(g.length, g.depth)
+	local wh = g.grillR + D.GRILL_WELL_MARGIN
+	local well = { cx - wh, cy - wh, cx + wh, cy + wh }
+	Furniture.wellTop(m, cx, cy, sx, sy, zU, zTop, well, f)
+	local plate = Kit.subtract(m, "WellPlate", Kit.box(nil, "WellPlate", well[1], well[2], zU, well[3], well[4], zTop, f.well),
+		{ Kit.cylinder(nil, "Cut", cx, cy, zU - o, zTop + o, g.grillR, f.well) }, f.well)
+	local zg = zTop - D.GRATE_DROP
+	Kit.subtract(m, "GrateRing", Kit.cylinder(nil, "GrateRing", cx, cy, zg - D.GRATE_BAR, zg, g.rIn, P.Grate),
+		{ Kit.cylinder(nil, "Cut", cx, cy, zg - D.GRATE_BAR - o, zg + o, g.rIn - D.GRATE_BAR, P.Grate) }, P.Grate,
+		{ decor = true })
+	-- the gas cabinet on its kick, as the pedestal's footprint: a (along the axis) by c (across)
+	local a, c = Plan.PEDESTAL_W / 2, D.PEDESTAL_D / 2
+	local zk = zFloor + D.KICK_H
+	local function box(name, a0, a1, c0, c1, z0, z1, finish, opts)
+		-- a box from a0 to a1 along the table's axis and c0 to c1 across it
+		local x0, y0 = cx + ux * a0 + uy * c0, cy + uy * a0 + ux * c0
+		local x1, y1 = cx + ux * a1 + uy * c1, cy + uy * a1 + ux * c1
+		return Kit.box(m, name, x0, y0, z0, x1, y1, z1, finish, opts)
+	end
+	local k = D.KICK_D
+	box("Cabinet", -a, a, -c, c, zk, zU, f.cabinet)
+	box("CabinetKick", -a + k, a - k, -c + k, c - k, zFloor, zk, f.trim)
+	local sw = D.SEAM_W
+	box("CabinetDoor", a, a + D.DOOR_T, -c + sw, c - sw, zk + sw, zU - sw, f.cabinet)
+	local zh = zU - sw - D.HANDLE_DROP
+	box("CabinetHandle", a + D.DOOR_T, a + D.DOOR_T + D.HANDLE_D, -c + D.HANDLE_INSET, c - D.HANDLE_INSET, zh - D.HANDLE_H, zh,
+		f.trim, { decor = true })
+	box("CabinetVent", -a - D.RECESS, -a, -c + D.HANDLE_INSET, c - D.HANDLE_INSET, zk + sw, zk + sw + D.GLOW_W, P.Grate,
+		{ decor = true })
+	local zKnob = zU - D.GRILL_KNOB_SET
+	for _, s in { -1, 1 } do
+		local kc = s * c / 2
+		local px, py = cx - ux * a + uy * kc, cy - uy * a + ux * kc
+		local ex, ey = px - ux * D.GRILL_KNOB_L, py - uy * D.GRILL_KNOB_L
+		Kit.tube(m, "KnobBezel", px, py, zKnob, px - ux * D.DOOR_T, py - uy * D.DOOR_T, zKnob, D.GRILL_KNOB_R + D.COLLAR_D,
+			f.trim, { decor = true })
+		Kit.tube(m, "Knob", px, py, zKnob, ex, ey, zKnob, D.GRILL_KNOB_R, f.cabinet, { decor = true })
+	end
+	-- the drawer fronts under the unseated ends, and their pulls
+	local e = g.length / 2 - D.TOP_EDGE_IN
+	local dc = g.depth / 2 - D.GRILL_DRAWER_INSET
+	local zd = zU - D.GRILL_DRAWER_H
+	for _, s in { -1, 1 } do
+		local a0, a1 = s * (e - D.GRILL_DRAWER_D), s * e
+		box("Drawer", math.min(a0, a1), math.max(a0, a1), -dc, dc, zd, zU, f.border)
+		local zp = (zd + zU) / 2
+		box("DrawerPull", s > 0 and e or -e - D.HANDLE_D, s > 0 and e + D.HANDLE_D or -e, -dc / 2, dc / 2, zp - D.HANDLE_H / 2,
+			zp + D.HANDLE_H / 2, f.trim, { decor = true })
+	end
+	-- a bag hook under the long edge at each place: a plate under the top, a prong down from it
+	local hw = D.BAG_HOOK_W / 2
+	local hc = g.depth / 2 - D.TOP_EDGE_IN - D.BAG_HOOK_W
+	for _, p in g.places do
+		local cc = p.sign * hc
+		box("BagHookPlate", p.a - hw, p.a + hw, cc - hw, cc + hw, zU - D.BRASS_LINE_D, zU, f.trim, { decor = true })
+		local t = D.FOOTRING_R
+		box("BagHook", p.a - t, p.a + t, cc - t, cc + t, zU - D.BAG_HOOK_DROP, zU - D.BRASS_LINE_D, f.trim, { decor = true })
+	end
+	return plate
+end
+
+-- Grill table centred on plan (cx, cy) on a floor at zFloor (geometry from
+-- Furniture.tableGeometry). opts:
+--   rot           long axis north-south (default east-west)
+--   seats         6 (12 x 6 top, HOOD_R) or 4 (8 x 5 top, HOOD_R_SMALL); default 6
+--   sides         {high, low}: what seats the +y (+x when rot) and -y (-x) long sides: true for
+--                 chairs, false for none, or a function(model, label, x, y, yaw) called for each
+--                 place in place of a chair (label e.g. "N1", (x, y) the chair's centre, yaw its
+--                 facing), to seat it with something the caller builds into the table's model
+--   cover         "hood" (hangs from zRaft) or "vent"
+--   zRaft         hood rod top
+--   seatResponse  add the seating-response script (Build.SeatResponse)
+--   chairFinish   the chairs' finish (default Oak)
+-- phase 5c2 (each off unless given):
+--   chairKind     the chairs' kind (Furniture.chair: "korean", "korean_arm"), with chairF their finishes
+--   detail        the detailed table (detailTable above) with these finishes
+--   hood          "detailed": the detailed hood (hood above)
+function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
+	local m, flush = Kit.chunk(name)
+	local g = Furniture.tableGeometry(cx, cy, zFloor, opts)
+	local length, depth, grillR, rIn, size = g.length, g.depth, g.grillR, g.rIn, g.size
+	local ux, uy = g.along[1], g.along[2]
+	local zU, zTop = g.zU, g.zTop
+	local o = D.CSG_OVERRUN
+	-- top with the grill hole, pedestal (or the detailed top and base), rim, pan, embers, grate
+	local sx, sy = size(length, depth)
+	if opts.detail then
+		m.PrimaryPart = detailTable(m, g, zFloor, opts.detail)
+	else
+		m.PrimaryPart = Kit.subtract(m, "Top",
+			Kit.boxAt(nil, "Top", cx, cy, (zU + zTop) / 2, sx, sy, Plan.TABLE_TOP_T, 0, P.BlackStone),
+			{ Kit.cylinder(nil, "Cut", cx, cy, zU - o, zTop + o, grillR, P.BlackStone) }, P.BlackStone)
+		sx, sy = size(Plan.PEDESTAL_W, D.PEDESTAL_D)
+		Kit.boxAt(m, "Pedestal", cx, cy, (zFloor + zU) / 2, sx, sy, zU - zFloor, 0, P.BlackStone)
+	end
+	grill(m, g)
 	-- chairs (or the caller's seats) at the places along both long sides
 	local sides = opts.sides or { true, true }
 	for _, p in g.places do
@@ -509,11 +796,12 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 		if type(seat) == "function" then
 			seat(m, p.label, p.x, p.y, p.yaw)
 		elseif seat then
-			Furniture.chair(m, "Chair_" .. p.label, p.x, p.y, p.yaw, zFloor, zFloor + Plan.SEAT_Z, zTop, opts.chairFinish)
+			Furniture.chair(m, "Chair_" .. p.label, p.x, p.y, p.yaw, zFloor, zFloor + Plan.SEAT_Z, zTop, opts.chairFinish,
+				opts.chairKind, opts.chairF)
 		end
 	end
 	if opts.cover == "hood" then
-		hood(m, cx, cy, g.hoodR, zFloor, opts.zRaft)
+		hood(m, cx, cy, g.hoodR, zFloor, opts.zRaft, opts.hood == "detailed")
 	else
 		vent(m, g, zFloor, opts.rot and { "S", "N" } or { "W", "E" })
 	end
