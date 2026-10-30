@@ -700,4 +700,62 @@ return {
 		speed = 50,
 		pts = {{-20, -330, -150}, {220, -330, -130}, {220, -850, -180}, {-20, -850, -160}},
 	}},
+	CITY = {
+		on_at_start = 0.3,
+		windows = {
+			near = {
+				first = 17.75,
+				last = 18.35,
+			},
+			own = {
+				first = 17.75,
+				last = 18.35,
+			},
+			mid = {
+				first = 17.9,
+				last = 18.45,
+			},
+		},
+		full_by = "Blue",
+		features = {
+			LanternCore = 18.1,
+			FinialGlow = 18.1,
+			RoomCeiling = 18.15,
+			BridgeCeiling = 18.15,
+			HallCeiling = 18.2,
+		},
+		panel = "Lit",
+		person = "Person",
+		key_step = 0.1,
+	},
+	CLOUDS = {
+		grid = 3,
+		cell = 900,
+		top = -220,
+		base = -400,
+		size = {
+			min = 90,
+			max = 160,
+		},
+		life = {
+			min = 60,
+			max = 90,
+		},
+		rate = 0.6,
+		rate_jitter = 0.6,
+		speed = 1.5,
+		transparency = {
+			edge = 1,
+			mid = 0.55,
+		},
+		light_influence = 1,
+		colors = {
+			Golden = {255, 226, 200},
+			Sunset = {255, 200, 170},
+			Blue = {140, 150, 184},
+			Night = {64, 70, 92},
+		},
+		taxi_gap = 30,
+		seed = 20261028,
+	},
 }
