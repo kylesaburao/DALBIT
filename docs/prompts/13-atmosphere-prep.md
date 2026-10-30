@@ -38,3 +38,9 @@ Notes in docs/detail-notes/5d/ on your branch. Report to the director: the bug d
    6. Night: **moonlit plus about 400 stars** (against rec: no stars); Brightness 0.8 at blue hour and 0.5 at night, soft moon shadows.
    7. Loop: **about 38 minutes, then a 20-second cloud bank** through the junction that clears on golden hour; a short brightness dip on the lower floor (rec).
    8. The test window (transient Lighting changes, all restored, nothing saved) is in scope under the standing yes: b3 runs it when it holds the place (the director's call; no question for the user).
+3. 5d round 3, the sounds (the user, 2026-10-30, all as rec; b3's `5d` 32f17d6, docs/detail-notes/5d/audio-candidates.md):
+   9. Footsteps: **Roblox's footstep varied by the floor material**, for players and NPCs tagged "DalbitNpc".
+   10. Playlists: **b3's lists**, auditioned by the user in Play after the build; b3 checks the club rig's burst rate on each new ECLIPSE track.
+   11. **Per-table sizzle** (three loops dealt in turn, louder when seated) **and a murmur that follows the seated count** (6a sets WallaLevel per zone).
+   12. **Both**: a bass-only copy of the club's set in HWA and UMBRA (never upstairs), and the city at the portal (far traffic, gusts, a hum on each air taxi).
+   Director's calls on b3's process questions: b3 may edit context_plan.py on `5d` in a marked 5d block (re-export ContextPlan.luau, its checks passing), as with render_plan.py; and b3 adds the frozen ColorShift_Bottom 0,0,0 and ShadowSoftness 0.2 to README §9 as a record of existing values (no change to Lighting).
