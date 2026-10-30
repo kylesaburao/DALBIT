@@ -532,7 +532,7 @@ end
 
 -- dance on r.spot facing the DJ for duration, or until its want changes: a move every MoveChange seconds. Pushed
 -- SpotReach off its spot it shuffles back after SettleTime, dancing; pushed off the floor's reach (further than
--- DriftReach), or not back by DriftTimeout, it stops dancing and walks back on the navmesh (NpcWalk.walkBack, set onto
+-- WalkBackReach), or not back by DriftTimeout, it stops dancing and walks back on the navmesh (NpcWalk.walkBack, set onto
 -- the spot only when stuck, the reason warned), as ClubLife's dancers do
 local function dance(r, duration, want)
 	local npc = r.npc
@@ -555,7 +555,7 @@ local function dance(r, duration, want)
 			nextMove = os.clock() + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
 		end
 		local off, now = (flat(npc.root.Position) - flat(spot)).Magnitude, os.clock()
-		if off > C.DriftReach[2] or (offSince and off > C.SpotReach and now - offSince > C.SettleTime + C.DriftTimeout) then
+		if off > C.WalkBackReach or (offSince and off > C.SpotReach and now - offSince > C.SettleTime + C.DriftTimeout) then
 			offSince = nil
 			setAction(npc, nil)
 			local arrived, why = NpcWalk.walkBack(npc, spot, C.SpotReach, npc.align.CFrame.Rotation)

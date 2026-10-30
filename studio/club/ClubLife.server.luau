@@ -21,7 +21,7 @@
 --
 -- While it dances a dancer drifts: every DriftGap seconds it walks at DriftSpeed to a free spot DriftReach from its
 -- own (giving up its old spot), its dance playing over the walk. Pushed more than SpotReach off its spot, it shuffles
--- back after SettleTime; pushed off the floor's reach (further than DriftReach), or not back by DriftTimeout, it stops
+-- back after SettleTime; pushed off the floor's reach (further than WalkBackReach), or not back by DriftTimeout, it stops
 -- dancing and walks back on the navmesh as a plain walk, then dances again. It faces the DJ the whole time (an AlignOrientation, AutoRotate off), so it shuffles across
 -- the floor rather than turning round, and a new spot's facing is a smooth turn, not a jump.
 --
@@ -271,7 +271,7 @@ end
 -- Dance on npc.spot for duration, facing the DJ: the move changes every MoveChange seconds; every DriftGap seconds it
 -- drifts to a free spot DriftReach away; pushed SpotReach off its spot, it shuffles back after SettleTime. A drift or
 -- shuffle ends on arrival within SpotReach; one that has not got there by DriftTimeout, or a dancer pushed further
--- than DriftReach off its spot (off the floor's reach), walks back.
+-- than WalkBackReach off its spot (off the floor's reach), walks back.
 local function dance(npc, duration)
 	local h = npc.humanoid
 	hold(npc, false)
@@ -292,7 +292,12 @@ local function dance(npc, duration)
 		end
 		local goal = spots[npc.spot]
 		local off = (flat(npc.root.Position) - flat(goal)).Magnitude
-		if movingSince then
+		if off > C.WalkBackReach then
+			-- off the floor's reach (checked first, so a drift falling due never starts from there)
+			movingSince, offSince = nil, nil
+			walkBack(npc, goal)
+			nextDrift = driftGap()
+		elseif movingSince then
 			if off <= C.SpotReach then
 				movingSince = nil
 				h:MoveTo(npc.root.Position)
@@ -315,9 +320,6 @@ local function dance(npc, duration)
 			else
 				nextDrift = driftGap()
 			end
-		elseif off > C.DriftReach[2] then
-			offSince = nil
-			walkBack(npc, goal)
 		elseif off > C.SpotReach then
 			offSince = offSince or now
 			if now - offSince >= C.SettleTime then
