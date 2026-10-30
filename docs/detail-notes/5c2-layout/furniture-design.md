@@ -116,6 +116,10 @@ pending)** means there is no constant yet (§7).
 | Detailed hood (item 7) | over each | `hood()` with `opts.hood = "detailed"` | 19 | 15 | 285 |
 | Table setting, full spread | on each | `Props.tableSetting(m, g, { spread = true })` | 85 | 15 | 1,275 |
 
+Item 21 turns west room 2's second table into the floor-seating platform (§3.6 A16). This leaves 14 grill
+tables, 56 chairs and 14 hoods, about 257 parts fewer than these rows (§9 not recomputed). The soban takes the
+setting.
+
 **Korean modern chair** (A1, A2 hooks, A3, A4, A5, A6), inside CHAIR_W × CHAIR_DEPTH (2.4 × 2.0). Its Seat
 stays a box with its top at SEAT_Z, so the plan checks don't move:
 - 4 tapered legs, 3 sections each (`Kit.segment`, as the counter stool does): 12. The back legs carry on up as
@@ -255,7 +259,7 @@ trace their audio lines.
 | Wall shelving with onggi jars, ceramics, books | the south wall east of the glass bar (cove run), the west pockets | `Fitout.wallShelves` + Props | 45 | 3 | 135 |
 | Korean tile floor inlay with the HWA logo in brass (E6) | the stair foot (`ARRIVAL_LOWER`), flush on the floor | a structural inlay (rings, tiles, a brass "화 HWA" SurfaceGui plate) | 40 | 1 | 40 |
 | Byeongpung screens (A17) | behind the west-room seats along the back walls (9.7 clear) where they fit | a folding screen of 6 panels (frames, painted fabric panels); `BYEONGPUNG` fits 8, built in Lower/Rooms (build-design.md) | 15 | 8 | 120 |
-| Floor seating (A16) | Q8: no room found | — | — | 0 | 0 |
+| Floor seating (A16) | item 21: a raised platform in place of west room 2's second table (`WEST_PLATFORM`, layout.md "Item 21") | `Fitout.platform`, `soban`, `floorCushion`, built in Lower/Rooms (build-design.md step 3, about 62 parts) | — | — | — |
 
 ### 3.7 HWA lower: private rooms detail (E3; Lower/Rooms)
 
@@ -477,10 +481,12 @@ lounge chairs (about 2,700 in all). Each can be scaled without changing the fami
   ceiling with the coffers); (b) Gold-leaf panels in each coffer bay; (c) TealVelvet fabric panels; (d) keep
   Charcoal. Rec: (a), with a Gold reveal line, as the bulkhead.
 - **Q7. Onggi glaze:** a Walnut-colour SmoothPlastic composition (a Finish change), or reuse an existing
-  entry as is (BlackStone or Bark). Rec: the composition.
+  entry as is (BlackStone or Bark). Rec: the composition. **Answered (item 21): the composition (rec),
+  Finish `Onggi` (build-design.md step 2).**
 - **Q8. A16 floor seating** (bangseok and soban, "where they fit"): layout.md's grid search found no room for
   more tables. Options: (a) convert one west room's second table into a floor-seating platform (seats stay
-  about 4); (b) drop A16 in HWA. Rec: (b) unless the user wants it.
+  about 4); (b) drop A16 in HWA. Rec: (b) unless the user wants it. **Answered (item 21): (a), against rec;
+  west room 2 (layout.md "Item 21").**
 
 ### For the director (process, not design)
 

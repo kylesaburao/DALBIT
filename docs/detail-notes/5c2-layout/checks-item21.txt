@@ -1,0 +1,49 @@
+2520x1860
+column clearance (min 6): 2079 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  main   east wing table ↔ column C3
+column drink rings (min 6): 320 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+UMBRA spine (min 12): ok  12.05 at y 39.5 (UMBRA library ↔ speakeasy cluster)
+walkability main: 102 targets from (68.0, 138), 0 unreachable
+walkability lower: 174 targets from (82.0, 100.0), 0 unreachable
