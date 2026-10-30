@@ -3458,9 +3458,6 @@ def _rr_register(level):
     ym = (y0 + y1) / 2
     if level == "main":
         reg(level, "restroom wall", x0, y0, x0 + t, y1, kind="solid")
-    else:                                   # the block's front, with the restroom doors, replaces the room's screen front
-        OBST[:] = [o for o in OBST if not (o[0] == "lower" and o[1] == "wall" and o[3] >= x1 - t - 1e-6
-                                           and o[5] <= x1 + 1e-6 and o[4] >= y0 - 1e-6 and o[6] <= y1 + 1e-6)]
     for r in ((x0, y0, x1, y0 + t), (x0, ym - t / 2, x1, ym + t / 2), (x0, y1 - t, x1, y1)):
         reg(level, "restroom wall", *r, kind="solid")
     wall_with_openings(level, x1 - t, y0, x1, y1, [d for (_, _, d) in rooms], horizontal=False)
