@@ -4232,6 +4232,80 @@ function Kit.chunk(name)
 	end
 end
 
+-- Audio build helpers (README section 14): every server-built sound (Systems.Sound, Build.sizzle, Walls.swing's
+-- doors, LiftBuild's cars, DistrictSound and SkyGardenSound) makes its players, emitters, carriers and wires here.
+Kit.Audio = {}
+
+-- A Wire from one audio instance to another, in `parent`.
+function Kit.Audio.wire(parent, from, to)
+	local w = Instance.new("Wire")
+	w.SourceInstance = from
+	w.TargetInstance = to
+	w.Parent = parent
+	return w
+end
+
+-- An AudioEmitter in `parent` rolling off by roll's mode between its near and far.
+function Kit.Audio.emitter(parent, roll)
+	local e = Instance.new("AudioEmitter")
+	e.DistanceAttenuationMode = roll.mode
+	e.DistanceAttenuationBounds = NumberRange.new(roll.near, roll.far)
+	e.Parent = parent
+	return e
+end
+
+-- A hidden carrier named `name` at plan (p[1], p[2]) and world height of plan z, with an emitter (above); returns
+-- the carrier and the emitter.
+function Kit.Audio.carrier(m, name, p, z, roll)
+	local t = Kit.Detail.CARRIER_T / 2
+	local c = Kit.box(m, name, p[1] - t, p[2] - t, z - t, p[1] + t, p[2] + t, z + t, Kit.Palette.Invisible,
+		{ decor = true })
+	c.AudioCanCollide = false
+	return c, Kit.Audio.emitter(c, roll)
+end
+
+-- The AudioPlayer of Kit.Sound.Assets[key] in `parent`, named `name` (the key by default), at the asset's volume.
+function Kit.Audio.player(parent, key, looping, autoPlay, name)
+	local a = Kit.Sound.Assets[key]
+	local player = Instance.new("AudioPlayer")
+	player.Name = name or key
+	player.Asset = "rbxassetid://" .. a.id
+	player.Volume = a.volume
+	player.Looping = looping
+	player.AutoPlay = autoPlay
+	player.Parent = parent
+	return player
+end
+
+-- key's player in `parent` for a zone of Kit.Sound.Zones (or Kit.Sound.Outdoor): looping and playing on its own, or
+-- neither in a oneShot zone; then an AudioFilter (<key>Filter) where its asset has a lowpass, and an AudioFader
+-- (<key>Fader, at its built volume) for one of the zone's faded sounds, each wired from the one before. Returns the
+-- player and the chain's last instance, which the caller wires to its emitters.
+function Kit.Audio.chain(parent, key, zone)
+	local player = Kit.Audio.player(parent, key, not zone.oneShot, not zone.oneShot)
+	local out = player
+	local cut = Kit.Sound.Assets[key].lowpass
+	if cut then
+		local filter = Instance.new("AudioFilter")
+		filter.Name = key .. "Filter"
+		filter.FilterType = Kit.Sound.lowpassFilter
+		filter.Frequency = cut
+		filter.Parent = parent
+		Kit.Audio.wire(parent, out, filter)
+		out = filter
+	end
+	local level = zone.faded and zone.faded[key]
+	if level then
+		local fader = Instance.new("AudioFader")
+		fader.Name = key .. "Fader"
+		fader.Volume = level
+		fader.Parent = parent
+		Kit.Audio.wire(parent, out, fader)
+		out = fader
+	end
+	return player, out
+end
+
 -- ECLIPSE life (phase 6e, README section 14 "ECLIPSE LIFE"): the club's NPCs, camera shake and
 -- player dancing. ServerScriptService.DalbitClub.ClubLife reads this table at run time and
 -- publishes Client (and Anim as Anim_<Name>) as attributes of ReplicatedStorage.ClubLife.

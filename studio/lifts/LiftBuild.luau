@@ -48,13 +48,6 @@ function LiftBuild.slide(leaf: BasePart, mid: Vector3, axis: Vector3): Vector3
 	return axis * side * width
 end
 
-local function wire(parent: Instance, from: Instance, to: Instance)
-	local w = Instance.new("Wire")
-	w.SourceInstance = from
-	w.TargetInstance = to
-	w.Parent = parent
-end
-
 -- the plan rect {x0, y0, x1, y1} between two x and two y in any order
 local function rect(xa: number, ya: number, xb: number, yb: number): { number }
 	return { math.min(xa, xb), math.min(ya, yb), math.max(xa, xb), math.max(ya, yb) }
@@ -107,19 +100,10 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number)
 	cab.CanQuery = false
 	cab.AudioCanCollide = false
 	m.PrimaryPart = cab
-	local zone = Kit.Sound.Zones[L.HumZone]
-	local emitter = Instance.new("AudioEmitter")
-	emitter.DistanceAttenuationMode = zone.mode
-	emitter.DistanceAttenuationBounds = NumberRange.new(zone.near, zone.far)
-	emitter.Parent = cab
-	local asset = Kit.Sound.Assets[L.Hum]
-	local hum = Instance.new("AudioPlayer")
-	hum.Name = "Hum"
-	hum.Asset = "rbxassetid://" .. asset.id
-	hum.Volume = asset.volume
-	hum.Looping = true
-	hum.Parent = cab
-	wire(cab, hum, emitter)
+	local emitter = Kit.Audio.emitter(cab, Kit.Sound.Zones[L.HumZone])
+	-- the hum loops while Lifts plays it, through a ride
+	local hum = Kit.Audio.player(cab, L.Hum, true, false, "Hum")
+	Kit.Audio.wire(cab, hum, emitter)
 	-- the chime's slot: an AudioPlayer that plays once b3 picks its asset (Kit.Lifts.Chime)
 	local chime = Instance.new("AudioPlayer")
 	chime.Name = "Chime"
@@ -127,7 +111,7 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number)
 		chime.Asset = "rbxassetid://" .. L.Chime
 	end
 	chime.Parent = cab
-	wire(cab, chime, emitter)
+	Kit.Audio.wire(cab, chime, emitter)
 	-- the leaves, in the front wall's middle as the landing's are in theirs
 	local axis = Kit.world(0, 1, 0) - Kit.world(0, 0, 0)
 	local mid = Kit.world((s.front + s.frontIn) / 2, door.mid, z)

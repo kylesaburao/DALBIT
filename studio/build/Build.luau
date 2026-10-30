@@ -592,37 +592,6 @@ function Systems.Spawn(f)
 	flush(f)
 end
 
--- Sound's build helpers (Systems.Sound, Build.sizzle): a Wire from one audio instance to another in `parent`
-local function wire(parent, from, to)
-	local w = Instance.new("Wire")
-	w.SourceInstance = from
-	w.TargetInstance = to
-	w.Parent = parent
-end
-local t = D.CARRIER_T / 2
--- a hidden carrier named `name` at plan (p[1], p[2]) and world height of plan z, with an emitter rolling off by
--- roll's mode, near and far
-local function carrier(m, name, p, z, roll)
-	local c = Kit.box(m, name, p[1] - t, p[2] - t, z - t, p[1] + t, p[2] + t, z + t, P.Invisible, { decor = true })
-	c.AudioCanCollide = false
-	local e = Instance.new("AudioEmitter")
-	e.DistanceAttenuationMode = roll.mode
-	e.DistanceAttenuationBounds = NumberRange.new(roll.near, roll.far)
-	e.Parent = c
-	return c, e
-end
-local function newPlayer(parent, key, oneShot)
-	local a = Kit.Sound.Assets[key]
-	local player = Instance.new("AudioPlayer")
-	player.Name = key
-	player.Asset = "rbxassetid://" .. a.id
-	player.Volume = a.volume
-	player.Looping = not oneShot
-	player.AutoPlay = not oneShot
-	player.Parent = parent
-	return player
-end
-
 -- Sound (README section 14, Kit.Sound): per zone a hidden carrier SOUND_Z above its floor at each of
 -- its plan points, with an AudioEmitter rolling off by the zone's mode between its near and far, and
 -- one AudioPlayer per sound wired to every emitter of its zone, so they play in step: looping, or a
@@ -632,7 +601,7 @@ end
 -- the fader and filter on each client by where the listener is and whether a door into ECLIPSE on its
 -- side is open (the flush door here; UMBRA's zone adds its bookcase); a second path takes the set's
 -- bass alone, player -> BassFader -> BassFilter, to carriers at HWA's and UMBRA's points, and
--- ClubMuffle sets that fader too. The grills' sizzle is Build.sizzle's, after the zones.
+-- ClubMuffle sets that fader too. The grills' sizzle is Build.sizzle's, after the zones. Built with Kit.Audio.
 function Systems.Sound(f)
 	local S, zM, zL = Kit.Sound, Plan.Z_MAIN, Plan.Z_LOWER
 	local function centre(r, z)
@@ -684,41 +653,15 @@ function Systems.Sound(f)
 	-- the portal; on the lower floor, the private rooms' tables along its north and west glass
 	points.Rain = join(points.Dining, points.Portal)
 	points.RainLower = on(join(Tables.northRooms(), Tables.westRooms()), zL)
-	-- key's player in `parent` with its filter and fader (see above) in `parent`; returns the player and the chain's
-	-- last instance
-	local function chain(parent, key, zone)
-		local player = newPlayer(parent, key, zone.oneShot)
-		local out = player
-		local cut = S.Assets[key].lowpass
-		if cut then
-			local filter = Instance.new("AudioFilter")
-			filter.Name = key .. "Filter"
-			filter.FilterType = S.lowpassFilter
-			filter.Frequency = cut
-			filter.Parent = parent
-			wire(parent, out, filter)
-			out = filter
-		end
-		local level = zone.faded and zone.faded[key]
-		if level then
-			local fader = Instance.new("AudioFader")
-			fader.Name = key .. "Fader"
-			fader.Volume = level
-			fader.Parent = parent
-			wire(parent, out, fader)
-			out = fader
-		end
-		return player, out
-	end
 	for name, zone in S.Zones do
 		local m, flush = Kit.chunk("Sound_" .. name)
 		local emitters = {}
 		for i, p in points[name] do
-			local _, e = carrier(m, "Emitter_" .. i, p, p[3] + D.SOUND_Z, zone)
+			local _, e = Kit.Audio.carrier(m, "Emitter_" .. i, p, p[3] + D.SOUND_Z, zone)
 			table.insert(emitters, e)
 		end
 		for _, key in zone.sounds do
-			local player, out = chain(m, key, zone)
+			local player, out = Kit.Audio.chain(m, key, zone)
 			if zone.muffle then
 				local M = S.Muffle
 				local fader = Instance.new("AudioFader")
@@ -729,8 +672,8 @@ function Systems.Sound(f)
 				filter.FilterType = M.filter
 				filter.Frequency = M.Inside.frequency
 				filter.Parent = m
-				wire(m, player, fader)
-				wire(m, fader, filter)
+				Kit.Audio.wire(m, player, fader)
+				Kit.Audio.wire(m, fader, filter)
 				out = filter
 				-- the bass path: off the same player, to HWA's and UMBRA's points
 				local bassFader = Instance.new("AudioFader")
@@ -742,11 +685,11 @@ function Systems.Sound(f)
 				bassFilter.FilterType = M.Bass.filter
 				bassFilter.Frequency = M.Bass.frequency
 				bassFilter.Parent = m
-				wire(m, player, bassFader)
-				wire(m, bassFader, bassFilter)
+				Kit.Audio.wire(m, player, bassFader)
+				Kit.Audio.wire(m, bassFader, bassFilter)
 				for i, p in join(points.Hwa, points.Umbra) do
-					local _, e = carrier(m, "Bass_" .. i, p, p[3] + D.SOUND_Z, M.Bass)
-					wire(m, bassFilter, e)
+					local _, e = Kit.Audio.carrier(m, "Bass_" .. i, p, p[3] + D.SOUND_Z, M.Bass)
+					Kit.Audio.wire(m, bassFilter, e)
 				end
 				local muffle = script.ClubMuffle:Clone()
 				local inMin, inMax = Kit.clubBox()
@@ -774,7 +717,7 @@ function Systems.Sound(f)
 				muffle.Parent = m
 			end
 			for _, e in emitters do
-				wire(m, out, e)
+				Kit.Audio.wire(m, out, e)
 			end
 		end
 		flush(f)
@@ -4599,7 +4542,7 @@ function Build.sizzle(root)
 		local m, flush = Kit.chunk("Sizzle_" .. floor)
 		local loops = {}
 		for i, key in Z.loops do
-			loops[i] = newPlayer(m, key, false)
+			loops[i] = Kit.Audio.player(m, key, true, true)
 		end
 		local dealt = {}
 		for i, g in grills do
@@ -4625,16 +4568,13 @@ function Build.sizzle(root)
 			Kit.finish(c, P.Invisible, { decor = true })
 			c.AudioCanCollide = false
 			c.Parent = m
-			local e = Instance.new("AudioEmitter")
-			e.DistanceAttenuationMode = Z.mode
-			e.DistanceAttenuationBounds = NumberRange.new(Z.near, Z.far)
-			e.Parent = c
+			local e = Kit.Audio.emitter(c, Z)
 			local fader = Instance.new("AudioFader")
 			fader.Name = "Fader"
 			fader.Volume = Z.rest
 			fader.Parent = c
-			wire(c, loops[best], fader)
-			wire(c, fader, e)
+			Kit.Audio.wire(c, loops[best], fader)
+			Kit.Audio.wire(c, fader, e)
 			local ref = g.model:FindFirstChild("Sizzle") or Instance.new("ObjectValue")
 			ref.Name = "Sizzle"
 			ref.Value = fader
