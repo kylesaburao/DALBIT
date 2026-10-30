@@ -211,7 +211,7 @@ end
 -- A junction floor between z0 and z1: decks with a recessed brass line, columns with brass
 -- rings, a glass balustrade, an inner glass room with a lit ceiling, a dark core and tables,
 -- and with `green` a lawn and trees with benches round the room. With `bare`, another build owns
--- the floor (the Sky Garden on JunctionAbove): only the decks and the columns, which collide.
+-- the floor (the Sky Garden on JunctionAbove): only the decks and the columns, which collide and cast shadows.
 -- j = {c, hx, hy, z0, z1, deck, out (deck overhang), cols = {{x, y, r}}, room_in, trees, green, rng, bare}
 function Context.junction(m, j)
 	local c, hx, hy, z0, z1, dk = j.c, j.hx, j.hy, j.z0, j.z1, j.deck
@@ -222,7 +222,7 @@ function Context.junction(m, j)
 		slab(m, "DeckBrass", c, ox + Br.proud, oy + Br.proud, (zz[1] + zz[2]) / 2 - Br.half, (zz[1] + zz[2]) / 2 + Br.half, P.Brass)
 	end
 	local f0, f1 = z0 + dk, z1 - dk
-	local colOpt = j.bare and { CastShadow = OPT.CastShadow } or OPT
+	local colOpt = j.bare and {} or OPT   -- bare: the columns collide and cast their shadows on the garden
 	for _, col in j.cols do
 		Kit.cylinder(m, "Column", col[1], col[2], f0, f1, col[3], P.Concrete, colOpt)
 		Kit.cylinder(m, "ColumnRing", col[1], col[2], f0, f0 + J.ring_h, col[3] + J.ring_out, P.Brass, colOpt)
