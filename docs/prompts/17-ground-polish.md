@@ -25,3 +25,7 @@ b1's calls stand: the G hall's runner in dark stone with brass edges; brass ring
 ## 2. Gates (lean)
 Builds clean; the part total under the cap with the ceiling art's share and about 20k kept for phase 6; joints and coplanar on the district offline; one Sonnet Play walk; a few showcase captures.
 ````
+
+## 5. Answers after the brief
+
+1. The plaza pool (the user, 2026-10-30, against b1's rec to move it onto the boulevard-to-doors axis): **keep the pool where it is**; the moon ring goes in the existing pool, and the axis stays a clear straight walk.

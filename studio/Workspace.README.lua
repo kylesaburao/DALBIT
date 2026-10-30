@@ -150,14 +150,22 @@ Core door         South face on the entry axis (x = 68). West of the door
                   walnut holder of oak-bound menus (G8). The service lift
                   opens west into the kitchen's door on the main floor and
                   north toward the communal counter on the lower floor.
-Lift lobby        Brass architraves round the lift doors, a call panel and a
-                  floor indicator at each; two walnut benches facing across
-                  the lobby, a walnut console with a celadon vase of white
+Lift lobby        Brass architraves round the lift doors (the call panels and
+                  displays at them are LiftBuild's); two walnut benches
+                  facing across the lobby, a walnut console with a celadon vase of white
                   flowers at its west end, clear of the floor number plate
                   over its middle (5c3-31), a planter with a clipped shrub;
                   on the south wall the directory, over the console
                   the floor number, by the fire stair door its plate and an
-                  exit sign (section 15).
+                  exit sign (section 15). Lit dramatic and dim (brief 13
+                  item 23, Kit.LiftHall; every lift hall, G, 150, 151 and
+                  181, the same way): mostly dark under a dim fill from
+                  the ceiling (the Kit's darkest floor value), with tight
+                  warm spots, shadowed, from hidden carriers on the
+                  ceiling: one on each lift door and the floor in front of
+                  it, one on the floor number, one on the vase and one on
+                  each planter. The exit sign glows on its own (Neon), and
+                  LiftBuild's call panels and displays are lit.
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
                   an oatmeal sofa against the core with an armchair at each
                   end of an A7 table on slim legs, on a rug. Over the
@@ -1038,7 +1046,13 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   shadows): grill hoods (HoodLight SpotLight 3 / 16 / 60 deg)
                   and embers (EmberLight PointLight 1.2 / 8, fire colour) on
                   every grill table; oak-raft downlights (0.3 / 25); the
-                  portal soffit lines; the lift-lobby ceilings; the light
+                  portal soffit lines; the lift halls (Kit.LiftHall, all
+                  shadowed: the ceiling's fill LiftHallFill SurfaceLight
+                  0.5 / 24, the darkest floor value; a LiftDoorSpot
+                  SpotLight at 2 on each lift door; LiftSignSpot,
+                  LiftVaseSpot and LiftPlanterSpot at the picture light's
+                  brightness; each spot's Angle and Range follow from
+                  the hall's geometry); the light
                   shaft; the kitchen trough hood and butcher case; the
                   wordmark washers; table lamps (main lounge, bar lounge,
                   UMBRA); the HWA coves; the back-bars; the communal trench;
@@ -1070,7 +1084,7 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   hoods). Every light phase 5c3 adds casts no shadow; the
                   hood and ember lights of the main floor's 45 grill places
                   keep their shared Kit.Light entries, shadowed (item 4: a
-                  table's lights keep their values). 396 lights, 233 of
+                  table's lights keep their values). 415 lights, 252 of
                   them casting shadows (the offline build's count, section
                   18); small accent lights (a few
                   studs of range, or behind fabric) cast none. A part with
@@ -1306,14 +1320,29 @@ ECLIPSE           The one exception to slow and small, inside the club
                   drops; the beams, the lasers and the haze follow the
                   swell and the bursts; the LED walls, the halo's glow, the
                   corona, the north glass's lines and the door leak follow
-                  the level. The haze puffs drift and turn slowly; the mist
-                  drifts the same way, steady. The clock runs on frame time
-                  and drifts toward workspace:GetServerTimeNow(), so every
-                  player sees about the same show. The rig's Cue attribute
-                  (Music, Scan, Strobe, Hold, Off) is phase 6's hook for DJ
-                  and staff control. Parts are anchored and move by CFrame
-                  from the rest pose the server keeps, so nothing
-                  replicates and the snapshot stays stable.
+                  the level. Drops and peak bursts come from a loudness
+                  detector, except on a track with a cue map (Kit.ClubLife.
+                  Cues, published as ReplicatedStorage.ClubLife's
+                  CueMap_<key>): there ClubCues (ReplicatedStorage.
+                  DalbitClub) fires drop, break and burst looks at the
+                  track's own times from the player's Track and
+                  TimePosition: the lasers' rise starts CueLead early, a
+                  drop's flashes and wash cut land on the time
+                  (docs/detail-notes/eclipse-cues/README.md). There the
+                  detector fires no drops, and no peaks within
+                  CuePeakWindow of a burst entry (elsewhere its peaks still
+                  run). The maps
+                  hold b4's high-confidence times from
+                  docs/detail-notes/eclipse-cues/cues.md, builds left out.
+                  The haze puffs drift and turn slowly; the mist drifts the
+                  same way, steady. The clock runs on
+                  frame time and drifts toward
+                  workspace:GetServerTimeNow(), so every player sees about
+                  the same show. The rig's Cue attribute (Music, Scan,
+                  Strobe, Hold, Off) is phase 6's hook for DJ and staff
+                  control. Parts are anchored and move by CFrame from the
+                  rest pose the server keeps, so nothing replicates and the
+                  snapshot stays stable.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so
@@ -1503,8 +1532,10 @@ does not build them, so the Building snapshot is unchanged.
   ReplicatedStorage.DalbitClub     ClubShake (camera shake, Hina's drop
         hands-up) and DanceHud (dance button, move picker, DANCE random
         mode, SPEED and SHAKE sliders): Scripts with RunContext Client.
+        ClubCues (ModuleScript): reads the cue maps for ClubRig.
   ReplicatedStorage.ClubLife       Configuration of attributes ClubLife sets:
-        one per Kit.ClubLife.Client entry, ClubMin/ClubMax (the club box,
+        one per Kit.ClubLife.Client entry (CueMap_<key> per ECLIPSE track,
+        CueLead and SeekJump among them), ClubMin/ClubMax (the club box,
         vestibule included) and VestibuleMin/VestibuleMax (in the club =
         inside the first, outside the second), PitCenter, PitRadii (the
         pit's half-size with its step, so the shake's full strength covers
@@ -1614,21 +1645,36 @@ Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.
 The server asks Player:IsInGroup once per player and keeps the answer for the
 session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
-panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc,
-"하늘" over "SKY", sits on the right edge (in ECLIPSE directly above the
+panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
+labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge (in ECLIPSE directly above the
 dance disc) and opens the panel to its left, in the dance HUD's look and
-spacing, in three columns (DECISIONS 5d-31): STAFF over 하늘 SKY; TIME, the
-jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON GOLDEN over SUNSET BLUE
-NIGHT, then CYCLE across the full row; RAIN, ON OFF AUTO in one row. Every
-row fills the panel's width, which is the jumps' three chips. A time chip
-jumps to that time and holds it; CYCLE returns to the automatic 20-minute
-day on the shared clock, where it stands now. TIME's heading shows the held
-time's name, or Cycle; the chips of the cues in force are lit violet, read
-from SkySync's Cue and RainCue. A tap fires ReplicatedStorage.SkySync.Request;
-the server drops any request that isn't a known cue, comes within 0.5 s of
-the same player's last, or isn't from staff. The chat commands /sky (a time
-or cycle) and /rain (on, off or auto) are the backup for the same people,
-through the same check (server-side TextChatCommands).
+spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
+one list: TIME, the jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON
+GOLDEN over SUNSET BLUE NIGHT, then CYCLE across the full row; RAIN, ON OFF
+AUTO in one row; TELEPORT, a chip per lift floor lowest first, three to a
+row: G STREET 150 LOWER 151 DALBIT over 181 GARDEN (Panel.Teleports and
+TeleportLabels, from Kit.Lifts.Floors' keys and short names). The panel is
+as wide as its widest set of chips (the teleports'); the list stands at
+most Panel.MaxHeight (0.65) of the screen, never past its top, and scrolls
+beyond that, so on a phone TIME shows and RAIN and TELEPORT scroll up. A
+time chip jumps to that time and holds it; CYCLE returns to the automatic
+20-minute day on the shared clock, where it stands now. TIME's heading
+shows the held time's name, or Cycle; the chips of the cues in force are
+lit violet, read from SkySync's Cue and RainCue. A tap fires
+ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
+cue) or ("Teleport", a floor key); the server drops any request that isn't
+a known cue or floor, comes within 0.5 s of the same player's last, or
+isn't from staff. The chat commands /sky (a time or cycle), /rain (on, off
+or auto) and /tp (g, 150, 151 or 181, any case) are the backup for the
+same people, through the same check (server-side TextChatCommands).
+A teleport lands on that floor's lift lobby floor, FrontStep (3.5) in from
+the west bank's doors at the lobby's middle, before its middle door, facing
+into the lobby (Kit.Lifts.Teleport; plan 61.5, 134 on every floor). The
+server refuses it, with no word and no fade, while the player is in a lift
+car (LiftCar), seated, dead or already teleporting; otherwise it fades the
+player's screen to black (Panel.TeleportFadeOut, 0.5 s; a black sheet in
+the ScreenGui TeleportFade, above the panel), streams the spot in, moves
+the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
 script string uses it (the user, 2026-10-29). Separate words with a space or
 a line break instead.
@@ -2110,8 +2156,9 @@ detail (phase 5c1), HWA lower and UMBRA in full detail (phase 5c2), every
 joint built by the joint rule (phase 5j) and the main floor, portal and east
 wing in detail with the restrooms, lobbies and stair (phase 5c3), and its
 sound for phase 5d (section 14). The place's live Building is built from
-main 5820ad6 (phases 5c3, 5d and 5o's lift leaves): 50,588 parts, 396 lights,
-5,881 structural parts (all locked), 0 unanchored, 650 seats; the 24 lift
+main 8c5a28a (phases 5c3, 5d, 5o's lift leaves, the ECLIPSE cue reader, the
+lift halls' lighting and the lobby lift hardware removed): 50,559 parts, 415
+lights (252 shadowed), 5,881 structural parts (all locked), 0 unanchored, 650 seats; the 24 lift
 landing leaves are unlocked and not structural (section 22); the slice 536
 parts, vertical-slice.sums 545 / 227674723. The cap is about 250,000 parts for the
 whole place (Dalbit, the context, the Sky Garden and the ground district),
@@ -2128,8 +2175,9 @@ inside them, props in each zone's Props folder:
              in 2-stud bands with brass rings.
   Core       Both floors: banded outer walls, the 12-wide core door with
              brass pocket leaves, the lift lobby (dark stone walls, floor and
-             ceiling at +14, six pairs of brass lift door leaves, shut in
-             Edit, not structural, slid open by the lifts: section 22), the
+             ceiling at +14 with its dim fill, six pairs of brass lift door
+             leaves, shut in Edit, not structural, slid open by the lifts:
+             section 22, a spot over each pair on a hidden carrier), the
              service lift door (west on the main floor, north below) and the
              fire stair door (lobby back wall above, core north face below),
              both closed.
@@ -2623,12 +2671,22 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 (RequestStreamAroundAsync); then the car and everyone in
                 its Cab move by PivotTo to the destination, the chime
                 sounds and the doors open. Everyone inside rides together.
-HUD             A black-and-brass panel at the screen's right, shown only
-                while the player's attribute LiftCar names a car: the
-                current floor and arrow, a button per floor (number,
-                Korean over English, lit while called), door open and
-                close. Buttons fire LiftRequest; the server honours it
-                only from inside that car. Sized in shares of the screen.
+HUD             A black-and-brass panel at the screen's left (Kit.Lifts.Hud.
+                Side), centred in the usable height (under the topbar's
+                inset) and 0.45 of it tall, shown only while the player's
+                attribute LiftCar names a car: the current floor and arrow,
+                a button per floor (number, Korean over English, lit while
+                called; one column, the highest first), door open and
+                close. Under Hud.SmallBelow (420 px of usable height: a
+                phone) the small layout: the floors in 2 columns, 0.55 of
+                the height, 0.35 up from the bottom (clear of the
+                thumbstick's ring), a floor button about 31 px tall at 324
+                px of height. Re-chosen while the HUD is open. Buttons fire
+                LiftRequest; the server honours it only from inside that
+                car. Sized in shares of the screen.
+Staff teleport  Staff also reach every floor's lift lobby, just outside
+                the west bank's doors, by the sky panel's TELEPORT chips
+                or /tp (section 15); never from inside a car.
 Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,

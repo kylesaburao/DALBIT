@@ -47,6 +47,16 @@
 --   "Hold"   the heads and lasers stop where they are; every light, the halo's glow and the corona, the haze,
 --            the lasers and the head beams steady at full; the colour holds;
 --   "Off"    every rig light, panel, line (the halo's glow and the corona too), beam and the haze dark.
+-- Cue maps (docs/detail-notes/eclipse-cues/README.md): while the set plays a track with a cue map (ReplicatedStorage.
+-- ClubLife's CueMap_<key> for the player's Track attribute), ReplicatedStorage.DalbitClub.ClubCues reads it against the
+-- player's TimePosition, skipping whatever a seek or a track change passes (SeekJump). Under "Music" what ramps
+-- starts CueLead seconds ahead of a cue, so the lasers' fan is open enough to read on its time, and what is instant
+-- lands on the time itself: a drop cue's burst (the lasers, the heads' opening and beams) rises from CueLead ahead and
+-- its flashes, wash cut and count come on the time; a burst cue starts a peak's burst CueLead ahead; a break cue ends
+-- the drop and the burst on its time (the rig has no look of its own for falling energy); a build cue does nothing.
+-- The detector then starts no drop of its own, and no peak within CuePeakWindow of a burst cue's time (so the two never
+-- double; elsewhere its peaks run), while the level, the motion, the swell and the Beat still follow the music. A track with no map (or
+-- before those values are here) keeps the detector.
 -- Motion runs on a frame-time clock that drifts toward workspace:GetServerTimeNow() over ClockResync seconds,
 -- so every player sees about the same scan and a clock re-sync never steps it; the heads ease toward their
 -- targets (HeadEase) under a speed cap per frame (dt), taking whichever of the two equivalent pan and tilt
@@ -72,6 +82,8 @@
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
+
+local ClubCues = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubCues"))
 
 local TURN = 2 * math.pi -- a full turn, in radians
 local rig = script.Parent
@@ -264,8 +276,10 @@ end
 local analyzer = Instance.new("AudioAnalyzer")
 analyzer.SpectrumEnabled = true -- the Beat's low band
 analyzer.Parent = script
+-- the set's AudioPlayer: its level, and its Track and TimePosition for the cue maps
+local music = script.Music.Value
 local wire = Instance.new("Wire")
-wire.SourceInstance = script.Music.Value
+wire.SourceInstance = music
 wire.TargetInstance = analyzer
 wire.Parent = script
 
@@ -310,14 +324,27 @@ local washFrom, washTo, fadeAt, phraseAt, wasDrop, wasBurst = 0, 0, -math.huge, 
 local washSeq, washLast = nil, nil
 -- the head beams' level (0 .. 1), apart from the fan: they also show, softer, through the set's louder passages
 local beamLvl = 0
--- a peak's burst runs until peakUntil
-local peakUntil = -math.huge
+-- a peak's burst runs until peakUntil; a mapped drop's burst rises ahead of it until rampUntil
+local peakUntil, rampUntil = -math.huge, -math.huge
 -- the club signal: drops so far; the low band's fast and slow averages, the last onset (clock) and the envelope
 local drops, bandFast, bandSlow, lastOnset, beatEnv = 0, nil, nil, -math.huge, 0
+-- the cue map's reader and the player's TimePosition last frame
+local cueReader, cuePos = ClubCues.new(warn), nil
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
 local exclude = {}
 local parts, frames = {}, {}
+
+-- a drop starts now: the heads flash where they are, with the strobes, for dropTime (the club signal counts it)
+local function startDrop()
+	dropUntil = clock + dropTime
+	drops += 1
+end
+
+-- a peak's burst starts now, for burstHold
+local function startPeak()
+	peakUntil = clock + burstHold
+end
 
 RunService.RenderStepped:Connect(function(dt)
 	clock += dt
@@ -343,19 +370,52 @@ RunService.RenderStepped:Connect(function(dt)
 	fast, slow = fast or level, slow or level
 	fast += (level - fast) * (1 - math.exp(-dt / dropFast))
 	slow += (level - slow) * (1 - math.exp(-dt / dropSlow))
-	-- a drop may start once the slow average has settled (joining mid-set is not a drop) and after the cooldown
+	-- the track's cue map: the reader follows the player under every cue, so a return to "Music" fires nothing it
+	-- passed; its cues act under "Music" only, without the detector's settling and cooldowns (those guard its own
+	-- guesses; the flashes keep their FlashMaxRate cap)
+	local life = ReplicatedStorage:FindFirstChild("ClubLife")
+	local holdDrops, holdPeaks = false, false
+	if music and life and life:GetAttribute("CueLead") then
+		local track, pos, lead = music:GetAttribute("Track"), music.TimePosition, life:GetAttribute("CueLead")
+		local early, due
+		early, due, holdDrops, holdPeaks = ClubCues.step(cueReader, track,
+			track and life:GetAttribute("CueMap_" .. track), pos, cuePos, dt * music.PlaybackSpeed, lead,
+			life:GetAttribute("SeekJump"), life:GetAttribute("CuePeakWindow"))
+		cuePos = pos
+		if cue == "Music" then
+			-- lead ahead, the ramps: a drop's burst rises until its time, a burst cue's peak starts
+			for _, kind in early do
+				if kind == "drop" then
+					rampUntil = math.max(rampUntil, clock + lead)
+				elseif kind == "burst" then
+					startPeak()
+				end
+			end
+			-- on the time, the instant looks: a drop starts (its flashes, the wash cut, the count); a break ends them all
+			for _, kind in due do
+				if kind == "drop" then
+					startDrop()
+				elseif kind == "break" then
+					dropUntil, peakUntil = math.min(dropUntil, clock), math.min(peakUntil, clock)
+					rampUntil = math.min(rampUntil, clock)
+				end
+			end
+		end
+	end
+	-- a drop may start, unless the track's cue map holds drops off, once the slow average has settled (joining mid-set is not a drop)
+	-- and after the cooldown
 	local settled = clock > dropSlow and clock > dropUntil + dropCool
-	if cue == "Music" and settled and slow > quiet and fast > slow * dropRatio then
-		dropUntil = clock + dropTime
-		drops += 1
+	if cue == "Music" and not holdDrops and settled and slow > quiet and fast > slow * dropRatio then
+		startDrop()
 	end
-	-- a peak may start once the slow average has settled and BurstCool after the last peak's burst ended
+	-- a peak may start, unless the track's cue map holds peaks off (near a burst cue), once the slow average has
+	-- settled and BurstCool after the last peak's burst ended
 	local peakReady = clock > dropSlow and clock > peakUntil + burstCool
-	if cue == "Music" and peakReady and fast > slow * burstRatio and swellLift > burstSwell then
-		peakUntil = clock + burstHold
+	if cue == "Music" and not holdPeaks and peakReady and fast > slow * burstRatio and swellLift > burstSwell then
+		startPeak()
 	end
-	-- the burst: a drop or a peak (the lasers fire on it)
-	local burst = clock < dropUntil or clock < peakUntil
+	-- the burst: a drop (or a mapped drop's rise), or a peak (the lasers fire on it)
+	local burst = clock < dropUntil or clock < peakUntil or clock < rampUntil
 	local down = cue == "Strobe" or (cue == "Music" and clock < dropUntil)
 	if down and clock - lastFlash >= flashGap then
 		lastFlash = clock
@@ -610,7 +670,6 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	-- the club signal (Beat waits for the client values in ReplicatedStorage.ClubLife)
-	local life = ReplicatedStorage:FindFirstChild("ClubLife")
 	if life and life:GetAttribute("BeatHz") then
 		local spec = analyzer:GetSpectrum()
 		local band = level

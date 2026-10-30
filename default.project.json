@@ -305,6 +305,18 @@
           "$ignoreUnknownInstances": true
         }
       },
+      "DalbitDisplay": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Display": {
+          "$path": "studio/display/Display.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
+      },
       "DalbitSky": {
         "$className": "Folder",
         "$ignoreUnknownInstances": true,
@@ -446,6 +458,10 @@
             "RunContext": "Client",
             "Disabled": false
           },
+          "$ignoreUnknownInstances": true
+        },
+        "ClubCues": {
+          "$path": "studio/club/ClubCues.luau",
           "$ignoreUnknownInstances": true
         }
       },
