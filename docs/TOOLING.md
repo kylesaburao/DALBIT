@@ -46,7 +46,7 @@ place equal to main.
 | `Plan` | `Plan.luau` | Generated from `render_plan.py` (below). Layout: positions, footprints, heights, door sizes, wall thicknesses, fin angle, spawns, rails, and the walkability `TARGETS` (`{level, name, points, width}`) and `ARRIVAL_MAIN` / `ARRIVAL_LOWER`. |
 | `Kit` | `Kit.luau` | `Kit.world/yaw` (plan → world), `Kit.SLICE`, `Kit.Palette`, `Kit.Finish` (which palette entry a piece uses), `Kit.LightColor*`, `Kit.Light` (one entry per light fixture type; `Kit.light(part, kind, face)` builds it), `Kit.Sound` (assets with library names and reasons, zones, the club muffle), `Kit.Detail` (every finish dimension, timing, seed; one entry each, derived ones such as `VENT_BRASS` computed from others), helpers `box/boxAt/cylinder/segment/subtract/light/folder/chunk/bands/tone/finish`. `Kit.folder` asserts that an existing child of the name is a Folder. |
 | `Snapshot` | `Snapshot.luau` | `take(root)`, `lines(root)`, `sum(s)` (below). |
-| `Build` | `Build.luau` | `Build.building(root)`: systems → zones → props. The shell, one folder per system in `Build.SYSTEMS` (`Build.system(root, name)` builds one); the fit-out, one zone folder inside its system's folder per `{system, zone}` in `Build.ZONES` (`Build.zone(root, system, name)`); the props, a `Props` folder inside the zone's folder per entry in `Build.PROPS` (`Build.props(root, system, name)`). `Build.slice(root)`: the vertical slice (regression gate). Children: `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture`, `Walls`, `Core`, `Stair`, `Fitout` (fit-out constructors), `Props` (prop templates and table settings), `Club` (ECLIPSE: the halo, the corona, the rig's fixtures and par cans, the haze boxes, the table pucks, speakers, DJ gear, LED walls, lasers, the club's dressing) (ModuleScripts, mirrored in `Build/*.luau`) and the Script templates `SeatResponse` and `DoorSwing` (`Build/*.server.luau`) and `ClubMuffle` and `ClubRig` (RunContext Client, `Build/*.client.luau`). |
+| `Build` | `Build.luau` | `Build.building(root)`: systems → zones → props → motion. The shell, one folder per system in `Build.SYSTEMS` (`Build.system(root, name)` builds one); the fit-out, one zone folder inside its system's folder per `{system, zone}` in `Build.ZONES` (`Build.zone(root, system, name)`); the props, a `Props` folder inside the zone's folder per entry in `Build.PROPS` (`Build.props(root, system, name)`); last, `Build.motion(root)` clones the `Ambient` client motion script into root with the `Kit.Motion` values as its attributes and enables it. `Build.slice(root)`: the vertical slice (regression gate). Children: `Structure`, `Facade`, `Surfaces`, `Raft`, `Furniture`, `Walls`, `Core`, `Stair`, `Fitout` (fit-out constructors), `Props` (prop templates and table settings), `Club` (ECLIPSE: the halo, the corona, the rig's fixtures and par cans, the haze boxes, the table pucks, speakers, DJ gear, LED walls, lasers, the club's dressing) (ModuleScripts, mirrored in `Build/*.luau`) and the Script templates `SeatResponse` and `DoorSwing` (`Build/*.server.luau`) and `ClubMuffle`, `ClubRig` and `Ambient` (RunContext Client, `Build/*.client.luau`). |
 
 
 ### Pushing modules: Rojo
@@ -57,8 +57,8 @@ Source through a tool call. The project, its design and the offline proof are in
 (BUILDER.md "Process rules"); builders work in their own worktrees and go live by merging into
 main, and never start, stop or repoint it.
 
-- `default.project.json` at the repo root maps DalbitBuild's 19 modules (`Plan`, `Kit`,
-  `Snapshot`, `Build` and its 15 children), DalbitContext's 3, `Workspace.README` (through the
+- `default.project.json` at the repo root maps DalbitBuild's 20 modules (`Plan`, `Kit`,
+  `Snapshot`, `Build` and its 16 children), DalbitContext's 3, `Workspace.README` (through the
   symlink `studio/readme/README.server.lua`), the ECLIPSE life scripts (`ServerScriptService` and
   `ReplicatedStorage.DalbitClub`) and `ServerStorage.DalbitAnims`. Never the building.
 - Serve: `rojo serve default.project.json` from the main checkout, in the background; check it
@@ -76,6 +76,9 @@ main, and never start, stop or repoint it.
   and confirm the folder's children equal the project's nodes. A new module file needs its node in
   `default.project.json` before it syncs.
 - Tell the user to save after any durable push.
+- **Worktree agents can't run git on the main checkout** (they can't `git -C` into it from their
+  worktree). A builder that runs agents in their own worktrees merges their branches into main itself
+  (fast-forward), and that merge is what Rojo syncs.
 
 - `Plan` is generated:
   ```bash
@@ -83,7 +86,7 @@ main, and never start, stop or repoint it.
   ```
   It exports every numeric UPPER_CASE constant of `render_plan.py`, then
   draws the sheet (`render_plan.build()`) to collect the walkability targets
-  and writes them as `TARGETS` (416 constants and 276 targets). It reaches the place
+  and writes them as `TARGETS` (424 constants and 271 targets). It reaches the place
   through Rojo, like every module.
 - **`require` caches modules for the whole Edit session.** After changing a
   module's `Source`, `require(game.ServerStorage.DalbitBuild.Kit)` still
@@ -120,7 +123,8 @@ main, and never start, stop or repoint it.
   2. From a fresh clone, build `Workspace.Dalbit.Building_Kit` with
      `Build.system` for every entry of `Build.SYSTEMS`, then `Build.zone` for
      every `Build.ZONES` entry, then `Build.props` for every `Build.PROPS`
-     entry, one call each group with a `task.wait()` per step, then compare
+     entry, one call each group with a `task.wait()` per step, then
+     `Build.motion(root)` once, then compare
      `S.diff(workspace.Dalbit.Building, workspace.Dalbit.Building_Kit, false)`:
      only the phase's intended changes may show. Stop at an unanchored
      part or a change outside `Workspace.Dalbit`.
@@ -359,6 +363,11 @@ in `studio/context/`; Rojo keeps the place equal to main.
     own level (listener/source). To hear one sound alone, set the other
     players' Volume to 0 on the client (local, not replicated; restart Play
     after).
+  - **Rebuilding the Sound system alone** (`Build.system(root, "Sound")`)
+    leaves ClubMuffle without UMBRA's bookcase door (the UMBRA zone adds
+    it) and ClubRig's Music reference on the old player: rebuild the
+    Lower/Eclipse and Lower/Umbra zones after it. Those zones need a
+    Sound folder beside them, so they can't be built without the systems.
 
 ## Walkability gate in Play mode
 
@@ -393,6 +402,12 @@ level, so the pit (−2) and the VIP ledge (+1) need no z in the export.
   12.00-wide lanes fail only at radius 6, and a dead-end 6.4 aisle at x 136
   fails at radius ≥ 3. Probe a failure at radius 6 down to 1 and walk it with
   an avatar before calling it a navmesh limit.
+- Phase 5c2 result: 271 targets (102 main, 169 lower), 13 NoPath: the 6
+  of phase 3; the two targets at ECLIPSE's high-top stools at (156, 113),
+  passing at radius 2; and west room 3's five targets at radius 3, passing
+  at 2 (an avatar walks in; room 4's identical 8-wide gap between its
+  tables passes). The last 7 wait for the director's and the user's
+  acceptance (DECISIONS 5c2).
 - The navmesh rounds some 4.8 gaps between channel cubes open and others
   shut, so a control path across a channel at radius 3 can detour through
   another gap. Avatars can step through every gap.
@@ -451,6 +466,11 @@ from `Plan` (and `Kit.Detail` for build-detail sizes).
   phase 2–3's known lines.
 - Measured by ray outside the file (phase 4): the DJ plinth to the east glass
   0.15, the UMBRA booth backs to the south glass 0.15.
+- **Phase 5c2** (100 lines, all within 0.05 of plan or at a documented glass
+  offset): west room 1 (`WEST_RESTROOM_ROOM`) has no screen door to probe;
+  the UMBRA inside target's lane ends at the piano (plan 33 - 17.7 = 15.3,
+  built 16.10); the lower ceiling probe meets a ceiling detector at 15.88,
+  as the ceiling services hang below the ceiling.
 
 ## Structural lock
 
@@ -736,3 +756,7 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   their tools in `docs/detail-notes/5c1-tools/`), and Sonnet agents for checksums, snapshots and
   mirror checks; each report reviewed by the builder. Briefs in `docs/detail-notes/5c1-briefs/`;
   who did what is in SESSION-LOG §21.
+- HWA lower and UMBRA detail (2026-10-30, phase 5c2): b1 ran worktree agents in parallel, one per
+  design step group (steps 1–2, 3–4, 5–6, 7–9, 10, 11, 12, 13), each on its own branch, and merged
+  their branches into main; b1 ran the values check, the swap and the gates, with a Sonnet agent for
+  the clearances run. DECISIONS "5c2: HWA lower and UMBRA detail".

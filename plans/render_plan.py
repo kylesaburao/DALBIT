@@ -213,6 +213,11 @@ STAIR_TREAD = (VOID[3] - LANDING_Y) // ((Z_MAIN - Z_LANDING) // STAIR_RISER)   #
                                             # lowest tread is flush with the landing
 ARRIVAL_MAIN = LOBBY_SPAWN                  # walkability start, main floor
 LANDING_N = SHAFT[1]                        # the landing runs north to the light shaft between the flights
+# --- 5j: stair guards ---
+GUARD_JOINT_W = LANDING_Y                   # the west flight's guards meet the landing's where its nosing line
+                                            # reaches the landing (the lowest tread is flush with it): their tops
+                                            # level there, the joint plumb
+GUARD_JOINT_E = LANDING_Y + STAIR_TREAD     # the east flight's (its lowest tread, flush with the landing, ends here)
 ARRIVAL_LOWER = ((FLIGHT_W[1][0] + FLIGHT_W[1][1]) / 2, VOID[3] + CLEAR_PRIMARY / 2 + 2)   # stair foot
 
 # ---------------------------------------------------------------- furniture and detail dimensions
@@ -371,6 +376,234 @@ CABANA_Y = (66, 120, 174)
 CABANA = 12                                 # cabana footprint side and height
 CABANA_BAND = 1                             # depth of the cabana's top band
 LAWN_RISE = 0.6
+
+# --- 5c3: extras ---
+# Main-floor and portal extras (phase 5c3, brief 08 §2 items 8 and 10): positions and walk targets only; the
+# pieces' own dimensions belong in Kit.Detail. Drawn, registered and reported by extras_main / extras_report.
+MEAT_FRIDGE = (HOST_DESK[2] + HWA_PIECE_GAP, HOST_DESK[1], HOST_DESK[2] + HWA_PIECE_GAP + AGING_CABINET_L, CORE[1])
+                                            # G3: the lit meat display fridge beside the host desk, as deep as the
+                                            # desk (so the desk's width-12 target keeps its 6), as long as HWA's
+                                            # dry-aging cabinet, a piece gap east of the desk
+WAIT_SOFA_D = LOUNGE_SOFA_X[0][1] - LOUNGE_SOFA_X[0][0]   # the waiting lounge's sofa and armchairs: as deep as
+                                            # the hall lounge's sofas
+WAIT_TABLE_D = LOUNGE_TABLE_X[1] - LOUNGE_TABLE_X[0]     # its coffee table, the hall lounge's low table turned
+                                            # east-west (2 x LOUNGE_TABLE_HALF long, this deep)
+WAIT_GAP = LOUNGE_TABLE_X[0] - LOUNGE_SOFA_X[0][1]       # seat front to table: as in the hall lounge
+WAIT_LOUNGE = (WORDMARK[2] - 2 * LOUNGE_TABLE_HALF - 2 * (WAIT_GAP + WAIT_SOFA_D),
+               CORE[1] - WAIT_SOFA_D - WAIT_GAP - WAIT_TABLE_D, WORDMARK[2], CORE[1])
+                                            # item 8: the waiting lounge in front of the wordmark, west of the core
+                                            # door: a sofa against the core face, the coffee table before it and an
+                                            # armchair at each end facing across it; it ends under the wordmark's east
+                                            # end (the door's jamb 2 beyond) and stays 6 off the stair-top target
+COFFEE_BAR = (CORE[0] - HOST_DESK_D, CORE[1] + HWA_PIECE_GAP, CORE[0], CORE[1] + HWA_PIECE_GAP + 3 * SEAT_PITCH)
+                                            # C9 (with the C2-C5 drinks kit if chosen): the coffee and tea bar on the
+                                            # core's west face beside the waiting lounge, as deep as the host desk,
+                                            # three grill-table seats long; its back panel takes the mirror
+WINE_WALL = (CORE[2], CROSS[1] + CROSS_SPAN / 2, CORE[2] + NOOK_DISPLAY_D, CORE[3] - CORE_WALL)
+                                            # G7: the lit wine wall on the core's east face, facing core-side dining:
+                                            # as deep as HWA's glass case, from the centre column's north end (the
+                                            # 12-wide route beside the cross untouched) to the core's wall line
+HALL_PLANTERS = tuple((c[0] + CHANNEL_CUBE_INSET, VOID[3], c[2] - CHANNEL_CUBE_INSET, VOID[3] + HWA_PLANTER)
+                      for c in CHANNELS)
+                                            # stone planters (a small tree and ferns) at the head of each water
+                                            # channel, north of the void's edge: the cube row's width, so the void
+                                            # lanes keep their 12.00 built (cubes to the balustrade shoe), and HWA's
+                                            # planter side deep; the east one, any wider or deeper, pinches the hall's
+                                            # 12-wide way to the portal lane against the centre column's south arm
+VASE_PLINTHS = tuple((x - HWA_PLANTER / 2, VOID[3] + HWA_PLANTER, x + HWA_PLANTER / 2, VOID[3] + 2 * HWA_PLANTER)
+                     for x in [FLIGHT_W[1][0] + (k + 0.5) * (FLIGHT_W[1][1] - FLIGHT_W[1][0]) / 3 for k in range(3)])
+                                            # three celadon vases on plinths along the void's north rail over the east
+                                            # flight, facing the core door: HWA's planter side, a plinth's side off the void's
+                                            # edge, clear of the balustrade's shoe (Kit.Detail.SHOE_D)
+CHANNEL_LANTERN_Y = (CHANNEL_CUBE_Y[0] + CHANNEL_CUBE_STEP / 2, CHANNEL_CUBE_Y[-1] - CHANNEL_CUBE_STEP / 2)
+                                            # G5: a stone lantern (seokdeung) standing in each channel between the two
+                                            # end pairs of cubes, inside the cube rows' line so no lane changes
+CHANNEL_LANTERNS = tuple(((c[0] + c[2]) / 2 - PEDESTAL_W / 2, y - PEDESTAL_W / 2,
+                          (c[0] + c[2]) / 2 + PEDESTAL_W / 2, y + PEDESTAL_W / 2)
+                         for c in CHANNELS for y in CHANNEL_LANTERN_Y)
+TERRACE_PITCH = TERRACE_Y[1] - TERRACE_Y[0]
+HEATERS = tuple((TERRACE_X, y) for y in (TERRACE_Y[0] - TERRACE_PITCH / 2,
+                                          *[(a + b) / 2 for a, b in zip(TERRACE_Y, TERRACE_Y[1:]) if b - a == TERRACE_PITCH],
+                                          TERRACE_Y[-1] + TERRACE_PITCH / 2))
+                                            # terrace patio heaters (centres), one per grill, on the row's axis at
+                                            # the tables' unseated ends, a pedestal square each
+GAME_TABLE = (CABANA_X, (CABANA_Y[1] + CABANA_Y[2]) / 2)   # the low game table on the lawn (centre), midway between
+                                            # the two northern cabanas, clear of the door-to-door crossing
+GAME_TABLE_S = SEAT_PITCH                   # its top's side: one floor cushion on each side
+GAME_CUSHION = CHAIR_W                      # its floor cushions' side: as HWA's (FLOOR_CUSHION, a chair's width)
+GAME_REACH = round(GAME_TABLE_S / 2 + CHAIR_GAP + GAME_CUSHION, 2)   # table centre to the cushions' outer edge
+LEAN_D = ROOM_WALL                          # the lean rail on the portal-end balustrades: a ledge as deep as a
+                                            # room screen, at BALUSTRADE_H
+LEAN_RAILS = ((INT_X, BALUSTRADE_INSET, PORTAL_X1, BALUSTRADE_INSET + LEAN_D),
+              (INT_X, round(PLATE - BALUSTRADE_INSET - LEAN_D, 2), PORTAL_X1, PLATE - BALUSTRADE_INSET))
+TELESCOPE_X = tuple(LOUNGER_X[-1] + k * (LOUNGER_X[1] - LOUNGER_X[0]) for k in (1, 2))
+                                            # viewing telescopes at both open ends east of the loungers, on the
+                                            # loungers' pitch, against the lean rail
+TELESCOPES = tuple((x, round(y, 2)) for x in TELESCOPE_X
+                   for y in (BALUSTRADE_INSET + LEAN_D + PEDESTAL_W / 2, PLATE - BALUSTRADE_INSET - LEAN_D - PEDESTAL_W / 2))
+PINE_BAYS = tuple(i for i, b in enumerate(PLANTER_BAYS) if b[3] == PLANTER_Y[1][1] or b[1] == PLANTER_Y[2][0])
+                                            # J4: the two trough bays flanking the openings' break take pines
+                                            # (0-based indices into PLANTER_BAYS; Luau bay i + 1)
+HERB_BAY = PINE_BAYS[0] - 1                 # J4: the bay south of them becomes the kitchen's herb garden
+
+
+def extras_main(v):
+    """The 5c3 extras on the main floor and the portal: drawn, registered and given walk targets."""
+    out = []
+    L = lambda *a, **k: out.append(v.text(*a, **k))
+    r = MEAT_FRIDGE
+    out.append(v.rect(*r, fill="#f2d9c4", stroke=EMBER, stroke_width=1))
+    reg("main", "meat display fridge", *r)
+    L((r[0] + r[2]) / 2, r[1] - 2.2, "MEAT", size=7, weight=700, fill="#9a4f25", spacing=1)
+    x0, y0, x1, y1 = WAIT_LOUNGE
+    west = x1 == CORE[0]                    # option C stands against the core's west face, facing west
+    if west:
+        out.append(v.rect(x1 - WAIT_SOFA_D, y0 + WAIT_SOFA_D + WAIT_GAP, x1, y1 - WAIT_SOFA_D - WAIT_GAP,
+                          fill="#efe7d8", stroke=INK, stroke_width=1))
+        out.append(v.rect(x0, y0 + WAIT_SOFA_D + WAIT_GAP, x0 + WAIT_TABLE_D, y1 - WAIT_SOFA_D - WAIT_GAP,
+                          fill=OAK, stroke=INK, stroke_width=1))
+        for (a, b) in ((y0, y0 + WAIT_SOFA_D), (y1 - WAIT_SOFA_D, y1)):
+            out.append(v.rect(x0, a, x0 + WAIT_SOFA_D, b, fill="#efe7d8", stroke=INK, stroke_width=1))
+        pt = (x0 - CLEAR_AISLE / 2, (y0 + y1) / 2)
+    else:
+        out.append(v.rect(x0 + WAIT_SOFA_D + WAIT_GAP, y1 - WAIT_SOFA_D, x1 - WAIT_SOFA_D - WAIT_GAP, y1,
+                          fill="#efe7d8", stroke=INK, stroke_width=1))
+        out.append(v.rect(x0 + WAIT_SOFA_D + WAIT_GAP, y0, x1 - WAIT_SOFA_D - WAIT_GAP, y0 + WAIT_TABLE_D,
+                          fill=OAK, stroke=INK, stroke_width=1))
+        for (a, b) in ((x0, x0 + WAIT_SOFA_D), (x1 - WAIT_SOFA_D, x1)):
+            out.append(v.rect(a, y0, b, y0 + WAIT_SOFA_D, fill="#efe7d8", stroke=INK, stroke_width=1))
+        pt = ((x0 + x1) / 2, y0 - CLEAR_AISLE / 2)
+    reg("main", "waiting lounge", x0, y0, x1, y1)
+    target("main", "waiting lounge", [pt])
+    r = COFFEE_BAR
+    out.append(v.rect(*r, fill=OAK, stroke=INK, stroke_width=1))
+    out.append(v.line(r[0], r[1], r[0], r[3], stroke=BRASS, stroke_width=1.4) if r[2] == CORE[0]
+               else v.line(r[0], r[1], r[2], r[1], stroke=BRASS, stroke_width=1.4))
+    reg("main", "coffee bar", *r)
+    face = "W" if r[2] == CORE[0] else "S"
+    target("main", "coffee bar", [front_point(r, face)])
+    L(r[0] - 3.2 if face == "W" else (r[0] + r[2]) / 2, (r[1] + r[3]) / 2 if face == "W" else r[1] - 2.2,
+      "COFFEE", size=7, weight=700, spacing=1, rotate=-90 if face == "W" else 0)
+    r = WINE_WALL
+    out.append(v.rect(*r, fill="#c9d9de", stroke=WALNUT, stroke_width=1.2))
+    for yy in range(int(r[1]) + 2, int(r[3]), 2):
+        out.append(v.line(r[0], yy, r[2], yy, stroke=WALNUT, stroke_width=0.6))
+    reg("main", "wine wall", *r)
+    target("main", "wine wall", [front_point(r, "E")])
+    L(r[2] + 2.4, (r[1] + r[3]) / 2, "WINE WALL", size=7, weight=700, fill=WALNUT, spacing=1, rotate=-90)
+    for r in HALL_PLANTERS:
+        out.append(v.rect(*r, fill="url(#conc_lt)", stroke=INK, stroke_width=1))
+        out.append(v.circle((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0.9, fill="#86a465", stroke="#4f6b3b",
+                            stroke_width=0.8))
+        reg("main", "hall planter", *r)
+    for r in VASE_PLINTHS:
+        out.append(v.rect(*r, fill=STONE_LO, stroke=INK, stroke_width=0.8))
+        out.append(v.circle((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0.6, fill="#9fb8a0"))
+        reg("main", "vase plinth", *r)
+    for r in CHANNEL_LANTERNS:
+        out.append(v.rect(*r, fill=STONE_LO, stroke=BLACK, stroke_width=0.8))
+        reg("main", "channel lantern", *r, kind="solid")
+    h = PEDESTAL_W / 2
+    for (x, y) in HEATERS:
+        out.append(v.rect(x - h, y - h, x + h, y + h, fill=BLACK))
+        out.append(v.circle(x, y, h * 1.6, fill="none", stroke=EMBER, stroke_width=0.8))
+        reg("main", "patio heater", x - h, y - h, x + h, y + h)
+    gx, gy = GAME_TABLE
+    g, t = GAME_REACH, GAME_TABLE_S / 2
+    for (dx, dy) in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        cx_, cy_ = gx + dx * (g - GAME_CUSHION / 2), gy + dy * (g - GAME_CUSHION / 2)
+        out.append(v.rect(cx_ - GAME_CUSHION / 2, cy_ - GAME_CUSHION / 2, cx_ + GAME_CUSHION / 2,
+                          cy_ + GAME_CUSHION / 2, fill="#efe7d8", stroke=INK, stroke_width=0.8))
+    out.append(v.rect(gx - t, gy - t, gx + t, gy + t, fill=OAK, stroke=INK, stroke_width=1))
+    reg("main", "lawn game table", gx - g, gy - g, gx + g, gy + g)
+    for pt in ((gx, gy + g + CLEAR_AISLE / 2), (gx, gy - g - CLEAR_AISLE / 2), (gx - g - CLEAR_AISLE / 2, gy)):
+        target("main", "lawn game table", [pt])
+    for r in LEAN_RAILS:
+        out.append(v.rect(*r, fill=OAK, stroke=INK, stroke_width=0.6))
+        reg("main", "lean rail", *r)
+    for (x, y) in TELESCOPES:
+        out.append(v.rect(x - h, y - h, x + h, y + h, fill=BRASS, stroke=INK, stroke_width=0.8))
+        reg("main", "telescope", x - h, y - h, x + h, y + h)
+        target("main", "telescope", [(x, y + (h + CLEAR_AISLE / 2) * (1 if y < PLATE / 2 else -1))])
+    for i in PINE_BAYS:
+        b = PLANTER_BAYS[i]
+        out.append(v.circle((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1.2, fill="#3f5a33"))
+    b = PLANTER_BAYS[HERB_BAY]
+    out.append(v.rect(b[0] + 1, b[1] + 1, b[2] - 1, b[3] - 1, fill="none", stroke=OAK, stroke_width=1.2,
+                      stroke_dasharray="2 1.5"))
+    return out
+
+
+def extras_report():
+    """The 5c3 extras' measured clearances: each piece's nearest registered neighbour on its floor (the script has
+    no furniture-to-furniture check), and the named pairs that bind them."""
+    mine = ("meat display fridge", "waiting lounge", "coffee bar", "wine wall", "hall planter", "vase plinth",
+            "channel lantern", "kitchen pantry rack", "patio heater", "lawn game table", "lean rail", "telescope")
+    items = [o for o in OBST if o[0] == "main"]
+    print("extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)")
+    seen = set()
+    for o in items:
+        if o[1] not in mine or o[1] in seen:
+            continue
+        same = [p for p in items if p[1] == o[1]]
+        best = min(((rect_gap(p[3:], q[3:]), q[1]) for p in same for q in items
+                    if q[1] != o[1] and q[2] != "solid" and q[1] != "core"
+                    and not (CORE[0] <= q[3] and q[5] <= CORE[2] and CORE[1] <= q[4] and q[6] <= CORE[3])),
+                   default=(0, "-"))
+        seen.add(o[1])
+        print(f"  {o[1]:22} {best[0]:5.1f}  to {best[1]}")
+    def pt_gap(pt, names):
+        return min(math.hypot(max(0, q[3] - pt[0], pt[0] - q[5]), max(0, q[4] - pt[1], pt[1] - q[6]))
+                   for q in items if q[1] in names)
+    tgt = {t[1]: t[2][0] for t in TARGETS if t[0] == "main"}
+    pairs = []
+    if "WAIT_LOUNGE" in globals():
+        pairs.append(("waiting lounge ↔ stair-top target", pt_gap(tgt["stair top"], ("waiting lounge",)),
+                      CLEAR_PRIMARY / 2))
+        pairs.append(("waiting lounge ↔ kitchen (passage mouth)", KITCHEN[1] - WAIT_LOUNGE[3], CLEAR_AISLE)
+                     if WAIT_LOUNGE[2] == CORE[0] else
+                     ("waiting lounge ↔ core door jamb", CORE_DOOR[0] - WAIT_LOUNGE[2], 0))
+    pairs.append(("meat fridge ↔ host-desk target", pt_gap(tgt["host desk"], ("meat display fridge",)),
+                  CLEAR_PRIMARY / 2))
+    if "COFFEE_BAR" in globals():
+        pairs.append(("coffee bar ↔ stair-top target", pt_gap(tgt["stair top"], ("coffee bar",)), CLEAR_PRIMARY / 2))
+    if "WINE_WALL" in globals():
+        east = [q[3:] for q in OBST if q[0] == "main" and q[2] != "solid" and q[3] >= WINE_WALL[2]
+                and q[4] < WINE_WALL[3] and q[6] > WINE_WALL[1]]   # every piece east of it in its band, raised
+                                            # floors included: whatever the core-side layout is
+        if east:
+            pairs.append(("wine wall ↔ nearest piece east (route north)", min(rect_gap(WINE_WALL, t) for t in east),
+                          CLEAR_PRIMARY))
+    if "HALL_PLANTERS" in globals():
+        pairs.append(("hall planters ↔ stair-top target", pt_gap(tgt["stair top"], ("hall planter",)),
+                      CLEAR_PRIMARY / 2))
+        cubes = (VOID[0] - (CHANNELS[0][2] - CHANNEL_CUBE_INSET), CHANNELS[1][0] + CHANNEL_CUBE_INSET - VOID[2])
+        pairs.append(("west head planter ↔ stair void (as the cube rows)", VOID[0] - HALL_PLANTERS[0][2], round(cubes[0], 2)))
+        pairs.append(("stair void ↔ east head planter (as the cube rows)", HALL_PLANTERS[1][0] - VOID[2], round(cubes[1], 2)))
+        pairs.append(("vase plinths ↔ host-desk target", pt_gap(tgt["host desk"], ("vase plinth",)),
+                      CLEAR_PRIMARY / 2))
+        arm = (CROSS[0] - CROSS_ARM / 2, CROSS[1] - CROSS_SPAN / 2, CROSS[0] + CROSS_ARM / 2, CROSS[1] + CROSS_SPAN / 2)
+        pairs.append(("east head planter ↔ centre column's south arm (way to the portal)",
+                      rect_gap(HALL_PLANTERS[1], arm), CLEAR_PRIMARY))
+    if "PANTRY_RACK" in globals():
+        pairs.append(("kitchen east aisle at the pantry rack", PANTRY_RACK[0] - KITCHEN_ISLAND[2], CLEAR_AISLE))
+    if "GAME_TABLE" in globals():
+        cab = [q[3:] for q in items if q[1] == "cabana"]
+        gx, gy = GAME_TABLE
+        gr = (gx - GAME_REACH, gy - GAME_REACH, gx + GAME_REACH, gy + GAME_REACH)
+        west = [q[5] for q in items if q[1] == "terrace grill" and q[5] <= gr[0]]
+        lng = [q[3:] for q in items if q[1] == "loungers"]
+        tel = [(x - PEDESTAL_W / 2, y - PEDESTAL_W / 2, x + PEDESTAL_W / 2, y + PEDESTAL_W / 2) for (x, y) in TELESCOPES]
+        if cab:
+            pairs.append(("game table ↔ cabanas", min(rect_gap(gr, c) for c in cab), CLEAR_AISLE))
+        if west:
+            pairs.append(("game table ↔ terrace chairs (lawn lane)", gr[0] - max(west), CLEAR_AISLE))
+        if lng:
+            pairs.append(("telescopes ↔ loungers", min(rect_gap(t, q) for t in tel for q in lng), CLEAR_AISLE))
+            pairs.append(("loungers ↔ lean rail", min(rect_gap(r, q) for r in LEAN_RAILS for q in lng), CLEAR_AISLE))
+    for label, g, need in pairs:
+        print(f"  {'ok ' if g >= need - 1e-6 else 'LOW'} {g:5.1f} (need {need:2})  {label}")
+# --- end 5c3 ---
 
 
 def attrs(a):
@@ -865,7 +1098,19 @@ HWA_HOOD_RODS = tuple((tx, NORTH_ROOM_TABLE_Y) for (_, _, tx) in NORTH_ROOMS) + 
     (((WEST_SOBAN[0] + WEST_SOBAN[2]) / 2, (WEST_SOBAN[1] + WEST_SOBAN[3]) / 2),) + \
     tuple(HWA_OPEN_TABLES)                  # (x, y) where HWA lower's hood rods meet the ceiling: over each grill
                                             # table's centre (the private rooms', the soban's, the open floor's)
-HWA_CEILING_CLEAR = SEAT_PITCH / 2          # the least plan distance from a ceiling service or an exit sign to a
+# --- 5c3: room downlights ---
+# One hidden ceiling downlight per HWA lower private room (brief 08 item 25.1), over its table zone and clear of its
+# hood rods: in a north room, over its own table (NORTH_ROOMS' table x) half a table length east of the hood, as the
+# open-floor tables' (HWA_DOWN_SEATING); in a west room, midway between its two hood rods (its two tables, or its
+# table and the soban), over the aisle between them. The restroom room (WEST_RESTROOM_ROOM) has its own lights.
+_west_room_rods = tuple(tuple(sorted(y for (x, y) in HWA_HOOD_RODS if x < WEST_ROOM_X and y0 < y < y1))
+                        for (y0, y1) in WEST_ROOMS)   # (y, …) per west room: its hood rods
+ROOM_DOWNLIGHTS = tuple((tx + SEAT_PITCH, NORTH_ROOM_TABLE_Y) for (_, _, tx) in NORTH_ROOMS) + \
+    tuple((WEST_ROOM_TABLE_X, round((ys[0] + ys[-1]) / 2, 2)) for k, ys in enumerate(_west_room_rods)
+          if k != WEST_RESTROOM_ROOM)       # (x, y) the private rooms' hidden downlights, north rooms then west
+                                            # (rounded: no float noise in the export; overhead: drawn, not registered)
+# --- end 5c3 ---
+HWA_CEILING_CLEAR = SEAT_PITCH / 2         # the least plan distance from a ceiling service or an exit sign to a
                                             # downlight, a hood rod, the duct or a wall: room for a downlight's trim
                                             # and a service's plate side by side with a gap between
 
@@ -897,6 +1142,9 @@ def overhead_gap(x, y, points, rects, circles):
 
 _overhead = tuple(HWA_DOWN_SEATING) + tuple(HWA_DOWN_WALK) + HWA_HOOD_RODS + tuple((x, y) for (x, y, _) in
                                                                                     HWA_EXIT_SIGNS)
+# --- 5c3: room downlights ---
+_overhead += ROOM_DOWNLIGHTS                # the ceiling services keep clear of the room downlights too
+# --- end 5c3 ---
 _walls = hwa_ceiling_walls()
 _tiles = [LOWER_TILE / 2 + k * LOWER_TILE for k in range(PLATE // LOWER_TILE)]   # the slate tiles' centre lines
 _restroom = (LOWER_WALL[1], WEST_ROOMS[WEST_RESTROOM_ROOM][0], WEST_ROOM_X, WEST_ROOMS[WEST_RESTROOM_ROOM][1])   # its rect
@@ -1369,6 +1617,16 @@ CLUB_VIP_SPEAKERS = tuple(((VIP_LEDGE[0] + VIP_LEDGE[2]) / 2 + s * CLUB_SPEAKER_
                            (VIP_LEDGE[1] + VIP_LEDGE[3]) / 2) for s in (-1, 1))   # (x, y), about its sound point
 CLUB_BAR_SPEAKER = (INT_X + INT_WALL, (SERVICE_BAR[1] + SERVICE_BAR[3]) / 2)   # wall speaker over the back-bar, on the
                                             # west wall's face at the service bar's sound point
+# ---- 5d: ECLIPSE's south-west corner speaker (the user's dead spot, 2026-10-29; brief 13 round 1 item 3) ----
+CLUB_SW_SPEAKER = (INT_X + INT_WALL, (CLUB_HIGHTOPS[0][1] + CLUB_HIGHTOPS[1][1]) / 2)   # wall speaker on the
+                                            # west wall's face midway between the two southern high-tops, aimed
+                                            # east: the twin of the bar speaker at that wall's other end
+CLUB_SW_SOUND = (CLUB_HIGHTOPS[0][0], CLUB_SW_SPEAKER[1])   # its sound point (the 8th club emitter), on the
+                                            # high-tops' line between their stools
+CLUB_SW_SPEAKER_BAY = 2                     # the break in the west wall's acoustic panels round it: one panel
+                                            # (Kit.Detail.ACOUSTIC_PANEL) wide, clear of the 1.4-wide cabinet
+                                            # (Kit.Detail.SPK_W), which the plan can't read
+# ---- end 5d ----
 CLUB_LED_WALL_T = 1                         # LED panel wall behind the DJ
 CLUB_LED_WALL = (club_e - CLUB_LED_WALL_T, DJ_CLUB[1], club_e, DJ_CLUB[3])   # against the east glass, as long as
                                             # the console
@@ -1379,8 +1637,11 @@ CLUB_HAZE = ((DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB_SPEAKERS[0][3] + DJ_CLUB[1]) 
              (DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB[3] + DJ_CLUB_SPEAKERS[1][1]) / 2))   # in the gaps between the
                                             # console's ends and the speakers
 CLUB_ACOUSTIC_RUNS = (                      # (x0, y0, x1, y1, face): black fabric panels on the wall faces, skipping
-                                            # the vestibule, the back-bar, the doors and the champagne wall
-    (INT_X + INT_WALL, PARTITION_Y + PARTITION_T, INT_X + INT_WALL, VESTIBULE[1], FACE_E),
+                                            # the vestibule, the back-bar, the doors, the champagne wall and the
+                                            # SW speaker
+    (INT_X + INT_WALL, PARTITION_Y + PARTITION_T, INT_X + INT_WALL, CLUB_SW_SPEAKER[1] - CLUB_SW_SPEAKER_BAY / 2,
+     FACE_E),                               # 5d: the west wall's south run, broken for the SW speaker
+    (INT_X + INT_WALL, CLUB_SW_SPEAKER[1] + CLUB_SW_SPEAKER_BAY / 2, INT_X + INT_WALL, VESTIBULE[1], FACE_E),
     (INT_X + INT_WALL, VESTIBULE[3], INT_X + INT_WALL, SERVICE_BACK[1], FACE_E),
     (INT_X + INT_WALL, SERVICE_BACK[3], INT_X + INT_WALL, club_e, FACE_E),
     (INT_X + INT_WALL, PARTITION_Y + PARTITION_T, SPEAK_DOOR[0], PARTITION_Y + PARTITION_T, FACE_N),
@@ -1504,6 +1765,242 @@ def stair_plan(v, level):
     return out
 
 
+# --- 5c3: dining ---
+# The main floor's dining as data (brief 08 section 2 items 7 to 9; G4): grill tables, booths, benches, window
+# ledges, the floor-seating platform and the service stations, one group of constants per zone. main_plan draws
+# and registers them through dining_plan(); the build reads the same tuples.
+SIDES_BOTH, SIDES_HIGH, SIDES_LOW = 3, 2, 1  # a table's chaired long sides: both; the +y side only (+x when turned);
+                                            # the -y side only (-x): a bench seats the other side
+STATION_D = ROOM_SIDEBOARD_D                # walnut service station off its wall or glass: as deep as a sideboard
+STATION_L = 2 * SEAT_PITCH                  # its length: two place settings of drawers, plates and pitchers
+WINDOW_LEDGE_D = LEDGE_D                    # window bar ledge on the glass: a drink and a forearm deep, as the
+                                            # leaning ledges; its stools sit COMMUNAL_STOOL_SET off its front
+WINDOW_LEDGE_REACH = WINDOW_LEDGE_D + COMMUNAL_STOOL_SET + STOOL_HALF   # glass line to the stools' backs
+WINDOW_LEDGE_MIN = 3                        # stools on the shortest ledge run kept: a shorter piece between columns
+                                            # reads as leftover, not a counter
+
+
+def booth_bbox(cx, cy, seats, rot):
+    """A grill booth's footprint: the table's top along its axis, a built-in bench BANQUETTE_GAP off each long
+    side, BANQUETTE_DEPTH deep (the north banquette's bench)."""
+    length, depth = SEAT_PITCH * (seats // 2), (TABLE_DEPTH if seats == 6 else TABLE_DEPTH_SMALL)
+    half = depth / 2 + BANQUETTE_GAP + BANQUETTE_DEPTH
+    return ((cx - half, cy - length / 2, cx + half, cy + length / 2) if rot else
+            (cx - length / 2, cy - half, cx + length / 2, cy + half))
+
+
+booth_across = {s: 2 * booth_bbox(0, 0, s, False)[3] for s in (4, 6)}   # a booth's width across its benches, by
+                                            # seats (not exported)
+
+
+def ledge_runs(line, a0, a1, face, horizontal, keep=()):
+    """Window-ledge rects (x0, y0, x1, y1, face) on the glass line `line` from a0 to a1, broken where the ledge
+    and its stools would come within CLEAR_COLUMN of a ring column, and around the (b0, b1) spans in keep;
+    each run's ends on whole studs."""
+    d = WINDOW_LEDGE_REACH
+    c0, c1 = (line, line + d) if face in (FACE_N, FACE_E) else (line - d, line)
+    cuts = list(keep)
+    for (px, py) in COLS:
+        p, q = (px, py) if horizontal else (py, px)
+        off = max(0, c0 - q, q - c1)
+        r = COL_R + CLEAR_COLUMN
+        if off < r:
+            hw = math.sqrt(r * r - off * off)
+            cuts.append((p - hw, p + hw))
+    runs, pos = [], a0
+    for (b0, b1) in sorted(cuts) + [(a1, a1)]:
+        lo, hi = math.ceil(pos), math.floor(min(b0, a1))
+        if hi - lo >= WINDOW_LEDGE_MIN * STOOL_PITCH:
+            runs.append((lo, hi))
+        pos = max(pos, b1)
+    w0, w1 = (line, line + WINDOW_LEDGE_D) if face in (FACE_N, FACE_E) else (line - WINDOW_LEDGE_D, line)
+    return tuple(((lo, w0, hi, w1) if horizontal else (w0, lo, w1, hi)) + (face,) for (lo, hi) in runs)
+
+
+# south dining (hall, east of the water), under SOUTH_RAFT
+DINING_SOUTH = tuple((SOUTH_TABLE_X[0], y, 6, 0, SIDES_BOTH) for y in SOUTH_TABLE_Y)   # (5c3 south b)
+GLASS_FURNITURE_SET = 0.5                   # built-in seating and stations stand this far off a glass line: clear of
+                                            # the mullions' inner half (the build's MULLION_D / 2) with a little to spare
+BOOTHS_SOUTH = tuple((INT_X - GLASS_FURNITURE_SET - 3 * SEAT_PITCH / 2, y, 6, 0, FACE_W) for y in (42, 58, 74))   # 6-seat
+                                            # booths on the portal glass, back to back, mouths west
+BENCHES_SOUTH = ()                          # built-in oak benches (x0, y0, x1, y1) seating tables' bench sides
+
+
+# core-side dining, under CORE_RAFT
+DINING_CORE = ()                            # (5c3 platform core) the platform takes the zone
+BOOTHS_CORE = ()
+BENCHES_CORE = ()
+
+
+# north dining, under NORTH_RAFTS
+DINING_NORTH = ((23.5, 182, 2, 0, SIDES_BOTH),) + \
+    tuple((x, 182, 6, 0, SIDES_BOTH) for x in (37.5, 57.5, 77.5, 97.5, 117.5)) + \
+    tuple((x, 200, s, 0, SIDES_BOTH) for (x, s) in ((27.5, 6), (47.5, 6), (67.5, 6), (81.5, 2), (91.5, 2),
+                                                    (107.5, 6), (121.5, 2)))   # (5c3 north c) row 1: a 2-top
+                                            # and five 6-tops; row 2 staggered half a pitch, 2-tops either side
+                                            # of the raft joint and at its east end
+BOOTHS_NORTH = tuple((GLASS_IN + GLASS_FURNITURE_SET + 3 * SEAT_PITCH / 2, KITCHEN[3] + (2 * k + 1) * booth_across[6] / 2, 6, 0,
+                      FACE_E) for k in (0, 1)) + \
+    tuple((INT_X - GLASS_FURNITURE_SET - 3 * SEAT_PITCH / 2, 172 + (2 * k + 1) * booth_across[6] / 2, 6, 0, FACE_W) for k in (0, 1))
+                                            # 6-seat booths, back to back, two on the west glass (the first flush
+                                            # with the kitchen pass's north face) and two on the portal glass (from
+                                            # y 172: an aisle off the core-side zone)
+
+
+# north dining's banquette on the north glass
+DINING_NORTH_BANQUETTE = tuple((x, BANQUETTE_TABLE_Y, 6, 0, SIDES_LOW) for x in BANQUETTE_TABLE_X)   # tables
+                                            # seated by a bench on one side
+BENCHES_NORTH = (BANQUETTE,)
+
+
+# east wing, under WING_RAFT
+WING_BANQUETTE_X = PORTAL_X1 + 0.5 + BANQUETTE_DEPTH + BANQUETTE_GAP + TABLE_DEPTH / 2   # the bench on the
+                                            # portal glass (its line PORTAL_X1, half a stud thick), its tables
+                                            # BANQUETTE_GAP off it
+WING_BANQUETTE_Y = (39, 59, 79, 99, 140, 160, 180, 200)   # two runs of four at the north banquette's pitch (20),
+                                            # broken on the sliding opening and around C2
+WING_TWO_Y = (40, 57, 74, 91, 140, 157, 174, 191)   # 2-tops down the column line, an aisle apart
+DINING_WING = tuple((WING_BANQUETTE_X, y, 6, 1, SIDES_HIGH) for y in WING_BANQUETTE_Y) + \
+    tuple((223.5, y, 2, 0, SIDES_BOTH) for y in WING_TWO_Y)   # (5c3 wing c) the west glass banquette's tables
+                                            # (long axis y, chairs on the room side) and the 2-tops between their
+                                            # chairs and the east glass's window ledge
+BOOTHS_WING = ()
+BENCHES_WING = ((PORTAL_X1 + 0.5, WING_BANQUETTE_Y[0] - TABLE_DEPTH, PORTAL_X1 + 0.5 + BANQUETTE_DEPTH,
+                  WING_BANQUETTE_Y[3] + TABLE_DEPTH),
+                (PORTAL_X1 + 0.5, WING_BANQUETTE_Y[4] - TABLE_DEPTH, PORTAL_X1 + 0.5 + BANQUETTE_DEPTH,
+                 WING_BANQUETTE_Y[7] + TABLE_DEPTH))   # the portal glass banquette, two runs
+
+
+# window bar ledges (item 9): counters on the glass with bar stools facing the view, no grill; the east wing's
+LEDGES_WING = ledge_runs(PLATE - GLASS_IN, GLASS_IN, PLATE - GLASS_IN, FACE_W, False)   # the east
+                                            # glass, broken round C1-C3
+
+
+# the hall's south glass, beside the DJ
+LEDGES_HALL = ledge_runs(GLASS_IN, CHANNELS[0][2], DJ_SPEAKERS[0][0] - HWA_PIECE_GAP, FACE_N, True) + \
+    ledge_runs(GLASS_IN, DJ_SPEAKERS[1][2] + HWA_PIECE_GAP, CHANNELS[1][0], FACE_N, True)   # the hall's south glass either side
+                                            # of the DJ, between the water channels and the speaker slabs
+
+
+# south dining's south glass
+LEDGES_SOUTH = ()
+
+
+# the lounge's west glass
+LEDGES_LOUNGE = ()
+
+
+# the floor-seating platform (G4, A16): one riser high, low sobans with a grill each, floor cushions
+DINING_PLATFORM = (106, 146, INT_X - GLASS_FURNITURE_SET, 166)   # (x0, y0, x1, y1) one riser high: x 106, the core route's
+                                            # 12 off extras' wine wall (x 92-94) west of it; south of it the
+                                            # core-side service station; north of it an aisle to north dining's
+                                            # portal-glass booths; its sobans' targets 3 off their cushions inside it
+DINING_SOBANS = tuple((x, 156, 6, 0) for x in CORE_SIDE_TABLE_X)   # (cx, cy, seats, rot): two 6-seat
+                                            # sobans where the tables stood
+
+
+# walnut service stations (item 8), one per dining area
+STATIONS = ((60, CORE[3], 60 + STATION_L, CORE[3] + STATION_D, FACE_N),   # north: the core's blank north face
+            (INT_X - GLASS_FURNITURE_SET - STATION_D, 18, INT_X - GLASS_FURNITURE_SET, 18 + STATION_L, FACE_W),   # south: the portal glass,
+                                            # south of the tables, east of B1
+            (INT_X - GLASS_FURNITURE_SET - STATION_D, 132, INT_X - GLASS_FURNITURE_SET, 132 + STATION_L, FACE_W),   # core-side: the portal
+                                            # glass, between the centre column and the tables
+            (PORTAL_X1 + 0.5, 213, PORTAL_X1 + 0.5 + STATION_D, 213 + STATION_L, FACE_E))   # east wing: the
+                                            # portal glass at its north end, west of C3 (by the sliding opening it
+                                            # would close the only way north past C2 once the window ledge is in)
+
+
+DINING_BOOTHS = BOOTHS_SOUTH + BOOTHS_CORE + BOOTHS_NORTH + BOOTHS_WING
+DINING_BENCHES = BENCHES_SOUTH + BENCHES_CORE + BENCHES_NORTH + BENCHES_WING
+DINING_LEDGES = LEDGES_WING + LEDGES_HALL + LEDGES_SOUTH + LEDGES_LOUNGE
+DINING_LEDGE_STOOLS = tuple(tuple(pitch_row(r[0], r[2], STOOL_PITCH) if r[4] in (FACE_N, FACE_S) else
+                                  pitch_row(r[1], r[3], STOOL_PITCH)) for r in DINING_LEDGES)   # per ledge, in
+                                            # order: its stools' centres along it (x on a north or south ledge)
+
+
+def window_ledge_box(r):
+    """A window ledge with its stools, as one registered footprint, and the stools' centre line."""
+    x0, y0, x1, y1, face = r
+    s = WINDOW_LEDGE_REACH - WINDOW_LEDGE_D
+    return {FACE_N: ((x0, y0, x1, y1 + s), y1 + COMMUNAL_STOOL_SET), FACE_S: ((x0, y0 - s, x1, y1), y0 - COMMUNAL_STOOL_SET),
+            FACE_E: ((x0, y0, x1 + s, y1), x1 + COMMUNAL_STOOL_SET), FACE_W: ((x0 - s, y0, x1, y1), x0 - COMMUNAL_STOOL_SET)}[face]
+
+
+def soban_seats(cx, cy, seats, rot):
+    """Floor-cushion centres (x, y) on both long sides of a soban, CHAIR_GAP off it, SEAT_PITCH apart."""
+    per = seats // 2
+    off = (TABLE_DEPTH if per == 3 else TABLE_DEPTH_SMALL) / 2 + CHAIR_GAP + FLOOR_CUSHION / 2
+    out = []
+    for s in (1, -1):
+        for i in range(per):
+            a = (i - (per - 1) / 2) * SEAT_PITCH
+            out.append((cx + s * off, cy + a) if rot else (cx + a, cy + s * off))
+    return out
+
+
+def dining_plan(v, zones, fittings=True):
+    """Draw and register the given zones' grill tables ((target name, rows) pairs), and, with the interior's,
+    with fittings, the booths, benches, window ledges, platform and service stations."""
+    out = []
+    for name, rows in zones:
+        for (cx, cy, seats, rot, sides) in rows:
+            out += table(v, "main", name, cx, cy, rot=bool(rot), sides=(bool(sides & SIDES_HIGH), bool(sides & SIDES_LOW)),
+                         seats=seats)
+    if not fittings:
+        return out
+    for r in DINING_BENCHES:
+        out.append(v.rect(*r, fill=OAK, stroke=INK, stroke_width=1))
+        reg("main", "dining bench", *r)
+    for (cx, cy, seats, rot, mouth) in DINING_BOOTHS:
+        b = booth_bbox(cx, cy, seats, rot)
+        out += grill_table(v, cx, cy, rot=bool(rot), sides=(False, False), seats=seats)
+        d = BANQUETTE_DEPTH
+        benches = ((b[0], b[1], b[0] + d, b[3]), (b[2] - d, b[1], b[2], b[3])) if rot else \
+            ((b[0], b[1], b[2], b[1] + d), (b[0], b[3] - d, b[2], b[3]))
+        for r in benches:
+            out.append(v.rect(*r, fill=OAK, stroke=INK, stroke_width=1))
+        reg("main", "dining booth", *b)
+        face = {FACE_N: "N", FACE_S: "S", FACE_E: "E", FACE_W: "W"}[mouth]
+        for _ in benches:                   # both benches are reached through the booth's open end
+            target("main", "dining booth", [front_point(b, face)])
+    for r, stools in zip(DINING_LEDGES, DINING_LEDGE_STOOLS):
+        box, line = window_ledge_box(r)
+        out.append(v.rect(*r[:4], fill=WALNUT, stroke=INK, stroke_width=0.8))
+        for a in stools:
+            x, y = (a, line) if r[4] in (FACE_N, FACE_S) else (line, a)
+            out.append(v.circle(x, y, STOOL_HALF, fill=OAK_LT, stroke=INK, stroke_width=0.6))
+        reg("main", "window ledge", *box)
+        face = {FACE_N: "N", FACE_S: "S", FACE_E: "E", FACE_W: "W"}[r[4]]
+        target("main", "window ledge", [front_point(box, face)])
+    if DINING_PLATFORM:
+        out.append(v.rect(*DINING_PLATFORM, fill=OAK, fill_opacity="0.55", stroke=WALNUT, stroke_width=1.2))
+        reg("main", "floor-seating platform", *DINING_PLATFORM, kind="raised")
+        fh = FLOOR_CUSHION / 2
+        for (cx, cy, seats, rot) in DINING_SOBANS:
+            per = seats // 2
+            length, depth = SEAT_PITCH * per, (TABLE_DEPTH if per == 3 else TABLE_DEPTH_SMALL)
+            w, h = (depth, length) if rot else (length, depth)
+            for (x, y) in soban_seats(cx, cy, seats, rot):
+                out.append(v.rect(x - fh, y - fh, x + fh, y + fh, fill="#efe7d8", stroke=INK, stroke_width=0.6))
+            out.append(v.rect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, fill=WALNUT, stroke=INK, stroke_width=0.8))
+            hood_r = HOOD_R if per == 3 else HOOD_R_SMALL
+            out.append(v.circle(cx, cy, hood_r * GRILL_R, fill=EMBER))
+            out.append(v.circle(cx, cy, hood_r, fill="none", stroke=BLACK, stroke_width=1.2))
+            reach = depth / 2 + CHAIR_GAP + FLOOR_CUSHION
+            box = (cx - reach, cy - length / 2, cx + reach, cy + length / 2) if rot else \
+                (cx - length / 2, cy - reach, cx + length / 2, cy + reach)
+            reg("main", "soban + floor cushions", *box)
+            for face in (("E", "W") if rot else ("N", "S")):
+                target("main", "floor cushions", [front_point(box, face)])
+    for r in STATIONS:
+        out.append(v.rect(*r[:4], fill=WALNUT, stroke=INK, stroke_width=1))
+        reg("main", "service station", *r[:4])
+        face = {FACE_N: "N", FACE_S: "S", FACE_E: "E", FACE_W: "W"}[r[4]]
+        target("main", "service station", [front_point(r[:4], face)])
+    return out
+# --- end 5c3 ---
+
+
 # ---------------------------------------------------------------- 01 main floor
 def main_plan(v):
     s = v.sc
@@ -1623,18 +2120,10 @@ def main_plan(v):
     target("main", "kitchen behind the pass", [(kmid, (iy1 + KITCHEN_PASS[1]) / 2)])
 
     # dining: south (hall), core side, north, banquette row along the north glass
-    for cx in SOUTH_TABLE_X:
-        for cy in SOUTH_TABLE_Y:
-            out += table(v, "main", "south dining table", cx, cy)
-    for cx in CORE_SIDE_TABLE_X:
-        out += table(v, "main", "core-side table", cx, CORE_SIDE_TABLE_Y)
-    for cx in NORTH_TABLE_X:
-        for cy in NORTH_TABLE_Y:
-            out += table(v, "main", "north dining table", cx, cy)
-    for cx in BANQUETTE_TABLE_X:
-        out += table(v, "main", "banquette table", cx, BANQUETTE_TABLE_Y, sides=(False, True))
-    out.append(v.rect(*BANQUETTE, fill=OAK, stroke=INK, stroke_width=1))
-    reg("main", "north banquette", *BANQUETTE)
+    # --- 5c3: dining ---
+    out += dining_plan(v, (("south dining table", DINING_SOUTH), ("core-side table", DINING_CORE),
+                           ("north dining table", DINING_NORTH), ("banquette table", DINING_NORTH_BANQUETTE)))
+    # --- end 5c3 ---
 
     # portal: terrace grills (12 off the glass), lawn, cabanas, planters, loungers; the row and the
     # planters break on the line of the two sliding openings
@@ -1674,8 +2163,9 @@ def main_plan(v):
                    f'stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr_faint)"/>')
 
     # east wing tables
-    for cy in WING_TABLE_Y:
-        out += table(v, "main", "east wing table", WING_TABLE_X, cy)
+    # --- 5c3: dining ---
+    out += dining_plan(v, (("east wing table", DINING_WING),), fittings=False)
+    # --- end 5c3 ---
 
     # façades: glass + kinetic fins on interior and east wing; railings on the portal ends
     g = GLASS_IN
@@ -1700,6 +2190,9 @@ def main_plan(v):
         for xx in range(INT_X, PORTAL_X1 + 1, 4):
             out.append(v.circle(xx, yy, 0.45, fill=INK))
 
+    # --- 5c3: extras ---
+    out += extras_main(v)
+    # --- end 5c3 ---
     out += columns(v)
 
     # ---- labels
@@ -1901,8 +2394,8 @@ def eclipse_fitout(v):
             out.append(v.circle(*halo_point(o, d), 0.35, fill=edge))
     for (x, y) in CLUB_ARRAYS + CLUB_VIP_SPEAKERS:
         out.append(v.rect(x - 1, y - 1, x + 1, y + 1, fill=BLACK, stroke=CLUB_INK, stroke_width=0.6))
-    bx, by = CLUB_BAR_SPEAKER
-    out.append(v.rect(bx, by - 1, bx + 1, by + 1, fill=BLACK, stroke=CLUB_INK, stroke_width=0.6))
+    for bx, by in (CLUB_BAR_SPEAKER, CLUB_SW_SPEAKER):
+        out.append(v.rect(bx, by - 1, bx + 1, by + 1, fill=BLACK, stroke=CLUB_INK, stroke_width=0.6))
     out.append(v.rect(*CLUB_LED_WALL, fill=edge, opacity="0.85"))
     for (x, y) in CLUB_LASERS:
         out.append(v.circle(x, y, 0.8, fill=violet))
@@ -2317,7 +2810,12 @@ def lower_plan(v, sec_y):
     for (x, y) in HWA_DOWN_SEATING + HWA_DOWN_WALK:   # hidden ceiling downlights (not registered: overhead)
         out.append(v.circle(x, y, 1.6, fill=LIGHT, opacity="0.35"))
         out.append(v.circle(x, y, 0.6, fill=LIGHT, stroke=BRASS, stroke_width=0.4))
-    for r in ROOM_COAT_RACKS:                   # inside each room's screen, by its walk-in gap
+    # --- 5c3: room downlights ---
+    for (x, y) in ROOM_DOWNLIGHTS:              # one per private room, drawn as the HWA downlights
+        out.append(v.circle(x, y, 1.6, fill=LIGHT, opacity="0.35"))
+        out.append(v.circle(x, y, 0.6, fill=LIGHT, stroke=BRASS, stroke_width=0.4))
+    # --- end 5c3 ---
+    for r in ROOM_COAT_RACKS:                  # inside each room's screen, by its walk-in gap
         out.append(v.rect(*r, fill=WALNUT, stroke=BRASS, stroke_width=0.5))
         out.append(v.circle((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, ROOM_COAT_RACK / 4, fill=BRASS))
         reg("lower", "room coat rack", *r)
@@ -2899,14 +3397,21 @@ def umbra_spine_report():
 
 
 def overhead_report():
-    """HWA lower's overhead pieces (exit signs, ceiling services) clear every downlight, hood rod and the duct by
-    HWA_CEILING_CLEAR in plan; the services also clear the walls (they are placed so)."""
+    """HWA lower's overhead pieces (exit signs, ceiling services, room downlights) clear every downlight, hood rod and
+    the duct by HWA_CEILING_CLEAR in plan; the services and room downlights also clear the walls and columns (the
+    services are placed so)."""
     gaps = []
     for (x, y, _) in HWA_EXIT_SIGNS:
-        gaps.append((overhead_gap(x, y, tuple(HWA_DOWN_SEATING) + tuple(HWA_DOWN_WALK) + HWA_HOOD_RODS,
-                                  [HWA_DUCT], []), f"exit sign ({x:g}, {y:g})"))
+        gaps.append((overhead_gap(x, y, tuple(HWA_DOWN_SEATING) + tuple(HWA_DOWN_WALK) + HWA_HOOD_RODS +
+                                  ROOM_DOWNLIGHTS, [HWA_DUCT], []), f"exit sign ({x:g}, {y:g})"))
     for (x, y) in HWA_CEILING_SERVICES:
         gaps.append((overhead_gap(x, y, _overhead, *_walls), f"ceiling service ({x:g}, {y:g})"))
+    # --- 5c3: room downlights ---
+    # each room downlight clears every hood rod, every other overhead piece, the walls and the columns
+    for (x, y) in ROOM_DOWNLIGHTS:
+        gaps.append((overhead_gap(x, y, tuple(q for q in _overhead if q != (x, y)), *_walls),
+                     f"room downlight ({x:g}, {y:g})"))
+    # --- end 5c3 ---
     gaps.sort()
     bad = [g for g in gaps if g[0] < HWA_CEILING_CLEAR - 1e-6]
     print(f"HWA overhead clearance (min {HWA_CEILING_CLEAR:g}): {len(gaps)} pieces checked, {len(bad)} below minimum")
@@ -2917,11 +3422,192 @@ def overhead_report():
     return len(bad)
 
 
+
+
+# --- 5c3: restrooms ---
+# One restroom pair per floor (brief 08 section 2 item 9) in floor space outside the core: the lifts stay lifts.
+# Each pair is a stone block of two rooms with doors on a route; the lift lobby's floor pieces (catalogue J2) are
+# drawn and checked too. Main floor: the block takes the south-west lounge's north group, against the west glass;
+# the lounge keeps its south group and the tree. Lower floor: the pair takes the west private room 5c2 leaves
+# unfurnished (WEST_RESTROOM_ROOM), doors on its front.
+
+RR_DOOR = CLEAR_AISLE                       # restroom door width: an aisle's width, so each room is reached at it
+RR_STALL_D = 5                              # stall depth: a WC and an inward-swinging door with an R15 standing
+                                            # inside (AVATAR_H tall, about 2 across)
+RR_STALL_W = 4.5                            # stall width at least (a stall door of 3 plus its jambs)
+RR_STALLS_MAX = 3                           # stalls per room at most
+RR_VANITY_D = 2                             # stone vanity counter off its wall: a basin's depth
+RR_BASIN_PITCH = 3                          # one stone basin per 3 of vanity
+RR_WALL = ROOM_WALL                         # the restroom block's walls
+LOBBY_BENCH_D = 1.6                         # lift lobby bench depth off the side wall: a seat and a thin back
+LOBBY_CONSOLE_D = 1.5                       # lift lobby console table depth off the back wall
+LOBBY_PLANTER = 2                           # lift lobby planter, square
+
+_RR_COL_N = RING[1] - COL_R - CLEAR_COLUMN  # a block's north face: CLEAR_COLUMN south of column A2
+RR_BLOCK_MAIN = (GLASS_IN, LOUNGE_TREE[1] + LOUNGE_PLINTH / 2 + CLEAR_AISLE, LOUNGE_SOFA_X[1][1], _RR_COL_N)
+                                            # against the west glass, an aisle north of the tree's plinth, as wide as
+                                            # the lounge (its east face keeps the lane along the water), to A2's 6
+LOUNGE_Y = LOUNGE_Y[:1]                     # the lounge keeps its south group
+RR_LOWER_ROOM = WEST_ROOMS[WEST_RESTROOM_ROOM]   # (y0, y1): the west room 5c2 leaves unfurnished for the pair
+RR_BLOCK_LOWER = (LOWER_WALL[1], RR_LOWER_ROOM[0], WEST_ROOM_X, RR_LOWER_ROOM[1])   # the west room's whole footprint
+
+
+def _rr_rooms(level):
+    """The pair on a level: [(name, interior rect, door (a0, a1) along y in the east wall)]. The block is split
+    north-south into two rooms; each door is on the block's east face at the shared wall's side, on whole studs
+    (the walk grid has a point on a 6-wide door's axis)."""
+    x0, y0, x1, y1 = RR_BLOCK_MAIN if level == "main" else RR_BLOCK_LOWER
+    t = RR_WALL
+    ym = (y0 + y1) / 2
+    ix0 = x0 + (t if level == "main" else 0)   # the lower block's west wall is the perimeter wall
+    s = (ix0, y0 + t, x1 - t, ym - t / 2)
+    n = (ix0, ym + t / 2, x1 - t, y1 - t)
+    sa, na = math.floor(s[3] - RR_DOOR), math.ceil(n[1])
+    return [("restroom S", s, (sa, sa + RR_DOOR)), ("restroom N", n, (na, na + RR_DOOR))]
+def _rr_fit(room, door):
+    """(stalls [rect], vanity rect, aisle target, aisle width): stalls along the west wall facing east, the aisle
+    in front of them, the vanity on the east wall beside the door with the backlit mirror over it."""
+    x0, y0, x1, y1 = room
+    n = min(RR_STALLS_MAX, int((y1 - y0) // RR_STALL_W))
+    sw = (y1 - y0) / n
+    stalls = [(x0, y0 + i * sw, x0 + RR_STALL_D, y0 + (i + 1) * sw) for i in range(n)]
+    if door[0] - y0 > y1 - door[1]:         # the door at the room's north end: the vanity south of it
+        vanity = (x1 - RR_VANITY_D, y0, x1, door[0])
+    else:
+        vanity = (x1 - RR_VANITY_D, door[1], x1, y1)
+    aisle = (x0 + RR_STALL_D + CLEAR_AISLE / 2, (y0 + y1) / 2)
+    return stalls, vanity, aisle, vanity[0] - (x0 + RR_STALL_D)
+
+
+def _lobby_pieces(level):
+    """The lift lobby's floor pieces on a level: (name, rect, approach face or None)."""
+    lx0, ly0, lx1, ly1 = LOBBY
+    west, _ = lift_shafts()
+    jamb = (LIFT_SIZE - LIFT_DOOR) / 2
+    a0, a1 = west[0][3] - jamb, west[1][1] + jamb          # the wall between the south and middle lift doors
+    mid, bl = (a0 + a1) / 2, (a1 - a0) - 1                 # half a stud of wall either side
+    out = [("lobby bench", (lx0, mid - bl / 2, lx0 + LOBBY_BENCH_D, mid + bl / 2), "E"),
+           ("lobby bench", (lx1 - LOBBY_BENCH_D, mid - bl / 2, lx1, mid + bl / 2), "W")]
+    fw = FIRE_DOOR_MAIN[1] - FIRE_DOOR_MAIN[0]
+    c0, c1 = (lx0 + 1, FIRE_DOOR_MAIN[0] - 1) if level == "main" else (AXIS_X - fw / 2, AXIS_X + fw / 2)
+    out.append(("lobby console", (c0, ly1 - LOBBY_CONSOLE_D, c1, ly1), "S"))
+    p = LOBBY_PLANTER
+    out.append(("lobby planter", (lx1 - p, ly1 - p, lx1, ly1), None))
+    if level == "lower":
+        out.append(("lobby planter", (lx0, ly1 - p, lx0 + p, ly1), None))
+    return out
+
+
+def _rr_register(level):
+    x0, y0, x1, y1 = RR_BLOCK_MAIN if level == "main" else RR_BLOCK_LOWER
+    t = RR_WALL
+    rooms = _rr_rooms(level)
+    ym = (y0 + y1) / 2
+    if level == "main":
+        reg(level, "restroom wall", x0, y0, x0 + t, y1, kind="solid")
+    for r in ((x0, y0, x1, y0 + t), (x0, ym - t / 2, x1, ym + t / 2), (x0, y1 - t, x1, y1)):
+        reg(level, "restroom wall", *r, kind="solid")
+    wall_with_openings(level, x1 - t, y0, x1, y1, [d for (_, _, d) in rooms], horizontal=False)
+    for (name, room, door) in rooms:
+        stalls, vanity, aisle, _ = _rr_fit(room, door)
+        reg(level, name + " stalls", stalls[0][0], stalls[0][1], stalls[-1][2], stalls[-1][3])
+        reg(level, name + " vanity", *vanity)
+        target(level, name + " (aisle)", [aisle])
+        target(level, name + " (vanity)", [front_point(vanity, "W")])
+    if level == "main":                     # the lane along the water stays a primary route beside the block
+        target(level, "lounge lane (restroom block)", [((x1 + CHANNEL_CUBES[0][0]) / 2, min(ym, CHANNELS[0][3]))],
+               CLEAR_PRIMARY)
+    for (name, r, f) in _lobby_pieces(level):
+        reg(level, name, *r)
+        if f:
+            target(level, name, [front_point(r, f)])
+
+
+def _rr_draw(v, level):
+    out = []
+    x0, y0, x1, y1 = RR_BLOCK_MAIN if level == "main" else RR_BLOCK_LOWER
+    lw = max(0.5, v.sc * 0.14)
+    out.append(v.rect(x0, y0, x1, y1, fill=POCHE))
+    for (name, room, door) in _rr_rooms(level):
+        out.append(v.rect(*room, fill="#e6e1d8"))
+        out.append(v.rect(x1 - RR_WALL - 0.2, door[0], x1 + 0.2, door[1], fill="#e6e1d8"))
+        out.append(v.line(x1, door[0], x1, door[1], stroke=WALNUT, stroke_width=lw * 3))
+        stalls, vanity, aisle, _ = _rr_fit(room, door)
+        for (sx0, sy0, sx1, sy1) in stalls:
+            out.append(v.rect(sx0, sy0, sx1, sy1, fill="#d3cbbd", stroke=INK, stroke_width=0.6))
+            out.append(v.circle((sx0 + sx1) / 2 - 0.6, (sy0 + sy1) / 2, 0.9, fill=PAPER, stroke=INK, stroke_width=0.5))
+            out.append(v.line(sx1, (sy0 + sy1) / 2 - 1.5, sx1, (sy0 + sy1) / 2 + 1.5, stroke=WALNUT,
+                              stroke_width=lw * 3))
+        out.append(v.rect(*vanity, fill=DARK_STONE, stroke=INK, stroke_width=0.6))
+        vx0, vy0, vx1, vy1 = vanity
+        nb = max(1, int((vy1 - vy0) // RR_BASIN_PITCH))
+        for i in range(nb):
+            out.append(v.circle((vx0 + vx1) / 2, vy0 + (i + 0.5) * (vy1 - vy0) / nb, 0.6, fill="#cfc8bc"))
+        out.append(v.line(vx1, vy0, vx1, vy1, stroke=LIGHT, stroke_width=lw * 4))   # the backlit mirror
+        out.append(v.text(aisle[0] + 1, aisle[1], "WC", size=max(6, v.sc * 1.6), fill=INK, weight=700, halo=False))
+    for (name, r, f) in _lobby_pieces(level):
+        fill = {"lobby bench": WALNUT, "lobby console": DARK_STONE, "lobby planter": PLANT}[name]
+        out.append(v.rect(*r, fill=fill, stroke=BRASS, stroke_width=0.5))
+    return out
+
+
+_main_plan_orig, _lower_plan_orig, _clearance_orig = main_plan, lower_plan, clearance_report
+
+
+def main_plan(v):
+    out, sec_y = _main_plan_orig(v)
+    _rr_register("main")
+    return out + _rr_draw(v, "main"), sec_y
+
+
+def lower_plan(v, sec_y):
+    out = _lower_plan_orig(v, sec_y)
+    _rr_register("lower")
+    return out + _rr_draw(v, "lower")
+
+
+def clearance_report():
+    _clearance_orig()
+    print("restrooms:")
+    for level in ("main", "lower"):
+        b = RR_BLOCK_MAIN if level == "main" else RR_BLOCK_LOWER
+        print(f"  {level:5s} block x {b[0]}-{b[2]}, y {b[1]}-{b[3]} ({b[2] - b[0]:.1f} x {b[3] - b[1]:.1f})")
+        for (name, room, door) in _rr_rooms(level):
+            stalls, vanity, aisle, a = _rr_fit(room, door)
+            rx0, ry0, rx1, ry1 = room
+            st = "  ".join(f"{s[2] - s[0]:.2f}x{s[3] - s[1]:.2f}" for s in stalls)
+            vl = vanity[3] - vanity[1]
+            print(f"  {'ok ' if a >= CLEAR_AISLE - 1e-6 else 'LOW'} {level:5s} {name}: room {rx1 - rx0:.2f} x "
+                  f"{ry1 - ry0:.2f}, aisle {a:.2f} (need {CLEAR_AISLE}), door {door[1] - door[0]:.0f} at y "
+                  f"{door[0]}-{door[1]}, {len(stalls)} stalls {st}, vanity {vl:.1f} long "
+                  f"({max(1, int(vl // RR_BASIN_PITCH))} basins)")
+    b = RR_BLOCK_MAIN
+    cubes = CHANNEL_CUBES[0][0]
+    rows = [("main", "restroom block ↔ west channel cubes (lane)", cubes - b[2], CLEAR_PRIMARY),
+            ("main", "restroom block ↔ column A2", RING[1] - COL_R - b[3], CLEAR_COLUMN),
+            ("main", "restroom block ↔ nearest lounge piece",
+             b[1] - (LOUNGE_TREE[1] + LOUNGE_PLINTH / 2), CLEAR_AISLE)]
+    for (lv, n, gap, need) in rows:
+        print(f"  {'ok ' if gap >= need - 1e-6 else 'LOW'} {lv:5s} {gap:5.2f} (need {need:2d})  {n}")
+    for level in ("main", "lower"):
+        ps = _lobby_pieces(level)
+        benches = [r for (n, r, f) in ps if n == "lobby bench"]
+        gap = benches[1][0] - benches[0][2]
+        print(f"  {'ok ' if gap >= CLEAR_PRIMARY - 1e-6 else 'LOW'} {level:5s} {gap:5.2f} (need {CLEAR_PRIMARY})  "
+              f"lift lobby between the benches")
+
+
+# --- end 5c3 ---
+
+
 if __name__ == "__main__":
     svg, W, H = build()
     Path(sys.argv[1]).write_text(svg, encoding="utf-8")
     print(f"{W}x{H}")
     clearance_report()
+    # --- 5c3: extras ---
+    extras_report()
+    # --- end 5c3 ---
     corona_report()
     umbra_spine_report()
     overhead_report()

@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Driver for studio/gates/tests/build_mock_test.luau, the offline smoke build of Build.building and Build.slice.
+
+The luau CLI has no file IO and the kit's sources outgrow the command line, so this bundles the sources of
+studio/build/*.luau and studio/build/Build/*.luau (keyed by their paths under studio/build) with the test into one
+chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
+    python3 studio/gates/tests/build_mock_test.py
+"""
+import glob
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+BUILD = os.path.join(REPO, "studio", "build")
+
+
+def long_string(text):
+    """text as a Lua long bracket string whose level appears nowhere in it."""
+    level = 1
+    while "]" + "=" * level + "]" in text:
+        level += 1
+    return "[" + "=" * level + "[\n" + text + "]" + "=" * level + "]"
+
+
+def duplicate_kit_names(path):
+    """Kit.Detail, Kit.Light and Kit.Motion names defined more than once in Kit.luau: a later section's value
+    silently overrides an earlier one. Forms: a key in the Kit.Detail = { ... } literal, Kit.<Table>.NAME = ...,
+    and d.NAME = ... where `local d = Kit.Detail`."""
+    defs = {}
+    in_literal = False
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            if line.startswith("Kit.Detail = {"):
+                in_literal = True
+                continue
+            if in_literal and line.startswith("}"):
+                in_literal = False
+            m = in_literal and re.match(r"^\t([A-Z][A-Z_0-9]*)\s*=", line)
+            if m:
+                key = "Detail." + m.group(1)
+            else:
+                m = re.match(r"^\s*Kit\.(Detail|Light|Motion)\.([A-Z][A-Za-z_0-9]*)\s*=", line)
+                if m:
+                    key = m.group(1) + "." + m.group(2)
+                else:
+                    m = re.match(r"^\s*d\.([A-Z][A-Z_0-9]*)\s*=", line)
+                    if not m:
+                        continue
+                    key = "Detail." + m.group(1)
+            defs.setdefault(key, []).append(n)
+    return {k: v for k, v in defs.items() if len(v) > 1}
+
+
+def main():
+    dups = duplicate_kit_names(os.path.join(BUILD, "Kit.luau"))
+    for key, lines in sorted(dups.items()):
+        print("FAIL duplicate Kit.%s at Kit.luau lines %s" % (key, ", ".join(map(str, lines))))
+    if dups:
+        return 1
+    paths =sorted(glob.glob(os.path.join(BUILD, "*.luau")) + glob.glob(os.path.join(BUILD, "Build", "*.luau")))
+    entries = []
+    for path in paths:
+        key = os.path.relpath(path, BUILD).replace(os.sep, "/")
+        with open(path, encoding="utf-8") as f:
+            entries.append("[ %s ] = %s," % (long_string(key), long_string(f.read())))
+    with open(os.path.join(HERE, "build_mock_test.luau"), encoding="utf-8") as f:
+        test = f.read()
+    chunk = "return (function(...)\n" + test + "\nend)({\n" + "\n".join(entries) + "\n})\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        bundle = os.path.join(tmp, "build_mock_bundle.luau")
+        with open(bundle, "w", encoding="utf-8") as f:
+            f.write(chunk)
+        return subprocess.run(["luau", bundle]).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

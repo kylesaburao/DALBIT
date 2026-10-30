@@ -1,0 +1,26 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1479,7 +1479,7 @@
+ 
+ 
+ # core-side dining, under CORE_RAFT
+-DINING_CORE = tuple((x, CORE_SIDE_TABLE_Y, 6, 0, SIDES_BOTH) for x in CORE_SIDE_TABLE_X)
++DINING_CORE = ()                            # (5c3 platform core) the platform takes the zone
+ BOOTHS_CORE = ()
+ BENCHES_CORE = ()
+ 
+@@ -1518,8 +1518,12 @@
+ 
+ 
+ # the floor-seating platform (G4, A16): one riser high, low sobans with a grill each, floor cushions
+-DINING_PLATFORM = ()                        # (x0, y0, x1, y1)
+-DINING_SOBANS = ()                          # (cx, cy, seats, rot): soban tops sized as grill tables'
++DINING_PLATFORM = (106, 146, INT_X - 0.5, 166)   # (x0, y0, x1, y1) one riser high: x 106, the core route's
++                                            # 12 off extras' wine wall (x 92-94) west of it; south of it the
++                                            # core-side service station; north of it an aisle to north dining's
++                                            # portal-glass booths; its sobans' targets 3 off their cushions inside it
++DINING_SOBANS = tuple((x, 156, 6, 0) for x in CORE_SIDE_TABLE_X)   # (cx, cy, seats, rot): two 6-seat
++                                            # sobans where the tables stood
+ 
+ 
+ # walnut service stations (item 8), one per dining area
