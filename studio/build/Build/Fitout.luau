@@ -140,7 +140,7 @@ function Fitout.wordmark(m, name, cx, cy, cz, outward)
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = P.Invisible.Transparency
 	label.Text = WORDMARK
-	label.Font = Enum.Font.GothamMedium
+	label.Font = Kit.Detail.SIGN_FONT
 	label.TextSize = D.WORDMARK_TEXT * D.WORDMARK_PPS
 	label.TextColor3 = P.Brass[2]
 	label.Parent = gui

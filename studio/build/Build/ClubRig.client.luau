@@ -62,8 +62,9 @@
 -- gets the attributes Swell (swellLift, 0..1), Burst (the burst), Drop (+1 on each drop's start) and Beat (0..1, a
 -- bass-pulse envelope: 1 on an onset of the low band, the spectrum's bins under BeatHz, falling over BeatDecay; an
 -- onset is the band's BeatFast average over its BeatSlow average by BeatRatio, at most one each BeatGap seconds;
--- the band is the RMS level when the analyzer gives no spectrum). The Beat values come from ReplicatedStorage.ClubLife
--- (Kit.ClubLife.Client); until they are here Beat stays 0.
+-- the band is the RMS level when the analyzer gives no spectrum). The Beat values (and SpectrumTopHz) come from
+-- ReplicatedStorage.ClubLife (Kit.ClubLife.Client), not from this script's build attributes, so tuning them needs
+-- no rebuild and leaves the Building's snapshot as it is; until they are here Beat stays 0.
 -- Nothing it sets replicates. Values are attributes the build wrote on this script (Kit.Detail, Kit.Light,
 -- the colours, and the pit and VIP boxes in world space). Template (RunContext Client, disabled): Build
 -- clones it into the Eclipse zone's Rig model. Mirror of studio/build/Build/ClubRig.client.luau in the
@@ -614,8 +615,8 @@ RunService.RenderStepped:Connect(function(dt)
 		local spec = analyzer:GetSpectrum()
 		local band = level
 		if #spec > 0 then
-			-- the bins are evenly spaced from 0 to 24000 Hz: sum the power of those under BeatHz
-			local top = math.max(1, math.floor(life:GetAttribute("BeatHz") / (24000 / #spec)))
+			-- the bins are evenly spaced from 0 to SpectrumTopHz: sum the power of those under BeatHz
+			local top = math.max(1, math.floor(life:GetAttribute("BeatHz") / (life:GetAttribute("SpectrumTopHz") / #spec)))
 			local power = 0
 			for i = 1, math.min(top, #spec) do
 				power += spec[i] * spec[i]
