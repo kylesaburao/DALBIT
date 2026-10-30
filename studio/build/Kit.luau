@@ -4083,6 +4083,9 @@ Kit.ClubLife.Client.RandomMin = Kit.ClubLife.MoveChange[1]
 Kit.ClubLife.Client.RandomMax = Kit.ClubLife.MoveChange[2]
 -- a drift goes to the next pit spot or the one past it
 Kit.ClubLife.DriftReach = { Kit.ClubLife.SpotSpacing, 2 * Kit.ClubLife.SpotSpacing }
+-- studs off its spot past which a dancer walks back on the navmesh rather than shuffling: further than any drift
+-- starts from (its longest reach, from up to SpotReach off the old spot), so only a dancer pushed off the floor's reach
+Kit.ClubLife.WalkBackReach = Kit.ClubLife.DriftReach[2] + Kit.ClubLife.SpotReach
 -- the HUD's type is the house's sign type
 Kit.ClubLife.Client.Font = Kit.Detail.SIGN_FONT
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
@@ -4349,7 +4352,7 @@ Kit.Npc.StartMin = Kit.ClubLife.StartMin
 Kit.Npc.SpotInset = Kit.ClubLife.SpotInset
 Kit.Npc.SpotSpacing = Kit.ClubLife.SpotSpacing
 Kit.Npc.SpotReach = Kit.ClubLife.SpotReach
-Kit.Npc.DriftReach = Kit.ClubLife.DriftReach
+Kit.Npc.WalkBackReach = Kit.ClubLife.WalkBackReach
 Kit.Npc.DriftTimeout = Kit.ClubLife.DriftTimeout
 Kit.Npc.SettleTime = Kit.ClubLife.SettleTime
 Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
@@ -4365,9 +4368,9 @@ end
 -- a server passes over a job it could not reach for this long, leaving it to the others, so one unreachable table
 -- does not hold the newer jobs back (seconds)
 Kit.Npc.JobCooldown = 30
--- the time a party's deadlines allow for a walk to or from a lift (ArriveLimit; Lifts.OpenHold outlasts it), seconds:
--- the lobby to the host desk is a short walk, so this leaves room for a crowd. A walk is never cut short for it; only
--- its party's deadline counts it
+-- the time an arriving party's deadline allows for its walk from the lift (ArriveLimit; Lifts.OpenHold outlasts it),
+-- seconds: the lobby to the host desk is a short walk, so this leaves room for a crowd. A walk is never cut short for
+-- it; only the party's deadline counts it
 Kit.Npc.WalkPatience = 45
 -- an arriving party not out of the lift by now (a lift call and a walk, each at its longest) is failed and removed,
 -- so none waits in Arrive for ever (seconds)

@@ -391,7 +391,7 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 		"MovingSpeed", "Tick", "WaypointReach", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
 		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "FloorProbe", "SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",
-		"DriftReach", "DriftTimeout", "SettleTime",
+		"WalkBackReach", "DriftTimeout", "SettleTime",
 	}
 	for _, name in shared do
 		truthy(CL[name] ~= nil, "Kit.ClubLife." .. name .. " is missing")
