@@ -1,0 +1,246 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1415,9 +1415,208 @@
+                           size=max(6, v.sc * 1.6), weight=700, fill=FAINT, spacing=0.3))
+     if not lower:
+         out.append(v.rect(vx0, vy0, vx1, vy1, fill="none", stroke=POCHE, stroke_width=lw * 3))
++    return out
++
++
++# --- 5c3: dining ---
++# The main floor's dining as data (brief 08 section 2 items 7 to 9; G4): grill tables, booths, benches, window
++# ledges, the floor-seating platform and the service stations, one group of constants per zone. main_plan draws
++# and registers them through dining_plan(); the build reads the same tuples.
++SIDES_BOTH, SIDES_HIGH, SIDES_LOW = 3, 2, 1  # a table's chaired long sides: both; the +y side only (+x when turned);
++                                            # the -y side only (-x): a bench seats the other side
++STATION_D = ROOM_SIDEBOARD_D                # walnut service station off its wall or glass: as deep as a sideboard
++STATION_L = 2 * SEAT_PITCH                  # its length: two place settings of drawers, plates and pitchers
++WINDOW_LEDGE_D = LEDGE_D                    # window bar ledge on the glass: a drink and a forearm deep, as the
++                                            # leaning ledges; its stools sit COMMUNAL_STOOL_SET off its front
++WINDOW_LEDGE_REACH = WINDOW_LEDGE_D + COMMUNAL_STOOL_SET + STOOL_HALF   # glass line to the stools' backs
++WINDOW_LEDGE_MIN = 3                        # stools on the shortest ledge run kept: a shorter piece between columns
++                                            # reads as leftover, not a counter
++
++
++def booth_bbox(cx, cy, seats, rot):
++    """A grill booth's footprint: the table's top along its axis, a built-in bench BANQUETTE_GAP off each long
++    side, BANQUETTE_DEPTH deep (the north banquette's bench)."""
++    length, depth = SEAT_PITCH * (seats // 2), (TABLE_DEPTH if seats == 6 else TABLE_DEPTH_SMALL)
++    half = depth / 2 + BANQUETTE_GAP + BANQUETTE_DEPTH
++    return ((cx - half, cy - length / 2, cx + half, cy + length / 2) if rot else
++            (cx - length / 2, cy - half, cx + length / 2, cy + half))
++
++
++booth_across = {s: 2 * booth_bbox(0, 0, s, False)[3] for s in (4, 6)}   # a booth's width across its benches, by
++                                            # seats (not exported)
++
++
++def ledge_runs(line, a0, a1, face, horizontal, keep=()):
++    """Window-ledge rects (x0, y0, x1, y1, face) on the glass line `line` from a0 to a1, broken where the ledge
++    and its stools would come within CLEAR_COLUMN of a ring column, and around the (b0, b1) spans in keep;
++    each run's ends on whole studs."""
++    d = WINDOW_LEDGE_REACH
++    c0, c1 = (line, line + d) if face in (FACE_N, FACE_E) else (line - d, line)
++    cuts = list(keep)
++    for (px, py) in COLS:
++        p, q = (px, py) if horizontal else (py, px)
++        off = max(0, c0 - q, q - c1)
++        r = COL_R + CLEAR_COLUMN
++        if off < r:
++            hw = math.sqrt(r * r - off * off)
++            cuts.append((p - hw, p + hw))
++    runs, pos = [], a0
++    for (b0, b1) in sorted(cuts) + [(a1, a1)]:
++        lo, hi = math.ceil(pos), math.floor(min(b0, a1))
++        if hi - lo >= WINDOW_LEDGE_MIN * STOOL_PITCH:
++            runs.append((lo, hi))
++        pos = max(pos, b1)
++    w0, w1 = (line, line + WINDOW_LEDGE_D) if face in (FACE_N, FACE_E) else (line - WINDOW_LEDGE_D, line)
++    return tuple(((lo, w0, hi, w1) if horizontal else (w0, lo, w1, hi)) + (face,) for (lo, hi) in runs)
++
++
++# south dining (hall, east of the water), under SOUTH_RAFT
++DINING_SOUTH = tuple((x, y, 6, 0, SIDES_BOTH) for x in SOUTH_TABLE_X for y in SOUTH_TABLE_Y)   # (cx, cy, seats,
++                                            # rot, sides) grill tables: seats 6, 4 or 2; rot 1 turns the long axis
++                                            # north-south
++BOOTHS_SOUTH = ()                           # (cx, cy, seats, rot, mouth): grill booths, the mouth the open end's yaw
++BENCHES_SOUTH = ()                          # built-in oak benches (x0, y0, x1, y1) seating tables' bench sides
++
++
++# core-side dining, under CORE_RAFT
++DINING_CORE = tuple((x, CORE_SIDE_TABLE_Y, 6, 0, SIDES_BOTH) for x in CORE_SIDE_TABLE_X)
++BOOTHS_CORE = ()
++BENCHES_CORE = ()
++
++
++# north dining, under NORTH_RAFTS
++DINING_NORTH = tuple((x, y, 6, 0, SIDES_BOTH) for x in NORTH_TABLE_X for y in NORTH_TABLE_Y)
++BOOTHS_NORTH = ()
++
++
++# north dining's banquette on the north glass
++DINING_NORTH_BANQUETTE = tuple((x, BANQUETTE_TABLE_Y, 6, 0, SIDES_LOW) for x in BANQUETTE_TABLE_X)   # tables
++                                            # seated by a bench on one side
++BENCHES_NORTH = (BANQUETTE,)
++
++
++# east wing, under WING_RAFT
++DINING_WING = tuple((WING_TABLE_X, y, 6, 0, SIDES_BOTH) for y in WING_TABLE_Y)
++BOOTHS_WING = ()
++BENCHES_WING = ()
++
++
++# window bar ledges (item 9): counters on the glass with bar stools facing the view, no grill; the east wing's
++LEDGES_WING = ()
++
++
++# the hall's south glass, beside the DJ
++LEDGES_HALL = ()
++
++
++# south dining's south glass
++LEDGES_SOUTH = ()
++
++
++# the lounge's west glass
++LEDGES_LOUNGE = ()
++
++
++# the floor-seating platform (G4, A16): one riser high, low sobans with a grill each, floor cushions
++DINING_PLATFORM = ()                        # (x0, y0, x1, y1)
++DINING_SOBANS = ()                          # (cx, cy, seats, rot): soban tops sized as grill tables'
++
++
++# walnut service stations (item 8), one per dining area
++STATIONS = ()                               # (x0, y0, x1, y1, face): face is the yaw of its open front
++
++
++DINING_BOOTHS = BOOTHS_SOUTH + BOOTHS_CORE + BOOTHS_NORTH + BOOTHS_WING
++DINING_BENCHES = BENCHES_SOUTH + BENCHES_CORE + BENCHES_NORTH + BENCHES_WING
++DINING_LEDGES = LEDGES_WING + LEDGES_HALL + LEDGES_SOUTH + LEDGES_LOUNGE
++DINING_LEDGE_STOOLS = tuple(tuple(pitch_row(r[0], r[2], STOOL_PITCH) if r[4] in (FACE_N, FACE_S) else
++                                  pitch_row(r[1], r[3], STOOL_PITCH)) for r in DINING_LEDGES)   # per ledge, in
++                                            # order: its stools' centres along it (x on a north or south ledge)
++
++
++def window_ledge_box(r):
++    """A window ledge with its stools, as one registered footprint, and the stools' centre line."""
++    x0, y0, x1, y1, face = r
++    s = WINDOW_LEDGE_REACH - WINDOW_LEDGE_D
++    return {FACE_N: ((x0, y0, x1, y1 + s), y1 + COMMUNAL_STOOL_SET), FACE_S: ((x0, y0 - s, x1, y1), y0 - COMMUNAL_STOOL_SET),
++            FACE_E: ((x0, y0, x1 + s, y1), x1 + COMMUNAL_STOOL_SET), FACE_W: ((x0 - s, y0, x1, y1), x0 - COMMUNAL_STOOL_SET)}[face]
++
++
++def soban_seats(cx, cy, seats, rot):
++    """Floor-cushion centres (x, y) on both long sides of a soban, CHAIR_GAP off it, SEAT_PITCH apart."""
++    per = seats // 2
++    off = (TABLE_DEPTH if per == 3 else TABLE_DEPTH_SMALL) / 2 + CHAIR_GAP + FLOOR_CUSHION / 2
++    out = []
++    for s in (1, -1):
++        for i in range(per):
++            a = (i - (per - 1) / 2) * SEAT_PITCH
++            out.append((cx + s * off, cy + a) if rot else (cx + a, cy + s * off))
+     return out
+ 
+ 
++def dining_plan(v, zones, fittings=True):
++    """Draw and register the given zones' grill tables ((target name, rows) pairs), and, with the interior's,
++    with fittings, the booths, benches, window ledges, platform and service stations."""
++    out = []
++    for name, rows in zones:
++        for (cx, cy, seats, rot, sides) in rows:
++            out += table(v, "main", name, cx, cy, rot=bool(rot), sides=(bool(sides & SIDES_HIGH), bool(sides & SIDES_LOW)),
++                         seats=seats)
++    if not fittings:
++        return out
++    for r in DINING_BENCHES:
++        out.append(v.rect(*r, fill=OAK, stroke=INK, stroke_width=1))
++        reg("main", "dining bench", *r)
++    for (cx, cy, seats, rot, mouth) in DINING_BOOTHS:
++        b = booth_bbox(cx, cy, seats, rot)
++        out += grill_table(v, cx, cy, rot=bool(rot), sides=(False, False), seats=seats)
++        d = BANQUETTE_DEPTH
++        benches = ((b[0], b[1], b[0] + d, b[3]), (b[2] - d, b[1], b[2], b[3])) if rot else \
++            ((b[0], b[1], b[2], b[1] + d), (b[0], b[3] - d, b[2], b[3]))
++        for r in benches:
++            out.append(v.rect(*r, fill=OAK, stroke=INK, stroke_width=1))
++        reg("main", "dining booth", *b)
++        face = {FACE_N: "N", FACE_S: "S", FACE_E: "E", FACE_W: "W"}[mouth]
++        for _ in benches:                   # both benches are reached through the booth's open end
++            target("main", "dining booth", [front_point(b, face)])
++    for r, stools in zip(DINING_LEDGES, DINING_LEDGE_STOOLS):
++        box, line = window_ledge_box(r)
++        out.append(v.rect(*r[:4], fill=WALNUT, stroke=INK, stroke_width=0.8))
++        for a in stools:
++            x, y = (a, line) if r[4] in (FACE_N, FACE_S) else (line, a)
++            out.append(v.circle(x, y, STOOL_HALF, fill=OAK_LT, stroke=INK, stroke_width=0.6))
++        reg("main", "window ledge", *box)
++        face = {FACE_N: "N", FACE_S: "S", FACE_E: "E", FACE_W: "W"}[r[4]]
++        target("main", "window ledge", [front_point(box, face)])
++    if DINING_PLATFORM:
++        out.append(v.rect(*DINING_PLATFORM, fill=OAK, fill_opacity="0.55", stroke=WALNUT, stroke_width=1.2))
++        reg("main", "floor-seating platform", *DINING_PLATFORM, kind="raised")
++        fh = FLOOR_CUSHION / 2
++        for (cx, cy, seats, rot) in DINING_SOBANS:
++            per = seats // 2
++            length, depth = SEAT_PITCH * per, (TABLE_DEPTH if per == 3 else TABLE_DEPTH_SMALL)
++            w, h = (depth, length) if rot else (length, depth)
++            for (x, y) in soban_seats(cx, cy, seats, rot):
++                out.append(v.rect(x - fh, y - fh, x + fh, y + fh, fill="#efe7d8", stroke=INK, stroke_width=0.6))
++            out.append(v.rect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, fill=WALNUT, stroke=INK, stroke_width=0.8))
++            hood_r = HOOD_R if per == 3 else HOOD_R_SMALL
++            out.append(v.circle(cx, cy, hood_r * GRILL_R, fill=EMBER))
++            out.append(v.circle(cx, cy, hood_r, fill="none", stroke=BLACK, stroke_width=1.2))
++            reach = depth / 2 + CHAIR_GAP + FLOOR_CUSHION
++            box = (cx - reach, cy - length / 2, cx + reach, cy + length / 2) if rot else \
++                (cx - length / 2, cy - reach, cx + length / 2, cy + reach)
++            reg("main", "soban + floor cushions", *box)
++            for face in (("E", "W") if rot else ("N", "S")):
++                target("main", "floor cushions", [front_point(box, face)])
++    for r in STATIONS:
++        out.append(v.rect(*r[:4], fill=WALNUT, stroke=INK, stroke_width=1))
++        reg("main", "service station", *r[:4])
++        face = {FACE_N: "N", FACE_S: "S", FACE_E: "E", FACE_W: "W"}[r[4]]
++        target("main", "service station", [front_point(r[:4], face)])
++    return out
++# --- end 5c3 ---
++
++
+ # ---------------------------------------------------------------- 01 main floor
+ def main_plan(v):
+     s = v.sc
+@@ -1537,18 +1736,10 @@
+     target("main", "kitchen behind the pass", [(kmid, (iy1 + KITCHEN_PASS[1]) / 2)])
+ 
+     # dining: south (hall), core side, north, banquette row along the north glass
+-    for cx in SOUTH_TABLE_X:
+-        for cy in SOUTH_TABLE_Y:
+-            out += table(v, "main", "south dining table", cx, cy)
+-    for cx in CORE_SIDE_TABLE_X:
+-        out += table(v, "main", "core-side table", cx, CORE_SIDE_TABLE_Y)
+-    for cx in NORTH_TABLE_X:
+-        for cy in NORTH_TABLE_Y:
+-            out += table(v, "main", "north dining table", cx, cy)
+-    for cx in BANQUETTE_TABLE_X:
+-        out += table(v, "main", "banquette table", cx, BANQUETTE_TABLE_Y, sides=(False, True))
+-    out.append(v.rect(*BANQUETTE, fill=OAK, stroke=INK, stroke_width=1))
+-    reg("main", "north banquette", *BANQUETTE)
++    # --- 5c3: dining ---
++    out += dining_plan(v, (("south dining table", DINING_SOUTH), ("core-side table", DINING_CORE),
++                           ("north dining table", DINING_NORTH), ("banquette table", DINING_NORTH_BANQUETTE)))
++    # --- end 5c3 ---
+ 
+     # portal: terrace grills (12 off the glass), lawn, cabanas, planters, loungers; the row and the
+     # planters break on the line of the two sliding openings
+@@ -1588,8 +1779,9 @@
+                    f'stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr_faint)"/>')
+ 
+     # east wing tables
+-    for cy in WING_TABLE_Y:
+-        out += table(v, "main", "east wing table", WING_TABLE_X, cy)
++    # --- 5c3: dining ---
++    out += dining_plan(v, (("east wing table", DINING_WING),), fittings=False)
++    # --- end 5c3 ---
+ 
+     # façades: glass + kinetic fins on interior and east wing; railings on the portal ends
+     g = GLASS_IN

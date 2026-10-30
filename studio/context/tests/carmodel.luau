@@ -1,5 +1,5 @@
 -- Offline test of the car model (phase 5o: the pure module CarModel) against district_plan.py's own
--- car model. Run from the repo root:
+-- car model, and of its signal schedule (CarModel.signals, CarModel.phase) against hand-worked cases. Run from the repo root:
 --     luau studio/context/tests/carmodel.luau
 -- It prints one line per sample and ends with the totals; it exits with an error when a sample fails.
 -- SAMPLES is the output of `python3 studio/context/district_plan.py --car-samples` (paste it again after
@@ -58,6 +58,56 @@ for _, q in SAMPLES do
 		print("FAIL  " .. line)
 	end
 end
+-- The signal schedule. The cases are worked by hand from SIGNALS as it stands (checked first): a 60 s cycle of A,
+-- B and P; A and B green 16, amber 3, all-red 1; P (the walkers) green 12, amber 6 (the flash), all-red 2. So A
+-- runs 0 to 20, B 20 to 40, P 40 to 60.
+local SG = DistrictPlan.SIGNALS
+local shape = {}
+for _, ph in SG.phases do
+	table.insert(shape, string.format("%s %g %g %g", ph.name, ph.green, ph.amber, ph.allred))
+end
+assert(SG.cycle == 60 and table.concat(shape, ", ") == "A 16 3 1, B 16 3 1, P 12 6 2",
+	"carmodel: SIGNALS changed; work the phase cases again")
+local sig = CarModel.signals(DistrictPlan)
+local PHASES = {
+	-- phase, node offset, t, state, seconds into the phase
+	{ "A", 0, 5, "green", 5 },
+	{ "A", 0, 17, "amber", 17 },
+	{ "A", 0, 19.5, "red", 19.5 },  -- A's all-red
+	{ "A", 0, 25, "red", 25 },      -- B's turn
+	{ "B", 0, 20, "green", 0 },
+	{ "B", 0, 36, "amber", 16 },
+	{ "P", 0, 45, "green", 5 },
+	{ "P", 0, 53, "amber", 13 },    -- the walk flashes
+	{ "P", 0, 59, "red", 19 },      -- P's all-red
+	{ "P", 0, 10, "red", -30 },     -- before P in the cycle
+	{ "P", 7, 47, "green", 0 },     -- a node 7 s on
+	{ "P", 0, -5, "amber", 15 },    -- before the epoch: the cycle wraps
+	{ "A", 30, 1761800075, "green", 5 }, -- a server time: 1761800000 is 20 into a cycle, so 1761800045 is 5 into A
+}
+for _, c in PHASES do
+	local state, rel = CarModel.phase(sig, c[2], sig.phases[c[1]], c[3])
+	local ok = state == c[4] and math.abs(rel - c[5]) < 1e-6
+	local line = string.format("phase %s offset %g t %g: %s %.3f (want %s %g)", c[1], c[2], c[3], state, rel, c[4], c[5])
+	if ok then
+		passed += 1
+		print("PASS  " .. line)
+	else
+		table.insert(failed, line)
+		print("FAIL  " .. line)
+	end
+end
+local nodes = 0
+for id, off in sig.offsets do
+	nodes += 1
+	local found = false
+	for _, nd in DistrictPlan.NODES do
+		found = found or (nd.id == id and nd.offset == off)
+	end
+	assert(found, "carmodel: signals' offset for " .. id .. " is not the plan's")
+end
+assert(nodes == #DistrictPlan.NODES, "carmodel: signals lacks a node's offset")
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("carmodel: " .. #failed .. " failed")

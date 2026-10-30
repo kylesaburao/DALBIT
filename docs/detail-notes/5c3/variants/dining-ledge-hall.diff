@@ -1,0 +1,13 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1506,7 +1506,9 @@
+ 
+ 
+ # the hall's south glass, beside the DJ
+-LEDGES_HALL = ()
++LEDGES_HALL = ledge_runs(GLASS_IN, CHANNELS[0][2], DJ_SPEAKERS[0][0] - HWA_PIECE_GAP, FACE_N, True) + \
++    ledge_runs(GLASS_IN, DJ_SPEAKERS[1][2] + HWA_PIECE_GAP, CHANNELS[1][0], FACE_N, True)   # the hall's south glass either side
++                                            # of the DJ, between the water channels and the speaker slabs
+ 
+ 
+ # south dining's south glass

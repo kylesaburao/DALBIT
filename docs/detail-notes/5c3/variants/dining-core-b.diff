@@ -1,0 +1,13 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1479,7 +1479,9 @@
+ 
+ 
+ # core-side dining, under CORE_RAFT
+-DINING_CORE = tuple((x, CORE_SIDE_TABLE_Y, 6, 0, SIDES_BOTH) for x in CORE_SIDE_TABLE_X)
++DINING_CORE = ((108, CORE_SIDE_TABLE_Y, 2, 0, SIDES_BOTH), (122, CORE_SIDE_TABLE_Y, 6, 0, SIDES_BOTH),
++               (138, CORE_SIDE_TABLE_Y, 4, 0, SIDES_BOTH))   # (5c3 core b) a 2-top, a 6-top and a 4-top, x 106
++                                            # and up (the core route's 12 off extras' wine wall)
+ BOOTHS_CORE = ()
+ BENCHES_CORE = ()
+ 
