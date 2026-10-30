@@ -1014,14 +1014,21 @@ end
 
 -- Thin LED lines (Neon, no lights) on a facade run's room faces: the run along plan `axis` with its glass
 -- centre line at c, from a0 to a1, the room toward `inward` (+1/-1 across); mullions every `pitch` from
--- `origin` (MULLION wide, MULLION_D deep) from z0 to z1, the sill MULLION high. A line up each mullion
--- between the sill and the head, and one along the sill's top edge in each bay; each a part named Line
--- with an Order attribute (a mullion and the bay before it share one, 1, 2, ... along the run) for
--- Build.ClubRig's chase. Builds into m.
-function Club.glassLines(m, axis, c, inward, a0, a1, origin, pitch, z0, z1)
-	local off, l, mu = Fitout.offFace, D.CLUB_LINE, D.MULLION
-	local face = c + inward * D.MULLION_D / 2
-	local zs, zh = z0 + mu, z1 - mu
+-- `origin` (MULLION wide, MULLION_D deep) from z0 to z1, the sill MULLION high. A line CLUB_LINE square,
+-- proud of the room face, along the sill's top edge and up each mullion's centre line between the sill
+-- and the head: one Kit.run per Order (a mullion and the bay before it, 1, 2, ... along the run, for
+-- Build.ClubRig's chase). A bay's line turns up its mullion, running on under the upright to its far
+-- edge (Kit.Joint.plan's butt corner); the next bay's line butts against that end; the first starts on
+-- a0 and the last runs to a1 (free ends). Returns { { order, points, section, opts } } in plan
+-- coordinates (pure: the joint test plans and audits them offline).
+function Club.glassLineRuns(axis, c, inward, a0, a1, origin, pitch, z0, z1)
+	local l, mu = D.CLUB_LINE, D.MULLION
+	local cc = c + inward * (D.MULLION_D + l) / 2 -- the lines' centre plane, l proud of the room face
+	local zc, zh = z0 + mu - l / 2, z1 - mu
+	local function pt(a, z)
+		return axis == "x" and { a, cc, z } or { cc, a, z }
+	end
+	local section = { across = l, depth = l, normal = axis == "x" and { 0, 1, 0 } or { 1, 0, 0 } }
 	local stops = { a0 }
 	local a = origin + math.ceil((a0 - origin) / pitch) * pitch
 	while a < a1 do
@@ -1031,16 +1038,167 @@ function Club.glassLines(m, axis, c, inward, a0, a1, origin, pitch, z0, z1)
 		a += pitch
 	end
 	table.insert(stops, a1)
+	local runs = {}
 	for i = 1, #stops - 1 do
-		local s0 = i > 1 and stops[i] + mu / 2 or stops[i]
-		local s1 = i < #stops - 1 and stops[i + 1] - mu / 2 or stops[i + 1]
-		off(m, "Line", axis, s0, s1, face, inward, 0, l, zs - l, zs, F.ClubLine, DECOR):SetAttribute("Order", i)
+		local points = { pt(stops[i], zc), pt(stops[i + 1], zc) }
 		if i < #stops - 1 then
-			local s = stops[i + 1]
-			off(m, "Line", axis, s - l / 2, s + l / 2, face, inward, 0, l, zs, zh, F.ClubLine, DECOR):SetAttribute("Order", i)
+			table.insert(points, pt(stops[i + 1], zh))
+		end
+		local opts = table.clone(DECOR)
+		if i > 1 then
+			-- against the end of the line before, which runs on under its upright
+			opts.start = { abut = l, across = Kit.Joint.UP }
+		end
+		table.insert(runs, { order = i, points = points, section = section, opts = opts })
+	end
+	return runs
+end
+
+-- Builds Club.glassLineRuns into m: parts named Line (with an Order attribute). Returns m.
+function Club.glassLines(m, axis, c, inward, a0, a1, origin, pitch, z0, z1)
+	for _, r in Club.glassLineRuns(axis, c, inward, a0, a1, origin, pitch, z0, z1) do
+		for _, p in Kit.run(m, "Line", r.points, r.section, F.ClubLine, r.opts) do
+			p:SetAttribute("Order", r.order)
 		end
 	end
 	return m
+end
+
+-- ---------------------------------------------------------------- joint runs (phase 5j)
+-- The lower floor's railed and glazed runs that turn corners, as pure functions of Plan and Kit (the
+-- joint test, studio/gates/tests/joints_club_test.luau, plans and audits them offline): the pit rim
+-- rails, the VIP rails and their LED strips, and the glass bar's glass. A run spec is
+-- { name, points, section, finish, opts } for Kit.run; Build builds each.
+
+-- Plan segments {x0, y0, x1, y1} joined end to end where they share a point, in the order given: a
+-- list of point lists {x, y}.
+local function chains(segs)
+	local used, out = {}, {}
+	local function same(p, x, y)
+		return p[1] == x and p[2] == y
+	end
+	-- the other end of an unused segment with an end on p, marked used
+	local function follow(p)
+		for i, s in segs do
+			if not used[i] then
+				if same(p, s[1], s[2]) then
+					used[i] = true
+					return { s[3], s[4] }
+				elseif same(p, s[3], s[4]) then
+					used[i] = true
+					return { s[1], s[2] }
+				end
+			end
+		end
+		return nil
+	end
+	for i, s in segs do
+		if not used[i] then
+			used[i] = true
+			local ch = { { s[1], s[2] }, { s[3], s[4] } }
+			local q = follow(ch[#ch])
+			while q do
+				table.insert(ch, q)
+				q = follow(q)
+			end
+			q = follow(ch[1])
+			while q do
+				table.insert(ch, 1, q)
+				q = follow(q)
+			end
+			table.insert(out, ch)
+		end
+	end
+	return out
+end
+
+-- The dance pit's rim rails: Plan.PIT_RAILS (lines on the rim) joined where they share a corner, each
+-- line set SHOE_D / 2 into the pit, so the shoe's outer face stands on the rim. A list of point lists.
+function Club.pitRailLines()
+	local dn, sd = Plan.DANCE, D.SHOE_D / 2
+	local cx, cy = (dn[1] + dn[3]) / 2, (dn[2] + dn[4]) / 2
+	local out = {}
+	for _, ch in chains(Plan.PIT_RAILS) do
+		local pts = {}
+		for i, p in ch do
+			local x, y = p[1], p[2]
+			for _, j in { i - 1, i + 1 } do
+				local q = ch[j]
+				if q and q[1] == p[1] then
+					x = p[1] + (p[1] < cx and sd or -sd)
+				elseif q and q[2] == p[2] then
+					y = p[2] + (p[2] < cy and sd or -sd)
+				end
+			end
+			pts[i] = { x, y }
+		end
+		table.insert(out, pts)
+	end
+	return out
+end
+
+-- The VIP ledge's rails: the centre lines of Plan.VIP_RAILS (each rect one rail's footprint, the side
+-- rects owning the corner squares), joined where a side rect and a north rect touch: both lines run to
+-- the crossing of their centre lines. A list of point lists.
+function Club.vipRailLines()
+	local rails, lines = Plan.VIP_RAILS, {}
+	local upright = {}
+	for i, r in rails do
+		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+		upright[i] = r[3] - r[1] < r[4] - r[2]
+		lines[i] = upright[i] and { cx, r[2], cx, r[4] } or { r[1], cy, r[3], cy }
+	end
+	-- the end of line s nearer (x, y) moved onto it
+	local function snap(s, x, y)
+		if (s[1] - x) ^ 2 + (s[2] - y) ^ 2 <= (s[3] - x) ^ 2 + (s[4] - y) ^ 2 then
+			s[1], s[2] = x, y
+		else
+			s[3], s[4] = x, y
+		end
+	end
+	for i, a in rails do
+		for j, b in rails do
+			if upright[i] and not upright[j] and a[1] <= b[3] and b[1] <= a[3] and a[2] <= b[4] and b[2] <= a[4] then
+				local x, y = lines[i][1], lines[j][2]
+				snap(lines[i], x, y)
+				snap(lines[j], x, y)
+			end
+		end
+	end
+	return chains(lines)
+end
+
+-- The VIP rails' LED strips: GLOW_W wide and DIFFUSER_T thick on the glass's top zRail, along a rail's
+-- points (Club.vipRailLines), so they turn its corners with it.
+function Club.vipStripRun(points, zRail)
+	return { name = "RailStrip", points = points,
+		section = { across = D.GLOW_W, z0 = zRail, z1 = zRail + D.DIFFUSER_T }, finish = P.LedWhite,
+		opts = { decor = true } }
+end
+
+-- The glass bar's glass: Plan.BAR_GLASS, its glass BAR_GLASS_T / 2 in from the west, north and east
+-- edges, one run from the south wall round the three sides, z0 to z1. The north line runs through both
+-- corners to the side glasses' outer faces and the sides stop on its inner face. Facade.glassLine
+-- builds each line (the north one carries the door, the parked leaves and the end mullions, which so
+-- stand on the side lines' planes), so this returns the run spec and the lines it sizes:
+-- { { name, line = { axis, c, a0, a1, lo, hi } } }, west, north and east.
+function Club.glassBarLines(z0, z1)
+	local bg, bt = Plan.BAR_GLASS, Plan.BAR_GLASS_T
+	local xw, xe, yn = bg[1] + bt / 2, bg[3] - bt / 2, bg[4] - bt / 2
+	local run = { name = "Glass", points = { { xw, bg[2] }, { xw, yn }, { xe, yn }, { xe, bg[2] } },
+		section = { across = D.GLASS_T, z0 = z0, z1 = z1 }, finish = P.Glass,
+		opts = { through = { [2] = "out", [3] = "in" } } }
+	local names = { "GlassWest", "GlassNorth", "GlassEast" }
+	local lines = {}
+	for _, s in Kit.Joint.plan(run.points, run.section, run.opts) do
+		if s.role == "member" then
+			local k = math.abs(s.x[1]) > math.abs(s.x[2]) and 1 or 2 -- the plan axis it runs along
+			local h = s.size[1] / 2
+			table.insert(lines, { name = names[s.index], line = { axis = k == 1 and "x" or "y", c = s.centre[3 - k],
+				a0 = s.centre[k] - h, a1 = s.centre[k] + h, lo = k == 1 and "W" or "S", hi = k == 1 and "E" or "N" } })
+		end
+	end
+	return run, lines
 end
 
 -- ---------------------------------------------------------------- club dressing (phase 5c1)

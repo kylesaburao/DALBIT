@@ -28,22 +28,98 @@ local function normalAngle(line)
 	return line.outward > 0 and 0 or 180
 end
 
--- Facade bays on line {axis, c, outward, a0, a1, origin}: full-height glass with sill,
--- head and mullions from z0 to z1, and a kinetic fin outside each mullion running
--- finZ0..finZ1. Mullions and fins stand every FIN_STEP from line.origin. Options:
+-- Plan point {x, y} on a line: along a, offset o across it.
+local function linePoint(line, a, o)
+	if line.axis == "x" then
+		return { a, line.c + o }
+	end
+	return { line.c + o, a }
+end
+
+-- A run spec { name, points, section, finish, opts } (Kit.run's arguments) along a line from a0 to
+-- a1, offset o across it.
+local function lineRun(line, name, a0, a1, o, section, finish, opts)
+	return { name = name, points = { linePoint(line, a0, o), linePoint(line, a1, o) }, section = section,
+		finish = finish, opts = opts or {} }
+end
+
+-- Builds run specs (Kit.run's arguments: { name, points, section, finish, opts }) into parent.
+function Facade.buildRuns(parent, runs)
+	for _, r in runs do
+		Kit.run(parent, r.name, r.points, r.section, r.finish, r.opts)
+	end
+	return parent
+end
+
+-- The facade lines of the main floor, each {name, axis, c, outward, a0, a1, origin, opts} for
+-- Facade.facadeBays (Systems.Envelope builds them; other zones read their bays from here). The west
+-- and east lines own the corner posts; the lines meeting them leave their corner mullion out.
+function Facade.mainLines()
+	local G, w = Plan.GLASS_IN, Plan.PLATE - Plan.GLASS_IN
+	local x0, x1 = Plan.INT_X, Plan.PORTAL_X1
+	local function line(name, axis, c, outward, a0, a1, opts)
+		return { name = name, axis = axis, c = c, outward = outward, a0 = a0, a1 = a1, origin = G, opts = opts }
+	end
+	return {
+		line("South", "x", G, -1, G, x0, { cornerA0 = true }),
+		line("North", "x", w, 1, G, x0, { cornerA0 = true }),
+		line("West", "y", G, -1, G, w, { postA0 = true, postA1 = true }),
+		line("WingSouth", "x", G, -1, x1, w, { cornerA1 = true }),
+		line("WingNorth", "x", w, 1, x1, w, { cornerA1 = true }),
+		line("East", "y", w, 1, G, w, { postA0 = true, postA1 = true }),
+	}
+end
+
+-- The lower floor's facade lines, as Facade.mainLines (no fins: the main floor's fins run over both
+-- floors, except under the open portal). Systems.Envelope adds each line's tints.
+function Facade.lowerLines()
+	local G, w = Plan.GLASS_IN, Plan.PLATE - Plan.GLASS_IN
+	local x0, x1 = Plan.INT_X, Plan.PORTAL_X1
+	local function line(name, axis, c, outward, a0, a1, opts)
+		return { name = name, axis = axis, c = c, outward = outward, a0 = a0, a1 = a1, origin = G, opts = opts }
+	end
+	return {
+		line("LowerSouth", "x", G, -1, G, x0, { noFins = true, cornerA0 = true }),
+		line("LowerSouthPortal", "x", G, -1, x0, x1, {}),
+		line("LowerSouthWing", "x", G, -1, x1, w, { noFins = true, cornerA1 = true }),
+		line("LowerNorth", "x", w, 1, G, x0, { noFins = true, cornerA0 = true }),
+		line("LowerNorthPortal", "x", w, 1, x0, x1, {}),
+		line("LowerNorthWing", "x", w, 1, x1, w, { noFins = true, cornerA1 = true }),
+		line("LowerWest", "y", G, -1, G, w, { noFins = true, postA0 = true, postA1 = true }),
+		line("LowerEast", "y", w, 1, G, w, { noFins = true, postA0 = true, postA1 = true }),
+	}
+end
+
+-- The facade bays of line {axis, c, outward, a0, a1, origin} as plain specs (pure: Plan and Kit
+-- only): full-height glass with sill, head and mullions from z0 to z1, and a kinetic fin outside
+-- each mullion running finZ0..finZ1. Mullions and fins stand every FIN_STEP from line.origin.
+-- Options:
 --   noFins      glass and mullions only (the fins come from the other floor's bays)
---   cornerA0/1  the mullion at a0 / a1 belongs to the meeting facade: leave it out, keep the fin
+--   cornerA0/1  a0 / a1 is a corner whose post belongs to the meeting line: leave the mullion
+--               out, stop the glass on the post's face and the sill and head on the meeting
+--               line's (keep the fin, which lands on the post)
+--   postA0/1    a0 / a1 is a corner whose post this line owns: a square post MULLION_D a side
+--               centred on the corner point, the glass stopping on its face and the sill and head
+--               running on to its outer face
 --   tints       list of {a0, a1, finish}: the glass over each span in that finish; elsewhere Glass
--- Returns the glass model and the fins model (nil with noFins).
-function Facade.facadeBays(folder, glassName, finsName, line, z0, z1, finZ0, finZ1, opts)
+-- Returns { runs = glass, sill and head (Kit.run specs), posts = mullions and corner posts
+-- ({ name, box = {x0, y0, z0, x1, y1, z1}, finish }), fins = Kit.run specs (nil with noFins) }.
+-- A fin is a plan run from the mullion's centre line out at FIN_ANGLE to the facade normal,
+-- abutting the mullion (its root cut on the mullion's outer face) and free FIN_DEPTH out.
+function Facade.bayRuns(line, z0, z1, finZ0, finZ1, opts)
 	opts = opts or {}
-	local glass, flushGlass = Kit.chunk(glassName)
-	local fins, flushFins = Kit.chunk(finsName or "Fins")
 	local depth = D.MULLION_D
-	local g, h = D.GLASS_T / 2, depth / 2
+	local h = depth / 2
+	local post0, post1 = opts.postA0 == true, opts.postA1 == true
+	local corner0 = post0 or opts.cornerA0 == true
+	local corner1 = post1 or opts.cornerA1 == true
+	local out = { runs = {}, posts = {}, fins = not opts.noFins and {} or nil }
+	-- glass, stopping on any corner post's faces
+	local g0, g1 = line.a0 + (corner0 and h or 0), line.a1 - (corner1 and h or 0)
+	local glass = { across = D.GLASS_T, z0 = z0, z1 = z1 }
 	local spans = {}
 	for _, t in opts.tints or {} do
-		local t0, t1 = math.max(t[1], line.a0), math.min(t[2], line.a1)
+		local t0, t1 = math.max(t[1], g0), math.min(t[2], g1)
 		if t1 > t0 then
 			table.insert(spans, { t0, t1, t[3] })
 		end
@@ -51,46 +127,87 @@ function Facade.facadeBays(folder, glassName, finsName, line, z0, z1, finZ0, fin
 	table.sort(spans, function(p, q)
 		return p[1] < q[1]
 	end)
-	local pos = line.a0
+	local pos = g0
 	for _, sp in spans do
 		if sp[1] > pos then
-			onLine(glass, line, "Glass", pos, sp[1], -g, g, z0, z1, P.Glass)
+			table.insert(out.runs, lineRun(line, "Glass", pos, sp[1], 0, glass, P.Glass))
 		end
-		onLine(glass, line, "Glass", sp[1], sp[2], -g, g, z0, z1, sp[3])
+		table.insert(out.runs, lineRun(line, "Glass", sp[1], sp[2], 0, glass, sp[3]))
 		pos = sp[2]
 	end
-	if pos < line.a1 then
-		onLine(glass, line, "Glass", pos, line.a1, -g, g, z0, z1, P.Glass)
+	if pos < g1 then
+		table.insert(out.runs, lineRun(line, "Glass", pos, g1, 0, glass, P.Glass))
 	end
-	onLine(glass, line, "Sill", line.a0, line.a1, -h, h, z0, z0 + D.MULLION, P.Fin)
-	onLine(glass, line, "Head", line.a0, line.a1, -h, h, z1 - D.MULLION, z1, P.Fin)
-	local dir = math.rad(normalAngle(line) + Plan.FIN_ANGLE)
-	local yaw = normalAngle(line) + Plan.FIN_ANGLE + 90
+	-- sill and head: at a corner the post's owner runs on to the post's outer face and the meeting
+	-- line stops on the owner's inner face (a flush butt)
+	local meeting = line.axis == "x" and { 0, 1, 0 } or { 1, 0, 0 }
+	local function cornerEnd(post, corner)
+		if post then
+			return { extend = h }
+		elseif corner then
+			return { abut = depth, across = meeting }
+		end
+		return nil
+	end
+	local function ends()
+		return { start = cornerEnd(post0, corner0), finish = cornerEnd(post1, corner1) }
+	end
+	table.insert(out.runs, lineRun(line, "Sill", line.a0, line.a1, 0, { across = depth, z0 = z0, z1 = z0 + D.MULLION },
+		P.Fin, ends()))
+	table.insert(out.runs, lineRun(line, "Head", line.a0, line.a1, 0, { across = depth, z0 = z1 - D.MULLION, z1 = z1 },
+		P.Fin, ends()))
+	-- posts and mullions; fins outside each mullion
+	local function post(a, w)
+		local p0, p1 = linePoint(line, a - w / 2, -h), linePoint(line, a + w / 2, h)
+		table.insert(out.posts, { name = "Mullion_" .. a, box = { math.min(p0[1], p1[1]), math.min(p0[2], p1[2]), z0,
+			math.max(p0[1], p1[1]), math.max(p0[2], p1[2]), z1 }, finish = P.Fin })
+	end
+	if post0 then
+		post(line.a0, depth)
+	end
+	if post1 then
+		post(line.a1, depth)
+	end
+	local nrm = linePoint({ axis = line.axis, c = 0 }, 0, line.outward)
+	local th = math.rad(normalAngle(line) + Plan.FIN_ANGLE)
+	local dir = { math.cos(th), math.sin(th) }
+	local toFace = h / (dir[1] * nrm[1] + dir[2] * nrm[2]) -- along the fin, from the line's centre to the face
+	local root = { abut = depth, across = line.axis == "x" and { 1, 0, 0 } or { 0, 1, 0 } }
+	local fin = { across = D.FIN_T, z0 = finZ0, z1 = finZ1 }
 	local k = math.ceil((line.a0 - line.origin) / Plan.FIN_STEP)
 	local a = line.origin + k * Plan.FIN_STEP
 	while a <= line.a1 do
-		local corner = (a == line.a0 and opts.cornerA0) or (a == line.a1 and opts.cornerA1)
-		if not corner then
-			onLine(glass, line, "Mullion_" .. a, a - D.MULLION / 2, a + D.MULLION / 2, -h, h, z0, z1, P.Fin)
+		if not ((a == line.a0 and corner0) or (a == line.a1 and corner1)) then
+			post(a, D.MULLION)
 		end
-		if not opts.noFins then
-			-- the fin's inner edge sits on the mullion's outer face
-			local bx, by
-			if line.axis == "x" then
-				bx, by = a, line.c + line.outward * h
-			else
-				bx, by = line.c + line.outward * h, a
-			end
-			local r = Plan.FIN_DEPTH / 2
-			Kit.boxAt(fins, "Fin_" .. a, bx + math.cos(dir) * r, by + math.sin(dir) * r, (finZ0 + finZ1) / 2,
-				D.FIN_T, Plan.FIN_DEPTH, finZ1 - finZ0, yaw, P.Fin)
+		if out.fins then
+			local face = linePoint(line, a, line.outward * h)
+			table.insert(out.fins, { name = "Fin_" .. a,
+				points = { { face[1] - dir[1] * toFace, face[2] - dir[2] * toFace },
+					{ face[1] + dir[1] * Plan.FIN_DEPTH, face[2] + dir[2] * Plan.FIN_DEPTH } },
+				section = fin, finish = P.Fin, opts = { start = root } })
 		end
 		a += Plan.FIN_STEP
 	end
-	if opts.noFins then
-		fins:Destroy()
+	return out
+end
+
+-- Facade bays on line {axis, c, outward, a0, a1, origin} (Facade.bayRuns, with its options):
+-- glass, sill, head and posts in the glass model, the fins in their own. Returns the glass model
+-- and the fins model (nil with noFins).
+function Facade.facadeBays(folder, glassName, finsName, line, z0, z1, finZ0, finZ1, opts)
+	local spec = Facade.bayRuns(line, z0, z1, finZ0, finZ1, opts)
+	local glass, flushGlass = Kit.chunk(glassName)
+	Facade.buildRuns(glass, spec.runs)
+	for _, p in spec.posts do
+		local b = p.box
+		Kit.box(glass, p.name, b[1], b[2], b[3], b[4], b[5], b[6], p.finish)
+	end
+	if not spec.fins then
 		return Kit.structural(flushGlass(folder)), nil
 	end
+	local fins, flushFins = Kit.chunk(finsName or "Fins")
+	Facade.buildRuns(fins, spec.fins)
 	return Kit.structural(flushGlass(folder)), Kit.structural(flushFins(folder))
 end
 
@@ -208,6 +325,28 @@ function Facade.balustrade(parent, name, x0, y0, x1, y1, zBase, zTop)
 		Kit.box(m, "Shoe", x0 - sd, y0, zBase, x0 + sd, y1, zBase + D.SHOE_H, P.Fin)
 		Kit.box(m, "Glass", x0 - g, y0, zBase, x0 + g, y1, zTop, P.Glass)
 	end
+	m.Parent = parent
+	return m
+end
+
+-- A glass balustrade on a shoe through plan points {x, y} (Kit.run specs; pure): the shoe and the
+-- glass share one centre line, so each meets once at every corner (Kit.Joint.plan's rule), standing
+-- on zBase with the glass up to zTop. opts: Kit.Joint.plan's (closed, start, finish, corner,
+-- through).
+function Facade.balustradeRuns(points, zBase, zTop, opts)
+	return {
+		{ name = "Shoe", points = points, section = { across = D.SHOE_D, z0 = zBase, z1 = zBase + D.SHOE_H },
+			finish = P.Fin, opts = opts or {} },
+		{ name = "Glass", points = points, section = { across = D.GLASS_T, z0 = zBase, z1 = zTop }, finish = P.Glass,
+			opts = opts or {} },
+	}
+end
+
+-- Facade.balustradeRuns built as a model `name` in parent.
+function Facade.balustradeRun(parent, name, points, zBase, zTop, opts)
+	local m = Instance.new("Model")
+	m.Name = name
+	Facade.buildRuns(m, Facade.balustradeRuns(points, zBase, zTop, opts))
 	m.Parent = parent
 	return m
 end
