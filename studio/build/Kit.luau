@@ -324,6 +324,11 @@ Kit.Motion = {
 	Range = 120,                    -- studs from the camera within which the script moves anything
 }
 
+-- The player's movement (studio/player; the client script Sprint reads it from ReplicatedStorage.DalbitPlayer.Config).
+Kit.Player = {
+	SprintScale = 1.33, -- WalkSpeed while Shift is held, as a multiple of the character's spawn WalkSpeed
+}
+
 -- Sound (README section 14), from the Roblox audio library: licensed partner audio, no uploads.
 -- Assets: each sound's asset id, its library name and source, why it is here, and its player
 -- volume. The music was picked by length, library and title (a track can't be heard from a
