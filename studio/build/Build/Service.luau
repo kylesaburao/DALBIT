@@ -730,7 +730,7 @@ function Service.heater(m, x, y, zFloor)
 	local zt = zh + D.HEATER_HEAD_H
 	local c = D.HEATER_CORE / 2
 	local core =
-		Kit.box(m, "HeaterEmbers", x - c, y - c, zh, x + c, y + c, zt, P.Embers, { decor = true, CastShadow = false })
+		Kit.box(m, "HeaterEmbers", x - c, y - c, zh, x + c, y + c, zt, P.Ember, { decor = true, CastShadow = false })
 	flicker(core, Kit.light(core, "PatioHeater"))
 	-- the grille: bars on each side, a bar's width off the core
 	local b = D.HEATER_BAR
