@@ -1893,6 +1893,145 @@ Kit.Finish.Herbs = { Kit.Palette.Greens, Kit.Palette.Foliage, Kit.Palette.Lawn }
 
 -- ======== phase 5c3, Build/Circulation: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
 -- (section start)
+-- Restrooms, lift lobbies, the stair's detail and the signs (Build/Circulation; restrooms.md §4–§6, brief 08 item
+-- 23.1a). This section runs before phase 5c2's entries below, so it derives only from the main table and Plan.
+do
+	local d = Kit.Detail
+	-- the restroom pairs (Plan RR_*): shell, linings, ceilings
+	d.RR_LINING_T = 0.1        -- the stone veneer lining each restroom's walls; it stands inside the plan's room rect
+	d.RR_CAP_T = d.LOBBY_CEILING_T -- the main block's top cap over its ceilings: a ceiling slab's thickness
+	d.RR_CASING_W = d.MULLION  -- the brass casing round a restroom door's outside: a mullion's face, as architecture's
+	d.RR_CASING_D = d.RECESS   -- the casing's stand off the wall face
+	d.RR_THRESHOLD_T = d.BRASS_LINE_D -- the brass threshold strip's rise over the floor at each restroom door
+	-- stalls (Plan RR_STALL_D deep, at least RR_STALL_W wide)
+	d.RR_STALL_T = 0.15        -- stall partition, front and door panel thickness: a compact laminate panel
+	d.RR_STALL_GAP = 0.6       -- the gap under the partitions, fronts and doors
+	d.RR_STALL_TOP = Plan.AVATAR_H + 1 -- their top: a stud over a standing avatar's head, so the head stays hidden
+	d.RR_STALL_DOOR = 3        -- a stall door's width: the door render_plan's RR_STALL_W ("a stall door of 3 plus its
+	                           -- jambs") is sized round
+	assert(d.RR_STALL_DOOR < Plan.RR_STALL_W, "Kit: a stall door is wider than the narrowest stall")
+	d.RR_STALL_AJAR = 45       -- degrees a stall door stands open into its stall: parked half open, static
+	d.RR_HEADRAIL = 0.15       -- the brass headrail over the stall fronts: square section
+	d.RR_HOOK = 0.15           -- a stall's coat hook: a brass block on the partition, square
+	d.RR_HOOK_Z = Plan.AVATAR_H -- its height: a standing avatar's reach
+	d.RR_ROLL = 0.4            -- a toilet-roll holder: a brass box this square on the stall's side
+	d.RR_ROLL_Z = Plan.SEAT_Z + 1 -- its centre: a stud over the seat, at a seated hand
+	-- the WC (one per stall, against its back wall, facing the door)
+	d.WC_W = 1.2               -- the pan's width
+	d.WC_D = 2                 -- the pan's reach off the back wall, cistern included
+	d.WC_CISTERN_D = 0.6       -- the cistern's depth off the back wall
+	d.WC_CISTERN_H = Plan.TABLE_TOP_Z + 0.5 -- the cistern's top: a little over a table top, under a seated back
+	d.WC_SEAT_T = 0.1          -- the seat ring on the pan, its top at Plan.SEAT_Z (a seated R15's seat)
+	-- the vanity (Plan RR_VANITY_D deep), its basins (one per RR_BASIN_PITCH) and the backlit mirror
+	d.RR_VANITY_Z = (Plan.TABLE_TOP_Z + Plan.COUNTER_Z) / 2 -- the counter's top: between a table and a bar counter,
+	                           -- where a standing avatar's hands reach a basin
+	d.BASIN_W = 1.4            -- a stone vessel basin, square on the counter
+	d.BASIN_H = 0.4            -- its height over the counter
+	d.BASIN_BOWL = 0.2         -- the bowl's rim width: the dark bowl inset this far from the basin's sides
+	d.SPOUT_H = 0.8            -- the brass wall tap's spout over the counter, out of the lining to the basin's middle
+	d.SPOUT_T = 0.1            -- the spout's square section
+	d.RR_MIRROR_GAP = 0.4      -- the mirror's foot over the spout
+	d.RR_MIRROR_HALO = d.PLAQUE_HALO -- the mirror's lit halo beyond its frame, glowing on the wall (backlit)
+	-- accessories
+	d.TOWEL_W = 1              -- the paper-towel cabinet on the wall beyond the vanity: width
+	d.TOWEL_H = 1.4            -- its height
+	d.TOWEL_D = 0.4            -- its depth off the wall
+	d.BIN_W = 1                -- the waste bin under the towel cabinet, square
+	d.BIN_H = 2                -- its height
+	d.SOAP_W = 0.25            -- a soap dispenser beside each tap, square
+	d.SOAP_H = 0.6             -- its height over the counter
+	d.POWDER_BENCH_L = 2 * Plan.SEAT_PITCH -- the lower pair's powder bench: two seats long, on the outer wall
+	d.POWDER_BENCH_D = 2 * d.SEAT_T + 1 -- its depth: a seat and its frame
+	-- the lift lobbies (Plan LOBBY_*, J2)
+	d.LIFT_FRAME_W = d.MULLION -- the brass architrave round each lift door: a mullion's face
+	d.LIFT_FRAME_D = 2 * d.RECESS -- its stand off the lobby wall (restrooms.md §4: about 0.3 proud)
+	d.CALL_PANEL_W = 0.4       -- a call-button plate beside each lift door, on its core-door side
+	d.CALL_PANEL_H = 1         -- its height
+	d.CALL_PANEL_Z = Plan.COUNTER_Z -- its centre over the floor: a hand's height, the bar counter's
+	d.CALL_PANEL_SET = 0.5     -- its centre this far past the architrave's outer edge
+	d.CALL_BUTTON = 0.16       -- a call button (up, down), square, lit
+	d.INDICATOR_W = 1          -- the floor indicator over each lift door: width
+	d.INDICATOR_TEXT = 0.36    -- its digits' height
+	d.CONSOLE_Z = Plan.COUNTER_Z -- the lobby console's top: a host desk's height
+	d.CONSOLE_VASE_W = 0.6             -- the console's celadon vase, square
+	d.CONSOLE_VASE_H = 1               -- its height
+	d.FLOWER_STEMS = 3                -- flower stems in the vase
+	d.FLOWER_STEM_L = 1.6             -- a stem's length out of the vase
+	d.FLOWER_STEM_T = 0.06            -- its diameter (a round stem)
+	d.FLOWER_LEAN = 15           -- degrees each stem leans from upright, fanned evenly round
+	d.FLOWER_BLOOM = 0.3              -- a white bloom on each stem's tip, square
+	d.LOBBY_PLANT_H = 2        -- the planters' clipped box shrub: its height over the soil, twice the soil's width
+	-- the stair (J3)
+	d.CAP_RAIL_W = 2 * d.GLASS_T -- the brass cap rail on every stair guard: twice the glass, so it reads as a rail and
+	                           -- overhangs each face by half a glass (a hand's grip)
+	d.CAP_RAIL_H = d.MULLION   -- its height: a mullion's face
+	d.PENDANT_GLOBE = 1.6      -- an opal globe's diameter
+	d.PENDANT_GLOBES = 5       -- globes in the landing pendant's cluster
+	d.PENDANT_SPREAD = 1.6     -- globes stand round a circle this far from the pendant's axis (one on it)
+	d.PENDANT_STEP = 1.2       -- each globe hangs this much lower than the one before
+	d.PENDANT_ROD = 0.06       -- the brass rods' square section, from one canopy plate at the soffit
+	d.PENDANT_CANOPY = 2 * d.PENDANT_SPREAD + d.PENDANT_GLOBE -- the canopy plate: wide enough for every rod
+	-- signs (restrooms.md §5): brass plates with BlackStone text in SIGN_FONT, as sharp as the wordmark's
+	d.SIGN_T = d.WORDMARK_T    -- a plate's thickness: as the wordmark plate
+	d.SIGN_LINE = 0.24         -- a text line's height: quieter than the ECLIPSE plaque's PLAQUE_TEXT
+	d.SIGN_LEADING = 1.4       -- a line's pitch as a multiple of its height
+	d.SIGN_MARGIN = 0.15       -- the plate's margin round its text
+	d.SIGN_W = 2.4             -- a door, wayfinding, fire-stair, floor or staff plate: fits "RESTROOMS" at SIGN_LINE
+	d.SIGN_WIDE_W = 3.6        -- the directory and the stair plates: fits "150층  화 HWA  ECLIPSE"; the directory fills
+	                           -- the lobby's 4 of wall west of the core door less a margin
+	d.SIGN_SMALL_W = 1.2       -- the HWA plate on the host desk's end
+	d.FLOOR_SIGN_LINE = 0.5    -- the lobby's floor number: its larger lines
+	d.SIGN_OVER_HEAD = 1       -- a sign over a door head: its foot this far over DOOR_H (clear of a casing, under
+	                           -- the hall's hanji field at DOOR_H + BAND)
+	d.SIGN_BLADE_Z = (Plan.AVATAR_H + Plan.DOOR_H) / 2 -- the wayfinding blade's centre: over a standing head, under
+	                           -- the door head
+	d.FLOOR_NUMBER_LOWER = 150 -- the lower floor's tower floor (the user, item 23.6): about 600 m at about 4 m a floor
+	d.FLOOR_NUMBER_MAIN = d.FLOOR_NUMBER_LOWER + 1
+	d.MENU_BOX_W = 3.4          -- the main lobby's L3 menu light box: width, in the wall segment east of the core door
+	d.MENU_BOX_Z0 = 3          -- its foot over the floor
+	d.MENU_BOX_LINES = 7       -- its text lines (the heading, a gap, five dishes): sets its height
+end
+-- The restrooms' hidden downlight, one per room over its aisle: from LOBBY_H a Range of 16 reaches the floor with
+-- margin; a lobby ceiling's brightness spread over a smaller room; shadows on, so the stall partitions cast.
+Kit.Light.RestroomDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 16, Angle = 90 }
+-- The stair's landing pendant: a warm light in two of its opal globes, reaching the landing (DOOR_H below the
+-- pendant, plus the flights' fall); shadows on, so the guards and people cast on the landing (the globes hold the
+-- light and cast none).
+Kit.Light.StairGlobe = { class = "PointLight", Brightness = 1, Range = 24 }
+-- Finishes (aliases of palette entries)
+Kit.Finish.RestroomBlock = Kit.Palette.BlackStone   -- the main block's walls, cap and the lower pair's partition core
+Kit.Finish.RestroomLining = Kit.Palette.Stone       -- the rooms' wall linings and ceilings: the hall's warm stone, pale
+Kit.Finish.RestroomFront = Kit.Finish.RoomWall      -- the lower pair's new front: walnut, as the private rooms' shell
+Kit.Finish.RestroomDoor = Kit.Palette.Walnut        -- restroom door leaves and the stall doors
+Kit.Finish.Stall = Kit.Palette.BlackStone           -- the stall partitions and fronts: dark stone, as the vanity
+Kit.Finish.RestroomTrim = Kit.Palette.Brass         -- casings, thresholds, pulls, the headrail, hooks, holders, taps
+Kit.Finish.Vanity = Kit.Palette.BlackStone          -- the dark stone vanity counter
+Kit.Finish.Basin = Kit.Palette.Stone                -- the pale stone vessel basins
+Kit.Finish.BasinBowl = Kit.Palette.Water            -- the bowl's dark wet inside
+Kit.Finish.Wc = Kit.Palette.Ceramic                 -- the WCs
+Kit.Finish.RestroomMirror = Kit.Palette.Water               -- the vanity mirror: opaque dark reflective glass
+Kit.Finish.MirrorGlow = Kit.Palette.Glow            -- its halo and the hidden sheet carrying its light
+Kit.Finish.RestroomAccessory = Kit.Palette.Stainless        -- towel cabinet, bin, soap dispensers
+Kit.Finish.LobbyBench = Kit.Palette.Walnut          -- the lobby benches
+Kit.Finish.LobbyConsole = Kit.Palette.Walnut        -- the lobby console
+Kit.Finish.FlowerStem = Kit.Palette.Foliage               -- the console's flower stems
+Kit.Finish.FlowerBloom = Kit.Palette.Ceramic              -- its white blooms (colour from plants: white flowers)
+Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the lobby planters' box, lip and soil
+Kit.Finish.PlanterLip = Kit.Palette.Brass
+Kit.Finish.PlanterSoil = Kit.Palette.Bark
+Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
+Kit.Finish.CallPanel = Kit.Palette.Hood             -- the call-button plates: matte black, as the indicators
+Kit.Finish.CallButton = Kit.Palette.Glow            -- lit buttons, low value
+Kit.Finish.LiftIndicator = Kit.Palette.Hood             -- the floor indicators: matte black faces, Glow digits
+Kit.Finish.SignPlate = Kit.Palette.Brass                 -- every sign plate but the exit signs
+Kit.Finish.SignText = Kit.Palette.BlackStone        -- its lettering
+Kit.Finish.ExitText = Kit.Palette.Ceramic           -- the exit signs' white lettering on ExitSign
+Kit.Finish.MenuFrame = Kit.Palette.Brass            -- the L3 menu light box: brass frame,
+Kit.Finish.MenuFace = Kit.Finish.Upholstery         -- a cream face lit from behind
+Kit.Finish.CapRail = Kit.Palette.Brass              -- the stair guards' cap rail
+Kit.Finish.Nosing = Kit.Palette.Glow                -- the treads' lit nosings: warm Glow, no lights
+Kit.Finish.PendantGlobe = Kit.Finish.ShaftCore      -- the opal globes: the light shaft's cream lantern core
+Kit.Finish.PendantRod = Kit.Palette.Brass
 -- (section end: Build/Circulation)
 -- ======================================================================================================
 
