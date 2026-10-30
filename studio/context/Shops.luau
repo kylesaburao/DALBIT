@@ -21,6 +21,7 @@ local Plan, P, D, F, CF = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish, Context
 local Shops = {}
 
 local Q = DP.DETAIL_SHOPS
+local X = DP.DETAIL_POLISH.shop -- 5g's polish of the shops (district_plan.py's step 5g SHOPS block)
 local SIGN = DP.DETAIL_BUILDINGS.sign -- the district's lettering values (pixels per stud, line shares, margin)
 local G = DP.GROUND_Z -- the street's world height; every z below is above the street
 local FT, DT, GT, MW, MD = D.FINISH_T, D.DIFFUSER_T, D.GLASS_T, D.MULLION, D.MULLION_D
@@ -232,9 +233,23 @@ local function downlights(c, n, d)
 	end
 end
 
--- a goods block (one product facing) in the cell u0..u1, v0..v1 standing on zb, Q.fill of the height up to zt
+-- the goods in a cell u0..u1 (along a run), v0..v1, standing on zb under zt: X.goods.facings packs side by side, a
+-- MULLION apart, each in its own goods colour, Q.fill of the height up to zt and every other one X.goods.low of that
+-- (finer than one block a cell). bx(name, u0, v0, z0, u1, v1, z1, finish) builds one.
+local function packs(c, bx, u0, u1, v0, v1, zb, zt)
+	local g = X.goods
+	local pw = (u1 - u0 - MW) / g.facings
+	for k = 0, g.facings - 1 do
+		local h = (zt - zb) * Q.fill * (k % 2 == 0 and 1 or g.low)
+		bx("Goods", u0 + MW + k * pw, v0 + MW, zb, u0 + (k + 1) * pw, v1 - MW, zb + h, pick(c.rng, GOODS))
+	end
+end
+
+-- the goods (packs) in the cell u0..u1, v0..v1 of wall w, standing on zb under zt
 local function goods(c, w, u0, u1, v0, v1, zb, zt)
-	wbox(c, w, "Goods", u0 + MW, v0 + MW, zb, u1 - MW, v1 - MW, zb + (zt - zb) * Q.fill, pick(c.rng, GOODS), DECOR)
+	packs(c, function(name, a0, b0, z0, a1, b1, z1, f)
+		wbox(c, w, name, a0, b0, z0, a1, b1, z1, f, DECOR)
+	end, u0, u1, v0, v1, zb, zt)
 end
 
 -- Wall shelving against wall w from u0 to u1, sh.d deep and sh.h tall on the floor: an end panel at each end, a kick
@@ -480,8 +495,9 @@ local function convenience(c)
 				box(c, "GondolaBoard", aLo + ST, side[1], zb, aHi - ST, side[2], zb + ST, f)
 				for j = 0, cells - 1 do
 					local a = aLo + ST + j * cw
-					box(c, "Goods", a + MW, side[1] + MW, zb + ST, a + cw - MW, side[2] - MW,
-						zb + ST + (step - ST) * Q.fill, pick(c.rng, GOODS), DECOR)
+					packs(c, function(name, a0, b0, z0, a1, b1, z1, fn)
+						box(c, name, a0, b0, z0, a1, b1, z1, fn, DECOR)
+					end, a, a + cw, side[1], side[2], zb + ST, zb + step)
 				end
 			end
 		end
@@ -544,7 +560,8 @@ local function noodle(c)
 	end
 	-- the hood over the range up to the ceiling, its glow strip along its underside (the kitchen's own light)
 	local hd = S.hood
-	wbox(c, B, "Hood", B.u0, 0, c.zf + hd.z, B.u1, hd.d, c.zc, steel)
+	-- matte black, as HWA's hoods: a face this large in Metal mirrors the sky indoors (the TestPlace2 captures)
+	wbox(c, B, "Hood", B.u0, 0, c.zf + hd.z, B.u1, hd.d, c.zc, fin(X.hood))
 	Kit.dayNight(wbox(c, B, "HoodGlow", B.u0 + MW, hd.d - MW - D.GLOW_W, c.zf + hd.z - DT, B.u1 - MW, hd.d - MW,
 		c.zf + hd.z, P.Glow, GLOW), ALL_DAY)
 	-- grease filters along the hood's underside behind the glow strip, about PANEL_W each
@@ -1082,6 +1099,68 @@ local function phone(c)
 	downlights(c, Q.down, (I.d0 + I.d1) / 2)
 end
 
+-- 5g's finish on every shop (DETAIL_POLISH.shop): one lit cove (Fitout.cove, its Cove light) along the shopfront
+-- under the ceiling, washing it; ceiling services (I6, HWA's kinds and finishes) on the quarter lines across the
+-- depth, clear of the downlights' middle row; tiling or slats behind the keeper's counter where its wall is free
+-- (X.backs); and a door mat inside the opening.
+local SERVICE = { trim = F.HwaTrim, body = P.Hood, grille = P.Grate }
+local function polish(c, kind)
+	local I, F_ = c.I, c.walls.front
+	-- the cove: along the shop's cove wall (X.cove_walls, else the front), out into the shop; on the front, from the
+	-- parked door leaves' room face (the tea shop's leaves reach the ceiling)
+	local cw = X.cove_walls[kind] or "front"
+	local W_ = c.walls[cw]
+	local v0 = cw == "front" and D.LEAF_T or 0
+	local xa, ya = wxy(c, W_, W_.u0, v0)
+	local xb, yb = wxy(c, W_, W_.u1, v0)
+	local xi, yi = wxy(c, W_, W_.u0, v0 + 1)
+	local axis = ya == yb and "x" or "y"
+	local at = axis == "x" and ya or xa
+	local out = axis == "x" and (yi > ya and 1 or -1) or (xi > xa and 1 or -1)
+	local lo, hi = axis == "x" and math.min(xa, xb) or math.min(ya, yb), axis == "x" and math.max(xa, xb) or math.max(ya, yb)
+	local _, glow = Fitout.cove(c.m, axis, lo, hi, at, out, G + c.zc, fin(c.S.ceiling))
+	Kit.dayNight(glow, ALL_DAY)
+	-- the services
+	local n = math.max(1, math.floor((I.a1 - I.a0) / X.service_pitch))
+	local k = 0
+	for _, q in { 1 / 4, 3 / 4 } do
+		local d = I.d0 + (I.d1 - FT - I.d0) * q
+		for _, a in spread(I.a0 + FT, I.a1 - FT, n) do
+			k += 1
+			local x, y = c.pt(a, d)
+			Fitout.ceilingService(c.m, X.services[(k - 1) % #X.services + 1], x, y, G + c.zc, SERVICE)
+		end
+	end
+	-- behind the counter
+	local bk = X.backs[kind]
+	if bk then
+		local w = c.walls[bk.wall]
+		local u0, u1 = bk.full and w.u0 or c.counter.u0, bk.full and w.u1 or c.counter.u1
+		local z0 = c.zf + Plan.COUNTER_Z
+		local z1 = bk.z1 and c.zf + c.S[bk.z1[1]][bk.z1[2]] or z0 + X.tile_h
+		if bk.slats then
+			local sl = bk.slats
+			local nsl = math.max(1, math.floor((u1 - u0) / sl.pitch))
+			for _, u in spread(u0, u1, nsl) do
+				Kit.structural(wbox(c, w, "Slat", u - sl.w / 2, 0, z0, u + sl.w / 2, sl.t, z1, fin(sl.finish)))
+			end
+		else
+			local nu = math.max(1, math.floor((u1 - u0) / X.tile))
+			local nz = math.max(1, math.floor((z1 - z0) / X.tile))
+			local tu, tz = (u1 - u0) / nu, (z1 - z0) / nz
+			for i = 0, nu - 1 do
+				for j = 0, nz - 1 do
+					-- named as the floor tiles: a JOINT grout joint between pieces, not a run (the joints gate's Tile)
+					Kit.structural(wbox(c, w, "Tile", u0 + i * tu + D.JOINT / 2, 0, z0 + j * tz + D.JOINT / 2,
+						u0 + (i + 1) * tu - D.JOINT / 2, DT, z0 + (j + 1) * tz - D.JOINT / 2, fin(bk.tiles)))
+				end
+			end
+		end
+	end
+	-- the door mat inside the opening
+	wbox(c, F_, "Mat", I.door[1], 0, c.zf, I.door[2], X.mat[2], c.zf + D.MAT_T, F.Mat)
+end
+
 local BUILD = {
 	["convenience store"] = convenience,
 	["noodle bar"] = noodle,
@@ -1116,6 +1195,7 @@ function Shops.build(parent, s, inner)
 	c.walls = walls(c)
 	shell(c)
 	BUILD[s.kind](c)
+	polish(c, s.kind)
 	return parent
 end
 
