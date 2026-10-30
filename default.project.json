@@ -149,6 +149,10 @@
           "$path": "studio/context/Shophouse.luau",
           "$ignoreUnknownInstances": true
         },
+        "Shops": {
+          "$path": "studio/context/Shops.luau",
+          "$ignoreUnknownInstances": true
+        },
         "SkyGarden": {
           "$path": "studio/context/SkyGarden.luau",
           "$ignoreUnknownInstances": true
