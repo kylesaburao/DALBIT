@@ -309,12 +309,15 @@ rule(sheet)
 
 -- The list: TIME, RAIN and TELEPORT in one ScrollingFrame, its canvas as tall as they are. Its scroll bar, Grid wide,
 -- stands in the sheet's right padding (the frame reaches that far past the content width), so the chips keep the
--- content width whether it shows or not.
+-- content width whether it shows or not. The frame clips what it holds, and a chip's hairline is drawn outside the
+-- chip, so the frame reaches clip px past the content on every side (into the sheet's padding) and pads it back in:
+-- the hairline's thickness, whole pixels, and one more for its antialiased edge. The sheet's list layout places
+-- `holder` (the content's width), and the frame stands in it clip px to the left.
 local barW = fineStep
+local clip = math.ceil(stroke) + 1
 local list = Instance.new("ScrollingFrame")
 list.BackgroundTransparency = 1
 list.BorderSizePixel = 0
-list.LayoutOrder = nextOrder()
 list.CanvasSize = UDim2.new()
 list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 list.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -322,7 +325,16 @@ list.VerticalScrollBarInset = Enum.ScrollBarInset.Always
 list.ScrollBarThickness = barW
 list.ScrollBarImageColor3 = ledColor
 list.ScrollBarImageTransparency = hairAlpha
-list.Parent = sheet
+list.Position = UDim2.fromOffset(-clip, 0)
+local holder = Instance.new("Frame")
+holder.BackgroundTransparency = 1
+holder.LayoutOrder = nextOrder()
+holder.Parent = sheet
+list.Parent = holder
+local listPad = Instance.new("UIPadding")
+listPad.PaddingLeft, listPad.PaddingRight = UDim.new(0, clip), UDim.new(0, clip)
+listPad.PaddingTop, listPad.PaddingBottom = UDim.new(0, clip), UDim.new(0, clip)
+listPad.Parent = list
 local listLayout = Instance.new("UIListLayout")
 listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 listLayout.Parent = list
@@ -353,8 +365,10 @@ local function rescale()
 	uiScale.Scale = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
 	local screenH = gui.AbsoluteSize.Y / uiScale.Scale
 	local panelMax = math.min(maxShare * screenH, screenH - 2 * (lift + margin))
-	local contentH = listLayout.AbsoluteContentSize.Y / uiScale.Scale
-	list.Size = UDim2.new(1, barW, 0, math.max(0, math.min(contentH, panelMax - chrome)))
+	local contentH = listLayout.AbsoluteContentSize.Y / uiScale.Scale + clip * 2
+	local h = math.max(0, math.min(contentH, panelMax - chrome))
+	holder.Size = UDim2.new(1, 0, 0, h)
+	list.Size = UDim2.new(1, barW + clip * 2, 0, h)
 end
 listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
