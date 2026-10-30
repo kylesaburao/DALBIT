@@ -91,8 +91,14 @@ end
 -- The meat rail (H5) behind the butcher case over the aisle: MEAT_RAIL_OFF off the case's kitchen face, MEAT_RAIL_IN
 -- in from its ends, hung from the raft's underside zRaft on its own two rods; its underside at zUnder.
 function Runs.meatRail(butcher, zUnder, zRaft)
-	return uAlongX(butcher[1] + D.MEAT_RAIL_IN, butcher[3] - D.MEAT_RAIL_IN, butcher[4] + D.MEAT_RAIL_OFF, zRaft,
-		zUnder + D.MEAT_RAIL_W, D.MEAT_RAIL_W)
+	return uAlongX(
+		butcher[1] + D.MEAT_RAIL_IN,
+		butcher[3] - D.MEAT_RAIL_IN,
+		butcher[4] + D.MEAT_RAIL_OFF,
+		zRaft,
+		zUnder + D.MEAT_RAIL_W,
+		D.MEAT_RAIL_W
+	)
 end
 
 -- The pot rack's frame (H3) over the island, POT_RACK_IN in from its edges, its underside at zUnder.
@@ -203,7 +209,7 @@ end
 -- display on each fridge bay's doors (bays {a0, a1}, the doors from zKick to zUnder). Returns the burners' top.
 function Service.lineFittings(m, line, units, bays, zTop, zKick, zUnder)
 	local zPlate = zTop - D.RECESS
-	local zBurner = zPlate + D.BURNER_H
+	local zBurner = zPlate + D.RANGE_BURNER_H
 	local zKnob = zTop - D.TOP_T - D.KNOB_RAIL_H / 2
 	local xFace = line[3]
 	for _, u in units do
@@ -213,51 +219,116 @@ function Service.lineFittings(m, line, units, bays, zTop, zKick, zUnder)
 			n = D.RANGE_BURNERS
 			for _, x in spread(p[1], p[3], 2) do
 				for _, y in spread(p[2], p[4], n // 2) do
-					Kit.cylinder(m, "Burner", x, y, zPlate, zBurner, D.BURNER_R, P.Hood, { decor = true })
+					Kit.cylinder(m, "Burner", x, y, zPlate, zBurner, D.RANGE_BURNER_R, P.Hood, { decor = true })
 				end
 			end
 		else
 			n = D.GRIDDLE_KNOBS
-			Kit.box(m, "GreaseLip", p[3] - D.GREASE_W, p[2], zPlate, p[3], p[4], zPlate + D.GREASE_H, P.Stainless,
-				{ decor = true })
+			Kit.box(
+				m,
+				"GreaseLip",
+				p[3] - D.GREASE_W,
+				p[2],
+				zPlate,
+				p[3],
+				p[4],
+				zPlate + D.GREASE_H,
+				P.Stainless,
+				{ decor = true }
+			)
 		end
 		local g = D.SEAM_W / 2
 		for _, y in spread(u.b0 + g, u.b1 - g, n) do
-			Kit.boxAt(m, "Knob", xFace + D.KNOB_D / 2, y, zKnob, D.KNOB_D, D.KNOB, D.KNOB, 0, P.Hood, { decor = true })
+			Kit.boxAt(
+				m,
+				"Knob",
+				xFace + D.LINE_KNOB_D / 2,
+				y,
+				zKnob,
+				D.LINE_KNOB_D,
+				D.LINE_KNOB,
+				D.LINE_KNOB,
+				0,
+				P.Hood,
+				{ decor = true }
+			)
 		end
 	end
 	local zd = (zKick + zUnder) / 2
 	local xDoor = xFace - D.HANDLE_D -- the doors' faces (Fitout.doors)
 	for _, b in bays do
-		Kit.boxAt(m, "FridgeDisplay", xDoor + D.DISPLAY_T / 2, (b[1] + b[2]) / 2, zd, D.DISPLAY_T, D.DISPLAY_W,
-			D.DISPLAY_H, 0, P.Hood, { decor = true })
+		Kit.boxAt(
+			m,
+			"FridgeDisplay",
+			xDoor + D.FRIDGE_DISPLAY_T / 2,
+			(b[1] + b[2]) / 2,
+			zd,
+			D.FRIDGE_DISPLAY_T,
+			D.FRIDGE_DISPLAY_W,
+			D.FRIDGE_DISPLAY_H,
+			0,
+			P.Hood,
+			{ decor = true }
+		)
 	end
 	return zBurner
 end
 
--- The island's butcher block (H5) over plan rect r on the work top zTop: end-grain oak in squares about BLOCK_TILE
--- (alternate squares toned BLOCK_TONE either way), BLOCK_H high; on its east end a walnut knife block with CLEAVERS
+-- The island's butcher block (H5) over plan rect r on the work top zTop: end-grain oak in squares about BUTCHER_BLOCK_TILE
+-- (alternate squares toned BUTCHER_BLOCK_TONE either way), BUTCHER_BLOCK_H high; on its east end a walnut knife block with CLEAVERS
 -- cleaver handles and a steel standing in it. Returns the block's top.
 function Service.butcherBlock(m, r, zTop)
-	local zb = zTop + D.BLOCK_H
-	local nx = math.max(1, math.round((r[3] - r[1]) / D.BLOCK_TILE))
-	local ny = math.max(1, math.round((r[4] - r[2]) / D.BLOCK_TILE))
+	local zb = zTop + D.BUTCHER_BLOCK_H
+	local nx = math.max(1, math.round((r[3] - r[1]) / D.BUTCHER_BLOCK_TILE))
+	local ny = math.max(1, math.round((r[4] - r[2]) / D.BUTCHER_BLOCK_TILE))
 	local sx, sy = (r[3] - r[1]) / nx, (r[4] - r[2]) / ny
 	for i = 0, nx - 1 do
 		for j = 0, ny - 1 do
-			local tone = (i + j) % 2 == 0 and D.BLOCK_TONE or -D.BLOCK_TONE
-			Kit.box(m, "ButcherBlock", r[1] + i * sx, r[2] + j * sy, zTop, r[1] + (i + 1) * sx, r[2] + (j + 1) * sy, zb,
-				P.Oak, { color = Kit.tone(P.Oak[2], tone) })
+			local tone = (i + j) % 2 == 0 and D.BUTCHER_BLOCK_TONE or -D.BUTCHER_BLOCK_TONE
+			Kit.box(
+				m,
+				"ButcherBlock",
+				r[1] + i * sx,
+				r[2] + j * sy,
+				zTop,
+				r[1] + (i + 1) * sx,
+				r[2] + (j + 1) * sy,
+				zb,
+				P.Oak,
+				{ color = Kit.tone(P.Oak[2], tone) }
+			)
 		end
 	end
 	local kx = r[3] - D.KNIFE_BLOCK_IN - D.KNIFE_BLOCK_W / 2
 	local ky = (r[2] + r[4]) / 2
 	local zk = zb + D.KNIFE_BLOCK_H
-	Kit.boxAt(m, "KnifeBlock", kx, ky, (zb + zk) / 2, D.KNIFE_BLOCK_W, D.KNIFE_BLOCK_D, D.KNIFE_BLOCK_H, 0, P.Walnut,
-		PROP)
+	Kit.boxAt(
+		m,
+		"KnifeBlock",
+		kx,
+		ky,
+		(zb + zk) / 2,
+		D.KNIFE_BLOCK_W,
+		D.KNIFE_BLOCK_D,
+		D.KNIFE_BLOCK_H,
+		0,
+		P.Walnut,
+		PROP
+	)
 	for _, y in spread(ky - D.KNIFE_BLOCK_D / 2, ky + D.KNIFE_BLOCK_D / 2, D.CLEAVERS) do
-		Kit.boxAt(m, "CleaverHandle", kx, y, zk + D.CLEAVER_HANDLE / 2, D.CLEAVER_HANDLE_W, D.CLEAVER_HANDLE_W,
-			D.CLEAVER_HANDLE, 0, P.Hood, PROP)
+		Kit.boxAt(
+			m,
+			"CleaverHandle",
+			kx,
+			y,
+			zk + D.CLEAVER_HANDLE / 2,
+			D.CLEAVER_HANDLE_W,
+			D.CLEAVER_HANDLE_W,
+			D.CLEAVER_HANDLE,
+			0,
+			P.Hood,
+			PROP
+		)
 	end
 	Kit.cylinder(m, "Steel", kx + D.KNIFE_BLOCK_W / 2 - D.STEEL_R, ky, zk, zk + D.STEEL_L, D.STEEL_R, P.Stainless, PROP)
 	return zb
@@ -265,26 +336,56 @@ end
 
 -- The dish pit (H4) on the island's north half: a hood-type conveyor dishwasher (a body DISH_H high under its hood
 -- DISH_HOOD_OVER wider, a dark strip curtain at each end where the racks pass, a control panel on its south face)
--- over plan rect dw on the work top zTop, and a stack of RACK_STACK racks (alternate racks toned) on each rect in
+-- over plan rect dw on the work top zTop, and a stack of DISH_RACK_STACK racks (alternate racks toned) on each rect in
 -- racks.
 function Service.dishPit(m, dw, racks, zTop)
 	local zb = zTop + D.DISH_H
 	Kit.box(m, "Dishwasher", dw[1], dw[2], zTop, dw[3], dw[4], zb, P.Stainless)
 	local o = D.DISH_HOOD_OVER
-	Kit.box(m, "DishwasherHood", dw[1] - o, dw[2] - o, zb, dw[3] + o, dw[4] + o, zb + D.DISH_HOOD_H, P.Stainless,
-		{ color = Kit.tone(P.Stainless[2], -D.RACK_TONE) })
+	Kit.box(
+		m,
+		"DishwasherHood",
+		dw[1] - o,
+		dw[2] - o,
+		zb,
+		dw[3] + o,
+		dw[4] + o,
+		zb + D.DISH_HOOD_H,
+		P.Stainless,
+		{ color = Kit.tone(P.Stainless[2], -D.DISH_RACK_TONE) }
+	)
 	local c = D.DISH_CURTAIN_IN
 	for _, x in { dw[1] - D.DISH_CURTAIN_T, dw[3] } do
 		Kit.box(m, "DishCurtain", x, dw[2] + c, zTop, x + D.DISH_CURTAIN_T, dw[4] - c, zb - c, P.Hood, { decor = true })
 	end
 	local mx = (dw[1] + dw[3]) / 2
-	Kit.box(m, "DishPanel", mx - D.DISPLAY_W / 2, dw[2] - D.DISPLAY_T, zb - c - D.DISPLAY_H, mx + D.DISPLAY_W / 2, dw[2],
-		zb - c, P.Hood, { decor = true })
+	Kit.box(
+		m,
+		"DishPanel",
+		mx - D.FRIDGE_DISPLAY_W / 2,
+		dw[2] - D.FRIDGE_DISPLAY_T,
+		zb - c - D.FRIDGE_DISPLAY_H,
+		mx + D.FRIDGE_DISPLAY_W / 2,
+		dw[2],
+		zb - c,
+		P.Hood,
+		{ decor = true }
+	)
 	for _, r in racks do
-		for k = 0, D.RACK_STACK - 1 do
-			local z0 = zTop + k * D.RACK_H
-			Kit.box(m, "DishRack", r[1], r[2], z0, r[3], r[4], z0 + D.RACK_H, P.Grate,
-				{ color = Kit.tone(P.Grate[2], k % 2 == 0 and D.RACK_TONE or -D.RACK_TONE) })
+		for k = 0, D.DISH_RACK_STACK - 1 do
+			local z0 = zTop + k * D.DISH_RACK_H
+			Kit.box(
+				m,
+				"DishRack",
+				r[1],
+				r[2],
+				z0,
+				r[3],
+				r[4],
+				z0 + D.DISH_RACK_H,
+				P.Grate,
+				{ color = Kit.tone(P.Grate[2], k % 2 == 0 and D.DISH_RACK_TONE or -D.DISH_RACK_TONE) }
+			)
 		end
 	end
 end
@@ -292,48 +393,82 @@ end
 -- The meat rail (H5, Runs.meatRail) with MEAT_CUTS hooks along its bar, each with a cut (Beef and Pork in turn)
 -- hanging under it, the cuts' bottoms at zClear (above head height).
 function Service.meatRail(m, butcher, zClear, zRaft)
-	local zUnder = zClear + D.MEAT_CUT_L + D.HOOK_L
+	local zUnder = zClear + D.MEAT_CUT_L + D.RACK_HOOK_L
 	local spec = Runs.meatRail(butcher, zUnder, zRaft)
 	run(m, "MeatRail", spec, P.Stainless, { decor = true })
 	local y = spec.points[1][2]
 	local w = D.MEAT_RAIL_W
-	local hw = D.HOOK_W / 2
-	local zc = zUnder - D.HOOK_L
+	local hw = D.RACK_HOOK_W / 2
+	local zc = zUnder - D.RACK_HOOK_L
 	for i, x in spread(spec.points[1][1] + w, spec.points[4][1] - w, D.MEAT_CUTS) do
 		Kit.box(m, "MeatHook", x - hw, y - hw, zc, x + hw, y + hw, zUnder, P.Stainless, PROP)
-		Kit.box(m, "HangingCut", x - D.MEAT_CUT_W / 2, y - D.MEAT_CUT_D / 2, zc - D.MEAT_CUT_L, x + D.MEAT_CUT_W / 2,
-			y + D.MEAT_CUT_D / 2, zc, i % 2 == 1 and P.Beef or P.Pork, PROP)
+		Kit.box(
+			m,
+			"HangingCut",
+			x - D.MEAT_CUT_W / 2,
+			y - D.MEAT_CUT_D / 2,
+			zc - D.MEAT_CUT_L,
+			x + D.MEAT_CUT_W / 2,
+			y + D.MEAT_CUT_D / 2,
+			zc,
+			i % 2 == 1 and P.Beef or P.Pork,
+			PROP
+		)
 	end
 end
 
--- The pot rack (H3, Runs.potRack) over the island: its frame on HANGER rods from its corners up to the raft's
+-- The pot rack (H3, Runs.potRack) over the island: its frame on POT_RACK_ROD rods from its corners up to the raft's
 -- underside zRaft, and POTS_PER_SIDE pots on hooks along each of its two sides along plan x (stainless bodies, two
--- sizes in turn, each with a handle), the pots' bottoms at zClear (above head height).
+-- sizes in turn, each with its handle pointing out from the rack), the pots' bottoms at zClear (above head height).
 function Service.potRack(m, isl, zClear, zRaft)
-	local zUnder = zClear + D.POT_H + D.HOOK_L
+	local zUnder = zClear + D.HANGING_POT_H + D.RACK_HOOK_L
 	local spec = Runs.potRack(isl, zUnder)
 	run(m, "PotRack", spec, P.Stainless, { decor = true })
-	local hh = D.HANGER / 2
+	local hh = D.POT_RACK_ROD / 2
 	local zFrame = spec.section.z1
 	local pts = spec.points
 	for _, p in pts do
-		Kit.box(m, "PotRackRod", p[1] - hh, p[2] - hh, zFrame, p[1] + hh, p[2] + hh, zRaft, P.Stainless, { decor = true })
+		Kit.box(
+			m,
+			"PotRackRod",
+			p[1] - hh,
+			p[2] - hh,
+			zFrame,
+			p[1] + hh,
+			p[2] + hh,
+			zRaft,
+			P.Stainless,
+			{ decor = true }
+		)
 	end
 	local w = D.POT_RACK_W
-	local hw = D.HOOK_W / 2
-	local zh = zUnder - D.HOOK_L
-	for _, y in { pts[1][2], pts[4][2] } do
+	local hw = D.RACK_HOOK_W / 2
+	local zh = zUnder - D.RACK_HOOK_L
+	for _, side in { { pts[1][2], -1 }, { pts[4][2], 1 } } do
+		local y, out = side[1], side[2]
 		for k, x in spread(pts[1][1] + w, pts[2][1] - w, D.POTS_PER_SIDE) do
 			Kit.box(m, "PotHook", x - hw, y - hw, zh, x + hw, y + hw, zUnder, P.Stainless, PROP)
-			local r = k % 2 == 0 and D.POT_R or D.POT_R_SMALL
-			Kit.cylinder(m, "Pot", x, y, zh - D.POT_H, zh, r, P.Stainless, PROP)
-			Kit.box(m, "PotHandle", x + r, y - hw, zh - D.POT_HANDLE_T, x + r + D.POT_HANDLE, y + hw, zh, P.Hood, PROP)
+			local r = k % 2 == 0 and D.HANGING_POT_R or D.HANGING_POT_R_SMALL
+			Kit.cylinder(m, "Pot", x, y, zh - D.HANGING_POT_H, zh, r, P.Stainless, PROP)
+			local y0, y1 = y + out * r, y + out * (r + D.HANGING_POT_HANDLE)
+			Kit.box(
+				m,
+				"PotHandle",
+				x - hw,
+				math.min(y0, y1),
+				zh - D.HANGING_POT_HANDLE_T,
+				x + hw,
+				math.max(y0, y1),
+				zh,
+				P.Hood,
+				PROP
+			)
 		end
 	end
 end
 
 -- The pass (H2): the heat-lamp gantry (Runs.passGantry) with HEAT_LAMPS lamps under its bar, each a cord, a matte
--- black shade and a Glow lens LAMP_SHADE_WALL inside its rim under it, with its HeatLamp light; the ticket rail along the bar's kitchen face
+-- black shade and a Glow lens HEAT_LAMP_WALL inside its rim under it, with its HeatLamp light; the ticket rail along the bar's kitchen face
 -- (its -y side) with ORDER_TICKETS order tickets clipped under it; and the ticket printer on the pass top over plan rect
 -- printer, a ticket feeding out of its kitchen side.
 function Service.pass(m, pass, zTop, printer)
@@ -343,13 +478,22 @@ function Service.pass(m, pass, zTop, printer)
 	local x0, x1 = spec.points[1][1] + w / 2, spec.points[4][1] - w / 2
 	local y = spec.points[1][2]
 	local zShade = zBar - D.HEAT_LAMP_DROP
-	local cord = D.LAMP_CORD / 2
+	local cord = D.HEAT_LAMP_CORD / 2
 	for _, x in spread(x0, x1, D.HEAT_LAMPS) do
 		Kit.box(m, "LampCord", x - cord, y - cord, zShade, x + cord, y + cord, zBar, P.Hood, { decor = true })
 		local zb = zShade - D.HEAT_LAMP_H
 		Kit.cylinder(m, "LampShade", x, y, zb, zShade, D.HEAT_LAMP_R, P.Hood, { decor = true, CastShadow = false })
-		local lens = Kit.cylinder(m, "LampLens", x, y, zb - D.DIFFUSER_T, zb, D.HEAT_LAMP_R - D.LAMP_SHADE_WALL, P.Glow,
-			{ decor = true, CastShadow = false })
+		local lens = Kit.cylinder(
+			m,
+			"LampLens",
+			x,
+			y,
+			zb - D.DIFFUSER_T,
+			zb,
+			D.HEAT_LAMP_R - D.HEAT_LAMP_WALL,
+			P.Glow,
+			{ decor = true, CastShadow = false }
+		)
 		Kit.light(lens, "HeatLamp")
 	end
 	local yr = y - w / 2
@@ -357,19 +501,40 @@ function Service.pass(m, pass, zTop, printer)
 	Kit.box(m, "TicketRail", x0, yr - D.TICKET_RAIL_D, zr - D.TICKET_RAIL_H, x1, yr, zr, P.Stainless, { decor = true })
 	local zt = zr - D.TICKET_RAIL_H
 	for _, x in spread(x0, x1, D.ORDER_TICKETS) do
-		Kit.boxAt(m, "Ticket", x, yr - D.TICKET_RAIL_D / 2, zt - D.ORDER_TICKET_H / 2, D.ORDER_TICKET_W, D.ORDER_TICKET_T,
-			D.ORDER_TICKET_H, 0, P.Ceramic, PROP)
+		Kit.boxAt(
+			m,
+			"Ticket",
+			x,
+			yr - D.TICKET_RAIL_D / 2,
+			zt - D.ORDER_TICKET_H / 2,
+			D.ORDER_TICKET_W,
+			D.ORDER_TICKET_T,
+			D.ORDER_TICKET_H,
+			0,
+			P.Ceramic,
+			PROP
+		)
 	end
 	local zp = zTop + D.PRINTER_H
 	Kit.box(m, "Printer", printer[1], printer[2], zTop, printer[3], printer[4], zp, P.Hood, PROP)
 	local px = (printer[1] + printer[3]) / 2
-	Kit.box(m, "PrinterTicket", px - D.PRINTER_PAPER / 2, printer[2] - D.ORDER_TICKET_T, zp - D.PRINTER_PAPER_L,
-		px + D.PRINTER_PAPER / 2, printer[2], zp, P.Ceramic, PROP)
+	Kit.box(
+		m,
+		"PrinterTicket",
+		px - D.PRINTER_PAPER / 2,
+		printer[2] - D.ORDER_TICKET_T,
+		zp - D.PRINTER_PAPER_L,
+		px + D.PRINTER_PAPER / 2,
+		printer[2],
+		zp,
+		P.Ceramic,
+		PROP
+	)
 end
 
 -- The walk-in cooler's door on the east wall's inside face xFace, its frame's outer edges y0..y1: the stainless frame
 -- (Runs.walkInFrame) up to zHead; inside it a dark panel (the cold room beyond) and a strip curtain of clear strips
--- STRIP_W wide, about STRIP_PITCH apart so they overlap, stepped alternately STRIP_STEP off the panel; and the dummy
+-- CURTAIN_STRIP_W wide, about CURTAIN_STRIP_PITCH apart so they overlap, stepped alternately CURTAIN_STRIP_STEP off the panel; and the dummy
 -- leaf parked open flat against the wall north of the opening (WALKIN_LEAF_T thick) with a kick plate, WALKIN_HINGES
 -- hinges on its jamb edge and a big lever handle. Decor: the cooler it implies is not built (staff areas are phase
 -- 6). Returns the parked leaf's north end.
@@ -378,31 +543,82 @@ function Service.walkIn(m, xFace, y0, y1, zFloor, zHead)
 	local w = D.WALKIN_FRAME_W
 	local i0, i1, zi = y0 + w, y1 - w, zHead - w
 	Kit.box(m, "WalkInDark", xFace - D.WALKIN_DARK_T, i0, zFloor, xFace, i1, zi, P.Hood)
-	local n = math.ceil((i1 - i0 - D.STRIP_W) / D.STRIP_PITCH) + 1
-	local pitch = (i1 - i0 - D.STRIP_W) / (n - 1)
+	local n = math.ceil((i1 - i0 - D.CURTAIN_STRIP_W) / D.CURTAIN_STRIP_PITCH) + 1
+	local pitch = (i1 - i0 - D.CURTAIN_STRIP_W) / (n - 1)
 	for k = 0, n - 1 do
-		local x = xFace - D.WALKIN_DARK_T - D.STRIP_T / 2 - (k % 2) * D.STRIP_STEP
-		Kit.boxAt(m, "StripCurtain", x, i0 + D.STRIP_W / 2 + k * pitch, (zFloor + D.STRIP_HEM + zi) / 2, D.STRIP_T,
-			D.STRIP_W, zi - zFloor - D.STRIP_HEM, 0, P.Glass, { decor = true })
+		local x = xFace - D.WALKIN_DARK_T - D.CURTAIN_STRIP_T / 2 - (k % 2) * D.CURTAIN_STRIP_STEP
+		Kit.boxAt(
+			m,
+			"StripCurtain",
+			x,
+			i0 + D.CURTAIN_STRIP_W / 2 + k * pitch,
+			(zFloor + D.CURTAIN_STRIP_HEM + zi) / 2,
+			D.CURTAIN_STRIP_T,
+			D.CURTAIN_STRIP_W,
+			zi - zFloor - D.CURTAIN_STRIP_HEM,
+			0,
+			P.Glass,
+			{ decor = true }
+		)
 	end
 	-- the leaf, hinged on the north jamb and parked flat along the wall to the north
 	local l0, l1 = y1, y1 + (i1 - i0)
 	local lx = xFace - D.WALKIN_LEAF_T
 	local zl = zFloor + D.WALKIN_LEAF_GAP
 	Kit.box(m, "WalkInLeaf", lx, l0, zl, xFace, l1, zi, P.Stainless)
-	Kit.box(m, "WalkInKick", lx - D.KICK_PLATE_T, l0, zl, lx, l1, zFloor + D.KICK_PLATE_H, P.Stainless,
-		{ decor = true, color = Kit.tone(P.Stainless[2], -D.RACK_TONE) })
+	Kit.box(
+		m,
+		"WalkInKick",
+		lx - D.WALKIN_KICK_T,
+		l0,
+		zl,
+		lx,
+		l1,
+		zFloor + D.KICK_PLATE_H,
+		P.Stainless,
+		{ decor = true, color = Kit.tone(P.Stainless[2], -D.DISH_RACK_TONE) }
+	)
 	for _, z in spread(zl, zi, D.WALKIN_HINGES) do
-		Kit.box(m, "WalkInHinge", lx - D.HINGE_D, l0, z - D.HINGE_H / 2, lx, l0 + D.HINGE_W, z + D.HINGE_H / 2, P.Hood,
-			{ decor = true })
+		Kit.box(
+			m,
+			"WalkInHinge",
+			lx - D.WALKIN_HINGE_D,
+			l0,
+			z - D.WALKIN_HINGE_H / 2,
+			lx,
+			l0 + D.WALKIN_HINGE_W,
+			z + D.WALKIN_HINGE_H / 2,
+			P.Hood,
+			{ decor = true }
+		)
 	end
 	local zh = zFloor + D.WALKIN_HANDLE_Z
 	local hy = l1 - D.WALKIN_HANDLE_IN
 	local hl = D.WALKIN_HANDLE_L / 2
-	Kit.box(m, "WalkInHandleBase", lx - D.HANDLE_D, hy - D.HANDLE_H, zh - hl, lx, hy, zh + hl, P.Stainless,
-		{ decor = true })
-	Kit.box(m, "WalkInHandle", lx - D.HANDLE_D - D.HANDLE_H, hy - D.HANDLE_H, zh - hl, lx - D.HANDLE_D, hy, zh + hl,
-		P.Hood, { decor = true })
+	Kit.box(
+		m,
+		"WalkInHandleBase",
+		lx - D.HANDLE_D,
+		hy - D.HANDLE_H,
+		zh - hl,
+		lx,
+		hy,
+		zh + hl,
+		P.Stainless,
+		{ decor = true }
+	)
+	Kit.box(
+		m,
+		"WalkInHandle",
+		lx - D.HANDLE_D - D.HANDLE_H,
+		hy - D.HANDLE_H,
+		zh - hl,
+		lx - D.HANDLE_D,
+		hy,
+		zh + hl,
+		P.Hood,
+		{ decor = true }
+	)
 	return l1
 end
 
@@ -414,15 +630,56 @@ function Service.handSink(m, xFace, y0, y1, zRim)
 	Kit.box(m, "HandSink", x0, y0, zRim - D.HAND_SINK_H, xFace, y1, zRim, P.Stainless)
 	local e = D.HAND_SINK_RIM
 	local zBasin = zRim - D.HAND_BASIN_D
-	Kit.box(m, "HandBasin", x0 + e, y0 + e, zBasin, xFace - e, y1 - e, zBasin + D.TOP_T, P.Stainless,
-		{ decor = true, color = Kit.tone(P.Stainless[2], -D.SINK_TONE) })
+	Kit.box(
+		m,
+		"HandBasin",
+		x0 + e,
+		y0 + e,
+		zBasin,
+		xFace - e,
+		y1 - e,
+		zBasin + D.TOP_T,
+		P.Stainless,
+		{ decor = true, color = Kit.tone(P.Stainless[2], -D.SINK_TONE) }
+	)
 	local ym = (y0 + y1) / 2
-	Kit.box(m, "HandTap", xFace - e - D.TAP, ym - D.TAP / 2, zRim, xFace - e, ym + D.TAP / 2, zRim + D.TAP_H / 2,
-		P.Stainless, { decor = true })
-	local zs = zRim + D.DISPENSER_Z
-	Kit.box(m, "SoapDispenser", xFace - D.DISPENSER_D, y0, zs, xFace, y0 + D.DISPENSER_W, zs + D.DISPENSER_H,
-		P.Stainless, PROP)
-	Kit.box(m, "TowelDispenser", xFace - D.DISPENSER_D, y1 - D.TOWEL_W, zs, xFace, y1, zs + D.TOWEL_H, P.Stainless, PROP)
+	Kit.box(
+		m,
+		"HandTap",
+		xFace - e - D.TAP,
+		ym - D.TAP / 2,
+		zRim,
+		xFace - e,
+		ym + D.TAP / 2,
+		zRim + D.TAP_H / 2,
+		P.Stainless,
+		{ decor = true }
+	)
+	local zs = zRim + D.HAND_DISPENSER_Z
+	Kit.box(
+		m,
+		"SoapDispenser",
+		xFace - D.HAND_DISPENSER_D,
+		y0,
+		zs,
+		xFace,
+		y0 + D.HAND_DISPENSER_W,
+		zs + D.HAND_DISPENSER_H,
+		P.Stainless,
+		PROP
+	)
+	Kit.box(
+		m,
+		"TowelDispenser",
+		xFace - D.HAND_DISPENSER_D,
+		y1 - D.HAND_TOWEL_W,
+		zs,
+		xFace,
+		y1,
+		zs + D.HAND_TOWEL_H,
+		P.Stainless,
+		PROP
+	)
 end
 
 -- A stockpot (H6) on plan (x, y) standing on z: a stainless body STOCKPOT_R round and STOCKPOT_H high, a rim band,
@@ -442,8 +699,18 @@ end
 -- finish, and its tied neck. Returns its top.
 function Service.riceSack(m, x, y, z)
 	local zt = z + D.RICE_SACK_H
-	Kit.box(m, "RiceSack", x - D.RICE_SACK_W / 2, y - D.RICE_SACK_D / 2, z, x + D.RICE_SACK_W / 2, y + D.RICE_SACK_D / 2,
-		zt, F.Sacking, PROP)
+	Kit.box(
+		m,
+		"RiceSack",
+		x - D.RICE_SACK_W / 2,
+		y - D.RICE_SACK_D / 2,
+		z,
+		x + D.RICE_SACK_W / 2,
+		y + D.RICE_SACK_D / 2,
+		zt,
+		F.Sacking,
+		PROP
+	)
 	local n = D.SACK_NECK / 2
 	Kit.box(m, "RiceSackNeck", x - n, y - n, zt, x + n, y + n, zt + D.SACK_NECK_H, F.Sacking, PROP)
 	return zt + D.SACK_NECK_H
@@ -462,18 +729,38 @@ function Service.heater(m, x, y, zFloor)
 	Kit.box(m, "HeaterPost", x - p, y - p, zb, x + p, y + p, zh, P.Stainless)
 	local zt = zh + D.HEATER_HEAD_H
 	local c = D.HEATER_CORE / 2
-	local core = Kit.box(m, "HeaterEmbers", x - c, y - c, zh, x + c, y + c, zt, P.Embers,
-		{ decor = true, CastShadow = false })
+	local core =
+		Kit.box(m, "HeaterEmbers", x - c, y - c, zh, x + c, y + c, zt, P.Embers, { decor = true, CastShadow = false })
 	flicker(core, Kit.light(core, "PatioHeater"))
 	-- the grille: bars on each side, a bar's width off the core
 	local b = D.HEATER_BAR
 	local o = c + b
 	for _, s in { -1, 1 } do
 		for _, a in spread(-c, c, D.HEATER_BARS) do
-			Kit.box(m, "HeaterBar", x + s * o - b / 2, y + a - b / 2, zh, x + s * o + b / 2, y + a + b / 2, zt, P.Grate,
-				{ decor = true })
-			Kit.box(m, "HeaterBar", x + a - b / 2, y + s * o - b / 2, zh, x + a + b / 2, y + s * o + b / 2, zt, P.Grate,
-				{ decor = true })
+			Kit.box(
+				m,
+				"HeaterBar",
+				x + s * o - b / 2,
+				y + a - b / 2,
+				zh,
+				x + s * o + b / 2,
+				y + a + b / 2,
+				zt,
+				P.Grate,
+				{ decor = true }
+			)
+			Kit.box(
+				m,
+				"HeaterBar",
+				x + a - b / 2,
+				y + s * o - b / 2,
+				zh,
+				x + a + b / 2,
+				y + s * o + b / 2,
+				zt,
+				P.Grate,
+				{ decor = true }
+			)
 		end
 	end
 	local k = D.HEATER_CAP / 2
@@ -483,7 +770,7 @@ function Service.heater(m, x, y, zFloor)
 end
 
 -- A string of lights across the portal at plan y (Runs.stringWire, its lowest point Runs.stringLow): the wire, a
--- brass eye plate on each glass line, and a Glow bulb in about every STRING_BULB_PITCH along it hanging BULB_DROP
+-- brass eye plate on each glass line, and a Glow bulb in about every STRING_BULB_PITCH along it hanging STRING_BULB_DROP
 -- under the wire; the bulb nearest plan x xLit carries the string's StringLight.
 function Service.lightString(m, y, xLit)
 	local zLow = Runs.stringLow()
@@ -495,14 +782,35 @@ function Service.lightString(m, y, xLit)
 	for _, q in { { x0, -1 }, { x1, 1 } } do
 		local z = Runs.stringZ(q[1], zLow)
 		local xa, xb = q[1], q[1] + q[2] * D.STRING_PLATE_T
-		Kit.box(m, "StringPlate", math.min(xa, xb), y - e, z - e, math.max(xa, xb), y + e, z + e, P.Brass,
-			{ decor = true })
+		Kit.box(
+			m,
+			"StringPlate",
+			math.min(xa, xb),
+			y - e,
+			z - e,
+			math.max(xa, xb),
+			y + e,
+			z + e,
+			P.Brass,
+			{ decor = true }
+		)
 	end
 	local n = math.max(1, math.floor((x1 - x0) / D.STRING_BULB_PITCH))
 	local best, lit = math.huge, nil
 	for _, x in spread(x0, x1, n) do
-		local bulb = Kit.boxAt(m, "StringBulb", x, y, Runs.stringZ(x, zLow) - D.BULB_DROP, D.BULB, D.BULB, D.BULB, 0,
-			P.Glow, { decor = true, CastShadow = false })
+		local bulb = Kit.boxAt(
+			m,
+			"StringBulb",
+			x,
+			y,
+			Runs.stringZ(x, zLow) - D.STRING_BULB_DROP,
+			D.STRING_BULB,
+			D.STRING_BULB,
+			D.STRING_BULB,
+			0,
+			P.Glow,
+			{ decor = true, CastShadow = false }
+		)
 		if math.abs(x - xLit) < best then
 			best, lit = math.abs(x - xLit), bulb
 		end
@@ -561,10 +869,32 @@ function Service.lounger(m, r, back, zFloor, zSeat, zBack, yaw)
 	local yFoot = yBack + into * D.LOUNGER_BACK_D
 	local b0, b1 = math.min(yBack, yFoot), math.max(yBack, yFoot)
 	Kit.box(m, "LoungerBack", r[1], b0, zSeat, r[3], b1, zBack, F.Upholstery)
-	Kit.box(m, "LoungerBackWelt", r[1] - D.WELT_D, b0 - D.WELT_D, zBack - 2 * D.WELT_H, r[3] + D.WELT_D, b1 + D.WELT_D,
-		zBack - D.WELT_H, LOUNGER_CUSHION.piping, { decor = true })
-	local ty = yFoot + into * D.TOWEL_R
-	Kit.tube(m, "LoungerTowel", r[1], ty, zSeat + D.TOWEL_R, r[3], ty, zSeat + D.TOWEL_R, D.TOWEL_R, F.Upholstery, PROP)
+	Kit.box(
+		m,
+		"LoungerBackWelt",
+		r[1] - D.WELT_D,
+		b0 - D.WELT_D,
+		zBack - 2 * D.WELT_H,
+		r[3] + D.WELT_D,
+		b1 + D.WELT_D,
+		zBack - D.WELT_H,
+		LOUNGER_CUSHION.piping,
+		{ decor = true }
+	)
+	local ty = yFoot + into * D.LOUNGER_TOWEL_R
+	Kit.tube(
+		m,
+		"LoungerTowel",
+		r[1],
+		ty,
+		zSeat + D.LOUNGER_TOWEL_R,
+		r[3],
+		ty,
+		zSeat + D.LOUNGER_TOWEL_R,
+		D.LOUNGER_TOWEL_R,
+		F.Upholstery,
+		PROP
+	)
 end
 
 -- A square umbrella (J4) on plan (cx, cy) on zFloor: a stone base, an oak pole, a brass collar half way up and a hub
@@ -580,8 +910,18 @@ function Service.umbrella(m, cx, cy, zFloor)
 	Kit.box(m, "UmbrellaPole", cx - p, cy - p, zb, cx + p, cy + p, zCrown, P.Oak)
 	local zm = (zb + zc) / 2
 	local k = p + D.COLLAR_D
-	Kit.box(m, "UmbrellaCollar", cx - k, cy - k, zm - D.UMBRELLA_COLLAR / 2, cx + k, cy + k, zm + D.UMBRELLA_COLLAR / 2,
-		P.Brass, { decor = true })
+	Kit.box(
+		m,
+		"UmbrellaCollar",
+		cx - k,
+		cy - k,
+		zm - D.UMBRELLA_COLLAR / 2,
+		cx + k,
+		cy + k,
+		zm + D.UMBRELLA_COLLAR / 2,
+		P.Brass,
+		{ decor = true }
+	)
 	local hh = D.UMBRELLA_HUB / 2
 	Kit.box(m, "UmbrellaHub", cx - hh, cy - hh, zc - D.UMBRELLA_HUB, cx + hh, cy + hh, zc, P.Brass, { decor = true })
 	local s = D.UMBRELLA_S / 2
@@ -590,8 +930,18 @@ function Service.umbrella(m, cx, cy, zFloor)
 	Kit.box(m, "UmbrellaCanopy", cx - s, cy - s, zc, cx + s, cy + s, zt, P.Fabric, fabric)
 	local cr = D.UMBRELLA_CROWN / 2
 	Kit.box(m, "UmbrellaCrown", cx - cr, cy - cr, zt, cx + cr, cy + cr, zCrown, P.Fabric, fabric)
-	Kit.box(m, "UmbrellaFinial", cx - p, cy - p, zCrown, cx + p, cy + p, zCrown + D.UMBRELLA_FINIAL, P.Brass,
-		{ decor = true })
+	Kit.box(
+		m,
+		"UmbrellaFinial",
+		cx - p,
+		cy - p,
+		zCrown,
+		cx + p,
+		cy + p,
+		zCrown + D.UMBRELLA_FINIAL,
+		P.Brass,
+		{ decor = true }
+	)
 	run(m, "UmbrellaValance", Runs.umbrellaValance(cx, cy, zt), P.Fabric, fabric)
 end
 
@@ -609,7 +959,18 @@ function Service.pine(m, x, y, zBase, seed, collideBelow)
 		local z0, z1 = zBase + k * D.PINE_H / n, zBase + (k + 1) * D.PINE_H / n
 		wTop = D.PINE_TRUNK * D.PINE_TAPER ^ k
 		local h = wTop / 2
-		Kit.box(m, "PineTrunk", x - h, y - h, z0, x + h, y + h, z1, P.Bark, if z0 < collideBelow then nil else { decor = true })
+		Kit.box(
+			m,
+			"PineTrunk",
+			x - h,
+			y - h,
+			z0,
+			x + h,
+			y + h,
+			z1,
+			P.Bark,
+			if z0 < collideBelow then nil else { decor = true }
+		)
 	end
 	local zCrown = zBase + D.PINE_H * D.PINE_CROWN_Z
 	local needles = { decor = true, color = Kit.tone(P.Foliage[2], -D.PINE_TONE) }
@@ -618,12 +979,32 @@ function Service.pine(m, x, y, zBase, seed, collideBelow)
 	for k = 0, t - 1 do
 		local s = D.PINE_SPREAD * (1 - k / t)
 		local yaw = k * D.PINE_TWIST + rng:NextNumber(-D.PINE_JITTER, D.PINE_JITTER)
-		sway(Kit.boxAt(m, "PineTier", x, y, zCrown + k * rise + D.PINE_TIER_H / 2, s, s, D.PINE_TIER_H, yaw, P.Foliage,
-			needles), x, y, zCrown)
+		sway(
+			Kit.boxAt(
+				m,
+				"PineTier",
+				x,
+				y,
+				zCrown + k * rise + D.PINE_TIER_H / 2,
+				s,
+				s,
+				D.PINE_TIER_H,
+				yaw,
+				P.Foliage,
+				needles
+			),
+			x,
+			y,
+			zCrown
+		)
 	end
 	local tuft = wTop + D.PINE_TIER_H
-	sway(Kit.boxAt(m, "PineTop", x, y, zTop + D.PINE_TIER_H / 2, tuft, tuft, D.PINE_TIER_H, 0, P.Foliage, needles), x, y,
-		zCrown)
+	sway(
+		Kit.boxAt(m, "PineTop", x, y, zTop + D.PINE_TIER_H / 2, tuft, tuft, D.PINE_TIER_H, 0, P.Foliage, needles),
+		x,
+		y,
+		zCrown
+	)
 end
 
 -- The herb garden box (J4) in planter bay r (its grass at zGrass): the oak edge board (Runs.herbEdge) and HERB_ROWS
@@ -637,8 +1018,24 @@ function Service.herbs(m, r, zGrass)
 		for _, y in spread(r[2] + e, r[4] - e, D.HERB_CLUMPS) do
 			k += 1
 			local f = F.Herbs[(k - 1) % #F.Herbs + 1]
-			sway(Kit.boxAt(m, "Herb", x, y, zGrass + D.HERB_H / 2, D.HERB_S, D.HERB_S, D.HERB_H, k * D.PINE_TWIST, f,
-				{ decor = true }), x, y, zGrass)
+			sway(
+				Kit.boxAt(
+					m,
+					"Herb",
+					x,
+					y,
+					zGrass + D.HERB_H / 2,
+					D.HERB_S,
+					D.HERB_S,
+					D.HERB_H,
+					k * D.PINE_TWIST,
+					f,
+					{ decor = true }
+				),
+				x,
+				y,
+				zGrass
+			)
 		end
 	end
 end
@@ -663,13 +1060,24 @@ function Service.telescope(m, x, y, zFloor, out)
 	local e = a + D.EYEPIECE_L
 	Kit.tube(m, "TelescopeEyepiece", x, y - cy * e, zp - sz * e, x, y - cy * a, zp - sz * a, D.EYEPIECE_R, P.Hood)
 	local f = a + D.DIFFUSER_T
-	Kit.tube(m, "TelescopeLens", x, y + cy * a, zp + sz * a, x, y + cy * f, zp + sz * f, D.TELESCOPE_R, P.Glass,
-		{ decor = true })
+	Kit.tube(
+		m,
+		"TelescopeLens",
+		x,
+		y + cy * a,
+		zp + sz * a,
+		x,
+		y + cy * f,
+		zp + sz * f,
+		D.TELESCOPE_R,
+		P.Glass,
+		{ decor = true }
+	)
 end
 
 -- A lean rail on a portal-end balustrade (Plan.LEAN_RAILS rect r) on zFloor: the oak ledge (Runs.leanLedge) on brass
 -- posts LEAN_POST square, about LEAN_POST_PITCH apart, between the balustrade's shoe and the ledge's inner edge, and
--- a brass foot rail through them FOOT_RAIL_Z up.
+-- a brass foot rail through them LEAN_FOOT_Z up.
 function Service.leanRail(m, r, zFloor)
 	local spec = Runs.leanLedge(r, zFloor)
 	run(m, "LeanLedge", spec, P.Oak)
@@ -682,7 +1090,7 @@ function Service.leanRail(m, r, zFloor)
 	for _, x in spread(x0, x1, math.max(1, math.round((x1 - x0) / D.LEAN_POST_PITCH))) do
 		Kit.box(m, "LeanPost", x - p, py - p, zFloor, x + p, py + p, spec.section.z0, P.Brass)
 	end
-	local zf = zFloor + D.FOOT_RAIL_Z
+	local zf = zFloor + D.LEAN_FOOT_Z
 	Kit.tube(m, "LeanFootRail", x0, py, zf, x1, py, zf, D.LEDGE_RAIL_R, P.Brass)
 end
 
@@ -697,7 +1105,18 @@ function Service.gameTable(m, cx, cy, zLawn)
 	local g = Fitout.soban(m, { cx - h, cy - h, cx + h, cy + h }, zLawn, LAWN_TABLE)
 	local zb = g.zTop + D.BADUK_H
 	local s = D.BADUK_S / 2
-	Kit.box(m, "BadukBoard", cx - s, cy - s, g.zTop, cx + s, cy + s, zb, P.Oak, { color = Kit.tone(P.Oak[2], D.BLOCK_TONE) })
+	Kit.box(
+		m,
+		"BadukBoard",
+		cx - s,
+		cy - s,
+		g.zTop,
+		cx + s,
+		cy + s,
+		zb,
+		P.Oak,
+		{ color = Kit.tone(P.Oak[2], D.BUTCHER_BLOCK_TONE) }
+	)
 	run(m, "BadukLine", Runs.badukBorder(cx, cy, zb), P.Hood, PROP)
 	local q = s - D.BADUK_BORDER_IN - D.BADUK_STAR_IN
 	for _, u in { -1, 0, 1 } do
@@ -712,8 +1131,17 @@ function Service.gameTable(m, cx, cy, zLawn)
 		Kit.cylinder(m, "BadukLid", bx, cy, zBowl, zBowl + D.INLAY_STEP, D.BADUK_BOWL_R + D.COLLAR_D, P.Walnut, PROP)
 		local stone = i == 1 and P.Hood or P.Ceramic
 		for k = 1, D.BADUK_STONES do
-			Kit.cylinder(m, "BadukStone", cx + side * q * k / (D.BADUK_STONES + 1), cy + side * q / 2, zb,
-				zb + D.BADUK_STONE_H, D.BADUK_STONE, stone, PROP)
+			Kit.cylinder(
+				m,
+				"BadukStone",
+				cx + side * q * k / (D.BADUK_STONES + 1),
+				cy + side * q / 2,
+				zb,
+				zb + D.BADUK_STONE_H,
+				D.BADUK_STONE,
+				stone,
+				PROP
+			)
 		end
 	end
 	local r = Plan.GAME_REACH - Plan.GAME_CUSHION / 2
@@ -739,12 +1167,45 @@ function Service.cabanaDressing(m, cx, cy, zGround, zCanopy)
 		for _, sy in { -1, 1 } do
 			local y = cy + sy * (half - post - D.DRAPE_BUNCH / 2)
 			local zt = zTie + D.DRAPE_TIE
-			Kit.boxAt(m, "DrapeFall", x, y, (zt + zCanopy) / 2, D.DRAPE_BUNCH_T, D.DRAPE_BUNCH, zCanopy - zt, 0, P.Fabric,
-				fabric)
-			Kit.boxAt(m, "DrapeTie", x, y, zTie + D.DRAPE_TIE / 2, D.DRAPE_BUNCH_T + 2 * D.COLLAR_D,
-				D.DRAPE_BUNCH + 2 * D.COLLAR_D, D.DRAPE_TIE, 0, P.Brass, { decor = true })
-			Kit.boxAt(m, "DrapeSkirt", x, y - sy * D.DRAPE_FLARE / 2, (zHem + zTie) / 2, D.DRAPE_BUNCH_T,
-				D.DRAPE_BUNCH + D.DRAPE_FLARE, zTie - zHem, 0, P.Fabric, fabric)
+			Kit.boxAt(
+				m,
+				"DrapeFall",
+				x,
+				y,
+				(zt + zCanopy) / 2,
+				D.DRAPE_BUNCH_T,
+				D.DRAPE_BUNCH,
+				zCanopy - zt,
+				0,
+				P.Fabric,
+				fabric
+			)
+			Kit.boxAt(
+				m,
+				"DrapeTie",
+				x,
+				y,
+				zTie + D.DRAPE_TIE / 2,
+				D.DRAPE_BUNCH_T + 2 * D.COLLAR_D,
+				D.DRAPE_BUNCH + 2 * D.COLLAR_D,
+				D.DRAPE_TIE,
+				0,
+				P.Brass,
+				{ decor = true }
+			)
+			Kit.boxAt(
+				m,
+				"DrapeSkirt",
+				x,
+				y - sy * D.DRAPE_FLARE / 2,
+				(zHem + zTie) / 2,
+				D.DRAPE_BUNCH_T,
+				D.DRAPE_BUNCH + D.DRAPE_FLARE,
+				zTie - zHem,
+				0,
+				P.Fabric,
+				fabric
+			)
 		end
 	end
 	local h = D.CABANA_TABLE_S / 2
@@ -754,25 +1215,36 @@ function Service.cabanaDressing(m, cx, cy, zGround, zCanopy)
 	Props.bottle(m, cx - q, cy - q, z, P.SojuGlass)
 	Props.tumbler(m, cx - q, cy + q, z)
 	Props.tumbler(m, cx + q, cy + q, z)
-	local zp = z + D.TEAPOT_H
-	Kit.cylinder(m, "Teapot", cx, cy, z, zp, D.TEAPOT_R, F.Onggi, PROP)
-	Kit.cylinder(m, "TeapotLid", cx, cy, zp, zp + D.TEAPOT_LID_H, D.TEAPOT_R / 2, F.Onggi, PROP)
-	Kit.boxAt(m, "TeapotSpout", cx + D.TEAPOT_R, cy, (z + zp) / 2, D.TEAPOT_R, D.TEAPOT_R / 2, D.TEAPOT_R / 2, 0, F.Onggi,
-		PROP)
+	local zp = z + D.CABANA_TEAPOT_H
+	Kit.cylinder(m, "Teapot", cx, cy, z, zp, D.CABANA_TEAPOT_R, F.Onggi, PROP)
+	Kit.cylinder(m, "TeapotLid", cx, cy, zp, zp + D.CABANA_TEAPOT_LID_H, D.CABANA_TEAPOT_R / 2, F.Onggi, PROP)
+	Kit.boxAt(
+		m,
+		"TeapotSpout",
+		cx + D.CABANA_TEAPOT_R,
+		cy,
+		(z + zp) / 2,
+		D.CABANA_TEAPOT_R,
+		D.CABANA_TEAPOT_R / 2,
+		D.CABANA_TEAPOT_R / 2,
+		0,
+		F.Onggi,
+		PROP
+	)
 	for _, s in { -1, 1 } do
-		Kit.cylinder(m, "TeaCup", cx + s * q, cy, z, z + D.TEACUP_H, D.TEACUP_R, F.Onggi, PROP)
+		Kit.cylinder(m, "TeaCup", cx + s * q, cy, z, z + D.CABANA_CUP_H, D.CABANA_CUP_R, F.Onggi, PROP)
 	end
 	-- the lantern on the table's south-east quarter
 	local lx, ly = cx + q, cy - q
-	local l = D.LANTERN / 2
-	local zl = z + D.LANTERN_BASE
-	local zLid = zl + D.LANTERN_H
+	local l = D.CABANA_LANTERN / 2
+	local zl = z + D.CABANA_LANTERN_BASE
+	local zLid = zl + D.CABANA_LANTERN_H
 	Kit.box(m, "LanternBase", lx - l, ly - l, z, lx + l, ly + l, zl, P.Brass, PROP)
-	local c = l - D.LANTERN_GLASS
+	local c = l - D.CABANA_LANTERN_GLASS
 	local core = Kit.box(m, "LanternGlow", lx - c, ly - c, zl, lx + c, ly + c, zLid, P.Glow, PROP)
 	flicker(core, Kit.light(core, "CabanaLantern"))
 	Kit.box(m, "LanternGlass", lx - l, ly - l, zl, lx + l, ly + l, zLid, P.Glass, PROP)
-	Kit.box(m, "LanternCap", lx - l, ly - l, zLid, lx + l, ly + l, zLid + D.LANTERN_BASE, P.Brass, PROP)
+	Kit.box(m, "LanternCap", lx - l, ly - l, zLid, lx + l, ly + l, zLid + D.CABANA_LANTERN_BASE, P.Brass, PROP)
 	local r = h + Plan.CHAIR_GAP + Plan.FLOOR_CUSHION / 2
 	for _, f in { { 0, -1, 0 }, { 0, 1, 180 }, { -1, 0, -90 }, { 1, 0, 90 } } do
 		Fitout.floorCushion(m, cx + f[1] * r, cy + f[2] * r, f[3], zGround, LAWN_CUSHION)
@@ -790,8 +1262,18 @@ function Service.ripples(f)
 	local zc = Plan.Z_MAIN - Plan.CHANNEL_DROP + D.RIPPLE_REACH / 2
 	local k = D.KERB
 	for _, ch in Plan.CHANNELS do
-		local p = Kit.box(m, "Ripple", ch[1] + k, ch[2] + k, zc - D.RIPPLE_T / 2, ch[3] - k, ch[4] - k,
-			zc + D.RIPPLE_T / 2, F.Ripple, { decor = true, CastShadow = false, Transparency = D.RIPPLE_TRANSPARENCY })
+		local p = Kit.box(
+			m,
+			"Ripple",
+			ch[1] + k,
+			ch[2] + k,
+			zc - D.RIPPLE_T / 2,
+			ch[3] - k,
+			ch[4] - k,
+			zc + D.RIPPLE_T / 2,
+			F.Ripple,
+			{ decor = true, CastShadow = false, Transparency = D.RIPPLE_TRANSPARENCY }
+		)
 		p:AddTag(Kit.Motion.RippleTag)
 	end
 	return flush(f)

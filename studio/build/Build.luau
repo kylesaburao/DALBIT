@@ -407,17 +407,37 @@ function Systems.Main(f)
 end
 
 -- Terrace grill at (TERRACE_X, gy), long axis north-south, with its vent and the seating
--- response.
+-- response, at the main floor's tier (Build.Dining's chair and table finishes): Korean chairs,
+-- every other one with a folded throw over its back (Build.Service.blanket; on the east side the
+-- odd places, on the west the even ones: half the chairs).
 local function terraceGrill(f, gy)
-	Furniture.grillTable(f, "TerraceGrill_" .. Plan.TERRACE_X .. "_" .. gy, Plan.TERRACE_X, gy, Plan.Z_MAIN,
-		{ rot = true, cover = "vent", seatResponse = true })
+	local Dining = Build.Dining :: any
+	local zM = Plan.Z_MAIN
+	local zTop = zM + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T -- the table's top (Furniture.tableGeometry)
+	local function seat(odd)
+		return function(m, label, x, y, yaw)
+			Furniture.chair(m, "Chair_" .. label, x, y, yaw, zM, zM + Plan.SEAT_Z, zTop, nil, "korean", Dining.CHAIR)
+			if (tonumber(string.sub(label, 2)) % 2 == 1) == odd then
+				Build.Service.blanket(m, x, y, yaw, D.CHAIR_BACK_FRONT, zTop)
+			end
+		end
+	end
+	Furniture.grillTable(f, "TerraceGrill_" .. Plan.TERRACE_X .. "_" .. gy, Plan.TERRACE_X, gy, zM, {
+		rot = true, cover = "vent", seatResponse = true, detail = Dining.TABLE, sides = { seat(true), seat(false) },
+	})
 end
 
--- Cabana at (CABANA_X, cy), its posts down to the slab, drapes on its west and east sides
--- hanging to the lawn.
+-- Cabana at (CABANA_X, cy), its posts down to the slab, and its dressing (Build.Service.cabanaDressing:
+-- its drapes tied back to the posts, the low table with drinks and a lantern, floor cushions, the fan).
 local function cabana(f, cy)
-	Furniture.cabana(f, "Cabana_" .. Plan.CABANA_X .. "_" .. cy, Plan.CABANA_X, cy, Plan.Z_MAIN - D.FINISH_T,
-		Plan.Z_MAIN, Plan.Z_MAIN + Plan.LAWN_RISE, { "W", "E" })
+	local zM = Plan.Z_MAIN
+	Furniture.cabana(f, "Cabana_" .. Plan.CABANA_X .. "_" .. cy, Plan.CABANA_X, cy, zM - D.FINISH_T, zM,
+		zM + Plan.LAWN_RISE, {})
+	local m, flush = Kit.chunk("CabanaDressing_" .. Plan.CABANA_X .. "_" .. cy)
+	-- the canopy's underside, as Furniture.cabana hangs it: a fabric's thickness under the band
+	local zCanopy = zM + Plan.CABANA - Plan.CABANA_BAND - D.FABRIC_T
+	Build.Service.cabanaDressing(m, Plan.CABANA_X, cy, zM + Plan.LAWN_RISE, zCanopy)
+	flush(f)
 end
 
 -- The portal's shell, plus the slice's cabana and terrace grill (the grill here with the
@@ -997,10 +1017,10 @@ local function kitchenLayout()
 	local dy0 = dy1 - D.DISH_D
 	local rx0, rx1 = isl[1] + D.DISH_IN, isl[3] - D.DISH_IN
 	K.racks = {
-		{ rx0, dy1 - D.RACK_S, rx0 + D.RACK_S, dy1 },
-		{ rx1 - D.RACK_S, dy1 - D.RACK_S, rx1, dy1 },
+		{ rx0, dy1 - D.DISH_RACK_S, rx0 + D.DISH_RACK_S, dy1 },
+		{ rx1 - D.DISH_RACK_S, dy1 - D.DISH_RACK_S, rx1, dy1 },
 	}
-	K.dish = { rx0 + D.RACK_S + D.DISH_GAP, dy0, rx1 - D.RACK_S - D.DISH_GAP, dy1 }
+	K.dish = { rx0 + D.DISH_RACK_S + D.DISH_GAP, dy0, rx1 - D.DISH_RACK_S - D.DISH_GAP, dy1 }
 	local sy = (iy + dy0) / 2
 	K.sink = { ix - D.SINK_L / 2, sy - D.SINK_W / 2, ix + D.SINK_L / 2, sy + D.SINK_W / 2 }
 	K.tap = { K.sink[3], sy - D.TAP / 2, K.sink[3] + D.TAP, sy + D.TAP / 2 }
@@ -1147,42 +1167,75 @@ function Zones.Main.Water(f)
 	Build.Service.ripples(f)
 end
 
--- Terrace: every terrace grill but the slice's (Systems.Portal).
+-- Terrace: every terrace grill but the slice's (Systems.Portal); a patio heater at each of
+-- Plan.HEATERS; and a string of lights over each terrace grill's row from glass line to glass
+-- line, its one real light over the grill (Build.Service.lightString).
 function Zones.Portal.Terrace(f)
+	local Service = Build.Service
 	for i, t in Tables.terrace() do
 		if i > 1 then
 			terraceGrill(f, t[2])
 		end
 	end
+	for _, h in Plan.HEATERS do
+		local m, flush = Kit.chunk("Heater_" .. h[2])
+		Service.heater(m, h[1], h[2], Plan.Z_MAIN)
+		flush(f)
+	end
+	for _, t in Tables.terrace() do
+		local m, flush = Kit.chunk("LightString_" .. t[2])
+		Service.lightString(m, t[2], t[1])
+		flush(f)
+	end
 end
 
--- Lawn: every cabana but the slice's (Systems.Portal).
+-- Lawn: every cabana but the slice's (Systems.Portal), and the low game table with its floor
+-- cushions at Plan.GAME_TABLE.
 function Zones.Portal.Lawn(f)
 	for _, cy in Plan.CABANA_Y do
 		if cy ~= Plan.CABANA_Y[1] then
 			cabana(f, cy)
 		end
 	end
+	local m, flush = Kit.chunk("GameTable")
+	local g = Plan.GAME_TABLE
+	Build.Service.gameTable(m, g[1], g[2], Plan.Z_MAIN + Plan.LAWN_RISE)
+	flush(f)
 end
 
--- Garden (F8, F10): in each planter bay a board-formed concrete trough with low grass and one
--- multi-stem angular tree (Bark stems, Foliage tips, its own seed per bay; segments that
--- start below head height collide, the rest are decor); at each open end a row of oak loungers
--- and a long dark-stone bench, their backs toward the portal's middle, facing out.
+-- Garden (F8, F10, J4): in each planter bay a board-formed concrete trough with low grass and
+-- one multi-stem angular tree (Bark stems, Foliage tips, its own seed per bay; segments that start
+-- below head height collide, the rest are decor; its canopy sways), except the pine bays
+-- (Plan.PINE_BAYS), which grow a pine, and the herb bay (Plan.HERB_BAY), which keeps its tree in an
+-- oak-edged herb box; at each open end a row of very rich oak loungers (Build.Service.lounger) with
+-- two umbrellas in the gaps after the UMBRELLA_GAPS loungers and a long dark-stone bench, their backs
+-- toward the portal's middle, facing out; on each end's balustrade a lean rail; and the telescopes
+-- (Plan.TELESCOPES), looking out of the nearer end.
 function Zones.Portal.Garden(f)
+	local Service = Build.Service
 	local zM = Plan.Z_MAIN
 	local zRim = zM + Plan.PLANTER_H
 	local zGrass = zRim - D.PLANTER_GRASS_DROP
+	local collide = zM + Plan.AVATAR_H
 	for i, r in Plan.PLANTER_BAYS do
 		local m, flush = Kit.chunk("Planter_" .. r[2])
 		Fitout.trough(m, rect(r), zM, zRim, zGrass, P.Concrete, P.Lawn)
-		Fitout.tree(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zGrass, {
-			height = D.PLANTER_TREE_H, trunk = D.PLANTER_TREE_TRUNK, stems = D.PLANTER_TREE_STEMS,
-			levels = D.PLANTER_TREE_LEVELS, lean = D.PLANTER_TREE_LEAN, kink = D.PLANTER_TREE_KINK,
-			branch = D.PLANTER_TREE_BRANCH, branchLen = D.PLANTER_TREE_BRANCH_LEN, taper = D.PLANTER_TREE_TAPER,
-			seed = D.PLANTER_TREE_SEED + i, finish = P.Bark, collideBelow = zM + Plan.AVATAR_H,
-			foliage = { finish = P.Foliage, size = D.FOLIAGE },
-		})
+		local x, y = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+		-- PINE_BAYS and HERB_BAY are render_plan.py's 0-based bay indices: Luau's bay i is index i - 1
+		if table.find(Plan.PINE_BAYS, i - 1) then
+			Service.pine(m, x, y, zGrass, D.PLANTER_TREE_SEED + i, collide)
+		else
+			Fitout.tree(m, x, y, zGrass, {
+				height = D.PLANTER_TREE_H, trunk = D.PLANTER_TREE_TRUNK, stems = D.PLANTER_TREE_STEMS,
+				levels = D.PLANTER_TREE_LEVELS, lean = D.PLANTER_TREE_LEAN, kink = D.PLANTER_TREE_KINK,
+				branch = D.PLANTER_TREE_BRANCH, branchLen = D.PLANTER_TREE_BRANCH_LEN, taper = D.PLANTER_TREE_TAPER,
+				seed = D.PLANTER_TREE_SEED + i, finish = P.Bark, collideBelow = collide,
+				foliage = { finish = P.Foliage, size = D.FOLIAGE }, sway = true,
+			})
+		end
+		if i - 1 == Plan.HERB_BAY then
+			Service.herbs(m, rect(r), zGrass)
+		end
 		flush(f)
 	end
 	-- a row at the north end faces north (yaw 0) with its backs on the south side, and the
@@ -1194,11 +1247,19 @@ function Zones.Portal.Garden(f)
 		return "N", 180
 	end
 	local h = Plan.LOUNGER_HALF
+	local lx = Plan.LOUNGER_X
 	for _, row in Plan.LOUNGER_ROWS do
 		local back, yaw = facing(row)
-		for _, x in Plan.LOUNGER_X do
+		for _, x in lx do
 			local m, flush = Kit.chunk("Lounger_" .. x .. "_" .. row[1])
-			Fitout.lounger(m, { x - h, row[1], x + h, row[2] }, back, zM, zM + D.LOUNGER_Z + D.CUSHION_T, zM + D.LOUNGER_BACK_H, yaw)
+			Service.lounger(m, { x - h, row[1], x + h, row[2] }, back, zM, zM + D.LOUNGER_Z + D.CUSHION_T,
+				zM + D.LOUNGER_BACK_H, yaw)
+			flush(f)
+		end
+		for _, g in D.UMBRELLA_GAPS do
+			local ux = (lx[g] + lx[g + 1]) / 2
+			local m, flush = Kit.chunk("Umbrella_" .. ux .. "_" .. row[1])
+			Service.umbrella(m, ux, (row[1] + row[2]) / 2, zM)
 			flush(f)
 		end
 	end
@@ -1207,6 +1268,16 @@ function Zones.Portal.Garden(f)
 		local _, yaw = facing(row)
 		local m, flush = Kit.chunk("Bench_" .. row[1])
 		Fitout.bench(m, { bx[1], row[1], bx[2], row[2] }, zM, zM + Plan.SEAT_Z, yaw, P.BlackStone)
+		flush(f)
+	end
+	for _, r in Plan.LEAN_RAILS do
+		local m, flush = Kit.chunk("LeanRail_" .. r[2])
+		Service.leanRail(m, r, zM)
+		flush(f)
+	end
+	for _, t in Plan.TELESCOPES do
+		local m, flush = Kit.chunk("Telescope_" .. t[1] .. "_" .. t[2])
+		Service.telescope(m, t[1], t[2], zM, if t[2] < PLATE / 2 then -1 else 1)
 		flush(f)
 	end
 end
@@ -3537,9 +3608,19 @@ function PropZones.EastWing.Dining(f)
 	settings(f, Tables.wing())
 end
 
--- Terrace: the settings of every terrace grill, the slice's (in Portal) included.
+-- Terrace: the settings of every terrace grill, the slice's (in Portal) included, as the main
+-- floor's (Build.Dining.SETTING), each with its number plate, numbered on from the main floor's
+-- indoor grill places.
 function PropZones.Portal.Terrace(f)
-	settings(f, Tables.terrace(), true)
+	local Dining = Build.Dining :: any
+	local n = Dining.placeCount()
+	for _, t in Tables.terrace() do
+		local m, flush = Kit.chunk("TableSetting_" .. t[1] .. "_" .. t[2])
+		Props.tableSetting(m, Furniture.tableGeometry(t[1], t[2], Plan.Z_MAIN, { rot = true }), Dining.SETTING)
+		n += 1
+		Dining.numberPlate(m, n)
+		flush(f)
+	end
 end
 
 -- Hall: the DJ's two decks and mixer centred on the console, a menu stack centred on the
@@ -3555,16 +3636,17 @@ function PropZones.Main.Hall(f)
 	flush(f)
 end
 
--- Kitchen (kitchenLayout), one chunk per object: on the range two pans side by side along the
--- line, on each griddle a pan and two meat slices (beef on the first, pork on the last), pan
--- handles toward the cook (east); on the island a cutting board in each quarter beside the
--- sink, a knife on its far half and two pieces of food on its near half; in the cooking
--- line's south bay a utensil crock and seasoning tins, in its north bay a tray of food and
--- tongs; along the pass gastronorm trays of food with bowl stacks at both ends; on the lower
--- wall shelf plate stacks at its south end, then bottles, and bottles along the upper one,
--- soju and beer alternately; in the butcher case trays of beef and pork cuts on its floor in
--- front of the shelf and on the shelf.
+-- Kitchen (kitchenLayout), one chunk per object: on the first range two pans side by side along
+-- the line on its burners, on the second two steaming stockpots (H6), on each griddle a pan and two
+-- meat slices (beef on the first, pork on the last), pan handles toward the cook (east); on the
+-- butcher block a cut of each meat (H5); on each dish rack stack plate stacks (H4); in the cooking
+-- line's south bay a utensil crock and seasoning tins, in its north bay a tray of food and tongs;
+-- along the pass between the gantry's posts and the printer gastronorm trays of food with bowl
+-- stacks at both ends; the pantry (H3) on the wall shelves: onggi jars of gochujang and doenjang
+-- along the lower one, rice sacks and seasoning tins on the upper one; in the butcher case trays
+-- of beef and pork cuts on its floor in front of the shelf and on the shelf.
 function PropZones.Main.Kitchen(f)
+	local Service = Build.Service
 	local K = kitchenLayout()
 	local zTop = K.zTop
 	local foods = { P.Beef, P.Pork, P.Greens, P.Kimchi }
@@ -3572,14 +3654,19 @@ function PropZones.Main.Kitchen(f)
 		return foods[(i - 1) % #foods + 1]
 	end
 	local zPlate = zTop - D.RECESS -- appliance plates (Fitout.appliance)
+	local zBurner = zPlate + D.RANGE_BURNER_H -- a range's burners (Service.lineFittings)
 	for i, u in K.units do
 		local m, flush = Kit.chunk(u.name .. "_" .. i)
 		local p = u.plate
 		local px = (p[1] + p[3]) / 2
 		local ys = Props.spread(p[2], p[4], 2)
-		if u.name == "Range" then
+		if u.stock then
 			for _, y in ys do
-				Props.pan(m, px, y, zPlate, 0)
+				Service.stockpot(m, px, y, zBurner)
+			end
+		elseif u.name == "Range" then
+			for _, y in ys do
+				Props.pan(m, px, y, zBurner, 0)
 			end
 		else
 			Props.pan(m, px, ys[1], zPlate, 0)
@@ -3589,22 +3676,25 @@ function PropZones.Main.Kitchen(f)
 		end
 		flush(f)
 	end
-	local isl, sink = K.isl, K.sink
-	for i, by in { (isl[2] + sink[2]) / 2, (sink[4] + isl[4]) / 2 } do
-		for j, bx in Props.spread(isl[1], isl[3], 2) do
-			local m, flush = Kit.chunk("Board_" .. bx .. "_" .. by)
-			local zb = Props.board(m, bx, by, zTop, 0)
-			local q = D.BOARD_W / 2 / 2 -- the middle of the board's far and near halves
-			Props.knife(m, bx, by + q, zb, (j - 1) * 180)
-			for k, fx in Props.spread(bx - D.BOARD_L / 2, bx + D.BOARD_L / 2, 2) do
-				Props.cut(m, fx, by - q, zb, Props.alternate(k) * D.CUT_YAW, k == 1 and food(i + j - 1) or P.Greens)
-			end
-			flush(f)
+	local block = K.block
+	local m, flush = Kit.chunk("ButcherBlockCuts")
+	local zb = zTop + D.BUTCHER_BLOCK_H
+	local by = (block[2] + block[4]) / 2
+	for j, x in Props.spread(block[1], block[3], 2) do
+		Props.cut(m, x, by, zb, Props.alternate(j) * D.CUT_YAW, j == 1 and P.Beef or P.Pork)
+	end
+	flush(f)
+	m, flush = Kit.chunk("DishRackPlates")
+	local zr = zTop + D.DISH_RACK_STACK * D.DISH_RACK_H
+	for _, r in K.racks do
+		for _, c in Props.row(r, D.DISH_PLATE_STACKS) do
+			Props.plateStack(m, c[1], c[2], zr)
 		end
 	end
+	flush(f)
 	local line = K.line
 	local lx = (line[1] + line[3]) / 2
-	local m, flush = Kit.chunk("LineTools_South")
+	m, flush = Kit.chunk("LineTools_South")
 	for i, y in Props.spread(line[2], K.a0, D.LINE_TOOL_CELLS) do
 		if i == 1 then
 			Props.crock(m, lx, y, zTop)
@@ -3619,7 +3709,9 @@ function PropZones.Main.Kitchen(f)
 	Props.tongs(m, lx, ys[2], zTop, 90)
 	flush(f)
 	m, flush = Kit.chunk("PassService")
-	local slots, yaw = Props.row(K.pass, D.PASS_SLOTS)
+	local pass = K.pass
+	local service = { pass[1] + D.GANTRY_IN + D.GANTRY_W, pass[2], K.printer[1] - D.PRINTER_GAP, pass[4] }
+	local slots, yaw = Props.row(service, D.PASS_SLOTS)
 	for i, c in slots do
 		if i <= D.PASS_BOWL_SLOTS or i > #slots - D.PASS_BOWL_SLOTS then
 			Props.bowlStack(m, c[1], c[2], zTop)
@@ -3628,21 +3720,22 @@ function PropZones.Main.Kitchen(f)
 		end
 	end
 	flush(f)
-	for i, s in K.shelves do
-		m, flush = Kit.chunk("ShelfContents_" .. i)
-		local r, n = s.rect, D.UPPER_BOTTLES
-		if i == 1 then
-			local stacks = { r[1], r[2], r[3], r[2] + D.SHELF_STACKS * D.SHELF_CELL }
-			for _, c in Props.row(stacks, D.SHELF_STACKS) do
-				Props.plateStack(m, c[1], c[2], s.z1)
-			end
-			r, n = { r[1], stacks[4], r[3], r[4] }, D.LOWER_BOTTLES
-		end
-		for j, c in Props.row(r, n) do
-			Props.bottle(m, c[1], c[2], s.z1, Props.alternate(j) < 0 and P.SojuGlass or P.BrownGlass)
-		end
-		flush(f)
+	local lower, upper = K.shelves[1], K.shelves[2]
+	m, flush = Kit.chunk("Pantry_Jars")
+	for _, c in Props.row(lower.rect, D.PANTRY_JARS) do
+		Props.onggi(m, c[1], c[2], lower.z1, D.PANTRY_JAR_R, D.PANTRY_JAR_H)
 	end
+	flush(f)
+	m, flush = Kit.chunk("Pantry_Sacks")
+	local r = upper.rect
+	local mid = (r[2] + r[4]) / 2
+	for _, c in Props.row({ r[1], r[2], r[3], mid }, D.RICE_SACKS) do
+		Service.riceSack(m, c[1], c[2], upper.z1)
+	end
+	for _, c in Props.row({ r[1], mid, r[3], r[4] }, D.PANTRY_TINS) do
+		Props.tin(m, c[1], c[2], upper.z1)
+	end
+	flush(f)
 	local case = Fitout.caseLayout(K.butcher, K.butcherFront, K.zCase, K.zWall)
 	for _, level in { { "Floor", case.floor, case.zFloor }, { "Shelf", case.shelf, case.zShelf } } do
 		m, flush = Kit.chunk("Butcher" .. level[1])
