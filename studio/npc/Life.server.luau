@@ -249,9 +249,17 @@ local regroupAt, regroupDir = HouseRules.regroupSpot(Plan, C.AisleGap)
 -- where leaving parties gather in each floor's lift lobby (HouseRules.lobbySpots), the main floor's off its spawn pad
 local SPAWN_PAD = { Plan.LOBBY_SPAWN[1] - Kit.Detail.SPAWN / 2, Plan.LOBBY_SPAWN[2] - Kit.Detail.SPAWN / 2,
 	Plan.LOBBY_SPAWN[1] + Kit.Detail.SPAWN / 2, Plan.LOBBY_SPAWN[2] + Kit.Detail.SPAWN / 2 }
+-- and clear of where riders stand at every lift door (Lifts.front, a full party's), by the path agent's radius
+local liftSpots = {}
+for _, door in Lifts.doors(Plan) do
+	for _, p in Lifts.front(door, C.PartyMax, Kit.Lifts) do
+		table.insert(liftSpots, p)
+	end
+end
 local lobbySpots = {}
 for key in FLOORS do
-	lobbySpots[key] = HouseRules.lobbySpots(Plan, C.PartyGap, C.PartyRow, if key == MAIN then SPAWN_PAD else nil)
+	lobbySpots[key] = HouseRules.lobbySpots(Plan, C.PartyGap, C.PartyRow, if key == MAIN then SPAWN_PAD else nil,
+		liftSpots, C.AgentRadius)
 end
 local CLUB_FLOOR = LOWER
 

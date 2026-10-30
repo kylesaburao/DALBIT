@@ -16,10 +16,13 @@
 --   HouseRules.greetSpot(plan, host, gap) -- where an arriving party stops for the host's bow, and the way its rows
 --       step: midway between the core door's middle (CORE_DOOR, in the core's south face) and the host's post (host),
 --       gap south of that face, rows stepping on south, away from the core
---   HouseRules.lobbySpots(plan, gap, perRow, keepOut) -- the places leaving parties gather on before they call a lift:
---       rows of perRow across the lift lobby's middle, gap apart, the first gap in from its north end (away from the
---       door it is entered by), each next gap further south, the last gap clear of its south end; a spot within gap of
---       keepOut (a plan rect { x0, y0, x1, y1 }: the spawn pad; nil for none) is left out. North first.
+--   HouseRules.lobbySpots(plan, gap, perRow, keepOut, liftSpots, clearance) -- the places leaving parties gather on
+--       before they call a lift: rows across the lift lobby's middle, gap apart, the first gap in from its north end
+--       (away from the door it is entered by), each next gap further south, the last gap clear of its south end. The
+--       columns (at most perRow, gap apart, centred) lie in the lobby's clear band: across the lobby, clearance in from
+--       the innermost of liftSpots (plan points where riders stand at the lift doors, Lifts.front's) on each side of its
+--       middle. A spot within gap of keepOut (a plan rect { x0, y0, x1, y1 }: the spawn pad; nil for none) is left out.
+--       North first.
 --   HouseRules.takeFree(n, count, free) -- n of the indices 1..count: the free ones (free(i) true) in order, and with too
 --       few free, the rest round again from 1 (shared)
 --   HouseRules.regroupSpot(plan, gap)  -- where a party leaving ECLIPSE gathers, and the way its rows step: inside the
@@ -106,14 +109,28 @@ function HouseRules.greetSpot(plan, host: { number }, gap: number): ({ number },
 	return { (door + host[1]) / 2, plan.CORE[2] - gap }, { 0, -1 }
 end
 
-function HouseRules.lobbySpots(plan, gap: number, perRow: number, keepOut: { number }?): { { number } }
+function HouseRules.lobbySpots(plan, gap: number, perRow: number, keepOut: { number }?, liftSpots: { { number } },
+	clearance: number): { { number } }
 	local l = plan.LOBBY
 	local mid = (l[1] + l[3]) / 2
+	local lo, hi = l[1], l[3]
+	for _, p in liftSpots do
+		if p[1] < mid then
+			lo = math.max(lo, p[1] + clearance)
+		else
+			hi = math.min(hi, p[1] - clearance)
+		end
+	end
 	local out = {}
+	if hi < lo then
+		return out
+	end
+	local cols = math.min(perRow, math.floor((hi - lo) / gap) + 1)
+	local centre = (lo + hi) / 2
 	local y = l[4] - gap
 	while y >= l[2] + gap do
-		for col = 0, perRow - 1 do
-			local x = mid + (col - (perRow - 1) / 2) * gap
+		for col = 0, cols - 1 do
+			local x = centre + (col - (cols - 1) / 2) * gap
 			local near = keepOut ~= nil and x > keepOut[1] - gap and x < keepOut[3] + gap and y > keepOut[2] - gap
 				and y < keepOut[4] + gap
 			if not near then
