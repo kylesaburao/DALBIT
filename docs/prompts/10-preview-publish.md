@@ -12,6 +12,8 @@ Read first: docs/BUILDER.md ("Using Roblox Studio"), docs/HANDOFF.md, this brief
 ## 0. Precondition
 - 5c1 is committed and pushed, and the director's 5c1 review has passed (the director tells you). `git status` clean. Studio in Edit mode, instance by placeId 104997607967276.
 
+**Status (2026-10-29): deferred.** The user chose "Skip prep, publish now": the first release is 5c1's place as is, and this brief runs later as an update. b2's read-only survey at ee37e94, before stopping: ServerStorage holds DalbitBuild, DalbitContext, the 7 backups (Building_Phase5b, _5c1Rig, _5c1Furniture, _5c1Waves, _5c1NoWaves, _5c1Corona, _5c1Lasers) and __Rojo_SessionLock; HoldOpen nil on the 3 swing doors; Cue "Music"; StripMotion gone; 0 test attributes and 0 test models; 1 live SpawnLocation (LobbySpawn; the others sit inside the backups); StreamingEnabled on; FallenPartsDestroyHeight −500 (default); the 17 ParticleEmitters are 2 haze-machine nozzles plus the wash's 15; no print or warn in any runtime script. So items 4, 6, 7 and 10 are already met; the update needs items 2, 5, 8, 9 and the checks in §2.
+
 Tags: [B] you do it through Studio MCP (with the user's yes for each place change); [U] only the user can, in Studio or Creator Hub. You give the user the [U] items as one short checklist.
 
 ## 1. Leftovers (survey the place first; don't rely on the docs alone)
