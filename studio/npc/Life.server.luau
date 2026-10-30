@@ -731,16 +731,17 @@ end
 
 -- hand a guest's body to the street (its car open at the street floor): the street walks it off and removes it out of
 -- sight; here the guest is done (despawn then frees its claims and look, and leaves the body alone)
-local function handOver(m, guests)
+local function handOver(m, guests): boolean
 	local npc = m.npc
 	if m.dead or not npc or not npc.model.Parent then
-		return
+		return false
 	end
 	m.dead = true
 	m.npc = nil
 	overlay(npc, nil)
 	setAction(npc, nil)
 	guests.hand(npc)
+	return true
 end
 
 local function despawn(m)
@@ -1182,12 +1183,18 @@ local function leaveStep(p, now)
 			end
 			if handing then
 				local landedOk, landed = pcall(ticket.landed, C.LiftWait)
+				local handed = 0
 				if landedOk and landed then
 					for _, m in leaving do
-						handOver(m, guests)
+						if handOver(m, guests) then
+							handed += 1
+						end
 					end
 				end
-				pcall(ticket.out)
+				if handed == 0 then
+					-- nobody steps out: the doors need not wait (with guests out, Lifts holds them till the cab is empty)
+					pcall(ticket.out)
+				end
 			end
 			for _, m in leaving do
 				despawn(m)
