@@ -88,6 +88,15 @@ phase. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
   at most about 250,000, with streaming (the user, 2026-10-30; brief 15 section
   1, DECISIONS 5o-1).
 
+## Screen UI
+
+Every screen UI (HUDs, panels, menus, banners, the loading screen) follows the
+lift HUD's design language: black glass, cool-white LED type, flush buttons
+with thin rings and the active option lit, all from the shared `Kit.Display`
+values (the user, 2026-10-30: "The HUD UI design language remains consistent
+with the elevator HUD UI design. That is the standing design"). Club-specific
+UI (ECLIPSE's dance HUD) asks the director before departing from it.
+
 ## The user's global rules
 
 The user's global instructions (in `~/.claude/CLAUDE.md` and
