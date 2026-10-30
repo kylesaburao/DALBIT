@@ -15,6 +15,7 @@ override anything in the topic docs.
 | [build.md](build.md) | when you write Build or Context code, or build, rebuild or swap in the place |
 | [plan.md](plan.md) | before any layout or context change, and to reproduce the plan checks |
 | [gates.md](gates.md) | when you run or read a gate: snapshots and `.sums`, locks, joints and coplanar faces, walkability, seat response, clearances, audio, streaming |
+| [release-check.md](release-check.md) | before a publish: the clean two-session Play run in DALBIT and the user's publish checklist |
 | [captures.md](captures.md) | before you take, save or send a capture |
 | [questions.md](questions.md) | when you have a question or proposal for the user, when an answer arrives, or when the director updates the user; how the user works |
 | [merge-and-record.md](merge-and-record.md) | when you merge into main, commit, record the phase or report; who owns which file |
