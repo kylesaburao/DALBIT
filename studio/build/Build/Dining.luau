@@ -42,7 +42,8 @@ Dining.SETTING = { spread = true }
 -- The built-in benches (Fitout.loungeBanquette: A10-A12): oak frames and shelves, oatmeal cushions.
 local BENCH =
 	{ frame = F.DiningBench, seat = F.MainSeat, piping = F.DiningPiping, top = F.DiningBench, trim = F.DiningTrim }
--- The window ledges (Fitout.ledge), their counter stools (Furniture.stool, A15 with C8's backs) and the stools' options.
+-- The window ledges (Fitout.ledge), their counter stools (Furniture.stool, A15 with C8's backs) and the stools'
+-- options.
 local LEDGE = { top = F.DiningWood, frame = F.DiningWood, trim = F.DiningTrim }
 local STOOL = { seat = F.MainSeat, piping = F.DiningPiping, frame = F.DiningFrame, trim = F.DiningTrim }
 local STOOL_OPTS = { back = true, swivel = true, joinery = F.DiningJoinery, wear = F.DiningWear }
@@ -210,8 +211,8 @@ end
 
 -- Grill place p (a table or a booth) on zFloor, as Furniture.grillTable with the main floor's opts: its chaired sides'
 -- Korean modern chairs (A1; on a 2-top the two armchairs, A2), the bench sides' Seats moved in from their holders
--- (`seats`, seatedBy's), the detailed table (A7-A10), the detailed hood from the raft, the seating response; with
--- p.booster, a child booster (A2) on its first chair's seat cushion.
+-- (`seats`, seatedBy's), the detailed table (A7-A10), the detailed hood from the raft, the grill's ember flicker and
+-- smoke (K1), the seating response; with p.booster, a child booster (A2) on its first chair's seat cushion.
 local function grillPlace(folder, p, zFloor, seats)
 	local Furniture = sibling("Furniture")
 	local kind = p.seats == 2 and "korean_arm" or "korean"
@@ -273,15 +274,17 @@ local function grillPlace(folder, p, zFloor, seats)
 		chairF = Dining.CHAIR,
 		detail = Dining.TABLE,
 		hood = "detailed",
+		motion = true,
 	})
 end
 
 -- The floor-seating platform (G4, A16, A17) on zFloor: DINING_PLATFORM one riser high (structure, locked by
 -- Fitout.platform), stepped with a nosing on every side off the glass; on it each of DINING_SOBANS as a soban of its
--- seats with its grill (Fitout.soban), a floor cushion facing it at each place, CHAIR_GAP off its long sides (the
--- plan's soban_seats), its detailed hood hung as over a table, from the soban's own floor (as b1's west room 2: the
--- same height over its top), and the seating response, all in one model; and a byeongpung across the cushion rows'
--- reach against each glass end of the platform's long axis and between each two sobans along it.
+-- seats with its grill (Fitout.soban, with its flicker and smoke), a floor cushion facing it at each place, CHAIR_GAP
+-- off its long sides (the plan's soban_seats), its detailed hood hung as over a table, from the soban's own floor (as
+-- b1's west room 2: the same height over its top), and the seating response, all in one model; and a byeongpung
+-- across the cushion rows' reach against each glass end of the platform's long axis and between each two sobans
+-- along it.
 local function platform(folder, zFloor)
 	local r = Plan.DINING_PLATFORM
 	if #r == 0 then
@@ -303,7 +306,7 @@ local function platform(folder, zFloor)
 	for _, s in Plan.DINING_SOBANS do
 		local p = { x = s[1], y = s[2], seats = s[3], rot = s[4] == 1 }
 		m, flush = Kit.chunk("Soban_" .. p.x .. "_" .. p.y)
-		local g = Fitout.soban(m, sobanRect(p), zP, SOBAN, { grill = true, seats = p.seats })
+		local g = Fitout.soban(m, sobanRect(p), zP, SOBAN, { grill = true, seats = p.seats, motion = true })
 		local ux, uy = g.along[1], g.along[2]
 		local off = g.depth / 2 + Plan.CHAIR_GAP + Plan.FLOOR_CUSHION / 2
 		for _, q in g.places do
@@ -506,12 +509,11 @@ function Dining.numberPlate(m, n)
 	end
 end
 
--- The setting of a 2-top with geometry g (B1, B4-B8, B10, L2): at each place the full spread's place (as
--- Props.spreadSetting's: the plate PLATE_EDGE in from the long edge, the chopsticks on a rest and the spoon on the
--- diner's right, the rice bowl on the left, the water cup past the spoon; repeated here, as Props takes additions only);
--- in the corner past each diner's rice bowl, on the plate line: the bud vase with the soju bottle beside it (the high
--- side's diner), the table number with the call button beside it (the low side's); one banchan on the axis at each end,
--- centred between the grill's rim and the top's end.
+-- The setting of a 2-top with geometry g (B1, B4-B8, B10, L2): its places (Props.places: plate, chopsticks on a rest,
+-- spoon, rice bowl, water cup); in the corner past each diner's rice bowl (Props.placeReach), half way to the top's
+-- end, on the plate line: the bud vase with the soju bottle beside it (the high side's diner), the table number with
+-- the call button beside it (the low side's); one banchan on the axis at each end, centred between the grill's rim
+-- and the top's end.
 local function pairSetting(m, g)
 	local Props = sibling("Props")
 	local cx, cy, ux, uy = g.cx, g.cy, g.along[1], g.along[2]
@@ -519,36 +521,16 @@ local function pairSetting(m, g)
 	local function at(a, c)
 		return cx + ux * a + uy * c, cy + uy * a + ux * c
 	end
-	local function yawOf(dx, dy)
-		return math.deg(math.atan2(dy, dx))
-	end
 	local alongYaw = ux ~= 0 and 0 or 90
-	local acrossYaw = ux ~= 0 and 90 or 0
+	Props.places(m, g)
 	local across = g.depth / 2 - D.PLATE_EDGE - D.PLATE_R
 	local flip = uy * uy - ux * ux
-	local beside = D.PLATE_R + D.CHOPSTICK_GAP + D.CHOPSTICK_W / 2
-	local spoonAt = beside + D.CHOPSTICK_W / 2 + D.CHOPSTICK_GAP + D.SPOON_BOWL_R
-	local cupAt = spoonAt + D.SPOON_BOWL_R + D.CHOPSTICK_GAP + D.CUP_R
-	local bowlAt = D.PLATE_R + D.CHOPSTICK_GAP + D.RICE_BOWL_R
-	-- the corner past the rice bowl, half way to the top's end
-	local corner = (bowlAt + D.RICE_BOWL_R + g.length / 2) / 2
+	local corner = (Props.placeReach().left + g.length / 2) / 2
 	for _, p in g.places do
 		local r = p.sign * flip -- the diner's right hand, along the axis
 		local c = p.sign * across
-		local x, y = at(p.a, c)
-		Props.plate(m, x, y, z)
-		x, y = at(p.a + r * beside, c - p.sign * (D.CHOPSTICK_L / 2 - D.REST_W))
-		local zr = Props.chopstickRest(m, x, y, z, alongYaw)
-		x, y = at(p.a + r * beside, c)
-		Props.chopsticks(m, x, y, zr, acrossYaw)
-		x, y = at(p.a + r * spoonAt, c)
-		Props.spoon(m, x, y, z, yawOf(-p.sign * uy, -p.sign * ux))
-		x, y = at(p.a - r * bowlAt, c)
-		Props.riceBowl(m, x, y, z)
-		x, y = at(p.a + r * cupAt, c)
-		Props.waterCup(m, x, y, z)
 		local a = p.a - r * corner
-		x, y = at(a, c)
+		local x, y = at(a, c)
 		if p.sign > 0 then
 			Dining.budVase(m, x, y, z)
 			x, y = at(a, c - p.sign * (D.VASE_R + D.SETTING_GAP + D.BOTTLE_R))

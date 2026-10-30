@@ -170,54 +170,6 @@ end
 -- table settings both read them from here.
 local Tables = {}
 
--- the slice's two: the south row at SOUTH_TABLE_Y[1] (Systems.Main)
-function Tables.slice()
-	local out = {}
-	for _, tx in Plan.SOUTH_TABLE_X do
-		table.insert(out, { tx, Plan.SOUTH_TABLE_Y[1] })
-	end
-	return out
-end
-
--- the main floor's other chair tables: the south rows past the slice's, core-side, north rows
-function Tables.dining()
-	local out = {}
-	for _, ty in Plan.SOUTH_TABLE_Y do
-		if ty ~= Plan.SOUTH_TABLE_Y[1] then
-			for _, tx in Plan.SOUTH_TABLE_X do
-				table.insert(out, { tx, ty })
-			end
-		end
-	end
-	for _, tx in Plan.CORE_SIDE_TABLE_X do
-		table.insert(out, { tx, Plan.CORE_SIDE_TABLE_Y })
-	end
-	for _, tx in Plan.NORTH_TABLE_X do
-		for _, ty in Plan.NORTH_TABLE_Y do
-			table.insert(out, { tx, ty })
-		end
-	end
-	return out
-end
-
--- the north banquette's
-function Tables.banquette()
-	local out = {}
-	for _, tx in Plan.BANQUETTE_TABLE_X do
-		table.insert(out, { tx, Plan.BANQUETTE_TABLE_Y })
-	end
-	return out
-end
-
--- the east wing's, along its axis
-function Tables.wing()
-	local out = {}
-	for _, ty in Plan.WING_TABLE_Y do
-		table.insert(out, { Plan.WING_TABLE_X, ty })
-	end
-	return out
-end
-
 -- the lower floor's north private rooms': one per room, then the second ones (NORTH_ROOM_EXTRA_TABLES)
 function Tables.northRooms()
 	local out = {}
@@ -258,16 +210,6 @@ function Tables.terrace()
 		table.insert(out, { Plan.TERRACE_X, gy })
 	end
 	return out
-end
-
--- The slice's kept interior, built by the same calls as Build.slice so its parts match; here
--- every table has the seating response (a script, outside the snapshot).
-local function sliceTables(folder)
-	for _, t in Tables.slice() do
-		Furniture.grillTable(folder, "GrillTable_" .. t[1] .. "_" .. t[2], t[1], t[2], Plan.Z_MAIN, {
-			cover = "hood", zRaft = Plan.Z_RAFT, seatResponse = true,
-		})
-	end
 end
 
 local Systems = {}
@@ -392,7 +334,6 @@ function Systems.Main(f)
 	Surfaces.tileField(f, "StoneFloorInterior", { G, G, Plan.INT_X, PLATE - G }, Plan.Z_MAIN, P.Stone,
 		D.INTERIOR_SEED, "rows", holes, false)
 	Build.Raft.raft(f, "OakRaft_South", Plan.SOUTH_RAFT, Plan.Z_RAFT, Plan.Z_SOFFIT)
-	sliceTables(Kit.folder(f, "Furniture"))
 	-- kitchen east wall with its door to the service lift (leaf open flat against the wall,
 	-- inside the kitchen)
 	local m, flush = Kit.chunk("KitchenWall")
@@ -887,49 +828,22 @@ local function zoneRaft(f, name, r)
 	Build.Raft.raftLights(f, "RaftLights_" .. name, r, Plan.Z_RAFT, D.CARRIER_T, cutouts)
 end
 
--- Main-floor grill table at (tx, ty), its hood hanging from the raft, with the seating
--- response; sides as Furniture.grillTable takes them (default both chairs).
-local function diningTable(f, tx, ty, sides)
-	Furniture.grillTable(f, "GrillTable_" .. tx .. "_" .. ty, tx, ty, Plan.Z_MAIN, {
-		cover = "hood", zRaft = Plan.Z_RAFT, seatResponse = true, sides = sides,
-	})
-end
-
--- Main-floor dining: the core-side and north rafts, every indoor table but the slice's two
--- (Systems.Main), and the north banquette. A banquette table has chairs on its south side;
--- on its north side the banquette's Seats, built into the table's model so its seating
--- response sees them, and the banquette's cushion runs between them.
+-- Main-floor dining: the core-side and north rafts, then every dining piece west of the portal (Build.Dining.zone):
+-- the grill tables, 2-tops and booths, the north banquette, the floor-seating platform, the hall's window ledges and
+-- the service stations.
 function Zones.Main.Dining(f)
-	local zM = Plan.Z_MAIN
 	zoneRaft(f, "CoreSide", Plan.CORE_RAFT)
 	for i, r in Plan.NORTH_RAFTS do
 		zoneRaft(f, "North" .. i, r)
 	end
-	for _, t in Tables.dining() do
-		diningTable(f, t[1], t[2])
-	end
-	-- the banquette's glass side stands inside the facade mullions
-	local b = Plan.BANQUETTE
-	local bench = { b[1], b[2], b[3], b[4] - D.MULLION_D / 2 }
-	local zSeat = zM + Plan.SEAT_Z
-	local spans = {}
-	local function benchSeat(m, label, x, _, yaw)
-		table.insert(spans, Fitout.banquetteSeat(m, "BenchSeat_" .. label, bench, "N", x, zSeat, yaw))
-	end
-	for _, t in Tables.banquette() do
-		diningTable(f, t[1], t[2], { benchSeat, true })
-	end
-	local m, flush = Kit.chunk("Banquette")
-	Fitout.banquette(m, bench, "N", zM, zSeat, zM + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T, spans)
-	flush(f)
+	Build.Dining.zone(f, false)
 end
 
--- East wing dining: the wing raft round C1-C3 and the tables along the wing's axis.
+-- East wing dining: the wing raft round C1-C3, then the wing's dining pieces (Build.Dining.zone): the banquette on
+-- the portal glass with its tables, the 2-tops down the middle, the window bar on the east glass, the station.
 function Zones.EastWing.Dining(f)
 	zoneRaft(f, "Wing", Plan.WING_RAFT)
-	for _, t in Tables.wing() do
-		diningTable(f, t[1], t[2])
-	end
+	Build.Dining.zone(f, true)
 end
 
 -- The open kitchen's layout: zTop, zWall (work tops, counter wall); xWall (the east wall's
@@ -3449,16 +3363,14 @@ local function settings(f, tables, rot, zFloor, seats, opts)
 	end
 end
 
--- Main-floor dining: the settings of every indoor chair and banquette table, the slice's two
--- (in Main/Furniture) included.
+-- Main-floor dining west of the portal and the east wing: every grill place's setting with its table number, the
+-- stations' tableware (Build.Dining.props).
 function PropZones.Main.Dining(f)
-	settings(f, Tables.slice())
-	settings(f, Tables.dining())
-	settings(f, Tables.banquette())
+	Build.Dining.props(f, false)
 end
 
 function PropZones.EastWing.Dining(f)
-	settings(f, Tables.wing())
+	Build.Dining.props(f, true)
 end
 
 -- Terrace: the settings of every terrace grill, the slice's (in Portal) included.
