@@ -213,7 +213,7 @@ OVERHANG = (0.18, 0.22)   # front and rear overhang past the axles, shares of th
 MIN_SIDE = 1.5            # check: body to body between cars of different loops (adjacent lanes)
 TURN_LEG = dict(right=20, left=24)
 RIGHT_SWING = 3           # right turns bow this far out from the inner corner at their apex x 2
-ALLOWED_CYCLES = (2, 3, 4, 6)   # laps in whole cycles: the schedule repeats every CYCLE x 12
+ALLOWED_CYCLES = (2, 3, 4, 6, 8)   # preferred laps in whole cycles: the schedule repeats every CYCLE x 24
 UTURN_R = (ST["BV"]["median"] + LANE) / 2     # inner lane to inner lane across the median
 BUS_DWELL = 15
 
@@ -1240,13 +1240,13 @@ def cars():
         prof = L["prof"]
         m = prof["cycles"]
         npl = len(L["platoons"])
-        step = (m // npl) * CYCLE if m >= npl else CYCLE
         for p, members in enumerate(L["platoons"]):
+            start = round(p * m / npl) * CYCLE         # platoons spread as evenly as whole cycles allow
             G = [0.0]
             for j in range(1, len(members)):
                 G.append(G[-1] + CAR_TYPES[members[j - 1]]["len"] + REST_GAP)
             for j, ty in enumerate(members):
-                out.append(dict(loop=L["id"], platoon=p, member=j, type=ty, delay=p * step + j * FOLLOW_LAG,
+                out.append(dict(loop=L["id"], platoon=p, member=j, type=ty, delay=start + j * FOLLOW_LAG,
                                 back=G[j], len=CAR_TYPES[ty]["len"], wid=CAR_TYPES[ty]["wid"]))
     return out
 
@@ -1505,7 +1505,8 @@ def check_traffic(verbose=True):
         reds = sum(1 for e in prof["events"] if e[0] == "red")
         ncar = sum(len(p) for p in L["platoons"])
         print(f"    {L['id']:9} {prof['L']:7.0f} {prof['T']:6.0f} {prof['cycles']:5d}  {prof['cruise']:5.0f} {ncar:5d}"
-              f"  {reds:6d}      {'yes' if prof['lap_end_red'] else 'NO (waits at a green)'}")
+              f"  {reds:6d}      {'yes' if prof['lap_end_red'] else 'NO (waits at a green)'}"
+              f"{'' if prof['cycles'] in ALLOWED_CYCLES else '   (cycles outside ALLOWED_CYCLES)'}")
         ok &= abs(prof["T"] - prof["cycles"] * CYCLE) < 1e-6
         closes = math.dist((L["path"]["xs"][0], L["path"]["ys"][0]), (L["path"]["xs"][-1], L["path"]["ys"][-1])) < 2
         ok &= closes
@@ -2228,7 +2229,7 @@ def export_luau(path_out, bld, furn):
         STOREY=dict(ground=GROUND_STOREY, upper=FLOOR),
         FURNITURE={k: [rr(p) for q, p in furn if q == k] for k in sorted({q for q, _ in furn})},
         CAR_TYPES={k: dict(len=v["len"], wid=v["wid"], h=v["h"]) for k, v in CAR_TYPES.items()},
-        MOTION=dict(accel=ACCEL, decel=DECEL, follow_lag=FOLLOW_LAG, rest_gap=REST_GAP),
+        MOTION=dict(accel=ACCEL, decel=DECEL, follow_lag=FOLLOW_LAG, rest_gap=REST_GAP, overhang=list(OVERHANG)),
         LOOPS=loops,
         CARS=car_list,
         WALK=dict(speed=WALK_SPEED, per_route=WALKERS_PER_ROUTE,
@@ -2238,9 +2239,15 @@ def export_luau(path_out, bld, furn):
              "-- district; it prints the checks and draws the plan). Do not edit; change the script",
              "-- and re-export. Units: studs. Plan frame: x east, y north; heights above the street",
              "-- (world Y = GROUND_Z + z, world X = x, world Z = -y).",
-             "-- Car model: a car's front is at s = S(t - delay) - back along its loop's points, where",
-             "-- S is the loop's periodic profile {t, s, v, a, dur} (constant acceleration per segment;",
-             "-- S(t + period) = S(t) + length) and t is workspace:GetServerTimeNow().",
+             "-- Car model (t = workspace:GetServerTimeNow()): a car's front is at s = S(t - delay) - back.",
+             "-- S(u): tau = u - start, k = floor(tau / period), tau -= k * period; take the profile row",
+             "-- {t0, s0, v0, a, dur} with t0 <= tau (constant acceleration); S = k * length + s0 + v0 * dt",
+             "-- + a * dt^2 / 2 with dt = min(tau - t0, dur). s = 0 is the anchor stop line, `anchor` studs",
+             "-- along `points` (a closed polyline) from points[1]. The front axle rides the polyline",
+             "-- MOTION.overhang[1] x len behind the front; the rear axle trails it (a tractrix at",
+             "-- wheelbase len x (1 - both overhangs)); the body lies along the axles.",
+             "-- Walkers: at a crossing (consecutive waypoints across a road), wait for the P walk; start",
+             "-- only while walk + flash left >= crossing length / WALK.speed.",
              "return {"]
     lines += [f"\t{k} = {lua(v)}," for k, v in data.items()]
     lines.append("}")
