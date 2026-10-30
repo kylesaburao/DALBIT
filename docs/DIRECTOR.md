@@ -12,6 +12,19 @@ The role belongs to whichever session takes it on: a fresh session with no
 context, or one resumed after compaction. To take it on, read this file and
 `docs/DIRECTOR-HANDOFF.md` (the live state), then continue from that state.
 
+## Process rules (the user, 2026-10-30): these override anything below
+
+- **Rojo is the director's and always on.** The director runs `rojo serve` from the main checkout and never stops or repoints it. Builders work in their own worktree and go live by merging into main (the user: "BUILDERS WORK ON WORKTREE, THEN THEIR CHANGES ARE MERGED INTO MAIN"). Builders never start, stop or repoint Rojo; "Starting Rojo" below applies only to the director, and only to send `ROJO CONNECT NEEDED` when the plugin drops.
+- **Standing yes in scope** (the user's answer, rec): once a phase brief is answered, the builder merges, builds and swaps without asking. Ask the user only for things outside the brief: Palette, Finish or Lighting changes, and anything destructive beyond the builder's own backups.
+- **Backups:** the builder deletes its own `Building_*` and `DalbitBuild_*` backups once its phase gate passes, without asking.
+- **No mirror checksums.** Rojo syncs from main, so don't compare modules or the README with their mirrors by checksum.
+- **Snapshots only at the phase start and end**, not after every build step.
+- **Captures:** a few showcase shots per phase, not a per-zone before/after set.
+- **No SESSION-LOG.** Git history and DECISIONS carry it.
+- **No FPS, frame-time or MicroProfiler checks** ("Please stop overengineering with client FPS/frametime/etc checks. It is fine."). F9 for script errors and the 80,000 part cap still apply.
+- **Part locks are the builder's call** ("Please stop also asking for roblox part lock, that's trivial"): classify by the 5s rule and record in DECISIONS.
+- Still kept: the director's independent review after each phase, HANDOFF updates at the record step, the dashboard at milestones, and questions to the user for layout and detail choices.
+
 ## Who does what
 
 | Who | Does | Never |
