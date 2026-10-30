@@ -2208,13 +2208,15 @@ end
 --             across the member's thin side / its other side
 --   "lap"     parallel, one running back past the other's end, their sections overlapping: gap = the
 --             overlap
---   "corner"  meeting at an angle, both ends at the crossing of their centre lines: gap = the larger
+--   "corner"  meeting at an angle, both ends at the crossing of their centre lines (a free end running
+--             on past the other's outer face is a stub, flagged by the poke): gap = the larger
 --             of how far either end stops short of the inner corner's line across it and how far
 --             the outer and inner corners (where the outer faces meet, and the inner faces) lie from
 --             both members; plane = how far either end face pokes past the other's outer face
---   "tee"     one end at the side of a member that runs on past the crossing: gap = how far the end
---             face stops short of the side face, along the member; plane = how far it passes the
---             far face
+--   "tee"     one end at the side of a member that runs on past the crossing, beyond reach or past
+--             the end's outer face to another part (a sill on past a mullion to the glass it ends
+--             on): gap = how far the end face stops short of the side face, along the member;
+--             plane = how far it passes the far face
 -- For an angled pair the offset between their centre lines along the pair's normal goes to height
 -- when the normal is nearer vertical than level (plan runs: tops out of line), else to plane (a run
 -- on a wall: one strip prouder than the other). A gap filled by another part (a post, a mullion, a
@@ -2336,8 +2338,20 @@ function Joint.audit(records, opts)
 		else
 			plane = skew
 		end
-		if math.abs(dN) <= reach then
-			local uN = vmul(b, r >= 0 and 1 or -1)
+		-- A member whose end runs on past the other's outer face (more than tol) to another part (a sill
+		-- on past a mullion to the glass it ends on) is the through member of a T, not one side of a
+		-- corner: N through only, M's end meets N's side (a tee); M through only, N's end is the joint
+		-- (read from that end). A run-on whose end is free is a stub: still a corner, flagged by its poke.
+		local uN = vmul(b, r >= 0 and 1 or -1)
+		local EN = vadd(N.rec.pos, vmul(uN, N.hl))
+		-- (probed just past the end, so a neighbour that only ends level with it does not count)
+		local mPast = dM * sn > halfAlong(N.rec, across(u, b)) + tol and filled(vadd(E, vmul(u, 2 * tol)), M.rec, N.rec)
+		local nPast = dN > reach
+			or (dN * sn > halfAlong(M.rec, across(uN, a)) + tol and filled(vadd(EN, vmul(uN, 2 * tol)), M.rec, N.rec))
+		if mPast and not nPast then
+			return
+		end
+		if math.abs(dN) <= reach and not (nPast and not mPast) then
 			local iM, iN = across(vmul(uN, -1), u), across(vmul(u, -1), uN)
 			local hwM, hwN = halfAlong(M.rec, iM), halfAlong(N.rec, iN)
 			local k, m = vdot(u, iN), vdot(iM, iN)
@@ -2345,7 +2359,6 @@ function Joint.audit(records, opts)
 			local I = vadd(P, vadd(vmul(u, (hwN - m * hwM) / k), vmul(iM, hwM)))
 			-- each end reaches at least the inner corner's line across it (else it stops short, past
 			-- the corner square, where O and I are still covered)
-			local EN = vadd(N.rec.pos, vmul(uN, N.hl))
 			local gap = 0
 			for _, e in { { E, u, dM }, { EN, uN, dN } } do
 				local short = vdot(vsub(I, P), e[2]) - e[3]
@@ -2373,7 +2386,7 @@ function Joint.audit(records, opts)
 					-vdot(vsub(vadd(EN, vmul(iN, sg * hwN)), P), iM) - hwM)
 			end
 			report("corner", M, N, P, gap, math.max(plane, poke), height)
-		elseif dN > reach then
+		elseif nPast then
 			local nu = across(vmul(u, -1), b) -- from N's centre line toward M
 			local mM = vcross(n, a)
 			local hwM, hwN = halfAlong(M.rec, mM), halfAlong(N.rec, nu)
