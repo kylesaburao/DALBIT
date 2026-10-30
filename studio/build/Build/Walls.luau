@@ -209,21 +209,11 @@ function Walls.swing(target, hx, hy, zFloor, width, openYaw, centre, carrier, so
 	prompt.Parent = a
 	a.Parent = carrier
 	local S = Kit.Sound.Doors
-	local e = Instance.new("AudioEmitter")
-	e.DistanceAttenuationMode = S.mode
-	e.DistanceAttenuationBounds = NumberRange.new(S.near, S.far)
-	e.Parent = carrier
+	local e = Kit.Audio.emitter(carrier, S)
 	for name, key in { DoorOpen = S[sound].open, DoorClose = S[sound].close } do
-		local asset = Kit.Sound.Assets[key]
-		local player = Instance.new("AudioPlayer")
-		player.Name = name
-		player.Asset = "rbxassetid://" .. asset.id
-		player.Volume = asset.volume
-		player.Parent = target
-		local w = Instance.new("Wire")
-		w.SourceInstance = player
-		w.TargetInstance = e
-		w.Parent = player
+		-- a one-shot DoorSwing plays
+		local player = Kit.Audio.player(target, key, false, false, name)
+		Kit.Audio.wire(player, player, e)
 	end
 	local s = script.Parent.DoorSwing:Clone()
 	s.Enabled = true
