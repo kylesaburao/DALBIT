@@ -20,22 +20,25 @@
 --                                    -- nearest on rings round it; empty when there is none
 --   NpcWalk.stepOff(npc, seat, point) -- off seat to its first approach (point, the one it walked up from, when it has
 --                                    -- none): walked for StandTime, else set onto it
+--   NpcWalk.slide(npc, from, to)     -- seated on from: slide along the bench to to (SeatGroups.bench) over SlideTime,
+--                                    -- seated all the way, and sit in to; true when seated there
 --
 -- Walking uses PathfindingService (AgentRadius and AgentHeight, no jumping). A walker with no progress (a new
 -- waypoint, or ProgressMin closer to this one) for BlockedTime re-plans. It gives up only when it is truly stuck: no
 -- path, or no progress for StuckTime (one clock across its re-plans). However long a walk takes, a walker making
 -- progress keeps walking; nothing here moves an NPC without walking except setOnto, which callers use only after a
--- walk gave up. It steps AvoidStep aside from the nearest player within AvoidRadius ahead of it (the dot product over
+-- walk gave up, and slide, which moves a sitter along a bench. It steps AvoidStep aside from the nearest player within AvoidRadius ahead of it (the dot product over
 -- AvoidCone). It updates every Tick seconds.
 --
 -- cfg: AgentRadius, AgentHeight, StuckTime, WaypointReach, ProgressMin, BlockedTime, Tick, AvoidRadius,
 -- AvoidCone, AvoidStep, ApproachGap (past a seat's edge), FloorProbe (the floor raycast's depth under a point),
 -- FloorExclude (the instances the floor raycast and the clearance check ignore: the caller's NPCs), StandRoom and
 -- StandStep (the clearance box), StandTime, StandRings and StandDirs (the rings searched for a place to stand by a
--- seat), and NpcBody's.
+-- seat), SlideTime (seconds a slide along a bench takes), and NpcBody's.
 -- Mirror of studio/npc/NpcWalk.luau in the project folder.
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local NpcBody = require(script.Parent:WaitForChild("NpcBody"))
 
@@ -163,6 +166,33 @@ function NpcWalk.stepOff(npc, seat, point): boolean
 	end
 	NpcWalk.setOnto(npc, point)
 	return false
+end
+
+-- Slide a sitter on seat from along its bench to seat to (facing the same way, SeatGroups.bench) over SlideTime: its
+-- seat weld's seat side eased across, so it stays seated the whole way, then sat in to there. True when seated in to.
+function NpcWalk.slide(npc, from, to): boolean
+	local weld = from:FindFirstChild("SeatWeld")
+	if npc.humanoid.SeatPart ~= from or not weld then
+		return false
+	end
+	local key = if weld.Part0 == from then "C0" else "C1"
+	local base = weld[key]
+	local shift = from.CFrame:PointToObjectSpace(to.Position)
+	local t0 = os.clock()
+	while true do
+		local u = math.min((os.clock() - t0) / npc.cfg.SlideTime, 1)
+		weld[key] = CFrame.new(shift * (1 - math.cos(math.pi * u)) / 2) * base
+		if u >= 1 then
+			break
+		end
+		RunService.Heartbeat:Wait()
+	end
+	-- off from and into to in one step, with no frame between for the body to drop
+	NpcBody.unseat(npc)
+	NpcBody.sitDown(npc, to)
+	-- the seat hand-off settles a tick later, as every sit's does
+	task.wait(npc.cfg.Tick)
+	return npc.humanoid.SeatPart == to
 end
 
 function NpcWalk.newPath(cfg)

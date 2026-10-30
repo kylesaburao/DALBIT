@@ -11,12 +11,14 @@
 -- Dancers: each cycles dance -> sit -> dance for ever. It dances at a free spot in the pit (spots on a SpotSpacing
 -- grid inside the pit floor's oval, SpotInset in from its edges) for DanceTime seconds, then walks to a free Seat in
 -- the ECLIPSE zone (Workspace.Dalbit.Building.Lower.Eclipse, the VIP ledge included; a seat with an Occupant or one
--- another NPC is heading for is skipped), sits for SitTime seconds, and walks back to a free spot. At start about
+-- another NPC is heading for is skipped; a bench seat with no near place to stand is taken from its bench's open end
+-- and slid into, and left the same way: SeatGroups.bench, NpcWalk.slide), sits for SitTime seconds, and walks back to a
+-- free spot. At start about
 -- StartDancing of them dance and the rest sit, each part-way through its time, so they come and go one at a time.
 -- Walking uses PathfindingService (AgentRadius from Kit, no jumping; the pit is reached by its steps). A walker with
 -- no progress for BlockedTime re-plans; truly stuck (no path, or no progress for StuckTime) it tries another seat or
 -- spot; stuck on every try for a spot, or stuck walking back to its own, it is reset onto the spot, the reason warned:
--- the only time an NPC moves without walking after it spawns. A walker making progress is never reset, however long it takes. A walker steps aside from a
+-- the only time an NPC moves without walking after it spawns, besides a sitter's slide along a bench. A walker making progress is never reset, however long it takes. A walker steps aside from a
 -- player just ahead of it.
 --
 -- While it dances a dancer drifts: every DriftGap seconds it walks at DriftSpeed to a free spot DriftReach from its
@@ -54,6 +56,7 @@ local NpcBody = require(DalbitNpcs:WaitForChild("NpcBody"))
 local NpcWalk = require(DalbitNpcs:WaitForChild("NpcWalk"))
 local Claims = require(DalbitNpcs:WaitForChild("Claims"))
 local ClubSpots = require(DalbitNpcs:WaitForChild("ClubSpots"))
+local SeatGroups = require(DalbitNpcs:WaitForChild("SeatGroups"))
 
 local C = Kit.ClubLife
 local rng = Random.new()
@@ -380,7 +383,8 @@ local function goDance(npc)
 	return true
 end
 
--- walk to a free seat (TargetTries seats, nearest first) and sit; true when seated
+-- walk to a free seat (TargetTries seats, nearest first) and sit; true when seated. A bench seat with no near place to
+-- stand (SeatGroups.bench) is taken from its bench's open end and slid into (NpcWalk.slide), when no one sits on the way.
 local function goSit(npc)
 	local candidates = freeSeats()
 	local pos = npc.root.Position
@@ -395,7 +399,9 @@ local function goSit(npc)
 		if Claims.isFree(seat) and not seat.Occupant then
 			Claims.claim(seat, npc)
 			npc.seat, npc.approach = seat, nil
-			for _, p in NpcWalk.approaches(seat, cfg) do
+			local bench = SeatGroups.bench(seat, cfg, NpcWalk.approaches)
+			local first = if bench then bench.from else seat
+			for _, p in (if bench then bench.points else NpcWalk.approaches(seat, cfg)) do
 				if walkTo(npc, p, C.SitReach) then
 					npc.approach = p
 					break
@@ -403,11 +409,11 @@ local function goSit(npc)
 			end
 			-- sat from where it stands: within SitReach of the approach it got to
 			if npc.approach and (flat(npc.root.Position) - flat(npc.approach)).Magnitude <= C.SitReach
-				and not seat.Occupant
+				and not seat.Occupant and (not bench or SeatGroups.clear(bench, nil))
 			then
-				sitDown(npc, seat)
+				sitDown(npc, first)
 				task.wait(C.Tick)
-				if npc.humanoid.SeatPart == seat then
+				if npc.humanoid.SeatPart == first and (not bench or NpcWalk.slide(npc, first, seat)) then
 					animate(npc)
 					return true
 				end
@@ -427,6 +433,11 @@ local function sit(npc, duration)
 		animate(npc)
 	end
 	local seat = npc.seat
+	-- a bench seat is left the way it was taken: along the bench to its open end, when no one sits on the way
+	local bench = seat and npc.humanoid.SeatPart == seat and SeatGroups.bench(seat, cfg, NpcWalk.approaches)
+	if bench and SeatGroups.clear(bench, npc.humanoid) and NpcWalk.slide(npc, seat, bench.from) then
+		seat = bench.from
+	end
 	standUp(npc)
 	-- step off the seat onto the floor, so the next path starts there (NpcWalk.stepOff)
 	if seat and npc.approach then

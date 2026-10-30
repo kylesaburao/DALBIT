@@ -7,12 +7,12 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 ## The live numbers
 
-- **Building** `Workspace.Dalbit.Building`: 51400 / 647842532, 50,423 parts,
-  built from main c8fe7b1 (5c3 with items 30 and 31, and 5d with its sound fixes)
+- **Building** `Workspace.Dalbit.Building`: 51566 / 5952460, 50,588 parts,
+  396 lights, 5,905 structural, built from main 4a882e9 (5c3 to item 32, 5d with its sound fixes, and 6a)
   (`studio/snapshots/building.sums`).
 - **Context** `Workspace.DalbitContext`: 8930 / 717132973, 8,930 parts, 8,794
   of them structural (`studio/snapshots/context.sums`); unchanged by the sky.
-- **Slice** (`Build.slice`, unparented): 538 / 371746808
+- **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
   (`studio/snapshots/vertical-slice.sums`).
 - **Plan checks** (`render_plan.py`, 2026-10-30): column clearance 2637 pairs,
   0 below 6; drink rings 342 pairs, 0 below 6; the corona 16 rig points, 0

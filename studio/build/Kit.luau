@@ -4674,6 +4674,8 @@ Kit.ClubLife = {
 	StandRings = 4,             -- rings round a seat searched for a clear place to stand by it when its front, sides and
 	                            -- back have none (NpcWalk.approaches): out to a bench's open end
 	StandDirs = 16,             -- points on each ring: 8 missed the gap in front of a U-booth's middle back seat
+	SlideTime = 1,              -- seconds a sitter slides along a bench between its open end and a seat further in
+	                            -- (SeatGroups.bench, NpcWalk.slide), like shuffling into a booth
 	AvoidRadius = 4,            -- a player closer than this ahead is walked round
 	AvoidCone = 0.3,            -- the dot product over which a player counts as ahead
 	AvoidStep = 3,              -- the sidestep round a player
@@ -5309,6 +5311,7 @@ Kit.Npc.StandRoom = Kit.ClubLife.StandRoom
 Kit.Npc.StandStep = Kit.ClubLife.StandStep
 Kit.Npc.StandRings = Kit.ClubLife.StandRings
 Kit.Npc.StandDirs = Kit.ClubLife.StandDirs
+Kit.Npc.SlideTime = Kit.ClubLife.SlideTime
 Kit.Npc.FloorProbe = Kit.ClubLife.FloorProbe
 Kit.Npc.SeatChoice = Kit.ClubLife.SeatChoice
 Kit.Npc.StartMin = Kit.ClubLife.StartMin
