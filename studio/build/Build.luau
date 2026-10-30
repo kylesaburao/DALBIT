@@ -3694,18 +3694,19 @@ function Zones.Lower.Umbra(f)
 		Walls.swing(leaf, b.hinge[1], b.hinge[2], zL, b.width, DOOR_SWING,
 			{ (b.r[1] + b.r[3]) / 2, (b.r[2] + b.r[4]) / 2 }, back, "Bookcase")
 		flushLeaf(f)
-		-- its UMBRA face read as a door (5c3-29): the casing on the fixed wall, and a BookcaseSpot over the opening
-		-- on a hidden carrier under the bulkhead, its back on the wall face, as the library's
+		-- its UMBRA face read as a door (5c3-29): the casing on the fixed wall; and its shut face lit (item 30), a
+		-- DoorFaceSpot on a hidden carrier under the bulkhead DOOR_H out into UMBRA, turned to the face's middle
 		m, flush = Kit.chunk(b.name .. "Casing")
 		umbraDoorCasing(m, b)
 		local a, t = (b.a0 + b.a1) / 2, D.CARRIER_T
-		local q = b.c + b.out * t
-		local r = b.axis == "x" and { a - t / 2, math.min(b.c, q), a + t / 2, math.max(b.c, q) }
-			or { math.min(b.c, q), a - t / 2, math.max(b.c, q), a + t / 2 }
-		local carrier = Kit.box(m, "DoorSpot", r[1], r[2], zSoffit - t, r[3], r[4], zSoffit, P.Invisible,
-			{ decor = true, CastShadow = false })
+		local q = b.c + b.out * Plan.DOOR_H
+		local function at(u, v, z)
+			return b.axis == "x" and Kit.world(u, v, z) or Kit.world(v, u, z)
+		end
+		local carrier = Kit.boxAt(m, "DoorSpot", 0, 0, 0, t, t, t, 0, P.Invisible, { decor = true, CastShadow = false })
+		carrier.CFrame = CFrame.lookAt(at(a, q, zSoffit - t / 2), at(a, b.c, zL + Plan.DOOR_H / 2))
 		carrier.CanQuery = false
-		Kit.light(carrier, "BookcaseSpot")
+		Kit.light(carrier, "DoorFaceSpot")
 		flush(f)
 		if b.club then
 			-- a door into ECLIPSE: MusicRooms lets the set spill into UMBRA by it while it is open (built after
