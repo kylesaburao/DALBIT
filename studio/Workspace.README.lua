@@ -1336,12 +1336,17 @@ Rain              Weather, while it rains (section 9), on each client:
 (phase 5d)        drops on the outside of the facade glass (the main
                   floor's, and UMBRA's and ECLIPSE's tinted runs), only
                   within Range of the camera, that sit, then slide and
-                  stretch into streaks; streaks falling past the facade
-                  from strips round the plate's edge at the deck top,
-                  leaning with the wind and never over the plate; and
-                  rain blowing into the portal's open ends, landing about
-                  6-10 studs in, the middle under the soffit dry.
-                  Values in Kit.Atmosphere.Rain (Drop, Streak, Portal).
+                  stretch down the glass into streaks; streaks falling
+                  past the facade from strips round the plate's edge at
+                  the deck top, 10 degrees off the vertical with the
+                  wind and never over the plate; and rain blowing into
+                  the portal's open ends, about 12 degrees off the
+                  vertical, landing about 6-10 studs in, the middle
+                  under the soffit dry. Every rain particle is
+                  VelocityParallel with a negative Squash, which
+                  stretches it along its fall (a positive one stretches
+                  it across). Values in Kit.Atmosphere.Rain (Drop,
+                  Streak, Portal; DECISIONS 5d-30).
 Sky carriers      The deck's banks and the rain's emitters are made on
                   each client from frames the server derives from Plan
                   and publishes on SkySync, so the Building's and the

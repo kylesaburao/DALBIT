@@ -944,7 +944,8 @@ Kit.Atmosphere.Rain = {
 		life = { min = 3, max = 6 },                 -- seconds
 		fall = 3,                                    -- studs/s^2 down the glass
 		Drag = 1.5,                                  -- seconds to lose half its speed, so a drop slides slowly
-		squash = 0.6,                                -- stretched this much by the end of its life
+		squash = -0.6,                               -- stretched this much down the glass by the end of its life:
+		                                             -- negative, as Streak.squash
 		Transparency = 0.35,
 		LightInfluence = 1,
 		Color = Kit.Palette.Glass[2],                -- the glass's own colour
@@ -960,7 +961,11 @@ Kit.Atmosphere.Rain = {
 		size = { min = 0.4, max = 0.6 },
 		speed = { min = 70, max = 90 },              -- studs/s
 		life = 2.5,                                  -- seconds: about 200 studs of fall, past both floors
-		squash = 3,                                  -- the engine's most: a long thin streak
+		squash = -3,                                 -- a long thin streak along its fall, the engine's longest
+		                                             -- (Squash runs -3 to 3); negative because under
+		                                             -- VelocityParallel a positive Squash stretches a particle
+		                                             -- across its travel (horizontal dashes in Play), a negative
+		                                             -- one along it
 		Transparency = 0.75,
 		LightInfluence = 0.5,                        -- half lit, so the streaks still catch the city's glow at night
 		Color = rgb(200, 206, 212),                  -- pale grey rain

@@ -1368,6 +1368,7 @@ Brief `docs/prompts/13-atmosphere-prep.md` (offline stage; the answers in its §
 | 5d-27 | Noon's look | (a) a clear high noon: Brightness 3, neutral light, a thinner paler haze, a brighter sky fill, sun rays off, the main floor's exposure −0.5 (rec) / (b) a soft hazy noon / (c) overcast | **(a)** (rec) | Current |
 | 5d-28 | Sunrise | (a) the sunset mirrored but cooler, the moon setting softly, the city going dark floor by floor (rec) / (b) a quick fade | **(a)** (rec) | Current |
 | 5d-29 | The timing within 20 minutes; rain | timing (a) the user's 10 / 1.5 / 7 / 1.5 / (b) linger on golden hour: day 9, sunset 2.5, night 7, sunrise 1.5 minutes (rec); rain (a) at night only, about one night in three, about 5 of its 7 minutes (rec) / (b) any time | **(b)** timing and **(a)** rain (both rec) | Current (5d-15's "after sunset" is the night) |
+| 5d-30 | Rain falls horizontally (brief 13 §5 item 14; the user, 2026-10-30: "the rain drops are falling horizontally") | — | **Rain long along its fall, near-vertical**: under Orientation VelocityParallel a positive Squash stretches a particle across its travel, so the streaks (portal included) take `Kit.Atmosphere.Rain.Streak.squash` −3 and the glass drops `Rain.Drop.squash` 0 to −0.6, the same magnitudes. The travel was already near-vertical and is unchanged: the streaks fly along their carrier's look vector, 10° (`Streak.lean`) off the vertical toward the wind (measured (0.17, −0.98, 0.03)), the portal's about 12°, the drops straight down the glass | Current |
 
 ### Made while building (phase 5d)
 
