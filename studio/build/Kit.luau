@@ -1547,6 +1547,62 @@ Kit.Finish.LivingWall = { Kit.Palette.Foliage, Kit.Palette.Greens, Kit.Palette.L
 
 -- ======== phase 5c3, Build/Architecture: its Kit.Detail, Kit.Light and Kit.Motion entries (Kit.X.NAME = value) ========
 -- (section start)
+-- The main floor's architecture detail (I2-I6, I9, I10, entrance inlays and mats). It also reads the sizes 5c2 set
+-- for these items (PANELLING_*, SKIRTING_*, CROWN_*, CLAD_*, SERVICE_*, THRESHOLD_T). That block runs after this
+-- section, so the sizes derived from them are worked out in Build/Architecture.
+do
+	local d = Kit.Detail
+	-- the wall datum: the panelling's top, the column cladding's upper band, hall's hanji field and wine wall
+	d.WALL_DATUM = Plan.DOOR_H + d.BAND -- over the floor: one board band over the door heads
+	-- I2 walnut panelling: slats on a dark backing, a brass line in each gap, a brass cap on top
+	d.PANELLING_PITCH = 1.5            -- slats about this far apart (the brief's pitch)
+	d.PANELLING_CAP_H = d.BRASS_LINE_D -- the brass cap's height on the panelling's top, flush with the slats' face
+	-- I4 door hardware
+	d.CASING_W = d.MULLION             -- a door casing's members: as the facade's mullions
+	d.CASING_PROUD = d.RECESS          -- a casing past whatever it frames (the wall, or the skirting where panelled)
+	d.HARDWARE_T = d.DOOR_PULL_R       -- a kick or push plate's thickness on its leaf, and a push bar's half section
+	d.PUSH_PLATE_W = 0.4               -- a swing leaf's push plate: width
+	d.PUSH_PLATE_H = 1.6               -- and height, centred at counter height
+	d.PANIC_BRACKET = 2 * d.DOOR_PULL_SET -- a fire door's push bar end bracket: square, as deep as the bar stands off
+	-- I5 column cladding: the stone base and two brass bands, the upper on the wall datum
+	d.CLAD_BAND_UPPER = d.WALL_DATUM   -- the upper band's top over the floor
+	-- I6 ceiling services (Fitout.ceilingService) on a grid under the rafts and the soffit (no plan constant on the
+	-- main floor: the grid derives from the paving's)
+	d.SERVICE_PITCH = 2 * Plan.PAVING  -- the grid's pitch: every second paving joint, as the soffit's light lines
+	d.SERVICE_ORIGIN = Plan.PAVING     -- its first line from the plate's south-west corner: half a pitch, so no point
+	                                   -- lands on a ring column's centre line
+	d.SERVICE_CLEAR = Plan.HOOD_R      -- a point's least distance from a hood's rod: never over a hood's canopy
+	-- I10 mullion detail per bay: a stone sill at the glass's foot, a shade pocket at its head, the blind rolled up
+	-- under the pocket
+	d.SILL_H = d.MULLION               -- the inner sill's height: level with the facade's own sill bar
+	d.SILL_D = d.MULLION               -- its depth in from the mullions' inner face
+	d.BLIND_ROLL = 0.35                -- the rolled blind's square section
+	d.POCKET_H = 2 * d.BLIND_ROLL      -- the shade pocket's height under the soffit: twice the roll, which it houses
+	d.POCKET_D = d.BLIND_ROLL + d.MULLION -- its depth in from the mullions: the roll and a lip
+	-- entrance inlays (both sides of both sliding openings) and the mat in front of the core door
+	d.INLAY_D = 5                      -- an inlay's depth each side of its threshold: a stride and a half
+	d.INLAY_LINE = 0.15                -- its outer brass line's width
+	d.INLAY_INNER = d.INLAY_LINE / 2   -- its inner brass line's: half, so the joints gate reads the two rings apart
+	d.INLAY_BORDER = 1                 -- the inner rings' distance in from the outer ring and the threshold: the two
+	                                   -- inner rings stand over JOINT_REACH apart, and each side's is over it wide
+	d.ENTRANCE_MAT_D = 4               -- the core door's mat: one stride deep
+end
+Kit.Finish.PanelSlat = Kit.Palette.Walnut       -- I2 slats: walnut against the pale stone and oak
+Kit.Finish.PanelBack = Kit.Palette.Hood         -- the backing behind them: matte black, so the slats read
+Kit.Finish.ArchTrim = Kit.Palette.Brass         -- brass lines, caps, bands, casings, thresholds, inlay lines, hardware
+Kit.Finish.Skirting = Kit.Palette.BlackStone    -- I3 skirting: black stone, as the floor's other accents
+Kit.Finish.Crown = Kit.Palette.Oak              -- I3 crown at the soffit: oak, as the rafts under it
+Kit.Finish.ServiceCasing = Kit.Palette.Stainless -- the service lift's casing: as its stainless leaves
+Kit.Finish.ColumnBase = Kit.Palette.BlackStone  -- I5 column bases
+Kit.Finish.ServiceTrim = Kit.Palette.Stainless  -- I6 sprinklers
+Kit.Finish.ServiceBody = Kit.Palette.Ceramic    -- I6 detectors and the speakers' and diffusers' plates: pale glazed white
+Kit.Finish.ServiceGrille = Kit.Palette.Grate    -- I6 speaker grilles and diffuser faces
+Kit.Finish.Sill = Kit.Palette.BlackStone        -- I10 sills
+Kit.Finish.ShadePocket = Kit.Palette.Fin        -- I10 shade pockets: dark bronze, as the mullions
+Kit.Finish.Blind = Kit.Palette.OatmealLinen     -- I10 rolled blinds: the main floor's linen
+Kit.Finish.InlayField = Kit.Palette.BlackStone  -- the inlays' outer field
+Kit.Finish.InlayCentre = Kit.Palette.Stone      -- their centre: the warm floor stone, framed
+Kit.Finish.Mat = Kit.Palette.CharcoalWool       -- entrance mats: dark wool
 -- (section end: Build/Architecture)
 -- ======================================================================================================
 
@@ -2471,13 +2527,15 @@ end
 --             across the member's thin side / its other side
 --   "lap"     parallel, one running back past the other's end, their sections overlapping: gap = the
 --             overlap
---   "corner"  meeting at an angle, both ends at the crossing of their centre lines: gap = the larger
+--   "corner"  meeting at an angle, both ends at the crossing of their centre lines (a free end running
+--             on past the other's outer face is a stub, flagged by the poke): gap = the larger
 --             of how far either end stops short of the inner corner's line across it and how far
 --             the outer and inner corners (where the outer faces meet, and the inner faces) lie from
 --             both members; plane = how far either end face pokes past the other's outer face
---   "tee"     one end at the side of a member that runs on past the crossing: gap = how far the end
---             face stops short of the side face, along the member; plane = how far it passes the
---             far face
+--   "tee"     one end at the side of a member that runs on past the crossing, beyond reach or past
+--             the end's outer face to another part (a sill on past a mullion to the glass it ends
+--             on): gap = how far the end face stops short of the side face, along the member;
+--             plane = how far it passes the far face
 -- For an angled pair the offset between their centre lines along the pair's normal goes to height
 -- when the normal is nearer vertical than level (plan runs: tops out of line), else to plane (a run
 -- on a wall: one strip prouder than the other). A gap filled by another part (a post, a mullion, a
@@ -2566,8 +2624,11 @@ function Joint.audit(records, opts)
 					return
 				end
 				report("end", M, N, E, math.max(gap, 0), plane, height)
-			elseif halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane > tol
+			elseif gap + 2 * halfAlong(N.rec, u) + 2 * M.hl > tol
+				and halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane > tol
 				and halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height > tol then
+				-- N runs back over M (one lying past M's other end meets that end instead: a member shorter
+				-- than JOINT_REACH has its neighbours beyond both ends in reach)
 				report("lap", M, N, E, -gap, plane, height)
 			end
 			return
@@ -2577,6 +2638,11 @@ function Joint.audit(records, opts)
 		local B, Dm, En = vdot(a, b), vdot(a, w0), vdot(b, w0)
 		local den = 1 - B * B
 		local t, r = (B * En - Dm) / den, (En - B * Dm) / den
+		if s * t <= 0 then
+			-- the crossing is nearer M's other end, which makes this joint (a member shorter than
+			-- JOINT_REACH has both ends in reach of it)
+			return
+		end
 		local PM, PN = vadd(M.rec.pos, vmul(a, t)), vadd(N.rec.pos, vmul(b, r))
 		local P = vmul(vadd(PM, PN), 1 / 2)
 		local dM = M.hl - s * t -- how far M's end runs past P
@@ -2591,8 +2657,20 @@ function Joint.audit(records, opts)
 		else
 			plane = skew
 		end
-		if math.abs(dN) <= reach then
-			local uN = vmul(b, r >= 0 and 1 or -1)
+		-- A member whose end runs on past the other's outer face (more than tol) to another part (a sill
+		-- on past a mullion to the glass it ends on) is the through member of a T, not one side of a
+		-- corner: N through only, M's end meets N's side (a tee); M through only, N's end is the joint
+		-- (read from that end). A run-on whose end is free is a stub: still a corner, flagged by its poke.
+		local uN = vmul(b, r >= 0 and 1 or -1)
+		local EN = vadd(N.rec.pos, vmul(uN, N.hl))
+		-- (probed just past the end, so a neighbour that only ends level with it does not count)
+		local mPast = dM * sn > halfAlong(N.rec, across(u, b)) + tol and filled(vadd(E, vmul(u, 2 * tol)), M.rec, N.rec)
+		local nPast = dN > reach
+			or (dN * sn > halfAlong(M.rec, across(uN, a)) + tol and filled(vadd(EN, vmul(uN, 2 * tol)), M.rec, N.rec))
+		if mPast and not nPast then
+			return
+		end
+		if math.abs(dN) <= reach and not (nPast and not mPast) then
 			local iM, iN = across(vmul(uN, -1), u), across(vmul(u, -1), uN)
 			local hwM, hwN = halfAlong(M.rec, iM), halfAlong(N.rec, iN)
 			local k, m = vdot(u, iN), vdot(iM, iN)
@@ -2600,7 +2678,6 @@ function Joint.audit(records, opts)
 			local I = vadd(P, vadd(vmul(u, (hwN - m * hwM) / k), vmul(iM, hwM)))
 			-- each end reaches at least the inner corner's line across it (else it stops short, past
 			-- the corner square, where O and I are still covered)
-			local EN = vadd(N.rec.pos, vmul(uN, N.hl))
 			local gap = 0
 			for _, e in { { E, u, dM }, { EN, uN, dN } } do
 				local short = vdot(vsub(I, P), e[2]) - e[3]
@@ -2628,7 +2705,7 @@ function Joint.audit(records, opts)
 					-vdot(vsub(vadd(EN, vmul(iN, sg * hwN)), P), iM) - hwM)
 			end
 			report("corner", M, N, P, gap, math.max(plane, poke), height)
-		elseif dN > reach then
+		elseif nPast then
 			local nu = across(vmul(u, -1), b) -- from N's centre line toward M
 			local mM = vcross(n, a)
 			local hwM, hwN = halfAlong(M.rec, mM), halfAlong(N.rec, nu)
