@@ -149,8 +149,9 @@ Core door         South face on the entry axis (x = 68). West of the door
 Lift lobby        Brass architraves round the lift doors, a call panel and a
                   floor indicator at each; two walnut benches facing across
                   the lobby, a walnut console with a celadon vase of white
-                  flowers, a planter with a clipped shrub; on the south wall
-                  the directory, over the console
+                  flowers at its west end, clear of the floor number plate
+                  over its middle (5c3-31), a planter with a clipped shrub;
+                  on the south wall the directory, over the console
                   the floor number, by the fire stair door its plate and an
                   exit sign (section 15).
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
@@ -697,7 +698,7 @@ UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   and across its head (none on the hinge side, where the
                   leaf parks; the jamb clear of the leaf's sweep), a gold
                   push plate and pull bar on the leaf, and a hidden
-                  BookcaseSpot over it; a swing door
+                  DoorFaceSpot aimed at its shut face (item 30); a swing door
                   (DoorSwing) with one ProximityPrompt, it turns 180 into
                   UMBRA and closes again after AUTO_CLOSE. The 12-wide spine
                   (UMBRA_SPINE) runs along the west wall between them.
@@ -1042,9 +1043,10 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   sconces, banquette panels, humidor and fireplace
                   (Fireplace PointLight 1.2 / 10, fire colour, shadowed),
                   and its hidden spots under the bulkhead, one per library
-                  shelf bay and one over each bookcase door (BookcaseSpot
-                  SpotLight 0.5 / 20 / 90 deg, no shadows, 5c3-28,
-                  5c3-29);
+                  shelf bay (BookcaseSpot SpotLight 0.5 / 20 / 90 deg, no
+                  shadows, 5c3-28), and one DOOR_H out from each bookcase
+                  door aimed at its shut face (DoorFaceSpot SpotLight
+                  1 / 20 / 45 deg, no shadows, 5c3-30);
                   ECLIPSE's rig, pars, corona, pucks, rail strips and LED
                   edges; on the main floor and portal (phase 5c3) the
                   restrooms' downlights and backlit mirrors (RestroomDown,
@@ -2025,8 +2027,8 @@ detail (phase 5c1), HWA lower and UMBRA in full detail (phase 5c2), every
 joint built by the joint rule (phase 5j) and the main floor, portal and east
 wing in detail with the restrooms, lobbies and stair (phase 5c3), and its
 sound for phase 5d (section 14). The place's live Building is built from
-main 64d4ba4 (phases 5c3 and 5d): 50,423 parts, 395 lights (233 casting
-shadows), Snapshot.rows 51400 / 749058634 (building.sums, one row per
+main c8fe7b1 (phases 5c3 and 5d): 50,423 parts, 395 lights (233 casting
+shadows), Snapshot.rows 51400 / 647842532 (building.sums, one row per
 system, zone and Props folder), 5,745 structural parts; the slice 529 parts,
 vertical-slice.sums 538 / 371746808. The cap is 80,000 parts for Dalbit and the
 context together. Its root also holds Ambient, the client motion script
