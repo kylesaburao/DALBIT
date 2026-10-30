@@ -4300,8 +4300,9 @@ Kit.ClubLife = {
 	StandRoom = 2,              -- studs across a standing body's clearance box (NpcWalk.clear): a 1.2x body's width
 	StandStep = 0.5,            -- studs over the floor the clearance box starts: lower parts (rugs, thresholds) are
 	                            -- walked over; a body this near the floor's height has stepped off
-	StandRings = 3,             -- rings round a seat searched for a clear place to stand after it (NpcWalk.standPoint)
-	StandDirs = 8,              -- points on each ring
+	StandRings = 4,             -- rings round a seat searched for a clear place to stand by it when its front, sides and
+	                            -- back have none (NpcWalk.approaches): out to a bench's open end
+	StandDirs = 16,             -- points on each ring: 8 missed the gap in front of a U-booth's middle back seat
 	AvoidRadius = 4,            -- a player closer than this ahead is walked round
 	AvoidCone = 0.3,            -- the dot product over which a player counts as ahead
 	AvoidStep = 3,              -- the sidestep round a player

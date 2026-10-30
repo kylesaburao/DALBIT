@@ -394,14 +394,15 @@ local function goSit(npc)
 		local seat = table.remove(candidates, rng:NextInteger(1, math.min(C.SeatChoice, #candidates)))
 		if Claims.isFree(seat) and not seat.Occupant then
 			Claims.claim(seat, npc)
-			npc.seat = seat
+			npc.seat, npc.approach = seat, nil
 			for _, p in NpcWalk.approaches(seat, cfg) do
 				if walkTo(npc, p, C.SitReach) then
 					npc.approach = p
 					break
 				end
 			end
-			if (flat(npc.root.Position) - flat(seat.Position)).Magnitude <= C.SitReach + seat.Size.Magnitude / 2
+			-- sat from where it stands: within SitReach of the approach it got to
+			if npc.approach and (flat(npc.root.Position) - flat(npc.approach)).Magnitude <= C.SitReach
 				and not seat.Occupant
 			then
 				sitDown(npc, seat)
@@ -413,7 +414,7 @@ local function goSit(npc)
 				unseat(npc)
 			end
 			Claims.release(seat, npc)
-			npc.seat = nil
+			npc.seat, npc.approach = nil, nil
 		end
 	end
 	return false

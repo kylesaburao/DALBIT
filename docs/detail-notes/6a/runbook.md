@@ -266,9 +266,10 @@ for _, g in groups do
 		if #NW.approaches(s, cfg) == 0 then
 			table.insert(row.noApproach, s:GetFullName())
 		end
-		-- a server's points behind the seat (Life.serverWant): ServeGap past its back edge
+		-- a server's points behind the seat (Life.serverWant): ServeGap past its back edge, where a body fits
 		local back = Vector3.new(s.CFrame.LookVector.X, 0, s.CFrame.LookVector.Z)
-		local behind = back.Magnitude > 1e-3 and NW.floorUnder(s.Position - back.Unit * (s.Size.Z / 2 + C.ServeGap), s.Size.Y, cfg)
+		local bp = back.Magnitude > 1e-3 and NW.floorBy(s, -back.Unit * (s.Size.Z / 2 + C.ServeGap), cfg)
+		local behind = bp and NW.clear(bp, cfg)
 		if behind or #NW.approaches(s, cfg) > 0 then
 			reach += 1
 		end
