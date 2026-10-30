@@ -116,6 +116,7 @@ local ACCEPT_COPLANAR = {
 		"HWA ceiling's edge on the perimeter wall's face (DECISIONS 5j-46)" },
 	-- furniture details, each a design overlap of one piece (DECISIONS 5j-47)
 	{ "%.Foliage$", "%.Foliage$", "a tree's seeded foliage clumps (DECISIONS 5j-47)" },
+	{ "LivingWall%.Clump$", "LivingWall%.Clump$", "the living wall's seeded clumps (DECISIONS 5j-47)" },
 	{ "%.UmbrellaCanopy$", "%.UmbrellaValance$", "umbrella valance hung from its canopy's edge (DECISIONS 5j-47)" },
 	{ "CoatRack_[%d%._]+%.Coat$", "CoatRack_[%d%._]+%.Coat$", "coats hung side by side (DECISIONS 5j-47)" },
 	{ "Booth_%d+%.Welt$", "Booth_%d+%.Welt$", "booth seat welts meeting at the corner seat (DECISIONS 5j-47)" },

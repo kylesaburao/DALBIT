@@ -3065,7 +3065,8 @@ end
 do
 	local d = Kit.Detail
 	d.PANEL_RAIL = d.MULLION        -- I2 panelling: each field's frame rails, as wide as the screens' frames
-	d.THRESHOLD_T = d.MARK_T        -- I9 threshold strip's thickness on the tiles: as thin as a floor mark
+	d.THRESHOLD_T = d.INLAY_STEP + d.COPLANAR_SET -- I9 threshold strip's thickness on the tiles: its top COPLANAR_SET
+	                                             -- over the inlay field's (INLAY_STEP), which it crosses at the portal
 	d.EXIT_SIGN_ROD_R = d.DOOR_PULL_R -- I7 exit sign's hanging rods' radius: a door pull bar's
 	d.STAFF_SIGN_W = 2 * d.EXIT_SIGN_W -- L4 staff-only sign's width: two exit signs', for its two lines of text
 	d.STAFF_SIGN_H = 2 * d.EXIT_SIGN_H -- its height: two lines
