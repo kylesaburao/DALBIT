@@ -187,7 +187,7 @@ local services = {
 		end,
 	},
 	ServerStorage = {
-		DalbitBuild = { Kit = "Kit" },
+		DalbitBuild = { Kit = "Kit", Build = { Fitout = "Fitout", Furniture = "Furniture", Props = "Props", Hall = "Hall" } },
 		FindFirstChild = function()
 			return nil
 		end,
@@ -295,11 +295,48 @@ end
 function StreetKit.trough(m, r, z)
 	piece("Trough")(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, z)
 end
-function StreetKit.joint(m, r, z)
-	piece("PavingJoint")(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, z)
+-- the house's Build modules the places call (5g): stand-ins that put one part at the ground per call into the model
+-- they are given and return it (Hall.seokdeung's fire), with what District reads back: Fitout's facings and faces
+-- (any), Props.spread's cell centres and Props.disc's top
+local function standIn(extra)
+	return setmetatable(extra, {
+		__index = function(_, name)
+			return function(m)
+				local p = new("Part")
+				p.Name = name
+				p.Anchored = true
+				p.CFrame = cf(V3.new(0, DistrictPlan.GROUND_Z, 0))
+				p.Parent = m
+				return m, p
+			end
+		end,
+	})
 end
+local any = setmetatable({}, {
+	__index = function()
+		return 0
+	end,
+})
 local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit, SkyGardenPlan = SkyGardenPlan,
-	StreetKit = StreetKit }
+	StreetKit = StreetKit,
+	Fitout = standIn({ FACING = any, SIDE_FACE = setmetatable({}, {
+		__index = function(_, k)
+			return enumProxy("Enum.NormalId." .. k)
+		end,
+	}) }),
+	Furniture = standIn({}), Hall = standIn({}),
+	Props = standIn({
+		spread = function(a0, a1, n)
+			local out = {}
+			for i = 1, n do
+				table.insert(out, a0 + (i - 1 / 2) * (a1 - a0) / n)
+			end
+			return out
+		end,
+		disc = function(m, name, x, y, z, r, h)
+			return z + h
+		end,
+	}) }
 local streetSound = new("Script")
 streetSound.Name = "StreetSound"
 local parent = setmetatable({ StreetSound = streetSound }, {
@@ -346,8 +383,8 @@ local family, kinds, lights, locked, unlockedStruct, seats, models = {}, {}, 0, 
 local biggest, lampsLocked, lampsBad, dayNight, dayNightBad = 0, 0, 0, 0, 0
 local dayNightBy = {} -- tagged part name -> count
 -- the band of world heights round GROUND_Z the district's parts may stand in (b1's bound: the market's
--- floor and the ground plate below the street, the deck's guards and the signal arms above)
-local BAND = { -20, 100 }
+-- floor, the ground plate and the moon pool's basin below the street, the deck's guards and the signal arms above)
+local BAND = { math.min(-20, DistrictPlan.PLACES.pool_bed - DistrictPlan.GROUND.D.ground_t), 100 }
 local outside, firstOutside = 0, nil
 -- the sound's models (Sound_<zone>_<cell>, Crossing_<node>) and the stand-in Traffic are checked below
 local function isSound(model)

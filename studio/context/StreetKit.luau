@@ -2,14 +2,14 @@
 -- brass lines): the bronze street lamp with its flush head and recessed diffuser, the seokdeung lantern on its stone
 -- pedestal (Hall.seokdeung on top), the slatted bench on cast end frames, the bin, the bollard, the planter
 -- (Fitout.planter), the tree grate in its frame, the street tree (Fitout.tree), the Korean maple (Context.maple) and its
--- trough, the paving joint, and the street life: the cafe set, the bike rack with its bikes, the A-frame menu board,
+-- trough, and the street life: the cafe set, the bike rack with its bikes, the A-frame menu board,
 -- produce crates, the potted plant and the delivery cart. Each is the one constructor of its piece in the district. Sizes come from
 -- DistrictPlan GROUND.street (district_plan.py's STREET) and the house's Kit and Plan; finishes are Kit.Palette's
 -- and Context.Finish's.
 -- Every constructor builds into the model it is given at plan point (x, y) on the world plan height z of the floor
 -- under it (the district's GROUND_Z plus its level), facing f = {fx, fy} (a plan unit vector) where it has a front: a
 -- lamp's head reaches that way, a bench's sitters and a front's street life look that way. Locks are the caller's:
--- the grate and the joints are built into structural chunks, the rest into the district's furniture chunks.
+-- the grate is built into structural chunks, the rest into the district's furniture chunks.
 -- Mirror of studio/context/StreetKit.luau in the project folder.
 local SS = game:GetService("ServerStorage")
 local Kit = require(SS.DalbitBuild.Kit)
@@ -28,7 +28,7 @@ local StreetKit = {}
 
 local F = {
 	Bronze = P.Fin, Brass = P.Brass, Dark = P.BlackStone, Stone = P.Stone, Black = P.Hood, Oak = P.Oak,
-	Seokdeung = Kit.Finish.Seokdeung, Glow = P.Glow, Grate = P.Grate, Joint = P.Charcoal, Bark = P.Bark,
+	Seokdeung = Kit.Finish.Seokdeung, Glow = P.Glow, Grate = P.Grate, Bark = P.Bark,
 	Foliage = P.Foliage, Planter = { box = P.Concrete, lip = P.Brass, soil = P.Lawn },
 	Maple = { bark = P.Bark, red = CF.MapleRed, green = CF.MapleRed },
 	Board = P.BlackStone, Lettering = P.Brass, Produce = { P.Greens, P.Kimchi, P.Pork },
@@ -225,11 +225,6 @@ end
 function StreetKit.trough(m, r, z, t)
 	local zSoil = Fitout.planter(m, r, z, F.Planter)
 	StreetKit.maple(m, t, zSoil, KD.PLANTER_GRASS_DROP)
-end
-
--- A paving joint over plan rect r, proud of the walk by DT (structural, the caller's chunk).
-function StreetKit.joint(m, r, z)
-	return Kit.box(m, "PavingJoint", r[1], r[2], z, r[3], r[4], z + DT, F.Joint)
 end
 
 -- ------------------------------------------------------------------------------------------- street life
