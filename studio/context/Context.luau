@@ -5,6 +5,7 @@
 -- Mirror of studio/context/Context.luau in the project folder.
 local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
 local CP = require(script.Parent.ContextPlan)
+local DP = require(script.Parent.DistrictPlan) -- the ground district: the players' reach on the tower bases
 local TaxiMotion = script.Parent.TaxiMotion   -- Script template (RunContext Client), cloned by Context.taxis
 local Plan = Kit.Plan
 local P = Kit.Palette
@@ -20,6 +21,19 @@ Context.Finish = {
 	TowerGlass = { M.Glass, rgb(74, 76, 78), Reflectance = 0.15 }, -- opaque dark curtain wall
 	SlabEdge = { M.Concrete, rgb(176, 170, 160) },                 -- floor-plate edges
 	TaxiBody = { M.SmoothPlastic, rgb(222, 216, 206) },
+	-- the ground cars' private bodies (the user's Q12, 2026-10-30): muted, in TaxiBody's plastic
+	CarGraphite = { M.SmoothPlastic, rgb(66, 68, 70) },     -- dark warm grey, a step above the matte black trim
+	CarSilver = { M.SmoothPlastic, rgb(162, 164, 164) },    -- Stainless's grey a shade darker, as paint
+	CarChampagne = { M.SmoothPlastic, rgb(196, 182, 156) }, -- pale warm gold: Brass's hue, nearer TaxiBody's lightness
+	CarMidnight = { M.SmoothPlastic, rgb(36, 42, 58) },     -- deep blue-black, the one cool body
+	-- the Sky Garden's autumn maples (the user's yes, round 3 Q11, 2026-10-30): a deep danpung red, muted toward brown
+	-- so it reads as leaves at dusk, in Foliage's leafy material
+	MapleRed = { M.LeafyGrass, rgb(150, 50, 34) },
+	-- the ground district's signal lenses, lit (the user's new colours, brief 15 section 1e item 13): standard
+	-- traffic-signal hues as Neon, which CarMotion sets on a lit lens; the built lens is dark (District: Water)
+	SignalRed = { M.Neon, rgb(230, 36, 28) },    -- stop and don't walk: a signal red, a touch toward orange as LEDs read
+	SignalAmber = { M.Neon, rgb(245, 158, 18) }, -- amber: the yellow-orange between the two
+	SignalGreen = { M.Neon, rgb(18, 196, 132) }, -- go, the arrow and walk: Korea's blue-green signal green
 }
 local F = Context.Finish
 -- Signature-tower finishes, approved by the user (2026-10-28) as starting values to be judged in
@@ -34,11 +48,29 @@ for name, v in SIGNATURE do
 	F[name] = CP.SIGNATURE_FINISHES[name] and v[1] or v[2]
 end
 
--- Every context piece is out of reach and decorative: no collision, no touch, no shadow.
+-- Every context piece is out of reach and decorative: no collision, no touch, no shadow, except where the ground
+-- district and the Sky Garden bring players to it (reach, below).
 local OPT = { decor = true, CastShadow = false }
 local FLOOR = Plan.Z_MAIN - Plan.Z_LOWER   -- the junction's floor-to-floor, used by every tower
 local MAX_PART = 2048                       -- Roblox's largest part dimension
 local DT = CP.DETAIL                        -- detailing of the shared constructors
+
+-- The parts of model within the players' reach collide: every part whose lowest point lies below plan height top
+-- (its vertical extent from its CFrame and Size, so turned and tilted parts count right). Only CanCollide changes;
+-- CanTouch and CastShadow stay as built. A part that spans top (the lowest piece of a tower's glass mass, up to
+-- MAX_PART tall) collides over its whole height: it is the facade's face, so nothing reachable changes above.
+local function reach(model, top)
+	local limit = Kit.world(0, 0, top).Y
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			local cf, s = p.CFrame, p.Size
+			local half = (math.abs(cf.XVector.Y) * s.X + math.abs(cf.YVector.Y) * s.Y + math.abs(cf.ZVector.Y) * s.Z) / 2
+			if cf.Position.Y - half < limit then
+				p.CanCollide = true
+			end
+		end
+	end
+end
 
 -- Box from plan extents, split vertically into parts no taller than MAX_PART.
 local function tall(m, name, x0, y0, z0, x1, y1, z1, finish)
@@ -202,8 +234,9 @@ end
 
 -- A junction floor between z0 and z1: decks with a recessed brass line, columns with brass
 -- rings, a glass balustrade, an inner glass room with a lit ceiling, a dark core and tables,
--- and with `green` a lawn and trees with benches round the room.
--- j = {c, hx, hy, z0, z1, deck, out (deck overhang), cols = {{x, y, r}}, room_in, trees, green, rng}
+-- and with `green` a lawn and trees with benches round the room. With `bare`, another build owns
+-- the floor (the Sky Garden on JunctionAbove): only the decks and the columns, which collide and cast shadows.
+-- j = {c, hx, hy, z0, z1, deck, out (deck overhang), cols = {{x, y, r}}, room_in, trees, green, rng, bare}
 function Context.junction(m, j)
 	local c, hx, hy, z0, z1, dk = j.c, j.hx, j.hy, j.z0, j.z1, j.deck
 	local J, Br, Tr = DT.junction, DT.brass, DT.tree
@@ -213,10 +246,14 @@ function Context.junction(m, j)
 		slab(m, "DeckBrass", c, ox + Br.proud, oy + Br.proud, (zz[1] + zz[2]) / 2 - Br.half, (zz[1] + zz[2]) / 2 + Br.half, P.Brass)
 	end
 	local f0, f1 = z0 + dk, z1 - dk
+	local colOpt = j.bare and {} or OPT   -- bare: the columns collide and cast their shadows on the garden
 	for _, col in j.cols do
-		Kit.cylinder(m, "Column", col[1], col[2], f0, f1, col[3], P.Concrete, OPT)
-		Kit.cylinder(m, "ColumnRing", col[1], col[2], f0, f0 + J.ring_h, col[3] + J.ring_out, P.Brass, OPT)
-		Kit.cylinder(m, "ColumnRing", col[1], col[2], f1 - J.ring_h, f1, col[3] + J.ring_out, P.Brass, OPT)
+		Kit.cylinder(m, "Column", col[1], col[2], f0, f1, col[3], P.Concrete, colOpt)
+		Kit.cylinder(m, "ColumnRing", col[1], col[2], f0, f0 + J.ring_h, col[3] + J.ring_out, P.Brass, colOpt)
+		Kit.cylinder(m, "ColumnRing", col[1], col[2], f1 - J.ring_h, f1, col[3] + J.ring_out, P.Brass, colOpt)
+	end
+	if j.bare then
+		return
 	end
 	for _, f in faces(c, ox, oy) do
 		onFace(m, "Balustrade", f, -f.h + J.glass_end, f.h - J.glass_end, -J.glass_d[2], -J.glass_d[1], f0, f0 + J.glass_h, P.Glass)
@@ -1469,6 +1506,8 @@ function Context.tower(folder, t)
 	k.open("Shaft")
 	designs[t.design](k, D)
 	k.flush()
+	-- the base, from the ground to the players' reach from the district's deck (DistrictPlan.REACH), collides
+	reach(model, CP.GROUND_Z + DP.REACH)
 	return Kit.structural(model)
 end
 
@@ -1502,23 +1541,31 @@ function Context.ownTower(folder)
 		flush(model)
 		dflush(model)
 	end
-	local function junction(name, z0)
+	local function junction(name, z0, bare)
 		local m, flush = Kit.chunk(name)
 		Context.junction(m, {
 			c = c, hx = h, hy = h, z0 = z0, z1 = z0 + jh, deck = dk, out = 0, cols = cols,
-			room_in = 2 * Plan.COLS[1][1], trees = O.trees, green = true, rng = rng,
+			room_in = 2 * Plan.COLS[1][1], trees = O.trees, green = true, rng = rng, bare = bare,
 		})
+		if bare then
+			-- the build that owns the floor brings players onto it: its decks and columns collide
+			reach(m, z0 + jh)
+		end
 		flush(model)
 	end
 	seg("Above", Plan.Z_DECK_TOP, upJ)
-	junction("JunctionAbove", upJ)
+	-- the Sky Garden (SkyGarden.build, its own streamed model) owns JunctionAbove's floor
+	junction("JunctionAbove", upJ, true)
 	seg("Top", upJ + jh, O.top - O.crown_h)
 	local m, flush = Kit.chunk("Crown")
 	Context.crown(m, c, h, h, O.top - O.crown_h, O.crown_h, O.mast, true)
 	flush(model)
 	seg("Below", downJ + jh, Plan.Z_DECK_BOT)
 	junction("JunctionBelow", downJ)
-	seg("Base", CP.GROUND_Z, downJ)
+	-- the Base starts on the podium round the G lobby hall, which the district's Shophouse builds (Persistent)
+	seg("Base", CP.GROUND_Z + O.lobby_floors * FLOOR, downJ)
+	-- the base within the players' reach collides (below the podium's top today, so none of the Base)
+	reach(model, CP.GROUND_Z + DP.REACH)
 	return Kit.structural(model)
 end
 
