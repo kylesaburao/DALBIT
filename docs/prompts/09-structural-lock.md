@@ -52,6 +52,8 @@ Read first, in full: docs/HANDOFF.md, docs/BUILDER.md (including "Using Roblox S
 - Unlocked: built-in bar counters and back-bars (the HWA bars, the communal counter, the ECLIPSE service bar, the coat check, the security podium, the host desk); planters and potted trees; the private-room screens; the CoreWordmark.
 - Mechanism: per part. Kit.structural(target) sets a Structural attribute and Locked, and asserts Anchored. The gate reads the attribute. Re-check the new 5c1 ECLIPSE pieces by the same rule, and send the director only the new borderline cases.
 
+   **ECLIPSE lock cases answered (the user, 2026-10-30; b1's list from 5s-r2):** LOCK the DancePit (Steps, Floor, RimRisers, glass RimRail), the SunkenLounge (Floor, RimRisers), the VipLedge (Ledge, glass Rails; its light strips stay unlocked) and the ECLIPSE DjPlatform Plinth only (console, speakers, monitors, LED wall and face unlocked) (rec); the Mirrors, AcousticPanels, leaning ledges (PitLedge_*, WallLedge_*) and drink rings (ColumnRing_*) stay unlocked (rec); **PitNosings and LoungeNosings are locked with the steps (against rec: unlocked)**; VipRestroomDoor locked whole, casing, leaf and plaque (rec). No 6e cases.
+
 ### B. Lean snapshot gates
 
 Do this first, before part A's build, so part A's build is gated the new way.
