@@ -106,6 +106,25 @@ local function fbox(f, m, name, a0, d0, z0, a1, d1, z1, fin, lock, opts)
 		opts)
 end
 
+-- a vertical prism in frame f on the right triangle A, B, C ({a, d}, the right angle at A) from z0 to z1, as a
+-- WedgePart (as District's prism: its right-angle edge is the back-bottom one; local X vertical, +Y from A toward
+-- C, -Z from A toward B)
+local function fprism(f, m, name, A, B, C, z0, z1, fin, lock)
+	local ax, ay = f.pt(A[1], A[2])
+	local bx, by = f.pt(B[1], B[2])
+	local cx, cy = f.pt(C[1], C[2])
+	local ly = Vector3.new(cx - ax, 0, ay - cy)
+	local lz = Vector3.new(ax - bx, 0, by - ay)
+	local p = Instance.new("WedgePart")
+	p.Name = name
+	p.Size = Vector3.new(z1 - z0, ly.Magnitude, lz.Magnitude)
+	p.CFrame = CFrame.fromMatrix(Kit.world((bx + cx) / 2, (by + cy) / 2, G + (z0 + z1) / 2), ly.Unit:Cross(lz.Unit),
+		ly.Unit, lz.Unit)
+	Kit.finish(p, fin)
+	p.Parent = m
+	return add(p, lock)
+end
+
 -- a plate t thick across a0..a1 in frame f whose middle runs from (d0, z0) to (d1, z1): a sloped awning
 local function slope(f, m, name, a0, a1, d0, z0, d1, z1, t, fin, lock)
 	local am = (a0 + a1) / 2
@@ -831,8 +850,11 @@ end
 -- A glazed lobby pavilion against a tower's lobby face (frame f: d = 0 its street front, d = proj the tower face):
 -- a stone floor, a roof slab running on as a canopy with a bronze fascia, the tower's name in brass on a dark-stone
 -- plate on the canopy, a glazed front with a pair of glass doors slid open, glass sides, a dark-stone back wall on
--- the tower face, a lit ceiling, a concierge desk and two planters.
-local function pavilion(f, m, names)
+-- the tower face, a lit ceiling, a concierge desk and two planters. With a cheek (DistrictPlan.LOBBY_CHEEKS: the
+-- glass's depth behind the back in the sides' outer plane, and how much nearer it comes per stud inward), the side
+-- walls run on back from the back corners to the slanting glass as stone cheeks, the back wall's finish, thickness
+-- and height, each ending on the glass in a wedge.
+local function pavilion(f, m, names, cheek)
 	local q = B.lobby
 	local W, Dd, h, t = f.W, f.D, q.h, q.t
 	fbox(f, m, "LobbyFloor", 0, 0, 0, W, Dd, FT, P.Stone, true)
@@ -853,6 +875,14 @@ local function pavilion(f, m, names)
 		fbox(f, m, "LobbyGlass", a, m1, zs, a + GT, Dd - t, h, P.Glass, true)
 	end
 	fbox(f, m, "LobbyWall", 0, Dd - t, FT, W, Dd, h, P.BlackStone, true)
+	if cheek then
+		local out, slope = cheek[1], cheek[2]
+		local inner = Dd + out - t * slope       -- where the glass meets the cheek's inner face
+		for _, e in { { 0, t }, { W, W - t } } do
+			fbox(f, m, "LobbyCheek", e[1], Dd, 0, e[2], inner, h, P.BlackStone, true)
+			fprism(f, m, "LobbyCheek", { e[1], inner }, { e[2], inner }, { e[1], Dd + out }, 0, h, P.BlackStone, true)
+		end
+	end
 	local glow = fbox(f, m, "LobbyGlow", GT, m1, h - DT, W - GT, Dd - t, h, P.Glow, false, { CastShadow = false })
 	Kit.light(glow, "LobbyCeiling")
 	Kit.dayNight(glow, ALL_DAY)
@@ -888,7 +918,7 @@ function Shophouse.lobbies(parentAt)
 				r = { x, y - hw, x + q.proj, y + hw }
 			end
 			local m, flush = Kit.chunk("Lobby_" .. name)
-			pavilion(frame(r, face), m, B.towers[name])
+			pavilion(frame(r, face), m, B.towers[name], DP.LOBBY_CHEEKS[name])
 			flush(parentAt(x, y))
 		end
 	end
