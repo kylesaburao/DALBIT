@@ -1054,7 +1054,7 @@ def places_export(g):
 
 
 def check_places(bld):
-    """The places' solid footprints clear the walkers' legs."""
+    """The places' solid footprints and the deck columns clear the walkers' legs."""
     print("\n6b. the places (5g: the plaza and the moon pool, the market, the deck)")
     D = DETAIL_PLACES
     fp = [tuple(r) for r, _ in D["benches"]]
@@ -1070,8 +1070,11 @@ def check_places(bld):
     for x, y in m["tables"]:
         fp.append((x - h, y - h, x + h, y + h, "sunken"))
     h = DETAIL_PLACES["post"]["w"] / 2
-    fp += [(q[0] - h, q[1] - h, q[0] + h, q[1] + h, "deck") for q in places_deck(g_all(bld))["posts"]]
-    return check_walk_clear(fp, "plaza benches, totem, lanterns, pool; market tents, tables and stools; deck posts")
+    g = g_all(bld)
+    fp += [(q[0] - h, q[1] - h, q[0] + h, q[1] + h, "deck") for q in places_deck(g)["posts"]]
+    fp += [(c[0], c[1], G["col_r"], "street") for c in g["deck"]["cols"]]     # the deck columns stand in the street
+    return check_walk_clear(fp, "plaza benches, totem, lanterns, pool; market tents, tables and stools; deck posts; "
+                            "deck columns")
 
 # --- step B: the district's buildings (studio/context/Shophouse.luau) -------------------
 # Shophouse rows, back buildings, edge frontage, the 6 enterable shops, the near towers' street
@@ -3622,20 +3625,23 @@ def ped_routes():
     avw, ave = curb("AV", -1) - 7, curb("AV", +1) + 7    # Haneul-ro's sidewalks
     jgw, jge = curb("JG", -1) - 4, curb("JG", +1) + 4
     wee = curb("WE", +1) + 4
+    avc = avw + 1 / 2                    # Haneul-ro's west walk past a Jade deck column, still clear of S-H1's escalator
+    nsc = curb("NS", -1) - 4             # Byeolbit-ro's south walk 4 in from the curb, past a BR-north deck column
     cWS, cAV, cJG = cw("BVxWS", "N"), cw("BVxAV", "N"), cw("BVxJG", "N")   # crossing the side streets
     cBV = cw("BVxWS", "W")                                                   # crossing the boulevard
     cNSWS, cNSAV = cw("NSxWS", "S"), cw("NSxAV", "E")
     ex, ey = lobby_point("E")
     bse, bsw = BR_SE_X + SPAN / 2, BR_SW_X - SPAN / 2        # the SE and SW bridges' centre lines
     jm, gm = JADE_Y + SPAN / 2, GUREUM_Y + SPAN / 2          # the Jade deck's and Gureum deck's centre lines
+    jo = jm + SPAN / 4                                       # Ok alley: between the Jade deck's columns and its edge
     h6 = BR_SW_X + SPAN / 2                                  # on SOUTH, over H6, east of the SW bridge
     R = [
         ("Dalbit plaza and market", [(A, -2, s), (A, -20, s), (170, -20, s), (170, -38, s), (170, -40, s),
                                      (170, -68, k), (170, -84, k), (218, -84, k), (218, -104, k), (218, -106, k),
                                      (218, -134, s), (218, -140, s), (A, -140, s), (A, -20, s)]),
-        ("West blocks circuit", [(avw, bvn, s), (wse, bvn, s), (wse, cWS, s), (wsw, cWS, s), (wsw, bvn, s),
+        ("West blocks circuit", [(avc, bvn, s), (wse, bvn, s), (wse, cWS, s), (wsw, cWS, s), (wsw, bvn, s),
                                  (wee, bvn, s), (wee, nss, s), (wsw, nss, s), (wsw, cNSWS, s), (wse, cNSWS, s),
-                                 (wse, nss, s), (avw, nss, s)]),
+                                 (wse, nsc, s), (avc, nsc, s)]),
         ("Deck south: SE and SW bases", [(269, -8, s), (269, -12, s), (269, -60, d), (251, -64, d), (251, -278, d),
                                          (bse, -278, d), (bse, DW("SE", "N") + 2, d), (bse, -278, d), (h6, -278, d),
                                          (bsw, -294, d), (bsw, DW("SW", "N") + 2, d), (bsw, -294, d), (h6, -278, d),
@@ -3652,7 +3658,7 @@ def ped_routes():
                                      (DW("NE-a", "W") - 2, 548, d), (266, 548, d), (253, 470, d), (253, -60, d),
                                      (269, -60, d), (269, -12, s)]),
         ("Avenue-east circuit", [(490, 490, s), (490, nsn, s), (cNSAV, nsn, s), (cNSAV, nss, s), (ave, nss, s),
-                                 (ave, jm, s), (jgw, jm, s), (jgw, nss, s), (cNSAV, nss, s), (cNSAV, nsn, s)]),
+                                 (ave, jo, s), (jgw, jo, s), (jgw, nss, s), (cNSAV, nss, s), (cNSAV, nsn, s)]),
         ("Boulevard north", [(ex - 2, ey, s), (jge, ey, s), (jge, cJG, s), (jgw, cJG, s), (jgw, bvn, s),
                              (ave, bvn, s), (ave, cAV, s), (avw, cAV, s), (avw, bvn, s), (A, bvn, s), (avw, bvn, s),
                              (avw, cAV, s), (ave, cAV, s), (ave, bvn, s), (jgw, bvn, s), (jgw, cJG, s), (jge, cJG, s),
