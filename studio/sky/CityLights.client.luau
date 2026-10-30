@@ -5,11 +5,15 @@
 -- Only Transparency changes, and only here: an off part is fully transparent and shows what is behind it (an off
 -- panel its tower's own curtain wall), an on part its own value, read when it is found. The server's parts never
 -- change, so the context's snapshot doesn't.
--- Floor lines: every panel and person under Workspace[ContextRoot] belongs to one, keyed by its tower (the
--- outermost model under the context folder: a skyline slot or the own tower) and its bottom in City.key_step steps;
--- a panel and its people share the bottom. The key's FNV-1a hash, h in 0..1, is the same on every client, so all
--- players see the same floors. A line with h below City.on_at_start is lit from golden hour; the rest come on at a
--- ClockTime spread linearly by h across its tower's tier's window (City.Towers; a tower not there is the own tower).
+-- Floor lines: every panel and person under Workspace[ContextRoot] belongs to one, in its tower (the outermost model
+-- under the context folder: a skyline slot or the own tower): a panel and its people share the bottom up to float
+-- error, so a part joins the tower's line whose bottom is within City.key_step of its own (floor lines are a
+-- floor-to-floor apart), whichever way its bottom rounds. A line's key is its tower and its first part's bottom in
+-- City.key_step steps; the key's FNV-1a hash, h in 0..1, is the same on every client, so all players see the same
+-- floors (a bottom within float error of a half step could key differently on two clients: that line comes on at
+-- another time there, its panel and people still together). A line with h below City.on_at_start is lit from golden
+-- hour; the rest come on at a ClockTime spread linearly by h across its tower's tier's window (City.Towers; a tower
+-- not there is the own tower).
 -- Features: a part named in City.features is on from that ClockTime. Parts are found at start and as they stream in.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSky.CityLights. Mirror of studio/sky/CityLights.client.luau
 -- in the project folder.
@@ -41,7 +45,7 @@ end
 
 -- ---------------------------------------------------------------- the parts
 local items = {} -- {at = the ClockTime it is on from, parts = {part}, on = whether it is shown on}
-local lines = {} -- floor-line key -> its item
+local lines = {} -- tower name .. "|" .. a City.key_step bucket of the bottom -> {{bottom, item}} of its floor lines
 local rest = setmetatable({}, { __mode = "k" }) -- part -> its own Transparency
 
 local function show(part, on)
@@ -88,13 +92,23 @@ local function add(part)
 		if not tower then
 			return
 		end
-		local key = tower.Name .. "|" .. math.round((part.Position.Y - part.Size.Y / 2) / city.key_step)
-		item = lines[key]
+		local bottom = part.Position.Y - part.Size.Y / 2
+		local bucket = math.floor(bottom / city.key_step)
+		-- a line within key_step is in this bucket or a neighbour
+		for b = bucket - 1, bucket + 1 do
+			for _, line in lines[tower.Name .. "|" .. b] or {} do
+				if math.abs(line.bottom - bottom) <= city.key_step then
+					item = line.item
+				end
+			end
+		end
 		if not item then
-			local at = lineAt(key, tower)
+			local at = lineAt(tower.Name .. "|" .. math.round(bottom / city.key_step), tower)
 			item = { at = at, parts = {}, on = Lighting.ClockTime >= at }
-			lines[key] = item
 			table.insert(items, item)
+			local here = tower.Name .. "|" .. bucket
+			lines[here] = lines[here] or {}
+			table.insert(lines[here], { bottom = bottom, item = item })
 		end
 	else
 		return
