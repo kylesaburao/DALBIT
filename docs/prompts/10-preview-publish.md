@@ -48,7 +48,7 @@ Tags: [B] you do it through Studio MCP (with the user's yes for each place chang
 
 The user's answers (2026-10-29, to the director): **max players 30** (against the rec of 20); **PC only first** (rec), with phone and tablet after one test join on a phone; **keep the chips** on UMBRA's card table (against the rec of cards only; the card table is a 5c2 piece, so it matters for the questionnaire once 5c2 ships); **fresh captures** for the icon and thumbnails (rec): after the cleanup, [B] take 1920 × 1080 shots of the hall lantern (icon, cropped square), the north dining, UMBRA, ECLIPSE's final wash, and the skyline from the portal, one at a time, into docs/publish-captures/, and send each to the director.
 
-Known and accepted for this release: the 5d sound defects (club music heard in the outdoor hallway; ECLIPSE's silent south-west corner), the navmesh limits (NPCs only), README §19's deferred nits.
+Known and accepted for this release: the 5d sound defects (club music heard in the outdoor hallway; ECLIPSE's silent south-west corner; music muting when the camera sits against the floor, most noticeable on the club's dance floor), the navmesh limits (NPCs only), README §19's deferred nits.
 
 ## 4. Record and report
 - Record the cleanup in SESSION-LOG and HANDOFF (and the README, §1.8). Commit your own paths and push.
