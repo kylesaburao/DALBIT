@@ -1,0 +1,645 @@
+-- Offline smoke build of the whole Building (Build.building) and of the vertical slice (Build.slice) on a mock of the
+-- Roblox API: plain stand-ins for Instance, Vector2, Vector3, CFrame, Color3, Enum, Random and the services, with
+-- SubtractAsync returning a stand-in union and task.wait returning at once. It catches a constructor's runtime error
+-- (a nil finish or detail, a missing argument, a NaN or negative size) before a Studio build, and counts what the
+-- build makes. It doesn't check CSG results, collisions, z-fighting or how anything looks: that is the Studio build's.
+-- The luau CLI has no file IO and the kit's sources outgrow the command line, so a driver bundles them with this file:
+-- run from the repo root:
+--   python3 studio/gates/tests/build_mock_test.py
+-- (the driver passes the sources of studio/build/*.luau and studio/build/Build/*.luau, keyed by their paths under
+-- studio/build, as this chunk's argument). Prints the totals (parts, lights, shadowed lights), the parts per system
+-- folder and per zone and Props folder, the lights and shadowed lights per light name, and Build.slice's; errors on
+-- any constructor failure.
+local SOURCES = ...
+
+-- ---------------------------------------------------------------- Vector3
+local V3 = {}
+V3.__index = function(v, k)
+	if k == "Magnitude" then
+		return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+	elseif k == "Unit" then
+		local m = math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+		return V3.new(v.X / m, v.Y / m, v.Z / m)
+	end
+	return rawget(V3, k)
+end
+function V3.new(x, y, z)
+	return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0, __kind = "Vector3" }, V3)
+end
+V3.__add = function(a, b)
+	return V3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
+end
+V3.__sub = function(a, b)
+	return V3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z)
+end
+V3.__unm = function(a)
+	return V3.new(-a.X, -a.Y, -a.Z)
+end
+V3.__mul = function(a, b)
+	if type(a) == "number" then
+		a, b = b, a
+	end
+	if type(b) == "number" then
+		return V3.new(a.X * b, a.Y * b, a.Z * b)
+	end
+	return V3.new(a.X * b.X, a.Y * b.Y, a.Z * b.Z)
+end
+V3.__div = function(a, b)
+	return V3.new(a.X / b, a.Y / b, a.Z / b)
+end
+function V3.Dot(a, b)
+	return a.X * b.X + a.Y * b.Y + a.Z * b.Z
+end
+function V3.Cross(a, b)
+	return V3.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X)
+end
+function V3.Min(a, b)
+	return V3.new(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z))
+end
+function V3.Max(a, b)
+	return V3.new(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z))
+end
+function V3.Abs(a)
+	return V3.new(math.abs(a.X), math.abs(a.Y), math.abs(a.Z))
+end
+local V2 = {}
+V2.__index = function(v, k)
+	if k == "Magnitude" then
+		return math.sqrt(v.X * v.X + v.Y * v.Y)
+	elseif k == "Unit" then
+		local m = math.sqrt(v.X * v.X + v.Y * v.Y)
+		return setmetatable({ X = v.X / m, Y = v.Y / m, __kind = "Vector2" }, V2)
+	end
+	return nil
+end
+local function v2(x, y)
+	return setmetatable({ X = x or 0, Y = y or 0, __kind = "Vector2" }, V2)
+end
+V2.__add = function(a, b) return v2(a.X + b.X, a.Y + b.Y) end
+V2.__sub = function(a, b) return v2(a.X - b.X, a.Y - b.Y) end
+V2.__mul = function(a, b) if type(a) == "number" then a, b = b, a end return v2(a.X * b, a.Y * b) end
+V2.__div = function(a, b) return v2(a.X / b, a.Y / b) end
+local Vector2 = { new = v2 }
+local Vector3 = {
+	new = V3.new,
+	xAxis = V3.new(1, 0, 0),
+	yAxis = V3.new(0, 1, 0),
+	zAxis = V3.new(0, 0, 1),
+	zero = V3.new(0, 0, 0),
+	one = V3.new(1, 1, 1),
+}
+
+-- ---------------------------------------------------------------- CFrame (rotation as columns rx, ry, rz)
+local CF = {}
+local function cf(p, rx, ry, rz)
+	return setmetatable({ p = p, rx = rx, ry = ry, rz = rz, __kind = "CFrame" }, CF)
+end
+CF.__index = function(c, k)
+	if k == "Position" then
+		return c.p
+	elseif k == "X" then
+		return c.p.X
+	elseif k == "Y" then
+		return c.p.Y
+	elseif k == "Z" then
+		return c.p.Z
+	elseif k == "RightVector" then
+		return c.rx
+	elseif k == "UpVector" then
+		return c.ry
+	elseif k == "LookVector" then
+		return -c.rz
+	elseif k == "XVector" then
+		return c.rx
+	elseif k == "YVector" then
+		return c.ry
+	elseif k == "ZVector" then
+		return c.rz
+	end
+	return rawget(CF, k)
+end
+local function rot(c, v)
+	return c.rx * v.X + c.ry * v.Y + c.rz * v.Z
+end
+CF.__mul = function(a, b)
+	if getmetatable(b) == V3 then
+		return a.p + rot(a, b)
+	end
+	return cf(a.p + rot(a, b.p), rot(a, b.rx), rot(a, b.ry), rot(a, b.rz))
+end
+CF.__add = function(a, v)
+	return cf(a.p + v, a.rx, a.ry, a.rz)
+end
+CF.__sub = function(a, v)
+	return cf(a.p - v, a.rx, a.ry, a.rz)
+end
+function CF.Inverse(c)
+	-- transpose
+	local rx = V3.new(c.rx.X, c.ry.X, c.rz.X)
+	local ry = V3.new(c.rx.Y, c.ry.Y, c.rz.Y)
+	local rz = V3.new(c.rx.Z, c.ry.Z, c.rz.Z)
+	local inv = cf(V3.new(0, 0, 0), rx, ry, rz)
+	inv.p = -rot(inv, c.p)
+	return inv
+end
+function CF.ToObjectSpace(a, b)
+	return CF.Inverse(a) * b
+end
+function CF.ToWorldSpace(a, b)
+	return a * b
+end
+function CF.PointToWorldSpace(a, v)
+	return a * v
+end
+function CF.PointToObjectSpace(a, v)
+	return CF.Inverse(a) * v
+end
+function CF.GetComponents(c)
+	return c.p.X, c.p.Y, c.p.Z, c.rx.X, c.ry.X, c.rz.X, c.rx.Y, c.ry.Y, c.rz.Y, c.rx.Z, c.ry.Z, c.rz.Z
+end
+local X, Y, Z = Vector3.xAxis, Vector3.yAxis, Vector3.zAxis
+local CFrame = {}
+function CFrame.new(a, b, c, ...)
+	if a == nil then
+		return cf(V3.new(0, 0, 0), X, Y, Z)
+	elseif type(a) == "number" then
+		return cf(V3.new(a, b, c), X, Y, Z)
+	end
+	return cf(a, X, Y, Z)
+end
+local function rx(t)
+	return cf(V3.new(0, 0, 0), X, V3.new(0, math.cos(t), math.sin(t)), V3.new(0, -math.sin(t), math.cos(t)))
+end
+local function ry(t)
+	return cf(V3.new(0, 0, 0), V3.new(math.cos(t), 0, -math.sin(t)), Y, V3.new(math.sin(t), 0, math.cos(t)))
+end
+local function rz(t)
+	return cf(V3.new(0, 0, 0), V3.new(math.cos(t), math.sin(t), 0), V3.new(-math.sin(t), math.cos(t), 0), Z)
+end
+function CFrame.Angles(a, b, c)
+	return rx(a) * ry(b) * rz(c)
+end
+CFrame.fromEulerAnglesXYZ = CFrame.Angles
+function CFrame.fromAxisAngle(axis, t)
+	-- only used rarely; approximate via Rodrigues
+	local u = axis.Unit
+	local c, s = math.cos(t), math.sin(t)
+	local function R(v)
+		return v * c + u:Cross(v) * s + u * (u:Dot(v) * (1 - c))
+	end
+	return cf(V3.new(0, 0, 0), R(X), R(Y), R(Z))
+end
+function CFrame.lookAt(at, target, up)
+	up = up or Y
+	local look = (target - at).Unit
+	local right = look:Cross(up).Unit
+	local u = right:Cross(look)
+	return cf(at, right, u, -look)
+end
+function CFrame.fromMatrix(pos, vx, vy, vz)
+	vz = vz or vx:Cross(vy)
+	return cf(pos, vx, vy, vz)
+end
+CFrame.identity = CFrame.new()
+
+-- ---------------------------------------------------------------- Instances
+local BASEPART = { Part = true, Seat = true, WedgePart = true, UnionOperation = true, SpawnLocation = true,
+	CornerWedgePart = true, TrussPart = true, VehicleSeat = true, MeshPart = true }
+local LIGHT = { SpotLight = true, PointLight = true, SurfaceLight = true }
+local SCRIPTS = { Script = true, LocalScript = true, ModuleScript = true }
+local Inst = {}
+local methods = {}
+local created = 0
+local function new(className)
+	created += 1
+	local o = { ClassName = className, Name = className, __children = {}, __attr = {}, __props = {}, __tags = {} }
+	return setmetatable(o, Inst)
+end
+Inst.__index = function(o, k)
+	local m = methods[k]
+	if m then
+		return m
+	end
+	local props = rawget(o, "__props")
+	local v = props[k]
+	if v ~= nil then
+		return v
+	end
+	if k == "Parent" then
+		return nil
+	end
+	for _, c in rawget(o, "__children") do
+		if c.Name == k then
+			return c
+		end
+	end
+	if k == "CFrame" then
+		return CFrame.new()
+	elseif k == "Size" then
+		return V3.new(1, 1, 1)
+	elseif k == "Position" then
+		local c = props.CFrame
+		return c and c.p or V3.new(0, 0, 0)
+	elseif k == "Anchored" or k == "Locked" or k == "Enabled" or k == "Disabled" then
+		return false
+	elseif k == "Transparency" or k == "Reflectance" then
+		return 0
+	elseif k == "CanCollide" or k == "CanTouch" or k == "CastShadow" or k == "Shadows" then
+		return true
+	end
+	if BASEPART[o.ClassName] or o.ClassName == "Model" or o.ClassName == "Folder" then
+		error("mock: " .. o.ClassName .. " " .. o.Name .. " has no child or property " .. tostring(k), 2)
+	end
+	return nil
+end
+Inst.__newindex = function(o, k, v)
+	if k == "Parent" then
+		local old = o.__props.Parent
+		if old then
+			for i, c in old.__children do
+				if c == o then
+					table.remove(old.__children, i)
+					break
+				end
+			end
+		end
+		o.__props.Parent = v
+		if v ~= nil then
+			assert(getmetatable(v) == Inst, "mock: Parent must be an Instance")
+			table.insert(v.__children, o)
+		end
+		return
+	end
+	if k == "Size" and BASEPART[o.ClassName] then
+		assert(v.X >= 0 and v.Y >= 0 and v.Z >= 0, "mock: negative Size on " .. o.Name)
+		assert(v.X == v.X and v.Y == v.Y and v.Z == v.Z, "mock: NaN Size on " .. o.Name)
+	end
+	if k == "CFrame" then
+		assert(v.p.X == v.p.X and v.p.Y == v.p.Y and v.p.Z == v.p.Z, "mock: NaN CFrame on " .. o.Name)
+	end
+	o.__props[k] = v
+end
+Inst.__tostring = function(o)
+	return o.Name
+end
+function methods.GetChildren(o)
+	return table.clone(o.__children)
+end
+function methods.GetDescendants(o)
+	local out = {}
+	local function walk(x)
+		for _, c in x.__children do
+			table.insert(out, c)
+			walk(c)
+		end
+	end
+	walk(o)
+	return out
+end
+function methods.FindFirstChild(o, name, recursive)
+	for _, c in o.__children do
+		if c.Name == name then
+			return c
+		end
+	end
+	if recursive then
+		for _, c in o.__children do
+			local f = methods.FindFirstChild(c, name, true)
+			if f then
+				return f
+			end
+		end
+	end
+	return nil
+end
+function methods.WaitForChild(o, name)
+	return assert(methods.FindFirstChild(o, name), "mock: WaitForChild " .. name)
+end
+function methods.FindFirstChildOfClass(o, cls)
+	for _, c in o.__children do
+		if c.ClassName == cls then
+			return c
+		end
+	end
+	return nil
+end
+function methods.FindFirstChildWhichIsA(o, cls)
+	for _, c in o.__children do
+		if methods.IsA(c, cls) then
+			return c
+		end
+	end
+	return nil
+end
+function methods.IsA(o, cls)
+	if cls == o.ClassName or cls == "Instance" then
+		return true
+	end
+	if cls == "BasePart" or cls == "PVInstance" then
+		return BASEPART[o.ClassName] == true or (cls == "PVInstance" and o.ClassName == "Model")
+	end
+	if cls == "Part" then
+		return o.ClassName == "Seat" or o.ClassName == "SpawnLocation"
+	end
+	if cls == "Light" then
+		return LIGHT[o.ClassName] == true
+	end
+	if cls == "LuaSourceContainer" or cls == "BaseScript" then
+		return SCRIPTS[o.ClassName] == true
+	end
+	return false
+end
+function methods.SetAttribute(o, k, v)
+	o.__attr[k] = v
+end
+function methods.GetAttribute(o, k)
+	return o.__attr[k]
+end
+function methods.GetAttributes(o)
+	return table.clone(o.__attr)
+end
+function methods.AddTag(o, t)
+	o.__tags[t] = true
+end
+function methods.HasTag(o, t)
+	return o.__tags[t] == true
+end
+function methods.GetTags(o)
+	local out = {}
+	for t in o.__tags do
+		table.insert(out, t)
+	end
+	return out
+end
+function methods.Destroy(o)
+	o.Parent = nil
+	o.__destroyed = true
+end
+function methods.ClearAllChildren(o)
+	for _, c in table.clone(o.__children) do
+		c.Parent = nil
+	end
+end
+function methods.GetFullName(o)
+	local p = o.__props.Parent
+	return p and (methods.GetFullName(p) .. "." .. o.Name) or o.Name
+end
+function methods.Clone(o)
+	local c = new(o.ClassName)
+	c.Name = o.Name
+	for k, v in o.__props do
+		if k ~= "Parent" then
+			c.__props[k] = v
+		end
+	end
+	for k, v in o.__attr do
+		c.__attr[k] = v
+	end
+	rawset(c, "__source", rawget(o, "__source"))
+	for _, ch in o.__children do
+		local cc = methods.Clone(ch)
+		cc.Parent = c
+	end
+	return c
+end
+function methods.SubtractAsync(o, cutters)
+	assert(o.__props.Parent ~= nil, "mock: SubtractAsync needs the base in the DataModel")
+	for _, c in cutters do
+		assert(BASEPART[c.ClassName], "mock: cutter is not a part")
+	end
+	local u = new("UnionOperation")
+	u.Name = o.Name
+	u.CFrame = o.CFrame
+	u.Size = o.Size
+	return u
+end
+function methods.UnionAsync(o, others)
+	return methods.SubtractAsync(o, others)
+end
+function methods.GetPivot(o)
+	return o.__props.CFrame or CFrame.new()
+end
+function methods.PivotTo(o, c)
+	o.__props.CFrame = c
+end
+function methods.GetBoundingBox(o)
+	return CFrame.new(), V3.new(1, 1, 1)
+end
+function methods.GetPropertyChangedSignal()
+	return { Connect = function() end }
+end
+
+local Instance = { new = function(cls, parent)
+	local o = new(cls)
+	if parent then
+		o.Parent = parent
+	end
+	return o
+end }
+
+local function proxy(path)
+	return setmetatable({ Name = path }, {
+		__index = function(t, k)
+			local v = proxy(path .. "." .. tostring(k))
+			rawset(t, k, v)
+			return v
+		end,
+		__tostring = function()
+			return path
+		end,
+	})
+end
+local Enum = proxy("Enum")
+
+local services = {}
+local game = new("DataModel")
+game.Name = "game"
+function methods.GetService(o, name)
+	if not services[name] then
+		local s = new(name)
+		s.Name = name
+		s.Parent = game
+		services[name] = s
+	end
+	return services[name]
+end
+local workspace = methods.GetService(game, "Workspace")
+
+local function ctor(kind)
+	return { new = function(...)
+		return { __kind = kind, ... }
+	end, fromRGB = function(r, g, b)
+		return { R = r / 255, G = g / 255, B = b / 255, __kind = "Color3" }
+	end, fromScale = function(...)
+		return { __kind = kind, ... }
+	end, fromOffset = function(...)
+		return { __kind = kind, ... }
+	end }
+end
+local Color3 = {
+	new = function(r, g, b)
+		return { R = r, G = g, B = b, __kind = "Color3" }
+	end,
+	fromRGB = function(r, g, b)
+		return { R = r / 255, G = g / 255, B = b / 255, __kind = "Color3" }
+	end,
+}
+
+local function typeOf(v)
+	if type(v) == "table" then
+		if getmetatable(v) == Inst then
+			return "Instance"
+		end
+		if v.__kind then
+			return v.__kind
+		end
+	end
+	return type(v)
+end
+
+-- ---------------------------------------------------------------- module loading
+local env
+local cache = {}
+local function requireModule(ms)
+	assert(getmetatable(ms) == Inst and ms.ClassName == "ModuleScript", "mock: require of a non-module " .. tostring(ms))
+	if cache[ms] ~= nil then
+		return cache[ms]
+	end
+	local src = assert(rawget(ms, "__source"), "mock: no source for " .. ms.Name)
+	local f = assert(loadstring(src, ms.Name))
+	local e = setmetatable({ script = ms }, { __index = env })
+	setfenv(f, e)
+	local r = f()
+	cache[ms] = r
+	return r
+end
+env = setmetatable({
+	Vector3 = Vector3, CFrame = CFrame, Instance = Instance, Enum = Enum, game = game, workspace = workspace,
+	Color3 = Color3, UDim2 = ctor("UDim2"), UDim = ctor("UDim"), NumberRange = ctor("NumberRange"),
+	NumberSequence = ctor("NumberSequence"), ColorSequence = ctor("ColorSequence"),
+	NumberSequenceKeypoint = ctor("NumberSequenceKeypoint"), ColorSequenceKeypoint = ctor("ColorSequenceKeypoint"),
+	TweenInfo = ctor("TweenInfo"), Rect = ctor("Rect"), Vector2 = Vector2, BrickColor = ctor("BrickColor"),
+	PhysicalProperties = ctor("PhysicalProperties"), Font = ctor("Font"),
+	task = { wait = function() end, spawn = function(f, ...) f(...) end, defer = function() end, delay = function() end },
+	Random = { new = function(seed)
+		local x = (seed or 1) % 2147483647
+		if x <= 0 then x += 2147483646 end
+		local function step()
+			x = (x * 16807) % 2147483647
+			return x
+		end
+		return {
+			NextInteger = function(_, a, b) return a + step() % (b - a + 1) end,
+			NextNumber = function(_, a, b) a = a or 0; b = b or 1; return a + (b - a) * step() / 2147483647 end,
+		}
+	end },
+	typeof = typeOf, require = requireModule, tick = os.clock, time = os.clock,
+	warn = function(...) end,
+}, { __index = _G })
+
+-- the kit: ServerStorage.DalbitBuild with Plan, Kit, Snapshot and Build, the Build module's children from
+-- Build/*.luau (ModuleScripts, and Scripts for the .server and .client templates, which are cloned, never run)
+local ss = methods.GetService(game, "ServerStorage")
+local kit = new("Folder")
+kit.Name = "DalbitBuild"
+kit.Parent = ss
+local function module(name, path, parent, cls)
+	local m = new(cls or "ModuleScript")
+	m.Name = name
+	rawset(m, "__source", assert(SOURCES[path], "build_mock_test: no source for " .. path))
+	m.Parent = parent
+	return m
+end
+module("Plan", "Plan.luau", kit)
+module("Kit", "Kit.luau", kit)
+module("Snapshot", "Snapshot.luau", kit)
+local build = module("Build", "Build.luau", kit)
+local paths = {}
+for path in SOURCES do
+	table.insert(paths, path)
+end
+table.sort(paths)
+for _, path in paths do
+	local base, kind = string.match(path, "^Build/([%w]+)%.?(%a*)%.luau$")
+	if base then
+		module(base, path, build, (kind == "server" or kind == "client") and "Script" or "ModuleScript")
+	end
+end
+
+-- ---------------------------------------------------------------- the build and its counts
+local Build = requireModule(build)
+local failures = {}
+local function count(f)
+	local parts, lights, shadowed = 0, 0, 0
+	for _, d in methods.GetDescendants(f) do
+		if BASEPART[d.ClassName] then
+			parts += 1
+		elseif LIGHT[d.ClassName] then
+			lights += 1
+			if d.Shadows then
+				shadowed += 1
+			end
+		end
+	end
+	return parts, lights, shadowed
+end
+
+local root = new("Folder")
+root.Name = "Building"
+local ok, err = xpcall(Build.building, debug.traceback, root)
+if not ok then
+	table.insert(failures, "Build.building: " .. tostring(err))
+end
+local parts, lights, shadowed = count(root)
+print(string.format("Building%s: %d parts, %d lights, %d shadowed", ok and "" or " (incomplete)", parts, lights,
+	shadowed))
+-- per system folder, then per zone folder in it, then each zone's Props folder
+for _, system in methods.GetChildren(root) do
+	local p, l, s = count(system)
+	print(string.format("  %-28s %6d parts %4d lights %4d shadowed", system.Name, p, l, s))
+	for _, zone in methods.GetChildren(system) do
+		if zone.ClassName == "Folder" then
+			local zp, zl, zs = count(zone)
+			print(string.format("    %-26s %6d parts %4d lights %4d shadowed", system.Name .. "/" .. zone.Name, zp, zl, zs))
+			local props = methods.FindFirstChild(zone, "Props")
+			if props and props.ClassName == "Folder" then
+				print(string.format("    %-26s %6d parts", system.Name .. "/" .. zone.Name .. "/Props", (count(props))))
+			end
+		end
+	end
+end
+-- lights per name (Kit.Light's kind)
+local byName, names = {}, {}
+for _, d in methods.GetDescendants(root) do
+	if LIGHT[d.ClassName] then
+		local b = byName[d.Name]
+		if not b then
+			b = { 0, 0 }
+			byName[d.Name] = b
+			table.insert(names, d.Name)
+		end
+		b[1] += 1
+		if d.Shadows then
+			b[2] += 1
+		end
+	end
+end
+table.sort(names)
+print("Lights by name:")
+for _, n in names do
+	print(string.format("  %-28s %4d lights %4d shadowed", n, byName[n][1], byName[n][2]))
+end
+
+local slice = new("Folder")
+slice.Name = "Slice"
+local okSlice, errSlice = xpcall(Build.slice, debug.traceback, slice)
+if not okSlice then
+	table.insert(failures, "Build.slice: " .. tostring(errSlice))
+end
+local sp, sl, ss2 = count(slice)
+print(string.format("Slice%s: %d parts, %d lights, %d shadowed", okSlice and "" or " (incomplete)", sp, sl, ss2))
+
+if #failures > 0 then
+	error("FAILED: " .. table.concat(failures, "\n"))
+end
+print("ALL PASS")
