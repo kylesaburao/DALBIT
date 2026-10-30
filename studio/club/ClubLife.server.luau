@@ -424,17 +424,9 @@ local function sit(npc, duration)
 		animate(npc)
 	end
 	standUp(npc)
-	-- step back off the seat to where it walked up from, so the next path starts on the floor
+	-- step back off the seat to where it walked up from, so the next path starts on the floor (NpcWalk.stepOff)
 	if npc.approach then
-		hold(npc, false)
-		npc.humanoid:MoveTo(npc.approach)
-		local t0 = os.clock()
-		while os.clock() - t0 < C.StandTime
-			and (flat(npc.root.Position) - flat(npc.approach)).Magnitude > C.WaypointReach
-		do
-			task.wait(C.Tick)
-			animate(npc)
-		end
+		NpcWalk.stepOff(npc, npc.approach)
 		npc.approach = nil
 	end
 	task.wait(C.Tick)

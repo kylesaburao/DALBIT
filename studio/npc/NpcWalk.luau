@@ -11,7 +11,11 @@
 --                                    -- set onto it only when stuck; true when it walked there, else false and why
 --   NpcWalk.setOnto(npc, goal, face) -- the reset: set onto goal (a floor point) facing face (a rotation), or as it is
 --   NpcWalk.floorUnder(p, above, cfg) -- the floor under a point (cfg.FloorExclude ignored, a Seat not a floor), or nil
---   NpcWalk.approaches(seat, cfg)    -- the floor points to stand on to take seat: its front, then either side
+--   NpcWalk.clear(p, cfg)            -- whether a body can stand at p (a floor point): no collidable part but the caller's
+--                                    -- NPCs in a StandRoom-wide box from StandStep over the floor to AgentHeight
+--   NpcWalk.approaches(seat, cfg)    -- the floor points to stand on to take seat: its front, then either side, the
+--                                    -- clear ones first (a front under a table, or a side against the next chair, last)
+--   NpcWalk.stepOff(npc, point)      -- off a seat to point (its approach): walked for StandTime, else set onto it
 --
 -- Walking uses PathfindingService (AgentRadius and AgentHeight, no jumping). A walker with no progress (a new
 -- waypoint, or ProgressMin closer to this one) for BlockedTime re-plans. It gives up only when it is truly stuck: no
@@ -22,7 +26,8 @@
 --
 -- cfg: AgentRadius, AgentHeight, StuckTime, WaypointReach, ProgressMin, BlockedTime, Tick, AvoidRadius,
 -- AvoidCone, AvoidStep, ApproachGap (past a seat's edge), FloorProbe (the floor raycast's depth under a point),
--- FloorExclude (the instances the floor raycast ignores: the caller's NPCs), and NpcBody's.
+-- FloorExclude (the instances the floor raycast and the clearance check ignore: the caller's NPCs), StandRoom and
+-- StandStep (the clearance box), StandTime, and NpcBody's.
 -- Mirror of studio/npc/NpcWalk.luau in the project folder.
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
@@ -58,8 +63,18 @@ function NpcWalk.floorUnder(p, above, cfg)
 	return nil
 end
 
+function NpcWalk.clear(p, cfg): boolean
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = cfg.FloorExclude
+	params.RespectCanCollide = true
+	local h = cfg.AgentHeight - cfg.StandStep
+	local box = CFrame.new(p + Vector3.new(0, cfg.StandStep + h / 2, 0))
+	return #workspace:GetPartBoundsInBox(box, Vector3.new(cfg.StandRoom, h, cfg.StandRoom), params) == 0
+end
+
 -- where to stand to take a seat: ApproachGap past its front edge (its LookVector, the way a sitter faces), else
--- past either side, on the floor
+-- past either side, on the floor; the clear ones first, in that order
 function NpcWalk.approaches(seat, cfg)
 	local cf, size = seat.CFrame, seat.Size
 	local out = {}
@@ -72,7 +87,34 @@ function NpcWalk.approaches(seat, cfg)
 			end
 		end
 	end
-	return out
+	local clear, blocked = {}, {}
+	for _, p in out do
+		table.insert(if NpcWalk.clear(p, cfg) then clear else blocked, p)
+	end
+	table.move(blocked, 1, #blocked, #clear + 1, clear)
+	return clear
+end
+
+-- step off a seat to point (the floor point it was taken from): walked for StandTime; a body that has not got there by
+-- then (on the furniture) is set onto it, so the next walk starts on the floor. True when it walked there.
+function NpcWalk.stepOff(npc, point): boolean
+	local cfg = npc.cfg
+	if npc.humanoid.SeatPart then
+		NpcBody.unseat(npc)
+	end
+	NpcBody.hold(npc, false)
+	npc.humanoid:MoveTo(point)
+	local t0 = os.clock()
+	while os.clock() - t0 < cfg.StandTime do
+		if (flat(npc.root.Position) - flat(point)).Magnitude <= cfg.WaypointReach then
+			NpcBody.animate(npc)
+			return true
+		end
+		task.wait(cfg.Tick)
+		NpcBody.animate(npc)
+	end
+	NpcWalk.setOnto(npc, point)
+	return false
 end
 
 function NpcWalk.newPath(cfg)
