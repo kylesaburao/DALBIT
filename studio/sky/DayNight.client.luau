@@ -2,7 +2,8 @@
 -- design.md), on each client, by the sky's ClockTime (set on this client by SkyCycle, so a staff cue and its ease carry
 -- them), with the lit rule CityLights uses (SkyLit).
 -- Lights: every part tagged DayNight.tag (Kit.dayNight; the district's street lamps, shelter and stalls, the Sky
--- Garden's lanterns, step lights, bollards and uplights) is lit from its hour to that hour's dawn mirror: its
+-- Garden's lanterns, step lights, bollards and uplights, and the shops, signs, lobbies and canopy at an hour that is
+-- lit all day) is lit from its hour to that hour's dawn mirror: its
 -- DayNight.attribute when set, else the hour of its light's kind (a child named in DayNight.kinds). Lit, its lights
 -- are on and a Neon part shows its own finish, read when it is found; off, its lights are off and a Neon part shows
 -- DayNight.Off (the dark lens). Sounds: every AudioFader tagged DayNight.tag (SkyGardenSound) whose DayNight.sound

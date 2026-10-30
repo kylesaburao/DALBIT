@@ -5,7 +5,8 @@
 -- (district_plan.py's step E block); seat heights from Plan; finishes from Kit.Palette, Kit.Finish and
 -- Context.Finish; furniture, shelving, the ladder, the screen, cushions, downlights and props from DalbitBuild's
 -- Furniture, Fitout and Props, read-only. The interior shell (the floor finish, the wall linings, the skirting and
--- the ceiling) is locked (Kit.structural); fittings, goods, furniture and lights are not.
+-- the ceiling) is locked (Kit.structural); fittings, goods, furniture and lights are not. The lights and the glow
+-- strips are tagged lit all day (Kit.dayNight, Kit.Atmosphere.DayNight.allDay).
 -- Mirror of studio/context/Shops.luau in the project folder.
 local SS = game:GetService("ServerStorage")
 local Kit = require(SS.DalbitBuild.Kit)
@@ -26,6 +27,7 @@ local FT, DT, GT, MW, MD = D.FINISH_T, D.DIFFUSER_T, D.GLASS_T, D.MULLION, D.MUL
 local ST = D.WALL_SHELF_T
 local DECOR = { decor = true, CastShadow = false }
 local GLOW = { decor = true, CastShadow = false }
+local ALL_DAY = Kit.Atmosphere.DayNight.allDay -- the lights' and glow strips' OnAt: lit at every hour
 
 -- finishes by name: a Kit palette entry, a Kit finish or a Context finish
 local function fin(name)
@@ -226,7 +228,7 @@ local function downlights(c, n, d)
 	local I = c.I
 	for _, a in spread(I.a0, I.a1, n) do
 		local x, y = c.pt(a, d)
-		Fitout.downlight(c.m, x, y, G + c.zc, DOWNLIGHT, "ShopDown")
+		Kit.dayNight(Fitout.downlight(c.m, x, y, G + c.zc, DOWNLIGHT, "ShopDown"), ALL_DAY)
 	end
 end
 
@@ -277,6 +279,7 @@ local function cooler(c, w, u0, u1, fr, split, fill)
 	wbox(c, w, "CoolerEnd", u1 - MW, 0, z0, u1, fr.d, z1, f)
 	local back = wbox(c, w, "CoolerGlow", u0 + MW, 0, z0, u1 - MW, DT, z1, P.Glow, GLOW)
 	Kit.light(back, "ShopCase", face(c, w.room))
+	Kit.dayNight(back, ALL_DAY)
 	local n = math.max(1, math.round((u1 - u0) / fr.door))
 	local e = {}
 	for k = 0, n do
@@ -385,6 +388,7 @@ local function lantern(c, a, d, lt)
 	local body = box(c, "Lantern", a - b, d - b, zt - lt.cap - lt.h, a + b, d + b, zt - lt.cap, F.Upholstery, GLOW)
 	box(c, "LanternBase", a - h, d - h, zt - lt.h - 2 * lt.cap, a + h, d + h, zt - lt.cap - lt.h, P.Fin, DECOR)
 	Kit.light(body, "ShopLantern")
+	Kit.dayNight(body, ALL_DAY)
 end
 
 -- the steam off a pot's broth (a Kit.cylinder: its Right face looks up): one faint, slow ParticleEmitter with the
@@ -541,8 +545,8 @@ local function noodle(c)
 	-- the hood over the range up to the ceiling, its glow strip along its underside (the kitchen's own light)
 	local hd = S.hood
 	wbox(c, B, "Hood", B.u0, 0, c.zf + hd.z, B.u1, hd.d, c.zc, steel)
-	wbox(c, B, "HoodGlow", B.u0 + MW, hd.d - MW - D.GLOW_W, c.zf + hd.z - DT, B.u1 - MW, hd.d - MW, c.zf + hd.z, P.Glow,
-		GLOW)
+	Kit.dayNight(wbox(c, B, "HoodGlow", B.u0 + MW, hd.d - MW - D.GLOW_W, c.zf + hd.z - DT, B.u1 - MW, hd.d - MW,
+		c.zf + hd.z, P.Glow, GLOW), ALL_DAY)
 	-- grease filters along the hood's underside behind the glow strip, about PANEL_W each
 	local nf = math.max(1, math.round((B.u1 - B.u0) / D.PANEL_W))
 	local fw = (B.u1 - B.u0 - 2 * MW) / nf
@@ -1012,6 +1016,7 @@ local function phone(c)
 	local head = wbox(c, B, "LampHead", bm - lp.head / 2, lp.base - lp.head / 2, zt + lp.h - MW - lp.head / 2,
 		bm + lp.head / 2, lp.base + lp.head / 2, zt + lp.h - MW, P.Hood, DECOR)
 	Kit.light(head, "ShopTask")
+	Kit.dayNight(head, ALL_DAY)
 	-- the parts bins over the bench: a shelf of small drawers
 	local pb = S.bins
 	local zb = zt + pb.z
@@ -1039,7 +1044,8 @@ local function phone(c)
 	wbox(c, B, "CaseEnd", c1 - GT, v0 + GT, c.zf + gc.base, c1, v1 - GT, zc - GT, P.Glass)
 	local zs = c.zf + (gc.base + gc.h) / 2
 	wbox(c, B, "CaseShelf", c0 + GT, v0 + GT, zs - GT, c1 - GT, v1 - GT, zs, P.Glass)
-	wbox(c, B, "CaseGlow", c0 + GT, v0 + GT, zc - GT - DT, c1 - GT, v0 + GT + D.GLOW_W, zc - GT, P.Glow, GLOW)
+	Kit.dayNight(wbox(c, B, "CaseGlow", c0 + GT, v0 + GT, zc - GT - DT, c1 - GT, v0 + GT + D.GLOW_W, zc - GT, P.Glow,
+		GLOW), ALL_DAY)
 	-- devices on both levels: a phone lying on a small stand, its screen up
 	local dv = S.device
 	local n = math.max(1, math.floor((c1 - c0) / dv.pitch))

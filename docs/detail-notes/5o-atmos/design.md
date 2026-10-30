@@ -89,7 +89,7 @@ attribute when given, else the hour of its light's kind (its Kit.Light child by 
 |---|---|---|---|---|
 | Sky Garden (GardenLantern, GardenBollard, GardenStep, GardenUplight) | the jeongja's lanterns, the bollards, each flight's step slot, the pine uplights | Sun.set (18.00) | its mirror, Sun.rise (6.00) | the garden at the junction lights as the sun goes down the corridor |
 | Street (StreetLamp, Lamp) | the district's street lamps, the transit shelter's light, the market stalls' lamps | the Blue key (18.45) | its mirror (5.55) | last, when every lit skyline floor is on (ContextPlan.CITY.full_by), so the city wakes from the towers down to the street; DalbitSky asserts the street is not earlier |
-| Lit all day (untagged) | shop light boxes (SignLight), shop glow and the six interiors (ShopDown, ShopCase, ShopLantern, ShopTask), the lobbies, Dalbit's canopy | always | never | shops and lobbies are open |
+| Lit all day (OnAt `allDay`, 0) | shop light boxes (SignLight), the glow behind the other shopfronts (ShopGlow), the six interiors' lights (ShopDown, ShopCase, ShopLantern, ShopTask) and glow strips (HoodGlow, CaseGlow), the near towers' street lobbies (LobbyGlow), the G hall's ceiling (CeilingGlow), Dalbit's canopy (CanopyGlow) | always | never | shops and lobbies are open; 0 is ClockTime's first hour, so SkyLit has them lit at every hour |
 | Not here | signal lamps | CarMotion | | the phase schedule |
 
 The tower floors keep CityLights' wake (17.75 to 18.45 by hash). DayNight finds tagged parts as they stream in
@@ -103,7 +103,9 @@ The tower floors keep CityLights' wake (17.75 to 18.45 by hash). DayNight finds 
   StreetSound cloned into `folder.Traffic`; LiftBuild on Kit.Audio (same instances, names and order; lifts.luau
   passes); heights `DP.GROUND_Z + z`.
 - Tag lines only, after b1 said the files were quiet: District (stall, shelter and street-lamp lights) and SkyGarden
-  (lantern, bollard, step-light and uplight lights). Shophouse and Shops untouched.
+  (lantern, bollard, step-light and uplight lights); then Shops and, once b1's 5o-buildings landed (22695e5),
+  Shophouse (the all-day group). Untagged and lit all day as well: the G lift lobby's ceiling (Build.Core's) and the
+  hall's wordmark washes (Fitout.wordmark's), built by the Building's shared constructors.
 - The lift chime as an asset key (b1's request): `Kit.Lifts.Chime = "LiftDing"`, built by `Kit.Audio.player`, so it
   plays at the asset's volume; the car record's `chime` is always set.
 

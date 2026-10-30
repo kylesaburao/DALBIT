@@ -6,7 +6,9 @@
 -- District.build calls Shophouse.build(parentAt, folder): parentAt(x, y) is the block Model that holds plan point
 -- (x, y), and every building's chunk Models flush there; the own tower's podium is one Persistent Model in folder.
 -- Structure (masses, facades, glass, slabs, awnings, unlit signs, the lobbies' and the hall's shells) is locked
--- (Kit.structural); props, outdoor units, light boxes, glow panels, open door leaves and furniture are not.
+-- (Kit.structural); props, outdoor units, light boxes, glow panels, open door leaves and furniture are not. The light
+-- boxes' faces, the glow behind the shopfronts, the lobbies' glow and lights, the hall's ceiling glow and the canopy's
+-- strips are tagged lit all day (Kit.dayNight, Kit.Atmosphere.DayNight.allDay).
 -- Mirror of studio/context/Shophouse.luau in the project folder.
 local SS = game:GetService("ServerStorage")
 local Kit = require(SS.DalbitBuild.Kit)
@@ -28,6 +30,7 @@ local G = DP.GROUND_Z                          -- the street's world height; eve
 local H0, FL = DP.STOREY.ground, DP.STOREY.upper
 local GT, MD, MW = D.GLASS_T, D.MULLION_D, D.MULLION
 local FT, DT = D.FINISH_T, D.DIFFUSER_T
+local ALL_DAY = Kit.Atmosphere.DayNight.allDay -- the lit faces' and lights' OnAt: lit at every hour (Kit.dayNight)
 
 -- facade finishes by name: a Kit palette entry or a Context finish
 local function finishOf(name)
@@ -178,6 +181,7 @@ local function sign(f, m, a0, a1, z0, z1, d0, style, name, rng)
 		local face = fbox(f, m, "SignLight", a0 + MW, d0 - S.box_d - DT, z0 + MW, a1 - MW, d0 - S.box_d, z1 - MW, P.Glow,
 			false, { CastShadow = false })
 		lettering(face, f.out, lines, P.Hood[2], D.SIGN_FONT, true)
+		Kit.dayNight(face, ALL_DAY)
 		return face
 	end
 	local fin, ink, font = P.BlackStone, P.Brass, D.SIGN_FONT
@@ -205,6 +209,7 @@ local function blade(f, m, a, z0, z1, w, t, arm, name, rng, kind)
 			local face = fbox(f, m, "SignLight", s > 0 and a1 or a0 - DT, -arm - w + MW, z0 + MW, s > 0 and a1 + DT or a0,
 				-arm - MW, z1 - MW, P.Glow, false, { CastShadow = false })
 			lettering(face, s > 0 and f.along or f.back, lines, P.Hood[2], D.SIGN_FONT, true)
+			Kit.dayNight(face, ALL_DAY)
 		end
 		return
 	end
@@ -296,7 +301,7 @@ local function interiorRead(f, m, a0, a1, d0, d1, z0, z1, rng)
 	local q = B.props
 	fbox(f, m, "ShopFloor", a0, d0, z0, a1, d1, z0 + FT, fin, true)
 	fbox(f, m, "ShopWall", a0, d1 - FT, z0 + FT, a1, d1, z1 - DT, fin, true)
-	fbox(f, m, "ShopGlow", a0, d0, z1 - DT, a1, d1, z1, P.Glow, false, { CastShadow = false })
+	Kit.dayNight(fbox(f, m, "ShopGlow", a0, d0, z1 - DT, a1, d1, z1, P.Glow, false, { CastShadow = false }), ALL_DAY)
 	local zf, back = z0 + FT, d1 - FT
 	local kind = pick(rng, { "shelves", "counter", "tables" })
 	if kind == "shelves" then
@@ -850,6 +855,7 @@ local function pavilion(f, m, names)
 	fbox(f, m, "LobbyWall", 0, Dd - t, FT, W, Dd, h, P.BlackStone, true)
 	local glow = fbox(f, m, "LobbyGlow", GT, m1, h - DT, W - GT, Dd - t, h, P.Glow, false, { CastShadow = false })
 	Kit.light(glow, "LobbyCeiling")
+	Kit.dayNight(glow, ALL_DAY)
 	-- the desk against the back wall beside the east planter, off the axis the walkers take to the lobby point, its
 	-- brass line toward the doors; planters at the back corners
 	local cd = B.props.counter_d
@@ -1034,6 +1040,7 @@ function Shophouse.hall(parentAt, folder)
 			if lit.x[i] and lit.y[j] then
 				Kit.light(glow, "Soffit")
 			end
+			Kit.dayNight(glow, ALL_DAY)
 		end
 	end
 	-- the glass front on the glass line: mullions at bay edges either side of the doors and between the two door
@@ -1118,6 +1125,7 @@ function Shophouse.hall(parentAt, folder)
 		local strip = box(m, "CanopyGlow", c[1] + H.border, yc - D.GLOW_W / 2, zk0 - DT, c[3] - H.border,
 			yc + D.GLOW_W / 2, zk0, P.Glow, false, { CastShadow = false })
 		Kit.light(strip, "Soffit")
+		Kit.dayNight(strip, ALL_DAY)
 	end
 	for _, xr in { c[1] + H.border, c[3] - H.border } do
 		add(Kit.tube(m, "CanopyRod", xr, c[2] + H.border, G + zk1, xr, -CP.OWN.slab_out, G + zc, H.rod, P.Fin), true)

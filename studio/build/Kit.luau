@@ -4744,8 +4744,9 @@ Kit.Sound.CarHum = {
 -- `attribute` when set, else the hour of its light's kind (its Kit.Light child, by name) in `kinds`. Lit: its lights
 -- on and a Neon part its own finish; off: its lights off and a Neon part `off`'s, the dark lens the signal lenses
 -- show unlit (District's Lens). A tagged AudioFader (the garden's birds and insects) plays by day or by night instead.
--- The shop interiors, the signs' light boxes and the lobbies stay lit all day (untagged); the signal lamps are
--- CarMotion's. Published on SkySync as the DayNight Configuration.
+-- The six shops' interiors, the lit interiors behind the other shopfronts, the signs' light boxes, the lobbies and
+-- Dalbit's canopy stay lit all day: tagged with `allDay` as their OnAt. The signal lamps are CarMotion's, untagged.
+-- Published on SkySync as the DayNight Configuration.
 do
 	local A = Kit.Atmosphere
 	-- the garden at the sky junction lights as the sun goes down the corridor; the street last, at Blue, when every
@@ -4760,6 +4761,9 @@ do
 			StreetLamp = street, Lamp = street,
 		},
 		street = "StreetLamp", -- the kind DalbitSky checks against the city's full_by
+		-- the OnAt of a part lit all day: ClockTime's first hour, so every ClockTime (0 up to Sun.day) is at or after
+		-- it and SkyLit has it lit at every hour
+		allDay = 0,
 		off = Kit.Palette.Water,
 		-- a tagged AudioFader's attributes (SkyGardenSound): `sound` "day" or "night", when it plays; `fade` the
 		-- seconds it eases over
