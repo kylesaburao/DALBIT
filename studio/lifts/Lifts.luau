@@ -7,15 +7,19 @@
 -- The contract (agreed with phase 6a):
 --   - floors are strings, the keys of Kit.Lifts.Floors: "151" is the main floor (the spawn floor), "150" the lower
 --     floor; "G" and "181" once their lobbies are built;
---   - Lifts.arrive(floor, n, timeout) -> ticket (or nil on timeout). Takes an idle empty car of either bank (Dispatch
---     summon: moved to floor at once, unseen, its doors shut, reserved). ticket.spots = up to n CFrames inside the car,
---     on its floor, facing its doors. ticket.open() yields until the doors are open (at most timeout); the car stays
---     open while reserved. ticket.done() is called when the party is out: the car is released, dwells and closes.
---   - Lifts.depart(floor, n, timeout) -> ticket (or nil on timeout). A hall call at floor on one bank; it yields until
---     a car of that bank stands there with its doors open. ticket.spots = up to n CFrames inside the car, past the
---     door line, facing in. The ticket holds the doors open (at most OpenHold s) until ticket.close(), which shuts
---     them and yields until they are shut (at most timeout); then Life despawns the party. The car then serves any
---     player's car calls, or stays idle.
+--   - Lifts.arrive(floor, n, timeout, from?) -> ticket (or nil on timeout). Takes an idle empty car of either bank
+--     (Dispatch summon: moved to floor at once, unseen, its doors shut, reserved). With from (a live floor other than
+--     floor: the street, where the party came in), the car is summoned to from instead and given a car call to floor,
+--     so it rides up shut, its displays counting, and opens at floor. ticket.spots = up to n CFrames inside the car, on
+--     floor, facing its doors. ticket.open() yields until the doors are open at floor (at most timeout; the ride
+--     included); the car stays open while reserved. ticket.done() is called when the party is out: the car is
+--     released, dwells and closes.
+--   - Lifts.depart(floor, n, timeout, to?) -> ticket (or nil on timeout). A hall call at floor on one bank; it yields
+--     until a car of that bank stands there with its doors open. ticket.spots = up to n CFrames inside the car, past
+--     the door line, facing in. The ticket holds the doors open (at most OpenHold s) until ticket.close(), which shuts
+--     them and yields until they are shut (at most timeout); then Life despawns the party. With to (a live floor other
+--     than floor: the street), close() first gives the car a car call to to, so it rides down with the party's call
+--     lit, as theirs. The car then serves its car calls, any player's included, or stays idle.
 --   - Every wait honours its timeout, so nothing strands. A ticket nobody hands back lets its car go after timeout +
 --     OpenHold.
 --
@@ -590,17 +594,19 @@ end
 
 -- ---------------------------------------------------------------- 6a's tickets
 
-function Lifts.arrive(floor: string, n: number, timeout: number)
+function Lifts.arrive(floor: string, n: number, timeout: number, from: string?)
 	local deadline = os.clock() + timeout
 	if not waitFor(function()
 		return ready
 	end, deadline) or not live[floor] then
 		return nil
 	end
+	-- where the car is summoned: from, when it is another live floor (the car then rides up), else floor
+	local start = if from and from ~= floor and live[from] then from else floor
 	local car = nil
 	waitFor(function()
 		for _, bank in shuffled() do
-			local id = Dispatch.summon(bank.d, floor, now())
+			local id = Dispatch.summon(bank.d, start, now())
 			if id then
 				car = cars[id]
 				return true
@@ -611,7 +617,10 @@ function Lifts.arrive(floor: string, n: number, timeout: number)
 	if not car then
 		return nil
 	end
-	publish(car) -- moved to floor at once, behind its shut doors
+	publish(car) -- moved to start at once, behind its shut doors
+	if start ~= floor then
+		Dispatch.car(car.bank.d, car.name, floor, now()) -- the ride up, shut; it opens at floor
+	end
 	local rec = { car = car, floor = floor, expires = os.clock() + timeout + L.OpenHold }
 	function rec.finish()
 		if tickets[rec] then
@@ -623,7 +632,9 @@ function Lifts.arrive(floor: string, n: number, timeout: number)
 	local ticket = { floor = floor, car = car.name, spots = spots(car, floor, n, true) }
 	function ticket.open()
 		local until_ = os.clock() + timeout
-		Dispatch.open(car.bank.d, car.name, now())
+		if start == floor then
+			Dispatch.open(car.bank.d, car.name, now())
+		end
 		waitFor(function()
 			local s = stateOf(car)
 			return s.floor == floor and s.doors == OPEN
@@ -635,7 +646,7 @@ function Lifts.arrive(floor: string, n: number, timeout: number)
 	return ticket
 end
 
-function Lifts.depart(floor: string, n: number, timeout: number)
+function Lifts.depart(floor: string, n: number, timeout: number, to: string?)
 	local deadline = os.clock() + timeout
 	if not waitFor(function()
 		return ready
@@ -675,6 +686,9 @@ function Lifts.depart(floor: string, n: number, timeout: number)
 	local ticket = { floor = floor, car = car.name, spots = spots(car, floor, n, false) }
 	function ticket.close()
 		rec.finish()
+		if to and to ~= floor and live[to] then
+			Dispatch.car(car.bank.d, car.name, to, now()) -- the party's ride down, lit as theirs
+		end
 		local until_ = os.clock() + timeout
 		Dispatch.doorClose(car.bank.d, car.name, now())
 		waitFor(function()

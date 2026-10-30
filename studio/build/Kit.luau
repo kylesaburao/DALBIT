@@ -2695,6 +2695,7 @@ Kit.Lifts = {
 	},
 	MAIN = "151",               -- the main floor's key: every car's home floor at server start
 	LOWER = "150",              -- the lower floor's key
+	STREET = "G",               -- the street floor's key: where the house's parties come in from and leave to by lift
 	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides its own width
 	SlideTime = 1,              -- seconds a door's leaves take to slide open or shut (the dispatch's door time)
 	OpenHold = 90,              -- seconds an NPC ticket holds a car's doors open at most for its party to come out or go
