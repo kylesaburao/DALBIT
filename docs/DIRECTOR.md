@@ -288,6 +288,7 @@ these rules; the brief restates the phase-specific ones.
   captures, deciding fixes) stays on the default model. This is a standing
   order for the director too: its checksums, regenerations, greps, snapshot
   checks, capture runs and other simple work go to Sonnet subagents.
+- Process rules serve the work. When a documented rule forces a slow or clumsy workaround (the user, 2026-10-29, on hand-pushing the README instead of syncing it with Rojo: "Why can't you just use ROJO?", "this is insane"), stop and raise the rule with the user through the director, with a recommendation, instead of grinding through it.
 - Report to "director" with: the outcome and decisions, the gate results with
   numbers, the captures with camera positions, the checksums, the instance
   tree and part counts, and any deviations or remaining literals.
