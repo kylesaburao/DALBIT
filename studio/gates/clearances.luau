@@ -786,8 +786,10 @@ do
 			P.SCREEN_DOOR)
 	end
 	for i, g in P.WEST_SCREEN_DOORS do
-		gap(string.format("west room %d screen door", i), P.WEST_ROOM_X - rw / 2, mid(g[1], g[2]), zL, "y",
-			P.SCREEN_DOOR)
+		if i ~= P.WEST_RESTROOM_ROOM + 1 then -- the restroom room has no screen front (Plan's index is 0-based)
+			gap(string.format("west room %d screen door", i), P.WEST_ROOM_X - rw / 2, mid(g[1], g[2]), zL, "y",
+				P.SCREEN_DOOR)
+		end
 	end
 end
 
@@ -854,12 +856,12 @@ do
 	local sx = mid(sd[1], sd[2])
 	span("UMBRA bookcase (ECLIPSE): jamb <-> leaf", { sx, P.PARTITION_Y + P.PARTITION_T / 2, zL },
 		{ sx, mid(sl[2], sl[4]), zL }, "x", sd[2] - sd[1])
-	-- the inside target's lane: the south facade glass (ray from the target point; UMBRA is open to
-	-- its tinted facade, whose glass stands on the GLASS_IN line) <-> the parked bar-lounge leaf's
-	-- south end (ray on the leaf's line); the second ray alone is the target's margin to the leaf
+	-- the inside target's lane: the piano case's north edge (ray from the target point; the piano
+	-- stands between the target and the tinted facade) <-> the parked bar-lounge leaf's south end
+	-- (ray on the leaf's line); the second ray alone is the target's margin to the leaf
 	local t = targetPoint("UMBRA hidden door (inside)")
-	span("UMBRA inside target: south glass <-> leaf", { t[1], t[2], zL }, { ux, t[2], zL }, "y",
-		num(ul[2] - (P.GLASS_IN + D.GLASS_T / 2)))
+	span("UMBRA inside target: piano <-> leaf", { t[1], t[2], zL }, { ux, t[2], zL }, "y",
+		num(ul[2] - (P.UMBRA_PIANO[2] + P.UMBRA_PIANO_L / 2)))
 	-- the clusters' seat footprints as the plan registers them: each seat's box, 2 x CLUB_CHAIR_HALF
 	-- deep radially and n times that along the tangent, turned by angle + yaw + twist, bounded
 	local seats = {}

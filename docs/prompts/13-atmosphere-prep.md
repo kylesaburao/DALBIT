@@ -49,3 +49,4 @@ Notes in docs/detail-notes/5d/ on your branch. Report to the director: the bug d
    14. Rain: **evening showers**, about one cycle in three, about 5 minutes, after sunset only; drops and streaks on the façade glass, rain past the façade and into the portal, rain sounds.
    15. Sky staff: **the owner plus a Kit list of user ids**, by chat command (/sky, /rain), moving to a group rank and phase 6's staff UI later.
    16. Small sounds: **all of them**, auditioned by the user in Play.
+5. 5d Q17, rain's effect on the light (the user, 2026-10-30, rec): **grey plus overcast**: while it rains, on the main floor and outside only, Atmosphere Density +0.06 and Haze +1.5, Brightness ×0.6, Glare off, and Roblox Clouds overcast (Cover up to 0.85) above the junction; both fade with the rain; the club and the lower floor are untouched; each switchable in Kit.
