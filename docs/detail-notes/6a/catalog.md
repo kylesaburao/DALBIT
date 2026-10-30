@@ -155,10 +155,10 @@ All ids were verified live as creator Roblox with no price. Status is "Free, on 
 | 8044136238 | Fancy Button Down - Gray | ShirtAccessory | Off-sale, Roblox | Near-black long-sleeve button-up, collar, no logo; the best black shirt (name says Gray). |
 | 8044152322 | Fancy Button Down - Pink | ShirtAccessory | Off-sale, Roblox | Dusty mauve-pink button-up, plain; muted. |
 | 8044130718 | Fancy Button Down - Striped Blue | ShirtAccessory | Off-sale, Roblox | Blue-grey pinstripe button-up; smart. |
-| 8044122572 | Fancy Button Down - Striped Maroon and White | ShirtAccessory | Off-sale, Roblox | Maroon and white pinstripe button-up; smart, a little loud. |
+| 8044122572 | Fancy Button Down - Striped Maroon and White | ShirtAccessory | Off-sale, Roblox | Reads black with purple stripes on the rig, not maroon; not used. |
 | 8044144258 | Shirt - Dress Shirt - Pastel Blue | ShirtAccessory | Off-sale, Roblox | Pale slate-blue dress shirt, plain, no logo; the nearest to a white dress shirt. |
 | 9620976296 | Puffy V-Neck - Brown | ShirtAccessory | Off-sale, Roblox | Deep burgundy-brown V-neck blouse with a soft drape; elegant. |
-| 9728263448 | Puffy V-Neck - Tan | ShirtAccessory | Off-sale, Roblox | Camel/tan V-neck blouse; elegant, muted. |
+| 9728263448 | Puffy V-Neck - Tan | ShirtAccessory | Off-sale, Roblox | Renders dusty pink on the rig, not camel; elegant, muted. |
 | 9621010876 | Ruffled V-Neck - White | ShirtAccessory | Off-sale, Roblox | White ruffled-sleeve V-neck blouse, no logo; reads cream-white. |
 | 9240752338 | Tie-Front Top - White | ShirtAccessory | Free, on sale | White tie-front short top; cropped, casual-chic. |
 | 9284547327 | Flannel - Gray | ShirtAccessory | Off-sale, Roblox | Charcoal and black check flannel; casual, usable for men. |
@@ -171,7 +171,7 @@ All ids were verified live as creator Roblox with no price. Status is "Free, on 
 | 9240757332 | Knit Sweater - Black | SweaterAccessory | Free, on sale | Black knit sweater, ribbed; the club already wears it. |
 | 9240758221 | Knit Sweater - Gray | SweaterAccessory | Free, on sale | Charcoal-grey knit sweater; the club already wears it. |
 | 6984769289 | Knit Sweater - Beige | SweaterAccessory | Free, on sale | Cream/oat knit sweater; the cream anchor of the palette. |
-| 9274353324 | Knit Sweater - Green | SweaterAccessory | Off-sale, Roblox | Forest-green knit sweater; a muted colour accent (bright-ish in the thumbnail). |
+| 9274353324 | Knit Sweater - Green | SweaterAccessory | Off-sale, Roblox | Renders a vivid grass green on the rig, not forest green; not used. |
 
 ### 3.4 Outerwear (JacketAccessory)
 
@@ -237,7 +237,7 @@ Women's and unisex hair; every modern Roblox series style is also free in blonde
 | 9244150641 | Braided Hair - Cool Brown | HairAccessory | Free, on sale | Braided bob, cool brown. |
 | 9244148336 | Braided Hair - Blonde | HairAccessory | Free, on sale | Braided bob, blonde. |
 | 7193455510 | Braided Hair - Red | HairAccessory | Free, on sale | Braided bob, red. |
-| 9174354743 | Top Knot - Black | HairAccessory | Free, on sale | Top knot, black; works for women and men. |
+| 9174354743 | Top Knot - Black | HairAccessory | Free, on sale | Top knot, black; reads as a thin slice on the Woman Head (used for Kiwoo only). |
 | 9244060144 | Top Knot - Brown | HairAccessory | Free, on sale | Top knot, brown. |
 | 9244089488 | Medium Middle Part - Black | HairAccessory | Free, on sale | Medium middle part, black; neutral, works for women and men. |
 | 7193437847 | Medium Middle Part - Brown | HairAccessory | Free, on sale | Medium middle part, brown. |
@@ -249,7 +249,7 @@ Women's and unisex hair; every modern Roblox series style is also free in blonde
 | 80922343 | Black Symmetrical Bob | HairAccessory | Off-sale, Roblox | Black symmetrical bob, sleek and blunt; reads polished. |
 | 77800029 | Black Bun | HairAccessory | Off-sale, Roblox | Black high bun with a tie; elegant updo. |
 | 7272457755 | Hair-Female-003-Black | HairAccessory | Off-sale, Roblox | Long black hair with a centre part (Hair-Female-003); sleek. |
-| 7193443526 | Hair-Female-002-Black | HairAccessory | Off-sale, Roblox | Black half-up ponytail (Hair-Female-002). |
+| 7193443526 | Hair-Female-002-Black | HairAccessory | Off-sale, Roblox | Does not load on the rig (no hair appears); not used. |
 | 12272146163 | Long Brunette Hair | HairAccessory | Off-sale, Roblox | Long brunette hair with a loose parting; soft. |
 | 74970636 | Brunette Bun | HairAccessory | Off-sale, Roblox | Brunette bun with a tie, glossy. |
 | 9244021842 | Side Part - Black | HairAccessory | Free, on sale | Side part, swept, black; classic businesslike. |
@@ -265,7 +265,7 @@ Women's and unisex hair; every modern Roblox series style is also free in blonde
 | 7193405096 | Curly Fade - Black | HairAccessory | Free, on sale | Curly fade, black; cropped sides. |
 | 9244010432 | Curly Fade - Brown | HairAccessory | Free, on sale | Curly fade, brown. |
 | 7272461228 | Hair-Male-001-Brunette | HairAccessory | Off-sale, Roblox | Brown swept-back hair (Hair-Male-001-Brunette); slicked, smart. |
-| 7193394005 | Hair-Male-004-Blonde | HairAccessory | Off-sale, Roblox | Blonde swept quiff (Hair-Male-004-Blonde). |
+| 7193394005 | Hair-Male-004-Blonde | HairAccessory | Off-sale, Roblox | Does not load on the rig (no hair appears); not used. |
 | 12272148196 | Short Brunette Hair | HairAccessory | Off-sale, Roblox | Short brunette textured hair; casual. |
 | 9243992729 | Short and Sleek - Black | HairAccessory | Free, on sale | Short and sleek, black; the club wears it. |
 | 7193401217 | Short Fringe - Black | HairAccessory | Free, on sale | Short fringe, black; the club wears it. |
@@ -306,7 +306,7 @@ Classic faces (decals) work only on classic heads. Roblox's realistic faces (Kat
 
 | Id | Catalogue name | Asset type | Status | Judgement from the thumbnail |
 |---|---|---|---|---|
-| 3757806807 | Hand Knit Frames | FaceAccessory | Off-sale, Roblox | Dark patterned wayfarer-type frames (Hand Knit Frames); smart. |
+| 3757806807 | Hand Knit Frames | FaceAccessory | Off-sale, Roblox | Dark patterned wayfarer-type frames; sit at the top of a Woman Head, above the eyes (fine on the Man Head). |
 | 10726961669 | Jacob's Glasses | FaceAccessory | Off-sale, Roblox | Chunky black round-square frames; smart. |
 | 301820724 | Oakley's Glasses | FaceAccessory | Off-sale, Roblox | Brown rectangular frames; warm. |
 | 301820642 | Casey’s Shades | FaceAccessory | Off-sale, Roblox | Aviator sunglasses with dark blue lenses; evening-incongruous, use sparingly. |
@@ -358,25 +358,25 @@ Skin tones used:
 
 | # | Name | Skin | H / W | Head | Face | Hair | Layers, innermost first | Glasses | The look |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | Eunji | S4 | 0.95 / 0.74 | 86498113 | 86487722 | 7193437847 | 9274526172, 9728263448 | - | Cream chiffon skirt and a camel V-neck blouse; brown shoulder-length hair. |
+| 1 | Eunji | S4 | 0.95 / 0.74 | 86498113 | 86487722 | 7193437847 | 9274526172, 9728263448 | - | White chiffon skirt and a dusty pink V-neck blouse; brown shoulder-length hair. |
 | 2 | Soyeon | S2 | 0.94 / 0.72 | 86498113 | 86485779 | 6993754725 | 7272465495, 6984769289, 7192532009 | - | Camel trench over a cream knit and black trousers; long black hair with bangs. |
 | 3 | Nayoung | S5 | 0.96 / 0.75 | 86498113 | 76385104 | 7193442167 | 9284483200, 9621010876 | - | Black denim mini with a white ruffled blouse; high black ponytail. |
 | 4 | Chaeyoung | S1 | 0.93 / 0.73 | 86498113 | 76383635 | 7193454569 | 13813885316 | - | The evening dress: long red wrap dress, black braided bob; the one saturated look. |
-| 5 | Hyejin | S3 | 0.95 / 0.76 | 86498113 | 4018627046 | 9174354743 | 7272465495, 9240752338, 8516638468 | - | Grey blazer over a white tie-front top and black trousers; black top knot. |
+| 5 | Hyejin | S3 | 0.95 / 0.76 | 86498113 | 4018627046 | 9244089488 | 7272465495, 9240752338, 8516638468 | - | Grey blazer over a white tie-front top and black trousers; black medium hair with a middle part. |
 | 6 | Mina | S6 | 0.97 / 0.76 | 86498113 | 5832658029 | 7272457755 | 9274510026, 9240758221 | - | Charcoal knit over a long black chiffon skirt; long sleek black hair. |
 | 7 | Suhyun | S2 | 0.94 / 0.72 | 86498113 | 86487766 | 80922343 | 7272464582, 9620976296 | - | Cream trousers with a burgundy V-neck blouse; sleek black bob. |
 | 8 | Yerin | S4 | 0.92 / 0.73 | 86498113 | 86485779 | 7193449810 | 9240776381, 9240757332 | - | Black knit over a white ruffled wrap skirt; brown hair with bangs. |
 | 9 | Dahee | S5 | 0.95 / 0.75 | 86498113 | 86487722 | 7193452166 | 7192679765, 8044136238 | - | Black button-up with charcoal tartan trousers; cropped black curls. |
 | 10 | Sunmi | S3 | 0.96 / 0.74 | 86498113 | 76385104 | 9244097555 | 9274510026, 11599979943, 8648380153 | - | Cream-white trench over a white tank and long black skirt; brown ponytail. |
-| 11 | Bora | S6 | 0.94 / 0.77 | 86498113 | 76383635 | 74970636 | 8721962419, 9274353324 | - | Forest-green knit with slim black trousers; glossy brunette bun. |
+| 11 | Bora | S6 | 0.94 / 0.77 | 86498113 | 76383635 | 74970636 | 8721962419, 7178738792 | - | Steel-blue long-sleeve top with black sleeves and slim black trousers; glossy brunette bun. |
 | 12 | Jisoo | S1 | 0.97 / 0.73 | 86498113 | 4018627046 | 12272146163 | 6984783250, 8044144258 | - | Slate-blue shirt over a long dark chiffon skirt; long loose brunette hair. |
 | 13 | Amara | S11 | 0.95 / 0.75 | 86498113 | 86487722 | 7193450455 | 9274526172, 11625093004, 8516655378 | - | Coral blazer over a black tank and cream chiffon skirt; full black afro. |
 | 14 | Priya | S9 | 0.96 / 0.74 | 86498113 | 76385104 | 9244111257 | 7272465495, 9621010876, 8516648620 | - | Charcoal pinstripe blazer, white blouse, black trousers: a business dinner; wavy black hair. |
 | 15 | Camille | S8 | 0.94 / 0.76 | 86498113 | 86485779 | 9244150641 | 9284483200, 6984769289 | - | Cream knit with a black denim mini; brown braided bob. |
 | 16 | Elena | S7 | 0.95 / 0.75 | 86498113 | 86487766 | 9244095135 | 7272464582, 9240757332 | - | Black knit over cream trousers; blonde ponytail. |
-| 17 | Noor | S10 | 0.93 / 0.73 | 86498113 | 5832658029 | 9244060144 | 9274510026, 9728263448, 7192547628 | - | Camel blouse and brown leather jacket over a long black skirt; brown top knot. |
+| 17 | Noor | S10 | 0.93 / 0.73 | 86498113 | 5832658029 | 9244060144 | 9274510026, 9728263448, 7192547628 | - | Dusty pink blouse and brown leather jacket over a long black skirt; brown top knot. |
 | 18 | Ingrid | S1 | 0.96 / 0.74 | 86498113 | 76383635 | 7193448988 | 7192693221, 9240758221, 8516638468 | - | Grey on grey: check mini, knit and blazer; long blonde hair with bangs. |
-| 19 | Rina | S5 | 0.95 / 0.73 | 86498113 | 4018627046 | 7193443526 | 7272465495, 8044130718 | 3757806807 | Blue pinstripe shirt, black trousers and dark frames; black half-up ponytail. |
+| 19 | Rina | S5 | 0.95 / 0.73 | 86498113 | 4018627046 | 9244111257 | 7272465495, 8044130718 | - | Blue pinstripe shirt and black trousers; wavy black shoulder-length hair. |
 | 20 | Yuna | S4 | 0.93 / 0.75 | 86498113 | 76385104 | 77800029 | 9274520393, 11625093004 | - | Black tank with a soft pale floral long skirt; black bun; the softest look. |
 | 21 | Hana | S2 | 0.97 / 0.74 | 86498113 | 86487722 | 7193424874 | 7272483155, 8044152322, 8516638468 | - | Olive trousers, dusty mauve shirt and grey blazer; blonde medium hair. |
 | 22 | Taehyun | S3 | 1.02 / 0.86 | 86498048 | 86487700 | 9244021842 | 7272465495, 8044136238, 8516648620 | - | Charcoal pinstripe blazer over a black shirt: the sharpest dresser; black side part. |
@@ -385,7 +385,7 @@ Skin tones used:
 | 25 | Hyunwoo | S6 | 1.01 / 0.85 | 86498048 | 86487700 | 7193419595 | 7272465495, 8044144258, 8516638468 | - | Grey blazer over a slate-blue shirt; brown side part. |
 | 26 | Jaemin | S2 | 1.02 / 0.84 | 86498048 | 86487700 | 7193452166 | 7272465495, 9118511264, 6984767443 | 3757806807 | Brown leather jacket over a black tee, dark frames; cropped curls. |
 | 27 | Donghyun | S1 | 0.99 / 0.84 | 86498048 | 7074764 | 7193437847 | 7272483155, 6984769289 | - | Cream knit with olive trousers; brown medium hair; the gentlest look. |
-| 28 | Kiwoo | S4 | 1.01 / 0.86 | 86498048 | 86485370 | 9174354743 | 7272465495, 8044122572 | - | Maroon pinstripe shirt with black trousers; black top knot. |
+| 28 | Kiwoo | S4 | 1.01 / 0.86 | 86498048 | 86485370 | 9174354743 | 7272465495, 8044152322 | - | Dusty mauve shirt with black trousers; black top knot. |
 | 29 | Sangjin | S3 | 1.04 / 0.9 | 86498048 | 86487660 | 7272461228 | 7272465495, 8044136238, 7192532009 | - | Camel trench over an all-black outfit; stubble, swept-back brown hair; broad build. |
 | 30 | Yoonho | S5 | 1.0 / 0.85 | 86498048 | 86487700 | 7193397693 | 7272464582, 9240757332 | - | Black knit over cream trousers; blonde short fringe. |
 | 31 | Seojun | S6 | 1.02 / 0.86 | 4637163809 | 86487700 | 7193405096 | 7272465495, 8044130718 | 10726961669 | Blue pinstripe shirt, black trousers, chunky black glasses; black curly fade; rounder head. |
@@ -394,7 +394,7 @@ Skin tones used:
 | 34 | Mateo | S8 | 1.0 / 0.86 | 86498048 | 76382978 | 9244033194 | 7272465495, 9118511264, 8516648620 | - | Pinstripe blazer over a black tee, stubble, wavy brown hair. |
 | 35 | Kofi | S10 | 1.02 / 0.88 | 86498048 | 86487700 | 7193450455 | 7192679765, 6984769289 | - | Cream knit with charcoal tartan trousers; black afro. |
 | 36 | Arjun | S9 | 1.01 / 0.86 | 86498048 | 86485370 | 9244021842 | 7272465495, 8044144258 | 301820724 | Slate shirt with brown frames and black trousers; black side part. |
-| 37 | Oliver | S1 | 1.0 / 0.85 | 86498048 | 86487700 | 7193394005 | 7272465495, 9274353324 | - | Forest-green knit and black trousers; blonde swept quiff. |
+| 37 | Oliver | S1 | 1.0 / 0.85 | 86498048 | 86487700 | 7193386173 | 7272483155, 9240758221 | - | Charcoal knit over olive trousers; blonde side part. |
 | 38 | Lucas | S2 | 1.02 / 0.86 | 86498048 | 5830113805 | 9243987340 | 7192679765, 8044136238, 8516638468 | - | Grey blazer, black shirt, tartan trousers: all grey and black; short sleek blonde hair. |
 | 39 | Hamza | S7 | 1.03 / 0.88 | 86498048 | 86487660 | 9244089488 | 7272465495, 9112474888, 8516648620 | - | Pinstripe blazer over a grey tee, stubble; black medium hair. |
 | 40 | Idris | S9 | 1.04 / 0.9 | 86498048 | 86487700 | 9174355709 | 7272465495, 9118511264, 7192547628 | - | Brown collared leather jacket over a black tee; black sideswept dreads. |
@@ -524,7 +524,7 @@ Uniforms (each staff look differs in face, hair and skin; the pieces are the uni
 | Uniform | Staff | Pieces (inner to outer) | Garments | Shoes |
 |---|---|---|---|---|
 | HwaHost | 1: Jiyeon | Pants-StraightLeg-Black 7272465495, Fancy Button Down - Gray 8044136238, Business Coat - Striped Gray 8516648620 | - | Dress Shoes - Black |
-| HwaFront | 7: Minho, Sora, Jungwoo, Yejin, Dongwook, Seulgi (servers), Hyuk (glass bar) | 7272465495, 8044136238 | Apron (charcoal) | Dress Shoes - Black |
+| HwaFront | 7: Minho, Sora, Jungwoo, Yejin, Dongwook, Seulgi (servers), Hyuk (glass bar) | 7272465495, Dave - Shirt 113633365202394 | Apron (charcoal) | Dress Shoes - Black |
 | Kitchen | 3: Taeyang, Eunbi (line), Kyungsoo (pass) | 7272465495, Roblox Button Down - White 9620971739 (white sleeves and collar) | ChefFront (white, two rows of black buttons, white apron) | Work Boots - Black |
 | UmbraBar | 1: Wonho | 7272465495, 9620971739 | Waistcoat (black, gold buttons) | Dress Shoes - Black |
 | EclipseStaff | 3: Jaehyun (bar), Nari (coat check), Sujin (VIP host) | all black: 7272465495 with Basic T-Shirt - Black 9118511264; 7272465495 with Knit Sweater - Black 9240757332; Chiffon Skirt - Black 9274510026 with 8044136238 | - | Work Boots - Black; Flats - Black; Flats - Black |
@@ -538,3 +538,41 @@ boots for Idris's leather jacket.
 ## Men's body (TestPlace, 2026-10-30)
 
 On Roblox's default blocky R15 body, layered tops balloon into boxes wider than the shoulders and the hands show as flat slabs (TestPlace captures of all 87 looks). The male looks wear Roblox's Man body (Man Torso 86500008, Man Right Arm 86500036, Man Left Arm 86500054, Man Left Leg 86500064, Man Right Leg 86500078; Roblox-made, off sale, checked live), the counterpart of the Woman body the female looks wear, and the tops wrap as they should.
+
+## Re-picks after the TestPlace look check (2026-10-30)
+
+b4 built every look in TestPlace and a Sonnet judge compared front and side captures with the intents. The changes, old
+id to new id (every new id verified live: creator Roblox, name and type matching, none priced and on sale; thumbnails
+looked at, and for the clothing the downloaded textures too, which show the backs the thumbnails do not):
+
+| Look | Was | Now |
+|---|---|---|
+| Rina | hair Hair-Female-002-Black 7193443526 (does not load); Hand Knit Frames 3757806807 (sit above the eyes on the Woman Head) | hair Wavy Middle Part - Black 9244111257; no glasses (every Face accessory sits high on the Woman Head); intent rewritten |
+| Oliver | hair Hair-Male-004-Blonde 7193394005 (does not load); Knit Sweater - Green 9274353324 (vivid lime) and black trousers | hair Side Part - Blonde 7193386173; Knit Sweater - Gray 9240758221 over Pants-StraightLeg-Green 7272483155 |
+| Bora | Knit Sweater - Green 9274353324 | T-Shirt-LongSleeve_Raglan-GrayBlue 7178738792 (steel-blue body, black sleeves) |
+| Hyejin | hair Top Knot - Black 9174354743 (a thin slice on the Woman Head) | hair Medium Middle Part - Black 9244089488 |
+| Kiwoo | Fancy Button Down - Striped Maroon and White 8044122572 (reads black with purple stripes) | Fancy Button Down - Pink 8044152322 (dusty mauve) |
+| Eunji | intent only: the blouse Puffy V-Neck - Tan 9728263448 renders dusty pink, the skirt Chiffon Skirt - White 9274526172 white | intent says dusty pink and white |
+| Hyuk | face Pal Face 86485810 (reads as a meme grin) | face Smile 144075659; intent says a gentle smile |
+| HwaFront (7 looks) | Fancy Button Down - Gray 8044136238 (renders mid charcoal) | Dave - Shirt 113633365202394, a plain dark pinstripe button shirt, no logo, with a colour map about a quarter darker (mean 56 against 72 of 255); intents say dark charcoal pinstripe shirt |
+| Haeun (club) | hair Black Ponytail 376527350 (flares out like a pennant) | hair Black Symmetrical Bob 80922343 |
+| Sota, Wei (club) | classic pants Dark Green Jeans 144076760 (a green speckle texture with painted white shoes) | classic pants Black Cuffed Pants 667684668 (plain black) |
+
+Also corrected in the intents: Noor's blouse (dusty pink, not camel), and the white trousers and skirt (Suhyun, Elena,
+Yoonho, Amara) that read white, not cream. Not changed: the other looks that use Puffy V-Neck - Tan or Pants-
+StraightLeg-White read as above in the captures.
+
+Findings:
+
+- Item textures hide backs that the thumbnails do not show. Jacket of Inspiration 18536299665 has a logo, text and
+  emblem print across the back (it was a street look's jacket and is no longer used). Pants-Jeans-BlackFeminine
+  7192669177 carries a ROBLOX label at the waist; the club's Yui and Hina still wear it under tops that cover the waist,
+  and no street look does. Dave - Jacket 14533533493 has a logo square on the chest.
+- Roblox Sneakers - Gray (bundle 872) carries a Roblox square on the side and is not used.
+- Hair that does not load on the rig: Hair-Female-002-Black 7193443526 and Hair-Male-004-Blonde 7193394005. Hair that
+  loads: the modern named series (Pony Tail, Wavy Middle Part, Medium Middle Part, Side Part, Short Fringe, Short and
+  Sleek, Curly, Straight Bangs, Braided, Surfer), Hair-Female-003-Black, Hair-Male-001-Brunette, Black Symmetrical Bob,
+  Fashion Industry Executive Hair.
+- HwaFront: the Dave - Shirt swap is the darkest plain logo-free button shirt found; it still reads charcoal, not black.
+  Knit Sweater - Black and Basic T-Shirt - Black are darker, but are a knit and a tee, not a server's shirt.
+- Face accessories (glasses) sit at the top of the Woman Head, above the eyes; they fit the Man Head.
