@@ -1311,8 +1311,8 @@ counts, §19 the place run).
   planters keep their brass-lined rim, which 5j's short-member guard passes (2042106); the heater's core reads
   `Palette.Ember` (d4df607, found by the offline build).
 - **The offline build** (`studio/gates/tests/build_mock_test.luau` and its driver `build_mock_test.py`, f8ff0c5):
-  `Build.building` and `Build.slice` on a mock of the Roblox API. Building 50,279 parts, 386 lights (233 shadowed),
-  after 5c3-23 and item 25; with the context's 8,930, about 59,210 of the 80,000 cap. The slice 529 parts (G2's raft detail and 5j's corner
+  `Build.building` and `Build.slice` on a mock of the Roblox API. Building 50,410 parts, 395 lights (233 shadowed),
+  after items 25 to 29 and the joints and coplanar fixes; with the context's 8,930, about 59,340 of the 80,000 cap. The slice 529 parts (G2's raft detail and 5j's corner
   posts and fin wedges), so `vertical-slice.sums` re-baselines at the place run with `building.sums`. The window
   ledges ran over their estimate (2,392 parts against 1,900; a stool is about 55), fine under the cap.
 - **Ambient**: grill smoke shares one puff look with 5c2's steam (`Smoke` values, 11873b3); the terrace grills
