@@ -1490,7 +1490,12 @@ Runtime scripts, not building geometry: Rojo maps them and Build.building
 does not build them, so the Building snapshot is unchanged.
   ServerScriptService.DalbitClub   ClubLife (Script): reads Kit and Plan,
         publishes the client values, spawns and runs the NPCs. ClubLooks
-        (ModuleScript): the 13 looks, HumanoidDescription and restPose.
+        (ModuleScript): the 13 looks, built by NpcLooks.
+  ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
+        NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
+        approaches), NpcLooks (a look to a character: HumanoidDescription
+        and restPose), Claims (who holds which seat or pit spot) and
+        ClubSpots (the pit's dancing spots).
   ReplicatedStorage.DalbitClub     ClubShake (camera shake, Hina's drop
         hands-up) and DanceHud (dance button, move picker, DANCE random
         mode, SPEED and SHAKE sliders): Scripts with RunContext Client.
@@ -1507,11 +1512,14 @@ does not build them, so the Building snapshot is unchanged.
         Building), scaled 1.2x, no name tags. Dancers cycle between the pit
         and any free Seat in ECLIPSE (dance 2-4 min, sit 1-2 min); while
         dancing they drift between free pit spots facing the DJ, solid and
-        pushable (3x their material density), easing back to their spot.
-        Walkers step round a player ahead; a blocked walker re-plans, then
-        picks another seat or spot; past WalkTimeout it is set onto its
-        goal (the last resort). Hina rotates her DJ loops and reactions at
-        the console.
+        pushable (3x their material density), shuffling back to their
+        spot; pushed off the floor's reach, or not back by DriftTimeout,
+        they stop dancing and walk back on the navmesh. Walkers step round
+        a player ahead; a blocked walker re-plans; only a truly stuck one
+        (no path, or no progress for StuckTime) picks another seat or spot,
+        and one stuck on every try is set onto its goal (the last resort,
+        the reason warned). A walker making progress is never set onto
+        anything. Hina rotates her DJ loops and reactions at the console.
   Player dancing   DanceHud plays the picked move on the player's own
         character (it replicates); walking and jumping keep it playing.
         Every chip toggles: tapping the playing move (or DANCE) stops it,
@@ -1526,6 +1534,49 @@ does not build them, so the Building snapshot is unchanged.
         physics, shake, slider range) with its reason; geometry comes from
         Plan. NPC animation is played on the server except Hina's drop
         hands-up (client-side).
+
+HOUSE LIFE (phase 6a)
+The house's customers and staff (docs/detail-notes/6a): runtime scripts,
+like ECLIPSE LIFE's, not building geometry.
+  ServerScriptService.DalbitNpcs   Life (Script): every ControlTick, the
+        arrivals and early leavers (Population), the tables (SeatGroups,
+        Seating), each party (Machine), the servers and the host (Staff,
+        Service), visits, walla and doors; HouseRules holds its pure
+        rules. HouseLooks (ModuleScript): the customers' pool and the
+        staff's uniforms, NpcLooks' shape; a missing look is built plain.
+  ServerScriptService.DalbitLifts  Lifts (ModuleScript): the lifts' one
+        contract (arrive and depart, their tickets; floors "151" main,
+        "150" lower). A stub today, its doors sliding open; phase 5o
+        puts real cars behind the same calls. Its door state is
+        ReplicatedStorage.DalbitLiftState.
+  ReplicatedStorage.DalbitLifts    LiftStub: slides the lift doors on each
+        client (the server's leaves stay shut).
+  ReplicatedStorage.DalbitNpcs     HouseClient: the host's chat bubble.
+  ReplicatedStorage.DalbitHouse    Configuration: Kit.Npc.Client (the
+        host's line) and the RemoteEvent HostLine.
+  Workspace.DalbitHouse            the customers and the 17 staff, scaled
+        1.2x, no name tags, each tagged DalbitNpc (5d's footsteps). Up to
+        36 customers, one fewer per player, at least 12; parties of 1-6
+        come and go by lift and take a whole table, keeping tables free
+        for players. The host bows to HWA parties and to players leaving
+        the main lift core, with "어서 오세요" over "Welcome to DALBIT".
+        Servers take orders and bills on a tablet, carry trays from the
+        kitchen pass or the lower service lift, and visit a player who
+        sits at a free table. Club guests dance and sit among the dancers.
+        Cooks, bartenders, the hall DJ and ECLIPSE's door staff keep
+        their posts. Walks into or out of UMBRA and ECLIPSE hold their
+        swing doors open (HoldOpen); a walk gives up only when truly
+        stuck (no path, or no progress for StuckTime), and one to a
+        standing place that gave up ends with a reset onto it, the reason
+        warned. A leaving party gathers in the lift lobby and calls a
+        lift only once everyone is there; a guest still stepping to its
+        door spot BoardPatience after the lift came is set onto it. Club
+        guests walk back to their spot as the dancers do.
+  Walla    WallaLevel (0..1) on Building.Sound.Sound_Dining, Sound_Hwa and
+        Sound_Umbra from each zone's seated count, for 5d's beds.
+  Values   Kit.Npc (every tunable, the roster, the 11 animation ids) and
+        Kit.Lifts (the floors, slide time, open hold, spots); posts and
+        lift doors from Plan.
 
 
 15. UI AND BRAND
@@ -1967,15 +2018,17 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    rows unchanged. Recipes in docs/TOOLING.md.
 8. Modules reach the place through Rojo: default.project.json at the repo
    root maps the 28 module scripts of ServerStorage.DalbitBuild (25) and
-   ServerStorage.DalbitContext (3), this README, the ECLIPSE life scripts
-   and ServerStorage.DalbitAnims (section 14), the sound scripts (studio/sound/,
+   ServerStorage.DalbitContext (3), this README, the ECLIPSE and house life
+   scripts, the shared NPC modules, the lift stub and
+   ServerStorage.DalbitAnims (section 14), the sound scripts (studio/sound/,
    section 14) and the sky scripts (studio/sky/: ServerScriptService.DalbitSky
    Sky; ReplicatedStorage.DalbitSky SkyCycle, CityLights, Weather, SkyPanel,
    SkyRead and RainLevel; sections 9, 13, 15) to their mirrors, and nothing
    else (never the building). The director serves it from the main checkout,
    always on, with Two-Way Sync off, so every mirror merged into main writes
    into the place at once; builders work in their own worktrees and go live
-   by merging into main. Rojo never deletes an instance it does not map. The README's mirror reaches it through a .server.lua symlink.
+   by merging into main. Rojo never deletes an instance it does not map. The
+   README's mirror reaches it through a .server.lua symlink.
    Recipes in docs/TOOLING.md and docs/detail-notes/rojo-setup.md.
 9. Structural lock: Kit.structural sets the Kit.STRUCTURAL attribute and
    Locked on the fixed architecture, so the editor can't drag it (scripts

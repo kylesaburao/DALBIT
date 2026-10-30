@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Dalbit ECLIPSE animations: the one source of truth for the 13 club animations.
+"""Dalbit animations: the one source of truth for the 13 club animations (phase 6e) and the
+11 restaurant NPC animations (phase 6a, "the 6a set" below).
 
 Run:  python3 studio/anim/build_anims.py
 It checks every animation (see `check`) and writes studio/anim/out/<Name>.rbxmx,
@@ -39,6 +40,7 @@ their planted feet can slide by a few hundredths of a stud on the deepest dips.
 import hashlib
 import math
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -620,6 +622,607 @@ def check(name, period, loop, frames):
     return sorted(set(errs)), info
 
 
+# ---------------------------------------------------------------- the 6a set: restaurant NPCs
+# Eleven animations for phase 6a's customers (seated at a grill table) and staff
+# (standing). Each keys only the joints in its `keys`; its other poses are left out, and the
+# parents of keyed poses are written as Weight 0 containers (see pose_xml). They play at
+# Action priority over Roblox's default walk, idle and sit, which keep driving everything
+# not keyed: seated legs stay seated, a server's legs keep walking.
+#
+# Heights and reaches come from the place's plan (plans/render_plan.py) and the NPC scale
+# (studio/build/Kit.luau). The pose data works in the unscaled rig's studs, like the rest of
+# this file: NPCs are scaled NPC_SCALE whole and their animations with them, so a world
+# length divides by NPC_SCALE. The frame is the Root pivot's: the hip line, +X right, +Y up,
+# the character facing -Z.
+REPO = os.path.dirname(os.path.dirname(HERE))
+
+
+def read_constant(rel_path, name, pattern):
+    """One numeric constant from a source file, so the value keeps its one source of truth."""
+    with open(os.path.join(REPO, rel_path), encoding="utf-8") as fh:
+        hits = re.findall(pattern.format(name=re.escape(name)), fh.read(), re.M)
+    if len(hits) != 1:
+        raise ValueError(f"{rel_path}: expected one {name}, found {len(hits)}")
+    return float(hits[0])
+
+
+def plan_value(name):
+    return read_constant("plans/render_plan.py", name, r"^{name}\s*=\s*([-0-9.]+)\s*(?:#|$)")
+
+
+NPC_SCALE = read_constant("studio/build/Kit.luau", "NpcScale", r"^\s*{name}\s*=\s*([0-9.]+),")
+SEAT_Z, TABLE_TOP_Z, TABLE_TOP_T = plan_value("SEAT_Z"), plan_value("TABLE_TOP_Z"), plan_value("TABLE_TOP_T")
+CHAIR_GAP, CHAIR_DEPTH, TABLE_DEPTH = plan_value("CHAIR_GAP"), plan_value("CHAIR_DEPTH"), plan_value("TABLE_DEPTH")
+SEAT_PITCH, HOOD_R, GRILL_R = plan_value("SEAT_PITCH"), plan_value("HOOD_R"), plan_value("GRILL_R")
+COUNTER_Z = plan_value("COUNTER_Z")
+TABLE_SEATS_PER_SIDE = 3   # README section 11: a grill table seats three per long side
+SEATED_CHIN = 2.73         # Kit.luau: a seated R15's chin stands SEAT_Z + 2.73 (measured at kit lock)
+STAND_HIP = 2.0            # Roblox's block R15 Humanoid.HipHeight: standing hip pivots above the floor
+LIMB_HALF = 0.5            # half a block limb's thickness (arms and legs are 1 stud thick)
+BODY_FRONT = BODY_BOXES[1][2][2]   # the UpperTorso's front face, forward of the waist pivot
+HEAD_HALF = BODY_BOXES[2][2]
+SHOULDER_Y = WAIST[1] + SHOULDER[1]   # shoulder pivots above the hips, upright
+
+# Seated at a 6-seat grill table, at the middle seat of a long side.
+SEAT_HIP = SEATED_CHIN - (WAIST[1] + NECK[1])   # hips over the seat top (the chin is the neck pivot)
+TABLE_TOP_Y = (TABLE_TOP_Z + TABLE_TOP_T - SEAT_Z) / NPC_SCALE - SEAT_HIP
+TABLE_UNDER_Y = TABLE_TOP_Y - TABLE_TOP_T / NPC_SCALE
+TABLE_EDGE_Z = -(CHAIR_GAP + CHAIR_DEPTH / 2) / NPC_SCALE   # the Seat holds the hips over the chair's centre
+TABLE_HALF_X = SEAT_PITCH * TABLE_SEATS_PER_SIDE / 2 / NPC_SCALE
+GRILL_Z = TABLE_EDGE_Z - TABLE_DEPTH / 2 / NPC_SCALE        # the grill sits at the table's centre
+GRILL_NEAR_Z = GRILL_Z + HOOD_R * GRILL_R / NPC_SCALE       # the grill's edge nearest the guest
+TABLE_BOX = ("table", "root", (0.0, (TABLE_TOP_Y + TABLE_UNDER_Y) / 2, TABLE_EDGE_Z - TABLE_DEPTH / 2 / NPC_SCALE),
+             (TABLE_HALF_X, (TABLE_TOP_Y - TABLE_UNDER_Y) / 2, TABLE_DEPTH / 2 / NPC_SCALE))
+LAP_TOP_Y = LIMB_HALF                                        # thighs level forward from the hips
+LAP_FRONT_Z = -(THIGH + LIMB_HALF)                          # the knees' front
+LAP_BOX = ("lap", "root", (0.0, 0.0, (LAP_FRONT_Z - BODY_FRONT) / 2),   # the thighs in front of the torso
+           (HIP_X + LIMB_HALF, LIMB_HALF, (BODY_FRONT + LAP_FRONT_Z) / -2))
+SEATED_LEGS = (rx(90), rx(-90), (LAP_BOX,))   # thighs level, shins straight down: the default sit as the
+                                               # checks model it, with the lap the arms keep off
+
+# Standing at a work top (kitchen work tops, the bar, the pass: all COUNTER_Z high).
+COUNTER_STAND_GAP = 0.3    # world studs from the torso's front to a work top's edge: where the NPC
+                           # script stands a cook or bartender
+COUNTER_DEPTH = 2.0        # world studs; only bounds the obstacle (hands stay near its front)
+COUNTER_HALF_X = 2.5       # world studs of work top either side of the worker; hands stay well inside
+COUNTER_TOP_Y = COUNTER_Z / NPC_SCALE - STAND_HIP
+COUNTER_EDGE_Z = -(BODY_FRONT + COUNTER_STAND_GAP / NPC_SCALE)
+COUNTER_BOX = ("counter", "root",
+               (0.0, (COUNTER_TOP_Y - STAND_HIP) / 2, COUNTER_EDGE_Z - COUNTER_DEPTH / 2 / NPC_SCALE),
+               (COUNTER_HALF_X / NPC_SCALE, (COUNTER_TOP_Y + STAND_HIP) / 2, COUNTER_DEPTH / 2 / NPC_SCALE))
+STANDING_LEGS = (I3, I3, ())
+
+# Hands and the (mimed) things they hold. No props exist; the hands carry the reading.
+REST_MARGIN = 0.05         # a resting hand's centreline sits this much beyond ARM_RADIUS of a surface,
+                           # so the cubic path between keys keeps clear of it
+ON_TOP = ARM_RADIUS + REST_MARGIN   # a hand resting on a top: its centre this far above it
+MOUTH = (0.0, HEAD_HALF[1] / 2, -HEAD_HALF[2])   # neck frame: the head's front face, a quarter up
+LIP_GAP = 0.45             # a hand holding chopsticks or a glass to the lips stays this far in front of
+                           # them: the sticks or the glass span the gap
+TONGS = norm(WRIST) + norm(HAND)   # tongs about a forearm long
+PLATE_FROM_CHEST = 1.5     # world studs from the chest to the plate (the 6a brief: 1.5 to 2)
+GLASS_FROM_EDGE = 0.2      # world studs: a glass stands just inside the table's edge
+POUR_ABOVE = 0.6           # the shaker's hand over the counter when pouring: tipped, its mouth just
+                           # over a short glass
+TAP_LIFT = 0.12            # a fingertip tap on the tablet: the hand lifts this much between taps
+BOW_DEG = 30               # the host's greeting bow from the waist (the 6a brief: about 30 degrees)
+REACH_REG = 0.002          # arm IK: studs of hand error worth one degree away from the hinted pose
+REACH_TOLERANCE = 0.1      # a solved hand lands this close to its target (it misses only where the IK
+                           # holds the arm clear of the body; a tenth of a block hand's width)
+CLEAR_WEIGHT = 5           # arm IK: clearance outweighs the hand's target this many times
+UPPER_ARM = norm(ELBOW)    # shoulder pivot to elbow
+SHOULDER_TOP = (SHOULDER[0] + ELBOW[0], SHOULDER[1], SHOULDER[2])   # waist frame, right arm: the upper
+                           # arm's top centre at rest, straight above the hanging elbow
+ELBOW_POLE = (0.1, -0.8 * UPPER_ARM, -0.3)   # where the IK draws a working elbow (from SHOULDER_TOP):
+                           # hanging nearly straight down beside the ribs, a little out and forward,
+                           # as a seated diner's or a worker's elbow sits
+ELBOW_PULL = 0.15          # arm IK: the elbow's pull toward its pole against the hand's target (1);
+                           # weak enough that the hand still lands
+TOP_PULL = 0.5             # arm IK: the upper arm's top kept from rising above the shoulder (no sideways raise),
+                           # so the arm turns forward and the elbow stays low rather than winging out
+PATH_SLACK = 0.05          # upper-arm lengths a limit leaves below the best a key can do, for the cubic
+                           # path between keys
+ELBOW_DROP = {None: 0.4, "touch": 0.15, "raised": None,
+              "worktop": (SHOULDER_Y - COUNTER_TOP_Y - ON_TOP) / UPPER_ARM - PATH_SLACK}
+                           # how many upper-arm lengths a keyed elbow stays below the shoulder top (a
+                           # hanging arm: -ELBOW[1] / UPPER_ARM). Working arms 0.4: elbows down by the
+                           # ribs; less reads as a raised, winged arm. A hand at the lips or on the chest
+                           # ("touch") 0.15: with the block rig's 1-stud forearm kept ARM_RADIUS off the
+                           # torso, the elbow can sink no lower and still bring the hand to the body. A
+                           # raised arm (a toast, a shake, a spatula's flip) is not held down. At a work
+                           # top ("worktop", every work() key) the top is about elbow height for a scaled
+                           # NPC, so the forearms lie level just over it: the elbow as low as that allows
+ELBOW_OUT_MAX = 0.25       # an elbow strays at most this far (studs) out to the side of the shoulder
+                           # top: a quarter of the block arm's width
+
+PLATE = (0.85, TABLE_TOP_Y + ON_TOP, -BODY_FRONT - PLATE_FROM_CHEST / NPC_SCALE)
+BOWL = (-0.9, TABLE_TOP_Y + ON_TOP, TABLE_EDGE_Z - GLASS_FROM_EDGE / NPC_SCALE)
+GLASS = (0.95, TABLE_TOP_Y + ON_TOP, TABLE_EDGE_Z - GLASS_FROM_EDGE / NPC_SCALE)
+CHOPSTICKS_AT_LIPS = (0.2, MOUTH[1] - 0.3, MOUTH[2] - LIP_GAP)     # neck frame
+GLASS_AT_LIPS = (0.35, MOUTH[1] - 0.55, MOUTH[2] - LIP_GAP)           # neck frame
+GRILL_BITE = 0.35          # the tongs' tips reach this far past the grill's near edge (its near side,
+                           # where a guest turns the meat)
+GRILL_HAND = (0.45, TABLE_TOP_Y + ON_TOP + 0.15, GRILL_NEAR_Z + TONGS - GRILL_BITE)
+WORK_Y = COUNTER_TOP_Y + ON_TOP
+
+
+class Reach:
+    """An arm placed by IK: the hand centre at `point` in `frame` ("root", "waist" or
+    "neck", so a hand at the lips follows the head), solved near the `hint` arm with the
+    elbow drawn toward `pole` (an offset from the shoulder top in the waist frame, right arm;
+    mirrored for the left)."""
+
+    def __init__(self, frame, point, hint, wrist=0.0, pole=None):
+        self.frame, self.point, self.hint, self.wrist = frame, point, hint, wrist
+        self.pole = pole if pole is not None else ELBOW_POLE
+
+
+def arm_top(world, pose, name, side):
+    """The upper arm's top centre: it swings about the shoulder pivot (the arm's inner top
+    edge), so a sideways raise lifts it and the arm reads as winged."""
+    Rw, pw = world["waist"]
+    Rs = mul(Rw, pose[name + "UpperArm"][0])
+    pivot = add(pw, app(Rw, (side * SHOULDER[0], SHOULDER[1], SHOULDER[2])))
+    return add(pivot, app(Rs, (side * ELBOW[0], 0.0, 0.0)))
+
+
+def elbow_place(world, name, side):
+    """The elbow's drop below the shoulder top (straight down, in upper-arm lengths) and its
+    sideways offset outward from it (studs, across the UpperTorso)."""
+    Rw, pw = world["waist"]
+    pe = world[name + "Arm"][0]
+    top = add(pw, app(Rw, (side * SHOULDER_TOP[0],) + SHOULDER_TOP[1:]))
+    return (top[1] - pe[1]) / UPPER_ARM, side * app(tr(Rw), sub(pe, top))[0]
+
+
+def arm_points(pe, pwr, ph):
+    """The forearm's centreline from elbow to wrist, and the hand centre: the points the
+    clearance checks hold off the body and the furniture."""
+    return [add(pe, scale(sub(pwr, pe), k / 4)) for k in range(5)] + [ph]
+
+
+def solve_arm(side, target, pose, hint, wrist, obstacles, pole):
+    """Shoulder and elbow angles (arm() order) that put this hand's centre on target, with
+    the forearm and hand held REST_MARGIN beyond ARM_RADIUS of the body and the furniture,
+    the elbow as near its pole as the reach allows, and the angles near the hint (damped
+    least squares)."""
+    name = "Right" if side > 0 else "Left"
+    boxes = list(BODY_BOXES) + [o[1:] for o in obstacles]
+    Rw, pw = fk(pose)["waist"]
+    top_rest = add(pw, app(Rw, (side * SHOULDER_TOP[0],) + SHOULDER_TOP[1:]))
+    elbow_goal = add(top_rest, app(Rw, (side * pole[0],) + pole[1:]))
+
+    def residual(q):
+        p = dict(pose)
+        s, e, w = arm_rotations(arm(*q, wrist), side)
+        p[name + "UpperArm"], p[name + "LowerArm"], p[name + "Hand"] = (s, ZERO), (e, ZERO), (w, ZERO)
+        world = fk(p)
+        pe, pwr, ph = world[name + "Arm"]
+        r = list(sub(ph, target)) + [REACH_REG * (a - b) for a, b in zip(q, hint)]
+        r += [ELBOW_PULL * x for x in sub(pe, elbow_goal)]
+        r.append(TOP_PULL * max(0.0, dot(sub(arm_top(world, p, name, side), top_rest), app(Rw, (0.0, 1.0, 0.0)))))
+        for pt in arm_points(pe, pwr, ph):
+            for fr, c, h in boxes:
+                r.append(CLEAR_WEIGHT * max(0.0, ARM_RADIUS + REST_MARGIN - box_distance(pt, world[fr], c, h)))
+        return r
+
+    def cost(r):
+        return sum(x * x for x in r)
+
+    q = list(hint[:4])
+    r = residual(q)
+    damping = 1e-4
+    for _ in range(150):
+        jac = []
+        for k in range(4):
+            qk = list(q)
+            qk[k] += 1e-4
+            jac.append([(a - b) * 1e4 for a, b in zip(residual(qk), r)])   # d r / d q[k], per degree
+        a = [[sum(x * y for x, y in zip(jac[i], jac[j])) + (damping if i == j else 0.0) for j in range(4)]
+             for i in range(4)]
+        b = [-sum(x * y for x, y in zip(jac[i], r)) for i in range(4)]
+        dq = solve_linear(a, b)
+        big = max(abs(x) for x in dq)
+        if big > 20:
+            dq = [x * 20 / big for x in dq]
+        trial = [x + d for x, d in zip(q, dq)]
+        trial[3] = max(0.0, min(JOINT_LIMIT["LowerArm"], trial[3]))
+        rt = residual(trial)
+        if cost(rt) < cost(r):
+            q, r, damping = trial, rt, damping / 3
+            if big < 1e-6:
+                break
+        else:
+            damping *= 4
+            if damping > 1e6:
+                break
+    return arm(*q, wrist)
+
+
+def solve_linear(a, b):
+    n = len(b)
+    m = [row[:] + [b[i]] for i, row in enumerate(a)]
+    for c in range(n):
+        p = max(range(c, n), key=lambda r: abs(m[r][c]))
+        m[c], m[p] = m[p], m[c]
+        for r in range(n):
+            if r != c:
+                f = m[r][c] / m[c][c]
+                m[r] = [x - f * y for x, y in zip(m[r], m[c])]
+    return [m[i][n] / m[i][i] for i in range(n)]
+
+
+ZERO = (0.0, 0.0, 0.0)
+
+
+def upper(t, legs, furniture, waist=ZERO, neck=ZERO, left=RELAX, right=RELAX, lift=None):
+    """One keyframe of the 6a set. The Root stays at rest (the default track owns it); legs
+    are the modelled base pose (hip and knee turns, and the boxes the arms keep off: the
+    lap); each arm is an arm() spec or a Reach, whose arm keeps clear of the body, the legs'
+    boxes and the furniture boxes. lift marks a key whose arm must rise: "touch" (a hand at
+    the lips or on the chest) or "raised" (a toast, a shake); it sets the elbow-height
+    check's limit (ELBOW_DROP)."""
+    obstacles = legs[2] + furniture
+    pose = {"HumanoidRootPart": (I3, ZERO), "LowerTorso": (I3, ZERO),
+            "UpperTorso": (angles(*waist), ZERO), "Head": (angles(*neck), ZERO)}
+    for name, side in SIDES:
+        pose[name + "UpperLeg"], pose[name + "LowerLeg"] = (legs[0], ZERO), (legs[1], ZERO)
+        pose[name + "Foot"] = (I3, ZERO)
+        s, e, w = arm_rotations(RELAX, side)
+        pose[name + "UpperArm"], pose[name + "LowerArm"], pose[name + "Hand"] = (s, ZERO), (e, ZERO), (w, ZERO)
+    trunk = fk(pose)
+    reached = []
+    for name, side in SIDES:
+        spec = right if side > 0 else left
+        if isinstance(spec, Reach):
+            Rf, pf = trunk[spec.frame]
+            target = add(pf, app(Rf, spec.point))
+            spec = solve_arm(side, target, pose, spec.hint, spec.wrist, obstacles, spec.pole)
+            reached.append((name, target))
+        s, e, w = arm_rotations(spec, side)
+        pose[name + "UpperArm"], pose[name + "LowerArm"], pose[name + "Hand"] = (s, ZERO), (e, ZERO), (w, ZERO)
+    return {"t": t, "pose": pose, "root_ease": "Cubic", "feet": None, "reach": reached, "obstacles": obstacles,
+            "furniture": furniture, "lift": lift}
+
+
+def sit(t, **k):
+    k.setdefault("left", LAP_LEFT)
+    k.setdefault("right", LAP_RIGHT)
+    return upper(t, SEATED_LEGS, (TABLE_BOX,), **k)
+
+
+seated = sit
+
+
+def stand(t, **k):
+    return upper(t, STANDING_LEGS, (), **k)
+
+
+def work(t, **k):
+    """Standing at a work top."""
+    k.setdefault("lift", "worktop")
+    return upper(t, STANDING_LEGS, (COUNTER_BOX,), **k)
+
+
+def mirror_x(p):
+    return (-p[0], p[1], p[2])
+
+
+# Seated rest: hands resting on the knees (the once-off customer animations
+# start and end here). Standing rest: RELAX.
+LAP_HAND = (HIP_X + LIMB_HALF, LAP_TOP_Y + ON_TOP, LAP_FRONT_Z + 0.15)   # just behind the knees' front
+LAP_RIGHT = Reach("root", LAP_HAND, arm(35, 5, 0, 55))
+LAP_LEFT = Reach("root", mirror_x(LAP_HAND), arm(35, 5, 0, 55))
+
+
+def eat():
+    """Seated loop. Leaning in, the right hand dips chopsticks to the plate, lifts the food
+    to the mouth, chews with a nod and goes back to the plate; the left hand rests by the
+    bowl."""
+    hover = add(PLATE, (0.0, 0.25, 0.0))
+    left = Reach("root", BOWL, arm(40, 5, 0, 50))
+
+    def over_plate(t):
+        return sit(t, waist=(-12, 0, 0), neck=(-18, 0, 0), left=left,
+                   right=Reach("root", hover, arm(50, 0, 0, 50), wrist=-10))
+    return 3.0, True, [
+        over_plate(0.0),
+        sit(0.5, waist=(-14, 0, 0), neck=(-22, 0, 0), left=left,
+            right=Reach("root", PLATE, arm(50, 0, 0, 40), wrist=-15)),
+        sit(1.0, waist=(-11, 0, 0), neck=(-14, 0, 0), left=left,
+            right=Reach("root", add(hover, (0.05, 0.25, 0.2)), arm(50, 0, 0, 70), wrist=-5)),
+        sit(1.5, waist=(-8, 0, 0), neck=(-6, 0, 0), left=left,
+            right=Reach("neck", CHOPSTICKS_AT_LIPS, arm(40, 0, 0, 120)), lift="touch"),
+        sit(2.0, waist=(-8, 0, 0), neck=(-12, 0, 0), left=left,
+            right=Reach("root", add(hover, (0.1, 0.45, 0.3)), arm(45, 0, 0, 80), wrist=-5)),
+        sit(2.5, waist=(-10, 0, 0), neck=(-6, 0, 0), left=left,
+            right=Reach("root", add(hover, (0.05, 0.15, 0.15)), arm(50, 0, 0, 60), wrist=-10)),
+        over_plate(3.0),
+    ]
+
+
+def drink():
+    """Seated once-off. The right hand takes a glass from the table, brings it to the lips
+    and the head tips back to drink, then sets it down."""
+    return 2.5, False, [
+        sit(0.0),
+        sit(0.5, waist=(-10, 0, 0), neck=(-8, 0, 0), right=Reach("root", GLASS, arm(50, 5, 0, 40))),
+        sit(1.0, neck=(6, 0, 0), right=Reach("neck", GLASS_AT_LIPS, arm(40, 5, 0, 120)), lift="touch"),
+        sit(1.6, waist=(4, 0, 0), neck=(16, 0, 0), right=Reach("neck", GLASS_AT_LIPS, arm(40, 5, 0, 120)),
+            lift="touch"),
+        sit(2.0, waist=(-10, 0, 0), neck=(-8, 0, 0), right=Reach("root", GLASS, arm(50, 5, 0, 40))),
+        sit(2.5),
+    ]
+
+
+def chat():
+    """Seated loop. Turned toward a neighbour on the left, the right hand talks: an open
+    hand rising and turning out at chest height, with small nods; halfway the head comes
+    back toward the table."""
+    def talk(t, head, hand, ext, wrist):
+        return sit(t, waist=(-3, 6, 0), neck=head, right=Reach("root", hand, arm(40, 5, ext, 90), wrist=wrist))
+    return 4.0, True, [
+        talk(0.0, (-3, 22, 0), (0.85, 1.1, -1.15), -15, -10),
+        talk(1.0, (-10, 22, 0), (0.5, 1.55, -1.4), 30, 20),
+        talk(2.0, (-2, 8, 0), (0.85, 1.05, -1.2), 0, -10),
+        talk(3.0, (-9, 16, 0), (0.55, 1.5, -1.45), 25, 15),
+        talk(4.0, (-3, 22, 0), (0.85, 1.1, -1.15), -15, -10),
+    ]
+
+
+def laugh():
+    """Seated once-off. Leans back laughing with the head tipped up, the right hand on the
+    chest, the shoulders shaking, then settles."""
+    chest = Reach("waist", (0.85, 0.75, -(BODY_FRONT + ON_TOP + 0.15)), arm(45, 10, 0, 120))   # right chest
+    return 2.0, False, [
+        sit(0.0),
+        sit(0.3, waist=(10, 0, 0), neck=(14, 0, 0), right=chest, lift="touch"),
+        sit(0.5, waist=(6, 0, 3), neck=(9, 0, 0), right=chest, lift="touch"),
+        sit(0.7, waist=(11, 0, -3), neck=(15, 0, 0), right=chest, lift="touch"),
+        sit(0.9, waist=(6, 0, 3), neck=(9, 0, 0), right=chest, lift="touch"),
+        sit(1.1, waist=(9, 0, 0), neck=(8, 0, 0), right=chest, lift="touch"),
+        sit(1.5, waist=(2, 0, 0), neck=(2, 0, 0)),
+        sit(2.0),
+    ]
+
+
+def toast():
+    """Seated once-off (geonbae). The right hand takes a glass, raises it toward the
+    table's centre, taps it, drinks with the head back and sets it down."""
+    raised = (0.3, SHOULDER_Y - 0.05, TABLE_EDGE_Z - 0.25)
+    hint = arm(80, 0, 0, 30)
+    return 2.5, False, [
+        sit(0.0),
+        sit(0.35, waist=(-10, 0, 0), neck=(-8, 0, 0), right=Reach("root", GLASS, arm(50, 5, 0, 40))),
+        sit(0.85, waist=(-10, 0, 0), neck=(-4, 0, 0), right=Reach("root", raised, hint), lift="raised"),
+        sit(1.0, waist=(-11, 0, 0), neck=(-5, 0, 0), right=Reach("root", add(raised, (0, -0.08, -0.12)), hint),
+            lift="raised"),
+        sit(1.2, waist=(-10, 0, 0), neck=(-4, 0, 0), right=Reach("root", raised, hint), lift="raised"),
+        sit(1.65, waist=(3, 0, 0), neck=(15, 0, 0), right=Reach("neck", GLASS_AT_LIPS, arm(40, 5, 0, 120)),
+            lift="touch"),
+        sit(2.1, waist=(-10, 0, 0), neck=(-8, 0, 0), right=Reach("root", GLASS, arm(50, 5, 0, 40))),
+        sit(2.5),
+    ]
+
+
+def grill():
+    """Seated loop. Leaning in, the right hand reaches tongs to the grill, lifts and turns
+    the meat, lays it back and withdraws; the left hand steadies on the table's edge."""
+    ready = add(GRILL_HAND, (0.15, 0.1, 0.75))
+    hint = arm(70, 0, 0, 30)
+    left = Reach("root", mirror_x(add(GLASS, (0.0, 0.0, GLASS_FROM_EDGE / NPC_SCALE))), arm(50, 5, 0, 40))
+
+    def sit(t, **k):   # the left hand steadies on the table's edge
+        return seated(t, left=left, **k)
+    return 3.0, True, [
+        sit(0.0, waist=(-12, 0, 0), neck=(-15, 0, 0), right=Reach("root", ready, hint, wrist=-10)),
+        sit(0.7, waist=(-26, 0, 0), neck=(-16, 0, 0), right=Reach("root", GRILL_HAND, hint, wrist=-20)),
+        sit(1.2, waist=(-25, 0, 0), neck=(-15, 0, 0), right=Reach("root", add(GRILL_HAND, (0.05, 0.2, 0.1)), hint,
+                                                                   wrist=-50)),
+        sit(1.6, waist=(-26, 0, 0), neck=(-16, 0, 0), right=Reach("root", add(GRILL_HAND, (-0.05, 0, 0)), hint,
+                                                                   wrist=10)),
+        sit(2.2, waist=(-16, 0, 0), neck=(-16, 0, 0), right=Reach("root", ready, hint, wrist=-5)),
+        sit(3.0, waist=(-12, 0, 0), neck=(-15, 0, 0), right=Reach("root", ready, hint, wrist=-10)),
+    ]
+
+
+def bow():
+    """Standing once-off: the host's greeting. The hands come together in front, a polite
+    bow from the waist, a pause, back up, hands down."""
+    clasp = (0.7, 0.25, -1.25)   # waist frame: hands in front of the thighs, as close together as the
+                                 # block arms come while the forearms keep ARM_RADIUS off the torso
+    hands = dict(right=Reach("waist", clasp, arm(20, 10, 0, 70)),
+                 left=Reach("waist", mirror_x(clasp), arm(20, 10, 0, 70)))
+    return 2.0, False, [
+        stand(0.0),
+        stand(0.4, **hands),
+        stand(0.9, waist=(-BOW_DEG, 0, 0), neck=(-12, 0, 0), **hands),
+        stand(1.3, waist=(-BOW_DEG, 0, 0), neck=(-15, 0, 0), **hands),
+        stand(1.7, **hands),
+        stand(2.0),
+    ]
+
+
+def cook():
+    """Standing loop at a work top. Looking down at the griddle, the right hand works a
+    spatula (scrape, flip, press) while the left presses and steadies."""
+    spat = (0.8, WORK_Y, COUNTER_EDGE_Z - 0.85)
+    press = (-0.9, WORK_Y, COUNTER_EDGE_Z - 0.75)
+    rh, lh = arm(40, 5, 0, 70), arm(40, 5, 0, 70)
+
+    def at(t, r, l, wrist=-10, neck=-25, lift="worktop"):
+        return work(t, waist=(-3, 0, 0), neck=(neck, 0, 0), right=Reach("root", r, rh, wrist=wrist),
+                    left=Reach("root", l, lh, wrist=-10), lift=lift)
+    return 3.0, True, [
+        at(0.0, spat, press),
+        at(0.5, add(spat, (-0.1, 0, -0.2)), press, wrist=-15),
+        at(1.0, add(spat, (0, 0.35, -0.2)), press, wrist=35, lift="raised"),
+        at(1.4, add(spat, (0.05, 0, -0.1)), press, neck=-28),
+        at(1.9, add(spat, (0.05, 0, -0.1)), add(press, (0.1, 0, -0.3))),
+        at(2.4, add(spat, (0.1, 0, 0.0)), press),
+        at(3.0, spat, press),
+    ]
+
+
+def pour():
+    """Standing loop at the bar. The right hand shakes a shaker up by the right shoulder,
+    swinging it back over the shoulder and forward again, then pours into a glass on the
+    counter; the left hand rests on the counter's edge throughout."""
+    shake_fwd, shake_back = (0.95, 2.1, -1.1), (1.2, 2.4, -0.7)   # the shaker's swing beside the head
+    glass = (0.75, COUNTER_TOP_Y + POUR_ABOVE, COUNTER_EDGE_Z - 0.6)
+    left = Reach("root", (-0.8, WORK_Y, COUNTER_EDGE_Z - 0.4), arm(40, 5, 0, 60))
+
+    def shake(t, b):
+        return work(t, waist=(0, 3 if b else -2, 0), neck=(-4, 0, 0), left=left, lift="raised",
+                    right=Reach("root", shake_back if b else shake_fwd, arm(100, 20, 0, 120), wrist=-10))
+
+    def pouring(t, wrist, lift=0.0):
+        return work(t, waist=(-6, 0, 0), neck=(-18, 0, 0), left=left,
+                    right=Reach("root", add(glass, (0, lift, 0)), arm(60, 5, 0, 70), wrist=wrist))
+    return 4.0, True, [shake(i * 0.25, i % 2 == 1) for i in range(7)] + [
+        pouring(2.0, -10, 0.15), pouring(2.4, 45), pouring(3.0, 50), pouring(3.4, 0, 0.2),
+        shake(4.0, False),
+    ]
+
+
+def carry_tray():
+    """Standing loop, keys the left arm only: the elbow hanging by the waist beside the
+    torso, the forearm level forward with the hand under a tray, a small bob; the walk or
+    idle underneath moves everything else."""
+    hang = (0.0, ELBOW[1], 0.0)   # pole: the elbow straight below the shoulder top, as it hangs
+    forearm = norm(WRIST) + norm(HAND)
+    tray = (-SHOULDER_TOP[0], SHOULDER_TOP[1] + ELBOW[1], -forearm)   # waist frame: level forward of it
+    hint = arm(0, 5, 0, 90)
+
+    def held(t, dy):
+        return stand(t, left=Reach("waist", add(tray, (0, dy, 0)), hint, pole=hang))
+    return 2.0, True, [held(0.0, 0), held(0.5, -0.04), held(1.0, 0), held(1.5, -0.04), held(2.0, 0)]
+
+
+def tablet():
+    """Standing loop, keys the head and arms: a tablet held at chest height in the left hand,
+    the right forefinger tapping it, the head down to it with a glance up."""
+    pad = Reach("root", (-0.5, 1.15, -1.3), arm(30, -5, 0, 100), wrist=-30)
+    tap = (0.45, 1.2, -1.3)
+    hint = arm(30, -5, 0, 100)
+
+    def at(t, lift, dx=0.0, neck=(-25, 0, 0)):
+        return stand(t, neck=neck, left=pad, right=Reach("root", add(tap, (dx, lift, 0)), hint, wrist=-20))
+    return 3.0, True, [
+        at(0.0, TAP_LIFT), at(0.3, 0), at(0.6, TAP_LIFT), at(0.9, 0, 0.1), at(1.2, TAP_LIFT, 0.1),
+        at(1.8, TAP_LIFT, 0.05, neck=(-3, 8, 0)), at(2.4, TAP_LIFT), at(2.7, 0), at(3.0, TAP_LIFT),
+    ]
+
+
+ARM_POSES = tuple(n + p for n, _ in SIDES for p in ("UpperArm", "LowerArm", "Hand"))
+UPPER_BODY = ("UpperTorso", "Head") + ARM_POSES          # waist, neck, shoulders, elbows, wrists
+HEAD_AND_ARMS = ("Head",) + ARM_POSES
+LEFT_ARM = ("LeftUpperArm", "LeftLowerArm", "LeftHand")
+
+# Name -> (builder, body, keyed poses). Names are final:
+# the NPC script keys its animation ids by them.
+NPC_ANIMATIONS = {
+    "Eat": (eat, "seated", UPPER_BODY),
+    "Drink": (drink, "seated", UPPER_BODY),
+    "Chat": (chat, "seated", UPPER_BODY),
+    "Laugh": (laugh, "seated", UPPER_BODY),
+    "Toast": (toast, "seated", UPPER_BODY),
+    "Grill": (grill, "seated", UPPER_BODY),
+    "Bow": (bow, "standing", UPPER_BODY),
+    "Cook": (cook, "standing", UPPER_BODY),
+    "Pour": (pour, "standing", UPPER_BODY),
+    "CarryTray": (carry_tray, "standing", LEFT_ARM),
+    "Tablet": (tablet, "standing", HEAD_AND_ARMS),
+}
+REST = {"seated": lambda: sit(0.0), "standing": lambda: stand(0.0)}
+
+
+def box_corners(frame_rt, centre, half):
+    R, p = frame_rt
+    return [add(p, app(R, add(centre, (sx * half[0], sy * half[1], sz * half[2]))))
+            for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+
+
+def check_npc(name, body, keys, period, loop, frames):
+    errs = []
+    obstacles = frames[0]["obstacles"]
+    times = [f["t"] for f in frames]
+    if abs(times[0]) > 1e-9 or abs(times[-1] - period) > 1e-9 or times != sorted(times):
+        errs.append(f"keyframe times must run 0..{period}")
+    for t in times:
+        if abs(t * FPS - round(t * FPS)) > 1e-6:
+            errs.append(f"time {t} is not on a {FPS} fps frame")
+
+    def same(a, b, k):
+        return rot_angle(mul(tr(a[k][0]), b[k][0])) <= 1e-4 and norm(sub(a[k][1], b[k][1])) <= 1e-6
+    first, last = frames[0]["pose"], frames[-1]["pose"]
+    for k in keys:
+        if not same(first, last, k):
+            errs.append(f"{k}: last keyframe differs from the first")
+    if not loop:
+        rest = REST[body]()["pose"]
+        for k in keys:
+            if not same(first, rest, k):
+                errs.append(f"{k}: a once-off must start and end at the {body} rest pose")
+    arms = [s for s, _ in SIDES if s + "UpperArm" in keys]
+    worst_clear, worst_obstacle, worst_reach, worst_drop, worst_out = 9.0, 9.0, 0.0, 9.0, -9.0
+    for i, f in enumerate(frames):
+        for jn in keys:
+            R = f["pose"][jn][0]
+            kind = jn.replace("Left", "").replace("Right", "")
+            lim = JOINT_LIMIT.get(kind)
+            if lim is not None and rot_angle(R) > lim + 1e-6:
+                errs.append(f"t={f['t']}: {jn} turned {rot_angle(R):.0f} deg > {lim}")
+            if kind == "LowerArm" and R[2][1] < -1e-6:
+                errs.append(f"t={f['t']}: {jn} hyperextends")
+        w = fk(f["pose"])
+        for side, target in f["reach"]:
+            miss = norm(sub(w[side + "Arm"][2], target))
+            worst_reach = max(worst_reach, miss)
+            if miss > REACH_TOLERANCE:
+                errs.append(f"t={f['t']}: {side} hand misses its target by {miss:.2f}")
+        if i + 1 == len(frames):
+            continue
+        for step in range(9):
+            ws = fk(interpolate(f["pose"], frames[i + 1]["pose"], step / 8))
+            span = f"t={f['t']}->{frames[i + 1]['t']}"
+            for side in arms:
+                pe, pwr, ph = ws[side + "Arm"]
+                for p in arm_points(pe, pwr, ph):
+                    for fr, c, h in BODY_BOXES:
+                        d = box_distance(p, ws[fr], c, h)
+                        worst_clear = min(worst_clear, d)
+                        if d < ARM_RADIUS:
+                            errs.append(f"{span}: {side} forearm/hand inside {ARM_RADIUS} of the {fr} box")
+                    for on, fr, c, h in obstacles:
+                        d = box_distance(p, ws[fr], c, h)
+                        worst_obstacle = min(worst_obstacle, d)
+                        if d < ARM_RADIUS:
+                            errs.append(f"{span}: {side} forearm/hand inside {ARM_RADIUS} of the {on}")
+            ends = (f["lift"], frames[i + 1]["lift"])
+            need = None if "raised" in ends else min(ELBOW_DROP[e] for e in ends)
+            for side in arms:
+                drop, out = elbow_place(ws, side, dict(SIDES)[side])
+                worst_drop, worst_out = min(worst_drop, drop), max(worst_out, out)
+                if need is not None and drop < need - 1e-6:
+                    errs.append(f"{span}: {side} elbow only {drop:.2f} upper arms below the shoulder (< {need})")
+                if out > ELBOW_OUT_MAX + 1e-6:
+                    errs.append(f"{span}: {side} elbow {out:.2f} out from the shoulder (> {ELBOW_OUT_MAX})")
+            for fr, c, h in BODY_BOXES[1:]:
+                for p in box_corners(ws[fr], c, h):
+                    for on, ofr, oc, oh in frames[0]["furniture"]:
+                        if box_distance(p, ws[ofr], oc, oh) < 0:
+                            errs.append(f"{span}: the {fr} box enters the {on}")
+    info = f"clearance {worst_clear:.2f}"
+    if obstacles:
+        info += f", furniture {worst_obstacle:.2f}"
+    if any(f["reach"] for f in frames):
+        info += f", reach error {worst_reach:.3f}"
+    if arms:
+        info += f", elbow drop {worst_drop:.2f} out {worst_out:+.2f}"
+    return sorted(set(errs)), info
+
+
 # ---------------------------------------------------------------- rbxmx writer
 def num(v):
     s = f"{v:.6f}".rstrip("0").rstrip(".")
@@ -635,7 +1238,14 @@ class Refs:
         return "RBX" + hashlib.md5(f"{self.name}/{self.n}".encode()).hexdigest().upper()
 
 
-def pose_xml(lines, refs, name, pose, children, depth, ease):
+def subtree_keyed(name, children, keyed):
+    return name in keyed or any(subtree_keyed(c, children, keyed) for c in children.get(name, ()))
+
+
+def pose_xml(lines, refs, name, pose, children, depth, ease, keyed=None):
+    """keyed=None writes every pose at Weight 1. Otherwise only the named poses are keyed
+    (Weight 1); their ancestors are written as Weight 0 containers, which Roblox ignores at
+    playback, and every other pose is left out, so a lower-priority track drives it."""
     ind = "  " * depth
     R, p = pose[name]
     style, direction = ease if name == "LowerTorso" else ("Cubic", "InOut")
@@ -648,14 +1258,16 @@ def pose_xml(lines, refs, name, pose, children, depth, ease):
     lines.append(f'{ind}    <CoordinateFrame name="CFrame">{cf}</CoordinateFrame>')
     lines.append(f'{ind}    <token name="EasingDirection">{DIRECTION[direction]}</token>')
     lines.append(f'{ind}    <token name="EasingStyle">{EASE[style]}</token>')
-    lines.append(f'{ind}    <float name="Weight">1</float>')
+    weight = 1 if keyed is None or name in keyed else 0
+    lines.append(f'{ind}    <float name="Weight">{weight}</float>')
     lines.append(f"{ind}  </Properties>")
     for child in children.get(name, ()):
-        pose_xml(lines, refs, child, pose, children, depth + 1, ease)
+        if keyed is None or subtree_keyed(child, children, keyed):
+            pose_xml(lines, refs, child, pose, children, depth + 1, ease, keyed)
     lines.append(f"{ind}</Item>")
 
 
-def to_rbxmx(name, loop, frames):
+def to_rbxmx(name, loop, frames, keyed=None):
     children = {}
     for n, parent in TREE:
         if parent:
@@ -675,7 +1287,7 @@ def to_rbxmx(name, loop, frames):
         lines.append(f'        <float name="Time">{num(f["t"])}</float>')
         lines.append("      </Properties>")
         ease = ("Linear", "InOut") if f["root_ease"] == "Linear" else ("Cubic", "InOut")
-        pose_xml(lines, refs, "HumanoidRootPart", f["pose"], children, 3, ease)
+        pose_xml(lines, refs, "HumanoidRootPart", f["pose"], children, 3, ease, keyed)
         lines.append("    </Item>")
     lines += ["  </Item>", "</roblox>", ""]
     return "\n".join(lines)
@@ -706,6 +1318,17 @@ def main():
         failed |= bool(errs)
         with open(os.path.join(OUT_DIR, name + ".rbxmx"), "w", encoding="utf-8") as fh:
             fh.write(to_rbxmx(name, loop, frames))
+    for name, (build, body, keys) in NPC_ANIMATIONS.items():
+        period, loop, frames = build()
+        errs, info = check_npc(name, body, keys, period, loop, frames)
+        status = "ok" if not errs else "FAIL"
+        print(f"{name:12s} {period:.2f}s loop={str(loop).lower():5s} keys={len(frames):2d}  {body}, {len(keys)} poses"
+              f"  {info}  {status}")
+        for e in errs:
+            print("    " + e)
+        failed |= bool(errs)
+        with open(os.path.join(OUT_DIR, name + ".rbxmx"), "w", encoding="utf-8") as fh:
+            fh.write(to_rbxmx(name, loop, frames, set(keys)))
     if failed:
         sys.exit(1)
 
