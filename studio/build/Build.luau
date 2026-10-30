@@ -120,6 +120,7 @@ end
 -- ---------------------------------------------------------------- full shell
 local F = Kit.Finish
 local Walls, Surfaces, Facade, Furniture = Build.Walls, Build.Surfaces, Build.Facade, Build.Furniture
+local Club = Build.Club
 local PLATE, G = Plan.PLATE, Plan.GLASS_IN
 
 local function rect(r)
@@ -344,40 +345,18 @@ end
 -- lower floor's glass in front of its solid walls (house Glass) and along UMBRA and ECLIPSE, which
 -- are open to it (Plan.TINTED_GLASS, in TintedGlass), fins under the open portal.
 function Systems.Envelope(f)
-	local w = PLATE - G
-	local x0, x1 = Plan.INT_X, Plan.PORTAL_X1
 	local zM, zS, zL, zC = Plan.Z_MAIN, Plan.Z_SOFFIT, Plan.Z_LOWER, Plan.Z_LOWER_CEIL
-	local main = {
-		{ "South", "x", G, -1, G, x0, { cornerA0 = true } },
-		{ "North", "x", w, 1, G, x0, { cornerA0 = true } },
-		{ "West", "y", G, -1, G, w, {} },
-		{ "WingSouth", "x", G, -1, x1, w, { cornerA1 = true } },
-		{ "WingNorth", "x", w, 1, x1, w, { cornerA1 = true } },
-		{ "East", "y", w, 1, G, w, {} },
-	}
-	for _, l in main do
-		Facade.facadeBays(f, "Glass" .. l[1], "Fins" .. l[1],
-			{ axis = l[2], c = l[3], outward = l[4], a0 = l[5], a1 = l[6], origin = G }, zM, zS, zL, zS, l[7])
+	for _, l in Facade.mainLines() do
+		Facade.facadeBays(f, "Glass" .. l.name, "Fins" .. l.name, l, zM, zS, zL, zS, l.opts)
 	end
-	local lower = {
-		{ "LowerSouth", "x", G, -1, G, x0, { noFins = true, cornerA0 = true } },
-		{ "LowerSouthPortal", "x", G, -1, x0, x1, {} },
-		{ "LowerSouthWing", "x", G, -1, x1, w, { noFins = true, cornerA1 = true } },
-		{ "LowerNorth", "x", w, 1, G, x0, { noFins = true, cornerA0 = true } },
-		{ "LowerNorthPortal", "x", w, 1, x0, x1, {} },
-		{ "LowerNorthWing", "x", w, 1, x1, w, { noFins = true, cornerA1 = true } },
-		{ "LowerWest", "y", G, -1, G, w, { noFins = true } },
-		{ "LowerEast", "y", w, 1, G, w, { noFins = true } },
-	}
-	for _, l in lower do
-		l[7].tints = {}
+	for _, l in Facade.lowerLines() do
+		l.opts.tints = {}
 		for _, t in tintedLines() do
-			if t.axis == l[2] and t.c == l[3] then
-				table.insert(l[7].tints, { t.a0, t.a1, F.TintedGlass })
+			if t.axis == l.axis and t.c == l.c then
+				table.insert(l.opts.tints, { t.a0, t.a1, F.TintedGlass })
 			end
 		end
-		Facade.facadeBays(f, "Glass" .. l[1], "Fins" .. l[1],
-			{ axis = l[2], c = l[3], outward = l[4], a0 = l[5], a1 = l[6], origin = G }, zL, zC, zL, zC, l[7])
+		Facade.facadeBays(f, "Glass" .. l.name, "Fins" .. l.name, l, zL, zC, zL, zC, l.opts)
 	end
 end
 
@@ -407,17 +386,39 @@ function Systems.Main(f)
 end
 
 -- Terrace grill at (TERRACE_X, gy), long axis north-south, with its vent and the seating
--- response.
+-- response, at the main floor's tier (Build.Dining's chair and table finishes): Korean chairs,
+-- every other one with a folded throw over its back (Build.Service.blanket; on the east side the
+-- odd places, on the west the even ones: half the chairs); its embers flicker on each client, with
+-- no smoke, which the downdraft vent takes (opts.motion "flicker").
 local function terraceGrill(f, gy)
-	Furniture.grillTable(f, "TerraceGrill_" .. Plan.TERRACE_X .. "_" .. gy, Plan.TERRACE_X, gy, Plan.Z_MAIN,
-		{ rot = true, cover = "vent", seatResponse = true })
+	local Dining = Build.Dining :: any
+	local zM = Plan.Z_MAIN
+	local zTop = zM + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T -- the table's top (Furniture.tableGeometry)
+	local function seat(odd)
+		return function(m, label, x, y, yaw)
+			Furniture.chair(m, "Chair_" .. label, x, y, yaw, zM, zM + Plan.SEAT_Z, zTop, nil, "korean", Dining.CHAIR)
+			if (tonumber(string.sub(label, 2)) % 2 == 1) == odd then
+				Build.Service.blanket(m, x, y, yaw, D.CHAIR_BACK_FRONT, zTop)
+			end
+		end
+	end
+	Furniture.grillTable(f, "TerraceGrill_" .. Plan.TERRACE_X .. "_" .. gy, Plan.TERRACE_X, gy, zM, {
+		rot = true, cover = "vent", seatResponse = true, detail = Dining.TABLE, sides = { seat(true), seat(false) },
+		motion = "flicker",
+	})
 end
 
--- Cabana at (CABANA_X, cy), its posts down to the slab, drapes on its west and east sides
--- hanging to the lawn.
+-- Cabana at (CABANA_X, cy), its posts down to the slab, and its dressing (Build.Service.cabanaDressing:
+-- its drapes tied back to the posts, the low table with drinks and a lantern, floor cushions, the fan).
 local function cabana(f, cy)
-	Furniture.cabana(f, "Cabana_" .. Plan.CABANA_X .. "_" .. cy, Plan.CABANA_X, cy, Plan.Z_MAIN - D.FINISH_T,
-		Plan.Z_MAIN, Plan.Z_MAIN + Plan.LAWN_RISE, { "W", "E" })
+	local zM = Plan.Z_MAIN
+	Furniture.cabana(f, "Cabana_" .. Plan.CABANA_X .. "_" .. cy, Plan.CABANA_X, cy, zM - D.FINISH_T, zM,
+		zM + Plan.LAWN_RISE, {})
+	local m, flush = Kit.chunk("CabanaDressing_" .. Plan.CABANA_X .. "_" .. cy)
+	-- the canopy's underside, as Furniture.cabana hangs it: a fabric's thickness under the band
+	local zCanopy = zM + Plan.CABANA - Plan.CABANA_BAND - D.FABRIC_T
+	Build.Service.cabanaDressing(m, Plan.CABANA_X, cy, zM + Plan.LAWN_RISE, zCanopy)
+	flush(f)
 end
 
 -- The portal's shell, plus the slice's cabana and terrace grill (the grill here with the
@@ -461,13 +462,25 @@ local function vipLevels()
 	return zVip, zVip + Plan.BALUSTRADE_H
 end
 
+-- The glass bar's three glass lines, sized by Club.glassBarLines so their glass meets at the corners (their
+-- plan extents; the heights are each glassLine call's).
+local function barLines()
+	local _, lines = Club.glassBarLines(Plan.Z_LOWER, Plan.Z_LOWER_CEIL)
+	return lines
+end
+
 -- The glass bar's north glass line and its glassLine options (Systems.Lower builds it; Zones.Lower.HwaDetail fits
 -- its parked leaves' pulls, Facade.parkedPanels).
 local function barNorthLine()
-	local bg, bt = Plan.BAR_GLASS, Plan.BAR_GLASS_T
-	return { axis = "x", c = bg[4] - bt / 2, a0 = bg[1], a1 = bg[3], lo = "W", hi = "E" },
-		{ endA0 = true, endA1 = true, mullions = { origin = bg[1], pitch = Plan.BAR_MULLION }, panelSide = -1,
-			stackHi = true }
+	local bg = Plan.BAR_GLASS
+	for _, b in barLines() do
+		if b.line.axis == "x" then
+			return b.line,
+				{ endA0 = true, endA1 = true, mullions = { origin = bg[1], pitch = Plan.BAR_MULLION }, panelSide = -1,
+					stackHi = true }
+		end
+	end
+	error("barNorthLine: Club.glassBarLines has no north line")
 end
 
 function Systems.Lower(f)
@@ -520,18 +533,9 @@ function Systems.Lower(f)
 		{ dn[1], dn[2] + t, dn[1] + t, dn[4] - t }, { dn[3] - t, dn[2] + t, dn[3], dn[4] - t } } do
 		Kit.box(pit, "RimRiser", r[1], r[2], zStep, r[3], r[4], zL, F.EclipseFloor)
 	end
-	-- the rim rail stands on the step just inside the rim
-	local sd = D.SHOE_D / 2
-	local cxm, cym = (dn[1] + dn[3]) / 2, (dn[2] + dn[4]) / 2
-	for _, s in Plan.PIT_RAILS do
-		local ax, ay, bx, by = s[1], s[2], s[3], s[4]
-		if ax == bx then
-			local x = ax + (ax < cxm and sd or -sd)
-			Facade.balustrade(pit, "RimRail", x, ay, x, by, zStep, zL + Plan.BALUSTRADE_H)
-		else
-			local y = ay + (ay < cym and sd or -sd)
-			Facade.balustrade(pit, "RimRail", ax, y, bx, y, zStep, zL + Plan.BALUSTRADE_H)
-		end
+	-- the rim rail stands on the step just inside the rim, one run per stretch between openings
+	for _, pts in Club.pitRailLines() do
+		Facade.balustradeRun(pit, "RimRail", pts, zStep, zL + Plan.BALUSTRADE_H)
 	end
 	-- the pit's floor, steps and rim rail: structure, locked
 	Kit.structural(pit)
@@ -541,13 +545,8 @@ function Systems.Lower(f)
 	local v = Plan.VIP_LEDGE
 	local zVip, zRail = vipLevels()
 	Kit.box(vip, "Ledge", v[1], v[2], z0, v[3], v[4], zVip, F.EclipseFloor)
-	for _, r in Plan.VIP_RAILS do
-		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
-		if r[3] - r[1] < r[4] - r[2] then
-			Facade.balustrade(vip, "Rail", cx, r[2], cx, r[4], zL, zRail)
-		else
-			Facade.balustrade(vip, "Rail", r[1], cy, r[3], cy, zL, zRail)
-		end
+	for _, pts in Club.vipRailLines() do
+		Facade.balustradeRun(vip, "Rail", pts, zL, zRail)
 	end
 	-- a raised floor and its guards: structure, locked (the rail strips are their own chunk, unlocked)
 	Kit.structural(vip)
@@ -612,13 +611,16 @@ function Systems.Lower(f)
 	flushRooms(f)
 	-- glass bar: glass on three sides to the ceiling, double glass door with both leaves parked
 	-- inside beside the opening
-	local bg, bt = Plan.BAR_GLASS, Plan.BAR_GLASS_T
+	-- (Club.glassBarLines sizes the three lines so their glass meets at the corners)
+	local bg = Plan.BAR_GLASS
 	local bar = Kit.folder(f, "GlassBar")
 	local northLine, northOpts = barNorthLine()
 	Facade.glassLine(bar, "GlassNorth", northLine, z0, zC, zL, { Plan.BAR_DOOR }, northOpts)
-	for _, side in { { "GlassWest", bg[1] + bt / 2 }, { "GlassEast", bg[3] - bt / 2 } } do
-		Facade.glassLine(bar, side[1], { axis = "y", c = side[2], a0 = bg[2], a1 = bg[4] - bt, lo = "S", hi = "N" },
-			z0, zC, zL, {}, { mullions = { origin = bg[2], pitch = Plan.BAR_MULLION }, panelSide = -1 })
+	for _, b in barLines() do
+		if b.line.axis == "y" then
+			Facade.glassLine(bar, b.name, b.line, z0, zC, zL, {},
+				{ mullions = { origin = bg[2], pitch = Plan.BAR_MULLION }, panelSide = -1 })
+		end
 	end
 	-- ceilings: a finish skin under the slab per zone
 	local ceil, flushCeil = Kit.chunk("Ceilings")
@@ -770,7 +772,6 @@ end
 
 -- ---------------------------------------------------------------- fit-out
 local Fitout = Build.Fitout
-local Club = Build.Club
 local Zones = { Main = {}, EastWing = {}, Portal = {}, Lower = {} } -- Zones[system][zone](folder)
 
 -- The host desk's rect and top, against the core east of the core door.
@@ -785,7 +786,9 @@ local function djConsole()
 end
 
 -- Entrance hall: host desk and wordmarks, DJ monolith, walkable water channels with their
--- stone cubes, standing tables.
+-- stone cubes, standing tables; then phase 5c3's hall and host side (Build/Hall: the waiting
+-- lounge, meat fridge, coffee bar, living and wine walls, head planters, vase plinths, seokdeung,
+-- the hanji field with the moon, the hanji lantern).
 function Zones.Main.Hall(f)
 	local zM = Plan.Z_MAIN
 	-- host desk against the core east of the core door, brass line and wordmark on its front
@@ -834,10 +837,12 @@ function Zones.Main.Hall(f)
 			flush(f)
 		end
 	end
+	Build.Hall.build(f)
 end
 
--- Lounge: two groups of facing low sofas across an oak table with a lamp, and the bare tree
--- on its plinth between them.
+-- Lounge: a group of facing low sofas across an oak table with a lamp on a rug, at each of
+-- Plan.LOUNGE_Y (one: the restroom block stands where the north group was), and the bare tree on
+-- its plinth north of it.
 function Zones.Main.Lounge(f)
 	local zM = Plan.Z_MAIN
 	local backs = { "W", "E" } -- each sofa's back on the group's outer side
@@ -855,6 +860,13 @@ function Zones.Main.Lounge(f)
 		local zTable = zM + Plan.LOUNGE_TABLE_H
 		Fitout.loungeTable(m, { tx[1], ty - th, tx[2], ty + th }, zM, zTable)
 		Fitout.lamp(m, (tx[1] + tx[2]) / 2, ty + th - D.LAMP_INSET, zTable)
+		-- the rug under the whole group, as the waiting lounge's (Build/Hall)
+		local sx = Plan.LOUNGE_SOFA_X
+		local rug = Instance.new("Model")
+		rug.Name = "Rug"
+		Fitout.rug(rug, (sx[#sx][2] - sx[1][1]) / 2, zM, { field = F.MainSeat, band = F.Upholstery, line = F.RugLine })
+		Fitout.place(rug, (sx[1][1] + sx[#sx][2]) / 2, ty, 0)
+		rug.Parent = m
 		flush(f)
 	end
 	local m, flush = Kit.chunk("LoungeTree")
@@ -935,11 +947,18 @@ end
 -- The open kitchen's layout: zTop, zWall (work tops, counter wall); xWall (the east wall's
 -- inside face); clip(r) (a footprint stopped at that face and at the parked door leaf); pass;
 -- line (the west counter), with cx, cy its centre and a0..a1 the run of its units, each
--- {name, b0, b1, plate} (the appliance's span along the line and its plate); isl, ix, iy, sink,
--- tap (the island, its centre, the sink cut and the tap block); butcher, butcherFront, zCase
--- (the display case, the side it faces and its body's top); shelves, each {rect, z0, z1},
--- from the lowest; back (the upstand between the west facade and the kitchen, standing inside
--- the mullions).
+-- {name, b0, b1, plate, stock} (the appliance's span along the line, its plate, and on the
+-- stockpot range stock = true), and bays, the fridge bays either side {a0, a1}; isl, ix, iy
+-- (the island and its centre); block (the butcher block over its south half); dish, racks (the
+-- dishwasher along its north edge and the rack stacks at its ends), sink, tap (the sink cut,
+-- long along plan x, between the dishwasher and the island's middle, and the tap block);
+-- butcher, butcherFront, zCase (the display case, the side it faces and its body's top);
+-- shelves, each {rect, z0, z1}, from the lowest (the pantry); zClear (the underside of
+-- anything hung over a walkway: above head height, as the lowest shelf); walkIn {y0, y1} (the
+-- walk-in door's frame on the east wall, WALKIN_GAP north of the counter-wall piece) and
+-- handSink {y0, y1} (between the walk-in's parked leaf and the kitchen door); printer (the
+-- ticket printer on the pass); back (the upstand between the west facade and the kitchen,
+-- standing inside the mullions).
 local function kitchenLayout()
 	local K = {}
 	local zM = Plan.Z_MAIN
@@ -960,53 +979,96 @@ local function kitchenLayout()
 	local w = Plan.KITCHEN_WEST
 	local line = { w[1], south[1][4], w[3], K.pass[2] }
 	K.line = line
-	-- the appliances centred along the west counter, LINE_UNIT each
-	local names = { "Griddle", "Range", "Griddle" }
+	-- the appliances centred along the west counter, LINE_UNIT each, from the south (the user's answer)
+	local names = { "Griddle", "Range", "Range", "Griddle" }
+	assert(#names == D.LINE_UNITS, "kitchenLayout: the line's units and Kit.Detail.LINE_UNITS disagree")
 	local u = D.LINE_UNIT
 	K.cx, K.cy = (line[1] + line[3]) / 2, (line[2] + line[4]) / 2
 	K.a0, K.a1 = K.cy - #names * u / 2, K.cy + #names * u / 2
 	K.units = {}
+	local ranges = 0
 	for i, name in names do
 		local b0 = K.a0 + (i - 1) * u
-		table.insert(K.units, { name = name, b0 = b0, b1 = b0 + u, plate = Fitout.plate(line, "E", b0, b0 + u) })
+		if name == "Range" then
+			ranges += 1
+		end
+		table.insert(K.units, {
+			name = name, b0 = b0, b1 = b0 + u, plate = Fitout.plate(line, "E", b0, b0 + u),
+			stock = name == "Range" and ranges == 2, -- the second range carries the stockpots (H6)
+		})
 	end
-	-- the sink centred in the island's top, the tap block on the basin's east edge
+	K.bays = { { line[2], K.a0 }, { K.a1, line[4] } }
+	-- the island: the butcher block over its south half; along its north edge the dishwasher between
+	-- two rack stacks; the sink between the dishwasher and the island's middle
 	local isl = Plan.KITCHEN_ISLAND
 	local ix, iy = (isl[1] + isl[3]) / 2, (isl[2] + isl[4]) / 2
 	K.isl, K.ix, K.iy = isl, ix, iy
-	K.sink = { ix - D.SINK_W / 2, iy - D.SINK_L / 2, ix + D.SINK_W / 2, iy + D.SINK_L / 2 }
-	K.tap = { K.sink[3], iy - D.TAP / 2, K.sink[3] + D.TAP, iy + D.TAP / 2 }
+	local bi = D.BUTCHER_BLOCK_IN
+	K.block = { isl[1] + bi, isl[2] + bi, isl[3] - bi, iy - bi }
+	local dy1 = isl[4] - D.DISH_IN
+	local dy0 = dy1 - D.DISH_D
+	local rx0, rx1 = isl[1] + D.DISH_IN, isl[3] - D.DISH_IN
+	K.racks = {
+		{ rx0, dy1 - D.DISH_RACK_S, rx0 + D.DISH_RACK_S, dy1 },
+		{ rx1 - D.DISH_RACK_S, dy1 - D.DISH_RACK_S, rx1, dy1 },
+	}
+	K.dish = { rx0 + D.DISH_RACK_S + D.DISH_GAP, dy0, rx1 - D.DISH_RACK_S - D.DISH_GAP, dy1 }
+	local sy = (iy + dy0) / 2
+	K.sink = { ix - D.SINK_L / 2, sy - D.SINK_W / 2, ix + D.SINK_L / 2, sy + D.SINK_W / 2 }
+	K.tap = { K.sink[3], sy - D.TAP / 2, K.sink[3] + D.TAP, sy + D.TAP / 2 }
 	K.butcher, K.butcherFront, K.zCase = rect(Plan.BUTCHER), "S", zM + D.BUTCHER_BODY_H
+	K.zClear = zM + Plan.AVATAR_H + D.WALL_SHELF_CLEAR
 	-- two wall shelves on the east wall's inside face, from the kitchen's south end to the door
 	K.shelves = {}
 	for i = 1, 2 do
-		local z = zM + Plan.AVATAR_H + D.WALL_SHELF_CLEAR + (i - 1) * D.WALL_SHELF_STEP
+		local z = K.zClear + (i - 1) * D.WALL_SHELF_STEP
 		table.insert(K.shelves, { rect = { xWall - D.WALL_SHELF_D, k[2], xWall, d[1] }, z0 = z, z1 = z + D.WALL_SHELF_T })
 	end
+	-- the walk-in door north of the counter-wall piece, its leaf parked north of it; the hand sink
+	-- centred between the leaf and the kitchen door
+	local wy0 = 0
+	for _, r in south do
+		if r[3] >= xWall then
+			wy0 = math.max(wy0, r[4])
+		end
+	end
+	wy0 += D.WALKIN_GAP
+	K.walkIn = { wy0, wy0 + D.WALKIN_W }
+	local leafEnd = K.walkIn[2] + D.WALKIN_W - 2 * D.WALKIN_FRAME_W
+	local hm = (leafEnd + d[1]) / 2
+	K.handSink = { hm - D.HAND_SINK_W / 2, hm + D.HAND_SINK_W / 2 }
+	-- the ticket printer at the pass's east end, inside the gantry's east post
+	local px1 = K.pass[3] - D.GANTRY_IN - D.GANTRY_W - D.PRINTER_GAP
+	local pm = (K.pass[2] + K.pass[4]) / 2
+	K.printer = { px1 - D.PRINTER_W, pm - D.PRINTER_D / 2, px1, pm + D.PRINTER_D / 2 }
 	local b = Plan.KITCHEN_BACK
 	K.back = { b[1] + D.MULLION_D / 2, b[2], b[3], b[4] }
 	return K
 end
 
--- Open kitchen (F4): the kitchen raft; stainless counters on their plan footprints with work
--- tops at COUNTER_Z: the west counter as the cooking line (griddles and a range set in its
--- top, knob rails and doors under them, fridge doors either side) under a trough hood hung
--- from the raft, the island with its sink and doors on its west and east faces, the pass open
--- to north dining above its top; the glass butcher case facing the hall between the
--- KITCHEN_COUNTER_H counter-wall pieces; a stainless upstand filling the strip between the west
--- facade and the kitchen up to KITCHEN_COUNTER_H, one part so its faces are flat (it closes
--- the strip behind the lounge sofas); two wall shelves above head height on the east
--- wall's inside face, south of its door. Where footprints overlap, the counter wall and the
--- pass keep the corners and the west counter runs between them; nothing passes the east
--- wall's inside face, and a counter that meets the wall where its door leaf is parked
--- (Systems.Main) stops at the leaf. The layout comes from kitchenLayout, shared with the
--- kitchen's props.
+-- Open kitchen (F4, H1-H6): the kitchen raft; stainless counters on their plan footprints with
+-- work tops at COUNTER_Z: the west counter as the cooking line (griddle, range, stockpot range,
+-- griddle set in its top with burners, a grease lip, knob rails, knobs and doors under them,
+-- fridge doors with displays either side) under a trough hood hung from the raft, the island
+-- (the butcher block with its knife block over its south half; the dish pit's dishwasher, rack
+-- stacks and sink over its north half) with doors on its west and east faces, the pass open to
+-- north dining above its top with its heat-lamp gantry, ticket rail and printer; the glass
+-- butcher case facing the hall between the KITCHEN_COUNTER_H counter-wall pieces with the meat
+-- rail over the aisle behind it; a stainless upstand filling the strip between the west facade
+-- and the kitchen up to KITCHEN_COUNTER_H, one part so its faces are flat (it closes the strip
+-- behind the lounge sofas); on the east wall's inside face the two pantry shelves above head
+-- height south of its door, the walk-in door with its strip curtain and parked leaf, and the
+-- hand sink; the pot rack over the island. Where footprints overlap, the counter wall and the
+-- pass keep the corners and the west counter runs between them; nothing passes the east wall's
+-- inside face, and a counter that meets the wall where its door leaf is parked (Systems.Main)
+-- stops at the leaf. The layout comes from kitchenLayout, shared with the kitchen's props.
 function Zones.Main.Kitchen(f)
+	local Service = Build.Service
 	local zM = Plan.Z_MAIN
 	local K = kitchenLayout()
 	local zTop, zWall = K.zTop, K.zWall
 	local zKick, zUnder = zM + D.KICK_H, zTop - D.TOP_T
-	local line, cx, cy, a0, a1 = K.line, K.cx, K.cy, K.a0, K.a1
+	local line, cx, cy = K.line, K.cx, K.cy
 	zoneRaft(f, "Kitchen", Plan.KITCHEN_RAFT)
 	-- cooking line: the appliances centred along the west counter, fridge doors in the bays
 	-- either side
@@ -1019,9 +1081,10 @@ function Zones.Main.Kitchen(f)
 	for _, unit in K.units do
 		Fitout.appliance(m, unit.name, line, "E", unit.b0, unit.b1, zM, zTop)
 	end
-	for _, bay in { { line[2], a0 }, { a1, line[4] } } do
+	for _, bay in K.bays do
 		Fitout.doors(m, "FridgeDoor", line, "E", bay[1], bay[2], zKick, zUnder - D.SEAM_W, P.Stainless)
 	end
+	Service.lineFittings(m, line, K.units, K.bays, zTop, zKick, zUnder - D.SEAM_W)
 	flush(f)
 	-- the trough hood over the appliances, its hangers under the raft's west fascia where the
 	-- hood's centreline lies west of the raft
@@ -1029,7 +1092,7 @@ function Zones.Main.Kitchen(f)
 	local hx = math.max(cx, Plan.KITCHEN_RAFT[1] + D.FASCIA_T / 2)
 	Fitout.troughHood(m, cx, cy, zTop + D.TROUGH_CLEAR, hx, Plan.Z_RAFT)
 	flush(f)
-	-- island: the sink centred in its top with the tap block on the basin's east edge
+	-- island: the sink in its north half with the tap block on the basin's east end
 	m, flush = Kit.chunk("Island")
 	local isl, sink, tap = K.isl, K.sink, K.tap
 	Fitout.counter(m, "Island", isl, zM, zTop, P.Stainless, {
@@ -1044,13 +1107,26 @@ function Zones.Main.Kitchen(f)
 		Fitout.doors(m, "Door", isl, side, isl[2], isl[4], zKick, zUnder - D.SEAM_W, P.Stainless)
 	end
 	flush(f)
-	-- pass: panel seams on its dining face
+	m, flush = Kit.chunk("ButcherBlock")
+	Service.butcherBlock(m, K.block, zTop)
+	flush(f)
+	m, flush = Kit.chunk("DishPit")
+	Service.dishPit(m, K.dish, K.racks, zTop)
+	flush(f)
+	m, flush = Kit.chunk("PotRack")
+	Service.potRack(m, isl, K.zClear, Plan.Z_RAFT)
+	flush(f)
+	-- pass: panel seams on its dining face; the gantry, ticket rail and printer on it
 	m, flush = Kit.chunk("Pass")
 	Fitout.counter(m, "Pass", K.pass, zM, zTop, P.Stainless, { kick = { S = true, N = true }, seams = { N = true } })
+	Service.pass(m, K.pass, zTop, K.printer)
 	flush(f)
-	-- butcher display facing the hall, between the counter-wall pieces
+	-- butcher display facing the hall, between the counter-wall pieces; the meat rail behind it
 	m, flush = Kit.chunk("ButcherDisplay")
 	Fitout.displayCase(m, K.butcher, K.butcherFront, zM, K.zCase, zWall)
+	flush(f)
+	m, flush = Kit.chunk("MeatRail")
+	Service.meatRail(m, K.butcher, K.zClear, Plan.Z_RAFT)
 	flush(f)
 	for _, r in Plan.KITCHEN_SOUTH do
 		local c = K.clip(r)
@@ -1070,44 +1146,88 @@ function Zones.Main.Kitchen(f)
 		Kit.box(m, "WallShelf", r[1], r[2], s.z0, r[3], r[4], s.z1, P.Stainless)
 	end
 	flush(f)
+	m, flush = Kit.chunk("WalkIn")
+	Service.walkIn(m, K.xWall, K.walkIn[1], K.walkIn[2], zM, zM + D.WALKIN_H)
+	flush(f)
+	m, flush = Kit.chunk("HandSink")
+	Service.handSink(m, K.xWall, K.handSink[1], K.handSink[2], zTop)
+	flush(f)
 end
 
--- Terrace: every terrace grill but the slice's (Systems.Portal).
+-- The hall's water (K2): a ripple sheet over each channel (Build.Service.ripples).
+function Zones.Main.Water(f)
+	Build.Service.ripples(f)
+end
+
+-- Terrace: every terrace grill but the slice's (Systems.Portal); a patio heater at each of
+-- Plan.HEATERS; and a string of lights over each terrace grill's row from glass line to glass
+-- line, its one real light over the grill (Build.Service.lightString).
 function Zones.Portal.Terrace(f)
+	local Service = Build.Service
 	for i, t in Tables.terrace() do
 		if i > 1 then
 			terraceGrill(f, t[2])
 		end
 	end
+	for _, h in Plan.HEATERS do
+		local m, flush = Kit.chunk("Heater_" .. h[2])
+		Service.heater(m, h[1], h[2], Plan.Z_MAIN)
+		flush(f)
+	end
+	for _, t in Tables.terrace() do
+		local m, flush = Kit.chunk("LightString_" .. t[2])
+		Service.lightString(m, t[2], t[1])
+		flush(f)
+	end
 end
 
--- Lawn: every cabana but the slice's (Systems.Portal).
+-- Lawn: every cabana but the slice's (Systems.Portal), and the low game table with its floor
+-- cushions at Plan.GAME_TABLE.
 function Zones.Portal.Lawn(f)
 	for _, cy in Plan.CABANA_Y do
 		if cy ~= Plan.CABANA_Y[1] then
 			cabana(f, cy)
 		end
 	end
+	local m, flush = Kit.chunk("GameTable")
+	local g = Plan.GAME_TABLE
+	Build.Service.gameTable(m, g[1], g[2], Plan.Z_MAIN + Plan.LAWN_RISE)
+	flush(f)
 end
 
--- Garden (F8, F10): in each planter bay a board-formed concrete trough with low grass and one
--- multi-stem angular tree (Bark stems, Foliage tips, its own seed per bay; segments that
--- start below head height collide, the rest are decor); at each open end a row of oak loungers
--- and a long dark-stone bench, their backs toward the portal's middle, facing out.
+-- Garden (F8, F10, J4): in each planter bay a board-formed concrete trough with low grass and
+-- one multi-stem angular tree (Bark stems, Foliage tips, its own seed per bay; segments that start
+-- below head height collide, the rest are decor; its canopy sways), except the pine bays
+-- (Plan.PINE_BAYS), which grow a pine, and the herb bay (Plan.HERB_BAY), which keeps its tree in an
+-- oak-edged herb box; at each open end a row of very rich oak loungers (Build.Service.lounger) with
+-- two umbrellas in the gaps after the UMBRELLA_GAPS loungers and a long dark-stone bench, their backs
+-- toward the portal's middle, facing out; on each end's balustrade a lean rail; and the telescopes
+-- (Plan.TELESCOPES), looking out of the nearer end.
 function Zones.Portal.Garden(f)
+	local Service = Build.Service
 	local zM = Plan.Z_MAIN
 	local zRim = zM + Plan.PLANTER_H
 	local zGrass = zRim - D.PLANTER_GRASS_DROP
+	local collide = zM + Plan.AVATAR_H
 	for i, r in Plan.PLANTER_BAYS do
 		local m, flush = Kit.chunk("Planter_" .. r[2])
 		Fitout.trough(m, rect(r), zM, zRim, zGrass, P.Concrete, P.Lawn)
-		Fitout.tree(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zGrass, {
-			height = D.PLANTER_TREE_H, trunk = D.PLANTER_TREE_TRUNK, stems = D.PLANTER_TREE_STEMS,
-			levels = D.PLANTER_TREE_LEVELS, lean = D.PLANTER_TREE_LEAN, kink = D.PLANTER_TREE_KINK,
-			branch = D.PLANTER_TREE_BRANCH, branchLen = D.PLANTER_TREE_BRANCH_LEN, taper = D.PLANTER_TREE_TAPER,
-			seed = D.PLANTER_TREE_SEED + i, finish = P.Bark, collideBelow = zM + Plan.AVATAR_H,
-			foliage = { finish = P.Foliage, size = D.FOLIAGE },
-		})
+		local x, y = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+		-- PINE_BAYS and HERB_BAY are render_plan.py's 0-based bay indices: Luau's bay i is index i - 1
+		if table.find(Plan.PINE_BAYS, i - 1) then
+			Service.pine(m, x, y, zGrass, D.PLANTER_TREE_SEED + i, collide)
+		else
+			Fitout.tree(m, x, y, zGrass, {
+				height = D.PLANTER_TREE_H, trunk = D.PLANTER_TREE_TRUNK, stems = D.PLANTER_TREE_STEMS,
+				levels = D.PLANTER_TREE_LEVELS, lean = D.PLANTER_TREE_LEAN, kink = D.PLANTER_TREE_KINK,
+				branch = D.PLANTER_TREE_BRANCH, branchLen = D.PLANTER_TREE_BRANCH_LEN, taper = D.PLANTER_TREE_TAPER,
+				seed = D.PLANTER_TREE_SEED + i, finish = P.Bark, collideBelow = collide,
+				foliage = { finish = P.Foliage, size = D.FOLIAGE }, sway = true,
+			})
+		end
+		if i - 1 == Plan.HERB_BAY then
+			Service.herbs(m, rect(r), zGrass)
+		end
 		flush(f)
 	end
 	-- a row at the north end faces north (yaw 0) with its backs on the south side, and the
@@ -1119,11 +1239,19 @@ function Zones.Portal.Garden(f)
 		return "N", 180
 	end
 	local h = Plan.LOUNGER_HALF
+	local lx = Plan.LOUNGER_X
 	for _, row in Plan.LOUNGER_ROWS do
 		local back, yaw = facing(row)
-		for _, x in Plan.LOUNGER_X do
+		for _, x in lx do
 			local m, flush = Kit.chunk("Lounger_" .. x .. "_" .. row[1])
-			Fitout.lounger(m, { x - h, row[1], x + h, row[2] }, back, zM, zM + D.LOUNGER_Z + D.CUSHION_T, zM + D.LOUNGER_BACK_H, yaw)
+			Service.lounger(m, { x - h, row[1], x + h, row[2] }, back, zM, zM + D.LOUNGER_Z + D.CUSHION_T,
+				zM + D.LOUNGER_BACK_H, yaw)
+			flush(f)
+		end
+		for _, g in D.UMBRELLA_GAPS do
+			local ux = (lx[g] + lx[g + 1]) / 2
+			local m, flush = Kit.chunk("Umbrella_" .. ux .. "_" .. row[1])
+			Service.umbrella(m, ux, (row[1] + row[2]) / 2, zM)
 			flush(f)
 		end
 	end
@@ -1132,6 +1260,16 @@ function Zones.Portal.Garden(f)
 		local _, yaw = facing(row)
 		local m, flush = Kit.chunk("Bench_" .. row[1])
 		Fitout.bench(m, { bx[1], row[1], bx[2], row[2] }, zM, zM + Plan.SEAT_Z, yaw, P.BlackStone)
+		flush(f)
+	end
+	for _, r in Plan.LEAN_RAILS do
+		local m, flush = Kit.chunk("LeanRail_" .. r[2])
+		Service.leanRail(m, r, zM)
+		flush(f)
+	end
+	for _, t in Plan.TELESCOPES do
+		local m, flush = Kit.chunk("Telescope_" .. t[1] .. "_" .. t[2])
+		Service.telescope(m, t[1], t[2], zM, if t[2] < PLATE / 2 then -1 else 1)
 		flush(f)
 	end
 end
@@ -3114,7 +3252,6 @@ end
 -- service bar (Fitout.block, white strip on its front) with its stools and back-bar; the coat-check
 -- counter and the security podium; then the light rig and club detail (clubRig).
 function Zones.Lower.Eclipse(f)
-	local w = D.GLOW_W / 2
 	local m, flush = Kit.chunk("DjPlatform")
 	local zP, console, zConsole = clubConsole()
 	local p = inMullions(Plan.DJ_PLATFORM)
@@ -3138,12 +3275,13 @@ function Zones.Lower.Eclipse(f)
 		flush(f)
 	end
 	m, flush = Kit.chunk("VipRailStrips")
-	for _, r in Plan.VIP_RAILS do
-		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
-		local z1 = zRail + D.DIFFUSER_T
-		local q = r[3] - r[1] < r[4] - r[2] and { cx - w, r[2], cx + w, r[4] } or { r[1], cy - w, r[3], cy + w }
-		local strip = Kit.box(m, "RailStrip", q[1], q[2], zRail, q[3], q[4], z1, P.LedWhite, { decor = true })
-		Kit.light(strip, "RailStrip")
+	for _, pts in Club.vipRailLines() do
+		local r = Club.vipStripRun(pts, zRail)
+		for _, strip in Kit.run(m, r.name, r.points, r.section, r.finish, r.opts) do
+			if strip.Name == r.name then
+				Kit.light(strip, "RailStrip")
+			end
+		end
 	end
 	flush(f)
 	lowerBar(f, "ServiceBar", lowerBars().Service)
@@ -3422,6 +3560,7 @@ Build.ZONES = {
 	{ "Lower", "HwaCeiling" }, { "Lower", "Eclipse" }, { "Lower", "Umbra" },
 	{ "Main", "Restrooms" }, { "Lower", "Restrooms" }, { "Main", "Lobby" }, { "Lower", "Lobby" }, { "Main", "Stair" },
 	{ "Main", "Architecture" },
+	{ "Main", "Water" },
 }
 
 function Build.zone(root, system, name)
@@ -3461,34 +3600,43 @@ function PropZones.EastWing.Dining(f)
 	settings(f, Tables.wing())
 end
 
--- Terrace: the settings of every terrace grill, the slice's (in Portal) included.
+-- Terrace: the settings of every terrace grill, the slice's (in Portal) included, as the main
+-- floor's (Build.Dining.SETTING), each with its number plate, numbered on from the main floor's
+-- indoor grill places.
 function PropZones.Portal.Terrace(f)
-	settings(f, Tables.terrace(), true)
+	local Dining = Build.Dining :: any
+	local n = Dining.placeCount()
+	for _, t in Tables.terrace() do
+		local m, flush = Kit.chunk("TableSetting_" .. t[1] .. "_" .. t[2])
+		Props.tableSetting(m, Furniture.tableGeometry(t[1], t[2], Plan.Z_MAIN, { rot = true }), Dining.SETTING)
+		n += 1
+		Dining.numberPlate(m, n)
+		flush(f)
+	end
 end
 
--- Hall: the DJ's two decks and mixer centred on the console, a menu stack centred on the
--- host desk.
+-- Hall: the DJ's two decks and mixer centred on the console; the host desk's top, the meat
+-- fridge's trays, the coffee bar's kit, the wine wall's bottles, the lotus and the vases
+-- (Build/Hall).
 function PropZones.Main.Hall(f)
 	local _, c, zc = djConsole()
 	local m, flush = Kit.chunk("DjGear")
 	Props.djGear(m, (c[1] + c[3]) / 2, (c[2] + c[4]) / 2, zc)
 	flush(f)
-	local hd, zd = hostDesk()
-	m, flush = Kit.chunk("Menus")
-	Props.menus(m, (hd[1] + hd[3]) / 2, (hd[2] + hd[4]) / 2, zd)
-	flush(f)
+	Build.Hall.props(f)
 end
 
--- Kitchen (kitchenLayout), one chunk per object: on the range two pans side by side along the
--- line, on each griddle a pan and two meat slices (beef on the first, pork on the last), pan
--- handles toward the cook (east); on the island a cutting board in each quarter beside the
--- sink, a knife on its far half and two pieces of food on its near half; in the cooking
--- line's south bay a utensil crock and seasoning tins, in its north bay a tray of food and
--- tongs; along the pass gastronorm trays of food with bowl stacks at both ends; on the lower
--- wall shelf plate stacks at its south end, then bottles, and bottles along the upper one,
--- soju and beer alternately; in the butcher case trays of beef and pork cuts on its floor in
--- front of the shelf and on the shelf.
+-- Kitchen (kitchenLayout), one chunk per object: on the first range two pans side by side along
+-- the line on its burners, on the second two steaming stockpots (H6), on each griddle a pan and two
+-- meat slices (beef on the first, pork on the last), pan handles toward the cook (east); on the
+-- butcher block a cut of each meat (H5); on each dish rack stack plate stacks (H4); in the cooking
+-- line's south bay a utensil crock and seasoning tins, in its north bay a tray of food and tongs;
+-- along the pass between the gantry's posts and the printer gastronorm trays of food with bowl
+-- stacks at both ends; the pantry (H3) on the wall shelves: onggi jars of gochujang and doenjang
+-- along the lower one, rice sacks and seasoning tins on the upper one; in the butcher case trays
+-- of beef and pork cuts on its floor in front of the shelf and on the shelf.
 function PropZones.Main.Kitchen(f)
+	local Service = Build.Service
 	local K = kitchenLayout()
 	local zTop = K.zTop
 	local foods = { P.Beef, P.Pork, P.Greens, P.Kimchi }
@@ -3496,14 +3644,19 @@ function PropZones.Main.Kitchen(f)
 		return foods[(i - 1) % #foods + 1]
 	end
 	local zPlate = zTop - D.RECESS -- appliance plates (Fitout.appliance)
+	local zBurner = zPlate + D.RANGE_BURNER_H -- a range's burners (Service.lineFittings)
 	for i, u in K.units do
 		local m, flush = Kit.chunk(u.name .. "_" .. i)
 		local p = u.plate
 		local px = (p[1] + p[3]) / 2
 		local ys = Props.spread(p[2], p[4], 2)
-		if u.name == "Range" then
+		if u.stock then
 			for _, y in ys do
-				Props.pan(m, px, y, zPlate, 0)
+				Service.stockpot(m, px, y, zBurner)
+			end
+		elseif u.name == "Range" then
+			for _, y in ys do
+				Props.pan(m, px, y, zBurner, 0)
 			end
 		else
 			Props.pan(m, px, ys[1], zPlate, 0)
@@ -3513,22 +3666,25 @@ function PropZones.Main.Kitchen(f)
 		end
 		flush(f)
 	end
-	local isl, sink = K.isl, K.sink
-	for i, by in { (isl[2] + sink[2]) / 2, (sink[4] + isl[4]) / 2 } do
-		for j, bx in Props.spread(isl[1], isl[3], 2) do
-			local m, flush = Kit.chunk("Board_" .. bx .. "_" .. by)
-			local zb = Props.board(m, bx, by, zTop, 0)
-			local q = D.BOARD_W / 2 / 2 -- the middle of the board's far and near halves
-			Props.knife(m, bx, by + q, zb, (j - 1) * 180)
-			for k, fx in Props.spread(bx - D.BOARD_L / 2, bx + D.BOARD_L / 2, 2) do
-				Props.cut(m, fx, by - q, zb, Props.alternate(k) * D.CUT_YAW, k == 1 and food(i + j - 1) or P.Greens)
-			end
-			flush(f)
+	local block = K.block
+	local m, flush = Kit.chunk("ButcherBlockCuts")
+	local zb = zTop + D.BUTCHER_BLOCK_H
+	local by = (block[2] + block[4]) / 2
+	for j, x in Props.spread(block[1], block[3], 2) do
+		Props.cut(m, x, by, zb, Props.alternate(j) * D.CUT_YAW, j == 1 and P.Beef or P.Pork)
+	end
+	flush(f)
+	m, flush = Kit.chunk("DishRackPlates")
+	local zr = zTop + D.DISH_RACK_STACK * D.DISH_RACK_H
+	for _, r in K.racks do
+		for _, c in Props.row(r, D.DISH_PLATE_STACKS) do
+			Props.plateStack(m, c[1], c[2], zr)
 		end
 	end
+	flush(f)
 	local line = K.line
 	local lx = (line[1] + line[3]) / 2
-	local m, flush = Kit.chunk("LineTools_South")
+	m, flush = Kit.chunk("LineTools_South")
 	for i, y in Props.spread(line[2], K.a0, D.LINE_TOOL_CELLS) do
 		if i == 1 then
 			Props.crock(m, lx, y, zTop)
@@ -3543,7 +3699,9 @@ function PropZones.Main.Kitchen(f)
 	Props.tongs(m, lx, ys[2], zTop, 90)
 	flush(f)
 	m, flush = Kit.chunk("PassService")
-	local slots, yaw = Props.row(K.pass, D.PASS_SLOTS)
+	local pass = K.pass
+	local service = { pass[1] + D.GANTRY_IN + D.GANTRY_W, pass[2], K.printer[1] - D.PRINTER_GAP, pass[4] }
+	local slots, yaw = Props.row(service, D.PASS_SLOTS)
 	for i, c in slots do
 		if i <= D.PASS_BOWL_SLOTS or i > #slots - D.PASS_BOWL_SLOTS then
 			Props.bowlStack(m, c[1], c[2], zTop)
@@ -3552,21 +3710,22 @@ function PropZones.Main.Kitchen(f)
 		end
 	end
 	flush(f)
-	for i, s in K.shelves do
-		m, flush = Kit.chunk("ShelfContents_" .. i)
-		local r, n = s.rect, D.UPPER_BOTTLES
-		if i == 1 then
-			local stacks = { r[1], r[2], r[3], r[2] + D.SHELF_STACKS * D.SHELF_CELL }
-			for _, c in Props.row(stacks, D.SHELF_STACKS) do
-				Props.plateStack(m, c[1], c[2], s.z1)
-			end
-			r, n = { r[1], stacks[4], r[3], r[4] }, D.LOWER_BOTTLES
-		end
-		for j, c in Props.row(r, n) do
-			Props.bottle(m, c[1], c[2], s.z1, Props.alternate(j) < 0 and P.SojuGlass or P.BrownGlass)
-		end
-		flush(f)
+	local lower, upper = K.shelves[1], K.shelves[2]
+	m, flush = Kit.chunk("Pantry_Jars")
+	for _, c in Props.row(lower.rect, D.PANTRY_JARS) do
+		Props.onggi(m, c[1], c[2], lower.z1, D.PANTRY_JAR_R, D.PANTRY_JAR_H)
 	end
+	flush(f)
+	m, flush = Kit.chunk("Pantry_Sacks")
+	local r = upper.rect
+	local mid = (r[2] + r[4]) / 2
+	for _, c in Props.row({ r[1], r[2], r[3], mid }, D.RICE_SACKS) do
+		Service.riceSack(m, c[1], c[2], upper.z1)
+	end
+	for _, c in Props.row({ r[1], mid, r[3], r[4] }, D.PANTRY_TINS) do
+		Props.tin(m, c[1], c[2], upper.z1)
+	end
+	flush(f)
 	local case = Fitout.caseLayout(K.butcher, K.butcherFront, K.zCase, K.zWall)
 	for _, level in { { "Floor", case.floor, case.zFloor }, { "Shelf", case.shelf, case.zShelf } } do
 		m, flush = Kit.chunk("Butcher" .. level[1])
