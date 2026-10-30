@@ -97,6 +97,11 @@ local CFG = {
 	ThinPerPlayer = 1,
 	ThinFloor = 12,
 	SeatsPerPlayer = 6,
+	Crowd = { default = "Normal" },
+	CrowdScale = { Low = 0.5, Normal = 1, Busy = 1.4 },
+	EventDancers = 12,
+	EventGap = { 3, 6 },
+	EventItinerary = "Eclipse",
 	ArrivalGap = { 20, 40 },
 	RetryGap = 5,
 	PartySizes = { [1] = 1, [2] = 4, [3] = 2, [4] = 3, [5] = 1, [6] = 1 },
@@ -393,6 +398,114 @@ test("Population: arrivals keep their gap and respect room and seating", functio
 	truthy(Population.arrival(st, { players = 0, customers = 0, seats = 400, canSeat = function()
 		return true
 	end }, 300.1, CFG, r, true), "warm ignores the gap")
+end)
+
+test("Population: a crowd level's factor, an unknown or missing level read as Normal", function()
+	eq(Population.crowdScale("Low", CFG), 0.5)
+	eq(Population.crowdScale("Normal", CFG), 1)
+	eq(Population.crowdScale("Busy", CFG), 1.4)
+	eq(Population.crowdScale("Packed", CFG), 1, "unknown name: Normal")
+	eq(Population.crowdScale("busy", CFG), 1, "names are exact")
+	eq(Population.crowdScale(nil, CFG), 1, "missing: Normal")
+	eq(Population.crowdScale(3, CFG), 1, "not a name: Normal")
+end)
+
+test("Population: the level scales the cap and its floor; the seat reserve holds at every level", function()
+	-- Low: cap 18, floor 6; Busy: cap round(50.4) = 50, floor round(16.8) = 17
+	eq(Population.customersMax(0, 400, CFG, 0.5), 18, "Low, no players")
+	eq(Population.customersMax(0, 400, CFG, 1.4), 50, "Busy, no players")
+	eq(Population.customersMax(0, 400, CFG), 36, "no scale: Normal")
+	eq(Population.customersMax(10, 400, CFG, 1.4), 40, "Busy, ten players: 50 - 10")
+	eq(Population.customersMax(10, 400, CFG, 0.5), 8, "Low, ten players: 18 - 10")
+	eq(Population.customersMax(24, 400, CFG, 0.5), 6, "Low, 24 players: its floor of 6")
+	eq(Population.customersMax(40, 400, CFG, 1.4), 17, "Busy, 40 players: its floor of 17")
+	-- 100 seats, 14 players: 16 seats left after the reserve, whatever the level asks
+	for _, k in { 0.5, 1, 1.4 } do
+		truthy(Population.customersMax(14, 100, CFG, k) <= 100 - 14 * CFG.SeatsPerPlayer, "the reserve at " .. k)
+	end
+	eq(Population.customersMax(14, 100, CFG, 1.4), 16, "Busy: the reserve bites (36 by thinning)")
+	eq(Population.customersMax(14, 100, CFG, 0.5), 6, "Low: the floor, under the reserve's 16")
+	eq(Population.customersMax(20, 90, CFG, 1.4), 0, "Busy, never over the seats: 90 - 120 -> 0")
+	-- Busy at 60 seats and no players: the seats, not the level, bound it
+	eq(Population.customersMax(0, 60, CFG, 1.4), 50)
+	eq(Population.customersMax(0, 40, CFG, 1.4), 40, "40 seats: 40")
+end)
+
+test("Population: a lower level stops arrivals and sends nobody home till the house has thinned", function()
+	local st = Population.new(0)
+	local function stayer(id, size, since)
+		return { id = id, size = size, state = "Stay", since = since, early = false }
+	end
+	local ps = { stayer(1, 6, 10), stayer(2, 6, 20), stayer(3, 6, 30), stayer(4, 6, 40), stayer(5, 6, 50) }
+	local view = { players = 0, customers = 30, seats = 400, canSeat = function()
+		return true
+	end, scale = 1 }
+	eq(Population.settle(st, 1, view, CFG), 1, "Normal")
+	-- the staff drop it to Low: 30 customers, Low's ceiling 18
+	view.scale = 0.5
+	view.leaveScale = Population.settle(st, 0.5, view, CFG)
+	eq(view.leaveScale, 1, "the leavers' ceiling holds at Normal")
+	eq(#Population.leavers(ps, view, {}, CFG), 0, "nobody sent home")
+	eq(Population.arrival(st, view, 0, CFG, rngOf(3)), nil, "no arrivals over Low's ceiling")
+	-- without the hold, Low's ceiling alone would send 12 home
+	eq(#Population.leavers(ps, { players = 0, customers = 30, seats = 400, scale = 0.5 }, {}, CFG), 2,
+		"the drop alone would evict two sixes")
+	-- the house thins to 18 by parties finishing: the level takes over
+	view.customers = 18
+	eq(Population.settle(st, 0.5, view, CFG), 0.5, "thinned: Low governs")
+	-- players arriving at Low still thin it (ten players: ceiling 8)
+	view.players, view.leaveScale = 10, Population.settle(st, 0.5, view, CFG)
+	eq(view.leaveScale, 0.5, "Low holds")
+	eq(#Population.leavers(ps, view, {}, CFG), 2, "18 over 8: two sixes go, as before the level")
+	-- a rise takes effect at once
+	view.players, view.customers = 0, 18
+	eq(Population.settle(st, 1.4, view, CFG), 1.4, "Busy at once")
+	view.scale = 1.4
+	local a = Population.arrival(st, view, 100, CFG, rngOf(4))
+	truthy(a ~= nil, "Busy: room for 32 more, an arrival")
+end)
+
+test("Population: event parties come EventGap apart till EventDancers are in, only while the event is on", function()
+	local st = Population.new(0)
+	local ev = { event = false, extras = 0, canSeat = function()
+		return true
+	end }
+	local r = rngOf(9)
+	eq(Population.eventArrival(st, ev, 0, CFG, r), nil, "the event off: none")
+	ev.event = true
+	local a = Population.eventArrival(st, ev, 0, CFG, r)
+	truthy(a ~= nil, "the event on: at once")
+	eq(#a.itinerary, 1)
+	eq(a.itinerary[1], "Eclipse", "the club alone")
+	truthy(st.nextEvent >= 3 and st.nextEvent <= 6, "the next within EventGap")
+	eq(Population.eventArrival(st, ev, 2, CFG, r), nil, "not before the gap")
+	-- fill to EventDancers, counting what each brings
+	local total, now = a.size, 0
+	for _ = 1, 50 do
+		now += 6
+		ev.extras = total
+		local b = Population.eventArrival(st, ev, now, CFG, r)
+		if b then
+			total += b.size
+		end
+	end
+	eq(total, CFG.EventDancers, "exactly EventDancers, never over")
+	ev.extras = 11
+	local one = Population.eventArrival(st, ev, now + 100, CFG, fixed(0.99))
+	truthy(one and one.size == 1, "one wanted: a single")
+	ev.extras = 12
+	eq(Population.eventArrival(st, ev, now + 200, CFG, r), nil, "full")
+	eq(st.nextEvent, now + 200 + CFG.RetryGap, "retry soon")
+	ev.extras = 0
+	ev.canSeat = function()
+		return false
+	end
+	eq(Population.eventArrival(st, ev, now + 300, CFG, r), nil, "no pit spots: none")
+	ev.event = false
+	ev.canSeat = function()
+		return true
+	end
+	eq(Population.eventArrival(st, ev, now + 400, CFG, r), nil, "the event over: none")
 end)
 
 test("Population: leavers by zone first, then the excess, furthest into the stay first", function()
