@@ -239,7 +239,8 @@ local function planRun(m, name, run, across, z0, z1, finish, ends, opts)
 end
 
 -- A guard's three runs (stainless shoe, glass, brass top rail) on one centre line at floor z. Its free
--- ends: "tower" runs on to the tower's face, "arrival" to the far face of the stair's guard it meets.
+-- ends: "tower" runs on to the tower's face, "arrival" stops on the near face of the stair's side guard
+-- that runs across it, "inline" meets a stair's side guard running on along its line.
 local function guard(m, run, z)
 	local layers = {
 		{ "GuardShoe", D.shoe.w, z, z + D.shoe.h, F.Shoe },
@@ -247,7 +248,7 @@ local function guard(m, run, z)
 		{ "GuardRail", D.rail.w, z + D.guard_h - D.rail.h, z + D.guard_h, F.Rail },
 	}
 	for _, l in layers do
-		planRun(m, l[1], run, l[2], l[3], l[4], l[5], { tower = { extend = GW / 2 }, arrival = { extend = l[2] / 2 } })
+		planRun(m, l[1], run, l[2], l[3], l[4], l[5], { tower = { extend = GW / 2 }, arrival = { extend = -l[2] / 2 } })
 	end
 end
 
@@ -548,26 +549,27 @@ local function stairFrame(rr, high)
 	return u, lo, len, wide
 end
 
--- A side guard along a stair or escalator, pitched from (low end, z0) to (high end, z1): its runs in
--- the side's upright plane; plumb at the foot, and at the head run on into the deck to the deck guard's
--- near face.
-local function pitchedGuard(m, u, lo, len, side, z0, z1, h)
+-- A side guard along a stair or escalator, pitched from (low end, z0) up to z1 `flat` short of the high end,
+-- then level over the top tread or landing and on into the deck: its runs in the side's upright plane,
+-- plumb at the foot. tail (GROUND.tails) says how it meets
+-- the deck's guard: "corner", the level tail runs on to the far face of the guard across it; "inline", it
+-- stops where that guard's run begins on its line.
+local function pitchedGuard(m, u, lo, len, side, z0, z1, h, tail, flat)
 	local n = { u[2], -u[1] }
 	local ox, oy = lo[1] + n[1] * side, lo[2] + n[2] * side
-	local cos = len / math.sqrt(len * len + (z1 - z0) ^ 2)
 	local layers = {
 		{ "GuardShoe", D.shoe.w, 0, D.shoe.h, F.Shoe },
 		{ "GuardGlass", D.glass_t, D.shoe.h, h - D.rail.h, F.Glass },
 		{ "GuardRail", D.rail.w, h - D.rail.h, h, F.Rail },
 	}
 	for _, l in layers do
-		local into = GW / 2 - l[2] / 2
 		local mid = (l[3] + l[4]) / 2
-		local reach = len + into
+		local reach = len + GW / 2 + (tail == "corner" and l[2] / 2 or 0)
 		local a = { ox, oy, z0 + mid }
-		local b = { ox + u[1] * reach, oy + u[2] * reach, z0 + mid + (z1 - z0) * reach / len }
-		W.run(m, l[1], { a, b }, { across = (l[4] - l[3]) * cos, depth = l[2], normal = { n[1], n[2], 0 } }, l[5],
-			{ start = { abut = 0, across = Kit.Joint.UP }, finish = { abut = 0, across = Kit.Joint.UP } })
+		local b = { ox + u[1] * (len - flat), oy + u[2] * (len - flat), z1 + mid }
+		local c = { ox + u[1] * reach, oy + u[2] * reach, z1 + mid }
+		W.run(m, l[1], { a, b, c }, { across = l[4] - l[3], depth = l[2], normal = { n[1], n[2], 0 } }, l[5],
+			{ start = { abut = 0, across = Kit.Joint.UP } })
 	end
 end
 
@@ -579,7 +581,8 @@ local function stairs(B)
 		local z0, z1 = DP.LEVELS[st.low_level], DP.LEVELS[st.high_level]
 		local n = math.floor(z1 - z0 + 0.5)
 		local tread = len / n
-		local half = wide / 2
+		-- the treads stop COPLANAR_SET inside the guards' plane, so the shoes stand proud of their ends
+		local half = wide / 2 - KD.COPLANAR_SET
 		local px, py = -u[2], u[1]          -- across the stair
 		for i = 1, n do
 			local a, b = (i - 1) * tread, i * tread
@@ -594,11 +597,12 @@ local function stairs(B)
 			plate(m, "Nosing", { math.min(na[1], nb[1]) - math.abs(px) * half, math.min(na[2], nb[2]) - math.abs(py) * half,
 				math.max(na[1], nb[1]) + math.abs(px) * half, math.max(na[2], nb[2]) + math.abs(py) * half }, top, F.Nosing)
 		end
-		for _, side in { -1, 1 } do
-			pitchedGuard(m, u, lo, len, side * (half - GW / 2), z0, z1, D.guard_h)
+		for i, side in { -1, 1 } do
+			pitchedGuard(m, u, lo, len, side * (wide / 2 - GW / 2), z0, z1, D.guard_h, G.tails[st.id][i], tread)
 		end
 	end
-	-- escalators (static): truss, steps, skirts, balustrade glass, handrails, comb and landing plates
+	-- escalators (static): truss, steps, skirts, comb and landing plates, and the stairs' guards as balustrades
+	-- (so they meet the deck's guards as a stair's do)
 	local E = D.esc
 	for _, e in G.escalators do
 		local name = "Stair_" .. e.stair
@@ -607,21 +611,24 @@ local function stairs(B)
 		local rise = DZ
 		local run = rise / math.tan(math.rad(E.slope))
 		local land = (len - run) / 2
-		local inner = wide - 2 * (E.bal_t + E.skirt)
+		local inner = wide - 2 * (GW + E.skirt)
 		local half = wide / 2
 		local px, py = -u[2], u[1]
 		local function at(s, lat, z)
 			return { lo[1] + u[1] * s + px * lat, lo[2] + u[2] * s + py * lat, z }
 		end
 		-- landings and comb plates at both ends (flat), the truss under the incline
+		-- the landings and the truss stop COPLANAR_SET inside the guards' outer faces
+		local inset = half - KD.COPLANAR_SET
 		local function span(s0, s1)
-			local a, b = at(s0, -half, 0), at(s1, half, 0)
+			local a, b = at(s0, -inset, 0), at(s1, inset, 0)
 			return { math.min(a[1], b[1]), math.min(a[2], b[2]), math.max(a[1], b[1]), math.max(a[2], b[2]) }
 		end
 		plate(m, "EscalatorComb", span(0, land), 0, F.Steel)
 		rect(m, "EscalatorLanding", span(len - land, len), rise - D.slab_t, rise, F.Steel)
-		slope(m, "EscalatorTruss", at(land, 0, -D.slab_t / 2), at(len - land, 0, rise - D.slab_t / 2), wide, D.slab_t,
-			F.Metal)
+		-- the truss a further COPLANAR_SET inside the landings' sides
+		slope(m, "EscalatorTruss", at(land, 0, -D.slab_t / 2), at(len - land, 0, rise - D.slab_t / 2),
+			2 * (inset - KD.COPLANAR_SET), D.slab_t, F.Metal)
 		local steps = math.floor(rise / E.rise + 0.5)
 		local depth = run / steps
 		for i = 1, steps do
@@ -631,14 +638,11 @@ local function stairs(B)
 				math.abs(u[2]) * depth + math.abs(py) * inner, E.rise, 0, F.Grate)
 		end
 		for _, side in { -1, 1 } do
-			local lat = side * (half - E.bal_t / 2)
-			local slat = side * (half - E.bal_t - E.skirt / 2)
+			local slat = side * (half - GW - E.skirt / 2)
 			slope(m, "EscalatorSkirt", at(land, slat, E.skirt), at(len - land, slat, rise + E.skirt), E.skirt, E.skirt * 2,
 				F.Steel)
-			slope(m, "EscalatorGlass", at(land, lat, D.guard_h / 2), at(len - land, lat, rise + D.guard_h / 2), E.bal_t,
-				D.guard_h - E.rail_w, F.Glass)
-			slope(m, "EscalatorHandrail", at(land, lat, D.guard_h - E.rail_w / 2),
-				at(len - land, lat, rise + D.guard_h - E.rail_w / 2), E.rail_w * 2, E.rail_w, F.Handrail)
+			pitchedGuard(m, u, lo, len, side * (half - GW / 2), 0, rise, D.guard_h,
+				G.tails[e.stair .. " escalator"][side < 0 and 1 or 2], land)
 		end
 	end
 end
@@ -653,7 +657,10 @@ local function market(B)
 	local zs = DP.SUNKEN.z
 	rect(m(), "MarketFloor", K.floor, zs - D.market.slab, zs, F.Stone)
 	for _, w in K.walls do
-		rect(m(), "RetainingWall", w, zs, w[5], F.Structure)
+		rect(m(), "RetainingWall", w, zs, G.unit_ceiling_z, F.Structure)
+	end
+	for _, c in K.caps do
+		rect(m(), "WallCap", c, G.unit_ceiling_z, 0, F.Structure)
 	end
 	for _, w in K.units do
 		rect(m(), "UnitWall", w, zs, G.unit_ceiling_z, F.Structure)
@@ -724,18 +731,78 @@ end
 
 -- ------------------------------------------------------------------------------- street furniture
 -- A street tree (Context's tree pieces: trunk, lower canopy, upper canopy turned): its grate on the walk
--- when `grate`, else planted (the medians').
+-- when `grate`, else planted (the medians'). No canopy shares a plane with a neighbour's (their footprints
+-- overlapping): trunks differ in height and a clashing tree rises by COPLANAR_SET steps; turns differ, and a
+-- canopy turned too near a neighbour's or its own lower canopy's turns on.
+local placedTrees = {}
 function District.tree(m, x, y, z, rng, grate)
-	local T = D.tree
+	local T, Ga = D.tree, CT.garden
 	local sz = rng:NextNumber(T.canopy[1], T.canopy[2])
-	if grate then
-		W.boxAt(m, "TreeGrate", x, y, z + PLATE_T, T.grate, T.grate, 2 * PLATE_T, 0, F.Grate, DECOR)
+	local clear = T.clear * rng:NextNumber(1, 1 + T.vary)
+	local yaws = { rng:NextNumber(0, CT.tree.yaw), rng:NextNumber(0, CT.tree.yaw) }
+	-- the least turn between two canopies' faces: their normals differ by twice COPLANAR_SET (so far apart
+	-- in direction, faces never fall in one plane whatever their offsets)
+	local sep = math.deg(2 * KD.COPLANAR_SET)
+	local function planes(c)
+		return { c, c + sz * Ga.canopy_h, c + sz * Ga.top_rise, c + sz * (Ga.top_rise + Ga.top_h) }
 	end
-	W.boxAt(m, "Trunk", x, y, z + T.clear / 2, T.trunk, T.trunk, T.clear, 0, F.Bark, UPRIGHT)
-	W.boxAt(m, "Canopy", x, y, z + T.clear + sz * CT.garden.canopy_h / 2, sz, sz, sz * CT.garden.canopy_h,
-		rng:NextNumber(0, CT.tree.yaw), F.Foliage, DECOR)
-	W.boxAt(m, "Canopy", x, y, z + T.clear + sz * CT.garden.top_rise + sz * CT.garden.top_h / 2, sz * CT.tree.top,
-		sz * CT.tree.top, sz * CT.garden.top_h, rng:NextNumber(0, CT.tree.yaw), F.Foliage, DECOR)
+	local neighbours = {}
+	for _, t in placedTrees do
+		-- a turned canopy reaches out to its corners: half its diagonal
+		local reach = (t.sz + sz) / math.sqrt(2)
+		if math.abs(t.x - x) < reach and math.abs(t.y - y) < reach then
+			table.insert(neighbours, t)
+		end
+	end
+	local function clashes(list, value, tol, period)
+		for _, v in list do
+			local d = math.abs(value - v)
+			if period then
+				d = math.abs((value - v + period / 2) % period - period / 2)
+			end
+			if d < tol then
+				return true
+			end
+		end
+		return false
+	end
+	local function anyPlane()
+		for _, t in neighbours do
+			for _, a in planes(z + clear) do
+				if clashes(t.planes, a, KD.COPLANAR_SET) then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	while anyPlane() do
+		clear += KD.COPLANAR_SET
+	end
+	for i in yaws do
+		local function anyYaw()
+			for _, t in neighbours do
+				if clashes(t.yaws, yaws[i], sep, 90) then
+					return true
+				end
+			end
+			-- and the upper canopy turns apart from its own lower one
+			return i > 1 and clashes({ yaws[1] }, yaws[i], sep, 90)
+		end
+		while anyYaw() do
+			yaws[i] += 2 * sep
+		end
+	end
+	table.insert(placedTrees, { x = x, y = y, sz = sz, planes = planes(z + clear), yaws = yaws })
+	if grate then
+		-- set into the walk from under its bands to above them, so no face lies on a band's
+		W.box(m, "TreeGrate", x - T.grate / 2, y - T.grate / 2, z - PLATE_T, x + T.grate / 2, y + T.grate / 2,
+			z + 2 * PLATE_T, F.Grate, DECOR)
+	end
+	W.boxAt(m, "Trunk", x, y, z + clear / 2, T.trunk, T.trunk, clear, 0, F.Bark, UPRIGHT)
+	W.boxAt(m, "Canopy", x, y, z + clear + sz * Ga.canopy_h / 2, sz, sz, sz * Ga.canopy_h, yaws[1], F.Foliage, DECOR)
+	W.boxAt(m, "Canopy", x, y, z + clear + sz * Ga.top_rise + sz * Ga.top_h / 2, sz * CT.tree.top, sz * CT.tree.top,
+		sz * Ga.top_h, yaws[2], F.Foliage, DECOR)
 end
 
 local function furniture(B, rng)
@@ -819,6 +886,7 @@ end
 function District.build(folder)
 	local B = newBuild(folder)
 	local rng = Random.new(D.seed)
+	table.clear(placedTrees)
 	ground(B)
 	regions(B, rng)
 	lines(B)
