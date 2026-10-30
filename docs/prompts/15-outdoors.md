@@ -44,6 +44,10 @@ b1's notes stand: FallenPartsDestroyHeight set below the ground from ContextPlan
 11. Planting: **a Korean garden** (pine, maple, bamboo, azalea, moss, rocks) with **MapleRed** added to the Palette (the user's yes).
 12. Cars: **five muted bodies**: TaxiBody pearl, and new **CarGraphite, CarSilver, CarChampagne, CarMidnight** (the user's yes); robotaxis and buses in TaxiBody with a brass line.
 b1's own calls (deck at +24, a 30-stud maeul bus, every corner signalled, no green waves, no tunnel portals, E's lobby on its west face) stand.
+
+## 1d. The pedestrians (b4 on `5o-peds`; the director's calls, 2026-10-30, extending the user's 6a answers)
+1. Looks: **a street pool of its own**, about 24 new outdoor looks (coats, bags, casual Seoul 2100), apart from the house's 40, so no twins by construction; each judged by the Sonnet look-check under the clothing rule (extends the user's 6a curated-pool answer).
+2. Streaming: **walkers always exist on the server as positions**; each gets an R15 body only while a player is within workspace.StreamingTargetRadius plus a margin, so bodies appear as the district streams in, never in view.
 ## 2. Who holds what
 - Until 6a's commit, others hold the place (5c2 b1 → 5j, 5c3 b2 → 5d b3 → 6a b4). Work offline in your own worktree on branch `5o`: no place writes, no Play, no captures; read-only Studio calls only in the holder's between-writes window. Rojo is the director's and serves main.
 - Coordinate with b4 [ebb58d]: 6a slides the lift doors client-side for arriving parties; 5o's elevators replace that with real cars, and NPC parties then call and ride them. Agree the interface.
