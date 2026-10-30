@@ -1682,7 +1682,9 @@ end
 -- inlay line; opts.throws: a throw cushion (f.throw) leaning on each seat's back cushion. Phase 5c2: opts.spans
 -- ({a0, a1} each, along the run): Seats only over the spans, as many as fit at SEAT_PITCH, with a plain cushion
 -- (and its back cushion) between them; opts.liftSeat (A10): a pull in that finish on the plinth's front under each
--- seat. Returns the seats' rects. About 14 parts a seat.
+-- seat. Phase 5c3: opts.spanModels (with opts.spans, one model per span): each span's seat cushions, its Seats, are
+-- built in that model instead of m (a grill table's, so its seating response sees them). Returns the seats' rects.
+-- About 14 parts a seat.
 function Fitout.loungeBanquette(m, r, face, zFloor, n, f, opts)
 	opts = opts or {}
 	local Furniture = require(script.Parent.Furniture)
@@ -1751,9 +1753,10 @@ function Fitout.loungeBanquette(m, r, face, zFloor, n, f, opts)
 			end
 		end
 		local lo, s1 = faceSpan(seatZone, facing)
-		for _, sp in opts.spans do
+		for i, sp in opts.spans do
 			plain(lo, sp[1])
-			for _, q in Fitout.cushionRow(m, piece(sp[1], sp[2]), axis, math.max(1, math.floor((sp[2] - sp[1]) / Plan.SEAT_PITCH)),
+			local into = opts.spanModels and opts.spanModels[i] or m
+			for _, q in Fitout.cushionRow(into, piece(sp[1], sp[2]), axis, math.max(1, math.floor((sp[2] - sp[1]) / Plan.SEAT_PITCH)),
 				zc, zSeat, FACING[facing], f) do
 				table.insert(seats, q)
 				table.insert(backs, q)
@@ -2817,12 +2820,13 @@ function Fitout.platform(m, r, z, rise, f, opts)
 end
 
 -- The geometry (Furniture.tableGeometry) of a soban over plan rect r standing on z (Fitout.soban): a 4-seat grill
--- table's, its long axis along r's longer side, its floor SOBAN_Z - TABLE_TOP_Z off z so its top's underside is
--- SOBAN_Z over z. Its setting and its hood (hung from that floor, as over a table) read it.
-function Fitout.sobanGeometry(r, z)
+-- table's (phase 5c3: a `seats`-seat one's, when given), its long axis along r's longer side, its floor
+-- SOBAN_Z - TABLE_TOP_Z off z so its top's underside is SOBAN_Z over z. Its setting and its hood (hung from that floor,
+-- as over a table) read it.
+function Fitout.sobanGeometry(r, z, seats)
 	local Furniture = require(script.Parent.Furniture)
 	return Furniture.tableGeometry((r[1] + r[3]) / 2, (r[2] + r[4]) / 2, z + Plan.SOBAN_Z - Plan.TABLE_TOP_Z,
-		{ rot = r[4] - r[2] > r[3] - r[1], seats = 2 * 2 })
+		{ rot = r[4] - r[2] > r[3] - r[1], seats = seats or 2 * 2 })
 end
 
 -- A soban (A16's low table) over plan rect r, a 4-seat grill table's top in plan, standing on z (the platform), its
@@ -2831,11 +2835,12 @@ end
 -- with the grill's hole and the grill (Furniture.grill); under it four short legs tapering from SOBAN_LEG to
 -- SOBAN_LEG_FOOT on carved f.frame feet, TABLE_BASE_INSET in from the top's corners, an apron and stretchers a quarter
 -- of the way up. Returns its geometry (Furniture.tableGeometry, the long axis along r's longer side) for the setting
--- and the hood. About 30 parts with the grill.
+-- and the hood. opts.seats (phase 5c3): a soban as that many seats' table top (Fitout.sobanGeometry; default 4). About
+-- 30 parts with the grill.
 function Fitout.soban(m, r, z, f, opts)
 	opts = opts or {}
 	local Furniture = require(script.Parent.Furniture)
-	local g = Fitout.sobanGeometry(r, z)
+	local g = Fitout.sobanGeometry(r, z, opts.seats)
 	local cx, cy = g.cx, g.cy
 	local sx, sy = r[3] - r[1], r[4] - r[2]
 	local o = D.CSG_OVERRUN
