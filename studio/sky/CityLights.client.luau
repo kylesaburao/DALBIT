@@ -15,6 +15,10 @@
 -- hour; the rest come on at a ClockTime spread linearly by h across its tower's tier's window (City.Towers; a tower
 -- not there is the own tower).
 -- Features: a part named in City.features is on from that ClockTime. Parts are found at start and as they stream in.
+-- The night glow (DECISIONS 5d-24): every lit panel's Color blends from its own (Kit.Palette.Glow, read when it is
+-- found) toward City.Glow.Color (Context.Finish.NightGlow) as the ClockTime runs from Glow.from to Glow.to (the Blue
+-- and Night keys), in Glow.steps steps, so the panels are recoloured only when the step changes. Like Transparency,
+-- only on this client.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSky.CityLights. Mirror of studio/sky/CityLights.client.luau
 -- in the project folder.
 local Lighting = game:GetService("Lighting")
@@ -47,6 +51,18 @@ end
 local items = {} -- {at = the ClockTime it is on from, parts = {part}, on = whether it is shown on}
 local lines = {} -- tower name .. "|" .. a City.key_step bucket of the bottom -> {{bottom, item}} of its floor lines
 local rest = setmetatable({}, { __mode = "k" }) -- part -> its own Transparency
+local glow = city.Glow
+local own = setmetatable({}, { __mode = "k" }) -- lit panel -> its own Color
+local glowStep = nil -- the night glow's step last applied, 0..glow.steps
+
+-- the night glow's step at ClockTime t
+local function stepAt(t)
+	return math.round(math.clamp((t - glow.from) / (glow.to - glow.from), 0, 1) * glow.steps)
+end
+
+local function tint(part, step)
+	part.Color = own[part]:Lerp(glow.Color, step / glow.steps)
+end
 
 local function show(part, on)
 	part.Transparency = if on then rest[part] else OFF
@@ -116,10 +132,21 @@ local function add(part)
 	rest[part] = part.Transparency
 	table.insert(item.parts, part)
 	show(part, item.on)
+	if part.Name == city.panel then
+		own[part] = part.Color
+		tint(part, glowStep or stepAt(Lighting.ClockTime))
+	end
 end
 
 local function update()
 	local t = Lighting.ClockTime
+	local step = stepAt(t)
+	if step ~= glowStep then
+		glowStep = step
+		for part in own do
+			tint(part, step)
+		end
+	end
 	for _, item in items do
 		local on = t >= item.at
 		if on ~= item.on then
