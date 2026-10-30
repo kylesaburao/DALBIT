@@ -1523,7 +1523,9 @@ Runtime scripts, not building geometry: Rojo maps them and Build.building
 does not build them, so the Building snapshot is unchanged.
   ServerScriptService.DalbitClub   ClubLife (Script): reads Kit and Plan,
         publishes the client values, spawns and runs the NPCs. ClubLooks
-        (ModuleScript): the 13 looks, built by NpcLooks.
+        (ModuleScript): the 13 looks, built by NpcLooks. EventLooks
+        (ModuleScript): the club event's looks, ClubLooks' shape
+        (placeholders from ClubLooks until the rave and clubbing picks).
   ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
         NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
         approaches), SeatMemo (each seat's approach floor points, found
@@ -1534,8 +1536,6 @@ does not build them, so the Building snapshot is unchanged.
         hands-up) and DanceHud (dance button, move picker, DANCE random
         mode, SPEED and SHAKE sliders): Scripts with RunContext Client.
         ClubCues (ModuleScript): reads the cue maps for ClubRig.
-        EventLooks (ModuleScript, server only): the club event's looks
-        (placeholders from ClubLooks until the rave and clubbing picks).
   ReplicatedStorage.ClubLife       Configuration of attributes ClubLife sets:
         one per Kit.ClubLife.Client entry (CueMap_<key> per ECLIPSE track,
         CueLead and SeekJump among them), ClubMin/ClubMax (the club box,

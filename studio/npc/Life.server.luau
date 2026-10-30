@@ -59,7 +59,7 @@
 -- The club event (phase 5q): while ServerStorage.<Kit.Npc.Event.folder>'s Event attribute is true, EventDancers
 -- event-only dancers arrive as ECLIPSE parties (Population.eventArrival, EventGap apart, EventItinerary), by lift and
 -- through the club's flush door and vestibule as its customers do, in EventLooks' looks
--- (ReplicatedStorage.DalbitClub.EventLooks); they stay dancing, outside the customer ceiling and the leavers, till
+-- (ServerScriptService.DalbitClub.EventLooks); they stay dancing, outside the customer ceiling and the leavers, till
 -- Event turns false, then leave as any club party does (regroup inside the club's door, the lobby, a lift down) and
 -- are removed out of sight. The folder's EventDancers attribute carries the count of them alive (written each pass).
 -- While Event is true no club guest sits: a seated one stands and dances, and each dance stint is held till the event
@@ -246,12 +246,12 @@ clubState:GetAttributeChangedSignal(EVENT.event):Connect(function()
 	eventOn = clubState:GetAttribute(EVENT.event) == true
 end)
 
--- the event dancers' looks (ReplicatedStorage.DalbitClub.EventLooks, where Rojo syncs studio/club), found on first
--- use; none where it is absent, and its dancers are then built plain
+-- the event dancers' looks (ServerScriptService.DalbitClub.EventLooks), found on first use; none where it is absent,
+-- and its dancers are then built plain
 local eventLooks = nil
 local function eventLookList()
 	if eventLooks == nil then
-		local club = ReplicatedStorage:FindFirstChild("DalbitClub")
+		local club = ServerScriptService:FindFirstChild("DalbitClub")
 		local module = club and club:FindFirstChild("EventLooks")
 		local ok, looks = false, nil
 		if module then
