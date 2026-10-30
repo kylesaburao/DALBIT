@@ -14,8 +14,9 @@
 -- ("하늘" over "SKY"), a near-black glass panel with an LED hairline, tracked-capital headings, pill chips with the
 -- violet accent for the cue in force only, the same 8-px grid, fade and UIScale by viewport height. The chips'
 -- order and the jumps' columns come from SkySync's Panel Configuration (Kit.Atmosphere.Panel); the other sky cues
--- share one row, as do the rain cues. The panel is as wide as its widest grid, each chip there as wide as that
--- grid's longest cue plus ChipPaddingX each side, and every grid's chips fill that width, so no column is empty.
+-- share one row, as do the rain cues. The panel is as wide as its widest set, each chip there as wide as that
+-- set's longest cue plus ChipPaddingX each side, and every row's chips fill that width (rows are horizontal lists,
+-- which never wrap), so no column is empty.
 -- Placement: the dance disc's spot one ButtonSize + ButtonGap higher (right edge, clear of the thumbstick and the
 -- jump button), so it sits directly above the dance disc in ECLIPSE and alone above the screen's middle elsewhere;
 -- its panel opens to its left, centred on it, as the dance panel does on the dance disc. It shows everywhere.
@@ -165,15 +166,15 @@ local toggleEn = label(toggle, "SKY", UDim2.new(), labelText)
 toggleEn.AutomaticSize = Enum.AutomaticSize.XY
 toggleEn.LayoutOrder = 2
 
--- Each grid's columns: the jumps KeyColumns to a row; the other sky cues one row, as the rain cues.
+-- Each set's columns: the jumps KeyColumns to a row; the other sky cues one row, as the rain cues.
 local keyCols: number = panelCfg:GetAttribute("KeyColumns")
 local cueCols, rainCols = #CUES, #RAIN_CUES
--- The panel's content width: the widest grid, each its columns of chips as wide as its longest cue at ChipTextSize
+-- The panel's content width: the widest set, each its columns of chips as wide as its longest cue at ChipTextSize
 -- plus ChipPaddingX each side (rounded up to the Grid), RowGap between.
 local fineStep: number = cfg("Grid")
 local contentW = 0
-for _, grid in { { KEYS, keyCols }, { CUES, cueCols }, { RAIN_CUES, rainCols } } do
-	local cues, columns = grid[1], grid[2]
+for _, set in { { KEYS, keyCols }, { CUES, cueCols }, { RAIN_CUES, rainCols } } do
+	local cues, columns = set[1], set[2]
 	local chipW = 0
 	for _, cue in cues do
 		local w = TextService:GetTextSize(string.upper(cue), chipText, FONT, Vector2.new(math.huge, math.huge)).X
@@ -269,24 +270,29 @@ local function row(parent, left: string, right: string)
 	return r
 end
 
--- A grid of chips in `parent`, `columns` to a row filling the content width; each chip asks for (attribute, its
--- cue). Returns the chips by cue.
+-- Rows of chips in `parent`, `columns` to a row. Each row is a horizontal list, which never wraps (a grid layout
+-- whose cells fill its width exactly may put one fewer on a row), and each chip is (content width less the RowGaps)
+-- / columns wide, so every row fills the content width. Each chip asks for (attribute, its cue). Returns the chips by
+-- cue.
 local function chips(parent, cues: { string }, columns: number, attribute: string)
-	local grid = Instance.new("Frame")
-	grid.BackgroundTransparency = 1
-	grid.Size = UDim2.fromScale(1, 0)
-	grid.AutomaticSize = Enum.AutomaticSize.Y
-	grid.LayoutOrder = nextOrder()
-	grid.Parent = parent
-	local layout = Instance.new("UIGridLayout")
-	layout.CellPadding = UDim2.fromOffset(rowGap, rowGap)
-	layout.CellSize = UDim2.fromOffset((contentW - rowGap * (columns - 1)) / columns, chipH)
-	layout.FillDirectionMaxCells = columns
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = grid
+	local cellW = (contentW - rowGap * (columns - 1)) / columns
 	local out = {}
+	local line = nil
 	for i, cue in cues do
-		local b, s = pill(grid, cue)
+		if (i - 1) % columns == 0 then
+			line = Instance.new("Frame")
+			line.BackgroundTransparency = 1
+			line.Size = UDim2.new(1, 0, 0, chipH)
+			line.LayoutOrder = nextOrder()
+			line.Parent = parent
+			local layout = Instance.new("UIListLayout")
+			layout.FillDirection = Enum.FillDirection.Horizontal
+			layout.Padding = UDim.new(0, rowGap)
+			layout.SortOrder = Enum.SortOrder.LayoutOrder
+			layout.Parent = line
+		end
+		local b, s = pill(line, cue)
+		b.Size = UDim2.fromOffset(cellW, chipH)
 		b.LayoutOrder = i
 		b.Activated:Connect(function()
 			remote:FireServer(attribute, cue)
