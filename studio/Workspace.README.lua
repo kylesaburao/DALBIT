@@ -2063,8 +2063,9 @@ them, props in each zone's Props folder:
              fins 0..68 every 6, turned 25 deg toward the west on the south
              face and parallel on the others; at each plate corner a square
              MULLION_D post owned by the west or east line, the meeting
-             line's glass, sill and head stopping on it; each fin seated on
-             its mullion's outer face as a member plus a wedge, Kit.run);
+             line's glass, sill and head stopping on it; each fin seated
+             within its mullion's or corner post's outer face, its root
+             narrowed onto it by two wedges, Kit.run);
              the lower floor's glass and
              mullions (0..16) all round, with fins 0..16 under the open
              portal: house Glass in front of HWA's solid walls, EclipseGlass
@@ -2351,10 +2352,6 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - The west stair inner guard's T with its slot guard keeps a 0.667 step: its
   flight's nosing at LANDING_N stands above the landing, and a flush joint
   there would leave an unguarded pocket (DECISIONS 5j). Kept.
-- The facade fins' roots: each fin's root, cut on its mullion's outer face at
-  FIN_ANGLE, is 0.662 long against the mullion's 0.3 face, so it overhangs
-  the mullion either side (seated as member plus wedge, no gap). A note for
-  the end review.
 - ECLIPSE life (phase 6e, docs/detail-notes/6e.md): the dancers' push
   (Kit.ClubLife.NpcHeft 3) is the user's to judge in Play; ClubRig's
   SpectrumEnabled costs client CPU (watch it in the live F9 check); the

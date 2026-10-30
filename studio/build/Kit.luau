@@ -3392,6 +3392,37 @@ local function endOffset(spec, pt, u, hw, normal, depth, where, addWedge)
 		assert(sinA * hw > tol, "Kit.Joint.plan: the " .. where .. " end runs along the member it abuts")
 		local offset = -(spec.abut / 2 + hw * cosA) / sinA
 		local nu = across(vmul(u, -1), acr) -- from the through member toward this one
+		if spec.seat and spec.seat < 2 * hw / sinA - tol then
+			-- Seated on a face spec.seat wide along spec.across, centred where the centre line crosses the face,
+			-- that the plain cut (2 hw / sinA long) overhangs. In the face's frame (a along the face toward the
+			-- lean, n out of it, from that crossing) the member's sides cross the face at -+hw / sinA. The member
+			-- stops square at height e and two wedges fill the root: one on the face from under the end face's
+			-- trailing corner T to the seat's leading end P, its upright leg up to T, and one on the end face (its
+			-- hypotenuse) with its right angle on P. Thales fixes e: P lies on the circle on the end face, so the
+			-- root narrows from the end face to the seat with no free length, and the member beyond stays whole.
+			local h = spec.seat / 2
+			local c, s = sinA, cosA -- the cos and sin of the member's lean off the face's normal
+			local lean = vmul(acr, vdot(vmul(u, -1), acr) < 0 and -1 or 1)
+			local e = c * (h * s + math.sqrt(hw * hw - h * h * c * c))
+			local o = vsub(pt, vmul(u, spec.abut / 2 / sinA))
+			local function at(a, n)
+				return vadd(o, vadd(vmul(lean, a), vmul(nu, n)))
+			end
+			local ta = e * s / c - hw * c
+			assert(ta >= -h - tol, "Kit.Joint.plan: the seat at the " .. where .. " is too narrow for the member's lean")
+			local tr, ld = at(ta, e + hw * s), at(e * s / c + hw * c, e - hw * s)
+			local q, p = at(ta, 0), at(h, 0)
+			assert(math.abs(vdot(vsub(tr, p), vsub(ld, p))) <= tol, "Kit.Joint.plan: the seated root's wedge is not square")
+			-- a wedge with its right angle at r and legs to a and b
+			local function rightWedge(r, a, b)
+				local ya, zb = vsub(a, r), vsub(r, b)
+				local y, z = vunit(ya), vunit(zb)
+				addWedge(vmul(vadd(a, b), 1 / 2), vcross(y, z), y, { depth, vlen(ya), vlen(zb) })
+			end
+			rightWedge(q, p, tr)
+			rightWedge(p, ld, tr)
+			return -(spec.abut / 2 + e) / sinA
+		end
 		local m = vcross(normal, u)
 		local side = vdot(m, nu)
 		if math.abs(side) * 2 * hw > tol then
@@ -3423,7 +3454,8 @@ end
 --   start, finish  an open run's ends: nil or "free" (stop on the point), { extend = d } (run past
 --            it by d, negative stops short), { abut = width, across = direction } (stop on the near
 --            face of a through member that wide, centred on the point and running along that
---            direction: a T; at an angle a wedge fills the far side). { abut = 0, across = Kit.Joint.UP }
+--            direction: a T; at an angle a wedge fills the far side; with seat = w, a face only w wide that
+--            the angled cut would overhang, the root narrows onto it in two wedges). { abut = 0, across = Kit.Joint.UP }
 --            is a plumb cut: a pitched member (a sloped guard, drawn in its own plane) stops on the
 --            vertical line through its point
 --   corner   the right-angle rule, one for all or a table by point index: "butt" (default: the
