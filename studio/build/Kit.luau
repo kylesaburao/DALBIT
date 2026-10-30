@@ -167,10 +167,10 @@ Kit.Finish.Coats = { Kit.Palette.Charcoal, Kit.Palette.Bark, Kit.Palette.Oxblood
 Kit.LightColor = rgb(255, 196, 140)
 Kit.LightColorSeated = rgb(255, 176, 112)
 Kit.LightColorEmber = rgb(255, 156, 84)
--- ECLIPSE's white LED strips light in their own colour, the one zone exception (F14).
+-- ECLIPSE's white LEDs light in their own colour, the one zone exception (F14).
 Kit.LightColorLed = Kit.Palette.LedWhite[2]
 -- ECLIPSE's one accent (phase 5c1): violet/UV for the moving heads' colour cycle, the lasers and the
--- door leak; the strips stay white.
+-- door leak; the LED lines and the corona stay white.
 Kit.LightColorUv = rgb(140, 80, 255)
 
 -- Light fixtures, one entry per type: the light's class and its properties (brightness,
@@ -202,14 +202,13 @@ Kit.Light = {
 	Sconce = { class = "SurfaceLight", Brightness = 0.6, Range = 8 },
 	Panel = { class = "SurfaceLight", Brightness = 0.6, Range = 8, Shadows = false },
 	-- ECLIPSE (the LED edge's face is the block side it is on)
-	Strip = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Color = Kit.LightColorLed, Brightness = 1, Range = 16 },
 	RailStrip = { class = "SurfaceLight", Face = Enum.NormalId.Top, Color = Kit.LightColorLed, Brightness = 0.5, Range = 6, Shadows = false },
 	Led = { class = "SurfaceLight", Color = Kit.LightColorLed, Brightness = 0.5, Range = 4, Shadows = false },
 	BackBarLed = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Color = Kit.LightColorLed, Brightness = 1, Range = 6, Shadows = false },
 	-- ECLIPSE light rig (phase 5c1). A moving head's lens is a cylinder whose axis (local X) points out of
 	-- the lens, so its Right face shines along the beam. Brightness as a grill hood's pool, the brightest
 	-- pools in the club; Range 60, the engine's cap, so a head on the halo (HALO_Z) reaches the pit floor at
-	-- any tilt and the VIP ledge's middle from the halo's south half (the strips' 16 stops above the pit
+	-- any tilt and the VIP ledge's middle from the halo's south half (the corona's 16 stops above the pit
 	-- floor); a narrow Angle gives tight pools. Shadows on (the user), so the pools cut round people.
 	ClubHead = { class = "SpotLight", Face = Enum.NormalId.Right, Color = Kit.LightColorLed, Brightness = 3, Range = 60,
 		Angle = 20 },
@@ -218,15 +217,19 @@ Kit.Light = {
 	ClubStrobe = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Color = Kit.LightColorLed, Brightness = 4,
 		Range = 20, Shadows = false },
 	-- the LED wall behind the DJ washes the DJ and the pit's east end (the wall to the pit's east rim is
-	-- about 22); as bright as a strip; the face is the one toward the room; no shadows (the user)
+	-- about 22); as bright as a corona light at full; the face is the one toward the room; no shadows (the user)
 	ClubLedWall = { class = "SurfaceLight", Color = Kit.LightColorLed, Brightness = 1, Range = 24, Shadows = false },
 	-- violet light under the flush door: a small pool on the HWA floor in front of it (the face is the one
 	-- toward HWA), dim like an accent; no shadows
 	ClubDoorLeak = { class = "SurfaceLight", Color = Kit.LightColorUv, Brightness = 1, Range = 6, Angle = 120,
 		Shadows = false },
 	-- the vestibule's photo wall: its halo lights a guest at the floor mark (PHOTO_MARK_SET out) and the wall's
-	-- face, as bright as a strip; the face is the one toward the room; no shadows (a backlit sign)
+	-- face, as bright as a corona light at full; the face is the one toward the room; no shadows (a backlit sign)
 	ClubPhoto = { class = "SurfaceLight", Color = Kit.LightColorLed, Brightness = 1, Range = 8, Shadows = false },
+	-- the corona's 8 lights (Plan.CORONA_LIGHTS) on hidden carriers just under its oval, shining down, their Range
+	-- stopping above the pit floor; at full here, Build.ClubRig scales them by CORONA_GLOW and the halo's glow;
+	-- shadows on (the user)
+	Corona = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Color = Kit.LightColorLed, Brightness = 1, Range = 16 },
 }
 
 -- Sound (README section 14), from the Roblox audio library: licensed partner audio, no uploads.
@@ -537,7 +540,7 @@ Kit.Detail = {
 	MENU_W = 1.2,           -- menu width
 	MENU_T = 0.06,          -- menu thickness
 	MENU_YAW = 8,           -- degrees: every other menu turned this much, so the stack reads as loose
-	-- lower-floor fit-out (phase 4): booths, armchairs, coves, swing doors, ECLIPSE strips, bar props
+	-- lower-floor fit-out (phase 4): booths, armchairs, coves, swing doors, bar props
 	BOOTH_BACK_H = 4.5,     -- booth back top above the booth's floor: just above a seated R15's head (seat top
 	                        -- + 1.2, head top about + 3.3); README section 12 asks for high backs downstairs
 	CLUB_BACK_H = 3.6,      -- UMBRA club chair back top above the floor: below a seated R15's chin (SEAT_Z + 2.73)
@@ -546,13 +549,6 @@ Kit.Detail = {
 	COVE_D = 1.5,           -- cove depth out from the wall face: room for the glow strip hidden behind the lip
 	SWING_TIME = 1,         -- seconds: one swing of a swing door (Build.DoorSwing), snappier than TWEEN_TIME
 	AUTO_CLOSE = 4,         -- seconds a swing door stays open after the last character has left its reach
-	STRIP_STEP = 0.08,      -- seconds: ECLIPSE strip chase, from one strip to the next (Build.StripMotion)
-	STRIP_STROBE = 0.06,    -- seconds: strobe, all strips on for this long, then off for as long
-	STRIP_PULSE = 1.6,      -- seconds: pulse, one breath of all strips from lit to dim and back
-	STRIP_MODE = 8,         -- seconds each mode (chase, strobe, pulse) runs before the next
-	STRIP_DIM = 0.85,       -- Transparency of a strip that is not lit: dim, not dark, so the pattern stays legible
-	STRIP_PEAK_FALL = 0.5,  -- fraction per second the music's running peak falls: the beat scale adapts within seconds
-	STRIP_QUIET = 0.0001,   -- music level (RmsLevel) under which the strips run at full brightness: no music playing
 	BACK_BAR_BOTTLES = 10,  -- bottles along each back-bar level: its cabinet top and every shelf with a shelf above
 	BAR_TOOL_SETS = 3,      -- shaker-and-tongs pairs along the glass bar's counter
 	SHAKER_R = 0.25,        -- cocktail shaker: stainless body radius
@@ -658,10 +654,11 @@ Kit.Detail = {
 	HEAD_FLASH = 2,         -- head brightness scale while it flashes on a drop
 	HEAD_UV_CYCLE = 12,     -- seconds: one slow cycle of a violet head from white to LightColorUv and back
 	HEAD_UV_EVERY = 2,      -- every second head (the even ones) runs the violet cycle
-	-- flashes: the user's cap for the NEW strobes and the moving heads' drop flashes only (not the
-	-- strips, whose STRIP_STROBE runs about 8.3 flashes per second by the user's choice)
+	-- flashes: the user's cap for every flashing fixture in the rig, the strobes and the moving heads' drop flashes
 	FLASH_MAX_RATE = 3,     -- flashes per second at most, strobes and head flashes together
 	FLASH_ON = 0.05,        -- seconds a flash stays lit
+	CLUB_PEAK_FALL = 0.5,   -- fraction per second the music's running peak falls: the beat scale adapts within seconds
+	CLUB_QUIET = 0.0001,    -- music level (RmsLevel) under which the rig reads no music: its beat scale runs full
 	LEVEL_SMOOTH = 0.15,    -- seconds: time constant of the smoothed music level that the lights' brightness follows
 	MOTION_SMOOTH = 1.5,    -- seconds: time constant of the slower level that sets the heads' and lasers' speed and
 	                        -- spread, so the motion follows the set's energy, not each beat
@@ -708,8 +705,11 @@ Kit.Detail = {
 	HALO_LEVEL_HI = 0.38,   -- ... to its peaks: the swell lifts the glow from HALO_GLOW_MIN to full over it
 	HALO_SWELL_TAU = 1.5,   -- seconds: the swell's smoothing (the level smoothed twice, each over half of this), so the
 	                        -- glow follows the set, not the beat
-	HALO_CEIL_CLEAR = 0.3,  -- the halo's top (bands and clamps) stays this far under the strip plane (a diffuser's
-	                        -- thickness under the ceiling), so any ceiling LED line keeps clear of it
+	HALO_CEIL_CLEAR = 0.3,  -- the halo's top (bands and clamps) stays this far under the corona's plane (a
+	                        -- diffuser's thickness under the ceiling), so the halo hangs clear of the corona
+	CORONA_GLOW = 0.4,      -- the corona's glow (Plan.CORONA, flush under the ceiling round the halo) as a fraction of
+	                        -- the halo's glow, so the corona's bloom stays under the halo's (the user: dimmed);
+	                        -- Build.ClubRig breathes it with the halo's glow
 	HALO_CUP_R = 0.15,      -- ceiling cup at each halo cable's top: radius
 	HALO_CUP_H = 0.2,       -- ceiling cup height
 	-- speaker cabinets (VIP ceiling pair, service-bar wall speaker, booth monitors, DJ stacks)
@@ -763,6 +763,7 @@ Kit.Detail = {
 	                        -- never read as a flat white grid, the brightest thing in the club
 	LED_PEAK = 0.5,         -- the fraction they rise to on the set's peaks, never full: the heads stay the brightest
 	LED_KNEE = 0.6,         -- the smoothed level over its running peak past which the walls rise toward LED_PEAK: peaks only
+	LED_DIM = 0.85,         -- Transparency of an unlit LED panel or line: dim, not dark, so a pattern stays legible
 	-- violet lasers (Plan.CLUB_LASERS) on the DJ stacks: the one place Beams are allowed (D7)
 	LASER_L = 1.2,          -- emitter length (along its aim)
 	LASER_W = 0.6,          -- emitter width
@@ -780,6 +781,9 @@ Kit.Detail = {
 	LASER_T = 0.2,          -- beam transparency
 	LASER_SWEEP = 20,       -- degrees the fan sweeps either way of its aim
 	LASER_PERIOD = 5,       -- seconds: one sweep and back
+	LASER_SWELL = 0.5,      -- the fraction of the halo's swell range (HALO_LEVEL_LO..HI) the set must be over for a
+	                        -- peak to fire the fan: the louder half, so quiet passages stay dark even when their
+	                        -- relative peaks recover; tuned in the Play check
 	LASER_STAND = 0.3,      -- stand post section, should an emitter's lens need raising to LASER_MIN_Z
 	-- haze machines (Plan.CLUB_HAZE): visible units with at most a very faint haze (default texture)
 	HAZE_L = 1.4,           -- body length (along its aim)
@@ -972,7 +976,7 @@ Kit.Detail = {
 	ACOUSTIC_PANEL = 2,     -- acoustic panel side (target; the panels fill each run evenly)
 	ACOUSTIC_GAP = 0.15,    -- between panels
 	ACOUSTIC_D = 0.25,      -- a panel's depth off the wall; every other one stands twice as deep
-	ACOUSTIC_TOP = 13,      -- top of the panels above the floor: below the rig and the ceiling's strips
+	ACOUSTIC_TOP = 13,      -- top of the panels above the floor: below the rig and the ceiling
 	MIRROR_T = 0.1,         -- mirror panel thickness inside the glass
 	MIRROR_EVERY = 2,       -- a mirror in every second lounge bay from the first: each sofa group keeps a clear bay to the city
 	-- temporary slice bounds
@@ -1020,20 +1024,28 @@ do
 		- d.HEAD_ARM_W / 2 + d.HEAD_SWING
 	-- The halo's underside: the heads hung from it swing down to CLUB_RIG_MIN_Z plus HALO_LIFT, no lower.
 	d.HALO_Z = Plan.CLUB_RIG_MIN_Z + d.HEAD_HANG + d.HALO_LIFT
-	-- The halo's top (its clamps' top plates over the band): it stays HALO_CEIL_CLEAR under the strip plane
+	-- The halo's top (its clamps' top plates over the band): it stays HALO_CEIL_CLEAR under the corona's plane
 	-- (a diffuser under the ceiling).
 	d.HALO_TOP = d.HALO_Z + d.HALO_D + d.CLAMP_T
 	assert(Plan.Z_LOWER_CEIL - d.DIFFUSER_T - d.HALO_TOP >= d.HALO_CEIL_CLEAR,
-		"Kit: the halo's top is within HALO_CEIL_CLEAR of the strip plane")
+		"Kit: the halo's top is within HALO_CEIL_CLEAR of the corona's plane")
 	-- A line-array cabinet's height: an array's bumper tops out level with the halo's underside (HALO_Z), so
 	-- the rig reads as one plane, and the array (bumper, cabinets, and the last cabinet's front edge dropping
 	-- as it turns down) fills the band from there to the rig's lowest point over a walkable floor.
 	local lastTurn = math.rad(d.ARRAY_TILT + (d.ARRAY_CABS - 1) * d.ARRAY_SPLAY)
 	d.ARRAY_CAB_H = (d.HALO_Z - Plan.CLUB_RIG_MIN_Z - d.ARRAY_BUMPER_T - d.ARRAY_CAB_D * math.sin(lastTurn)) / d.ARRAY_CABS
 end
--- The plaque's text is as sharp as the wordmark's, and an unlit LED panel or line dims as a strip does.
+-- The plaque's text is as sharp as the wordmark's.
 Kit.Detail.PLAQUE_PPS = Kit.Detail.WORDMARK_PPS
-Kit.Detail.LED_DIM = Kit.Detail.STRIP_DIM
+-- The lasers fire on peaks only (the user): dark at idle and in quiet passages, full through a drop (the heads'
+-- and strobes' detector) and while the level is over LASER_KNEE, the same peaks the LED walls rise on, with the
+-- set's swell over LASER_SWELL of its range.
+Kit.Detail.LASER_KNEE = Kit.Detail.LED_KNEE
+-- The seconds the fan fades out over after a drop or a peak ends: as slow as the motion's smoothing, so it dies
+-- away with the set's energy; never under a flash gap (1 / FLASH_MAX_RATE), so it never reads as a flash.
+Kit.Detail.LASER_FADE = Kit.Detail.MOTION_SMOOTH
+assert(Kit.Detail.LASER_FADE >= 1 / Kit.Detail.FLASH_MAX_RATE,
+	"Kit: LASER_FADE is shorter than a flash gap (1 / FLASH_MAX_RATE)")
 -- The lasers' design floor: a standing head on a counter-height top on the VIP ledge (players climb; the
 -- highest standable surface in the club, level with the DJ console on its plinth), plus the head clearance.
 -- Every emitter's lens stands at or above it; the per-beam gate samples the real surfaces.

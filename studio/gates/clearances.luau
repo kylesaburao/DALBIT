@@ -552,10 +552,9 @@ do
 	local r = P.NORTH_ROOMS[1]
 	above("room hood underside (body above ring)", r[3] + P.HOOD_R_SMALL - D.HOOD_WALL / 2,
 		P.NORTH_ROOM_TABLE_Y, zLOnTable, num(P.Z_LOWER + P.HOOD_Z[1] + P.HOOD_RING_T))
-	-- up from the pit floor, on the club axis under the strip nearest the pit's middle: the LED
-	-- strips are decor, so the ray reads the ceiling; their undersides (DIFFUSER_T below it) are
-	-- not seen
-	above("ceiling over the pit (strips are decor)", nearest(P.ECLIPSE_STRIP_X, mid(dance[1], dance[3])),
+	-- up from the pit floor at its centre, on the club axis: inside the halo's inner ring and the
+	-- corona, under neither, so the ray reads the ceiling
+	above("ceiling over the pit (centre)", mid(dance[1], dance[3]),
 		P.CLUB_AXIS_Y, P.Z_LOWER - P.PIT_DEPTH + eps, num(P.Z_LOWER_CEIL))
 	-- the first VIP booth's back-arm cushion, mid-depth in front of the back
 	floor("VIP booth seat (back arm)", P.VIP_BOOTH_X[1] + P.BOOTH / 2, P.VIP_BOOTH_Y + (D.BACK_T + P.BOOTH_ARM) / 2,

@@ -92,14 +92,6 @@
             "$path": "studio/build/Build/Stair.luau",
             "$ignoreUnknownInstances": true
           },
-          "StripMotion": {
-            "$path": "studio/build/Build/StripMotion.client.luau",
-            "$properties": {
-              "RunContext": "Client",
-              "Disabled": true
-            },
-            "$ignoreUnknownInstances": true
-          },
           "Structure": {
             "$path": "studio/build/Build/Structure.luau",
             "$ignoreUnknownInstances": true

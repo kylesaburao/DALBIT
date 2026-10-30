@@ -1,8 +1,9 @@
 -- ECLIPSE light rig motion (phase 5c1), on each client, driven by the club's music: the moving heads scan
 -- the dance pit and the VIP ledge, snap straight down and flash on drops; the strobes fire on drops; every
 -- other head runs a slow violet cycle; the LED wall and the console's LED face run their patterns, the
--- lasers sweep and spread their fan, the north glass's lines chase and the light under the flush door
--- pulses, all with the music's level; the halo's glow lines breathe with the set's swell.
+-- lasers fire on peaks and sweep and spread their fan, the north glass's lines chase and the light under the
+-- flush door pulses, all with the music's level; the halo's glow lines breathe with the set's swell, and the
+-- corona with the halo's glow.
 -- The music: an AudioAnalyzer wired off the set's AudioPlayer (ObjectValue Music) reads its level before
 -- distance and muffling. The level over its running peak (falling by
 -- PeakFall per second; full while the level stays under Quiet, no music) is smoothed over LevelSmooth
@@ -12,17 +13,25 @@
 -- on peaks (over LedKnee). A drop: the level's DropFast average jumps over its DropSlow average by DropRatio (once the
 -- script has run DropSlow seconds); then for DropTime seconds (and not again for DropCooldown) the heads
 -- point straight down and flash with the strobes. Flashes come at most FlashMaxRate a second (the user's
--- cap for the strobes and the heads, not the strips), each FlashOn seconds long.
+-- cap for the strobes and the heads), each FlashOn seconds long.
 -- The halo's glow (the parts named Glow in the rig's Halo model) follows the swell: the raw level smoothed
 -- twice in turn, each over half of SwellTau seconds (from LevelLo, so joining mid-set swells in), so it
 -- turns smoothly even when the level steps on a beat; as the swell runs from LevelLo to LevelHi the glow
--- rises from GlowMin of full to full.
+-- rises from GlowMin of full to full. The corona (the rig's Corona model: its Glow parts and its lights)
+-- glows at CoronaGlow of the halo's glow, its lights at CoronaBrightness scaled the same.
+-- The lasers fire on peaks only: under "Music" the fan is dark at idle (no music) and in quiet passages, and
+-- full through a drop and on a peak: the LED walls' level over LaserKnee while the swell is over LaserSwell of
+-- its range (LevelLo to LevelHi), so a quiet passage's recovered relative peaks stay dark; it rises over a
+-- flash gap (1 / FlashMaxRate, never a flash) and eases out over LaserFade once both end. While it is fully dark its
+-- beams are disabled and nothing is raycast.
 -- Cues: the rig model's Cue attribute (a string; phase 6 sets it on the server for DJ or staff control):
 --   "Music"  (default, or unset) the above;
---   "Scan"   the heads scan at full speed and spread, steady; no drop flashes; the halo's glow on the swell;
---   "Strobe" the heads point down and flash with the strobes at FlashMaxRate, continuously;
---   "Hold"   the heads and lasers stop where they are; every light, and the halo's glow, steady at full;
---   "Off"    every rig light, panel, line (the halo's glow too) and beam dark.
+--   "Scan"   the heads scan at full speed and spread, steady; no drop flashes; the halo's glow (and the
+--            corona's) on the swell; the lasers on;
+--   "Strobe" the heads point down and flash with the strobes at FlashMaxRate, continuously; the lasers on;
+--   "Hold"   the heads and lasers stop where they are; every light, the halo's glow and the corona, and the
+--            lasers steady at full;
+--   "Off"    every rig light, panel, line (the halo's glow and the corona too) and beam dark.
 -- Motion runs on a frame-time clock that drifts toward workspace:GetServerTimeNow() over ClockResync seconds,
 -- so every player sees about the same scan and a clock re-sync never steps it; the heads ease toward their
 -- targets (HeadEase) under a speed cap per frame (dt), taking whichever of the two equivalent pan and tilt
@@ -67,6 +76,8 @@ local moveSmooth, ledSmooth, headEase, resync = a("MotionSmooth"), a("LedSmooth"
 local ledBase, ledPeak, ledKnee, headRange = a("LedBase"), a("LedPeak"), a("LedKnee"), a("HeadRange")
 local glassChase, leakBright = a("GlassChase"), a("LeakBrightness")
 local glowMin, levelLo, levelHi, swellTau = a("GlowMin"), a("LevelLo"), a("LevelHi"), a("SwellTau")
+local coronaGlow, coronaBright = a("CoronaGlow"), a("CoronaBrightness")
+local laserKnee, laserFade, laserT, laserSwell = a("LaserKnee"), a("LaserFade"), a("LaserT"), a("LaserSwell")
 local pitMin, pitMax, vipMin, vipMax = a("PitMin"), a("PitMax"), a("VipMin"), a("VipMax")
 
 -- the heads: per head its parts' offsets from the Pan and Tilt pivots, its lens and light
@@ -172,6 +183,19 @@ if halo then
 	end
 end
 
+-- the corona's glow pieces and lights
+local coronaGlows, coronaLights = {}, {}
+local corona = rig:FindFirstChild("Corona")
+if corona then
+	for _, p in corona:GetDescendants() do
+		if p:IsA("BasePart") and p.Name == "Glow" then
+			table.insert(coronaGlows, p)
+		elseif p:IsA("Light") then
+			table.insert(coronaLights, p)
+		end
+	end
+end
+
 local analyzer = Instance.new("AudioAnalyzer")
 analyzer.SpectrumEnabled = false
 analyzer.Parent = script
@@ -211,6 +235,8 @@ local ledPatterns = {
 }
 
 local peak, lvl, move, ledLvl, fast, slow = 0, 1, 1, 1, nil, nil
+-- the lasers' fan: 0 (dark, the build's rest) .. 1 (full), and the beams' transparency it last set
+local fan, fanT = 0, nil
 local settle, swell = levelLo, levelLo
 local clock, offset, lastFlash, dropUntil = 0, nil, -math.huge, -math.huge
 local rays = RaycastParams.new()
@@ -236,6 +262,8 @@ RunService.RenderStepped:Connect(function(dt)
 	local swellEase = 1 - math.exp(-dt / (swellTau / 2))
 	settle += (level - settle) * swellEase
 	swell += (settle - swell) * swellEase
+	-- how far the swell is through the set's range, levelLo to levelHi (0..1): the halo's glow and the lasers' gate
+	local swellLift = math.clamp((swell - levelLo) / (levelHi - levelLo), 0, 1)
 	-- both drop averages start at the first level heard, so joining mid-set is not a drop
 	fast, slow = fast or level, slow or level
 	fast += (level - fast) * (1 - math.exp(-dt / dropFast))
@@ -339,8 +367,17 @@ RunService.RenderStepped:Connect(function(dt)
 			w.light.Brightness = ledBright * ledGlow * lift
 		end
 	end
-	-- the lasers: the fan sweeps either way of its aim, opens with the music and tilts between laserRise and
-	-- laserTilt above level, never down; each beam ends where a ray along it hits, at most laserMax
+	-- the lasers: dark under "Off"; under "Music" full through a drop, or on a peak (the LED walls' level over
+	-- laserKnee, while there is music and the swell is over laserSwell of its range), else dark; on under the
+	-- other cues. The fan rises to full over a flash gap and falls over laserFade, each a linear ramp shown
+	-- through a cosine ease, so it never flashes
+	local fanOn = cue ~= "Music" or clock < dropUntil or (peak >= quiet and ledLvl > laserKnee and swellLift > laserSwell)
+	fan = off and 0 or approach(fan, fanOn and 1 or 0, dt / (fanOn and flashGap or laserFade))
+	local tr = 1 - (1 - laserT) * (1 - math.cos(TURN / 2 * fan)) / 2
+	local fade = tr ~= fanT and NumberSequence.new(tr)
+	fanT = tr
+	-- the fan sweeps either way of its aim, opens with the music and tilts between laserRise and laserTilt
+	-- above level, never down; each beam ends where a ray along it hits, at most laserMax
 	local pitch = laserRise + (laserTilt - laserRise) * (1 - math.cos(TURN * t / laserTiltPeriod)) / 2
 	table.clear(exclude)
 	table.insert(exclude, rig:FindFirstChild("Lasers") or script)
@@ -355,7 +392,7 @@ RunService.RenderStepped:Connect(function(dt)
 		local o = l.origin and l.origin.Position or Vector3.zero
 		local from = l.part.CFrame * o
 		local safe = from.Y >= laserMinY
-		if not hold and safe then
+		if not hold and safe and fan > 0 then
 			local sweep = laserSweep * math.sin(TURN * t / laserPeriod)
 			for k, target in l.targets do
 				local phi = spread * (laserFan * (k - 1) / math.max(n - 1, 1) - laserFan / 2) + sweep
@@ -365,8 +402,11 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 		for _, b in l.beams do
-			b.Enabled = safe and not off
+			b.Enabled = safe and fan > 0
 			b.Brightness = headMin + (1 - headMin) * glow
+			if fade then
+				b.Transparency = fade
+			end
 		end
 	end
 	-- the north glass: a wave chasing along its lines
@@ -375,10 +415,17 @@ RunService.RenderStepped:Connect(function(dt)
 		q[1].Transparency = dim * (1 - on)
 	end
 	-- the halo's glow: from glowMin of full to full as the swell runs from levelLo to levelHi
-	local haloGlow = off and 0 or hold and 1
-		or glowMin + (1 - glowMin) * math.clamp((swell - levelLo) / (levelHi - levelLo), 0, 1)
+	local haloGlow = off and 0 or hold and 1 or glowMin + (1 - glowMin) * swellLift
 	for _, p in glows do
 		p.Transparency = dim * (1 - haloGlow)
+	end
+	-- the corona: coronaGlow of the halo's glow, its lights scaled the same
+	local coronaOn = coronaGlow * haloGlow
+	for _, p in coronaGlows do
+		p.Transparency = dim * (1 - coronaOn)
+	end
+	for _, l in coronaLights do
+		l.Brightness = coronaBright * coronaOn
 	end
 	-- the light under the flush door (it streams in with HWA, so it may not be here yet)
 	local leak = script.Door.Value
