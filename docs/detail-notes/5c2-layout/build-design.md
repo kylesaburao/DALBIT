@@ -151,7 +151,8 @@ shadows are b1's, measured in Studio. F19 reading confirmed: the 7 trench downli
 3. Re-export: `cd plans && python3 export_luau.py ../studio/build/Plan.luau`. Compared with main's Plan,
    exactly these existing constants change: `COMMUNAL`, `COMMUNAL_STOOLS`, `LOUNGE_GROUPS`, `LOUNGE_SEAT_OFF`,
    `UMBRA_CLUSTERS`; 62 are new; nothing else (measured against df8ef69's export, which equals main's apart
-   from 5c1's ECLIPSE constants). Commit on the branch, push it, then fast-forward main to it and push (b1,
+   from 5c1's ECLIPSE constants; **(reconfirm)** after the rebase, since 5c1's record commit may touch
+   render_plan). Commit on the branch, push it, then fast-forward main to it and push (b1,
    after the release). From here on all work is in the main checkout, which Rojo serves; the worktree never
    runs Rojo.
 4. Place checks (read-only): live `Snapshot.rows(workspace.Dalbit.Building, false)` equals `building.sums`;
@@ -197,7 +198,8 @@ Part deltas are estimates (furniture-design §3, §4, §9, with the corrected co
 
 **Step 1. Trace the Plan change.** No code. Build unparented with the old Build code and the new Plan.
 - May change: `Lower/Communal`, `Lower/Communal/Props`, `Lower/BarLounge`, `Lower/BarLounge/Props`,
-  `Lower/Umbra`, `Lower/Umbra/Props`, `Sound`. Everything else equals `building.sums`.
+  `Lower/Umbra`, `Sound`. Everything else equals `building.sums`. `Lower/Umbra/Props` is expected not to change
+  (the cluster centres are unchanged; only the sofa cluster's seats move): if it does, trace it.
 - Delta: about +10 stools' and settings' parts at Communal, +2 lounge groups (+2 Lamp), +2 Sound emitters.
 - Also add the plan constants still missing (new): `ROOM_COAT_RACKS` (floor, registered, clear of each screen
   gap's target), `HWA_EXIT_SIGNS` and `HWA_CEILING_SERVICES` (overhead, drawn, not registered; clear of the
@@ -377,7 +379,8 @@ or gives light or sound (precedents: back-bars, bookcase leaves, planters, scree
    against 80,000 (estimate about +15,500: Dalbit about 28,500 if 5c1 ends near 13,040; take 5c1's final count).
 5. Record (b1's paths): README §6 (lower floor), §7 (Palette entries, ExitGreen exception, the Finish roles,
    UmbraCeiling Lacquer), §8 (slim tapered legs), §9 (downlights, fringe and floor lamps, picture light,
-   fireplace, fans as visible fixtures; light totals), §10 (planters and the nook group), §13 (the motion
+   fireplace, fans as visible fixtures; light totals), the §6 communal line and DECISIONS F19 amended for the
+   duct, louvres and trench downlights over the trench (F19 said "nothing overhead"), §10 (planters and the nook group), §13 (the motion
    script), §17 item 4 (zones, constructors, Ambient), §18 counts, §19 open items; the mirror with its
    checksum; DECISIONS (5c2 section, every answer in §2 with rec and against-rec marks); SESSION-LOG; TOOLING
    (Ambient, new constructors in the module list); HANDOFF; the `.sums` files rewritten from the live rows;
@@ -406,8 +409,11 @@ or gives light or sound (precedents: back-bars, bookcase leaves, planters, scree
   must never run Rojo.
 - **R7. Duct and trench downlights share one Kit.Detail depth** (steps 5 and 13); a change to one moves both.
 - **R8. Column cladding and clearances.** The tightest pairs are 6.0 (N4 table and open table 1 to B1/B3, the
-  nook screen to B1). Cladding or bases proud of `COL_R` break them: keep them flush or recessed, or register
-  them in render_plan and re-run (they would fail).
+  nook screen to B1), measured to `COL_R`. Precedent: `Structure.megaColumn` already builds its base and capital
+  `BrassRing_*` proud by `D.RECESS`, as decor (no collision), and the plan check ignores them. Build the I5
+  bands and stone bases the same way: decor, no further out than `COL_R + D.RECESS`. Anything larger must be
+  registered in render_plan, where it fails the 6.0 pairs: for B1 and B3 skip it, or send that intrusion to the
+  director as a judgment item (column clearance is a hard check, unlike the point-target lanes).
 - **R9. Panelling depth.** Sideboards, byeongpung and the nook pieces stand against panelled walls; panelling
   proud of the wall must be registered (`HWA_PANEL_D`, new) with G-plan, or stop where the pieces stand.
 - **R10. Seat response.** The detailed hood's duct sections must sit inside `HoodAssembly`, with only `Rod`
