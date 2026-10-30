@@ -137,6 +137,10 @@
       "DalbitContext": {
         "$className": "Folder",
         "$ignoreUnknownInstances": true,
+        "Build5o": {
+          "$path": "studio/context/Build5o.luau",
+          "$ignoreUnknownInstances": true
+        },
         "CarModel": {
           "$path": "studio/context/CarModel.luau",
           "$ignoreUnknownInstances": true

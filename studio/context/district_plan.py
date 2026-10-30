@@ -4209,6 +4209,16 @@ def export_luau(path_out, bld, furn):
     return Path(path_out).stat().st_size
 
 
+# ---- 5o place settings (b1): the fall height under the district ----
+def check_fall():
+    """Workspace.FallenPartsDestroyHeight (context_plan.py FALL_Z) lies under the district's lowest built part."""
+    print("\nF. place settings (Build5o.settings)")
+    low = min(SUNKEN_Z - DETAIL_GROUND["market"]["slab"], ROAD_Z - DETAIL_GROUND["ground_t"])
+    return report(GROUND_Z + low > CP["FALL_Z"], f"fall height {CP['FALL_Z']:.0f} under the lowest built part "
+                  f"(z {low:g}, world {GROUND_Z + low:.0f})")
+# ---- end 5o place settings ----
+
+
 # ======================================================================================
 def main():
     for L in LOOPS:
@@ -4232,6 +4242,7 @@ def main():
     ok &= check_ground(bld)
     ok &= check_car_kit()
     ok &= check_keepers(bld)
+    ok &= check_fall()
     est = estimate(bld, furn)
     nb = len([b for b in bld if b["tag"] != "edge"])
     ne = len([b for b in bld if b["tag"] == "edge"])
