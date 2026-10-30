@@ -1546,6 +1546,36 @@ local function flushModel(m, parent)
 	return m
 end
 
+-- The part of the VIP ledge (world box lo..hi, its top at lo.Y) a moving head whose tilt axis is at `origin`
+-- can light within `range` (its Range times HEAD_VIP_REACH): the ledge's top within the head's reach (the
+-- horizontal radius sqrt(range^2 - height^2) round the point under it), as an axis-aligned box. Of the two boxes that keep the
+-- ledge's whole extent along one axis (clipped to the reach) and limit the other until the far corners are in
+-- reach, the larger. Asserts that the reach meets the ledge. Returns the box's corners lo, hi (world).
+local function vipReach(origin, lo, hi, range)
+	local up = origin.Y - lo.Y
+	assert(range > up, "Build: a VIP head's Range does not reach down to the VIP ledge")
+	local r = math.sqrt(range * range - up * up)
+	local c = Vector2.new(origin.X, origin.Z)
+	local nearest = Vector2.new(math.clamp(c.X, lo.X, hi.X), math.clamp(c.Y, lo.Z, hi.Z))
+	assert((nearest - c).Magnitude < r, "Build: a VIP head's reach misses the VIP ledge")
+	local best, bestArea
+	for _, axes in { { "X", "Z" }, { "Z", "X" } } do
+		local k, o = axes[1], axes[2]
+		local k0, k1 = math.max(lo[k], origin[k] - r), math.min(hi[k], origin[k] + r)
+		local far = math.max(math.abs(k0 - origin[k]), math.abs(k1 - origin[k]))
+		local reach = math.sqrt(math.max(r * r - far * far, 0))
+		local o0, o1 = math.max(lo[o], origin[o] - reach), math.min(hi[o], origin[o] + reach)
+		local area = (k1 - k0) * (o1 - o0)
+		if k1 > k0 and o1 > o0 and not (bestArea and bestArea >= area) then
+			local b0, b1 = { Y = lo.Y }, { Y = hi.Y }
+			b0[k], b1[k], b0[o], b1[o] = k0, k1, o0, o1
+			best, bestArea = { Vector3.new(b0.X, b0.Y, b0.Z), Vector3.new(b1.X, b1.Y, b1.Z) }, area
+		end
+	end
+	assert(best, "Build: no box of the VIP ledge lies within a VIP head's reach")
+	return best[1], best[2]
+end
+
 -- ECLIPSE's light rig and club detail (phase 5c1, Build.Club): the flush door's HWA face (LED frame,
 -- violet leak, plaque) in DoorFace; the pit's lit nosings; the VIP ceiling speaker pair aimed at the
 -- ledge's middle at ear height and the service bar's wall speaker (its lowest point at CLUB_RIG_MIN_Z)
@@ -1555,8 +1585,8 @@ end
 -- (Plan.CORONA_LIGHTS), the line arrays on their cables aimed at the pit centre, the LED wall behind the DJ and
 -- the console's LED face, the lasers on the DJ stacks fanned toward the pit centre (built dark), the north
 -- glass's LED lines, and the ClubRig motion script (driven by the club's set, so Systems.Sound comes first;
--- breathing the halo's glow with the set's swell and the corona's with the halo's; firing the lasers on peaks;
--- reaching the door's leak through the ObjectValue Door).
+-- breathing the halo's glow with the set's swell and the corona's with the halo's; firing the lasers on bursts;
+-- sweeping the VIP ledge with the heads marked Vip; reaching the door's leak through the ObjectValue Door).
 local function clubRig(f)
 	local zC = Plan.Z_LOWER_CEIL
 	local dn = Plan.DANCE
@@ -1591,12 +1621,13 @@ local function clubRig(f)
 	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	rig:SetAttribute("Cue", "Music")
 	flushRig(f)
-	Club.halo(rig, {
+	local rings = {
 		{ oval = Plan.HALO_OUTER, heads = Plan.HALO_OUTER_HEADS, strobes = Plan.HALO_OUTER_STROBES,
 			cables = Plan.HALO_OUTER_CABLES },
 		{ oval = Plan.HALO_INNER, heads = Plan.HALO_INNER_HEADS, strobes = Plan.HALO_INNER_STROBES,
 			cables = Plan.HALO_INNER_CABLES },
-	}, D.HALO_Z, zC)
+	}
+	Club.halo(rig, rings, D.HALO_Z, zC)
 	Club.corona(rig, Plan.CORONA, Plan.CORONA_LIGHTS, zC)
 	for i, q in Plan.CLUB_ARRAYS do
 		flushModel(Club.lineArray("Array_" .. i, q[1], q[2], D.HALO_Z, zC, pitX, pitY), rig)
@@ -1631,12 +1662,36 @@ local function clubRig(f)
 	end
 	local pitMin, pitMax = box(inner, zL - Plan.PIT_DEPTH)
 	local vipMin, vipMax = box(v, zVip)
+	-- the VIP sweep: the HEAD_VIP_HEADS heads nearest the VIP ledge's middle in plan (ties to the lower angle),
+	-- numbered as Club.halo numbers them (on through the rings in order), each sweeping the part of the ledge it
+	-- can light (vipReach), written on the head as VipLo and VipHi
+	local vipMid = Vector2.new((v[1] + v[3]) / 2, (v[2] + v[4]) / 2)
+	local near = {}
+	for _, ring in rings do
+		for _, deg in ring.heads do
+			local x, y = Club.oval(ring.oval, math.rad(deg))
+			table.insert(near, { n = #near + 1, deg = deg, d = (Vector2.new(x, y) - vipMid).Magnitude })
+		end
+	end
+	table.sort(near, function(p, q)
+		if p.d ~= q.d then
+			return p.d < q.d
+		end
+		return p.deg < q.deg
+	end)
+	for k = 1, D.HEAD_VIP_HEADS do
+		local head = rig.Heads["Head_" .. near[k].n]
+		local lo, hi = vipReach(head.Pan.Tilt:GetAttribute("Pivot").Position, vipMin, vipMax,
+			Kit.Light.ClubHead.Range * D.HEAD_VIP_REACH)
+		head:SetAttribute("VipLo", lo)
+		head:SetAttribute("VipHi", hi)
+	end
 	for k, val in {
 		PanSpeed = D.HEAD_PAN_SPEED, TiltSpeed = D.HEAD_TILT_SPEED, SnapSpeed = D.HEAD_SNAP_SPEED,
 		SpeedMin = D.HEAD_SPEED_MIN, TiltMax = D.HEAD_TILT_MAX, ScanPeriod = D.HEAD_SCAN_PERIOD,
 		ScanRatio = D.HEAD_SCAN_RATIO, SpreadMin = D.HEAD_SPREAD_MIN, VipPeriod = D.HEAD_VIP_PERIOD,
-		VipEvery = D.HEAD_VIP_EVERY, HeadMin = D.HEAD_MIN, HeadFlash = D.HEAD_FLASH,
-		HeadBrightness = Kit.Light.ClubHead.Brightness, UvCycle = D.HEAD_UV_CYCLE, UvEvery = D.HEAD_UV_EVERY,
+		HeadMin = D.HEAD_MIN, HeadFlash = D.HEAD_FLASH, HeadBrightness = Kit.Light.ClubHead.Brightness,
+		UvCycle = D.HEAD_UV_CYCLE, UvEvery = D.HEAD_UV_EVERY,
 		White = Kit.LightColorLed, Uv = Kit.LightColorUv, LensWhite = F.ClubLens[2], LensUv = F.ClubUv[2],
 		FlashMaxRate = D.FLASH_MAX_RATE, FlashOn = D.FLASH_ON, StrobeBrightness = Kit.Light.ClubStrobe.Brightness,
 		LevelSmooth = D.LEVEL_SMOOTH, PeakFall = D.CLUB_PEAK_FALL, Quiet = D.CLUB_QUIET, DropFast = D.DROP_FAST,
@@ -1647,10 +1702,11 @@ local function clubRig(f)
 		LaserPeriod = D.LASER_PERIOD, GlassChase = D.GLASS_LINE_CHASE, MotionSmooth = D.MOTION_SMOOTH,
 		LedSmooth = D.LED_SMOOTH, HeadEase = D.HEAD_EASE, ClockResync = D.CLOCK_RESYNC, LedBase = D.LED_BASE,
 		LedKnee = D.LED_KNEE, LedPeak = D.LED_PEAK, HeadRange = Kit.Light.ClubHead.Range,
-		LeakBrightness = Kit.Light.ClubDoorLeak.Brightness, PitMin = pitMin, PitMax = pitMax, VipMin = vipMin,
-		VipMax = vipMax, GlowMin = D.HALO_GLOW_MIN, LevelLo = D.HALO_LEVEL_LO, LevelHi = D.HALO_LEVEL_HI,
+		LeakBrightness = Kit.Light.ClubDoorLeak.Brightness, PitMin = pitMin, PitMax = pitMax,
+		GlowMin = D.HALO_GLOW_MIN, LevelLo = D.HALO_LEVEL_LO, LevelHi = D.HALO_LEVEL_HI,
 		SwellTau = D.HALO_SWELL_TAU, CoronaGlow = D.CORONA_GLOW, CoronaBrightness = Kit.Light.Corona.Brightness,
-		LaserKnee = D.LASER_KNEE, LaserFade = D.LASER_FADE, LaserT = D.LASER_T, LaserSwell = D.LASER_SWELL,
+		LaserFade = D.LASER_FADE, LaserT = D.LASER_T, BurstRatio = D.CLUB_BURST_RATIO, BurstSwell = D.CLUB_BURST_SWELL,
+		BurstHold = D.CLUB_BURST_HOLD, BurstCool = D.CLUB_BURST_COOL,
 	} do
 		motion:SetAttribute(k, val)
 	end

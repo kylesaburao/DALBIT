@@ -649,7 +649,10 @@ Kit.Detail = {
 	HEAD_SCAN_RATIO = 1.5,  -- the scan's slow axis period over its fast one: an open figure, not a line
 	HEAD_SPREAD_MIN = 0.4,  -- fraction of the pit's half-size the scan (and the laser fan) spans at the set's quietest
 	HEAD_VIP_PERIOD = 16,   -- seconds: the VIP heads sweep the VIP ledge for half of this, the pit for the rest
-	HEAD_VIP_EVERY = 2,     -- of the heads in reach of the VIP ledge, the first and every second after take turns over it
+	HEAD_VIP_HEADS = 2,     -- the heads that sweep the VIP ledge: the two nearest it in plan (Build marks them Vip),
+	                        -- so the sweep reaches its target (item 13)
+	HEAD_VIP_REACH = 0.9,   -- the fraction of a head's Range a VIP target may lie at, so its pool still reads (a
+	                        -- SpotLight fades to nothing at its Range)
 	HEAD_MIN = 0.5,         -- head and laser brightness fraction at the set's quietest (smoothed, never a flash)
 	HEAD_FLASH = 2,         -- head brightness scale while it flashes on a drop
 	HEAD_UV_CYCLE = 12,     -- seconds: one slow cycle of a violet head from white to LightColorUv and back
@@ -673,6 +676,13 @@ Kit.Detail = {
 	                        -- about once or twice a minute, and not on the weak one or the beat
 	DROP_TIME = 2,          -- seconds a drop's flashing lasts
 	DROP_COOLDOWN = 6,      -- seconds after a drop before the next can start
+	-- bursts (Build.ClubRig's club-wide burst: a drop, or a peak in the set's louder half; the lasers fire on it)
+	CLUB_BURST_RATIO = 1.05, -- the fast level average over the slow one by this marks a peak; with the swell gate it
+	                        -- gives about 5 bursts a minute on the set, drops included (the user's choice)
+	CLUB_BURST_SWELL = 0.72, -- the swell's lift (0..1 over HALO_LEVEL_LO..HI) over which a peak counts: the swell's
+	                        -- median on the set, so only its louder half fires
+	CLUB_BURST_HOLD = 2.5,  -- seconds a peak's burst lasts
+	CLUB_BURST_COOL = 4,    -- seconds after a peak's burst ends before the next peak can start
 	-- strobes (Plan.HALO_*_STROBES): a long housing on a ring clamp like a head's, the lens bar underneath
 	STROBE_L = 2,           -- housing length along the run
 	STROBE_W = 0.5,         -- housing width
@@ -701,8 +711,9 @@ Kit.Detail = {
 	HALO_ARC_STEPS = 16,    -- arc-length samples per shortest piece, to place the cuts along an oval
 	HALO_COLLAR = 0.15,     -- joint collar width along the band at every segment joint, CLAMP_T / 2 proud of the band
 	HALO_GLOW_MIN = 0.4,    -- the glow's fraction of full at idle swell; the swell lifts it to full
-	HALO_LEVEL_LO = 0.07,   -- the club set's RmsLevel range measured in Play, its quiet passages ...
-	HALO_LEVEL_HI = 0.38,   -- ... to its peaks: the swell lifts the glow from HALO_GLOW_MIN to full over it
+	HALO_LEVEL_LO = 0.090,  -- the swell's own p5 and p95 on the club's set, measured in Play over one full 227.9 s
+	HALO_LEVEL_HI = 0.215,  -- loop: the swell lifts the glow from HALO_GLOW_MIN to full over them, quiet at the
+	                        -- bottom, full in the loud passages
 	HALO_SWELL_TAU = 1.5,   -- seconds: the swell's smoothing (the level smoothed twice, each over half of this), so the
 	                        -- glow follows the set, not the beat
 	HALO_CEIL_CLEAR = 0.3,  -- the halo's top (bands and clamps) stays this far under the corona's plane (a
@@ -781,9 +792,6 @@ Kit.Detail = {
 	LASER_T = 0.2,          -- beam transparency
 	LASER_SWEEP = 20,       -- degrees the fan sweeps either way of its aim
 	LASER_PERIOD = 5,       -- seconds: one sweep and back
-	LASER_SWELL = 0.5,      -- the fraction of the halo's swell range (HALO_LEVEL_LO..HI) the set must be over for a
-	                        -- peak to fire the fan: the louder half, so quiet passages stay dark even when their
-	                        -- relative peaks recover; tuned in the Play check
 	LASER_STAND = 0.3,      -- stand post section, should an emitter's lens need raising to LASER_MIN_Z
 	-- haze machines (Plan.CLUB_HAZE): visible units with at most a very faint haze (default texture)
 	HAZE_L = 1.4,           -- body length (along its aim)
@@ -1037,11 +1045,7 @@ do
 end
 -- The plaque's text is as sharp as the wordmark's.
 Kit.Detail.PLAQUE_PPS = Kit.Detail.WORDMARK_PPS
--- The lasers fire on peaks only (the user): dark at idle and in quiet passages, full through a drop (the heads'
--- and strobes' detector) and while the level is over LASER_KNEE, the same peaks the LED walls rise on, with the
--- set's swell over LASER_SWELL of its range.
-Kit.Detail.LASER_KNEE = Kit.Detail.LED_KNEE
--- The seconds the fan fades out over after a drop or a peak ends: as slow as the motion's smoothing, so it dies
+-- The seconds the lasers' fan fades out over after a burst ends: as slow as the motion's smoothing, so it dies
 -- away with the set's energy; never under a flash gap (1 / FLASH_MAX_RATE), so it never reads as a flash.
 Kit.Detail.LASER_FADE = Kit.Detail.MOTION_SMOOTH
 assert(Kit.Detail.LASER_FADE >= 1 / Kit.Detail.FLASH_MAX_RATE,
