@@ -864,7 +864,7 @@ do
 		check(notches == 2 * corners, "G8 before: a notch at every corner's sill and head")
 		print(string.format("part count: facade %d -> %d (%+d; %d fins)", partCount(oldRoot), partCount(root),
 			partCount(root) - partCount(oldRoot), nFins))
-		check(partCount(root) - partCount(oldRoot) == nFins, "facade: one wedge more per fin (its root), nothing else")
+		check(partCount(root) - partCount(oldRoot) == 2 * nFins, "facade: two wedges more per fin (its root), nothing else")
 	end
 	check(#gres.offenders == 0, line)
 	-- the outer corner of every corner, at sill and head height, lies in a sill or head
@@ -887,9 +887,11 @@ do
 	check(missing == 0, "G8: every corner's outer corner is filled at sill and head height (" .. missing .. " open)")
 
 	-- G9: each fin's root on its mullion or post: how far it pokes into the mullion's face, how wide
-	-- it sits on the face, and how far its centre line lands from a mullion or post
+	-- it sits on the face, how far its seat runs past the mullion's or post's sides, how low its lowest
+	-- corner past those sides stands over the face, and how far its centre line lands from a mullion or post
 	local function finStats(rs)
 		local poke, minContact, standoff, n = 0, math.huge, 0, 0
+		local over, low = -math.huge, math.huge
 		local posts = named(rs, "^Root%.Glass[%a]+%.Mullion_")
 		local lines = {}
 		for _, l in Facade.mainLines() do
@@ -909,21 +911,30 @@ do
 				byFin[a] = byFin[a] or {}
 				table.insert(byFin[a], r)
 			end
-			for _, parts in byFin do
+			for key, parts in byFin do
 				n += 1
+				-- the abutted member's half width along the line: a corner post's or a mullion's
+				local a0 = tonumber(key)
+				local atCorner = (a0 == l.a0 and (l.opts.cornerA0 or l.opts.postA0))
+					or (a0 == l.a1 and (l.opts.cornerA1 or l.opts.postA1))
+				local hm = (atCorner and D.MULLION_D or D.MULLION) / 2
 				local lo, at = math.huge, {}
 				for _, r in parts do
 					for _, v in vertices(r) do
 						local o = (l.axis == "x" and v[2] or v[1]) * l.outward - face * l.outward
+						local va = l.axis == "x" and v[1] or v[2]
 						lo = math.min(lo, o)
 						if math.abs(o) <= TOL then
-							table.insert(at, l.axis == "x" and v[1] or v[2])
+							table.insert(at, va)
+						elseif math.abs(va - a0) > hm + TOL then
+							low = math.min(low, o)
 						end
 					end
 				end
 				poke = math.max(poke, -lo)
 				local spread = 0
 				for _, a in at do
+					over = math.max(over, math.abs(a - a0) - hm)
 					for _, b in at do
 						spread = math.max(spread, a - b)
 					end
@@ -954,18 +965,20 @@ do
 				standoff = math.max(standoff, d)
 			end
 		end
-		return poke, minContact, standoff, n
+		return poke, minContact, standoff, n, over, low
 	end
-	local poke, contact, standoff, n = finStats(recs)
-	local fl = string.format("G9: %d fins: poke into the mullion %.3f, narrowest seat on its face %.3f, worst root off a mullion %.3f",
-		n, poke, contact, standoff)
+	local poke, contact, standoff, n, over, low = finStats(recs)
+	local fl = string.format("G9: %d fins: poke into the mullion %.3f, narrowest seat on its face %.3f, worst seat past "
+		.. "the mullion's or post's side %.3f, its lowest corner over the face past those sides %.3f, worst root off a "
+		.. "mullion %.3f",
+		n, poke, contact, over, low, standoff)
 	if oldRecs then
 		local op, oc, os = finStats(oldRecs)
 		fl ..= string.format(" (before: poke %.3f, seat %.3f, root off %.3f)", op, oc, os)
 		check(near(op, (D.FIN_T / 2) * math.sin(math.rad(-Plan.FIN_ANGLE)), 1e-3) and oc <= TOL and near(os, h - D.MULLION / 2),
 			"G9 before: the fins touch their mullions along a line, poke in, and the corner fins stand off the post")
 	end
-	check(poke <= TOL and near(contact, D.FIN_T / math.cos(math.rad(Plan.FIN_ANGLE)), 1e-6) and standoff <= TOL, fl)
+	check(poke <= TOL and contact > TOL and over <= TOL and low > TOL and standoff <= TOL, fl)
 end
 
 -- 3. Footprints, before against after (with the before sources): only the joints move ----------------
@@ -1057,7 +1070,7 @@ if old then
 			ends += e.n
 		end
 	end
-	check(#unpaired == 0 and fins == partCount(fb) - partCount(fa) and posts == 2 * owners
+	check(#unpaired == 0 and 2 * fins == partCount(fb) - partCount(fa) and posts == 2 * owners
 		and ends == 3 * (owners + meeting) and onGrid(changed, function(n)
 			return string.find(n, "%.Fin_") ~= nil
 		end), string.format("facade footprints: only the %d fins, the %d corner posts and the glass, sill and head "
