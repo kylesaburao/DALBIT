@@ -1308,11 +1308,11 @@ do
 	d.CUP_H = 0.35             -- its height
 	d.BASKET_R = 0.35          -- the ssam basket's radius
 	d.BASKET_H = 0.15          -- its height
-	d.LEAVES = 3               -- lettuce leaves laid in it
-	d.LEAF_L = 0.55            -- a leaf's length
-	d.LEAF_W = 0.35            -- its width
-	d.LEAF_T = 0.03            -- its thickness
-	d.LEAF_FAN = 30            -- degrees each leaf turns past the one under it
+	d.LETTUCE_LEAVES = 3       -- lettuce leaves laid in it
+	d.LETTUCE_L = 0.55         -- a lettuce leaf's length
+	d.LETTUCE_W = 0.35         -- its width
+	d.LETTUCE_T = 0.03         -- its thickness
+	d.LETTUCE_FAN = 30         -- degrees each leaf turns past the one under it
 	d.SAUCE_R = 0.14           -- a sauce dish's radius
 	d.SAUCE_H = 0.08           -- its height
 	d.SAUCE_PITCH = 2 * d.SAUCE_R + d.SEAM_W -- the sauce trio's dishes this far apart: a seam between them

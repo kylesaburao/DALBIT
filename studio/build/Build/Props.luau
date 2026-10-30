@@ -347,13 +347,13 @@ function Props.waterCup(m, x, y, z)
 	return Props.disc(m, "WaterCup", x, y, z, D.CUP_R, D.CUP_H, P.Stainless)
 end
 
--- Ssam: a walnut basket with LEAVES lettuce leaves laid in it, turned in a fan.
+-- Ssam: a walnut basket with LETTUCE_LEAVES lettuce leaves laid in it, turned in a fan.
 function Props.ssam(m, x, y, z)
 	local top = Props.disc(m, "SsamBasket", x, y, z, D.BASKET_R, D.BASKET_H, P.Walnut)
-	for i = 1, D.LEAVES do
-		Props.block(m, "Leaf", x, y, top + (i - 1) * D.LEAF_T, D.LEAF_L, D.LEAF_W, D.LEAF_T, i * D.LEAF_FAN, P.Greens)
+	for i = 1, D.LETTUCE_LEAVES do
+		Props.block(m, "Leaf", x, y, top + (i - 1) * D.LETTUCE_T, D.LETTUCE_L, D.LETTUCE_W, D.LETTUCE_T, i * D.LETTUCE_FAN, P.Greens)
 	end
-	return top + D.LEAVES * D.LEAF_T
+	return top + D.LETTUCE_LEAVES * D.LETTUCE_T
 end
 
 -- Sauce trio: three ceramic dishes SAUCE_PITCH apart along plan yaw `yaw`, each with its sauce (Kit.Finish.Sauces
