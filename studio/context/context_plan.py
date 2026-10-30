@@ -47,7 +47,8 @@ SUN = (-0.9662, -0.2420)
 SUN_ELEV = math.degrees(math.asin(0.0888))
 
 # Towers: name, centre x, y, width (x), depth (y), top z, tier, design (a DESIGNS key).
-#   tier near / mid / far sets the detail (TIERS). The twins' design keeps the approved junction
+#   tier near / mid / far names the ring the tower stands in (the sketch and the checks); every
+#   tower takes TIER's detail. The twins' design keeps the approved junction
 #   floors: junctions / greens = z of each junction and of the green ones; bridge = partner tower
 #   and bridge z.
 TOWERS = [
@@ -77,13 +78,15 @@ TOWERS = [
 # towers ... the magnus opus for a given developer", "asian influence", and "Please ensure they
 # are not direct replicas"; designs in docs/context-notes.md). One entry per design. Plan sizes
 # are shares of the slot's half sides and heights shares of the slot top (above the datum)
-# unless marked as studs, so the slots stay the source of truth. coarse = floors per plate
-# outside the tier's detail range; target = the proposal's part count for the estimate.
+# unless marked as studs, so the slots stay the source of truth. target = the tower's part count
+# for the estimate: the mean over 20 seeds of an offline count of Context.tower (each part
+# constructor counted once; the seeds move only the lit floors and the trees), rounded to 10.
+PLAIN_MULLION = 8   # studs: mullion spacing on a plain curtain wall (the Jade Pagoda's podium, the far slabs)
 DESIGNS = dict(
     # NW: a Korean craft-paper house. Faces step in at three paper-fold creases and lean between
     # them; brass seams; a square hanji lantern crown.
     hanji_lantern=dict(
-        target=1000, glass="SilverGlass", coarse=5,
+        target=1590, glass="SilverGlass",
         # folds: (share of the height from the ground to the lantern base, half side just below,
         # just above); the first and last entries are the ends
         profile=[(0, 0.92, 0.92), (0.45, 0.84, 0.78), (0.7, 0.7, 0.62), (0.88, 0.54, 0.47),
@@ -97,11 +100,11 @@ DESIGNS = dict(
     ),
     # NE twins: an engineering house shows its frame in dancheong red.
     dancheong_frame=dict(
-        target=1000, frame="FrameRed",
+        target=1560, frame="FrameRed",   # the twins' mean: NE-a carries the bridges
         box=0.88,                     # the glass box's half side
         col=0.12, col_top=0.07,       # column side (share of the slot side) at the ground and the top
         col_in=0.94,                  # the top stage's outer face; each belt steps the frame in
-        belt=240, belt_h=40, belt_from=-960,  # studs: belt spacing and depth; lower belts are lost in the haze
+        belt=240, belt_h=40,          # studs: belt spacing (on multiples of it from the datum) and depth
         chord=3, brace=2.5, roof=4,   # studs: truss chord and V-brace sections, roof slab
         gongpo=dict(n=3, step=2.5, h=4),      # bracket blocks per corner, each this much wider each side, and tall
         frame_top=0.25,               # the columns rise this share of the slot side above the roof
@@ -112,14 +115,14 @@ DESIGNS = dict(
     ),
     # E: a southern trading house. Pagoda tiers that diminish and turn; upturned eaves.
     jade_pagoda=dict(
-        target=950, glass="JadeGlass",
+        target=1240, glass="JadeGlass",
         base=0.94, base_top=-200,     # podium: shares of the slot halves, up to this z (studs)
         tiers=6, rise=0.85,           # each tier this share of the one below's height
         tier=0.86, narrow=0.8,        # first tier's half side (share of the slot's smaller half); each next tier's share
         yaws=[0, 45],                 # degrees, tier by tier in turn
         plates=5, flare=2,            # plates per tier, each this many studs wider each side than the one below
         rib=16, rib_w=1.5, rib_out=0.5,       # studs: flaring rib spacing, section, offset off the slab line
-        mullion=8,                    # studs: podium mullion spacing
+        mullion=PLAIN_MULLION,        # studs: podium mullion spacing
         # studs: eave slab, overhang; upturned corner wedge length, width, rise, reach past the
         # corner; a bracket under the eave at each rib, width and depth
         eave=dict(h=3, out=6, corner=16, corner_w=3, rise=7, tip=4, bracket_w=3, bracket_h=5),
@@ -127,7 +130,7 @@ DESIGNS = dict(
     ),
     # SE: a green conglomerate's twisting dragon. The twist turns to a mid-height knot, then back.
     dragon_garden=dict(
-        target=1000, coarse=5,
+        target=1230,
         side=0.7, side_top=0.6,       # half side at the ground and the crown base: turned 45 degrees it stays in the slot
         twist_from=-600, twist=60,    # z (studs) where the twist starts; degrees at the knot
         knot=0.5, knot_h=80,          # knot floor: share of the twisting height; height (studs)
@@ -139,7 +142,7 @@ DESIGNS = dict(
     ),
     # SW: a Kuala Lumpur house. An octagram becoming a sixteen-pointed star; a lotus cap.
     lotus_star=dict(
-        target=900, coarse=5,
+        target=1750,
         side=0.62,                    # each square's half side: turned 45 degrees its corners reach 0.88 of the slot half
         setbacks=[0.3, 0.55, 0.75], scales=[1, 0.9, 0.8, 0.7],   # tier tops (shares of the top) and tier sizes
         morph=0.62,                   # above this share of the top the star has sixteen points
@@ -150,7 +153,7 @@ DESIGNS = dict(
     ),
     # ESE: a bank's bamboo. Triangular culms at stepped heights, culm-cut tops, proud node rings.
     bamboo_prism=dict(
-        target=420,
+        target=930,
         side=0.9,
         culms=[0.55, 0.85, 1.0, 0.7],  # culm tops per face (N, S, E, W), shares of the top
         # each culm's cut, the top `h` studs of the culm: the triangle corner it steps toward (1
@@ -166,7 +169,7 @@ DESIGNS = dict(
     ),
     # WNW: a stone-and-ink house. Leaning limestone piers like brush strokes; an inkstone cap.
     ink_stone=dict(
-        target=480,
+        target=1560,
         side=0.84, chamfer=0.14,
         taper_from=0.8, steps=3, step_in=0.07,   # the top steps in from this share of the top, each step this share
         mullion=16,                   # studs
@@ -188,7 +191,7 @@ DESIGNS = dict(
     ),
     # WSW: a Singapore green developer. Three sky-forest breaks, each opening another face.
     garden_breaks=dict(
-        target=420, coarse=5,
+        target=1080,
         side=0.9,
         breaks=[dict(z=200, face=3), dict(z=520, face=1), dict(z=840, face=4)],  # z (studs) and the open face (N, S, E, W)
         break_h=60, notch=0.42,       # break height (studs); notch depth, share of the side
@@ -201,13 +204,13 @@ DESIGNS = dict(
     # "frame" (posts and rings round a core: height, core share, post section), "slope" (a wedge
     # roof rising toward plan direction rise) or "stepped" (caps, each a share of the one below).
     sky_park=dict(
-        target=150,
+        target=2570,
         # slabs: centre offset (shares of the slot halves), half sizes (shares), top (share)
         slabs=[dict(x=-0.72, y=0, w=0.24, d=0.75, top=1.0, setbacks=[[0.72, 0.85], [0.88, 0.68]],
                     crown=dict(kind="frame", h=90, core=0.6, post=4)),
                dict(x=0.72, y=0, w=0.24, d=0.75, top=0.78, setbacks=[[0.82, 0.8]],
                     crown=dict(kind="slope", h=60, rise=[1, 0]))],
-        band=120, band_from=-400, band_h=2, cap=3,   # studs: floor bands in the visible range, caps
+        mullion=PLAIN_MULLION, cap=3,   # studs: mullion spacing, setback caps
         # rice terraces from the taller slab down. z: the highest terrace's top (studs), low in the
         # tower so the portal views read the terraces inside the haze (at the tower's height the
         # far slant range is past FADE_GONE); drop per terrace, half width (share of the slot
@@ -219,7 +222,7 @@ DESIGNS = dict(
     ),
     # S-far: a Chongqing-style group. Three towers with their own crowns and a conservatory ring.
     conservatory_ring=dict(
-        target=200,
+        target=3350,
         # towers: centre offset (shares of the slot halves), half side (share), top (share)
         towers=[dict(x=-0.62, y=0.62, s=0.2, top=1.0, setbacks=[[0.7, 0.85], [0.86, 0.7]],
                      crown=dict(kind="frame", h=110, core=0.6, post=4)),
@@ -227,7 +230,7 @@ DESIGNS = dict(
                      crown=dict(kind="stepped", h=60, steps=[0.85, 0.7, 0.55])),
                 dict(x=0.62, y=-0.62, s=0.2, top=0.66, setbacks=[[0.8, 0.82]],
                      crown=dict(kind="slope", h=50, rise=[0, 1]))],
-        band=120, band_from=-400, band_h=2, cap=3,   # studs
+        mullion=PLAIN_MULLION, cap=3,   # studs: mullion spacing, setback caps
         # z: the halls' floor (studs), low in the towers so the portal views read the ring inside
         # the haze (at the towers' height the far slant range is past FADE_GONE); half side as a
         # share; studs: hall width, height, deck, roof, eave, floor planting, lit ceiling, bronze
@@ -272,28 +275,21 @@ TAXI_ROUTES = [
          pts=[(-20, -330, -150), (220, -330, -130), (220, -850, -180), (-20, -850, -160)]),
 ]
 
-# Detail per tier (the user, 2026-10-28: "Add even more detail to the latest").
-# Steps and depths in studs; fin = facade fins (step, depth inside the slab-edge line, width);
-# fin2 = mullions and grooves (depth off the glass, width; the step is each design's);
-# glass_in = glass line inside the slab-edge line; detail = the z range that gets one plate per
-# floor where the outline changes, slab edges, spandrels and lit floors (beyond it the haze
-# leaves massing, fins and coarser bands); lit = share of floors with lit window panels;
-# people = dark interior silhouettes per lit panel; cols, trees = junction columns per side
-# (corners included) and trees per side, for the designs that keep junction floors.
-TIERS = dict(
-    near=dict(fin_step=16, fin_d=3, fin_w=1, fin2_d=1.5, fin2_w=0.5,
-              glass_in=3, slab_out=1, spandrel=3, detail=[-600, 1300], lit=0.25, people=2,
-              cols=3, trees=4),
-    mid=dict(fin_step=16, fin_d=3, fin_w=1, fin2_d=1.5, fin2_w=0.5,
-             glass_in=3, slab_out=1, spandrel=3, detail=[-300, 700], lit=0.2, people=0,
-             cols=3, trees=2),
-    far=dict(fin_step=32, fin_d=3, fin_w=1.5, fin2_d=0, fin2_w=0,
-             glass_in=3, slab_out=1, spandrel=0, detail=[0, 0], lit=0, people=0,
-             cols=2, trees=0),
-)
+# Detail of every skyline tower, from the ground to the crown (the user, 2026-10-28: "Add even
+# more detail to the latest"; 2026-10-30: "The detail of all of the towers should be extended
+# downwards"). Every floor line gets a slab edge, a spandrel and its share of lit floors, and
+# where the outline changes, its own plate. Steps and depths in studs; fin = facade fins (step,
+# depth inside the slab-edge line, width); fin2 = mullions and grooves (depth off the glass,
+# width; the step is each design's); glass_in = glass line inside the slab-edge line; lit = share
+# of floors with lit window panels; people = dark interior silhouettes per lit panel; cols, trees
+# = junction columns per side (corners included) and trees per side, for the designs that keep
+# junction floors.
+TIER = dict(fin_step=16, fin_d=3, fin_w=1, fin2_d=1.5, fin2_w=0.5,
+            glass_in=3, slab_out=1, spandrel=3, lit=0.25, people=2,
+            cols=3, trees=4)
 # Dalbit's own tower: fins, glass line and columns come from Plan (FIN_STEP, FIN_DEPTH,
 # GLASS_IN, COLS) in the Luau kit; these are its context-only values.
-OWN = dict(top=2000, junction_gap=600, detail=[-FADE_GONE, FADE_GONE], lit=0.25, people=2,
+OWN = dict(top=2000, junction_gap=600, lit=0.25, people=2,
            slab_out=-0.5, spandrel=3, trees=8, crown_h=200, mast=240, seed=1)
 JUNCTION_H = 60                          # neighbour junction floors, deck to deck
 JUNCTION_DECK = 8
@@ -351,10 +347,13 @@ SEED = 20261028                         # per-tower seeds derive from it (lit fl
 # Part estimate: towers from their design's target (DESIGNS).
 PARTS_PER_TAXI = 20
 OWN_TOWER_FLOOR = Z_MAIN - Z_LOWER       # the junction's own floor-to-floor
-OWN_TOWER_REACH = FADE_GONE              # floor edges and fins this far up and down
+OWN_TOWER_REPEATS = 2                    # the junction repeats once above and once below (Context.ownTower)
+OWN_TOWER_JUNCTION_H = P["Z_DECK_TOP"] - P["Z_DECK_BOT"]
+# the floor-lined shaft: the ground to the crown, less the plate's junction and the repeats
+OWN_TOWER_SHAFT = OWN["top"] - OWN["crown_h"] - GROUND_Z - (1 + OWN_TOWER_REPEATS) * OWN_TOWER_JUNCTION_H
 OWN_TOWER_SEGMENTS = 4                   # up to the next junction and beyond it, the same below
-OWN_TOWER_JUNCTION_PARTS = 40
-OWN_TOWER_LIT_SHARE = 0.25               # floors with lit window panels, 4 faces each
+OWN_TOWER_JUNCTION_PARTS = 128            # an offline count of Context.junction with the plate's columns
+OWN_TOWER_CROWN_PARTS = 41                # an offline count of Context.crown with its mast
 
 def rect(t):
     (cx, cy), (w, d) = t["c"], t["s"]
@@ -377,7 +376,7 @@ def turned_reach(h, yaw, corner=0):
 def extents(t):
     """Plan rects (x0, y0, x1, y1) that hold everything the tower's design builds, where it
     reaches past its slot; the checks use these. Studio builds are compared against them."""
-    D, T = DESIGNS[t["design"]], TIERS[t["tier"]]
+    D, T = DESIGNS[t["design"]], TIER
     (cx, cy), hx, hy = t["c"], t["s"][0] / 2, t["s"][1] / 2
     s, so, design = min(hx, hy), T["slab_out"], t["design"]
     if design == "hanji_lantern":
@@ -502,14 +501,17 @@ def checks():
     for t in TOWERS:
         t["parts"] = DESIGNS[t["design"]]["target"]
         total += t["parts"]
-    floors = int(OWN_TOWER_REACH / OWN_TOWER_FLOOR) * 2
+    floors = int(OWN_TOWER_SHAFT / OWN_TOWER_FLOOR)
+    lines = floors * (2 if OWN["spandrel"] > 0 else 1)          # slab edge and spandrel
     fins = 4 * int(PLATE / P["FIN_STEP"]) * OWN_TOWER_SEGMENTS
-    own = floors + fins + int(floors * OWN_TOWER_LIT_SHARE) * 4 + 2 * OWN_TOWER_JUNCTION_PARTS
+    lit = int(floors * OWN["lit"]) * 4 * (1 + OWN["people"])      # a panel and its people per face
+    own = lines + fins + lit + OWN_TOWER_REPEATS * OWN_TOWER_JUNCTION_PARTS + OWN_TOWER_CROWN_PARTS
     taxis = sum(rt["craft"] for rt in TAXI_ROUTES) * PARTS_PER_TAXI
     per = ", ".join(f"{t['name']} {t['parts']}" for t in TOWERS)
     print(f"\nparts: skyline {total} ({per})")
-    print(f"       own tower ~{own} ({floors} slab edges, {fins} fins at the junction's FIN_STEP, "
-          f"lit panels, two junctions); taxis {taxis}; total ~{total + own + taxis}")
+    print(f"       own tower ~{own} ({floors} floors of slab edges and spandrels, {fins} fins at the "
+          f"junction's FIN_STEP, {lit} lit panels and people, two junctions, the crown); taxis {taxis}; "
+          f"total ~{total + own + taxis}")
     print("\nchecks", "PASS" if ok else "FAIL")
     return ok
 
@@ -632,7 +634,7 @@ def export_luau(out):
         towers.append(d)
     routes = [dict(name=r["name"], craft=r["craft"], speed=r["speed"], pts=r["pts"]) for r in TAXI_ROUTES]
     designs = {k: {q: v for q, v in d.items() if q != "target"} for k, d in DESIGNS.items()}
-    data = dict(GROUND_Z=GROUND_Z, FADE_GONE=FADE_GONE, TIERS=TIERS, OWN=OWN, DESIGNS=designs,
+    data = dict(GROUND_Z=GROUND_Z, TIER=TIER, OWN=OWN, DESIGNS=designs,
                 SIGNATURE_FINISHES=SIGNATURE_FINISHES, JUNCTION_H=JUNCTION_H, JUNCTION_DECK=JUNCTION_DECK, BRIDGE=BRIDGE, TAXI=TAXI,
                 DETAIL=DETAIL, TOWERS=towers, ROUTES=routes)
     lines = ["-- Generated by studio/context/context_plan.py (the source of truth for context",

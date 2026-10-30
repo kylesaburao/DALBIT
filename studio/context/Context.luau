@@ -162,40 +162,34 @@ local function floorLine(m, dm, pieces, z, T, rng, canLight, below)
 	end
 end
 
--- A shaft segment between z0 and z1: glass mass, fins, corner piers and, in the tier's detail
--- range, a slab edge per floor into m; the fine-detail families (mullions, spandrels, lit
--- panels, people) into s.dm, a separate "_Detail" model a client LOD switch can hide.
--- s = {c, hx, hy, z0, z1, T (tier values), rng, dm}
+-- A shaft segment between z0 and z1: glass mass, fins, corner piers and a slab edge per floor
+-- into m; the fine-detail families (mullions, spandrels, lit panels, people) into s.dm, a
+-- separate "_Detail" model a client LOD switch can hide.
+-- s = {c, hx, hy, z0, z1, T (detail values, as CP.TIER), rng, dm}
 function Context.segment(m, s)
 	local c, hx, hy, z0, z1, T = s.c, s.hx, s.hy, s.z0, s.z1, s.T
 	local gi = T.glass_in
 	tall(m, "Glass", c[1] - hx + gi, c[2] - hy + gi, z0, c[1] + hx - gi, c[2] + hy - gi, z1, F.TowerGlass)
-	local fz0 = math.max(z0, -CP.FADE_GONE)
-	if fz0 < z1 then
-		for _, f in faces(c, hx, hy) do
-			for _, a in finPositions(f.h, T.fin_step) do
-				onFace(m, "Fin", f, a - T.fin_w / 2, a + T.fin_w / 2, -T.fin_d, 0, fz0, z1, P.Fin)
-			end
-			if T.fin2_step > 0 then
-				for _, a in finPositions(f.h, T.fin2_step, T.fin_step) do
-					onFace(s.dm, "Mullion", f, a - T.fin2_w / 2, a + T.fin2_w / 2, -gi, -gi + T.fin2_d, fz0, z1, P.Fin)
-				end
-			end
+	for _, f in faces(c, hx, hy) do
+		for _, a in finPositions(f.h, T.fin_step) do
+			onFace(m, "Fin", f, a - T.fin_w / 2, a + T.fin_w / 2, -T.fin_d, 0, z0, z1, P.Fin)
 		end
-		for _, sx in { -1, 1 } do
-			for _, sy in { -1, 1 } do
-				tall(m, "Pier", c[1] + sx * hx - (sx > 0 and gi * 2 or 0), c[2] + sy * hy - (sy > 0 and gi * 2 or 0), fz0,
-					c[1] + sx * hx + (sx < 0 and gi * 2 or 0), c[2] + sy * hy + (sy < 0 and gi * 2 or 0), z1, P.Concrete)
+		if T.fin2_step > 0 then
+			for _, a in finPositions(f.h, T.fin2_step, T.fin_step) do
+				onFace(s.dm, "Mullion", f, a - T.fin2_w / 2, a + T.fin2_w / 2, -gi, -gi + T.fin2_d, z0, z1, P.Fin)
 			end
 		end
 	end
-	local d0, d1 = math.max(z0, T.detail[1]), math.min(z1, T.detail[2])
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			tall(m, "Pier", c[1] + sx * hx - (sx > 0 and gi * 2 or 0), c[2] + sy * hy - (sy > 0 and gi * 2 or 0), z0,
+				c[1] + sx * hx + (sx < 0 and gi * 2 or 0), c[2] + sy * hy + (sy < 0 and gi * 2 or 0), z1, P.Concrete)
+		end
+	end
 	local z = z0 + FLOOR
 	local piece = { { c = c, hx = hx, hy = hy } }
 	while z < z1 do
-		if d1 > d0 and z >= d0 and z <= d1 then
-			floorLine(m, s.dm, piece, z, T, s.rng, z + FLOOR < z1)
-		end
+		floorLine(m, s.dm, piece, z, T, s.rng, z + FLOOR < z1)
 		z += FLOOR
 	end
 end
@@ -497,17 +491,12 @@ local function chamfered(c, h, ch, gi)
 	return rects, prisms
 end
 
--- Breakpoints from z0 to z1 on the floor grid: one floor per band inside the z range `detail`,
--- `coarse` floors per band outside it, and every height in `cuts` (where an outline changes).
-local function bands(z0, z1, detail, coarse, cuts)
+-- Breakpoints from z0 to z1 on the floor grid: `floors` floors per band, and every height in
+-- `cuts` (where an outline changes).
+local function bands(z0, z1, floors, cuts)
 	local out, z = { z0 }, z0
 	while z < z1 do
-		local nz = z + FLOOR
-		if not detail or z >= detail[2] then
-			nz = z + FLOOR * coarse
-		elseif z < detail[1] then
-			nz = math.min(z + FLOOR * coarse, detail[1])
-		end
+		local nz = z + FLOOR * floors
 		for _, cz in cuts or {} do
 			if cz > z and cz < nz then
 				nz = cz
@@ -544,10 +533,9 @@ end
 -- Floor-plate stack between zs[1] and zs[#zs] for tower k. shape(z) gives the pieces at height z:
 -- rects {c, hx, hy, yaw, faces} on the slab-edge line, glazed T.glass_in inside it, and glass
 -- prisms {prism = {A, B, C}}. Each band between breakpoints takes the shape at its middle, and
--- equal neighbours merge into one plate. Every floor line in the tier's detail range gets
--- floorLine round the rects of floor(z) (default shape; false: no floor lines), taken half a
--- floor above the line, with its spandrels on the rects half a floor below. s = {zs, shape,
--- floor, glass}
+-- equal neighbours merge into one plate. Every floor line gets floorLine round the rects of
+-- floor(z) (default shape; false: no floor lines), taken half a floor above the line, with its
+-- spandrels on the rects half a floor below. s = {zs, shape, floor, glass}
 function Context.stack(k, s)
 	local T, zs = k.T, s.zs
 	local function glaze(pieces, z0, z1)
@@ -584,9 +572,7 @@ function Context.stack(k, s)
 		return out
 	end
 	while z < top do
-		if z >= T.detail[1] and z <= T.detail[2] then
-			floorLine(k.m, k.dm, rects(z + FLOOR / 2), z, T, k.rng, z + FLOOR < top, rects(z - FLOOR / 2))
-		end
+		floorLine(k.m, k.dm, rects(z + FLOOR / 2), z, T, k.rng, z + FLOOR < top, rects(z - FLOOR / 2))
 		z += FLOOR
 	end
 end
@@ -671,14 +657,14 @@ function designs.hanji_lantern(k, D)
 	end
 	local glass = fin(D.glass)
 	Context.stack(k, {
-		zs = bands(G, zl, T.detail, D.coarse, cuts), glass = glass,
+		zs = bands(G, zl, 1, cuts), glass = glass,
 		shape = function(z)
 			local h = half(z, 1)
 			return (chamfered(c, h, h * D.chamfer, T.glass_in))
 		end,
 	})
 	Context.stack(k, {
-		zs = bands(G, zl, nil, D.chamfer_floors, cuts), glass = glass, floor = false,
+		zs = bands(G, zl, D.chamfer_floors, cuts), glass = glass, floor = false,
 		shape = function(z)
 			local h = half(z, 1)
 			local _, prisms = chamfered(c, h, h * D.chamfer, T.glass_in)
@@ -764,7 +750,7 @@ function designs.dancheong_frame(k, D)
 	k.flush()
 	k.open("Frame")
 	local belts = {}
-	local zb = D.belt_from
+	local zb = math.ceil(G / D.belt) * D.belt
 	while zb + D.belt_h <= roof do
 		local clear = true
 		for _, jz in cuts do
@@ -863,8 +849,8 @@ function designs.jade_pagoda(k, D)
 		return { base }
 	end })
 	for _, f in faces(c, base.hx, base.hy) do
-		louvres(k.m, "Fin", f, -CP.FADE_GONE, D.base_top, T.fin_step, T.fin_w, -T.fin_d, 0, P.Fin)
-		louvres(k.dm, "Mullion", f, T.detail[1], D.base_top, D.mullion, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin)
+		louvres(k.m, "Fin", f, G, D.base_top, T.fin_step, T.fin_w, -T.fin_d, 0, P.Fin)
+		louvres(k.dm, "Mullion", f, G, D.base_top, D.mullion, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin)
 	end
 	local zTop = t.top - D.finial.h
 	local wsum = 0
@@ -962,7 +948,7 @@ function designs.dragon_garden(k, D)
 	end)
 	local z = G
 	local function shaft(z1)
-		Context.stack(k, { zs = bands(z, z1, T.detail, D.coarse), glass = F.TowerGlass, shape = function(zz)
+		Context.stack(k, { zs = bands(z, z1, 1), glass = F.TowerGlass, shape = function(zz)
 			return { plateAt(zz) }
 		end })
 	end
@@ -1050,7 +1036,7 @@ function designs.lotus_star(k, D)
 	local cuts = table.clone(tops)
 	table.insert(cuts, zm)
 	table.sort(cuts)
-	Context.stack(k, { zs = bands(G, zc, T.detail, D.coarse, cuts), glass = F.TowerGlass, shape = shape })
+	Context.stack(k, { zs = bands(G, zc, 1, cuts), glass = F.TowerGlass, shape = shape })
 	local stainless = P.Stainless
 	local zs = { G }
 	for _, cz in cuts do
@@ -1066,10 +1052,10 @@ function designs.lotus_star(k, D)
 				local a = math.rad(y + 45 + 90 * q)
 				local r = h * math.sqrt(2) + D.fin.d / 2 - D.fin.w
 				plate(k.m, "StarFin", { c = { c[1] + math.cos(a) * r, c[2] + math.sin(a) * r }, hx = D.fin.d / 2, hy = D.fin.w / 2, yaw = y + 45 + 90 * q },
-					math.max(za, -CP.FADE_GONE), zb, stainless)
+					za, zb, stainless)
 			end
 			for _, f in faces(c, h, h, y) do
-				louvres(k.dm, "Mullion", f, math.max(za, T.detail[1]), math.min(zb, T.detail[2]), D.mullion, T.fin2_w, -T.glass_in,
+				louvres(k.dm, "Mullion", f, za, zb, D.mullion, T.fin2_w, -T.glass_in,
 					-T.glass_in + T.fin2_d, stainless, clear)
 			end
 		end
@@ -1146,12 +1132,12 @@ function designs.bamboo_prism(k, D)
 			end
 			prism(k.m, "Cut", tri, cu.z + (j - 1) * dh, cu.z + j * dh, F.TowerGlass)
 		end
-		local zn = math.ceil(-CP.FADE_GONE / D.node) * D.node
+		local zn = math.ceil(G / D.node) * D.node
 		while zn + D.node_h <= cu.z do
 			onFace(k.m, "Node", cu.f, -H - D.node_lip, H + D.node_lip, -T.glass_in, D.node_lip, zn, zn + D.node_h, nodeFinish)
 			zn += D.node
 		end
-		louvres(k.dm, "Groove", cu.f, -CP.FADE_GONE, cu.z, D.groove, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin)
+		louvres(k.dm, "Groove", cu.f, G, cu.z, D.groove, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin)
 	end
 	-- the diagonal between two neighbouring culms (faces q and r meet at corner {sx, sy}) shows
 	-- where the taller rises past the shorter: a node bar on it, D.node_lip proud either side
@@ -1200,12 +1186,12 @@ function designs.ink_stone(k, D)
 	end })
 	local fs = faces(c, H, H)
 	for _, f in fs do
-		louvres(k.dm, "Mullion", f, T.detail[1], math.min(T.detail[2], zt), D.mullion, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin)
+		louvres(k.dm, "Mullion", f, G, zt, D.mullion, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin)
 	end
 	local st = D.pier_stages
 	for _, pr in D.piers do
 		local f = fs[pr.face]
-		local z0, z1 = -CP.FADE_GONE, math.floor(pr.top * t.top / FLOOR) * FLOOR
+		local z0, z1 = G, math.floor(pr.top * t.top / FLOOR) * FLOOR
 		local a = pr.at * f.h
 		-- the pier's inner face: D.pier_gap off the glass at its foot, plus its lean
 		local function inner(z)
@@ -1272,7 +1258,7 @@ function designs.garden_breaks(k, D)
 		return { c = { c[1] - f.n[1] * dep / 2, c[2] - f.n[2] * dep / 2 }, hx = ux and H or H - dep / 2, hy = ux and H - dep / 2 or H },
 			{ c = { c[1] + f.n[1] * (H - dep / 2), c[2] + f.n[2] * (H - dep / 2) }, hx = ux and H or dep / 2, hy = ux and dep / 2 or H }
 	end
-	Context.stack(k, { zs = bands(G, zc, T.detail, D.coarse, cuts), glass = F.TowerGlass, shape = function(z)
+	Context.stack(k, { zs = bands(G, zc, 1, cuts), glass = F.TowerGlass, shape = function(z)
 		for _, b in D.breaks do
 			if z >= b.z and z < b.z + D.break_h then
 				return { (notch(fs[b.face])) }
@@ -1289,7 +1275,7 @@ function designs.garden_breaks(k, D)
 	end
 	local Lv = D.louvre
 	for i, f in fs do
-		local z = -CP.FADE_GONE
+		local z = G
 		for _, b in D.breaks do
 			if b.face == i then
 				louvres(k.m, "Louvre", f, z, b.z, Lv.step, Lv.w, -T.glass_in, Lv.d - T.glass_in, P.Fin)
@@ -1307,9 +1293,9 @@ function designs.garden_breaks(k, D)
 	})
 end
 
--- A far-tier slab tower on the outline p ({c, hx, hy}) from the ground to `top`: it steps in at
--- each setback ({share of top, size share}), with the tier's fins and a slab-edge band every
--- D.band in the visible range and a cap at each step, under a crown by kind: "frame" (corner
+-- A far-ring slab tower on the outline p ({c, hx, hy}) from the ground to `top`: it steps in at
+-- each setback ({share of top, size share}), with CP.TIER's fins, mullions every D.mullion, a
+-- floor line every floor and a cap at each step, under a crown by kind: "frame" (corner
 -- posts and ring beams round a set-in glass core), "slope" (a WedgePart roof rising toward plan
 -- direction `rise`) or "stepped" (stacked caps, each a share of the one below). Returns the
 -- outline at the top.
@@ -1327,12 +1313,13 @@ local function slabTower(k, D, p, top, setbacks, crown)
 		local z0, z1 = steps[i][1], steps[i + 1] and steps[i + 1][1] or top
 		plate(k.m, "Glass", q, z0, z1, F.TowerGlass, -T.glass_in)
 		for _, f in faces(q.c, q.hx, q.hy) do
-			louvres(k.m, "Fin", f, math.max(z0, D.band_from), z1, T.fin_step, T.fin_w, -T.fin_d, 0, P.Fin)
+			louvres(k.m, "Fin", f, z0, z1, T.fin_step, T.fin_w, -T.fin_d, 0, P.Fin)
+			louvres(k.dm, "Mullion", f, z0, z1, D.mullion, T.fin2_w, -T.glass_in, -T.glass_in + T.fin2_d, P.Fin)
 		end
-		for z = D.band_from, z1 - D.band, D.band do
-			if z > z0 then
-				slab(k.m, "Band", q.c, q.hx + T.slab_out, q.hy + T.slab_out, z - D.band_h / 2, z + D.band_h / 2, F.SlabEdge)
-			end
+		local z = z0 + FLOOR
+		while z < z1 do
+			floorLine(k.m, k.dm, { q }, z, T, k.rng, z + FLOOR < z1)
+			z += FLOOR
 		end
 		slab(k.m, "Cap", q.c, q.hx + T.slab_out, q.hy + T.slab_out, z1 - D.cap, z1, P.Concrete)
 	end
@@ -1450,7 +1437,7 @@ end
 -- The whole tower is structure, locked (Kit.structural).
 function Context.tower(folder, t)
 	local D = CP.DESIGNS[t.design]
-	local T = CP.TIERS[t.tier]
+	local T = CP.TIER
 	local model = persistent(t.name)
 	model.Parent = folder
 	local k = { model = model, t = t, T = T, rng = Random.new(t.seed), c = t.c, hx = t.s[1] / 2, hy = t.s[2] / 2 }
@@ -1478,7 +1465,7 @@ function Context.ownTower(folder)
 	local T = {
 		fin_step = Plan.FIN_STEP, fin_d = Plan.FIN_DEPTH, fin_w = D.FIN_T,
 		fin2_step = 0, fin2_d = 0, fin2_w = 0, glass_in = Plan.GLASS_IN,
-		slab_out = O.slab_out, spandrel = O.spandrel, detail = O.detail, lit = O.lit, people = O.people,
+		slab_out = O.slab_out, spandrel = O.spandrel, lit = O.lit, people = O.people,
 	}
 	local rng = Random.new(O.seed)
 	local model = persistent("OwnTower")
