@@ -1,15 +1,29 @@
 # 5c2 layout proposals: HWA lower and UMBRA
 
-Layout prototypes for phase 5c2 (brief 08 §2 items 3, 5, 7, 8, 9; brief 09 §1 amendment), made in the worktree
-`k-bbq-roblox-5c2` on branch `5c2-layout`. `plans/render_plan.py` holds the recommended set, combined. Each
+Layout for phase 5c2 (brief 08 §2 items 3, 5, 7, 8, 9; brief 09 §1 amendment), made in the worktree
+`k-bbq-roblox-5c2` on branch `5c2-layout`. `plans/render_plan.py` holds the answered set. Each
 alternative was run on a scratch copy of that file with only the named constants or lines changed.
 
 **All check numbers here are worktree checks.** The branch is rebased onto b2's 5c1 commit later, and the director
 re-runs them after the rebase. Nothing in the ECLIPSE block was changed.
 
 - `checks-recommended.txt`: the full output for the recommended set.
-- `checks-options.txt`: the summary lines for each alternative.
+- `checks-options.txt`: the summary lines for each alternative. These were run before Q5 was answered, so they also print the keep-clear lane lines, which are no longer in the plan.
 - Crops are rendered from each variant's SVG at 6–14 px per stud. Magenta lines are measured clearances, in studs.
+
+## The user's answers (2026-10-29, brief 08 §2 item 18)
+
+| Q | Answer |
+|---|---|
+| 1. Communal counter | c, pitch 4 to x 128, 42 seats (rec). ECLIPSE's flush door unchanged |
+| 2. Bar lounge | b, 7 compact groups, 28 seats, with the full nook (rec) |
+| 3. North room 4 | b, a second 4-top with its own screen gap, 8 seats (rec) |
+| 4. West rooms | b, two 4-tops per room, 32 seats (rec) |
+| 5. Lanes | **point targets only (against the rec** of a keep-clear check per lane) |
+| 6. Open floor | a, the two 4-tops with rod hoods, 8 seats (rec) |
+| 7. UMBRA sofa cluster | the armchairs at the sofa's ends, seats unchanged (rec) |
+
+The plan holds exactly these answers. HWA lower goes from 84 to 130 dining seats.
 
 ## Checks for the recommended set (worktree)
 
@@ -19,12 +33,11 @@ re-runs them after the rebase. Nothing in the ECLIPSE block was changed.
 | Drink rings | 218 pairs, 0 below 6 | 244 pairs, 0 below 6 |
 | Walkability, main | 102 targets, 0 unreachable | 102 targets, 0 unreachable |
 | Walkability, lower | 111 targets, 0 unreachable | 152 targets, 0 unreachable |
-| Lanes (new, lower) | none | walk-under 16.0 (need 12), stair walkway 12.0 (need 12), staff route 6.0 (need 6) |
 
 The lower target count rises for three reasons:
 - The bar lounge now registers one target per seat rather than one any-side target per group.
 - Every new table side, the nook and the bench has its own target.
-- The walk-under and staff lanes have one target each, for the Play-mode pathfinding gate.
+- The walk-under lane and the staff route have one point target each.
 
 ## HWA lower seats
 
@@ -119,20 +132,11 @@ Measured in each room:
 
 ### 5. Lanes the checks didn't guard (amendment; survey §6)
 
-**What changes.** Three polylines are kept clear along their whole length (`lanes` and `lane_gap` in `walk_report`): no obstacle may come within half the lane's width of the line. The walk-under and staff lanes also get one target each, which exports to `Plan.TARGETS` for the Play-mode gate. The walkway's ends are already targets: the glass bar door and the stair foot.
-- `WALK_UNDER_LANE`, at 12: the glass bar door north under the west flight, then east to the stair foot.
-- `STAIR_WALKWAY`, at 12: the README §6 walkway round the stair, along the glass bar's north glass and up past the east flight. Added because the first table search put tables on it.
-- `STAFF_ROUTE`, at 6: service lift → x 40 lane → bar door. The drawn staff route now comes from this constant.
+**What changes.** Two point targets, each also in `Plan.TARGETS` for the Play-mode gate:
+- "walk-under lane (west flight)", at 12, at the middle vertex of `WALK_UNDER_LANE`: the glass bar door north under the west flight, then east to the stair foot.
+- "staff route (west lane)", at 6, at the middle vertex of `STAFF_ROUTE`: service lift → x 40 lane → bar door. The drawn staff route comes from this constant.
 
-**Proof that the check catches what targets miss.** A 4-top placed in each lane fails only its lane (`LOW 0.0`):
-- At (54, 75), under the flight: the targets still read 0 unreachable.
-- At (40, 120), on the staff lane: the targets still read 0 unreachable.
-- At (94, 46), on the walkway: 2 targets also fail.
-
-| Option | Worktree checks | Crop |
-|---|---|---|
-| **a. Lane checks at 12 / 12 / 6 (rec)** | walk-under 16.0, walkway 12.0, staff 6.0 (tightest: the service lift door, by construction) | `q5-lanes.png` |
-| b. Point targets only (the survey's suggestion) | misses furniture between points (see the proof) | — |
+**Answer: against the rec.** The user chose point targets only. I had recommended a keep-clear check along each lane (walk-under 12, the stair walkway round the stair 12, staff route 6). In my test, a 4-top placed at (54, 75) under the flight, or at (40, 120) on the staff lane, left every target reachable while the lane check flagged it. With point targets only, furniture placed in a lane between the target points is left to judgment.
 
 ### 6. Item 7's open-floor grill tables, and where they fit
 
