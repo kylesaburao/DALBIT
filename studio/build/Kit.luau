@@ -4668,7 +4668,12 @@ Kit.ClubLife = {
 	WalkAnimRef = 8,            -- the speed the default walk's stride matches
 	MovingSpeed = 0.5,          -- above this speed the walk plays
 	Tick = 0.2,                 -- seconds between crowd updates
-	WaypointReach = 2,          -- the next waypoint within this
+	WaypointReach = 2,          -- a step off a seat has reached its floor point within this (NpcWalk.stepOff)
+	WaypointSpacing = 4,        -- studs between a path's waypoints (PathfindingService's own default, set here so the
+	                            -- lookahead below is measured against it)
+	WaypointLookahead = 4,      -- a walker heads for the next waypoint once within this of the current one, so it never
+	                            -- reaches one and stops: past WaypointReach plus a Tick's walk, so a late tick still turns
+	                            -- it in time; at most WaypointSpacing, so it cuts a corner by under a waypoint's gap
 	ProgressMin = 1,            -- studs gained that count as progress
 	BlockedTime = 2.5,          -- seconds without progress before a re-plan
 	StuckTime = 8,              -- seconds without progress (one clock across re-plans) before a walker is stuck and gives
@@ -5234,6 +5239,8 @@ Kit.Npc = {
 	SpawnGap = 0.2,             -- seconds between starting characters at server start: the house's 50-odd builds are
 	                            -- spread out rather than asked of the engine at once
 	AgentRadiusUmbra = 1.5,     -- the path agent into and out of UMBRA's seat groups: its aisles are 3 wide (U10)
+	StatsFolder = "DalbitNpcStats", -- ServerStorage folder whose attributes carry the walking counts (NpcWalk.stats)
+	StatsTick = 5,              -- seconds between writes of those counts
 	NarrowVenues = { Umbra = true }, -- the venues whose walks use AgentRadiusUmbra
 	-- the swing doors (by their Build names) a walk into or out of a venue holds open through their HoldOpen
 	-- attribute, as the pathfinding gate does: DoorSwing closes them at run start and opens them only for a player's
@@ -5374,6 +5381,8 @@ Kit.Npc.WalkAnimRef = Kit.ClubLife.WalkAnimRef
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
 Kit.Npc.Tick = Kit.ClubLife.Tick
 Kit.Npc.WaypointReach = Kit.ClubLife.WaypointReach
+Kit.Npc.WaypointSpacing = Kit.ClubLife.WaypointSpacing
+Kit.Npc.WaypointLookahead = Kit.ClubLife.WaypointLookahead
 Kit.Npc.ProgressMin = Kit.ClubLife.ProgressMin
 Kit.Npc.BlockedTime = Kit.ClubLife.BlockedTime
 Kit.Npc.StuckTime = Kit.ClubLife.StuckTime
@@ -5444,7 +5453,8 @@ Kit.Streets = {
 	                            -- bodies
 	SegmentStep = 48,           -- studs per path piece along a leg: short paths re-plan cheaply round the market stalls
 	                            -- and deck columns between waypoints (b1's advice: path between them, never straight)
-	Reach = 2,                  -- a piece's end reached within this: about a body's width
+	Reach = 2,                  -- a crossing's curb reached within this: about a body's width (every other piece's end
+	                            -- is walked through, handed on within Kit.Npc.WaypointLookahead)
 	SpawnProbe = 8,             -- studs above a walker's plan point the floor raycast starts, to find the paving's top
 	-- a shopkeeper at its counter: mostly standing (Idle: no action over the idle), now and then working on a tablet
 	-- (the till, an order); a pick every gap seconds, as the house's door staff do (Kit.Npc.Work.Watch)
