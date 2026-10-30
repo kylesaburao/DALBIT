@@ -75,6 +75,7 @@ Kit.Palette = {
 	LedWhite = { M.Neon, rgb(222, 228, 236) },          -- ECLIPSE only: cool-white LED strips (F14, F16)
 	PolishedBlack = { M.Marble, rgb(24, 24, 26), Reflectance = 0.25 }, -- ECLIPSE dance pit: polished black stone (F15)
 	TealVelvet = { M.Fabric, rgb(24, 78, 82) },         -- UMBRA seating (U4, U6)
+	RoyalVelvet = { M.Fabric, rgb(30, 44, 112) },       -- UMBRA's second velvet: half its lounge clusters (5c3-27)
 	Lacquer = { M.SmoothPlastic, rgb(22, 24, 30), Reflectance = 0.12 }, -- UMBRA walls, furniture frames, ceiling
 	Crystal = { M.Glass, rgb(240, 232, 214), Transparency = 0.35 }, -- UMBRA chandelier drops
 	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
@@ -131,6 +132,7 @@ Kit.Finish = {
 	Bookcase = Kit.Palette.Walnut,            -- both UMBRA bookcase doors (F17): the shelves' side
 	BookcaseInside = Kit.Palette.Lacquer,     -- their plain UMBRA-side panel, matching UMBRA's walls (U8)
 	UmbraSeat = Kit.Palette.TealVelvet,       -- UMBRA upholstery: chairs, banquettes, booths, stools
+	UmbraSeatRoyal = Kit.Palette.RoyalVelvet, -- UMBRA's royal-blue lounge clusters: their seats and rug fields (5c3-27)
 	UmbraFrame = Kit.Palette.Lacquer,         -- UMBRA furniture frames and bases, bulkhead, coffers, pilasters
 	UmbraGold = Kit.Palette.Gold,             -- UMBRA gold detailing (U6)
 	TintedGlass = Kit.Palette.EclipseGlass,   -- the lower facade's tinted runs (Plan.TINTED_GLASS)
@@ -2490,7 +2492,7 @@ do
 	d.SIGN_LINE = 0.24         -- a text line's height: quieter than the ECLIPSE plaque's PLAQUE_TEXT
 	d.SIGN_LEADING = 1.4       -- a line's pitch as a multiple of its height
 	d.SIGN_MARGIN = 0.15       -- the plate's margin round its text
-	d.SIGN_W = 2.4             -- a door, wayfinding, fire-stair, floor or staff plate: fits "RESTROOMS" at SIGN_LINE
+	d.SIGN_W = 2.4             -- a door, fire-stair, floor or staff plate
 	d.SIGN_WIDE_W = 3.6        -- the directory and the stair plates: fits "150층  화 HWA  ECLIPSE"; the directory fills
 	                           -- the lobby's 4 of wall west of the core door less a margin
 	d.SIGN_SMALL_W = 1.2       -- the HWA plate on the host desk's end
@@ -2965,6 +2967,14 @@ do
 	d.BLIND_T = 0.03           -- its fabric's thickness
 	d.BLIND_BAR = 0.08         -- its bottom bar's section
 end
+-- 5c3, brief 08 item 28: UMBRA's bookcase accent light.
+-- The library's spots (BookSpot), one per shelf bay on a hidden carrier under the bulkhead just out from the shelves'
+-- front, shining down the shelves: half the picture light's brightness, as subtle as the user asked; their Range,
+-- which reaches the floor from Z_LOWER_CEIL, so each one grazes the whole height the library rises to the bulkhead;
+-- a 90 degree cone, which spreads about a bay's width along the shelves within a couple of studs of the top, so
+-- neighbouring spots meet; warm (Kit.LightColor); no shadows, as every light 5c3 adds.
+Kit.Light.BookcaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
+	Brightness = Kit.Light.PictureLight.Brightness / 2, Range = Kit.Light.HwaDown.Range, Angle = 90, Shadows = false }
 
 -- Board-formed bands between z0 and z1: a list of {za, zb, tone} with tone +1/-1.
 function Kit.bands(z0, z1)
