@@ -4617,6 +4617,25 @@ Kit.Lifts = {
 		Transparency = 0.1,     -- the panel's dark stone, nearly opaque
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
 	},
+	-- the ride's camera rumble (LiftClient, studio/lifts/Rumble.luau): the local player's view only, while their root
+	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's
+	-- strength is the ride's length over RideFar's, so the 150 and 151 hop rumbles at RideNear / RideFar of a far ride
+	Rumble = {
+		JoltTime = 0.6,         -- seconds the departure jolt lasts: a shove as the brake lets go, over before the hum
+		                        -- has risen
+		JoltCycles = 1.5,       -- its swings: a dip, a rebound and a last small dip, dying out
+		JoltMove = 0.05,        -- studs the view drops at the jolt's deepest: the largest of the three parts
+		JoltRoll = 0.15,        -- degrees of roll at the jolt's deepest: the car rocking on its guides
+		RampIn = 1.5,           -- seconds the rumble takes to rise from the start: the motor spinning up under the hum
+		RampOut = 1.5,          -- seconds it takes to fade to the end: the car slowing to the landing
+		RumbleFreq = 6,         -- noise cells a second: a quick, uneven shiver, not a sway
+		RumbleMove = 0.02,      -- studs of the continuous rumble at full, on each axis: barely there, as in a good lift
+		RumbleRoll = 0.08,      -- degrees of its roll at full: the part of the rumble that reads
+		SettleTime = 0.8,       -- seconds of the settle bump, ending as the doors start to open: the car's last sag
+		                        -- onto the landing
+		SettleMove = 0.03,      -- studs the view dips in the settle: softer than the jolt
+		SettleRoll = 0.05,      -- degrees of roll in the settle
+	},
 }
 -- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
 -- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)

@@ -214,6 +214,9 @@ In the repo, run from the repo root:
 - `luau studio/lifts/tests/run.luau`: Dispatch (24 passed, a soak among them).
 - `luau studio/lifts/tests/lifts.luau`: the cars' geometry and ride times
   (5 passed, the lobby front spots among them).
+- `luau studio/lifts/tests/rumble.luau`: the ride's camera rumble (5 passed:
+  zero outside the ride, bounded, continuous at 60 Hz, a far ride stronger
+  than the hop, the jolt and the settle in place).
 
 In session scratchpads (not kept: the scratchpad goes with its session).
 **Proposed**: move each into the repo as a test with its runner, the context
