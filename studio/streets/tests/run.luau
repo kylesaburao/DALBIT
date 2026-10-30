@@ -208,6 +208,17 @@ test("at and world: a walker's point lies on its leg; world Y is GROUND_Z + z an
 	eq(z, -20, "world z")
 end)
 
+test("exit: out of the street lift hall between its doors, onto the plaza route that starts there", function()
+	local door, route = StreetRoute.exit(DistrictPlan, CFG)
+	local hall, doors = DistrictPlan.PLAZAS.lobby_hall, DistrictPlan.PLAZAS.lobby_doors
+	truthy(door[1] > doors[1] and door[1] < doors[2], "between the doors")
+	eq(door[2], hall[2], "on the hall's front")
+	eq(DistrictPlan.WALK.routes[route].name, "Dalbit plaza and market", "b1's route out (2026-10-30)")
+	local p = DistrictPlan.WALK.routes[route].pts[1]
+	truthy(p[2] < hall[2], "the route starts outside the hall, on the plaza side")
+	truthy(math.abs(p[1] - door[1]) < (doors[2] - doors[1]) / 2, "in front of the doors")
+end)
+
 test("stops: every step along the leg past s, then its end", function()
 	local leg = { a = { 0, 0, 0 }, b = { 100, 0, 0 }, len = 100, crossing = false }
 	local st = StreetRoute.stops(leg, 10, 40)
