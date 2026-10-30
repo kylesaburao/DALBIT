@@ -13,7 +13,8 @@
 --   Service.new()                   -- an empty queue
 --   Service.post(q, kind, party, zone, now) -- raises a job for party (a party's id, or any key for a player's
 --                                           -- table); one open job per party: a new one replaces the old
---   Service.take(q, staff, zones, now)      -- the oldest open job in zones (a set { [zone] = true }) for staff, or nil
+--   Service.take(q, staff, zones, now, skip) -- the oldest open job in zones (a set { [zone] = true }) for staff, or
+--                                           -- nil; skip(job), when given, passes over the jobs it returns true for
 --   Service.finish(q, job)          -- removes a taken job; returns the event to send its party
 --   Service.giveBack(q, staff)      -- the jobs staff holds go back open (it could not reach the table)
 --   Service.drop(q, party)          -- removes the party's jobs (it moved on or left)
@@ -49,9 +50,9 @@ function Service.post(q: Queue, kind: string, party: any, zone: string, now: num
 end
 
 -- jobs are kept in posting order, so the first open match is the oldest
-function Service.take(q: Queue, staff: any, zones: { [string]: boolean }, now: number): Job?
+function Service.take(q: Queue, staff: any, zones: { [string]: boolean }, now: number, skip: ((Job) -> boolean)?): Job?
 	for _, job in q.jobs do
-		if job.staff == nil and zones[job.zone] and job.posted <= now then
+		if job.staff == nil and zones[job.zone] and job.posted <= now and not (skip and skip(job)) then
 			job.staff = staff
 			return job
 		end

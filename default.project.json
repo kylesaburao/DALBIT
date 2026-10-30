@@ -216,6 +216,14 @@
           "$path": "studio/npc/HouseLooks.luau",
           "$ignoreUnknownInstances": true
         },
+        "HouseLookData": {
+          "$path": "studio/npc/HouseLookData.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Garments": {
+          "$path": "studio/npc/Garments.luau",
+          "$ignoreUnknownInstances": true
+        },
         "ClubSpots": {
           "$path": "studio/npc/ClubSpots.luau",
           "$ignoreUnknownInstances": true

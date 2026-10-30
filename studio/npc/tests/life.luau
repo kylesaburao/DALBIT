@@ -1,5 +1,6 @@
 -- Offline tests for the house life's pure parts (phase 6a): HouseRules, the lift stub's door and spot formulas (the
--- pure part of studio/lifts/Lifts.luau) and the club's pit spots (ClubSpots). Run from the repo root:
+-- pure part of studio/lifts/Lifts.luau), the club's pit spots (ClubSpots), and the service queue's skip and the
+-- servers' job cooldown (Service, Staff). Run from the repo root:
 --     luau studio/npc/tests/life.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Every expected value
 -- below is worked out by hand from the inputs (the plan numbers are Plan's, typed here as the tests' own), not computed
@@ -8,6 +9,8 @@ local HouseRules = require("../HouseRules")
 local Lifts = require("../../lifts/Lifts")
 local ClubSpots = require("../ClubSpots")
 local Machine = require("../Machine")
+local Service = require("../Service")
+local Staff = require("../Staff")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -311,6 +314,76 @@ test("Lifts.front: every spot of every door inside the lobby, for parties of 1 t
 			end
 		end
 	end
+end)
+
+test("covered: the areas some roster entry serves; posted staff serve none", function()
+	local roster = {
+		{ name = "A", role = "Server", zones = { "DiningSouth", "Portal.Terrace" } },
+		{ name = "B", role = "Server", zones = { "DiningSouth", "Lower.Umbra" } },
+		{ name = "Cook", role = "Cook", work = "Cook" },
+	}
+	local c = HouseRules.covered(roster)
+	eq(c.DiningSouth and c["Portal.Terrace"] and c["Lower.Umbra"], true, "every server's areas")
+	eq(c["Lower.Eclipse"], nil, "nobody serves the club")
+	eq(next(HouseRules.covered({ { name = "Cook", work = "Cook" } })), nil, "no servers: nothing covered")
+end)
+
+test("interleave: by turns, the longer list's rest after", function()
+	eq(table.concat(HouseRules.interleave({ "b1", "b2", "b3" }, { "s1" }), ","), "b1,s1,b2,b3", "behind first")
+	eq(table.concat(HouseRules.interleave({}, { "s1", "s2" }), ","), "s1,s2", "no points behind: the approaches")
+	eq(#HouseRules.interleave({}, {}), 0)
+end)
+
+-- ---------------------------------------------------------------- Service and Staff
+test("Service.take: skip passes over jobs; without it the oldest is taken as before", function()
+	local q = Service.new()
+	local old = Service.post(q, "Order", 1, "Dining", 0)
+	local new = Service.post(q, "Bill", 2, "Dining", 5)
+	local taken = Service.take(q, "s", { Dining = true }, 10, function(job)
+		return job == old
+	end)
+	eq(taken, new, "the skipped oldest is passed over")
+	eq(old.staff, nil, "the skipped job stays open")
+	eq(Service.take(q, "t", { Dining = true }, 10), old, "no skip: the oldest open job")
+end)
+
+test("Staff: a server leaves a job it could not reach to others for JobCooldown, then takes it again", function()
+	local cfg = { ActTime = { Order = 6, Serve = 3, Bill = 4, Visit = 5 }, JobCooldown = 30 }
+	local q = Service.new()
+	local a = Staff.newServer("a", { Dining = true }, 0)
+	local b = Staff.newServer("b", { Dining = true }, 0)
+	local far = Service.post(q, "Order", 1, "Dining", 0)
+	Staff.update(a, q, 1, cfg)
+	eq(a.job, far, "a takes the oldest")
+	Staff.handle(a, "Failed", 5, q, cfg)
+	Staff.handle(a, "Arrived", 8, q, cfg) -- back at its post
+	eq(a.state, "AtPost")
+	local near = Service.post(q, "Bill", 2, "Dining", 9)
+	Staff.update(a, q, 10, cfg)
+	eq(a.job, near, "a passes over the job it could not reach and takes the newer one")
+	Staff.update(b, q, 10, cfg)
+	eq(b.job, far, "another server takes the passed-over job")
+	-- a fresh server with the cooldown ending: a takes the job again once 30 s have passed since its failure at 5
+	local q2 = Service.new()
+	local c = Staff.newServer("c", { Dining = true }, 0)
+	local j = Service.post(q2, "Order", 3, "Dining", 0)
+	Staff.update(c, q2, 0, cfg)
+	Staff.handle(c, "Failed", 5, q2, cfg)
+	Staff.handle(c, "Arrived", 6, q2, cfg)
+	Staff.update(c, q2, 34.9, cfg)
+	eq(c.job, nil, "still cooling down at 34.9")
+	Staff.update(c, q2, 35, cfg)
+	eq(c.job, j, "taken again at 35")
+	-- no JobCooldown in cfg: the old behaviour, the same server may retake it at once
+	local q3 = Service.new()
+	local d = Staff.newServer("d", { Dining = true }, 0)
+	local k = Service.post(q3, "Order", 4, "Dining", 0)
+	local plain = { ActTime = cfg.ActTime }
+	Staff.update(d, q3, 0, plain)
+	Staff.handle(d, "Failed", 1, q3, plain)
+	Staff.handle(d, "Arrived", 2, q3, plain)
+	Staff.update(d, q3, 2, plain)
+	eq(d.job, k, "without a cooldown the server retakes it")
 end)
 
 -- ---------------------------------------------------------------- ClubSpots

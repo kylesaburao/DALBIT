@@ -495,3 +495,42 @@ Key to the ids used in the table:
 | 13813885316 | Dancer Dress |
 
 The 40 looks are 21 women and 19 men, using all 12 skin tones; 12 of them wear a tone from S7 to S12 (the club's six are all light).
+
+## 5. Used (after the user's round 4)
+
+Round 4 (2026-10-30): Q13 any Roblox-made item counts, priced, free or off sale (still no uploads, no third-party
+items); Q14 the apron, the chef coat's front and the waistcoat are Parts welded to the body (`studio/npc/Garments.luau`),
+everything else is catalogue items; Q15 looks have a shoe slot (`shoes = { left, right }` in `studio/npc/NpcLooks.luau`,
+worn as `Enum.AccessoryType.LeftShoe` and `RightShoe`, inside the layered clothes). The data is
+`studio/npc/HouseLookData.luau`; every look carries a one-line `intent` for the capture judge.
+
+A second search under Q13 (catalogue search by keyword and the Jackets, Shirts, T-Shirts, Sweaters and Pants
+subcategories, creator Roblox, off-sale included; every new id confirmed creator Roblox on the economy details
+endpoint; thumbnails viewed) found:
+
+- Suit jacket: still no plain black blazer (the only tuxedo is gold). Business Coat - Striped Gray 8516648620 stays.
+- White shirt: still no logo-free white long-sleeve shirt. Roblox Button Down - White 9620971739 is used for the kitchen
+  and UMBRA: its ROBLOX patch sits on the left chest pocket, which the chef front and the waistcoat cover. The fallback
+  for UMBRA is Shirt - Dress Shirt - Pastel Blue 8044144258.
+- Shoes (bundles, 60 to 80 Robux, so allowed only under Q13; the left and right assets are off sale on their own):
+  Dress Shoes - Black (907: 8044843668, 8044852814), Dress Shoes - Brown (925: 8044823721, 8044826993), Flats - Black
+  (902: 7193104827, 7193106211), Flats - Beige (910: 9538147267, 9538149777), Work Boots - Black (916: 9542395442,
+  9542450828), Work Boots - Brown (883: 7193168012, 7193169059). The free pairs from 3.9 are used too: Sneakers - White
+  (896: 9482987287, 9482991343), Roblox Sneakers - Gray (872: 7193165925, 7193166879), Canvas Shoes - White (894:
+  9481782649, 9481786623), Canvas Shoes - Gray (905: 9483690316, 9483697460).
+
+Uniforms (each staff look differs in face, hair and skin; the pieces are the uniform's):
+
+| Uniform | Staff | Pieces (inner to outer) | Garments | Shoes |
+|---|---|---|---|---|
+| HwaHost | 1: Jiyeon | Pants-StraightLeg-Black 7272465495, Fancy Button Down - Gray 8044136238, Business Coat - Striped Gray 8516648620 | - | Dress Shoes - Black |
+| HwaFront | 7: Minho, Sora, Jungwoo, Yejin, Dongwook, Seulgi (servers), Hyuk (glass bar) | 7272465495, 8044136238 | Apron (charcoal) | Dress Shoes - Black |
+| Kitchen | 3: Taeyang, Eunbi (line), Kyungsoo (pass) | 7272465495, Roblox Button Down - White 9620971739 (white sleeves and collar) | ChefFront (white, two rows of black buttons, white apron) | Work Boots - Black |
+| UmbraBar | 1: Wonho | 7272465495, 9620971739 | Waistcoat (black, gold buttons) | Dress Shoes - Black |
+| EclipseStaff | 3: Jaehyun (bar), Nari (coat check), Sujin (VIP host) | all black: 7272465495 with Basic T-Shirt - Black 9118511264; 7272465495 with Knit Sweater - Black 9240757332; Chiffon Skirt - Black 9274510026 with 8044136238 | - | Work Boots - Black; Flats - Black; Flats - Black |
+| EclipseSecurity | 1: Sangwoo | as HwaHost; a cropped curly fade and the half-lidded Chill face | - | Dress Shoes - Black |
+| HallDj | 1: Junseo | Motorcycle Pants - Black 8721962419, 8044136238, Leather Jacket - Brown 6984767443; Jacob's Glasses 10726961669 (no headphones: Hina's mark) | - | Sneakers - White |
+
+Customers: the 40 looks of section 4 unchanged, each with shoes: flats (black or beige) for most women, dress shoes
+(black or brown) with the blazers and shirts, white or grey sneakers and canvas shoes with the knits and tees, brown work
+boots for Idris's leather jacket.

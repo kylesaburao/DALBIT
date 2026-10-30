@@ -7,7 +7,8 @@
 -- takes it straight to the table; a Serve first to its pickup (the kitchen pass on the main floor, the service lift
 -- downstairs) for the tray, then to the table. At the table it acts for cfg.ActTime[kind] seconds, finishes the job
 -- (the party gets its Served or Billed) and walks back to its post. A walk that fails gives the job back for another
--- server; a job whose party moved on meanwhile is abandoned on the way. A Visit (a player's table) goes straight to
+-- server, and this server passes it over for cfg.JobCooldown seconds (when set), so a table it cannot reach does not
+-- hold it from the newer jobs; a job whose party moved on meanwhile is abandoned on the way. A Visit (a player's table) goes straight to
 -- the table like an Order and finishes with no party event.
 --   AtPost -> ToPickup (Serve) -> ToTable -> Acting -> Returning -> AtPost
 --
@@ -29,7 +30,7 @@ local Service = require(if script then script.Parent.Service else "./Service")
 local Staff = {}
 
 export type Server = { id: any, zones: { [string]: boolean }, state: string, job: any?, since: number,
-	deadline: number? }
+	deadline: number?, cooldown: { [any]: number } }
 export type Host = { queue: { { key: any, party: number? } }, current: { key: any, party: number? }?,
 	deadline: number?, state: string }
 
@@ -40,7 +41,7 @@ local function enter(s, state: string, now: number, timer: number?)
 end
 
 function Staff.newServer(id: any, zones: { [string]: boolean }, now: number): Server
-	return { id = id, zones = zones, state = "AtPost", job = nil, since = now, deadline = nil }
+	return { id = id, zones = zones, state = "AtPost", job = nil, since = now, deadline = nil, cooldown = {} }
 end
 
 local GOALS = table.freeze({ ToPickup = "Pickup", ToTable = "Table", Returning = "Post" })
@@ -61,7 +62,15 @@ end
 
 function Staff.update(s: Server, q, now: number, cfg): { party: number, event: string }?
 	if s.state == "AtPost" then
-		local job = Service.take(q, s.id, s.zones, now)
+		-- the jobs this server could not reach lately are passed over until their cooldown ends
+		for job, untilTime in s.cooldown do
+			if now >= untilTime then
+				s.cooldown[job] = nil
+			end
+		end
+		local job = Service.take(q, s.id, s.zones, now, function(j)
+			return s.cooldown[j] ~= nil
+		end)
 		if job then
 			s.job = job
 			enter(s, job.kind == "Serve" and "ToPickup" or "ToTable", now)
@@ -85,6 +94,9 @@ end
 
 function Staff.handle(s: Server, event: string, now: number, q, cfg): boolean
 	if event == "Failed" and (s.state == "ToPickup" or s.state == "ToTable") then
+		if s.job and cfg.JobCooldown then
+			s.cooldown[s.job] = now + cfg.JobCooldown
+		end
 		Service.giveBack(q, s.id)
 		s.job = nil
 		enter(s, "Returning", now)
