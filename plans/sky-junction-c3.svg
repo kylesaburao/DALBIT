@@ -1569,7 +1569,6 @@
 <circle cx="1829.50" cy="305.00" r="5.50" fill="none" stroke="#b08b3a" stroke-width="0.4"/>
 <rect x="1463.75" y="712.00" width="85.25" height="88.00" fill="#b9ad9b" stroke="#2d2926" stroke-width="1.6"/>
 <line x1="1549.00" y1="789.00" x2="1549.00" y2="723.00" stroke="#ffcf7a" stroke-width="3"/>
-<line x1="1549.00" y1="767.00" x2="1549.00" y2="745.00" stroke="#f3efe7" stroke-width="3.4"/>
 <rect x="1463.75" y="624.00" width="85.25" height="88.00" fill="#b9ad9b" stroke="#2d2926" stroke-width="1.6"/>
 <line x1="1549.00" y1="701.00" x2="1549.00" y2="635.00" stroke="#ffcf7a" stroke-width="3"/>
 <line x1="1549.00" y1="679.00" x2="1549.00" y2="657.00" stroke="#f3efe7" stroke-width="3.4"/>

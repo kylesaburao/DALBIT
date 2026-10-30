@@ -2171,15 +2171,16 @@ def lower_plan(v, sec_y):
             out.append(v.line(d0, ny, d1, ny, stroke=PAPER, stroke_width=3.4))
         for x in [tx] + [x for (x, _) in extra]:
             out += table(v, "lower", "private-room table", x, NORTH_ROOM_TABLE_Y, sides=(True, True), seats=4)
-    for (b, d), (d0, d1), ys in zip(WEST_ROOMS, WEST_SCREEN_DOORS, WEST_ROOM_TABLES):
+    for k, ((b, d), (d0, d1), ys) in enumerate(zip(WEST_ROOMS, WEST_SCREEN_DOORS, WEST_ROOM_TABLES)):
         out.append(v.rect(wi, b, wx, d, fill="#b9ad9b", stroke=POCHE, stroke_width=1.6))
         out.append(v.line(wx, b + ri, wx, d - ri, stroke=LIGHT, stroke_width=3))
         reg("lower", "west private room", wi, b, wx, d, kind="room")
         for r in ((wi, b, wx, b + rw), (wi, d - rw, wx, d)):
             reg("lower", "room wall", *r, kind="solid")
         wall_with_openings("lower", wx - rw, b, wx, d, [(b + ri, d - ri)], horizontal=False)
-        wall_with_openings("lower", wx - rw, b + ri, wx, d - ri, [(d0, d1)], horizontal=False)   # screens
-        out.append(v.line(wx, d0, wx, d1, stroke=PAPER, stroke_width=3.4))
+        if k != WEST_RESTROOM_ROOM:                     # the restroom room has no screen front: its front stays open
+            wall_with_openings("lower", wx - rw, b + ri, wx, d - ri, [(d0, d1)], horizontal=False)   # screens
+            out.append(v.line(wx, d0, wx, d1, stroke=PAPER, stroke_width=3.4))
         for y in ys:
             out += table(v, "lower", "private-room table", WEST_ROOM_TABLE_X, y, rot=True, sides=(True, True),
                          seats=4)
