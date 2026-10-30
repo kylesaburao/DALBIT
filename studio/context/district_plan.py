@@ -669,6 +669,407 @@ INTERIOR_FILL = True      # back buildings fill each block's interior behind the
 SERVICE_LANE = 6          # gap round back buildings (service lanes, not on the walk network)
 STOREYS = {2: (4, 6), 1: (3, 5), 0: (3, 4), "edge": (3, 4)}
 
+# --- 5g places: the plaza and the moon pool, the market, the deck, the tower bases (District.luau,
+# Context.stack) ---------------------------------------------------------------------------------
+# The walkers' clearance (5g, shared): a leg of WALK.routes is walked straight (MoveTo, no pathfinding), so
+# every solid footprint keeps this clear of each leg and of the G hall door's exit line: the walkers' path
+# agent radius, Kit.ClubLife.AgentRadius.
+WALK_CLEAR = float(re.search(r"^\tAgentRadius = (-?[\d.]+),", (HERE.parent / "build" / "Kit.luau").read_text(),
+                             re.M).group(1))
+
+
+def walk_legs():
+    """Every straight leg the walkers walk, as (a, b, level): consecutive WALK.routes waypoints on one level
+    (a route is a closed loop), and the exit line from the G hall door's centre to the nearest route's first
+    point at street level."""
+    legs = []
+    routes = ped_routes()
+    for _, pts in routes:
+        for p, q in zip(pts, pts[1:] + pts[:1]):
+            if p[2] == q[2]:
+                legs.append(((p[0], p[1]), (q[0], q[1]), p[2]))
+    door = (LOBBY_AXIS, LOBBY_HALL[1])
+    first = min((pts[0] for _, pts in routes if pts[0][2] == "street"), key=lambda p: math.dist(door, p[:2]))
+    legs.append((door, (first[0], first[1]), "street"))
+    return legs
+
+
+def check_walk_clear(footprints, label):
+    """Every footprint keeps WALK_CLEAR off every walkers' leg on its level. A footprint is a plan rect (x0, y0,
+    x1, y1) or a circle (x, y, r), either with an optional level last ("street", "sunken", "deck"; default
+    street). Prints and returns the check."""
+    bad = []
+    legs = walk_legs()
+    for fp in footprints:
+        lv = fp[-1] if isinstance(fp[-1], str) else "street"
+        q = [v for v in fp if not isinstance(v, str)]
+        for a, b, lev in legs:
+            if lev != lv:
+                continue
+            if len(q) == 3:
+                d = seg_dist(q[:2], a, b) - q[2]
+            else:
+                d = seg_rect_dist(a, b, q)
+            if d < WALK_CLEAR - 1e-6:
+                bad.append((fp, a, b, round(d, 2)))
+                break
+    return report(not bad, f"{label}: {len(footprints)} solid footprints at least {WALK_CLEAR:g} off every walkers' "
+                  f"leg and the G hall door's exit line" + ("" if not bad else f": {bad[:3]}"))
+
+
+def seg_rect_dist(a, b, r):
+    """The least distance between plan segment a-b and rect r (0 where they meet)."""
+    if contains(r, *a) or contains(r, *b):
+        return 0.0
+    corners = [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]
+    for c, e in zip(corners, corners[1:] + corners[:1]):
+        if segs_cross(a, b, c, e):
+            return 0.0
+    return min([seg_dist(c, a, b) for c in corners] + [rect_point_dist(r, *a), rect_point_dist(r, *b)])
+
+
+def segs_cross(a, b, c, d):
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    s = (side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b))
+    if all(abs(v) < 1e-9 for v in s):         # collinear: they meet where their extents overlap
+        return all(min(p[k], q[k]) <= max(u[k], v[k]) + 1e-9 and min(u[k], v[k]) <= max(p[k], q[k]) + 1e-9
+                   for k in (0, 1) for p, q, u, v in [(a, b, c, d)])
+    return s[0] * s[1] <= 0 and s[2] * s[3] <= 0
+
+
+# The places' values (exported as PLACES.D). Studs; heights above the street unless said.
+_POOL_C = ((POOL[0] + POOL[2]) / 2, (POOL[1] + POOL[3]) / 2)
+DETAIL_PLACES = dict(
+    # the plaza's paving: joints on the house's tile grid from the lobby axis and the tower's south face
+    joint_w=0.1,              # a paving joint, as the house's 0.1 joints between 8 x 8 tiles (README section 7)
+    joint_step=8,             # the house's 8-stud tile grid
+    band_every=2,             # every second grid line (the 16 grid) is a band instead of a joint
+    band_w=1,                 # a band of the darker paving (Paving on the plaza's Stone): one stud
+    origin=(LOBBY_AXIS, 0.0),   # the grid's lines run through the lobby axis and the tower's south face
+    # the wordmark inlay on the axis, upright to people walking to the doors, under the canopy's south edge
+    inlay=(LOBBY_AXIS - 10, CANOPY[1] - 10, LOBBY_AXIS + 10, CANOPY[1] - 2),   # 20 x 8: "달빛 DALBIT" at a stride's read
+    inlay_text=0.5,           # the lettering's height as a share of the inlay's depth
+    inlay_pps=25,             # its SurfaceGui's pixels per stud: Roblox's text stops at 100 px, so letters this tall
+                              # take fewer than the wordmark's
+    # long dark-stone benches (Fitout.bench, a Seat per seat pitch), facing the pool and the axis: rects and facing
+    benches=[((POOL[0], POOL[1] - 13, POOL[0] + 16, POOL[1] - 10), "N"),        # south of the pool, either side of
+             ((POOL[2] - 16, POOL[1] - 13, POOL[2], POOL[1] - 10), "N"),        # its view line (x = the pool's centre)
+             ((DB[0] + 12, -112.0, DB[0] + 15, -96.0), "E"),                  # the pool's west walk, facing it
+             ((DB[0] + 12, -84.0, DB[0] + 15, -68.0), "E"),
+             ((FORECOURT[0] + 1, -120.0, FORECOURT[0] + 4, -104.0), "E"),     # the forecourt's west edge, facing
+             ((FORECOURT[0] + 1, -90.0, FORECOURT[0] + 4, -74.0), "E")],      # the axis
+    # the wayfinding totem by the transit stop, facing the boulevard: footprint, height
+    totem=dict(c=(FORECOURT[0] + 10, BVN + 6), w=2.4, d=0.8, h=7, base=0.6, cap=0.3,
+               why="a 2.1 m dark-stone stele on a base, a brass cap; brass lettering on its south face"),
+    totem_lines=[["달빛 광장", "DALBIT PLAZA"], ["달빛 로비", "DALBIT LOBBY"], ["포장마차 골목", "MARKET ALLEY"],
+                 ["보행 데크", "SKY DECK"], ["달빛 정류장", "DALBIT STOP"]],
+    # the moon pool: the ring stands in the water on the pool's own north-south centre line, facing the boulevard
+    ring=dict(x=_POOL_C[0], y=-80.0, d=18, r=0.5, seg=1, glow_r=0.15,
+              why="18 across (5.4 m), its reflection read whole from the south benches (eye at a seat, the pool's "
+                  "south edge); a 0.3 m brass tube in segments about 0.3 m long, a glow line on its inner face"),
+    plinth=dict(w=10, d=3, h=1.5, why="the ring's dark-stone plinth on the water, wider than half the ring"),
+    basin=1,                  # the basin's floor this far under the mirrored ring's lowest point
+    stones=dict(y=-66.0, w=3, d=4, pitch=4,
+                why="stepping stones across the pool behind the ring, a stride apart (1-stud gaps)"),
+    lanterns=[(POOL[0] - 3.5, -80.0), (POOL[2] + 3.5, -80.0)],   # two seokdeung on the walks beside the ring
+    lotus=dict(clusters=[(POOL[0] + 4, POOL[1] + 6), (POOL[2] - 4, POOL[1] + 8), (POOL[0] + 5, POOL[3] - 4),
+                         (POOL[2] - 6, POOL[3] - 5)], pads=7, spread=3,
+               why="four clusters in the pool's corners, off the ring's reflection; pads within spread of each centre"),
+    # the market: pojangmacha tents (more along the north wall), tables and stools, strings of bulbs
+    stalls=[(110.0, -52.0, 122.0, -44.0), (124.0, -52.0, 136.0, -44.0), (204.0, -52.0, 216.0, -44.0),
+            (218.0, -52.0, 230.0, -44.0)],   # north wall: clear of S-grand's foot and the units' fronts by 6
+    tent=dict(rise=2, flap=4, valance=0.8, cloth=0.1, post=0.3, ridge=0.3,
+              why="a canvas ridge 2 over the eaves, side and back flaps 4 down, a 0.8 valance at the front"),
+    stall_names=[["떡볶이", "TTEOKBOKKI"], ["어묵", "FISH CAKE"], ["순대", "SUNDAE"], ["호떡", "HOTTEOK"],
+                 ["튀김", "TWIGIM"], ["김밥", "GIMBAP"], ["전", "JEON"], ["꼬치", "SKEWERS"]],
+    board=dict(w=4, h=1.2, t=0.15, pps=40, text=0.38),   # a stall's painted menu board under its valance
+    table=dict(side=3, gap=0.5, pitch=11, clear=6,
+               why="a 0.9 m table, stools half a stud off it, groups 11 apart; 6 clear of fronts, tents and stairs"),
+    strings=dict(y0=-52.0, y1=-120.0, n=9, lights=3,
+                 why="east-west strings over the pit from guard to guard, clear of a body's height over both "
+                     "stairs (S-grand under -50, S-market over -120); three lights a string"),
+    # the deck
+    deck_band=dict(step=16, w=1),     # paving bands across the walk every 16
+    post=dict(step=16, w=0.45, why="guard posts every 16, between the glass's and the shoe's widths"),
+    strip=dict(lip=0.2, drop=0.3, shelter=2,
+               why="glow strips between dark lips this wide and deep; two along the transit stop's roof"),
+    sign=dict(l=10, h=2.4, t=0.3, pps=40, text=0.32, gap=2,
+              why="a 3 m dark-stone sign in the 3-stud sign band, 2 from a stair's side"),
+    mat=dict(d=4, why="a stair head's mat, a stride and a half deep"),
+    deck_names={"H1": ["달빛 광장", "DALBIT PLAZA"], "SPINE": ["달빛 데크", "DALBIT DECK"],
+                "H2": ["남쪽 데크", "SOUTH DECK"], "SOUTH": ["남쪽 데크", "SOUTH DECK"], "H6": ["남쪽 데크", "SOUTH DECK"],
+                "JADE": ["옥탑 데크", "JADE DECK"], "JADE-S": ["옥탑 데크", "JADE DECK"],
+                "H5": ["북쪽 데크", "NORTH DECK"], "GUREUM": ["구름 데크", "GUREUM DECK"]},
+    # the near towers' base course (Context.stack): between the glass line and the slab-edge line
+    base=dict(kick=0.6, h1=3.6, h2=6.6, cap=0.6, set=0.3, panel=4, joint=0.1,
+              why="a 2 m plinth: a dark kick, two courses of 1.2 m dark-stone panels (the upper staggered) with a "
+                  "recessed brass line between, a slab-edge cap; the panels 0.3 back from the cap"),
+)
+
+
+def places_lines(fields, holes, step, origin, skip=()):
+    """Grid lines over the union of `fields` minus `holes`: (x0, y0, x1, y1, axis) centre segments, axis "x" for a
+    line along x (at a grid y) and "y" for one along y (at a grid x), each where the union covers both sides of it
+    (no line on the union's edge), every `step` from `origin`, none at a coordinate in skip ((axis, c) pairs)."""
+    eps = 1e-6
+
+    def spans(c, axis, sign):
+        out = []
+        for r in fields:
+            lo, hi = (r[1], r[3]) if axis == "x" else (r[0], r[2])
+            a0, a1 = (r[0], r[2]) if axis == "x" else (r[1], r[3])
+            if lo < c + sign * eps < hi:
+                out.append((a0, a1))
+        return merge(out)
+
+    def merge(iv):
+        iv = sorted(iv)
+        out = []
+        for a, b in iv:
+            if out and a <= out[-1][1] + eps:
+                out[-1] = (out[-1][0], max(out[-1][1], b))
+            else:
+                out.append((a, b))
+        return out
+
+    def meet(A, B):
+        return [(max(a0, b0), min(a1, b1)) for a0, a1 in A for b0, b1 in B if min(a1, b1) - max(a0, b0) > eps]
+
+    def cut(iv, c, axis):
+        for h in holes:
+            lo, hi = (h[1], h[3]) if axis == "x" else (h[0], h[2])
+            if lo - eps <= c <= hi + eps:
+                a0, a1 = (h[0], h[2]) if axis == "x" else (h[1], h[3])
+                nxt = []
+                for a, b in iv:
+                    if a < a0:
+                        nxt.append((a, min(b, a0)))
+                    if b > a1:
+                        nxt.append((max(a, a1), b))
+                iv = [q for q in nxt if q[1] - q[0] > eps]
+        return iv
+
+    out = []
+    for axis, o in (("x", origin[1]), ("y", origin[0])):
+        lo = min(r[1] if axis == "x" else r[0] for r in fields)
+        hi = max(r[3] if axis == "x" else r[2] for r in fields)
+        k = math.ceil((lo - o) / step)
+        while o + k * step <= hi:
+            c = o + k * step
+            k += 1
+            if (axis, c) in skip:
+                continue
+            for a, b in cut(meet(spans(c, axis, 1), spans(c, axis, -1)), c, axis):
+                out.append([a, c, b, c, axis] if axis == "x" else [c, a, c, b, axis])
+    return out
+
+
+def places_plaza():
+    """The plaza's paving lines (joints and bands), the brass axis line and the market floor's joints."""
+    D = DETAIL_PLACES
+    gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
+    fields = [STONE_N, FORECOURT, PLAZA_S, PLAZA_E] + PLAZA_W
+    holes = [POOL, grow(SUNKEN, gw)] + [st[1] for st in STAIRS if st[3] == "street"]
+    step = D["joint_step"]
+    lines = places_lines(fields, holes, step, D["origin"], skip={("y", LOBBY_AXIS)})
+
+    def kind(q):
+        c = q[1] if q[4] == "x" else q[0]
+        o = D["origin"][1] if q[4] == "x" else D["origin"][0]
+        return "band" if round((c - o) / step) % D["band_every"] == 0 else "joint"
+    joints = [q + [kind(q)] for q in lines]
+    # the axis line from the boulevard's sidewalk to the tower's face, broken by the wordmark inlay
+    i = D["inlay"]
+    axis = [[LOBBY_AXIS, BVN, LOBBY_AXIS, i[1]], [LOBBY_AXIS, i[3], LOBBY_AXIS, STONE_N[3]]]
+    # the pit floor's joints, inside its retaining walls, none under a tent or its counter stools
+    stools = 2 * plan_scalar("STOOL_HALF")
+    tents = [grow(r, stools) for r in list(STALLS) + D["stalls"]]
+    pit = [q + ["joint"] for q in places_lines([grow(SUNKEN, -G["market"]["wall"])], tents, step,
+                                               (SUNKEN[0], SUNKEN[1]))]
+    return dict(joints=joints, axis=axis, pit=pit)
+
+
+def places_market():
+    """The market's tables (centres) on a grid over the pit floor, clear of the tents, the units' fronts, the
+    stairs and their feet, the walkers' legs and the walls; the strings' y lines."""
+    D = DETAIL_PLACES
+    T = D["table"]
+    half = T["side"] / 2 + T["gap"] + 2 * plan_scalar("STOOL_HALF")      # a group: table, gap, a stool's depth
+    stalls = [list(r) for r in STALLS] + [list(r) for r in D["stalls"]]
+    keep = [grow(r, T["clear"]) for r in stalls]
+    keep += [grow(st[1], T["clear"]) for st in STAIRS if st[3] == "sunken"]
+    inner = grow(SUNKEN, -(G["market"]["wall"] + T["clear"]))    # off the walls, and the units' fronts on the sides
+    tables = []
+    legs = [l for l in walk_legs() if l[2] == "sunken"]
+    x = inner[0] + half
+    while x <= inner[2] - half:
+        y = inner[1] + half
+        while y <= inner[3] - half:
+            g = (x - half, y - half, x + half, y + half)
+            if not any(overlaps(g, k) for k in keep) and \
+                    all(seg_rect_dist(a, b, g) >= WALK_CLEAR for a, b, _ in legs):
+                tables.append([x, y])
+            y += T["pitch"]
+        x += T["pitch"]
+    S = D["strings"]
+    ys = [S["y0"] + (S["y1"] - S["y0"]) * k / (S["n"] - 1) for k in range(S["n"])]
+    gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
+    return dict(stalls=[rr(r) for r in stalls], tables=tables, strings=[r1(y) for y in ys],
+                span=[SUNKEN[0] - gw / 2, SUNKEN[2] + gw / 2], group=half)
+
+
+def places_deck(g):
+    """The deck's paving bands, guard posts, soffit glow strips (over the sidewalks), edge-beam brass lines,
+    signs at stair heads and bridge ends, and stair-head mats, from the deck's built geometry (g_all)."""
+    D, K = DETAIL_PLACES, g["deck"]
+    bw = G["beam_w"]
+    gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
+    recess = kit_scalar("RECESS")
+    # bands across each span every step, from guard to guard
+    bands = []
+    for _, r, _ in DECK:
+        along_x = r[2] - r[0] >= r[3] - r[1]
+        a0, a1 = (r[0], r[2]) if along_x else (r[1], r[3])
+        n = math.floor((a1 - a0) / D["deck_band"]["step"])
+        for k in range(1, n + 1):
+            a = a0 + (a1 - a0) * k / (n + 1)
+            h = D["deck_band"]["w"] / 2
+            bands.append(rr((a - h, r[1] + gw, a + h, r[3] - gw) if along_x else (r[0] + gw, a - h, r[2] - gw, a + h)))
+    # posts along every guard run every step, none within a step's half of a run's end or a corner
+    posts = []
+    for run in K["guards"]:
+        pts = run["pts"] + (run["pts"][:1] if run.get("closed") else [])
+        for p, q in zip(pts, pts[1:]):
+            L = math.dist(p, q)
+            n = math.floor(L / D["post"]["step"])
+            for k in range(1, n + 1):
+                t = L * k / (n + 1) / L
+                posts.append([round(p[0] + (q[0] - p[0]) * t, 3), round(p[1] + (q[1] - p[1]) * t, 3),
+                              "x" if abs(q[0] - p[0]) > abs(q[1] - p[1]) else "y"])
+    # the edge beams' brass lines: each loop RECESS inside its outer face, as wide as the beam less that
+    brass = []
+    for lp in K["beams"]:
+        n = len(lp)
+        brass.append([[round(p[0] + (g_inward(lp[i - 1], p)[0] + g_inward(p, lp[(i + 1) % n])[0]) * recess / 2, 3),
+                       round(p[1] + (g_inward(lp[i - 1], p)[1] + g_inward(p, lp[(i + 1) % n])[1]) * recess / 2, 3)]
+                      for i, p in enumerate(lp)])
+    # soffit glow strips across each span where it shades a sidewalk, every joint step along the shade (at least
+    # one, at its middle), from edge beam to edge beam, none on a cross beam
+    walks = [r for _, r in sidewalk_rects()] + list(edge_strips().values())
+    lip = D["strip"]["lip"] + kit_scalar("GLOW_W") / 2
+    strips = []
+    for _, r, _ in DECK:
+        along_x = r[2] - r[0] >= r[3] - r[1]
+        rs = deck_struct(r)
+        lo, hi = (rs[1] + bw, rs[3] - bw) if along_x else (rs[0] + bw, rs[2] - bw)
+        for w in walks:
+            I = inter(r, w)
+            if I[2] - I[0] <= 0 or I[3] - I[1] <= 0:
+                continue
+            i0, i1 = (I[0], I[2]) if along_x else (I[1], I[3])
+            n = max(1, math.floor((i1 - i0) / DETAIL_PLACES["joint_step"]))
+            for k in range(n):
+                m = i0 + (i1 - i0) * (k + 0.5) / n
+                q = (m - lip, lo, m + lip, hi) if along_x else (lo, m - lip, hi, m + lip)
+                if not any(overlaps(q, c) for c in K["cross"]):
+                    strips.append([r1(m), r1(lo), r1(hi), "y" if along_x else "x"])
+    # signs: beside each deck stair's head and at each bridge end on both sides, under an edge beam
+    S = D["sign"]
+    names = D["deck_names"]
+    towers = DETAIL_BUILDINGS["towers"]
+    boxes = [nd["box"] for nd in NODES.values()]
+    signs = []
+
+    def place(x0, y0, x1, y1, face, text):
+        if not any(overlaps((x0, y0, x1, y1), b) for b in boxes):
+            signs.append([r1(x0), r1(y0), r1(x1), r1(y1), face, text[0], text[1]])
+    span_of = {n: r for n, r, _ in DECK}
+    for st in STAIRS:
+        if st[4] != "deck":
+            continue
+        r, hi = st[1], st[2]
+        e = dict(N=r[3], S=r[1], E=r[2], W=r[0])[hi]          # the deck edge it arrives on
+        sg = 1 if hi in "NE" else -1                           # into the deck
+        c = e + sg * bw / 2                                    # the edge beam's centre line
+        dest = next((n for n, q, _ in DECK if contains(grow(q, 0.01), *(((r[0] + r[2]) / 2, e) if hi in "NS"
+                                                                          else (e, (r[1] + r[3]) / 2)))), None)
+        text = names.get(dest, names["SPINE"])
+        face = dict(N="S", S="N", E="W", W="E")[hi]           # facing the stair's foot
+        for side in (-1, 1):
+            a = (r[2] + S["gap"] if side > 0 else r[0] - S["gap"] - S["l"]) if hi in "NS" else \
+                (r[3] + S["gap"] if side > 0 else r[1] - S["gap"] - S["l"])
+            q = (a, c - S["t"] / 2, a + S["l"], c + S["t"] / 2) if hi in "NS" else (c - S["t"] / 2, a, c + S["t"] / 2, a + S["l"])
+            on_beam = any(seg_rect_dist(p0, p1, q) == 0 and (abs(p0[1] - p1[1]) < 1e-6 if hi in "NS" else abs(p0[0] - p1[0]) < 1e-6)
+                          and abs((p0[1] if hi in "NS" else p0[0]) - c) < 1e-3
+                          and min(p0[0 if hi in "NS" else 1], p1[0 if hi in "NS" else 1]) <= q[0 if hi in "NS" else 1]
+                          and max(p0[0 if hi in "NS" else 1], p1[0 if hi in "NS" else 1]) >= q[2 if hi in "NS" else 3]
+                          for lp in K["beams"] for p0, p1 in zip(lp, lp[1:] + lp[:1]))
+            if on_beam:
+                place(*q, face, text)
+                break
+    for n, r, kind in DECK:
+        if kind != "bridge":
+            continue
+        along_y = r[3] - r[1] > r[2] - r[0]
+        rs = deck_struct(r)                                   # its beams' ends (on a tower, the beam line)
+        for end in (0, 1):
+            e = (r[1], r[3])[end] if along_y else (r[0], r[2])[end]
+            probe = ((r[0] + r[2]) / 2, e) if along_y else (e, (r[1] + r[3]) / 2)
+            tw = [t for t, side in deck_links(r) if abs(DW(t, side) - e) < 1e-6]
+            e = (rs[1], rs[3])[end] if along_y else (rs[0], rs[2])[end]
+            other = [m for m, q, _ in DECK if m != n and contains(grow(q, 0.01), *probe)]
+            text = towers[tw[0]] if tw else names.get(other[0]) if other else None
+            if not text:
+                continue
+            a = e + S["gap"] if end == 0 else e - S["gap"] - S["l"]
+            for sd in (0, 1):
+                c = ((r[0] + bw / 2, r[2] - bw / 2) if along_y else (r[1] + bw / 2, r[3] - bw / 2))[sd]
+                face = ("W", "E")[sd] if along_y else ("S", "N")[sd]
+                q = (c - S["t"] / 2, a, c + S["t"] / 2, a + S["l"]) if along_y else (a, c - S["t"] / 2, a + S["l"], c + S["t"] / 2)
+                place(*q, face, text)
+    # mats at each deck stair's head, across its width inside its guards
+    mats = []
+    for st in STAIRS:
+        if st[4] != "deck":
+            continue
+        r, hi = st[1], st[2]
+        d = D["mat"]["d"]
+        mats.append(rr(dict(N=(r[0] + gw, r[3], r[2] - gw, r[3] + d), S=(r[0] + gw, r[1] - d, r[2] - gw, r[1]),
+                            E=(r[2], r[1] + gw, r[2] + d, r[3] - gw), W=(r[0] - d, r[1] + gw, r[0], r[3] - gw))[hi]))
+    return dict(bands=bands, posts=posts, brass=brass, strips=strips, signs=signs, mats=mats)
+
+
+def pool_bed():
+    """The moon pool basin's floor top: the mirrored plinth and ring (each height over the water mirrored under
+    the water's underside, ROAD_Z) and `basin` more."""
+    D = DETAIL_PLACES
+    return ROAD_Z - (D["plinth"]["h"] + D["ring"]["d"]) - D["basin"]
+
+
+def places_export(g):
+    return dict(D=DETAIL_PLACES, plaza=places_plaza(), market=places_market(), deck=places_deck(g),
+                pool_bed=r1(pool_bed()))
+
+
+def check_places(bld):
+    """The places' solid footprints clear the walkers' legs."""
+    print("\n6b. the places (5g: the plaza and the moon pool, the market, the deck)")
+    D = DETAIL_PLACES
+    fp = [tuple(r) for r, _ in D["benches"]]
+    t = D["totem"]
+    fp.append((t["c"][0] - t["w"] / 2, t["c"][1] - t["d"] / 2, t["c"][0] + t["w"] / 2, t["c"][1] + t["d"] / 2))
+    eave = float(re.search(r"^Kit\.Detail\.SEOK_EAVE = (-?[\d.]+)", _KIT_TEXT, re.M).group(1))
+    fp += [(x, y, eave * math.sqrt(2) / 2) for x, y in D["lanterns"]]     # a seokdeung's eave, corner to corner
+    fp.append(POOL)
+    m = places_market()
+    for r in m["stalls"]:
+        fp.append(tuple(r) + ("sunken",))
+    h = m["group"]
+    for x, y in m["tables"]:
+        fp.append((x - h, y - h, x + h, y + h, "sunken"))
+    return check_walk_clear(fp, "plaza benches, totem, lanterns, pool; market tents, tables and stools")
+
 # --- step B: the district's buildings (studio/context/Shophouse.luau) -------------------
 # Shophouse rows, back buildings, edge frontage, the 6 enterable shops, the near towers' street
 # lobbies and Dalbit's G lobby hall with the own tower's podium. Studs; heights above the street.
@@ -1062,11 +1463,7 @@ FURNITURE_STEP = dict(tree=24, lamp=36, bench=72, bin=72, bollard=0)
 # above the floor a piece stands on. StreetKit reads the house's own sizes (seat height, glow and joint thickness,
 # the seokdeung) from Kit and Plan.
 MP = runpy.run_path(str(HERE / "maple_plan.py"), run_name="notmain")   # the house's maple (the Sky Garden's)
-_PAVING = plan_scalar("PAVING")           # the house's paving grid (HWA's floor tiles)
-_JOINT = kit_scalar("JOINT")              # a paving joint's width
-_DT = kit_scalar("DIFFUSER_T")            # the house's step proud or recessed (README section 17, never coplanar)
-_SEAT_Z = plan_scalar("SEAT_Z")           # an R15 seat's height
-WALK_CLEAR = kit_scalar("AgentRadius")    # a walker's clearance each side of its line (Kit.ClubLife/Kit.Npc AgentRadius)
+_JOINT = DETAIL_PLACES["joint_w"]         # a paving joint's width (the plaza's, the house's)
 STREET = dict(
     seed=SEED + 5,             # the street pieces' draws (tree seeds, the maples, which fronts get what)
     lamp=dict(
@@ -1124,8 +1521,12 @@ STREET = dict(
     deck_pitch=16,             # the deck pieces' pitch along a span's edge (two paving cells)
     life_gap=0.5,              # street life stands this far off another piece, a door spot or a walk line's clearance
     maple_lane_clear=1,        # a median maple's leaves over a lane clear the tallest car in its inner lane by this
+    maple_tries=400,           # draws of the house's maple before a median slot gives up (the check then fails)
 )
 S = STREET
+
+
+HALF_DIAG = math.sqrt(2) / 2   # a turned square's reach from its centre, per unit of side
 
 
 def st_face(side):
@@ -1174,48 +1575,9 @@ def st_settle(x, y, f, kind, legs, walks, base=None):
         x, y = x - f[0] * _JOINT, y - f[1] * _JOINT
 
 
-def st_seg_rect(a, b, r):
-    """Distance from segment a-b to rect r (0 when they meet)."""
-    def pt_rect(p):
-        return math.hypot(max(r[0] - p[0], 0, p[0] - r[2]), max(r[1] - p[1], 0, p[1] - r[3]))
-    # the segment crosses the rect: clip it (Liang-Barsky)
-    t0, t1 = 0.0, 1.0
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    meets = True
-    for p, q in ((-dx, a[0] - r[0]), (dx, r[2] - a[0]), (-dy, a[1] - r[1]), (dy, r[3] - a[1])):
-        if abs(p) < 1e-12:
-            if q < 0:
-                meets = False
-        else:
-            t = q / p
-            if p < 0:
-                t0 = max(t0, t)
-            else:
-                t1 = min(t1, t)
-    if meets and t0 <= t1:
-        return 0.0
-    corners = [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]
-    return min([pt_rect(a), pt_rect(b)] + [seg_dist(c, a, b) for c in corners])
-
-
-def st_legs():
-    """Every walker's straight line: (a, b, level) for each route leg on one level, and the way out of the G hall's
-    doors to the nearest route's first point (StreetRoute.exit's rule)."""
-    out = []
-    routes = ped_routes()
-    for _, pts in routes:
-        for i in range(len(pts)):
-            a, b = pts[i], pts[(i + 1) % len(pts)]
-            if a[2] == b[2]:
-                out.append((a[:2], b[:2], a[2]))
-    door = ((LOBBY_DOORS[0] + LOBBY_DOORS[1]) / 2, LOBBY_HALL[1])
-    first = min((p[0] for _, p in routes), key=lambda p: math.dist(p[:2], door))
-    out.append((door, first[:2], "street"))
-    return out
-
-
 def st_clear(r, level, legs, extra=0.0):
-    """True when footprint r on `level` keeps WALK_CLEAR (plus extra) off every walker line on that level."""
+    """True when footprint r on `level` keeps WALK_CLEAR (plus extra) off every walkers' leg on that level (legs:
+    walk_legs())."""
     for a, b, lv in legs:
         if lv != level:
             continue
@@ -1223,7 +1585,7 @@ def st_clear(r, level, legs, extra=0.0):
             continue
         if min(a[1], b[1]) - WALK_CLEAR - extra > r[3] or max(a[1], b[1]) + WALK_CLEAR + extra < r[1]:
             continue
-        if st_seg_rect(a, b, r) < WALK_CLEAR + extra:
+        if seg_rect_dist(a, b, r) < WALK_CLEAR + extra:
             return False
     return True
 
@@ -1262,54 +1624,24 @@ def st_walk_zone(rect, side, sw, c0, c1):
 
 
 def st_joints(cuts):
-    """The sidewalks' paving joints by model: strips JOINT wide on the house's paving grid (absolute multiples of
-    PAVING, so neighbouring walks line up), over each walking zone. The lines along the walk run whole but round
-    `cuts` (grates, stairs, columns, pavilions, the shelter), each piece ending on a cross line's far face, so it
-    closes that line's crossing (a tee or a corner, never a loose end beside another); the lines across run between
-    the along lines present at them (tees), and a piece that meets a cut is left out whole."""
+    """The sidewalks' paving joints by model, laid as the plaza's (places_lines on DETAIL_PLACES' grid and origin, so
+    the lines run on across the plaza's edge): each walking zone's lines, round `cuts` (grates, stairs, columns,
+    pavilions, the shelter), as paving lines {x0, y0, x1, y1, axis, "joint"} (District's pavingLine)."""
+    D = DETAIL_PLACES
     out = {}
-    h = _JOINT / 2
     for model, rect, side, sw, c0, c1 in st_sides():
         a0, a1, j0, j1, horizontal = st_walk_zone(rect, side, sw, c0, c1)
-        if a1 - a0 <= _PAVING:
+        if a1 - a0 <= 0:
             continue
-
-        def R(p, q, s, t):
-            return (p, s, q, t) if horizontal else (s, p, t, q)
-
-        def hit(q):
-            return any(overlaps(c, q) for c in cuts)
-        along = [k * _PAVING for k in range(math.floor(j0 / _PAVING) + 1, math.ceil(j1 / _PAVING))
-                 if j0 + _PAVING / 2 <= k * _PAVING <= j1 - _PAVING / 2]
-        lines = [k * _PAVING for k in range(math.floor(a0 / _PAVING) + 1, math.ceil(a1 / _PAVING))
-                 if k * _PAVING - a0 >= _PAVING / 2 and a1 - k * _PAVING >= _PAVING / 2]
-        rows = out.setdefault(model, [])
-        gaps = {}                            # along line -> the cut spans it leaves out, snapped to the cross lines
-        for c in along:
-            spans = [(a0, a1)]
-            for q in cuts:
-                if not overlaps(q, R(a0, a1, c - h, c + h)):
-                    continue
-                lo, hi = (q[0], q[2]) if horizontal else (q[1], q[3])
-                g0 = math.floor((lo - h) / _PAVING) * _PAVING     # the last cross line clear before the cut
-                g1 = math.ceil((hi + h) / _PAVING) * _PAVING      # the first after it
-                spans = [p for a, b in spans for p in ((a, min(b, g0 + h)), (max(a, g1 - h), b)) if p[1] - p[0] > _JOINT]
-            gaps[c] = spans
-            for a, b in spans:
-                rows.append(rr(R(a, b, c - h, c + h)))
-        for g in lines:
-            here = [c for c in along if any(a <= g - h and g + h <= b for a, b in gaps[c])]
-            bounds = [j0] + [x for c in here for x in (c - h, c + h)] + [j1]
-            for i in range(0, len(bounds), 2):
-                q = R(g - h, g + h, bounds[i], bounds[i + 1])
-                if bounds[i + 1] - bounds[i] > _JOINT and not hit(q):
-                    rows.append(rr(q))
+        zone = (a0, j0, a1, j1) if horizontal else (j0, a0, j1, a1)
+        lines = places_lines([zone], [c for c in cuts if overlaps(c, zone)], D["joint_step"], D["origin"])
+        out.setdefault(model, []).extend([[r1(v) for v in q[:4]] + [q[4], "joint"] for q in lines])
     return out
 
 
 def st_maple(rng, x, y, base, ok=lambda m: True):
     """A red maple from the house's generator at (x, y) on level base, redrawn until ok accepts it."""
-    for _ in range(400):
+    for _ in range(S["maple_tries"]):
         m = MP["maple"](rng, x, y, base, True)
         if ok(m):
             return m
@@ -1318,11 +1650,11 @@ def st_maple(rng, x, y, base, ok=lambda m: True):
 
 def street_plan(g, bld):
     """GROUND.street: every street piece's point, from the furniture's points, the plaza's rects and the walkers'
-    lines (st_legs), and the joints."""
+    lines (walk_legs), and the joints."""
     if "street" in _GROUND:
         return _GROUND["street"]
     F = g["furniture"]
-    legs = st_legs()
+    legs = walk_legs()
     rng = random.Random(S["seed"])
     L, Gr = S["lamp"], S["grate"]
     blk = {b["id"]: b for b in BLOCKS}
@@ -1423,7 +1755,7 @@ def street_plan(g, bld):
             def fits(m, s=s):
                 for q in m["clusters"]:
                     h = q[3] * MP["MAPLE"]["cluster_h"] / 2
-                    if q[2] - h < inner + S["maple_lane_clear"] and not contains(grow(s, -q[3] * 0.71), q[0], q[1]):
+                    if q[2] - h < inner + S["maple_lane_clear"] and not contains(grow(s, -q[3] * HALF_DIAG), q[0], q[1]):
                         return False
                 return True
             medians_.append(st_maple(rng, x, y, 0, fits))
@@ -1632,7 +1964,6 @@ def check_street(bld):
     slots = len(g["furniture"]["lamp"])
     ok &= report(len(s["poles"]) + len(s["lanterns"]) == slots,
                  f"{len(s['poles'])} bronze poles + {len(s['lanterns'])} seokdeung = {slots} lamp slots (one light each)")
-    legs = st_legs()
     fps = [("tree", st_rect(t[0], t[1], (0, 1), *st_size("tree")), "street") for t in s["trees"]]
     fps += [("trough", tuple(t["rect"]), "street") for t in s["troughs"]]
     for k, rows, lv in (("pole", s["poles"], "street"), ("seokdeung", s["lanterns"], "street"),
@@ -1643,14 +1974,10 @@ def check_street(bld):
                         ("crate", s["crates"], "street"), ("cart", s["carts"], "street"), ("pot", s["pots"], "street")):
         for p in rows:
             fps.append((k, st_rect(p[0], p[1], (p[2], p[3]), *st_size(k)), lv))
-    bad = [(k, [round(v, 1) for v in r]) for k, r, lv in fps if not st_clear(r, lv, legs)]
     from collections import Counter
     counts = Counter(k for k, _, _ in fps)
     print("    " + ", ".join(f"{k} {n}" for k, n in sorted(counts.items())))
-    for b in bad[:8]:
-        print(f"    {b}")
-    ok &= report(not bad, f"{len(fps)} solid street pieces keep {WALK_CLEAR:g} (AgentRadius) off {len(legs)} walker "
-                 f"lines and the G doors' way out" + ("" if not bad else f": {len(bad)} do not"))
+    ok &= check_walk_clear([tuple(r) + (lv,) for _, r, lv in fps], "the street pieces")
     # the deck's least width beside its pieces: across each span, past the guards and every piece level with it
     gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
     deck_fps = [r for k, r, lv in fps if lv == "deck"]
@@ -1671,7 +1998,7 @@ def check_street(bld):
     slabs = [tuple(rr(q[:4])) for q, _ in g["regions"]["Street_BV"]["slabs"]]
     low = [(m["x"], m["y"]) for m in s["medians"] for q in m["clusters"]
            if q[2] - q[3] * MP["MAPLE"]["cluster_h"] / 2 < inner + S["maple_lane_clear"]
-           and not any(contains(grow(sl, -q[3] * 0.71), q[0], q[1]) for sl in slabs)]
+           and not any(contains(grow(sl, -q[3] * HALF_DIAG), q[0], q[1]) for sl in slabs)]
     ok &= report(not low, f"{len(s['medians'])} median maples: leaves over a lane clear the inner lanes' tallest car "
                  f"({inner:g}) by {S['maple_lane_clear']}" + ("" if not low else f": {low[:4]}"))
     keepers = [k["at"] for k in shop_keepers(bld).values()]
@@ -3387,11 +3714,12 @@ def g_district_bounds():
 
 def g_ground_plates():
     """The ground under the asphalt: the district's bounds grown to the haze, in plates no larger
-    than a part may be, with the pit cut out."""
+    than a part may be, with the pit and the moon pool's basin cut out."""
     big = grow(g_district_bounds(), G["reach"])
     out = []
     for r in g_split_long(big, G["max_part"]):
-        out += subtract(r, [PIT]) if overlaps(r, PIT) else [r]
+        cuts = [q for q in (PIT, POOL) if overlaps(r, q)]
+        out += subtract(r, cuts) if cuts else [r]
     return out
 
 
@@ -4218,22 +4546,41 @@ def g_cross_beams(cols, rects, beams):
     for loop in beams:
         for a, b in zip(loop, loop[1:] + loop[:1]):
             edge.append(grow((min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])), bw / 2))
+    segs = [(a, b) for loop in beams for a, b in zip(loop, loop[1:] + loop[:1])]
     out = []
     for x, y, name, axis in cols:
         # the beam runs across the span: along y on an x-running span
         if axis == "x":
             lo, hi = g_extent(xs, ys, cells, x, y, "y")
-            r = (x - bw / 2, lo + bw, x + bw / 2, hi - bw)
         else:
             lo, hi = g_extent(xs, ys, cells, x, y, "x")
-            r = (lo + bw, y - bw / 2, hi - bw, y + bw / 2)
-        if r[2] <= r[0] or r[3] <= r[1]:
+        k = 0 if axis == "x" else 1             # the coordinate across the beam
+
+        def piece(c):
+            """The piece through the column on the line c (across the beam) between the edge beams and
+            earlier cross beams, if a whole beam wide."""
+            r = (c - bw / 2, lo + bw, c + bw / 2, hi - bw) if k == 0 else (lo + bw, c - bw / 2, hi - bw, c + bw / 2)
+            if r[2] <= r[0] or r[3] <= r[1]:
+                return None
+            p = (c, y) if k == 0 else (x, c)
+            for q in subtract(r, [e for e in edge + out if overlaps(e, r)]):
+                if contains(q, *p) and min(q[2] - q[0], q[3] - q[1]) >= bw - 1e-6 and \
+                        max(q[2] - q[0], q[3] - q[1]) > bw:
+                    return q
+            return None
+        q = piece((x, y)[k])
+        if q is None:
             continue
-        # the piece through the column between the edge beams and earlier cross beams, if a whole beam wide
-        for q in subtract(r, [e for e in edge + out if overlaps(e, r)]):
-            if contains(q, x, y) and min(q[2] - q[0], q[3] - q[1]) >= bw - 1e-6 and \
-                    max(q[2] - q[0], q[3] - q[1]) > bw:
-                out.append(q)
+        # a piece within a beam's width of a parallel edge beam that ends where it ends runs on that edge beam's
+        # line instead, continuing it end to end (still over the column's cap), so the two never meet off-plane
+        p0, p1 = q[1 - k], q[3 - k]
+        for a, b in segs:
+            if abs(a[k] - b[k]) < 1e-6 and 0 < abs(a[k] - (x, y)[k]) < bw:
+                s0, s1 = sorted((a[1 - k], b[1 - k]))
+                if -1e-6 < s0 - p1 < bw or -1e-6 < p0 - s1 < bw:
+                    q = piece(a[k]) or q
+                    break
+        out.append(q)
     return [rr(r) for r in out]
 
 
@@ -5043,6 +5390,7 @@ def export_luau(path_out, bld, furn):
         WALK=dict(speed=WALK_SPEED, per_route=WALKERS_PER_ROUTE,
                   routes=[dict(name=n, pts=[[r1(float(x)), r1(float(y)), lv] for x, y, lv in pts]) for n, pts in ped_routes()]),
         GROUND=g_export(bld),
+        PLACES=places_export(g_all(bld)),
     )
     lines = ["-- Generated by studio/context/district_plan.py (the source of truth for the ground",
              "-- district; it prints the checks and draws the plan). Do not edit; change the script",
@@ -5068,7 +5416,8 @@ def export_luau(path_out, bld, furn):
 def check_fall():
     """Workspace.FallenPartsDestroyHeight (context_plan.py FALL_Z) lies under the district's lowest built part."""
     print("\nF. place settings (Build5o.settings)")
-    low = min(SUNKEN_Z - DETAIL_GROUND["market"]["slab"], ROAD_Z - DETAIL_GROUND["ground_t"])
+    low = min(SUNKEN_Z - DETAIL_GROUND["market"]["slab"], ROAD_Z - DETAIL_GROUND["ground_t"],
+              pool_bed() - DETAIL_GROUND["ground_t"])
     return report(GROUND_Z + low > CP["FALL_Z"], f"fall height {CP['FALL_Z']:.0f} under the lowest built part "
                   f"(z {low:g}, world {GROUND_Z + low:.0f})")
 # ---- end 5o place settings ----
@@ -5095,6 +5444,7 @@ def main():
     ok &= check_traffic()
     ok &= check_clearance()
     ok &= check_ground(bld)
+    ok &= check_places(bld)
     ok &= check_car_kit()
     ok &= check_keepers(bld)
     ok &= check_fall()
