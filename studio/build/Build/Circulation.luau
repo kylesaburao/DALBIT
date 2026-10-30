@@ -913,7 +913,12 @@ function Circulation.lobby(f, level)
 				F.LobbyConsole,
 				{ kick = { S = true, W = true, E = true }, brass = "S" }
 			)
-			local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+			-- the vase at the console's west end, its blooms over the top and clear of the floor number plate,
+			-- which hangs over the console's middle (brief 08 item 31: the flowers covered it)
+			local reach = math.sin(math.rad(D.FLOWER_LEAN)) * D.FLOWER_STEM_L + D.FLOWER_BLOOM / 2
+			local cx, cy = r[1] + math.max(D.CONSOLE_VASE_W / 2, reach), (r[2] + r[4]) / 2
+			assert(cx + reach < (r[1] + r[3]) / 2 - D.SIGN_W / 2,
+				"Circulation.lobby: the console's flowers would stand in front of the floor number plate")
 			local hv = D.CONSOLE_VASE_W / 2
 			Kit.box(m, "Vase", cx - hv, cy - hv, zTop, cx + hv, cy + hv, zTop + D.CONSOLE_VASE_H, F.Vase, DECOR)
 			local zs = zTop + D.CONSOLE_VASE_H

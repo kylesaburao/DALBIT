@@ -149,8 +149,9 @@ Core door         South face on the entry axis (x = 68). West of the door
 Lift lobby        Brass architraves round the lift doors, a call panel and a
                   floor indicator at each; two walnut benches facing across
                   the lobby, a walnut console with a celadon vase of white
-                  flowers, a planter with a clipped shrub; on the south wall
-                  the directory, over the console
+                  flowers at its west end, clear of the floor number plate
+                  over its middle (5c3-31), a planter with a clipped shrub;
+                  on the south wall the directory, over the console
                   the floor number, by the fire stair door its plate and an
                   exit sign (section 15).
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
