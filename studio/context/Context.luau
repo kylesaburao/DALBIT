@@ -25,6 +25,9 @@ Context.Finish = {
 	CarSilver = { M.SmoothPlastic, rgb(162, 164, 164) },    -- Stainless's grey a shade darker, as paint
 	CarChampagne = { M.SmoothPlastic, rgb(196, 182, 156) }, -- pale warm gold: Brass's hue, nearer TaxiBody's lightness
 	CarMidnight = { M.SmoothPlastic, rgb(36, 42, 58) },     -- deep blue-black, the one cool body
+	-- the Sky Garden's autumn maples (the user's yes, round 3 Q11, 2026-10-30): a deep danpung red, muted toward brown
+	-- so it reads as leaves at dusk, in Foliage's leafy material
+	MapleRed = { M.LeafyGrass, rgb(150, 50, 34) },
 }
 local F = Context.Finish
 -- Signature-tower finishes, approved by the user (2026-10-28) as starting values to be judged in
@@ -207,8 +210,9 @@ end
 
 -- A junction floor between z0 and z1: decks with a recessed brass line, columns with brass
 -- rings, a glass balustrade, an inner glass room with a lit ceiling, a dark core and tables,
--- and with `green` a lawn and trees with benches round the room.
--- j = {c, hx, hy, z0, z1, deck, out (deck overhang), cols = {{x, y, r}}, room_in, trees, green, rng}
+-- and with `green` a lawn and trees with benches round the room. With `bare`, another build owns
+-- the floor (the Sky Garden on JunctionAbove): only the decks and the columns, which collide.
+-- j = {c, hx, hy, z0, z1, deck, out (deck overhang), cols = {{x, y, r}}, room_in, trees, green, rng, bare}
 function Context.junction(m, j)
 	local c, hx, hy, z0, z1, dk = j.c, j.hx, j.hy, j.z0, j.z1, j.deck
 	local J, Br, Tr = DT.junction, DT.brass, DT.tree
@@ -218,10 +222,14 @@ function Context.junction(m, j)
 		slab(m, "DeckBrass", c, ox + Br.proud, oy + Br.proud, (zz[1] + zz[2]) / 2 - Br.half, (zz[1] + zz[2]) / 2 + Br.half, P.Brass)
 	end
 	local f0, f1 = z0 + dk, z1 - dk
+	local colOpt = j.bare and { CastShadow = OPT.CastShadow } or OPT
 	for _, col in j.cols do
-		Kit.cylinder(m, "Column", col[1], col[2], f0, f1, col[3], P.Concrete, OPT)
-		Kit.cylinder(m, "ColumnRing", col[1], col[2], f0, f0 + J.ring_h, col[3] + J.ring_out, P.Brass, OPT)
-		Kit.cylinder(m, "ColumnRing", col[1], col[2], f1 - J.ring_h, f1, col[3] + J.ring_out, P.Brass, OPT)
+		Kit.cylinder(m, "Column", col[1], col[2], f0, f1, col[3], P.Concrete, colOpt)
+		Kit.cylinder(m, "ColumnRing", col[1], col[2], f0, f0 + J.ring_h, col[3] + J.ring_out, P.Brass, colOpt)
+		Kit.cylinder(m, "ColumnRing", col[1], col[2], f1 - J.ring_h, f1, col[3] + J.ring_out, P.Brass, colOpt)
+	end
+	if j.bare then
+		return
 	end
 	for _, f in faces(c, ox, oy) do
 		onFace(m, "Balustrade", f, -f.h + J.glass_end, f.h - J.glass_end, -J.glass_d[2], -J.glass_d[1], f0, f0 + J.glass_h, P.Glass)
@@ -1507,16 +1515,17 @@ function Context.ownTower(folder)
 		flush(model)
 		dflush(model)
 	end
-	local function junction(name, z0)
+	local function junction(name, z0, bare)
 		local m, flush = Kit.chunk(name)
 		Context.junction(m, {
 			c = c, hx = h, hy = h, z0 = z0, z1 = z0 + jh, deck = dk, out = 0, cols = cols,
-			room_in = 2 * Plan.COLS[1][1], trees = O.trees, green = true, rng = rng,
+			room_in = 2 * Plan.COLS[1][1], trees = O.trees, green = true, rng = rng, bare = bare,
 		})
 		flush(model)
 	end
 	seg("Above", Plan.Z_DECK_TOP, upJ)
-	junction("JunctionAbove", upJ)
+	-- the Sky Garden (SkyGarden.build, its own streamed model) owns JunctionAbove's floor
+	junction("JunctionAbove", upJ, true)
 	seg("Top", upJ + jh, O.top - O.crown_h)
 	local m, flush = Kit.chunk("Crown")
 	Context.crown(m, c, h, h, O.top - O.crown_h, O.crown_h, O.mast, true)
