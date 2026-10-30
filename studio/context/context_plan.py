@@ -466,6 +466,15 @@ OWN_TOWER_SEGMENTS = 4                   # up to the next junction and beyond it
 OWN_TOWER_JUNCTION_PARTS = 128            # an offline count of Context.junction with the plate's columns
 OWN_TOWER_CROWN_PARTS = 41                # an offline count of Context.crown with its mast
 
+# ---- 5o place settings (b1) ----
+# Workspace.FallenPartsDestroyHeight (Build5o.settings; b1's N1): the engine removes a falling body below it, and its
+# default lies far above the ground, so a player on the street would be removed. FALL_Z stands FALL_MARGIN under the
+# ground: two floor modules, under the district's lowest built part (the sunken market's slab; district_plan.py
+# checks it) with a floor to spare.
+FALL_MARGIN = 2 * OWN_TOWER_FLOOR
+FALL_Z = GROUND_Z - FALL_MARGIN
+# ---- end 5o place settings ----
+
 def rect(t):
     (cx, cy), (w, d) = t["c"], t["s"]
     return cx - w / 2, cy - d / 2, cx + w / 2, cy + d / 2
@@ -746,7 +755,7 @@ def export_luau(out):
         towers.append(d)
     routes = [dict(name=r["name"], craft=r["craft"], speed=r["speed"], pts=r["pts"]) for r in TAXI_ROUTES]
     designs = {k: {q: v for q, v in d.items() if q != "target"} for k, d in DESIGNS.items()}
-    data = dict(GROUND_Z=GROUND_Z, TIER=TIER, OWN=OWN, DESIGNS=designs,
+    data = dict(GROUND_Z=GROUND_Z, FALL_MARGIN=FALL_MARGIN, FALL_Z=FALL_Z, TIER=TIER, OWN=OWN, DESIGNS=designs,
                 SIGNATURE_FINISHES=SIGNATURE_FINISHES, JUNCTION_H=JUNCTION_H, JUNCTION_DECK=JUNCTION_DECK, BRIDGE=BRIDGE, TAXI=TAXI,
                 DETAIL=DETAIL, TOWERS=towers, ROUTES=routes,
                 CITY=CITY, CLOUDS=CLOUDS)   # 5d: the city's lights and the cloud deck
