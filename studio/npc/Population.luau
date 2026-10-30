@@ -81,7 +81,8 @@ end
 
 -- The parties to send home early: first in each zone Seating.evictions names, as many as it names, those furthest
 -- into their stay first (they would leave soonest anyway); then, while the house holds more customers than
--- customersMax allows, the seated parties furthest into their stay anywhere. Parties already going are skipped.
+-- customersMax allows, the seated parties furthest into their stay anywhere. Parties already going are not chosen
+-- again, and what they will give back (their guests, their table's zone) counts against what is asked for.
 function Population.leavers(parties: { any }, view: View, evictions: { [string]: number }, cfg): { any }
 	local candidates = {}
 	for _, p in parties do
@@ -103,6 +104,19 @@ function Population.leavers(parties: { any }, view: View, evictions: { [string]:
 	local out, chosen = {}, {}
 	local need = table.clone(evictions)
 	local zoneOf = view.zoneOf
+	-- parties already going early still count in customers and still hold their tables until they are gone: what
+	-- they will give back is taken off what is asked for, so they are not replaced by more leavers every pass
+	local excess = view.customers - Population.customersMax(view.players, view.seats, cfg)
+	for _, p in parties do
+		if p.early and p.state ~= "Gone" then
+			excess -= p.size
+			-- an early party holds its table until it has paid (in Leave the table is already free)
+			local z = p.state == "Pay" and zoneOf and zoneOf(p)
+			if z and need[z] then
+				need[z] -= 1
+			end
+		end
+	end
 	if zoneOf then
 		for _, p in candidates do
 			local z = zoneOf(p)
@@ -113,7 +127,6 @@ function Population.leavers(parties: { any }, view: View, evictions: { [string]:
 			end
 		end
 	end
-	local excess = view.customers - Population.customersMax(view.players, view.seats, cfg)
 	for _, p in out do
 		excess -= p.size
 	end

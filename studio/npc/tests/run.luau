@@ -324,7 +324,9 @@ test("Seating: keeps the floor of free tables per zone", function()
 	g[1].npc, g[1].free = true, 0
 	eq(Seating.choose(g, "Hwa", 4, CFG, RNG), nil, "2 free, floor 2: none may go")
 	g[2].player = true
-	eq(Seating.evictions(g, CFG).Dining, 1, "a player took one: one NPC party gives its table back")
+	eq(Seating.evictions(g, CFG).Dining, nil, "a player standing by a free table evicts nobody")
+	g[2].free = 5
+	eq(Seating.evictions(g, CFG).Dining, 1, "a player sat at one: one NPC party gives its table back")
 end)
 
 test("Seating: a small zone keeps all its tables free", function()
@@ -488,6 +490,32 @@ test("Staff: the host greets arrivals in turn", function()
 	eq(h.current.key, "p2", "a player who walked on is skipped")
 end)
 
+test("Population: parties already going count against what is asked, so no repeat evictions", function()
+	local function party(id, size, state, since, zone, early)
+		return { id = id, size = size, state = state, since = since, early = early or false, zone = zone }
+	end
+	local ps = {
+		party(1, 2, "Pay", 10, "Dining", true), -- sent home last pass: paying, still at its table
+		party(2, 4, "Stay", 20, "Dining"),
+		party(3, 4, "Stay", 30, "Rooms"),
+	}
+	local view = { players = 1, customers = 36, seats = 400, canSeat = function()
+		return true
+	end, zoneOf = function(p)
+		return p.zone
+	end }
+	-- one player: the ceiling is 35, one over; the zone is one table short
+	eq(#Population.leavers(ps, view, { Dining = 1 }, CFG), 0, "the paying party covers both: nobody else goes")
+	ps[1].state = "Leave" -- paid: its table is free again, but its guests are still in the house
+	eq(#Population.leavers(ps, view, {}, CFG), 0, "its guests still cover the excess while it walks out")
+	local out = Population.leavers(ps, view, { Dining = 1 }, CFG)
+	eq(#out, 1, "a zone still short after it paid sends one more")
+	eq(out[1].id, 2)
+	view.customers = 41 -- six over: the leaving pair covers two, so four more guests go
+	out = Population.leavers(ps, view, {}, CFG)
+	eq(#out, 1, "one party of four covers the rest")
+end)
+
 -- ---------------------------------------------------------------- Claims
 test("Claims: one holder per key, release and releaseAll", function()
 	Claims.reset()
@@ -577,7 +605,7 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 			players += 1
 			for _, t in g do
 				if t.venue == "Hwa" and t.free == t.capacity and not t.npc and not t.player then
-					t.player = true
+					t.player, t.free = true, t.capacity - 1
 					table.insert(playerTables, t)
 					break
 				end
