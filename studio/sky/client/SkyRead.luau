@@ -2,7 +2,7 @@
 -- their names, all the way down; the inverse of how ServerScriptService.DalbitSky.Sky publishes Kit.Atmosphere and
 -- the context's sky values. A list was published with its entries named by their index, so it reads back keyed
 -- by those names ("1", "2", ...). Used by every sky client (SkyCycle, CityLights, Weather, DayNight).
--- ModuleScript at ReplicatedStorage.DalbitSky.SkyRead. Mirror of studio/sky/SkyRead.luau in the project folder.
+-- ModuleScript at ReplicatedStorage.DalbitSky.SkyRead. Mirror of studio/sky/client/SkyRead.luau in the project folder.
 local function read(config)
 	local t = config:GetAttributes()
 	for _, child in config:GetChildren() do

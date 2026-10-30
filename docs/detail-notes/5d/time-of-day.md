@@ -361,7 +361,7 @@ The deck values go in **ContextPlan.CLOUDS** (context_plan.py). It is part of th
 
 ### One clock, on the server
 
-- **Where the script lives:** `DalbitSky`, a Script (RunContext Legacy) in `ServerScriptService.DalbitSky`, mapped by Rojo from `studio/sky/DalbitSky.server.luau` like 6e's ClubLife.
+- **Where the script lives:** `DalbitSky`, a Script (RunContext Legacy) in `ServerScriptService.DalbitSky`, mapped by Rojo from `studio/sky/Sky.server.luau` like 6e's ClubLife.
 - **What it does:**
   - It requires Kit (ServerStorage, as ClubLife does).
   - It copies Kit.Atmosphere onto `ReplicatedStorage.DalbitSky`: one `Configuration` per keyframe whose attributes are the keyframe's values (numbers and Color3 are attribute types; tables aren't), plus the day's segment lengths, the rain values and the Plan heights the client needs. This is the pattern ClubShake reads (ClubShake.client.luau:14).
@@ -490,15 +490,15 @@ Written offline on branch 5d (no Studio calls), on top of the engine (Kit.Atmosp
 |---|---|
 | City-light and cloud-deck values, with their checks | `studio/context/context_plan.py`, the block `# ---- 5d: ... ----` to `# ---- end 5d ----` (`CITY`, `CLOUDS`, `checks_5d`), exported as `ContextPlan.CITY` and `ContextPlan.CLOUDS` |
 | The day's keys and timing; wind, rain, staff and panel values; the SkySync attributes | `studio/build/Kit.luau`: `Kit.Atmosphere.Sun`, `.Keys`, `.Segments`, `.Jumps`, `.Wind`, `.Rain` (with `.night`), `.Staff`, `.Panel`, `.Attributes` (RainStart, RainEnd, RainCue), `.Client` |
-| Publishing, the rain schedule, the staff check, the panel's remote and the staff commands | `studio/sky/DalbitSky.server.luau` (ServerScriptService.DalbitSky.Sky) |
-| The staff's sky panel | `studio/sky/SkyPanel.client.luau` (ReplicatedStorage.DalbitSky.SkyPanel, RunContext Client) |
+| Publishing, the rain schedule, the staff check, the panel's remote and the staff commands | `studio/sky/Sky.server.luau` (ServerScriptService.DalbitSky.Sky) |
+| The staff's sky panel | `studio/sky/client/SkyPanel.client.luau` (ReplicatedStorage.DalbitSky.SkyPanel, RunContext Client) |
 | The moonrise and the night glow's timing | `studio/build/Kit.luau`: `Kit.Atmosphere.Moonrise`, `.CityGlow`; applied in SkyCycle and CityLights |
 | The night glow's colour | `studio/context/Context.luau`: `Context.Finish.NightGlow` (never built; published by DalbitSky in City.Glow) |
-| The rain level, one formula for every reader | `studio/sky/RainLevel.luau` (ReplicatedStorage.DalbitSky.RainLevel, a ModuleScript returning `function(sync, now)`) |
-| Reading SkySync as a table | `studio/sky/SkyRead.luau` (ReplicatedStorage.DalbitSky.SkyRead), used by SkyCycle, CityLights and Weather |
-| The rain's look on Lighting | `studio/sky/SkyCycle.client.luau` (Rain.Shift and Rain.Scale by the level times the floor's weight) |
-| The city's lights | `studio/sky/CityLights.client.luau` (ReplicatedStorage.DalbitSky.CityLights, RunContext Client) |
-| The cloud deck and the rain's particles | `studio/sky/Weather.client.luau` (ReplicatedStorage.DalbitSky.Weather, RunContext Client) |
+| The rain level, one formula for every reader | `studio/sky/client/RainLevel.luau` (ReplicatedStorage.DalbitSky.RainLevel, a ModuleScript returning `function(sync, now)`) |
+| Reading SkySync as a table | `studio/sky/client/SkyRead.luau` (ReplicatedStorage.DalbitSky.SkyRead), used by SkyCycle, CityLights and Weather |
+| The rain's look on Lighting | `studio/sky/client/SkyCycle.client.luau` (Rain.Shift and Rain.Scale by the level times the floor's weight) |
+| The city's lights | `studio/sky/client/CityLights.client.luau` (ReplicatedStorage.DalbitSky.CityLights, RunContext Client) |
+| The cloud deck and the rain's particles | `studio/sky/client/Weather.client.luau` (ReplicatedStorage.DalbitSky.Weather, RunContext Client) |
 | Rojo | `default.project.json`: CityLights, RainLevel, SkyPanel, SkyRead and Weather under ReplicatedStorage.DalbitSky |
 
 ### What was built

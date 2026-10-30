@@ -27,7 +27,7 @@
 -- after the camera's update, laid on its fresh CFrame each frame, and taken back off just before the next update, so
 -- the camera's own control and zoom never see it and it never accumulates. Unbound, with the offset taken off, as soon
 -- as the ride ends, the player leaves the car (the HUD hides), or the character dies or respawns.
--- Script (RunContext Client) at ReplicatedStorage.DalbitLifts.LiftClient. Mirror of studio/lifts/LiftClient.client.luau
+-- Script (RunContext Client) at ReplicatedStorage.DalbitLifts.LiftClient. Mirror of studio/lifts/client/LiftClient.client.luau
 -- in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")

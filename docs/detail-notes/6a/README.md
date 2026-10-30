@@ -111,7 +111,7 @@ Scope (the user): 6a ends at built, gated NPCs; no 6b. Place order 5c2, 5j, 5c3,
 - Runtime: `studio/npc/Life.server.luau` (ServerScriptService.DalbitNpcs.Life: parties, staff, the host, visits,
   walla), NpcBody, NpcWalk, NpcLooks (describe, restPose and build, shared with ClubLooks; an optional shoe pair),
   HouseLooks (wears HouseLookData's looks, then their garments), Garments (the apron, the chef front and the waistcoat
-  from Parts welded to the rig, the user's round 4; `catalog.md` section 5), SeatGroups; `studio/npc/HouseClient.client.luau` (the host's bubble).
+  from Parts welded to the rig, the user's round 4; `catalog.md` section 5), SeatGroups; `studio/npc/client/HouseClient.client.luau` (the host's bubble).
 - Lifts: `studio/lifts/Lifts.luau` (ServerScriptService.DalbitLifts.Lifts), the contract agreed with b1 for 5o:
   `arrive(floor, n, timeout)` and `depart(floor, n, timeout)` return tickets with spots and open, done or close.
   Floors "150" (lower) and "151" (main), and every value, are in `Kit.Lifts`. The stub slides the existing doors
