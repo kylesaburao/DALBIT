@@ -1158,6 +1158,11 @@ local HWA_STATIONS = { "mat", "well", "garnish", "mat", "garnish", "well", "mat"
 -- the communal duct (E5): dark sheet, dark joint collars, brass hangers; its louvres (E7): brass frames, dark blades
 local HWA_DUCT_FINISH = { body = P.Hood, collar = P.Grate, hanger = F.HwaTrim }
 local HWA_LOUVRE_FINISH = { frame = F.HwaTrim, blade = P.Grate }
+-- HWA lower's hidden downlights (item 5): a black ring round a recessed diffuser; its ceiling services (I6): brass
+-- sprinklers, black detectors and plates, dark grilles, in this repeating order over the services' points
+local HWA_DOWNLIGHT_FINISH = { ring = P.Hood, glow = P.Glow }
+local HWA_SERVICE_FINISH = { trim = F.HwaTrim, body = P.Hood, grille = P.Grate }
+local HWA_SERVICES = { "sprinkler", "detector", "sprinkler", "speaker", "sprinkler", "diffuser" }
 
 -- Square rect of half-side h centred on plan (x, y).
 local function square(x, y, h)
@@ -1974,6 +1979,37 @@ function Zones.Lower.HwaCoves(f)
 	end
 	-- the coves are ceiling architecture: structure, locked, with the glow strip hidden in each ledge
 	Kit.structural(m)
+	flush(f)
+end
+
+-- HWA lower's ceiling (phase 5c2): the hidden downlights (Fitout.downlight; fittings, unlocked), HwaDown over the
+-- seating (HWA_DOWN_SEATING) and HwaWalkDown over the walkways (HWA_DOWN_WALK), each flush under the lower ceiling,
+-- or for the trench's, flush in the communal duct's underside (hwaDuct: its openings, zUnder); and the ceiling
+-- services (I6, Fitout.ceilingService; structure, locked) at HWA_CEILING_SERVICES, their kinds in HWA_SERVICES' order.
+function Zones.Lower.HwaCeiling(f)
+	local zC, duct = Plan.Z_LOWER_CEIL, hwaDuct()
+	local inDuct = {}
+	for _, c in duct.downlights do
+		inDuct[c] = true
+	end
+	for _, set in { { Plan.HWA_DOWN_SEATING, "HwaDown" }, { Plan.HWA_DOWN_WALK, "HwaWalkDown" } } do
+		local m, flush = Kit.chunk(set[2])
+		for _, c in set[1] do
+			local light = Instance.new("Model")
+			light.Name = "Downlight_" .. c[1] .. "_" .. c[2]
+			Fitout.downlight(light, c[1], c[2], inDuct[c] and duct.zUnder + D.DOWNLIGHT_H or zC, HWA_DOWNLIGHT_FINISH, set[2])
+			light.Parent = m
+		end
+		flush(f)
+	end
+	local m, flush = Kit.chunk("Services")
+	for i, c in Plan.HWA_CEILING_SERVICES do
+		local kind = HWA_SERVICES[(i - 1) % #HWA_SERVICES + 1]
+		local service = Instance.new("Model")
+		service.Name = "Service_" .. c[1] .. "_" .. c[2]
+		Fitout.ceilingService(service, kind, c[1], c[2], zC, HWA_SERVICE_FINISH)
+		service.Parent = m
+	end
 	flush(f)
 end
 
@@ -3023,7 +3059,7 @@ Build.ZONES = {
 	{ "Portal", "Terrace" }, { "Portal", "Lawn" }, { "Portal", "Garden" },
 	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "HwaOpen" },
 	{ "Lower", "Nook" }, { "Lower", "HwaExtras" }, { "Lower", "HwaDetail" }, { "Lower", "HwaCoves" },
-	{ "Lower", "Eclipse" }, { "Lower", "Umbra" },
+	{ "Lower", "HwaCeiling" }, { "Lower", "Eclipse" }, { "Lower", "Umbra" },
 }
 
 function Build.zone(root, system, name)

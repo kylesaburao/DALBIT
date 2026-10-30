@@ -9,7 +9,8 @@
 -- and UMBRA's: placing a piece built about the origin, round table, chandelier, inlaid rug, bulkhead,
 -- pilaster, sconce, backlit panel; and phase 5c2's for HWA lower and UMBRA: lounge chair, sideboard, lit glass
 -- cabinet, wall shelving and library ladder, slatted screen, planter, floor lamp, picture light, fireplace, piano,
--- ceiling fan, duct, louvre, downlight, byeongpung, coat rack, raised platform, soban, floor cushion.
+-- ceiling fan, duct, louvre, downlight, ceiling service, byeongpung, coat rack, raised platform, soban, floor
+-- cushion.
 -- Each builds into the model it is given; the caller chunks one object per model.
 -- Plan rects are {x0, y0, x1, y1}; sides are "S", "N", "W", "E".
 -- Mirror of studio/build/Build/Fitout.luau in the project folder.
@@ -2771,6 +2772,40 @@ function Fitout.downlight(m, cx, cy, zCeil, f, kind)
 		{ decor = true, CastShadow = false })
 	Kit.light(glow, kind or "HwaDown")
 	return glow
+end
+
+-- A ceiling service (I6) of kind `kind` centred on plan (cx, cy) under a ceiling at zCeil, each piece SERVICE_T deep
+-- below the last: "sprinkler", an f.trim escutcheon SERVICE_R in radius and a pendant head half as wide under it;
+-- "detector", an f.body disc SERVICE_R in radius, twice as deep; "speaker", an f.body plate SERVICE_GRILLE square and
+-- a round f.grille grille under it, SERVICE_RIM in from its edges; "diffuser", an f.body plate SERVICE_GRILLE square,
+-- an f.grille face SERVICE_RIM in from its edges under it, and a core half the plate's side under that. Structure
+-- (Kit.structural): fixed to the ceiling face. Returns the model.
+function Fitout.ceilingService(m, kind, cx, cy, zCeil, f)
+	local t, g = D.SERVICE_T, D.SERVICE_GRILLE
+	local z = zCeil
+	-- the next piece down, SERVICE_T deep under the last, `side` across, square or round
+	local function layer(name, side, finish, round)
+		local p = round and Kit.cylinder(m, name, cx, cy, z - t, z, side / 2, finish)
+			or Kit.boxAt(m, name, cx, cy, z - t / 2, side, side, t, 0, finish)
+		z -= t
+		return Kit.structural(p)
+	end
+	if kind == "sprinkler" then
+		layer("SprinklerPlate", 2 * D.SERVICE_R, f.trim, true)
+		layer("SprinklerHead", D.SERVICE_R, f.trim, true)
+	elseif kind == "detector" then
+		Kit.structural(Kit.cylinder(m, "Detector", cx, cy, zCeil - 2 * t, zCeil, D.SERVICE_R, f.body))
+	elseif kind == "speaker" then
+		layer("SpeakerPlate", g, f.body)
+		layer("SpeakerGrille", g - 2 * D.SERVICE_RIM, f.grille, true)
+	elseif kind == "diffuser" then
+		layer("DiffuserPlate", g, f.body)
+		layer("DiffuserFace", g - 2 * D.SERVICE_RIM, f.grille)
+		layer("DiffuserCore", g / 2, f.grille)
+	else
+		error("Fitout.ceilingService: no kind " .. tostring(kind))
+	end
+	return m
 end
 
 -- A byeongpung (A17), a folding screen of BYEONG_PANELS panels standing in a zigzag in rect r against a wall on its
