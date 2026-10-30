@@ -16,7 +16,8 @@
 -- the title, the current floor in the dot font and the dot-drawn arrow, which marches in the car's direction while it
 -- rides and stands still otherwise (ReplicatedStorage.DalbitLifts.LiftGui.arrowAt, on the shared clock); a button per
 -- floor (highest first, in FloorColumns columns filled row by row: its number in the dot font, its Korean name over
--- its English one in the label font), and door open and door close. Every button is flush black glass with a ring;
+-- its English one in the label font), and door open and door close (Kit.Display's DoorOpen and DoorClose symbols, in
+-- the arrow's dots). Every button is flush black glass with a ring;
 -- a floor that is one of the car's calls is lit (its ring RingLit, its labels full Led), the rest at rest (the ring
 -- Ring, the labels LedDim). The title and the door row span the panel. The buttons fire LiftRequest (car, "Floor",
 -- floor), (car, "Open") and (car, "Close"). Sized in shares of the screen (the ScreenGui's size, under the topbar's
@@ -183,7 +184,7 @@ local function kit(name: string): any
 end
 local LED, LED_DIM = kit("Led"), kit("LedDim")
 local DOTS = Font.new(kit("Font"), Enum.FontWeight[kit("FontWeight")]) -- digits
-local WORDS = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- names and the door glyphs
+local WORDS = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- the floors' names
 local RING_WIDTH = kit("RingWidth")
 local HUD = setmetatable({}, { -- Kit.Lifts.Hud's values, read from Config by name, for LiftGui
 	__index = function(_, name)
@@ -275,6 +276,28 @@ title.Parent = panel
 local split = cfg("TitleSplit")
 local titleFloor = text(title, "Floor", DOTS, 0, split, 0, 1)
 
+-- A frame named `name` in `parent`, filling it, of a dot symbol's lit dots (LiftGui.dots: rows, columns, lit), each
+-- a Led square at `transparency`; flipped top to bottom when `flip`.
+local function dots(parent: Instance, name: string, rows: number, columns: number, lit: { { number } }, flip: boolean,
+	transparency: number): Frame
+	local g = Instance.new("Frame")
+	g.Name = name
+	g.Size = UDim2.fromScale(1, 1)
+	g.BackgroundTransparency = 1
+	for _, dot in lit do
+		local r = if flip then rows + 1 - dot[1] else dot[1]
+		local d = Instance.new("Frame")
+		d.Position = UDim2.fromScale((dot[2] - 1) / columns, (r - 1) / rows)
+		d.Size = UDim2.fromScale(1 / columns, 1 / rows)
+		d.BackgroundColor3 = LED
+		d.BackgroundTransparency = transparency
+		d.BorderSizePixel = 0
+		d.Parent = g
+	end
+	g.Parent = parent
+	return g
+end
+
 -- The title's arrow: Kit.Display's dots (an Up and a Down glyph, one shown while the car has a direction) in a box of
 -- square dots, as tall as the title, the arrow ArrowTravel of its height shorter than the box; the glyph's place in
 -- the box is LiftGui.arrowAt's, in whole dot rows.
@@ -299,21 +322,9 @@ boxAspect.AspectRatio = arrowColumns / boxRows -- square dots
 boxAspect.Parent = arrowBox
 local glyphs = {} -- 1 (up) and -1 (down) -> the glyph's frame
 for _, dir in { 1, -1 } do
-	local g = Instance.new("Frame")
-	g.Name = if dir > 0 then "Up" else "Down"
+	local g = dots(arrowBox, if dir > 0 then "Up" else "Down", arrowRows, arrowColumns, arrowLit, dir < 0, 0)
 	g.Size = UDim2.fromScale(1, arrowRows / boxRows)
-	g.BackgroundTransparency = 1
 	g.Visible = false
-	g.Parent = arrowBox
-	for _, dot in arrowLit do
-		local r = if dir > 0 then dot[1] else arrowRows + 1 - dot[1]
-		local d = Instance.new("Frame")
-		d.Position = UDim2.fromScale((dot[2] - 1) / arrowColumns, (r - 1) / arrowRows)
-		d.Size = UDim2.fromScale(1 / arrowColumns, 1 / arrowRows)
-		d.BackgroundColor3 = LED
-		d.BorderSizePixel = 0
-		d.Parent = g
-	end
 	glyphs[dir] = g
 end
 
@@ -369,10 +380,24 @@ doorRow.LayoutOrder = 2
 doorRow.BackgroundTransparency = 1
 doorRow.Parent = panel
 local half = (1 - cfg("DoorGap")) / 2
-for _, d in { { name = "Open", text = cfg("OpenText"), action = ACTION_OPEN, x = 0 },
-	{ name = "Close", text = cfg("CloseText"), action = ACTION_CLOSE, x = 1 - half } } do
+-- each door button's symbol (Kit.Display's DoorOpen and DoorClose, in the arrow's dots) centred in it, DoorSymbol of
+-- its height tall, its dots at LedDim as any button at rest
+for _, d in { { name = "Open", symbol = kit("DoorOpen"), action = ACTION_OPEN, x = 0 },
+	{ name = "Close", symbol = kit("DoorClose"), action = ACTION_CLOSE, x = 1 - half } } do
 	local b = button(d.name, 0, half, d.x)
-	b.Text = d.text
+	local rows, columns, lit = LiftGui.dots(d.symbol)
+	local box = Instance.new("Frame")
+	box.Name = "Symbol"
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.Size = UDim2.fromScale(1, cfg("DoorSymbol"))
+	box.BackgroundTransparency = 1
+	box.Parent = b
+	local boxShape = Instance.new("UIAspectRatioConstraint")
+	boxShape.AspectRatio = columns / rows -- square dots
+	boxShape.DominantAxis = Enum.DominantAxis.Height
+	boxShape.Parent = box
+	dots(box, "Dots", rows, columns, lit, false, LED_DIM)
 	b.Activated:Connect(function()
 		if current then
 			request:FireServer(current, d.action)

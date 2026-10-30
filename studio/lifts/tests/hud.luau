@@ -150,6 +150,17 @@ test("the arrow's dots: square on its grid, a tip at the top", function()
 	eq(LIT[1][2], (COLUMNS + 1) / 2, "the tip's column (the middle)")
 end)
 
+test("the door symbols: the arrow's rows, every row as wide, mirror images left to right", function()
+	for _, name in { "DoorOpen", "DoorClose" } do
+		local rows, columns = LiftGui.dots(DISPLAY[name])
+		eq(rows, ROWS, name .. " rows")
+		for _, line in string.split(DISPLAY[name], ",") do
+			eq(#line, columns, name .. " row width")
+			eq(string.reverse(line), line, name .. " row symmetry")
+		end
+	end
+end)
+
 test("the march: ArrowTravel's rows, every place held an equal share of ArrowPeriod", function()
 	local height, steps = LiftGui.box(ROWS, DISPLAY.ArrowTravel)
 	eq(height, ROWS + steps, "the box's rows")

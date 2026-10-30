@@ -45,7 +45,7 @@
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
---     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, ArrowUp, ArrowDown, OpenText, CloseText, DisplayArrow,
+--     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, ArrowUp, ArrowDown, DisplayArrow,
 --     DisplaySplit, RideFar; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry. The HUD's look is the house UI kit's
 --     (ReplicatedStorage.DalbitDisplay, Kit.Display).
 --   Cars.<car> (Configuration per car): Bank; Floor (where it stands; a ride's start floor while riding), Dir (1, -1,
@@ -449,7 +449,7 @@ local function clientSide(floors: { string })
 		config:SetAttribute("En_" .. key, f.en)
 	end
 	for _, name in {
-		"LeafTag", "DisplayTag", "CallTag", "PlayerAttribute", "ArrowUp", "ArrowDown", "OpenText", "CloseText",
+		"LeafTag", "DisplayTag", "CallTag", "PlayerAttribute", "ArrowUp", "ArrowDown",
 		"DisplayArrow", "DisplaySplit", "RideFar",
 	} do
 		config:SetAttribute(name, L[name])
