@@ -12,17 +12,28 @@ behaves oddly. The rules for using the place are in [place.md](place.md).
   sessions. Pick the instance by placeId, never by position or name.
 - **Three Studio windows are open** (the user, 2026-10-30):
   - **DALBIT, placeId `104997607967276`** (the window is titled "MOONLIGHT";
-    it lists as `DALBIT (placeId: 104997607967276)`): the game. Every phase's
-    place work, gates and saves happen here, under the place-slot order.
-  - **TestPlace, placeId `135283198056591`**: a scratch place for b4's 6a
-    outfit and look checks (rigs, captures, the Sonnet look-check). Only b4
-    writes there; others use it only with the director's yes. Nothing in it
-    ships, and it holds no place slot. The director serves b4's 6a worktree
-    to it on Rojo port 34874.
-  - **TestPlace2, placeId `72231162201649`**: a scratch place for b1's 5o
-    Studio checks (district, towers, lifts, Sky Garden builds and lift rides
-    in Play). Only b1 writes there, under the same terms as TestPlace. The
-    director serves b1's 5o worktree to it on Rojo port 34873.
+    it lists as `DALBIT (placeId: 104997607967276)`): the game. Only the
+    apply step happens here: a change already built and gated in a test place
+    is merged to main, rebuilt or swapped in, glanced at in one Sonnet Play
+    run, and left at a save point. Turns are short and follow the place-slot
+    order.
+  - **The test places** (the user, 2026-10-30: "the other test places have
+    rojo running and could be used for parallel checks"): builds, gates and
+    Play checks run here, in parallel with DALBIT. Nothing in them ships, and
+    they hold no place slot. Each has a director-owned worktree that Rojo
+    serves live. The builder using the place checks out its own commit there,
+    with `git -C <worktree> checkout -q --detach <commit>`, and Rojo syncs it
+    with no reconnect. It never starts or stops Rojo, and never commits in
+    that worktree. Two builders sharing a place coordinate directly (one
+    writer or Play at a time), and the director assigns who uses which.
+    - **TestPlace2, placeId `72231162201649`**: the full world (Building,
+      DalbitContext, DalbitDistrict). Rojo 34873 serves
+      `/Users/kyle/Desktop/k-bbq-roblox-testplace2`. For context, district
+      and Sky Garden work.
+    - **TestPlace, placeId `135283198056591`**: the Building only, with no
+      district or context. Rojo 34874 serves
+      `/Users/kyle/Desktop/k-bbq-roblox-testplace`. For Building, lift, NPC
+      and UI work.
 - `get_studio_state` shows Edit/Play mode. Builds run in Edit mode; the
   pathfinding, seat-response and walk gates run in Play mode.
 

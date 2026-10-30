@@ -12,10 +12,13 @@
 -- shows G), its direction arrow (scrolling the way the car goes while it rides: ArrowPeriod, ArrowTravel), and the
 -- Korean and English names of that floor (the destination's during a ride) on one line below.
 -- HUD. While the player's attribute PlayerAttribute names a car: a dark-stone panel with a brass hairline at the
--- screen's edge Kit.Lifts.Hud.Side names, centred in the screen's height: the current floor and arrow, a button per
--- floor (highest first: its number, its Korean name over its English one; lit in brass while it is one of the car's
--- calls), and door open and door close. The buttons fire LiftRequest (car, "Floor", floor), (car, "Open") and
--- (car, "Close"). Sized in shares of the screen with an aspect-ratio constraint, so it fits a phone; buttons take
+-- screen's edge Kit.Lifts.Hud.Side names: the current floor and arrow, a button per floor (highest first, in
+-- FloorColumns columns filled row by row: its number, its Korean name over its English one; lit in brass while it is
+-- one of the car's calls), and door open and door close. The title and the door row span the panel. The buttons fire
+-- LiftRequest (car, "Floor", floor), (car, "Open") and (car, "Close"). Sized in shares of the screen (the ScreenGui's
+-- size, under the topbar's inset) with an aspect-ratio constraint; centred in its height, or, while that height is
+-- under Kit.Lifts.Hud.SmallBelow, the small layout (SmallColumns columns, SmallHeight, SmallAspect, standing
+-- SmallBottom up from the screen's bottom), re-chosen whenever the usable height crosses SmallBelow. Buttons take
 -- touch, mouse and gamepad (Activated).
 -- Calls. While PlayerAttribute names a car (the server's Scan finds the player's root in its Cab), every call panel's
 -- ProximityPrompt (on the parts tagged CallTag) is turned off locally, and back on once it names none: no calls from
@@ -196,10 +199,6 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 local panel = Instance.new("Frame")
 panel.Name = "Panel"
-local atRight = cfg("Side") == "Right" -- Kit.Lifts.Hud.Side: "Left" or "Right"
-panel.AnchorPoint = Vector2.new(if atRight then 1 else 0, 1 / 2)
-panel.Position = UDim2.fromScale(if atRight then 1 - cfg("Margin") else cfg("Margin"), 1 / 2)
-panel.Size = UDim2.fromScale(1 - 2 * cfg("Margin"), cfg("Height"))
 panel.BackgroundColor3 = PANEL
 panel.BackgroundTransparency = cfg("Transparency")
 panel.BorderSizePixel = 0
@@ -227,9 +226,23 @@ list.SortOrder = Enum.SortOrder.LayoutOrder
 list.Padding = UDim.new(cfg("Gap"), 0)
 list.Parent = panel
 
--- a row's height: the title TitleRows units, each floor and the door row one, the gaps between them taken out first
-local rows = #FLOORS + 2
-local unit = (1 - (rows - 1) * cfg("Gap")) / (#FLOORS + 1 + cfg("TitleRows"))
+-- The panel's layout in the small or the desktop form, from Kit.Lifts.Hud. A row's height, a share of the panel's
+-- inside height: the title TitleRows units, each floor row and the door row one, the gaps between the rows taken out
+-- first. The panel has the title, floorRows floor rows and the door row.
+local function layoutOf(small: boolean)
+	local columns = if small then cfg("SmallColumns") else cfg("FloorColumns")
+	local floorRows = math.ceil(#FLOORS / columns)
+	local gap = cfg("Gap")
+	local unit = (1 - (floorRows + 1) * gap) / (cfg("TitleRows") + floorRows + 1)
+	return {
+		columns = columns,
+		floorRows = floorRows,
+		unit = unit,
+		height = if small then cfg("SmallHeight") else cfg("Height"),
+		aspect = if small then cfg("SmallAspect") else cfg("Aspect"),
+		floorsHeight = floorRows * unit + (floorRows - 1) * gap, -- the floor rows with the gaps between them
+	}
+end
 
 local function text(parent: Instance, name: string, x: number, w: number, y: number, h: number): TextLabel
 	local t = Instance.new("TextLabel")
@@ -249,7 +262,7 @@ local function button(name: string, order: number, w: number, x: number): TextBu
 	local b = Instance.new("TextButton")
 	b.Name = name
 	b.LayoutOrder = order
-	b.Size = UDim2.fromScale(w, unit)
+	b.Size = UDim2.fromScale(w, 1)
 	b.Position = UDim2.fromScale(x, 0)
 	b.BackgroundColor3 = PANEL
 	b.BorderSizePixel = 0
@@ -267,18 +280,25 @@ local current = nil -- the car the player is in (its state Configuration's name)
 local title = Instance.new("Frame")
 title.Name = "Title"
 title.LayoutOrder = 0
-title.Size = UDim2.fromScale(1, unit * cfg("TitleRows"))
 title.BackgroundTransparency = 1
 title.Parent = panel
 local split = cfg("TitleSplit")
 local titleFloor = text(title, "Floor", 0, split, 0, 1)
 local titleArrow = text(title, "Arrow", split, 1 - split, 0, 1)
 
-local floorButtons = {} -- floor key -> { button, labels }
+-- the floor buttons' frame: the grid of FloorColumns columns, the highest floor first, filled row by row
+local floors = Instance.new("Frame")
+floors.Name = "Floors"
+floors.LayoutOrder = 1
+floors.BackgroundTransparency = 1
+floors.Parent = panel
+
+local floorButtons = {} -- floor key -> { button, labels, slot }
 local share = cfg("NumberShare")
 for i, key in FLOORS do
-	-- highest first, as on a lift's panel
-	local b = button("Floor_" .. key, #FLOORS - i + 1, 1, 0)
+	-- highest first, as on a lift's panel: slot 1 is the highest
+	local slot = #FLOORS - i + 1
+	local b = button("Floor_" .. key, slot, 1, 0)
 	local ko, en = names(key)
 	local labels = {
 		text(b, "Number", 0, share, 0, 1),
@@ -291,14 +311,13 @@ for i, key in FLOORS do
 			request:FireServer(current, ACTION_FLOOR, key)
 		end
 	end)
-	b.Parent = panel
-	floorButtons[key] = { button = b, labels = labels, lit = false }
+	b.Parent = floors
+	floorButtons[key] = { button = b, labels = labels, lit = false, slot = slot }
 end
 
 local doorRow = Instance.new("Frame")
 doorRow.Name = "Doors"
-doorRow.LayoutOrder = #FLOORS + 1
-doorRow.Size = UDim2.fromScale(1, unit)
+doorRow.LayoutOrder = 2
 doorRow.BackgroundTransparency = 1
 doorRow.Parent = panel
 local half = (1 - cfg("DoorGap")) / 2
@@ -314,6 +333,43 @@ for _, d in { { name = "Open", text = cfg("OpenText"), action = ACTION_OPEN, x =
 	end)
 	b.Parent = doorRow
 end
+
+-- the layout the panel is in: small or not (nil before the first fit)
+local laidSmall: boolean? = nil
+
+-- lays the panel out for the ScreenGui's usable height (px, under the topbar's inset): the small layout while it is
+-- under Kit.Lifts.Hud.SmallBelow (an unmeasured 0 counts as not small), else the desktop one. Every size is a share,
+-- so only crossing SmallBelow changes anything.
+local function fit(usable: number)
+	local small = usable > 0 and usable < cfg("SmallBelow")
+	if small == laidSmall then
+		return
+	end
+	laidSmall = small
+	local l = layoutOf(small)
+	local atRight = cfg("Side") == "Right" -- Kit.Lifts.Hud.Side: "Left" or "Right"
+	-- centred in the usable height, or the small layout's bottom edge SmallBottom up from the bottom
+	local atBottom = if small then 1 else 1 / 2
+	panel.AnchorPoint = Vector2.new(if atRight then 1 else 0, atBottom)
+	panel.Position = UDim2.fromScale(
+		if atRight then 1 - cfg("Margin") else cfg("Margin"),
+		if small then 1 - cfg("SmallBottom") else 1 / 2
+	)
+	panel.Size = UDim2.fromScale(1 - 2 * cfg("Margin"), l.height)
+	aspect.AspectRatio = l.aspect
+	title.Size = UDim2.fromScale(1, l.unit * cfg("TitleRows"))
+	floors.Size = UDim2.fromScale(1, l.floorsHeight)
+	doorRow.Size = UDim2.fromScale(1, l.unit)
+	-- the floors' frame is the rows and the gaps between them: a button is a unit tall in it, a column wide
+	local colGap = cfg("ColumnGap")
+	local w = (1 - (l.columns - 1) * colGap) / l.columns
+	for _, entry in floorButtons do
+		local row, col = (entry.slot - 1) // l.columns, (entry.slot - 1) % l.columns
+		entry.button.Size = UDim2.fromScale(w, l.unit / l.floorsHeight)
+		entry.button.Position = UDim2.fromScale(col * (w + colGap), row * (l.unit + cfg("Gap")) / l.floorsHeight)
+	end
+end
+fit(0)
 
 gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -427,6 +483,7 @@ local function hud(t: number)
 	if not s then
 		return
 	end
+	fit(gui.AbsoluteSize.Y)
 	local label = shown(s, t)
 	setText(titleFloor, label)
 	setText(titleArrow, arrowOf(s))
