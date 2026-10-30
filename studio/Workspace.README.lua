@@ -692,7 +692,12 @@ UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   bookcase with books on its outside face (HWA, ECLIPSE)
                   and a plain lacquer panel on UMBRA's (the HWA one also
                   carries a lit shelf and a Lever book that swing with
-                  it); a swing door
+                  it). From inside UMBRA each reads as a door (5c3-29,
+                  amending U8): a gold casing on the wall up its latch jamb
+                  and across its head (none on the hinge side, where the
+                  leaf parks; the jamb clear of the leaf's sweep), a gold
+                  push plate and pull bar on the leaf, and a hidden
+                  BookcaseSpot over it; a swing door
                   (DoorSwing) with one ProximityPrompt, it turns 180 into
                   UMBRA and closes again after AUTO_CLOSE. The 12-wide spine
                   (UMBRA_SPINE) runs along the west wall between them.
@@ -1033,9 +1038,10 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   picture light (PictureLight); UMBRA's chandeliers,
                   sconces, banquette panels, humidor and fireplace
                   (Fireplace PointLight 1.2 / 10, fire colour, shadowed),
-                  and its library's eight hidden spots, one per shelf bay
-                  under the bulkhead (BookcaseSpot SpotLight 0.5 / 20 /
-                  90 deg, no shadows, 5c3-28);
+                  and its hidden spots under the bulkhead, one per library
+                  shelf bay and one over each bookcase door (BookcaseSpot
+                  SpotLight 0.5 / 20 / 90 deg, no shadows, 5c3-28,
+                  5c3-29);
                   ECLIPSE's rig, pars, corona, pucks, rail strips and LED
                   edges; on the main floor and portal (phase 5c3) the
                   restrooms' downlights and backlit mirrors (RestroomDown,
@@ -1053,7 +1059,7 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   hoods). Every light phase 5c3 adds casts no shadow; the
                   hood and ember lights of the main floor's 45 grill places
                   keep their shared Kit.Light entries, shadowed (item 4: a
-                  table's lights keep their values). 393 lights, 233 of
+                  table's lights keep their values). 395 lights, 233 of
                   them casting shadows (the offline build's count, section
                   18); small accent lights (a few
                   studs of range, or behind fabric) cast none. A part with
