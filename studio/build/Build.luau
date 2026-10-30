@@ -714,12 +714,10 @@ function Systems.Sound(f)
 				wire(m, fader, filter)
 				out = filter
 				local muffle = script.ClubMuffle:Clone()
-				-- the club with its vestibule: the lower floor east of INT_X and north of the partition
-				local a0 = Kit.world(Plan.INT_X, Plan.PARTITION_Y, zL)
-				local a1 = Kit.world(PLATE, PLATE, zM)
-				muffle:SetAttribute("InsideMin", a0:Min(a1))
-				muffle:SetAttribute("InsideMax", a0:Max(a1))
-				for _, state in { "Inside", "Open", "Closed" } do
+				local inMin, inMax = Kit.clubBox()
+				muffle:SetAttribute("InsideMin", inMin)
+				muffle:SetAttribute("InsideMax", inMax)
+				for _, state in { "Inside", "Open", "Closed", "Above" } do
 					muffle:SetAttribute(state .. "Frequency", S.Muffle[state].frequency)
 					muffle:SetAttribute(state .. "Volume", S.Muffle[state].volume)
 				end

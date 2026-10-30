@@ -61,10 +61,8 @@ local function box(x0, y0, z0, x1, y1, z1)
 	return a:Min(b), a:Max(b)
 end
 
--- the club with its vestibule, as ClubMuffle's box (east of INT_X's wall, north of the partition), from the pit
--- floor to the lower ceiling
-local clubMin, clubMax = box(Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T, zPit, Plan.PLATE,
-	Plan.PLATE, Plan.Z_LOWER_CEIL)
+-- the club with its vestibule, ClubMuffle's box (Kit.clubBox)
+local clubMin, clubMax = Kit.clubBox()
 local v, vw = Plan.VESTIBULE, Plan.VESTIBULE_WALL
 local vestMin, vestMax = box(v[1], v[2] - vw, zL, v[3] + vw, v[4] + vw, Plan.Z_LOWER_CEIL)
 
