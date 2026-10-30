@@ -1,0 +1,459 @@
+-- Offline tests for the house life's pure parts (phase 6a): HouseRules, the lifts' door and spot formulas (the
+-- pure part of studio/lifts/Lifts.luau), the club's pit spots (ClubSpots), and the service queue's skip and the
+-- servers' job cooldown (Service, Staff). Run from the repo root:
+--     luau studio/npc/tests/life.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. Every expected value
+-- below is worked out by hand from the inputs (the plan numbers are Plan's, typed here as the tests' own), not computed
+-- by the code under test.
+local HouseRules = require("../HouseRules")
+local Lifts = require("../../lifts/Lifts")
+local ClubSpots = require("../ClubSpots")
+local Machine = require("../Machine")
+local Service = require("../Service")
+local Staff = require("../Staff")
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local EPS = 1e-9
+
+local function near(actual: number, expected: number, what: string?)
+	if math.abs(actual - expected) > EPS then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+-- a list of plan points as text, so whole layouts compare in one line: (60,120) (60,123)
+local function show(points): string
+	local parts = {}
+	for _, p in points do
+		table.insert(parts, string.format("(%g,%g)", p[1], p[2]))
+	end
+	return table.concat(parts, " ")
+end
+
+local function same(points, expected: string, what: string?)
+	eq(show(points), expected, what)
+end
+
+-- a generator that always draws the given unit value (Random's NextNumber and NextInteger)
+local function fixed(u: number)
+	return {
+		NextNumber = function(_, lo, hi)
+			local a, b = lo or 0, hi or 1
+			return a + (b - a) * u
+		end,
+		NextInteger = function(_, lo, hi)
+			return math.min(hi, lo + math.floor((hi - lo + 1) * u))
+		end,
+	}
+end
+
+-- the lift lobby's Plan values
+local PLAN = {
+	LOBBY = { 58, 118, 78, 150 },
+	LOBBY_WALL = 1,
+	LIFT_SIZE = 10,
+	LIFT_DOOR = 5,
+	LIFT_PITCH = 10.5,
+	LIFTS_PER_BANK = 3,
+	DANCE = { 176, 134, 214, 206 },
+	DANCE_STEP = 3,
+	Z_LOWER = 0,
+	PIT_DEPTH = 2,
+	CORE = { 44, 116, 92, 164 },
+	CORE_DOOR = { 62, 74 },
+	LOBBY_SPAWN = { 68, 138 },
+	HOST_DESK = { 76, 113.5, 82, 116 },
+	INT_X = 144,
+	INT_WALL = 2,
+	CLUB_DOOR = { 166, 174 },
+	VESTIBULE = { 146, 156, 164, 184 },
+	SECURITY_PODIUM = { 149, 159, 153, 162 },
+	COAT_CHECK = { 148, 178, 160, 181 },
+}
+
+-- standing places checked against the plan: a 1.2x body reaches about this far from its middle
+local BODY = 0.6
+
+-- whether a plan point's body is inside rect (shrunk by BODY), or touches it (grown by BODY)
+local function inside(p, r): boolean
+	return p[1] >= r[1] + BODY and p[1] <= r[3] - BODY and p[2] >= r[2] + BODY and p[2] <= r[4] - BODY
+end
+local function touches(p, r): boolean
+	return p[1] > r[1] - BODY and p[1] < r[3] + BODY and p[2] > r[2] - BODY and p[2] < r[4] + BODY
+end
+
+local CFG = {
+	PartyMax = 6,
+	GreetWait = 5,
+	SeekTries = 3,
+	OrderWait = 40,
+	FoodWait = 45,
+	PayWait = 40,
+	StartMin = 10,
+	Venues = {
+		Hwa = { host = true, order = true, stay = { 300, 600 } },
+		Eclipse = { host = false, order = false, stay = { 180, 360 }, club = true },
+	},
+	Activities = {},
+	ActivityGap = { 4, 8 },
+	Areas = { ["Main.Dining"] = { y = 164, south = "DiningSouth", north = "DiningNorth" } },
+	Walla = { Dining = { "A", "B" }, Umbra = { "U" }, Empty = { "Z" } },
+	WallaFull = 0.5,
+}
+
+-- ---------------------------------------------------------------- Lifts
+test("Lifts.doors: three a bank, west then east, south to north, as Build/Core builds them", function()
+	local d = Lifts.doors(PLAN)
+	eq(#d, 6, "six doors")
+	-- west bank: wall x 57-58 (its middle 57.5), lobby face 58, into the lobby along +x
+	eq(d[1].index, 1)
+	near(d[1].x, 57.5, "west wall middle")
+	eq(d[1].face, 58)
+	eq(d[1].inward, 1)
+	near(d[1].a0, 120.5, "door 1 from 118 + jamb 2.5")
+	near(d[1].a1, 125.5)
+	near(d[1].mid, 123)
+	near(d[2].a0, 131, "door 2 a pitch on")
+	near(d[2].mid, 133.5)
+	near(d[3].a0, 141.5)
+	near(d[3].a1, 146.5)
+	-- east bank: wall x 78-79 (78.5), face 78, into the lobby along -x
+	near(d[4].x, 78.5, "east wall middle")
+	eq(d[4].face, 78)
+	eq(d[4].inward, -1)
+	near(d[4].mid, 123, "door 4 faces door 1")
+	near(d[6].mid, 144)
+	eq(d[6].index, 6)
+end)
+
+test("Lifts.pick: a random closed door, else the one that closes soonest", function()
+	local open = { 0, 5, 0, 9, 9, 9 }
+	eq(Lifts.pick(open, 3, fixed(0)), 1, "closed doors 1 and 3: the lowest draw")
+	eq(Lifts.pick(open, 3, fixed(0.999)), 3, "the highest draw")
+	eq(Lifts.pick(open, 5, fixed(0.5)), 2, "door 2 closes at 5: the middle draw of doors 1, 2 and 3")
+	eq(Lifts.pick({ 7, 4, 9, 9, 9, 9 }, 1, fixed(0)), 2, "all open: door 2 closes first")
+end)
+
+test("Lifts.front: rows of three in front of the door, the first FrontStep in, the next a spot gap further in", function()
+	local d = Lifts.doors(PLAN)
+	-- FrontStep 3.5: the value Kit derives (Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2)
+	local cfg = { Step = 2, SpotGap = 3, SpotRow = 3, FrontStep = 3.5 }
+	same(Lifts.front(d[1], 6, cfg), "(61.5,120) (61.5,123) (61.5,126) (64.5,120) (64.5,123) (64.5,126)", "west door 1, six")
+	same(Lifts.front(d[1], 4, cfg), "(61.5,120) (61.5,123) (61.5,126) (64.5,123)", "four: the odd one centred behind")
+	same(Lifts.front(d[4], 2, cfg), "(74.5,124.5) (74.5,121.5)", "east door 4, a couple")
+	same(Lifts.front(d[2], 1, cfg), "(61.5,133.5)", "a single, on the door's middle")
+end)
+
+-- ---------------------------------------------------------------- HouseRules
+test("regroup: all done, a few seconds after the first, or failed", function()
+	local W = 4
+	eq(HouseRules.regroup({}, 3, 0, W), nil, "nobody there yet")
+	eq(HouseRules.regroup({ { ok = true, at = 10 } }, 3, 13.9, W), nil, "one there, under the wait")
+	eq(HouseRules.regroup({ { ok = true, at = 10 } }, 3, 14, W), "Arrived", "one there, the wait over")
+	eq(HouseRules.regroup({ { ok = false, at = 10 } }, 3, 99, W), nil, "a failure alone does not start the wait")
+	eq(HouseRules.regroup({ { ok = false, at = 1 }, { ok = true, at = 2 }, { ok = false, at = 3 } }, 3, 3, W), "Arrived",
+		"all done, one there")
+	eq(HouseRules.regroup({ { ok = false, at = 1 }, { ok = false, at = 2 } }, 2, 3, W), "Failed", "all failed")
+	eq(HouseRules.regroup({}, 0, 0, W), "Arrived", "no members: nothing to wait for")
+	eq(HouseRules.regroup({ { ok = true, at = 0 } }, 2, 1e6, math.huge), nil, "an endless wait holds for everyone")
+	eq(HouseRules.regroup({ nil, { ok = true, at = 5 } } :: any, 2, 9, W), "Arrived", "the first there need not be member 1")
+end)
+
+test("spread: rows across the direction, each next row further along it", function()
+	same(HouseRules.spread({ 0, 0 }, { 0, 2 }, 5, 2, 3), "(2,0) (0,0) (-2,0) (1,2) (-1,2)",
+		"facing north: across runs west; the second row of two centred")
+	same(HouseRules.spread({ 10, 10 }, { 1, 0 }, 1, 3, 3), "(10,10)", "one on the centre")
+end)
+
+test("post: beside each side of a rect, facing it", function()
+	-- the host desk { 76, 113.5, 82, 116 }, 0.9 south of it
+	local p = HouseRules.post({ 76, 113.5, 82, 116 }, "S", 0.9)
+	same({ p.at, p.toward }, "(79,112.6) (79,113.5)", "south, in the middle")
+	-- the kitchen's west counter { 6, 134, 10, 168 }, a third of the way along its east side
+	p = HouseRules.post({ 6, 134, 10, 168 }, "E", 0.9, 1 / 3)
+	near(p.at[1], 10.9, "east of x 10")
+	near(p.at[2], 134 + 34 / 3, "a third along y")
+	near(p.toward[1], 10)
+	p = HouseRules.post({ 170, 64, 206, 67 }, "N", 0.9)
+	same({ p.at, p.toward }, "(188,67.9) (188,67)", "north")
+	p = HouseRules.post({ 149, 159, 153, 162 }, "W", 0.9)
+	same({ p.at, p.toward }, "(148.1,160.5) (149,160.5)", "west")
+	eq(pcall(HouseRules.post, { 0, 0, 1, 1 }, "Up", 1), false, "an unknown side is refused")
+	near(HouseRules.slot(1, 2), 1 / 3, "slot 1 of 2")
+	near(HouseRules.slot(2, 2), 2 / 3, "slot 2 of 2")
+	near(HouseRules.slot(1, 1), 0.5, "a lone slot in the middle")
+end)
+
+test("area: a split zone by its plan y, any other zone its own", function()
+	eq(HouseRules.area("Main.Dining", 155, CFG), "DiningSouth", "a core-side table")
+	eq(HouseRules.area("Main.Dining", 182, CFG), "DiningNorth", "a north table")
+	eq(HouseRules.area("Main.Dining", 164, CFG), "DiningNorth", "on the split: north")
+	eq(HouseRules.area("Lower.Rooms", 50, CFG), "Lower.Rooms", "an unsplit zone")
+end)
+
+test("walla: seated over the full share of seats, capped at 1", function()
+	local w = HouseRules.walla({ A = 10, B = 5, U = 40 }, { A = 40, B = 20, U = 60 }, CFG)
+	near(w.Dining, 0.5, "15 seated of 60 seats, full at 30")
+	eq(w.Umbra, 1, "40 seated, full at 30: capped")
+	eq(w.Empty, 0, "a zone with no seats is quiet")
+end)
+
+test("visits: started and ended sittings, the open set follows", function()
+	local open = {}
+	local started, ended = HouseRules.visits(open, { b = true, a = true })
+	eq(table.concat(started, ","), "a,b", "both start, sorted")
+	eq(#ended, 0)
+	started, ended = HouseRules.visits(open, { b = true, c = true })
+	eq(table.concat(started, ","), "c", "only c is new")
+	eq(table.concat(ended, ","), "a", "a stood up")
+	eq(open.b and open.c and not open.a, true, "open is now b and c")
+	started, ended = HouseRules.visits(open, { b = true, c = true })
+	eq(#started + #ended, 0, "nothing new while they stay")
+end)
+
+test("floorAt: the nearest floor by height", function()
+	local floors = { Main = { z = 20 }, Lower = { z = 0 } }
+	eq(HouseRules.floorAt(-2, floors), "Lower", "the dance pit")
+	eq(HouseRules.floorAt(1, floors), "Lower", "the VIP ledge")
+	eq(HouseRules.floorAt(20, floors), "Main")
+	eq(HouseRules.floorAt(11, floors), "Main")
+	eq(HouseRules.floorAt(9, floors), "Lower")
+end)
+
+test("takeLook: a free look at random, none when all are worn", function()
+	eq(HouseRules.takeLook(3, { [1] = true, [3] = true }, fixed(0.5)), 2, "the only free one")
+	eq(HouseRules.takeLook(3, { [1] = true }, fixed(0)), 2, "lowest draw of 2 and 3")
+	eq(HouseRules.takeLook(3, { [1] = true }, fixed(0.999)), 3, "highest draw")
+	eq(HouseRules.takeLook(2, { [1] = true, [2] = true }, fixed(0)), nil, "all worn")
+	eq(HouseRules.takeLook(0, {}, fixed(0)), nil, "no looks yet")
+end)
+
+test("pickOther: never the current one while another has weight", function()
+	eq(HouseRules.pickOther({ A = 1, B = 1, C = 1 }, "A", fixed(0)), "B", "B and C left: lowest draw")
+	eq(HouseRules.pickOther({ A = 1, B = 1, C = 1 }, "A", fixed(0.999)), "C")
+	eq(HouseRules.pickOther({ A = 1 }, "A", fixed(0)), "A", "nothing else: the same again")
+	eq(HouseRules.pickOther({ A = 1, B = 0 }, "A", fixed(0)), "A", "zero weight is nothing else")
+	eq(HouseRules.pickOther({ A = 1, B = 1 }, nil, fixed(0)) ~= nil, true, "the first pick, with no current one")
+end)
+
+test("warm: to the stay by the machine's events, part-way through it", function()
+	-- HWA (host, order): the stay drawn at 0.5 of 300-600 is 450; what's left at 0.5 of 10-450 is 230
+	local p = Machine.new(1, 2, { "Hwa" }, 0, CFG)
+	HouseRules.warm(p, 100, CFG, fixed(0.5))
+	eq(p.state, "Stay")
+	near(p.deadline, 100 + 230, "230 s left")
+	-- the lowest draw: a 300 s stay, StartMin left
+	p = Machine.new(2, 4, { "Hwa", "Eclipse" }, 0, CFG)
+	HouseRules.warm(p, 0, CFG, fixed(0))
+	near(p.deadline, 10, "StartMin left")
+	eq(Machine.venue(p), "Hwa", "still the first leg")
+	-- the club (no host, no order): stay 270 at 0.5 of 180-360; left 10 + 0.5 * 260 = 140
+	p = Machine.new(3, 3, { "Eclipse" }, 0, CFG)
+	HouseRules.warm(p, 50, CFG, fixed(0.5))
+	eq(p.state, "Stay")
+	near(p.deadline, 50 + 140, "club stay")
+	-- a stay shorter than StartMin keeps all of it
+	local short = table.clone(CFG)
+	short.StartMin = 1000
+	p = Machine.new(4, 1, { "Eclipse" }, 0, short)
+	HouseRules.warm(p, 0, short, fixed(0))
+	near(p.deadline, 180, "the whole 180 s stay")
+end)
+
+test("greetSpot: the party stops in the hall between the core door and the host, clear of the core and the desk", function()
+	local host = HouseRules.post(PLAN.HOST_DESK, "S", 0.9).at -- (79, 112.6)
+	local centre, dir = HouseRules.greetSpot(PLAN, host, 5)
+	same({ centre }, "(73.5,111)", "midway between the door's middle 68 and the host's 79, 5 south of the core at 116")
+	same({ dir }, "(0,-1)", "rows step south")
+	-- the core wall south face y 116 (with the door passage between its jambs), the desk { 76, 113.5, 82, 116 }
+	for n = 1, 6 do
+		for k, p in HouseRules.spread(centre, dir, n, 3, 3) do
+			eq(p[2] < PLAN.CORE[2] - BODY, true, "guest " .. k .. " of " .. n .. " south of the core")
+			eq(touches(p, PLAN.HOST_DESK), false, "guest " .. k .. " of " .. n .. " clear of the desk")
+			eq(math.sqrt((p[1] - host[1]) ^ 2 + (p[2] - host[2]) ^ 2) >= 2 * BODY, true, "clear of the host")
+		end
+	end
+	same(HouseRules.spread(centre, dir, 6, 3, 3), "(70.5,111) (73.5,111) (76.5,111) (70.5,108) (73.5,108) (76.5,108)")
+end)
+
+test("regroupSpot: a club party gathers in the vestibule, clear of the podium and the coat check", function()
+	local centre, dir = HouseRules.regroupSpot(PLAN, 3)
+	same({ centre }, "(149,170)", "3 east of the bar-lounge wall's club face (146), on the door's middle")
+	same({ dir }, "(1,0)", "rows step east, into the vestibule")
+	for n = 1, 6 do
+		for k, p in HouseRules.spread(centre, dir, n, 3, 3) do
+			eq(inside(p, PLAN.VESTIBULE), true, "guest " .. k .. " of " .. n .. " in the vestibule")
+			eq(touches(p, PLAN.SECURITY_PODIUM), false, "guest " .. k .. " of " .. n .. " clear of the podium")
+			eq(touches(p, PLAN.COAT_CHECK), false, "guest " .. k .. " of " .. n .. " clear of the coat check")
+		end
+	end
+end)
+
+test("lobbySpots: rows of three down the lobby's middle from its north end, off the spawn pad, inside the lobby", function()
+	local half = 6 / 2 -- the spawn pad's half side (Kit.Detail.SPAWN)
+	local s = PLAN.LOBBY_SPAWN
+	local pad = { s[1] - half, s[2] - half, s[1] + half, s[2] + half }
+	local main = HouseRules.lobbySpots(PLAN, 3, 3, pad)
+	same(main, "(65,147) (68,147) (71,147) (65,144) (68,144) (71,144) (65,132) (68,132) (71,132) (65,129) (68,129) "
+		.. "(71,129) (65,126) (68,126) (71,126) (65,123) (68,123) (71,123)", "the main floor: none within a gap of the pad")
+	local lower = HouseRules.lobbySpots(PLAN, 3, 3, nil)
+	eq(#lower, 27, "the lower floor: nine rows, no pad")
+	local step = 3.5 -- the doors' first row stands this far in (Lifts.front's FrontStep, cfg below)
+	for _, list in { main, lower } do
+		for k, p in list do
+			eq(inside(p, PLAN.LOBBY), true, "spot " .. k .. " in the lobby")
+			eq(p[1] - PLAN.LOBBY[1] > step and PLAN.LOBBY[3] - p[1] > step, true, "spot " .. k .. " further in than the doors' first row")
+			for j = 1, k - 1 do
+				eq(p[1] == list[j][1] and p[2] == list[j][2], false, "spots " .. j .. " and " .. k .. " apart")
+			end
+		end
+	end
+	for k, p in main do
+		eq(touches(p, pad), false, "spot " .. k .. " off the spawn pad")
+	end
+end)
+
+test("takeFree: the free indices in order, then shared round again from 1 when too few are free", function()
+	local taken = { [1] = true, [3] = true }
+	local function free(i)
+		return not taken[i]
+	end
+	eq(table.concat(HouseRules.takeFree(2, 5, free), " "), "2 4", "two of five, 1 and 3 held")
+	eq(table.concat(HouseRules.takeFree(4, 5, free), " "), "2 4 5 1", "four: three free, one shared")
+	eq(#HouseRules.takeFree(3, 0, free), 0, "no spots: none")
+end)
+
+test("Lifts.front: every spot of every door inside the lobby, for parties of 1 to 6", function()
+	-- FrontStep 3.5: the value Kit derives (Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2)
+	local cfg = { Step = 2, SpotGap = 3, SpotRow = 3, FrontStep = 3.5 }
+	for _, d in Lifts.doors(PLAN) do
+		for n = 1, 6 do
+			for k, p in Lifts.front(d, n, cfg) do
+				eq(inside(p, PLAN.LOBBY), true, "door " .. d.index .. ", spot " .. k .. " of " .. n)
+			end
+		end
+	end
+end)
+
+test("covered: the areas some roster entry serves; posted staff serve none", function()
+	local roster = {
+		{ name = "A", role = "Server", zones = { "DiningSouth", "Portal.Terrace" } },
+		{ name = "B", role = "Server", zones = { "DiningSouth", "Lower.Umbra" } },
+		{ name = "Cook", role = "Cook", work = "Cook" },
+	}
+	local c = HouseRules.covered(roster)
+	eq(c.DiningSouth and c["Portal.Terrace"] and c["Lower.Umbra"], true, "every server's areas")
+	eq(c["Lower.Eclipse"], nil, "nobody serves the club")
+	eq(next(HouseRules.covered({ { name = "Cook", work = "Cook" } })), nil, "no servers: nothing covered")
+end)
+
+test("interleave: by turns, the longer list's rest after", function()
+	eq(table.concat(HouseRules.interleave({ "b1", "b2", "b3" }, { "s1" }), ","), "b1,s1,b2,b3", "behind first")
+	eq(table.concat(HouseRules.interleave({}, { "s1", "s2" }), ","), "s1,s2", "no points behind: the approaches")
+	eq(#HouseRules.interleave({}, {}), 0)
+end)
+
+-- ---------------------------------------------------------------- Service and Staff
+test("Service.take: skip passes over jobs; without it the oldest is taken as before", function()
+	local q = Service.new()
+	local old = Service.post(q, "Order", 1, "Dining", 0)
+	local new = Service.post(q, "Bill", 2, "Dining", 5)
+	local taken = Service.take(q, "s", { Dining = true }, 10, function(job)
+		return job == old
+	end)
+	eq(taken, new, "the skipped oldest is passed over")
+	eq(old.staff, nil, "the skipped job stays open")
+	eq(Service.take(q, "t", { Dining = true }, 10), old, "no skip: the oldest open job")
+end)
+
+test("Staff: a server leaves a job it could not reach to others for JobCooldown, then takes it again", function()
+	local cfg = { ActTime = { Order = 6, Serve = 3, Bill = 4, Visit = 5 }, JobCooldown = 30 }
+	local q = Service.new()
+	local a = Staff.newServer("a", { Dining = true }, 0)
+	local b = Staff.newServer("b", { Dining = true }, 0)
+	local far = Service.post(q, "Order", 1, "Dining", 0)
+	Staff.update(a, q, 1, cfg)
+	eq(a.job, far, "a takes the oldest")
+	Staff.handle(a, "Failed", 5, q, cfg)
+	Staff.handle(a, "Arrived", 8, q, cfg) -- back at its post
+	eq(a.state, "AtPost")
+	local near = Service.post(q, "Bill", 2, "Dining", 9)
+	Staff.update(a, q, 10, cfg)
+	eq(a.job, near, "a passes over the job it could not reach and takes the newer one")
+	Staff.update(b, q, 10, cfg)
+	eq(b.job, far, "another server takes the passed-over job")
+	-- a fresh server with the cooldown ending: a takes the job again once 30 s have passed since its failure at 5
+	local q2 = Service.new()
+	local c = Staff.newServer("c", { Dining = true }, 0)
+	local j = Service.post(q2, "Order", 3, "Dining", 0)
+	Staff.update(c, q2, 0, cfg)
+	Staff.handle(c, "Failed", 5, q2, cfg)
+	Staff.handle(c, "Arrived", 6, q2, cfg)
+	Staff.update(c, q2, 34.9, cfg)
+	eq(c.job, nil, "still cooling down at 34.9")
+	Staff.update(c, q2, 35, cfg)
+	eq(c.job, j, "taken again at 35")
+	-- no JobCooldown in cfg: the old behaviour, the same server may retake it at once
+	local q3 = Service.new()
+	local d = Staff.newServer("d", { Dining = true }, 0)
+	local k = Service.post(q3, "Order", 4, "Dining", 0)
+	local plain = { ActTime = cfg.ActTime }
+	Staff.update(d, q3, 0, plain)
+	Staff.handle(d, "Failed", 1, q3, plain)
+	Staff.handle(d, "Arrived", 2, q3, plain)
+	Staff.update(d, q3, 2, plain)
+	eq(d.job, k, "without a cooldown the server retakes it")
+end)
+
+-- ---------------------------------------------------------------- ClubSpots
+test("ClubSpots.grid: column by column from the west, each from the south, inside the oval", function()
+	-- a 12 x 8 rect, inset 1, spacing 2: semi-axes 5 and 3; columns dx -4..4, rows dy -2..2; the corners
+	-- (+-4, +-2) fall outside (0.64 + 0.444 > 1)
+	same(ClubSpots.grid({ 0, 0, 12, 8 }, 1, 2),
+		"(2,4) (4,2) (4,4) (4,6) (6,2) (6,4) (6,6) (8,2) (8,4) (8,6) (10,4)")
+end)
+
+test("ClubSpots: ECLIPSE's pit and its 85 spots, as ClubLife lays them out", function()
+	local pit = ClubSpots.pit(PLAN)
+	eq(pit.x, 195, "DANCE's middle x")
+	eq(pit.y, 170, "DANCE's middle y")
+	eq(pit.z, -2, "PIT_DEPTH under the lower floor")
+	same({ pit.floor }, "(179,137)", "the floor's corner inside the step")
+	eq(pit.floor[3], 211)
+	eq(pit.floor[4], 203)
+	-- semi-axes 14 and 31 at spacing 4: columns i -3..3 hold 7, 13, 15, 15, 15, 13, 7 spots
+	local spots = ClubSpots.spots(PLAN, function(x, y, z)
+		return { x, y, z }
+	end, { SpotInset = 2, SpotSpacing = 4 })
+	eq(#spots, 85, "the pit's spots")
+	same({ spots[1] }, "(183,158)", "the first: the west column's southmost")
+	eq(spots[1][3], -2, "on the pit floor")
+	same({ spots[8] }, "(187,146)", "the second column starts six rows south")
+	same({ spots[85] }, "(207,182)", "the last: the east column's northmost")
+	eq(ClubSpots.key(12), "Pit:12")
+end)
+
+-- ---------------------------------------------------------------- totals
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, ", "))
+end

@@ -510,8 +510,9 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
                   Each furnished room has one hidden downlight by its
                   table or between its two (ROOM_DOWNLIGHTS, RoomDown: a
                   dim warm fill, item 25), its hoods still the brightest
-                  pools; north room 4's east table, past column B3, has
-                  none of its own.
+                  pools; north room 4 has one over each bay either side
+                  of column B3, each over its table's end nearest the
+                  column.
 Open floor        Two 4-seat grill tables (HWA_OPEN_TABLES, (102, 26) and
                   (137, 150), long axis x), as the rooms' tables, their
                   hoods on rods from the lower ceiling.
@@ -529,8 +530,9 @@ HWA detail        Walnut panelling on the private rooms' back walls (the
                   HWA (A1, A2, A3, B1, B3, B2); thresholds at the
                   doorways, the UMBRA door's included; pulls on the
                   glass-bar door's leaves; three exit signs
-                  (HWA_EXIT_SIGNS, "비상구 EXIT" on ExitGreen) and a
-                  staff-only sign.
+                  (HWA_EXIT_SIGNS, the house's one exit sign,
+                  Circulation.exitSign, hung from the ceiling on rods)
+                  and a staff-only sign.
 HWA ceiling       Twenty-six hidden downlights, each a lit square recessed
                   in a black ring: 16 over the seating (HWA_DOWN_SEATING,
                   the seven over the trench in the duct's underside) and
@@ -1068,7 +1070,7 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   hoods). Every light phase 5c3 adds casts no shadow; the
                   hood and ember lights of the main floor's 45 grill places
                   keep their shared Kit.Light entries, shadowed (item 4: a
-                  table's lights keep their values). 395 lights, 233 of
+                  table's lights keep their values). 396 lights, 233 of
                   them casting shadows (the offline build's count, section
                   18); small accent lights (a few
                   studs of range, or behind fabric) cast none. A part with
@@ -1492,7 +1494,12 @@ Runtime scripts, not building geometry: Rojo maps them and Build.building
 does not build them, so the Building snapshot is unchanged.
   ServerScriptService.DalbitClub   ClubLife (Script): reads Kit and Plan,
         publishes the client values, spawns and runs the NPCs. ClubLooks
-        (ModuleScript): the 13 looks, HumanoidDescription and restPose.
+        (ModuleScript): the 13 looks, built by NpcLooks.
+  ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
+        NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
+        approaches), NpcLooks (a look to a character: HumanoidDescription
+        and restPose), Claims (who holds which seat or pit spot) and
+        ClubSpots (the pit's dancing spots).
   ReplicatedStorage.DalbitClub     ClubShake (camera shake, Hina's drop
         hands-up) and DanceHud (dance button, move picker, DANCE random
         mode, SPEED and SHAKE sliders): Scripts with RunContext Client.
@@ -1509,11 +1516,14 @@ does not build them, so the Building snapshot is unchanged.
         Building), scaled 1.2x, no name tags. Dancers cycle between the pit
         and any free Seat in ECLIPSE (dance 2-4 min, sit 1-2 min); while
         dancing they drift between free pit spots facing the DJ, solid and
-        pushable (3x their material density), easing back to their spot.
-        Walkers step round a player ahead; a blocked walker re-plans, then
-        picks another seat or spot; past WalkTimeout it is set onto its
-        goal (the last resort). Hina rotates her DJ loops and reactions at
-        the console.
+        pushable (3x their material density), shuffling back to their
+        spot; pushed off the floor's reach, or not back by DriftTimeout,
+        they stop dancing and walk back on the navmesh. Walkers step round
+        a player ahead; a blocked walker re-plans; only a truly stuck one
+        (no path, or no progress for StuckTime) picks another seat or spot,
+        and one stuck on every try is set onto its goal (the last resort,
+        the reason warned). A walker making progress is never set onto
+        anything. Hina rotates her DJ loops and reactions at the console.
   Player dancing   DanceHud plays the picked move on the player's own
         character (it replicates); walking and jumping keep it playing.
         Every chip toggles: tapping the playing move (or DANCE) stops it,
@@ -1528,6 +1538,46 @@ does not build them, so the Building snapshot is unchanged.
         physics, shake, slider range) with its reason; geometry comes from
         Plan. NPC animation is played on the server except Hina's drop
         hands-up (client-side).
+
+HOUSE LIFE (phase 6a)
+The house's customers and staff (docs/detail-notes/6a): runtime scripts,
+like ECLIPSE LIFE's, not building geometry.
+  ServerScriptService.DalbitNpcs   Life (Script): every ControlTick, the
+        arrivals and early leavers (Population), the tables (SeatGroups,
+        Seating), each party (Machine), the servers and the host (Staff,
+        Service), visits, walla and doors; HouseRules holds its pure
+        rules. HouseLooks (ModuleScript): the customers' pool and the
+        staff's uniforms, NpcLooks' shape; a missing look is built plain.
+  ServerScriptService.DalbitLifts  Lifts (ModuleScript): the lifts' one
+        contract (arrive and depart, their tickets; floors "151" main,
+        "150" lower, "G" the street). The parties ride the real cars
+        (section 22): from G up to their floor, and down to G.
+  ReplicatedStorage.DalbitNpcs     HouseClient: the host's chat bubble.
+  ReplicatedStorage.DalbitHouse    Configuration: Kit.Npc.Client (the
+        host's line) and the RemoteEvent HostLine.
+  Workspace.DalbitHouse            the customers and the 17 staff, scaled
+        1.2x, no name tags, each tagged DalbitNpc (5d's footsteps). Up to
+        36 customers, one fewer per player, at least 12; parties of 1-6
+        come and go by lift and take a whole table, keeping tables free
+        for players. The host bows to HWA parties and to players leaving
+        the main lift core, with "어서 오세요" over "Welcome to DALBIT".
+        Servers take orders and bills on a tablet, carry trays from the
+        kitchen pass or the lower service lift, and visit a player who
+        sits at a free table. Club guests dance and sit among the dancers.
+        Cooks, bartenders, the hall DJ and ECLIPSE's door staff keep
+        their posts. Walks into or out of UMBRA and ECLIPSE hold their
+        swing doors open (HoldOpen); a walk gives up only when truly
+        stuck (no path, or no progress for StuckTime), and one to a
+        standing place that gave up ends with a reset onto it, the reason
+        warned. A leaving party gathers in the lift lobby and calls a
+        lift only once everyone is there; a guest still stepping to its
+        door spot BoardPatience after the lift came is set onto it. Club
+        guests walk back to their spot as the dancers do.
+  Walla    WallaLevel (0..1) on Building.Sound.Sound_Dining, Sound_Hwa and
+        Sound_Umbra from each zone's seated count, for 5d's beds.
+  Values   Kit.Npc (every tunable, the roster, the 11 animation ids) and
+        Kit.Lifts (the floors, slide time, open hold, spots); posts and
+        lift doors from Plan.
 
 
 15. UI AND BRAND
@@ -1990,7 +2040,7 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    and ServerStorage.DalbitContext, this README, the lifts
    (ServerScriptService.DalbitLifts: Lifts, Dispatch, LiftBuild,
    LiftServer; ReplicatedStorage.DalbitLifts LiftClient, Rumble; section 22), the
-   ECLIPSE life scripts
+   ECLIPSE and house life scripts, the shared NPC modules
    and ServerStorage.DalbitAnims (section 14), the sound scripts (studio/sound/,
    section 14) and the sky scripts (studio/sky/: ServerScriptService.DalbitSky
    Sky; ReplicatedStorage.DalbitSky SkyCycle, CityLights, Weather, SkyPanel,
@@ -1998,7 +2048,8 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    else (never the building). The director serves it from the main checkout,
    always on, with Two-Way Sync off, so every mirror merged into main writes
    into the place at once; builders work in their own worktrees and go live
-   by merging into main. Rojo never deletes an instance it does not map. The README's mirror reaches it through a .server.lua symlink.
+   by merging into main. Rojo never deletes an instance it does not map. The
+   README's mirror reaches it through a .server.lua symlink.
    Recipes in docs/TOOLING.md and docs/detail-notes/rojo-setup.md.
 9. Structural lock: Kit.structural sets the Kit.STRUCTURAL attribute and
    Locked on the fixed architecture, so the editor can't drag it (scripts
@@ -2095,8 +2146,9 @@ inside them, props in each zone's Props folder:
              fins 0..68 every 6, turned 25 deg toward the west on the south
              face and parallel on the others; at each plate corner a square
              MULLION_D post owned by the west or east line, the meeting
-             line's glass, sill and head stopping on it; each fin seated on
-             its mullion's outer face as a member plus a wedge, Kit.run);
+             line's glass, sill and head stopping on it; each fin seated
+             within its mullion's or corner post's outer face, its root
+             narrowed onto it by two wedges, Kit.run);
              the lower floor's glass and
              mullions (0..16) all round, with fins 0..16 under the open
              portal: house Glass in front of HWA's solid walls, EclipseGlass
@@ -2209,7 +2261,7 @@ inside them, props in each zone's Props folder:
              DoorSwing, the HWA one with its lit shelf and Lever; bottles,
              drinks, candles, lamps, menus, books). Phase 5c3's lower zones
              (offline): Restrooms 160 (the new front, both rooms), Lobby 83;
-             and Rooms gains the seven RoomDown downlights (item 25).
+             and Rooms gains the eight RoomDown downlights (item 25).
   Lighting   The south raft's downlight and the portal soffit light lines
              for the full length (three lines).
   Spawn      LobbySpawn: plan (68, 138), facing south.
@@ -2380,16 +2432,6 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - The west stair inner guard's T with its slot guard keeps a 0.667 step: its
   flight's nosing at LANDING_N stands above the landing, and a flush joint
   there would leave an unguarded pocket (DECISIONS 5j). Kept.
-- The facade fins' roots: each fin's root, cut on its mullion's outer face at
-  FIN_ANGLE, is 0.662 long against the mullion's 0.3 face, so it overhangs
-  the mullion either side (seated as member plus wedge, no gap). A note for
-  the end review.
-- Exit signs differ between the floors: HWA lower's hang on rods
-  (Lower/HwaDetail), the main floor's are wall- or transom-mounted with
-  Ceramic lettering (Circulation). Unify at the end review if wanted.
-- The I10 mullion detail is built twice, by Build/Architecture on the main
-  floor and by Build.luau's UMBRA zone (a local); one constructor could
-  serve both.
 - ECLIPSE life (phase 6e, docs/detail-notes/6e.md): the dancers' push
   (Kit.ClubLife.NpcHeft 3) is the user's to judge in Play; ClubRig's
   SpectrumEnabled costs client CPU (watch it in the live F9 check); the
