@@ -853,7 +853,8 @@ Kit.Atmosphere.Segments = {
 	{ from = "Noon", to = "Golden", seconds = 5 * MINUTE },     -- the afternoon, into golden hour
 }
 
--- The keys a staff cue may jump to (go there and hold), in the day's order: the sky panel's chips and /sky's words.
+-- The keys a staff cue may jump to (go there and hold that time), in the day's order: the sky panel's chips and
+-- /sky's words.
 Kit.Atmosphere.Jumps = { "Sunrise", "Noon", "Golden", "Sunset", "Blue", "Night" }
 
 -- The moonrise (DECISIONS 5d-22). The Lighting test measured the moon's directional light switching on at once,
@@ -862,7 +863,7 @@ Kit.Atmosphere.Jumps = { "Sunrise", "Noon", "Golden", "Sunset", "Blue", "Night" 
 -- at, and fades it down to there and back up from there over fadeS seconds of the cycle's own pace (the server turns
 -- them into ClockTime by the segment the bracket falls in, and asserts the fades stay inside it, so no key's
 -- ClockTime is in one). The moonset is its mirror (Sun): the moon's light leaving between 4.77 and 4.80, held at 0
--- the same way (to confirm in the test window). Being by ClockTime, both hold under every cue, ease and hold.
+-- the same way (to confirm in the test window). Being by ClockTime, both hold under every cue and ease.
 Kit.Atmosphere.Moonrise = {
 	early = 19.20, -- ClockTime: the moon's light measured still off
 	late = 19.23,  -- ClockTime: measured on
@@ -890,16 +891,16 @@ Kit.Atmosphere.Client = {
 	ContextRoot = "DalbitContext",   -- Workspace's context folder (README section 20)
 }
 
--- The staff cues besides the Jumps: Cycle runs on the shared clock (the default), Hold freezes where it is, Resume
--- carries on from where it is held.
-Kit.Atmosphere.Cues = { cycle = "Cycle", hold = "Hold", resume = "Resume" }
+-- The staff cue besides the Jumps: Cycle runs the automatic day on the shared clock (the default), and from a jump
+-- rejoins that clock where it stands now.
+Kit.Atmosphere.Cues = { cycle = "Cycle" }
 
 -- The attributes the server writes on SkySync besides the tables above, and what each holds. SkyCycle reads them
 -- by these names (it can't require Kit, so it names them too, as ClubShake names Kit.ClubLife.Client's).
 Kit.Atmosphere.Attributes = {
-	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden",
-	Cue = "the staff cue in force; the server turns it into the clock attributes below",
-	HoldAt = "seconds into the cycle it is held at; unset while it runs",
+	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden; fixed from the server's start",
+	Cue = "the staff cue in force, a jump's key or Cycle; the server turns it into the clock attributes below",
+	HoldAt = "seconds into the cycle of the key a jump holds; unset while it cycles",
 	CueAt = "the server time of the last cue; clients ease Ease seconds from it",
 	CueFrom = "seconds into the cycle shown just before that cue: where a client joining mid-ease starts",
 	LowerTop = "world height of Plan.Z_LOWER_CEIL: a camera below it is on the lower floor",
@@ -1005,15 +1006,15 @@ Kit.Atmosphere.Staff = {
 
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look and spacing are
 -- the dance HUD's own (ReplicatedStorage.ClubLife, Kit.ClubLife.Client); its chips are the cues themselves, in
--- these orders (each comma-joined, as Kit.ClubLife.Client.Dances).
+-- these orders (each comma-joined, as Kit.ClubLife.Client.Dances). The jumps fill KeyColumns to a row; the other
+-- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width.
 Kit.Atmosphere.Panel = {
-	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as wide as the rows below
-	CueColumns = 3, -- the other cues' and the rain cues' chips per row: each set in one row
+	KeyColumns = 3, -- the jumps' chips per row: the six in two rows, as many columns as the rain cues' one row
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
 	Kit.Atmosphere.Panel.Keys = table.concat(Kit.Atmosphere.Jumps, ",")                 -- the day's order
-	Kit.Atmosphere.Panel.Cues = table.concat({ C.hold, C.resume, C.cycle }, ",")
+	Kit.Atmosphere.Panel.Cues = table.concat({ C.cycle }, ",")
 	Kit.Atmosphere.Panel.RainCues = table.concat({ RC.on, RC.off, RC.auto }, ",")
 end
 
