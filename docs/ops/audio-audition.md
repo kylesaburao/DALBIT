@@ -30,7 +30,6 @@ The north and south dining rooms and the east wing on the main floor.
 | Quiet Jazz for Restaurant Nights (DistroKid, ARVO Ambient Field) | https://create.roblox.com/store/asset/122197983100024 | 263 s | Dining playlist |
 | Table for Two (DistroKid, ARVO Ambient Field) | https://create.roblox.com/store/asset/134524664210033 | 165 s | Dining playlist |
 | Background Jazz Near the Window (DistroKid, ARVO Ambient Field) | https://create.roblox.com/store/asset/138384476501129 | 178 s | Dining playlist |
-| Waiting (APM, Richard Brown) | https://create.roblox.com/store/asset/1837629598 | 122 s | Dining playlist |
 | Restaurant Ambience 4 (PSE) | https://create.roblox.com/store/asset/9112862817 | 61 s | Dining murmur (walla), louder as seats fill |
 
 ## Lower HWA
