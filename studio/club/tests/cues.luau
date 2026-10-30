@@ -35,20 +35,21 @@ local DT = 1 / 60 -- a frame at 60 Hz
 local MAP = "10 build, 20 drop, 35.5 break, 40 burst, 52.25 drop"
 
 -- a reader on `track` driven frame by frame; at(pos) steps it to pos (the advance since the last frame as the frame
--- time, unless dt is given) and returns the early and due kinds, each joined, and whether the track is mapped. Its
--- warnings collect in p.warnings.
+-- time, unless dt is given) and returns the early and due kinds, each joined, and whether the map holds off the
+-- detector's drops and its peaks. Its warnings collect in p.warnings.
 local function player(track: string?, map: string?)
 	local p = { warnings = {} }
 	local r, prev = ClubCues.new(function(message)
 		table.insert(p.warnings, message)
 	end), nil
-	function p.at(pos: number, dt: number?, newTrack: string?, newMap: string?): (string, string, boolean)
+	function p.at(pos: number, dt: number?, newTrack: string?, newMap: string?): (string, string, boolean, boolean)
 		if newTrack then
 			track, map = newTrack, newMap
 		end
-		local early, due, mapped = ClubCues.step(r, track, map, pos, prev, dt or (prev and pos - prev or DT), LEAD, JUMP)
+		local early, due, drops, peaks = ClubCues.step(r, track, map, pos, prev, dt or (prev and pos - prev or DT), LEAD,
+			JUMP)
 		prev = pos
-		return table.concat(early, ","), table.concat(due, ","), mapped
+		return table.concat(early, ","), table.concat(due, ","), drops, peaks
 	end
 	-- plays from a to b at DT a frame: every early and every due firing ("<position> <kinds>"), and the positions of
 	-- each
@@ -212,24 +213,44 @@ test("a retimed map re-indexes like a seek", function()
 	truthy(#early == 1 and early[1]:find("burst"), table.concat(early, "; "))
 end)
 
-test("empty, unknown and missing tracks: nothing fired, not mapped", function()
-	for _, case in { { "A", "" }, { "A", nil }, { nil, nil }, { "A", "x drop" } } do
+test("empty, unknown and missing tracks: nothing fired, nothing held off", function()
+	for _, case in { { "A", "" }, { "A", nil }, { nil, nil }, { "A", "x drop" }, { "A", "5 burts" } } do
 		local p = player(case[1], case[2])
-		local fired, mapped = "", false
+		local fired, held = "", false
 		for _ = 1, 120 do
-			local e, d, m = p.at(0)
-			fired, mapped = fired .. e .. d, mapped or m
+			local e, d, drops, peaks = p.at(0)
+			fired, held = fired .. e .. d, held or drops or peaks
 		end
-		truthy(fired == "" and not mapped, tostring(case[1]) .. " / " .. tostring(case[2]))
+		truthy(fired == "" and not held, tostring(case[1]) .. " / " .. tostring(case[2]))
 	end
 end)
 
-test("mapped while the track has a cue, before and after them all", function()
-	local p = player("A", "5 drop")
-	local _, _, before = p.at(0)
-	p.play(DT, 10)
-	local _, _, after = p.at(10 + DT)
-	truthy(before and after, "mapped " .. tostring(before) .. " " .. tostring(after))
+test("held off per event: drops by any map, peaks only by a map with a burst cue", function()
+	for _, case in {
+		{ "5 drop, 9 break", true, false },
+		{ "5 break", true, false },
+		{ "5 build", true, false },
+		{ "5 burst", true, true },
+		{ "5 drop, 9 break, 12 burst", true, true },
+		{ "5 drop, 9 burts", true, false },
+	} do
+		local p = player("A", case[1])
+		-- before, between and after the cues: the same throughout the track
+		for _, pos in { 0, 7, 20 } do
+			local _, _, drops, peaks = p.at(pos, DT)
+			truthy(drops == case[2] and peaks == case[3],
+				string.format("%s at %g: drops %s, peaks %s", case[1], pos, tostring(drops), tostring(peaks)))
+		end
+	end
+	-- a track change carries the rule to the new map
+	local p = player("A", "5 burst")
+	local _, _, _, peaks = p.at(0)
+	truthy(peaks, "burst map not holding peaks")
+	_, _, _, peaks = p.at(0, DT, "B", "5 drop")
+	truthy(not peaks, "the next track's map has no burst: peaks still held")
+	local drops
+	_, _, drops, peaks = p.at(0, DT, "C", "")
+	truthy(not drops and not peaks, "an unmapped track still held")
 end)
 
 test("a typo warns once per track key and map, naming the key and the entry", function()

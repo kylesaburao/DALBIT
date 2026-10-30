@@ -8,6 +8,8 @@ chosen fix (per-track cue maps, approved for after the publish). Run the tools f
 - `tools/sweep.py`, `tools/measured.py`, `tools/peek.py`: the averages sweep, onset to detection, and the
   loudness spread, on the 5c1 laser log (`docs/detail-notes/5c1-tools/laser/laserlog.csv`).
 - `tools/analyze.py <log.csv>`: drops in a logged run.
+- `tools/rates.py`: the detector's drops and peaks a minute replayed on each track's log (`<key>.csv`, b4's), against
+  the cue maps' drops and the peaks the rig shows with them (from the map's burst cues, else the detector's).
 
 ## Cue maps: the data format
 
@@ -33,4 +35,5 @@ The fix is built: `studio/club/ClubCues.luau` (ReplicatedStorage.DalbitClub.Club
   (half MusicSync's seek tolerance) against the frame's advance (a seek, a loop) or a new track skips the cues the
   music has passed.
 - **Fallback:** an empty map leaves that track to the loudness detector. While a mapped track plays, the detector
-  fires no drop or peak; the level, motion, swell and Beat still follow the music.
+  fires no drop; it fires no peak either if the map has a burst entry, else its peaks run as on an unmapped track.
+  The level, motion, swell and Beat always follow the music.
