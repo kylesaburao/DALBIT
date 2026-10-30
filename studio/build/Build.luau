@@ -1776,10 +1776,10 @@ end
 local function shelfGlow(m, b)
 	local L = Fitout.bookcaseLayout(b.r, b.face, zL, zL + Plan.DOOR_H)
 	local z = L.shelves[hintShelf(L)] - D.WALL_SHELF_T
-	local q, g, s = L.between, D.GLOW_W, D.BOOK_LED_SET
+	local q, g = L.between, D.GLOW_W
 	local strip = ({
-		W = { q[1] + s, q[2], q[1] + s + g, q[4] }, E = { q[3] - s - g, q[2], q[3] - s, q[4] },
-		S = { q[1], q[2] + s, q[3], q[2] + s + g }, N = { q[1], q[4] - s - g, q[3], q[4] - s },
+		W = { q[1], q[2], q[1] + g, q[4] }, E = { q[3] - g, q[2], q[3], q[4] },
+		S = { q[1], q[2], q[3], q[2] + g }, N = { q[1], q[4] - g, q[3], q[4] },
 	})[b.face]
 	local glow = Kit.box(m, "ShelfGlow", strip[1], strip[2], z - D.DIFFUSER_T, strip[3], strip[4], z, P.Glow,
 		{ decor = true, CastShadow = false })
@@ -3587,9 +3587,6 @@ function Zones.Lower.Umbra(f)
 	for _, b in bookcases() do
 		local leaf, flushLeaf = Kit.chunk(b.name)
 		local back = Fitout.bookcase(leaf, b.r, b.face, zL, zL + Plan.DOOR_H, F.Bookcase, F.BookcaseInside)
-		-- its LED border (5c3-28) on the shelves' side, in the leaf so it swings with it: the leaf stands clear of the
-		-- bulkhead, so no spot reaches it
-		Fitout.bookcaseBorder(leaf, b.r, b.face, zL, zL + Plan.DOOR_H, P.Glow)
 		if b.hint then
 			shelfGlow(leaf, b)
 		end
