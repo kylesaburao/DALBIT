@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Phase 5o ground district plan: streets, blocks, buildings, layered levels, traffic and walkers.
 
-Usage: district_plan.py [OUT.svg] [DistrictPlan.luau]
+Usage: district_plan.py [OUT.svg] [DistrictPlan.luau] [--car-samples]
 Source of truth for the ground district at the foot of the towers (draft for b1's review).
 It prints the checks (PASS or FAIL lines, like plans/render_plan.py), writes a plan drawing
 and exports the generated Luau table DistrictPlan.luau.
@@ -252,6 +252,83 @@ LOOPS = [
          platoons=[["two_seater"]], colour="#ca6f1e", note="round the south-middle block, curb lanes"),
 ]
 
+# --- traffic kit (step C: the cars' build and their client model; Traffic.luau, CarModel.luau) ----------
+# Body colours: Context.Finish names (the user's Q12). The fleet (robotaxis and buses) is TaxiBody with
+# a brass line like the air taxis; the private cars take the five colours in turn, in CARS order.
+CAR_COLOURS = ["TaxiBody", "CarGraphite", "CarSilver", "CarChampagne", "CarMidnight"]
+FLEET_TYPES = ("robotaxi", "bus")
+# Shared car detailing (studs). Seam widths, the brass line's height and its proud depth are
+# Kit.Detail's SEAM_W, BRASS_LINE and BRASS_LINE_D, read by Traffic.luau.
+CAR_KIT = dict(
+    arch_gap=0.3,      # tyre to wheel arch, round the tread and inside the tyre: a hand's width at car scale
+    tyre_in=0.2,       # a tyre's outer face this far in from the body side, so the arch frames it
+    hub=0.55,          # hub radius as a share of the wheel's: a 2100 aero disc with a thin tyre wall
+    proud=0.05,        # hub and spoke faces stand this far off the tyre's, so no two faces are shared
+    spoke=0.3,         # the spoke bar across each hub (the part the client turns): reads at street distance
+    glass_in=0.4,      # the canopy stands this far in from the body side: the belt's shoulder
+    glass_t=0.45,      # canopy transparency over Kit's dark Water glass: tinted, the seats read through it
+    roof=0.4,          # roof slab over the canopy
+    light_h=0.3,       # light bar height; the bars stand light_d proud of the nose and tail faces
+    light_d=0.1,
+    light_in=0.5,      # light bars stop this far in from the sides, so the corner reads
+    tail_dim=0.5,      # the tail bar: Kit's warm Glow at this transparency (no red Neon exists in Kit)
+    inset=0.1,         # seats, dash and the bus board stand this far off the glass, so no face is shared
+    seat_d=1.8,        # seat depth (0.54 m)
+    seat_t=0.6,        # cushion thickness
+    seat_drop=0.4,     # cushion top this far under the belt: the backs show above the sill line
+    back_h=1.6,        # back height above the cushion
+    back_t=0.4,
+    aisle=1.6,         # the bus's aisle between its seat pairs
+    dash_d=0.8,        # dashboard depth and height above the belt
+    dash_h=0.6,
+    cam_l=0.6,         # camera pods on the shoulder at the windscreen's foot (2100 mirrors)
+    cam_h=0.4,
+    sensor_r=0.6,      # the fleet's roof sensor dome (robotaxi and van)
+    sensor_h=0.5,
+    mull_w=0.4,        # the bus's window mullions
+    board_h=1.2,       # the bus's destination board, behind the windscreen's top (an unlit painted panel)
+    board_d=0.3,
+)
+# Per type (studs; x from the body's centre, + toward the nose): r and tw the wheel radius and tyre
+# width; clear the body's underside above the road; belt the top of the opaque body; nose and tail
+# the sloped wedges' lengths (0: a square end); glass the canopy's x0, x1; ws and rs the windscreen's
+# and rear glass's run (rs 0: an opaque box behind the canopy, to the tail); rows (x, facing +1
+# forward or -1 back); seams the door seams' x (side +1: the curb side only); dash, sensor, roof_full
+# (the roof spans the full width, meeting a box or mullions); mullions per side; board; pairs (two
+# seats a row across an aisle, else a bench).
+CAR_SHAPES = dict(
+    two_seater=dict(r=1.1, tw=0.9, clear=0.5, belt=3.0, nose=2.5, tail=1.5, glass=(-2.5, 1.0), ws=3.5, rs=2.0,
+                    rows=[(-0.8, 1)], seams=[1.0, -2.5], side=0, dash=True, sensor=False, roof_full=False,
+                    mullions=0, board=False, pairs=False,
+                    why="a microcar: one bench for two under a long bubble canopy, one door a side"),
+    pod=dict(r=1.2, tw=1.0, clear=0.6, belt=3.4, nose=1.5, tail=1.5, glass=(-4.0, 4.0), ws=2.0, rs=2.0,
+             rows=[(2.6, -1), (-2.6, 1)], seams=[1.5, -1.5], side=0, dash=False, sensor=False, roof_full=False,
+             mullions=0, board=False, pairs=False,
+             why="a symmetric glass box: facing benches for four, a sliding door in the middle, no dash"),
+    sedan=dict(r=1.1, tw=1.0, clear=0.5, belt=3.1, nose=4.0, tail=2.0, glass=(-3.5, 1.5), ws=3.5, rs=3.5,
+               rows=[(-0.4, 1), (-2.5, 1)], seams=[1.5, -1.0, -3.5], side=0, dash=True, sensor=False,
+               roof_full=False, mullions=0, board=False, pairs=False,
+               why="long and low: a long nose, a fastback, two rows and four doors"),
+    robotaxi=dict(r=1.3, tw=1.1, clear=0.6, belt=3.6, nose=2.5, tail=1.5, glass=(-6.5, 5.0), ws=2.5, rs=2.0,
+                  rows=[(2.8, -1), (-4.0, 1)], seams=[4.4, -3.6], side=0, dash=True, sensor=True, roof_full=False,
+                  mullions=0, board=False, pairs=False,
+                  why="a tall lounge cabin, facing rows, the 8-wide sliding door (seams 8 apart), a roof sensor"),
+    van=dict(r=1.5, tw=1.2, clear=0.7, belt=4.2, nose=3.0, tail=0, glass=(3.5, 6.5), ws=2.5, rs=0,
+             rows=[(4.5, 1)], seams=[5.5, 3.5, -1.0], side=0, dash=True, sensor=True, roof_full=True,
+             mullions=0, board=False, pairs=False,
+             why="a short glazed cab and a square cargo box to the tail"),
+    bus=dict(r=1.7, tw=1.4, clear=0.7, belt=4.6, nose=0.6, tail=0, glass=(-14.0, 13.6), ws=0.8, rs=0,
+             rows=[(10.5, 1), (6.0, 1), (-3.5, 1), (-7.5, 1), (-11.5, 1)], seams=[14.2, 11.8, 1.0, -2.0], side=1,
+             dash=True, sensor=False, roof_full=True, mullions=6, board=True, pairs=True,
+             why="a maeul bus: a glass band between mullions, paired seats, two curb-side doors, the board"),
+)
+CAR_RANGE = 700     # cars move within this of the camera: past it the haze leaves a car a faint ghost
+                    # (docs/context-notes.md: a facade is a faint ghost at 680 studs), so a car held still there reads as none
+SIGNAL_RANGE = 400  # lamps change within this: a 1-stud lamp past it is under two pixels at 1080p
+CAR_CHUNK = 20      # cars per build chunk: about 800 parts, under Kit.chunk's 1,000
+LAMP_TAG = "DalbitSignalLamp"   # CollectionService tag of the signal lamps (District builds them, CarMotion lights them)
+FLASH_HZ = 1        # the pedestrian heads' flash in the P phase's flash window: once a second, as Seoul's
+
 # --- blocks -------------------------------------------------------------------------
 def curb(sid, side):
     s = ST[sid]
@@ -383,7 +460,7 @@ DB = BL["DALBIT"]["rect"]                 # (-39, -162, 290, 408)
 BVN = curb("BV", +1) + ST["BV"]["sw"][1]  # back of the boulevard's north sidewalk (-146)
 LOBBY_HALL = (24.0, 3.0, 112.0, CORE[1])  # the G lobby hall: double height, both banks (b1's, Q7)
 LOBBY_DOORS = (LOBBY_AXIS - 12, LOBBY_AXIS + 12)
-LOBBY_H = 2 * FLOOR                       # double height
+LOBBY_H = CP["OWN"]["lobby_floors"] * FLOOR   # double height: the own tower's podium storeys (context_plan.py)
 CANOPY = (LOBBY_HALL[0] - 4, -24.0, LOBBY_HALL[2] + 4, 0.0)
 CANOPY_Z = GROUND_STOREY + 4
 STONE_N = (DB[0] + 8, -40.0, DB[2] - 14, 0.0)            # stone plaza across the tower's south face
@@ -431,7 +508,7 @@ STAIRS = [
     ("S-H1", (262, -60, 276, -12), "S", "street", "deck"),
     ("S-H2", (340, -302, 388, -288), "W", "street", "deck"),
     ("S-H6", (-200, -300, -152, -286), "E", "street", "deck"),
-    ("S-JADE", (362, -146, 376, -98), "N", "street", "deck"),
+    ("S-JADE", (362, -148, 376, -100), "N", "street", "deck"),
     ("S-E", (636, -84, 650, -36), "S", "street", "deck"),
     ("S-H5", (194, 466, 242, 480), "E", "street", "deck"),
     ("S-GUREUM", (-30, 492, -16, 540), "N", "street", "deck"),
@@ -478,6 +555,387 @@ LOT_W = (24, 44)
 INTERIOR_FILL = True      # back buildings fill each block's interior behind the street and alley rows
 SERVICE_LANE = 6          # gap round back buildings (service lanes, not on the walk network)
 STOREYS = {2: (4, 6), 1: (3, 5), 0: (3, 4), "edge": (3, 4)}
+
+# --- step B: the district's buildings (studio/context/Shophouse.luau) -------------------
+# Shophouse rows, back buildings, edge frontage, the 6 enterable shops, the near towers' street
+# lobbies and Dalbit's G lobby hall with the own tower's podium. Studs; heights above the street.
+TRIM_BACK = False         # round 3 Q9 (the user: the full draft): True drops the edge frontage and the back buildings
+
+
+def plan_scalar(name):
+    """A plain number of studio/build/Plan.luau."""
+    return float(re.search(r"^\t" + name + r" = (-?[\d.]+),$", PLAN_TEXT, re.M).group(1))
+
+
+_DOOR_H = plan_scalar("DOOR_H")           # the house's door height
+JUMP = 7.2                                # an R15's default jump height (JumpPower 50), studs
+REACH = DECK_Z + plan_scalar("AVATAR_H") + JUMP   # a player's reach on a tower's base: on the deck, jumping, a body tall
+_SEAT_PITCH = plan_scalar("SEAT_PITCH")   # one seat per this much bench
+_SHOP_H = _DOOR_H + 4                     # shopfront head: the door plus a transom light
+_FASCIA = GROUND_STOREY - DECK_DEPTH - _SHOP_H
+_WIN = (6, 16)                            # an upper storey's window: sill and head above its floor
+DETAIL_BUILDINGS = dict(
+    seed=SEED,                 # the plan's seed; each building adds its row index
+    chunk=800,                 # parts per chunk before it flushes (the brief: about 1,000 or fewer)
+    # ground storey of a shophouse (GROUND_STOREY tall)
+    stall=1,                   # stall riser under the shopfront glass (0.3 m)
+    shop_h=_SHOP_H,            # shopfront glass head: the door plus a 4-stud transom light
+    fascia=_FASCIA,            # the sign band over the shopfront, up to the first floor's slab band
+    band=DECK_DEPTH,           # the first floor's slab band, as deep as the deck it meets
+    reveal=1,                  # shopfront glass set back behind the piers and the fascia
+    pier=2,                    # the piers at both ends of a frontage (0.6 m)
+    interior=8,                # the lit interior read behind the glass (2.4 m: a front room)
+    bay=8,                     # shopfront mullion pitch target (2.4 m panes)
+    door_w=4,                  # a shop door (1.2 m)
+    awning=dict(share=0.7, proj=5, drop=2, valance=1, t=0.2,
+                why="fabric awning over the shopfront glass: 1.5 m out, falling 0.6 m, a 0.3 m valance"),
+    canopy=dict(share=0.35, proj=3, t=0.8,
+                why="a fixed bronze canopy under the slab band: the second layer of awnings (Q2)"),
+    props=dict(shelf_d=1.5, shelf_h=7, counter_d=2, table=3, tables=2, goods=0.6,
+               why="shelves 0.45 m deep and 2.1 m tall, a 0.6 m counter, 0.9 m tables, goods rows 0.18 m high"),
+    # upper storeys (FLOOR each)
+    win=_WIN,                  # sill 1.8 m, head 4.8 m above the storey's floor
+    win_w=(4, 8),              # window width range (1.2 to 2.4 m), seeded per building
+    win_gap=2,                 # the least pier between windows
+    curtain=0.25,              # windows with drawn cream curtains, the rest dark glass
+    win_reveal=1,              # windows set back behind the facade plane
+    balcony=dict(share=0.2, proj=3, t=0.6, rail=3.5, post=0.3,
+                 why="0.9 m deep balcony; its guard 1.05 m high"),
+    ac=dict(share=0.4, w=3, d=2, h=2.5, why="an outdoor air-conditioning unit on a bracket under a window"),
+    glass_share=0.12,          # buildings with a full glass upper facade (bronze mullions) instead of punched windows
+    parapet=3.5,               # roof parapet (1.05 m guard)
+    parapet_t=0.6,
+    tank=dict(r=2.5, h=5, stand=2, why="a rooftop water tank on its stand (Seoul rooftops)"),
+    plant=dict(w=6, d=4, h=3, why="a rooftop condenser box"),
+    hut=dict(share=0.4, w=8, d=6, h=8, why="the stair head on the roof"),
+    vent=dict(r=0.5, h=3, why="two vent stacks by the condenser"),
+    mast=dict(r=0.15, h=10, why="a slender aerial mast at a roof corner"),
+    finishes=["Concrete", "Stone", "Paving", "Charcoal", "SlabEdge", "Fin", "BlackStone"],   # Kit and Context finishes
+    tones=[-10, -5, 0, 5, 10],  # RGB steps on a facade's finish, as the house tones its concrete bands (brick-like runs)
+    interiors=["Oak", "Walnut", "Stone", "Charcoal", "Concrete"],   # the lit interior's back wall and floor
+    # signs (Q5): mostly unlit; one in four a backlit light box (the plan's per-building `sign`)
+    sign=dict(
+        t=0.3,                 # a plate's thickness, proud of the fascia
+        inset=1,               # the fascia plate stops this far from the piers and the band
+        box_d=1,               # a light box's depth
+        pps=20,                # SurfaceGui pixels per stud: crisp at street range (10 to 40 studs) on ~1,500 signs
+        kr=0.58,               # the Korean line's share of a plate's height (the larger, on top)
+        en=0.3,                # the English line's share, under it
+        pad=0.06,              # margin round the text, a share of the plate
+        font_painted="GothamBold",   # painted panels and banners: a heavier stroke reads as brush-painted from across the street
+        blade=dict(share=0.5, w=3, h=(12, 30), t=0.6, arm=1,
+                   why="vertical blade signs 0.9 m out from the facade, 3.6 to 9 m tall (Seoul's stacked blades)"),
+        upper=dict(share=0.35, h=4, storeys=2, why="stacked signs under the windows of the first two upper floors (Q2)"),
+        banner=dict(share=0.2, w=2.5, h=10, why="a vertical fabric banner on bronze arms beside the shopfront, over the first floor"),
+        styles=["brass", "painted", "banner"],   # unlit styles, in turn by the building's seeded draw
+    ),
+    names=[  # original Korean-over-English shop names (no brands)
+        ["골목 칼국수", "GOLMOK NOODLES"], ["소나무 약국", "PINE PHARMACY"], ["바다 횟집", "SEASIDE FISH"],
+        ["별빛 제과", "STARLIGHT BAKERY"], ["하늘 세탁", "SKY LAUNDRY"], ["은행나무 안경", "GINKGO OPTICAL"],
+        ["새벽 김밥", "DAWN GIMBAP"], ["구름 다방", "CLOUD CAFE"], ["노을 철물", "DUSK HARDWARE"],
+        ["들꽃 미용실", "WILDFLOWER HAIR"], ["옥 반찬가게", "JADE SIDE DISHES"], ["바람 자전거", "WIND CYCLES"],
+        ["달무리 문구", "HALO STATIONERY"], ["한옥 떡집", "HANOK RICE CAKES"], ["물결 수산", "WAVE FISHMONGER"],
+        ["봄날 꽃차", "SPRING TEA"], ["대나무 한의원", "BAMBOO CLINIC"], ["돌담 순두부", "STONEWALL TOFU"],
+        ["모래 신발", "SAND SHOES"], ["산들 정육", "BREEZE BUTCHER"], ["작은 시계방", "LITTLE WATCHES"],
+        ["푸른 과일", "GREEN FRUIT"], ["오솔길 커피", "TRAIL COFFEE"], ["무지개 문방구", "RAINBOW PENS"],
+        ["단풍 국밥", "MAPLE GUKBAP"], ["햇살 치과", "SUNNY DENTAL"], ["고요 서예", "QUIET CALLIGRAPHY"],
+        ["새싹 반찬", "SPROUT DELI"], ["강변 만두", "RIVERSIDE DUMPLINGS"], ["밤하늘 사진관", "NIGHT SKY PHOTO"],
+        ["은하 전자", "GALAXY REPAIRS"], ["솔바람 한복", "PINE WIND HANBOK"], ["누리 부동산", "NURI REALTY"],
+        ["둥지 가구", "NEST FURNITURE"], ["빗방울 우산", "RAINDROP UMBRELLAS"], ["징검다리 학원", "STEPPING STONES ACADEMY"],
+        ["호롱 등공방", "LAMP WORKSHOP"], ["매화 떡볶이", "PLUM TTEOKBOKKI"], ["바둑 기원", "GO CLUB"],
+        ["시냇물 두부", "BROOK TOFU"], ["초록 채소", "GREEN GROCER"], ["달팽이 수선", "SNAIL TAILORS"],
+        ["바위 등산", "ROCK OUTDOORS"], ["보름 호떡", "FULL MOON HOTTEOK"], ["다람쥐 장난감", "SQUIRREL TOYS"],
+        ["연못 도자기", "POND CERAMICS"], ["산마루 차집", "RIDGE TEAROOM"], ["별자리 문고", "CONSTELLATION BOOKS"],
+    ],
+    shops={  # the 6 enterable shops (Q8): sign names
+        "convenience store": ["모퉁이 편의점", "CORNER MART"],
+        "tea shop": ["차향 찻집", "CHAHYANG TEA HOUSE"],
+        "noodle bar": ["골목 국수", "ALLEY NOODLE BAR"],
+        "flower shop": ["들꽃 꽃집", "WILDFLOWER FLORIST"],
+        "bookshop": ["달무리 서점", "HALO BOOKS"],
+        "phone repair": ["빠른 수리", "QUICK FIX PHONES"],
+    },
+    shop=dict(
+        ceil=_SHOP_H,          # an enterable shop's ceiling at the shopfront head: the fascia and band cover the plenum
+        wall=1,                # its back wall (0.3 m); its side walls are the piers; Shops.luau builds the interior
+    ),
+    # the near towers' street lobbies: a glazed pavilion against the tower's lobby face
+    lobby=dict(w=32, proj=12, h=_SHOP_H + _FASCIA, canopy=4, t=1, bay=8, door=8, faces=LOBBY_FACE,
+               why="32 x 12 pavilion (9.6 x 3.6 m), its roof at the shopfronts' fascia top; canopy 1.2 m beyond"),
+    towers={  # the developers' designs (README section 16), Korean over English
+        "NW": ["한지등 타워", "HANJI LANTERN"], "NE-a": ["단청 타워 동", "DANCHEONG TWINS EAST"],
+        "NE-b": ["단청 타워 서", "DANCHEONG TWINS WEST"], "E": ["옥탑 타워", "JADE PAGODA"],
+        "SE": ["용정원 타워", "DRAGON GARDEN"], "SW": ["연꽃별 타워", "LOTUS STAR"],
+    },
+    # Dalbit's G lobby hall (Q7) inside the own tower's base, and the podium round it
+    hall=dict(
+        wall=1,                # stone cladding on the hall's walls
+        pilaster=2,            # dark-stone pilasters on the side walls
+        pitch=16,              # their pitch
+        border=2,              # the floor's dark-stone border
+        runner=CORE_DOOR[1] - CORE_DOOR[0],   # the dark-stone runner on the axis, as wide as the core door
+        beam=2,                # ceiling coffer beams: width
+        beam_d=3,              # their depth below the ceiling
+        coffers=(4, 5),        # coffers across (x) and along (y) the hall
+        lit=(2, 3),            # coffers with a light, across and along (6 lights)
+        front_bay=8,           # the glass front's mullion pitch either side of the doors
+        doors=2,               # door openings in LOBBY_DOORS, each a pair of glass leaves parked open
+        desk=(2 * plan_scalar("HOST_DESK_W"), plan_scalar("HOST_DESK_D")),   # the concierge desk: twice the host desk's width
+        desk_off=14,           # the desk's west end east of the lobby axis
+        desk_set=24,           # its front this far south of the core's south face
+        bench=(4 * _SEAT_PITCH, 3),   # stone benches along the side walls: four seats each
+        planter=6,             # square planters with a tree at the front corners
+        canopy_t=1.5,          # the entrance canopy's slab
+        rod=0.3,               # its two hanger rods' radius
+        strips=2,              # glow strips (with lights) under the canopy, evenly across its depth
+    ),
+)
+
+# --- step E: the six enterable shop interiors (studio/context/Shops.luau) ---------------
+# Built inside the volume Shophouse.shop leaves: its walls' inside faces, the floor's top and the ceiling plane.
+# Studs; heights above the shop's floor finish. Finishes by name: a Kit palette entry, a Kit finish or a Context
+# finish. Seat, counter and table heights come from Plan (COUNTER_Z, BAR_SEAT_Z, SEAT_Z, SOBAN_Z, FLOOR_CUSHION).
+_COUNTER_Z = plan_scalar("COUNTER_Z")
+_COUNTER_D = 2              # a counter's depth (0.6 m), as the house's counters
+_KEEPER_CLEAR = 2.5         # a shopkeeper NPC's spot stays this clear of every fitting (b1, for b4's keepers)
+_STAFF = 2 * _KEEPER_CLEAR  # the staff's strip behind a counter (1.5 m): its keeper stands at its middle
+_TILL = dict(len=8, w=1.2, d=0.9, base=0.3, screen=1, reader=0.4,
+             why="a till 0.36 m wide on a 0.1 m base, its screen 0.3 m tall, a card reader beside it; counter 2.4 m long")
+_SLATS = dict(pitch=0.8, w=0.4, t=0.2, z=3,
+              why="vertical timber slats 0.12 m wide, 0.24 m apart, from a 0.9 m wainscot to the ceiling")
+DETAIL_SHOPS = dict(
+    seed=SEED,                 # the plan's seed; each shop adds its building's index
+    aisle=6,                   # clear aisle (1.8 m: two R15s pass); the door's opening and parked leaves stay clear this deep
+    skirting=dict(h=0.4, t=0.1, why="a 0.12 m skirting, 0.03 m proud of the linings, round the side and back walls"),
+    down=2,                    # ShopDown downlights per shop; with the shop's case, lantern or lamp light, 3 lights a shop
+    counter_d=_COUNTER_D,
+    staff=_STAFF,
+    keeper_clear=_KEEPER_CLEAR,
+    shelf=dict(d=1.5, h=8, tiers=5, bay=4, why="wall shelving 0.45 m deep and 2.4 m tall, five shelves, 1.2 m bays"),
+    fill=0.6,                  # goods stand this share of a shelf's clear height
+    window_d=1.5,              # a window counter's depth along the shopfront glass (0.45 m)
+    goods=["Kimchi", "Greens", "Oak", "Upholstery", "Walnut", "Brass", "Pork", "Ceramic", "Stainless", "Bark",
+           "Charcoal"],        # goods colours in turn: colour from the goods (README section 7), as the shopfronts' reads
+    lantern=dict(w=1.4, h=1.8, cap=0.2, inset=0.1, drop=3,
+                 why="a square fabric lantern 0.42 m wide and 0.54 m tall on bronze caps, hung 0.9 m under the ceiling"),
+    kinds={
+        "convenience store": dict(
+            floor="Paving", wall="Stone", ceiling="Stone", counter="Oak", window="Oak", stool=["CharcoalWool", "Fin"],
+            fridge=dict(d=3, h=8, door=4, tiers=4, plinth=0.6, head=1, handle=2, finish="Fin",
+                        why="the fridge wall across the back: 0.9 m deep, 2.4 m tall, 1.2 m glass doors, four shelves"),
+            split=2,           # goods facings per bay or door on every shelf
+            dispenser=dict(w=1.5, d=1.2, h=2, tray=0.4, tap=0.8,
+                           why="the ramen station's hot-water dispenser, 0.45 x 0.36 x 0.6 m, its tap 0.24 m up"),
+            ramen_shelves=[2.5, 4.5],   # cup-noodle shelves over the ramen counter, above its top (0.75 and 1.35 m)
+            ramen_gap=1.6,     # the clear height a cup-noodle shelf's goods stand in
+            till=_TILL,
+            gondola=dict(n=2, d=3, h=5, tiers=3, bay=4,
+                         why="two double-sided gondolas 0.9 m deep and 1.5 m tall (low, so the store reads open)"),
+            sign=dict(w=6, h=1.2, drop=2, why="an aisle sign 1.8 x 0.36 m hung 0.6 m under the ceiling"),
+            aisles=[["라면 과자", "NOODLES AND SNACKS"], ["생활 용품", "HOUSEHOLD GOODS"]],
+        ),
+        "noodle bar": dict(
+            floor="BlackStone", wall="Charcoal", ceiling="Charcoal", counter="Oak", stool=["Walnut", "Fin"],
+            kitchen=_COUNTER_D + _STAFF,   # the bar's kitchen face from the back wall: the range and the cook's strip
+            pots=dict(n=4, r=0.9, h=1.4, broth=0.3, why="stock pots 0.54 m across and 0.42 m tall"),
+            broth="Stew",      # the broth: the house's stew colour
+            preps=4,           # prep stations on the range's right half: trays, a board and knife, a utensil crock
+            toppings=["Greens", "Kimchi", "Pork", "Ceramic"],
+            hood=dict(z=8, d=3, why="the hood over the range from 2.4 m up to the ceiling, 0.9 m deep"),
+            ladles=dict(start=1, len=6, n=7, drop=0.5, handle=1.2, bowl=0.25,
+                        why="a ladle rail 1.8 m long under the hood's front with seven ladles"),
+            rack=dict(len=4, h=6, hanks=8, hank=0.3, drop=2.5,
+                      why="a noodle drying rack 1.2 m long and 1.8 m tall, its hanks 0.75 m long"),
+            noodles="Upholstery",
+            ledge=dict(d=1, h=1, why="the raised pass on the bar's kitchen side, 0.3 m deep and 0.3 m high"),
+            setting=1,         # a place setting this far in from the bar's front
+            cup=1,             # the water cup beside the utensil box
+            menu=dict(w=5, h=2.5, t=0.2, drop=1,
+                      items=[["잔치국수", "BANQUET NOODLES"], ["비빔국수", "SPICY MIXED NOODLES"],
+                             ["칼국수", "KNIFE-CUT NOODLES"], ["콩국수", "COLD SOY NOODLES"]],
+                      why="painted menu boards 1.5 x 0.75 m hung 0.3 m under the ceiling over the pass"),
+            menu_finish="Oak",
+            slats=dict(_SLATS, pitch=0.6, why="walnut slats 0.12 m wide, 0.06 m apart: a closer rhythm in the small bar"),
+            lanterns=3,        # lanterns over the bar: the shop's three lights
+            noren=dict(panels=3, h=3, finish="CharcoalWool", why="a noren of three panels 0.9 m long at the kitchen's way in"),
+            onggi=dict(n=3, r=0.9, h=2, why="onggi jars along the glass, 0.54 m across and 0.6 m tall, every other one small"),
+        ),
+        "tea shop": dict(
+            floor="Oak", wall="Upholstery", ceiling="Oak", skirting="Walnut", counter="Walnut", stool=["Walnut", "Fin"],
+            counter_len=10,    # the timber counter's length along the left wall (3 m)
+            shelf=dict(d=1.5, h=7, tiers=4, bay=3.4, why="the tea wall: 0.45 m deep, 2.1 m tall, four shelves of jars"),
+            jars=1,            # jars per bay on each shelf
+            jar_finishes=["Onggi", "Ceramic", "Stone"],
+            teaset=dict(tray=2, t=0.1, pot_r=0.35, pot_h=0.6, cups=3, cup_r=0.18, cup_h=0.3,
+                        why="a walnut tray 0.6 m square, a pot 0.21 m across, small cups"),
+            screen_h=7,        # the hanji screen's height (2.1 m)
+            table=dict(w=5, d=3, gap=0.2, why="a soban 1.5 x 0.9 m; cushions 0.06 m off its long sides"),
+            tables=2,
+            cushion="CharcoalWool",
+            garden=dict(d=1.5, moss=0.2, plants=5, stone=0.4, shrub=1.6, leaf=0.5,
+                        why="a window garden 0.45 m deep behind the glass: moss, stones and shrubs 0.5 m tall"),
+            slats=_SLATS,
+        ),
+        "flower shop": dict(
+            floor="Concrete", wall="Stone", ceiling="Concrete", counter="Oak", stool=["Walnut", "Fin"],
+            blooms=["MapleRed", "Kimchi", "Pork", "Ceramic", "Upholstery"],
+            bloom_fallback="Beef",   # MapleRed's stand-in until Context.Finish carries it: the deep red food tone
+            bucket=dict(h=1, r=0.45, stems=0.5, stem_h=1, bloom=0.4,
+                        why="a florist's bucket 0.27 m across and 0.3 m tall, stems 0.3 m, bloom heads 0.12 m"),
+            stand=dict(tiers=3, tread=1.5, rise=1, pitch=1.6,
+                       why="a three-step stand on each side wall, 0.45 m treads, 0.3 m rises, a bucket every 0.48 m"),
+            chiller=dict(len=9, d=3, h=8, door=3, tiers=3, plinth=0.6, head=1, handle=2, finish="Fin", split=1,
+                         why="a flower chiller 2.7 m long with 0.9 m glass doors and three shelves of buckets"),
+            till=_TILL,
+            table=dict(w=6, d=4, leg=0.4, shelf=1, roll=0.4,
+                       why="the work table 1.8 x 1.2 m at counter height, a shelf 0.3 m up, a paper roll on it"),
+            bouquet=5,         # stems laid on the work table
+            hanging=dict(n=4, drop=1, pot=1, trail=1.5,
+                         why="hanging plants: 0.3 m pots 0.3 m under the ceiling, foliage trailing 0.45 m (over the door head)"),
+        ),
+        "bookshop": dict(
+            floor="Walnut", wall="Stone", ceiling="Oak", counter="Walnut", shelves="Walnut", stool=["Walnut", "Fin"],
+            shelf_h=10,        # tall shelves: 3 m, the ladder's reach
+            shelf_d=1.5,       # 0.45 m deep
+            bay=6,             # uprights about 1.8 m apart
+            books=dict(w=(0.4, 1), h=(1, 1.7), n=4, gap=0.05,
+                       why="book spines 0.12 to 0.3 m thick and 0.3 to 0.5 m tall, four a shelf"),
+            counter_len=8,     # the counter on the right wall (2.4 m)
+            till=_TILL,
+            display=dict(w=6, d=3, inset=0.6, pitch=1.5, stack=2, t=(0.15, 0.3), book=(1, 1.4),
+                         why="a display table 1.8 x 0.9 m of books laid flat in stacks of two"),
+            nook=dict(set=1, table=1.5, why="the reading chair 0.3 m off the glass, a side table 0.45 m square"),
+        ),
+        "phone repair": dict(
+            floor="Charcoal", wall="Concrete", ceiling="Concrete", counter="Walnut", stool=["CharcoalWool", "Fin"],
+            bench=dict(start=3, len=12, mat=(4, 1.4), phone=(0.5, 1, 0.08), tools=5, tool=0.8, trays=3, tray=0.8,
+                       why="the workbench 3.6 m long: a mat 1.2 x 0.42 m, an opened phone, tools and parts trays"),
+            lamp=dict(base=0.4, h=3, head=0.6, why="a bench lamp 0.9 m tall reaching over the mat"),
+            bins=dict(z=2.5, d=1, rows=4, cols=8, h=0.6, finishes=["Charcoal", "Stone", "Fin"],
+                      why="parts bins over the bench, 0.18 m drawers in four rows"),
+            case=dict(d=2.5, h=_COUNTER_Z, base=1.2, why="the glass counter 0.75 m deep at counter height on a 0.36 m base"),
+            device=dict(pitch=1.2, rows=2, w=0.6, l=1.2, stand=0.15, t=0.08,
+                        finishes=["Hood", "Fin", "Stainless", "Ceramic"],
+                        why="phones on stands in two rows on both levels of the case"),
+            cases=dict(board=0.3, t=0.2, w=0.9, h=1.6, z0=1, z1=9, pitch=1.2, row=2,
+                       finishes=["Hood", "Fin", "Stone", "Oak", "Charcoal", "Ceramic", "Walnut"],
+                       why="a wall of phone cases 0.27 x 0.48 m on a board, 0.6 m rows"),
+            waiting=2,         # waiting stools by the left wall
+        ),
+    },
+)
+DETAIL_SHOPS["kinds"]["phone repair"]["cases"]["d"] = (DETAIL_SHOPS["kinds"]["phone repair"]["cases"]["board"]
+                                                       + DETAIL_SHOPS["kinds"]["phone repair"]["cases"]["t"])  # the case wall's depth
+
+_KIT_TEXT = (HERE.parent / "build" / "Kit.luau").read_text()
+
+
+def kit_scalar(name):
+    """A plain number of Kit.Detail in studio/build/Kit.luau."""
+    return float(re.search(r"^\t" + name + r" = (-?[\d.]+),", _KIT_TEXT, re.M).group(1))
+
+
+_FT = kit_scalar("FINISH_T")      # a floor finish and a wall lining's thickness
+_GT = kit_scalar("GLASS_T")
+_MD = 2 * _GT                     # Kit.Detail.MULLION_D: a mullion's depth, twice the glass
+
+
+def shop_inner(s):
+    """A shop's frame and the interior Shophouse.shop gives Shops.build (Shops.luau's terms): a along the street face
+    (left to right seen from the street), d inward, pt(a, d) its plan point; the inside faces a0, a1, d0, d1; the
+    linings' faces aL, aR, dB; the door opening; and the wall frames (u along a wall, v out from its face)."""
+    x0, y0, x1, y1 = s["rect"]
+    f = s["front"]
+    W, Dp = (x1 - x0, y1 - y0) if f in ("S", "N") else (y1 - y0, x1 - x0)
+    pt = {"S": lambda a, d: (x0 + a, y0 + d), "N": lambda a, d: (x1 - a, y1 - d),
+          "W": lambda a, d: (x0 + d, y1 - a), "E": lambda a, d: (x1 - d, y0 + a)}[f]
+    dx, dy = s["door"]
+    da = {"S": dx - x0, "N": x1 - dx, "W": y1 - dy, "E": dy - y0}[f]
+    B = DETAIL_BUILDINGS
+    if s["level"] == "sunken":
+        side, back, z0 = DETAIL_GROUND["market"]["unit_wall"], DETAIL_GROUND["market"]["wall"], SUNKEN_Z
+    else:
+        side, back, z0 = B["pier"], B["shop"]["wall"], 0
+    a0, a1, d0, d1 = side, W - side, B["reveal"] + _GT / 2 + _MD / 2, Dp - back
+    aL, aR, dB = a0 + _FT, a1 - _FT, d1 - _FT
+    walls = dict(back=lambda u, v: (u, dB - v), front=lambda u, v: (u, d0 + v),
+                 left=lambda u, v: (aL + v, u), right=lambda u, v: (aR - v, u))
+    return dict(pt=pt, a0=a0, a1=a1, d0=d0, d1=d1, aL=aL, aR=aR, dB=dB, z=z0 + _FT,
+                door=(da - B["door_w"], da + B["door_w"]), walls=walls)
+
+
+def shop_counter(kind, I):
+    """The keeper's counter Shops.luau builds (its source of truth): its wall, u0..u1 along it, v0..v1 out from it,
+    and the staff's strip behind it (v range), where the keeper stands at the middle."""
+    Q = DETAIL_SHOPS
+    S = Q["kinds"][kind]
+    cd, st, ai = Q["counter_d"], Q["staff"], Q["aisle"]
+    if kind == "convenience store":   # the till on the right wall, in front of its goods wall
+        u0, v0 = I["d0"] + ai, Q["shelf"]["d"] + st
+        return dict(wall="right", u0=u0, u1=u0 + S["till"]["len"], v0=v0, v1=v0 + cd, strip=(Q["shelf"]["d"], v0))
+    if kind == "tea shop":            # the timber counter on the left wall, in front of the tea wall, at the back
+        v0 = S["shelf"]["d"] + st
+        return dict(wall="left", u0=I["dB"] - S["counter_len"], u1=I["dB"], v0=v0, v1=v0 + cd,
+                    strip=(S["shelf"]["d"], v0))
+    if kind == "noodle bar":          # the bar facing the open kitchen; the cook between it and the range
+        return dict(wall="back", u0=I["aL"] + st, u1=I["aR"], v0=S["kitchen"], v1=S["kitchen"] + cd,
+                    strip=(cd, S["kitchen"]))
+    if kind == "flower shop":         # on the back wall right of the chiller, between the side walls' stands
+        edge = S["stand"]["tiers"] * S["stand"]["tread"]
+        u0 = I["aL"] + edge + ai + S["chiller"]["len"] + ai / 2
+        return dict(wall="back", u0=u0, u1=I["aR"] - edge - ai / 2, v0=st, v1=st + cd, strip=(0, st))
+    if kind == "bookshop":            # on the right wall, an aisle short of the back shelves
+        u1 = I["dB"] - S["shelf_d"] - ai
+        return dict(wall="right", u0=u1 - S["counter_len"], u1=u1, v0=st, v1=st + cd, strip=(0, st))
+    if kind == "phone repair":        # the glass counter across the shop, the strip between it and the bench's stool
+        v0 = cd + st + plan_scalar("BAR_STOOL_SET")
+        return dict(wall="back", u0=I["aL"] + st, u1=I["aR"] - S["cases"]["d"] - ai, v0=v0, v1=v0 + S["case"]["d"],
+                    strip=(v0 - st, v0))
+    raise KeyError(kind)
+
+
+def shop_keepers(bld):
+    """KEEPERS: per enterable shop (by kind) its keeper's spot behind the counter (plan x, y, at the strip's middle
+    and the counter's middle), the point it faces (across the counter, half an aisle out), its level and floor
+    height above the street, and the counter in its wall frame (Shops.luau builds the counter there)."""
+    out = {}
+    for b in bld:
+        if not b.get("shop"):
+            continue
+        s = dict(b["shop"], front=b["front"], level=b["level"])
+        I = shop_inner(s)
+        c = shop_counter(s["kind"], I)
+        w = I["walls"][c["wall"]]
+        um = (c["u0"] + c["u1"]) / 2
+        at = I["pt"](*w(um, sum(c["strip"]) / 2))
+        faces = I["pt"](*w(um, c["v1"] + DETAIL_SHOPS["aisle"] / 2))
+        out[s["kind"]] = dict(at=at, faces=faces, level=s["level"], z=I["z"],
+                              counter={k: c[k] for k in ("wall", "u0", "u1", "v0", "v1")}, inner=I, c=c)
+    return out
+
+
+def check_keepers(bld):
+    print("\nE. shop keepers (step E: Shops.luau; DistrictPlan.KEEPERS)")
+    ok = True
+    clear = DETAIL_SHOPS["keeper_clear"]
+    for kind, k in shop_keepers(bld).items():
+        I, c = k["inner"], k["c"]
+        w = I["walls"][c["wall"]]
+        um, vm = (c["u0"] + c["u1"]) / 2, sum(c["strip"]) / 2
+        a, d = w(um, vm)
+        inside = I["aL"] + clear <= a <= I["aR"] - clear and I["d0"] + clear <= d <= I["dB"] - clear
+        # behind the counter, clear of it and of whatever bounds the strip on the other side (a wall, the shelving,
+        # the range, the bench), and off the customers' way in (the door's opening, its leaves and an aisle in)
+        strip = min(vm - c["strip"][0], c["strip"][1] - vm) >= clear - 1e-9 and c["u1"] - c["u0"] >= 2 * clear
+        behind = vm < c["v0"]
+        lo, hi = I["door"]
+        leaf = (hi - lo) / 2
+        door = lo - leaf <= a <= hi + leaf and d <= I["d0"] + DETAIL_SHOPS["aisle"]
+        good = inside and strip and behind and not door
+        ok &= report(good, f"{kind}: keeper at ({k['at'][0]:.1f}, {k['at'][1]:.1f}) behind the {c['wall']} counter, "
+                           f"{clear} clear each side of its strip, off the way in")
+    return ok
+
 
 # --- street furniture ---------------------------------------------------------------
 FURNITURE_STEP = dict(tree=24, lamp=36, bench=72, bin=72, bollard=0)
@@ -726,7 +1184,7 @@ def buildings():
                     placed += fill_strip(rng, s, front, d, b["density"], placed,
                                          [e for e in ex if e != ar], b["id"])
     # block interiors: back buildings behind the rows, with SERVICE_LANE gaps (not shopfronts)
-    if INTERIOR_FILL:
+    if INTERIOR_FILL and not TRIM_BACK:
         for b in BLOCKS:
             x0, y0, x1, y1 = b["rect"]
             w = b["sw"]
@@ -754,7 +1212,7 @@ def buildings():
                 N=((es["N"][0], es["N"][3], es["N"][2], es["N"][3] + EDGE_DEPTH), "S"),
                 E=((es["E"][2], es["E"][1], es["E"][2] + EDGE_DEPTH, es["E"][3]), "W"),
                 S=((es["S"][0], es["S"][1] - EDGE_DEPTH, es["S"][2], es["S"][1]), "N"))
-    for k, (r, front) in rows.items():
+    for k, (r, front) in ([] if TRIM_BACK else rows.items()):
         placed += fill_strip(rng, r, front, EDGE_DEPTH, "edge", placed, [grow(t, SETBACK) for t in tower_rects().values()], "edge")
     # the sunken market's units
     for i, r in enumerate(MARKET_UNITS):
@@ -1297,6 +1755,115 @@ def car_state(L, car, t):
     return s, ax + math.cos(h) * of, ay + math.sin(h) * of, h
 
 
+# --- traffic kit (step C): the smooth pose, the export, the kit's check and the model samples ------
+def car_pose(L, car, t):
+    """car_state between path samples: the front axle and its tractrix point are interpolated
+    linearly between samples k and k + 1, so the pose moves smoothly. CarModel.luau's pose()."""
+    s = S_at(L["prof"], t - car["delay"]) - car["back"]
+    ln = car["len"]
+    of = OVERHANG[0] * ln
+    wb = ln * (1 - OVERHANG[0] - OVERHANG[1])
+    path, order, n = L["path"], L["prof"]["order"], L["path"]["n"]
+    u = ((s - of) % L["prof"]["L"]) / path["ds"]
+    k = int(u)
+    f = u - k
+    k %= n
+    k1 = (k + 1) % n
+    ax = path["xs"][order[k]] + (path["xs"][order[k1]] - path["xs"][order[k]]) * f
+    ay = path["ys"][order[k]] + (path["ys"][order[k1]] - path["ys"][order[k]]) * f
+    tr = tractrix(L, wb)
+    bx = tr[k][0] + (tr[k1][0] - tr[k][0]) * f
+    by = tr[k][1] + (tr[k1][1] - tr[k][1]) * f
+    h = math.atan2(ay - by, ax - bx)
+    return s, ax + math.cos(h) * of, ay + math.sin(h) * of, h
+
+
+def car_colours():
+    out, i = [], 0
+    for c in cars():
+        if c["type"] in FLEET_TYPES:
+            out.append(CAR_COLOURS[0])
+        else:
+            out.append(CAR_COLOURS[i % len(CAR_COLOURS)])
+            i += 1
+    return out
+
+
+def traffic_export():
+    return dict(
+        loops={L["id"]: dict(n=L["path"]["n"], k0=L["prof"]["k0"]) for L in LOOPS},
+        colours=car_colours(),
+        kit=CAR_KIT,
+        shapes={k: {f: (list(v) if isinstance(v, tuple) else
+                        [list(r) for r in v] if f == "rows" else v)
+                    for f, v in sh.items() if f != "why"} for k, sh in CAR_SHAPES.items()},
+        car_range=CAR_RANGE, signal_range=SIGNAL_RANGE, flash_hz=FLASH_HZ, chunk=CAR_CHUNK, lamp_tag=LAMP_TAG,
+    )
+
+
+def check_car_kit():
+    """Each car type's pieces fit: wheels in their arches, the arches under the belt, the glass
+    on the body, seats and dash inside the canopy clear of its faces, seams off the arches."""
+    print("\n7. car kit (step C)")
+    K = CAR_KIT
+    bad = []
+    for ty, sh in CAR_SHAPES.items():
+        T = CAR_TYPES[ty]
+        ln, H = T["len"], T["h"]
+        xf, xr = ln / 2 - OVERHANG[0] * ln, -ln / 2 + OVERHANG[1] * ln
+        r, a = sh["r"], sh["r"] + K["arch_gap"]
+        arch_top = 2 * r + K["arch_gap"]
+        g0, g1 = sh["glass"]
+        top = H - K["roof"]
+        if not (sh["clear"] < r and arch_top + K["light_h"] <= sh["belt"] < top):
+            bad.append(f"{ty}: clear < r, a light bar under the belt, the belt under the roof")
+        if not (xr - a > -ln / 2 and xr + a < xf - a and xf + a < ln / 2):
+            bad.append(f"{ty}: the arches inside the body with a block between them")
+        if not (g1 + sh["ws"] <= ln / 2 - sh["nose"] + 1e-9):
+            bad.append(f"{ty}: the windscreen ends on the body (before the nose)")
+        if not (g1 + K["cam_l"] <= ln / 2 - sh["nose"] + 1e-9):
+            bad.append(f"{ty}: the camera pods sit on the body's shoulder")
+        if sh["rs"] and not (g0 - sh["rs"] >= -ln / 2 + sh["tail"] - 1e-9):
+            bad.append(f"{ty}: the rear glass ends on the body (behind the tail)")
+        if not sh["rs"] and sh["tail"]:
+            bad.append(f"{ty}: a box behind the canopy runs to a square tail")
+        lo = g0 + K["inset"]
+        hi = g1 - K["inset"] - (K["dash_d"] if sh["dash"] else 0)
+        for x, _ in sh["rows"]:
+            if not (lo <= x - K["seat_d"] / 2 and x + K["seat_d"] / 2 <= hi):
+                bad.append(f"{ty}: a seat row at {x} inside the canopy, clear of the dash")
+        if sh["belt"] - K["seat_drop"] + K["back_h"] >= top:
+            bad.append(f"{ty}: the seat backs under the roof")
+        for x in sh["seams"]:
+            if not (-ln / 2 + sh["tail"] < x < ln / 2 - sh["nose"] + 1e-9) or abs(x - xf) < a or abs(x - xr) < a:
+                bad.append(f"{ty}: the seam at {x} on the body side, off the arches")
+        if sh["board"] and K["board_h"] + K["dash_h"] >= top - sh["belt"]:
+            bad.append(f"{ty}: the board over the dash")
+    for b in bad:
+        print("    " + b)
+    return report(not bad, "every car type's wheels, arches, glass, seats and seams fit its body")
+
+
+def car_samples():
+    """(car, t) pairs for studio/context/tests/carmodel.luau: CARS index (1-based), t, the discrete
+    car_state front point and heading, and the smooth car_pose ones."""
+    CARS = cars()
+    LB = {L["id"]: L for L in LOOPS}
+    picks = [(1, 0.0), (2, 37.3), (1, 61.25), (3, 123.45), (4, 480.2), (6, 1000.7), (9, -50.3),
+             (12, 333.3), (15, 777.7), (20, 12.5), (22, 1440.0), (26, 95.0), (29, 250.5),
+             (30, 3.4), (31, 47.0), (32, 183.2), (33, 600.6), (36, 1234.5), (38, 89.9), (40, 3.3),
+             (5, 1761800000.25), (27, 1761812345.678), (34, 1761899999.9)]
+    rows = []
+    for i, t in picks:
+        c = CARS[i - 1]
+        L = LB[c["loop"]]
+        _, x, y, h = car_state(L, c, t)
+        _, sx, sy, sh = car_pose(L, c, t)
+        rows.append(f"\t{{ car = {i}, t = {t!r}, x = {x:.4f}, y = {y:.4f}, h = {h:.5f}, "
+                    f"sx = {sx:.4f}, sy = {sy:.4f}, sh = {sh:.5f} }}, -- {c['loop']} {c['type']}")
+    return rows
+
+
 # ======================================================================================
 # checks
 # ======================================================================================
@@ -1818,6 +2385,1384 @@ def check_peds(pieces):
 
 
 # ======================================================================================
+# step A: the ground (studio/context/District.luau). Values, generated geometry and checks:
+# the ground plates, the block slabs, curbs with their fillets and aprons, markings, the
+# medians, signals, the deck's structure, stairs and escalators, the sunken market, the pool,
+# the transit stop and the street furniture. Exported as GROUND. Studs; heights above the street.
+# ======================================================================================
+DETAIL_GROUND = dict(
+    road_z=-0.5,              # asphalt top under the walking level (z 0): a 15 cm curb, stepped without a jump
+    plate_t=0.05,             # plates laid on a surface (markings, bands, aprons, grates): flush to the eye
+    ground_t=2,               # the ground plate under the asphalt
+    reach=CP["FADE_GONE"],    # the ground runs on past the district to where the haze ends
+    max_part=2048,            # Roblox's largest part dimension
+    curb_w=0.6,               # 18 cm granite curb
+    turns=6,                  # turns in each curb fillet: 15 degrees each, chords about 6 studs
+    apron=APRON,              # the plan's flush corner apron inside each fillet
+    seed=SEED,                # the furniture's sizes and turns
+    chunk=900,                # parts per chunk model at most (the brief's "about 1,000")
+    fz=4,                     # the sidewalk's furniture band, from the curb face (the plan's furniture stands 3 in)
+    band_w=1,                 # a joint band of dark setts across the sidewalk
+    band_step=40,             # one joint band per 40 of sidewalk (the plan's estimate)
+    drain=dict(l=3, w=0.6, step=48),   # gutter grate strips: 0.9 m long, a curb's width, one per 48 of curb
+    line_w=0.5,               # 15 cm lane line
+    dash=10, gap=16,          # Korean urban lane line: 3 m painted, 5 m gap
+    centre_gap=0.5,           # the double yellow centre line's gap (streets of two lanes a way or more)
+    bar_w=1.5, bar_pitch=3,   # crosswalk bars 45 cm wide with 45 cm gaps
+    stop_w=1.5,               # 45 cm stop line
+    median_shrub=12,          # median planting: a shrub block every 12,
+    median_tree=3,            # and every third of them a tree
+    shrub=dict(w=4, h=2),     # median shrub block footprint across the median's soil and height
+    # deck and bridges at DECK_Z
+    slab_t=1.5,               # deck slab; the rest of DECK_DEPTH is the beams under it
+    beam_w=1.5,               # edge and cross beams
+    col_r=1.5,                # 0.9 m round columns
+    cap=dict(h=1, grow=0.5),  # column capital under the beams: this tall, this much wider than the shaft
+    col_pitch=32,             # columns along a span at most this far apart (the plan's estimate)
+    col_in=4,                 # on a wide deck the two column rows stand this far in from its long edges
+    one_row=20,               # decks up to this wide stand on one row of columns on their centre line
+    col_clear=1,              # a column keeps this clear of roads, crosswalks, stairs and lots
+    span_max=100,             # longest free span: a steel box girder over the boulevard (86 curb to curb)
+    guard_h=4,                # 1.2 m glass guard to the rail's top
+    glass_t=0.3,
+    shoe=dict(w=0.6, h=0.5),  # the stainless shoe the glass stands in
+    rail=dict(w=0.5, h=0.3),  # the brass top rail on the glass
+    nosing=0.5,               # a stair tread's dark stone nosing strip
+    esc=dict(w=5.5, slope=30, rise=2 / 3, land=3, bal_t=0.3, rail_w=0.4, skirt=0.5),  # escalator: 1.6 m wide,
+                              # 30 degrees, 20 cm steps, flat landings at both ends; balustrade glass, handrail, skirt
+    # signals (Korean practice: far-side heads on mast arms, one more on the pole; pedestrian heads at each crosswalk end)
+    pole_r=0.5, pole_set=1.5, # signal pole radius; its face this far behind the curb face
+    base=dict(r=0.9, h=1.5),  # the pole's footing collar
+    head_z=BUS_H + CLEAR_MARGIN,   # the underside of a car head over the road: the bus clearance (5.1 m)
+    head=dict(lamp=1, pitch=1.3, d=1, rim=0.15, back=0.1),   # 30 cm lamps at 39 cm pitch in a housing 1 deep
+    pole_head_z=8,            # the pole-mounted car head's underside (2.4 m)
+    ped=dict(z=6, lamp=1, w=1.4, d=0.8),       # pedestrian head: two lamps stacked, from 1.8 m
+    arm_t=0.6,                # mast arm section
+    blade=dict(l=8, h=1.6, t=0.2, pps=40, text=0.4),   # street-name blade under the arm: 2.4 m x 0.5 m;
+                              # SurfaceGui pixels per stud; each line's text height as a share of the blade
+    cabinet=dict(w=2, d=1.2, h=4),    # one signal controller cabinet per node
+    # Dalbit's south side
+    pool=dict(coping=1, water=0.3),   # pool coping width; the water's top this far under the plaza (on the ground plate)
+    market=dict(wall=2, unit_wall=1, slab=2, stall_h=8, stall_post=0.4, counter_h=3, counter_d=2, roof_t=0.4),
+                              # retaining and unit walls, floor slab; stall canopy height, posts, counter, canopy
+    shelter=dict(h=10, roof_t=0.6, post=0.5, board=dict(w=4, h=6, t=0.3)),   # transit stop: 3 m roof, a route board
+    # street furniture
+    lamp=dict(h=14, r=0.3, arm=2.5, head=dict(w=1.6, d=0.8, h=0.4), step=40, edge_step=80),   # 4.2 m pole, one per
+                              # 40 of sidewalk (half that on the outer edge strips)
+    bench=dict(l=6, d=2, back=2.2, back_t=0.4, leg=0.4),   # a 1.8 m bench; back top above the seat
+    bin=dict(w=1.2, h=3, lid=0.3),
+    bollard=dict(r=0.6, h=2.6),       # 80 cm stone bollards, a pair at each crosswalk end
+    planter=dict(l=8, w=3, h=2),
+    rack=dict(l=8, hoops=4, r=1.4, t=0.25),   # bike rack: a rail with four hoops
+    tree=dict(trunk=1, clear=9, canopy=(14, 20), grate=4),   # street tree: 2.7 m clear trunk, 4-6 m canopy
+                              # (Context's tree pieces: CP.DETAIL tree and garden shares)
+    stall_light=4,            # a stall's lamp hangs this far under its canopy
+)
+G = DETAIL_GROUND
+ROAD_Z = G["road_z"]
+FILLET_CORE = FILLET - APRON          # the curb face's distance from the fillet centre, at the fillet's ends
+
+
+def g_union(rects):
+    """Union of rects by coordinate compression: xs, ys, and the set of covered cells (i, j)."""
+    xs = sorted({v for r in rects for v in (r[0], r[2])})
+    ys = sorted({v for r in rects for v in (r[1], r[3])})
+    cells = set()
+    for r in rects:
+        for i in range(bisect.bisect_left(xs, r[0]), bisect.bisect_left(xs, r[2])):
+            for j in range(bisect.bisect_left(ys, r[1]), bisect.bisect_left(ys, r[3])):
+                cells.add((i, j))
+    return xs, ys, cells
+
+
+def g_cells_to_rects(xs, ys, cells):
+    """Covered cells merged into non-overlapping rects (row runs, then equal runs stacked)."""
+    runs = {}
+    for j in range(len(ys) - 1):
+        i = 0
+        while i < len(xs) - 1:
+            if (i, j) in cells:
+                k = i
+                while (k + 1, j) in cells:
+                    k += 1
+                runs[(i, k, j)] = True
+                i = k + 1
+            else:
+                i += 1
+    out = []
+    used = set()
+    for (i, k, j) in sorted(runs, key=lambda q: (q[2], q[0])):
+        if (i, k, j) in used:
+            continue
+        j1 = j
+        while (i, k, j1 + 1) in runs and (i, k, j1 + 1) not in used:
+            j1 += 1
+            used.add((i, k, j1))
+        out.append((xs[i], ys[j], xs[k + 1], ys[j1 + 1]))
+    return out
+
+
+def g_union_rects(rects, cuts=()):
+    xs, ys, cells = g_union(list(rects) + list(cuts))
+    keep = set()
+    for (i, j) in cells:
+        cx, cy = (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2
+        if any(contains(r, cx, cy, -1e-9) for r in rects) and not any(contains(c, cx, cy, -1e-9) for c in cuts):
+            keep.add((i, j))
+    return g_cells_to_rects(xs, ys, keep)
+
+
+def g_outline(rects):
+    """Outline loops of a union of rects, anticlockwise (inside on the left), as point lists."""
+    xs, ys, cells = g_union(rects)
+    edges = {}
+    for (i, j) in cells:
+        if (i, j - 1) not in cells:
+            edges[(xs[i], ys[j])] = (xs[i + 1], ys[j])
+        if (i + 1, j) not in cells:
+            edges[(xs[i + 1], ys[j])] = (xs[i + 1], ys[j + 1])
+        if (i, j + 1) not in cells:
+            edges[(xs[i + 1], ys[j + 1])] = (xs[i], ys[j + 1])
+        if (i - 1, j) not in cells:
+            edges[(xs[i], ys[j + 1])] = (xs[i], ys[j])
+    loops = []
+    while edges:
+        a = next(iter(edges))
+        loop = [a]
+        b = edges.pop(a)
+        while b != a:
+            loop.append(b)
+            b = edges.pop(b)
+        # drop collinear points
+        pts = []
+        n = len(loop)
+        for k in range(n):
+            p, q, r = loop[k - 1], loop[k], loop[(k + 1) % n]
+            if (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]) != 0:
+                pts.append(q)
+        loops.append(pts)
+    return loops
+
+
+def g_split_long(r, axis_max):
+    """A rect split into equal pieces no longer than axis_max on either side."""
+    nx = max(1, math.ceil((r[2] - r[0]) / axis_max))
+    ny = max(1, math.ceil((r[3] - r[1]) / axis_max))
+    w, h = (r[2] - r[0]) / nx, (r[3] - r[1]) / ny
+    return [(r[0] + i * w, r[1] + j * h, r[0] + (i + 1) * w, r[1] + (j + 1) * h) for i in range(nx) for j in range(ny)]
+
+
+# --- the pit: the sunken market and its wall units, cut through the ground ---------------
+PIT = (min(u[0] for u in MARKET_UNITS), SUNKEN[1], max(u[2] for u in MARKET_UNITS), SUNKEN[3])
+
+
+def g_pavilions():
+    """Step B's street lobby pavilions (DETAIL_BUILDINGS lobby): w wide, proj deep off each near tower's lobby face."""
+    L = DETAIL_BUILDINGS["lobby"]
+    out = []
+    for n in NEAR:
+        x, y = lobby_point(n)
+        w, p = L["w"], L["proj"]
+        out.append(dict(N=(x - w / 2, y, x + w / 2, y + p), S=(x - w / 2, y - p, x + w / 2, y),
+                        E=(x, y - w / 2, x + p, y + w / 2), W=(x - p, y - w / 2, x, y + w / 2))[LOBBY_FACE[n]])
+    return out
+
+
+def g_district_bounds():
+    rs = [b["rect"] for b in BLOCKS] + list(edge_strips().values()) + list(roadways().values())
+    r = (min(q[0] for q in rs), min(q[1] for q in rs), max(q[2] for q in rs), max(q[3] for q in rs))
+    return grow(r, EDGE_DEPTH)
+
+
+def g_ground_plates():
+    """The ground under the asphalt: the district's bounds grown to the haze, in plates no larger
+    than a part may be, with the pit cut out."""
+    big = grow(g_district_bounds(), G["reach"])
+    out = []
+    for r in g_split_long(big, G["max_part"]):
+        out += subtract(r, [PIT]) if overlaps(r, PIT) else [r]
+    return out
+
+
+# --- curbs and fillets ----------------------------------------------------------------
+def g_corner_kind(x, y):
+    """A slab outline's corner is a fillet when it is a corner of a node's box (a street corner)."""
+    for nd in NODES.values():
+        b = nd["box"]
+        if any(abs(x - cx) < 1e-6 and abs(y - cy) < 1e-6 for cx in (b[0], b[2]) for cy in (b[1], b[3])):
+            return nd
+    return None
+
+
+def g_fillet(X, Y, sx, sy):
+    """One fillet at the slab corner (X, Y), whose slab lies toward -sx, -sy. Local frame: u along
+    sx, v along sy, origin at the fillet's centre (FILLET in from both edges). Returns the curb's
+    centre-line points (in order from the u = FILLET edge to the v = FILLET edge), the slab fill
+    polygon inside the curb, and the apron's centre-line points."""
+    w, hw, k = G["curb_w"], G["curb_w"] / 2, G["turns"]
+    phi = math.pi / 2 / k
+    ro = FILLET_CORE - hw                 # the curb face's radius about c = (hw, hw)
+    rc, ri, ra = ro - hw, ro - w, ro + APRON / 2
+    c = (hw, hw)
+
+    def W(u, v):
+        return (round(X - sx * (FILLET - u), 4), round(Y - sy * (FILLET - v), 4))
+
+    def poly(r):
+        return [W(c[0] + r / math.cos(phi / 2) * math.cos(phi / 2 + j * phi),
+                  c[1] + r / math.cos(phi / 2) * math.sin(phi / 2 + j * phi)) for j in range(k)]
+    curb = [W(FILLET - hw, hw), W(c[0] + rc, hw)] + poly(rc) + [W(hw, c[1] + rc), W(hw, FILLET - hw)]
+    fill = [W(0, 0), W(c[0] + ri, 0)] + poly(ri) + [W(0, c[1] + ri)]
+    apron = [W(c[0] + ra, w)] + poly(ra) + [W(w, c[1] + ra)]
+    return curb, fill, apron
+
+
+def g_curb_loop(loop, curb_edge):
+    """A slab outline loop (anticlockwise) to curb runs: open runs along the curb edges (curb_edge(a, b)),
+    or one closed run, with fillets at street corners. Returns runs [{closed, pts}], fills, aprons,
+    and the corner squares the slab leaves to the fills."""
+    hw = G["curb_w"] / 2
+    n = len(loop)
+    is_curb = [curb_edge(loop[i], loop[(i + 1) % n]) for i in range(n)]
+    pts_at = []          # per corner: list of centre-line points, in loop order
+    fills, aprons, squares = [], [], []
+    for i in range(n):
+        p, a, b = loop[i], loop[i - 1], loop[(i + 1) % n]
+        din = (p[0] - a[0], p[1] - a[1])
+        dout = (b[0] - p[0], b[1] - p[1])
+        cross = din[0] * dout[1] - din[1] * dout[0]
+        # the inward normal of an edge (inside on the left)
+        def inward(d):
+            L = math.hypot(*d)
+            return (-d[1] / L, d[0] / L)
+        nin, nout = inward(din), inward(dout)
+        corner_pt = (p[0] + (nin[0] + nout[0]) * hw, p[1] + (nin[1] + nout[1]) * hw)
+        if cross > 0 and is_curb[i - 1] and is_curb[i] and g_corner_kind(*p):
+            sx = -(nin[0] + nout[0])
+            sy = -(nin[1] + nout[1])
+            curb, fill, apron = g_fillet(p[0], p[1], sx, sy)
+            # canonical order runs from the u edge (x = const, a north-south edge) to the v edge
+            if din[0] == 0:
+                pts_at.append(curb)
+            else:
+                pts_at.append(curb[::-1])
+            fills.append(fill)
+            aprons.append(apron)
+            squares.append((min(p[0], p[0] - sx * FILLET), min(p[1], p[1] - sy * FILLET),
+                            max(p[0], p[0] - sx * FILLET), max(p[1], p[1] - sy * FILLET)))
+        else:
+            pts_at.append([(round(corner_pt[0], 4), round(corner_pt[1], 4))])
+    runs = []
+    if all(is_curb):
+        pts = [q for i in range(n) for q in pts_at[i]]
+        runs.append(dict(closed=True, pts=pts))
+    else:
+        # open runs: start at a corner whose incoming edge is not a curb
+        start = [i for i in range(n) if not is_curb[i - 1] and is_curb[i]]
+        for s in start:
+            pts = []
+            i = s
+            # the free start: the outline corner itself, at the curb's centre line
+            p, b = loop[i], loop[(i + 1) % n]
+            pts.append(g_on_edge(p, b, hw))
+            i = (i + 1) % n
+            while is_curb[i]:
+                pts += pts_at[i]
+                i = (i + 1) % n
+            a, p = loop[i - 1], loop[i]
+            pts.append(g_on_edge(p, a, hw, back=True))
+            runs.append(dict(closed=False, pts=pts))
+    return runs, fills, aprons, squares
+
+
+def g_on_edge(p, q, hw, back=False):
+    """The point at outline corner p on the curb centre line of edge p -> q (hw in, to its left);
+    with back, of edge q -> p."""
+    d = (q[0] - p[0], q[1] - p[1]) if not back else (p[0] - q[0], p[1] - q[1])
+    L = math.hypot(*d)
+    nx, ny = -d[1] / L, d[0] / L
+    return (round(p[0] + nx * hw, 4), round(p[1] + ny * hw, 4))
+
+
+def g_inset_cuts(loop, curb_edge, w):
+    """Rect strips under the curb along each curb edge (the slab stops at the curb's inner face)."""
+    out = []
+    n = len(loop)
+    for i in range(n):
+        a, b = loop[i], loop[(i + 1) % n]
+        if not curb_edge(a, b):
+            continue
+        d = (b[0] - a[0], b[1] - a[1])
+        L = math.hypot(*d)
+        nx, ny = -d[1] / L, d[0] / L
+        c = (a[0] + nx * w, a[1] + ny * w)
+        e = (b[0] + nx * w, b[1] + ny * w)
+        out.append((min(a[0], b[0], c[0], e[0]), min(a[1], b[1], c[1], e[1]),
+                    max(a[0], b[0], c[0], e[0]), max(a[1], b[1], c[1], e[1])))
+    return out
+
+
+def g_road_edge(roads):
+    """curb_edge: an outline edge lies on a roadway's boundary (its midpoint touches a road)."""
+    def f(a, b):
+        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        d = (b[0] - a[0], b[1] - a[1])
+        L = math.hypot(*d)
+        ox, oy = d[1] / L, -d[0] / L       # outward (right of travel)
+        return any(contains(r, mx + ox * 0.5, my + oy * 0.5, -1e-6) for r in roads)
+    return f
+
+
+
+
+# --- slab regions: blocks, the edge frame, medians ----------------------------------------
+def g_zones():
+    """Surface zones inside the blocks, in priority order: (finish key, rect)."""
+    z = [("Stone", r) for r in [STONE_N, FORECOURT, PLAZA_S, PLAZA_E] + PLAZA_W]
+    z += [("Stone", r) for _, r in forecourts()] + [("Stone", r) for _, r in plaza_rings()]
+    z += [("Stone", TOWER_RING)]
+    z += [("Lawn", POCKET_PARK)]
+    return z
+
+
+TOWER_RING = (0, 240, 240, 270)   # walkways(): "Dalbit tower ring"
+
+
+def g_edge_rows():
+    """The outer edge strips with the frontage rows behind them, by side."""
+    es = edge_strips()
+    return dict(W=[es["W"], (es["W"][0] - EDGE_DEPTH, es["W"][1], es["W"][0], es["W"][3])],
+                N=[es["N"], (es["N"][0], es["N"][3], es["N"][2], es["N"][3] + EDGE_DEPTH)],
+                E=[es["E"], (es["E"][2], es["E"][1], es["E"][2] + EDGE_DEPTH, es["E"][3])],
+                S=[es["S"], (es["S"][0], es["S"][1] - EDGE_DEPTH, es["S"][2], es["S"][1])])
+
+
+def g_slab_region(rects, curb_edge, zones=(), holes=()):
+    """A slab region at street level (z ROAD_Z to 0): the union of rects. Returns the slab pieces
+    (rect, finish key), the corner fills, the curb runs and the aprons."""
+    w = G["curb_w"]
+    runs, fills, aprons, squares, cuts = [], [], [], [], []
+    for lp in g_outline(rects):
+        r_, f_, a_, s_ = g_curb_loop(lp, curb_edge)
+        runs += r_
+        fills += f_
+        aprons += a_
+        squares += s_
+        cuts += g_inset_cuts(lp, curb_edge, w)
+    pieces = g_union_rects(rects, cuts + squares + [h for h in holes if any(overlaps(h, r) for r in rects)])
+    slabs = []
+    for p in pieces:
+        rest = [p]
+        for fin, z in zones:
+            nxt = []
+            for q in rest:
+                if overlaps(q, z):
+                    slabs.append((inter(q, z), fin))
+                    nxt += subtract(q, [z])
+                else:
+                    nxt.append(q)
+            rest = nxt
+        slabs += [(q, "Paving") for q in rest]
+    return dict(slabs=slabs, fills=fills, curbs=runs, aprons=aprons)
+
+
+def g_split_run(run, side_of):
+    """An open curb run split into one run per side (by each member's midpoint): at each split the
+    earlier piece runs on past the shared corner by half the curb (the through member) and the later
+    one stops on its face, so the two meet flush across models."""
+    pts = run["pts"]
+    segs = [side_of((pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2) for i in range(len(pts) - 1)]
+    out = []
+    i = 0
+    while i < len(segs):
+        j = i
+        while j + 1 < len(segs) and segs[j + 1] == segs[i]:
+            j += 1
+        piece = dict(side=segs[i], pts=pts[i:j + 2], start=run.get("start"), finish=run.get("finish"))
+        if out:
+            a, p = pts[i - 1], pts[i]
+            L = math.dist(a, p)
+            out[-1]["finish"] = dict(extend=G["curb_w"] / 2)
+            piece["start"] = dict(abut=G["curb_w"], across=[(p[0] - a[0]) / L, (p[1] - a[1]) / L, 0])
+        out.append(piece)
+        i = j + 1
+    return out
+
+
+def g_regions():
+    """Every slab region by streaming model: blocks, the four edge sides, the boulevard's medians."""
+    roads = list(roadways().values())
+    curb_edge = g_road_edge(roads)
+    zones = g_zones()
+    out = {}
+    for b in BLOCKS:
+        out["Block_" + b["id"]] = g_slab_region([b["rect"]], curb_edge, zones, [SUNKEN, POOL])
+    rows = g_edge_rows()
+    frame = g_slab_region([r for rs in rows.values() for r in rs], curb_edge)
+
+    def side_of(x, y):
+        best = None
+        for k, rs in rows.items():
+            d = min(rect_point_dist(r, x, y) for r in rs)
+            if best is None or d < best[0] - 1e-9:
+                best = (d, k)
+        return best[1]
+    for k in rows:
+        out["Edge_" + k] = dict(slabs=[], fills=[], curbs=[], aprons=[])
+    for p, fin in frame["slabs"]:
+        # a slab piece crossing from one side's rects into another's is cut at their shared edge
+        for k, rs in rows.items():
+            for r in rs:
+                if overlaps(p, r):
+                    q = inter(p, r)
+                    # a cell shared by two sides' rects (the frame's corners) goes to the first side
+                    taken = [inter(q, r2) for k2, rs2 in rows.items() if "WNES".index(k2) < "WNES".index(k)
+                             for r2 in rs2 if overlaps(q, r2)]
+                    for piece in subtract(q, taken):
+                        for piece2 in subtract(piece, [r3 for r3 in rs if r3 is not r and rs.index(r3) < rs.index(r)
+                                                       and overlaps(piece, r3)]):
+                            out["Edge_" + k]["slabs"].append((piece2, fin))
+    for run in frame["curbs"]:
+        for piece in g_split_run(run, side_of):
+            out["Edge_" + piece["side"]]["curbs"].append(piece)
+    for i, m in enumerate(medians()):
+        reg = g_slab_region([m], lambda a, b: True)
+        reg["slabs"] = [(r, "Lawn") for r, _ in reg["slabs"]]
+        out.setdefault("Street_BV", dict(slabs=[], fills=[], curbs=[], aprons=[]))
+        for k in ("slabs", "fills", "curbs", "aprons"):
+            out["Street_BV"][k] += reg[k]
+    return out
+
+
+# --- the curb face: how far a plan point stands inside it ---------------------------------
+def g_depth(x, y):
+    """How far (x, y) stands inside the curb face of the block or edge slab holding it (negative:
+    outside every slab). In a fillet's corner square the face is the arc FILLET_CORE about the
+    fillet's centre; elsewhere the slab's edge."""
+    best = -math.inf
+    for b in BLOCKS:
+        r = b["rect"]
+        if not contains(r, x, y):
+            continue
+        d = min(x - r[0], r[2] - x, y - r[1], r[3] - y)
+        for cx, sx in ((r[0], -1), (r[2], 1)):
+            for cy, sy in ((r[1], -1), (r[3], 1)):
+                if g_corner_kind(cx, cy):
+                    ox, oy = cx - sx * FILLET, cy - sy * FILLET
+                    if (x - ox) * sx >= 0 and (y - oy) * sy >= 0:
+                        d = min(d, FILLET_CORE - math.hypot(x - ox, y - oy))
+        best = max(best, d)
+    for rs in g_edge_rows().values():
+        for r in rs:
+            if contains(r, x, y):
+                best = max(best, min(x - r[0], r[2] - x, y - r[1], r[3] - y))
+    return best
+
+
+def g_node_zones(sid):
+    """Intervals along a street's axis taken by its nodes' boxes and approaches (no lane lines)."""
+    s = ST[sid]
+    out = []
+    for nd in NODES.values():
+        if s["id"] not in (nd["ew"], nd["ns"]):
+            continue
+        b = nd["box"]
+        lo, hi = (b[0], b[2]) if s["axis"] == "EW" else (b[1], b[3])
+        out.append((lo - APPROACH, hi + APPROACH))
+    return out
+
+
+def g_cut(a0, a1, zones):
+    segs = [(a0, a1)]
+    for p, q in sorted(zones):
+        nxt = []
+        for a, b in segs:
+            if q <= a or p >= b:
+                nxt.append((a, b))
+                continue
+            if a < p:
+                nxt.append((a, p))
+            if q < b:
+                nxt.append((q, b))
+        segs = nxt
+    return [s for s in segs if s[1] - s[0] > G["dash"]]
+
+
+def g_axis_rect(s, a0, a1, l0, l1):
+    """A rect from along-axis a0..a1 and lateral (from the street's centre line) l0..l1."""
+    if s["axis"] == "EW":
+        return (a0, s["c"] + l0, a1, s["c"] + l1)
+    return (s["c"] + l0, a0, s["c"] + l1, a1)
+
+
+def g_markings():
+    """Per street: solid lines (rect, colour), dashed runs (rect, axis), drain grates (rect)."""
+    out = {}
+    lw = G["line_w"]
+    for s in STREETS:
+        r = street_at(s, 0)
+        a0, a1 = (r[0], r[2]) if s["axis"] == "EW" else (r[1], r[3])
+        segs = g_cut(a0, a1, g_node_zones(s["id"]))
+        solid, dashed, drains = [], [], []
+        for p, q in segs:
+            if not s["median"]:
+                if s["lanes"] >= 2:
+                    for d in (-1, 1):
+                        m = d * (G["centre_gap"] / 2 + lw / 2)
+                        solid.append((g_axis_rect(s, p, q, m - lw / 2, m + lw / 2), "yellow"))
+                else:
+                    solid.append((g_axis_rect(s, p, q, -lw / 2, lw / 2), "yellow"))
+            for d in (-1, 1):
+                for i in range(1, s["lanes"]):
+                    m = d * (s["median"] / 2 + i * LANE)
+                    dashed.append(g_axis_rect(s, p, q, m - lw / 2, m + lw / 2))
+            # gutter grates against both curbs, where a slab stands beyond the curb
+            Dr = G["drain"]
+            n = int((q - p) // Dr["step"])
+            for k in range(n):
+                c = p + (q - p) * (k + 0.5) / n
+                for d in (-1, 1):
+                    edge = d * s["half"]
+                    probe = g_axis_rect(s, c, c, edge + d * G["curb_w"], edge + d * G["curb_w"])
+                    if g_depth(probe[0], probe[1]) <= 0:
+                        continue
+                    drains.append(g_axis_rect(s, c - Dr["l"] / 2, c + Dr["l"] / 2,
+                                              min(edge, edge - d * Dr["w"]), max(edge, edge - d * Dr["w"])))
+        out[s["id"]] = dict(solid=[(rr(q), c) for q, c in solid], dashed=[(rr(q), s["axis"]) for q in dashed],
+                            drains=[rr(q) for q in drains])
+    return out
+
+
+LEG_DIR = dict(N=(0, 1), S=(0, -1), E=(1, 0), W=(-1, 0))
+
+
+def g_stop_lines(nd):
+    """One stop line per approach: across the lanes arriving from the leg, APPROACH out from the box."""
+    out = []
+    b = nd["box"]
+    for leg in nd["legs"]:
+        s = ST[nd["ns"]] if leg in "NS" else ST[nd["ew"]]
+        dx, dy = LEG_DIR[leg]
+        tx, ty = -dx, -dy                       # travel toward the node
+        rx, ry = ty, -tx                        # the driver's right: the lanes' side of the centre line
+        lat0, lat1 = s["median"] / 2, s["half"]
+        if leg in "NS":
+            y = b[3] + APPROACH if leg == "N" else b[1] - APPROACH
+            ya, yb = (y - G["stop_w"], y) if leg == "N" else (y, y + G["stop_w"])
+            xs = sorted((s["c"] + rx * lat0, s["c"] + rx * lat1))
+            out.append(dict(leg=leg, rect=rr((xs[0], ya, xs[1], yb))))
+        else:
+            x = b[2] + APPROACH if leg == "E" else b[0] - APPROACH
+            xa, xb = (x - G["stop_w"], x) if leg == "E" else (x, x + G["stop_w"])
+            ys = sorted((s["c"] + ry * lat0, s["c"] + ry * lat1))
+            out.append(dict(leg=leg, rect=rr((xa, ys[0], xb, ys[1]))))
+    return out
+
+
+def g_zebras(nd):
+    """Each crosswalk's bar field: the part of its rect over the roadway, the bars' axis (x: bars
+    stand along x, set out along y)."""
+    out = []
+    b = nd["box"]
+    for leg, r, _ in crosswalks(nd):
+        if leg in "NS":
+            out.append(dict(leg=leg, rect=rr((b[0], r[1], b[2], r[3])), along="x"))
+        else:
+            out.append(dict(leg=leg, rect=rr((r[0], b[1], r[2], b[3])), along="y"))
+    return out
+
+
+# --- signals -----------------------------------------------------------------------------
+def g_pole_at(nd, sx, sy):
+    """A node corner's pole position (sx, sy: the corner's side), or None where no slab holds it."""
+    b = nd["box"]
+    cx, cy = (b[2] if sx > 0 else b[0]), (b[3] if sy > 0 else b[1])
+    hl, vl = ("E" if sx > 0 else "W"), ("N" if sy > 0 else "S")
+    back = G["pole_set"] + G["pole_r"]
+    if hl in nd["legs"] and vl in nd["legs"]:
+        ox, oy = cx + sx * FILLET, cy + sy * FILLET
+        d = (FILLET_CORE - back) / math.sqrt(2)
+        p = (ox - sx * d, oy - sy * d)
+    else:
+        p = (cx + (0 if hl in nd["legs"] else sx * back), cy + (0 if vl in nd["legs"] else sy * back))
+    if g_depth(*p) < back - 1e-6:
+        return None
+    return (round(p[0], 3), round(p[1], 3))
+
+
+def g_arrow_legs():
+    """(node, approach leg) -> phase for the loops' turn arrows (LOOPS' arrow)."""
+    out = {}
+    for L in LOOPS:
+        for node, ph in L.get("arrow", {}).items():
+            cs = L["corners"]
+            i = cs.index(node)
+            px, py = corner_point(cs[i - 1])
+            nd = NODES[node]
+            dx, dy = px - nd["x"], py - nd["y"]
+            leg = ("E" if dx > 0 else "W") if abs(dx) > abs(dy) else ("N" if dy > 0 else "S")
+            out[(node, leg)] = ph
+    return out
+
+
+def g_signals(nd, arrows):
+    """A node's poles with their mast arms, car heads, pedestrian heads, street-name blades and the
+    controller cabinet. Car heads: one on the arm over the departing lanes beyond the box, one on the
+    pole, both on the far-right corner as the approach sees it, facing it. Pedestrian heads: on each
+    corner's pole, facing across each crosswalk that starts there."""
+    poles = {}
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p = g_pole_at(nd, sx, sy)
+            if p:
+                poles[(sx, sy)] = dict(at=list(p), arms=[], heads=[], blades=[])
+    H = G["head"]
+    head_h = H["lamp"] + 2 * H["rim"]
+    arm_z = G["head_z"] + head_h + G["arm_t"] / 2
+    missing = []
+    for leg in nd["legs"]:
+        dx, dy = LEG_DIR[leg]
+        tx, ty = -dx, -dy
+        rx, ry = ty, -tx
+        # the far-right corner, else (no slab there) the near-right, the far-left, the near-left
+        pole = None
+        for corner in ((tx + rx, ty + ry), (rx - tx, ry - ty), (tx - rx, ty - ry), (-tx - rx, -ty - ry)):
+            if corner in poles:
+                pole = poles[corner]
+                break
+        if not pole:
+            missing.append(leg)
+            continue
+        s = ST[nd["ns"]] if leg in "NS" else ST[nd["ew"]]
+        h_lat = s["median"] / 2 + (s["half"] - s["median"] / 2) / 2
+        px, py = pole["at"]
+        p_lat = (px - nd["x"]) * rx + (py - nd["y"]) * ry
+        lamps = ["red", "amber", "green"]
+        phase = "A" if leg in "EW" else "B"
+        extra = arrows.get((nd["id"], leg))
+        if extra:
+            lamps.append("arrow")
+        width = len(lamps) * H["pitch"] + 2 * H["rim"]
+        sg = 1 if h_lat > p_lat else -1
+        to = (px + rx * (h_lat + sg * width / 2 - p_lat), py + ry * (h_lat + sg * width / 2 - p_lat))
+        pole["arms"].append(dict(to=[round(to[0], 3), round(to[1], 3)], z=arm_z))
+        face = [-tx, -ty]
+        hx, hy = px + rx * (h_lat - p_lat), py + ry * (h_lat - p_lat)
+        for at in ((hx, hy, G["head_z"] + head_h / 2),
+                   (px + face[0] * (G["pole_r"] + H["d"] / 2), py + face[1] * (G["pole_r"] + H["d"] / 2),
+                    G["pole_head_z"] + head_h / 2)):
+            pole["heads"].append(dict(kind="car", at=[round(v, 3) for v in at], face=face, along=[rx, ry],
+                                      approach=leg, phase=phase, lamps=lamps, arrow=extra or ""))
+        # the cross street's name on the arm, beside the pole, facing the approach
+        cross = ST[nd["ew"]] if leg in "NS" else ST[nd["ns"]]
+        B = G["blade"]
+        off = sg * (G["pole_r"] + B["l"] / 2)
+        pole["blades"].append(dict(at=[round(px + rx * off, 3), round(py + ry * off, 3),
+                                       arm_z - G["arm_t"] / 2 - B["h"] / 2],
+                                   along=[rx, ry], face=face, street=cross["id"]))
+    P_ = G["ped"]
+    for (sx, sy), pole in poles.items():
+        hl, vl = ("E" if sx > 0 else "W"), ("N" if sy > 0 else "S")
+        for leg, face in ((vl, (-sx, 0)), (hl, (0, -sy))):
+            if leg not in nd["legs"]:
+                continue
+            px, py = pole["at"]
+            off = G["pole_r"] + P_["d"] / 2
+            tall = 2 * G["head"]["pitch"] + 2 * G["head"]["rim"]      # two lamps stacked in the housing
+            pole["heads"].append(dict(kind="ped", at=[round(px + face[0] * off, 3), round(py + face[1] * off, 3),
+                                                     P_["z"] + tall / 2],
+                                      face=list(face), along=[-face[1], face[0]], approach=leg, phase="P",
+                                      lamps=["dont", "walk"], arrow=""))
+    cab = None
+    for (sx, sy), pole in sorted(poles.items()):
+        C = G["cabinet"]
+        d = G["pole_r"] + C["d"] + G["pole_set"]
+        q = (pole["at"][0] + sx * d, pole["at"][1] + sy * d)
+        if g_depth(*q) > C["w"]:
+            cab = [round(q[0], 3), round(q[1], 3)]
+            break
+    return dict(poles=[dict(corner=[k[0], k[1]], **v) for k, v in sorted(poles.items())], cabinet=cab,
+                missing=missing)
+
+
+# --- escalators, the deck's openings, columns and beams -------------------------------------
+def g_escalators(bld):
+    """An escalator for each stair in ESCALATORS: as long as a street-to-deck stair and esc.w wide,
+    rising onto the deck the stair lands on. It goes beside the stair where there is room, else at
+    the nearest place on any edge of that deck where it lands on the deck, stands clear of roads,
+    sidewalks, crosswalks, alleys, street-level lots, stairs, the pit and the pool, on a slab, with
+    nothing over it but the deck at its top landing. Returns {stair id: (rect, high side)}."""
+    ew = G["esc"]["w"]
+    run = DECK_Z * TREAD
+    lots = [b["rect"] for b in bld if b["level"] == "street"]
+    hard = list(roadways().values()) + lots + [s[1] for s in STAIRS] + [PIT, POOL, SHELTER] + g_pavilions()
+    sidewalks = [r for _, r in sidewalk_rects()] + list(edge_strips().values())
+    hard += [c for nd in NODES.values() for _, c, _ in crosswalks(nd)]
+    out = {}
+
+    walks = [(a, b) for _, pts in ped_routes() for a, b in zip(pts, pts[1:] + pts[:1]) if a[2] == b[2] == "street"]
+
+    def crosses(c, a, b):
+        n = max(1, int(math.dist(a[:2], b[:2])))
+        return any(contains(c, a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n + 1))
+
+    def lands(c, hi, deck):
+        """c's high end lies on deck's facing edge, its whole width on it."""
+        e = dict(N=c[3], S=c[1], E=c[2], W=c[0])[hi]
+        f = dict(N=deck[1], S=deck[3], E=deck[0], W=deck[2])[hi]
+        lo, up = (c[0], c[2]) if hi in "NS" else (c[1], c[3])
+        d0, d1 = (deck[0], deck[2]) if hi in "NS" else (deck[1], deck[3])
+        return abs(e - f) < 1e-6 and d0 - 1e-6 <= lo and up <= d1 + 1e-6
+
+    def clear(c, hi, deck, taken):
+        if not lands(c, hi, deck) or any(overlaps(c, q) for q in hard + taken):
+            return False
+        # a sidewalk or alley it stands in keeps its minimum width beside it
+        for kind, rs in (("sidewalk", sidewalks), ("alley", [r for _, r in ALLEYS])):
+            for al in rs:
+                if overlaps(c, al):
+                    i = inter(c, al)
+                    left = narrow(al) - (i[3] - i[1] if al[2] - al[0] > al[3] - al[1] else i[2] - i[0])
+                    if left < MIN_WIDTH[kind]:
+                        return False
+        if any(crosses(c, a, b) for a, b in walks):
+            return False
+        top = G["esc"]["land"]
+        body = dict(N=(c[0], c[1], c[2], c[3] - top), S=(c[0], c[1] + top, c[2], c[3]),
+                    E=(c[0], c[1], c[2] - top, c[3]), W=(c[0] + top, c[1], c[2], c[3]))[hi]
+        if any(overlaps(body, d) for _, d, _ in DECK):
+            return False
+        return all(g_depth(x, y) > 0 for x in (c[0] + 1e-3, c[2] - 1e-3) for y in (c[1] + 1e-3, c[3] - 1e-3))
+
+    for st in STAIRS:
+        if st[0] not in ESCALATORS:
+            continue
+        r, hi = st[1], st[2]
+        land = stair_landing(st, "high")
+        mine = [d for _, d, _ in DECK if overlaps(land, d)][0]
+        taken = [q[0] for q in out.values()]
+        cands = []
+        side = ((r[0] - ew, r[1], r[0], r[3]), (r[2], r[1], r[2] + ew, r[3])) if hi in "NS" else \
+            ((r[0], r[1] - ew, r[2], r[1]), (r[0], r[3], r[2], r[3] + ew))
+        cands += [(0, c, hi, mine) for c in side]
+        cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+        for _, deck, _ in DECK:
+            x0, y0, x1, y1 = deck
+            for h, (a0, a1) in dict(N=(x0, x1), S=(x0, x1), E=(y0, y1), W=(y0, y1)).items():
+                # an escalator below the deck's h edge rises toward it: its high side faces the edge; it
+                # steps along the edge by TREAD, and may also line up with the stair's sides
+                at = [a0 + k * TREAD for k in range(int((a1 - a0 - ew) // TREAD) + 1)]
+                at += [v for v in ((r[0] - ew, r[2]) if h in "NS" else (r[1] - ew, r[3])) if a0 <= v <= a1 - ew]
+                for a in at:
+                    if h == "N":
+                        c = (a, y1, a + ew, y1 + run)
+                        hs = "S"
+                    elif h == "S":
+                        c, hs = (a, y0 - run, a + ew, y0), "N"
+                    elif h == "E":
+                        c, hs = (x1, a, x1 + run, a + ew), "W"
+                    else:
+                        c, hs = (x0 - run, a, x0, a + ew), "E"
+                    d = math.hypot((c[0] + c[2]) / 2 - cx, (c[1] + c[3]) / 2 - cy)
+                    cands.append((d, c, hs, deck))
+        for _, c, hs, deck in sorted(cands, key=lambda q: q[0]):
+            if clear(c, hs, deck, taken):
+                out[st[0]] = (tuple(round(v, 3) for v in c), hs)
+                break
+    return out
+
+
+def g_arrivals(esc):
+    """Where stairs and escalators meet the deck: (rect, high side) for each."""
+    out = [(st[1], st[2]) for st in STAIRS if st[4] == "deck"]
+    out += list(esc.values())
+    return out
+
+
+def g_deck(esc, bld):
+    """The deck's slab pieces, the guard runs (with their free ends), the edge-beam loops, columns
+    and cross beams."""
+    rects = [r for _, r, _ in DECK]
+    slabs = g_union_rects(rects)
+    loops = g_outline(rects)
+    towers = list(tower_rects().values())
+    gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
+    arrivals = g_arrivals(esc)
+
+    def openings(a, b):
+        """Intervals (along a -> b, from a) with no guard: tower faces and arrivals."""
+        L = math.dist(a, b)
+        ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+        ox, oy = uy, -ux                        # outward
+        cuts = []
+        for t in towers:
+            # the stretch of this edge with a tower just outside it
+            px, py = a[0] + ox * 0.5, a[1] + oy * 0.5
+            if abs(ux) > 0.5 and t[1] < py < t[3]:
+                t0, t1 = sorted(((t[0] - a[0]) / ux, (t[2] - a[0]) / ux))
+            elif abs(uy) > 0.5 and t[0] < px < t[2]:
+                t0, t1 = sorted(((t[1] - a[1]) / uy, (t[3] - a[1]) / uy))
+            else:
+                continue
+            if t1 > 0 and t0 < L:
+                cuts.append((max(0, t0), min(L, t1), "tower"))
+        for r, hi in arrivals:
+            land = stair_landing(("", r, hi, "", ""), "high")
+            mx, my = (land[0] + land[2]) / 2, (land[1] + land[3]) / 2
+            # the arrival's edge on this outline edge: its side planes, gw / 2 in
+            if abs((mx - a[0]) * ox + (my - a[1]) * oy) > land_depth(land) + 1e-6:
+                continue
+            if hi in "NS":
+                s0, s1 = r[0] + gw / 2, r[2] - gw / 2
+                t0, t1 = (s0 - a[0]) / ux if ux else None, (s1 - a[0]) / ux if ux else None
+            else:
+                s0, s1 = r[1] + gw / 2, r[3] - gw / 2
+                t0, t1 = (s0 - a[1]) / uy if uy else None, (s1 - a[1]) / uy if uy else None
+            if t0 is None:
+                continue
+            t0, t1 = sorted((t0, t1))
+            if t1 > 0 and t0 < L:
+                cuts.append((max(0, t0), min(L, t1), "arrival"))
+        return sorted(cuts)
+
+    guards = []
+    beams = []
+    for lp in loops:
+        n = len(lp)
+        inset = []
+        for i in range(n):
+            p, a, b = lp[i], lp[i - 1], lp[(i + 1) % n]
+            nin = g_inward(a, p)
+            nout = g_inward(p, b)
+            inset.append((p[0] + (nin[0] + nout[0]) * gw / 2, p[1] + (nin[1] + nout[1]) * gw / 2))
+        bw = G["beam_w"]
+        beams.append([[round(p[0] + (g_inward(lp[i - 1], p)[0] + g_inward(p, lp[(i + 1) % n])[0]) * bw / 2, 3),
+                       round(p[1] + (g_inward(lp[i - 1], p)[1] + g_inward(p, lp[(i + 1) % n])[1]) * bw / 2, 3)]
+                      for i, p in enumerate(lp)])
+        # kept stretches per edge, on the inset line (parameters along the outline edge)
+        kept = []
+        for i in range(n):
+            a, b = lp[i], lp[(i + 1) % n]
+            L = math.dist(a, b)
+            segs = [[0, L, None, None]]
+            for c0, c1, kind in openings(a, b):
+                nxt = []
+                for s0, s1, k0, k1 in segs:
+                    if c1 <= s0 or c0 >= s1:
+                        nxt.append([s0, s1, k0, k1])
+                        continue
+                    if s0 < c0:
+                        nxt.append([s0, c0, k0, kind])
+                    if c1 < s1:
+                        nxt.append([c1, s1, kind, k1])
+                segs = nxt
+            kept.append(segs)
+        # chain into runs: a corner joins two edges when both are kept up to it
+        def pt(i, t):
+            a, b = inset[i], inset[(i + 1) % n]
+            A, B = lp[i], lp[(i + 1) % n]
+            L = math.dist(A, B)
+            ux, uy = (B[0] - A[0]) / L, (B[1] - A[1]) / L
+            # an inset point at parameter t of the outline edge; the corners are the inset corners
+            if t <= 0:
+                return a
+            if t >= L:
+                return b
+            return (A[0] + ux * t + (a[0] - A[0]) * (1 if abs(ux) < 1e-9 else 0) + (0 if abs(ux) < 1e-9 else 0),
+                    A[1] + uy * t + (a[1] - A[1]) * (1 if abs(uy) < 1e-9 else 0))
+        full = all(len(k) == 1 and k[0][0] <= 1e-9 and k[0][1] >= math.dist(lp[i], lp[(i + 1) % n]) - 1e-9
+                   for i, k in enumerate(kept))
+        def cover(i, at_start):
+            """The kind of opening covering edge i's start (at_start) or its end."""
+            L = math.dist(lp[i], lp[(i + 1) % n])
+            for c0, c1, kind in openings(lp[i], lp[(i + 1) % n]):
+                if (at_start and c0 <= 1e-9) or (not at_start and c1 >= L - 1e-9):
+                    return kind
+            return "tower"
+        if full:
+            guards.append(dict(closed=True, pts=[[round(v, 3) for v in p] for p in inset]))
+            continue
+        pieces = []
+        for i in range(n):
+            L = math.dist(lp[i], lp[(i + 1) % n])
+            for s0, s1, k0, k1 in kept[i]:
+                pieces.append([i, s0, s1, L, k0, k1])
+        # join a piece ending at its edge's end to the next edge's piece starting at 0
+        runs = []
+        used = set()
+        for k, (i, s0, s1, L, k0, k1) in enumerate(pieces):
+            if k in used:
+                continue
+            if s0 <= 1e-9:
+                prev = [q for q, pq in enumerate(pieces) if pq[0] == (i - 1) % n and pq[2] >= pq[3] - 1e-9]
+                if prev:
+                    continue            # it continues another run
+            run = [pt(i, s0)]
+            start = k0 if s0 > 1e-9 else cover((i - 1) % n, False)
+            used.add(k)
+            cur = k
+            while True:
+                i, s0, s1, L, _, k1 = pieces[cur]
+                if s1 >= L - 1e-9:
+                    nxt = [q for q, pq in enumerate(pieces) if pq[0] == (i + 1) % n and pq[1] <= 1e-9 and q not in used]
+                    if nxt:
+                        run.append(pt(i, L))
+                        cur = nxt[0]
+                        used.add(cur)
+                        continue
+                run.append(pt(i, s1))
+                finish = k1 if s1 < L - 1e-9 else cover((i + 1) % n, True)
+                break
+            pts = []
+            for q in run:
+                if not pts or math.dist(pts[-1], q) > 1e-6:
+                    pts.append(q)
+            if len(pts) >= 2:
+                runs.append(dict(closed=False, pts=[[round(v, 3) for v in p] for p in pts], start=start, finish=finish))
+        guards += runs
+    cols = g_columns(esc, bld)
+    cross = g_cross_beams(cols, rects)
+    return dict(slabs=[rr(r) for r in slabs], guards=guards, beams=beams, cols=cols, cross=cross)
+
+
+def land_depth(land):
+    return min(land[2] - land[0], land[3] - land[1])
+
+
+def g_inward(a, b):
+    d = (b[0] - a[0], b[1] - a[1])
+    L = math.hypot(*d)
+    return (-d[1] / L, d[0] / L)
+
+
+def g_column_free(x, y, esc, bld):
+    r = G["col_r"] + G["col_clear"]
+    box = (x - r, y - r, x + r, y + r)
+    bad = list(roadways().values())
+    bad += [c for nd in NODES.values() for _, c, _ in crosswalks(nd)]
+    bad += [st[1] for st in STAIRS] + [e[0] for e in esc.values()] + [b["rect"] for b in bld if b["level"] == "street"]
+    bad += list(tower_rects().values()) + [PIT, POOL, SHELTER] + g_pavilions()
+    on_median = any(contains(grow(m, -G["curb_w"] - r), x, y) for m in medians())
+    if on_median:
+        bad = [q for q in bad if q not in roadways().values()]
+    if any(overlaps(box, q) for q in bad):
+        return False
+    return on_median or g_depth(x, y) >= r
+
+
+def g_columns(esc, bld):
+    """Columns under each deck rect: one row on the centre line of a narrow deck, two rows col_in
+    in from a wide deck's long edges, at most col_pitch apart along it, each skipped where it would
+    stand in a road, a crosswalk, a stair, a lot or a tower; columns of overlapping rects closer than
+    a column's width merge."""
+    out = []
+    for name, r, _ in DECK:
+        along_x = (r[2] - r[0]) >= (r[3] - r[1])
+        a0, a1 = (r[0], r[2]) if along_x else (r[1], r[3])
+        b0, b1 = (r[1], r[3]) if along_x else (r[0], r[2])
+        rows = [(b0 + b1) / 2] if b1 - b0 <= G["one_row"] else [b0 + G["col_in"], b1 - G["col_in"]]
+        n = max(1, math.ceil((a1 - a0 - 2 * G["col_in"]) / G["col_pitch"]))
+        for k in range(n + 1):
+            a = a0 + G["col_in"] + (a1 - a0 - 2 * G["col_in"]) * k / n
+            # slide a blocked column along its span, up to half the pitch either way
+            for shift in [0] + [s * d for d in range(1, int(G["col_pitch"] / 2) + 1) for s in (1, -1)]:
+                aa = a + shift
+                if not a0 + G["col_r"] <= aa <= a1 - G["col_r"]:
+                    continue
+                pts = [(aa, b) if along_x else (b, aa) for b in rows]
+                if all(g_column_free(x, y, esc, bld) for x, y in pts):
+                    for x, y in pts:
+                        if not any(math.dist((x, y), c[:2]) < 2 * G["col_r"] + G["beam_w"] for c in out):
+                            out.append((round(x, 2), round(y, 2), name, "x" if along_x else "y"))
+                    break
+    return [list(c) for c in out]
+
+
+def g_cross_beams(cols, rects):
+    """A beam across the deck at each column, between the edge beams' inner faces."""
+    xs, ys, cells = g_union(rects)
+    out = []
+    bw = G["beam_w"]
+    seen = set()
+    for x, y, name, axis in cols:
+        # the beam runs across the span: along y on an x-running span
+        if axis == "x":
+            key = ("x", round(x, 2), name)
+            lo, hi = g_extent(xs, ys, cells, x, y, "y")
+            r = (x - bw / 2, lo + bw, x + bw / 2, hi - bw)
+        else:
+            key = ("y", round(y, 2), name)
+            lo, hi = g_extent(xs, ys, cells, x, y, "x")
+            r = (lo + bw, y - bw / 2, hi - bw, y + bw / 2)
+        if key not in seen and r[2] > r[0] and r[3] > r[1]:
+            seen.add(key)
+            out.append(rr(r))
+    return out
+
+
+def g_extent(xs, ys, cells, x, y, axis):
+    """The union's extent through (x, y) along an axis."""
+    i = bisect.bisect_right(xs, x) - 1
+    j = bisect.bisect_right(ys, y) - 1
+    if axis == "y":
+        lo = j
+        while (i, lo - 1) in cells:
+            lo -= 1
+        hi = j
+        while (i, hi + 1) in cells:
+            hi += 1
+        return ys[lo], ys[hi + 1]
+    lo = i
+    while (lo - 1, j) in cells:
+        lo -= 1
+    hi = i
+    while (hi + 1, j) in cells:
+        hi += 1
+    return xs[lo], xs[hi + 1]
+
+
+def g_span_check(cols):
+    """Per deck rect: the longest stretch along it with no column, measured between its columns and
+    its ends (an end on another deck rect or a tower face counts as held)."""
+    worst = []
+    towers = list(tower_rects().values())
+    for name, r, _ in DECK:
+        along_x = (r[2] - r[0]) >= (r[3] - r[1])
+        a0, a1 = (r[0], r[2]) if along_x else (r[1], r[3])
+        pts = sorted({(c[0] if along_x else c[1]) for c in cols if contains(r, c[0], c[1])})
+        ends = []
+        for a in (a0, a1):
+            probe = [(a, (r[1] + r[3]) / 2) if along_x else ((r[0] + r[2]) / 2, a)]
+            held = any(contains(grow(t, 0.01), *probe[0]) for t in towers) or \
+                any(n != name and contains(grow(d, 0.01), *probe[0]) for n, d, _ in DECK)
+            ends.append(a if held else None)
+        xs = [e for e in ends if e is not None] + pts
+        if len(xs) < 2:
+            worst.append((name, math.inf))
+            continue
+        xs.sort()
+        gaps = [b - a for a, b in zip(xs, xs[1:])]
+        free = [a - a0 for a in xs[:1] if ends[0] is None] + [a1 - xs[-1]] * (ends[1] is None)
+        worst.append((name, max(gaps + [2 * f for f in free])))
+    return worst
+
+
+# --- the market, the pool, the transit stop -------------------------------------------------
+def g_market():
+    """The sunken market: floor, retaining walls (cut where the stairs arrive), unit side walls, the
+    ceiling under the plaza over the units, the street-level guard round the opening, the stalls."""
+    M = G["market"]
+    x0, y0, x1, y1 = PIT
+    w = M["wall"]
+    ceil = ROAD_Z - G["ground_t"]
+    walls = []
+    for r, top in (((x0, y1 - w, x1, y1), 0), ((x0, y0, x1, y0 + w), 0),
+                   ((x0, y0 + w, x0 + w, y1 - w), ceil), ((x1 - w, y0 + w, x1, y1 - w), ceil)):
+        cuts = [st[1] for st in STAIRS if st[3] == "sunken" and overlaps(st[1], r)]
+        for q in subtract(r, cuts):
+            # under the plaza's slab the wall stops at the ceiling; along the open market it rises to the street
+            for part in subtract(q, [SUNKEN]):
+                walls.append(rr(part) + [ceil])
+            if overlaps(q, SUNKEN):
+                walls.append(rr(inter(q, SUNKEN)) + [top])
+    units = []
+    for u in MARKET_UNITS:
+        u = (u[0], u[1], u[2], u[3])
+        uw = M["unit_wall"]
+        units.append(rr((u[0], u[1], u[2], u[1] + uw)))
+        units.append(rr((u[0], u[3] - uw, u[2], u[3])))
+    ceilings = [rr(q) for q in subtract(PIT, [SUNKEN])]
+    # the guard round the opening, on the slab outside it, open where the stairs arrive
+    gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
+    o = grow(SUNKEN, gw / 2)
+    ring = [(o[0], o[1]), (o[2], o[1]), (o[2], o[3]), (o[0], o[3])]
+    gaps = []
+    for st in STAIRS:
+        if st[3] == "sunken":
+            r = st[1]
+            gaps.append((r[0] + gw / 2, r[2] - gw / 2, "S" if st[2] == "S" else "N"))
+    runs = []
+    # the ring starts at the north-west corner and runs clockwise as one open run per stretch
+    north = [g for g in gaps if g[2] == "N"]
+    south = [g for g in gaps if g[2] == "S"]
+    seq = [(o[0], o[3])]
+    for a, b, _ in sorted(north):
+        seq.append((a, o[3]))
+        runs.append(seq)
+        seq = [(b, o[3])]
+    seq += [(o[2], o[3]), (o[2], o[1])]
+    for a, b, _ in sorted(south, reverse=True):
+        seq.append((b, o[1]))
+        runs.append(seq)
+        seq = [(a, o[1])]
+    seq += [(o[0], o[1])]
+    # join the last stretch to the first through the north-west corner
+    runs[0] = seq + runs[0]
+    guards = [dict(closed=False, pts=[[round(v, 3) for v in p] for p in q], start="arrival", finish="arrival")
+              for q in runs]
+    stalls = [rr(r) for r in STALLS]
+    return dict(walls=walls, units=units, ceilings=ceilings, floor=rr(PIT), guards=guards, stalls=stalls,
+                ceiling_z=ceil)
+
+
+# --- street furniture ------------------------------------------------------------------------
+def g_furniture(bld, esc, cols):
+    """Lamps, trees, benches, bins, bollards, planters and bike racks: plan points (FURNITURE's trees
+    and benches) plus the lamps on every sidewalk, benches and bins in the wide sidewalks' lamp slots,
+    bollard pairs at the crosswalk ends."""
+    plan = furniture()
+    # what this step adds on the walks: no plan point may stand on it
+    hard = [grow(e[0], 2) for e in esc.values()] + [(c[0] - 3, c[1] - 3, c[0] + 3, c[1] + 3) for c in cols]
+    hard += [grow(st[1], 2) for st in STAIRS] + [grow(SHELTER, 2)] + [grow(r, 2) for r in g_pavilions()]
+    avoid = [grow(r, 4) for nd in NODES.values() for _, r, _ in crosswalks(nd)]
+    avoid += [grow(SHELTER, 4)] + [grow(r, 6) for _, r in forecourts()] + [grow(FORECOURT, -1)] + hard
+    plan = [(k, p) for k, p in plan if not any(contains(a, *p) for a in hard)]
+    out = dict(tree=[], lamp=[], bench=[], bin=[], bollard=[], planter=[], rack=[])
+    for k, (x, y) in plan:
+        if k == "tree":
+            out["tree"].append([x, y])
+    # benches and bins in the wide sidewalks' lamp slots, facing the sidewalk (back to the road)
+    i = 0
+    for k, (x, y) in plan:
+        if k == "lamp":
+            b = [q for q in BLOCKS if contains(q["rect"], x, y)][0]["rect"]
+            side = min((abs(x - b[0]), "W"), (abs(x - b[2]), "E"), (abs(y - b[1]), "S"), (abs(y - b[3]), "N"))[1]
+            face = dict(W=(1, 0), E=(-1, 0), S=(0, 1), N=(0, -1))[side]
+            out["bench" if i % 2 == 0 else "bin"].append([x, y, face[0], face[1]])
+            i += 1
+        if k == "bench":
+            face = (0, 1) if contains(POCKET_PARK, x, y) else (0, -1)
+            out["bench"].append([x, y, face[0], face[1]])
+    # lamps along every block side's furniture line, outside the fillets
+    line = (G["curb_w"] + G["fz"]) / 2
+    L = G["lamp"]
+    for b in BLOCKS:
+        x0, y0, x1, y1 = b["rect"]
+        for side, sw in b["sw"].items():
+            if not sw:
+                continue
+            wide = sw >= 12
+            step = 2 * FURNITURE_STEP["tree"] if wide else L["step"]
+            first = 14 + FURNITURE_STEP["tree"] / 2 if wide else FILLET + L["step"] / 2
+            if side in "SN":
+                a0, a1, fixed = x0, x1, (y0 + line if side == "S" else y1 - line)
+            else:
+                a0, a1, fixed = y0, y1, (x0 + line if side == "W" else x1 - line)
+            face = dict(S=(0, 1), N=(0, -1), W=(1, 0), E=(-1, 0))[side]
+            a = a0 + first
+            while a <= a1 - FILLET:
+                x, y = (a, fixed) if side in "SN" else (fixed, a)
+                if not any(contains(q, x, y) for q in avoid) and not any(math.dist((x, y), t) < 4 for t in out["tree"]):
+                    out["lamp"].append([round(x, 2), round(y, 2), face[0], face[1]])
+                a += step
+    for side, r in edge_strips().items():
+        horizontal = side in "NS"
+        a0, a1 = (r[0], r[2]) if horizontal else (r[1], r[3])
+        face = dict(N=(0, 1), S=(0, -1), W=(-1, 0), E=(1, 0))[side]     # the street side of an edge strip
+        fixed = (r[1] + line if side == "N" else r[3] - line) if horizontal else (r[2] - line if side == "W" else r[0] + line)
+        a = a0 + L["edge_step"] / 2
+        while a <= a1:
+            x, y = (a, fixed) if horizontal else (fixed, a)
+            if not any(contains(q, x, y) for q in avoid):
+                out["lamp"].append([round(x, 2), round(y, 2), -face[0], -face[1]])
+            a += L["edge_step"]
+    # bollards: a pair at each crosswalk end, on the crosswalk's two edges, just behind the curb
+    Bo = G["bollard"]
+    for nd in NODES.values():
+        b = nd["box"]
+        for leg, r, _ in crosswalks(nd):
+            for end in (-1, 1):
+                for edge in (0, 1):
+                    if leg in "NS":
+                        y = r[1] if edge == 0 else r[3]
+                        x = b[2] if end > 0 else b[0]
+                        d = 0
+                        while g_depth(x + end * d, y) < G["curb_w"] + Bo["r"] + G["pole_set"] and d < FILLET:
+                            d += 0.5
+                        p = (x + end * d, y)
+                    else:
+                        x = r[0] if edge == 0 else r[2]
+                        y = b[3] if end > 0 else b[1]
+                        d = 0
+                        while g_depth(x, y + end * d) < G["curb_w"] + Bo["r"] + G["pole_set"] and d < FILLET:
+                            d += 0.5
+                        p = (x, y + end * d)
+                    if d < FILLET:
+                        out["bollard"].append([round(p[0], 2), round(p[1], 2)])
+    # planters flank each near tower's forecourt at the lobby; a bike rack on each forecourt
+    Pl = G["planter"]
+    off = DETAIL_BUILDINGS["lobby"]["proj"] + Pl["l"]       # past the lobby pavilion
+    for n, r in forecourts():
+        lx, ly = lobby_point(n)
+        dx, dy = dict(N=(0, 1), S=(0, -1), E=(1, 0), W=(-1, 0))[LOBBY_FACE[n]]   # out from the lobby face
+        if dx == 0:
+            yy = ly + dy * off
+            for xx in (r[0] + Pl["w"], r[2] - Pl["w"]):
+                out["planter"].append([round(xx, 2), round(yy, 2), 0, 1])
+            out["rack"].append([round(r[0] + Pl["w"], 2), round(ly + dy * (off + Pl["l"]), 2), 0, 1])
+        else:
+            xx = lx + dx * off
+            for yy in (r[1] + Pl["w"], r[3] - Pl["w"]):
+                out["planter"].append([round(xx, 2), round(yy, 2), 1, 0])
+            out["rack"].append([round(lx + dx * (off + Pl["l"]), 2), round(r[1] + Pl["w"], 2), 1, 0])
+    out["rack"].append([SHELTER[0] - G["rack"]["l"], (SHELTER[1] + SHELTER[3]) / 2, 1, 0])
+    out["bin"].append([SHELTER[2] + G["bin"]["w"] * 2, (SHELTER[1] + SHELTER[3]) / 2, 0, -1])
+    return out
+
+
+# --- step A's checks and export ---------------------------------------------------------------
+_GROUND = {}
+
+
+def g_all(bld):
+    if not _GROUND:
+        esc = g_escalators(bld)
+        deck = g_deck(esc, bld)
+        arrows = g_arrow_legs()
+        nodes = {}
+        for nd in NODES.values():
+            sig = g_signals(nd, arrows)
+            nodes[nd["id"]] = dict(stops=g_stop_lines(nd), zebras=g_zebras(nd), **sig)
+        _GROUND.update(regions=g_regions(), lines=g_markings(), nodes=nodes, esc=esc, deck=deck,
+                       market=g_market(), furniture=g_furniture(bld, esc, deck["cols"]),
+                       plates=g_ground_plates())
+    return _GROUND
+
+
+def check_ground(bld):
+    print("\n6. the ground (step A: District.luau)")
+    g = g_all(bld)
+    ok = True
+    roads = list(roadways().values())
+    lanes = []
+    for r in roads:
+        lanes += subtract(r, [grow(m, -G["curb_w"]) for m in medians() if overlaps(m, r)])
+    walks = [c for nd in NODES.values() for _, c, _ in crosswalks(nd)] + [nd["box"] for nd in NODES.values()]
+    bad = [c for c in g["deck"]["cols"]
+           if any(overlaps(grow((c[0], c[1], c[0], c[1]), G["col_r"]), q) for q in lanes + walks)]
+    ok &= report(not bad, f"{len(g['deck']['cols'])} deck columns: none in a lane, a node or a crosswalk" +
+                 ("" if not bad else f": {bad[:4]}"))
+    spans = g_span_check(g["deck"]["cols"])
+    worst = max(spans, key=lambda q: q[1])
+    ok &= report(worst[1] <= G["span_max"], f"longest free deck span {worst[1]:.0f} ({worst[0]}), at most {G['span_max']}")
+    missing = [k for k in ESCALATORS if k not in g["esc"]]
+    ok &= report(not missing, f"an escalator for each of {', '.join(ESCALATORS)} (landing on the deck, clear of "
+                 f"roads, sidewalks, lots, stairs and walker routes)" + ("" if not missing else f": none for {missing}"))
+    unsig = [(k, n["missing"]) for k, n in g["nodes"].items() if n["missing"]]
+    ok &= report(not unsig, "every approach of every node has its car heads" + ("" if not unsig else f": {unsig}"))
+    big = [r for r in g["plates"] if max(r[2] - r[0], r[3] - r[1]) > G["max_part"]]
+    ok &= report(not big, f"{len(g['plates'])} ground plates, none over {G['max_part']}")
+    walk_len = sum(max(r[2] - r[0], r[3] - r[1]) for _, r in sidewalk_rects())
+    nl = len(g["furniture"]["lamp"])
+    print(f"    street lamps: {nl} (one per {walk_len / nl:.0f} of block sidewalk; edge strips at {G['lamp']['edge_step']})")
+    print(f"    escalators: " + ", ".join(f"{k} {v[0]} up {v[1]}" for k, v in g["esc"].items()))
+    under = [n for n, r in [(st[0], st[1]) for st in STAIRS] + [(k + " escalator", v[0]) for k, v in g["esc"].items()]
+             if any(overlaps(r, d) for _, d, _ in DECK)]
+    ok &= report(not under, "no stair or escalator reaches under a deck span (each meets its deck edge flush)" +
+                 ("" if not under else ": " + ", ".join(under)))
+    pav = [k for k, pts in g["furniture"].items() for q in pts if any(contains(r, q[0], q[1]) for r in g_pavilions())]
+    pav += ["column" for c in g["deck"]["cols"] if any(contains(grow(r, G["col_r"]), c[0], c[1]) for r in g_pavilions())]
+    ok &= report(not pav, "nothing of the ground stands in a street lobby pavilion (step B's)" +
+                 ("" if not pav else ": " + ", ".join(pav)))
+    return ok
+
+
+def g_export(bld):
+    g = g_all(bld)
+
+    def run(r):
+        d = dict(closed=r.get("closed", False), pts=[[round(v, 3) for v in p] for p in r["pts"]])
+        for k in ("start", "finish"):
+            if r.get(k):
+                d[k] = r[k]
+        return d
+    regions = {}
+    for k, reg in g["regions"].items():
+        regions[k] = dict(slabs=[rr(r) + [f] for r, f in reg["slabs"]],
+                          fills=[[[round(v, 3) for v in p] for p in f] for f in reg["fills"]],
+                          curbs=[run(r) for r in reg["curbs"]],
+                          aprons=[[[round(v, 3) for v in p] for p in a] for a in reg["aprons"]])
+    lines = {k: dict(solid=[q + [c] for q, c in v["solid"]], dashed=[q + [a] for q, a in v["dashed"]],
+                     drains=v["drains"]) for k, v in g["lines"].items()}
+    nodes = {}
+    for k, n in g["nodes"].items():
+        poles = []
+        for q in n["poles"]:
+            heads = [[h["kind"]] + h["at"] + h["face"] + h["along"] + [h["approach"], h["phase"], h["lamps"], h["arrow"]]
+                     for h in q["heads"]]
+            blades = [b["at"] + b["along"] + b["face"] + [b["street"]] for b in q["blades"]]
+            arms = [a["to"] + [a["z"]] for a in q["arms"]]
+            poles.append(dict(at=q["at"], arms=arms, heads=heads, blades=blades))
+        nodes[k] = dict(stops=[s["rect"] + [s["leg"]] for s in n["stops"]],
+                        zebras=[z["rect"] + [z["along"]] for z in n["zebras"]], poles=poles, cabinet=n["cabinet"] or [])
+    return dict(
+        # rows: heads {kind, x, y, z, face x, y, along x, y, approach, phase, lamps, arrow}; blades {x, y, z,
+        # along x, y, face x, y, street}; arms {to x, y, z}; stops and zebras {x0, y0, x1, y1, leg or along};
+        # slabs {x0, y0, x1, y1, finish}; lines {x0, y0, x1, y1, colour or axis}; cols {x, y, span, axis};
+        # furniture {x, y, face x, y}
+        D=DETAIL_GROUND, road_z=ROAD_Z, plate_t=G["plate_t"], unit_ceiling_z=g["market"]["ceiling_z"],
+        plates=[rr(r) for r in g["plates"]], pit=rr(PIT),
+        edges={k: [rr(r) for r in v] for k, v in g_edge_rows().items()},
+        regions=regions, lines=lines, nodes=nodes,
+        deck=dict(slabs=g["deck"]["slabs"], guards=[run(r) for r in g["deck"]["guards"]], beams=g["deck"]["beams"],
+                  cols=g["deck"]["cols"], cross=g["deck"]["cross"]),
+        escalators=[dict(stair=k, rect=list(v[0]), high=v[1]) for k, v in g["esc"].items()],
+        market={k: v for k, v in g["market"].items() if k != "ceiling_z"},
+        pool=dict(rect=rr(POOL)), shelter=dict(rect=rr(SHELTER)),
+        furniture=g["furniture"], bands=g_bands(),
+    )
+
+
+def g_bands():
+    """Sidewalk bands by model: the dark-sett furniture band along each curb (from the curb's inner face
+    to fz) between the fillets, and joint bands across the rest of the sidewalk every band_step."""
+    out = {}
+    w, fz, bw = G["curb_w"], G["fz"], G["band_w"]
+
+    def side_bands(rect, side, sw, corner0, corner1):
+        """The bands of one sidewalk: side is the block's side it runs along (its curb's side)."""
+        x0, y0, x1, y1 = rect
+        horizontal = side in "SN"
+        a0, a1 = (x0, x1) if horizontal else (y0, y1)
+        a0, a1 = a0 + corner0, a1 - corner1
+        e = dict(S=y0, N=y1, W=x0, E=x1)[side]
+        sg = 1 if side in "SW" else -1
+        f0, f1 = sorted((e + sg * w, e + sg * fz))
+        j0, j1 = sorted((e + sg * fz, e + sg * sw))
+
+        def rect_of(a, b, c, d):
+            return (a, c, b, d) if horizontal else (c, a, d, b)
+        rects = [rect_of(a0, a1, f0, f1)]
+        n = int((a1 - a0) // G["band_step"])
+        for k in range(1, n + 1):
+            c = a0 + (a1 - a0) * k / (n + 1)
+            rects.append(rect_of(c - bw / 2, c + bw / 2, j0, j1))
+        return rects
+
+    for b in BLOCKS:
+        r = b["rect"]
+        bands = []
+        for side, sw in b["sw"].items():
+            if not sw or b[dict(W="w", S="s", E="e", N="n")[side]] is None:
+                continue
+            ends = []
+            for k in (0, 1):
+                if side in "SN":
+                    cx = r[0] if k == 0 else r[2]
+                    cy = r[1] if side == "S" else r[3]
+                else:
+                    cx = r[0] if side == "W" else r[2]
+                    cy = r[1] if k == 0 else r[3]
+                ends.append(FILLET if g_corner_kind(cx, cy) else 0)
+            bands += side_bands(r, side, sw, ends[0], ends[1])
+        out["Block_" + b["id"]] = [rr(q) for q in bands if q[2] - q[0] > 1e-6 and q[3] - q[1] > 1e-6]
+    for side, r in edge_strips().items():
+        street_side = dict(W="E", N="S", E="W", S="N")[side]
+        out["Edge_" + side] = [rr(q) for q in side_bands(r, street_side, EDGE_SIDEWALK, 0, 0)]
+    return out
+
+
+# ======================================================================================
 # part estimate
 # ======================================================================================
 PARTS = dict(
@@ -2227,13 +4172,22 @@ def export_luau(path_out, bld, furn):
         SHOPS=[dict(kind=b["shop"]["kind"], rect=rr(b["shop"]["rect"]), door=rr(b["shop"]["door"]), front=b["front"],
                     level=b["level"], building=i + 1) for i, b in enumerate(bld) if b.get("shop")],
         STOREY=dict(ground=GROUND_STOREY, upper=FLOOR),
+        DETAIL_BUILDINGS=DETAIL_BUILDINGS,
+        DETAIL_SHOPS=DETAIL_SHOPS,
+        KEEPERS={n: dict(at=rr(k["at"]), faces=rr(k["faces"]), level=k["level"], z=r1(float(k["z"])),
+                         counter={q: (r1(float(v)) if q != "wall" else v) for q, v in k["counter"].items()})
+                 for n, k in shop_keepers(bld).items()},
+        TRIM_BACK=TRIM_BACK,
+        REACH=REACH,
         FURNITURE={k: [rr(p) for q, p in furn if q == k] for k in sorted({q for q, _ in furn})},
         CAR_TYPES={k: dict(len=v["len"], wid=v["wid"], h=v["h"]) for k, v in CAR_TYPES.items()},
         MOTION=dict(accel=ACCEL, decel=DECEL, follow_lag=FOLLOW_LAG, rest_gap=REST_GAP, overhang=list(OVERHANG)),
         LOOPS=loops,
         CARS=car_list,
+        TRAFFIC=traffic_export(),
         WALK=dict(speed=WALK_SPEED, per_route=WALKERS_PER_ROUTE,
                   routes=[dict(name=n, pts=[[r1(float(x)), r1(float(y)), lv] for x, y, lv in pts]) for n, pts in ped_routes()]),
+        GROUND=g_export(bld),
     )
     lines = ["-- Generated by studio/context/district_plan.py (the source of truth for the ground",
              "-- district; it prints the checks and draws the plan). Do not edit; change the script",
@@ -2275,6 +4229,9 @@ def main():
     ok &= check_peds(pieces)
     ok &= check_traffic()
     ok &= check_clearance()
+    ok &= check_ground(bld)
+    ok &= check_car_kit()
+    ok &= check_keepers(bld)
     est = estimate(bld, furn)
     nb = len([b for b in bld if b["tag"] != "edge"])
     ne = len([b for b in bld if b["tag"] == "edge"])
@@ -2287,7 +4244,9 @@ def main():
     print(f"    {'total':40} {total:8.0f}   (b1's district budget 50,000-70,000)")
     print("\nchecks", "PASS" if ok else "FAIL")
     for arg in sys.argv[1:]:
-        if arg.endswith(".svg"):
+        if arg == "--car-samples":
+            print("\n".join(car_samples()))
+        elif arg.endswith(".svg"):
             Path(arg).write_text(svg(bld, furn, pieces, seen), encoding="utf-8")
         elif arg.endswith(".luau"):
             size = export_luau(arg, bld, furn)

@@ -117,6 +117,18 @@
       "DalbitContext": {
         "$className": "Folder",
         "$ignoreUnknownInstances": true,
+        "CarModel": {
+          "$path": "studio/context/CarModel.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "CarMotion": {
+          "$path": "studio/context/CarMotion.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": true
+          },
+          "$ignoreUnknownInstances": true
+        },
         "Context": {
           "$path": "studio/context/Context.luau",
           "$ignoreUnknownInstances": true
@@ -125,12 +137,40 @@
           "$path": "studio/context/ContextPlan.luau",
           "$ignoreUnknownInstances": true
         },
+        "District": {
+          "$path": "studio/context/District.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "DistrictPlan": {
+          "$path": "studio/context/DistrictPlan.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Shophouse": {
+          "$path": "studio/context/Shophouse.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "Shops": {
+          "$path": "studio/context/Shops.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "SkyGarden": {
+          "$path": "studio/context/SkyGarden.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "SkyGardenPlan": {
+          "$path": "studio/context/SkyGardenPlan.luau",
+          "$ignoreUnknownInstances": true
+        },
         "TaxiMotion": {
           "$path": "studio/context/TaxiMotion.client.luau",
           "$properties": {
             "RunContext": "Client",
             "Disabled": true
           },
+          "$ignoreUnknownInstances": true
+        },
+        "Traffic": {
+          "$path": "studio/context/Traffic.luau",
           "$ignoreUnknownInstances": true
         }
       },

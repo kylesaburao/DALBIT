@@ -286,6 +286,12 @@ Kit.Light = {
 	Fireplace = { class = "PointLight", Color = Kit.LightColorEmber, Brightness = 1.2, Range = 10 },
 }
 
+-- phase 5o step A: the ground district's street lamps (District.luau), a pool on the walk under each head: from a 14
+-- high head (DETAIL_GROUND lamp.h) Range 20 reaches the paving with margin and the wide cone spreads about the
+-- 40-stud lamp spacing; a lobby ceiling's brightness. No shadows: the sun and the towers cast the street's.
+Kit.Light.StreetLamp = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 20, Angle = 120,
+	Shadows = false }
+
 -- The shared client motion script (Build.Ambient, item 19.4; README section 13): its CollectionService tags and its
 -- values, which Build.motion sets as attributes on the script. Slow and small. Starting values, confirmed in Play.
 Kit.Motion = {
@@ -2774,13 +2780,17 @@ local okContext, ContextPlan = pcall(function()
 	return require(game:GetService("ServerStorage"):FindFirstChild("DalbitContext"):FindFirstChild("ContextPlan"))
 end)
 if okContext then
-	-- the street lobby at the ground (5o's district build gives its lobby path)
-	Kit.Lifts.Floors.G = { z = ContextPlan.GROUND_Z, ko = "거리", en = "STREET" }
+	-- the street lobby at the ground: the G lift lobby in Dalbit's G hall (Shophouse.hall builds it with Core.floor
+	-- into the district's Block_DALBIT; the path resolves under Workspace), its tiles' top a floor finish above the
+	-- street's slab, as the other floors' z are their finished floors
+	Kit.Lifts.Floors.G = { z = ContextPlan.GROUND_Z + Kit.Detail.FINISH_T,
+		lobby = "DalbitDistrict.Block_DALBIT.CoreG.LiftLobby", ko = "거리", en = "STREET" }
 	-- the Sky Garden on JunctionAbove's deck: the sky junction repeats OWN.junction_gap above Dalbit's deck top
-	-- (Context.ownTower), and its floor is the top of its deck, as thick as Dalbit's (Z_DECK_TOP - Z_SOFFIT); 5o's Sky
-	-- Garden build gives its lobby path
-	Kit.Lifts.Floors["181"] = { z = Plan.Z_DECK_TOP + ContextPlan.OWN.junction_gap + Plan.Z_DECK_TOP - Plan.Z_SOFFIT,
-		ko = "하늘정원", en = "SKY GARDEN" }
+	-- (Context.ownTower), its deck as thick as Dalbit's (Z_DECK_TOP - Z_SOFFIT), and its finished floor a floor finish
+	-- on the deck (SkyGardenPlan.Z). The 181 lift lobby: SkyGarden.build's Core181 (Core.floor) inside the SkyGarden
+	-- model, which Workspace.DalbitContext holds (the path resolves under Workspace)
+	Kit.Lifts.Floors["181"] = { z = Plan.Z_DECK_TOP + ContextPlan.OWN.junction_gap + Plan.Z_DECK_TOP - Plan.Z_SOFFIT
+		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN" }
 end
 -- each floor's counter number: its key as a number, the street's GroundN
 for key, f in Kit.Lifts.Floors do
@@ -2789,6 +2799,30 @@ end
 -- the cab's ceiling light, on its Glow diffuser: the lobby ceiling's, so the cab reads as lit as the lobby it opens
 -- onto (its Range reaches the floor from the lobby's taller ceiling, so from the cab's too)
 Kit.Light.LiftCar = table.clone(Kit.Light.LobbyCeiling)
+
+-- The Sky Garden (phase 5o, SkyGarden.luau): dusk light, warm, dim and short. About 30 fixtures in all.
+-- a bollard's lens beside a walk: a pool on the paving about a walk wide; too small to throw a shadow worth its cost
+Kit.Light.GardenBollard = { class = "PointLight", Brightness = 0.6, Range = 10, Shadows = false }
+-- the lit slot in a flight's first riser, shining down the flight (the face is the riser's): the treads and the foot
+Kit.Light.GardenStep = { class = "SurfaceLight", Brightness = 0.5, Range = 6, Angle = 120, Shadows = false }
+-- a paper lantern in the jeongja: the maru and the posts, with their shadows on the plinth
+Kit.Light.GardenLantern = { class = "PointLight", Brightness = 0.8, Range = 14 }
+-- a feature pine's uplight at its foot, up into the canopy (Range reaches the tallest pine's top), with shadows
+Kit.Light.GardenUplight = { class = "SpotLight", Face = Enum.NormalId.Top, Brightness = 1, Range = 36, Angle = 40 }
+
+-- The district's six enterable shops (phase 5o, Shops.luau): warm and short, three lights a shop.
+-- a shop's ceiling downlight (Fitout.downlight): Range 16 reaches the floor from the 14-stud shop ceiling (the tea
+-- shop's 11.5) with margin; half a HwaDown, as a small lit room needs no more; shadows on (fittings stand under it)
+Kit.Light.ShopDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 0.5, Range = 16, Angle = 90 }
+-- the Glow back of a fridge or a flower chiller (its face the one toward the room): the goods and the aisle in front;
+-- a backlit panel, so no shadows
+Kit.Light.ShopCase = { class = "SurfaceLight", Brightness = 0.6, Range = 6, Shadows = false }
+-- a fabric lantern (the noodle bar's three, the tea counter's, the reading nook's): a lamp's reach (Kit.Light.Lamp),
+-- dimmer, with shadows off the bar, the cushions and the chair
+Kit.Light.ShopLantern = { class = "PointLight", Brightness = 0.8, Range = 8 }
+-- the phone repair's bench lamp: a narrow pool on the work mat under it, no shadows
+Kit.Light.ShopTask = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 6, Angle = 60,
+	Shadows = false }
 
 -- The ground pedestrians (phase 5o, b4's; studio/streets; brief 15 §1d): values only. Their routes, crossings, levels,
 -- signal schedule, walking speed and count are DistrictPlan's (studio/context/district_plan.py), read as they are; their
