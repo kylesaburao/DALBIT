@@ -1325,3 +1325,39 @@ Brief `docs/prompts/13-atmosphere-prep.md` (offline stage; the answers in its §
 - **One club box** (b3's call, confirmed by the director): `Kit.clubBox()`, from the dance pit's floor to the lower ceiling inside the club's walls, is ClubMuffle's Inside box and ClubLife's `ClubMin..ClubMax`. ClubMuffle's own box had run from the lower floor's level (Y 0) to the main floor's (Y 20), so a camera on the pit floor (Y −2) read as outside the club (bug 3's dance-floor case).
 - **UMBRA's bookcase door into ECLIPSE** joins the flush door in ClubMuffle (b3's call, confirmed): each door serves the listeners beyond the club-box face its hinge is in, so UMBRA hears the set Open while that bookcase is open.
 - **NPC sound with 6a (b4):** 5d owns the walla beds, kitchen bustle, grill sizzle and footsteps (NPC footsteps by the tag `DalbitNpc`); 6a sets a `WallaLevel` attribute (0..1) on each walla zone's `Sound_<zone>` from its seated count, and owns its NPCs' one-shots (host greeting, kitchen calls). Pending the user's round 3.
+
+## NPCs (2026-10-30, phase 6a builder session b4, offline stage)
+
+Brief: `docs/prompts/14-npcs-prep.md`; the user's answers came through the director in four rounds (brief 14 §5). "(rec)" marks the recommended option, **against rec** the user choosing otherwise. Record: `docs/detail-notes/6a/README.md`.
+
+| # | Question | Options | Decision | Status |
+|---|---|---|---|---|
+| 6a-1 | Customers as parties or individuals | Parties of 1–6 (rec) / individuals | **Parties of 1–6**, seated together at one table, eating, paying and leaving together; some go on to UMBRA or ECLIPSE (the brand's evening) (rec) | Current |
+| 6a-2 | How the NPC count gives way to players | Seat reserve (rec) / 36 less 2 per player | **Seat reserve** (rec): every zone keeps `FreeTablesFloor` tables free; customers at most `Cap` and the seats less `SeatsPerPlayer` per player; parties over it finish early, pay and walk out; nobody vanishes in view | Current |
+| 6a-3 | The host | Greet only (rec) / escort | **Greet only** (rec): the host bows to each party at the desk; the party walks itself to its table | Current |
+| 6a-4 | Eating, chatting, staff animations | ~10 through the 6e pipeline (rec) / built-in only | **11 keyframed animations** (rec), upper body only, uploaded by the user under the group: Eat, Drink, Chat, Laugh, Toast, Grill, Bow, Cook, Pour, CarryTray, Tablet (ids in `Kit.Npc.Anim`) | Current |
+| 6a-5 | Arriving and leaving by lift | Doors open (rec) / appear by the doors | **The doors open** (rec): parties arrive on their first venue's floor, use the stair between venues, leave by lift from the floor they are on. Built as a stub behind b1's lift interface (6a-20) | Current |
+| 6a-6 | Staff roster | About 17 (rec) / about 9 / other | **About 17** (rec): host; 4 main-floor servers; 2 lower HWA servers fetching from the service lift; 2 cooks and the pass; bartenders at the glass bar, UMBRA and ECLIPSE's service bar; a hall DJ (Hina stays in ECLIPSE); coat check, security and the VIP host | Current |
+| 6a-7 | Uniforms | By venue (rec) / all black / other | **By venue** (rec): HWA front of house black with a long charcoal apron, the host in a black suit; the kitchen in white chef coats; UMBRA's bartender a black waistcoat over a white shirt; ECLIPSE all black, security in a black suit; no logos | Current |
+| 6a-8 | Customer looks | Curated pool of ~40 (rec) / random generator | **A curated pool of 40** (rec), smart-casual evening wear, each used by one NPC at a time, each judged once from captures; all NPCs 1.2× (6e-17) | Current |
+| 6a-9 | The house thins as players arrive | One per player, at least 12 (rec) / two per player, at least 8 / none | **36 less one per player, never under 12** (rec), on top of the seat reserve | Current |
+| 6a-10 | Grill hoods at NPC tables | Keep (rec) / players only | **Hoods drop at NPC tables too** (rec) | Current |
+| 6a-11 | NPC speech | Gestures plus the host's line (rec) / customer bubbles / none | **Gestures, plus the host's bubble** "어서 오세요" over "Welcome to DALBIT" (rec) | Current |
+| 6a-12 | Staff and players before 6b | Host only (rec) / servers visit too / ignore | **Servers also visit seated players with the tablet**, a look only, no menu, **against rec** (host only); the host greets players too | Current |
+| 6a-13 | Which catalogue items count | Any Roblox-made item (rec) / free on sale only | **Any Roblox-made item**, priced, free or off sale (rec); no uploads, nothing third-party | Current |
+| 6a-14 | Pieces Roblox doesn't make (apron, chef coat, waistcoat) | Build from Parts (rec) / catalogue only / other | **Built from Parts, welded to the torso** (rec): the apron, the chef coat's front with its apron, the waistcoat (`Garments`); the rest from the catalogue | Current |
+| 6a-15 | Shoes | Add a shoe slot (rec) / none | **A shoe slot** (rec): dress shoes for staff and smarter customers, flats and sneakers for the rest; the club's looks unchanged | Current |
+| 6a-16 | Scope (the user) | — | 6a ends at built, gated NPCs; no 6b. Place order 5c2, 5j, 5c3, 5d, then 6a | Current |
+
+### Made while building (6a, the integrator's, reported to the director)
+
+- **Shared NPC modules** (6a-17): 6e's body, walking, looks and pit-spot code moved out of ClubLife unchanged into `ServerScriptService.DalbitNpcs` (NpcBody, NpcWalk, NpcLooks, ClubSpots), and one `Claims` registry for every NPC script's seats and pit spots, so house guests dance and sit beside the club's dancers; ClubLife's behaviour is re-gated in Play. The one ClubLife change: its floor rays also ignore `Workspace.DalbitHouse`.
+- **Pure logic, offline tests** (6a-18): the party machine, service queue, seating, population, staff and the runtime's rules are pure Luau with tests (run 27, seatgroups 18, life 22, looks 12), including a simulated three-hour evening.
+- **Agent radius per route** (6a-19): 2 on the aisles (6e), 1.5 into and out of UMBRA (U10), the stair at either (G1's ceiling is 5).
+- **Lift interface with 5o** (6a-20, agreed with b1, the director's call on the stub): 6a calls `ServerScriptService.DalbitLifts.Lifts` (`arrive`, `depart`, tickets with open, done and close); values in `Kit.Lifts`. The stub slides the existing doors client-side (LiftStub), since 6a may ship before 5o; 5o replaces the stub and deletes LiftStub. In the stub, departing guests vanish in the lobby once the doors shut.
+- **Swing doors** (6a-21): a walk into or out of UMBRA or ECLIPSE holds the three swing doors open (`HoldOpen`, as the pathfinding gate does), so the bookcases swing for NPCs and the club leaks while they pass. Reported to the user for a view.
+- **UMBRA service** (6a-22): the two lower servers also serve UMBRA's tables (the roster has no UMBRA server; its bartender keeps the bar).
+- **Seats NPCs don't use** (6a-23): `Kit.Npc.Zones` is an allow-list: the dining zones, terrace, east wing, lower HWA, UMBRA and ECLIPSE. The hall lounge, the garden, the lobbies, 5c2's Nook and HwaExtras are left to players. Player visits only where a server works (not ECLIPSE).
+- **Arrival floor** (6a-24): HWA parties arrive on the main floor and are greeted there, so a party seated in the lower private rooms walks the stair down; UMBRA and ECLIPSE parties arrive on the lower floor.
+- **Sound with 5d** (6a-25, agreed with b3): 6a sets `WallaLevel` on Sound_Dining, Sound_Hwa and Sound_Umbra from each zone's seated count; NPCs carry the tag `DalbitNpc` for 5d's footsteps.
+- **Review** (6a-26): an independent read-only review of the runtime found nine defects, all fixed: repeat evictions, evictions by passers-by, stragglers left standing, ClubLife's rays hitting house guests, a club seat claim released from a party-mate, a server stuck on an unreachable job (`JobCooldown`), a party stuck in Arrive (`ArriveLimit`), a failed rescan never retried, Visits where no server works.
