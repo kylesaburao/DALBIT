@@ -125,6 +125,9 @@
           },
           "$ignoreUnknownInstances": true
         }
+      },
+      "DalbitAnims": {
+        "$path": "studio/anim/out"
       }
     },
     "Workspace": {
@@ -137,6 +140,50 @@
           "Disabled": true
         },
         "$ignoreUnknownInstances": true
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$ignoreUnknownInstances": true,
+      "DalbitClub": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "ClubLife": {
+          "$path": "studio/club/ClubLife.server.luau",
+          "$properties": {
+            "RunContext": "Legacy",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "ClubLooks": {
+          "$path": "studio/club/ClubLooks.luau",
+          "$ignoreUnknownInstances": true
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$ignoreUnknownInstances": true,
+      "DalbitClub": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "ClubShake": {
+          "$path": "studio/club/ClubShake.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        },
+        "DanceHud": {
+          "$path": "studio/club/DanceHud.client.luau",
+          "$properties": {
+            "RunContext": "Client",
+            "Disabled": false
+          },
+          "$ignoreUnknownInstances": true
+        }
       }
     }
   }

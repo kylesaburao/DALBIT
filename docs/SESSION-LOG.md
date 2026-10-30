@@ -1429,3 +1429,10 @@ which is temporary. Git history starts from the documented end state.
 - **Open at the end of this record:** the director's review; brief 10 (ROADMAP 5p: the cleanup and
   the public preview); the user's published-client F9 check (187 shadowed lights);
   README §19's 5c1 items. Phase commit the "5c1: phase commit" commit.
+
+## 22. ECLIPSE life (phase 6e, 2026-10-29)
+- User: asked to discuss first, not build, how club NPCs, camera shake and dancing in ECLIPSE should work.
+- Claude interviewed the user in grilling rounds: NPC presence and the dance/sit cycle, seats, looks (8 women and 4 men, no twins, men's plaid replaced), Hina as DJ with loops and reactions, the 8 dances and free tempo, uploaded animations, player dancing, camera shake, NPC physics, name tags, default walk/idle/sit, and the schedule. Answers are in DECISIONS "ECLIPSE life".
+- User on the animations: "You construct the animations and provide them as assets for me to upload".
+- User: asked to expedite with up to 5 concurrent subagents, "Just focus on ship", no extreme long playtests; later allowed 3 more subagents, and said yes to this session holding the place.
+- Claude wrote brief 11 (`docs/prompts/11-eclipse-life.md`), added ROADMAP phase 6e, and ran the code, looks, animation, shake and HUD workstreams in parallel in the worktree on branch `6e-eclipse-life`.

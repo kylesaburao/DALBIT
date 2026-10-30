@@ -379,7 +379,7 @@ Kit.Detail = {
 	WORDMARK_W = 4.4,       -- dark-stone wordmark plate: width (fits the host desk front)
 	WORDMARK_H = 0.8,       -- plate height
 	WORDMARK_T = 0.1,       -- plate thickness, proud of the face it is fixed to
-	WORDMARK_TEXT = 0.44,   -- "달빛 · DALBIT" text height on the plate
+	WORDMARK_TEXT = 0.44,   -- "달빛 DALBIT" text height on the plate
 	WORDMARK_PPS = 50,      -- wordmark SurfaceGui pixels per stud: sharp text at close range
 	WORDMARK_LIGHT = 1,     -- wordmark SurfaceGui LightInfluence: the text is lit like the plate
 	WORDMARK_WASH_D = 0.6,  -- wordmark washer light (Kit.Light.WordmarkWash) out from the plate face
@@ -1376,5 +1376,130 @@ function Kit.chunk(name)
 		return m
 	end
 end
+
+-- ECLIPSE life (phase 6e, README section 14 "ECLIPSE LIFE"): the club's NPCs, camera shake and
+-- player dancing. ServerScriptService.DalbitClub.ClubLife reads this table at run time and
+-- publishes Client (and Anim as Anim_<Name>) as attributes of ReplicatedStorage.ClubLife.
+Kit.ClubLife = {
+	-- Roblox's default R15 animations (the player Animate script's own), load-tested in DALBIT's
+	-- Play on 2026-10-29 (Length > 0), for the NPCs' walk, idle and sit
+	Default = {
+		Walk = 507777826,
+		Idle = 507766666,
+		Sit = 2506281703,
+	},
+	-- the uploaded animations (built by studio/anim/build_anims.py, uploaded by the user under the
+	-- group that owns DALBIT); 0 = not uploaded yet, and that track is skipped
+	Anim = {
+		Bounce = 0,      -- easy groove
+		TwoStep = 0,     -- easy groove
+		ArmSway = 0,     -- easy groove
+		FistPump = 0,    -- energetic
+		Shuffle = 0,     -- energetic
+		Jump = 0,        -- energetic
+		Spin = 0,        -- showy
+		HandsUpWave = 0, -- showy
+		DjDecks = 0,     -- Hina: hands on the decks, head nod (loop)
+		DjHeadphone = 0, -- Hina: a headphone cup pressed to one ear (loop)
+		DjHandsUp = 0,   -- Hina: hands up, then back to the decks (loop; also once on each drop)
+		DjPoint = 0,     -- Hina: points at the crowd (once)
+		DjWave = 0,      -- Hina: waves to the crowd (once)
+	},
+	-- the crowd (ClubLife, on the server)
+	Dancers = 12,               -- the club's dancers (the user's looks: 8 women, 4 men)
+	NpcScale = 1.2,             -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
+	DanceTime = { 120, 240 },   -- seconds per dance stint (the user: 2 to 4 minutes)
+	SitTime = { 60, 120 },      -- seconds per sit (the user: 1 to 2 minutes)
+	StartDancing = 2 / 3,       -- the share dancing at start (the user: about two thirds)
+	StartMin = 10,              -- seconds left at least at start, so nobody leaves at once
+	SpotSpacing = 4,            -- the grid between pit spots: a body width (about 2) plus elbow room
+	SpotInset = 2,              -- pit spots keep this far in from the pit floor's edge
+	SpotReach = 1.5,            -- arrived at a spot within this
+	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
+	WalkSpeed = 8,              -- a stroll, slower than a player
+	WalkAnimRef = 8,            -- the speed the default walk's stride matches
+	MovingSpeed = 0.5,          -- above this speed the walk plays
+	Tick = 0.2,                 -- seconds between crowd updates
+	WaypointReach = 2,          -- the next waypoint within this
+	ProgressMin = 1,            -- studs gained that count as progress
+	BlockedTime = 3,            -- seconds without progress before a re-plan
+	Replans = 2,                -- re-plans before trying another seat or spot
+	TargetTries = 3,            -- seats or spots tried before the reset
+	WalkTimeout = 45,           -- seconds a walk may take before the reset onto its goal
+	SeatChoice = 6,             -- a random pick among this many nearest free seats
+	ApproachGap = 1.5,          -- stand this far past a seat's edge to sit
+	SitReach = 2.5,             -- sit within this of the approach point
+	FloorProbe = 6,             -- the floor raycast's depth under an approach point
+	StandTime = 1.5,            -- seconds to step back off a seat
+	AvoidRadius = 4,            -- a player closer than this ahead is walked round
+	AvoidCone = 0.3,            -- the dot product over which a player counts as ahead
+	AvoidStep = 3,              -- the sidestep round a player
+	ShoveRadius = 2.5,          -- a player this close to a dancer makes it shuffle aside
+	ShuffleStep = 1.5,          -- the shuffle's step
+	ShuffleTime = 1,            -- seconds the shuffle walks
+	ShuffleCooldown = 3,        -- seconds between one dancer's shuffles
+	TurnTime = 0.4,             -- seconds to turn and face the DJ
+	FaceJitter = 40,            -- degrees a dancer may face off the DJ
+	Fade = 0.3,                 -- seconds a track fades in or out
+	Dances = { "Bounce", "TwoStep", "ArmSway", "FistPump", "Shuffle", "Jump", "Spin", "HandsUpWave" },
+	Favourites = { "Bounce", "TwoStep", "ArmSway" }, -- the easy grooves the dancers favour
+	FavouriteCount = 2,         -- favourites per dancer, so dancers differ
+	FavouriteShare = 0.75,      -- the chance the next move is a favourite
+	MoveChange = { 8, 20 },     -- seconds between move changes
+	DanceSpeed = { 0.9, 1.1 },  -- each dancer's tempo varies a little (free tempo)
+	DjLoops = { "DjDecks", "DjHeadphone", "DjHandsUp" },
+	DjReacts = { "DjPoint", "DjWave" },
+	DjLoopTime = { 10, 25 },    -- seconds per DJ loop
+	DjReactGap = { 4, 10 },     -- seconds between Hina's chances to react
+	DjReactChance = 0.3,        -- the chance she reacts at each one
+	-- published to every client
+	Client = {
+		-- camera shake (ClubShake): starts subtle; the user tunes it live in Play
+		ShakeClub = 0.25,     -- strength at the club's tables and bar: barely felt
+		ShakePit = 1,         -- strength in the dance pit: full
+		ShakeRim = 0.15,      -- the falloff from pit to club strength past the pit's oval, a fraction of its radii
+		ShakeAngle = 0.4375,  -- camera roll and pitch at full strength, degrees
+		ShakeMove = 0.05,     -- camera offset at full strength, studs
+		ShakeFreq = 9,        -- Hz of the jitter's direction: a buzz, not a sway
+		ShakeSwellMin = 0.4,  -- the beat pulse's scale in quiet passages (1 at full swell), so they still pulse
+		ShakeDrop = 2,        -- a drop's jolt against one beat's pulse: ShakeAngle x 2 = 0.875 degrees at full
+		ShakeDropDecay = 0.6, -- seconds a drop's jolt takes to fade
+		-- the bass beat (ClubRig's Beat attribute, from the club set's spectrum)
+		BeatHz = 150,         -- the top of the kick and bass band summed for onsets
+		BeatFast = 0.03,      -- seconds, the fast average: follows a kick's attack
+		BeatSlow = 0.4,       -- seconds, the slow average: about one beat of baseline
+		BeatRatio = 1.4,      -- an onset when the fast average is this many times the slow one
+		BeatGap = 0.25,       -- seconds between onsets at least (caps them at 240 BPM)
+		BeatDecay = 0.12,     -- seconds the Beat pulse takes to fade: a crisp pulse
+		-- the dance HUD (DanceHud), in ECLIPSE's own look (docs/detail-notes/6e-hud-design.md)
+		SliderMin = 0.5,      -- the speed slider's range and step (the user's 0.5x to 2x)
+		SliderMax = 2,
+		SliderStep = 0.1,
+		SliderDefault = 1,
+		CheckInterval = 0.25, -- seconds between the in-club checks: the HUD follows within a quarter second
+		MoveThreshold = 0.1,  -- MoveDirection over this stops the dance: ignores stick noise, not a real step
+		DisplayOrder = 5,     -- above the default GUIs, under the core UI
+		ReferenceHeight = 720, -- the viewport height the pixel sizes below are drawn for
+		MinScale = 0.7,       -- the UIScale's clamp: compact on phones, not huge on 4K
+		MaxScale = 1.4,
+		ButtonSize = 64,      -- the dance disc's diameter, px
+		PanelWidth = 260,     -- px
+		RowHeight = 36,       -- px: keeps touch targets usable
+		Gap = 8,              -- px between rows and chips
+		TextSize = 18,        -- px, the move chips
+		LabelTextSize = 11,   -- px, the letter-spaced headings
+		StrokeThickness = 1,  -- px, the LED hairlines
+		CornerRadius = 10,    -- px, the panel's corners (round forms are ECLIPSE's own)
+		PanelTransparency = 0.25,     -- the panel's near-black glass
+		HairlineTransparency = 0.55,  -- a resting LED hairline
+		DisabledTransparency = 0.8,   -- a move not uploaded yet: dimmer than a resting hairline
+		ActiveFillTransparency = 0.8, -- the faint violet fill of the playing move
+		FadeTime = 0.15,      -- seconds; ECLIPSE's UI motion stays under 0.2 s
+		Tracking = " ",       -- put between a heading's letters (Roblox text has no letter spacing)
+		PanelColor = Kit.Palette.Black[2],    -- ECLIPSE's matte black
+		LedColor = Kit.Palette.LedWhite[2],   -- the club's LED lines: hairlines and text
+		AccentColor = Kit.Palette.UvViolet[2], -- the one accent: the active state only
+	},
+}
 
 return Kit

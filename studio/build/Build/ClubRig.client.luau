@@ -58,11 +58,18 @@
 -- beam toward the crowd), and each beam ends where a ray along it hits (characters and the lasers excluded), at most
 -- LaserMax; an emitter whose lens stands under LaserMinY stays dark. Parts are anchored: the heads move by CFrame
 -- from their rest pose (the Pan and Tilt models' Pivot attributes), which is what the server keeps.
+-- The club signal, for the club's other client scripts (ClubShake, Hina's drop hands-up): each frame the rig model
+-- gets the attributes Swell (swellLift, 0..1), Burst (the burst), Drop (+1 on each drop's start) and Beat (0..1, a
+-- bass-pulse envelope: 1 on an onset of the low band, the spectrum's bins under BeatHz, falling over BeatDecay; an
+-- onset is the band's BeatFast average over its BeatSlow average by BeatRatio, at most one each BeatGap seconds;
+-- the band is the RMS level when the analyzer gives no spectrum). The Beat values come from ReplicatedStorage.ClubLife
+-- (Kit.ClubLife.Client); until they are here Beat stays 0.
 -- Nothing it sets replicates. Values are attributes the build wrote on this script (Kit.Detail, Kit.Light,
 -- the colours, and the pit and VIP boxes in world space). Template (RunContext Client, disabled): Build
 -- clones it into the Eclipse zone's Rig model. Mirror of studio/build/Build/ClubRig.client.luau in the
 -- project folder.
 local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 
 local TURN = 2 * math.pi -- a full turn, in radians
@@ -254,7 +261,7 @@ for _, m in (rig:FindFirstChild("Pars") or script):GetChildren() do
 end
 
 local analyzer = Instance.new("AudioAnalyzer")
-analyzer.SpectrumEnabled = false
+analyzer.SpectrumEnabled = true -- the Beat's low band
 analyzer.Parent = script
 local wire = Instance.new("Wire")
 wire.SourceInstance = script.Music.Value
@@ -304,6 +311,8 @@ local washSeq, washLast = nil, nil
 local beamLvl = 0
 -- a peak's burst runs until peakUntil
 local peakUntil = -math.huge
+-- the club signal: drops so far; the low band's fast and slow averages, the last onset (clock) and the envelope
+local drops, bandFast, bandSlow, lastOnset, beatEnv = 0, nil, nil, -math.huge, 0
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
 local exclude = {}
@@ -337,6 +346,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local settled = clock > dropSlow and clock > dropUntil + dropCool
 	if cue == "Music" and settled and slow > quiet and fast > slow * dropRatio then
 		dropUntil = clock + dropTime
+		drops += 1
 	end
 	-- a peak may start once the slow average has settled and BurstCool after the last peak's burst ended
 	local peakReady = clock > dropSlow and clock > peakUntil + burstCool
@@ -598,4 +608,32 @@ RunService.RenderStepped:Connect(function(dt)
 			light.Brightness = leakBright * glow
 		end
 	end
+	-- the club signal (Beat waits for the client values in ReplicatedStorage.ClubLife)
+	local life = ReplicatedStorage:FindFirstChild("ClubLife")
+	if life and life:GetAttribute("BeatHz") then
+		local spec = analyzer:GetSpectrum()
+		local band = level
+		if #spec > 0 then
+			-- the bins are evenly spaced from 0 to 24000 Hz: sum the power of those under BeatHz
+			local top = math.max(1, math.floor(life:GetAttribute("BeatHz") / (24000 / #spec)))
+			local power = 0
+			for i = 1, math.min(top, #spec) do
+				power += spec[i] * spec[i]
+			end
+			band = math.sqrt(power)
+		end
+		bandFast, bandSlow = bandFast or band, bandSlow or band
+		bandFast += (band - bandFast) * (1 - math.exp(-dt / life:GetAttribute("BeatFast")))
+		bandSlow += (band - bandSlow) * (1 - math.exp(-dt / life:GetAttribute("BeatSlow")))
+		if bandSlow > quiet and bandFast > bandSlow * life:GetAttribute("BeatRatio")
+			and clock - lastOnset >= life:GetAttribute("BeatGap") then
+			lastOnset, beatEnv = clock, 1
+		else
+			beatEnv *= math.exp(-dt / life:GetAttribute("BeatDecay"))
+		end
+	end
+	rig:SetAttribute("Swell", swellLift)
+	rig:SetAttribute("Beat", beatEnv)
+	rig:SetAttribute("Burst", burst)
+	rig:SetAttribute("Drop", drops)
 end)

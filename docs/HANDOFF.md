@@ -184,6 +184,10 @@ embers, then lamps, then raft downlights). The user reviews the music in Play. T
   the plate, taxi clearances), re-export `ContextPlan.luau` (never
   hand-edited) and push it. Context finishes live in `Context.Finish`; the
   context reads building values from `Plan` and `Kit` read-only.
+- **No middle dot in the game** (the user, 2026-10-29: "remove "·" from
+  everywhere in the game, and document to not add it ever again"): no sign,
+  label, UI text or script string in the place uses U+00B7. Use a space or a
+  line break. The wordmark is "달빛 DALBIT" (README §15).
 - **Players may climb** (the user, 2026-10-28): "Please don't over engineer
   anti jump. Let players stand on tables." and "This is a game, keep it fun.
   Preventing standing on tables is restrictive." Build no anti-climb or
