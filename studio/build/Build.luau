@@ -5,7 +5,8 @@
 -- Build.SYSTEMS (Build.system(root, name) builds one of them), then the fit-out, one zone
 -- folder inside its system's folder per entry in Build.ZONES (Build.zone(root, system, name)
 -- builds one zone without rebuilding its system), then the props, one Props folder inside its
--- zone's folder per entry in Build.PROPS (Build.props(root, system, name) builds one).
+-- zone's folder per entry in Build.PROPS (Build.props(root, system, name) builds one), and last
+-- the shared client motion script (Build.motion(root)).
 -- Mirror of studio/build/Build.luau in the project folder; the child modules are
 -- mirrored in studio/build/Build/.
 local Kit = require(script.Parent.Kit)
@@ -2232,7 +2233,7 @@ function Zones.Lower.Umbra(f)
 	end
 	lowerBar(f, "UmbraBar", lowerBars().Umbra)
 	-- potted trees: a lacquered pot UMBRA_POT square at each plant, inside the mullions where it
-	-- stands on the glass, and a slim angular tree from the pot's middle
+	-- stands on the glass, and a slim angular tree from the pot's middle, its canopy swaying
 	local hp = Plan.UMBRA_POT / 2
 	for i, c in Plan.UMBRA_PLANTS do
 		m, flush = Kit.chunk("PottedTree_" .. i)
@@ -2244,7 +2245,7 @@ function Zones.Lower.Umbra(f)
 			levels = D.PLANTER_TREE_LEVELS, lean = D.UMBRA_TREE_LEAN, kink = D.UMBRA_TREE_KINK,
 			branch = D.UMBRA_TREE_BRANCH, branchLen = D.UMBRA_TREE_BRANCH_LEN, taper = D.PLANTER_TREE_TAPER,
 			seed = D.UMBRA_TREE_SEED + i, finish = P.Bark, collideBelow = zL + Plan.AVATAR_H,
-			foliage = { finish = P.Foliage, size = D.UMBRA_FOLIAGE },
+			foliage = { finish = P.Foliage, size = D.UMBRA_FOLIAGE }, sway = true,
 		})
 		flush(f)
 	end
@@ -2835,6 +2836,23 @@ function Build.props(root, system, name)
 	return f
 end
 
+-- The shared client motion script (Build.Ambient; README section 13) into root, once: a clone with every Kit.Motion
+-- value as its attribute, enabled (RunContext Client, so it runs on each client and never on the server). It moves
+-- the pieces under root that the constructors tagged. Returns the script.
+function Build.motion(root)
+	local old = root:FindFirstChild("Ambient")
+	if old then
+		old:Destroy()
+	end
+	local motion = script.Ambient:Clone()
+	for k, val in Kit.Motion do
+		motion:SetAttribute(k, val)
+	end
+	motion.Enabled = true
+	motion.Parent = root
+	return motion
+end
+
 function Build.building(root)
 	for _, name in Build.SYSTEMS do
 		Build.system(root, name)
@@ -2845,6 +2863,7 @@ function Build.building(root)
 	for _, z in Build.PROPS do
 		Build.props(root, z[1], z[2])
 	end
+	Build.motion(root)
 	return root
 end
 
