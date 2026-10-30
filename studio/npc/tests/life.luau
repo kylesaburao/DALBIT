@@ -311,10 +311,17 @@ test("lobbySpots: rows of three down the lobby's middle from its north end, off 
 	local half = 6 / 2 -- the spawn pad's half side (Kit.Detail.SPAWN)
 	local s = PLAN.LOBBY_SPAWN
 	local pad = { s[1] - half, s[2] - half, s[1] + half, s[2] + half }
-	local main = HouseRules.lobbySpots(PLAN, 3, 3, pad)
+	-- riders' spots at every door for a party of six, the doors' first row 2 in (Lifts.front); clear by 2
+	local lift = {}
+	for _, d in Lifts.doors(PLAN) do
+		for _, p in Lifts.front(d, 6, { Step = 2, SpotGap = 3, SpotRow = 3 }) do
+			table.insert(lift, p)
+		end
+	end
+	local main = HouseRules.lobbySpots(PLAN, 3, 3, pad, lift, 2)
 	same(main, "(65,147) (68,147) (71,147) (65,144) (68,144) (71,144) (65,132) (68,132) (71,132) (65,129) (68,129) "
 		.. "(71,129) (65,126) (68,126) (71,126) (65,123) (68,123) (71,123)", "the main floor: none within a gap of the pad")
-	local lower = HouseRules.lobbySpots(PLAN, 3, 3, nil)
+	local lower = HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 2)
 	eq(#lower, 27, "the lower floor: nine rows, no pad")
 	local step = 2 -- the doors' first row stands this far in (Lifts.front's cfg below)
 	for _, list in { main, lower } do
@@ -329,6 +336,25 @@ test("lobbySpots: rows of three down the lobby's middle from its north end, off 
 	for k, p in main do
 		eq(touches(p, pad), false, "spot " .. k .. " off the spawn pad")
 	end
+end)
+
+test("lobbySpots: the columns keep clear of the riders' spots (first row 3.5 in: rows at x 61.5, 64.5 and 74.5, 71.5)", function()
+	local lift = {}
+	for _, d in Lifts.doors(PLAN) do
+		for _, p in Lifts.front(d, 6, { Step = 3.5, SpotGap = 3, SpotRow = 3 }) do
+			table.insert(lift, p)
+		end
+	end
+	-- clear by 2: the band x 66.5 to 69.5 holds two columns 3 apart
+	local lower = HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 2)
+	eq(#lower, 18, "nine rows of two")
+	same({ lower[1], lower[2], lower[18] }, "(66.5,147) (69.5,147) (69.5,123)", "the first row and the last spot")
+	-- clear by 3: the band x 67.5 to 68.5 holds one, in its middle
+	same({ HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 3)[1] }, "(68,147)", "one centre column")
+	-- clear by 4: no band
+	eq(#HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 4), 0, "none")
+	-- no riders' spots: the whole lobby, perRow columns
+	eq(#HouseRules.lobbySpots(PLAN, 3, 3, nil, {}, 2), 27, "rows of three")
 end)
 
 test("takeFree: the free indices in order, then shared round again from 1 when too few are free", function()
