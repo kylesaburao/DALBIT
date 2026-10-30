@@ -40,3 +40,9 @@ Delegate per docs/ops/subagents.md; Play on Sonnet.
 ## 4. Questions and gates
 Questions to the director, numbered, with a recommendation. Lean gate: builds clean, the part total under the cap, joints and coplanar on the new model, one Sonnet Play look at noon and at night, two captures.
 ````
+
+## Answers on the v3 previews (the user, 2026-10-30, all as rec)
+1. Tile size **1 stud** (about 8k parts).
+2. **Pre-stretched for the deck**: compressed anamorphically along the deck's view line so it reads as an upright landscape from the deck eye; some squash from directly below is accepted.
+3. **Fainter seams**: the panel joints thin and near the paper tone.
+4. **Night glow warmer and softer**: a dimmer warm-cream silk glow, lantern-like, not cool near-white.
