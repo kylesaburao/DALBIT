@@ -60,10 +60,10 @@ run. A fast run (about 30 minutes) is possible: skip the soak in step 12 and rep
 | 12 | wait | 25:00 to 45:00 | soak, watchers only; when B1 mode A has fired (`trap_A_done`), arm mode B | 15, 19 |
 | 13 | Server | 45:00 | Z (readout of every watcher counter with the verdicts), L again, the straggler check | 3, 4, 7, 8, 9, 11, 15, 18, 19 |
 | 14 | Server | 48:00 | SW (Building swap) and its readout | 16 |
-| 15 | Server + captures | 50:00 | LU (lineup, 8 row captures and 4 close-ups) and the worn-items check | 17 |
+| 15 | Server + captures | 50:00 | LU (lineup, 3 row captures under dusk light) and the worn-items check | 17 |
 | 16 | Play to Edit | 60:00 | `start_stop_play(false)`; confirm Edit mode | |
 
-Total captures: 3 (step 10) plus the item 17 set (8 rows, 4 close-ups).
+Total captures: 3 (step 10) plus the item 17 set (3 rows).
 
 ## 2. Preflight (Edit mode, no Play)
 
@@ -1571,9 +1571,15 @@ Capture: none.
 
 ### Item 17. Looks: every outfit judged from captures against its intent
 
-What to check: every customer and staff look (40 and 17) wears the items its data lists; the garments are present; each
-outfit is judged by a Sonnet subagent from captures against its intent (the clothing rule); the garments' fit and
-standoff, the waistcoat's V, the apron ties at the hands, layered shoes on the Woman body, the white shirt's chest patch.
+What to check: every customer and staff look (40 and 17) wears the items its data lists and its garments are present;
+the outfits read right under the house's own lighting.
+
+Already done offline (TestPlace, 2026-10-30; DECISIONS 6a-29, `catalog.md` "Re-picks after the TestPlace look check"):
+every house, street, keeper and club look (100) built at 1.2x, captured front and side in daylight and passed by the
+Sonnet judge in two rounds. The men wear Roblox's Man body, no house or street look wears classic pants (their painted
+shoes showed under the layered ones), the waistcoat is front-only (the white shirt shows behind), and the HWA front
+staff wear Knit Sweater - Black. What stays for DALBIT is the structure check below and one short lineup under the
+house's dusk lighting, which TestPlace's daylight does not show.
 
 **Structure (Server, P first), step 3 or step 15:** applied items against described items for every NPC in the house.
 
@@ -1604,12 +1610,13 @@ Pass: every body's applied accessories include every described one (shoes, layer
 `garments` has its `Garment_<kind>` folder. A missing id is an item that did not load (off sale, wrong kind): the name
 and id tell which look to fix.
 
-The judgement itself is b4's: it needs captures. 57 looks do not fit in a few showcase shots, so use a lineup,
-the one extra write of this runbook (models in `Workspace.RunbookLineup`, removed with Play, never in the house's
-folders; do it after Z and SW so nothing else is running).
+The lighting check uses a lineup, the one extra write of this runbook (models in `Workspace.RunbookLineup`, removed
+with Play, never in the house's folders; do it after Z and SW so nothing else is running). Only rows 1 and 2 (the 17
+staff: black uniforms are what dim light can muddy) and row 3 (the first customers) are needed; the rest passed in
+TestPlace.
 
 **LU (Server, P first): place row `ROW` of the lineup, then capture it.** Rows of up to 8: staff first (17), then the
-customers (40), 8 rows in all. Run it once per row, changing `ROW`; it clears the previous row first.
+customers (40). Run it once per row (1, 2, 3), changing `ROW`; it clears the previous row first.
 
 ```lua
 local ROW = 1
@@ -1665,20 +1672,12 @@ For each row: run LU with the next `ROW`; set the Client camera to the printed p
 `screen_capture` at the same position; hand the capture and the printed intents to the Sonnet judge. The row's guests
 face the camera (+Z of the patch is the camera side, 22 studs out); the first guest is at the camera's left.
 
-Close-ups (4 captures), by the same snippet with `ROW` replaced by a one-look list: set `looks = { <the look> }`, `k`
-at 4.5, and a camera 5 studs from the torso:
-- the apron: a HwaFront look, once from the back (turn the model round with `m:PivotTo(m:GetPivot() * CFrame.Angles(0, math.pi, 0))`) for the ties and knot, and once from the side for the standoff and hem;
-- the chef coat's front (a Kitchen look), from the front: buttons, the flap, the white base shirt's chest patch hidden;
-- the waistcoat (the UmbraBar look): from the front for the V (the WedgePart lapels' slope must open upward and outward),
-  with the chest patch hidden under it;
-- layered shoes on a Woman-body look (any female customer in `HL.CUSTOMERS` with `shoes`): camera low at the feet from the
-  front three-quarter, the trousers falling over the shoes.
+Close-ups: none needed (the apron, the chef front, the waistcoat's front and the shoes were judged in TestPlace).
 
-Pass: the Sonnet judge finds no outfit against its intent; the garments sit proud of the body without clipping, the
-ties meet at the back near the hands' height, the V is right, shoes show under the trouser hems, no white chest patch
-shows through the waistcoat or the chef front. Whatever the judge finds is b4's to fix in
-`studio/npc/HouseLookData.luau` or `Garments.luau`; this runbook only supplies the captures. This item is judgment, not
-measurement: only the structure snippet is a number.
+Pass: the Sonnet judge, given the three row captures and the printed intents, finds the black uniforms still read
+black (not navy or brown) and the aprons charcoal under the dusk light, and nothing reads against its intent that
+passed in daylight. Whatever it finds is b4's to fix in `studio/npc/HouseLookData.luau` or `Garments.luau`; this
+runbook only supplies the captures. This item is judgment, not measurement: only the structure snippet is a number.
 
 ### Item 18. Stragglers set onto their seats; servers reach UMBRA's wall-backed seats; club dancers never stand or sit on house guests
 
@@ -1928,8 +1927,8 @@ The three captures: `6a-greet`, `6a-lift-lobby`, `6a-pit`. What each should show
 
 ## 7. Items that stay a judgment or are partly open
 
-- Item 17: the outfit judgment, the garments' fit, the V, the ties and the chest patch are visual (Sonnet judge on
-  captures); only the worn-items check is a number.
+- Item 17: the outfit judgment was done in TestPlace (all 100 looks pass); in DALBIT only the dusk-light read of three
+  lineup rows is visual (Sonnet judge on captures); the worn-items check is a number.
 - Item 4: the bubble's look is visual; the measurable proxy is the client's `hostline_events` and `hostline_head`.
 - Item 5: the forced sit after a failed walk cannot be provoked without changing the building; it is observed only if a
   natural failure logs `set onto its place`.
