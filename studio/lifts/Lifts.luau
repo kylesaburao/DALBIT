@@ -261,7 +261,7 @@ local function collide(car, floor: string, on: boolean)
 end
 
 -- moves the car to floor by PivotTo, and everyone whose root is in its Cab by the same height, keeping their place in
--- the car; the car's hum stops
+-- the car
 local function moveTo(car, floor: string)
 	if car.at == floor then
 		return
