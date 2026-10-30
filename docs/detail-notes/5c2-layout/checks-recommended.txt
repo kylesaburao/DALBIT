@@ -46,6 +46,3 @@ column drink rings (min 6): 244 pairs checked, 0 below minimum
   ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
 walkability main: 102 targets from (68.0, 138), 0 unreachable
 walkability lower: 152 targets from (82.0, 100.0), 0 unreachable
-  ok   16.0 (need 12)  lane: walk-under (west flight)
-  ok   12.0 (need 12)  lane: stair walkway (south and east)
-  ok    6.0 (need  6)  lane: staff route

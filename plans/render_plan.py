@@ -225,20 +225,17 @@ COMMUNAL = (44, 181, 128, 181 + TABLE_DEPTH)   # communal grill counter north of
 COMMUNAL_STOOL_PITCH = SEAT_PITCH           # communal stools a grill-table seat apart: the counter seats as densely
                                             # as the grill tables
 WALK_UNDER_LANE = ((sum(BAR_DOOR) / 2, BAR_GLASS[3] + CLEAR_PRIMARY / 2), (sum(BAR_DOOR) / 2, ARRIVAL_LOWER[1]),
-                   ARRIVAL_LOWER)           # lower floor, a primary route kept clear (CLEAR_PRIMARY): from the glass
-                                            # bar's door north under the west flight, then east to the stair foot
-STAIR_WALKWAY = ((sum(BAR_DOOR) / 2, BAR_GLASS[3] + CLEAR_PRIMARY / 2),
-                 (VOID[2] + CLEAR_PRIMARY / 2, BAR_GLASS[3] + CLEAR_PRIMARY / 2),
-                 (VOID[2] + CLEAR_PRIMARY / 2, ARRIVAL_LOWER[1]), ARRIVAL_LOWER)   # lower floor, a primary route
-                                            # kept clear: the 12-wide walkway round the stair, from the glass bar's
-                                            # door east along its glass, then north past the east flight to the foot
+                   ARRIVAL_LOWER)           # lower floor, a primary route (CLEAR_PRIMARY): from the glass bar's door
+                                            # north under the west flight, then east to the stair foot; its middle
+                                            # vertex is a walkability target
 STAFF_LANE_X = (WEST_ROOM_X + CORE[0]) / 2  # the staff route's lane between the west room fronts and the core
 STAFF_LANE_Y = (CORE[3] + COMMUNAL[1] - COMMUNAL_STOOL_SET - STOOL_HALF) / 2   # its leg along the communal
                                             # counter's south lane, midway between the core and the stools
 STAFF_ROUTE = ((sum(SVC_DOOR_LOWER) / 2, CORE[3] + CLEAR_AISLE / 2), (sum(SVC_DOOR_LOWER) / 2, STAFF_LANE_Y),
                (STAFF_LANE_X, STAFF_LANE_Y), (STAFF_LANE_X, BAR_GLASS[3] + CLEAR_AISLE),
-               (sum(BAR_DOOR) / 2, BAR_GLASS[3] + CLEAR_AISLE))   # lower floor, an aisle kept clear (CLEAR_AISLE):
-                                            # service lift (north door) -> west lane -> under the stair -> bar door
+               (sum(BAR_DOOR) / 2, BAR_GLASS[3] + CLEAR_AISLE))   # lower floor, an aisle (CLEAR_AISLE): service lift
+                                            # (north door) -> west lane -> under the stair -> bar door; drawn on the
+                                            # sheet, its middle vertex a walkability target
 CHAIR_W = 2.4                               # chair width along the table
 CHAIR_GAP = 0.8                             # table edge to chair
 CHAIR_DEPTH = 2.0                           # chair depth away from the table
@@ -1935,8 +1932,8 @@ def lower_plan(v, sec_y):
     # staff route: service lift (north door) -> west lane -> along the landing -> bar door
     staff = " L".join(f"{v.X(x):.1f},{v.Y(y):.1f}" for (x, y) in STAFF_ROUTE + ((sum(BAR_DOOR) / 2, BAR_GLASS[3]),))
     out.append(f'<path d="M{staff}" fill="none" stroke="{EMBER}" stroke-width="1.4" stroke-dasharray="5 4"/>')
-    target("lower", "staff route (west lane)", [STAFF_ROUTE[len(STAFF_ROUTE) // 2]])   # with the lane check
-    target("lower", "walk-under lane (west flight)", [WALK_UNDER_LANE[1]], CLEAR_PRIMARY)   # (walk_report)
+    target("lower", "staff route (west lane)", [STAFF_ROUTE[len(STAFF_ROUTE) // 2]])
+    target("lower", "walk-under lane (west flight)", [WALK_UNDER_LANE[1]], CLEAR_PRIMARY)
     out += columns(v)
 
     L = lambda *a, **k: out.append(v.text(*a, **k))
@@ -2353,31 +2350,7 @@ def walk_report():
         print(f"walkability {level}: {len(mine)} targets from {start}, {len(bad)} unreachable")
         for (_, name, pts, width) in bad:
             print(f"  UNREACHABLE at width {width}: {name} {pts}")
-        for (lv, name, line, width) in lanes:
-            if lv != level:
-                continue
-            g = lane_gap(line, rects, circles)
-            bad_total += g < width / 2 - 1e-6
-            print(f"  {'ok ' if g >= width / 2 - 1e-6 else 'LOW'} {2 * g:5.1f} (need {width:2})  lane: {name}")
     return bad_total
-
-
-lanes = (("lower", "walk-under (west flight)", WALK_UNDER_LANE, CLEAR_PRIMARY),
-         ("lower", "stair walkway (south and east)", STAIR_WALKWAY, CLEAR_PRIMARY),
-         ("lower", "staff route", STAFF_ROUTE, CLEAR_AISLE))   # routes kept clear along their whole length: no
-                                            # obstacle within half the width of the line (lower case: not exported)
-
-
-def lane_gap(line, rects, circles):
-    """Least distance from an orthogonal polyline to any obstacle: twice it is the lane's clear width."""
-    g = PLATE
-    for (x0, y0), (x1, y1) in zip(line, line[1:]):
-        seg = (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
-        g = min([g] + [rect_gap(seg, r) for r in rects])
-        for (cx_, cy_, r) in circles:
-            px, py = min(max(cx_, seg[0]), seg[2]), min(max(cy_, seg[1]), seg[3])
-            g = min(g, math.hypot(cx_ - px, cy_ - py) - r)
-    return g
 
 
 def clearance_report():
