@@ -10,8 +10,10 @@ between the halves past a pavilion and its pines before the mist; pale-indigo fa
 (여백) in the corners, a red seal. The painting is procedural but art-directed and deterministic (a fixed seed),
 painted onto the 1-stud tile grid with the lift core and the eight junction columns cut out (null cells).
 ANAMORPHIC True instead paints a horizontal scroll as one eye on the deck sees it and projects it from that eye (the
-anamorphosis below; kept for comparison). It prints the checks (PASS or FAIL lines, like skygarden_plan.py) and,
-given OUT_DIR, writes the grid's JSON, its day colours from below and day views from three eyes on the deck.
+anamorphosis below; kept for comparison). It prints the checks (PASS or FAIL lines, like skygarden_plan.py), writes
+the build's plan, studio/context/SkyCeilingPlan.luau (the tiles, the seams, the collars and the spill lights, which
+SkyCeiling.build reads), and, given OUT_DIR, the grid's JSON, its day colours from below and day views from three eyes
+on the deck.
 
 Frames: plan x east, plan y north on Dalbit's plate (as plans/render_plan.py); the art covers the whole plate. The
 painting's own axes (b2's ruling, so that it reads upright from the observation deck looking up and east): its up
@@ -1113,13 +1115,13 @@ def paint(t):
 
 # ======================================================================================
 # parts: greedy maximal rectangles of one colour
-def merge_count(codes, t, seams):
+def merge_rects(codes, t, seams):
     """Greedy rectangles of one code, grown along plan x (the strokes' direction) then along plan y; with seams no
-    rectangle crosses the panel grid. codes is [y, x]."""
+    rectangle crosses the panel grid. codes is [y, x]. Returns (x0, y0, x1, y1, code) in cells, x1 and y1 inclusive."""
     ny, nx = codes.shape
     pc = int(round(PANEL / t)) if seams else max(nx, ny)
     used = np.zeros(codes.shape, bool)
-    count = 0
+    out = []
     for y in range(ny):
         row = codes[y]
         for x in range(nx):
@@ -1135,8 +1137,12 @@ def merge_count(codes, t, seams):
             while y1 + 1 < ye and np.all(codes[y1 + 1, x:x1 + 1] == c) and not used[y1 + 1, x:x1 + 1].any():
                 y1 += 1
             used[y:y1 + 1, x:x1 + 1] = True
-            count += 1
-    return count
+            out.append((x, y, x1, y1, int(c)))
+    return out
+
+
+def merge_count(codes, t, seams):
+    return len(merge_rects(codes, t, seams))
 
 
 # ======================================================================================
@@ -1146,10 +1152,16 @@ def report(ok, label):
     return ok
 
 
+def night_paper(key):
+    """A night drift key as the client shows it: times Kit.SkyArt.NightGain, each channel clamped at 255."""
+    return tuple(min(255, int(round(v * ART["NightGain"]))) for v in key)
+
+
 def check_tones():
-    print("\n1. tone steps: neighbouring tones at least Kit.SkyArt.Step apart in Rec.601 luma ratio to the paper")
+    print("\n1. tone steps: neighbouring tones at least Kit.SkyArt.Step apart in Rec.601 luma ratio to the paper (the "
+          f"night keys times NightGain {ART['NightGain']:g})")
     ok = True
-    keys = [("day", ART["Paper"]), ("dusk", ART["Dusk"]), ("deep", ART["Deep"]), ("predawn", ART["Predawn"])]
+    keys = [("day", ART["Paper"])] + [(k.lower(), night_paper(ART[k])) for k in ("Dusk", "Deep", "Predawn")]
     for key, paper in keys:
         ramp = [paper] + [mix(paper, ART["K"], c) for c in reversed(COVER)]
         ratios = [luma(c) / luma(paper) for c in ramp]
@@ -1199,6 +1211,110 @@ def to_json(t, codes, stats):
                 night=night,
                 cells=cells, cutouts=cutouts(), frame=dict(plate=[0, 0, PLATE, PLATE], line_w=FRAME_W),
                 stats=stats)
+
+
+# ======================================================================================
+# the build's plan: studio/context/SkyCeilingPlan.luau (SkyCeiling.build reads it)
+PLAN_OUT = HERE / "SkyCeilingPlan.luau"
+ROLES = [n[0].upper() + n[1:] for n in NAMES]   # the tiles' names: Kit.SkyArt's keys (Paper, Ink1..Ink6, Indigo, ...)
+PLAN_ROW = 10                                    # RECTS rows per line in the export: compact, under Studio's
+                                                 # 200,000-character Script.Source limit for a load without Rojo
+SPILL_N = 3                                      # the spill lights: an n x n grid over the plate, at its cells' centres
+
+
+def seam_runs(codes, t):
+    """The panel seams as runs along each interior panel line, where the cells either side are both painted: (axis,
+    line, a0, a1) in studs, axis 0 along plan x at y = line, 1 along plan y at x = line. A run stops at a cut-out or
+    the plate's edge, under the brass frame or a column's collar."""
+    painted = codes != NULL
+    n = codes.shape[0]
+    pc = int(round(PANEL / t))
+    out = []
+    for axis in (0, 1):
+        for k in range(pc, n, pc):
+            both = (painted[k - 1, :] & painted[k, :]) if axis == 0 else (painted[:, k - 1] & painted[:, k])
+            a = 0
+            while a < n:
+                if not both[a]:
+                    a += 1
+                    continue
+                b = a
+                while b < n and both[b]:
+                    b += 1
+                out.append((axis, k * t, a * t, b * t))
+                a = b
+    return out
+
+
+def collar_reach():
+    """Per column: (x, y, the farthest corner of its null cells from its centre), the extent its collar covers."""
+    t = TILES[0]
+    n = int(round(PLATE / t))
+    lo = np.arange(n) * t
+    x0, y0 = lo[None, :], lo[:, None]
+    x1, y1 = x0 + t, y0 + t
+    out = []
+    for c in COLS:
+        dx = np.maximum(np.maximum(x0 - c[0], 0), c[0] - x1)
+        dy = np.maximum(np.maximum(y0 - c[1], 0), c[1] - y1)
+        cut = np.hypot(dx, dy) < COL_CUT - 1e-9
+        fx = np.maximum(np.abs(x0 - c[0]), np.abs(x1 - c[0]))
+        fy = np.maximum(np.abs(y0 - c[1]), np.abs(y1 - c[1]))
+        out.append((c[0], c[1], float(np.hypot(fx, fy)[cut].max())))
+    return out
+
+
+def spill_points():
+    """The spill lights' plan points: the centres of an SPILL_N x SPILL_N grid over the plate, leaving out any in the
+    core or a column's collar."""
+    reach = collar_reach()
+    pts = []
+    for i in range(SPILL_N):
+        for j in range(SPILL_N):
+            x, y = PLATE * (2 * i + 1) / (2 * SPILL_N), PLATE * (2 * j + 1) / (2 * SPILL_N)
+            in_core = CORE[0] <= x <= CORE[2] and CORE[1] <= y <= CORE[3]
+            if not in_core and all(math.hypot(x - cx, y - cy) > r for cx, cy, r in reach):
+                pts.append((x, y))
+    return pts
+
+
+def lnum(v):
+    return f"{v:g}" if v == int(v) else f"{v:.4f}".rstrip("0")
+
+
+def write_plan(t, codes):
+    """SkyCeilingPlan.luau: the tiles (greedy rectangles split at the seam grid, as the part count), the seams, the
+    cut-outs, the collars and the spill lights. Returns (rectangles, seams)."""
+    rects = merge_rects(codes, t, True)
+    seams = seam_runs(codes, t)
+    lines = [
+        "-- Generated by studio/context/skyceiling_plan.py (phase 5g: the Sky Garden's lit ceiling art). Never hand-edit:",
+        "-- change the script and re-run it. Units: studs; plan x east, y north on Dalbit's plate (Plan.PLATE).",
+        "-- RECTS rows, PLAN_ROW to a line: x0, y0, x1, y1, role (an index into ROLES): one tile each, the painting's",
+        "-- greedy rectangles of one colour split at the PANEL seam grid; their union is every painted cell, and no",
+        "-- rectangle meets a cut-out. SEAMS rows: axis (0 along plan x at y = line, 1 along plan y at x = line), line,",
+        "-- a0, a1: the seam strips, where the cells either side are both painted. COLLARS rows: x, y, reach: a column's",
+        "-- centre and the farthest corner of its cut cells. SPILL rows: x, y: the spill lights.",
+        "return {",
+        f'\tMODE = "{"anamorphic" if ANAMORPHIC else "medallion"}",',
+        f"\tCEIL = {lnum(CEIL)},",
+        f"\tPLATE = {lnum(PLATE)},",
+        f"\tTILE = {t},",
+        f"\tPANEL = {lnum(PANEL)},",
+        "\tCORE = {" + ", ".join(lnum(v) for v in CORE) + "},",
+        "\tROLES = {" + ", ".join(f'"{r}"' for r in ROLES) + "},",
+        "\tCOLLARS = {" + ", ".join("{%s, %s, %s}" % (lnum(x), lnum(y), lnum(round(r, 4)))
+                                    for x, y, r in collar_reach()) + "},",
+        "\tSPILL = {" + ", ".join("{%s, %s}" % (lnum(x), lnum(y)) for x, y in spill_points()) + "},",
+        "\tSEAMS = {",
+    ]
+    lines += ["\t\t{%d, %s, %s, %s}," % (a, lnum(l), lnum(a0), lnum(a1)) for a, l, a0, a1 in seams]
+    lines += ["\t},", "\tRECTS = {"]
+    rows = ["{%d,%d,%d,%d,%d}," % (x0 * t, y0 * t, (x1 + 1) * t, (y1 + 1) * t, c + 1) for x0, y0, x1, y1, c in rects]
+    lines += ["\t\t" + "".join(rows[k:k + PLAN_ROW]) for k in range(0, len(rows), PLAN_ROW)]
+    lines += ["\t},", "}", ""]
+    PLAN_OUT.write_text("\n".join(lines))
+    return rects, seams
 
 
 def png(path, rgb):
@@ -1278,6 +1394,14 @@ def main():
         codes, out, pic = paint(t)
         good, stats = check_grid(t, codes, out)
         ok &= good
+        if t == TILES[0]:
+            rects, seams = write_plan(t, codes)
+            cover = np.zeros(codes.shape, int)
+            for x0, y0, x1, y1, _ in rects:
+                cover[y0:y1 + 1, x0:x1 + 1] += 1
+            ok &= report(bool(np.all(cover[codes != NULL] == 1)) and bool(np.all(cover[codes == NULL] == 0)),
+                         f"plan export: {len(rects)} tiles cover every painted cell once and no cut-out cell; "
+                         f"{len(seams)} seam strips; {len(spill_points())} spill lights; wrote {PLAN_OUT.name}")
         if out_dir:
             d = Path(out_dir)
             tag = "_ana" if ANAMORPHIC else ""

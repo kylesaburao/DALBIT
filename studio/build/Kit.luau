@@ -5730,6 +5730,36 @@ Kit.SkyArt = {
 	                                -- on every column's centre
 	Step = 0.12,                    -- the least luma ratio between neighbouring tones that still reads apart from the
 	                                -- garden floor under bloom (R3, R4)
+	-- the night glow on each client (SkyCeilingGlow, phase 5g)
+	NightGain = 1.25,               -- the night paper's brightness: each drift key times this, each channel clamped at
+	                                -- 255, so the glow brightens in the same warm lantern cream (the user: about 25 %
+	                                -- brighter); the inks, the indigo, the halo and the seams follow the paper
+	RampS = 120,                    -- seconds the ceiling takes to wake at dusk (from WakeAt) and to sleep at dawn: a
+	                                -- couple of minutes, eased, never a cut
+	Batch = 300,                    -- the most tiles recoloured in one frame: a role's sweep and the tiles streaming in
+	                                -- wait their turn, so a frame never recolours the whole ceiling
+	Recolour = 2,                   -- the least change on any channel (of 255) that recolours a role: the slow drift
+	                                -- recolours a role only every few seconds
+	RainDim = 0.35,                 -- night rain (RainLevel 1): the night colours and the spill this much dimmer
+	RainSoft = 0.3,                 -- night rain: each night colour this share of the way to the paper, so the ink reads
+	                                -- softer through the rain
 }
+-- The CollectionService tag on every tile and seam strip (SkyCeiling.build), so the client finds them as they stream.
+Kit.SkyArt.Tag = "SkyCeiling"
+-- The hour the ceiling wakes (and its dawn mirror, when it sleeps): the Sky Garden's own lights' (DayNight), so the
+-- painting glows with the garden's lanterns as the city lights come on.
+Kit.SkyArt.WakeAt = Kit.Atmosphere.DayNight.kinds.GardenLantern
+-- The tiles' thickness: thin plates flush under the soffit, their top face on the Deck slab's underside at
+-- SkyGardenPlan.CEIL.
+Kit.Detail.SKY_TILE_T = 0.1
+-- The spill lights' carriers hang this share of Kit.Light.SkySpill's Range over the garden floor: a light's Range
+-- stops at the engine's 60 studs, short of the soffit's height over the floor (SkyGardenPlan.CEIL - Z), so the hidden
+-- carriers hang below the soffit, low enough that the floor, the deck and the guards lie well inside the Range.
+Kit.Detail.SKY_SPILL_REACH = 0.75
+-- The ceiling's soft colour spill (phase 5g; the user: "soft colour spill on the deck, pool and guards"): a few wide
+-- spots straight down, warm and dim, no shadows; the client tints each with the night paper and runs it at
+-- Brightness times the wake (0 by day). Range: the engine's most.
+Kit.Light.SkySpill = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 0.8, Range = 60, Angle = 120,
+	Shadows = false }
 
 return Kit
