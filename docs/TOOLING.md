@@ -38,8 +38,8 @@
 
 ## Build kit in the place: `ServerStorage.DalbitBuild`
 
-Every module is mirrored byte-for-byte in `studio/build/` (compare with the
-checksum recipe above).
+Every module is mirrored byte-for-byte in `studio/build/`; Rojo keeps the
+place equal to main.
 
 | Module | Mirror | What it holds |
 |---|---|---|
@@ -53,17 +53,19 @@ checksum recipe above).
 
 Modules reach the place through Rojo (7.7.1, with its Studio plugin), never by retyping a
 Source through a tool call. The project, its design and the offline proof are in
-`docs/detail-notes/rojo-setup.md`; the start-up steps (ask the user to press Connect every time)
-are in `docs/BUILDER.md`, "Starting Rojo".
+`docs/detail-notes/rojo-setup.md`. The director serves it from the main checkout, always on
+(BUILDER.md "Process rules"); builders work in their own worktrees and go live by merging into
+main, and never start, stop or repoint it.
 
-- `default.project.json` at the repo root maps 22 scripts and nothing else: DalbitBuild's 19
-  (`Plan`, `Kit`, `Snapshot`, `Build` and its 15 children) and DalbitContext's 3. Never map
-  Workspace, `Workspace.README` or the building.
-- Start: from the repo root, `rojo serve default.project.json` in the background; check it with
-  `curl -s localhost:34872/api/rojo`. The user presses Connect in the plugin (Plugins tab) with
-  Two-Way Sync off. Then every saved mirror under `studio/build` or `studio/context` writes its
-  Source into the place at once: check each pushed module's length and checksum against its
-  mirror (the recipe above) before building from it.
+- `default.project.json` at the repo root maps DalbitBuild's 19 modules (`Plan`, `Kit`,
+  `Snapshot`, `Build` and its 15 children), DalbitContext's 3, `Workspace.README` (through the
+  symlink `studio/readme/README.server.lua`), the ECLIPSE life scripts (`ServerScriptService` and
+  `ReplicatedStorage.DalbitClub`) and `ServerStorage.DalbitAnims`. Never the building.
+- Serve: `rojo serve default.project.json` from the main checkout, in the background; check it
+  with `curl -s localhost:34872/api/rojo`. The user presses Connect in the plugin (Plugins tab)
+  with Two-Way Sync off; when it drops, the director asks for a reconnect (`ROJO CONNECT
+  NEEDED`). While connected, every mirror that changes on main writes its Source into the place
+  at once.
 - **A stale session lock.** `ServerStorage.__Rojo_SessionLock` exists while the plugin is
   connected, with its Value set. If the place was saved while connected, the lock is saved with
   it and is still there after a restart, with its Value nil: no session is live. Leave it; the
@@ -73,8 +75,7 @@ are in `docs/BUILDER.md`, "Starting Rojo".
   whose node leaves the project stays in the place: delete it there by hand, with the user's yes,
   and confirm the folder's children equal the project's nodes. A new module file needs its node in
   `default.project.json` before it syncs.
-- Stop: disconnect in the plugin and stop `rojo serve` at the phase commit and before a pause or
-  compaction. Tell the user to save after any durable push.
+- Tell the user to save after any durable push.
 
 - `Plan` is generated:
   ```bash
@@ -82,9 +83,8 @@ are in `docs/BUILDER.md`, "Starting Rojo".
   ```
   It exports every numeric UPPER_CASE constant of `render_plan.py`, then
   draws the sheet (`render_plan.build()`) to collect the walkability targets
-  and writes them as `TARGETS` (346 constants and 213 targets). Push it into the place (e.g. `multi_edit`, or
-  set `Source` from `execute_luau` with the text in a long-bracket string)
-  and compare checksums.
+  and writes them as `TARGETS` (416 constants and 276 targets). It reaches the place
+  through Rojo, like every module.
 - **`require` caches modules for the whole Edit session.** After changing a
   module's `Source`, `require(game.ServerStorage.DalbitBuild.Kit)` still
   returns the old table. Require a fresh clone of the whole folder instead;
@@ -93,9 +93,8 @@ are in `docs/BUILDER.md`, "Starting Rojo".
   local c = game.ServerStorage.DalbitBuild:Clone()
   local Build, Snapshot = require(c.Build), require(c.Snapshot)
   ```
-- **Build the shell** (asks the user first): build into
-  `Workspace.Dalbit.Building` one system per call from a fresh clone, taking
-  `S.rows(folder, false)` after each, and compare the whole folder with an
+- **Build the shell** (the builder's standing yes within its brief): build into
+  `Workspace.Dalbit.Building` one system per call from a fresh clone, and compare the whole folder with an
   unparented `Build.building` of the same clone and with
   `studio/snapshots/building.sums`:
   ```lua
@@ -104,7 +103,7 @@ are in `docs/BUILDER.md`, "Starting Rojo".
   local f = Build.system(workspace.Dalbit.Building, "Stair")  -- after destroying the old system folder
   return S.rows(workspace.Dalbit.Building, false)
   ```
-- **Rebuild the slice** (asks the user first: it changes the place):
+- **Rebuild the slice** in the place (it changes the place; the standing yes covers it):
   ```lua
   local c = game.ServerStorage.DalbitBuild:Clone()
   local Build, S = require(c.Build), require(c.Snapshot)
@@ -115,24 +114,24 @@ are in `docs/BUILDER.md`, "Starting Rojo".
   `Build.slice` also builds into an unparented Folder, which leaves the place
   unchanged: use that for experiments and diffs. Its rows must equal
   `studio/snapshots/vertical-slice.sums`.
-- **Build the fit-out in place** (asks the user first). Build a sibling
-  folder, not inside the live Building, then swap:
-  1. Push the changed modules and compare every checksum with its mirror.
+- **Build the fit-out in place** (the builder's standing yes within its
+  brief). Build a sibling folder, not inside the live Building, then swap:
+  1. Merge the changed modules into main; Rojo syncs them into the place.
   2. From a fresh clone, build `Workspace.Dalbit.Building_Kit` with
      `Build.system` for every entry of `Build.SYSTEMS`, then `Build.zone` for
      every `Build.ZONES` entry, then `Build.props` for every `Build.PROPS`
-     entry, taking `S.rows(…, false)` of the new folder (or of the zone
-     folder) after each step and comparing it with the same step built
-     unparented. Stop at
-     the first mismatch, unanchored part, or change outside
-     `Workspace.Dalbit`.
+     entry, one call each group with a `task.wait()` per step, then compare
+     `S.diff(workspace.Dalbit.Building, workspace.Dalbit.Building_Kit, false)`:
+     only the phase's intended changes may show. Stop at an unanchored
+     part or a change outside `Workspace.Dalbit`.
   3. Before any gate, move the old `Building` to ServerStorage (phase 4:
      `ServerStorage.Building_PreLower`, then `Building_Phase4v1` for the
      first lower-floor build) and rename `Building_Kit` to `Building`. Two Buildings in Workspace overlap part for part, which
      doubles colliders, Seats and SpawnLocations and contaminates
      pathfinding, walk tests and captures.
-  4. Run the gates on the live `Building`; delete the backup only after the
-     director's review and the user's approval.
+  4. Run the gates on the live `Building` (the locks gate with them), then
+     take its rows for the phase end; the builder deletes its own backup
+     once its phase gate passes.
   ```lua
   local c = game.ServerStorage.DalbitBuild:Clone()
   local Build, S = require(c.Build), require(c.Snapshot)
@@ -223,7 +222,7 @@ are in `docs/BUILDER.md`, "Starting Rojo".
 ## Context kit in the place: `ServerStorage.DalbitContext`
 
 The context (README §13, §16, §20) has its own kit, mirrored byte-for-byte
-in `studio/context/` (compare with the checksum recipe above).
+in `studio/context/`; Rojo keeps the place equal to main.
 
 | Module | Mirror | What it holds |
 |---|---|---|
@@ -249,7 +248,7 @@ in `studio/context/` (compare with the checksum recipe above).
   `checks PASS` or `FAIL`, and it exits non-zero on a fail. The checks use
   `extents(t)`, every design's real plan reach, so a new design adds its
   case there. Change values here, run it, keep the checks passing, re-export
-  `ContextPlan.luau`, push it into the place and compare checksums.
+  `ContextPlan.luau` and merge it into main (Rojo syncs it).
   Expected output ends:
   ```
   north        1336     24       320          98  ok
@@ -270,8 +269,8 @@ in `studio/context/` (compare with the checksum recipe above).
   `PARTS.txt` holds one `<tower>|<Snapshot line>` per line; with `--log`
   the rows come from the newest Studio log (below). Its docstring has the
   Luau that prints them.
-- **Build the context in place** (asks the user first). Push the changed
-  modules and compare every checksum with its mirror. Take
+- **Build the context in place** (the builder's standing yes within its
+  brief). Merge the changed modules into main (Rojo syncs them). Take
   `S.rows(workspace.Dalbit.Building, false)` before and after: the context
   build must leave it unchanged. Build from a fresh clone, one step per call,
   holding the clone in `_G` (it persists between `execute_luau` calls):
@@ -287,8 +286,8 @@ in `studio/context/` (compare with the checksum recipe above).
   `Context.build(Instance.new("Folder"))`; compare the two with
   `require(game.ServerStorage.DalbitBuild:Clone().Snapshot).rows(root, true)`
   and with `studio/snapshots/context.sums` (total 8930 / 717132973). Before a rebuild,
-  move the old models to a ServerStorage backup, and delete it only after
-  the director's review and the user's yes. `Context.tower` parents each
+  move the old models to a ServerStorage backup; the builder deletes it once
+  its phase gate passes. `Context.tower` parents each
   tower Model before flushing its chunks, so each write into the DataModel
   is one chunk. Context requires the live `DalbitBuild.Kit`, so `require`
   caching applies to it: after changing a DalbitBuild module in the same
@@ -659,8 +658,11 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   - `reg(level, name, x0, y0, x1, y1, kind)` records a footprint in `OBST`.
     `kind="item"` (furniture, default) is checked against columns and blocks
     walking; `kind="room"` is only checked against columns (a room may
-    contain a column as a feature); `kind="solid"` (walls, glass, water,
-    core, voids) blocks walking but is exempt from the column rule.
+    contain a column as a feature); `kind="raised"` (a raised floor one
+    riser up, such as the floor-seating platform) is checked against
+    columns but is walked onto, so it doesn't block walking; `kind="solid"`
+    (walls, glass, water, core, voids) blocks walking but is exempt from the
+    column rule.
   - `target(level, name, [(x, y), …], width)` records a point that must be
     reachable at `width` (6 = aisle, 12 = primary route). Any listed
     alternative counts.
@@ -679,8 +681,8 @@ instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.pn
   - `walk_report()`: flood-fills each floor over a `WALK_STEP` (0.5) point
     grid from the arrival point (`ARRIVAL_MAIN`: the lobby spawn;
     `ARRIVAL_LOWER`: the stair foot), keeping points whose exact Euclidean
-    distance to every obstacle (plate edge, columns, cruciform, all non-room
-    footprints) is at least half the width, and lists every unreachable
+    distance to every obstacle (plate edge, columns, cruciform, all footprints but
+    rooms and raised floors) is at least half the width, and lists every unreachable
     target. A target is reached when a grid point around it is. `table()`
     registers each seated side as its own target.
 - Expected output when everything is fine:

@@ -1,0 +1,26 @@
+# Prompt 14: NPCs prep (phase 6a, offline stage)
+
+Written by the director session (`k-bbq-roblox-5c2-bf`) for the next free builder (b1 after its 5c2 commit), to keep the pipeline full (the user, 2026-10-30: "You are responsible for ensuring continuous work pipelining").
+
+````text
+This session prepares phase 6a of docs/ROADMAP.md (NPCs) while other builders hold the place. The 6a scope is the ROADMAP's 6a row, in full: read it first. This stage is the interview, the design and offline code. Place work comes when the director releases the place to you.
+
+Read first, in full: docs/HANDOFF.md, docs/BUILDER.md (the "Process rules" section at the top overrides the rest), the ROADMAP 6a, 6b and 6c rows, docs/detail-notes/6e.md and DECISIONS 6e-1 to 6e-28 (the club NPCs, their looks, pathing and pushable dancers: reuse that code and its lessons), studio/club (6e's runtime scripts) and studio/Workspace.README.lua.
+
+## 1. Who holds what
+- b2 holds the place for 5j and 5c3; b3 follows for 5d. You make no place writes, no Play mode and no captures. Read-only Studio calls only when the holder says it is between writes (ask it directly).
+- Work in your own worktree, `git worktree add ../k-bbq-roblox-6a -b 6a origin/main`. Commit and push only on `6a`. Rojo is the director's and serves main: never start, stop or repoint it; merge into main only when you hold the place.
+- Don't edit render_plan.py except for NPC waypoints or spawn targets in their own marked block, with both checks passing.
+
+## 2. Work
+1. Customers: up to about 30–40, fewer as real players arrive so players always get seats; arrive by lift, are seated by the host, eat, chat, pay and leave; some dance in ECLIPSE (with 6e's crowd) and sit in UMBRA. A state machine per NPC, seat reservations, and a population controller tied to the player count.
+2. Staff: host and servers, grill cooks and kitchen, bartenders, DJs and club staff in brand uniforms (free catalog items, no uploads); the clothing rule: a Sonnet subagent judges every outfit against its intended look from captures before it is accepted (captures once you hold the place).
+3. Pathing on the navmesh at agent radius ≤ 5 across both floors and the lifts (G1); list every seat group's approach and any blocked one.
+4. Write the code you can offline on `6a` (runtime scripts mapped by Rojo like 6e's, values in Kit), `luau-analyze` clean, with offline tests for the state machine and the population controller.
+
+## 3. Questions
+Send the director the design decisions as numbered questions (options, a recommendation, the reasoning), blocking items first, in rounds of up to four. No questions on part locks or performance.
+
+## 4. Report
+Notes in docs/detail-notes/6a/ on your branch. Report: the design, the questions, the code and tests written, the branch hash.
+````
