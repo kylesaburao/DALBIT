@@ -79,9 +79,9 @@ dancing from an ECLIPSE-styled HUD, and camera shake on the beat.
   on each client from one server clock (the saved Lighting stays the frozen golden hour), with the city's
   lights waking floor by floor, the cloud deck, stars and warm windows at night, showers with rain on the
   glass and in the portal, and a staff sky panel for the owner and group 802018614 (chat commands as a
-  backup). The Building is now the 5c3 swap built from main e73f08f, 5d included: 51347 / 904244168, 50,415 parts; the context's rows unchanged by the sky. Open: the
-  user's audition of the playlists and small sounds, ClubRig's burst rate per club track, the SW corner's
-  level, the Play tests left in the notes (README §19).
+  backup). The Building is built from main 64d4ba4 (5c3 and 5d with its sound fixes): 51400 / 749058634, 50,423 parts; the context's rows unchanged by the sky. Open: the
+  user's audition of the playlists and small sounds, ClubRig's burst rate per club track, Play-test 4
+  (docs/detail-notes/5d/playtest-3.md), the Play tests left in the notes (README §19).
 
 - **Phase 5c2, HWA lower and UMBRA detail: built and gated, waits for the director's review and the
   user's end review** (brief `docs/prompts/08-detail-refinement.md` items 18 to 21 and 24; design
