@@ -1154,10 +1154,13 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    HwaCoves, Eclipse and Umbra in Build.ZONES, all but HwaCoves with props
    in Build.PROPS.
 5. Rebuild: build into a sibling folder from a fresh clone of DalbitBuild
-   (require caches modules), a snapshot after each system, zone and props
-   step compared with an unparented build, then, with the user's approval,
-   move the old Building to ServerStorage as a backup before any gate and
-   rename the new folder. Recipes in docs/TOOLING.md.
+   (require caches modules), the snapshot rows (Snapshot.rows) after each
+   system, zone and props step compared with an unparented build and the
+   whole with studio/snapshots/building.sums, then, with the user's
+   approval, move the old Building to ServerStorage as a backup before any
+   gate and rename the new folder. On a mismatch, Snapshot.diff in Studio
+   against the backup returns only the changed lines. Recipes in
+   docs/TOOLING.md.
 6. Players may climb (binding, the user's rule for every phase): "Please
    don't over engineer anti jump. Let players stand on tables." "This is a
    game, keep it fun. Preventing standing on tables is restrictive." Build no
@@ -1181,9 +1184,9 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   read-only, and its own finishes from Context.Finish.
      TaxiMotion   the client motion Script template (section 13).
    Rebuild: Context.build into Workspace.DalbitContext from a fresh clone
-   of DalbitContext, its snapshot compared with an unparented build, and
-   Workspace.Dalbit.Building's snapshot unchanged. Recipes in
-   docs/TOOLING.md.
+   of DalbitContext, its snapshot rows compared with an unparented build
+   and with studio/snapshots/context.sums, and Workspace.Dalbit.Building's
+   rows unchanged. Recipes in docs/TOOLING.md.
 8. Modules reach the place through Rojo: default.project.json at the repo
    root maps the 22 module scripts of ServerStorage.DalbitBuild (19) and
    ServerStorage.DalbitContext (3) and this README to their mirrors, and
@@ -1193,6 +1196,12 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    at its phase commit and before a pause. Rojo never deletes an instance it
    does not map. The README's mirror reaches it through a .server.lua symlink.
    Recipes in docs/TOOLING.md and docs/detail-notes/rojo-setup.md.
+9. Structural lock: Kit.structural sets the Kit.STRUCTURAL attribute and
+   Locked on the fixed architecture, so the editor can't drag it (scripts
+   are unaffected); every new structural piece uses it.
+   studio/gates/locks.luau runs with the snapshot gates. A hand edit to
+   structure goes back into render_plan.py or the Kit, or a rebuild undoes
+   it (docs/TOOLING.md, "Structural lock").
 
 
 18. CURRENT BUILD: SHELL AND FIT-OUT OF BOTH FLOORS
