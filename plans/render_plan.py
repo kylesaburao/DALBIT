@@ -822,6 +822,85 @@ HWA_LOUVRES = tuple(((a + b) / 2 - HWA_DOWN_PITCH / 4, HWA_DUCT[1], (a + b) / 2 
 C1_CLEAR_Y =RING[0] + COL_R + CLEAR_COLUMN  # north of this, seating in UMBRA's east is clear of column C1
 FACE_N, FACE_W, FACE_S, FACE_E = 0, 90, 180, 270   # plan yaws of a seat or front facing north, west, south,
                                             # east (the build's convention: counter-clockwise from north)
+ROOM_COAT_RACK = NOOK_DISPLAY_D             # a private room's standing coat rack, square, its coats hanging inside
+                                            # it: as deep as the nook's display pieces
+
+
+def coat_rack(o0, o1, d0, d1, face, inward):
+    """A room's coat rack (x0, y0, x1, y1) inside its screen, beside the walk-in gap d0..d1 of the screen opening
+    o0..o1: on the side of the shorter screen run (the gap's sliding leaf parks behind the longer one, the low one
+    on a tie, as Fitout.screenFront parks it), HWA_PIECE_GAP from the gap's edge and from the screen's room face
+    (face, the room on its `inward` side, +1/-1), so it clears the parked leaf wherever it parks. Along the
+    opening as (a0, a1), across it as (c0, c1)."""
+    s, g = ROOM_COAT_RACK, HWA_PIECE_GAP
+    a = (d1 + g, d1 + g + s) if d0 - o0 >= o1 - d1 else (d0 - g - s, d0 - g)
+    c = sorted((face + inward * g, face + inward * (g + s)))
+    return a, c
+
+
+ROOM_COAT_RACKS = tuple((a[0], c[0], a[1], c[1]) for (a, c) in
+                        (coat_rack(x0 + ROOM_OPEN_INSET, x1 - ROOM_OPEN_INSET, d0, d1, NORTH_ROOM_Y + ROOM_WALL, 1)
+                         for (x0, x1, _), (d0, d1) in zip(NORTH_ROOMS, NORTH_SCREEN_DOORS))) + \
+    tuple((c[0], a[0], c[1], a[1]) for (a, c) in
+          (coat_rack(y0 + ROOM_OPEN_INSET, y1 - ROOM_OPEN_INSET, d0, d1, WEST_ROOM_X - ROOM_WALL, -1)
+           for (y0, y1), (d0, d1) in zip(WEST_ROOMS, WEST_SCREEN_DOORS)))   # (x0, y0, x1, y1) one standing coat
+                                            # rack per private room, inside its screen by the walk-in gap the
+                                            # room's first table faces (registered; no target of its own)
+HWA_EXIT_SIGN_SET = HWA_PIECE_GAP           # an exit sign hangs this far out from its doorway's wall line
+HWA_EXIT_SIGNS = ((sum(FIRE_DOOR_LOWER) / 2, CORE[3] + HWA_EXIT_SIGN_SET, FACE_N),
+                  (ARRIVAL_LOWER[0], VOID[3] + HWA_EXIT_SIGN_SET, FACE_N),
+                  (sum(BAR_DOOR) / 2, BAR_GLASS[3] - HWA_EXIT_SIGN_SET, FACE_S))   # (x, y, plan yaw its face looks)
+                                            # small exit signs hung from HWA lower's ceiling at its ways out: the
+                                            # fire-stair door on the core's north face, the foot of the stair up
+                                            # to the main floor, and inside the glass bar over its door (overhead:
+                                            # drawn, not registered)
+HWA_HOOD_RODS = tuple((tx, NORTH_ROOM_TABLE_Y) for (_, _, tx) in NORTH_ROOMS) + \
+    tuple((x, NORTH_ROOM_TABLE_Y) for (_, x) in NORTH_ROOM_EXTRA_TABLES) + \
+    tuple((WEST_ROOM_TABLE_X, y) for ys in WEST_ROOM_TABLES for y in ys) + \
+    (((WEST_SOBAN[0] + WEST_SOBAN[2]) / 2, (WEST_SOBAN[1] + WEST_SOBAN[3]) / 2),) + \
+    tuple(HWA_OPEN_TABLES)                  # (x, y) where HWA lower's hood rods meet the ceiling: over each grill
+                                            # table's centre (the private rooms', the soban's, the open floor's)
+HWA_CEILING_CLEAR = SEAT_PITCH / 2          # the least plan distance from a ceiling service or an exit sign to a
+                                            # downlight, a hood rod, the duct or a wall: room for a downlight's trim
+                                            # and a service's plate side by side with a gap between
+
+
+def hwa_ceiling_walls():
+    """HWA lower's walls, glass, core, stair void, columns and the duct in plan, for the ceiling services' spacing:
+    rects (x0, y0, x1, y1) and circles (x, y, r)."""
+    wi, rw, ny, wx = LOWER_WALL[1], ROOM_WALL, NORTH_ROOM_Y, WEST_ROOM_X
+    rects = [CORE, VOID, HWA_DUCT, (INT_X, 0, PLATE, PLATE)]
+    for (a, b, _) in NORTH_ROOMS:
+        rects += [(a, ny, a + rw, PLATE - wi), (b - rw, ny, b, PLATE - wi), (a, ny, b, ny + rw)]
+    for (b, d) in WEST_ROOMS:
+        rects += [(wi, b, wx, b + rw), (wi, d - rw, wx, d), (wx - rw, b, wx, d)]
+    gx0, gy0, gx1, gy1 = BAR_GLASS
+    rects += [(gx0, gy0, gx0, gy1), (gx1, gy0, gx1, gy1), (gx0, gy1, gx1, gy1)]
+    a, b = CROSS_ARM / 2, CROSS_SPAN / 2
+    rects += [(CROSS[0] - a, CROSS[1] - b, CROSS[0] + a, CROSS[1] + b),
+              (CROSS[0] - b, CROSS[1] - a, CROSS[0] + b, CROSS[1] + a)]
+    return rects, [(x, y, COL_R) for (x, y) in COLS]
+
+
+def overhead_gap(x, y, points, rects, circles):
+    """Plan distance from (x, y) to the nearest of the points, rects and circles (0 inside one)."""
+    d = [math.dist((x, y), q) for q in points]
+    d += [math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)) for (x0, y0, x1, y1) in rects]
+    d += [max(0.0, math.dist((x, y), (cx, cy)) - r) for (cx, cy, r) in circles]
+    return min(d)
+
+
+_overhead = tuple(HWA_DOWN_SEATING) + tuple(HWA_DOWN_WALK) + HWA_HOOD_RODS + tuple((x, y) for (x, y, _) in
+                                                                                    HWA_EXIT_SIGNS)
+_walls = hwa_ceiling_walls()
+_tiles = [LOWER_TILE / 2 + k * LOWER_TILE for k in range(PLATE // LOWER_TILE)]   # the slate tiles' centre lines
+HWA_CEILING_SERVICES = tuple((x, y) for y in _tiles for x in _tiles
+                             if LOWER_WALL[1] < x < INT_X and LOWER_WALL[1] < y < PLATE - LOWER_WALL[1]
+                             and overhead_gap(x, y, _overhead, *_walls) >= HWA_CEILING_CLEAR)   # (x, y) HWA lower's
+                                            # ceiling services (sprinklers, detectors, speaker grilles, diffusers)
+                                            # over the slate tiles' centres, each HWA_CEILING_CLEAR from every
+                                            # downlight, hood rod, exit sign, the duct and every wall (overhead:
+                                            # drawn, not registered)
 
 
 def umbra_banquettes():
@@ -2230,6 +2309,16 @@ def lower_plan(v, sec_y):
     for (x, y) in HWA_DOWN_SEATING + HWA_DOWN_WALK:   # hidden ceiling downlights (not registered: overhead)
         out.append(v.circle(x, y, 1.6, fill=LIGHT, opacity="0.35"))
         out.append(v.circle(x, y, 0.6, fill=LIGHT, stroke=BRASS, stroke_width=0.4))
+    for r in ROOM_COAT_RACKS:                   # inside each room's screen, by its walk-in gap
+        out.append(v.rect(*r, fill=WALNUT, stroke=BRASS, stroke_width=0.5))
+        out.append(v.circle((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, ROOM_COAT_RACK / 4, fill=BRASS))
+        reg("lower", "room coat rack", *r)
+    for (x, y) in HWA_CEILING_SERVICES:         # sprinklers, detectors, speakers, diffusers (overhead)
+        out.append(v.circle(x, y, 0.5, fill="none", stroke=FAINT, stroke_width=0.4))
+    for (x, y, face) in HWA_EXIT_SIGNS:         # hung from the ceiling at the ways out (overhead)
+        h = 1.5
+        w, d = (h, 0.4) if face in (FACE_N, FACE_S) else (0.4, h)
+        out.append(v.rect(x - w, y - d, x + w, y + d, fill="#3a9a5a", stroke=INK, stroke_width=0.4))
 
     out += stair_plan(v, "lower")
     out += core(v, spawn=False, svc_door="north")
@@ -2801,6 +2890,25 @@ def umbra_spine_report():
     return 0 if gap >= CLEAR_PRIMARY - 1e-6 else 1
 
 
+def overhead_report():
+    """HWA lower's overhead pieces (exit signs, ceiling services) clear every downlight, hood rod and the duct by
+    HWA_CEILING_CLEAR in plan; the services also clear the walls (they are placed so)."""
+    gaps = []
+    for (x, y, _) in HWA_EXIT_SIGNS:
+        gaps.append((overhead_gap(x, y, tuple(HWA_DOWN_SEATING) + tuple(HWA_DOWN_WALK) + HWA_HOOD_RODS,
+                                  [HWA_DUCT], []), f"exit sign ({x:g}, {y:g})"))
+    for (x, y) in HWA_CEILING_SERVICES:
+        gaps.append((overhead_gap(x, y, _overhead, *_walls), f"ceiling service ({x:g}, {y:g})"))
+    gaps.sort()
+    bad = [g for g in gaps if g[0] < HWA_CEILING_CLEAR - 1e-6]
+    print(f"HWA overhead clearance (min {HWA_CEILING_CLEAR:g}): {len(gaps)} pieces checked, {len(bad)} below minimum")
+    for g, name in gaps[:3]:
+        print(f"  tightest  {g:5.2f}  {name}")
+    for g, name in bad:
+        print(f"  VIOLATION {g:5.2f}  {name}")
+    return len(bad)
+
+
 if __name__ == "__main__":
     svg, W, H = build()
     Path(sys.argv[1]).write_text(svg, encoding="utf-8")
@@ -2808,4 +2916,5 @@ if __name__ == "__main__":
     clearance_report()
     corona_report()
     umbra_spine_report()
+    overhead_report()
     walk_report()
