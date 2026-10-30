@@ -160,10 +160,10 @@ Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
                   oak posts and three rings of rails round lit hanji,
                   lettered "달빛" over "DALBIT" on its north and south
                   faces, its foot on the wall datum (WALL_DATUM, one board
-                  band over the door heads). Flush beside the host desk to
-                  the east the meat display fridge (MEAT_FRIDGE, G3): a
-                  stainless and glass vitrine with its glow and shelves of
-                  beef and pork cuts on trays. Round the corner on the
+                  band over the door heads). A stud east of the host desk,
+                  against the core, the meat display fridge (MEAT_FRIDGE,
+                  G3): a stainless and glass vitrine with its glow and
+                  shelves of beef and pork cuts on trays. Round the corner on the
                   core's west face the coffee and tea bar (COFFEE_BAR, C9):
                   a reeded oak front with a cognac leather bumper, a brass
                   kick plate and line (C2), an espresso machine and grinder,
@@ -477,8 +477,8 @@ HWA coves         Charcoal cove ledges under the lower ceiling (COVE_DROP,
                   washes the ceiling.
 Lift lobby        The core's lift lobby repeats on the lower floor, its
                   12-wide door facing south onto the stair foot, with the
-                  main floor's lobby pieces (section 5) but the menu box and
-                  the fire stair's plate: its console on the axis, a
+                  main floor's lobby pieces (section 5) without the menu box
+                  and the fire stair's plate: its console on the axis, a
                   planter in each back corner.
 Restrooms         The lower pair fills west room 1 (x 5-36, y 40-72;
                   WEST_RESTROOM_ROOM, DECISIONS 5c2-8) inside the room's
