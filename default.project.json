@@ -10,6 +10,7 @@
     "studio/club/ClubLife.server.luau",
     "studio/club/ClubLooks.luau",
     "studio/lifts/Rumble.luau",
+    "studio/lifts/LiftGui.luau",
     "studio/lifts/LiftClient.client.luau",
     "studio/sound/MusicSync.client.luau",
     "studio/sound/Footsteps.client.luau",
