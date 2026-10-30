@@ -488,41 +488,40 @@ def TF(name, side):
 assert DECK_Z - DECK_DEPTH == FLOOR   # the deck's underside is at the towers' first floor line (deck_face)
 
 
-def deck_face(name, side):
-    """Where the deck meets a near tower's face on `side` (N/S: a y, E/W: an x): (walk, beam). The beams hang from
-    the walking slab down to the towers' first floor line, so they stop on the outer face of the slab-edge band
-    there (slab_out past the slab line); the walking slab and its guards run on to the outermost line above that
-    band: the glass with its lit panels and people standing person_d off it (on the jade podium, its mullions; its
-    fins notched out of the slab: deck_fins). The floor
-    plates at the deck are Context.stack's band from one floor to two, shaped at its middle."""
+def deck_half(name, side):
+    """A near tower's slab-line half side at the deck, across its face `side`: Context.stack's floor plate in
+    the band from one floor to two, shaped at its middle."""
     t = [q for q in CP["TOWERS"] if q["name"] == name][0]
-    D, T, L = CP["DESIGNS"][t["design"]], CP["TIER"], CP["DETAIL"]["floor"]
+    D = CP["DESIGNS"][t["design"]]
     hx, hy = t["s"][0] / 2, t["s"][1] / 2
     s = min(hx, hy)
     zm = FLOOR + FLOOR / 2                      # the band's middle above the ground
-    people = -T["glass_in"] + L["person_d"]     # the people's outer face, off the slab line
     if t["design"] == "hanji_lantern":
         zl = t["top"] - D["lantern"]["h"] - D["lantern"]["cap"] - GROUND_Z
         z1 = math.floor(D["profile"][1][0] * zl / FLOOR + 1 / 2) * FLOOR   # the first fold, on the floor grid
-        h = s * (D["profile"][0][2] + (D["profile"][1][1] - D["profile"][0][2]) * zm / z1)
-        walk = h + people
-    elif t["design"] == "dancheong_frame":
-        h = hx * D["box"]
-        walk = h + people
-    elif t["design"] == "jade_pagoda":
-        h = (hx if side in "EW" else hy) * D["base"]
-        # its mullions stand fin2_d off the glass; its fins, out to the slab line, are notched out (deck_fins)
-        walk = h - T["glass_in"] + max(L["person_d"], T["fin2_d"])
-    elif t["design"] == "dragon_garden":
-        zc = t["top"] - D["crown"]["h"] - GROUND_Z
-        h = s * (D["side"] + (D["side_top"] - D["side"]) * zm / zc)
-        walk = h + people
-    elif t["design"] == "lotus_star":
-        h = s * D["side"] * D["scales"][0]      # the unturned square's face, between the star points
-        walk = h + people
-    else:
-        raise KeyError(t["design"])
-    beam = h + T["slab_out"]
+        return s * (D["profile"][0][2] + (D["profile"][1][1] - D["profile"][0][2]) * zm / z1)
+    if t["design"] == "dancheong_frame":
+        return hx * D["box"]
+    if t["design"] == "jade_pagoda":
+        return (hx if side in "EW" else hy) * D["base"]
+    if t["design"] == "dragon_garden":
+        return s * (D["side"] + (D["side_top"] - D["side"]) * zm / (t["top"] - D["crown"]["h"] - GROUND_Z))
+    if t["design"] == "lotus_star":
+        return s * D["side"] * D["scales"][0]   # the unturned square's face, between the star points
+    raise KeyError(t["design"])
+
+
+def deck_face(name, side):
+    """Where the deck meets a near tower's face on `side` (N/S: a y, E/W: an x): (walk, beam). The beams hang from
+    the walking slab down to the towers' first floor line, so they stop on the outer face of the slab-edge band
+    there (slab_out past the slab line, deck_half); the walking slab and its guards run on to the outermost line
+    above that band: the glass with its lit panels and people standing person_d off it (on the jade podium, its
+    mullions; its fins notched out of the slab: deck_fins)."""
+    t = [q for q in CP["TOWERS"] if q["name"] == name][0]
+    T, L = CP["TIER"], CP["DETAIL"]["floor"]
+    h = deck_half(name, side)
+    off = max(L["person_d"], T["fin2_d"]) if t["design"] == "jade_pagoda" else L["person_d"]
+    walk, beam = h - T["glass_in"] + off, h + T["slab_out"]
     (cx, cy), sg = t["c"], (1 if side in "NE" else -1)
     c = cy if side in "NS" else cx
     return c + sg * walk, c + sg * beam
@@ -579,22 +578,38 @@ def _tower(name):
     return [q for q in CP["TOWERS"] if q["name"] == name][0]
 
 
-
+SPAN = 16                 # a bridge or deck link's width (4.8 m)
+STAIR_W = 14              # a street-to-deck stair's width (4.2 m)
+RUN = DECK_Z * TREAD      # a street-to-deck stair's run
+_GI = CP["TIER"]["glass_in"]
+# where the four base links land, each on a flat stretch of its tower's glass at the deck:
+S_JADE_TOP = BVN - TREAD + RUN    # S-JADE's head: its foot a tread into the boulevard's north sidewalk
+# SE's square plate, from its west corner
+BR_SE_X = math.ceil(_tower("SE")["c"][0] - (deck_half("SE", "N") - _GI))
+# E's podium west face, from its south corner
+JADE_Y = math.ceil(_tower("E")["c"][1] - (deck_half("E", "N") - _GI))
+# NW's east face, from where its south chamfer starts
+GUREUM_Y = math.ceil(_tower("NW")["c"][1] - (deck_half("NW", "E") * (1 - CP["DESIGNS"]["hanji_lantern"]["chamfer"]) - _GI))
+# SW's unturned square's north face, to its east corner (the turned square's star point and the face's mullion
+# lie west of the bridge)
+BR_SW_X = math.floor(_tower("SW")["c"][0] + deck_half("SW", "N") - _GI)
 
 # Deck network at DECK_Z: (id, rect, kind). Base links end on a tower face (deck_face's walk line).
 DECK = [
     ("H1", (244, -140, 276, -60), "hub"),
     ("SPINE", (246, -60, 260, 396), "deck"),
     ("BR-daero", (244, -270, 258, -140), "bridge"),
-    ("H2", (244, -302, 340, -270), "hub"),
-    ("BR-SE", (316, TF("SE", "N"), 332, -302), "bridge"),
+    ("H2", (244, -302, BR_SE_X + SPAN, -270), "hub"),
+    ("BR-SE", (BR_SE_X, DW("SE", "N"), BR_SE_X + SPAN, -302), "bridge"),
     ("SOUTH", (-152, -286, 244, -270), "deck"),
-    ("H6", (-152, -302, -104, -286), "hub"),
-    ("BR-SW", (-136, TF("SW", "N"), -120, -302), "bridge"),
-    ("JADE", (276, -100, TF("E", "W"), -84), "deck"),
+    ("H6", (BR_SW_X - SPAN, -302, -104, -286), "hub"),
+    ("BR-SW", (BR_SW_X - SPAN, DW("SW", "N"), BR_SW_X, -302), "bridge"),
+    ("JADE", (276, JADE_Y, DW("E", "W"), JADE_Y + SPAN), "deck"),
+    # a landing from the Jade deck's south edge down to S-JADE's head, so the stair's foot stays on the sidewalk
+    ("JADE-S", (362, S_JADE_TOP, 376, JADE_Y), "deck"),
     ("BR-north", (246, 396, 260, 466), "bridge"),
-    ("H5", (242, 466, 288, 556), "hub"),
-    ("GUREUM", (TF("NW", "E"), 540, 242, 556), "deck"),
+    ("H5", (242, 466, 288, GUREUM_Y + SPAN), "hub"),
+    ("GUREUM", (DW("NW", "E"), GUREUM_Y, 242, GUREUM_Y + SPAN), "deck"),
     ("BR-NEa", (288, 540, DW("NE-a", "W"), 556), "bridge"),
     ("BR-twins", (DW("NE-a", "E"), 592, DW("NE-b", "W"), 608), "bridge"),
     ("BR-E-NEb", (768, DW("E", "N"), 784, DW("NE-b", "S")), "bridge"),
@@ -602,12 +617,14 @@ DECK = [
 # Stairs: (id, rect, high-end side, from level, to level). The run is the rise times TREAD.
 STAIRS = [
     ("S-H1", (262, -60, 276, -12), "S", "street", "deck"),
-    ("S-H2", (340, -302, 388, -288), "W", "street", "deck"),
-    ("S-H6", (-200, -300, -152, -286), "E", "street", "deck"),
-    ("S-JADE", (362, -148, 376, -100), "N", "street", "deck"),
-    ("S-E", (636, -84, 650, -36), "S", "street", "deck"),
+    # on H2's south edge, west of SE's footprint
+    ("S-H2", (math.floor(TF("SE", "W")) - STAIR_W, -302 - RUN, math.floor(TF("SE", "W")), -302), "N", "street", "deck"),
+    # on H6's south edge, a stair's width east of BR-SW
+    ("S-H6", (BR_SW_X + STAIR_W, -302 - RUN, BR_SW_X + 2 * STAIR_W, -302), "N", "street", "deck"),
+    ("S-JADE", (362, S_JADE_TOP - RUN, 376, S_JADE_TOP), "N", "street", "deck"),
+    ("S-E", (636, JADE_Y + SPAN, 650, JADE_Y + SPAN + RUN), "S", "street", "deck"),
     ("S-H5", (194, 466, 242, 480), "E", "street", "deck"),
-    ("S-GUREUM", (-30, 492, -16, 540), "N", "street", "deck"),
+    ("S-GUREUM", (-30, GUREUM_Y - RUN, -16, GUREUM_Y), "N", "street", "deck"),
     ("S-TWINS", (620, 544, 634, 592), "N", "street", "deck"),
     ("S-ENEb", (784, 300, 832, 314), "W", "street", "deck"),
     ("S-grand", (140, -68, 200, -40), "N", "sunken", "street"),
@@ -617,7 +634,7 @@ ESCALATORS = ["S-H1", "S-H2", "S-JADE", "S-H5"]   # an escalator beside these (d
 
 # Pedestrian alleys at street level (12-16 wide), lined with small shops.
 ALLEYS = [
-    ("Ok alley (under the Jade deck)", (334, -100, 589, -84)),
+    ("Ok alley (under the Jade deck)", (334, JADE_Y, 589, JADE_Y + SPAN)),
     ("Dalbit back alley", (-31, 300, 276, 314)),
     ("Market alley W", (-393, 100, -69, 114)),
     ("Market alley N-S", (-240, -146, -226, 396)),
@@ -1305,8 +1322,13 @@ def fill_strip(rng, strip, front, depth_cap, density, placed, ex, tag):
     return out
 
 
+def lot_rng(*key):
+    """Each strip of lots draws from its own stream, seeded by the plan's seed and the strip's name, so a change
+    to one strip (a deck, a stair or an alley moving) leaves every other strip's lots as they were."""
+    return random.Random(" ".join(str(k) for k in (SEED,) + key))
+
+
 def buildings():
-    rng = random.Random(SEED)
     placed = []
     ex = building_exclusions()
     for b in BLOCKS:
@@ -1320,7 +1342,7 @@ def buildings():
             d = ROW_DEPTH.get(sid, ROW_DEPTH["default"])
             strip = dict(S=(ix0, iy0, ix1, iy0 + d), N=(ix0, iy1 - d, ix1, iy1),
                          W=(ix0, iy0, ix0 + d, iy1), E=(ix1 - d, iy0, ix1, iy1))[front]
-            placed += fill_strip(rng, strip, front, d, b["density"], placed, ex, b["id"])
+            placed += fill_strip(lot_rng(b["id"], front), strip, front, d, b["density"], placed, ex, b["id"])
         # rows along the block's alleys, both sides
         for name, ar in ALLEYS:
             if not overlaps(ar, b["rect"]) or name == "Twins court":
@@ -1333,7 +1355,7 @@ def buildings():
             for s, front in strips:
                 s = inter(s, (ix0, iy0, ix1, iy1))
                 if area(s) > 0:
-                    placed += fill_strip(rng, s, front, d, b["density"], placed,
+                    placed += fill_strip(lot_rng(b["id"], name, front), s, front, d, b["density"], placed,
                                          [e for e in ex if e != ar], b["id"])
     # block interiors: back buildings behind the rows, with SERVICE_LANE gaps (not shopfronts)
     if INTERIOR_FILL and not TRIM_BACK:
@@ -1341,6 +1363,7 @@ def buildings():
             x0, y0, x1, y1 = b["rect"]
             w = b["sw"]
             inner = (x0 + w["W"], y0 + w["S"], x1 - w["E"], y1 - w["N"])
+            rng = lot_rng(b["id"], "back")
             cuts = ex + [grow(q["rect"], SERVICE_LANE) for q in placed]
             for piece in subtract(inner, cuts):
                 px, py = piece[2] - piece[0], piece[3] - piece[1]
@@ -1365,7 +1388,7 @@ def buildings():
                 E=((es["E"][2], es["E"][1], es["E"][2] + EDGE_DEPTH, es["E"][3]), "W"),
                 S=((es["S"][0], es["S"][1] - EDGE_DEPTH, es["S"][2], es["S"][1]), "N"))
     for k, (r, front) in ([] if TRIM_BACK else rows.items()):
-        placed += fill_strip(rng, r, front, EDGE_DEPTH, "edge", placed, [grow(t, SETBACK) for t in tower_rects().values()], "edge")
+        placed += fill_strip(lot_rng("edge", k), r, front, EDGE_DEPTH, "edge", placed, [grow(t, SETBACK) for t in tower_rects().values()], "edge")
     # the sunken market's units
     for i, r in enumerate(MARKET_UNITS):
         placed.append(dict(rect=r, front="E" if r[0] < 150 else "W", storeys=1, tag="market",
@@ -2456,6 +2479,9 @@ def ped_routes():
     cBV = cw("BVxWS", "W")                                                   # crossing the boulevard
     cNSWS, cNSAV = cw("NSxWS", "S"), cw("NSxAV", "E")
     ex, ey = lobby_point("E")
+    bse, bsw = BR_SE_X + SPAN / 2, BR_SW_X - SPAN / 2        # the SE and SW bridges' centre lines
+    jm, gm = JADE_Y + SPAN / 2, GUREUM_Y + SPAN / 2          # the Jade deck's and Gureum deck's centre lines
+    h6 = BR_SW_X + SPAN / 2                                  # on SOUTH, over H6, east of the SW bridge
     R = [
         ("Dalbit plaza and market", [(A, -2, s), (A, -20, s), (170, -20, s), (170, -38, s), (170, -40, s),
                                      (170, -68, k), (170, -84, k), (218, -84, k), (218, -104, k), (218, -106, k),
@@ -2464,20 +2490,22 @@ def ped_routes():
                                  (wee, bvn, s), (wee, nss, s), (wsw, nss, s), (wsw, cNSWS, s), (wse, cNSWS, s),
                                  (wse, nss, s), (avw, nss, s)]),
         ("Deck south: SE and SW bases", [(269, -8, s), (269, -12, s), (269, -60, d), (251, -64, d), (251, -278, d),
-                                         (324, -278, d), (324, TF("SE", "N") + 2, d), (324, -278, d), (-128, -278, d),
-                                         (-128, TF("SW", "N") + 2, d), (-128, -278, d), (251, -278, d), (251, -64, d),
+                                         (bse, -278, d), (bse, DW("SE", "N") + 2, d), (bse, -278, d), (h6, -278, d),
+                                         (bsw, -294, d), (bsw, DW("SW", "N") + 2, d), (bsw, -294, d), (h6, -278, d),
+                                         (251, -278, d), (251, -64, d),
                                          (269, -60, d), (269, -12, s)]),
-        ("Deck east: the Jade Pagoda", [(269, -8, s), (269, -12, s), (269, -60, d), (268, -92, d),
-                                        (TF("E", "W") - 2, -92, d), (643, -92, d), (643, -84, d), (643, -36, s),
+        ("Deck east: the Jade Pagoda", [(269, -8, s), (269, -12, s), (269, -60, d), (268, jm, d),
+                                        (DW("E", "W") - 2, jm, d), (643, jm, d), (643, JADE_Y + SPAN, d),
+                                        (643, JADE_Y + SPAN + RUN, s),
                                         (643, ey, s), (jge, ey, s), (jge, cJG, s), (jgw, cJG, s), (jgw, bvn, s),
                                         (ave, bvn, s), (ave, cAV, s), (avw, cAV, s), (avw, bvn, s), (A, bvn, s),
                                         (A, -6, s), (269, -6, s)]),
         ("Deck north: NW and NE-a", [(269, -8, s), (269, -12, s), (269, -60, d), (253, -60, d), (253, 470, d),
-                                     (266, 548, d), (TF("NW", "E") + 2, 548, d), (266, 548, d),
+                                     (266, gm, d), (DW("NW", "E") + 2, gm, d), (266, gm, d), (266, 548, d),
                                      (DW("NE-a", "W") - 2, 548, d), (266, 548, d), (253, 470, d), (253, -60, d),
                                      (269, -60, d), (269, -12, s)]),
         ("Avenue-east circuit", [(490, 490, s), (490, nsn, s), (cNSAV, nsn, s), (cNSAV, nss, s), (ave, nss, s),
-                                 (ave, -92, s), (jgw, -92, s), (jgw, nss, s), (cNSAV, nss, s), (cNSAV, nsn, s)]),
+                                 (ave, jm, s), (jgw, jm, s), (jgw, nss, s), (cNSAV, nss, s), (cNSAV, nsn, s)]),
         ("Boulevard north", [(ex - 2, ey, s), (jge, ey, s), (jge, cJG, s), (jgw, cJG, s), (jgw, bvn, s),
                              (ave, bvn, s), (ave, cAV, s), (avw, cAV, s), (avw, bvn, s), (A, bvn, s), (avw, bvn, s),
                              (avw, cAV, s), (ave, cAV, s), (ave, bvn, s), (jgw, bvn, s), (jgw, cJG, s), (jge, cJG, s),
@@ -3348,12 +3376,7 @@ def g_deck(esc, bld):
     slabs = g_union_rects(rects, [f for f in fins if any(overlaps(f, r) for r in rects)])
     loops = g_outline(rects)
     struct = [deck_struct(r) for r in rects]
-    # the ends open onto a tower: on its walk line, or (BR-SE, BR-SW, JADE, GUREUM, still to move onto a flat
-    # stretch of their towers) on its footprint's face
-    ends = [(t, side, DW(t, side)) for t, side in links]
-    ends += [(t, side, TF(t, side)) for r in rects for t in NEAR for side in "NSEW"
-             if abs(dict(N=r[1], S=r[3], E=r[0], W=r[2])[side] - TF(t, side)) < 1e-6
-             and overlaps(grow(r, 0.01), TOWERS[t]["rect"])]
+    ends = [(t, side, DW(t, side)) for t, side in links]     # the ends open onto a tower, on its walk line
     gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
     arrivals = g_arrivals(esc)
 
