@@ -121,8 +121,8 @@ return _G.B5.swap("district", _G.dist)   -- Workspace.DalbitDistrict (no backup 
 _G.sg = Instance.new("Folder")
 return _G.B5.garden(_G.sg)   -- small enough for one call
 ```
-Expected: no errors, 16 seats, 0 unanchored (Studio, 0.4 s); the Context then holds 27,088 parts with the garden
-(TestPlace2).
+Expected: no errors, 7,073 parts, 30 lights, 16 seats, 0 unanchored (Studio, 0.4 s); the Context then holds 27,088
+parts with the garden, 20,015 without (TestPlace2).
 ```lua
 return _G.B5.swap("garden", _G.sg)   -- Workspace.DalbitContext.SkyGarden
 ```
@@ -157,7 +157,9 @@ return table.concat(out, ", ") .. " = " .. n
 ## 5. The Building's joints and coplanar gate, offline
 
 `studio/gates/joints.luau` on the Building's constructors, never in Studio (the user's rule: no long non-yielding
-run; docs/ops/gates.md "5o offline harnesses"): 0 open. The district, the towers and the Sky Garden are not gated.
+run), by b2's Building harness: `python3 /private/tmp/claude-501/-Users-kyle-Desktop-k-bbq-roblox-5c2/3429d6c0-d70e-4251-a8ca-49ce7756dbf8/scratchpad/h/gate_mock.py <repo>`
+(about 15 s): 0 open. b2 ran it on origin/5o cda5aa6: joints 0 offenders, coplanar 0 overlaps. The district, the
+towers and the Sky Garden are not gated.
 
 ## 6. Play: one short run on a Sonnet subagent
 
