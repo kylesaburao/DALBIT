@@ -10,7 +10,8 @@ with 6a is agreed with b4 (below).
   - Over every door is a small dark-stone display with the car's floor number, its direction arrow, and the floor's
     Korean and English name in brass.
   - Each bank has one brass call panel with a ProximityPrompt, "Call lift". Its lamp stays lit until a car of that
-    bank opens there.
+    bank opens there. Its prompt is off for a player inside a car, and the server ignores a call from one
+    (DECISIONS 5o-33).
 - **The ride.**
   1. The doors close, then the car hums.
   2. The floor counter inside runs from the start floor's number to the destination's: about 9 s for the long
