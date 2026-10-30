@@ -64,7 +64,13 @@ b1's own calls (deck at +24, a 30-stud maeul bus, every corner signalled, no gre
 Further design questions (the district's character, the Sky Garden's plan, car models, NPC counts) go to the director as numbered questions with a recommendation, in rounds of up to four. No questions on part locks or performance.
 
 ## 5. Gates and report
-Both plan checks (and the context checks) pass; the joints and locks gates pass; snapshots at the start and end; a ride from every floor to every floor works in Play with two players; a few showcase captures (the street, a tower base, the Sky Garden, the HUD). Report to the director with the part totals against the new cap and the commit hash.
+The lean gate (the user, 2026-10-30: "I think the exterior work test gates are overcomplicated"; rec):
+- Every 5o build runs with no errors, and the place's part total is under the cap (part counts per root; no snapshot rows or .sums for the new roots).
+- The locks gate passes. The joints and coplanar gate runs on the Building only, not the district, the towers or the Sky Garden.
+- One Play run on a Sonnet subagent: ride G → 181 → 150 → 151 with the HUD, walk the street at G and the Sky Garden at 181, and check the console.
+- A few showcase captures (the street, a tower base, the Sky Garden, the HUD).
+Dropped: the 12-pair ride matrix, the per-item Studio look list, and the two-player rides (those come in the final release check, docs/ops/release-check.md).
+Report to the director with the part totals against the cap and the commit hash.
 ````
 
 ## 1e. Round 4 (the user, 2026-10-30)
