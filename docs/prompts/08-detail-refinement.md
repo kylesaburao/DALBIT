@@ -117,7 +117,7 @@ docs/HANDOFF.md; docs/ROADMAP.md; the place README in full; docs/DECISIONS.md (F
    2. The bar lounge: 7 slightly compact groups, 28 seats, with the full reading nook by the UMBRA door (rec).
    3. North private room 4: a second 4-top east of B3 with its own screen gap, 8 seats (rec).
    4. The four west private rooms: two 4-tops each, turned along the room, 32 seats (rec).
-   5. Walkways: **point targets only** (against the rec of a keep-clear check per walkway). No keep-clear checks are added; the lane checks (walk-under 12, stair walkway 12, staff route 6) report as now.
+   5. Walkways: **point targets only** (against the rec of a keep-clear check per walkway). The keep-clear lane checks (the "lane:" lines) are dropped; the walk-under and staff-route point targets and the existing walkway checks stay.
    6. The open floor: add the two 4-seat grill tables with hoods on rods, at (102, 26) and (137, 150), 8 seats (rec).
    7. UMBRA's sofa cluster: fix the overlap, with the armchairs at the sofa's ends, 0.10 clear, seats unchanged (rec).
    HWA lower goes from 84 to 130 seats. The hidden HWA downlights (item 5) follow this layout.
