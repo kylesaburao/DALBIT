@@ -1,0 +1,23 @@
+--- a/plans/render_plan.py
++++ b/plans/render_plan.py
+@@ -1485,8 +1485,18 @@
+ 
+ 
+ # north dining, under NORTH_RAFTS
+-DINING_NORTH = tuple((x, y, 6, 0, SIDES_BOTH) for x in NORTH_TABLE_X for y in NORTH_TABLE_Y)
+-BOOTHS_NORTH = ()
++DINING_NORTH = ((23.5, 182, 2, 0, SIDES_BOTH),) + \
++    tuple((x, 182, 6, 0, SIDES_BOTH) for x in (37.5, 57.5, 77.5, 97.5, 117.5)) + \
++    tuple((x, 200, s, 0, SIDES_BOTH) for (x, s) in ((27.5, 6), (47.5, 6), (67.5, 6), (81.5, 2), (91.5, 2),
++                                                    (107.5, 6), (121.5, 2)))   # (5c3 north c) row 1: a 2-top
++                                            # and five 6-tops; row 2 staggered half a pitch, 2-tops either side
++                                            # of the raft joint and at its east end
++BOOTHS_NORTH = tuple((GLASS_IN + 3 * SEAT_PITCH / 2, KITCHEN[3] + (2 * k + 1) * booth_across[6] / 2, 6, 0,
++                      FACE_E) for k in (0, 1)) + \
++    tuple((INT_X - 0.5 - 3 * SEAT_PITCH / 2, 172 + (2 * k + 1) * booth_across[6] / 2, 6, 0, FACE_W) for k in (0, 1))
++                                            # 6-seat booths, back to back, two on the west glass (the first flush
++                                            # with the kitchen pass's north face) and two on the portal glass (from
++                                            # y 172: an aisle off the core-side zone)
+ 
+ 
+ # north dining's banquette on the north glass

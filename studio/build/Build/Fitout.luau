@@ -114,7 +114,8 @@ local function taperedLegs(m, q, zFloor, z1, leg, foot, f)
 				for _, e in { { q[1], -1 }, { q[3], 1 } } do
 					local x = e[1] + e[2] * (o + D.TENON / 2)
 					Kit.boxAt(m, "Tenon", x, y, zs, D.TENON, D.STRETCHER, D.STRETCHER, 0, f.joinery, { decor = true })
-					Kit.boxAt(m, "Wedge", e[1] + e[2] * (o + D.TENON), y, zs, D.WEDGE_W, D.WEDGE_W, D.STRETCHER, 0, f.frame,
+					Kit.boxAt(m, "Wedge", e[1] + e[2] * (o + D.TENON), y, zs, D.WEDGE_W, D.WEDGE_W,
+						D.STRETCHER - 2 * D.COPLANAR_SET, 0, f.frame,
 						{ decor = true })
 				end
 			end
@@ -272,9 +273,9 @@ end
 -- Low sofa over rect r, long axis north-south, its back on the `back` side ("W" or "E") and
 -- facing the other way, on the floor zFloor: an oak plinth set back BASE_INSET, a back up to
 -- zBack, chunky arms at both ends up to SOFA_ARM_H, and between the arms one Seat cushion per
--- SEAT_PITCH of sofa length with its top at zSeat.
-function Fitout.sofa(m, r, back, zFloor, zSeat, zBack)
-	local u, bi = F.Upholstery, D.BASE_INSET
+-- SEAT_PITCH of sofa length with its top at zSeat; upholstered in `finish` (default Kit.Finish.Upholstery).
+function Fitout.sofa(m, r, back, zFloor, zSeat, zBack, finish)
+	local u, bi = finish or F.Upholstery, D.BASE_INSET
 	local zc = zSeat - D.CUSHION_T
 	Kit.box(m, "Plinth", r[1] + bi, r[2] + bi, zFloor, r[3] - bi, r[4] - bi, zc, P.Oak)
 	local x0, x1, yaw
@@ -438,15 +439,12 @@ function Fitout.loungeTable(m, r, zFloor, zTop, finish, opts)
 		Kit.box(m, "TableTop", r[1], r[2], zUnder, r[3], r[4], zTop, finish)
 	end
 	if opts and opts.glow then
-		local base = { r[1] + i, r[2] + i, r[3] - i, r[4] - i }
+		-- a ring CLUB_LINE wide round the base, its corners closed (Kit.trimRect: S, E, N, W); the light on N
 		local l = D.CLUB_LINE
-		for _, side in { "N", "S", "W", "E" } do
-			local line = onFace(m, "UnderGlow", base, side, 0, l, zUnder - l, zUnder, opts.glow.line,
-				{ decor = true, CastShadow = false })
-			if side == "N" then
-				Kit.light(line, opts.glow.light, Enum.NormalId.Bottom)
-			end
-		end
+		local ring = { r[1] + i - l, r[2] + i - l, r[3] - i + l, r[4] - i + l }
+		local lines = Kit.trimRect(m, "UnderGlow", ring, zUnder - l, zUnder, l, opts.glow.line,
+			{ decor = true, CastShadow = false })
+		Kit.light(lines[3], opts.glow.light, Enum.NormalId.Bottom)
 	end
 	if opts and opts.trim and not opts.legs then
 		local base = { r[1] + i, r[2] + i, r[3] - i, r[4] - i }
@@ -851,8 +849,21 @@ function Fitout.booth(m, r, back, zFloor, f)
 			local toe = inset(b, facing, D.KICK_D)
 			Kit.box(m, "FrameToe", toe[1], toe[2], zFloor, toe[3], toe[4], zk, f.frame)
 			if f.plinth.line then
+				-- a side seat's line runs on toward the back, under the back seat's frame, to end on the back
+				-- seat's line (its toe is BASE_INSET + KICK_D behind the side seat's end): a T, no gap
+				local a0, a1
+				if i > 1 then
+					local run = D.BASE_INSET + D.KICK_D - D.CLUB_LINE
+					local alongX = facing == "S" or facing == "N"
+					a0, a1 = alongX and toe[1] or toe[2], alongX and toe[3] or toe[4]
+					if back == "N" or back == "E" then
+						a1 += run
+					else
+						a0 -= run
+					end
+				end
 				local line = onFace(m, "ToeLine", toe, facing, 0, D.CLUB_LINE, zk - D.CLUB_LINE, zk, f.plinth.line,
-					{ decor = true, CastShadow = false })
+					{ decor = true, CastShadow = false }, a0, a1)
 				if i == 1 then
 					Kit.light(line, f.plinth.light, Enum.NormalId.Bottom)
 				end
@@ -1686,7 +1697,8 @@ function Fitout.ledgeRing(m, cx, cy, rIn, rOut, zFloor, f)
 		x, y = polar((rIn + rOut - e) / 2, th)
 		Kit.boxAt(m, "RingEdge", x, y, (zb + zm) / 2, rOut - rIn - e, L * (rOut - e) / rOut, zm - zb, yaw, f.frame)
 		x, y = polar(rOut * math.cos(half) + D.BRASS_LINE_D / 2, th)
-		Kit.boxAt(m, "RingBrass", x, y, zTop - D.BRASS_LINE / 2, D.BRASS_LINE_D, L, D.BRASS_LINE, yaw, f.trim,
+		-- its top COPLANAR_SET under the ring's top, so the two don't share it
+		Kit.boxAt(m, "RingBrass", x, y, zTop - D.COPLANAR_SET - D.BRASS_LINE / 2, D.BRASS_LINE_D, L, D.BRASS_LINE, yaw, f.trim,
 			{ decor = true })
 	end
 	local rr = D.LEDGE_RAIL_R
@@ -1728,7 +1740,9 @@ end
 -- inlay line; opts.throws: a throw cushion (f.throw) leaning on each seat's back cushion. Phase 5c2: opts.spans
 -- ({a0, a1} each, along the run): Seats only over the spans, as many as fit at SEAT_PITCH, with a plain cushion
 -- (and its back cushion) between them; opts.liftSeat (A10): a pull in that finish on the plinth's front under each
--- seat. Returns the seats' rects. About 14 parts a seat.
+-- seat. Phase 5c3: opts.spanModels (with opts.spans, one model per span): each span's seat cushions, its Seats, are
+-- built in that model instead of m (a grill table's, so its seating response sees them). Returns the seats' rects.
+-- About 14 parts a seat.
 function Fitout.loungeBanquette(m, r, face, zFloor, n, f, opts)
 	opts = opts or {}
 	local Furniture = require(script.Parent.Furniture)
@@ -1797,9 +1811,10 @@ function Fitout.loungeBanquette(m, r, face, zFloor, n, f, opts)
 			end
 		end
 		local lo, s1 = faceSpan(seatZone, facing)
-		for _, sp in opts.spans do
+		for i, sp in opts.spans do
 			plain(lo, sp[1])
-			for _, q in Fitout.cushionRow(m, piece(sp[1], sp[2]), axis, math.max(1, math.floor((sp[2] - sp[1]) / Plan.SEAT_PITCH)),
+			local into = opts.spanModels and opts.spanModels[i] or m
+			for _, q in Fitout.cushionRow(into, piece(sp[1], sp[2]), axis, math.max(1, math.floor((sp[2] - sp[1]) / Plan.SEAT_PITCH)),
 				zc, zSeat, FACING[facing], f) do
 				table.insert(seats, q)
 				table.insert(backs, q)
@@ -2950,12 +2965,13 @@ function Fitout.platform(m, r, z, rise, f, opts)
 end
 
 -- The geometry (Furniture.tableGeometry) of a soban over plan rect r standing on z (Fitout.soban): a 4-seat grill
--- table's, its long axis along r's longer side, its floor SOBAN_Z - TABLE_TOP_Z off z so its top's underside is
--- SOBAN_Z over z. Its setting and its hood (hung from that floor, as over a table) read it.
-function Fitout.sobanGeometry(r, z)
+-- table's (phase 5c3: a `seats`-seat one's, when given), its long axis along r's longer side, its floor
+-- SOBAN_Z - TABLE_TOP_Z off z so its top's underside is SOBAN_Z over z. Its setting and its hood (hung from that floor,
+-- as over a table) read it.
+function Fitout.sobanGeometry(r, z, seats)
 	local Furniture = require(script.Parent.Furniture)
 	return Furniture.tableGeometry((r[1] + r[3]) / 2, (r[2] + r[4]) / 2, z + Plan.SOBAN_Z - Plan.TABLE_TOP_Z,
-		{ rot = r[4] - r[2] > r[3] - r[1], seats = 2 * 2 })
+		{ rot = r[4] - r[2] > r[3] - r[1], seats = seats or 2 * 2 })
 end
 
 -- A soban (A16's low table) over plan rect r, a 4-seat grill table's top in plan, standing on z (the platform), its
@@ -2964,11 +2980,12 @@ end
 -- with the grill's hole and the grill (Furniture.grill); under it four short legs tapering from SOBAN_LEG to
 -- SOBAN_LEG_FOOT on carved f.frame feet, TABLE_BASE_INSET in from the top's corners, an apron and stretchers a quarter
 -- of the way up. Returns its geometry (Furniture.tableGeometry, the long axis along r's longer side) for the setting
--- and the hood. About 30 parts with the grill.
+-- and the hood. Phase 5c3: opts.seats, a soban as that many seats' table top (Fitout.sobanGeometry; default 4);
+-- opts.motion, the grill's ember flicker and smoke (Furniture.grill). About 30 parts with the grill.
 function Fitout.soban(m, r, z, f, opts)
 	opts = opts or {}
 	local Furniture = require(script.Parent.Furniture)
-	local g = Fitout.sobanGeometry(r, z)
+	local g = Fitout.sobanGeometry(r, z, opts.seats)
 	local cx, cy = g.cx, g.cy
 	local sx, sy = r[3] - r[1], r[4] - r[2]
 	local o = D.CSG_OVERRUN
@@ -2978,7 +2995,7 @@ function Fitout.soban(m, r, z, f, opts)
 		Furniture.wellTop(m, cx, cy, sx, sy, g.zU, g.zTop, well, f)
 		Kit.subtract(m, "WellPlate", Kit.box(nil, "WellPlate", well[1], well[2], g.zU, well[3], well[4], g.zTop, f.well),
 			{ Kit.cylinder(nil, "Cut", cx, cy, g.zU - o, g.zTop + o, g.grillR, f.well) }, f.well)
-		Furniture.grill(m, g)
+		Furniture.grill(m, g, opts.motion)
 	else
 		Fitout.tableTop(m, cx, cy, { sx, sy }, g.zU, g.zTop, f)
 	end
