@@ -33,3 +33,8 @@ Notes in docs/detail-notes/6a/ on your branch. Report: the design, the questions
    3. The host **greets only**; the party walks itself to its table (an escort can come with 6b).
    4. **About 10 custom animations** through the 6e pipeline (studio/anim/build_anims.py), uploaded by the user under the DALBIT group (the 6e-8 exception extended); default emotes until then.
    b4's own calls (shared NPC modules with ClubLife, agent radii, Kit.Npc, ServerScriptService.DalbitNpcs, its own Workspace folder) stand.
+2. 6a round 2 (the user, 2026-10-30, all as rec; b4's `6a` 6554435):
+   5. Lifts: **the doors open** (client-side slide) for arriving and leaving parties; parties use the stair between venues.
+   6. Staff: **the full house, about 17** (host; 4 main-floor servers; 2 lower servers fetching from the service lift; 2 line cooks and 1 at the pass; bartenders at the glass bar, UMBRA and ECLIPSE; a hall DJ; ECLIPSE coat check, security and VIP host).
+   7. Uniforms **by venue**: HWA front of house black with a long charcoal apron (host in a black suit); kitchen white chef coats; UMBRA bartender black waistcoat over white; ECLIPSE all black, security in a black suit. No logos.
+   8. Customers: **a curated pool of about 40 looks**, each used once per server, each judged by the Sonnet look-check; all NPCs 1.2×.
