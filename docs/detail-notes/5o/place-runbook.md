@@ -332,7 +332,8 @@ A staff sky jump: `game.ReplicatedStorage.SkySync.Request:FireServer("Cue", cue)
       (38, -149). Listen: the traffic bed along the street fading off it; no seam between cells.
    3. *Crossing beeps.* At plan (120, -160), node BVxSS's north curb: `local T = workspace.DalbitDistrict.Traffic`,
       `SIG = require(T.CarModel).signals(require(T.DistrictPlan))`,
-      `ph = SIG.phases[c:GetAttribute("Phase")]` for a carrier `c` of `Crossing_BVxSS`; every 0.05 s from 2 s before that phase's start to 2 s after its amber (about 22 s)
+      `ph = SIG.phases[c:GetAttribute("Phase")]` for a carrier `c` of `Crossing_BVxSS`; every 0.05 s from 2 s
+      before that phase's start to 2 s after its amber (about 22 s)
       read `require(T.CarModel).phase(SIG, SIG.offsets.BVxSS, ph, workspace:GetServerTimeNow())` and
       `Crossing_BVxSS.Crossing`'s IsPlaying and TimePosition; a start is IsPlaying turning true or TimePosition
       dropping. Pass: no start in "red"; 12 ± 1 in "green" (one a CrossingSteady, 1 s), 12 ± 1 in "amber" (2 x
