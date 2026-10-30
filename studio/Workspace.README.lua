@@ -2638,12 +2638,19 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 (RequestStreamAroundAsync); then the car and everyone in
                 its Cab move by PivotTo to the destination, the chime
                 sounds and the doors open. Everyone inside rides together.
-HUD             A black-and-brass panel at the screen's right, shown only
-                while the player's attribute LiftCar names a car: the
-                current floor and arrow, a button per floor (number,
-                Korean over English, lit while called), door open and
-                close. Buttons fire LiftRequest; the server honours it
-                only from inside that car. Sized in shares of the screen.
+HUD             A black-and-brass panel at the screen's left (Kit.Lifts.Hud.
+                Side), centred in the usable height (under the topbar's
+                inset) and 0.45 of it tall, shown only while the player's
+                attribute LiftCar names a car: the current floor and arrow,
+                a button per floor (number, Korean over English, lit while
+                called; one column, the highest first), door open and
+                close. Under Hud.SmallBelow (420 px of usable height: a
+                phone) the small layout: the floors in 2 columns, 0.55 of
+                the height, 0.35 up from the bottom (clear of the
+                thumbstick's ring), a floor button about 31 px tall at 324
+                px of height. Re-chosen while the HUD is open. Buttons fire
+                LiftRequest; the server honours it only from inside that
+                car. Sized in shares of the screen.
 Staff teleport  Staff also reach every floor's lift lobby, just outside
                 the west bank's doors, by the sky panel's TELEPORT chips
                 or /tp (section 15); never from inside a car.
