@@ -18,6 +18,7 @@ The user paused all work after BA2's W3 swap: "Once the ring is in, we will stop
 - **Studio:** Rojo is installed (Homebrew 7.7.1, the plugin in ~/Documents/Roblox/Plugins), with default.project.json at the repo root. Procedures: BUILDER.md "Using Roblox Studio" (Starting Rojo, Restarting Studio).
 - **Open with the user:** the published-client F9 frame check (195 shadowed lights); deleting the local branch backup-before-email-rewrite; deleting the Studio backups after the 5c1 review.
 - **The dashboard agent** of this session is historical. Spawn a new Sonnet `dash-updater` (docs/dashboard/README.md).
+- **Resumed 2026-10-29** by director session `k-bbq-roblox-7a`. The user named the builders: **b2** (ref 21b608) takes 5c1 (BA2's role), **b1** (ref cfe7fc) takes 5s (BA1's role) and waits for the release. In the briefs, read BA2 as b2 and BA1 as b1. Brief 08 §2 item 14 now carries the removal of the wave lines and the ceiling options.
 
 ## Current state (2026-10-28, written before the director's compaction)
 
