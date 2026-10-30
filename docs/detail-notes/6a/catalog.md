@@ -524,7 +524,7 @@ Uniforms (each staff look differs in face, hair and skin; the pieces are the uni
 | Uniform | Staff | Pieces (inner to outer) | Garments | Shoes |
 |---|---|---|---|---|
 | HwaHost | 1: Jiyeon | Pants-StraightLeg-Black 7272465495, Fancy Button Down - Gray 8044136238, Business Coat - Striped Gray 8516648620 | - | Dress Shoes - Black |
-| HwaFront | 7: Minho, Sora, Jungwoo, Yejin, Dongwook, Seulgi (servers), Hyuk (glass bar) | 7272465495, Dave - Shirt 113633365202394 | Apron (charcoal) | Dress Shoes - Black |
+| HwaFront | 7: Minho, Sora, Jungwoo, Yejin, Dongwook, Seulgi (servers), Hyuk (glass bar) | 7272465495, Knit Sweater - Black 9240757332 | Apron (charcoal) | Dress Shoes - Black |
 | Kitchen | 3: Taeyang, Eunbi (line), Kyungsoo (pass) | 7272465495, Roblox Button Down - White 9620971739 (white sleeves and collar) | ChefFront (white, two rows of black buttons, white apron) | Work Boots - Black |
 | UmbraBar | 1: Wonho | 7272465495, 9620971739 | Waistcoat (black, gold buttons) | Dress Shoes - Black |
 | EclipseStaff | 3: Jaehyun (bar), Nari (coat check), Sujin (VIP host) | all black: 7272465495 with Basic T-Shirt - Black 9118511264; 7272465495 with Knit Sweater - Black 9240757332; Chiffon Skirt - Black 9274510026 with 8044136238 | - | Work Boots - Black; Flats - Black; Flats - Black |
@@ -573,6 +573,6 @@ Findings:
   loads: the modern named series (Pony Tail, Wavy Middle Part, Medium Middle Part, Side Part, Short Fringe, Short and
   Sleek, Curly, Straight Bangs, Braided, Surfer), Hair-Female-003-Black, Hair-Male-001-Brunette, Black Symmetrical Bob,
   Fashion Industry Executive Hair.
-- HwaFront: the Dave - Shirt swap is the darkest plain logo-free button shirt found; it still reads charcoal, not black.
+- HwaFront: Dave - Shirt rendered dark navy in the second TestPlace check, so the seven HWA looks wear Knit Sweater - Black 9240757332 under the apron: it reads true black, as the uniform decision asks.
   Knit Sweater - Black and Basic T-Shirt - Black are darker, but are a knit and a tee, not a server's shirt.
 - Face accessories (glasses) sit at the top of the Woman Head, above the eyes; they fit the Man Head.
