@@ -68,13 +68,14 @@ local function addLamp(p)
 		return
 	end
 	local off, ph = OFFSET[p:GetAttribute("Node")], PHASE[p:GetAttribute("Phase")]
-	if not (off and ph) then
-		warn("CarMotion: signal lamp " .. p:GetFullName() .. " has no known Node or Phase")
+	local colour, litColor = p:GetAttribute("Colour"), p:GetAttribute("LitColor")
+	if not (off and ph and colour and typeof(litColor) == "Color3") then
+		warn("CarMotion: signal lamp " .. p:GetFullName() .. " lacks a known Node or Phase, a Colour or a LitColor")
 		return
 	end
 	table.insert(lamps, {
-		part = p, pos = p.Position, off = off, ph = ph, colour = p:GetAttribute("Colour"),
-		litColor = p:GetAttribute("LitColor"), material = p.Material, color = p.Color, on = false,
+		part = p, pos = p.Position, off = off, ph = ph, colour = colour, litColor = litColor,
+		material = p.Material, color = p.Color, on = false,
 	})
 	slotOf[p] = #lamps
 end
