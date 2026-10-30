@@ -330,6 +330,7 @@ return {
 	VIP_RISE = 1,
 	VOID = {48, 52, 88, 92},
 	WALK_STEP = 0.5,
+	WASH_PARS = {67.5, 112.5, 247.5, 292.5},
 	WEST_ROOMS = {{40, 72}, {72, 104}, {136, 166}, {166, 196}},
 	WEST_ROOM_TABLE_X = 20,
 	WEST_ROOM_X = 36,

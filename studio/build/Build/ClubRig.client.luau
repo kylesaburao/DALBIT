@@ -1,6 +1,7 @@
 -- ECLIPSE light rig motion (phase 5c1), on each client, driven by the club's music: the moving heads scan
--- the dance pit and the VIP ledge, snap straight down and flash on drops; the strobes fire on drops; every
--- other head runs a slow violet cycle; the LED wall and the console's LED face run their patterns, the
+-- the dance pit and the VIP ledge and flash in place on drops; the strobes fire straight down on drops; the
+-- club fills with one colour at a time (the wash, item 17); the LED wall and the console's LED face run their
+-- patterns, the
 -- lasers fire on bursts and sweep and spread their fan, the north glass's lines chase and the light under the
 -- flush door pulses, all with the music's level; the halo's glow lines breathe with the set's swell, and the
 -- corona with the halo's glow.
@@ -12,7 +13,7 @@
 -- beat); and over LedSmooth seconds into the LED walls' level, which lifts them from LedBase toward LedPeak only
 -- on peaks (over LedKnee). A drop: the level's DropFast average jumps over its DropSlow average by DropRatio (once the
 -- script has run DropSlow seconds); then for DropTime seconds (and not again for DropCooldown) the heads
--- point straight down and flash with the strobes. A burst (`burst`, the club-wide signal): a drop, or a peak,
+-- flash where they are scanning, with the strobes. A burst (`burst`, the club-wide signal): a drop, or a peak,
 -- where the fast average is over the slow one by BurstRatio while the swell's lift (`swellLift`) is over
 -- BurstSwell (the set's louder half; once the script has run DropSlow seconds); a peak holds for BurstHold
 -- seconds, and no new peak starts until BurstCool seconds after that. Flashes come at most FlashMaxRate a
@@ -26,14 +27,26 @@
 -- full through a burst; it rises over a flash gap (1 / FlashMaxRate, never a flash) and eases out over
 -- LaserFade once the burst ends. While it is fully dark its
 -- beams are disabled and nothing is raycast.
+-- The wash (item 17): one colour fills the club at a time, WashA (violet) or WashB (blue). At rest the haze over the
+-- pit (the Wash model's emitter Haze) glows in it, breathing with the swell as the halo's glow does; the heads open
+-- wide (WashAngle) and dim (WashLevel of HeadBrightness), their light dying out at WashRange (the pit floor), so
+-- heads and shoulders take a rim from above and the floor stays dark; the lenses glow at WashLens, two hot cores
+-- across the halo at full, going round it every CoreTurn seconds. As the lasers' fan opens on a burst (the club's
+-- burst signal) the heads close to their ClubHead cone (BurstAngle, HeadRange, HeadBrightness on the level) and
+-- their beams open: each lens's Core and Glow beams run along its aim to BeamClear over the floor it aims at (the
+-- pit's, or the VIP ledge's on a VIP turn), as wide as the head's cone, fading out there, so no shaft reaches eye
+-- level; they fade back with the fan. Drop flashes stay white. Under "Music" the colour changes on a drop's start
+-- (a cut), on a burst's start once it has held PhraseMin seconds, or after PhraseMax (a crossfade over WashFade
+-- seconds); the other cues hold it. The par cans (Pars) glow and shine in the room's colour, breathing with the swell.
 -- Cues: the rig model's Cue attribute (a string; phase 6 sets it on the server for DJ or staff control):
 --   "Music"  (default, or unset) the above;
 --   "Scan"   the heads scan at full speed and spread, steady; no drop flashes; the halo's glow (and the
---            corona's) on the swell; the lasers on;
---   "Strobe" the heads point down and flash with the strobes at FlashMaxRate, continuously; the lasers on;
---   "Hold"   the heads and lasers stop where they are; every light, the halo's glow and the corona, and the
---            lasers steady at full;
---   "Off"    every rig light, panel, line (the halo's glow and the corona too) and beam dark.
+--            corona's) and the haze on the swell; the lasers and the head beams on;
+--   "Strobe" the heads flash in place with the strobes at FlashMaxRate, continuously; the lasers and the
+--            head beams on;
+--   "Hold"   the heads and lasers stop where they are; every light, the halo's glow and the corona, the haze,
+--            the lasers and the head beams steady at full; the colour holds;
+--   "Off"    every rig light, panel, line (the halo's glow and the corona too), beam and the haze dark.
 -- Motion runs on a frame-time clock that drifts toward workspace:GetServerTimeNow() over ClockResync seconds,
 -- so every player sees about the same scan and a clock re-sync never steps it; the heads ease toward their
 -- targets (HeadEase) under a speed cap per frame (dt), taking whichever of the two equivalent pan and tilt
@@ -61,11 +74,19 @@ local function rad(name)
 	return math.rad(a(name))
 end
 
-local panSpeed, tiltSpeed, snapSpeed, speedMin = rad("PanSpeed"), rad("TiltSpeed"), rad("SnapSpeed"), a("SpeedMin")
+local panSpeed, tiltSpeed, speedMin = rad("PanSpeed"), rad("TiltSpeed"), a("SpeedMin")
 local tiltMax, scanPeriod, scanRatio, spreadMin = rad("TiltMax"), a("ScanPeriod"), a("ScanRatio"), a("SpreadMin")
 local vipPeriod, headMin, headFlash, headBright = a("VipPeriod"), a("HeadMin"), a("HeadFlash"), a("HeadBrightness")
-local uvCycle, uvEvery = a("UvCycle"), a("UvEvery")
-local white, uv, lensWhite, lensUv = a("White"), a("Uv"), a("LensWhite"), a("LensUv")
+local white, lensWhite = a("White"), a("LensWhite")
+local washA, washB, lensA, lensB = a("WashA"), a("WashB"), a("LensA"), a("LensB")
+local washAngle, washRange, washLevel, washLens = a("WashAngle"), a("WashRange"), a("WashLevel"), a("WashLens")
+local burstAngle, coreTurn, coreSharp = a("BurstAngle"), a("CoreTurn"), a("CoreSharp")
+local phraseMin, phraseMax, washFade = a("PhraseMin"), a("PhraseMax"), a("WashFade")
+local beamT, beamGlowT, beamGlowW, beamClear = a("BeamT"), a("BeamGlowT"), a("BeamGlowW"), a("BeamClear")
+local lensR, hazeBright, beamCoreW, hazeBurst = a("LensR"), a("HazeBrightness"), a("BeamCoreW"), a("HazeBurst")
+local beamSoft, beamSwell, beamEase = a("BeamSoft"), a("BeamSwell"), a("BeamEase")
+local parBright = a("ParBrightness")
+local beamCapLen, beamSteps = a("BeamCapLength"), a("BeamFadeSteps")
 local flashGap, flashOn, strobeBright = 1 / a("FlashMaxRate"), a("FlashOn"), a("StrobeBrightness")
 local smooth, fall, quiet = a("LevelSmooth"), a("PeakFall"), a("Quiet")
 local dropFast, dropSlow, dropRatio = a("DropFast"), a("DropSlow"), a("DropRatio")
@@ -98,6 +119,13 @@ for _, h in rig.Heads:GetChildren() do
 			vipHi = h:GetAttribute("VipHi"),
 		}
 		e.light = e.lens and e.lens:FindFirstChildOfClass("SpotLight")
+		-- its burst beams (item 17): the lens's Origin and End attachments, the Core and Glow beams
+		if e.lens then
+			e.beamFrom, e.beamTo = e.lens:FindFirstChild("Origin"), e.lens:FindFirstChild("End")
+			e.core, e.glowBeam = e.lens:FindFirstChild("Core"), e.lens:FindFirstChild("Glow")
+			-- the shaft runs along the light's own face, in the lens's frame
+			e.aim = Vector3.FromNormalId(e.light and e.light.Face or Enum.NormalId.Right)
+		end
 		for _, p in pan:GetDescendants() do
 			if p:IsA("BasePart") then
 				if p:IsDescendantOf(tilt) then
@@ -113,6 +141,18 @@ end
 table.sort(heads, function(p, q)
 	return p.index < q.index
 end)
+-- each head's plan angle round the heads' middle (the halo's centre), for the wash's hot cores; its beams end
+-- over the pit floor until it aims elsewhere
+do
+	local mid = Vector3.zero
+	for _, e in heads do
+		mid += e.origin / #heads
+	end
+	for _, e in heads do
+		e.around = math.atan2(mid.Z - e.origin.Z, e.origin.X - mid.X)
+		e.floorY = pitMin.Y + beamClear
+	end
+end
 
 local function lensesOf(container)
 	local out = {}
@@ -191,6 +231,28 @@ if corona then
 	end
 end
 
+-- the wash's haze (item 17): every emitter named Haze in the Wash model (the column over the pit and its rings) with
+-- its build rate, filled at once so joining mid-set needs no wait (the white mist, Mist, runs by itself)
+local hazes = {}
+local wash = rig:FindFirstChild("Wash")
+if wash then
+	for _, e in wash:GetDescendants() do
+		if e:IsA("ParticleEmitter") and e.Name == "Haze" then
+			table.insert(hazes, { e, e.Rate })
+			e.Enabled = true
+			e:Emit(math.round(e.Rate * e.Lifetime.Max))
+		end
+	end
+end
+-- the wash's par cans (item 17): each lens and its light
+local pars = {}
+for _, m in (rig:FindFirstChild("Pars") or script):GetChildren() do
+	local lens = m:FindFirstChild("Lens")
+	if lens then
+		table.insert(pars, { lens, lens:FindFirstChildOfClass("SpotLight") })
+	end
+end
+
 local analyzer = Instance.new("AudioAnalyzer")
 analyzer.SpectrumEnabled = false
 analyzer.Parent = script
@@ -234,6 +296,12 @@ local peak, lvl, move, ledLvl, fast, slow = 0, 1, 1, 1, nil, nil
 local fan, fanT = 0, nil
 local settle, swell = levelLo, levelLo
 local clock, offset, lastFlash, dropUntil = 0, nil, -math.huge, -math.huge
+-- the wash's colour (item 17): washFrom to washTo (0 = washA .. 1 = washB) from fadeAt (t) over washFade; the
+-- phrase's start (t); last frame's drop and burst; the colour and fade the beams and haze last took
+local washFrom, washTo, fadeAt, phraseAt, wasDrop, wasBurst = 0, 0, -math.huge, nil, false, false
+local washSeq, washLast = nil, nil
+-- the head beams' level (0 .. 1), apart from the fan: they also show, softer, through the set's louder passages
+local beamLvl = 0
 -- a peak's burst runs until peakUntil
 local peakUntil = -math.huge
 local rays = RaycastParams.new()
@@ -284,6 +352,44 @@ RunService.RenderStepped:Connect(function(dt)
 	local flashing = down and clock - lastFlash < flashOn
 	local off, hold = cue == "Off", cue == "Hold"
 	local glow = off and 0 or (hold or cue == "Scan") and 1 or lvl
+	-- the lasers' fan (moved up from the lasers: the heads' beams and wash open with it): dark under "Off"; under
+	-- "Music" full through a burst, else dark; on under the other cues. It rises to full over a flash gap and
+	-- falls over laserFade, each a linear ramp shown through a cosine ease, so it never flashes
+	local fanOn = cue ~= "Music" or burst
+	fan = off and 0 or approach(fan, fanOn and 1 or 0, dt / (fanOn and flashGap or laserFade))
+	-- item 17: the burst's opening, eased as the lasers' fade is
+	local open = (1 - math.cos(TURN / 2 * fan)) / 2
+	-- the head beams' level: full with the fan (a burst, or a cue other than "Music"), beamSoft while the swell's lift
+	-- is over beamSwell (the set's louder passages), else none; it rises to full over a flash gap and otherwise eases
+	-- over beamEase, shown through a cosine ease, so it never flashes
+	local beamTarget = off and 0 or fanOn and 1 or swellLift > beamSwell and beamSoft or 0
+	beamLvl = approach(beamLvl, beamTarget, dt / (beamTarget == 1 and beamLvl < 1 and flashGap or beamEase))
+	local shaft = (1 - math.cos(TURN / 2 * beamLvl)) / 2
+	-- the wash's breath with the swell (as the halo's glow)
+	local breath = off and 0 or hold and 1 or glowMin + (1 - glowMin) * swellLift
+	-- the wash's colour: under "Music" a drop's start cuts to the other colour; a burst's start once the colour has
+	-- held phraseMin, or phraseMax with neither, crossfades to it over washFade
+	phraseAt = phraseAt or t
+	local dropping, bursting = clock < dropUntil, burst
+	local mixNow = washFrom + (washTo - washFrom) * math.clamp((t - fadeAt) / washFade, 0, 1)
+	if cue == "Music" then
+		if dropping and not wasDrop then
+			-- cut to the colour the room is not mostly in now
+			washTo = mixNow < 1 / 2 and 1 or 0
+			washFrom, fadeAt, phraseAt = washTo, -math.huge, t
+		elseif (bursting and not wasBurst and t - phraseAt >= phraseMin) or t - phraseAt >= phraseMax then
+			washFrom, washTo, fadeAt, phraseAt = mixNow, 1 - washTo, t, t
+		end
+	end
+	wasDrop, wasBurst = dropping, bursting
+	local mix = washFrom + (washTo - washFrom) * math.clamp((t - fadeAt) / washFade, 0, 1)
+	mix = (1 - math.cos(TURN / 2 * mix)) / 2
+	local washColor, lensColor = washA:Lerp(washB, mix), lensA:Lerp(lensB, mix)
+	if washColor ~= washLast then
+		washLast, washSeq = washColor, ColorSequence.new(washColor)
+	else
+		washSeq = nil
+	end
 	-- the heads
 	local steady = hold or cue == "Scan"
 	local energy = off and 0 or steady and 1 or move
@@ -294,33 +400,30 @@ RunService.RenderStepped:Connect(function(dt)
 	table.clear(frames)
 	for i, e in heads do
 		if not hold then
-			if down then
-				-- snap straight down at the snap speed; the pan stays where it is
-				e.theta = approach(e.theta, 0, snapSpeed * dt)
-			else
-				local phase = TURN * (i - 1) / #heads
-				local vip = e.vipLo and t % vipPeriod < vipPeriod / 2
-				local target = vip and scan(e.vipLo, e.vipHi, t, phase, spread) or scan(pitMin, pitMax, t, phase, spread)
-				-- a pit target beyond the light's Range comes in along the floor toward the point under the head,
-				-- so its pool always lands (a VIP target is in reach by its box)
-				local reach = target - e.origin
-				local flat = Vector3.new(reach.X, 0, reach.Z)
-				local reachFlat = math.sqrt(math.max(headRange * headRange - reach.Y * reach.Y, 0))
-				if not vip and flat.Magnitude > reachFlat then
-					target = e.origin + Vector3.new(0, reach.Y, 0) + flat.Unit * reachFlat
-				end
-				local d = e.panRest:VectorToObjectSpace(target - e.origin)
-				local phi = math.atan2(-d.X, -d.Z)
-				local theta = math.min(math.atan2(math.sqrt(d.X * d.X + d.Z * d.Z), -d.Y), tiltMax)
-				-- the same aim with the pan a half turn round and the tilt mirrored: take the nearer
-				local phi2 = wrap(phi + TURN / 2)
-				if math.abs(wrap(phi2 - e.phi)) + math.abs(-theta - e.theta) < math.abs(wrap(phi - e.phi)) + math.abs(theta - e.theta) then
-					phi, theta = phi2, -theta
-				end
-				local vp, vt = panSpeed * speed * dt, tiltSpeed * speed * dt
-				e.phi = wrap(e.phi + math.clamp(wrap(phi - e.phi) * ease, -vp, vp))
-				e.theta += math.clamp((theta - e.theta) * ease, -vt, vt)
+			-- the heads keep scanning through a drop and under "Strobe": they flash where they are
+			local phase = TURN * (i - 1) / #heads
+			local vip = e.vipLo and t % vipPeriod < vipPeriod / 2
+			e.floorY = (vip and e.vipLo.Y or pitMin.Y) + beamClear
+			local target = vip and scan(e.vipLo, e.vipHi, t, phase, spread) or scan(pitMin, pitMax, t, phase, spread)
+			-- a pit target beyond the light's Range comes in along the floor toward the point under the head,
+			-- so its pool always lands (a VIP target is in reach by its box)
+			local reach = target - e.origin
+			local flat = Vector3.new(reach.X, 0, reach.Z)
+			local reachFlat = math.sqrt(math.max(headRange * headRange - reach.Y * reach.Y, 0))
+			if not vip and flat.Magnitude > reachFlat then
+				target = e.origin + Vector3.new(0, reach.Y, 0) + flat.Unit * reachFlat
 			end
+			local d = e.panRest:VectorToObjectSpace(target - e.origin)
+			local phi = math.atan2(-d.X, -d.Z)
+			local theta = math.min(math.atan2(math.sqrt(d.X * d.X + d.Z * d.Z), -d.Y), tiltMax)
+			-- the same aim with the pan a half turn round and the tilt mirrored: take the nearer
+			local phi2 = wrap(phi + TURN / 2)
+			if math.abs(wrap(phi2 - e.phi)) + math.abs(-theta - e.theta) < math.abs(wrap(phi - e.phi)) + math.abs(theta - e.theta) then
+				phi, theta = phi2, -theta
+			end
+			local vp, vt = panSpeed * speed * dt, tiltSpeed * speed * dt
+			e.phi = wrap(e.phi + math.clamp(wrap(phi - e.phi) * ease, -vp, vp))
+			e.theta += math.clamp((theta - e.theta) * ease, -vt, vt)
 		end
 		local panCF = e.panRest * CFrame.Angles(0, e.phi, 0)
 		local tiltCF = panCF * e.tiltOff * CFrame.Angles(e.theta, 0, 0)
@@ -332,24 +435,84 @@ RunService.RenderStepped:Connect(function(dt)
 			table.insert(parts, q[1])
 			table.insert(frames, tiltCF * q[2])
 		end
-		local on = off and 0 or down and (flashing and headFlash or 0) or headMin + (1 - headMin) * glow
+		-- item 17: at rest a wide, dim wash in the room's colour breathing with the swell, its lens at washLens but for
+		-- the two hot cores; opening with the burst to the ClubHead pool on the level; drop flashes white
+		local full = headMin + (1 - headMin) * glow
+		local rest = washLevel * breath
+		local on = off and 0 or down and (flashing and headFlash or 0) or rest + (full - rest) * open
+		local hot = ((1 + math.cos(2 * (TURN * t / coreTurn - e.around))) / 2) ^ coreSharp
+		local glint = (washLens + (1 - washLens) * hot) * breath
+		local lit = off and 0 or down and (flashing and 1 or 0) or glint + (math.min(full, 1) - glint) * open
+		local flash = down and flashing
 		if e.light then
 			e.light.Brightness = headBright * on
+			e.light.Angle = washAngle + (burstAngle - washAngle) * open
+			e.light.Range = washRange + (headRange - washRange) * open
+			e.light.Color = flash and white or washColor
 		end
 		if e.lens then
-			e.lens.Transparency = dim * (1 - math.min(on, 1))
-		end
-		if e.index % uvEvery == 0 then
-			local mix = (1 - math.cos(TURN * t / uvCycle)) / 2
-			if e.light then
-				e.light.Color = white:Lerp(uv, mix)
-			end
-			if e.lens then
-				e.lens.Color = lensWhite:Lerp(lensUv, mix)
-			end
+			e.lens.Transparency = dim * (1 - lit)
+			e.lens.Color = flash and lensWhite or lensColor
 		end
 	end
 	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	-- the heads' beams (item 17): at the beams' level (shaft); each runs along its light's aim to beamClear over the
+	-- floor it aims at (at most its Range), as wide as the head's burst cone there, fading out at its end
+	local beamsOn = shaft > 0 and not off
+	local coneSpread = 2 * math.tan(math.rad(burstAngle) / 2)
+	for _, e in heads do
+		if e.core and e.glowBeam and e.beamFrom and e.beamTo then
+			e.core.Enabled, e.glowBeam.Enabled = beamsOn, beamsOn
+			if beamsOn then
+				local cf = e.lens.CFrame
+				local from, aim = cf * e.beamFrom.Position, cf:VectorToWorldSpace(e.aim)
+				-- a shaft only runs downward: a head aimed level or up shows none
+				local len = aim.Y < 0 and math.clamp((from.Y - e.floorY) / -aim.Y, 0, headRange) or 0
+				e.core.Enabled, e.glowBeam.Enabled = len > 0, len > 0
+				e.beamTo.Position = e.beamFrom.Position + e.aim * len
+				-- a shaft widens with the cone up to beamCapLen, then stops widening and thins as capLen / len, so a long
+				-- shallow shaft (a VIP sweep's) fades out instead of reading as a flat panel from below
+				local w0 = 2 * lensR * beamCoreW
+				local w1 = w0 + coneSpread * math.min(len, beamCapLen)
+				e.core.Width0, e.core.Width1 = w0, w1
+				e.glowBeam.Width0, e.glowBeam.Width1 = w0 * beamGlowW, w1 * beamGlowW
+				-- its level in beamSteps steps: the transparency sequences are rebuilt only when it moves a step
+				local thin = math.round(shaft * math.min(1, beamCapLen / math.max(len, beamCapLen)) * beamSteps) / beamSteps
+				if thin ~= e.beamLevel then
+					e.beamLevel = thin
+					e.core.Transparency = NumberSequence.new(1 - (1 - beamT) * thin, 1)
+					e.glowBeam.Transparency = NumberSequence.new(1 - (1 - beamGlowT) * thin, 1)
+				end
+				if e.beamColor ~= washColor then
+					local seq = washSeq or ColorSequence.new(washColor)
+					e.core.Color, e.glowBeam.Color, e.beamColor = seq, seq, washColor
+				end
+			end
+		end
+	end
+	-- the wash's haze: on but under "Off", breathing with the swell in the room's colour; a burst lifts its glow and
+	-- its puffs by hazeBurst at full
+	for _, q in hazes do
+		local haze = q[1]
+		if off and haze.Enabled then
+			haze:Clear()
+		end
+		haze.Enabled = not off
+		haze.Brightness = hazeBright * breath * (1 + hazeBurst * open)
+		haze.Rate = q[2] * (1 + hazeBurst * open)
+		if washSeq then
+			haze.Color = washSeq
+		end
+	end
+	-- the par cans: the room's colour, breathing with the swell
+	for _, q in pars do
+		q[1].Transparency = dim * (1 - breath)
+		q[1].Color = lensColor
+		if q[2] then
+			q[2].Brightness = parBright * breath
+			q[2].Color = washColor
+		end
+	end
 	-- the strobes
 	for _, s in strobes do
 		local lit = flashing and not off
@@ -371,11 +534,7 @@ RunService.RenderStepped:Connect(function(dt)
 			w.light.Brightness = ledBright * ledGlow * lift
 		end
 	end
-	-- the lasers: dark under "Off"; under "Music" full through a burst, else dark; on under the other cues.
-	-- The fan rises to full over a flash gap and falls over laserFade, each a linear ramp shown through a
-	-- cosine ease, so it never flashes
-	local fanOn = cue ~= "Music" or burst
-	fan = off and 0 or approach(fan, fanOn and 1 or 0, dt / (fanOn and flashGap or laserFade))
+	-- the lasers: the fan from above
 	local tr = 1 - (1 - laserT) * (1 - math.cos(TURN / 2 * fan)) / 2
 	local fade = tr ~= fanT and NumberSequence.new(tr)
 	fanT = tr
@@ -418,7 +577,7 @@ RunService.RenderStepped:Connect(function(dt)
 		q[1].Transparency = dim * (1 - on)
 	end
 	-- the halo's glow: from glowMin of full to full as the swell runs from levelLo to levelHi
-	local haloGlow = off and 0 or hold and 1 or glowMin + (1 - glowMin) * swellLift
+	local haloGlow = breath
 	for _, p in glows do
 		p.Transparency = dim * (1 - haloGlow)
 	end

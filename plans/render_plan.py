@@ -984,6 +984,10 @@ HALO_OUTER_CABLES = tuple((a + b) / 2 for a, b in zip(halo_fix, halo_fix[1:] + [
 HALO_INNER_CABLES = (0, 90, 180, 270)       # 4 cables at E, N, W and S: N and S on the strobes' clamps, E and W
                                             # on their own clamps between the inner heads, so the circle hangs
                                             # level from its four quarters
+WASH_PARS = tuple(a for a in HALO_OUTER_CABLES if abs(math.sin(math.radians(a))) > abs(math.cos(math.radians(a))))
+                                            # the colour wash's 4 par cans (item 17) on the outer ring: its cable
+                                            # points nearest the pit's north and south ends, so each can carries a
+                                            # cable and shines down into the pit's long ends
 CORONA = ((DANCE[0] + DANCE[2]) / 2, (DANCE[1] + DANCE[3]) / 2, (DANCE[2] - DANCE[0]) / 2,
           (DANCE[3] - DANCE[1]) / 2)        # (cx, cy, rx, ry) the corona: a thin LED oval flush under the ceiling
                                             # round the halo, the dance pit's inscribed oval on the halo's centre

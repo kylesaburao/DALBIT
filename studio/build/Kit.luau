@@ -79,7 +79,9 @@ Kit.Palette = {
 	Crystal = { M.Glass, rgb(240, 232, 214), Transparency = 0.35 }, -- UMBRA chandelier drops
 	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
 	EclipseGlass = { M.Glass, rgb(12, 12, 14), Reflectance = 0.25, Transparency = 0.5 }, -- tinted lower facade
-	UvViolet = { M.Neon, rgb(118, 64, 232) },           -- ECLIPSE only: the violet/UV accent (laser lenses, the door leak)
+	UvViolet = { M.Neon, rgb(118, 64, 232) },           -- ECLIPSE only: the violet/UV accent (the door leak, the wash's violet)
+	BlueLed = { M.Neon, rgb(28, 58, 224) },             -- ECLIPSE only: the colour wash's deep blue on the head lenses
+	                                                    -- (item 17), as dark as UvViolet so it glows, not whitens
 	ClubLeather = { M.Leather, rgb(26, 24, 24) },       -- ECLIPSE seating only: black leather
 }
 -- Which palette entry each piece uses, where the choice is a finish decision.
@@ -135,7 +137,8 @@ Kit.Finish = {
 	ClubCone = Kit.Palette.Black,             -- woofer cones and surrounds
 	ClubLens = Kit.Palette.LedWhite,          -- head and strobe lenses, LED wall panels, fixture displays
 	ClubLine = Kit.Palette.LedWhite,          -- thin LED lines: pit nosings, the door frame, the north mullions
-	ClubUv = Kit.Palette.UvViolet,            -- laser lenses and the light under the flush door
+	ClubUv = Kit.Palette.UvViolet,            -- the light under the flush door; the head and par lenses in the wash's violet
+	ClubBlue = Kit.Palette.BlueLed,           -- the laser lenses (blue only, the user); the head and par lenses in the wash's blue
 	ClubPlaque = Kit.Palette.Black,           -- the backlit ECLIPSE plaque by the flush door
 	ClubHalo = Kit.Palette.Fin,               -- the halo's dark bronze bands, joint collars and ring clamps
 	-- ECLIPSE furniture and dressing (phase 5c1): frames stay ClubFurniture (black)
@@ -169,9 +172,12 @@ Kit.LightColorSeated = rgb(255, 176, 112)
 Kit.LightColorEmber = rgb(255, 156, 84)
 -- ECLIPSE's white LEDs light in their own colour, the one zone exception (F14).
 Kit.LightColorLed = Kit.Palette.LedWhite[2]
--- ECLIPSE's one accent (phase 5c1): violet/UV for the moving heads' colour cycle, the lasers and the
--- door leak; the LED lines and the corona stay white.
+-- ECLIPSE's one accent (phase 5c1): violet/UV for the colour wash's violet (item 17) and the door leak; the LED
+-- lines, the halo, the corona and the table lights stay white.
 Kit.LightColorUv = rgb(140, 80, 255)
+-- The colour wash's deep blue (item 17): the club's other wash colour, saturated toward blue as the violet is; the
+-- lasers' one colour (the user: blue only).
+Kit.LightColorBlue = rgb(24, 64, 255)
 
 -- Light fixtures, one entry per type: the light's class and its properties (brightness,
 -- range in studs, angle in degrees). Kit.light builds one, named by its type, in
@@ -209,7 +215,8 @@ Kit.Light = {
 	-- the lens, so its Right face shines along the beam. Brightness as a grill hood's pool, the brightest
 	-- pools in the club; Range 60, the engine's cap, so a head on the halo (HALO_Z) reaches the pit floor at
 	-- any tilt and the VIP ledge's middle from the halo's south half (the corona's 16 stops above the pit
-	-- floor); a narrow Angle gives tight pools. Shadows on (the user), so the pools cut round people.
+	-- floor); a narrow Angle gives tight pools. Shadows on (the user), so the pools cut round people. These are a
+	-- head's burst state: at rest Build.ClubRig opens it to WASH_ANGLE, WASH_RANGE and WASH_LEVEL (item 17).
 	ClubHead = { class = "SpotLight", Face = Enum.NormalId.Right, Color = Kit.LightColorLed, Brightness = 3, Range = 60,
 		Angle = 20 },
 	-- strobes fire straight down: Range 20 reaches the pit floor (-2) from under the halo with margin;
@@ -230,6 +237,12 @@ Kit.Light = {
 	-- stopping above the pit floor; at full here, Build.ClubRig scales them by CORONA_GLOW and the halo's glow;
 	-- shadows on (the user)
 	Corona = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Color = Kit.LightColorLed, Brightness = 1, Range = 16 },
+	-- the colour wash's par cans (item 17; Plan.WASH_PARS) under the halo's outer ring, shining straight down
+	-- (the lens's Right face, as a head's) into the pit in the wash's colour: a wide soft rim from above on the dancers;
+	-- dim (half the Play test's "stronger" 2, the user's "in between"); Range 18 reaches the pit floor from the halo;
+	-- built in LightColorUv, Build.ClubRig colours and breathes them; no shadows (the user's in-between pick)
+	ClubPar = { class = "SpotLight", Face = Enum.NormalId.Right, Color = Kit.LightColorUv, Brightness = 1, Range = 18,
+		Angle = 90, Shadows = false },
 }
 
 -- Sound (README section 14), from the Roblox audio library: licensed partner audio, no uploads.
@@ -642,7 +655,6 @@ Kit.Detail = {
 	-- head motion (Build.ClubRig, on each client)
 	HEAD_PAN_SPEED = 120,   -- degrees per second, pan, at the set's loudest; pan turns either way without a stop
 	HEAD_TILT_SPEED = 90,   -- degrees per second, tilt, at the set's loudest
-	HEAD_SNAP_SPEED = 600,  -- degrees per second on a drop: the heads snap straight down in a fraction of a second
 	HEAD_SPEED_MIN = 0.3,   -- fraction of the scan speeds at the set's quietest (its level far under its running peak)
 	HEAD_TILT_MAX = 85,     -- degrees from straight down: a head on the halo's south half reaches the VIP ledge's middle
 	HEAD_SCAN_PERIOD = 7,   -- seconds: one sweep of a head's scan across the pit (its other axis sweeps 1.5 times slower)
@@ -655,8 +667,6 @@ Kit.Detail = {
 	                        -- SpotLight fades to nothing at its Range)
 	HEAD_MIN = 0.5,         -- head and laser brightness fraction at the set's quietest (smoothed, never a flash)
 	HEAD_FLASH = 2,         -- head brightness scale while it flashes on a drop
-	HEAD_UV_CYCLE = 12,     -- seconds: one slow cycle of a violet head from white to LightColorUv and back
-	HEAD_UV_EVERY = 2,      -- every second head (the even ones) runs the violet cycle
 	-- flashes: the user's cap for every flashing fixture in the rig, the strobes and the moving heads' drop flashes
 	FLASH_MAX_RATE = 3,     -- flashes per second at most, strobes and head flashes together
 	FLASH_ON = 0.05,        -- seconds a flash stays lit
@@ -775,7 +785,7 @@ Kit.Detail = {
 	LED_PEAK = 0.5,         -- the fraction they rise to on the set's peaks, never full: the heads stay the brightest
 	LED_KNEE = 0.6,         -- the smoothed level over its running peak past which the walls rise toward LED_PEAK: peaks only
 	LED_DIM = 0.85,         -- Transparency of an unlit LED panel or line: dim, not dark, so a pattern stays legible
-	-- violet lasers (Plan.CLUB_LASERS) on the DJ stacks: the one place Beams are allowed (D7)
+	-- blue lasers (Plan.CLUB_LASERS) on the DJ stacks: the one place Beams are allowed (D7)
 	LASER_L = 1.2,          -- emitter length (along its aim)
 	LASER_W = 0.6,          -- emitter width
 	LASER_H = 0.4,          -- emitter height
@@ -807,6 +817,61 @@ Kit.Detail = {
 	HAZE_T = 0.96,          -- particle transparency: a very faint haze
 	-- the haze's texture: the engine's built-in smoke (an rbxasset, not an upload); the default sparkle reads as glitter
 	HAZE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds",
+	-- the colour wash (item 17; Club.hazeWash, Club.movingHead's beams, Build.ClubRig): one colour fills the club
+	-- at a time, LightColorUv or LightColorBlue. At rest a haze over the pit glows in it and the heads open wide and
+	-- dim, their light dying out above the pit floor; on bursts (ClubRig's burst signal, the lasers' too) the heads
+	-- close to their ClubHead pool and open visible beams. The colour changes on phrases and drops.
+	WASH_ANGLE = 100,       -- degrees: a head's cone at rest, wide so its light is a soft wash, never a pool
+	WASH_LEVEL = 0.5,       -- a head's brightness at rest as a fraction of ClubHead's, at the set's full swell
+	PAR_R = 0.35,           -- a par can's radius
+	PAR_L = 0.6,            -- its length below the hang bolt
+	WASH_LENS = 0.3,        -- a lens's glow at rest away from the hot cores, as a fraction of full
+	WASH_CORE_TURN = 16,    -- seconds: the hot cores (two lenses across the halo at full glow) go once round it
+	WASH_CORE_SHARP = 4,    -- power of the hot cores' cosine falloff to their neighbours: about two lit at a time
+	WASH_BPM = 120,         -- the club set's nominal tempo (it is not read from the music): b2's measured drops (0.6,
+	                        -- 16.7, 32.4, 65.2, 96.4, 160.3, 192.7 s into its 227.9 s loop) fall on multiples of
+	                        -- about 16 s, 8 bars at 120 BPM
+	WASH_BEATS = 4,         -- beats a bar
+	WASH_PHRASE_MIN = 16,   -- bars: a burst's start changes the colour once it has held this long (the user: every 16
+	                        -- bars at most)
+	WASH_PHRASE_MAX = 16,   -- bars: the colour changes after this long with no burst or drop to change it
+	WASH_FADE_BARS = 2,     -- bars a phrase's crossfade takes; a drop cuts at once
+	BEAM_T = 0.65,          -- a head beam's core transparency at its lens at a full burst: a soft shaft, not a laser,
+	                        -- that reads as the burst's climax (Play test: 0.8 read thin)
+	BEAM_GLOW_T = 0.88,     -- the transparency of its glow, a second, wider beam round the core: a soft edge
+	BEAM_GLOW_W = 1.8,      -- the glow's width over the core's: a soft edge round the core (wider glows read as flat
+	                        -- panels from below in the Play test); it carries HAZE_TEXTURE so its edges fade
+	BEAM_CORE_W = 1.5,      -- the core's width at the lens over the lens's diameter: the shaft leaves the whole bezel
+	BEAM_BRIGHTNESS = 4,    -- the beams' emission scale (Beam.Brightness): over the bloom threshold where they cross
+	HEAD_BEAM_SOFT = 0.5,   -- the head beams' level through the set's louder passages (the user: "on with the music"),
+	                        -- a fraction of a burst's: the shafts read, a burst is plainly stronger
+	HEAD_BEAM_SWELL = 0.4,  -- the swell's lift (0..1 over HALO_LEVEL_LO..HI) over which the soft beams show: on the
+	                        -- set's swell log (one 227.9 s loop) that is 72.7% of the time (the user's target about 70%)
+	HAZE_WASH_DENSITY = 0.0125, -- puffs a second per square stud of plan over the pit's column: 1.5 times the Play
+	                        -- test's baseline (16/s over its 30 x 64), the user's "in between"; each box's rate is
+	                        -- this times its plan area (and the ring fall)
+	HAZE_WASH_T = 0.9,      -- a puff's transparency at full over the pit: a medium haze; additive, so the far side
+	                        -- stays visible
+	HAZE_WASH_BRIGHTNESS = 2, -- the haze's emission scale (ParticleEmitter.Brightness) at the set's full swell: brighter
+	                        -- than the test's 1.5 but under the "stronger" 2.5, which bloomed the LED wall to white
+	HAZE_RINGS = 2,         -- rings of thinner haze round the pit's column, so it thins past the rim with no edge (the
+	                        -- user: "diffuse more naturally past the dance floor"), each HAZE_SIZE wide
+	HAZE_RING_FALL = 0.5,   -- each ring's density and opacity as a fraction of the one inside it
+	HAZE_MIST_DENSITY = 0.0015, -- the white mist's puffs a second per square stud over the rest of the club (the user:
+	                        -- "a subtle constant moving white haze"): about 150 alive over its ~11,000 square studs
+	HAZE_MIST_T = 0.96,     -- a mist puff's transparency: subtle, so tables, the bar, the doors and the pucks read
+	HAZE_MIST_BRIGHTNESS = 0.5, -- the mist's emission scale: a faint self-lit white, steady (it never follows the music)
+	HAZE_WASH_BURST = 0.5,  -- a full burst lifts the haze's Brightness and puff rate by this fraction, so the burst is
+	                        -- the climax (Play test: without it the burst read fainter than the rest; at 1 the DJ's
+	                        -- LED wall washed to white; the user chose 0.5)
+	BEAM_CAP = 2,           -- a head shaft widens with its cone only up to this many straight-down shafts' lengths
+	                        -- (BEAM_REF_LEN), then stops widening and thins with its length (Play test: long VIP-sweep
+	                        -- shafts read as flat panels from below)
+	BEAM_FADE_STEPS = 50,   -- a shaft's level is kept in this many steps, so its transparency sequences are rebuilt only
+	                        -- when it moves a step, not every frame
+	HAZE_WASH_DRIFT = 0.3,  -- studs per second a puff drifts
+	HAZE_WASH_SPIN = 6,     -- degrees per second a puff turns at most, either way, so the texture never reads as a tile
+	HAZE_WASH_FADE = 0.25,  -- fraction of a puff's life it fades in over, and out over at its end
 	-- thin LED lines (pit nosings, the door frame, the north glass) and the door face
 	LEAK_H = 0.05,          -- the violet strip under the flush door: as high as the gap under a door
 	PLAQUE_H = 0.6,         -- the ECLIPSE plaque's height (its width is the plan's CLUB_DOOR_PLAQUE)
@@ -1017,6 +1082,42 @@ Kit.Detail.CHANDELIER_INNER_R = Kit.Detail.CHANDELIER_R / 2
 -- ECLIPSE's thin LED lines (pit nosings, the door frame, the north glass's mullions and sill): as thin and
 -- as proud as a diffuser.
 Kit.Detail.CLUB_LINE = Kit.Detail.DIFFUSER_T
+-- ECLIPSE's table pucks (item 15; Club.tablePuck; the user chose option B, no shadows, then a brighter, wider pool:
+-- the whole top, the glasses and hands, the guests' faces faintly, the floor dark). The puck: palm-sized, twice a
+-- tea light's holder across, as tall as its radius, a third of a cordless lamp's height, so it reads as a fitting,
+-- not a lamp.
+Kit.Detail.PUCK_R = 2 * Kit.Detail.TEALIGHT_R
+Kit.Detail.PUCK_H = Kit.Detail.PUCK_R
+-- Where a tea light stands on the top, the puck stands beside it on the side away from the guests (the way the
+-- seats face), a tea light's radius clear of its holder: its centre PUCK_SET from the tea light's. On a VIP rail
+-- table that leaves the puck's edge just inside the rail edge.
+Kit.Detail.PUCK_GAP = Kit.Detail.TEALIGHT_R
+Kit.Detail.PUCK_SET = Kit.Detail.TEALIGHT_R + Kit.Detail.PUCK_GAP + Kit.Detail.PUCK_R
+-- A puck light's reach: this fraction of its height over the floor (seven eighths). The lights cast no shadows, so
+-- they pass through the top; ending the range short of the floor straight under the light (its nearest point)
+-- keeps the whole floor out of it, where the falloff has reached zero anyway.
+Kit.Detail.PUCK_REACH = 7 / 8
+-- The pucks' lights sit in the puck's diffuser (PUCK_H / 2 over the top), in the club's LED white, with no shadows
+-- (the user); Kit.light's defaults are the warm LightColor and shadows on, so each entry names both. A brighter
+-- light does not brighten the puck itself (its glow is the LedWhite Neon's), so the puck gets no more glare.
+-- Bar-height tops (high-tops, standing tops, VIP rail tables): one PointLight, its Range PUCK_REACH of its height
+-- over the floor: the whole top, glasses and hands, a standing guest's face faintly, the stool seats' front edges
+-- dimly, the floor not at all. Brightness five times the dim first test's (the user: brighter, the table still
+-- nearly black from the pit edge).
+Kit.Light.TablePuck = { class = "PointLight", Color = Kit.LightColorLed, Brightness = 2.5,
+	Range = Kit.Detail.PUCK_REACH * (Plan.COUNTER_Z + Kit.Detail.PUCK_H / 2), Shadows = false }
+-- Low tables (the banquettes' cocktail tables, the sunken lounge's coffee tables), the top: a PointLight, its Range
+-- PUCK_REACH of its height over the floor: most of the top round the puck, the floor not at all. Brightness as
+-- TablePuck's.
+Kit.Light.TablePuckLow = { class = "PointLight", Color = Kit.LightColorLed, Brightness = Kit.Light.TablePuck.Brightness,
+	Range = Kit.Detail.PUCK_REACH * (Plan.LOUNGE_TABLE_H + Kit.Detail.PUCK_H / 2), Shadows = false }
+-- Low tables, everything above the top: a SpotLight shining up (a Kit.cylinder's axis is its local X, so its Right
+-- face looks up). Angle 150: its edge rises 15 degrees over the horizontal, so it reaches hands and glasses just
+-- over the top and every face round the table, and never turns down to the top or the floor. Range an avatar's
+-- height: the seated guests' faces get its faint end; the ceiling is far out of it. Below the top light's
+-- Brightness: faces faintly.
+Kit.Light.TablePuckUp = { class = "SpotLight", Face = Enum.NormalId.Right, Color = Kit.LightColorLed, Brightness = 1.5,
+	Range = Plan.AVATAR_H, Angle = 150, Shadows = false }
 -- A moving head's swing: the farthest any part of its tilting head reaches from the tilt axis, across the axis
 -- (the bezel's rim under the snout, the lens's rim under the bezel, the body's back corner over its fins).
 do
@@ -1045,9 +1146,10 @@ do
 end
 -- The plaque's text is as sharp as the wordmark's.
 Kit.Detail.PLAQUE_PPS = Kit.Detail.WORDMARK_PPS
--- The seconds the lasers' fan fades out over after a burst ends: as slow as the motion's smoothing, so it dies
--- away with the set's energy; never under a flash gap (1 / FLASH_MAX_RATE), so it never reads as a flash.
-Kit.Detail.LASER_FADE = Kit.Detail.MOTION_SMOOTH
+-- The seconds the lasers' fan (and the heads' burst opening) fades out over after a burst ends: half the motion's
+-- smoothing (the user: 0.75 s, so the lasers show about 32% of the set at the same burst rate); never under a flash
+-- gap (1 / FLASH_MAX_RATE), so it never reads as a flash.
+Kit.Detail.LASER_FADE = Kit.Detail.MOTION_SMOOTH / 2
 assert(Kit.Detail.LASER_FADE >= 1 / Kit.Detail.FLASH_MAX_RATE,
 	"Kit: LASER_FADE is shorter than a flash gap (1 / FLASH_MAX_RATE)")
 -- The lasers' design floor: a standing head on a counter-height top on the VIP ledge (players climb; the
@@ -1064,6 +1166,35 @@ Kit.Detail.LASER_RISE = math.deg(math.atan2(Plan.Z_LOWER_CEIL - Plan.DJ_PLINTH -
 -- glass, floor to ceiling), so a ray that hits nothing still ends inside the club.
 Kit.Detail.LASER_MAX_REACH = Vector3.new(Plan.PLATE - Plan.GLASS_IN - Plan.INT_X - Plan.INT_WALL,
 	Plan.PLATE - Plan.GLASS_IN - Plan.PARTITION_Y - Plan.PARTITION_T, Plan.Z_LOWER_CEIL - Plan.Z_LOWER).Magnitude
+-- The colour wash (item 17). A head's reach at rest: its light dies out at the pit floor (straight down from the
+-- rig's lowest point), so it rims heads and shoulders from above and leaves the floor dark.
+Kit.Detail.WASH_RANGE = Plan.CLUB_RIG_MIN_Z - (Plan.Z_LOWER - Plan.PIT_DEPTH)
+-- A beam's visible end: it fades out this far over the floor it aims at (ClubRig takes the pit's or the VIP
+-- ledge's), a standing head plus the laser rule's clearance, so no shaft reaches eye level.
+Kit.Detail.BEAM_HEAD_CLEAR = Plan.AVATAR_H + Kit.Detail.LASER_HEAD_CLEAR
+-- The haze column over the pit (the user: "it should encompass the entire dance floor"): its puffs' centres from
+-- half a puff over the pit floor up to the halo's underside, and (Build) half a puff in from the pit's rim, so the
+-- puffs fill the pit rim to rim and floor to halo and the dancers stand in it, not under it.
+Kit.Detail.HAZE_WASH_LO = Plan.Z_LOWER - Plan.PIT_DEPTH + Kit.Detail.HAZE_SIZE / 2
+-- A par can (item 17) hangs well within a head's hang, so it stays above CLUB_RIG_MIN_Z.
+assert(Kit.Detail.CLAMP_T + Kit.Detail.HANG_BOLT_L + Kit.Detail.PAR_L + 2 * Kit.Detail.HEAD_LENS_T
+	<= Kit.Detail.HEAD_HANG,
+	"Kit: a par can hangs lower than a moving head")
+-- A straight-down shaft's length: from the rig's lowest point to its end plane over the pit floor (BEAM_HEAD_CLEAR).
+Kit.Detail.BEAM_REF_LEN = Plan.CLUB_RIG_MIN_Z - (Plan.Z_LOWER - Plan.PIT_DEPTH + Kit.Detail.BEAM_HEAD_CLEAR)
+-- The length past which a shaft stops widening and thins (BEAM_CAP straight-down shafts).
+Kit.Detail.BEAM_CAP_LEN = Kit.Detail.BEAM_CAP * Kit.Detail.BEAM_REF_LEN
+-- The soft head beams ease in and out over the motion's smoothing (MOTION_SMOOTH), never under a flash gap.
+Kit.Detail.HEAD_BEAM_EASE = Kit.Detail.MOTION_SMOOTH
+assert(Kit.Detail.HEAD_BEAM_EASE >= 1 / Kit.Detail.FLASH_MAX_RATE,
+	"Kit: HEAD_BEAM_EASE is shorter than a flash gap (1 / FLASH_MAX_RATE)")
+Kit.Detail.HAZE_WASH_HI = Kit.Detail.HALO_Z
+assert(Kit.Detail.HAZE_WASH_HI > Kit.Detail.HAZE_WASH_LO, "Kit: the wash's haze band is empty")
+-- A bar's seconds at the nominal tempo (60 seconds a minute); the phrase bounds and the crossfade are bars of it.
+Kit.Detail.WASH_BAR = Kit.Detail.WASH_BEATS * 60 / Kit.Detail.WASH_BPM
+-- The crossfade never reads as a flash: it is longer than a flash gap.
+assert(Kit.Detail.WASH_FADE_BARS * Kit.Detail.WASH_BAR >= 1 / Kit.Detail.FLASH_MAX_RATE,
+	"Kit: the wash's crossfade is shorter than a flash gap (1 / FLASH_MAX_RATE)")
 -- The lounge's back top: as UMBRA's club chairs, below a seated chin.
 Kit.Detail.LOUNGE_BACK_H = Kit.Detail.CLUB_BACK_H
 -- A ledge's foot rail: as round as the bar foot rail is square.
