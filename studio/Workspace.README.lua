@@ -2638,18 +2638,31 @@ Cars            Built at server start into Workspace.DalbitLifts, outside
                 the Building, so the Building's snapshot never sees them
                 move: Lift1 to Lift6 (the west bank from the south, then
                 the east), each an Atomic model at its shaft, its floor
-                flush with the landing: stone walls and floor, a brass
-                handrail and operating plate, a Glow diffuser with the
-                LiftCar light, two brass door leaves, and the Cab (an
-                invisible region: inside). Nothing in it is structural.
-Landings        On every floor whose lobby is built: a brass call panel per
-                bank with a ProximityPrompt ("Call lift") and a lamp lit
-                while its call waits, and a dark-stone display over every
-                door: the car's floor, its arrow, the floor's Korean and
-                English names. No calls from inside a car: while a
-                player's LiftCar attribute is set, their client turns the
-                call panels' prompts (tagged LiftCall) off, and the
-                server ignores a call they trigger (DECISIONS 5o-33).
+                flush with the landing: stainless walls, ceiling and
+                door leaves on a stone floor, a brass handrail, a Glow
+                diffuser with the LiftCar light, the operating panel, and
+                the Cab (an invisible region: inside). Nothing in it is
+                structural. The operating panel mirrors the HUD (the HUD
+                works the lift): a black glass plate in a brass bezel
+                beside the door, a round button per floor (its key
+                engraved, the highest at the top) over door open and
+                door close; a floor's ring lights while the car has that
+                call, open and close while the doors open and close
+                (DECISIONS 5o-34).
+Landings        On every floor whose lobby is built: a call panel per bank
+                (black glass in a brass bezel, an engraved up button over
+                a down one, none up on the top floor or down on the
+                bottom) with a ProximityPrompt ("Call lift"), both rings
+                lit while its bank's call waits there; and an LED
+                display over every door (DECISIONS 5o-35): black glass in
+                a brass bezel, cool white dot-matrix digits for the car's
+                floor and its dotted arrow (marching while the car rides), the
+                floor's Korean and English names below. Each car has the
+                same display inside, over its doors. No calls from inside a
+                car: while a player's LiftCar attribute is set, their
+                client turns the call panels' prompts (tagged LiftCall)
+                off, and the server ignores a call they trigger
+                (DECISIONS 5o-33).
 Doors           The Building's LiftDoor leaves (not structural: section
                 17 item 9) and the cars' leaves are tagged LiftLeaf; each
                 client slides them from the cars' attributes on the
