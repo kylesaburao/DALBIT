@@ -130,8 +130,8 @@ Send the ids, each with its name, to the integrator. The ECLIPSE ids go into `Ki
 as the animation entries; the club publishes each as the attribute `Anim_<Name>`. The
 restaurant ids go to the phase 6a NPC script, which keys them by the same names.
 
-Steps 3 and 4 follow Roblox's "Export and Import Animations" guide; step 5 follows the
-Animation Editor guide (`⋯ > Publish to Roblox`, the Creator field for group games):
+The Animation Editor route follows Roblox's "Export and Import Animations" and Animation Editor
+guides (`⋯ > Publish to Roblox`, the Creator field for group games):
 
 - https://create.roblox.com/docs/en-us/education/build-it-play-it-island-of-move/sharing-animations
 - https://create.roblox.com/docs/animation/editor
