@@ -189,3 +189,100 @@ Points are plan (x, y).
    20 s before the end; the next `TrackStart` lands within a frame of the previous TrackStart plus its length; on the
    client the zone's RMS has no silent window over 0.5 s across the change, and MusicSync's preload player (a child of
    MusicSync) is gone once the new track plays. If a track warns "didn't load", the next still starts on time.
+
+## Play-test 4 results (2026-10-30)
+
+b3 ran sound tests 1 to 3 (the flush door half). A Sonnet subagent ran the rest in the same Play session, on the
+client and server views only, with no Edit writes. The method is the one above. Faders were read on the client and
+points are plan (x, y). Afterwards Cue is Cycle, RainCue Auto, no door has HoldOpen, every AudioPlayer is unmuted, and
+Studio is back in Edit.
+
+### Sound
+
+| Test | Result | Key numbers |
+|---|---|---|
+| 1 HWA's field (b3) | Mostly even; 4 low points | −28 to −34 dB at most points. Low: the lower lift lobby −41, A1 −39, the NE room corner −37, the dip (8,225) −42. The lift lobby and A1 are 7 to 9 dB under the median, outside "about 6 dB". BarWalla is about 13 dB under the music (asked: about 7). |
+| 2 Club, doors shut (b3) | Pass | All 22 HWA points and UMBRA's 3 points are silent with the character in HWA or UMBRA; the pit reference is as before |
+| 3 Flush door (b3) | Pass | Fader 0.79 / 0.53 / 0.27 / 0 / 0 at 0, 8, 16, 24 and 32 studs west; RMS −22, −33, −47, then silent; UMBRA 0 with the flush door open |
+| 3 Bookcase, south from (153,79) | Pass | Fader 0.74 / 0.47 / 0.21 / 0 / 0 at 0, 8, 16, 24 and 32; cut-off 2500; RMS −9, −16, −23, silent, silent. The opening is `Door_Bookcase_Eclipse.At`, at plan y 80.8 and Y 5, so 79 is about 1.8 studs (3D) from it, and 1 − 1.8/24 × 0.8 = 0.74 (asked: 0.8 / 0.53 / 0.27) |
+| 3 Bookcase open, character in HWA (98,135) | Pass | Club fader 0; all 27 HWA points from test 1 silent |
+| 4 One zone per spot | Pass | All 8 DJ spots: Dj 1, Dining 0. All 7 dining spots: Dj 0, Dining 1 (2 s after arriving) |
+| 4 Grids | Pass | Character in the hall (68,100): the MusicDining grid is silent everywhere. In north dining (86,200): the MusicDj grid is silent everywhere (grids below) |
+| 4 Walks (16 studs/s) | Pass | Hall → north dining at x 60: 1.00 s fade, (60,174) to (60,190). North dining → hall: 1.00 s. Portal → wing at y 111: 0.97 s. Wing → portal: 1.00 s. Dj + Dining is never over 1.00, and the other fader is 0 afterwards |
+| 5 No music across floors | Pass | In HWA, UMBRA, the pit and the lower lift lobby: Dj and Dining faders 0; the MusicDj grid at Y 5 is silent (all 100 points), with the character in HWA and then in the lower lift lobby. In the hall and the portal over the pit (176,134): Lower, Umbra and Eclipse faders 0; the MusicLower, MusicUmbra and MusicEclipse grids at Y 25 are silent |
+| 6 The stair | Pass, with a lag | Walking down the west flight, the landing and the east flight: Dj + Lower is 1.00 all the way. Dj is 1 down to head Y 19.6, 0.52 at 16.4, 0.20 at 15.8 and 0 from 15.8 on the landing (head Y 15.4 to 15.8, all HWA). The fader follows the head about 0.3 s late (Interval 0.2 s plus a 0.2 s tween) |
+| 7 Track change | **Fail (intermittent)** | NextAsset is set 19.7 s before the end. TrackStart is within 6 ms of the last TrackStart + length. The preload is gone within 10 ms of the change. **In 2 of 14 changes, the client's player stopped and stayed silent for the whole track** (see below). The fix is written (MusicSync restarts a stopped player inside its track window) and awaits a Play re-check |
+
+The MusicDj and MusicDining grids (Y 25, each player soloed):
+
+```
+x       6  30  54  78 102 126 150 174 198 222
+MusicDj, character in the hall (68,100)
+y222    .   .   .   .   .   .   .   .   .   .
+y198    .   .   .   .   .   .   .   .   .   .
+y174  -63 -50 -47 -47 -49 -58   .   .   .   .
+y150  -41 -35 -38 -37 -34 -40 -45 -62   .   .
+y126  -35 -30 -33 -33 -30 -34 -38 -39 -57   .
+y102  -32 -25 -26 -25 -27 -27 -30 -37 -43   .
+y 78  -28 -24 -24 -24 -24 -26 -32 -35 -39 -49
+y 54  -24 -21 -21 -21 -21 -23 -27 -32 -36 -43
+y 30  -22 -20 -19 -19 -20 -22 -26 -31 -35 -41
+y  6  -22 -20 -19 -19 -20 -22 -25 -31 -34 -40
+MusicDining, character in north dining (86,200)
+y222  -58 -42 -41 -45 -42 -46 -53   .   .   .
+y198  -50 -37 -37 -44 -37 -38 -48   .   .   .
+y174  -60 -45 -45 -52 -44 -44 -61   .   .   .
+y150    . -80   .   . -78 -77   .   .   . -57
+y126    .   .   .   .   .   .   .   . -65 -33
+y102    .   .   .   . -56 -48 -55   . -53 -46
+y 78    .   .   . -62 -44 -39 -44   .   . -58
+y 54    .   .   . -61 -43 -34 -44 -64   .   .
+y 30    .   .   . -96 -52 -47 -57   .   .   .
+y  6    .   .   .   .   . -99   .   .   .   .
+```
+
+The MusicDining grid with the character in the hall and the MusicDj grid with it in north dining are silent at every
+point. MusicDining reads about 9 dB under Play-test 3's grid. That grid was taken on another track, and each track
+plays at its own Kit.Sound.Assets volume (DiningQuietJazz is 0.30).
+
+The track changes. "Client" is the zone's player on the one client: IsPlaying 1 s after the TrackStart change.
+
+| Zone, time (server ...) | NextAsset before the end | TrackStart − (last + length) | Client |
+|---|---|---|---|
+| Dining 516.16 | 19.70 s | +2 ms | Playing. RMS has no silent window: the old track's tail fades to −62 dB and the new one starts at −39 dB within 0.25 s |
+| Dj 578.03 | 19.73 s | +6 ms | **Stopped: IsPlaying false, TimePosition 0, silent for 14 s and on.** The server's player was playing at 36.8 s. A client-side `Play()` recovered it at once, with TimePosition within 0.1 s of the server's |
+| Umbra 591.58, Eclipse 620.55, Lower 621.31, Dining 681.13, Dj 711.52, Dining 778.72, Umbra 788.98, Dj 845.56, Eclipse 848.44, Lower 975.07, Dining 2041.92 | about 20 s each | under 10 ms | Playing, TimePosition within 0.05 s at +1 s and +3 s |
+| Umbra 1991.78 | 20.0 s | under 10 ms | **Stopped: IsPlaying false, TimePosition 0 at +1 s and +3 s, still stopped 99 s later** |
+
+The console shows no "didn't load" warnings.
+
+The likely cause of the failures:
+
+1. `studio/sound/Playlists.luau` lines 110 to 127 start the next track at exactly start + length. `play()`, at lines
+   99 to 108, calls `Stop()`, sets the Asset and calls `Play()` in one frame. The server's IsPlaying therefore goes
+   true → true, which replicates as no change.
+2. The client's copy runs about 0.03 to 0.09 s behind the server. It reaches the old track's end at about the same
+   moment and stops itself. When that local stop lands before the new Asset arrives, nothing tells it to play again.
+3. `studio/sound/MusicSync.client.luau` line 17 returns early when `not player.IsPlaying`, and the TrackStart handler
+   (line 46) never calls `Play()`. A stopped client player therefore loads the new asset and stays silent until a
+   later change happens to restart it.
+
+Suggested fix: in MusicSync, when TrackStart changes (and on IsReady), call `Play()` if the player is ready and not
+playing while the server time is inside the track, then seek. The server could also start each next track a few
+hundred ms before the end, so the swap reaches clients before their copy ends. This race may also explain Play-test
+3's silent club minute.
+
+### Sky
+
+| Test | Result | Key numbers |
+|---|---|---|
+| 1 Panel | Pass | Capture: `docs/detail-captures/5d-panel.jpg`. STAFF with 하늘 SKY on the right. TIME has SUNRISE NOON GOLDEN, then SUNSET BLUE NIGHT, then CYCLE across the full 188 px row. RAIN has ON OFF AUTO in one row. Chips are 59 px, and each row is the panel's 188 px content width. No HOLD or RESUME. All 18 texts have TextFits true. The Studio viewport is 1115×331, so UIScale is 0.700, which is MinScale, so this is the phone scale. The panel was opened by setting it Visible, so the disc rim shows its resting colour. The panel is centred on the disc, and its top is 24 px above the GUI inset: at 331 px tall it sits under the top bar. On a short phone viewport it could too |
+| 2 Header state | Pass, partly by code | At join, TIME reads Cycle and only CYCLE is lit. After the Night request (the panel's remote), TIME reads Night and only NIGHT is lit. ClockTime eased from 8.40 to 19.25 over 20 s (Night's key) and held. `/sky hold` and `/sky resume`: chat `SendAsync` hung execute_luau, so this was not run live. The remote with "Hold" and "Resume" changed nothing, and the server's command matches only known cues |
+| 3 CYCLE rejoins the day | Pass | Shared position 1164.8 s. ClockTime eased from 19.25 to 17.36 over 20 s, then followed the cycle's per-segment linear hour within 0.01 (17.36, 17.40, 17.44, 17.48 at +20 to +26 s). CycleStart is unchanged. No second client, as Play had one |
+| 4 Rain (setup only) | Squash correct | With `On`: 18 VelocityParallel emitters at Squash −3 (streak and portal), 54 at 0 → −0.6 (drops) and 9 FacingCamera. Set back to Auto; the rain level reads 0 |
+| 5 Sunrise | Pass by eye, two items unjudged | Capture: `docs/detail-captures/5d-day-sunrise-2.jpg` (ClockTime 6.05, Brightness 2.0). A rose and mauve haze, cooler than the sunset capture's gold, not the flat grey of `5d-day-sunrise.jpg`. In this framing the sun sits behind a mullion, so only a small gold glint shows. The cloud deck isn't drawn (particles), so its pink tops can't be judged |
+
+### Console
+
+Only the known `rbxassetid://203785492` lines (not the place's), plus one error from the subagent's own probe
+(AssistantCommand). No script errors from the place.
