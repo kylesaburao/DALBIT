@@ -3,8 +3,8 @@
 -- (Kit.Atmosphere.Staff.attribute) is true, which ServerScriptService.DalbitSky.Sky sets for the place's owner and the
 -- members of the staff community. Nothing is built for anyone else. The server checks every request again; this
 -- panel only asks.
--- Chips: TIME, the keys in the cycle's order (Golden, Sunset, Blue, Night: go there and hold), then Hold, Resume
--- and Cycle; RAIN, On, Off and Auto. A chip fires SkySync's RemoteEvent Request (Kit.Atmosphere.Staff.remote) with
+-- Chips: TIME, the jumps in the day's order (Kit.Atmosphere.Jumps: Sunrise, Noon, Golden, Sunset, Blue, Night, three
+-- to a row: go there and hold), then Hold, Resume and Cycle; RAIN, On, Off and Auto. A chip fires SkySync's RemoteEvent Request (Kit.Atmosphere.Staff.remote) with
 -- ("Cue", its cue) or ("RainCue", its cue). The chip of the cue in force (SkySync's Cue and RainCue attributes) is
 -- lit, and each heading shows that cue on its right; both follow the attributes, never the tap.
 -- Look: the dance HUD's own (studio/club/DanceHud.client.luau, docs/detail-notes/6e-hud-design.md), every number,
