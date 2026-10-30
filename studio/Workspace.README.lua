@@ -1014,11 +1014,16 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
        Structure  slab, megaDeck (one edge, the slice), deck (bodies with
                   their own tops, edge bands along x or y), megaColumn,
                   cruciform (bands, brass rings)
-       Facade     facadeBays (glass, sill, head, mullions, fins; corner
-                  mullion owned by one facade; glass-only option), glassLine
+       Facade     facadeBays (glass, sill, head, mullions, fins; a square
+                  corner post owned by one facade, the other's glass, sill
+                  and head stopping on it; fins abutting their mullions;
+                  glass-only option) from bayRuns (its runs, pure), with
+                  mainLines and lowerLines (the facade lines), glassLine
                   (any openings, jambs, head, transom, parked panels, both
                   ends, stacked panels), portalEnd (balustrade + invisible
-                  wall, either end), balustrade (shoe + glass on a run)
+                  wall, either end), balustrade (shoe + glass on a straight
+                  run), balustradeRun (shoe + glass through corner points,
+                  Kit.run; balustradeRuns, pure)
        Surfaces   tileField (any grid; holes), boards, sheet, lawn, minus
        Walls      wall (openings, hidden doors that read as wall and can be
                   walked through, optional board bands), bands, door
@@ -1029,7 +1034,8 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
        Core       floor (outer walls with doors, lift lobby, lift doors,
                   lobby floor and ceiling; one floor per call)
        Stair      stair (flights, landing, sloped waist, glass guards, void
-                  balustrade, light shaft)
+                  balustrade, light shaft); guardRuns and voidRailPoints
+                  (the guards' and the void balustrade's runs, pure)
        Raft       raft (with cut-outs round columns: fascia, recessed
                   brass line, hangers moved clear), raftLights (downlight
                   carriers round the cut-outs), soffit, soffitLights

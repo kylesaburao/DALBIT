@@ -1,0 +1,828 @@
+-- Offline tests of phase 5j's shell joint fixes (the survey's G1-G4, G8 and G9: the stair's glass
+-- guards, the void balustrade and the facade bays), on plain numbers: no Roblox runtime. Plan.luau,
+-- Kit.luau, Build/Facade.luau and Build/Stair.luau are passed in as source text and loaded in a shim
+-- environment (plain stand-ins for script, require, Color3, Enum, Vector3, CFrame and Instance), so
+-- the constructors run as written. Run from the repo root:
+--   luau studio/gates/tests/joints_shell_test.luau -a "$(cat studio/build/Plan.luau)" \
+--     "$(cat studio/build/Kit.luau)" "$(cat studio/build/Build/Facade.luau)" "$(cat studio/build/Build/Stair.luau)" \
+--     "$(git show cc8efee:studio/build/Build/Facade.luau)" "$(git show cc8efee:studio/build/Build/Stair.luau)"
+-- The last two (the constructors before the fixes) give the "before" numbers each fix is checked
+-- against; without them only the "after" checks run.
+-- Checks:
+--   1. the pure run specs (Stair.guardRuns, Stair.voidRailPoints with Facade.balustradeRuns,
+--      Facade.bayRuns) fed to Kit.Joint.plan and then Kit.Joint.audit: 0 offenders;
+--   2. the constructors (Stair.stair, Facade.facadeBays) built under the shims and read back as the
+--      joints gate reads parts (world frame, Material and Color): 0 offenders after, the survey's
+--      offenders before;
+--   3. the survey's numbers per offender, before and after, and part counts.
+-- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
+local planSrc, kitSrc, facadeSrc, stairSrc, oldFacadeSrc, oldStairSrc = ...
+assert(planSrc and kitSrc and facadeSrc and stairSrc, "pass Plan, Kit, Facade and Stair source (see the header)")
+
+-- shims ---------------------------------------------------------------------------------------
+local function enumProxy(path)
+	return setmetatable({ Name = path }, {
+		__index = function(t, k)
+			local v = enumProxy(path .. "." .. tostring(k))
+			rawset(t, k, v)
+			return v
+		end,
+		__tostring = function()
+			return path
+		end,
+	})
+end
+local Enum = enumProxy("Enum")
+
+local V3
+V3 = {
+	__index = function(v, k)
+		if k == "Magnitude" then
+			return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+		elseif k == "Unit" then
+			local m = math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+			return V3.new(v.X / m, v.Y / m, v.Z / m)
+		elseif k == "Cross" then
+			return function(a, b)
+				return V3.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X)
+			end
+		end
+		return nil
+	end,
+	__add = function(a, b)
+		return V3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
+	end,
+	__sub = function(a, b)
+		return V3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z)
+	end,
+	__mul = function(a, b)
+		if type(a) == "number" then
+			a, b = b, a
+		end
+		return V3.new(a.X * b, a.Y * b, a.Z * b)
+	end,
+	__div = function(a, b)
+		return V3.new(a.X / b, a.Y / b, a.Z / b)
+	end,
+}
+function V3.new(x, y, z)
+	return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V3)
+end
+
+-- CFrame: a rotation R (rows) and a position p. Angles is Roblox's XYZ order (Rx * Ry * Rz).
+local CF = {}
+local function mat(a, b)
+	local r = {}
+	for i = 1, 3 do
+		r[i] = {}
+		for j = 1, 3 do
+			r[i][j] = a[i][1] * b[1][j] + a[i][2] * b[2][j] + a[i][3] * b[3][j]
+		end
+	end
+	return r
+end
+local function cf(R, p)
+	return setmetatable({ R = R, p = p }, CF)
+end
+local I3 = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }
+CF.__index = function(c, k)
+	if k == "Position" then
+		return V3.new(c.p[1], c.p[2], c.p[3])
+	elseif k == "XVector" then
+		return V3.new(c.R[1][1], c.R[2][1], c.R[3][1])
+	elseif k == "YVector" then
+		return V3.new(c.R[1][2], c.R[2][2], c.R[3][2])
+	elseif k == "ZVector" then
+		return V3.new(c.R[1][3], c.R[2][3], c.R[3][3])
+	end
+	return nil
+end
+CF.__mul = function(a, b)
+	local R = a.R
+	local q = { b.p[1], b.p[2], b.p[3] }
+	local p = {}
+	for i = 1, 3 do
+		p[i] = a.p[i] + R[i][1] * q[1] + R[i][2] * q[2] + R[i][3] * q[3]
+	end
+	return cf(mat(a.R, b.R), p)
+end
+local CFrame = {
+	new = function(x, y, z)
+		if type(x) == "table" then
+			return cf(I3, { x.X, x.Y, x.Z })
+		end
+		return cf(I3, { x or 0, y or 0, z or 0 })
+	end,
+	Angles = function(rx, ry, rz)
+		local cx, sx, cy, sy, cz, sz = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
+		local Rx = { { 1, 0, 0 }, { 0, cx, -sx }, { 0, sx, cx } }
+		local Ry = { { cy, 0, sy }, { 0, 1, 0 }, { -sy, 0, cy } }
+		local Rz = { { cz, -sz, 0 }, { sz, cz, 0 }, { 0, 0, 1 } }
+		return cf(mat(mat(Rx, Ry), Rz), { 0, 0, 0 })
+	end,
+	fromMatrix = function(pos, X, Y)
+		local Z = X:Cross(Y).Unit
+		return cf({ { X.X, Y.X, Z.X }, { X.Y, Y.Y, Z.Y }, { X.Z, Y.Z, Z.Z } }, { pos.X, pos.Y, pos.Z })
+	end,
+}
+
+-- Instances: plain tables with a parent, children and attributes.
+local methods = {}
+local InstMT = {
+	__index = function(t, k)
+		if k == "Parent" then
+			return rawget(t, "_parent")
+		end
+		return methods[k]
+	end,
+	__newindex = function(t, k, v)
+		if k == "Parent" then
+			local old = rawget(t, "_parent")
+			if old then
+				local list = rawget(old, "_children")
+				table.remove(list, table.find(list, t))
+			end
+			rawset(t, "_parent", v)
+			if v then
+				table.insert(rawget(v, "_children"), t)
+			end
+		else
+			rawset(t, k, v)
+		end
+	end,
+}
+function methods.IsA(self, c)
+	if c == "BasePart" then
+		return self.ClassName == "Part" or self.ClassName == "WedgePart"
+	end
+	return self.ClassName == c
+end
+function methods.GetChildren(self)
+	return table.clone(rawget(self, "_children"))
+end
+function methods.GetDescendants(self)
+	local out = {}
+	local function walk(o)
+		for _, ch in rawget(o, "_children") do
+			table.insert(out, ch)
+			walk(ch)
+		end
+	end
+	walk(self)
+	return out
+end
+function methods.GetFullName(self)
+	local p = rawget(self, "_parent")
+	return p and (p:GetFullName() .. "." .. self.Name) or self.Name
+end
+function methods.SetAttribute(self, k, v)
+	rawget(self, "_attrs")[k] = v
+end
+function methods.GetAttribute(self, k)
+	return rawget(self, "_attrs")[k]
+end
+function methods.FindFirstChild(self, name)
+	for _, ch in rawget(self, "_children") do
+		if ch.Name == name then
+			return ch
+		end
+	end
+	return nil
+end
+function methods.Destroy(self)
+	self.Parent = nil
+end
+local Instance = {
+	new = function(class)
+		local o = setmetatable({ _children = {}, _attrs = {} }, InstMT)
+		o.ClassName = class
+		o.Name = class
+		if class == "Part" then
+			o.Shape = Enum.PartType.Block
+		end
+		return o
+	end,
+}
+
+local function load(src, name, mods)
+	local env = setmetatable({
+		script = { Parent = { Plan = "Plan", Facade = "Facade", Parent = { Kit = "Kit" } } },
+		require = function(key)
+			return assert(mods[key], "shim require: no module " .. tostring(key))
+		end,
+		Color3 = {
+			fromRGB = function(r, g, b)
+				return { R = r / 255, G = g / 255, B = b / 255 }
+			end,
+			new = function(r, g, b)
+				return { R = r, G = g, B = b }
+			end,
+		},
+		Enum = Enum,
+		Vector3 = { new = V3.new, xAxis = V3.new(1, 0, 0), yAxis = V3.new(0, 1, 0), zAxis = V3.new(0, 0, 1) },
+		CFrame = CFrame,
+		Instance = Instance,
+		task = { wait = function() end },
+		game = { GetService = function() error("shim: no services offline") end },
+	}, { __index = _G })
+	local f = assert(loadstring(src, name))
+	setfenv(f, env)
+	return f()
+end
+
+local mods = {}
+mods.Plan = load(planSrc, "Plan", mods)
+mods.Kit = load(kitSrc, "Kit", mods)
+mods.Facade = load(facadeSrc, "Facade", mods)
+local Stair = load(stairSrc, "Stair", mods)
+local Facade, Kit, Plan = mods.Facade, mods.Kit, mods.Plan
+local J, D = Kit.Joint, Kit.Detail
+local old
+if oldFacadeSrc and oldStairSrc then
+	local m = { Plan = mods.Plan, Kit = mods.Kit }
+	m.Facade = load(oldFacadeSrc, "FacadeBefore", m)
+	old = { Facade = m.Facade, Stair = load(oldStairSrc, "StairBefore", m) }
+end
+
+-- checks ----------------------------------------------------------------------------------------
+local failures, checks = {}, 0
+local function check(ok, what)
+	checks += 1
+	print((ok and "pass " or "FAIL ") .. what)
+	if not ok then
+		table.insert(failures, what)
+	end
+end
+local function near(a, b, eps)
+	return math.abs(a - b) <= (eps or 1e-6)
+end
+local function dot(a, b)
+	return a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+end
+
+-- records, as the joints gate builds them
+local function colour(c)
+	return string.format("%02x%02x%02x", math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5),
+		math.floor(c.B * 255 + 0.5))
+end
+local function keyOf(material, color)
+	return tostring(material) .. " " .. colour(color)
+end
+-- the run specs through the planner, in plan coordinates
+local function planRecords(runs, list)
+	list = list or {}
+	for _, r in runs do
+		for i, p in J.plan(r.points, r.section, r.opts) do
+			table.insert(list, { path = r.name .. "." .. p.role .. i, shape = p.shape, pos = p.centre,
+				axes = { p.x, p.y, p.z }, size = p.size, key = keyOf(r.finish[1], r.finish[2]) })
+		end
+	end
+	return list
+end
+local function vec(v)
+	return { v.X, v.Y, v.Z }
+end
+-- built parts under root, in the world frame (as studio/gates/joints.luau)
+local function partRecords(root, list)
+	list = list or {}
+	for _, p in root:GetDescendants() do
+		if p:IsA("BasePart") and (p.Transparency or 0) < 1 then
+			local shape = p.ClassName == "WedgePart" and "Wedge" or "Block"
+			local c = p.CFrame
+			table.insert(list, { path = p:GetFullName(), shape = shape, pos = vec(c.Position),
+				axes = { vec(c.XVector), vec(c.YVector), vec(c.ZVector) }, size = vec(p.Size),
+				key = keyOf(p.Material, p.Color), part = p })
+		end
+	end
+	return list
+end
+local WORLD_UP = { 0, 1, 0 }
+local function world(x, y, z)
+	return { x, Kit.Y0 + z, -y }
+end
+
+local function summary(res)
+	local j = res.joints
+	return string.format("%d members, joints corner %d tee %d end %d lap %d, met %d, %d offenders", res.members,
+		j.corner, j.tee, j["end"], j.lap, res.met, #res.offenders)
+end
+local function listOffenders(res, label)
+	for _, o in res.offenders do
+		print(string.format("  %s: %s gap %.3f plane %.3f height %.3f | %s | %s", label, o.kind, o.gap, o.plane, o.height,
+			o.a, o.b))
+	end
+end
+-- the offender between paths matching pa and pb (Lua patterns), or nil
+local function offender(res, pa, pb)
+	for _, o in res.offenders do
+		if (string.find(o.a, pa) and string.find(o.b, pb)) or (string.find(o.a, pb) and string.find(o.b, pa)) then
+			return o
+		end
+	end
+	return nil
+end
+
+local function partCount(root)
+	local n = 0
+	for _, p in root:GetDescendants() do
+		if p:IsA("BasePart") then
+			n += 1
+		end
+	end
+	return n
+end
+local function locked(root)
+	for _, p in root:GetDescendants() do
+		if p:IsA("BasePart") and not (p:GetAttribute(Kit.STRUCTURAL) == true and p.Locked and p.Anchored) then
+			return false
+		end
+	end
+	return true
+end
+
+local function newRoot()
+	local r = Instance.new("Folder")
+	r.Name = "Root"
+	return r
+end
+-- world -> plan (Kit.world inverted)
+local function plan(v)
+	return { v[1], -v[3], v[2] - Kit.Y0 }
+end
+-- a record's solid's vertices, in plan coordinates (a wedge has no vertex at its top front)
+local function vertices(r)
+	local out = {}
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				if not (r.shape == "Wedge" and sy > 0 and sz < 0) then
+					local v = { r.pos[1], r.pos[2], r.pos[3] }
+					for k, sg in { sx, sy, sz } do
+						for c = 1, 3 do
+							v[c] += sg * r.axes[k][c] * r.size[k] / 2
+						end
+					end
+					table.insert(out, plan(v))
+				end
+			end
+		end
+	end
+	return out
+end
+local function named(recs, pattern)
+	local out = {}
+	for _, r in recs do
+		if string.find(r.path, pattern) then
+			table.insert(out, r)
+		end
+	end
+	return out
+end
+-- plan-area overlap of two records' bounding boxes (the balustrade's pieces are all square to plan)
+local function overlapArea(a, b)
+	local function box(r)
+		local lo, hi = { math.huge, math.huge }, { -math.huge, -math.huge }
+		for _, v in vertices(r) do
+			for c = 1, 2 do
+				lo[c], hi[c] = math.min(lo[c], v[c]), math.max(hi[c], v[c])
+			end
+		end
+		return lo, hi
+	end
+	local la, ha = box(a)
+	local lb, hb = box(b)
+	local w = math.min(ha[1], hb[1]) - math.max(la[1], lb[1])
+	local h = math.min(ha[2], hb[2]) - math.max(la[2], lb[2])
+	return (w > 1e-9 and h > 1e-9) and w * h or 0
+end
+local TOL = D.JOINT_TOL
+local zM, zL = Plan.Z_MAIN, Plan.Z_LANDING
+local g = D.GLASS_T
+
+-- 1. The stair: guards and the void balustrade ------------------------------------------------------
+local SLOPED = { "WestFlightOuter", "WestFlightInner", "EastFlightInner", "EastFlightOuter" }
+-- the outer guards' joints with the landing guards: the hGuard heights (section 1d), not a joint
+local function hGuardPair(o)
+	for _, n in { "WestFlightOuter", "EastFlightOuter" } do
+		if (string.find(o.a, n) and string.find(o.b, "Landing")) or (string.find(o.b, n) and string.find(o.a, "Landing")) then
+			return true
+		end
+	end
+	return false
+end
+local function onlyHGuard(res)
+	for _, o in res.offenders do
+		if not hGuardPair(o) then
+			return false
+		end
+	end
+	return true
+end
+do
+	-- 1a. the pure specs, through the planner and the gate's geometry
+	local runs = Stair.guardRuns()
+	local pure = planRecords(runs)
+	planRecords(Facade.balustradeRuns(Stair.voidRailPoints(), zM, zM + Plan.BALUSTRADE_H), pure)
+	local res = J.audit(pure, { up = J.UP })
+	print("stair, pure specs: " .. summary(res))
+	listOffenders(res, "pure")
+	check(#res.offenders == 2 and onlyHGuard(res) and res.joints.corner == 10,
+		"stair specs: every joint meets but the two outer flight/landing joints (the hGuard heights, 1d)")
+	local names = {}
+	for _, r in runs do
+		names[r.name] = r
+	end
+	check(names.WestFlightOuter and names.WestFlightInnerEnd and names.Landing and names.SlotWest and names.SlotEast
+		and #runs == 8, "Stair.guardRuns: the four sloped guards, the west inner guard's end, the landing U and the slots")
+
+	-- 1b. the constructor as built, read back as the gate reads parts
+	local root = newRoot()
+	Stair.stair(root, "MonolithicStair")
+	local recs = partRecords(root)
+	local built = J.audit(recs, { up = WORLD_UP })
+	print("stair, built: " .. summary(built) .. ", " .. partCount(root) .. " parts")
+	check(#built.offenders == 2 and onlyHGuard(built), "stair as built: the same two offenders as the specs, no other")
+	local guardParts = #named(recs, "%.Guards%.") + #named(recs, "%.VoidBalustrade%.")
+	check(guardParts == #pure, string.format("stair as built: its guards and balustrade are the specs' %d pieces (%d)",
+		#pure, guardParts))
+	check(locked(root), "stair as built: every part structural, locked and anchored (Kit.structural)")
+
+	-- a guard's parts: its member and its corner pieces (the plumb cuts' wedges)
+	local function guard(rs, n)
+		local out = named(rs, "%.Guards%." .. n .. "$")
+		for _, r in named(rs, "%.Guards%." .. n .. "Corner$") do
+			table.insert(out, r)
+		end
+		return out
+	end
+	-- a sloped guard's ends: how far its farthest point lies past (or short of) each declared end y,
+	-- and the top and bottom of its solid on that end's vertical line
+	local function lean(rs, ya, yb)
+		local vs = {}
+		for _, r in rs do
+			for _, v in vertices(r) do
+				table.insert(vs, v)
+			end
+		end
+		local worstLean, ends = 0, {}
+		for e, y in { ya, yb } do
+			local ext = vs[1][2]
+			for _, v in vs do
+				ext = e == 1 and math.min(ext, v[2]) or math.max(ext, v[2])
+			end
+			worstLean = math.max(worstLean, math.abs(ext - y))
+			local top, bot = -math.huge, math.huge
+			for _, v in vs do
+				if math.abs(v[2] - y) <= TOL then
+					top, bot = math.max(top, v[3]), math.min(bot, v[3])
+				end
+			end
+			ends[e] = { top = top, bot = bot }
+		end
+		return worstLean, ends
+	end
+	-- the y of a solid's highest point (the farthest along y, among equals)
+	local function topY(rs)
+		local best, y = -math.huge, -math.huge
+		for _, r in rs do
+			for _, v in vertices(r) do
+				if v[3] > best + TOL then
+					best, y = v[3], v[2]
+				elseif math.abs(v[3] - best) <= TOL then
+					best, y = math.max(best, v[3]), math.max(y, v[2])
+				end
+			end
+		end
+		return y, best
+	end
+	local oldRecs, oldRoot
+	if old then
+		oldRoot = newRoot()
+		old.Stair.stair(oldRoot, "MonolithicStair")
+		oldRecs = partRecords(oldRoot)
+		local before = J.audit(oldRecs, { up = WORLD_UP })
+		print("stair, before: " .. summary(before) .. ", " .. partCount(oldRoot) .. " parts")
+		listOffenders(before, "before")
+		print(string.format("part count: stair %d -> %d (%+d)", partCount(oldRoot), partCount(root),
+			partCount(root) - partCount(oldRoot)))
+		check(partCount(root) - partCount(oldRoot) == 2 * #SLOPED + 1,
+			"stair: two wedges more per sloped guard (the plumb cuts) and the west inner guard's end, nothing else")
+		-- G4: the void balustrade's glass at its corners
+		local function rail(res, a, b)
+			return offender(res, "VoidBalustrade%." .. a .. "%.Glass", "VoidBalustrade%." .. b .. "%.Glass")
+		end
+		local ne, se, sw = rail(before, "North", "East"), rail(before, "East", "South"), rail(before, "South", "West")
+		check(ne and se and sw and near(ne.gap, 0.15) and near(ne.plane, 0.15) and near(se.plane, 0.15)
+			and near(sw.gap, 0.15), "G4 before: NE gap 0.15 and stub 0.15, SE crossing stubs 0.15, SW gap and stub 0.15")
+	end
+	-- G1-G3 per sloped guard
+	local declared = {}
+	for _, r in runs do
+		declared[r.name] = r.points
+	end
+	local hGuard = Plan.STAIR_RISER + Plan.LANDING_SLAB + Plan.BALUSTRADE_H
+	for _, n in SLOPED do
+		local pts = declared[n]
+		local nl, ends = lean(guard(recs, n), pts[1][2], pts[2][2])
+		local line = string.format("%s: plumb ends on y %.2f and %.2f, lean %.3f, tops %.2f / %.2f, bottoms %.2f / %.2f",
+			n, pts[1][2], pts[2][2], nl, ends[1].top, ends[2].top, ends[1].bot, ends[2].bot)
+		if oldRecs then
+			local ol = lean(guard(oldRecs, n), pts[1][2], pts[2][2])
+			line ..= string.format(" (before: lean %.3f)", ol)
+			check(near(ol, 0.825, 1e-3), n .. " before: the ends lean 0.825 off their declared y (survey G1/G3)")
+		end
+		check(nl <= TOL and near(ends[1].top - ends[1].bot, hGuard) and near(ends[2].top - ends[2].bot, hGuard), line)
+	end
+	-- G2: the west inner guard's top against the void balustrade's north glass
+	do
+		local northFace = Stair.voidRailPoints()[1][2] - g / 2
+		local y, z = topY(named(recs, "%.Guards%.WestFlightInner"))
+		local line = string.format("G2: the west inner guard's top reaches the north balustrade glass (gap %.3f) at %.2f",
+			northFace - y, z)
+		if oldRecs then
+			local oy = topY(named(oldRecs, "%.Guards%.WestFlightInner"))
+			line ..= string.format(" (before: gap %.3f)", northFace - oy)
+			check(near(northFace - oy, 0.975, 1e-3), "G2 before: a 0.975 gap at the top (survey 0.97)")
+		end
+		check(math.abs(northFace - y) <= TOL and near(z, zM + Plan.BALUSTRADE_H), line .. ", level with its top")
+	end
+	-- G4 after: no doubled glass or shoe anywhere round the void
+	do
+		local rails = named(recs, "%.VoidBalustrade%.")
+		local doubled, oldDoubled = { Glass = 0, Shoe = 0 }, { Glass = 0, Shoe = 0 }
+		local function sum(list, into)
+			for i = 1, #list do
+				for j = i + 1, #list do
+					local a, b = list[i], list[j]
+					local kind = string.find(a.path, "Glass") and "Glass" or "Shoe"
+					if (string.find(b.path, "Glass") and "Glass" or "Shoe") == kind then
+						into[kind] += overlapArea(a, b)
+					end
+				end
+			end
+		end
+		sum(rails, doubled)
+		local line = string.format("G4: doubled plan area round the void: glass %.3f, shoe %.3f", doubled.Glass, doubled.Shoe)
+		if oldRecs then
+			sum(named(oldRecs, "%.VoidBalustrade%."), oldDoubled)
+			line ..= string.format(" (before glass %.3f, shoe %.3f)", oldDoubled.Glass, oldDoubled.Shoe)
+		end
+		check(doubled.Glass < 1e-9 and doubled.Shoe < 1e-9, line)
+		local bal = J.audit(rails, { up = WORLD_UP })
+		check(#bal.offenders == 0 and bal.joints.corner == 6, "G4 after: the void balustrade alone: " .. summary(bal))
+	end
+
+	-- 1d. The hGuard heights (reported, not changed): at y = LANDING_N the sloped guards' tops and
+	-- bottoms against the landing guards'. A plumb joint can only be flush where both bands share
+	-- their top and bottom: the nosing line's level crossing (west y = LANDING_Y, east LANDING_Y +
+	-- STAIR_TREAD), with the landing guards' bottoms a riser lower (zL - riser - slab). That
+	-- proposal, planned here and not built, meets everywhere.
+	do
+		local yN = Plan.LANDING_N
+		for _, n in { "WestFlightOuter", "EastFlightOuter" } do
+			local p = declared[n]
+			local _, ends = lean(guard(recs, n), p[1][2], p[2][2])
+			print(string.format("hGuard: %s at y %.0f: top %.3f bottom %.3f; landing guard top %.3f bottom %.3f", n, yN,
+				ends[1].top, ends[1].bot, zL + Plan.BALUSTRADE_H, zL - Plan.LANDING_SLAB))
+		end
+		local proposal = Stair.guardRuns()
+		local foot = Plan.STAIR_RISER + Plan.LANDING_SLAB
+		local yW, yE = Plan.LANDING_Y, Plan.LANDING_Y + Plan.STAIR_TREAD
+		for _, r in proposal do
+			if r.name == "Landing" then
+				r.section = { across = r.section.across, z0 = zL - foot, z1 = r.section.z1 }
+				r.points[1] = { r.points[1][1], yW }
+				r.points[4] = { r.points[4][1], yE }
+			elseif r.name == "WestFlightOuter" or r.name == "EastFlightOuter" then
+				local a, b = r.points[1], r.points[2]
+				local y = r.name == "WestFlightOuter" and yW or yE
+				r.points[1] = { a[1], y, a[3] + (y - a[2]) / (b[2] - a[2]) * (b[3] - a[3]) }
+			end
+		end
+		local pl = planRecords(proposal)
+		planRecords(Facade.balustradeRuns(Stair.voidRailPoints(), zM, zM + Plan.BALUSTRADE_H), pl)
+		local pr = J.audit(pl, { up = J.UP })
+		check(#pr.offenders == 0, "hGuard proposal (planned, not built): " .. summary(pr))
+	end
+end
+
+-- 2. The facade: corner posts, sills and heads (G8) and the fins' roots (G9) -------------------------
+local function facade(F)
+	local r = newRoot()
+	for _, l in Facade.mainLines() do
+		F.facadeBays(r, "Glass" .. l.name, "Fins" .. l.name, l, Plan.Z_MAIN, Plan.Z_SOFFIT, Plan.Z_LOWER, Plan.Z_SOFFIT,
+			l.opts)
+	end
+	for _, l in Facade.lowerLines() do
+		F.facadeBays(r, "Glass" .. l.name, "Fins" .. l.name, l, Plan.Z_LOWER, Plan.Z_LOWER_CEIL, Plan.Z_LOWER,
+			Plan.Z_LOWER_CEIL, l.opts)
+	end
+	return r
+end
+-- The gate reads a sill or head and the first mullion past a line's end within JOINT_REACH as a
+-- corner (the wing lines start at the portal glass, PORTAL_X1, 1 short of their first mullion): the
+-- sill's 0.85 past the mullion is a "stub". A T in fact (the sill runs on to the portal glass line);
+-- the same before and after, and reported to b2 as the gate's reading.
+local function portalEnd(o)
+	return string.find(o.a, "Wing") and (string.find(o.a, "%.Sill") or string.find(o.a, "%.Head"))
+		and string.find(o.b, "Mullion_" .. (Plan.GLASS_IN + math.ceil((Plan.PORTAL_X1 - Plan.GLASS_IN) / Plan.FIN_STEP)
+			* Plan.FIN_STEP) .. "$") and near(o.plane, Plan.GLASS_IN + math.ceil((Plan.PORTAL_X1 - Plan.GLASS_IN)
+			/ Plan.FIN_STEP) * Plan.FIN_STEP - Plan.PORTAL_X1 - D.MULLION / 2)
+end
+local function onlyPortalEnds(res)
+	for _, o in res.offenders do
+		if not portalEnd(o) then
+			return false
+		end
+	end
+	return true
+end
+do
+	-- 2a. the pure specs: every line's runs and posts, through the planner and the gate
+	local pure = {}
+	local nFins = 0
+	local function add(lines, z0, z1, f0, f1)
+		for _, l in lines do
+			local spec = Facade.bayRuns(l, z0, z1, f0, f1, l.opts)
+			for _, r in spec.runs do
+				r.name = "Glass" .. l.name .. "." .. r.name
+			end
+			planRecords(spec.runs, pure)
+			for _, p in spec.posts do
+				local b = p.box
+				table.insert(pure, { path = "Glass" .. l.name .. "." .. p.name, shape = "Block",
+					pos = { (b[1] + b[4]) / 2, (b[2] + b[5]) / 2, (b[3] + b[6]) / 2 }, axes = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } },
+					size = { b[4] - b[1], b[5] - b[2], b[6] - b[3] }, key = keyOf(p.finish[1], p.finish[2]) })
+			end
+			if spec.fins then
+				nFins += #spec.fins
+				for _, r in spec.fins do
+					r.name = "Fins" .. l.name .. "." .. r.name
+				end
+				planRecords(spec.fins, pure)
+			end
+		end
+	end
+	add(Facade.mainLines(), Plan.Z_MAIN, Plan.Z_SOFFIT, Plan.Z_LOWER, Plan.Z_SOFFIT)
+	add(Facade.lowerLines(), Plan.Z_LOWER, Plan.Z_LOWER_CEIL, Plan.Z_LOWER, Plan.Z_LOWER_CEIL)
+	local res = J.audit(pure, { up = J.UP })
+	print("facade, pure specs: " .. summary(res))
+	listOffenders(res, "pure")
+	check(onlyPortalEnds(res) and #res.offenders == 8,
+		"facade specs: every joint meets but the gate's reading at the wing lines' portal ends (8, unchanged)")
+
+	-- 2b. as built
+	local root = facade(Facade)
+	local recs = partRecords(root)
+	local built = J.audit(recs, { up = WORLD_UP })
+	print("facade, built: " .. summary(built) .. ", " .. partCount(root) .. " parts")
+	check(onlyPortalEnds(built) and #built.offenders == 8 and #recs == #pure,
+		"facade as built: the specs' pieces and offenders")
+	check(locked(root), "facade as built: every part structural, locked and anchored (Kit.structural)")
+	-- G8: the glass models alone (sills, heads, posts, glass; the fins can hide a notch)
+	local glassOnly = {}
+	for _, r in recs do
+		if string.find(r.path, "^Root%.Glass") then
+			table.insert(glassOnly, r)
+		end
+	end
+	local gres = J.audit(glassOnly, { up = WORLD_UP })
+	local corners = 0
+	for _, l in Facade.mainLines() do
+		corners += (l.opts.postA0 and 1 or 0) + (l.opts.postA1 and 1 or 0)
+	end
+	for _, l in Facade.lowerLines() do
+		corners += (l.opts.postA0 and 1 or 0) + (l.opts.postA1 and 1 or 0)
+	end
+	local line = string.format("G8: the glass models at the %d corners: %s", corners, summary(gres))
+	local oldRoot, oldRecs
+	if old then
+		oldRoot = facade(old.Facade)
+		oldRecs = partRecords(oldRoot)
+		local oldGlass = {}
+		for _, r in oldRecs do
+			if string.find(r.path, "^Root%.Glass") then
+				table.insert(oldGlass, r)
+			end
+		end
+		local ob = J.audit(oldGlass, { up = WORLD_UP })
+		local notches = 0
+		for _, o in ob.offenders do
+			if not portalEnd(o) and near(o.gap, D.MULLION_D / 2) and o.kind == "corner" then
+				notches += 1
+			end
+		end
+		line ..= string.format(" (before: %d sill and head notches of %.2f, %d offenders)", notches, D.MULLION_D / 2,
+			#ob.offenders)
+		check(notches == 2 * corners, "G8 before: a notch at every corner's sill and head")
+		print(string.format("part count: facade %d -> %d (%+d; %d fins)", partCount(oldRoot), partCount(root),
+			partCount(root) - partCount(oldRoot), nFins))
+		check(partCount(root) - partCount(oldRoot) == nFins, "facade: one wedge more per fin (its root), nothing else")
+	end
+	check(onlyPortalEnds(gres) and #gres.offenders == 8, line)
+	-- the outer corner of every corner, at sill and head height, lies in a sill or head
+	local G, w = Plan.GLASS_IN, Plan.PLATE - Plan.GLASS_IN
+	local h = D.MULLION_D / 2
+	local missing = 0
+	for _, c in { { G - h, G - h }, { G - h, w + h }, { w + h, G - h }, { w + h, w + h } } do
+		for _, z in { Plan.Z_MAIN, Plan.Z_SOFFIT, Plan.Z_LOWER, Plan.Z_LOWER_CEIL } do
+			local p = world(c[1] + (c[1] < G and 1e-3 or -1e-3), c[2] + (c[2] < G and 1e-3 or -1e-3),
+				z + ((z == Plan.Z_SOFFIT or z == Plan.Z_LOWER_CEIL) and -1 or 1) * D.MULLION / 2)
+			local hit = false
+			for _, r in glassOnly do
+				if (string.find(r.path, "Sill$") or string.find(r.path, "Head$")) and J.distTo(r, p) <= 0 then
+					hit = true
+				end
+			end
+			missing += hit and 0 or 1
+		end
+	end
+	check(missing == 0, "G8: every corner's outer corner is filled at sill and head height (" .. missing .. " open)")
+
+	-- G9: each fin's root on its mullion or post: how far it pokes into the mullion's face, how wide
+	-- it sits on the face, and how far its centre line lands from a mullion or post
+	local function finStats(rs)
+		local poke, minContact, standoff, n = 0, math.huge, 0, 0
+		local posts = named(rs, "^Root%.Glass[%a]+%.Mullion_")
+		local lines = {}
+		for _, l in Facade.mainLines() do
+			l.zIn = Plan.Z_MAIN
+			table.insert(lines, l)
+		end
+		for _, l in Facade.lowerLines() do
+			l.zIn = Plan.Z_LOWER
+			table.insert(lines, l)
+		end
+		for _, l in lines do
+			local nrm = l.axis == "x" and { 0, l.outward } or { l.outward, 0 }
+			local face = l.c + l.outward * h
+			local byFin = {}
+			for _, r in named(rs, "^Root%.Fins" .. l.name .. "%.") do
+				local a = string.match(r.path, "Fin_([%d%.]+)")
+				byFin[a] = byFin[a] or {}
+				table.insert(byFin[a], r)
+			end
+			for _, parts in byFin do
+				n += 1
+				local lo, at = math.huge, {}
+				for _, r in parts do
+					for _, v in vertices(r) do
+						local o = (l.axis == "x" and v[2] or v[1]) * l.outward - face * l.outward
+						lo = math.min(lo, o)
+						if math.abs(o) <= TOL then
+							table.insert(at, l.axis == "x" and v[1] or v[2])
+						end
+					end
+				end
+				poke = math.max(poke, -lo)
+				local spread = 0
+				for _, a in at do
+					for _, b in at do
+						spread = math.max(spread, a - b)
+					end
+				end
+				minContact = math.min(minContact, spread)
+				-- the member's centre line where it crosses the face plane
+				local m = parts[1]
+				for _, r in parts do
+					if r.shape == "Block" then
+						m = r
+					end
+				end
+				local best, ax = -1, nil
+				for k = 1, 3 do
+					if math.abs(dot(m.axes[k], WORLD_UP)) < 0.5 and m.size[k] > best then
+						best, ax = m.size[k], m.axes[k]
+					end
+				end
+				local pc, pa = plan(m.pos), plan({ ax[1], ax[2] + Kit.Y0, ax[3] })
+				local off = (pc[1] * nrm[1] + pc[2] * nrm[2]) - face * l.outward
+				local rate = pa[1] * nrm[1] + pa[2] * nrm[2]
+				local t = -off / rate
+				local root = world(pc[1] + pa[1] * t, pc[2] + pa[2] * t, l.zIn + D.MULLION * 2)
+				local d = math.huge
+				for _, p in posts do
+					d = math.min(d, J.distTo(p, root))
+				end
+				standoff = math.max(standoff, d)
+			end
+		end
+		return poke, minContact, standoff, n
+	end
+	local poke, contact, standoff, n = finStats(recs)
+	local fl = string.format("G9: %d fins: poke into the mullion %.3f, narrowest seat on its face %.3f, worst root off a mullion %.3f",
+		n, poke, contact, standoff)
+	if oldRecs then
+		local op, oc, os = finStats(oldRecs)
+		fl ..= string.format(" (before: poke %.3f, seat %.3f, root off %.3f)", op, oc, os)
+		check(near(op, (D.FIN_T / 2) * math.sin(math.rad(-Plan.FIN_ANGLE)), 1e-3) and oc <= TOL and near(os, h - D.MULLION / 2),
+			"G9 before: the fins touch their mullions along a line, poke in, and the corner fins stand off the post")
+	end
+	check(poke <= TOL and near(contact, D.FIN_T / math.cos(math.rad(Plan.FIN_ANGLE)), 1e-6) and standoff <= TOL, fl)
+end
+
+print(string.format("%d checks, %d failures", checks, #failures))
+if #failures > 0 then
+	error("FAILED: " .. table.concat(failures, "; "))
+end
+print("ALL PASS")
