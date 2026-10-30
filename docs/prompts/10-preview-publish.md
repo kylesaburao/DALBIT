@@ -46,7 +46,7 @@ Tags: [B] you do it through Studio MCP (with the user's yes for each place chang
 20. Privacy Public; max players, devices and genre as the user answered (the director relays them); description: 2–3 sentences on a Korean BBQ restaurant 600 m up a Seoul megatall in 2100, with a hidden speakeasy and a club, plus a line about flashing lights in the club.
 21. Security: Allow Copying off; HTTP requests off; API services off; third-party teleports and sales off.
 22. Icon (512 × 512) and thumbnails (16:9, 1920 × 1080): the director relays the user's picks; [B] take fresh 16:9 captures at set cameras if asked.
-23. After publishing: join the live game, check F9 for errors and audio load or permission problems (12 Creator Store tracks), open the MicroProfiler (the first real GPU number with about 195+ shadowed lights), and walk a few zones. If heavy, Kit.Light turns shadows off by class in an update.
+23. After publishing: join the live game, check F9 for errors and audio load or permission problems (12 Creator Store tracks), and walk a few zones. No frame-time or MicroProfiler check (the user, 2026-10-30: "Please stop overengineering with client FPS/frametime/etc checks. It is fine.").
 
 The user's answers (2026-10-29, to the director): **max players 30** (against the rec of 20); **PC only first** (rec), with phone and tablet after one test join on a phone; **keep the chips** on UMBRA's card table (against the rec of cards only; the card table is a 5c2 piece, so it matters for the questionnaire once 5c2 ships); **fresh captures** for the icon and thumbnails (rec): after the cleanup, [B] take 1920 × 1080 shots of the hall lantern (icon, cropped square), the north dining, UMBRA, ECLIPSE's final wash, and the skyline from the portal, one at a time, into docs/publish-captures/, and send each to the director.
 
@@ -54,5 +54,5 @@ Known and accepted for this release: the 5d sound defects (club music heard in t
 
 ## 4. Record and report
 - Record the cleanup in SESSION-LOG and HANDOFF (and the README, §1.8). Commit your own paths and push.
-- Report to "director": the leftovers found and removed, the gates with numbers, the console result, the walk, the frame times, the 2-player result, the user's checklist as handed over, and the commit hash. Then the user publishes, and the director asks the user for publish GO.
+- Report to "director": the leftovers found and removed, the gates with numbers, the console result, the walk, the 2-player result, the user's checklist as handed over, and the commit hash. Then the user publishes, and the director asks the user for publish GO.
 ````
