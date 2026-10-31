@@ -5162,6 +5162,14 @@ Kit.ClubLife = {
 		CuttingShapes = 129449485374372, -- club
 		BerlinSway = 76937383854159,   -- club: the techno sway
 		Liquid = 125082874675856,      -- arms: the hands orbiting each other, the liquid arm wave (uploaded as Glowsticks)
+		-- the shop's dances (6c, brief 25 item 3; studio/anim/out/Shop): sold in the MOON panel, played by the buyer;
+		-- 0 until the user uploads them
+		Tutting = 0,                   -- club: the arms in sharp right angles round the head
+		Waacking = 0,                  -- club: the arms whipping over the shoulders
+		HeelTurn = 0,                  -- club: a heel pivot into a turn
+		SteelStomp = 0,                -- club: UNBROKEN's point choreography, sharp and athletic
+		ShuffleKick = 0,               -- hard: the shuffle with a kick out
+		HardstyleKick = 0,             -- hard: the hardstyle kick on the beat
 		DjDecks = 138149035280019,     -- Hina: hands on the decks, head nod (loop)
 		DjHeadphone = 85225637022367, -- Hina: a headphone cup pressed to one ear (loop)
 		DjHandsUp = 125751467177610,   -- Hina: hands up, then back to the decks (loop; also once on each drop until
@@ -5611,6 +5619,8 @@ Kit.ClubLife.HardCycle = {
 	TwoStep = 4, ArmSway = 4, Spin = 4, HandsUpWave = 4, Jumpstyle = 4, JumpstyleMirror = 4, TStep = 4, Jacking = 4,
 	CuttingShapes = 4, BerlinSway = 4, Liquid = 4, DjHeadphone = 4, DjHandsUp = 4, DjWave = 4,
 	DjPoint = 3,
+	-- the shop's dances (6c): the two kicks double time, the rest a bar
+	ShuffleKick = 1, HardstyleKick = 1, Tutting = 4, Waacking = 4, HeelTurn = 4, SteelStomp = 4,
 	-- the DJs' gear loops (brief 18 item 52), on their own beats
 	DjgPhonesUp = 4, DjgFilter = 4, DjgRide = 4, DjgPrepJogA = 4, DjgPrepJogB = 4,
 	DjgPrepLaptop = 4, DjgPrepPhonesS = 4, DjgPrepPhonesN = 4,
