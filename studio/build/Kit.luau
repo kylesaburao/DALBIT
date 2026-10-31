@@ -8051,8 +8051,10 @@ Kit.Npc = {
 -- clustering at the very end of the hall"): HouseRules.lobbySpots lays each lift hall's waiting spots out from its
 -- built geometry (the doors, the call panels, the hall's pieces, its entry), grouped by the door they face.
 Kit.Npc.Waiting = {
-	-- the spots' row a step back from the door wall: where a party's first row stands in front of a door
-	-- (Lifts.front), so a waiting party already stands in its boarding row and a path can start there
+	-- the spots' row at least this far back from the door wall: where a party's first row stands in front of a door
+	-- (Lifts.front), so a path can start there; further out by a piece standing against the wall between the doors
+	-- (a bench), that piece's depth plus Clear (HouseRules.lobbySpots). The spots stand beside the door openings,
+	-- never in front of one: the openings are the riders' exit lanes
 	Back = Kit.Lifts.FrontStep,
 	-- spots along the hall about this far apart (the user's "about 3 studs"): the lifts' own spot spacing, a body
 	-- and a little room
@@ -8063,11 +8065,12 @@ Kit.Npc.Waiting = {
 	Clear = Kit.ClubLife.AgentRadius,
 }
 -- The waiting zones the walking manners treat as a crowd (Kit.Npc.Manners' crowd mode): on each side wall of the lift
--- hall, the strip from the door wall's face to the waiting row plus its clearance, the hall's whole length. Plan
--- rects { x0, y0, x1, y1 }, the same on every floor (the halls stack over one another, Lifts.doors).
+-- hall, the strip from the door wall's face to the waiting row plus its clearance, the hall's whole length: the row
+-- at its deepest, past the lobby's benches between the doors (Plan.LOBBY_BENCH_D plus Clear) where they are deeper than
+-- Back. Plan rects { x0, y0, x1, y1 }, the same on every floor (the halls stack over one another, Lifts.doors).
 do
 	local l, w = Plan.LOBBY, Kit.Npc.Waiting
-	local depth = w.Back + w.Clear
+	local depth = math.max(w.Back, Plan.LOBBY_BENCH_D + w.Clear) + w.Clear
 	w.Zones = {
 		{ l[1], l[2], l[1] + depth, l[4] },
 		{ l[3] - depth, l[2], l[3], l[4] },
