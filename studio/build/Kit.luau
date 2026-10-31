@@ -6659,6 +6659,8 @@ Kit.Loading = {
 	MaxWait = 30,       -- seconds from the client's start at most: past it the screen fades whatever has streamed, so
 	                    -- a slow phone or a stuck spawn shows the world loading instead of a black screen for ever
 	FadeTime = 1,       -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
+	HoldTime = 2,       -- seconds the wordmark stays at full after its fade in, however soon the world is in: long enough
+	                    -- to read, so the screen never flashes past
 	MarkHeight = 0.3,   -- the wordmark's box, a share of the screen's height: the screen's one subject, centred
 	MarkWidth = 0.8,    -- the box's widest, a share of the screen's width: a narrow screen shrinks the box to this
 	MarkAspect = 2,     -- the box's width over its height: room for both lines at their heights below

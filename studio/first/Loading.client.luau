@@ -1,6 +1,7 @@
 -- The loading screen (phase 5q; Kit.Loading): the 달빛 DALBIT wordmark in LED on a full-screen sheet of black glass,
 -- over the whole screen and above every house GUI, from the client's first frame until the world has streamed in round
--- the spawn; then it fades out over Kit.Loading.FadeTime and is gone.
+-- the spawn and the wordmark has held at full for Kit.Loading.HoldTime; then it fades out over Kit.Loading.FadeTime and
+-- is gone.
 --
 -- The first frame. ReplicatedFirst runs before the rest of the game has replicated, so no Kit value can be on the
 -- client yet. The script draws a plain black sheet at once (black is no look at all: the absence of the world),
@@ -21,8 +22,9 @@
 -- stands on a floor (its Humanoid's FloorMaterial is not Air). Workspace.StreamingEnabled is on (README section 20):
 -- a part streams to the client before the character can stand on it, so standing means the floor round the spawn is
 -- in. At most Kit.Loading.MaxWait seconds from this script's start: past it the screen fades whatever has streamed.
--- Script (RunContext Client) at ReplicatedFirst.Loading. Mirror of studio/first/Loading.client.luau in the project
--- folder.
+-- However soon it is ready, the wordmark first fades in and holds at full for Kit.Loading.HoldTime.
+-- LocalScript at ReplicatedFirst.Loading (a LocalScript, so it runs from the client's first frame and may remove the
+-- default loading screen). Mirror of studio/first/Loading.client.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -115,7 +117,8 @@ for _, l in lines do
 	TweenService:Create(l, fade, { TextTransparency = 0 }):Play()
 end
 
--- Ready, or MaxWait.
+-- Ready and held (faded in, then held at full), or MaxWait.
+local held = os.clock() + kit("FadeTime") + kit("HoldTime")
 local deadline = start + kit("MaxWait")
 local function standing(): boolean
 	if not game:IsLoaded() then
@@ -125,7 +128,7 @@ local function standing(): boolean
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	return humanoid ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air
 end
-while not standing() and os.clock() < deadline do
+while (not standing() or os.clock() < held) and os.clock() < deadline do
 	task.wait()
 end
 
