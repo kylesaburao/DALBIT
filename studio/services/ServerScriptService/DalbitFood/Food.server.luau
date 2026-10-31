@@ -5,9 +5,8 @@
 -- At start: the registry (Tables.start: every grill table's grill tagged and its Grill record made; the trench's
 -- sections join as they come), each grill table's empty setting registered with Setting (the chunk
 -- Kit.Food.Table.SettingPrefix<x>_<y> sharing its model's <x>_<y>, else the nearest unmatched one within SettingReach),
--- Kit.Food.Grill and the meat's tones published as Configurations under ReplicatedStorage.DalbitFood
--- (Kit.Food.Table.GrillConfig: each number or string an attribute, each table JSON under its name; the tones by
--- FoodModels.publishTones), Workspace.<Eat.WorkspaceFolder> with Grills, Tables and Tablets, the remote
+-- the meat's tones published as a Configuration under ReplicatedStorage.DalbitFood (FoodModels.publishTones; Eat
+-- publishes Kit.Food.Grill as its GrillJson), Workspace.<Eat.WorkspaceFolder> with Grills, Tables and Tablets, the remote
 -- Remotes.<Eat.RemoteGrill> and ServerStorage.<Eat.ServerFolder>.<Table.MealEvent>. Again on a new Building.
 --
 -- Every Table.Tick:
@@ -38,7 +37,6 @@
 -- is Life's os.clock().
 -- Script at ServerScriptService.DalbitFood.Food. Mirror of studio/services/ServerScriptService/DalbitFood/Food.server.luau
 -- in the project folder.
-local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -84,19 +82,6 @@ local function folder(parent: Instance, name: string): Folder
 end
 
 -- ---------------------------------------------------------------- published values
-local function publish(name: string, attrs: { [string]: any })
-	local old = shared:FindFirstChild(name)
-	if old then
-		old:Destroy()
-	end
-	local c = Instance.new("Configuration")
-	c.Name = name
-	for k, v in attrs do
-		c:SetAttribute(k, if type(v) == "table" then HttpService:JSONEncode(v) else v)
-	end
-	c.Parent = shared
-end
-publish(T.GrillConfig, G)
 -- the meat's tones (FoodModels.publishTones: FoodTone.publish over its ramp, the Configuration the clients read)
 do
 	local publishTones = (FoodModels :: any).publishTones
