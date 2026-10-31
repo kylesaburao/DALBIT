@@ -2551,6 +2551,26 @@ FoodBus.order = function(spec)
 	return nil
 end
 
+-- a player's CHECK (FoodBus.bill): a server brings it to the table, a Bill job at player priority (its act presents
+-- the check); false where no server covers the seat's table
+FoodBus.bill = function(seat)
+	for _, g in groups do
+		if table.find(g.seats, seat) then
+			local _, y = planOf(g.centre)
+			local area = HouseRules.area(g.zone, y, C)
+			if not served[area] then
+				return false
+			end
+			local key = "Bill:" .. g.key
+			visitGroup[key] = g
+			Service.drop(q, key)
+			Service.post(q, "Bill", key, area, os.clock(), { priority = 1 })
+			return true
+		end
+	end
+	return false
+end
+
 -- the kitchen's pass: delivered trays to the food runtime (a party record does not cross the event), an order's last
 -- tray sends its party Served; loads that ended go into the service lift's car where there is one
 function Food.deliver(tray, now, warm)

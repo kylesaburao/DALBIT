@@ -16,6 +16,7 @@
 --                                   -- called again as diners sit, it lays only the missing plates
 --   Setting.clear(key)              -- the plates go, the empty setting comes back
 --   Setting.plateOf(key, seat)      -- the diner's plate Model, or nil
+--   Setting.registered(key)         -- whether the grill has empty-setting parts registered
 --   Setting.spot(key, r)            -- x, y, z, yaw: the plan point (and bearing) for the next delivered item of
 --                                   -- footprint radius r on the table, clear of the places; clear frees them all.
 --                                   -- The stub lays a ring round the grill (Kit.Food.Table.FoodRing out from the pan,
@@ -200,6 +201,11 @@ function Setting.spot(key: string, _r: number): (number, number, number, number)
 	local a = 2 * math.pi * i / perRing
 	local at = plane.Position + Vector3.new(0, Kit.Detail.GRATE_DROP, 0) + Vector3.new(math.cos(a), 0, -math.sin(a)) * ringR
 	return at.X, -at.Z, at.Y - Kit.Y0, math.deg(a)
+end
+
+function Setting.registered(key: string): boolean
+	local s = states[key]
+	return s ~= nil and #s.parts > 0
 end
 
 function Setting.plateOf(key: string, seat: any): Model?

@@ -228,3 +228,15 @@ both rec; 6b2 goes to design1 in brief 23)
       state) and the food. builder1 fits A5's setting to it (a full recipe and a simple recipe per
       piece). Agree the interface first. Then measure the server's part count at a full house and
       one client's peak, and report both.
+23. Grill capacity (the user, 2026-10-31: "Mix"): pieces get slightly smaller so that each grill
+    holds about 4 on a Small, 8 on a Large and 6 on a trench section, flat with no stacking. The
+    capacities come from the fitted spot grid, the one source, and update decision 42's numbers.
+    Near clients keep the detailed pieces at the new scale.
+24. The well plate (the user, as recommended: "Darken it"): the table's WellPlate under the brass
+    rim changes from bright brushed metal to a dark charcoal steel (a Finish change, with the user's
+    yes), so the rim and the ember read against a dark top. It's a Building finish, so it rides
+    on builder1's turn 4 rebuild of the grill zones, with the Cabinet set-down from item 20.
+25. Server grill pieces (the director's call on item 22): each grill piece is ONE server Part,
+    the slab. It carries the grill state, the flips and the clicks, and every player sees it move.
+    It is also the far recipe. Near clients build the detailed meat on it and hide the slab
+    locally.
