@@ -98,4 +98,8 @@ builder3: b3's leftovers
    following their beams at Club, Rave and Event (and Normal), with one capture per level to
    the director; write the current ClubRig source through MCP if TestPlace2's Building copy is
    older. Report pass or defect; fix only clear bugs.
+17. builder2 (the director's call, from item 16's samples): at Event, README says red takes
+   over from each drop to the next phrase change, but the samples showed red only at 52.75,
+   not at 26.35 or 54.45. Check ClubRave's Event accent against README and the cue maps; fix
+   if it's a bug, or correct README if the samples just missed it. Time-boxed.
 ```
