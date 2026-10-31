@@ -19,7 +19,11 @@ place's `Workspace.README`.
   club and the UMBRA speakeasy); the context (a ring of signature towers,
   Dalbit's own tower, air taxis); lighting, zoned sound, the sky's day cycle
   and weather (5d); ECLIPSE's life (16 NPC dancers and Hina the NPC DJ, the
-  dance HUD; published). Every linear member meets flush (5j).
+  dance HUD; published). Every linear member meets flush (5j). The ECLIPSE
+  dances (brief 18 item 16, branch `dance`, built, not yet on main): ten new moves
+  in three sets, every dance at the track's tempo and on its beat, crowd moments,
+  Jumpstyle pairs, glowsticks as gear, faster on hard tracks and in events
+  (DECISIONS 16-1 to 16-17; [`detail-notes/item16-dances.md`](detail-notes/item16-dances.md)).
 - Live since 2026-10-30: 5o (the ground city, the lifts and the Sky Garden;
   in DALBIT from main 5820ad6, 147,590 parts of the 250,000 cap), awaiting
   the director's review; and the Sky Garden's lit ceiling art (5g item 1,
@@ -56,7 +60,7 @@ place's `Workspace.README`.
 | Plan data for Studio | [`plans/export_luau.py`](../plans/export_luau.py) → [`studio/build/Plan.luau`](../studio/build/Plan.luau) | Generated mirror of `ServerStorage.DalbitBuild.Plan`. |
 | Build kit | [`studio/build/`](../studio/build/) | Mirrors of `ServerStorage.DalbitBuild` ([`ops/build.md`](ops/build.md)). Pushed into the place by Rojo (`default.project.json` at the repo root, [`ops/rojo.md`](ops/rojo.md)). |
 | Context kit | [`studio/context/`](../studio/context/) | Mirrors of `ServerStorage.DalbitContext`, `context_plan.py` and `render_elevations.py`. README §16, §20. |
-| ECLIPSE life (6e) | [`studio/club/`](../studio/club/), [`studio/anim/`](../studio/anim/) | Runtime scripts outside the Building. Record: [`detail-notes/6e.md`](detail-notes/6e.md); README §14 "ECLIPSE LIFE". |
+| ECLIPSE life (6e) | [`studio/club/`](../studio/club/), [`studio/anim/`](../studio/anim/) | Runtime scripts outside the Building; the dances' draw and tempo are `ClubDance` and `client/DanceTempo`, the players' side `studio/player/` (`DanceSession`, `client/DancePlay`). Records: [`detail-notes/6e.md`](detail-notes/6e.md), [`detail-notes/item16-dances.md`](detail-notes/item16-dances.md); README §14 "ECLIPSE LIFE". |
 | Sound runtime (5d) | [`studio/sound/`](../studio/sound/) | Record: [`detail-notes/5d/`](detail-notes/5d/); README §14. |
 | Sky runtime (5d) | [`studio/sky/`](../studio/sky/) | README §9, §13, §15. |
 | Lifts runtime (5o) | [`studio/lifts/`](../studio/lifts/) | `Lifts`, `Dispatch`, `LiftBuild`, `LiftServer`, `LiftClient` and `Rumble`; offline tests in `tests/`. Values in `Kit.Lifts`. Design: [`detail-notes/5o/lifts.md`](detail-notes/5o/lifts.md); README §22, §25. |
