@@ -5,7 +5,7 @@
 -- restores the base only if WalkSpeed is still the value sprint set, so a lift, seat or cutscene that set its own keeps
 -- it. Bound again on each spawn; its connections last one character. NPCs are untouched: only the LocalPlayer's
 -- character.
--- The touch disc (phase 5q, README section 28): on a touch screen whose last input was a touch, a disc in the house UI
+-- The touch disc (phase 5q, README section 29): on a touch screen whose last input was a touch, a disc in the house UI
 -- kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display: black glass, a ring lit while on, its word SprintLabel)
 -- stands SprintDiscGap of the jump button's size left of Roblox's jump button (PlayerGui.TouchGui's JumpButton),
 -- centred on it, SprintDiscShare of its size across; with no jump button to measure, where Roblox's small-screen one

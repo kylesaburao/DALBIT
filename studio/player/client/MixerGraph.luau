@@ -1,4 +1,4 @@
--- The Mixer's audio graph work (phase 5q; README section 28): pure Luau over an injected instance API, so the Mixer
+-- The Mixer's audio graph work (phase 5q; README section 29): pure Luau over an injected instance API, so the Mixer
 -- (ReplicatedStorage.DalbitPlayer.Mixer) runs it on the client's instances and the offline tests
 -- (studio/player/tests/settings.luau) on a mock tree.
 -- Each Wire into an output (an AudioEmitter or an AudioDeviceOutput) gets its source's group fader between them: a
