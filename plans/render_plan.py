@@ -142,12 +142,23 @@ VIP_RAIL_T = 1.2                            # VIP rail strip; the rail runs outs
 LOWER_TILE = 16                             # lower-floor HWA slate tiles (dim: the joints barely read)
 BENCH_X = (156, 184)                        # garden-lounge benches at both portal ends (x range)
 BENCH_ROWS = ((26, 30), (210, 214))         # garden-lounge benches (y ranges), south and north
-LOUNGE_GROUPS = ((106, 48), (124, 48), (106, 66), (124, 66), (106, 84), (124, 84), (118, 156))   # lower bar-lounge
-                                            # tables: a 2 x 3 field east of the stair (its west lane to the east
-                                            # flight and its east lane to the UMBRA-door nook each CLEAR_PRIMARY) and
-                                            # one north of the centre column
-LOUNGE_SEAT_HALF = 1.3                      # bar-lounge seat half-width
-LOUNGE_LOW_HALF = 3                         # bar-lounge low table half-width
+LOUNGE_GROUPS = ((102, 43), (122.5, 42), (102, 64.5), (122.5, 63), (102, 86), (122.5, 84), (118, 156))   # lower
+                                            # bar-lounge horseshoe booths (centres): a 2 x 3 field east of the stair,
+                                            # row by row west then east, and one north of the centre column. The two
+                                            # columns open onto the aisle between them, backs on the east flight and
+                                            # the bar-lounge wall; the field keeps an aisle to the flight and to the
+                                            # glass-bar table, column B1's CLEAR_COLUMN, and the CLEAR_PRIMARY way from
+                                            # the stair foot under the centre column and down the bar-lounge wall
+                                            # past the nook bench to the UMBRA door (the west rows sit higher than the
+                                            # east: the glass-bar table holds the west column up, the way under the
+                                            # centre column holds the east column down)
+LOUNGE_BOOTH_OPEN = (270, 180, 0, 180, 0, 180, 90)   # each booth's opening, parallel to LOUNGE_GROUPS: the plan
+                                            # direction of the middle of its gap, degrees counter-clockwise from east
+                                            # (+x; 90 is north). A booth opens onto the walking route nearest its
+                                            # centre that has no column across it: the field's middle aisle, but the
+                                            # south-west booth onto the aisle past the glass-bar table (nearer) and
+                                            # the south-east one not onto the way past column B1; the north booth
+                                            # onto the communal counter's south lane, its back on the centre column
 STOOL_HALF = 1.1                            # bar and counter stool half-width
 STOOL_PITCH = 5                             # stool spacing along a bar or counter, centred on its length
 COMMUNAL_STOOL_SET = 2.5                    # counter edge to stool centre, both sides
@@ -176,8 +187,6 @@ UMBRA_BOOTH_Y = GLASS_IN                    # backs on UMBRA's tinted south glas
 CLUB_TABLE_HALF = 1.8                       # UMBRA's small round club tables
 CLUB_CHAIR_HALF = 2                         # big, deep lounge armchairs (4 x 4), up to four round each table
 CLUB_CHAIR_GAP = 0.3                        # club table edge to chair
-LOUNGE_SEAT_OFF = LOUNGE_LOW_HALF + CLUB_CHAIR_GAP + LOUNGE_SEAT_HALF   # bar-lounge table centre to each seat's
-                                            # centre: a seat as close to its low table as a club chair to its table
 UMBRA_AISLE = 3                             # UMBRA's aisles between seat groups: the user's exception to the 6
                                             # (section 4), for a dense speakeasy; avatars squeeze through
 UMBRA_BANQUETTE_PITCH = 8                   # banquettes: one small table per two seats
@@ -702,6 +711,60 @@ OBST = []                                   # (level, name, kind, x0, y0, x1, y1
 
 def reg(level, name, x0, y0, x1, y1, kind="item"):
     OBST.append((level, name, kind, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)))
+
+
+SECTORS = []                                # (level, name, kind, (cx, cy, r0, r1, a0, a1)) round footprints: annular
+                                            # sectors, r0 to r1 from (cx, cy), a0 to a1 degrees counter-clockwise from
+                                            # east (a1 - a0 >= 360 is a whole ring; r0 0 a disc)
+
+
+def reg_sector(level, name, sector, kind="item"):
+    SECTORS.append((level, name, kind, sector))
+
+
+def sector_dist(px, py, sec):
+    """Exact plan distance from (px, py) to an annular sector (0 on or inside it). Within its angles the nearest
+    point is on the arc at the point's own angle; outside them (in the gap) it is on one of the two end edges."""
+    cx, cy, r0, r1, a0, a1 = sec
+    dx, dy = px - cx, py - cy
+    d = math.hypot(dx, dy)
+    if a1 - a0 >= 360 or (math.degrees(math.atan2(dy, dx)) - a0) % 360 <= a1 - a0:
+        return max(0.0, r0 - d, d - r1)
+    best = math.inf
+    for a in (a0, a1):
+        ux, uy = math.cos(math.radians(a)), math.sin(math.radians(a))
+        t = min(max(dx * ux + dy * uy, r0), r1)          # along the end edge, clamped to its radii
+        best = min(best, math.hypot(dx - t * ux, dy - t * uy))
+    return best
+
+
+def sector_outline(sec, step=2):
+    """Points round an annular sector's outline (a disc or a whole ring: its outer circle), step degrees apart."""
+    cx, cy, r0, r1, a0, a1 = sec
+    whole = a1 - a0 >= 360
+    n = max(2, math.ceil((a1 - a0) / step))
+    arc = [a0 + (a1 - a0) * k / n for k in range(n + 1)]
+    out = [(cx + r1 * math.cos(math.radians(a)), cy + r1 * math.sin(math.radians(a))) for a in arc]
+    if not whole:
+        out += [(cx + r0 * math.cos(math.radians(a)), cy + r0 * math.sin(math.radians(a))) for a in reversed(arc)]
+    return out
+
+
+def sector_rect_gap(sec, r):
+    """Plan distance between an annular sector and a rect (x0, y0, x1, y1): its outline sampled every quarter
+    degree against the rect, and the rect's corners against it (exact to a few thousandths at booth radii)."""
+    x0, y0, x1, y1 = r
+    pts = sector_outline(sec, 0.25)
+    g = min(math.hypot(max(0, x0 - x, x - x1), max(0, y0 - y, y - y1)) for (x, y) in pts)
+    return min([g] + [sector_dist(x, y, sec) for x in (x0, x1) for y in (y0, y1)])
+
+
+def lounge_booth(cx, cy, open_deg):
+    """A bar-lounge booth's footprint: its banquette (seat front to the back's outer face, LOUNGE_BOOTH_WRAP round
+    from the far edge of its gap, the gap centred on open_deg) and its round table."""
+    a0 = open_deg + (360 - LOUNGE_BOOTH_WRAP) / 2
+    return ((cx, cy, LOUNGE_BOOTH_FRONT_R, LOUNGE_BOOTH_R, a0, a0 + LOUNGE_BOOTH_WRAP),
+            (cx, cy, 0, LOUNGE_BOOTH_TABLE_R, 0, 360))
 
 
 def channel_cubes(ch):
@@ -1486,6 +1549,19 @@ CLUB_STANDING_TOPS = ((176, club_north_y), (185, club_north_y), (203.5, club_nor
 CLUB_BANQUETTE_SEAT = 2.5                   # ECLIPSE's low black-leather lounge seats: a deep seat
 CLUB_BANQUETTE_BACK = 1                     # and an upholstered back
 CLUB_BANQUETTE_D = CLUB_BANQUETTE_SEAT + CLUB_BANQUETTE_BACK
+# HWA lower's bar-lounge horseshoe booths (brief 20), one round each LOUNGE_GROUPS centre, open at LOUNGE_BOOTH_OPEN
+LOUNGE_BOOTH_WRAP = 270                     # the banquette's wrap round its table (degrees): the user's horseshoe
+                                            # (brief 20 answer 3), one gap of the rest to get in
+LOUNGE_BOOTH_SEATS = 5                      # Seat parts along the banquette: the user's "about 5" (answer 2)
+LOUNGE_BOOTH_TABLE_R = BOOTH_TABLE_HALF     # round dark-stone low table's radius: as wide as a U booth's table
+LOUNGE_BOOTH_SEAT = CLUB_BANQUETTE_SEAT     # seat depth and upholstered back: ECLIPSE's low lounge banquette, the
+LOUNGE_BOOTH_BACK = CLUB_BANQUETTE_BACK     # house's banquette at a low table
+LOUNGE_BOOTH_FRONT_R = LOUNGE_BOOTH_TABLE_R + BANQUETTE_GAP   # table centre to the seat front: a banquette's gap
+LOUNGE_BOOTH_SEAT_R = LOUNGE_BOOTH_FRONT_R + LOUNGE_BOOTH_SEAT / 2   # to each Seat part's centre (mid seat)
+LOUNGE_BOOTH_R = LOUNGE_BOOTH_FRONT_R + LOUNGE_BOOTH_SEAT + LOUNGE_BOOTH_BACK   # to the back's outer face: the
+                                            # booth's footprint radius
+assert math.radians(LOUNGE_BOOTH_WRAP) * LOUNGE_BOOTH_SEAT_R >= LOUNGE_BOOTH_SEATS * SEAT_PITCH, \
+    "the bar-lounge banquette is too short for its seats at a grill-table seat pitch"
 CLUB_COCKTAIL_R = 1.2                       # low round cocktail table in front of a banquette
 CLUB_BANQUETTE_PITCH = 2 * SEAT_PITCH       # one cocktail table per two seats
 club_e = PLATE - GLASS_IN                   # the club's east and north tinted glass line (lower case: not exported)
@@ -2794,19 +2870,27 @@ def lower_plan(v, sec_y):
     target("lower", "glass bar door (outside)", [(sum(BAR_DOOR) / 2, gy1 + 6)], CLEAR_PRIMARY)
     target("lower", "glass bar (inside, at the stools)", [(sum(BAR_DOOR) / 2, gy1 - 6)])
 
-    # bar lounge: low tables with walnut seats on all four sides
-    for tx, ty in LOUNGE_GROUPS:
-        o, h = LOUNGE_SEAT_OFF, LOUNGE_SEAT_HALF
-        for dx, dy in ((0, o), (0, -o), (o, 0), (-o, 0)):
-            out.append(v.rect(tx + dx - h, ty + dy - h, tx + dx + h, ty + dy + h, fill=WALNUT,
-                              stroke=INK, stroke_width=0.6))
-        lh = LOUNGE_LOW_HALF
-        out.append(v.rect(tx - lh, ty - lh, tx + lh, ty + lh, fill="#3d3a37", stroke=INK, stroke_width=0.8))
-        e = o + h                                # group edge
-        reg("lower", "bar lounge group", tx - e, ty - e, tx + e, ty + e)
-        r = e + CLEAR_AISLE / 2
-        for pt in ((tx, ty + r), (tx, ty - r), (tx + r, ty), (tx - r, ty)):   # every seat, from behind it
-            target("lower", "bar lounge seat", [pt])
+    # bar lounge: horseshoe booths, a charcoal banquette (its back darker, its front piped in brass) round a round
+    # low table, the seats marked; each registered as its real footprint (the banquette's arc and the table's disc)
+    # with one target in its opening, at the table: a guest steps straight in
+    for (tx, ty), od in zip(LOUNGE_GROUPS, LOUNGE_BOOTH_OPEN):
+        bench, top = lounge_booth(tx, ty, od)
+        _, _, rf, rb, a0, a1 = bench
+        back = (tx, ty, rb - LOUNGE_BOOTH_BACK, rb, a0, a1)
+        out.append(v.poly(sector_outline(bench), fill="#4a4743", stroke=INK, stroke_width=0.6))
+        out.append(v.poly(sector_outline(back), fill="#2f2c2a", stroke=INK, stroke_width=0.4))
+        front = sector_outline((tx, ty, rf, rf, a0, a1))   # the piping: the seat front's arc, there and back
+        out.append(v.poly(front[:len(front) // 2], fill="none", stroke=BRASS, stroke_width=0.8))
+        for k in range(1, LOUNGE_BOOTH_SEATS):      # the seams between the seats
+            a = math.radians(a0 + LOUNGE_BOOTH_WRAP * k / LOUNGE_BOOTH_SEATS)
+            out.append(v.line(tx + rf * math.cos(a), ty + rf * math.sin(a), tx + (rb - LOUNGE_BOOTH_BACK) *
+                              math.cos(a), ty + (rb - LOUNGE_BOOTH_BACK) * math.sin(a), stroke=INK, stroke_width=0.4))
+        out.append(v.circle(tx, ty, LOUNGE_BOOTH_TABLE_R, fill="#3d3a37", stroke=INK, stroke_width=0.8))
+        reg_sector("lower", "bar lounge booth", bench)
+        reg_sector("lower", "bar lounge booth table", top)
+        d = LOUNGE_BOOTH_TABLE_R + CLEAR_AISLE / 2
+        target("lower", "bar lounge booth (in its opening)",
+               [(tx + d * math.cos(math.radians(od)), ty + d * math.sin(math.radians(od)))])
     for (tx, ty) in HWA_OPEN_TABLES:            # grill tables on the open floor
         out += table(v, "lower", "HWA open-floor table", tx, ty, sides=(True, True), seats=4)
 
@@ -3232,7 +3316,8 @@ def walk_obstacles(level):
     circles = [(x, y, COL_R) for (x, y) in COLS]
     if level == "lower":
         circles += [(x, y, CLUB_COL_RING_R) for (x, y) in CLUB_COL_RINGS]   # the drink-ledge rings, solid
-    return rects, circles
+    sectors = [sec for (lv, name, kind, sec) in SECTORS if lv == level and kind not in ("room", "raised")]
+    return rects, circles, sectors
 
 
 def walk_report():
@@ -3245,29 +3330,36 @@ def walk_report():
     bucket = 8
     bad_total = 0
     for level, start in starts.items():
-        rects, circles = walk_obstacles(level)
+        rects, circles, sectors = walk_obstacles(level)
         grid = {}
         for k, (x0, y0, x1, y1) in enumerate(rects):
             for i in range(max(0, int((x0 - reach_max) // bucket)), min(PLATE // bucket, int((x1 + reach_max) // bucket)) + 1):
                 for j in range(max(0, int((y0 - reach_max) // bucket)), min(PLATE // bucket, int((y1 + reach_max) // bucket)) + 1):
-                    grid.setdefault((i, j), ([], []))[0].append((x0, y0, x1, y1))
+                    grid.setdefault((i, j), ([], [], []))[0].append((x0, y0, x1, y1))
         for (x, y, r) in circles:
             for i in range(int((x - r - reach_max) // bucket), int((x + r + reach_max) // bucket) + 1):
                 for j in range(int((y - r - reach_max) // bucket), int((y + r + reach_max) // bucket) + 1):
-                    grid.setdefault((i, j), ([], []))[1].append((x, y, r))
+                    grid.setdefault((i, j), ([], [], []))[1].append((x, y, r))
+        for sec in sectors:
+            x, y, r = sec[0], sec[1], sec[3]
+            for i in range(int((x - r - reach_max) // bucket), int((x + r + reach_max) // bucket) + 1):
+                for j in range(int((y - r - reach_max) // bucket), int((y + r + reach_max) // bucket) + 1):
+                    grid.setdefault((i, j), ([], [], []))[2].append(sec)
         cache = {}
 
         def clearance(i, j):
             if (i, j) in cache:
                 return cache[(i, j)]
             x, y = i * WALK_STEP, j * WALK_STEP
-            rs, cs = grid.get((int(x // bucket), int(y // bucket)), ((), ()))
+            rs, cs, ss = grid.get((int(x // bucket), int(y // bucket)), ((), (), ()))
             c = reach_max
             for (x0, y0, x1, y1) in rs:
                 dx, dy = max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)
                 c = min(c, math.hypot(dx, dy))
             for (cx_, cy_, r) in cs:
                 c = min(c, max(0.0, math.hypot(x - cx_, y - cy_) - r))
+            for sec in ss:
+                c = min(c, sector_dist(x, y, sec))
             cache[(i, j)] = c
             return c
 
@@ -3324,6 +3416,10 @@ def clearance_report():
             gaps.append((g, level, name, f"column {names[px]}{rows[py]}"))
         g = min(rect_gap(r, arm) for arm in arms)
         gaps.append((g, level, name, "centre column B2"))
+    for (level, name, kind, sec) in SECTORS:   # round footprints, measured as their real shape
+        for (px, py) in COLS:
+            gaps.append((sector_dist(px, py, sec) - COL_R, level, name, f"column {names[px]}{rows[py]}"))
+        gaps.append((min(sector_rect_gap(sec, arm) for arm in arms), level, name, "centre column B2"))
     stools = (SERVICE_BAR[0], SERVICE_BAR[1], SERVICE_FRONT + BAR_STOOL_SET + STOOL_HALF, SERVICE_BAR[3])   # the
                                             # service bar and its stools, as registered
     pit_boxes = [ledge_box(*seg, pit_ledge_face(seg)) for seg in PIT_LEDGES]
@@ -3339,6 +3435,10 @@ def clearance_report():
             for (px, py) in CLUB_COL_RINGS:
                 g = math.hypot(max(0, x0 - px, px - x1), max(0, y0 - py, py - y1)) - CLUB_COL_RING_R
                 rings.append((g, name, f"ring {names[px]}{rows[py]}"))
+    for (level, name, kind, sec) in SECTORS:
+        if level == "lower" and kind == "item":
+            for (px, py) in CLUB_COL_RINGS:
+                rings.append((sector_dist(px, py, sec) - CLUB_COL_RING_R, name, f"ring {names[px]}{rows[py]}"))
     west_cubes = max(c[2] for c in channel_cubes(CHANNELS[0]))      # inner (hall-facing) cube faces
     east_cubes = min(c[0] for c in channel_cubes(CHANNELS[1]))
     walk = [
