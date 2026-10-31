@@ -34,7 +34,7 @@ never start, stop or repoint Rojo.
   `.DalbitSound`, `.DalbitPlayer`, `.DalbitSky` and `.DalbitNpcs`, and
   each one's `client/` subdirectory is the `ReplicatedStorage` folder of
   the same name. `studio/first` is `ReplicatedFirst` itself (the loading
-  screen, `Loading.client.luau`); a new file there syncs live like any other.
+  screen: the LocalScript `Loading.model.json`, which runs the module `LoadingScreen.luau`; the project emits a `.client.luau` as a Script with RunContext Client, so a LocalScript is a model file); a new file there syncs live like any other.
   `Workspace.README` comes from `studio/readme/README.server.lua`, a symlink
   to the mirror `studio/Workspace.README.lua`. Never the building.
 - **Every service is pre-mapped.** Each service a script or asset could go
