@@ -100,7 +100,7 @@ local function state(over)
 	local s = {
 		level = "Rave", beat = 0, beatsPerPhrase = PHRASE, phrase = 0, section = "main", buildProgress = 0,
 		buildBeats = Kit.ClubLife.Rave.RampBeats, dropAge = math.huge, breakAge = math.huge, peak = false,
-		beatsToDrop = math.huge, swell = SWELL,
+		beatsToDrop = math.huge, allRed = false, swell = SWELL,
 	}
 	for k, v in over or {} do
 		s[k] = v
@@ -108,13 +108,13 @@ local function state(over)
 	return s
 end
 
--- the glow's and the violet's min, max and mean over the tests' segments in state s (with params Q)
+-- the glow's and the accent's min, max and mean over the tests' segments in state s (with params Q)
 local function stats(s, Q)
 	local lo, hi, sum, vlo, vhi, vsum = math.huge, -math.huge, 0, math.huge, -math.huge, 0
 	for _, g in segs do
-		local v, violet = HaloShow.glow(s, Q or P, g.u, g.i, g.ring)
+		local v, a = HaloShow.glow(s, Q or P, g.u, g.i, g.ring)
 		lo, hi, sum = math.min(lo, v), math.max(hi, v), sum + v
-		vlo, vhi, vsum = math.min(vlo, violet), math.max(vhi, violet), vsum + violet
+		vlo, vhi, vsum = math.min(vlo, a), math.max(vhi, a), vsum + a
 	end
 	return lo, hi, sum / #segs, vlo, vhi, vsum / #segs
 end
@@ -154,6 +154,34 @@ local function runs(values, above)
 		end
 	end
 	return count
+end
+
+-- the room's mix (Kit.ClubLife.Rave.Mix: white, accent and dark shares, and their tolerance)
+local MIX = Kit.ClubLife.Rave.Mix
+-- a long run at level: LONG_CYCLES of a drop (DROP beats), a break (BREAK) and a build into the next drop (the
+-- RampBeats before it), every other drop a peak (its first PeakRedBeats allRed), sampled SAMPLES times a beat; visit
+-- gets each frame's state
+local LONG_CYCLES, DROP, BREAK, SAMPLES = 8, 48, 8, 4
+local function longRun(level, visit)
+	local build = Kit.ClubLife.Rave.RampBeats
+	local cycle = DROP + BREAK + build
+	for k = 0, LONG_CYCLES - 1 do
+		local peak = k % 2 == 1
+		for j = 0, cycle * SAMPLES - 1 do
+			local x = j / SAMPLES
+			local b = k * cycle + x
+			local s = state({ level = level, phrase = b // PHRASE, beat = b % PHRASE, peak = peak, dropAge = x,
+				buildBeats = build })
+			if x < DROP then
+				s.section, s.allRed = "drop", peak and x < Kit.ClubLife.Rave.PeakRedBeats
+			elseif x < DROP + BREAK then
+				s.section, s.breakAge = "break", x - DROP
+			else
+				s.section, s.buildProgress, s.beatsToDrop = "build", (x - DROP - BREAK) / build, cycle - x
+			end
+			visit(s)
+		end
+	end
 end
 
 test("params reads every published value, and is nil while one is missing or a pattern doesn't read", function()
@@ -333,7 +361,7 @@ test("strobe ring: an Event peak strobes at most once a beat for StrobeBeats, wh
 		local age = from + k * STEP
 		local lo, hi, _, _, vhi = stats(state({ level = "Event", section = "drop", dropAge = age, peak = true }))
 		truthy(lo == hi, "the strobe not the whole loop at " .. age)
-		truthy(vhi == 0, "the strobe violet at " .. age)
+		truthy(vhi == 0, "the strobe in the accent at " .. age)
 		if hi > 0.5 and last <= 0.5 then
 			edges += 1
 			local b = math.floor(age + EPS)
@@ -470,33 +498,59 @@ test("a break: Rave and Event black out, then a dim ember; Club never goes dark"
 	end
 end)
 
-test("colour: Club is white, Rave has violet accents, Event is violet-led with white flashes", function()
-	local sum = { Rave = 0, Event = 0 }
-	local n = 0
+test("accent: Club's is always 0; flashes, hits and strobes are white; the whole loop only while allRed", function()
 	for phrase = 0, 11 do
-		for _, sec in { "main", "drop" } do
+		for _, sec in { "main", "drop", "build", "break" } do
 			for _, beat in { 0.5, 2.25, 9.75 } do
-				n += 1
-				for _, level in HaloShow.LEVELS do
-					local _, _, _, _, vhi, vmean = stats(state({ level = level, section = sec, phrase = phrase, beat = beat }))
-					if level == "Club" then
-						truthy(vhi == 0, "Club violet in phrase " .. phrase)
-					else
-						sum[level] += vmean
-					end
-				end
+				local over = { level = "Club", section = sec, phrase = phrase, beat = beat, breakAge = 6, dropAge = 0.5,
+					peak = true, allRed = true, buildProgress = 0.5 }
+				local _, _, _, _, ahi = stats(state(over))
+				truthy(ahi == 0, "Club's accent in phrase " .. phrase .. " (" .. sec .. ")")
 			end
 		end
 	end
-	truthy(sum.Rave > 0, "Rave has no violet")
-	truthy(sum.Event / n > sum.Rave / n, "Event's mean violet not over Rave's")
-	truthy(sum.Event / n > 0.5, "Event not violet-led")
-	-- Event's flashes are white: the hit after the gap, and a flash takes violet away
-	local _, _, _, _, vhi = stats(state({ level = "Event", section = "drop", dropAge = 0.2 }))
-	truthy(vhi == 0, "Event's drop hit not white")
-	local _, _, _, _, _, flashV = stats(state({ level = "Event", section = "drop", dropAge = 1, beat = 0.5 }))
-	local _, _, _, _, _, calmV = stats(state({ level = "Event", section = "drop", beat = 0.5 }))
-	truthy(flashV < calmV, "Event's flash not whiter than its pattern")
+	for _, level in { "Rave", "Event" } do
+		local _, _, _, _, ahi, amean = stats(state({ level = level, section = "drop", beat = 0.5 }))
+		truthy(ahi > 0.5 and amean < 0.5, level .. ": no accent band, or mostly accent")
+		local alo = select(4, stats(state({ level = level, section = "drop", dropAge = 0.5, peak = true, allRed = true })))
+		truthy(alo == 1, level .. ": not all accent while allRed")
+		local _, _, _, _, _, flashA = stats(state({ level = level, section = "drop", dropAge = 1, beat = 0.5 }))
+		truthy(flashA < amean, level .. ": a flash not whiter than its pattern")
+	end
+	-- Event's gap hit, blinder (without allRed) and strobes are white
+	local _, _, _, _, ahi = stats(state({ level = "Event", section = "drop", dropAge = 0.2 }))
+	truthy(ahi == 0, "Event's drop hit not white")
+	_, _, _, _, ahi = stats(state({ level = "Event", section = "drop", dropAge = 0.2, peak = true }))
+	truthy(ahi == 0, "Event's blinder not white without allRed")
+end)
+
+test("the long run: Rave and Event within Mix's tolerance of its white, accent and dark; full accent only while allRed",
+	function()
+	for _, level in { "Rave", "Event" } do
+		local n, white, accent, dark = 0, 0, 0, 0
+		longRun(level, function(s)
+			local all = true
+			for _, g in segs do
+				local v, a = HaloShow.glow(s, P, g.u, g.i, g.ring)
+				n += 1
+				if v < H.DarkGlow then
+					dark += 1
+				elseif a >= 0.5 then
+					accent += 1
+				else
+					white += 1
+				end
+				all = all and a == 1
+			end
+			truthy(not all or s.allRed, level .. ": the whole loop in the accent outside the peak's window")
+		end)
+		local tol = MIX.Tolerance
+		local w, ac, d = white / n, accent / n, dark / n
+		local shares = string.format("%.3f white, %.3f accent, %.3f dark", w, ac, d)
+		truthy(math.abs(w - MIX.White) <= tol and math.abs(ac - MIX.Accent) <= tol and math.abs(d - MIX.Dark) <= tol,
+			level .. ": " .. shares)
+		print("      " .. level .. ": " .. shares)
+	end
 end)
 
 test("Club is calmer than Rave; Event has deeper blacks and stronger flashes than Rave", function()
@@ -506,7 +560,7 @@ test("Club is calmer than Rave; Event has deeper blacks and stronger flashes tha
 			local rlo, rhi = stats(state({ level = "Rave", phrase = phrase, beat = beat }))
 			local elo = stats(state({ level = "Event", phrase = phrase, beat = beat }))
 			truthy(chi - clo < rhi - rlo, "Club's contrast not under Rave's in phrase " .. phrase)
-			truthy(elo <= rlo and elo < SWELL * LV.Rave.Floor, "Event's blacks not deeper than Rave's in phrase " .. phrase)
+			truthy(elo <= rlo, "Event's troughs over Rave's in phrase " .. phrase)
 		end
 	end
 	-- a flash's strength: how far it lifts the loop's darkest segment of the way to full, over the same moment unflashed
@@ -520,6 +574,16 @@ test("Club is calmer than Rave; Event has deeper blacks and stronger flashes tha
 		truthy(c < r, "Club's flash not under Rave's at " .. age)
 		truthy(e > r, "Event's flash not over Rave's at " .. age)
 	end
+	-- the blacks: the long run's whole-loop dark frames (the gaps, the blinder's black, the strobes' off, the breaks)
+	local black = {}
+	for _, level in { "Rave", "Event" } do
+		black[level] = 0
+		longRun(level, function(s)
+			local _, hi = stats(s)
+			black[level] += hi == 0 and 1 or 0
+		end)
+	end
+	truthy(black.Event > black.Rave, "Event's long run no blacker than Rave's")
 	local _, rEmber = stats(state({ level = "Rave", section = "break", breakAge = 100 }))
 	local _, eEmber = stats(state({ level = "Event", section = "break", breakAge = 100 }))
 	truthy(eEmber < rEmber, "Event's break not darker than Rave's")
@@ -548,7 +612,7 @@ test("the drop moments by level: Rave flashes every drop and goes full on peaks;
 	truthy(hi < 1, "Club's peak goes to full")
 end)
 
-test("every glow and violet stays within 0..1; Club never under its Min and never violet", function()
+test("every glow and accent stays within 0..1; Club never under its Min and never in the accent", function()
 	math.randomseed(1)
 	local sections = { "main", "build", "drop", "break" }
 	local ages = { 0, 0.3, 1.5, 2, 40, math.huge }
@@ -565,13 +629,14 @@ test("every glow and violet stays within 0..1; Club never under its Min and neve
 			breakAge = ages[math.random(#ages)],
 			beatsToDrop = ages[math.random(#ages)],
 			peak = math.random() < 0.5,
+			allRed = math.random() < 0.2,
 			swell = math.random(),
 		})
-		local v, violet = HaloShow.glow(s, P, g.u, g.i, g.ring)
+		local v, a = HaloShow.glow(s, P, g.u, g.i, g.ring)
 		truthy(v == v and v >= 0 and v <= 1, "glow " .. tostring(v) .. " out of 0..1")
-		truthy(violet == violet and violet >= 0 and violet <= 1, "violet " .. tostring(violet) .. " out of 0..1")
+		truthy(a == a and a >= 0 and a <= 1, "accent " .. tostring(a) .. " out of 0..1")
 		if s.level == "Club" then
-			truthy(v >= LV.Club.Min and violet == 0, "Club at " .. v .. ", violet " .. violet)
+			truthy(v >= LV.Club.Min and a == 0, "Club at " .. v .. ", accent " .. a)
 		end
 	end
 end)

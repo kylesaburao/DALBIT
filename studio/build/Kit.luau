@@ -5756,6 +5756,8 @@ Kit.ClubLife.Rave = {
 		BuildCurve = 2,       -- the power the build's troughs and crests climb to full by: slow, then rushing in
 		PeakHold = 2,         -- a peak drop's flash lasts this many times a drop's
 		EmberBeats = Kit.Detail.WASH_BEATS,   -- beats the break's ember takes to fade in: a bar
+		-- the glow under which a segment reads dark, for the room's mix (Kit.ClubLife.Rave.Mix): the LED walls' rest
+		DarkGlow = Kit.Detail.LED_BASE,
 		Levels = {
 			-- smooth, half time, soft and never dark, white only
 			Club = {
@@ -5778,18 +5780,19 @@ Kit.ClubLife.Rave = {
 				Doublings = 1,    -- the build's chase doubles once
 				BlackBeats = 0,   -- no blackout in a break: straight to the ember
 				Ember = 0.5,      -- a soft break glow, a share of the swell
-				VioletBase = 0,   -- white only
-				VioletCrest = 0,
-				EmberViolet = 0,
+				AccentBand = 0,   -- white only: no accent anywhere
+				EmberAccent = 0,
 			},
-			-- sharp patterns on the beat, high contrast, white with violet crests; a plain drop flash and pump
+			-- sharp patterns on the beat, high contrast, white with accent crests; a plain drop flash and pump
 			Rave = {
 				Patterns = "scanner,barfill,halves,alternate,quarters,sparkle",
 				Tempo = 1,        -- on the beat
 				Lobes = 2,        -- two lobes, opposite
 				Sharp = 3,        -- tight lobes
 				Lift = 0.7,       -- crests most of the way to full
-				Floor = 0.15,     -- deep troughs: high contrast
+				-- troughs at DarkGlow at the swell's least (HALO_GLOW_MIN), so a trough never reads dark: the dark is the
+				-- breaks' (the room's mix)
+				Floor = Kit.Detail.LED_BASE / Kit.Detail.HALO_GLOW_MIN,
 				Min = 0,
 				MaskFloor = 0.3,  -- an unlit segment of a pattern glows at this share of its chase
 				Pump = 0.2,       -- a firm beat pump in a drop
@@ -5803,18 +5806,18 @@ Kit.ClubLife.Rave = {
 				Doublings = 2,    -- the build's chase reaches four times its rate on the drop, as the lasers' RampDoublings
 				BlackBeats = Kit.Detail.WASH_BEATS,   -- a break's blackout before its ember: a bar
 				Ember = 0.15,     -- a break's ember at its crest, a share of the swell: barely there
-				VioletBase = 0,   -- white troughs...
-				VioletCrest = 0.5, -- ...violet-tinted crests: accents
-				EmberViolet = 0.5,
+				AccentBand = 0.36, -- the accent on this share round each crest: about Kit.ClubLife.Rave.Mix's Accent of
+				                   -- the room once the masked and dark segments are counted
+				EmberAccent = 1,  -- the break's ember all in the accent
 			},
-			-- double time, the deepest blacks and strongest flashes, violet-led with white flashes, every drop moment
+			-- double time, the deepest blacks and strongest flashes, white flashes, every drop moment
 			Event = {
 				Patterns = "spiral,strobe,rings",
 				Tempo = 2,        -- double time: Rave's chase at twice its rate (asserted)
 				Lobes = 3,
 				Sharp = 4,        -- the tightest lobes
 				Lift = 1,         -- crests at full
-				Floor = 0,        -- troughs black
+				Floor = Kit.Detail.LED_BASE / Kit.Detail.HALO_GLOW_MIN,   -- as Rave's: Event's blacks are its moments
 				Min = 0,
 				MaskFloor = 0.1,
 				Pump = 0.3,
@@ -5826,11 +5829,10 @@ Kit.ClubLife.Rave = {
 				BlinderBlack = 1, -- ...dark for a beat...
 				StrobeBeats = Kit.Detail.WASH_BEATS,   -- ...then a bar of strobes, one a beat
 				Doublings = 5,    -- the build's chase reaches 32 times its rate: a solid ring on the drop
-				BlackBeats = 2 * Kit.Detail.WASH_BEATS,   -- two bars of blackout in a break
+				BlackBeats = Kit.Detail.WASH_BEATS,   -- a bar of blackout in a break, as Rave's
 				Ember = 0.1,      -- the darkest ember
-				VioletBase = 0.85, -- violet-led...
-				VioletCrest = 1,
-				EmberViolet = 1,
+				AccentBand = 0.36,
+				EmberAccent = 1,
 			},
 		},
 	},
@@ -5885,8 +5887,7 @@ do
 		local lo, hi = order[k - 1], order[k]
 		local what = "Kit.ClubLife.Rave.Halo.Levels." .. names[k] .. "."
 		for _, name in { "Tempo", "Lobes", "Sharp", "Lift", "Pump", "Flash", "PeakFlash", "FlashDecay", "GapBeats",
-			"BlinderBeats", "BlinderBlack", "StrobeBeats", "Doublings", "BlackBeats", "VioletBase", "VioletCrest",
-			"EmberViolet" } do
+			"BlinderBeats", "BlinderBlack", "StrobeBeats", "Doublings", "BlackBeats", "AccentBand", "EmberAccent" } do
 			assert(hi[name] >= lo[name], what .. name .. ": under " .. names[k - 1] .. "'s")
 		end
 		for _, name in { "Floor", "Min", "MaskFloor", "Ember" } do
@@ -5898,8 +5899,8 @@ do
 	assert(H.Levels.Event.Tempo == rave.Tempo * 2, "Kit.ClubLife.Rave.Halo.Levels.Event.Tempo: not double Rave's")
 	for level, L in H.Levels do
 		local what = "Kit.ClubLife.Rave.Halo.Levels." .. level .. "."
-		for _, name in { "Lift", "Floor", "Min", "MaskFloor", "Pump", "Flash", "PeakFlash", "Ember", "VioletBase",
-			"VioletCrest", "EmberViolet" } do
+		for _, name in { "Lift", "Floor", "Min", "MaskFloor", "Pump", "Flash", "PeakFlash", "Ember", "AccentBand",
+			"EmberAccent" } do
 			assert(L[name] >= 0 and L[name] <= 1, what .. name .. ": not 0..1")
 		end
 		assert(L.PeakFlash >= L.Flash, what .. "PeakFlash: under its Flash")
