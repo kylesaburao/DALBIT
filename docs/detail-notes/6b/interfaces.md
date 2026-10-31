@@ -54,7 +54,9 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   load(from, to, tray, ticketId) -> boolean; Arrived (event: ticketId, floor); unload(ticketId) -> Model?;
   rackFree(floor) -> number; call(floor). ticketId is the Kitchen ticket's id as a string; floors are Kit.Lifts keys;
   the tray a Model with a PrimaryPart (FoodBus.trayFor). Life retries load each step until it returns true (load
-  calls the car), then Kitchen.boarded times the ride from there; Arrived -> Kitchen.arrive; at the pickup the runner
+  calls the car), then Kitchen.boarded times the ride from there and posts the tray's Carry, marked waiting
+  (job.waiting), so a lower server walks to the pickup on 150 during the ride and waits there (Staff's AtPickup state);
+  Arrived (or the ride timer) -> Kitchen.arrive clears waiting and the server leaves with it; at the pickup the server
   queues an unload that Life retries each step until the tray comes off (destroyed then), and a departed party's
   tray comes off the same way. Kitchen's ride timer stays the fallback.
 - MenuServer (ModuleScript; Menu.server only requires it): MenuServer.hooks {mayOrderAt, placeOf, onOrder, onCheck,
@@ -122,6 +124,16 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - Take: Service.takeAs(q, taker, role, zones, now, cfg, skip) -> job? (zones a set; the kitchen's steps are in
   Kit.Food.Kitchen.Zone). Act for job.duration or cfg.ActTime[kind]. Finish: Service.finish(q, job) -> party event?;
   Kitchen.update sees a ticket's finished step and posts its next. Can't reach: Service.giveBack(q, taker).
+- Priorities (Kit.Npc.Priority {Party 0, Player 1, Bill 2}; Kit.Food.Kitchen.Priority is the same table): the highest
+  is taken first, then the oldest. An NPC party's jobs and tickets are Party (its own Bill included), a player's tickets
+  and gifts Player, a player's CHECK (FoodBus.bill) Bill, above every other job.
+- Preemption (Staff.update): a worker with nothing in hand and not acting (ToPickup, AtPickup, ToTable for an Order,
+  Bill or Visit, or Returning to its post) takes a waiting job above both Priority.Player and the job it holds (today
+  only a Bill), at once; the job it held goes back open as it was (Service.release(q, job): its age, priority and
+  ticket kept). A player's ticket turns nobody (it goes first at the next take from a post); the full-load evening
+  showed that turning walkers for players' tickets sends NPC parties to the Wait fallback.
+- A waiting job (job.waiting, Service.post opts.waiting): its place is not ready (a tray riding the service car); a
+  taker walks there and waits (AtPickup) until Kitchen clears it, and no second tray is taken while it waits.
 - A Lift's load: Kitchen.loaded(k, ticketId, now); the car's arrival: Kitchen.arrive(k, ticketId, now).
 - The chef at the pass (6b2, decision 74): Kitchen.claimPlate(k, key, taker, now) -> ticket? takes the Plate job of
   the oldest Ready ticket for that table key for taker and marks it chefPlate; the taker ends it with Service.finish

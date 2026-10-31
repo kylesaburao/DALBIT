@@ -93,7 +93,9 @@
 -- enters Wait (Kitchen.partyOrder; raw meat only at a grill) and as a player orders (FoodBus.order); each pass
 -- Kitchen.update's trays fire FoodBus.Delivered and an order's last sends its party Served. The cooks and the pass are
 -- Staff workers on Kit.Food.Kitchen.Zone (with the runners), animated by what they act on, their Work loop the idle
--- fill; a Lift job walks to the service lift on 151 (ServerScriptService.DalbitLifts.ServiceLift when it exists). An
+-- fill; a Lift job walks to the service lift on 151 (ServerScriptService.DalbitLifts.ServiceLift when it exists); the
+-- tray's Carry is posted as it boards the car (Kitchen.boarded), so a lower server walks to the pickup on 150 during the
+-- ride, waits there (Staff's AtPickup) and asks the tray off when the car opens. An
 -- order from a place with a bar (FoodBus.order's place, FoodBus.placeOf for a party) sends its drinks to that bar's lane
 -- (Kitchen.lane) while a bartender's roster zones cover it: the bartender makes them at its post and walks them to the
 -- seat, its Work loop the idle fill; the cart's post and pickup come from Plan (CART_BAR_POST, CART_BAR_PICKUP) where it
@@ -137,7 +139,7 @@ local StaffBus = require(DalbitNpcs:WaitForChild("StaffBus"))
 local Food = {}
 Food.toLoad = {} -- ticket id -> the floor its tray rides to, waiting for the service car at the kitchen
 Food.aboard = {} -- ticket ids whose tray is on the service car's rack
-Food.toUnload = {} -- ticket ids whose tray a runner came for at the pickup, waiting for the car to open there
+Food.toUnload = {} -- ticket ids whose tray a server came for at the pickup, waiting for the car to open there
 Food.trays = {} -- ticket id -> the tray Model made for its load
 Food.FOOD = Kit.Food.Kitchen
 
@@ -2278,10 +2280,12 @@ local function serverStep(s, now)
 				Staff.aim(s.m, best)
 			end
 		end
-		if s.prevState == "ToPickup" and Food.liftCar() then
+		-- at the pickup (waiting there for the car, or leaving it with the trays): a tray on the car's rack is asked off,
+		-- and the unload plays as the server leaves with a lower-floor tray
+		if (s.prevState == "ToPickup" or s.prevState == "AtPickup") and Food.liftCar() then
 			for _, j in s.m.carry do
 				local t = j.ticket and Kitchen.get(Food.kitchen, j.ticket)
-				if t and t.lift then
+				if t and t.lift and s.m.state == "ToTable" then
 					s.unloadUntil = os.clock() + C.ActTime.Lift
 				end
 				if t and Food.aboard[t.id] then
@@ -2531,8 +2535,9 @@ FoodBus.order = function(spec)
 	return tickets
 end
 
--- a player's CHECK (FoodBus.bill): a server brings it to the table, a Bill job at player priority (its act presents
--- the check); false where no server covers the seat's table
+-- a player's CHECK (FoodBus.bill): a server brings it to the table, a Bill job above every other job (Kit.Npc.Priority.Bill:
+-- a server walking to a lesser job or back to its post turns for it; its act presents the check); false where no server
+-- covers the seat's table
 FoodBus.bill = function(seat)
 	for _, g in groups do
 		if table.find(g.seats, seat) then
@@ -2544,7 +2549,7 @@ FoodBus.bill = function(seat)
 			local key = "Bill:" .. g.key
 			visitGroup[key] = g
 			Service.drop(q, key)
-			Service.post(q, "Bill", key, area, os.clock(), { priority = 1 })
+			Service.post(q, "Bill", key, area, os.clock(), { priority = C.Priority.Bill })
 			return true
 		end
 	end

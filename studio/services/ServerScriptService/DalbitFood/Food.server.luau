@@ -814,7 +814,7 @@ end
 
 -- ---------------------------------------------------------------- meals and the players' orders
 local giftCount = 0 -- gifts sent: each its own ticket owner
--- player -> { key, startMs, items { [itemKey] = n }, bites, served, checked, lastAt, sent (the orders last sent) }
+-- player -> { key, startMs, items { [itemKey] = n }, bites, served, checked, billed (a server was asked to bring the check), lastAt, sent (the orders last sent) }
 local meals = {}
 
 local function endMeal(player: Player)
@@ -911,7 +911,7 @@ local function mealsStep(t: number)
 			meal = nil
 		end
 		if key and not meal then
-			meal = { key = key, startMs = math.floor(t * 1000), items = {}, bites = 0, served = 0, checked = false,
+			meal = { key = key, startMs = math.floor(t * 1000), items = {}, bites = 0, served = 0, checked = false, billed = false,
 				lastAt = t, sent = nil }
 			meals[player] = meal
 		end
@@ -1007,17 +1007,21 @@ local function clearFinished(key: string)
 	end
 end
 -- the check (decision 41), asked for once a sitting: the tablet and the panel show it at the next pass, and the table is
--- cleared
+-- cleared; a server brings it (FoodBus.bill). A press while the bill is not yet posted (no server covered the table, or
+-- the player had no seat) asks for it again
 function hooks.onCheck(player: Player, key: string)
 	local meal = meals[player]
-	if meal and meal.key == key and not meal.checked then
+	if not (meal and meal.key == key) then
+		return
+	end
+	if not meal.checked then
 		meal.checked = true
 		meal.sent = nil
 		clearFinished(key)
+	end
+	if not meal.billed then
 		local _, seat = seatOf(player)
-		if FoodBus.bill and seat then
-			FoodBus.bill(seat)
-		end
+		meal.billed = FoodBus.bill ~= nil and seat ~= nil and FoodBus.bill(seat) == true
 	end
 end
 -- a gift to another table's seated party (FoodBus.gift runs the rule 6c sets)
