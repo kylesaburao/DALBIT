@@ -48,3 +48,6 @@ Questions to the director, numbered, with a recommendation. Lean gate: builds cl
 4. **Night glow warmer and softer**: a dimmer warm-cream silk glow, lantern-like, not cool near-white.
 5. The pre-stretch (answer 2) is withdrawn: an anamorphosis reads from one point only, and here that point is inside a column with the lift core in front of it (b2's renders). The user (2026-10-30, rec) chose **v4, not stretched**: the v3 medallion with the moon over the north peak, the pavilion and pines in a mist clearing near the middle, faint seams, a red seal; about 7.7k parts.
 6. Night glow **about 25% brighter** than the dimmed preview (rec), the same warm lantern-cream tone.
+
+## Answer on the TestPlace2 captures (the user, 2026-10-30)
+7. "Reduce the creaminess to more white/bluish. Add slightly stronger halo. This is supposed to be a digital art installation." This replaces answers 4 and 6's warm lantern cream: the night glows as a backlit panel, a cool white a touch bluer than Kit.Display.Led, at the same brightness (NightGain 1.25), the inks crisp and nothing blown out; the halo stronger (Halo 0.55); by day the unlit panel a cool pale white (b2's call).

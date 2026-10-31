@@ -72,6 +72,28 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 Newest first. Older phases (0 to 4) are summarised in ROADMAP.
 
+### 5g item 1, the Sky Garden's lit ceiling art (b2): built offline
+
+Brief `docs/prompts/16-sky-garden-ceiling-art.md`; DECISIONS "5g" 5g-a to
+5g-m; research `docs/detail-notes/5g/ink-research.md`; README §1, §9, §17,
+§24 and §27; branch `5g-ceiling`, not yet in DALBIT. A Korean ink landscape
+(Jeong Seon's Geumgang jeondo as a medallion, painted straight onto the
+soffit) as a mosaic of 1-stud tiles under the Sky Garden's deck at floor 181,
+in `Workspace.DalbitContext.SkyGarden.SkyCeiling`: 7,685 tiles, 72 seams, 8
+brass frame lines, 8 column collars and 9 hidden spill lights, 7,782 parts in
+all (14 Atomic sub-models). The one exception to README section 1's no-neon
+rule, for this ceiling only: SmoothPlastic by day, Neon at night, woken by
+the client script `SkyCeilingGlow` at the garden lanterns' hour, the paper
+drifting on the sky clock, dimmer and softer in rain. Plan:
+`studio/context/skyceiling_plan.py` writes `SkyCeilingPlan.luau`; the
+constructor is `SkyCeiling.luau`, called last by `SkyGarden.build`; the
+values are `Kit.SkyArt`. Offline gates: `studio/gates/tests/skyceiling_test.py`
+ALL PASS and the garden's joints and coplanar gate 0 offenders, 0 overlaps.
+The garden's own lights ease to `Kit.SkyArt.GardenDim` of their built
+Brightness while the ceiling glows (brief 16 §1a item 12). Open: the place
+run (Build5o.garden, then the swap) and its Play looks; the list is in
+DECISIONS "Open for the place run (5g ceiling)".
+
 ### 5o, ground city, lifts and Sky Garden (b1): live in DALBIT
 
 Brief `docs/prompts/15-outdoors.md`; DECISIONS "5o" 5o-1 to 5o-32; README

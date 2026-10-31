@@ -36,12 +36,6 @@
 -- arrive from another floor: summoned there, it rides to the party's floor with its doors shut and opens there), and
 -- stays open once opened. Empty repositioning happens only in summon; a hall call never moves a car but by riding.
 --
--- Holds. An NPC ticket holds a car's open doors at its floor (hold, under a key of the caller's: its ticket) until a
--- time it gives, at most: while any hold is live the doors stay open past their dwell, and a closing door reopens for a
--- new hold. When the last hold ends (its time, unhold) the doors close as their dwell allows: at once when it is over.
--- A rider's request (overrule: the HUD's floor or close button) ends every hold on the car at once, and the car takes
--- no new hold until its doors next shut, so a player is never kept waiting on NPCs.
---
 --   Dispatch.new(cfg, carIds, homeFloors)  -- carIds: the cars' ids in index order; homeFloors[id]: its floor key
 --   Dispatch.hall(d, floor, now)           -- the bank's call button
 --   Dispatch.car(d, id, floor, now)        -- the HUD's floor button (the car's own floor: reopens or holds the doors)
@@ -53,11 +47,6 @@
 --   Dispatch.open(d, id, now)              -- opens a (summoned) car's doors
 --   Dispatch.release(d, id, now)           -- ends the reservation; an open car's dwell restarts
 --   Dispatch.occupied(d, id, bool)         -- whether anyone is inside (the runtime counts the Cab's riders)
---   Dispatch.hold(d, id, key, untilT, now) -- an NPC ticket's hold on the car's doors till untilT; true when taken
---                                          -- (the doors are opening, open or closing, and no rider overruled)
---   Dispatch.unhold(d, id, key, now)       -- that hold ends
---   Dispatch.holding(d, id, key)           -- whether that hold is still live
---   Dispatch.overrule(d, id, now)          -- a rider's request: every hold ends, and none is taken till the doors shut
 --   Dispatch.step(d, now)                  -- advances every car to now; returns the events since the last call
 --   Dispatch.state(d, id)                  -- the car's display values (see State)
 --   Dispatch.lit(d, floor)                 -- whether the floor's hall lamp is lit
@@ -107,10 +96,6 @@ export type State = {
 	calls: { string }, -- the pending car calls, in floor order
 	reserved: boolean,
 	occupied: boolean,
-	-- the doors held: opening or open with a live hold, reserved, reopened since they last began to close, or open past
-	-- their plain dwell (an Open button, a call at their floor or someone in the door line kept them); false once they
-	-- start to close
-	held: boolean,
 }
 
 Dispatch.CAR_STATES = table.freeze({ "Idle", "Opening", "Open", "Closing", "Riding" })
@@ -169,10 +154,6 @@ function Dispatch.new(cfg: Cfg, carIds: { string }, homeFloors: { [string]: stri
 			cut = false, -- doorClose pressed while opening: the dwell will be cut
 			reopens = 0, -- blocked reopens in this closing
 			ride = nil, -- { from, to, t0, duration } while riding
-			holds = {}, -- key -> the time an NPC ticket holds the doors till
-			go = false, -- a rider overruled the holds: none is taken till the doors shut
-			reopened = false, -- the doors reopened since they last began to close
-			plainEnd = 0, -- when the doors' plain dwell ends (set as they open fully)
 		}
 		self.cars[n] = car
 		self.byId[id] = car
@@ -255,17 +236,6 @@ function Dispatch._stopTime(self): number
 	return self.cfg.doorTime + self.cfg.dwell + self.cfg.doorTime
 end
 
--- the latest time a live hold keeps the car's doors open till, or nil with none live
-function Dispatch._holdEnd(self, car): number?
-	local last = nil
-	for _, untilT in car.holds do
-		if untilT > self.t and (last == nil or untilT > last) then
-			last = untilT
-		end
-	end
-	return last
-end
-
 -- seconds until the car would start opening its doors at floor position f, with f as one more of its stops
 function Dispatch._eta(self, car, f: number): number
 	local stops = self:_stopsOf(car)
@@ -278,8 +248,7 @@ function Dispatch._eta(self, car, f: number): number
 	if pos == f then
 		return t
 	end
-	-- t is now the time it can leave pos (an open or opening car's doors stay open to its last hold's end)
-	local hold = self:_holdEnd(car) or -math.huge
+	-- t is now the time it can leave pos
 	if state == "Riding" then
 		t += self:_stopTime()
 	elseif state == "Idle" then
@@ -287,9 +256,9 @@ function Dispatch._eta(self, car, f: number): number
 			t += self:_stopTime()
 		end
 	elseif state == "Opening" then
-		t += math.max(car.deadline + self.cfg.dwell, hold) - self.t + self.cfg.doorTime
+		t += car.deadline - self.t + self.cfg.dwell + self.cfg.doorTime
 	elseif state == "Open" then
-		t += math.max(car.deadline, hold) - self.t + self.cfg.doorTime
+		t += car.deadline - self.t + self.cfg.doorTime
 	else
 		t += car.deadline - self.t
 	end
@@ -317,11 +286,10 @@ function Dispatch._beginOpening(self, car, from: number)
 	self:_emit("DoorsOpening", car, { floor = self.floors[car.idx], from = from, duration = duration })
 end
 
--- the doors, closing, slide open again from where they are (held till they next begin to close)
+-- the doors, closing, slide open again from where they are
 function Dispatch._reopen(self, car)
 	local open = car.doorFrom - (self.t - car.since) / self.cfg.doorTime
 	self:_beginOpening(car, math.clamp(open, 0, 1))
-	car.reopened = true
 end
 
 -- the car has opened at its floor: its car call there is served, and the bank's hall lamp goes out
@@ -367,18 +335,14 @@ function Dispatch._fire(self, car)
 	elseif state == "Opening" then
 		car.state, car.since, car.doorFrom = "Open", self.t, 1
 		car.deadline = self.t + (if car.cut then math.min(cfg.dwell, cfg.doorTime) else cfg.dwell)
-		car.plainEnd = car.deadline
 		car.cut = false
 		self:_emit("DoorsOpen", car, { floor = self.floors[car.idx] })
 	elseif state == "Open" then
 		self:_rest(car)
-		-- every hold has ended by now (the doors close at the last one's end at the earliest)
-		car.holds, car.reopened = {}, false
 		car.state, car.since, car.deadline, car.doorFrom = "Closing", self.t, self.t + cfg.doorTime, 1
 		self:_emit("DoorsClosing", car, { floor = self.floors[car.idx], from = 1, duration = cfg.doorTime })
 	elseif state == "Closing" then
 		car.state, car.since, car.deadline, car.doorFrom, car.reopens = "Idle", self.t, nil, 0, 0
-		car.go = false
 		self:_emit("DoorsClosed", car, { floor = self.floors[car.idx] })
 		self:_rest(car)
 	else -- Riding
@@ -396,17 +360,14 @@ function Dispatch._fire(self, car)
 	end
 end
 
--- when the car's next transition is due: its deadline (an open car's last live hold's end, when that is later); now
--- for an idle car with work; never for a reserved car that is open (held) or idle with no car call of its own
+-- when the car's next transition is due: its deadline; now for an idle car with work; never for a reserved car that
+-- is open (held) or idle with no car call of its own
 function Dispatch._due(self, car): number
 	if car.reserved and (car.state == "Open" or (car.state == "Idle" and next(car.calls) == nil)) then
 		return math.huge
 	end
 	if car.state == "Idle" then
 		return if next(self:_stopsOf(car)) ~= nil then self.t else math.huge
-	end
-	if car.state == "Open" then
-		return math.max(car.deadline, self:_holdEnd(car) or car.deadline)
 	end
 	return car.deadline
 end
@@ -604,45 +565,6 @@ function Dispatch.occupied(self, id: string, inside: boolean)
 	self:_car(id).occupied = inside
 end
 
-function Dispatch.hold(self, id: string, key: any, untilT: number, now: number): boolean
-	local car = self:_car(id)
-	self:_settle(now)
-	local state = car.state
-	local taken = not car.go and untilT > self.t and (state == "Opening" or state == "Open" or state == "Closing")
-	if taken then
-		car.holds[key] = untilT
-		if state == "Closing" then
-			self:_reopen(car)
-		elseif state == "Opening" then
-			car.cut = false
-		end
-	end
-	self:_settle(now)
-	return taken
-end
-
-function Dispatch.unhold(self, id: string, key: any, now: number)
-	local car = self:_car(id)
-	self:_settle(now)
-	car.holds[key] = nil
-	self:_settle(now)
-end
-
-function Dispatch.holding(self, id: string, key: any): boolean
-	local untilT = self:_car(id).holds[key]
-	return untilT ~= nil and untilT > self.t
-end
-
-function Dispatch.overrule(self, id: string, now: number)
-	local car = self:_car(id)
-	self:_settle(now)
-	car.holds = {}
-	if car.state == "Opening" or car.state == "Open" or car.state == "Closing" then
-		car.go = true
-	end
-	self:_settle(now)
-end
-
 -- ---------------------------------------------------------------- outputs
 
 function Dispatch.lit(self, floor: string): boolean
@@ -659,8 +581,6 @@ function Dispatch.state(self, id: string): State
 			table.insert(calls, key)
 		end
 	end
-	local held = (car.state == "Opening" or car.state == "Open") and (car.reserved or car.reopened
-		or self:_holdEnd(car) ~= nil or (car.state == "Open" and self.t >= car.plainEnd))
 	local ride = car.ride
 	local dir = car.dir
 	if not ride then
@@ -683,7 +603,6 @@ function Dispatch.state(self, id: string): State
 		calls = calls,
 		reserved = car.reserved,
 		occupied = car.occupied,
-		held = held,
 	}
 end
 

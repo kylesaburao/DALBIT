@@ -1,4 +1,4 @@
--- The player's settings panel (phase 5q, README section 27), on each client: a gear disc on the screen's right edge
+-- The player's settings panel (phase 5q, README section 28), on each client: a gear disc on the screen's right edge
 -- opens a panel to its left: the heading SETTINGS, a slider per volume (MUSIC, AMBIENCE, EFFECTS: drag or tap anywhere
 -- along it, by mouse or touch, snapping to Step; its LED fill and its percent show the value) and a chip per switch
 -- (REDUCE MOTION, lit while on). The gear toggles the panel and its ring lights while it is open.
