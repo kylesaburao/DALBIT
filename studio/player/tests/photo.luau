@@ -111,6 +111,23 @@ test("a moving root drags the camera with it, one frame at a time", function()
 	end
 end)
 
+test("the flight follows the move and the vertical input, never faster than a straight line", function()
+	local x, y, z = PhotoRules.fly(0, -1, 0)
+	near(x, 0, "forward x")
+	near(y, 0, "forward: level")
+	near(z, -1, "forward z")
+	x, y, z = PhotoRules.fly(0, 0, 1)
+	near(y, 1, "straight up")
+	x, y, z = PhotoRules.fly(1, 0, -1)
+	near(math.sqrt(x * x + y * y + z * z), 1, "right and down: unit length")
+	truthy(x > 0 and y < 0, "right and down: both kept")
+	x, y, z = PhotoRules.fly(0.3, 0.4, 0)
+	near(x, 0.3, "a part stick: unchanged x")
+	near(z, 0.4, "a part stick: unchanged z")
+	x, y, z = PhotoRules.fly(0, 0, 0)
+	near(x + y + z, 0, "no input: still")
+end)
+
 -- ---------------------------------------------------------------- steps, look, tap
 test("speed and FOV steps stay in their ranges", function()
 	local s = M.Speed

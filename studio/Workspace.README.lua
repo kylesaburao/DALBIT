@@ -2925,20 +2925,23 @@ Hidden        Every ScreenGui in PlayerGui that was on, but its own and
               BillboardGuis and SurfaceGuis stay: they are the scene.
 Restored      Exactly what was recorded: those ScreenGuis on, each core UI
               type as it was, the prompts, the mouse's behaviour and
-              pointer, the character's control, the jump, then the camera's
+              pointer, the root's Anchored, the jump, then the camera's
               FieldOfView, Focus, CFrame, CameraSubject and CameraType (last).
               Not the camera when another script took it; not its subject
               and view when the subject has left the game (a respawn).
-Character     Still: the PlayerModule's ControlModule moves no one (its
-              moveFunction a no-op) and the Humanoid's Jumping state is
-              off, which also hides the touch jump button.
+Character     Still: its HumanoidRootPart anchored locally (the client
+              owns its character, so everyone sees it hold; its Anchored
+              put back exactly) and the Humanoid's Jumping state off,
+              which also hides the touch jump button.
 Camera        Scriptable, set each frame at RenderPriority.Camera +
               RenderAfter (2), after the lift rumble and ECLIPSE's shake
               (+1), so a shot holds still. It starts where the camera was,
-              at its FieldOfView clamped to 20..90. The move vector (WASD,
-              a gamepad's left stick, the touch thumbstick) flies it along
-              the view at 8 studs/s (Z and X, or the overlay, step it by 2
-              over 2..24); E and Q (a gamepad's R1 and L1, the touch UP and
+              at its FieldOfView clamped to 20..90. It flies level along the
+              Humanoid's MoveDirection (whatever control system runs: WASD,
+              a gamepad's left stick, the touch thumbstick, each relative
+              to this camera; it holds while the root is anchored) at 8
+              studs/s (Z and X, or the overlay, step it by 2 over 2..24);
+              E and Q (a gamepad's R1 and L1, the touch UP and
               DOWN) fly straight up and down. A drag on empty screen (mouse,
               either button, or one finger) or a right stick turns it, the
               rates scaled by the FieldOfView, the pitch within 80 degrees.

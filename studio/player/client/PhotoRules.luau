@@ -17,6 +17,16 @@ function PhotoRules.clamp(x: number, y: number, z: number, cx: number, cy: numbe
 	return cx + dx * k, cy + dy * k, cz + dz * k
 end
 
+-- the flight's direction from a level move (x, z: the Humanoid's MoveDirection, a world direction) and the vertical
+-- input v (1 up, -1 down, 0 none), at most unit length, so a diagonal flies no faster than a straight line
+function PhotoRules.fly(x: number, z: number, v: number): (number, number, number)
+	local d = math.sqrt(x * x + v * v + z * z)
+	if d > 1 then
+		return x / d, v / d, z / d
+	end
+	return x, v, z
+end
+
 -- value moved by `by`, kept in min..max
 function PhotoRules.step(value: number, by: number, min: number, max: number): number
 	return math.clamp(value + by, min, max)
