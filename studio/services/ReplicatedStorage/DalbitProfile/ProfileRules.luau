@@ -363,7 +363,11 @@ function ProfileRules.loaded(session, stored)
 end
 
 -- A save succeeded with `stored` (merge's result) covering the ledger's first `covered` entries (its length when the
--- save began): those leave the ledger, later ones stay for the next save. The equips stay (the latest still holds).
+-- save began, taken before UpdateAsync yields): those leave the ledger, later ones stay for the next save. The equips
+-- stay (the latest still holds). The store is known from then on, so a background load stops; a failed-load session
+-- saved before its background load succeeds never gets the welcome. The save's transform is
+-- function(old) return encode(merge(decode(old, R), ledger, R), R) end, safe to run more than once: merge changes
+-- neither its arguments.
 function ProfileRules.saved(session, stored, covered: number)
 	local entries = session.ledger.entries
 	session.ledger.entries = table.move(entries, covered + 1, #entries, 1, {})
@@ -564,7 +568,8 @@ function ProfileRules.skyGarden(session, server: string, night: number, now: num
 	return add(session, { id = id, stats = { [SKY_NIGHTS] = 1 } })
 end
 
--- a counted stat with no points (perfectPieces, burntPieces, refills and the like): n more
+-- a counted stat with no points (perfectPieces, burntPieces, refills and the like): n more. Callers batch a sitting's
+-- counts into one call, so a long session's entries stay well inside Kit.Profile.GrantMemory.
 function ProfileRules.count(session, stat: string, n: number, now: number, R)
 	if not R.counters[stat] or not count(n) or n == 0 then
 		return false, "stat"
