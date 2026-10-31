@@ -40,16 +40,23 @@
 --   B2B.passed(times, t)                          -- how many of the sorted times are at or before t
 --   B2B.nextPrimary(current, n)                   -- the DJ after current of n
 --   B2B.primaryAt(times, t, first, n)             -- the primary at t, given first was primary before times[1]
---   B2B.primaryFor(eventOn, scheduled, n)         -- who is primary: Hina (1) whenever the event is off or she is
---                                                 -- alone, whatever the rotation was; else the schedule's (scheduled)
+--   B2B.primaryFor(eventOn, scheduled, n, guest)  -- who is primary: a guest DJ's index (guest, never 1) while it
+--                                                 -- holds the deck for its guest set (GuestSet), event or not; else
+--                                                 -- Hina (1) whenever the event is off or she is alone, whatever the
+--                                                 -- rotation was; else the schedule's (scheduled). guest may be nil
 --   B2B.deckLoops(loops, anim, uploaded)         -- the DjLoops the DJ at the deck plays: none while the gear set is
 --                                                 -- uploaded (anim[uploaded], an id, non-zero: the clients' gear
 --                                                 -- layer covers it), else loops
---   B2B.upcoming(eventOn, primary, n)            -- the upcoming DJ (the next in the rotation, who preps on the free
---                                                 -- gear), nil when solo: the event off or one DJ in the booth
---   B2B.eventOff(slots, deck)                     -- the booth's slots once the event ends (slots[i] is DJ i's: deck,
+--   B2B.upcoming(eventOn, primary, n, guest)     -- the upcoming DJ (the next in the rotation, who preps on the free
+--                                                 -- gear), nil when solo: the event off or one DJ in the booth. With
+--                                                 -- a guest DJ in the booth (guest, its index; may be nil): the guest
+--                                                 -- until it has the deck, then who it hands back to (Hina off the
+--                                                 -- event, the next in the rotation in it)
+--   B2B.eventOff(slots, deck, keep)               -- the booth's slots once the event ends (slots[i] is DJ i's: deck,
 --                                                 -- or a waiting spot's side; Hina first): Hina at the deck at once,
---                                                 -- whoever held it (mid-handover too) on the waiting spot she left
+--                                                 -- whoever held it (mid-handover too) on the waiting spot she left;
+--                                                 -- but a guest DJ holding the deck (keep, its index; may be nil)
+--                                                 -- keeps it, its set running on past the event
 --   B2B.route(start, side, plan, cfg)             -- a B2B DJ's way between the service lift and its waiting spot on
 --                                                 -- side `side` (1 south, 2 north): plan points { x, y, walk, face },
 --                                                 -- from start ({ x, y }: in front of the lower service lift's door)
@@ -252,7 +259,13 @@ function B2B.primaryAt(times: { number }, t: number, first: number, n: number): 
 	return (first - 1 + B2B.passed(times, t)) % n + 1
 end
 
-function B2B.primaryFor(eventOn: boolean, scheduled: number, n: number): number
+local HINA = 1 -- djs[1]: the club's own DJ, never a guest
+
+function B2B.primaryFor(eventOn: boolean, scheduled: number, n: number, guest: number?): number
+	if guest then
+		assert(guest ~= HINA and guest <= n, "B2B.primaryFor: a guest is never Hina and is in the booth")
+		return guest
+	end
 	if not eventOn or n <= 1 then
 		return 1
 	end
@@ -266,15 +279,23 @@ function B2B.deckLoops(loops: { string }, anim: { [string]: number }, uploaded: 
 	return loops
 end
 
-function B2B.upcoming(eventOn: boolean, primary: number, n: number): number?
+function B2B.upcoming(eventOn: boolean, primary: number, n: number, guest: number?): number?
+	if guest and guest ~= primary then
+		return guest
+	elseif guest then
+		return if eventOn then B2B.nextPrimary(guest, n) else HINA
+	end
 	if not eventOn or n <= 1 then
 		return nil
 	end
 	return B2B.nextPrimary(primary, n)
 end
 
-function B2B.eventOff<S>(slots: { S }, deck: S): { S }
+function B2B.eventOff<S>(slots: { S }, deck: S, keep: number?): { S }
 	local out = table.clone(slots)
+	if keep and keep ~= HINA and out[keep] == deck then
+		return out
+	end
 	if out[1] ~= deck then
 		local holder = table.find(out, deck)
 		if holder then

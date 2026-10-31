@@ -17,6 +17,8 @@
 --   held:  the character's held-item attributes (Kit.Celeb.Held: HeldItem, HeldKind); the card's model in the hand
 --          ("Held") is stage b3's, so here only the attributes are set, and a put-away clears them only while the held
 --          thing is a card
+--   guestSet: the club's guest set (56, 72), ServerScriptService.DalbitClub.GuestSet's start and stop, found on each
+--          call; nothing where it is absent or fails
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -74,6 +76,26 @@ local held = {
 	end,
 }
 
+-- the club's GuestSet (ClubLife's), found on each call
+local function clubGuest(name: string)
+	return function(...)
+		local club = ServerScriptService:FindFirstChild("DalbitClub")
+		local module = club and club:FindFirstChild("GuestSet")
+		if not module then
+			return nil
+		end
+		local ok, res = pcall(function(...)
+			return require(module)[name](...)
+		end, ...)
+		if not ok then
+			warn("Celeb: the guest set: " .. tostring(res))
+			return nil
+		end
+		return res
+	end
+end
+local guestSet = { start = clubGuest("start"), stop = clubGuest("stop") }
+
 local random = Random.new()
 local Celeb = CelebRuntime.new({
 	cfg = C,
@@ -85,6 +107,7 @@ local Celeb = CelebRuntime.new({
 	events = { CardGranted = event(C.CardGranted), ToastedWith = event(C.ToastedWith) },
 	toast = toast,
 	held = held,
+	guestSet = guestSet,
 })
 
 return Celeb
