@@ -634,7 +634,18 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
                   column. North rooms 1-4 and the soban room can be booked
                   at the host desk (brief 29; section 14, HOUSE LIFE, "Host
                   desk"): a booked room's screens glow warm and its door
-                  plate carries the booker's name.
+                  plates carry the booker's name. The door plates
+                  (Rooms.DoorPlates, DECISIONS b29-plates-2 and -5): six
+                  blank brass house plates (SignPlate, a one-line sign
+                  plate's height, SIGN_T thick, decor) over the spans of
+                  NORTH_DOOR_PLATES and WEST_DOOR_PLATES, centred PLAQUE_Z
+                  up, each tagged DalbitDoorPlate with Room = its
+                  Kit.Party.Rooms id. North room 1's is on the wall stub
+                  east of its opening, on the wall's corridor face; the
+                  others (north rooms 2 and 3, north room 4 at each
+                  doorway, the soban room) are in the plane of the screen
+                  frame's corridor face, over a panel, their jamb end at
+                  the stile by the walk-in gap.
 Open floor        Two 4-seat grill tables (HWA_OPEN_TABLES, (102, 26) and
                   (137, 150), long axis x), as the rooms' tables, their
                   hoods on rods from the lower ceiling.

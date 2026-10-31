@@ -2314,6 +2314,25 @@ local function onPlatform(q)
 	return q[1] >= pl[1] and q[2] >= pl[2] and q[3] <= pl[3] and q[4] <= pl[4]
 end
 
+-- The Kit.Party room whose front a door plate's plan reserve q stands on (Plan.NORTH_DOOR_PLATES, WEST_DOOR_PLATES:
+-- x0, y0, x1, y1, face): the room's rect edge toward the corridor (its `out`) is the reserve's back, and the reserve
+-- lies along that edge within the rect. Returns the room, the plan axis its front runs along, `out` (+1/-1 across
+-- it), the front's corridor face across it, the reserve's span a0..a1 along it and the room rect's r0..r1 along it.
+local function doorPlateRoom(q)
+	for _, room in Kit.Party.Rooms do
+		local r, o = room.rect, room.out
+		local axis = o[2] ~= 0 and "x" or "y"
+		local k = axis == "x" and 2 or 1 -- a rect's index of the coordinate across the front; 3 - k along it
+		local j, out = 3 - k, o[1] + o[2]
+		local front = out < 0 and r[k] or r[k + 2]
+		local back = out < 0 and q[k + 2] or q[k]
+		if math.abs(back - front) < 1e-6 and q[j] >= r[j] and q[j + 2] <= r[j + 2] then
+			return room, axis, out, front, q[j], q[j + 2], r[j], r[j + 2]
+		end
+	end
+	error(string.format("doorPlateRoom: no room's front under the door plate %s", table.concat(q, ", ")))
+end
+
 -- Private rooms (F20, E3, A16, A17): in every room but the restroom room (left empty, its front open) the grill
 -- tables (hwaGrillTable); the screens in each front (Fitout.screenFrontGaps with kumiko, north room 4 with its
 -- second gap), up to DOOR_H under the shell's head panel; a sideboard on each back wall (ROOM_SIDEBOARDS), a
@@ -2322,7 +2341,8 @@ end
 -- then the soban with its grill, its 4 floor cushions facing it, its detailed hood on a rod from the ceiling hung as
 -- over a table (from the soban's own floor, Fitout.sobanGeometry) and the seating response, all in one model. Each
 -- furnished room's hidden downlight, and one more over north room 4's bay past column B3 (ROOM_DOWNLIGHTS,
--- Kit.Light.RoomDown; fittings, unlocked), as HWA's.
+-- Kit.Light.RoomDown; fittings, unlocked), as HWA's. Each booked room's brass door plates (NORTH_DOOR_PLATES,
+-- WEST_DOOR_PLATES; below).
 function Zones.Lower.Rooms(f)
 	for _, set in { { Tables.northRooms(), false }, { Tables.westRooms(), true } } do
 		for _, t in set[1] do
@@ -2383,6 +2403,28 @@ function Zones.Lower.Rooms(f)
 		light.Name = "Downlight_" .. c[1] .. "_" .. c[2]
 		Fitout.downlight(light, c[1], c[2], Plan.Z_LOWER_CEIL, HWA_DOWNLIGHT_FINISH, "RoomDown")
 		light.Parent = m
+	end
+	flush(f)
+	-- the door plates (brief 29; DECISIONS b29-plates-2 and -5): a blank one-line house sign plate (Circulation.plate,
+	-- plateHeight at SIGN_LINE, in SignPlate brass) over each plan reserve's span, centred PLAQUE_Z up, standing toward
+	-- the corridor; its back on the wall's corridor face where the span is on a wall stub (north room 1's), on the
+	-- screen frame's corridor face where it is in the room's screened opening (the frames, MULLION deep, stand on the
+	-- wall's centre line inside the wall line). Each is tagged Kit.Party.Plate.Tag with its room's id in
+	-- Plate.RoomAttribute, where HostDesk writes the booker's name
+	m, flush = Kit.chunk("DoorPlates")
+	local Q, h = Kit.Party.Plate, Build.Circulation.plateHeight(1, D.SIGN_LINE)
+	for _, set in { Plan.NORTH_DOOR_PLATES, Plan.WEST_DOOR_PLATES } do
+		for _, plates in set do
+			for _, q in plates do
+				local room, axis, out, c, a0, a1, r0, r1 = doorPlateRoom(q)
+				if a0 >= r0 + ri and a1 <= r1 - ri then
+					c -= out * (rw - D.MULLION) / 2
+				end
+				local p = Build.Circulation.plate(m, "DoorPlate", axis, a0, a1, c, out, zL + D.PLAQUE_Z, h)
+				p:SetAttribute(Q.RoomAttribute, room.id)
+				p:AddTag(Q.Tag)
+			end
+		end
 	end
 	flush(f)
 end
