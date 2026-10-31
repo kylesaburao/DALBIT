@@ -170,7 +170,7 @@ list.Size = UDim2.fromScale(1, 0)
 list.CanvasSize = UDim2.new()
 list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 list.ScrollingDirection = Enum.ScrollingDirection.Y
-list.ScrollBarThickness = stroke
+list.ScrollBarThickness = 0 -- place() shows it when the panel is cut short
 list.ScrollBarImageColor3 = ringColor
 list.ScrollBarImageTransparency = ringAlpha
 list.Parent = panel
@@ -379,10 +379,11 @@ local function place()
 	gearScale.Scale = s
 	-- the list as tall as its content and its padding, at most the screen less its margins
 	local content = layout.AbsoluteContentSize.Y + 2 * panelPad * s
-	local pRight, top, h = SettingsRules.panel(right, centre, size, content, screen.Y, s, P)
+	local pRight, top, h, cut = SettingsRules.panel(right, centre, size, content, screen.Y, s, P)
 	panel.Position = UDim2.fromOffset(pRight, top)
 	scale.Scale = s
 	list.Size = UDim2.new(1, 0, 0, h / s)
+	list.ScrollBarThickness = if cut then stroke else 0
 end
 EdgeSlot.watch(player, PRESENCE, place)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
