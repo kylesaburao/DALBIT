@@ -105,20 +105,18 @@ To check the files parse, build them with Rojo (writes nothing into the repo):
 ## Uploading (the user)
 
 Roblox only plays an animation in DALBIT if the place's owner owns it, so publish each one
-from the account or group that owns DALBIT. For each file (the 13 ECLIPSE files are already
-uploaded; the restaurant set adds 11: `Eat`, `Drink`, `Chat`, `Laugh`, `Toast`, `Grill`, `Bow`,
-`Cook`, `Pour`, `CarryTray`, `Tablet`):
+from the account or group that owns DALBIT. The files reach the place through Rojo:
+`default.project.json` maps `ServerStorage.DalbitAnims` to `studio/anim/out`, so every `.rbxmx`
+committed there and merged to main appears in DALBIT as a KeyframeSequence under
+**ServerStorage > DalbitAnims**, named after its file. For each file still to upload:
 
-1. In the Explorer, right-click **ServerStorage** and choose **Insert from File**, then pick the
-   `.rbxmx` file. It appears in ServerStorage as a KeyframeSequence named after the file. If your
-   Studio's dialog will not take `.rbxmx`, build every file into one `.rbxm` with the Rojo command
-   above and insert that instead.
-2. Right-click the KeyframeSequence and choose **Save to Roblox**. Give it the file's name. If
-   DALBIT is group-owned, pick the group as the creator. Submit.
+1. In the Explorer, open **ServerStorage > DalbitAnims** and right-click the KeyframeSequence.
+2. Choose **Save to Roblox**. Give it the file's name. If DALBIT is group-owned, pick the group
+   as the creator. Submit.
 3. Copy the animation's asset id from the dialog when it finishes, or from your animations in
    the Toolbox if your Studio shows it there instead.
-4. Delete the KeyframeSequence from ServerStorage again (a scratch copy; the place does not
-   need it).
+
+Leave the KeyframeSequence where it is: Rojo owns that folder.
 
 If your Studio shows no **Save to Roblox** on the KeyframeSequence, use the Animation Editor
 instead: select any R15 rig (if your Studio shows **Avatar > Rig Builder**, it makes one), open the
