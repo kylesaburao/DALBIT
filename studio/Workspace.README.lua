@@ -4761,8 +4761,8 @@ Places       One place per diner (brief 22 items 27-29; Setting,
              PlaceRules, Kit.Food.Place): a diner's first seat at a table is
              their place for the sitting; sitting in another chair there
              lays nothing and moves nothing. A player's place holds until
-             they pay the CHECK, leave the server, take a seat at another
-             table, or are off the table for Place.Hold (3 min), and the
+             they pay the CHECK, leave the server, or are off the table for
+             Place.Hold (3 min), and the
              table stays sat (its meal too) while it holds; an NPC's for
              SittingGrace. A bench slide claims no seat on the way (the body
              carries Kit.Npc.SlidingAttribute). Seats are numbered clockwise
@@ -4776,8 +4776,14 @@ Places       One place per diner (brief 22 items 27-29; Setting,
              seated), a disc with the number over their chair while
              away, and, in another free chair of the table, a bottom-centre
              card SWITCH TO SEAT 5? (SWITCH moves the whole place, Setting.
-             move; KEEP SEAT 3, or 10 s, shows YOUR PLACE IS SEAT 3 over
-             the chair as their place's line brightens once).
+             move; KEEP SEAT 3, or 10 s, shows YOUR PLACE IS TABLE 12,
+             SEAT 3 over the chair as their place's line shows). At
+             another table it reads SWITCH TO TABLE 14, SEAT 2? (empty) or
+             JOIN TABLE 14, SEAT 2? (others sit), from the server's offer
+             on Dine; SWITCH there moves the personal setting and fires
+             Setting.onMoved for Food, which moves the meal and own
+             drinks, and the table's shared food and orders when the old
+             table is left empty and the new one is unoccupied.
 Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              prompt (shown to and taken from the table's diners only, brief
              22 item 32; a bar's tablet place keeps its seated rule) or the
