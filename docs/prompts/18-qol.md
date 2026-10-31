@@ -69,3 +69,12 @@ Design questions go to the director as numbered questions with a recommendation.
    - the schedule in **in-game nights** (against rec: real time): TONIGHT, IN 2 NIGHTS, and the next few event nights;
    - server status: players in this server, the in-game time and weather, the crowd level.
    No now-playing. The disc's ring pulses gently while an event is live (the director's call; the user had no preference). The schedule follows this server's own night count (b2's per-server cadence, the director's call). By b2, on the event data from auto-event, through b3's HudText and EdgeSlot.
+20. Item 16's design answers (b1's questions, 2026-10-30):
+   - Tempo: each track's measured tempo stored beside its cue map; every dance, old and new, plays at it (the director's call, rec).
+   - The biggest drops: b3 marks 1-2 peaks per track in the cue maps (the director's call, rec).
+   - Crowd moments: the move follows the music, hard tracks jump and club tracks throw hands up; a 50-100% share each time; about once per 1-2 tracks, every peak in event mode (the director's call, rec). Kit values.
+   - The mix: on a hard track about 70% hard, 20% arms, 10% club; on a club track 70% club, 20% arms, 10% hard; the hard share rises for one phrase after each drop (the director's call, rec). Kit values.
+   - Paired Jumpstyle: **players too** (the user, against rec). The director's call on the mechanism: a player starting JUMPSTYLE PAIR shows a JOIN prompt to players within a few studs; whoever accepts is faced to them and synced, either can leave by moving; NPC pairs as well, mostly in event mode.
+   - The old Shuffle: **kept** (the user, against rec), beside the running man and T-step.
+   - Players: two new emote-wheel pages, HARD and CLUB, beside DANCES (the user, rec); the DANCE panel lists them under two headings and scrolls on small phones; in ECLIPSE a player's dance plays at the track's tempo, the speed slider scales from it.
+   - Glowstick arms: **with a held glowing stick** (the user, against rec), in one of ECLIPSE's existing light colours, so the Palette is unchanged.
