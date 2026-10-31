@@ -564,7 +564,9 @@ local function hud(t: number)
 	local s = current and cars:FindFirstChild(current)
 	gui.Enabled = s ~= nil
 	prompts(current == nil)
-	if riding() then
+	-- none for a player with reduce motion on (the player attribute Config's ReduceMotion names; Kit.Settings)
+	local calm = cfg("ReduceMotion")
+	if riding() and not (calm and player:GetAttribute(calm) == true) then
 		startRumble()
 	else
 		stopRumble()
