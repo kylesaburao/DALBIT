@@ -21,6 +21,9 @@ Rules picked up today: no time estimates (describe scope); EventsHud delete appr
   API. Owns Life.server.luau and HouseRules.luau (lobbySpots becomes waiting spots along both lift walls, a step back
   from the doors, facing them, ~3 apart, clear of call panels and the middle line, from each hall's built geometry:
   150, 151, 181 and G's CoreG); party walks follow a leader with the core's formation call.
+  Brief 26 (builder3, b965522): lifts get car numbers and a locked car per hall call. The waiting spots are grouped per
+  door (selectable by car), and a waiting party stands by its assigned car's door. builder3 agrees the hook with me
+  (proposed: Lifts.assignedCar(floor, dir) -> car or nil; nil means any door).
 - Crowd mode (the user): no keep-right, buffer or formation inside named zones from Kit.Npc (ECLIPSE by Kit.clubBox,
   the waiting spots, bar queues); avoidance only stops overlap.
 - Agreed with builder2: manners live inside NpcWalk, on by default, `opts.manners = false` for exact moves. Life's
