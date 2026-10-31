@@ -42,6 +42,8 @@
 --   B2B.primaryAt(times, t, first, n)             -- the primary at t, given first was primary before times[1]
 --   B2B.primaryFor(eventOn, scheduled, n)         -- who is primary: Hina (1) whenever the event is off or she is
 --                                                 -- alone, whatever the rotation was; else the schedule's (scheduled)
+--   B2B.upcoming(eventOn, primary, n)            -- the upcoming DJ (the next in the rotation, who preps on the free
+--                                                 -- gear), nil when solo: the event off or one DJ in the booth
 --   B2B.eventOff(slots, deck)                     -- the booth's slots once the event ends (slots[i] is DJ i's: deck,
 --                                                 -- or a waiting spot's side; Hina first): Hina at the deck at once,
 --                                                 -- whoever held it (mid-handover too) on the waiting spot she left
@@ -252,6 +254,13 @@ function B2B.primaryFor(eventOn: boolean, scheduled: number, n: number): number
 		return 1
 	end
 	return scheduled
+end
+
+function B2B.upcoming(eventOn: boolean, primary: number, n: number): number?
+	if not eventOn or n <= 1 then
+		return nil
+	end
+	return B2B.nextPrimary(primary, n)
 end
 
 function B2B.eventOff<S>(slots: { S }, deck: S): { S }
