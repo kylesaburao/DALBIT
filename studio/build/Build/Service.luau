@@ -1440,7 +1440,7 @@ end
 -- CartFridges: the two glass-front fridges (Fitout.vitrine, the bottles are the terrace's props). CartFittings: the tea
 -- urns and the broth pot, the tablet's brass pad, and the canopy's hidden warm light (Kit.Light.CartCanopy) under the
 -- ridge. CartStools: the counter stools (Furniture.stool "counter") on the guest side, facing the counter. The tablet
--- place (Kit.TabletPlaces, docs/detail-notes/6b2/interfaces.md item 16) on the top: an Attachment at the tablet foot,
+-- place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on the top: an Attachment at the tablet foot,
 -- turned as the stools' sitters face (east), with Kit.Cart's Place and Key and its SeatList of the stools' Seats.
 function Service.cart(m)
 	local Fitout, Furniture = sibling("Fitout"), sibling("Furniture")
@@ -1505,18 +1505,18 @@ function Service.cart(m)
 	local carrier = Kit.box(fittings, "CartLight", xR - c, yl - c, zl - c, xR + c, yl + c, zl + c, P.Invisible, PROP)
 	Kit.light(carrier, "CartCanopy")
 	-- the stools, and the tablet place naming their Seats
-	local TP = Kit.TabletPlaces
+	local TP = Kit.Food.Table
 	local place = Instance.new("Attachment")
 	place.Name = TP.TabletPlaceName
 	place.CFrame = top.CFrame:ToObjectSpace(CFrame.lookAt(Kit.world(t[1], t[2], zPad), Kit.world(t[1] + 1, t[2], zPad)))
 	place:SetAttribute(TP.TabletPlaceAttribute, Kit.Cart.Place)
-	place:SetAttribute(TP.KeyAttribute, Kit.Cart.Key)
+	place:SetAttribute(TP.TabletPlaceKeyAttribute, Kit.Cart.Key)
 	place:AddTag(TP.TabletPlaceTag)
 	local seatList = Instance.new("Folder")
-	seatList.Name = TP.SeatList
+	seatList.Name = Kit.Grills.SeatList
 	seatList.Parent = place
 	local seatsRef = Instance.new("ObjectValue")
-	seatsRef.Name = TP.Seats
+	seatsRef.Name = TP.TabletPlaceSeats
 	seatsRef.Value = seatList
 	seatsRef.Parent = place
 	place.Parent = top

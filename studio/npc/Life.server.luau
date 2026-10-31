@@ -120,7 +120,11 @@
 -- enters Wait (Kitchen.partyOrder; raw meat only at a grill) and as a player orders (FoodBus.order); each pass
 -- Kitchen.update's trays fire FoodBus.Delivered and an order's last sends its party Served. The cooks and the pass are
 -- Staff workers on Kit.Food.Kitchen.Zone (with the runners), animated by what they act on, their Work loop the idle
--- fill; a Lift job walks to the service lift on 151 (ServerScriptService.DalbitLifts.ServiceLift when it exists). A
+-- fill; a Lift job walks to the service lift on 151 (ServerScriptService.DalbitLifts.ServiceLift when it exists). An
+-- order from a place with a bar (FoodBus.order's place, FoodBus.placeOf for a party) sends its drinks to that bar's lane
+-- (Kitchen.lane) while a bartender's roster zones cover it: the bartender makes them at its post and walks them to the
+-- seat, its Work loop the idle fill; the cart's post and pickup come from Plan (CART_BAR_POST, CART_BAR_PICKUP) where it
+-- has them, and with none the cart's lane has no bartender, so its drinks go the kitchen's way. A
 -- party at a grill grills through FoodBus.npcGrill, a server acting at one sometimes helps (FoodBus.help), and a guest
 -- eats only with food on its table. StaffBus.clockIn and clockOut park and return an NPC for a clocked-in player.
 -- Counts: ServerStorage.<Kit.Npc.StatsFolder> carries NpcWalk.stats as attributes, written every StatsTick seconds.
@@ -262,7 +266,7 @@ local servers = {} -- the servers' records, once built
 local q = Service.new()
 Food.kitchen = Kitchen.new(q, Food.FOOD) -- the food's tickets, on the same queue
 FoodBus.kitchen = Food.kitchen
-Food.ticketGroup = {} -- a player's ticket id -> its table's seat group (the Carry's walk)
+Food.ticketGroup = {} -- a player's ticket id -> its table's seat group, or for a bar's ticket its seat's (the Carry's walk)
 Food.staffBook = StaffBus.new() -- the NPCs players stand in for
 -- Food.orderFood (p, now): a seated party's order to the kitchen
 -- Food.jobGroup (job): the seat group a job is at
@@ -547,20 +551,23 @@ local POSTS = {
 	-- the servers' stations: the pass's dining side upstairs, along the service lift east of its door downstairs
 	Station = { rect = Plan.KITCHEN_PASS, side = "N", gap = C.AisleGap, floor = MAIN },
 	ServiceLift = { rect = serviceLift, side = "N", gap = C.AisleGap, floor = LOWER },
-	-- the terrace drinks cart's bartender: Plan's post behind its counter in the work strip, facing the guests
-	Cart = { at = Plan.CART_BAR_POST, toward = HouseRules.ahead(Plan.CART_BAR_POST), floor = MAIN },
 }
--- the servers' pickups: the kitchen pass's dining side, in front of the lower service lift door; and the drinks
--- cart's (Plan.CART_BAR_PICKUP), half an aisle out of its work strip's north end facing it, where a tray leaves the
--- cart (its bartender's errands)
+-- the servers' pickups: the kitchen pass's dining side, in front of the lower service lift door
 local PICKUPS = {
 	Pass = { rect = Plan.KITCHEN_PASS, side = "N", gap = C.AisleGap, floor = MAIN },
 	ServiceLift = { rect = serviceDoor, side = "N", gap = C.AisleGap, floor = LOWER },
-	Cart = { at = Plan.CART_BAR_PICKUP, toward = { Plan.CART_BAR_PICKUP[1], Plan.CART_STRIP[4] }, floor = MAIN },
 	-- where a Lift job loads the service lift on 151: in front of its door on the core's west face, the kitchen side
 	LiftLoad = { rect = { Plan.CORE[1], Plan.SVC_DOOR_MAIN[1], Plan.CORE[1], Plan.SVC_DOOR_MAIN[2] }, side = "W",
 		gap = C.AisleGap, floor = MAIN },
 }
+-- the terrace drinks cart (6b2), where Plan has it: its bartender's post behind the counter ({ x, y, yaw }), facing the
+-- way its yaw turns (HouseRules.ahead), and its pickup, facing the post; without them the Cart post is missing
+-- and a roster entry on it is skipped
+if Plan.CART_BAR_POST and Plan.CART_BAR_PICKUP then
+	local post = Plan.CART_BAR_POST
+	POSTS.Cart = { at = post, toward = HouseRules.ahead(post), floor = MAIN }
+	PICKUPS.Cart = { at = Plan.CART_BAR_PICKUP, toward = post, floor = MAIN }
+end
 
 -- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it.
 -- On a side (spec.rect) it is the nearest spot along that side, StandRoom steps from the slot, with room for the path
@@ -1574,14 +1581,19 @@ function Food.foodFloor(g)
 	return if math.abs(z - FLOORS[LOWER].z) < math.abs(z - FLOORS[MAIN].z) then LOWER else nil
 end
 
--- a seated party's order (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf) or its table; no raw meat where
--- there is no grill (decision 30), a drink each instead when that leaves nothing. Nil when it is not seated in an area
+-- a seated party's order (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf), its tablet's place
+-- (FoodBus.placeOf) or its table; no raw meat where there is no grill (decision 30), a drink each instead when that
+-- leaves nothing; at a place with a bar its drinks are the bar's (Food.barPlace). Nil when it is not seated in an area
 function Food.foodSpec(p)
 	local g = p.group
 	if not g or not p.area then
 		return nil
 	end
 	p.grillKey = FoodBus.keyOf and FoodBus.keyOf(g.seats[1]) or nil
+	local placeKey, place = nil, nil
+	if FoodBus.placeOf then
+		placeKey, place = FoodBus.placeOf(g.seats[1])
+	end
 	local items = Kitchen.partyOrder(Food.FOOD, p.size, rng)
 	if not p.grillKey then
 		items.MeatSet = nil
@@ -1589,7 +1601,8 @@ function Food.foodSpec(p)
 			items.Drink = math.ceil(Food.FOOD.PartyOrder.Drink.perGuest * p.size)
 		end
 	end
-	return { owner = p, key = p.grillKey or g.key, zone = p.area, floor = Food.foodFloor(g), items = items }
+	return { owner = p, key = p.grillKey or placeKey or g.key, zone = p.area, floor = Food.foodFloor(g), items = items,
+		place = Food.barPlace(place) }
 end
 
 -- a seated party's order to the kitchen
@@ -2828,8 +2841,9 @@ end
 -- the animation over a server's walk or stand: the tray from the pickup to the table, the tablet while acting
 local function serverAnim(s)
 	local job = s.m.job
-	if s.kitchen then
-		-- a cook and the pass: what they act on, the tray to the lift, else their Work loop as the idle fill
+	if s.kitchen or (s.bar and (s.m.state == "AtPost" or Staff.acting(s.m) == "Plate")) then
+		-- a cook and the pass: what they act on, the tray to the lift, else their Work loop as the idle fill; a
+		-- bartender the same at its post (its Plate is the make); walking a drink out it animates as a server
 		local acting, work = Staff.acting(s.m), C.Work[s.entry.work]
 		if acting == "Plate" and s.plateSince ~= s.m.since then
 			s.plateSince, s.plateAnim = s.m.since, Machine.pick(work.anims, rng)
@@ -2906,6 +2920,7 @@ local function serverStep(s, now)
 	end
 	-- a server acting at a grill table now and then flips a neglected piece there (decision 5)
 	if FoodBus.help and not s.kitchen and s.m.state == "Acting" and s.m.job and s.m.job.kind ~= "Lift"
+		and s.m.job.kind ~= "Plate"
 		and s.helped ~= s.m.since then
 		s.helped = s.m.since
 		local g = s.m.job and Food.jobGroup(s.m.job)
@@ -2927,11 +2942,11 @@ local function serverStep(s, now)
 	s.npc.model:SetAttribute(C.BusyAttribute, if Staff.acting(s.m) ~= nil then true else nil)
 end
 
--- the roles that work the kitchen's line and pass (Kit.Npc.JobRoles' Cook and Plate takers)
+-- the roles that work the kitchen's line and pass (Kit.Npc.JobRoles' Cook and Plate takers but the bars' own)
 Food.KITCHEN_ROLES = {}
 for _, kind in { "Cook", "Plate" } do
 	for role in C.JobRoles[kind] do
-		Food.KITCHEN_ROLES[role] = true
+		Food.KITCHEN_ROLES[role] = role ~= Food.FOOD.Bar.Role or nil
 	end
 end
 
@@ -3036,13 +3051,16 @@ local function staffMain(r, look)
 		return
 	end
 	local e = r.entry
-	if e.role == "Server" or Food.KITCHEN_ROLES[e.role] then
+	-- a bartender whose roster zones cover a bar's lane works the queue there; one with none keeps its work loop
+	local bar = e.role == Food.FOOD.Bar.Role and e.zones ~= nil
+	if e.role == "Server" or Food.KITCHEN_ROLES[e.role] or bar then
 		hold(npc, false)
 		local zones = zoneSet(e.zones or {})
 		if Food.KITCHEN_ROLES[e.role] or e.runner then
 			zones[Food.FOOD.Zone] = true
 		end
 		r.kitchen = Food.KITCHEN_ROLES[e.role]
+		r.bar = bar
 		r.m = Staff.new(r, e.role, zones, os.clock(), Food.FOOD.Slots[e.role], if r.kitchen then nil else Food.FOOD.CarryTrays)
 		r.since = r.m.since
 		local pickup = PICKUPS[e.pickup]
@@ -3151,24 +3169,48 @@ end
 local served = HouseRules.covered(C.Staff)
 
 -- ---------------------------------------------------------------- the food
--- a player's order (FoodBus.order): the seat's table, its area and floor; nil where no server covers it
+-- a place whose bar lane a bartender covers (Kitchen.lane), else nil: an order's place as Kitchen.order takes it, so a
+-- bar with nobody on its lane sends its drinks the kitchen's way
+function Food.barPlace(place)
+	local lane = Kitchen.lane(Food.FOOD, place)
+	return if lane and served[lane] then place else nil
+end
+
+-- a bar ticket's walk: to the seat it was ordered from, in its table's venue when it has one
+function Food.seatGroup(seat, g)
+	return { seats = { seat }, centre = seat.Position, venue = g and g.venue, zone = g and g.zone,
+		key = if g then g.key else seat:GetFullName() }
+end
+
+-- a player's order (FoodBus.order): the seat's table, its area and floor, and the place's bar lane (Food.barPlace) for
+-- what its bar makes; nil when a ticket would have nobody to carry it (no server covers the table, and the bar does not
+-- make it all)
 FoodBus.order = function(spec)
-	for _, g in groups do
-		if table.find(g.seats, spec.seat) then
-			local _, y = planOf(g.centre)
-			local area = HouseRules.area(g.zone, y, C)
-			if not served[area] then
-				return nil
-			end
-			local tickets = Kitchen.order(Food.kitchen, { owner = spec.owner, key = spec.key, zone = area, floor = Food.foodFloor(g),
-				items = spec.items, isPlayer = true, payload = spec.payload }, os.clock())
-			for _, t in tickets do
-				Food.ticketGroup[t.id] = g
-			end
-			return tickets
+	local g = nil
+	for _, group in groups do
+		if table.find(group.seats, spec.seat) then
+			g = group
+			break
 		end
 	end
-	return nil
+	local area = nil
+	if g then
+		local _, y = planOf(g.centre)
+		area = HouseRules.area(g.zone, y, C)
+	end
+	local place = if spec.seat then Food.barPlace(spec.place) else nil
+	for class in spec.items do
+		if not Kitchen.barMakes(Food.FOOD, place, class) and not (area and served[area]) then
+			return nil
+		end
+	end
+	local tickets = Kitchen.order(Food.kitchen, { owner = spec.owner, key = spec.key,
+		zone = area or Kitchen.lane(Food.FOOD, place), floor = g and Food.foodFloor(g), items = spec.items,
+		isPlayer = true, payload = spec.payload, place = place, seat = spec.seat }, os.clock())
+	for _, t in tickets do
+		Food.ticketGroup[t.id] = if t.lane == Food.FOOD.Zone then g else Food.seatGroup(spec.seat, g)
+	end
+	return tickets
 end
 
 -- a player's CHECK (FoodBus.bill): a server brings it to the table, a Bill job at player priority (its act presents

@@ -501,7 +501,7 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   place at the top's north end on the guest edge (a brass
                   pad and the TabletPlace Attachment: tagged
                   DalbitTabletPlace, Place "Cart", Key "Cart_1", its
-                  SeatList the stools' Seats; Kit.TabletPlaces); a gabled
+                  SeatList the stools' Seats; Kit.Food.Table); a gabled
                   black frame on brass shoes with brass collars, the
                   eaves CART_HEADROOM over a standing head, under an
                   oatmeal canopy with valances and a hidden warm light
@@ -4495,8 +4495,8 @@ Tablet place    The jeongja's ordering point (decision 18; 6b2 interfaces
                 item 16): an Attachment TabletPlace on the TeaTable's top,
                 tagged DalbitTabletPlace, with the attributes Place =
                 "Jeongja" and Key = "Jeongja_1" (SG.PAVILION.tablet; the
-                names in Kit.TabletPlaces, which builder2's Kit.Food.Table
-                owns under the same keys), and an ObjectValue Seats naming
+                names in Kit.Food.Table, read by builder2's runtime,
+                Tables.syncPlaces), and an ObjectValue Seats naming
                 its Folder SeatList of ObjectValues to the four cushions'
                 Seats (the trench grills' shape); built by
                 SkyGarden.build, not structural. Its CFrame is the
