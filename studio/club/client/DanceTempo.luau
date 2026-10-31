@@ -9,24 +9,31 @@
 --   DanceTempo.track(player)                    -- the playing track's key (the AudioPlayer's Track) and its seconds
 --                                               -- (Transport.at: from TrackStart on the server clock, or PausedAt);
 --                                               -- nil with no track, the key alone with no start
---   DanceTempo.offset(name, bpm, seconds, downbeat) -- the TimePosition (authored seconds of the loop) to set at
---                                               -- `seconds` into the track so that the loop's beat 0 (its phase)
---                                               -- falls on the track's beats, counted from downbeat; 0 for a name
+--   DanceTempo.offset(name, bpm, seconds, downbeat, speed?) -- the TimePosition (authored seconds of the loop) to set
+--                                               -- at `seconds` into the track so that the loop's beat 0 (its phase)
+--                                               -- falls on the track's beats, counted from downbeat, playing at speed
+--                                               -- (speed(name, bpm) when nil; a lock's when given); 0 for a name
 --                                               -- DanceBeats lacks
 --   DanceTempo.downbeat(cueMap)                 -- the map's first cue time (ClubCues.parse; cues land on
 --                                               -- downbeats), 0 (the track's start) for an empty map
+--   DanceTempo.snap(multiplier)                 -- the nearest of Kit.ClubLife.BeatLocks (the larger on a tie): a
+--                                               -- speed rule's multiple that keeps a move's beats on the track's
+--   DanceTempo.lock(name, bpm, target)          -- speed(name, bpm) * snap(target): the tempo-synced speed times the
+--                                               -- beat-locked multiple nearest target (the DJs' speed rule)
 --   DanceTempo.use(deps)                        -- offline only (the tests): { beats = DanceBeats, cues = ClubCues,
---                                               -- transport = Transport, fold = { min, max }, now = () -> server time }
+--                                               -- transport = Transport, fold = { min, max }, locks = BeatLocks,
+--                                               -- now = () -> server time }
 -- At speed s the loop's beats run at base * s BPM, which is bpm times a power of two, so each of its beats lands on a
 -- beat of the track (half or double time included) once its phase is on one.
 -- In the place its values come from the modules beside it (DanceBeats, ClubCues), ReplicatedStorage.DalbitSound's
--- Transport and ReplicatedStorage.ClubLife's TempoFoldMin and TempoFoldMax (Kit.ClubLife.TempoFold, published by
--- ClubLife), read on first use.
+-- Transport and ReplicatedStorage.ClubLife's TempoFoldMin and TempoFoldMax (Kit.ClubLife.TempoFold) and BeatLocks
+-- (Kit.ClubLife.BeatLocks, comma-joined), published by ClubLife, read on first use.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceTempo. Mirror of studio/club/client/DanceTempo.luau in the project
 -- folder.
 local DanceTempo = {}
 
 local SECONDS_A_MINUTE = 60 -- a BPM's minute
+local TIE = 1e-9 -- two beat locks this close in distance from a multiplier are a tie (float rounding)
 
 export type Beats = { [string]: { period: number, beats: number, phase: number } }
 export type Deps = {
@@ -34,6 +41,7 @@ export type Deps = {
 	cues: { parse: (string?) -> ({ { t: number, kind: string } }, { string }) },
 	transport: { at: (number, number?, number) -> number },
 	fold: { number },
+	locks: { number },
 	now: () -> number,
 }
 
@@ -41,6 +49,14 @@ local deps: Deps? = nil
 
 function DanceTempo.use(d: Deps)
 	deps = d
+end
+
+local function locks(joined: string): { number }
+	local out = {}
+	for _, m in string.split(joined, ",") do
+		table.insert(out, tonumber(m) :: number)
+	end
+	return out
 end
 
 local function get(): Deps
@@ -52,6 +68,7 @@ local function get(): Deps
 			cues = require(script.Parent:WaitForChild("ClubCues")),
 			transport = require(ReplicatedStorage:WaitForChild("DalbitSound"):WaitForChild("Transport")),
 			fold = { life:GetAttribute("TempoFoldMin"), life:GetAttribute("TempoFoldMax") },
+			locks = locks(life:GetAttribute("BeatLocks")),
 			now = function()
 				return workspace:GetServerTimeNow()
 			end,
@@ -97,17 +114,32 @@ function DanceTempo.track(player: Instance): (string?, number?)
 	return key, d.transport.at(if type(start) == "number" then start else 0, paused, d.now())
 end
 
-function DanceTempo.offset(name: string, bpm: number?, seconds: number, downbeat: number): number
+function DanceTempo.offset(name: string, bpm: number?, seconds: number, downbeat: number, speed: number?): number
 	local b = get().beats[name]
 	if not b then
 		return 0
 	end
-	return ((seconds - downbeat) * DanceTempo.speed(name, bpm) + b.phase) % b.period
+	return ((seconds - downbeat) * (speed or DanceTempo.speed(name, bpm)) + b.phase) % b.period
 end
 
 function DanceTempo.downbeat(cueMap: string?): number
 	local cues = get().cues.parse(cueMap)
 	return if cues[1] then cues[1].t else 0
+end
+
+function DanceTempo.snap(multiplier: number): number
+	local best, gap = nil, math.huge
+	for _, m in get().locks do
+		local d = math.abs(m - multiplier)
+		if d < gap - TIE or (d <= gap + TIE and best and m > best) then
+			best, gap = m, d
+		end
+	end
+	return best or 1 -- no locks: the multiplier leaves the speed as it is
+end
+
+function DanceTempo.lock(name: string, bpm: number?, target: number): number
+	return DanceTempo.speed(name, bpm) * DanceTempo.snap(target)
 end
 
 return DanceTempo

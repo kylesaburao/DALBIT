@@ -30,7 +30,8 @@
 -- after a drop (PhraseBeats beats at the track's tempo; a track with no tempo has no boost) the hard share is lifted
 -- by DropLift, and every free dancer draws again at the drop.
 -- Tempo: every move plays at DanceTempo.speed for the track's tempo (Kit.ClubLife.Tempo; none, speed 1) from
--- DanceTempo.offset, so its beat 0 lands on the track's beat grid, counted from its cue map's first cue.
+-- DanceTempo.offset, so its beat 0 lands on the track's beat grid, counted from its cue map's first cue. A DJ (an npc
+-- with a role) plays at DanceTempo.lock with env.djSpeed's target: that speed times the nearest beat lock.
 -- Moments: on a peak, in the event always, else at MomentChance: every free clubber and a share drawn in MomentShare
 -- of the other free dancers (free: not hype DJs, dancing their move, in no moment or pair) play the kind of track's
 -- Moment move from the beat for MomentBeats of the track's beats (the move's own beats with no tempo), then go back to
@@ -45,7 +46,8 @@
 -- -> seconds, music () -> (track key?, seconds?), eventOn () -> boolean, setAction (npc, track) (NpcBody's), load
 -- (npc, name) -> track? (a move ClubLife's loadDances does not load: the pair's partner), flat (npc) -> (x, z), moving (npc)
 -- -> boolean, facing (npc) -> rotation, setFacing (npc, rotation), toward (npc, other) -> rotation, sticks (npc) ->
--- remover. An npc is NpcBody's record (dances, action, model, role); its state here is npc.club.
+-- remover, and optionally djSpeed (npc) -> a DJ's speed target (1 without it). An npc is NpcBody's record (dances,
+-- action, model, role); its state here is npc.club.
 -- ModuleScript at ServerScriptService.DalbitClub.ClubDance. Mirror of studio/club/ClubDance.luau in the project folder.
 local ClubDance = {}
 
@@ -148,11 +150,12 @@ function Crowd:perform(npc, name, offset)
 	env.setAction(npc, t)
 	if t then
 		local key, bpm, seconds = self:music()
-		t:AdjustSpeed(env.tempo.speed(name, bpm))
+		local speed = env.tempo.lock(name, bpm, if npc.role and env.djSpeed then env.djSpeed(npc) else 1)
+		t:AdjustSpeed(speed)
 		if offset then
 			t.TimePosition = offset
 		elseif seconds then
-			t.TimePosition = env.tempo.offset(name, bpm, seconds, self:downbeat(key))
+			t.TimePosition = env.tempo.offset(name, bpm, seconds, self:downbeat(key), speed)
 		end
 	end
 	if s.sticks and not (t and name == C.StickMove) then
