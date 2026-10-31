@@ -30,3 +30,16 @@ against them in its offline tests.
    time of the last sip or bite; its change interrupts the dance move). The held model is
    welded under the character as a Model named "Held".
 7. Animations: 6b2's in studio/anim/out/Celeb, 6b1's in Food.
+
+# 6b2 interfaces with 6c (agreed with builder5, 2026-10-31)
+
+8. Star ids: Kit.Celeb.Stars is keyed by stable ids, never display names: han_seoah,
+   oda_ryu, glitch_moon, lena_kwon, hexa, mara_jung, and UNBROKEN's members unbroken_gaeul,
+   unbroken_ira, unbroken_haneul, unbroken_kaede, unbroken_suzu (11 cards, decision 62).
+   Each entry carries its display name; the album keys on the id.
+9. Card granted: ServerStorage.DalbitCeleb.CardGranted, a BindableEvent fired on the server
+   with (player, starId) once per player and star per session, when the autograph card is
+   given. 6b2 keeps the session's cards as the player attribute Card_<starId> (true) and
+   holds the card model through the held-item attributes (HeldKind "Card"). To restore from
+   the album on join, 6c calls Celeb.grant(player, starId, { restore = true }) (sets the
+   attribute without firing CardGranted).
