@@ -60,6 +60,7 @@ script = { Parent = { Plan = "./Plan" } }
 
 local HouseLookData = require("../HouseLookData")
 local ClubLookData = require("../../club/ClubLookData")
+local ClubberLookData = require("../../club/ClubberLookData")
 local ClubSpots = require("../ClubSpots")
 local Garments = require("../Garments")
 local SeatPrompt = require("../SeatPrompt")
@@ -127,6 +128,7 @@ local GARMENT_ENTRIES = {
 	ChefFront = { "Cloth", "ChefWhite", "ChefButton" },
 	Waistcoat = { "Cloth", "Waistcoat", "WaistcoatButton" },
 	Harness = { "Harness", "HarnessRing", "HarnessFit" },
+	Chain = { "Chain", "ChainFit" },
 }
 -- a work animation with no id is standing still (Kit.Npc.Work's comment)
 local STILL = { Idle = true }
@@ -397,8 +399,24 @@ test("the look pools cover their wearers at the Normal crowd: no twins among the
 	truthy(#ClubLookData.EVENT_LOOKS >= CL.VipDancers, `{#ClubLookData.EVENT_LOOKS} event looks for VipDancers {CL.VipDancers}`)
 end)
 
-test("every garment in ClubLookData's looks is a Garments kind", function()
-	for _, pool in { ClubLookData.LOOKS, ClubLookData.EVENT_LOOKS } do
+test("Kit.Npc.Garments.ChainFit has every fraction Garments.chain reads, the point under the collar", function()
+	local fit = N.Garments.ChainFit
+	for _, key in { "Link", "Thick", "Standoff", "NeckX", "Collar", "Point", "Pendant" } do
+		truthy(type(fit[key]) == "number" and fit[key] > 0, "Kit.Npc.Garments.ChainFit." .. key)
+	end
+	truthy(fit.Collar <= 1 and fit.Point < fit.Collar, "ChainFit: the V's point under the collar, inside the part")
+	truthy(fit.Links >= 1 and fit.Links == math.floor(fit.Links), "ChainFit.Links: a whole number of links")
+end)
+
+test("the clubber looks cover their share of the pit: no twins among Kit.ClubLife.ClubberShare of Dancers", function()
+	truthy(type(CL.ClubberShare) == "number" and CL.ClubberShare > 0 and CL.ClubberShare < 1,
+		`Kit.ClubLife.ClubberShare {CL.ClubberShare}: a share of the crowd`)
+	local wearers = math.ceil(CL.ClubberShare * CL.Dancers)
+	truthy(#ClubberLookData.LOOKS >= wearers, `{#ClubberLookData.LOOKS} clubber looks for {wearers} clubbers`)
+end)
+
+test("every garment in ClubLookData's and ClubberLookData's looks is a Garments kind", function()
+	for _, pool in { ClubLookData.LOOKS, ClubLookData.EVENT_LOOKS, ClubberLookData.LOOKS } do
 		for _, look in pool do
 			for _, kind in look.garments do
 				truthy(Garments.KINDS[kind], look.name .. " wears garment '" .. tostring(kind) .. "', not in Garments.KINDS")

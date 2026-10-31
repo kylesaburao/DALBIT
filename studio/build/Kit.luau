@@ -5102,6 +5102,9 @@ Kit.ClubLife = {
 	-- the crowd (ClubLife, on the server)
 	Dancers = 16,               -- the club's dancers: the user's dancer looks (twice as many women as men), each worn
 	                            -- once before any twice, each presentation keeping its share (HouseRules.roster)
+	ClubberShare = 1 / 3,       -- the experienced clubbers' share of the ECLIPSE crowd (brief 18 item 25: about a third,
+	                            -- mixed with the upscale looks), in ClubberLookData.LOOKS' looks: for the clubbers'
+	                            -- behaviour in ClubLife
 	NpcScale = 1.2,             -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
 	DanceTime = { 120, 240 },   -- seconds per dance stint (the user: 2 to 4 minutes)
 	SitTime = { 60, 120 },      -- seconds per sit (the user: 1 to 2 minutes)
@@ -6507,9 +6510,10 @@ Kit.Npc = {
 	WallaModel = "Sound.Sound_%s", -- a walla zone's model under the Building (Build's Systems.Sound names)
 	WallaAttribute = "WallaLevel", -- the attribute 5d's walla reads
 	-- the Part garments (studio/npc/Garments.luau: the uniforms' apron, chef coat front and waistcoat, the user's round
-	-- 4, Q14; the club looks' harness, 5q), dressed by HouseLooks.build and ClubLooks.build: the cloth's material, then
-	-- each piece's colour as a Palette entry (a cloth piece takes the entry's colour in Cloth; a button, a harness strap
-	-- and its ring the entry's material and colour). Their sizes are Garments' fractions of the rig's own parts.
+	-- 4, Q14; the club looks' harness and the experienced clubbers' chain, 5q), dressed by HouseLooks.build and
+	-- ClubLooks.build: the cloth's material, then each piece's colour as a Palette entry (a cloth piece takes the entry's
+	-- colour in Cloth; a button, a harness strap and its ring, and the chain's links and pendant the entry's material and
+	-- colour). Their sizes are Garments' fractions of the rig's own parts.
 	Garments = {
 		Cloth = M.Fabric,              -- cloth reads as cloth, whatever finish the colour's Palette entry has
 		Apron = Kit.Palette.Charcoal,  -- HWA front of house's long apron (round 2): charcoal over the black uniform
@@ -6531,6 +6535,19 @@ Kit.Npc = {
 			Shoulder = 0.86,  -- where the straps cross the shoulder's top, below the part's top (the neck's base)
 			Chest = 0.66,     -- the chest strap's centre
 			Ring = 0.12,      -- the ring's width
+		},
+		Chain = Kit.Palette.Stainless, -- the experienced clubbers' neck chain and its pendant: brushed steel
+		-- the chain's fit (Garments.chain), as fractions of UpperTorso: heights from its bottom, widths of its width,
+		-- depths of its depth
+		ChainFit = {
+			Link = 0.035,     -- a link's width: a fine chain, subtle at a distance
+			Thick = 0.5,      -- a link's thickness, of its own width
+			Standoff = 0.04,  -- off the top under it, as the harness's straps
+			NeckX = 0.2,      -- the collar points each side of the centre: round the neck's base
+			Collar = 0.95,    -- where the chain crosses the shoulders' top, just under the part's top
+			Point = 0.62,     -- the V's point on the sternum, where the pendant hangs
+			Links = 3,        -- links each side of the V, alternately flat and on edge
+			Pendant = 0.07,   -- the pendant disc's width
 		},
 	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
