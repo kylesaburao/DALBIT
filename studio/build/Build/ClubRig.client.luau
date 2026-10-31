@@ -91,6 +91,7 @@ local Players = game:GetService("Players")
 
 local ClubCues = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubCues"))
 local raveBus = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubRave")).bus -- rave hook
+local raveSlew = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubRave")).slew -- rave hook
 
 local TURN = 2 * math.pi -- a full turn, in radians
 local rig = script.Parent
@@ -425,9 +426,10 @@ RunService.RenderStepped:Connect(function(dt)
 	-- each head and par white where the bus says so, else the room's colour;
 	local cones = looping and raveBus and raveBus.active and raveBus or nil
 	-- with them the heads aim where RaveRig aims them at its speed, their cones open as it says; through a special
-	-- moment and its ease (ClubRave.moment) they ease toward the aim over the bus's ease time, the aim the bus's blend of
-	-- the way from this script's own scan target to the bus's; with reduce motion they move at most the CalmSpeed of
-	-- their speeds
+	-- moment and its ease (ClubRave.moment) the aim is the bus's blend of the way from this script's own scan target to
+	-- the bus's, and each head moves by ClubRave.slew (at the bus's speed share of its caps, its speed changing at most
+	-- the bus's accel), its speed kept every frame so a moment starts from the head's own motion; with reduce motion
+	-- they move at most the CalmSpeed of their speeds
 	local calmCap = calm and life and life:GetAttribute("RaveCone_CalmSpeed") or nil
 	-- ---- rave hook (end) ----
 	local holdDrops, holdPeaks = false, false
@@ -533,7 +535,6 @@ RunService.RenderStepped:Connect(function(dt)
 	local speed = steady and 1 or speedMin + (1 - speedMin) * move
 	local spread = spreadMin + (1 - spreadMin) * energy
 	local ease = 1 - math.exp(-dt / headEase)
-	if cones and cones.ease then ease = 1 - math.exp(-dt / cones.ease) end -- rave hook
 	table.clear(parts)
 	table.clear(frames)
 	local headFlash = headFlash * raveBoost -- rave hook
@@ -568,8 +569,17 @@ RunService.RenderStepped:Connect(function(dt)
 			local vp, vt = panSpeed * speed * dt, tiltSpeed * speed * dt
 			if cones and cones.speed then vp, vt = panSpeed * cones.speed * dt, tiltSpeed * cones.speed * dt end -- rave hook
 			if calmCap then vp, vt = math.min(vp, panSpeed * calmCap * dt), math.min(vt, tiltSpeed * calmCap * dt) end -- rave hook
+			local phi0, theta0 = e.phi, e.theta -- rave hook
 			e.phi = wrap(e.phi + math.clamp(wrap(phi - e.phi) * ease, -vp, vp))
 			e.theta += math.clamp((theta - e.theta) * ease, -vt, vt)
+			if cones and cones.accel then -- rave hook
+				local dp, dq -- rave hook
+				dp, e.panVel = raveSlew(wrap(phi - phi0), e.panVel or 0, panSpeed * cones.speed, cones.accel, dt) -- rave hook
+				dq, e.tiltVel = raveSlew(theta - theta0, e.tiltVel or 0, tiltSpeed * cones.speed, cones.accel, dt) -- rave hook
+				e.phi, e.theta = wrap(phi0 + dp), theta0 + dq -- rave hook
+			elseif dt > 0 then -- rave hook
+				e.panVel, e.tiltVel = wrap(e.phi - phi0) / dt, (e.theta - theta0) / dt -- rave hook
+			end -- rave hook
 		end
 		local panCF = e.panRest * CFrame.Angles(0, e.phi, 0)
 		local tiltCF = panCF * e.tiltOff * CFrame.Angles(e.theta, 0, 0)

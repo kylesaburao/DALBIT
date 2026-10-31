@@ -74,18 +74,18 @@ local CONES = {
 	Enabled = true, Mirror = false, GroupMin = 1, GroupMax = 2, BreakPeak = 0.5, SwellPeak = 0.75, Aim = true, Shaft = 0.8, Glow = 0.12, Open = 1, Air = 0.5, Down = 0.25, HitBeats = 1, GapBeats = 1, Seed = 1009,
 	CapMode = "Rig", VipJoin = true, CalmSpeed = 0.25, ChaseSteps = 4, SlamBeats = 1, RampCurve = 2, DjAccentBeats = 2,
 	DjBrightness = 1, MomentPhrases = 1, MomentEaseBeats = 8, MomentEventChance = 0.25, MomentShapes = "circle,fan,eight",
-	MomentLapBeats = 2, MomentRing = 1.25, MomentChain = 0.25, MomentBase = 0.25, MomentPulse = 1, MomentEase = 0.05,
-	MomentSpeed = 10, MomentForce = "RaveMoment",
+	MomentRing = 1.25, MomentChain = 0.25, MomentBase = 0.25, MomentPulse = 1, MomentPanSpeed = 360,
+	MomentTiltSpeed = 270, MomentAccel = 1800, MomentBlackBeats = 0.5, MomentSpeed = 3, MomentForce = "RaveMoment",
 	Levels = {
 		Club = { Looks = "fan,scan,stabs,chase,cross", LookBars = 8, Step = 2, Decay = 0.4, Peak = 0.6, Density = 0.35,
 			Cap = 0.35, SweepBeats = 16, SnapBeats = 4, Speed = 0.5,
-			Fill = 0.7, Kick = 0.25, ChaseKick = 0.4, PulseBeats = 0.5, DjFloor = 0.6 },
+			Fill = 0.7, Kick = 0.25, ChaseKick = 0.4, PulseBeats = 0.5, DjFloor = 0.6, MomentPace = 0.5 },
 		Rave = { Looks = "stabs,cross,alternate,scan,chase,fan", LookBars = 8, Step = 1, Decay = 0.25, Peak = 1,
 			Density = 0.5, Cap = 0.5, SweepBeats = 8, SnapBeats = 2, Speed = 0.8,
-			Fill = 0.45, Kick = 0.5, ChaseKick = 0.8, PulseBeats = 0.4, DjFloor = 0.5 },
+			Fill = 0.45, Kick = 0.5, ChaseKick = 0.8, PulseBeats = 0.4, DjFloor = 0.5, MomentPace = 1 },
 		Event = { Looks = "stabs,chase,cross,alternate,fan,scan", LookBars = 8, Step = 0.5, Decay = 0.2, Peak = 1,
 			Density = 0.75, Cap = 0.75, SweepBeats = 4, SnapBeats = 1, Speed = 1,
-			Fill = 0.25, Kick = 0.6, ChaseKick = 1, PulseBeats = 0.35, DjFloor = 0.4 },
+			Fill = 0.25, Kick = 0.6, ChaseKick = 1, PulseBeats = 0.35, DjFloor = 0.4, MomentPace = 1 },
 	},
 }
 local function attrsOf(): { [string]: any }
@@ -1024,16 +1024,31 @@ local MOMENT_CUES = ClubCues.parse(table.concat(MOMENT_MAP, ", "))
 local MC = P.cones
 local MOMENT_LEN = MC.MomentPhrases * P.PhraseBeats
 local MOMENT_SPAN = (MOMENT_LEN + MC.MomentEaseBeats) * BEAT
--- the cones' state at pos on CUES at `level`, age beats into a moment of `shape`
-local function momentAt(pos: number, level: string, age: number?, shape: string?): { [string]: any }
+-- the test's own rig: the pit's half-sizes across and along it, the heads' height over its floor, and the heads (each
+-- its bearing, a share of a turn, and its distance from the pit's middle in plan) as the halo hangs them, its inner
+-- ring at 8 studs, its outer ring and floods at 15
+local SX, SZ, HEAD_H = 19, 36, 14
+local HEADS = {}
+for _, q in { { 8, { 45, 135, 225, 315 } }, { 15, { 0, 22.5, 90, 157.5, 180, 202.5, 270, 337.5 } } } do
+	for _, deg in q[2] do
+		table.insert(HEADS, { a = deg / 360, r = q[1] })
+	end
+end
+local REACH = 15
+local RING = MC.MomentRing * math.min(SX, SZ)
+local FACTOR = RING / (RING - REACH)
+-- the cones' state at pos on CUES at `level`, age beats into a moment of `shape`, on parameters Q (P by default)
+local function momentAt(pos: number, level: string, age: number?, shape: string?, Q: any?): { [string]: any }
 	local st = conesAt(pos, level)
-	ClubRave.moment(st, P, NC, age, shape, FASTEST)
+	ClubRave.moment(st, Q or P, NC, age, shape, FASTEST, FACTOR)
 	return st
 end
 -- the bearings of NC heads evenly round the rig
 local function bearing(k: number): number
 	return (k - 1) / NC
 end
+-- a lap at Rave at BEAT on the test's rig
+local LAP = ClubRave.momentLap(MC, MC.levels.Rave, BEAT, FACTOR)
 
 test("moments: on peak drops only, and at Event some other drops too (never inside one); none under Normal", function()
 	local peaks = 0
@@ -1099,41 +1114,126 @@ test("moments: a moment lasts its phrases, every cone on; then the blend eases b
 		last = st.momentBlend
 		age += dt
 	end
-	truthy(momentAt(50, "Rave", -1, ClubRave.FAN).momentBlend == nil, "a moment before its drop")
+	truthy(momentAt(50, "Rave", -ClubRave.momentLead(MC) - 1, ClubRave.FAN).momentBlend == nil, "a moment before its lead")
 	-- the aim ClubRig follows, its scan target blended toward the shape's, moves at most the shape's or the blend's rate
 	truthy(string.find(rigSrc, "target:Lerp(cones.aim[e.index], cones.blend or 1)", 1, true)
-		and string.find(rigSrc, "if cones and cones.ease then ease = 1 - math.exp(-dt / cones.ease) end -- rave hook", 1, true),
-		"ClubRig: the hook's blend and ease")
+		and string.find(rigSrc, "raveSlew(wrap(phi - phi0), e.panVel or 0, panSpeed * cones.speed, cones.accel, dt)", 1, true)
+		and string.find(rigSrc, "raveSlew(theta - theta0, e.tiltVel or 0, tiltSpeed * cones.speed, cones.accel, dt)", 1, true),
+		"ClubRig: the hook's blend and slew")
 end)
 
-test("moments: the circle's aims on a ring, each head out on its bearing, spinning a lap each MomentLapBeats", function()
-	local rate = 2 * math.pi / MC.MomentLapBeats
+test("moments: the circle a true circle on the pit's short half, each head out on its bearing, a lap each momentLap", function()
+	local rate = 2 * math.pi / LAP
 	for k = 1, NC do
 		local a = bearing(k)
-		local x0, z0 = ClubRave.momentAim(MC, ClubRave.CIRCLE, 0, a)
+		local x0, z0 = ClubRave.momentAim(MC, ClubRave.CIRCLE, 0, a, LAP, SX, SZ)
 		near(math.atan2(-z0, x0) % (2 * math.pi), a * 2 * math.pi % (2 * math.pi), "head " .. k .. " not on its bearing")
 		local age, dt = 0, 1 / 16
 		while age < MOMENT_LEN do
-			local x, z = ClubRave.momentAim(MC, ClubRave.CIRCLE, age, a)
-			local x1, z1 = ClubRave.momentAim(MC, ClubRave.CIRCLE, age + dt, a)
-			near(math.sqrt(x * x + z * z), MC.MomentRing, "off the ring")
+			local x, z = ClubRave.momentAim(MC, ClubRave.CIRCLE, age, a, LAP, SX, SZ)
+			local x1, z1 = ClubRave.momentAim(MC, ClubRave.CIRCLE, age + dt, a, LAP, SX, SZ)
+			near(math.sqrt(x * x + z * z), MC.MomentRing * math.min(SX, SZ), "off the circle")
 			local turn = (math.atan2(-z1, x1) - math.atan2(-z, x)) % (2 * math.pi)
-			near(turn, rate * dt, "not a lap each MomentLapBeats")
+			near(turn, rate * dt, "not a lap each momentLap")
 			age += dt
 		end
 	end
-	truthy(MC.MomentLapBeats <= 2, "the circle slower than a lap every two beats")
+end)
+
+test("moments: the lap the fewest whole beats the cap allows; Club's twice Rave's, Event's Rave's", function()
+	local club = ClubRave.momentLap(MC, MC.levels.Club, BEAT, FACTOR)
+	local event = ClubRave.momentLap(MC, MC.levels.Event, BEAT, FACTOR)
+	near(club, 2 * LAP, "Club's lap not twice Rave's")
+	near(event, LAP, "Event's lap not Rave's")
+	truthy(LAP % 1 == 0, "Rave's lap not whole beats")
+	-- the nearest-turning head's pan at the lap within the cap, a beat less over it
+	truthy(360 * FACTOR / (LAP * BEAT) <= MC.MomentPanSpeed + 1e-9, "the lap's turn over MomentPanSpeed")
+	truthy(360 * FACTOR / ((LAP - 1) * BEAT) > MC.MomentPanSpeed, "a beat faster lap still under the cap")
+end)
+
+-- each head's pan (in plan, from +X) and tilt (from straight down) toward an aim offset (x, z) from the pit's middle
+-- at Air of its height
+local function angles(h, x: number, z: number): (number, number)
+	local hx, hz = h.r * math.cos(2 * math.pi * h.a), -h.r * math.sin(2 * math.pi * h.a)
+	local dx, dz = x - hx, z - hz
+	return math.atan2(dz, dx), math.atan2(math.sqrt(dx * dx + dz * dz), HEAD_H * (1 - MC.Air))
+end
+local function wrapTurn(x: number): number
+	return (x + math.pi) % (2 * math.pi) - math.pi
+end
+
+test("moments: every head within MomentPanSpeed and MomentTiltSpeed, its speed changing within MomentAccel", function()
+	local dt = 1 / 60
+	local panCap, tiltCap, accel = math.rad(MC.MomentPanSpeed), math.rad(MC.MomentTiltSpeed), math.rad(MC.MomentAccel)
+	local lead = ClubRave.momentLead(MC)
+	local fastestTarget = 0
+	for _, level in { "Club", "Rave" } do
+		local lap = ClubRave.momentLap(MC, MC.levels[level], BEAT, FACTOR)
+		for _, shape in MC.momentShapes do
+			for hi, h in HEADS do
+				-- the head starts still, pointing straight out, and follows the moment from its lead
+				local pan, tilt, vp, vt = 2 * math.pi * h.a, 0, 0, 0
+				local age, lastTarget = -lead, nil
+				while age < MOMENT_LEN do
+					local x, z = ClubRave.momentAim(MC, shape, math.max(age, 0), h.a, lap, SX, SZ)
+					local tp, tt = angles(h, x, z)
+					if shape == ClubRave.CIRCLE and lastTarget then
+						fastestTarget = math.max(fastestTarget, math.abs(wrapTurn(tp - lastTarget)) / dt)
+					end
+					lastTarget = tp
+					local dp, dq, vp2, vt2
+					dp, vp2 = ClubRave.slew(wrapTurn(tp - pan), vp, panCap, accel, dt)
+					dq, vt2 = ClubRave.slew(tt - tilt, vt, tiltCap, accel, dt)
+					local where = level .. " " .. shape .. " head " .. hi .. " at " .. age
+					truthy(math.abs(vp2) <= panCap + 1e-9 and math.abs(vt2) <= tiltCap + 1e-9, where .. ": over the speed cap")
+					truthy(math.abs(vp2 - vp) <= accel * dt + 1e-9 and math.abs(vt2 - vt) <= accel * dt + 1e-9,
+						where .. ": over the acceleration limit")
+					pan, tilt, vp, vt = pan + dp, tilt + dq, vp2, vt2
+					age += dt / BEAT
+				end
+			end
+		end
+	end
+	-- the circle itself asks no head to turn faster than the cap (its lap from the cap)
+	truthy(fastestTarget <= panCap * (1 + 1e-3), "the circle turns a head over MomentPanSpeed: " .. math.deg(fastestTarget))
+end)
+
+test("moments: dark from the gap beat until the drop, the heads already in the shape; lit in it on the drop", function()
+	local lead = ClubRave.momentLead(MC)
+	near(lead, MC.GapBeats, "the lead not the gap beat")
+	for _, age in { -lead + 1e-6, -lead / 2, -1e-6 } do
+		local st = momentAt(50, "Rave", age, ClubRave.CIRCLE)
+		truthy(st.momentBlend == 1 and st.momentAge == 0 and not st.momentOn, "not moving into the shape at " .. age)
+		for k = 1, NC do
+			truthy(st.coneG[k] == 0 and not st.coneOn[k], "a beam lit before the drop at " .. age)
+		end
+	end
+	truthy(momentAt(50, "Rave", -lead - 1e-6, ClubRave.CIRCLE).momentBlend == nil, "moving before the lead")
+	local st = momentAt(50, "Rave", 0, ClubRave.CIRCLE)
+	truthy(st.momentOn and st.momentAge == 0, "not lit on the drop")
+	for k = 1, NC do
+		truthy(st.coneOn[k] and st.coneG[k] >= MC.MomentBase, "a beam dark on the drop")
+	end
+	-- a drop with no gap beat: dark over the last MomentBlackBeats
+	local attrs = attrsOf()
+	attrs[ClubRave.CONE_PREFIX .. "GapBeats"] = 0
+	local Q = assert(ClubRave.params(attrs))
+	near(ClubRave.momentLead(Q.cones), MC.MomentBlackBeats, "no gap: the lead not MomentBlackBeats")
+	local black = momentAt(50, "Rave", -MC.MomentBlackBeats / 2, ClubRave.FAN, Q)
+	truthy(black.momentBlend == 1 and black.coneG[1] == 0, "no gap: not moving in black")
+	truthy(momentAt(50, "Rave", -MC.MomentBlackBeats - 1e-6, ClubRave.FAN, Q).momentBlend == nil,
+		"no gap: moving before the last half beat")
 end)
 
 test("moments: the fan sweeps the pit's length one head after another across it, and back the other way", function()
 	-- the age each head's sweep crosses the pit's middle going and coming back, in the first lap
 	local function crossings(k: number): (number, number)
-		local go, back, age, dt = nil, nil, 0, MC.MomentLapBeats / 512
-		local _, last = ClubRave.momentAim(MC, ClubRave.FAN, 0, bearing(k))
-		while age < MC.MomentLapBeats do
+		local go, back, age, dt = nil, nil, 0, LAP / 512
+		local _, last = ClubRave.momentAim(MC, ClubRave.FAN, 0, bearing(k), LAP, SX, SZ)
+		while age < LAP do
 			age += dt
-			local _, z = ClubRave.momentAim(MC, ClubRave.FAN, age, bearing(k))
-			truthy(math.abs(z - last) < MC.MomentRing, "head " .. k .. " jumps at " .. age)
+			local _, z = ClubRave.momentAim(MC, ClubRave.FAN, age, bearing(k), LAP, SX, SZ)
+			truthy(math.abs(z - last) < MC.MomentRing * SZ, "head " .. k .. " jumps at " .. age)
 			if last < 0 and z >= 0 then
 				go = go or age
 			elseif last >= 0 and z < 0 then
@@ -1145,7 +1245,7 @@ test("moments: the fan sweeps the pit's length one head after another across it,
 	end
 	local order = {}
 	for k = 1, NC do
-		local x = ClubRave.momentAim(MC, ClubRave.FAN, 0, bearing(k))
+		local x = ClubRave.momentAim(MC, ClubRave.FAN, 0, bearing(k), LAP, SX, SZ)
 		local go, back = crossings(k)
 		truthy(go and back and back > go, "head " .. k .. " not there and back in a lap")
 		table.insert(order, { x = x, go = go, back = back })
@@ -1161,18 +1261,18 @@ test("moments: the fan sweeps the pit's length one head after another across it,
 	end
 end)
 
-test("moments: the figure eight passes through the pit's middle and swings to both ends", function()
+test("moments: the figure eight passes through the pit's middle and swings to both ends of its length", function()
 	for k = 1, NC do
 		local closest, lo, hi, age = math.huge, 0, 0, 0
-		while age < MC.MomentLapBeats do
-			local x, z = ClubRave.momentAim(MC, ClubRave.EIGHT, age, bearing(k))
+		while age < LAP do
+			local x, z = ClubRave.momentAim(MC, ClubRave.EIGHT, age, bearing(k), LAP, SX, SZ)
 			closest = math.min(closest, math.sqrt(x * x + z * z))
 			lo, hi = math.min(lo, z), math.max(hi, z)
-			age += MC.MomentLapBeats / 1024
+			age += LAP / 1024
 		end
-		truthy(closest < MC.MomentRing / 64, "head " .. k .. " never crosses the middle")
-		truthy(math.abs(lo + MC.MomentRing) < MC.MomentRing / 64, "one loop short")
-		truthy(math.abs(hi - MC.MomentRing) < MC.MomentRing / 64, "the other loop short")
+		local far = MC.MomentRing * SZ
+		truthy(closest < far / 64, "head " .. k .. " never crosses the middle")
+		truthy(math.abs(lo + far) < far / 64 and math.abs(hi - far) < far / 64, "a loop short of the pit's ends")
 	end
 end)
 
@@ -1198,11 +1298,11 @@ test("moments: every cone on through one, pulsing to the flash peak each beat un
 	-- a pulse at most FlashMaxRate a second: at a beat faster than the cap the pulses come every other beat
 	local st = conesAt(50, "Event")
 	st.beatLen = FASTEST / 2
-	ClubRave.moment(st, P, NC, 1, ClubRave.CIRCLE, FASTEST)
+	ClubRave.moment(st, P, NC, 1, ClubRave.CIRCLE, FASTEST, FACTOR)
 	local fast = {}
 	for _, b in { 0, 1 } do
 		st.b = math.floor(st.b / 4) * 4 + b
-		ClubRave.moment(st, P, NC, 1, ClubRave.CIRCLE, FASTEST)
+		ClubRave.moment(st, P, NC, 1, ClubRave.CIRCLE, FASTEST, FACTOR)
 		fast[b] = st.coneG[1]
 	end
 	truthy(math.abs(fast[0] - st.conePeak) < 1e-9 and fast[1] < st.conePeak, "a pulse each beat over the cap")
@@ -1220,12 +1320,12 @@ end)
 -- the Kit's own rave values
 local KP = assert(ClubRave.params(CLIENT))
 
-test("Kit's moments: the cones aim only in a moment (Aim off); the moment's speed turns a lap at the fastest beat", function()
+test("Kit's moments: the cones aim only in a moment (Aim off); the moment's speed share the real fixture's caps", function()
 	local KC = KP.cones
 	truthy(KC.Aim == false, "Kit.ClubLife.Rave.Cones.Aim: on")
-	truthy(KC.MomentSpeed * Kit.Detail.HEAD_PAN_SPEED >= 360 * Kit.Detail.FLASH_MAX_RATE / KC.MomentLapBeats,
-		"MomentSpeed: under a lap at the fastest beat")
-	truthy(KC.MomentEase < Kit.Detail.HEAD_EASE and KC.MomentBase > KC.Glow, "the moment's ease or base")
+	near(KC.MomentSpeed * Kit.Detail.HEAD_PAN_SPEED, KC.MomentPanSpeed, "MomentSpeed: not MomentPanSpeed over the pan cap")
+	truthy(KC.MomentSpeed * Kit.Detail.HEAD_TILT_SPEED <= KC.MomentTiltSpeed + 1e-9, "MomentSpeed: over MomentTiltSpeed")
+	truthy(KC.MomentBase > KC.Glow, "the moment's base under the glow")
 	local peaks = 0
 	for name, map in CLIENT do
 		if string.sub(name, 1, 7) == "CueMap_" and map ~= "" then
