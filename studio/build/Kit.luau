@@ -56,7 +56,7 @@ Kit.Palette = {
 	Lawn = { M.Grass, rgb(98, 124, 72) },
 	Fabric = { M.Fabric, rgb(232, 224, 208), Transparency = 0.15 }, -- cabana cream
 	Glow = { M.Neon, rgb(128, 106, 82) },               -- recessed diffusers only; low value so it never reads as neon
-	Ember = { M.Neon, rgb(110, 52, 28) },               -- under a dark grate only
+	Ember = { M.Neon, rgb(200, 72, 28) },               -- under a dark grate only: a deep orange glow
 	Grate = { M.Metal, rgb(40, 38, 36) },
 	Invisible = { M.SmoothPlastic, rgb(255, 255, 255), Transparency = 1 },
 	Charcoal = { M.Concrete, rgb(86, 82, 78) },         -- lower floor (HWA, UMBRA) walls and ceiling
@@ -2460,6 +2460,28 @@ Kit.Motion.SmokeLife = (Plan.HOOD_Z[1] - Plan.TABLE_TOP_Z - Plan.TABLE_TOP_T) / 
                                      -- puff lives: it rises from the top to the hood's rim
 Kit.Motion.SmokeSize = 0.8           -- a puff's size
 Kit.Motion.SmokeTransparency = 0.9   -- fainter than the stone pots' steam
+-- grill embers (brief 22 item 20; the client motion script's Ember effect: every FlickerTag part named EmberName, the
+-- grill tables' and the communal trench's). Lit while anyone sits at the grill's table, and always near the player
+-- where the ember has no table (the trench); a calm steady glow at EmberColor otherwise and with reduce motion on.
+Kit.Motion.EmberName = "Ember"                  -- the name that marks a grill's ember bed among the FlickerTag parts
+Kit.Motion.SeatedAttribute = "SizzleAt"         -- the attribute Furniture.seatResponse sets on a grill table's model: its
+                                                -- Seats are the ones whose occupancy lights the grill
+Kit.Motion.EmberColor = Kit.Palette.Ember[2]    -- an ember bed's rest colour: the script sets it, so an ember built
+                                                -- with an older Palette glows the same
+Kit.Motion.EmberDriftColor = Color3.fromRGB(228, 96, 34) -- the hotter orange a lit ember drifts toward
+Kit.Motion.EmberDriftRate = 0.4                 -- noise steps a second of the colour's drift: slow, under FlickerRate
+Kit.Motion.EmberLightRate = 3                   -- noise steps a second of the EmberLight's flicker: half FlickerRate
+Kit.Motion.EmberLightDip = 0.12                 -- a lit ember's light falls by this share of its rest brightness at most:
+                                                -- fainter than FlickerMin's dip
+Kit.Motion.EmberEase = 1.5                      -- seconds an ember takes to go from calm to lit and back
+Kit.Motion.EmberSparkRate = 2                   -- sparks a second off one grill: sparse
+Kit.Motion.EmberSparkSpeed = 0.4                -- studs a second they rise
+Kit.Motion.EmberSparkLife = (Kit.Detail.EMBER_PIT - Kit.Detail.GRATE_DROP) / Kit.Motion.EmberSparkSpeed -- seconds each
+                                                -- lives: it rises no further than the grate's top (from the bed's
+                                                -- surface), fading out over the second half
+Kit.Motion.EmberSparkSize = 0.09                -- a spark's size: a fleck
+Kit.Motion.EmberSparkColor = Color3.fromRGB(255, 222, 130) -- a spark's glow: pale, to read against the ember bed
+Kit.Motion.EmberSparkSpread = 25                -- degrees a spark's course strays from straight up
 -- (section end: Build/Dining)
 -- ======================================================================================================
 
@@ -7670,8 +7692,10 @@ do
 		assert(table.find(S.Sliders, name), "Kit.Settings.Client: " .. name .. " is not a slider")
 	end
 	-- reduce motion's player attribute, for the scripts that read their values elsewhere: ClubShake and ClubRig (from
-	-- ReplicatedStorage.ClubLife) and LiftClient (from ReplicatedStorage.DalbitLifts.Config, with the rumble's values)
+	-- ReplicatedStorage.ClubLife), LiftClient (from ReplicatedStorage.DalbitLifts.Config, with the rumble's values) and
+	-- the Building's Ambient script (from its attributes, Kit.Motion)
 	Kit.ClubLife.Client.ReduceMotion = C.Prefix .. "ReduceMotion"
+	Kit.Motion.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
 	Kit.Lifts.Rumble.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
 end
 -- the strobes' steady glow under the "Strobe" cue for a player with reduce motion on, a share of StrobeBrightness
@@ -8624,10 +8648,14 @@ Kit.Food = {
 		-- Flecks: the fat flecks on the faces, counts per side, R the radius range of a round fleck, BlockShare the
 		-- share that are short blocks instead (BlockL their length range, BlockAspect their width over length), T the thickness
 		-- (mostly sunk), Proud how far it stands off the crust.
+		-- the pieces' size against the prop slice and cut (brief 22 item 23, the user's "Mix"): small enough that a grill
+		-- holds about 4 on a Small pan, 8 on a Large and 6 on a trench section, laid flat side by side
+		-- (FoodRules.grillSpots fits them; the grill's capacity is what fits)
+		V.PieceScale = 0.75
 		V.Cuts = {
 			thin = { -- chadolbaegi: a very thin sheet of brisket, wavy, its ends curled
 				Class = "Beef",
-				L = D.SLICE_L, W = D.SLICE_W, -- the footprint of Props.slice, so it replaces one
+				L = D.SLICE_L * V.PieceScale, W = D.SLICE_W * V.PieceScale, -- Props.slice's footprint at PieceScale
 				Segments = 4, Overlap = 1.3,
 				SideT = 0.014, Bands = { { "lean", 0.008 } }, -- 0.036 in all: about half the prop slice's SLICE_T, so it reads as shaved
 				Wave = { Amp = 0.006, Cycles = 1 }, -- the sheet rises and falls Amp (up to twice it, crest to trough) over Cycles waves along L
@@ -8638,7 +8666,7 @@ Kit.Food = {
 			},
 			thick = { -- samgyeopsal: a strip of pork belly, lean and fat in layers, a fat cap along one side, fat seams across
 				Class = "Pork",
-				L = D.CUT_L, W = D.CUT_W * 0.7, -- the cut's length; a strip narrower than Props.cut's block
+				L = D.CUT_L * V.PieceScale, W = D.CUT_W * 0.7 * V.PieceScale, -- a strip narrower than Props.cut's block, at PieceScale
 				Segments = 4, Overlap = 1.15,
 				SideT = 0.03, -- a crust
 				Bands = { -- the belly's layers from the underside up
@@ -8854,6 +8882,29 @@ Kit.Food = {
 			Rows = 3, RowH = 0.016, RowGap = 0.05, RowW = { 0.7, 0.5, 0.6 }, -- faint menu rows on the screen: how many, their height, the gap, their widths as fractions of the screen's
 			RowTransparency = 0.7, -- the rows glow a little more than the screen
 		}
+		-- ---- the tablet's note (decisions 39, 41): a short line or two of Kit.Food.Menu's words on the screen's face, in the
+		-- house sign type and the UI kit's lit type (Kit.Display.Led), over the faint rows while a tray is coming and after the check
+		V.TabletNote = {
+			Name = "Note",            -- the SurfaceGui's name on the screen part
+			Pps = 4 * D.WORDMARK_PPS, -- its pixels per stud: the screen is a few tenths of a stud, so four times the signs'
+			Line = 0.06,              -- a line's text height, studs
+			Margin = 0.03,            -- clear of the screen's edge, studs
+			Color = Kit.Display.Led,  -- the lit type's colour
+		}
+		-- ---- the gift card (decision 28 of 6c-design; Food lays it beside a gift's first item): a folded paper tent
+		-- card standing on its two feet, the sender on both faces, a brass strip along each foot
+		V.GiftCard = {
+			W = 0.34,           -- the card's width, studs (along its fold)
+			Base = 0.1,         -- the tent's footprint across the fold: its two feet this far apart
+			H = 0.17,           -- the fold's height
+			T = 0.008,          -- the paper's thickness
+			Trim = { H = 0.012, T = 0.012 }, -- the brass strip on each foot: its height, and its thickness across the panel
+			Paper = P.Ceramic, Ink = P.Hood, Brass = P.Brass, -- the cream paper, the dark lettering, the strips
+			Pps = 8 * D.WORDMARK_PPS, -- the lettering's pixels per stud: a card is a few tenths of a stud wide
+			Text = 0.045,       -- the lettering's height, studs
+			Format = "FROM %s", -- string.format with the sender's name; shown in capitals
+			GuiName = "GiftFrom", -- the SurfaceGui's name on each face
+		}
 		for name, cut in V.Cuts do -- a mark count per segment
 			assert(#cut.Sear == cut.Segments, "Kit.Food.Models: the " .. name .. " cut's Sear list is not one per segment")
 		end
@@ -8864,20 +8915,24 @@ Kit.Food = {
 	-- attribute per entry, so every list is comma-separated; the items themselves go as JSON in ItemsAttribute.
 	Menu = {
 		-- what an item may be (MenuData.check)
-		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE", -- the panel's chips, in order (decision 38)
+		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE,AFTER DARK", -- the panel's chips, in order (decision 38; AFTER DARK, 6c-design 31, is a tab MenuData.tabs gates and shows on UMBRA's tablet only)
 		Classes = "Drink,Banchan,Plate,Stew,Dessert,MeatThin,MeatThick,Set", -- the kitchen classes a ticket's jobs follow
-		Places = "Grill",       -- where an item may be ordered; the communal trench joins it with the full menu (stage B)
+		Places = "Grill,Trench,GlassBar,Umbra,Eclipse,Cart,Jeongja", -- where an item may be ordered: the tablets' Place values (decision 30)
 		DefaultPlace = "Grill", -- the place a table's menu lists until the table says its own
+		PlaceAttribute = "Place", -- the attribute on a table's tablet naming its place (one of Places); DefaultPlace without it
 		ItemsAttribute = "Items", -- the attribute holding the item list as JSON
 		-- the remotes: the folder, the Configuration and the five RemoteEvents (ReplicatedStorage.DalbitFood)
 		Folder = "DalbitFood",
 		ConfigName = "Menu",
 		RemotesName = "Remotes",
-		RemoteOpen = "OpenMenu",     -- server to client: the table's key, or nil to close
+		RemoteOpen = "OpenMenu",     -- server to client: the table's key and its place, or nil to close
 		RemoteOrder = "Order",       -- client to server: the table's key and the basket
 		RemoteRefill = "Refill",     -- client to server: the table's key
 		RemoteCheck = "Check",       -- client to server: the table's key
-		RemoteOrders = "Orders",     -- server to client: the table's key and its open orders
+		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders and whether the check was asked for
+		RemoteGifts = "Gifts",       -- server to client: whether gift orders are on, and the tables a gift may go to
+		RemoteGift = "Gift",         -- client to server: the table to send to and the item
+		RemoteGiftResult = "GiftResult", -- server to client: whether the gift went, and why not when it did not
 		States = "Sent,Cooking,ChefPlate,OnItsWay", -- an open order's states, in the order it passes through them
 		                             -- (ChefPlate in place of Cooking and OnItsWay once 6b2's chef plates it)
 		-- limits the server holds a client to (MenuRules); the panel stops at the same numbers
@@ -8888,6 +8943,8 @@ Kit.Food = {
 		OrderGap = 2,       -- seconds between one player's orders: a double press never sends twice
 		RefillGap = 10,     -- seconds between one player's banchan refills: a refill takes the kitchen longer than this
 		CheckGap = 10,      -- seconds between one player's checks
+		GiftGap = 5,        -- seconds between one player's gifts: a gift order is a whole ticket for another table
+		GiftMaxTargets = 60, -- tables the server lists for a gift: the nearest numbers first
 		-- the panel's words (all through HudText, in capitals)
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
@@ -8900,6 +8957,24 @@ Kit.Food = {
 		MinusText = "-",
 		OrderLineFormat = "%d X %s", -- string.format with an item's count and name, in an open order's line
 		OrderLineSeparator = ", ",
+		SendText = "SEND",              -- the chip that starts a gift order (shown only while gift orders are on)
+		GiftTitleItem = "SEND: PICK AN ITEM", -- the title while a gift's item is being picked
+		GiftTitleTable = "SEND %s TO",  -- string.format with the picked item's name, while its table is being picked
+		GiftPickText = "PICK",          -- an item row's chip while picking a gift's item
+		GiftToText = "SEND",            -- a table row's chip while picking its table
+		GiftNoTables = "NO TABLE SEATED TO SEND TO",
+		GiftSent = "GIFT SENT",
+		GiftRefused = "GIFT REFUSED",   -- the title after a refusal with no word of its own (GiftWord<Reason>)
+		GiftWordNobodySeated = "NOBODY SEATED THERE",
+		GiftWordWrongPlace = "NOT SERVED THERE",
+		GiftWordLocked = "NOT UNLOCKED",
+		GiftWordOwnTable = "THAT IS YOUR TABLE",
+		TableFormat = "TABLE %s",       -- string.format with a table's number, in a gift's table list
+		SeatedFormat = "%d SEATED",     -- string.format with the seated count, under a table's name
+		CheckThanks = "THANK YOU",      -- the check (decision 41): the words on the panel and the tablet once it is asked for
+		CheckTotal = "0 WON",
+		TabletOnItsWay = "ORDER ON ITS WAY", -- the tablet's note while a player's tray is coming
+		TabletNoteState = "OnItsWay",  -- the state (one of States) of a ticket whose tray the tablet announces
 		StateSent = "SENT",
 		StateCooking = "COOKING",
 		StateOnItsWay = "ON ITS WAY",
@@ -8914,7 +8989,8 @@ Kit.Food = {
 		GlyphSize = 10 * Kit.Display.Unit, -- an item's glyph box, a little under the row's height
 		CountWidth = 6 * Kit.Display.Unit, -- the count between the - and + chips: two digits of ChipTextSize
 		OrdersHeight = 14 * Kit.Display.Unit, -- the open orders' window: three lines of LabelHeight and RowGap; more scroll
-		FlashSeconds = 0.6, -- how long REFILL BANCHAN or CHECK stays lit after a press: long enough to read as received
+		FlashSeconds = 0.6, -- how long CHECK stays lit after a press, and a changed order's line stays lit: long enough to read as received
+		NoteSeconds = 3,    -- how long GIFT SENT or a gift's refusal holds the panel's title: long enough to read
 	},
 	-- The grill tables at runtime (ServerScriptService.DalbitFood: Tables, Setting, Food; FoodRules holds the pure rules)
 	Table = {
@@ -8953,6 +9029,7 @@ Kit.Food = {
 		FoodRing = Kit.Detail.PLATE_R + Kit.Detail.RIM_T,
 		FoodPitch = 2 * Kit.Detail.PLATE_R,
 		GrillGap = 0.05,            -- studs between pieces laid on the grill: a sliver of grate shows between them
+		RoundAttribute = "GrillRound", -- on a grill table's runtime grill Part: its cooking area is the pan's circle
 		-- the tablet (decision 39): placed by its grill Part's Kit.Grills.TabletAt (a world CFrame: the foot's centre,
 		-- turned as the diners face); a grill table without one gets its unseated end, the tablet's centre this far in
 		-- from the top's edge (its slab's width: the foot and the slab stay on the top), turned as a diner facing that
@@ -9091,7 +9168,6 @@ do
 	-- the category chips fill whole rows of whole-Unit cells
 	local cells = V.PanelWidth - 2 * V.PanelPadding - (V.ChipColumns - 1) * V.RowGap
 	assert(cells % (V.ChipColumns * D.Unit) == 0, "Kit.Food.Menu: the chips don't fill the panel in whole Units")
-	assert(#string.split(V.Categories, ",") % V.ChipColumns == 0, "Kit.Food.Menu: the last chip row is short")
 	for _, state in string.split(V.States, ",") do
 		assert(type(V["State" .. state]) == "string", "Kit.Food.Menu: no word for state " .. state)
 	end

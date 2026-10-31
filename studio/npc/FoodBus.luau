@@ -10,6 +10,8 @@
 --                                   -- Seat), items ({ [kitchen class] = n }), payload }; Life adds the table's service area
 --                                   -- and floor and prints the tickets (Kitchen.order, isPlayer); returns them, or nil
 --                                   -- when the seat is at no table the house serves
+--   FoodBus.bill(seat)              -- a player's CHECK: a server brings the check to that seat's table (a Bill job at
+--                                   -- player priority); false where no server covers it
 -- and fires:
 --   FoodBus.Delivered               -- (BindableEvent) each tray Kitchen.update delivers: { owner, key, ticket, batch,
 --                                   -- isPlayer, items, payload, born, lift, times, complete }; owner is the Player for a
