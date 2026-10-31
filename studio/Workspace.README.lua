@@ -4712,15 +4712,29 @@ Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              a runner loads it on 151, a lower server unloads it on 150; a
              ride timer stands in when no car reports). A player's ticket is
              always ahead of the NPCs'. The panel lists the table's open
-             orders (SENT, COOKING, CHEF'S PLATE, ON ITS WAY).
+             orders (SENT; then POURING, PREPARING or COOKING, the slowest
+             item's step; CHEF'S PLATE; ON ITS WAY). Open items (ordered,
+             not yet delivered) are capped at 24 a player and 24 a seated
+             diner a table (MaxOpenPerPlayer, MaxOpenPerDiner); the order
+             row shows YOU and TABLE against them, and ORDER says why it
+             is held (WAIT FOR DELIVERY, TABLE FULL).
 House        Service (one job queue) carries Order, Bill, Visit, Cook,
              Plate, Lift and Carry; a party orders as it sits and is Served
              when its last tray lands. At server start a party already
              mid-stay has its meal on the table at once. Staff acting in
-             place carry NpcBusy, a tray in hand NpcCarry (for the walking
-             manners). NPCs play the food one-shots (tongs, scissors, ssam,
-             the first-bite nod, tray set-down, check, lift load and
-             unload).
+             place carry NpcBusy, a server walking a tray to a table or the
+             lift NpcCarry (for the walking manners). NPCs play the food
+             one-shots (tongs, scissors, ssam, the first-bite nod, tray
+             set-down, check, lift load and unload). A ride-along floor
+             (Kit.Food.Kitchen.LiftRide { Seconds, RideAlong }: the Sky
+             Garden's, where the service car stops at 181) has a main-floor
+             server (RideZone, DiningSouth) load the tray, ride the service
+             car up with it (a Lifts.depart rider ticket on the service
+             bank; set onto the landing when no car takes it), carry it to
+             the table, and ride back to its post. FoodBus.setRoute(floor,
+             fn) gives a floor's walks scripted waypoints (the jeongja's).
+             A seat in no seat group orders as a one-seat table whose area
+             is its place.
 Eating       Seated, a click picks up food with chopsticks, a glass or a
              bottle (FoodClient; Eat on the server owns HeldItem, HeldKind,
              SipAt and the welded Held model); each click bites or sips; a
