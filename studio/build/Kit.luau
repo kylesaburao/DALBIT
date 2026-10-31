@@ -1914,7 +1914,7 @@ Kit.Detail = {
 	LASER_SWEEP = 20,       -- degrees the fan sweeps either way of its aim
 	LASER_PERIOD = 5,       -- seconds: one sweep and back
 	LASER_STAND = 0.3,      -- stand post section, should an emitter's lens need raising to LASER_MIN_Z
-	-- haze machines (Plan.CLUB_HAZE): visible units with at most a very faint haze (default texture)
+	-- haze machines (Plan.CLUB_HAZE_FLOOR, Plan.CLUB_HAZE): visible units with at most a very faint haze (default texture)
 	HAZE_L = 1.4,           -- body length (along its aim)
 	HAZE_W = 0.8,           -- body width
 	HAZE_H = 0.7,           -- body height

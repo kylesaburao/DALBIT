@@ -78,9 +78,10 @@ Building, then swap:
 1. Merge the changed modules into main; Rojo syncs them into the place.
 2. From a fresh clone, build `Workspace.Dalbit.Building_Kit` with
    `Build.system` for every entry of `Build.SYSTEMS`, then `Build.zone` for
-   every `Build.ZONES` entry, then `Build.props` for every `Build.PROPS`
-   entry, one call each group with a `task.wait()` per step, then
-   `Build.motion(root)` once, then compare
+   every `Build.ZONES` entry, then `Build.sizzle(root)` once, then
+   `Build.props` for every `Build.PROPS` entry, one call each group with a
+   `task.wait()` per step, then `Build.motion(root)` once (the order of
+   `Build.building`), then compare
    `S.diff(workspace.Dalbit.Building, workspace.Dalbit.Building_Kit, false)`:
    only the phase's intended changes may show. Stop at an unanchored part or
    a change outside `Workspace.Dalbit`.
