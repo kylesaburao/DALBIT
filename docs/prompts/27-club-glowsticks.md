@@ -18,3 +18,18 @@ and ClubRig's wash before starting.
    Offline test for the colour pick (inside, outside, crossing). One short Play check with a
    scripted dancer inside and outside, one capture to the director. README, DECISIONS, report.
 ```
+
+4. **Bug: the DANCE disc rests with a bright white rim (the user, 2026-10-31; logged only, not yet assigned).**
+   The user's capture: EVENTS, PHOTO and EMOTE rest with a faint grey ring and grey text, but DANCE always
+   shows a bright white ring with white text, even when not dancing and with no glowsticks on.
+   Cause, from the code: studio/club/client/DanceHud.client.luau:209-211 builds the toggle's rim at
+   RingWidth with Transparency 0 (a "bright rim" by its header, line 199). Line 217 sets its label to
+   "Primary". Line 604 colours the rim LedColor when idle, so at rest it never uses the edge discs' resting
+   look.
+   Expected: at rest DANCE matches the other edge discs (their resting ring transparency and Secondary
+   text), and goes bright only while the panel is open, a dance is playing or glowsticks are on. In ECLIPSE
+   the breathing rim (lines 934-966) applies only in those active states. Take the resting values from
+   the same Kit source the other edge discs read (EdgeSlot), not new literals.
+   Also seen in the capture, for the owner to check: STAFF's text rests bright (Primary) while the others
+   are grey. It may mean "available to you"; if not, it rests Secondary too.
+   Scripts only. Owner when assigned: the club HUD's owner.
