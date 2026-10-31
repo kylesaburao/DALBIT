@@ -62,3 +62,19 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - ServerStorage.DalbitFood.MealComplete (BindableEvent): (player, mealId, {items={[key]=n}, bites=n, checked=bool});
   mealId = "<tableKey>:<userId>:<sitting start server ms>". A meal completes when a player's sitting ends after at least
   one served ticket and one bite or sip.
+
+## Empty settings and tablets (agreed with builder3)
+- Setting registers every part (or every BasePart of a Model or Folder) carrying the attribute SettingOf =
+  "<GrillKey>", at start and as instances appear; the grill tables' TableSetting_<x>_<y> chunks are matched by name.
+- The runtime places FoodModels.tablet at a grill Part's TabletAt CFrame attribute when it has one, else at a spot
+  computed from its table; the tablet carries GrillKey and Place.
+
+## Jobs (6c's clocked-in player takes the same jobs; studio/npc/Service.luau, Staff.luau, Kitchen.luau headers)
+- Service is the house's one job queue. Kinds: Order, Bill, Visit (a party's own), Cook, Plate, Lift, Carry (a
+  ticket's steps). A taker is any key (an NPC's id, or a player key); its role decides what it may take
+  (Kit.Npc.JobRoles[kind][role]: Cook -> Cook; Plate -> Pass; Lift -> Pass and runner servers; Order, Bill, Visit,
+  Carry -> Server).
+- Take: Service.takeAs(q, taker, role, zones, now, cfg, skip) -> job? (zones a set; the kitchen's steps are in
+  Kit.Food.Kitchen.Zone). Act for job.duration or cfg.ActTime[kind]. Finish: Service.finish(q, job) -> party event?;
+  Kitchen.update sees a ticket's finished step and posts its next. Can't reach: Service.giveBack(q, taker).
+- A Lift's load: Kitchen.loaded(k, ticketId, now); the car's arrival: Kitchen.arrive(k, ticketId, now).

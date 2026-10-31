@@ -8408,9 +8408,14 @@ Kit.Food = {
 		-- passenger's far ride when the tray is loaded, so it gets one far ride more before the timer steps in, and
 		-- no tray hangs where there is no car
 		LiftMargin = Kit.Lifts.RideFar,
+		-- seconds a player's ticket counts as older than it is at every step (decision 13's players ahead of NPCs): it
+		-- jumps the rail ahead of the NPC tickets printed less than this before it, and an NPC ticket waits at most this
+		-- much longer for a player's, so the rail never starves it. About a cook's time for a meat set
+		PlayerLead = 60,
 		-- jobs a worker does at its post at once, by role (Staff.new's slots; the pass and any role left out do one):
-		-- the line has two ranges and two griddles, so a cook works four pans together
-		Slots = { Cook = 4 },
+		-- the line has two ranges and two griddles, so a cook works four pans together; the pass plates at two stations
+		-- under the lamps, and while both are busy the runners load the service lift (Npc.JobRoles)
+		Slots = { Cook = 4, Pass = 2 },
 		-- what an NPC party orders (Kitchen.partyOrder), by class: the chance it orders the class, and how many per
 		-- guest (rounded up): a drink each, banchan and meat for the table to share, now and then a plate or a stew
 		PartyOrder = {
