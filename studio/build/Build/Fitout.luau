@@ -1850,9 +1850,14 @@ function Fitout.ledgeRing(m, cx, cy, rIn, rOut, zFloor, f, opts)
 		x, y = polar((rIn + rOut - e) / 2, th)
 		Kit.boxAt(m, "RingEdge", x, y, (zb + zm) / 2, rOut - rIn - e, L * (rOut - e) / rOut, zm - zb, yaw, f.frame)
 		x, y = polar(rOut * math.cos(half) + D.BRASS_LINE_D / 2, th)
+		-- an arc's free ends: the band stops COPLANAR_SET short of the top's end face, so the two don't share it
+		local cut0 = arc and k == 0 and D.COPLANAR_SET or 0
+		local cut1 = arc and k == n - 1 and D.COPLANAR_SET or 0
+		local shift = (cut0 - cut1) / 2 -- along the segment's tangent, toward its higher angle
+		x, y = x - shift * math.sin(th), y + shift * math.cos(th)
 		-- its top COPLANAR_SET under the ring's top, so the two don't share it
-		Kit.boxAt(m, "RingBrass", x, y, zTop - D.COPLANAR_SET - D.BRASS_LINE / 2, D.BRASS_LINE_D, L, D.BRASS_LINE, yaw, f.trim,
-			{ decor = true })
+		Kit.boxAt(m, "RingBrass", x, y, zTop - D.COPLANAR_SET - D.BRASS_LINE / 2, D.BRASS_LINE_D, L - cut0 - cut1,
+			D.BRASS_LINE, yaw, f.trim, { decor = true })
 	end
 	local rr = D.LEDGE_RAIL_R
 	local zr = zFloor + Plan.FOOTREST_Z - rr

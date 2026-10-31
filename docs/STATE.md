@@ -7,26 +7,26 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 ## The live numbers
 
-- **Building** `Workspace.Dalbit.Building`: 53,116 parts, 432 lights, 6,252 structural (all
-  locked), 46,864 not structural (none locked), 0 unanchored; its Main/Hall zone rebuilt from main
-  906850c and Main/Lobby and Lower/Lobby from main 7341094 (brief 19: the L5 lantern's "MOON" over
-  "LIGHT" at the wordmark's pixels per stud, the lobby directories in two columns sized from their
-  plates, each lit by a LiftDirectorySpot; DECISIONS b19-t1 to t4), the rest as built for the eighth
-  publish (main 79e04a2); `studio/snapshots/building.sums` 54130 / 189593638.
+- **Building** `Workspace.Dalbit.Building`: 55,917 parts (the joints gate's count), 6,263 structural (all
+  locked), 50,380 not structural (none locked), 0 unanchored; brief 21 (main 1bb23c9) swapped in Lower's
+  GlassBar (smoked bronze), HwaExtras (the moved aging cabinet and soju fridge), HwaDetail (the glass bar's
+  portal) and the new HwaDecor (DECISIONS b21-1 to b21-12), the rest as before;
+  `studio/snapshots/building.sums` 57712 / 293417370.
 - **Context** `Workspace.DalbitContext`: 38,645 parts with the Sky Garden (16,573 of them; 50 lights),
   32,755 structural (all locked), 5,890 not structural (none locked). No `.sums` for the 5o context.
 - **District** `Workspace.DalbitDistrict`: 103,232 parts, 484 lights, 65,201 structural (all locked),
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
   from main 1626efd (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
-- **Whole place**: 194,873 of the 250,000 cap (2026-10-30, the haze and walk-room-2 pass).
+- **Whole place**: 198,521 of the 250,000 cap (2026-10-31, brief 21).
 - **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
   (`studio/snapshots/vertical-slice.sums`).
 - **Plan checks** (`render_plan.py`, 2026-10-30): column clearance 2637 pairs,
   0 below 6; drink rings 342 pairs, 0 below 6; the corona 16 rig points, 0
   below 2; the UMBRA spine 12.05; HWA overhead clearance 95 pieces, 0 below 2;
   walkability (exact Euclidean, per seated side) main 141/141, lower 176/176.
-  `Plan.luau` 506 constants, 317 targets.
+  `Plan.luau` 506 constants, 317 targets. Brief 21 (2026-10-31): column wraps 4,032 pairs, 0 below 6;
+  walkability main 141/141, lower 180/180; `Plan.luau` 549 constants, 321 targets.
 - **Part cap**: about 250,000 for the whole place (`Workspace.Dalbit`,
   `Workspace.DalbitContext` with the Sky Garden, `Workspace.DalbitDistrict`),
   with streaming ([`ops/rules.md`](ops/rules.md)).
