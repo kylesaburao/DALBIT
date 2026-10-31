@@ -1915,8 +1915,11 @@ does not build them, so the Building snapshot is unchanged.
         from one start for PairBeats; a drift or a push ends it. Glowsticks
         (ClubDance.sticks) are gear: as a stint starts a crowd dancer picks a
         Neon UvViolet stick up for each hand at StickShare (more in the
-        event) and keeps them till it ends; one small shadowless PointLight a
-        dancer, in the right-hand stick; never a hype DJ. An experienced
+        event) and keeps them till it ends; when the event mode changes
+        mid-stint the next tick draws again (ClubDance.stickSwitch), so the
+        stints running take the new mode's share at once; one small
+        shadowless PointLight a dancer, in the right-hand stick; never a hype
+        DJ. An experienced
         clubber (npc.clubber, set by ClubLife's spawn) weighs the hard set
         ClubberHard times as much, always joins a moment and carries sticks
         StickClubber times as often. ClubDance never times a cue map: it
@@ -2244,7 +2247,8 @@ player dances, or none; they stay till toggled off, death or leaving, and both
 toggles are lit while the server's Player attribute Kit.Emotes.SticksAttribute is
 true. The crowd's dancers pick them up as a dancing stint starts
 (Kit.ClubLife.StickShare, more in the event, StickClubber times as likely for a
-clubber, never a hype DJ) and keep them for the stint. The wheel's "Jump
+clubber, never a hype DJ) and keep them for the stint, drawn again when the event
+mode changes mid-stint so the share follows the mode at once. The wheel's "Jump
 pair" dances Jumpstyle and shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName
 on its HumanoidRootPart, Kit.Emotes.PairRange studs) to the others. A player who
 triggers it is set Kit.Emotes.PairGap in front of the picker, facing them, both
