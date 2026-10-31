@@ -5178,12 +5178,12 @@ Kit.ClubLife = {
 		DjgPrepPhonesS = 119579109991996,
 		DjgPrepPhonesN = 119274865420682,
 		-- off the gear at the deck spot: the hype moves (DjgHandsUp ClubShake's after each drop action) and the deck
-		-- dances; 0 until uploaded (studio/anim/out/DJ)
-		DjgPoint = 0,
-		DjgWave = 0,
-		DjgHandsUp = 0,
-		DjgGroove = 0,
-		DjgSway = 0,
+		-- dances
+		DjgPoint = 131874061070811,
+		DjgWave = 78173801009633,
+		DjgHandsUp = 103310930821027,
+		DjgGroove = 98239639361627,
+		DjgSway = 94613464905595,
 	},
 	-- the crowd (ClubLife, on the server)
 	Dancers = 16,               -- the club's dancers: the user's dancer looks (twice as many women as men), each worn
