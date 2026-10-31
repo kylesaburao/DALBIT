@@ -5208,9 +5208,42 @@ LH.DARKEST_FLOOR = 0.12
 -- a spot's target lies this fraction of its Range away: a SpotLight's light falls off toward nothing at its Range,
 -- so at half of it the target sits in the beam's bright core, not in the tail
 LH.REACH = 0.5
--- a spot's centre over the hall's floor: its carrier's top against the ceiling's underside
-LH.MOUNT_Z = Plan.LOBBY_H - Kit.Detail.CARRIER_T / 2
--- the downlight disc round each spot's carrier, flush under the ceiling: the house's hidden downlight's size
+-- ---- the hall's walls, ceiling and moon (brief 15 item 27, Korean modern; Core.floor): a dark stone wainscot to knee
+-- height and walnut slats on a dark backing above it to the ceiling, the lift doors, their displays and call panels
+-- set into the slats in reveals; a walnut slat ceiling with a few glowing slots carrying the hall's fill; on the end
+-- wall (the back wall, facing the core door) a framed backlit hanji panel over the console, with a moon disc in a
+-- walnut ring on the MoonFloors
+LH.WAINSCOT_H = Kit.Detail.HWA_PLANTER_H -- the wainscot's top over the floor: about a guest's knee, and the planters'
+                                         -- height, so the planters stand against stone
+LH.SLAT_W = Kit.Detail.SLAT_W           -- a wall or ceiling slat's width: HWA's slatted screens'
+LH.SLAT_D = Kit.Detail.SLAT_T           -- its depth off the backing (or the ceiling): the screens' slat depth
+LH.SLAT_PITCH = Kit.Detail.SLAT_PITCH   -- slats about this far apart: the screens' pitch
+LH.BACK_T = Kit.Detail.PANELLING_D / 2  -- the dark backing behind the wall slats: the house panelling's
+LH.CLAD_D = LH.BACK_T + LH.SLAT_D       -- the wall cladding's depth off the wall face; the wainscot stands as deep,
+                                        -- its face flush with the slats'
+LH.REVEAL = Kit.Detail.RECESS           -- the dark reveal between the slats and what is set into them
+LH.CEIL_D = LH.SLAT_D                   -- the ceiling slats' depth under the slab: the hall's ceiling line
+LH.GLOW_SLOTS = 4                       -- ceiling slots that glow, evenly across the hall: a few soft lines
+LH.FRAME_W = Kit.Detail.HANJI_W         -- the hanji panel's walnut frame members: the main floor's hanji grid's
+LH.MOON_RING = LH.FRAME_W               -- the moon's walnut ring round its disc: as wide as the frame
+LH.MOON_GAP = LH.FRAME_W                -- the moon's ring clear of the frame and of the floor number under it
+-- the floors (Kit.Lifts.Floors keys) whose end wall shows the moon; the others keep the plain backlit hanji panel
+-- (the user, brief 15 item 28: G's concourse already has its moon)
+LH.MoonFloors = { "150", "151", "181" }
+-- the hall's shared finishes (Kit.Finish.LiftHall*): walnut for every slat, frame and ring; dark stone for the
+-- wainscot; the floor's pale stone (LiftHallFloor) for stone accents
+Kit.Finish.LiftHallWalnut = Kit.Palette.Walnut       -- wall and ceiling slats, the panel's frame, the moon's ring
+Kit.Finish.LiftHallStone = Kit.Palette.BlackStone    -- the wainscot: the walls' own dark stone
+Kit.Finish.LiftHallBacking = Kit.Finish.PanelBack    -- behind the wall slats: matte black, so the slats read
+Kit.Finish.LiftHallGlow = Kit.Palette.Glow           -- the glowing ceiling slots and the hanji panel's backlight
+-- the moon disc: lit warm paper, the Neon of the house's glow in the pale Oak's colour (a README section 9 exception,
+-- as the main floor's moon): brighter than the hanji round it, never white
+Kit.Finish.LiftHallMoon = { Kit.Palette.Glow[1], Kit.Palette.Oak[2] }
+-- ---- hall furniture (hall-furniture branch)
+
+-- a spot's centre over the hall's floor: its carrier's top against the ceiling slats' underside
+LH.MOUNT_Z = Plan.LOBBY_H - LH.CEIL_D - Kit.Detail.CARRIER_T / 2
+-- the downlight disc round each spot's carrier, flush under the ceiling slats: the house's hidden downlight's size
 -- (DOWNLIGHT across) and its lit diffuser's depth (DIFFUSER_T), so a guest sees where each pool comes from
 LH.DISC_D = Kit.Detail.DOWNLIGHT
 LH.DISC_H = Kit.Detail.DIFFUSER_T
