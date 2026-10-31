@@ -1,0 +1,23 @@
+# 24: NPC NoPath warnings (a small fix while 6c's design runs)
+
+Found by builder3's brief 20 Play run (DECISIONS b20-5) and builder2's item 16 run. Builder:
+builder5, while it waits for the 6c brief. Directed by `k-bbq-roblox-93` (the director's call;
+bugs may be fixed without a new user question).
+
+```text
+You are builder5 (director: k-bbq-roblox-93). Read docs/BUILDER.md's process rules and the
+README's NPC sections (6a, Life, lifts) if you haven't.
+
+1. Clubber parties (Amara, Mina, Sohee) whose Life warm start places them inside a lift car at
+   about world (54, 4, -146) get NoPath from there; pathing from the lobby to the pit works.
+   Find why a warm start lands in a car, and fix it so warm-started parties start somewhere
+   pathable (or path out of the car).
+2. NoPath set-ontos for ServerNorth (the kitchen) and two main-floor guests, and "Taehyun set
+   onto its place: NoPath (at Hwa)" from builder2's run. Find the cause of each; fix the clear
+   bugs; report any that need a layout change instead of fixing them.
+Time-boxed. Offline tests where the code has them; one short Play run in TestPlace5 (the
+user does no manual tests). Merge to main only scripts, with no Building change, then tell
+the director: they reach MOONLIGHT through Rojo, and builder1 holds MOONLIGHT's Building for
+brief 21 meanwhile, which scripts don't disturb. Record in DECISIONS, report as usual.
+Stop and switch when the 6c brief arrives if this isn't finished; note where you are.
+```
