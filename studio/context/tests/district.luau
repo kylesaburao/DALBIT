@@ -187,7 +187,7 @@ local services = {
 		end,
 	},
 	ServerStorage = {
-		DalbitBuild = { Kit = "Kit" },
+		DalbitBuild = { Kit = "Kit", Build = { Fitout = "Fitout", Furniture = "Furniture", Props = "Props", Hall = "Hall" } },
 		FindFirstChild = function()
 			return nil
 		end,
@@ -266,9 +266,78 @@ local Context = { Plan = ContextPlan, Finish = setmetatable({}, {
 		return { "Material", { R = 0, G = 0, B = 0 } }
 	end,
 }) }
+-- StreetKit's stand-in: the real StreetKit needs the house's Build modules (Fitout, Hall), so the mock harness builds
+-- it; here each street piece is one small part where GROUND.street puts it, the lamps and the seokdeung with their
+-- lights on the day's hours as StreetKit lights them
+local function piece(name)
+	return function(m, x, y, z)
+		local s = Kit.Detail.DIFFUSER_T
+		return Kit.boxAt(m, name, x, y, z + s / 2, s, s, s, 0, Kit.Palette.Stone)
+	end
+end
+local StreetKit = {}
+for _, k in { "bench", "bin", "bollard", "planter", "grate", "tree", "cafe", "rack", "board", "crates", "pot", "cart" } do
+	StreetKit[k] = piece(k)
+end
+function StreetKit.lamp(m, x, y, z)
+	local p = piece("LampLens")(m, x, y, z)
+	Kit.light(p, "StreetLamp")
+	Kit.dayNight(p)
+end
+function StreetKit.lantern(m, x, y, z)
+	local p = piece("SeokFire")(m, x, y, z)
+	Kit.light(p, "Seokdeung")
+	Kit.dayNight(p, Kit.Atmosphere.DayNight.kinds.StreetLamp)
+end
+function StreetKit.maple(m, t, z)
+	piece("Maple")(m, t.x, t.y, z)
+end
+function StreetKit.trough(m, r, z)
+	piece("Trough")(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, z)
+end
+-- the house's Build modules the places call (5g): stand-ins that put one part at the ground per call into the model
+-- they are given and return it (Hall.seokdeung's fire), with what District reads back: Fitout's facings and faces
+-- (any), Props.spread's cell centres and Props.disc's top
+local function standIn(extra)
+	return setmetatable(extra, {
+		__index = function(_, name)
+			return function(m)
+				local p = new("Part")
+				p.Name = name
+				p.Anchored = true
+				p.CFrame = cf(V3.new(0, DistrictPlan.GROUND_Z, 0))
+				p.Parent = m
+				return m, p
+			end
+		end,
+	})
+end
+local any = setmetatable({}, {
+	__index = function()
+		return 0
+	end,
+})
 -- BuildRoot as it resolves here: this harness's DalbitContext has no parent, so its fallback, ServerStorage.DalbitBuild
 local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit, SkyGardenPlan = SkyGardenPlan,
-	BuildRoot = services.ServerStorage.DalbitBuild }
+	StreetKit = StreetKit, BuildRoot = services.ServerStorage.DalbitBuild,
+	Fitout = standIn({ FACING = any, SIDE_FACE = setmetatable({}, {
+		__index = function(_, k)
+			return enumProxy("Enum.NormalId." .. k)
+		end,
+	}) }),
+	Furniture = standIn({}), Hall = standIn({}),
+	Props = standIn({
+		spread = function(a0, a1, n)
+			local out = {}
+			for i = 1, n do
+				table.insert(out, a0 + (i - 1 / 2) * (a1 - a0) / n)
+			end
+			return out
+		end,
+		disc = function(m, name, x, y, z, r, h)
+			return z + h
+		end,
+	}) }
 local streetSound = new("Script")
 streetSound.Name = "StreetSound"
 local parent = setmetatable({ StreetSound = streetSound }, {
@@ -315,8 +384,8 @@ local family, kinds, lights, locked, unlockedStruct, seats, models = {}, {}, 0, 
 local biggest, lampsLocked, lampsBad, dayNight, dayNightBad = 0, 0, 0, 0, 0
 local dayNightBy = {} -- tagged part name -> count
 -- the band of world heights round GROUND_Z the district's parts may stand in (b1's bound: the market's
--- floor and the ground plate below the street, the deck's guards and the signal arms above)
-local BAND = { -20, 100 }
+-- floor, the ground plate and the moon pool's basin below the street, the deck's guards and the signal arms above)
+local BAND = { math.min(-20, DistrictPlan.PLACES.pool_bed - DistrictPlan.GROUND.D.ground_t), 100 }
 local outside, firstOutside = 0, nil
 -- the sound's models (Sound_<zone>_<cell>, Crossing_<node>) and the stand-in Traffic are checked below
 local function isSound(model)
@@ -375,26 +444,26 @@ for _, model in folder:GetChildren() do
 	end
 end
 
--- the brief's five families
+-- the brief's five families, each with its count on the full mock build (the real Build modules and StreetKit, 5g)
 local groups = {
-	{ "streets, curbs and markings", { "Streets" }, 6293 },
-	{ "deck, bridges and stairs", { "Deck" }, 1902 },
-	{ "plaza, market, pool and canopy", { "Plaza", "PlazaProps" }, 577 },
-	{ "furniture and trees", { "Furniture" }, 1718 },
-	{ "signals", { "Signals", "Lamps" }, 1624 },
+	{ "streets, curbs and markings", { "Streets" }, 7464 },
+	{ "deck, bridges and stairs", { "Deck" }, 2684 },
+	{ "plaza, market, pool and canopy", { "Plaza", "PlazaProps" }, 1394 },
+	{ "furniture and trees", { "Furniture" }, 12560 },
+	{ "signals", { "Signals", "Lamps" }, 1096 },
 }
-local total, est = 0, 0
-print("family                              parts   plan est")
+local total, mock = 0, 0
+print("family                              parts       mock")
 for _, g in groups do
 	local n = 0
 	for _, f in g[2] do
 		n += family[f] or 0
 	end
 	total += n
-	est += g[3]
+	mock += g[3]
 	print(string.format("  %-32s %6d   %6d", g[1], n, g[3]))
 end
-print(string.format("  %-32s %6d   %6d", "total", total, est))
+print(string.format("  %-32s %6d   %6d", "total", total, mock))
 local keys = {}
 for k in kinds do
 	table.insert(keys, k)
