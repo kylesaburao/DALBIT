@@ -145,15 +145,18 @@ Boutique (`studio/context/district_plan.py`, exported in `DistrictPlan.BOUTIQUE`
   measured walking distance offline over the district's walk graph: about 122 to the boutique (down S-grand), 142 to
   the next unit and 259 to that street shopfront. Both measures pick the same unit. It is the tea shop's neighbour two
   units north, and its fascia is one of the market's lit light boxes.
-- The sign: `DETAIL_BUILDINGS.shops.boutique` = 달빛 over MOONLIGHT BOUTIQUE on the fascia. Inside, a brass wordmark
-  hangs over the middle back vitrine, facing the shopfront (`kinds.boutique.sign`).
+- The signs: the unit's lit blade (달빛, stacked) stays, and a lit fascia box (`kinds.boutique.fascia`, Shops.fascia
+  called from Shophouse's marketFront) reads `DETAIL_BUILDINGS.shops.boutique`, 달빛 over MOONLIGHT BOUTIQUE, across
+  the shopfront on the unit ceiling's face. Inside, a brass wordmark hangs over the middle back vitrine, facing the
+  shopfront, under the back wall's cove (`kinds.boutique.sign`).
 - The interior (`boutique_fit`, in the shop frame: a along the shopfront from the left as seen from the street, d
   inward; the room is 27.6 x 20.35 inside its linings):
   - The clerk's counter is on the left wall at the back (`shop_counter`), one till long. Its end lines up with the
     back wall vitrines' fronts, so its front keeps a full aisle. The clerk stands in the strip behind it, at (87.7,
     -68.3).
-  - The wall vitrines are the wearables, 1.2 m long, 0.45 m deep and 2.4 m tall. PIN, NECK and HEAD stand on the right
-    wall, front to back; FACE, POCKET and HAND stand on the back wall, right to left.
+  - The wall vitrines are the wearables, 1.2 m long and 0.45 m deep, as tall as their slot's sold items need (below).
+    PIN, NECK and HEAD stand on the right wall, front to back; FACE, POCKET and HAND stand on the back wall, right to
+    left.
   - The table flair lies on one long, low display table (answer 5: "Island as one long table"; answer 6: "Turn it
     north-south"). It is 0.9 m wide at a soban's height, with a black-glass top on a brass frame. It runs north-south
     (along a) just west of the door's way in, at plan (93.55, -58.09)-(96.55, -50.7). It goes from an aisle off the
@@ -166,8 +169,9 @@ Boutique (`studio/context/district_plan.py`, exported in `DistrictPlan.BOUTIQUE`
   - Two full-length try-on mirrors stand on the left wall, a margin short of the counter.
   - The slots come from `Catalogue.luau`: every slot but the Played ones and the Title, in Slots order.
     The table flair is the `Catalogue.PartSlots` entries set at a house piece (`house`).
-  - Finishes are existing names only: PolishedBlack floor, Water (black glass) walls and counter, Black ceiling, Brass
-    trim, Glass cases and Glow lights.
+  - Finishes: PolishedBlack floor, Lacquer (black glass) walls, counter and case bodies, Black ceiling, Brass trim,
+    a Walnut table top on a Lacquer frame, CharcoalWool pads, Glow lights; two the Palette composes in
+    `Kit.Profile.Display.Finish`: CaseGlass (the cases) and Mirror.
 - The loop: the aisles round the table measure north 6.00 (the HEAD, NECK and PIN vitrines), south 6.00 (the
   counter's corner), east 6.00 (the shopfront glass, the way in's depth) and west 9.85 (the back wall vitrines). The
   door's opening and parked leaves stay clear an aisle deep.
@@ -198,47 +202,72 @@ Vitrine (`plans/render_plan.py`, `Plan.LOBBY_VITRINE_D`, mirrored in `Circulatio
 
 The user kept the table at 7.39 x 3 (brief 25 answer 7).
 
-## Boutique and vitrine build (brief 25 item 6, offline)
+## Boutique and vitrine build (brief 25 item 6, offline; the look-check fix after 6c1's Studio captures)
 
-- The boutique (`Shops.BUILD.boutique`, from `DistrictPlan.BOUTIQUE`):
-  - Each of the six wall vitrines is a black-glass plinth on a kick, with a brass line on top. Over it stands a glass
-    case in brass rails: a full-length glass front, a dark back, glass ends butting between them, a black-glass lid
-    and a glow strip.
-  - Items stand on two levels: the plinth's top and a black-glass shelf. The shelf is opaque because Roblox draws no
-    transparent part behind the Glass front.
-  - The long table has a black-glass top on brass legs and rails, and a glow strip that carries the shop's ShopCase
-    light. On it, the four flair groups each sit on a brass tray.
-  - Two try-on mirrors stand in brass frames.
-  - The clerk's counter has a brass line and the till.
-  - The brass wordmark over the middle back vitrine is lettered in dark stone.
-  - The lit fascia is Shophouse's: 달빛 over MOONLIGHT BOUTIQUE.
-  - The build has 176 parts and 4 lights: two downlights, the table's, and the cove.
+- The boutique (`Shops.BUILD.boutique`, from `DistrictPlan.BOUTIQUE`), black glass and brass (the director's review of
+  captures 30 to 34: it read as a black floor in grey plastic walls, the cases barely lit):
+  - Walls: the linings in Lacquer (Water's Glass material mirrored the sky's cubemap indoors and read light grey),
+    panelled by brass reveals (`kinds.boutique.panel`: strips BRASS_LINE_D square proud of the lining about every 4
+    studs, skirting to ceiling, each broken where a vitrine, a mirror, the wordmark or the cove covers it).
+  - Each wall vitrine is a black-glass plinth on a kick under a glass case (CaseGlass) in a fine brass frame
+    (FRAME_W): the glass front and ends and a black-glass back butting the posts, a black-glass lid and a glow strip
+    in its head. Its slot's sold items (`items`, counted from Catalogue.List by district_plan.py and checked against
+    DisplayRules.slotItems by the boutique test) stand two to a level (`case.per_shelf`) on levels `case.level` apart:
+    the plinth's top and black-glass shelves, each shelf with a glow strip under its front edge. The tallest case
+    (NECK, 7 items on 4 levels) stands on the 0.6 m plinth; every other case is as much shorter and centred on the
+    same middle, so its items stand at eye level (POCKET's single item is a small case on a tall plinth). Each item
+    stands on a riser: a black-glass block under a brass plate.
+  - The long table: a walnut top in a brass edge (Kit.trimRect) on a black-lacquer frame, its glow strip under the rim
+    carrying ShopCase. Each flair group lies on a charcoal wool pad in a brass rim, its items in the grid that gives
+    each the most room (Shops' flairGrid: CUP 2 x 3, TONGS and CHOPSTICKS 1 x 4, PLATE 1 x 3), the rows behind the
+    front one on black-glass steps a riser high each.
+  - Two try-on mirrors in brass frames: Glass material, opaque, the house glass's pale tint, Reflectance 0.6
+    (`Kit.Profile.Display.Finish.Mirror`). A Roblox mirror reflects the sky's cubemap, not the room, so the mirror
+    reads as a bright pale sheet; Foil's crinkle would read as gold leaf, SmoothPlastic with Reflectance as a flat
+    grey panel. The Studio capture decides.
+  - The clerk's counter (Lacquer) with a brass line and the till; the brass wordmark over the middle back vitrine,
+    lettered in dark stone, under the cove (moved to the back wall, `cove_walls.boutique`).
+  - Lights: 16, 3 shadowed (4, 3 shadowed before): a BoutiqueCase on each vitrine's head glow (BackBar's Brightness, a
+    lamp's Range, unshadowed, so it reaches every level through the shelves), a BoutiqueCaseDown over each vitrine's
+    front (BoutiqueDown unshadowed, so it lights through the lid), two BoutiqueDown over the table (HwaDown's
+    Brightness and pool, shadowed), the table's ShopCase and the back wall's Cove (shadowed).
+  - The build has 335 parts with the fascia (176 before).
+- The signs' lettering (the director's rule from builder3's sign audit): `Shops.signText` lays each line in its own
+  row with the world-display spacing in Kit.Display's Unit (`Kit.Profile.Display.Sign`: margin 3, pad 2, gap 2 units),
+  as LiftBuild.directoryLayout does on display-audit, through `Shops.signLayout`; the fascia at WORDMARK_PPS, the
+  wordmark at twice it, so each line's text stays under Roblox's 100 px text cap. Shops' older `lettering` still
+  letters the other shops' boards. A layout shared with LiftBuild would mean a common home for both (for the
+  director).
 - Display anchors (`Kit.Profile.Display`):
-  - Each is an empty Attachment on the part it stands on, upright, looking out to the viewer.
-  - A vitrine has 4 (two levels x two) and a flair group has 3. Each carries Slot and an Index (1..n per slot, top
-    level first, then left to right as seen) and a Room (the clear space its item has).
-  - Each vitrine and each flair tray has a SHOP prompt with its Slot.
+  - Each is an empty Attachment on the part it stands on (a riser's brass plate, a pad or a step), upright, looking out
+    to the viewer.
+  - One per sold item of its slot. Each carries Slot and an Index (1..n per slot, top level first, then left to right
+    as seen) and a Room (the clear space its item has).
+  - Each vitrine and each flair pad has a SHOP prompt with its Slot.
 - The 151 lift-hall vitrine (`Circulation.lobby`'s hallVitrine; Kit.LiftHall's VITRINE values):
   - A dark stone plinth with a pale stone top at the console's height carries a glass case in a brass frame, up to
     the lift door heads.
-  - Inside are two pale stone shelves (opaque, for the same reason as the boutique's), a walnut cap and a glow strip
-    carrying `LiftVitrineGlow`.
-  - That light is a clone of `Kit.Light.CaseGlow` and stands in for the planter's LiftPlanterSpot (brief 25 answer
-    5); the Building is back to 448 lights.
-  - It has six anchors, Featured1..6, with Index and Room, and a SHOP prompt on its west glass.
+  - Inside are two pale stone shelves (opaque), a walnut cap and a glow strip carrying `LiftVitrineGlow`.
+  - That light (BackBar's Brightness 2, Range the lift door's height, unshadowed) stands in for the planter's
+    LiftPlanterSpot (brief 25 answer 5); the Building is at 448 lights.
+  - Its glass is CaseGlass (SmoothPlastic), so the items' smoked glass and crystal show through it: Roblox draws no
+    Glass-material part behind Glass.
+  - It has six anchors, Featured1..6, with Index and Room, and a SHOP prompt on its west glass, its ObjectText
+    `Kit.Profile.Display.FeaturedText` (FEATURED), as a boutique prompt's is its slot.
 - The clerk (`StreetLookData.SHOPKEEPERS.boutique`, "Narae") wears a black knit sweater and black straight-leg
-  trousers with black dress shoes. Garments have no turtleneck kind, so the knit stands in for one. The Sonnet
-  look-check from captures comes at 6c1's Studio run.
-- The runtime fill (`DalbitProfile/Displays.server.luau`, `DisplayRules`, `ProfileParts.display`):
-  - The server builds each item at its anchor and scales it down to the anchor's Room when bigger (HEAD to about
-    0.54, NECK about 0.64).
-  - A boutique slot shows its priced items in catalogue order. The vitrine shows the day's six featured items: three
-    wearables and three flair, one per slot, stepping each day.
+  trousers with black dress shoes. Garments have no turtleneck kind, so the knit stands in for one.
+- The runtime fill (`DalbitProfile/Displays.server.luau`, `DisplayRules`, `ProfileParts.display`, which moves to
+  ReplicatedStorage.DalbitProfile on 6c-server):
+  - The server builds each item at its anchor and scales it to fill `Fill` (0.85) of the anchor's Room: up to
+    `MaxScale` (3) times life size when small (a 0.22-stud cup or a pin reads from the aisle), down when larger
+    (`DisplayRules.fit(lo, hi, room, most)`).
+  - A boutique slot shows its sold items in catalogue order, every one. The vitrine shows the day's six featured
+    items: three wearables and three flair, one per slot, stepping each day.
   - "Each night" is the UTC day, the DAILY rule's day, so every server shows the same six. SkySync's NightCount
     counts from each server's start and can't give that.
 - The prompts: MoonHud listens on ProximityPromptService for the prompt tag (published as
   `Kit.MoonPanel.ShopPromptTag`) and calls `ProfileState.openShop(the prompt's Item)`.
-- The joints gate accepts one pair, with its own entry in `joints.luau`'s ACCEPT list: two boutique wall vitrines'
-  glass fronts at the back-north corner are separate cases a margin apart, not one run turning. This is for
-  DECISIONS at the record step.
 - `streets/tests/looks.luau` counts seven shopkeepers: four women and three men.
+- The joints gate's ACCEPT entry in `joints.luau` for two boutique vitrines' glass fronts at the back-north corner no
+  longer matches anything: the panes now butt the cases' posts, and the boutique's gate passes with 0 accepted. It can
+  go at the record step.
