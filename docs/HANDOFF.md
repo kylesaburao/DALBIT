@@ -36,7 +36,10 @@ place's `Workspace.README`.
   the beat bounce (it never found an AnimationConstraint Root joint) and the pair's jump rule fixed (DECISIONS b19-p1 to p4).
   Live since 2026-10-31 (brief 19, builder2): the L5 lantern lettered "MOON" over "LIGHT" and the
   lobby directories in two columns sized from their plates, each with its own spot (in MOONLIGHT from
-  main 7341094; DECISIONS b19-t1 to t4). Still to
+  main 7341094; DECISIONS b19-t1 to t4). Live since 2026-10-31 (brief 21, builder1): HWA lower's decor in
+  its empty spots (column wraps with benches, ledges and ink scrolls; the tea alcove; the art screen; the west
+  nook with its library; A1's lounge pair) and the glass bar in smoked bronze with a lit brass door portal (in
+  MOONLIGHT from main 1bb23c9 and a52e428; DECISIONS b21-1 to b21-13), the place at 198,521 parts. Still to
   come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
   [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
   live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),
