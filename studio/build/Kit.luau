@@ -6880,10 +6880,19 @@ Kit.Lifts = {
 	                            -- doors open for them at most, from their opening (the user's choice, brief 18 item 43:
 	                            -- streaming lag can freeze a rider for a while); then the server sets every player
 	                            -- still aboard out in front of the doors (Lifts.front) and the car is free again
-	ArrivalLoadMax = 10,        -- seconds a car that has landed with players aboard keeps its doors shut at most while
-	                            -- their destination streams in (each rider's RequestStreamAroundAsync, made as the ride
-	                            -- starts): the user's choice (brief 18 item 44a); the HUD shows Hud.LoadingText meanwhile
-	Step = 2,                   -- studs from the door line where the first row of spots stands: clear of the sliding
+	ArrivalLoadMax = 10,        -- seconds a car that has landed loading keeps its doors shut at most: while its players'
+	                            -- destination streams in (each rider's RequestStreamAroundAsync, made as the ride
+	                            -- starts) and its carried NPCs and trays settle (SettleHold): the user's choice (brief 18
+	                            -- item 44a); the HUD shows Hud.LoadingText meanwhile
+	SettleHold = 1,             -- seconds a car's doors stay shut past the NPC riders' placing before they open (brief
+	                            -- 26 item 11, the user: every rider stands in the car before its doors open): the
+	                            -- carried riders and trays from the ride's move (the car lands loading, the HUD showing
+	                            -- Hud.LoadingText), an arrival's party from ticket.open (Life calls it once every guest
+	                            -- stands idling in the shut car). It covers the bodies' replication to every client and
+	                            -- their idle track's first blend, a few network round trips and an animation's fade in:
+	                            -- a second, short enough not to read as a stalled car. Below ArrivalLoadMax (asserted at
+	                            -- Lifts.start), which still caps a landing
+	Step = 2,                  -- studs from the door line where the first row of spots stands: clear of the sliding
 	                            -- leaves
 	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room
 	SpotRow = 3,                -- spots a row: a party of six stands in two rows
