@@ -555,3 +555,6 @@ both rec; 6b2 goes to design1 in brief 23)
     - Others see only the look (cheeks, walk, hiccups). There's no label or icon, and the screen effects
       are only your own.
     - Level 4 adds nothing more. No falling, passing out or being sent home; it just fades.
+    - NPC diners who drink alcohol can reach every tipsy level, the wobbly walk included (the user,
+      against the recommendation to keep NPC paths clean). Their walking and lift rides must still
+      arrive.
