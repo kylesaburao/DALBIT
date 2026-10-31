@@ -9148,6 +9148,13 @@ Kit.Food.Setting = {
 	-- table's, from the earliest-seated diner who has it
 	Slots = { "Chopsticks", "Cup", "Plate" },
 	TableSlot = "Tongs",
+	-- the simple recipes far off (brief 22 item 22; SettingRecipes): one part a piece in these finishes (the utensils
+	-- none)
+	Simple = {
+		Dish = Kit.Palette.Ceramic,
+		ToolRest = Kit.Palette.Walnut,
+		Basket = Kit.Palette.Greens,
+	},
 }
 do
 	-- each flair slot's house piece, its size (X along its length, Y up, Z across) for 6c's builders to match
