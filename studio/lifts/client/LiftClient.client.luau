@@ -61,7 +61,7 @@
 -- as the ride ends, the player leaves the car (the HUD hides), or the character dies or respawns.
 -- Loading (brief 26 item 12). While the player's car (PlayerAttribute's, else the car of the ride last seen) carries a
 -- Ride number (the server's arrival wait: from the ride's start until the destination is ready), the client watches
--- its destination (RideTo while riding, else Floor, as first seen for that ride): once one of the car's landing leaves
+-- its destination (RideTo while riding, Floor once landed Loading, as first seen for that ride): once one of the car's landing leaves
 -- at that floor (LeafTag, LiftFloor) has been present for LoadQuiet seconds, and at most LoadQuietMost instances have
 -- arrived under Workspace in the last LoadQuiet, it fires LiftRequest (car, "Loaded", ride) once for that ride. The leaf says the destination's stream has reached this client; the quiet says it has
 -- ended. The server keeps the doors shut till then (Kit.Lifts.ArrivalLoadMax at most), the HUD reading LOADING.
@@ -849,13 +849,19 @@ local function load(t: number)
 		return
 	end
 	if not ride or ride.car ~= name or ride.id ~= id then
-		local to = if s:GetAttribute("Riding") then s:GetAttribute("RideTo") else s:GetAttribute("Floor")
+		-- the destination: RideTo while riding, Floor once landed loading; neither yet: not this frame
+		local to = if s:GetAttribute("Riding") then s:GetAttribute("RideTo")
+			elseif s:GetAttribute("Loading") then s:GetAttribute("Floor")
+			else nil
+		if not to then
+			return
+		end
 		ride = { car = name, id = id, to = to, since = nil, sent = false }
 	end
 	if ride.sent then
 		return
 	end
-	if not (ride.to and landed(name, ride.to)) then
+	if not landed(name, ride.to) then
 		ride.since = nil
 		return
 	end
