@@ -472,6 +472,24 @@ test("clubbers skip dinner: a route on which UMBRA's clubber chance applies take
 	truthy(some, "no itinerary on which UMBRA's clubbers can come")
 end)
 
+test("UMBRA's clubber chance keeps the designed count: on the routes that start there, as on every route through it", function()
+	local umbra = N.ClubberUmbra
+	local takesIn, startsAt = 0, 0
+	for key, weight in N.Itineraries do
+		local route = string.split(key, ">")
+		if table.find(route, umbra.venue) then
+			takesIn += weight
+		end
+		if Clubbers.umbraClubber(route, 0, umbra) then
+			startsAt += weight
+		end
+	end
+	truthy(startsAt > 0, "no itinerary on which UMBRA's clubbers can come")
+	truthy(math.abs(umbra.chance * startsAt - umbra.design * takesIn) < 1e-9,
+		`chance {umbra.chance} on weight {startsAt}: expected {umbra.design} on weight {takesIn}`)
+	truthy(umbra.chance >= umbra.design and umbra.chance <= 1, `chance {umbra.chance}: from design {umbra.design}, at most 1`)
+end)
+
 test("every garment in ClubLookData's and ClubberLookData's looks is a Garments kind", function()
 	for _, pool in { ClubLookData.LOOKS, ClubLookData.EVENT_LOOKS, ClubberLookData.LOOKS } do
 		for _, look in pool do

@@ -5250,9 +5250,11 @@ Kit.ClubLife.ClubberBooth = 0.4
 -- for each of their slots (Clubbers.count of Dancers at ClubberShare, its rule here); Life's clubber guests and UMBRA's
 -- few wear only the rest, so no look is worn by a dancer and a guest in the club at once
 Kit.ClubLife.ClubberDancerLooks = math.round(Kit.ClubLife.Dancers * Kit.ClubLife.ClubberShare)
--- UMBRA's few: each guest of a house party whose itinerary starts at `venue` wears a clubber look at this chance
--- (clubbers skip dinner: a party that dines at HWA first never wears one)
-Kit.ClubLife.ClubberUmbra = { venue = "Umbra", chance = 0.1 }
+-- UMBRA's few: each guest of a house party whose itinerary starts at `venue` wears a clubber look at `chance`
+-- (clubbers skip dinner: a party that dines at HWA first never wears one). `design` is the chance designed for every
+-- guest of a party whose itinerary takes in `venue` anywhere; `chance` is derived from it and Kit.Npc.Itineraries'
+-- weights where Kit.Npc is set (below), so UMBRA's clubber guests number as designed
+Kit.ClubLife.ClubberUmbra = { venue = "Umbra", design = 0.1 }
 -- the street's few: this share of the walkers (by walker index, Clubbers.isClubber) wear clubber looks and take
 -- bodies only at night (the sky's night, NightCount over Kit.Atmosphere.Night)
 Kit.ClubLife.ClubberStreetShare = 1 / 8
@@ -6773,6 +6775,21 @@ Kit.Npc.CrowdFolder = Kit.ClubLife.CrowdFolder
 Kit.Npc.VipLookAttribute = Kit.ClubLife.VipLookAttribute
 Kit.Npc.ClubberShare = Kit.ClubLife.ClubberShare
 Kit.Npc.ClubberBooth = Kit.ClubLife.ClubberBooth
+-- UMBRA's clubber chance: the designed chance times the weight of the itineraries that take in its venue over the
+-- weight of those that start there (a party draws its itinerary by weight, so the expected clubber guests match)
+do
+	local umbra, takesIn, startsAt = Kit.ClubLife.ClubberUmbra, 0, 0
+	for key, weight in Kit.Npc.Itineraries do
+		local route = string.split(key, ">")
+		if table.find(route, umbra.venue) then
+			takesIn += weight
+		end
+		if route[1] == umbra.venue then
+			startsAt += weight
+		end
+	end
+	umbra.chance = umbra.design * takesIn / startsAt
+end
 Kit.Npc.ClubberUmbra = Kit.ClubLife.ClubberUmbra
 Kit.Npc.ClubberDancerLooks = Kit.ClubLife.ClubberDancerLooks
 Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
