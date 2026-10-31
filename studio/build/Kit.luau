@@ -7725,7 +7725,97 @@ Kit.Profile = {
 	-- (Card for a photocard), which the MOON panel's HOLD lights on. These are Kit.Celeb.Held's names, to be read from
 	-- Kit.Celeb.Held once 6b2 is on main, as Hooks' paths are
 	Held = { item = "HeldItem", kind = "HeldKind", card = "Card" },
+	-- the wearables' and the table flair's parts (Catalogue.Parts, built by ServerScriptService.DalbitProfile's
+	-- ProfileParts; decision 25 and 6a-14: part-built, welded on, the flair at the owner's seat)
+	Parts = {
+		Model = "Profile_%s",    -- a worn slot's Model under the character, and a flair piece's, by Catalogue slot
+		Liquid = "Liquid",       -- a cup's liquid: the name FoodModels.setFill looks for, so the house's sip and pour
+		                         -- drive a flair cup as they drive the place's glass
+		-- the offline test's bounds (tests/parts.luau): a wearable's parts stay within its body's box grown by Reach
+		-- studs (a cap's brim, the fan's leaf and the umbrella's crook stand off the body, nothing further) and above
+		-- the floor; a flair piece's footprint stays within its house piece's grown by FlairReach studs, the clearance
+		-- the live setting keeps round each piece (builder1's Kit.Food.Setting.Gap), so a larger cup may take its own
+		-- clearance but never reaches a neighbour
+		Reach = 0.6,
+		FlairReach = 0.06,
+	},
+	-- the house pieces the flair replaces at the diner's place (builder1's live setting on a5-b1: Kit.Food.Setting's
+	-- Chopsticks, Cup, Plate and Tongs; Setting pivots the flair Model onto the house piece's pivot): size, X along the
+	-- piece, Y up, Z across, the pivot the foot's centre. Plate and Cup from the house's tableware details (the plate's
+	-- radius out to FoodModels' rolled bead, 0.022 wide; the shot glass's foot flaring a tenth wider than its radius).
+	-- Chopsticks and Tongs are Kit.Food.Setting.Pieces' (a pair 0.95 long of two 0.045 grips 0.025 apart; tongs 1 long
+	-- with a 0.035 hinge and 0.09 heads); the chopsticks lean up from their handles' end over the house rest (0.03 high,
+	-- a fifth of their length back from the tips), as SettingModels.utensils lays them. To be read from
+	-- Kit.Food.Setting once 6b1 is on main, as Hooks' paths are
+	FlairBase = {
+		Plate = { size = Vector3.new(2 * (Kit.Detail.PLATE_R + 0.022), Kit.Detail.PLATE_T,
+			2 * (Kit.Detail.PLATE_R + 0.022)) },
+		Cup = { size = Vector3.new(2.2 * Kit.Detail.SHOT_R, Kit.Detail.SHOT_H, 2.2 * Kit.Detail.SHOT_R) },
+		Chopsticks = { size = Vector3.new(0.95, 0.018, 2 * 0.045 + 0.025), lean = math.atan2(0.03, 0.8 * 0.95) },
+		Tongs = { size = Vector3.new(1, 2 * 0.035, 2 * 0.09) },
+	},
 }
+-- The parts' finishes by name (Catalogue.Parts' f): a Palette entry where one fits, else a composition of two
+-- ({ Base, Toward, Mix, Material, Transparency, Reflectance }, as Kit.Food.Models writes them) or the item's own
+-- colour, each with its reason. Built-in materials only.
+do
+	local P = Kit.Palette
+	-- silk: the colour in SmoothPlastic with a faint sheen, so it reads as silk, not the velvets' or wools' Fabric
+	local function silk(colour)
+		return { P.Ceramic[1], colour, Reflectance = 0.06 }
+	end
+	Kit.Profile.Finish = {
+		Brass = P.Brass,
+		BrassShade = { Base = P.Brass, Toward = P.Fin, Mix = 0.45 }, -- brass in shadow: a moon's craters, hammer marks
+		Gold = P.Gold,               -- gilt and gold rims: UMBRA's gold leaf, the house's one gilded finish
+		Stainless = P.Stainless,
+		Walnut = P.Walnut,
+		Hood = P.Hood,               -- matte black hard parts: a visor, a headset, a handle
+		BlackCloth = { M.Fabric, P.Black[2] }, -- the black cap's and the umbrella's cloth
+		Lacquer = P.Lacquer,         -- black lacquer
+		RedLacquer = { P.Lacquer[1], rgb(132, 26, 30), Reflectance = P.Lacquer.Reflectance }, -- the red of red lacquer
+		                             -- ware (none in the Palette), with black lacquer's gloss
+		Pearl = { P.Ceramic[1], P.Ceramic[2], Reflectance = 0.3 }, -- the tableware's white with a pearl's lustre
+		Nacre = { Base = P.Ceramic, Toward = P.Celadon, Mix = 0.3, Reflectance = 0.35 }, -- mother-of-pearl: white
+		                             -- shot with a cool green, glossier than pearl
+		Enamel = { P.Ceramic[1], P.Ceramic[2], Reflectance = 0.15 }, -- ivory enamel: the white with a glaze's gloss
+		Graphite = P.BlackStone,     -- UNBROKEN's graphite (Kit.Celeb's group colour)
+		SignalRed = { P.Ceramic[1], P.LaserRed[2] }, -- UNBROKEN's signal red as enamel, unlit
+		SignalGlow = P.LaserRed,     -- the lightstick's lit head: the signal red's one lit use outside ECLIPSE (brief
+		                             -- 23 answer 9: the fans' lightsticks)
+		HexBlack = P.Hood,           -- HEXA's mask black (builder4's HexMask)
+		HexEdge = P.Kimchi,          -- HEXA's mask edge (builder4's HexEdge: the Palette's red outside ECLIPSE)
+		SilkOxblood = silk(P.Oxblood[2]),
+		SilkTeal = silk(P.TealVelvet[2]),
+		SilkIvory = silk(P.Ceramic[2]),
+		SilkRoyal = silk(P.RoyalVelvet[2]),
+		SilkSignal = silk(P.LaserRed[2]),
+		ChainBlack = P.Grate,        -- blackened steel
+		ToqueCloth = { M.Fabric, P.Ceramic[2] }, -- the chef's white, in cloth
+		Wool = P.CharcoalWool,       -- the beret, the headset's cushions
+		VisorEdge = P.UvViolet,      -- the club visor's violet edge: ECLIPSE's violet, lit
+		TintLens = P.SmokedBronze,   -- warm tinted lenses
+		ShieldLens = P.Water,        -- the shield shades: dark, opaque, mirror-bright
+		Onggi = { P.Ceramic[1], P.Walnut[2], Reflectance = 0.08 }, -- onggi's brown glaze: the walnut's brown, fired
+		OnggiClay = { M.Slate, P.Bark[2] }, -- onggi's unglazed foot: the darker raw clay
+		SmokedGlass = P.SmokedBronze,
+		Celadon = P.Celadon,
+		Ceramic = P.Ceramic,         -- the celadon's white inlay (sanggam)
+		Crystal = P.Crystal,
+		Glass = P.Glass,
+		-- the liquid a cup is poured: the house glass's soju (Kit.Food.Models.Finish.SojuLiquid), opaque, since a
+		-- transparent part vanishes behind Glass
+		Liquid = { Base = P.SojuGlass, Toward = P.Ceramic, Mix = 0.6, Material = P.Ceramic[1] },
+		Copper = { M.Metal, rgb(176, 104, 62) }, -- copper's own colour, redder than Brass
+		Moonstone = { Base = P.Ceramic, Toward = P.Glass, Mix = 0.25, Material = M.Marble, Reflectance = 0.15 }, -- a
+		                             -- milky white stone with a cool sheen
+		Titanium = { M.Metal, rgb(112, 116, 120) }, -- titanium's grey, darker and cooler than Stainless
+		TitaniumBlack = { M.Metal, P.Hood[2] }, -- matte black titanium
+		LitTip = P.LedWhite,         -- the TITANIUM 2100's lit tips: the house's cool-white LED (the HUD's Led)
+		Stoneware = P.BlackStone,    -- black stoneware's matte glaze
+		StonewareClay = { M.Concrete, P.Charcoal[2] }, -- its unglazed rim and foot
+	}
+end
 -- (section end: Kit.Profile)
 -- ======================================================================================================
 

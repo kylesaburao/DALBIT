@@ -21,7 +21,15 @@
 --     (ProfileAreas, each player's root every AreaTick); MEAL, toasts, cards and stars met from 6b's events
 --     (Kit.Profile.Hooks), each hooked when it appears, so none needs to be there.
 --   The title under the name (decision 23): a BillboardGui on each character's head (Kit.Profile.Title), set on equip
---     and on respawn; none without a title.
+--     and on respawn; none without a title. It stands over any item worn on the head, raised when a big head's item
+--     would reach it.
+--   Wearables (decision 25, 6a-14): each equipped PIN, NECK, HEAD, FACE, POCKET and HAND item is built by
+--     ProfileParts and welded to the character's rig part, one Model per slot under the character (Kit.Profile.Parts'
+--     Model name), rebuilt when the slot's item changes, removed when it is cleared; built again on respawn and once
+--     the character's appearance has loaded (its body parts and their scale are final then). Cosmetic: massless, no
+--     collision. A rig part a character lacks wears nothing there.
+--   Table flair: the equipped CHOPSTICKS, CUP, PLATE and TONGS go to builder2's Setting (equip), which places each at
+--     the owner's seat through the builders registered here (ProfileParts.flair).
 --   STAFF (brief 25 answer 3): a player with the sky's staff attribute (Kit.Atmosphere.Staff.attribute) may equip and
 --     use every item the shop sells without owning it (ProfileRules.usable): their view shows those equips, the save
 --     never stores them, and when the attribute goes the session's equips of items they don't own are dropped
@@ -53,6 +61,18 @@ local EN = Kit.Atmosphere.EventNights
 local folder = ReplicatedStorage:WaitForChild(C.Folder)
 local ProfileRules = require(folder:WaitForChild("ProfileRules"))
 local ProfileAreas = require(folder:WaitForChild("ProfileAreas"))
+local ProfileParts = require(script.Parent:WaitForChild("ProfileParts"))
+
+-- the wearable slots (a rig part to weld to) in the catalogue's order, and those worn on the head (the title stands over
+-- them)
+local WEARABLE, ON_HEAD = {}, {}
+for _, slot in Catalogue.Slots do
+	local d = Catalogue.PartSlots[slot]
+	if d and d.on then
+		table.insert(WEARABLE, slot)
+		ON_HEAD[slot] = d.on == "Head" or nil
+	end
+end
 
 -- the star roster (builder4's Kit.Celeb.Stars), empty until it lands: no card or star grant holds without it
 local stars = Kit.Celeb and Kit.Celeb.Stars or nil
@@ -138,7 +158,8 @@ local sky = nil     -- ReplicatedStorage.SkySync: the night count
 -- save timer's), equipsDirty (an equip unsaved), lastRequest (os.clock) and lastAsk (its action and arguments), title (the title shown, "" for none),
 -- flairKey (the flair last sent to Setting), welcomeSent, welcomeSaved (a save granted the welcome), areas (entered
 -- this session), umbraEntered, skyNight (the night last counted in the Sky Garden), warned (load and save warnings
--- given)
+-- given), worn (by wearable slot: { id, model, top (its highest point over its rig part's centre) }) and wornIn (the
+-- character they are on)
 local states = {}
 local inflight = 0 -- saves under way, which BindToClose waits for
 
@@ -173,7 +194,20 @@ local function toast(player: Player, words: string)
 	toastRemote:FireClient(player, (string.gsub(words, "\u{00B7}", " "))) -- never a middle dot (the user's rule)
 end
 
-local function showTitle(player: Player, id: string)
+-- the title's height over the head's centre: Title.Offset, or higher when an item on the head reaches the title's
+-- bottom there (a scaled-up head's)
+local function titleOffset(s): number
+	local T = K.Title
+	local top = -math.huge
+	for slot, w in s.worn do
+		if ON_HEAD[slot] and w.top then
+			top = math.max(top, w.top)
+		end
+	end
+	return math.max(T.Offset, top + T.Height / 2)
+end
+
+local function showTitle(player: Player, s)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
 	if not head then
@@ -181,7 +215,7 @@ local function showTitle(player: Player, id: string)
 	end
 	local T = K.Title
 	local gui = head:FindFirstChild(T.Name)
-	local item = Catalogue.Items[id]
+	local item = Catalogue.Items[s.title or ""]
 	if not item then
 		if gui then
 			gui:Destroy()
@@ -192,7 +226,6 @@ local function showTitle(player: Player, id: string)
 		gui = Instance.new("BillboardGui")
 		gui.Name = T.Name
 		gui.Size = UDim2.new(T.Width, 0, T.Height, 0)
-		gui.StudsOffset = Vector3.new(0, T.Offset, 0)
 		gui.MaxDistance = T.MaxDistance
 		gui.LightInfluence = 0 -- an LED's light, never shaded by the room
 		gui.Adornee = head
@@ -208,7 +241,43 @@ local function showTitle(player: Player, id: string)
 		label.Parent = gui
 		gui.Parent = head
 	end
+	gui.StudsOffset = Vector3.new(0, titleOffset(s), 0)
 	gui.Label.Text = item.name
+end
+
+-- the equipped wearables on the player's character (the view's equips): each slot's Model rebuilt when its item
+-- changes or its Model is gone, removed when cleared; fresh, every one rebuilt (a new character, or its appearance
+-- loaded). An item whose rig part is missing is tried again at the next call
+local function wear(player: Player, s, v, fresh: boolean?)
+	local character = player.Character
+	if not character then
+		return
+	end
+	if fresh or s.wornIn ~= character then
+		for _, w in s.worn do
+			w.model:Destroy()
+		end
+		table.clear(s.worn)
+		s.wornIn = character
+	end
+	for _, slot in WEARABLE do
+		local want = v.equipped[slot]
+		local cur = s.worn[slot]
+		if cur and (cur.id ~= want or cur.model.Parent ~= character) then
+			cur.model:Destroy()
+			s.worn[slot] = nil
+			cur = nil
+		end
+		if want and not cur then
+			local ok, model, top = pcall(ProfileParts.wear, character, want, Kit, Catalogue)
+			if ok and model then
+				model.Parent = character
+				s.worn[slot] = { id = want, model = model, top = top }
+			elseif not ok then
+				warn("DalbitProfile: " .. want .. " on " .. player.Name .. ": " .. tostring(model))
+			end
+		end
+	end
 end
 
 -- the table flair Setting.equip takes ({ Chopsticks = id, ... }) and a key for it
@@ -224,12 +293,13 @@ end
 
 -- what others see and what other scripts read: the title, UMBRA found, the table flair
 local function applyPublic(player: Player, s, v)
+	wear(player, s, v)
 	local title = v.equipped[Catalogue.Title] or ""
 	if title ~= s.title then
 		s.title = title
 		player:SetAttribute(C.TitleAttribute, title)
-		showTitle(player, title)
 	end
+	showTitle(player, s)
 	player:SetAttribute(C.UmbraAttribute, v.umbra ~= nil)
 	local set, key = flairOf(v)
 	if Setting and key ~= s.flairKey then
@@ -412,7 +482,8 @@ local function join(player: Player)
 	local id = string.format("%s:%d:%d", game.JobId, player.UserId, math.floor(now() * 1000))
 	local s = { session = ProfileRules.session(id, nil, false), ready = false, saving = false, again = false,
 		due = nil, token = 0, equipsDirty = false, lastRequest = -math.huge, lastAsk = nil, title = nil, flairKey = nil,
-		welcomeSent = false, welcomeSaved = false, areas = {}, umbraEntered = false, skyNight = nil, warned = {} }
+		welcomeSent = false, welcomeSaved = false, areas = {}, umbraEntered = false, skyNight = nil, warned = {},
+		worn = {}, wornIn = nil }
 	states[player] = s
 	local ok, raw = false, nil
 	if store then
@@ -677,10 +748,17 @@ watch(H.FoodBus, function(m)
 	end
 end)
 
--- The seam for the table flair's parts: registers Setting.flairBuilder(slot, fn) for each of Kit.Profile.Flair's
--- slots once the parts exist (6c1's wearables slice builds them from Catalogue.Parts). Until then the setting knows
--- each player's flair (Setting.equip) and places nothing for it.
-local function registerFlairBuilders(_setting) end
+-- The table flair's parts: Setting.flairBuilder(slot, fn) for each of Kit.Profile.Flair's slots, fn(itemId) -> Model
+-- (builder1's live setting pivots it onto the house piece at the owner's place); nil for an id that is not that slot's
+-- item, so the house piece stays.
+local function registerFlairBuilders(setting)
+	for slot, name in K.Flair do
+		setting.flairBuilder(name, function(id)
+			local item = Catalogue.Items[id]
+			return if item and item.slot == slot then ProfileParts.flair(id, Kit, Catalogue) else nil
+		end)
+	end
+end
 
 watch(H.Setting, function(m)
 	local t = module(m, { "equip", "flairBuilder" })
@@ -732,13 +810,23 @@ local _ = Shifts -- unhooked until 6c2
 
 -- ---------------------------------------------------------------- joining, respawning, leaving
 
+-- a character's wearables built afresh and its title shown, once its head is there (Title.HeadWait at most)
+local function dressCharacter(player: Player, character: Model)
+	local head = character:WaitForChild("Head", K.Title.HeadWait)
+	local s = stateOf(player)
+	if head and s and player.Character == character then
+		wear(player, s, (viewOf(player, s)), true)
+		showTitle(player, s)
+	end
+end
+
 local function track(player: Player)
 	player.CharacterAdded:Connect(function(character)
-		local head = character:WaitForChild("Head", K.Title.HeadWait)
-		local s = states[player]
-		if head and s and s.title then
-			showTitle(player, s.title)
-		end
+		dressCharacter(player, character)
+	end)
+	-- the appearance loaded: the body parts and their scale are final, so the welded pieces are fitted again
+	player.CharacterAppearanceLoaded:Connect(function(character)
+		dressCharacter(player, character)
 	end)
 	-- STAFF granted or revoked: on revoke the equips of items not owned go; either way the view changes
 	player:GetAttributeChangedSignal(STAFF):Connect(function()
