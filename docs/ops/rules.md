@@ -14,6 +14,12 @@ phase. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
 - **Clearance standard:** primary routes ≥ 12 studs, aisles ≥ 6, furniture and
   room walls ≥ 6 from any column, every seat, room, door and zone reachable.
   The one exception: UMBRA's aisles between seat groups are 3 (README §4, U10).
+- **Seating floats off the walls** (the user, 2026-10-31: "In general, moving all furniture
+  to hug the wall is bad form. You usually want seating arrangements to sit away from the
+  wall"): seating groups (chairs, sofas, booths, benches with their tables) stand out in the
+  room as arrangements with space behind them, not lined against walls. Wall-mounted pieces
+  (shelves, cabinets, counters, ledges, built-in banquettes that belong to a wall by design)
+  stay on walls.
 - **Context values go through `studio/context/context_plan.py` first**
   (README §17 item 7): tower slots, designs, tiers, the own tower, the taxi
   routes and motion. Run it, keep its checks passing (sun corridor, gap to

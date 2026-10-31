@@ -67,4 +67,13 @@ Answers after the plan (the user, 2026-10-31, on 0844955's crop)
    and a few deep reading chairs with side tables and reading lamps, like a small library
    corner beside the standing drinks (the reading nook's cognac leather fits), sittable.
    Keep CLEAR_AISLE and every 12 route; send a new crop before building.
+8. The west nook's corners (the user, rec: "Move cabinet and fridge"): the lit aging cabinet
+   and the soju fridge move elsewhere in HWA lower (propose where), freeing the west corners
+   for a second reading chair and a second high-top.
+9. Seating away from walls (the user: "In general, moving all furniture to hug the wall is
+   bad form. You usually want seating arrangements to sit away from the wall"; now in
+   docs/ops/rules.md): rework every seating arrangement in this plan that sits against a wall
+   (the reading chairs with their backs to the room walls, the tea alcove's cushions, A1's
+   bench if it reads as wall-hugging) so it floats in the space with room behind it. Shelves,
+   ledges and cabinets stay on walls. Send a new crop of the whole plan before building.
 ```
