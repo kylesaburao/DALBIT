@@ -485,13 +485,22 @@ function Systems.Lower(f)
 	local vip, flushVip = Kit.chunk("VipLedge")
 	local v = Plan.VIP_LEDGE
 	local zVip, zRail = vipLevels()
-	Kit.box(vip, "Ledge", v[1], v[2], z0, v[3], v[4], zVip, F.EclipseFloor)
+	-- the ledge round the dance inlay's hole (CLUB_VIP_DANCE), which the inlay fills flush with its top
+	for _, r in Surfaces.minus(rect(v), { Plan.CLUB_VIP_DANCE }) do
+		Kit.box(vip, "Ledge", r[1], r[2], z0, r[3], r[4], zVip, F.EclipseFloor)
+	end
 	for _, pts in Club.vipRailLines() do
 		Facade.balustradeRun(vip, "Rail", pts, zL, zRail)
 	end
 	-- a raised floor and its guards: structure, locked (the rail strips are their own chunk, unlocked)
 	Kit.structural(vip)
 	flushVip(f)
+	-- the VIP dance inlay (Build.ClubRig lights its tiles through its ObjectValue VipDance): floor people walk on,
+	-- locked with the ledge, as the pit's nosings with its steps
+	local dance, flushDance = Kit.chunk("VipDance")
+	Club.vipDanceFloor(dance, Plan.CLUB_VIP_DANCE, z0, zVip)
+	Kit.structural(dance)
+	flushDance(f)
 	-- perimeter walls behind the facade, each length in its zone's finish; none along UMBRA and
 	-- ECLIPSE, which are open to their tinted facade
 	local walls, flushWalls = Kit.chunk("Walls")
@@ -2991,7 +3000,8 @@ end
 -- the console's LED face, the lasers on the DJ stacks fanned toward the pit centre (built dark), the north
 -- glass's LED lines, and the ClubRig motion script (driven by the club's set, so Systems.Sound comes first;
 -- breathing the halo's glow with the set's swell and the corona's with the halo's; firing the lasers on bursts;
--- sweeping the VIP ledge with the heads marked Vip; reaching the door's leak through the ObjectValue Door).
+-- sweeping the VIP ledge with the heads marked Vip; reaching the door's leak through the ObjectValue Door and the VIP
+-- dance inlay through VipDance).
 -- The club's haze (item 17) into m, each box a Club.hazeBox. The colour wash (Haze, ClubRig drives it): a column
 -- over the pit dn, half a puff in from its rim, from HAZE_WASH_LO to HAZE_WASH_HI, at HAZE_WASH_DENSITY and
 -- HAZE_WASH_T; round it HAZE_RINGS rings HAZE_SIZE wide (each four boxes: north and south across, west and east
@@ -3172,7 +3182,9 @@ local function clubRig(f)
 	} do
 		motion:SetAttribute(k, val)
 	end
-	for k, val in { Music = f.Parent.Parent.Sound["Sound_" .. CLUB_SOUND[1]][CLUB_SOUND[2]], Door = leak } do
+	-- VipDance: the VIP dance inlay Systems.Lower built in this zone's system folder (none in a zone built alone)
+	for k, val in { Music = f.Parent.Parent.Sound["Sound_" .. CLUB_SOUND[1]][CLUB_SOUND[2]], Door = leak,
+		VipDance = f.Parent:FindFirstChild("VipDance") } do
 		local ref = Instance.new("ObjectValue")
 		ref.Name = k
 		ref.Value = val

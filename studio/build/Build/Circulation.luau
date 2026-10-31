@@ -26,12 +26,12 @@ local function floorName(n)
 	return string.format("%d층", n)
 end
 local FLOOR_LOWER, FLOOR_MAIN = floorName(D.FLOOR_NUMBER_LOWER), floorName(D.FLOOR_NUMBER_MAIN)
-local LOWER_VENUES = FLOOR_LOWER .. "  화 HWA  ECLIPSE"
-local MAIN_VENUES = FLOOR_MAIN .. "  화 HWA"
+local LOWER_VENUES = FLOOR_LOWER .. "  " .. Kit.Venues.line(Kit.Lifts.LOWER)
+local MAIN_VENUES = FLOOR_MAIN .. "  " .. Kit.Venues.line(Kit.Lifts.MAIN)
 local TEXT = {
 	men = "남자 화장실\nMEN",
 	women = "여자 화장실\nWOMEN",
-	directory = "달빛 DALBIT\n" .. MAIN_VENUES .. "\n" .. LOWER_VENUES,
+	directory = Kit.Venues.Title .. "\n" .. MAIN_VENUES .. "\n" .. LOWER_VENUES,
 	stairTop = "아래층\nDOWN\n" .. LOWER_VENUES,
 	stairFoot = "위층\nUP\n" .. MAIN_VENUES,
 	fireStair = "비상계단\nFIRE STAIR",
