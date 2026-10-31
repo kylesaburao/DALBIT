@@ -643,11 +643,22 @@ do
 	-- a leaf buried in the wall, its top face level with the joint between two courses: the face is inside the
 	-- upper course, so it can't flicker
 	local lower, upper = box("Course1", { 0, 0, 2.5 }, { 20, 1, 5 }), box("Course2", { 0, 0, 7.5 }, { 20, 1, 5 })
-	check(#J.coplanar({ lower, upper, box("Leaf", { 0, 0, 2.5 }, { 4, 0.4, 5 }, "Metal") }).overlaps == 0,
+	check(#J.coplanar({ lower, upper, box("Leaf", { 0, 0, 3 }, { 4, 0.4, 4 }, "Metal") }).overlaps == 0,
 		"a leaf buried in a wall, its top level with a course joint: no overlap")
 	check(#J.coplanar({ wall, box("Sign", { 0, -0.45, 5 }, { 4, 0.1, 2 }, "Metal") }, { skip = function(r)
 		return r.path == "Sign"
 	end }).overlaps == 0, "an exempt part is left out")
+	-- signed zeros: a negated axis carries -0 components, and a face's offset can come out -0; both still meet the
+	-- faces they share a plane with
+	local signed = { path = "Sign", shape = "Block", pos = { 0, -0.45, 5 }, axes = { { 1, -0, -0 }, { -0, 1, -0 },
+		{ -0, -0, 1 } }, size = { 4, 0.1, 2 }, key = "Metal" }
+	check(#J.coplanar({ wall, signed }).overlaps == 1, "a flush sign whose axes carry -0: one overlap")
+	-- two blocks east of x = 0, their undersides on z = 0 (both offsets -0: -0 times a positive x), their tops buried
+	-- in a cover, their sides apart
+	local one, two = box("One", { 1, 0, 0.5 }, { 2, 1, 1 }), box("Two", { 1.5, 0, 0.5 }, { 2, 0.8, 1 }, "Metal")
+	local under = J.coplanar({ one, two, box("Cover", { 1, 0, 1.5 }, { 4, 1, 1 }) }).overlaps
+	check(#under == 1 and near(under[1].at[3], 0, 1e-6),
+		"undersides on z = 0 whose offsets are -0: one overlap, on z = 0 (" .. #under .. ")")
 end
 
 -- 8f. Working swing doors: no pairing or face check across a door's boundary ----------------------
