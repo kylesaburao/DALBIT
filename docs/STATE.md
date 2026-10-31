@@ -7,11 +7,12 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 ## The live numbers
 
-- **Building** `Workspace.Dalbit.Building`: 53,108 parts, 430 lights, 6,252 structural (all
-  locked), 46,856 not structural (none locked), 0 unanchored, built from main 0e3e38c (the moons'
-  bezel; the booth's south haze machine on the club floor; the MOONLIGHT wordmark, DECISIONS rn-1, its
-  signs fitted by Kit.fitLine; ECLIPSE's four halo floods and the DJ front light, brief 18 item 38);
-  `studio/snapshots/building.sums` 54120 / 4926310.
+- **Building** `Workspace.Dalbit.Building`: 53,112 parts, 430 lights, 6,252 structural (all
+  locked), 46,860 not structural (none locked), 0 unanchored; its Main/Hall, Main/Lobby and
+  Lower/Lobby zones rebuilt from main 906850c (brief 19: the L5 lantern's "MOON" over "LIGHT" at the
+  wordmark's pixels per stud, the lobby directories in two columns sized from their plates, DECISIONS
+  b19-t1 to t3), the rest as built for the eighth publish (main 79e04a2);
+  `studio/snapshots/building.sums` 54124 / 989950100.
 - **Context** `Workspace.DalbitContext`: 38,645 parts with the Sky Garden (16,573 of them; 50 lights),
   32,755 structural (all locked), 5,890 not structural (none locked). No `.sums` for the 5o context.
 - **District** `Workspace.DalbitDistrict`: 103,232 parts, 484 lights, 65,201 structural (all locked),
