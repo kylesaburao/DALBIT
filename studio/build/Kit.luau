@@ -5223,6 +5223,10 @@ Kit.ClubLife = {
 	-- the fold of every dance's tempo (DanceTempo.speed): an octave centred on the authored rate, so a move plays at
 	-- most a factor of root 2 off it, at half or double time where the track's tempo is further
 	TempoFold = { 1 / math.sqrt(2), math.sqrt(2) },
+	-- the beat-locked speed multiples (DanceTempo.snap): a move sped up by one has its beats realign with the track's
+	-- within 2 track beats, which divides the bar of 4/4 (3/2: three move beats to two); a speed rule (the DJs') snaps
+	-- to the nearest, so it stays on the beat
+	BeatLocks = { 1, 3 / 2, 2 },
 	FavouriteCount = 2,         -- favourites per dancer in each move set, picked from its loaded moves (ClubDance), so
 	                            -- dancers differ
 	FavouriteShare = 0.75,      -- the chance the next move of a set is one of the dancer's favourites
@@ -5347,9 +5351,13 @@ Kit.ClubLife.MomentChance = 1 / ((Kit.ClubLife.MomentEvery[1] + Kit.ClubLife.Mom
 -- kicks; either may stand up to SpotReach off its spot
 Kit.ClubLife.PairGap = Kit.ClubLife.SpotSpacing
 Kit.ClubLife.PairRange = { Kit.ClubLife.PairGap - Kit.ClubLife.SpotReach, Kit.ClubLife.PairGap + Kit.ClubLife.SpotReach }
--- the tempo fold for the clients' DanceTempo (attributes hold no tables)
+-- the tempo fold and the beat locks for the clients' DanceTempo (attributes hold no tables: the locks comma-joined)
 Kit.ClubLife.Client.TempoFoldMin = Kit.ClubLife.TempoFold[1]
 Kit.ClubLife.Client.TempoFoldMax = Kit.ClubLife.TempoFold[2]
+Kit.ClubLife.Client.BeatLocks = table.concat(Kit.ClubLife.BeatLocks, ",")
+for _, m in Kit.ClubLife.BeatLocks do
+	assert(tonumber(tostring(m)) == m, "Kit.ClubLife.BeatLocks: " .. m .. " does not survive its published string")
+end
 -- the VIP floor's extent: b3's lit dance inlay (Plan.CLUB_VIP_DANCE), its spots the inlay's tile centres
 -- (Plan.CLUB_VIP_DANCE_SPOTS, ClubSpots.vipSpots)
 Kit.ClubLife.VipFloor = Plan.CLUB_VIP_DANCE

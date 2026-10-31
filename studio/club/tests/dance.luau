@@ -48,6 +48,7 @@ local function useTempo(beats, fold)
 		cues = ClubCues,
 		transport = Transport,
 		fold = fold,
+		locks = Kit.ClubLife.BeatLocks,
 		now = function()
 			return now
 		end,
@@ -128,6 +129,30 @@ test("downbeat: the map's first cue, its start with none", function()
 	near(DanceTempo.downbeat(nil), 0, "no map")
 end)
 
+test("snap: the nearest beat lock, the larger on a tie; lock is speed times it", function()
+	useTempo(HIT, FOLD)
+	local L = Kit.ClubLife.BeatLocks
+	near(DanceTempo.snap(1.4), 3 / 2, "1.4")
+	near(DanceTempo.snap(1.2), 1, "1.2, nearer 1 than 3/2")
+	near(DanceTempo.snap(1.25), 3 / 2, "1.25, the tie, the larger")
+	near(DanceTempo.snap(1), 1, "1")
+	near(DanceTempo.snap(1.8), 2, "1.8")
+	for i = 1, #L - 1 do
+		near(DanceTempo.snap((L[i] + L[i + 1]) / 2), L[i + 1], "the tie between " .. L[i] .. " and " .. L[i + 1])
+	end
+	for _, bpm in { 120, 150, 300 } do
+		near(DanceTempo.lock("Hit", bpm, 1), DanceTempo.speed("Hit", bpm), bpm .. " BPM, target 1")
+		near(DanceTempo.lock("Hit", bpm, 1.4), DanceTempo.speed("Hit", bpm) * 1.5, bpm .. " BPM, target 1.4")
+	end
+end)
+
+test("offset at a lock's speed: beat 0 on the downbeat, a speed given overrides the tempo's", function()
+	useTempo(HIT, FOLD)
+	-- 150 BPM at 1.5x: 1.875 authored seconds a track second; 2 s past the downbeat, 3.75 + 0.25 = 4, mod 2 = 0
+	near(DanceTempo.offset("Hit", 150, 1.5, 1.5, 1.875), 0.25, "on the downbeat the hit plays")
+	near(DanceTempo.offset("Hit", 150, 3.5, 1.5, 1.875), 0, "two seconds on")
+end)
+
 -- ---------------------------------------------------------------- the controller
 local CL = Kit.ClubLife
 local HARD_KEY, CLUB_KEY = Kit.Sound.Party.Eclipse[1], Kit.Sound.Playlists.Eclipse[1]
@@ -144,12 +169,12 @@ local rng = {
 	end,
 }
 
--- a controller over fakes: w.key and w.seconds are the music, w.event the event mode, w.now the clock; every npc
--- stands at its x, z
+-- a controller over fakes: w.key and w.seconds are the music, w.event the event mode, w.now the clock, w.djTarget
+-- the DJs' speed target (env.djSpeed); every npc stands at its x, z
 local function world()
 	local C = table.clone(CL)
 	C.Tempo = BPM
-	local w = { key = CLUB_KEY, seconds = 30, event = false, now = 0, sticksOn = 0 }
+	local w = { key = CLUB_KEY, seconds = 30, event = false, now = 0, sticksOn = 0, djTarget = 1 }
 	useTempo(DanceBeats, CL.TempoFold)
 	w.crowd = ClubDance.new({
 		C = C,
@@ -185,6 +210,9 @@ local function world()
 		end,
 		toward = function(_, other)
 			return other
+		end,
+		djSpeed = function()
+			return w.djTarget
 		end,
 		sticks = function()
 			w.sticksOn += 1
@@ -293,6 +321,23 @@ test("every move plays at DanceTempo's speed and offset for the track", function
 		near(t.speed, DanceTempo.speed(name, BPM[HARD_KEY]), name .. " speed")
 		near(t.TimePosition, DanceTempo.offset(name, BPM[HARD_KEY], w.seconds, DanceTempo.downbeat(CL.Cues[HARD_KEY])),
 			name .. " offset")
+	end
+end)
+
+test("a DJ plays at DanceTempo.lock for its speed target, on the beat at that speed; the crowd at the tempo's", function()
+	local w = world()
+	w.key, w.seconds, w.djTarget = HARD_KEY, 47.3, 1.4
+	local bpm, downbeat = BPM[HARD_KEY], DanceTempo.downbeat(CL.Cues[HARD_KEY])
+	local dj, dancer = npc(0, { role = "Hype" }), npc(0)
+	for _ = 1, 50 do
+		w.crowd:play(dj)
+		local name, t = dj.club.name, dj.action
+		local speed = DanceTempo.lock(name, bpm, w.djTarget)
+		near(speed, DanceTempo.speed(name, bpm) * DanceTempo.snap(w.djTarget), name .. " lock")
+		near(t.speed, speed, name .. " DJ speed")
+		near(t.TimePosition, DanceTempo.offset(name, bpm, w.seconds, downbeat, speed), name .. " DJ offset")
+		w.crowd:play(dancer)
+		near(dancer.action.speed, DanceTempo.speed(dancer.club.name, bpm), dancer.club.name .. " crowd speed")
 	end
 end)
 
