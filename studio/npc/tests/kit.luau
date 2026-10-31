@@ -423,7 +423,7 @@ end)
 -- ---------------------------------------------------------------- shared values
 test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLife's", function()
 	local shared = {
-		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "WalkSpeed", "MovingSpeed",
+		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "AgentHeight", "WalkSpeed", "MovingSpeed",
 		"WalkStride", "RunStride", "StrideHipHeight", "RunSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
 		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",
@@ -434,6 +434,14 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 		truthy(CL[name] ~= nil, "Kit.ClubLife." .. name .. " is missing")
 		eq(N[name], CL[name], "Kit.Npc." .. name)
 	end
+end)
+
+test("every NpcWalk caller's cfg starts from a Kit table with the path agent's height, Plan.AVATAR_H", function()
+	local Plan = require("./.kitcheck/Plan")
+	eq(type(N.AgentHeight), "number", "Kit.Npc.AgentHeight is a number (SeatPrompts, Life and Streets clone it)")
+	eq(N.AgentHeight, Plan.AVATAR_H, "Kit.Npc.AgentHeight")
+	eq(CL.AgentHeight, Plan.AVATAR_H, "Kit.ClubLife.AgentHeight (ClubLife clones it)")
+	truthy(N.AgentHeight > N.StandStep, "AgentHeight over StandStep (NpcWalk.clear's box height)")
 end)
 
 test("the crowd levels: Normal is the Cap as tuned, the default is a level, Low under it and Busy over it", function()
@@ -545,7 +553,7 @@ end)
 -- ---------------------------------------------------------------- the emote wheel (5q)
 -- the work animations and the seated guests' (Kit.Emotes.List's comment): never a player's emote
 local NOT_EMOTES = { Cook = true, Pour = true, CarryTray = true, Tablet = true, Grill = true, Eat = true, Drink = true, Chat = true }
--- Roblox's default emotes: the names Humanoid:PlayEmote knows without a HumanoidDescription
+-- Roblox's default emotes: the names of the Animate script's default emote StringValues
 local DEFAULT_EMOTES = { wave = true, point = true, dance = true, dance2 = true, dance3 = true, cheer = true, laugh = true }
 
 test("every emote is a Kit.Npc.Anim key or a default emote, never a work animation", function()
@@ -555,10 +563,14 @@ test("every emote is a Kit.Npc.Anim key or a default emote, never a work animati
 		if e.anim then
 			truthy(N.Anim[e.anim] ~= nil, what .. ": anim " .. e.anim .. " is not in Kit.Npc.Anim")
 			truthy(not NOT_EMOTES[e.anim], what .. ": " .. e.anim .. " is a work or seated animation")
-			truthy(type(e.loop) == "boolean", what .. " has no loop")
 			eq(e.loop, N.Once[e.anim] == nil, what .. " loop against Kit.Npc.Once")
 		else
 			truthy(DEFAULT_EMOTES[e.emote], what .. ": " .. e.emote .. " is not a default emote")
+		end
+		truthy(type(e.loop) == "boolean", what .. " has no loop")
+		if e.emote then
+			-- the default dances run until stopped; the gestures play once (the Animate script's own emote table)
+			eq(e.loop, string.find(e.emote, "^dance") ~= nil, what .. " loop")
 		end
 		truthy(type(e.name) == "string" and e.name ~= "", what .. " lacks its name")
 	end

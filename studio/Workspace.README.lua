@@ -1762,7 +1762,8 @@ steps above the dance disc's spot for staff, 1 for everyone else) or by the key 
 touch. Its slices are Kit.Emotes.List in three pages the hub steps through
 (Gestures, Dances, Classic): the 6a and 6e animations a player can use (Toast,
 Bow and the eight dances, by Kit.Npc.Anim key) and Roblox's default emotes
-(wave, point, cheer, laugh, dance, dance2, dance3, by Humanoid:PlayEmote). A
+(wave, point, cheer, laugh, dance, dance2, dance3: the Animation under the Animate
+script's StringValue of that name, played like the others). A
 press anywhere in a slice's wedge plays it on the player's own Animator (Action
 priority); the same slice again stops it; one emote at a time. It ends on
 walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
