@@ -3291,7 +3291,67 @@ Night glow      SkyCeilingGlow (RunContext Client, cloned into the model;
 Counts          Offline (studio/gates/tests/skyceiling_test.py): 7,685
                 tiles, 72 seams, 8 frame lines, 8 collars, 9 spill
                 carriers and lights: 7,782 parts; joints and coplanar PASS
-                on the whole garden offline. Not yet built in DALBIT.
+                on the whole garden offline; in DALBIT from main 14dc965.
+
+28. PHOTO MODE (phase 5q; docs/prompts/18-qol.md item 4)
+--------------------------------------------------------
+A free camera for shots, every screen UI hidden. Values in Kit.PhotoMode.
+Scripts       ServerScriptService.DalbitPlayer.PhotoMode publishes
+              ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode, one
+              attribute each). ReplicatedStorage.DalbitPlayer: PhotoCamera
+              (RunContext Client: the disc, the overlay, the camera) and
+              PhotoRules (pure Luau: the sphere clamp, the steps, the look,
+              the tap and the restore bookkeeping). Offline tests:
+              studio/player/tests/photo.luau.
+On and off    P (Key; nothing else binds it) or the PHOTO disc, the last of
+              the right-edge discs (Kit.Display.EdgeButtons, placed by
+              EdgeSlot). Off: P again, the overlay's EXIT, a death, a
+              respawn, boarding a lift (LiftCar set; it can't start in a
+              car), or another script taking the camera (its CameraType
+              changed) or a new CurrentCamera. In a lift car the disc
+              stays in place dimmed (label and ring at the house HUDs'
+              DisabledTransparency, 0.8) and takes no press until the
+              player leaves the car.
+Hidden        Every ScreenGui in PlayerGui that was on, but its own and
+              Keep's (TeleportFade, clear but for a fade; TouchGui, whose
+              thumbstick flies the camera on a phone), and every core UI
+              type; the proximity prompts (ProximityPromptService). A
+              ScreenGui its owner turns on meanwhile is turned off again
+              each frame and counted with them. The dance HUD reads the
+              LocalPlayer's PhotoMode attribute (ClubLife's PhotoAttribute)
+              and leaves its ScreenGui alone while it is set. In-world
+              BillboardGuis and SurfaceGuis stay: they are the scene.
+Restored      Exactly what was recorded: those ScreenGuis on, each core UI
+              type as it was, the prompts, the mouse's behaviour and
+              pointer, the root's Anchored, the jump, then the camera's
+              FieldOfView, Focus, CFrame, CameraSubject and CameraType (last).
+              Not the camera when another script took it; not its subject
+              and view when the subject has left the game (a respawn).
+Character     Still: its HumanoidRootPart anchored locally (the client
+              owns its character, so everyone sees it hold; its Anchored
+              put back exactly) and the Humanoid's Jumping state off,
+              which also hides the touch jump button.
+Camera        Scriptable, set each frame at RenderPriority.Camera +
+              RenderAfter (2), after the lift rumble and ECLIPSE's shake
+              (+1), so a shot holds still. It starts where the camera was,
+              at its FieldOfView clamped to 20..90. It flies level along the
+              Humanoid's MoveDirection (whatever control system runs: WASD,
+              a gamepad's left stick, the touch thumbstick, each relative
+              to this camera; it holds while the root is anchored) at 8
+              studs/s (Z and X, or the overlay, step it by 2 over 2..24);
+              E and Q (a gamepad's R1 and L1, the touch UP and
+              DOWN) fly straight up and down. A drag on empty screen (mouse,
+              either button, or one finger) or a right stick turns it, the
+              rates scaled by the FieldOfView, the pitch within 80 degrees.
+              The wheel or the overlay steps the FieldOfView by 5. It stays
+              within 40 studs (Radius) of the HumanoidRootPart, read each
+              frame. No collision.
+Overlay       The house UI kit (Kit.Display, LabelFont, English only), at
+              Faint (0.4): a black glass bar at the top middle (EXIT, SPEED
+              and FOV with minus and plus keys), the keyboard's or the
+              touch screen's hint under it, on touch UP over DOWN at the
+              bottom right. A tap or click on empty screen hides or shows
+              it; the mouse pointer shows only with it.
 ]==]
 
 28. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
