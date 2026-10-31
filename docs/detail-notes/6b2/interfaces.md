@@ -89,3 +89,6 @@ against them in its offline tests.
    fix: GuestSet takes over Life's own bodies (HEXA handed over at the B2B route's navmesh
    end, the DJ front; the members walked by Life to the rail spots), and ClubLife spawns
    none for a visiting star.
+   Car number (builder3, brief 26): the service lift's displays and call panels show "S"
+   (Kit.Lifts.Service.Number) at every floor in Service.Floors, 181 included; with 181 live,
+   151 becomes a middle floor and its service call panel gets up and down prompts by itself.
