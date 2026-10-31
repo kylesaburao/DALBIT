@@ -12,7 +12,7 @@ capitals. This fails on, outside HudText.luau:
   - Enum.Font, or a read of Kit.Display's dot font ("Font"): no screen text in any other face;
   - a UIStroke that could draw round text: every file makes no more UIStrokes than it sets ApplyStrokeMode.Border,
     and none sets ApplyStrokeMode.Contextual;
-  - a keep that isn't HudText.Keep.Typed or HudText.Keep.Track.
+  - a keep that isn't HudText.Keep.Typed or HudText.Keep.Track (or a helper's own `keep` parameter passed on).
 The 3D displays (the lifts' landing and car displays, SurfaceGuis that LiftClient drives) are not screen UI: a line
 that touches them carries the marker comment "-- 3D display" and is skipped, and the marker is allowed only in the
 files of SURFACE_FILES (which drive SurfaceGuis). Run from the repo root:
@@ -35,7 +35,9 @@ PROPERTY = re.compile(
     r"TextStrokeTransparency|PlaceholderText|PlaceholderColor3)\s*=(?!=)")
 DOT_FONT = re.compile(r'Enum\.Font\b|\(\s*"Font"\s*\)')
 KEEP = re.compile(r"\bkeep\s*=(?!=)\s*([^,}\n]+)")
-KEEP_OK = {"HudText.Keep.Typed", "HudText.Keep.Track"}
+# a keep is one of HudText.Keep's reasons, or `keep` itself: a helper's parameter passed on (HudText.new asserts its
+# value is one of the reasons when it is made)
+KEEP_OK = {"HudText.Keep.Typed", "HudText.Keep.Track", "keep"}
 
 
 def code_of(line):

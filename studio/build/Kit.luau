@@ -471,7 +471,7 @@ Kit.Motion = {
 Kit.Player = {
 	SprintScale = 1.33,     -- WalkSpeed while Shift is held (or the touch disc is on), as a multiple of the
 	                        -- character's spawn WalkSpeed
-	SprintLabel = "Run",    -- the touch disc's word, in letter-spaced capitals
+	SprintLabel = "Run",    -- the touch disc's word, in capitals
 	SprintDiscShare = 0.7,  -- the disc's diameter, a share of the jump button's: smaller, so the jump stays the main key
 	SprintDiscGap = 0.2,    -- its gap left of the jump button, a share of the jump button's size: clear of a thumb on it
 	-- the jump button's size and its right and bottom offsets (px) where the TouchGui has none to measure: Roblox's
@@ -1279,7 +1279,7 @@ Kit.Atmosphere.Staff = {
 Kit.Atmosphere.Panel = {
 	KeyColumns = 3, -- the jumps' and the teleports' chips per row: the six jumps in two rows, as many columns as the
 	                -- rain cues' one row
-	Title = "Staff", -- the disc's label and the panel's first heading (alone on its row), in letter-spaced capitals
+	Title = "Staff", -- the disc's label and the panel's first heading (alone on its row), in capitals
 	EdgeName = "Staff", -- the disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs
 	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
 	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
