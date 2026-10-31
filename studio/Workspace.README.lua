@@ -1709,10 +1709,12 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   of ClubRig's own caps), speeding up and slowing down at most
                   MomentAccel 1800 deg/s/s (ClubRave.slew, run by ClubRig's
                   hook). A shape laps every ClubRave.momentLap beats: the
-                  fewest whole beats in which the circle's fastest-turning
-                  head (the outer heads, nearest the ring) keeps under
-                  MomentPanSpeed, over the level's MomentPace (Club 0.5: half
-                  speed); about six beats at 128 BPM at Rave and Event. The
+                  fewest whole beats in which the circle turns no head's beam
+                  faster than MomentPanSpeed (ClubRave.momentFactor: fastest
+                  where the circle passes nearest under a head, inside, on or
+                  outside it, the halo's outer oval reaching 15 to 30 studs
+                  out), over the level's MomentPace (Club 0.5: half speed);
+                  about six or seven beats at Rave and Event. The
                   heads move in black into the shape's first pose through the
                   drop's dark gap beat (GapBeats; with no gap,
                   MomentBlackBeats 0.5 before it) and light on the drop

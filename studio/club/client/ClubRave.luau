@@ -46,8 +46,9 @@
 --                               -- the DJ front light (its level and accent) and the level it follows
 --   ClubRave.moments(cues, event, C, span), ClubRave.momentAt(list, pos)
 --                               -- the cones' special moments in a cue map (each a time and a shape) and the one at pos
---   ClubRave.momentLead(C), ClubRave.momentLap(C, CL, beatLen, factor)
---                               -- the beats a moment's heads move in black before its drop; its lap in beats
+--   ClubRave.momentLead(C), ClubRave.momentFactor(ring, heads), ClubRave.momentLap(C, CL, beatLen, factor)
+--                               -- the beats a moment's heads move in black before its drop; how much faster than the
+--                               -- lap the circle turns the fastest-turning beam; its lap in beats
 --   ClubRave.moment(s, P, n, age, shape, fastest, factor), ClubRave.momentAim(C, shape, age, a, lap, sx, sz)
 --                               -- a moment's state this frame (its cones' levels, the blend back to ClubRig's scan) and
 --                               -- a head's aim in it
@@ -893,8 +894,8 @@ end
 -- to 0 on a half cosine, so it leaves and lands with no jolt) while the cones run their looks again. Through it all the
 -- heads move as a real fast fixture would (ClubRave.slew, in ClubRig's hook): at most MomentPanSpeed and
 -- MomentTiltSpeed, speeding up and slowing down at most MomentAccel. The shapes run a lap each momentLap beats: the
--- fastest whole beats the circle's nearest-turning head keeps under MomentPanSpeed, over the level's MomentPace (Club
--- half speed). Never at Normal.
+-- fewest whole beats in which the circle turns no head's beam faster than MomentPanSpeed (momentFactor), over the
+-- level's MomentPace (Club half speed). Never at Normal.
 --   circle  each head tilts out to its own bearing on a true circle MomentRing of the pit's short half round its
 --           middle, the set spinning a lap a lap
 --   fan     each head aims across the pit at its own side and sweeps the pit's length and back, one after another
@@ -956,16 +957,29 @@ function ClubRave.momentLead(C): number
 	return C.GapBeats > 0 and C.GapBeats or C.MomentBlackBeats
 end
 
+-- How much faster than the lap's turn the circle (radius `ring`, in studs) turns the fastest-turning head's beam, heads
+-- a list of { r = its distance from the pit's middle in plan, drop = its height over the circle's }: the circle's point
+-- runs at ring times the lap's rate and a beam turns at that over the point's distance from its head, least where the
+-- circle passes nearest it (|r - ring| in plan, drop under it). Always finite: a head inside, on or outside the circle
+-- (the halo is an oval, its outer heads 15 to 30 studs out) turns its beam fastest where the point passes under it
+function ClubRave.momentFactor(ring: number, heads: { { r: number, drop: number } }): number
+	local factor = 0
+	for _, h in heads do
+		factor = math.max(factor, ring / math.sqrt((h.r - ring) ^ 2 + h.drop ^ 2))
+	end
+	return factor
+end
+
 -- A moment's lap in beats at level values CL for a beat of beatLen seconds: the fewest whole beats in which the
--- circle's fastest-turning head (it turns `factor` times the lap's rate: the ring's radius over its distance from the
--- nearest head) keeps under MomentPanSpeed, over the level's MomentPace
+-- circle's fastest-turning beam (it turns `factor` times the lap's rate, momentFactor) keeps under MomentPanSpeed, over
+-- the level's MomentPace
 function ClubRave.momentLap(C, CL, beatLen: number, factor: number): number
 	return math.ceil(DEGREES * factor / C.MomentPanSpeed / beatLen - 1e-9) / CL.MomentPace
 end
 
 -- The moment in state s (after ClubRave.cones, for its n places), age beats into a moment of `shape` (nil: none; from
 -- -momentLead, its heads moving in black before the drop), `fastest` the least time between flashes in seconds and
--- `factor` the circle's turn over the lap's (momentLap): s.momentShape, s.momentAge (held at 0 before the drop) and
+-- `factor` the circle's turn over the lap's (momentFactor): s.momentShape, s.momentAge (held at 0 before the drop) and
 -- s.momentLap while it, its lead or its ease runs (else nil); s.momentBlend (1 from the lead through the moment, falling
 -- to 0 over the ease) and s.momentOn (the moment itself, from its drop). Before the drop every place dark; through the
 -- moment every place on at MomentBase pulsing to the flash peak on each pulse step, a pulse fading over the level's
