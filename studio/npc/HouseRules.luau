@@ -18,8 +18,10 @@
 --       gap south of that face, rows stepping on south, away from the core
 --   HouseRules.liftHall(plan, key, kit, doors, at, lobbyPieces) -- the lift hall on floor key (a Kit.Lifts.Floors key)
 --       as lobbySpots reads it, from what the build lays out there: rect, plan.LOBBY inside its cladding
---       (kit.LiftHall.CLAD_D); doors (Lifts.doors) and at (Lifts.at); panels, each bank's call panel centred on its
---       wall between the bank's first two doors (LiftBuild.landing's), kit.Lifts.CallPanel.w wide; pieces, the rects
+--       (kit.LiftHall.CLAD_D); doors (Lifts.doors) and at (Lifts.at); panels, the signs on the door walls no body
+--       stands in front of (LiftBuild.landing's): each bank's call panel centred on its wall between the bank's first
+--       two doors, kit.Lifts.CallPanel.w wide, and the directory board (kit.Lifts.Directory) on the wall between its
+--       bank's doors Between and the next, between their architraves (kit.Detail.LIFT_FRAME_W and Margin in); pieces, the rects
 --       of lobbyPieces(layout) (Circulation.lobbyPieces) for the layout kit.LiftHall.Console names for the floor (none
 --       without one), on kit.Lifts.MAIN the spawn pad (plan.LOBBY_SPAWN, kit.Detail.SPAWN square), and on every floor the
 --       staff teleport's landing (kit.Lifts.Teleport, a point); lane, the span of the core door the hall is entered by
@@ -31,9 +33,9 @@
 --       when deeper: a piece standing against the wall between its outermost doors; each next row cfg.Gap further in)
 --       while the row stays out of the hall's middle walking line (hall.lane: the span across the hall its entry door
 --       takes, { u0, u1 } along the doors' normal) and short of the hall's middle. Along a row, the door openings' spans
---       (their exit lanes: the spots stand beside each opening, angled in to its middle) and the stretches within
---       cfg.Clear of a piece standing in the hall (hall.pieces: plan rects) or of a call panel's span along its own
---       wall (hall.panels: { axis, face, inward, a0, a1 }, as a door) are left out; each stretch between them, cfg.Clear
+--       (their exit lanes: the spots stand beside each opening, angled in to its middle) and the stretches within cfg.Clear of a piece standing in the hall
+--       (hall.pieces: plan rects) or of a sign's span along its own wall (hall.panels: { axis, face, inward, a0, a1 },
+--       as a door) are left out; each stretch between them, cfg.Clear
 --       in from the end walls, holds as many spots cfg.Gap apart as fit (and cfg.Gap from the last spot before it),
 --       centred in it. Each spot belongs to the nearest door along its wall and faces that door's middle (toward).
 --       hall: { rect (the hall inside its walls' faces, a plan rect), doors (Lifts.doors), at (Lifts.at), lane, pieces,
@@ -161,6 +163,12 @@ function HouseRules.liftHall(plan, key: string, kit, doors: { any }, at, lobbyPi
 		local mid, half = (d1.a1 + d2.a0) / 2, kit.Lifts.CallPanel.w / 2
 		table.insert(panels, { axis = d1.axis, face = d1.face, inward = d1.inward, a0 = mid - half, a1 = mid + half })
 	end
+	-- the directory board (LiftBuild's directory), on every landing: between the architraves of its bank's doors
+	-- Between and the next
+	local dr = kit.Lifts.Directory
+	local first = (dr.Bank - 1) * plan.LIFTS_PER_BANK + dr.Between
+	local a, b, gap = doors[first], doors[first + 1], kit.Detail.LIFT_FRAME_W + dr.Margin
+	table.insert(panels, { axis = a.axis, face = a.face, inward = a.inward, a0 = a.a1 + gap, a1 = b.a0 - gap })
 	local pieces = {}
 	local layout = kit.LiftHall.Console[key]
 	if layout then

@@ -8144,9 +8144,12 @@ Kit.Npc.Waiting = {
 	-- and a little room
 	Gap = Kit.Lifts.SpotGap,
 	-- a spot's centre stays this far from the hall's end walls, from every piece standing in the hall and from the
-	-- span of a call panel along its wall: the path agent's radius (Kit.Npc.AgentRadius's source), so the body is
-	-- clear and the panel reachable
+	-- span of a sign along its wall (a call panel, the directory board): the path agent's radius (Kit.Npc.AgentRadius's
+	-- source), so the body is clear and the panel reachable
 	Clear = Kit.ClubLife.AgentRadius,
+	-- the attribute on ServerStorage.<Kit.Npc.StatsFolder> that, when true, has Life print each leaving party's waiting
+	-- spots (plan x and y, door) and where a halted Board walk stopped: off unless a Play run sets it
+	Trace = "WaitTrace",
 }
 -- The waiting zones the walking manners treat as a crowd (Kit.Npc.Manners' crowd mode): on each side wall of the lift
 -- hall, the strip from the door wall's face to the waiting row plus its clearance, the hall's whole length: the row

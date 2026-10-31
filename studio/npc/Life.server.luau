@@ -101,6 +101,8 @@
 -- party at a grill grills through FoodBus.npcGrill, a server acting at one sometimes helps (FoodBus.help), and a guest
 -- eats only with food on its table. StaffBus.clockIn and clockOut park and return an NPC for a clocked-in player.
 -- Counts: ServerStorage.<Kit.Npc.StatsFolder> carries NpcWalk.stats as attributes, written every StatsTick seconds.
+-- Its attribute Kit.Npc.Waiting.Trace, when a Play run sets it true, has Life print each leaving party's waiting spots
+-- (plan x and y, door) as it gathers and where a halted Board walk stopped.
 --
 -- Walla: each walla zone's Building.Sound.Sound_<zone> gets WallaLevel (0..1) from its seat zones' seated count (5d's
 -- beds read it); a missing model is skipped. Every NPC here carries the CollectionService tag Kit.Npc.Tag.
@@ -212,6 +214,10 @@ local stats = Instance.new("Folder")
 stats.Name = C.StatsFolder
 stats.Parent = ServerStorage
 NpcWalk.publish(stats, C.StatsTick)
+-- whether the waiting trace is on: Kit.Npc.Waiting.Trace true on the stats folder (a Play run's switch, off unless set)
+local function tracing(): boolean
+	return stats:GetAttribute(C.Waiting.Trace) == true
+end
 
 -- the modules' values: Kit.Npc's, with the floor raycast ignoring the NPCs (the house's and
 -- ClubLife's crowd, set each pass); narrowCfg for walks into or out of a narrow venue
@@ -944,6 +950,12 @@ local function walkWant(r, want)
 		opts = alone(opts)
 	end
 	if why == "Halted" then
+		if want.what == "Board" and tracing() then
+			local x, y = planOf(r.npc.root.Position)
+			local tx, ty = planOf(want.points[1])
+			print(string.format("Life: %s's Board walk halted at plan %.1f,%.1f (to plan %.1f,%.1f)", tostring(r.name),
+				x, y, tx, ty))
+		end
 		return false
 	end
 	if not ok and want.reset and want.points[1] then
@@ -1536,7 +1548,7 @@ local function lobbyPoints(p, n)
 			break
 		end
 	end
-	local out = {}
+	local out, trace = {}, {}
 	for _, pick in HouseRules.waitSpots(byDoor, if p.waitCar then tonumber(p.waitCar) else nil, n, from,
 		function(door, k)
 			return Claims.isFree(key(door, k))
@@ -1544,6 +1556,11 @@ local function lobbyPoints(p, n)
 		Claims.claim(key(pick.door, pick.k), p)
 		local s = byDoor[pick.door].spots[pick.k]
 		table.insert(out, { at = floorPoint(s.at, p.leaveFloor), face = floorPoint(s.toward, p.leaveFloor) })
+		table.insert(trace, string.format("door %d at %.1f,%.1f", pick.door, s.at[1], s.at[2]))
+	end
+	if tracing() then
+		print(string.format("Life: party %s waits on %s (car %s): %s", tostring(p.id), tostring(p.leaveFloor),
+			tostring(p.waitCar), table.concat(trace, "; ")))
 	end
 	return out
 end
