@@ -1,4 +1,4 @@
--- The player settings' rules (phase 5q; Kit.Settings, README section 28): pure Luau on plain values, shared by the
+-- The player settings' rules (phase 5q; Kit.Settings, README section 29): pure Luau on plain values, shared by the
 -- server (ServerScriptService.DalbitPlayer.Settings: what a change may be, what the store holds) and the panel
 -- (ReplicatedStorage.DalbitPlayer.Settings: a slider's value under the pointer, where the panel stands beside the gear,
 -- the gear's bars),
