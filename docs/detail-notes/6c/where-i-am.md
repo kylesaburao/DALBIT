@@ -111,3 +111,5 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   reconnect: a Studio subagent removes the orphans, then the two trial-diffed swaps (Main.Lobby, backup
   Building_MainLobby_Pre6c1; whole district, backup DalbitDistrict_Pre6c1; ask before any _Pre5o); (5) the locks
   gate, building.sums, the slice, one Play check, then report to the director for the save.
+- At the turn: no capture set (the user's standing rule), and suites and gates run in the background with a log and a
+  Monitor, never inline sleeps or pgrep loops, in my session and in agent briefs (docs/BUILDER.md).
