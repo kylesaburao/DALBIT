@@ -217,9 +217,9 @@ end
 -- street): the trunk in a few lengths, each leaning a little, to the fork a standing head and a jump up; limbs out
 -- of the fork in a vase, each in lengths rising toward the light, forking into twigs; leaf masses (balls and
 -- turned blocks) at the twigs' ends and over a dome round them, the gaps between showing the limbs. A crown
--- reaching wider than the plan's crown is drawn in to it about the trunk. Drawn from `seed`, so no two match. The
--- trunk collides; the limbs, twigs and leaves, all above the fork, don't.
-function StreetKit.tree(m, x, y, z, seed, scale)
+-- reaching wider than `crown` (the plan's crown times scale if not given) is drawn in to it about the trunk. Drawn
+-- from `seed`, so no two match. The trunk collides; the limbs, twigs and leaves, all above the fork, don't.
+function StreetKit.tree(m, x, y, z, seed, scale, crown)
 	local T, k = S.tree, scale or 1
 	local rng = Random.new(seed)
 	local function draw(r)
@@ -299,7 +299,7 @@ function StreetKit.tree(m, x, y, z, seed, scale)
 	for _, wd in wood do
 		reach = math.max(reach, hypot(wd[2][1] - x, wd[2][2] - y))
 	end
-	local q = math.min(1, (T.crown * k - half) / reach)
+	local q = math.min(1, ((crown or T.crown * k) - half) / reach)
 	local function fit(c)
 		return { x + (c[1] - x) * q, y + (c[2] - y) * q, c[3] }
 	end

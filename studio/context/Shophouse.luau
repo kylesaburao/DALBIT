@@ -1301,7 +1301,7 @@ local function concourse(parent, m, desk, zc, zbm)
 		if maple[i] then
 			StreetKit.maple(tm, maple[i], zSoil, D.PLANTER_GRASS_DROP)
 		else
-			StreetKit.tree(tm, c[1], c[2], zSoil, D.TREE_SEED + i, ST.D.tree.hall)
+			StreetKit.tree(tm, c[1], c[2], zSoil, D.TREE_SEED + i, ST.D.tree.hall, ST.hall_crowns[i])
 		end
 		flush(parent)
 	end

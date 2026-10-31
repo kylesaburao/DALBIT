@@ -1655,8 +1655,8 @@ STREET = dict(
                                # masses round the twigs' ends and over its outline, gaps showing the limbs; seeded
         trunk_r=0.45,          # the trunk's radius at the grate: a 27 cm stem
         trunk_segs=3,          # the trunk in this many straight lengths, each leaning up to kink
-        clear=plan_scalar("AVATAR_H") + 3.5,   # the fork: a standing head and a jump below it (players pass under);
-                               # the trunk collides, everything above it doesn't
+        clear=plan_scalar("AVATAR_H") + 3.5,   # the fork 2.7 m up, a metre over a standing head (walkers and
+                               # players pass under); the trunk collides, everything above it doesn't
         kink=5,                # degrees: a trunk length's lean from upright, a limb length's turn
         taper=0.8,             # a length's radius over the one before it (trunk, limb, twig)
         limbs=(4, 6),          # limbs from the fork, drawn per tree
@@ -1859,6 +1859,14 @@ def st_hall_maples():
     H, rng = DETAIL_POLISH["hall"], random.Random(S["seed"])
     return [MP["export"](MP["maple"](rng, *H["planters"][i - 1], 0, True, S["tree"]["hall_maple"]))
             for i in H["maples"]]
+
+
+def st_hall_crowns():
+    """Each G hall planter's tree crown at most (StreetKit.tree's crown): the street crown at the hall's scale, or
+    less where the planter stands nearer the hall's inner walls and front glass."""
+    H, k = DETAIL_POLISH["hall"], S["tree"]["hall"]
+    return [round(min(S["tree"]["crown"] * k, x - _HALL_IN[0], _HALL_IN[2] - x, y - _HALL_IN[1], _HALL_IN[3] - y), 3)
+            for x, y in H["planters"]]
 
 
 def street_plan(g, bld):
@@ -2159,7 +2167,7 @@ def street_plan(g, bld):
         D=STREET, walk_clear=WALK_CLEAR,
         poles=poles, lanterns=lanterns, trees=trees, medians=[MP["export"](m) for m in medians_],
         troughs=[dict(rect=t["rect"], maple=MP["export"](t["maple"])) for t in trough_rows],
-        hall_maples=st_hall_maples(),
+        hall_maples=st_hall_maples(), hall_crowns=st_hall_crowns(),
         benches=benches, bins=bins, bollards=bollards, planters=planters, racks=racks,
         deck_benches=deck_benches, deck_planters=deck_planters,
         cafes=cafes, cafe_sets=life["cafe"], boards=life["board"], crates=life["crate"], carts=life["cart"],
@@ -2223,6 +2231,11 @@ def check_street(bld):
            and not any(contains(grow(sl, -ext(*q[3:])[0]), q[0], q[1]) for sl in slabs)]
     ok &= report(not low, f"{len(s['medians'])} median maples: leaves over a lane clear the inner lanes' tallest car "
                  f"({inner:g}) by {S['maple_lane_clear']}" + ("" if not low else f": {low[:4]}"))
+    out_ = [(m["x"], m["y"]) for m in s["hall_maples"] if any(
+        not contains(grow(_HALL_IN, -ext(*q[3:])[0]), q[0], q[1]) for q in m["leaves"])]
+    ok &= report(not out_, f"the G hall's {len(s['hall_maples'])} maples and its trees' crowns "
+                 f"({min(s['hall_crowns']):g} to {max(s['hall_crowns']):g}) stay inside its walls"
+                 + ("" if not out_ else f": {out_}"))
     over = [("tree", t[:2]) for t in s["trees"] if st_overhead(t[0], t[1], st_crown()[0])]
     over += [("maple", (m["x"], m["y"])) for m in s["medians"] + [t["maple"] for t in s["troughs"]]
              if st_overhead(m["x"], m["y"], max(math.hypot(q[0] - m["x"], q[1] - m["y"]) + ext(*q[3:])[0]

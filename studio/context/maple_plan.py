@@ -114,16 +114,6 @@ def maple(rng, x, y, base, red, scale=1):
                 reach=max(math.hypot(c[0] - x, c[1] - y) + c[3] * HALF_DIAG for c in cl))
 
 
-def contained(m, tol=0.01):
-    """Every leaf plate of maple m inside one of its pads' boxes (horizontal corner reach and half height)."""
-    for lf in m["leaves"]:
-        eh, ev = plate_extent(lf[3], lf[4], lf[5], lf[6], lf[7])
-        if not any(math.hypot(lf[0] - c[0], lf[1] - c[1]) + eh <= c[3] * HALF_DIAG + tol
-                   and abs(lf[2] - c[2]) + ev <= c[3] * MAPLE["cluster_h"] / 2 + tol for c in m["clusters"]):
-            return False
-    return True
-
-
 def export(m):
     """A maple's record as the plans export it (the drawing's fields)."""
     return dict(x=r2(m["x"]), y=r2(m["y"]), base=m["base"], r=m["r"], fork=m["fork"], top=m["top"],
