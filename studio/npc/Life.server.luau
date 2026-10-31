@@ -54,7 +54,10 @@
 -- ClubberUmbra.chance (clubbers skip dinner: a party that dines at HWA first never wears one). The guests wear only
 -- the guests' part of the looks (Clubbers.partition; ClubLife's clubber dancers wear the other). Every clubber's body
 -- carries npc.clubber, which b1's ClubDance weights the moves by.
--- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10).
+-- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10),
+-- with the walking manners (Kit.Npc.Manners) but for the exact moves: boarding the car, and the walk to a bench seat's
+-- open end before its slide. A party walks together, in formation (NpcWalk.party, setWants' together): from the lift to
+-- the host's bow, to its table, from the table to the lift hall's waiting spots and on to its car's door.
 -- A walk into or out of a venue behind swing doors (Kit.Npc.Doors) holds them open with their HoldOpen attribute while
 -- it lasts. A walk gives up only when truly stuck (NpcWalk: no path for StuckTime, tried again after
 -- HouseRules.retryWait's gaps, BlockedTime doubled each try; or no progress for StuckTime; one that found no path from
@@ -641,14 +644,20 @@ local function holdDoors(venues)
 	end
 end
 
+-- walk opts without the party's handle: a try after the party's walk walks alone, with the same manners
+local function alone(opts)
+	return if opts and opts.party then { manners = opts.manners } else opts
+end
+
 -- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`, while keep() (when given)
 -- says so; true on arrival, else false and why (NpcWalk.walkTo's reason, or the error). A walk that finds no path is
 -- tried again after HouseRules.retryWait (BlockedTime, doubled each try) until StuckTime has passed: the navmesh may be
 -- rebuilding round a door or a car that moved. Its caller sets it onto its place once after that, where it does.
 -- A walker already there (standing within reach of goal, StandStep of its height) has arrived without a plan, as a
 -- plan from its goal can find no path. One that found no path from a pocket narrower than the path agent (a chair's
--- end against a rail) steps out of it once (NpcWalk.roomNear, stepOff; counted as stepOuts) and plans again at once
-local function go(r, goal, reach, to, keep)
+-- end against a rail) steps out of it once (NpcWalk.roomNear, stepOff; counted as stepOuts) and plans again at once.
+-- opts: NpcWalk.walkTo's (manners, party); a party's handle is for its first try only, the tries after it walk alone
+local function go(r, goal, reach, to, keep, opts)
 	local npc = r.npc
 	if not npc.humanoid.SeatPart then
 		local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
@@ -665,8 +674,9 @@ local function go(r, goal, reach, to, keep)
 	local since, tries, out = os.clock(), 0, false
 	local ok, arrived, why
 	while true do
-		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, nil, keep)
+		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, nil, keep, nil, opts)
 		tries += 1
+		opts = alone(opts)
 		if not ok or arrived or why ~= "NoPath" then
 			break
 		end
@@ -788,7 +798,7 @@ end
 -- taken from its bench's seat with a near approach and slid into (NpcWalk.slide). Before sitting it waits its turn
 -- (RegroupWait at most): a seat on a partymate's way further in waits for that one to slide past, and a slide waits
 -- for no one to sit on its way; a forced guest whose way is still taken is sat straight in.
-local function takeSeat(r, seat, force, to)
+local function takeSeat(r, seat, force, to, opts)
 	local npc = r.npc
 	if not seat.Parent then
 		return false
@@ -800,10 +810,11 @@ local function takeSeat(r, seat, force, to)
 	local at = nil
 	if not force then
 		for k = 1, math.min(#points, C.TargetTries) do
-			if go(r, points[k], C.SitReach, to) then
+			if go(r, points[k], C.SitReach, to, nil, opts) then
 				at = points[k]
 				break
 			end
+			opts = alone(opts)
 		end
 	end
 	if not at then
@@ -846,20 +857,28 @@ local function takeSeat(r, seat, force, to)
 	return false
 end
 
+-- a want's NpcWalk.walkTo opts: its manners and its party's walk handle
+local function walkOpts(want)
+	return { manners = want.manners, party = want.party }
+end
+
 -- a Walk want: { points (tried in order, TargetTries of them), reach, to (the venue it ends in), reset (set onto the
 -- first point when no walk got there), face (a point to face on arrival), what (its purpose, named in a reset's
 -- warning: Greet, Regroup, Spot, Gather, Board, Pickup, Post or Table), halt (the walk stops where it is once a newer
--- want replaces it, never reset then) }
+-- want replaces it, never reset then), manners (false: an exact move, NpcWalk.walkTo's), party (the party's walk
+-- handle, setWants') }
 local function walkWant(r, want)
 	local ok, why = false, nil
 	local keep = if want.halt then function()
 		return r.want == want
 	end else nil
+	local opts = walkOpts(want)
 	for k = 1, math.min(#want.points, C.TargetTries) do
-		ok, why = go(r, want.points[k], want.reach, want.to, keep)
+		ok, why = go(r, want.points[k], want.reach, want.to, keep, opts)
 		if ok or why == "Halted" then
 			break
 		end
+		opts = alone(opts)
 	end
 	if why == "Halted" then
 		return false
@@ -1070,7 +1089,7 @@ local function runWant(r, want)
 	if want.kind == "Walk" then
 		return walkWant(r, want)
 	elseif want.kind == "Seat" then
-		return takeSeat(r, want.seat, want.force, want.to)
+		return takeSeat(r, want.seat, want.force, want.to, walkOpts(want))
 	elseif want.kind == "Club" then
 		clubCycle(r, want)
 		return true
@@ -1316,13 +1335,26 @@ local function removeParty(p, keepGuests)
 	end
 end
 
--- a new walk for every guest: make(m, k) gives guest k's want
-local function setWants(p, make)
+-- a new walk for every guest: make(m, k) gives guest k's want. together: the party walks it together, in formation
+-- (brief 24 item 7, NpcWalk.party; the first member walking with manners leads, the party's id seeds its jitter): every
+-- Walk or Seat want with manners shares one handle, the party's walk
+local function setWants(p, make, together)
 	p.epoch += 1
+	local walkers, wants = {}, {}
 	for k, m in p.members do
 		local w = make(m, k)
 		w.epoch = p.epoch
 		m.want = w
+		if together and m.npc and (w.kind == "Walk" or w.kind == "Seat") and w.manners ~= false then
+			table.insert(walkers, m.npc)
+			table.insert(wants, w)
+		end
+	end
+	if #walkers > 1 then
+		local handle = NpcWalk.party(walkers, { seed = p.id })
+		for _, w in wants do
+			w.party = handle
+		end
 	end
 end
 
@@ -1519,7 +1551,7 @@ local function arriveStep(p, now)
 		setWants(p, function(_, k)
 			return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true, face = hostPost.at,
 				what = "Greet" }
-		end)
+		end, true)
 		return
 	end
 	local v = verdict(p, now, C.RegroupWait)
@@ -1590,10 +1622,13 @@ local function seek(p, view, now)
 	local _, y = planOf(group.centre)
 	p.area = HouseRules.area(group.zone, y, C)
 	local seats = SeatGroups.seats(group)
+	-- together to the table; a bench seat taken from the bench's open end (SeatGroups.bench, then the slide) is an
+	-- exact move, without manners or the formation
 	setWants(p, function(m, k)
 		m.seatTarget, m.forcedSeat = seats[k], nil
-		return { kind = "Seat", seat = seats[k], to = venue }
-	end)
+		local bench = SeatGroups.bench(seats[k], cfg, NpcWalk.approaches)
+		return { kind = "Seat", seat = seats[k], to = venue, manners = if bench then false else nil }
+	end, true)
 	Machine.handle(p, "Found", now, C, rng)
 end
 
@@ -1637,7 +1672,7 @@ local function gather(p)
 	setWants(p, function(_, k)
 		return { kind = "Walk", points = { pts[k].at }, reach = C.SpotReach, reset = true, face = pts[k].face,
 			what = "Gather" }
-	end)
+	end, true)
 end
 
 -- call a lift on the party's floor (Lifts.depart yields until its doors are open); then the step in: guest k walks to
@@ -1673,7 +1708,7 @@ local function callLift(p)
 		if not spot then
 			return { kind = "Stand" }
 		end
-		return { kind = "Walk", points = { snap(spot.Position) }, reach = C.SpotReach, halt = true,
+		return { kind = "Walk", points = { snap(spot.Position) }, reach = C.SpotReach, halt = true, manners = false,
 			face = spot.Position + spot.LookVector, what = "Board" }
 	end)
 end
