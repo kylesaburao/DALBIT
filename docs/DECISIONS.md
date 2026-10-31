@@ -1926,6 +1926,7 @@ The runtime contract every 6b and 6c builder builds against: `docs/detail-notes/
 | b22-f18 | A 2-top's centre (the user, brief 22 item 21) | — | **3 banchan, the tool rest and the basket** (`SmallSeats` 2, `SmallBanchan` 3); every other table keeps the full centre | Current |
 | b22-f19 | The table top for the layout | The field only (TopTolerance) / **the field and its border band** | **A face counts as the top from `TopStep` (2 INLAY_STEP: the border band under the field) plus TopTolerance below to TopTolerance above** (Setting.supports); each piece stands on the highest face under it. A 2-top's field is too narrow past the rim for its centre without the band | Current |
 | b22-f20 | The empty setting's plate on a 2-top | Move it / **keep its spot** | **The live plate keeps the empty setting's spot untested**; on a 2-top it reaches the flush rim's edge (1.70 from the centre against 1.77 for clearance), which the build accepts | Current |
+| b22-f21 | Ordering from a bar place's far seats (the user, 2026-10-31; builder4's lounge seats, decision 68) | A HUD MENU chip / the tablet only / **a prompt on the seat** | **Every seat of a TabletPlace carries a MENU prompt, shown only to its occupant, with the tablet prompt's look and words**; it opens that place's MENU. Grill tables keep their tablet only | Current |
 
 ## Brief 26: lift car numbers (2026-10-31, builder3)
 

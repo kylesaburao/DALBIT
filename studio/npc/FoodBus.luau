@@ -16,6 +16,11 @@
 --                                   -- covers the seat's table, and the bar does not make it all)
 --   FoodBus.bill(seat)              -- a player's CHECK: a server brings the check to that seat's table (a Bill job at
 --                                   -- Kit.Npc.Priority.Bill, above every other job); false where no server covers it
+--   FoodBus.move(ticket, classes?, key, seat, place) -- a player's open ticket going to another table (brief 22 item
+--                                   -- 38): classes ({ [kitchen class] = n }) split off it first (Kitchen.split; nil
+--                                   -- moves it whole), then re-keyed to key and seat with the area and floor an order
+--                                   -- there gets (Kitchen.rekey), its Carry walking there (a server already walking it
+--                                   -- turns); returns the moved ticket, or nil when it stays
 -- and fires:
 --   FoodBus.Delivered               -- (BindableEvent) each tray Kitchen.update delivers: { owner, key, ticket, batch,
 --                                   -- isPlayer, items, payload, born, lift, lane, place, seat, times, complete }; owner is
@@ -40,11 +45,43 @@
 -- (UserId), giftName (DisplayName), basket { [itemKey] = 1 } }); true, or false and the reason. The food runtime marks
 -- the delivered models GiftFrom and GiftName and fires ServerStorage.DalbitFood.GiftDelivered (fromUserId, toTableKey,
 -- itemKey, recipients: the Players seated there).
+-- Routes (6b2's, builder4): FoodBus.setRoute(floor, fn) gives a floor (a Kit.Lifts floor key, e.g. Kit.Lifts.GARDEN) a
+-- route fn(npc, from: Vector3, to: Vector3) -> { Vector3 }?, hops? : the waypoints a server goes by from from to to
+-- there, in order, as bare feet-height Vector3s (Life makes them the walker's waypoints; followed instead of a planned
+-- path; to itself is the walk's goal), or nil for the normal
+-- pathfinding; hops, a set { [index] = true } of the waypoints reached by a scripted step (not on the navmesh: a
+-- stepping stone), the server set onto each after a stroll's time (Life's Food.followRoute), the others walked. fn nil
+-- clears it. On a floor with a route, a server's walk to a table and its walk back to the service lift's landing ask it
+-- first (Life). FoodBus.route(floor, npc, from, to) is that ask: fn's waypoints and hops (a table, else nil), or nil (no
+-- route, nil, an empty list or an error, warned)
 -- Mirror of studio/npc/FoodBus.luau in the project folder.
 local FoodBus = {}
 
 FoodBus.giftRule = nil :: ((from: any, key: string, itemKey: string) -> (boolean, string?))?
 FoodBus.sendGift = nil :: ((from: any, key: string, itemKey: string, payload: any) -> (boolean, string?))?
+
+FoodBus.routes = {} :: { [string]: (npc: any, from: Vector3, to: Vector3) -> { Vector3 }? }
+
+function FoodBus.setRoute(floor: string, fn)
+	FoodBus.routes[floor] = fn
+end
+
+function FoodBus.route(floor: string?, npc: any, from: Vector3, to: Vector3): ({ Vector3 }?, { [number]: boolean }?)
+	local fn = floor and FoodBus.routes[floor]
+	if not fn then
+		return nil, nil
+	end
+	local ok, points, hops = pcall(fn, npc, from, to)
+	if not ok then
+		local say = warn or print -- offline (the tests) there is no warn
+		say("FoodBus: the route on " .. tostring(floor) .. ": " .. tostring(points))
+		return nil, nil
+	end
+	if type(points) ~= "table" or #points == 0 then
+		return nil, nil
+	end
+	return points, if type(hops) == "table" then hops else nil
+end
 
 function FoodBus.setGiftRule(fn)
 	FoodBus.giftRule = fn
