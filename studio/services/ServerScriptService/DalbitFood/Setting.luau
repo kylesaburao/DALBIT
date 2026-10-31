@@ -1310,7 +1310,7 @@ local function relay(s: State, key: string, place: Place, to: any, fromKey: stri
 	if typeof(was) ~= "CFrame" then
 		return
 	end
-	-- the pieces lying on the plate (Food's onPlate lays them at its centre) go with it
+	-- the pieces lying on the plate (Food's onPlate lays them at its centre) go with it, seated at the new seat
 	local E = m.Kit.Food.Eat
 	local food = workspace:FindFirstChild(E.WorkspaceFolder)
 	local tables = food and food:FindFirstChild(E.TablesFolder)
@@ -1323,6 +1323,7 @@ local function relay(s: State, key: string, place: Place, to: any, fromKey: stri
 			local d = at.Position - was.Position
 			if Vector2.new(d.X, d.Z).Magnitude <= plateR then
 				m.TableItems.set(entry, { [A.Pivot] = at + shift })
+				m.TableItems.seat(entry, to) -- whoever moves an entry seats it: the place's end clears it by its seat
 				if fromKey and fromKey ~= key then
 					into = into or m.TableItems.table(child(child(workspace, E.WorkspaceFolder), E.TablesFolder), key,
 						Vector3.new(plateAt.Position.X, s.top or plateAt.Position.Y, plateAt.Position.Z))
