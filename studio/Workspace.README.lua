@@ -4858,8 +4858,12 @@ House        Service (one job queue) carries Order, Bill, Visit, Cook,
              bank; set onto the landing when no car takes it), carry it to
              the table, and ride back to its post. FoodBus.setRoute(floor,
              fn) gives a floor's walks scripted waypoints (the jeongja's).
-             A seat in no seat group orders as a one-seat table whose area
-             is its place.
+             A player's CHECK (FoodBus.bill) goes to a server covering the
+             table's area; on a ride-along floor with nobody there a
+             RideZone server rides up with no tray, presents it and rides
+             back, never turned on the way. A seat in no seat group orders
+             and asks for the check as a one-seat table whose area is its
+             place.
 Eating       Seated, a click picks up food with chopsticks, a glass or a
              bottle (FoodClient; Eat on the server owns HeldItem, HeldKind,
              SipAt and the welded Held model); each click bites or sips; a

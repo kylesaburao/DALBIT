@@ -5,7 +5,11 @@
 --
 -- A worker has a role (Server, Cook, Pass) and covers some zones. At its post it takes the best open job in them that
 -- its role may take (Service.takeAs; cfg.JobRoles). What it does with the job depends on the kind:
---   Order, Bill, Visit  straight to the table (a Visit finishes with no party event)
+--   Order, Bill, Visit  straight to the table (a Visit finishes with no party event); a ride-along Bill (job.ride: the
+--                       Kit.Lifts floor of a table no server there covers, posted in the ride-along servers' area)
+--                       first rides the service car up there (Riding with no tray, s.ride nil, away), then walks to
+--                       the table once it stands on that floor; dropped on the way (a new CHECK, the guest left) it
+--                       goes home once it has landed
 --   Carry               first to its pickup for the tray (the kitchen pass on the main floor, the service lift
 --                       downstairs; the job is posted once the tray is ready there, or for a tray riding the service
 --                       car as it boards, marked waiting: the taker then waits at the pickup (AtPickup) till Kitchen
@@ -30,13 +34,14 @@
 -- bill); the job it held goes back open as it was (Service.release). A player's ticket turns nobody: it goes first at
 -- the next take, and turning walkers for it would starve the NPCs' trays at a full house. Jobs at the post (Cook,
 -- Plate) and ones in its cooldown are not taken this way. Without cfg.Priority nobody is turned. A worker away on
--- another floor after a ride is never turned.
+-- another floor after a ride, or riding there (Riding, a ride-along Lift's or Bill's), is never turned.
 -- It acts for the job's duration, or cfg.ActTime[kind], finishes the job (a party's job sends the party its event;
 -- a ticket's step is seen finished by Kitchen) and walks back to its post. A walk that fails gives the job back for
 -- another taker, and this worker passes it over for cfg.JobCooldown seconds (when set), so a place it cannot reach
 -- does not hold it from the newer jobs; a job gone meanwhile (its party moved on, its ticket dropped) is abandoned on
 -- the way.
 --   AtPost -> ToTable -> Acting -> Returning -> AtPost                 (Order, Bill, Visit)
+--   AtPost -> Riding -> ToTable -> Acting -> Returning -> AtPost       (a ride-along Bill, also turned to from a walk)
 --   AtPost -> ToPickup [-> AtPickup] -> ToTable -> Acting -> Returning -> AtPost     (Carry)
 --   AtPost -> ToLift -> Acting -> Returning -> AtPost                  (Lift)
 --   AtPost -> ToLift -> Acting -> Riding -> ToTable -> Acting -> Returning -> AtPost    (a ride-along Lift)
@@ -52,8 +57,8 @@
 --                                        -- when it finished a party's job (send event to that party), else nil
 --   Staff.handle(s, event, now, q, cfg)  -- Arrived or Failed for the worker's walk; true when the state changed
 --   Staff.goal(s)                        -- where the worker is going: "Pickup", "Lift", "Table", "Post", "Ride" (the
---                                        -- service car's ride to the ride-along tray's floor; s.ride is its ticket id),
---                                        -- or nil
+--                                        -- service car's ride: with a ride-along tray, s.ride its ticket id, to the
+--                                        -- tray's floor; for a ride-along Bill, s.ride nil, to s.job.ride), or nil
 --   Staff.aim(s, job)                    -- of the trays it carries (s.carry, at most s.trays), the one it serves next:
 --                                        -- the runtime calls it when the worker enters ToTable, with the table nearest
 --   Staff.acting(s)                      -- the kind of the job it is acting on (Cook at the line, Plate at the pass,
@@ -93,7 +98,7 @@ end
 local GOALS = table.freeze({ ToPickup = "Pickup", ToLift = "Lift", ToTable = "Table", Returning = "Post",
 	Riding = "Ride" })
 
--- where a job starts for its taker; a kind not listed goes straight to the table
+-- where a job starts for its taker; a kind not listed goes straight to the table, or rides first (start)
 local FIRST = table.freeze({ Carry = "ToPickup", Lift = "ToLift" })
 -- the jobs done at the post, as many at once as the taker has slots (s.acts)
 local AT_POST = table.freeze({ Cook = true, Plate = true })
@@ -115,6 +120,19 @@ local function preempt(s: Server, q, now: number, cfg)
 		Service.release(q, s.job)
 	end
 	return job
+end
+
+-- the worker sets out on a job it took, at its post or turning on the way: a ride-along Bill (job.ride on a job that
+-- does not start at the lift) rides the service car to its floor first, away from then on
+local function start(s: Server, job, now: number)
+	s.job = job
+	s.carry = if job.kind == "Carry" then { job } else {}
+	if job.ride and not FIRST[job.kind] then
+		s.ride, s.landed, s.away = nil, nil, true
+		enter(s, "Riding", now)
+	else
+		enter(s, FIRST[job.kind] or "ToTable", now)
+	end
 end
 
 function Staff.aim(s: Server, job: any)
@@ -199,9 +217,7 @@ function Staff.update(s: Server, q, now: number, cfg): { party: number, event: s
 			if AT_POST[job.kind] then
 				table.insert(s.acts, { job = job, deadline = now + actTime(job, cfg) })
 			else
-				s.job = job
-				s.carry = if job.kind == "Carry" then { job } else {}
-				enter(s, FIRST[job.kind] or "ToTable", now)
+				start(s, job, now)
 				return nil
 			end
 		end
@@ -223,12 +239,13 @@ function Staff.update(s: Server, q, now: number, cfg): { party: number, event: s
 		return nil
 	end
 	if s.state == "Riding" then
-		-- its tray's Carry, posted taken by it as the load ended; once landed it carries it on, or goes home without one
+		-- what it rides for: a ride-along Lift's tray Carry (posted taken by it as the load ended, s.ride its ticket) or
+		-- a ride-along Bill (s.job); once landed it walks it to the table, or goes home without one
 		local job = s.job
 		if job and not table.find(q.jobs, job) then
 			job = nil
 		end
-		if not job then
+		if not job and s.ride then
 			for _, j in q.jobs do
 				if j.kind == "Carry" and j.staff == s.id and j.ticket == s.ride then
 					job = j
@@ -237,7 +254,7 @@ function Staff.update(s: Server, q, now: number, cfg): { party: number, event: s
 			end
 		end
 		s.job = job
-		s.carry = if job then { job } else {}
+		s.carry = if job and job.kind == "Carry" then { job } else {}
 		if s.landed and not job then
 			enter(s, "Returning", now)
 		elseif s.landed and not job.waiting then
@@ -250,9 +267,7 @@ function Staff.update(s: Server, q, now: number, cfg): { party: number, event: s
 	end
 	local better = preempt(s, q, now, cfg)
 	if better then
-		s.job = better
-		s.carry = if better.kind == "Carry" then { better } else {}
-		enter(s, FIRST[better.kind] or "ToTable", now)
+		start(s, better, now)
 		return nil
 	end
 	-- at the pickup, its tray on the car: off once the car has reported it there
@@ -286,7 +301,7 @@ end
 function Staff.handle(s: Server, event: string, now: number, q, cfg): boolean
 	if s.state == "Riding" and (event == "Arrived" or event == "Failed") then
 		-- the ride is over either way (the runtime sets a rider it could not carry onto the floor's landing): it stands
-		-- on the tray's floor, and update moves it on
+		-- on the floor it rode to, and update moves it on
 		s.landed = true
 		return false
 	end
