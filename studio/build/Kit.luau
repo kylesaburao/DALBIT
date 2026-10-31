@@ -5128,6 +5128,38 @@ function Kit.chunk(name)
 	end
 end
 
+-- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
+-- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
+-- menu place and its key, tagged; and the Folder (Kit.Grills.SeatList) its ObjectValue TabletPlaceSeats names, which
+-- Kit.tabletSeat fills. Returns the Attachment and the Folder.
+function Kit.tabletPlace(part, cf, place, key)
+	local TP = Kit.Food.Table
+	local a = Instance.new("Attachment")
+	a.Name = TP.TabletPlaceName
+	a.CFrame = part.CFrame:ToObjectSpace(cf)
+	a:SetAttribute(TP.TabletPlaceAttribute, place)
+	a:SetAttribute(TP.TabletPlaceKeyAttribute, key)
+	a:AddTag(TP.TabletPlaceTag)
+	local list = Instance.new("Folder")
+	list.Name = Kit.Grills.SeatList
+	list.Parent = a
+	local ref = Instance.new("ObjectValue")
+	ref.Name = TP.TabletPlaceSeats
+	ref.Value = list
+	ref.Parent = a
+	a.Parent = part
+	return a, list
+end
+
+-- Names Seat `seat` in a tablet place's seat Folder (Kit.tabletPlace) as an ObjectValue called `name`.
+function Kit.tabletSeat(list, seat, name)
+	local ref = Instance.new("ObjectValue")
+	ref.Name = name
+	ref.Value = seat
+	ref.Parent = list
+	return ref
+end
+
 -- A sign's line of lettering that fits its plate: `label` (a TextLabel on a PixelsPerStud SurfaceGui) fills row `row`
 -- of `rows` (default 1 of 1) less a margin all round equal to the design's own margin above and below the text,
 -- (rowPx - textPx) / 2, so the sides keep it too. The text stays `textPx` high where the string fits and shrinks
@@ -10176,6 +10208,7 @@ do
 		-- counter, and its PICKUPS at `pickup`, where a made drink leaves the bar, facing the counter), and the lower
 		-- floor's Building zones whose seats order there: the glass bar's stools and the bar lounge, UMBRA, ECLIPSE (the
 		-- club and its VIP booths)
+		System = "Lower", -- the Building's system (folder) whose zones the bars' zones are
 		Places = {
 			{ place = "GlassBar", key = "GlassBar_1", post = "GlassBar", pickup = Plan.GLASS_BAR_PICKUP,
 				zones = { "Bar", "BarLounge" } },

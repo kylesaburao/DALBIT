@@ -1505,30 +1505,14 @@ function Service.cart(m)
 	local carrier = Kit.box(fittings, "CartLight", xR - c, yl - c, zl - c, xR + c, yl + c, zl + c, P.Invisible, PROP)
 	Kit.light(carrier, "CartCanopy")
 	-- the stools, and the tablet place naming their Seats
-	local TP = Kit.Food.Table
-	local place = Instance.new("Attachment")
-	place.Name = TP.TabletPlaceName
-	place.CFrame = top.CFrame:ToObjectSpace(CFrame.lookAt(Kit.world(t[1], t[2], zPad), Kit.world(t[1] + 1, t[2], zPad)))
-	place:SetAttribute(TP.TabletPlaceAttribute, Kit.Cart.Place)
-	place:SetAttribute(TP.TabletPlaceKeyAttribute, Kit.Cart.Key)
-	place:AddTag(TP.TabletPlaceTag)
-	local seatList = Instance.new("Folder")
-	seatList.Name = Kit.Grills.SeatList
-	seatList.Parent = place
-	local seatsRef = Instance.new("ObjectValue")
-	seatsRef.Name = TP.TabletPlaceSeats
-	seatsRef.Value = seatList
-	seatsRef.Parent = place
-	place.Parent = top
+	local _, seatList = Kit.tabletPlace(top,
+		CFrame.lookAt(Kit.world(t[1], t[2], zPad), Kit.world(t[1] + 1, t[2], zPad)), Kit.Cart.Place, Kit.Cart.Key)
 	for i, q in L.stools do
 		local stool = Furniture.stool(stools, "Stool_" .. i, q[1], q[2], Plan.FACE_E, zM, zM + Plan.BAR_SEAT_Z, "counter",
 			CART_STOOL)
 		for _, d in stool:GetDescendants() do
 			if d:IsA("Seat") then
-				local ref = Instance.new("ObjectValue")
-				ref.Name = stool.Name
-				ref.Value = d
-				ref.Parent = seatList
+				Kit.tabletSeat(seatList, d, stool.Name)
 			end
 		end
 	end

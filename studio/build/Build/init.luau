@@ -1389,10 +1389,12 @@ local CLUB_STATIONS = { "mat", "well", "garnish", "washer", "garnish", "well", "
 -- (rect), the wall side it stands against, its finish, its shelves' finish (default its finish) and
 -- its strips' finish; and the two bottle finishes on it, in turn. The glass bar's bottles are
 -- opaque: it is glass on three sides, and Roblox does not draw a transparent part behind Glass.
+-- tablet: its menu place (phase 6b2, a Kit.Bars.Places entry's), whose tablet place stands on its counter.
 local function lowerBars()
 	return {
 		Bar = {
 			counter = rect(Plan.BAR_COUNTER), front = "N", finish = P.Walnut, edge = "brass", rail = P.Brass,
+			tablet = "GlassBar",
 			stools = Plan.BAR_STOOLS, seat = F.LowerSeat, post = P.Hood,
 			back = rect(Plan.BACK_BAR), wall = "S", backFinish = P.Walnut, glow = P.Glow, glowLight = "BackBar",
 			bottles = { F.BarSoju, F.BarBrown },
@@ -1409,7 +1411,7 @@ local function lowerBars()
 			backOpts = { mirrors = { mirror = F.HwaMirror, frame = F.HwaTrim } },
 		},
 		Service = {
-			counter = rect(Plan.SERVICE_BAR), front = "E", finish = F.ClubFurniture, edge = "led",
+			counter = rect(Plan.SERVICE_BAR), front = "E", finish = F.ClubFurniture, edge = "led", tablet = "Eclipse",
 			rail = F.ClubTrim, stools = Plan.SERVICE_STOOLS, seat = F.ClubFurniture, post = P.Hood,
 			back = rect(Plan.SERVICE_BACK), wall = "W", backFinish = F.ClubFurniture, glow = P.LedWhite,
 			glowLight = "BackBarLed",
@@ -1428,6 +1430,7 @@ local function lowerBars()
 		},
 		Umbra = {
 			counter = rect(Plan.UMBRA_BAR), front = "S", finish = P.BlackStone, edge = "brass", line = F.UmbraGold,
+			tablet = "Umbra",
 			rail = F.UmbraGold, stools = Plan.UMBRA_STOOLS, seat = F.UmbraSeat, post = F.UmbraFrame,
 			back = rect(Plan.UMBRA_BACK), wall = "N", backFinish = F.UmbraFrame, shelf = P.Walnut, glow = P.Glow,
 			glowLight = "BackBar",
@@ -1464,9 +1467,22 @@ local function barStools(b)
 	return out
 end
 
+-- The bar of Kit.Bars.Places whose menu place is `place`.
+local function barPlace(place)
+	for _, bar in Kit.Bars.Places do
+		if bar.place == place then
+			return bar
+		end
+	end
+	error("barPlace: no bar " .. tostring(place) .. " in Kit.Bars.Places")
+end
+
 -- Bar b (lowerBars): the counter up to COUNTER_Z on a kick all round, its edge line and the foot
 -- rail along its front at FOOTREST_Z; the bar stools facing it, their seats' tops at BAR_SEAT_Z;
--- the back-bar against its wall, cabinet to COUNTER_Z, panel to DOOR_H.
+-- the back-bar against its wall, cabinet to COUNTER_Z, panel to DOOR_H. With b.tablet (phase 6b2,
+-- decision 24) its tablet place (Kit.tabletPlace) on the counter's top: in the middle of its length,
+-- the tablet's inset (Kit.Food.Table.TabletInset) in from the front, turned as the stools' sitters
+-- face; its seats are named once the zones it serves are built (Build.barSeats).
 local function lowerBar(f, name, b)
 	local zTop = zL + Plan.COUNTER_Z
 	local m, flush = Kit.chunk(name .. "Counter")
@@ -1489,6 +1505,16 @@ local function lowerBar(f, name, b)
 			{ kick = ALL_SIDES, [b.edge] = b.front, lineFinish = b.line })
 	end
 	Fitout.footRail(m, b.counter, b.front, zL + Plan.FOOTREST_Z, b.rail)
+	if b.tablet then
+		local bar = barPlace(b.tablet)
+		local top = assert(m:FindFirstChild("CounterTop"), "lowerBar: " .. name .. " has no CounterTop")
+		local r, inset = b.counter, Kit.Food.Table.TabletInset
+		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+		local at = ({ N = { cx, r[4] - inset }, S = { cx, r[2] + inset }, E = { r[3] - inset, cy },
+			W = { r[1] + inset, cy } })[b.front]
+		Kit.tabletPlace(top, CFrame.new(Kit.world(at[1], at[2], zTop)) * Kit.yaw(FACING[OPPOSITE[b.front]]), bar.place,
+			bar.key)
+	end
 	flush(f)
 	m, flush = Kit.chunk(name .. "Stools")
 	for i, c in barStools(b) do
@@ -3885,7 +3911,16 @@ function Zones.Lower.Eclipse(f)
 	local zVip, zRail = vipLevels()
 	for _, x0 in Plan.VIP_BOOTH_X do
 		m, flush = Kit.chunk("VipBooth_" .. x0)
-		Fitout.booth(m, booth(x0, Plan.VIP_BOOTH_Y), "S", zVip, CLUB_BOOTH)
+		local r = booth(x0, Plan.VIP_BOOTH_Y)
+		Fitout.booth(m, r, "S", zVip, CLUB_BOOTH)
+		-- the champagne tower's place (phase 6b2, Kit.Bars.Tower): an Attachment at the table top's centre
+		local c = Fitout.boothTable(r, "S")
+		local part = m:FindFirstChildWhichIsA("BasePart")
+		local at = Instance.new("Attachment")
+		at.Name = Kit.Bars.Tower.PlaceName
+		local zTop = zVip + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T
+		at.CFrame = part.CFrame:ToObjectSpace(CFrame.new(Kit.world(c[1], c[2], zTop)))
+		at.Parent = part
 		flush(f)
 	end
 	m, flush = Kit.chunk("VipRailStrips")
@@ -4218,7 +4253,41 @@ function Build.zone(root, system, name)
 	end
 	local f = Kit.folder(Kit.folder(root, system), name)
 	build(f)
+	Build.barSeats(f.Parent, system, name)
 	return f
+end
+
+-- After zone `name` of `system` is built into a folder of `systemFolder` (phase 6b2, decision 24): every lower bar
+-- whose zones (Kit.Bars.Places) include it names its seats again, every Seat in those zones' folders built so far, in
+-- its tablet place's seat Folder (Kit.tabletSeat, each called by the Seat's parent). Its tablet place is in its first
+-- zone's folder (the counter's, lowerBar); so the seats are right whichever of its zones is built or rebuilt last.
+function Build.barSeats(systemFolder, system, name)
+	if system ~= Kit.Bars.System then
+		return
+	end
+	local TP = Kit.Food.Table
+	for _, bar in Kit.Bars.Places do
+		local home = table.find(bar.zones, name) and systemFolder:FindFirstChild(bar.zones[1])
+		local place
+		for _, d in (home and home:GetDescendants() or {}) do
+			if d:IsA("Attachment") and d:HasTag(TP.TabletPlaceTag)
+				and d:GetAttribute(TP.TabletPlaceKeyAttribute) == bar.key then
+				place = d
+			end
+		end
+		local list = place and place:FindFirstChild(Kit.Grills.SeatList)
+		if list then
+			list:ClearAllChildren()
+			for _, z in bar.zones do
+				local zf = systemFolder:FindFirstChild(z)
+				for _, d in (zf and zf:GetDescendants() or {}) do
+					if d:IsA("Seat") then
+						Kit.tabletSeat(list, d, d.Parent.Name)
+					end
+				end
+			end
+		end
+	end
 end
 
 -- ---------------------------------------------------------------- props
