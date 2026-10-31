@@ -4,25 +4,57 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-10-31 afternoon, before the director's compaction (main at or after 7a2da830).
+**Last updated:** 2026-10-31 evening, before the director's second compaction (main at or after 147ef8d2).
 
-## Live state (2026-10-31): read this first
+## Live state (2026-10-31 evening): read this first
 
-- **Sessions:** director `k-bbq-roblox-93` [35e13e]. builder1 [9b711a] (TestPlace, 34874, the checkout is detached on branch a5-b1 at abfa49b, so it moves forward only to commits containing a5-b1), builder2 [51b158] (TestPlace2, 34873), builder3 [468df0] (TestPlace3, 34875), builder4 [c5672b] (TestPlace4, 34876), builder5 [f08d06] (TestPlace5, 34877; the checkout is at e6bb7f22, origin/24-spots). design1 [5662cb] is design only.
-- **MOONLIGHT:** saves done after the trench and after B1. Holder now: builder2's 6b1 follow-up (main 471b7d37 synced: B2 menu, B3 panel, the check, item 20 ember fire, item 23 spots, the DalbitShared symlinks, proven under rojo 7.7.1 on throwaway serves). builder2 re-runs Build.motion (a place write), then a read-only Play check, then **ask the user to save**. Next: builder1 turn 4 (branch b22-16-booster). It rebuilds Main/Dining, EastWing/Dining, Lower/Rooms, Lower/HwaOpen, Portal/Terrace, the root TerraceGrill_162_64, Lower/Communal (builder3's ember FlickerTag 9dc3f38c) and Lower/HwaDecor (scrolls), each trial diffed against live and swapped only if every difference is expected. It carries the booster seats (item 16), the scrolls (brief 21 items 14 and 17), the Cabinet/Pedestal pit cut (item 20 z-fight), Kit.Finish.GrillWell rgb(48,48,50) (item 24) and the soban SettingOf. Save. Then builder2's item 22 merge (TableItems and TableDetail, client-side detail; builder1's A5 SettingRecipes on a5-b1 8b7a12a), then 6b2 (builder4), then 6c1 (builder5: its merge deletes EventsHud; the director restarts 34872 and the user reconnects; the test places can't fast-forward past the delete, so raise reconnecting them then).
-- **Live in MOONLIGHT:** brief 21 decor (review passed: no real defects); the trench (11 DalbitGrill sections); B1 service lift (rising doors, 150 casing, sills); 6b1 stage A food loop (check passed: 75 grills, real car, peak 210,648 parts before item 22); brief 24 items 1-2.
-- **Briefs and answers since the last handoff:**
-  - 21: items 14-17 (calligraphy fixed as real Hangul: 달빛아래, 밝은달밤, 달이뜬다, 보름달빛; the nook chairs at 1.5 accepted as an exception).
-  - 22: items 13-25. 13: 6c hooks. 14: the cap risk accepted, now replaced by 22. 15: the A5 centre. 16: booster seats. 17: rising doors. 18: 150 casing. 19: the menu (icons, SIGNATURE plus 8 showpieces, places, REFILL BANCHAN as a free menu item, gyeran-jjim in a ttukbaegi). 20: grill z-fight, Ember rgb(200,72,28) and a subtle fire animation. 21: 2-tops get 3 banchan. 22: full detail near you (DetailRadius 50, one server slab per piece). 23: Mix capacity, 4/8/6, PieceScale 0.75. 24: dark well plate. 25: slab.
-  - 23: answers 9-10 (LaserRed for UNBROKEN; card colours in Kit.Celeb.CardStyles).
-  - 24: items 3-7 (stair-rail and plinth jams; manners: keep right, 2-stud wall buffer, avoidance, crowd mode in ECLIPSE, the lobby rows and bar queues; lift-hall waiting at the assigned car; group formations). builder5's full-Evening Play run is running in TestPlace5.
-  - 25: answers 1-6. 1: EVENTS folds into the MOON panel. 2: delete EventsHud with a reconnect. 3: STAFF get everything free. 4: shop dances mixed into CLUB/HARD. 5: the boutique unit approved, the vitrine in the 151 NE corner. 6: the table runs north-south, about 15-16 x 3; builder5 is re-cropping.
-  - 26 (builder3, scripts): lift car numbers 1-6 and S, 호기 and 층, the call LED above the buttons with a locked assignment, smooth rounded-triangle arrows, Lifts.assignedCar(floor, dir) for builder5. Both slices are running.
-  - 27 (builder1, scripts): glowsticks follow ECLIPSE's wash colour inside, UvViolet outside.
-- **User actions:** none open. Every animation id (Food, Celeb, Shop) and the UMBRA FOUND badge 272749317585306 are in USER_REQUIRED_ACTIONS.md Done. One LiftUnload duplicate upload (85477088676797) is unused.
-- **Open:** the live Envelope.GlassLower* coplanar overlaps (154, a drift from main), to assign after 6b1. The 81 s lower tray wait, which builder2 is checking.
-- **Rojo:** six serves connected (34872 main into MOONLIGHT plus the auto-pull loop; 34873-34877 test places); regen_tp.py loop in the director's scratchpad. Move test checkouts only after checking ancestor, no D/R, project unchanged, then curl 200. Builders never move checkouts.
-- **Rules this run:** seating off walls; no manual user tests; propose, don't defer; no Rojo disconnects; no time estimates (BUILDER.md, memory); +2 subagents per builder granted; Build code merges to main only at the builder's MOONLIGHT turn (builder1 and builder3 each slipped once; no harm).
+- **Standing order (the user):** finish what is in flight. Dispatch no new work unless asked; don't
+  hurry builders. Bugs the user reports are still assigned (to the owner, as a numbered brief item).
+- **Sessions:** director `k-bbq-roblox-93` [35e13e]. Socket addresses for SendMessage:
+  builder1 uds:/tmp/cc-socks/1829.sock (TestPlace, 34874), builder2 1999.sock (TestPlace2, 34873),
+  builder3 2157.sock (TestPlace3, 34875), builder4 66899.sock (TestPlace4, 34876), builder5 75525.sock
+  (TestPlace5, 34877). design1 is design only.
+- **Test checkouts (detached):** TestPlace 2e8c41f6 (tp-builder1, builder1's merge-only integration branch), TestPlace2 7325d925 (b2-food),
+  TestPlace3 f3bf5163 (26-item11), TestPlace4 851ba69a (23-builder4), TestPlace5 956d0209 (6c1; its serve crashed on a tests rename and was restarted as task b3xqvw1xe, user reconnected). Move only after
+  ancestor + no D/R + project unchanged, then curl 200.
+- **MOONLIGHT:** no holder. Last save after builder3's joints turn; the user **published** with main at
+  d20c6985. Scripts merged since reach it through Rojo (brief 26 items 9-11 99c368ae/fe87c6a6, item 34
+  653df91f, the streets fix). Turn order: builder4 6b2 (after its TestPlace4 Play check), then builder1
+  (brief 30 wall removal, item 33 lower table numbers 52-64, item 36 empty-table props, brief 29 door
+  plates), then builder5 6c1 last. **Push a notification on every save request.**
+- **6c1 turn plan (my calls, sent to builder5):** stop the 34872 serve and the main auto-pull first;
+  builder5 merges one delete commit (EventsHud.client.luau and meta, ProfileParts stub, builder2's
+  ServerScriptService/DalbitFood/FoodModels.luau and builder1's SettingModels.luau stubs); restart 34872;
+  user reconnects; builder5's subagent deletes the orphans by hand in MOONLIGHT. District: whole-district
+  sibling, trial-diffed (only Market_1 and Shop_boutique), backup _Pre6c1; ask me before any old _Pre5o
+  backup is deleted. Main/Lobby rebuild (planter out, vitrine in). Then deal with the test places, which
+  can't fast-forward past the deletes.
+- **In flight:**
+  - builder1: item 38 (move your place; Setting side da8378ea, waits on builder2's Food side, then one
+    TestPlace check with captures of each card); brief 30 updraft (offline); item 33 and door plates
+    (33-builder1, re-crop coming); brief 29 party seating scripts (29b-builder1); item 36 empty tables
+    (36-builder1, TestPlace preview capture of Main/Dining).
+  - builder2: one uncommitted batch on b2-food: items 30-31 caps and step words, item 35 close on
+    unseat (basket kept), item 39 spacing answers, menu title row, lounge seat MENU prompts (b22-f21),
+    one-menu rule (brief 23 answer 11), the JOIN chip, the gift-list numberOf fix; then the TestPlace2
+    check and merge. Also item 38's Food side and a clearTable leftover check. One spare subagent held
+    for the lift lag fix.
+  - builder3: the lift-arrival lag measurement in TestPlace3 (report only; builder2's options: (1) a
+    per-frame build budget in TableDetail, recommended; (2) prebuild during the ride; (3) keep the old
+    floor). The user picks after the numbers. Sign-spacing Build list held, awaiting the user.
+  - builder4: 6b2 ("ride" merge, combined TestPlace4 Play check, then its MOONLIGHT turn).
+  - builder5: 6c1 fixes (boutique look up to Moonlight's language, flair, shop items; panel fixes at
+    e59d3359), the TestPlace5 re-check, then the turn; the Bloom-on-pale-skin A/B (Lighting is frozen:
+    bring it to the user). 6c2 offline groundwork.
+- **Answers this segment** (all recorded in the brief files): brief 21 item 18 (SealRed); brief 22 items
+  26-39; brief 23 answer 11; brief 24 item 8 (flank each door); brief 25 answer 7 (table 7.39 x 3);
+  brief 26 items 7-11 (and item 37's display answers); briefs 28, 29 (answers), 30 (updraft).
+- **Open for the user:** the sign-spacing Build list (builder3's audit); the lift lag fix after the
+  measurement; Bloom if builder5's A/B shows it.
+- **Rules:** record answers in the brief file before messaging; rebase before committing on main
+  (the auto-pull loop runs there); never restart a connected serve; Build code merges only at a turn;
+  check every capture with text for one row, margin and padding (rules.md world-display rule); no time
+  estimates; describe places in plain words, not internal room codes.
 
 ## Where the rest is
 
@@ -30,10 +62,3 @@ user asks the director to stop, or before the session ends or compacts.
 - Procedures by topic (Rojo, the place, reviews, compaction, pause): [`ops/README.md`](ops/README.md).
 - Earlier live states, the 2026-10-29 pause, the phase-by-phase log and past
   reviews: [`DIRECTOR-HANDOFF-history.md`](DIRECTOR-HANDOFF-history.md).
-
-## Publish (2026-10-31)
-
-The user published MOONLIGHT with main at d20c6985 synced. That includes 6b1, item 22's table detail, A5's
-settings, the seat batch (brief 22 items 27-29, 32), briefs 24, 26 (items 1-8), 27 and 28, and the
-seal, byeongpung and joints turns. Not in it: brief 26 items 9-11, brief 22 items 30-31 and 33,
-briefs 29 and 30, 6b2, 6c1.

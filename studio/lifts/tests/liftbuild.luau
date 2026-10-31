@@ -237,7 +237,8 @@ check("the call panels: tagged, banked, a prompt per way with its own keys, the 
 		local keys = {}
 		for _, way in c.ways do
 			local prompt = p.prompts[way]
-			assert(prompt.ObjectText == L.Ways[way] and prompt.ActionText == L.PromptText, where .. ": its way's words")
+			assert(prompt.ObjectText == L.WayWords[way] and prompt.ActionText == L.PromptText, where .. ": its way's words")
+			assert(prompt.ObjectText == string.upper(prompt.ObjectText), where .. ": its way's word in capitals")
 			assert(prompt.MaxActivationDistance == L.CallDistance, where .. ": its reach")
 			local k = tostring(prompt.KeyboardKeyCode)
 			assert(not keys[k], where .. ": a key of its own")
@@ -394,6 +395,78 @@ check("the displays: one row: the car's number and unit, the rule, the arrow eac
 		end
 	end
 	assert(n == 6 * (1 + #live), n .. " displays: one in each car and one over each landing door")
+end)
+
+check("the directory boards: the world-display spacing in Unit, no text meeting an edge, the lit bar or another text",
+	function()
+	local dr, U = L.Directory, Kit.Display.Unit
+	for _, name in { "margin", "pad", "titleGap", "space", "rowGap", "HereBar" } do
+		assert(dr[name] > 0 and dr[name] % U == 0, "Directory." .. name .. ": a whole number of Kit.Display.Unit")
+	end
+	-- a inside b (b's own frame) less d all round
+	local function inside(a, b, d: number, what: string)
+		assert(a.x >= b.x + d - 1e-6 and a.y >= b.y + d - 1e-6 and a.x + a.w <= b.x + b.w - d + 1e-6
+			and a.y + a.h <= b.y + b.h - d + 1e-6 and a.w > 0 and a.h > 0, what)
+	end
+	local function shift(a, o)
+		return { x = o.x + a.x, y = o.y + a.y, w = a.w, h = a.h }
+	end
+	local floorsAll = {}
+	for key in L.Floors do
+		table.insert(floorsAll, key)
+	end
+	for _, floor in live do
+		local screen = built.landings[floor].directory
+		local b = bounds(screen)
+		local along = math.max(b[4] - b[1], b[5] - b[2]) -- the screen's width along the wall
+		local W, H = along * dr.pps, (b[6] - b[3]) * dr.pps
+		-- the board as built (the live floors) and as every floor of Kit.Lifts.Floors would make it
+		for _, list in { live, floorsAll } do
+			local venues = {}
+			for k = #list, 1, -1 do
+				table.insert(venues, Kit.Venues.line(list[k]) ~= nil)
+			end
+			local lay = LiftBuild.directoryLayout(W, venues)
+			if list == live then
+				assert(math.abs(lay.H - H) < 1e-3, floor .. ": the screen's height is the layout's")
+			end
+			local frameBox = { x = 0, y = 0, w = W, h = lay.H }
+			inside(lay.title, frameBox, dr.margin + dr.pad, floor .. ": the title inside the margin and its pad")
+			local below = lay.title.y + lay.title.h + dr.pad + dr.titleGap
+			for i, r in lay.rows do
+				inside(r.row, frameBox, dr.margin, floor .. ": row " .. i .. " inside the margin")
+				assert(r.row.y >= below - 1e-6, floor .. ": row " .. i .. " under the one before it (titleGap after the title)")
+				below = r.row.y + r.row.h
+				local rowBox = { x = 0, y = 0, w = r.row.w, h = r.row.h }
+				for _, piece in { "key", "name", "venues" } do
+					if r[piece] then
+						inside(r[piece], rowBox, dr.pad, floor .. ": row " .. i .. "'s " .. piece .. " inside its pad")
+					end
+				end
+				assert(r.bar.x + r.bar.w < r.key.x, floor .. ": row " .. i .. "'s key clear of the lit bar")
+				assert(r.name.x >= r.key.x + r.key.w + dr.space - 1e-6, floor .. ": the key space clear of the names")
+				if r.venues then
+					assert(r.venues.y >= r.name.y + r.name.h + dr.rowGap - 1e-6, floor .. ": the venues rowGap under the name")
+				end
+				-- the row's texts in the screen stay inside the board's own frame
+				inside(shift(r.key, r.row), frameBox, dr.margin + dr.pad, floor .. ": row " .. i .. "'s key on the screen")
+			end
+		end
+		-- the labels as built: each text one line, scaled into its box
+		local gui = methods.FindFirstChildOfClass(screen, "SurfaceGui")
+		local n = 0
+		for _, t in methods.GetDescendants(gui) do
+			if t.ClassName == "TextLabel" then
+				n += 1
+				assert(t.TextScaled == true and t.TextWrapped ~= true, floor .. ": " .. t.Name .. " one line, scaled")
+			end
+		end
+		local lines = 1 -- the title
+		for _, key in live do
+			lines += if Kit.Venues.line(key) then 3 else 2
+		end
+		assert(n == lines, string.format("%s: %d labels, expected %d", floor, n, lines))
+	end
 end)
 
 check("LiftBuild.light: the ring's finish, the marks full Led lit and dimmed at rest by colour or transparency", function()
