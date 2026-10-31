@@ -13,6 +13,10 @@
 --   Banchan, FoodItem Kit.Food.Setting.BanchanItem, Level full; Banchan at a table, SmallBanchan at a table of at most
 --   SmallSeats, TrenchBanchan for every TrenchStools stools at a trench section) and the Basket, each in the free spot
 --   nearest the grill.
+-- One place per diner (brief 22 item 27): a diner (the Player, else the NPC's character) has a place at the first seat
+-- they take at the table, laid there unless that seat has one already; moving to another seat at the table lays nothing
+-- and moves nothing. The diner keeps it until they pay the check (Setting.release), take a seat at another table, or
+-- have been off this table's seats for Kit.Food.Table.SittingGrace; a diner sitting down after that is new.
 -- Every seat's place is planned when the table is first sat, so a later diner's place is kept clear; the table's free
 -- spots (SettingLayout: a grid on the top, tested with rays) are what is left, nearest the grill first, and
 -- Setting.spot hands them to the delivered food. When the sitting ends the entries go, the spots free, and every hidden
@@ -27,10 +31,18 @@
 --   Setting.start()                 -- registers the attribute-marked settings now and as they appear
 --   Setting.register(key, parts)    -- adds parts to the grill's empty setting (hidden at once while it is sat)
 --   Setting.registered(key)         -- whether the grill has empty-setting parts registered
---   Setting.seat(key)               -- hides the empty setting, lays the centre and a place at each occupied seat
---                                   -- that has none, and keeps the flair to the diners; called every pass while sat
+--   Setting.seat(key, now?)         -- hides the empty setting, lays the centre and a place for each new diner, and
+--                                   -- keeps the flair to the diners; called every pass while sat (now: the caller's
+--                                   -- clock, os.clock() by default)
+--   Setting.release(key, diner)     -- the diner's place is no longer theirs (the check); a diner still seated takes
+--                                   -- their seat as a new first seat at the next pass
+--   Setting.claim(owners, seated, now, grace) -- the one-place rule (pure): owners { [diner] = { seat, lastAt } },
+--                                   -- seated { [seat] = diner } this pass; a seated diner without one takes their seat,
+--                                   -- every seated diner's lastAt is now, a diner away grace or longer is dropped;
+--                                   -- returns the claims { { diner, seat } } and the dropped diners
 --   Setting.clear(key)              -- the entries go, the spots free, the empty setting comes back
---   Setting.plateOf(key, seat)      -- the diner's Plate entry, or nil
+--   Setting.plateOf(key, seat)      -- the Plate entry of the diner on that seat (their place's), else the seat's, or
+--                                   -- nil
 --   Setting.spot(key, r)            -- x, y, z, yaw: the plan point (and bearing from the grill) of the free spot
 --                                   -- nearest the grill for a delivered item of footprint radius r, taken till clear;
 --                                   -- with none free (or the table not sat), the next spot on a ring just past the
@@ -44,16 +56,16 @@
 --   Setting.equip(player, set?)     -- the player's set { Chopsticks?, Cup?, Plate?, Tongs? } (item ids); nil clears
 --                                   -- it; a seated player's place changes at once
 --   Setting.flairOf(player)         -- the set, or nil
--- A seated player's Chopsticks, Cup and Plate (Kit.Food.Setting.Slots) are written as FlairId on their place's
--- Utensils, SojuGlass and Plate entries; the table's ToolRest carries the Tongs (TableSlot) of the earliest-seated
--- diner who has them, the next earliest's when they stand, none when none has. Each slot's house size is
+-- A player's Chopsticks, Cup and Plate (Kit.Food.Setting.Slots) are written as FlairId on their place's Utensils,
+-- SojuGlass and Plate entries while the place is theirs; the table's ToolRest carries the Tongs (TableSlot) of the
+-- earliest-seated diner sitting there who has them, the next earliest's when they stand, none when none has. Each slot's house size is
 -- Kit.Food.Setting.<Slot> (a Vector3).
 -- Mirror of studio/services/ServerScriptService/DalbitFood/Setting.luau in the project folder.
 local Setting = {}
 
 type Memo = { { part: any, Transparency: number, CanQuery: boolean } }
 type Place = { [string]: any } -- slot or piece -> its entry
-type Occupant = { char: any, player: any?, at: number }
+type Owner = { seat: any, lastAt: number, at: number? } -- at: the diner's sitting order (earliest lowest)
 type State = {
 	parts: { any },
 	memo: Memo?,
@@ -62,7 +74,8 @@ type State = {
 	restOn: ((circles: { { number } }) -> number)?, -- the highest top face under a piece's circles (topFor)
 	plans: { [any]: any }, -- seat -> its place's planned pieces
 	places: { [any]: Place },
-	occupants: { [any]: Occupant },
+	owners: { [any]: Owner }, -- diner -> the seat of their place
+	seated: { [any]: any }, -- seat -> its diner, at the last pass
 	centre: { [string]: any }?,
 	missing: { string }?, -- the centre pieces with no room (Setting.report)
 	tongs: any?, -- the Tongs id worn on the ToolRest
@@ -76,7 +89,7 @@ local sitOrder = 0 -- counts sittings, so the earliest-seated diner has the lowe
 local function stateOf(key: string): State
 	local s = states[key]
 	if not s then
-		s = { parts = {}, plans = {}, places = {}, occupants = {}, ring = 0 }
+		s = { parts = {}, plans = {}, places = {}, owners = {}, seated = {}, ring = 0 }
 		states[key] = s
 	end
 	return s
@@ -550,15 +563,26 @@ local function layPlace(s: State, key: string, seat: BasePart)
 end
 
 -- ---------------------------------------------------------------- flair (written as FlairId; the clients wear it)
--- the seat's place carries its diner's flair (none for an empty seat or an NPC)
-local function dress(s: State, seat: any)
-	local place = s.places[seat]
+-- the place's diner: the earliest-seated diner whose place it is, or nil
+local function ownerOf(s: State, placeSeat: any): any?
+	local best, bestAt = nil, math.huge
+	for diner, o in s.owners do
+		if o.seat == placeSeat and (o.at or math.huge) < bestAt then
+			best, bestAt = diner, o.at or math.huge
+		end
+	end
+	return best
+end
+
+-- the place carries its diner's flair (none for a place nobody holds, or an NPC's: flair is keyed by Player)
+local function dress(s: State, placeSeat: any)
+	local place = s.places[placeSeat]
 	if not place then
 		return
 	end
 	local m = M()
-	local occ = s.occupants[seat]
-	local set = occ and occ.player and flair[occ.player]
+	local diner = ownerOf(s, placeSeat)
+	local set = diner and flair[diner]
 	for _, slot in m.Kit.Food.Setting.Slots do
 		local entry = place[slot]
 		local want = set and set[slot]
@@ -568,7 +592,7 @@ local function dress(s: State, seat: any)
 	end
 end
 
--- the table's tongs: the earliest-seated diner's with Tongs, else none
+-- the table's tongs: the earliest-seated diner sitting there with Tongs, else none
 local function dressTongs(s: State)
 	local rest = s.centre and s.centre.ToolRest
 	if not (rest and rest.Parent) then
@@ -577,10 +601,12 @@ local function dressTongs(s: State)
 	local m = M()
 	local slot = m.Kit.Food.Setting.TableSlot
 	local best, bestAt = nil, math.huge
-	for _, occ in s.occupants do
-		local set = occ.player and flair[occ.player]
-		if set and set[slot] ~= nil and occ.at < bestAt then
-			best, bestAt = set[slot], occ.at
+	for _, diner in s.seated do
+		local o = s.owners[diner]
+		local set = flair[diner]
+		local at = o and o.at or math.huge
+		if set and set[slot] ~= nil and at < bestAt then
+			best, bestAt = set[slot], at
 		end
 	end
 	if s.tongs ~= best then
@@ -589,8 +615,35 @@ local function dressTongs(s: State)
 	end
 end
 
+local function dressAll(s: State)
+	for placeSeat in s.places do
+		dress(s, placeSeat)
+	end
+	dressTongs(s)
+end
+
 -- ---------------------------------------------------------------- the sitting
-function Setting.seat(key: string)
+function Setting.claim(owners: { [any]: Owner }, seated: { [any]: any }, now: number, grace: number)
+	local claims, dropped = {}, {}
+	for seat, diner in seated do
+		local o = owners[diner]
+		if o then
+			o.lastAt = now
+		else
+			owners[diner] = { seat = seat, lastAt = now }
+			table.insert(claims, { diner = diner, seat = seat })
+		end
+	end
+	for diner, o in owners do
+		if now - o.lastAt >= grace then
+			owners[diner] = nil
+			table.insert(dropped, diner)
+		end
+	end
+	return claims, dropped
+end
+
+function Setting.seat(key: string, now: number?)
 	local s = stateOf(key)
 	local m = M()
 	prune(s)
@@ -604,27 +657,45 @@ function Setting.seat(key: string)
 	if not s.centre then
 		layCentre(s, key, layout)
 	end
-	local changed = false
+	local seated = {}
+	local moved = false
 	for _, seat in m.Tables.seatsOf(key) do
 		local h = seat.Occupant
 		local char = h and h.Parent
-		local occ = s.occupants[seat]
-		if char ~= (occ and occ.char) then
-			changed = true
-			if char then
-				sitOrder += 1
-				s.occupants[seat] = { char = char, player = m.Players:GetPlayerFromCharacter(char), at = sitOrder }
-				if not s.places[seat] then
-					layPlace(s, key, seat)
-				end
-			else
-				s.occupants[seat] = nil
-			end
-			dress(s, seat)
+		local diner = char and (m.Players:GetPlayerFromCharacter(char) or char)
+		seated[seat] = diner
+		if s.seated[seat] ~= diner then
+			moved = true
 		end
 	end
-	if changed then
-		dressTongs(s)
+	s.seated = seated
+	local claims, dropped = Setting.claim(s.owners, seated, now or os.clock(), m.Kit.Food.Table.SittingGrace)
+	for _, c in claims do
+		sitOrder += 1
+		s.owners[c.diner].at = sitOrder
+		-- a diner has one place in the house: a seat taken here ends their place at any other table
+		for otherKey, other in states do
+			if otherKey ~= key and other.owners[c.diner] then
+				local was = other.owners[c.diner].seat
+				other.owners[c.diner] = nil
+				dress(other, was)
+			end
+		end
+		if not s.places[c.seat] then
+			layPlace(s, key, c.seat)
+		end
+	end
+	if moved or #claims > 0 or #dropped > 0 then
+		dressAll(s)
+	end
+end
+
+function Setting.release(key: string, diner: any)
+	local s = states[key]
+	local o = s and s.owners[diner]
+	if o then
+		s.owners[diner] = nil
+		dress(s, o.seat)
 	end
 end
 
@@ -689,7 +760,8 @@ function Setting.clear(key: string)
 	s.layout, s.top, s.restOn, s.centre, s.missing, s.tongs, s.ring = nil, nil, nil, nil, nil, nil, 0
 	table.clear(s.plans)
 	table.clear(s.places)
-	table.clear(s.occupants)
+	table.clear(s.owners)
+	table.clear(s.seated)
 	if s.memo then
 		Setting.restore(s.memo)
 		s.memo = nil
@@ -724,7 +796,9 @@ end
 
 function Setting.plateOf(key: string, seat: any): Instance?
 	local s = states[key]
-	local place = s and s.places[seat]
+	local diner = s and s.seated[seat]
+	local o = diner and s.owners[diner]
+	local place = s and (o and s.places[o.seat] or s.places[seat])
 	local entry = place and place.Plate
 	return if entry and entry.Parent then entry else nil
 end
@@ -773,15 +847,8 @@ end
 function Setting.equip(player: any, set: any?)
 	flair[player] = set
 	for _, s in states do
-		local mine = false
-		for seat, occ in s.occupants do
-			if occ.player == player then
-				dress(s, seat)
-				mine = true
-			end
-		end
-		if mine then
-			dressTongs(s)
+		if s.owners[player] then
+			dressAll(s)
 		end
 	end
 end
