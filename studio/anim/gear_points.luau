@@ -7,9 +7,8 @@
 -- does):
 --   luau studio/anim/gear_points.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" \
 --     "$(cat studio/build/Build/Props.luau)" "$(cat studio/build/Build/Club.luau)"
--- The spots: the Deck at the console's DJ edge, Plan.DJ_CLUB[3] + Kit.ClubLife.Gear.WorkGap, on the B2B deck's line
--- (Kit.ClubLife.B2B.Deck's y), and Wait1 (south) and Wait2 (north) BodySpan either side of it, shoulder to shoulder:
--- the formula ClubLife's spots follow; kitSpots carries Kit.ClubLife.B2B's own Deck and Wait for comparison.
+-- The spots are Kit.ClubLife.B2B's, the ones ClubLife stands the DJs on: the Deck at the console's DJ edge
+-- (Plan.DJ_CLUB[3] + Kit.ClubLife.Gear.WorkGap), and Wait1 (south) and Wait2 (north) BodySpan either side of it.
 local planSrc, kitSrc, propsSrc, clubSrc = ...
 assert(planSrc and kitSrc and propsSrc and clubSrc,
 	"pass Plan.luau, Kit.luau, Props.luau and Club.luau source as arguments (see the header)")
@@ -125,12 +124,7 @@ for name, b in Club.djGearBoxes(x, y, z, yaw) do
 end
 local floor = Plan.Z_LOWER + Plan.DJ_PLINTH
 local c = Plan.DJ_CLUB
-local deck = { c[3] + G.WorkGap, B.Deck[2] }
-local spots = {
-	Deck = deck,
-	Wait1 = { deck[1], deck[2] - B.BodySpan },
-	Wait2 = { deck[1], deck[2] + B.BodySpan },
-}
+local spots = { Deck = B.Deck, Wait1 = B.Wait[1], Wait2 = B.Wait[2] }
 local cycles = {}
 for name, beats in CL.HardCycle do
 	if string.sub(name, 1, 3) == "Djg" then
@@ -144,7 +138,6 @@ print(encode({
 	floor = floor,
 	site = { x, y, z, yaw },
 	spots = spots,
-	kitSpots = { Deck = B.Deck, Wait1 = B.Wait[1], Wait2 = B.Wait[2] },
 	facing = B.Facing,
 	npcScale = CL.NpcScale,
 	gear = {
