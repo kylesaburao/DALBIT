@@ -1790,7 +1790,9 @@ does not build them, so the Building snapshot is unchanged.
         the east mouth 227.6) to the DJs' line x 232; the south DJ walks
         up the line to its waiting spot, the north DJ turns to the crowd
         at y 158.47 and sidesteps along the back line (x 234.4) behind
-        the others to its own (B2B.route, B2B.leg). The three stand next
+        the others to its own (B2B.route, B2B.leg). One is in the gap
+        at a time: the second holds at the last navmesh point until the
+        first has reached the gap's east mouth (B2B.gapBusy). The three stand next
         to each other (the user: ready to take over): the primary at the
         deck (Hina's spot) playing the DJ loops, the other two shoulder
         to shoulder either side at their waiting spots, dancing the
@@ -1836,7 +1838,7 @@ does not build them, so the Building snapshot is unchanged.
         drop's Jump, a DJ's dances; all three DJs, Hina solo too) play
         faster while Event is true or the playing ECLIPSE track is in
         the hard set (Kit.Sound.Party.Eclipse): the target is
-        Kit.ClubLife.DjHardSpeed 1.4 (B2B.djSpeed, else 1), snapped to
+        Kit.ClubLife.HardSpeed 1.4 (B2B.hardTarget, else 1), snapped to
         the beat: ClubLife's djRate(npc, move) is the one source, giving
         DanceTempo.lock(move, the track's BPM, target) (b1's
         ReplicatedStorage.DalbitClub.DanceTempo: the move tempo-synced

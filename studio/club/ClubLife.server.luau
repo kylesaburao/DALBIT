@@ -910,12 +910,12 @@ local function music()
 	return key, Transport.at(start, paused, now), now, paused ~= nil, p.TimeLength
 end
 
--- The DJs' speed (Kit.ClubLife.DjHardSpeed, B2B.djSpeed): the target is DjHardSpeed while the event is on or the
+-- The DJs' speed (Kit.ClubLife.HardSpeed, B2B.hardTarget): the target is HardSpeed while the event is on or the
 -- playing ECLIPSE track is in the hard set (Kit.Sound.Party's list for the zone), else 1. djRate(npc, moveName) is the
 -- one place every DJ animation's speed comes from: with b1's ReplicatedStorage.DalbitClub.DanceTempo in place,
 -- DanceTempo.lock(moveName, bpm, target), the move tempo-synced to the track's BPM (its published Tempo_<key>, else
 -- Kit.ClubLife.Tempo) times the beat lock nearest the target; without it, the target raw. Once b1's ClubDance plays
--- the dances, its env.djSpeed gives it B2B.djSpeed's target for a DJ and it applies the lock itself (danceTrack's
+-- the dances, its env.djSpeed gives it B2B.hardTarget's target for a DJ and it applies the lock itself (danceTrack's
 -- own DJ rate goes then, so it is applied once).
 local hardSet = {}
 for _, key in Kit.Sound.Party[SOUND_ZONE] do
@@ -947,7 +947,7 @@ local function tempoModule()
 end
 djRate = function(npc, moveName)
 	local key, bpm = trackTempo()
-	local target = B2B.djSpeed(eventOn, key, hardSet, C.DjHardSpeed)
+	local target = B2B.hardTarget(eventOn, key, hardSet, C.HardSpeed)
 	local tempo = tempoModule()
 	if tempo then
 		local ok, speed = pcall(tempo.lock, moveName, bpm, target)
@@ -1060,6 +1060,16 @@ local function goLeg(npc, from, to, walk, face)
 end
 
 local trips = {} -- look -> true while its B2B DJ is on its way, lounging or in the booth
+local gapLegs = {} -- npc -> { route, from, to }: the leg each B2B DJ is on (B2B.gapBusy: one in the gap at a time)
+local function gapLegsBut(npc)
+	local out = {}
+	for other, leg in gapLegs do
+		if other ~= npc then
+			table.insert(out, leg)
+		end
+	end
+	return out
+end
 local early = {} -- look -> true while EarlyDjs wants it in the club before the event
 
 -- the lounge: the VIP floor's dance inlay tiles (standing spots no player sits on), any free one, claimed in Claims
@@ -1161,8 +1171,12 @@ local function trip(look, side)
 			end
 			local inward = want == "booth" or (want == "lounge" and pos < VESTIBULE)
 			local to, walk, face = B2B.leg(route, pos, inward)
-			if to then
+			if to and B2B.inGap(route, pos, to) and B2B.gapBusy(gapLegsBut(npc)) then
+				task.wait(C.Tick) -- another DJ is in the gap: hold until it has cleared the east mouth
+			elseif to then
+				gapLegs[npc] = { route, pos, to } -- taken before any yield, so two arriving together take turns
 				goLeg(npc, route[pos], route[to], walk, face)
+				gapLegs[npc] = nil
 				pos = to
 			else
 				task.wait(C.Tick)
@@ -1174,6 +1188,7 @@ local function trip(look, side)
 		table.remove(npcs, k)
 	end
 	Claims.releaseAll(npc)
+	gapLegs[npc] = nil
 	npc.model:Destroy()
 	trips[look] = nil
 end

@@ -311,15 +311,42 @@ test("the event ending mid-handover: Hina takes the deck, nobody else is primary
 	eq(table.concat(B2B.eventOff({ 1, D }, D), ","), "deck,1", "one B2B DJ left")
 end)
 
-test("the DJs' speed: the target during the event or on a hard track, else 1", function()
+test("the hard target: HardSpeed during the event or on a hard track, else 1", function()
 	local hard = { EclipseHardstyle = true, EclipseDarkMatter = true }
-	eq(B2B.djSpeed(true, "EclipseDeepHouse", hard, 1.4), 1.4, "event on")
-	eq(B2B.djSpeed(false, "EclipseHardstyle", hard, 1.4), 1.4, "a hard track")
-	eq(B2B.djSpeed(true, "EclipseDarkMatter", hard, 1.4), 1.4, "both")
-	eq(B2B.djSpeed(false, "EclipseDeepHouse", hard, 1.4), 1, "neither")
-	eq(B2B.djSpeed(false, "NoSuchTrack", hard, 1.4), 1, "an unknown track")
-	eq(B2B.djSpeed(false, nil, hard, 1.4), 1, "no track playing")
-	eq(B2B.djSpeed(true, nil, hard, 1.4), 1.4, "no track, the event on")
+	eq(B2B.hardTarget(true, "EclipseDeepHouse", hard, 1.4), 1.4, "event on")
+	eq(B2B.hardTarget(false, "EclipseHardstyle", hard, 1.4), 1.4, "a hard track")
+	eq(B2B.hardTarget(true, "EclipseDarkMatter", hard, 1.4), 1.4, "both")
+	eq(B2B.hardTarget(false, "EclipseDeepHouse", hard, 1.4), 1, "neither")
+	eq(B2B.hardTarget(false, "NoSuchTrack", hard, 1.4), 1, "an unknown track")
+	eq(B2B.hardTarget(false, nil, hard, 1.4), 1, "no track playing")
+	eq(B2B.hardTarget(true, nil, hard, 1.4), 1.4, "no track, the event on")
+end)
+
+test("the gap: its legs, and two DJs arriving together take it in turn", function()
+	local south, north = B2B.route({ 52, 167 }, 1, PLAN, BOOTH), B2B.route({ 52, 167 }, 2, PLAN, BOOTH)
+	eq(B2B.inGap(south, 4, 5), false, "the walk to the last navmesh point")
+	eq(B2B.inGap(south, 5, 6), true, "into the west mouth")
+	eq(B2B.inGap(south, 7, 8), true, "to the east mouth")
+	eq(B2B.inGap(south, 8, 9), false, "past the east mouth: cleared")
+	eq(B2B.inGap(south, 6, 5), true, "out by the west mouth")
+	-- both at the last navmesh point at once: the first to look takes the gap, the second holds until the first has
+	-- reached the east mouth
+	local using = {}
+	local function try(route, from)
+		if B2B.gapBusy(using) then
+			return false
+		end
+		table.insert(using, { route, from, from + 1 })
+		return true
+	end
+	eq(try(south, 5), true, "the first goes in")
+	eq(try(north, 5), false, "the second holds")
+	using[1][2], using[1][3] = 6, 7
+	eq(try(north, 5), false, "still holding: the first is mid-gap")
+	using[1][2], using[1][3] = 7, 8
+	eq(try(north, 5), false, "still holding: the first is on its way to the east mouth")
+	using[1][2], using[1][3] = 8, 9
+	eq(try(north, 5), true, "the first is past the east mouth: the second goes in")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
