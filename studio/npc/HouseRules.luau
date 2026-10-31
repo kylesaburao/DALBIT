@@ -95,6 +95,9 @@
 --       the club: it dances again) or "Stand"
 --   HouseRules.ahead(post)             -- the plan point a stud ahead of post { x, y, yaw } (Plan's posts: yaw counter-
 --       clockwise from north, FACE_N 0 and FACE_W 90): the point it faces, as a post's toward
+--   HouseRules.fansOf(spec)            -- a party whose people are given (Life's Visit.newFixedParty): the star party
+--       a fans' and photographer's spec goes with (its starParty), or nil for a celebrity visit's own party. The visit's
+--       record (CelebRuntime's) carries lobby, its fans' members, so the kind is never read from lobby
 -- Mirror of studio/npc/HouseRules.luau in the project folder.
 local HouseRules = {}
 
@@ -587,6 +590,10 @@ function HouseRules.unblock(inDoor: boolean, aboard: boolean): string?
 		return nil
 	end
 	return if aboard then "Cab" else "Lobby"
+end
+
+function HouseRules.fansOf(spec): any?
+	return spec.starParty
 end
 
 function HouseRules.ahead(post: { number }): { number }
