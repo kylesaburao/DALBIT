@@ -4553,8 +4553,15 @@ Service pad     The service lift's 181 stop (6b2, decision 27): a paved
 Jeongja route   The tray server's way to the tea table (decision 27):
                 SkyGardenPlan.JEONGJA_ROUTE, read through the pure module
                 ServerStorage.DalbitContext.JeongjaRoute (route, leg, legs,
-                firstScripted, planZ; legs back are the legs in, as
-                B2B.leg). Navmesh legs: the service door's front, the deck
+                firstScripted, planZ, path; legs back are the legs in, as
+                B2B.leg). ServerScriptService.DalbitBars.Bars gives it as
+                FoodBus.setRoute(Kit.Lifts.GARDEN): a server's walk on 181
+                from off the pavilion's plinth to on it (the ride-along
+                server from the landing to Jeongja_1) follows
+                JeongjaRoute.path (from, the route from its nearest navmesh
+                point, then the walk's goal; the way back reversed) as
+                NpcWalk waypoints, every leg a straight walk; any other
+                walk there is pathfinding's. Navmesh legs: the service door's front, the deck
                 by the door and at the garden walk, the garden walk at the
                 axis, the pool landing. Scripted point to point (no walk
                 crosses the water, and the west floor cushion fills the
