@@ -5,8 +5,8 @@
 --   MenuData.items, as JSON in the ItemsAttribute) and makes the Folder ReplicatedStorage.DalbitFood.Remotes (kept when
 --   it exists: other slices' remotes live in it too) with its RemoteEvents, all at start (an old copy of each is
 --   replaced):
---     OpenMenu (server to client): the table's key and its place (hooks.placeOf), or nil to close the panel (the player
---       stood up or walked away).
+--     OpenMenu (server to client): the table's key, its place (hooks.placeOf) and its title row (hooks.whereOf: { name,
+--       seat? } at a tablet place, nil at a grill), or nil to close the panel (the player stood up or walked away).
 --     Order (client to server): the table's key and a basket { [itemKey] = count }; a refill item in it refills the dishes.
 --     Check (client to server): the table's key.
 --     Orders (server to client): the table's key, its open orders, a list of { id, items { [itemKey] = count },
@@ -22,8 +22,9 @@
 --   a clean basket within the limits, the table's place and what the player has unlocked, and for an order the
 --   open-items caps on hooks.openOf's counts) before it reaches MenuServer.hooks.onOrder, onCheck or onGift. A gift is
 --   not held to the caps (its ticket is not the giver's order).
---   Who may order where is hooks.mayOrderAt's, the place a table serves hooks.placeOf's, a panel opening hooks.onOpen's;
---   the food runtime sets them (until then: anyone, the default place, and requests go nowhere).
+--   Who may order where is hooks.mayOrderAt's, the place a table serves hooks.placeOf's, its title row hooks.whereOf's,
+--   a panel opening hooks.onOpen's; the food runtime sets them (until then: anyone, the default place, no title row, and
+--   requests go nowhere).
 --   MenuServer.showMenu(player, key?), showOrders(player, key, list, checked, open) and showGifts(player, on, targets)
 --   send the three server-to-client remotes.
 -- The rules are MenuRules; the data MenuData.
@@ -107,6 +108,11 @@ MenuServer.hooks = {
 	openOf = function(player: Player, tableKey: string): any
 		return nil
 	end,
+	-- The panel's title row for `player` at `tableKey`, OpenMenu's `where`: { name, seat? } at a tablet place, nil at a
+	-- grill (the panel reads the player's Dine there).
+	whereOf = function(player: Player, tableKey: string): any
+		return nil
+	end,
 }
 MenuServer.items = items
 local hooks = MenuServer.hooks
@@ -117,13 +123,14 @@ local function attributesOf(player: Player): (string) -> any
 	end
 end
 
--- Opens the MENU panel for `player` at the table `tableKey`, with the table's place; nil closes it.
+-- Opens the MENU panel for `player` at the table `tableKey`, with the table's place and its title row (hooks.whereOf);
+-- nil closes it.
 function MenuServer.showMenu(player: Player, tableKey: string?)
 	if tableKey == nil then
 		openMenu:FireClient(player, nil)
 		return
 	end
-	openMenu:FireClient(player, tableKey, hooks.placeOf(tableKey))
+	openMenu:FireClient(player, tableKey, hooks.placeOf(tableKey), hooks.whereOf(player, tableKey))
 	hooks.onOpen(player, tableKey)
 end
 

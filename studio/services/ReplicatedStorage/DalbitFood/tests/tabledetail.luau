@@ -171,6 +171,36 @@ test("flair: a slot's builder is kept and given back; wear without an id or a bu
 	eq(TableDetail.wear("Tongs", "Moon", {}), nil, "no builder")
 end)
 
+test("flair: a registration tells each listener its slot, after the builder is kept; a removed one hears nothing", function()
+	local heard, builderThen = {}, nil
+	local remove = TableDetail.onFlair(function(slot)
+		table.insert(heard, slot)
+		builderThen = TableDetail.flairFor(slot)
+	end)
+	local removeBroken = TableDetail.onFlair(function()
+		error("a broken listener")
+	end)
+	local fn = function() end
+	TableDetail.flair("Plate", fn)
+	eq(#heard, 1, "one notice, a broken listener beside it")
+	eq(heard[1], "Plate")
+	eq(builderThen, fn, "the listener sees the new builder")
+	remove()
+	removeBroken()
+	TableDetail.flair("Plate", fn)
+	eq(#heard, 1, "removed: no notice")
+end)
+
+test("flair: worn gives the slots wear was asked for with an id since the last call, builder or not", function()
+	TableDetail.worn()
+	TableDetail.wear("Chopsticks", "Moon", {})
+	TableDetail.wear("Tongs", nil, {})
+	local worn = TableDetail.worn()
+	eq(worn.Chopsticks, true, "asked with an id and no builder yet: the late registration's case")
+	eq(worn.Tongs, nil, "no id: no flair to wear")
+	eq(next(TableDetail.worn()), nil, "cleared by the read")
+end)
+
 -- ---------------------------------------------------------------- TableItems' pure part
 test("nearestFloor: the floor nearest the height over the datum; a tie the same way every time", function()
 	local floors = { ["150"] = { z = 0 }, ["151"] = { z = 20 } }

@@ -6898,7 +6898,7 @@ Kit.Lifts = {
 	CallTag = "LiftCall",       -- CollectionService tag on every landing call panel: each client turns its prompt off
 	                            -- while the player is in a car
 	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
-	PromptText = "Call lift",   -- the call panels' ProximityPrompts' action; each prompt's ObjectText names its way
+	PromptText = "CALL LIFT",   -- the call panels' ProximityPrompts' action; each prompt's ObjectText names its way
 	                            -- (Ways)
 	-- each way's call prompt's keys (Enum.KeyCode names; Ways' 1 up, -1 down): a key of its own, so both of a panel's
 	-- prompts show at once (a ProximityPrompt's default Exclusivity shows one prompt a key) and a press calls one way: E
@@ -8592,7 +8592,7 @@ Kit.Seats = {
 	-- the attribute of ReplicatedStorage.DalbitNpcs that SeatPrompts publishes Name in, for SeatClient (brief 28): a
 	-- seated player sees no sit prompt
 	ClientAttribute = "SitPromptName",
-	ActionText = "Sit",
+	ActionText = "SIT",
 	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
 	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
 	-- are reached from the aisle, while the next table's stay out of reach
@@ -9142,16 +9142,28 @@ Kit.Food = {
 			RowTransparency = 0.7, -- the rows glow a little more than the screen
 		}
 		-- ---- the tablet's note (decisions 39, 41): a short line or two of Kit.Food.Menu's words on the screen's face, in the
-		-- house sign type and the UI kit's lit type (Kit.Display.Led), over the faint rows while a tray is coming and after the check
+		-- house sign type and the UI kit's lit type (Kit.Display.Led), over the faint rows while a tray is coming and after the
+		-- check (FoodModels.note). The world-display rule's spacing is the screen UI's, drawn at the note's text size: Px studs
+		-- for each px of Kit.Display's spacing at LabelTextSize (a label's), so each line is its own label of LabelHeight,
+		-- RowGap apart, PanelPadding in from the screen's edges (set below)
 		V.TabletNote = {
 			Name = "Note",            -- the SurfaceGui's name on the screen part
 			Pps = 4 * D.WORDMARK_PPS, -- its pixels per stud: the screen is a few tenths of a stud, so four times the signs'
-			Line = 0.06,              -- a line's text height, studs
-			Margin = 0.03,            -- clear of the screen's edge, studs
+			Line = 0.04,              -- a line's text height, studs: ORDER ON ITS WAY in one row inside the screen's margins
+			Lines = 2,                -- the most lines a note has (THANK YOU over 0 WON)
 			Color = Kit.Display.Led,  -- the lit type's colour
 		}
+		do
+			local n, Dp = V.TabletNote, Kit.Display
+			n.Px = n.Line / Dp.LabelTextSize
+			n.Margin, n.Row, n.Gap = Dp.PanelPadding * n.Px, Dp.LabelHeight * n.Px, Dp.RowGap * n.Px
+			local depth = V.Tablet.D - 2 * V.Tablet.Bezel -- the screen's height on its face
+			assert(n.Lines * n.Row + (n.Lines - 1) * n.Gap + 2 * n.Margin <= depth,
+				"Kit.Food.Models.TabletNote: its lines and margins don't fit the screen")
+		end
 		-- ---- the gift card (decision 28 of 6c-design; Food lays it beside a gift's first item): a folded paper tent
-		-- card standing on its two feet, the sender on both faces, a brass strip along each foot
+		-- card standing on its two feet, FROM over the sender's name on both faces (brief 22 item 39), a brass strip along
+		-- each foot
 		V.GiftCard = {
 			W = 0.34,           -- the card's width, studs (along its fold)
 			Base = 0.1,         -- the tent's footprint across the fold: its two feet this far apart
@@ -9160,10 +9172,21 @@ Kit.Food = {
 			Trim = { H = 0.012, T = 0.012 }, -- the brass strip on each foot: its height, and its thickness across the panel
 			Paper = P.Ceramic, Ink = P.Hood, Brass = P.Brass, -- the cream paper, the dark lettering, the strips
 			Pps = 8 * D.WORDMARK_PPS, -- the lettering's pixels per stud: a card is a few tenths of a stud wide
-			Text = 0.045,       -- the lettering's height, studs
-			Format = "FROM %s", -- string.format with the sender's name; shown in capitals
+			Text = 0.021,       -- the lettering's height, studs: FROM and the name each one row of LabelHeight, RowGap
+			                    -- apart, PanelPadding round them on a panel's face (as the tablet's note: Px, set below);
+			                    -- a 20-character name fits the face's width at this size (tests/menulayout.luau), a wider
+			                    -- one is set smaller, still one row (FoodModels.giftCard)
+			From = "FROM",      -- the first row; the sender's name, in capitals, is the second
 			GuiName = "GiftFrom", -- the SurfaceGui's name on each face
 		}
+		do
+			local g, Dp = V.GiftCard, Kit.Display
+			g.Px = g.Text / Dp.LabelTextSize
+			g.Margin, g.Row, g.Gap = Dp.PanelPadding * g.Px, Dp.LabelHeight * g.Px, Dp.RowGap * g.Px
+			local face = math.sqrt(g.H * g.H + (g.Base / 2) ^ 2) -- a panel's slope length: its face's height
+			assert(2 * g.Row + g.Gap + 2 * g.Margin <= face, "Kit.Food.Models.GiftCard: its rows and margins don't fit a face")
+			assert(g.Margin >= g.Trim.H, "Kit.Food.Models.GiftCard: its lettering would reach the brass strip")
+		end
 		for name, cut in V.Cuts do -- a mark count per segment
 			assert(#cut.Sear == cut.Segments, "Kit.Food.Models: the " .. name .. " cut's Sear list is not one per segment")
 		end
@@ -9181,6 +9204,12 @@ Kit.Food = {
 		                    -- UMBRA's, ECLIPSE's service bar and the terrace cart (the jeongja has none: its tea comes from the kitchen)
 		BarClasses = "Drink", -- what a bar makes at its place (MenuData.barMakes): the drinks; food comes from the kitchen
 		                    -- (decision 19)
+		BarAllPlaces = "Cart", -- the bar places whose bar makes every class on its menu instead of BarClasses (answer 19:
+		                    -- the cart's drinks, plates, stews, desserts and corn dogs are the cart bartender's)
+		-- each place's words for the MENU panel's title row at a tablet place (OpenMenu's where.name, unless its
+		-- Attachment names itself: Kit.Food.Table.TabletPlaceTitleAttribute)
+		PlaceNames = { Grill = "GRILL", Trench = "TRENCH", GlassBar = "GLASS BAR", Umbra = "UMBRA", Eclipse = "ECLIPSE",
+			Cart = "THE CART", Jeongja = "JEONGJA" },
 		DefaultPlace = "Grill", -- the place a table's menu lists until the table says its own
 		PlaceAttribute = "Place", -- the attribute on a table's tablet naming its place (one of Places); DefaultPlace without it
 		ItemsAttribute = "Items", -- the attribute holding the item list as JSON
@@ -9219,6 +9248,15 @@ Kit.Food = {
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
 		CheckText = "CHECK",
+		-- JOIN (brief 29, builder1's JOIN MY TABLE): a chip beside CHECK, CHECK's size, shown while the panel is open at a
+		-- table of JoinPlaces (a grill table's, not a tablet place's) and the module JoinModule (ReplicatedStorage.DalbitFood.
+		-- PartyClient, builder1's) is there; a press calls its openJoin()
+		JoinText = "JOIN",
+		JoinPlaces = "Grill,Trench",
+		JoinModule = "PartyClient",
+		-- the title row's place name (OpenMenu's `where`, a tablet place's name): at most this many characters, so it fits
+		-- beside the title and SEND with its seat (studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau)
+		WhereNameMax = 24,
 		OrdersHeading = "YOUR ORDERS",
 		NoOrders = "NO OPEN ORDERS",
 		NoItems = "NOTHING HERE YET", -- a category with no item for this table
@@ -9226,6 +9264,8 @@ Kit.Food = {
 		MinusText = "-",
 		OrderLineFormat = "%d X %s", -- string.format with an item's count and name, in an open order's line
 		OrderLineSeparator = ", ",
+		MoreFormat = "+%d MORE",     -- an open order's line is its first item and this, with the count of its other items'
+		                             -- kinds (MenuLayout.orderLine): one row however long the order
 		SendText = "SEND",              -- the chip that starts a gift order (shown only while gift orders are on)
 		GiftTitleItem = "SEND: PICK AN ITEM", -- the title while a gift's item is being picked
 		GiftTitleTable = "SEND %s TO",  -- string.format with the picked item's name, while its table is being picked
@@ -9258,15 +9298,18 @@ Kit.Food = {
 		StateOnItsWay = "ON ITS WAY",
 		StateChefPlate = "CHEF'S PLATE",
 		-- the panel's sizes, px at ReferenceHeight under the HUD scale (the spacing system's grid)
-		PanelWidth = 104 * Kit.Display.Unit, -- three category chips a row, each a whole 30 Units, between PanelPadding and RowGap
-		PanelHeight = 166 * Kit.Display.Unit, -- the panel's height on a tall screen: the list, the order bar under its
-		                    -- counters' line (LabelHeight and RowGap) and the open orders
-		                    -- all show; a shorter screen takes the list's share
+		PanelWidth = 110 * Kit.Display.Unit, -- three category chips a row, each a whole 32 Units, between PanelPadding and
+		                    -- RowGap; an item row's text column holds the longest English line and a name with its tag
+		                    -- (studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau)
+		ListRows = 6,       -- the item list's whole rows on a tall screen; a shorter one shows fewer whole rows, one at
+		                    -- least (MenuLayout.fit), and the panel's height follows
+		MinListRows = 2,    -- the fewest whole rows the list shows while the screen has room: on a screen where the chips'
+		                    -- grid would leave fewer, the chips stand in one row that scrolls across (MenuLayout.fit)
 		ChipColumns = 3,    -- category chips a row: six chips in two rows of three, each wide enough for SIGNATURE
 		RowHeight = 12 * Kit.Display.Unit, -- an item row: its name (NameHeight) over its English line (LabelHeight), centred
 		NameHeight = 5 * Kit.Display.Unit, -- the name's line: one line of ChipTextSize
 		GlyphSize = 10 * Kit.Display.Unit, -- an item's glyph box, a little under the row's height
-		OrdersHeight = 14 * Kit.Display.Unit, -- the open orders' window: three lines of LabelHeight and RowGap; more scroll
+		OrdersLines = 3,    -- the open orders' window: this many whole lines (OrdersHeight, set below); more scroll
 		FlashSeconds = 0.6, -- how long CHECK stays lit after a press, and a changed order's line stays lit: long enough to read as received
 		NoteSeconds = 3,    -- how long GIFT SENT or a gift's refusal holds the panel's title: long enough to read
 	},
@@ -9301,11 +9344,6 @@ Kit.Food = {
 		-- what a delivered tray lays on the table, per item of its class (PlatePieces is set below, from the stone plate)
 		BanchanPer = 2,             -- banchan dishes per Banchan item: a pair a round
 		GlassesPerBottle = 2,       -- soju glasses poured from one bottle: a bottle for every two drinks
-		RefillBanchan = 1,          -- Banchan items a REFILL BANCHAN orders (a server brings them; free)
-		-- the delivered food's ring round the grill: items stand a plate's radius past the grill's rim, a plate's width
-		-- apart along it, so the rim stays clear for tongs and nothing touches
-		FoodRing = Kit.Detail.PLATE_R + Kit.Detail.RIM_T,
-		FoodPitch = 2 * Kit.Detail.PLATE_R,
 		GrillGap = 0.05,            -- studs between pieces laid on the grill: a sliver of grate shows between them
 		RoundAttribute = "GrillRound", -- on a grill table's runtime grill Part: its cooking area is the pan's circle
 		-- the tablet (decision 39): placed by its grill Part's Kit.Grills.TabletAt (a world CFrame: the foot's centre,
@@ -9324,11 +9362,19 @@ Kit.Food = {
 		TabletPlaceAttribute = "Place",
 		TabletPlaceKeyAttribute = "Key",
 		TabletPlaceSeats = "Seats",
+		-- optional on a tablet place's Attachment: its own words for the MENU panel's title row (in capitals; else
+		-- Kit.Food.Menu.PlaceNames' for its place), and false to build no tablet there (its seats' MENU prompts are
+		-- the way in; a tray with no top at its seat is laid at the tablet of another key of the same place)
+		TabletPlaceTitleAttribute = "Name",
+		TabletPlaceTabletAttribute = "Tablet",
+		-- every seat of a tablet place carries a MENU prompt of its own (PromptName, the tablet prompt's words and
+		-- look), tagged SeatPromptTag; the client shows it to that seat's occupant only (SeatMenuClient)
+		SeatPromptTag = "DalbitSeatMenu",
 		-- the tablet's prompt: a press (as the seats'), reached from a 6-top's far seat (one place past a seat prompt's
 		-- reach), with the seats' slack for a position the server sees late
 		PromptName = "MenuPrompt",
-		ActionText = "Menu",
-		ObjectText = "Tablet",
+		ActionText = "MENU",
+		ObjectText = "TABLET",
 		HoldDuration = Kit.Seats.HoldDuration,
 		Distance = Kit.Seats.Distance + Plan.SEAT_PITCH,
 		Reach = Kit.Seats.Reach,
@@ -9514,6 +9560,18 @@ do
 		assert(table.find(places, place), "Kit.Food.Menu: bar place " .. place .. " is not a place")
 		Bar.Places[place] = true
 	end
+	-- the bar places that make every class on their menu (V.BarAllPlaces): a cooked class is made at the bar too, its
+	-- make the class's cook and plate times (Kitchen.order)
+	Bar.All = {}
+	for _, place in string.split(V.BarAllPlaces, ",") do
+		assert(Bar.Places[place], "Kit.Food.Menu: BarAllPlaces' " .. place .. " is not a bar place")
+		Bar.All[place] = true
+	end
+	for _, place in places do
+		local name = V.PlaceNames[place]
+		assert(type(name) == "string", "Kit.Food.Menu.PlaceNames: no words for " .. place)
+		assert(#name <= V.WhereNameMax, "Kit.Food.Menu.PlaceNames: " .. place .. "'s words pass WhereNameMax")
+	end
 	for _, class in barClasses do
 		local kitchen = T.KitchenClass[class]
 		assert(kitchen, "Kit.Food.Menu: bar class " .. class .. " has no kitchen class")
@@ -9527,6 +9585,14 @@ do
 	end
 	local roles = Kit.Npc.JobRoles
 	assert(roles.Plate[Bar.Role] and roles.Carry[Bar.Role], "Kit.Npc.JobRoles: " .. Bar.Role .. " makes and carries")
+	-- a tablet place's seat with no top in front of it (FoodRules.seatSpots, SeatServe): the nearest top within the
+	-- diner's reach (Kit.Food.Eat.Reach of the seat) found by casts straight down, Step apart (finer than the smallest
+	-- side table a glass stands on), from Over above the seat's top (half the reach: a bar counter over a stool's seat
+	-- is found, a shelf over the diner's head is not); a top stands at least Min over the floor under the seat (half
+	-- the hall lounge's low table, the lowest a tray is laid on, so the floor, a rug or a base is none), and a piece's
+	-- footprint lies on it where every cast is within Tol of the top's height (one flat face; an edge is off it)
+	local reach = Kit.Food.Eat.Reach
+	T.SeatTop = { Reach = reach, Over = reach / 2, Step = 1, Min = Plan.LOUNGE_TABLE_H / 2, Tol = 0.05 }
 end
 do
 	-- the Sky Garden's trays (decision 27: a server rides up with the jeongja's tray): a ride-along floor wherever the
@@ -9557,6 +9623,14 @@ do
 	-- the category chips fill whole rows of whole-Unit cells
 	local cells = V.PanelWidth - 2 * V.PanelPadding - (V.ChipColumns - 1) * V.RowGap
 	assert(cells % (V.ChipColumns * D.Unit) == 0, "Kit.Food.Menu: the chips don't fill the panel in whole Units")
+	-- the open orders' window: OrdersLines lines of LabelHeight, RowGap apart, so it never cuts a line at rest
+	V.OrdersHeight = V.OrdersLines * D.LabelHeight + (V.OrdersLines - 1) * D.RowGap
+	assert(V.MinListRows >= 1 and V.MinListRows <= V.ListRows, "Kit.Food.Menu: MinListRows is not within 1..ListRows")
+	-- JOIN's places are places, the default one (a grill table's) among them
+	for _, place in string.split(V.JoinPlaces, ",") do
+		assert(table.find(string.split(V.Places, ","), place), "Kit.Food.Menu: JoinPlaces names no place " .. place)
+	end
+	assert(table.find(string.split(V.JoinPlaces, ","), V.DefaultPlace), "Kit.Food.Menu: DefaultPlace is not a JoinPlace")
 	-- a full order fits an empty slate, and a lone diner's table cap is no smaller than their own
 	assert(V.MaxPerOrder <= V.MaxOpenPerPlayer and V.MaxOpenPerPlayer <= V.MaxOpenPerDiner,
 		"Kit.Food.Menu: a full order does not fit the open-items caps")

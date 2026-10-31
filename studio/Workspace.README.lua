@@ -4753,7 +4753,15 @@ Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              not yet delivered) are capped at 24 a player and 24 a seated
              diner a table (MaxOpenPerPlayer, MaxOpenPerDiner); the order
              row shows YOU and TABLE against them, and ORDER says why it
-             is held (WAIT FOR DELIVERY, TABLE FULL).
+             is held (WAIT FOR DELIVERY, TABLE FULL). Its title row shows
+             where the player sits (TABLE 12 | SEAT 3, or a place's name
+             and seat); JOIN beside CHECK opens builder1's JOIN MY TABLE
+             at a grill table. Leaving the seat closes the panel; the
+             unsent basket waits for that table until the meal ends. Its
+             boxes come from MenuLayout (tests/menulayout.luau): the item
+             list and the orders' window show whole rows only; on a short
+             screen the category chips scroll in one row so the list keeps
+             MinListRows; an order's line is its first item and +N MORE.
 House        Service (one job queue) carries Order, Bill, Visit, Cook,
              Plate, Lift and Carry; a party orders as it sits and is Served
              when its last tray lands. At server start a party already

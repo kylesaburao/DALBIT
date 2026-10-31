@@ -9,9 +9,10 @@
 -- tickets of one order are its batch; the order is done when the last of them is served.
 --
 -- The bars (cfg.Bar, decisions 19 and 24): an order from a place with a bar (spec.place in cfg.Bar.Places) sends what its
--- bar makes (cfg.Bar.Classes) to a third lane, the bar's, "Bar:<Place>" (cfg.Bar.Prefix .. place): its ticket is made at
--- the bar (a Plate job) and carried to the seat (a Carry), both in the lane's zone, with no cook or lift stage; what the
--- bar does not make keeps the kitchen's lanes. Without cfg.Bar, or with no place, every ticket is the kitchen's.
+-- bar makes (cfg.Bar.Classes; every class at a place in cfg.Bar.All, the cart) to a third lane, the bar's, "Bar:<Place>"
+-- (cfg.Bar.Prefix .. place): its ticket is made at the bar (a Plate job, a cooked class's cook and plate times long) and
+-- carried to the seat (a Carry), both in the lane's zone, with no cook or lift stage; what the bar does not make keeps
+-- the kitchen's lanes. Without cfg.Bar, or with no place, every ticket is the kitchen's.
 --
 -- The service lift (cfg.LiftRide, read only through Kitchen.ride): a floor with an entry is one whose trays ride the
 -- service car from the kitchen. Its entry is the ride's seconds (the lower floor: a server there unloads the tray at the
@@ -239,7 +240,8 @@ function Kitchen.lane(cfg, place: string?): string?
 end
 
 function Kitchen.barMakes(cfg, place: string?, class: string): boolean
-	return Kitchen.lane(cfg, place) ~= nil and cfg.Bar.Classes[class] == true
+	return Kitchen.lane(cfg, place) ~= nil and ((cfg.Bar.All ~= nil and cfg.Bar.All[place :: string] == true)
+		or cfg.Bar.Classes[class] == true)
 end
 
 function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
@@ -271,7 +273,8 @@ function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
 				if c.cook and not bar then
 					cookTime = math.max(cookTime or 0, c.cook)
 				end
-				plateTime = math.max(plateTime, c.plate)
+				-- at a bar that makes every class (cfg.Bar.All) a cooked class's make is its cook and its plate
+				plateTime = math.max(plateTime, c.plate + (if bar then c.cook or 0 else 0))
 			end
 			local isPlayer = spec.isPlayer == true
 			local t: Ticket = { id = k.nextTicket, batch = batch.id, owner = spec.owner, key = spec.key,

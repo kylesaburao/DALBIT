@@ -695,7 +695,7 @@ test("Kit: the words are upper-case ASCII with no middle dot; the lists and limi
 	eq((#categories - gated) % K.ChipColumns, 0, "the always-shown chips fill whole rows")
 	truthy(K.MaxPerItem <= K.MaxPerOrder and K.MaxLines <= K.MaxPerOrder, "the limits agree")
 	truthy(K.OrderGap > 0 and K.CheckGap > 0 and K.GiftGap > 0, "the rate gaps")
-	truthy(K.PanelWidth % Kit.Display.Unit == 0 and K.PanelHeight % Kit.Display.Unit == 0, "the panel on the grid")
+	truthy(K.PanelWidth % Kit.Display.Unit == 0 and K.OrdersHeight % Kit.Display.Unit == 0, "the panel on the grid")
 	for _, state in string.split(K.States, ",") do
 		eq(type(K["State" .. state]) == "string" or state == K.StepState, true, "a word for " .. state)
 	end
@@ -719,28 +719,47 @@ test("Kit: the rules run on Kit's own limits", function()
 	truthy(real.tableKey(string.rep("k", K.MaxKeyLength)), "a longest key")
 end)
 
-test("MenuData.barMakes: a bar makes the drinks at its own place; food, the grill and the jeongja stay the kitchen's", function()
+test("MenuData.barMakes: a bar makes the drinks at its own place, the cart everything; food at the other bars, the grill and the jeongja stay the kitchen's", function()
 	local soju, corn = MenuData.find(MenuData.items, "Soju"), MenuData.find(MenuData.items, "StageCornDogs")
 	local tea = MenuData.find(MenuData.items, "PineCloudTeaSet")
 	for _, place in { "GlassBar", "Umbra", "Eclipse", "Cart" } do
 		eq(MenuData.barMakes(soju, place, K), true, "soju at " .. place)
-		eq(MenuData.barMakes(corn, place, K), false, "corn dogs at " .. place)
+		eq(MenuData.barMakes(corn, place, K), place == "Cart", "corn dogs at " .. place)
+	end
+	-- every item on the cart's menu is the cart bartender's (answer 19)
+	for _, it in MenuData.items do
+		if table.find(it.places, "Cart") then
+			eq(MenuData.barMakes(it, "Cart", K), true, it.key .. " at the cart")
+		end
 	end
 	for _, place in { "Grill", "Trench", "Jeongja" } do
 		eq(MenuData.barMakes(soju, place, K), false, "soju at " .. place)
 	end
 	eq(MenuData.barMakes(tea, "Jeongja", K), false, "the jeongja's tea is the kitchen's")
 	eq(MenuData.barMakes(soju, nil, K), false, "no place")
-	-- every item a bar makes is a drink, and the kitchen routes its class to the same bar (Kit.Food.Kitchen.Bar)
+	-- every item a bar makes is a drink (but at a bar that makes everything), and the kitchen routes its class to the
+	-- same bar (Kit.Food.Kitchen.Bar)
 	local bar = Kit.Food.Kitchen.Bar
 	for _, it in MenuData.items do
 		for _, place in it.places do
 			local makes = MenuData.barMakes(it, place, K)
-			eq(makes, bar.Places[place] == true and bar.Classes[Kit.Food.Table.KitchenClass[it.class]] == true,
+			eq(makes, bar.Places[place] == true
+				and (bar.All[place] == true or bar.Classes[Kit.Food.Table.KitchenClass[it.class]] == true),
 				it.key .. " at " .. place)
-			if makes then
+			if makes and not bar.All[place] then
 				eq(it.category == "DRINKS" or it.class == "Drink", true, it.key .. " is a drink")
 			end
+		end
+	end
+end)
+
+test("Kit.Food.Menu.PlaceNames: every place has its title-row words, in capitals, ASCII, no middle dot", function()
+	for _, place in string.split(K.Places, ",") do
+		local name = K.PlaceNames[place]
+		eq(type(name), "string", "words for " .. place)
+		eq(string.upper(name), name, place .. "'s words in capitals")
+		for _, c in utf8.codes(name) do
+			truthy(c < 128, place .. "'s words are ASCII (no middle dot)")
 		end
 	end
 end)
@@ -895,6 +914,29 @@ test("Kit: the open-items caps (24 a player, 24 a diner: 144 at a full 6-top)", 
 	truthy(real.basket({ [first] = 4 }, K.DefaultPlace, nil, open(K.MaxOpenPerPlayer - 4, 0, 1)), "to the cap")
 	eq(select(2, real.basket({ [first] = 4 }, K.DefaultPlace, nil, open(K.MaxOpenPerPlayer - 3, 0, 1))),
 		MenuRules.Reason.PlayerFull, "over the cap")
+end)
+
+-- ---------------------------------------------------------------- the kept basket (brief 22 item 35)
+test("the kept basket: kept over a close, shown again at its table, emptied at another or at the meal's end", function()
+	local kept = MenuData.kept()
+	local basket = MenuData.keepOpen(kept, "T1")
+	eq(next(basket), nil, "a first open is empty")
+	basket.Broth = 2
+	-- the panel closed (left the seat) and opened again at the same table: the same basket, its items kept
+	eq(MenuData.keepOpen(kept, "T1"), basket, "the same table keeps the basket table")
+	eq(basket.Broth, 2, "its items kept")
+	-- another table: empty, and the panel's reference still the basket it fills
+	eq(MenuData.keepOpen(kept, "T2"), basket, "one basket table throughout")
+	eq(next(basket), nil, "another table starts empty")
+	basket.Kimchi = 1
+	-- the meal is over (OpenMenu nil): nothing kept, and the same table then starts empty
+	MenuData.keepEnd(kept)
+	eq(kept.key, nil, "no table kept")
+	eq(next(basket), nil, "the meal's end empties it")
+	basket.Kimchi = 1
+	MenuData.keepEnd(kept)
+	MenuData.keepOpen(kept, "T2")
+	eq(next(basket), nil, "the meal's table after its end starts empty")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
