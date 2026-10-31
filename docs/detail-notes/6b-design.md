@@ -66,19 +66,23 @@ the source for the 6b briefs; builders file these in DECISIONS at their record s
 
 a. The exact list of about 30 items and the signature items' names (21). No middle dot in
    any item name.
-b. The communal trench: strangers share one long grill. design1 would keep decision 6 (anyone
-   grills any piece); needs the user's yes.
+b. Answered (the user to the director, 2026-10-31, rec): the communal trench works as decision
+   6: "Anyone, any piece".
 c. Which bar counters take order tablets (glass bar, UMBRA, ECLIPSE service bar, any
    hall-lounge point), and which bar serves the hall lounge and the terrace garden seats.
 d. How the menu filters by place: no raw meat where there is no grill; what the jeongja and the
    bars offer.
-e. Does the group toast reuse the emote wheel's Toast animation as its cue, with a separate
-   group action? (design1 leans yes.)
+e. Answered (the user to the director, 2026-10-31, rec): the group toast reuses the emote
+   wheel's Toast animation, with its own group action and clink.
 f. New animations beyond 6a's (Eat, Drink, Toast, Pour, Grill, CarryTray, Tablet): probably a
    tongs flip, a scissors cut and a ssam wrap, through the user's Rojo upload flow.
 g. NPC load: 47 customers ordering against the kitchen and servers at the soft cap; check the
    rail drains, without proxy metrics driving the design.
 h. The Sky Garden delivery route: servers on passenger lifts (6a-28's lift interface).
+
+The user (2026-10-31): the remaining questions go back to design1 for a further interview
+rather than to the builders; the 6b1 brief waits (the user: "Wait", until the HWA booths
+and decor are done).
 
 ## Phase split (decision 20)
 
