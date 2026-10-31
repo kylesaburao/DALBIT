@@ -535,3 +535,13 @@ both rec; 6b2 goes to design1 in brief 23)
     - Drinking has a tipsy effect (the user). Its details are being asked. A note for the maturity label,
       which the user handles (design decision 35): showing drinking with an effect is alcohol
       consumption, which the questionnaire asks about.
+    - Tipsy look, all of: rosy cheeks (seen by everyone), a wobbly walk, occasional hiccups (a sound and
+      a small shoulder hop), a gentle sway of your own camera, and a screen overlay and distortion. The
+      camera sway and the overlay are off under REDUCE MOTION.
+    - Tipsy level (the user's words): "3 shots, fades in 3 minutes. This should be treated more like a
+      state machine that compounds faster the more a player drinks." Every 3 soju shots raise a level
+      (a beer or somaek counts as 2 shots). Each level makes the effects stronger, and the more you've
+      drunk, the faster the next level comes. Each 3 min without a drink lowers a level. Details of
+      the levels are being asked.
+    - Only alcoholic drinks count (soju, beer, somaek, alcoholic cocktails). Non-alcoholic drinks and
+      water never count.
