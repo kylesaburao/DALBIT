@@ -83,4 +83,7 @@ builder3: b3's leftovers
    unit's lens lights in the colour its beam is firing (white, blue or red, from the existing
    light colours) and goes dark when the beam is off; driven with the beams, not a static
    Finish. The beams themselves are unchanged. Still a MOONLIGHT write after the release.
+13. builder3 (the director's call): screen_text_test.py's false positives on DjPlan.luau
+   (a DJ step's `keep` field read as a HudText keep): narrow the gate's scope so it reads only
+   HudText uses, and keep it passing on main.
 ```
