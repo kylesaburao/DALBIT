@@ -5644,7 +5644,6 @@ Kit.PhotoMode = {
 	                            -- ScreenGui as photo mode set it
 	Keep = "TeleportFade,TouchGui", -- ScreenGuis never hidden: the staff teleport's fade (clear but for a fade) and
 	                            -- Roblox's touch controls, whose thumbstick flies the camera on a phone
-	Faint = 0.4,                -- the overlay's group transparency: faint over the shot
 	EdgeSelf = "Photo",         -- this disc's name in Kit.Display.EdgeButtons
 	ButtonText = "PHOTO",       -- the edge disc
 	ExitText = "EXIT",
@@ -5655,26 +5654,45 @@ Kit.PhotoMode = {
 	UpText = "UP",
 	DownText = "DOWN",
 	TouchHint = "DRAG TO LOOK   STICK TO FLY   TAP TO HIDE",
-	-- the overlay's sizes, px at ReferenceHeight on the dance HUD's grid: a bar at the screen's top middle (EXIT, then
-	-- SPEED and FOV, each a readout between a minus and a plus key), the hint under it, and on touch UP over DOWN at
-	-- the bottom right, where Roblox's jump button stands (hidden while the jump is off)
-	ExitWidth = 64,
-	ReadoutWidth = 72,          -- fits "SPEED 24" and "FOV 90" at ChipTextSize
-	StepWidth = 36,             -- a minus or plus key: square at ChipHeight
-	FlyWidth = 64,              -- UP and DOWN, each ChipHeight tall
+	-- the overlay, px at ReferenceHeight under the HUD scale (MinScale on a phone), on the dance HUD's grid: one plate
+	-- of Kit.Display's black glass (Glass, its edge GlassEdge, square as the lift HUD's panel) ScreenMargin under the
+	-- screen's top middle, holding the controls row (EXIT, then SPEED and FOV, each a readout between a minus and a
+	-- plus key) over the hint; on touch UP over DOWN on a plate of its own at the bottom right, where Roblox's jump
+	-- button stands (hidden while the jump is off). Every text in LabelFont at full Led (transparency 0, keys at rest
+	-- too), with a dark stroke round its letters. The text values (TextSize, TextStroke*) move to Kit.Display's text
+	-- roles when they land (hud-space); clients then stop setting text colour, transparency and strokes themselves
+	TextSize = 24,              -- every text, the hint's too: 16.8 px on a phone at MinScale, over the lift HUD's
+	                            -- floor names there (half a 30-px button row, about 15 px; 18 px at ReferenceHeight)
+	TextStrokeWidth = 1.5,      -- px round each letter (Contextual), so the text holds over a bright scene
+	TextStrokeTransparency = 0.2,
+	PlateTransparency = 0.05,   -- the plates' glass: near opaque, so no bright or busy scene shows through the text
+	                            -- (Kit.Display.GlassTransparency's hint of the scene is too much behind small type)
+	PlateEdgeTransparency = 0.3, -- the plates' GlassEdge line: plain on every side, not the faint frame of a panel
+	KeyRingTransparency = 0.2,  -- a key's Ring at rest: a clear outline round EXIT, minus and plus; lit, it is RingLit
+	                            -- at 0
+	KeyHeight = 48,             -- every key: a thumb's target at MinScale (34 px)
+	ExitWidth = 96,             -- fits EXIT at TextSize
+	ReadoutWidth = 144,         -- fits "SPEED 24" and "FOV 90" at TextSize
+	StepWidth = 48,             -- a minus or plus key: square at KeyHeight
+	FlyWidth = 104,             -- UP and DOWN: fits DOWN at TextSize
 }
 -- shared with the dance HUD (Kit.ClubLife.Client), one source: the HUD scale, the discs' spacing, the chips and text,
 -- and DisabledTransparency, the house HUDs' disabled control (the PHOTO disc's label and ring while the player is in a
 -- lift car, dimmer than at rest)
 for _, name in { "DisplayOrder", "ReferenceHeight", "MinScale", "MaxScale", "ScreenMargin", "ButtonSize", "ButtonGap",
-	"RowGap", "ChipHeight", "ChipTextSize", "LabelTextSize", "DisabledTransparency" } do
+	"RowGap", "LabelTextSize", "DisabledTransparency" } do
 	Kit.PhotoMode[name] = Kit.ClubLife.Client[name]
 end
 Kit.PhotoMode.StaffAttribute = Kit.Atmosphere.Staff.attribute -- true on staff, who have the STAFF disc on the edge
 Kit.PhotoMode.EdgeStaff = Kit.Atmosphere.Panel.EdgeName -- the STAFF disc's name in Kit.Display.EdgeButtons
+-- the DANCE disc stands below PHOTO in Kit.Display.EdgeButtons and shows only in the club, so PHOTO counts it only while
+-- the LocalPlayer's DanceShown is true (DanceHud sets it)
+Kit.PhotoMode.EdgeDance = Kit.ClubLife.Client.EdgeName
+Kit.PhotoMode.DanceShown = Kit.ClubLife.Client.ShownAttribute
+Kit.PhotoMode.TextStroke = Kit.Display.Glass -- the letters' stroke: the plate's own black glass
 Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
--- the keyboard's hint under the bar, from the keys above (W, A, S and D are Roblox's own walk keys)
-Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV   %s %s SPEED   "
+-- the keyboard's hint under the bar, on two lines, from the keys above (W, A, S and D are Roblox's own walk keys)
+Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV\n%s %s SPEED   "
 	.. "CLICK TO HIDE   %s EXIT", Kit.PhotoMode.Up, Kit.PhotoMode.Down, Kit.PhotoMode.Slower, Kit.PhotoMode.Faster,
 	Kit.PhotoMode.Key)
 -- the dance HUD reads photo mode's attribute from ReplicatedStorage.ClubLife
@@ -5981,7 +5999,7 @@ Kit.Sound.CarHum = {
 	far = 60,         -- a street's width and a little: a car is heard crossing the next junction
 }
 
--- Player settings (phase 5q, docs/prompts/18-qol.md item 1; README section 28): each player's volume for three sound
+-- Player settings (phase 5q, docs/prompts/18-qol.md item 1; README section 29): each player's volume for three sound
 -- groups and reduce motion. ServerScriptService.DalbitPlayer.Settings keeps them per player in the DataStore Store
 -- (key KeyPrefix .. UserId, the value { v = Version, music, ambience, effects, reduceMotion }: each name with its first
 -- letter lower-cased) and carries them as the player attributes Client.Prefix .. name (Setting_Music and so on); a

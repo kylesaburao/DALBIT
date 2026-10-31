@@ -7,11 +7,10 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 ## The live numbers
 
-- **Building** `Workspace.Dalbit.Building`: 50,559 parts, 415 lights (252 shadowed), 5,881
-  structural (all locked), 0 unanchored, 650 seats, built from main 8c5a28a
-  (5c3 to item 32, 5d, 6a, 5o's unlocked lift leaves, the ECLIPSE cue reader, the lift
-  halls' lighting and the lobby LiftHardware removed); `studio/snapshots/building.sums`
-  51556 / 62610833.
+- **Building** `Workspace.Dalbit.Building`: 51,072 parts, 425 lights, 6,252 structural (all
+  locked), 0 unanchored, built from main 471bc68 (round 3: the Korean modern lift halls with their
+  interior zone and furniture, gate-5q-all's lift doors, seams and held strips, the VIP dance inlay);
+  `studio/snapshots/building.sums` 52079 / 368074320.
 - **Context** `Workspace.DalbitContext`: 20,015 parts without the Sky Garden
   (0 lights, 19,879 structural), 27,088 with it (22,745 structural, all
   locked; 4,343 not structural, none locked). No `.sums` for the 5o context.
