@@ -1017,6 +1017,10 @@ local function publish(player: any)
 			offerRef:Destroy()
 		end
 		dine:SetAttribute(P.OfferSeatAttribute, nil)
+		for _, name in { P.OfferTableAttribute, P.OfferJoinAttribute, P.OfferHeldAttribute, P.OfferMatAttribute,
+			P.OfferMatSizeAttribute } do
+			dine:SetAttribute(name, nil)
+		end
 	end
 end
 
@@ -1070,9 +1074,6 @@ function Setting.seat(key: string, now: number?)
 	local layout = layoutOf(s, key)
 	if not layout then
 		return
-	end
-	if not s.centre then
-		layCentre(s, key, layout)
 	end
 	local t = now or os.clock()
 	local sliding = m.Kit.Npc.SlidingAttribute
@@ -1138,6 +1139,10 @@ function Setting.seat(key: string, now: number?)
 		if not s.places[c.seat] then
 			layPlace(s, key, c.seat)
 		end
+	end
+	-- the centre comes with the table's first place: a player sitting here on an offer (their place elsewhere) lays none
+	if not s.centre and next(s.owners) ~= nil then
+		layCentre(s, key, layout)
 	end
 	local ended = vacate(s)
 	if moved or ended or #claims > 0 or #dropped > 0 then

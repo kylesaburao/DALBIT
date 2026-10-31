@@ -381,14 +381,15 @@ local function keep()
 		keepNote(o.seat)
 	end
 end
-local function openCard(chair: Instance, words: string, keepWords: string)
+local function openCard(chair: Instance, words: string, keepWords: string, yesWords: string?)
 	epoch += 1
 	local mine = { seat = chair, epoch = epoch }
 	open = mine
 	HudText.text(ask, words)
-	HudText.text(switchChip, P.SwitchText)
+	local yes = yesWords or P.SwitchText
+	HudText.text(switchChip, yes)
 	HudText.text(keepChip, keepWords)
-	local sw, kw = chipWidth(P.SwitchText), chipWidth(keepWords)
+	local sw, kw = chipWidth(yes), chipWidth(keepWords)
 	switchChip.Size = UDim2.fromOffset(sw, D.ChipHeight)
 	keepChip.Size = UDim2.fromOffset(kw, D.ChipHeight)
 	local inner = math.max(HudText.width(words, "Chip"), sw + D.RowGap + kw)
@@ -549,10 +550,11 @@ local function onOffer()
 	end
 	local name = dine:GetAttribute(P.OfferTableAttribute)
 	local named = type(name) == "string" and name ~= ""
-	local words = if dine:GetAttribute(P.OfferJoinAttribute)
+	local join = dine:GetAttribute(P.OfferJoinAttribute) == true
+	local words = if join
 		then (if named then string.format(P.JoinFormat, name, n) else string.format(P.JoinSeatFormat, n))
 		else (if named then string.format(P.AskTableFormat, name, n) else string.format(P.AskFormat, n))
-	openCard(chair, words, placeWords(P.KeepTableFormat, P.KeepFormat) or "")
+	openCard(chair, words, placeWords(P.KeepTableFormat, P.KeepFormat) or "", if join then P.JoinText else nil)
 end
 
 local function setDine(d: Instance?)
