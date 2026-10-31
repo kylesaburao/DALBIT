@@ -7,7 +7,7 @@
 -- run from the repo root:
 --   python3 studio/gates/tests/build_mock_test.py
 -- (the driver passes the sources of studio/build/*.luau, studio/build/Build/*.luau and studio/npc/ClubSpots.luau,
--- SeatGroups.luau and Claims.luau, keyed by their paths under studio/build, as this chunk's argument). Prints the
+-- SeatGroups.luau, Claims.luau and HostRules.luau, keyed by their paths under studio/build, as this chunk's argument). Prints the
 -- totals (parts, lights, shadowed lights), the parts per system folder and per zone and Props folder, the audio
 -- instances by class, the lights and shadowed lights per light name, the communal counter's grill sections, and
 -- Build.slice's; errors on any constructor failure.
@@ -604,6 +604,7 @@ local npcs = new("Folder")
 npcs.Name = "DalbitNpcs"
 npcs.Parent = methods.GetService(game, "ServerScriptService")
 module("Claims", "../npc/Claims.luau", npcs)
+module("HostRules", "../npc/HostRules.luau", npcs)
 local seatGroups = module("SeatGroups", "../npc/SeatGroups.luau", npcs)
 
 -- ---------------------------------------------------------------- the build and its counts
