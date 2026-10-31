@@ -9374,18 +9374,18 @@ Kit.Food = {
 		LabelFadeOut = 0.6,         -- seconds
 		FrameColor = Kit.Palette.Brass[2], -- the lift displays' brass, as the label's and the disc's hairline frame
 		-- the lit place: a thin cool-white line round the player's own mat while they dine
-		HairlineWidth = 0.02,       -- studs: thin at a diner's distance
+		HairlineWidth = 0.01,       -- studs: an outline at a diner's distance, not a selection box
 		HairlineLift = 0.01,        -- studs over the top, clear of it
-		HairlineTransparency = 0.4, -- at rest: present, quiet
+		HairlineTransparency = 0.6, -- at rest: present, quiet
 		HairlineFlash = 0.8,        -- seconds of its one brightening (to full Led and back)
 		-- the way-back disc over the player's chair while they are away
 		DiscSize = 1,               -- studs across
 		DiscLift = 3,               -- studs over the seat: about head height of a seated diner
 		-- the switch card (item 29): bottom centre, above the jump button's zone
 		CardTimeout = 10,           -- seconds before the card closes as KEEP (the user's 10 s)
-		-- px at ReferenceHeight from the screen's bottom edge to the card: two edge discs up, clear of a phone's jump
-		-- button
-		CardBottom = Kit.Display.ScreenMargin + 2 * Kit.Display.ButtonSize,
+		-- px at ReferenceHeight from the screen's bottom edge to the card: the screen margin over one edge disc's
+		-- height, just above a phone's jump button
+		CardBottom = Kit.Display.ScreenMargin + Kit.Display.ButtonSize,
 		AskFormat = "SWITCH TO SEAT %d?",
 		SwitchText = "SWITCH",
 		KeepFormat = "KEEP SEAT %d",
