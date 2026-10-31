@@ -7,7 +7,8 @@
 -- Who dances: every BounceScan seconds, the models in Workspace.<CrowdFolder> (ClubLife's crowd and DJs) and the
 -- players' characters standing in the club (ClubMin..ClubMax, not the vestibule: the box DanceHud keeps the local
 -- player's InEclipse attribute from, tested here for every player since that attribute is each client's own and does
--- not replicate), each with an R15 LowerTorso Root joint, whose Animator plays a track whose animation id is a
+-- not replicate), each with an R15 LowerTorso Root joint (a Motor6D, or an AnimationConstraint on Roblox's newer
+-- rigs, which the place's characters and crowd have; both carry Transform), whose Animator plays a track whose animation id is a
 -- DanceBeats animation's (ClubLife's Anim_<Name>); the first such track playing is its dance. Each frame (RunService.Stepped, after the Animator has written the joints'
 -- Transform) a dancer whose dance still plays has its Root joint's Transform lowered by the dip.
 -- The track's bpm is ClubLife's Tempo_<key> (Kit.Emotes' TempoPrefix), its downbeat the first cue of CueMap_<key>
@@ -51,7 +52,7 @@ end
 
 local downbeats: { [string]: number } = {} -- each track's first downbeat, parsed once
 
-type Dancer = { joint: Motor6D, track: AnimationTrack, name: string }
+type Dancer = { joint: Motor6D | AnimationConstraint, track: AnimationTrack, name: string }
 local dancers: { Dancer } = {}
 
 -- the body's dance, if it has an R15 Root joint and plays a DanceBeats animation
@@ -60,7 +61,7 @@ local function dancerOf(body: Instance): Dancer?
 	local joint = torso and torso:FindFirstChild(ROOT_JOINT)
 	local humanoid = body:FindFirstChildOfClass("Humanoid")
 	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
-	if not (joint and joint:IsA("Motor6D") and animator) then
+	if not (joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) and animator) then
 		return nil
 	end
 	for _, track in animator:GetPlayingAnimationTracks() do

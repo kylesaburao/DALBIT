@@ -871,6 +871,12 @@ local function bind(character: Model)
 	table.insert(charConnections, (humanoid :: Humanoid).Died:Connect(function()
 		stopDance()
 	end))
+	-- a jump leaves the pair (offering or paired): the stop reaches the server, which hands the partner Solo
+	table.insert(charConnections, (humanoid :: Humanoid).StateChanged:Connect(function(_, new)
+		if PAIR and playing == PAIR and new == Enum.HumanoidStateType.Jumping then
+			stopDance()
+		end
+	end))
 	-- the pair's JOIN prompt on this character is for the others
 	local function hideOwn(inst: Instance)
 		if inst:IsA("ProximityPrompt") and inst.Name == PAIR_PROMPT then
