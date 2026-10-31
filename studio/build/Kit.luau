@@ -5492,16 +5492,15 @@ LH.BENCH_PLINTH_W = Plan.LOBBY_BENCH_D / 2   -- a plinth's length along the benc
 LH.BENCH_SET = Kit.Detail.KICK_D             -- the plinths' set-back from the seat's front and ends: the kick's
 LH.BENCH_BATTEN_H = Kit.Detail.LEDGE_T       -- a batten's height under the slats: a ledge board's thickness
 -- the console: the walls' walnut slats on a dark body between walnut end panels, on a dark stone kick, under a top in
--- the floor's pale polished stone; as deep as the plan's less the cladding, its front on the plan's line (the riders'
--- clearance); at least CONSOLE_MIN_D, below which its top reads as a shelf, not a piece of furniture
-LH.CONSOLE_D = Plan.LOBBY_CONSOLE_D - LH.CLAD_D
-LH.CONSOLE_MIN_D = 1
-assert(LH.CONSOLE_D >= LH.CONSOLE_MIN_D, "Kit.LiftHall: the cladding leaves the lobby console too shallow")
+-- the floor's pale polished stone; its full plan rect, from its front on the plan's line (the riders' clearance) back
+-- to the wall's face, where the cladding stops for it (Core.floor); the hanji panel's frame (CLAD_D deep) stands on the
+-- top's back, so the top shows LOBBY_CONSOLE_D - CLAD_D in front of it
 -- the moon jar (dalhangari) on the console's middle, under the floor number and the end wall's moon: a pale glazed
 -- ball on a small foot ring, a short wide neck and a rolled lip; built of a ball and discs, as the stair's opal
 -- globes and the hall's celadon vases
-LH.JAR_D = LH.CONSOLE_D - 2 * Kit.Detail.SEAM_W -- the body across: the console's top less a seam each side, the
-                                                -- largest ball it holds
+LH.JAR_D = Plan.LOBBY_CONSOLE_D - LH.CLAD_D - 2 * Kit.Detail.SEAM_W -- the body across: the top in front of the hanji
+                                                                    -- panel's frame less a seam each side, the largest
+                                                                    -- ball it holds
 LH.JAR_FOOT = 0.35                 -- the foot ring across, as a fraction of the body: a moon jar's small foot
 LH.JAR_FOOT_H = Kit.Detail.LEDGE_T / 2 -- the foot ring's height: half a ledge board, a low ring under the ball
 LH.JAR_MOUTH = 0.4                 -- the neck across, as a fraction of the body: a moon jar's wide mouth
