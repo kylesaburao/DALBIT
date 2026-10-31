@@ -453,6 +453,10 @@ Kit.Sound.Assets = {
 		why = "the club's set: five minutes of deep house techno", volume = 0.8 },
 	EclipseMinimalTechno = { id = 95955214052101, name = "Deep Focus Futuristic Minimal Techno (DistroKid, Love Sleep Repeat)",
 		why = "the club's set: futuristic, restrained minimal techno", volume = 0.8 },
+	DjPartyMesmerize = { id = 86296207348812, name = "Mesmerize (APM, Joshua Thomas Weller)",
+		why = "the hall's event set (the user's pick): hypnotic analog melodic techno, dark to warm", volume = 0.5 },
+	DjPartyMoon = { id = 138773736757090, name = "Moon (APM, Joshua Thomas Weller)",
+		why = "the hall's event set (the user's pick): the same album's night cut", volume = 0.5 },
 	UmbraEmptyJazzBar = { id = 135265275902947, name = "Empty Jazz Bar (DistroKid, NOIR TOM JAZZ)",
 		why = "the speakeasy: the in-use track's album, low sax", volume = 0.3 },
 	UmbraPianoBarJazz = { id = 1841984324, name = "Piano Bar Jazz (b) (APM, KPM Main Series)",
@@ -722,8 +726,8 @@ Kit.Sound.Staff = {
 -- audition of upbeat house tracks goes here; until then it plays ECLIPSE's set (the fallback the user chose)
 Kit.Sound.Party = {
 	Eclipse = { "EclipseDarkTechno", "EclipseDarkHouse", "EclipseTechnoPulse" },
+	Dj = { "DjPartyMesmerize", "DjPartyMoon" }, -- the user's picks from the audition (docs/ops/audio-audition.md)
 }
-Kit.Sound.Party.Dj = Kit.Sound.Party.Eclipse
 for zone, list in Kit.Sound.Party do
 	assert(Kit.Sound.Playlists[zone], "Kit.Sound.Party." .. zone .. ": not a playlist zone")
 	for _, key in list do
