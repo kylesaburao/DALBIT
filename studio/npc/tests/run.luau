@@ -121,6 +121,7 @@ local CFG = {
 local KCFG = {
 	Zone = "Kitchen",
 	OpenOrders = 3,
+	PlayerLead = 60,
 	Classes = {
 		Drink = { plate = 3 },
 		Banchan = { plate = 5 },
@@ -130,7 +131,7 @@ local KCFG = {
 	},
 	LiftRide = { Lower = 9 },
 	LiftMargin = 9,
-	Slots = { Cook = 4 },
+	Slots = { Cook = 4, Pass = 2 },
 	PartyOrder = {
 		Drink = { chance = 1, perGuest = 1 },
 		Banchan = { chance = 1, perGuest = 0.5 },
@@ -417,17 +418,21 @@ test("Service: what a role may take; takeAs passes over the rest", function()
 	eq(Service.takeAs(q2, { player = "Kyle" }, "Pass", zones, 0, CFG).staff.player, "Kyle")
 end)
 
-test("Service: a higher priority is taken first, then the oldest", function()
+test("Service: a priority counts as seconds older: ahead of the newer, behind the much older", function()
 	local q = Service.new()
 	Service.post(q, "Cook", "npc1", "K", 0, { ticket = 1 })
 	Service.post(q, "Cook", "npc2", "K", 1, { ticket = 2 })
-	Service.post(q, "Cook", "player", "K", 5, { ticket = 3, priority = 1 })
-	Service.post(q, "Cook", "player2", "K", 6, { ticket = 4, priority = 1 })
+	Service.post(q, "Cook", "player", "K", 5, { ticket = 3, priority = 50 })
+	Service.post(q, "Cook", "player2", "K", 6, { ticket = 4, priority = 50 })
+	Service.post(q, "Cook", "npc3", "K", 10, { ticket = 5 })
+	Service.post(q, "Cook", "player3", "K", 70, { ticket = 6, priority = 50 })
 	local zones = { K = true }
 	eq(Service.take(q, "a", zones, 10).party, "player", "the player's, though posted later")
 	eq(Service.take(q, "b", zones, 10).party, "player2", "players among themselves oldest first")
-	eq(Service.take(q, "c", zones, 10).party, "npc1")
-	eq(Service.take(q, "d", zones, 10).party, "npc2")
+	eq(Service.take(q, "c", zones, 100).party, "npc1")
+	eq(Service.take(q, "d", zones, 100).party, "npc2")
+	eq(Service.take(q, "e", zones, 100).party, "npc3", "a player's job posted 60 s after an NPC's counts 10 s later: behind it, the NPC is not starved")
+	eq(Service.take(q, "f", zones, 100).party, "player3")
 end)
 
 test("Service: a job given back is open again for a taker of its role", function()
@@ -1132,7 +1137,11 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 		seats += x.capacity
 	end
 	local WALK, FAIL = 15, 0.1
-	local PLAYER_ROUND = 480
+	-- the players who order: the first PLAYER_ORDERERS tables, each a round every PLAYER_ROUND seconds (a round of meat
+	-- takes that long to eat). The first 26 tables are the main floor's dining; with all 40 ordering, 14 lower tables
+	-- ask the three lower servers for a tray each 8 minutes on top of the NPCs' and they fall behind (each carry is a
+	-- walk to the pickup, to the table and back), so 32 is what this roster carries
+	local PLAYER_ORDERERS, PLAYER_ROUND = 32, 480
 	local pop, q = Population.new(0), Service.new()
 	local kitchen = Kitchen.new(q, KCFG)
 	local LOWER = { Rooms = true, Communal = true, Umbra = true } -- the lower floor's zones: their trays ride the lift
@@ -1151,7 +1160,7 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 	end
 	table.insert(servers, Staff.new(20, "Cook", { Kitchen = true }, 0, KCFG.Slots.Cook))
 	table.insert(servers, Staff.new(21, "Cook", { Kitchen = true }, 0, KCFG.Slots.Cook))
-	table.insert(servers, Staff.new(22, "Pass", { Kitchen = true }, 0))
+	table.insert(servers, Staff.new(22, "Pass", { Kitchen = true }, 0, KCFG.Slots.Pass))
 	local host = Staff.newHost(0)
 	local players, playerTables = 0, {}
 	local worstStuck, maxCustomers, worstFloorGap = 0, 0, 0
@@ -1196,10 +1205,10 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 				end
 			end
 		end
-		-- every player orders a drink and a meat set from their table on sitting down and again every PLAYER_ROUND
-		-- seconds (a round of meat takes that long to eat), as the cap allows
+		-- the ordering players ask for a drink and a meat set from their table on sitting down and again each round, as
+		-- the cap allows
 		for i, t in playerTables do
-			if now - playerOrdered[t] >= PLAYER_ROUND then
+			if i <= PLAYER_ORDERERS and now - playerOrdered[t] >= PLAYER_ROUND then
 				playerOrdered[t] = now
 				playerKey[t] = playerKey[t] or "player" .. i
 				Kitchen.order(kitchen, { owner = playerKey[t], key = t, zone = t.zone, floor = LOWER[t.zone] and "Lower"

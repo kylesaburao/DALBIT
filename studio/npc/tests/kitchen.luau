@@ -48,6 +48,7 @@ end
 local KCFG = {
 	Zone = "Kitchen",
 	OpenOrders = 2,
+	PlayerLead = 100,
 	Classes = {
 		Drink = { plate = 2 },
 		Banchan = { plate = 3 },
@@ -253,7 +254,8 @@ test("the car reports the tray: arrived at once, the timer later changes nothing
 	eq(Kitchen.arrive(k, t.id, 15), false, "a second report means nothing")
 	local delivered = drive(k, q, w, 15, 60)
 	eq(#delivered, 1)
-	eq(delivered[1].at, 14 + 1 + 2 + 2 + 3 + 1, "served from the carry taken at 15")
+	-- taken at 15, walks from 16 to the pickup (18), on from 19 to the table (21), sets it down for 3 s
+	eq(delivered[1].at, 24)
 	eq(delivered[1].lift, true)
 end)
 
@@ -351,7 +353,7 @@ test("players first: a player's ticket heads the rail and is cooked before the N
 	eq(rail[2], p, "the player's jumps ahead of the waiting NPCs")
 	eq(rail[3], n1)
 	eq(rail[4], n2)
-	eq(p.priority, 1)
+	eq(p.priority, 100)
 	-- the cook finishes n0 and takes the player's next
 	Staff.update(w.cook, q, 30, CFG)
 	Staff.update(w.cook, q, 31, CFG)
