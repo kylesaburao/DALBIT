@@ -431,3 +431,32 @@ both rec; 6b2 goes to design1 in brief 23)
       is ordered from the menu.
     - What comes into your hand from a shared dish (banchan, stew, grill meat): open, the user will
       discuss.
+    The hand (the user, 2026-10-31, in their words): "the player has chopsticks in their hand, and their
+    hand moves with the mouse. When they click on a piece of meat, the player picks up with their
+    chopstick and is able to move their hand around with the mouse. They can then place the meat on the
+    grill to cook it ... Something similar should exist for other foods, and for drinks. A user which has
+    something in their hand can place it back on the table, by clicking back on the relevant (hinted,
+    only for dishes, not the entire table) spot like a plate/tray with space for meat, or the table for
+    bowls and drinks." This supersedes "click again to bite" above.
+    - Camera: the normal camera. While seated, the hand follows wherever the mouse points on the table.
+    - Utensil, picked by the item: raw meat with tongs; cooked meat, banchan and rice with chopsticks;
+      stew with a spoon; a drink is held by the glass.
+    - Eating: move the hand onto your own character and click. You take the bite or sip, and the hand
+      comes back with the empty utensil or glass.
+    - Phone: tap only. Tap an item to pick it up and tap a spot to place it; the hand jumps there.
+    - Placing: only valid spots glow while you hold something. That's a plate or tray with room, the grill
+      for raw meat, the dipping dish, the lettuce, another diner's plate or glass, and the table spots
+      for bowls and drinks. Never the whole table.
+    - Cooking: the underside browns. Pick the piece up and place it back to flip it. When both sides are
+      done it shows cooked; left too long it burns black, and a burnt piece can still be eaten.
+    - Cutting: long meat on the grill is cut into pieces with the scissors before chopsticks can pick it.
+    - Lettuce wrap: hold a lettuce leaf, place meat (and banchan if you like) on it, and eat it in one
+      bite.
+    - Dip: touch a cooked piece to the dipping dish before eating.
+    - Others: everyone sees your arm reach and move, smoothed. The first click wins a contested piece.
+      You can put food on another diner's plate, pour into their glass from a bottle, and feed them by
+      clicking on them with food in hand.
+    - Lift whole: only your own rice bowl and drinks. From banchan, stew and grill meat you take a piece
+      or a spoonful, and the dish stays.
+    - Reward: +10 MOON "CHEF" at CHECK if you grilled at least 3 pieces and none burnt, one per meal (the
+      6c earning table: MEAL 20, toast +5).
