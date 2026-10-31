@@ -1941,7 +1941,9 @@ like ECLIPSE LIFE's, not building geometry.
         for ECLIPSE alone in the clubbers' looks and, at night, stay till
         dawn on the sky's clock (SkySync), then leave as any club party;
         a guest of a party whose itinerary starts at UMBRA wears a
-        clubber look at Kit.Npc.ClubberUmbra.chance (UMBRA's few).
+        clubber look at Kit.Npc.ClubberUmbra.chance (UMBRA's few; Kit
+        derives it from ClubberUmbra.design and the itinerary weights, so
+        they number as on every route through UMBRA).
         Clubbers skip dinner: no clubber look is worn at HWA.
         SeatPrompts (Script, phase 5q): sit on any seat (below).
   ServerScriptService.DalbitLifts  Lifts (ModuleScript): the lifts' one
