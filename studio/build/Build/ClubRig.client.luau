@@ -168,6 +168,16 @@ end
 table.sort(heads, function(p, q)
 	return p.index < q.index
 end)
+-- the floods (Kit.Detail.HALO_FLOODS: the last ClubLife RaveCone_Floods heads by number) leave the show while -- rave hook
+-- Kit.ClubLife.Rave.Cones.Enabled is off: dark (no light, no beams, the lens unlit at Dim) and still -- rave hook
+local clubLife = ReplicatedStorage:WaitForChild("ClubLife") -- rave hook
+local floods = not clubLife:GetAttribute("RaveCone_Enabled") and clubLife:GetAttribute("RaveCone_Floods") or 0 -- rave hook
+for _ = 1, math.min(floods, #heads) do -- rave hook
+	local e = table.remove(heads) -- rave hook
+	if e.light then e.light.Enabled = false end -- rave hook
+	if e.core and e.glowBeam then e.core.Enabled, e.glowBeam.Enabled = false, false end -- rave hook
+	if e.lens then e.lens.Transparency = dim end -- rave hook
+end -- rave hook
 -- each head's plan angle round the heads' middle (the halo's centre), for the wash's hot cores; its beams end
 -- over the pit floor until it aims elsewhere
 do
@@ -410,8 +420,8 @@ RunService.RenderStepped:Connect(function(dt)
 	local accentLensName = life and life:GetAttribute("Rave_AccentLensAttr")
 	local raveAccent = accentName ~= nil and rig:GetAttribute(accentName) or nil
 	local raveAccentLens = accentLensName ~= nil and rig:GetAttribute(accentLensName) or nil
-	-- the cones (brief 18 item 38): while it answers RaveRig, the heads' levels (but their flashes), their lenses and
-	-- beams, and the pars' come from RaveRig's levels in ClubRave.bus;
+	-- the cones (brief 18 item 38; RaveRig fills ClubRave.bus only while Kit.ClubLife.Rave.Cones.Enabled): while it
+	-- answers RaveRig, the heads' levels (but their flashes), their lenses and beams, and the pars' come from the bus;
 	local cones = looping and raveBus and raveBus.active and raveBus or nil
 	-- with them the heads roam where RaveRig aims them (and converge for a drop) at its speed, their cones open as it
 	-- says; with reduce motion they move at most the CalmSpeed of their speeds

@@ -292,8 +292,9 @@ local function djBack()
 		dj = nil
 	end
 end
+-- the cones while on (the heads and pars only while Kit's Cones.Enabled; the DJ front light whenever on)
 local function cones(on: boolean)
-	if on and cache and P then
+	if on and cache and P and P.cones.Enabled then
 		if not cache.regioned then
 			-- each head's region of the pit, the nearest (the VIP heads none: they roam it whole off their ledge)
 			local places, roamers = {}, {}
@@ -330,6 +331,13 @@ local function cones(on: boolean)
 		if state.beatsToDrop > 0 and state.beatsToDrop <= P.cones.ConvergeBeats or state.dropAge < P.cones.SlamBeats then
 			bus.speed = math.max(bus.speed, P.cones.ConvergeSpeed)
 		end
+	elseif bus.active then
+		bus.active = false
+		table.clear(bus.heads)
+		table.clear(bus.pars)
+		table.clear(bus.aim)
+	end
+	if on and cache and P then
 		-- the DJ front light
 		local ref = cache.script:FindFirstChild("DjLight")
 		local light = ref and ref.Value
@@ -344,11 +352,7 @@ local function cones(on: boolean)
 			dj.Brightness = P.cones.DjBrightness * level
 			dj.Color = accented and state.accent and accentLight[state.accent] or cache.white
 		end
-	elseif bus.active then
-		bus.active = false
-		table.clear(bus.heads)
-		table.clear(bus.pars)
-		table.clear(bus.aim)
+	else
 		djBack()
 	end
 end
