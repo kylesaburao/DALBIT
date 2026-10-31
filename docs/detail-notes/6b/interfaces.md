@@ -48,8 +48,11 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   clears); Setting.flairOf(player) -> set?; Setting.flairBuilder(slot, fn).
 - ServiceLift (builder3, B1; ServerScriptService.DalbitLifts.ServiceLift): stand(floor) -> CFrame;
   load(from, to, tray, ticketId) -> boolean; Arrived (event: ticketId, floor); unload(ticketId) -> Model?;
-  rackFree(floor) -> number. The runtime calls load at stand("151") for a Lift job and Kitchen.arrive on Arrived;
-  Kitchen's LiftRide timer stays the fallback.
+  rackFree(floor) -> number; call(floor). ticketId is the Kitchen ticket's id as a string; floors are Kit.Lifts keys;
+  the tray a Model with a PrimaryPart (FoodBus.trayFor). Life retries load each step until it returns true (load
+  calls the car), then Kitchen.boarded times the ride from there; Arrived -> Kitchen.arrive; at the pickup the runner
+  queues an unload that Life retries each step until the tray comes off (destroyed then), and a departed party's
+  tray comes off the same way. Kitchen's ride timer stays the fallback.
 - MenuServer (ModuleScript; Menu.server only requires it): MenuServer.hooks {mayOrderAt, placeOf, onOrder, onRefill,
   onCheck} (Food sets them), MenuServer.showMenu(player, key?), MenuServer.showOrders(player, key, list), .items.
 - Toast, Eat (client slice): Toast.start(origin, members, opts {anim, clink}) -> handle.
