@@ -1,8 +1,10 @@
 -- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22:
 -- TableDetail"): the recipes that turn a TableItems entry into a model, the flair registry, the near and far decision,
 -- and the client's live registry. Each client's TableDetailClient script builds every entry with its recipe: full while
--- its table is near (the player's floor, within Kit.Food.Detail.Radius; a near table goes far only past Radius plus
--- Hysteresis), simple otherwise. The server builds a held item's copy with the same full recipe.
+-- it is near (the player's floor, within Kit.Food.Detail.Radius; a near one goes far only past Radius plus Hysteresis),
+-- simple otherwise. A table whose folders carry a Centre is judged as one (its Centre and Floor: a grill table swaps
+-- all at once); a table whose folders carry none (a tablet place's, TableItems.table with no centre) is judged per
+-- entry, each by its own Pivot's position and floor. The server builds a held item's copy with the same full recipe.
 --
 --   TableDetail.define(recipe, { full, simple?, update? })   the recipe's builders:
 --       full(parent, attrs, entry) -> Model                  the whole piece, built into parent at attrs.Pivot
@@ -11,24 +13,35 @@
 --                                                            did, else the entry is rebuilt (a simple one always is)
 --       attrs are TableItems.read(entry): Pivot (a CFrame), Seed, Food, FlairId and the rest
 --   TableDetail.recipe(recipe) -> the definition, or nil
---   TableDetail.flair(slot, fn(itemId, attrs) -> Model?)     6c's flair builder for a slot (Chopsticks, Cup, Plate, Tongs)
+--   TableDetail.flair(slot, fn(itemId, attrs) -> Model?)     6c's flair builder for a slot (Chopsticks, Cup, Plate, Tongs);
+--                                                            then tells every onFlair listener the slot, so a builder
+--                                                            registered after the first scan reaches the pieces built
+--                                                            before it
+--   TableDetail.onFlair(cb(slot)) -> remove()                 a listener for flair registrations (TableDetailClient's:
+--                                                            it rebuilds the live entries that asked for that slot)
 --   TableDetail.flairFor(slot) -> fn?                        that builder
 --   TableDetail.wear(slot, id, attrs) -> Model?             flair id (an entry's FlairId) built by the slot's builder:
 --                                                            anchored, decor, unparented; nil without an id or a
---                                                            builder, or when the builder fails or gives no Model
---   TableDetail.near(wasNear, sameFloor, distance, cfg) -> boolean   one table's decision (cfg: Radius, Hysteresis)
---   TableDetail.scan(tables, at, floor, near, cfg) -> near', changed  every table's: tables { [key] = { centre, floor } }
---       (centre and at anything with X, Y, Z), near the set of near keys before; near' the set now, changed the keys
---       that moved, sorted
+--                                                            builder, or when the builder fails or gives no Model.
+--                                                            A call with an id notes its slot, builder or not
+--   TableDetail.worn() -> { [slot] = true }                  the slots wear was called for with an id since the last
+--                                                            call, then cleared: a client reads it round each build
+--   TableDetail.near(wasNear, sameFloor, distance, cfg) -> boolean   one decision (cfg: Radius, Hysteresis)
+--   TableDetail.scan(units, at, floor, near, cfg) -> near', changed   every unit's: units { [id] = { centre, floor } }
+--       (centre and at anything with X, Y, Z; a unit is a table judged as one, by its key, or one entry of a table
+--       judged per entry, by the client's id for it, each kind in its own scan), near the set of near ids before; near'
+--       the set now, changed the ids that moved, sorted
 --   TableDetail.live                                          one client's models, shared by its scripts:
 --       entryOf [model] = entry; slabOf [model] = slab; pieces [slab] = the near meat model on it
--- Pure Luau at require (no Roblox API but in wear), so the offline tests drive it. ModuleScript at
+-- Pure Luau at require (no Roblox API but in wear, and warn where it exists), so the offline tests drive it. ModuleScript at
 -- ReplicatedStorage.DalbitFood.TableDetail. Mirror of studio/services/ReplicatedStorage/DalbitFood/TableDetail.luau in
 -- the project folder.
 local TableDetail = {}
 
 local recipes: { [string]: any } = {}
 local flairs: { [string]: any } = {}
+local flairListeners: { (string) -> () } = {}
+local asked: { [string]: boolean } = {}
 
 function TableDetail.define(recipe: string, def)
 	assert(type(def) == "table" and type(def.full) == "function", "TableDetail.define: " .. tostring(recipe) .. " has no full")
@@ -41,6 +54,28 @@ end
 
 function TableDetail.flair(slot: string, fn)
 	flairs[slot] = fn
+	for _, cb in table.clone(flairListeners) do
+		local ok, err = pcall(cb, slot)
+		if not ok then
+			(warn or print)("TableDetail: a flair listener for " .. slot .. ": " .. tostring(err)) -- print offline
+		end
+	end
+end
+
+function TableDetail.onFlair(cb: (string) -> ()): () -> ()
+	table.insert(flairListeners, cb)
+	return function()
+		local i = table.find(flairListeners, cb)
+		if i then
+			table.remove(flairListeners, i)
+		end
+	end
+end
+
+function TableDetail.worn(): { [string]: boolean }
+	local out = asked
+	asked = {}
+	return out
 end
 
 function TableDetail.flairFor(slot: string)
@@ -49,6 +84,9 @@ end
 
 function TableDetail.wear(slot: string, id: any, attrs): Model?
 	local build = flairs[slot]
+	if id ~= nil then
+		asked[slot] = true
+	end
 	if id == nil or not build then
 		return nil
 	end
@@ -79,9 +117,9 @@ function TableDetail.near(wasNear: boolean, sameFloor: boolean, distance: number
 	return distance <= cfg.Radius + (if wasNear then cfg.Hysteresis else 0)
 end
 
-function TableDetail.scan(tables, at, floor: string?, near: { [string]: boolean }, cfg): ({ [string]: boolean }, { string })
+function TableDetail.scan(units, at, floor: string?, near: { [string]: boolean }, cfg): ({ [string]: boolean }, { string })
 	local now, changed = {}, {}
-	for key, t in tables do
+	for key, t in units do
 		local d = 0
 		if at and t.centre then
 			local dx, dy, dz = t.centre.X - at.X, t.centre.Y - at.Y, t.centre.Z - at.Z
@@ -97,8 +135,8 @@ function TableDetail.scan(tables, at, floor: string?, near: { [string]: boolean 
 		end
 	end
 	for key in near do
-		if tables[key] == nil then
-			table.insert(changed, key) -- its folders went: nothing of it is near now
+		if units[key] == nil then
+			table.insert(changed, key) -- it went (its folders or its entry): nothing of it is near now
 		end
 	end
 	table.sort(changed)
