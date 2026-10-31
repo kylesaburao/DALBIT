@@ -200,7 +200,7 @@ local function sit(player, seat)
 		-- the sit settles a tick later, as an NPC's does (Life's guests)
 		task.wait(cfg.Tick)
 		if humanoid.SeatPart == from then
-			NpcWalk.slide({ humanoid = humanoid, cfg = cfg }, from, seat)
+			NpcWalk.slide({ humanoid = humanoid, cfg = cfg }, from, seat, bench.path)
 		end
 	end)
 	if not fine then

@@ -30,20 +30,23 @@
 --   NpcWalk.floorBy(seat, off, cfg)  -- the floor point off (a flat offset) from seat where a body could stand to reach
 --                                    -- it: below the seat's bottom, the way to the seat open; or nil. Found once per
 --                                    -- seat, offset and cfg against the fixed geometry alone (below)
---   NpcWalk.approaches(seat, cfg)    -- where a body stands to take seat or after getting up from it: floorBy points
---                                    -- with room for a body (clear), past its front, either side and its back, else the
---                                    -- nearest on rings round it, those with room for the path agent first (below);
---                                    -- empty when there is none. Its floorBy points are kept; the room is checked on
---                                    -- every call
+--   NpcWalk.approaches(seat, cfg, extra) -- where a body stands to take seat or after getting up from it: floorBy
+--                                    -- points with room for a body (clear), at the offsets extra (flat, from the
+--                                    -- seat: a curved bench's opening, SeatGroups.mouth) and past its front, either
+--                                    -- side and its back, else the nearest on rings round it, those with room for the
+--                                    -- path agent first (below); empty when there is none. Its floorBy points are
+--                                    -- kept; the room is checked on every call
 --   NpcWalk.choose(sides, rings, ring, fit) -- approaches' choice, pure: fit(c) is a candidate's point and its room (2
 --                                    -- the path agent's, 1 a body's, 0 none); the sides' points with room, the path
 --                                    -- agent's first, else the first ring's (ring(i), i = 1 to rings) with any, its
 --                                    -- first with the path agent's room or else its first with a body's
 --   NpcWalk.stepOff(npc, seat, point) -- off seat to point, the approach it walked up from (its first approach when
 --                                    -- nil): walked for StandTime, else set onto it
---   NpcWalk.slide(npc, from, to)     -- seated on from: slide along the bench to to (SeatGroups.bench) over SlideTime,
---                                    -- seated all the way, and sit in to; true when seated there, false at once if it
---                                    -- leaves from on the way (a player jumping off; npc may be any { humanoid, cfg })
+--   NpcWalk.slide(npc, from, to, path) -- seated on from: slide along the bench to to (SeatGroups.bench) over
+--                                    -- SlideTime, through the seats of path (the bench's, either way; nil: straight
+--                                    -- to to), seated all the way, and sit in to; true when seated there, false at
+--                                    -- once if it leaves from on the way (a player jumping off; npc may be any
+--                                    -- { humanoid, cfg })
 --
 -- Walking uses PathfindingService (AgentRadius, AgentHeight and WaypointSpacing, no jumping). The walker heads for the
 -- next waypoint once it is within WaypointLookahead of the current one, so it walks through the path's waypoints
@@ -260,14 +263,15 @@ function NpcWalk.choose(sides, rings: number, ring, fit)
 	return {}
 end
 
--- where a body stands to take a seat, or to step off it: the floorBy points where a body fits (NpcWalk.clear),
--- ApproachGap past its front edge (its LookVector, the way a sitter faces), either side and its back, in that order (a
+-- where a body stands to take a seat, or to step off it: the floorBy points where a body fits (NpcWalk.clear), at the
+-- offsets extra (the caller's: a curved bench's opening) and ApproachGap past its front edge (its LookVector, the way
+-- a sitter faces), either side and its back, in that order (a
 -- front under a table, a side against the next chair or a back against the bench's own back has no room), those with
 -- room for the path agent (a 2 * AgentRadius box) first; with none of those, the nearest ring round it with one
 -- (StandRings of them, the first ApproachGap past its longest half-side, each next StandRoom further out, StandDirs
 -- points each: a seat inside a bench or booth is reached from its open end), its first point with room for the path
 -- agent, else its first with room for a body (NpcWalk.choose). Empty when there is none.
-function NpcWalk.approaches(seat, cfg)
+function NpcWalk.approaches(seat, cfg, extra)
 	NpcWalk.stats.approaches += 1
 	local cf, size = seat.CFrame, seat.Size
 	local wide = 2 * cfg.AgentRadius
@@ -278,7 +282,7 @@ function NpcWalk.approaches(seat, cfg)
 		end
 		return p, if NpcWalk.clear(p, cfg, wide) then 2 else 1
 	end
-	local sides = {}
+	local sides = table.clone(extra or {})
 	for _, q in { { cf.LookVector, size.Z }, { cf.RightVector, size.X }, { -cf.RightVector, size.X }, { -cf.LookVector, size.Z } } do
 		local dir = flat(q[1])
 		if dir.Magnitude > 0 then
@@ -357,25 +361,48 @@ function NpcWalk.stepOff(npc, seat, point): boolean
 	return false
 end
 
--- Slide a sitter on seat from along its bench to seat to (facing the same way, SeatGroups.bench) over SlideTime: its
--- seat weld's seat side eased across, so it stays seated the whole way, then sat in to there. True when seated in to;
--- a sitter that leaves from on the way (its weld gone: a player jumping off) ends the slide there, false, and is not
--- sat in to.
-function NpcWalk.slide(npc, from, to): boolean
+-- Slide a sitter on seat from along its bench to seat to (SeatGroups.bench) over SlideTime, through path's seats
+-- (from to to, or to to from, both included; nil is straight from from to to): its seat weld's seat side eased along
+-- the seats' frames in turn (each relative to from: a straight bench's a shift, a curved one's a turn too) at an even
+-- pace by distance, so it stays seated the whole way and turns with a curved bench, then sat in to there. True when
+-- seated in to; a sitter that leaves from on the way (its weld gone: a player jumping off) ends the slide there,
+-- false, and is not sat in to.
+function NpcWalk.slide(npc, from, to, path): boolean
 	local weld = from:FindFirstChild("SeatWeld")
 	if npc.humanoid.SeatPart ~= from or not weld then
 		return false
 	end
 	local key = if weld.Part0 == from then "C0" else "C1"
 	local base = weld[key]
-	local shift = from.CFrame:PointToObjectSpace(to.Position)
+	local way = path or { from, to }
+	if way[1] ~= from then
+		way = table.clone(way)
+		for i = 1, #way // 2 do
+			way[i], way[#way + 1 - i] = way[#way + 1 - i], way[i]
+		end
+	end
+	-- each seat's frame relative to from, and the distance along the way to it
+	local frames, at = {}, { 0 }
+	for i, s in way do
+		frames[i] = from.CFrame:ToObjectSpace(s.CFrame)
+		if i > 1 then
+			at[i] = at[i - 1] + (s.Position - way[i - 1].Position).Magnitude
+		end
+	end
+	local total = at[#way]
 	local t0 = os.clock()
 	while true do
 		if npc.humanoid.SeatPart ~= from or weld.Parent == nil then
 			return false
 		end
 		local u = math.min((os.clock() - t0) / npc.cfg.SlideTime, 1)
-		weld[key] = CFrame.new(shift * (1 - math.cos(math.pi * u)) / 2) * base
+		local d = total * (1 - math.cos(math.pi * u)) / 2
+		local k = 1
+		while k < #way - 1 and at[k + 1] < d do
+			k += 1
+		end
+		local span = at[k + 1] - at[k]
+		weld[key] = frames[k]:Lerp(frames[k + 1], if span > 0 then (d - at[k]) / span else 1) * base
 		if u >= 1 then
 			break
 		end

@@ -3554,11 +3554,22 @@ do
 	d.SERVICE_RIM = d.DOWNLIGHT_RING -- a speaker grille's or diffuser's frame round its face: a downlight's ring
 end
 
+-- Brief 20: the bar lounge's horseshoe booths (Fitout.horseshoe; the plan's LOUNGE_BOOTH_* give the footprint).
+do
+	local d = Kit.Detail
+	d.HORSESHOE_FACET = Plan.SEAT_PITCH / 2 -- a horseshoe banquette's longest facet round its back's outer face: half a
+	                           -- seat pitch, so every seat's stretch of the curve turns in several facets and the
+	                           -- back reads as a curve, not a polygon, from the aisles round it
+	d.HORSESHOE_PIPING_R = d.BRASS_LINE_D -- the brass cord along a horseshoe's seat front, centred on the plinth's top
+	                           -- front edge: as proud of the front as a brass line. Round, as piping is, so its facets
+	                           -- meet as a foot rail's tubes do
+	d.HORSESHOE_END_T = d.BANQUETTE_BACK_FRAME -- the upholstered end pieces closing each end of the horseshoe: as
+	                           -- thick as the back frame they turn, so the back reads as wrapping round the end
+end
+
 -- 5c2 steps 7-9: the bar lounge, the UMBRA-door nook and the HWA extras (furniture-design.md §3.4-3.6).
 do
 	local d = Kit.Detail
-	d.LOUNGE_ARM_W = d.SOFA_ARM_W / 2 -- an HWA lounge chair's arms: half a sofa's, so its LOUNGE_SEAT_HALF square keeps
-	                           -- a seat wide enough to sit in (furniture-design §3.4: 0.5 or less at this size)
 	d.NOOK_WING_H = d.BOOTH_BACK_H -- a reading wing chair's back and wings: a booth back's, over a seated head
 	d.NOOK_SIDE_HALF = Plan.CLUB_TABLE_HALF - d.FLOOR_LAMP_BASE / 2 -- the nook's square side table: a club table's less
 	                           -- half a floor lamp's base, so the lamp stands between it and the wall inside the chairs' rect
