@@ -630,4 +630,19 @@ both rec; 6b2 goes to design1 in brief 23)
       - **Open** (open-area seating, side tables, standing tables): "anyone can access the ordering device."
         No places. Anyone within reach can order, the food is shared, and a server clears it after 3 min with
         nobody near.
-      - Which class each surface is: pending the inventory of every surface.
+      - Which class each surface is (the user's answers on the inventory of every surface, 2026-10-31):
+        - **Assigned:** every grill table: main dining (27), east wing (16), terrace (6), the platform
+          sobans (2), the private rooms (10 tables and the soban room), HWA open (2) and the communal
+          counter's 11 grill sections. Also the bar lounge's 7 semicircle horseshoe booths.
+        - **Open:** the 3 bar counters (glass bar, UMBRA, ECLIPSE's service bar; a tablet per 2 stools);
+          the window ledges with stools (a tablet every few stools); all of UMBRA (8 clusters, 6 banquette
+          tables, 3 booths); all of ECLIPSE (6 stool high tables, 3 standing tops, 8 banquette tables, 2
+          sunken-lounge coffee tables, 2 VIP rail counters, 2 VIP booths); the cabanas, the lawn game
+          table and the tea soban; the hall's 4 standing tables, the waiting lounge, the main lounge and
+          the nook and HWA side tables and low tables.
+        - **Bare ledges and rails with no seats** (ECLIPSE pit ledges, wall ledges and column rings, the
+          garden lean rails, HWA's column-wrap and cross ledges) get no device. You can set a carried
+          drink or plate down on them, and you order at a nearby tablet or bar.
+        - Inventory facts: Plan.luau and studio/build/Build/init.luau; the subagent's table, from the
+          director's session, 2026-10-31. Today only the grill kinds carry tablets (Kit.Food.Table.Kinds),
+          and builder4's 23-builder4 adds the TabletPlace anchors for bars and loungers.
