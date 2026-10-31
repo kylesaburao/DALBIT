@@ -95,15 +95,18 @@
 -- Event is true while it is on. The chat commands "/music hall skip", "/music eclipse pick dark techno" (a zone by
 -- key or label, a track by key or title), "/crowd busy", "/banner <text>" and "/event [on|off]" ("/event" alone flips
 -- it) go through the same request.
--- Event nights (Kit.Atmosphere.EventNights): every EventNights.tick seconds the server reads the night on the shared
--- clock (StaffRules.night: its number counted from CycleStart, so each server counts from its own start, and whether
--- it is dark, Kit.Atmosphere.Night's from key to its to key; a staff hold doesn't stop the count, which runs on the
--- clock beneath it) and takes StaffRules.nightEvent's step. At an event night's dusk the event mode goes on by itself
--- (the sky cue left as it is) or takes over a staff event already on, and the server publishes EventNights.Banner as
--- BannerText and BannerAt, as a staff banner (the text is Kit's own, so it isn't filtered); at its dawn the event
--- ends. While that event runs SkySync's EventNights.LockAttribute is true and the requests named in EventNights.Locks
--- (Crowd and Event) are refused (StaffRules.refused), dropped as any other refusal; the STAFF panel shows the lock
--- from the attribute and LockReason on its Panel (EventNights' LockAttribute and LockReason).
+-- Event nights (Kit.Atmosphere.EventNights): nights follow the sky (ReplicatedStorage.DalbitSky.NightCount). The
+-- server counts a night each time the sky goes from day to night (Kit.Atmosphere.Night's from key): the cycle running
+-- into it, a jump into it, or a hold's release into it; a hold stops the count, and a move within the night or the day
+-- counts none. Each server counts from its own start, and publishes the count and whether the sky is dark on SkySync
+-- (EventNights' CountAttribute and DarkAttribute), following it at each cue and every EventNights.tick seconds, when
+-- it also takes StaffRules.nightEvent's step on NightCount.night. At an event night's dusk the event mode goes on
+-- by itself (the sky cue left as it is) or takes over a staff event already on, and the server publishes
+-- EventNights.Banner as BannerText and BannerAt, as a staff banner (the text is Kit's own, so it isn't filtered). When
+-- the sky leaves that night (its dawn, or a jump into the day) the event ends; held in the night it goes on. While
+-- that event runs SkySync's EventNights.LockAttribute is true and the requests named in EventNights.Locks (Crowd and
+-- Event) are refused (StaffRules.refused), dropped as any other refusal; the STAFF panel shows the lock from the
+-- attribute and LockReason on its Panel (EventNights' LockAttribute and LockReason). Sky cues are never locked.
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
 -- Script at ServerScriptService.DalbitSky.Sky. Mirror of studio/sky/Sky.server.luau in the project folder.
@@ -122,6 +125,7 @@ local DalbitContext = ServerStorage:WaitForChild("DalbitContext")
 local CP = require(DalbitContext:WaitForChild("ContextPlan"))
 local Context = require(DalbitContext:WaitForChild("Context"))
 local rainLevel = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("RainLevel"))
+local NightCount = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("NightCount"))
 local StaffRules = require(script.Parent:WaitForChild("StaffRules"))
 
 local A = Kit.Atmosphere
@@ -200,6 +204,8 @@ assert(rainFrom + R.length.max + R.outS <= rainBy, "Kit.Atmosphere.Rain: the lon
 local EN = A.EventNights
 local dusk, dawn = keyAt[A.Night.from], keyAt[A.Night.to]
 assert(dusk and dawn and dusk < dawn, "Kit.Atmosphere.Night: its keys don't run forward within the cycle")
+-- the staff event's held sky is in the night, so an event night held there keeps going
+assert(NightCount.dark(keyAt[A.Event.sky], period, dusk, dawn), "Kit.Atmosphere.Event.sky: its key isn't in the night")
 
 -- ---------------------------------------------------------------- the world frames the sky clients need
 local origin = Kit.world(0, 0, 0)
@@ -514,6 +520,18 @@ local function position(now)
 	return holdAt or (now - start) % period
 end
 
+-- the night count (NightCount): the dusks the sky has passed since the start, and where it was last seen
+local nights, seen = 0, position(start)
+-- follow the sky to `now`, counting a dusk it passed, and publish the count and whether it is dark
+local function follow(now)
+	local at = position(now)
+	nights += NightCount.dusks(seen, at, period, dusk, dawn)
+	seen = at
+	put(EN.CountAttribute, nights)
+	put(EN.DarkAttribute, NightCount.dark(at, period, dusk, dawn))
+end
+follow(start)
+
 -- the sky cues: the Jumps (each a key), then the others
 local skyCues = {}
 for _, key in A.Jumps do
@@ -535,6 +553,7 @@ end
 
 local function apply(cue)
 	local now = workspace:GetServerTimeNow()
+	follow(now) -- the cycle's running up to the jump
 	local from = position(now)
 	if cue == A.Cues.cycle then
 		holdAt = nil
@@ -545,6 +564,7 @@ local function apply(cue)
 	put("HoldAt", holdAt)
 	put("CueFrom", from)
 	put("CueAt", now)
+	follow(now) -- the jump
 end
 
 -- ---------------------------------------------------------------- the showers
@@ -944,9 +964,11 @@ local nightBanner = StaffRules.banner(EN.Banner, B.Max)
 assert(nightBanner == EN.Banner, "Kit.Atmosphere.EventNights.Banner: not one line of at most Banner.Max characters")
 
 -- the clock's step, every EventNights.tick seconds
-local function nights()
-	local night = StaffRules.night(workspace:GetServerTimeNow() - start, period, dusk, dawn, EN.Cadence)
-	local state, new, dusked = StaffRules.nightEvent(night, mode, inForce(), E, Kit.Sound.Party, A.Cues.cycle)
+local function nightStep()
+	local now = workspace:GetServerTimeNow()
+	follow(now)
+	local night = NightCount.night(nights, position(now), period, dusk, dawn, EN.Cadence)
+	local state, new, dusked = StaffRules.nightEvent(night, mode, inForce(), E, Kit.Sound.Party)
 	if state or new ~= mode then
 		step(state, new)
 	end
@@ -956,7 +978,7 @@ local function nights()
 end
 task.spawn(function()
 	while config.Parent do
-		nights()
+		nightStep()
 		task.wait(EN.tick)
 	end
 end)
