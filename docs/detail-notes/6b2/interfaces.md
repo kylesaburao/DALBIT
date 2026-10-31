@@ -1,0 +1,32 @@
+# 6b2 interfaces with 6b1 (agreed with builder2, 2026-10-31)
+
+builder2 owns these names (b2-food until 6b1 stage A lands; then the README). 6b2 stubs
+against them in its offline tests.
+
+1. Tablets. Every tablet (FoodModels.tablet) carries the attribute Place, a key of
+   Kit.Food.Menu.Places: Grill, Trench, GlassBar, Umbra, Eclipse, Cart, Jeongja. Grill
+   tablets also carry GrillKey. builder2's runtime adds the prompt and opens the MENU panel
+   filtered by the tablet's Place. 6b2 places the GlassBar, Umbra, Eclipse, Cart and Jeongja
+   tablets.
+2. Place filter (30). MenuData items carry a `places` set; the keys and their rules live in
+   Kit.Food.Menu.Places; builder2's B2 menu module writes them. UMBRA OLD FASHIONED is Umbra
+   only, PINE CLOUD TEA SET Jeongja only.
+3. Seat delivery (19, 24). A Kitchen ticket's target is a table (GrillKey) or a seat (the
+   Seat's full name as its key). Each item routes to a maker lane: "Kitchen", or
+   "Bar:<Place>" for that bar's drinks; a bar lane posts a Bartender job (a new role in the
+   job-role table) at that bar, and its Carry goes to the seat. Kitchen (builder2) adds it;
+   6b2 builds the bartenders' posts, the cart's post and their roster entries, and gives
+   builder2 each bar's post and pickup point.
+4. 181 delivery (27). A 181 ticket's lift stage is a Lift job a server takes and rides with;
+   LiftRide["181"] the fallback. Depends on builder3's service car taking an NPC rider ticket
+   (agree with builder3; its car's floors are a list from Kit.Lifts.Service).
+5. Toast (e, 73). ServerScriptService.DalbitFood.Toast: Toast.start(origin, members, opts
+   {anim, clink}) -> handle. origin a Player or an NPC model; members characters, or a set
+   of Seats whose occupants holding a glass join. One cue time, everyone plays Toast on it,
+   one clink at the members' centre. The champagne tower's pour calls it with the VIP
+   booth's Seats; celebrities toasting (57, 72) call it too.
+6. Held items. Attributes on the character model: HeldItem (the menu item key, or absent),
+   HeldKind ("Glass", "Bottle", "Food", or "Card" for the photocards) and SipAt (the server
+   time of the last sip or bite; its change interrupts the dance move). The held model is
+   welded under the character as a Model named "Held".
+7. Animations: 6b2's in studio/anim/out/Celeb, 6b1's in Food.
