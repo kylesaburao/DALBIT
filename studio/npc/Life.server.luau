@@ -2164,14 +2164,16 @@ Food.jobGroup = function(job)
 	return (job.ticket and Food.ticketGroup[job.ticket]) or visitGroup[job.party]
 end
 
+-- a server's walk for its state's goal; every one halts (walkWant's halt) once a newer want replaces it, which happens
+-- only when the server's state changes, so a server turning for a bill (Staff's preemption) leaves its walk at once
 local function serverWant(s, goal)
 	if goal == "Pickup" then
-		return { kind = "Walk", points = { s.pickup }, reach = C.SpotReach, what = "Pickup" }
+		return { kind = "Walk", points = { s.pickup }, reach = C.SpotReach, what = "Pickup", halt = true }
 	elseif goal == "Post" then
 		return { kind = "Walk", points = { s.post.at }, reach = C.SpotReach, reset = true, face = s.post.face,
-			what = "Post" }
+			what = "Post", halt = true }
 	elseif goal == "Lift" then
-		return { kind = "Walk", points = { Food.liftLoad() }, reach = C.SpotReach, what = "Lift" }
+		return { kind = "Walk", points = { Food.liftLoad() }, reach = C.SpotReach, what = "Lift", halt = true }
 	end
 	-- the table, the job's party's or the visited one: behind its seats (ServeGap past each back edge, where a body
 	-- fits: NpcWalk.floorBy and clear), by turns with the seats' own approaches (a wall-backed booth or bench has no
@@ -2215,7 +2217,7 @@ local function serverWant(s, goal)
 		table.insert(points, p)
 	end
 	return { kind = "Walk", points = points, reach = C.SitReach, to = group and group.venue,
-		face = group and group.centre, what = "Table" }
+		face = group and group.centre, what = "Table", halt = true }
 end
 
 -- the animation over a server's walk or stand: the tray from the pickup to the table, the tablet while acting
