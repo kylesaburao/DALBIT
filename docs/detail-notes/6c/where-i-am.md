@@ -85,3 +85,8 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
 - 6c2 split (the director, brief 29, e5a3757e): party seating and private-room booking (decisions 32-33) are builder1's.
   The rest of 6c2 stays mine. builder1 will ask me for one hook: a party's TABLE FOR N request shown on the player
   host's tablet while a host is on shift.
+- Brief 24 items 3-8: merged to main at 43039c6e (DECISIONS 24-3 to 24-8). A follow-up after 6c1: house guests can't
+  leave the G lift landing for the street exit (street noPath and stuck, maybe the TestPlace5 setup).
+- 6c1: bdbd9108 (main merged) sent to the director to move TestPlace5. Next is 6c1's Studio run. TestPlace5's console
+  says DataStore access isn't allowed, so the run tests the saving-off path. Don't change place settings for it.
+
