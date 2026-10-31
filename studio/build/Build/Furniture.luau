@@ -21,10 +21,13 @@ local koreanChair -- defined below, after the cushion it reuses
 -- zFloor: seat (a Seat) with its top at zSeat, back up to zBackTop, base under the seat; all in
 -- `finish` (default Oak). kind (phase 5c2; default the 3-part chair above): "korean" or "korean_arm",
 -- the Korean modern chair (A1, A2) with finishes f (see koreanChair below); `finish` is then unused.
-function Furniture.chair(parent, name, cx, cy, yaw, zFloor, zSeat, zBackTop, finish, kind, f)
+-- opts.seat = false: the seat is a plain part, not a Seat (a chair a booster stands on: the booster's is the place's
+-- one Seat).
+function Furniture.chair(parent, name, cx, cy, yaw, zFloor, zSeat, zBackTop, finish, kind, f, opts)
+	local seated = not (opts and opts.seat == false)
 	if kind == "korean" or kind == "korean_arm" then
 		local m = model(parent, name)
-		koreanChair(m, cx, cy, yaw, zFloor, zSeat, zBackTop, f, kind == "korean_arm")
+		koreanChair(m, cx, cy, yaw, zFloor, zSeat, zBackTop, f, kind == "korean_arm", seated)
 		return m
 	end
 	finish = finish or P.Oak
@@ -39,7 +42,7 @@ function Furniture.chair(parent, name, cx, cy, yaw, zFloor, zSeat, zBackTop, fin
 	local backAt = -(depth - D.BACK_T) / 2
 	local baseAt = -depth / 2 + D.BACK_T + baseD / 2
 	Kit.boxAt(m, "Seat", cx + fx * seatAt, cy + fy * seatAt, zSeat - D.SEAT_T / 2, w, seatD, D.SEAT_T, yaw, finish,
-		{ className = "Seat" })
+		seated and { className = "Seat" } or nil)
 	Kit.boxAt(m, "Back", cx + fx * backAt, cy + fy * backAt, (zFloor + zBackTop) / 2, w, D.BACK_T, zBackTop - zFloor,
 		yaw, finish)
 	Kit.boxAt(m, "Base", cx + fx * baseAt, cy + fy * baseAt, (zFloor + zSeatLow) / 2, w - 2 * D.BASE_INSET, baseD,
@@ -169,8 +172,8 @@ Furniture.wearPanel = wearPanel
 -- rail curved back through CREST_ARC of a turn in CREST_SEGS mitred pieces, inside the chair's depth. With arms:
 -- an arm post on each front leg, an arm back to the stile and a padded cap. Finishes f: frame, seat, piping,
 -- trim (sabots), joinery (the tenon ends; none without it), wear (the A6 panel; none without it). About 48 parts
--- (54 with arms).
-function koreanChair(m, cx, cy, yaw, zFloor, zSeat, zBackTop, f, arms)
+-- (54 with arms). seated false: the seat cushion's top panel is a plain part (Furniture.chair's opts.seat).
+function koreanChair(m, cx, cy, yaw, zFloor, zSeat, zBackTop, f, arms, seated)
 	local w, depth = Plan.CHAIR_W, Plan.CHAIR_DEPTH
 	local leg, foot = D.STOOL_LEG, D.STOOL_LEG_FOOT
 	local au = w / 2 - D.STOOL_LEG_INSET - leg / 2 -- the legs' centres across the chair
@@ -237,7 +240,7 @@ function koreanChair(m, cx, cy, yaw, zFloor, zSeat, zBackTop, f, arms)
 	-- the seat cushion (its top panel the Seat) from the stiles' front faces to the front legs' front faces
 	local sx, sy = 2 * au + leg, vf - vb
 	x, y = at(0, leg / 2)
-	cushion(m, x, y, yaw, sx, sy, zc, zSeat, f, true)
+	cushion(m, x, y, yaw, sx, sy, zc, zSeat, f, seated ~= false)
 	if f.wear then
 		wearPanel(m, x, y, yaw, sx, sy, zSeat, f.wear)
 	end

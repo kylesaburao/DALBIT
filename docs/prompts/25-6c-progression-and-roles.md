@@ -55,3 +55,27 @@ Rules
 - Record in DECISIONS (source: 6c-design.md and this brief), README current, report
   (docs/ops/merge-and-record.md, "The report").
 ```
+
+Answers (2026-10-31)
+1. The edge discs (the user: "Fold EVENTS into MOON"; builder5 found that staff's seventh disc
+   spills into a second column on an 844x390 phone). The EVENTS disc goes away. Its panel becomes
+   the MOON panel's EVENTS tab, after SHOP, OWNED, ALBUM and STATS, with the same content and
+   Kit.Events values. The MOON disc's ring takes over the EVENTS ring's job: it breathes while an
+   event is on, and holds lit and still with REDUCE MOTION. The edge column, from the bottom, is
+   SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO. That is five discs for players and six for staff,
+   one column on every screen. Update rules.md's disc line, README sections 29 and 30, and the
+   edge and events tests.
+2. EventsHud (the user, 2026-10-31, an exception to the no-disconnects rule: "delete and I will
+   reconnect"): at 6c1's merge, delete studio/player/client/EventsHud.client.luau and its
+   EventsHud.meta.json. EventsRules stays as the tab's rules. Before merging, builder5 tells
+   the director. The director then restarts 34872 right after the merge and asks the user to
+   reconnect MOONLIGHT. The test-place checkouts can't fast-forward past a delete, so the
+   director handles them at the same time.
+3. STAFF and the shop (the user, 2026-10-31: "users with STAFF access should be able to use all
+   shop items without buying"): a player with STAFF access (the admin STAFF panel's grant, not
+   clocked-in shift roles) can equip and use every catalogue item for free while they have
+   access: wearables, table flair, the 10 moves and emotes, and bought titles. Nothing is
+   undimmed in DANCE or the emote wheel. These items are not written to their profile as owned,
+   and no MOON is spent, so revoking STAFF takes them away again. Earned things stay earned
+   (UMBRA's title, celebrity cards and the album). GIFT still costs the giver MOON, so staff
+   can't mint free gifts.

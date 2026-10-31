@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Dalbit animations: the one source of truth for the 23 club animations (phase 6e and
 brief 18 item 16), the 32 DJ gear animations (brief 18 item 52, DJ_ANIMATIONS), the 11
-restaurant NPC animations (phase 6a, "the 6a set" below) and the 15 food animations (phase 6b1,
-FOOD_ANIMATIONS).
+restaurant NPC animations (phase 6a, "the 6a set" below), the 15 food animations (phase 6b1,
+FOOD_ANIMATIONS), the 10 Celeb set animations (phase 6b2, CELEB_ANIMATIONS) and the 10 shop moves and
+emotes (phase 6c, SHOP: six dances in ANIMATIONS and four once-off emotes, SHOP_EMOTES).
 
 Run:  python3 studio/anim/build_anims.py
 It checks every animation (see `check`) and writes studio/anim/out/<Name>.rbxmx (the brief 18
 item 16 dances, HARDSTYLE, in out/Hardstyle: Rojo maps that folder to ServerStorage.DalbitAnims.Hardstyle;
-the DJ gear set in out/DJ; the 6b1 food set in out/Food; a FILE_NAMES animation under its uploaded name), each file one KeyframeSequence for an
+the DJ gear set in out/DJ; the 6b1 food set in out/Food; the 6b2 Celeb set in out/Celeb; the 6c shop set in
+out/Shop; a FILE_NAMES animation under its uploaded name), each file one KeyframeSequence for an
 R15 rig; studio/club/client/DanceBeats.luau, each club animation's (and DJ gear loop's) loop length, beats and beat
 phase (see BEATS, DJ_BEATS); and studio/club/client/DjGearTimes.luau, each DJ gear animation's length and hit. Generated files are
 never hand-edited; change the data here and re-run.
@@ -55,6 +57,8 @@ OUT_DIR = os.path.join(HERE, "out")
 HARDSTYLE_DIR = os.path.join(OUT_DIR, "Hardstyle")   # the brief 18 item 16 dances (HARDSTYLE)
 DJ_DIR = os.path.join(OUT_DIR, "DJ")                 # the brief 18 item 52 gear animations (DJ_ANIMATIONS)
 FOOD_DIR = os.path.join(OUT_DIR, "Food")             # the phase 6b1 food animations (FOOD_ANIMATIONS)
+CELEB_DIR = os.path.join(OUT_DIR, "Celeb")           # the phase 6b2 Celeb set (CELEB_ANIMATIONS; the user named the folder)
+SHOP_DIR = os.path.join(OUT_DIR, "Shop")             # the phase 6c shop's moves and emotes (SHOP)
 
 FPS = 60  # Animation Editor frame rate; every keyframe time sits on a frame.
 
@@ -788,6 +792,280 @@ def liquid():
     return 4 * BEAT, True, [at(k) for k in range(keys + 1)]
 
 
+# ---------------------------------------------------------------- phase 6c: the shop's moves and emotes
+# Bought in the MOON shop (6c decision 25): six dances on the club's beat (in ANIMATIONS and BEATS, like the club
+# moves) and four once-off emotes (SHOP_EMOTES). All key the whole body. Written to SHOP_DIR.
+HEEL_PIVOT = 18    # HeelTurn: the toes' lift as the feet pivot on their heels (degrees)
+
+
+def aim(upper, fore=None, wrist=0.0, bend=(0.0, 0.0, -1.0)):
+    """The arm() spec whose upper arm points along `upper` and forearm along `fore` (directions in the
+    UpperTorso's frame for the right arm: +x out to the side, +y up, -z forward; the left arm mirrors it).
+    fore None keeps the arm straight, its elbow's bend plane turned toward `bend`. For the right-angle
+    shapes (tutting's, a fist up from a level upper arm) where arm()'s angles are hard to read."""
+    u = scale(upper, 1 / norm(upper))
+    f = u if fore is None else scale(fore, 1 / norm(fore))
+    perp = sub(f, scale(u, dot(f, u)))
+    if norm(perp) < 1e-6:
+        perp = sub(bend, scale(u, dot(bend, u)))
+    b = scale(perp, 1 / norm(perp))
+    ey, ez = scale(u, -1), scale(b, -1)   # the upper arm hangs along its -y and its forearm bends toward its -z
+    ex = cross(ey, ez)
+    m = tuple(tuple((ex, ey, ez)[j][i] for j in range(3)) for i in range(3))
+    out = math.degrees(math.asin(max(-1.0, min(1.0, -m[0][1]))))
+    if abs(m[0][1]) > 1 - 1e-9:   # the arm straight out to the side: the flex and the turn about it coincide
+        flex, turn = math.degrees(math.atan2(-m[1][2], m[2][2])), 0.0
+    else:
+        flex, turn = math.degrees(math.atan2(m[2][1], m[1][1])), math.degrees(math.atan2(m[0][2], m[0][0]))
+    return arm(flex, out, -turn, math.degrees(math.acos(max(-1.0, min(1.0, dot(u, f))))), wrist)
+
+
+HAND_ON_HIP = aim((1.4, -0.3, 0.3), (-0.3, -1, 0.3))   # the elbow out to the side, the hand on the hip's side
+
+
+def hardstyle_kick():
+    """The hardstyle kick: on the beat one leg kicks out in front, high and nearly straight with the toe up,
+    the body leaning back over the bent standing leg and the opposite fist punching up; on the and that foot
+    stamps down under the body as the other knee comes up, chambered, both fists drawn in. Right, then left."""
+    kick, chamber = (0.0, 1.0, -1.55), (0.0, 0.65, -0.25)
+    punch, back, drawn = arm(150, 18, 0, 15), arm(-20, 14, 0, 55), arm(45, 16, 0, 100)
+
+    def out(t, s):  # s = +1 the right leg kicks, the left fist punches
+        k = (s * 0.05, kick[1], kick[2])
+        return frame(t, root=(-0.05 * s, -0.32, 0.12), root_rot=(7, 4 * s, 0), waist=(4, 0, 2 * s), neck=(-10, 0, 0),
+                     lfoot=k if s < 0 else ZERO, rfoot=k if s > 0 else ZERO, lpitch=25 if s < 0 else 0,
+                     rpitch=25 if s > 0 else 0, left=punch if s > 0 else back, right=punch if s < 0 else back)
+
+    def switch(t, s):  # s = +1 the right foot stamps down, the left knee comes up
+        return frame(t, root=(0.04 * s, -0.12, 0), waist=(-6, 0, 0), neck=(-4, 0, 0),
+                     lfoot=chamber if s > 0 else ZERO, rfoot=chamber if s < 0 else ZERO, left=drawn, right=drawn)
+    return 2 * BEAT, True, [out(0, 1), switch(EIGHTH, 1), out(BEAT, -1), switch(3 * EIGHTH, -1), out(2 * BEAT, 1)]
+
+
+def shuffle_kick():
+    """The shuffle's kick: on the beat one foot flicks out low and diagonally forward with the toe pointed while
+    the standing foot swivels heel out under it; on the and the kicking foot snaps home and the other lifts a
+    little, ready. The fists pump bent in front of the chest, the one against the kick driving across, the
+    hips turning with it."""
+    flick, ready = (0.4, 0.4, -0.6), (0.0, 0.3, 0.05)
+    swivel = 25   # the standing foot's heel turned out (degrees)
+
+    def kick(t, s):  # s = +1 the right foot kicks
+        f = (s * flick[0], flick[1], flick[2])
+        across, open_ = arm(55, 4, -35, 95), arm(15, 22, 10, 85)
+        return frame(t, root=(-0.06 * s, -0.3, 0), root_rot=(0, -10 * s, 0), waist=(-8, 6 * s, 0), neck=(-8, 4 * s, 0),
+                     lfoot=f if s < 0 else ZERO, rfoot=f if s > 0 else ZERO,
+                     lpitch=-30 if s < 0 else 0, rpitch=-30 if s > 0 else 0,
+                     lturn=-swivel if s > 0 else 0, rturn=swivel if s < 0 else 0,
+                     left=across if s > 0 else open_, right=across if s < 0 else open_)
+
+    def home(t, s):  # s = +1 the right foot kicked and comes home; the left lifts
+        r = (-s * ready[0], ready[1], ready[2])
+        return frame(t, root=(0.04 * s, -0.12, 0), waist=(-5, 0, 0), neck=(-2, 0, 0),
+                     lfoot=r if s > 0 else ZERO, rfoot=r if s < 0 else ZERO,
+                     left=arm(30, 14, 0, 90), right=arm(30, 14, 0, 90))
+    return 2 * BEAT, True, [kick(0, 1), home(EIGHTH, 1), kick(BEAT, -1), home(3 * EIGHTH, -1), kick(2 * BEAT, 1)]
+
+
+def tutting():
+    """Tutting: the arms snap into right-angle shapes on each beat and hold them till the and, then slide on
+    to the next: a stacked box (both forearms level across the chest, one above the other), an L (one upper
+    arm out level with its forearm straight up, the other forearm pointing forward), a frame (both forearms
+    upright in front of the shoulders, hands bent forward) and a zigzag (both upper arms out level, the right
+    forearm up and the left down, which swings out in front on the last and). The knees give on each hit, the
+    head tilting square to the shape."""
+    shapes = (
+        dict(right=aim((0.6, -0.45, -1), (-1, 0, -0.4)), left=aim((0.6, -1.6, -1), (-1, 0, -0.4)), neck=(-6, 0, 0)),
+        dict(right=aim((1, 0, -0.3), (0, 1, 0), wrist=60), left=aim((0.15, -1, -0.1), (0, 0, -1), wrist=-50),
+             neck=(0, -12, 0), waist=(0, -6, 0)),
+        dict(right=aim((0.15, -0.15, -1), (0, 1, 0), wrist=70), left=aim((0.15, -0.15, -1), (0, 1, 0), wrist=70),
+             neck=(4, 0, 0)),
+        dict(right=aim((1, 0.05, -0.25), (0, 1, 0), wrist=60), left=aim((1, 0.05, -0.25), (0, -1, 0), wrist=60),
+             neck=(0, 0, -10), waist=(0, 0, -4)),
+    )
+
+    def hit(t, k, y):
+        return frame(t, root=(0, y, 0), **shapes[k % len(shapes)])
+    keys = []
+    for k in range(3):
+        keys += [hit(k * BEAT, k, -0.28), hit(k * BEAT + EIGHTH, k, -0.14)]
+    # the zigzag's lowered forearm swings out in front on its way back to the box, clear of the belly
+    via = frame(7 * EIGHTH, root=(0, -0.14, 0), **dict(shapes[3], left=aim((0.8, -0.5, -1), (0, -0.3, -1), wrist=30)))
+    return 4 * BEAT, True, keys + [hit(3 * BEAT, 3, -0.28), via, hit(4 * BEAT, 0, -0.28)]
+
+
+def waacking():
+    """Waacking: the arms whip up and fold behind the shoulders, one then the other, landing on each beat: the
+    right flung straight up; the right folding back over its shoulder (elbow high) as the left rises in front,
+    then the right whipped straight down and out with the left flung up; both thrown out on a diagonal with the
+    wrists flicked; the right folding back again, and the pose, the right arm up and the left hand on the hip.
+    The hips pop toward the arm that is down and the chin lifts with each throw."""
+    hip = HAND_ON_HIP
+    up = aim((0.15, 1, -0.1), bend=(0, 0, 1), wrist=30)            # straight up, the arm's block outside the head
+    folded = aim((0.7, 1, -0.1), (0.2, -1, 0.5), wrist=-20)        # elbow high, the hand dropped behind the shoulder
+    rising = aim((0.8, -0.3, -0.6), (-0.3, 0.9, -0.3), wrist=10)   # the forearm coming up in front
+    return 4 * BEAT, True, [
+        frame(0, root=(-0.1, -0.3, 0), root_rot=(0, 0, 4), waist=(2, 6, -4), neck=(8, 0, 0), right=up, left=hip),
+        frame(EIGHTH, root=(0, -0.14, 0), right=folded, left=rising),
+        frame(BEAT, root=(0.1, -0.3, 0), root_rot=(0, 0, -4), waist=(2, -6, 4), neck=(8, 0, 0),
+              right=aim((1, -0.9, -0.2), wrist=20), left=up),
+        frame(3 * EIGHTH, root=(0, -0.14, 0), right=rising, left=folded),
+        frame(2 * BEAT, root=(-0.08, -0.32, 0), root_rot=(0, -6, 3), waist=(4, -8, -4), neck=(10, -20, 0),
+              right=aim((0.7, 1.2, -0.3), bend=(0, 0, 1), wrist=40), left=aim((1, -1.1, -0.3), wrist=40)),
+        frame(5 * EIGHTH, root=(0, -0.14, 0), right=folded, left=hip),
+        frame(3 * BEAT, root=(-0.12, -0.3, 0), root_rot=(0, 0, 5), waist=(4, 10, -5), neck=(14, 12, 0),
+              right=aim((0.15, 1, -0.12), bend=(0, 0, 1), wrist=60), left=hip),
+        frame(7 * EIGHTH, root=(-0.05, -0.14, 0), waist=(0, 4, 0), neck=(2, 0, 0), right=rising, left=hip),
+        frame(4 * BEAT, root=(-0.1, -0.3, 0), root_rot=(0, 0, 4), waist=(2, 6, -4), neck=(8, 0, 0), right=up, left=hip),
+    ]
+
+
+def heel_turn():
+    """Heel turn: from a landing on the beat, the toes lift and the body turns a full circle to its left on
+    both heels over two beats, fists tucked at the chest, and lands facing front with the arms flung open low;
+    then the right heel taps out in front, toe up, on the fourth beat, and comes home."""
+    lift = FOOT_HALF * math.sin(math.radians(HEEL_PIVOT)) + 0.03   # the ankles rise so each heel stays on the floor
+    toes_up = (0.0, lift, 0.0)
+    tap = (0.05, FOOT_HALF * math.sin(math.radians(30)) + 0.12, -0.65)
+    opened, tucked = arm(25, 40, 0, 12), arm(45, 16, -20, 115)
+
+    def land(t, yaw):
+        return frame(t, root=(0, -0.3, 0), root_rot=(0, yaw, 0), feet_yaw=yaw, waist=(-4, 0, 0), neck=(-8, 0, 0),
+                     left=opened, right=opened)
+
+    def pivot(t, yaw):
+        return frame(t, root=(0, -0.02, 0), root_rot=(0, yaw, 0), feet_yaw=yaw, waist=(3, 0, 0), neck=(4, 0, 0),
+                     lfoot=toes_up, rfoot=toes_up, lpitch=HEEL_PIVOT, rpitch=HEEL_PIVOT, left=tucked, right=tucked,
+                     root_ease="Linear")
+    return 4 * BEAT, True, [
+        land(0, 0), pivot(EIGHTH, 90), pivot(BEAT, 180), pivot(3 * EIGHTH, 270), land(2 * BEAT, 360),
+        frame(5 * EIGHTH, root=(0, -0.1, 0), root_rot=(0, 360, 0), feet_yaw=360, left=arm(20, 25, 0, 40),
+              right=arm(20, 25, 0, 40)),
+        frame(3 * BEAT, root=(-0.05, -0.32, 0.08), root_rot=(4, 360, 0), feet_yaw=360, waist=(-6, 8, 0), neck=(-14, 8, 0),
+              rfoot=tap, rpitch=30, left=arm(15, 30, 0, 30), right=arm(50, 12, 0, 5)),
+        frame(7 * EIGHTH, root=(0, -0.1, 0), root_rot=(0, 360, 0), feet_yaw=360, left=arm(20, 30, 0, 25),
+              right=arm(20, 30, 0, 25)),
+        land(4 * BEAT, 360),
+    ]
+
+
+def steel_stomp():
+    """Point choreography for a four-count, sharp and square, every hit on a beat and held to its and, in a
+    wide stance: 1 a drop with both straight arms slamming the fists down in front, the head down; 2 the
+    right fist punched up on a diagonal, the left hand on the hip, the chin up; 3 the left foot stomps (its
+    knee up on the and before) with both arms in goalposts; 4 the right arm points out and down at the crowd,
+    the chest turned to it, the left hand on the hip."""
+    wide = 0.4
+    lw, rw = (-wide, 0.0, 0.0), (wide, 0.0, 0.0)
+    hip = HAND_ON_HIP
+    slam = aim((-0.1, -1, -0.7))   # straight arms, the fists driven down in front of the thighs
+    goal = aim((1, 0, -0.25), (0, 1, 0))
+
+    def pose(t, y, **k):
+        k.setdefault("lfoot", lw)
+        k.setdefault("rfoot", rw)
+        return frame(t, root=(0.0, y, 0.0), **k)
+    one = dict(waist=(-12, 0, 0), neck=(-20, 0, 0), left=slam, right=slam)
+    two = dict(waist=(6, 0, 0), neck=(10, -10, 0), right=aim((0.8, 1.3, -0.4), bend=(0, 0, 1)), left=hip)
+    three = dict(waist=(0, 0, 0), neck=(0, 0, 0), left=goal, right=goal)
+    four = dict(root_rot=(0, -12, 0), waist=(-4, -10, 0), neck=(-12, -10, 0), right=arm(65, 18, 0, 0), left=hip)
+    knee = (-wide, 0.6, -0.3)
+    return 4 * BEAT, True, [
+        pose(0, -0.45, **one), pose(EIGHTH, -0.28, **one),
+        pose(BEAT, -0.32, **two), pose(3 * EIGHTH, -0.16, **dict(two, lfoot=knee)),
+        pose(2 * BEAT, -0.45, **three), pose(5 * EIGHTH, -0.25, **three),
+        pose(3 * BEAT, -0.36, **four), pose(7 * EIGHTH, -0.2, **four),
+        pose(4 * BEAT, -0.45, **one),
+    ]
+
+
+def finger_heart():
+    """Emote: the Korean finger heart. The right hand comes up in front of the right shoulder at chin height,
+    wrist bent so the thumb and forefinger face out, the head tilted toward it; it pops out toward the viewer
+    twice with a little knee bounce, holds, and drops."""
+    near = Reach("waist", (0.8, 1.8, -1.2), arm(70, 10, 0, 110), wrist=-25, pole=(0.15, -0.55, -0.1))
+    far = Reach("waist", (0.75, 1.95, -1.6), arm(85, 10, 0, 80), wrist=-25, pole=(0.15, -0.55, -0.1))
+    tilt = dict(waist=(0, 4, -4), neck=(4, 6, -14))
+    return 2.4, False, [
+        frame(0.0),
+        frame(0.4, root=(0, -0.12, 0), right=near, **tilt),
+        frame(0.7, root=(0, -0.26, 0), right=far, waist=(-2, 6, -6), neck=(2, 8, -18)),
+        frame(1.0, root=(0, -0.12, 0), right=near, **tilt),
+        frame(1.3, root=(0, -0.26, 0), right=far, waist=(-2, 6, -6), neck=(2, 8, -18)),
+        frame(1.9, root=(0, -0.14, 0), right=far, waist=(0, 6, -6), neck=(4, 8, -16)),
+        frame(2.15, root=(0, -0.12, 0), right=arm(45, 18, 0, 55), waist=(0, 2, -2), neck=(0, 2, -4)),
+        frame(2.4),
+    ]
+
+
+def cap_flick():
+    """Emote: flicking the twisted cap off a soju bottle. The left fist brings the bottle up in front of the
+    chest and the right hand comes to its cap, the head bent over to aim; the right wrist cocks back, holds a
+    moment, and snaps through past the cap; the head and chest come up watching it fly, then the right fist
+    pumps beside the head."""
+    bottle = Reach("waist", (-0.3, 0.95, -1.15), arm(45, 5, 0, 95), pole=(0.1, -0.6, -0.2))
+    cap = Reach("waist", (0.35, 1.45, -1.2), arm(60, 5, -20, 110), wrist=-10, pole=(0.25, -0.6, -0.1))
+    cocked = Reach("waist", (0.55, 1.5, -1.1), arm(60, 8, -10, 110), wrist=-45, pole=(0.25, -0.6, -0.1))
+    flicked = Reach("waist", (-0.1, 1.6, -1.35), arm(70, 5, -30, 95), wrist=40, pole=(0.25, -0.6, -0.1))
+    aim_ = dict(waist=(-10, 4, 0), neck=(-22, 6, 0))
+    return 2.6, False, [
+        frame(0.0),
+        frame(0.45, root=(0, -0.14, 0), left=bottle, right=cap, **aim_),
+        frame(0.85, root=(0, -0.16, 0), left=bottle, right=cocked, waist=(-12, 4, 0), neck=(-24, 6, 0)),
+        frame(1.05, root=(0, -0.18, 0), left=bottle, right=cocked, waist=(-13, 4, 0), neck=(-25, 6, 0)),
+        frame(1.15, root=(0, -0.16, 0), left=bottle, right=flicked, waist=(-8, 2, 0), neck=(-10, 4, 0)),
+        frame(1.5, root=(0, -0.1, 0), left=bottle, right=arm(120, 15, 0, 40, wrist=30), waist=(4, -4, 0),
+              neck=(18, -8, 0)),
+        frame(1.95, root=(0, -0.3, 0), left=arm(35, 10, 0, 80), right=arm(150, 18, 0, 85), waist=(-2, 0, 2),
+              neck=(-6, 0, 0)),
+        frame(2.6),
+    ]
+
+
+def deep_bow():
+    """Emote: a deep, respectful bow to ninety degrees, from the hips with the back straight, distinct from the
+    host's short greeting (Bow). The body straightens first, arms straight at the sides; it folds forward, the
+    hips going back over the heels and the hands sliding down the front of the thighs; holds a long moment
+    with the eyes to the floor; and rises slowly."""
+    tall = arm(0, 4, 0, 4)
+    return 3.4, False, [
+        frame(0.0),
+        frame(0.4, root=(0, -0.04, 0), left=tall, right=tall, neck=(2, 0, 0)),
+        frame(1.2, root=(0, -0.12, 0.42), root_rot=(-52, 0, 0), waist=(-38, 0, 0), neck=(-6, 0, 0),
+              left=arm(62, 2, 0, 8), right=arm(62, 2, 0, 8)),
+        frame(2.2, root=(0, -0.12, 0.42), root_rot=(-52, 0, 0), waist=(-38, 0, 0), neck=(-8, 0, 0),
+              left=arm(62, 2, 0, 8), right=arm(62, 2, 0, 8)),
+        frame(2.9, root=(0, -0.08, 0.06), root_rot=(-6, 0, 0), waist=(-4, 0, 0), neck=(-2, 0, 0), left=tall, right=tall),
+        frame(3.4),
+    ]
+
+
+def cheers_to_all():
+    """Emote: a glass raised to everyone around. The right hand lifts a glass high, the left arm opening out;
+    the body turns a full circle to its left in small steps, a foot lifting between each quarter, the glass
+    pumping toward each side in turn; facing front again, the glass comes to the lips for a drink and down."""
+    glass, pumped, opened = arm(150, 20, 0, 45, wrist=-10), arm(162, 22, 0, 30, wrist=-10), arm(45, 38, 0, 35)
+    lifted = (0.0, 0.25, 0.0)
+    keys = [frame(0.0),
+            frame(0.5, root=(0, -0.12, 0), neck=(8, 0, 0), right=glass, left=opened),
+            frame(0.8, root=(0, -0.28, 0), neck=(4, 0, 0), right=pumped, left=opened)]
+    for q in range(1, 9):   # each eighth of the turn: a step on the odd ones, the glass pumped on the quarters
+        yaw, t = 45 * q, 0.8 + 0.4 * q
+        if q % 2:
+            foot = dict(lfoot=lifted) if q % 4 == 1 else dict(rfoot=lifted)
+            keys.append(frame(t, root=(0, -0.1, 0), root_rot=(0, yaw, 0), feet_yaw=yaw, neck=(6, 0, 0),
+                              right=glass, left=opened, **foot))
+        else:
+            keys.append(frame(t, root=(0, -0.28, 0), root_rot=(0, yaw, 0), feet_yaw=yaw, neck=(4, 0, 0),
+                              right=pumped, left=opened))
+    sip = Reach("neck", GLASS_AT_LIPS, arm(60, 10, 0, 130), wrist=-20)
+    return 5.4, False, keys + [
+        frame(4.6, root=(0, -0.1, 0), root_rot=(0, 360, 0), feet_yaw=360, waist=(4, 0, 0), neck=(18, 0, 0),
+              right=sip, left=arm(20, 15, 0, 40)),
+        frame(5.4, root_rot=(0, 360, 0), feet_yaw=360),
+    ]
+
+
 # Name -> builder. Names are final: the club keys its Kit ids as Anim_<Name>.
 ANIMATIONS = {
     "Bounce": bounce, "TwoStep": two_step, "ArmSway": arm_sway,
@@ -798,6 +1076,8 @@ ANIMATIONS = {
     "Hakken": hakken, "Jumpstyle": jumpstyle, "JumpstyleMirror": mirrored(jumpstyle),
     "RunningMan": running_man, "TStep": t_step, "Stomp": stomp, "Jacking": jacking,
     "CuttingShapes": cutting_shapes, "BerlinSway": berlin_sway, "Liquid": liquid,
+    "Tutting": tutting, "Waacking": waacking, "ShuffleKick": shuffle_kick, "HeelTurn": heel_turn,
+    "SteelStomp": steel_stomp, "HardstyleKick": hardstyle_kick,
 }
 # The brief 18 item 16 dances (the hard, club and arm moves), written to HARDSTYLE_DIR.
 HARDSTYLE = ["Hakken", "Jumpstyle", "JumpstyleMirror", "RunningMan", "TStep", "Stomp", "Jacking",
@@ -806,6 +1086,12 @@ HARDSTYLE = ["Hakken", "Jumpstyle", "JumpstyleMirror", "RunningMan", "TStep", "S
 # KeyframeSequence keep the name they were uploaded under (a file under studio/anim/out is never renamed or removed:
 # Rojo watches the folder).
 FILE_NAMES = {"Liquid": "Glowsticks"}
+# The shop's once-off emotes (phase 6c): whole-body, starting and ending at the standing rest pose, with the
+# club animations' checks but no beats (they play once, off the tempo).
+SHOP_EMOTES = {"FingerHeart": finger_heart, "CapFlick": cap_flick, "DeepBow": deep_bow, "CheersToAll": cheers_to_all}
+# The phase 6c shop's dances (in ANIMATIONS) and emotes (SHOP_EMOTES), written to SHOP_DIR.
+SHOP = ["Tutting", "Waacking", "ShuffleKick", "HeelTurn", "SteelStomp", "HardstyleKick",
+        "FingerHeart", "CapFlick", "DeepBow", "CheersToAll"]
 # Moves allowed to lift both feet / rise above the spot.
 AIRBORNE = {"Jump", "Jumpstyle", "JumpstyleMirror"}
 
@@ -825,6 +1111,9 @@ BEATS = {
     "TStep": dict(beats=4, phase=0.0), "Stomp": dict(beats=2, phase=0.0),
     "Jacking": dict(beats=4, phase=0.0), "CuttingShapes": dict(beats=4, phase=0.0),
     "BerlinSway": dict(beats=4, phase=0.0), "Liquid": dict(beats=4, phase=0.0),
+    "Tutting": dict(beats=4, phase=0.0), "Waacking": dict(beats=4, phase=0.0),
+    "ShuffleKick": dict(beats=2, phase=0.0), "HeelTurn": dict(beats=4, phase=0.0),
+    "SteelStomp": dict(beats=4, phase=0.0), "HardstyleKick": dict(beats=2, phase=0.0),
 }
 # Hina's DjHandsUp and DjPoint pulse 0.6 s apart, a little slower than NOMINAL_BPM's beat: their
 # phase puts the first pulse's run-up on a beat, and the beat-check of their dips is waived.
@@ -1996,8 +2285,9 @@ def check_npc(name, body, keys, period, loop, frames):
                 worst_drop, worst_out = min(worst_drop, drop), max(worst_out, out)
                 if need is not None and drop < need - 1e-6:
                     errs.append(f"{span}: {side} elbow only {drop:.2f} upper arms below the shoulder (< {need})")
-                if out > ELBOW_OUT_MAX + 1e-6:
-                    errs.append(f"{span}: {side} elbow {out:.2f} out from the shoulder (> {ELBOW_OUT_MAX})")
+                out_max = max(g.get("out_max", ELBOW_OUT_MAX) for g in (f, frames[i + 1]))   # (the Celeb set's akimbo)
+                if out > out_max + 1e-6:
+                    errs.append(f"{span}: {side} elbow {out:.2f} out from the shoulder (> {out_max})")
             for fr, c, h in BODY_BOXES[1:]:
                 for p in box_corners(ws[fr], c, h):
                     for on, ofr, oc, oh in frames[0]["furniture"]:
@@ -2738,6 +3028,373 @@ def dj_gear_times_luau(meta):
     return "\n".join(lines + ["}", ""])
 
 
+# ---------------------------------------------------------------- 6b2: the Celeb set
+# Ten animations for 6b2 (docs/detail-notes/6b-design.md decisions 22, 44, 48-53, 68, 71; brief 23
+# item 6), written to out/Celeb (Rojo: ServerStorage.DalbitAnims.Celeb): the terrace cart bartender's
+# work at the cart's counter, a glass held while dancing (an arm override, decision 22), and the
+# celebrity visits' moves (the star, the bodyguards, the photographer, the fans). The standing ones
+# are built like the 6a set (upper(): only their `keys` are keyed, so Roblox's idle and walk keep the
+# legs) and pass check_npc; FanCheer keys the whole body for its bounce (frame(): the Root bobs, the
+# HumanoidRootPart stays put) and passes the club animations' check. build_celeb runs them (not main's
+# restaurant loop, since FanCheer is whole-body and the set has its own contact checks), through check_npc
+# and the same writer. check_celeb adds the set's
+# contacts: two hands holding one thing (the bottle, the card handed over) at their span, and the
+# bodyguard's hand on his earpiece.
+#
+# The cart's counter is a work top: the plan stands bar stools at it (BAR_STOOL_SET in
+# plans/render_plan.py), so it is COUNTER_Z high and work() models it with the bartender behind it.
+RIGHT_ARM = ("RightUpperArm", "RightLowerArm", "RightHand")
+WHOLE_BODY = tuple(n for n, _ in TREE)
+HANDS_SIDE_BY_SIDE = 2 * LIMB_HALF   # two block hands side by side, touching: their centres this far apart
+PAIR_TOL = 2 * REACH_TOLERANCE       # two hands on one thing: their span within both hands' reach tolerance
+BOTTLE_GRIPS = HANDS_SIDE_BY_SIDE + 0.1   # CartPour: the right hand on the bottle's shoulder, the left
+                                          # cradling its base, this far apart along it
+BOTTLE_NECK = 0.35         # CartPour: the bottle's mouth beyond the right hand's grip
+POUR_GLASS = (0.65, COUNTER_TOP_Y + POUR_ABOVE, COUNTER_EDGE_Z - 0.6)   # CartPour: the bottle's mouth over the
+                                          # glass on the counter (Pour's height over a short glass)
+URN_LIP = (0.95, COUNTER_TOP_Y + 0.95, COUNTER_EDGE_Z - 0.85)   # CartLadle: the ladle's hand over the urn's open
+                                          # top, the ladle's bowl in the broth (a tea urn about 0.7 tall)
+CUP_ON_TOP = (0.05, WORK_Y, COUNTER_EDGE_Z - 0.6)   # CartLadle: the left hand round the cup on the counter
+LADLE_OVER_CUP = 0.55      # CartLadle: the ladle's hand this far over the cup's hand while it pours
+WIPE_CENTRE = (1.2, WORK_Y, COUNTER_EDGE_Z - 0.85)   # CartWipe: the towel's circles on the counter top, in front of
+                                          # the right shoulder where the forearm lies level over it
+WIPE_R = 0.2              # CartWipe: their radius
+WIPE_STEPS = 6             # CartWipe: keys per circle, linear between them so the hand keeps moving
+WIPE_DRIFT = (-0.25, 0.0, 0.05)   # CartWipe: the circles' centre wanders this far left and back over the loop
+COUNTER_REST = Reach("root", (-0.8, WORK_Y, COUNTER_EDGE_Z - 0.4), arm(40, 5, 0, 60))   # a free hand flat on
+                                          # the counter's edge (Pour's)
+HANG = (0.0, ELBOW[1], 0.0)   # pole: the elbow straight below the shoulder top, as it hangs (CarryTray's)
+GLASS_HELD = (SHOULDER_TOP[0] - 0.25, 1.15, -(BODY_FRONT + ARM_RADIUS + 0.15))   # GlassHold, waist frame: the hand
+                                          # at chest height in front of the right ribs, the forearm up
+CLASP = (0.7, 0.25, -1.25)   # waist frame: hands together in front, as close as the block arms come with the
+                             # forearms kept ARM_RADIUS off the torso (Bow's clasp)
+CHEEK_V = (0.6, MOUTH[1] + 0.15, MOUTH[2] - LIP_GAP)   # PhotoPose, neck frame: the V's hand by the right cheek
+HIP_REST = (-(BODY_BOXES[0][2][0] + ON_TOP), 0.25, 0.05)   # PhotoPose, root frame: the left hand on the hip
+AKIMBO_POLE = (0.75, -0.45, 0.2)   # its elbow drawn out to the side and a little back
+ELBOW_OUT_FREE = 1.0       # studs: an elbow that must stand out (PhotoPose's akimbo, GuardScan's hand at the
+                           # earpiece) may stand this far out from the shoulder; ELBOW_OUT_MAX holds every other
+EAR_POLE = (0.55, -0.35, -0.25)   # GuardScan: the earpiece hand's elbow out to the side and a little forward
+WAVE_HAND = (1.35, 2.0, -0.85)   # StarWave, waist frame: the waving hand at smile height, out to the right
+WAVE_SWING = 0.2           # StarWave: the hand swings this far either way on each wave
+CARD = (-0.35, 0.75, -1.2)   # AutographSign, waist frame: the left hand holding the card up at mid-chest
+PEN_ABOVE = (0.7, 0.3, -0.05)   # the pen hand's offset from the card's hand: right of it and over it, the
+                                  # pen's tip on the card (block hands stacked, not overlapping)
+SCRAWL = 0.12              # the signature's strokes: the pen hand's swing either way
+OFFER = (HANDS_SIDE_BY_SIDE / 2, 0.85, -1.75)   # waist frame, right hand (mirror for the left): the card
+                                  # offered forward in both hands, side by side
+CAMERA = (0.55, 0.65, -(HEAD_HALF[2] + ON_TOP + 0.15))   # PaparazziShoot, neck frame, right hand (mirror for the
+                                  # left): the camera's sides at eye height, its back just off the face
+RECOIL = (0.0, 0.04, 0.08)   # a shot's kick: the camera up and back
+GUARD_LOOK = 32            # GuardScan: the head's turn either way (Head's limit is 45)
+TOE_RISE = 0.12            # FanCheer: the ankles rise this much onto the toes, the toes kept on the floor
+LIGHTSTICK_HIGH = (150, 20, 0, 25)   # FanCheer: the waving arm up and out, the lightstick above the head
+LIGHTSTICK_IN = (160, -2, 0, 35)    # and swung in over the head
+
+
+def tag(f, **extra):
+    """A keyframe with the Celeb set's extra marks: pair (the two hands' span), ear (the right hand on
+    the earpiece), out_max (an elbow's allowed sideways stand, check_npc), ease ("Linear": the limbs
+    keep moving through the key)."""
+    f.update(extra)
+    return f
+
+
+def bottle(mouth, tilt):
+    """CartPour's two grips for the bottle's mouth at `mouth` (root frame), tipped `tilt` degrees from
+    upright toward the character's right (over 90: the mouth below the base, pouring)."""
+    axis = (math.sin(math.radians(tilt)), math.cos(math.radians(tilt)), 0.0)   # base -> mouth
+    right = sub(mouth, scale(axis, BOTTLE_NECK))
+    return right, sub(right, scale(axis, BOTTLE_GRIPS))
+
+
+def cart_pour():
+    """Standing loop at the cart. The right hand lifts a bottle from the counter, the left comes under
+    its base for the weight, and both tip it into a glass on the counter: a deeper tip as the glass
+    fills, a lift and turn to stop the drip, then the bottle set down and a glance up to the guest."""
+    hint_r, hint_l = arm(60, 5, 0, 70), arm(60, 5, 0, 70)
+    stand_at = (POUR_GLASS[0] + 0.3, COUNTER_TOP_Y + 0.55, POUR_GLASS[2] + 0.1)   # the bottle's grip, standing
+
+    def held(t, mouth, tilt, waist=(-6, -4, 0), neck=(-18, -6, 0), wrist=-10):
+        r, l = bottle(mouth, tilt)
+        return tag(work(t, waist=waist, neck=neck, lift="raised",
+                        right=Reach("root", r, hint_r, wrist=wrist), left=Reach("root", l, hint_l, wrist=-30)),
+                   pair=BOTTLE_GRIPS)
+
+    def down(t, neck=(-14, -4, 0), waist=(-3, -2, 0)):
+        return work(t, waist=waist, neck=neck, left=COUNTER_REST, right=Reach("root", stand_at, hint_r))
+    return 4.0, True, [
+        down(0.0),
+        work(0.45, waist=(-4, -3, 0), neck=(-16, -5, 0), left=COUNTER_REST, lift="raised",
+             right=Reach("root", add(stand_at, (0.0, 0.3, 0.05)), hint_r)),
+        held(0.95, add(POUR_GLASS, (0.1, 0.45, 0.0)), 70),
+        held(1.35, POUR_GLASS, 105, wrist=-20),
+        held(2.05, add(POUR_GLASS, (0.0, -0.05, 0.0)), 115, wrist=-25),
+        held(2.45, add(POUR_GLASS, (0.0, 0.12, 0.0)), 92, wrist=-10),
+        held(2.85, add(POUR_GLASS, (0.15, 0.75, 0.0)), 45, waist=(-4, -3, 0)),
+        down(3.3),
+        down(3.65, neck=(-2, 4, 0), waist=(-1, 2, 0)),
+        down(4.0),
+    ]
+
+
+def cart_ladle():
+    """Standing loop at the cart. The right hand dips a ladle in the broth urn, scoops, lifts it out
+    and carries it to the cup the left hand lifts from the counter, tips it in, tips again for the last
+    of it, and takes the ladle back to the urn as the cup goes down."""
+    hint = arm(70, 5, 0, 60)
+    cup_up = add(CUP_ON_TOP, (0.05, 0.2, -0.05))
+
+    def at(t, r, l, wrist=-10, neck=(-14, -12, 0), waist=(-4, -6, 0)):
+        return work(t, waist=waist, neck=neck, lift="raised", right=Reach("root", r, hint, wrist=wrist),
+                    left=Reach("root", l, arm(45, 0, 0, 60), wrist=-10))
+
+    def over_cup(dy=0.0):
+        return add(cup_up, (0.4, LADLE_OVER_CUP + dy, 0.0))
+    return 4.0, True, [
+        at(0.0, URN_LIP, CUP_ON_TOP),
+        at(0.4, add(URN_LIP, (0.0, -0.15, 0.0)), CUP_ON_TOP, wrist=-30, neck=(-20, -14, 0)),
+        at(0.8, add(URN_LIP, (-0.05, -0.12, -0.1)), CUP_ON_TOP, wrist=-15, neck=(-20, -14, 0)),
+        at(1.25, add(URN_LIP, (-0.05, 0.3, 0.0)), CUP_ON_TOP, wrist=0, neck=(-16, -10, 0)),
+        at(1.85, over_cup(0.1), cup_up, wrist=0, neck=(-18, -2, 0), waist=(-5, -2, 0)),
+        at(2.25, over_cup(), cup_up, wrist=40, neck=(-20, 0, 0), waist=(-5, -2, 0)),
+        at(2.65, over_cup(-0.05), cup_up, wrist=55, neck=(-20, 0, 0), waist=(-5, -2, 0)),
+        at(3.05, over_cup(0.1), cup_up, wrist=5, neck=(-18, -2, 0), waist=(-5, -2, 0)),
+        at(3.55, add(URN_LIP, (0.0, 0.2, 0.0)), CUP_ON_TOP, wrist=-5),
+        at(4.0, URN_LIP, CUP_ON_TOP),
+    ]
+
+
+def cart_wipe():
+    """Standing loop at the cart. The right hand wipes the counter with a towel in steady circles that
+    wander left and back across the top, the body swaying with them; the left hand rests on the
+    counter's edge."""
+    n = 2 * WIPE_STEPS
+    period = n * 0.2
+    hint = arm(50, 5, 0, 60)
+    keys = []
+    for k in range(n + 1):
+        a = 2 * math.pi * (k % WIPE_STEPS) / WIPE_STEPS
+        centre = add(WIPE_CENTRE, scale(WIPE_DRIFT, math.sin(math.pi * k / n)))
+        hand = add(centre, (WIPE_R * math.cos(a), 0.0, -WIPE_R * math.sin(a)))
+        sway = math.cos(a)
+        keys.append(tag(work(round(k * 0.2, 6), waist=(-3, -3 + 2 * sway, -1.5 * sway), neck=(-22, -4 + 3 * sway, 0),
+                             left=COUNTER_REST, right=Reach("root", hand, hint, wrist=-10)), ease="Linear"))
+    return period, True, keys
+
+
+def glass_hold():
+    """Arm override loop, keys the right arm only (decision 22): a glass held at chest height, the
+    elbow by the ribs and the forearm up, with a slight sway; the dance underneath drives the rest."""
+    hint = arm(10, 5, 0, 110)
+
+    def held(t, d):
+        return stand(t, right=Reach("waist", add(GLASS_HELD, d), hint, pole=HANG), lift="touch")
+    return 2.0, True, [held(0.0, ZERO), held(1.0, (0.02, -0.03, -0.02)), held(2.0, ZERO)]
+
+
+def star_wave():
+    """Standing once-off: a celebrity's warm wave to the fans. A small dip of the shoulder before the
+    hand rises to smile height, the upper body turning a little toward the fans on the left, three
+    waves, and the hand coming down as the body turns back."""
+    hint = arm(80, 10, 0, 110)
+
+    def wave(t, dx, turn=8, tilt=4):
+        return stand(t, waist=(1, turn, 0), neck=(4, turn, tilt), lift="raised",
+                     right=Reach("waist", add(WAVE_HAND, (dx, 0.0, 0.0)), hint, wrist=10))
+    return 2.0, False, [
+        stand(0.0),
+        stand(0.25, waist=(-2, -2, 0), neck=(-3, -2, 0), right=arm(20, 6, 0, 40)),
+        wave(0.55, WAVE_SWING, 6, 2),
+        wave(0.8, -WAVE_SWING),
+        wave(1.05, WAVE_SWING),
+        wave(1.3, -WAVE_SWING, 9, 5),
+        wave(1.5, 0.0, 9, 5),
+        stand(1.75, waist=(0, 3, 0), neck=(0, 4, 2), right=arm(15, 8, 0, 35)),
+        stand(2.0),
+    ]
+
+
+def autograph_sign():
+    """Standing once-off. The left hand brings a card up to the chest, the right signs it with a pen
+    in quick strokes and a flourish, then both hands offer it forward with a small bow (a polite
+    two-handed hand-over), and come back down."""
+    card = Reach("waist", CARD, arm(40, 0, 0, 100), wrist=-20)
+    hint = arm(50, 0, 0, 100)
+
+    def pen(t, dx, dy=0.0, waist=(-5, 0, 0), neck=(-22, 0, 0)):
+        return stand(t, waist=waist, neck=neck, lift="raised", left=card,
+                     right=Reach("waist", add(add(CARD, PEN_ABOVE), (dx, dy, 0.0)), hint, wrist=-25))
+
+    def offer(t, dz=0.0, waist=(-10, 0, 0), neck=(-8, 0, 0)):
+        point = add(OFFER, (0.0, 0.0, dz))
+        f = stand(t, waist=waist, neck=neck, lift="raised",
+                  right=Reach("waist", point, arm(70, 0, 0, 40), wrist=-15),
+                  left=Reach("waist", mirror_x(point), arm(70, 0, 0, 40), wrist=-15))
+        return tag(f, pair=HANDS_SIDE_BY_SIDE)
+    return 3.0, False, [
+        stand(0.0),
+        stand(0.35, waist=(-3, 0, 0), neck=(-12, 0, 0), left=card, right=arm(25, 5, 0, 60), lift="raised"),
+        pen(0.6, -SCRAWL, 0.05),
+        tag(pen(0.75, SCRAWL), ease="Linear"),
+        tag(pen(0.9, -SCRAWL * 0.5, -0.03), ease="Linear"),
+        tag(pen(1.05, SCRAWL), ease="Linear"),
+        pen(1.2, SCRAWL * 1.5, 0.15),
+        pen(1.45, SCRAWL * 0.5, 0.2, neck=(-10, 0, 0)),
+        offer(1.85, 0.1),
+        offer(2.1, waist=(-14, 0, 0), neck=(-12, 0, 0)),
+        offer(2.45, waist=(-13, 0, 0), neck=(-10, 0, 0)),
+        stand(2.75, waist=(-2, 0, 0), neck=(-2, 0, 0), right=arm(15, 6, 0, 40), left=arm(15, 6, 0, 40)),
+        stand(3.0),
+    ]
+
+
+def photo_pose():
+    """Standing loop: a camera-ready pose held still, a V by the right cheek, the left hand on the hip,
+    the head tilted to the V and the hips' line leaning; only a slow breath moves it."""
+    v_hint, hip_hint = arm(40, 0, 0, 140), arm(10, 40, -30, 100)
+
+    def pose(t, breath):
+        f = stand(t, waist=(1.5 * breath, -6, 4 + breath), neck=(2 + 2 * breath, 8, -10), lift="raised",
+                  right=Reach("neck", add(CHEEK_V, (0.0, 0.02 * breath, 0.0)), v_hint, wrist=15),
+                  left=Reach("root", HIP_REST, hip_hint, pole=AKIMBO_POLE))
+        return tag(f, out_max=ELBOW_OUT_FREE)
+    return 3.0, True, [pose(0.0, 0), pose(1.4, 1), pose(3.0, 0)]
+
+
+def guard_scan():
+    """Standing loop: a bodyguard, hands clasped in front, the head turning slowly to scan one way,
+    holding, then the other; once a loop the right hand goes up to the earpiece, the head tipped to
+    listen, and back to the clasp."""
+    clasp = dict(right=Reach("waist", CLASP, arm(20, 10, 0, 70)), left=Reach("waist", mirror_x(CLASP), arm(20, 10, 0, 70)))
+    ear = Reach("neck", EAR, arm(40, 40, 0, 140), wrist=-10, pole=EAR_POLE)
+
+    def look(t, yaw, pitch=0, **hands):
+        return stand(t, neck=(pitch, yaw, 0), waist=(0, yaw / 8, 0), **(hands or clasp))
+    return 8.0, True, [
+        look(0.0, 0),
+        look(1.3, GUARD_LOOK),
+        look(2.3, GUARD_LOOK - 4, -2),
+        look(3.6, 0, 1),
+        look(4.9, -GUARD_LOOK),
+        look(5.6, -GUARD_LOOK + 6),
+        tag(stand(6.1, neck=(-6, -12, -8), right=ear, left=clasp["left"], lift="raised"), ear=True,
+            out_max=ELBOW_OUT_FREE),
+        tag(stand(6.7, neck=(-8, -10, -8), right=ear, left=clasp["left"], lift="raised"), ear=True,
+            out_max=ELBOW_OUT_FREE),
+        look(7.2, -6, -2),
+        look(8.0, 0),
+    ]
+
+
+def paparazzi_shoot():
+    """Standing once-off: a photographer raises a camera to the face in both hands, leaning in, fires
+    two quick shots (a small kick each), and lowers it."""
+    hint = arm(70, 0, 0, 120)
+
+    def cam(t, kick=ZERO, waist=(-6, 0, 0), neck=(-2, 0, 0)):
+        p = add(CAMERA, kick)
+        return tag(stand(t, waist=waist, neck=neck, lift="raised",
+                         right=Reach("neck", p, hint, wrist=10), left=Reach("neck", mirror_x(p), hint, wrist=10)),
+                   pair=2 * CAMERA[0])
+    return 2.0, False, [
+        stand(0.0),
+        stand(0.25, waist=(-2, 0, 0), right=arm(35, 5, 0, 70), left=arm(35, 5, 0, 70), lift="raised"),
+        cam(0.5, (0.0, -0.05, 0.0), waist=(-8, 0, 0), neck=(-4, 0, 0)),
+        cam(0.7),
+        cam(0.8, RECOIL, waist=(-4, 0, 0), neck=(1, 0, 0)),
+        cam(0.95),
+        cam(1.15, RECOIL, waist=(-4, 0, 0), neck=(1, 0, 0)),
+        cam(1.3),
+        stand(1.65, waist=(-2, 0, 0), neck=(-4, 0, 0), right=arm(25, 5, 0, 60), left=arm(25, 5, 0, 60)),
+        stand(2.0),
+    ]
+
+
+def fan_cheer():
+    """Whole-body loop: an excited fan bouncing on the toes, two bounces to each wave of the
+    lightstick held high in the right hand, the left hand by the chest, the head bobbing; the Root
+    dips and rises and returns to its start, the feet stay planted."""
+    toe = -math.degrees(math.asin(TOE_RISE / FOOT_HALF))   # the foot pitched so its toe stays on the floor
+    chest = Reach("waist", (-0.55, 1.0, -(BODY_FRONT + ARM_RADIUS + 0.2)), arm(30, 5, 0, 120), wrist=-10)
+
+    def up(t, stick, turn):
+        return frame(t, root=(0, -0.02, 0), waist=(3, turn, 0), neck=(8, turn, 0), right=arm(*stick, wrist=10),
+                     left=chest, lfoot=(0, TOE_RISE, 0), rfoot=(0, TOE_RISE, 0), lpitch=toe, rpitch=toe)
+
+    def dip(t, stick, turn):
+        return frame(t, root=(0, -0.32, 0), waist=(-4, turn, 0), neck=(-4, turn, 0), right=arm(*stick, wrist=-5),
+                     left=chest)
+    mid = tuple((a + b) / 2 for a, b in zip(LIGHTSTICK_HIGH, LIGHTSTICK_IN))
+    return 1.0, True, [
+        up(0.0, LIGHTSTICK_HIGH, 3), dip(0.25, mid, 0), up(0.5, LIGHTSTICK_IN, -3), dip(0.75, mid, 0),
+        up(1.0, LIGHTSTICK_HIGH, 3),
+    ]
+
+
+# Name -> (builder, body, keyed poses). body: "standing" (upper(), check_npc; a once-off starts and ends at
+# the standing rest) or "whole" (frame(), the club check; every pose keyed). Names are final: 6b2's
+# scripts key the animation ids by them.
+CELEB_ANIMATIONS = {
+    "CartPour": (cart_pour, "standing", UPPER_BODY),
+    "CartLadle": (cart_ladle, "standing", UPPER_BODY),
+    "CartWipe": (cart_wipe, "standing", UPPER_BODY),
+    "GlassHold": (glass_hold, "standing", RIGHT_ARM),
+    "StarWave": (star_wave, "standing", UPPER_BODY),
+    "AutographSign": (autograph_sign, "standing", UPPER_BODY),
+    "PhotoPose": (photo_pose, "standing", UPPER_BODY),
+    "GuardScan": (guard_scan, "standing", UPPER_BODY),
+    "PaparazziShoot": (paparazzi_shoot, "standing", UPPER_BODY),
+    "FanCheer": (fan_cheer, "whole", WHOLE_BODY),
+}
+
+
+def check_celeb(name, body, keys, period, loop, frames):
+    """check_npc (or, for a whole-body one, the club check), plus the set's contacts: a pair key's two
+    hand centres their span apart (within PAIR_TOL), an ear key's right hand within EAR_REACH of the
+    earpiece (EAR, the ear's outer face)."""
+    if body == "whole":
+        errs, info = check(name, period, loop, frames)
+    else:
+        errs, info = check_npc(name, body, keys, period, loop, frames)
+    pair, ear = None, None
+    for f in frames:
+        w = fk(f["pose"])
+        if "pair" in f:
+            miss = abs(norm(sub(w["RightArm"][2], w["LeftArm"][2])) - f["pair"])
+            pair = max(pair or 0.0, miss)
+            if miss > PAIR_TOL:
+                errs.append(f"t={f['t']}: the hands' span is {miss:.2f} off the {f['pair']:.2f} they hold")
+        if f.get("ear"):
+            Rn, pn = w["neck"]
+            d = norm(sub(w["RightArm"][2], add(pn, app(Rn, EAR))))
+            ear = max(ear or 0.0, d)
+            if d > EAR_REACH:
+                errs.append(f"t={f['t']}: the hand is {d:.2f} from the earpiece")
+    if pair is not None:
+        info += f", pair span error {pair:.3f}"
+    if ear is not None:
+        info += f", hand-to-earpiece {ear:.2f}"
+    return errs, info
+
+
+def build_celeb():
+    """Builds, checks and writes CELEB_ANIMATIONS into CELEB_DIR. Returns whether a check failed."""
+    os.makedirs(CELEB_DIR, exist_ok=True)
+    failed = False
+    for name, (build, body, keys) in CELEB_ANIMATIONS.items():
+        period, loop, frames = build()
+        errs, info = check_celeb(name, body, keys, period, loop, frames)
+        status = "ok" if not errs else "FAIL"
+        print(f"{name:15s} {period:.2f}s loop={str(loop).lower():5s} keys={len(frames):2d}  {body}, {len(keys)} poses"
+              f"  {info}  {status}")
+        for e in errs:
+            print("    " + e)
+        failed |= bool(errs)
+        with open(out_path(name), "w", encoding="utf-8") as fh:
+            fh.write(to_rbxmx(file_name(name), loop, frames, None if body == "whole" else set(keys)))
+    return failed
+
+
 # ---------------------------------------------------------------- rbxmx writer
 def num(v):
     s = f"{v:.6f}".rstrip("0").rstrip(".")
@@ -2858,10 +3515,11 @@ def file_name(name):
 
 def out_path(name):
     """The .rbxmx file an animation is written to: in HARDSTYLE_DIR if it is listed in HARDSTYLE, in
-    DJ_DIR if it is one of DJ_ANIMATIONS, in
-    FOOD_DIR if it is one of FOOD_ANIMATIONS."""
+    DJ_DIR if it is one of DJ_ANIMATIONS, in FOOD_DIR if it is one of FOOD_ANIMATIONS, in CELEB_DIR if it is one
+    of CELEB_ANIMATIONS, in SHOP_DIR if it is listed in SHOP."""
     folder = (HARDSTYLE_DIR if name in HARDSTYLE else DJ_DIR if name in DJ_ANIMATIONS
-              else FOOD_DIR if name in FOOD_ANIMATIONS else OUT_DIR)
+              else FOOD_DIR if name in FOOD_ANIMATIONS else CELEB_DIR if name in CELEB_ANIMATIONS
+              else SHOP_DIR if name in SHOP else OUT_DIR)
     return os.path.join(folder, file_name(name) + ".rbxmx")
 
 
@@ -2915,6 +3573,7 @@ def main():
     self_test()
     os.makedirs(HARDSTYLE_DIR, exist_ok=True)
     os.makedirs(FOOD_DIR, exist_ok=True)
+    os.makedirs(SHOP_DIR, exist_ok=True)
     failed = False
     periods = {}
     for extra in sorted(set(HARDSTYLE) - set(ANIMATIONS) - set(RESTAURANT_ANIMATIONS)):
@@ -2926,6 +3585,12 @@ def main():
     for extra in sorted(set(BEATS) - set(ANIMATIONS)):
         print(f"BEATS has {extra}, which is not in ANIMATIONS  FAIL")
         failed = True
+    for extra in sorted(set(SHOP) - set(ANIMATIONS) - set(SHOP_EMOTES)):
+        print(f"SHOP has {extra}, which is in neither ANIMATIONS nor SHOP_EMOTES  FAIL")
+        failed = True
+    for extra in sorted(set(SHOP_EMOTES) - set(SHOP)):
+        print(f"SHOP_EMOTES has {extra}, which is not in SHOP  FAIL")
+        failed = True
     for name, build in ANIMATIONS.items():
         period, loop, frames = build()
         periods[name] = period
@@ -2936,6 +3601,18 @@ def main():
             info += f", {BEATS[name]['beats']} beats at {base:g} BPM"
         status = "ok" if not errs else "FAIL"
         print(f"{name:15s} {period:.2f}s loop={str(loop).lower():5s} keys={len(frames):2d}  {info}  {status}")
+        for e in errs:
+            print("    " + e)
+        failed |= bool(errs)
+        with open(out_path(name), "w", encoding="utf-8") as fh:
+            fh.write(to_rbxmx(file_name(name), loop, frames))
+    for name, build in SHOP_EMOTES.items():
+        period, loop, frames = build()
+        errs, info = check(name, period, loop, frames)
+        if loop:
+            errs.append("a shop emote loops")
+        status = "ok" if not errs else "FAIL"
+        print(f"{name:15s} {period:.2f}s loop={str(loop).lower():5s} keys={len(frames):2d}  {info}, emote  {status}")
         for e in errs:
             print("    " + e)
         failed |= bool(errs)
@@ -2956,6 +3633,7 @@ def main():
         failed |= bool(errs)
         with open(out_path(name), "w", encoding="utf-8") as fh:
             fh.write(to_rbxmx(file_name(name), loop, frames, set(keys)))
+    failed |= build_celeb()
     if failed:
         sys.exit(1)
 

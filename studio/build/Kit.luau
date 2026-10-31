@@ -5162,6 +5162,14 @@ Kit.ClubLife = {
 		CuttingShapes = 129449485374372, -- club
 		BerlinSway = 76937383854159,   -- club: the techno sway
 		Liquid = 125082874675856,      -- arms: the hands orbiting each other, the liquid arm wave (uploaded as Glowsticks)
+		-- the shop's dances (6c, brief 25 item 3; studio/anim/out/Shop): sold in the MOON panel, played by the buyer;
+		-- 0 until the user uploads them
+		Tutting = 0,                   -- club: the arms in sharp right angles round the head
+		Waacking = 0,                  -- club: the arms whipping over the shoulders
+		HeelTurn = 0,                  -- club: a heel pivot into a turn
+		SteelStomp = 0,                -- club: UNBROKEN's point choreography, sharp and athletic
+		ShuffleKick = 0,               -- hard: the shuffle with a kick out
+		HardstyleKick = 0,             -- hard: the hardstyle kick on the beat
 		DjDecks = 138149035280019,     -- Hina: hands on the decks, head nod (loop)
 		DjHeadphone = 85225637022367, -- Hina: a headphone cup pressed to one ear (loop)
 		DjHandsUp = 125751467177610,   -- Hina: hands up, then back to the decks (loop; also once on each drop until
@@ -5611,6 +5619,8 @@ Kit.ClubLife.HardCycle = {
 	TwoStep = 4, ArmSway = 4, Spin = 4, HandsUpWave = 4, Jumpstyle = 4, JumpstyleMirror = 4, TStep = 4, Jacking = 4,
 	CuttingShapes = 4, BerlinSway = 4, Liquid = 4, DjHeadphone = 4, DjHandsUp = 4, DjWave = 4,
 	DjPoint = 3,
+	-- the shop's dances (6c): the two kicks double time, the rest a bar
+	ShuffleKick = 1, HardstyleKick = 1, Tutting = 4, Waacking = 4, HeelTurn = 4, SteelStomp = 4,
 	-- the DJs' gear loops (brief 18 item 52), on their own beats
 	DjgPhonesUp = 4, DjgFilter = 4, DjgRide = 4, DjgPrepJogA = 4, DjgPrepJogB = 4,
 	DjgPrepLaptop = 4, DjgPrepPhonesS = 4, DjgPrepPhonesN = 4,
@@ -8222,6 +8232,21 @@ Kit.Detail.SKY_SPILL_REACH = 0.75
 Kit.Light.SkySpill = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 0.8, Range = 60, Angle = 120,
 	Shadows = false }
 
+-- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
+-- grill Part and the food runtime (ServerScriptService.DalbitFood: Tables, Setting) reads. A grill is a Part tagged Tag,
+-- its top face the cooking plane; the Build makes the communal trench's sections such Parts (Zones.Lower.Communal).
+Kit.Grills = {
+	Tag = "DalbitGrill",          -- CollectionService tag on every grill Part
+	Key = "GrillKey",             -- attribute: the grill's key, unique in the house
+	Size = "GrillSize",           -- attribute: its size class (a key of the runtime's grill capacities)
+	TabletAt = "TabletAt",        -- attribute (a CFrame): its tablet's foot centre on the counter top, turned as the
+	                              -- diners it serves face (the tablet's screen tips back toward them)
+	SettingOf = "SettingOf",      -- attribute on a piece of an empty setting: the GrillKey whose setting it is
+	Seats = "Seats",              -- the ObjectValue on a grill Part naming the Folder of its seats
+	SeatList = "SeatList",        -- that Folder's name (under the Part): one ObjectValue per Seat
+	Communal = { Key = "Communal_", Size = "Trench" }, -- the trench's sections: keys Communal_<i> west to east, size
+}
+
 -- Sit on any seat (phase 5q, b4's; ServerScriptService.DalbitNpcs.SeatPrompts): a ProximityPrompt on every Seat in
 -- the roots below, shown while the seat is free (no Occupant, not Disabled, not reserved in Claims). The prompt keeps
 -- the default ProximityPrompt look and its default Exclusivity (one prompt per key at a time, the nearest), so a table
@@ -8455,12 +8480,41 @@ Kit.Detail.INK_MIN = 0.05             -- a stroke shorter than this is left out
 Kit.Detail.INK_W = 0.1                -- a stroke's width
 Kit.Detail.INK_STEP = 0.16            -- the texture strokes' pitch along a ridge
 Kit.Detail.INK_MARGIN = 0.15          -- the paper kept bare round a painting
-Kit.Detail.INK_MOON_R = 0.35
-Kit.Detail.INK_PINE_H = 1
-Kit.Detail.INK_PINE_TIERS = 4
+Kit.Detail.INK_MOON_R = 0.35          -- the moon's radius
+Kit.Detail.INK_PINE_H = 1             -- a pine's height
+Kit.Detail.INK_PINE_TIERS = 4         -- its tiers of needles
 Kit.Detail.INK_PINE_SPAN = 0.7        -- a pine's lowest tier of needles, across
+Kit.Detail.INK_PINE_S = { 0.1, 0.9 }  -- where a pine may stand across the painting (shares of its width)
+Kit.Detail.INK_PINE_VARY = { 0.8, 1.2 } -- a pine's height as a share of INK_PINE_H, drawn per pine
+Kit.Detail.INK_PINE_ROOT = 0.25       -- its trunk starts this share of INK_PINE_H below the ridge line
+-- a landscape's ranges, far to near: the ink step k, the ridge's base height and swing (shares of the painting's
+-- height; tall for a hanging scroll's one high peak and low hills, wide for the screen) and how far its texture strokes
+-- fall from the ridge (a share of the height)
+Kit.Detail.INK_RANGES = {
+	{ k = 6, tall = { 0.72, 0.22 }, wide = { 0.66, 0.12 }, fall = 0.28 },
+	{ k = 4, tall = { 0.42, 0.12 }, wide = { 0.44, 0.1 }, fall = 0.2 },
+	{ k = 2, tall = { 0.2, 0.08 }, wide = { 0.24, 0.08 }, fall = 0.14 },
+}
+Kit.Detail.INK_PEAKS = 3              -- the sine terms a ridge sums: a few soft peaks
+Kit.Detail.INK_PEAK_AMP = { 0.6, 1 }  -- each term's weight, drawn per term
+Kit.Detail.INK_PEAK_FREQ = { 1.5, 4.5 } -- its half-waves across the painting, drawn per term
+Kit.Detail.INK_RIDGE_CLAMP = { 0.05, 0.95 } -- a ridge stays within these shares of the height
+Kit.Detail.INK_FALL_VARY = 0.4        -- a texture stroke's fall swings by this share, stroke to stroke
+Kit.Detail.INK_FALL_FREQ = 37         -- how fast it swings across the painting
 Kit.Detail.INK_SEAL = 0.25            -- the seal's width
-Kit.Detail.SCROLL_CHARS = 4           -- a calligraphy scroll's characters
+Kit.Detail.INK_SEAL_H = 0.6           -- its height, a share of its width
+-- the calligraphy: one column of Hangul syllables, each built from its jamo's strokes (Build/Ink's JAMO) in a square
+-- cell of up to INK_CELL_W of the paper's width, cells INK_CELL_PITCH cells apart, strokes INK_HANGUL_W wide
+Kit.Detail.INK_CELL_W = 0.7
+Kit.Detail.INK_CELL_PITCH = 1.1
+Kit.Detail.INK_HANGUL_W = 0.09
+Kit.Detail.INK_RING_CHORDS = 12       -- ㅇ's ring: this many straight strokes
+Kit.Detail.SCROLL_MOON = { s = 0.7, b = 0.86 } -- a landscape scroll's moon: its share across and up the painting
+Kit.Detail.SCROLL_PINES = 1           -- the pines a landscape scroll draws
+Kit.Detail.ART_SCREEN_MOON = { s = 0.74, b = 0.8 } -- the art screen's moon, across its whole width
+Kit.Detail.ART_SCREEN_PINES = 3
+-- the calligraphy scrolls' lines in turn (the user, brief 21 item 17), read top to bottom
+Kit.Detail.SCROLL_LINES = { "달빛아래", "밝은달밤", "달이뜬다", "보름달빛" }
 Kit.Detail.TEA_LAMP_SET = 1           -- the tea soban's lamp: its centre in from the soban's north end
 Kit.Detail.TEA_TRAY = 2               -- the tea tray, square
 Kit.Detail.TEAPOT_R = 0.35            -- the celadon teapot (an onggi's shape, small)

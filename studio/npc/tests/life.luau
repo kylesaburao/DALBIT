@@ -77,6 +77,7 @@ end
 -- the lift lobby's Plan values
 local PLAN = {
 	LOBBY = { 58, 118, 78, 150 },
+	LOBBY_CONSOLE_D = 1.5,
 	LOBBY_WALL = 1,
 	LIFT_SIZE = 10,
 	LIFT_DOOR = 5,
@@ -445,7 +446,7 @@ test("regroupSpot: a club party gathers in the vestibule, clear of the podium an
 	end
 end)
 
-test("lobbySpots: rows of three down the lobby's middle from its north end, off the spawn pad, inside the lobby", function()
+test("lobbySpots: rows down the lobby's middle from its north end, clear of the console, off the spawn pad, inside the lobby", function()
 	local half = 6 / 2 -- the spawn pad's half side (Kit.Detail.SPAWN)
 	local s = PLAN.LOBBY_SPAWN
 	local pad = { s[1] - half, s[2] - half, s[1] + half, s[2] + half }
@@ -456,9 +457,11 @@ test("lobbySpots: rows of three down the lobby's middle from its north end, off 
 			table.insert(lift, p)
 		end
 	end
+	-- the first row 2 clear of the console's face (150 - 1.5 = 148.5): y 146.5, then 143.5 .. 122.5; the pad (65..71 x
+	-- 135..141) takes the rows within a gap of it, 143.5 to 134.5
 	local main = HouseRules.lobbySpots(PLAN, 3, 3, pad, lift, 2)
-	same(main, "(66.5,147) (69.5,147) (66.5,144) (69.5,144) (66.5,132) (69.5,132) (66.5,129) (69.5,129) (66.5,126) "
-		.. "(69.5,126) (66.5,123) (69.5,123)", "the main floor: two columns, none within a gap of the pad")
+	same(main, "(66.5,146.5) (69.5,146.5) (66.5,131.5) (69.5,131.5) (66.5,128.5) (69.5,128.5) (66.5,125.5) "
+		.. "(69.5,125.5) (66.5,122.5) (69.5,122.5)", "the main floor: two columns, none within a gap of the pad")
 	local lower = HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 2)
 	eq(#lower, 18, "the lower floor: nine rows of two, no pad")
 	local step = 3.5 -- the doors' first row stands this far in (Lifts.front's FrontStep, cfg below)
@@ -486,13 +489,16 @@ test("lobbySpots: the columns keep clear of the riders' spots (first row 3.5 in:
 	-- clear by 2: the band x 66.5 to 69.5 holds two columns 3 apart
 	local lower = HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 2)
 	eq(#lower, 18, "nine rows of two")
-	same({ lower[1], lower[2], lower[18] }, "(66.5,147) (69.5,147) (69.5,123)", "the first row and the last spot")
-	-- clear by 3: the band x 67.5 to 68.5 holds one, in its middle
-	same({ HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 3)[1] }, "(68,147)", "one centre column")
+	same({ lower[1], lower[2], lower[18] }, "(66.5,146.5) (69.5,146.5) (69.5,122.5)", "the first row and the last spot")
+	-- clear by 3: the band x 67.5 to 68.5 holds one, in its middle; the first row 3 off the console's face (148.5)
+	same({ HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 3)[1] }, "(68,145.5)", "one centre column")
 	-- clear by 4: no band
 	eq(#HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 4), 0, "none")
 	-- no riders' spots: the whole lobby, perRow columns
 	eq(#HouseRules.lobbySpots(PLAN, 3, 3, nil, {}, 2), 27, "rows of three")
+	-- a gap wider than the console's depth and the clearance (4 > 1.5 + 2): the first row a gap off the north end,
+	-- three columns 4 apart about x 68
+	same({ HouseRules.lobbySpots(PLAN, 4, 3, nil, {}, 2)[1] }, "(64,146)", "the first row a gap in")
 end)
 
 test("takeFree: the free indices in order, then shared round again from 1 when too few are free", function()
