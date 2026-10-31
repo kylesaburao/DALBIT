@@ -1779,21 +1779,30 @@ does not build them, so the Building snapshot is unchanged.
         the lower service lift's door (a fixed closed door; Life's
         ServiceLift pickup), walk to the club's flush door, through the
         vestibule and across the club on the navmesh to the DJ's front
-        and the booth's end on their side, then step (scripted, the booth
-        being closed to guests) onto the plinth and to their hype spot;
-        the plan has no south aisle, so the navmesh picks the way across
-        the club (B2B.route, B2B.leg). One is the primary at the
-        deck (Hina's spot) playing the DJ loops; the other two dance the
-        club's Dances at the booth's ends, react to the crowd, and play
+        and on to the front of the booth's south end (EntrySide), then,
+        scripted (the booth is closed to guests), both sidestep facing
+        along the booth (a body is wider than the gap) through the
+        2-stud gap between the console's south end and the south speaker
+        stack (y 157: the west mouth x 222.4, the console's centre 225,
+        the east mouth 227.6) to the DJs' line x 232; the south DJ walks
+        up the line to its waiting spot, the north DJ turns to the crowd
+        at y 158.47 and sidesteps along the back line (x 234.4) behind
+        the others to its own (B2B.route, B2B.leg). The three stand next
+        to each other (the user: ready to take over): the primary at the
+        deck (Hina's spot) playing the DJ loops, the other two shoulder
+        to shoulder either side at their waiting spots, dancing the
+        club's Dances, reacting to the crowd and playing
         Kit.ClubLife.B2B.DropMove (Jump) on each drop; now and then
-        (StintChance every StintGap) one steps in beside the primary on
-        its side for StintTime with StintMove (hands on the decks). The
+        (StintChance every StintGap) one leans in at the decks from its
+        spot for StintTime with StintMove (hands on the decks). The
         primary hands over every second phrase or at a track change,
         whichever comes first, round-robin (Hina, Yena, Riku: nobody
-        primary twice running); the two walk past each other on the
-        booth's two lanes. A phrase is 32 beats (8 bars of 4/4) at the
-        track's tempo: its published Tempo_<key> (every ECLIPSE track has
-        one) when there is one, else
+        primary twice running), a short sidestep: the outgoing DJ steps
+        back to the back line, then the incoming one sidesteps to the
+        deck while the outgoing one sidesteps along the back line into
+        the waiting spot just freed. A phrase is 32 beats (8 bars of 4/4)
+        at the track's tempo: its published Tempo_<key> (every ECLIPSE
+        track has one) when there is one, else
         its cue map's median drop spacing folded into 100-200 BPM, else
         NominalBpm (140; no beat grid reaches the server: ClubRig's Beat is
         each client's own). Every drop of the map is a phrase boundary,
@@ -1805,13 +1814,14 @@ does not build them, so the Building snapshot is unchanged.
         DJs walk the same way back out and are removed in front of the
         service lift once no player sees that spot; an event that
         changes while they walk turns them round at the next point of
-        the route. The booth's spots
-        and lanes are Kit.ClubLife.B2B's, from Plan (the deck at x 232,
-        y 170; stint spots y +-4.8, hype spots y +-9.6; lanes x 229.6 and
-        234.4), each body (4.8 by 1.2 at the 1.2 scale) clear of the
-        speaker stacks by 2, the console's monitors by 0.64 and the LED
-        wall by 0.7: the booth is unchanged. Outside the event Hina is
-        the DJ alone, as before.
+        the route. The booth's spots are Kit.ClubLife.B2B's, from Plan
+        (the deck at x 232, y 170; waiting spots y +-4.8; the back line
+        x 234.4), each body (4.8 by 1.2 at the 1.2 scale) clear of the
+        gap's sides by 0.4, the speaker stacks by 6.8, the console's
+        monitors by 1.24 and the LED wall by 1.3 walking the DJs' line,
+        and the LED wall by 0.7 on the back line; the north DJ's turn
+        clears the south DJ by 1.85: the booth is unchanged. Outside the
+        event Hina is the DJ alone, as before.
   Early DJs    Before an auto event night (brief 18 item 24), each B2B
         DJ comes in early with Kit.ClubLife.B2B.EarlyChance (0.4), at a
         time drawn once a night inside EarlyHours (1 to 3 in-game hours)

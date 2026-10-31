@@ -140,46 +140,105 @@ test("the rotation is round-robin: nobody primary twice running", function()
 	eq(seen[1] and seen[2] and seen[3], true, "each takes a turn")
 end)
 
--- a plan with the fields B2B.route reads (the tests' own numbers)
+-- a plan with the fields B2B.route reads, and the B2B cfg's booth fields (the tests' own numbers, as Kit derives them
+-- from Plan: the deck at x 232, y 170; bodies 4.8 by 1.2; the south gap y 156 to 158 across the console x 223 to 227)
 local PLAN = {
-	DJ_CLUB = { 223, 158, 227, 182 },
-	DJ_CLUB_SPEAKERS = { { 223, 150, 237, 156 }, { 223, 184, 237, 190 } },
 	TARGETS = {
 		{ name = "club flush door (outside)", points = { { 138, 170 } } },
 		{ name = "club vestibule", points = { { 155, 170 } } },
 		{ name = "club DJ (front)", points = { { 218.5, 170 } } },
 	},
 }
-local BOOTH = { Hype = { { 232, 160.4 }, { 232, 179.6 } } }
+local BOOTH = {
+	Wait = { { 232, 165.2 }, { 232, 174.8 } },
+	EntrySide = 1,
+	GapY = 157,
+	Gap = { 222.4, 225, 227.6, 232 },
+	Inward = { 0, 1 },
+	Facing = { -1, 0 },
+	Back = 234.4,
+	TurnY = 158.47,
+}
+-- the south haze machine on the club floor in front of the south speaker stack (b2's move), and the path agent's
+-- radius (Kit.ClubLife.AgentRadius)
+local HAZE = { 221.2, 152.6, 222.9, 153.4 }
+local AGENT_RADIUS = 2
 
-test("the route: the service lift, the club's door, the vestibule, the DJ's front, the booth's end, the hype spot", function()
+test("the route: the service lift, the club's door, the vestibule, the DJ's front, the south gap, the waiting spot", function()
 	local r = B2B.route({ 52, 167 }, 1, PLAN, BOOTH)
-	eq(#r, 7, "points")
+	eq(#r, 10, "points")
 	near(r[1].x, 52, "start x")
 	near(r[2].x, 138, "door x")
-	near(r[5].y, 157, "the south end, between the speaker and the console")
-	near(r[7].y, 160.4, "the hype spot")
+	near(r[5].x, 218.5, "the last walked point: in front of the booth")
+	near(r[5].y, 157, "on the gap's line")
 	for i = 1, 5 do
 		eq(r[i].walk, true, "leg to " .. i)
 	end
-	eq(r[6].walk, false, "onto the plinth, scripted")
-	eq(r[7].walk, false, "to the hype spot, scripted")
-	near(B2B.route({ 52, 167 }, 2, PLAN, BOOTH)[5].y, 183, "the north end")
+	for i, gx in BOOTH.Gap do
+		local p = r[5 + i]
+		eq(p.walk, false, "through the gap, scripted")
+		near(p.x, gx, "the gap's point " .. i)
+		near(p.y, 157, "on the gap's line")
+		eq(p.face, BOOTH.Inward, "sidestepping, facing along the booth")
+	end
+	near(r[10].x, 232, "the south waiting spot")
+	near(r[10].y, 165.2, "the south waiting spot")
+	eq(r[10].face, nil, "walking along the DJs' line, facing the way it goes")
+end)
+
+test("the north DJ comes in by the same gap and along the back line", function()
+	local r = B2B.route({ 52, 167 }, 2, PLAN, BOOTH)
+	eq(#r, 13, "points")
+	near(r[6].x, 222.4, "the gap's west mouth")
+	near(r[6].y, 157, "the south gap")
+	near(r[10].y, 158.47, "turns to the crowd clear of the stack")
+	eq(r[10].face, nil, "walking up the line")
+	for i = 11, 13 do
+		eq(r[i].face, BOOTH.Facing, "facing the crowd from the turn on")
+	end
+	near(r[11].x, 234.4, "the back line")
+	near(r[12].y, 174.8, "along the back line")
+	near(r[13].x, 232, "the north waiting spot")
+	near(r[13].y, 174.8, "the north waiting spot")
+end)
+
+test("the walk keeps the path agent's radius off the haze machine", function()
+	local function dist(x, y)
+		local dx = math.max(HAZE[1] - x, 0, x - HAZE[3])
+		local dy = math.max(HAZE[2] - y, 0, y - HAZE[4])
+		return math.sqrt(dx * dx + dy * dy)
+	end
+	for side = 1, 2 do
+		local r = B2B.route({ 52, 167 }, side, PLAN, BOOTH)
+		for i = 4, #r - 1 do
+			local a, b = r[i], r[i + 1]
+			for k = 0, 20 do
+				local f = k / 20
+				local d = dist(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f)
+				eq(d >= AGENT_RADIUS, true, "leg " .. i .. " to " .. (i + 1) .. " passes " .. d .. " from the machine")
+			end
+		end
+	end
 end)
 
 test("legs in and out; turning round walks the same legs back", function()
 	local r = B2B.route({ 52, 167 }, 1, PLAN, BOOTH)
-	local to, walk = B2B.leg(r, 1, true)
+	local to, walk, face = B2B.leg(r, 1, true)
 	eq(to, 2, "in from the lift")
 	eq(walk, true, "walked")
-	to, walk = B2B.leg(r, 5, true)
-	eq(to, 6, "onto the plinth")
+	to, walk, face = B2B.leg(r, 5, true)
+	eq(to, 6, "into the gap")
 	eq(walk, false, "scripted")
-	eq(B2B.leg(r, 7, true), nil, "at the hype spot")
-	-- out: the leg 7 -> 6 is the one walked 6 -> 7, scripted; 5 -> 4 walked
-	to, walk = B2B.leg(r, 7, false)
-	eq(to, 6, "out from the hype spot")
+	eq(face, BOOTH.Inward, "sidestepping")
+	eq(B2B.leg(r, 10, true), nil, "at the waiting spot")
+	-- out: the leg 10 -> 9 is the one walked 9 -> 10, scripted; 7 -> 6 sidesteps as it came; 6 -> 5 off the plinth;
+	-- 5 -> 4 walked
+	to, walk = B2B.leg(r, 10, false)
+	eq(to, 9, "out from the waiting spot")
 	eq(walk, false, "scripted")
+	to, walk, face = B2B.leg(r, 7, false)
+	eq(to, 6, "back through the gap")
+	eq(face, BOOTH.Inward, "sidestepping as it came")
 	to, walk = B2B.leg(r, 6, false)
 	eq(to, 5, "off the plinth")
 	eq(walk, false, "scripted")
