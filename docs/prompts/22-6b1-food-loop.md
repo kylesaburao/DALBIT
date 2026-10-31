@@ -245,3 +245,62 @@ both rec; 6b2 goes to design1 in brief 23)
     stubs that require the ReplicatedStorage modules, so the change reaches MOONLIGHT and the test
     places add-only. The stubs are deleted at 6c1's merge, under the one Rojo restart the user
     already agreed to (brief 25 answer 2).
+27. One seat per diner (the user, 2026-10-31, a bug: "the same player switching seats at the same
+    table populates new setting/cutlery. Rule: if a player sits at a table and that table is
+    assigned to them, they are assigned on that table & seat until their dining is over"). The
+    first seat a player takes at a table is their place for that sitting. If they sit in another
+    seat at the same table, no new place is laid and nothing moves: their plate, glass,
+    utensils, dish and food stay at their first seat, still theirs, and the new seat's empty
+    setting stays as it was. The assignment ends when their dining is over: they pay the CHECK,
+    or their sitting ends because they have been away from the table for SittingGrace. Then the
+    usual clear runs, and sitting again starts a new sitting. NPC diners follow the same rule.
+    Builder: builder1 (Setting is A5's), scripts, with an offline test and a short TestPlace
+    check (sit, switch seats, stand, sit at another table), ahead of brief 29.
+28. Telling a diner their table and seat (the user, 2026-10-31, with item 27). Everything here is
+    client-only, seen by that player alone, and follows the world-display spacing rule
+    (rules.md).
+    - Seat numbers: clockwise from the seat nearest the table's in-world number plate, so the
+      number on screen matches something you can see.
+    - Holding a player's place (changes item 27's end): a player's place holds until they pay
+      the CHECK, leave the server, or have been away from the table for 3 minutes (a named Kit
+      value). NPC parties keep SittingGrace.
+    - First-sit label (the user: in-world, not a screen banner, which would overlap the server
+      and event text). A small black-glass label with the lift displays' brass hairline frame and
+      cool-white type, English only, one row: TABLE 12 | SEAT 3. It floats about 1.5 studs above
+      the tabletop, over the near edge of the place in front of the player's chair, facing their
+      camera, about 3 studs wide. It fades in when they sit, holds 3 s and fades out.
+    - Switch-seat note: sitting in another chair at their own table shows the same label over the
+      new chair's place, reading YOUR PLACE IS SEAT 3. At the same moment their real place's
+      hairline brightens once. Their setting does not move (item 27), and there is no MOVE button.
+    - Lit place: a thin cool-white hairline round the player's own place mat while they dine.
+    - Way-back disc: while they are away mid-meal, a small black-glass disc with a brass rim and
+      their seat number floats over their chair until the place is released.
+    - Menu panel header: the title row keeps MENU on the left, with TABLE 12 | SEAT 3
+      right-aligned on the same row while they dine.
+    Builder: builder1, with item 27, scripts. Offline tests for the numbering and the hold; one
+    TestPlace check with captures of the first-sit label, the switch note, the lit place and the
+    way-back disc.
+29. Confirming a seat switch (the user, 2026-10-31: "I don't want a proximity prompt. I want a HUD
+    prompt to confirm a seat switch"). When a player sits in another free seat at their own table
+    during their sitting (say seat 5, their place being seat 3), a small black-glass card shows at
+    the bottom centre of the screen. It sits above the jump-button zone and clear of the
+    top-centre server and event text and the right-edge discs. It reads SWITCH TO SEAT 5? with two
+    buttons, SWITCH and KEEP SEAT 3, in the HUD rules' style and Kit.Display spacing.
+    - SWITCH carries the player's whole place (setting, food, glass, held items' home) to seat 5,
+      which becomes their seat number (item 28's labels and hairline follow).
+    - KEEP SEAT 3 leaves the place where it is, and item 28's YOUR PLACE IS SEAT 3 note shows.
+    - The card closes on a choice, or after 10 s (a named Kit value) as KEEP.
+    No proximity prompt is added; brief 28's hidden Sit prompts stand. Builder: builder1, with
+    items 27-28; the card in the TestPlace check's captures.
+30. Order limits the menu shows (the user, 2026-10-31: "The menu UI should also clearly
+    communicate the total limit per player, and for the table"; answer "Open-items caps"). On top
+    of the per-order limits (Kit.Food.Menu MaxPerItem, MaxLines, MaxPerOrder), two open-items
+    caps apply. An item counts while it is sent, cooking or on its way, and frees up once
+    delivered.
+    - Per player: up to 24 open items (a named Kit value, e.g. MaxOpenPerPlayer).
+    - Per table: up to 24 open items per seated diner (MaxOpenPerDiner; 144 at a full 6-top).
+    MenuRules holds the server to both, and the panel stops at the same numbers. The menu shows
+    both counters on the order row, one line, in the HUD rules' style: YOU 6 / 24 and
+    TABLE 18 / 144. A counter at its cap is lit, and the ORDER button says why it is held
+    (e.g. TABLE FULL, WAIT FOR DELIVERY). Item counters show n / 10. Builder: builder2, scripts,
+    after the 181 hooks; offline tests on MenuRules; one capture of the panel near a cap.
