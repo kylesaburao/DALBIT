@@ -1158,7 +1158,16 @@ local function guestIdle(m)
 		if os.clock() >= (m.nextActivity or 0) then
 			local a = Machine.activity(p, C, rng)
 			local fed = if p.grillKey and FoodBus.hasFood then FoodBus.hasFood(p.grillKey) else p.fed
-			overlay(npc, if a.anim == "Eat" and FoodBus.hasFood and not fed then C.NoFoodAnim else a.anim)
+			local anim = a.anim
+			if anim == "Eat" and FoodBus.hasFood and not fed then
+				anim = C.NoFoodAnim
+			elseif anim == "Eat" and not m.firstBite then
+				m.firstBite = true
+				anim = C.FirstBite
+			elseif anim == "Eat" then
+				anim = C.FedEat[rng:NextInteger(1, #C.FedEat)]
+			end
+			overlay(npc, anim)
 			m.nextActivity = os.clock() + a.duration
 		end
 	elseif npc.overlayName then
@@ -2199,7 +2208,9 @@ local function serverAnim(s)
 		end
 		if acting == "Cook" or acting == "Plate" then
 			return if acting == "Cook" then "Cook" else s.plateAnim
-		elseif s.m.state == "ToLift" or acting == "Lift" then
+		elseif acting == "Lift" then
+			return C.StaffAct.Lift
+		elseif s.m.state == "ToLift" then
 			return "CarryTray"
 		elseif os.clock() >= (s.fillUntil or 0) then
 			s.fillAnim, s.fillUntil = Machine.pick(work.anims, rng), os.clock() + rng:NextNumber(work.gap[1], work.gap[2])
@@ -2209,10 +2220,12 @@ local function serverAnim(s)
 	if not job then
 		return nil
 	end
-	if s.m.state == "Acting" and job.kind ~= "Carry" then
-		return "Tablet"
-	elseif s.m.state == "ToTable" and job.kind == "Carry" then
-		return "CarryTray"
+	if os.clock() < (s.unloadUntil or 0) then
+		return C.StaffAct.Unload -- taking its tray off the service car at the pickup
+	elseif s.m.state == "Acting" then
+		return C.StaffAct[job.kind]
+	elseif job.kind == "Carry" or job.kind == "Lift" then
+		return if s.m.state == "ToTable" or s.m.state == "ToLift" then "CarryTray" else nil
 	end
 	return nil
 end
@@ -2248,6 +2261,9 @@ local function serverStep(s, now)
 		if s.prevState == "ToPickup" and Food.liftCar() then
 			for _, j in s.m.carry do
 				local t = j.ticket and Kitchen.get(Food.kitchen, j.ticket)
+				if t and t.lift then
+					s.unloadUntil = os.clock() + C.ActTime.Lift
+				end
 				if t and Food.aboard[t.id] then
 					Food.toUnload[t.id] = true -- kitchenStep takes it off the rack, calling the car till it can
 				end
@@ -2270,8 +2286,13 @@ local function serverStep(s, now)
 			FoodBus.help(key)
 		end
 	end
+	-- a once-off act plays once per state (overlay replays a once-off it is handed again)
 	local anim = serverAnim(s)
-	overlay(s.npc, anim)
+	local key = if anim and C.Once[anim] then anim .. ":" .. tostring(s.m.since) else nil
+	if not key or key ~= s.onceKey then
+		s.onceKey = key
+		overlay(s.npc, anim)
+	end
 	-- a tray in hand (the CarryTray walk): right of way among the walkers
 	s.npc.model:SetAttribute(C.CarryAttribute, if anim == "CarryTray" then true else nil)
 	-- a server acting at a table, a cook at the line, the pass at its counter: a standing obstacle to the walkers
@@ -2462,6 +2483,26 @@ FoodBus.order = function(spec)
 	return nil
 end
 
+-- a player's CHECK (FoodBus.bill): a server brings it to the table, a Bill job at player priority (its act presents
+-- the check); false where no server covers the seat's table
+FoodBus.bill = function(seat)
+	for _, g in groups do
+		if table.find(g.seats, seat) then
+			local _, y = planOf(g.centre)
+			local area = HouseRules.area(g.zone, y, C)
+			if not served[area] then
+				return false
+			end
+			local key = "Bill:" .. g.key
+			visitGroup[key] = g
+			Service.drop(q, key)
+			Service.post(q, "Bill", key, area, os.clock(), { priority = 1 })
+			return true
+		end
+	end
+	return false
+end
+
 -- the kitchen's pass: delivered trays to the food runtime (a party record does not cross the event), an order's last
 -- tray sends its party Served; loads that ended go into the service lift's car where there is one
 function Food.deliver(tray, now, warm)
@@ -2555,7 +2596,8 @@ function Food.grillStep()
 			for _, a in FoodBus.npcGrill(p.grillKey, rng) do
 				local m = p.members[rng:NextInteger(1, #p.members)]
 				if m.npc and m.npc.humanoid.SeatPart then
-					overlay(m.npc, if a.kind == "burn" then "Laugh" else "Grill")
+					local g = C.GrillAnim[a.kind]
+					overlay(m.npc, if type(g) == "table" then g[rng:NextInteger(1, #g)] else g)
 					m.nextActivity = os.clock() + C.GrillActTime
 				end
 			end

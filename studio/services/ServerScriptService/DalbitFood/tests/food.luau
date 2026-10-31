@@ -147,6 +147,73 @@ test("stateWord: a ticket's state as the panel's word; Served and unknown have n
 	eq(FoodRules.stateWord("Served", T, true), nil, "served: off the panel all the same")
 end)
 
+-- ---------------------------------------------------------------- gifts, the check and the tablet's note
+local M = { TableFormat = "TABLE %s", GiftMaxTargets = 3, CheckThanks = "THANK YOU", CheckTotal = "0 WON",
+	TabletOnItsWay = "ORDER ON ITS WAY" }
+
+test("tableName: a numbered table by its number, else its key in capitals with spaces", function()
+	eq(FoodRules.tableName(12, "GrillTable_1_2", M), "TABLE 12")
+	eq(FoodRules.tableName(nil, "Trench_North_3", M), "TRENCH NORTH 3")
+end)
+
+test("giftTargets: seated tables but the sender's own, numbered by number then the rest by key, at most the cap", function()
+	local rows = {
+		{ key = "B", seated = 2, number = 9 },
+		{ key = "A", seated = 0, number = 1 }, -- nobody there
+		{ key = "Own", seated = 4, number = 2 }, -- the sender's
+		{ key = "Z", seated = 1 },
+		{ key = "C", seated = 3, number = 5 },
+		{ key = "Y", seated = 1 },
+		{ key = "D", seated = 1, number = 20 },
+	}
+	local out = FoodRules.giftTargets(rows, "Own", M)
+	eq(#out, 3, "capped at GiftMaxTargets")
+	eq(out[1].key, "C", "number 5 first")
+	eq(out[1].name, "TABLE 5")
+	eq(out[1].seated, 3)
+	eq(out[2].key, "B", "then 9")
+	eq(out[3].key, "D", "then 20; the unnumbered fall past the cap")
+	M.GiftMaxTargets = 10
+	out = FoodRules.giftTargets(rows, "Own", M)
+	eq(#out, 5, "the five seated tables but the own")
+	eq(out[4].key .. out[5].key, "YZ", "unnumbered by key after the numbered")
+	eq(out[4].name, "Y", "an unnumbered table is named by its key")
+	eq(#FoodRules.giftTargets(rows, nil, M), 6, "no own table: all six seated")
+	M.GiftMaxTargets = 3
+end)
+
+test("giftSignature changes with the switch, the tables and their seated counts", function()
+	local a = { { key = "A", seated = 1 } }
+	local sig = FoodRules.giftSignature(true, a)
+	truthy(sig ~= FoodRules.giftSignature(false, a), "on or off")
+	truthy(sig ~= FoodRules.giftSignature(true, { { key = "A", seated = 2 } }), "a diner more")
+	truthy(sig ~= FoodRules.giftSignature(true, { { key = "B", seated = 1 } }), "another table")
+	eq(sig, FoodRules.giftSignature(true, { { key = "A", seated = 1, name = "other words" } }), "names do not count")
+end)
+
+test("giftRefusal: not seated, or the sender's own table; any other table passes", function()
+	eq(FoodRules.giftRefusal(nil, "A"), "NotSeated")
+	eq(FoodRules.giftRefusal("A", "A"), "OwnTable")
+	eq(FoodRules.giftRefusal("A", "B"), nil)
+end)
+
+test("finished: an empty level, an empty glass or a plate with no pieces left; anything with some left stays", function()
+	local levels = { "Full", "Half", "Little", "Empty" }
+	eq(FoodRules.finished("Empty", nil, nil, levels), true, "an empty dish")
+	eq(FoodRules.finished("Little", nil, nil, levels), false, "a little left")
+	eq(FoodRules.finished(nil, 0, nil, levels), true, "an empty glass")
+	eq(FoodRules.finished(nil, 0.3, nil, levels), false, "a third of a glass")
+	eq(FoodRules.finished(nil, nil, 0, levels), true, "no pieces left")
+	eq(FoodRules.finished(nil, nil, 4, levels), false, "pieces left")
+	eq(FoodRules.finished(nil, nil, nil, levels), false, "a model with none of the three (the gift card)")
+end)
+
+test("tabletNote: the check's words over the tray's, nothing otherwise", function()
+	eq(table.concat(FoodRules.tabletNote(true, true, M) :: any, "|"), "THANK YOU|0 WON", "checked wins")
+	eq(table.concat(FoodRules.tabletNote(true, false, M) :: any, "|"), "ORDER ON ITS WAY")
+	eq(FoodRules.tabletNote(false, false, M), nil)
+end)
+
 test("mealId: <tableKey>:<userId>:<sitting start server ms>", function()
 	eq(FoodRules.mealId("GrillTable_60_123", 42, 1730390400123), "GrillTable_60_123:42:1730390400123")
 end)
@@ -288,6 +355,33 @@ test("Kit: both grill sizes FoodRules gives have a capacity; the tablet stays on
 	truthy(Kit.Food.Grill.Capacity[FoodRules.sizeOf(Kit.Food.Table.LargeSeats, Kit.Food.Table)], "Large")
 	truthy(Kit.Food.Grill.Capacity[FoodRules.sizeOf(Kit.Food.Table.LargeSeats - 1, Kit.Food.Table)], "Small")
 	truthy(Kit.Food.Table.PlatePieces <= Kit.Food.Grill.Capacity.Small, "a meat plate fits a small grill")
+end)
+
+test("Kit: the gift, check and tablet words are capitals with no middle dot; the remotes are distinct; the card's text fits", function()
+	local K = Kit.Food.Menu
+	for name, value in K do
+		if type(value) == "string" and (string.find(name, "^Gift") or string.find(name, "^Check") or string.find(name, "^Tablet")
+			or name == "SendText" or name == "TableFormat" or name == "SeatedFormat") and not string.find(name, "^Remote") and name ~= "TabletNoteState" then
+			local words = string.gsub(value, "%%%a", "") -- a format's placeholders are not words
+			truthy(words == string.upper(words), name .. " is not in capitals")
+			truthy(not string.find(value, "\u{B7}"), name .. " has a middle dot")
+		end
+	end
+	local seen = {}
+	for name, value in K do
+		if string.find(name, "^Remote") then
+			truthy(not seen[value], "remote " .. value .. " twice")
+			seen[value] = true
+		end
+	end
+	truthy(K.GiftGap > 0 and K.GiftMaxTargets > 0, "the gift limits")
+	truthy(string.find(Kit.Food.Models.GiftCard.Format, "%%s"), "the card's format takes a name")
+	local cardWords = string.gsub(Kit.Food.Models.GiftCard.Format, "%%%a", "")
+	truthy(cardWords == string.upper(cardWords), "the card's words are capitals")
+	for _, state in string.split(K.States, ",") do
+		truthy(type(K["State" .. state]) == "string", "no word for " .. state)
+	end
+	truthy(table.find(string.split(K.States, ","), K.TabletNoteState), "the tablet's note state is a state")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
