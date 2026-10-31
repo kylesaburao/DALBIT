@@ -311,7 +311,7 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 	-- one's end, as Walls.door's seam at the landing; each part slides its leaf's span
 	local axis = Kit.world(0, 1, 0) - Kit.world(0, 0, 0)
 	local cx, t, seam = (s.front + s.frontIn) / 2, D.LEAF_T, L.Seam
-	local c = t / 2 - seam.d
+	local st = t / 2 - seam.d -- the strip's half thickness
 	local zHead = z + Plan.LIFT_DOOR_H
 	local mid = Kit.world(cx, door.mid, z)
 	local leaves, sliding = {}, {}
@@ -322,7 +322,7 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 		table.insert(leaves, leaf)
 		table.insert(sliding, { leaf, span })
 		if first then
-			table.insert(sliding, { Kit.box(m, seam.name, cx - c, span[2] - seam.w, z, cx + c, span[2], zHead,
+			table.insert(sliding, { Kit.box(m, seam.name, cx - st, span[2] - seam.w, z, cx + st, span[2], zHead,
 				seam.finish, { decor = true }), span })
 		end
 	end
