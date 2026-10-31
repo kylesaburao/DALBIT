@@ -102,8 +102,39 @@ Point values per grant; what a meal, a visit and a shift are; the cosmetics cata
 badge and the secret list's contents; how the album and the points show in the UI (a disc on the right edge or part
 of an existing panel); the wording of the unavailable state.
 
-## Interfaces needed from other builders
+## The UMBRA room test
 
-- builder2 (6b1): an event (or callback) when a player's meal completes, with an id for that meal; and the job
-  interface for shifts (requested through the director).
-- builder4 (6b2): the star roster's stable ids, and an event when a player gets a card, with the star id.
+A proposed `Kit.umbraBox()` beside `Kit.clubBox()`, the same shape (two world corners, min and max), from Plan alone:
+
+- plan x from `INT_X + INT_WALL` (the bar-lounge wall's UMBRA face; the HWA bookcase door's threshold, in the wall,
+  does not count) to `PLATE`; plan y from 0 to `PARTITION_Y + PARTITION_T` (the partition's doorway from ECLIPSE
+  included); z from `Z_LOWER` to `Z_LOWER_CEIL`.
+- That footprint is exactly the UMBRA room `Build.building` already gives MusicRooms
+  (`studio/build/Build/init.luau`, the `rooms.Umbra` rect). Two copies of one footprint would have to change
+  together, so the box becomes the one owner and MusicRooms' rect reads it (as its ECLIPSE room reads
+  `Kit.clubBox()`), as long as it changes nothing in the snapshot. If a Build edit isn't wanted in 6c, the rect stays
+  and a comment points at it.
+- The server tests each player's root against it every `Kit.Profile.UmbraTick` seconds (a value with its reason: a
+  slow poll is enough for a once-ever discovery) and grants `umbra` on the first hit. The test is on the server, so a
+  client can't claim it.
+
+## Interfaces from other builders (agreed 2026-10-31)
+
+- builder2 (6b1), the meal: `ServerStorage.DalbitFood.MealComplete`, a BindableEvent fired with
+  `(player, mealId, info)`. A meal completes when a player's sitting at a table ends (CHECK pressed, the player
+  leaving the table's reach, or the table cleared, whichever comes first) after at least one ticket was served and
+  one bite or sip taken. `mealId` is `"<tableKey>:<userId>:<sitting start, server ms>"`, unique per sitting, and is
+  the meal grant's id. `info` is `{ items = { [itemKey] = count }, bites = n, checked = bool }`. Names to be
+  confirmed when they land on `b2-food`.
+- builder2 (6b1), the jobs: `Service.luau` stays the house's one job queue. The kinds Cook, Plate, Lift and Carry
+  each name the roles that may take them. A taker is any key (an NPC record or a player key), so a clocked-in player
+  takes and finishes jobs through the same calls an NPC of that role uses. The exact signatures, and how the NPC
+  holding the role steps aside while a player is clocked in, follow when the A3 slice reports.
+- builder4 (6b2), the stars: `Kit.Celeb.Stars`, keyed by stable ids (display names are fields): `han_seoah`,
+  `oda_ryu`, `glitch_moon`, `lena_kwon`, `hexa`, `mara_jung`, `unbroken_gaeul`, `unbroken_ira`, `unbroken_haneul`,
+  `unbroken_kaede`, `unbroken_suzu`. The album keys on these.
+- builder4 (6b2), the cards: `ServerStorage.DalbitCeleb.CardGranted`, a BindableEvent fired with `(player, starId)`,
+  once per player and star per session; the session's cards are the player attributes `Card_<starId>`.
+  `Celeb.grant(player, starId, { restore = true })` (ServerScriptService.DalbitCeleb.Celeb) sets the attribute
+  without firing, for restoring the album on join, if design1 wants that. Recorded in builder4's
+  `docs/detail-notes/6b2/interfaces.md` items 8 and 9.
