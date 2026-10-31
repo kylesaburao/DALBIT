@@ -10,6 +10,10 @@
 --       Numbers a table's seats 1..n clockwise seen from above (plan x east, plan y north), from the seat nearest the
 --       plan point `from` (the number plate). seats { { seat, x, y } } in plan; centre { x, y }. Seats at one bearing
 --       go nearer the centre first, after the start.
+--   PlaceRules.settled(before, seated, sliding) -> { [seat] = diner }
+--       The diners that have settled in their seats: on the same seat at the pass before (before { [seat] = diner })
+--       and this one (seated), and not sliding (sliding { [diner] = true }). A bench's open end, sat on for a moment
+--       before the slide along the bench (SeatPrompts' and Life's Tick), never settles: only a settled diner claims.
 --   PlaceRules.free(owners, seat, diner) -> boolean
 --       Whether a diner may move their place to seat: no other diner's place is there.
 -- Mirror of studio/services/ServerScriptService/DalbitFood/PlaceRules.luau in the project folder.
@@ -71,6 +75,16 @@ function PlaceRules.number(seats: { { any } }, centre: { number }, from: { numbe
 	local out = {}
 	for i, o in order do
 		out[o.seat] = i
+	end
+	return out
+end
+
+function PlaceRules.settled(before: { [any]: any }, seated: { [any]: any }, sliding: { [any]: boolean })
+	local out = {}
+	for seat, diner in seated do
+		if before[seat] == diner and not sliding[diner] then
+			out[seat] = diner
+		end
 	end
 	return out
 end

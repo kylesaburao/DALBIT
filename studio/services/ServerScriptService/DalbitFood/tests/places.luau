@@ -127,6 +127,25 @@ test("number: seats on one bearing go nearer first, after the start", function()
 	eq(out[w], 4, "(-2, 0)")
 end)
 
+test("settled: the open end sat for a moment before a bench slide never settles", function()
+	local openEnd, inner = { n = "open" }, { n = "inner" }
+	-- pass 1: just sat on the open end (no pass before saw them): not settled
+	local out = PlaceRules.settled({}, { [openEnd] = player }, {})
+	eq(out[openEnd], nil, "pass 1")
+	-- pass 2: on the open end still, but sliding: not settled
+	out = PlaceRules.settled({ [openEnd] = player }, { [openEnd] = player }, { [player] = true })
+	eq(out[openEnd], nil, "pass 2, sliding")
+	-- pass 3: in the inner seat, the slide done: the pass before saw them elsewhere, not settled yet
+	out = PlaceRules.settled({ [openEnd] = player }, { [inner] = player }, {})
+	eq(out[inner], nil, "pass 3")
+	-- pass 4: the inner seat two passes running: settled there
+	out = PlaceRules.settled({ [inner] = player }, { [inner] = player }, {})
+	eq(out[inner], player, "pass 4")
+	-- someone else took the seat between the passes: not settled
+	out = PlaceRules.settled({ [inner] = npc }, { [inner] = player }, {})
+	eq(out[inner], nil, "another diner before")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))
