@@ -1703,7 +1703,8 @@ TOUCH_HINT = arm(55, 30, 0, 60)
 LOOK = -4                  # the head's pitch at the gear: a glance down over the lean (the lean does the rest)
 CARRY = arm(15, 12, 0, 110)   # the arms while stepping: forearms up by the chest, clear of the console
 BESIDE = (SHOULDER[0] + HIP_X) / 2   # at a wait spot, the body stands this far toward the player it works
-REST_B = f"Fader{CHANNEL['B']}"   # the deck one-shots' free right hand hovers over player B's channel fader
+REST_B = "JogB_Edge"       # the deck one-shots' free right hand hovers over player B's platter
+KNOB_HINT = arm(80, 10, 0, 15)   # at the knob rows, a long reach: the arm nearly straight, the elbow's default pull
 
 
 def mirror_label(label):
@@ -1722,7 +1723,10 @@ def touch(spot, label, off=ZERO, lift=0.0, hint=TOUCH_HINT, wrist=-30.0, pole=No
     p = add(add(gear_point(label, spot), off), (0.0, lift, 0.0))
     if pole is None:
         pole = LAPTOP_POLE if label.startswith("Laptop") else GEAR_POLE
-    return Reach("hrp", p, hint, wrist=wrist, pole=pole, tip=True, weight=TIP_WEIGHT, pull=GEAR_PULL,
+    pull = GEAR_PULL
+    if label.startswith("Knob"):
+        hint, pull = (KNOB_HINT if hint is TOUCH_HINT else hint), None
+    return Reach("hrp", p, hint, wrist=wrist, pole=pole, tip=True, weight=TIP_WEIGHT, pull=pull,
                  contact=(label, off) if lift == 0 else None)
 
 
@@ -1741,17 +1745,17 @@ def dj(t, spot, lean="near", turn=0.0, dip=0.0, nod=0.0, tilt=0.0, side=0.0, **k
     k.setdefault("root", (rx_ + side, ry_ - dip, rz_))
     k.setdefault("root_rot", (pitch, 0.0, 0.0))
     k.setdefault("waist", (waist, turn, 0.0))
-    k.setdefault("neck", (LOOK - nod, 0.0, tilt))
+    # the head held level in the world against the lean (a DJ over the mixer looks out at the room), then LOOK
+    k.setdefault("neck", (-(k["root_rot"][0] + k["waist"][0]) + LOOK - nod, 0.0, tilt))
     k.setdefault("lfoot", (side, 0.0, 0.0))
     k.setdefault("rfoot", (side, 0.0, 0.0))
     return frame(t, gear=[b[1:] for b in GEAR_BOX[spot]], **k)
 
 
 def ready(t, spot="Deck"):
-    """The deck pose the deck one-shots start and end in: both fingertips hovering over the
-    middle channels' faders."""
-    a, b = CHANNEL["A"], CHANNEL["B"]
-    return dj(t, spot, left=touch(spot, f"Fader{a}", lift=HOVER), right=touch(spot, f"Fader{b}", lift=HOVER))
+    """The deck pose the deck one-shots start and end in: the fingertips hovering over the
+    players' platters, either side of the mixer."""
+    return dj(t, spot, left=touch(spot, "JogA_Edge", lift=HOVER), right=touch(spot, REST_B, lift=HOVER))
 
 
 def jog_off(angle):
