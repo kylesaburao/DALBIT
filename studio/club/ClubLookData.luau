@@ -125,10 +125,10 @@ local function shoes(left, right)
 end
 
 local SHOES = table.freeze({
-	-- bundle 1022, Chunky Boots: black lace-up platform boots
-	CHUNKY_BOOTS = shoes(
-		item(12851649932, "Karlie Kloss Boot - Left", "LeftShoe"),
-		item(12851653223, "Karlie Kloss Boot - Right", "RightShoe")
+	-- bundle 930, Military Boots - Black: black lace-up combat boots
+	MILITARY_BOOTS_BLACK = shoes(
+		item(9614836327, "Military Boots - Black - Left", "LeftShoe"),
+		item(9614841343, "Military Boots - Black - Right", "RightShoe")
 	),
 	-- bundle 902, Flats - Black
 	FLATS_BLACK = shoes(
@@ -328,10 +328,10 @@ ClubLookData.LOOKS = table.freeze({
 		face = ITEMS.CLASSIC_FEMALE_FACE,
 		layered = { ITEMS.BLACK_WETSUIT_PANTS, ITEMS.TANK_TOP_RED },
 		hair = ITEMS.BLACK_MESSY_BUN,
-		shoes = SHOES.CHUNKY_BOOTS,
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
 		garments = { HARNESS },
 		intent = "Matte black strap harness with a steel ring over a burgundy tank, sleek black leggings, black "
-			.. "platform boots; black messy bun; warm beige skin",
+			.. "combat boots; black messy bun; warm beige skin",
 	}),
 	look(FEMALE_BUILD, {
 		name = "Sayaka",
@@ -341,8 +341,8 @@ ClubLookData.LOOKS = table.freeze({
 		face = ITEMS.SMILING_GIRL,
 		layered = { ITEMS.BLACK_DENIM_MINI, ITEMS.FANCY_BUTTON_DOWN_GRAY },
 		hair = ITEMS.BLACK_SYMMETRICAL_BOB,
-		shoes = SHOES.CHUNKY_BOOTS,
-		intent = "Charcoal button-up shirt over a black mini skirt, bare legs, black platform boots; sleek black bob; "
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "Charcoal button-up shirt over a black mini skirt, bare legs, black combat boots; sleek black bob; "
 			.. "porcelain skin",
 	}),
 	look(FEMALE_BUILD, {
@@ -432,7 +432,7 @@ ClubLookData.LOOKS = table.freeze({
 	}),
 })
 
--- The club event's looks (8 women, then 4 men): the same upscale direction, louder: platform boots, white leather, the
+-- The club event's looks (8 women, then 4 men): the same upscale direction, louder: combat boots, white leather, the
 -- red trench, harnesses.
 ClubLookData.EVENT_LOOKS = table.freeze({
 	look(FEMALE_BUILD, {
@@ -443,9 +443,9 @@ ClubLookData.EVENT_LOOKS = table.freeze({
 		face = ITEMS.JOYFUL_SMILE,
 		layered = { ITEMS.BLACK_DENIM_MINI, ITEMS.TANK_TOP_WHITE },
 		hair = ITEMS.WAVY_MIDDLE_PART_BROWN,
-		shoes = SHOES.CHUNKY_BOOTS,
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
 		garments = { HARNESS },
-		intent = "Matte black strap harness with a steel ring over a white tank, black mini skirt, black platform "
+		intent = "Matte black strap harness with a steel ring over a white tank, black mini skirt, black combat "
 			.. "boots; wavy brown hair; tan skin",
 	}),
 	look(FEMALE_BUILD, {
@@ -456,8 +456,8 @@ ClubLookData.EVENT_LOOKS = table.freeze({
 		face = ITEMS.GOOD_INTENTIONED,
 		layered = { ITEMS.BLACK_WETSUIT_PANTS, ITEMS.BLACK_TSHIRT, ITEMS.WHITE_COLLARED_LEATHER_JACKET },
 		hair = ITEMS.BLACK_LONG_STRAIGHT,
-		shoes = SHOES.CHUNKY_BOOTS,
-		intent = "White collared leather biker jacket over a black tee and sleek black leggings, black platform boots; "
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "White collared leather biker jacket over a black tee and sleek black leggings, black combat boots; "
 			.. "long straight black hair; porcelain skin",
 	}),
 	look(FEMALE_BUILD, {
@@ -468,8 +468,8 @@ ClubLookData.EVENT_LOOKS = table.freeze({
 		face = ITEMS.MISSY_FACE,
 		layered = { ITEMS.BLACK_WETSUIT_PANTS, ITEMS.BLACK_TANK, ITEMS.RED_TRENCH_COAT },
 		hair = ITEMS.BLACK_MESSY_BUN,
-		shoes = SHOES.CHUNKY_BOOTS,
-		intent = "Long red trench open over a black tank and sleek black leggings, black platform boots; black messy "
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "Long red trench open over a black tank and sleek black leggings, black combat boots; black messy "
 			.. "bun; light warm skin",
 	}),
 	look(FEMALE_BUILD, {
@@ -480,9 +480,9 @@ ClubLookData.EVENT_LOOKS = table.freeze({
 		face = ITEMS.SMILING_GIRL,
 		layered = { ITEMS.BLACK_RUFFLE_SKIRT, ITEMS.TANK_TOP_RED },
 		hair = ITEMS.PONY_TAIL_BLACK,
-		shoes = SHOES.CHUNKY_BOOTS,
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
 		garments = { HARNESS },
-		intent = "Matte black strap harness with a steel ring over a burgundy tank, black ruffled mini, black platform "
+		intent = "Matte black strap harness with a steel ring over a burgundy tank, black ruffled mini, black combat "
 			.. "boots; black ponytail; light beige skin",
 	}),
 	look(FEMALE_BUILD, {
@@ -505,8 +505,8 @@ ClubLookData.EVENT_LOOKS = table.freeze({
 		face = ITEMS.KATE_FACE_86487722,
 		layered = { ITEMS.LONG_BLACK_SKIRT, ITEMS.TIE_FRONT_TOP_WHITE, ITEMS.BLACK_LEATHER_JACKET },
 		hair = ITEMS.BLACK_SYMMETRICAL_BOB,
-		shoes = SHOES.CHUNKY_BOOTS,
-		intent = "Black leather jacket over a white tie-front top and a long black chiffon skirt, black platform boots; "
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "Black leather jacket over a white tie-front top and a long black chiffon skirt, black combat boots; "
 			.. "sleek black bob; brown skin",
 	}),
 	look(FEMALE_BUILD, {
@@ -517,8 +517,8 @@ ClubLookData.EVENT_LOOKS = table.freeze({
 		face = ITEMS.WOMAN_FACE,
 		layered = { ITEMS.BLACK_CHECK_MINI, ITEMS.PUFFY_V_NECK_BROWN },
 		hair = ITEMS.PONY_TAIL_BROWN,
-		shoes = SHOES.CHUNKY_BOOTS,
-		intent = "Deep burgundy V-neck blouse over a charcoal check mini, black platform boots; brown ponytail; ivory "
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "Deep burgundy V-neck blouse over a charcoal check mini, black combat boots; brown ponytail; ivory "
 			.. "skin",
 	}),
 	look(FEMALE_BUILD, {

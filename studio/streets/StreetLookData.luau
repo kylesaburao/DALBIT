@@ -181,11 +181,7 @@ local SHOES = table.freeze({
 		item(8044838872, "Dress Shoes - B&W - Left", "LeftShoe"),
 		item(8044840214, "Dress Shoes - B&W - Right", "RightShoe")
 	),
-	-- bundle 1022, Chunky Boots: black lace-up platform boots
-	CHUNKY_BOOTS = shoes(
-		item(12851649932, "Karlie Kloss Boot - Left", "LeftShoe"),
-		item(12851653223, "Karlie Kloss Boot - Right", "RightShoe")
-	),
+
 	-- bundle 896, Sneakers - White
 	SNEAKERS_WHITE = shoes(
 		item(9482987287, "Sneakers - White - Left", "LeftShoe"),
@@ -321,7 +317,7 @@ end
 
 -- The pedestrians: 12 women, then 12 men, then the night-out looks (4 women, then 4 men; the user, 2026-10-30: the
 -- street stays a city mix with some night-out looks). Layers are innermost first. Shoes: flats or dress shoes with the
--- smart looks, sneakers, canvas shoes, high tops or boots with the casual ones, platform boots with the night-out
+-- smart looks, sneakers, canvas shoes, high tops or boots with the casual ones, combat boots with the night-out
 -- minis. The k-th walker wears the k-th look, so the night-out looks walk the later routes.
 StreetLookData.PEDESTRIANS = table.freeze({
 	look(FEMALE_BUILD, {
@@ -604,9 +600,9 @@ StreetLookData.PEDESTRIANS = table.freeze({
 		face = ITEMS.JOYFUL_SMILE,
 		layered = { ITEMS.SKIRT_JEAN_BLACK, ITEMS.TANK_TOP_RED, ITEMS.LEATHER_JACKET_BLACK },
 		hair = ITEMS.MEDIUM_MIDDLE_PART_BROWN,
-		shoes = SHOES.CHUNKY_BOOTS,
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
 		intent = "Night out: black leather jacket over a burgundy tank and a black denim mini; brown medium hair; "
-			.. "black platform boots; warm beige skin",
+			.. "black combat boots; warm beige skin",
 	}),
 	look(FEMALE_BUILD, {
 		name = "Dayeon",
@@ -626,9 +622,9 @@ StreetLookData.PEDESTRIANS = table.freeze({
 		face = ITEMS.CLASSIC_FEMALE_FACE,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.BASIC_T_SHIRT_BLACK, ITEMS.COLLARED_LEATHER_JACKET_WHITE },
 		hair = ITEMS.HAIR_FEMALE_003_BLACK,
-		shoes = SHOES.CHUNKY_BOOTS,
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
 		intent = "Night out: white collared leather biker jacket over a black tee and black trousers; long sleek black "
-			.. "hair; black platform boots; light neutral skin",
+			.. "hair; black combat boots; light neutral skin",
 	}),
 	look(FEMALE_BUILD, {
 		name = "Bella",
