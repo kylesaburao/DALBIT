@@ -5199,7 +5199,6 @@ Kit.PhotoMode = {
 	                            -- ScreenGui as photo mode set it
 	Keep = "TeleportFade,TouchGui", -- ScreenGuis never hidden: the staff teleport's fade (clear but for a fade) and
 	                            -- Roblox's touch controls, whose thumbstick flies the camera on a phone
-	Faint = 0.4,                -- the overlay's group transparency: faint over the shot
 	EdgeSelf = "Photo",         -- this disc's name in Kit.Display.EdgeButtons
 	ButtonText = "PHOTO",       -- the edge disc
 	ExitText = "EXIT",
@@ -5210,26 +5209,36 @@ Kit.PhotoMode = {
 	UpText = "UP",
 	DownText = "DOWN",
 	TouchHint = "DRAG TO LOOK   STICK TO FLY   TAP TO HIDE",
-	-- the overlay's sizes, px at ReferenceHeight on the dance HUD's grid: a bar at the screen's top middle (EXIT, then
-	-- SPEED and FOV, each a readout between a minus and a plus key), the hint under it, and on touch UP over DOWN at
-	-- the bottom right, where Roblox's jump button stands (hidden while the jump is off)
-	ExitWidth = 64,
-	ReadoutWidth = 72,          -- fits "SPEED 24" and "FOV 90" at ChipTextSize
-	StepWidth = 36,             -- a minus or plus key: square at ChipHeight
-	FlyWidth = 64,              -- UP and DOWN, each ChipHeight tall
+	-- the overlay, px at ReferenceHeight under the HUD scale (MinScale on a phone), on the dance HUD's grid: each
+	-- piece on Kit.Display's black glass plate (the lift HUD panel's Glass, GlassTransparency and GlassEdge ring, square
+	-- as it is). A bar at the screen's top middle (EXIT, then SPEED and FOV, each a readout between a minus and a plus
+	-- key), the hint under it, and on touch UP over DOWN at the bottom right, where Roblox's jump button stands (hidden
+	-- while the jump is off). Every text in LabelFont at full Led, with a dark stroke round its letters
+	TextSize = 24,              -- the bar's and the keys' text: 16.8 px on a phone at MinScale, over the lift HUD's
+	                            -- floor names there (half a 30-px button row, about 15 px; 18 px at ReferenceHeight)
+	HintTextSize = 20,          -- the hint line: 14 px on a phone
+	TextStrokeWidth = 1.5,      -- px round each letter (Contextual), so the text holds over a bright scene where the
+	                            -- glass lets it through
+	TextStrokeTransparency = 0.2,
+	KeyHeight = 48,             -- every key: a thumb's target at MinScale (34 px)
+	ExitWidth = 96,             -- fits EXIT at TextSize
+	ReadoutWidth = 144,         -- fits "SPEED 24" and "FOV 90" at TextSize
+	StepWidth = 48,             -- a minus or plus key: square at KeyHeight
+	FlyWidth = 104,             -- UP and DOWN: fits DOWN at TextSize
 }
 -- shared with the dance HUD (Kit.ClubLife.Client), one source: the HUD scale, the discs' spacing, the chips and text,
 -- and DisabledTransparency, the house HUDs' disabled control (the PHOTO disc's label and ring while the player is in a
 -- lift car, dimmer than at rest)
 for _, name in { "DisplayOrder", "ReferenceHeight", "MinScale", "MaxScale", "ScreenMargin", "ButtonSize", "ButtonGap",
-	"RowGap", "ChipHeight", "ChipTextSize", "LabelTextSize", "DisabledTransparency" } do
+	"RowGap", "LabelTextSize", "DisabledTransparency" } do
 	Kit.PhotoMode[name] = Kit.ClubLife.Client[name]
 end
 Kit.PhotoMode.StaffAttribute = Kit.Atmosphere.Staff.attribute -- true on staff, who have the STAFF disc on the edge
 Kit.PhotoMode.EdgeStaff = Kit.Atmosphere.Panel.EdgeName -- the STAFF disc's name in Kit.Display.EdgeButtons
+Kit.PhotoMode.TextStroke = Kit.Display.Glass -- the letters' stroke: the plate's own black glass
 Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
--- the keyboard's hint under the bar, from the keys above (W, A, S and D are Roblox's own walk keys)
-Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV   %s %s SPEED   "
+-- the keyboard's hint under the bar, on two lines, from the keys above (W, A, S and D are Roblox's own walk keys)
+Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV\n%s %s SPEED   "
 	.. "CLICK TO HIDE   %s EXIT", Kit.PhotoMode.Up, Kit.PhotoMode.Down, Kit.PhotoMode.Slower, Kit.PhotoMode.Faster,
 	Kit.PhotoMode.Key)
 -- the dance HUD reads photo mode's attribute from ReplicatedStorage.ClubLife

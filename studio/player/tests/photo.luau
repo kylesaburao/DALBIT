@@ -297,11 +297,22 @@ test("each core UI type comes back as it was", function()
 end)
 
 -- ---------------------------------------------------------------- Kit.PhotoMode as published
-test("every entry publishes as an attribute (a number, string or boolean)", function()
+test("every entry publishes as an attribute (a number, string, boolean or Color3)", function()
 	for name, v in M do
 		local t = type(v)
-		truthy(t == "number" or t == "string" or t == "boolean", name .. " is a " .. t)
+		local colour = t == "table" and v.R ~= nil and v.G ~= nil and v.B ~= nil -- the shim's Color3
+		truthy(t == "number" or t == "string" or t == "boolean" or colour, name .. " is a " .. t)
 	end
+end)
+
+test("the overlay's text reads on a phone and holds over a bright scene", function()
+	-- on a phone the HUD scale is MinScale; the hint at least 16 px at ReferenceHeight (the director's floor)
+	truthy(M.HintTextSize >= 16, "HintTextSize under 16")
+	truthy(M.TextSize >= M.HintTextSize, "the bar's text no smaller than the hint")
+	truthy(M.KeyHeight > M.TextSize, "a key taller than its text")
+	truthy(M.TextStrokeWidth > 0 and M.TextStrokeTransparency < 1, "a visible stroke round the letters")
+	truthy(M.TextStroke == Kit.Display.Glass, "the stroke is the plate's glass")
+	truthy(M.Faint == nil, "no fade over the overlay")
 end)
 
 test("the ranges hold together", function()
