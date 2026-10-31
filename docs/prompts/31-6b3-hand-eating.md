@@ -72,14 +72,15 @@ Don't re-ask anything they settle. Their decisions in one line each, for orienta
 
 The outcome is that every seat and Open table in the house plays as item 43 and 44 describe, for players
 and NPCs, with no ordering prompts left. It's accepted when:
-1. One Play run per task on its test place passes that task's checks below. Two-player checks use a
+1. Play runs only where offline tests can't show the result (the user, 2026-10-31: "do not require play
+   tests if they do not provide meaningful value"). That's two task runs, 6b3-A (the hand's feel and
+   replication, which only a client shows) and 6b3-E (NPC paths and jobs in the real building), plus the
+   one combined run below. Every other task proves itself with offline tests. Two-player checks use a
    scripted second participant in Play; the user never runs manual tests.
 2. A combined Play run on one test place, with every task merged, covers one full meal at a 6-seat grill
    table: order on the tablet, cut, grill, flip, burn one, wrap, dip, eat, feed, pour and spill, somaek,
    water on a flare-up, tipsy to level 3, CHECK with CHEF or no CHEF. It covers one Open table (the hall
-   standing table) with a scripted second diner, and an NPC party's routine at the next table. Captures:
-   the hand holding meat over the grill with the spot glows and ghost; a full grill cycle; the tablet
-   screen; tipsy level 3 from the player's camera.
+   standing table) with a scripted second diner, and an NPC party's routine at the next table. No capture set (the user, 2026-10-31: captures waste tokens; one only where the user must judge a look).
 3. The console has no errors from DalbitFood, DalbitNpcs, the hand client or Tipsy.
 4. Offline: every suite passes (`studio/services/.../tests`, `studio/npc/tests`, `studio/player/tests`),
    plus build_mock, joints and screen_text.
@@ -141,7 +142,7 @@ The file owner rule: a file has one owner across 6b3. Anyone else needing a chan
 owner, as with Seating.luau in brief 29. Every task:
 - follows docs/BUILDER.md and docs/ops/rules.md (upper-case screen text; spacing from Kit.Display; no
   magic values: everything in Kit.Food.* by name);
-- keeps to one Play run on its test place, and the director moves the checkouts;
+- runs Play only where its section says so (offline tests otherwise), and the director moves the checkouts;
 - merges scripts to main through Rojo, and Build changes only at a MOONLIGHT turn;
 - messages the other 6b3 owners directly as soon as it has a result that changes their work.
 
@@ -200,8 +201,7 @@ It's on while seated at a grill or Open seat, or standing still within reach of 
 turns it off.
 
 Play check: a scripted diner and the player at one table; hover, pick, place, return, eat; the glows and
-ghost; a phone emulation pass; the arm seen from the second client. Captures: hand over the grill holding
-meat, with glows and ghost.
+ghost; a phone emulation pass; the arm seen from the second client.
 
 ### 6b3-B EAT V2 (server)
 
@@ -228,8 +228,9 @@ The work:
 - Open-table rules: shared, and cleared after 3 min with nobody near, via ClearOpenTable;
 - removing the random-pick path.
 
-NPCs call the same functions. Offline tests for every rule. Play check, with a scripted second diner:
-feed; a contested grab; pour into their glass with a spill; somaek; the toast.
+NPCs call the same functions. Offline tests for every rule, including two-diner cases (feed, a contested
+grab, a pour into another glass with a spill, somaek, the toast) driven as plain calls. No Play run of its own;
+the combined run covers the remotes.
 
 ### 6b3-C GRILL V2 AND STEW (pure Luau)
 
@@ -247,8 +248,8 @@ The work:
 - doneness stages for the look and the sizzle (with FoodTone);
 - the stew losing a spoonful a minute, +2 spoonfuls on water, scorching at 0 (which triggers ClearPot).
 
-Everything is in Kit.Food.Grill and Kit.Food.Stew. Offline tests drive time exactly. The Play check rides
-on 6b3-B's run (cut, flip, burn, flare-up and water, a grate swap).
+Everything is in Kit.Food.Grill and Kit.Food.Stew. Offline tests drive time exactly. No Play run; it's pure
+Luau.
 
 ### 6b3-D TIPSY
 
@@ -268,8 +269,8 @@ The work:
 - the chaser relief animation;
 - the NPC side, to 6b3-E: an API NPCs read for the walk and cheeks.
 
-Offline tests for the machine. Play check: drink to each level and see the effects; REDUCE MOTION on and
-off.
+Offline tests for the machine and the REDUCE MOTION switch. No Play run of its own; the combined run reaches
+level 3 once.
 
 ### 6b3-E NPC DINING
 
@@ -283,7 +284,7 @@ The work:
   set down, walking back empty; two trays a trip and the lower floor's ride-along included;
 - the new jobs: WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable.
 
-Play check: an evening's NPC parties at grill tables; the tray carry captured; each job triggered once;
+Play check: an evening's NPC parties at grill tables; the tray carried in hand; each job triggered once;
 an NPC at level 3 walking to the lift.
 
 ### 6b3-F CONTENT AND DEVICES (the only task with a MOONLIGHT turn)
@@ -306,8 +307,8 @@ The work:
 Its MOONLIGHT turn deploys the Build changes with the usual trial-diffed swap, after an expected diff from
 every studio/build change on main since the last live build.
 
-Play check: every surface class has its device and the right access (member or anyone); the tablet
-screen states. Captures: a tablet on a stand at a bar and a lounge.
+No Play run: build_mock checks every surface class has its device, and an offline test checks access
+(member or anyone) and the screen states. The combined run uses the tablet.
 
 ### 6b3-G ANIMATIONS (wave 0; needs nothing else)
 
@@ -375,10 +376,78 @@ offline build on origin/6c2-builder5) run side by side; 6c2 doesn't depend on 6b
 - 6c2's merge of anything touching the job registry or the drink in hand (C6, C3).
 
 **Wave 2, integration:**
-- the per-task Play runs;
+- the two task Play runs (6b3-A, 6b3-E);
 - the MOONLIGHT turns, serial: 6c2's turn, then 6b3-F's, then the sign-spacing rebuild if approved;
 - the combined meal run;
 - GO.
+
+### Drill-down: sub-tasks and what each really waits on
+
+Second pass (the user, 2026-10-31: "drill down the parallelization"). Each task splits into sub-tasks a
+builder can hand to its own subagents. Most sub-tasks wait only on a contract draft, not on another task.
+"W0" means start at session start; "W1" means after the named contract is signed off.
+
+Two refactors come first, because file ownership is itself a chokepoint:
+- **B0 (W0): split Eat.luau** (874 lines; one owner today) into thin Eat glue plus separate modules for
+  drinks, placing and food acts, with no behaviour change and every existing test passing. B1 to B4 can
+  then run in parallel files.
+- **E0 (W0): move the seated activity out of Life.server.luau** (3,395 lines; builder4 reported only 6 local
+  registers of headroom on 2026-10-31) into a new NpcDining module. E3 and E4 then don't fight Life.server's
+  register limit or each other.
+
+| Sub-task | Scope | Wave | Waits on |
+|---|---|---|---|
+| 0a | Integrate C1 to C8 into interfaces.md and run the sign-off | W0 | the drafts below |
+| 0b | Draft C1 spots and C8 table class (with F's surface list) | W0 | nothing |
+| 0c | Draft C2 hand acts and replication (with A and B) | W0 | nothing |
+| 0d | Draft C3 held drink and C6 job registry (with the 6c2 owner and E) | W0 | nothing |
+| 0e | Draft C7 MOON hooks (with the 6c1 profile owner) | W0 | 6c1 on main |
+| A1 | IK arm, hover height, ease, lean, hidden cursor, edge wait, freeze over UI | W0 | nothing |
+| A2 | Snap and topmost targeting, the item outline, spot glows, the ghost, the mouth outline | W0 on 0b's draft | C1 at merge |
+| A3 | Phone tap-only flow | W0 on 0b's draft | C1 at merge |
+| A4 | Others' hands: the send rate and interpolation | W0 on 0c's draft | C2 at merge |
+| A5 | LEFT-HANDED in SETTINGS (Kit.Settings.Client) | W0 | nothing |
+| B0 | Split Eat.luau (above) | W0 | nothing |
+| B1 | Drinks: pour-hold, spills, swig, somaek, water's uses, the chaser window, empties | W1 | B0, C1, C2, C3 |
+| B2 | Pick, place, return, utensil auto-swap, one in hand, the wrong-spot tick, missed grabs | W1 | B0, C1, C2 |
+| B3 | Food: eat, feed, wraps, dip, the scrap dish, food back on stand, the toast with what's held | W1 | B0, C1, C2 |
+| B4 | Open tables: shared food, the 3 min clear, members-only on Assigned; remove the random pick | W1 | C8 |
+| B5 | CHEF and SPILL | W1 | C7, C4 |
+| Ca | Grill v2: cuts, times, sides, flare-ups, grate dirt, capacity, last placer (drafts C4) | W0 | nothing |
+| Cb | Stew module: boil-down, water, scorch (a new file) | W0 | nothing |
+| Cc | Doneness look and sizzle hooks with FoodTone | W0 | Ca's record |
+| D1 | Tipsy level machine, offline (drafts C5) | W0 | nothing |
+| D2 | Screen effects: sway, edge blur, swirl, REDUCE MOTION; driven by a test level attribute | W0 | nothing |
+| D3 | Avatar look: rosy cheeks | W0 | nothing |
+| D4 | Server tracker fed by drink events | W1 | C5, B1 |
+| E0 | NpcDining split out of Life.server (above) | W0 | nothing |
+| E1 | Item 42: a tray model in a carrying server's hand (CarryTray exists), with two trays and the ride-along | W0 | nothing (the existing Carry job) |
+| E2 | The new job kinds and their triggers | W1 | C6 |
+| E3 | The dining routine through the B and C APIs, with burns | W1 | E0, B2, B3, Ca |
+| E4 | Tipsy NPCs, the wobbly walk included, paths still arriving | W1 | E0, C5, G's walk |
+| F1 | Models: water bottle, scrap dish, beer glasses, garlic dish, mushroom plate, lettuce, swig bottle, tablet stand | W0 | nothing |
+| F2 | Menu: garlic and mushrooms on GRILL | W0 | nothing |
+| F3 | A shot glass in every empty setting (Build; held for the turn) | W0 offline | the MOONLIGHT turn |
+| F4 | The tablet screen text and states in Kit.Display | W0 | nothing |
+| F5 | Devices on every surface by class; remove the TABLET and seat MENU prompts | W1 | C8, 6b2 anchors on main |
+| F6 | The sound list to the director | W0, day one | nothing |
+| G1 | Player animations: hiccup, chaser relief, tipsy sway, wobbly walk, toast raise, swig | W0 | nothing |
+| G2 | NPC routine moves the food set lacks | W0 | nothing |
+| G3 | The keyed-parts list, into C2 | W0 | nothing |
+| S1 to S3 | 6c2 seams: drink tint, Playlists queue and crossfade, ClubLife PlayerDj, Hype and ShakeScale | W0 | nothing |
+| T | 6c2 test-place check with stubbed seams | W0 | a free test place |
+
+Counting it up:
+- **Start on day one:** 24 sub-tasks (0b to 0d, A1, A5, B0, Ca to Cc, D1 to D3, E0, E1, F1 to F4, F6,
+  G1 to G3, S1 to S3, T).
+- **Start on day one against a draft:** 3 more (A2 to A4).
+- **Truly wait for sign-off:** 11 (B1 to B5, D4, E2 to E4, F5 and 0e's piece).
+
+The real serial spine is short:
+
+  contract drafts -> sign-off -> B0 then B1/B2/B3 -> E3 -> combined run
+
+Everything else hangs off it in parallel.
 
 ### Contracts (where the tasks meet)
 
@@ -426,5 +495,5 @@ freeTables, assign); C8 must stay consistent with it.
 
 ## Stopping condition
 
-Every task's Play check has passed, the combined run in "Outcome and acceptance" has passed, 6b3-F's
+Every task's offline tests pass, 6b3-A's and 6b3-E's Play runs and the combined run in "Outcome and acceptance" has passed, 6b3-F's
 MOONLIGHT turn is saved, and the director reports GO to the user for publish.
