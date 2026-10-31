@@ -1156,6 +1156,14 @@ CART_BAR_POST = (CART_STRIP[0] + CART_BAR_STAND, (CART_Y[0] + CART_Y[1]) / 2, FA
                                             # bartender: behind the counter in the work strip, mid-run, facing west
 CART_BAR_PICKUP = ((CART_STRIP[0] + CART_STRIP[2]) / 2, CART_Y[1] + CLEAR_AISLE / 2)   # where a tray leaves the cart:
                                             # half an aisle out of the work strip's north end
+# the three lower bars' pickups (phase 6b2, decision 24): where a bartender takes a made drink out to its seat, at one
+# end of the work strip between the counter and the back-bar, mid-strip (the bartenders' posts stay along their
+# counters, Life's POSTS). The glass bar's and UMBRA's stand half an aisle past the counter's west end; the service
+# bar's half an aisle inside its south end, as the club's banquette and cocktail table south of the strip leave no
+# aisle's width past it (the strip is exactly an aisle wide)
+GLASS_BAR_PICKUP = (BAR_COUNTER[0] - CLEAR_AISLE / 2, (BACK_BAR[3] + BAR_COUNTER[1]) / 2)
+UMBRA_BAR_PICKUP = (UMBRA_BAR[0] - CLEAR_AISLE / 2, (UMBRA_BAR[3] + UMBRA_BACK[1]) / 2)
+SERVICE_BAR_PICKUP = ((SERVICE_BACK[2] + SERVICE_BAR[0]) / 2, SERVICE_BAR[1] + CLEAR_AISLE / 2)
 ROOM_COAT_RACK = NOOK_DISPLAY_D             # a private room's standing coat rack, square, its coats hanging inside
                                             # it: as deep as the nook's display pieces
 
@@ -2821,6 +2829,7 @@ def lower_plan(v, sec_y):
     reg("lower", "service back-bar", *sk)
     target("lower", "service bar", [(stool_x + STOOL_HALF + CLEAR_AISLE / 2, (sk[1] + sk[3]) / 2)])   # stools' edge + half an aisle
     target("lower", "service bar (behind)", [((sk[2] + sb[0]) / 2, (sb[1] + sb[3]) / 2)])
+    target("lower", "service bar pickup", [SERVICE_BAR_PICKUP])
 
     # raised VIP ledge to the south, rail overlooking the pit, two booths against the speakeasy wall
     out.append(v.rect(*VIP_LEDGE, fill="#3f3530"))
@@ -2845,6 +2854,7 @@ def lower_plan(v, sec_y):
     reg("lower", "speakeasy back-bar", *uk)
     target("lower", "speakeasy bar", [((uk[0] + uk[2]) / 2, 56)])
     target("lower", "speakeasy bar (behind)", [((ub[0] + ub[2]) / 2, (ub[3] + uk[1]) / 2)])
+    target("lower", "speakeasy bar pickup", [UMBRA_BAR_PICKUP])
     th, ch, cg, ua = CLUB_TABLE_HALF, CLUB_CHAIR_HALF, CLUB_CHAIR_GAP, UMBRA_AISLE
     co = CLUB_CHAIR_OFF
 
@@ -3020,6 +3030,7 @@ def lower_plan(v, sec_y):
     reg("lower", "bar counter + stools", bx0, by0, bx1, bar_stool_y + STOOL_HALF)
     reg("lower", "back-bar", *BACK_BAR)
     target("lower", "glass bar (behind the counter)", [((bx0 + bx1) / 2, (BACK_BAR[3] + by0) / 2)])
+    target("lower", "glass bar pickup", [GLASS_BAR_PICKUP])
     d0, d1 = BAR_DOOR
     out.append(v.rect(gx0, gy0, gx1, gy1, fill=GLASS, opacity="0.08"))
     for seg in ((gx0, gy0, gx0, gy1), (gx1, gy0, gx1, gy1), (gx0, gy1, d0, gy1), (d1, gy1, gx1, gy1)):
