@@ -1,25 +1,33 @@
 -- Sit on any seat (phase 5q, brief 18 §1 item 4, README section 14 "HOUSE LIFE"): a ProximityPrompt ("Sit") on every
 -- Seat under Kit.Seats.Roots (the Building, the ground district, the Sky Garden), shown only while the seat is free,
--- and on a press the server sits the player there. Values come from Kit.Seats (and Kit.Npc for the bench slide); the
--- rules are SeatPrompt's (pure, tested offline).
+-- and on a press the server sits the player there. Values come from Kit.Seats (Kit.Npc for the bench slide, Kit.Lifts
+-- for the call panels' tag); the rules are SeatPrompt's (pure, tested offline).
 --
 -- A seat's prompt (Kit.Seats.Name; the default ProximityPrompt look; RequiresLineOfSight) sits on an Attachment in the
 -- seat (Kit.Seats.PointName), Kit.Seats.PromptHeight above the seat's top, so the line the client checks ends above the
--- seat's own furniture and a seat behind a wall shows no prompt. It is Enabled while SeatPrompt.shown:
--- no Occupant, not Disabled and free in Claims (the one registry Life's parties and staff and ClubLife's dancers reserve
--- seats in; any owner hides it, an NPC heading for the seat or a party holding its table, or a player's bench slide).
+-- seat's own furniture and a seat behind a wall shows no prompt. It is Enabled while SeatPrompt.offered: shown (no
+-- Occupant, not Disabled and free in Claims, the one registry Life's parties and staff and ClubLife's dancers reserve
+-- seats in; any owner hides it, an NPC heading for the seat or a party holding its table, or a player's bench slide)
+-- and its point not within Kit.Seats.CallClear of a lift call panel's prompt (SeatPrompt.nearCall): a bench under a lift
+-- call panel shows no "Sit", so the call always wins its key. The panels are the instances in the Workspace tagged
+-- Kit.Lifts.CallTag, each one's point its ProximityPrompt's Attachment (else the panel itself), taken as tagged and
+-- dropped as untagged or removed, so panels built after the seats count too.
 -- Nothing is polled: an Occupant or Disabled change, a Claims change (Claims.watch) and the seat leaving the place or
--- its root (AncestryChanged) each update just that seat's prompt, and Enabled is written only when it changes. Every
--- Kit.Seats.Tick seconds the script looks only at the roots themselves, for a swap (below).
+-- its root (AncestryChanged) each update just that seat's prompt, a call panel tagged or untagged updates every seat's,
+-- and Enabled is written only when it changes. Every Kit.Seats.Tick seconds the script looks only at the roots
+-- themselves, for a swap (below).
 --
--- A press: the server ignores a player's press within Kit.Seats.Tick of their last, checks that the seat is shown,
+-- A press: the server ignores a player's press within Kit.Seats.Tick of their last, checks that the seat is offered,
 -- that the player has a live character within Kit.Seats.Distance + Reach of it and is not mid-slide, that a ray from
 -- the player's HumanoidRootPart to the prompt's point hits nothing but the bodies (every character, Kit.Seats.BodyFolders)
 -- and the seat's own furniture (SeatPrompt.ignore; collidable parts only), then (no yield
 -- between the check and the sit) Seat:Sit. A player already seated elsewhere moves: off that seat, onto this one. A
 -- bench seat with no near place to stand (SeatGroups.bench: a booth seat closed by the glass) is sat at its bench's open
 -- end and slid along to it with the NPCs' NpcWalk.slide, over Kit.Npc.SlideTime, when every seat on the way is empty
--- and unreserved (SeatPrompt.pathFree); otherwise the player is sat on it directly. The slide claims its target seat
+-- and unreserved (SeatPrompt.pathFree); otherwise the player is sat on it directly. The bench lookup's cfg is
+-- SeatPrompt.benchCfg(Kit.Npc) (every field NpcWalk and SeatGroups read on that path; studio/npc/tests/kit.luau checks
+-- them); a seat whose bench lookup throws (geometry it cannot resolve) is warned about once and sat on directly from
+-- then on. The slide claims its target seat
 -- and every seat on the way in Claims (the humanoid as owner) until it ends, so no other prompt and no NPC takes them;
 -- a player who jumps off mid-slide is let go where they are.
 --
@@ -32,6 +40,7 @@
 -- no longer under its root (a swapped-out Building, moved to ServerStorage as a backup) loses its prompt. The script's
 -- Seats attribute counts the seats with prompts. Destroying this script removes every prompt.
 -- Mirror of studio/npc/SeatPrompts.server.luau in the project folder.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -46,8 +55,7 @@ local Claims = require(DalbitNpcs:WaitForChild("Claims"))
 local S = Kit.Seats
 
 -- the bench slide's values: Kit.Npc's, one table for the whole server (NpcWalk keeps each seat's floor points per cfg)
-local cfg = table.clone(Kit.Npc)
-cfg.FloorExclude = {}
+local cfg = SeatPrompt.benchCfg(Kit.Npc)
 
 local alive = true
 local roots = {} -- index in S.Roots -> { inst, added (its DescendantAdded connection) }
@@ -55,6 +63,9 @@ local prompts = {} -- seat -> { prompt, root (the instance it was found under), 
 local count = 0
 local sliding = {} -- humanoid -> true while it slides
 local lastPress = {} -- player -> os.clock() of their last press
+local noBench = setmetatable({}, { __mode = "k" }) -- seat -> true once its bench lookup threw: sat on directly
+local calls = {} -- lift call panel -> its prompt's point
+local callPoints = {} -- calls' points, as a list (SeatPrompt.offered)
 
 -- an instance under root by a dotted path ("Dalbit.Building"), or nil
 local function find(root, path)
@@ -65,10 +76,14 @@ local function find(root, path)
 	return node
 end
 
+local function offered(seat, point)
+	return SeatPrompt.offered(seat, point.WorldPosition, callPoints, S.CallClear)
+end
+
 local function refresh(seat)
 	local entry = prompts[seat]
 	if entry then
-		local want = SeatPrompt.shown(seat)
+		local want = offered(seat, entry.point)
 		if entry.prompt.Enabled ~= want then
 			entry.prompt.Enabled = want
 		end
@@ -81,6 +96,7 @@ local function drop(seat)
 		return
 	end
 	prompts[seat] = nil
+	noBench[seat] = nil
 	count -= 1
 	for _, c in entry.conns do
 		c:Disconnect()
@@ -138,15 +154,15 @@ local function sit(player, seat)
 	if not humanoid or not root or humanoid.Health <= 0 or sliding[humanoid] or humanoid.SeatPart == seat then
 		return
 	end
-	if not SeatPrompt.shown(seat) or not SeatPrompt.within(root.Position, seat.Position, S.Distance + S.Reach) then
+	local entry = prompts[seat]
+	if not entry or not offered(seat, entry.point) then
+		return
+	end
+	if not SeatPrompt.within(root.Position, seat.Position, S.Distance + S.Reach) then
 		return
 	end
 	-- a clear line from the player to the prompt's point (the client's line of sight, checked again): nothing but the
 	-- bodies and the seat's own furniture between, so a seat behind a wall cannot be sat on from the next room
-	local entry = prompts[seat]
-	if not entry then
-		return
-	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = SeatPrompt.ignore(seat, bodies(), boundaries())
@@ -156,11 +172,16 @@ local function sit(player, seat)
 		return
 	end
 	-- a bench seat is taken from its open end (raycasts and box checks only: nothing below yields before the sit)
-	cfg.FloorExclude = bodies()
-	local ok, bench = pcall(SeatGroups.bench, seat, cfg, NpcWalk.approaches)
-	if not ok then
-		warn("SeatPrompts: bench for " .. seat:GetFullName() .. ": " .. tostring(bench))
-		bench = nil
+	local bench = nil
+	if not noBench[seat] then
+		cfg.FloorExclude = bodies()
+		local ok, found = pcall(SeatGroups.bench, seat, cfg, NpcWalk.approaches)
+		if ok then
+			bench = found
+		else
+			noBench[seat] = true
+			warn("SeatPrompts: bench for " .. seat:GetFullName() .. " (sat on directly from now on): " .. tostring(found))
+		end
 	end
 	local from = if bench and SeatPrompt.pathFree(bench.path, humanoid) then bench.from else seat
 	if humanoid.SeatPart then
@@ -211,7 +232,7 @@ local function add(seat, root)
 	prompt.HoldDuration = S.HoldDuration
 	prompt.MaxActivationDistance = S.Distance
 	prompt.RequiresLineOfSight = S.LineOfSight
-	prompt.Enabled = SeatPrompt.shown(seat)
+	prompt.Enabled = offered(seat, point)
 	local conns = {
 		prompt.Triggered:Connect(function(player)
 			local ok, err = pcall(sit, player, seat)
@@ -274,6 +295,55 @@ Claims.watch(function(key)
 		end
 	end
 end)
+
+-- a lift call panel's prompt point: its ProximityPrompt's Attachment (as LiftBuild makes it), else the panel
+local function callPoint(panel)
+	local prompt = panel:FindFirstChildWhichIsA("ProximityPrompt", true)
+	local holder = prompt and prompt.Parent
+	if holder and holder:IsA("Attachment") then
+		return holder.WorldPosition
+	end
+	return panel.Position
+end
+
+-- the panels changed: the list again, and every seat's prompt
+local function setCall(panel, point)
+	if calls[panel] == point then
+		return
+	end
+	calls[panel] = point
+	callPoints = {}
+	for _, p in calls do
+		table.insert(callPoints, p)
+	end
+	for seat in prompts do
+		refresh(seat)
+	end
+end
+
+local function callAdded(panel)
+	if alive and panel:IsA("BasePart") and panel:IsDescendantOf(workspace) then
+		local ok, err = pcall(function()
+			setCall(panel, callPoint(panel))
+		end)
+		if not ok then
+			warn("SeatPrompts: call panel " .. panel:GetFullName() .. ": " .. tostring(err))
+		end
+	end
+end
+
+CollectionService:GetInstanceAddedSignal(Kit.Lifts.CallTag):Connect(callAdded)
+CollectionService:GetInstanceRemovedSignal(Kit.Lifts.CallTag):Connect(function(panel)
+	if alive and calls[panel] then
+		local ok, err = pcall(setCall, panel, nil)
+		if not ok then
+			warn("SeatPrompts: " .. tostring(err))
+		end
+	end
+end)
+for _, panel in CollectionService:GetTagged(Kit.Lifts.CallTag) do
+	callAdded(panel)
+end
 
 Players.PlayerRemoving:Connect(function(player)
 	lastPress[player] = nil

@@ -130,27 +130,28 @@ function SettingsRules.panel(gearRight: number, gearCentre: number, size: number
 	return gearRight - size - p.ButtonGap * s, top, h
 end
 
--- The gear on the settings disc, drawn in round-ended bars `weight` thick inside a circle `size` across (GUI units,
--- from the gear's centre): a ring (its stroke's middle `ring` from the centre, `weight` wide, its outer edge a weight
--- inside the circle, so its hole stays open) and `teeth` teeth standing out from it evenly round, the first at the
--- top, each a radial bar (its centre, its length with its round caps, its rotation in degrees clockwise from
--- horizontal) from the ring's middle to the circle.
-function SettingsRules.gear(size: number, weight: number, teeth: number)
+-- The gear on the settings disc inside a circle `size` across (GUI units, from the gear's centre): a ring `weight`
+-- wide (its stroke's middle `ring` from the centre, its outer edge `share` of the radius inside the circle) and `teeth`
+-- square-ended teeth `width` wide standing out from it evenly round to the circle, the first at the top. Each tooth is
+-- a radial bar (its centre, its length, its width, its rotation in degrees clockwise from horizontal) whose inner
+-- corners meet the ring's outer edge.
+function SettingsRules.gear(size: number, weight: number, teeth: number, width: number, share: number)
 	local outer = size / 2
-	local ring = outer - 1.5 * weight
-	local inner, tip = ring, outer - weight / 2 -- a tooth's cap centres
+	local edge = outer * (1 - share) -- the ring's outer edge
+	local inner = math.sqrt(edge * edge - (width / 2) ^ 2) -- a tooth's inner end, its corners on that edge
 	local bars = {}
 	for k = 0, teeth - 1 do
 		local a = 2 * math.pi * k / teeth
-		local r = (inner + tip) / 2
+		local r = (inner + outer) / 2
 		table.insert(bars, {
 			x = r * math.sin(a),
 			y = -r * math.cos(a),
-			length = tip - inner + weight,
+			length = outer - inner,
+			width = width,
 			rotation = math.deg(a) - 90,
 		})
 	end
-	return { ring = ring, bars = bars }
+	return { ring = edge - weight / 2, bars = bars }
 end
 
 return SettingsRules

@@ -641,6 +641,171 @@ local function samePieces(a, b)
 	return true
 end
 
+-- A near tower's base course (5g; DistrictPlan.PLACES.D.base) where its curtain wall meets the street, between the
+-- glass line and the slab-edge line round the outline pieces at the ground ({c, hx, hy, yaw, faces}, as
+-- Context.stack's shape gives them): a dark kick set back, two courses of dark-stone panels set back from the cap
+-- (the upper course's joints staggered half a panel), a recessed brass line between the courses and a slab-edge cap.
+-- The kick, the brass and the cap run round each piece (Kit.run: flush corners), or along each exterior face where a
+-- piece marks them (faces); the panels go face by face, the face along the outline's x running over a corner whose
+-- faces both show (span, as the ring beams'). Everything stops at the street lobby's pavilion (its width either side
+-- of the lobby's line, on the faces toward it). The course stands a COPLANAR_SET over the street and its inner face a
+-- step off the glass line, its cap's face two inside the slab-edge line (clear of the fins' and mullions' planes),
+-- and each piece's course a step over the last's (crossing pieces never share a plane; inside each other they pass
+-- through mid-run, so no ends meet there).
+local SIDE = { N = { 0, 1 }, S = { 0, -1 }, E = { 1, 0 }, W = { -1, 0 } }
+local function baseCourse(k, pieces, grid, skip)
+	local B, Lb = DP.PLACES.D.base, DP.DETAIL_BUILDINGS.lobby
+	local gi, G = k.T.glass_in, CP.GROUND_Z
+	local lobby, dir = DP.LOBBIES[k.t.name], SIDE[Lb.faces[k.t.name]]
+	local ax = dir and (dir[1] ~= 0 and 2 or 1)          -- the coordinate across the lobby's line
+	local d0 = -gi + SET                                  -- the course's inner face
+	-- the part of plan segment a-b (parameters 0..1) in front of the pavilion, when its outward normal n faces it
+	local function cut(a, b, n)
+		if not lobby or n[1] * dir[1] + n[2] * dir[2] <= 0 then
+			return nil
+		end
+		local c0, c1 = lobby[ax] - Lb.w / 2, lobby[ax] + Lb.w / 2
+		local u = b[ax] - a[ax]
+		if math.abs(u) < SET then
+			return (a[ax] > c0 and a[ax] < c1) and { 0, 1 } or nil
+		end
+		local t0, t1 = (c0 - a[ax]) / u, (c1 - a[ax]) / u
+		t0, t1 = math.max(0, math.min(t0, t1)), math.min(1, math.max(t0, t1))
+		return t1 > t0 and { t0, t1 } or nil
+	end
+	-- the runs of a closed plan polygon pts (outward normals ns) less the pavilion: one closed run, or open chains
+	local function runs(pts, ns)
+		local n, kept, whole = #pts, {}, true
+		for i = 1, n do
+			local c = cut(pts[i], pts[i % n + 1], ns[i])
+			kept[i] = c and {} or { { 0, 1 } }
+			if c then
+				whole = false
+				if c[1] > 0 then
+					table.insert(kept[i], { 0, c[1] })
+				end
+				if c[2] < 1 then
+					table.insert(kept[i], { c[2], 1 })
+				end
+			end
+		end
+		if whole then
+			return { { closed = true, pts = pts } }
+		end
+		local function at(i, t)
+			local a, b = pts[i], pts[i % n + 1]
+			return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t }
+		end
+		local out = {}
+		for i = 1, n do
+			for _, q in kept[i] do
+				if q[1] > 0 then
+					-- a chain starts after a cut: follow whole edges round to the next cut
+					local chain, j, t1 = { at(i, q[1]) }, i, q[2]
+					while t1 >= 1 do
+						j = j % n + 1
+						local first = kept[j][1]
+						table.insert(chain, pts[j])
+						if not first or first[1] > 0 then
+							break
+						end
+						t1 = first[2]
+						if t1 < 1 then
+							table.insert(chain, at(j, t1))
+						end
+					end
+					table.insert(out, { closed = false, pts = chain })
+				end
+			end
+		end
+		return out
+	end
+	for i, p in pieces do
+		local z = G + i * SET
+		local fs = faces(p.c, p.hx, p.hy, p.yaw)
+		-- a band from depth d1 to the inner face, z0 to z1: round the piece, or along its exterior faces
+		local function band(name, d1, z0, z1, finish)
+			if p.faces then
+				for j, f in fs do
+					if p.faces[j] then
+						local o = f.o
+						local q = cut({ o[1] - f.u[1] * f.h, o[2] - f.u[2] * f.h }, { o[1] + f.u[1] * f.h, o[2] + f.u[2] * f.h }, f.n)
+						local spans = q and { { -f.h, -f.h + 2 * f.h * q[1] }, { -f.h + 2 * f.h * q[2], f.h } } or { { -f.h, f.h } }
+						for _, sp in spans do
+							if sp[2] > sp[1] then
+								onFace(k.m, name, f, sp[1], sp[2], d0, d1, z0, z1, finish)
+							end
+						end
+					end
+				end
+				return
+			end
+			local dm = (d0 + d1) / 2
+			local pts, ns = {}, {}
+			for _, f in fs do
+				-- each face's start corner on the run's centre line (faces run anticlockwise round the outline)
+				table.insert(pts, { f.o[1] - f.u[1] * (f.h + dm) + f.n[1] * dm, f.o[2] - f.u[2] * (f.h + dm) + f.n[2] * dm })
+				table.insert(ns, f.n)
+			end
+			local o = table.clone(OPT)
+			for _, r in runs(pts, ns) do
+				o.closed = r.closed
+				Kit.run(k.m, name, r.pts, { across = d1 - d0, z0 = z0, z1 = z1 }, finish, o)
+			end
+		end
+		-- panels B.joint apart, face by face, their joints on the face's member grid (`grid`, the finest members' step,
+		-- and `skip`, another family's step they split, spaced as finPositions spaces them; default T.fin_step) halved
+		-- down to about B.panel, so a joint falls on a member's centre line or clear of every member; staggered: on
+		-- the half steps between
+		local function panels(d1, z0, z1, staggered)
+			for j, f in fs do
+				if p.faces and not p.faces[j] then
+					continue
+				end
+				local both = not p.faces
+				local e = both and (f.ux and f.h + d1 or f.h + d0) or f.h
+				local a, b = { f.o[1] - f.u[1] * e, f.o[2] - f.u[2] * e }, { f.o[1] + f.u[1] * e, f.o[2] + f.u[2] * e }
+				local q = cut(a, b, f.n)
+				local spans = q and { { -e, -e + 2 * e * q[1] }, { -e + 2 * e * q[2], e } } or { { -e, e } }
+				local n = math.max(1, math.floor(2 * f.h / (grid or k.T.fin_step) + 1 / 2))
+				if skip then
+					local bays = math.max(1, math.floor(2 * f.h / skip + 1 / 2))
+					n = bays * math.max(1, math.floor(n / bays + 1 / 2))
+				end
+				local step = 2 * f.h / n
+				while step / 2 >= B.panel do
+					step /= 2
+				end
+				for _, sp in spans do
+					if sp[2] > sp[1] then
+						local cuts = { sp[1] }
+						for c = 1, math.floor(2 * f.h / step + 1 / 2) do
+							local at = -f.h + (staggered and c - 1 / 2 or c) * step
+							if at > sp[1] + B.joint and at < sp[2] - B.joint then
+								table.insert(cuts, at)
+							end
+						end
+						table.insert(cuts, sp[2])
+						for c = 1, #cuts - 1 do
+							local a0 = cuts[c] + (c > 1 and B.joint / 2 or 0)
+							local a1 = cuts[c + 1] - (c < #cuts - 1 and B.joint / 2 or 0)
+							if a1 > a0 then
+								onFace(k.m, "BasePanel", f, a0, a1, d0, d1, z0, z1, P.BlackStone)
+							end
+						end
+					end
+				end
+			end
+		end
+		local zb = z + B.h1 + D.BRASS_LINE
+		band("BaseKick", -B.set - D.KICK_D, z, z + B.kick, P.Hood)
+		panels(-B.set, z + B.kick, z + B.h1, false)
+		band("BaseBrass", -B.set - D.RECESS, z + B.h1, zb, P.Brass)
+		panels(-B.set, zb, z + B.h2, true)
+		band("BaseCap", -2 * SET, z + B.h2, z + B.h2 + B.cap, F.SlabEdge)
+	end
+end
+
 -- Floor-plate stack between zs[1] and zs[#zs] for tower k. shape(z) gives the pieces at height z:
 -- rects {c, hx, hy, yaw, faces} on the slab-edge line, glazed T.glass_in inside it, and glass
 -- prisms {prism = {A, B, C}}. Each band between breakpoints takes the shape at its middle, and
@@ -650,6 +815,16 @@ end
 -- the lit panels (floorLine). s = {zs, shape, floor, glass, grid, skip}
 function Context.stack(k, s)
 	local T, zs = k.T, s.zs
+	-- a near tower's floor stack from the street: its base course round the outline at the ground
+	if s.floor ~= false and zs[1] == CP.GROUND_Z and k.t and k.t.tier == "near" then
+		local pieces = {}
+		for _, p in s.shape(zs[1]) do
+			if not p.prism then
+				table.insert(pieces, p)
+			end
+		end
+		baseCourse(k, pieces, s.grid, s.skip)
+	end
 	local function glaze(pieces, z0, z1)
 		for _, p in pieces do
 			if p.prism then
@@ -687,6 +862,30 @@ function Context.stack(k, s)
 		floorLine(k.m, k.dm, rects(z + FLOOR / 2), z, T, k.rng, z + FLOOR < top, rects(z - FLOOR / 2), s.grid, s.skip)
 		z += FLOOR
 	end
+end
+
+-- The house's Korean maple (maple_plan.py's record t, read from a plan's export): its trunk from the base to the
+-- fork and on, half as thick, to the top, its limbs and twigs (t.branches: from, to, radius), and its leaf plates
+-- (t.leaves: centre, side, thickness and the turn CFrame.Angles takes, in degrees), layered in pads through the
+-- crown. t's heights are levels above the plan height Z; the trunk starts `sink` under its base (into the floor
+-- finish or the soil). f: { bark, red, green }, t.red picking the leaf. Out of reach above the fork, the limbs and
+-- the leaves don't collide. The Sky Garden's maples, the district's accents and the G hall's lounge pair.
+local LEAF = { decor = true }   -- a maple's crown: no collision, its shade cast
+function Context.maple(m, t, Z, sink, f)
+	local fk, tp = t.fork, t.top
+	Kit.tube(m, "MapleTrunk", t.x, t.y, Z + t.base - sink, fk[1], fk[2], Z + fk[3], t.r, f.bark)
+	Kit.tube(m, "MapleTrunk", fk[1], fk[2], Z + fk[3], tp[1], tp[2], Z + tp[3], t.r / 2, f.bark, LEAF)
+	for _, br in t.branches do
+		Kit.tube(m, "MapleBranch", br[1][1], br[1][2], Z + br[1][3], br[2][1], br[2][2], Z + br[2][3], br[3], f.bark,
+			LEAF)
+	end
+	local leaf = t.red and f.red or f.green
+	for _, l in t.leaves do
+		local p = Kit.boxAt(m, "MapleLeaves", l[1], l[2], Z + l[3], l[4], l[4], l[5], 0, leaf, LEAF)
+		p.CFrame = CFrame.new(Kit.world(l[1], l[2], Z + l[3]))
+			* CFrame.Angles(math.rad(l[6]), math.rad(l[7]), math.rad(l[8]))
+	end
+	return m
 end
 
 -- Open garden floor between z0 and z1 on the outline p ({c, hx, hy, yaw}): a deck with a brass
