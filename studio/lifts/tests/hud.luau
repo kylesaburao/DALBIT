@@ -582,9 +582,10 @@ local ROW = LiftGui.displayRow(LiftGui.rowWidths(KEYS, L.Floors, L.Numbers, DP, 
 	DP.ruleW * DP.pps, D, DP)
 
 -- a text's ink in piece (a label of a row whose baseline is `baseline`): across, the text's width at the piece's size
--- from its alignment's side; down, a figure on the baseline to the cap height, any other text its whole line
+-- (rounded up to a px, as TextBounds is) from its alignment's side; down, a figure on the baseline to the cap height,
+-- any other text its whole line
 local function inkOf(piece, text: string, width: number, baseline: number)
-	local w = width * piece.size
+	local w = LiftGui.textBox(width, piece.size) -- as the engine's TextBounds: rounded up to a whole px
 	local x = if piece.align == "Right" then piece.x + piece.w - w else piece.x
 	if LiftGui.isFigure(text) then
 		return box(x, baseline - DP.cap * piece.size, w, DP.cap * piece.size)
@@ -623,9 +624,10 @@ test("the display's row: the sizes one scale, the car's number the largest, the 
 	truthy(z.car > z.figure and z.figure > z.unit and z.figure > z.names, "the car's number the largest, then the figure")
 	truthy(z.car <= DP.textMax, "within Roblox's largest TextSize")
 	-- as large as fits: the row fills the width inside its margins, but for the sizes' rounding
-	truthy(ROW.left >= DP.margin - EPS and ROW.right <= SCREEN_W - DP.margin + EPS, "the row inside its margins")
+	near(ROW.left, DP.margin, 9, "the row from the left margin")
+	truthy(ROW.right <= SCREEN_W - DP.margin + EPS, "the row inside the right margin")
 	local spare = SCREEN_W - 2 * DP.margin - (ROW.right - ROW.left)
-	print(string.format("      the row %.1f px wide, %.1f px to spare", ROW.right - ROW.left, spare))
+	print(string.format("      the row %.1f px wide, %.1f px to spare (after the names)", ROW.right - ROW.left, spare))
 end)
 
 test("the display's row: one baseline, the sections' padding and an equal gap either side of the rule", function()
@@ -702,15 +704,23 @@ test("the call LED: each line one row, clear of the frame and of the other line,
 			local inks = {}
 			for k = 1, n do
 				local top = LiftGui.ledTop(l, k, n, H)
-				local a, w = l.arrow, widthOf(number) * l.size
-				table.insert(inks, { "line " .. k .. "'s arrow", box(a.x, top + a.y, a.w, a.h) })
-				table.insert(inks, { "line " .. k .. "'s " .. number, box(l.number.x, top + l.rowH - DP.cap * l.size, w,
+				local w = LiftGui.textBox(widthOf(number), l.size)
+				local ax, nx = LiftGui.ledLine(l, widthOf(number), W)
+				local a = l.arrow
+				table.insert(inks, { "line " .. k .. "'s arrow", box(ax, top + a.y, a.w, a.h) })
+				table.insert(inks, { "line " .. k .. "'s " .. number, box(nx, top + l.rowH - DP.cap * l.size, w,
 					DP.cap * l.size) })
 				truthy(w <= l.number.w + EPS, number .. " in its column")
+				truthy(math.abs(ax - (W - (nx + w))) < EPS,
+					"line " .. k .. " with " .. number .. ": as far from the left as the right")
+				truthy(math.abs(nx - (ax + a.w) - led.space * px) < EPS, "the number space after the arrow")
 			end
 			clear(inks, W, H, led.margin * px, D.Unit * px, n .. " lines, car " .. number)
 		end
 	end
+	-- a lit call with no car yet: the arrow alone, centred
+	local ax = LiftGui.ledLine(l, 0, W)
+	near(ax, W - (ax + l.arrow.w), 9, "the arrow alone, centred")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

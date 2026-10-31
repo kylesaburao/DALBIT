@@ -27,7 +27,8 @@
 -- marked "3D display" for the screen-text check (studio/gates/tests/screen_text_test.py).
 -- Call LEDs. Every LED window tagged Config's CallLedTag (over each call panel's buttons) shows, for each of its rows
 -- (a way, its Hall the Halls attribute of that way's call there), while that call is lit: its arrow, and the assigned
--- car's number (that car state's Number) once one is assigned; dark while it is not lit. Both ways show when both are
+-- car's number (that car state's Number) once one is assigned, the two centred across for that number (the row's
+-- LiftGui.ledAt places); dark while it is not lit. Both ways show when both are
 -- lit; the server clears a call as its car opens there.
 -- Held strips. Every member tagged HeldTag (round each landing door and each car's) pulses from HeldOff to HeldLit
 -- and back every HeldPulse seconds (a cosine, on the shared clock, so every strip of a car throbs together) while its
@@ -386,9 +387,18 @@ local function lamps()
 			local hall = row:GetAttribute("Hall")
 			if hall then
 				local car = if lit then lit:GetAttribute(hall) else nil
-				set(row:FindFirstChild("Arrow"), "Visible", car ~= nil)
+				local arrow, number = row:FindFirstChild("Arrow"), row:FindFirstChild("Number")
+				set(arrow, "Visible", car ~= nil)
 				local s = if car and car ~= "" then cars:FindFirstChild(car) else nil
-				setText(row:FindFirstChild("Number"), if s then s:GetAttribute("Number") or "" else "")
+				local text = if s then s:GetAttribute("Number") or "" else ""
+				setText(number, text)
+				-- the line's content centred across for that number (LiftBuild's places, LiftGui.ledAt)
+				local arrowAt, numberAt = LiftGui.ledAt(text)
+				local a, n = row:GetAttribute(arrowAt), row:GetAttribute(numberAt)
+				if a and n then
+					set(arrow, "Position", UDim2.fromScale(a.X, a.Y))
+					set(number, "Position", UDim2.fromScale(n.X, n.Y))
+				end
 			end
 		end
 	end
