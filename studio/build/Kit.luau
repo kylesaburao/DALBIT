@@ -1307,7 +1307,7 @@ Kit.Atmosphere.Staff = {
 
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look is the house UI
 -- kit's (Kit.Display); its spacing is the dance HUD's (set from Kit.ClubLife.Client below it); its chips are the cues
--- themselves, in these orders (each comma-joined, as Kit.ClubLife.Client.Dances). The jumps fill KeyColumns to a
+-- themselves, in these orders (each comma-joined). The jumps fill KeyColumns to a
 -- row; the other sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's
 -- full width. The teleports (Teleports and TeleportLabels, set with Kit.Lifts below) fill KeyColumns to a row too.
 -- TIME, RAIN and TELEPORT scroll in one list under the heading, so the panel stands at most MaxHeight of the screen.
@@ -5293,9 +5293,9 @@ Kit.ClubLife = {
 		ShakeSliderMax = 2,   -- its top: twice the tuned shake, for players who want more
 		ShakeSliderStep = 0.1, -- fine enough to tune by feel, coarse enough to land on round values
 		ShakeSliderDefault = 1, -- the shake as tuned above; also ClubShake's value while ClubShakeScale is unset
-		CheckInterval = 0.25, -- seconds between the in-club checks: the HUD follows within a quarter second
+		CheckInterval = 0.25, -- seconds between the in-ECLIPSE checks: a dance's tempo follows within a quarter second
 		DisplayOrder = 5,     -- above the default GUIs, under the core UI
-		MoveColumns = 2,      -- the move grid's columns: two chips fit the panel's width
+		MoveColumns = 2,      -- a tab's grid's columns: two chips fit the panel's width
 		StrokeThickness = 1,  -- the LED hairlines
 		PanelTransparency = 0.25,     -- the panel's near-black glass
 		HairlineTransparency = 0.55,  -- a resting LED hairline
@@ -5312,9 +5312,7 @@ Kit.displaySpacing(Kit.ClubLife.Client)
 Kit.ClubLife.Client.DisabledTransparency = Kit.Display.TextDisabledTransparency
 -- the event-only dancers while Event is true: as many again as the club's own, a full floor
 Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
--- the moves: Dances is every set's in MoveOrder; each set is published for the dance HUD as the client attribute
--- <MovesAttribute><Set>, comma-joined; Mix.Hype is the hard row without its club share
-Kit.ClubLife.MovesAttribute = "Moves"
+-- the moves: Dances is every set's in MoveOrder; Mix.Hype is the hard row without its club share
 do
 	local CL = Kit.ClubLife
 	CL.Dances = {}
@@ -5326,7 +5324,6 @@ do
 			assert(not table.find(CL.Dances, name), "Kit.ClubLife.Moves: " .. name .. " is in two sets")
 			table.insert(CL.Dances, name)
 		end
-		CL.Client[CL.MovesAttribute .. set] = table.concat(list, ",")
 	end
 	for set in CL.Moves do
 		assert(table.find(CL.MoveOrder, set), "Kit.ClubLife.Moves." .. set .. ": not in MoveOrder")
@@ -5411,18 +5408,18 @@ Kit.ClubLife.WalkBackReach = Kit.ClubLife.DriftReach[2] + Kit.ClubLife.SpotReach
 -- its authored rate. Every NPC's walking pace is under it.
 Kit.ClubLife.RunSpeed = (Kit.ClubLife.WalkStride + Kit.ClubLife.RunStride) / 2
 -- the dance disc's place on the right edge (Kit.Display.EdgeButtons, placed by EdgeSlot): EdgeName is its name there.
--- The disc shows only in the club: DanceHud sets the LocalPlayer's ShownAttribute true while it shows and false while
--- not, so the column counts it only then (Kit.Display.EdgePresence). The HUD's look beyond ECLIPSE's own colours is the
--- house UI kit's (Kit.Display: its LabelFont for every word, RingWidth for the disc's rim).
+-- The disc shows everywhere (brief 18 item 34). The HUD's look beyond ECLIPSE's own colours is the house UI kit's
+-- (Kit.Display: its LabelFont for every word, RingWidth for the disc's rim).
 Kit.ClubLife.Client.EdgeName = "Dance"
-Kit.ClubLife.Client.ShownAttribute = "DanceShown"
+-- the LocalPlayer attribute DanceHud keeps true while the character is in ECLIPSE (the club box less its vestibule),
+-- false elsewhere: there a dance follows the music's tempo (DancePlay's inClub), the disc's rim breathes with the club
+-- and the panel shows its camera-shake slider
+Kit.ClubLife.Client.InClubAttribute = "InEclipse"
 -- The right-edge discs that come and go ("<disc>=<attribute>", comma-separated): each counts in the column only while
 -- that LocalPlayer attribute is true; every other disc in EdgeButtons is always present. STAFF for staff (the server
--- sets Kit.Atmosphere.Staff.attribute), DANCE in the club (DanceHud sets ShownAttribute). Published with Kit.Display;
--- EdgeSlot reads it.
+-- sets Kit.Atmosphere.Staff.attribute). Published with Kit.Display; EdgeSlot reads it.
 Kit.Display.EdgePresence = table.concat({
 	Kit.Atmosphere.Panel.EdgeName .. "=" .. Kit.Atmosphere.Staff.attribute,
-	Kit.ClubLife.Client.EdgeName .. "=" .. Kit.ClubLife.Client.ShownAttribute,
 }, ",")
 -- (The events disc's name, Kit.Events.EdgeSelf, is checked in the EVENTS dialog's block.)
 do
@@ -5431,8 +5428,6 @@ do
 		assert(table.find(order, name), "Kit.Display.EdgeButtons: no edge disc " .. name)
 	end
 end
--- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
-Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
 -- the sky panel's spacing and scale (published on SkySync's Panel): the house spacing system's (Kit.Display); its
 -- fade and draw order the dance HUD's, as its disc stands in the same edge column and its panel opens the same way
 Kit.displaySpacing(Kit.Atmosphere.Panel)
@@ -5761,10 +5756,12 @@ function Kit.Venues.line(key: string): string?
 	return table.concat(names, Kit.Venues.Gap)
 end
 
--- The emote wheel (phase 5q, studio/player/client/EmoteWheel.client.luau): a radial menu of the 6a and 6e animations a player
--- can use, and Roblox's default emotes, opened by a small on-screen button or Key. ServerScriptService.DalbitPlayer.
--- Emotes publishes this table on ReplicatedStorage.DalbitPlayer.Emotes (every number and string as an attribute, List
--- and Groups as JSON, each anim key resolved to its id). The wheel's look is Kit.Display's.
+-- The players' emotes and dances (phase 5q; brief 18 item 34: one home for dances). The emote wheel
+-- (studio/player/client/EmoteWheel.client.luau) is a radial menu of the gestures, the 6a animations and Roblox's default
+-- non-dance emotes, opened by a small on-screen button or Key; every dance is in the DANCE panel only
+-- (studio/club/client/DanceHud.client.luau), on its DanceTabs. ServerScriptService.DalbitPlayer.Emotes publishes this
+-- table on ReplicatedStorage.DalbitPlayer.Emotes (every number and string as an attribute, List, Groups and DanceTabs
+-- as JSON, each anim key resolved to its id). The wheel's look is Kit.Display's.
 Kit.Emotes = {
 	Key = "B",                  -- the Enum.KeyCode that opens and closes the wheel
 	ButtonLabel = "Emote",      -- the on-screen button's label
@@ -5789,26 +5786,20 @@ Kit.Emotes = {
 	Priority = "Action",        -- the AnimationPriority a custom emote plays at: above the walk and idle
 	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
 	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
-	-- the dances: the groups whose anim entries are dances (ECLIPSE's tempo applies to them, and the player reports them
-	-- to the server), and the Player attribute the DANCE disc's speed slider publishes (a number, the wheel's dances read
-	-- it too; its default is the slider's)
-	DanceGroups = "Dances,Hard,Club",
+	-- the Player attribute the DANCE panel's speed slider publishes (a number, which a playing dance follows; its default
+	-- is the slider's). DanceGroups (set below) names the DANCE panel's tabs
 	SpeedAttribute = "DanceSpeed",
 	SpeedDefault = Kit.ClubLife.Client.SliderDefault,
-	-- the glowsticks, gear over any dance or none (brief 18 item 27): the GLOWSTICKS toggle in the DANCE panel and the
-	-- List's gear chip ask the server (RemoteSticks) to put a stick in each hand (ClubDance.sticks, so everyone sees
-	-- them) or take them off; they stay till toggled off, death or leaving. The server sets the boolean Player
-	-- attribute SticksAttribute while they are held, which lights both toggles
+	-- the glowsticks, gear over any dance or none (brief 18 item 27): the GLOWSTICKS toggle in the DANCE panel asks the
+	-- server (RemoteSticks) to put a stick in each hand (ClubDance.sticks, so everyone sees them) or take them off; they
+	-- stay till toggled off, death or leaving. The server sets the boolean Player attribute SticksAttribute while they
+	-- are held, which lights the toggle
 	SticksAttribute = "Glowsticks",
 	-- the tempo's inputs, on ReplicatedStorage.ClubLife: a track's bpm is the number attribute TempoPrefix .. key and its
 	-- cue map the string CueMapPrefix .. key (the cue map's first cue is the track's first downbeat): Kit.ClubLife's
 	-- TempoAttribute and CueMapAttribute, for the clients
 	TempoPrefix = Kit.ClubLife.TempoAttribute,
 	CueMapPrefix = Kit.ClubLife.CueMapAttribute,
-	-- the DANCE disc lists its moves under a heading per move set, in Kit.ClubLife.MoveOrder (comma-joined; each heading
-	-- is the key); a set's moves are the comma-joined attribute MovesPrefix .. key of ClubLife (Kit.ClubLife.MovesAttribute)
-	HudSets = table.concat(Kit.ClubLife.MoveOrder, ","),
-	MovesPrefix = Kit.ClubLife.MovesAttribute,
 	-- the paired Jumpstyle (the List entry that has a pair): the picker dances the first half and, while nobody has
 	-- joined, shows a ProximityPrompt (named PairPromptName, on its HumanoidRootPart, ActionText and ObjectText) to
 	-- players within PairRange studs; a player who accepts (the server checks PairRange + PairSlack, for latency) is set
@@ -5830,21 +5821,26 @@ Kit.Emotes = {
 	RemoteSolo = "Solo",
 	RemoteStop = "Stop",
 	RemoteSticks = "Sticks",
-	-- the pages, in the hub's order: key and name. A page holds at most MaxSlices of the List
+	-- the emote wheel's pages, in the hub's order: key and name. A page holds at most MaxSlices of the List. No dance is
+	-- on a wheel page
 	Groups = {
 		{ key = "Gestures", name = "Gestures" },
-		{ key = "Dances", name = "Dances" },
-		{ key = "Hard", name = "Hard" },
-		{ key = "Club", name = "Club" },
-		{ key = "Classic", name = "Classic" },
 	},
-	-- the slices, in order round the wheel from the top, clockwise, by page. anim: a Kit.Npc.Anim key (the 6a and 6e
-	-- animations, one source of their ids), loop: whether it plays until stopped (the once-off ones are Kit.Npc.Once's);
-	-- emote: one of Roblox's default emote names, whose Animation EmoteWheel takes from the character's Animate script
-	-- (the StringValue of that name; looped as loop says, as the anim ones); pair: on the one pair entry, the anim key of
-	-- the partner half (see PairRange); gear: on the one glowsticks toggle chip (see SticksAttribute), which plays
-	-- nothing. The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
-	-- and Laugh, which the default laugh stands for) are not here. Names are short so they fit a phone's chip
+	-- the DANCE panel's tabs (brief 18 item 34), left to right: key and name. Every dance is on exactly one tab, each of
+	-- Kit.ClubLife.Dances once (the pair entry besides) and Roblox's default dances (checked below). This grouping is the
+	-- menu's only: the crowd's move sets (Kit.ClubLife.Moves) are apart from it
+	DanceTabs = {
+		{ key = "Club", name = "Club" },
+		{ key = "Hard", name = "Hard" },
+		{ key = "More", name = "More" },
+	},
+	-- the entries, by page or tab: on a wheel page in order round the wheel from the top, clockwise; on a tab in its
+	-- grid's order. anim: a Kit.Npc.Anim key (the 6a and 6e animations, one source of their ids), loop: whether it plays
+	-- until stopped (the once-off ones are Kit.Npc.Once's); emote: one of Roblox's default emote names, whose Animation
+	-- the client takes from the character's Animate script (the StringValue of that name; looped as loop says, as the
+	-- anim ones); pair: on the one pair entry, the anim key of the partner half (see PairRange). The work animations
+	-- (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat, and Laugh, which the default
+	-- laugh stands for) are not here. A wheel name is short so it fits a phone's chip; a tab's name fits the panel's
 	List = {
 		{ group = "Gestures", name = "Toast", anim = "Toast", loop = false },
 		{ group = "Gestures", name = "Bow", anim = "Bow", loop = false },
@@ -5852,32 +5848,78 @@ Kit.Emotes = {
 		{ group = "Gestures", name = "Point", emote = "point", loop = false },
 		{ group = "Gestures", name = "Cheer", emote = "cheer", loop = false },
 		{ group = "Gestures", name = "Laugh", emote = "laugh", loop = false },
-		{ group = "Dances", name = "Bounce", anim = "Bounce", loop = true },
-		{ group = "Dances", name = "2-Step", anim = "TwoStep", loop = true },
-		{ group = "Dances", name = "Sway", anim = "ArmSway", loop = true },
-		{ group = "Dances", name = "Pump", anim = "FistPump", loop = true },
-		{ group = "Dances", name = "Shuffle", anim = "Shuffle", loop = true },
-		{ group = "Dances", name = "Jump", anim = "Jump", loop = true },
-		{ group = "Dances", name = "Spin", anim = "Spin", loop = true },
-		{ group = "Dances", name = "Hands up", anim = "HandsUpWave", loop = true },
-		-- the hard dances (the club's hard tracks); the pair entry dances Jumpstyle, and its pair is the partner half
+		-- the CLUB tab: the club dances
+		{ group = "Club", name = "Jacking", anim = "Jacking", loop = true },
+		{ group = "Club", name = "Cutting shapes", anim = "CuttingShapes", loop = true },
+		{ group = "Club", name = "Berlin sway", anim = "BerlinSway", loop = true },
+		{ group = "Club", name = "Liquid", anim = "Liquid", loop = true },
+		-- the HARD tab: the hard dances; the pair entry dances Jumpstyle, and its pair is the partner half
 		{ group = "Hard", name = "Hakken", anim = "Hakken", loop = true },
 		{ group = "Hard", name = "Jumpstyle", anim = "Jumpstyle", loop = true },
-		{ group = "Hard", name = "Jump pair", anim = "Jumpstyle", pair = "JumpstyleMirror", loop = true },
-		{ group = "Hard", name = "Run man", anim = "RunningMan", loop = true },
-		{ group = "Hard", name = "T-Step", anim = "TStep", loop = true },
+		{ group = "Hard", name = "Jumpstyle pair", anim = "Jumpstyle", pair = "JumpstyleMirror", loop = true },
+		{ group = "Hard", name = "Running man", anim = "RunningMan", loop = true },
+		{ group = "Hard", name = "T-step", anim = "TStep", loop = true },
 		{ group = "Hard", name = "Stomp", anim = "Stomp", loop = true },
-		-- the club dances (the club's club tracks)
-		{ group = "Club", name = "Jacking", anim = "Jacking", loop = true },
-		{ group = "Club", name = "Shapes", anim = "CuttingShapes", loop = true },
-		{ group = "Club", name = "Berlin", anim = "BerlinSway", loop = true },
-		{ group = "Club", name = "Liquid", anim = "Liquid", loop = true },
-		{ group = "Club", name = "Glowsticks", gear = true },
-		{ group = "Classic", name = "Dance", emote = "dance", loop = true },
-		{ group = "Classic", name = "Dance 2", emote = "dance2", loop = true },
-		{ group = "Classic", name = "Dance 3", emote = "dance3", loop = true },
+		-- the MORE tab: the original dances, then Roblox's default ones
+		{ group = "More", name = "Bounce", anim = "Bounce", loop = true },
+		{ group = "More", name = "Two-step", anim = "TwoStep", loop = true },
+		{ group = "More", name = "Arm sway", anim = "ArmSway", loop = true },
+		{ group = "More", name = "Fist pump", anim = "FistPump", loop = true },
+		{ group = "More", name = "Shuffle", anim = "Shuffle", loop = true },
+		{ group = "More", name = "Jump", anim = "Jump", loop = true },
+		{ group = "More", name = "Spin", anim = "Spin", loop = true },
+		{ group = "More", name = "Hands-up wave", anim = "HandsUpWave", loop = true },
+		{ group = "More", name = "Classic 1", emote = "dance", loop = true },
+		{ group = "More", name = "Classic 2", emote = "dance2", loop = true },
+		{ group = "More", name = "Classic 3", emote = "dance3", loop = true },
 	},
+	-- Roblox's default emotes that are dances: on a DANCE tab, never the wheel
+	DanceEmotes = "dance,dance2,dance3",
 }
+-- the groups whose entries are dances: the DANCE panel's tabs (an anim one follows ECLIPSE's tempo there, and the
+-- player reports it to the server)
+do
+	local E = Kit.Emotes
+	local keys = {}
+	for _, tab in E.DanceTabs do
+		table.insert(keys, tab.key)
+	end
+	E.DanceGroups = table.concat(keys, ",")
+	-- every dance on exactly one tab: each of Kit.ClubLife.Dances once as a solo entry, each default dance once; every
+	-- tab entry a dance; the pair entry's dance on a tab too; the partner half never an entry of its own; no dance and
+	-- no group outside the wheel's pages and the tabs
+	local pages, tabs = {}, {}
+	for _, g in E.Groups do
+		pages[g.key] = true
+	end
+	for _, tab in E.DanceTabs do
+		assert(not pages[tab.key], "Kit.Emotes.DanceTabs: " .. tab.key .. " is a wheel page too")
+		tabs[tab.key] = true
+	end
+	local danceEmotes = string.split(E.DanceEmotes, ",")
+	local seen = {}
+	for _, e in E.List do
+		assert(pages[e.group] or tabs[e.group], "Kit.Emotes.List: " .. e.name .. " is on no page or tab")
+		local dance = (e.anim and table.find(Kit.ClubLife.Dances, e.anim)) or (e.emote and table.find(danceEmotes, e.emote))
+		assert(e.anim ~= Kit.ClubLife.PairPartner, "Kit.Emotes.List: " .. e.name .. " plays the partner half alone")
+		if tabs[e.group] then
+			assert(dance, "Kit.Emotes.List: " .. e.name .. " is on a DANCE tab but is not a dance")
+			if not e.pair then
+				local key = e.anim or e.emote
+				assert(not seen[key], "Kit.Emotes.DanceTabs: " .. key .. " is on two tabs or twice")
+				seen[key] = true
+			end
+		else
+			assert(not dance, "Kit.Emotes.List: the dance " .. e.name .. " is on the wheel")
+		end
+	end
+	for _, name in Kit.ClubLife.Dances do
+		assert(seen[name], "Kit.Emotes.DanceTabs: the dance " .. name .. " is on no tab")
+	end
+	for _, name in danceEmotes do
+		assert(seen[name], "Kit.Emotes.DanceTabs: the default dance " .. name .. " is on no tab")
+	end
+end
 -- the emote button's spacing and the viewport scaling: the house spacing system's (Kit.Display)
 Kit.displaySpacing(Kit.Emotes)
 
@@ -6286,8 +6328,6 @@ Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the charact
 Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV\n%s %s SPEED   "
 	.. "CLICK TO HIDE   %s EXIT", Kit.PhotoMode.Up, Kit.PhotoMode.Down, Kit.PhotoMode.Slower, Kit.PhotoMode.Faster,
 	Kit.PhotoMode.Key)
--- the dance HUD reads photo mode's attribute from ReplicatedStorage.ClubLife
-Kit.ClubLife.Client.PhotoAttribute = Kit.PhotoMode.Attribute
 
 -- The lift halls (G, 150, 151 and 181; brief 13 items 23 and 24, brief 15 item 27): dramatic and dim, Korean modern. A
 -- faint fill from a few glowing slots in the walnut slat ceiling keeps the floor walkable (Core.floor), the hall

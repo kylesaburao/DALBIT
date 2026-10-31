@@ -1,46 +1,56 @@
--- Player dancing in ECLIPSE (phase 6e, README section 17): a dance button that shows only while the
--- local character's HumanoidRootPart is in the club (inside ClubMin..ClubMax and not inside the vestibule
--- VestibuleMin..VestibuleMax, checked every CheckInterval seconds; left as it is while the LocalPlayer's
--- PhotoAttribute is set, as photo mode hides and restores it); it opens a panel with the moves under a heading per move
--- set (Kit.Emotes.HudSets: Hard, Club, Arms; each set's moves are ClubLife's attribute Moves<Set>, and together they are
--- the Dances attribute), a
--- DANCE chip for random mode (a random uploaded move, then a different one every RandomMin..RandomMax
--- seconds, like the club's dancers; picking a move, tapping DANCE again or anything that stops a dance ends
--- it), a GLOWSTICKS toggle (gear, not a dance: a stick in each hand over whatever move plays, or none; it asks the
--- server through Kit.Emotes.RemoteSticks and is lit while the server's Player attribute Kit.Emotes.SticksAttribute
--- is true, as the emote wheel's CLUB page chip is; the sticks stay till toggled off, death or leaving), a speed slider (SliderMin..SliderMax in SliderStep steps) and a
--- camera-shake slider (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local
--- player's attribute ClubShakeScale or, unset, ShakeSliderDefault) that sets ClubShakeScale (a number; 0 is
--- no shake; ClubShake reads it). Both sliders come from one helper and look alike. A move plays looped at
--- Action priority on the character's Animator and keeps playing while walking and jumping; every chip
--- toggles, so tapping the playing move (or DANCE in random mode) stops it, and so do sitting, leaving the
--- club or respawning. A dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
--- A move plays as ReplicatedStorage.DalbitPlayer.DancePlay says: at the playing track's tempo times the speed slider (the
--- slider sets the player attribute Kit.Emotes.SpeedAttribute, which the emote wheel's dances read too), started on the
--- beat. The server is told the move playing (the Playing remote on ReplicatedStorage.DalbitPlayer.Emotes), for the
--- paired Jumpstyle. The panel is as tall as its content, up to the screen's height inside
--- ScreenMargin; beyond that it scrolls.
+-- Player dancing (phase 6e, README section 17; brief 18 item 34: every dance lives here, the DANCE disc shows
+-- everywhere). A dance button on the right edge opens a panel with every dance on three tabs (Kit.Emotes.DanceTabs:
+-- CLUB, HARD and MORE; each tab's dances are the entries of Kit.Emotes.List in its group, as published on
+-- ReplicatedStorage.DalbitPlayer.Emotes: List and DanceTabs as JSON, each anim's id resolved, a dance not uploaded yet
+-- left out). Under the tabs, whatever the tab: a RANDOM chip for random mode (a random uploaded anim dance, then a
+-- different one every RandomMin..RandomMax seconds, like the club's dancers; picking a dance, tapping RANDOM again or
+-- anything that stops a dance ends it), a GLOWSTICKS toggle (gear, not a dance: a stick in each hand over whatever
+-- dance plays, or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player
+-- attribute Kit.Emotes.SticksAttribute is true; the sticks stay till toggled off, death or leaving) and a speed slider
+-- (SliderMin..SliderMax in SliderStep steps). Below them the tab's dances scroll, and in ECLIPSE a camera-shake slider
+-- (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local player's attribute ClubShakeScale or,
+-- unset, ShakeSliderDefault) that sets ClubShakeScale (a number; 0 is no shake; ClubShake reads it). Both sliders come
+-- from one helper and look alike. A dance plays looped at Action priority on the character's Animator and keeps playing
+-- while walking and jumping; every chip toggles, so tapping the playing dance (or RANDOM in random mode) stops it, and
+-- so do sitting, dying or respawning. An anim dance plays its uploaded id; a default dance (an entry's emote, Roblox's
+-- dance, dance2 and dance3) one of the Animation children of the StringValue of that name in the character's Animate
+-- script.
+-- A dance plays as ReplicatedStorage.DalbitPlayer.DancePlay says: in ECLIPSE at the playing track's tempo times the
+-- speed slider, started on the beat, and while hyped (a hard track or the event) at the beat cycle the slider picks,
+-- which the slider's label reads; elsewhere at its base tempo times the slider (the slider sets the player attribute
+-- Kit.Emotes.SpeedAttribute). In ECLIPSE is the LocalPlayer attribute InClubAttribute (Kit.ClubLife.Client), which
+-- this script keeps: true while the local character's HumanoidRootPart is in the club (inside ClubMin..ClubMax and not
+-- inside the vestibule VestibuleMin..VestibuleMax, checked every CheckInterval seconds).
+-- The server is told the anim dance playing (the Playing remote on ReplicatedStorage.DalbitPlayer.Emotes), for the
+-- paired Jumpstyle (Emotes.server): the pair entry (on HARD) dances the first half and offers the pair; when a player
+-- joins, the server sets the second in front, and both start on the server's clock (Start), the joiner on the partner
+-- half; when the other leaves, the server says Solo and the player swaps to the first half; Stop is the server ending
+-- the dance. The pair's JOIN prompt on the player's own character is drawn by the others only (its Style is Custom here,
+-- which draws nothing).
 -- Look (ECLIPSE's own language, docs/detail-notes/6e-hud-design.md): near-black glass in the club's Black, thin
 -- LedWhite hairlines like the halo's glow lines and the door's LED frame, every word through HudText
 -- (studio/player/client/HudText.luau: the house UI kit's LabelFont, in capitals, in one of Kit.Display's text
--- roles: Primary lit, active or a value, Secondary at rest or a hint, Disabled while no move is uploaded), and
--- UvViolet as the one accent, for the active state only. The button is an eclipse: a dark disc with a bright rim
--- (the edge discs' RingWidth) that breathes with the club's Swell like the halo's glow (from the halo's own GlowMin
--- on the ClubRig script); with no Rig streamed in it stays full.
+-- roles: Primary lit, active or a value, Secondary at rest, Disabled while no dance can play), and UvViolet as the one
+-- accent, for the active state only (the open tab, the playing dance). The button is an eclipse: a dark disc with a
+-- bright rim (the edge discs' RingWidth) that, in ECLIPSE, breathes with the club's Swell like the halo's glow (from the
+-- halo's own GlowMin on the ClubRig script); elsewhere, or with no Rig streamed in, it stays full.
 -- Place: the disc DANCE (EdgeName) at its place among the right-edge discs, from
 -- ReplicatedStorage.DalbitPlayer.EdgeSlot as every edge disc is placed (Kit.Display.EdgeButtons, the discs present
--- by Kit.Display.EdgePresence), re-placed when the screen or a disc's presence changes; its panel opens to its
--- left, centred on it as far as the screen's margins allow, and the hint stands under it. While the GUI shows, the
--- LocalPlayer's ShownAttribute is true (false otherwise), so the column counts it only then.
+-- by Kit.Display.EdgePresence; DANCE is always present), re-placed when the screen or a disc's presence changes; its
+-- panel opens to its left, centred on it as far as the screen's margins allow. One edge panel is open at a time
+-- (EdgeSlot.panel), and it has no close button: its disc toggles it.
 -- Spacing is the house spacing system's (Kit.Display, in steps of Unit): PanelPadding inside the panel,
 -- SectionGap between its sections (an LED rule at the middle of some), RowGap between chips and rows;
--- layouts (UIListLayout, UIGridLayout, UIPadding) place everything, the chips are as wide as the longest move
--- name plus ChipPaddingX each side, and the panel's height follows its content.
+-- layouts (UIListLayout, UIGridLayout, UIPadding) place everything, the chips are as wide as the longest name plus
+-- ChipPaddingX each side, in MoveColumns. The panel is as tall as its content, up to the screen's height inside
+-- ScreenMargin; beyond that the tab's dances scroll under the tabs, the toggles and the speed slider, which stay.
 -- The GUI is built in code (ResetOnSpawn false) and scales with the viewport height. Every number and
 -- colour comes from the attributes of ReplicatedStorage.ClubLife (Kit.ClubLife.Client; ClubLife publishes
--- them), the club box and the animation ids included; the text roles, the rim's width and the edge discs' order
--- are ReplicatedStorage.DalbitDisplay's (Kit.Display). Mirror of studio/club/client/DanceHud.client.luau in the
--- project folder; Rojo maps it to ReplicatedStorage.DalbitClub.DanceHud (a Script, RunContext Client).
+-- them), the club box included; the dances and the pair's names are ReplicatedStorage.DalbitPlayer.Emotes'
+-- (Kit.Emotes); the text roles, the rim's width and the edge discs' order are ReplicatedStorage.DalbitDisplay's
+-- (Kit.Display). Mirror of studio/club/client/DanceHud.client.luau in the project folder; Rojo maps it to
+-- ReplicatedStorage.DalbitClub.DanceHud (a Script, RunContext Client).
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -55,6 +65,7 @@ local playerFolder = ReplicatedStorage:WaitForChild("DalbitPlayer")
 local EdgeSlot = require(playerFolder:WaitForChild("EdgeSlot"))
 local HudText = require(playerFolder:WaitForChild("HudText"))
 local DancePlay = require(playerFolder:WaitForChild("DancePlay"))
+local EmotePages = require(playerFolder:WaitForChild("EmotePages"))
 local DanceTempo = require(script.Parent:WaitForChild("DanceTempo"))
 local emotes = playerFolder:WaitForChild("Emotes") -- Kit.Emotes, published
 local function cfg(name: string): any
@@ -64,31 +75,15 @@ local function kit(name: string): any
 	return display:GetAttribute(name)
 end
 
--- Display names for dances whose name reads better spaced or hyphenated; any other shows its own name.
-local LABELS: { [string]: string } = {
-	TwoStep = "Two-step",
-	ArmSway = "Arm sway",
-	FistPump = "Fist pump",
-	HandsUpWave = "Hands-up wave",
-	RunningMan = "Running man",
-	TStep = "T-step",
-	CuttingShapes = "Cutting shapes",
-	BerlinSway = "Berlin sway",
-}
-
--- The dances in picker order, by move set (Kit.Emotes.HudSets, each set's moves the attribute MovesPrefix .. set):
--- SETS holds each set's name and its MOVES; MOVES is all of them: Anim_<key> attribute, display name.
-local SETS = {}
-local MOVES = {}
-for _, set in string.split(emotes:GetAttribute("HudSets"), ",") do
-	local moves = {}
-	for _, name in string.split(cfg(emotes:GetAttribute("MovesPrefix") .. set) or "", ",") do
-		local move = { name, LABELS[name] or name }
-		table.insert(moves, move)
-		table.insert(MOVES, move)
-	end
-	table.insert(SETS, { name = set, moves = moves })
+-- The tabs in order, each with its dances (EmotePages: the List's slices in its group, in the List's order): TABS
+-- holds each tab's group (key and name) and slices; SLICES is all of them; PAIR the pair entry, if it is uploaded.
+local TABS = EmotePages.split(HttpService:JSONDecode(emotes:GetAttribute("List")),
+	HttpService:JSONDecode(emotes:GetAttribute("DanceTabs")))
+local SLICES = {}
+for _, tab in TABS do
+	table.move(tab.slices, 1, #tab.slices, #SLICES + 1, SLICES)
 end
+local PAIR = EmotePages.pair(TABS)
 
 local clubMin: Vector3, clubMax: Vector3 = cfg("ClubMin"), cfg("ClubMax")
 local vestMin: Vector3, vestMax: Vector3 = cfg("VestibuleMin"), cfg("VestibuleMax")
@@ -99,26 +94,29 @@ local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding")
 local chipH: number, chipPadX: number = cfg("ChipHeight"), cfg("ChipPaddingX")
 local labelH: number = cfg("LabelHeight")
 local knobSize: number, hitH: number = cfg("KnobSize"), cfg("SliderHitHeight")
+local IN_CLUB: string = cfg("InClubAttribute")
+player:SetAttribute(IN_CLUB, false)
 local SPEED_ATTRIBUTE: string = emotes:GetAttribute("SpeedAttribute")
 player:SetAttribute(SPEED_ATTRIBUTE, cfg("SliderDefault"))
 local playingRemote = emotes:WaitForChild(emotes:GetAttribute("RemotePlaying")) :: RemoteEvent
 local sticksRemote = emotes:WaitForChild(emotes:GetAttribute("RemoteSticks")) :: RemoteEvent
 local STICKS: string = emotes:GetAttribute("SticksAttribute")
+local PAIR_PROMPT: string = emotes:GetAttribute("PairPromptName")
 local dimAlpha: number = cfg("DisabledTransparency")
 local hairAlpha: number = cfg("HairlineTransparency")
 local activeFill: number = cfg("ActiveFillTransparency")
 local fade = TweenInfo.new(cfg("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills, ECLIPSE's halo and corona forms
-
-local function animId(key: string): number
-	return tonumber(life:GetAttribute("Anim_" .. key)) or 0
-end
+local RANDOM_LABEL, STICKS_LABEL = "Random", "Glowsticks"
 
 local function inBox(p: Vector3, lo: Vector3, hi: Vector3): boolean
 	return p.X >= lo.X and p.X <= hi.X and p.Y >= lo.Y and p.Y <= hi.Y and p.Z >= lo.Z and p.Z <= hi.Z
 end
 local function inside(p: Vector3): boolean
 	return inBox(p, clubMin, clubMax) and not inBox(p, vestMin, vestMax)
+end
+local function inClub(): boolean
+	return player:GetAttribute(IN_CLUB) == true
 end
 
 -- GUI ------------------------------------------------------------------------------------------
@@ -128,7 +126,6 @@ gui.Name = "DanceHud"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false
 gui.DisplayOrder = cfg("DisplayOrder")
-gui.Enabled = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local uiScale = Instance.new("UIScale")
@@ -180,6 +177,20 @@ local function tween(inst: Instance, goal: { [string]: any })
 	TweenService:Create(inst, fade, goal):Play()
 end
 
+local function padding(inst: Instance, top: number, side: number, bottom: number)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, top), UDim.new(0, bottom)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, side), UDim.new(0, side)
+	pad.Parent = inst
+end
+
+local function stack(inst: Instance): UIListLayout
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = inst
+	return list
+end
+
 -- The eclipse button: at its EdgeSlot place on the right edge (set by rescale), clear of the thumbstick
 -- (bottom left) and the jump button (bottom right). A dark disc, "DANCE" centred by a list, a bright rim (the
 -- corona) as wide as the other edge discs' rings.
@@ -202,26 +213,20 @@ toggleList.Parent = toggle
 local toggleEn = label(toggle, "Dance", UDim2.new(), "Primary")
 toggleEn.AutomaticSize = Enum.AutomaticSize.XY
 
-local hint = label(gui, "Dances are not uploaded yet", UDim2.fromOffset(0, labelH), "Secondary")
-hint.AutomaticSize = Enum.AutomaticSize.X
-hint.AnchorPoint = Vector2.new(1, 0)
-hint.TextXAlignment = Enum.TextXAlignment.Right
-hint.Visible = false
-
--- The chips' width: the longest move name as shown at ChipTextSize plus ChipPaddingX each side, rounded up
--- to the Unit; the panel's content is MoveColumns of them with RowGap between.
+-- The chips' width: the longest dance name (or RANDOM, GLOWSTICKS) as shown at ChipTextSize plus ChipPaddingX each
+-- side, rounded up to the Unit, over every tab, so the panel keeps its width from tab to tab; the panel's content is
+-- MoveColumns of them with RowGap between.
 local columns: number = cfg("MoveColumns")
 local unit: number = cfg("Unit")
-local chipW = 0
-for _, m in MOVES do
-	chipW = math.max(chipW, HudText.width(m[2], "Chip"))
+local chipW = math.max(HudText.width(RANDOM_LABEL, "Chip"), HudText.width(STICKS_LABEL, "Chip"))
+for _, slice in SLICES do
+	chipW = math.max(chipW, HudText.width(slice.name, "Chip"))
 end
 chipW = math.ceil((chipW + chipPadX * 2) / unit) * unit
 local contentW = chipW * columns + rowGap * (columns - 1)
 
 -- The panel: a CanvasGroup (so it fades whole) holding the glass sheet, inset by the hairline's thickness
--- so the sheet's border stroke is not clipped; its height follows the sheet's content. Left of the disc
--- (set by rescale).
+-- so the sheet's border stroke is not clipped; its height follows the glass. Left of the disc (set by rescale).
 local panel = Instance.new("CanvasGroup")
 panel.Size = UDim2.fromOffset(contentW + (panelPad + stroke) * 2, 0)
 panel.AutomaticSize = Enum.AutomaticSize.Y
@@ -229,38 +234,41 @@ panel.AnchorPoint = Vector2.new(1, 0.5)
 panel.BackgroundTransparency = 1
 panel.Visible = false
 panel.Parent = gui
-local inset = Instance.new("UIPadding")
-inset.PaddingLeft, inset.PaddingRight = UDim.new(0, stroke), UDim.new(0, stroke)
-inset.PaddingTop, inset.PaddingBottom = UDim.new(0, stroke), UDim.new(0, stroke)
-inset.Parent = panel
+padding(panel, stroke, stroke, stroke)
 
 local glass = Instance.new("Frame")
-glass.Size = UDim2.fromScale(1, 0) -- its height is set by rescale: the content's, or the screen's room
+glass.Size = UDim2.fromScale(1, 0) -- its height is set by rescale: the head's and the body's
 glass.BackgroundColor3 = panelColor
 glass.BackgroundTransparency = cfg("PanelTransparency")
 glass.BorderSizePixel = 0
 corner(glass, UDim.new(0, cfg("CornerRadius")))
 hairline(glass)
 glass.Parent = panel
--- the sheet holds the content and scrolls when the glass is shorter than it
-local sheet = Instance.new("ScrollingFrame")
-sheet.Size = UDim2.fromScale(1, 1)
-sheet.BackgroundTransparency = 1
-sheet.BorderSizePixel = 0
-sheet.CanvasSize = UDim2.new()
-sheet.AutomaticCanvasSize = Enum.AutomaticSize.Y
-sheet.ScrollingDirection = Enum.ScrollingDirection.Y
-sheet.ScrollBarThickness = stroke
-sheet.ScrollBarImageColor3 = ledColor
-sheet.ScrollBarImageTransparency = hairAlpha
-sheet.Parent = glass
-local sheetPad = Instance.new("UIPadding")
-sheetPad.PaddingLeft, sheetPad.PaddingRight = UDim.new(0, panelPad), UDim.new(0, panelPad)
-sheetPad.PaddingTop, sheetPad.PaddingBottom = UDim.new(0, panelPad), UDim.new(0, panelPad)
-sheetPad.Parent = sheet
-local sheetList = Instance.new("UIListLayout")
-sheetList.SortOrder = Enum.SortOrder.LayoutOrder
-sheetList.Parent = sheet
+stack(glass)
+-- the head stays: the tabs, the toggles and the speed slider
+local head = Instance.new("Frame")
+head.BackgroundTransparency = 1
+head.Size = UDim2.fromScale(1, 0)
+head.AutomaticSize = Enum.AutomaticSize.Y
+head.LayoutOrder = 1
+head.Parent = glass
+padding(head, panelPad, panelPad, 0)
+stack(head)
+-- the body holds the tab's dances (and, in ECLIPSE, the shake slider) and scrolls when the glass has no room for it
+local body = Instance.new("ScrollingFrame")
+body.Size = UDim2.fromScale(1, 0) -- its height is set by rescale
+body.BackgroundTransparency = 1
+body.BorderSizePixel = 0
+body.CanvasSize = UDim2.new()
+body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+body.ScrollingDirection = Enum.ScrollingDirection.Y
+body.ScrollBarThickness = stroke
+body.ScrollBarImageColor3 = ledColor
+body.ScrollBarImageTransparency = hairAlpha
+body.LayoutOrder = 2
+body.Parent = glass
+padding(body, 0, panelPad, panelPad)
+local bodyList = stack(body)
 
 -- The disc's place among the right-edge discs (EdgeSlot), in the GUI's own units (the scale 1 under the
 -- UIScale), among the discs present by Kit.Display.EdgePresence.
@@ -269,7 +277,7 @@ local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = bu
 
 -- The UIScale by the viewport's height; the disc where EdgeSlot puts it on this screen, the panel left of
 -- it and centred on it but kept ScreenMargin inside the screen's top and bottom (centred on the screen when
--- taller than that), the hint under the disc.
+-- taller than that).
 local function rescale()
 	local camera = workspace.CurrentCamera
 	local viewH = camera and camera.ViewportSize.Y or cfg("ReferenceHeight")
@@ -277,10 +285,13 @@ local function rescale()
 	local screenH = gui.AbsoluteSize.Y / uiScale.Scale
 	local slot = EdgeSlot.place(EDGE, DISC, EdgeSlot.shown(player, PRESENCE), screenH, 1, SPACING) :: EdgeSlot.Slot
 	toggle.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
-	hint.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise + slot.size / 2 + rowGap)
-	-- the glass: as tall as its content and padding, but inside the screen's margins and the panel's own inset
+	-- the glass: the head, then as much of the body (its content and bottom padding) as the screen's margins and the
+	-- panel's own inset leave room for
 	local room = screenH - 2 * (margin + stroke)
-	glass.Size = UDim2.new(1, 0, 0, math.min(sheetList.AbsoluteContentSize.Y / uiScale.Scale + 2 * panelPad, room))
+	local headH = head.AbsoluteSize.Y / uiScale.Scale
+	local bodyH = math.max(0, math.min(bodyList.AbsoluteContentSize.Y / uiScale.Scale + panelPad, room - headH))
+	body.Size = UDim2.new(1, 0, 0, bodyH)
+	glass.Size = UDim2.new(1, 0, 0, headH + bodyH)
 	local half = panel.AbsoluteSize.Y / uiScale.Scale / 2
 	local reach = math.max(0, screenH / 2 - margin - half) -- how far the panel's centre may stand off the middle
 	panel.Position = UDim2.new(1, -(slot.inset + slot.size + buttonGap), 0.5, -math.clamp(slot.rise, -reach, reach))
@@ -292,28 +303,25 @@ local function nextOrder(): number
 	return order
 end
 
--- A section of the sheet: its rows stacked RowGap apart, its height following them.
-local function section(): Frame
+-- A section of `parent`: its rows stacked RowGap apart, its height following them.
+local function section(parent: Instance): Frame
 	local f = Instance.new("Frame")
 	f.BackgroundTransparency = 1
 	f.Size = UDim2.fromScale(1, 0)
 	f.AutomaticSize = Enum.AutomaticSize.Y
 	f.LayoutOrder = nextOrder()
-	f.Parent = sheet
-	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, rowGap)
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Parent = f
+	f.Parent = parent
+	stack(f).Padding = UDim.new(0, rowGap)
 	return f
 end
 
--- The SectionGap between two sections, with an LED hairline across its middle when ruled.
-local function gapBetween(ruled: boolean)
+-- The SectionGap between two sections of `parent`, with an LED hairline across its middle when ruled.
+local function gapBetween(parent: Instance, ruled: boolean)
 	local g = Instance.new("Frame")
 	g.BackgroundTransparency = 1
 	g.Size = UDim2.new(1, 0, 0, sectionGap)
 	g.LayoutOrder = nextOrder()
-	g.Parent = sheet
+	g.Parent = parent
 	if ruled then
 		local r = Instance.new("Frame")
 		r.AnchorPoint = Vector2.new(0, 0.5)
@@ -324,6 +332,23 @@ local function gapBetween(ruled: boolean)
 		r.BorderSizePixel = 0
 		r.Parent = g
 	end
+end
+
+-- A grid of chips in `parent`, MoveColumns of chipW, RowGap apart.
+local function grid(parent: Instance): Frame
+	local f = Instance.new("Frame")
+	f.BackgroundTransparency = 1
+	f.Size = UDim2.fromScale(1, 0)
+	f.AutomaticSize = Enum.AutomaticSize.Y
+	f.LayoutOrder = nextOrder()
+	f.Parent = parent
+	local gridLayout = Instance.new("UIGridLayout")
+	gridLayout.CellPadding = UDim2.fromOffset(rowGap, rowGap)
+	gridLayout.CellSize = UDim2.fromOffset(chipW, chipH)
+	gridLayout.FillDirectionMaxCells = columns
+	gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	gridLayout.Parent = f
+	return f
 end
 
 -- A row of two labels at one size (so they share a baseline), each in its role: the left one a heading,
@@ -343,49 +368,38 @@ local function row(parent: Instance, left: string, leftRole: string, right: stri
 	return f, l, r
 end
 
--- the title row: the club's name lit, what the panel is for quieter
-row(section(), "Eclipse", "Primary", "Dance", "Secondary")
-gapBetween(true)
-
--- one section per move set: its heading, then its moves in a grid of MoveColumns
-local moveButtons = {}
-for _, set in SETS do
-	local box = section()
-	row(box, set.name, "Secondary", "", "Secondary")
-	local grid = Instance.new("Frame")
-	grid.BackgroundTransparency = 1
-	grid.Size = UDim2.fromScale(1, 0)
-	grid.AutomaticSize = Enum.AutomaticSize.Y
-	grid.LayoutOrder = nextOrder()
-	grid.Parent = box
-	local gridLayout = Instance.new("UIGridLayout")
-	gridLayout.CellPadding = UDim2.fromOffset(rowGap, rowGap)
-	gridLayout.CellSize = UDim2.fromOffset(chipW, chipH)
-	gridLayout.FillDirectionMaxCells = columns
-	gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	gridLayout.Parent = grid
-	for i, m in set.moves do
-		local b, s = pill(grid, m[2], UDim2.new())
+-- the tabs: one pill each, side by side across the content's width, RowGap apart
+local tabButtons = {}
+do
+	local box = section(head)
+	box.AutomaticSize = Enum.AutomaticSize.None
+	box.Size = UDim2.new(1, 0, 0, chipH)
+	local list = box:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+	list.FillDirection = Enum.FillDirection.Horizontal
+	local w = (contentW - rowGap * (#TABS - 1)) / #TABS
+	for i, tab in TABS do
+		local b, s = pill(box, tab.group.name, UDim2.fromOffset(w, chipH))
 		b.LayoutOrder = i
-		moveButtons[m[1]] = { button = b, stroke = s }
+		tabButtons[i] = { button = b, stroke = s }
 	end
-	gapBetween(false)
 end
+gapBetween(head, false)
+-- the toggles, under the tabs whatever the tab
+local actions = grid(head)
+local randomButton, randomStroke = pill(actions, RANDOM_LABEL, UDim2.new())
+randomButton.LayoutOrder = 1
+local sticksButton, sticksStroke = pill(actions, STICKS_LABEL, UDim2.new())
+sticksButton.LayoutOrder = 2
+gapBetween(head, false)
 
-local actions = section()
-local randomButton, randomStroke = pill(actions, "Dance", UDim2.new(1, 0, 0, chipH))
-randomButton.LayoutOrder = nextOrder()
-local sticksButton, sticksStroke = pill(actions, "Glowsticks", UDim2.new(1, 0, 0, chipH))
-sticksButton.LayoutOrder = nextOrder()
-gapBetween(true)
-
--- A slider section: a quieter heading (Secondary) with its value lit (Primary, as "1.0×") on the right, RowGap
--- above a SliderHitHeight touch area with a dim LED rail, a brighter LED fill and a small eclipse knob. The rail
+-- A slider section in `parent`: a quieter heading (Secondary) with its value lit (Primary, as "1.0×") on the right,
+-- RowGap above a SliderHitHeight touch area with a dim LED rail, a brighter LED fill and a small eclipse knob. The rail
 -- is inset by the knob's radius and rim at both ends, so the knob stays inside the panel at min and max, and at
 -- the top, so the knob sits RowGap under the heading and the touch area reaches below the rail. Dragging snaps
 -- to step within min..max and calls onChange with the new value; the knob is set directly so it follows the
 -- pointer. The value shows as read(value) when read is given. Returns the function that shows a value.
 local function slider(
+	parent: Instance,
 	name: string,
 	min: number,
 	max: number,
@@ -394,7 +408,7 @@ local function slider(
 	onChange: (number) -> (),
 	read: ((number) -> number)?
 ): (number) -> ()
-	local box = section()
+	local box = section(parent)
 	local _, _, valueLabel = row(box, name, "Secondary", "", "Primary")
 
 	local track = HudText.new("TextButton")
@@ -464,20 +478,54 @@ local function slider(
 	return show
 end
 
+-- the body: one grid per tab, only the open tab's shown
+local moveButtons = {} -- slice -> its chip
+local tabGrids = {}
+for i, tab in TABS do
+	local g = grid(body)
+	g.Visible = i == 1
+	tabGrids[i] = g
+	for j, slice in tab.slices do
+		local b, s = pill(g, slice.name, UDim2.new())
+		b.LayoutOrder = j
+		moveButtons[slice] = { button = b, stroke = s }
+	end
+end
+-- in ECLIPSE: the camera-shake slider (it sets the local player's ClubShakeScale, which ClubShake reads)
+local shakeBox = section(body)
+shakeBox.Visible = false
+local shakeList = shakeBox:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+shakeList.Padding = UDim.new() -- the gap and the slider as the head's are, SectionGap apart
+gapBetween(shakeBox, true)
+slider(shakeBox, "Shake", cfg("ShakeSliderMin"), cfg("ShakeSliderMax"), cfg("ShakeSliderStep"),
+	player:GetAttribute("ClubShakeScale") or cfg("ShakeSliderDefault"), function(v)
+		player:SetAttribute("ClubShakeScale", v)
+	end)
+
 -- State ----------------------------------------------------------------------------------------
 
 local humanoid: Humanoid? = nil
 local animator: Animator? = nil
 local track_: AnimationTrack? = nil
 local following: DancePlay.Handle? = nil -- the tempo's hold on track_
-local showSpeed: ((number) -> ())? = nil -- the speed slider's value shown again (what it reads follows the move)
-local reported = false -- whether the server has been told of the move playing
-local playing: string? = nil
+local showSpeed: ((number) -> ())? = nil -- the speed slider's value shown again (what it reads follows the dance)
+local reported = false -- whether the server has been told of the dance playing
+local playing = nil -- the slice playing, or nil
+local mirrored = false -- whether it plays the pair's partner half
 local randomOn = false
 local randomRound = 0 -- bumped on each random pick, so only the latest pick's timer acts
 local rng = Random.new()
+local tabIndex = 1
 
--- Active (violet, its text Primary), resting (LED hairline, its text Secondary) or not uploaded (its ring
+-- the anim dances random mode draws from: every solo one (the pair needs a partner)
+local RANDOM = {}
+for _, slice in SLICES do
+	if slice.dance and not slice.pair then
+		table.insert(RANDOM, slice)
+	end
+end
+
+-- Active (violet, its text Primary), resting (LED hairline, its text Secondary) or unavailable (its ring
 -- dimmed to the Disabled role's transparency, its text Disabled) look for a pill.
 local function pillState(b: TextButton, s: UIStroke, active: boolean, ready: boolean)
 	tween(s, { Color = active and accent or ledColor, Transparency = active and 0 or ready and hairAlpha or dimAlpha })
@@ -485,37 +533,39 @@ local function pillState(b: TextButton, s: UIStroke, active: boolean, ready: boo
 	HudText.role(b, if not ready then "Disabled" elseif active then "Primary" else "Secondary", fade)
 end
 
-local edge: EdgeSlot.Panel -- the one edge panel open at a time (EdgeSlot.panel), set once showPanel is
-
 local function refresh()
-	local available = 0
-	for _, m in MOVES do
-		local entry = moveButtons[m[1]]
-		local ready = animId(m[1]) ~= 0
-		if ready then
-			available += 1
-		end
-		entry.button.Active = ready
-		pillState(entry.button, entry.stroke, playing == m[1] and not randomOn, ready)
+	for slice, entry in moveButtons do
+		pillState(entry.button, entry.stroke, playing == slice and not randomOn, true)
 	end
-	local none = available == 0
-	randomButton.Active = not none
-	pillState(randomButton, randomStroke, randomOn, not none)
+	for i, entry in tabButtons do
+		pillState(entry.button, entry.stroke, i == tabIndex, true)
+	end
+	randomButton.Active = #RANDOM > 0
+	pillState(randomButton, randomStroke, randomOn, #RANDOM > 0)
 	pillState(sticksButton, sticksStroke, player:GetAttribute(STICKS) == true, true)
-	hint.Visible = none and gui.Enabled
-	toggle.Active = not none
-	HudText.role(toggleEn, if none then "Disabled" else "Primary", fade)
-	if none and edge then
-		edge.close()
-	end
 	rim.Color = (panel.Visible or playing ~= nil) and accent or ledColor
 	if showSpeed then
 		showSpeed(player:GetAttribute(SPEED_ATTRIBUTE))
 	end
 end
 
+local function showTab(i: number)
+	tabIndex = i
+	for j, g in tabGrids do
+		g.Visible = j == i
+	end
+	body.CanvasPosition = Vector2.zero
+	refresh()
+end
+
+-- opening shows the tab of the dance playing, if any
 local function showPanel(show: boolean)
 	if show then
+		for i, tab in TABS do
+			if playing and table.find(tab.slices, playing) then
+				showTab(i)
+			end
+		end
 		panel.GroupTransparency = 1
 		panel.Visible = true
 		rescale()
@@ -526,8 +576,9 @@ local function showPanel(show: boolean)
 	refresh()
 end
 
--- Stops the playing move only (random mode carries on to its next pick).
-local function stopTrack()
+-- Stops the playing dance only (random mode carries on to its next pick); quiet when the server asked for it or is
+-- changing it itself, so nothing is reported back.
+local function stopTrack(quiet: boolean?)
 	if following then
 		following.stop()
 		following = nil
@@ -537,17 +588,19 @@ local function stopTrack()
 		track_:Destroy()
 		track_ = nil
 	end
-	playing = nil
+	playing, mirrored = nil, false
 	if reported then
 		reported = false
-		playingRemote:FireServer(nil, false)
+		if not quiet then
+			playingRemote:FireServer(nil, false)
+		end
 	end
 end
 
 -- Stops dancing altogether, random mode included.
-local function stopDance()
+local function stopDance(quiet: boolean?)
 	randomOn = false
-	stopTrack()
+	stopTrack(quiet)
 	refresh()
 end
 
@@ -557,10 +610,8 @@ local dance = DancePlay.new({
 	life = life,
 	player = player,
 	music = DancePlay.musicOf(),
-	inClub = function()
-		return gui.Enabled
-	end,
-	clubChanged = gui:GetPropertyChangedSignal("Enabled"),
+	inClub = inClub,
+	clubChanged = player:GetAttributeChangedSignal(IN_CLUB),
 	eventOn = eventOn,
 	eventChanged = eventChanged,
 	now = function()
@@ -572,42 +623,100 @@ local dance = DancePlay.new({
 	cuePrefix = emotes:GetAttribute("CueMapPrefix"),
 })
 
-local function play(key: string)
-	if playing == key then
-		stopDance()
-		return
+-- the name a slice's dance plays under (DancePlay's): the pair's partner half when mirror, an anim dance's key, or a
+-- default dance's emote
+local function nameOf(slice, mirror: boolean): string
+	return if mirror then slice.pair else slice.key or slice.emote
+end
+
+-- the Animation a slice plays and whether it is this script's own: an anim dance's (its id; the pair's partner half
+-- when mirror), or a default dance's, one of the Animation children of the StringValue named for it in the character's
+-- Animate script (none, or no Animate script: nil)
+local function animationOf(slice, mirror: boolean): (Animation?, boolean)
+	if slice.id then
+		local animation = Instance.new("Animation")
+		animation.AnimationId = "rbxassetid://" .. (if mirror then slice.pairId else slice.id)
+		return animation, true
 	end
-	local id = animId(key)
-	if id == 0 or not animator or not animator.Parent then
-		return
+	local character = humanoid and humanoid.Parent
+	local animate = character and character:FindFirstChild("Animate")
+	local entry = animate and animate:FindFirstChild(slice.emote)
+	local options = {}
+	if entry then
+		for _, child in entry:GetChildren() do
+			if child:IsA("Animation") then
+				table.insert(options, child)
+			end
+		end
 	end
-	stopTrack()
-	local anim = Instance.new("Animation")
-	anim.AnimationId = "rbxassetid://" .. id
-	local t = animator:LoadAnimation(anim)
-	anim:Destroy()
-	t.Looped = true
+	return options[rng:NextInteger(1, math.max(#options, 1))], false
+end
+
+-- Plays a slice (the pair's partner half when mirror; sync: where a pair's dance starts, DancePlay.Sync) in place of
+-- whatever plays, quietly; true when it plays.
+local function start(slice, mirror: boolean, sync: DancePlay.Sync?): boolean
+	stopTrack(true)
+	if not animator or not animator.Parent then
+		return false
+	end
+	local anim, own = animationOf(slice, mirror)
+	if not anim then
+		return false
+	end
+	local t = (animator :: Animator):LoadAnimation(anim)
+	if own then
+		anim:Destroy()
+	end
+	t.Looped = slice.loop
 	t.Priority = Enum.AnimationPriority.Action
 	t:Play()
 	track_ = t
-	following = dance.follow(t, key)
-	playing = key
-	reported = true
-	playingRemote:FireServer(key, false)
+	following = dance.follow(t, nameOf(slice, mirror), sync)
+	playing, mirrored = slice, mirror
+	return true
+end
+
+-- A pick: plays the slice and tells the server the anim dance (and that it offers the pair), or tells it of none.
+local function pick(slice)
+	if playing == slice then
+		stopDance()
+		return
+	end
+	local had = reported
+	reported = false
+	if start(slice, false, nil) and slice.dance then
+		reported = true
+		playingRemote:FireServer(slice.key, slice.pair ~= nil)
+	elseif had then
+		playingRemote:FireServer(nil, false)
+	end
 	refresh()
 end
 
--- Random mode: play a random uploaded move other than the current one (or keep the current one when it is
--- the only one), then pick again after RandomMin..RandomMax seconds.
+-- The server's call to play a half of the pair: the server already has this player's dance, so nothing is reported,
+-- except when it cannot be played here.
+local function replay(slice, mirror: boolean, sync: DancePlay.Sync?)
+	randomOn = false
+	reported = false
+	if start(slice, mirror, sync) then
+		reported = true
+	else
+		playingRemote:FireServer(nil, false)
+	end
+	refresh()
+end
+
+-- Random mode: play a random anim dance other than the current one (or keep the current one when it is the only
+-- one), then pick again after RandomMin..RandomMax seconds.
 local function randomPick()
 	local choices = {}
-	for _, m in MOVES do
-		if animId(m[1]) ~= 0 and m[1] ~= playing then
-			table.insert(choices, m[1])
+	for _, slice in RANDOM do
+		if slice ~= playing then
+			table.insert(choices, slice)
 		end
 	end
 	if #choices > 0 then
-		play(choices[rng:NextInteger(1, #choices)])
+		pick(choices[rng:NextInteger(1, #choices)])
 	end
 	randomRound += 1
 	local round = randomRound
@@ -618,35 +727,35 @@ local function randomPick()
 	end)
 end
 
--- The speed slider (it sets the player's SPEED_ATTRIBUTE, which a playing move follows), then the camera-shake slider
--- (it sets the local player's ClubShakeScale, which ClubShake reads).
--- It reads the beat cycle it picks for the playing move while the club is hyped (DancePlay's reading), re-shown as
--- the move changes and every CheckInterval.
-showSpeed = slider("Speed", cfg("SliderMin"), cfg("SliderMax"), cfg("SliderStep"), player:GetAttribute(SPEED_ATTRIBUTE),
-	function(v)
+-- The speed slider, last in the head (it sets the player's SPEED_ATTRIBUTE, which a playing dance follows), then the
+-- rule over the body. It reads the beat cycle it picks for the playing dance while hyped in ECLIPSE (DancePlay's
+-- reading), re-shown as the dance changes and every CheckInterval.
+showSpeed = slider(head, "Speed", cfg("SliderMin"), cfg("SliderMax"), cfg("SliderStep"),
+	player:GetAttribute(SPEED_ATTRIBUTE), function(v)
 		player:SetAttribute(SPEED_ATTRIBUTE, v)
 	end, function(v)
-		return dance.reading(playing, v)
+		return dance.reading(playing and nameOf(playing, mirrored), v)
 	end)
-gapBetween(false)
-slider("Shake", cfg("ShakeSliderMin"), cfg("ShakeSliderMax"), cfg("ShakeSliderStep"),
-	player:GetAttribute("ClubShakeScale") or cfg("ShakeSliderDefault"), function(v)
-		player:SetAttribute("ClubShakeScale", v)
-	end)
+gapBetween(head, true)
 
 -- Input ----------------------------------------------------------------------------------------
 
-for _, m in MOVES do
-	moveButtons[m[1]].button.Activated:Connect(function()
+for slice, entry in moveButtons do
+	entry.button.Activated:Connect(function()
 		if randomOn then
-			-- picking a move ends random mode; picking the move already playing keeps it on
+			-- picking a dance ends random mode; picking the one already playing keeps it on
 			randomOn = false
-			if playing == m[1] then
+			if playing == slice then
 				refresh()
 				return
 			end
 		end
-		play(m[1])
+		pick(slice)
+	end)
+end
+for i, entry in tabButtons do
+	entry.button.Activated:Connect(function()
+		showTab(i)
 	end)
 end
 -- the glowsticks toggle: the server's attribute lights it once it has them on or off
@@ -663,12 +772,45 @@ randomButton.Activated:Connect(function()
 		refresh()
 	end
 end)
--- the disc toggles its panel, another disc's panel closes it, and leaving the club (ShownAttribute false) does too
-edge = EdgeSlot.panel(player, kit("EdgeOpenAttribute"), PRESENCE, DISC, showPanel)
-toggle.Activated:Connect(function()
-	if toggle.Active then
-		edge.toggle()
+-- the disc toggles its panel, and another disc's panel closes it
+local edge = EdgeSlot.panel(player, kit("EdgeOpenAttribute"), PRESENCE, DISC, showPanel)
+toggle.Activated:Connect(edge.toggle)
+
+-- the pair (Emotes.server): it began, so the joiner (mirror) plays the partner half and the picker, already dancing,
+-- is set to the start
+local remoteStart = emotes:WaitForChild(emotes:GetAttribute("RemoteStart")) :: RemoteEvent
+local remoteSolo = emotes:WaitForChild(emotes:GetAttribute("RemoteSolo")) :: RemoteEvent
+local remoteStop = emotes:WaitForChild(emotes:GetAttribute("RemoteStop")) :: RemoteEvent
+remoteStart.OnClientEvent:Connect(function(mirror: boolean, startedAt: number)
+	if not PAIR then
+		return
 	end
+	if mirror then
+		replay(PAIR, true, { startedAt = startedAt })
+	elseif playing == PAIR and track_ then
+		if following then
+			following.stop()
+		end
+		following = dance.follow(track_, PAIR.key, { startedAt = startedAt })
+	end
+end)
+-- the other left: the partner half swaps to the first, from where it is; the first carries on under the slider again
+remoteSolo.OnClientEvent:Connect(function()
+	if not (PAIR and playing == PAIR and track_) then
+		return
+	end
+	if mirrored then
+		replay(PAIR, false, { position = track_.TimePosition })
+	else
+		if following then
+			following.stop()
+		end
+		following = dance.follow(track_, PAIR.key, nil)
+	end
+end)
+-- the server ended the dance
+remoteStop.OnClientEvent:Connect(function()
+	stopDance(true)
 end)
 
 -- Character ------------------------------------------------------------------------------------
@@ -687,7 +829,19 @@ local function bind(character: Model)
 			stopDance()
 		end
 	end))
-	table.insert(charConnections, (humanoid :: Humanoid).Died:Connect(stopDance))
+	table.insert(charConnections, (humanoid :: Humanoid).Died:Connect(function()
+		stopDance()
+	end))
+	-- the pair's JOIN prompt on this character is for the others
+	local function hideOwn(inst: Instance)
+		if inst:IsA("ProximityPrompt") and inst.Name == PAIR_PROMPT then
+			inst.Style = Enum.ProximityPromptStyle.Custom
+		end
+	end
+	for _, d in character:GetDescendants() do
+		hideOwn(d)
+	end
+	table.insert(charConnections, character.DescendantAdded:Connect(hideOwn))
 end
 
 player.CharacterAdded:Connect(bind)
@@ -717,6 +871,7 @@ local function breathe(on: boolean)
 		breath:Disconnect()
 		breath = nil
 	end
+	rim.Transparency = 0
 	if on then
 		breath = RunService.Heartbeat:Connect(function()
 			local s = clubRig
@@ -739,31 +894,27 @@ if workspace.CurrentCamera then
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
+head:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
+bodyList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale)
 EdgeSlot.watch(player, PRESENCE, rescale)
-sheetList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale)
--- ShownAttribute follows the GUI's Enabled, and the disc is placed afresh as it shows
-local function shown()
-	player:SetAttribute(cfg("ShownAttribute"), gui.Enabled)
-	rescale()
-end
-gui:GetPropertyChangedSignal("Enabled"):Connect(shown)
-shown()
 refresh()
 
+-- in ECLIPSE (IN_CLUB): the tempo follows the music (DancePlay), the rim breathes and the shake slider shows
+local function clubChanged()
+	local here = inClub()
+	breathe(here)
+	shakeBox.Visible = here
+end
+player:GetAttributeChangedSignal(IN_CLUB):Connect(clubChanged)
+clubChanged()
 task.spawn(function()
 	while true do
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local here = root ~= nil and inside((root :: BasePart).Position)
-		local photo = cfg("PhotoAttribute")
-		if here ~= gui.Enabled and not (photo and player:GetAttribute(photo)) then
-			gui.Enabled = here
-			breathe(here)
-			if not here then
-				edge.close()
-				stopDance()
-			end
-			refresh()
-		elseif here and showSpeed then
+		if here ~= inClub() then
+			player:SetAttribute(IN_CLUB, here)
+		end
+		if showSpeed then
 			showSpeed(player:GetAttribute(SPEED_ATTRIBUTE))
 		end
 		task.wait(cfg("CheckInterval"))

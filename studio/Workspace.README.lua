@@ -1743,8 +1743,9 @@ does not build them, so the Building snapshot is unchanged.
         (the pit's dancing spots) and Clubbers (the experienced clubbers'
         rules, below).
   ReplicatedStorage.DalbitClub     ClubShake (camera shake, the DJs' drop
-        moves) and DanceHud (dance button, move picker, DANCE random
-        mode, SPEED and SHAKE sliders): Scripts with RunContext Client.
+        moves) and DanceHud (the DANCE disc, everywhere: every dance on
+        the tabs CLUB, HARD and MORE, RANDOM, GLOWSTICKS, the SPEED slider
+        and, in ECLIPSE, SHAKE): Scripts with RunContext Client.
         ClubCues (ModuleScript): reads the cue maps for ClubRig. DanceTempo
         (ModuleScript): every dance's speed and start for the playing
         track's tempo and beat, and the hype speed, shared by ClubDance and
@@ -1957,23 +1958,30 @@ does not build them, so the Building snapshot is unchanged.
         ClubberHard times as much, always joins a moment and carries sticks
         StickClubber times as often. ClubDance never times a cue map: it
         hears the Drop signal. DECISIONS 16-1 to 16-17.
-  Player dancing   DanceHud plays the picked move on the player's own
-        character (it replicates); walking and jumping keep it playing.
-        Every chip toggles: tapping the playing move (or DANCE) stops it,
-        and so do sitting, leaving the club or respawning. The moves stand
-        under a heading per move set (HARD, CLUB, ARMS) and the panel scrolls
-        when the screen is shorter than it; a GLOWSTICKS toggle and the
-        speed slider are in it, and the dances play as section 15's
-        "Players' dances" says. DANCE plays random moves,
-        changing as often as the NPCs do. The SHAKE slider (0x-2x, the
-        player attribute ClubShakeScale) scales the camera shake. Its disc
-        DANCE shows only in the club, at its place among the edge discs
-        (Kit.ClubLife.Client.EdgeName in Kit.Display.EdgeButtons, placed
-        by EdgeSlot, section 29), the panel opening to its left; every word
+  Player dancing   DanceHud (brief 18 item 34: every dance lives there)
+        plays the picked dance on the player's own character (it
+        replicates); walking and jumping keep it playing. Every chip
+        toggles: tapping the playing dance (or RANDOM) stops it, and so do
+        sitting, dying or respawning. Its disc DANCE shows everywhere, at
+        its place among the edge discs (Kit.ClubLife.Client.EdgeName in
+        Kit.Display.EdgeButtons, always present, placed by EdgeSlot,
+        section 29), the panel opening to its left with no close button
+        (the disc toggles it, one edge panel open at a time). The panel has
+        three tabs, CLUB, HARD and MORE (Kit.Emotes.DanceTabs: CLUB
+        Jacking, Cutting shapes, Berlin sway, Liquid; HARD Hakken,
+        Jumpstyle, Jumpstyle pair, Running man, T-step, Stomp; MORE the
+        original eight and Roblox's three default dances, Classic 1 to 3);
+        under them, whatever the tab, RANDOM (random dances, changing as
+        often as the NPCs do), the GLOWSTICKS toggle and the speed slider
+        stay put while the open tab's dances scroll below on a short
+        screen. In ECLIPSE (the LocalPlayer attribute InEclipse,
+        Kit.ClubLife.Client.InClubAttribute, which DanceHud keeps from the
+        club box) the dances follow the music, the disc's rim breathes
+        with the club and the panel adds the SHAKE slider (0x-2x, the
+        player attribute ClubShakeScale), which scales the camera shake.
+        The dances play as section 15's "Players' dances" says; every word
         in Kit.Display's LabelFont and the disc's rim RingWidth wide, in
-        ECLIPSE's own colours. While it shows, the LocalPlayer's attribute
-        DanceShown is true, so the edge column counts it only then
-        (Kit.Display.EdgePresence).
+        ECLIPSE's own colours.
   Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
         (0..1), Beat (0..1 bass envelope), Burst (boolean) and Drop (+1 per
         drop); ClubShake reads them. The shake is club-only (not the
@@ -2254,48 +2262,51 @@ Emote wheel (phase 5q, DECISIONS 5q-b4-3): a black glass disc of slice chips
 in the lift HUD's look (every colour, transparency, font and line width read
 from ReplicatedStorage.DalbitDisplay, Kit.Display), opened by a small glass
 disc EMOTE on the right edge (its place in Kit.Display.EdgeButtons,
-over the gear, STAFF for staff and DANCE while the dance HUD shows it;
-placed by EdgeSlot, section 29) or by the key B (Kit.Emotes.Key); a tap works on
-touch. Its slices are Kit.Emotes.List in five pages the hub steps through
-(Gestures, Dances, Hard, Club, Classic): the 6a and 6e animations a player can use (Toast,
-Bow, the eight dances and the club's hard and club dances, by Kit.Npc.Anim key; an
-anim not uploaded yet, id 0, is left out of its page) and Roblox's default emotes
-(wave, point, cheer, laugh, dance, dance2, dance3: the Animation under the Animate
-script's StringValue of that name, played like the others). A
+over the gear, STAFF for staff and DANCE; placed by EdgeSlot, section 29) or by
+the key B (Kit.Emotes.Key); a tap works on touch. It holds the non-dance emotes
+only (brief 18 item 34: every dance is the DANCE panel's): the List's entries on
+its one page, Gestures (Kit.Emotes.Groups), the 6a gestures Toast and Bow (by
+Kit.Npc.Anim key; an anim not uploaded yet, id 0, is left out) and Roblox's
+default wave, point, cheer and laugh (the Animation under the Animate script's
+StringValue of that name, played like the others). A
 press anywhere in a slice's wedge plays it on the player's own Animator (Action
 priority); the same slice again stops it; one emote at a time. It ends on
 walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
-death or respawn. Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel and
-Wheel (the slice geometry); ServerScriptService.DalbitPlayer.Emotes publishes
-the values on ReplicatedStorage.DalbitPlayer.Emotes.
-Players' dances (brief 18 item 16): the wheel's dances and the DANCE disc's moves
-(a heading per Kit.ClubLife.Moves set, scrolling when the panel is taller than the
-screen) play through ReplicatedStorage.DalbitPlayer.DancePlay, by the crowd's rule
+death or respawn. Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel,
+Wheel (the slice geometry) and EmotePages (the List split into the wheel's pages
+and the DANCE panel's tabs); ServerScriptService.DalbitPlayer.Emotes publishes
+the values on ReplicatedStorage.DalbitPlayer.Emotes (List, Groups and DanceTabs
+as JSON).
+Players' dances (brief 18 items 16 and 34): the DANCE panel's dances (on its tabs
+CLUB, HARD and MORE, a grouping apart from the crowd's Kit.ClubLife.Moves sets)
+play through ReplicatedStorage.DalbitPlayer.DancePlay, by the crowd's rule
 (DanceTempo, brief 18 item 33): in ECLIPSE on a normal night's club track at
-DanceTempo.rate (the playing track's Tempo_<key> bpm) times the disc's speed slider
-(the player attribute Kit.Emotes.SpeedAttribute), started on the beat
+DanceTempo.rate (the playing track's Tempo_<key> bpm) times the panel's speed
+slider (the player attribute Kit.Emotes.SpeedAttribute), started on the beat
 (DanceTempo.position); while the event is on (SkySync's Event on the clients) or a
 hard-set track plays (HardTracks) the slider picks a beat cycle instead
 (DanceTempo.scale: half time, the move's HardCycle in the middle, or double time,
 each kept when whole beats within MaxRate; the speed label reads it), started on
-the beat at it and phase-locked every LockTick; elsewhere unchanged. Each client reports the dance it plays
-(the Playing RemoteEvent under the Emotes Configuration) to the server's
+the beat at it and phase-locked every LockTick; elsewhere at the dance's base
+tempo times the slider. Roblox's default dances (dance, dance2, dance3) have no
+beat data, so they play at the slider's speed everywhere, with no beat start, no
+lock and no bounce. Each client reports the dance it plays
+(the Playing RemoteEvent under the Emotes Configuration; an anim dance only) to the server's
 DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes). The
 glowsticks are gear, not a dance (brief 18 item 27): the DANCE panel's GLOWSTICKS
-toggle and the wheel's CLUB page chip ask the server (the Sticks RemoteEvent) to
-put a stick in each hand (ClubDance.sticks, seen by everyone) over whatever the
-player dances, or none; they stay till toggled off, death or leaving, and both
-toggles are lit while the server's Player attribute Kit.Emotes.SticksAttribute is
-true. The crowd's dancers pick them up as a dancing stint starts
+toggle asks the server (the Sticks RemoteEvent) to put a stick in each hand
+(ClubDance.sticks, seen by everyone) over whatever the player dances, or none;
+they stay till toggled off, death or leaving, and the toggle is lit while the
+server's Player attribute Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
 (Kit.ClubLife.StickShare, more in the event, StickClubber times as likely for a
 clubber, never a hype DJ) and keep them for the stint, drawn again when the event
-mode changes mid-stint so the share follows the mode at once. The wheel's "Jump
-pair" dances Jumpstyle and shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName
+mode changes mid-stint so the share follows the mode at once. The DANCE panel's
+JUMPSTYLE PAIR (on HARD) dances Jumpstyle and shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName
 on its HumanoidRootPart, Kit.Emotes.PairRange studs) to the others. A player who
 triggers it is set Kit.Emotes.PairGap in front of the picker, facing them, both
 start on the server's clock (picker Jumpstyle, joiner JumpstyleMirror); whoever
 moves, jumps, stops or dies leaves, and the other carries on alone with the
-prompt back. Tests: studio/player/tests/dance.luau.
+prompt back. Tests: studio/player/tests/dance.luau and wheel.luau.
 Loading screen (phase 5q; Kit.Loading; ReplicatedFirst.Loading, a
 LocalScript running the module LoadingScreen, from studio/first/): from the client's first frame
 a black sheet over the whole screen replaces Roblox's default loading
@@ -3021,7 +3032,7 @@ or the touch disc is on, a player's WalkSpeed is its spawn WalkSpeed times
 Kit.Player.SprintScale, published on ReplicatedStorage.DalbitPlayer.Config;
 the player settings, their store, panel and Mixer: section 29; Shift Lock is off,
 StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's; the emote
-wheel, EmoteWheel with Wheel and the server's Emotes, section 15),
+wheel, EmoteWheel with Wheel, EmotePages and the server's Emotes, section 15),
 ServerScriptService.DalbitDisplay (Display: every Kit.Display entry, the
 house UI kit, as an attribute of ReplicatedStorage.DalbitDisplay), and the
 ECLIPSE life scripts (section 14); at run time the servers make
@@ -3854,9 +3865,7 @@ Hidden        Every ScreenGui in PlayerGui that was on, but its own and
               thumbstick flies the camera on a phone), and every core UI
               type; the proximity prompts (ProximityPromptService). A
               ScreenGui its owner turns on meanwhile is turned off again
-              each frame and counted with them. The dance HUD reads the
-              LocalPlayer's PhotoMode attribute (ClubLife's PhotoAttribute)
-              and leaves its ScreenGui alone while it is set. In-world
+              each frame and counted with them. In-world
               BillboardGuis and SurfaceGuis stay: they are the scene.
 Restored      Exactly what was recorded: those ScreenGuis on, each core UI
               type as it was, the prompts, the mouse's behaviour and
@@ -3947,8 +3956,8 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               which owns which discs are present too: Kit.Display.
               EdgePresence names the ones that come and go and the
               LocalPlayer attribute that shows each (STAFF by SkyStaff, for
-              staff; DANCE by DanceShown, in the club); every other disc is
-              always present. Each disc's client calls EdgeSlot.watch once
+              staff); every other disc, DANCE among them, is always
+              present. Each disc's client calls EdgeSlot.watch once
               (re-placing when a presence attribute changes) and
               EdgeSlot.place with EdgeSlot.shown on every rescale. The
               present discs stand in rows ButtonSize + ButtonGap apart, in
@@ -3969,7 +3978,7 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               EdgeOpenAttribute, set locally) names the open disc, so
               opening one closes the other; a disc toggles its own panel
               (no close buttons), and a disc that stops being present
-              (STAFF revoked, leaving the club) closes its panel. EVENTS
+              (STAFF revoked) closes its panel. EVENTS
               (section 30) is always present, at the top.
               Offline test: studio/player/tests/edge.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter

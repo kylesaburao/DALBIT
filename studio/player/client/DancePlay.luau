@@ -1,18 +1,20 @@
--- How a dance's animation runs on the local player, shared by the emote wheel and the DANCE disc (Kit.Emotes), by the
--- rule every dancer in the club plays by (DanceTempo, brief 18 item 33). In ECLIPSE on a normal night's club track it
--- plays at DanceTempo.rate, the track's tempo, times the speed slider (the Player attribute Kit.Emotes.SpeedAttribute,
--- SpeedDefault when unset), from DanceTempo.position so its beat lands on the playing track's. While hyped (a hard
--- track, or the event: DanceTempo.hyped) the slider picks a beat cycle instead: DanceTempo.scale snaps it to half time,
--- the move's HardCycle (the slider's middle) or double time, as far as they are whole beats within MaxRate; the dance
--- starts on the beat at that cycle and is phase-locked every LockTick (DanceTempo.steer). Outside ECLIPSE it plays at
--- speed 1 from where it starts. The bpm is the playing track's Tempo attribute on ReplicatedStorage.ClubLife, the
--- downbeat the first cue of its CueMap attribute, and its time DanceTempo.track's (all read when a dance starts, again
--- when the track or the event changes, and at each lock). A track with no tempo (or no cue map) leaves the speed at the
--- slider's and the start where it is. A pair's dance also starts at the server time its pair began (sync.startedAt) when the beat gives no
+-- How a dance's animation runs on the local player, for the DANCE panel (Kit.Emotes), by the rule every dancer in the
+-- club plays by (DanceTempo, brief 18 item 33). In ECLIPSE on a normal night's club track it plays at DanceTempo.rate,
+-- the track's tempo, times the speed slider (the Player attribute Kit.Emotes.SpeedAttribute, SpeedDefault when unset),
+-- from DanceTempo.position so its beat lands on the playing track's. While hyped (a hard track, or the event:
+-- DanceTempo.hyped) the slider picks a beat cycle instead: DanceTempo.scale snaps it to half time, the move's
+-- HardCycle (the slider's middle) or double time, as far as they are whole beats within MaxRate; the dance starts on the
+-- beat at that cycle and is phase-locked every LockTick (DanceTempo.steer). Outside ECLIPSE it plays at its base tempo
+-- times the slider, from where it starts. A name DanceBeats lacks (Roblox's default dances, dance to dance3) has no
+-- beat: it plays at the slider's speed everywhere, with no beat start and no lock. The bpm is the playing track's
+-- Tempo attribute on ReplicatedStorage.ClubLife, the downbeat the first cue of its CueMap attribute, and its time
+-- DanceTempo.track's (all read when a dance starts, again when the track or the event changes, and at each lock). A
+-- track with no tempo (or no cue map) leaves the speed at the slider's and the start where it is. A pair's dance also
+-- starts at the server time its pair began (sync.startedAt) when the beat gives no
 -- place, and while it is a pair's it ignores the slider (the two players' sliders may differ, and the halves must stay
 -- together); a dance continues from a position (sync.position) when it swaps halves.
--- reading(name?, value?) is what the speed slider reads: the beat-cycle multiple it picks for move name while hyped,
--- else its own value.
+-- reading(name?, value?) is what the speed slider reads: the beat-cycle multiple it picks for move name while hyped
+-- in ECLIPSE (a move with a beat), else its own value.
 -- The pure plan and position are tested offline (studio/player/tests/dance.luau); new() reads the place through env:
 --   tempo           ReplicatedStorage.DalbitClub.DanceTempo
 --   life            ReplicatedStorage.ClubLife (the Tempo and CueMap attributes)
@@ -31,7 +33,8 @@ local DancePlay = {}
 
 -- the speed, start position (the animation's own seconds, or nil to start where it is) and beat-cycle multiple (nil
 -- unless hyped) of a dance called name, with the slider at `slider` and the club hyped or not; bpm, seconds (the
--- track's time) and downbeat are nil when unknown
+-- track's time) and downbeat are nil when unknown. Outside ECLIPSE, or for a name with no beat (tempo.base nil), the
+-- slider's speed from where it is
 function DancePlay.plan(
 	tempo: any,
 	inClub: boolean,
@@ -42,8 +45,8 @@ function DancePlay.plan(
 	seconds: number?,
 	downbeat: number?
 ): (number, number?, number?)
-	if not inClub then
-		return 1, nil, nil
+	if not inClub or not tempo.base(name) then
+		return slider, nil, nil
 	end
 	local scale = if hyped then tempo.scale(name, bpm, slider) else nil
 	local speed = if hyped then tempo.rate(name, bpm, true, scale) else tempo.rate(name, bpm, false) * slider
@@ -165,9 +168,9 @@ function DancePlay.new(env: any)
 		end
 	end
 
-	-- the phase lock: in the club while hyped, the dance's speed nudged back onto the beat at its cycle
+	-- the phase lock: in the club while hyped, a dance with a beat has its speed nudged back onto the beat at its cycle
 	local function lock(track: AnimationTrack, name: string, sync: Sync?)
-		if not env.inClub() then
+		if not env.inClub() or not env.tempo.base(name) then
 			return
 		end
 		local key, bpm, seconds, downbeat = context()
@@ -215,11 +218,12 @@ function DancePlay.new(env: any)
 		}
 	end
 
-	-- what the speed slider reads at `value` (the slider's attribute when nil) for move name (none: its own value)
+	-- what the speed slider reads at `value` (the slider's attribute when nil) for move name (none, or one with no beat:
+	-- its own value)
 	local function reading(name: string?, value: number?): number
 		value = value or slider(nil)
 		local key, bpm = context()
-		if name and env.inClub() and env.tempo.hyped(env.eventOn(), key) then
+		if name and env.inClub() and env.tempo.base(name) and env.tempo.hyped(env.eventOn(), key) then
 			return env.tempo.scale(name, bpm, value)
 		end
 		return value
