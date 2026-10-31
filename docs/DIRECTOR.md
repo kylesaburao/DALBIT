@@ -1,6 +1,6 @@
 # Director role
 
-The director is the entry point for directing Dalbit across all its phases
+The director is the entry point for directing Moonlight across all its phases
 of work (the user, 2026-10-28). The user talks to the director; the director
 turns that into phases, briefs and questions, and delegates each phase to a
 builder session the user names. It coordinates the work and never builds

@@ -151,11 +151,11 @@ busy concourse and G's lift lobby fittings. Every solid footprint keeps
 Brief `docs/prompts/15-outdoors.md`; DECISIONS "5o" 5o-1 to 5o-32; README
 §16 to §26; the place's steps in order in
 `docs/detail-notes/5o/place-runbook.md`; branch `5o`, in DALBIT from main
-5820ad6 (2026-10-30). Every tower and Dalbit's own tower at full detail from the ground, one
+5820ad6 (2026-10-30). Every tower and Moonlight's own tower at full detail from the ground, one
 TIER, the parts within the players' reach colliding; the ground district
 round the towers' feet at GROUND_Z (streets, signals, the +24 deck and
 bridges, the sunken market, shophouse rows, six enterable shops with
-keepers' spots, the near towers' street lobbies, Dalbit's G lobby hall, 40
+keepers' spots, the near towers' street lobbies, Moonlight's G lobby hall, 40
 cars on one schedule, the street's sound; b4's 24 walkers on `5o-peds`); the
 six passenger lifts (shared dispatch, the stationary ride, the HUD, displays,
 6a's tickets) to G, 150, 151 and 181; the open-air Sky Garden on
@@ -301,7 +301,7 @@ acoustic simulation on. Working notes: `docs/lighting-sound-notes.md`
 ### 5a, context (BA1)
 
 README §13, §16, §20: `Workspace.DalbitContext`, built by `Context.build`: 10
-signature towers in 11 slots, Dalbit's own tower above and below the
+signature towers in 11 slots, Moonlight's own tower above and below the
 junction, and 8 air taxis on 3 routes moved on each client by TaxiMotion.
 8,930 parts, all anchored decor without shadows, in Persistent models; fine
 detail in `_Detail` models for a phase 7 LOD switch. Working notes:
