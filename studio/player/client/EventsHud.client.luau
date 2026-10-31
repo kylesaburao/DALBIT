@@ -27,8 +27,9 @@
 -- changes.
 -- The schedule is this server's own night count, which the server keeps by the sky's own dusks and publishes on
 -- SkySync (Kit.Atmosphere.EventNights' CountAttribute, the nights the sky has entered, and DarkAttribute): "tonight" is
--- the night under way while dark, the next one by day (EventsRules.tonight), so a staff hold freezes the schedule and
--- a jump forward through a dusk moves it on, as it does the event nights themselves.
+-- the night under way while dark, the next one by day (EventsRules.tonight), so a plain staff hold freezes the schedule,
+-- a staff event's own hold runs it on the clock (the server counts the clock's nights beneath it), and a jump forward
+-- through a dusk moves it on, as it does the event nights themselves.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped
 -- to MinScale..MaxScale).
 -- Values: ReplicatedStorage.DalbitPlayer.Events (Kit.Events); the look: ReplicatedStorage.DalbitDisplay.

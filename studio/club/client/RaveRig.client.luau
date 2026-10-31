@@ -17,9 +17,9 @@
 -- has, before the frame renders, with no beat flashes; at Club it leaves ClubRig's show.
 -- The loop's colour: each Glow part (and each corona light) takes its built Color lerped toward ClubRig's LensA (the
 -- ClubUv lens's violet) by HaloShow's violet, in Rave_ColorSteps steps, each colour made once, written only on a step
--- change. Handing anything back, in the frame it stops asking for it: the loop's built colours exactly (ClubRig never
--- writes them) and the beams' built widths (nor those), and, after "over", the beams' club transparency; ClubRig
--- takes the rest again on its next frame.
+-- change. Handing anything back, in the frame it stops asking for it: the loop's, the beams' and the laser lenses'
+-- built colours exactly (ClubRig never writes them) and the beams' built widths (nor those), and, after "over", the
+-- beams' club transparency and the lenses' built one; ClubRig takes the rest again on its next frame.
 -- The clock: a track with a published tempo (ClubLife's Tempo_<key>, BPM) runs on a beat grid anchored on its cue
 -- map's first drop (the track's start with no drop in the map), beats = (TimePosition - anchor) * BPM / 60; any other
 -- runs on ClubRig's Beat onsets (the rig's Beat reaching 1), the beat's length the last onset gap (Rave_NominalBeat
@@ -33,6 +33,12 @@
 -- LaserTilt above level, never down; each lit beam ends where a ray along it hits (characters and the lasers
 -- excluded), at most LaserMax; an emitter whose lens stands under LaserMinY stays dark. Each beam's transparency
 -- moves in BeamFadeSteps steps, each step's NumberSequence made once per level.
+-- Each laser's lens follows its beams (brief 19 item 12), in the lens colour the heads pair with its beams' light colour
+-- (LensWhite for White, the accent's lens colour, LensWhite toned ClubLaserTone toward it at Club; ClubRig's built
+-- blue lens at Normal): at Club it takes its beams' colour while ClubRig lights it with them; at Rave and Event it is
+-- lit as its brightest lit beam (Transparency Dim * (1 - its step)) and at Dim while none is, in the accent while any
+-- lit beam takes it (with none lit, while any of its beams does), else white, so even a dim lens never shows an old
+-- accent beside the room's.
 -- Values: the rave's from ReplicatedStorage.ClubLife (Kit.ClubLife.Rave), the rig's from ClubRig's own build
 -- attributes. Nothing it sets replicates. Script (RunContext Client) at ReplicatedStorage.DalbitClub.RaveRig. Mirror of
 -- studio/club/client/RaveRig.client.luau in the project folder.
@@ -73,7 +79,7 @@ local function build(m)
 		laserRise = math.rad(a("LaserRise")), laserTilt = math.rad(a("LaserTilt")), laserSweep = math.rad(a("LaserSweep")),
 		laserMax = a("LaserMax"), laserMinY = a("LaserMinY"), steps = a("BeamFadeSteps"),
 		-- the room's white and violet, ClubRig's own (lights and lenses)
-		white = a("White"), violet = a("WashA"), violetLens = a("LensA"),
+		white = a("White"), lensWhite = a("LensWhite"), violet = a("WashA"), violetLens = a("LensA"),
 	}
 	c.rays.FilterType = Enum.RaycastFilterType.Exclude
 	-- the loop's segments: each Glow part with its ring, its plan angle u (0..1, counter-clockwise from plan +x)
@@ -127,7 +133,8 @@ local function build(m)
 				step = nil, accent = nil })
 		end
 	end
-	-- the lasers in name order, each beam by its Target's Index, with its width as built
+	-- the lasers in name order, each beam by its Target's Index, with its width as built, and each lens with its
+	-- colour and transparency as built
 	local lasers = m:FindFirstChild("Lasers")
 	local models = lasers and lasers:GetChildren() or {}
 	table.sort(models, function(p, q)
@@ -136,7 +143,8 @@ local function build(m)
 	for _, lm in models do
 		local lens = lm:FindFirstChild("Lens")
 		if lens then
-			local l = { lens = lens, origin = lens:FindFirstChild("Origin"), beams = {} }
+			local l = { lens = lens, origin = lens:FindFirstChild("Origin"), beams = {}, built = lens.Color,
+				rest = lens.Transparency, colour = nil }
 			for _, b in lens:GetChildren() do
 				local k = b:IsA("Beam") and b.Attachment1 and b.Attachment1:GetAttribute("Index")
 				if k then
@@ -284,6 +292,10 @@ local function handBack(loop: boolean, lasers: boolean)
 					e.beam.Transparency = rest
 				end
 			end
+			-- after "over" the lens as built (a ClubRig without the hook never writes it); else ClubRig's next frame's
+			if rest then
+				l.lens.Transparency = l.rest
+			end
 		end
 	end
 	if not lasers then
@@ -306,13 +318,17 @@ local function handBack(loop: boolean, lasers: boolean)
 				end
 			end
 		end
-		-- the beams' built colour, and the wash's own colours back to ClubRig
+		-- the beams' and the lenses' built colours, and the wash's own colours back to ClubRig
 		for _, l in cache.lasers do
 			for _, e in l.beams do
 				if e.colour ~= nil then
 					e.beam.Color = e.built
 					e.colour = nil
 				end
+			end
+			if l.colour ~= nil then
+				l.lens.Color = l.built
+				l.colour = nil
 			end
 		end
 	end
@@ -466,18 +482,24 @@ local function tint(e, accent: string, step: number, steps: number)
 	return col
 end
 
--- the beams' colour sequences by key: White, an accent, or Club's toned accent (Club_<accent>), made once
-local beamSeqs = {}
+-- a laser colour key's colour: White (white), an accent (its colour) or Club's toned accent (Club_<accent>: ClubLaserTone
+-- of the way from white to it), from a white and the accents' colours (the lights' for the beams, the lenses' for the
+-- lenses, as the heads pair them)
+local function keyColour(key: string, accent: string?, white: Color3, colours: { [string]: Color3 }): Color3
+	if accent and key == accent then
+		return colours[accent]
+	elseif accent then
+		return white:Lerp(colours[accent], P.ClubLaserTone)
+	end
+	return white
+end
+
+-- the beams' colour sequences and the lenses' colours by key, made once
+local beamSeqs, lensColours = {}, {}
 local function beamSeq(key: string, accent: string?)
 	local seq = beamSeqs[key]
 	if not seq then
-		local col = cache.white
-		if accent and key == accent then
-			col = accentLight[accent]
-		elseif accent then
-			col = cache.white:Lerp(accentLight[accent], P.ClubLaserTone)
-		end
-		seq = ColorSequence.new(col)
+		seq = ColorSequence.new(keyColour(key, accent, cache.white, accentLight))
 		beamSeqs[key] = seq
 	end
 	return seq
@@ -489,6 +511,20 @@ local function colourBeam(e, key: string, accent: string?)
 	if e.colour ~= key then
 		e.colour = key
 		e.beam.Color = beamSeq(key, accent)
+	end
+end
+
+-- a laser unit's lens colour by its beams' key (brief 19 item 12: the lens follows its beams), the lens's own colour
+-- for it as the heads' lenses take theirs, written on a change
+local function colourLens(l, key: string, accent: string?)
+	if l.colour ~= key then
+		l.colour = key
+		local col = lensColours[key]
+		if not col then
+			col = keyColour(key, accent, cache.lensWhite, accentLens)
+			lensColours[key] = col
+		end
+		l.lens.Color = col
 	end
 end
 
@@ -560,6 +596,7 @@ local function write()
 				for _, e in l.beams do
 					colourBeam(e, key, toned)
 				end
+				colourLens(l, key, toned)
 			end
 		end
 		return
@@ -584,14 +621,19 @@ local function write()
 		local cf = l.lens.CFrame
 		local from = cf * o
 		local safe = from.Y >= c.laserMinY
+		-- the lens follows its beams: lit as its brightest lit beam; in the accent while any lit beam takes it (with none
+		-- lit, while any beam does), else white
+		local lit, toned, anyToned = 0, false, false
 		for k, e in l.beams do
 			local g, yaw, tilt, accented = ClubRave.beam(state, i, k, n)
 			local q = safe and math.round(g * c.steps) / c.steps or 0
 			if accented and accent and L.fixtures.Lasers then
 				colourBeam(e, accent, accent)
+				toned, anyToned = toned or q > 0, true
 			else
 				colourBeam(e, "White", nil)
 			end
+			lit = math.max(lit, q)
 			e.beam.Enabled = q > 0
 			if q > 0 then
 				local phi = span * math.clamp(yaw, -1, 1)
@@ -604,6 +646,9 @@ local function write()
 				e.beam.Width0, e.beam.Width1 = e.w0 * L.LaserWidth, e.w1 * L.LaserWidth
 			end
 		end
+		l.lens.Transparency = c.dim * (1 - lit)
+		local keyed = if lit > 0 then toned else anyToned
+		colourLens(l, keyed and accent or "White", keyed and accent or nil)
 	end
 end
 
@@ -663,6 +708,7 @@ RunService.RenderStepped:Connect(function(dt)
 		haloP = P and HaloShow.params(attrs)
 		table.clear(seqs)
 		table.clear(beamSeqs)
+		table.clear(lensColours)
 		accentDirty = true
 		dirty = false
 	end
@@ -672,6 +718,7 @@ RunService.RenderStepped:Connect(function(dt)
 	if rig and not cache and rig:FindFirstChild("ClubRig") then
 		cache = build(rig)
 		table.clear(beamSeqs)
+		table.clear(lensColours)
 		accentDirty = true
 	end
 	local music = cache and cache.script:FindFirstChild("Music") and cache.script.Music.Value

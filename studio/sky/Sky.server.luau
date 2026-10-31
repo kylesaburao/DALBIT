@@ -98,10 +98,14 @@
 -- Event nights (Kit.Atmosphere.EventNights): nights follow the sky (ReplicatedStorage.DalbitSky.NightCount). The
 -- server counts a night each time the sky goes from day to night (Kit.Atmosphere.Night's from key): the cycle running
 -- into it, a jump into it, or a hold's release into it; a hold stops the count, and a move within the night or the day
--- counts none. Each server counts from its own start, and publishes the count and whether the sky is dark on SkySync
--- (EventNights' CountAttribute and DarkAttribute), following it at each cue and every EventNights.tick seconds, when
--- it also takes StaffRules.nightEvent's step on NightCount.night. At an event night's dusk the event mode goes on
--- by itself (the sky cue left as it is) or takes over a staff event already on, and the server publishes
+-- counts none. While a staff event holds its own sky (Event.sky; NightCount.onClock) the count runs on the clock
+-- instead, as if the sky had cycled, and no night step is taken: an event night wholly inside it is counted and folded
+-- into it, and when it ends inside an event night that night's own event takes over at the next step. Each server
+-- counts from its own start, and publishes the count and whether its place is dark on SkySync (EventNights'
+-- CountAttribute and DarkAttribute), following it at each cue, each change of the event mode and every
+-- EventNights.tick seconds, when it also takes StaffRules.nightEvent's step on NightCount.night. At an event night's
+-- dusk the event mode goes on by itself (the sky cue left as it is) or takes over a staff event already on whose sky
+-- runs, and the server publishes
 -- EventNights.Banner as BannerText and BannerAt, as a staff banner (the text is Kit's own, so it isn't filtered). When
 -- the sky leaves that night (its dawn, or a jump into the day) the event ends; held in the night it goes on. While
 -- that event runs SkySync's EventNights.LockAttribute is true and the requests named in EventNights.Locks (Crowd and
@@ -522,14 +526,20 @@ local function position(now)
 	return NightCount.at(holdAt, start, now, period)
 end
 
--- the night count (NightCount): the dusks the sky has passed since the start, and where it was last seen
-local nights, seen = 0, position(start)
--- follow the sky to `now`, counting a dusk it passed, and publish the count and whether it is dark
+-- the event mode: what it kept while on, who started it (StaffRules.AUTO or STAFF) and the last event night it took
+local mode = { kept = nil, source = nil, night = nil }
+
+-- the night count (NightCount): the dusks passed since the start, on the sky, or on the clock while a staff event
+-- holds its own sky (NightCount.onClock, on what SkySync publishes: Event, EventLocked and Cue)
+local nights = NightCount.new(position(start))
+local function onClock()
+	return NightCount.onClock(mode.kept ~= nil, mode.source == StaffRules.AUTO, applied, A.Event.sky)
+end
+-- follow the count to `now`, counting a dusk its place passed, and publish the count and whether its place is dark
 local function follow(now)
-	local at = position(now)
-	nights += NightCount.dusks(seen, at, period, dusk, dawn)
-	seen = at
-	put(EN.CountAttribute, nights)
+	local at = NightCount.follow(nights, position(now), NightCount.at(nil, start, now, period), onClock(), period, dusk,
+		dawn)
+	put(EN.CountAttribute, nights.count)
 	put(EN.DarkAttribute, NightCount.dark(at, period, dusk, dawn))
 end
 follow(start)
@@ -942,17 +952,18 @@ local function enforce(state)
 	end
 end
 
--- the event mode: what it kept while on, who started it (StaffRules.AUTO or STAFF) and the last event night it took
-local mode = { kept = nil, source = nil, night = nil }
-
--- put a step's state in force and publish the mode
+-- put a step's state in force and publish the mode; the count followed up to it by the mode in force, and again by
+-- the new one (a staff event's own hold puts it on the clock, its end back on the sky)
 local function step(state, new)
+	local now = workspace:GetServerTimeNow()
+	follow(now)
 	mode = new
 	if state then
 		enforce(state)
 	end
 	put("Event", mode.kept ~= nil)
 	put(EN.LockAttribute, mode.source == StaffRules.AUTO)
+	follow(now)
 end
 
 -- The event mode (request's entry point for "Event"): E.on or E.off
@@ -965,11 +976,15 @@ step(nil, mode)
 local nightBanner = StaffRules.banner(EN.Banner, B.Max)
 assert(nightBanner == EN.Banner, "Kit.Atmosphere.EventNights.Banner: not one line of at most Banner.Max characters")
 
--- the clock's step, every EventNights.tick seconds
+-- the clock's step, every EventNights.tick seconds; none while a staff event holds its own sky, so an event night
+-- wholly inside it is counted and folded into it, and its release into an event night takes that night's own step
 local function nightStep()
 	local now = workspace:GetServerTimeNow()
 	follow(now)
-	local night = NightCount.night(nights, position(now), period, dusk, dawn, EN.Cadence)
+	if onClock() then
+		return
+	end
+	local night = NightCount.night(nights.count, position(now), period, dusk, dawn, EN.Cadence)
 	local state, new, dusked = StaffRules.nightEvent(night, mode, inForce(), E, Kit.Sound.Party)
 	if state or new ~= mode then
 		step(state, new)
