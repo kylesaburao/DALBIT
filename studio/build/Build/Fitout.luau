@@ -1117,16 +1117,19 @@ end
 -- in direction `out` (+1/-1), hung under the ceiling zCeil in `finish`: a ledge COVE_D deep and
 -- COVE_T thick, its underside COVE_DROP below the ceiling; an upturned lip COVE_T thick along its
 -- outer edge up to half COVE_DROP below the ceiling; and a Glow strip (decor) GLOW_W wide and
--- DIFFUSER_T thick on the ledge behind the lip, hidden by it from the floor, lighting the ceiling.
-function Fitout.cove(m, axis, a0, a1, c, out, zCeil, finish)
+-- DIFFUSER_T thick on the ledge behind the lip, hidden by it from the floor, lighting the ceiling. opts.light = false:
+-- the strip glows without its Cove light (where a room's light budget is spent).
+function Fitout.cove(m, axis, a0, a1, c, out, zCeil, finish, opts)
 	local cd, t = D.COVE_D, D.COVE_T
 	local zLedge = zCeil - D.COVE_DROP
 	offFace(m, "CoveLedge", axis, a0, a1, c, out, 0, cd, zLedge, zLedge + t, finish)
 	offFace(m, "CoveLip", axis, a0, a1, c, out, cd - t, cd, zLedge + t, zCeil - D.COVE_DROP / 2, finish)
 	local glow = offFace(m, "CoveGlow", axis, a0, a1, c, out, cd - t - D.GLOW_W, cd - t, zLedge + t,
 		zLedge + t + D.DIFFUSER_T, P.Glow, { decor = true })
-	Kit.light(glow, "Cove")
-	return m
+	if not (opts and opts.light == false) then
+		Kit.light(glow, "Cove")
+	end
+	return m, glow
 end
 
 -- Screen whose plane is centred on c (across plan `axis`, "x" or "y"), from a0 to a1 along the
