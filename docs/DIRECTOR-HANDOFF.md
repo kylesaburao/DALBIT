@@ -39,7 +39,7 @@ user asks the director to stop, or before the session ends or compacts.
     one-menu rule (brief 23 answer 11), the JOIN chip, the gift-list numberOf fix; then the TestPlace2
     check and merge. Also item 38's Food side and a clearTable leftover check. One spare subagent held
     for the lift lag fix.
-  - builder3: the lift-arrival lag measurement in TestPlace3 (report only; builder2's options: (1) a
+  - builder3: brief 26 item 12 (load during the ride) done, ae8cdccc; residual hitches left for phase 7 (item 13).
     per-frame build budget in TableDetail, recommended; (2) prebuild during the ride; (3) keep the old
     floor). The user picks after the numbers. Sign-spacing Build list held, awaiting the user.
   - builder4: 6b2 ("ride" merge, combined TestPlace4 Play check, then its MOONLIGHT turn).
