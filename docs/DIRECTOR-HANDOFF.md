@@ -14,7 +14,7 @@ follows the mouse with its utensil, click to pick and place, hinting glows, gril
 flare-ups and sides, pouring and spills, water uses, tipsy levels, NPC dining routine, CHEF and SPILL MOON).
 Item 43 is the spec; don't re-ask what it settles.
 
-The split into contracts and six parallel streams, and the bottlenecks, are in `docs/ROADMAP.md` row 6b3
+The tasks (6b3-0 CONTRACTS, then 6b3-A to 6b3-F in parallel) and the bottlenecks are in `docs/ROADMAP.md` row 6b3; assign owners at dispatch
 (proposed; confirm it with the user before dispatching).
 
 ## Live state (2026-10-31 evening): read this first
