@@ -10038,7 +10038,7 @@ Kit.Detail.TEA_CUP_IN = 0.6           -- a cup in from the soban's edge before i
 -- while every player's Sit prompt still shows on it (SeatPrompt.shown), so anyone may still sit there.
 -- a door plate's readable minimum line for a long name (one line, shrunk to this, then cut): three quarters of the
 -- plates' SIGN_LINE, still read from the corridor (the user accepted the share, DECISIONS b29-plates-4); the one source
--- the plates' build and HostDesk read
+-- HostDesk reads (the plates' build writes no lettering)
 Kit.Detail.DOOR_PLATE_MIN_LINE = 0.75 * Kit.Detail.SIGN_LINE
 Kit.Party = {
 	Tick = 0.5,                 -- seconds between HostDesk's passes (who is at the desk, the requests, the holds)
