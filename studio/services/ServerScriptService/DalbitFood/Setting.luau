@@ -6,9 +6,9 @@
 -- Floor (TableItems.table); each client's TableDetail builds them, full near and simple far (SettingRecipes for
 -- Utensils, Dish, ToolRest, Basket; FoodModels' recipes for Plate, SojuGlass, Banchan). Kit.Food.Setting:
 --   a place at each seat as its diner sits: a Plate where the empty setting had its plate nearest that seat (with its
---   seat, TableItems.seat), Utensils (chopsticks and a spoon on a rest) on the diner's right lying toward the grill, the
---   place glass (a SojuGlass: FoodKind Glass, Fill 0, its "Seat") on the left toward the grill and the Dish on the left
---   toward the diner; a place that does not fit so takes its side pieces to the other side;
+--   seat, TableItems.seat), Utensils (chopsticks and a spoon on a rest) on the diner's right lying toward the grill,
+--   the place glass (a SojuGlass: FoodKind Glass, Fill 0, its seat) on the left toward the grill and the Dish on the
+--   left toward the diner; a place that does not fit so takes its side pieces to the other side;
 --   the centre once: the ToolRest (tongs and scissors), the Banchan (Food: its Kit.Finish.Banchan index; FoodKind
 --   Banchan, FoodItem Kit.Food.Setting.BanchanItem, Level full; Banchan at a table, SmallBanchan at a table of at most
 --   SmallSeats, TrenchBanchan for every TrenchStools stools at a trench section) and the Basket, each in the free spot
@@ -36,8 +36,8 @@
 --                                   -- with none free (or the table not sat), the next spot on a ring just past the
 --                                   -- grill's rim
 --   Setting.preview(key)            -- seat's setting with a place at every seat, sat or not (checks)
---   Setting.report(key)             -- how it fitted: { places = { [<the seat's path under the table>] =
---                                   -- "laid"|"mirrored"|"over" }, missing, entries, ring }
+--   Setting.report(key)             -- how it fitted: { places = { [the seat's path under the table, "#n" where it
+--                                   -- repeats] = "laid"|"mirrored"|"over" }, missing, entries, ring }
 --   Setting.supports(y, ny, top, cfg) -- whether a face at height y, normal up part ny, counts as the top (pure)
 --   Setting.hide(parts, keep) / Setting.restore(memo) -- the pure bookkeeping (plain stand-ins in the offline tests)
 -- A player's tableware flair (6c's, builder5; the clients' TableDetail.flairFor builds it):
@@ -259,8 +259,8 @@ function Setting.supports(y: number, ny: number, top: number, cfg): boolean
 end
 
 -- the table top's faces under (x, z), from rays down from cfg.Lift above the top (rayParams' skips; the table number
--- is queryable and fails): onTop(x, z, r) for the layout, every ray at the circle's centre and Rays points round its rim
--- meeting a face that supports; restOn(circles) the height of the highest face under a piece's circles (its foot)
+-- is queryable and fails): onTop(x, z, r) for the layout, every ray at the circle's centre and Rays points round its
+-- rim meeting a face that supports; restOn(circles) the height of the highest face under a piece's circles (its foot)
 local function topFor(top: number, cfg)
 	local params = rayParams()
 	local down = Vector3.new(0, -(cfg.Lift + cfg.Drop), 0)
@@ -383,10 +383,12 @@ local function planPlaces(s: State, key: string, centre: Vector3)
 		f = Vector3.new(f.X, 0, f.Z).Unit
 		local right = f:Cross(Vector3.yAxis)
 		local chosen = nil
-		-- the plate keeps the empty setting's spot (it may overhang the top's border strip), tested for clearance only
+		-- the plate keeps the empty setting's spot as the build laid it (on a 2-top it reaches the rim's flush edge, and it
+		-- may overhang the border band), so only a plate of our own placing is tested, for clearance
+		local plateFits = plate ~= nil or s.layout:clear(p.X, p.Z, plateR)
 		for i, side in { 1, -1 } do
 			local pieces = placePieces(p, f, right, side)
-			if s.layout:clear(p.X, p.Z, plateR) and s.layout:fitsAll(circlesOf(pieces, true)) then
+			if plateFits and s.layout:fitsAll(circlesOf(pieces, true)) then
 				chosen = pieces
 				chosen.fit = FIT[i]
 				break
@@ -639,9 +641,9 @@ function Setting.preview(key: string)
 	end
 end
 
--- How the table's setting fitted (after seat or preview): { places = { [<the seat's path under the table>] = "laid"|"mirrored"|"over" },
--- missing = { centre pieces with no room }, entries = the entries laid, ring = the spots handed out on the fallback
--- ring (no free spot left) }.
+-- How the table's setting fitted (after seat or preview): { places = { [the seat's path, numbered] =
+-- "laid"|"mirrored"|"over" }, missing = { centre pieces with no room }, entries = the entries laid, ring = the spots
+-- handed out on the fallback ring (no free spot left) }.
 function Setting.report(key: string)
 	local s = states[key]
 	local out = { places = {}, missing = {}, entries = 0, ring = 0 }
@@ -650,10 +652,16 @@ function Setting.report(key: string)
 	end
 	out.ring = s.ring
 	for seat, plan in s.plans do
-		-- the seat's path under the table (chairs, benches and the soban's cushions repeat their names)
+		-- the seat's path under the table, numbered where it repeats (a bench's seats, the soban's cushions)
 		local full = seat:GetFullName()
 		local at = string.find(full, "." .. key .. ".", 1, true)
-		out.places[if at then string.sub(full, at + #key + 2) else full] = plan.fit
+		local name = if at then string.sub(full, at + #key + 2) else full
+		local k, n = name, 1
+		while out.places[k] ~= nil do
+			n += 1
+			k = name .. "#" .. n
+		end
+		out.places[k] = plan.fit
 	end
 	out.missing = s.missing or {}
 	local food = workspace:FindFirstChild(M().Kit.Food.Eat.WorkspaceFolder)
