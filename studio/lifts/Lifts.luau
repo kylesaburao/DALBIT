@@ -928,8 +928,8 @@ local function callButtons(bank)
 		end
 	end
 	for _, floor in bank.floors do
-		for way, name in L.Ways do
-			local attr = bank.name .. "_" .. floor .. "_" .. name
+		for way in L.Ways do
+			local attr = L.hallName(bank.name, floor, way)
 			local lamp = Dispatch.lamp(bank.d, floor, way)
 			if bank.halls[attr] ~= lamp then
 				bank.halls[attr] = lamp
@@ -1101,7 +1101,7 @@ local function clientSide(floors: { string })
 	end
 	for _, name in {
 		"LeafTag", "DisplayTag", "CallTag", "PlayerAttribute", "RideFar", "HeldAttribute", "HeldTag", "HeldPulse",
-		"InvertStates",
+		"InvertStates", "CallLedTag", "HallsName",
 	} do
 		config:SetAttribute(name, L[name])
 	end
