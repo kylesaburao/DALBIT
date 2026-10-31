@@ -5777,7 +5777,7 @@ do
 		{ console[3] + D.MONITOR_D / 2, console[4] - D.MONITOR_W / 2 },
 	}
 	B.Monitor = B.Monitors[e] -- the entry end's, plan centre
-	local reach, mx, my = B.MonitorReach, B.Monitor[1], B.Monitor[2]
+	local reach, my = B.MonitorReach, B.Monitor[2]
 	local ledFace = Plan.CLUB_LED_WALL[3] - D.MULLION_D / 2 - Plan.CLUB_LED_WALL_T
 	local hazeReach = D.HAZE_L / 2 + D.HAZE_NOZZLE_L
 	-- the gap from a point to a box (x0, y0, x1, y1), 0 inside it
