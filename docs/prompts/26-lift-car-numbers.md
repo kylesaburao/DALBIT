@@ -45,3 +45,11 @@ Extend LiftGui's and hud.luau's tests to the new layout. One Play check in TestP
 scripted participant, and one capture each of a door display and a call panel with its LED lit
 (paths to the director). README section 22, DECISIONS, report.
 ```
+
+Answers after the build (2026-10-31, on builder3's 77272eef and its captures in docs/hwa-captures/b26/)
+7. A locked call and a player aboard (DECISIONS b26-3; the user: "Go on to the call"): a car that
+   arrives with a player still aboard closes and goes on to the call locked to it, with the player
+   inside, as it does when another floor is called. The waiting caller is never held.
+8. LED digits (the user: "Bold LED digits"): at the call LED's size, LabelFont's Medium "1" reads
+   as a bracket. The LED window's car numbers use LabelFont at Bold and a little larger, from a
+   named Kit value. The door and car displays stay Medium.

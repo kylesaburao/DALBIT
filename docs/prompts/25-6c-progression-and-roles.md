@@ -95,3 +95,14 @@ Answers (2026-10-31)
      6+ stud aisles round it. Re-run the plan checks.
    - The 151 vitrine goes in the hall's north-east corner (x 76-78, y 147-150), replacing the planter.
      The case's own light replaces the LiftPlanterSpot.
+6. The boutique's display table (the user, 2026-10-31: "Turn it north-south"): the east-west table
+   came out 6.85 x 2, boxed in by the door's way-in and the west vitrines' aisle. It turns to run
+   north-south, from the HEAD/NECK/PIN aisle to the counter's aisle: about 15-16 long and 3 wide,
+   just west of the door's way-in, with 6+ stud aisles all round and no vitrine moved. The four
+   flair groups sit along it in a row. Measure the real length from the plan, pass the checks,
+   and send a new crop.
+7. The display table's length (the user, 2026-10-31: "Keep 7.4 x 3"): answer 6's "15-16 long" was
+   read off crops rendered at 1.5x scale. The room from the HEAD/NECK/PIN faces to the counter is
+   19.1 studs, so with 6-stud aisles the table is 7.39 x 3, at plan (93.55, -58.09)-(96.55, -50.7),
+   with PLATE, CUP, TONGS and CHOPSTICKS from the south end (6c-shops be60ffb2; crop
+   docs/detail-captures/25-boutique-ns-table.png). The counter and the wall vitrines stay.
