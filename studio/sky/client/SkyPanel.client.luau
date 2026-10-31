@@ -102,7 +102,7 @@ local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills
 -- among the discs present by Kit.Display.EdgePresence.
 local EdgeSlot = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("EdgeSlot"))
 local EDGE: string, DISC: string, PRESENCE: string = kit("EdgeButtons"), cfg("EdgeName"), kit("EdgePresence")
-local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap }
+local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap, RowGap = rowGap }
 
 -- GUI ------------------------------------------------------------------------------------------
 

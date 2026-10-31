@@ -185,7 +185,12 @@ button.disc.Parent = gui
 -- LabelTextSize at that scale (the other discs' UIScale); re-placed when a disc comes or goes and when the viewport
 -- does
 local EDGE, PRESENCE, SELF = look("EdgeButtons"), look("EdgePresence"), cfg("EdgeSelf")
-local SPACING = { ScreenMargin = cfg("ScreenMargin"), ButtonSize = cfg("ButtonSize"), ButtonGap = cfg("ButtonGap") }
+local SPACING = {
+	ScreenMargin = cfg("ScreenMargin"),
+	ButtonSize = cfg("ButtonSize"),
+	ButtonGap = cfg("ButtonGap"),
+	RowGap = cfg("RowGap"),
+}
 local function rescale()
 	local camera = workspace.CurrentCamera
 	local viewH = if camera then camera.ViewportSize.Y else cfg("ReferenceHeight")
