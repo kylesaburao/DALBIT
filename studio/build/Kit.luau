@@ -4746,8 +4746,13 @@ function Joint.coplanar(records, opts)
 	local buckets, nFaces = {}, 0
 	-- per normal key, per axis: the least and greatest of its faces' normals (lo, hi) and of their sizes (absLo, absHi)
 	local spread = {}
+	-- the string keys' numbers (the normal's, the slab's) have "+ 0": a negated axis carries -0 components, and a
+	-- face's offset can come out -0, which round and floor keep and tostring writes "-0", a bucket apart from its
+	-- 0 twin (and one no lookup reaches, as slab + ds comes out 0). The cell keys floor c +- e with e at least tol,
+	-- never -0, and the levelGrids' number keys hold -0 and 0 as one
 	local function nkey(n)
-		return math.round(n[1] / tol) .. "," .. math.round(n[2] / tol) .. "," .. math.round(n[3] / tol)
+		local x, y, z = math.round(n[1] / tol) + 0, math.round(n[2] / tol) + 0, math.round(n[3] / tol) + 0
+		return x .. "," .. y .. "," .. z
 	end
 	local faces = {}
 	for idx, r in records do
@@ -4760,7 +4765,7 @@ function Joint.coplanar(records, opts)
 					local f = { rec = idx, n = n, c = c, u = r.axes[j], v = r.axes[k], hu = r.size[j] / 2,
 						hv = r.size[k] / 2, d = vdot(n, c) }
 					f.key = nkey(n)
-					f.slab = math.floor(f.d / tol)
+					f.slab = math.floor(f.d / tol) + 0
 					nFaces += 1
 					f.id = nFaces
 					table.insert(faces, f)

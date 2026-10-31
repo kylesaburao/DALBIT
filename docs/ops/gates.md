@@ -194,7 +194,11 @@ both show. The gate also flags coplanar overlapping faces. It runs with the
 snapshot gates (Edit mode, read-only); `_G.gateRoots` gates sibling builds as
 for the locks gate. What it counts, its tolerances and its exemptions are in
 the script's header; each exemption is also a row in DECISIONS (5j). Brief:
-`docs/prompts/12-joints.md`.
+`docs/prompts/12-joints.md`. An accepted coplanar row (`ACCEPT_COPLANAR`) can
+be scoped to faces facing down (`down = true`: undersides on a floor or over a
+sealed slot). A pair that shows but whose Build fix waits for a MOONLIGHT turn
+gets a row whose reason starts `SHOWS, held`, so main's gate stays green; the
+commit with the fix takes the row off (DECISIONS j0).
 
 On 5o's place run it gates the Building only, offline (no long non-yielding
 run in Studio, the user, 2026-10-30); the district, the Sky Garden, the
