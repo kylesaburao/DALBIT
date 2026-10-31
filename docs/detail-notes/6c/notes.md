@@ -76,3 +76,67 @@ Others:
   MOON, PHOTO, one column everywhere.
 - UMBRA's room test: `Kit.umbraBox()` beside `Kit.clubBox()`, the one owner of UMBRA's footprint; MusicRooms reads it
   (the director's yes).
+
+## Placements (brief 25 item 6, decision 27): plan stage
+
+The boutique and the vitrine are placed in the plans only; nothing of them is built yet. The director reviews the crops
+first.
+
+Boutique (`studio/context/district_plan.py`, exported in `DistrictPlan.BOUTIQUE` and as a seventh `SHOPS` kind):
+- The pick: `ENTERABLE` gets `("boutique", G_HALL_DOOR, None)`. `G_HALL_DOOR` is the hall door's centre
+  (`LOBBY_AXIS`, `LOBBY_HALL[1]`), and level None means any level. The picker chooses the nearest free glazed shopfront
+  that fits a shop. That is the sunken market unit (80, -72, 104, -42), its front east into the market and its door at
+  (104, -57). It is 46.6 from the door to the lot (67.4 to its shop door), against 76.0 for the next free unit south of
+  it. The nearest street-level shopfront that fits is the W block's (-99.9, -146, -69, -110), 211 to its door. I also
+  measured walking distance offline over the district's walk graph: about 122 to the boutique (down S-grand), 142 to
+  the next unit and 259 to that street shopfront. Both measures pick the same unit. It is the tea shop's neighbour two
+  units north, and its fascia is one of the market's lit light boxes.
+- The sign: `DETAIL_BUILDINGS.shops.boutique` = 달빛 over MOONLIGHT BOUTIQUE on the fascia. Inside, a brass wordmark
+  hangs over the middle back vitrine, facing the shopfront (`kinds.boutique.sign`).
+- The interior (`boutique_fit`, in the shop frame: a along the shopfront from the left as seen from the street, d
+  inward; the room is 27.6 x 20.35 inside its linings):
+  - The clerk's counter is on the left wall at the back (`shop_counter`), one till long. Its end lines up with the
+    back wall vitrines' fronts, so its front keeps a full aisle. The clerk stands in the strip behind it, at (87.7,
+    -68.3).
+  - The wall vitrines are the wearables, 1.2 m long, 0.45 m deep and 2.4 m tall. PIN, NECK and HEAD stand on the right
+    wall, front to back; FACE, POCKET and HAND stand on the back wall, right to left.
+  - The island is the table flair: CHOPSTICKS, CUP, TONGS and PLATE as 2 x 2 pedestal vitrines at counter height
+    under glass hoods. The island is the square left between the counter, the wall vitrines and the door's way in, an
+    aisle off each (6.85 square).
+  - Two full-length try-on mirrors stand on the left wall, a margin short of the counter.
+  - The slots come from `Catalogue.luau`: every slot but the Played ones and the Title, in Slots order.
+    `Catalogue.Flair` (new) marks the table flair.
+  - Finishes are existing names only: PolishedBlack floor, Water (black glass) walls and counter, Black ceiling, Brass
+    trim, Glass cases and Glow lights.
+- The loop: the aisles round the island measure left 6.12, right 6.12, front 6.00 and back 6.00. The door's opening
+  and parked leaves stay clear an aisle deep.
+- The check, H in district_plan.py: the pick, the lit sign, one vitrine per slot, fittings inside the linings, the
+  door's way in, a 0.05-stud flood from the door at the aisle reaching all 13 fittings, and the ring round the island.
+  The keepers check (E) covers the clerk. I proved that H fails when the island is grown into the aisles.
+- The drawing: `python3 district_plan.py OUT.svg OUT.boutique.svg DistrictPlan.luau` writes the interior plan.
+
+Vitrine (`plans/render_plan.py`, `Plan.LOBBY_VITRINE_D`, mirrored in `Circulation.lobbyPieces("main")`):
+- It goes in the 151 lift hall's north-east corner: x 76-78, y 147-150. It is 2 deep off the east wall and runs from
+  half a stud past the north door's jamb (146.5) to the back wall. It takes the main lobby's one planter's place;
+  150 and G keep both of theirs. On the main lobby's walls:
+  - Both first piers carry the call panels.
+  - Both second piers carry the benches.
+  - The back wall carries the console, the fire door and that planter.
+  - The south wall's two 4-stud stretches would put a shopper in front of the first lift doors and inside a call
+    prompt's reach.
+  The corner is the one wall place off the doors, the call panels and the core door's span.
+- Its numbers: the prompt point (the case's west face middle, 76, 148.5) is 20.35 from the nearest call panel, so
+  outside `Kit.Lifts.CallDistance` (10) and the lift call keeps its key. The case is 2.0 east of the core door's span,
+  so off the middle walking line. The shopper's spot (73, 147) is a walk target at width 6.
+- The waiting spots (brief 24 item 6): the whole west wall's run is unchanged. On the east wall only y 147-150 is
+  taken, and the 24-spots subagent reports that door 6 keeps two spots.
+- `Circulation.lobby` gives the vitrine its own empty branch and builds planters only by name, so nothing is built
+  until the case's model.
+
+For the build stage:
+- The district export now carries a `boutique` kind. `Shops.build` asserts on a kind with no interior, so
+  `Shops.BUILD.boutique` lands with or before this export reaches main.
+- The clerk needs a `StreetLooks.SHOPKEEPERS.boutique` look (boutique black). Without it, Streets warns and places no
+  clerk.
+- `streets/tests/looks.luau` lists six shop kinds.
+- Removing the 151 planter drops one `LiftPlanterSpot` light; the vitrine's own light can take its place.

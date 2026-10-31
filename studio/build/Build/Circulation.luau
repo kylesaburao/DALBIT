@@ -112,7 +112,9 @@ end
 
 -- The lift lobby's floor pieces on a level (render_plan's _lobby_pieces): { { name, rect, face (approach side or
 -- nil) } }: a bench on each side wall on the bank's last pier (between its middle and north lift doors, clear of
--- the call panel LiftBuild centres on its first), the console on the back wall, the planters in its corners.
+-- the call panel LiftBuild centres on its first), the console on the back wall, the planters in its corners; on the
+-- main level the north-east corner holds the vitrine instead (6c-design decision 27): on the east wall from half a
+-- stud past the north door's jamb (as the benches) to the back wall, Plan.LOBBY_VITRINE_D deep.
 function Circulation.lobbyPieces(level)
 	local lx0, ly0, lx1, ly1 = Plan.LOBBY[1], Plan.LOBBY[2], Plan.LOBBY[3], Plan.LOBBY[4]
 	local jamb = (Plan.LIFT_SIZE - Plan.LIFT_DOOR) / 2
@@ -131,8 +133,13 @@ function Circulation.lobbyPieces(level)
 	end
 	table.insert(out, { name = "console", rect = { c0, ly1 - Plan.LOBBY_CONSOLE_D, c1, ly1 }, face = "S" })
 	local p = Plan.LOBBY_PLANTER
-	table.insert(out, { name = "planter", rect = { lx1 - p, ly1 - p, lx1, ly1 } })
-	if level ~= "main" then
+	if level == "main" then
+		table.insert(out, {
+			name = "vitrine",
+			rect = { lx1 - Plan.LOBBY_VITRINE_D, a1 + Plan.LIFT_DOOR + 0.5, lx1, ly1 },
+		})
+	else
+		table.insert(out, { name = "planter", rect = { lx1 - p, ly1 - p, lx1, ly1 } })
 		table.insert(out, { name = "planter", rect = { lx0, ly1 - p, lx0 + p, ly1 } })
 	end
 	return out
@@ -1094,7 +1101,10 @@ function Circulation.lobby(f, level, at)
 			local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4] - LH.CLAD_D) / 2
 			zJar = moonJar(m, cx, cy, zTop)
 			LH.spot(m, "LiftVaseSpot", Kit.world(cx, cy, zF + LH.MOUNT_Z))
-		else
+		elseif piece.name == "vitrine" then
+			-- the main lobby's vitrine (6c-design decision 27): its plan place only; its case is not built yet (6c1
+			-- builds it after the director's review of the plan crops)
+		elseif piece.name == "planter" then
 			-- the planter's lip stands RECESS proud of its walls (Fitout.planter): its walls stand that far off the
 			-- cladding, so the lip meets the wainscot's face rather than sinking into it flush with its top
 			local q = clad(r, D.RECESS)

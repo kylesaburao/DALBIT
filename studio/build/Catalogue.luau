@@ -30,6 +30,10 @@ Catalogue.Title = "TITLE"
 -- unbought ones show dimmed there); every other slot holds one equipped item
 Catalogue.Played = { MOVE = true, EMOTE = true }
 
+-- the table flair's slots: set at the owner's seat, not worn (6a-14); the boutique shows them on its island and the
+-- other equipped slots (the wearables) on its walls (district_plan.py's boutique, decision 27)
+Catalogue.Flair = { CHOPSTICKS = true, CUP = true, TONGS = true, PLATE = true }
+
 -- the part specs of the wearables and the table flair, by item id (6a-14: part-built and welded on; flair at the
 -- owner's seat): built in 6c1's wearables step, empty until then
 Catalogue.Parts = {}
