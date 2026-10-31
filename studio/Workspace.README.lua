@@ -3434,7 +3434,6 @@ Overlay       The house UI kit (Kit.Display, English only), every text
               LabelTextSize, as the other discs', and Disabled in a car. A
               tap or click on empty screen hides or shows the overlay for a
               clean shot; the mouse pointer shows only with it.
-]==]
 
 29. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
 -------------------------------------------------------------
@@ -3477,7 +3476,8 @@ Panel         A gear disc in the house UI kit's look (Kit.Display: black
               the label font) and the REDUCE MOTION chip (lit while on);
               it scrolls when the screen is shorter than it.
 Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
-              first: Settings, Dance, Staff, Emote, Photo) are all placed
+              first: Settings, Dance, Staff, Emote, Photo, Events) are all
+              placed
               by one pure module, ReplicatedStorage.DalbitPlayer.EdgeSlot:
               rows ButtonSize + ButtonGap apart from one step under the
               edge's middle up, as many as stay ScreenMargin under the
@@ -3489,9 +3489,11 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               gear keeps that lowest spot and the rest close up over it.
               When the rows run out the order continues one column further
               in, from its top down (then up the next): a desktop or
-              tablet holds every disc in one column (five rows); on a
-              landscape phone (four rows) only staff in the club see PHOTO
-              one column in, beside EMOTE.
+              tablet holds every disc in one column (five rows) but for
+              staff in the club, whose EVENTS stands one column in at the
+              top; on a landscape phone (four rows) EVENTS goes one column
+              in for staff or in the club, and PHOTO under it for staff in
+              the club.
               Offline test: studio/player/tests/edge.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local
@@ -3514,9 +3516,68 @@ Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
               drops and under Strobe, the strobes stay dark (under Strobe a
               steady glow at ClubLife's CalmFlash, 0.15), the lasers and
               head beams rise over LaserFade and BeamEase, and a drop
-              crossfades the wash's colour instead of cutting it.
+              crossfades the wash's colour instead of cutting it. The
+              EVENTS disc's ring holds lit instead of breathing.
 Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               left of Roblox's jump button (0.7 of its size, 0.2 of it
               apart; Roblox's small-screen spot when there is no jump
               button) toggles sprint as Shift does; a respawn turns it off.
+
+30. EVENTS (phase 5q; docs/prompts/18-qol.md §5 item 19)
+--------------------------------------------------------
+A dialog for every player: the server's event now, the next event nights
+and how this server stands. Values in Kit.Events.
+Scripts       ServerScriptService.DalbitPlayer.Events publishes
+              ReplicatedStorage.DalbitPlayer.Events (Kit.Events, one
+              attribute each). ReplicatedStorage.DalbitPlayer: EventsHud
+              (RunContext Client: the disc and the panel) and EventsRules
+              (pure Luau: the schedule, the EVENT section's words, the
+              clock, the weather, the crowd and the ring's state). Offline
+              tests: studio/player/tests/events.luau.
+Disc          EVENTS, the last of the right-edge discs (Kit.Display.
+              EdgeButtons), so the top of the column; placed by EdgeSlot
+              as the others. Its word Secondary at LabelTextSize, Primary
+              while the panel is open. Its ring: lit (RingLit) while the
+              panel is open; while an event is on (SkySync's Event), lit
+              and breathing, its transparency easing 0 to PulseDepth
+              (0.35) and back over PulsePeriod (3 s) on a sine, a looping
+              tween that never flickers; lit and still with REDUCE MOTION
+              on; at rest (Ring at RingTransparency) otherwise.
+Open, close   A press on the disc opens the panel; the disc again or its
+              CLOSE key closes it. Photo mode hides it with every HUD.
+Panel         One panel of Kit.Display's black glass (Glass, CornerRadius,
+              its GlassEdge line), PanelWidth (240 px, the settings
+              panel's) wide, its right edge ButtonGap left of the disc and
+              centred on it within ScreenMargin of the screen's top and
+              bottom (SettingsRules.panel); it scrolls when the screen is
+              shorter. PanelPadding inside; sections SectionGap apart with
+              an edge line across, as the STAFF panel's. Every text through
+              HudText at LabelTextSize: headings Primary with what is in
+              force Secondary on their right; a row's label Secondary, its
+              value Primary.
+              EVENTS, with CLOSE (a flush pill ringed at rest) on its right.
+              EVENT: ON or OFF on the heading; while on, STARTED BY
+              AUTOMATIC (SkySync's EventLocked: the event night's own) or
+              STAFF (Event without the lock), over ENDS AT DAWN or UNTIL
+              STAFF END IT.
+              SCHEDULE: EVERY 3 NIGHTS on the heading (EventNights'
+              Cadence); then the next ScheduleCount (3) event nights, each
+              its number (NIGHT 6) and when: TONIGHT, TOMORROW or IN n
+              NIGHTS.
+              SERVER: PLAYERS (the players in this server), TIME
+              (Lighting.ClockTime as HH:MM; SkyCycle sets it, so it shows a
+              staff cue's hour), WEATHER (RAIN while RainLevel is over 0,
+              else CLEAR) and CROWD (ReplicatedStorage.DalbitNpcs.Crowd's
+              Level, NORMAL while it is absent).
+              While open it updates every Refresh (0.5 s) and at once when
+              SkySync's Event, EventLocked or night count changes.
+Schedule      This server's own night count, the server's: SkySync's
+              NightCount (EventNights' CountAttribute: the nights the sky
+              has entered, 0 before its first dusk) and NightDark
+              (DarkAttribute: true while the sky is dark). Tonight is the
+              night under way while dark, the next one (NightCount + 1) by
+              day; an event night is one that Cadence divides, never 0. So
+              a staff hold freezes the schedule and a jump forward through
+              a dusk moves it on, as it does the event nights. The dialog
+              adds no server state.
 ]==]
