@@ -14,6 +14,8 @@
 --                             -- starts a pair
 --     crowd:pair()            -- a pair now, if two free dancers stand a pair's gap apart
 --     crowd:perform(npc, name, offset?) -- play name on npc at the track's tempo, from offset or on the beat
+--     crowd:held(npc)         -- whether a moment or pair holds npc (ClubLife keeps it in place, no drift or shuffle,
+--                             -- until it is released)
 --   ClubDance.weights(C, kind, boosted, clubber) -- the move sets' shares for a kind of track (Kit.ClubLife.Mix's
 --                             -- key), with the drop's lift when boosted, and the hard share times ClubberHard (the
 --                             -- rest scaled to make room) for a clubber
@@ -234,6 +236,11 @@ function Crowd:play(npc)
 		s.track = nil
 		self.env.setAction(npc, nil)
 	end
+end
+
+-- whether a moment or pair holds npc
+function Crowd:held(npc): boolean
+	return npc.club ~= nil and npc.club.busy ~= nil
 end
 
 -- the crowd dancers free for a moment or pair: no hype DJs, dancing their move, in no moment or pair
