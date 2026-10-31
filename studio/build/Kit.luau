@@ -98,6 +98,8 @@ Kit.Palette = {
 	                                                   -- cabana cream so the seats read against the pale Oak
 	Celadon = { M.SmoothPlastic, rgb(150, 178, 158), Reflectance = 0.15 }, -- celadon vases and small ceramics only
 	                                                   -- (item 23): tilted cool so it still reads green under the 2800 K light
+	SealRed = { M.SmoothPlastic, rgb(178, 40, 30) },   -- the calligraphy scrolls' seals (낙관) only (the user, brief 21
+	                                                   -- item 18): a vermilion that still reads red in HWA's low light
 	-- phase 6b1 (the user's yes to the frozen Palette, brief 22 point 3): the meat's four cooking tones per class, which
 	-- the grill's client blends (FoodModels.tone). Raw is the class's Beef or Pork; the props keep Beef and Pork.
 	-- Beef browns toward Bark and chars toward Hood; pork goes golden, then chars toward Hood.
@@ -4744,8 +4746,13 @@ function Joint.coplanar(records, opts)
 	local buckets, nFaces = {}, 0
 	-- per normal key, per axis: the least and greatest of its faces' normals (lo, hi) and of their sizes (absLo, absHi)
 	local spread = {}
+	-- the string keys' numbers (the normal's, the slab's) have "+ 0": a negated axis carries -0 components, and a
+	-- face's offset can come out -0, which round and floor keep and tostring writes "-0", a bucket apart from its
+	-- 0 twin (and one no lookup reaches, as slab + ds comes out 0). The cell keys floor c +- e with e at least tol,
+	-- never -0, and the levelGrids' number keys hold -0 and 0 as one
 	local function nkey(n)
-		return math.round(n[1] / tol) .. "," .. math.round(n[2] / tol) .. "," .. math.round(n[3] / tol)
+		local x, y, z = math.round(n[1] / tol) + 0, math.round(n[2] / tol) + 0, math.round(n[3] / tol) + 0
+		return x .. "," .. y .. "," .. z
 	end
 	local faces = {}
 	for idx, r in records do
@@ -4758,7 +4765,7 @@ function Joint.coplanar(records, opts)
 					local f = { rec = idx, n = n, c = c, u = r.axes[j], v = r.axes[k], hu = r.size[j] / 2,
 						hv = r.size[k] / 2, d = vdot(n, c) }
 					f.key = nkey(n)
-					f.slab = math.floor(f.d / tol)
+					f.slab = math.floor(f.d / tol) + 0
 					nFaces += 1
 					f.id = nFaces
 					table.insert(faces, f)
@@ -9361,6 +9368,111 @@ do
 	for _, state in string.split(V.States, ",") do
 		assert(type(V["State" .. state]) == "string", "Kit.Food.Menu: no word for state " .. state)
 	end
+end
+
+-- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
+-- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks and a
+-- spoon on a rest, the place glass, a two-well dipping dish of sesame oil and salt and of ssamjang) and the table's
+-- centre (the tongs and scissors on their rest, the banchan, the lettuce basket); delivered food takes the free spots
+-- left (Setting.spot). Pieces are FoodModels' where it has them (plate, banchan, the glass) and SettingModels' for the
+-- rest. Sizes are studs at avatar scale (a plate's radius Kit.Detail.PLATE_R).
+Kit.Food.Setting = {
+	-- the table's layout (SettingLayout): every piece and delivered item a circle on the top, Gap clear of the others
+	-- and of the grill's pan by its rim (Kit.Detail.RIM_T); free spots come from a square grid Pitch apart, nearest the
+	-- grill first; a spot is on the top when rays from Lift above the top, reaching Drop below it, meet an up-facing
+	-- face at its centre and at Rays points round its rim, each at most TopTolerance above the top and TopStep plus
+	-- TopTolerance below it (a table number, the grill, an edge or a gap fails it); a piece stands on the highest face
+	-- under it
+	Gap = 0.06,
+	RimT = Kit.Detail.RIM_T,
+	Pitch = 0.2,
+	Lift = 0.3,
+	Drop = 0.3,
+	TopTolerance = 0.03,
+	-- the table's border band sits this far under the field (Furniture.wellTop: TopBorder tops out 2 INLAY_STEP under
+	-- TopField); a 2-top's field is too narrow past the grill for the centre without it
+	TopStep = 2 * Kit.Detail.INLAY_STEP,
+	Level = 0.9, -- a face counts as the top when its normal's up part is at least this (about 25 degrees off level)
+	Rays = 8,
+	-- the centre: Banchan dishes at a table; at the communal trench TrenchBanchan dishes for every TrenchStools stools
+	-- (decision 43: "banchan every few stools"; the user, brief 22 item 15: 3 for 2)
+	Banchan = 6,
+	-- a table of at most SmallSeats seats takes SmallBanchan (the user, brief 22 item 21: a 2-top's top fits 3 standard
+	-- dishes beside the tool tray and the basket)
+	SmallSeats = 2,
+	SmallBanchan = 3,
+	TrenchBanchan = 3,
+	TrenchStools = 2,
+	BanchanItem = Kit.Food.Table.KitchenClass.Banchan, -- the FoodItem of the setting's dishes (an NPC refill's item)
+	-- a place round its plate, seen by the diner: the utensils on the right lying toward the grill, the glass on the
+	-- left toward the grill, the dipping dish on the left toward the diner (Fore: how far toward the grill or the diner,
+	-- a share of the plate's radius); a piece that will not fit there tries the other side
+	Fore = 0.5,
+	Pieces = {
+		-- Korean flat stainless chopsticks: a grip and a tapered tip each, a fine band near the top
+		Chopsticks = { L = 0.95, GripW = 0.045, TipW = 0.025, T = 0.018, GripShare = 0.42, Gap = 0.025,
+			BandAt = 0.06, BandL = 0.03 },
+		-- the long stainless spoon: an oval bowl (two overlapping discs) on a neck widening to the handle's end
+		Spoon = { L = 0.95, BowlR = 0.075, BowlStep = 0.035, BowlT = 0.02, NeckW = 0.028, EndW = 0.045, T = 0.016,
+			NeckShare = 0.25, NeckBowl = 0.8 }, -- NeckBowl: the bowl's narrower disc, toward the neck, a share of BowlR
+		-- the ceramic utensil rest under the eating ends (Under: its place from their tips, a share of their length): a
+		-- bar with a raised end each side
+		Rest = { L = 0.3, W = 0.07, H = 0.03, EndL = 0.05, EndH = 0.02, Under = 0.2 },
+		-- the dipping dish: two round wells joined, sesame oil with salt in one, a mound of ssamjang in the other
+		Dish = { R = 0.13, H = 0.05, FloorT = 0.015, Bridge = 0.12, OilR = 0.1, OilT = 0.008, SaltR = 0.012, Salt = 4,
+			MoundR = { 0.085, 0.055 }, MoundT = 0.022, Seeds = 3, SeedL = 0.022, SeedW = 0.012 },
+		-- the tongs and scissors' rest: a walnut tray with a raised stainless lip, the two tools side by side on it
+		ToolRest = { L = 1.15, W = 0.5, T = 0.03, Lip = 0.02, LipW = 0.025 },
+		Tongs = { L = 1, ShaftW = 0.06, HeadW = 0.09, HeadShare = 0.3, T = 0.02, Spread = 6, HingeR = 0.035,
+			Ridges = 3, RidgeW = 0.015, RidgeH = 0.008 },
+		Scissors = { L = 0.7, BladeW = 0.05, TipW = 0.02, T = 0.015, BladeShare = 0.55, Open = 10, PivotR = 0.02,
+			LoopR = 0.07, LoopT = 0.018, LoopN = 6 },
+		-- the lettuce basket (ssam): a rattan bowl of slats and a rim, lettuce and perilla leaves standing in it, sliced
+		-- garlic and green chilli on top
+		Basket = { R = Kit.Detail.BASKET_R, H = 0.18, BaseT = 0.025, SlatN = 12, SlatT = 0.025, RimH = 0.03,
+			RimT = 0.035, Lettuce = 6, Perilla = 3, LeafL = 0.32, LeafW = 0.3, LeafT = 0.012, LeafTilt = 36,
+			Garlic = 3, GarlicR = 0.03, GarlicT = 0.01, Chilli = 2, ChilliL = 0.14, ChilliR = 0.015 },
+	},
+	Finish = {
+		Stainless = Kit.Palette.Stainless,
+		Ceramic = Kit.Palette.Ceramic,
+		Band = { Base = Kit.Palette.Stainless, Toward = Kit.Palette.Hood, Mix = 0.35 }, -- the chopsticks' fine band
+		Handle = Kit.Palette.Hood, -- the scissors' loops
+		Tray = Kit.Palette.Walnut, -- the tool rest's board: dark under the stainless tools
+		Oil = { Base = Kit.Palette.Brass, Toward = Kit.Palette.Oak, Mix = 0.4, Material = Kit.Palette.Ceramic[1],
+			Transparency = 0.15, Reflectance = 0.2 }, -- sesame oil: Brass's gold toward Oak, a glossy film
+		Salt = Kit.Palette.Ceramic,
+		Ssamjang = { Base = Kit.Palette.Kimchi, Toward = Kit.Palette.Hood, Mix = 0.55 }, -- a deep red-brown paste
+		Seed = { Base = Kit.Palette.Ceramic, Toward = Kit.Palette.Oak, Mix = 0.5 }, -- toasted sesame
+		Rattan = { Base = Kit.Palette.Oak, Toward = Kit.Palette.Brass, Mix = 0.25 },
+		Lettuce = { Base = Kit.Palette.Greens, Toward = Kit.Palette.Ceramic, Mix = 0.3 },
+		Perilla = { Base = Kit.Palette.Greens, Toward = Kit.Palette.Hood, Mix = 0.35 },
+		Garlic = { Base = Kit.Palette.Ceramic, Toward = Kit.Palette.Oak, Mix = 0.2 },
+		Chilli = { Base = Kit.Palette.Greens, Toward = Kit.Palette.Hood, Mix = 0.15 },
+	},
+	-- flair (6c): the slots a player's set may fill at their place, in the order a place lays them; TableSlot is the
+	-- table's, from the earliest-seated diner who has it
+	Slots = { "Chopsticks", "Cup", "Plate" },
+	TableSlot = "Tongs",
+	-- the simple recipes far off (brief 22 item 22; SettingRecipes): one part a piece in these finishes (the utensils
+	-- none)
+	Simple = {
+		Dish = Kit.Palette.Ceramic,
+		ToolRest = Kit.Palette.Walnut,
+		Basket = Kit.Palette.Greens,
+	},
+}
+do
+	-- each flair slot's house piece, its size (X along its length, Y up, Z across) for 6c's builders to match
+	local S, M = Kit.Food.Setting, Kit.Food.Models
+	local c, t = S.Pieces.Chopsticks, S.Pieces.Tongs
+	local shot = M.Shot
+	local cupR = math.max(shot.R * (1 + shot.FootR), shot.R + shot.LipR)
+	local plateR = M.Plate.R + M.Plate.BeadT
+	S.Chopsticks = Vector3.new(c.L, c.T, 2 * c.GripW + c.Gap)
+	S.Cup = Vector3.new(2 * cupR, shot.H, 2 * cupR)
+	S.Plate = Vector3.new(2 * plateR, M.Plate.T, 2 * plateR)
+	S.Tongs = Vector3.new(t.L, 2 * t.HingeR, 2 * t.HeadW)
 end
 -- ===== section end: phase 6b1 =====
 

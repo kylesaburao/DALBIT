@@ -242,7 +242,7 @@ end
 
 -- Calligraphy down the middle of the plane: spec.text (Hangul), one syllable a cell in a column read top to bottom,
 -- each built from its jamo's strokes (JAMO, placed by LAYOUT) in the darkest ink; and a seal (낙관) under them to the
--- left, in the seal's red.
+-- left, in SealRed.
 function Ink.calligraphy(m, plane, paper, spec)
 	local paint = Ink.painter(m, plane, paper)
 	local W, H = plane.width, plane.height
@@ -265,7 +265,7 @@ function Ink.calligraphy(m, plane, paper, spec)
 			jamo(paint, s[3], box(lay.final), w)
 		end
 	end
-	paint.layer(P.Oxblood[2])
+	paint.layer(P.SealRed[2])
 	local sq = D.INK_SEAL
 	local sh = sq * D.INK_SEAL_H
 	local sb = H - D.INK_MARGIN - n * cell * pitch - sh / 2

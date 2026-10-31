@@ -945,6 +945,8 @@ Colour            No painted accent colours. Colour comes only from fire,
                   (ExitGreen, DECISIONS 5c2-2).
                   Celadon (the user, item 23.4) is a further exception, on
                   the celadon vases and small ceramics only.
+                  SealRed (the user, brief 21 item 18) is another, on the
+                  calligraphy scrolls' seals only.
 Palette (FROZEN since kit lock: changing Kit.Palette or Kit.Finish needs the
 user's approval; built-in Material, Color3 RGB):
   Warm stone floor   Limestone      214,204,186  8 x 8 tiles, 0.1 joints, +/-3
@@ -1008,6 +1010,8 @@ user's approval; built-in Material, Color3 RGB):
   Oatmeal linen      Fabric         196,182,156  main-floor upholstery
   Celadon            SmoothPlastic  150,178,158  Reflectance 0.15: celadon
                                                 vases and small ceramics
+  Seal red           SmoothPlastic  178, 40, 30  the calligraphy scrolls'
+                                                seals (낙관) only
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
 LiftHallStone (BlackStone) wainscot under LiftHallWalnut slats on the walls and
 the ceiling, graphite lift doors, a LiftHallFloor floor (the Stone colour in
@@ -4672,10 +4676,23 @@ Detail       The server holds a table's setting and food as data: TableItems
              piece, no cutlery); a near grill piece gets its meat on the
              slab. A held glass or bottle is a server copy in the hand.
 Setting      While a grill table is sat its empty setting (TableSetting
-             chunks, the trench's SettingOf parts) is hidden, never
-             destroyed, the number plate kept, and the live setting is laid
-             (Setting; builder1's A5) under Workspace.DalbitFood/Settings/
-             <key>. Setting.spot places every delivered item.
+             chunks; the trench's and the west soban's SettingOf parts) is
+             hidden, never destroyed, the number plate kept, and the live
+             setting is laid (Setting, Kit.Food.Setting) as TableItems
+             entries under Workspace.DalbitFood/Settings/<key>: at each
+             diner's seat a Plate where the empty setting had one, the
+             Utensils on the right toward the grill, the place glass (a
+             SojuGlass) and the dipping Dish on the left; once a table, the
+             centre nearest the grill: the ToolRest (tongs and scissors), 6
+             Banchan (3 at a 2-top; 3 per 2 stools at the trench) and the
+             lettuce Basket. A piece goes where its circle clears the grill's
+             rim and every piece laid (SettingLayout), on the top (the field
+             and the border band 0.04 under it), else to its other side, else
+             it is left out. Setting.spot gives each delivered item the
+             nearest free spot, a ring past the rim when none is free. The
+             clients build the Utensils, Dish, ToolRest and Basket through
+             SettingRecipes (SettingModels); a diner's 6c flair (FlairId)
+             takes the place of the house piece.
 Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              prompt or the panel opens MENU (MenuPanel, through HudText).
              An order goes to the kitchen as tickets (studio/npc/Kitchen):
