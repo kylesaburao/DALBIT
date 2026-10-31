@@ -875,7 +875,7 @@ local function inForce()
 		sky = applied,
 		crowd = c and c:GetAttribute(CROWD.attribute),
 		lists = lists,
-		club = club and club:GetAttribute(CLUB.event) == true,
+		club = club ~= nil and club:GetAttribute(CLUB.event) == true,
 	}
 end
 
@@ -893,7 +893,7 @@ local function enforce(state)
 	end
 	local club = clubState()
 	if club then
-		club:SetAttribute(CLUB.event, state.club)
+		club:SetAttribute(CLUB.event, state.club == true)
 	end
 end
 

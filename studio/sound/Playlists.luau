@@ -21,8 +21,9 @@
 -- time from the new start. Every track start clears PausedAt, so a skip or pick while paused plays; Track, TrackStart
 -- and the player's TimePosition stay coherent through each, which ECLIPSE's cue maps (ClubRig) read. setList(zone,
 -- keys) puts `keys` in place of the zone's list (the event mode's Kit.Sound.Party, and back): the shuffle starts
--- again from it; the track playing carries on if it is on the new list and the zone isn't paused, else the next
--- starts now. A track off the zone's own Kit.Sound.Playlists list plays at the zone's built track's volume (its
+-- again from it; the track playing carries on if it is on the new list and the zone isn't paused (a next already
+-- drawn from the old list is dropped and drawn again from the new one, so a change inside the lead can leave a short
+-- gap while it loads), else the next starts now. A track off the zone's own Kit.Sound.Playlists list plays at the zone's built track's volume (its
 -- first key's Assets entry), so a party list borrowed from another zone keeps this zone's level. current(zone) returns
 -- the playing key, paused(zone) whether it is paused and list(zone) a copy of its list. A call for a zone not yet
 -- started, or with no playlist, does nothing and returns nil.
@@ -125,6 +126,8 @@ local function fallBack(z)
 	publish(z)
 end
 
+local carryOn -- below: the next track at the end of this one
+
 -- the zone's track `key` (`length` seconds) plays on from `offset` seconds into it (0 for a new track, loaded on probe
 -- `q`; PausedAt for a resume, already loaded); Kit.Sound.Sync.lead seconds before its end the next is loaded, and it
 -- starts at the end, so the music runs on without a gap
@@ -151,27 +154,33 @@ local function play(z, my, key, length, q, offset)
 		q:Destroy()
 	end
 	task.delay(Transport.loadAt(start, length, S.Sync.lead, workspace:GetServerTimeNow()), function()
-		if z.token ~= my then
-			return
-		end
-		local nextKey, nextLength, nextQ = nextTrack(z, my)
-		if z.token ~= my then
-			return
-		end
-		local left = start + length - workspace:GetServerTimeNow()
-		if left > 0 then
-			task.wait(left)
-		end
-		if z.token ~= my then
-			if nextQ then
-				nextQ:Destroy()
-			end
-		elseif nextKey then
-			play(z, my, nextKey, nextLength, nextQ, 0)
-		else
-			fallBack(z)
-		end
+		carryOn(z, my, start, length)
 	end)
+end
+
+-- Kit.Sound.Sync.lead before the end of the track that started at `start` (`length` seconds): the next is loaded, and
+-- starts at the end; nothing once the zone has moved on (token)
+function carryOn(z, my, start, length)
+	if z.token ~= my then
+		return
+	end
+	local nextKey, nextLength, nextQ = nextTrack(z, my)
+	if z.token ~= my then
+		return
+	end
+	local left = start + length - workspace:GetServerTimeNow()
+	if left > 0 then
+		task.wait(left)
+	end
+	if z.token ~= my then
+		if nextQ then
+			nextQ:Destroy()
+		end
+	elseif nextKey then
+		play(z, my, nextKey, nextLength, nextQ, 0)
+	else
+		fallBack(z)
+	end
 end
 
 -- start `key` (or the next drawn) on the zone's player now, once it has loaded; any earlier start or preload still
@@ -263,7 +272,12 @@ function Playlists.setList(zone, keys)
 	end
 	z.list, z.bag = table.clone(keys), {}
 	publish(z)
-	if not (z.now and z.length and z.paused == nil and table.find(keys, z.now)) then
+	if z.now and z.length and z.paused == nil and table.find(keys, z.now) then
+		-- the playing track carries on untouched; a next already drawn from the old list is dropped and drawn again
+		z.token += 1
+		task.delay(Transport.loadAt(z.start, z.length, S.Sync.lead, workspace:GetServerTimeNow()), carryOn, z, z.token,
+			z.start, z.length)
+	else
 		task.spawn(advance, z)
 	end
 end
