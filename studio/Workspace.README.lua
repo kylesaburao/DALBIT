@@ -2776,7 +2776,10 @@ like ECLIPSE LIFE's, not building geometry.
         across the plate's foot and a vermilion hanko. Every line of type
         keeps the card's margin and stands clear of the other type and the
         motif's shapes (tests/card.luau). No Moonlight branding. Celeb.hold welds it
-        in the right hand as the Model "Held" (HeldItem the star id,
+        in the right hand, shown the way a photocard is: pinched at the
+        grip attachment's point, turned with the hand, standing up from
+        the fingers with its front ahead and leaning back a little
+        (Kit.Celeb.Card.grip, CelebCard.grip), as the Model "Held" (HeldItem the star id,
         HeldKind Card), known by its own reference since builder2's Eat
         names its held model Held too; what the hand held first goes (a
         glass, bottle or food back through builder2's Eat.drop), and the

@@ -98,7 +98,8 @@ local function eatDrop(character: Model)
 	end
 end
 
--- the card welded to the character's right hand, its top edge in the fingers (Kit.Celeb.Card.grip); false with no hand
+-- the card welded to the character's right hand, pinched at the fingers and shown ahead (Kit.Celeb.Card.grip,
+-- CelebCard.grip); false with no hand
 local function attach(character: Model, card: Model): boolean
 	local G = C.Card.grip
 	local hand = character:FindFirstChild(G.part) or character:FindFirstChild(G.r6)
@@ -106,9 +107,13 @@ local function attach(character: Model, card: Model): boolean
 	if not (hand and hand:IsA("BasePart") and part) then
 		return false
 	end
+	-- the fingers' point from the grip attachment, the turn from the hand (the attachment's is a tool's)
 	local grip = hand:FindFirstChild(G.attachment)
-	local base = if grip and grip:IsA("Attachment") then grip.WorldCFrame else hand.CFrame
-	part.CFrame = base * CFrame.new(0, -part.Size.Y * G.down, -G.out)
+	local at = if grip and grip:IsA("Attachment") then grip.WorldPosition
+		else (hand.CFrame * CFrame.new(0, -hand.Size.Y / 2, 0)).Position
+	local g = CelebCard.grip(C)
+	part.CFrame = CFrame.new(at) * hand.CFrame.Rotation * CFrame.new(0, 0, -g.out) * CFrame.Angles(g.tilt, 0, 0)
+		* CFrame.new(0, g.up, 0)
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0, weld.Part1 = hand, part
 	weld.Parent = part
