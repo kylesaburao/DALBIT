@@ -395,3 +395,10 @@ both rec; 6b2 goes to design1 in brief 23)
     sits. Every other empty place keeps its empty setting (plate, utensils, bowl and cup) until someone
     sits there. The preview showed the opposite: the whole table's empty setting hid on the first sit.
     When a diner leaves and the table still has diners, their place returns to the empty setting.
+
+41. **Standing after CHECK ends the visit (the user, 2026-10-31; found by builder2's TestPlace2 run).** A diner
+    who presses CHECK and stays seated starts a new place (Setting.release, then Setting.seat). Today,
+    when they then stand, that new place holds for Place.Hold with the checked meal still on the table.
+    The rule: a place re-taken after a CHECK, with no order since, ends when the diner stands, with no
+    hold. The table returns to its empty setting (item 40) at once. Once the diner orders again, the
+    usual hold applies. Owner: builder1 (Setting), with builder2's food clear.
