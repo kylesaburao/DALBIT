@@ -39,10 +39,10 @@
 --                  AudioPlayers wired to it, and is a LiftHall interior zone (Kit.interior)
 -- A landing (Model Landing_<floor>), against each bank's lobby wall (Lifts.doors' faces) at the floor's level:
 --   CallPanel      per bank, the black glass faceplate centred between its first two doors at CallPanel.z, tagged
---                  CallTag, with a ProximityPrompt (PromptText) in an Attachment on its face, CallPrompt over its
---                  top edge; its brass bezel
---                  (CallPanelBezel, 4 members); an up button over a down button (Kit.Display.Arrow drawn in dots, up
---                  or turned down), the up one left off the top live floor and the down one off the bottom; Lifts
+--                  CallTag, with a ProximityPrompt (PromptText, CallDistance) in an Attachment on its face, CallPrompt
+--                  over its top edge; its brass bezel (CallPanelBezel, 4 members); an up button over a down button
+--                  (Kit.Display.Arrow drawn in dots, up or turned down), the up one left off the top live floor and the
+--                  down one off the bottom; Lifts
 --                  lights both while the bank's hall call waits there (one call, no direction)
 --   Display        per door, the LED floor display over the door (below)
 --   Directory      once a landing, the hall's directory board (below), on the bank Kit.Lifts.Directory.Bank's wall
@@ -68,11 +68,11 @@
 -- (LabelFont). Cool white (the user's lit-sign exception for the lift displays, DECISIONS 5o-35).
 -- A directory board (Kit.Lifts.Directory; one on every landing, in every lift hall): the displays' look, wider and
 -- taller, on the wall between two doors of one bank, clear of their architraves, the call panels and the lobby's
--- benches (the wall between the south and middle doors) and console (the back wall). The screen lists every live
--- floor, the highest first: Kit.Venues' title, then a row per floor, its key, the floor's Korean and English names
+-- console (the back wall), over the lobby's bench on that wall (its foot clear over the seat). The screen lists every
+-- live floor, the highest first: Kit.Venues' title, then a row per floor, its key, the floor's Korean and English names
 -- (Kit.Lifts.Floors) and its venues (Kit.Venues.line, none for the street and the garden), all in Kit.Display's label
--- face and Led; the hall's own floor's row is lit (a backing and a bar in Kit.Display's RingLit) and the other
--- floors' text dimmer (Directory.Rest). The venues are Kit.Venues', the one source the lobby signs also read.
+-- face and Led; the hall's own floor's row is lit (a backing and a bar in Kit.Display's RingLit) and the other floors'
+-- text dimmer (Directory.Rest). The venues are Kit.Venues', the one source the lobby signs also read.
 -- Mirror of studio/lifts/LiftBuild.luau in the project folder (ServerScriptService.DalbitLifts.LiftBuild).
 local CollectionService = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -477,6 +477,7 @@ function LiftBuild.landing(folder: Instance, floor: string, doors, floors: { str
 		a.Position = panel.CFrame:PointToObjectSpace(Kit.world(front, y, zc + cp.h / 2 + L.CallPrompt))
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = L.PromptText
+		prompt.MaxActivationDistance = L.CallDistance
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = a
 		a.Parent = panel
