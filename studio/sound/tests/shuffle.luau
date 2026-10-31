@@ -1,6 +1,6 @@
 -- Offline tests for the zone playlists' draw (the pure module studio/sound/Shuffle.luau): the plain shuffle, a party
 -- list mixed into a normal night at its share of the plays with never two party tracks running, the event mode's
--- party list alone and back, and a staff pick ruling the draw after it. Run from the repo root:
+-- party list alone and back with the rounds carried across, and a staff pick ruling the draw after it. Run from the repo root:
 --     luau studio/sound/tests/shuffle.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The lists, shares,
 -- seed, draw count and tolerance are the tests' own (Kit's shape, not its tracks); Kit's own ECLIPSE mix is checked in
@@ -110,13 +110,79 @@ test("the event mode: the party list alone plays only party tracks, never one tw
 end)
 
 test("event on and off: the mix comes back with the normal list", function()
-	local on = run(PARTY, PARTY, 0.3, 50, "ClubB")
-	-- off: the normal list again (new bags, as Playlists.setList makes), from the party track playing
-	local keys = run(ROTATION, PARTY, 0.3, DRAWS, on[#on])
+	-- the zone's one pair of bags through both lists, as Playlists.setList keeps them
+	local bags = Shuffle.bags()
+	local on = run(PARTY, PARTY, 0.3, 50, "ClubB", bags)
+	-- off: the normal list again, from the party track playing
+	local keys = run(ROTATION, PARTY, 0.3, DRAWS, on[#on], bags)
 	truthy(table.find(OWN, keys[1]), "a party track right after the event's last: " .. keys[1])
 	local got = count(keys, PARTY) / DRAWS
 	truthy(math.abs(got - 0.3) <= TOLERANCE, string.format("party plays %.4f after the event", got))
 	truthy(not runs(keys, PARTY), tostring(runs(keys, PARTY)))
+end)
+
+-- the keys of `set` not in `played`
+local function rest(set, played)
+	local out = {}
+	for _, key in set do
+		if not table.find(played, key) then
+			table.insert(out, key)
+		end
+	end
+	return out
+end
+
+test("event on and off: the party round carries across, so a track played in the event waits for the rest", function()
+	for k = 1, #PARTY - 1 do
+		for _ = 1, 50 do
+			local bags = Shuffle.bags()
+			-- a normal night first, so the event can start inside a party round
+			local before = run(ROTATION, PARTY, 0.3, 7, nil, bags)
+			local on = run(PARTY, PARTY, 0.3, k, before[#before], bags)
+			local keys = run(ROTATION, PARTY, 0.3, 10 * #ROTATION, on[#on], bags)
+			-- the round in force when the event ended: its party plays since the last full round, before and in it
+			local round = {}
+			for _, key in before do
+				if table.find(PARTY, key) then
+					table.insert(round, key)
+					if #round == #PARTY then
+						round = {}
+					end
+				end
+			end
+			for _, key in on do
+				table.insert(round, key)
+				if #round == #PARTY then
+					round = {}
+				end
+			end
+			local left = rest(PARTY, round)
+			local after = {}
+			for _, key in keys do
+				if table.find(PARTY, key) and #after < #left then
+					table.insert(after, key)
+				end
+			end
+			truthy(#after == #left, "too few party tracks after the event: " .. table.concat(keys, ","))
+			table.sort(left)
+			table.sort(after)
+			truthy(table.concat(after, ",") == table.concat(left, ","), string.format(
+				"%d in the event (%s, after %s): the next party tracks %s, not the round's rest %s", k,
+				table.concat(on, ","), table.concat(before, ","), table.concat(after, ","), table.concat(left, ",")))
+			truthy(not runs(keys, PARTY), tostring(runs(keys, PARTY)))
+		end
+	end
+	-- no share (the hall): one bag serves both lists, and the normal round carries on after the event
+	local bags = Shuffle.bags()
+	local before = run(OWN, PARTY, nil, 2, nil, bags)
+	local on = run(PARTY, PARTY, nil, 3, before[#before], bags)
+	truthy(count(on, PARTY) == #on, "an own track in the hall's event")
+	local after = run(OWN, PARTY, nil, #OWN - #before, on[#on], bags)
+	local left, got = rest(OWN, before), table.clone(after)
+	table.sort(left)
+	table.sort(got)
+	truthy(table.concat(got, ",") == table.concat(left, ","), "after the hall's event: " .. table.concat(after, ",")
+		.. ", not the round's rest " .. table.concat(left, ","))
 end)
 
 test("a staff pick: a picked party track is followed by an own one, a picked own track carries on the draw", function()

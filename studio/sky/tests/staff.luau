@@ -386,11 +386,22 @@ test("Kit: the event nights' cadence, night, banner, lock and its panel values",
 		assert(not string.find(text, "[\128-\255]"), what .. ": not English ASCII (no middle dot)")
 	end
 	eq(N.LockReason, string.upper(N.LockReason), "the reason in capitals, as the panel's labels")
-	assert(A.Attributes[N.LockAttribute], "the lock attribute is listed in Kit.Atmosphere.Attributes")
+	for _, name in { N.LockAttribute, N.CountAttribute, N.DarkAttribute } do
+		assert(A.Attributes[name], name .. " is listed in Kit.Atmosphere.Attributes")
+	end
 	eq(A.Panel.LockAttribute, N.LockAttribute, "the lock's attribute name published on the Panel")
 	eq(A.Panel.LockReason, N.LockReason, "the reason published on the Panel")
 	eq(table.concat(N.Locks, ","), "Crowd,Event", "the crowd and the event requests are locked")
 	assert(N.tick > 0, "a positive tick")
+end)
+
+test("Kit: each teleport chip reads its floor as the lift HUD does, its key and its English name", function()
+	local keys = string.split(Kit.Atmosphere.Panel.Teleports, ",")
+	local labels = string.split(Kit.Atmosphere.Panel.TeleportLabels, ",")
+	eq(#labels, #keys, "a label per teleport")
+	for i, key in keys do
+		eq(labels[i], key .. " " .. Kit.Lifts.Floors[key].en, "the label of " .. key)
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

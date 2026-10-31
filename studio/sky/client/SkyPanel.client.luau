@@ -9,8 +9,9 @@
 -- row; the staff tools (phase 5q): MUSIC HALL, MUSIC HWA and MUSIC ECLIPSE (Kit.Sound.Staff), each SKIP and PAUSE
 -- (RESUME, lit, while paused) and a chip per track of the zone's list in force, the playing one lit; CROWD, one
 -- choice in one row: LOW, NORMAL, BUSY and EVENT, one lit (EVENT while the event mode is on, else the level in force;
--- a level while the event is on ends it first, on the server); BANNER, a text box and SEND; then TELEPORT, a chip per lift floor lowest first (the Panel's Teleports, labelled by its
--- TeleportLabels: the key and a short name, as "181 GARDEN"), three to a row. A chip fires SkySync's RemoteEvent
+-- a level while the event is on ends it first, on the server); BANNER, a text box and SEND; then TELEPORT, a chip per
+-- lift floor lowest first (the Panel's Teleports, labelled by its TeleportLabels: the key and the English name, as the
+-- lift HUD shows them: "181 SKY GARDEN"), three to a row. A chip fires SkySync's RemoteEvent
 -- Request (Kit.Atmosphere.Staff.remote) with ("Cue", its cue), ("RainCue", its cue), ("Music", "<zone> <verb>" or
 -- "<zone> Pick <key>"), ("Crowd", its level), ("Event", On), ("Banner", the box's text) or ("Teleport", its
 -- floor key). The chip of what is in force is lit (SkySync's Cue, RainCue and Event; ReplicatedStorage.SoundSync's
@@ -37,7 +38,8 @@
 -- beyond that.
 -- Placement: on the right edge (clear of the thumbstick and the jump button), at its place in Kit.Display.EdgeButtons
 -- (the Panel's EdgeName), from ReplicatedStorage.DalbitPlayer.EdgeSlot as every edge disc is placed; its panel opens to
--- its left, centred on it, as the dance panel does on the dance disc. It shows everywhere.
+-- its left, centred on it as far as the screen's margins allow, as the dance panel does on the dance disc. It shows
+-- everywhere.
 -- The GUI is built in code (ResetOnSpawn false). Mirror of studio/sky/client/SkyPanel.client.luau in the project folder;
 -- Rojo maps it to ReplicatedStorage.DalbitSky.SkyPanel (a Script, RunContext Client).
 local Players = game:GetService("Players")
@@ -96,12 +98,10 @@ local labelH: number = cfg("LabelHeight")
 local fade = TweenInfo.new(cfg("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local HudText = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("HudText")) -- every word
 local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills
--- The disc's place among the right-edge discs (EdgeSlot), in the GUI's own units (the scale 1 under the UIScale). It
--- is the staff disc, and this panel runs only for staff; the DANCE disc under it counts only while it shows (the
--- LocalPlayer's DanceShown, set by DanceHud in the club).
+-- The disc's place among the right-edge discs (EdgeSlot), in the GUI's own units (the scale 1 under the UIScale),
+-- among the discs present by Kit.Display.EdgePresence.
 local EdgeSlot = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("EdgeSlot"))
-local EDGE: string, DISC: string = kit("EdgeButtons"), cfg("EdgeName")
-local DANCE: string, DANCE_SHOWN: string = cfg("EdgeDance"), cfg("DanceShown")
+local EDGE: string, DISC: string, PRESENCE: string = kit("EdgeButtons"), cfg("EdgeName"), kit("EdgePresence")
 local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap }
 
 -- GUI ------------------------------------------------------------------------------------------
@@ -200,7 +200,7 @@ for _, set in {
 end
 
 -- The panel: a CanvasGroup (so it fades whole) holding the glass sheet, inset by the hairline's thickness;
--- left of the disc and centred on it.
+-- left of the disc and centred on it as far as the screen's margins allow.
 local panel = Instance.new("CanvasGroup")
 panel.Size = UDim2.fromOffset(contentW + (panelPad + stroke) * 2, 0)
 panel.AutomaticSize = Enum.AutomaticSize.Y
@@ -487,27 +487,28 @@ chips(teleportBox, TELEPORTS, keyCols, "Teleport", TELEPORT_LABELS)
 -- The panel round the list: the hairline inset and PanelPadding top and bottom, the heading and its rule.
 local chrome = (stroke + panelPad) * 2 + labelH + sectionGap
 -- The UIScale by the viewport's height, and the list's height: its content's, at most MaxHeight of the screen less
--- the chrome, and at most what keeps the panel (centred on the disc, its rise off the middle) ScreenMargin inside
--- the screen's top and bottom. The disc and the panel stand where EdgeSlot puts the disc on this screen. All in the GUI's own
--- units (screen pixels over the scale).
+-- the chrome, and at most the screen less ScreenMargin over and under the panel. The disc stands where EdgeSlot puts
+-- it on this screen; the panel beside it, centred on it, moved to stay ScreenMargin inside the screen's top and
+-- bottom. All in the GUI's own units (screen pixels over the scale).
 local function rescale()
 	local camera = workspace.CurrentCamera
 	local viewH = camera and camera.ViewportSize.Y or cfg("ReferenceHeight")
 	uiScale.Scale = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
 	local screenH = gui.AbsoluteSize.Y / uiScale.Scale
-	local has = { [DANCE] = player:GetAttribute(DANCE_SHOWN) == true }
-	local slot = EdgeSlot.place(EDGE, DISC, has, screenH, 1, SPACING) :: EdgeSlot.Slot
+	local slot = EdgeSlot.place(EDGE, DISC, EdgeSlot.shown(player, PRESENCE), screenH, 1, SPACING) :: EdgeSlot.Slot
 	toggle.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
-	panel.Position = UDim2.new(1, -(slot.inset + slot.size + buttonGap), 0.5, -slot.rise)
-	local panelMax = math.min(maxShare * screenH, screenH - 2 * (math.abs(slot.rise) + margin))
+	local panelMax = math.min(maxShare * screenH, screenH - 2 * margin)
 	local contentH = listLayout.AbsoluteContentSize.Y / uiScale.Scale + clip * 2
 	local h = math.max(0, math.min(contentH, panelMax - chrome))
 	holder.Size = UDim2.new(1, 0, 0, h)
 	list.Size = UDim2.new(1, barW + clip * 2, 0, h)
+	local room = math.max(0, screenH / 2 - margin - (h + chrome) / 2) -- how far the panel's centre may stand off
+	                                                                  -- the middle
+	panel.Position = UDim2.new(1, -(slot.inset + slot.size + buttonGap), 0.5, -math.clamp(slot.rise, -room, room))
 end
 listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
-player:GetAttributeChangedSignal(DANCE_SHOWN):Connect(rescale)
+EdgeSlot.watch(player, PRESENCE, rescale)
 
 -- The teleport's fade: a black sheet over the whole screen, above the panel, clear until the server fires it.
 local fadeGui = Instance.new("ScreenGui")

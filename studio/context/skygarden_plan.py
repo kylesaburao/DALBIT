@@ -23,6 +23,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
+MP = runpy.run_path(str(HERE / "maple_plan.py"), run_name="notmain")   # the house's maple, shared with the district
 PLAN_TEXT = (HERE.parent / "build" / "Plan.luau").read_text()
 KIT_TEXT = (HERE.parent / "build" / "Kit.luau").read_text()
 P = CP["P"]                               # Plan.luau's scalars
@@ -198,8 +199,7 @@ UPLIGHT = dict(w=0.8, h=0.4, set=2.2)     # a pine's uplight box, this far from 
 PINE = dict(h=[24, 34], trunk_r=[0.7, 1.0], pads=[8, 12], pad_r=[3.2, 6.5], pad_h=1.2, pad_top=0.6, pad_mid=0.8,
             pad_min_z=9, canopy=8, branch_r=0.3)   # a pad: three stacked discs (pad_mid, pad_top: the upper two's radii as
                                                    # shares); pads stay above head height; canopy: most reach from the trunk
-MAPLE = dict(h=[16, 24], trunk_r=[0.45, 0.65], clusters=[8, 12], cluster=[3.5, 6], min_z=8, canopy=7, red=0.6,
-             cluster_h=0.55, inner=0.7, twist=45)   # a cluster: a box this share as tall, a second this share as big, turned
+MAPLE = MP["MAPLE"]                       # the maple's shape and the garden's red share (maple_plan.py)
 BAMBOO = dict(culms=420, node=5, node_r=1.25, node_h=0.15, h=[22, 38], r=[0.22, 0.38], gap=1.1, leaf_share=0.4, leaf=[1.8, 3.2], clump=3.5,
               lean=1.2, leaf_h=0.5, leaf_drop=0.4)   # node: studs between a culm's node rings, node_r their radius over the culm's,
                                       # node_h their height; lean: the top's most offset; leaf_h a leaf cluster's height,
@@ -825,25 +825,7 @@ def pine(rng, x, y, base, uplit):
                 branches=branches, uplit=uplit, reach=max(math.hypot(p[0] - x, p[1] - y) + p[3] for p in pads))
 
 
-def maple(rng, x, y, base, red):
-    h = rng.uniform(*MAPLE["h"])
-    tr = rng.uniform(*MAPLE["trunk_r"])
-    fork = (x + rng.uniform(-0.6, 0.6), y + rng.uniform(-0.6, 0.6), base + h * 0.35)
-    n = rng.randint(*MAPLE["clusters"])
-    cl, br = [], []
-    for i in range(n):
-        ang = 2 * math.pi * i / n + rng.uniform(-0.3, 0.3)
-        f = rng.uniform(0.15, 1.0)
-        reach = MAPLE["canopy"] * (0.35 + 0.65 * math.sin(f * math.pi * 0.9)) * rng.uniform(0.5, 1)
-        z = base + MAPLE["min_z"] + (h - MAPLE["min_z"]) * f
-        cx, cy = fork[0] + math.cos(ang) * reach, fork[1] + math.sin(ang) * reach
-        s = rng.uniform(*MAPLE["cluster"])
-        cl.append([r2(cx), r2(cy), r2(z), r2(s), r2(rng.uniform(0, 90))])
-        if i % 2 == 0:
-            br.append([[r2(fork[0]), r2(fork[1]), r2(fork[2])], [r2(cx), r2(cy), r2(z - s * 0.3)]])
-    top = (fork[0], fork[1], base + h * 0.8)
-    return dict(x=x, y=y, base=base, r=r2(tr), fork=[r2(a) for a in fork], top=[r2(a) for a in top], clusters=cl,
-                branches=br, red=red, reach=max(math.hypot(c[0] - x, c[1] - y) + c[3] * 0.71 for c in cl))
+maple = MP["maple"]
 
 
 def canopy_clear(x, y, reach):
@@ -952,34 +934,6 @@ def planting():
 
 
 PINE_LIST, MAPLE_LIST, CULMS, LEAVES, AZALEAS, ROCKS = planting()
-FACE_GAP = 0.05                           # leaf boxes that overlap keep their flat faces at least this far apart
-
-
-def leaf_faces(c):
-    """A maple cluster's two boxes' bottom and top levels (SkyGarden.maples builds them so)."""
-    x, y, z, sz, _ = c
-    h, hi = sz * MAPLE["cluster_h"], sz * MAPLE["cluster_h"] * MAPLE["inner"]
-    zi = z + h / 2
-    return [z - h / 2, z + h / 2, zi - hi / 2, zi + hi / 2]
-
-
-def part_leaves():
-    """Lift a maple cluster until no face of it lies within FACE_GAP of an overlapping cluster's face (no z-fight)."""
-    done = []
-    for m in MAPLE_LIST:
-        for c in m["clusters"]:
-            moved = True
-            while moved:
-                moved = False
-                for d in done:
-                    if math.hypot(c[0] - d[0], c[1] - d[1]) < (c[3] + d[3]) * 0.75 and any(
-                            abs(a - b) < FACE_GAP for a in leaf_faces(c) for b in leaf_faces(d)):
-                        c[2] = r2(c[2] + FACE_GAP)
-                        moved = True
-            done.append(c)
-
-
-part_leaves()
 UPLIGHTS = []
 for p in PINE_LIST:
     if p["uplit"]:
@@ -1540,11 +1494,9 @@ def export_luau(path_out):
         TONE=TONE,
         PINES=[dict(trunk=p["trunk"], r=p["r"], pads=p["pads"], branches=p["branches"]) for p in PINE_LIST],
         PINE=dict(pad_h=PINE["pad_h"], pad_top=PINE["pad_top"], pad_mid=PINE["pad_mid"], branch_r=PINE["branch_r"]),
-        MAPLE=dict(cluster_h=MAPLE["cluster_h"], inner=MAPLE["inner"], twist=MAPLE["twist"]),
         BAMBOO=dict(lean=BAMBOO["lean"], leaf_h=BAMBOO["leaf_h"], leaf_drop=BAMBOO["leaf_drop"], node=BAMBOO["node"], node_r=BAMBOO["node_r"],
                     node_h=BAMBOO["node_h"]),
-        MAPLES=[dict(x=r2(m["x"]), y=r2(m["y"]), base=m["base"], r=m["r"], fork=m["fork"], top=m["top"],
-                     clusters=m["clusters"], branches=m["branches"], red=m["red"]) for m in MAPLE_LIST],
+        MAPLES=[MP["export"](m) for m in MAPLE_LIST],
         CULMS=[[c["x"], c["y"], c["base"], c["h"], c["r"], c["lean"][0], c["lean"][1]] + c.get("leaf", [0, 0])
                for c in sorted(CULMS, key=lambda c: (c["x"] + c["y"]))],
         AZALEA=dict(top=AZALEA["top"]), AZALEAS=AZALEAS,
@@ -1572,7 +1524,7 @@ def estimate():
             "pool and stones": len(STONES) + 30, "pavilion": pav,
             "observatory": len(SCOPES) * 8 + len(PLATES) * 2 + len(BENCHES) * 8,
             "pines": sum(3 + 3 * len(p["pads"]) + len(p["branches"]) for p in PINE_LIST),
-            "maples": sum(2 + 2 * len(m["clusters"]) + len(m["branches"]) for m in MAPLE_LIST),
+            "maples": sum(2 + len(m["leaves"]) + len(m["branches"]) for m in MAPLE_LIST),
             "bamboo": sum(1 + int((c["h"] - 1e-9) // BAMBOO["node"]) for c in CULMS) + len(LEAVES),
             "azaleas and rocks": 2 * len(AZALEAS) + len(ROCKS),
             "lights": 3 * len(BOLLARDS) + len(STAIRS) + len(UPLIGHTS)}
