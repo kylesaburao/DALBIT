@@ -8669,6 +8669,13 @@ Kit.Seats = {
 -- call is never offered and the lift call wins its key (E); a seat further off keeps its prompt, the nearer prompt
 -- taking E where the two reaches overlap
 Kit.Seats.CallClear = Kit.Lifts.CallDistance
+-- the swing doors' prompt (Walls.swing builds each with a ProximityPrompt and a clone of the DoorSwing template): its
+-- words, which ServerScriptService.DoorWords sets on every swing door at run start, so a built door shows them without
+-- a rebuild
+Kit.SwingDoors = {
+	ActionText = "OPEN",
+	ScriptName = "DoorSwing", -- the template's name (studio/build/Build/DoorSwing.server.luau), its clone's in each door
+}
 
 -- The STAFF panel's MUSIC, CROWD, EVENT and BANNER sections (phase 5q, brief 18 §1 item 3), published on SkySync's
 -- Panel with the rest: the music zones in order with their labels and the verbs (Kit.Sound.Staff), each track's
