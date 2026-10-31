@@ -489,6 +489,75 @@ test("Kit.Seats: the Building is a root; the prompt reaches past a seat's edge; 
 	truthy(table.find(S.BodyFolders, Kit.Streets.Folder) ~= nil, "BodyFolders lacks the street's folder")
 end)
 
+-- ---------------------------------------------------------------- the emote wheel (5q)
+-- the work animations and the seated guests' (Kit.Emotes.List's comment): never a player's emote
+local NOT_EMOTES = { Cook = true, Pour = true, CarryTray = true, Tablet = true, Grill = true, Eat = true, Drink = true, Chat = true }
+-- Roblox's default emotes: the names Humanoid:PlayEmote knows without a HumanoidDescription
+local DEFAULT_EMOTES = { wave = true, point = true, dance = true, dance2 = true, dance3 = true, cheer = true, laugh = true }
+
+test("every emote is a Kit.Npc.Anim key or a default emote, never a work animation", function()
+	for i, e in Kit.Emotes.List do
+		local what = string.format("List[%d] %s", i, tostring(e.en))
+		truthy((e.anim == nil) ~= (e.emote == nil), what .. " names one of anim and emote")
+		if e.anim then
+			truthy(N.Anim[e.anim] ~= nil, what .. ": anim " .. e.anim .. " is not in Kit.Npc.Anim")
+			truthy(not NOT_EMOTES[e.anim], what .. ": " .. e.anim .. " is a work or seated animation")
+			truthy(type(e.loop) == "boolean", what .. " has no loop")
+			eq(e.loop, N.Once[e.anim] == nil, what .. " loop against Kit.Npc.Once")
+		else
+			truthy(DEFAULT_EMOTES[e.emote], what .. ": " .. e.emote .. " is not a default emote")
+		end
+		truthy(type(e.ko) == "string" and type(e.en) == "string" and e.ko ~= "" and e.en ~= "", what .. " lacks its names")
+	end
+end)
+
+test("the emote groups are unique, each used, and no page holds more than MaxSlices", function()
+	local sizes, seen = {}, {}
+	for _, g in Kit.Emotes.Groups do
+		truthy(not seen[g.key], "group " .. g.key .. " twice")
+		seen[g.key] = true
+		sizes[g.key] = 0
+	end
+	for _, e in Kit.Emotes.List do
+		truthy(sizes[e.group] ~= nil, "List entry " .. e.en .. " is in the unknown group " .. tostring(e.group))
+		sizes[e.group] += 1
+	end
+	for key, n in sizes do
+		truthy(n >= 1 and n <= Kit.Emotes.MaxSlices, string.format("group %s holds %d (MaxSlices %d)", key, n, Kit.Emotes.MaxSlices))
+	end
+end)
+
+test("no emote is listed twice, by animation or default name", function()
+	local seen = {}
+	for _, e in Kit.Emotes.List do
+		local key = e.anim or e.emote
+		truthy(not seen[key], key .. " is listed twice")
+		seen[key] = true
+	end
+end)
+
+test("the wheel's ring holds its chips: hub, ring and chip shares fit the disc, chips clear each other", function()
+	local E = Kit.Emotes
+	truthy(E.HubShare / 2 < E.RingShare - E.ChipShare / 2, "the hub touches the chips")
+	truthy(E.RingShare + E.ChipShare / 2 <= 0.5, "the chips pass the disc's edge")
+	local chord = 2 * E.RingShare * math.sin(math.pi / E.MaxSlices)
+	truthy(E.ChipShare < chord, string.format("ChipShare %s >= the chord %s at MaxSlices", tostring(E.ChipShare), tostring(chord)))
+	truthy(E.LabelKoShare + E.LabelEnShare <= 1, "the label lines overfill a chip")
+	truthy(E.HubTop + E.LabelKoShare + E.LabelEnShare + E.HubPageGap + E.HubPageShare <= 1, "the hub's lines overfill it")
+end)
+
+test("the emote wheel's stop states and priority are real names, and its button shares the dance disc's spacing", function()
+	local E = Kit.Emotes
+	truthy(E.StopSpeed > 0, "StopSpeed")
+	truthy(string.find(E.StopStates, "Jumping", 1, true) and string.find(E.StopStates, "Seated", 1, true), "StopStates")
+	eq(E.Priority, "Action", "Priority")
+	truthy(string.find(Kit.Display.EdgeButtons, "Emote", 1, true), "Kit.Display.EdgeButtons has no Emote")
+	eq(E.StaffAttribute, Kit.Atmosphere.Staff.attribute, "StaffAttribute")
+	eq(E.ButtonSize, CL.Client.ButtonSize, "ButtonSize")
+	eq(E.ButtonGap, CL.Client.ButtonGap, "ButtonGap")
+	eq(E.ScreenMargin, CL.Client.ScreenMargin, "ScreenMargin")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
