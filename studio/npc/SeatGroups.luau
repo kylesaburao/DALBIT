@@ -21,11 +21,15 @@
 --
 --   SeatGroups.scan(building, cfg)             -- { Group } in a stable order, every zone's
 --       Group = { key, zone, venue, seats = { Seat }, capacity, centre = Vector3 (its seats' middle, on the floor) }
---   SeatGroups.view(groups, players, isParty, cfg) -- { Seating.Group } for Seating, each with group = its Group:
+--   SeatGroups.view(groups, players, isParty, cfg) -- { Seating.Group } for Seating, each with group = its Group and
+--       its room (the Group's room, which the runtime sets: the private room it stands in, or nil):
 --       free: its seats with no Occupant, not Disabled and free in Claims; npc: a seat whose Claims owner is an NPC
 --       party's (isParty(owner); every owner when isParty is nil); player: a seat a player's character sits on, or a
 --       player's HumanoidRootPart within cfg.PlayerNear (flat) of its centre. players: the Players to count.
 --   SeatGroups.seats(group)                    -- its seats in seating order (along a run, round a table)
+--   SeatGroups.join(a, b)                      -- two tables taken as one (a room's pair, Seating.choose's pairs): a
+--       Group with both tables' seats (a's then b's, each in its order), their capacity, a's key and zone, its centre
+--       between theirs, and tables = { a, b }
 --
 -- Benches (brief 14 §5 item 7): a seat whose first approach (approaches(seat, cfg, extra)[1], NpcWalk.approaches passed
 -- in) is not near it (within its longest half-side + ApproachGap + SitReach, flat), such as a booth seat closed by the
@@ -564,6 +568,7 @@ function SeatGroups.view(groups: { any }, players: { any }, isParty: ((any) -> b
 			free = free,
 			npc = npc,
 			player = player,
+			room = g.room,
 			group = g,
 		})
 	end
@@ -572,6 +577,15 @@ end
 
 function SeatGroups.seats(group): { any }
 	return table.clone(group.seats)
+end
+
+function SeatGroups.join(a, b)
+	local seats = table.clone(a.seats)
+	for _, s in b.seats do
+		table.insert(seats, s)
+	end
+	return { key = a.key, zone = a.zone, venue = a.venue, seats = seats, capacity = a.capacity + b.capacity,
+		centre = (a.centre + b.centre) / 2, room = a.room, tables = { a, b } }
 end
 
 -- whether a seat's first approach (points[1]) is near it: within its longest half-side + ApproachGap + SitReach

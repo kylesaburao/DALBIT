@@ -3,9 +3,11 @@
 --
 -- A group is one table's seats (a grill table, a private room's table, a run of counter or bar stools, an UMBRA
 -- cluster or booth), described as
---   { key = any, zone = string, venue = string, capacity = number, free = number, npc = boolean, player = boolean }
+--   { key = any, zone = string, venue = string, capacity = number, free = number, npc = boolean, player = boolean,
+--     room = any? }
 -- free: its seats with no occupant and no NPC claim; npc: an NPC party holds it; player: a player sits at it or
--- stands next to it. A free table is one nobody holds or uses: free == capacity, not npc, not player.
+-- stands next to it; room: the private room it stands in (nil outside one). A free table is one nobody holds or uses:
+-- free == capacity, not npc, not player.
 --
 -- The seat reserve (the user's round 1, rec): players always find a table. Every zone keeps cfg.FreeTablesFloor
 -- tables free (or all of them, in a zone that small), so an NPC party takes a table only when one more stays free
@@ -15,10 +17,16 @@
 --
 --   Seating.stats(groups)                     -- { [zone] = { tables, freeTables, npcTables } }
 --   Seating.required(tables, cfg)             -- free tables a zone of that many tables keeps
---   Seating.choose(groups, venue, size, cfg, rng, zones) -- a free group in venue for a party of size, or nil; zones
---                                             -- (nil: any): { [zone] = weight }, the only zones it may take, one of
---                                             -- those with a fit drawn by weight (a celebrity's lower private room or
---                                             -- terrace grill, decision 51); the free tables' floor holds in them too
+--   Seating.choose(groups, venue, size, cfg, rng, zones, opts) -- a free group in venue for a party of size, or nil;
+--                                             -- zones (nil: any): { [zone] = weight }, the only zones it may take, one
+--                                             -- of those with a fit drawn by weight (a celebrity's lower private room
+--                                             -- or terrace grill, decision 51); the free tables' floor holds in them
+--                                             -- too. opts (nil: one table holding size; a whole celebrity group's,
+--                                             -- brief 23 b3): least, a table holding at least that many fits too (the
+--                                             -- rest stand); pairs, two free tables of one room (the same room) fit
+--                                             -- as one when together they hold size: then the result is
+--                                             -- { pair = { a, b }, zone, venue, capacity (theirs together) }, and both
+--                                             -- count against the zone's floor
 --   Seating.evictions(groups, cfg)            -- { [zone] = parties to send home } where the floor is broken
 -- Mirror of studio/npc/Seating.luau in the project folder.
 local Seating = {}
@@ -57,17 +65,49 @@ function Seating.required(tables: number, cfg): number
 	return math.min(tables, cfg.FreeTablesFloor)
 end
 
--- The groups that fit best (the least spare seats; cfg.SeatSlack more spare seats still count as a fit, so parties
--- spread over the floor rather than packing the smallest tables), then one of them at random. With zones, only their
--- groups fit, and the zone is drawn first by weight among those with a fit.
-function Seating.choose(groups: { Group }, venue: string, size: number, cfg, rng, zones: { [string]: number }?): Group?
+-- The groups that fit best (the fewest seats off the party's size; cfg.SeatSlack more still count as a fit, so
+-- parties spread over the floor rather than packing the smallest tables), then one of them at random. With zones,
+-- only their groups fit, and the zone is drawn first by weight among those with a fit.
+function Seating.choose(groups: { Group }, venue: string, size: number, cfg, rng, zones: { [string]: number }?,
+	opts: { least: number?, pairs: boolean? }?): any?
 	local stats = Seating.stats(groups)
+	local least = opts and opts.least or size
+	local function open(g: Group): boolean
+		return g.venue == venue and isFree(g) and (not zones or (zones[g.zone] or 0) > 0)
+	end
+	-- whether taking n more of the zone's free tables keeps its floor
+	local function spare(zone: string, n: number): boolean
+		local s = stats[zone]
+		return s.freeTables - n >= Seating.required(s.tables, cfg)
+	end
 	local fits = {}
 	for _, g in groups do
-		if g.venue == venue and g.capacity >= size and isFree(g) and (not zones or (zones[g.zone] or 0) > 0) then
-			local s = stats[g.zone]
-			if s.freeTables - 1 >= Seating.required(s.tables, cfg) then
-				table.insert(fits, g)
+		if open(g) and g.capacity >= math.min(size, least) and spare(g.zone, 1) then
+			table.insert(fits, g)
+		end
+	end
+	if opts and opts.pairs then
+		-- each room's free tables, in the groups' order; any two of one room holding size together
+		local rooms, order = {}, {}
+		for _, g in groups do
+			if g.room ~= nil and open(g) then
+				if not rooms[g.room] then
+					rooms[g.room] = {}
+					table.insert(order, g.room)
+				end
+				table.insert(rooms[g.room], g)
+			end
+		end
+		for _, room in order do
+			local list = rooms[room]
+			for i = 1, #list - 1 do
+				for j = i + 1, #list do
+					local a, b = list[i], list[j]
+					if a.zone == b.zone and a.capacity + b.capacity >= size and spare(a.zone, 2) then
+						table.insert(fits, { pair = { a, b }, key = a.key, zone = a.zone, venue = a.venue,
+							capacity = a.capacity + b.capacity })
+					end
+				end
 			end
 		end
 	end
@@ -87,11 +127,11 @@ function Seating.choose(groups: { Group }, venue: string, size: number, cfg, rng
 	end
 	local best = math.huge
 	for _, g in fits do
-		best = math.min(best, g.capacity - size)
+		best = math.min(best, math.abs(g.capacity - size))
 	end
 	local pool = {}
 	for _, g in fits do
-		if g.capacity - size <= best + cfg.SeatSlack then
+		if math.abs(g.capacity - size) <= best + cfg.SeatSlack then
 			table.insert(pool, g)
 		end
 	end

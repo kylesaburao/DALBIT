@@ -71,6 +71,8 @@ local function runtime(opts)
 	opts = opts or {}
 	local events = { CardGranted = newEvent(), ToastedWith = newEvent() }
 	local toasts = {}
+	local clock = { t = 0 }
+	local offered = {}
 	local held = {
 		put = function(character, item, kind)
 			character:SetAttribute(C.Held.item, item)
@@ -96,8 +98,16 @@ local function runtime(opts)
 			return if opts.noToast then nil else {}
 		end,
 		held = held,
+		now = function()
+			return clock.t
+		end,
+		prompts = {
+			offer = function(model, starId, o)
+				offered[model] = { star = starId, seated = o.seated, open = o.open }
+			end,
+		},
 	})
-	return R, events, toasts
+	return R, events, toasts, clock, offered
 end
 
 -- a house handle for a visit: seated at a table of seats at points, or walking with its leader at `at`
@@ -128,8 +138,12 @@ local function handle(spec)
 	function h.playersNear()
 		return spec.players or {}
 	end
-	function h.play(name)
+	function h.play(name, starId)
 		table.insert(h.played, name)
+		h.lastFor = starId
+	end
+	function h.pose(starId, name, seconds)
+		h.posed = { star = starId, name = name, seconds = seconds }
 	end
 	return h
 end
@@ -338,6 +352,158 @@ test("meeting: where builder2's toast is absent the stars play the toast themsel
 	eq(walking.played[1], C.ToastAnim, "the passer's stars")
 	eq(seated.played[1], C.ToastAnim, "the seated stars")
 	eq(#events.ToastedWith.fired, 0, "no player there: nothing fired")
+end)
+
+-- ---------------------------------------------------------------- the players' prompts (52)
+-- a visit of `act` in the house, seated at a table with these players near
+local function inHouse(R, act, spec)
+	eq(R.visit(act), "Start", act .. " starts")
+	local v
+	for _, w in R.waiting() do
+		if w.act == act then
+			v = w
+		end
+	end
+	spec = spec or {}
+	spec.stars = spec.stars or v.stars
+	local h = handle(spec)
+	R.entered(v, h)
+	return v, h
+end
+
+test("interact: WAVE plays the star's wave on that star; a second press too soon is ignored", function()
+	local R, _, _, clock = runtime()
+	local _, h = inHouse(R, "hexa")
+	local p = newPlayer("P")
+	eq(R.interact(p, "hexa", "Wave"), "Wave")
+	eq(h.played[1], C.Prompts.Wave.anim, "the wave")
+	eq(h.lastFor, "hexa", "on that star")
+	eq(R.interact(p, "hexa", "Wave"), "Soon", "within the gap")
+	clock.t += C.Prompts.Gap
+	eq(R.interact(p, "hexa", "Wave"), "Wave", "after the gap")
+	eq(R.interact(newPlayer("Q"), "hexa", "Wave"), "Wave", "another player is not held up")
+	eq(R.interact(p, "mara_jung", "Wave"), "Gone", "a star not in")
+	truthy(not pcall(R.interact, p, "hexa", "Dance"), "an unknown action is refused")
+end)
+
+test("interact: PHOTO holds the pose PhotoHold seconds", function()
+	local R = runtime()
+	local _, h = inHouse(R, "lena_kwon")
+	eq(R.interact(newPlayer("P"), "lena_kwon", "Photo"), "Photo")
+	eq(h.posed.star, "lena_kwon", "that star")
+	eq(h.posed.name, C.Prompts.Photo.anim, "PhotoPose")
+	eq(h.posed.seconds, C.PhotoHold, "for PhotoHold")
+end)
+
+test("interact: AUTOGRAPH signs, grants the card once per session and puts it in the hand", function()
+	local R, events, _, clock = runtime()
+	local _, h = inHouse(R, "oda_ryu")
+	local p = newPlayer("P")
+	eq(R.interact(p, "oda_ryu", "Autograph"), "Autograph")
+	eq(h.played[1], C.Prompts.Autograph.anim, "the signing")
+	eq(p:GetAttribute(C.CardPrefix .. "oda_ryu"), true, "the session's card")
+	eq(p.Character:GetAttribute(C.Held.item), "oda_ryu", "in the hand")
+	eq(p.Character:GetAttribute(C.Held.kind), C.Held.card, "as a card")
+	clock.t += C.Prompts.Gap
+	eq(R.interact(p, "oda_ryu", "Autograph"), "Autograph", "signs again")
+	eq(#events.CardGranted.fired, 1, "CardGranted once per player and star")
+end)
+
+test("interact: TOAST only from the star's table or the next; ToastedWith per member id", function()
+	local R, events, toasts = runtime({ seed = 5 })
+	local near, far = newPlayer("Near"), newPlayer("Far")
+	local v, h = inHouse(R, "UNBROKEN", { seats = { { 0, 0 }, { 4, 6 } }, key = "Grill:3", players = { near } })
+	eq(R.interact(far, v.stars[1], "Toast"), "Refused", "not seated near")
+	eq(#toasts, 0, "no toast")
+	eq(R.interact(near, v.stars[1], "Toast"), "Toast")
+	eq(#toasts, 1, "a toast")
+	eq(toasts[1].opts.key, "Grill:3", "at the star's table's key")
+	eq(#toasts[1].members, #v.stars + 1, "the members there and the player")
+	eq(#events.ToastedWith.fired, #v.stars, "once per member's id")
+	for i, f in events.ToastedWith.fired do
+		eq(f[1], near, "the player")
+		eq(f[2], v.stars[i], "each member")
+	end
+	local walking = handle({ stars = { "hexa" }, at = { 0, 0 }, players = { near } })
+	R.visit("hexa")
+	for _, w in R.waiting() do
+		R.entered(w, walking)
+	end
+	eq(R.interact(near, "hexa", "Toast"), "Refused", "a star not seated takes no toast")
+	eq(#h.played, 0, "builder2's toast plays it")
+end)
+
+test("prompts: offered on each star in the house, TOAST while seated; taken off when sent home", function()
+	local R, _, _, _, offered = runtime()
+	local v = inHouse(R, "mara_jung", { seats = { { 0, 0 } } })
+	R.step(nil)
+	local o = offered["Model:mara_jung"]
+	truthy(o, "offered")
+	eq(o.star, "mara_jung", "with its id")
+	eq(o.seated, true, "seated: TOAST shows")
+	eq(o.open, true, "open")
+	R.sendHome("mara_jung")
+	R.step(nil)
+	eq(offered["Model:mara_jung"].open, false, "sent home: taken off")
+	R.gone(v)
+end)
+
+test("visiting: the named acts in or waiting, not those sent home, never a VIP", function()
+	local R = runtime()
+	R.visit("UNBROKEN")
+	R.visit("han_seoah")
+	eq(table.concat(R.visiting(), ","), "UNBROKEN,han_seoah", "both chips lit")
+	local seoah
+	for _, w in R.waiting() do
+		if w.act == "han_seoah" then
+			seoah = w
+		end
+	end
+	R.entered(seoah, handle({ stars = { "han_seoah" } }))
+	R.sendHome("han_seoah")
+	eq(table.concat(R.visiting(), ","), "UNBROKEN", "sent home: unlit at once")
+end)
+
+test("fans: the delay counts from the party leaving the lift", function()
+	local R = runtime()
+	R.visit("hexa")
+	local v = R.waiting()[1]
+	eq(R.fansDue(v, 1e6), false, "not before it is out of the lift")
+	R.leftLift(v, 100)
+	R.leftLift(v, 150)
+	eq(R.fansDue(v, 100 + v.lobbyDelay - 1), false, "not yet")
+	eq(R.fansDue(v, 100 + v.lobbyDelay), true, "lobbyDelay after it came out (the first time)")
+end)
+
+test("seating: the whole UNBROKEN sits its members and managers at a room's two tables, or one table past PartyMax", function()
+	-- a seed whose UNBROKEN draw is the whole group
+	local R, v
+	for seed = 1, 200 do
+		R = runtime({ seed = seed })
+		R.visit("UNBROKEN")
+		v = R.waiting()[1]
+		if #v.stars == #C.Groups.UNBROKEN.members then
+			break
+		end
+	end
+	eq(#v.stars, #C.Groups.UNBROKEN.members, "a whole visit found")
+	local managers = 0
+	for _, m in v.members do
+		managers += if m.role == "Manager" then 1 else 0
+	end
+	eq(v.seated, #v.stars + managers, "the members and the managers sit")
+	eq(v.seating.pairs, true, "a room's two tables")
+	eq(v.seating.least, Kit.Npc.PartyMax, "or a table of PartyMax")
+	-- at a six-seat table the rest stand: every member past the six has a stand
+	local six = { { 0, 0 }, { 4, 0 }, { 8, 0 }, { 0, 6 }, { 4, 6 }, { 8, 6 } }
+	local stands = R.stands(v, six)
+	for k = #six + 1, #v.members do
+		truthy(stands[k], "member " .. k .. " stands")
+	end
+	eq(stands[#six], nil, "the sixth sits")
+	local few = runtime()
+	few.visit("hexa")
+	eq(few.waiting()[1].seating, nil, "a solo star: one table")
 end)
 
 -- ---------------------------------------------------------------- totals

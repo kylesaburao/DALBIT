@@ -9,15 +9,19 @@
 -- row; the staff tools (phase 5q): MUSIC HALL, MUSIC HWA and MUSIC ECLIPSE (Kit.Sound.Staff), each SKIP and PAUSE
 -- (RESUME, lit, while paused) and a chip per track of the zone's list in force, the playing one lit; CROWD, one
 -- choice in one row: LOW, NORMAL, BUSY and EVENT, one lit (EVENT while the event mode is on, else the level in force;
--- a level while the event is on ends it first, on the server); BANNER, a text box and SEND; then TELEPORT, a chip per
+-- a level while the event is on ends it first, on the server); BANNER, a text box and SEND; VISIT (phase 6b2,
+-- decision 70), RANDOM then a chip per named act (the Panel's VisitKeys and VisitLabels, Kit.Celeb.StaffChips), three
+-- to a row, a visiting act's chip lit (ReplicatedStorage.DalbitCeleb.State's Visiting, Kit.Celeb.State): a chip asks
+-- for ("Visit", its key), which starts that visit, or sends the one in home; then TELEPORT, a chip per
 -- lift floor lowest first (the Panel's Teleports, labelled by its TeleportLabels: the key and the English name, as the
 -- lift HUD shows them: "181 SKY GARDEN"), three to a row. A chip fires SkySync's RemoteEvent
 -- Request (Kit.Atmosphere.Staff.remote) with ("Cue", its cue), ("RainCue", its cue), ("Music", "<zone> <verb>" or
 -- "<zone> Pick <key>"), ("Crowd", its level), ("Event", On), ("Banner", the box's text) or ("Teleport", its
 -- floor key). The chip of what is in force is lit (SkySync's Cue, RainCue and Event; ReplicatedStorage.SoundSync's
--- Track_<zone> and Paused_<zone>; the crowd level's Configuration, Kit.Npc.Crowd), and the headings show it on their
+-- Track_<zone> and Paused_<zone>; the crowd level's Configuration, Kit.Npc.Crowd; the visits in), and the headings
+-- show it on their
 -- right (TIME: the held key's name, or CYCLE; a music zone: PAUSED; CROWD: BUSY, EVENT and so on); all follow the
--- state, never the tap. Teleport, SKIP and SEND chips light for nothing. Every word is English (docs/ops/rules.md,
+-- state, never the tap. Teleport, SKIP, SEND and RANDOM chips light for nothing. Every word is English (docs/ops/rules.md,
 -- "Screen UI") and goes through ReplicatedStorage.DalbitPlayer.HudText: LabelFont, capitals (a track's title and the
 -- banner box's typed words keep their own case), a text role.
 -- The teleport's fade: the server fires Request back with ("Fade", "Out") once it takes a teleport (from a chip or
@@ -83,6 +87,10 @@ local EVENT_ON: string = cfg("EventOn")
 local LOCK: string, LOCK_REASON: string = cfg("LockAttribute"), cfg("LockReason") -- an automatic event night's lock
 local CrowdRow = require(script.Parent:WaitForChild("CrowdRow"))
 local BANNER_MAX: number = cfg("BannerMax")
+-- the VISIT row (Kit.Celeb.StaffChips, published on the Panel): each chip's key and label, and where the acts in are
+local VISIT_KEYS = string.split(cfg("VisitKeys"), ",")
+local VISIT_LABELS = string.split(cfg("VisitLabels"), ",")
+local VISIT_ATTRIBUTE: string = cfg("VisitAttribute")
 -- the words of the tools' own chips and box
 local EVENT_CHIP, SEND_CHIP, BANNER_HINT, PAUSED = "Event", "Send", "Message for everyone", "Paused"
 local maxShare: number = panelCfg:GetAttribute("MaxHeight")
@@ -188,6 +196,7 @@ for _, title in TITLES:GetAttributes() do
 end
 for _, set in {
 	{ KEYS, keyCols }, { CUES, cueCols }, { RAIN_CUES, rainCols }, { TELEPORT_LABELS, keyCols },
+	{ VISIT_LABELS, keyCols },
 	{ { SKIP, PAUSE, RESUME }, 2 }, { titleList, 1 }, { crowdSegments, #crowdSegments }, { { SEND_CHIP, LOCK_REASON }, 1 },
 } do
 	local labels, columns = set[1], set[2]
@@ -480,6 +489,12 @@ do
 end
 rule(list)
 
+-- VISIT: RANDOM then a chip per named act, KeyColumns to a row; each asks for ("Visit", its key), the acts in lit
+local visitBox = section(list)
+row(visitBox, "Visit")
+local visitChips = chips(visitBox, VISIT_KEYS, keyCols, "Visit", VISIT_LABELS)
+rule(list)
+
 local teleportBox = section(list)
 row(teleportBox, "Teleport")
 chips(teleportBox, TELEPORTS, keyCols, "Teleport", TELEPORT_LABELS)
@@ -545,6 +560,7 @@ end
 local soundSync: Instance? = nil
 local crowdCfg: Instance? = nil
 local CROWD_ATTRIBUTE: string = cfg("CrowdAttribute")
+local visitCfg: Instance? = nil -- the celebrity visits' state, once it is here
 
 -- the zone's pick chips, from its list in force
 local function buildPicks(zone: string)
@@ -599,6 +615,10 @@ local function refresh()
 		crowdOpen[c] = crowd.open[c]
 	end
 	crowdReason.Visible = crowd.reason
+	local visiting = string.split(tostring(visitCfg and visitCfg:GetAttribute(VISIT_ATTRIBUTE) or ""), ",")
+	for key, chip in visitChips do
+		pillState(chip, table.find(visiting, key) ~= nil)
+	end
 	HudText.text(crowdNow, tostring(crowd.lit or ""))
 	rim.Color = if panel.Visible then ringLit else ringColor
 	rim.Transparency = if panel.Visible then 0 else ringAlpha
@@ -625,6 +645,12 @@ end)
 task.spawn(function()
 	crowdCfg = ReplicatedStorage:WaitForChild(cfg("CrowdFolder")):WaitForChild(cfg("CrowdName"))
 	crowdCfg:GetAttributeChangedSignal(CROWD_ATTRIBUTE):Connect(refresh)
+	refresh()
+end)
+
+task.spawn(function()
+	visitCfg = ReplicatedStorage:WaitForChild(cfg("VisitFolder")):WaitForChild(cfg("VisitName"))
+	visitCfg:GetAttributeChangedSignal(VISIT_ATTRIBUTE):Connect(refresh)
 	refresh()
 end)
 

@@ -5,8 +5,10 @@
 -- (Kit.Atmosphere.EventNights.CountAttribute, the sky's NightCount rule, README section 15 "Event nights") and how far
 -- into it the sky is (ReplicatedStorage.DalbitSky.NightCount's cycle and place over SkySync's CycleStart and HoldAt;
 -- nil by day). With no sky running it passes no night, so no visit comes on its own; the STAFF row's still do. The
--- runtime then starts the night's visits when due and runs the meetings. The house (ServerScriptService.DalbitNpcs'
--- Life) brings the waiting visits in.
+-- runtime then starts the night's visits when due, runs the meetings and offers the stars' prompts. The house
+-- (ServerScriptService.DalbitNpcs' Life) brings the waiting visits in. Each pass it also publishes the acts in
+-- (Celeb.visiting) for the STAFF panel's VISIT chips: ReplicatedStorage.<Kit.Celeb.State.folder>.<name> (a
+-- Configuration, made when missing) carries them comma-joined as its <visiting> attribute.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -48,6 +50,27 @@ local function night()
 	return { number = number, fraction = CelebRules.nightFraction(at, period, dusk, dawn) }
 end
 
+-- the STAFF chips' state (Kit.Celeb.State)
+local STATE = Kit.Celeb.State
+local stateFolder = ReplicatedStorage:FindFirstChild(STATE.folder)
+if not stateFolder then
+	stateFolder = Instance.new("Folder")
+	stateFolder.Name = STATE.folder
+	stateFolder.Parent = ReplicatedStorage
+end
+local state = stateFolder:FindFirstChild(STATE.name)
+if not state then
+	state = Instance.new("Configuration")
+	state.Name = STATE.name
+	state.Parent = stateFolder
+end
+local function publish()
+	local visiting = table.concat(Celeb.visiting(), ",")
+	if state:GetAttribute(STATE.visiting) ~= visiting then
+		state:SetAttribute(STATE.visiting, visiting)
+	end
+end
+
 local alive = true
 script.Destroying:Connect(function()
 	alive = false
@@ -56,6 +79,7 @@ end)
 while alive do
 	local ok, err = pcall(function()
 		Celeb.step(night())
+		publish()
 	end)
 	if not ok then
 		warn("Celeb: " .. tostring(err))

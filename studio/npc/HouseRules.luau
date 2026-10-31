@@ -35,6 +35,8 @@
 --       the level is the zone's seated count over cfg.WallaFull of its seats, at most 1 (0 with no seats)
 --   HouseRules.visits(open, sitting)   -- the tables a player sat down at since the last call, and those they left:
 --       started, ended (lists of keys, sorted); open (a set) is updated to sitting
+--   HouseRules.roomAt(point, rooms)    -- the key of the first of rooms ({ { key, rect = { x0, y0, x1, y1 } } }) whose
+--       rect holds point (edges included), else nil: the private room a table stands in
 --   HouseRules.floorAt(z, floors)      -- the key of the floor (floors = { [key] = { z = height } }) nearest height z
 --   HouseRules.floorNear(z, floors, band) -- floorAt's key when height z is within band of that floor, else nil (a body
 --       off every floor: fallen out of the house)
@@ -415,6 +417,16 @@ function HouseRules.unblock(inDoor: boolean, aboard: boolean): string?
 		return nil
 	end
 	return if aboard then "Cab" else "Lobby"
+end
+
+function HouseRules.roomAt(point: { number }, rooms: { { key: any, rect: { number } } }): any?
+	for _, room in rooms do
+		local r = room.rect
+		if point[1] >= r[1] and point[1] <= r[3] and point[2] >= r[2] and point[2] <= r[4] then
+			return room.key
+		end
+	end
+	return nil
 end
 
 return HouseRules

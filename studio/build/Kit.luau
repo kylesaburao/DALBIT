@@ -81,8 +81,11 @@ Kit.Palette = {
 	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
 	EclipseGlass = { M.Glass, rgb(12, 12, 14), Reflectance = 0.25, Transparency = 0.5 }, -- tinted lower facade
 	UvViolet = { M.Neon, rgb(118, 64, 232) },           -- ECLIPSE only: the violet/UV accent (the door leak, the wash's violet)
-	LaserRed = { M.Neon, rgb(255, 26, 52) },            -- ECLIPSE only: the rave's red, its energy accent (lasers, washes,
-	                                                    -- pars, the halo's accents; the user's yes, brief 18 item 35)
+	LaserRed = { M.Neon, rgb(255, 26, 52) },            -- ECLIPSE's: the rave's red, its energy accent (lasers, washes,
+	                                                    -- pars, the halo's accents; the user's yes, brief 18 item 35).
+	                                                    -- One exception outside ECLIPSE: UNBROKEN's signal red
+	                                                    -- (Kit.Celeb.SignalRed: the fans' lightsticks, the LIGHTSTICK
+	                                                    -- SODA's stirrer, the members' accents; brief 23 answer 9)
 	BlueLed = { M.Neon, rgb(28, 58, 224) },             -- ECLIPSE only: the colour wash's deep blue on the head lenses
 	                                                    -- (item 17), as dark as UvViolet so it glows, not whitens
 	ClubLeather = { M.Leather, rgb(26, 24, 24) },       -- ECLIPSE seating only: black leather
@@ -1305,8 +1308,9 @@ Kit.Atmosphere.Rain = {
 Kit.Atmosphere.Staff = {
 	group = 802018614,                               -- the Roblox community (group) whose members are staff
 	commands = { sky = "/sky", rain = "/rain", tp = "/tp", music = "/music", crowd = "/crowd", banner = "/banner",
-		event = "/event" },                          -- "/sky golden", "/rain on", "/tp 181", "/music eclipse skip",
-	                                                 -- "/crowd busy", "/banner Doors at nine", "/event" and so on
+		event = "/event", visit = "/visit" },        -- "/sky golden", "/rain on", "/tp 181", "/music eclipse skip",
+	                                                 -- "/crowd busy", "/banner Doors at nine", "/event", "/visit seoah"
+	                                                 -- and so on
 	attribute = "SkyStaff",                          -- true on a staff Player (set by the server), so their client
 	                                                 -- shows the sky panel; unset on anyone else
 	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires; the server
@@ -8467,6 +8471,22 @@ do
 	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
 end
 
+-- The lower private rooms (Plan's NORTH_ROOMS and WEST_ROOMS), for Seating's room pairs (a whole celebrity group's two
+-- tables, brief 23 b3): the zone their tables are in, and each room's key and plan rect, a north room from its front
+-- (NORTH_ROOM_Y) to the plate's north edge, a west room from the plate's west edge to its front (WEST_ROOM_X). Life
+-- gives each table in the zone the room whose rect holds its centre (HouseRules.roomAt)
+do
+	local rooms = {}
+	for i, r in Plan.NORTH_ROOMS do
+		table.insert(rooms, { key = "N" .. i, rect = { r[1], Plan.NORTH_ROOM_Y, r[2], Plan.PLATE } })
+	end
+	for i, r in Plan.WEST_ROOMS do
+		table.insert(rooms, { key = "W" .. i, rect = { 0, r[1], Plan.WEST_ROOM_X, r[2] } })
+	end
+	Kit.Npc.PrivateRooms = { zone = "Lower.Rooms", rooms = rooms }
+	assert(Kit.Npc.Zones[Kit.Npc.PrivateRooms.zone], "Kit.Npc.PrivateRooms.zone: not a seat zone")
+end
+
 -- ======== phase 6b2, celebrity visits (brief 23 item 1; docs/detail-notes/6b-design.md decisions 47-58, 62-65,
 -- 69-74): Kit.Celeb, read by ServerScriptService.DalbitCeleb (its pure CelebRules, passed in, never required) ========
 -- The roster is invented: no real person's name or likeness (47). Stars are keyed by stable ids, never display names
@@ -8474,29 +8494,31 @@ end
 -- each entourage role's name); the photocards' styles are CardStyles (by each star's `card` key).
 Kit.Celeb = {
 	-- the stars (47, 56, 64). name: the display name (cards and prompts); kind: what they are famous for (Kinds);
-	-- look: CelebLookData.STARS' key; card: CardStyles' key; group: the Groups key of an idol's group; role: an idol's part
+	-- look: CelebLookData.STARS' key; card: CardStyles' key; sign: the signature on the card, in their own hand (its
+	-- case kept: a card in the world, not screen UI); group: the Groups key of an idol's group; role: an idol's part
 	-- in it (64)
 	Stars = {
-		han_seoah = { name = "HAN SEOAH", kind = "actor", look = "HanSeoah", card = "FilmStill" }, -- the film actress
-		oda_ryu = { name = "CHEF ODA RYU", kind = "chef", look = "OdaRyu", card = "Washi",
+		han_seoah = { name = "HAN SEOAH", kind = "actor", look = "HanSeoah", card = "FilmStill", sign = "Seoah" },
+		oda_ryu = { name = "CHEF ODA RYU", kind = "chef", look = "OdaRyu", card = "Washi", sign = "Oda Ryu",
 			kitchenChance = 0.5 },  -- 74: on about half his visits he plates one dish at the pass
-		glitch_moon = { name = "JAY \"GLITCH\" MOON", kind = "esports", look = "GlitchMoon", card = "Holo" }, -- 56
-		lena_kwon = { name = "LENA KWON", kind = "racer", look = "LenaKwon", card = "Livery" }, -- the hover-racing driver
-		hexa = { name = "HEXA", kind = "dj", look = "Hexa", card = "Flyer",
+		glitch_moon = { name = "JAY \"GLITCH\" MOON", kind = "esports", look = "GlitchMoon", card = "Holo",
+			sign = "Glitch" }, -- 56
+		lena_kwon = { name = "LENA KWON", kind = "racer", look = "LenaKwon", card = "Livery", sign = "Lena K" },
+		hexa = { name = "HEXA", kind = "dj", look = "Hexa", card = "Flyer", sign = "hexa",
 			guestSet = { tracks = 2, rail = "UNBROKEN" } }, -- 56, 72: a 2-track guest set in ECLIPSE; with UNBROKEN
 			                    -- in, its members watch from the VIP rail
-		mara_jung = { name = "MARA JUNG", kind = "model", look = "MaraJung", card = "Lookbook" }, -- avant-garde model
+		mara_jung = { name = "MARA JUNG", kind = "model", look = "MaraJung", card = "Lookbook", sign = "Mara" },
 		-- UNBROKEN (55, 64): three Korean members, then two Japanese, as the user's split
 		unbroken_gaeul = { name = "GAEUL", kind = "idol", group = "UNBROKEN", role = "RAPPER", look = "UnbrokenGaeul",
-			card = "Unbroken" },
+			card = "Unbroken", sign = "Gaeul" },
 		unbroken_ira = { name = "IRA", kind = "idol", group = "UNBROKEN", role = "LEAD VOCAL", look = "UnbrokenIra",
-			card = "Unbroken" },
+			card = "Unbroken", sign = "Ira" },
 		unbroken_haneul = { name = "HANEUL", kind = "idol", group = "UNBROKEN", role = "MAIN VOCAL",
-			look = "UnbrokenHaneul", card = "Unbroken" },
+			look = "UnbrokenHaneul", card = "Unbroken", sign = "Haneul" },
 		unbroken_kaede = { name = "KAEDE", kind = "idol", group = "UNBROKEN", role = "LEADER, MAIN DANCER",
-			look = "UnbrokenKaede", card = "Unbroken" },
+			look = "UnbrokenKaede", card = "Unbroken", sign = "Kaede" },
 		unbroken_suzu = { name = "SUZU", kind = "idol", group = "UNBROKEN", role = "MAKNAE", look = "UnbrokenSuzu",
-			card = "Unbroken" },
+			card = "Unbroken", sign = "Suzu" },
 	},
 	-- what a star can be famous for (47, 56): a star's kind is one of these
 	Kinds = { "actor", "chef", "esports", "racer", "dj", "model", "idol" },
@@ -8515,6 +8537,11 @@ Kit.Celeb = {
 			-- 71: the whole group's bigger entourage, in place of Entourage's
 			entourage = { Bodyguard = { 4, 4 }, Manager = { 2, 2 }, Stylist = { 1, 1 } },
 			fanProp = "Lightstick",          -- 71: their fans wave signal-red lightsticks
+			-- the whole group's table (brief 23 b3): the members and these entourage roles sit (the stylist and the
+			-- bodyguards stand), at a lower private room's two tables taken together (Seating.choose's pairs) or one
+			-- table holding at least Kit.Npc.PartyMax (a terrace grill), the rest standing there
+			sitRoles = { Manager = true },
+			roomPair = true,
 		},
 	},
 	-- a star's entourage (48), each role's count as { min, max }: 2-3 black-suited bodyguards in a diamond, a manager
@@ -8560,26 +8587,42 @@ Kit.Celeb = {
 	TableGap = Plan.CHAIR_GAP + Plan.CHAIR_DEPTH + Kit.Lifts.SpotGap / 2,
 	-- meetings (57, 72): a walking star passing within an aisle of another star's table toasts with it
 	MeetReach = Plan.CLEAR_AISLE,
-	-- the photocard (53, 58, 62, 65): one per star, held for the session (6c saves it); its faces are SurfaceGuis
+	-- the photocard (53, 58, 62, 65): one per star, held for the session (6c saves it); a thin Part whose two faces are
+	-- SurfaceGuis drawn by DalbitCeleb.CelebCard from CardStyles (frames, gradients and built-in fonts, no images)
 	Card = {
 		size = { 0.6, 0.9 },            -- studs, width by height: a photocard in the hand (brief 23 item 1)
 		thick = 0.02,                   -- studs: card stock, thin enough to read as paper from the side
+		canvas = 400,                   -- px across a face's width (its height in proportion): sharp at arm's length
+		                                -- in photo mode, light enough for a card per player
+		-- the hand that holds it: R15's right hand (R6's right arm) and its grip attachment, the card's top edge in the
+		-- fingers (down: a share of the card's height below the grip) and its face a hair in front of the palm (out,
+		-- studs), so the card hangs from the fingers facing out of the hand
+		grip = { part = "RightHand", r6 = "Right Arm", attachment = "RightGripAttachment", down = 0.5, out = 0.1 },
+		portrait = { 0.62, 0.48 },      -- the portrait's box on the front, a share of the face (width, height): the
+		                                -- card's subject, room under it for the name and the signature
 	},
 	-- each card's art (58, 65), by CardStyles key: the cards' own colours as plain Color3 (brief 23 answer 10: the
 	-- card art keeps its own colours, outside the frozen Palette; nothing but the cards reads them), each with why;
-	-- a Palette colour where the card shares the house's (the Palette entry's colour); motif names what the face draws
+	-- a Palette colour where the card shares the house's (the Palette entry's colour); motif names what the face draws.
+	-- fonts: Enum.Font names, built in (title: the name and wordmark; body: the small lines; sign: the signature);
+	-- tag: the small line on the front under the name (nil: the star's role, an idol's); back: the back's lines under
+	-- its big title (the star's name; an idol card's wordmark). No card names Moonlight (brief 23 item 1)
 	CardStyles = {
 		-- 58: matte graphite with a signal-red slash, the UNBROKEN wordmark, the member's name, a silver-ink signature
 		Unbroken = {
 			base = Kit.Palette.BlackStone[2],  -- the group's matte graphite
 			accent = rgb(214, 20, 44),         -- the printed slash: the signal red as ink on matte stock, not a glow
 			violet = rgb(96, 58, 168),         -- the wordmark's foil underline: UNBROKEN's second colour
-			ink = Kit.Palette.Stainless[2],    -- the silver-ink signature
+			ink = Kit.Palette.Stainless[2],    -- the silver-ink signature, the wordmark and the type
 			motif = "Slash", wordmark = "UNBROKEN",
+			fonts = { title = "Michroma", body = "GothamMedium", sign = "Kalam" },
+			back = { "FANDOM STEEL", "OFFICIAL PHOTOCARD" },
 		},
 		-- 58: a cream film still: a still framed in sprocket holes, signed in black
 		FilmStill = { base = Kit.Palette.Ceramic[2], accent = Kit.Palette.Walnut[2], ink = Kit.Palette.Black[2],
-			motif = "Sprockets" },
+			motif = "Sprockets",
+			fonts = { title = "Garamond", body = "SpecialElite", sign = "IndieFlower" },
+			tag = "SCENE 12  TAKE 3", back = { "A FILM STILL", "35MM  24 FRAMES" } },
 		-- 58: a holographic player card: black stock under a silver-to-violet sheen, its stops in order across the card
 		Holo = {
 			base = Kit.Palette.Black[2],       -- the card stock
@@ -8589,30 +8632,42 @@ Kit.Celeb = {
 				rgb(150, 120, 226),            -- lavender
 				rgb(110, 56, 196),             -- deep violet
 			},
+			sheenAlpha = 0.55,                 -- the foil's transparency over the stock: a sheen, the portrait under it
 			ink = Kit.Palette.LedWhite[2],     -- the white type
 			motif = "Holo",
+			fonts = { title = "Sarpanch", body = "RobotoMono", sign = "PermanentMarker" },
+			tag = "PRO PLAYER  SEASON 2100", back = { "APM 412", "WINS 1,204", "RANK 1" },
 		},
 		-- 58: a team-livery card: the hover-racing team's own livery
 		Livery = {
 			base = rgb(16, 28, 54),            -- the team's deep navy
 			accent = rgb(255, 122, 24),        -- its signal orange stripe, the colour of LENA KWON's car
 			ink = rgb(244, 244, 240),          -- the livery's white numbers and type
-			motif = "Livery",
+			motif = "Livery", number = "07",   -- her car's number, on the stripe
+			fonts = { title = "Oswald", body = "TitilliumWeb", sign = "Kalam" },
+			tag = "HOVER RACING", back = { "CAR 07", "SEOUL SKYWAY GRAND PRIX" },
 		},
 		-- 58: a black rave flyer, the six-sided mask motif (56)
 		Flyer = { base = Kit.Palette.Black[2], accent = Kit.Palette.LaserRed[2], ink = Kit.Palette.LedWhite[2],
-			motif = "Hexagon" },
+			motif = "Hexagon",
+			fonts = { title = "GothamBlack", body = "Michroma", sign = "PermanentMarker" },
+			tag = "GUEST SET  ALL NIGHT", back = { "B2B  2 TRACKS", "NO PHOTOS ON THE FLOOR" } },
 		-- 58: a lookbook print: white stock, black type
 		Lookbook = { base = Kit.Palette.Ceramic[2], accent = Kit.Palette.Charcoal[2], ink = Kit.Palette.Black[2],
-			motif = "Lookbook" },
+			motif = "Lookbook",
+			fonts = { title = "Bodoni", body = "JosefinSans", sign = "IndieFlower" },
+			tag = "LOOK 01", back = { "LOOKBOOK 2100", "SEOUL  PARIS  TOKYO" } },
 		-- 65: heavy washi in charcoal, his portrait in chef whites over a hand-inked dish sketch, a brush-ink signature
 		-- and a vermilion hanko seal in the corner
 		Washi = {
 			base = Kit.Palette.Charcoal[2],    -- the charcoal washi
 			accent = Kit.Palette.Ceramic[2],   -- the chef whites and the sketch's paper
-			ink = Kit.Palette.Hood[2],         -- the brush ink
+			ink = Kit.Palette.Hood[2],         -- the brush ink, on the sketch's paper
 			seal = rgb(206, 52, 36),           -- the hanko's vermilion seal paste
+			mark = "龍",                       -- the seal's character: his given name, ryu (dragon)
 			motif = "Washi",
+			fonts = { title = "Merriweather", body = "Merriweather", sign = "PermanentMarker" },
+			tag = "OMAKASE", back = { "SEASONAL KAISEKI", "KYOTO  SEOUL" },
 		},
 	},
 	-- the STAFF panel's VISIT row (70), in order: RANDOM draws a visit as the night's do; a star's or the group's
@@ -8672,10 +8727,66 @@ Kit.Celeb = {
 	-- builder2's held item (6b2 interfaces 6): the character's attributes and its welded model's name; HeldKind Card
 	-- for a photocard
 	Held = { item = "HeldItem", kind = "HeldKind", sip = "SipAt", model = "Held", card = "Card" },
-	-- builder2's toast (6b2 interfaces 5): ServerScriptService.<folder>.<toast>, found when it is there; the visits play
-	-- ToastAnim themselves where it is not
-	Food = { folder = "DalbitFood", toast = "Toast" },
+	-- builder2's modules (6b2 interfaces 5, 6; docs/detail-notes/6b/interfaces.md on b2-food), each under
+	-- ServerScriptService.<folder> and found when it is there: toast (Toast.start; the visits play ToastAnim themselves
+	-- where it is not), tables (the grill registry: Tables.ofSeat(seat) -> the table's GrillKey; the seat group's key
+	-- where it is absent) and eat (the held item's owner: Eat.drop(character) puts a held glass, bottle or food back
+	-- before a card takes the hand; the held model is dropped where it is absent)
+	Food = { folder = "DalbitFood", toast = "Toast", tables = "Tables", eat = "Eat" },
+	-- the players' prompts on a visiting star (52), one ProximityPrompt each with its own key, so they never fight
+	-- each other or the seats', doors' and lifts' E (Kit.Seats): WAVE (the star waves back), PHOTO (the star holds
+	-- its pose PhotoHold seconds for the player's photo mode), AUTOGRAPH (the star signs: the player's card, given and
+	-- put in the hand) and TOAST (only for a player seated at the star's table or the next, checked on the press;
+	-- shown while the star's party is seated). Each: its word, its keyboard and gamepad keys (Enum.KeyCode names) and
+	-- the star's animation
+	Prompts = {
+		order = { "Wave", "Photo", "Autograph", "Toast" },
+		Wave = { text = "WAVE", key = "F", pad = "ButtonX", anim = "StarWave" },
+		Photo = { text = "PHOTO", key = "R", pad = "ButtonY", anim = "PhotoPose" },
+		Autograph = { text = "AUTOGRAPH", key = "G", pad = "ButtonB", anim = "AutographSign" },
+		Toast = { text = "TOAST", key = "T", pad = "ButtonR1", anim = "Toast" },
+		Name = "StarPrompt_",           -- each prompt's name: this and its action
+		PointName = "StarPromptPoint",  -- the Attachment in the star's root that holds them
+		Height = Kit.Seats.PromptHeight, -- studs above the root: about the chest, as a seat's
+		Distance = Kit.Seats.Distance,  -- studs from the player: a step across a table, as a seat's
+		-- TOAST reaches the next table: across the star's table and its chairs, an aisle, and the next table and its
+		ToastDistance = 2 * (Plan.TABLE_DEPTH + Plan.CHAIR_GAP + Plan.CHAIR_DEPTH) + Plan.CLEAR_AISLE,
+		HoldDuration = Kit.Seats.HoldDuration, -- a press
+		LineOfSight = false,            -- a person, not furniture: the star's own body would block the line
+		Gap = 2,                        -- seconds between one player's presses on one star (a press sooner is
+		                                -- ignored): a wave or a toast plays out before the next
+		Reach = Kit.Seats.Reach,        -- studs the server allows past a prompt's distance on a press
+	},
+	PhotoHold = 8,                      -- seconds the star replays PhotoPose for a player's photo: time to frame a shot
+	-- the bodyguards' playful step into the way (52): a guard standing at the table, a player within reach of it,
+	-- takes a short sidestep towards the player's line to the star, plays GuardScan, holds, and steps back. Never
+	-- closer than clear to the player, so it never blocks or pushes; gap seconds before that guard does it again
+	Sidestep = {
+		reach = 2 * Kit.Lifts.SpotGap,  -- studs from the guard: about two bodies' room, as the player comes up
+		step = Kit.Lifts.SpotGap / 2,   -- studs: half a body's room, a lean into the way rather than a wall
+		clear = Kit.Lifts.SpotGap,      -- studs it always leaves between itself and the player
+		hold = 2,                       -- seconds it stands there, scanning, before it steps back
+		gap = 12,                       -- seconds before the same guard steps again: playful, not every pass
+		anim = "GuardScan",
+	},
+	-- the visits in, for the STAFF panel's VISIT chips (70): ReplicatedStorage.<folder>.<name> (a Configuration the
+	-- Celeb runtime makes) carries `visiting`, the chip keys of the acts in (a star's id or a group's key), comma-joined
+	State = { folder = "DalbitCeleb", name = "State", visiting = "Visiting" },
+	Random = "RANDOM",                  -- the VISIT row's draw chip's key and /visit's word for it
 }
+-- The STAFF panel's VISIT row (70; SkyPanel, published on SkySync's Panel with the rest): RANDOM then a chip per
+-- named act in StaffChips' order, each with its key (Kit.Celeb.Random, a group's key or a star's id) and label, and
+-- where the acts in are kept (Kit.Celeb.State), so the visiting acts' chips light
+do
+	local P, keys, labels = Kit.Atmosphere.Panel, {}, {}
+	for _, chip in Kit.Celeb.StaffChips do
+		table.insert(keys, chip.star or chip.group or Kit.Celeb.Random)
+		table.insert(labels, chip.label)
+	end
+	P.VisitKeys, P.VisitLabels = table.concat(keys, ","), table.concat(labels, ",")
+	local S = Kit.Celeb.State
+	P.VisitFolder, P.VisitName, P.VisitAttribute = S.folder, S.name, S.visiting
+end
 -- UNBROKEN's signal red, the one reference the fans' lightsticks, the LIGHTSTICK SODA's stirrer (builder2's) and the
 -- members' accents read (brief 23 answer 9), so one change switches them all
 Kit.Celeb.SignalRed = Kit.Celeb.Groups.UNBROKEN.signal

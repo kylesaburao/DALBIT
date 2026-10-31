@@ -10,7 +10,9 @@
 --                                 -- night draw's), events { CardGranted, ToastedWith } (each with Fire), toast
 --                                 -- (origin, members, opts) -> handle or nil (builder2's Toast.start, nil where it is
 --                                 -- absent), held { put(character, item, kind), clear(character, kind) } (builder2's
---                                 -- held item)
+--                                 -- held item; put builds the card in the hand), and optionally prompts
+--                                 -- { offer(model, starId, opts) } (the star prompts' maker: opts { seated, open },
+--                                 -- open false takes them off) and now() (seconds; os.clock where absent)
 -- A runtime R:
 --   R.visit(key)                  -- the STAFF row (70): key a star's id, a group's key or "RANDOM": "Start" (a visit
 --                                 -- waits to come in), "Home" (it was in or waiting: sent home), "Full" (Overlap
@@ -20,6 +22,15 @@
 --                                 -- fired with (player, starId) the first time, never with opts.restore (interfaces 9)
 --   R.hold(player, starId)        -- that star's card in the character's hand (HeldItem the id, HeldKind cfg.Held.card);
 --                                 -- nil puts a held card away (interfaces 10); true when done. Fires nothing
+--   R.interact(player, starId, action) -- a player's prompt on a star in the house (52): "Wave" (it waves back),
+--                                 -- "Photo" (it holds PhotoPose cfg.PhotoHold seconds), "Autograph" (it signs: the
+--                                 -- player's card granted, then held) or "Toast" (only a player its party's
+--                                 -- playersNear names: builder2's toast at its tableKey with the star and the player,
+--                                 -- ToastedWith per star id). Returns the action, or "Soon" (the same player and star
+--                                 -- within cfg.Prompts.Gap), "Refused" (a toast from elsewhere) or "Gone"
+--   R.visiting()                  -- the STAFF chips' keys of the named acts in or waiting, not sent home, in order
+--   R.leftLift(visit, now)        -- the house: the visit's party is out of its lift (the fans' delay starts)
+--   R.fansDue(visit, now)         -- whether its fans come up now: lobbyDelay since it left the lift
 --   R.active()                    -- the visits in the house or waiting, in order
 --   R.waiting()                   -- those waiting to come in: each { act, stars, size, seated, itinerary, zones,
 --                                 -- members, lobby, lobbyDelay, home }
@@ -28,13 +39,18 @@
 --   R.follow(visit, i, centre, heading) -- guard i's diamond point (plan) off the leader at centre heading heading
 --   R.stands(visit, seatPoints)   -- { [member index] = { at, face } } (plan) for the members with no seat at the
 --                                 -- table whose seats stand at seatPoints (plan)
+--   R.sidestep(post, star, player) -- a guard's playful step into the way (52; CelebRules.sidestep with cfg): the plan
+--                                 -- point it steps to, or nil
 --   R.step(night)                 -- one pass: night { number, fraction (0..1, nil by day) } or nil (no sky): the
---                                 -- night's visits when due (CelebRules.night, at most Overlap in), and the meetings
+--                                 -- night's visits when due (CelebRules.night, at most Overlap in), the meetings, and
+--                                 -- the stars' prompts offered (deps.prompts)
 -- A member (visit.members, CelebRules.cast's): { role, star, look, guard, work (cfg.Work[role]), walkAnim
 -- (cfg.WalkAnims[role]) }; a lobby member: { role, look, post ("Photo" for the photographer, else "Lobby"), work }.
 -- A handle (the house's): seated() (at its table), walking() (on its way somewhere), leaderAt() (plan point or nil),
--- seatPoints() (its table's seats, plan, or nil), tableKey(), stars() ({ { id, model } }), playersNear() (the players
--- seated at its table or the next: decision 52), play(name) (an animation over its stars).
+-- seatPoints() (its table's seats, plan, or nil), tableKey() (its table's GrillKey, else its seat group's key),
+-- stars() ({ { id, model } }), playersNear() (the players seated at its table or the next: decision 52),
+-- play(name, starId?) (an animation over that star, or all its stars), pose(starId, name, seconds) (that star
+-- replays name for seconds).
 local CelebRuntime = {}
 
 local STAR = "Star"
@@ -45,6 +61,8 @@ function CelebRuntime.new(deps)
 	local visits = {} -- every visit in the house or waiting, in order
 	local toasted = {} -- the pairs of acts that have toasted (CelebRules.toastKey), while both are in
 	local night = { number = nil, plan = nil, fired = {} }
+	local pressed = {} -- player -> starId -> the time of their last press on that star
+	local now = deps.now or os.clock
 
 	function R.active()
 		return table.clone(visits)
@@ -58,6 +76,16 @@ function CelebRuntime.new(deps)
 			end
 		end
 		return out
+	end
+
+	-- how the visit's table is chosen (Seating.choose's opts): a whole group whose cfg.Groups entry takes a room pair
+	-- may take a private room's two tables together, or one table holding at least partyMax with the rest standing
+	local function seatingFor(who, seated: number)
+		local group = cfg.Groups[who.act]
+		if group and who.whole and group.roomPair then
+			return { pairs = true, least = math.min(seated, deps.partyMax) }
+		end
+		return nil
 	end
 
 	-- a visit for who, waiting to come in
@@ -83,7 +111,8 @@ function CelebRuntime.new(deps)
 		end
 		local v = { act = who.act, kind = who.kind, stars = table.clone(party.stars), size = party.size,
 			seated = cast.seated, itinerary = route.itinerary, zones = route.zones, members = cast.members,
-			lobby = cast.lobby, lobbyDelay = cfg.LobbyDelay, home = false, handle = nil, guards = guards, leads = leads }
+			lobby = cast.lobby, lobbyDelay = cfg.LobbyDelay, home = false, handle = nil, guards = guards, leads = leads,
+			seating = seatingFor(who, cast.seated) }
 		table.insert(visits, v)
 		return v
 	end
@@ -181,7 +210,8 @@ function CelebRuntime.new(deps)
 	function R.stands(v, seatPoints: { { number } }): { [number]: { at: { number }, face: { number } } }
 		local rect = rules.tableRect(seatPoints, cfg.SeatInset)
 		local guards, extras = {}, {}
-		for k = v.seated + 1, #v.members do
+		-- the table's seats bound who sits: past them the rest stand (a whole group at one table)
+		for k = math.min(v.seated, #seatPoints) + 1, #v.members do
 			table.insert(if v.members[k].guard then guards else extras, k)
 		end
 		local s = rules.tableStands(rect, #guards, #extras, cfg)
@@ -195,35 +225,40 @@ function CelebRuntime.new(deps)
 		return out
 	end
 
-	-- the meeting's toast (57, 72): the passer's and the seated party's stars, and the players seated at the seated
-	-- party's table or the next (52), through builder2's toast at that table's key; where it is absent, both parties'
-	-- stars play the toast themselves. Each player in it is ToastedWith each star there (interfaces 11)
-	local function toast(passer, seated)
+	-- a toast (57, 72; 52): the visits' stars and the players' characters, through builder2's toast at key; where it
+	-- is absent the visits' stars play the toast themselves. Each player in it is ToastedWith each star there
+	-- (interfaces 11)
+	local function toastWith(withVisits, players, key)
 		local members, origin, stars = {}, nil, {}
-		for _, v in { passer, seated } do
+		for _, v in withVisits do
 			for _, s in v.handle.stars() do
 				table.insert(members, s.model)
 				origin = origin or s.model
 				table.insert(stars, s.id)
 			end
 		end
-		local players = seated.handle.playersNear()
 		for _, player in players do
 			if player.Character then
 				table.insert(members, player.Character)
 			end
 		end
-		local handle = origin and deps.toast(origin, members, { anim = cfg.ToastAnim, clink = true,
-			key = seated.handle.tableKey() })
+		local handle = origin and deps.toast(origin, members, { anim = cfg.ToastAnim, clink = true, key = key })
 		if not handle then
-			passer.handle.play(cfg.ToastAnim)
-			seated.handle.play(cfg.ToastAnim)
+			for _, v in withVisits do
+				v.handle.play(cfg.ToastAnim)
+			end
 		end
 		for _, player in players do
 			for _, id in stars do
 				deps.events.ToastedWith:Fire(player, id)
 			end
 		end
+	end
+
+	-- the meeting's toast (57, 72): the passer's and the seated party's stars, and the players seated at the seated
+	-- party's table or the next (52), at that table's key
+	local function toast(passer, seated)
+		toastWith({ passer, seated }, seated.handle.playersNear(), seated.handle.tableKey())
 	end
 
 	local function meetings()
@@ -275,9 +310,98 @@ function CelebRuntime.new(deps)
 		end
 	end
 
+	-- the visit in the house with that star, and the star's model
+	local function visitOf(starId: string)
+		for _, v in visits do
+			if v.handle and not v.home then
+				for _, s in v.handle.stars() do
+					if s.id == starId then
+						return v, s.model
+					end
+				end
+			end
+		end
+		return nil, nil
+	end
+
+	function R.interact(player, starId: string, action: string): string
+		local P = cfg.Prompts
+		assert(P[action] and table.find(P.order, action), "Celeb.interact: no action " .. tostring(action))
+		local v = visitOf(starId)
+		if not v then
+			return "Gone"
+		end
+		local t = now()
+		local mine = pressed[player] or {}
+		pressed[player] = mine
+		if mine[starId] and t - mine[starId] < P.Gap then
+			return "Soon"
+		end
+		local anim = P[action].anim
+		if action == "Toast" then
+			if not (v.handle.seated() and table.find(v.handle.playersNear(), player)) then
+				return "Refused"
+			end
+			mine[starId] = t
+			toastWith({ v }, { player }, v.handle.tableKey())
+			return action
+		end
+		mine[starId] = t
+		if action == "Photo" then
+			v.handle.pose(starId, anim, cfg.PhotoHold)
+		else
+			v.handle.play(anim, starId)
+		end
+		if action == "Autograph" then
+			R.grant(player, starId)
+			R.hold(player, starId)
+		end
+		return action
+	end
+
+	function R.visiting(): { string }
+		local out = {}
+		for _, v in visits do
+			if v.kind == STAR and not v.home and not table.find(out, v.act) then
+				table.insert(out, v.act)
+			end
+		end
+		return out
+	end
+
+	function R.sidestep(post: { number }, star: { number }, player: { number }): { number }?
+		return rules.sidestep(post, star, player, cfg)
+	end
+
+	function R.leftLift(v, t: number)
+		v.outAt = v.outAt or t
+	end
+
+	function R.fansDue(v, t: number): boolean
+		return v.outAt ~= nil and t >= v.outAt + v.lobbyDelay
+	end
+
+	-- the stars' prompts: offered on every star of a visit in the house, TOAST shown while its party is seated; taken
+	-- off a visit sent home
+	local function offer()
+		local prompts = deps.prompts
+		if not prompts then
+			return
+		end
+		for _, v in visits do
+			if v.handle then
+				local seated = v.handle.seated()
+				for _, s in v.handle.stars() do
+					prompts.offer(s.model, s.id, { seated = seated, open = not v.home })
+				end
+			end
+		end
+	end
+
 	function R.step(n)
 		schedule(n)
 		meetings()
+		offer()
 	end
 
 	return R
