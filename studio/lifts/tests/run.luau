@@ -1,8 +1,10 @@
--- Offline tests for the lifts' dispatch (phase 5o: the pure module Dispatch). Run from the repo root:
+-- Offline tests for the lifts' dispatch (phase 5o: the pure module Dispatch, and with it the Scan's doorway cap,
+-- Lifts.doorBlocks). Run from the repo root:
 --     luau studio/lifts/tests/run.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
 -- are the tests' own (not Kit's), so the expectations don't move when Kit is tuned.
 local Dispatch = require("../Dispatch")
+local Lifts = require("../Lifts") -- the pure part: the doorway's hold cap (Lifts.doorBlocks)
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -856,6 +858,94 @@ test("arrival load: at most arrivalLoadMax; loaded during the ride, no wait", fu
 		"DoorsClosing A t=21.75 181 from=1 d=2",
 		"DoorsClosed A t=23.75 181",
 	}, "served as it opens")
+end)
+
+test("rider keep timing: no move-out before the full opening + strandTimeout, one at it; loading and holds don't shorten it", function()
+	local EPS = 1e-3
+	-- plain: the doors fully open at 5.75
+	local d = arrivedWithRider()
+	same(lines(ofKind(d:step(KEEP_END - EPS), "Strand")), {}, "none just before")
+	same(lines(ofKind(d:step(KEEP_END), "Strand")), { "Strand A t=" .. KEEP_END .. " 181" }, "at it")
+	-- a loading landing: counted from the full opening after it (8), not the ride's end (3.75) or the opening's start (6)
+	local e = bank({ "A" }, { A = "151" })
+	e:aboard("A", true, 0)
+	e:car("A", "181", 0)
+	e:loading("A", true, 0)
+	e:loading("A", false, 6)
+	same(lines(ofKind(e:step(8), "DoorsOpen")), { "DoorsOpen A t=8 181" }, "fully open at 8")
+	same(lines(ofKind(e:step(8 + CFG.strandTimeout - EPS), "Strand")), {}, "none just before 8 + strandTimeout")
+	same(lines(ofKind(e:step(8 + CFG.strandTimeout), "Strand")), { "Strand A t=" .. (8 + CFG.strandTimeout) .. " 181" },
+		"at it")
+	-- the open button, the door line and a hall call there while kept: still not sooner
+	local f = arrivedWithRider()
+	f:doorOpen("A", 10)
+	f:blocked("A", 12)
+	f:hall("181", 14)
+	same(lines(ofKind(f:step(KEEP_END - EPS), "Strand")), {}, "none just before")
+	same(lines(ofKind(f:step(KEEP_END), "Strand")), { "Strand A t=" .. KEEP_END .. " 181" }, "at it")
+end)
+
+-- ---------------------------------------------------------------- the doorway's hold cap (brief 18 item 44c)
+-- The runtime's Scan for a doorway, every SCAN s (a power of two's fraction, so the times are exact): the bodies there
+-- by stands(t), Lifts.doorBlocks on the car's doors, Dispatch.blocked when they hold them; inputs(t) for the rest.
+-- Returns every event to the end.
+local DOOR_CFG = { DoorHoldMax = 30, Dwell = CFG.dwell } -- the tests' own cap
+local SCAN = 0.25
+local function standIn(d, from: number, to: number, stands: (number) -> { any }, inputs: ((number) -> ())?)
+	local since, events = {}, {}
+	for k = from / SCAN, to / SCAN do
+		local t = k * SCAN
+		if inputs then
+			inputs(t)
+		end
+		table.move(d:step(t), 1, 100, #events + 1, events)
+		if Lifts.doorBlocks(since, stands(t), d:state("A").doors, t, DOOR_CFG) then
+			d:blocked("A", t)
+		end
+		table.move(d:step(t), 1, 100, #events + 1, events)
+	end
+	return events
+end
+local function player(): { any }
+	return { "player" }
+end
+
+test("doorway cap: a player standing on through an NPC hold's start and end; the doors close DoorHoldMax from entry", function()
+	local d = openAt151() -- open at 2; the player steps into the doorway at 2
+	local events = standIn(d, 2, 60, player, function(t)
+		if t == 5 then
+			eq(d:hold("A", "party", 14, t), true, "an NPC party's hold")
+		elseif t == 10 then
+			d:unhold("A", "party", t)
+		end
+	end)
+	local closing = ofKind(events, "DoorsClosing")
+	eq(#closing, 1, "one closing, and no reopen for the player after it")
+	truthy(closing[1].t <= 2 + DOOR_CFG.DoorHoldMax and closing[1].t >= 2 + DOOR_CFG.DoorHoldMax - SCAN,
+		"closing at DoorHoldMax from the entry, within a Scan: " .. closing[1].t)
+end)
+
+test("doorway cap: a re-call reopening the doors does not restart the player's count", function()
+	local d = openAt151()
+	local events = standIn(d, 2, 80, player, function(t)
+		if t == 32.5 then
+			d:hall("151", t) -- the doors are closing (from 31.75): the call reopens them
+		end
+	end)
+	same(lines(ofKind(events, "DoorsClosing")), {
+		"DoorsClosing A t=31.75 151 from=1 d=2",
+		"DoorsClosing A t=39.25 151 from=1 d=2",
+	}, "the first at the cap; the reopened doors close at the call's dwell, the player not counting")
+	same(lines(ofKind(events, "DoorsOpen")), { "DoorsOpen A t=33.25 151" }, "the reopen, fully open")
+end)
+
+test("doorway cap: leaving the doorway and coming back starts the count again", function()
+	local d = openAt151()
+	local events = standIn(d, 2, 80, function(t)
+		return if t >= 27 and t < 27.75 then {} else { "player" } -- steps out for three Scans
+	end)
+	same(lines(ofKind(events, "DoorsClosing")), { "DoorsClosing A t=57.5 151 from=1 d=2" },
+		"held again from the return at 27.75: its last count at 51.5, the dwell's end at 57.5")
 end)
 
 -- ---------------------------------------------------------------- a shared car (brief 18 item 44d)

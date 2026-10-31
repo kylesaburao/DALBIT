@@ -67,8 +67,8 @@
 -- (mid-jump; Lifts.aboard); an NPC whose root is in the Cab. Every Scan s: who is aboard each car (occupied; whether a
 -- player is: Dispatch.aboard; each player's LiftCar attribute; whether any NPC is) and who stands in each open or closing doorway, root outside the Cab (blocked); then the NPC
 -- tickets whose holds have ended are let go. A body in a doorway holds the doors DoorHoldMax s at most from entering
--- it (Lifts.doorHold: it counts till Dwell short of that, and the dwell it last restarted runs out at DoorHoldMax),
--- then no more until it has left the doorway and come back; nobody is pushed. The void net, in the same Scan: a player whose root is in a shaft
+-- it (Lifts.doorBlocks: it counts till Dwell short of that, and the dwell it last restarted runs out at DoorHoldMax),
+-- then no more until it has left the doorway and come back, whatever the doors do meanwhile; nobody is pushed. The void net, in the same Scan: a player whose root is in a shaft
 -- (Lifts.void: in its footprint at a landing, VoidDepth under a live floor to AboardReach over it, and not within
 -- AboardReach over its car's floor) is set back in the cab that
 -- carried them while it still stands at that floor (a lagging client's stale position after the ride's move), else in
@@ -299,6 +299,16 @@ function Lifts.doorHold(since: { [any]: number }, present: { any }, now: number,
 		end
 	end
 	return holds
+end
+
+-- whether a Scan's doorway bodies (present) block car's doors (Dispatch.blocked), the doors in state doors (Dispatch's:
+-- Closed, Opening, Open or Closing). Each body counts from stepping into the doorway (since: Lifts.doorHold's memory)
+-- till a Dwell short of DoorHoldMax (cfg), so the dwell it last restarted ends DoorHoldMax after it stepped in. The
+-- memory is kept whatever the doors do (a call or an NPC hold reopening them, the doors shutting on a body left in the
+-- doorway): only a body leaving the doorway starts its count again
+function Lifts.doorBlocks(since: { [any]: number }, present: { any }, doors: string, now: number, cfg): boolean
+	local holds = Lifts.doorHold(since, present, now, cfg.DoorHoldMax - cfg.Dwell)
+	return holds and (doors == "Open" or doors == "Closing")
 end
 
 -- seconds of the ride from floor a to floor b (cfg: Floors with n, NearFloors, RideNear, RideFar)
@@ -783,18 +793,15 @@ local function scan()
 			end
 		end
 		Dispatch.aboard(car.bank.d, car.name, players, now())
-		local doors = stateOf(car).doors
+		-- the doorway's bodies whatever the doors do, so a reopen or a shutting never restarts a body's count
 		local present = {}
-		if doors == OPEN or doors == CLOSING then
-			for model, root in inDoorway(car) do
-				if Lifts.holdsDoor(true, inside(car.cab, root.Position)) then
-					table.insert(present, model)
-				end
+		for model, root in inDoorway(car) do
+			if Lifts.holdsDoor(true, inside(car.cab, root.Position)) then
+				table.insert(present, model)
 			end
 		end
 		car.doorSince = car.doorSince or {}
-		-- each body counts till Dwell short of DoorHoldMax, so the doors' last dwell ends DoorHoldMax after it stepped in
-		if Lifts.doorHold(car.doorSince, present, now(), L.DoorHoldMax - L.Dwell) then
+		if Lifts.doorBlocks(car.doorSince, present, stateOf(car).doors, now(), L) then
 			Dispatch.blocked(car.bank.d, car.name, now())
 		end
 	end
