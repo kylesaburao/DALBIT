@@ -92,8 +92,15 @@ against them in its offline tests.
    Car number (builder3, brief 26): the service lift's displays and call panels show "S"
    (Kit.Lifts.Service.Number) at every floor in Service.Floors, 181 included; with 181 live,
    151 becomes a middle floor and its service call panel gets up and down prompts by itself.
-16. Tablet places (6b2's tablets; pending builder2's yes): an Attachment named "TabletPlace",
-   tagged "DalbitTabletPlace", with the attribute Place (a Kit.Food.Menu.Places key); its
-   CFrame is the tablet's stand point facing the guest, as the grill tables' TabletAt.
-   builder2's runtime places FoodModels.tablet at each. The jeongja's is on TeaTable
+16. Tablet places (agreed with builder2): an Attachment named "TabletPlace", tagged
+   "DalbitTabletPlace", with the attribute Place (a Kit.Food.Menu.Places key) and the
+   attribute Key (unique in the house, e.g. "Jeongja_1": the key its orders and open-orders
+   list use, as a GrillKey), and an ObjectValue "Seats" pointing at a Folder of ObjectValues
+   to its Seats (the trench grills' shape, Kit.Grills.Seats and SeatList). Its WorldCFrame is
+   the tablet's stand point facing the guest, as the grill tables' TabletAt. The names live
+   in builder2's Kit.Food.Table (TabletPlaceTag, TabletPlaceName, TabletPlaceAttribute); until
+   builder2's follow-up lands, 6b2 defines them under the same names and whoever lands second
+   drops the duplicate. builder2's runtime builds FoodModels.tablet at each, copying Place
+   and Key; its tickets go to the Kitchen with that key, at the maker lane Bar:<Place> where
+   6b2's lanes exist, else Kitchen; delivering to a bar seat is 6b2's. The jeongja's is on TeaTable
    (23-builder4-garden 6659576); the cart's on the cart; the three bars' next.
