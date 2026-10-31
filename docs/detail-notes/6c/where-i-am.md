@@ -51,10 +51,11 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-6c-panel` (branch `6c-panel`): MoonHud plus MoonRules plus moon.luau,
   the toast, EVENTS folded in as the fifth tab, EdgeButtons "Settings,Staff,Dance,Emote,Moon,Photo", the edge and
   events tests, rules.md and README 29 and 30. Both branch from 80cc3ae; merge them into 6c-builder5 when they report.
-- Next: the wearables and table flair parts (Catalogue.Parts; Garments.luau's pattern from 6a-14; register
-  Setting.flairBuilder; the look-check), dimmed unbought entries in DANCE and the emote wheel opening SHOP, the
+- Next: the wearables and table flair parts (Catalogue.Parts; Garments.luau's pattern from 6a-14; the clients'
+  TableDetail.flair; the look-check), dimmed unbought entries in DANCE and the emote wheel opening SHOP, the
   boutique (district_plan.py) and the vitrine (render_plan.py), crops to the director first, then 6c1's Play run.
-- Interfaces: builder2 (b2-food 1dfc098 and later): Setting.equip, flairOf, flairBuilder; FoodBus.setGiftRule and
+- Interfaces: builder2 (b2-food 1dfc098 and later): Setting.equip, flairOf (flair built on clients via
+  TableDetail.flair); FoodBus.setGiftRule and
   gift; GiftDelivered; MealComplete; ToastDone(key, players, count, kind); StaffBus clockIn/clockOut (6c2);
   MenuData's `unlock = "Profile_UmbraFound"` for AFTER DARK. builder4 (23-builder4): Kit.Celeb.Stars ids,
   CardGranted, ToastedWith, Celeb.grant(restore), Celeb.hold(player, starId or nil).
