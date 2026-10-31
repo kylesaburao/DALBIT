@@ -146,8 +146,10 @@ end
 --                         doors are LIFT_DOOR_H high, the lobby wall filling their openings over it)
 --   service               {face = "west"/"north", a0, a1}: the service-lift door (closed)
 --   fire                  {face = "lobby"/"north", a0, a1}: the fire-stair door (closed)
--- seed: lobby floor tone seed.
-function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
+-- seed: lobby floor tone seed. key: the floor's Kit.Lifts.Floors key (Kit.Lifts.MAIN, LOWER, STREET or GARDEN),
+-- required: it picks the hall's end wall (the moon on Kit.LiftHall.MoonFloors).
+function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
+	assert(type(key) == "string", "Core.floor: " .. name .. " needs its floor's Kit.Lifts key")
 	local m, flush = Kit.chunk(name)
 	local x0, y0, x1, y1 = Plan.CORE[1], Plan.CORE[2], Plan.CORE[3], Plan.CORE[4]
 	local t = Plan.CORE_WALL
@@ -310,17 +312,11 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 	-- the ceiling, inside the walls' cladding
 	local slats = slatCeiling(hall, { a0, ly0 + LH.CLAD_D, a1, ly1 - LH.CLAD_D }, zCeil)
 	lock(slats)
-	-- the moon on the MoonFloors (the floor whose Kit.Lifts.Floors level is this one's), clear of the floor number
-	-- plate over the console's middle (Circulation.lobby: WORDMARK_CORE_Z, its two FLOOR_SIGN_LINE lines)
-	local key = nil
-	for k, fl in L.Floors do
-		if math.abs(fl.z - zFloor) <= D.COPLANAR_TOL then
-			key = k
-		end
-	end
+	-- the moon on the MoonFloors, clear of the floor number plate over the console's middle (Circulation.lobby:
+	-- WORDMARK_CORE_Z, its two FLOOR_SIGN_LINE lines)
 	local plateH = 2 * D.FLOOR_SIGN_LINE * D.SIGN_LEADING + 2 * D.SIGN_MARGIN
 	lock(hanjiPanel(hall, console[1], console[3], ly1, -1, zFloor + D.CONSOLE_Z, zTop - LH.CEIL_D,
-		key ~= nil and table.find(LH.MoonFloors, key) ~= nil, zFloor + D.WORDMARK_CORE_Z + plateH / 2))
+		table.find(LH.MoonFloors, key) ~= nil, zFloor + D.WORDMARK_CORE_Z + plateH / 2))
 	for _, p in locked do
 		Kit.structural(p)
 	end
