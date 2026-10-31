@@ -1,0 +1,421 @@
+-- Offline tests for the players' dances (Kit.Emotes): the wheel's slices resolved against uploaded ids
+-- (studio/player/EmoteList.luau), the server's dance session with the paired Jumpstyle and the glow sticks
+-- (studio/player/DanceSession.luau), and the tempo plan (studio/player/client/DancePlay.luau). Run from the repo root:
+--     luau studio/player/tests/dance.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. Players are plain
+-- tables, the tempo module a stand-in with DanceTempo's contract (speed, offset, track, downbeat). The Kit's own
+-- emotes against the real Kit are checked in studio/npc/tests/kit.luau.
+local EmoteList = require("../EmoteList")
+local DanceSession = require("../DanceSession")
+local DancePlay = require("../client/DancePlay")
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+-- ---------------------------------------------------------------- id resolution
+-- the tests' own emotes: a gesture, a default emote, two dances (one a pair) and a dance outside the dance groups
+local EMOTES = {
+	DanceGroups = "Dances,Hard",
+	List = {
+		{ group = "Gestures", name = "Bow", anim = "Bow", loop = false },
+		{ group = "Gestures", name = "Wave", emote = "wave", loop = false },
+		{ group = "Dances", name = "Bounce", anim = "Bounce", loop = true },
+		{ group = "Hard", name = "Hakken", anim = "Hakken", loop = true },
+		{ group = "Hard", name = "Jump pair", anim = "Jumpstyle", pair = "JumpstyleMirror", loop = true },
+	},
+}
+
+test("an anim at id 0 or missing is left out; a default emote stays", function()
+	local list = EmoteList.resolve(EMOTES, { Bow = 11, Bounce = 0 })
+	eq(#list, 2, "slices")
+	eq(list[1].name, "Bow", "first")
+	eq(list[1].id, 11, "Bow's id")
+	eq(list[2].name, "Wave", "second")
+	eq(list[2].id, nil, "a default emote has no id")
+end)
+
+test("a resolved dance carries its key and its dance flag by group", function()
+	local list = EmoteList.resolve(EMOTES, { Bow = 11, Bounce = 12, Hakken = 13 })
+	local by = {}
+	for _, s in list do
+		by[s.name] = s
+	end
+	eq(by.Bounce.key, "Bounce", "key")
+	eq(by.Bounce.dance, true, "Bounce is in a dance group")
+	eq(by.Hakken.dance, true, "Hakken is in a dance group")
+	eq(by.Bow.dance, false, "Bow is not")
+	eq(by.Wave.dance, false, "a default emote is not")
+end)
+
+test("the pair entry needs both halves uploaded", function()
+	eq(#EmoteList.resolve(EMOTES, { Jumpstyle = 21, JumpstyleMirror = 0 }), 1, "mirror at 0 (only Wave stays)")
+	eq(#EmoteList.resolve(EMOTES, { Jumpstyle = 0, JumpstyleMirror = 22 }), 1, "first at 0")
+	local list = EmoteList.resolve(EMOTES, { Jumpstyle = 21, JumpstyleMirror = 22 })
+	eq(#list, 2, "both uploaded")
+	local pair = list[2]
+	eq(pair.id, 21, "first half id")
+	eq(pair.pairId, 22, "partner half id")
+	eq(pair.pair, "JumpstyleMirror", "partner half key")
+	eq(pair.key, "Jumpstyle", "key")
+end)
+
+-- ---------------------------------------------------------------- the session
+local STICKS = "Glowsticks"
+local PAIR = "Jumpstyle"
+
+-- a session over stand-in effects that log what the world was told
+local function world()
+	local w = { log = {}, sticks = {}, prompts = {} }
+	local function note(...)
+		table.insert(w.log, table.concat({ ... }, " "))
+	end
+	w.session = DanceSession.new({
+		sticks = function(p)
+			w.sticks[p] = (w.sticks[p] or 0) + 1
+			note("sticks", p.name)
+			return function()
+				w.sticks[p] -= 1
+				note("unsticks", p.name)
+			end
+		end,
+		offer = function(p, on)
+			w.prompts[p] = on
+			note("offer", p.name, tostring(on))
+		end,
+		start = function(first, second)
+			note("start", first.name, second.name)
+		end,
+		solo = function(p)
+			note("solo", p.name)
+		end,
+	}, STICKS)
+	return w
+end
+local function player(name: string)
+	return { name = name }
+end
+
+test("a dance is the key reported; none ends it", function()
+	local w = world()
+	local a = player("a")
+	w.session:report(a, "Hakken", false)
+	eq(w.session:key(a), "Hakken", "key")
+	eq(w.session:role(a), nil, "not offering")
+	w.session:report(a, nil, false)
+	eq(w.session:key(a), nil, "ended")
+end)
+
+test("the sticks go on with Glowsticks and come off when the dance ends or changes", function()
+	local w = world()
+	local a = player("a")
+	w.session:report(a, STICKS, false)
+	eq(w.sticks[a], 1, "on")
+	w.session:report(a, "Hakken", false)
+	eq(w.sticks[a], 0, "off after a change")
+	w.session:report(a, STICKS, false)
+	w.session:report(a, nil, false)
+	eq(w.sticks[a], 0, "off after the end")
+	w.session:report(a, STICKS, false)
+	w.session:leave(a)
+	eq(w.sticks[a], 0, "off after a leave")
+end)
+
+test("another dance does not wear the sticks", function()
+	local w = world()
+	local a = player("a")
+	w.session:report(a, "Stomp", false)
+	eq(w.sticks[a], nil, "never")
+end)
+
+test("a pair report offers the pair: a prompt, the role offer", function()
+	local w = world()
+	local a = player("a")
+	w.session:report(a, PAIR, true)
+	eq(w.session:role(a), "offer", "role")
+	eq(w.prompts[a], true, "prompt")
+end)
+
+test("a join pairs the two: the picker first, the joiner second, one start, the prompt off", function()
+	local w = world()
+	local a, b = player("a"), player("b")
+	w.session:report(a, PAIR, true)
+	eq(w.session:join(b, a), true, "joined")
+	eq(w.session:role(a), "first", "picker")
+	eq(w.session:role(b), "second", "joiner")
+	eq(w.session:partner(a), b, "picker's partner")
+	eq(w.session:partner(b), a, "joiner's partner")
+	eq(w.prompts[a], false, "prompt off")
+	eq(w.log[#w.log], "start a b", "the start")
+end)
+
+test("a join needs an offer, another player and no pair of the joiner's", function()
+	local w = world()
+	local a, b, c = player("a"), player("b"), player("c")
+	eq(w.session:join(b, a), false, "picker not dancing")
+	w.session:report(a, "Hakken", false)
+	eq(w.session:join(b, a), false, "picker not offering")
+	w.session:report(a, PAIR, true)
+	eq(w.session:join(a, a), false, "oneself")
+	eq(w.session:join(b, a), true, "joined")
+	eq(w.session:join(c, a), false, "the offer is taken")
+	w.session:report(c, PAIR, true)
+	eq(w.session:join(b, c), false, "the joiner is already paired")
+end)
+
+test("a joiner's own earlier dance and offer end when they join", function()
+	local w = world()
+	local a, b = player("a"), player("b")
+	w.session:report(b, STICKS, false)
+	w.session:report(a, PAIR, true)
+	w.session:join(b, a)
+	eq(w.sticks[b], 0, "sticks off")
+	local c, d = player("c"), player("d")
+	w.session:report(d, PAIR, true)
+	w.session:report(c, PAIR, true)
+	w.session:join(d, c)
+	eq(w.prompts[d], false, "the joiner's own prompt")
+	eq(w.session:role(d), "second", "joined")
+end)
+
+test("the mover leaves; the other carries on solo, offering the pair again", function()
+	local w = world()
+	local a, b = player("a"), player("b")
+	w.session:report(a, PAIR, true)
+	w.session:join(b, a)
+	w.session:leave(b)
+	eq(w.session:key(b), nil, "the mover's dance ended")
+	eq(w.session:role(a), "offer", "the other offers again")
+	eq(w.prompts[a], true, "prompt back")
+	eq(w.log[#w.log], "solo a", "told to carry on")
+	eq(w.session:partner(a), nil, "no partner")
+end)
+
+test("when the picker leaves, the joiner carries on as the picker, and a new join works", function()
+	local w = world()
+	local a, b, c = player("a"), player("b"), player("c")
+	w.session:report(a, PAIR, true)
+	w.session:join(b, a)
+	w.session:leave(a)
+	eq(w.session:role(b), "offer", "the joiner is now offering")
+	eq(w.prompts[b], true, "prompt on the joiner")
+	eq(w.log[#w.log], "solo b", "told")
+	eq(w.session:join(c, b), true, "a third joins")
+	eq(w.session:role(b), "first", "now the first")
+	eq(w.session:role(c), "second", "second")
+end)
+
+test("a report of no dance by a paired player ends the pair like a leave", function()
+	local w = world()
+	local a, b = player("a"), player("b")
+	w.session:report(a, PAIR, true)
+	w.session:join(b, a)
+	w.session:report(a, nil, false)
+	eq(w.session:role(b), "offer", "carries on")
+end)
+
+test("a solo offerer leaving takes the prompt away", function()
+	local w = world()
+	local a = player("a")
+	w.session:report(a, PAIR, true)
+	w.session:leave(a)
+	eq(w.prompts[a], false, "prompt off")
+	eq(w.session:role(a), nil, "no role")
+end)
+
+test("paired lists the offering and the paired, not the others", function()
+	local w = world()
+	local a, b, c = player("a"), player("b"), player("c")
+	w.session:report(c, "Stomp", false)
+	w.session:report(a, PAIR, true)
+	eq(#w.session:paired(), 1, "the offerer")
+	w.session:join(b, a)
+	eq(#w.session:paired(), 2, "the pair")
+end)
+
+-- ---------------------------------------------------------------- the tempo plan
+-- DanceTempo's contract, with stand-in numbers: speed is bpm over a base of 100, offset is the seconds since the downbeat
+local tempo = {
+	speed = function(_, bpm)
+		return if bpm then bpm / 100 else 1
+	end,
+	offset = function(_, _, seconds, downbeat)
+		return seconds - downbeat
+	end,
+}
+
+test("in the club the speed is the tempo's times the slider, started on the beat", function()
+	local speed, offset = DancePlay.plan(tempo, true, "Hakken", 0.5, 150, 40, 10)
+	eq(speed, 0.75, "speed")
+	eq(offset, 30, "offset")
+end)
+
+test("in the club with no bpm the speed is the slider's and the start stays", function()
+	local speed, offset = DancePlay.plan(tempo, true, "Hakken", 1.2, nil, 40, 10)
+	eq(speed, 1.2, "speed")
+	eq(offset, nil, "offset")
+	speed, offset = DancePlay.plan(tempo, true, "Hakken", 1, 140, nil, 10)
+	eq(offset, nil, "no track time: no offset")
+	speed, offset = DancePlay.plan(tempo, true, "Hakken", 1, 140, 40, nil)
+	eq(offset, nil, "no downbeat: no offset")
+end)
+
+test("outside the club a dance is unchanged: speed 1, no offset, whatever the slider", function()
+	local speed, offset = DancePlay.plan(tempo, false, "Hakken", 1.5, 150, 40, 10)
+	eq(speed, 1, "speed")
+	eq(offset, nil, "offset")
+end)
+
+test("a pair's loop position follows the server clock at the track's speed, wrapping", function()
+	eq(DancePlay.position(100, 101, 1, 2), 1, "one second in")
+	eq(DancePlay.position(100, 103, 1, 2), 1, "wrapped")
+	eq(DancePlay.position(100, 101, 2, 4), 2, "double speed")
+	eq(DancePlay.position(100, 99, 1, 2), 0, "before the start")
+	eq(DancePlay.position(100, 105, 1, 0), 0, "no length")
+end)
+
+-- follow() over a stand-in environment: a track that records its speed and position, attributes, signals
+local function signal()
+	local handlers = {}
+	return {
+		Connect = function(_, fn)
+			table.insert(handlers, fn)
+			return { Disconnect = function() end }
+		end,
+		fire = function()
+			for _, fn in handlers do
+				fn()
+			end
+		end,
+	}
+end
+
+local function stage(inClub: boolean, attributes: { [string]: any })
+	local speedChanged, clubChanged = signal(), signal()
+	local slider = 1
+	local e = { inClub = inClub, now = 205 }
+	e.env = {
+		tempo = {
+			speed = tempo.speed,
+			offset = tempo.offset,
+			track = function()
+				return "Key", 40
+			end,
+			downbeat = function()
+				return 10
+			end,
+		},
+		life = {
+			GetAttribute = function(_, name)
+				return attributes[name]
+			end,
+		},
+		player = {
+			GetAttribute = function()
+				return slider
+			end,
+			GetAttributeChangedSignal = function()
+				return speedChanged
+			end,
+		},
+		music = function()
+			return {
+				GetAttributeChangedSignal = function()
+					return signal()
+				end,
+			}
+		end,
+		inClub = function()
+			return e.inClub
+		end,
+		clubChanged = clubChanged,
+		now = function()
+			return e.now
+		end,
+		speedAttribute = "DanceSpeed",
+		speedDefault = 1,
+		tempoPrefix = "Tempo_",
+		cuePrefix = "CueMap_",
+	}
+	e.track = {
+		Length = 2,
+		TimePosition = 0,
+		speed = nil,
+		AdjustSpeed = function(self, v)
+			self.speed = v
+		end,
+	}
+	e.setSlider = function(v)
+		slider = v
+		speedChanged.fire()
+	end
+	e.setClub = function(on)
+		e.inClub = on
+		clubChanged.fire()
+	end
+	return e
+end
+
+test("follow sets the speed and the beat position in the club, and re-sets the speed with the slider", function()
+	local e = stage(true, { Tempo_Key = 150, CueMap_Key = "10.00 drop" })
+	local dance = DancePlay.new(e.env)
+	dance.follow(e.track, "Hakken")
+	eq(e.track.speed, 1.5, "speed")
+	eq(e.track.TimePosition, 30, "on the beat")
+	e.setSlider(0.5)
+	eq(e.track.speed, 0.75, "speed with the slider")
+	e.setClub(false)
+	eq(e.track.speed, 1, "speed outside the club")
+end)
+
+test("follow with no tempo attribute leaves the speed at the slider's and the position where it is", function()
+	local e = stage(true, { CueMap_Key = "10.00 drop" })
+	local dance = DancePlay.new(e.env)
+	dance.follow(e.track, "Hakken")
+	eq(e.track.speed, 1, "speed")
+	eq(e.track.TimePosition, 0, "position")
+end)
+
+test("a pair's start outside the club comes from the server clock", function()
+	local e = stage(false, {})
+	local dance = DancePlay.new(e.env)
+	dance.follow(e.track, "Jumpstyle", { startedAt = 200 })
+	eq(e.track.speed, 1, "speed")
+	eq(e.track.TimePosition, 1, "five seconds in on a two second loop")
+	local f = stage(false, {})
+	DancePlay.new(f.env).follow(f.track, "Jumpstyle", { position = 0.5 })
+	eq(f.track.TimePosition, 0.5, "a given position")
+end)
+
+test("a pair's dance ignores the slider, in the club and when it changes; solo it follows it again", function()
+	local e = stage(true, { Tempo_Key = 150, CueMap_Key = "10.00 drop" })
+	local dance = DancePlay.new(e.env)
+	e.setSlider(0.5)
+	dance.follow(e.track, "Jumpstyle", { startedAt = 200 })
+	eq(e.track.speed, 1.5, "the pair's speed is the tempo's alone")
+	eq(e.track.TimePosition, 30, "on the beat")
+	e.setSlider(2)
+	eq(e.track.speed, 1.5, "unmoved by the slider")
+	dance.follow(e.track, "Jumpstyle", nil)
+	eq(e.track.speed, 3, "solo, the slider applies")
+end)
+
+print(string.format("\n%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, "; "), 0)
+end

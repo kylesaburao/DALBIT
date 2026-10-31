@@ -664,12 +664,106 @@ test("the emote groups are unique, each used, and no page holds more than MaxSli
 	end
 end)
 
-test("no emote is listed twice, by animation or default name", function()
+test("no emote is listed twice, by animation or default name (the pair entry is its own)", function()
 	local seen = {}
 	for _, e in Kit.Emotes.List do
-		local key = e.anim or e.emote
+		local key = (e.anim or e.emote) .. (if e.pair then "+" .. e.pair else "")
 		truthy(not seen[key], key .. " is listed twice")
 		seen[key] = true
+	end
+end)
+
+test("the HARD and CLUB pages hold the new dances, each at most MaxSlices, labels short", function()
+	local E = Kit.Emotes
+	local pages = {}
+	for _, e in E.List do
+		pages[e.group] = pages[e.group] or {}
+		table.insert(pages[e.group], e)
+	end
+	local function anims(group)
+		local names = {}
+		for _, e in pages[group] do
+			table.insert(names, e.anim .. (if e.pair then "+" .. e.pair else ""))
+		end
+		return table.concat(names, ",")
+	end
+	eq(anims("Hard"), "Hakken,Jumpstyle,Jumpstyle+JumpstyleMirror,RunningMan,TStep,Stomp", "the Hard page")
+	eq(anims("Club"), "Jacking,CuttingShapes,BerlinSway,Glowsticks", "the Club page")
+	eq(anims("Dances"), "Bounce,TwoStep,ArmSway,FistPump,Shuffle,Jump,Spin,HandsUpWave", "the Dances page stays")
+	local order = {}
+	for _, g in E.Groups do
+		table.insert(order, g.key)
+	end
+	truthy(table.find(order, "Hard") and table.find(order, "Club"), "the pages are in Groups")
+	for _, e in E.List do
+		-- the tests' own: the longest chip label the existing pages carry ("Hands up", "Jumpstyle" and "Jump pair" now)
+		truthy(#e.name <= 10, e.name .. " is long for a chip")
+	end
+end)
+
+test("exactly one pair entry, a Hard page dance whose partner half is its own anim key and never listed alone", function()
+	local pairs_ = 0
+	for _, e in Kit.Emotes.List do
+		if e.pair then
+			pairs_ += 1
+			eq(e.group, "Hard", "pair group")
+			truthy(e.anim and e.loop, "the pair dances a looped anim")
+			truthy(N.Anim[e.pair] ~= nil, "partner half " .. e.pair .. " is not in Kit.Npc.Anim")
+			for _, other in Kit.Emotes.List do
+				truthy(other.anim ~= e.pair, e.pair .. " is listed alone")
+			end
+		end
+	end
+	eq(pairs_, 1, "pair entries")
+end)
+
+test("the dance groups, sticks dance and the pair's numbers are real and consistent", function()
+	local E = Kit.Emotes
+	local groups, sticks = {}, false
+	for _, g in E.Groups do
+		groups[g.key] = true
+	end
+	for _, key in string.split(E.DanceGroups, ",") do
+		truthy(groups[key], "DanceGroups names the unknown group " .. key)
+	end
+	for _, e in E.List do
+		if e.anim == E.Sticks then
+			sticks = true
+			truthy(table.find(string.split(E.DanceGroups, ","), e.group), "the sticks dance is not in a dance group")
+		end
+	end
+	truthy(sticks, "no List entry dances " .. E.Sticks)
+	truthy(E.PairRange > 0 and E.PairSlack >= 0 and E.PairGap > 0, "the pair's distances")
+	truthy(E.PairGap < E.PairRange, "the joiner is set inside the prompt's range")
+	eq(E.SpeedDefault, CL.Client.SliderDefault, "SpeedDefault is the slider's")
+	truthy(E.PairActionText == string.upper(E.PairActionText) and E.PairObjectText == string.upper(E.PairObjectText), "prompt text upper case")
+	truthy(not string.find(E.PairActionText .. E.PairObjectText, "\194\183", 1, true), "no middle dot")
+end)
+
+test("the DANCE disc's sets are ClubLife's move sets, in order, and the tempo attributes are ClubLife's", function()
+	local E = Kit.Emotes
+	local seen = {}
+	for _, set in string.split(E.HudSets, ",") do
+		-- once ClubLife publishes a set's moves, they are the comma-joined attribute
+		local moves = CL.Client[E.MovesPrefix .. set]
+		if moves then
+			eq(moves, table.concat(CL.Moves[set], ","), set .. "'s attribute")
+			for _, name in CL.Moves[set] do
+				local listed = false
+				for _, e in Kit.Emotes.List do
+					listed = listed or (e.anim == name and e.pair == nil)
+				end
+				truthy(listed, name .. " (set " .. set .. ") is not a wheel dance")
+				truthy(not seen[name], name .. " is in two sets")
+				seen[name] = true
+			end
+		end
+	end
+	for _, key in Kit.Sound.Playlists.Eclipse do
+		truthy(CL.Client[E.CueMapPrefix .. key] ~= nil, "no cue map attribute for " .. key)
+		if CL.Tempo and CL.Tempo[key] then
+			eq(CL.Client[E.TempoPrefix .. key], CL.Tempo[key], key .. "'s tempo attribute")
+		end
 	end
 end)
 

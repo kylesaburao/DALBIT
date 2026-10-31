@@ -20,6 +20,14 @@
 -- same way (Humanoid:PlayEmote only knows the HumanoidDescription's emotes, so the default ones are not played by it).
 -- One emote at a time. It ends when the character's
 -- flat root speed is over StopSpeed, when its Humanoid enters a StopStates state, when it finishes, or at respawn.
+-- Dances. A dance (a slice of a DanceGroups group) plays as ReplicatedStorage.DalbitPlayer.DancePlay says: in ECLIPSE at
+-- the playing track's tempo times the DANCE disc's speed slider, started on the beat. The wheel tells the server which
+-- dance it plays (the Playing remote on the Emotes Configuration) and when it ends, so the server can show a Glowsticks
+-- dancer's sticks to everyone and run the paired Jumpstyle (Emotes.server): the pair slice dances the first half; when a
+-- player joins, the server sets the second in front, and both start on the server's clock (Start), the joiner on the
+-- partner half; when the other leaves, the server says Solo and the player swaps to the first half; Stop is the server
+-- ending the dance. The pair's JOIN prompt on the player's own character is drawn by the others only (its Style is Custom
+-- here, which draws nothing).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.EmoteWheel. Mirror of studio/player/client/EmoteWheel.client.luau
 -- in the project folder.
 local HttpService = game:GetService("HttpService")
@@ -35,6 +43,9 @@ local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
 local Wheel = require(folder:WaitForChild("Wheel"))
 local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
 local HudText = require(folder:WaitForChild("HudText"))
+local DancePlay = require(folder:WaitForChild("DancePlay"))
+local DanceTempo = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("DanceTempo"))
+local life = ReplicatedStorage:WaitForChild("ClubLife")
 
 local function cfg(name: string): any
 	return emotes:GetAttribute(name)
@@ -46,6 +57,7 @@ end
 -- ---------------------------------------------------------------- the pages
 -- one page per group that has slices, in the Groups' order
 local pages = {}
+local pairSlice = nil -- the pair slice, if it is uploaded
 do
 	local list = HttpService:JSONDecode(cfg("List"))
 	for _, group in HttpService:JSONDecode(cfg("Groups")) do
@@ -53,6 +65,9 @@ do
 		for _, slice in list do
 			if slice.group == group.key then
 				table.insert(slices, slice)
+			end
+			if slice.pair then
+				pairSlice = slice
 			end
 		end
 		if #slices > 0 then
@@ -225,7 +240,10 @@ local pageIndex = 1
 local page = pages[1]
 local hovered: number? = nil
 local playing = nil -- the slice playing, or nil
+local mirrored = false -- whether it plays the partner half
 local current: AnimationTrack? = nil -- its track
+local following: DancePlay.Handle? = nil -- the tempo's hold on it, for a dance
+local reported = false -- whether the server has been told of the dance playing
 local humanoid: Humanoid? = nil
 local animator: Animator? = nil
 local root: BasePart? = nil
@@ -238,21 +256,38 @@ local function refresh()
 	end
 end
 
-local function stopEmote()
+local playingRemote = emotes:WaitForChild(cfg("RemotePlaying")) :: RemoteEvent
+
+-- tells the server the dance now playing (a slice, with whether it is the pair) or that none is
+local function report(slice, pair: boolean)
+	reported = slice ~= nil
+	playingRemote:FireServer(slice and slice.key, pair)
+end
+
+-- ends the emote; quiet when the server asked for it or is changing it itself, so nothing is reported back
+local function stopEmote(quiet: boolean?)
 	local track = current
-	current, playing = nil, nil
+	current, playing, mirrored = nil, nil, false
+	if following then
+		following.stop()
+		following = nil
+	end
 	if track then
 		track:Stop(FADE)
+	end
+	if reported and not quiet then
+		report(nil, false)
 	end
 	refresh()
 end
 
--- the Animation a slice plays: a custom emote's (a Kit.Npc.Anim id), or a default emote's, one of the Animation children
--- of the StringValue named for it in the character's Animate script (none, or no Animate script: nil)
-local function animationOf(slice, character: Model): Animation?
+-- the Animation a slice plays: a custom emote's (a Kit.Npc.Anim id; the pair's partner half when mirror), or a default
+-- emote's, one of the Animation children of the StringValue named for it in the character's Animate script (none, or no
+-- Animate script: nil)
+local function animationOf(slice, character: Model, mirror: boolean): Animation?
 	if slice.id then
 		local animation = Instance.new("Animation")
-		animation.AnimationId = "rbxassetid://" .. slice.id
+		animation.AnimationId = "rbxassetid://" .. (if mirror then slice.pairId else slice.id)
 		return animation
 	end
 	local animate = character:FindFirstChild("Animate")
@@ -269,8 +304,8 @@ local function animationOf(slice, character: Model): Animation?
 end
 
 -- the track a slice plays on, loaded on first use (once per animation id) and looped as the List says
-local function trackOf(slice, character: Model, loader: Animator): AnimationTrack?
-	local animation = animationOf(slice, character)
+local function trackOf(slice, character: Model, loader: Animator, mirror: boolean): AnimationTrack?
+	local animation = animationOf(slice, character, mirror)
 	if not animation then
 		return nil
 	end
@@ -286,8 +321,28 @@ end
 
 local latest = nil -- the newest play call's token: an older call that yielded (LoadAnimation) in between gives up
 
-local function play(slice)
+local dance = DancePlay.new({
+	tempo = DanceTempo,
+	life = life,
+	player = player,
+	music = DancePlay.musicOf(),
+	inClub = function()
+		return player:GetAttribute(DANCE_SHOWN) == true
+	end,
+	clubChanged = player:GetAttributeChangedSignal(DANCE_SHOWN),
+	now = function()
+		return workspace:GetServerTimeNow()
+	end,
+	speedAttribute = cfg("SpeedAttribute"),
+	speedDefault = cfg("SpeedDefault"),
+	tempoPrefix = cfg("TempoPrefix"),
+	cuePrefix = cfg("CueMapPrefix"),
+})
+
+-- plays a slice (the pair's partner half when mirror; sync: where a pair's dance starts, DancePlay.Sync)
+local function play(slice, mirror: boolean?, sync: DancePlay.Sync?)
 	stopEmote()
+	local half = mirror == true
 	local who, loader = humanoid, animator
 	local character = who and who.Parent
 	-- no emote while seated, jumping, falling or dead: the states that end one
@@ -296,20 +351,81 @@ local function play(slice)
 	end
 	local token = {}
 	latest = token
-	local track = trackOf(slice, character, loader)
+	local track = trackOf(slice, character, loader, half)
 	if not track or latest ~= token or humanoid ~= who then
 		return
 	end
 	track:Play(FADE)
-	current, playing = track, slice
+	current, playing, mirrored = track, slice, half
+	if slice.dance then
+		following = dance.follow(track, if half then slice.pair else slice.key, sync)
+	end
 	track.Stopped:Once(function()
 		if current == track then
-			current, playing = nil, nil
-			refresh()
+			stopEmote()
 		end
 	end)
 	refresh()
 end
+
+-- a pick on the wheel: plays it and tells the server the dance (and that it offers the pair)
+local function pick(slice)
+	play(slice)
+	if playing == slice and slice.dance then
+		report(slice, slice.pair ~= nil)
+	end
+end
+
+-- the server's call to play a half of the pair: the server already has this player's dance, so nothing is reported,
+-- except when it cannot be played here
+local function replay(slice, mirror: boolean, sync: DancePlay.Sync?)
+	stopEmote(true)
+	reported = false
+	play(slice, mirror, sync)
+	if playing == slice then
+		reported = true
+	else
+		playingRemote:FireServer(nil, false)
+	end
+end
+
+local remotes = {}
+for _, name in { cfg("RemoteStart"), cfg("RemoteSolo"), cfg("RemoteStop") } do
+	remotes[name] = emotes:WaitForChild(name) :: RemoteEvent
+end
+-- the pair began: the joiner (mirror) plays the partner half; the picker, already dancing, is set to the start
+remotes[cfg("RemoteStart")].OnClientEvent:Connect(function(mirror: boolean, startedAt: number)
+	if not pairSlice then
+		return
+	end
+	if mirror then
+		task.spawn(replay, pairSlice, true, { startedAt = startedAt })
+	elseif playing == pairSlice and current then
+		if following then
+			following.stop()
+		end
+		following = dance.follow(current, pairSlice.key, { startedAt = startedAt })
+	end
+end)
+-- the other left: the partner half swaps to the first, from where it is; the first carries on under the slider again
+remotes[cfg("RemoteSolo")].OnClientEvent:Connect(function()
+	if not (pairSlice and playing == pairSlice and current) then
+		return
+	end
+	if mirrored then
+		task.spawn(replay, pairSlice, false, { position = current.TimePosition })
+	else
+		-- the picker carries on: its speed is the slider's again
+		if following then
+			following.stop()
+		end
+		following = dance.follow(current, pairSlice.key, nil)
+	end
+end)
+remotes[cfg("RemoteStop")].OnClientEvent:Connect(function()
+	reported = false
+	stopEmote(true)
+end)
 
 local function unbind()
 	latest = nil
@@ -328,6 +444,16 @@ local function bind(character: Model)
 	animator = who:WaitForChild("Animator") :: Animator
 	root = character:WaitForChild("HumanoidRootPart") :: BasePart
 	humanoid = who
+	-- the pair's JOIN prompt on this character is for the others
+	local function hideOwn(inst: Instance)
+		if inst:IsA("ProximityPrompt") and inst.Name == cfg("PairPromptName") then
+			inst.Style = Enum.ProximityPromptStyle.Custom
+		end
+	end
+	for _, d in character:GetDescendants() do
+		hideOwn(d)
+	end
+	table.insert(connections, character.DescendantAdded:Connect(hideOwn))
 	table.insert(connections, who.StateChanged:Connect(function(_, state)
 		if STOP_STATES[state] then
 			stopEmote()
@@ -419,7 +545,7 @@ sheet.InputBegan:Connect(function(input)
 		if slice == playing then
 			stopEmote()
 		else
-			task.spawn(play, slice)
+			task.spawn(pick, slice)
 		end
 	end
 end)
