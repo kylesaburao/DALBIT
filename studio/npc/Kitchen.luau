@@ -42,6 +42,7 @@
 --                                   -- delivers them, served now, no job posted, nothing kept
 --   Kitchen.loaded(k, id, now)      -- the runner's load has ended: the car takes the tray (InLift); update does this
 --                                   -- itself when it sees the Lift job done
+--   Kitchen.boarded(k, id, now)     -- the service car has the tray on its rack: the ride timer starts again from now
 --   Kitchen.arrive(k, id, now)      -- the service car reports the tray at the pickup on 150: Arrived, its Carry posted.
 --                                   -- With no report the ride timer arrives it after cfg.LiftRide + cfg.LiftMargin
 --   Kitchen.update(k, now)          -- moves the tickets on by their finished jobs and timers, releases Held orders;
@@ -268,6 +269,16 @@ function Kitchen.loaded(k: Kitchen, id: number, now: number): boolean
 	t.job = nil
 	t.arriveAt = now + k.cfg.LiftRide[t.floor :: string] + k.cfg.LiftMargin
 	t.state = stateOf(t)
+	return true
+end
+
+-- The service car took the tray only now (it had to come for it): the ride is timed from here. True when riding.
+function Kitchen.boarded(k: Kitchen, id: number, now: number): boolean
+	local t = Kitchen.get(k, id)
+	if not t or t.stage ~= "ride" then
+		return false
+	end
+	t.arriveAt = now + k.cfg.LiftRide[t.floor :: string] + k.cfg.LiftMargin
 	return true
 end
 
