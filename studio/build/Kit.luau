@@ -10910,7 +10910,7 @@ do
 	-- places and the terrace's, numbered on in turn by Build.Dining), 8 the widest figure in LabelFont
 	V.TableSample = string.format(V.TableFormat, "88")
 	assert(Kit.Atmosphere.Banner.Top == Kit.Display.ScreenMargin, "Kit.Work.Client: the banner's top moved off the margin")
-
+end
 
 -- ======================================================================================================
 -- Party seating and private-room booking (brief 29; 6c-design decisions 32-33, the user's): the host desk's TABLE FOR N
