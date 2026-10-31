@@ -5081,7 +5081,7 @@ Kit.ClubLife.Cues = {
 	EclipseIndustrialHeartbeat = "14.55 drop, 72.00 break, 102.95 drop, 117.50 break, 124.60 drop, 151.60 break, 155.30 drop, 241.90 drop, 299.65 break",
 	EclipseGravityPulse = "18.70 break, 26.35 drop, 37.15 break, 52.75 drop, 76.05 break, 79.40 drop",
 	EclipseDarkMatter = "25.85 drop, 38.40 break, 51.45 drop, 73.65 break, 77.05 drop, 96.05 break, 115.45 drop, 137.65 break, 141.10 drop, 153.65 break, 228.75 break, 230.65 drop, 248.25 break",
-	EclipseAcidWasteland = "13.80 drop, 104.65 break, 114.70 drop, 129.80 break, 131.80 drop, 191.20 break",
+	EclipseAcidWasteland = "13.80 drop, 27.75 burst, 41.70 burst, 55.70 burst, 69.65 burst, 83.60 burst, 97.55 burst, 104.65 break, 114.70 drop, 129.80 break, 131.80 drop, 145.60 burst, 159.45 burst, 173.25 burst, 187.10 burst, 191.20 break",
 	EclipseHardstyle = "8.30 break, 9.90 drop, 22.50 break, 29.00 drop, 41.45 break, 54.45 drop, 78.35 break, 92.60 drop, 118.10 break",
 }
 for key in Kit.ClubLife.Cues do
