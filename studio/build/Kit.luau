@@ -5478,6 +5478,8 @@ Kit.ClubLife.Rave = {
 			FlashEvery = 2,       -- the heads and strobes flash every this many beats from a drop...
 			FlashBeats = 16,      -- ...through this many beats of it: 4 bars
 			RampDoublings = 2,    -- times the build's chase doubles its speed on the way into the drop
+			FlashBoost = 1.15,    -- the heads' and strobes' beat flashes (RaveRig's, not a drop's own) at this many times
+			                      -- their flash brightness: slightly brighter for hard music (the user)
 		},
 		Event = {
 			LaserWidth = 2,
@@ -5493,6 +5495,7 @@ Kit.ClubLife.Rave = {
 			FlashEvery = 1,       -- every beat (FLASH_MAX_RATE still caps it)
 			FlashBeats = 32,      -- a whole phrase
 			RampDoublings = 2,
+			FlashBoost = 1.3,     -- over Rave's
 		},
 	},
 	-- HaloShow's values (the overhead loop's patterns): its shared ones, and Levels as above
@@ -5518,8 +5521,8 @@ Kit.ClubLife.Rave = {
 				Lift = 0.5,       -- a crest lifts the swell this share of the way to full
 				Floor = 0.35,     -- a trough's glow, a share of the swell: the loop never goes dark between lobes
 				MaskFloor = 0.5,  -- an unlit segment of the phrase's pattern glows at this share of its chase
-				Pump = 0.15,      -- a drop's beat pump, of the way to full: a gentle kick
-				Flash = 0.7,      -- a drop's flash, of the way to full: under a peak's
+				Pump = 0.2,       -- a drop's beat pump, of the way to full: a firm kick, under Event's
+				Flash = 0.8,      -- a drop's flash, of the way to full: under a peak's and Event's
 				FlashDecay = 1,   -- beats, a drop's flash's time constant: gone in about a bar
 				Ember = 0.15,     -- a break's ember at its crest, a share of the swell: barely there
 			},
@@ -5545,7 +5548,9 @@ do
 		assert(D.LASER_FAN / 2 + D.LASER_SWEEP * L.SweepScale < 90,
 			"Kit.ClubLife.Rave.Levels." .. level .. ".SweepScale: the sweep turns a beam past a quarter turn")
 		assert(L.LaserT >= 0 and L.LaserT < D.LASER_T, "Kit.ClubLife.Rave.Levels." .. level .. ".LaserT: not stronger")
+		assert(L.FlashBoost >= 1, "Kit.ClubLife.Rave.Levels." .. level .. ".FlashBoost: dimmer than a flash")
 	end
+	assert(R.Levels.Event.FlashBoost >= R.Levels.Rave.FlashBoost, "Kit.ClubLife.Rave.Levels: Event's FlashBoost under Rave's")
 	-- the published attributes: plain values as they are, the hard tracks comma-joined
 	local function publish(prefix, t)
 		for name, value in t do

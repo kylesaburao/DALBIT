@@ -39,7 +39,7 @@ ClubRave.PREFIX = "Rave_"
 -- the values every level carries (Kit.ClubLife.Rave.Levels) and the shared ones (Kit.ClubLife.Rave)
 ClubRave.LEVEL_KEYS = {
 	"LaserWidth", "LaserT", "LaserBrightness", "SweepScale", "SweepBeats", "TiltBeats", "ChaseSteps", "PulseBeats",
-	"LowFireBeats", "DropFanBeats", "FlashEvery", "FlashBeats", "RampDoublings",
+	"LowFireBeats", "DropFanBeats", "FlashEvery", "FlashBeats", "RampDoublings", "FlashBoost",
 }
 ClubRave.SHARED_KEYS = {
 	"Hard", "Own", "Yield", "Flash", "PhraseBeats", "RampBeats", "HookWait", "OnsetSlowest", "NominalBeat",

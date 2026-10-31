@@ -387,15 +387,17 @@ RunService.RenderStepped:Connect(function(dt)
 	-- The rave (README "ECLIPSE rave"): while ReplicatedStorage.DalbitClub.RaveRig asks for the rig (the rig attribute
 	-- ClubLife's Rave_Own names, set on this client only), this script leaves the lasers, the halo's glow and the corona
 	-- to it and answers on the rig attribute Rave_Yield names; the heads and strobes flash, as on a drop (within
-	-- FlashMaxRate), while RaveRig sets the one Rave_Flash names: a beat flash that the cap holds back is left out, so the
-	-- heads never go dark for it. Unasked, every line below runs as without this block.
+	-- FlashMaxRate), while RaveRig sets the one Rave_Flash names to its level's FlashBoost: a beat flash that the cap holds
+	-- back is left out, so the heads never go dark for it, and the flashes it starts (not a drop's or the Strobe cue's)
+	-- light the heads and strobes FlashBoost times as bright. Unasked, every line below runs as without this block.
 	local ownName, yieldName = life and life:GetAttribute("Rave_Own"), life and life:GetAttribute("Rave_Yield")
 	local flashName = life and life:GetAttribute("Rave_Flash")
 	local raving = ownName ~= nil and rig:GetAttribute(ownName) == true
 	if yieldName and (rig:GetAttribute(yieldName) == true) ~= raving then
 		rig:SetAttribute(yieldName, raving)
 	end
-	local raveFlash = raving and flashName ~= nil and rig:GetAttribute(flashName) == true
+	local boostAt = raving and flashName ~= nil and rig:GetAttribute(flashName)
+	local raveFlash = type(boostAt) == "number"
 	-- ---- rave hook (end) ----
 	local holdDrops, holdPeaks = false, false
 	if music and music:GetAttribute("PausedAt") ~= nil then
@@ -443,7 +445,9 @@ RunService.RenderStepped:Connect(function(dt)
 	-- the burst: a drop (or a mapped drop's rise), or a peak (the lasers fire on it)
 	local burst = clock < dropUntil or clock < peakUntil or clock < rampUntil
 	local down = cue == "Strobe" or (cue == "Music" and clock < dropUntil)
+	local ownDown = down -- rave hook
 	down = down or raveFlash and (clock - lastFlash >= flashGap or clock - lastFlash < flashOn) -- rave hook
+	local raveBoost = raveFlash and not ownDown and boostAt or 1 -- rave hook
 	-- the flashes: none with reduce motion on, the heads holding their wash instead
 	local strobing = down and not calm
 	if strobing and clock - lastFlash >= flashGap then
@@ -499,6 +503,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local ease = 1 - math.exp(-dt / headEase)
 	table.clear(parts)
 	table.clear(frames)
+	local headFlash = headFlash * raveBoost -- rave hook
 	for i, e in heads do
 		if not hold then
 			-- the heads keep scanning through a drop and under "Strobe": they flash where they are
@@ -614,6 +619,7 @@ RunService.RenderStepped:Connect(function(dt)
 			q[2].Color = washColor
 		end
 	end
+	local strobeBright = strobeBright * raveBoost -- rave hook
 	-- the strobes; with reduce motion on, dark, and under "Strobe" a steady glow at ClubLife's CalmFlash
 	local glowing = calm and cue == "Strobe" and life and life:GetAttribute("CalmFlash") or 0
 	for _, s in strobes do

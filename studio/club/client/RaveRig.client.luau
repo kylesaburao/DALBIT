@@ -9,8 +9,8 @@
 -- Ownership: at Rave and Event it sets the rig attribute ClubLife's Rave_Own names (on this client only); a ClubRig
 -- with the rave hook then leaves the lasers, the halo's glow and the corona to this script and answers on the one
 -- Rave_Yield names, and only then does this script write them ("own"), so the two never write one property in the same
--- frame; it flashes the heads and strobes by setting the one Rave_Flash names for FlashOn seconds on each flash beat
--- (ClubRig keeps FlashMaxRate). With no answer after Rave_HookWait seconds (a ClubRig without the hook) it writes the
+-- frame; it flashes the heads and strobes by setting the one Rave_Flash names to the level's FlashBoost for FlashOn
+-- seconds on each flash beat (ClubRig keeps FlashMaxRate and lights those flashes FlashBoost times as bright). With no answer after Rave_HookWait seconds (a ClubRig without the hook) it writes the
 -- lasers and the loop after ClubRig each frame instead ("over"): deferred from its RenderStepped handler, so they run
 -- once every RenderStepped handler has, before the frame renders; no beat flashes then. Back at Normal it puts the
 -- beams' widths and transparency back as built and stops asking; ClubRig takes them again on its next frame.
@@ -351,7 +351,8 @@ RunService.RenderStepped:Connect(function(dt)
 			flashUntil = clock + cache.flashOn
 		end
 		flashKey, flashDrop = state.flashKey, sec.dropAt
-		local on = clock < flashUntil
+		-- the flag carries the level's FlashBoost while on (false while off)
+		local on = clock < flashUntil and state.L.FlashBoost
 		if on ~= flashing then
 			flashing = on
 			rig:SetAttribute(P.Flash, on)
