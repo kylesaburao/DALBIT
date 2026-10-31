@@ -556,7 +556,7 @@ request.OnServerEvent:Connect(function(player, action, a, b)
 		if ts and ProfileRules.gift(s.session, ts.session, a, player.DisplayName, t, R) then
 			changed(player, s)
 			changed(target, ts)
-			toast(target, string.format(K.GiftToast, string.upper(player.DisplayName)))
+			toast(target, string.format(K.GiftToast, player.DisplayName))
 		end
 	elseif action == "Equip" and type(a) == "string" and (b == nil or type(b) == "string") then
 		if ProfileRules.equip(s.session, a, b, t, R, isStaff(player)) then
