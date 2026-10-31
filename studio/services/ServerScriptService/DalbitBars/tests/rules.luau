@@ -1,12 +1,16 @@
--- Offline tests for the bars' pure rules (BarRules, phase 6b2, decisions 19, 24, 34, 73) with the real Kit.Bars and
--- Kit.Food.Table, and a stand-in for the downward cast: plan tops as rects at heights. Run from the repo root with
--- studio/services/ServerScriptService/DalbitBars/tests/run.sh (it makes the stubbed Kit copy first). It prints one line
--- per test and ends with the totals; it exits with an error when a test fails.
+-- Offline tests for the bars' pure rules (BarRules, phase 6b2, decisions 19, 24, 34, 73) with the real Kit.Bars,
+-- Kit.Food.Table, MenuData and builder2's FoodRules.layPieces, and a stand-in for the downward cast: plan tops as rects
+-- at heights. Run from the repo root with studio/services/ServerScriptService/DalbitBars/tests/run.sh (it makes the
+-- stubbed Kit copy first). It prints one line per test and ends with the totals; it exits with an error when a test
+-- fails.
 local Kit = require("../../../../npc/tests/.kitcheck/Kit")
 local BarRules = require("../BarRules")
+local FoodRules = require("../../DalbitFood/FoodRules")
+local MenuData = require("../../../ReplicatedStorage/DalbitFood/MenuData")
 
 local B, T, Plan = Kit.Bars, Kit.Food.Table, Kit.Plan
 local L, TW, C = B.Lay, B.Tower, B.Coupe
+local A = Kit.Food.Detail.Attr
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -64,35 +68,58 @@ local footRail = { counter[1], counter[4], counter[3], counter[4] + 0.2, zL + Pl
 local seatTop = { stoolX - 0.8, stool.y - 0.8, stoolX + 0.8, stool.y + 0.8, stool.z }
 
 -- ---------------------------------------------------------------- tests
-test("items: a drink's glasses with a bottle per GlassesPerBottle, a dessert's plate, a stew's pot; the tower apart", function()
-	local lines = {
-		{ item = "Soju", class = "Drink", n = 3 },
-		{ item = "Hotteok", class = "Dessert", n = 1 },
-		{ item = "KimchiJjigae", class = "Stew", n = 1 },
-		{ item = TW.Item, class = "Drink", n = 1 },
-		{ item = "Samgyeopsal", class = "MeatThick", n = 1 },
-	}
-	local pieces, towers = BarRules.items(lines, T, L, TW.Item)
-	eq(towers, 1, "the tower counted apart")
-	local count = {}
-	for _, p in pieces do
-		count[p.recipe] = (count[p.recipe] or 0) + 1
+-- a player's one-item tray as FoodBus.Delivered gives it: the basket and its kitchen classes
+local function trayFor(basket)
+	return { items = FoodRules.classes(basket, MenuData.items, T), payload = { basket = basket } }
+end
+local function noPick(): string
+	error("a player's tray picks no cut")
+end
+
+test("trayOf: the champagne tower comes out of the basket and is counted; the rest lays by FoodRules.layPieces", function()
+	local drink
+	for _, item in MenuData.items do
+		if item.key ~= TW.Item and T.KitchenClass[item.class] == "Drink" then
+			drink = item.key
+			break
+		end
 	end
-	eq(count[L.Bottle.recipe], math.ceil(3 / T.GlassesPerBottle), "bottles")
-	eq(count[L.Recipes.Drink.recipe], 3, "glasses")
-	eq(count[L.Recipes.Plate.recipe], 1, "the dessert's plate")
-	eq(count[L.Recipes.Stew.recipe], 1, "the stew's pot")
-	eq(#pieces, math.ceil(3 / T.GlassesPerBottle) + 3 + 2, "no raw meat, nothing more")
-	eq(pieces[1].recipe, L.Bottle.recipe, "a drink's bottle before its glasses")
-	eq(pieces[1].kind, L.Bottle.kind, "the bottle's FoodKind")
-	truthy(pieces[2].fill, "a glass is laid full")
+	truthy(drink, "a drink on the menu")
+	local tray = trayFor({ [TW.Item] = 1, [drink :: string] = 3 })
+	local rest, towers = BarRules.trayOf(tray, TW.Item)
+	eq(towers, 1, "the tower counted apart")
+	eq(tray.payload.basket[TW.Item], 1, "the delivered tray untouched")
+	eq(rest.payload.basket[TW.Item], nil, "no tower in the basket laid")
+	local pieces, refill, unknown = FoodRules.layPieces(rest, MenuData.items, Kit, false, noPick)
+	eq(#unknown, 0, "every item has its rule")
+	eq(refill, false, "no refill")
+	eq(#pieces, math.ceil(3 / T.GlassesPerBottle) + 3, "the drink's bottle and glasses, nothing for the tower")
+	for _, piece in pieces do
+		eq(piece.attrs[A.FoodItem], drink, "each piece names its item")
+		truthy(piece.attrs[A.FoodKind], "each piece has its FoodKind")
+	end
 end)
 
-test("items: an NPC party's tray lists its kitchen classes", function()
-	local pieces, towers = BarRules.items({ { item = "Drink", class = "Drink", n = 2 } }, T, L, TW.Item)
+test("trayOf: a tray with no tower is laid as it came; an NPC party's tray (no basket) brings none", function()
+	local tray = trayFor({})
+	local rest, towers = BarRules.trayOf(tray, TW.Item)
+	eq(rest, tray, "the same tray")
 	eq(towers, 0, "no tower")
-	eq(#pieces, math.ceil(2 / T.GlassesPerBottle) + 2, "a bottle and two glasses")
-	eq(pieces[#pieces].item, "Drink", "its item the class")
+	local party = { items = { Drink = 2 } }
+	rest, towers = BarRules.trayOf(party, TW.Item)
+	eq(rest, party, "the party's tray")
+	eq(towers, 0, "a party's tray brings no tower")
+end)
+
+test("layPieces: every menu item but the tower has a laying rule at a seat (a refill only refills)", function()
+	for _, item in MenuData.items do
+		if item.key ~= TW.Item then
+			local _, refill, unknown = FoodRules.layPieces(trayFor({ [item.key] = 1 }), MenuData.items, Kit, false,
+				noPick)
+			eq(#unknown, 0, item.key .. " has a rule")
+			eq(refill, item.refill == true, item.key .. "'s refill")
+		end
+	end
 end)
 
 test("top: at a bar stool, the counter (not the foot rail, not the stool's own seat)", function()

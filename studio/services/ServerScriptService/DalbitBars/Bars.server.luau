@@ -1,11 +1,13 @@
 -- Delivery at a tablet place's seat and the champagne tower (phase 6b2, decisions 19, 24, 34, 73; brief 23 items 3 and
 -- 5; Kit.Bars). builder2's food runtime lays a delivered tray only at a grill; a tray for a tablet place's key (the
 -- three lower bars, the cart, the jeongja: Tables.placeOf) is laid here, at its seat (FoodBus.Delivered's seat, else
--- the owner's SeatPart when it is one of the place's): each item as BarRules.items lists it, a TableItems entry under
--- Workspace.DalbitFood/Tables/<key> (its Centre the tablet place's Attachment) at a place BarRules.spots finds on the top
--- in front of the seat (a ray cast straight down, past everything that does not collide and every character), each
--- entry naming its seat; where the seat has no top, beside the place's tablet (BarRules.beside). So Eat's pick, sip, pour
--- and toast reach them as they do a grill table's. An NPC party's tray (no seat, no owner) is not laid.
+-- the owner's SeatPart when it is one of the place's): each piece of builder2's FoodRules.layPieces (the house's one
+-- rule of what a tray lays; its attrs and a Seed) a TableItems entry under Workspace.DalbitFood/Tables/<key> (a folder
+-- with no Centre and no Floor, TableItems.table's, so each client judges every entry by its own Pivot) at a place
+-- BarRules.spots finds on the top in front of the seat (a ray cast straight down, past everything that does not collide
+-- and every character), spaced by FoodModels.footprint, each entry naming its seat; where the seat has no top, beside
+-- the place's tablet (BarRules.beside). So Eat's pick, sip, pour and toast reach them as they do a grill table's. An item
+-- with no laying rule is warned about, as Food does. An NPC party's tray (no seat, no owner) is not laid.
 -- The DALBIT CHAMPAGNE TOWER (Kit.Bars.Tower.Item) is laid apart: Tower's runner stands it at the seat's VIP booth (the
 -- Model above the seat holding a Tower.PlaceName Attachment), or at the seat's place on its top elsewhere, with the POUR
 -- prompt for the Player who ordered it (tagged, its owner's UserId on it; TowerClient shows it to that player alone).
@@ -28,7 +30,7 @@ local BarModels = require(here:WaitForChild("BarModels"))
 local Tower = require(here:WaitForChild("Tower"))
 local CelebHeld = require(ServerScriptService:WaitForChild("DalbitCeleb"):WaitForChild("CelebHeld"))
 
-local B, E, T = Kit.Bars, Kit.Food.Eat, Kit.Food.Table
+local B, E = Kit.Bars, Kit.Food.Eat
 local L, TW = B.Lay, B.Tower
 local A = Kit.Food.Detail.Attr
 
@@ -149,44 +151,13 @@ local function takenOf(folder: Instance)
 	return out
 end
 
-local function menuItem(key: string)
-	for _, item in MenuServer.items do
-		if item.key == key then
-			return item
-		end
-	end
-	return nil
-end
+-- a laid piece's Seed (the client's build of it): any whole number does, as Food's; the range is only a wide one
+local rng = Random.new()
+local SEEDS = 1e6
 
--- the tray's lines for BarRules.items: a player's basket in its menu items, a party's in its classes
-local function linesOf(tray)
-	local lines = {}
-	local payload = tray.payload
-	if type(payload) == "table" and type(payload.basket) == "table" then
-		for key, n in FoodRules.basketOf(payload.basket, MenuServer.items, tray.items, T) do
-			local item = menuItem(key)
-			if item then
-				table.insert(lines, { item = key, class = item.class, n = n })
-			end
-		end
-	else
-		for class, n in tray.items do
-			table.insert(lines, { item = class, class = class, n = n })
-		end
-	end
-	return lines
-end
-
--- the seat a tray is for: its own, else its owner's when that one is the place's
-local function seatFor(tray, key: string): Seat?
-	if typeof(tray.seat) == "Instance" and tray.seat:IsA("Seat") then
-		return tray.seat
-	end
-	local owner = tray.owner
-	local character = typeof(owner) == "Instance" and owner:IsA("Player") and owner.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local seat = humanoid and humanoid.SeatPart
-	return if seat and seat:IsA("Seat") and Tables.ofSeat(seat) == key then seat else nil
+-- layPieces' pick (an NPC party's meat cut): a party's tray has no seat and no owner, so it is never laid here
+local function pick(): string
+	error("Bars: an NPC party's tray is not laid at a seat")
 end
 
 -- ---------------------------------------------------------------- the tower
@@ -297,32 +268,33 @@ local function lay(tray)
 	if not seat then
 		return
 	end
-	local pieces, nTowers = BarRules.items(linesOf(tray), T, L, TW.Item)
+	local rest, nTowers = BarRules.trayOf(tray, TW.Item)
 	if nTowers > 0 and typeof(tray.owner) == "Instance" and tray.owner:IsA("Player") then
 		towers.deliver(seat, tray.owner)
+	end
+	local pieces, _, unknown = FoodRules.layPieces(rest, MenuServer.items, Kit, false, pick)
+	if #unknown > 0 then
+		warn("Bars: no laying rule for " .. table.concat(unknown, ", ") .. " at " .. key)
 	end
 	if #pieces == 0 then
 		return
 	end
-	local folder = tablesRoot:FindFirstChild(key) or TableItems.table(tablesRoot, key, anchor.WorldPosition)
+	local folder = TableItems.table(tablesRoot, key, nil)
 	local radii = {}
 	for i, piece in pieces do
-		radii[i] = FoodModels.footprint(piece.recipe)
+		radii[i] = FoodModels.footprint(piece.kind, piece.cutKind, piece.count)
 	end
 	local taken = takenOf(folder)
 	local s, cast = seatOf(seat)
 	local spots = BarRules.spots(s, radii, cast, taken, L)
 	local at, room = besideOf(anchor)
 	table.insert(taken, room)
-	local level = Kit.Food.Models.Levels[1]
 	for i, piece in pieces do
 		local spot = spots[i] or BarRules.beside(at, { radii[i] }, taken, L)[1]
 		if spot then
-			local attrs = { [A.FoodItem] = piece.item, [A.FoodKind] = piece.kind }
-			if piece.fill then
-				attrs[A.Fill] = 1
-			else
-				attrs[A.Level] = level
+			local attrs = { [A.Seed] = rng:NextInteger(1, SEEDS) }
+			for k, v in piece.attrs do
+				attrs[k] = v
 			end
 			local entry = TableItems.add(folder, piece.recipe, TableItems.pivot(spot.x, spot.y, spot.z, spot.yaw), attrs)
 			TableItems.seat(entry, seat)

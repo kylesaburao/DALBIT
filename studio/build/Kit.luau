@@ -10429,18 +10429,10 @@ do
 			{ place = "Eclipse", key = "Eclipse_1", post = "ServiceBar", pickup = Plan.SERVICE_BAR_PICKUP,
 				zones = { "Eclipse" } },
 		},
-		-- what a delivered tray lays at a tablet place's seat (decision 19; Food lays nothing for a place's key): each
-		-- item of the kitchen's class (Kit.Food.Table.KitchenClass) as the grill tables' runtime lays it, as TableItems
-		-- entries of these recipes under Workspace.DalbitFood/Tables/<key>, so Eat's pick, sip, pour and toast reach them:
-		-- a drink's glass, with a bottle for every GlassesPerBottle drinks; a plate (a dessert too); a stew's pot. A
-		-- banchan is the grill tables' alone
+		-- a delivered tray at a tablet place's seat (decision 19; Food lays nothing for a place's key): what it lays is
+		-- builder2's FoodRules.layPieces (the grill tables' rule), as TableItems entries under
+		-- Workspace.DalbitFood/Tables/<key>, so Eat's pick, sip, pour and toast reach them
 		Lay = {
-			Recipes = {
-				Drink = { recipe = "SojuGlass", kind = "Glass", fill = true },
-				Plate = { recipe = "Plate", kind = "Plate" },
-				Stew = { recipe = "StewPot", kind = "Stew" },
-			},
-			Bottle = { recipe = "SojuBottle", kind = "Bottle", fill = true },
 			-- where at the seat: the top in front of it (a counter, a table, a low table), found by looking down ahead of
 			-- the seat from Over above its top, every Step studs out to Reach, past solid parts only (a prop is no top):
 			-- the highest surface there above the seat's own top; the item stands past the top's near edge by its own
@@ -10518,10 +10510,6 @@ do
 	end
 	for _, bar in B.Places do
 		assert(places[bar.place] and bars[bar.place], "Kit.Bars: " .. bar.place .. " is no bar's menu place")
-	end
-	for class in Kit.Food.Table.KitchenClass do
-		local k = Kit.Food.Table.KitchenClass[class]
-		assert(B.Lay.Recipes[k] or k == "MeatSet" or k == "Banchan", "Kit.Bars.Lay: no recipe for " .. k)
 	end
 	assert(B.Coupe.Wall < B.Coupe.BowlR and B.Coupe.StemR < B.Coupe.FootR, "Kit.Bars.Coupe: its parts nest")
 	for name, f in B.Coupe.Finish do
