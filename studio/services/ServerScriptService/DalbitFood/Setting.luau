@@ -48,7 +48,8 @@
 --                                   -- the host desk holds that table for them (Setting.lead)
 --   Setting.lead(player, key?)      -- the table HostDesk holds for a led party member or an invitee on their way
 --                                   -- (brief 29), counted by assigned before they sit; nil ends it (as leave does)
---   Setting.placeOf(player)         -- the grill key of the player's place (seated or away within its hold), or nil
+--   Setting.placeOf(player)         -- the player's place wherever they sit (seated or away within its hold): its
+--                                   -- table's grill key and its seat, or nil
 --   Setting.numberOf(key)           -- the table's number from its number plate's digits (chunk-matched and SettingOf
 --                                   -- settings alike), or nil: the one source of table numbers
 --   Setting.move(player, seat)      -- SWITCH: their place moves to the seat they sit on at its table (item 29)
@@ -712,7 +713,18 @@ end
 
 -- the player's Dine folder (Kit.Food.Place): their place's table, seat and away state, and the table's seats; gone
 -- when they have no place
+-- whether anyone but `but` sits at the table, by its last pass
+local function anyoneBut(s: State, but: any): boolean
+	for _, diner in s.seated do
+		if diner ~= but then
+			return true
+		end
+	end
+	return false
+end
+
 local publishedKey: { [any]: string } = {} -- player -> the table whose Seats folder is up
+local offers: { [any]: { key: string, seat: any } } = {} -- player -> the seat at another table they settled in
 local function publish(player: any)
 	local m = M()
 	local P = m.Kit.Food.Place
@@ -780,7 +792,38 @@ local function publish(player: any)
 		end
 	end
 	dine:SetAttribute(P.AwayAttribute, away)
-	dine:SetAttribute(P.SeatAttribute, numbers[o.seat]) -- last: the client reads the rest when it changes
+	dine:SetAttribute(P.SeatAttribute, numbers[o.seat]) -- the client reads the rest when it changes
+	-- the offer (item 38): the seat they settled in at another table, while they still sit there
+	local offer = offers[player]
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if offer and not (humanoid and humanoid.SeatPart == offer.seat) then
+		offers[player], offer = nil, nil
+	end
+	local offerRef = dine:FindFirstChild(P.OfferRef)
+	local there = offer and states[offer.key]
+	if offer and there then
+		if not offerRef then
+			offerRef = Instance.new("ObjectValue")
+			offerRef.Name = P.OfferRef
+			offerRef.Parent = dine
+		end
+		(offerRef :: ObjectValue).Value = offer.seat
+		local _, theirNumber = numberPlate(there)
+		local at, size = matOf(there, offer.seat)
+		dine:SetAttribute(P.OfferTableAttribute,
+			if theirNumber then m.FoodRules.tableName(theirNumber, offer.key, m.Kit.Food.Menu) else "")
+		dine:SetAttribute(P.OfferJoinAttribute, anyoneBut(there, player))
+		dine:SetAttribute(P.OfferHeldAttribute, not m.PlaceRules.free(there.owners, offer.seat, player))
+		dine:SetAttribute(P.OfferMatAttribute, at)
+		dine:SetAttribute(P.OfferMatSizeAttribute, size)
+		dine:SetAttribute(P.OfferSeatAttribute, numbersOf(there, offer.key)[offer.seat]) -- last: the client asks then
+	else
+		if offerRef then
+			offerRef:Destroy()
+		end
+		dine:SetAttribute(P.OfferSeatAttribute, nil)
+	end
 end
 
 -- every player holding a place at s, or in `also`, published again
@@ -833,6 +876,29 @@ function Setting.seat(key: string, now: number?)
 	-- only a diner on the same seat two passes running claims it (the open end before a bench slide never does)
 	local settled = m.PlaceRules.settled(s.seated, seated, slidingSet)
 	s.seated = seated
+	-- a player whose place is at another table claims nothing here: their client asks first (item 38), and their place
+	-- stays held there until they choose SWITCH (Setting.move) or it ends
+	local offered = {}
+	for seat, diner in settled do
+		if isPlayer(diner) then
+			local placeKey = Setting.placeOf(diner)
+			if placeKey and placeKey ~= key then
+				settled[seat] = nil
+				offered[diner] = true
+				local was = offers[diner]
+				if not (was and was.key == key and was.seat == seat) then
+					offers[diner] = { key = key, seat = seat }
+					publish(diner)
+				end
+			end
+		end
+	end
+	for diner, offer in offers do
+		if offer.key == key and not offered[diner] then
+			offers[diner] = nil
+			publish(diner)
+		end
+	end
 	local claims, dropped = m.PlaceRules.claim(s.owners, settled, t, holdOf)
 	for _, diner in sliders do
 		local o = s.owners[diner]
@@ -844,7 +910,8 @@ function Setting.seat(key: string, now: number?)
 	for _, c in claims do
 		sitOrder += 1
 		s.owners[c.diner].at = sitOrder
-		-- a diner has one place in the house: a seat taken here ends their place at any other table
+		-- a diner has one place in the house: an NPC's seat taken here ends its place at any other table (a player's
+		-- never comes here while they hold one: the offer above)
 		for otherKey, other in states do
 			if otherKey ~= key and other.owners[c.diner] then
 				local was = other.owners[c.diner].seat
@@ -866,6 +933,17 @@ function Setting.seat(key: string, now: number?)
 	publishAll(s, dropped)
 end
 
+-- the player's place, wherever they sit: its table's key and its seat, or nil
+function Setting.placeOf(player: any): (string?, any?)
+	for key, s in states do
+		local o = s.owners[player]
+		if o then
+			return key, o.seat
+		end
+	end
+	return nil, nil
+end
+
 -- whether the player is a diner of the table: their place is there, seated or away within its hold (item 32: only they
 -- get its tablet), or the host desk holds the table for them on their way (Setting.lead)
 function Setting.assigned(player: any, key: string): boolean
@@ -876,16 +954,6 @@ end
 -- the table the host desk holds for a player on their way to it (brief 29), or nil to end it
 function Setting.lead(player: any, key: string?)
 	leads[player] = key
-end
-
--- the grill key of the player's place, or nil (a diner has one place in the house)
-function Setting.placeOf(player: any): string?
-	for key, s in states do
-		if s.owners[player] then
-			return key
-		end
-	end
-	return nil
 end
 
 function Setting.numberOf(key: string): number?
@@ -933,10 +1001,12 @@ function Setting.leave(player: any)
 	end
 	publishedKey[player] = nil
 	leads[player] = nil
+	offers[player] = nil
 end
 
 -- moves a place's entries from its seat's plan to another seat's, and the pieces on its plate with the plate
-local function relay(s: State, key: string, place: Place, to: any)
+-- (fromKey: the table the place comes from, when it moves across tables: its entries go to this table's folders)
+local function relay(s: State, key: string, place: Place, to: any, fromKey: string?)
 	local m = M()
 	local A = m.Kit.Food.Detail.Attr
 	local plan = s.plans[to]
@@ -944,9 +1014,13 @@ local function relay(s: State, key: string, place: Place, to: any)
 		return
 	end
 	local yawF = bearing(plan.f)
+	local folder = settingsFolder(key)
 	local function put(entry: Instance?, at: CFrame)
 		if entry and entry.Parent then
 			m.TableItems.set(entry, { [A.Pivot] = at })
+			if entry.Parent ~= folder then
+				entry.Parent = folder
+			end
 		end
 	end
 	local function foot(name: string): Vector3
@@ -973,27 +1047,92 @@ local function relay(s: State, key: string, place: Place, to: any)
 	local tables = food and food:FindFirstChild(E.TablesFolder)
 	local plateR = m.FoodModels.footprint("Plate")
 	local shift = plateAt.Position - was.Position
-	for _, entry in m.TableItems.entries(tables and tables:FindFirstChild(key)) do
+	local into = nil -- this table's Tables folder, made when a piece comes from another table
+	for _, entry in m.TableItems.entries(tables and tables:FindFirstChild(fromKey or key)) do
 		local at = entry:GetAttribute(A.Pivot)
 		if entry:GetAttribute(A.FoodKind) == E.Piece and typeof(at) == "CFrame" then
 			local d = at.Position - was.Position
 			if Vector2.new(d.X, d.Z).Magnitude <= plateR then
 				m.TableItems.set(entry, { [A.Pivot] = at + shift })
+				if fromKey and fromKey ~= key then
+					into = into or m.TableItems.table(child(child(workspace, E.WorkspaceFolder), E.TablesFolder), key,
+						Vector3.new(plateAt.Position.X, s.top or plateAt.Position.Y, plateAt.Position.Z))
+					entry.Parent = into
+				end
 			end
 		end
 	end
 end
 
--- SWITCH (item 29): the player's place moves to the seat they sit on at its table, when no other diner's place is
--- there; a place left there by an earlier diner goes to the player's old seat. True when it moved.
+local movedFns: { (any, string, string, any, any) -> () } = {}
+function Setting.onMoved(fn: (any, string, string, any, any) -> ()): () -> ()
+	table.insert(movedFns, fn)
+	return function()
+		local i = table.find(movedFns, fn)
+		if i then
+			table.remove(movedFns, i)
+		end
+	end
+end
+
+-- SWITCH to another table (item 38): the player's place (its entries, the pieces on its plate) moves from table
+-- fromKey to the seat they sit on at table key; a place there that no diner holds is cleared first. onMoved runs after.
+local function moveAcross(player: any, fromKey: string, key: string, toSeat: any): boolean
+	local m = M()
+	local a, s = states[fromKey], states[key]
+	local o = a and a.owners[player]
+	if not (o and s and layoutOf(s, key) and s.plans[toSeat]) or not m.PlaceRules.free(s.owners, toSeat, player) then
+		return false
+	end
+	local left = s.places[toSeat]
+	if left then
+		for _, entry in left do
+			if typeof(entry) == "Instance" and entry.Parent then
+				m.TableItems.remove(entry)
+			end
+		end
+		s.places[toSeat] = nil
+	end
+	local place = a.places[o.seat]
+	if place then
+		relay(s, key, place, toSeat, fromKey)
+		a.places[o.seat] = nil
+		s.places[toSeat] = place
+	end
+	a.owners[player] = nil
+	sitOrder += 1
+	s.owners[player] = { seat = toSeat, lastAt = o.lastAt, at = sitOrder }
+	offers[player] = nil
+	dressAll(a)
+	dressAll(s)
+	publishAll(a)
+	publish(player)
+	local info = { oldEmpty = not anyoneBut(a, player), newOccupied = anyoneBut(s, player) }
+	info.shared = info.oldEmpty and not info.newOccupied
+	for _, fn in table.clone(movedFns) do
+		task.spawn(fn, player, fromKey, key, toSeat, info)
+	end
+	return true
+end
+
+-- SWITCH (items 29 and 38): the player's place moves to the seat they sit on, at its table (a place left there by an
+-- earlier diner goes to the player's old seat) or at another (moveAcross), when no other diner's place is there. True
+-- when it moved.
 function Setting.move(player: any, toSeat: any): boolean
 	local m = M()
 	local key = typeof(toSeat) == "Instance" and m.Tables.ofSeat(toSeat)
-	local s = key and states[key]
-	local o = s and s.owners[player]
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not (s and o and humanoid and humanoid.SeatPart == toSeat and o.seat ~= toSeat) then
+	if not (key and humanoid and humanoid.SeatPart == toSeat) then
+		return false
+	end
+	local fromKey = Setting.placeOf(player)
+	if fromKey and fromKey ~= key then
+		return moveAcross(player, fromKey, key :: string, toSeat)
+	end
+	local s = states[key]
+	local o = s and s.owners[player]
+	if not (s and o and o.seat ~= toSeat) then
 		return false
 	end
 	if not m.PlaceRules.free(s.owners, toSeat, player) then
