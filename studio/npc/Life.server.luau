@@ -1670,8 +1670,8 @@ local function arrive(p)
 	end
 	if ticket and ticket.ready then
 		-- the doors open once every guest has entered (or failed), so nobody appears in an open car; Lifts opens the
-		-- car anyway at its own cap, and LiftWait bounds the wait here
-		local deadline = os.clock() + C.LiftWait
+		-- car anyway at its own cap, and ArriveEntryWait bounds the wait here
+		local deadline = os.clock() + C.ArriveEntryWait
 		local waiting = true
 		while waiting and alive and os.clock() < deadline do
 			waiting = false

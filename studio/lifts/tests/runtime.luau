@@ -1,21 +1,26 @@
 -- Offline run of the lifts' runtime (studio/lifts/Lifts.luau's Lifts.start, Dispatch and LiftBuild) and of
 -- studio/lifts/ServiceLift.luau on build_mock_test's mock: the Building built with the real Kit and Plan under
--- Workspace.Dalbit, the services the runtime touches stubbed (no players; a Heartbeat stepped on a simulated server
--- clock; BindableEvent, RemoteEvent and ProximityPrompt as plain signals; GetPartBoundsInBox empty), then the service
+-- Workspace.Dalbit, the services the runtime touches stubbed (a Heartbeat stepped on a simulated server clock;
+-- BindableEvent, RemoteEvent and ProximityPrompt as plain signals; GetPartBoundsInBox finding the stand-in characters'
+-- roots alone; a Model's PivotTo moving its parts; players none but a stand-in rider), then the service
 -- lift's round trip: its state attributes and landing leaves, ServiceLift.stand, a load refused while the car is shut
 -- (it calls the car), the load at 151, the ride, Arrived at 150, the unload; the cars' numbers; a passenger hall
 -- call up from 150 (its panel's prompt for that way), locked to a car on the Halls lamps and answered by it; and an NPC
 -- rider's ticket on the service car (Lifts.depart with its bank, driven in a coroutine on the simulated clock: the
 -- module's task.wait yields and its os.clock is that clock) from 151 to 150, a tray loaded at the same stop riding
--- with it.
+-- with it. Then the riders' order (brief 26 item 11): an arrival from 150 lands shut at 151 and stays shut till
+-- ticket.open, which holds SettleHold before the doors open; an arrival never opened opens anyway its timeout and
+-- SettleHold after ready; a depart carrying stand-in NPC bodies (a passenger party, a party calling again after its
+-- first ticket let go, the service rider) lands with every body in the cab and the doors shut SettleHold past the move;
+-- a player alone lands and opens at once, loaded.
 -- Run from the repo root:
 --     python3 studio/lifts/tests/runtime.py
 -- Then studio/lifts/client/LiftClient on the same world (the client below): the service doors rising where the
 -- car stands open, the HUD's floor buttons from the car's Floors, the displays' car numbers, floor readout and arrow
 -- (its glide and fade, still with reduce motion), the call LEDs from the Halls attributes, and a landing display's
 -- car number pulsing while its car comes to a hall call there.
--- Prints one line per check and errors on the first failure. It does not cover the server's players (aboard, the void
--- net), streaming, the rumble or the HUD's layout: that is the Play run's.
+-- Prints one line per check and errors on the first failure. It does not cover real players (the void net, a lagging
+-- client), streaming's timing, the rumble or the HUD's layout: that is the Play run's.
 local ctx, SRC = ...
 local env, methods, requireModule, kit, root = ctx.env, ctx.methods, ctx.requireModule, ctx.kit, ctx.root
 local srcs = assert(loadstring(SRC))()
@@ -27,13 +32,60 @@ local function signal()
 end
 local clock = 0 -- the simulated server clock (GetServerTimeNow)
 methods.GetServerTimeNow = function() return clock end
-methods.GetPartBoundsInBox = function() return {} end
+-- the stand-in characters' root parts (body, below): GetPartBoundsInBox finds those whose centre is in the box, and
+-- nothing of the building
+local bodies = {}
+local function inBox(cf, size, p)
+	local q = cf:PointToObjectSpace(p)
+	return math.abs(q.X) <= size.X / 2 and math.abs(q.Y) <= size.Y / 2 and math.abs(q.Z) <= size.Z / 2
+end
+methods.GetPartBoundsInBox = function(_, cf, size)
+	local out = {}
+	for _, r in bodies do
+		if r.Parent and r.Parent.Parent and inBox(cf, size, r.Position) then
+			table.insert(out, r)
+		end
+	end
+	return out
+end
+function methods.FindFirstAncestorWhichIsA(o, cls)
+	local p = o.Parent
+	while p and not methods.IsA(p, cls) do
+		p = p.Parent
+	end
+	return p
+end
+-- a Model's pivot is its PrimaryPart's CFrame, and PivotTo moves every part under it (as in Roblox), so a car's ride
+-- carries its Cab, gates and trays and a body moves with its root
+local mockGetPivot, mockPivotTo = methods.GetPivot, methods.PivotTo
+methods.GetPivot = function(o)
+	local primary = o.ClassName == "Model" and rawget(o, "__props").PrimaryPart
+	return if primary then primary.CFrame else mockGetPivot(o)
+end
+methods.PivotTo = function(o, c)
+	if o.ClassName == "Model" then
+		local delta = c * methods.GetPivot(o):Inverse()
+		for _, d in methods.GetDescendants(o) do
+			if methods.IsA(d, "BasePart") then
+				d.CFrame = delta * d.CFrame
+			end
+		end
+	end
+	mockPivotTo(o, c)
+end
 methods.Play = function() end
 methods.Stop = function() end
 local heartbeat = signal()
 local tags = {}
 local CS = { AddTag = function(_, inst, tag) inst.__tags[tag] = true; tags[tag] = (tags[tag] or 0) + 1 end }
-local PlayersS = { GetPlayers = function() return {} end, GetPlayerFromCharacter = function() return nil end }
+-- the server's players: none but the stand-in rider a check adds (players)
+local players = {}
+local PlayersS = { GetPlayers = function() return table.clone(players) end, GetPlayerFromCharacter = function(_, model)
+	for _, p in players do
+		if p.Character == model then return p end
+	end
+	return nil
+end }
 local RunServiceS = { Heartbeat = heartbeat }
 local gameProxy = { GetService = function(_, n)
 	if n == "CollectionService" then return CS elseif n == "Players" then return PlayersS
@@ -41,13 +93,15 @@ local gameProxy = { GetService = function(_, n)
 	return methods.GetService(game, n)
 end }
 local prompts = {}
+local remote = nil -- LiftRequest (the HUD's requests)
 local realNew = env.Instance.new
 local InstanceProxy = { new = function(cls, parent)
 	if cls == "BindableEvent" then
 		local s = signal()
 		return { Event = s, Fire = function(_, ...) s.fire(...) end }
 	elseif cls == "RemoteEvent" then
-		return { Name = "", OnServerEvent = signal() }
+		remote = { Name = "", OnServerEvent = signal() }
+		return remote
 	elseif cls == "ProximityPrompt" then
 		local p = { Triggered = signal() }
 		table.insert(prompts, p)
@@ -85,11 +139,15 @@ local Kit = requireModule(kit.Kit)
 local L, S = Kit.Lifts, Kit.Lifts.Service
 local Lifts = req({ __module = "Lifts" })
 Lifts.start()
+local hooks = {} -- key -> fn, each called after every Heartbeat (a check's watcher)
 local function step(seconds)
 	local t1 = clock + seconds
 	while clock < t1 do
 		clock += L.Scan / 2
 		heartbeat.fire()
+		for _, fn in hooks do
+			fn()
+		end
 	end
 end
 local function check(cond, what) print((cond and "PASS  " or "FAIL  ") .. what); if not cond then error(what) end end
@@ -180,9 +238,34 @@ local locked = halls:GetAttribute(lamp)
 check(type(locked) == "string" and cars[locked] ~= nil and cars[locked]:GetAttribute("Bank") == "West",
 	"the West 150 up lamp names the West car it is locked to: " .. tostring(locked))
 check(halls:GetAttribute("East_150_" .. L.Ways[1]) == nil, "the East bank's lamp stays out")
-step(L.Dwell + L.RideNear + 2 * L.SlideTime)
-check(cars[locked]:GetAttribute("Floor") == "150", "that car answered the 150 call")
-check(halls:GetAttribute(lamp) == nil, "the lamp went out as it opened")
+-- steps a Scan at a time till ok() holds (limit simulated seconds at most); whether it did
+local function until_(ok, limit: number): boolean
+	local t1 = clock + limit
+	while not ok() and clock < t1 do
+		step(L.Scan)
+	end
+	return ok()
+end
+local round = L.Dwell + L.RideNear + 2 * L.SlideTime -- the test's own bound: a ride, the doors, a dwell
+check(until_(function()
+	return cars[locked]:GetAttribute("Floor") == "150" and cars[locked]:GetAttribute("DoorState") == "Open"
+end, round), "that car answered the 150 call and stands open")
+check(halls:GetAttribute(lamp) == locked, "the call still names its car while it stands open for it")
+check(until_(function()
+	return cars[locked]:GetAttribute("DoorState") == "Closing"
+end, round), "its doors begin to close")
+check(halls:GetAttribute(lamp) == nil, "the call's display clears as the doors begin to close")
+-- a call where a car stands open is taken at once: Halls names that car at once (brief 26 item 10)
+prompts[1].Triggered.fire({ GetAttribute = function() return nil end })
+step(L.Scan)
+local took = halls:GetAttribute(lamp)
+check(type(took) == "string" and cars[took] ~= nil and cars[took]:GetAttribute("Floor") == "150"
+	and cars[took]:GetAttribute("DoorState") ~= "Closed",
+	"a call taken at once names the car standing at 150: " .. tostring(took))
+check(until_(function()
+	return cars[took]:GetAttribute("DoorState") == "Closing"
+end, round), "that car's doors close again")
+check(halls:GetAttribute(lamp) == nil, "and its call's display clears")
 
 -- ---------------------------------------------------------------- a service rider
 -- 6b2's server riding to 181 (6b design decision 27) on the service car's floors here: Lifts.depart with the service
@@ -245,6 +328,166 @@ check(table.find(arrivedLog, "t2@150") ~= nil, "Arrived t2 at 150")
 check(SL.unload("t2") == t2 and t2.Parent == nil, "unload t2 at 150")
 step(limit)
 check(halls:GetAttribute(riderLamp) == nil and st:GetAttribute("DoorState") == "Closed", "the call out; the car shut")
+
+-- ---------------------------------------------------------------- riders stand in the car before its doors open
+-- (brief 26 item 11): an arrival's car lands shut and stays shut till ticket.open, then SettleHold more; a ride carrying
+-- an NPC body lands shut SettleHold past its move (a passenger party, a party calling again, the service rider); a
+-- player alone opens as before
+local workspaceLifts = workspace.DalbitLifts
+local function cabOf(name) return workspaceLifts[name].PrimaryPart end
+local HIP, ROOT_H = 2, 2 -- the stand-in's HipHeight and root height (studs)
+-- a stand-in character standing on spot (a CFrame on a floor, as Lifts gives): its model and root
+local function body(name, spot)
+	local m = realNew("Model"); m.Name = name
+	local root = realNew("Part"); root.Name = "HumanoidRootPart"; root.Size = env.Vector3.new(2, ROOT_H, 1)
+	root.CFrame = spot + env.Vector3.new(0, HIP + ROOT_H / 2, 0)
+	root.Parent = m
+	local hum = realNew("Humanoid"); hum.Name = "Humanoid"
+	hum.RootPart, hum.Health, hum.HipHeight = root, 100, HIP
+	hum.Parent = m
+	m.PrimaryPart = root
+	m.Parent = workspace
+	table.insert(bodies, root)
+	return m, root
+end
+-- whether a stand-in's root is in the car's Cab with its feet on floor's level
+local function standsIn(carName, root, floor)
+	local feet = root.Position.Y - HIP - ROOT_H / 2
+	return inBox(cabOf(carName).CFrame, cabOf(carName).Size, root.Position)
+		and math.abs(feet - Kit.world(0, 0, L.Floors[floor].z).Y) < 1e-6
+end
+-- watches car carName every Heartbeat: endAt (the clock as a ride ends: Riding goes false), and then whether every root
+-- given stands in the cab at to and the doors are Closed, the car Loading; openAt (the doors first not Closed after it)
+local function watch(carName, roots, to)
+	local w = { riding = false }
+	hooks[w] = function()
+		local c = cars[carName]
+		local riding = c:GetAttribute("Riding") == true
+		if w.riding and not riding and not w.endAt then
+			w.endAt = clock
+			w.shutAtEnd = c:GetAttribute("DoorState") == "Closed" and c:GetAttribute("Loading") == true
+			w.inCab = true
+			for _, r in roots do
+				w.inCab = w.inCab and standsIn(carName, r, to)
+			end
+		end
+		if w.endAt and not w.openAt and c:GetAttribute("DoorState") ~= "Closed" then
+			w.openAt = clock
+		end
+		w.riding = riding
+	end
+	return w
+end
+local function shutFor(w) return if w.endAt and w.openAt then w.openAt - w.endAt else -1 end
+
+-- (a) an arrival from 150 to 151: rides up shut, lands shut, held shut without open; open holds SettleHold, then opens
+local arrival = drive("arrive", limit, Lifts.arrive, "151", 1, limit, "150")
+check(type(arrival) == "table" and type(arrival.ready) == "function", "arrive: a ticket with ready")
+local aCar = cars[arrival.car]
+local everOpen = false
+hooks.arrival = function()
+	everOpen = everOpen or aCar:GetAttribute("DoorState") ~= "Closed"
+end
+check(drive("ready", limit, arrival.ready) == true, "ready: the car stands at 151")
+check(aCar:GetAttribute("Floor") == "151" and aCar:GetAttribute("DoorState") == "Closed"
+	and aCar:GetAttribute("Riding") ~= true and not everOpen, "arrival: rode up and landed at 151 shut")
+step(L.ArrivalLoadMax + L.Dwell) -- past every timer that opens a car by itself, short of the ticket's timeout
+check(aCar:GetAttribute("DoorState") == "Closed" and not everOpen, "arrival: held shut while open is not called")
+hooks.arrival = nil
+check(#arrival.spots == 1, "arrival: its spot")
+local guest, guestRoot = body("Guest", arrival.spots[1])
+check(arrival.aboard(guestRoot.Position) and standsIn(arrival.car, guestRoot, "151"), "arrival: the guest stands in the car")
+local opening = coroutine.create(arrival.open)
+local openCalled, openedAt = clock, nil
+local okOpen, opened = coroutine.resume(opening)
+while okOpen and coroutine.status(opening) == "suspended" and clock < openCalled + limit do
+	step(L.Scan)
+	if not openedAt and aCar:GetAttribute("DoorState") ~= "Closed" then
+		openedAt = clock
+	end
+	okOpen, opened = coroutine.resume(opening)
+end
+check(okOpen and opened == true and aCar:GetAttribute("DoorState") == "Open", "open: the doors open at 151")
+check(openedAt ~= nil and openedAt - openCalled >= L.SettleHold,
+	"open: the doors stay shut SettleHold from the call (" .. tostring(openedAt and openedAt - openCalled) .. " s)")
+arrival.done()
+guest:Destroy()
+step(limit)
+
+-- the never-stuck rule: an arrival whose open never comes opens anyway its timeout and SettleHold after it stood ready
+local shortWait = L.Dwell -- the test's own ticket timeout
+local stuck = drive("arrive (no open)", limit, Lifts.arrive, "150", 1, shortWait)
+check(drive("ready (no open)", limit, stuck.ready) == true, "ready (no open): the car stands at 150")
+local readyAt, sCar = clock, cars[stuck.car]
+check(until_(function() return sCar:GetAttribute("DoorState") ~= "Closed" end, shortWait + L.SettleHold + 2 * L.Scan),
+	"no open: the car opens anyway")
+check(clock - readyAt >= shortWait + L.SettleHold and clock - readyAt <= shortWait + L.SettleHold + 2 * L.Scan,
+	"no open: it opened the ticket's timeout and SettleHold after ready (" .. (clock - readyAt) .. " s)")
+stuck.done()
+step(limit)
+
+-- a party of n stand-ins riding a depart ticket from floor to to (bankName: the service bank or nil): checks its ride
+-- lands shut SettleHold past the move with every body in the cab, then landed
+local function carriedRide(what, floor, to, n, bankName)
+	local tk = drive(what .. ": depart", limit, Lifts.depart, floor, n, limit, to, bankName)
+	check(type(tk) == "table" and #tk.spots == n, what .. ": the ticket, " .. n .. " spots")
+	local models, roots = {}, {}
+	for k, spot in tk.spots do
+		models[k], roots[k] = body(what .. k, spot)
+	end
+	local w = watch(tk.car, roots, to)
+	drive(what .. ": close", limit, tk.close)
+	local landed = drive(what .. ": landed", limit, tk.landed, limit)
+	hooks[w] = nil
+	check(w.endAt ~= nil and w.inCab, what .. ": at the ride's end every body stands in the cab at " .. to)
+	check(w.shutAtEnd, what .. ": the car lands shut, loading")
+	check(shutFor(w) >= L.SettleHold and shutFor(w) < L.ArrivalLoadMax,
+		what .. ": its doors stay shut SettleHold past the move (" .. shutFor(w) .. " s), then open")
+	check(landed == true and tk.exiting(), what .. ": landed() true, the car open at " .. to)
+	for _, m in models do
+		m:Destroy()
+	end
+	step(limit)
+	return tk
+end
+-- (b) a passenger party down from 151 to 150
+carriedRide("party", "151", "150", 2)
+-- a party that missed its car calls again through depart: the first ticket let go with nobody aboard, the second rides
+local missed = drive("missed: depart", limit, Lifts.depart, "150", 1, limit, "151")
+check(type(missed) == "table", "missed: a first ticket")
+missed.release()
+check(until_(function() return missed.gone() end, limit), "missed: its car shuts and goes on without the party")
+carriedRide("again", "150", "151", 1)
+-- (c) the service rider from 150 to 151
+carriedRide("rider", "150", "151", 1, S.Bank)
+
+-- (d) a player alone: the car lands and opens as before, once their destination has loaded (no SettleHold)
+local riderCar = cars.Lift1
+check(until_(function()
+	return riderCar:GetAttribute("DoorState") == "Closed" and riderCar:GetAttribute("Riding") ~= true
+end, limit), "player: Lift1 stands shut")
+local from = riderCar:GetAttribute("Floor")
+local dest = if from == "150" then "151" else "150"
+local streamed = 0
+local character, charRoot = body("Player", env.CFrame.new(cabOf("Lift1").Position - env.Vector3.new(0,
+	cabOf("Lift1").Position.Y - Kit.world(0, 0, L.Floors[from].z).Y, 0)))
+local attrs = {}
+local fake = { Character = character, Name = "Rider",
+	GetAttribute = function(_, k) return attrs[k] end, SetAttribute = function(_, k, v) attrs[k] = v end,
+	RequestStreamAroundAsync = function() streamed += 1 end }
+table.insert(players, fake)
+step(L.Scan)
+check(attrs[L.PlayerAttribute] == "Lift1", "player: aboard Lift1 (LiftCar)")
+local pw = watch("Lift1", { charRoot }, dest)
+remote.OnServerEvent.fire(fake, "Lift1", "Floor", dest)
+check(until_(function() return pw.openAt ~= nil end, limit), "player: the ride to " .. dest .. " opens")
+hooks[pw] = nil
+check(streamed >= 1 and pw.inCab, "player: streamed and carried to " .. dest)
+check(shutFor(pw) >= 0 and shutFor(pw) < L.SettleHold,
+	"player: the doors open once loaded, no SettleHold (" .. shutFor(pw) .. " s)")
+table.remove(players, table.find(players, fake))
+character:Destroy()
+step(limit)
 
 -- ---------------------------------------------------------------- the client
 -- LiftClient (studio/lifts/client) on the same mock, over the server's built world and state: one local player, a
@@ -468,6 +711,16 @@ local function frames(a)
 	return out
 end
 check(up.Visible == false and down.Visible == false, "client: no arrow while the car stands with no way")
+-- the row's boxes before the ride: the counter's numbers and the destination's names fill them, never move them
+local function boxes(gui)
+	local out = {}
+	for _, name in { "Car", "CarUnit", "Rule", "ArrowBox", "Number", "Unit", "Name" } do
+		local o = methods.FindFirstChild(gui, name) -- not gui[name]: "Name" is the gui's own property
+		out[name] = { o.Position[1], o.Position[2], o.Size[1], o.Size[2], o.TextSize }
+	end
+	return out
+end
+local rowBefore = boxes(gui1)
 lift1:SetAttribute("Riding", true)
 lift1:SetAttribute("Dir", 1)
 lift1:SetAttribute("RideFrom", "150")
@@ -487,6 +740,14 @@ clock = cycle + D.ArrowPeriod / 2
 frame()
 check(math.abs(up.Position[2] - rest) < 1e-9 and same(frames(up)[1].BackgroundColor3, D.Led),
 	"client: mid-cycle at its rest, full Led")
+local rowRiding, still = boxes(gui1), true
+for name, b in rowBefore do
+	for k = 1, 5 do
+		still = still and rowRiding[name][k] == b[k]
+	end
+end
+check(still and methods.FindFirstChild(gui1, "Name").Text == L.Floors["151"].ko .. " " .. L.Floors["151"].en,
+	"client: riding, the row holds its layout, the destination's names in it")
 clock = cycle + D.ArrowPeriod * 0.9
 frame()
 check(up.Position[2] < rest - 1e-9, "client: late in the cycle ahead of its rest (up)")
@@ -533,6 +794,14 @@ check(row.Arrow.Visible == true and row.Number.Text == "", "client: lit, no car 
 hallsConfig:SetAttribute(hall, "Lift2")
 frame()
 check(row.Arrow.Visible == true and row.Number.Text == L.Numbers.Lift2, "client: assigned: the arrow and Lift2's number")
+-- the line centred across for that number: the arrow and the number where the row's places for it put them
+local function placed(text)
+	local arrowAt, numberAt = clientReq({ __module = "LiftGui" }).ledAt(text)
+	local a, n = row:GetAttribute(arrowAt), row:GetAttribute(numberAt)
+	return a ~= nil and row.Arrow.Position[1] == a.X and row.Arrow.Position[2] == a.Y and row.Number.Position[1] == n.X
+		and row.Number.Position[2] == n.Y
+end
+check(placed(L.Numbers.Lift2), "client: assigned: the line centred for Lift2's number")
 local svc = ledOf(S.Bank, "151")
 local svcHall = L.hallName(S.Bank, "151", -1)
 hallsConfig:SetAttribute(svcHall, S.CarName)

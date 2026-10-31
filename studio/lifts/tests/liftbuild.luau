@@ -271,7 +271,27 @@ check("the call panels: the LED window over the buttons inside the faceplate, a 
 			assert(row and row:GetAttribute("Hall") == L.hallName(c.bank, c.floor, way), where .. ": its row's Hall")
 			local arrow = methods.FindFirstChild(row, "Arrow")
 			assert(arrow and arrow.Visible == false and #methods.GetChildren(arrow) > 0, where .. ": its arrow, hidden")
-			assert(methods.FindFirstChild(row, "Number").Text == "", where .. ": no number yet")
+			local number = methods.FindFirstChild(row, "Number")
+			assert(number.Text == "", where .. ": no number yet")
+			-- one row: the number sized, after the arrow
+			assert(number.TextScaled == false and number.TextSize > 0, where .. ": its number sized")
+			assert(number.TextWrapped == false, where .. ": its number not wrapped")
+			-- the places LiftClient centres the line by: for every car number and for none
+			local texts = { "" }
+			for _, n in L.Numbers do
+				table.insert(texts, n)
+			end
+			for _, text in texts do
+				local arrowAt, numberAt = requireModule(liftGui).ledAt(text)
+				assert(row:GetAttribute(arrowAt) and row:GetAttribute(numberAt), where .. ": its places for '" .. text .. "'")
+			end
+			assert(number.Position[1] > arrow.Position[1] + arrow.Size[1], where .. ": its number after the arrow")
+		end
+		-- the lines down the window in order, the up line over the down
+		if #c.ways > 1 then
+			local first = methods.FindFirstChild(gui, L.Ways[c.ways[1]])
+			local second = methods.FindFirstChild(gui, L.Ways[c.ways[2]])
+			assert(first.Position[2] + first.Size[2] < second.Position[2], where .. ": the lines apart, in order")
 		end
 		-- every panel one outline: as tall as the others on its kind of wall
 		c.height = plate[6] - plate[3]
@@ -321,7 +341,7 @@ check("the call panels: clear of the service doors' heads, the staff plates and 
 	end
 end)
 
-check("the displays: the car's number and unit, the rule, the arrow each way, the floor's figure and unit", function()
+check("the displays: one row: the car's number and unit, the rule, the arrow each way, the floor's figure, unit and names", function()
 	local n = 0
 	for _, screen in methods.GetDescendants(folder) do
 		if screen.__tags and screen.__tags[L.DisplayTag] then
@@ -340,6 +360,29 @@ check("the displays: the car's number and unit, the rule, the arrow each way, th
 				assert(arrow and arrow:GetAttribute("Dir") == dir and arrow.Visible == false, car .. ": its " .. way)
 				assert(#methods.GetChildren(arrow) > 0, car .. ": its " .. way .. " drawn")
 			end
+			-- one row (brief 26 item 9): every text sized, not scaled, bottom-aligned on one baseline (its box's foot the
+			-- face's descent of its size under it), left to right with the arrow's box and the rule between, the car's
+			-- number the largest
+			local dp = L.Display
+			local H = (dp.h - 2 * (L.Bezel + dp.inset)) * dp.pps -- the screen's px
+			local baseline, left = nil, -math.huge
+			for _, name in { "Car", "CarUnit", "Rule", "ArrowBox", "Number", "Unit", "Name" } do
+				local o = methods.FindFirstChild(gui, name)
+				assert(o.Position[1] >= left - 1e-9, car .. ": " .. name .. " after the one before it")
+				left = o.Position[1] + o.Size[1]
+				if o.ClassName == "TextLabel" then
+					assert(o.TextScaled == false and o.TextSize > 0, car .. ": " .. name .. " sized")
+					-- one line: a label that wraps hides what TextBounds' rounded-up px pushes past its box
+					assert(o.TextWrapped == false, car .. ": " .. name .. " not wrapped")
+					assert(o.TextYAlignment == env.Enum.TextYAlignment.Bottom, car .. ": " .. name .. " bottom-aligned")
+					local b = (o.Position[2] + o.Size[2]) * H - dp.descent * o.TextSize
+					baseline = baseline or b
+					assert(math.abs(b - baseline) < 1e-6, car .. ": " .. name .. " on the row's baseline")
+					assert(o.TextSize <= methods.FindFirstChild(gui, "Car").TextSize, car .. ": " .. name .. " no larger")
+				end
+			end
+			local f = L.Floors[L.MAIN]
+			assert(methods.FindFirstChild(gui, "Name").Text == f.ko .. " " .. f.en, car .. ": the floor's names, one text")
 			local floor = screen:GetAttribute("LiftFloor")
 			if floor then
 				local halls = screen:GetAttribute("Halls")
@@ -351,6 +394,78 @@ check("the displays: the car's number and unit, the rule, the arrow each way, th
 		end
 	end
 	assert(n == 6 * (1 + #live), n .. " displays: one in each car and one over each landing door")
+end)
+
+check("the directory boards: the world-display spacing in Unit, no text meeting an edge, the lit bar or another text",
+	function()
+	local dr, U = L.Directory, Kit.Display.Unit
+	for _, name in { "margin", "pad", "titleGap", "space", "rowGap", "HereBar" } do
+		assert(dr[name] > 0 and dr[name] % U == 0, "Directory." .. name .. ": a whole number of Kit.Display.Unit")
+	end
+	-- a inside b (b's own frame) less d all round
+	local function inside(a, b, d: number, what: string)
+		assert(a.x >= b.x + d - 1e-6 and a.y >= b.y + d - 1e-6 and a.x + a.w <= b.x + b.w - d + 1e-6
+			and a.y + a.h <= b.y + b.h - d + 1e-6 and a.w > 0 and a.h > 0, what)
+	end
+	local function shift(a, o)
+		return { x = o.x + a.x, y = o.y + a.y, w = a.w, h = a.h }
+	end
+	local floorsAll = {}
+	for key in L.Floors do
+		table.insert(floorsAll, key)
+	end
+	for _, floor in live do
+		local screen = built.landings[floor].directory
+		local b = bounds(screen)
+		local along = math.max(b[4] - b[1], b[5] - b[2]) -- the screen's width along the wall
+		local W, H = along * dr.pps, (b[6] - b[3]) * dr.pps
+		-- the board as built (the live floors) and as every floor of Kit.Lifts.Floors would make it
+		for _, list in { live, floorsAll } do
+			local venues = {}
+			for k = #list, 1, -1 do
+				table.insert(venues, Kit.Venues.line(list[k]) ~= nil)
+			end
+			local lay = LiftBuild.directoryLayout(W, venues)
+			if list == live then
+				assert(math.abs(lay.H - H) < 1e-3, floor .. ": the screen's height is the layout's")
+			end
+			local frameBox = { x = 0, y = 0, w = W, h = lay.H }
+			inside(lay.title, frameBox, dr.margin + dr.pad, floor .. ": the title inside the margin and its pad")
+			local below = lay.title.y + lay.title.h + dr.pad + dr.titleGap
+			for i, r in lay.rows do
+				inside(r.row, frameBox, dr.margin, floor .. ": row " .. i .. " inside the margin")
+				assert(r.row.y >= below - 1e-6, floor .. ": row " .. i .. " under the one before it (titleGap after the title)")
+				below = r.row.y + r.row.h
+				local rowBox = { x = 0, y = 0, w = r.row.w, h = r.row.h }
+				for _, piece in { "key", "name", "venues" } do
+					if r[piece] then
+						inside(r[piece], rowBox, dr.pad, floor .. ": row " .. i .. "'s " .. piece .. " inside its pad")
+					end
+				end
+				assert(r.bar.x + r.bar.w < r.key.x, floor .. ": row " .. i .. "'s key clear of the lit bar")
+				assert(r.name.x >= r.key.x + r.key.w + dr.space - 1e-6, floor .. ": the key space clear of the names")
+				if r.venues then
+					assert(r.venues.y >= r.name.y + r.name.h + dr.rowGap - 1e-6, floor .. ": the venues rowGap under the name")
+				end
+				-- the row's texts in the screen stay inside the board's own frame
+				inside(shift(r.key, r.row), frameBox, dr.margin + dr.pad, floor .. ": row " .. i .. "'s key on the screen")
+			end
+		end
+		-- the labels as built: each text one line, scaled into its box
+		local gui = methods.FindFirstChildOfClass(screen, "SurfaceGui")
+		local n = 0
+		for _, t in methods.GetDescendants(gui) do
+			if t.ClassName == "TextLabel" then
+				n += 1
+				assert(t.TextScaled == true and t.TextWrapped ~= true, floor .. ": " .. t.Name .. " one line, scaled")
+			end
+		end
+		local lines = 1 -- the title
+		for _, key in live do
+			lines += if Kit.Venues.line(key) then 3 else 2
+		end
+		assert(n == lines, string.format("%s: %d labels, expected %d", floor, n, lines))
+	end
 end)
 
 check("LiftBuild.light: the ring's finish, the marks full Led lit and dimmed at rest by colour or transparency", function()

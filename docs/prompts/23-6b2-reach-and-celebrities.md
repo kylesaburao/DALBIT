@@ -74,3 +74,14 @@ Answers (2026-10-31, the user, both as builder4 recommended)
    reason. That covers GLITCH MOON's holographic silver-to-violet gradient, LENA KWON's livery,
    and UNBROKEN's red and violet. They are not Palette entries: a star's card is its own brand
    (decision 58).
+11. One ordering menu everywhere (the user, 2026-10-31: "we should be consistent with the
+    ordering/tablet menu"). Every place a player orders from uses the same MenuPanel and the same
+    prompt: grill-table tablets, the bar tablets (GlassBar, UMBRA, ECLIPSE), lounge seats' MENU
+    prompts (the user's answer: a seat prompt only its occupant sees, with the tablet's look and
+    words), and the cart's stops. They share the same look and spacing, the same title row (MENU
+    on the left, where you are on the right: TABLE n | SEAT n at a table, the bar's or the
+    lounge's name and seat elsewhere), the same order row with its YOU and TABLE counters (a bar or
+    lounge counts as its own group), the same status words (brief 22 items 30-31), the same CHECK,
+    and the same SEND chip. A venue changes only which tabs and items show (the bar's drinks, AFTER
+    DARK at UMBRA). Nothing is a separate ordering UI. builder2 owns MenuPanel; builder4's bar
+    tablets and the cart call it rather than drawing their own.

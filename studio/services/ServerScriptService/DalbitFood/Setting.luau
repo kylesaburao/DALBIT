@@ -49,6 +49,8 @@
 --   Setting.lead(player, key?)      -- the table HostDesk holds for a led party member or an invitee on their way
 --                                   -- (brief 29), counted by assigned before they sit; nil ends it (as leave does)
 --   Setting.placeOf(player)         -- the grill key of the player's place (seated or away within its hold), or nil
+--   Setting.numberOf(key)           -- the table's number from its number plate's digits (chunk-matched and SettingOf
+--                                   -- settings alike), or nil: the one source of table numbers
 --   Setting.move(player, seat)      -- SWITCH: their place moves to the seat they sit on at its table (item 29)
 --   Setting.connect(remotes)        -- makes Remotes.<Kit.Food.Place.Remote> and takes the client's ("switch", seat)
 --   Setting.clear(key)              -- the entries go, the spots free, the empty setting comes back
@@ -602,7 +604,8 @@ local function dress(s: State, placeSeat: any)
 		local entry = place[slot]
 		local want = set and set[slot]
 		if entry and entry.Parent and m.TableItems.read(entry).FlairId ~= want then
-			m.TableItems.set(entry, { FlairId = want })
+			-- a nil in the table would set nothing: NONE clears the attribute
+			m.TableItems.set(entry, { FlairId = if want ~= nil then want else m.TableItems.NONE })
 		end
 	end
 end
@@ -626,7 +629,7 @@ local function dressTongs(s: State)
 	end
 	if s.tongs ~= best then
 		s.tongs = best
-		m.TableItems.set(rest, { FlairId = best })
+		m.TableItems.set(rest, { FlairId = if best ~= nil then best else m.TableItems.NONE })
 	end
 end
 
@@ -883,6 +886,16 @@ function Setting.placeOf(player: any): string?
 		end
 	end
 	return nil
+end
+
+function Setting.numberOf(key: string): number?
+	local s = states[key]
+	if not s then
+		return nil
+	end
+	prune(s)
+	local _, number = numberPlate(s)
+	return number
 end
 
 -- whether a player's place is held at the table (the sitting lasts while it is, seated or not)
