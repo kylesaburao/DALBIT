@@ -106,6 +106,8 @@ local LiftBuild = {}
 local UI = Kit.Display
 -- Kit.Display's label face as a FontFace: every lift text (floor numbers, names, key labels), Hangul included
 local FACE = Font.new(UI.LabelFont, Enum.FontWeight[UI.LabelFontWeight])
+-- the call LED's car numbers: the same face at Kit.Lifts.CallPanel.led's numberWeight
+local LED_FACE = Font.new(UI.LabelFont, Enum.FontWeight[L.CallPanel.led.numberWeight])
 -- Kit.Display's dot bitmaps as rows, top to bottom: the door symbols
 local DOOR_OPEN, DOOR_CLOSE = string.split(UI.DoorOpen, ","), string.split(UI.DoorClose, ",")
 -- the ways a call panel may offer (Kit.Lifts.Ways' count): a panel's outline is the one with every way's button
@@ -567,7 +569,8 @@ local function callPanel(m: Instance, axis: string, face: number, out: number, y
 		local arrow = frame(row, "Arrow", (led.arrow[1] + led.arrow[2] - aw) / 2, (1 - led.arrowH) / 2, aw, led.arrowH)
 		arrow.Visible = false
 		LiftGui.draw(arrow, tri, UI.Led)
-		local number = label(row, "Number", led.number[1], led.number[2] - led.number[1], 0, 1, FACE, "")
+		local number = label(row, "Number", led.number[1], led.number[2] - led.number[1], (1 - led.numberH) / 2,
+			led.numberH, LED_FACE, "")
 		number.TextXAlignment = Enum.TextXAlignment.Left
 	end
 	return { part = panel, buttons = buttons, prompts = prompts, led = screen }
