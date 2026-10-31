@@ -2380,8 +2380,10 @@ does not build them, so the Building snapshot is unchanged.
         Jacking, Cutting shapes, Berlin sway, Liquid; HARD Hakken,
         Jumpstyle, Jumpstyle pair, Running man, T-step, Stomp; MORE the
         original eight and Roblox's three default dances, Classic 1 to 3),
-        then MOON, the shop's six dances (section 30's "Shop dances and
-        emotes"); under them, whatever the tab, RANDOM (random dances, changing as
+        with the shop's six dances after their tab's own, Tutting, Waacking,
+        Heel turn and Steel stomp on CLUB, Shuffle kick and Hardstyle kick
+        on HARD (section 30's "Shop dances and emotes"); under them,
+        whatever the tab, RANDOM (random dances, changing as
         often as the NPCs do), the GLOWSTICKS toggle and the speed slider
         (smooth; in ECLIPSE notched at the move's on-beat steps) stay put while the open tab's dances scroll below on a short
         screen. In ECLIPSE (the LocalPlayer attribute InEclipse,
@@ -4562,9 +4564,12 @@ SHOP          The priced items by slot (an earned title isn't sold), each
               item tapped and its row scrolled to the top; with no State
               yet the panel opens on EVENTS, SHOP chosen for when one comes.
 Shop dances   Decision 25. The shop's MOVE and EMOTE items stand outside the
-and emotes    panel too: the dances on the DANCE panel's tab MOON
-              (Kit.MoonPanel.DanceTab), the emotes on the emote wheel's page
-              MOON (EmotePage), each listed whether owned or not (the
+and emotes    panel too: the dances among the free ones on their style's
+              DANCE tab, after its own (Catalogue.Style, brief 25 answer 4
+              "Mixed in by style": the club four on CLUB, the two kicks on
+              HARD; EmoteList.shop checks each is a Kit.Emotes.DanceTabs
+              key), the emotes on the emote wheel's page MOON
+              (Kit.MoonPanel.EmotePage), each listed whether owned or not (the
               Emotes server adds them from the catalogue: EmoteList.shop,
               by Catalogue.Anims into Kit.ClubLife.Anim or
               Kit.Profile.Emotes; one not uploaded is left out). One the

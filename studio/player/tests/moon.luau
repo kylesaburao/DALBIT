@@ -320,9 +320,9 @@ test("usable and playable: owned, or sold to STAFF; free slices always; nothing 
 	eq(MoonRules.playable(staff, other), true, "an unowned one, to STAFF")
 end)
 
-test("shop dances and emotes: on their own tab and page, every played item uploaded, the page fits", function()
+test("shop dances and emotes: dances on their style's tab, emotes on their page, all uploaded", function()
 	local M = Kit.MoonPanel
-	local list = EmoteList.shop(Catalogue, Kit.ClubLife.Anim, Kit.Profile.Emotes, M.DanceTab, M.EmotePage)
+	local list = EmoteList.shop(Catalogue, Kit.ClubLife.Anim, Kit.Profile.Emotes, Kit.Emotes.DanceTabs, M.EmotePage)
 	local played, onPage = 0, 0
 	for _, item in Catalogue.List do
 		played += if Catalogue.Played[item.slot] then 1 else 0
@@ -332,12 +332,23 @@ test("shop dances and emotes: on their own tab and page, every played item uploa
 		local item = Catalogue.Items[slice.item]
 		eq(slice.name, item.name, slice.item .. "'s name")
 		eq(slice.price, item.price, slice.item .. "'s price")
-		eq(slice.group, if slice.dance then M.DanceTab else M.EmotePage, slice.item .. "'s group")
+		eq(slice.group, if slice.dance then Catalogue.Style[slice.item] else M.EmotePage, slice.item .. "'s group")
 		eq(item.slot == "MOVE", slice.dance, slice.item .. ": a MOVE is a dance, an EMOTE not")
 		eq(slice.loop, slice.dance, slice.item .. ": a dance loops, an emote plays once")
 		onPage += if slice.group == M.EmotePage then 1 else 0
 	end
 	truthy(onPage <= Kit.Emotes.MaxSlices, "the emote page fits the wheel")
+	-- brief 25 answer 4: the club four on CLUB, the two kicks on HARD (Kit.Emotes.DanceTabs' keys)
+	local tabOf = {}
+	for _, tab in Kit.Emotes.DanceTabs do
+		tabOf[tab.name] = tab.key
+	end
+	for _, id in { "move_tutting", "move_waacking", "move_heel_turn", "move_steel_stomp" } do
+		eq(Catalogue.Style[id], tabOf.Club, id .. " on CLUB")
+	end
+	for _, id in { "move_shuffle_kick", "move_hardstyle_kick" } do
+		eq(Catalogue.Style[id], tabOf.Hard, id .. " on HARD")
+	end
 	eq(MoonRules.usable(nil, list[1].item, true), false, "dimmed without a State")
 end)
 
@@ -514,7 +525,7 @@ end)
 test("Kit: the words are upper-case English, no middle dot, every tab and stat has its words", function()
 	for name, value in M do
 		if type(value) == "string" and not string.match(name, "Attribute$") and name ~= "Tabs" and name ~= "EdgeSelf"
-			and name ~= "EventsTab" and name ~= "ShopTab" and name ~= "DanceTab" and name ~= "EmotePage"
+			and name ~= "EventsTab" and name ~= "ShopTab" and name ~= "EmotePage"
 			and name ~= "YesNoStats" and name ~= "ReduceMotion" and name ~= "DateFormat" and name ~= "HeldCard"
 			and not table.find({ "Folder", "Config", "Request", "State", "Toast" }, name) then
 			local words = string.gsub(value, "%%%d*[ds]", "") -- a format's slots (%d, %s) stay lower case

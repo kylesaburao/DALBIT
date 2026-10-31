@@ -523,6 +523,14 @@ Catalogue.Anims = {
 	emote_cheers_to_all = "CheersToAll",
 }
 
+-- the DANCE panel tab each MOVE item sits on among the free dances, by item id (brief 25 answer 4, "Mixed in by
+-- style"): a Kit.Emotes.DanceTabs key, written out because this module requires nothing; ServerScriptService.DalbitPlayer.Emotes
+-- (EmoteList.shop) checks each against the tabs when it publishes
+Catalogue.Style = {
+	move_tutting = "Club", move_waacking = "Club", move_heel_turn = "Club", move_steel_stomp = "Club",
+	move_shuffle_kick = "Hard", move_hardstyle_kick = "Hard",
+}
+
 -- every item in the panel's order: by slot (Slots), then as decision 25 lists them
 Catalogue.List = {
 	-- CHOPSTICKS (table flair)
@@ -643,6 +651,14 @@ do
 		assert(item.earn == nil or item.slot == Catalogue.Title, "Catalogue." .. item.id .. ": only titles are earned")
 		item.order = order
 		Catalogue.Items[item.id] = item
+	end
+	-- every MOVE item has a style, and only MOVE items have one
+	for _, item in Catalogue.List do
+		assert((item.slot == "MOVE") == (Catalogue.Style[item.id] ~= nil),
+			"Catalogue.Style: " .. item.id .. (if item.slot == "MOVE" then " has no style" else " is not a MOVE"))
+	end
+	for id in Catalogue.Style do
+		assert(Catalogue.Items[id], "Catalogue.Style: no item " .. id)
 	end
 end
 

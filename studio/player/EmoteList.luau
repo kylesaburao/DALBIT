@@ -45,21 +45,32 @@ function EmoteList.resolve(emotes: any, anim: { [string]: number }): { any }
 	return list
 end
 
--- The shop's played items as slices (decision 25), in the catalogue's order (`catalogue`: Catalogue's List and Anims):
--- an item whose Catalogue.Anims name is in `dances` (Kit.ClubLife.Anim) is a dance on the group `danceTab`, looped and
--- following the tempo (dance true); one whose name is in `emotes` (Kit.Profile.Emotes) an emote on the group
--- `emotePage`, played once. Each carries item (its catalogue id) and price as well as group, name, loop, key and id;
--- one not uploaded (id 0 or missing) is left out, as an item with no animation is.
-function EmoteList.shop(catalogue: any, dances: { [string]: number }, emotes: { [string]: number }, danceTab: string,
-	emotePage: string): { any }
+-- The shop's played items as slices (decision 25), in the catalogue's order (`catalogue`: Catalogue's List, Anims and
+-- Style): an item whose Catalogue.Anims name is in `dances` (Kit.ClubLife.Anim) is a dance, looped and following the
+-- tempo (dance true), on its Catalogue.Style tab among the free dances (brief 25 answer 4), which must be one of `tabs`
+-- (Kit.Emotes.DanceTabs); one whose name is in `emotes` (Kit.Profile.Emotes) an emote on the group `emotePage`, played
+-- once. Each carries item (its catalogue id) and price as well as group, name, loop, key and id; one not uploaded (id 0
+-- or missing) is left out, as an item with no animation is.
+function EmoteList.shop(catalogue: any, dances: { [string]: number }, emotes: { [string]: number },
+	tabs: { { key: string } }, emotePage: string): { any }
+	local tabKeys = {}
+	for _, tab in tabs do
+		tabKeys[tab.key] = true
+	end
 	local list = {}
 	for _, item in catalogue.List do
 		local key = catalogue.Anims[item.id]
 		local dance = key ~= nil and dances[key] ~= nil
 		local id = if key == nil then nil elseif dance then dances[key] else emotes[key]
+		local group = emotePage
+		if dance then
+			group = catalogue.Style[item.id]
+			assert(group and tabKeys[group], "EmoteList.shop: " .. item.id .. "'s style is no DANCE tab: "
+				.. tostring(group))
+		end
 		if uploaded(id) then
 			table.insert(list, {
-				group = if dance then danceTab else emotePage,
+				group = group,
 				name = item.name,
 				loop = dance,
 				key = key,

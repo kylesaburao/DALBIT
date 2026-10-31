@@ -8619,11 +8619,10 @@ Kit.MoonPanel = {
 	-- the tab chips need it (MoonRules.panelWidth)
 	PanelWidth = 96 * Kit.Display.Unit, -- a SHOP row (an item's name beside its widest price chip) at LabelTextSize
 	-- the shop's played items outside the panel (decision 25), which ServerScriptService.DalbitPlayer.Emotes adds after
-	-- Kit.Emotes' own: the dances (a Catalogue.Anims name in Kit.ClubLife.Anim) on a DANCE panel tab of their own, the
-	-- emotes (one in Kit.Profile.Emotes) on an emote wheel page of their own, each named ButtonText. One the player may
-	-- not use shows dimmed with its price under its name, and a tap on it opens this panel on ShopTab at that item
-	-- (ReplicatedStorage.DalbitPlayer.ProfileState)
-	DanceTab = "MoonDances",        -- the DANCE tab's key
+	-- Kit.Emotes' own: the dances (a Catalogue.Anims name in Kit.ClubLife.Anim) among the free ones on their style's
+	-- DANCE tab (Catalogue.Style; brief 25 answer 4), the emotes (one in Kit.Profile.Emotes) on an emote wheel page of
+	-- their own named ButtonText. One the player may not use shows dimmed with its price under its name, and a tap on
+	-- it opens this panel on ShopTab at that item (ReplicatedStorage.DalbitPlayer.ProfileState)
 	EmotePage = "MoonEmotes",       -- the wheel page's key
 }
 do
@@ -8644,17 +8643,14 @@ do
 	assert(table.find(P.Tabs, V.EventsTab), "Kit.MoonPanel: no tab " .. V.EventsTab)
 	V.ShopTab = "Shop"              -- the tab a tap on a dimmed dance or emote opens
 	assert(table.find(P.Tabs, V.ShopTab), "Kit.MoonPanel: no tab " .. V.ShopTab)
-	-- the DANCE tab and the wheel page are apart from Kit.Emotes' and from each other: a slice shows on the tab or page
-	-- its group names, so a shared key would put a dance on the wheel
-	for _, key in { V.DanceTab, V.EmotePage } do
-		for _, g in Kit.Emotes.DanceTabs do
-			assert(g.key ~= key, "Kit.MoonPanel: " .. key .. " is a Kit.Emotes DANCE tab")
-		end
-		for _, g in Kit.Emotes.Groups do
-			assert(g.key ~= key, "Kit.MoonPanel: " .. key .. " is a Kit.Emotes wheel page")
-		end
+	-- the wheel page is apart from Kit.Emotes' pages and DANCE tabs: a slice shows on the tab or page its group names,
+	-- so a shared key would put an emote on a DANCE tab or among the gestures
+	for _, g in Kit.Emotes.DanceTabs do
+		assert(g.key ~= V.EmotePage, "Kit.MoonPanel: " .. V.EmotePage .. " is a Kit.Emotes DANCE tab")
 	end
-	assert(V.DanceTab ~= V.EmotePage, "Kit.MoonPanel: the DANCE tab and the wheel page share a key")
+	for _, g in Kit.Emotes.Groups do
+		assert(g.key ~= V.EmotePage, "Kit.MoonPanel: " .. V.EmotePage .. " is a Kit.Emotes wheel page")
+	end
 	V.Folder, V.Config, V.Request, V.State, V.Toast = P.Folder, P.Config, P.Request, P.State, P.Toast
 	V.RequestGap, V.ToastSeconds, V.PulseBreaths = P.RequestGap, P.ToastSeconds, P.PulseBreaths
 	-- Config's JSON attributes the panel reads: the catalogue and the star roster
