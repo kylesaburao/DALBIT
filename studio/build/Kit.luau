@@ -5546,6 +5546,80 @@ Kit.Atmosphere.Panel.Remote = Kit.Atmosphere.Staff.remote
 Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24,
 	Color = Kit.Display.Led }
 
+-- Photo mode (phase 5q, README section 28; studio/player/client/PhotoCamera.client.luau): a free camera for shots. Key
+-- or the PHOTO disc (Kit.Display.EdgeButtons' Photo, placed by ReplicatedStorage.DalbitPlayer.EdgeSlot) turns it on;
+-- Key again, the overlay's EXIT, a death, a respawn or boarding a lift turns it off. While it is on, the core UI and
+-- every ScreenGui but Keep's are hidden, the character stands still and the camera flies within Radius of the
+-- character's root. ServerScriptService.DalbitPlayer.PhotoMode publishes this table on ReplicatedStorage.DalbitPlayer.
+-- PhotoMode (a Configuration, one attribute per entry). The look is Kit.Display's.
+Kit.PhotoMode = {
+	Key = "P",                  -- the Enum.KeyCode that turns photo mode on and off: no script here and no Roblox
+	                            -- default binds it
+	Up = "E",                   -- held: fly straight up
+	Down = "Q",                 -- held: fly straight down
+	Slower = "Z",               -- a press steps the speed down
+	Faster = "X",               -- a press steps it up
+	PadUp = "ButtonR1",         -- a gamepad's up and down; its left stick flies, its right stick looks
+	PadDown = "ButtonL1",
+	Radius = 40,                -- studs: the camera stays within this of the character's root, read each frame
+	Speed = 8,                  -- studs/s at the start: slow, half the walk, for framing a shot
+	SpeedMin = 2,
+	SpeedMax = 24,
+	SpeedStep = 2,              -- per press of Slower, Faster or the overlay's minus and plus
+	FovMin = 20,                -- degrees of vertical FieldOfView: a long lens ...
+	FovMax = 90,                -- ... to a wide one; photo mode starts at the camera's own, clamped into this range
+	FovStep = 5,                -- degrees per wheel notch or press of the overlay's minus and plus
+	MouseLook = 0.25,           -- degrees of turn per px of mouse drag, at a FieldOfView of LookFov
+	TouchLook = 0.3,            -- degrees per px of touch drag, at LookFov
+	PadLook = 120,              -- degrees per second at a full right stick, at LookFov
+	LookFov = 70,               -- the FieldOfView the look rates are for (Roblox's default camera's); a narrower view
+	                            -- turns slower in proportion, so a long lens stays steady
+	PadDeadzone = 0.15,         -- a stick's travel under this share is rest
+	PitchMax = 80,              -- degrees above or below level the camera may look
+	TapSlop = 10,               -- px: a press on empty screen that moves less than this ...
+	TapTime = 0.3,              -- seconds: ... and ends within this is a tap, which shows or hides the overlay
+	RenderAfter = 2,            -- the camera is set at Enum.RenderPriority.Camera plus this: after the lift rumble and
+	                            -- ECLIPSE's shake (both laid on at Camera + 1), so the photo camera holds still
+	Attribute = "PhotoMode",    -- true on the LocalPlayer (set locally) while photo mode is on; the dance HUD leaves its
+	                            -- ScreenGui as photo mode set it
+	Keep = "TeleportFade,TouchGui", -- ScreenGuis never hidden: the staff teleport's fade (clear but for a fade) and
+	                            -- Roblox's touch controls, whose thumbstick flies the camera on a phone
+	Faint = 0.4,                -- the overlay's group transparency: faint over the shot
+	EdgeSelf = "Photo",         -- this disc's name in Kit.Display.EdgeButtons
+	ButtonText = "PHOTO",       -- the edge disc
+	ExitText = "EXIT",
+	MinusText = "-",
+	PlusText = "+",
+	SpeedText = "SPEED",
+	FovText = "FOV",
+	UpText = "UP",
+	DownText = "DOWN",
+	TouchHint = "DRAG TO LOOK   STICK TO FLY   TAP TO HIDE",
+	-- the overlay's sizes, px at ReferenceHeight on the dance HUD's grid: a bar at the screen's top middle (EXIT, then
+	-- SPEED and FOV, each a readout between a minus and a plus key), the hint under it, and on touch UP over DOWN at
+	-- the bottom right, where Roblox's jump button stands (hidden while the jump is off)
+	ExitWidth = 64,
+	ReadoutWidth = 72,          -- fits "SPEED 24" and "FOV 90" at ChipTextSize
+	StepWidth = 36,             -- a minus or plus key: square at ChipHeight
+	FlyWidth = 64,              -- UP and DOWN, each ChipHeight tall
+}
+-- shared with the dance HUD (Kit.ClubLife.Client), one source: the HUD scale, the discs' spacing, the chips and text,
+-- and DisabledTransparency, the house HUDs' disabled control (the PHOTO disc's label and ring while the player is in a
+-- lift car, dimmer than at rest)
+for _, name in { "DisplayOrder", "ReferenceHeight", "MinScale", "MaxScale", "ScreenMargin", "ButtonSize", "ButtonGap",
+	"RowGap", "ChipHeight", "ChipTextSize", "LabelTextSize", "DisabledTransparency" } do
+	Kit.PhotoMode[name] = Kit.ClubLife.Client[name]
+end
+Kit.PhotoMode.StaffAttribute = Kit.Atmosphere.Staff.attribute -- true on staff, who have the STAFF disc on the edge
+Kit.PhotoMode.EdgeStaff = Kit.Atmosphere.Panel.EdgeName -- the STAFF disc's name in Kit.Display.EdgeButtons
+Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
+-- the keyboard's hint under the bar, from the keys above (W, A, S and D are Roblox's own walk keys)
+Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV   %s %s SPEED   "
+	.. "CLICK TO HIDE   %s EXIT", Kit.PhotoMode.Up, Kit.PhotoMode.Down, Kit.PhotoMode.Slower, Kit.PhotoMode.Faster,
+	Kit.PhotoMode.Key)
+-- the dance HUD reads photo mode's attribute from ReplicatedStorage.ClubLife
+Kit.ClubLife.Client.PhotoAttribute = Kit.PhotoMode.Attribute
+
 -- The lift halls (G, 150, 151 and 181; brief 13 items 23 and 24, brief 15 item 27): dramatic and dim, Korean modern. A
 -- faint fill from a few glowing slots in the walnut slat ceiling keeps the floor walkable (Core.floor), the hall
 -- darkens the ambient as an interior zone (Kit.Atmosphere.Interiors LiftHall) and its floor is a polished pale stone
