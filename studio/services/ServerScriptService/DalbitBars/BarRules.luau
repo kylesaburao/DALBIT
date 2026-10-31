@@ -11,12 +11,17 @@
 --   BarRules.spots(seat, radii, cast, taken, L) -> { { x, y, z, yaw } | false }
 --       a place per item (footprint radius radii[i]) on the top in front of a diner at `seat` { x, y, z (its top), lx,
 --       ly (the way the sitter faces, a unit plan vector) }; cast(x, y) -> the z of the first surface straight down
---       from seat.z + L.Over at (x, y), or nil. The top: every L.Step out to L.Reach along the facing, the highest
---       surface above the seat's top, and the run along the facing it covers. Each place: along the facing past the
---       top's near edge by the item's width (2 r), at most at the run's middle; the first of L.Slots places side by
---       side (0, +w, -w, +2w, ..., w the item's width) that is on the same top and clear of everything in `taken`
---       ({ x, y, r }, which grows with each place given); false where none is (every item false with no top in front:
---       the pieces builder2's SeatServe.lay places). yaw: the seat's facing (Kit.yaw's degrees, a FACE_* yaw)
+--       from seat.z + L.Over at (x, y), or nil. The top along a way from the seat: every L.Step out to L.Reach, over the
+--       first thing above the seat's top, its highest surface and the run along the way it covers. The way: the facing where it has a
+--       top (a counter, a table squarely ahead); else, of the ways turned from it by L.FanStep, then twice that, ... up
+--       to L.Fan either side (the sitter's left first), the one whose first place (as below) for the widest item is
+--       nearest the seat with that item wholly on the top (a booth's corner seat, a banquette's seat between two
+--       tables: its own table, not a rail's cap or a table's edge band), the first on a tie. Each place: along the way
+--       past the top's near edge by the item's width (2 r), at most at the run's middle; the first of L.Slots places
+--       side by side across the way (0, +w, -w, +2w, ..., w the item's width) that is on the same top and clear of
+--       everything in `taken` ({ x, y, r }, which grows with each place given); false where none is (every item false
+--       with no top in front: the pieces builder2's SeatServe.lay places). yaw: the way's (Kit.yaw's degrees; the
+--       facing's FACE_* yaw when the way is the facing)
 --   BarRules.yawOf(lx, ly) -> degrees: the plan yaw (0 north, 90 west) of a facing
 --   BarRules.tower(C, Tiers, Gap) -> { coupes = { { x, y, z } }, trayR, height }
 --       the tower's coupes from the top down (so a pour takes the top ones first), relative to the tray's top at its
@@ -46,36 +51,86 @@ end
 
 local EPS = 1e-3 -- two casts this close in z hit the same top
 
--- the top in front of the seat (spots', the header): its z and the run d0..d1 along the facing, or nil
-local function topOf(seat, cast, L): (number?, number?, number?)
+-- the top along the plan way (dx, dy) from the seat (spots', the header): its z and the run d0..d1 along it, or nil
+local function topAlong(seat, dx: number, dy: number, cast, L): (number?, number?, number?)
 	local best, d0, d1
 	local n = math.floor(L.Reach / L.Step + EPS)
 	for k = 1, n do
 		local d = k * L.Step
-		local z = cast(seat.x + seat.lx * d, seat.y + seat.ly * d)
+		local z = cast(seat.x + dx * d, seat.y + dy * d)
 		if z and z > seat.z + EPS then
 			if best == nil or z > best + EPS then
 				best, d0, d1 = z, d, d
 			elseif math.abs(z - best) <= EPS and d1 and math.abs(d - (d1 + L.Step)) <= EPS then
 				d1 = d
 			end
+		elseif best then
+			break -- past the first thing above the seat: what stands beyond (a chair across the table) is no top
 		end
 	end
 	return best, d0, d1
 end
 
+-- whether an item of radius r, d along the plan way (dx, dy) from the seat, stands wholly on the top at z: its centre
+-- and its footprint's four ends along and across the way
+local function fits(seat, dx: number, dy: number, d: number, r: number, z: number, cast): boolean
+	local x, y = seat.x + dx * d, seat.y + dy * d
+	for _, o in { { 0, 0 }, { r, 0 }, { -r, 0 }, { 0, r }, { 0, -r } } do
+		local zz = cast(x + dx * o[1] + dy * o[2], y + dy * o[1] - dx * o[2])
+		if zz == nil or math.abs(zz - z) > EPS then
+			return false
+		end
+	end
+	return true
+end
+
+-- the way to the top in front of the seat (spots', the header) for items up to radius r: its plan direction, the top's
+-- z and its run d0..d1 along it, or nil
+local function wayOf(seat, r: number, cast, L): (number?, number?, number?, number?, number?)
+	local z, d0, d1 = topAlong(seat, seat.lx, seat.ly, cast, L)
+	if z then
+		return seat.lx, seat.ly, z, d0, d1
+	end
+	local best, bestD
+	for k = 1, math.floor(L.Fan / L.FanStep + EPS) do
+		for _, side in { 1, -1 } do
+			-- turned counter-clockwise (toward the sitter's left) for side 1
+			local a = math.rad(side * k * L.FanStep)
+			local c, s = math.cos(a), math.sin(a)
+			local dx, dy = seat.lx * c - seat.ly * s, seat.lx * s + seat.ly * c
+			local tz, t0, t1 = topAlong(seat, dx, dy, cast, L)
+			if tz then
+				local d = math.min(t0 + 2 * r, (t0 + t1) / 2)
+				if (bestD == nil or d < bestD - EPS) and fits(seat, dx, dy, d, r, tz, cast) then
+					best, bestD = { dx = dx, dy = dy, z = tz, d0 = t0, d1 = t1 }, d
+				end
+			end
+		end
+	end
+	if not best then
+		return nil
+	end
+	return best.dx, best.dy, best.z, best.d0, best.d1
+end
+
 function BarRules.spots(seat, radii: { number }, cast, taken, L)
 	local out = {}
-	local z, d0, d1 = topOf(seat, cast, L)
-	local yaw = BarRules.yawOf(seat.lx, seat.ly)
-	local rx, ry = seat.ly, -seat.lx -- the sitter's right
-	for i, r in radii do
+	for i in radii do
 		out[i] = false
-		if not z then
-			continue
-		end
+	end
+	local widest = 0
+	for _, r in radii do
+		widest = math.max(widest, r)
+	end
+	local dx, dy, z, d0, d1 = wayOf(seat, widest, cast, L)
+	if not dx then
+		return out
+	end
+	local yaw = BarRules.yawOf(dx, dy)
+	local rx, ry = dy, -dx -- the way's right
+	for i, r in radii do
 		local d = math.min(d0 + 2 * r, (d0 + d1) / 2)
-		local bx, by = seat.x + seat.lx * d, seat.y + seat.ly * d
+		local bx, by = seat.x + dx * d, seat.y + dy * d
 		for k = 0, L.Slots - 1 do
 			-- 0, +1, -1, +2, -2, ... widths along the top
 			local m = math.ceil(k / 2) * (if k % 2 == 1 then 1 else -1)
