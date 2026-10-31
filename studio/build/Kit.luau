@@ -10818,8 +10818,8 @@ do
 			-- the seat from Over above its top, every Step studs out to Reach, past solid parts only (a prop is no top):
 			-- the highest surface there above the seat's own top; the item stands past the top's near edge by its own
 			-- width (FoodModels.footprint), at most at the top's middle; several stand side by side along the top, a
-			-- width apart, clear of what is there. A seat with no such top has its items laid at its tablet place's
-			-- counter instead
+			-- width apart, clear of what is there. The items with no place there (a seat with no such top: a lounger, a
+			-- sofa) go to builder2's SeatServe.lay (Kit.Food.Table.SeatTop)
 			Over = Plan.COUNTER_Z - Plan.SEAT_Z,  -- a bar counter over the lowest seat, so a counter's top is under the cast
 			Reach = Plan.TABLE_DEPTH,             -- a table's depth: the top a diner eats at is within it
 			Step = 0.25,                          -- a quarter stud: finer than any top's edge
