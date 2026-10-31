@@ -4334,9 +4334,8 @@ end
 -- wall; the tea lights (clubTeaLights): one on every cocktail table, two on each coffee table and one at each
 -- VIP rail stool; tickets, a tip jar and a card reader on the coat check.
 function PropZones.Lower.Eclipse(f)
-	local _, c, zc = clubConsole()
 	local m, flush = Kit.chunk("DjGear")
-	Club.djGear(m, (c[1] + c[3]) / 2, (c[2] + c[4]) / 2, zc, 90)
+	Club.djGear(m, Club.djGearSite())
 	flush(f)
 	local service = lowerBars().Service
 	clubBackBarProps(f, service)

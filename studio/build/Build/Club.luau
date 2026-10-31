@@ -667,27 +667,128 @@ function Club.speakerStack(name, r, z0, z1, front)
 end
 
 -- ---------------------------------------------------------------- DJ gear
--- The club DJ's gear standing on z, centred on plan (x, y), its row along plan yaw `yaw` and its far side
--- (b > 0) toward the room, the DJ on the near side: a four-channel mixer (Props.mixer, with channel
--- faders, knob rows and a level meter); a player either side (body, jog wheel and hub, screen, play and
--- cue buttons, pitch fader); beyond them a laptop open on its stand on one side and headphones on the
--- other; cables from the players and the laptop to the mixer's back. Decor. Returns m.
-function Club.djGear(m, x, y, z, yaw)
-	local cf = frame(x, y, z, yaw)
+-- The DJ gear's layout in its frame (a along the row, b toward the room, z up from the console top), shared by
+-- Club.djGear (its parts) and Club.djGearPoints (the hands' targets), so the two cannot drift apart. The players
+-- stand at a = side * cdjA: side -1 is player A, +1 player B (at the club's yaw 90, A is the south one).
+local PLAYER_SIDE = { A = -1, B = 1 }
+local function gearLayout()
 	local dd, ei, ft = D.DECK_D, D.EQUIP_INSET, D.FADER_T
-	local top = Props.mixer(m, x, y, z, yaw) - z
-	local mixerTop = top - ft
-	for _, a in Props.spread(-D.MIXER_W / 2, D.MIXER_W / 2, D.MIXER_CHANNELS) do
-		block(m, "ChannelFader", cf, a, -dd / 2 + ei + D.CHANNEL_FADER / 2, mixerTop + ft / 2, D.FADER_W, D.CHANNEL_FADER, ft,
-			F.ClubMetal, DECOR)
-		for _, b in Props.spread(0, dd / 2 - ei, D.MIXER_KNOBS) do
-			post(m, "Knob", cf, a, b, mixerTop + D.KNOB_H / 2, D.KNOB_H, D.KNOB_R, F.ClubCable, DECOR)
+	local L = { dd = dd, ei = ei, ft = ft, h = D.CDJ_H }
+	-- the mixer's body top (Props.mixer's body, MIXER_H high; its brass strip FADER_T on it)
+	L.mixerTop = D.MIXER_H
+	L.channels = Props.spread(-D.MIXER_W / 2, D.MIXER_W / 2, D.MIXER_CHANNELS)
+	L.faderB = -dd / 2 + ei + D.CHANNEL_FADER / 2
+	-- the knob rows from the DJ outward (Kit.ClubLife.Gear.KnobRows names them)
+	L.knobB = Props.spread(0, dd / 2 - ei, D.MIXER_KNOBS)
+	-- the headphone cue buttons, as on a real mixer between the knob rows and the channel faders: midway between
+	-- the fader slots' far ends and the nearest knob row's near edge
+	L.cueB = ((L.faderB + D.CHANNEL_FADER / 2) + (L.knobB[1] - D.KNOB_R)) / 2
+	L.cdjA = D.MIXER_W / 2 + D.DECK_GAP + D.CDJ_W / 2
+	L.jogB = -dd / 2 + ei + D.JOG_R
+	-- each player's two buttons on its inner end: PLAY nearest the DJ, CUE beyond it
+	L.playB = -dd / 2 + ei
+	L.cueBtnB = L.playB + 2 * D.BUTTON_R + D.SEAM_W
+	L.buttonInset = D.CDJ_W / 2 - ei / 2
+	L.outer = L.cdjA + D.CDJ_W / 2 + D.LAPTOP_GAP
+	L.laptopA = L.outer + D.LAPTOP_W / 2
+	L.laptopTop = D.LAPTOP_STAND_H + 2 * D.LAPTOP_T
+	L.phonesA, L.phonesB = -(L.outer + D.PHONES_R), -dd / 2 / 2
+	return L
+end
+
+-- Where Build puts the club DJ's gear: centred on the club console (Plan.DJ_CLUB) on its top (the DJ plinth's top,
+-- Plan.Z_LOWER + DJ_PLINTH, and COUNTER_Z up: Build's clubConsole), its row along the console (north) and its far side
+-- toward the room (west). Returns x, y, z, yaw for Club.djGear, Club.djGearPoints and Club.djGearBoxes.
+function Club.djGearSite()
+	local c = Plan.DJ_CLUB
+	return (c[1] + c[3]) / 2, (c[2] + c[4]) / 2, Plan.Z_LOWER + Plan.DJ_PLINTH + Plan.COUNTER_Z, SIDE_YAW.N
+end
+
+-- The named points the DJ's hands touch on the gear Club.djGear builds at (x, y, z, yaw), each the top face's
+-- centre of its control, in world studs as { x, y, z }: JogA_Center and JogB_Center (the hub's top), JogA_Edge and
+-- JogB_Edge (the platter's top toward the DJ, midway between the hub and the rim: the nudge), PlayA, CueA, PlayB,
+-- CueB, PitchA and PitchB; Fader1 to Fader4 (the slots' centres, channel 1 at the row's start: the south one at yaw
+-- 90); Knob<ch>_<Row> for each Kit.ClubLife.Gear.KnobRows row (from the DJ outward); MixCue1 to MixCue4 (the
+-- headphone cue buttons); Laptop_Pad and Laptop_Key (the centres of the base's DJ-facing and far halves); Phones
+-- (the headphones' band, where its two halves meet). Pure.
+function Club.djGearPoints(x, y, z, yaw)
+	local L = gearLayout()
+	local r = math.rad(yaw or 0)
+	local c, s = math.cos(r), math.sin(r)
+	local out = {}
+	local function put(name, a, b, h)
+		local v = Kit.world(x + a * c - b * s, y + a * s + b * c, z + h)
+		out[name] = { x = v.X, y = v.Y, z = v.Z }
+	end
+	local ft, h = L.ft, L.h
+	for p, side in PLAYER_SIDE do
+		local a = side * L.cdjA
+		put("Jog" .. p .. "_Center", a, L.jogB, h + 2 * D.JOG_T)
+		put("Jog" .. p .. "_Edge", a, L.jogB - (D.JOG_R + D.JOG_R / 2) / 2, h + D.JOG_T)
+		local ba = a - side * L.buttonInset
+		put("Play" .. p, ba, L.playB, h + ft)
+		put("Cue" .. p, ba, L.cueBtnB, h + ft)
+		put("Pitch" .. p, a + side * L.buttonInset, L.jogB, h + ft)
+	end
+	local rows = Kit.ClubLife.Gear.KnobRows
+	assert(#rows == #L.knobB, "Club.djGearPoints: Kit.ClubLife.Gear.KnobRows does not name every knob row")
+	for i, a in L.channels do
+		put("Fader" .. i, a, L.faderB, L.mixerTop + ft)
+		put("MixCue" .. i, a, L.cueB, L.mixerTop + ft)
+		for k, b in L.knobB do
+			put("Knob" .. i .. "_" .. rows[k], a, b, L.mixerTop + D.KNOB_H)
 		end
 	end
+	put("Laptop_Pad", L.laptopA, -D.LAPTOP_D / 4, L.laptopTop)
+	put("Laptop_Key", L.laptopA, D.LAPTOP_D / 4, L.laptopTop)
+	put("Phones", L.phonesA, L.phonesB + D.PHONES_R, D.PHONES_CUP_T + D.HANDLE_H / 2)
+	return out
+end
+
+-- The gear's solid boxes a hand keeps out of, as Club.djGear builds them at (x, y, z, yaw): each { centre = { x,
+-- y, z } in world studs, size = { a, b, z } along the gear's row, toward the room and up, yaw }: Mixer, PlayerA,
+-- PlayerB and Laptop (its stand and base as one box). Pure.
+function Club.djGearBoxes(x, y, z, yaw)
+	local L = gearLayout()
+	local r = math.rad(yaw or 0)
+	local c, s = math.cos(r), math.sin(r)
+	local out = {}
+	local function put(name, a, b, la, lb, lz)
+		local v = Kit.world(x + a * c - b * s, y + a * s + b * c, z + lz / 2)
+		out[name] = { centre = { x = v.X, y = v.Y, z = v.Z }, size = { la, lb, lz }, yaw = yaw or 0 }
+	end
+	put("Mixer", 0, 0, D.MIXER_W, L.dd, L.mixerTop)
+	for p, side in PLAYER_SIDE do
+		put("Player" .. p, side * L.cdjA, 0, D.CDJ_W, L.dd, L.h)
+	end
+	put("Laptop", L.laptopA, 0, D.LAPTOP_W, D.LAPTOP_D, L.laptopTop)
+	return out
+end
+
+-- The club DJ's gear standing on z, centred on plan (x, y), its row along plan yaw `yaw` and its far side
+-- (b > 0) toward the room, the DJ on the near side: a four-channel mixer (Props.mixer, with channel
+-- faders, headphone cue buttons, knob rows and a level meter); a player either side (body, jog wheel and hub,
+-- screen, play and cue buttons, pitch fader); beyond them a laptop open on its stand on one side and headphones on
+-- the other; cables from the players and the laptop to the mixer's back. Every position comes from gearLayout, as
+-- Club.djGearPoints' do. Decor. Returns m.
+function Club.djGear(m, x, y, z, yaw)
+	local cf = frame(x, y, z, yaw)
+	local L = gearLayout()
+	local dd, ei, ft = L.dd, L.ei, L.ft
+	local top = Props.mixer(m, x, y, z, yaw) - z
+	assert(math.abs(top - (L.mixerTop + ft)) < 1e-9, "Club.djGear: Props.mixer's top is not the layout's")
+	local mixerTop = L.mixerTop
+	for _, a in L.channels do
+		block(m, "ChannelFader", cf, a, L.faderB, mixerTop + ft / 2, D.FADER_W, D.CHANNEL_FADER, ft, F.ClubMetal, DECOR)
+		for _, b in L.knobB do
+			post(m, "Knob", cf, a, b, mixerTop + D.KNOB_H / 2, D.KNOB_H, D.KNOB_R, F.ClubCable, DECOR)
+		end
+		post(m, "MixCue", cf, a, L.cueB, mixerTop + ft / 2, ft, D.BUTTON_R, F.ClubLens, DECOR)
+	end
 	block(m, "LevelMeter", cf, 0, dd / 2 - ei / 2, mixerTop + ft / 2, D.MIXER_W - 2 * ei, D.CLUB_LINE, ft, F.ClubLens, DECOR)
-	local h = D.CDJ_H
-	local cdjA = D.MIXER_W / 2 + D.DECK_GAP + D.CDJ_W / 2
-	local jogB = -dd / 2 + ei + D.JOG_R
+	local h = L.h
+	local cdjA = L.cdjA
+	local jogB = L.jogB
 	for _, s in { -1, 1 } do
 		local a = s * cdjA
 		block(m, "Player", cf, a, 0, h / 2, D.CDJ_W, dd, h, F.ClubFixture, DECOR)
@@ -695,18 +796,17 @@ function Club.djGear(m, x, y, z, yaw)
 		post(m, "JogHub", cf, a, jogB, h + D.JOG_T + D.JOG_T / 2, D.JOG_T, D.JOG_R / 2, F.ClubFixture, DECOR)
 		block(m, "Screen", cf, a, dd / 2 - ei - D.CDJ_SCREEN_D / 2, h + ft / 2, D.CDJ_SCREEN_W, D.CDJ_SCREEN_D, ft, F.ClubLens,
 			DECOR)
-		local ba = a - s * (D.CDJ_W / 2 - ei / 2)
-		for _, b in { -dd / 2 + ei, -dd / 2 + ei + 2 * D.BUTTON_R + D.SEAM_W } do
+		local ba = a - s * L.buttonInset
+		for _, b in { L.playB, L.cueBtnB } do
 			post(m, "Button", cf, ba, b, h + ft / 2, ft, D.BUTTON_R, F.ClubLens, DECOR)
 		end
-		block(m, "PitchFader", cf, a + s * (D.CDJ_W / 2 - ei / 2), jogB, h + ft / 2, D.FADER_W, 2 * D.JOG_R, ft, F.ClubMetal,
+		block(m, "PitchFader", cf, a + s * L.buttonInset, jogB, h + ft / 2, D.FADER_W, 2 * D.JOG_R, ft, F.ClubMetal,
 			DECOR)
 		local cb = dd / 2 + D.CABLE_R
 		tube(m, "Cable", pt(cf, a, cb, D.CABLE_R), pt(cf, s * D.MIXER_W / 2 / 2, cb, D.CABLE_R), D.CABLE_R, F.ClubCone, DECOR)
 	end
-	local outer = cdjA + D.CDJ_W / 2 + D.LAPTOP_GAP
 	-- laptop stand and laptop, its lid hinged on the far edge and open LAPTOP_OPEN, its screen toward the DJ
-	local la, lw, ld, lt, sh = outer + D.LAPTOP_W / 2, D.LAPTOP_W, D.LAPTOP_D, D.LAPTOP_T, D.LAPTOP_STAND_H
+	local la, lw, ld, lt, sh = L.laptopA, D.LAPTOP_W, D.LAPTOP_D, D.LAPTOP_T, D.LAPTOP_STAND_H
 	for _, s in { -1, 1 } do
 		block(m, "StandLeg", cf, la + s * (lw / 2 - D.HANDLE_H / 2), 0, sh / 2, D.HANDLE_H, ld, sh, F.ClubMetal, DECOR)
 	end
@@ -724,7 +824,7 @@ function Club.djGear(m, x, y, z, yaw)
 	tube(m, "Cable", pt(cf, la - lw / 2, cb, D.CABLE_R), pt(cf, D.MIXER_W / 2 / 2, cb, D.CABLE_R), D.CABLE_R, F.ClubCone,
 		DECOR)
 	-- headphones lying on the console: two cups and a band over them
-	local pa, pr, pb = -(outer + D.PHONES_R), D.PHONES_R, -dd / 2 / 2
+	local pa, pr, pb = L.phonesA, D.PHONES_R, L.phonesB
 	local ct = D.PHONES_CUP_T
 	for _, s in { -1, 1 } do
 		post(m, "EarCup", cf, pa + s * pr, pb, ct / 2, ct, D.PHONES_CUP_R, F.ClubFixture, DECOR)
