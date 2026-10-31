@@ -38,6 +38,32 @@ Rejected (the user, 2026-10-30): Classy Deep House (1836048714), Sunset Vibes (1
 | Mesmerize (APM, Joshua Thomas Weller) | https://create.roblox.com/store/asset/86296207348812 | 248 s | Album "Analog Melodic Techno", genre edm; analog melodic techno is hypnotic and dark-to-warm, close to ECLIPSE's register but with melody; a title that signals trance-like, not playful. |
 | Moon (APM, Joshua Thomas Weller) | https://create.roblox.com/store/asset/138773736757090 | 200 s | Same album; a night-themed melodic techno cut with the same analog palette. |
 
+## Event mode: ECLIPSE hard techno candidates
+
+Five harder, more intense techno tracks for ECLIPSE's party-night (event mode) set only; ECLIPSE's normal playlist is
+unchanged. The brief: hard, industrial and peak-time techno, fast and pounding, edging toward Schranz or hardstyle,
+dark and adult. Not yet in the game and not yet auditioned. The library data gives no BPM, so BPM is unknown for all
+five (the user's ear decides whether they reach the 140 to 155 range). The albums carry no mood tags, so the fit is
+judged from title, album, genre and artist only; vocals are unchecked. Roblox's own library (APM) has almost no hard
+techno, so four of the five are DistroKid (artist-distributed, and in principle withdrawable by the artist, as noted
+in `docs/detail-notes/5d/audio-candidates.md`); the APM one is the exception. Lengths are the Creator Store API's
+whole seconds; all five are published and free in the toolbox details API.
+
+Each pick that ships needs a cue map first ([adding-music.md](adding-music.md), section 3: log it in TestPlace, pick
+the cues, check them in game). Until a track is mapped, the light rig runs it on the loudness-detector fallback.
+
+| Name | Store link | Length | BPM | Why it fits |
+|---|---|---|---|---|
+| Industrial Heartbeat (Dark Techno) (DistroKid, Herri Hauser) | https://create.roblox.com/store/asset/140420168611046 | 303 s | unknown | Album "Raw Frequencies"; a long, dark industrial cut, built for a sustained peak. |
+| Gravity Pulse Through Endless Darkness (DistroKid, Ultimate Music Drive) | https://create.roblox.com/store/asset/80998757630565 | 174 s | unknown | Album "Tectonic Pulse: Hard, Driving Industrial Techno Rhythms"; the album name and title say hard, driving and dark. |
+| DARK MATTER Hard Techno (DistroKid, ZAVRO) | https://create.roblox.com/store/asset/135249159607746 | 250 s | unknown | Album "Techno 2027"; titled hard techno, with a dark title and no melodic-trance framing. |
+| Industrial Techno : Acid Wasteland (DistroKid, George Kraniotakis) | https://create.roblox.com/store/asset/96098552379356 | 194 s | unknown | Titled industrial techno with an acid line; a raw, bleak colour that stays adult. |
+| Hardstyle (APM, Kosinus) | https://create.roblox.com/store/asset/1839246774 | 128 s | unknown | Album "TEK DANCE", genre techno, tags include Throbbing; the only Roblox-held option and the closest to hardstyle, but short and possibly dated or game-like, so audition it first. |
+
+Not picked: Kronomancer's "Hard Industrial Techno" albums (for example BRUTAL OUTPUT, 125550937962545, 239 s) are
+hard but sold as gym and workout mixes, and the Street Fighter 2 hard-techno covers and the "brainrot" tracks are
+novelty.
+
 ## Dining
 
 The north and south dining rooms and the east wing on the main floor.
