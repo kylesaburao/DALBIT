@@ -1,7 +1,7 @@
 -- Offline tests for the MOON panel (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 21, 22, 26, 28 and
 -- 29): the pure module studio/player/client/MoonRules.luau (numbers, the decoding of State and Config in the profile
 -- server's shapes, the tabs, SHOP's and OWNED's rows with STAFF use, the ALBUM's sets, STATS' lines, the disc's ring,
--- the toast queue and the layout arithmetic) and Kit.Moon as published. Plan.luau and Kit.luau are passed in as source text and loaded in a shim
+-- the toast queue and the layout arithmetic) and Kit.MoonPanel as published. Plan.luau and Kit.luau are passed in as source text and loaded in a shim
 -- environment (as studio/player/tests/events.luau's). Run from the repo root:
 --     luau studio/player/tests/moon.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
@@ -50,7 +50,7 @@ local function load(src, name)
 end
 modules.Plan = load(planSrc, "Plan")
 local Kit = load(kitSrc, "Kit")
-local M = Kit.Moon
+local M = Kit.MoonPanel
 
 local passed, failed = 0, {}
 
@@ -77,7 +77,7 @@ local function truthy(v, what: string)
 	end
 end
 
--- the tests' own words and sizes (Kit.Moon's shape)
+-- the tests' own words and sizes (Kit.MoonPanel's shape)
 local W = {
 	TotalFormat = "MOON %s", PriceFormat = "M%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
 	DateFormat = "!%Y-%m-%d", SetFormat = "%d/%d", Yes = "Y", No = "N", YesNoStats = "umbraFound",
@@ -437,20 +437,20 @@ test("gift targets: everyone in the server but the giver, by name", function()
 	eq(#MoonRules.giftTargets({ { id = 3, name = "ME" } }, 3), 0, "alone")
 end)
 
--- ---------------------------------------------------------------- Kit.Moon
+-- ---------------------------------------------------------------- Kit.MoonPanel
 test("Kit: every entry publishes as an attribute, the spacing system is Kit.Display's, the contract Kit.Profile's", function()
 	for name, value in M do
 		local t = type(value)
-		truthy(t == "string" or t == "number" or t == "boolean", "Kit.Moon." .. name .. " is a " .. t)
+		truthy(t == "string" or t == "number" or t == "boolean", "Kit.MoonPanel." .. name .. " is a " .. t)
 	end
 	for _, name in Kit.DisplaySpacing do
-		eq(M[name], Kit.Display[name], "Kit.Moon." .. name)
+		eq(M[name], Kit.Display[name], "Kit.MoonPanel." .. name)
 	end
 	eq(M.PanelWidth % Kit.Display.Unit, 0, "PanelWidth on the grid")
 	local P = Kit.Profile.Client
 	for _, name in { "Folder", "Config", "Request", "State", "Toast", "RequestGap", "ToastSeconds", "PulseBreaths",
 		"CatalogueAttribute", "StarsAttribute" } do
-		eq(M[name], P[name], "Kit.Moon." .. name)
+		eq(M[name], P[name], "Kit.MoonPanel." .. name)
 	end
 	eq(M.EdgeSelf, P.EdgeName, "the disc")
 	eq(M.Tabs, table.concat(P.Tabs, ","), "the tabs")
@@ -469,11 +469,11 @@ test("Kit: the words are upper-case English, no middle dot, every tab and stat h
 			and name ~= "EventsTab" and name ~= "YesNoStats" and name ~= "ReduceMotion" and name ~= "DateFormat" and name ~= "HeldCard"
 			and not table.find({ "Folder", "Config", "Request", "State", "Toast" }, name) then
 			local words = string.gsub(value, "%%%d*[ds]", "") -- a format's slots (%d, %s) stay lower case
-			eq(string.upper(words), words, "Kit.Moon." .. name .. " in capitals")
+			eq(string.upper(words), words, "Kit.MoonPanel." .. name .. " in capitals")
 		end
 		if type(value) == "string" then
 			for _, c in utf8.codes(value) do
-				truthy(c < 128, "Kit.Moon." .. name .. " has a non-ASCII character")
+				truthy(c < 128, "Kit.MoonPanel." .. name .. " has a non-ASCII character")
 			end
 		end
 	end
