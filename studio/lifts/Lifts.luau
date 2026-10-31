@@ -92,18 +92,22 @@
 -- act:
 --   DoorsOpening / DoorsClosed   the car's leaves onto that floor and its landing's leaves there stop and start
 --                                colliding (they never move on the server: each client slides or raises them,
---                                LiftClient)
+--                                LiftClient); DoorsOpening ends the last ride's arrival wait (a later Loaded for it
+--                                is ignored)
 --   DoorsOpen                    the service bank's opened signal fires (Lifts.service: ServiceLift's Arrived)
 --   RideStart                    the hum plays; the players aboard are noted with their places in the cab (moveTo
 --                                carries them even if the server no longer sees them aboard at RideEnd: a lagging
---                                client); every player inside is streamed around the destination, the car
---                                loading (Dispatch.loading) until every request has completed and, when it carries an
---                                NPC (its root in the Cab) or cargo (a tray under its model), until SettleHold past
---                                RideEnd's move (loadRide): it lands with its doors shut till then, ArrivalLoadMax at
---                                most. A car with players alone opens once they have loaded
+--                                client); the destination streams to every player inside while the ride runs (the
+--                                car's landing there an added replication focus, and a RequestStreamAroundAsync),
+--                                the car loading (Dispatch.loading) until each of them still in the game, alive, has
+--                                reported it streamed in (LiftRequest's Loaded for this ride, the car state's Ride)
+--                                and, when it carries an NPC (its root in the Cab) or cargo (a tray under its model),
+--                                until SettleHold past RideEnd's move (loadRide, arrive): it lands with its doors shut
+--                                till then, ArrivalLoadMax at most from RideEnd
 --   RideEnd                      the car and everyone aboard move by the ride's height (the settle's SettleHold starts);
---                                the hum stops; the chime plays. Each player carried is remembered with their place in
---                                the cab until the car next leaves or they step out
+--                                the riders' added focus comes off (their characters stand there now); the hum
+--                                stops; the chime plays. Each player carried is remembered with their place in the cab
+--                                until the car next leaves or they step out
 --   Strand                       the rider keep ran out: every player still aboard is set out in front of the
 --                                car's landing door (Lifts.front), facing into the hall
 --   HallServed                   an NPC party call's car, when the call was locked and served in one input
@@ -126,13 +130,14 @@
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
 --     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, RideFar, HeldAttribute, HeldTag, HeldPulse,
---     InvertStates; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; HeldOff and HeldLit (the held strips' colours,
+--     InvertStates, LoadQuiet, LoadQuietMost; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; HeldOff and HeldLit (the held strips' colours,
 --     Kit.Finish.LiftHeldOff and LiftHeldLit). The HUD's look is the house UI kit's (ReplicatedStorage.DalbitDisplay,
 --     Kit.Display).
 --   Cars.<car> (Configuration per car): Bank; Number (its car number, Kit.Lifts.Numbers); Floors (its bank's floors,
 --     lowest first, comma-separated: the HUD's floor buttons); Floor (where it stands; a ride's start floor while
---     riding), Dir (1, -1, 0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); Loading (landed, the doors shut till the ride's
---     arrival is ready: loadRide); DoorState (Closed, Opening, Open, Closing),
+--     riding), Dir (1, -1, 0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); Ride (the ride's number,
+--     from its start while its arrival waits: loadRide); Loading (landed, the doors shut till the ride's arrival is
+--     ready); DoorState (Closed, Opening, Open, Closing),
 --     DoorT0, DoorFrom (the fraction open at DoorT0), DoorDuration (Opening and Closing); Calls (its lit car calls,
 --     comma-separated); <Kit.Lifts.HeldAttribute> (Config's HeldAttribute names it): true while the doors are held
 --     open (Dispatch.state's held: an NPC party's hold, a reserved car, a reopen, or open past the plain dwell), false
@@ -142,7 +147,9 @@
 --     that car's doors begin to close there (Dispatch.shown: a call a car standing open takes at once names it too),
 --     "" while lit and unassigned, absent otherwise. The call buttons go out as the call is served (Dispatch.lit).
 --   LiftRequest (RemoteEvent): client -> server (car, action, floor), action "Floor" (with floor, one of its bank's),
---     "Open" or "Close"; honoured only while the player is aboard that car.
+--     "Open" or "Close", honoured only while the player is aboard that car; or (car, "Loaded", ride): the player's
+--     client has that ride's destination streamed in (LiftClient), taken only while the car's arrival waits on that
+--     ride and that player.
 --   Leaves and their seam strips (tagged LeafTag): LiftCar, LiftSlide (the world offset fully open: sideways for the
 --     passenger leaves, straight up for the service lift's, LiftBuild.rise), and LiftFloor (a landing's) or LiftShut (a
 --     car's: its shut CFrame in its Cab's frame); a service car gate and its stiffeners also LiftServes (the floors
@@ -576,7 +583,7 @@ local L = Kit.Lifts
 local DOORS = Lifts.doors(Plan)
 
 -- LiftRequest's actions and the door states (Dispatch's), shared with LiftClient
-local ACTION_FLOOR, ACTION_OPEN, ACTION_CLOSE = "Floor", "Open", "Close"
+local ACTION_FLOOR, ACTION_OPEN, ACTION_CLOSE, ACTION_LOADED = "Floor", "Open", "Close", "Loaded"
 local OPEN, OPENING, CLOSING, CLOSED = "Open", "Opening", "Closing", "Closed"
 -- the car state attributes LiftClient reads, in Dispatch.state's terms
 local STATE_KEYS = {
@@ -605,7 +612,7 @@ local live = {} -- floor key -> true for the floors the lifts serve
 -- finish opening) }
 local banks = {}
 -- car name -> record (LiftBuild's car plus bank, doors (floor -> its landing door, Lifts.doors' or Lifts.serviceDoors'),
--- shaft, state, shown, at, landing, fixtures (carriesCargo), loads and settle (loadRide))
+-- shaft, state, shown, at, landing, fixtures (carriesCargo), loads, arrival and focus (loadRide))
 local cars = {}
 local tickets = {} -- NPC ticket record -> true
 -- the NPC parties' hall calls, callKey -> { key, bank, floor, dir, car (its name, once known), t0 (when it was last
@@ -854,47 +861,71 @@ local function carriesCargo(car): boolean
 end
 
 -- The ride starting now (RideStart, riders = aboardIn(car)): the car is loading (Dispatch.loading: it lands with its
--- doors shut, ArrivalLoadMax at most) until its arrival is ready. That waits on each player aboard, whose destination
--- streams in while the ride runs (each request waiting the ride and ArrivalLoadMax at most), and, when the car carries
--- an NPC rider or cargo, on the settle: SettleHold from the ride's move (RideEnd arms it, settle releases it), so every
--- carried body and tray stands in the cab before the doors open. A car with players alone opens once they have loaded.
--- A later ride's wait replaces an earlier one's (car.loads counts the rides)
+-- doors shut, ArrivalLoadMax at most from the ride's end) until its arrival is ready (car.arrival, this ride's wait,
+-- ride = car.loads, published as the car state's Ride). That waits on each player aboard until their client reports
+-- the destination streamed in (LiftRequest's Loaded with this ride's number: LiftClient) and, when the car carries an
+-- NPC rider or cargo, on the settle: SettleHold from the ride's move (RideEnd arms it), so every carried body and tray
+-- stands in the cab before the doors open. The destination streams in while the ride runs: each player gets the car's
+-- landing at the destination as an added replication focus (Player:AddReplicationFocus; their character stays one)
+-- till RideEnd's move, and a RequestStreamAroundAsync there. A player who leaves, dies or respawns meanwhile is waited
+-- on no more (arrive). A later ride's wait replaces an earlier one's
 local function loadRide(car, to: string, duration: number, riders: { [Model]: BasePart })
 	local destination = car.cab.Position + Vector3.new(0, L.Floors[to].z - L.Floors[car.at].z, 0)
-	local players, npcs = {}, false
+	car.loads = (car.loads or 0) + 1
+	local wait = { ride = car.loads, players = {}, settling = carriesCargo(car), settleAt = nil }
+	local focus = car.landing[to] and car.landing[to][1]
+	car.focus = { part = focus, players = {} }
 	for model in riders do
 		local player = Players:GetPlayerFromCharacter(model)
 		if player then
-			table.insert(players, player)
+			wait.players[player] = model
+			if focus then
+				car.focus.players[player] = true
+				pcall(player.AddReplicationFocus, player, focus)
+			end
+			task.spawn(pcall, player.RequestStreamAroundAsync, player, destination, duration + L.ArrivalLoadMax)
 		else
-			npcs = true
+			wait.settling = true
 		end
 	end
-	local carrying = npcs or carriesCargo(car)
-	car.loads = (car.loads or 0) + 1
-	local ride, left = car.loads, #players + (if carrying then 1 else 0)
-	local function loaded()
-		left -= 1
-		if left == 0 and car.loads == ride then
-			Dispatch.loading(car.bank.d, car.name, false, now())
-		end
+	car.arrival = wait
+	Dispatch.loading(car.bank.d, car.name, next(wait.players) ~= nil or wait.settling, now())
+end
+
+-- the ride's destination focus taken off player, or off every player it was added for (player nil)
+local function unfocus(car, player: Player?)
+	local f = car.focus
+	if not f then
+		return
 	end
-	car.settle = if carrying then { loaded = loaded, at = nil } else nil
-	Dispatch.loading(car.bank.d, car.name, left > 0, now())
-	for _, player in players do
-		task.spawn(function()
-			pcall(player.RequestStreamAroundAsync, player, destination, duration + L.ArrivalLoadMax)
-			loaded()
-		end)
+	for p in if player then { [player] = true } else table.clone(f.players) do
+		if f.players[p] then
+			f.players[p] = nil
+			pcall(p.RemoveReplicationFocus, p, f.part)
+		end
 	end
 end
 
--- the carried riders' settle (loadRide): released SettleHold after the ride's move, on the server clock
-local function settle(car)
-	local s = car.settle
-	if s and s.at and now() >= s.at then
-		car.settle = nil
-		s.loaded()
+-- car's arrival wait (loadRide), each Heartbeat and on a Loaded: the settle released SettleHold after the ride's move
+-- (server clock); a player gone, dead or on a new character waited on no more; the car loaded once nothing is left
+local function arrive(car)
+	local w = car.arrival
+	if not w then
+		return
+	end
+	if w.settleAt and now() >= w.settleAt then
+		w.settling = false
+	end
+	for player, model in w.players do
+		local humanoid = player.Character == model and model:FindFirstChildOfClass("Humanoid")
+		if not player.Parent or not humanoid or humanoid.Health <= 0 then
+			w.players[player] = nil
+			unfocus(car, player)
+		end
+	end
+	if next(w.players) == nil and not w.settling then
+		car.arrival = nil
+		Dispatch.loading(car.bank.d, car.name, false, now())
 	end
 end
 
@@ -902,6 +933,7 @@ local function onEvent(e)
 	local car = cars[e.car]
 	if e.kind == "DoorsOpening" then
 		collide(car, e.floor, false)
+		car.arrival = nil -- loaded, or ArrivalLoadMax passed: a later Loaded for this ride is ignored
 	elseif e.kind == "DoorsClosed" then
 		collide(car, e.floor, true)
 	elseif e.kind == "RideStart" then
@@ -920,8 +952,9 @@ local function onEvent(e)
 		end
 	elseif e.kind == "RideEnd" then
 		moveTo(car, e.at)
-		if car.settle then
-			car.settle.at = now() + L.SettleHold -- the carried riders stand in the cab from the move
+		unfocus(car) -- the riders' characters stand at the destination now: their own focus covers it
+		if car.arrival and car.arrival.settling then
+			car.arrival.settleAt = now() + L.SettleHold -- the carried riders stand in the cab from the move
 		end
 		car.hum:Stop()
 		if car.chime then
@@ -969,6 +1002,7 @@ local function publish(car)
 		values[attr] = s[key]
 	end
 	values.Calls = table.concat(s.calls, ",")
+	values.Ride = car.arrival and car.arrival.ride
 	if values.Calls ~= car.shown.Calls or values.DoorState ~= car.shown.DoorState then
 		carButtons(car, s)
 	end
@@ -1187,7 +1221,7 @@ local function clientSide(floors: { string })
 	end
 	for _, name in {
 		"LeafTag", "DisplayTag", "CallTag", "PlayerAttribute", "RideFar", "HeldAttribute", "HeldTag", "HeldPulse",
-		"InvertStates", "CallLedTag", "HallsName",
+		"InvertStates", "CallLedTag", "HallsName", "LoadQuiet", "LoadQuietMost",
 	} do
 		config:SetAttribute(name, L[name])
 	end
@@ -1213,10 +1247,20 @@ local function clientSide(floors: { string })
 	return states, remote, lamps
 end
 
--- a client's HUD request, honoured while the player is aboard the car (aboardIn), a floor only when the car's bank
--- serves it; a floor or close request overrules every NPC hold on the car first
+-- a client's request. Loaded (with a ride's number): the player's client has the ride's destination streamed in, taken
+-- while the car's arrival wait is that ride's and waits on them (loadRide; a lagging client's position does not
+-- matter). The HUD's, honoured while the player is aboard the car (aboardIn), a floor only when the car's bank serves
+-- it; a floor or close request overrules every NPC hold on the car first
 local function onRequest(player: Player, carName: any, action: any, floor: any)
 	local car = type(carName) == "string" and cars[carName]
+	if car and action == ACTION_LOADED then
+		local w = car.arrival
+		if w and w.ride == floor and w.players[player] then
+			w.players[player] = nil
+			arrive(car)
+		end
+		return
+	end
 	local character = player.Character
 	if not car or not character or not aboardIn(car)[character] then
 		return
@@ -1241,6 +1285,7 @@ function Lifts.start()
 	end
 	started = true
 	assert(L.SettleHold < L.ArrivalLoadMax, "Lifts: SettleHold must stay below ArrivalLoadMax, which caps a landing")
+	assert(L.LoadQuiet < L.RideNear, "Lifts: LoadQuiet must stay below RideNear, so a loaded destination reports in a ride")
 	local building = workspace:WaitForChild("Dalbit"):WaitForChild("Building")
 	local lobbies, floors = {}, {}
 	for key, f in L.Floors do
@@ -1421,7 +1466,7 @@ function Lifts.start()
 		end
 		for _, bank in banks do
 			for _, car in bank.cars do
-				settle(car)
+				arrive(car)
 			end
 			for _, e in Dispatch.step(bank.d, now()) do
 				onEvent(e)
