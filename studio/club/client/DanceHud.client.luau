@@ -2,13 +2,13 @@
 -- everywhere). A dance button on the right edge opens a panel with every dance on its tabs (Kit.Emotes.DanceTabs:
 -- CLUB, HARD and MORE; each tab's dances are the entries of Kit.Emotes.List in its group, as published on
 -- ReplicatedStorage.DalbitPlayer.Emotes: List and DanceTabs as JSON, each anim's id resolved, a dance not uploaded yet
--- left out), then the shop's dances on a MOON tab of their own (Kit.MoonPanel's DanceTab, decision 25), each listed
--- whether the player owns it or not: one the player may not use (ReplicatedStorage.DalbitPlayer.ProfileState.playable:
--- not owned and not STAFF, or no profile yet) shows dimmed (the unavailable look below) with its price under its name
--- (MOON 300), random mode passes it over, and a tap on it opens the MOON panel's SHOP at that item
--- (ProfileState.openShop; the MOON panel's opening closes this one); the chips redraw on each State
--- (ProfileState.changed), and a dance the player can no longer use stops. Under the tabs, whatever the tab: a RANDOM
--- chip for random mode (a random uploaded anim dance, then a
+-- left out), the shop's dances among them on their style's tab after the tab's own (Catalogue.Style: CLUB or HARD;
+-- decision 25, brief 25 answer 4), each listed whether the player owns it or not: one the player may not use
+-- (ReplicatedStorage.DalbitPlayer.ProfileState.playable: not owned and not STAFF, or no profile yet) shows dimmed (the
+-- unavailable look below) with its price under its name (MOON 300), random mode passes it over, and a tap on it opens
+-- the MOON panel's SHOP at that item (ProfileState.openShop; the MOON panel's opening closes this one); the chips
+-- redraw on each State (ProfileState.changed), and a dance the player can no longer use stops. Under the tabs, whatever
+-- the tab: a RANDOM chip for random mode (a random uploaded anim dance, then a
 -- different one every RandomMin..RandomMax seconds, like the club's dancers; picking a dance, tapping RANDOM again or
 -- anything that stops a dance ends it), a GLOWSTICKS toggle (gear, not a dance: a stick in each hand over whatever
 -- dance plays, or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player

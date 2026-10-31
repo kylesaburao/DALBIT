@@ -88,7 +88,7 @@ test("a default dance on a DANCE tab always stays, with no id and no tempo dance
 	eq(list[1].id, nil, "no id")
 end)
 
-test("the shop's played items: dances on the tab, emotes on the page, each with its item and price", function()
+test("the shop's played items: dances on their style's tab, emotes on the page, with item and price", function()
 	local catalogue = {
 		List = {
 			{ id = "cup_a", name = "CUP A", slot = "CUP", price = 150 },
@@ -97,12 +97,14 @@ test("the shop's played items: dances on the tab, emotes on the page, each with 
 			{ id = "move_b", name = "MOVE B", slot = "MOVE", price = 300 },
 		},
 		Anims = { move_a = "MoveA", emote_a = "EmoteA", move_b = "MoveB" },
+		Style = { move_a = "Hard", move_b = "Club" },
 	}
-	local list = EmoteList.shop(catalogue, { MoveA = 31, MoveB = 0 }, { EmoteA = 41 }, "Tab", "Page")
+	local tabs = { { key = "Club" }, { key = "Hard" } }
+	local list = EmoteList.shop(catalogue, { MoveA = 31, MoveB = 0 }, { EmoteA = 41 }, tabs, "Page")
 	eq(#list, 2, "the item with no animation and the one not uploaded are left out")
 	local move, emote = list[1], list[2]
 	eq(move.item, "move_a", "the catalogue's order")
-	eq(move.group, "Tab", "a dance on the tab")
+	eq(move.group, "Hard", "a dance on its style's tab")
 	eq(move.dance, true, "follows the tempo")
 	eq(move.loop, true, "loops")
 	eq(move.key, "MoveA", "key")
@@ -113,6 +115,8 @@ test("the shop's played items: dances on the tab, emotes on the page, each with 
 	eq(emote.dance, false, "no tempo")
 	eq(emote.loop, false, "once")
 	eq(emote.id, 41, "id from the emotes")
+	catalogue.Style.move_a = "Moon"
+	eq(pcall(EmoteList.shop, catalogue, { MoveA = 31 }, {}, tabs, "Page"), false, "a style that is no tab fails")
 end)
 
 -- ---------------------------------------------------------------- the DANCE panel's tabs

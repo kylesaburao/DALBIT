@@ -1,7 +1,7 @@
 -- The player's profile on this client (phase 6c1; docs/detail-notes/6c-design.md decisions 25 and 26): the one
 -- listener of the profile server's State (ReplicatedStorage.<Folder>.<State>, Kit.Profile.Client's names as
 -- Kit.MoonPanel copies them), decoded once by MoonRules.state, for every client that shows what the player may use:
--- MoonHud (the MOON panel), DanceHud (the DANCE panel's MOON tab) and EmoteWheel (its MOON page). The profile's other
+-- MoonHud (the MOON panel), DanceHud (the shop's dances) and EmoteWheel (its MOON page). The profile's other
 -- parts (Config's catalogue and star roster, Toast, Request) are the MOON panel's alone, and MoonHud reads them itself.
 -- Nothing here waits on the profile server: until a State arrives view() is nil, so every shop item reads as not usable
 -- and the free dances and emotes play as ever.

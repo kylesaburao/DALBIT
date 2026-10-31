@@ -72,9 +72,11 @@ From the server slice (builder5's server agent):
     ServerScriptService.DalbitNpcs.FoodBus (its interfaces.md), not ServerStorage.DalbitFood.
 
 From the played slice (decision 25, builder5's played agent, branch 6c-played):
-24. The shop's dances sit on a DANCE tab of their own and its emotes on an emote wheel page of their own, both named
-    MOON (Kit.MoonPanel's DanceTab and EmotePage), after Kit.Emotes' own: the Gestures page holds 6 of MaxSlices 8, so
-    the four emotes need a page, and one tab keeps the shop's dances together. The Emotes server adds them from the
+24. The shop's dances are mixed in by style (brief 25 answer 4, the user: "Mixed in by style"): Catalogue.Style puts
+    TUTTING, WAACKING, HEEL TURN and STEEL STOMP on CLUB and SHUFFLE KICK and HARDSTYLE KICK on HARD, after each tab's
+    own dances; Catalogue checks every MOVE item has a style, and EmoteList.shop that each style is a
+    Kit.Emotes.DanceTabs key. The shop's emotes are on an emote wheel page of their own, MOON (Kit.MoonPanel.EmotePage),
+    after Gestures: that page holds 6 of MaxSlices 8, so the four need a page. The Emotes server adds them all from the
     catalogue (EmoteList.shop), so every client gets them in the one List.
 25. ReplicatedStorage.DalbitPlayer.ProfileState is State's one listener on the client (decoded once by
     MoonRules.state); MoonHud, DanceHud and EmoteWheel read the view through it, and MoonHud keeps Config, Toast and
