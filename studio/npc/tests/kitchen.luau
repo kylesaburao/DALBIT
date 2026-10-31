@@ -56,8 +56,10 @@ local KCFG = {
 		Stew = { cook = 40, plate = 5 },
 		MeatSet = { cook = 30, plate = 6 },
 	},
-	LiftRide = { Lower = 8 },
+	-- a ride of 8 s to the Lower floor; one of 10 s to the Garden, whose trays a server rides along with
+	LiftRide = { Lower = 8, Garden = { Seconds = 10, RideAlong = true } },
 	LiftMargin = 5,
+	RideZone = "Dining", -- a ride-along tray's Lift is the main-floor servers'
 	-- one bar, the cart's, making the drinks
 	Bar = { Prefix = "Bar:", Role = "Bartender", Places = { Cart = true }, Classes = { Drink = true } },
 	PartyOrder = {
@@ -73,7 +75,7 @@ local CFG = {
 	JobRoles = {
 		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true },
 		Carry = { Server = true, Bartender = true },
-		Cook = { Cook = true }, Plate = { Pass = true, Bartender = true }, Lift = { Pass = true },
+		Cook = { Cook = true }, Plate = { Pass = true, Bartender = true }, Lift = { Pass = true, Server = true },
 	},
 }
 local WALK = 2 -- seconds every walk takes in these tests
@@ -457,6 +459,153 @@ test("a floor with no lift ride goes by the pass", function()
 	local k = crew()
 	local t = Kitchen.order(k, { owner = "p", key = "T", zone = "Dining", floor = "Main", items = { Drink = 1 } }, 0)[1]
 	eq(t.lift, false)
+end)
+
+-- ---------------------------------------------------------------- riding along (the Sky Garden's trays)
+test("Kitchen.ride reads both LiftRide shapes: seconds, or seconds and a server riding along", function()
+	local s, along = Kitchen.ride(KCFG, "Lower")
+	eq(s, 8)
+	eq(along, false)
+	s, along = Kitchen.ride(KCFG, "Garden")
+	eq(s, 10)
+	eq(along, true)
+	s, along = Kitchen.ride(KCFG, "Main")
+	eq(s, nil, "no ride on a floor without an entry")
+	eq(along, false)
+	eq((Kitchen.ride(KCFG, nil)), nil, "nor on the main floor (no floor)")
+	local k = crew()
+	local t = Kitchen.order(k, { owner = "p", key = "J", zone = "Jeongja", floor = "Garden", items = { Drink = 1 } }, 0)[1]
+	eq(t.lift, true)
+	eq(t.rideAlong, true)
+	local lower = Kitchen.order(k, { owner = "p", key = "R", zone = "Rooms", floor = "Lower", items = { Drink = 1 } }, 0)[1]
+	eq(lower.rideAlong, nil, "the lower floor's trays ride alone")
+end)
+
+test("a ride-along tray's Lift is posted in RideZone: the pass never takes it, a main server does", function()
+	local k, q, w = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "J1", zone = "Jeongja", floor = "Garden", items = { Drink = 1 } },
+		0)[1]
+	w.main = nil
+	drive(k, q, w, 0, 30)
+	-- the pass plated it (0 to 2) and posted its Lift; nobody on Dining, so it waits, untouched by the pass
+	eq(t.state, "Plated")
+	eq(q.jobs[1].kind, "Lift")
+	eq(q.jobs[1].zone, "Dining")
+	eq(q.jobs[1].ride, true)
+	eq(q.jobs[1].staff, nil, "the pass covers Kitchen, not Dining")
+	eq(w.pass.state, "AtPost")
+	-- a lower-floor tray's Lift stays the pass's
+	local lower = Kitchen.order(k, { owner = "p2", key = "R1", zone = "Rooms", floor = "Lower", items = { Drink = 1 } },
+		31)[1]
+	drive(k, q, w, 31, 34)
+	eq(lower.state, "Loading", "the pass loads the lower tray (plated 31 to 33, its Lift taken at 34)")
+	eq(lower.job.zone, "Kitchen")
+	eq(lower.job.ride, nil)
+end)
+
+test("the rider: loads, rides, takes its own Carry from the car to the table, then goes home", function()
+	local k, q, w = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "J1", zone = "Jeongja", floor = "Garden", items = { Drink = 1 } },
+		0)[1]
+	-- 0: the pass plates (2 s), plated at 2, the Lift posted in Dining. 3: the main server takes it, walks from 4 to
+	-- the lift (6), loads for 4 s: Riding at 10. Kitchen sees the load end at 10: loaded, the Carry posted at once,
+	-- taken by the main server and waiting
+	drive(k, q, w, 0, 10)
+	eq(t.times.plated, 2)
+	eq(w.main.state, "Riding")
+	eq(w.main.away, true)
+	eq(t.state, "InLift")
+	eq(t.times.loaded, 10)
+	eq(t.rider, "main")
+	eq(t.arriveAt, 10 + 10 + KCFG.LiftMargin, "the ride and the margin")
+	local carry = q.jobs[1]
+	eq(carry.kind, "Carry")
+	eq(carry.zone, "Jeongja")
+	eq(carry.staff, "main", "posted already taken by its rider")
+	eq(carry.waiting, true)
+	-- 11: Riding adopts it; the ride (a walk here) ends at 13: landed, but the car has not reported the tray
+	drive(k, q, w, 11, 15)
+	eq(w.main.job, carry)
+	eq(w.main.landed, true)
+	eq(w.main.state, "Riding", "landed, waiting for the car's report")
+	eq(w.lower.state, "AtPost", "nobody else sees the rider's Carry")
+	-- the car reports it at 16. The test's walk standing for the ride, begun again at 14, ends at 16: on to the table
+	-- (walk from 17 to 19), sets it down for 3 s: served at 22
+	truthy(Kitchen.arrive(k, t.id, 16), "arrived at 16")
+	local delivered = drive(k, q, w, 16, 22)
+	eq(#delivered, 1)
+	eq(delivered[1].at, 22)
+	eq(w.main.state, "Returning", "home: its way back is the runtime's walk, ride and walk")
+	eq(w.main.away, true, "still away till it is back at its post")
+	-- away, a waiting bill in its area does not turn it
+	Service.post(q, "Bill", "guest", "Dining", 23, { priority = CFG.Priority.Bill })
+	Staff.update(w.main, q, 23, CFG)
+	eq(w.main.state, "Returning")
+	eq(q.jobs[1].staff, nil)
+	-- back at its post (the walk from 23 ends at 25): no longer away, and it takes the bill
+	drive(k, q, w, 23, 25)
+	eq(w.main.away, nil)
+	eq(w.main.job and w.main.job.kind, "Bill")
+end)
+
+test("a rider whose ticket is dropped on the way goes home once it has landed", function()
+	local k, q, w = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "J1", zone = "Jeongja", floor = "Garden", items = { Drink = 1 } },
+		0)[1]
+	drive(k, q, w, 0, 11)
+	eq(w.main.state, "Riding")
+	eq(w.main.job and w.main.job.ticket, t.id)
+	Kitchen.drop(k, "p1")
+	eq(#q.jobs, 0)
+	drive(k, q, w, 12, 13) -- landed at 13
+	eq(w.main.state, "Returning")
+	eq(w.main.job, nil)
+end)
+
+test("the ride timer arrives a ride-along tray: the rider still waits to land before it leaves the car", function()
+	local k, q, w = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "J1", zone = "Jeongja", floor = "Garden", items = { Drink = 1 } },
+		0)[1]
+	drive(k, q, w, 0, 10)
+	eq(w.main.state, "Riding")
+	-- the runtime's ride is slow: the walk standing for it never ends here; the timer arrives the tray at 25
+	local main = w.main
+	w.main = nil
+	drive(k, q, w, 11, 25)
+	eq(t.state, "Carried", "arrived by the timer, in the rider's hands")
+	Staff.update(main, q, 26, CFG)
+	eq(main.state, "Riding", "not landed: it stays in the car")
+	Staff.handle(main, "Arrived", 27, q, CFG)
+	Staff.update(main, q, 27, CFG)
+	eq(main.state, "ToTable")
+end)
+
+test("FoodBus.route: a floor's route gives its waypoints; no route, an empty one or an error gives nil", function()
+	local FoodBus = require("../FoodBus")
+	local from, to = { 0 }, { 9 } -- stand-ins for Vector3s: the bus passes them through
+	eq(FoodBus.route("Garden", "npc", from, to), nil, "no route set")
+	eq(FoodBus.route(nil, "npc", from, to), nil, "no floor")
+	local asked = nil
+	FoodBus.setRoute("Garden", function(npc, a, b)
+		asked = { npc, a, b }
+		return { "w1", "w2" }
+	end)
+	local points = FoodBus.route("Garden", "npc", from, to) :: { any }
+	eq(#points, 2)
+	eq(points[2], "w2")
+	eq(asked[1], "npc")
+	eq(asked[3], to)
+	eq(FoodBus.route("Lower", "npc", from, to), nil, "another floor has none")
+	FoodBus.setRoute("Garden", function()
+		return {}
+	end)
+	eq(FoodBus.route("Garden", "npc", from, to), nil, "an empty route is normal pathfinding")
+	FoodBus.setRoute("Garden", function()
+		error("broken")
+	end)
+	eq(FoodBus.route("Garden", "npc", from, to), nil, "an error is normal pathfinding")
+	FoodBus.setRoute("Garden", nil)
+	eq(FoodBus.routes.Garden, nil, "cleared")
 end)
 
 -- ---------------------------------------------------------------- the soft cap
