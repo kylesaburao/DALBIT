@@ -6088,8 +6088,8 @@ Kit.ClubLife.Rave = {
 		Enabled = true,
 		Aim = false,           -- the cones flash on their own; their aim and motion are ClubRig's own scan (the user: "I was mainly
 		                      -- interested in the flashing"); true aims each group by its look
-		Shaft = 0.8,
-		Glow = 0.35,
+		Shaft = 2.5,          -- over 1: a cone's long beam still reads after ClubRig thins it by length
+		Glow = 0.15,
 		Open = 1,
 		Air = 0.5,
 		Down = 0.25,          -- sometimes down onto the floor; mostly up into the air (the user, item 40)
@@ -6109,7 +6109,7 @@ Kit.ClubLife.Rave = {
 		-- SweepBeats there and back; snaps every SnapBeats; the heads at Speed of ClubRig's pan and tilt speeds
 		Levels = {
 			-- calm: half time, fewer and softer stabs, slow sweeps (the user, item 40)
-			Club = { Looks = "fan,scan,stabs,chase,cross", LookBars = 8, Step = 2, Decay = 0.4, Peak = 0.6, Density = 0.35,
+			Club = { Looks = "fan,scan,stabs,chase,cross", LookBars = 8, Step = 2, Decay = 0.4, Peak = 1, Density = 0.35,
 				Cap = 0.35, SweepBeats = 16, SnapBeats = 4, Speed = 0.5,
 				Fill = 0.7, Kick = 0.25, ChaseKick = 0.4, PulseBeats = 0.5, DjFloor = 0.6 },
 			-- sharp, on the beat
