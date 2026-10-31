@@ -437,6 +437,7 @@ local function slider(
 	local knob = Instance.new("Frame")
 	knob.AnchorPoint = Vector2.new(0.5, 0.5)
 	knob.Size = UDim2.fromOffset(knobSize, knobSize)
+	knob.ZIndex = fill.ZIndex + 1 -- over the rail's notch ticks, made later at the fill's
 	knob.BackgroundColor3 = panelColor
 	knob.BorderSizePixel = 0
 	corner(knob, ROUND)
