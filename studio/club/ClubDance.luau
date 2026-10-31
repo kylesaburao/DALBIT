@@ -43,7 +43,7 @@
 --
 -- env: C (Kit.ClubLife), hard (the hard track keys), tempo (DanceTempo), rng (NextNumber, NextInteger), clock ()
 -- -> seconds, music () -> (track key?, seconds?), eventOn () -> boolean, setAction (npc, track) (NpcBody's), load
--- (npc, name) -> track? (a move learnDances does not load: the pair's partner), flat (npc) -> (x, z), moving (npc)
+-- (npc, name) -> track? (a move ClubLife's loadDances does not load: the pair's partner), flat (npc) -> (x, z), moving (npc)
 -- -> boolean, facing (npc) -> rotation, setFacing (npc, rotation), toward (npc, other) -> rotation, sticks (npc) ->
 -- remover. An npc is NpcBody's record (dances, action, model, role); its state here is npc.club.
 -- ModuleScript at ServerScriptService.DalbitClub.ClubDance. Mirror of studio/club/ClubDance.luau in the project folder.
@@ -129,7 +129,7 @@ function Crowd:downbeat(key): number
 	return self.downbeats[key]
 end
 
--- npc's track for name; the pair's partner, which learnDances does not load, is loaded on first use
+-- npc's track for name; the pair's partner, which ClubLife's loadDances does not load, is loaded on first use
 function Crowd:track(npc, name)
 	local t = npc.dances[name]
 	local s = npc.club

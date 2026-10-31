@@ -5223,9 +5223,9 @@ Kit.ClubLife = {
 	-- the fold of every dance's tempo (DanceTempo.speed): an octave centred on the authored rate, so a move plays at
 	-- most a factor of root 2 off it, at half or double time where the track's tempo is further
 	TempoFold = { 1 / math.sqrt(2), math.sqrt(2) },
-	Favourites = { "Bounce", "TwoStep", "ArmSway" }, -- the easy grooves the dancers favour
-	FavouriteCount = 2,         -- favourites per dancer, so dancers differ
-	FavouriteShare = 0.75,      -- the chance the next move is a favourite
+	FavouriteCount = 2,         -- favourites per dancer in each move set, picked from its loaded moves (ClubDance), so
+	                            -- dancers differ
+	FavouriteShare = 0.75,      -- the chance the next move of a set is one of the dancer's favourites
 	MoveChange = { 8, 20 },     -- seconds between move changes
 	DanceSpeed = { 0.9, 1.1 },  -- the house's club guests' tempo (Life), varying a little (free tempo); ClubLife's
 	                            -- crowd dances at the track's (DanceTempo)
