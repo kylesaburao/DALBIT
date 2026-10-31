@@ -9,11 +9,11 @@
 --                                                            order: the boutique's anchors of that slot take them in
 --                                                            their Index order, one each
 --   DisplayRules.featured(day, catalogue, count) -> { string }  the vitrine's items on that day, in its Index order
---   DisplayRules.fit(lo, hi, room) -> number                 the scale (at most 1) that fits an item into an
---                                                            anchor's room: lo and hi its lowest and highest points
---                                                            in the anchor's frame, room the anchor's Room ({ X, Y, Z }
---                                                            each); the item scaled about the anchor keeps its base on
---                                                            it
+--   DisplayRules.fit(lo, hi, room, most) -> number           the scale that fills an anchor's room with an item, up
+--                                                            to most: lo and hi its lowest and highest points in the
+--                                                            anchor's frame, room the room it may fill ({ X, Y, Z }
+--                                                            each); a small item scales up (to most), a large one down;
+--                                                            the item scaled about the anchor keeps its base on it
 --
 -- The featured items. The day is the UTC day number, ProfileRules.day(now, R) (DAILY's day, turning at 00:00 UTC), so
 -- every server shows the same items on the same night: SkySync's NightCount counts nights since each server started,
@@ -128,12 +128,12 @@ local function share(room: number, need: number): number
 	return if need > 0 then room / need else math.huge
 end
 
-function DisplayRules.fit(lo, hi, room): number
+function DisplayRules.fit(lo, hi, room, most: number): number
 	-- the room is centred on the anchor across (X) and in depth (Z), so the item needs twice its reach from it each
 	-- way; it rises from the anchor (Y), so it needs its top's height
 	local across = 2 * math.max(math.abs(lo.X), math.abs(hi.X))
 	local deep = 2 * math.max(math.abs(lo.Z), math.abs(hi.Z))
-	return math.min(1, share(room.X, across), share(room.Y, hi.Y), share(room.Z, deep))
+	return math.min(most, share(room.X, across), share(room.Y, hi.Y), share(room.Z, deep))
 end
 
 return DisplayRules
