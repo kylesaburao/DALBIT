@@ -141,3 +141,4 @@ Design questions go to the director as numbered questions with a recommendation.
    - grouping: like the lasers, groups of 2-4 moving together, left and right mirrored (rec);
    - drops: an all-cone hit, dark on the gap beat, every cone stabbing together on the drop, then back to the independent looks (rec).
    The accent rules, reduce motion and the flash cap hold. By b3.
+41. The look budget (the user, 2026-10-30, after the director explained it): **two looks in the room in total**, the lasers one look and the cones one different look; the lasers' looks-at-once goes from 2 (item 32) to 1. By b3 with item 40.
