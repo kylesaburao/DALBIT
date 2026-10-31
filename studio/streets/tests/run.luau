@@ -128,6 +128,77 @@ test("build: leg heights are the plan's levels", function()
 	end
 end)
 
+-- the tests' own lane step: a 2-stud body
+local STEP = 2
+
+test("lanes: across a 10-wide crosswalk, five 2-stud lanes from the right of the way across; reversed, the other side", function()
+	local north = { a = { 0, 0, 0 }, b = { 0, 20, 0 }, len = 20, crossing = true, crosswalk = { -5, 0, 5, 20 } }
+	eq(table.concat(StreetRoute.lanes(north, STEP), ","), "4,2,0,-2,-4", "north: offsets to the right (east)")
+	local p = StreetRoute.shift(north, north.a, 4)
+	eq(p[1], 4, "north lane 1 x (east of the line)")
+	eq(p[2], 0, "north lane 1 y (still on the curb line)")
+	local south = { a = { 0, 20, 0 }, b = { 0, 0, 0 }, len = 20, crossing = true, crosswalk = { -5, 0, 5, 20 } }
+	eq(table.concat(StreetRoute.lanes(south, STEP), ","), "4,2,0,-2,-4", "south: the same offsets")
+	p = StreetRoute.shift(south, south.a, 4)
+	eq(p[1], -4, "south lane 1 x: the west half, so the two first lanes pass")
+	eq(p[2], 20, "south lane 1 y")
+	local narrow = { a = { 0, 0, 0 }, b = { 0, 20, 0 }, len = 20, crossing = true, crosswalk = { -0.5, 0, 0.5, 20 } }
+	eq(table.concat(StreetRoute.lanes(narrow, STEP), ","), "0", "too narrow for a body: the one centre lane")
+	local plain = { a = { 0, 0, 0 }, b = { 0, 20, 0 }, len = 20, crossing = false }
+	eq(table.concat(StreetRoute.lanes(plain, STEP), ","), "0", "no crossing: the centre line")
+end)
+
+test("lane: the first free lane, else the first", function()
+	local taken = { true, false, true }
+	eq(StreetRoute.lane(function(i)
+		return not taken[i]
+	end, 3), 2, "first free")
+	eq(StreetRoute.lane(function()
+		return false
+	end, 3), 1, "all held")
+end)
+
+test("lanes: every plan crossing has at least two curb spots, distinct, a body each, inside its crosswalk on the curb", function()
+	local count = 0
+	for _, r in ROUTES do
+		for _, leg in r.legs do
+			if leg.crossing then
+				count += 1
+				local cw = leg.crosswalk
+				truthy(cw, r.name .. ": a crossing without its crosswalk")
+				local lanes = StreetRoute.lanes(leg, STEP)
+				truthy(#lanes >= 2, string.format("%s: %d lane(s) at %g,%g", r.name, #lanes, leg.a[1], leg.a[2]))
+				local seen = {}
+				for i, off in lanes do
+					if i > 1 then
+						near(lanes[i - 1] - off, STEP, r.name .. " lane spacing")
+					end
+					for _, endAt in { leg.a, leg.b } do
+						local p = StreetRoute.shift(leg, endAt, off)
+						local key = string.format("%.3f,%.3f", p[1], p[2])
+						truthy(not seen[key], r.name .. ": two lanes on one spot " .. key)
+						seen[key] = true
+						-- the body (STEP wide, across the way) inside the crosswalk's width; moved along the curb, not
+						-- off it (the coordinate along the way is the end's own)
+						local alongX = math.abs(leg.b[1] - leg.a[1]) > math.abs(leg.b[2] - leg.a[2])
+						if alongX then
+							eq(p[1], endAt[1], r.name .. " along the way")
+							truthy(p[2] - STEP / 2 >= cw[2] - 1e-6 and p[2] + STEP / 2 <= cw[4] + 1e-6,
+								string.format("%s: lane %d at y %.2f outside the crosswalk %g..%g", r.name, i, p[2], cw[2], cw[4]))
+						else
+							eq(p[2], endAt[2], r.name .. " along the way")
+							truthy(p[1] - STEP / 2 >= cw[1] - 1e-6 and p[1] + STEP / 2 <= cw[3] + 1e-6,
+								string.format("%s: lane %d at x %.2f outside the crosswalk %g..%g", r.name, i, p[1], cw[1], cw[3]))
+						end
+						eq(p[3], endAt[3], r.name .. " height")
+					end
+				end
+			end
+		end
+	end
+	eq(count, 14, "crossings")
+end)
+
 test("spread: n walkers evenly along a route, on its legs", function()
 	local r = ROUTES[1]
 	local ws = StreetRoute.spread(r, 3, 1)
