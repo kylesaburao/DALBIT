@@ -5,9 +5,11 @@
 --
 -- Doors. Every leaf and seam strip tagged LeafTag slides LiftSlide times the fraction its car's doors are open: a
 -- landing's (with LiftFloor) only while its car stands at that floor, from the CFrame it was first seen at (the
--- server never moves it); a car's from its Cab's CFrame times LiftShut. Linear in time, as the dispatch reckons a
--- reopening door. Client-side CFrames only, so nothing replicates; a leaf streamed out and in again is a fresh, shut
--- copy and is picked up by its tag.
+-- server never moves it); a car's from its Cab's CFrame times LiftShut, and one with LiftServes (the service car's
+-- gates: the floors whose landing door its wall meets, comma-separated) only while the car stands at one of those
+-- floors. LiftSlide is any world offset: the passenger leaves slide sideways, the service lift's leaves and gates rise.
+-- Linear in time, as the dispatch reckons a reopening door. Client-side CFrames only, so nothing replicates; a leaf
+-- streamed out and in again is a fresh, shut copy and is picked up by its tag.
 -- Displays. Every display tagged DisplayTag (over each landing door and in each car) shows its car's floor (during a
 -- ride the number runs from the start floor's to the destination's, by the floors' numbers: G counts as GroundN and
 -- shows G), its direction arrow (Kit.Display's dot-drawn Arrow, marching the way the car goes while it rides), and
@@ -26,8 +28,9 @@
 -- with a faint LED edge and CornerRadius corners; the title, the current floor (TitleTextSize; while the car's Loading,
 -- LoadingText at ChipTextSize in its place) and the arrow, a chevron
 -- on a stem of round-ended bars, which glides in the car's direction, fading in and out, while it rides and rests
--- full otherwise (LiftGui.glide, on the shared clock); a pill button per floor (highest first, in FloorColumns columns
--- filled row by row: its number and its English name); and door open and door close, each a centre bar with a
+-- full otherwise (LiftGui.glide, on the shared clock); a pill button per floor the car serves (its state's Floors:
+-- the service car's are its own; highest first, in FloorColumns columns filled row by row: its number and its English
+-- name; re-laid when the player is in a car serving other floors); and door open and door close, each a centre bar with a
 -- chevron each side pointing out from it or in to it. Every word goes through ReplicatedStorage.DalbitPlayer.HudText
 -- (LabelFont, capitals, a text role); a glyph takes its role's colour. Every button is flush black glass with a ring;
 -- a floor that is one of the car's calls is lit (its ring RingLit, its labels Primary), the rest at rest (the ring
@@ -77,6 +80,11 @@ local function names(key: string?): (string, string)
 		return "", ""
 	end
 	return cfg("Ko_" .. key) or "", cfg("En_" .. key) or ""
+end
+
+-- whether key is one of list's comma-separated keys
+local function listed(list: string, key: string?): boolean
+	return key ~= nil and string.find("," .. list .. ",", "," .. key .. ",", 1, true) ~= nil
 end
 
 -- the fraction car state s's doors are open at time t
@@ -183,7 +191,10 @@ local function doors(t: number)
 				local cab = leaf.Parent and leaf.Parent:IsA("Model") and leaf.Parent.PrimaryPart
 				local offset = leaf:GetAttribute("LiftShut")
 				shut = if cab and offset then cab.CFrame * offset else first
-				f = doorFrac(s, t)
+				local serves = leaf:GetAttribute("LiftServes")
+				if not serves or (not s:GetAttribute("Riding") and listed(serves, s:GetAttribute("Floor"))) then
+					f = doorFrac(s, t)
+				end
 			end
 			local goal = shut + slide * f
 			if leaf.CFrame ~= goal then
@@ -404,10 +415,9 @@ floors.Name = "Floors"
 floors.BackgroundTransparency = 1
 floors.Parent = panel
 
-local floorButtons = {} -- floor key -> { button, ring, labels, lit, slot }
-for i, key in FLOORS do
-	-- highest first, as on a lift's panel: slot 1 is the highest
-	local slot = #FLOORS - i + 1
+local floorButtons = {} -- floor key -> { button, ring, labels, lit, slot }: every live floor's, shown for the cars
+-- serving it
+for _, key in FLOORS do
 	local b, r = button("Floor_" .. key, floors)
 	local _, en = names(key) -- screen UI is English only (docs/ops/rules.md "Screen UI")
 	local labels = {
@@ -423,16 +433,41 @@ for i, key in FLOORS do
 			request:FireServer(current, ACTION_FLOOR, key)
 		end
 	end)
-	floorButtons[key] = { button = b, ring = r, labels = labels, lit = false, slot = slot }
+	floorButtons[key] = { button = b, ring = r, labels = labels, lit = false, slot = 0 }
 end
 
--- the widest number and English name at ChipTextSize, which size every floor button
+-- the floors the player's car serves (its state's Floors, else every live floor): their buttons shown, highest first
+-- (slot 1 is the highest, as on a lift's panel), the others hidden; and the widest number and English name among them
+-- at ChipTextSize, which size every floor button. Set by serve when the car's floors change
+local served, shownCount = nil, 0
 local numberW, nameW = 0, 0
-for _, key in FLOORS do
-	local _, en = names(key)
-	numberW = math.max(numberW, HudText.width(key, "Chip"))
-	nameW = math.max(nameW, HudText.width(en, "Chip"))
+local laidFor = nil -- the last fit's viewport height, usable height and width and the served floors, as one key
+local function serve(list: string)
+	if list == served then
+		return
+	end
+	served = list
+	local keys = {}
+	for _, key in FLOORS do
+		if listed(list, key) then
+			table.insert(keys, key)
+		end
+	end
+	numberW, nameW = 0, 0
+	for _, key in keys do
+		local _, en = names(key)
+		numberW = math.max(numberW, HudText.width(key, "Chip"))
+		nameW = math.max(nameW, HudText.width(en, "Chip"))
+	end
+	for key, entry in floorButtons do
+		local at = table.find(keys, key)
+		entry.slot = if at then #keys - at + 1 else 0
+		entry.button.Visible = at ~= nil
+	end
+	shownCount = #keys
+	laidFor = nil
 end
+serve(cfg("Floors"))
 
 local doorRow = Instance.new("Frame")
 doorRow.Name = "Doors"
@@ -449,19 +484,18 @@ for _, d in { { name = "Open", action = ACTION_OPEN, open = true }, { name = "Cl
 	table.insert(doorButtons, { button = b, open = d.open })
 end
 
--- Lays the HUD out for the viewport's height (its scale) and the usable screen (the ScreenGui's size, under the
--- topbar's inset), by LiftGui.place; only when one of them changes.
-local laidFor = nil -- the last fit's viewport height, usable height and width, as one key
+-- Lays the HUD out for the viewport's height (its scale), the usable screen (the ScreenGui's size, under the
+-- topbar's inset) and the served floors (serve), by LiftGui.place; only when one of them changes.
 local function fit()
 	local camera = workspace.CurrentCamera
 	local viewH = if camera then camera.ViewportSize.Y else kit("ReferenceHeight")
 	local size = gui.AbsoluteSize
-	local key = string.format("%g %g %g", viewH, size.Y, size.X)
+	local key = string.format("%g %g %g %s", viewH, size.Y, size.X, served)
 	if key == laidFor then
 		return
 	end
 	laidFor = key
-	local at = LiftGui.place(viewH, size.Y, size.X, #FLOORS, numberW, nameW, HUD, D)
+	local at = LiftGui.place(viewH, size.Y, size.X, shownCount, numberW, nameW, HUD, D)
 	local l = at.layout
 	local pad, chipH, chipPad, gap = D.PanelPadding, D.ChipHeight, D.ChipPaddingX, D.RowGap
 	uiScale.Scale = at.scale
@@ -488,7 +522,7 @@ local function fit()
 	floors.Position = UDim2.fromOffset(pad, pad + chipH + D.SectionGap)
 	floors.Size = UDim2.fromOffset(l.gridW, l.floorsH)
 	for _, entry in floorButtons do
-		local x, y, w, h = LiftGui.slot(l, entry.slot, D)
+		local x, y, w, h = LiftGui.slot(l, math.max(entry.slot, 1), D)
 		entry.button.Position = UDim2.fromOffset(x, y)
 		entry.button.Size = UDim2.fromOffset(w, h)
 		entry.labels[1].Position = UDim2.fromOffset(chipPad, 0)
@@ -645,6 +679,7 @@ local function hud(t: number)
 	if not s then
 		return
 	end
+	serve(s:GetAttribute("Floors") or cfg("Floors"))
 	fit()
 	local label = shown(s, t)
 	HudText.text(titleFloor, label)

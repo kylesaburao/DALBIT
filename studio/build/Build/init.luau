@@ -262,19 +262,26 @@ function Systems.Structure(f)
 end
 
 function Systems.Core(f)
+	-- each floor's service-lift door: on the core face its service landing names, that face's span (Kit.Lifts.Service)
+	local SV = Kit.Lifts.Service
+	local function serviceDoor(key)
+		local face = SV.Landings[key].face
+		local span = SV.Doors[face]
+		return { face = face, span[1], span[2] }
+	end
 	local z0, z1 = Plan.Z_LOWER - D.FINISH_T, Plan.Z_LOWER_CEIL + D.FINISH_T
-	local sl, fl = Plan.SVC_DOOR_LOWER, Plan.FIRE_DOOR_LOWER
+	local fl = Plan.FIRE_DOOR_LOWER
 	Build.Core.floor(f, "CoreLower", Plan.Z_LOWER, z0, z1, Walls.bands(Plan.Z_LOWER, Plan.Z_LOWER_CEIL, z0, z1), {
 		south = { Plan.CORE_DOOR },
-		service = { face = "north", sl[1], sl[2] },
+		service = serviceDoor(Kit.Lifts.LOWER),
 		fire = { face = "north", fl[1], fl[2] },
 	}, D.LOWER_LOBBY_SEED, Kit.Lifts.LOWER)
 	local m0 = Plan.Z_MAIN - D.FINISH_T
-	local sm, fm = Plan.SVC_DOOR_MAIN, Plan.FIRE_DOOR_MAIN
+	local fm = Plan.FIRE_DOOR_MAIN
 	Build.Core.floor(f, "CoreMain", Plan.Z_MAIN, m0, Plan.Z_SOFFIT, Walls.bands(Plan.Z_MAIN, Plan.Z_SOFFIT, m0,
 		Plan.Z_SOFFIT), {
 		south = { Plan.CORE_DOOR },
-		service = { face = "west", sm[1], sm[2] },
+		service = serviceDoor(Kit.Lifts.MAIN),
 		fire = { face = "lobby", fm[1], fm[2] },
 	}, D.LOBBY_SEED, Kit.Lifts.MAIN)
 end
