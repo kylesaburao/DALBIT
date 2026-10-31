@@ -15,7 +15,7 @@ user asks the director to stop, or before the session ends or compacts.
   builder3 2157.sock (TestPlace3, 34875), builder4 66899.sock (TestPlace4, 34876), builder5 75525.sock
   (TestPlace5, 34877). design1 is design only.
 - **Test checkouts (detached):** TestPlace 2feb7dc4 (tp-builder1, builder1's merge-only integration branch), TestPlace2 90e6d868 (main),
-  TestPlace3 3b5e083e (26-item12), TestPlace4 851ba69a (23-builder4), TestPlace5 956d0209 (6c1; its serve crashed on a tests rename and was restarted as task b3xqvw1xe, user reconnected). Move only after
+  TestPlace3 3b5e083e (26-item12), TestPlace4 851ba69a (23-builder4), TestPlace5 97f6f9bf (6c1; its serve crashed on a tests rename and was restarted as task b3xqvw1xe, user reconnected). Move only after
   ancestor + no D/R + project unchanged, then curl 200.
 - **MOONLIGHT:** no holder. Last save after builder3's joints turn; the user **published** with main at
   d20c6985, again with main at 65740a0e (menu batch, item 38 both sides, DoorWords), and again with main at da915cb2 (lift item 12, the jeongja ride-along CHECK). Scripts merged since reach it through Rojo (brief 26 items 9-11 99c368ae/fe87c6a6, item 34
