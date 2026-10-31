@@ -6,6 +6,33 @@ user asks the director to stop, or before the session ends or compacts.
 
 **Last updated:** 2026-10-31 evening, before the director's second compaction (main at or after 147ef8d2).
 
+## First task for the next session (the user, 2026-10-31)
+
+Once the in-flight batch below has closed (every MOONLIGHT turn done and saved), start the **hand-steered
+eating gameplay**: brief 22 items 42 (servers carry a visible tray) and 43 (the full interview: the hand
+follows the mouse with its utensil, click to pick and place, hinting glows, grilling with cuts, flips,
+flare-ups and sides, pouring and spills, water uses, tipsy levels, NPC dining routine, CHEF and SPILL MOON).
+Item 43 is the spec; don't re-ask what it settles.
+
+The split I talked through with the user (proposed, not yet agreed; confirm it with the user first):
+- **Contracts first, one owner (builder2, the 6b interface owner), in `docs/detail-notes/6b/interfaces.md`:**
+  the Spot schema (every placeable spot: plate slots, grill capacity, drink and bowl spots, dipping dish,
+  lettuce, scrap dish, another diner's plate and glass, your own mouth); the hand intent protocol (what the
+  client sends instead of today's Act arguments: pick, place, return, eat, feed, pour-hold, cut); the held
+  state (utensil, piece, wrap contents, sauce, bottle fill); Grill v2's piece record (strips and cuts,
+  last placer, flare-ups, grate dirt); the tipsy events and levels; the new service job kinds; and the MOON
+  hooks (CHEF +10, SPILL -5, needing a debit from 6c1's profile).
+- **Then in parallel:** (A) the client hand: IK arm, hidden cursor, snap and topmost targeting, glows and
+  ghost, phone taps, LEFT-HANDED setting. (B) Eat v2 on the server: utensil swaps, pour-hold and spills,
+  feeding, wraps, dip, scrap dish, return on stand. (C) Grill v2 and the stew, pure Luau and testable
+  offline. (D) Tipsy: the state machine, the effects and the avatar look. (E) NPCs: the scripted dining
+  routine, tipsy walking, and the new service jobs (tray carry, grate swap, wipe, water bottle, scrap
+  dish, scorched pot). (F) Content: the new dishes and glasses, menu items, the empty setting's shot glass
+  (a Build change, at a MOONLIGHT turn), the sound and animation list for USER_REQUIRED_ACTIONS.
+- **Bottlenecks:** the contracts block everything else; Grill v2 and Eat v2 are the critical path; shared
+  files (Eat, Interact, Grill, Life.server) need one owner each; user uploads (sounds, any new animation)
+  wait on the user; MOON hooks wait on 6c1's turn; Build changes wait on serial MOONLIGHT turns.
+
 ## Live state (2026-10-31 evening): read this first
 
 - **Standing order (the user):** finish what is in flight. Dispatch no new work unless asked; don't
