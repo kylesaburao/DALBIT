@@ -1339,9 +1339,11 @@ local HWA_CHAIR = {
 	wear = F.HwaPiping,
 }
 local HWA_TABLE = {
-	field = F.HwaTop, border = F.HwaTop, inlay = F.HwaTrim, well = P.Stainless, cabinet = P.Hood, trim = F.HwaTrim,
+	field = F.HwaTop, border = F.HwaTop, inlay = F.HwaTrim, well = F.GrillWell, cabinet = P.Hood, trim = F.HwaTrim,
 }
-local HWA_SOBAN = { field = F.LowerSeat, border = F.LowerSeat, inlay = F.HwaTrim, well = P.Stainless, frame = F.LowerSeat }
+local HWA_SOBAN =
+	{ field = F.LowerSeat, border = F.LowerSeat, inlay = F.HwaTrim, well = F.GrillWell, frame = F.LowerSeat }
+local WEST_SOBAN = "Soban" -- the west platform's soban: its chunk's name, which the food runtime keys its grill by
 local HWA_CUSHION = { seat = F.HwaSeat, piping = F.HwaPiping, tassel = F.HwaTrim }
 -- HWA lower's detailed stools (communal, glass bar; phase 5c2): charcoal wool on walnut frames, brass trim
 local HWA_STOOL = { seat = F.HwaSeat, piping = F.HwaPiping, frame = F.LowerSeat, trim = F.HwaTrim }
@@ -2348,7 +2350,7 @@ function Zones.Lower.Rooms(f)
 	local zP = Fitout.platform(m, Plan.WEST_PLATFORM, zL, Plan.WEST_PLATFORM_RISE,
 		{ kick = F.HwaPiping, riser = F.RoomWall, deck = P.Oak, nosing = F.HwaTrim }, { open = platformSides() })
 	flush(f)
-	m, flush = Kit.chunk("Soban")
+	m, flush = Kit.chunk(WEST_SOBAN)
 	local g = Fitout.soban(m, Plan.WEST_SOBAN, zP, HWA_SOBAN, { grill = true })
 	for _, c in Plan.WEST_PLATFORM_CUSHIONS do
 		Fitout.floorCushion(m, c[1], c[2], c[1] > g.cx and FACING.W or FACING.E, zP, HWA_CUSHION)
@@ -4784,8 +4786,12 @@ function PropZones.Lower.Rooms(f)
 	local spread = { spread = true }
 	settings(f, Tables.northRooms(), false, zL, ROOM_SEATS, spread)
 	settings(f, Tables.westRooms(), true, zL, ROOM_SEATS, spread)
+	-- the soban's setting, marked as its grill's (keyed by the soban chunk's name, as the food runtime keys a grill
+	-- table by its model's): it stands too far from the soban for the runtime's nearest-chunk match
 	local m, flush = Kit.chunk("SobanSetting")
-	Props.tableSetting(m, Fitout.sobanGeometry(Plan.WEST_SOBAN, zL + Plan.WEST_PLATFORM_RISE), spread)
+	settingOf(m, WEST_SOBAN, function(scratch)
+		Props.tableSetting(scratch, Fitout.sobanGeometry(Plan.WEST_SOBAN, zL + Plan.WEST_PLATFORM_RISE), spread)
+	end)
 	flush(f)
 	local rw, wi, h = Plan.ROOM_WALL, Plan.LOWER_WALL[2], D.ROOM_ART_W / 2
 	local z0, art = zL + D.ROOM_ART_Z, { frame = F.ScreenFrame, canvas = F.Upholstery }

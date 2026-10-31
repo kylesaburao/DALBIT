@@ -33,7 +33,7 @@ Dining.TABLE = {
 	field = F.DiningTop,
 	border = F.DiningTop,
 	inlay = F.DiningTrim,
-	well = F.DiningSteel,
+	well = F.GrillWell,
 	cabinet = F.DiningShadow,
 	trim = F.DiningTrim,
 }
@@ -51,7 +51,7 @@ local STOOL_OPTS = { back = true, swivel = true, joinery = F.DiningJoinery, wear
 -- byeongpung (Fitout.byeongpung).
 local PLATFORM = { kick = F.DiningShadow, riser = F.DiningBench, deck = F.DiningBench, nosing = F.DiningTrim }
 local SOBAN =
-	{ field = F.DiningWood, border = F.DiningWood, inlay = F.DiningTrim, well = F.DiningSteel, frame = F.DiningWood }
+	{ field = F.DiningWood, border = F.DiningWood, inlay = F.DiningTrim, well = F.GrillWell, frame = F.DiningWood }
 local CUSHION = { seat = F.MainSeat, piping = F.DiningPiping, tassel = F.DiningTrim }
 local SCREEN = { frame = F.DiningWood, panel = F.DiningPanel }
 -- The service stations' sideboard (Fitout.sideboard): walnut, a dark stone top.
