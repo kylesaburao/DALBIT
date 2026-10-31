@@ -1,12 +1,15 @@
--- Offline tests for the street's looks (phase 5o): StreetLookData's 24 pedestrians and 6 shopkeepers, checked against
--- what NpcLooks can wear, the house's looks (HouseLookData) and the club's 13 looks. Run from the repo root:
+-- Offline tests for the street's looks (phases 5o and 5q): StreetLookData's 32 pedestrians and 6 shopkeepers, checked
+-- against what NpcLooks can wear, the house's looks (HouseLookData) and ECLIPSE's looks (ClubLookData). Run from the
+-- repo root:
 --     luau studio/streets/tests/looks.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails. NpcLooks and
--- ClubLooks touch Roblox at load, so what this checks against them is typed here as the tests' own, by hand from those
--- files: the kinds NpcLooks.describe takes per slot, the club's looks, Garments' kinds and DistrictPlan's shop kinds. HouseLookData is pure data and is loaded when
--- the module exists (it reaches this checkout through main); without it the checks against the house's looks are
--- skipped with a printed note.
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. NpcLooks touches
+-- Roblox at load, so what this checks against it is typed here as the tests' own, by hand from those files: the kinds
+-- NpcLooks.describe takes per slot, Garments' kinds and DistrictPlan's shop kinds. HouseLookData is pure data and is
+-- loaded when the module exists (it reaches this checkout through main); without it the checks against the house's
+-- looks are skipped with a printed note. The logo list is the looks tests' shared one (studio/npc/tests/lookrules.luau).
 local StreetLookData = require("../StreetLookData")
+local ClubLookData = require("../../club/ClubLookData")
+local LookRules = require("../../npc/tests/lookrules")
 
 local okHouse, HouseLookData = pcall(function()
 	return require("../../npc/HouseLookData")
@@ -64,7 +67,7 @@ local BODY_PARTS = { "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" } -- 
 local SCALES = { "height", "width", "depth", "head", "proportion", "bodyType" }
 
 -- Garments.KINDS (the house's Part garments), typed here because Garments is not in this checkout
-local GARMENT_KINDS = { Apron = true, ChefFront = true, Waistcoat = true }
+local GARMENT_KINDS = { Apron = true, ChefFront = true, Harness = true, Waistcoat = true }
 
 -- DistrictPlan.SHOPS' kinds: the enterable shops of the ground district, one shopkeeper each
 local SHOP_KINDS = { "flower shop", "phone repair", "convenience store", "noodle bar", "bookshop", "tea shop" }
@@ -86,48 +89,29 @@ local SKIN_TONES = {
 	["78,52,40"] = true,
 }
 
--- Items with a visible logo or patch; no street look wears them. Catalogue ids with their names.
-local LOGO_ITEMS = {
-	[7193165925] = "Shoes-Sneakers-Left-Gray (Roblox Sneakers - Gray, a Roblox square on the side)",
-	[7193166879] = "Shoes-Sneakers-Right-Gray (Roblox Sneakers - Gray, a Roblox square on the side)",
-	[8722159299] = "Shoes-Running-Left-Black (a Roblox square on the side)",
-	[8722157748] = "Shoes-Running-Right-Black (a Roblox square on the side)",
-	[9620971739] = "Roblox Button Down - White (a ROBLOX chest patch)",
-	[6929524630] = "Shirt-LongSleeve-Gray (a ROBLOX chest patch)",
-	[7272485361] = "Jacket-CroppedBomber-Black (a ROBLOX patch)",
-	[7193181030] = "Outerwear-Pullover-Hoodie-Blue (ROBLOX across the chest)",
-	[7192554838] = "Outerwear-Hoodie-White (ROBLOX across the chest)",
-	[7192669177] = "Pants-Jeans-BlackFeminine (a ROBLOX label at the waist)",
-	[18536299665] = "Jacket of Inspiration (a logo, text and emblem print across the back)",
-	[14533533493] = "Dave - Jacket (a logo square on the chest)",
-	[6984763785] = "Casual Sweats - Black (ROBLOX down the leg)",
-	[7192664790] = "Casual Sweats - Gray (ROBLOX down the leg)",
-}
+-- Items with a visible logo or patch; no street look wears them.
+local LOGO_ITEMS = LookRules.LOGO
+
+-- the pedestrians: 5o's city mix (12 women, then 12 men), then 5q's night-out looks (4 women, then 4 men)
+local CITY_WOMEN, CITY_MEN, NIGHT_WOMEN, NIGHT_MEN = 12, 12, 4, 4
 
 -- Faces whose catalogue ids carry the same picture: a look with either wears the same face. Found by comparing the
 -- catalogue thumbnails of each pair, which are byte-identical.
-local SAME_FACE_ART = {
-	[76385104] = 86487766, -- Honey Face, Woman Face
-	[76383635] = 86487722, -- Kate Face, Kate Face
-	[76382978] = 86487660, -- Dr. Smyth Face, Dr. Smyth Face
-}
+local SAME_FACE_ART = LookRules.SAME_FACE
 
--- ClubLooks.LOOKS: name, face id, hair id, skin (0..255 channels) and layered ids, innermost first
-local CLUB = {
-	{ "Seoyeon", 86487766, 9244111257, "245,228,214", { 9274510026, 9240757332 } },
-	{ "Yui", 4018627046, 7193442167, "240,219,200", { 7272465495, 11625093004, 8516648620 } },
-	{ "Mei", 209994875, 1772372988, "236,210,182", { 7272465495, 9240758221 } },
-	{ "Jiwoo", 209995366, 80922251, "233,205,178", { 9274510026, 9118511264, 7272475646 } },
-	{ "Aoi", 7317793, 9244097555, "242,214,186", { 8721962419, 11625093004, 8516620262 } },
-	{ "Xinyi", 86487766, 7193448258, "240,219,200", { 7192695838, 9240758221 } },
-	{ "Haeun", 4018627046, 80922343, "236,210,182", { 7272465495, 9240757332, 8516648620 } },
-	{ "Jiayi", 209995366, 9244111257, "233,205,178", { 9274510026, 9240758221, 8516620262 } },
-	{ "Minjun", 86487700, 7193401217, "242,214,186", { 9112474888, 7192553841 } },
-	{ "Sota", 7074786, 9243976603, "245,228,214", { 9112474888, 7192549218 } },
-	{ "Wei", 144075659, 9243992729, "236,210,182", { 9240757332 } },
-	{ "Dohyun", 7074764, 6993758617, "233,205,178", { 9118511264 } },
-	{ "Hina", 209994875, 1772372988, "242,214,186", { 7272465495, 9118511264, 7272475646 } },
-}
+-- ECLIPSE's looks (ClubLookData: the pit dancers, Hina and the event's looks): name, face id, hair id, skin
+local CLUB = {}
+for _, pool in { ClubLookData.LOOKS, ClubLookData.EVENT_LOOKS } do
+	for _, l in pool do
+		local c = l.skin
+		table.insert(CLUB, {
+			l.name,
+			l.face.id,
+			l.hair.id,
+			string.format("%d,%d,%d", math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255)),
+		})
+	end
+end
 
 -- ---------------------------------------------------------------- helpers
 local PEDESTRIANS = StreetLookData.PEDESTRIANS
@@ -202,11 +186,27 @@ local function wornItems(l)
 end
 
 -- ---------------------------------------------------------------- tests
-test("there are 24 pedestrians, 12 women then 12 men", function()
-	eq(#PEDESTRIANS, 24, "pedestrians")
+test("there are 32 pedestrians: 12 women, 12 men, then the night out's 4 women and 4 men", function()
+	local order = {}
+	for _, run in { { CITY_WOMEN, "Woman Torso" }, { CITY_MEN, "Man Torso" }, { NIGHT_WOMEN, "Woman Torso" },
+		{ NIGHT_MEN, "Man Torso" } } do
+		for _ = 1, run[1] do
+			table.insert(order, run[2])
+		end
+	end
+	eq(#PEDESTRIANS, #order, "pedestrians")
 	for i, l in PEDESTRIANS do
 		local torso = l.body and l.body.Torso.name
-		check(torso == (if i <= 12 then "Woman Torso" else "Man Torso"), `{i} {l.name}: {if i <= 12 then "the Woman" else "the Man"} body`)
+		eq(torso, order[i], `{i} {l.name}'s body`)
+	end
+end)
+
+test("the night-out looks wear nothing daytime", function()
+	for i = CITY_WOMEN + CITY_MEN + 1, #PEDESTRIANS do
+		local l = PEDESTRIANS[i]
+		for _, x in wornItems(l) do
+			check(not LookRules.DAYTIME[x.item.id], `{i} {l.name} wears {LookRules.DAYTIME[x.item.id]}`)
+		end
 	end
 end)
 

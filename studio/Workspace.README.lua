@@ -1540,9 +1540,13 @@ Runtime scripts, not building geometry: Rojo maps them and Build.building
 does not build them, so the Building snapshot is unchanged.
   ServerScriptService.DalbitClub   ClubLife (Script): reads Kit and Plan,
         publishes the client values, spawns and runs the NPCs. ClubLooks
-        (ModuleScript): the 13 looks, built by NpcLooks. EventLooks
-        (ModuleScript): the club event's looks, ClubLooks' shape
-        (placeholders from ClubLooks until the rave and clubbing picks).
+        (ModuleScript): the 16 pit dancers and Hina, built by NpcLooks,
+        their Part garments (the harness) by Garments. EventLooks
+        (ModuleScript): the 12 event looks, worn by the VIP floor's
+        dancers and the event's extras. Both read ClubLookData
+        (ModuleScript, pure data): the "Upscale Nightlife" set (5q),
+        sleek black, tailored, statement jackets and a few harnesses,
+        two women to each man, nothing daytime.
   ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
         NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
         approaches), SeatMemo (each seat's approach floor points, found
@@ -1615,8 +1619,10 @@ like ECLIPSE LIFE's, not building geometry.
         arrivals and early leavers (Population), the tables (SeatGroups,
         Seating), each party (Machine), the servers and the host (Staff,
         Service), visits, walla and doors; HouseRules holds its pure
-        rules. HouseLooks (ModuleScript): the customers' pool and the
-        staff's uniforms, NpcLooks' shape; a missing look is built plain.
+        rules. HouseLooks (ModuleScript): the customers' pool (56
+        polished evening looks, no sneakers or daytime pieces: the house's
+        parties go on to ECLIPSE too) and the staff's uniforms, NpcLooks'
+        shape; a missing look is built plain.
         SeatPrompts (Script, phase 5q): sit on any seat (below).
   ServerScriptService.DalbitLifts  Lifts (ModuleScript): the lifts' one
         contract (arrive and depart, their tickets; floors "151" main,
@@ -2897,8 +2903,8 @@ Traffic         40 original 2100 EVs of six types (sedans, two-seaters,
                 camera and the signal lamps from the server clock by
                 CarModel. Cars are decor: no collision, not structural.
 Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
-                own street look pool, worn again on later routes past its
-                24 (5o-peds, b4): positions on the
+                own street look pool of 32, the city mix and 8 night-out
+                looks (5o-peds and 5q, b4): positions on the
                 server, bodies within Kit.Streets.StreamRadius (1024,
                 mirroring DALBIT's StreamingTargetRadius) plus a margin of
                 a player. The street walk had no falls.
