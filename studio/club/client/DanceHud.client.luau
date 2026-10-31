@@ -1,5 +1,5 @@
 -- Player dancing (phase 6e, README section 17; brief 18 item 34: every dance lives here, the DANCE disc shows
--- everywhere). A dance button on the right edge opens a panel with every dance on three tabs (Kit.Emotes.DanceTabs:
+-- everywhere). A dance button on the right edge opens a panel with every dance on its tabs (Kit.Emotes.DanceTabs:
 -- CLUB, HARD and MORE; each tab's dances are the entries of Kit.Emotes.List in its group, as published on
 -- ReplicatedStorage.DalbitPlayer.Emotes: List and DanceTabs as JSON, each anim's id resolved, a dance not uploaded yet
 -- left out), then the shop's dances on a MOON tab of their own (Kit.MoonPanel's DanceTab, decision 25), each listed
