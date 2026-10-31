@@ -679,6 +679,23 @@ test("the emote wheel's stop states and priority are real names, and its button 
 	eq(E.ScreenMargin, CL.Client.ScreenMargin, "ScreenMargin")
 end)
 
+test("the B2B booth: Hina and a B2B look per other DJ, its moves loaded, every body clear of the booth", function()
+	local B = Kit.ClubLife.B2B
+	eq(#ClubLookData.B2B_LOOKS, B.Djs - 1, "B2B looks")
+	for _, l in ClubLookData.B2B_LOOKS do
+		eq(l.role, ClubLookData.DJ, l.name .. "'s role")
+	end
+	truthy(Kit.ClubLife.Anim[B.DropMove] ~= 0, "the drop move has an id")
+	truthy(Kit.ClubLife.Anim[B.StintMove] ~= 0, "the stint move has an id")
+	for side, gap in B.Clearance do
+		truthy(gap >= 0, "overlaps the booth's " .. side)
+	end
+	eq(#B.Stint, #B.Hype, "a stint spot beside each hype spot")
+	truthy(B.HandoverPhrases >= 1 and B.PhraseBeats > 0, "the phrase and the handover count")
+	truthy(B.TempoRange[2] == 2 * B.TempoRange[1], "the tempo range is one octave")
+	truthy(B.NominalBpm >= B.TempoRange[1] and B.NominalBpm < B.TempoRange[2], "the nominal tempo is in the range")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then

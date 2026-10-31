@@ -77,7 +77,7 @@ local UNIFORM_GARMENTS = { HwaFront = "Apron", Kitchen = "ChefFront", UmbraBar =
 
 -- the pools' sizes and their women (two women to each man in ECLIPSE's pools, the 2:1 of 6e's crowd)
 local CUSTOMERS, CUSTOMER_WOMEN = 56, 30
-local PIT, EVENT = 16, 12
+local PIT, B2B, EVENT = 16, 2, 12
 
 -- ---------------------------------------------------------------- helpers
 local function skinKey(c): string
@@ -106,11 +106,14 @@ local function allLooks()
 	return out
 end
 
--- every ECLIPSE look with where it is: { look, where }; the pit dancers and Hina, then the event's looks
+-- every ECLIPSE look with where it is: { look, where }; the pit dancers and Hina, the B2B DJs, then the event's looks
 local function clubLooks()
 	local out = {}
 	for i, l in ClubLookData.LOOKS do
 		table.insert(out, { look = l, where = "club " .. i .. " " .. tostring(l.name) })
+	end
+	for i, l in ClubLookData.B2B_LOOKS do
+		table.insert(out, { look = l, where = "b2b " .. i .. " " .. tostring(l.name) })
 	end
 	for i, l in ClubLookData.EVENT_LOOKS do
 		table.insert(out, { look = l, where = "event " .. i .. " " .. tostring(l.name) })
@@ -305,7 +308,7 @@ local function split(pool)
 	return women, #pool - women, nheads
 end
 
-test("ECLIPSE's counts: 16 pit dancers, Hina the one DJ, 12 event looks", function()
+test("ECLIPSE's counts: 16 pit dancers, Hina the solo DJ, 2 B2B DJs, 12 event looks", function()
 	eq(#pitDancers(), PIT, "pit dancers")
 	local djs = {}
 	for _, l in ClubLookData.LOOKS do
@@ -315,6 +318,10 @@ test("ECLIPSE's counts: 16 pit dancers, Hina the one DJ, 12 event looks", functi
 		end
 	end
 	eq(table.concat(djs, ","), "Hina", "the DJ")
+	eq(#ClubLookData.B2B_LOOKS, B2B, "B2B DJs")
+	for _, l in ClubLookData.B2B_LOOKS do
+		eq(l.role, ClubLookData.DJ, l.name .. "'s role")
+	end
 	eq(#ClubLookData.EVENT_LOOKS, EVENT, "event looks")
 	for _, l in ClubLookData.EVENT_LOOKS do
 		eq(l.role, ClubLookData.EVENT, l.name .. "'s role")
@@ -343,8 +350,8 @@ local function denied(l, lists: { { [number]: string } }): { string }
 	return out
 end
 
-test("ECLIPSE's pit and event looks wear nothing daytime, off-colour or with a logo", function()
-	local pools = { pitDancers(), ClubLookData.EVENT_LOOKS }
+test("ECLIPSE's pit, B2B DJ and event looks wear nothing daytime, off-colour or with a logo", function()
+	local pools = { pitDancers(), ClubLookData.B2B_LOOKS, ClubLookData.EVENT_LOOKS }
 	for _, pool in pools do
 		for _, l in pool do
 			local hits = denied(l, { LookRules.DAYTIME, LookRules.CLUB_ONLY, LookRules.LOGO })

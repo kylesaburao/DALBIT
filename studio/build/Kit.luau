@@ -5103,6 +5103,81 @@ Kit.ClubLife.Client.SeekJump = Kit.Sound.Sync.tolerance / 2
 -- the cooldown after it (CLUB_BURST_HOLD + CLUB_BURST_COOL), the detector's own least spacing between two peaks, so a
 -- cued burst never doubles with a detected one and elsewhere the detector's peaks run
 Kit.ClubLife.Client.CuePeakWindow = Kit.Detail.CLUB_BURST_HOLD + Kit.Detail.CLUB_BURST_COOL
+-- the club's server-side drop signal (ClubLife): a BindableEvent of this name in ServerStorage.<Event.folder>, fired
+-- with (track key, cue time) on each drop entry of the playing track's cue map, stepped on the server against the
+-- ECLIPSE player's Track, TrackStart and PausedAt. A track with no map fires none: the loudness detector is ClubRig's,
+-- on each client, and nothing it measures reaches the server. Its listeners: the B2B hype DJs' drop move (below) and
+-- the crowd's drop moments
+Kit.ClubLife.DropSignal = "Drop"
+-- the Kit.Sound playlist zone that plays the club's set: its player (named by the list's first key) is the one whose
+-- Track, TrackStart and PausedAt the drop signal and the B2B schedule follow
+Kit.ClubLife.SoundZone = "Eclipse"
+assert(Kit.Sound.Playlists[Kit.ClubLife.SoundZone], "Kit.ClubLife.SoundZone: not a Kit.Sound.Playlists zone")
+
+-- ECLIPSE's B2B (brief 18 item 14, the user: "during events in eclipse, there are 3 DJs (they are doing DJ B2B)"):
+-- while the club event is on, Hina and the two B2B DJs (ClubLookData.B2B_LOOKS) share the booth; one at a time is
+-- the primary at the deck's centre and the other two hype the crowd at the booth's ends, now and then one stepping in
+-- beside the primary for a short stint. The schedule is ServerScriptService.DalbitClub.B2B's (pure); ClubLife runs it.
+Kit.ClubLife.B2B = {
+	Djs = 3,                  -- the booth's DJs while the event is on (the user's 3): Hina and Djs - 1 B2B looks
+	PhraseBeats = 32,         -- a phrase: 8 bars of 4/4, the unit club tracks are built and mixed in
+	HandoverPhrases = 2,      -- the primary hands over every second phrase (the user's answer), or at a track change
+	TempoRange = { 100, 200 }, -- BPM: one octave (so a cue map's drop spacing folds to one tempo) holding every club
+	                          -- tempo the club plays; the mapped tracks measure 120 to 127
+	NominalBpm = 140,         -- the tempo a track with no cue map is phrased at, from its start: no beat grid reaches
+	                          -- the server (ClubRig's Beat is each client's own). The event's party list is hard
+	                          -- techno, about 135 to 150 BPM; unmeasured (README, ECLIPSE B2B)
+	DropMove = "Jump",        -- the hype DJs' move on each drop (one of Dances)
+	StintMove = "DjDecks",    -- a stint at the mixer or FX: hands on the decks, the head nodding (Hina's own loop)
+	StintGap = { 20, 40 },    -- seconds between the chances one hype DJ steps in beside the primary
+	StintChance = 0.5,        -- the chance it does at each one
+	StintTime = { 8, 16 },    -- seconds a stint lasts: a few bars' contribution
+	-- a standing DJ's footprint at NpcScale, the widest it can be: R15's shoulder span at width scale 1 is 4 (the
+	-- UpperTorso's 2 and an arm's 1 each side) and its depth 1 (the UpperTorso's); every DJ look's width is under 1
+	BodySpan = 4 * Kit.ClubLife.NpcScale,
+	BodyDepth = 1 * Kit.ClubLife.NpcScale,
+}
+do
+	local B, D = Kit.ClubLife.B2B, Kit.Detail
+	local console, speakers = Plan.DJ_CLUB, Plan.DJ_CLUB_SPEAKERS
+	-- the deck's centre, Hina's spot: midway between the console's back and the DJ platform's east edge (where the
+	-- booth monitors aim), on the console's middle; plan (x, y), on the DJ_PLINTH
+	local x, y = (console[3] + Plan.DJ_PLATFORM[3]) / 2, (console[2] + console[4]) / 2
+	local span, depth = B.BodySpan, B.BodyDepth
+	B.Deck = { x, y }
+	-- a stint's spot each side of the deck, shoulder to shoulder with the primary, at the players or the FX laptop
+	B.Stint = { { x, y - span }, { x, y + span } }
+	-- the hype spots at the booth's ends: a stint's spot further out, so a stint never crosses another DJ
+	B.Hype = { { x, y - 2 * span }, { x, y + 2 * span } }
+	-- a handover's two walkers pass each other on two lanes along the booth, half a span either side of the line the
+	-- spots stand on: the outgoing primary on the console's side, the incoming one on the LED wall's
+	B.Lanes = { front = x - span / 2, back = x + span / 2 }
+	-- the fit (the booth is not changed for it): every body clear of the speaker stacks closing the platform's ends,
+	-- the console and its monitors (each a wedge turned toward the deck: within its half-diagonal of its centre) and
+	-- the LED wall (its glass side MULLION_D / 2 in from the glass line, CLUB_LED_WALL_T deep)
+	local monitorReach = D.MONITOR_D / 2 + math.sqrt(D.MONITOR_W ^ 2 + D.MONITOR_D ^ 2) / 2
+	local ledFace = Plan.CLUB_LED_WALL[3] - D.MULLION_D / 2 - Plan.CLUB_LED_WALL_T
+	B.Clearance = {
+		south = (y - 2 * span - span / 2) - speakers[1][4],
+		north = speakers[2][2] - (y + 2 * span + span / 2),
+		console = (B.Lanes.front - depth / 2) - (console[3] + monitorReach),
+		led = ledFace - (B.Lanes.back + depth / 2),
+	}
+	for side, gap in B.Clearance do
+		assert(gap >= 0, "Kit.ClubLife.B2B: a DJ's body overlaps the booth's " .. side .. " by " .. -gap)
+	end
+	assert(table.find(Kit.ClubLife.Dances, B.DropMove), "Kit.ClubLife.B2B.DropMove: not one of Dances")
+	assert(table.find(Kit.ClubLife.DjLoops, B.StintMove), "Kit.ClubLife.B2B.StintMove: not one of DjLoops")
+end
+-- the DJs' roles, for the clients (ClubShake: the primary's drop hands-up, and the hype DJs' drop move on a track with
+-- no cue map): each DJ model's attribute DjRole is DjPrimary, DjHype or DjStint; outside the event Hina's is DjPrimary.
+-- ReplicatedStorage.ClubLife's ServerDrops attribute (ClubLife's) is true while the playing track has a cue map, when
+-- the server plays the hype DJs' drop move itself
+Kit.ClubLife.Client.DjRole = "DjRole"
+Kit.ClubLife.Client.DjPrimary = "Primary"
+Kit.ClubLife.Client.DjHype = "Hype"
+Kit.ClubLife.Client.DjStint = "Stint"
+Kit.ClubLife.Client.DjDropMove = Kit.ClubLife.B2B.DropMove
 
 -- The house's venues by floor, the one source of every directory: the lobby signs' lines (Build/Circulation: the
 -- directory plate and the stair plates) and the lift halls' directory boards (LiftBuild, Kit.Lifts.Directory). Floors is

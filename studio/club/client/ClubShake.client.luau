@@ -10,8 +10,10 @@
 -- ShakeSliderDefault), and 0 while the player's reduce motion setting is on (the player attribute ClubLife's
 -- ReduceMotion names). The offset is taken back off before the camera's own update and laid on after it, so it
 -- never accumulates; outside the club, at a scale of 0, or with no Rig streamed in, it is zero.
--- Hina's drop hands-up: on each Drop, Anim_DjHandsUp (skipped while 0) plays once on Workspace.DalbitCrowd.Hina's
--- Animator, locally.
+-- The DJs' drop moves: on each Drop, played once and locally on each DJ in Workspace.DalbitCrowd by its DjRole
+-- attribute (ClubLife's): the primary (Hina outside the club event) plays Anim_DjHandsUp; while the playing track has
+-- no cue map (ClubLife's ServerDrops false: the server hears no drop of it), each hype DJ of the event's B2B plays
+-- the DjDropMove's animation, which the server plays itself on a mapped track. An id of 0 is skipped.
 -- Values are ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client and the club geometry), read each frame
 -- so they can be tuned live. Script (RunContext Client) at ReplicatedStorage.DalbitClub.ClubShake. Mirror of
 -- studio/club/client/ClubShake.client.luau in the project folder.
@@ -47,24 +49,41 @@ local function inBox(p, lo, hi)
 	return p.X >= lo.X and p.X <= hi.X and p.Y >= lo.Y and p.Y <= hi.Y and p.Z >= lo.Z and p.Z <= hi.Z
 end
 
--- Hina's hands-up: the track loaded on her current Animator
-local hinaAnimator, hinaTrack = nil, nil
-local function handsUp()
-	local id = a("Anim_DjHandsUp")
-	local crowd = workspace:FindFirstChild("DalbitCrowd")
-	local hina = crowd and crowd:FindFirstChild("Hina")
-	local animator = hina and hina:FindFirstChildWhichIsA("Animator", true)
+-- the DJs' drop moves, each track loaded once per Animator, over the server's loops on them
+local loaded = setmetatable({}, { __mode = "k" }) -- Animator -> { [animation id] = track }
+local function playOn(model, id)
+	local animator = model:FindFirstChildWhichIsA("Animator", true)
 	if not id or id == 0 or not animator then
 		return
 	end
-	if animator ~= hinaAnimator then
+	local set = loaded[animator] or {}
+	loaded[animator] = set
+	local track = set[id]
+	if not track then
 		local anim = Instance.new("Animation")
 		anim.AnimationId = "rbxassetid://" .. id
-		hinaAnimator, hinaTrack = animator, animator:LoadAnimation(anim)
-		hinaTrack.Looped = false
-		hinaTrack.Priority = Enum.AnimationPriority.Action4 -- over the server's loops on her
+		track = animator:LoadAnimation(anim)
+		track.Looped = false
+		track.Priority = Enum.AnimationPriority.Action4
+		set[id] = track
 	end
-	hinaTrack:Play()
+	track:Play()
+end
+
+local function djDrop()
+	local crowd = workspace:FindFirstChild("DalbitCrowd")
+	local roleName = a("DjRole")
+	if not (crowd and roleName) then
+		return
+	end
+	for _, m in crowd:GetChildren() do
+		local role = m:GetAttribute(roleName)
+		if role == a("DjPrimary") then
+			playOn(m, a("Anim_DjHandsUp"))
+		elseif role == a("DjHype") and not a("ServerDrops") then
+			playOn(m, a("Anim_" .. a("DjDropMove")))
+		end
+	end
 end
 
 local jolt, applied = 0, CFrame.identity
@@ -95,7 +114,7 @@ RunService:BindToRenderStep("ClubShake", Enum.RenderPriority.Camera.Value + 1, f
 		local drop = rig:GetAttribute("Drop") or lastDrop
 		if drop > lastDrop then
 			jolt = 1
-			handsUp()
+			djDrop()
 		end
 		lastDrop = drop
 		beat, swell = rig:GetAttribute("Beat") or 0, rig:GetAttribute("Swell") or 0
