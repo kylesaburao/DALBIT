@@ -1,5 +1,5 @@
 -- The staff's sky panel (phase 5d; docs/detail-notes/5d/time-of-day.md sections 7 and 9): a disc that opens a
--- panel of chips cueing the sky and the rain, shown only while the local player's SkyStaff attribute
+-- panel of chips cueing the sky and the rain, shown only while the local player's staff attribute
 -- (Kit.Atmosphere.Staff.attribute) is true, which ServerScriptService.DalbitSky.Sky sets for the place's owner and the
 -- members of the staff community. Nothing is built for anyone else. The server checks every request again; this
 -- panel only asks.
@@ -16,18 +16,19 @@
 -- /tp in chat) and ("Fade", "In") once the character stands on the new floor; a full-screen black sheet in its own
 -- ScreenGui (TeleportFade, over the whole screen and above the panel) fades in over the Panel's TeleportFadeOut and
 -- out over its TeleportFadeIn.
--- Look: the dance HUD's own (studio/club/client/DanceHud.client.luau, docs/detail-notes/6e-hud-design.md), every number,
--- colour and the font read from ReplicatedStorage.ClubLife (Kit.ClubLife.Client): a dark disc with a thin LED rim
--- (its label Kit.Atmosphere.Panel.Title, the panel's first heading too), a near-black glass panel with an LED hairline, tracked-capital headings, pill chips with the
--- violet accent for the cue in force only, the same 8-px grid, fade and UIScale by viewport height. The chips'
--- order and the jumps' columns come from SkySync's Panel Configuration (Kit.Atmosphere.Panel); the other sky cues
+-- Look: the house UI kit's (ReplicatedStorage.DalbitDisplay, Kit.Display): a black-glass disc with a ring (its label
+-- Kit.Atmosphere.Panel.Title, the panel's first heading too), lit while the panel is open; a black-glass panel with a
+-- faint LED edge and LED rules; tracked-capital headings and every word in the label font, in LED; flush black-glass
+-- pill chips with thin rings, the cue in force lit (its ring RingLit, its label full Led), the rest at rest (the ring
+-- Ring, the label LedDim). Its spacing, grid, fade and UIScale by viewport height are the dance HUD's, published with
+-- the chips' order and the jumps' columns in SkySync's Panel Configuration (Kit.Atmosphere.Panel); the other sky cues
 -- share one row, as do the rain cues; the teleports fill KeyColumns to a row. The panel is as wide as its widest set,
 -- each chip there as wide as that set's longest label plus ChipPaddingX each side, and every row's chips are a
 -- column's width (rows are horizontal lists, which never wrap). The list stands as tall as its content, at most the
 -- Panel's MaxHeight of the screen and never past the screen's top or bottom ScreenMargin clear of them, and scrolls
 -- beyond that.
--- Placement: the dance disc's spot one ButtonSize + ButtonGap higher (right edge, clear of the thumbstick and the
--- jump button), so it sits directly above the dance disc in ECLIPSE and alone above the screen's middle elsewhere;
+-- Placement: on the right edge (clear of the thumbstick and the jump button), at its place in Kit.Display.EdgeButtons
+-- (Staff) in ButtonSize + ButtonGap steps above the dance disc's spot, so the edge's discs stack in one column;
 -- its panel opens to its left, centred on it, as the dance panel does on the dance disc. It shows everywhere.
 -- The GUI is built in code (ResetOnSpawn false). Mirror of studio/sky/client/SkyPanel.client.luau in the project folder;
 -- Rojo maps it to ReplicatedStorage.DalbitSky.SkyPanel (a Script, RunContext Client).
@@ -37,20 +38,22 @@ local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
-local STAFF = "SkyStaff" -- Kit.Atmosphere.Staff.attribute
-local REMOTE = "Request" -- Kit.Atmosphere.Staff.remote
+local sync = ReplicatedStorage:WaitForChild("SkySync")
+local panelCfg = sync:WaitForChild("Panel")
+local function cfg(name: string): any
+	return panelCfg:GetAttribute(name)
+end
+local STAFF: string = cfg("StaffAttribute") -- Kit.Atmosphere.Staff.attribute
 
 -- nothing until this player is staff
 while player:GetAttribute(STAFF) ~= true do
 	player:GetAttributeChangedSignal(STAFF):Wait()
 end
 
-local life = ReplicatedStorage:WaitForChild("ClubLife")
-local sync = ReplicatedStorage:WaitForChild("SkySync")
-local panelCfg = sync:WaitForChild("Panel")
-local remote = sync:WaitForChild(REMOTE)
-local function cfg(name: string): any
-	return life:GetAttribute(name)
+local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
+local remote = sync:WaitForChild(cfg("Remote"))
+local function kit(name: string): any
+	return look:GetAttribute(name)
 end
 
 -- the chips: the cues' own names, in the Panel's orders
@@ -62,18 +65,22 @@ local TELEPORT_LABELS = string.split(panelCfg:GetAttribute("TeleportLabels"), ",
 local TITLE: string = panelCfg:GetAttribute("Title") -- the disc's label and the first heading
 local maxShare: number = panelCfg:GetAttribute("MaxHeight")
 
-local panelColor, ledColor, accent = cfg("PanelColor"), cfg("LedColor"), cfg("AccentColor")
-local stroke: number = cfg("StrokeThickness")
+local glass, glassAlpha = kit("Glass"), kit("GlassTransparency")
+local ledColor, ledDim = kit("Led"), kit("LedDim")
+local ringColor, ringAlpha, ringLit = kit("Ring"), kit("RingTransparency"), kit("RingLit")
+local edgeColor, edgeAlpha = kit("GlassEdge"), kit("GlassEdgeTransparency")
+local stroke: number = kit("RingWidth")
 local margin: number, buttonSize: number, buttonGap: number = cfg("ScreenMargin"), cfg("ButtonSize"), cfg("ButtonGap")
 local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
 local chipH: number, chipPadX: number, chipText: number = cfg("ChipHeight"), cfg("ChipPaddingX"), cfg("ChipTextSize")
 local labelText: number, labelH: number = cfg("LabelTextSize"), cfg("LabelHeight")
-local hairAlpha: number = cfg("HairlineTransparency")
-local activeFill: number = cfg("ActiveFillTransparency")
 local fade = TweenInfo.new(cfg("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local FONT = cfg("Font")
+local FONT = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- every word: the label font
 local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills
-local lift = buttonSize + buttonGap -- the disc's height above the dance disc's spot
+-- the disc's height above the dance disc's spot: its place in Kit.Display.EdgeButtons among the discs this player
+-- has, in ButtonSize + ButtonGap steps (it is the staff disc, and this panel runs only for staff, so every disc before
+-- it in the list is this player's too)
+local lift = (table.find(string.split(kit("EdgeButtons"), ","), "Staff") :: number) * (buttonSize + buttonGap)
 
 local function tracked(text: string): string
 	return table.concat(string.split(string.upper(text), ""), cfg("Tracking"))
@@ -97,12 +104,12 @@ local function corner(inst, radius)
 	c.Parent = inst
 end
 
--- An LED hairline round inst (resting at HairlineTransparency).
-local function hairline(inst)
+-- A line round inst's border, RingWidth wide: a ring at rest (Ring) or a panel's edge (GlassEdge).
+local function hairline(inst, color: Color3, transparency: number)
 	local s = Instance.new("UIStroke")
-	s.Color = ledColor
+	s.Color = color
 	s.Thickness = stroke
-	s.Transparency = hairAlpha
+	s.Transparency = transparency
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Parent = inst
 	return s
@@ -111,7 +118,7 @@ end
 -- LED text at a fixed size on one line.
 local function styled(inst, size: number)
 	inst.TextColor3 = ledColor
-	inst.Font = FONT
+	inst.FontFace = FONT
 	inst.TextSize = size
 	inst.TextScaled = false
 	inst.TextWrapped = false
@@ -127,42 +134,43 @@ local function label(parent, text: string, size, textSize: number)
 	return l
 end
 
--- A pill: clear glass with an LED hairline, its text in quiet capitals, ChipPaddingX clear of each end.
+-- A pill: a flush black-glass button with its ring at rest, its text in capitals at LedDim, ChipPaddingX clear of
+-- each end.
 local function pill(parent, text: string)
 	local b = Instance.new("TextButton")
 	b.Text = string.upper(text)
 	b.AutoButtonColor = false
-	b.BackgroundColor3 = accent
-	b.BackgroundTransparency = 1
+	b.BackgroundColor3 = kit("Button")
+	b.BackgroundTransparency = kit("ButtonTransparency")
 	b.BorderSizePixel = 0
 	styled(b, chipText)
+	b.TextTransparency = ledDim
 	corner(b, ROUND)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, chipPadX), UDim.new(0, chipPadX)
 	pad.Parent = b
 	b.Parent = parent
-	return b, hairline(b)
+	return b, hairline(b, ringColor, ringAlpha)
 end
 
 local function tween(inst, goal)
 	TweenService:Create(inst, fade, goal):Play()
 end
 
--- The disc: the dance disc's form, one ButtonSize + ButtonGap above its spot. Its label is the panel's first
--- heading (TITLE) in the heading's style, one line; a thin rim.
+-- The disc: the dance disc's form, one ButtonSize + ButtonGap above its spot, in black glass. Its label is the panel's
+-- first heading (TITLE) in the heading's style, one line, in full Led; its ring lights while the panel is open.
 local toggle = Instance.new("TextButton")
 toggle.Text = ""
 toggle.AutoButtonColor = false
 toggle.Size = UDim2.fromOffset(buttonSize, buttonSize)
 toggle.AnchorPoint = Vector2.new(1, 0.5)
 toggle.Position = UDim2.new(1, -margin, 0.5, -lift)
-toggle.BackgroundColor3 = panelColor
-toggle.BackgroundTransparency = cfg("PanelTransparency")
+toggle.BackgroundColor3 = glass
+toggle.BackgroundTransparency = glassAlpha
 toggle.BorderSizePixel = 0
 corner(toggle, ROUND)
 toggle.Parent = gui
-local rim = hairline(toggle)
-rim.Transparency = 0
+local rim = hairline(toggle, ringColor, ringAlpha)
 label(toggle, tracked(TITLE), UDim2.fromScale(1, 1), labelText)
 
 -- Each set's columns: the jumps and the teleports KeyColumns to a row; the other sky cues one row, as the rain cues.
@@ -172,12 +180,15 @@ local cueCols, rainCols = #CUES, #RAIN_CUES
 -- plus ChipPaddingX each side (rounded up to the Grid), RowGap between.
 local fineStep: number = cfg("Grid")
 local contentW = 0
+local bounds = Instance.new("GetTextBoundsParams")
+bounds.Font = FONT
+bounds.Size = chipText
 for _, set in { { KEYS, keyCols }, { CUES, cueCols }, { RAIN_CUES, rainCols }, { TELEPORT_LABELS, keyCols } } do
 	local labels, columns = set[1], set[2]
 	local chipW = 0
 	for _, text in labels do
-		local w = TextService:GetTextSize(string.upper(text), chipText, FONT, Vector2.new(math.huge, math.huge)).X
-		chipW = math.max(chipW, w)
+		bounds.Text = string.upper(text)
+		chipW = math.max(chipW, TextService:GetTextBoundsAsync(bounds).X)
 	end
 	chipW = math.ceil((chipW + chipPadX * 2) / fineStep) * fineStep
 	contentW = math.max(contentW, chipW * columns + rowGap * (columns - 1))
@@ -201,11 +212,11 @@ inset.Parent = panel
 local sheet = Instance.new("Frame")
 sheet.Size = UDim2.fromScale(1, 0)
 sheet.AutomaticSize = Enum.AutomaticSize.Y
-sheet.BackgroundColor3 = panelColor
-sheet.BackgroundTransparency = cfg("PanelTransparency")
+sheet.BackgroundColor3 = glass
+sheet.BackgroundTransparency = glassAlpha
 sheet.BorderSizePixel = 0
 corner(sheet, UDim.new(0, cfg("CornerRadius")))
-hairline(sheet)
+hairline(sheet, edgeColor, edgeAlpha)
 sheet.Parent = panel
 local sheetPad = Instance.new("UIPadding")
 sheetPad.PaddingLeft, sheetPad.PaddingRight = UDim.new(0, panelPad), UDim.new(0, panelPad)
@@ -236,7 +247,7 @@ local function section(parent)
 	return f
 end
 
--- The SectionGap between two sections of `parent`, with an LED hairline across its middle.
+-- The SectionGap between two sections of `parent`, with an edge line across its middle.
 local function rule(parent)
 	local g = Instance.new("Frame")
 	g.BackgroundTransparency = 1
@@ -247,8 +258,8 @@ local function rule(parent)
 	r.AnchorPoint = Vector2.new(0, 0.5)
 	r.Position = UDim2.fromScale(0, 0.5)
 	r.Size = UDim2.new(1, 0, 0, stroke)
-	r.BackgroundColor3 = ledColor
-	r.BackgroundTransparency = hairAlpha
+	r.BackgroundColor3 = edgeColor
+	r.BackgroundTransparency = edgeAlpha
 	r.BorderSizePixel = 0
 	r.Parent = g
 end
@@ -268,7 +279,7 @@ local function row(parent, left: string, right: string?)
 	local r = label(f, right, UDim2.fromScale(0.5, 1), labelText)
 	r.Position = UDim2.fromScale(0.5, 0)
 	r.TextXAlignment = Enum.TextXAlignment.Right
-	r.TextTransparency = hairAlpha
+	r.TextTransparency = ledDim
 	return r
 end
 
@@ -323,8 +334,8 @@ list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 list.ScrollingDirection = Enum.ScrollingDirection.Y
 list.VerticalScrollBarInset = Enum.ScrollBarInset.Always
 list.ScrollBarThickness = barW
-list.ScrollBarImageColor3 = ledColor
-list.ScrollBarImageTransparency = hairAlpha
+list.ScrollBarImageColor3 = ringColor
+list.ScrollBarImageTransparency = ringAlpha
 list.Position = UDim2.fromOffset(-clip, 0)
 local holder = Instance.new("Frame")
 holder.BackgroundTransparency = 1
@@ -397,10 +408,10 @@ end)
 
 -- State ----------------------------------------------------------------------------------------
 
--- Active (violet) or resting (LED hairline) look for a pill.
+-- Lit (the ring RingLit, the label full Led) or at rest (the ring Ring, the label LedDim) look for a pill.
 local function pillState(chip, active: boolean)
-	tween(chip.stroke, { Color = active and accent or ledColor, Transparency = active and 0 or hairAlpha })
-	tween(chip.button, { BackgroundTransparency = active and activeFill or 1 })
+	tween(chip.stroke, { Color = if active then ringLit else ringColor, Transparency = if active then 0 else ringAlpha })
+	tween(chip.button, { TextTransparency = if active then 0 else ledDim })
 end
 
 -- light the chips of the cues in force and show them on the headings
@@ -414,7 +425,8 @@ local function refresh()
 	end
 	timeNow.Text = tostring(cue or "")
 	rainNow.Text = tostring(rainCue or "")
-	rim.Color = panel.Visible and accent or ledColor
+	rim.Color = if panel.Visible then ringLit else ringColor
+	rim.Transparency = if panel.Visible then 0 else ringAlpha
 end
 sync:GetAttributeChangedSignal("Cue"):Connect(refresh)
 sync:GetAttributeChangedSignal("RainCue"):Connect(refresh)
