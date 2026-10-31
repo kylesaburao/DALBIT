@@ -3817,7 +3817,8 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 while its call waits; over the buttons a small LED window
                 (the displays' black glass and cool white): a row per way
                 the panel offers, its arrow and, once a car is assigned,
-                that car's number (▲ 3), both rows when both ways are
+                that car's number in bold (▲ 3; CallPanel.led's
+                numberWeight and numberH), both rows when both ways are
                 called, cleared as the car opens there (the clients read
                 ReplicatedStorage.DalbitLifts.Halls). An LED display over
                 every door (DECISIONS 5o-35): black glass in a brass
