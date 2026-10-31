@@ -1608,7 +1608,9 @@ a pause and the map carries on from the same place. The event mode swaps
 the hall's and ECLIPSE's lists for Kit.Sound.Party (ECLIPSE: the hard set
 alone, EclipseIndustrialHeartbeat, EclipseGravityPulse, EclipseDarkMatter,
 EclipseAcidWasteland and EclipseHardstyle; the hall: DjPartyMesmerize and
-DjPartyMoon) and back, to the normal mix; a track off a zone's
+DjPartyMoon) and back, to the normal mix; the shuffle's rounds carry
+across the swap, so a track played in the event isn't drawn again until
+the rest of its set has played; a track off a zone's
 Kit.Sound.Rotation list plays at that zone's built track's volume. Every
 track ECLIPSE plays may have a cue map (Kit.ClubLife.Cues); the hard set's
 are pending, and a track with none runs ClubRig on its loudness detector.
