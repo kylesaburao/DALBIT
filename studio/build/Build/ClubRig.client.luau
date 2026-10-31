@@ -387,7 +387,8 @@ RunService.RenderStepped:Connect(function(dt)
 	-- The rave (README "ECLIPSE rave"): while ReplicatedStorage.DalbitClub.RaveRig asks for the rig (the rig attribute
 	-- ClubLife's Rave_Own names, set on this client only), this script leaves the lasers, the halo's glow and the corona
 	-- to it and answers on the rig attribute Rave_Yield names; the heads and strobes flash, as on a drop (within
-	-- FlashMaxRate), while RaveRig sets the one Rave_Flash names. Unasked, every line below runs as without this block.
+	-- FlashMaxRate), while RaveRig sets the one Rave_Flash names: a beat flash that the cap holds back is left out, so the
+	-- heads never go dark for it. Unasked, every line below runs as without this block.
 	local ownName, yieldName = life and life:GetAttribute("Rave_Own"), life and life:GetAttribute("Rave_Yield")
 	local flashName = life and life:GetAttribute("Rave_Flash")
 	local raving = ownName ~= nil and rig:GetAttribute(ownName) == true
@@ -442,7 +443,7 @@ RunService.RenderStepped:Connect(function(dt)
 	-- the burst: a drop (or a mapped drop's rise), or a peak (the lasers fire on it)
 	local burst = clock < dropUntil or clock < peakUntil or clock < rampUntil
 	local down = cue == "Strobe" or (cue == "Music" and clock < dropUntil)
-	down = down or raveFlash -- rave hook
+	down = down or raveFlash and (clock - lastFlash >= flashGap or clock - lastFlash < flashOn) -- rave hook
 	-- the flashes: none with reduce motion on, the heads holding their wash instead
 	local strobing = down and not calm
 	if strobing and clock - lastFlash >= flashGap then

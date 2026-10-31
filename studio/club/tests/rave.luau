@@ -196,6 +196,16 @@ test("sections: drop to break, break, the build cue's ramp landing at 1 on the d
 	-- a ramp never reaches back past the break before it
 	_, sec = stateAt(9, nil, ClubCues.parse("8 break, 10 drop"))
 	truthy(sec.section == "build" and sec.buildProgress == 0.5, "short ramp " .. sec.buildProgress)
+	-- bursts: inside a drop section one starts it again; in a break it is left out, so the build into the drop runs
+	local bursts = ClubCues.parse("10 drop, 20 burst, 30 break, 33 burst, 36 burst, 40 drop")
+	_, sec = stateAt(21, nil, bursts)
+	truthy(sec.section == "drop" and math.abs(sec.dropAge - 2) < 1e-9, "a burst in a drop: " .. sec.dropAge)
+	_, sec = stateAt(33.5, nil, bursts)
+	truthy(sec.section == "build", "a burst in a break: " .. sec.section)
+	_, sec = stateAt(32.5, nil, bursts)
+	truthy(sec.section == "build" and math.abs(sec.buildProgress - 0.5 / 8) < 1e-9, "the ramp before the bursts")
+	_, sec = stateAt(31, nil, bursts)
+	truthy(sec.section == "break", "the break before the ramp: " .. sec.section)
 	-- the intro, with no cue passed and the drop far ahead
 	_, sec = stateAt(1)
 	truthy(sec.section == "main" and sec.dropAge == math.huge, "intro: " .. sec.section)
@@ -344,6 +354,38 @@ test("Kit: the published values read as the rave's and the loop's, the hard trac
 	end
 	truthy(KP.levels.Event.SweepBeats <= KP.levels.Rave.SweepBeats and KP.levels.Event.ChaseSteps
 		>= KP.levels.Rave.ChaseSteps, "Event at least Rave")
+end)
+
+test("Kit's maps: every break runs into a build before its next drop, bursts in a break included", function()
+	local checked = 0
+	for name, map in CLIENT do
+		if string.sub(name, 1, 7) == "CueMap_" and map ~= "" then
+			local cues = ClubCues.parse(map)
+			local sec = ClubRave.newSection()
+			for i, c in cues do
+				local nextDrop = nil
+				for j = i + 1, #cues do
+					if cues[j].kind == "drop" then
+						nextDrop = cues[j]
+						break
+					end
+				end
+				if c.kind == "break" and nextDrop then
+					-- just before the next drop, with no drop between: a build
+					local between = false
+					for j = i + 1, #cues do
+						between = between or (cues[j].t < nextDrop.t and cues[j].kind == "break")
+					end
+					if not between then
+						ClubRave.section(sec, cues, nextDrop.t - 1e-3, BEAT, P.RampBeats)
+						truthy(sec.section == "build", name .. ": " .. sec.section .. " before the drop at " .. nextDrop.t)
+						checked += 1
+					end
+				end
+			end
+		end
+	end
+	truthy(checked > 0, "no break checked")
 end)
 
 -- ---------------------------------------------------------------- the scripts on a mock rig
