@@ -1616,7 +1616,10 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   AccentShare of the field drifts in Patches patches at
                   the full accent (PatchSize across, PatchDrift times
                   Billow studs a second on the shared clock), white and
-                  one accent only; on each drop's start (not at Normal)
+                  one accent only; the white mist runs at MistShare of its
+                  build rate with the same Glow and Emission, in the
+                  haze's colour while there is an accent (its own white
+                  at Normal); on each drop's start (not at Normal)
                   RaveRig puffs Burst puffs from each haze machine's nozzle
                   (PeakBurst times as many on a peak drop); colours its own lasers (at Rave and Event each
                   group white or the accent, about a third of the lit beams
