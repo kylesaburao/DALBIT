@@ -1703,13 +1703,20 @@ does not build them, so the Building snapshot is unchanged.
   ServerScriptService.DalbitClub   ClubLife (Script): reads Kit and Plan,
         publishes the client values, spawns and runs the NPCs. ClubLooks
         (ModuleScript): the 16 pit dancers and Hina, built by NpcLooks,
-        their Part garments (the harness) by Garments. EventLooks
+        their Part garments (the harness, the chain) by Garments. EventLooks
         (ModuleScript): the 12 event looks, worn by the VIP floor's
         dancers and the event's extras. Both read ClubLookData
         (ModuleScript, pure data): the "Upscale Nightlife" set (5q),
         sleek black, tailored, statement jackets and a few harnesses,
         two women to each man, nothing daytime. ClubberLookData
-        (ModuleScript, pure data): the experienced clubbers' looks.
+        (ModuleScript, pure data): the 15 experienced clubbers (brief 18
+        item 25; 10 women, 5 men), dark underground looks, all black,
+        leather, leggings, minis and combat boots, worn through
+        ClubLooks.build; each look flags its accents: chain (the Chain
+        Part garment, a fine steel neck chain and pendant) on 5, cap
+        (Buddy's Black Cap) on 4, longHair (very long dark hair) on 3
+        of the 10 women. Kit.ClubLife.ClubberShare is their share
+        of the ECLIPSE crowd.
   ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
         NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
         approaches), SeatMemo (each seat's approach floor points, found

@@ -35,6 +35,8 @@ LookRules.LOGO = table.freeze({
 	[9301178231] = "Black Boot - Right (VIP Black Boots, Roblox logos on the sole)",
 	[12851649932] = "Karlie Kloss Boot - Left (Chunky Boots, a white bracketed K tag on the back cuff)",
 	[12851653223] = "Karlie Kloss Boot - Right (Chunky Boots, a white bracketed K tag on the back cuff)",
+	[9119670803] = "Striped T-Shirt - Black (a rainbow chest stripe with a Roblox square)",
+	[7178736794] = "Roblox T-Shirt - Black (a Roblox square on the chest)",
 })
 
 LookRules.DAYTIME = table.freeze({
