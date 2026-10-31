@@ -16,7 +16,8 @@ local GRAVITY = 196.2
 local JUMP_V = math.sqrt(2 * GRAVITY * 7.2)
 local WALK = 16
 local SPRINT = WALK * Kit.Player.SprintScale
-local NET_BOTTOM = -1963.3 -- about the district's reach over the street (DistrictPlan GROUND_Z + REACH)
+local DistrictPlan = require("../../context/DistrictPlan")
+local NET_BOTTOM = DistrictPlan.GROUND_Z + DistrictPlan.REACH -- the server's: the district's reach over the street
 
 local passed, failed = 0, {}
 
@@ -310,6 +311,10 @@ test("the net's gust: up from under the floor, off the slab's edge, set down", f
 	end
 	truthy(path.duration <= K.NetRiseMax + K.NetHang + K.BackTime + 1e-9, "net gust's time")
 	run("net gust, portal south", e, 170, trigger(e) + 3, -K.NetDepth - 20, 0, 5, -90, "Net")
+end)
+
+test("the published Configuration's name is not the client script's (both under ReplicatedStorage.DalbitPlayer)", function()
+	truthy(K.Config ~= "Updraft", "Kit.Updraft.Config clashes with the client script Updraft")
 end)
 
 test("the descent starts inside the guard's inner pieces on every edge (ReturnInset past them)", function()
