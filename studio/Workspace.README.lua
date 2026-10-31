@@ -1680,6 +1680,21 @@ car (LiftCar), seated, dead or already teleporting; otherwise it fades the
 player's screen to black (Panel.TeleportFadeOut, 0.5 s; a black sheet in
 the ScreenGui TeleportFade, above the panel), streams the spot in, moves
 the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
+Loading screen (phase 5q; Kit.Loading; ReplicatedFirst.Loading, a Script
+with RunContext Client from studio/first/): from the client's first frame
+a black sheet over the whole screen replaces Roblox's default loading
+screen; once ReplicatedStorage.DalbitDisplay and its child Configuration
+Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
+Kit.Display and Kit.Loading there), Kit.Display's black glass lies over it
+and the wordmark fades in: 달빛 over DALBIT, both in Kit.Display's
+LabelFont in LED white, in a centred box MarkHeight (0.3) of the screen's
+height, shrunk to MarkWidth (0.8) of its width on a narrow screen. It sits
+above every house GUI (DisplayOrder) and over the topbar's inset. It holds
+until the game is loaded and the local character stands on a floor (the
+floor round the spawn has streamed in), at most MaxWait (30 s) from the
+start, then fades out over FadeTime (1 s) and is destroyed. Nothing is
+copied into ReplicatedFirst: if the Kit values are not there once the
+game has loaded, the black sheet goes at once.
 No middle dot (U+00B7) anywhere in the game: no sign, label, UI text or
 script string uses it (the user, 2026-10-29). Separate words with a space or
 a line break instead.
@@ -2095,7 +2110,9 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    and ServerStorage.DalbitAnims (section 14), the sound scripts (studio/sound/,
    section 14) and the sky scripts (studio/sky/: ServerScriptService.DalbitSky
    Sky; ReplicatedStorage.DalbitSky SkyCycle, CityLights, Weather, SkyPanel,
-   SkyRead and RainLevel; sections 9, 13, 15) to their mirrors, and nothing
+   SkyRead and RainLevel; sections 9, 13, 15), the house UI kit
+   (ServerScriptService.DalbitDisplay Display) and ReplicatedFirst (studio/
+   first/: the loading screen, section 15) to their mirrors, and nothing
    else (never the building). The director serves it from the main checkout,
    always on, with Two-Way Sync off, so every mirror merged into main writes
    into the place at once; builders work in their own worktrees and go live
@@ -2364,9 +2381,12 @@ and ReplicatedStorage.DalbitSky (sections 9, 13, 15), ServerScriptService.
 DalbitPlayer and ReplicatedStorage.DalbitPlayer (Sprint: while Shift is held
 a player's WalkSpeed is its spawn WalkSpeed times Kit.Player.SprintScale,
 published on ReplicatedStorage.DalbitPlayer.Config; Shift Lock is off,
-StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's), and the ECLIPSE life
-scripts (section 14); at run time the servers make ReplicatedStorage.SoundSync
-and ReplicatedStorage.SkySync. ServerStorage also holds the 5c1 backups,
+StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's),
+ServerScriptService.DalbitDisplay (Display: Kit.Display and Kit.Loading
+on ReplicatedStorage.DalbitDisplay), ReplicatedFirst.Loading (the loading
+screen, section 15), and the ECLIPSE life
+scripts (section 14); at run time the servers make ReplicatedStorage.SoundSync,
+ReplicatedStorage.SkySync and ReplicatedStorage.DalbitDisplay. ServerStorage also holds the 5c1 backups,
 deleted under docs/prompts/10-preview-publish.md after the director's review:
 Building_Phase5b (7931 / 259199450), Building_5c1Rig (9276 / 750619669),
 Building_5c1Furniture (13286 / 591439003), Building_5c1Waves
