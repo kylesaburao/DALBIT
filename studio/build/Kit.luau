@@ -255,12 +255,12 @@ Kit.Display = {
 	DoorOpen = "...#.#.#...,..##.#.##..,.###.#.###.,####.#.####,.###.#.###.,..##.#.##..,...#.#.#...",
 	DoorClose = "#....#....#,##...#...##,###..#..###,####.#.####,###..#..###,##...#...##,#....#....#",
 	ArrowPeriod = 1,                      -- seconds of one step cycle while moving: a calm march
-	-- The screen's right-edge discs in order (comma-separated): STAFF (staff only), the emote wheel, the settings
-	-- gear, the photo mode. They stack upward from the dance disc's spot (the right edge's middle,
+	-- The screen's right-edge discs in order (comma-separated), first the lowest: the settings gear (the user: at the
+	-- bottom of the column), STAFF (staff only), the emote wheel, the photo mode. They stack upward from the dance disc's spot (the right edge's middle,
 	-- Kit.ClubLife.Client) in ButtonSize + ButtonGap steps, a disc the player lacks taking no place; on a screen too
 	-- short for them under ScreenMargin they continue in a second column further in, from its top down.
 	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each. The dance disc keeps its spot, shown or not.
-	EdgeButtons = "Staff,Emote,Settings,Photo",
+	EdgeButtons = "Settings,Staff,Emote,Photo",
 }
 -- ArrowTravel: the share of the arrow's height it travels each ArrowPeriod while moving, two dot rows. The arrow
 -- stands in a box (1 + ArrowTravel) of its height tall. Moving, it steps one dot row at a time in its direction from
