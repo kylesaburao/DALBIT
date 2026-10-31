@@ -1602,9 +1602,9 @@ like ECLIPSE LIFE's, not building geometry.
         stuck (no path, tried again at gaps doubling from BlockedTime,
         or no progress, for StuckTime), and one to a standing place that
         gave up ends with one reset onto it, the reason warned. A guest
-        whose body is lost (a reset that did not take, a dancer moved
-        off its spot again soon after a reset, a body off every floor)
-        is removed. A leaving party gathers in the lift lobby and calls a
+        whose body is lost (a reset that did not take, a dancer whose
+        walk back gives up again soon after a reset, a body off every
+        floor) is removed. A leaving party gathers in the lift lobby and calls a
         lift only once everyone is there; each guest steps to a spot in
         the car clear of anyone already inside, never set onto it. The
         doors wait on that step Kit.Lifts.BoardHold at most, and a

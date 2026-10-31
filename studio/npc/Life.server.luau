@@ -48,7 +48,7 @@
 -- nobody is left stuck, and a walker making progress is never reset; the step into a lift is never reset, and stops
 -- when the doors stop waiting. A dancer walks back to its spot at most once every BlockedTime (HouseRules.walkBack).
 -- A guest is removed at a lift (or after LiftTries calls with no lift), or once its body is lost: a reset onto its
--- place did not take, a dancer set onto its spot was moved off it again under StuckTime, or its body is off every floor
+-- place did not take, a dancer's walk back gave up again under StuckTime after a reset, or its body is off every floor
 -- (further than FloorBand from each: fallen out of the house). A party leaves from the floor of its first guest on a
 -- floor, else its venue's. An arriving guest whose car spot has no floor under it (the car did not come) never enters.
 --
@@ -488,7 +488,7 @@ local function lose(r, why)
 	end
 	r.lost = true
 	local p = r.npc.root.Position
-	warn(string.format("Life: %s lost: %s (at %.0f,%.0f,%.0f, at %s); removed", tostring(r.name), why, p.X, p.Y, p.Z,
+	warn(string.format("Life: %s lost: %s (at %.0f,%.0f,%.0f, at %s)", tostring(r.name), why, p.X, p.Y, p.Z,
 		tostring(r.at)))
 end
 
@@ -691,8 +691,8 @@ end
 -- SpotReach off its spot it shuffles back after SettleTime, dancing; pushed off the floor's reach (further than
 -- WalkBackReach), or not back by DriftTimeout, it stops dancing and walks back on the navmesh (NpcWalk.walkBack, set onto
 -- the spot only when stuck, the reason warned), as ClubLife's dancers do, at most once every BlockedTime
--- (HouseRules.walkBack). Off again under StuckTime after a set onto the spot, or a set that did not take, it is lost
--- (lose) and stops
+-- (HouseRules.walkBack). A walk back that gives up again under StuckTime after the last set onto the spot
+-- (HouseRules.lostOnReset), or a set that did not take, leaves it lost (lose), and it stops
 local function dance(r, duration, want)
 	local npc = r.npc
 	local h = npc.humanoid
@@ -715,16 +715,16 @@ local function dance(r, duration, want)
 			nextMove = os.clock() + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
 		end
 		local off, now = (flat(npc.root.Position) - flat(spot)).Magnitude, os.clock()
-		local back = HouseRules.walkBack(off, if offSince then now - offSince else nil, now - backAt, now - setAt, C)
-		if back == "Lost" then
-			lose(r, "moved off its spot again after it was set onto it")
-			break
-		elseif back == "Back" then
+		if HouseRules.walkBack(off, if offSince then now - offSince else nil, now - backAt, C) then
 			offSince = nil
 			setAction(npc, nil)
 			local arrived, why = NpcWalk.walkBack(npc, spot, C.SpotReach, npc.align.CFrame.Rotation)
 			backAt = os.clock()
 			if not arrived then
+				if HouseRules.lostOnReset(backAt - setAt, C) then
+					lose(r, "its walk back gave up again soon after it was set onto its spot: " .. tostring(why))
+					break
+				end
 				setAt = backAt
 				warn("Life: " .. tostring(r.name) .. " set onto its spot: " .. tostring(why))
 				if not placed(r, spot) then

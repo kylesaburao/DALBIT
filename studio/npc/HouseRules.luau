@@ -41,12 +41,13 @@
 --   HouseRules.retryWait(tries, elapsed, cfg) -- a walk whose tries-th try found no path, elapsed seconds after its
 --       first: the seconds to wait before the next try (cfg.BlockedTime, doubled each try, at most what is left of
 --       cfg.StuckTime), or nil once StuckTime has passed (it gives up; its caller sets the walker onto its place once)
---   HouseRules.walkBack(off, offFor, sinceBack, sinceSet, cfg) -- a dancer's move off its spot: off (flat studs from
---       it), offFor (seconds past SpotReach, nil while within it), sinceBack and sinceSet (seconds since its last walk
---       back, and since its last set onto the spot; math.huge for never). Due past WalkBackReach, or past SpotReach
---       longer than SettleTime + DriftTimeout: "Back" (walk back), at most once every BlockedTime (nil till then), or
---       "Lost" when it was set onto the spot under StuckTime ago (something other than its walk moves it: it is taken
---       out); nil when not due
+--   HouseRules.walkBack(off, offFor, sinceBack, cfg) -- whether a dancer off its spot walks back now: off (flat studs
+--       from it), offFor (seconds past SpotReach, nil while within it), sinceBack (seconds since its last walk back,
+--       math.huge for never). Past WalkBackReach, or past SpotReach longer than SettleTime + DriftTimeout, at most once
+--       every BlockedTime
+--   HouseRules.lostOnReset(sinceSet, cfg) -- whether a walker whose walk gave up again, sinceSet seconds after its last
+--       reset onto the same place (math.huge for never), is lost: under StuckTime (a walk that is truly stuck takes
+--       StuckTime itself, so only a body with nowhere to walk from gives up twice that fast)
 --   HouseRules.takeLook(count, uses, rng, near) -- a look index in 1..count, or nil when count is 0: the least worn
 --       (uses[i]: how many wear look i now, nil for none), so every look is worn once before any twice; among those, the
 --       least near (near[i]: how close look i's wearers are, 0 or nil for none or far, higher nearer), so a look worn
@@ -283,19 +284,14 @@ function HouseRules.retryWait(tries: number, elapsed: number, cfg): number?
 	return math.min(cfg.BlockedTime * 2 ^ (tries - 1), left)
 end
 
-function HouseRules.walkBack(off: number, offFor: number?, sinceBack: number, sinceSet: number, cfg): string?
+function HouseRules.walkBack(off: number, offFor: number?, sinceBack: number, cfg): boolean
 	local due = off > cfg.WalkBackReach
 		or (offFor ~= nil and off > cfg.SpotReach and offFor > cfg.SettleTime + cfg.DriftTimeout)
-	if not due then
-		return nil
-	end
-	if sinceSet < cfg.StuckTime then
-		return "Lost"
-	end
-	if sinceBack < cfg.BlockedTime then
-		return nil
-	end
-	return "Back"
+	return due and sinceBack >= cfg.BlockedTime
+end
+
+function HouseRules.lostOnReset(sinceSet: number, cfg): boolean
+	return sinceSet < cfg.StuckTime
 end
 
 function HouseRules.takeLook(count: number, uses: { [number]: number }, rng, near: { [number]: number }?): number?
