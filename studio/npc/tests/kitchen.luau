@@ -56,8 +56,10 @@ local KCFG = {
 		Stew = { cook = 40, plate = 5 },
 		MeatSet = { cook = 30, plate = 6 },
 	},
-	LiftRide = { Lower = 8 },
+	-- a ride of 8 s to the Lower floor; one of 10 s to the Garden, whose trays a server rides along with
+	LiftRide = { Lower = 8, Garden = { Seconds = 10, RideAlong = true } },
 	LiftMargin = 5,
+	RideZone = "Dining", -- a ride-along tray's Lift is the main-floor servers'
 	-- one bar, the cart's, making the drinks
 	Bar = { Prefix = "Bar:", Role = "Bartender", Places = { Cart = true }, Classes = { Drink = true } },
 	PartyOrder = {
@@ -73,7 +75,7 @@ local CFG = {
 	JobRoles = {
 		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true },
 		Carry = { Server = true, Bartender = true },
-		Cook = { Cook = true }, Plate = { Pass = true, Bartender = true }, Lift = { Pass = true },
+		Cook = { Cook = true }, Plate = { Pass = true, Bartender = true }, Lift = { Pass = true, Server = true },
 	},
 }
 local WALK = 2 -- seconds every walk takes in these tests
@@ -459,6 +461,164 @@ test("a floor with no lift ride goes by the pass", function()
 	eq(t.lift, false)
 end)
 
+-- ---------------------------------------------------------------- riding along (the Sky Garden's trays)
+test("Kitchen.ride reads both LiftRide shapes: seconds, or seconds and a server riding along", function()
+	local s, along = Kitchen.ride(KCFG, "Lower")
+	eq(s, 8)
+	eq(along, false)
+	s, along = Kitchen.ride(KCFG, "Garden")
+	eq(s, 10)
+	eq(along, true)
+	s, along = Kitchen.ride(KCFG, "Main")
+	eq(s, nil, "no ride on a floor without an entry")
+	eq(along, false)
+	eq((Kitchen.ride(KCFG, nil)), nil, "nor on the main floor (no floor)")
+	local k = crew()
+	local t = Kitchen.order(k, { owner = "p", key = "J", zone = "Jeongja", floor = "Garden", items = { Drink = 1 } }, 0)[1]
+	eq(t.lift, true)
+	eq(t.rideAlong, true)
+	local lower = Kitchen.order(k, { owner = "p", key = "R", zone = "Rooms", floor = "Lower", items = { Drink = 1 } }, 0)[1]
+	eq(lower.rideAlong, nil, "the lower floor's trays ride alone")
+end)
+
+test("a ride-along tray's Lift is posted in RideZone: the pass never takes it, a main server does", function()
+	local k, q, w = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "J1", zone = "Jeongja", floor = "Garden", items = { Drink = 1 } },
+		0)[1]
+	w.main = nil
+	drive(k, q, w, 0, 30)
+	-- the pass plated it (0 to 2) and posted its Lift; nobody on Dining, so it waits, untouched by the pass
+	eq(t.state, "Plated")
+	eq(q.jobs[1].kind, "Lift")
+	eq(q.jobs[1].zone, "Dining")
+	eq(q.jobs[1].ride, true)
+	eq(q.jobs[1].staff, nil, "the pass covers Kitchen, not Dining")
+	eq(w.pass.state, "AtPost")
+	-- a lower-floor tray's Lift stays the pass's
+	local lower = Kitchen.order(k, { owner = "p2", key = "R1", zone = "Rooms", floor = "Lower", items = { Drink = 1 } },
+		31)[1]
+	drive(k, q, w, 31, 34)
+	eq(lower.state, "Loading", "the pass loads the lower tray (plated 31 to 33, its Lift taken at 34)")
+	eq(lower.job.zone, "Kitchen")
+	eq(lower.job.ride, nil)
+end)
+
+test("the rider: loads, rides, takes its own Carry from the car to the table, then goes home", function()
+	local k, q, w = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "J1", zone = "Jeongja", floor = "Garden", items = { Drink = 1 } },
+		0)[1]
+	-- 0: the pass plates (2 s), plated at 2, the Lift posted in Dining. 3: the main server takes it, walks from 4 to
+	-- the lift (6), loads for 4 s: Riding at 10. Kitchen sees the load end at 10: loaded, the Carry posted at once,
+	-- taken by the main server and waiting
+	drive(k, q, w, 0, 10)
+	eq(t.times.plated, 2)
+	eq(w.main.state, "Riding")
+	eq(w.main.away, true)
+	eq(t.state, "InLift")
+	eq(t.times.loaded, 10)
+	eq(t.rider, "main")
+	eq(t.arriveAt, 10 + 10 + KCFG.LiftMargin, "the ride and the margin")
+	local carry = q.jobs[1]
+	eq(carry.kind, "Carry")
+	eq(carry.zone, "Jeongja")
+	eq(carry.staff, "main", "posted already taken by its rider")
+	eq(carry.waiting, true)
+	-- 11: Riding adopts it; the ride (a walk here) ends at 13: landed, but the car has not reported the tray
+	drive(k, q, w, 11, 15)
+	eq(w.main.job, carry)
+	eq(w.main.landed, true)
+	eq(w.main.state, "Riding", "landed, waiting for the car's report")
+	eq(w.lower.state, "AtPost", "nobody else sees the rider's Carry")
+	-- the car reports it at 16. The test's walk standing for the ride, begun again at 14, ends at 16: on to the table
+	-- (walk from 17 to 19), sets it down for 3 s: served at 22
+	truthy(Kitchen.arrive(k, t.id, 16), "arrived at 16")
+	local delivered = drive(k, q, w, 16, 22)
+	eq(#delivered, 1)
+	eq(delivered[1].at, 22)
+	eq(w.main.state, "Returning", "home: its way back is the runtime's walk, ride and walk")
+	eq(w.main.away, true, "still away till it is back at its post")
+	-- away, a waiting bill in its area does not turn it
+	Service.post(q, "Bill", "guest", "Dining", 23, { priority = CFG.Priority.Bill })
+	Staff.update(w.main, q, 23, CFG)
+	eq(w.main.state, "Returning")
+	eq(q.jobs[1].staff, nil)
+	-- back at its post (the walk from 23 ends at 25): no longer away, and it takes the bill
+	drive(k, q, w, 23, 25)
+	eq(w.main.away, nil)
+	eq(w.main.job and w.main.job.kind, "Bill")
+end)
+
+test("a rider whose ticket is dropped on the way goes home once it has landed", function()
+	local k, q, w = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "J1", zone = "Jeongja", floor = "Garden", items = { Drink = 1 } },
+		0)[1]
+	drive(k, q, w, 0, 11)
+	eq(w.main.state, "Riding")
+	eq(w.main.job and w.main.job.ticket, t.id)
+	Kitchen.drop(k, "p1")
+	eq(#q.jobs, 0)
+	drive(k, q, w, 12, 13) -- landed at 13
+	eq(w.main.state, "Returning")
+	eq(w.main.job, nil)
+end)
+
+test("the ride timer arrives a ride-along tray: the rider still waits to land before it leaves the car", function()
+	local k, q, w = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "J1", zone = "Jeongja", floor = "Garden", items = { Drink = 1 } },
+		0)[1]
+	drive(k, q, w, 0, 10)
+	eq(w.main.state, "Riding")
+	-- the runtime's ride is slow: the walk standing for it never ends here; the timer arrives the tray at 25
+	local main = w.main
+	w.main = nil
+	drive(k, q, w, 11, 25)
+	eq(t.state, "Carried", "arrived by the timer, in the rider's hands")
+	Staff.update(main, q, 26, CFG)
+	eq(main.state, "Riding", "not landed: it stays in the car")
+	Staff.handle(main, "Arrived", 27, q, CFG)
+	Staff.update(main, q, 27, CFG)
+	eq(main.state, "ToTable")
+end)
+
+test("FoodBus.route: a floor's route gives its waypoints and scripted hops; no route, an empty one or an error gives nil", function()
+	local FoodBus = require("../FoodBus")
+	local from, to = { 0 }, { 9 } -- stand-ins for Vector3s: the bus passes them through
+	eq(FoodBus.route("Garden", "npc", from, to), nil, "no route set")
+	eq(FoodBus.route(nil, "npc", from, to), nil, "no floor")
+	local asked = nil
+	FoodBus.setRoute("Garden", function(npc, a, b)
+		asked = { npc, a, b }
+		return { "w1", "w2" }
+	end)
+	local points = FoodBus.route("Garden", "npc", from, to) :: { any }
+	eq(#points, 2)
+	eq(points[2], "w2")
+	eq(asked[1], "npc")
+	eq(asked[3], to)
+	eq(FoodBus.route("Lower", "npc", from, to), nil, "another floor has none")
+	eq(select(2, FoodBus.route("Garden", "npc", from, to)), nil, "no hops: every point walked")
+	FoodBus.setRoute("Garden", function()
+		return { "walk", "stone1", "stone2", "table" }, { [2] = true, [3] = true, [4] = true }
+	end)
+	local stones, hops = FoodBus.route("Garden", "npc", from, to)
+	eq(#(stones :: { any }), 4)
+	eq(hops and hops[2] and hops[4] and not hops[1], true, "the scripted steps pass through")
+	FoodBus.setRoute("Garden", function()
+		return { "w1" }, "not a set"
+	end)
+	eq(select(2, FoodBus.route("Garden", "npc", from, to)), nil, "hops that are no table are none")
+	FoodBus.setRoute("Garden", function()
+		return {}
+	end)
+	eq(FoodBus.route("Garden", "npc", from, to), nil, "an empty route is normal pathfinding")
+	FoodBus.setRoute("Garden", function()
+		error("broken")
+	end)
+	eq(FoodBus.route("Garden", "npc", from, to), nil, "an error is normal pathfinding")
+	FoodBus.setRoute("Garden", nil)
+	eq(FoodBus.routes.Garden, nil, "cleared")
+end)
+
 -- ---------------------------------------------------------------- the soft cap
 test("soft cap: a table's orders past the cap are held on the rail, none refused, released as it is served", function()
 	local k, q, w = crew()
@@ -555,6 +715,11 @@ test("a party that leaves drops its tickets and jobs; a worker holding one lets 
 	Kitchen.drop(k, "p2")
 	eq(#Kitchen.of(k, "p3"), 1)
 	eq(#q.jobs, 1)
+	-- with a key, only the owner's tickets at that table go (a meal ending leaves its orders at another table)
+	meat(k, "p3", "T4", 62)
+	Kitchen.drop(k, "p3", "T3")
+	eq(#Kitchen.of(k, "p3"), 1, "the T4 ticket stays")
+	eq(Kitchen.of(k, "p3")[1].key, "T4")
 end)
 
 test("a party's state-change drop in Service does not touch its tickets' jobs", function()
@@ -789,6 +954,95 @@ test("preemption: a player's ticket turns no walker, so the NPCs' trays keep mov
 	eq(s.job, order, "a taken bill turns nobody else")
 end)
 
+test("a ride-along bill: a main server rides up with no tray, walks to the table, presents it, goes home", function()
+	local k, q, w = crew()
+	-- a CHECK at a Garden table nobody there covers: posted in RideZone with the floor to ride to
+	local bill = Service.post(q, "Bill", "Bill:J1", KCFG.RideZone, 0, { priority = PRI.Bill, ride = "Garden" })
+	drive(k, q, w, 0, 0)
+	eq(w.main.job, bill)
+	eq(w.main.state, "Riding", "it rides first")
+	eq(Staff.goal(w.main), "Ride")
+	eq(w.main.ride, nil, "no tray ticket")
+	eq(#w.main.carry, 0, "nothing in hand")
+	eq(w.main.away, true)
+	-- the ride (a walk here) from 1 ends at 3: landed, on to the table at once
+	drive(k, q, w, 1, 3)
+	eq(w.main.landed, true)
+	eq(w.main.state, "ToTable")
+	eq(w.main.job, bill)
+	-- away: another bill in its area turns it neither on the way to the table nor going home
+	local other = Service.post(q, "Bill", "Bill:T2", KCFG.RideZone, 4, { priority = PRI.Bill })
+	Staff.update(w.main, q, 4, CFG)
+	eq(w.main.job, bill, "away, it keeps its bill")
+	eq(other.staff, nil)
+	-- the walk from 5 ends at 7: it presents the bill for ActTime.Bill, done at 11, then its way home
+	drive(k, q, w, 5, 10)
+	eq(w.main.state, "Acting")
+	drive(k, q, w, 11, 11)
+	eq(bill.done, true)
+	eq(w.main.state, "Returning")
+	eq(w.main.away, true, "still away till it is back at its post")
+	eq(other.staff, nil, "going home it is not turned")
+	-- home at 14 (the walk from 12): no longer away, and it takes the other bill
+	drive(k, q, w, 12, 13)
+	eq(w.main.state, "Returning")
+	drive(k, q, w, 14, 14)
+	eq(w.main.away, nil)
+	eq(w.main.job, other)
+	eq(w.main.state, "ToTable", "a bill in its own area: no ride")
+end)
+
+test("a ride-along bill turns a server walking to a lesser job: it rides from there; riding, nothing turns it", function()
+	local q = Service.new()
+	local s = Staff.newServer("s", { [KCFG.RideZone] = true }, 0)
+	local order = Service.post(q, "Order", "npc", KCFG.RideZone, 0)
+	Staff.update(s, q, 0, CFG)
+	eq(s.state, "ToTable")
+	local bill = Service.post(q, "Bill", "Bill:J1", KCFG.RideZone, 1, { priority = PRI.Bill, ride = "Garden" })
+	Staff.update(s, q, 1, CFG)
+	eq(s.job, bill, "turned for the bill")
+	eq(s.state, "Riding")
+	eq(s.away, true)
+	eq(order.staff, nil, "the order is open again")
+	-- riding: a newer bill does not take it from the car
+	local later = Service.post(q, "Bill", "Bill:T2", KCFG.RideZone, 2, { priority = PRI.Bill + 1 })
+	Staff.update(s, q, 2, CFG)
+	eq(s.job, bill)
+	eq(s.state, "Riding")
+	eq(later.staff, nil)
+end)
+
+test("a ride-along bill dropped on the way (a new CHECK, the guest left): the rider goes home once it has landed", function()
+	local q = Service.new()
+	local s = Staff.newServer("s", { [KCFG.RideZone] = true }, 0)
+	Service.post(q, "Bill", "Bill:J1", KCFG.RideZone, 0, { priority = PRI.Bill, ride = "Garden" })
+	Staff.update(s, q, 0, CFG)
+	eq(s.state, "Riding")
+	Service.drop(q, "Bill:J1")
+	Staff.update(s, q, 1, CFG)
+	eq(s.state, "Riding", "not landed: it stays in the car")
+	Staff.handle(s, "Arrived", 2, q, CFG)
+	Staff.update(s, q, 2, CFG)
+	eq(s.state, "Returning")
+	eq(s.job, nil)
+	eq(s.away, true, "its way home is the ride down")
+end)
+
+test("a bill in an area a server covers has no ride: straight to the table, never away", function()
+	local q = Service.new()
+	local s = Staff.newServer("s", { Jeongja = true }, 0)
+	local bill = Service.post(q, "Bill", "Bill:J1", "Jeongja", 0, { priority = PRI.Bill })
+	Staff.update(s, q, 0, CFG)
+	eq(s.job, bill)
+	eq(s.state, "ToTable")
+	eq(s.away, nil)
+	Staff.handle(s, "Arrived", 2, q, CFG)
+	Staff.update(s, q, 2 + CFG.ActTime.Bill, CFG)
+	eq(bill.done, true)
+	eq(s.state, "Returning")
+	eq(s.away, nil)
+end)
+
 -- ---------------------------------------------------------------- the bars' lanes
 -- the crew with the cart's bartender, covering its lane, carrying two trays a trip as a server does
 local function barCrew()
@@ -882,6 +1136,140 @@ test("the kitchen's rail and lamps leave the bar's tickets out", function()
 	local barTicket = Kitchen.of(k, "pl")[2]
 	eq(barTicket.state, "Plated", "made, waiting for its carry")
 	eq(#Kitchen.lamps(k), 0, "not under the kitchen's lamps")
+end)
+
+-- the cart makes every class on its menu (Kit.Food.Menu.BarAllPlaces: cfg.Bar.All)
+local function allCart()
+	local cfg = table.clone(KCFG)
+	cfg.Bar = table.clone(KCFG.Bar)
+	cfg.Bar.All = { Cart = true }
+	local k, q, w = barCrew()
+	k.cfg = cfg
+	return k, q, w, cfg
+end
+
+test("a bar that makes everything (Bar.All): the whole order is the bar's one ticket, cooked classes made there", function()
+	local k, q, _, cfg = allCart()
+	eq(Kitchen.barMakes(cfg, "Cart", "Stew"), true)
+	eq(Kitchen.barMakes(cfg, "Cart", "Drink"), true)
+	eq(Kitchen.barMakes(cfg, "Grill", "Stew"), false, "not a bar place")
+	local t = Kitchen.order(k, { owner = "pl", key = "Cart_Garden", zone = "Garden", floor = "Lower", place = "Cart",
+		seat = "Lounger3", isPlayer = true, items = { Drink = 2, Plate = 1, Stew = 1 } }, 0)
+	eq(#t, 1, "one ticket, the bar's")
+	local bar = t[1]
+	eq(bar.lane, "Bar:Cart")
+	eq(bar.zone, "Bar:Cart")
+	eq(bar.cooks, false, "no cook stage: the bar makes it")
+	eq(bar.lift, false)
+	eq(bar.items.Stew, 1)
+	eq(bar.job.kind, "Plate")
+	eq(bar.job.duration, 45, "the slowest make: the stew's cook (40) and plate (5)")
+	for _, j in Service.open(q, { Kitchen = true }) do
+		truthy(j.ticket ~= bar.id, "the kitchen never sees it")
+	end
+end)
+
+test("several keys of one place share its bar's lane and bartender", function()
+	local k, q, w = allCart()
+	Kitchen.order(k, { owner = "a", key = "Cart_1", zone = "Terrace", place = "Cart", seat = "Stool1", isPlayer = true,
+		items = { Drink = 1 } }, 0)
+	Kitchen.order(k, { owner = "b", key = "Cart_Garden", zone = "Garden", place = "Cart", seat = "Lounger3",
+		isPlayer = true, items = { Drink = 1 } }, 0)
+	Kitchen.order(k, { owner = "c", key = "Cart_Lounge", zone = "Lounge", place = "Cart", seat = "Sofa2",
+		isPlayer = true, items = { Plate = 1 } }, 0)
+	for _, owner in { "a", "b", "c" } do
+		eq(Kitchen.of(k, owner)[1].lane, "Bar:Cart", owner .. "'s ticket")
+	end
+	local delivered = drive(k, q, w, 0, 200)
+	eq(#delivered, 3, "the one bartender serves all three keys")
+	local keys = {}
+	for _, tray in delivered do
+		keys[tray.key] = tray.seat
+		eq(tray.lane, "Bar:Cart")
+	end
+	eq(keys.Cart_1, "Stool1")
+	eq(keys.Cart_Garden, "Lounger3")
+	eq(keys.Cart_Lounge, "Sofa2")
+	eq(w.pass.state, "AtPost", "the pass stayed idle")
+end)
+
+-- ---------------------------------------------------------------- moving a place (brief 22 item 38)
+test("split: the drinks of a fast ticket become their own ticket and batch at the pass; the banchan stay", function()
+	local k, q = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 2, Banchan = 1 } }, 0)[1]
+	local n = Kitchen.split(k, t, { Drink = 2 }, 1) :: any
+	truthy(n and n ~= t, "a new ticket")
+	eq(n.items.Drink, 2)
+	eq(n.items.Banchan, nil)
+	eq(t.items.Banchan, 1)
+	eq(t.items.Drink, nil)
+	eq(n.plateTime, 2, "the drink's own plate time")
+	eq(t.plateTime, 3, "the banchan's")
+	truthy(n.batch ~= t.batch, "a batch of its own")
+	eq(n.state, "Ready")
+	eq(n.owner, "p1")
+	eq(n.key, "T1")
+	eq(#q.jobs, 2, "a Plate job each")
+	eq(Kitchen.split(k, t, { Drink = 1 }, 1), nil, "no drinks left to split")
+	eq(Kitchen.split(k, t, { Banchan = 1 }, 1), t, "all of it: the ticket itself")
+end)
+
+test("rekey: a ticket goes to another table; its Carry walks to the new zone, and its tray is laid there", function()
+	local k, q, w = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Rooms", seat = "S1", items = { Drink = 1 } }, 0)[1]
+	truthy(Kitchen.rekey(k, t, { key = "T2", seat = "S2", zone = "Dining" }, 1), "moved")
+	eq(t.key, "T2")
+	eq(t.seat, "S2")
+	eq(t.zone, "Dining")
+	eq(k.batches[1].key, "T2", "the batch follows its only ticket")
+	local delivered = drive(k, q, w, 0, 60)
+	eq(#delivered, 1, "the main server (Dining) carried it")
+	eq(delivered[1].key, "T2")
+	eq(delivered[1].seat, "S2")
+end)
+
+test("rekey: a Carry already taken keeps its taker and age; only its zone moves", function()
+	local k, q, w = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 1 } }, 0)[1]
+	for now = 0, 60 do
+		drive(k, q, w, now, now)
+		if t.state == "Carried" then
+			break
+		end
+	end
+	eq(t.state, "Carried")
+	local job = t.job :: any
+	local posted = job.posted
+	truthy(Kitchen.rekey(k, t, { key = "T2", seat = "S2", zone = "Bar2" }, 70), "moved")
+	eq(t.job, job, "the same job")
+	eq(job.zone, "Bar2")
+	eq(job.staff, "main", "its taker kept")
+	eq(job.posted, posted, "its age kept")
+end)
+
+test("rekey to another floor: before plating the ticket takes the new floor's ride; a plated tray is refused", function()
+	local k = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { MeatSet = 1 } }, 0)[1]
+	eq(t.stage, "cook")
+	truthy(Kitchen.rekey(k, t, { key = "R1", seat = "S", zone = "Rooms", floor = "Lower" }, 1), "moved on the line")
+	eq(t.floor, "Lower")
+	eq(t.lift, true, "it rides the service lift now")
+	local k2, q2, w2 = crew()
+	local u = Kitchen.order(k2, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 1 } }, 0)[1]
+	drive(k2, q2, { pass = w2.pass }, 0, 10)
+	eq(u.state, "Plated")
+	eq(Kitchen.rekey(k2, u, { key = "R1", seat = "S", zone = "Rooms", floor = "Lower" }, 11), false, "plated: refused")
+	eq(u.key, "T1", "unchanged")
+	eq(u.lift, false)
+end)
+
+test("rekey: the batch keeps its table while another of its tickets stays there", function()
+	local k = crew()
+	local ts = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 1, MeatSet = 1 } }, 0)
+	eq(#ts, 2)
+	truthy(Kitchen.rekey(k, ts[1], { key = "T2", seat = "S2", zone = "Dining" }, 1), "moved")
+	eq(k.batches[1].key, "T1")
+	eq(Kitchen.openOrders(k, "T1"), 1)
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

@@ -630,7 +630,10 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
                   dim warm fill, item 25), its hoods still the brightest
                   pools; north room 4 has one over each bay either side
                   of column B3, each over its table's end nearest the
-                  column.
+                  column. North rooms 1-4 and the soban room can be booked
+                  at the host desk (brief 29; section 14, HOUSE LIFE, "Host
+                  desk"): a booked room's screens glow warm and its door
+                  plate carries the booker's name.
 Open floor        Two 4-seat grill tables (HWA_OPEN_TABLES, (102, 26) and
                   (137, 150), long axis x), as the rooms' tables, their
                   hoods on rods from the lower ceiling.
@@ -1977,7 +1980,9 @@ leaf and two one-shot players, DoorOpen and DoorClose (Kit.Sound.Doors),
 which DoorSwing plays on every swing after its silent closing at run start:
 the flush door and the four restroom doors a heavy door and its latch
 (Flush), UMBRA's bookcases a wood creak (Bookcase). The portal's sliding
-glass is parked and makes no sound.
+glass is parked and makes no sound. A swing door's prompt reads OPEN
+(Kit.SwingDoors.ActionText), set on every swing door at run start by
+ServerScriptService.DoorWords (the built prompt keeps Walls.swing's word).
 Footsteps (DECISIONS 5d-9): Roblox's own footstep, varied by the floor's
 material (Kit.Sound.Footsteps: Crisp stone, slate, marble and glass; Wood;
 Soft fabric and leather; Grass; Metal; each a volume and a speed as
@@ -2442,6 +2447,9 @@ like ECLIPSE LIFE's, not building geometry.
         they number as on every route through UMBRA).
         Clubbers skip dinner: no clubber look is worn at HWA.
         SeatPrompts (Script, phase 5q): sit on any seat (below).
+        HostDesk (ModuleScript, brief 29) with its pure rules HostRules,
+        started by HostDeskRun (Script): party seating, JOIN MY TABLE
+        and private-room booking (Host desk, below).
   ServerScriptService.DalbitLifts  Lifts (ModuleScript): the lifts' one
         contract (arrive and depart, their tickets; floors "151" main,
         "150" lower, "G" the street). The parties ride the real cars
@@ -2460,7 +2468,10 @@ like ECLIPSE LIFE's, not building geometry.
         1.2x, no name tags, each tagged DalbitNpc (5d's footsteps). Up to
         47 customers, one fewer per player, at least 16; parties of 1-6
         come and go by lift and take a whole table, keeping tables free
-        for players. The host bows to HWA parties and to players leaving
+        for players. A party picks its table on arrival in its venue;
+        one whose table is taken while it walks there (a player sits at
+        it, or reserves it) picks another free table, or moves on when
+        none is free (brief 29 answer 7). The host bows to HWA parties and to players leaving
         the main lift core, with "어서 오세요" over "Welcome to MOONLIGHT".
         Servers take orders and bills on a tablet, carry trays from the
         kitchen pass or the lower service lift, and visit a player who
@@ -2538,7 +2549,8 @@ like ECLIPSE LIFE's, not building geometry.
         650, 78 and 16 seats by the last counts), at runtime only, so the
         snapshots are unchanged. A prompt shows only while its seat is free:
         no Occupant, not Disabled, not reserved in Claims (an NPC party's
-        table, a dancer's seat), and has a clear line of sight (the prompt
+        table, a dancer's seat; a player hold, a table the host desk holds
+        for players, leaves it shown), and has a clear line of sight (the prompt
         sits on an Attachment PromptHeight above the seat, so its own
         furniture does not block it; a seat behind a wall shows none). A press is checked again on the server
         (free, within Distance + Reach, and a ray from the player to the
@@ -2560,6 +2572,74 @@ like ECLIPSE LIFE's, not building geometry.
         is then a seated player for Life (visits, evictions) like any
         other. New Buildings and swapped roots get prompts within a Tick;
         the script's Seats attribute counts them. Values in Kit.Seats.
+  Host desk (brief 29; 6c-design 32-33; HostDesk, HostRules, Kit.Party)
+        A player hold: a table held for players is claimed in Claims by an
+        owner HostRules marks as one; NPC parties (and celebrities,
+        through Seating.choose) skip its table, every player's Sit still
+        shows on it; nobody sitting there, it counts as free for the seat
+        reserve (SeatGroups.view's kept seats), so a reservation never
+        uses up a zone's free tables nor sends an NPC party home.
+        TABLE FOR N: players at the desk (within DeskReach of the
+        reservation tablet, where HostDesk puts the tagged Attachment
+        HostDeskPoint) who share a Roblox party (Player.PartyId) or are
+        friends (Player:IsFriendsWith, cached) reaching it within Window
+        (20 s) of each other are a group; each member's client
+        (ReplicatedStorage.DalbitNpcs.PartyHud) shows TABLE FOR N there
+        on F (gamepad Y), beside the tablet's DESK prompt on E. A press
+        asks for a table (HostDesk.request). With no player host's picker
+        set (HostDesk.setPicker, builder5's 6c2) the NPC host takes it at
+        once: the best-fitting free grill table (HostDesk.freeTables:
+        every seat unoccupied and unclaimed, no player's place held
+        there, fewest spare seats) is held for the party (HostDesk.assign)
+        and each member counts at it before sitting (Setting.lead, the
+        Player attribute LedTable); a table on the host's floor, the host
+        leads them to (to the first seat's approach, LeadPause there, back
+        to its post; no bow while away), one on the other floor they walk
+        to; either way their clients mark it YOUR TABLE (LabelLift over
+        the table top, always on top) until their place is there. A request waits RequestTimeout (180 s) for a table, then
+        is dropped (a player host's picker or not). The hold judges each
+        member alone: one who left, sat elsewhere, finished their place
+        there (the check, the place's hold away) or never sat within
+        ArriveTimeout (120 s) drops out; it ends when nobody is left, so a
+        member still walking keeps the table after another paid. A party
+        that includes a room's booker may be led to that room. While a picker is set
+        requests wait for the player host's tablet; setPicker(nil) hands
+        them all to the NPC host. The desk tablet's prompt opens
+        HostDesk.openHost for a player host (HostDesk.isHost), else the
+        DESK panel.
+        A bench slide passes over or onto player-held seats too.
+        JOIN MY TABLE: the MENU panel's JOIN chip (beside CHECK at grill
+        and trench tables, while ReplicatedStorage.DalbitFood.PartyClient
+        exists) calls PartyClient.openJoin(): a bottom-centre card of the
+        other players in the server and CANCEL; a pick invites them (one
+        invite every InviteGap). The invitee's card reads "KYLE INVITES
+        YOU TO TABLE 12" with JOIN and NOT NOW (NOT NOW after 10 s),
+        standing over PlaceClient's switch card; one pending invite each,
+        the newest replacing, none to a player already at the table. JOIN
+        (refused while waiting or held for, or with a place anywhere),
+        while the inviter still sits there, holds a free chair of the
+        table for them, counts the table as theirs, marks it YOUR SEAT on
+        their client, and the host leads them when they stand at the desk.
+        Private rooms: the DESK panel (DeskPanel, an edge panel centred on
+        the right as MENU, no close button) lists ROOM 1 to ROOM 4 (the
+        north rooms) and the SOBAN ROOM (west room 2), FREE or BOOKED,
+        with BOOK and RELEASE; one booking per player, booked at the desk.
+        A booking holds every seat of the room's grill tables (a player
+        hold; seats an NPC party still sits in become the booking's as it
+        leaves), writes the booker's name on the room's brass door plates
+        (parts tagged DalbitDoorPlate with Room = North1-4 or West2, one
+        line in LabelFont at SIGN_LINE, SIGN_MARGIN in, a long name shrunk
+        to DOOR_PLATE_MIN_LINE then cut, no ellipsis; every plate of the
+        room, washed by the host desk wordmark's washer while booked;
+        no plate, no name) and lights
+        its screens warm (LS12's occupancy glow: Kit.Light.CaseGlow on
+        each ScreenFabric and LeafFabric part, toward the corridor). It
+        lasts while the booker is in the server, until RELEASE or they
+        leave, and then everything it added goes. No lock: anyone may sit.
+        ReplicatedStorage.DalbitFood.Rooms carries each room's booker
+        (name, and <id>By their UserId). The command bar's bridge:
+        ServerStorage.DalbitHost.HostCall (Invoke(name, ...), HostDesk.
+        CALLS). The remote: ReplicatedStorage.DalbitFood.Remotes.Party.
 
 
 15. UI AND BRAND
@@ -3406,8 +3486,9 @@ inside them, props in each zone's Props folder:
              field plus the north field); LawnBed, the full lawn with kerbs;
              the slice cabana and terrace grill (with the seating response
              and its ember light); the balustrade at both open ends (no
-             wall over it: the updraft, section 32); the oak-slat soffit for
-             the full length. Zones (offline): Terrace 2,702 + Props 684 (five more terrace grills,
+             wall over it: the updraft, section 32); the oak-slat soffit
+             for the full length. Zones
+             (offline): Terrace 2,702 + Props 684 (five more terrace grills,
              six heaters, six light strings; settings on all six), Lawn 340
              (two more cabanas with their dressing, the game table),
              Garden 600 (11 planters with trees, pines and the herb box, 10
@@ -3744,6 +3825,12 @@ Streaming    Workspace.StreamingEnabled is on. Every tower, the own tower
              stream to every client whatever their distance; the Sky
              Garden's sub-models and the district's (section 23) are
              Atomic and stream in near the player.
+             StreamOutBehavior and StreamingIntegrityMode are at their
+             defaults (StreamOutBehavior LowMemory: nothing beyond
+             StreamingMinRadius streams out but under memory pressure).
+             A lift rider's destination streams in during the ride
+             through an added replication focus, the doors shut till
+             their client reports it in (the lifts, The ride).
 LOD          The fine-detail families (mullions, spandrels, lit panels,
              people) sit in "_Detail" chunk models beside each tower's and
              each own-tower segment's other chunks, so a client LOD switch
@@ -3867,20 +3954,37 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 way ("Call lift", its ObjectText the way; E or gamepad X
                 up, Q or Y down: Kit.Lifts.CallKeys), each way's ring lit
                 while its call waits; over the buttons a small LED window
-                (the displays' black glass and cool white): a row per way
-                the panel offers, its arrow and, once a car is assigned,
-                that car's number in bold (▲ 3; CallPanel.led's
-                numberWeight and numberH), both rows when both ways are
-                called, cleared as the car opens there (the clients read
-                ReplicatedStorage.DalbitLifts.Halls). An LED display over
-                every door (DECISIONS 5o-35): black glass in a brass
-                bezel, cool white: the car's number large at the left
-                with a small 호기, a thin rule, then the car's floor with
-                a small 층 (none after G) and its arrow, the floor's
-                Korean and English names below. While the car is
-                assigned to a call at that floor and coming, the door's
-                number pulses (Kit.Display.CarPulse; steady for a player
-                with reduce motion on). Each car has the same display
+                (the displays' black glass and cool white): a line per way
+                the panel offers, each one row, its arrow and, once a car
+                is assigned, that car's number in bold after it (▲ 3;
+                CallPanel.led's numberWeight; LiftGui.ledRows), the two
+                centred across for the number shown, both lines
+                when both ways are called; the car's number stays while
+                that car stands open for the call, a call taken at once
+                by a car already open there included, and clears as its
+                doors begin to close (Dispatch.shown; the clients read
+                ReplicatedStorage.DalbitLifts.Halls; b26-15). An
+                LED display over every door (DECISIONS 5o-35, b26-11 to
+                b26-14, b26-17): black glass in a brass bezel, cool white, one row
+                read left to right from the left margin (spare width
+                after the names): the car's number with a small 호기, a
+                thin rule, then the arrow (its place kept while hidden),
+                the car's floor with a small 층 (none after G) and the
+                floor's Korean and English names, all on one baseline.
+                Every lift display follows the world-display spacing
+                (docs/ops/rules.md): Kit.Lifts.Display's margin inside the
+                screen, pad inside each section, an equal ruleGap either
+                side of the rule, space between the pieces, in
+                Kit.Display.Unit; the type one scale, as large as fits the
+                widest content (하늘정원 SKY GARDEN, every car number, every
+                figure a ride passes), the car's number the largest, from
+                widths LiftBuild measures with TextService at server start
+                (LiftGui.displayRow); every label one line (TextWrapped
+                off, its box rounded up to a whole px). While the car is
+                assigned to a call at that floor and coming, and while it
+                stands open there for that call until its doors begin to
+                close, the door's number pulses (Kit.Display.CarPulse;
+                steady for a player with reduce motion on). Each car has the same display
                 inside, over its doors. Every lift arrow (the displays,
                 the call buttons and LEDs, the HUD) is one solid
                 triangle with softly rounded corners drawn from GUI
@@ -3906,7 +4010,12 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 dimmer. Every lift text, on the displays, the boards, the
                 car panels and the HUD, is in Kit.Display's label face
                 (LabelFont, DECISIONS 5o-43). Sizes in
-                Kit.Lifts.Directory; built by LiftBuild at server start,
+                Kit.Lifts.Directory, its spacing the world-display rule's
+                in Kit.Display's Unit (a margin inside the screen, pad in
+                each row, a gap under the title, space between the key and
+                the names, a line gap between the names and the venues:
+                LiftBuild.directoryLayout, DECISIONS da-1); built by
+                LiftBuild at server start,
                 so no Building rebuild. No calls from inside a car: while
                 a player's LiftCar attribute is set, their
                 client turns the call panels' prompts (tagged LiftCall)
@@ -3957,13 +4066,25 @@ Dispatch        A hall call (the bank's panel, up or down) goes to the
 The ride        Stationary and seamless (the user's short ride): the doors
                 shut, the car hums and its counter runs (RideNear 4 s
                 between 150 and 151, RideFar 9 s otherwise) while the
-                server streams every rider's destination in
-                (RequestStreamAroundAsync); then the car and everyone
-                aboard move by PivotTo to the destination and the chime
-                sounds. The doors stay shut (Dispatch's Landing; the HUD
-                reads LOADING) until every rider's streaming request has
-                completed, Kit.Lifts.ArrivalLoadMax (10 s) at most, then
-                open. Everyone aboard rides together: a player aboard as
+                destination streams to every player aboard: the car's
+                landing there is an added replication focus for each
+                (Player:AddReplicationFocus; their character stays one)
+                till the ride's end, with a RequestStreamAroundAsync
+                there. Then the car and everyone aboard move by PivotTo
+                to the destination, the added focus comes off and the
+                chime sounds. The doors stay shut (Dispatch's Landing;
+                the HUD reads LOADING) until every player aboard (still
+                in the game, alive) has had their client report the
+                destination streamed in (LiftClient's Loaded for that
+                ride: the car's landing leaves there present for
+                Kit.Lifts.LoadQuiet, 0.5 s, with at most LoadQuietMost,
+                300, instances arriving in Workspace in that window;
+                brief 26 item 12, b26-18) and, when the car carries an
+                NPC or a tray, Kit.Lifts.SettleHold past the move (every
+                carried body and tray stands in the cab before the doors
+                open; brief 26 item 11, b26-16), Kit.Lifts.ArrivalLoadMax
+                (10 s) from the move at most, then open. A report that
+                comes during the ride opens the doors at its end. Everyone aboard rides together: a player aboard as
                 the ride started whom the server no longer sees aboard at
                 its end (a lagging client's stale position) is set at
                 their place in the cab as it started.
@@ -4023,7 +4144,10 @@ HUD             A panel ScreenMargin in from the screen's left
                 margin; at 1920 x 1080 (scale 1.4) 269 x 437 px with
                 11.2-px gaps; not yet captured in Studio. Buttons fire
                 LiftRequest; the server honours it only from inside that
-                car.
+                car. The client's Loaded (The ride, above) goes on the
+                same remote with the ride's number (the car state's
+                Ride); the server takes it only for the car's current
+                ride from a player it waits on.
 Staff teleport  Staff also reach every floor's lift lobby, just outside
                 the west bank's doors, by the sky panel's TELEPORT chips
                 or /tp (section 15); never from inside a car.
@@ -4045,7 +4169,8 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 east of it, 151 on the panelling south of it); the staff
                 plate at 151 beside the door, north. The HUD shows the car's
                 own floors (its state's Floors). The stationary ride,
-                streaming, aboard, rider keep and void net as the passenger
+                streaming, settle (a tray or rider aboard: SettleHold),
+                aboard, rider keep and void net as the passenger
                 cars'. Trays: ServiceLift (stand, load, Arrived, unload,
                 rackFree, call): a tray welded to a rack slot rides under the
                 car; load calls the car to its floor when it is not open there.
@@ -4053,10 +4178,17 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
                 already in it (Lifts.board); a party coming in from the
-                street rides up from G and its car stays open until none
-                of its guests is left in it (the ticket's aboard; the
-                reservation's Kit.Lifts.OpenHold at most), a leaving one
-                rides down to G and the doors hold until no NPC is left
+                street rides up from G and its car lands shut and stays
+                shut (ticket.ready) while Life sets its guests in it,
+                idling; ticket.open then holds Kit.Lifts.SettleHold more
+                and opens, so no guest appears in an open car (b26-16; a
+                car never opened opens anyway the ticket's timeout and
+                SettleHold after it stood ready, or as the ticket ends).
+                It stays open until none of its guests is left in it
+                (the ticket's aboard; the reservation's
+                Kit.Lifts.OpenHold at most). A leaving one rides down to
+                G, landing shut SettleHold past the move (as every ride
+                carrying an NPC), and the doors hold until no NPC is left
                 in the cab, Kit.Lifts.ExitHold at most; a guest still in
                 the car as they close is set out onto the landing in
                 front of them.
@@ -4086,7 +4218,8 @@ Gates           The offline tests (studio/lifts/tests/run.luau,
                 lifts.luau, hud.luau, rumble.luau, service.luau;
                 liftbuild.py and runtime.py: the lifts built and run on
                 the build mock, the service round trip, a rider ticket
-                on the service car with a tray, and LiftClient's
+                on the service car with a tray, the riders standing in
+                the car before its doors open (b26-16), and LiftClient's
                 service doors, HUD floors, numbers, call LEDs and pulse). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
@@ -4748,23 +4881,98 @@ Setting      While a grill table is sat its empty setting (TableSetting
              clients build the Utensils, Dish, ToolRest and Basket through
              SettingRecipes (SettingModels); a diner's 6c flair (FlairId)
              takes the place of the house piece.
+Places       One place per diner (brief 22 items 27-29; Setting,
+             PlaceRules, Kit.Food.Place): a diner's first seat at a table is
+             their place for the sitting; sitting in another chair there
+             lays nothing and moves nothing. A player's place holds until
+             they pay the CHECK, leave the server, or are off the table for
+             Place.Hold (3 min), and the
+             table stays sat (its meal too) while it holds; an NPC's for
+             SittingGrace. A bench slide claims no seat on the way (the body
+             carries Kit.Npc.SlidingAttribute). Seats are numbered clockwise
+             from the seat nearest the number plate (the northmost at a
+             table with none). A dining player's Folder Players.<name>.Dine
+             carries Table, Key, Seat, Away, the Place seat and the numbered
+             Seats with their mats; their client alone (PlaceClient) shows
+             TABLE 12 | SEAT 3 over their place on sitting with a
+             cool-white line round the place that fades with it (also with
+             the switch note and on coming back; never on while simply
+             seated), a disc with the number over their chair while
+             away, and, in another free chair of the table, a bottom-centre
+             card SWITCH TO SEAT 5? (SWITCH moves the whole place, Setting.
+             move; KEEP SEAT 3, or 10 s, shows YOUR PLACE IS TABLE 12,
+             SEAT 3 over the chair as their place's line shows). At
+             another table it reads SWITCH TO TABLE 14, SEAT 2? (empty) or
+             JOIN TABLE 14, SEAT 2? (others sit), from the server's offer
+             on Dine; SWITCH there moves the personal setting and fires
+             Setting.onMoved for Food, which moves the meal and own
+             drinks, and the table's shared food and orders when the old
+             table is left empty and the new one is unoccupied.
+             A player the host desk holds a table for (a led party, an
+             invitee: Setting.lead, brief 29) counts at that table before
+             sitting (Setting.assigned), and its tablet's prompt shows to
+             them (PlaceClient, the Player attribute LedTable).
+Moving       Moving a place to another table (brief 22 item 38; Food's
+             Setting.onMoved). Personal things always go: the setting
+             (Setting), the glass or bottle in hand, the player's own drinks
+             (entries carry Owner, the UserId whose tray laid them;
+             Kit.Food.Table.PersonalClasses) and their open drink orders
+             (FoodBus.move: re-keyed, or split off a ticket that also holds
+             the table's food). Shared things (grill pieces, banchan,
+             platters, stews, the table's open orders) stay while anyone is
+             seated or a player's place is held there. When the old table is
+             left with nobody and nobody else sits at the new one, they
+             follow: its orders, its grill pieces up to what the new grill
+             holds (the rest onto the player's plate), its table food at the
+             new table's spots; then the old table resets. At a grill seat the
+             meal is the player's place's, so it stays at their table while
+             they sit elsewhere on an offer or after KEEP, and follows a
+             SWITCH.
 Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
-             prompt or the panel opens MENU (MenuPanel, through HudText).
+             prompt (shown to and taken from the table's diners only, brief
+             22 item 32; a bar's tablet place keeps its seated rule) or the
+             panel opens MENU (MenuPanel, through HudText).
              An order goes to the kitchen as tickets (studio/npc/Kitchen):
              the rail, cooks, the pass, then a server's Carry, two trays a
              trip; a lower-floor tray rides the service car (ServiceLift:
              a runner loads it on 151, a lower server unloads it on 150; a
              ride timer stands in when no car reports). A player's ticket is
              always ahead of the NPCs'. The panel lists the table's open
-             orders (SENT, COOKING, CHEF'S PLATE, ON ITS WAY).
+             orders (SENT; then POURING, PREPARING or COOKING, the slowest
+             item's step; CHEF'S PLATE; ON ITS WAY). Open items (ordered,
+             not yet delivered) are capped at 24 a player and 24 a seated
+             diner a table (MaxOpenPerPlayer, MaxOpenPerDiner); the order
+             row shows YOU and TABLE against them, and ORDER says why it
+             is held (WAIT FOR DELIVERY, TABLE FULL). Its title row shows
+             where the player sits (TABLE 12 | SEAT 3, or a place's name
+             and seat); JOIN beside CHECK opens builder1's JOIN MY TABLE
+             at a grill table. Leaving the seat closes the panel; the
+             unsent basket waits for that table until the meal ends. Its
+             boxes come from MenuLayout (tests/menulayout.luau): the item
+             list and the orders' window show whole rows only; on a short
+             screen the category chips scroll in one row so the list keeps
+             MinListRows; an order's line is its first item and +N MORE.
 House        Service (one job queue) carries Order, Bill, Visit, Cook,
              Plate, Lift and Carry; a party orders as it sits and is Served
              when its last tray lands. At server start a party already
              mid-stay has its meal on the table at once. Staff acting in
-             place carry NpcBusy, a tray in hand NpcCarry (for the walking
-             manners). NPCs play the food one-shots (tongs, scissors, ssam,
-             the first-bite nod, tray set-down, check, lift load and
-             unload).
+             place carry NpcBusy, a server walking a tray to a table or the
+             lift NpcCarry (for the walking manners). NPCs play the food
+             one-shots (tongs, scissors, ssam, the first-bite nod, tray
+             set-down, check, lift load and unload). A ride-along floor
+             (Kit.Food.Kitchen.LiftRide { Seconds, RideAlong }: the Sky
+             Garden's, where the service car stops at 181) has a main-floor
+             server (RideZone, DiningSouth) load the tray, ride the service
+             car up with it (a Lifts.depart rider ticket on the service
+             bank; set onto the landing when no car takes it), carry it to
+             the table, and ride back to its post. FoodBus.setRoute(floor,
+             fn) gives a floor's walks scripted waypoints (the jeongja's).
+             A player's CHECK (FoodBus.bill) goes to a server covering the
+             table's area; on a ride-along floor with nobody there a
+             RideZone server rides up with no tray, presents it and rides
+             back, never turned on the way. A seat in no seat group orders
+             and asks for the check as a one-seat table whose area is its
+             place.
 Eating       Seated, a click picks up food with chopsticks, a glass or a
              bottle (FoodClient; Eat on the server owns HeldItem, HeldKind,
              SipAt and the welded Held model); each click bites or sips; a

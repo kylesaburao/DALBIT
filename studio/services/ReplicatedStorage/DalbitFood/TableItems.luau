@@ -14,9 +14,11 @@
 --   TableItems.entries(folder) -> { entry }                 a table folder's entries
 --   TableItems.seat(entry, seat)                            names the entry's diner's Seat (its "Seat" ObjectValue)
 --   TableItems.find(key, id) -> entry?                      the entry of that id at that table (Tables', else Settings')
---   TableItems.table(parent, key, centre) -> folder         the table folder <key> under parent (a root: Tables,
+--   TableItems.table(parent, key, centre?) -> folder        the table folder <key> under parent (a root: Tables,
 --                                                           Settings or Grills; or the table folder itself), with its
---                                                           Centre (Vector3) and Floor written
+--                                                           Centre (Vector3) and Floor written; with centre nil, both
+--                                                           cleared: a folder without a Centre is judged per entry
+--                                                           (each entry by its own Pivot and floor; TableDetail)
 --   TableItems.floorOf(position) -> floor key?              the Kit.Lifts floor nearest the position's height
 --   TableItems.pivot(x, y, z, yaw) -> CFrame                a plan point and yaw as a Pivot (FoodModels' foot)
 --   TableItems.planOf(pivot) -> x, y, z, yaw                a Pivot as the plan point and yaw the constructors take
@@ -149,7 +151,7 @@ function TableItems.floorOf(position: Vector3): string?
 	return TableItems.nearestFloor(K.Lifts.Floors, K.Y0, position.Y)
 end
 
-function TableItems.table(parent: Instance, key: string, centre: Vector3): Folder
+function TableItems.table(parent: Instance, key: string, centre: Vector3?): Folder
 	local f = if parent.Name == key then parent else parent:FindFirstChild(key)
 	if not f then
 		f = Instance.new("Folder")
@@ -158,7 +160,7 @@ function TableItems.table(parent: Instance, key: string, centre: Vector3): Folde
 	end
 	local names = A()
 	f:SetAttribute(names.Centre, centre)
-	f:SetAttribute(names.Floor, TableItems.floorOf(centre))
+	f:SetAttribute(names.Floor, if centre then TableItems.floorOf(centre) else nil)
 	return f :: Folder
 end
 

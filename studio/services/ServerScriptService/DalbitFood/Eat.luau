@@ -22,7 +22,9 @@
 --                                `bottle` or the fullest bottle at its table; the bottle drops a shot
 --   Eat.toast(model)             starts the group toast: everyone seated at the model's table holding a glass, NPC
 --                                diners with a free hand picking theirs up (Toast.start)
---   Eat.drop(model)              puts the held item back where it was picked up (food goes back to the dish)
+--   Eat.drop(model)              puts the held item back at its entry's Pivot as it is now: where it was picked up,
+--                                or where a move to another table re-laid it (brief 22 item 38; Food also sets the held
+--                                copy's TableKey to that table); food goes back to the dish
 --   Eat.heldOf(model)            -> HeldKind?, HeldItem?
 --   Eat.onAct(fn)                fn(model, act, item) after every act that stands (the meal's bites and sips)
 -- An NPC's gesture plays here (Toast.gesture); a player plays their own on their Animator (FoodClient) as they click.
