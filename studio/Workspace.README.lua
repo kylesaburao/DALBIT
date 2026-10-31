@@ -500,11 +500,10 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   its ladle on the top's back half; the order tablet's
                   place at the top's north end on the guest edge (a brass
                   pad and the TabletPlace Attachment: tagged
-                  DalbitTabletPlace, Place "Cart", Key "Cart_1", turned
-                  as the stools' sitters face, its SeatList named by
-                  Build.placeSeats: the stools' Seats, the garden's
-                  loungers' and the hall lounge's; Kit.Food.Table,
-                  Kit.Cart.Home and Serves); a gabled
+                  DalbitTabletPlace, Place "Cart", Key "Cart_1", Name
+                  "DRINKS CART", turned as the stools' sitters face, its
+                  SeatList the stools' Seats, named by Build.placeSeats;
+                  Kit.Food.Table, Kit.Cart); a gabled
                   black frame on brass shoes with brass collars, the
                   eaves CART_HEADROOM over a standing head, under an
                   oatmeal canopy with valances and a hidden warm light
@@ -2565,14 +2564,19 @@ like ECLIPSE LIFE's, not building geometry.
         counter's east side, plan (188.9, 41), facing west) pouring, ladling and wiping
         (Work.Cart: CartPour, CartLadle, CartWipe, never the same twice
         running), and works the cart's bar lane, Bar:Cart (6b2
-        interfaces item 17): the drinks ordered on the cart's tablet
-        (Cart_1) are made at the cart and carried from its pickup
-        (Plan.CART_BAR_PICKUP: the work strip's north end, half an aisle
-        out, plan (189.5, 49)) to the seat each came from. The cart's
-        seats are its two stools, the Sky Garden-side loungers (Portal
-        .Garden, Lounger_ models, not the benches) and the hall lounge
-        (Main.Lounge): Kit.Cart.Home and Kit.Cart.Serves, named in its
-        tablet place by Build.placeSeats. A cart order whose items the
+        interfaces item 17): the drinks ordered at the cart's places
+        (menu place Cart) are made at the cart and carried from its
+        pickup (Plan.CART_BAR_PICKUP: the work strip's north end, half
+        an aisle out, plan (189.5, 49)) to the seat each came from. The
+        cart's places, each its own table on the one menu (brief 23
+        answer 11; Kit.Cart): Cart_1 "DRINKS CART", its two stools,
+        with the tablet; Cart_Garden "WIND PORTAL", the wind portal's
+        loungers (Portal.Garden, Lounger_ models, not the benches), and
+        Cart_Lounge "HALL LOUNGE", the hall lounge (Main.Lounge), each
+        a tablet place with no tablet (Tablet false: its seats' MENU
+        prompts are the way in), its Attachment on a seat at the
+        group's centre on the floor. Build.placeSeats names all their
+        seats and builds the two without a tablet. A cart order whose items the
         bar does not make goes the kitchen's way, which needs a server
         covering the seat's table: none covers these seats, so such an
         order is refused. Kit.Npc.Errands.CartDrinks (a tray walked to
@@ -2730,10 +2734,14 @@ like ECLIPSE LIFE's, not building geometry.
         34, 73)   Each lower bar has a tablet place on its counter top
         (Build's lowerBar, Kit.tabletPlace: the middle of the counter,
         TabletInset in from the front, turned as the stools' sitters
-        face): GlassBar_1 (the glass bar's stools and the bar lounge,
-        42 seats), Umbra_1 (UMBRA, 82), Eclipse_1 (ECLIPSE and its VIP
-        booths, 72). Build.placeSeats names every Seat of a bar's zones
-        (Kit.Bars.Places) in its seat Folder after each of those zones
+        face): GlassBar_1 "GLASS BAR" (the glass bar's stools, 7
+        seats), Umbra_1 "UMBRA" (82), Eclipse_1 "ECLIPSE" (ECLIPSE
+        and its VIP booths, 72); and GlassBar_Lounge "BAR LOUNGE" (the
+        bar lounge, 35), a tablet place with no tablet (Tablet false)
+        at its seats' centre on the floor: each group its own table on
+        its bar's one menu (brief 23 answer 11; the titles, Name, are
+        Kit.Bars.Places' groups'). Build.placeSeats names every Seat of
+        a group's zones in its seat Folder after each of those zones
         builds, so a rebuild of either keeps it whole. The bars' 6a
         bartenders (GlassBartender and B, UmbraBartender, ClubBartender
         and B) work their bar's lane (zones Bar:<Place>), make at their
@@ -4563,7 +4571,9 @@ Jeongja route   The tray server's way to the tea table (decision 27):
 Tablet place    The jeongja's ordering point (decision 18; 6b2 interfaces
                 item 16): an Attachment TabletPlace on the TeaTable's top,
                 tagged DalbitTabletPlace, with the attributes Place =
-                "Jeongja" and Key = "Jeongja_1" (SG.PAVILION.tablet; the
+                "Jeongja" and Key = "Jeongja_1" (SG.PAVILION.tablet) and
+                Name, the MENU title, "SKY GARDEN" (Kit.Lifts.Floors' 181
+                entry's English name; the
                 names in Kit.Food.Table, read by builder2's runtime,
                 Tables.syncPlaces), and an ObjectValue Seats naming
                 its Folder SeatList of ObjectValues to the four cushions'

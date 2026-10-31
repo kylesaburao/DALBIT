@@ -74,7 +74,7 @@
 -- stepping out of the main lift core: a bow and the line on every client. The rest are anchored at their posts facing
 -- their work, looping it (Kit.Npc.Work). The terrace cart's bartender works the cart's bar lane (Bar:Cart), making at
 -- the cart and carrying each order to the seat it came from (the cart's stools, the loungers, the hall lounge: the
--- cart's tablet place's seats); its errand (Kit.Npc.Errands.CartDrinks, a walk not tied to an order) is off, since the
+-- cart's tablet places' seats, Kit.Cart); its errand (Kit.Npc.Errands.CartDrinks, a walk not tied to an order) is off, since the
 -- lane's carries are the real ones. A player sitting at a free table gets a server's visit once per sitting.
 --
 -- The crowd level (phase 5q): ReplicatedStorage.<Kit.Npc.Crowd.folder>.<Crowd.name>'s Level attribute (made with
