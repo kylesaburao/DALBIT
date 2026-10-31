@@ -79,7 +79,8 @@ ClubRave.LEVEL_KEYS = {
 ClubRave.SHARED_KEYS = {
 	"Hard", "Own", "Yield", "Flash", "OwnLoop", "OwnAll", "ColorSteps", "PhraseBeats", "RampBeats", "HookWait",
 	"OnsetSlowest", "NominalBeat", "BarBeats", "GroupMin", "GroupMax", "GroupSpacing", "LooksAtOnce", "PeakAllBeats",
-	"RedLight", "RedLens", "AccentAttr", "AccentLensAttr", "ClubAccents", "ClubFixtures", "PeakRedBeats", "AccentLit",
+	"RedLight", "RedLens", "AccentAttr", "AccentLensAttr", "ClubAccents", "ClubFixtures", "PeakRedBeats", "DropMinBeats",
+	"AccentLit",
 	"ClubLaserColor", "ClubLaserTone",
 }
 -- the room's accents (one at a time, with white), the Club lasers' colours, and the fixtures that take the accent
@@ -401,7 +402,8 @@ function ClubRave.frame(s: { [string]: any }, P: Params, level: string, b: numbe
 	s.levelCones = P.cones.levels[level]
 	s.reduceMotion, s.swell = false, swell
 	-- the room's accent: at Club the ClubAccents a phrase each; at Rave and Event the level's Accent, its DropAccent
-	-- from a drop to the DropPhrases-th phrase change after it; allRed through a peak drop's first PeakRedBeats beats
+	-- from a drop to the DropPhrases-th phrase change after it, counting only phrase changes at least DropMinBeats after
+	-- the drop; allRed through a peak drop's first PeakRedBeats beats
 	local levelValues = P.levels[level]
 	if level == ClubRave.CLUB or not levelValues then
 		s.accent = P.clubAccents[s.phrase % #P.clubAccents + 1]
@@ -409,7 +411,12 @@ function ClubRave.frame(s: { [string]: any }, P: Params, level: string, b: numbe
 	else
 		local since = math.huge
 		if sec.dropAge < math.huge then
-			since = s.phrase - (phraseBase + math.floor((b - sec.dropAge - base) / pb + 1e-6))
+			local at = b - sec.dropAge - base -- the drop, in beats from the grid's base
+			local dropPhrase = math.floor(at / pb + 1e-6)
+			if (dropPhrase + 1) * pb - at < P.DropMinBeats then
+				dropPhrase += 1 -- a drop just before a phrase change counts from that change
+			end
+			since = s.phrase - (phraseBase + dropPhrase)
 		end
 		s.accent = since < levelValues.DropPhrases and levelValues.DropAccent or levelValues.Accent
 		s.allRed = sec.peak and sec.dropAge < P.PeakRedBeats
