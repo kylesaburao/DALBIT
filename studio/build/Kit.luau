@@ -1285,6 +1285,11 @@ Kit.Atmosphere.Panel = {
 	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
 	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
+	-- an automatic event night's lock (brief 18 item 15): while SkySync's LockAttribute is true the server refuses crowd
+	-- and event changes, and the CROWD row shows EVENT lit, the levels disabled, and LockReason under its heading.
+	-- Placeholders for b2's Kit.Atmosphere.EventNights (branch auto-event), which this points at once it lands
+	LockAttribute = "EventLocked",
+	LockReason = "Event night: set by the house", -- one line at the panel's width (it is measured into it)
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues

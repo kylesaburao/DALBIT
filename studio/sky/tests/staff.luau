@@ -7,6 +7,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
 -- their own zones, verbs and lists (Kit's shape, not its tracks), so they don't move when the playlists change.
 local StaffRules = require("../StaffRules")
+local CrowdRow = require("../client/CrowdRow")
 local Shuffle = require("../../sound/Shuffle")
 
 local planSrc, kitSrc = ...
@@ -186,8 +187,19 @@ test("the crowd row: EVENT from each level, each level from EVENT, one segment l
 			w.state = target
 		end
 	end
+	local function row(w, locked: boolean?)
+		return CrowdRow.state(levels, EVENT, w.state.crowd, w.kept ~= nil, locked == true)
+	end
+	-- the lit segment, checking that it is the only one in the Primary role
 	local function lit(w)
-		return StaffRules.crowdLit(w.state.crowd, w.kept ~= nil, EVENT)
+		local r = row(w)
+		local primary = 0
+		for _, role in r.roles do
+			primary += if role == "Primary" then 1 else 0
+		end
+		eq(primary, 1, "one segment lit")
+		eq(r.roles[r.lit], "Primary", "the lit segment Primary")
+		return r.lit
 	end
 	for _, from in levels do
 		local w = { state = { sky = "Golden", crowd = from, lists = { Dj = { "DjA" } }, club = false }, kept = nil }
@@ -214,6 +226,30 @@ test("the crowd row: EVENT from each level, each level from EVENT, one segment l
 	crowd(w, "Busy")
 	eq(w.state.sky, "Noon", "a level while the event is off: the sky as it is")
 	eq(lit(w), "Busy", "a level while the event is off: that level lit")
+end)
+
+test("the crowd row locked (an automatic event night): EVENT lit, the levels disabled and shut, the reason shown", function()
+	local levels, EVENT = { "Low", "Normal", "Busy" }, "Event"
+	for _, eventOn in { true, false } do
+		local r = CrowdRow.state(levels, EVENT, "Busy", eventOn, true)
+		eq(r.lit, EVENT, "EVENT lit")
+		eq(r.roles[EVENT], "Primary", "EVENT Primary")
+		eq(r.open[EVENT], false, "EVENT takes no press")
+		for _, level in levels do
+			eq(r.roles[level], "Disabled", level .. " Disabled")
+			eq(r.open[level], false, level .. " takes no press")
+		end
+		eq(r.reason, true, "the reason line shown")
+	end
+	local free = CrowdRow.state(levels, EVENT, "Low", false, false)
+	eq(free.reason, false, "unlocked: no reason line")
+	for _, segment in { "Low", "Normal", "Busy", EVENT } do
+		eq(free.open[segment], true, segment .. " takes a press unlocked")
+	end
+	local p = Kit.Atmosphere.Panel
+	assert(type(p.LockAttribute) == "string" and p.LockAttribute ~= "", "the lock's SkySync attribute named")
+	assert(type(p.LockReason) == "string" and p.LockReason ~= "", "the lock's reason line")
+	assert(not string.find(p.LockReason, "\u{B7}"), "no middle dot in the reason")
 end)
 
 -- ---------------------------------------------------------------- Kit's values for the tools
