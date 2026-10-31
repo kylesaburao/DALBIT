@@ -173,7 +173,7 @@ CUSHION = dict(s=P["FLOOR_CUSHION"], h=P["FLOOR_CUSHION_H"], gap=0.6)
 # the tea table: a soban's height and top, square, small enough that the cushions round it clear the railing
 TEA = dict(s=4, z=P["SOBAN_Z"], t=P["TABLE_TOP_T"], leg=0.35)
 SIDES = dict(E=(1, 0), W=(-1, 0), N=(0, 1), S=(0, -1))   # the tea table's sides and their plan directions out
-# the jeongja's tablet place (decision 18; interfaces item 16, names in Kit.TabletPlaces): on the tea table's top at
+# the jeongja's tablet place (decision 18; interfaces item 16, names in Kit.Food.Table): on the tea table's top at
 # the `side` edge, for the food runtime's tablet (FoodModels.tablet), with its menu place and its key, the cushions'
 # Seats its seats; its CFrame the tablet foot's centre turned as the diners it serves face (the grills' TabletAt):
 # here the west cushion's sitter, who faces it across the table from the entry

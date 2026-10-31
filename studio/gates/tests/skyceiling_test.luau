@@ -74,12 +74,12 @@ local function toPlan(v)
 	return V3.Dot(d, ex), V3.Dot(d, ey), V3.Dot(d, ez)
 end
 
--- 3. the garden's jeongja tablet place (decision 18; interfaces item 16, names in Kit.TabletPlaces): one Attachment on
+-- 3. the garden's jeongja tablet place (decision 18; interfaces item 16, names in Kit.Food.Table): one Attachment on
 -- the tea table's top, tagged, with its Place and Key; its CFrame the tablet foot's centre at the plan's side, the
 -- tablet's inset in, looking out that side; its Seats ObjectValue naming a Folder of ObjectValues to the four cushions'
 -- Seats
 do
-	local TP, tp, pv = KitM.TabletPlaces, SG.PAVILION.tablet, SG.PAVILION
+	local TP, tp, pv = KitM.Food.Table, SG.PAVILION.tablet, SG.PAVILION
 	local found = {}
 	for _, d in (okGarden and garden:GetDescendants() or {}) do
 		if d:HasTag(TP.TabletPlaceTag) then
@@ -88,7 +88,7 @@ do
 	end
 	local a = found[1]
 	local ok = #found == 1 and a.ClassName == "Attachment" and a.Name == TP.TabletPlaceName
-		and a:GetAttribute(TP.TabletPlaceAttribute) == tp.place and a:GetAttribute(TP.KeyAttribute) == tp.key
+		and a:GetAttribute(TP.TabletPlaceAttribute) == tp.place and a:GetAttribute(TP.TabletPlaceKeyAttribute) == tp.key
 		and a.Parent and a.Parent.Name == "TeaTable"
 	if ok then
 		local cf = a.Parent.CFrame * a.CFrame
@@ -102,13 +102,13 @@ do
 	end
 	check(ok, string.format("the jeongja tablet's place: %d Attachment tagged %s (Place %s, Key %s) on the tea table's "
 		.. "top, looking out its %s side", #found, TP.TabletPlaceTag, tp.place, tp.key, tp.side))
-	local ref = ok and methods.FindFirstChild(a, TP.Seats)
+	local ref = ok and methods.FindFirstChild(a, TP.TabletPlaceSeats)
 	local list = ref and ref.ClassName == "ObjectValue" and ref.Value
 	local seats, nSides = {}, 0
 	for _ in pv.sides do
 		nSides += 1
 	end
-	if list and list.ClassName == "Folder" and list.Name == TP.SeatList then
+	if list and list.ClassName == "Folder" and list.Name == KitM.Grills.SeatList then
 		for _, v in list:GetChildren() do
 			if v.ClassName == "ObjectValue" and v.Value and v.Value.ClassName == "Seat"
 				and v.Value.Parent and v.Value.Parent.Name == "JeongjaFurniture" then
@@ -121,7 +121,7 @@ do
 		n += 1
 	end
 	check(n == nSides, string.format("its %s names the Folder %s of %d ObjectValues to the cushions' Seats (%d)",
-		TP.Seats, TP.SeatList, nSides, n))
+		TP.TabletPlaceSeats, KitM.Grills.SeatList, nSides, n))
 end
 
 local counts, roles = { tile = 0, Seam = 0, BrassLine = 0, Collar = 0, Spill = 0, other = 0 }, {}

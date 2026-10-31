@@ -23,7 +23,7 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - TableItems, TableDetail, FoodRecipes: item 22, below.
 
 ## Server modules (ServerScriptService.DalbitFood)
-- Tables (integration slice): the registry.
+- Tables (integration slice): the registry of the grills and the tablet places (TabletPlace, below).
   Tables.start(); Tables.all() -> {grillKey}; Tables.grillOf(key) -> Grill record; Tables.size(key);
   Tables.seatsOf(key) -> {Seat}; Tables.ofSeat(seat) -> key?; Tables.plane(key) -> CFrame (cooking plane centre, +Y up), radius;
   Tables.plateOf(key, seat) -> the diner's Plate entry or nil (Setting.plateOf);
@@ -57,13 +57,15 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   calls the car), then Kitchen.boarded times the ride from there; Arrived -> Kitchen.arrive; at the pickup the runner
   queues an unload that Life retries each step until the tray comes off (destroyed then), and a departed party's
   tray comes off the same way. Kitchen's ride timer stays the fallback.
-- MenuServer (ModuleScript; Menu.server only requires it): MenuServer.hooks {mayOrderAt, placeOf, onOrder, onRefill,
-  onCheck} (Food sets them), MenuServer.showMenu(player, key?), MenuServer.showOrders(player, key, list), .items.
+- MenuServer (ModuleScript; Menu.server only requires it): MenuServer.hooks {mayOrderAt, placeOf, onOrder, onCheck,
+  onGift, onOpen} (Food sets them), MenuServer.showMenu(player, key?), MenuServer.showOrders(player, key, list), .items.
 - Toast, Eat (client slice): Toast.start(origin, members, opts {anim, clink}) -> handle.
 - FoodBus (integration slice; ServerScriptService.DalbitNpcs.FoodBus, a ModuleScript holding shared refs):
   FoodBus.kitchen (Life's Kitchen), FoodBus.Delivered (BindableEvent: tray record from Kitchen.update),
-  FoodBus.order(spec) for players' orders (Life fills: spec {owner, key, seat, items (kitchen classes), payload}).
-  A Delivered tray's owner is the Player for a player's tray, else nil. Food fills FoodBus.keyOf(seat),
+  FoodBus.order(spec) for players' orders (Life fills: spec {owner, key, seat, items (kitchen classes), payload, place
+  (the tablet's Place; nil is the kitchen's route)}; "Bar lanes" below). A Delivered tray's owner is the Player for a
+  player's tray, else nil; it also carries lane, place and seat. Food fills FoodBus.keyOf(seat) (grills only),
+  FoodBus.placeOf(seat) -> key?, place? (a grill's key and its tablet's Place, or a TabletPlace's Key and Place),
   FoodBus.hasFood(key), FoodBus.npcGrill(key, rng) -> actions, FoodBus.help(key) -> action?, FoodBus.sendGift.
   Gifts: FoodBus.setGiftRule(fn(from, toKey, itemKey) -> ok, reason?); FoodBus.gift(from, toKey, itemKey) -> ok,
   reason? ("NoRule" without a rule); a player-priority ticket for a table with a seated party, payload {giftFrom,
@@ -81,7 +83,8 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   Settings', Grills') carries Centre and Floor.
 
 ## Remotes: ReplicatedStorage.DalbitFood.Remotes (server creates)
-- From Menu: OpenMenu, Order, Refill, Check, Orders (as built).
+- From Menu: OpenMenu, Order, Check, Orders, Gifts, Gift, GiftResult (as built; a banchan refill is the menu item
+  RefillBanchan, ordered through Order).
 - Grill (client -> server): ("place", grillKey, the MeatPlate entry's id) | ("flip", grillKey, pieceId) | ("take",
   grillKey, pieceId)
 - Act (client -> server): ("pick", grillKey, id) | ("bite") | ("sip") | ("pour", grillKey, id) | ("toast") | ("drop");
@@ -108,13 +111,14 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - Setting registers every part (or every BasePart of a Model or Folder) carrying the attribute SettingOf =
   "<GrillKey>", at start and as instances appear; the grill tables' TableSetting_<x>_<y> chunks are matched by name.
 - The runtime places FoodModels.tablet at a grill Part's TabletAt CFrame attribute when it has one, else at a spot
-  computed from its table; the tablet carries GrillKey and Place.
+  computed from its table; every tablet (a grill's, or a tablet place's at its Attachment, TabletPlace below)
+  carries GrillKey (its table's key) and Place.
 
 ## Jobs (6c's clocked-in player takes the same jobs; studio/npc/Service.luau, Staff.luau, Kitchen.luau headers)
 - Service is the house's one job queue. Kinds: Order, Bill, Visit (a party's own), Cook, Plate, Lift, Carry (a
   ticket's steps). A taker is any key (an NPC's id, or a player key); its role decides what it may take
-  (Kit.Npc.JobRoles[kind][role]: Cook -> Cook; Plate -> Pass; Lift -> Pass and runner servers; Order, Bill, Visit,
-  Carry -> Server).
+  (Kit.Npc.JobRoles[kind][role]: Cook -> Cook; Plate -> Pass and Bartender; Lift -> Pass and runner servers; Order,
+  Bill, Visit -> Server; Carry -> Server and Bartender).
 - Take: Service.takeAs(q, taker, role, zones, now, cfg, skip) -> job? (zones a set; the kitchen's steps are in
   Kit.Food.Kitchen.Zone). Act for job.duration or cfg.ActTime[kind]. Finish: Service.finish(q, job) -> party event?;
   Kitchen.update sees a ticket's finished step and posts its next. Can't reach: Service.giveBack(q, taker).
@@ -123,7 +127,41 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   the oldest Ready ticket for that table key for taker and marks it chefPlate; the taker ends it with Service.finish
   (update moves it on to the carry) or hands it back with Kitchen.unclaim(k, ticket). The MENU panel shows the
   ticket as CHEF'S PLATE from the claim until it is served.
-- Toast.start's opts.key is the table's GrillKey, else the seat group's key (lounge, ECLIPSE).
+- Toast.start's opts.key is the seat's table key (Tables.ofSeat: a grill's GrillKey or a tablet place's Key, whose
+  seated diners are the toast's members), else the seat group's key (a lounge with no tablet place).
+- Bar lanes (brief 22 task 3; decisions 19, 24, 29, 68; agreed with builder4, 6b2 interfaces item 17):
+  - Which places have a bar, and what it makes there (my reading of the decisions): Kit.Food.Menu.BarPlaces =
+    "GlassBar,Umbra,Eclipse,Cart" (24: the three lower bars make their bar's drinks; 29 and 68: the cart's
+    bartender). The Jeongja has no bar (18, 27: tea and desserts come from the kitchen by the service lift); Grill and
+    Trench are the kitchen's. Kit.Food.Menu.BarClasses = "Drink": every DRINKS item, LIGHTSTICK SODA, the AFTER DARK
+    drinks, UMBRA OLD FASHIONED and the champagne tower (Drink class) are the bar's at a bar place (19: "drinks by the
+    bartender, food by the kitchen"); plates, stews, desserts and corn dogs ordered there keep the kitchen's route.
+    MenuData.barMakes(item, place, V) is the per-item reading.
+  - Kit.Food.Kitchen.Bar {Prefix "Bar:", Role "Bartender", Places (set, from BarPlaces), Classes (set of kitchen
+    classes, from BarClasses through Kit.Food.Table.KitchenClass)}. Kitchen.lane(cfg, place) -> "Bar:<Place>" or nil;
+    Kitchen.barMakes(cfg, place, class).
+  - Kitchen.order(spec) takes spec.place and spec.seat. At a bar place the bar's classes are a third ticket: zone and lane
+    "Bar:<Place>", no cook and no lift stage; its Plate job (the make, the class's plate time) and its Carry are both in
+    zone "Bar:<Place>". Every ticket carries lane (Kit.Food.Kitchen.Zone or the bar's), place and seat; so does each
+    delivered tray (FoodBus.Delivered): seat is the Seat the order came from, which its Carry walks to, on the
+    kitchen's route as on a bar's (a player's order and a gift; nil for an NPC party's, whose Carry walks to its
+    table), so 6b2 lays a bar seat's drink there. Kitchen.rail and Kitchen.lamps list the kitchen's tickets only.
+  - Life: Food.barPlace(place) keeps the place only while some Kit.Npc.Staff entry's zones cover its lane
+    (HouseRules.covered counts every roster zone, "Bar:<Place>" included); with nobody on it the order goes the
+    kitchen's way. builder4 gives the 6a bartenders their lanes (GlassBartender and B "Bar:GlassBar", UmbraBartender
+    "Bar:Umbra", ClubBartender and B "Bar:Eclipse"; the bars' TabletPlace keys GlassBar_1, Umbra_1, Eclipse_1), and a
+    bartender with no pickup in its entry fetches at its post. The champagne tower's coupe and tower models are 6b2's. FoodBus.order returns nil when a ticket would have nobody to carry it (no
+    server covers the seat's table, and the bar does not make it all). A bar ticket's Carry walks to the seat it was
+    ordered from (a one-seat group, in its table's venue when the seat is in a seat group). An NPC party's order uses
+    FoodBus.placeOf: its key is the grill key, else the TabletPlace Key, else its seat group's key, and its place
+    routes its drinks the same way.
+  - A Bartender whose roster entry has zones (6b2's: zones {"Bar:Cart"}, post "Cart", pickup "Cart") works the
+    queue like a server: it makes at its post (its Work animations) and carries from its pickup. A bartender with no
+    zones keeps its post's work loop.
+  - The cart's points: POSTS.Cart {at = Plan.CART_BAR_POST's x and y, facing along its yaw (a plan yaw of 0 faces +y)}
+    and PICKUPS.Cart {at = Plan.CART_BAR_PICKUP, facing the post}, both on the main floor, built only when Plan has
+    both. Without them a roster entry on post "Cart" is skipped with a warning, the lane has no bartender, and the
+    cart's drinks go the kitchen's way. Once this lands, builder4 turns Kit.Npc.Errands.CartDrinks.on off.
 - Clocking in (ServerScriptService.DalbitNpcs.StaffBus; Life fills it): StaffBus.clockIn(taker, role) -> NPC id? parks a
   free NPC of that role (nil when none is free); StaffBus.clockOut(taker) returns it to its post; leaving clocks out.
 
@@ -165,3 +203,37 @@ ScanSeconds, ClientFolder, Attr (every attribute name below), SeatRef, SlabT, Si
 - FoodClient colours only what TableDetail built (live.pieces' meat) and the slabs (the up side's tone; within
   ColourRange every frame, else every ScanSeconds); its clicks map a model's TableKey and ItemId to the entry, and a
   slab or the meat on it (live.slabOf) to the piece.
+
+## TabletPlace (agreed with builder4, 6b2's bar places; builder2's runtime)
+A place with a tablet and no grill: the glass bar, UMBRA, ECLIPSE, the cart, the jeongja (decisions 24-30).
+- The build: an Attachment named Kit.Food.Table.TabletPlaceName ("TabletPlace"), tagged TabletPlaceTag
+  ("DalbitTabletPlace"), anywhere in the Workspace (the Building, DalbitContext.SkyGarden). Its WorldCFrame is the
+  tablet's foot centre turned as its diners face (a grill's Kit.Grills.TabletAt). Attributes: TabletPlaceAttribute
+  ("Place"), one of Kit.Food.Menu.Places; TabletPlaceKeyAttribute ("Key"), its key, unique among the grills and places
+  and at most Kit.Food.Menu.MaxKeyLength characters (e.g. "Cart_1", "Jeongja_1"). A child ObjectValue TabletPlaceSeats
+  ("Seats") names its seats: a Folder of ObjectValues to the Seats (the trench's Kit.Grills.SeatList shape, as
+  builder4 builds it), or a Folder or Model holding the Seats. One with a bad Place or Key is left out with a warning.
+- Tables.syncPlaces() (the runtime, every Kit.Food.Table.Tick) reads every tagged Attachment and makes the registry's
+  places match: a new one in, a gone one out, a changed place, Attachment or seat list taken again. Tables.places() ->
+  {key}; Tables.placeOf(key) -> place? (nil for a grill); Tables.anchorOf(key) -> Attachment?; Tables.ofSeat and
+  Tables.seatsOf answer for a place's seats as for a grill's; Tables.grillKeyOf(seat) -> the grill key only. A place's
+  key has no grill, size, plane, Part, Model or setting (grillOf, size, plane, partOf, modelOf nil; not in
+  Tables.all()). A key is a grill's or a place's: the one registered first keeps it.
+- The tablet: FoodModels.tablet at the Attachment's WorldCFrame under Workspace.DalbitFood/Tablets, named
+  Tablet_<Key>, carrying Kit.Grills.Key (GrillKey) = the place's Key and Kit.Food.Menu.PlaceAttribute (Place) = its
+  place, with the grill tablets' MENU prompt (for a player seated on one of its seats) and note (ORDER ON ITS WAY,
+  THANK YOU). Built again when the Attachment or its place changes; destroyed when it goes.
+- MENU: hooks.placeOf(key) is the place's own Place (a grill's: its tablet's, else DefaultPlace), so the panel lists
+  that place's menu (MenuData's places) and the Order remote holds the basket to it; mayOrderAt holds an order to a
+  player seated on one of its seats. REFILL BANCHAN is served only where banchan are laid (MenuData's places).
+- Nothing grill-specific runs for a place's key: no sitting (Setting.seat or clear), grill act, NPC grilling, laying
+  of a delivered tray (6b2 lays it at the seat), banchan or refill. Orders, open orders, CHECK, the tablet's note
+  and meals (MealComplete) run as at a grill. Gifts go to grills only.
+- To the Kitchen: FoodBus.order(spec) carries spec.place = hooks.placeOf(key) for a player's order and a gift (Life
+  forwards it to Kitchen.order, whose lane is "Bar:<Place>" for a bar place's drinks while a bartender covers it);
+  spec.key is the grill key or the place's Key. FoodBus.keyOf(seat) is the grill key only (a party with none orders
+  no raw meat); FoodBus.placeOf(seat) -> key?, place? is a seat's table key and place, a grill's or a tablet place's
+  (Life's NPC parties at a place order by it).
+- Kit.TabletPlaces (builder4's copy of these names) is the duplicate to drop at the merge: its KeyAttribute is
+  TabletPlaceKeyAttribute here, its Seats TabletPlaceSeats, and its SeatList the Folder's name, which the runtime does
+  not read.

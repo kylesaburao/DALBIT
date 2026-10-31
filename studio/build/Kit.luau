@@ -3126,7 +3126,7 @@ Kit.Finish.CartCanopy = Kit.Palette.OatmealLinen -- the canopy and valance: the 
 Kit.Finish.CartSeat = Kit.Palette.CharcoalWool  -- the stools' cushions: the terrace throws' charcoal wool
 Kit.Finish.CartBroth = { Kit.Palette.Ceramic[1], Kit.Palette.Oak[2] } -- the broth: a pale gold, as Onggi composes
 -- the cart's names: its chunk (SeatGroups leaves its stools to players: Kit.Npc.Unseated), and its tablet place's
--- menu place and key (Kit.TabletPlaces, docs/detail-notes/6b2/interfaces.md item 16)
+-- menu place and key (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16)
 Kit.Cart = {
 	Model = "DrinksCart",
 	Place = "Cart",
@@ -7995,10 +7995,13 @@ Kit.Npc = {
 	-- which role may take which job (Service.takeAs; a Kit.Npc.Staff role): the servers wait tables and carry
 	-- trays, the cooks cook, the pass plates, and the pass or a runner (a server flagged runner in the roster, who
 	-- also covers Food.Kitchen.Zone) loads the service lift, so the pass does not hold up the plating with every
-	-- lower-floor tray. A clocked-in player (6c) takes a job by the role they work
+	-- lower-floor tray. A bartender whose roster entry covers a bar's lane (Food.Kitchen.Bar) makes that bar's drinks
+	-- at its post (Plate) and carries them to the seat (Carry); one with no zones keeps its post's work loop. A
+	-- clocked-in player (6c) takes a job by the role they work
 	JobRoles = {
-		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true }, Carry = { Server = true },
-		Cook = { Cook = true }, Plate = { Pass = true }, Lift = { Pass = true, Server = true },
+		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true },
+		Carry = { Server = true, Bartender = true },
+		Cook = { Cook = true }, Plate = { Pass = true, Bartender = true }, Lift = { Pass = true, Server = true },
 	},
 	GreetTime = 3,              -- the host's bow and line, one arrival at a time
 	-- the seat reserve (the user's round 1: players always get seats) and the thinning (round 3)
@@ -8142,8 +8145,9 @@ Kit.Npc = {
 	-- the staff (the user's round 2 roster and brief 14 §5 item 8's: two more main-floor servers, a third lower
 	-- server, a second bartender at the glass bar and at ECLIPSE's service bar). name; role: Host, Server or a post's
 	-- worker; post: a key of the Life script's posts (from Plan), staff sharing one spread along it in this order;
-	-- zones (servers): the service areas covered; pickup (servers): where a tray is fetched (Pass: the kitchen pass's
-	-- dining side; ServiceLift: in front of the lower service lift door); work (posted staff): a key of Work; look: the
+	-- zones (servers): the service areas covered, and for a bartender its bar's lane (Food.Kitchen.Bar); pickup (servers
+	-- and lane bartenders): where a tray is fetched (Pass: the kitchen pass's dining side; ServiceLift: in front of the
+	-- lower service lift door; Cart: the terrace cart's, where Plan has it); work (posted staff): a key of Work; look: the
 	-- uniform, a key of HouseLooks.STAFF, its looks worn in roster order and again by the staff furthest from their
 	-- wearers (HouseRules.staffLooks); runner (servers): also loads the service lift (JobRoles)
 	-- (the user's round 2: HWA front of house in black with a long charcoal apron, the host in a black suit, the
@@ -8197,8 +8201,9 @@ Kit.Npc = {
 			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra" },
 			pickup = "ServiceLift", look = "HwaFront" },
 		-- the terrace drinks cart's bartender (phase 6b2, decision 68), behind the cart: HWA front of house's black with
-		-- a short charcoal apron, a white towel over one shoulder and a headband
-		{ name = "CartBartender", role = "Bartender", post = "Cart", work = "Cart", look = "CartBar" },
+		-- a short charcoal apron, a white towel over one shoulder and a headband. It makes and carries its bar's lane's
+		-- tickets (zones: the cart's bar lane, set after Kit.Food below) from the cart's pickup
+		{ name = "CartBartender", role = "Bartender", post = "Cart", pickup = "Cart", work = "Cart", look = "CartBar" },
 	},
 	-- posted staff's work: weighted animations (a name with no id, such as Idle, is standing still) and seconds between
 	-- picks; rotate: never the same twice running; whole: played whole-body as the action (Hina's DJ loops, as ClubLife)
@@ -8526,12 +8531,11 @@ end
 -- (a key of the Life script's pickups) with its carry animation over the walk to a seat in one of targets (picked
 -- evenly, then a seat in it at random: zone, a path under the Building, and holder, a pattern its outermost Model
 -- under the zone must match), stands stay seconds there and walks back to its post.
--- CartDrinks (decision 68): the cart's bartender walks drinks to the garden's loungers and the hall lounge itself. A
--- stand-in for builder2's Bartender jobs at the cart (docs/detail-notes/6b2/interfaces.md item 3: the Kitchen's
--- Bar:Cart lane carrying an order to its seat): `on` false turns it off when they land
+-- CartDrinks (decision 68): the cart's bartender walks drinks to the garden's loungers and the hall lounge itself. Off:
+-- the Kitchen's bar lane at the cart (Kit.Food.Kitchen.Bar, the CartBartender's zone) carries its orders to their seats
 Kit.Npc.Errands = {
 	CartDrinks = {
-		on = true,
+		on = false,
 		chance = 0.25,          -- about one pick in four: a walk out every minute or so, the cart never long empty
 		pickup = "Cart",
 		carry = "CarryTray",
@@ -8991,6 +8995,14 @@ Kit.Food = {
 			Plate = { chance = 0.5, perGuest = 0.25 },
 			Stew = { chance = 0.4, perGuest = 0.25 },
 		},
+		-- the bars' lanes (decisions 19, 24, 29; Kitchen.lane): at a place with a bar (Kit.Food.Menu.BarPlaces) what its
+		-- bar makes (Kit.Food.Menu.BarClasses) is a ticket in the lane Prefix .. place, made at the bar (a Plate job, no
+		-- cook or lift stage) and carried to the seat (a Carry), both jobs in that lane's zone, taken by Role (a
+		-- Kit.Npc.JobRoles role covering the lane in its roster zones). Places and Classes are set below from the menu
+		Bar = {
+			Prefix = "Bar:",
+			Role = "Bartender",
+		},
 	},
 	-- The food models' sizes and finishes (ReplicatedStorage.DalbitFood.FoodModels). Sizes are studs; most hang off
 	-- the Detail value of the prop the model replaces, so a model drops into the same footprint.
@@ -9306,16 +9318,19 @@ Kit.Food = {
 		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE,AFTER DARK", -- the panel's chips, in order (decision 38; AFTER DARK, 6c-design 31, is a tab MenuData.tabs gates and shows on UMBRA's tablet only)
 		Classes = "Drink,Banchan,Plate,Stew,Dessert,MeatThin,MeatThick,Set", -- the kitchen classes a ticket's jobs follow
 		Places = "Grill,Trench,GlassBar,Umbra,Eclipse,Cart,Jeongja", -- where an item may be ordered: the tablets' Place values (decision 30)
+		BarPlaces = "GlassBar,Umbra,Eclipse,Cart", -- the places with a bar of their own (decisions 24, 29): the glass bar,
+		                    -- UMBRA's, ECLIPSE's service bar and the terrace cart (the jeongja has none: its tea comes from the kitchen)
+		BarClasses = "Drink", -- what a bar makes at its place (MenuData.barMakes): the drinks; food comes from the kitchen
+		                    -- (decision 19)
 		DefaultPlace = "Grill", -- the place a table's menu lists until the table says its own
 		PlaceAttribute = "Place", -- the attribute on a table's tablet naming its place (one of Places); DefaultPlace without it
 		ItemsAttribute = "Items", -- the attribute holding the item list as JSON
-		-- the remotes: the folder, the Configuration and the five RemoteEvents (ReplicatedStorage.DalbitFood)
+		-- the remotes: the folder, the Configuration and its RemoteEvents (ReplicatedStorage.DalbitFood)
 		Folder = "DalbitFood",
 		ConfigName = "Menu",
 		RemotesName = "Remotes",
 		RemoteOpen = "OpenMenu",     -- server to client: the table's key and its place, or nil to close
 		RemoteOrder = "Order",       -- client to server: the table's key and the basket
-		RemoteRefill = "Refill",     -- client to server: the table's key
 		RemoteCheck = "Check",       -- client to server: the table's key
 		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders and whether the check was asked for
 		RemoteGifts = "Gifts",       -- server to client: whether gift orders are on, and the tables a gift may go to
@@ -9329,14 +9344,12 @@ Kit.Food = {
 		MaxPerOrder = 24,   -- all items in one order: a full round for a six-top with a few extra
 		MaxKeyLength = 64,  -- characters of a table's key; the keys are short names
 		OrderGap = 2,       -- seconds between one player's orders: a double press never sends twice
-		RefillGap = 10,     -- seconds between one player's banchan refills: a refill takes the kitchen longer than this
 		CheckGap = 10,      -- seconds between one player's checks
 		GiftGap = 5,        -- seconds between one player's gifts: a gift order is a whole ticket for another table
 		GiftMaxTargets = 60, -- tables the server lists for a gift: the nearest numbers first
 		-- the panel's words (all through HudText, in capitals)
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
-		RefillText = "REFILL BANCHAN",
 		CheckText = "CHECK",
 		OrdersHeading = "YOUR ORDERS",
 		NoOrders = "NO OPEN ORDERS",
@@ -9423,6 +9436,17 @@ Kit.Food = {
 		-- from the top's edge (its slab's width: the foot and the slab stay on the top), turned as a diner facing that
 		-- end. Tuned in Play
 		TabletInset = Kit.Detail.HOST_TABLET_W,
+		-- a tablet place (decisions 24-30; a place with no grill: the glass bar, UMBRA, ECLIPSE, the cart, the jeongja): an
+		-- Attachment named TabletPlaceName and tagged TabletPlaceTag, anywhere in the Workspace; its WorldCFrame is the
+		-- tablet's foot centre turned as its diners face (a grill's TabletAt), its TabletPlaceAttribute a
+		-- Kit.Food.Menu.Places entry (the menu it lists), its TabletPlaceKeyAttribute its key (unique among the grills
+		-- and places: its orders' table key), and its ObjectValue TabletPlaceSeats names its seats (a Folder of
+		-- ObjectValues to the Seats, a grill's Kit.Grills.SeatList shape, or a Folder or Model holding the Seats)
+		TabletPlaceTag = "DalbitTabletPlace",
+		TabletPlaceName = "TabletPlace",
+		TabletPlaceAttribute = "Place",
+		TabletPlaceKeyAttribute = "Key",
+		TabletPlaceSeats = "Seats",
 		-- the tablet's prompt: a press (as the seats'), reached from a 6-top's far seat (one place past a seat prompt's
 		-- reach), with the seats' slack for a position the server sees late
 		PromptName = "MenuPrompt",
@@ -9541,6 +9565,12 @@ Kit.Food = {
 	},
 }
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
+-- the cart's bartender covers the cart's bar lane (Kit.Food.Kitchen.Bar: Prefix .. the cart's menu place)
+for _, e in Kit.Npc.Staff do
+	if e.post == "Cart" and e.role == Kit.Food.Kitchen.Bar.Role then
+		e.zones = { Kit.Food.Kitchen.Bar.Prefix .. Kit.Cart.Place }
+	end
+end
 -- raw pieces on a delivered meat plate: two of the stone plate's rows
 Kit.Food.Table.PlatePieces = 2 * Kit.Food.Models.StonePlate.Cols
 -- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22: TableDetail"):
@@ -9600,6 +9630,29 @@ do
 		MeatPlate = { T = M.StonePlate.T + M.StonePlate.TopT, Finish = M.Finish.Stone },
 	}
 	Kit.Food.Detail = D
+end
+do
+	-- the bars' lanes (Kit.Food.Kitchen.Bar): the menu's bar places as a set, and its bar classes as the kitchen's
+	local Bar, V, T = Kit.Food.Kitchen.Bar, Kit.Food.Menu, Kit.Food.Table
+	local places, barClasses = string.split(V.Places, ","), string.split(V.BarClasses, ",")
+	Bar.Places, Bar.Classes = {}, {}
+	for _, place in string.split(V.BarPlaces, ",") do
+		assert(table.find(places, place), "Kit.Food.Menu: bar place " .. place .. " is not a place")
+		Bar.Places[place] = true
+	end
+	for _, class in barClasses do
+		local kitchen = T.KitchenClass[class]
+		assert(kitchen, "Kit.Food.Menu: bar class " .. class .. " has no kitchen class")
+		assert(not Kit.Food.Kitchen.Classes[kitchen].cook, "Kit.Food.Kitchen.Bar: a bar has no cook for " .. kitchen)
+		Bar.Classes[kitchen] = true
+	end
+	-- the kitchen routes by its classes, so a kitchen class is the bar's for every menu class mapped to it, or for none
+	for class, kitchen in T.KitchenClass do
+		assert(not Bar.Classes[kitchen] or table.find(barClasses, class),
+			"Kit.Food.Menu: " .. class .. " shares the bar's kitchen class " .. kitchen)
+	end
+	local roles = Kit.Npc.JobRoles
+	assert(roles.Plate[Bar.Role] and roles.Carry[Bar.Role], "Kit.Npc.JobRoles: " .. Bar.Role .. " makes and carries")
 end
 do
 	local V, D = Kit.Food.Menu, Kit.Display
@@ -10105,20 +10158,5 @@ for name in Kit.Celeb.Once do
 	Kit.Npc.Once[name] = true
 end
 
-
--- ======== phase 6b2, tablet places (docs/detail-notes/6b2/interfaces.md item 16) ========
--- A tablet place: an Attachment where the food runtime stands a FoodModels.tablet that isn't a grill table's (the
--- jeongja's tea table, the cart, the bars): its WorldCFrame the tablet foot's centre turned as its diners face (a
--- grill's TabletAt), its Place a menu place, its Key unique in the house (its orders' key, as a GrillKey), and an
--- ObjectValue to a Folder of ObjectValues to its Seats (the trench grills' shape). builder2's Kit.Food.Table owns these
--- names under the same keys; whichever lands second drops the duplicate.
-Kit.TabletPlaces = {
-	TabletPlaceTag = "DalbitTabletPlace", -- CollectionService tag on every tablet place
-	TabletPlaceName = "TabletPlace",     -- the Attachment's name
-	TabletPlaceAttribute = "Place",      -- attribute: its menu place (a Kit.Food.Menu.Places key)
-	KeyAttribute = "Key",                -- attribute: its key, unique in the house
-	Seats = "Seats",                     -- the ObjectValue naming the Folder of its seats (as Kit.Grills.Seats)
-	SeatList = "SeatList",               -- that Folder's name: one ObjectValue per Seat (as Kit.Grills.SeatList)
-}
 
 return Kit

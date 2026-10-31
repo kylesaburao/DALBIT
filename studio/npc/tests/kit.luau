@@ -404,6 +404,23 @@ test("the cart's stools are left to players (Kit.Npc.Unseated names its chunk)",
 	truthy(found, "no Kit.Npc.Unseated pattern matches Kit.Cart.Model")
 end)
 
+test("the cart's bartender covers the cart's bar lane from the cart's pickup; its stand-in errand is off", function()
+	local B, n = Kit.Food.Kitchen.Bar, 0
+	for _, e in N.Staff do
+		if e.post == "Cart" then
+			n += 1
+			eq(e.role, B.Role, e.name .. ": role")
+			eq(e.pickup, "Cart", e.name .. ": pickup")
+			truthy(e.zones and #e.zones == 1 and e.zones[1] == B.Prefix .. Kit.Cart.Place,
+				e.name .. ": zones are not { " .. B.Prefix .. Kit.Cart.Place .. " }")
+		end
+	end
+	eq(n, 1, "staff posted at the cart")
+	truthy(table.find(string.split(Kit.Food.Menu.BarPlaces, ","), Kit.Cart.Place) ~= nil,
+		"the cart's place has no bar (Kit.Food.Menu.BarPlaces)")
+	eq(N.Errands.CartDrinks.on, false, "CartDrinks is on")
+end)
+
 -- ---------------------------------------------------------------- garments
 test("every garment in HouseLookData's looks is a Garments kind with its colour entries in Kit.Npc.Garments", function()
 	local seen = {}
