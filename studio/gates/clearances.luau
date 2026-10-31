@@ -793,28 +793,46 @@ do
 	end
 end
 
--- Bar lounge: seat block backs (LOUNGE_SEAT_OFF + LOUNGE_SEAT_HALF out from a group's centre, up
--- to LOUNGE_SOFA_H) on a group's axis
+-- Bar lounge (brief 20): the horseshoe booths' backs (LOUNGE_BOOTH_R out from a booth's centre round its
+-- LOUNGE_BOOTH_WRAP; its opening, centred on its LOUNGE_BOOTH_OPEN, shows the table, LOUNGE_BOOTH_TABLE_R) along each
+-- column of booths (one x) between neighbours, and the booth north of column B2 to the cruciform's north end. The
+-- banquette is built in facets inside its arcs, so a probe off a facet corner reads a little more than the plan
 do
-	local G = P.LOUNGE_GROUPS
-	local back = P.LOUNGE_SEAT_OFF + P.LOUNGE_SEAT_HALF -- group centre to its seats' backs
-	-- the first group and its neighbours east (same row) and north (same column)
-	local g, east, north = G[1], G[2], G[3]
-	assert(east[2] == g[2] and north[1] == g[1], "bar-lounge groups 2 and 3 are not group 1's neighbours")
-	gap("bar lounge aisle: groups east-west", mid(g[1] + back, east[1] - back), g[2], zLow, "x",
-		num(east[1] - g[1] - 2 * back))
-	gap("bar lounge aisle: groups north-south", g[1], mid(g[2] + back, north[2] - back), zLow, "y",
-		num(north[2] - g[2] - 2 * back))
-	-- the group north of column B2 (on its north arm's line) <-> the cruciform's north end
-	local b2
-	for _, q in G do
-		if q[2] > P.CROSS[2] and math.abs(q[1] - P.CROSS[1]) < P.CROSS_ARM / 2 then
-			b2 = q
+	local G, O = P.LOUNGE_GROUPS, P.LOUNGE_BOOTH_OPEN
+	-- a booth's reach from its centre toward plan direction a (degrees): its back's, or its table's in the opening
+	local function reach(i, a)
+		local into = (a - O[i] + 180) % 360 - 180 -- a from the opening's middle, -180 to 180
+		return math.abs(into) < (360 - P.LOUNGE_BOOTH_WRAP) / 2 and P.LOUNGE_BOOTH_TABLE_R or P.LOUNGE_BOOTH_R
+	end
+	local neighbours = 0
+	for i, g in G do
+		-- the nearest booth north of g on its column
+		local j = nil
+		for k, q in G do
+			if q[1] == g[1] and q[2] > g[2] and (not j or q[2] < G[j][2]) then
+				j = k
+			end
+		end
+		if j then
+			local q = G[j]
+			local y0, y1 = g[2] + reach(i, 90), q[2] - reach(j, 270)
+			gap(string.format("bar lounge aisle: booths %d <-> %d north-south", i, j), g[1], mid(y0, y1), zLow, "y",
+				num(y1 - y0))
+			neighbours += 1
 		end
 	end
-	assert(b2, "no bar-lounge group north of column B2")
+	assert(neighbours > 0, "no two bar-lounge booths share a column")
+	-- the booth north of column B2 (on its north arm's line) <-> the cruciform's north end
+	local b2
+	for i, q in G do
+		if q[2] > P.CROSS[2] and math.abs(q[1] - P.CROSS[1]) < P.CROSS_ARM / 2 then
+			b2 = i
+		end
+	end
+	assert(b2, "no bar-lounge booth north of column B2")
 	local crossN = P.CROSS[2] + P.CROSS_SPAN / 2
-	gap("bar lounge group <-> column B2", b2[1], mid(crossN, b2[2] - back), zLow, "y", num(b2[2] - back - crossN))
+	local yb = G[b2][2] - reach(b2, 270)
+	gap("bar lounge booth <-> column B2", G[b2][1], mid(crossN, yb), zLow, "y", num(yb - crossN))
 end
 
 -- ECLIPSE (the VIP rail <-> the pit rail, 6.8 on plan, is the "VIP rail <-> pit rail" line above)

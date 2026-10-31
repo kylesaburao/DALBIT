@@ -694,7 +694,7 @@ local function standUp(r)
 		while not SeatGroups.clear(bench, npc.humanoid) and os.clock() < stop do
 			task.wait(C.Tick)
 		end
-		if SeatGroups.clear(bench, npc.humanoid) and NpcWalk.slide(npc, seat, bench.from) then
+		if SeatGroups.clear(bench, npc.humanoid) and NpcWalk.slide(npc, seat, bench.from, bench.path) then
 			seat = bench.from
 		end
 	end
@@ -737,7 +737,7 @@ local function takeSeat(r, seat, force, to)
 	local bench = SeatGroups.bench(seat, cfg, NpcWalk.approaches)
 	r.bench = bench
 	local first = if bench then bench.from else seat
-	local points = if bench then bench.points else NpcWalk.approaches(seat, cfg)
+	local points = if bench then bench.points else SeatGroups.approaches(seat, cfg, NpcWalk.approaches)
 	local at = nil
 	if not force then
 		for k = 1, math.min(#points, C.TargetTries) do
@@ -778,7 +778,7 @@ local function takeSeat(r, seat, force, to)
 	end
 	sitDown(npc, first)
 	task.wait(C.Tick)
-	if npc.humanoid.SeatPart == first and (not bench or NpcWalk.slide(npc, first, seat)) then
+	if npc.humanoid.SeatPart == first and (not bench or NpcWalk.slide(npc, first, seat, bench.path)) then
 		r.seat = seat
 		animate(npc)
 		return true
@@ -1897,7 +1897,8 @@ local function warm(now)
 					local seats = SeatGroups.seats(g.group)
 					for k, m in p.members do
 						local seat = seats[k]
-						local at = NpcWalk.approaches(seat, cfg)[1] or (seat.Position - Vector3.new(0, seat.Size.Y / 2, 0))
+						local at = SeatGroups.approaches(seat, cfg, NpcWalk.approaches)[1]
+							or (seat.Position - Vector3.new(0, seat.Size.Y / 2, 0))
 						m.enterAt = facing(at, seat.Position)
 						m.at = venue
 						m.seatTarget, m.forcedSeat = seat, seat

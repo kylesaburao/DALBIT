@@ -1560,12 +1560,6 @@ LOUNGE_BOOTH_FRONT_R = LOUNGE_BOOTH_TABLE_R + BANQUETTE_GAP   # table centre to 
 LOUNGE_BOOTH_SEAT_R = LOUNGE_BOOTH_FRONT_R + LOUNGE_BOOTH_SEAT / 2   # to each Seat part's centre (mid seat)
 LOUNGE_BOOTH_R = LOUNGE_BOOTH_FRONT_R + LOUNGE_BOOTH_SEAT + LOUNGE_BOOTH_BACK   # to the back's outer face: the
                                             # booth's footprint radius
-# The bar lounge's chair groups as the place builds them until brief 20's booth build replaces their readers
-# (Build/init.luau loungeSeats and the lounge props, gates/clearances.luau); the plan and its checks use the booths
-LOUNGE_SEAT_HALF = 1.3                      # bar-lounge seat half-width
-LOUNGE_LOW_HALF = 3                         # bar-lounge low table half-width
-LOUNGE_SEAT_OFF = LOUNGE_LOW_HALF + CLUB_CHAIR_GAP + LOUNGE_SEAT_HALF   # bar-lounge table centre to each seat's
-                                            # centre: a seat as close to its low table as a club chair to its table
 assert math.radians(LOUNGE_BOOTH_WRAP) * LOUNGE_BOOTH_SEAT_R >= LOUNGE_BOOTH_SEATS * SEAT_PITCH, \
     "the bar-lounge banquette is too short for its seats at a grill-table seat pitch"
 CLUB_COCKTAIL_R = 1.2                       # low round cocktail table in front of a banquette

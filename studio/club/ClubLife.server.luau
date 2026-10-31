@@ -561,7 +561,7 @@ local function goSit(npc)
 			npc.seat, npc.approach = seat, nil
 			local bench = SeatGroups.bench(seat, cfg, NpcWalk.approaches)
 			local first = if bench then bench.from else seat
-			local points = if bench then bench.points else NpcWalk.approaches(seat, cfg)
+			local points = if bench then bench.points else SeatGroups.approaches(seat, cfg, NpcWalk.approaches)
 			for k = 1, math.min(#points, C.TargetTries) do
 				local arrived, why = walkTo(npc, points[k], C.SitReach)
 				if arrived then
@@ -576,7 +576,7 @@ local function goSit(npc)
 			then
 				sitDown(npc, first)
 				task.wait(C.Tick)
-				if npc.humanoid.SeatPart == first and (not bench or NpcWalk.slide(npc, first, seat)) then
+				if npc.humanoid.SeatPart == first and (not bench or NpcWalk.slide(npc, first, seat, bench.path)) then
 					animate(npc)
 					return true
 				end
@@ -610,7 +610,7 @@ local function sit(npc, duration)
 	local seat = npc.seat
 	-- a bench seat is left the way it was taken: along the bench to its open end, when no one sits on the way
 	local bench = seat and npc.humanoid.SeatPart == seat and SeatGroups.bench(seat, cfg, NpcWalk.approaches)
-	if bench and SeatGroups.clear(bench, npc.humanoid) and NpcWalk.slide(npc, seat, bench.from) then
+	if bench and SeatGroups.clear(bench, npc.humanoid) and NpcWalk.slide(npc, seat, bench.from, bench.path) then
 		seat = bench.from
 	end
 	standUp(npc)
