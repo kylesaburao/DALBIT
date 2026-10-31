@@ -2693,7 +2693,10 @@ Doors           The Building's LiftDoor leaves (not structural: section
                 Door times SlideTime; Dwell open; someone in the doorway
                 (root outside the Cab: a rider at the cab's front edge
                 does not count) keeps them open and reopens closing ones,
-                at most ReopenLimit times a closing (5o-45). Each
+                at most ReopenLimit times a closing. A player may hold
+                them so; an NPC never past its party's boarding hold:
+                as it ends, a guest in the doorway is set onto its car
+                spot if aboard, else its lobby point (5o-45). Each
                 car's state carries DoorHeld (Kit.Lifts.HeldAttribute):
                 true while its doors are held open (an NPC party's hold,
                 a reserved car, a reopen, open past the dwell), false

@@ -179,6 +179,13 @@ test("front: the first row stands FrontStep in from the lobby wall's face, the n
 	near(east[1][1], 74.5, "east: 3.5 in from the face at 78")
 end)
 
+test("holdsDoor: a body in the doorway holds the doors unless its centre is in the cab", function()
+	eq(Lifts.holdsDoor(true, false), true, "in the doorway, centre outside the cab: holds them")
+	eq(Lifts.holdsDoor(true, true), false, "a rider at the front edge, its body over the door line: does not")
+	eq(Lifts.holdsDoor(false, false), false, "clear of the doorway (in the lobby)")
+	eq(Lifts.holdsDoor(false, true), false, "clear of the doorway (in the cab)")
+end)
+
 test("ride: about 4 s between adjacent floors, about 9 s for the rest, either way", function()
 	eq(Lifts.ride(CFG, "150", "151"), 4)
 	eq(Lifts.ride(CFG, "151", "150"), 4)
