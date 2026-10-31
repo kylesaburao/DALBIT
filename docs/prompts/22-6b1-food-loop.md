@@ -121,4 +121,29 @@ both rec; 6b2 goes to design1 in brief 23)
    studio/anim/out/Food (the user named the folder), merged to main as soon as they pass their
    offline import check, so the user uploads them in one pass early. 6b2's go in
    studio/anim/out/Celeb (brief 23).
+
+9. Food detail (the user, 2026-10-31, on the A2 captures: "Increase the detail"; the
+   director's specifics): every food model gets more parts and shape:
+   - meat: irregular cut outlines (not rectangles), a fat cap and layered fat seams on pork
+     belly, finer marbling flecks on beef, edges that curl as it cooks, grill-bar sear marks on
+     the cooked side, a glossy glaze on marinated cuts (galbi, bulgogi, MOONRISE CUT);
+   - banchan: real pieces (kimchi leaves and stems, bean-sprout strands, spinach with sesame,
+     radish cubes, fish cake strips, a potato salad mound), not flat discs;
+   - stew: tofu cubes, zucchini half-moons, scallion rings, a chili-oil sheen and a rim of
+     bubbles in the ttukbaegi, steam;
+   - drinks: the soju bottle with a cap, a label band and shoulders; the beer with a foam head
+     and condensation; glasses with a visible rim and base;
+   - plates, tray and tablet: rim profiles, the tray's walnut grain strips and brass corners.
+   Keep within the part cap (sum the per-table cost and report it). Recapture after the fixes.
+10. Lower-floor capacity (the user, 2026-10-31, rec: "Two trays a trip"): a server carries
+   up to two trays a trip when both go to tables in the same area; no new NPCs.
+11. Player priority (the director's call, keeping decisions 13 and 45): players' tickets always
+   go ahead of NPCs' (the visible jump holds); no PlayerLead softening. Starvation is handled by
+   item 10's capacity. Stop the evening simulation once item 10 is checked: it has answered its
+   question.
+12. A fourth lower-floor server (the user, 2026-10-31: "Add in the fourth lower-floor server",
+   after the full-load check left 6 of 217 NPC parties without food at 40 player tables): add a
+   fourth lower server to the staff roster (6a's look and uniform rules, the outfit look-check),
+   alongside item 10's two trays a trip. One check at full load that no NPC party hits the Wait
+   fallback, then stop.
 ```
