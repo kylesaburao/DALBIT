@@ -13,8 +13,8 @@
 -- the pavilion hold; the moon and the seal take MoonNight and SealNight; the halo is MoonNight over the paper at Halo;
 -- a seam is the paper darkened by Seam. Night rain (RainLevel, the sky's shower) dims them by RainDim and draws them
 -- RainSoft of the way to the paper at a full shower, and dims the spill with them. Then every night colour is times
--- NightScale (Neon's emissive calibration), the moon's times MoonScale and its halo's times HaloScale. The spill lights are tinted
--- with the night paper and run at their built Brightness times the wake.
+-- NightScale (Neon's emissive calibration), the moon's times MoonScale and its halo's times HaloScale. The spill
+-- lights are tinted with the night paper and run at their built Brightness times the wake.
 -- The garden's own lights (the Lights named in GardenLights anywhere in the Sky Garden outside this model) run at
 -- their built Brightness eased to GardenDim of it with the wake, so the ceiling leads; asleep, exactly their built
 -- Brightness. DayNight switches the same lights on and off (Enabled) and never sets their Brightness, so the two
