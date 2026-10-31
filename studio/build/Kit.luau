@@ -5720,9 +5720,9 @@ Kit.Streets = {
 -- paper included, is at least Step apart in Rec.601 luma ratio (b2's ruling); the palest lands on the palest wash
 -- R4 measured on Inwang jesaekdo. The other colours hold through the night unless their comment says otherwise.
 Kit.SkyArt = {
-	-- by day: an unlit ink painting on pale paper
-	Paper = rgb(226, 214, 190),     -- the ground: aged, sized hanji, warm but darker than cream (R4); the mist, the empty
-	                                -- space (여백) and the granite's lit faces
+	-- by day: an unlit ink painting on a pale panel (the user: "a digital art installation")
+	Paper = rgb(222, 225, 228),     -- the ground: the unlit panel's cool pale white; the mist, the empty space (여백) and
+	                                -- the granite's lit faces
 	K = rgb(30, 32, 42),            -- the ink: a cool pine-soot black, never pure black, so the darkest tile reads as
 	                                -- shadow, not a hole in the ceiling (R4)
 	Ink1 = 0.92,                    -- 焦墨, charred (R4's darkest): the layered near-black of the forests and the summit,
@@ -5735,21 +5735,23 @@ Kit.SkyArt = {
 	Ink5 = 0.32,                    -- 淸墨, clear: the hills' lit crests, the granite's shaded faces, the mist's inner fringe
 	Ink6 = 0.17,                    -- the palest wash: the granite's faces, the hills' ridge lines (Inwang: ridges pale),
 	                                -- the mist's outer fringe, the haze behind the far peaks
-	Indigo = rgb(169, 189, 200),    -- 쪽, pale indigo (담채): the far peaks behind the granite (R4); at night it keeps its
-	                                -- ratio to Paper, so on the warm night paper it stays a cool tint (R4)
+	Indigo = rgb(152, 176, 200),    -- 쪽, pale indigo (담채): the far peaks behind the granite (R4); at night it keeps its
+	                                -- ratio to Paper, so on the cool night panel it stays a distinct blue tint
 	Ochre = rgb(208, 171, 114),     -- 황토, a pale ochre wash (담채) on the lit slopes of a few earthen hills (R4)
 	Moon = rgb(238, 206, 128),      -- 달빛, the house's name: the moon in its own empty sky over the north peak's
 	                                -- shoulder, in sight of the deck, a pale gold disk
-	Halo = 0.4,                     -- the moon's faint halo ring: this share of the moon's gold over the paper, by day
+	Halo = 0.55,                    -- the moon's halo ring: this share of the moon's gold over the paper, by day
 	                                -- over Paper with Moon, at night over the drifting paper with MoonNight
 	Seal = rgb(165, 75, 60),        -- 낙관, the red seal: aged cinnabar, a dull brick red (R4)
 	Pavilion = rgb(149, 103, 72),   -- 자석, umber (R4): the pavilion's posts, the one warm touch in the foreground
-	-- at night (the user: a dimmer, warm-cream silk glow, lantern-like): the paper glows and drifts, small and warm, with
-	-- the sky clock, the ink reads as shadow over it; each key about four fifths as bright as a near-white glow
-	Dusk = rgb(204, 180, 140),      -- the paper after dusk: lantern cream (R4's hanji lantern, dimmed)
-	Deep = rgb(200, 188, 162),      -- deep night: a slightly paler moon-cream
-	Predawn = rgb(208, 174, 146),   -- before sunrise: lantern cream warmed with rose and ochre
-	MoonNight = rgb(255, 246, 206), -- the moon at night: warm gold, the brightest tile at every drift key after NightGain
+	-- at night (the user: "more white/bluish ... a digital art installation"): the paper glows as a backlit panel, a
+	-- cool white a touch bluer than Kit.Display.Led, drifting slightly with the sky clock; the ink reads as shadow over
+	-- it. Each key's brightest channel stays at or under 255 / NightGain, so NightGain never clips the tint
+	Dusk = rgb(188, 196, 204),      -- the panel after dusk: cool white with the blue hour's tint
+	Deep = rgb(180, 192, 204),      -- deep night: the bluest white
+	Predawn = rgb(192, 194, 204),   -- before sunrise: a near-neutral white, a touch of lavender
+	MoonNight = rgb(255, 250, 232), -- the moon at night: a white with the faintest warmth, the brightest tile at every
+	                                -- drift key after NightGain
 	SealNight = rgb(216, 60, 44),   -- the seal at night: a warm emissive red, like a small lantern (R4)
 	-- the tiles
 	Seam = 0.09,                    -- the panel seams: the current paper darkened by this share, day and night, so the
@@ -5761,8 +5763,8 @@ Kit.SkyArt = {
 	                                -- garden floor under bloom (R3, R4)
 	-- the night glow on each client (SkyCeilingGlow, phase 5g)
 	NightGain = 1.25,               -- the night paper's brightness: each drift key times this, each channel clamped at
-	                                -- 255, so the glow brightens in the same warm lantern cream (the user: about 25 %
-	                                -- brighter); the inks, the indigo, the halo and the seams follow the paper
+	                                -- 255 (the keys stay under it), so the glow brightens in the same cool white (the
+	                                -- user: about 25 % brighter); the inks, the indigo, the halo and the seams follow the paper
 	RampS = 120,                    -- seconds the ceiling takes to wake at dusk (from WakeAt) and to sleep at dawn: a
 	                                -- couple of minutes, eased, never a cut
 	Batch = 300,                    -- the most tiles recoloured in one frame: a role's sweep and the tiles streaming in
@@ -5774,7 +5776,7 @@ Kit.SkyArt = {
 	                                -- softer through the rain
 	NightScale = 0.5,               -- every night colour times this, the Neon emissive calibration (b2's Play run in
 	                                -- TestPlace2): Neon at the full colour blows the ceiling out to white; at 0.35 it is
-	                                -- too dim, at 0.7 too hot, and at 0.5 it reads as warm cream-gold silk with clear
+	                                -- too dim, at 0.7 too hot, and at 0.5 it reads as a luminous panel with clear
 	                                -- strokes. The ink kept matte (NightNeon) takes it too
 	MoonScale = 0.8,                -- the moon's night colour times this instead, so the moon stays the brightest thing
 	                                -- on the ceiling; its halo takes NightScale, so the disc stands out of its ring
@@ -5808,7 +5810,7 @@ Kit.Detail.SKY_TILE_T = 0.1
 -- carriers hang below the soffit, low enough that the floor, the deck and the guards lie well inside the Range.
 Kit.Detail.SKY_SPILL_REACH = 0.75
 -- The ceiling's soft colour spill (phase 5g; the user: "soft colour spill on the deck, pool and guards"): a few wide
--- spots straight down, warm and dim, no shadows; the client tints each with the night paper and runs it at
+-- spots straight down, dim, no shadows; the client tints each with the night paper and runs it at
 -- Brightness times the wake (0 by day). Range: the engine's most.
 Kit.Light.SkySpill = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 0.8, Range = 60, Angle = 120,
 	Shadows = false }

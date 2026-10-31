@@ -1169,6 +1169,14 @@ def check_tones():
         ok &= report(min(steps) >= ART["Step"] - 1e-9,
                      f"{key:8} ratios " + " ".join(f"{r:.3f}" for r in ratios) +
                      f"; least step {min(steps):.3f}")
+    # NightGain must not clip a key's tint: its brightest channel times NightGain stays at or under 255
+    for k in ("Dusk", "Deep", "Predawn"):
+        top = max(ART[k]) * ART["NightGain"]
+        ok &= report(top <= 255, f"{k.lower():8} unclipped: brightest channel times NightGain {top:.0f} <= 255")
+    # the moon stays the brightest tile at every key (Rec.601 luma, before the night scales)
+    moon = luma(ART["MoonNight"])
+    for key, paper in keys[1:]:
+        ok &= report(moon > luma(paper), f"{key:8} MoonNight luma {moon:.0f} over the paper's {luma(paper):.0f}")
     return ok
 
 
