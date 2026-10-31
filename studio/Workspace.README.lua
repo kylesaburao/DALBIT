@@ -1604,15 +1604,19 @@ like ECLIPSE LIFE's, not building geometry.
         Cooks, bartenders, the hall DJ and ECLIPSE's door staff keep
         their posts. Walks into or out of UMBRA and ECLIPSE hold their
         swing doors open (HoldOpen); a walk gives up only when truly
-        stuck (no path, or no progress for StuckTime), and one to a
-        standing place that gave up ends with a reset onto it, the reason
-        warned. A leaving party gathers in the lift lobby and calls a
+        stuck (no path, tried again at gaps doubling from BlockedTime,
+        or no progress, for StuckTime), and one to a standing place that
+        gave up ends with one reset onto it, the reason warned. A guest
+        whose body is lost (a reset that did not take, a dancer whose
+        walk back gives up again soon after a reset, a body off every
+        floor) is removed. A leaving party gathers in the lift lobby and calls a
         lift only once everyone is there; each guest steps to a spot in
         the car clear of anyone already inside, never set onto it. The
         doors wait on that step Kit.Lifts.BoardHold at most, and a
         rider's floor or close request ends the wait at once; then they
         close with whoever is aboard and the rest take the next car. Club
-        guests walk back to their spot as the dancers do. Looks repeat
+        guests walk back to their spot as the dancers do, at most once
+        every BlockedTime. Looks repeat
         past their pools: a guest takes the least-worn look, one not worn
         in its party's first venue when it can; staff past a uniform's
         looks wear one from another post or floor; the dancers keep the
