@@ -317,8 +317,9 @@ local any = setmetatable({}, {
 		return 0
 	end,
 })
+-- BuildRoot as it resolves here: this harness's DalbitContext has no parent, so its fallback, ServerStorage.DalbitBuild
 local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit, SkyGardenPlan = SkyGardenPlan,
-	StreetKit = StreetKit,
+	StreetKit = StreetKit, BuildRoot = services.ServerStorage.DalbitBuild,
 	Fitout = standIn({ FACING = any, SIDE_FACE = setmetatable({}, {
 		__index = function(_, k)
 			return enumProxy("Enum.NormalId." .. k)

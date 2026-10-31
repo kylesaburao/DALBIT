@@ -11,10 +11,10 @@
 -- lamp's head reaches that way, a bench's sitters and a front's street life look that way. Locks are the caller's:
 -- the grate is built into structural chunks, the rest into the district's furniture chunks.
 -- Mirror of studio/context/StreetKit.luau in the project folder.
-local SS = game:GetService("ServerStorage")
-local Kit = require(SS.DalbitBuild.Kit)
-local Fitout = require(SS.DalbitBuild.Build.Fitout)
-local Hall = require(SS.DalbitBuild.Build.Hall)
+local DalbitBuild = require(script.Parent.BuildRoot)
+local Kit = require(DalbitBuild.Kit)
+local Fitout = require(DalbitBuild.Build.Fitout)
+local Hall = require(DalbitBuild.Build.Hall)
 local Context = require(script.Parent.Context)
 local DP = require(script.Parent.DistrictPlan)
 

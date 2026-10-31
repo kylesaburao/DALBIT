@@ -10,9 +10,9 @@
 -- boxes' faces, the glow behind the shopfronts, the lobbies' glow and lights, the hall's ceiling glow and the canopy's
 -- strips are tagged lit all day (Kit.dayNight, Kit.Atmosphere.DayNight.allDay).
 -- Mirror of studio/context/Shophouse.luau in the project folder.
-local SS = game:GetService("ServerStorage")
-local Kit = require(SS.DalbitBuild.Kit)
-local BuildModules = SS.DalbitBuild.Build
+local DalbitBuild = require(script.Parent.BuildRoot)
+local Kit = require(DalbitBuild.Kit)
+local BuildModules = DalbitBuild.Build
 local Core = require(BuildModules.Core)
 local Walls = require(BuildModules.Walls)
 local Surfaces = require(BuildModules.Surfaces)

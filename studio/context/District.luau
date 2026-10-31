@@ -10,7 +10,8 @@
 -- furniture, lamps and lenses are not.
 -- Mirror of studio/context/District.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
-local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
+local DalbitBuild = require(script.Parent.BuildRoot)
+local Kit = require(DalbitBuild.Kit)
 local Context = require(script.Parent.Context)
 local DP = require(script.Parent.DistrictPlan)
 local StreetKit = require(script.Parent.StreetKit)
@@ -525,7 +526,7 @@ end
 -- at world heights (GZ + z). Fixed pieces (paving lines, inlays, benches, the totem, the pool's basin, ring and
 -- stones, the market's coping line) are structural; tents, tables, stools, props, lanterns, every lit glow and the
 -- ring's mirror image are not.
-local BM = game:GetService("ServerStorage").DalbitBuild.Build
+local BM = DalbitBuild.Build
 local Fitout = require(BM.Fitout)
 local Furniture = require(BM.Furniture)
 local Props = require(BM.Props)
