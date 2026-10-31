@@ -1,0 +1,481 @@
+-- The food loop on each client (phase 6b1, decisions 2, 5, 6, 8, 9, 22, e; brief 22 A1 and A6): the meat's colour as it
+-- cooks, the grill's smoke and sizzle, the player's clicks and keys, their gestures, and the toast's cue and clink.
+-- Every value is Kit.Food.Eat's, published by ServerScriptService.DalbitFood.Eat on the Configuration
+-- ReplicatedStorage.DalbitFood.Eat (Kit.Food.Grill as its GrillJson); the ramp is ReplicatedStorage.DalbitFood.Tones
+-- (FoodTone.fromAttributes). It makes no screen text.
+-- Colour. Every frame, each piece Model under Workspace.DalbitFood/Grills/<GrillKey> within ColourRange of the camera
+-- decodes its attributes (Grill.decode) and recolours its parts by their FoodSide (1 or 2) and FoodRole with
+-- FoodTone.part at that side's stage (Grill.stage, on the server's clock), in its meat class (the piece's
+-- MeatClassAttribute; the ramp's first class where it has none). The server places and turns the pieces; this only
+-- colours them.
+-- Smoke and sizzle (client-local). For a grill with pieces near the camera, its table's Smoke ParticleEmitter (tagged
+-- SmokeTag, run by the Ambient motion script, which sets its Rate only as it switches it on) runs at SmokeRate x
+-- (1 + SmokeLift x Grill.smoke) and the table's sizzle fader (its SizzleRef ObjectValue) at SizzleSeated x
+-- (1 + SizzleLift x Grill.sizzle); when its last piece goes both are put back (the fader at SizzleSeated while anyone
+-- sits at the table, SizzleRest otherwise, as SeatResponse sets it). A grill with no emitter or fader is skipped.
+-- Clicks (Interact.click): a mouse click or a tap on the world, seated at a table and within Reach: a raw meat plate
+-- places a piece (Grill "place"), a piece on the grill flips it, or takes it to the player's plate once both sides are
+-- done or it has burnt ("flip", "take"); with an empty hand food on the table (a dish, a taken piece) is picked up with
+-- chopsticks, a glass or a bottle is picked up (Act "pick"). Holding food or a glass, a click bites or sips; holding a
+-- bottle, a click on another diner's glass pours. ToastModifier held with a glass in hand, a click starts the toast;
+-- ToastKey does too; DropKey puts the held item back. The server checks every act; the gesture (Grill, Eat, Drink,
+-- Pour) plays at once on the player's own Animator, seated or not, at AnimPriority, once.
+-- The toast. ToastCue (cueServerTime, centre, members, { anim, clink }): at the cue a player among the members plays
+-- the Toast, and every client sounds the clink at the centre (an AudioPlayer wired to an AudioEmitter on a carrier part
+-- of its own, rolling off as a table's sizzle, kept Clink_life seconds).
+-- Script (RunContext Client) at ReplicatedStorage.DalbitFood.FoodClient. Mirror of
+-- studio/services/ReplicatedStorage/DalbitFood/FoodClient.client.luau in the project folder.
+local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local folder = script.Parent
+local config = folder:WaitForChild("Eat") -- Kit.Food.Eat.ConfigName
+local tonesConfig = folder:WaitForChild("Tones") -- FoodModels.publishTones
+local Grill = require(folder:WaitForChild("Grill"))
+local FoodTone = require(folder:WaitForChild("FoodTone"))
+local Interact = require(folder:WaitForChild("Interact"))
+
+local function cfg(name: string): any
+	return config:GetAttribute(name)
+end
+
+local remotes = folder:WaitForChild(cfg("RemotesName"))
+local actRemote = remotes:WaitForChild(cfg("RemoteAct")) :: RemoteEvent
+local grillRemote = remotes:WaitForChild(cfg("RemoteGrill")) :: RemoteEvent
+local toastCue = remotes:WaitForChild(cfg("RemoteToastCue")) :: RemoteEvent
+
+local grillCfg = HttpService:JSONDecode(cfg("GrillJson"))
+local tones = FoodTone.fromAttributes(tonesConfig:GetAttributes())
+tonesConfig.AttributeChanged:Connect(function()
+	tones = FoodTone.fromAttributes(tonesConfig:GetAttributes())
+end)
+
+local SIDE, ROLE, MEAT_CLASS = cfg("SideAttribute"), cfg("RoleAttribute"), cfg("MeatClassAttribute")
+local KIND, HELD_KIND, HELD_NAME = cfg("KindAttribute"), cfg("HeldKindAttribute"), cfg("HeldName")
+local PIECE_ID, FROZEN = Grill.ATTR.Id, Grill.ATTR.Frozen
+local REACH, CLICK_RANGE, COLOUR_RANGE = cfg("Reach"), cfg("ClickRange"), cfg("ColourRange")
+
+local function foodFolder(name: string): Instance?
+	local f = workspace:FindFirstChild(cfg("WorkspaceFolder"))
+	return f and f:FindFirstChild(name)
+end
+
+-- the ramp's first class by name: a piece without a meat class still cooks visibly
+local function defaultClass(): string?
+	local names = {}
+	for name in tones.Classes do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	return names[1]
+end
+
+-- ---------------------------------------------------------------- colour
+
+local materials: { [string]: Enum.Material } = {}
+local function material(name: string): Enum.Material
+	local m = materials[name]
+	if not m then
+		m = (Enum.Material :: any)[name]
+		materials[name] = m
+	end
+	return m
+end
+
+-- a piece's coloured parts { part, side, role }, rebuilt when its parts change
+type Coloured = { part: BasePart, side: number, role: string }
+local partsOf: { [Instance]: { Coloured } } = setmetatable({}, { __mode = "k" }) :: any
+local watched: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local function colouredParts(model: Model): { Coloured }
+	local list = partsOf[model]
+	if list then
+		return list
+	end
+	list = {}
+	for _, d in model:GetDescendants() do
+		local side = d:GetAttribute(SIDE)
+		if d:IsA("BasePart") and side then
+			table.insert(list, { part = d, side = side, role = d:GetAttribute(ROLE) or "tone" })
+		end
+	end
+	partsOf[model] = list
+	if not watched[model] then
+		watched[model] = true
+		local function stale()
+			partsOf[model] = nil
+		end
+		model.DescendantAdded:Connect(stale)
+		model.DescendantRemoving:Connect(stale)
+	end
+	return list
+end
+
+local function colour(model: Model, piece, now: number)
+	local class = model:GetAttribute(MEAT_CLASS)
+	if not (class and tones.Classes[class]) then
+		class = defaultClass()
+	end
+	if not class then
+		return
+	end
+	local stage, fraction = {}, {}
+	for side = 1, 2 do
+		stage[side], fraction[side] = Grill.stage(piece, side, now, grillCfg)
+	end
+	for _, c in colouredParts(model) do
+		local s = stage[c.side]
+		if s then
+			local colour3, materialName, transparency = FoodTone.part(tones, class, c.role, s, fraction[c.side])
+			c.part.Color = colour3
+			if materialName then
+				c.part.Material = material(materialName)
+			end
+			if transparency then
+				c.part.Transparency = transparency
+			end
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- smoke and sizzle
+
+local SMOKE_RATE, SMOKE_LIFT, SMOKE_TAG = cfg("SmokeRate"), cfg("SmokeLift"), cfg("SmokeTag")
+local SIZZLE_LIFT, SIZZLE_SEATED, SIZZLE_REST = cfg("SizzleLift"), cfg("SizzleSeated"), cfg("SizzleRest")
+local GRILL_TAG, GRILL_KEY, SIZZLE_REF = cfg("GrillTag"), cfg("GrillKeyAttribute"), cfg("SizzleRef")
+
+-- a grill's table: its Part (tagged GrillTag), the table Model (the nearest ancestor naming a sizzle fader, else the
+-- nearest Model), its smoke emitters, its fader and its seats; found again when its Part leaves (streaming)
+type Fixture = { part: BasePart, emitters: { ParticleEmitter }, fader: Instance?, seats: { Seat }, overridden: boolean }
+local fixtures: { [string]: Fixture } = {}
+
+local function fixtureOf(key: string): Fixture?
+	local f = fixtures[key]
+	if f and f.part.Parent then
+		return f
+	end
+	fixtures[key] = nil
+	for _, part in CollectionService:GetTagged(GRILL_TAG) do
+		if part:GetAttribute(GRILL_KEY) == key and part:IsA("BasePart") then
+			local model = part:FindFirstAncestorWhichIsA("Model")
+			local node = model
+			while node and not node:FindFirstChild(SIZZLE_REF) do
+				node = node:FindFirstAncestorWhichIsA("Model")
+			end
+			model = node or model
+			if not model then
+				return nil
+			end
+			local emitters, seats = {}, {}
+			for _, d in model:GetDescendants() do
+				if d:IsA("ParticleEmitter") and d:HasTag(SMOKE_TAG) then
+					table.insert(emitters, d)
+				elseif d:IsA("Seat") then
+					table.insert(seats, d)
+				end
+			end
+			local ref = model:FindFirstChild(SIZZLE_REF)
+			f = {
+				part = part,
+				emitters = emitters,
+				fader = ref and ref:IsA("ObjectValue") and ref.Value or nil,
+				seats = seats,
+				overridden = false,
+			}
+			fixtures[key] = f
+			return f
+		end
+	end
+	return nil
+end
+
+local function occupied(seats: { Seat }): boolean
+	for _, s in seats do
+		if s.Occupant then
+			return true
+		end
+	end
+	return false
+end
+
+local function smokeAndSizzle(key: string, pieces, near: boolean, now: number)
+	local f = fixtures[key]
+	if near and #pieces > 0 then
+		f = fixtureOf(key)
+		if not f then
+			return
+		end
+		local smoke = Grill.smoke(pieces, now, grillCfg)
+		local sizzle = Grill.sizzle(pieces, now, grillCfg)
+		for _, e in f.emitters do
+			e.Rate = SMOKE_RATE * (1 + SMOKE_LIFT * smoke)
+		end
+		if f.fader then
+			(f.fader :: any).Volume = SIZZLE_SEATED * (1 + SIZZLE_LIFT * sizzle)
+		end
+		f.overridden = true
+	elseif f and f.overridden then
+		for _, e in f.emitters do
+			e.Rate = SMOKE_RATE
+		end
+		if f.fader then
+			(f.fader :: any).Volume = if occupied(f.seats) then SIZZLE_SEATED else SIZZLE_REST
+		end
+		f.overridden = false
+	end
+end
+
+RunService.RenderStepped:Connect(function()
+	local grills = foodFolder(cfg("GrillsFolder"))
+	local camera = workspace.CurrentCamera
+	if not grills or not camera then
+		return
+	end
+	local eye = camera.CFrame.Position
+	local now = workspace:GetServerTimeNow()
+	local seen = {}
+	for _, grill in grills:GetChildren() do
+		-- only the pieces near the camera are decoded: they colour, and their grill smokes and sizzles by them
+		local pieces, near = {}, false
+		for _, m in grill:GetChildren() do
+			if m:IsA("Model") and m:GetAttribute(PIECE_ID) ~= nil
+				and (m:GetPivot().Position - eye).Magnitude <= COLOUR_RANGE then
+				local piece = Grill.decode(m:GetAttributes())
+				if piece then
+					table.insert(pieces, piece)
+					near = true
+					colour(m, piece, now)
+				end
+			end
+		end
+		seen[grill.Name] = true
+		smokeAndSizzle(grill.Name, pieces, near, now)
+	end
+	-- a grill whose folder went: back to rest
+	for key, f in fixtures do
+		if not seen[key] and f.overridden then
+			smokeAndSizzle(key, {}, false, now)
+		end
+	end
+end)
+
+-- ---------------------------------------------------------------- gestures
+
+local FADE, PRIORITY = cfg("AnimFade"), Enum.AnimationPriority[cfg("AnimPriority")]
+local tracks: { [number]: AnimationTrack } = {}
+local animator: Animator? = nil
+
+local function playId(id: number?)
+	local loader = animator
+	if not id or id == 0 or not loader then
+		return
+	end
+	local track = tracks[id]
+	if not track then
+		local animation = Instance.new("Animation")
+		animation.AnimationId = "rbxassetid://" .. id
+		local ok, loaded = pcall(loader.LoadAnimation, loader, animation)
+		if not ok or animator ~= loader then
+			return
+		end
+		track = loaded
+		track.Priority = PRIORITY
+		track.Looped = false
+		tracks[id] = track
+	end
+	track:Play(FADE)
+end
+
+local function playAct(act: string)
+	playId(cfg("Anim_" .. act))
+end
+
+local function bind(character: Model)
+	table.clear(tracks)
+	animator = nil
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	animator = humanoid:WaitForChild("Animator") :: Animator
+end
+player.CharacterAdded:Connect(bind)
+player.CharacterRemoving:Connect(function()
+	table.clear(tracks)
+	animator = nil
+end)
+if player.Character then
+	task.spawn(bind, player.Character)
+end
+
+-- ---------------------------------------------------------------- clicks and keys
+
+local gaps = {}
+for _, act in Interact.ACTS do
+	gaps[act] = cfg("Gaps_" .. act)
+end
+gaps.grill = cfg("Gaps_grill")
+local limiter = Interact.limiter(gaps)
+
+local function held(): string?
+	local character = player.Character
+	return character and character:GetAttribute(HELD_KIND)
+end
+
+local function rootOf(character: Model?): BasePart?
+	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+-- what a part under the pointer belongs to: the target Interact.click reads
+local function classify(part: Instance, now: number)
+	local grills, tables = foodFolder(cfg("GrillsFolder")), foodFolder(cfg("TablesFolder"))
+	local item, key, root, holder = nil, nil, nil, nil
+	local node: Instance? = part
+	while node and node ~= workspace do
+		if item == nil and node:IsA("Model") and (node:GetAttribute(KIND) ~= nil or node:GetAttribute(PIECE_ID) ~= nil) then
+			item = node
+		end
+		local parent = node.Parent
+		if parent and (parent == grills or parent == tables) then
+			key, root = node.Name, parent
+			break
+		end
+		if node:IsA("Model") and node.Name == HELD_NAME and parent and parent:FindFirstChildOfClass("Humanoid") then
+			holder = parent
+			item = item or node
+			break
+		end
+		node = parent
+	end
+	if not item then
+		return nil
+	end
+	local target = { model = item, key = key, ownHeld = holder ~= nil and holder == player.Character }
+	local kind = item:GetAttribute(KIND)
+	if item:GetAttribute(PIECE_ID) ~= nil then
+		if root == grills and item:GetAttribute(FROZEN) ~= true then
+			local piece = Grill.decode(item:GetAttributes())
+			target.kind = "piece"
+			target.pieceId = item:GetAttribute(PIECE_ID)
+			target.pieceState = piece and Grill.state(piece, now, grillCfg)
+		else
+			target.kind = "food" -- a taken piece on a plate
+		end
+	elseif kind == "Meat" then
+		target.kind = "meat"
+	elseif kind == "Glass" then
+		target.kind = "glass"
+	elseif kind == "Bottle" then
+		target.kind = "bottle"
+	elseif kind ~= nil then
+		target.kind = "food"
+	end
+	return target
+end
+
+local MODIFIER = Enum.KeyCode[cfg("ToastModifier")]
+
+local function send(intent)
+	local gap = if intent.remote == "Grill" then "grill" else intent.args[1]
+	if not limiter.allow(player, gap, os.clock()) then
+		return
+	end
+	local remote = if intent.remote == "Grill" then grillRemote else actRemote
+	remote:FireServer(table.unpack(intent.args))
+	if intent.anim then
+		playAct(intent.anim)
+	end
+end
+
+local function click(position: Vector2 | Vector3)
+	local character = player.Character
+	local camera = workspace.CurrentCamera
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not camera or not humanoid then
+		return
+	end
+	local ray = camera:ScreenPointToRay(position.X, position.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	local result = workspace:Raycast(ray.Origin, ray.Direction * CLICK_RANGE, params)
+	local now = workspace:GetServerTimeNow()
+	local target = result and classify(result.Instance, now)
+	local root = rootOf(character)
+	local near = target ~= nil and root ~= nil and (target.model:GetPivot().Position - root.Position).Magnitude <= REACH
+	local intent = Interact.click({
+		seated = humanoid.SeatPart ~= nil,
+		near = near,
+		held = held(),
+		modifier = UserInputService:IsKeyDown(MODIFIER),
+	}, target, nil)
+	if intent then
+		send(intent)
+	end
+end
+
+local DROP, TOAST = Enum.KeyCode[cfg("DropKey")], Enum.KeyCode[cfg("ToastKey")]
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		click(input.Position)
+	elseif input.KeyCode == DROP and held() ~= nil then
+		send({ remote = "Act", args = { "drop" } })
+	elseif input.KeyCode == TOAST and held() == "Glass" then
+		send({ remote = "Act", args = { "toast" } })
+	end
+end)
+-- a tap (not a drag of the camera or the thumbstick) is a click
+UserInputService.TouchTap:Connect(function(positions, processed)
+	if not processed and positions[1] then
+		click(positions[1])
+	end
+end)
+
+-- ---------------------------------------------------------------- the toast's cue and clink
+
+local function clinkAt(centre: Vector3, id: number?)
+	if not id or id == 0 then
+		return nil
+	end
+	local carrier = Instance.new("Part")
+	carrier.Name = "ToastClink"
+	carrier.Anchored = true
+	carrier.CanCollide, carrier.CanTouch, carrier.CanQuery = false, false, false
+	carrier.Transparency = 1
+	carrier.Size = Vector3.one * cfg("ClinkCarrier")
+	carrier.CFrame = CFrame.new(centre)
+	local emitter = Instance.new("AudioEmitter")
+	emitter.DistanceAttenuationMode = (Enum.DistanceAttenuationMode :: any)[cfg("ClinkMode")]
+	emitter.DistanceAttenuationBounds = NumberRange.new(cfg("ClinkNear"), cfg("ClinkFar"))
+	emitter.Parent = carrier
+	local sound = Instance.new("AudioPlayer")
+	sound.Asset = "rbxassetid://" .. id
+	sound.Volume = cfg("Clink_volume")
+	sound.Parent = carrier
+	local wire = Instance.new("Wire")
+	wire.SourceInstance, wire.TargetInstance = sound, emitter
+	wire.Parent = carrier
+	carrier.Parent = workspace
+	task.delay(cfg("Clink_life"), function()
+		carrier:Destroy()
+	end)
+	return sound
+end
+
+toastCue.OnClientEvent:Connect(function(cue: number, centre: Vector3, members: { Model }, extra)
+	extra = extra or {}
+	local mine = table.find(members, player.Character) ~= nil
+	-- the carrier is made now, ahead of the cue, so the clink's asset has loaded when it plays
+	local sound = clinkAt(centre, extra.clink or cfg("Clink_id"))
+	task.delay(math.max(0, cue - workspace:GetServerTimeNow()), function()
+		if mine then
+			playId(extra.anim or cfg("Anim_toast"))
+		end
+		if sound and sound.Parent then
+			sound:Play()
+		end
+	end)
+end)

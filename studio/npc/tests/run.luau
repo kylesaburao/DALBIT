@@ -5,6 +5,7 @@
 -- are the tests' own (not Kit's), so the expectations don't move when Kit is tuned.
 local Machine = require("../Machine")
 local Service = require("../Service")
+local Kitchen = require("../Kitchen")
 local Seating = require("../Seating")
 local Population = require("../Population")
 local Claims = require("../Claims")
@@ -78,10 +79,14 @@ local CFG = {
 	GreetWait = 5,
 	SeekTries = 3,
 	OrderWait = 40,
-	FoodWait = 45,
+	FoodWait = 300,
 	PayWait = 40,
 	ActivityGap = { 4, 8 },
-	ActTime = { Order = 6, Serve = 3, Bill = 4, Visit = 5 },
+	ActTime = { Order = 6, Carry = 3, Bill = 4, Visit = 5, Lift = 4 },
+	JobRoles = {
+		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true }, Carry = { Server = true },
+		Cook = { Cook = true }, Plate = { Pass = true }, Lift = { Pass = true, Server = true },
+	},
 	GreetTime = 3,
 	Venues = {
 		Hwa = { host = true, order = true, stay = { 300, 600 } },
@@ -111,6 +116,31 @@ local CFG = {
 	ClubberShare = 1 / 3,
 }
 
+-- the tests' own kitchen (Kit.Food.Kitchen's shape): a cook of 20 to 40 s, the pass 3 to 8 s, a lift ride of 9 s to the
+-- lower floor, three orders to a table
+local KCFG = {
+	Zone = "Kitchen",
+	OpenOrders = 3,
+	Classes = {
+		Drink = { plate = 3 },
+		Banchan = { plate = 5 },
+		Plate = { cook = 45, plate = 6 },
+		Stew = { cook = 70, plate = 7 },
+		MeatSet = { cook = 35, plate = 8 },
+	},
+	LiftRide = { Lower = 9 },
+	LiftMargin = 9,
+	CarryTrays = 2,
+	Slots = { Cook = 4, Pass = 2 },
+	PartyOrder = {
+		Drink = { chance = 1, perGuest = 1 },
+		Banchan = { chance = 1, perGuest = 0.5 },
+		MeatSet = { chance = 1, perGuest = 0.5 },
+		Plate = { chance = 0.5, perGuest = 0.25 },
+		Stew = { chance = 0.4, perGuest = 0.25 },
+	},
+}
+
 local RNG = rngOf(7)
 
 -- ---------------------------------------------------------------- Machine
@@ -126,8 +156,11 @@ test("Machine: HWA party runs arrive, greet, seat, order, eat, pay, leave", func
 	Machine.handle(p, "Arrived", 10, CFG, RNG)
 	eq(p.state, "Order")
 	truthy(Machine.seated(p), "seated in Order")
-	Machine.handle(p, "Served", 15, CFG, RNG)
+	eq(Machine.handle(p, "Served", 12, CFG, RNG), false, "Served means nothing while the order is being taken")
+	eq(p.state, "Order")
+	Machine.handle(p, "OrderTaken", 15, CFG, RNG)
 	eq(p.state, "Wait")
+	eq(Machine.handle(p, "OrderTaken", 20, CFG, RNG), false, "OrderTaken means nothing once the order is in")
 	Machine.handle(p, "Served", 30, CFG, RNG)
 	eq(p.state, "Stay")
 	truthy(p.deadline >= 30 + 300 and p.deadline <= 30 + 600, "stay within the venue's range")
@@ -156,13 +189,40 @@ test("Machine: timers stand in for a server that never comes", function()
 	eq(p.state, "Leave")
 end)
 
+test("Machine: Order ends on OrderTaken, Wait on Served; a party in Wait never sticks", function()
+	local p = Machine.new(1, 2, { "Hwa" }, 0, CFG)
+	for _, e in { "Arrived", "Greeted", "Found", "Arrived" } do
+		Machine.handle(p, e, 0, CFG, RNG)
+	end
+	eq(p.state, "Order")
+	eq(p.deadline, CFG.OrderWait)
+	Machine.handle(p, "OrderTaken", 10, CFG, RNG)
+	eq(p.state, "Wait")
+	eq(p.deadline, 10 + CFG.FoodWait, "Wait runs on the fallback timer from the order")
+	eq(Machine.tick(p, 10 + CFG.FoodWait - 0.1, CFG, RNG), false, "not before it")
+	-- the food came late but the fallback fired: a Served that arrives in Stay is harmless
+	Machine.tick(p, 10 + CFG.FoodWait, CFG, RNG)
+	eq(p.state, "Stay")
+	eq(Machine.handle(p, "Served", 400, CFG, RNG), false, "a late Served is ignored")
+	-- the order timer enters Wait too (no OrderTaken): the caller orders on entering Wait
+	local q = Machine.new(2, 2, { "Hwa" }, 0, CFG)
+	for _, e in { "Arrived", "Greeted", "Found", "Arrived" } do
+		Machine.handle(q, e, 0, CFG, RNG)
+	end
+	Machine.tick(q, CFG.OrderWait, CFG, RNG)
+	eq(q.state, "Wait")
+	-- leaving early from Wait pays first
+	Machine.handle(q, "Leave", 50, CFG, RNG)
+	eq(q.state, "Pay")
+end)
+
 test("Machine: itinerary moves on to the next venue; no host, no order in the club", function()
 	local p = Machine.new(1, 3, { "Hwa", "Eclipse" }, 0, CFG)
 	Machine.handle(p, "Arrived", 0, CFG, RNG)
 	Machine.handle(p, "Greeted", 0, CFG, RNG)
 	Machine.handle(p, "Found", 0, CFG, RNG)
 	Machine.handle(p, "Arrived", 0, CFG, RNG)
-	Machine.handle(p, "Served", 0, CFG, RNG)
+	Machine.handle(p, "OrderTaken", 0, CFG, RNG)
 	Machine.handle(p, "Served", 0, CFG, RNG)
 	Machine.tick(p, p.deadline, CFG, RNG)
 	Machine.handle(p, "Billed", p.since, CFG, RNG)
@@ -203,7 +263,7 @@ test("Machine: early leave pays first when seated, skips the rest of the itinera
 	Machine.handle(p, "Greeted", 0, CFG, RNG)
 	Machine.handle(p, "Found", 0, CFG, RNG)
 	Machine.handle(p, "Arrived", 0, CFG, RNG)
-	Machine.handle(p, "Served", 0, CFG, RNG)
+	Machine.handle(p, "OrderTaken", 0, CFG, RNG)
 	Machine.handle(p, "Served", 0, CFG, RNG)
 	truthy(Machine.handle(p, "Leave", 50, CFG, RNG), "leave handled")
 	eq(p.state, "Pay", "pays before going")
@@ -277,12 +337,13 @@ test("Service: oldest job in the server's zones, one per party, finish sends the
 	local q = Service.new()
 	Service.post(q, "Order", 1, "Dining", 10)
 	Service.post(q, "Bill", 2, "Rooms", 5)
-	Service.post(q, "Serve", 3, "Dining", 12)
+	Service.post(q, "Visit", 3, "Dining", 12)
 	local job = Service.take(q, "s1", { Dining = true }, 20)
 	eq(job and job.party, 1, "oldest in Dining")
 	eq(Service.take(q, "s2", { Dining = true }, 20).party, 3, "the next open one")
 	eq(Service.take(q, "s3", { Dining = true }, 20), nil, "none left in Dining")
-	eq(Service.finish(q, job), "Served")
+	eq(Service.finish(q, job), "OrderTaken")
+	eq(job.done, true, "a finished job is marked done")
 	eq(Service.finish(q, job), nil, "finishing twice does nothing")
 	Service.post(q, "Bill", 2, "Rooms", 30)
 	eq(#Service.open(q, { Rooms = true }), 1, "a new job replaces the party's old one")
@@ -299,7 +360,7 @@ test("Service: give back and drop", function()
 	eq(Service.finish(q, job), nil, "a dropped job sends nothing")
 	eq(#q.jobs, 0)
 	eq(Service.JOB.Order, "Order")
-	eq(Service.JOB.Wait, "Serve")
+	eq(Service.JOB.Wait, nil, "Wait raises no job of its own: the food is the tickets'")
 	eq(Service.JOB.Pay, "Bill")
 end)
 
@@ -315,6 +376,68 @@ test("Service: a player's visit is served like an order and sends no event", fun
 	eq(s.state, "Returning")
 	eq(#q.jobs, 0, "the visit is done")
 	eq(pcall(Service.post, q, "Dance", 1, "Dining", 0), false, "unknown kinds are refused")
+end)
+
+test("Service: a ticket's jobs are its own: a party's state change leaves them, drop by ticket takes them", function()
+	local q = Service.new()
+	local a = Service.post(q, "Cook", "p1", "Kitchen", 0, { ticket = 1 })
+	local b = Service.post(q, "Cook", "p1", "Kitchen", 1, { ticket = 2 })
+	Service.post(q, "Order", "p1", "Dining", 2)
+	eq(#q.jobs, 3, "one party, three jobs: two tickets' and its own")
+	Service.drop(q, "p1")
+	eq(#q.jobs, 2, "drop takes the party's own jobs only")
+	Service.post(q, "Cook", "p1", "Kitchen", 3, { ticket = 1 })
+	eq(#q.jobs, 2, "a ticket's new job replaces its old one")
+	truthy(table.find(q.jobs, a) == nil and table.find(q.jobs, b) ~= nil, "ticket 2's job stays")
+	Service.dropTicket(q, 2)
+	eq(#q.jobs, 1)
+	eq(pcall(Service.post, q, "Cook", "p1", "Kitchen", 0), false, "a ticket's kind needs its ticket")
+	eq(pcall(Service.post, q, "Order", "p1", "Dining", 0, { ticket = 5 }), false, "a party's kind has no ticket")
+end)
+
+test("Service: what a role may take; takeAs passes over the rest", function()
+	local q = Service.new()
+	Service.post(q, "Order", 1, "Z", 0)
+	Service.post(q, "Cook", 2, "Z", 1, { ticket = 1 })
+	Service.post(q, "Plate", 3, "Z", 2, { ticket = 2 })
+	Service.post(q, "Lift", 4, "Z", 3, { ticket = 3 })
+	Service.post(q, "Carry", 5, "Z", 4, { ticket = 4 })
+	local zones = { Z = true }
+	truthy(Service.mayTake("Cook", "Cook", CFG) and not Service.mayTake("Server", "Cook", CFG), "cooks cook")
+	truthy(Service.mayTake("Pass", "Plate", CFG) and Service.mayTake("Pass", "Lift", CFG), "the pass plates and loads")
+	truthy(not Service.mayTake("Pass", "Carry", CFG) and not Service.mayTake("Nobody", "Order", CFG), "no more")
+	eq(Service.takeAs(q, "cook", "Cook", zones, 10, CFG).kind, "Cook")
+	eq(Service.takeAs(q, "cook", "Cook", zones, 10, CFG), nil, "no second job for a cook")
+	eq(Service.takeAs(q, "pass", "Pass", zones, 10, CFG).kind, "Plate", "the pass's oldest")
+	eq(Service.takeAs(q, "pass2", "Pass", zones, 10, CFG).kind, "Lift")
+	eq(Service.takeAs(q, "srv", "Server", zones, 10, CFG).kind, "Order", "a server's oldest")
+	eq(Service.takeAs(q, "srv2", "Server", zones, 10, CFG).kind, "Carry")
+	-- a taker is any key, a player's too
+	local q2 = Service.new()
+	Service.post(q2, "Plate", "t", "Z", 0, { ticket = 1 })
+	eq(Service.takeAs(q2, { player = "Kyle" }, "Pass", zones, 0, CFG).staff.player, "Kyle")
+end)
+
+test("Service: a higher priority is taken first, then the oldest", function()
+	local q = Service.new()
+	Service.post(q, "Cook", "npc1", "K", 0, { ticket = 1 })
+	Service.post(q, "Cook", "npc2", "K", 1, { ticket = 2 })
+	Service.post(q, "Cook", "player", "K", 5, { ticket = 3, priority = 1 })
+	Service.post(q, "Cook", "player2", "K", 6, { ticket = 4, priority = 1 })
+	local zones = { K = true }
+	eq(Service.take(q, "a", zones, 10).party, "player", "the player's, though posted later")
+	eq(Service.take(q, "b", zones, 10).party, "player2", "players among themselves oldest first")
+	eq(Service.take(q, "c", zones, 10).party, "npc1")
+	eq(Service.take(q, "d", zones, 10).party, "npc2")
+end)
+
+test("Service: a job given back is open again for a taker of its role", function()
+	local q = Service.new()
+	local job = Service.post(q, "Carry", "p", "Dining", 0, { ticket = 1 })
+	eq(Service.takeAs(q, "a", "Server", { Dining = true }, 1, CFG), job)
+	Service.giveBack(q, "a")
+	eq(job.staff, nil)
+	eq(Service.takeAs(q, "b", "Server", { Dining = true }, 2, CFG), job)
 end)
 
 -- ---------------------------------------------------------------- Seating
@@ -620,18 +743,18 @@ test("Staff: a server takes an order, acts, finishes, returns", function()
 	eq(Staff.update(s, q, 15.9, CFG), nil, "still taking the order")
 	local done = Staff.update(s, q, 16, CFG)
 	eq(done and done.party, 7, "finished the party's job")
-	eq(done.event, "Served")
+	eq(done.event, "OrderTaken")
 	eq(s.state, "Returning")
 	eq(Staff.goal(s), "Post")
 	Staff.handle(s, "Arrived", 20, q, CFG)
 	eq(s.state, "AtPost")
 end)
 
-test("Staff: a serve goes by the pickup; a failed walk gives the job back", function()
+test("Staff: a carry goes by the pickup; a failed walk gives the job back", function()
 	local q = Service.new()
 	local a = Staff.newServer("a", { Dining = true }, 0)
 	local b = Staff.newServer("b", { Dining = true }, 0)
-	Service.post(q, "Serve", 3, "Dining", 0)
+	Service.post(q, "Carry", 3, "Dining", 0, { ticket = 1 })
 	Staff.update(a, q, 1, CFG)
 	eq(a.state, "ToPickup")
 	eq(Staff.goal(a), "Pickup")
@@ -642,6 +765,178 @@ test("Staff: a serve goes by the pickup; a failed walk gives the job back", func
 	Staff.update(b, q, 9, CFG)
 	eq(b.state, "ToPickup", "another server takes it")
 	eq(b.job.party, 3)
+end)
+
+test("Staff: a cook acts at its post for the ticket's time and stays; the pass likewise", function()
+	local q = Service.new()
+	local cook = Staff.new("c", "Cook", { Kitchen = true }, 0)
+	local pass = Staff.new("p", "Pass", { Kitchen = true }, 0)
+	Service.post(q, "Plate", "t1", "Kitchen", 0, { ticket = 1, duration = 7 })
+	Service.post(q, "Cook", "t2", "Kitchen", 1, { ticket = 2, duration = 30 })
+	Staff.update(cook, q, 1, CFG)
+	eq(cook.state, "Acting", "the cook takes the cook job, not the plate job")
+	eq(cook.job.kind, "Cook")
+	eq(Staff.acting(cook), "Cook")
+	eq(Staff.goal(cook), nil, "it walks nowhere")
+	Staff.update(pass, q, 1, CFG)
+	eq(Staff.acting(pass), "Plate")
+	eq(Staff.update(cook, q, 30.9, CFG), nil)
+	eq(cook.state, "Acting", "still cooking: the ticket's 30 s")
+	eq(Staff.update(cook, q, 31, CFG), nil, "no party event for a ticket's step")
+	eq(cook.state, "AtPost", "done, at its post")
+	eq(cook.job, nil)
+	truthy(q.jobs[1] == nil or q.jobs[1].kind ~= "Cook", "the cook job is finished")
+	Staff.update(pass, q, 8, CFG)
+	eq(pass.state, "AtPost")
+	eq(#q.jobs, 0)
+end)
+
+test("Staff: a cook with slots works several pans at once, each for its own time", function()
+	local q = Service.new()
+	local cook = Staff.new("c", "Cook", { Kitchen = true }, 0, 3)
+	local walker = Staff.new("w", "Pass", { Kitchen = true }, 0, 3)
+	for i = 1, 5 do
+		Service.post(q, "Cook", "t" .. i, "Kitchen", i, { ticket = i, duration = 10 * i })
+	end
+	Staff.update(cook, q, 6, CFG)
+	eq(#cook.acts, 3, "three pans, the slots")
+	eq(cook.state, "Acting")
+	eq(#Service.open(q, { Kitchen = true }), 2, "two left open for another cook")
+	Staff.update(cook, q, 15.9, CFG)
+	eq(#cook.acts, 3, "the first pan has 10 s from 6")
+	Staff.update(cook, q, 16, CFG)
+	-- the first (10 s) ended at 16, and the same call took the next open ticket
+	eq(#cook.acts, 3)
+	eq(#Service.open(q, { Kitchen = true }), 1)
+	Staff.update(cook, q, 26, CFG)
+	Staff.update(cook, q, 36, CFG)
+	Staff.update(cook, q, 56, CFG)
+	Staff.update(cook, q, 80, CFG)
+	eq(#cook.acts, 0)
+	eq(cook.state, "AtPost", "all five done")
+	eq(#q.jobs, 0)
+	-- a ticket dropped mid-pan frees its slot at once
+	Service.post(q, "Cook", "x", "Kitchen", 90, { ticket = 9, duration = 50 })
+	Staff.update(cook, q, 90, CFG)
+	eq(#cook.acts, 1)
+	Service.dropTicket(q, 9)
+	Staff.update(cook, q, 91, CFG)
+	eq(#cook.acts, 0, "the pan is let go")
+	eq(cook.state, "AtPost")
+	-- a worker with its hands full of pans takes no job that walks it away; Lift is not a Cook's anyway, a Pass's
+	Service.post(q, "Plate", "p", "Kitchen", 100, { ticket = 10, duration = 20 })
+	Service.post(q, "Lift", "p2", "Kitchen", 101, { ticket = 11 })
+	Staff.update(walker, q, 102, CFG)
+	eq(#walker.acts, 1, "the pass plates first, the oldest")
+	Staff.update(walker, q, 103, CFG)
+	eq(walker.state, "Acting", "and does not walk off to the lift mid-plate")
+	eq(q.jobs[2].staff, nil)
+	Staff.update(walker, q, 122, CFG)
+	eq(walker.state, "ToLift", "free: it takes the lift")
+end)
+
+test("Staff: a server with two trays takes a second ready Carry of the same area at the pickup, serves both", function()
+	local q = Service.new()
+	local s = Staff.new("s", "Server", { Dining = true, Terrace = true }, 0, nil, 2)
+	local a = Service.post(q, "Carry", "t1", "Dining", 0, { ticket = 1 })
+	local other = Service.post(q, "Carry", "t2", "Terrace", 1, { ticket = 2 })
+	local b = Service.post(q, "Carry", "t3", "Dining", 2, { ticket = 3 })
+	local c = Service.post(q, "Carry", "t4", "Dining", 3, { ticket = 4 })
+	Staff.update(s, q, 5, CFG)
+	eq(s.job, a, "the oldest first")
+	eq(#s.carry, 1, "one tray until it is at the pickup")
+	Staff.handle(s, "Arrived", 8, q, CFG)
+	eq(s.state, "ToTable")
+	eq(#s.carry, 2, "two trays")
+	eq(b.staff, "s", "the second Dining tray, not the Terrace one")
+	eq(other.staff, nil)
+	eq(c.staff, nil, "no third")
+	Staff.aim(s, b)
+	eq(s.job, b, "the runtime serves the nearer table first")
+	Staff.handle(s, "Arrived", 12, q, CFG)
+	eq(s.state, "Acting")
+	eq(Staff.update(s, q, 12 + CFG.ActTime.Carry, CFG), nil)
+	eq(b.done, true, "finished as it is served")
+	eq(a.done, false)
+	eq(s.state, "ToTable", "on to the other table, not back to the post")
+	eq(s.job, a)
+	Staff.handle(s, "Arrived", 20, q, CFG)
+	Staff.update(s, q, 20 + CFG.ActTime.Carry, CFG)
+	eq(a.done, true)
+	eq(s.state, "Returning")
+	eq(#s.carry, 0)
+	-- one tray per trip when it carries one
+	local q1 = Service.new()
+	local one = Staff.newServer("one", { Dining = true }, 0)
+	Service.post(q1, "Carry", "t1", "Dining", 0, { ticket = 1 })
+	local second = Service.post(q1, "Carry", "t2", "Dining", 0, { ticket = 2 })
+	Staff.update(one, q1, 1, CFG)
+	Staff.handle(one, "Arrived", 2, q1, CFG)
+	eq(#one.carry, 1)
+	eq(second.staff, nil)
+end)
+
+test("Staff: of two trays a table it cannot reach gives only its tray back; a dropped ticket is skipped", function()
+	local q = Service.new()
+	local s = Staff.new("s", "Server", { Dining = true }, 0, nil, 2)
+	local a = Service.post(q, "Carry", "t1", "Dining", 0, { ticket = 1 })
+	local b = Service.post(q, "Carry", "t2", "Dining", 0, { ticket = 2 })
+	Staff.update(s, q, 1, CFG)
+	Staff.handle(s, "Arrived", 2, q, CFG)
+	eq(s.job, a)
+	Staff.handle(s, "Failed", 5, q, CFG)
+	eq(a.staff, nil, "the unreachable tray is open again")
+	eq(s.state, "ToTable")
+	eq(s.job, b, "the other table is still served")
+	eq(#s.carry, 1)
+	-- the second tray's ticket is dropped on the way to the first
+	local q2 = Service.new()
+	local t = Staff.new("t", "Server", { Dining = true }, 0, nil, 2)
+	local c = Service.post(q2, "Carry", "t1", "Dining", 0, { ticket = 1 })
+	Service.post(q2, "Carry", "t2", "Dining", 0, { ticket = 2 })
+	Staff.update(t, q2, 1, CFG)
+	Staff.handle(t, "Arrived", 2, q2, CFG)
+	Service.dropTicket(q2, 2)
+	Staff.update(t, q2, 3, CFG)
+	eq(#t.carry, 1)
+	eq(t.job, c, "still walking to the first")
+	-- the first is dropped: on to the second if there is one, else back
+	Service.dropTicket(q2, 1)
+	Staff.update(t, q2, 4, CFG)
+	eq(t.state, "Returning")
+end)
+
+test("Staff: the pass loads the lift: a walk to it, the act time, back; a failed walk gives the job back", function()
+	local q = Service.new()
+	local a = Staff.new("a", "Pass", { Kitchen = true }, 0)
+	local b = Staff.new("b", "Pass", { Kitchen = true }, 0)
+	local job = Service.post(q, "Lift", "t", "Kitchen", 0, { ticket = 1 })
+	Staff.update(a, q, 1, CFG)
+	eq(a.state, "ToLift")
+	eq(Staff.goal(a), "Lift")
+	Staff.handle(a, "Failed", 5, q, CFG)
+	eq(a.state, "Returning")
+	eq(job.staff, nil, "back open")
+	Staff.update(b, q, 6, CFG)
+	Staff.handle(b, "Arrived", 9, q, CFG)
+	eq(b.state, "Acting", "loads on arrival, no table")
+	Staff.update(b, q, 9 + CFG.ActTime.Lift, CFG)
+	eq(b.state, "Returning")
+	eq(job.done, true)
+end)
+
+test("Staff: a worker takes only jobs its role may; a ticket dropped on the way is abandoned", function()
+	local q = Service.new()
+	local srv = Staff.newServer("s", { Dining = true, Kitchen = true }, 0)
+	Service.post(q, "Cook", "t", "Kitchen", 0, { ticket = 1 })
+	Staff.update(srv, q, 1, CFG)
+	eq(srv.state, "AtPost", "a server does not cook")
+	Service.post(q, "Carry", "t", "Dining", 1, { ticket = 2 })
+	Staff.update(srv, q, 2, CFG)
+	eq(srv.state, "ToPickup")
+	Service.dropTicket(q, 2)
+	Staff.update(srv, q, 3, CFG)
+	eq(srv.state, "Returning", "the tray's ticket is gone")
 end)
 
 test("Staff: a job whose party moved on is abandoned on the way", function()
@@ -878,11 +1173,13 @@ end)
 
 -- ---------------------------------------------------------------- an evening, simulated
 -- The pure modules together over three hours of server time at 1 s steps: parties arrive, are seated by Seating,
--- served by servers through Service, and leave; players arrive in the second hour and take tables. The runtime's
--- walking is stood in for by fixed walk times, with a share of failed walks. Checks: no party is stuck (every party
--- reaches Gone within a bound of its expected time), customers never exceed the ceiling, and each zone's floor of
--- free tables is restored within a bound after players take tables.
-test("Evening: three hours, no party stuck, ceiling and floors hold", function()
+-- order and are served through Service, Kitchen and the staff (servers, two cooks and the pass; the lower floor's
+-- trays ride the service lift), and leave; players arrive in the second hour, take tables and order from them. The
+-- runtime's walking is stood in for by fixed walk times, with a share of failed walks. Checks: no party is stuck
+-- (every party reaches Gone within a bound of its expected time), no ticket is older than the bound and the
+-- fallback timer of Wait never fires, customers never exceed the ceiling, and each zone's floor of free tables is
+-- restored within a bound after players take tables.
+local function evening(PLAYER_ORDERERS: number, fullLoad: boolean)
 	local r = rngOf(2024)
 	local cfg = CFG
 	local spec = {}
@@ -906,21 +1203,42 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 	for _, x in g do
 		seats += x.capacity
 	end
-	local WALK, FAIL, SERVERS = 15, 0.1, 6
+	local WALK, FAIL = 15, 0.1
+	-- the players who order: the first PLAYER_ORDERERS tables, each a round every PLAYER_ROUND seconds (a round of meat
+	-- takes that long to eat). The first 26 tables are the main floor's dining, the rest the lower floor's
+	local PLAYER_ROUND = 480
 	local pop, q = Population.new(0), Service.new()
+	local kitchen = Kitchen.new(q, KCFG)
+	local LOWER = { Rooms = true, Communal = true, Umbra = true } -- the lower floor's zones: their trays ride the lift
 	local parties, tableOf, nextId = {}, {}, 0
-	-- staff: SERVERS servers on all the served zones and the host, through Staff; a server's walk takes STAFF_WALK
-	local STAFF_WALK = 10
+	-- staff through Staff, as the roster has them: six servers on the main floor's dining, four on the lower floor's
+	-- zones, two cooks and the pass in the kitchen, and the host; a walk takes STAFF_WALK
+	local STAFF_WALK, KITCHEN_WALK = 10, 4 -- the cooks and the pass walk a few studs to the service lift beside the kitchen
 	local servers, serverWalk = {}, {}
-	for i = 1, SERVERS do
-		servers[i] = Staff.newServer(i, { Dining = true, Rooms = true, Communal = true, Umbra = true }, 0)
+	for i = 1, 6 do
+		-- the first two main servers are runners too: they cover the kitchen zone, where only the lift is a job they
+		-- may take
+		table.insert(servers, Staff.new(i, "Server", if i <= 2 then { Dining = true, Kitchen = true } else { Dining = true },
+			0, nil, KCFG.CarryTrays))
 	end
+	for i = 1, 4 do
+		table.insert(servers, Staff.new(10 + i, "Server", { Rooms = true, Communal = true, Umbra = true }, 0, nil,
+			KCFG.CarryTrays))
+	end
+	table.insert(servers, Staff.new(20, "Cook", { Kitchen = true }, 0, KCFG.Slots.Cook))
+	table.insert(servers, Staff.new(21, "Cook", { Kitchen = true }, 0, KCFG.Slots.Cook))
+	table.insert(servers, Staff.new(22, "Pass", { Kitchen = true }, 0, KCFG.Slots.Pass))
 	local host = Staff.newHost(0)
 	local players, playerTables = 0, {}
 	local worstStuck, maxCustomers, worstFloorGap = 0, 0, 0
 	local floorBrokenSince = {}
 	local gone = 0
-	local timedOut, events = 0, 0
+	local timedOut, events, foodTimedOut = 0, 0, 0
+	-- tickets: the oldest served (seconds from print to table) for parties' and for players', the longest rail and
+	-- the most tickets held at a cap, the trays that rode the lift
+	local worstNpcTicket, worstPlayerTicket, longestRail, mostHeld, lifted, trays = 0, 0, 0, 0, 0, 0
+	local playerKey, playerOrdered = {}, {}
+	local meatAges, fastAges = {}, {} -- seconds from print to table of the NPCs' cooked and fast tickets
 	local overSince, worstOver = nil, 0
 
 	local function customers()
@@ -949,8 +1267,19 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 				if t.venue == "Hwa" and t.free == t.capacity and not t.npc and not t.player then
 					t.player, t.free = true, t.capacity - 1
 					table.insert(playerTables, t)
+					playerOrdered[t] = now - PLAYER_ROUND
 					break
 				end
+			end
+		end
+		-- the ordering players ask for a drink and a meat set from their table on sitting down and again each round, as
+		-- the cap allows
+		for i, t in playerTables do
+			if i <= PLAYER_ORDERERS and now - playerOrdered[t] >= PLAYER_ROUND then
+				playerOrdered[t] = now
+				playerKey[t] = playerKey[t] or "player" .. i
+				Kitchen.order(kitchen, { owner = playerKey[t], key = t, zone = t.zone, floor = LOWER[t.zone] and "Lower"
+					or nil, items = { Drink = 1, MeatSet = 1 }, isPlayer = true }, now)
 			end
 		end
 		-- arrivals
@@ -971,11 +1300,11 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 		for _, p in Population.leavers(parties, view, Seating.evictions(g, cfg), cfg) do
 			Machine.handle(p, "Leave", now, cfg, r)
 		end
-		-- servers: a walk ends after STAFF_WALK (a share fail); a finished job moves its party on
+		-- the staff: a walk ends after STAFF_WALK (a share fail); a finished job moves its party on
 		for _, sv in servers do
 			local goal = Staff.goal(sv)
 			if goal and not serverWalk[sv] then
-				serverWalk[sv] = now + STAFF_WALK
+				serverWalk[sv] = now + (if sv.role == "Server" then STAFF_WALK else KITCHEN_WALK)
 			elseif goal and now >= serverWalk[sv] then
 				serverWalk[sv] = nil
 				Staff.handle(sv, r:NextNumber() < FAIL and "Failed" or "Arrived", now, q, cfg)
@@ -984,6 +1313,27 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 			if done and parties[done.party] and Machine.handle(parties[done.party], done.event, now, cfg, r) then
 				events += 1
 			end
+		end
+		-- the kitchen: tickets move on by the finished jobs; a party's last tray ends its wait
+		for _, d in Kitchen.update(kitchen, now) do
+			trays += 1
+			if d.lift then
+				lifted += 1
+			end
+			if d.isPlayer then
+				worstPlayerTicket = math.max(worstPlayerTicket, now - d.born)
+			else
+				worstNpcTicket = math.max(worstNpcTicket, now - d.born)
+				table.insert(if d.items.Drink or d.items.Banchan then fastAges else meatAges, now - d.born)
+			end
+			if d.complete and parties[d.owner] and Machine.handle(parties[d.owner], "Served", now, cfg, r) then
+				events += 1
+			end
+		end
+		do
+			local counts = Kitchen.counts(kitchen)
+			longestRail = math.max(longestRail, #Kitchen.rail(kitchen))
+			mostHeld = math.max(mostHeld, counts.Held)
 		end
 		-- the host
 		local greeted = Staff.updateHost(host, now, cfg)
@@ -1018,9 +1368,13 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 					Machine.handle(p, "NoSeats", now, cfg, r)
 				end
 			else
-				local waiting = p.state == "Order" or p.state == "Wait" or p.state == "Pay"
+				local was = p.state
+				local waiting = was == "Order" or was == "Wait" or was == "Pay"
 				if Machine.tick(p, now, cfg, r) and waiting then
 					timedOut += 1
+					if was == "Wait" then
+						foodTimedOut += 1
+					end
 				end
 			end
 			if p.state ~= before then
@@ -1032,6 +1386,15 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 				local kind = Service.JOB[p.state]
 				if kind and tableOf[p] then
 					Service.post(q, kind, p.id, tableOf[p].zone, now)
+				end
+				-- the order goes to the kitchen on entering Wait (by the server's OrderTaken or the order timer); a
+				-- party that has paid or left takes its tickets with it
+				if p.state == "Wait" and tableOf[p] then
+					local zone = tableOf[p].zone
+					Kitchen.order(kitchen, { owner = p.id, key = tableOf[p], zone = zone, floor = LOWER[zone] and "Lower"
+						or nil, items = Kitchen.partyOrder(KCFG, p.size, r) }, now)
+				elseif p.state ~= "Stay" then
+					Kitchen.drop(kitchen, p.id)
 				end
 				if p.state == "ToSeats" or p.state == "Leave" then
 					walking[p] = now + WALK
@@ -1079,12 +1442,51 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 		.. "worst broken floor %d s, served by staff %d, timed out %d, longest over the ceiling %d s, customers at the "
 		.. "end %d with %d players", nextId, gone, maxCustomers, worstStuck, worstFloorGap, events, timedOut, worstOver,
 		customers(), players))
+	local function median(list: { number }): number
+		table.sort(list)
+		return list[math.ceil(#list / 2)] or 0
+	end
+	-- tickets still on the rail at the end are within the bound too: nothing is stuck there
+	local oldestLive = 0
+	for _, t in kitchen.tickets do
+		oldestLive = math.max(oldestLive, 3 * 3600 - t.born)
+	end
+	print(string.format("      trays %d (%d by the lift), median print to table: cooked %d s, fast %d s; slowest NPC ticket "
+		.. "%d s, slowest player ticket %d s, oldest ticket left %d s, longest rail %d, most held at a cap %d, food "
+		.. "fallbacks %d", trays, lifted, median(meatAges), median(fastAges), worstNpcTicket, worstPlayerTicket,
+		oldestLive, longestRail, mostHeld, foodTimedOut))
 	truthy(worstOver <= cfg.PayWait + 2 * WALK, "over the ceiling for longer than a bill and a walk: " .. worstOver)
 	truthy(events > 10 * timedOut, "the servers, not the timers, serve nearly every party")
 	truthy(worstStuck <= 1, "a party took longer than its bound")
 	truthy(maxCustomers >= 30, "the house fills to the 30s: " .. maxCustomers)
 	truthy(worstFloorGap > 0, "the players broke a floor, so the mending was tested")
 	truthy(worstFloorGap <= cfg.PayWait + 1, "a broken floor mended within a bill's wait: " .. worstFloorGap)
+	-- the kitchen: the rail drains. A normal ticket reaches its table well inside the Wait fallback (which then never
+	-- fires), whoever ordered it, and none is left older than that; a cooked ticket comes in about decision 13's
+	-- minute or two, a drink or banchan well before
+	truthy(trays > 300 and lifted > 50, "the kitchen served trays, the lift among them: " .. trays .. ", " .. lifted)
+	truthy(worstPlayerTicket < cfg.FoodWait, "a player's ticket took longer than FoodWait")
+	truthy(oldestLive < cfg.FoodWait, "a ticket left on the rail past FoodWait: " .. oldestLive)
+	truthy(median(meatAges) >= 45 and median(meatAges) <= 150, "cooked tickets about a minute or two: " .. median(meatAges))
+	truthy(median(fastAges) < median(meatAges) and median(fastAges) <= 90, "drinks and banchan fast: " .. median(fastAges))
+	if fullLoad then
+		-- every player table ordering: the players' trays always go first, yet with four lower servers no NPC party
+		-- waits for the fallback, and the rail stays within a few tickets' worth (growth without bound reached
+		-- over a hundred)
+		truthy(foodTimedOut == 0, "a party waited for the Wait fallback: " .. foodTimedOut)
+		truthy(longestRail <= 30, "the rail grew: " .. longestRail)
+	else
+		truthy(foodTimedOut == 0, "a party waited for the Wait fallback: " .. foodTimedOut)
+		truthy(worstNpcTicket < cfg.FoodWait, "a ticket took longer than FoodWait")
+	end
+end
+
+test("Evening: three hours, no party stuck, ceiling and floors hold, the kitchen drains", function()
+	evening(32, false)
+end)
+
+test("Evening at full player load: all forty player tables order, and the rail still drains", function()
+	evening(40, true)
 end)
 
 -- ---------------------------------------------------------------- NpcWalk.count and NpcWalk.choose

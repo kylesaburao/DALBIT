@@ -173,3 +173,58 @@ both rec; 6b2 goes to design1 in brief 23)
     joints rule).
 18. The 150 service door's casing (the user, as recommended): 150 gets the same door casing as 151,
     built with B1 in builder3's turn 3, through the joints rule. The same goes for 181's door, which builder4 adds in 6b2.
+19. B2 menu data (the user, 2026-10-31, on builder2's proposal):
+    - Icons: one drawn shape per item, as proposed (grate, board, plate, pot, glass, bottle, coupe,
+      lightstick, scoop, and the crescent for the house signatures and STAGE CORN DOGS).
+    - SIGNATURE lists the eight house showpieces as well as the two UNBROKEN items, and each stays in its own
+      category too.
+    - Places as proposed: grill tables and the trench get everything except the venue-only items.
+      GlassBar, Umbra and the Cart get drinks, plates, stews, desserts and corn dogs. Eclipse gets
+      drinks only. The Jeongja gets drinks, desserts and the PINE CLOUD TEA SET. The champagne tower
+      is ECLIPSE only; UMBRA OLD FASHIONED and the four AFTER DARK drinks are UMBRA only.
+    - REFILL BANCHAN is a menu item (the user, against the rec of a panel button): free, listed
+      first in its category, orderable only where banchan are laid (grill tables and the trench).
+      Ordering it runs the same refill job.
+    - GYERAN-JJIM comes in the ttukbaegi pot (Stew).
+20. The grill well (the user, 2026-10-31; capture docs/detail-captures/22-grill-ember-zfight.png: "z-fighting in
+    the grill red section, with I assume a black piece underneath. It was there before but I would
+    like it to be fixed. I would also like the red to be glowing"):
+    - Z-fighting: the red bed under the grate fights a dark part on the same plane. Find both parts.
+      They may be the Building's grill (Furniture) and a runtime DalbitGrill part, or two Building
+      parts. Fix it at the owner so only one face shows (a set-down, not a nudge), and add the case to
+      the joints/coplanar gate if that gate missed it.
+    - Glow (the user's yes to change the frozen Palette here): the ember bed glows a hot orange-red
+      instead of a dull red. Kit.Palette.Ember (Neon) brightens to rgb(200, 72, 28), which is
+      Ember's one source, so it also covers the trench and any other ember. Keep the existing
+      EmberLight and its flicker. One close capture to the director, so the user can judge the glow;
+      tune it only if they ask.
+    Owner: builder2 finds the cause during its MOONLIGHT check. A script or runtime fix lands in its
+    merge. A Building fix (Furniture.grill) rides on builder1's turn 4, which rebuilds the dining
+    zones; zones builder1 doesn't rebuild get their own short turn.
+    - Fire animation (the user: "I would also like a subtle fire animation"). On each client:
+      (a) the ember bed's colour drifts slowly between Ember and a deeper ember tone, with a
+      random phase per grill so tables don't pulse in sync; (b) a sparse ParticleEmitter of tiny
+      ember sparks rising a short way from the bed, a few a second, fading out under the grate's
+      top; (c) a faint flicker on the existing EmberLight, which is the AmbientFlicker tag. With no
+      flames above the grate, it stays subtle. It runs only while a grill is lit (a party is seated
+      or it is cooking) and only near the player. REDUCE MOTION holds it still. Values in Kit,
+      which is also the source for the trench sections.
+21. 2-top centre (the user, against the rec of petite banchan: "3 standard banchan"): the 12
+    two-tops each get 3 standard banchan with the tool tray and the lettuce basket. Every other table
+    type keeps item 15's full centre.
+22. Table detail near the player (the user, 2026-10-31, after builder1 measured a live setting at
+    about 930 parts per 6-top before food; a full house would be about 330,000 parts against the
+    250,000 cap. "Full detail near you", as recommended). This replaces item 14's accepted risk:
+    - The server holds each table's state (setting, food, grill pieces, held items) as data and
+      lightweight server parts only where gameplay needs them: grill pieces, held items and
+      anything other players must see move. It does not build the decorative detail.
+    - Each client builds the full-detail setting and food for tables within DetailRadius (50
+      studs) on its own floor, and a simplified version for farther tables in view: plate discs,
+      one part per banchan dish, one slab per meat piece, no cutlery. It swaps as the player moves,
+      with hysteresis so nothing pops back and forth at the edge.
+    - The values (DetailRadius, the hysteresis, the simplified recipes) live in Kit, owned in one
+      place.
+    - Owners: builder2 owns the system (a client TableDetail module over FoodModels and the server
+      state) and the food. builder1 fits A5's setting to it (a full recipe and a simple recipe per
+      piece). Agree the interface first. Then measure the server's part count at a full house and
+      one client's peak, and report both.
