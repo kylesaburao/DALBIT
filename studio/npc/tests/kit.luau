@@ -545,7 +545,8 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 	local shared = {
 		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "AgentHeight", "CrowdFolder", "VipLookAttribute", "WalkSpeed", "MovingSpeed",
 		"WalkStride", "RunStride", "StrideHipHeight", "RunSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
-		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
+		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "SlidingAttribute", "FloorProbe",
+		"SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "MoveChange", "DanceSpeed",
 		"WalkBackReach", "DriftTimeout", "SettleTime", "Event", "EventDancers", "EventGap", "EventItinerary",
 		"VipEventDancers",
@@ -591,6 +592,8 @@ test("SeatPrompts' bench cfg (SeatPrompt.benchCfg(Kit.Npc)) carries every field 
 	} do
 		eq(type(cfg[name]), "number", "the bench cfg's " .. name)
 	end
+	-- NpcWalk.slide marks the body with SlidingAttribute (the food's Setting claims no seat for a sliding diner)
+	eq(type(cfg.SlidingAttribute), "string", "the bench cfg's SlidingAttribute")
 	eq(type(cfg.FloorExclude), "table", "the bench cfg's FloorExclude (NpcWalk's raycasts and box checks)")
 	eq(N.FloorExclude, nil, "benchCfg leaves Kit.Npc without a FloorExclude")
 end)
@@ -702,6 +705,23 @@ test("a walker re-plans before it is stuck; no walk timeout is left", function()
 	truthy(CL.StuckTime > CL.BlockedTime, string.format("StuckTime %s <= BlockedTime %s", tostring(CL.StuckTime), tostring(CL.BlockedTime)))
 	truthy(CL.WalkTimeout == nil and CL.Replans == nil, "Kit.ClubLife still has WalkTimeout or Replans")
 	truthy(N.WalkTimeout == nil and N.Replans == nil, "Kit.Npc still has WalkTimeout or Replans")
+end)
+
+test("a steered target's room refuses the gaps between the hall's vase plinths; its way is checked under their tops", function()
+	local M = N.Manners
+	local P = Kit.Plan
+	local plinths = P.VASE_PLINTHS
+	for i = 2, #plinths do
+		local gap = plinths[i][1] - plinths[i - 1][3]
+		truthy(M.Room > gap, string.format("Room %s fits the gap %s between plinths %d and %d", M.Room, gap, i - 1, i))
+	end
+	local lowest = math.huge
+	for _, h in Kit.Detail.VASE_PLINTH_H do
+		lowest = math.min(lowest, h)
+	end
+	truthy(M.Low < lowest, string.format("Low %s over the lowest plinth top %s", M.Low, lowest))
+	truthy(M.Low > P.STAIR_RISER / 2, "Low under half a riser: a stair's nosings would block it")
+	truthy(M.Room > 2 * M.Body, "Room no wider than a body")
 end)
 
 test("a walker turns for the next waypoint a tick's walk before it would reach it, inside a waypoint's gap", function()
