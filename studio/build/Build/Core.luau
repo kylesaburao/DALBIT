@@ -295,7 +295,8 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
 	local before = #hall:GetChildren()
 	cladWall(hall, "x", ly0, 1, a0, a1, zFloor, zTop, southHoles, true)
 	-- the back wall: the fire door when it opens here (the main floor's layout, Circulation.lobbyPieces "main"), and
-	-- the hanji panel over the console's span, from the console's top to the ceiling line
+	-- the hanji panel over the console's span, from the console's top to the ceiling (the cladding runs on behind
+	-- the console under it) line
 	local level = f.face == "lobby" and "main" or "lower"
 	local console
 	for _, piece in Circulation.lobbyPieces(level) do
@@ -303,7 +304,7 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
 			console = piece.rect
 		end
 	end
-	local backHoles = { { console[1] - R, zFloor, console[3] + R, zTop } }
+	local backHoles = { { console[1] - R, zFloor + D.CONSOLE_Z, console[3] + R, zTop } }
 	if f.face == "lobby" then
 		table.insert(backHoles, { f[1] - R, zFloor, f[2] + R, zFloor + Plan.DOOR_H + R })
 	end

@@ -5264,7 +5264,7 @@ LH.MOON_RING = Kit.Detail.HANJI_W       -- the moon's walnut ring round its disc
 LH.MOON_GAP = Kit.Detail.HANJI_W        -- the moon's ring clear of the frame and of the floor number under it
 -- the floors (Kit.Lifts.Floors keys) whose end wall shows the moon; the others keep the plain backlit hanji panel
 -- (the user, brief 15 item 28: G's concourse already has its moon)
-LH.MoonFloors = { "150", "151", "181" }
+LH.MoonFloors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN, Kit.Lifts.GARDEN }
 -- the hall's shared finishes (Kit.Finish.LiftHall*): walnut for every slat, frame and ring; dark stone for the
 -- wainscot; the floor's pale stone (LiftHallFloor) for stone accents
 Kit.Finish.LiftHallWalnut = Kit.Palette.Walnut       -- wall and ceiling slats, the panel's frame, the moon's ring
@@ -5314,7 +5314,7 @@ Kit.Light.LiftHallFill = { class = "SurfaceLight", Face = Enum.NormalId.Bottom,
 -- the door spot (one per lift door), aimed at DOOR_AIM on the floor in front of the door (Front, its carrier turned
 -- to look there): a grill hood's Brightness (HoodLight), the house's brightest pools, as the doors are what a guest
 -- looks for; Angle is the cone between the leaves at AVATAR_H and the floor LIFT_DOOR out, so each door throws a pool
--- a door wide on the floor in front of it and lights its leaves' lower half, with dark between the doors' pools;
+-- a door wide on the floor in front of it and lights its leaves up to a guest's height, with dark between the doors' pools;
 -- Range puts the aim at REACH of it
 Kit.Light.LiftDoorSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = Kit.Light.HoodLight.Brightness,
 	Range = doorReach / LH.REACH, Angle = math.deg(doorUp - doorFar) }
