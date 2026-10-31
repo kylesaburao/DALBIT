@@ -1953,9 +1953,10 @@ from ReplicatedStorage.DalbitDisplay, Kit.Display), opened by a small glass
 disc "Emote" on the right edge (its place in Kit.Display.EdgeButtons,
 over the gear, DANCE while the dance HUD shows it (the DanceShown attribute)
 and STAFF for staff; placed by EdgeSlot) or by the key B (Kit.Emotes.Key); a tap works on
-touch. Its slices are Kit.Emotes.List in three pages the hub steps through
-(Gestures, Dances, Classic): the 6a and 6e animations a player can use (Toast,
-Bow and the eight dances, by Kit.Npc.Anim key) and Roblox's default emotes
+touch. Its slices are Kit.Emotes.List in five pages the hub steps through
+(Gestures, Dances, Hard, Club, Classic): the 6a and 6e animations a player can use (Toast,
+Bow, the eight dances and the club's hard and club dances, by Kit.Npc.Anim key; an
+anim not uploaded yet, id 0, is left out of its page) and Roblox's default emotes
 (wave, point, cheer, laugh, dance, dance2, dance3: the Animation under the Animate
 script's StringValue of that name, played like the others). A
 press anywhere in a slice's wedge plays it on the player's own Animator (Action
@@ -1964,6 +1965,21 @@ walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
 death or respawn. Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel and
 Wheel (the slice geometry); ServerScriptService.DalbitPlayer.Emotes publishes
 the values on ReplicatedStorage.DalbitPlayer.Emotes.
+Players' dances (brief 18 item 16): the wheel's dances and the DANCE disc's moves
+(a heading per Kit.ClubLife.Moves set, scrolling when the panel is taller than the
+screen) play through ReplicatedStorage.DalbitPlayer.DancePlay: in ECLIPSE at
+DanceTempo.speed (the playing track's Tempo_<key> bpm) times the disc's speed
+slider (the player attribute Kit.Emotes.SpeedAttribute), started on the beat
+(DanceTempo.offset); elsewhere unchanged. Each client reports the dance it plays
+(the Playing RemoteEvent under the Emotes Configuration) to the server's
+DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes): a
+Glowsticks dancer gets ClubDance.sticks until the dance ends; the wheel's "Jump
+pair" dances Jumpstyle and shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName
+on its HumanoidRootPart, Kit.Emotes.PairRange studs) to the others. A player who
+triggers it is set Kit.Emotes.PairGap in front of the picker, facing them, both
+start on the server's clock (picker Jumpstyle, joiner JumpstyleMirror); whoever
+moves, jumps, stops or dies leaves, and the other carries on alone with the
+prompt back. Tests: studio/player/tests/dance.luau.
 Loading screen (phase 5q; Kit.Loading; ReplicatedFirst.Loading, a
 LocalScript running the module LoadingScreen, from studio/first/): from the client's first frame
 a black sheet over the whole screen replaces Roblox's default loading
