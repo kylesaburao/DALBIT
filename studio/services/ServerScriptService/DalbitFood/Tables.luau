@@ -22,7 +22,7 @@
 --                               -- or its rectangle (a trench section)
 --   Tables.partOf(key)          -- the grill's Part
 --   Tables.modelOf(key)         -- the table's Model (the Seats' holder), or nil for a trench section
---   Tables.plateOf(key, seat)   -- the diner's plate Model (Setting.plateOf)
+--   Tables.plateOf(key, seat)   -- the diner's Plate entry (Setting.plateOf)
 --   Tables.configure(T, grillCfg, names) / Tables.add(key, part, seats, size, model) / Tables.reset()
 --                               -- the registry's pure core, which start drives and the offline tests call with
 --                               -- stand-ins (T: Kit.Food.Table; grillCfg: Kit.Food.Grill; names: Kit.Grills)
@@ -126,7 +126,7 @@ function Tables.plane(key: string): (CFrame?, number?, Vector2?, boolean?)
 		Vector2.new(p.Size.X / 2, p.Size.Z / 2), p:GetAttribute(T.RoundAttribute) == true
 end
 
-function Tables.plateOf(key: string, seat: any): Model?
+function Tables.plateOf(key: string, seat: any): Instance?
 	local Setting = require(script.Parent:WaitForChild("Setting")) :: any
 	return Setting.plateOf(key, seat)
 end
