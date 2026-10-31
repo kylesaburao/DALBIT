@@ -7899,6 +7899,144 @@ Kit.Npc = {
 			Links = 3,        -- links each side of the V, alternately flat and on edge
 			Pendant = 0.07,   -- the pendant disc's width
 		},
+		-- the celebrity visits' garments (phase 6b2, decisions 48, 49, 56, 63, 71; CelebLookData's looks): each kind's
+		-- colours as Palette entries, then its fit as fractions of the rig part it hangs from (widths of its width (X),
+		-- heights of its height (Y), depths of its depth (Z); angles in radians). The lightstick's glow is set below
+		-- Kit.Celeb, from its signal red
+		Earpiece = Kit.Palette.Hood,       -- the bodyguards' earpiece bud: matte black
+		EarpieceCoil = Kit.Palette.Glass,  -- its coiled tube to the collar: clear
+		-- on Head (the bud) and from it to UpperTorso's collar (the tube)
+		EarpieceFit = {
+			Bud = 0.16,       -- the bud's size, of Head's width: a small ball in the ear
+			EarY = -0.05,     -- the ear's height off Head's centre, of its height: a little below the middle
+			Coil = 0.035,     -- the tube's thickness, of Head's width
+			Segments = 5,     -- the tube's segments, alternately off the straight run so it reads as a coil
+			Wiggle = 0.04,    -- each segment's end off the straight run, of Head's width
+			CollarX = 0.32,   -- where the tube meets the collar, right of the centre, of UpperTorso's width
+			CollarZ = 0.2,    -- behind the centre, of UpperTorso's depth: down the back of the neck
+		},
+		Hood = Kit.Palette.Hood,           -- the gamer's hood and pocket: matte black (the look's knit is black)
+		HoodString = Kit.Palette.Ceramic,  -- the drawstrings: white, so they read on the black
+		HoodAglet = Kit.Palette.Stainless, -- the strings' metal tips
+		-- the folded hood behind the neck and the kangaroo pocket, on UpperTorso
+		HoodFit = {
+			Width = 0.66,     -- the folded hood across the shoulders
+			Drop = 0.42,      -- down the back from the collar
+			Bulk = 0.26,      -- how far its fold stands off the back
+			Lean = math.rad(14), -- its top leans out from the back, as a hood's fold falls
+			Rim = 0.1,        -- the rim round the neck: its thickness, of the width
+			RimX = 0.26,      -- the rim's sides each side of the centre: round the neck's base
+			Standoff = 0.08,  -- every piece off the knit under it, of the depth
+			String = 0.03,    -- the drawstrings' thickness, of the width
+			StringX = 0.1,    -- each side of the centre
+			StringDrop = 0.32, -- down the chest from the collar
+			Aglet = 1.6,      -- a tip's thickness, of the string's; its length twice that
+			PocketWidth = 0.66, -- the pocket's width
+			PocketTop = 0.34, -- its top's height from UpperTorso's bottom: over the belly
+			PocketLip = 0.14, -- each slanted opening's width at the pocket's sides
+		},
+		Headphones = Kit.Palette.Hood,     -- the over-ear gaming headphones: matte black band and cups
+		HeadphoneCushion = Kit.Palette.CharcoalWool, -- the ear cushions: dark fabric
+		HeadphoneRing = Kit.Palette.Stainless, -- the cups' outer rings: brushed steel
+		-- round the neck on UpperTorso: the band behind the neck, the cups resting on the collarbones, facing out
+		HeadphonesFit = {
+			Band = 0.07,      -- the band's width and thickness, of the width
+			Collar = 0.96,    -- the band's height from the bottom: on the shoulders' top
+			NeckX = 0.25,     -- the band's sides each side of the centre: round the neck
+			Standoff = 0.05,  -- off the knit, of the depth
+			Cup = 0.26,       -- a cup's diameter, of the width
+			CupDepth = 0.45,  -- its depth, of its diameter
+			CupX = 0.24,      -- each cup's centre each side of the centre
+			CupY = 0.84,      -- its height from the bottom: on the collarbone
+			Cushion = 1.06,   -- the cushion's diameter, of the cup's: a soft ring proud of it
+			CushionDepth = 0.3, -- of the cup's diameter
+			Ring = 0.7,       -- the outer ring's diameter, of the cup's
+		},
+		TeamJacket = Kit.Palette.Hood,     -- the racing team jacket: matte black
+		TeamStripe = Kit.Palette.Ceramic,  -- its shoulder and sleeve stripes: white
+		TeamZip = Kit.Palette.Stainless,   -- the open zip's teeth
+		-- on UpperTorso (the body, the collar, the shoulder stripes) and each arm part (the sleeves and their stripes)
+		TeamJacketFit = {
+			Opening = 0.2,    -- the open front's width, of the width: the white tank shows between the panels
+			Standoff = 0.08,  -- off the body or the arm, of its depth
+			Drop = 0.6,       -- the hem below UpperTorso's bottom, of LowerTorso's height: a short jacket
+			Collar = 0.14,    -- the stand collar's height, of the height
+			CollarX = 0.28,   -- the collar's sides each side of the centre
+			Stripe = 0.16,    -- a stripe's width, of the width (on an arm, of the arm's)
+			StripeX = 0.38,   -- the shoulder stripes each side of the centre, along the shoulder's top
+			Zip = 0.025,      -- a zip's width
+		},
+		HexMask = Kit.Palette.Hood,        -- HEXA's six-sided mask (56, 63): matte black facets
+		HexEdge = Kit.Palette.Kimchi,      -- its edge: the Palette's red outside ECLIPSE (LaserRed is ECLIPSE's, and
+		                                   -- UNBROKEN's signal red only)
+		-- on Head, over the face: six facets from a raised centre to the hexagon's corners, and the edge round them
+		HexMaskFit = {
+			Radius = 0.5,     -- the hexagon's corner radius, of Head's width: the whole face
+			Rise = 0.14,      -- the centre's rise off the corners' plane, of the width: the facets' slope
+			Standoff = 0.05,  -- the corners' plane in front of Head's front, of its depth
+			Thick = 0.03,     -- a facet's thickness, of the width
+			Edge = 0.05,      -- the edge's width, of the width
+			Y = 0.08,         -- the centre above Head's centre, of its height: over the eyes
+		},
+		Tablet = Kit.Palette.Hood,         -- the manager's tablet: a matte black case
+		TabletScreen = Kit.Palette.EclipseGlass, -- its screen: dark tinted glass
+		-- in LeftHand: up along the forearm on the hand's outer side, the screen facing out; sizes of UpperTorso's
+		-- width, so it reads the same on any hand
+		TabletFit = {
+			Width = 0.55,     -- across (along the hand's depth)
+			Height = 0.75,    -- tall (up the forearm)
+			Thick = 0.04,
+			Bezel = 0.05,     -- the screen's inset from the case's edge
+			Grip = 0.3,       -- how much of its height is below the hand's centre: the bottom edge in the grip
+		},
+		GarmentBag = Kit.Palette.Hood,     -- the stylist's garment bag: matte black
+		GarmentHook = Kit.Palette.Stainless, -- its hanger hook and zip
+		-- on UpperTorso: hung from the right shoulder down the back, its strap over the shoulder to the chest
+		GarmentBagFit = {
+			Width = 0.72,     -- across the back
+			Length = 2.1,     -- of the height: from the shoulder to the knee
+			Bulk = 0.16,      -- its thickness (the clothes in it), of the depth
+			Standoff = 0.1,   -- off the back, of the depth
+			Lean = math.rad(6), -- the hem out from the back, as a bag hangs off the shoulder blades
+			X = 0.12,         -- right of the centre
+			Top = 1.04,       -- its top's height from the bottom: just over the shoulder
+			Hook = 0.035,     -- the hanger hook's thickness, of the width
+			HookRise = 0.12,  -- its rise over the bag's top, of the height
+			Zip = 0.03,       -- the zip down the middle, of the width
+			Strap = 0.07,     -- the shoulder strap's width, of the width
+			Fold = 0.45,      -- the fold across the bag, of its length from the top
+		},
+		Camera = Kit.Palette.Hood,         -- the photographer's camera body: matte black
+		CameraLens = Kit.Palette.Black,    -- the lens barrel
+		CameraGlass = Kit.Palette.Glass,   -- the lens's front element
+		CameraFlash = Kit.Palette.Ceramic, -- the flash's diffuser: white
+		-- at the chest on UpperTorso, the lens facing out, the flash on top, a strap round the neck
+		CameraFit = {
+			Width = 0.46,     -- the body across
+			Height = 0.26,    -- of the height
+			Depth = 0.32,     -- of the depth
+			Y = 0.55,         -- its centre's height from the bottom: mid-chest
+			Standoff = 0.1,   -- its back off the chest, of the depth
+			Lens = 0.22,      -- the lens's diameter, of the width
+			LensLength = 0.5, -- of the depth
+			LensX = 0.08,     -- right of the body's centre, of the width
+			FlashWidth = 0.18, -- of the width
+			FlashHeight = 0.12, -- of the height
+			Strap = 0.05,     -- the neck strap's width, of the width
+			StrapX = 0.22,    -- its ends each side of the centre, of the width
+		},
+		LightstickHandle = Kit.Palette.Hood, -- the fans' lightstick handle: matte black
+		LightstickCap = Kit.Palette.Stainless, -- the collar between the handle and the glow
+		-- in RightHand: the handle in the fist, the glowing head beyond it; sizes of the hand's height
+		LightstickFit = {
+			Handle = 0.45,    -- the handle's diameter
+			HandleLength = 2.2,
+			Head = 1.3,       -- the glowing head's diameter
+			HeadLength = 1.6,
+			Cap = 0.65,       -- the collar's diameter
+			CapLength = 0.25,
+			Tilt = math.rad(65), -- the stick forward of straight down, out of the fist: up when the arm is raised
+		},
 	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
 	Client = {
@@ -8333,10 +8471,10 @@ end
 -- 69-74): Kit.Celeb, read by ServerScriptService.DalbitCeleb (its pure CelebRules, passed in, never required) ========
 -- The roster is invented: no real person's name or likeness (47). Stars are keyed by stable ids, never display names
 -- (6b2 interfaces 8): 6c's album and CardGranted key on them. Looks are CelebLookData's (by each star's `look` key and
--- each entourage role's name); the photocards' styles are Cards (by each star's `card` key).
+-- each entourage role's name); the photocards' styles are CardStyles (by each star's `card` key).
 Kit.Celeb = {
 	-- the stars (47, 56, 64). name: the display name (cards and prompts); kind: what they are famous for (Kinds);
-	-- look: CelebLookData.STARS' key; card: Cards' key; group: the Groups key of an idol's group; role: an idol's part
+	-- look: CelebLookData.STARS' key; card: CardStyles' key; group: the Groups key of an idol's group; role: an idol's part
 	-- in it (64)
 	Stars = {
 		han_seoah = { name = "HAN SEOAH", kind = "actor", look = "HanSeoah", card = "FilmStill" }, -- the film actress
@@ -8368,7 +8506,9 @@ Kit.Celeb = {
 			name = "UNBROKEN",
 			members = { "unbroken_kaede", "unbroken_haneul", "unbroken_gaeul", "unbroken_ira", "unbroken_suzu" },
 			graphite = Kit.Palette.BlackStone, -- the group's graphite (37): the Palette's darkest matte grey
-			signal = Kit.Palette.LaserRed,   -- its signal red (37, 66): the Palette's one true red
+			signal = Kit.Palette.LaserRed,   -- its signal red (37, 66): ECLIPSE's LaserRed, the user's one exception
+			                                 -- outside ECLIPSE (brief 23 answer 9): the fans' lightsticks, the LIGHTSTICK
+			                                 -- SODA's stirrer and the members' accents read it here, and nothing else
 			fandom = "STEEL",                -- 37
 			whole = 0.5,                     -- 71: half the time the whole group visits
 			few = { 1, 2 },                  -- 71: otherwise one or two members
@@ -8425,32 +8565,55 @@ Kit.Celeb = {
 		size = { 0.6, 0.9 },            -- studs, width by height: a photocard in the hand (brief 23 item 1)
 		thick = 0.02,                   -- studs: card stock, thin enough to read as paper from the side
 	},
-	-- each card's style (58, 65), by Cards key: colours as Palette entries (a SurfaceGui face takes the entry's
-	-- colour); motif names what the face draws; pending names a colour the design wants that the Palette lacks (the
-	-- Palette is frozen: it waits on the user, and the nearest entry stands in)
-	Cards = {
+	-- each card's art (58, 65), by CardStyles key: the cards' own colours as plain Color3 (brief 23 answer 10: the
+	-- card art keeps its own colours, outside the frozen Palette; nothing but the cards reads them), each with why;
+	-- a Palette colour where the card shares the house's (the Palette entry's colour); motif names what the face draws
+	CardStyles = {
 		-- 58: matte graphite with a signal-red slash, the UNBROKEN wordmark, the member's name, a silver-ink signature
-		Unbroken = { base = Kit.Palette.BlackStone, accent = Kit.Palette.LaserRed, ink = Kit.Palette.Stainless,
-			motif = "Slash", wordmark = "UNBROKEN" },
+		Unbroken = {
+			base = Kit.Palette.BlackStone[2],  -- the group's matte graphite
+			accent = rgb(214, 20, 44),         -- the printed slash: the signal red as ink on matte stock, not a glow
+			violet = rgb(96, 58, 168),         -- the wordmark's foil underline: UNBROKEN's second colour
+			ink = Kit.Palette.Stainless[2],    -- the silver-ink signature
+			motif = "Slash", wordmark = "UNBROKEN",
+		},
 		-- 58: a cream film still: a still framed in sprocket holes, signed in black
-		FilmStill = { base = Kit.Palette.Ceramic, accent = Kit.Palette.Walnut, ink = Kit.Palette.Black,
+		FilmStill = { base = Kit.Palette.Ceramic[2], accent = Kit.Palette.Walnut[2], ink = Kit.Palette.Black[2],
 			motif = "Sprockets" },
-		-- 58: a holographic player card
-		Holo = { base = Kit.Palette.Black, accent = Kit.Palette.UvViolet, ink = Kit.Palette.LedWhite, motif = "Holo",
-			pending = "a holographic silver-to-violet sheen" },
-		-- 58: a team-livery card
-		Livery = { base = Kit.Palette.Hood, accent = Kit.Palette.Kimchi, ink = Kit.Palette.LedWhite,
-			motif = "Livery", pending = "the racing team's own livery colour" },
+		-- 58: a holographic player card: black stock under a silver-to-violet sheen, its stops in order across the card
+		Holo = {
+			base = Kit.Palette.Black[2],       -- the card stock
+			sheen = {                          -- the holographic foil, a gradient's stops left to right
+				rgb(214, 220, 228),            -- cool silver
+				rgb(170, 196, 236),            -- an ice-blue shift
+				rgb(150, 120, 226),            -- lavender
+				rgb(110, 56, 196),             -- deep violet
+			},
+			ink = Kit.Palette.LedWhite[2],     -- the white type
+			motif = "Holo",
+		},
+		-- 58: a team-livery card: the hover-racing team's own livery
+		Livery = {
+			base = rgb(16, 28, 54),            -- the team's deep navy
+			accent = rgb(255, 122, 24),        -- its signal orange stripe, the colour of LENA KWON's car
+			ink = rgb(244, 244, 240),          -- the livery's white numbers and type
+			motif = "Livery",
+		},
 		-- 58: a black rave flyer, the six-sided mask motif (56)
-		Flyer = { base = Kit.Palette.Black, accent = Kit.Palette.LaserRed, ink = Kit.Palette.LedWhite,
+		Flyer = { base = Kit.Palette.Black[2], accent = Kit.Palette.LaserRed[2], ink = Kit.Palette.LedWhite[2],
 			motif = "Hexagon" },
 		-- 58: a lookbook print: white stock, black type
-		Lookbook = { base = Kit.Palette.Ceramic, accent = Kit.Palette.Charcoal, ink = Kit.Palette.Black,
+		Lookbook = { base = Kit.Palette.Ceramic[2], accent = Kit.Palette.Charcoal[2], ink = Kit.Palette.Black[2],
 			motif = "Lookbook" },
 		-- 65: heavy washi in charcoal, his portrait in chef whites over a hand-inked dish sketch, a brush-ink signature
 		-- and a vermilion hanko seal in the corner
-		Washi = { base = Kit.Palette.Charcoal, accent = Kit.Palette.Ceramic, ink = Kit.Palette.Hood,
-			seal = Kit.Palette.Kimchi, motif = "Washi" },
+		Washi = {
+			base = Kit.Palette.Charcoal[2],    -- the charcoal washi
+			accent = Kit.Palette.Ceramic[2],   -- the chef whites and the sketch's paper
+			ink = Kit.Palette.Hood[2],         -- the brush ink
+			seal = rgb(206, 52, 36),           -- the hanko's vermilion seal paste
+			motif = "Washi",
+		},
 	},
 	-- the STAFF panel's VISIT row (70), in order: RANDOM draws a visit as the night's do; a star's or the group's
 	-- chip starts its visit, or sends it home when it is in
@@ -8464,19 +8627,67 @@ Kit.Celeb = {
 		{ label = "HEXA", star = "hexa" },
 		{ label = "MARA", star = "mara_jung" },
 	},
-	-- the Part garments the looks wear that Garments does not make yet (63, 6a-14's rule: welded parts where the
-	-- catalogue lacks the piece), each with what it is
-	NewGarments = {
-		Earpiece = "a bodyguard's coiled earpiece: a black bud and a clear coil to the collar",
-		Hood = "a hoodie's hood and kangaroo pocket over a knit, in matte black",
-		Headphones = "over-ear gaming headphones round the neck: a black band and two cups",
-		TeamJacket = "a racing team jacket's front panels and shoulder stripes over a tank",
-		HexMask = "a six-sided faceted mask over the face, matte black with a red edge",
-		Tablet = "a manager's tablet carried in the left hand",
-		GarmentBag = "a stylist's black garment bag over the shoulder",
-		Camera = "a photographer's camera with a flash, held at the chest",
-		Lightstick = "a fan's signal-red lightstick, held up",
+	-- the 6b2 animations (studio/anim/out/Celeb; brief 23 answer 8's set of ten), their ids from the user's upload
+	-- (USER_REQUIRED_ACTIONS.md on main, 0b9b58e). They join Kit.Npc.Anim below, one source with the 6a set; an id of 0
+	-- is skipped there, for any added before its upload
+	Anim = {
+		StarWave = 86989254378405,        -- a star's wave back to the room
+		GuardScan = 108809290126081,      -- a bodyguard's slow look round, hands clasped
+		PaparazziShoot = 94570867093003,  -- the photographer's camera up, a burst of shots
+		FanCheer = 102610367243829,       -- a fan's cheer, the lightstick up
+		PhotoPose = 104807991825243,      -- a star's pose for a photo (stage b3's prompt)
+		AutographSign = 113283349740883,  -- a star signing a card (stage b3's prompt)
+		-- the terrace cart's bartender (decision 44) and a drink in hand while dancing (22): later stages'
+		CartPour = 89673473474434,
+		CartLadle = 85347343839333,
+		CartWipe = 73575867050503,
+		GlassHold = 139380522162708,
 	},
+	Once = { StarWave = true, PaparazziShoot = true, PhotoPose = true, AutographSign = true }, -- played once per pick
+	-- what each visiting role plays where it stands (the house's Kit.Npc.Work shape: weighted animations, a name with no
+	-- id such as Idle standing still, seconds between picks): the bodyguards at the table, the fans and the photographer
+	-- at the lobby (49: flashes and excited gestures)
+	Work = {
+		Bodyguard = { anims = { GuardScan = 1, Idle = 2 }, gap = { 6, 15 } },
+		Fan = { anims = { FanCheer = 2, Idle = 1 }, gap = { 4, 10 } },
+		Photographer = { anims = { PaparazziShoot = 2, Idle = 1 }, gap = { 3, 8 } },
+	},
+	WalkAnims = { Manager = "Tablet" }, -- a role's animation over its walk: the manager reads the tablet (6a's Tablet)
+	ArriveAnim = "StarWave",            -- a star's gesture as its party stops in front of the host
+	ToastAnim = "Toast",                -- the meeting's toast (57, 72): 6a's Toast, through builder2's Toast when there
+	-- the table (48): its top found from its seats' middles, inset by a chair's gap and half its depth (the seats'
+	-- centres stand that far off the top's edge), for TableGap's posts
+	SeatInset = Plan.CHAIR_GAP + Plan.CHAIR_DEPTH / 2,
+	-- the photographer's post beside the host desk (49): its east side, off the core door's route to the hall, half an
+	-- aisle out, facing the core door the star came out of
+	PhotoPost = { side = "E", gap = Plan.CLEAR_AISLE / 2 },
+	LobbyFloor = Kit.Lifts.MAIN,        -- the fans' floor: the main lift lobby by the host desk (49)
+	-- the runtime (ServerScriptService.DalbitCeleb.Celeb): ServerStorage.<Folder> holds the CardGranted BindableEvent
+	-- (6b2 interfaces 9); a session's card is the player attribute CardPrefix .. star id
+	Folder = "DalbitCeleb",
+	CardGranted = "CardGranted",
+	ToastedWith = "ToastedWith",        -- fired (player, starId) for each player in a toast a star takes part in (11)
+	CardPrefix = "Card_",
+	Tick = 1,                           -- seconds between the scheduler's and the meetings' passes
+	-- builder2's held item (6b2 interfaces 6): the character's attributes and its welded model's name; HeldKind Card
+	-- for a photocard
+	Held = { item = "HeldItem", kind = "HeldKind", sip = "SipAt", model = "Held", card = "Card" },
+	-- builder2's toast (6b2 interfaces 5): ServerScriptService.<folder>.<toast>, found when it is there; the visits play
+	-- ToastAnim themselves where it is not
+	Food = { folder = "DalbitFood", toast = "Toast" },
 }
+-- UNBROKEN's signal red, the one reference the fans' lightsticks, the LIGHTSTICK SODA's stirrer (builder2's) and the
+-- members' accents read (brief 23 answer 9), so one change switches them all
+Kit.Celeb.SignalRed = Kit.Celeb.Groups.UNBROKEN.signal
+Kit.Npc.Garments.Lightstick = Kit.Celeb.SignalRed -- the lightstick's glowing head
+-- the celebrity animations beside the 6a set, one source of their ids
+for name, id in Kit.Celeb.Anim do
+	if Kit.Npc.Anim[name] == nil then
+		Kit.Npc.Anim[name] = id
+	end
+end
+for name in Kit.Celeb.Once do
+	Kit.Npc.Once[name] = true
+end
 
 return Kit

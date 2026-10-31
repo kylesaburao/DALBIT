@@ -912,6 +912,12 @@ Colour            No painted accent colours. Colour comes only from fire,
                   (ExitGreen, DECISIONS 5c2-2).
                   Celadon (the user, item 23.4) is a further exception, on
                   the celadon vases and small ceramics only.
+                  LaserRed, ECLIPSE's rave red, is also UNBROKEN's signal
+                  red, and only that, outside ECLIPSE (the fans'
+                  lightsticks, the LIGHTSTICK SODA stirrer and the members'
+                  accents; the user, brief 23 answer 9), through
+                  Kit.Celeb.SignalRed. The photocards' art keeps its own
+                  colours (Kit.Celeb.CardStyles; brief 23 answer 10).
 Palette (FROZEN since kit lock: changing Kit.Palette or Kit.Finish needs the
 user's approval; built-in Material, Color3 RGB):
   Warm stone floor   Limestone      214,204,186  8 x 8 tiles, 0.1 joints, +/-3
@@ -2449,6 +2455,32 @@ like ECLIPSE LIFE's, not building geometry.
         is then a seated player for Life (visits, evictions) like any
         other. New Buildings and swapped roots get prompts within a Tick;
         the script's Seats attribute counts them. Values in Kit.Seats.
+  Celebrity visits (phase 6b2, docs/detail-notes/6b-design.md 47-58,
+        62-65, 69-74)   ServerScriptService.DalbitCeleb: Celeb (ModuleScript,
+        the one runtime: the visits in and waiting, the STAFF VISIT row's
+        Celeb.visit and Celeb.sendHome, the session's photocards
+        Celeb.grant and Celeb.hold), CelebPass (Script: each Kit.Celeb.Tick
+        the night's quiet visits, once or twice a night at random on the
+        sky's NightCount, and the meetings' toasts), CelebRules (pure
+        rules), CelebRuntime and CelebLookData. ServerStorage.DalbitCeleb:
+        CardGranted and ToastedWith (BindableEvents, (player, starId)).
+        Life brings a waiting visit in as a party of fixed people: a star
+        (or UNBROKEN's members, or an anonymous VIP) with 2-4 black-suited
+        bodyguards, a manager and a stylist; it counts toward the ceiling,
+        is never a leaver, and the house thins (the party furthest into
+        its stay pays and goes) to make room. A star sits only at a lower
+        private room or a terrace grill, never a table kept for players;
+        the bodyguards walk on a diamond round the leader and stand at the
+        table's ends and sides facing out; the stars wave at the host
+        desk; an ECLIPSE leg dances on the VIP floor. A minute after the
+        star its 2-4 fans (UNBROKEN's with signal-red lightsticks) and a
+        photographer come up the main lift, outside the ceiling, and wait
+        on the main lift lobby's gathering spots and beside the host desk
+        till the star leaves. Two stars in: one walking past the other's
+        table toasts with it (builder2's Toast when there), the players
+        seated there or at the next table joining (ToastedWith). Values in
+        Kit.Celeb (the roster, the animations, CardStyles) and the
+        garments' in Kit.Npc.Garments.
 
 
 15. UI AND BRAND

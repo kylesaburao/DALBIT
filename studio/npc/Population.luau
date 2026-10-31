@@ -18,6 +18,11 @@
 -- until cfg.VipEventDancers are in or on their way to the VIP floor and cfg.EventDancers to the pit (the VIP floor's
 -- first); they are outside the customers and the leavers (the runtime keeps them apart), and leave when the event
 -- ends.
+-- The celebrity visits (phase 6b2, decisions 51 and 69): a visit waiting to come in (ServerScriptService.DalbitCeleb's,
+-- handed in by the runtime) arrives as soon as its first venue can seat it (starArrival), RetryGap after the last try
+-- that could not. It counts toward customersMax but never waits for room under it: while it waits, and once it is in,
+-- the leavers thin the house to make room (view.incoming adds the waiting visits' sizes to the excess, and arrivals
+-- leave that room for them), and a visit's party (keep) is never chosen as a leaver.
 --
 --   Population.new(now)                         -- the controller's state
 --   Population.crowdScale(level, cfg)           -- a crowd level's factor; unknown or missing -> the default level's
@@ -28,9 +33,13 @@
 --                canSeat = function(venue, size, vip) -> boolean }
 --   Population.itinerary(key)                   -- "Hwa>Umbra" -> { "Hwa", "Umbra" }
 --   Population.arrival(state, view, now, cfg, rng, warm) -- the next party { size, itinerary, clubber } or nil
---       view = { players, customers, seats, canSeat = function(venue, size) -> boolean, scale, leaveScale }
+--       view = { players, customers, seats, canSeat = function(venue, size) -> boolean, scale, leaveScale, incoming }
+--   Population.starArrival(state, view, now, cfg) -- the first waiting visit that can be seated now, or nil
+--       view = { visits (waiting, in order: { seated, itinerary, zones, ... }),
+--                canSeat = function(venue, seated, zones, visit) -> boolean }
 --   Population.leavers(parties, view, evictions, cfg)    -- the parties to send home early, in order
---       parties: the party records (Machine); evictions: Seating.evictions; zoneOf(party) gives a party's zone
+--       parties: the party records (Machine; keep: a visit's, never chosen); evictions: Seating.evictions; zoneOf(party)
+--       gives a party's zone; view.incoming: the waiting visits' sizes, counted as customers already
 -- Mirror of studio/npc/Population.luau in the project folder.
 local Population = {}
 
@@ -39,7 +48,8 @@ local Machine = require(if script then script.Parent.Machine else "./Machine")
 local pick = Machine.pick
 local Clubbers = require(if script then script.Parent.Clubbers else "./Clubbers")
 
-export type State = { nextArrival: number, nextEvent: number, leaveScale: number?, clubParties: number }
+export type State = { nextArrival: number, nextEvent: number, nextStar: number, leaveScale: number?,
+	clubParties: number }
 export type View = {
 	players: number,
 	customers: number, -- guests in the house now (every party not Gone, by size; the event's left out)
@@ -48,6 +58,12 @@ export type View = {
 	zoneOf: ((any) -> string?)?,
 	scale: number?, -- the crowd level's factor for arrivals (default 1)
 	leaveScale: number?, -- the factor the leavers' ceiling uses (settle's; default scale)
+	incoming: number?, -- the sizes of the celebrity visits waiting to come in (leavers counts them as in)
+}
+export type StarView = {
+	visits: { any }, -- the waiting visits, in order: each { seated, itinerary, zones (nil: anywhere) }
+	canSeat: (string, number, { [string]: number }?, any) -> boolean, -- room in the venue for seated, in zones (the
+	-- visit itself last, for a venue that places every member)
 }
 export type EventView = {
 	event: boolean, -- the club event is on
@@ -57,7 +73,7 @@ export type EventView = {
 }
 
 function Population.new(now: number): State
-	return { nextArrival = now, nextEvent = now, clubParties = 0 }
+	return { nextArrival = now, nextEvent = now, nextStar = now, clubParties = 0 }
 end
 
 function Population.crowdScale(level: any, cfg): number
@@ -103,7 +119,9 @@ function Population.arrival(state: State, view: View, now: number, cfg, rng, war
 	if not warm and now < state.nextArrival then
 		return nil
 	end
+	-- the waiting visits are counted in, so the room the leavers make for them is not filled again
 	local room = Population.customersMax(view.players, view.seats, cfg, view.scale) - view.customers
+		- (view.incoming or 0)
 	if room <= 0 then
 		state.nextArrival = now + cfg.RetryGap
 		return nil
@@ -154,14 +172,31 @@ function Population.eventArrival(state: State, view: EventView, now: number, cfg
 	return nil
 end
 
+-- The next celebrity visit, or nil: the first waiting visit its first venue can seat now (in its zones), else nil and
+-- the next try cfg.RetryGap on. No room under the ceiling is needed: the visit counts toward it once in, and the
+-- leavers make the room.
+function Population.starArrival(state: State, view: StarView, now: number, cfg): any?
+	if #view.visits == 0 or now < state.nextStar then
+		return nil
+	end
+	for _, v in view.visits do
+		if view.canSeat(v.itinerary[1], v.seated, v.zones, v) then
+			return v
+		end
+	end
+	state.nextStar = now + cfg.RetryGap
+	return nil
+end
+
 -- The parties to send home early: first in each zone Seating.evictions names, as many as it names, those furthest
 -- into their stay first (they would leave soonest anyway); then, while the house holds more customers than
--- customersMax allows (at view.leaveScale), the seated parties furthest into their stay anywhere. Parties already going are not chosen
+-- customersMax allows (at view.leaveScale; the waiting visits, view.incoming, counted in), the seated parties
+-- furthest into their stay anywhere, never a visit's (keep). Parties already going are not chosen
 -- again, and what they will give back (their guests, their table's zone) counts against what is asked for.
 function Population.leavers(parties: { any }, view: View, evictions: { [string]: number }, cfg): { any }
 	local candidates = {}
 	for _, p in parties do
-		if not p.early and (p.state == "Order" or p.state == "Wait" or p.state == "Stay") then
+		if not p.early and not p.keep and (p.state == "Order" or p.state == "Wait" or p.state == "Stay") then
 			table.insert(candidates, p)
 		end
 	end
@@ -181,7 +216,7 @@ function Population.leavers(parties: { any }, view: View, evictions: { [string]:
 	local zoneOf = view.zoneOf
 	-- parties already going early still count in customers and still hold their tables until they are gone: what
 	-- they will give back is taken off what is asked for, so they are not replaced by more leavers every pass
-	local excess = view.customers
+	local excess = view.customers + (view.incoming or 0)
 		- Population.customersMax(view.players, view.seats, cfg, view.leaveScale or view.scale)
 	for _, p in parties do
 		if p.early and p.state ~= "Gone" then

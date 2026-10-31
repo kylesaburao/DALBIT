@@ -124,7 +124,7 @@ test("Stars: exactly the agreed ids, each with a name, a kind, a look and a card
 		check(table.find(C.Kinds, s.kind), id .. ": kind " .. tostring(s.kind) .. " is not in Kinds")
 		check(CelebLookData.STARS[s.look], id .. ": no look " .. tostring(s.look))
 		check(CelebLookData.STARS[s.look].role == "Star", id .. ": its look's role is not Star")
-		check(C.Cards[s.card], id .. ": no card style " .. tostring(s.card))
+		check(C.CardStyles[s.card], id .. ": no card style " .. tostring(s.card))
 	end
 end)
 
@@ -154,8 +154,8 @@ test("every look and card style Kit.Celeb names exists, and every one there is n
 	for key in CelebLookData.STARS do
 		check(looks[key], "CelebLookData.STARS." .. key .. " is no star's look")
 	end
-	for key in C.Cards do
-		check(cards[key], "Kit.Celeb.Cards." .. key .. " is no star's card")
+	for key in C.CardStyles do
+		check(cards[key], "Kit.Celeb.CardStyles." .. key .. " is no star's card")
 	end
 end)
 
@@ -235,18 +235,35 @@ test("where they go: Kit.Npc's zones and venues; Who's kinds are CelebRules'", f
 	check(C.Overlap >= 2, "two parties may overlap (57)")
 end)
 
-test("card styles: every colour is a Palette entry", function()
+-- a colour as Kit's offline stub makes it (Color3: { R, G, B } in 0..1)
+local function isColour(v): boolean
+	return type(v) == "table" and type(v.R) == "number" and type(v.G) == "number" and type(v.B) == "number"
+		and v.R >= 0 and v.R <= 1 and v.G >= 0 and v.G <= 1 and v.B >= 0 and v.B <= 1
+end
+
+test("card styles: every colour the cards' own Color3 (a gradient a list of them), a motif, no pending", function()
 	local palette = {}
 	for _, entry in Kit.Palette do
 		palette[entry] = true
 	end
-	for key, style in C.Cards do
+	for key, style in C.CardStyles do
+		check(type(style.motif) == "string", key .. ": no motif")
+		check(style.pending == nil, key .. ": a pending colour is left")
+		check(isColour(style.base) and isColour(style.ink), key .. ": no base or ink colour")
 		for field, v in style do
 			if type(v) == "table" then
-				check(palette[v], key .. "." .. field .. " is not a Kit.Palette entry")
+				check(not palette[v], key .. "." .. field .. " is a Palette entry, not a colour")
+				if isColour(v) then
+					continue
+				end
+				check(#v >= 2, key .. "." .. field .. ": a gradient needs two stops")
+				for i, stop in v do
+					check(isColour(stop), key .. "." .. field .. "[" .. i .. "] is no colour")
+				end
 			end
 		end
 	end
+	check(#C.CardStyles.Holo.sheen >= 2, "GLITCH MOON's holographic sheen is a gradient")
 	for key, g in C.Groups do
 		check(palette[g.graphite] and palette[g.signal], key .. ": its colours are not Palette entries")
 	end
@@ -292,17 +309,39 @@ test("looks: only catalogue items and skins HouseLookData's pools already wear",
 	end
 end)
 
-test("looks: every garment is Garments' or a new kind Kit.Celeb names", function()
-	for kind in C.NewGarments do
-		check(not Garments.KINDS[kind], kind .. " is already a Garments kind")
-	end
+test("looks: every garment is one of Garments' kinds, the fans' prop too", function()
 	for _, e in celebLooks() do
 		for _, kind in e.look.garments do
-			check(Garments.KINDS[kind] or C.NewGarments[kind], e.where .. ": no garment kind " .. kind)
+			check(Garments.KINDS[kind], e.where .. ": no garment kind " .. kind)
 		end
 	end
 	for _, g in C.Groups do
-		check(C.NewGarments[g.fanProp], "the fans' " .. tostring(g.fanProp) .. " is no new garment kind")
+		check(Garments.KINDS[g.fanProp], "the fans' " .. tostring(g.fanProp) .. " is no garment kind")
+	end
+end)
+
+test("the signal red: UNBROKEN's, LaserRed, the lightstick's glow through it", function()
+	check(C.SignalRed == C.Groups.UNBROKEN.signal, "Kit.Celeb.SignalRed is the group's signal red")
+	check(C.SignalRed == Kit.Palette.LaserRed, "the signal red is LaserRed (brief 23 answer 9)")
+	check(Kit.Npc.Garments.Lightstick == C.SignalRed, "the lightstick glows in it")
+end)
+
+test("animations: every Celeb animation in Kit.Npc.Anim with its id; the once-off ones in Kit.Npc.Once", function()
+	for name, id in C.Anim do
+		check(type(id) == "number" and id >= 0, name .. ": an id or 0")
+		check(Kit.Npc.Anim[name] == id, name .. " is not in Kit.Npc.Anim with its id")
+	end
+	for name in C.Once do
+		check(C.Anim[name], name .. " is once-off but no animation")
+		check(Kit.Npc.Once[name], name .. " is not in Kit.Npc.Once")
+	end
+	for role, work in C.Work do
+		for name in work.anims do
+			check(name == "Idle" or Kit.Npc.Anim[name], role .. "'s " .. name .. " is no animation")
+		end
+	end
+	for _, name in { C.ArriveAnim, C.ToastAnim, C.WalkAnims.Manager } do
+		check(Kit.Npc.Anim[name], tostring(name) .. " is no animation")
 	end
 end)
 

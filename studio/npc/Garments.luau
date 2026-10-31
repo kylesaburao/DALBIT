@@ -1,26 +1,34 @@
--- Part garments (phase 6a, the user's round 4, Q14; the harness and the chain phase 5q): the pieces no Roblox-made
--- catalogue item gives (the house uniforms' long apron, chef coat front and waistcoat; the club looks' leather harness
--- and the experienced clubbers' steel neck chain), built from Parts welded to a built R15 rig, so they move with it.
--- Server only at run time; it loads anywhere (no Roblox API at load), so the offline tests can read KINDS.
+-- Part garments (phase 6a, the user's round 4, Q14; the harness and the chain phase 5q; the celebrity visits' phase
+-- 6b2): the pieces no Roblox-made catalogue item gives (the house uniforms' long apron, chef coat front and waistcoat;
+-- the club looks' leather harness and the experienced clubbers' steel neck chain; the visits' earpiece, hood,
+-- headphones, team jacket, six-sided mask, tablet, garment bag, camera and lightstick), built from Parts welded to a
+-- built R15 rig, so they move with it. Server only at run time; it loads anywhere (no Roblox API at load), so the
+-- offline tests can read KINDS.
 --
---   Garments.KINDS                    -- { [kind] = true }: Apron, Chain, ChefFront, Harness, Waistcoat
+--   Garments.KINDS                    -- { [kind] = true }: Apron, Camera, Chain, ChefFront, Earpiece, GarmentBag,
+--                                     -- Harness, Headphones, HexMask, Hood, Lightstick, Tablet, TeamJacket, Waistcoat
 --   Garments.dress(model, kinds, cfg) -- welds each listed kind's pieces onto model (an R15 rig at rest pose, as
 --                                     -- NpcLooks.build returns it); kinds nil or empty dresses nothing. Each kind's
 --                                     -- pieces go in a Folder named Garment_<kind> under the model.
 --
 -- cfg (Kit.Npc.Garments): Cloth, the material of every cloth piece; per piece colour a Kit.Palette entry ({ material,
--- colour }): Apron, ChefWhite, ChefButton, Waistcoat, WaistcoatButton, Harness, HarnessRing, Chain. A cloth piece takes
--- its entry's colour in Cloth; a button, a harness strap and its ring, and the chain's links and pendant take their
--- entry's material and colour. HarnessFit and ChainFit: the harness's and the chain's fit fractions.
+-- colour }): Apron, ChefWhite, ChefButton, Waistcoat, WaistcoatButton, Harness, HarnessRing, Chain; the visits':
+-- Earpiece, EarpieceCoil, Hood, HoodString, HoodAglet, Headphones, HeadphoneCushion, HeadphoneRing, TeamJacket,
+-- TeamStripe, TeamZip, HexMask, HexEdge, Tablet, TabletScreen, GarmentBag, GarmentHook, Camera, CameraLens,
+-- CameraGlass, CameraFlash, LightstickHandle, LightstickCap and Lightstick (Kit.Celeb's signal red). A cloth piece takes
+-- its entry's colour in Cloth; a button, a strap, a ring, a link, and the visits' hard pieces (metal, plastic, glass)
+-- their entry's material and colour. HarnessFit, ChainFit and each visit kind's <Kind>Fit: its fit fractions.
 --
--- Fit: every size and offset is a fraction (CONSTANTS, the harness's HarnessFit, the chain's ChainFit) of the rig's own
--- parts at rest (UpperTorso, LowerTorso, LeftUpperLeg), so a garment fits any body and any body scale. Each piece is
--- welded (a Weld, C0 its place in the torso part's frame) to the torso part it hangs from: the apron to LowerTorso (it
--- moves with the hips), the chef front, the waistcoat, the harness and the chain to UpperTorso. Pieces are massless and
+-- Fit: every size and offset is a fraction (CONSTANTS, or the kind's Fit in cfg) of the rig's own parts at rest
+-- (UpperTorso, LowerTorso, LeftUpperLeg, Head, the arms and hands), so a garment fits any body and any body scale. Each
+-- piece is welded (a Weld, C0 its place in the part's frame) to the rig part it hangs from: the apron to LowerTorso (it
+-- moves with the hips); the chef front, the waistcoat, the harness, the chain, the hood, the headphones, the jacket's
+-- body, the garment bag and the camera to UpperTorso; the jacket's sleeves to each arm part; the mask and the earpiece's
+-- bud to Head (its tube to UpperTorso); the tablet to LeftHand and the lightstick to RightHand. Pieces are massless and
 -- take no collision, query or touch, and cast shadows.
 -- Scale: HouseLooks.build and ClubLooks.build dress, before NpcBody.spawn's Model:ScaleTo(NpcScale), which scales
 -- the pieces and their welds with the rig; dressing an already scaled rig fits it too, since sizes come from its parts.
--- In a torso part's frame the rig faces -Z and its right is +X.
+-- In a rig part's frame the rig faces -Z and its right is +X.
 -- Mirror of studio/npc/Garments.luau in the project folder.
 local Garments = {}
 
@@ -287,6 +295,349 @@ local function chain(ctx: Ctx, model: Model)
 	button(ctx, upper, "Pendant", 0, point - pendant / 2, front - link / 2, pendant, entry)
 end
 
+-- ---------------------------------------------------------------- the celebrity visits' garments (phase 6b2)
+-- a round rod from a to b in part's frame (a Cylinder, its axis along the run), across wide, in entry (its own
+-- material, or material)
+local function rodBetween(ctx: Ctx, part: BasePart, name: string, a: Vector3, b: Vector3, across: number, entry,
+	material)
+	local run = b - a
+	local up = if math.abs(run.Unit.Y) > 0.99 then Vector3.zAxis else Vector3.yAxis
+	-- lookAt turns -Z to b; a quarter turn about Y brings the Cylinder's axis (X) onto it
+	local at = CFrame.lookAt((a + b) / 2, b, up) * CFrame.Angles(0, math.pi / 2, 0)
+	local p = piece(ctx, part, name, Vector3.new(run.Magnitude, across, across), at, entry, material)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
+-- a disc across wide and deep thick centred at `at` (part's frame), facing along normal (a unit vector)
+local function disc(ctx: Ctx, part: BasePart, name: string, at: Vector3, normal: Vector3, across: number, deep: number,
+	entry, material)
+	return rodBetween(ctx, part, name, at - normal * deep / 2, at + normal * deep / 2, across, entry, material)
+end
+
+-- a triangle a, b, c in part's frame, thick deep, from two WedgeParts split at the foot of the longest side under the
+-- opposite corner: each wedge a right triangle, its right angle (a WedgePart's bottom back edge) at the foot, its
+-- bottom along the side and its back edge up to the corner
+local function triangle(ctx: Ctx, part: BasePart, name: string, a: Vector3, b: Vector3, c: Vector3, thick: number,
+	entry, material)
+	local ab, bc, ca = (b - a).Magnitude, (c - b).Magnitude, (a - c).Magnitude
+	if bc >= ab and bc >= ca then
+		a, b, c = b, c, a
+	elseif ca >= ab and ca >= bc then
+		a, b, c = c, a, b
+	end
+	local along = (b - a).Unit
+	local foot = a + along * (c - a):Dot(along)
+	local height = (c - foot).Magnitude
+	if height < 1e-4 then
+		return
+	end
+	local up = (c - foot).Unit
+	for i, finish in { a, b } do
+		local run = (finish - foot).Magnitude
+		if run > 1e-4 then
+			-- the wedge's Z from finish to foot (its tall back edge at the foot), Y up to c, X = Y x Z
+			local back = (foot - finish).Unit
+			local at = CFrame.fromMatrix((foot + finish) / 2 + up * height / 2, up:Cross(back), up)
+			piece(ctx, part, `{name}{i}`, Vector3.new(thick, height, run), at, entry, material, "WedgePart")
+		end
+	end
+end
+
+-- the bodyguards' earpiece (48): a black bud in the right ear (on Head) and a clear tube from under it to the collar
+-- at the back of the neck (on UpperTorso), its segments alternately off the straight run so it reads as a coil
+local function earpiece(ctx: Ctx, model: Model)
+	local cfg = ctx.cfg
+	local fit = cfg.EarpieceFit
+	local head = rigPart(model, "Head")
+	local upper = rigPart(model, "UpperTorso")
+	local h, u = head.Size, upper.Size
+	local bud = fit.Bud * h.X
+	local ear = Vector3.new(h.X / 2, fit.EarY * h.Y, 0)
+	local b = piece(ctx, head, "Bud", Vector3.new(bud, bud, bud), CFrame.new(ear), cfg.Earpiece, nil)
+	b.Shape = Enum.PartType.Ball
+	-- the tube, in UpperTorso's frame (the rig at rest): from under the bud to the collar behind the neck
+	local from = upper.CFrame:PointToObjectSpace(head.CFrame * (ear - Vector3.new(0, bud / 2, 0)))
+	local to = Vector3.new(fit.CollarX * u.X, u.Y / 2, fit.CollarZ * u.Z)
+	local run = to - from
+	local side = run.Unit:Cross(Vector3.yAxis)
+	side = if side.Magnitude < 1e-3 then Vector3.xAxis else side.Unit
+	local wiggle = fit.Wiggle * h.X
+	local last = from
+	for k = 1, fit.Segments do
+		local off = if k < fit.Segments then side * wiggle * (if k % 2 == 1 then 1 else -1) else Vector3.zero
+		local nextPoint = from + run * (k / fit.Segments) + off
+		rodBetween(ctx, upper, `Coil{k}`, last, nextPoint, fit.Coil * h.X, cfg.EarpieceCoil, nil)
+		last = nextPoint
+	end
+end
+
+-- the gamer's hoodie over the knit (56): the hood folded behind the neck, its rim round the neck, two white drawstrings
+-- with metal tips down the chest, and the kangaroo pocket over the belly with its slanted openings; on UpperTorso
+local function hood(ctx: Ctx, model: Model)
+	local cfg = ctx.cfg
+	local fit = cfg.HoodFit
+	local upper = rigPart(model, "UpperTorso")
+	local s = upper.Size
+	local off, thick = fit.Standoff * s.Z, CONSTANTS.CLOTH * s.Z
+	local top = s.Y / 2
+	local back = s.Z / 2 + off
+	local front = -(s.Z / 2 + off)
+	-- the folded hood: hung from the collar down the back, its top leaning out
+	local drop, bulk = fit.Drop * s.Y, fit.Bulk * s.Z
+	cloth(ctx, upper, "Hood", Vector3.new(fit.Width * s.X, drop, bulk),
+		CFrame.new(0, top, back) * CFrame.Angles(-fit.Lean, 0, 0) * CFrame.new(0, -drop / 2, bulk / 2), cfg.Hood)
+	-- the rim round the neck: across the back, and each side round to the front
+	local rim = fit.Rim * s.X
+	local rimX = fit.RimX * s.X
+	cloth(ctx, upper, "RimBack", Vector3.new(2 * rimX + rim, rim, rim), CFrame.new(0, top + rim / 2, back - rim / 2),
+		cfg.Hood)
+	local string = fit.String * s.X
+	local hang = top - fit.StringDrop * s.Y
+	local tipLen = 2 * fit.Aglet * string
+	for _, sx in { -1, 1 } do
+		local tag = if sx < 0 then "Left" else "Right"
+		strapBetween(ctx, upper, "Rim" .. tag, Vector3.new(sx * rimX, top + rim / 2, back - rim),
+			Vector3.new(sx * fit.StringX * s.X, top + rim / 2, front), Vector3.yAxis, rim, rim, cfg.Hood)
+		-- a drawstring from the rim's front down the chest, its metal tip at the end
+		local x = sx * fit.StringX * s.X
+		local z = front - string / 2
+		rodBetween(ctx, upper, "String" .. tag, Vector3.new(x, top, z), Vector3.new(x, hang + tipLen, z), string,
+			cfg.HoodString, cfg.Cloth)
+		rodBetween(ctx, upper, "Aglet" .. tag, Vector3.new(x, hang + tipLen, z), Vector3.new(x, hang, z),
+			fit.Aglet * string, cfg.HoodAglet, nil)
+	end
+	-- the pocket: a panel over the belly, each side a triangle from the top edge out and down (the opening's slant)
+	local pocketTop = -s.Y / 2 + fit.PocketTop * s.Y
+	local bottom = -s.Y / 2
+	local width = fit.PocketWidth * s.X
+	local lip = fit.PocketLip * s.X
+	local z = front - thick / 2
+	cloth(ctx, upper, "Pocket", Vector3.new(width - 2 * lip, pocketTop - bottom, thick),
+		CFrame.new(0, (pocketTop + bottom) / 2, z), cfg.Hood)
+	for _, sx in { -1, 1 } do
+		local inner, outer = sx * (width / 2 - lip), sx * width / 2
+		triangle(ctx, upper, if sx < 0 then "PocketLeft" else "PocketRight", Vector3.new(inner, pocketTop, z),
+			Vector3.new(inner, bottom, z), Vector3.new(outer, bottom, z), thick, cfg.Hood, cfg.Cloth)
+	end
+end
+
+-- the gamer's over-ear headphones round the neck (56): a band behind the neck and over each shoulder, and on each
+-- collarbone a cup facing out, its cushion behind it and a steel ring on its face; on UpperTorso
+local function headphones(ctx: Ctx, model: Model)
+	local cfg = ctx.cfg
+	local fit = cfg.HeadphonesFit
+	local upper = rigPart(model, "UpperTorso")
+	local s = upper.Size
+	local band = fit.Band * s.X
+	local off = fit.Standoff * s.Z
+	local y = -s.Y / 2 + fit.Collar * s.Y
+	local neck = fit.NeckX * s.X
+	local back = s.Z / 2 + off + band / 2
+	strapBetween(ctx, upper, "BandBack", Vector3.new(-neck, y, back), Vector3.new(neck, y, back), Vector3.zAxis, band,
+		band, cfg.Headphones)
+	local cup = fit.Cup * s.X
+	local cupDepth = fit.CupDepth * cup
+	local cushionDepth = fit.CushionDepth * cup
+	local cupY = -s.Y / 2 + fit.CupY * s.Y
+	local chest = -(s.Z / 2 + off)
+	for _, sx in { -1, 1 } do
+		local tag = if sx < 0 then "Left" else "Right"
+		local x = sx * fit.CupX * s.X
+		local cupZ = chest - cushionDepth - cupDepth / 2
+		-- the band's side over the shoulder, from the back down to the cup's top
+		strapBetween(ctx, upper, "Band" .. tag, Vector3.new(sx * neck, y, back), Vector3.new(x, cupY + cup / 2, cupZ),
+			Vector3.yAxis, band, band, cfg.Headphones)
+		disc(ctx, upper, "Cushion" .. tag, Vector3.new(x, cupY, chest - cushionDepth / 2), -Vector3.zAxis,
+			fit.Cushion * cup, cushionDepth, cfg.HeadphoneCushion, cfg.Cloth)
+		disc(ctx, upper, "Cup" .. tag, Vector3.new(x, cupY, cupZ), -Vector3.zAxis, cup, cupDepth, cfg.Headphones, nil)
+		local ringDepth = CONSTANTS.CLOTH * s.Z
+		disc(ctx, upper, "Ring" .. tag, Vector3.new(x, cupY, cupZ - cupDepth / 2 - ringDepth / 2), -Vector3.zAxis,
+			fit.Ring * cup, ringDepth, cfg.HeadphoneRing, nil)
+	end
+end
+
+-- the racer's team jacket over the tank (56, 63): an open front of two panels with their zips (the tank showing
+-- between), the sides and the back down to a short hem, a stand collar, a sleeve round each arm part, and white
+-- stripes over each shoulder and down each sleeve's outside
+local function teamJacket(ctx: Ctx, model: Model)
+	local cfg = ctx.cfg
+	local fit = cfg.TeamJacketFit
+	local upper = rigPart(model, "UpperTorso")
+	local lower = rigPart(model, "LowerTorso")
+	local s = upper.Size
+	local off, thick = fit.Standoff * s.Z, CONSTANTS.CLOTH * s.Z
+	local top = s.Y / 2
+	local bottom = -s.Y / 2 - fit.Drop * lower.Size.Y
+	local height = top - bottom
+	local midY = (top + bottom) / 2
+	local half = s.X / 2 + off
+	local front = -(s.Z / 2 + off + thick / 2)
+	local backZ = s.Z / 2 + off + thick / 2
+	local open = fit.Opening * s.X / 2
+	local collar = fit.Collar * s.Y
+	local cx = fit.CollarX * s.X
+	local zip = fit.Zip * s.X
+	for _, sx in { -1, 1 } do
+		local tag = if sx < 0 then "Left" else "Right"
+		local w = half - open
+		cloth(ctx, upper, "Front" .. tag, Vector3.new(w, height, thick), CFrame.new(sx * (open + w / 2), midY, front),
+			cfg.TeamJacket)
+		piece(ctx, upper, "Zip" .. tag, Vector3.new(zip, height, thick),
+			CFrame.new(sx * (open + zip / 2), midY, front - thick), cfg.TeamZip, nil)
+		cloth(ctx, upper, "Side" .. tag, Vector3.new(thick, height, s.Z + 2 * off),
+			CFrame.new(sx * (half + thick / 2), midY, 0), cfg.TeamJacket)
+		-- the collar's side, from the back round to the front panel's edge
+		strapBetween(ctx, upper, "Collar" .. tag, Vector3.new(sx * cx, top + collar / 2, backZ),
+			Vector3.new(sx * open, top + collar / 2, front), Vector3.yAxis, thick, collar, cfg.TeamJacket)
+		-- the stripe over the shoulder's top, from the collar out to the sleeve
+		strapBetween(ctx, upper, "Stripe" .. tag, Vector3.new(sx * cx, top + thick / 2, 0),
+			Vector3.new(sx * half, top + thick / 2, 0), Vector3.yAxis, fit.Stripe * s.X, thick, cfg.TeamStripe)
+		-- the sleeves: a cloth box round each arm part, its stripe down the outside
+		for _, partName in { tag .. "UpperArm", tag .. "LowerArm" } do
+			local arm = model:FindFirstChild(partName)
+			if arm and arm:IsA("BasePart") then
+				local a = arm.Size
+				local aoff = fit.Standoff * a.Z
+				cloth(ctx, arm, "Sleeve" .. partName, a + Vector3.new(2 * aoff, 0, 2 * aoff), CFrame.identity,
+					cfg.TeamJacket)
+				cloth(ctx, arm, "Stripe" .. partName, Vector3.new(thick, a.Y, fit.Stripe * a.Z),
+					CFrame.new(sx * (a.X / 2 + aoff + thick / 2), 0, 0), cfg.TeamStripe)
+			end
+		end
+	end
+	cloth(ctx, upper, "Back", Vector3.new(2 * half, height, thick), CFrame.new(0, midY, backZ), cfg.TeamJacket)
+	cloth(ctx, upper, "CollarBack", Vector3.new(2 * cx, collar, thick), CFrame.new(0, top + collar / 2, backZ),
+		cfg.TeamJacket)
+end
+
+-- HEXA's mask (56, 63): a hexagon over the face, six facets rising from its corners to a raised centre so it reads
+-- faceted, and an edge round the corners in the edge colour; on Head
+local function hexMask(ctx: Ctx, model: Model)
+	local cfg = ctx.cfg
+	local fit = cfg.HexMaskFit
+	local head = rigPart(model, "Head")
+	local h = head.Size
+	local r = fit.Radius * h.X
+	local plane = -(h.Z / 2 + fit.Standoff * h.Z)
+	local cy = fit.Y * h.Y
+	local apex = Vector3.new(0, cy, plane - fit.Rise * h.X)
+	local thick = fit.Thick * h.X
+	local corners = {}
+	for k = 0, 5 do
+		local t = 2 * math.pi * k / 6
+		table.insert(corners, Vector3.new(r * math.cos(t), cy + r * math.sin(t), plane))
+	end
+	for k = 1, 6 do
+		local a, b = corners[k], corners[k % 6 + 1]
+		triangle(ctx, head, `Facet{k}_`, a, b, apex, thick, cfg.HexMask, nil)
+		strapBetween(ctx, head, `Edge{k}`, a, b, -Vector3.zAxis, fit.Edge * h.X, thick, cfg.HexEdge)
+	end
+end
+
+-- the manager's tablet (48): in the left hand, up along the forearm on the hand's outer side, its dark screen facing
+-- out within a bezel; sizes of UpperTorso's width
+local function tablet(ctx: Ctx, model: Model)
+	local cfg = ctx.cfg
+	local fit = cfg.TabletFit
+	local hand = rigPart(model, "LeftHand")
+	local w = rigPart(model, "UpperTorso").Size.X
+	local width, height, thick = fit.Width * w, fit.Height * w, fit.Thick * w
+	-- the left hand's outer side is -X
+	local x = -(hand.Size.X / 2 + thick / 2)
+	local y = height / 2 - fit.Grip * height
+	piece(ctx, hand, "Case", Vector3.new(thick, height, width), CFrame.new(x, y, 0), cfg.Tablet, nil)
+	local bezel = fit.Bezel * w
+	piece(ctx, hand, "Screen", Vector3.new(thick / 2, height - 2 * bezel, width - 2 * bezel),
+		CFrame.new(x - 3 * thick / 4, y, 0), cfg.TabletScreen, nil)
+end
+
+-- the stylist's garment bag (48): hung from the right shoulder down the back, leaning off it, a steel hanger hook over
+-- its top, a zip down its middle, a fold across it, and its strap over the shoulder to the chest; on UpperTorso
+local function garmentBag(ctx: Ctx, model: Model)
+	local cfg = ctx.cfg
+	local fit = cfg.GarmentBagFit
+	local upper = rigPart(model, "UpperTorso")
+	local s = upper.Size
+	local width, length, bulk = fit.Width * s.X, fit.Length * s.Y, fit.Bulk * s.Z
+	local x = fit.X * s.X
+	local top = -s.Y / 2 + fit.Top * s.Y
+	local back = s.Z / 2 + fit.Standoff * s.Z
+	-- the bag's frame: at the middle of its top, leaning its hem out from the back
+	local hang = CFrame.new(x, top, back + bulk / 2) * CFrame.Angles(-fit.Lean, 0, 0)
+	cloth(ctx, upper, "Bag", Vector3.new(width, length, bulk), hang * CFrame.new(0, -length / 2, 0), cfg.GarmentBag)
+	local zip = fit.Zip * s.X
+	piece(ctx, upper, "Zip", Vector3.new(zip, length, zip), hang * CFrame.new(0, -length / 2, bulk / 2 + zip / 2),
+		cfg.GarmentHook, nil)
+	cloth(ctx, upper, "Fold", Vector3.new(width + zip, 2 * zip, bulk + zip), hang * CFrame.new(0, -fit.Fold * length, 0),
+		cfg.GarmentBag)
+	-- the hanger hook: a stem up from the bag's top, bent forward over the shoulder
+	local hook = fit.Hook * s.X
+	local stemTop = hang * Vector3.new(0, fit.HookRise * s.Y, 0)
+	rodBetween(ctx, upper, "HookStem", hang.Position, stemTop, hook, cfg.GarmentHook, nil)
+	rodBetween(ctx, upper, "Hook", stemTop, Vector3.new(x, stemTop.Y, s.Z / 2), hook, cfg.GarmentHook, nil)
+	-- the strap: from the bag's top over the right shoulder down to the chest
+	local strap = fit.Strap * s.X
+	local sx = x + width / 4
+	local over = Vector3.new(sx, s.Y / 2 + strap / 2, 0)
+	strapBetween(ctx, upper, "StrapBack", hang * Vector3.new(width / 4, 0, -bulk / 2), over, Vector3.zAxis, strap,
+		strap / 2, cfg.GarmentBag)
+	strapBetween(ctx, upper, "StrapFront", over, Vector3.new(sx, 0, -(s.Z / 2 + strap / 2)), -Vector3.zAxis, strap,
+		strap / 2, cfg.GarmentBag)
+end
+
+-- the photographer's camera (49): at the chest, the body with its lens barrel and glass facing out, the flash on top
+-- and the neck strap up from its sides over the shoulders; on UpperTorso
+local function camera(ctx: Ctx, model: Model)
+	local cfg = ctx.cfg
+	local fit = cfg.CameraFit
+	local upper = rigPart(model, "UpperTorso")
+	local s = upper.Size
+	local w, h, d = fit.Width * s.X, fit.Height * s.Y, fit.Depth * s.Z
+	local y = -s.Y / 2 + fit.Y * s.Y
+	local z = -(s.Z / 2 + fit.Standoff * s.Z + d / 2)
+	piece(ctx, upper, "Body", Vector3.new(w, h, d), CFrame.new(0, y, z), cfg.Camera, nil)
+	local lens, lensLen = fit.Lens * s.X, fit.LensLength * s.Z
+	local lx = fit.LensX * s.X
+	local face = z - d / 2
+	local glass = CONSTANTS.CLOTH * s.Z
+	rodBetween(ctx, upper, "Lens", Vector3.new(lx, y, face), Vector3.new(lx, y, face - lensLen), lens, cfg.CameraLens,
+		nil)
+	disc(ctx, upper, "Glass", Vector3.new(lx, y, face - lensLen - glass / 2), -Vector3.zAxis,
+		lens * (1 - 2 * CONSTANTS.STANDOFF), glass, cfg.CameraGlass, nil)
+	local fw, fh = fit.FlashWidth * s.X, fit.FlashHeight * s.Y
+	local fy = y + h / 2 + fh / 2
+	piece(ctx, upper, "Flash", Vector3.new(fw, fh, d / 2), CFrame.new(-lx, fy, z), cfg.Camera, nil)
+	piece(ctx, upper, "FlashFace", Vector3.new(fw * (1 - 2 * CONSTANTS.STANDOFF), fh * (1 - 2 * CONSTANTS.STANDOFF),
+		glass), CFrame.new(-lx, fy, z - d / 4 - glass / 2), cfg.CameraFlash, nil)
+	local strap = fit.Strap * s.X
+	for _, side in { -1, 1 } do
+		local tag = if side < 0 then "Left" else "Right"
+		local neck = Vector3.new(side * fit.StrapX * s.X, s.Y / 2 + strap / 2, 0)
+		strapBetween(ctx, upper, "Strap" .. tag, Vector3.new(side * w / 2, y, z), neck, -Vector3.zAxis, strap, strap / 2,
+			cfg.Camera)
+		strapBetween(ctx, upper, "StrapBack" .. tag, neck, Vector3.new(0, s.Y / 2, s.Z / 2 + strap / 2), Vector3.yAxis,
+			strap, strap / 2, cfg.Camera)
+	end
+end
+
+-- a fan's lightstick (71): in the right hand, the handle in the fist and the glowing head in UNBROKEN's signal red
+-- (cfg.Lightstick, Kit.Celeb's) beyond a steel collar, tilted forward of straight down, up when the arm is raised
+local function lightstick(ctx: Ctx, model: Model)
+	local cfg = ctx.cfg
+	local fit = cfg.LightstickFit
+	local hand = rigPart(model, "RightHand")
+	local u = hand.Size.Y
+	local dir = Vector3.new(0, -math.cos(fit.Tilt), -math.sin(fit.Tilt))
+	local handleLen = fit.HandleLength * u
+	local a = -dir * (handleLen / 2)
+	local b = a + dir * handleLen
+	local c = b + dir * fit.CapLength * u
+	rodBetween(ctx, hand, "Handle", a, b, fit.Handle * u, cfg.LightstickHandle, nil)
+	rodBetween(ctx, hand, "Cap", b, c, fit.Cap * u, cfg.LightstickCap, nil)
+	rodBetween(ctx, hand, "Glow", c, c + dir * fit.HeadLength * u, fit.Head * u, cfg.Lightstick, nil)
+end
+
 local DRESS = table.freeze({
 	Apron = function(ctx: Ctx, model: Model)
 		apron(ctx, model, ctx.cfg.Apron)
@@ -295,6 +646,15 @@ local DRESS = table.freeze({
 	Waistcoat = waistcoat,
 	Harness = harness,
 	Chain = chain,
+	Earpiece = earpiece,
+	Hood = hood,
+	Headphones = headphones,
+	TeamJacket = teamJacket,
+	HexMask = hexMask,
+	Tablet = tablet,
+	GarmentBag = garmentBag,
+	Camera = camera,
+	Lightstick = lightstick,
 })
 
 local kinds = {}
