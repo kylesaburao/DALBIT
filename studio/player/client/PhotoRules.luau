@@ -39,14 +39,13 @@ function PhotoRules.look(yaw: number, pitch: number, dx: number, dy: number, k: 
 	return yaw - dx * k, math.clamp(pitch - dy * k, -pitchMax, pitchMax)
 end
 
--- the PHOTO disc's look and whether it responds: in a lift car (inCar) it is dimmed, its label and ring both at
--- `disabled`, and takes no press; else its label at `rest` and its ring at `ringRest`, and it takes a press. Returns
--- the label's transparency, the ring's and whether it responds.
-function PhotoRules.disc(inCar: boolean, rest: number, ringRest: number, disabled: number): (number, number, boolean)
-	if inCar then
-		return disabled, disabled, false
-	end
-	return rest, ringRest, true
+-- the PHOTO disc's look and whether it responds: in a lift car (inCar) the `off` look (its word's text role and its
+-- ring's ring role) and no press; else the `rest` look and a press. Returns the text role, the ring role and whether
+-- it responds.
+type Look = { role: string, ring: string }
+function PhotoRules.disc(inCar: boolean, rest: Look, off: Look): (string, string, boolean)
+	local l = if inCar then off else rest
+	return l.role, l.ring, not inCar
 end
 
 -- whether a press that moved `moved` px in all and lasted `held` seconds is a tap

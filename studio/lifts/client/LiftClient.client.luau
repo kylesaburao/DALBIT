@@ -10,29 +10,32 @@
 -- copy and is picked up by its tag.
 -- Displays. Every display tagged DisplayTag (over each landing door and in each car) shows its car's floor (during a
 -- ride the number runs from the start floor's to the destination's, by the floors' numbers: G counts as GroundN and
--- shows G), its direction arrow (Kit.Display's dot-drawn arrow, marching the way the car goes while it rides), and
+-- shows G), its direction arrow (Kit.Display's dot-drawn Arrow, marching the way the car goes while it rides), and
 -- the Korean and English names of that floor (the destination's during a ride) on one line below. While its car's
 -- doors are in a Kit.Lifts.InvertStates state (opening or open, waiting for passengers), a landing display (LiftFloor)
 -- whose car stands at its floor, and the car's own, fade (Kit.Display.InvertFade) to the inverted look: the Field
--- solid InvertField, the words and dots InvertInk; back to black glass and Led as the doors start to close.
+-- solid InvertField, the words and dots InvertInk; back to black glass and Led as the doors start to close. The
+-- displays are SurfaceGuis, not screen UI: their own font and colours, their lines marked "3D display" for the
+-- screen-text check (studio/gates/tests/screen_text_test.py).
 -- Held strips. Every member tagged HeldTag (round each landing door and each car's) pulses from HeldOff to HeldLit
 -- and back every HeldPulse seconds (a cosine, on the shared clock, so every strip of a car throbs together) while its
 -- car's HeldAttribute is set: in the car, and at a landing (LiftFloor) only while the car stands at that floor; else
 -- it stays HeldOff. Client-side colour only, so nothing replicates.
--- HUD. While the player's attribute PlayerAttribute names a car: a panel at the screen's edge Kit.Lifts.Hud.Side
--- names, in the house UI kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display): black glass with a faint LED edge;
--- the title, the current floor and the dot-drawn arrow, which marches in the car's direction while it
--- rides and stands still otherwise (ReplicatedStorage.DalbitLifts.LiftGui.arrowAt, on the shared clock); a button per
--- floor (highest first, in FloorColumns columns filled row by row: its number and its English
--- name), every text in Kit.Display's LabelFont, and door open and door close (Kit.Display's DoorOpen and DoorClose symbols, in
--- the arrow's dots). Every button is flush black glass with a ring;
--- a floor that is one of the car's calls is lit (its ring RingLit, its labels full Led), the rest at rest (the ring
--- Ring, the labels LedDim). The title and the door row span the panel. The buttons fire LiftRequest (car, "Floor",
--- floor), (car, "Open") and (car, "Close"). Sized in shares of the screen (the ScreenGui's size, under the topbar's
--- inset) with an aspect-ratio constraint, by LiftGui's layout: centred in its height, or, while that height is under
--- Kit.Lifts.Hud.SmallBelow, the small layout (SmallColumns columns, SmallHeight, SmallAspect, standing SmallBottom up
--- from the screen's bottom), re-chosen whenever the usable height crosses SmallBelow. Buttons take touch, mouse and
--- gamepad (Activated).
+-- HUD. While the player's attribute PlayerAttribute names a car: a panel ScreenMargin in from the screen's edge
+-- Kit.Lifts.Hud.Side names, in the house UI kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display): black glass
+-- with a faint LED edge and CornerRadius corners; the title, the current floor (TitleTextSize) and the arrow, a chevron
+-- on a stem of round-ended bars, which glides in the car's direction, fading in and out, while it rides and rests
+-- full otherwise (LiftGui.glide, on the shared clock); a pill button per floor (highest first, in FloorColumns columns
+-- filled row by row: its number and its English name); and door open and door close, each a centre bar with a
+-- chevron each side pointing out from it or in to it. Every word goes through ReplicatedStorage.DalbitPlayer.HudText
+-- (LabelFont, capitals, a text role); a glyph takes its role's colour. Every button is flush black glass with a ring;
+-- a floor that is one of the car's calls is lit (its ring RingLit, its labels Primary), the rest at rest (the ring
+-- Ring, the labels and the door symbols Secondary). The buttons fire LiftRequest (car, "Floor", floor), (car, "Open")
+-- and (car, "Close"). Sized by Kit.Display's spacing system in GUI units under a UIScale (the house HUDs' scale by
+-- the viewport's height), laid out by LiftGui.place: centred in the usable height (the ScreenGui's, under the
+-- topbar's inset), or, while that height is under Kit.Lifts.Hud.SmallBelow, the small layout (SmallColumns columns,
+-- its bottom SmallBottom of the height up from the screen's bottom), re-laid whenever the viewport or the usable
+-- screen changes. Buttons take touch, mouse and gamepad (Activated).
 -- Calls. While PlayerAttribute names a car (the server's Scan finds the player's root in its Cab), every call panel's
 -- ProximityPrompt (on the parts tagged CallTag) is turned off locally, and back on once it names none: no calls from
 -- inside a car (the server ignores a rider's call too).
@@ -104,9 +107,10 @@ local function shown(s: Instance, t: number): (string, string?)
 	return floor or "", floor
 end
 
+-- a 3D display's text (its SurfaceGui's own, not screen UI: HudText is the HUD's)
 local function setText(label: Instance?, text: string)
 	if label and label.Text ~= text then
-		label.Text = text
+		label.Text = text -- 3D display
 	end
 end
 
@@ -240,7 +244,7 @@ local function invert(gui: SurfaceGui, on: boolean, fade: boolean)
 		if o.Name == "Field" and o:IsA("Frame") then
 			set(o, { BackgroundTransparency = if on then 0 else 1 })
 		elseif o:IsA("TextLabel") then
-			set(o, { TextColor3 = ink })
+			set(o, { TextColor3 = ink }) -- 3D display
 		elseif o:IsA("Frame") then
 			set(o, { BackgroundColor3 = ink })
 		end
@@ -280,17 +284,22 @@ local function boards(t: number)
 end
 
 -- ---------------------------------------------------------------- the HUD
+local HudText = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("HudText"))
 local function kit(name: string): any
 	return look:GetAttribute(name)
 end
-local LED, LED_DIM = kit("Led"), kit("LedDim")
-local FACE = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- all the lift text
-local RING_WIDTH = kit("RingWidth")
+local D = setmetatable({}, { -- Kit.Display's spacing system and glide, read by name, for LiftGui
+	__index = function(_, name)
+		return kit(name)
+	end,
+})
 local HUD = setmetatable({}, { -- Kit.Lifts.Hud's values, read from Config by name, for LiftGui
 	__index = function(_, name)
 		return cfg(name)
 	end,
 })
+local RING_WIDTH, WEIGHT = kit("RingWidth"), kit("GlyphWeight")
+local ROUND = UDim.new(0.5, 0) -- a full round: buttons and the glyphs' bars
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "LiftHud"
@@ -298,6 +307,14 @@ gui.ResetOnSpawn = false
 gui.Enabled = false
 gui.DisplayOrder = cfg("DisplayOrder")
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+local uiScale = Instance.new("UIScale") -- the house HUDs' scale (LiftGui.scale); every size below is in GUI units
+uiScale.Parent = gui
+
+local function corner(parent: Instance, radius: UDim)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = radius
+	c.Parent = parent
+end
 
 -- a line round `parent`'s border in `color` at `transparency`, RingWidth wide
 local function ring(parent: Instance, color: Color3, transparency: number): UIStroke
@@ -310,6 +327,31 @@ local function ring(parent: Instance, color: Color3, transparency: number): UISt
 	return s
 end
 
+-- a glyph's bars (LiftGui's) in a frame `size` square named `name`, centred in `parent`, in text role `role`'s
+-- colour (a glyph reads as text)
+local function glyph(parent: Instance, name: string, bars: { LiftGui.Bar }, w: number, h: number, role: string): Frame
+	local g = Instance.new("Frame")
+	g.Name = name
+	g.AnchorPoint = Vector2.new(0.5, 0.5)
+	g.Position = UDim2.fromScale(0.5, 0.5)
+	g.Size = UDim2.fromOffset(w, h)
+	g.BackgroundTransparency = 1
+	for _, b in bars do
+		local bar = Instance.new("Frame")
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.new(0.5, b.x, 0.5, b.y)
+		bar.Size = UDim2.fromOffset(b.length, WEIGHT)
+		bar.Rotation = b.rotation
+		bar.BackgroundColor3 = kit("Text" .. role)
+		bar.BackgroundTransparency = kit("Text" .. role .. "Transparency")
+		bar.BorderSizePixel = 0
+		corner(bar, ROUND)
+		bar.Parent = g
+	end
+	g.Parent = parent
+	return g
+end
+
 -- the black-glass panel with its edge line
 local panel = Instance.new("Frame")
 panel.Name = "Panel"
@@ -317,117 +359,152 @@ panel.BackgroundColor3 = kit("Glass")
 panel.BackgroundTransparency = kit("GlassTransparency")
 panel.BorderSizePixel = 0
 panel.Parent = gui
+corner(panel, UDim.new(0, kit("CornerRadius")))
 ring(panel, kit("GlassEdge"), kit("GlassEdgeTransparency"))
-local aspect = Instance.new("UIAspectRatioConstraint")
-aspect.AspectRatio = cfg("Aspect")
-aspect.DominantAxis = Enum.DominantAxis.Height
-aspect.Parent = panel
-local pad = Instance.new("UIPadding")
-local p = UDim.new(cfg("Pad"), 0)
-pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = p, p, p, p
-pad.Parent = panel
-local list = Instance.new("UIListLayout")
-list.FillDirection = Enum.FillDirection.Vertical
-list.SortOrder = Enum.SortOrder.LayoutOrder
-list.Padding = UDim.new(cfg("Gap"), 0)
-list.Parent = panel
 
--- LED text in `font`, scaled to its box
-local function text(parent: Instance, name: string, font: Font, x: number, w: number, y: number, h: number): TextLabel
-	local t = Instance.new("TextLabel")
-	t.Name = name
-	t.Position = UDim2.fromScale(x, y)
-	t.Size = UDim2.fromScale(w, h)
-	t.BackgroundTransparency = 1
-	t.FontFace = font
-	t.TextScaled = true
-	t.TextColor3 = LED
-	t.Text = ""
-	t.Parent = parent
-	return t
-end
-
--- a flush black-glass button with its ring at rest
-local function button(name: string, order: number, w: number, x: number): (TextButton, UIStroke)
-	local b = Instance.new("TextButton")
+-- a flush black-glass pill button with its ring at rest
+local function button(name: string, parent: Instance): (TextButton, UIStroke)
+	local b = HudText.new("TextButton", nil) :: TextButton
 	b.Name = name
-	b.LayoutOrder = order
-	b.Size = UDim2.fromScale(w, 1)
-	b.Position = UDim2.fromScale(x, 0)
 	b.BackgroundColor3 = kit("Button")
 	b.BackgroundTransparency = kit("ButtonTransparency")
 	b.BorderSizePixel = 0
-	b.AutoButtonColor = false
-	b.FontFace = FACE
-	b.TextScaled = true
-	b.TextColor3 = LED
-	b.TextTransparency = LED_DIM
-	b.Text = ""
-	return b, ring(b, kit("Ring"), kit("RingTransparency"))
+	corner(b, ROUND)
+	local r = ring(b, kit("Ring"), kit("RingTransparency"))
+	b.Parent = parent
+	return b, r
 end
 
 local current = nil -- the car the player is in (its state Configuration's name), or nil
 
+-- the title: the current floor at TitleTextSize, ChipPaddingX in as the buttons' numbers, and the arrow at the right
 local title = Instance.new("Frame")
 title.Name = "Title"
-title.LayoutOrder = 0
 title.BackgroundTransparency = 1
 title.Parent = panel
-local split = cfg("TitleSplit")
-local titleFloor = text(title, "Floor", FACE, 0, split, 0, 1)
-
--- A frame named `name` in `parent`, filling it, of a dot symbol's lit dots (LiftGui.dots: rows, columns, lit), each
--- a Led square at `transparency`; flipped top to bottom when `flip`.
-local function dots(parent: Instance, name: string, rows: number, columns: number, lit: { { number } }, flip: boolean,
-	transparency: number): Frame
-	local g = Instance.new("Frame")
-	g.Name = name
-	g.Size = UDim2.fromScale(1, 1)
-	g.BackgroundTransparency = 1
-	for _, dot in lit do
-		local r = if flip then rows + 1 - dot[1] else dot[1]
-		local d = Instance.new("Frame")
-		d.Position = UDim2.fromScale((dot[2] - 1) / columns, (r - 1) / rows)
-		d.Size = UDim2.fromScale(1 / columns, 1 / rows)
-		d.BackgroundColor3 = LED
-		d.BackgroundTransparency = transparency
-		d.BorderSizePixel = 0
-		d.Parent = g
-	end
-	g.Parent = parent
-	return g
-end
-
--- The title's arrow: Kit.Display's dots (an Up and a Down glyph, one shown while the car has a direction) in a box of
--- square dots, as tall as the title, the arrow ArrowTravel of its height shorter than the box; the glyph's place in
--- the box is LiftGui.arrowAt's, in whole dot rows.
-local arrowRows, arrowColumns, arrowLit = LiftGui.dots(kit("Arrow"))
-local arrowCell = Instance.new("Frame")
+local titleFloor = HudText.new("TextLabel", title, { size = "Title" }) :: TextLabel
+titleFloor.Name = "Floor"
+titleFloor.TextXAlignment = Enum.TextXAlignment.Left
+local arrowCell = Instance.new("Frame") -- the arrow's glide: as tall as the title, as wide as the arrow
 arrowCell.Name = "Arrow"
-arrowCell.Position = UDim2.fromScale(split, 0)
-arrowCell.Size = UDim2.fromScale(1 - split, 1)
 arrowCell.BackgroundTransparency = 1
 arrowCell.Parent = title
-local arrowBox = Instance.new("Frame")
-arrowBox.Name = "Box"
-arrowBox.AnchorPoint = Vector2.new(0.5, 0.5)
-arrowBox.Position = UDim2.fromScale(0.5, 0.5)
-arrowBox.Size = UDim2.fromScale(1, 1)
-arrowBox.BackgroundTransparency = 1
-arrowBox.Parent = arrowCell
-local boxAspect = Instance.new("UIAspectRatioConstraint")
-boxAspect.AspectRatio = arrowColumns / ARROW_BOX -- square dots
-boxAspect.Parent = arrowBox
-local glyphs = {} -- 1 (up) and -1 (down) -> the glyph's frame
-for _, dir in { 1, -1 } do
-	local g = dots(arrowBox, if dir > 0 then "Up" else "Down", arrowRows, arrowColumns, arrowLit, dir < 0, 0)
-	g.Size = UDim2.fromScale(1, arrowRows / ARROW_BOX)
-	g.Visible = false
-	glyphs[dir] = g
+local glyphs = {} -- 1 (up) and -1 (down) -> the arrow's glyph, built by fit at the layout's arrow size
+
+-- the floor buttons' grid: the highest floor first, filled row by row
+local floors = Instance.new("Frame")
+floors.Name = "Floors"
+floors.BackgroundTransparency = 1
+floors.Parent = panel
+
+local floorButtons = {} -- floor key -> { button, ring, labels, lit, slot }
+for i, key in FLOORS do
+	-- highest first, as on a lift's panel: slot 1 is the highest
+	local slot = #FLOORS - i + 1
+	local b, r = button("Floor_" .. key, floors)
+	local _, en = names(key) -- screen UI is English only (docs/ops/rules.md "Screen UI")
+	local labels = {
+		HudText.new("TextLabel", b, { text = key, role = "Secondary" }),
+		HudText.new("TextLabel", b, { text = en, role = "Secondary" }),
+	}
+	labels[1].Name, labels[2].Name = "Number", "En"
+	for _, label in labels do
+		label.TextXAlignment = Enum.TextXAlignment.Left
+	end
+	b.Activated:Connect(function()
+		if current then
+			request:FireServer(current, ACTION_FLOOR, key)
+		end
+	end)
+	floorButtons[key] = { button = b, ring = r, labels = labels, lit = false, slot = slot }
 end
 
--- the title's arrow for car state s at server time t: its direction's glyph, marching while the car rides, still at
--- the middle of its box otherwise
+-- the widest number and English name at ChipTextSize, which size every floor button
+local numberW, nameW = 0, 0
+for _, key in FLOORS do
+	local _, en = names(key)
+	numberW = math.max(numberW, HudText.width(key, "Chip"))
+	nameW = math.max(nameW, HudText.width(en, "Chip"))
+end
+
+local doorRow = Instance.new("Frame")
+doorRow.Name = "Doors"
+doorRow.BackgroundTransparency = 1
+doorRow.Parent = panel
+local doorButtons = {} -- door open and door close, each with its symbol centred in it at rest (Secondary)
+for _, d in { { name = "Open", action = ACTION_OPEN, open = true }, { name = "Close", action = ACTION_CLOSE, open = false } } do
+	local b = button(d.name, doorRow)
+	b.Activated:Connect(function()
+		if current then
+			request:FireServer(current, d.action)
+		end
+	end)
+	table.insert(doorButtons, { button = b, open = d.open })
+end
+
+-- Lays the HUD out for the viewport's height (its scale) and the usable screen (the ScreenGui's size, under the
+-- topbar's inset), by LiftGui.place; only when one of them changes.
+local laidFor = nil -- the last fit's viewport height, usable height and width, as one key
+local function fit()
+	local camera = workspace.CurrentCamera
+	local viewH = if camera then camera.ViewportSize.Y else kit("ReferenceHeight")
+	local size = gui.AbsoluteSize
+	local key = string.format("%g %g %g", viewH, size.Y, size.X)
+	if key == laidFor then
+		return
+	end
+	laidFor = key
+	local at = LiftGui.place(viewH, size.Y, size.X, #FLOORS, numberW, nameW, HUD, D)
+	local l = at.layout
+	local pad, chipH, chipPad, gap = D.PanelPadding, D.ChipHeight, D.ChipPaddingX, D.RowGap
+	uiScale.Scale = at.scale
+	panel.Position = UDim2.fromOffset(at.left, at.top)
+	panel.Size = UDim2.fromOffset(l.panelW, l.panelH)
+	title.Position = UDim2.fromOffset(pad, pad)
+	title.Size = UDim2.fromOffset(l.gridW, chipH)
+	titleFloor.Position = UDim2.fromOffset(chipPad, 0)
+	titleFloor.Size = UDim2.new(1, -2 * chipPad - l.arrow, 1, 0)
+	arrowCell.Position = UDim2.new(1, -chipPad - l.arrow, 0, 0)
+	arrowCell.Size = UDim2.new(0, l.arrow, 1, 0)
+	for dir, g in glyphs do
+		g:Destroy()
+		glyphs[dir] = nil
+	end
+	for _, dir in { 1, -1 } do
+		local g = glyph(arrowCell, if dir > 0 then "Up" else "Down", LiftGui.arrow(l.arrow, WEIGHT,
+			if dir > 0 then "Up" else "Down"), l.arrow, l.arrow, "Primary")
+		g.Visible = false
+		glyphs[dir] = g
+	end
+	floors.Position = UDim2.fromOffset(pad, pad + chipH + D.SectionGap)
+	floors.Size = UDim2.fromOffset(l.gridW, l.floorsH)
+	for _, entry in floorButtons do
+		local x, y, w, h = LiftGui.slot(l, entry.slot, D)
+		entry.button.Position = UDim2.fromOffset(x, y)
+		entry.button.Size = UDim2.fromOffset(w, h)
+		entry.labels[1].Position = UDim2.fromOffset(chipPad, 0)
+		entry.labels[1].Size = UDim2.new(0, numberW, 1, 0)
+		entry.labels[2].Position = UDim2.fromOffset(chipPad + numberW + gap, 0)
+		entry.labels[2].Size = UDim2.new(1, -(2 * chipPad + numberW + gap), 1, 0)
+	end
+	doorRow.Position = UDim2.fromOffset(pad, pad + chipH + D.SectionGap + l.floorsH + D.SectionGap)
+	doorRow.Size = UDim2.fromOffset(l.gridW, chipH)
+	for i, entry in doorButtons do
+		entry.button.Position = UDim2.fromOffset((i - 1) * (l.doorW + gap), 0)
+		entry.button.Size = UDim2.fromOffset(l.doorW, chipH)
+		local old = entry.button:FindFirstChild("Symbol")
+		if old then
+			old:Destroy()
+		end
+		local bars, w = LiftGui.door(l.door, WEIGHT, entry.open)
+		glyph(entry.button, "Symbol", bars, w, l.door, "Secondary")
+	end
+end
+
+-- the title's arrow for car state s at server time t: its direction's glyph, gliding while the car rides
+-- (LiftGui.glide, on the shared clock), resting in place and full otherwise
+local GLIDE, PERIOD = kit("ArrowGlide"), kit("ArrowPeriod")
+local LIT = kit("TextPrimaryTransparency")
 local function arrow(s: Instance, t: number)
 	local dir = s:GetAttribute("Dir") or 0
 	for d, g in glyphs do
@@ -435,111 +512,18 @@ local function arrow(s: Instance, t: number)
 	end
 	local g = glyphs[math.sign(dir)]
 	if g then
-		local row = LiftGui.arrowAt(t, dir, s:GetAttribute("Riding") == true, ARROW_ROWS, ARROW_TRAVEL, ARROW_PERIOD)
-		g.Position = UDim2.fromScale(0, row / ARROW_BOX)
-	end
-end
-
--- the floor buttons' frame: the grid of FloorColumns columns, the highest floor first, filled row by row
-local floors = Instance.new("Frame")
-floors.Name = "Floors"
-floors.LayoutOrder = 1
-floors.BackgroundTransparency = 1
-floors.Parent = panel
-
-local floorButtons = {} -- floor key -> { button, ring, labels, lit, slot }
-local share = cfg("NumberShare")
-for i, key in FLOORS do
-	-- highest first, as on a lift's panel: slot 1 is the highest
-	local slot = #FLOORS - i + 1
-	local b, r = button("Floor_" .. key, slot, 1, 0)
-	local _, en = names(key) -- screen UI is English only (docs/ops/rules.md "Screen UI")
-	local labels = {
-		text(b, "Number", FACE, 0, share, 0, 1),
-		text(b, "En", FACE, share, 1 - share, 0, 1),
-	}
-	labels[1].Text, labels[2].Text = key, en
-	for _, label in labels do
-		label.TextTransparency = LED_DIM
-	end
-	b.Activated:Connect(function()
-		if current then
-			request:FireServer(current, ACTION_FLOOR, key)
+		local offset, lit = LiftGui.glide(t, dir, s:GetAttribute("Riding") == true, PERIOD, GLIDE)
+		g.Position = UDim2.new(0.5, 0, 0.5, offset * g.Size.Y.Offset)
+		local alpha = 1 - lit * (1 - LIT)
+		for _, bar in g:GetChildren() do
+			bar.BackgroundTransparency = alpha
 		end
-	end)
-	b.Parent = floors
-	floorButtons[key] = { button = b, ring = r, labels = labels, lit = false, slot = slot }
-end
-
-local doorRow = Instance.new("Frame")
-doorRow.Name = "Doors"
-doorRow.LayoutOrder = 2
-doorRow.BackgroundTransparency = 1
-doorRow.Parent = panel
-local half = (1 - cfg("DoorGap")) / 2
--- each door button's symbol (Kit.Display's DoorOpen and DoorClose, in the arrow's dots) centred in it, DoorSymbol of
--- its height tall, its dots at LedDim as any button at rest
-for _, d in { { name = "Open", symbol = kit("DoorOpen"), action = ACTION_OPEN, x = 0 },
-	{ name = "Close", symbol = kit("DoorClose"), action = ACTION_CLOSE, x = 1 - half } } do
-	local b = button(d.name, 0, half, d.x)
-	local rows, columns, lit = LiftGui.dots(d.symbol)
-	local box = Instance.new("Frame")
-	box.Name = "Symbol"
-	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	box.Position = UDim2.fromScale(0.5, 0.5)
-	box.Size = UDim2.fromScale(1, cfg("DoorSymbol"))
-	box.BackgroundTransparency = 1
-	box.Parent = b
-	local boxShape = Instance.new("UIAspectRatioConstraint")
-	boxShape.AspectRatio = columns / rows -- square dots
-	boxShape.DominantAxis = Enum.DominantAxis.Height
-	boxShape.Parent = box
-	dots(box, "Dots", rows, columns, lit, false, LED_DIM)
-	b.Activated:Connect(function()
-		if current then
-			request:FireServer(current, d.action)
-		end
-	end)
-	b.Parent = doorRow
-end
-
--- the layout the panel is in: small or not (nil before the first fit)
-local laidSmall: boolean? = nil
-
--- lays the panel out for the ScreenGui's usable height (px, under the topbar's inset): LiftGui's small layout while it
--- is under Kit.Lifts.Hud.SmallBelow, else the desktop one. Every size is a share, so only crossing SmallBelow changes
--- anything.
-local function fit(usable: number)
-	local small = LiftGui.isSmall(usable, HUD)
-	if small == laidSmall then
-		return
-	end
-	laidSmall = small
-	local l = LiftGui.layout(small, #FLOORS, HUD)
-	local atRight = cfg("Side") == "Right" -- Kit.Lifts.Hud.Side: "Left" or "Right"
-	-- centred in the usable height, or the small layout's bottom edge SmallBottom up from the bottom
-	local atBottom = if small then 1 else 1 / 2
-	panel.AnchorPoint = Vector2.new(if atRight then 1 else 0, atBottom)
-	panel.Position = UDim2.fromScale(
-		if atRight then 1 - cfg("Margin") else cfg("Margin"),
-		if small then 1 - cfg("SmallBottom") else 1 / 2
-	)
-	panel.Size = UDim2.fromScale(1 - 2 * cfg("Margin"), l.height)
-	aspect.AspectRatio = l.aspect
-	title.Size = UDim2.fromScale(1, l.unit * cfg("TitleRows"))
-	floors.Size = UDim2.fromScale(1, l.floorsHeight)
-	doorRow.Size = UDim2.fromScale(1, l.unit)
-	for _, entry in floorButtons do
-		local x, y, w, h = LiftGui.slot(l, entry.slot, HUD)
-		entry.button.Size = UDim2.fromScale(w, h)
-		entry.button.Position = UDim2.fromScale(x, y)
 	end
 end
-fit(0)
 
 gui.Parent = player:WaitForChild("PlayerGui")
 
--- a floor button lit (its ring RingLit, its labels full Led) or at rest (its ring Ring, its labels LedDim)
+-- a floor button lit (its ring RingLit, its labels Primary) or at rest (its ring Ring, its labels Secondary)
 local function light(entry, lit: boolean)
 	if entry.lit == lit then
 		return
@@ -548,7 +532,7 @@ local function light(entry, lit: boolean)
 	entry.ring.Color = if lit then kit("RingLit") else kit("Ring")
 	entry.ring.Transparency = if lit then 0 else kit("RingTransparency")
 	for _, label in entry.labels do
-		label.TextTransparency = if lit then 0 else LED_DIM
+		HudText.role(label, if lit then "Primary" else "Secondary")
 	end
 end
 
@@ -652,9 +636,9 @@ local function hud(t: number)
 	if not s then
 		return
 	end
-	fit(gui.AbsoluteSize.Y)
+	fit()
 	local label = shown(s, t)
-	setText(titleFloor, label)
+	HudText.text(titleFloor, label)
 	arrow(s, t)
 	local calls = {}
 	for _, key in string.split(s:GetAttribute("Calls") or "", ",") do
