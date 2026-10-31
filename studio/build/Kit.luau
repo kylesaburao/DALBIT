@@ -6881,10 +6881,19 @@ Kit.Lifts = {
 	                            -- doors open for them at most, from their opening (the user's choice, brief 18 item 43:
 	                            -- streaming lag can freeze a rider for a while); then the server sets every player
 	                            -- still aboard out in front of the doors (Lifts.front) and the car is free again
-	ArrivalLoadMax = 10,        -- seconds a car that has landed with players aboard keeps its doors shut at most while
-	                            -- their destination streams in (each rider's RequestStreamAroundAsync, made as the ride
-	                            -- starts): the user's choice (brief 18 item 44a); the HUD shows Hud.LoadingText meanwhile
-	Step = 2,                   -- studs from the door line where the first row of spots stands: clear of the sliding
+	ArrivalLoadMax = 10,        -- seconds a car that has landed loading keeps its doors shut at most: while its players'
+	                            -- destination streams in (each rider's RequestStreamAroundAsync, made as the ride
+	                            -- starts) and its carried NPCs and trays settle (SettleHold): the user's choice (brief 18
+	                            -- item 44a); the HUD shows Hud.LoadingText meanwhile
+	SettleHold = 1,             -- seconds a car's doors stay shut past the NPC riders' placing before they open (brief
+	                            -- 26 item 11, the user: every rider stands in the car before its doors open): the
+	                            -- carried riders and trays from the ride's move (the car lands loading, the HUD showing
+	                            -- Hud.LoadingText), an arrival's party from ticket.open (Life calls it once every guest
+	                            -- stands idling in the shut car). It covers the bodies' replication to every client and
+	                            -- their idle track's first blend, a few network round trips and an animation's fade in:
+	                            -- a second, short enough not to read as a stalled car. Below ArrivalLoadMax (asserted at
+	                            -- Lifts.start), which still caps a landing
+	Step = 2,                  -- studs from the door line where the first row of spots stands: clear of the sliding
 	                            -- leaves
 	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room
 	SpotRow = 3,                -- spots a row: a party of six stands in two rows
@@ -7064,7 +7073,11 @@ Kit.Lifts = {
 	-- SurfaceGui, Kit.Display's Led and fonts) listing every live floor top to bottom, each a row: its key (the LED
 	-- digit face), its Korean and English names and its venues (Kit.Venues); the hall's own floor lit. The board's
 	-- width is the wall between the two doors less each door's architrave (Detail.LIFT_FRAME_W) and Margin; its
-	-- height is its title and rows, so it is as tall as the floors that are live
+	-- height is its title and rows with the spacing round them, so it is as tall as the floors that are live. Its
+	-- spacing follows the world-display rule (docs/ops/rules.md): in Kit.Display's Unit, px of the screen's SurfaceGui
+	-- (at pps), as a display's: margin inside the screen's edge, pad inside the title's row and each floor's row,
+	-- titleGap between the title and the floors, space between the key and the names, rowGap between a row's names
+	-- and its venues (LiftBuild.directoryLayout)
 	Directory = {
 		Bank = 1,               -- the bank (an index into Banks) whose wall carries it: the west bank
 		Between = 2,            -- its door (counted from the south) whose wall to the next door the board takes: the
@@ -7076,14 +7089,19 @@ Kit.Lifts = {
 		inset = 0.1,            -- the screen's edge in from the bezel's, all round
 		title = 0.7,            -- studs: the title's row
 		row = 0.8,              -- studs: a floor's row
-		key = { 0.04, 0.26 },   -- the key's column, shares of the screen's width
-		text = { 0.3, 0.97 },   -- the names' column
-		nameShare = 0.5,        -- the share of a row the floor's name takes over its venues' line (a floor with no
-		                        -- venues has its name alone, centred)
+		margin = 3 * Kit.Display.Unit, -- inside the screen's edge, all round: the frame's breathing room
+		pad = 2 * Kit.Display.Unit,    -- inside the title's row and each floor's row, all round
+		titleGap = 2 * Kit.Display.Unit, -- between the title's row and the first floor's: the two sections apart
+		space = 3 * Kit.Display.Unit,  -- between the key and the names: each reads as its own
+		rowGap = Kit.Display.Unit,     -- between a row's names and its venues: two lines, the glyphs apart
+		key = 0.22,             -- the key's column, a share of a row's width inside its pad; the names take the rest
+		nameShare = 0.5,        -- the share of a row's two lines the floor's name takes over its venues' line (a floor
+		                        -- with no venues has its name alone, centred)
 		Rest = 0.35,            -- transparency over Led of a floor that is not the hall's own: it reads dimmer than the
 		                        -- lit one
 		HereTint = 0.85,        -- transparency of the lit row's backing (Display.RingLit): the hall's own floor
-		HereBar = 0.02,         -- width of the lit bar at the lit row's left edge, a share of the screen's width
+		HereBar = Kit.Display.Unit, -- px: the lit bar's width at the lit row's left edge, inside the row's pad, so the
+		                        -- key stands clear of it
 	},
 	-- sound (5d owns sound: b3 picks the ride's hum and the arrival chime)
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
@@ -7253,6 +7271,9 @@ end
 -- calls). Each call panel part carries LiftBank
 -- and LiftFloor; its LED window part (tagged CallLedTag) the same, for the clients.
 Kit.Lifts.Ways = { [1] = "Up", [-1] = "Down" }
+-- each way's word on its call prompt (the prompt's ObjectText), in capitals as every prompt's words (the user, brief 22
+-- item 39); Ways stays the key in names and attributes
+Kit.Lifts.WayWords = { [1] = "UP", [-1] = "DOWN" }
 Kit.Lifts.HallsName = "Halls"
 Kit.Lifts.CallLedTag = "LiftCallLed"
 -- the Halls attribute's name for bank's hall call at floor in way dir: the one maker of the format above. LiftBuild
@@ -8431,9 +8452,12 @@ Kit.Npc.StreetFloor = Kit.Lifts.STREET
 -- the ServerScriptService folder of the street's scripts (5o's ground pedestrians), whose StreetGuests takes the
 -- leaving guests at the street floor; where it is absent, a party is removed in its shut car
 Kit.Npc.StreetScripts = "DalbitStreets"
--- an arriving party not out of the lift by now (a lift call and a walk, each at its longest) is failed and removed,
--- so none waits in Arrive for ever (seconds)
-Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.WalkPatience
+-- the longest an arrival's shut car waits for its guests to enter before Life opens it (seconds): an entry is a parent,
+-- one frame and the base tracks' load, so this covers a busy server with room to spare
+Kit.Npc.ArriveEntryWait = 5
+-- an arriving party not out of the lift by now (a lift call, its guests' entry, the doors' settle and a walk, each at
+-- its longest) is failed and removed, so none waits in Arrive for ever (seconds)
+Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.ArriveEntryWait + Kit.Lifts.SettleHold + Kit.Npc.WalkPatience
 -- the food loop's hooks in Life (phase 6b1): a seated guest whose table has no food on it chats where it would eat; a
 -- diner's grill gesture holds this many seconds before the next pick
 Kit.Npc.NoFoodAnim = "Chat"

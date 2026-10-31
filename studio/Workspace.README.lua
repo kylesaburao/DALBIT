@@ -3917,7 +3917,12 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 dimmer. Every lift text, on the displays, the boards, the
                 car panels and the HUD, is in Kit.Display's label face
                 (LabelFont, DECISIONS 5o-43). Sizes in
-                Kit.Lifts.Directory; built by LiftBuild at server start,
+                Kit.Lifts.Directory, its spacing the world-display rule's
+                in Kit.Display's Unit (a margin inside the screen, pad in
+                each row, a gap under the title, space between the key and
+                the names, a line gap between the names and the venues:
+                LiftBuild.directoryLayout, DECISIONS da-1); built by
+                LiftBuild at server start,
                 so no Building rebuild. No calls from inside a car: while
                 a player's LiftCar attribute is set, their
                 client turns the call panels' prompts (tagged LiftCall)
@@ -3973,8 +3978,11 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 aboard move by PivotTo to the destination and the chime
                 sounds. The doors stay shut (Dispatch's Landing; the HUD
                 reads LOADING) until every rider's streaming request has
-                completed, Kit.Lifts.ArrivalLoadMax (10 s) at most, then
-                open. Everyone aboard rides together: a player aboard as
+                completed and, when the car carries an NPC or a tray,
+                Kit.Lifts.SettleHold past the move (every carried body
+                and tray stands in the cab before the doors open; brief
+                26 item 11, b26-16), Kit.Lifts.ArrivalLoadMax (10 s) at
+                most, then open. Everyone aboard rides together: a player aboard as
                 the ride started whom the server no longer sees aboard at
                 its end (a lagging client's stale position) is set at
                 their place in the cab as it started.
@@ -4056,7 +4064,8 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 east of it, 151 on the panelling south of it); the staff
                 plate at 151 beside the door, north. The HUD shows the car's
                 own floors (its state's Floors). The stationary ride,
-                streaming, aboard, rider keep and void net as the passenger
+                streaming, settle (a tray or rider aboard: SettleHold),
+                aboard, rider keep and void net as the passenger
                 cars'. Trays: ServiceLift (stand, load, Arrived, unload,
                 rackFree, call): a tray welded to a rack slot rides under the
                 car; load calls the car to its floor when it is not open there.
@@ -4064,10 +4073,17 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
                 already in it (Lifts.board); a party coming in from the
-                street rides up from G and its car stays open until none
-                of its guests is left in it (the ticket's aboard; the
-                reservation's Kit.Lifts.OpenHold at most), a leaving one
-                rides down to G and the doors hold until no NPC is left
+                street rides up from G and its car lands shut and stays
+                shut (ticket.ready) while Life sets its guests in it,
+                idling; ticket.open then holds Kit.Lifts.SettleHold more
+                and opens, so no guest appears in an open car (b26-16; a
+                car never opened opens anyway the ticket's timeout and
+                SettleHold after it stood ready, or as the ticket ends).
+                It stays open until none of its guests is left in it
+                (the ticket's aboard; the reservation's
+                Kit.Lifts.OpenHold at most). A leaving one rides down to
+                G, landing shut SettleHold past the move (as every ride
+                carrying an NPC), and the doors hold until no NPC is left
                 in the cab, Kit.Lifts.ExitHold at most; a guest still in
                 the car as they close is set out onto the landing in
                 front of them.
@@ -4097,7 +4113,8 @@ Gates           The offline tests (studio/lifts/tests/run.luau,
                 lifts.luau, hud.luau, rumble.luau, service.luau;
                 liftbuild.py and runtime.py: the lifts built and run on
                 the build mock, the service round trip, a rider ticket
-                on the service car with a tray, and LiftClient's
+                on the service car with a tray, the riders standing in
+                the car before its doors open (b26-16), and LiftClient's
                 service doors, HUD floors, numbers, call LEDs and pulse). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150

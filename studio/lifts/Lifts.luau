@@ -20,12 +20,18 @@
 --   - Lifts.arrive(floor, n, timeout, from?) -> ticket (or nil on timeout). Takes an idle empty car of either passenger
 --     bank (Dispatch summon: moved to floor at once, unseen, its doors shut, reserved). With from (a live floor other than
 --     floor: the street, where the party came in), the car is summoned to from instead and given a car call to floor,
---     so it rides up shut, its displays counting, and opens at floor. ticket.spots = up to n CFrames inside the car, on
---     floor, facing its doors, clear of anyone in the car as it opens (Lifts.board; fewer when there is no room).
---     ticket.open() yields until the doors are open at floor (at most timeout; the ride included) and returns whether
---     they opened, ticket.spots then empty if not; the car stays open while reserved. ticket.aboard(p) says whether a
---     world point is in the car (as depart's). ticket.done() is called when the party is out (none of its guests
---     aboard): the car is released, dwells and closes.
+--     so it rides up shut, its displays counting, and lands shut at floor (a reserved car does: Dispatch). Either way
+--     the car then stands at floor with its doors shut, held there for the party: it never opens by itself.
+--     ticket.ready() yields until the car so stands (at most timeout) and returns whether it does; ticket.spots = up to
+--     n CFrames inside the car, on floor, facing its doors, clear of anyone in the car (Lifts.board; fewer when there is
+--     no room), valid from then on (empty when ready fails: the car is then let go). The caller sets its guests at the
+--     spots, in the shut car, then calls ticket.open(): the doors stay shut SettleHold from the call (the bodies reach
+--     every client and settle), then open; it yields until they are open at floor (at most timeout) and returns
+--     whether they opened, ticket.spots then empty if not. open() without ready() first calls ready() itself. The car
+--     held shut opens anyway timeout and SettleHold after it stood ready (as if open were called then), or as the
+--     ticket ends (done, its reservation's time, a rider's overrule), so no one is left shut in. The car stays open
+--     while reserved. ticket.aboard(p) says whether a world point is in the car (as depart's). ticket.done() is called
+--     when the party is out (none of its guests aboard): the car is released, dwells and closes.
 --   - Lifts.depart(floor, n, timeout, to?, bank?) -> ticket (or nil on timeout). Without bank: a hall call at floor
 --     on one passenger bank, its way (Lifts.way) toward to when given, else down (the street), or up on the lowest
 --     floor. Every party departing one floor one way shares one call on one bank (a new one goes to the bank whose
@@ -41,7 +47,8 @@
 --     Lifts.holdsDoor); ticket.release() ends the hold with nobody riding (no call; the doors close as their dwell
 --     allows); ticket.gone() says whether the car has left the floor or shut its doors there. With to (a live floor
 --     other than floor: the street), close() first gives the car a car call to to, so it rides down with the party's
---     call lit, as theirs, and the party rides in it; ticket.landed(timeout) then yields until the car's doors open at
+--     call lit, as theirs, and the party rides in it, landing with its doors shut SettleHold past the ride's move (a
+--     car carrying an NPC rides so: RideStart below); ticket.landed(timeout) then yields until the car's doors open at
 --     to (true; false when they did not within timeout, or there is no ride) and holds them open until no NPC is left
 --     in the cab (at most ExitHold s), or until ticket.out(), called when no one is stepping out; ticket.exiting() says
 --     whether the car still stands open at to, and ticket.exits = n CFrames on to's floor in front of its doors
@@ -60,7 +67,10 @@
 --     whose root is in the Cab, its body over the door line at the cab's front edge, does not. A player may hold the
 --     doors so; an NPC never past its party's boarding hold (Life sets any in the doorway off it as the hold ends).
 --   - Every wait honours its timeout, so nothing strands. A ticket nobody hands back lets its car go: a boarding hold
---     after BoardHold, a landed one after ExitHold, an arrival after timeout + OpenHold.
+--     after BoardHold, a landed one after ExitHold, an arrival after timeout + OpenHold (opening it first if it was
+--     still held shut).
+--   - No rider appears in an open car: the arrivals' guests stand in the shut car before ticket.open, and a ride
+--     carrying any NPC body or cargo lands shut SettleHold past its move (RideStart below).
 --   - A car kept for a player (Dispatch's rider keep: it arrived with them aboard and no car call or locked hall call
 --     left, StrandTimeout s at most) gives no ticket: Lifts.depart presses its call again for another car.
 --   - Lifts.assignedCar(floor, dir) -> string? the number (Kit.Lifts.Numbers) of the car the NPC parties' own call at
@@ -87,11 +97,13 @@
 --   RideStart                    the hum plays; the players aboard are noted with their places in the cab (moveTo
 --                                carries them even if the server no longer sees them aboard at RideEnd: a lagging
 --                                client); every player inside is streamed around the destination, the car
---                                loading (Dispatch.loading) until every request has completed: it lands with its doors
---                                shut till then, ArrivalLoadMax at most
---   RideEnd                      the car and everyone aboard move by the ride's height; the hum
---                                stops; the chime plays. Each player carried is remembered with their place in the
---                                cab until the car next leaves or they step out
+--                                loading (Dispatch.loading) until every request has completed and, when it carries an
+--                                NPC (its root in the Cab) or cargo (a tray under its model), until SettleHold past
+--                                RideEnd's move (loadRide): it lands with its doors shut till then, ArrivalLoadMax at
+--                                most. A car with players alone opens once they have loaded
+--   RideEnd                      the car and everyone aboard move by the ride's height (the settle's SettleHold starts);
+--                                the hum stops; the chime plays. Each player carried is remembered with their place in
+--                                the cab until the car next leaves or they step out
 --   Strand                       the rider keep ran out: every player still aboard is set out in front of the
 --                                car's landing door (Lifts.front), facing into the hall
 --   HallServed                   an NPC party call's car, when the call was locked and served in one input
@@ -119,8 +131,8 @@
 --     Kit.Display).
 --   Cars.<car> (Configuration per car): Bank; Number (its car number, Kit.Lifts.Numbers); Floors (its bank's floors,
 --     lowest first, comma-separated: the HUD's floor buttons); Floor (where it stands; a ride's start floor while
---     riding), Dir (1, -1, 0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); Loading (landed, the doors shut till the riders'
---     destination has loaded); DoorState (Closed, Opening, Open, Closing),
+--     riding), Dir (1, -1, 0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); Loading (landed, the doors shut till the ride's
+--     arrival is ready: loadRide); DoorState (Closed, Opening, Open, Closing),
 --     DoorT0, DoorFrom (the fraction open at DoorT0), DoorDuration (Opening and Closing); Calls (its lit car calls,
 --     comma-separated); <Kit.Lifts.HeldAttribute> (Config's HeldAttribute names it): true while the doors are held
 --     open (Dispatch.state's held: an NPC party's hold, a reserved car, a reopen, or open past the plain dwell), false
@@ -593,7 +605,7 @@ local live = {} -- floor key -> true for the floors the lifts serve
 -- finish opening) }
 local banks = {}
 -- car name -> record (LiftBuild's car plus bank, doors (floor -> its landing door, Lifts.doors' or Lifts.serviceDoors'),
--- shaft, state, shown, at, landing)
+-- shaft, state, shown, at, landing, fixtures (carriesCargo), loads and settle (loadRide))
 local cars = {}
 local tickets = {} -- NPC ticket record -> true
 -- the NPC parties' hall calls, callKey -> { key, bank, floor, dir, car (its name, once known), t0 (when it was last
@@ -738,10 +750,11 @@ local function collide(car, floor: string, on: boolean)
 	end
 end
 
--- the players aboard car (aboardIn) with their roots' places in its Cab's frame: model -> offset (RideStart's record)
-local function boardedIn(car): { [Model]: CFrame }
+-- the players among riders (aboardIn(car)) with their roots' places in car's Cab's frame: model -> offset (RideStart's
+-- record)
+local function boardedIn(riders: { [Model]: BasePart }, car): { [Model]: CFrame }
 	local out = {}
-	for model, root in aboardIn(car) do
+	for model, root in riders do
 		if Players:GetPlayerFromCharacter(model) then
 			out[model] = car.cab.CFrame:ToObjectSpace(root.CFrame)
 		end
@@ -830,29 +843,58 @@ local function setOut(car, floor: string)
 	end
 end
 
--- streams the area round the ride's destination to every player in the car, while the ride runs, each request waiting
--- the ride and ArrivalLoadMax at most; the car is loading (Dispatch.loading: it lands with its doors shut) until every
--- request has completed. A later ride's requests replace an earlier one's (car.loads counts the rides)
-local function streamRiders(car, to: string, duration: number)
-	local destination = car.cab.Position + Vector3.new(0, L.Floors[to].z - L.Floors[car.at].z, 0)
-	local list = {}
-	for model in aboardIn(car) do
-		local player = Players:GetPlayerFromCharacter(model)
-		if player then
-			table.insert(list, player)
+-- whether car carries cargo: anything parented under its model that LiftBuild did not build (the service car's trays)
+local function carriesCargo(car): boolean
+	for _, child in car.model:GetChildren() do
+		if not car.fixtures[child] then
+			return true
 		end
 	end
+	return false
+end
+
+-- The ride starting now (RideStart, riders = aboardIn(car)): the car is loading (Dispatch.loading: it lands with its
+-- doors shut, ArrivalLoadMax at most) until its arrival is ready. That waits on each player aboard, whose destination
+-- streams in while the ride runs (each request waiting the ride and ArrivalLoadMax at most), and, when the car carries
+-- an NPC rider or cargo, on the settle: SettleHold from the ride's move (RideEnd arms it, settle releases it), so every
+-- carried body and tray stands in the cab before the doors open. A car with players alone opens once they have loaded.
+-- A later ride's wait replaces an earlier one's (car.loads counts the rides)
+local function loadRide(car, to: string, duration: number, riders: { [Model]: BasePart })
+	local destination = car.cab.Position + Vector3.new(0, L.Floors[to].z - L.Floors[car.at].z, 0)
+	local players, npcs = {}, false
+	for model in riders do
+		local player = Players:GetPlayerFromCharacter(model)
+		if player then
+			table.insert(players, player)
+		else
+			npcs = true
+		end
+	end
+	local carrying = npcs or carriesCargo(car)
 	car.loads = (car.loads or 0) + 1
-	local ride, left = car.loads, #list
+	local ride, left = car.loads, #players + (if carrying then 1 else 0)
+	local function loaded()
+		left -= 1
+		if left == 0 and car.loads == ride then
+			Dispatch.loading(car.bank.d, car.name, false, now())
+		end
+	end
+	car.settle = if carrying then { loaded = loaded, at = nil } else nil
 	Dispatch.loading(car.bank.d, car.name, left > 0, now())
-	for _, player in list do
+	for _, player in players do
 		task.spawn(function()
 			pcall(player.RequestStreamAroundAsync, player, destination, duration + L.ArrivalLoadMax)
-			left -= 1
-			if left == 0 and car.loads == ride then
-				Dispatch.loading(car.bank.d, car.name, false, now())
-			end
+			loaded()
 		end)
+	end
+end
+
+-- the carried riders' settle (loadRide): released SettleHold after the ride's move, on the server clock
+local function settle(car)
+	local s = car.settle
+	if s and s.at and now() >= s.at then
+		car.settle = nil
+		s.loaded()
 	end
 end
 
@@ -864,8 +906,9 @@ local function onEvent(e)
 		collide(car, e.floor, true)
 	elseif e.kind == "RideStart" then
 		car.hum:Play()
-		car.boarded = boardedIn(car)
-		streamRiders(car, e.to, e.duration)
+		local riders = aboardIn(car)
+		car.boarded = boardedIn(riders, car)
+		loadRide(car, e.to, e.duration, riders)
 		for player, rec in carried do
 			if rec.car == car then
 				carried[player] = nil
@@ -877,6 +920,9 @@ local function onEvent(e)
 		end
 	elseif e.kind == "RideEnd" then
 		moveTo(car, e.at)
+		if car.settle then
+			car.settle.at = now() + L.SettleHold -- the carried riders stand in the cab from the move
+		end
 		car.hum:Stop()
 		if car.chime then
 			car.chime:Play()
@@ -1045,14 +1091,17 @@ local function scan()
 	end
 end
 
--- the NPC tickets: an arrival's reservation ends at its time; a hold (Dispatch.hold: a boarding party's, BoardHold at
--- most, or a landed party's, ExitHold at most) ends with Dispatch's (its time, or a rider's overrule), or once no NPC
--- is left in the cab for a hold till the party is out
+-- the NPC tickets: an arrival's reservation ends at its time, and its car held shut at the floor opens at its shut
+-- time (rec.shutUntil: SettleHold from ticket.open, at the latest the ticket's timeout and SettleHold past standing
+-- ready); a hold (Dispatch.hold: a boarding party's, BoardHold at most, or a landed party's, ExitHold at most) ends with
+-- Dispatch's (its time, or a rider's overrule), or once no NPC is left in the cab for a hold till the party is out
 local function tend()
 	local clockNow = os.clock()
 	for rec in tickets do
 		if rec.expires and clockNow >= rec.expires then
 			rec.finish()
+		elseif rec.shutUntil and clockNow >= rec.shutUntil then
+			rec.unshut()
 		elseif rec.hold and not Dispatch.holding(rec.car.bank.d, rec.car.name, rec) then
 			rec.finish()
 		elseif rec.untilEmpty and not rec.car.npcs then
@@ -1191,6 +1240,7 @@ function Lifts.start()
 		return
 	end
 	started = true
+	assert(L.SettleHold < L.ArrivalLoadMax, "Lifts: SettleHold must stay below ArrivalLoadMax, which caps a landing")
 	local building = workspace:WaitForChild("Dalbit"):WaitForChild("Building")
 	local lobbies, floors = {}, {}
 	for key, f in L.Floors do
@@ -1273,6 +1323,11 @@ function Lifts.start()
 		for _, car in records do
 			car.bank = bank
 			car.at, car.shown, car.landing, car.lit = spec.home, {}, {}, {}
+			-- what LiftBuild built under the car's model: anything else parented there later is cargo (carriesCargo)
+			car.fixtures = {}
+			for _, child in car.model:GetChildren() do
+				car.fixtures[child] = true
+			end
 			car.state = Instance.new("Configuration")
 			car.state.Name = car.name
 			car.state:SetAttribute("Bank", spec.name)
@@ -1365,6 +1420,9 @@ function Lifts.start()
 			tend()
 		end
 		for _, bank in banks do
+			for _, car in bank.cars do
+				settle(car)
+			end
 			for _, e in Dispatch.step(bank.d, now()) do
 				onEvent(e)
 			end
@@ -1444,28 +1502,59 @@ function Lifts.arrive(floor: string, n: number, timeout: number, from: string?)
 	end
 	publish(car) -- moved to start at once, behind its shut doors
 	if start ~= floor then
-		Dispatch.car(car.bank.d, car.name, floor, now()) -- the ride up, shut; it opens at floor
+		Dispatch.car(car.bank.d, car.name, floor, now()) -- the ride up, shut; reserved, it lands shut at floor
 	end
-	local rec = { car = car, floor = floor, expires = os.clock() + timeout + L.OpenHold }
+	-- the reservation; shutUntil, once the car stands ready, when it opens (tend); unshut opens it
+	local rec = { car = car, floor = floor, expires = os.clock() + timeout + L.OpenHold, shutUntil = nil }
+	function rec.unshut()
+		rec.shutUntil = nil
+		Dispatch.open(car.bank.d, car.name, now())
+	end
 	function rec.finish()
 		if tickets[rec] then
 			tickets[rec] = nil
+			if rec.shutUntil then
+				rec.unshut() -- a car held shut for its party never ends shut with it
+			end
 			Dispatch.release(car.bank.d, car.name, now())
 		end
 	end
 	tickets[rec] = true
 	local ticket = { floor = floor, car = car.name, spots = spots(car, floor, n, true) }
-	function ticket.open()
-		local until_ = os.clock() + timeout
-		if start == floor then
-			Dispatch.open(car.bank.d, car.name, now())
+	local isReady = false
+	function ticket.ready(): boolean
+		if isReady then
+			return true
+		end
+		isReady = waitFor(function()
+			local s = stateOf(car)
+			return tickets[rec] == nil or (not s.riding and s.floor == floor and s.doors == CLOSED)
+		end, os.clock() + timeout) and tickets[rec] ~= nil
+		if not isReady then
+			-- the car never stood at floor for the party (or the ticket ended first): no spots, and the car is let go
+			ticket.spots = {}
+			rec.finish()
+			return false
+		end
+		-- held shut till open, the ticket's timeout at most (then it opens as if open were called)
+		rec.shutUntil = os.clock() + timeout + L.SettleHold
+		ticket.spots = spots(car, floor, n, true)
+		return true
+	end
+	function ticket.open(): boolean
+		if not ticket.ready() then
+			return false
+		end
+		if rec.shutUntil then
+			rec.shutUntil = math.min(rec.shutUntil, os.clock() + L.SettleHold)
 		end
 		local opened = waitFor(function()
 			local s = stateOf(car)
 			return s.floor == floor and s.doors == OPEN
-		end, until_)
-		-- clear of anyone who stepped in as the doors opened; none when the car never opened at floor
-		ticket.spots = if opened then spots(car, floor, n, true) else {}
+		end, os.clock() + timeout)
+		if not opened then
+			ticket.spots = {}
+		end
 		return opened
 	end
 	function ticket.aboard(p: Vector3): boolean

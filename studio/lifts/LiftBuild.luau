@@ -63,7 +63,7 @@
 -- A call panel (callPanel; Kit.Lifts.CallPanel): the black glass faceplate (CallPanel) in its brass bezel
 -- (CallPanelBezel, 4 members), tagged CallTag, with LiftBank and LiftFloor; a button per way the floor offers, an up
 -- button over a down one (the up one left off the top live floor and the down one off the bottom), each way's lit while
--- its hall call waits; a ProximityPrompt per way (PromptText, its way's name as ObjectText, the way's CallKeys,
+-- its hall call waits; a ProximityPrompt per way (PromptText, its way's word as ObjectText (WayWords), the way's CallKeys,
 -- CallDistance) in an Attachment (Prompt_<way>) CallPrompt over the faceplate's top (up) or under its foot (down); and
 -- over the buttons the LED window, CallLed: a screen (Finish.LiftScreen) inset in the faceplate, COPLANAR_SET proud of
 -- the glass, tagged CallLedTag with LiftBank and LiftFloor, its self-lit SurfaceGui a line per way (a frame named the
@@ -409,44 +409,88 @@ local function heldStrip(m: Instance, face: number, out: number, span: { number 
 	return members
 end
 
+-- A directory board's layout (Kit.Lifts.Directory's spacing), px of its screen's SurfaceGui: W the screen's width and
+-- venues a flag per row, the highest floor first (whether that floor has a venues line). Returns H (the screen's
+-- height: the margin, the title's row, titleGap, the rows and the margin), title (its text's box in the screen, pad
+-- inside its row) and rows, each { row (its box in the screen, the lit backing), then in the row: bar (the lit bar at
+-- its left edge), key, name and venues (nil where the floor has none) }; a box is { x, y, w, h }. Every text stands
+-- pad inside its row, the key and the names space apart and the name and the venues rowGap apart, so no text meets
+-- an edge, the bar or another text.
+function LiftBuild.directoryLayout(W: number, venues: { boolean })
+	local dr = L.Directory
+	local m, pad = dr.margin, dr.pad
+	local titleH, rowH = dr.title * dr.pps, dr.row * dr.pps
+	local inner = W - 2 * m -- a row's width, between the margins
+	local tw = inner - 2 * pad -- its text's width, inside its pad
+	local keyW = tw * dr.key
+	local nameW = tw - keyW - dr.space
+	local lines = rowH - 2 * pad - dr.rowGap -- a row's two lines' height
+	local nameH = lines * dr.nameShare
+	assert(keyW > 0 and nameW > 0 and lines > 0 and titleH > 2 * pad,
+		"LiftBuild.directoryLayout: no room for the text inside the spacing")
+	local out = { title = { x = m + pad, y = m + pad, w = tw, h = titleH - 2 * pad }, rows = {} }
+	local y = m + titleH + dr.titleGap
+	for _, hasVenues in venues do
+		local nx = pad + keyW + dr.space
+		table.insert(out.rows, {
+			row = { x = m, y = y, w = inner, h = rowH },
+			bar = { x = 0, y = 0, w = dr.HereBar, h = rowH },
+			key = { x = pad, y = pad, w = keyW, h = rowH - 2 * pad },
+			name = { x = nx, y = if hasVenues then pad else (rowH - nameH) / 2, w = nameW, h = nameH },
+			venues = if hasVenues then { x = nx, y = pad + nameH + dr.rowGap, w = nameW, h = lines - nameH } else nil,
+		})
+		y += rowH
+	end
+	out.H = y + m
+	return out
+end
+
+-- puts a GUI object at box { x, y, w, h }, px in its parent
+local function place(g: GuiObject, box)
+	g.Position = UDim2.fromOffset(box.x, box.y)
+	g.Size = UDim2.fromOffset(box.w, box.h)
+	return g
+end
+
 -- The hall's directory board on floor's landing, on the wall of the doors a and b (Lifts.doors entries, the same bank:
--- a's south neighbour of b), listing floors (the live floor keys, lowest first), floor's row lit. Returns the screen.
+-- a's south neighbour of b), listing floors (the live floor keys, lowest first), floor's row lit, laid out by
+-- LiftBuild.directoryLayout. Returns the screen.
 local function directory(m: Instance, floor: string, a, b, floors: { string }): BasePart
 	local dr = L.Directory
 	local face, out = a.face + a.inward * Kit.LiftHall.CLAD_D, a.inward -- on the hall's wall cladding (Kit.LiftHall)
 	local gap = D.LIFT_FRAME_W + dr.Margin
 	local y0, y1 = a.a1 + gap, b.a0 - gap
-	local w, h = y1 - y0, dr.title + #floors * dr.row + 2 * (L.Bezel + dr.inset)
+	local e = L.Bezel + dr.inset
+	local keys, venues = {}, {}
+	for k = #floors, 1, -1 do
+		table.insert(keys, floors[k])
+		table.insert(venues, Kit.Venues.line(floors[k]) ~= nil)
+	end
+	local layout = LiftBuild.directoryLayout((y1 - y0 - 2 * e) * dr.pps, venues)
+	local w, h = y1 - y0, layout.H / dr.pps + 2 * e
 	local zc = L.Floors[floor].z + dr.z
 	local _, front = faceplate(m, "DirectoryGlass", face, out, (y0 + y1) / 2, zc, w, h, dr.t)
-	local e = L.Bezel + dr.inset
 	local screen = Kit.box(m, "Directory", front, y0 + e, zc - h / 2 + e, front + out * D.COPLANAR_SET, y1 - e,
 		zc + h / 2 - e, F.LiftScreen, { decor = true })
 	local gui = ledGui(screen, if out > 0 then Enum.NormalId.Right else Enum.NormalId.Left, dr.pps)
-	local sh = h - 2 * e -- the screen's height, studs
-	label(gui, "Title", 0, 1, 0, dr.title / sh, FACE, Kit.Venues.Title)
-	for k = #floors, 1, -1 do
-		local key = floors[k]
+	place(label(gui, "Title", 0, 1, 0, 1, FACE, Kit.Venues.Title), layout.title)
+	for i, key in keys do
 		local here = key == floor
-		local f = L.Floors[key]
-		local top = dr.title + (#floors - k) * dr.row
-		local row = frame(gui, "Row_" .. key, 0, top / sh, 1, dr.row / sh)
+		local f, box = L.Floors[key], layout.rows[i]
+		local row = place(frame(gui, "Row_" .. key, 0, 0, 1, 1), box.row)
 		if here then
 			row.BackgroundColor3 = UI.RingLit
 			row.BackgroundTransparency = dr.HereTint
-			local bar = frame(row, "Here", 0, 0, dr.HereBar, 1)
+			local bar = place(frame(row, "Here", 0, 0, 1, 1), box.bar)
 			bar.BackgroundColor3 = UI.RingLit
 			bar.BackgroundTransparency = 0
 		end
 		local rest = if here then 0 else dr.Rest
-		local number = label(row, "Key", dr.key[1], dr.key[2] - dr.key[1], 0.1, 0.8, FACE, key)
-		local venues = Kit.Venues.line(key)
-		-- the names on a line of a share of the row, on top over the venues, or centred where there are none
-		local x, tw, share = dr.text[1], dr.text[2] - dr.text[1], dr.nameShare
-		local name = label(row, "Name", x, tw, if venues then 0 else (1 - share) / 2, share, FACE, f.ko .. " " .. f.en)
-		local lines = { number, name }
-		if venues then
-			table.insert(lines, label(row, "Venues", x, tw, share, 1 - share, FACE, venues))
+		local number = place(label(row, "Key", 0, 1, 0, 1, FACE, key), box.key)
+		-- the names over the venues, or centred in the row where there are none
+		local lines = { number, place(label(row, "Name", 0, 1, 0, 1, FACE, f.ko .. " " .. f.en), box.name) }
+		if box.venues then
+			table.insert(lines, place(label(row, "Venues", 0, 1, 0, 1, FACE, Kit.Venues.line(key) :: string), box.venues))
 		end
 		for _, t in lines do
 			t.TextTransparency = rest
@@ -587,7 +631,7 @@ local function callPanel(m: Instance, axis: string, face: number, out: number, y
 		a.Position = panel.CFrame:PointToObjectSpace(Kit.world(px, py, pz))
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = L.PromptText
-		prompt.ObjectText = L.Ways[way]
+		prompt.ObjectText = L.WayWords[way]
 		prompt.KeyboardKeyCode = Enum.KeyCode[L.CallKeys[way].key]
 		prompt.GamepadKeyCode = Enum.KeyCode[L.CallKeys[way].pad]
 		prompt.MaxActivationDistance = L.CallDistance
