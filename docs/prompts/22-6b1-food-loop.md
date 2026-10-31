@@ -520,3 +520,10 @@ both rec; 6b2 goes to design1 in brief 23)
       burn if left. They don't count toward CHEF.
     - Plates are open: any diner can take from any plate, and the grill and shared dishes are open too.
     - A cooked piece can be eaten straight off the grill; the plate is optional.
+    - Standing up leaves the grill running: pieces keep cooking and can burn while you're away, and
+      tablemates can tend them.
+    - Doneness shows by look and sound only. The top starts raw pink and gets browned edges; a flip shows
+      the browned side; cooked is golden on both sides; burnt is black with a smoke wisp. The sizzle
+      softens when a side is done. No bars or numbers.
+    - The hand plays everywhere food is served: lounge low tables, bar counters and the carts' seats use
+      it for drinks and snacks (pick, eat, drink, pour, put down; no grill there).
