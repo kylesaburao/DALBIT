@@ -82,10 +82,10 @@ ids in `Kit.ClubLife.Anim`, the sources in `studio/anim/out/Hardstyle`
 (`ServerStorage.DalbitAnims.Hardstyle`). `studio/club/ClubDance.luau` (the crowd's
 move draw by track kind, the drop lift, crowd moments on b3's cue peaks, Jumpstyle
 pairs, the glowsticks) and `studio/club/client/DanceTempo.luau` (every dance at the
-track's tempo, on its beat, and the hype speed snapped to the beat) with the
+track's tempo, on its beat, and while hyped in beat cycles, phase-locked) with the
 generated `DanceBeats`; the players' side in `studio/player/DanceSession.luau`,
-`studio/player/client/DancePlay.luau`, the wheel's HARD and CLUB pages, the DANCE
-disc's three headings and its GLOWSTICKS toggle (Kit.Emotes). Offline tests:
+`studio/player/client/DancePlay.luau`, the DANCE panel's tabs CLUB, HARD and MORE
+(every dance, shown everywhere; item 34) and its GLOWSTICKS toggle (Kit.Emotes). Offline tests:
 `studio/club/tests/dance.luau`, `studio/player/tests/dance.luau`. TestPlace2's Play
 run is in the record. It goes live through Rojo when `dance` merges to main, after
 b4's bundle (the drop signal's publisher and the clubber flag are b4's). Open:

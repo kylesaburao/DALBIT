@@ -4,9 +4,10 @@
 -- (Kit.ClubLife BounceDepth, BounceAttack, BounceDecay), none for an airborne move (DanceBeats' airborne) or with
 -- reduce motion on (the player attribute ClubLife's ReduceMotion names).
 -- Who dances: every BounceScan seconds, the models in Workspace.<CrowdFolder> (ClubLife's crowd and DJs) and the
--- players' characters standing in the club (ClubMin..ClubMax, not the vestibule), each with an R15 LowerTorso Root
--- joint, whose Animator plays a track whose animation id is a DanceBeats animation's (ClubLife's Anim_<Name>); the
--- first such track playing is its dance. Each frame (RunService.Stepped, after the Animator has written the joints'
+-- players' characters standing in the club (ClubMin..ClubMax, not the vestibule: the box DanceHud keeps the local
+-- player's InEclipse attribute from, tested here for every player since that attribute is each client's own and does
+-- not replicate), each with an R15 LowerTorso Root joint, whose Animator plays a track whose animation id is a
+-- DanceBeats animation's (ClubLife's Anim_<Name>); the first such track playing is its dance. Each frame (RunService.Stepped, after the Animator has written the joints'
 -- Transform) a dancer whose dance still plays has its Root joint's Transform lowered by the dip.
 -- The track's bpm is ClubLife's Tempo_<key> (Kit.Emotes' TempoPrefix), its downbeat the first cue of CueMap_<key>
 -- (CueMapPrefix), its time DanceTempo.track's on the ECLIPSE AudioPlayer (DancePlay.musicOf); the event SkySync's

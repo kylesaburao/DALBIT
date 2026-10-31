@@ -1,13 +1,15 @@
--- Offline tests for the players' dances (Kit.Emotes): the wheel's slices resolved against uploaded ids
--- (studio/player/EmoteList.luau), the server's dance session with the paired Jumpstyle and the glowsticks toggle
+-- Offline tests for the players' dances (Kit.Emotes): the wheel's and the DANCE panel's entries resolved against uploaded
+-- ids (studio/player/EmoteList.luau), the panel's tabs CLUB, HARD and MORE (studio/player/client/EmotePages.luau), the
+-- server's dance session with the paired Jumpstyle and the glowsticks toggle
 -- (studio/player/DanceSession.luau), and the tempo plan (studio/player/client/DancePlay.luau). Run from the repo root:
 --     luau studio/player/tests/dance.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Players are plain
--- tables, the tempo module a stand-in with DanceTempo's contract (rate, position, scale, hyped, steer, track, downbeat). The Kit's own
+-- tables, the tempo module a stand-in with DanceTempo's contract (base, rate, position, scale, hyped, steer, track, downbeat). The Kit's own
 -- emotes against the real Kit are checked in studio/npc/tests/kit.luau.
 local EmoteList = require("../EmoteList")
 local DanceSession = require("../DanceSession")
 local DancePlay = require("../client/DancePlay")
+local EmotePages = require("../client/EmotePages")
 
 local passed, failed = 0, {}
 
@@ -31,11 +33,11 @@ end
 -- ---------------------------------------------------------------- id resolution
 -- the tests' own emotes: a gesture, a default emote, two dances (one a pair) and a dance outside the dance groups
 local EMOTES = {
-	DanceGroups = "Dances,Hard",
+	DanceGroups = "More,Hard",
 	List = {
 		{ group = "Gestures", name = "Bow", anim = "Bow", loop = false },
 		{ group = "Gestures", name = "Wave", emote = "wave", loop = false },
-		{ group = "Dances", name = "Bounce", anim = "Bounce", loop = true },
+		{ group = "More", name = "Bounce", anim = "Bounce", loop = true },
 		{ group = "Hard", name = "Hakken", anim = "Hakken", loop = true },
 		{ group = "Hard", name = "Jump pair", anim = "Jumpstyle", pair = "JumpstyleMirror", loop = true },
 	},
@@ -75,15 +77,60 @@ test("the pair entry needs both halves uploaded", function()
 	eq(pair.key, "Jumpstyle", "key")
 end)
 
-test("the gear chip always stays: no id, no dance, its gear flag", function()
+test("a default dance on a DANCE tab always stays, with no id and no tempo dance flag (it plays no anim)", function()
 	local list = EmoteList.resolve({
-		DanceGroups = "Club",
-		List = { { group = "Club", name = "Glowsticks", gear = true } },
+		DanceGroups = "More",
+		List = { { group = "More", name = "Classic 1", emote = "dance", loop = true } },
 	}, {})
 	eq(#list, 1, "kept")
-	eq(list[1].gear, true, "gear")
-	eq(list[1].dance, false, "not a dance")
+	eq(list[1].emote, "dance", "emote")
+	eq(list[1].dance, false, "not a tempo dance")
 	eq(list[1].id, nil, "no id")
+end)
+
+-- ---------------------------------------------------------------- the DANCE panel's tabs
+-- the tests' own emotes, shaped as Kit.Emotes': the wheel's one page of gestures, the DANCE panel's three tabs (a dance
+-- on each, the pair on HARD, a default dance on MORE)
+local GROUPS = { { key = "Gestures", name = "Gestures" } }
+local TABS = { { key = "Club", name = "Club" }, { key = "Hard", name = "Hard" }, { key = "More", name = "More" } }
+local SLICES = {
+	{ group = "Gestures", name = "Toast", key = "Toast", id = 1, loop = false },
+	{ group = "Club", name = "Jacking", key = "Jacking", id = 2, dance = true, loop = true },
+	{ group = "Gestures", name = "Wave", emote = "wave", loop = false },
+	{ group = "Hard", name = "Hakken", key = "Hakken", id = 3, dance = true, loop = true },
+	{ group = "Hard", name = "Jumpstyle pair", key = "Jumpstyle", id = 4, pair = "JumpstyleMirror", pairId = 5,
+		dance = true, loop = true },
+	{ group = "More", name = "Bounce", key = "Bounce", id = 6, dance = true, loop = true },
+	{ group = "More", name = "Classic 1", emote = "dance", loop = true },
+}
+
+test("the tabs CLUB, HARD and MORE in order, each dance on its tab once, no gesture among them", function()
+	local tabs = EmotePages.split(SLICES, TABS)
+	local keys = {}
+	for _, tab in tabs do
+		local names = {}
+		for _, slice in tab.slices do
+			table.insert(names, slice.name)
+		end
+		table.insert(keys, tab.group.key .. ":" .. table.concat(names, "+"))
+	end
+	eq(table.concat(keys, ","), "Club:Jacking,Hard:Hakken+Jumpstyle pair,More:Bounce+Classic 1", "the tabs")
+	local seen = {}
+	for _, tab in tabs do
+		for _, slice in tab.slices do
+			eq(seen[slice], nil, slice.name .. " twice")
+			seen[slice] = true
+			eq(slice.group == "Gestures", false, slice.name .. " is a gesture")
+		end
+	end
+end)
+
+test("the pair entry is found on the HARD tab; a tab without it has none", function()
+	local tabs = EmotePages.split(SLICES, TABS)
+	local pair = EmotePages.pair(tabs)
+	eq(pair and pair.name, "Jumpstyle pair", "the pair")
+	eq(pair and pair.group, "Hard", "on HARD")
+	eq(EmotePages.pair({ tabs[1], tabs[3] }), nil, "CLUB and MORE hold no pair")
 end)
 
 -- ---------------------------------------------------------------- the session
@@ -295,13 +342,16 @@ test("paired lists the offering and the paired, not the others", function()
 end)
 
 -- ---------------------------------------------------------------- the tempo plan
--- DanceTempo's contract, with stand-in numbers: a normal night's rate is bpm over a base of 100; hyped it is HYPED
--- times that; scale snaps a slider value to half (under 0.75), double (over 1.5) or 1; hyped is the event or the track
+-- DanceTempo's contract, with stand-in numbers: base is 100, nil for NO_BEAT (a name DanceBeats lacks, as Roblox's
+-- default dance); a normal night's rate is bpm over the base (1 with no base); hyped it is HYPED times that; scale snaps a slider value to half (under 0.75), double (over 1.5) or 1; hyped is the event or the track
 -- HARD; position is the seconds since the downbeat at the rate; steer records its call
-local HYPED, HARD = 2, "Hard"
+local HYPED, HARD, BASE, NO_BEAT = 2, "Hard", 100, "dance"
 local tempo = {}
-tempo.rate = function(_, bpm, hyped, scale)
-	return if bpm then bpm / 100 * (if hyped then HYPED else 1) * (scale or 1) else 1
+tempo.base = function(name)
+	return if name == NO_BEAT then nil else BASE
+end
+tempo.rate = function(name, bpm, hyped, scale)
+	return if bpm and tempo.base(name) then bpm / BASE * (if hyped then HYPED else 1) * (scale or 1) else 1
 end
 tempo.scale = function(_, _, slider)
 	return if slider < 0.75 then 0.5 elseif slider > 1.5 then 2 else 1
@@ -346,10 +396,19 @@ test("in the club with no bpm the speed is the rate's times the slider and the s
 	eq(offset, nil, "no downbeat: no offset")
 end)
 
-test("outside the club a dance is unchanged: speed 1, no offset, whatever the slider and the hype", function()
+test("outside the club a dance plays at its base tempo times the slider, no offset, whatever the hype", function()
 	local speed, offset = DancePlay.plan(tempo, false, "Hakken", 1.5, true, 150, 40, 10)
-	eq(speed, 1, "speed")
+	eq(speed, 1.5, "speed: the slider's")
 	eq(offset, nil, "offset")
+end)
+
+test("a dance with no beat (Roblox's default) plays at the slider's speed in the club, hyped or not, unplaced", function()
+	for _, hyped in { false, true } do
+		local speed, offset, scale = DancePlay.plan(tempo, true, NO_BEAT, 1.5, hyped, 150, 40, 10)
+		eq(speed, 1.5, "speed: the slider's")
+		eq(offset, nil, "no beat start")
+		eq(scale, nil, "no beat cycle")
+	end
 end)
 
 test("a pair's loop position follows the server clock at the track's speed, wrapping", function()
@@ -382,6 +441,7 @@ local function stage(inClub: boolean, attributes: { [string]: any })
 	local e = { inClub = inClub, now = 205, event = false, key = "Key", steered = {}, ticks = {} }
 	e.env = {
 		tempo = {
+			base = tempo.base,
 			rate = tempo.rate,
 			scale = tempo.scale,
 			hyped = tempo.hyped,
@@ -476,7 +536,7 @@ test("follow sets the speed and the beat position in the club, and re-sets the s
 	e.setSlider(0.5)
 	eq(e.track.speed, 0.75, "speed with the slider")
 	e.setClub(false)
-	eq(e.track.speed, 1, "speed outside the club")
+	eq(e.track.speed, 0.5, "speed outside the club: the slider's on the base tempo")
 end)
 
 test("follow with no tempo attribute leaves the speed at the slider's and the position where it is", function()
@@ -561,6 +621,19 @@ test("the lock steers the dance while hyped in the club, never on a normal night
 	handle.stop()
 	e.tick()
 	eq(#e.steered, 1, "stopped")
+end)
+
+test("a dance with no beat while hyped in the club: the slider's speed, never locked, the slider reads its value", function()
+	local e = stage(true, { Tempo_Hard = 150, CueMap_Hard = "10.00 drop" })
+	e.key = HARD
+	local dance = DancePlay.new(e.env)
+	e.setSlider(1.5)
+	dance.follow(e.track, NO_BEAT)
+	eq(e.track.speed, 1.5, "the slider's speed")
+	eq(e.track.TimePosition, 0, "where it starts")
+	e.tick()
+	eq(#e.steered, 0, "no lock")
+	eq(dance.reading(NO_BEAT), 1.5, "the slider reads its value")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
