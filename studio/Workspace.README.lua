@@ -3380,9 +3380,9 @@ On and off    P (Key; nothing else binds it) or the PHOTO disc, the last of
               respawn, boarding a lift (LiftCar set; it can't start in a
               car), or another script taking the camera (its CameraType
               changed) or a new CurrentCamera. In a lift car the disc
-              stays in place dimmed (label and ring at the house HUDs'
-              DisabledTransparency, 0.8) and takes no press until the
-              player leaves the car.
+              stays in place dimmed (its word in the Disabled text role,
+              its ring at DisabledTransparency, 0.8) and takes no press
+              until the player leaves the car.
 Hidden        Every ScreenGui in PlayerGui that was on, but its own and
               Keep's (TeleportFade, clear but for a fade; TouchGui, whose
               thumbstick flies the camera on a phone), and every core UI
@@ -3417,20 +3417,23 @@ Camera        Scriptable, set each frame at RenderPriority.Camera +
               The wheel or the overlay steps the FieldOfView by 5. It stays
               within 40 studs (Radius) of the HumanoidRootPart, read each
               frame. No collision.
-Overlay       The house UI kit (Kit.Display, English only). One plate of
-              black glass (Glass at PlateTransparency 0.05, near opaque;
-              its GlassEdge line at 0.3 on all four sides, square) 16 px
-              (ScreenMargin) under the top middle, holding the controls row
-              (EXIT, SPEED and FOV with minus and plus keys, each ringed in
-              Ring at 0.2) over the keyboard's or the touch screen's hint;
-              on touch UP over DOWN on a plate of their own at the bottom
-              right. Every text, the hint's too, is LabelFont in full Led
-              (transparency 0, keys at rest too) at 24 px at the
-              ReferenceHeight (16.8 on a phone at MinScale), each letter
-              ringed by a 1.5-px stroke of the plate's glass at 0.2. Keys
-              48 px tall. A tap or click on empty screen hides or shows the
-              overlay for a clean shot; the mouse pointer shows only with it.
-              The text values move to Kit.Display's text roles when those land.
+Overlay       The house UI kit (Kit.Display, English only), every text
+              through HudText. One plate of black glass (Glass at
+              PlateTransparency 0.05, near opaque; its GlassEdge line at 0.3
+              on all four sides, square) ScreenMargin (16 px) under the top
+              middle, holding the controls row (EXIT, SPEED and FOV with
+              minus and plus keys, each ringed in Ring at 0.2, stronger than
+              RingTransparency for readability) over the keyboard's or the
+              touch screen's hint; on touch UP over DOWN on a plate of their
+              own at the bottom right. Every text, the hint's too, is in the
+              Primary role (full Led, keys at rest too) at HudText's Control
+              size (ControlTextSize 24; 16.8 px on a phone at MinScale). Keys
+              48 px tall (12 Units); each key and readout as wide as its
+              widest words (HudText.width) plus ChipPaddingX each side,
+              rounded up to Unit. The PHOTO disc's word is Secondary at
+              LabelTextSize, as the other discs', and Disabled in a car. A
+              tap or click on empty screen hides or shows the overlay for a
+              clean shot; the mouse pointer shows only with it.
 ]==]
 
 29. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
