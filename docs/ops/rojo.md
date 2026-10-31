@@ -78,6 +78,7 @@ never start, stop or repoint Rojo.
 |---|---|---|
 | 34872 | main (the main checkout) | DALBIT, placeId `104997607967276` |
 | 34873 | the testplace2 worktree (detached at the user's commit) | TestPlace2, placeId `72231162201649` |
+| 34875 | the testplace3 worktree (detached at the user's commit) | TestPlace3, placeId `115358272845375` |
 | 34874 | the testplace worktree (detached at the user's commit) | TestPlace, placeId `135283198056591` |
 
 DALBIT is on 34872 (main) only. The scratch places are described in
