@@ -90,4 +90,7 @@ Answers after the plan (the user, 2026-10-31, on 0844955's crop)
    (x 48-60), a thin warm LED line in its inner reveal, and a small backlit BAR plaque above
    (no middle dot in its text), standing out against the smoked-bronze glass. The frame's
    members meet flush (joints rule). Built with item 11.
+13. A1 (the user, rec: "Pair"): two lounge chairs face to face across a round low table,
+   floating east of A1 with a floor lamp; A1's bench shortened to 30..135 facing the pocket's
+   mouth, its freed east face a brass drink ledge. Delete the "glass" option.
 ```
