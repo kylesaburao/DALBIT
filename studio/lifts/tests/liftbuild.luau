@@ -1,15 +1,27 @@
 -- Offline build of the lifts (studio/lifts/LiftBuild.luau) on build_mock_test's mock of the Roblox API, with the real Kit
 -- and Plan: the six passenger cars, the service car (brief 22 B1) and every landing for the floors 150 and 151 (the
--- mock has no context, so no G or 181), then checks on the service car and runs studio/gates/joints.luau (joints and
--- coplanar faces) on Workspace.DalbitLifts, which the Building's gate never sees. Run from the repo root:
+-- mock has no context, so no G or 181), then checks on the service car, the displays and the call panels (their LED
+-- windows over the buttons, clear of the service doors' heads and staff plates in the built Building), and runs
+-- studio/gates/joints.luau (joints and coplanar faces) on Workspace.DalbitLifts, which the Building's gate never sees.
+-- Run from the repo root:
 --     python3 studio/lifts/tests/liftbuild.py
 -- The driver bundles build_mock_test's sources with this chunk; its arguments are the mock's context table and a chunk
--- returning { Lifts, LiftBuild, joints } sources. Prints one line per check, the part counts and the gate's report, and
+-- returning { Lifts, LiftBuild, LiftGui, joints } sources. Prints one line per check, the part counts and the gate's report, and
 -- errors when a check or the gate fails.
 local ctx, SRC = ...
 local env, methods, requireModule, kit = ctx.env, ctx.methods, ctx.requireModule, ctx.kit
 local srcs = assert(loadstring(SRC))()
 local game = env.game
+local Kit = requireModule(kit.Kit)
+
+-- ReplicatedStorage.DalbitLifts.LiftGui as Rojo puts it in the place (studio/lifts/client): LiftBuild requires it
+local rsLifts = env.Instance.new("Folder")
+rsLifts.Name = Kit.Lifts.Folder
+rsLifts.Parent = methods.GetService(game, "ReplicatedStorage")
+local liftGui = env.Instance.new("ModuleScript")
+liftGui.Name = "LiftGui"
+rawset(liftGui, "__source", srcs.LiftGui)
+liftGui.Parent = rsLifts
 
 -- the services LiftBuild reads: CollectionService's AddTag as tags on the mock's instances
 local CollectionService = { AddTag = function(_, inst, tag)
@@ -29,7 +41,6 @@ local function load(name: string)
 end
 local Lifts = load("Lifts")
 local LiftBuild = load("LiftBuild")
-local Kit = requireModule(kit.Kit)
 local Plan, L, D = Kit.Plan, Kit.Lifts, Kit.Detail
 local S = L.Service
 
@@ -163,11 +174,21 @@ check("the car panel: a button per floor of the bank, and open and close", funct
 	assert(car.buttons.open and car.buttons.close, "the door buttons")
 end)
 
+-- the keys of t
+local function count(t): number
+	local n = 0
+	for _ in t do
+		n += 1
+	end
+	return n
+end
+
 check("the service landings: a call panel beside each door, one button (up on 150, down on 151), on the wall's face", function()
 	for _, key in live do
 		local door, landing = serviceDoors[key], S.Landings[key]
 		local panel = built.service.landings[key].panel
-		assert(#panel.buttons == 1, key .. ": one way")
+		assert(count(panel.buttons) == 1, key .. ": one way")
+		assert(panel.buttons[if key == L.LOWER then 1 else -1], key .. ": its way")
 		assert(panel.part.__tags[L.CallTag], key .. ": tagged " .. L.CallTag)
 		local b = bounds(panel.part)
 		local u0, u1 = if door.axis == "x" then b[1] else b[2], if door.axis == "x" then b[4] else b[5]
@@ -181,6 +202,178 @@ check("the service landings: a call panel beside each door, one button (up on 15
 			assert(v1 <= door.a0 - landing.trim - S.CallGap + EPS, key .. ": clear of the door's trim")
 		end
 	end
+end)
+
+-- every call panel: { panel (callPanel's), bank, floor, z (the floor's level), ways (its ways, top first) }
+local panels = {}
+for _, key in live do
+	for b, bank in L.Banks do
+		local ways = {}
+		for _, way in { 1, -1 } do
+			if built.landings[key].panels[b].buttons[way] then
+				table.insert(ways, way)
+			end
+		end
+		table.insert(panels, { panel = built.landings[key].panels[b], bank = bank, floor = key, z = L.Floors[key].z,
+			ways = ways, service = false })
+	end
+	table.insert(panels, { panel = built.service.landings[key].panel, bank = S.Bank, floor = key, z = L.Floors[key].z,
+		ways = { if key == L.LOWER then 1 else -1 }, service = true })
+end
+local function find(o, name: string)
+	return methods.FindFirstChild(o, name, true)
+end
+
+check("the call panels: tagged, banked, a prompt per way with its own keys, the old single prompt kept", function()
+	for _, c in panels do
+		local p, where = c.panel, c.bank .. " " .. c.floor
+		assert(p.part.__tags[L.CallTag], where .. ": tagged " .. L.CallTag)
+		assert(p.led.__tags[L.CallLedTag], where .. ": its LED tagged " .. L.CallLedTag)
+		for _, part in { p.part, p.led } do
+			assert(part:GetAttribute("LiftBank") == c.bank and part:GetAttribute("LiftFloor") == c.floor,
+				where .. ": LiftBank and LiftFloor on " .. part.Name)
+		end
+		assert(count(p.buttons) == #c.ways and count(p.prompts) == #c.ways, where .. ": a button and a prompt a way")
+		local keys = {}
+		for _, way in c.ways do
+			local prompt = p.prompts[way]
+			assert(prompt.ObjectText == L.Ways[way] and prompt.ActionText == L.PromptText, where .. ": its way's words")
+			assert(prompt.MaxActivationDistance == L.CallDistance, where .. ": its reach")
+			local k = tostring(prompt.KeyboardKeyCode)
+			assert(not keys[k], where .. ": a key of its own")
+			keys[k] = true
+			assert(prompt.Parent.Name == "Prompt_" .. L.Ways[way], where .. ": its attachment")
+		end
+		assert(p.prompt == p.prompts[c.ways[1]], where .. ": prompt, the first way's (the old Lifts' field)")
+	end
+end)
+
+check("the call panels: the LED window over the buttons inside the faceplate, a row per way, its arrow hidden", function()
+	local e = 1e-6
+	for _, c in panels do
+		local p, where = c.panel, c.bank .. " " .. c.floor
+		local plate, led = bounds(p.part), bounds(p.led)
+		assert(led[3] >= plate[3] - e and led[6] <= plate[6] + e, where .. ": the LED within the faceplate's height")
+		for _, button in p.buttons do
+			local ring = bounds(button.ring)
+			assert(ring[6] + L.CallPanel.led.gap <= led[3] + e, where .. ": the LED led.gap over a button")
+			assert(ring[3] >= plate[3] - e, where .. ": a button within the faceplate")
+		end
+		-- the buttons stay at hand height: centred on CallPanel.z
+		local zs = 0
+		for _, button in p.buttons do
+			local ring = bounds(button.ring)
+			zs += (ring[3] + ring[6]) / 2
+		end
+		assert(math.abs(zs / #c.ways - (c.z + L.CallPanel.z)) < e, where .. ": the buttons centred at CallPanel.z")
+		local gui = methods.FindFirstChildOfClass(p.led, "SurfaceGui")
+		for _, way in c.ways do
+			local row = methods.FindFirstChild(gui, L.Ways[way])
+			assert(row and row:GetAttribute("Hall") == L.hallName(c.bank, c.floor, way), where .. ": its row's Hall")
+			local arrow = methods.FindFirstChild(row, "Arrow")
+			assert(arrow and arrow.Visible == false and #methods.GetChildren(arrow) > 0, where .. ": its arrow, hidden")
+			assert(methods.FindFirstChild(row, "Number").Text == "", where .. ": no number yet")
+		end
+		-- every panel one outline: as tall as the others on its kind of wall
+		c.height = plate[6] - plate[3]
+	end
+	for _, c in panels do
+		assert(math.abs(c.height - panels[1].height) < e, "every call panel as tall")
+	end
+	print(string.format("      a call panel: %.3f tall from %.3f over its floor", panels[1].height,
+		bounds(panels[1].panel.part)[3] - panels[1].z))
+end)
+
+check("the call panels: clear of the service doors' heads, the staff plates and the landing displays", function()
+	-- the staff plates the Building puts by the service doors (StaffSign), as built on the mock
+	local plates = {}
+	for _, d in methods.GetDescendants(ctx.root) do
+		if d.Name == "StaffSign" then
+			if ctx.BASEPART[d.ClassName] then
+				table.insert(plates, d)
+			end
+			for _, q in methods.GetDescendants(d) do
+				if ctx.BASEPART[q.ClassName] then
+					table.insert(plates, q)
+				end
+			end
+		end
+	end
+	assert(#plates > 0, "the staff plates found in the Building")
+	local function apart(a, b): boolean
+		return a[4] <= b[1] or b[4] <= a[1] or a[5] <= b[2] or b[5] <= a[2] or a[6] <= b[3] or b[6] <= a[3]
+	end
+	for _, c in panels do
+		local where = c.bank .. " " .. c.floor
+		local landing = methods.FindFirstChild(folder, if c.service then S.CarName .. "Landing_" .. c.floor
+			else "Landing_" .. c.floor)
+		local top = -math.huge
+		for _, part in parts(landing) do
+			if string.sub(part.Name, 1, 4) == "Call" then
+				local b = bounds(part)
+				top = math.max(top, b[6])
+				for _, plate in plates do
+					assert(apart(b, bounds(plate)), where .. ": " .. part.Name .. " meets a staff plate")
+				end
+			end
+		end
+		local head = c.z + (if c.service then S.DoorH else L.Display.z0)
+		assert(top < head, string.format("%s: the panel's top %.3f under %.3f", where, top - c.z, head - c.z))
+	end
+end)
+
+check("the displays: the car's number and unit, the rule, the arrow each way, the floor's figure and unit", function()
+	local n = 0
+	for _, screen in methods.GetDescendants(folder) do
+		if screen.__tags and screen.__tags[L.DisplayTag] then
+			n += 1
+			local car = screen:GetAttribute("LiftCar")
+			local gui = methods.FindFirstChildOfClass(screen, "SurfaceGui")
+			assert(methods.FindFirstChild(gui, "Car").Text == L.Numbers[car], car .. ": its number")
+			assert(methods.FindFirstChild(gui, "CarUnit").Text == L.Display.CarUnit, car .. ": 호기")
+			assert(methods.FindFirstChild(gui, "Rule"), car .. ": the rule")
+			assert(methods.FindFirstChild(gui, "Number").Text == L.MAIN, car .. ": the floor's figure")
+			assert(methods.FindFirstChild(gui, "Unit").Text == L.Display.FloorUnit, car .. ": its unit")
+			assert(screen:GetAttribute("FloorUnit") == L.Display.FloorUnit, car .. ": FloorUnit")
+			local box = methods.FindFirstChild(gui, "ArrowBox")
+			for dir, way in L.Ways do
+				local arrow = methods.FindFirstChild(box, way)
+				assert(arrow and arrow:GetAttribute("Dir") == dir and arrow.Visible == false, car .. ": its " .. way)
+				assert(#methods.GetChildren(arrow) > 0, car .. ": its " .. way .. " drawn")
+			end
+			local floor = screen:GetAttribute("LiftFloor")
+			if floor then
+				local halls = screen:GetAttribute("Halls")
+				assert(type(halls) == "string" and #halls > 0, car .. " at " .. floor .. ": its Halls")
+				for _, name in string.split(halls, ",") do
+					assert(string.find(name, "_" .. floor .. "_", 1, true), car .. " at " .. floor .. ": " .. name)
+				end
+			end
+		end
+	end
+	assert(n == 6 * (1 + #live), n .. " displays: one in each car and one over each landing door")
+end)
+
+check("LiftBuild.light: the ring's finish, the marks full Led lit and dimmed at rest by colour or transparency", function()
+	local p = panels[1].panel
+	local _, button = next(p.buttons)
+	local function same(a, b): boolean
+		return a:ToHex() == b:ToHex()
+	end
+	LiftBuild.light(button, true)
+	assert(same(button.ring.Color, Kit.Finish.LiftButtonLit[2]), "lit ring")
+	for _, mark in button.marks do
+		assert(same(mark.BackgroundColor3, Kit.Display.Led) and mark.BackgroundTransparency == 0, "a lit arrow frame: Led")
+	end
+	LiftBuild.light(button, false)
+	local dim = button.cap.Color:Lerp(Kit.Display.Led, 1 - Kit.Display.LedDim)
+	for _, mark in button.marks do
+		assert(same(mark.BackgroundColor3, dim) and not same(dim, Kit.Display.Led) and mark.BackgroundTransparency == 0,
+			"an arrow frame at rest: dimmed by colour")
+	end
+	local floorButton = select(2, next(car.buttons.floors))
+	LiftBuild.light(floorButton, false)
+	assert(floorButton.marks[1].TextTransparency == Kit.Display.LedDim, "a key at rest: dimmed by transparency")
 end)
 
 local total = #parts(folder)

@@ -7,7 +7,9 @@
 -- Run from the repo root:
 --     python3 studio/lifts/tests/runtime.py
 -- Then studio/lifts/client/LiftClient on the same world (the client below): the service doors rising where the
--- car stands open, and the HUD's floor buttons from the car's Floors.
+-- car stands open, the HUD's floor buttons from the car's Floors, the displays' car numbers, floor readout and arrow
+-- (its glide and fade, still with reduce motion), the call LEDs from the Halls attributes, and a landing display's
+-- car number pulsing while its car comes to a hall call there.
 -- Prints one line per check and errors on the first failure. It does not cover the server's players (aboard, the void
 -- net), streaming, the rumble or the HUD's layout: that is the Play run's.
 local ctx, SRC = ...
@@ -224,6 +226,8 @@ local clientFolder = { WaitForChild = function(_, name)
 		return { FireServer = noop }
 	end
 	return methods.WaitForChild(rs.DalbitLifts, name)
+end, FindFirstChild = function(_, name)
+	return methods.FindFirstChild(rs.DalbitLifts, name)
 end }
 local clientLoaded = {}
 local function clientReq(m)
@@ -237,6 +241,25 @@ local function clientReq(m)
 		clientLoaded[name] = f()
 	end
 	return clientLoaded[name]
+end
+-- what Lifts publishes for the displays and LEDs (Kit.Lifts: CallLedTag and HallsName in Config, the Halls
+-- Configuration, each car state's Number), set here where the server has not, so the client's half stands alone
+local config = rs.DalbitLifts.Config
+for _, name in { "CallLedTag", "HallsName" } do
+	if config:GetAttribute(name) == nil then
+		config:SetAttribute(name, L[name])
+	end
+end
+local hallsConfig = methods.FindFirstChild(rs.DalbitLifts, L.HallsName)
+if not hallsConfig then
+	hallsConfig = realNew("Configuration")
+	hallsConfig.Name = L.HallsName
+	hallsConfig.Parent = rs.DalbitLifts
+end
+for _, c in methods.GetChildren(cars) do
+	if c:GetAttribute("Number") == nil then
+		c:SetAttribute("Number", L.Numbers[c.Name])
+	end
 end
 local client = assert(loadstring(srcs.LiftClient, "LiftClient"))
 setfenv(client, setmetatable({ script = { Parent = clientFolder }, game = clientGame,
@@ -320,4 +343,132 @@ st:SetAttribute("Floors", table.concat(S.Floors, ","))
 player:SetAttribute(L.PlayerAttribute, nil)
 frame()
 check(hudGui.Enabled == false, "client: the HUD hides when the player leaves the car")
+
+-- the displays: a landing display of car `name` at floor (or its car's own, floor nil), and its SurfaceGui's parts
+local function displayOf(name, floor)
+	for _, d in getTagged(L.DisplayTag) do
+		if d:GetAttribute("LiftCar") == name and d:GetAttribute("LiftFloor") == floor then
+			return d, methods.FindFirstChildOfClass(d, "SurfaceGui")
+		end
+	end
+	error("no display of " .. name .. " at " .. tostring(floor))
+end
+local function same(a, b) return a:ToHex() == b:ToHex() end
+local D = Kit.Display
+-- car state c standing shut at floor, not riding
+local function standAt(c, floor)
+	c:SetAttribute("Floor", floor)
+	c:SetAttribute("DoorState", "Closed")
+	c:SetAttribute("Riding", nil)
+	c:SetAttribute("Dir", 0)
+end
+local lift1, lift2 = cars.Lift1, cars.Lift2
+standAt(lift1, "150")
+standAt(lift2, "151")
+frame()
+local plate1, gui1 = displayOf("Lift1", "150")
+check(gui1.Car.Text == L.Numbers.Lift1 and gui1.Number.Text == "150" and gui1.Unit.Text == L.Display.FloorUnit,
+	"client: Lift1's display at 150 reads its number and 150 with its unit")
+lift1:SetAttribute("Number", "X")
+frame()
+check(gui1.Car.Text == "X", "client: the car's number is its state's Number")
+lift1:SetAttribute("Number", L.Numbers.Lift1)
+frame()
+check(same(gui1.Car.TextColor3, D.Led) and same(gui1.Number.TextColor3, D.Led) and gui1.Field.BackgroundTransparency == 1,
+	"client: at rest, Led on black glass")
+-- the arrow: Lift1 riding up from 150 to 151
+local up, down = gui1.ArrowBox.Up, gui1.ArrowBox.Down
+local function frames(a)
+	local out = {}
+	for _, f in methods.GetChildren(a) do if f.ClassName == "Frame" then table.insert(out, f) end end
+	return out
+end
+check(up.Visible == false and down.Visible == false, "client: no arrow while the car stands with no way")
+lift1:SetAttribute("Riding", true)
+lift1:SetAttribute("Dir", 1)
+lift1:SetAttribute("RideFrom", "150")
+lift1:SetAttribute("RideTo", "151")
+lift1:SetAttribute("RideT0", clock)
+lift1:SetAttribute("RideDuration", L.RideNear)
+local cycle = math.ceil(clock / D.ArrowPeriod + 1) * D.ArrowPeriod -- a cycle's start, ahead on the clock
+clock = cycle
+frame()
+local tall = 1 + D.ArrowGlide
+local rest = (1 - 1 / tall) / 2 -- the arrow's top at rest, a share of its box (the mock's UDim2.fromScale keeps its
+-- arguments in order: [2] is the Y scale)
+check(up.Visible == true and down.Visible == false, "client: riding up, the up arrow")
+check(math.abs(up.Position[2] - (rest + D.ArrowGlide / 2 / tall)) < 1e-9 and same(frames(up)[1].BackgroundColor3,
+	plate1.Color), "client: at a cycle's start the arrow trails its rest by half its glide, faded to the field")
+clock = cycle + D.ArrowPeriod / 2
+frame()
+check(math.abs(up.Position[2] - rest) < 1e-9 and same(frames(up)[1].BackgroundColor3, D.Led),
+	"client: mid-cycle at its rest, full Led")
+clock = cycle + D.ArrowPeriod * 0.9
+frame()
+check(up.Position[2] < rest - 1e-9, "client: late in the cycle ahead of its rest (up)")
+player:SetAttribute(rs.DalbitLifts.Config:GetAttribute("ReduceMotion"), true)
+frame()
+check(math.abs(up.Position[2] - rest) < 1e-9 and same(frames(up)[1].BackgroundColor3, D.Led),
+	"client: reduce motion: the arrow still at its rest, full")
+player:SetAttribute(rs.DalbitLifts.Config:GetAttribute("ReduceMotion"), nil)
+lift1:SetAttribute("Dir", -1)
+frame()
+check(up.Visible == false and gui1.ArrowBox.Down.Visible == true, "client: riding down, the down arrow")
+for _, k in { "Riding", "RideFrom", "RideTo", "RideT0", "RideDuration" } do lift1:SetAttribute(k, nil) end
+standAt(lift1, "150")
+-- the inverted look: Lift1 open at 150, faded on the clock over InvertFade
+lift1:SetAttribute("DoorState", "Open")
+frame()
+clock += D.InvertFade
+frame()
+check(gui1.Field.BackgroundTransparency == 0 and same(gui1.Number.TextColor3, D.InvertInk)
+	and same(gui1.Car.TextColor3, D.InvertInk), "client: open at its floor, the inverted look after InvertFade")
+standAt(lift1, "150")
+frame()
+clock += D.InvertFade
+frame()
+check(gui1.Field.BackgroundTransparency == 1 and same(gui1.Number.TextColor3, D.Led), "client: shut, back to Led")
+
+-- the call LEDs: the West bank's at 150 (up only: the lowest floor)
+local function ledOf(bank, floor)
+	for _, led in getTagged(L.CallLedTag) do
+		if led:GetAttribute("LiftBank") == bank and led:GetAttribute("LiftFloor") == floor then
+			return methods.FindFirstChildOfClass(led, "SurfaceGui")
+		end
+	end
+	error("no LED of " .. bank .. " at " .. floor)
+end
+local led = ledOf("West", "150")
+local row = led.Up
+local hall = L.hallName("West", "150", 1)
+check(row:GetAttribute("Hall") == hall and row.Arrow.Visible == false and row.Number.Text == "",
+	"client: the LED dark while its call is not lit")
+hallsConfig:SetAttribute(hall, "")
+frame()
+check(row.Arrow.Visible == true and row.Number.Text == "", "client: lit, no car yet: the arrow alone")
+hallsConfig:SetAttribute(hall, "Lift2")
+frame()
+check(row.Arrow.Visible == true and row.Number.Text == L.Numbers.Lift2, "client: assigned: the arrow and Lift2's number")
+local svc = ledOf(S.Bank, "151")
+local svcHall = L.hallName(S.Bank, "151", -1)
+hallsConfig:SetAttribute(svcHall, S.CarName)
+frame()
+check(svc.Down.Arrow.Visible == true and svc.Down.Number.Text == S.Number, "client: the service LED shows S")
+hallsConfig:SetAttribute(svcHall, nil)
+
+-- the pulse: Lift2's display at 150 while it comes to that call; Lift1's beside it steady
+local plate2, gui2 = displayOf("Lift2", "150")
+clock = math.ceil(clock / D.CarPulse + 1) * D.CarPulse + D.CarPulse / 2 -- a pulse's dim middle
+frame()
+check(same(gui2.Car.TextColor3, plate2.Color:Lerp(D.Led, 1 - D.CarPulseDim)),
+	"client: the coming car's number dimmed at its pulse's middle")
+check(same(gui1.Car.TextColor3, D.Led), "client: another car's number steady")
+player:SetAttribute(rs.DalbitLifts.Config:GetAttribute("ReduceMotion"), true)
+frame()
+check(same(gui2.Car.TextColor3, D.Led), "client: reduce motion: the coming car's number steady")
+player:SetAttribute(rs.DalbitLifts.Config:GetAttribute("ReduceMotion"), nil)
+hallsConfig:SetAttribute(hall, nil)
+frame()
+check(same(gui2.Car.TextColor3, D.Led) and row.Arrow.Visible == false and row.Number.Text == "",
+	"client: the call served: the LED clear, the number steady")
 print("ALL PASS")
