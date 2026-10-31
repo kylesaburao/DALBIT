@@ -91,3 +91,9 @@ Stop and switch when the 6c brief arrives if this isn't finished; note where you
    oncoming walkers make it narrow rather than overlap. Bodies never overlap inside a party.
    In crowd mode (ECLIPSE, the gathering spots) the formation is dropped. Celebrity entourages
    keep builder4's own follow-rule diamond (brief 23).
+
+8. Lift-hall spots (the user, 2026-10-31: "Flank each door"): with the openings, call panels and
+   the directory board (Kit.Lifts.Directory) all kept clear, the walls leave only slivers. So each
+   door gets two waiting spots of its own, 3.5 studs back from the wall, one at each side of the
+   opening and facing it. The middle of the opening stays clear for riders, and none stand in
+   front of the board or a panel. Riders leaving pass between the pair, and avoidance makes way.

@@ -17,11 +17,16 @@
 -- and Enabled is written only when it changes. Every Kit.Seats.Tick seconds the script looks only at the roots
 -- themselves, for a swap (below).
 --
--- A press: the server ignores a player's press within Kit.Seats.Tick of their last, checks that the seat is offered,
+-- A seated player sees no sit prompt (brief 28, the user: "when seated, sit down prompt for other seats should not
+-- appear"): each prompt carries the CollectionService tag Kit.Seats.Name, and ReplicatedStorage.DalbitNpcs the attribute
+-- Kit.Seats.ClientAttribute with that name, which ReplicatedStorage.DalbitNpcs.SeatClient hides by on each client.
+--
+-- A press: the server ignores a player's press within Kit.Seats.Tick of their last, refuses a player already seated
+-- (on any seat: stand up first, as the clients show a seated player no prompt), checks that the seat is offered,
 -- that the player has a live character within Kit.Seats.Distance + Reach of it and is not mid-slide, that a ray from
 -- the player's HumanoidRootPart to the prompt's point hits nothing but the bodies (every character, Kit.Seats.BodyFolders)
 -- and the seat's own furniture (SeatPrompt.ignore; collidable parts only), then (no yield
--- between the check and the sit) Seat:Sit. A player already seated elsewhere moves: off that seat, onto this one. A
+-- between the check and the sit) Seat:Sit. A
 -- bench seat with no near place to stand (SeatGroups.bench: a booth seat closed by the glass) is sat at its bench's open
 -- end and slid along to it with the NPCs' NpcWalk.slide, over Kit.Npc.SlideTime, when every seat on the way is empty
 -- and unreserved (SeatPrompt.pathFree); otherwise the player is sat on it directly. The bench lookup's cfg is
@@ -56,6 +61,11 @@ local S = Kit.Seats
 
 -- the bench slide's values: Kit.Npc's, one table for the whole server (NpcWalk keeps each seat's floor points per cfg)
 local cfg = SeatPrompt.benchCfg(Kit.Npc)
+
+-- the prompts' name for SeatClient (a seated player sees none), on its folder once Rojo has put it there
+task.spawn(function()
+	game:GetService("ReplicatedStorage"):WaitForChild("DalbitNpcs"):SetAttribute(S.ClientAttribute, S.Name)
+end)
 
 local alive = true
 local roots = {} -- index in S.Roots -> { inst, added (its DescendantAdded connection) }
@@ -132,16 +142,6 @@ local function bodies()
 	return out
 end
 
--- off the seat it sits on now (its weld gone: the seat's Occupant clears)
-local function leave(humanoid)
-	local seat = humanoid.SeatPart
-	local weld = seat and seat:FindFirstChild("SeatWeld")
-	if weld then
-		weld:Destroy()
-	end
-	humanoid.Sit = false
-end
-
 local function sit(player, seat)
 	local now = os.clock()
 	if lastPress[player] and now - lastPress[player] < S.Tick then
@@ -151,7 +151,7 @@ local function sit(player, seat)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not humanoid or not root or humanoid.Health <= 0 or sliding[humanoid] or humanoid.SeatPart == seat then
+	if not humanoid or not root or humanoid.Health <= 0 or sliding[humanoid] or humanoid.SeatPart ~= nil then
 		return
 	end
 	local entry = prompts[seat]
@@ -184,9 +184,6 @@ local function sit(player, seat)
 		end
 	end
 	local from = if bench and SeatPrompt.pathFree(bench.path, humanoid) then bench.from else seat
-	if humanoid.SeatPart then
-		leave(humanoid)
-	end
 	from:Sit(humanoid)
 	if from == seat then
 		return
@@ -233,6 +230,7 @@ local function add(seat, root)
 	prompt.MaxActivationDistance = S.Distance
 	prompt.RequiresLineOfSight = S.LineOfSight
 	prompt.Enabled = offered(seat, point)
+	prompt:AddTag(S.Name)
 	local conns = {
 		prompt.Triggered:Connect(function(player)
 			local ok, err = pcall(sit, player, seat)
