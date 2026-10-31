@@ -3421,8 +3421,8 @@ function Zones.Lower.Eclipse(f)
 	for i, q in Plan.DJ_CLUB_SPEAKERS do
 		Club.speakerStack("Speaker_" .. i, inMullions(q), zP, zP + Plan.SPEAKER_H, "W").Parent = m
 	end
-	-- a booth monitor at each end of the console on the DJ's side, turned toward the DJ's spot
-	local djx, djy = (console[3] + p[3]) / 2, (console[2] + console[4]) / 2
+	-- a booth monitor at each end of the console on the DJ's side, turned toward the deck spot (Kit.ClubLife.B2B.Deck)
+	local djx, djy = table.unpack(Kit.ClubLife.B2B.Deck)
 	for i, y in { console[2] + D.MONITOR_W / 2, console[4] - D.MONITOR_W / 2 } do
 		local x = console[3] + D.MONITOR_D / 2
 		Club.monitor("Monitor_" .. i, x, y, zP, Club.toward(x, y, djx, djy)).Parent = m
