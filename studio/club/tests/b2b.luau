@@ -393,6 +393,13 @@ test("after a handover the upcoming DJ stands beside the free player, trading wi
 	eq(table.concat(B2B.handoverSlots({ D, 1 }, 2, 1, 1, 1, D), ","), "1,deck", "two DJs: already there")
 end)
 
+test("the deck's loops: none once the gear set is uploaded, today's loops without it", function()
+	local loops = { "DjDecks", "DjHeadphone", "DjHandsUp" }
+	eq(#B2B.deckLoops(loops, { DjgRide = 123 }, "DjgRide"), 0, "uploaded: the gear layer covers the deck DJ")
+	eq(#B2B.deckLoops(loops, { DjgRide = 0 }, "DjgRide"), 3, "not uploaded: today's loops")
+	eq(#B2B.deckLoops(loops, {}, "DjgRide"), 3, "no key yet: today's loops")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error(#failed .. " B2B test(s) failed: " .. table.concat(failed, "; "))
