@@ -136,9 +136,9 @@ test("the change gap", function()
 end)
 
 -- ---------------------------------------------------------------- the panel beside the gear
--- The gear's place is EdgeSlot's (studio/player/tests/edge.luau proves it); here the panel beside it. The dance HUD's
--- sizes (Kit.ClubLife.Client) and the edge discs' order (Kit.Display.EdgeButtons) as published: copied because the
--- luau command line can't load Kit (studio/npc/tests/kit.luau's header says why). Keep them equal to Kit.
+-- The gear's place is EdgeSlot's (studio/player/tests/edge.luau proves it, on Kit's own values); here the panel
+-- beside it, on the tests' own copy of the dance HUD's sizes (Kit.ClubLife.Client) and the edge discs' order
+-- (Kit.Display.EdgeButtons).
 local P = { ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16 }
 local EDGE = "Staff,Emote,Settings,Photo"
 -- screens: width, height and the topbar's inset (landscape phones and tablets, desktops)
