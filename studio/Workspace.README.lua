@@ -1553,9 +1553,10 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   groups of 2 to 4 (Rave_GroupMin, GroupMax), each group a
                   rigid fan (its beams Rave_GroupSpacing apart) with its own
                   phase, sweep period and direction; the second unit mirrors
-                  the first. Two looks run at once (Rave_LooksAtOnce), the
-                  groups taking them in turn, from the level's Looks list,
-                  each pair held LookBars bars (Rave 16, Event 8): cross (wide
+                  the first. One look runs at a time (Rave_LooksAtOnce; the
+                  cones run the room's other, brief 18 item 41), from the
+                  level's Looks list, each held LookBars bars (Rave 16, Event
+                  8): cross (wide
                   swings, the units' beams crossing), fan (opening out and
                   closing), alternate (the groups a beat each in turn), scan
                   (some groups swinging, the rest still), stabs (on each beat
@@ -1610,43 +1611,66 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   Normal every colour is put back as built. Offline tests:
                   studio/club/tests/rave.sh (ClubRave, Kit, and ClubRig with
                   RaveRig on a mock rig against today's ClubRig) and
-                  halo.luau. The cones are off for now (brief 18 item 39,
-                  Kit.ClubLife.Rave.Cones.Enabled false, until their redo):
-                  the moving heads and pars run ClubRig's own show (with the
-                  accent's colours), the four floods stay dark and still
-                  (ClubRig takes the last ClubLife RaveCone_Floods heads out of
-                  its show at start: light and beams off, the lens at Dim),
-                  and RaveRig drives only the DJ front light; rave.sh checks
-                  the pars against today's ClubRig and the floods dark, and
-                  skips its cover test. With the switch on (brief 18 item 38):
-                  at Club, Rave and Event RaveRig sets the moving heads' and the pars' levels
-                  and the heads' aims, opening and speed through ClubRave.bus,
-                  which ClubRig's hook reads while it answers RaveRig: each
-                  cone sits at its level's fill (Kit.ClubLife.Rave.Cones: Club
-                  0.7, Rave 0.45, Event 0.25 of its full), kicks on the beat
-                  and falls back, chases across the rig a band a beat through
-                  a drop (mirrored either side of the pit's long axis), ramps
-                  up through a build, goes black on the gap beat and slams
-                  full on the drop. The heads keep moving: all but the VIP
-                  heads (which keep their ledge sweep) roam a region of the
-                  pit each (the nearest; RoamColumns by RoamRows) along a
-                  figure that changes each phrase, at Speed of their pan and
-                  tilt caps (Club 0.4, Rave 0.7, Event 1), converge on the
-                  pit's centre from ConvergeBeats before a drop through its
-                  slam, and return; their cones open wide (FillOpen) with a
-                  long reach (FillRangeOpen) to fill. Four floods, moving
-                  heads like the rest, hang on the halo's outer ring at its
-                  free cable points (Kit.Detail.HALO_FLOODS), Head_9 to
-                  Head_12: rave.sh's cover test found the heads alone left the
-                  pit's south end dark; with them the pit at a dancer's chest
-                  is lit 98% of the time, no point dark longer than the
-                  level's CoverGap while roaming (Club 4.5 s, Rave 3, Event
-                  2.5) or CoverGapDrop through a drop. With reduce motion the heads move at most CalmSpeed
-                  (0.25) of their speeds. The DJ front light (DjFront, a
-                  SurfaceLight on the console's DJ side in the LED white)
-                  lights the DJs' faces: RaveRig keeps it at the cones' fill,
-                  never under the level's DjFloor, in the accent only
-                  DjAccentBeats from a drop; at Normal it stays as built.
+                  halo.luau. The cones (brief 18 items 39 to 42, the user: "I
+                  wanted the cone lights to individually flash the light cone
+                  itself on their own independent control";
+                  Kit.ClubLife.Rave.Cones, ClubRave.cones): with Cones.Enabled
+                  on, at Club, Rave and Event RaveRig sets every moving head
+                  (the halo's and its four floods, Kit.Detail.HALO_FLOODS) and
+                  par through ClubRave.bus, which ClubRig's hook reads while
+                  it answers RaveRig: each head's level (its light, lens and
+                  visible beam at Shaft of it), aim, white or the room's
+                  colour, the heads' speed and opening, and each par's level
+                  and colour (the pars never move). Each cone is paired with
+                  its mirror across the pit's middle line (RaveRig: the cone
+                  nearest its mirror image; one on the line is its own), so
+                  the rig runs as one half of places in order round the halo
+                  from the DJ's end, the other half mirrored. The places move
+                  in groups of 2 to 4 (the lasers' Rave_GroupMin, GroupMax), a
+                  new split each look, each group one flash and one aim. One
+                  look a phrase (LookBars) from the level's Looks, never the
+                  lasers' look then, so the room runs two: stabs (Density of
+                  the groups each step, aims snapping every SnapBeats),
+                  alternate (groups a step each in turn, snapping to a new aim
+                  as they go dark), chase (one group a step round the rig),
+                  scan (every group flashing, half sweeping, half holding),
+                  cross (sweeping between their own end and the far end, so
+                  the halves cross) and fan (opening from the middle out
+                  across the far half and back). A flash snaps on to the
+                  level's Peak on its step and fades into the Glow (a dim
+                  light and faint beam, never dark) over Decay beats, within
+                  the beat. The flash grid: Club half time (Step 2), Rave the
+                  beat, Event the half-beat, each doubled until a step lasts 1
+                  / FLASH_MAX_RATE (CapMode "Rig", brief 18 item 42: at club
+                  tempos Event flashes on the beat, its double time in its
+                  faster sweeps and snaps and its density; "Cone" keeps the
+                  half-beat and gives each group a turn, so no cone flashes
+                  faster than the cap). At most Cap of the cones flash in a
+                  step (Club 0.35, Rave 0.5, Event 0.75, never under the
+                  largest group). Aims are mostly up into the haze at Air of
+                  the heads' height across the crowd, down on the floor for a
+                  look with chance Down (0.25), ClubRig keeping its tilt
+                  limit. Each drop: dark for GapBeats before a mapped one,
+                  then every cone on its first step from the drop for
+                  HitBeats, past the cap (the all-cone hit), then the looks
+                  again. Every flash, on, off and snap falls on a step and
+                  every turn on the half-beat grid. Each group white or the
+                  accent (about Rave_AccentLit of them; all of them in a
+                  peak's red), where the level's wash takes the accent. The
+                  VIP heads join the looks (VipJoin; off, they keep ClubRig's
+                  ledge sweep through its half of each VIP period). With
+                  reduce motion (Normal) ClubRig's own show runs, the heads at
+                  most CalmSpeed (0.25) of their speeds. With Cones.Enabled
+                  off the heads and pars run ClubRig's own show with the
+                  accent's colours and ClubRig takes the floods (the last
+                  ClubLife RaveCone_Floods heads) out of its show, dark and
+                  still. The DJ front light (DjFront, a SurfaceLight on the
+                  console's DJ side in the LED white) lights the DJs' faces at
+                  either setting: RaveRig keeps it at the music's fill
+                  (ClubRave.cone: Fill, a kick each beat, a chase through a
+                  drop, dark on the gap beat and full on the drop), never
+                  under the level's DjFloor, in the accent only DjAccentBeats
+                  from a drop; at Normal it stays as built.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so
