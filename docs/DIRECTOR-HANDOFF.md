@@ -6,6 +6,17 @@ user asks the director to stop, or before the session ends or compacts.
 
 **Last updated:** 2026-10-31 evening, before the director's second compaction (main at or after 147ef8d2).
 
+## First task for the next session (the user, 2026-10-31)
+
+Once the in-flight batch below has closed (every MOONLIGHT turn done and saved), start the **hand-steered
+eating gameplay**: brief 22 items 42 (servers carry a visible tray) and 43 (the full interview: the hand
+follows the mouse with its utensil, click to pick and place, hinting glows, grilling with cuts, flips,
+flare-ups and sides, pouring and spills, water uses, tipsy levels, NPC dining routine, CHEF and SPILL MOON).
+Item 43 is the spec; don't re-ask what it settles.
+
+The tasks (6b3-0 CONTRACTS, then 6b3-A to 6b3-F in parallel) and the bottlenecks are in `docs/ROADMAP.md` row 6b3; assign owners at dispatch
+(proposed; confirm it with the user before dispatching).
+
 ## Live state (2026-10-31 evening): read this first
 
 - **Standing order (the user):** finish what is in flight. Dispatch no new work unless asked; don't
@@ -14,7 +25,7 @@ user asks the director to stop, or before the session ends or compacts.
   builder1 uds:/tmp/cc-socks/1829.sock (TestPlace, 34874), builder2 1999.sock (TestPlace2, 34873),
   builder3 2157.sock (TestPlace3, 34875), builder4 66899.sock (TestPlace4, 34876), builder5 75525.sock
   (TestPlace5, 34877). design1 is design only.
-- **Test checkouts (detached):** TestPlace 2feb7dc4 (tp-builder1, builder1's merge-only integration branch), TestPlace2 90e6d868 (main),
+- **Test checkouts (detached):** TestPlace 576fa645 (tp-builder1, builder1's merge-only integration branch), TestPlace2 90e6d868 (main),
   TestPlace3 3b5e083e (26-item12), TestPlace4 d40704c8 (23-builder4), TestPlace5 97f6f9bf (6c1; its serve crashed on a tests rename and was restarted as task b3xqvw1xe, user reconnected). Move only after
   ancestor + no D/R + project unchanged, then curl 200.
 - **MOONLIGHT:** no holder. Last save after builder3's joints turn; the user **published** with main at

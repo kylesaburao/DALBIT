@@ -66,3 +66,5 @@ Answers (the user, 2026-10-31, on builder1's door-plate plan, 33-builder1 90fd1e
    being set onto a seat. The party goes to its next leg or leaves only if no table is free. The
    server-start fill (parties placed already seated) stays as it is. Scripts only (Life.server,
    Seating). Offline test: a table taken mid-walk leads to a re-pick.
+8. **Booked glow reads (the user, 2026-10-31,** on builder1's pair b29-glow-off and b29-glow-on): keep the
+   existing Kit.Light CaseGlow fixture as it is. No new light value.

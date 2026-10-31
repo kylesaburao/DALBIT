@@ -531,3 +531,84 @@ both rec; 6b2 goes to design1 in brief 23)
       tteokbokki with chopsticks; bingsu, rice dishes and soups with the spoon. A plate is 6 bites.
     - CHEF credit: a burnt piece counts against whoever last placed or flipped it. A piece a tablemate
       rescued and finished counts for them.
+    - A small scrap dish on every table takes burnt pieces and lettuce stems, and a server empties it.
+    - Drinking has a tipsy effect (the user). Its details are being asked. A note for the maturity label,
+      which the user handles (design decision 35): showing drinking with an effect is alcohol
+      consumption, which the questionnaire asks about.
+    - Tipsy look, all of: rosy cheeks (seen by everyone), a wobbly walk, occasional hiccups (a sound and
+      a small shoulder hop), a gentle sway of your own camera, and a screen overlay and distortion. The
+      camera sway and the overlay are off under REDUCE MOTION.
+    - Tipsy level (the user's words): "3 shots, fades in 3 minutes. This should be treated more like a
+      state machine that compounds faster the more a player drinks." Every 3 soju shots raise a level
+      (a beer or somaek counts as 2 shots). Each level makes the effects stronger, and the more you've
+      drunk, the faster the next level comes. Each 3 min without a drink lowers a level. Details of
+      the levels are being asked.
+    - Only alcoholic drinks count (soju, beer, somaek, alcoholic cocktails). Non-alcoholic drinks and
+      water never count.
+    - Tipsy levels, adding up, never beyond 4:
+      1. TIPSY: rosy cheeks.
+      2. MERRY: adds hiccups and a slight camera sway.
+      3. WOBBLY: adds a wobbly walk and a soft blurred edge on the screen.
+      4. SPINNING: everything stronger, plus a gentle swirl distortion.
+    - Compounding: level 1 takes 3 shots, level 2 two more, level 3 two more, level 4 one more. Drinks
+      within 30 s of each other count 1.5 each, so a fast round hits harder.
+    - Others see only the look (cheeks, walk, hiccups). There's no label or icon, and the screen effects
+      are only your own.
+    - Level 4 adds nothing more. No falling, passing out or being sent home; it just fades.
+    - NPC diners who drink alcohol can reach every tipsy level, the wobbly walk included (the user,
+      against the recommendation to keep NPC paths clean). Their walking and lift rides must still
+      arrive.
+    Hand, pickup and hinting round (the user, 2026-10-31):
+    - Click once to pick up and click again to place. Nothing is held down while you move.
+    - Aim help: the hand snaps to the nearest pickable item within a small radius of the cursor, and that
+      item glows, so a near-miss picks the one you meant.
+    - To let go, right-click (the item returns to where it came from), or place it on any valid spot.
+      Right-drag still turns the camera.
+    - Over the table the mouse cursor hides and your hand and utensil are the cursor. The arrow comes
+      back over any menu or button.
+    - The hand hovers just above whatever is under it (table, plate, grill). It lifts over bowls and
+      bottles without clipping through them, and dips briefly to pick or place.
+    - It reaches the cursor in about 0.1 s with a slight ease. The arm bends from the shoulder and the body
+      leans for far reaches.
+    - The right hand reaches by default, with a LEFT-HANDED switch in SETTINGS.
+    - While you hold something, every valid spot glows faintly. The one under your hand glows brighter,
+      with a faint ghost of the item where it will land.
+    - The glow is a thin warm brass outline with no fill, brighter on the one under your hand. It fades
+      in over about 0.15 s and then holds steady, with no pulse.
+    - With nothing in hand, only the item your hand would pick (after the snap) glows. The table never
+      lights up all at once.
+    - Glows and ghosts are only yours. Others see just your hand moving.
+    - Core motion, confirmed by the user: moving the mouse moves the arm, and the hand with its chopsticks,
+      tongs, spoon or glass follows the mouse over the table, all the time while you're seated.
+    - Overlaps: the topmost piece under the hand is picked first, and the outline shows which one before
+      you click.
+    - Eating target: while you hold food or a drink, your own head gets the outline when the hand is near
+      it. Moving the hand up to the table's near edge also counts as near your mouth.
+    - Phone: tap your own character to eat; the tap area covers the head and upper body.
+    - A missed grab, when a tablemate took the piece a moment earlier: your chopsticks snap shut on air with
+      a tiny click. No message.
+    - With the mouse off the table, the hand follows to the table's edge and waits there, holding what it
+      has. It picks up again as soon as the mouse is back over the table.
+    - With the mouse over a menu, the tablet or a HUD button, the hand freezes where it was and the normal
+      arrow shows. Clicks go to the UI, never the table.
+    - Animations are permitted for the actions (the user, 2026-10-31): for example the hiccup hop, the chaser
+      relief, the scissors cut, the tipsy walk and the NPC routine, uploaded by the user. The hand's movement
+      itself is an IK arm following the mouse, not an animation.
+
+44. **Order by tapping a device on the table, with no prompts (the user, 2026-10-31; part of 6b3).** "Transition
+    away from proximity prompt for food ordering (tablet), to a device on the table (in all zones) which can
+    be clicked/tapped for ordering. It carries a similar glow effect in the physical world."
+    - It replaces both prompts: the TABLET prompt at grill tables and the seat MENU prompt at lounges, bars
+      and carts. Every place you can order has a device, and clicking or tapping it opens the one MENU.
+    - The device is the grill tables' tablet, standing on a small brass stand where there's no grill
+      table: one per lounge table, one per two bar seats, one on each cart counter, one on each lounger's
+      side table.
+    - Glow: while you can use it, its screen glows softly (seen only by you). With the hand or mouse over
+      it, it gets the same thin warm brass outline as food.
+    - Who can use a seated table's device: a diner with a place at that table. At a free table, clicking it
+      takes you a place first, the same as sitting. Diners of other tables see no glow.
+    - Standing tables (the 4 in the main hall by the DJ, which have no seats) are open and shared, with no
+      places. Anyone within about 4 studs of the table's edge can click its tablet and order. The food is set
+      on the table for whoever is there. The hand switches on for anyone standing still within reach, and
+      walking switches it off (food goes back, a drink stays in hand). A server clears the table after 3 min
+      with nobody near. The menu is everything except GRILL and SETS. Limits: YOU 24 as usual, TABLE 24.
