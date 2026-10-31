@@ -59,8 +59,9 @@
 -- player walking into one pushes it a little; FallingDown and Ragdoll are off, so a push never topples one. A sitter is
 -- welded to its anchored seat. The DJs' roots are anchored behind the club console, facing the pit, and move by CFrame.
 --
--- Animation runs here, so it replicates: dances from Kit.ClubLife.Anim (each dancer favours FavouriteCount of the
--- Favourites, changing move every MoveChange seconds at a free tempo in DanceSpeed); walk, idle and sit from
+-- Animation runs here, so it replicates: dances from Kit.ClubLife.Anim, the move changing every MoveChange seconds;
+-- ClubDance picks each move (by the set mix for the kind of track, at the track's tempo and on its beat, with the
+-- crowd moments on its peaks and the Jumpstyle pairs); walk, idle and sit from
 -- Kit.ClubLife.Default by a small state animator (sitting -> Sit, moving -> Walk, else Idle), since the built
 -- characters have no Animate script. The primary DJ rotates the DjLoops every DjLoopTime seconds and now and then
 -- plays one of the DjReacts; its drop hands-up is ClubShake's, on each client. An id of 0 (not uploaded yet) is skipped. Every NPC
