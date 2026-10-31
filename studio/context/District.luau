@@ -1245,16 +1245,17 @@ local function furniture(B, rng)
 	for _, l in St.lanterns do
 		StreetKit.lantern(sink(l[1], l[2]), l[1], l[2], Z)
 	end
+	-- trees and maples by the tree, so a chunk closes before one would take it past the chunk's size
 	for _, t in St.trees do
 		StreetKit.grate(B:sink(regionAt(t[1], t[2]), "Streets", true), t[1], t[2], Z)
-		StreetKit.tree(sink(t[1], t[2]), t[1], t[2], Z, t[3])
+		StreetKit.tree(B:sink(regionAt(t[1], t[2]), "Furniture", false, true), t[1], t[2], Z, t[3])
 	end
 	for _, t in St.medians do
-		StreetKit.maple(B:sink("Street_BV", "Furniture", false), t, Z, PLATE_T)
+		StreetKit.maple(B:sink("Street_BV", "Furniture", false, true), t, Z, PLATE_T)
 	end
 	for _, t in St.troughs do
 		local r = t.rect
-		StreetKit.trough(sink((r[1] + r[3]) / 2, (r[2] + r[4]) / 2), r, Z, t.maple)
+		StreetKit.trough(B:sink(regionAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2), "Furniture", false, true), r, Z, t.maple)
 	end
 	for _, b in St.benches do
 		StreetKit.bench(sink(b[1], b[2]), b[1], b[2], Z, { b[3], b[4] })
