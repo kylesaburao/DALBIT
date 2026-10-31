@@ -45,14 +45,18 @@ with 6a is agreed with b4 (below).
   - Each car is built at its shaft (Plan LOBBY, LIFT_PITCH, LIFT_SIZE, LIFT_DOOR) on its home floor. It has a floor
     flush with the lobby floor, walls, a ceiling light, brass trim, two car door leaves and a non-colliding Cab
     region (the volume that counts as "inside").
-  - ModelStreamingMode is Atomic, so a car arrives whole.
+  - ModelStreamingMode is Persistent: every client always has every car, so the cab a rider stands in is there
+    wherever the server moves it, before the floor round it has streamed in.
 - **The seamless ride.**
   - Moving 2,700 studs in 9 s is about 300 studs/s, too fast for characters riding a moving platform. So the car
     does not travel.
   - With the doors closed, the car and everyone in its Cab stay where they are while the hum and the counter run.
   - Meanwhile the server calls `Player:RequestStreamAroundAsync` at the destination for every rider.
-  - At the end, the server moves the car by `PivotTo`, and every rider's character by the same vertical offset, to
-    the destination landing. Then the doors open.
+  - At the end, the server moves the car by `PivotTo`, and everyone aboard by the same vertical offset, to the
+    destination landing. A player aboard as the ride started whom the server no longer sees aboard (a lagging
+    client's stale position) is set at their place in the cab as it started.
+  - The doors stay shut until every rider's streaming request has completed, `Kit.Lifts.ArrivalLoadMax` (10 s) at
+    most (Dispatch's Landing state); the HUD reads LOADING meanwhile. Then they open.
   - Inside the closed car nothing changes, so it reads as one ride.
 - **Doors.**
   - Landing doors (the Building's LiftDoor leaves) and car doors open centre-out.
@@ -71,8 +75,14 @@ with 6a is agreed with b4 (below).
   - **Car call** (the HUD): adds a stop.
   - **Collective control:** a car serves every stop ahead in its direction, then reverses; when nothing is left it
     is idle.
-  - **Dwell:** the doors stay open for DWELL s and reopen while someone stands in the door line. Door open and door
-    close on the HUD hold or cut the dwell.
+  - **Dwell:** the doors stay open for DWELL s and reopen while someone stands in the door line, each body for
+    `DoorHoldMax` (30 s) at most from stepping in (then not until it leaves and comes back; nobody is pushed). Door
+    open and door close on the HUD hold or cut the dwell.
+  - **Rider keep** (brief 18 item 43): a car that opens at the end of a ride with a player still aboard and no car
+    call left keeps its doors open for them, taking no hall call or NPC ticket, until they step out, a rider's floor
+    or close request, or `StrandTimeout` (20 s) from the opening; then the server sets every player still aboard
+    in front of the doors (`Lifts.front`) and the car is free. A player riding on to a floor still called is never
+    kept for.
   - **Empty repositioning is instant:** an idle car with nobody in its Cab and its doors closed can be moved to any
     floor at once, unseen behind the landing doors.
 - **6a's interface** (agreed with b4; `studio/lifts/Lifts.luau`, `ServerScriptService.DalbitLifts.Lifts`; every
@@ -89,10 +99,16 @@ with 6a is agreed with b4 (below).
   - Players and NPC tickets share the cars.
   - 5o deletes b4's stub client piece (`studio/lifts/LiftStub.client.luau`, `ReplicatedStorage.DalbitLifts.LiftStub`,
     its project entry and the attributes it reads) and keeps 6a's call sites unchanged.
+- **Aboard and the void net** (brief 18 items 43 and 44b).
+  - A player is aboard when any part of them is in the Cab, or their root is over the cab's floor within
+    `AboardReach` (mid-jump); an NPC by its root in the Cab (`Lifts.aboard`). No jump locks.
+  - Every Scan, a player whose root is in a shaft's footprint and not within reach over its car's floor is set back
+    in the cab that carried them while it stands at that floor, else in front of that shaft's door on the nearest
+    live floor (`Lifts.void`, `Lifts.nearest`).
 - **The HUD and the displays.**
   - One client script (`StarterPlayerScripts`) builds the HUD.
-  - The server sets the player attribute `LiftCar` while the character's root is in a Cab, so the client knows
-    when to show the HUD.
+  - The server sets the player attribute `LiftCar` while the player is aboard a car, so the client knows when to
+    show the HUD.
   - Buttons fire one RemoteEvent (`LiftRequest`: car, action). The server checks the player is in that car.
   - The landing displays are SurfaceGuis whose client code reads the car attributes `Floor`, `Dir` and `RideT0`
     and runs the counter locally.
