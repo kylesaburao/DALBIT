@@ -2105,9 +2105,9 @@ does not build them, so the Building snapshot is unchanged.
         hold and that is not on air (south: player A, else the desk
         headphones; north: the laptop, else player B, else its own
         headphone check), hyping round each drop; with nothing free it
-        hypes. Once the gear set is uploaded (Gear.Uploaded's id
-        non-zero) the deck DJ plays no server DjLoop (B2B.deckLoops): its
-        arms are the gear layer's. For each laptop load the north waiting
+        hypes. The gear set is uploaded (Gear.Uploaded's id is non-zero),
+        so the deck DJ plays no server DjLoop (B2B.deckLoops): its arms
+        are the gear layer's. For each laptop load the north waiting
         DJ steps back to the back line from just before the load until it
         ends (ClubLife's standAside, DjPlan.aside), as the load's side
         step carries the deck DJ into its spot. A one-shot a client reaches late starts that far in, and
