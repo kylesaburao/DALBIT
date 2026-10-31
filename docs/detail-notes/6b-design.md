@@ -287,3 +287,38 @@ The user chose to settle "All of it now".
     team jacket are parts welded on where the catalogue lacks them (6a-14's rule).
 
 Left for the builder to propose: UNBROKEN's members' roles and CHEF ODA RYU's card style.
+
+## Addendum 4: decisions 64-74, the items left for builders (design1, 2026-10-31)
+
+The user: "NO, you propose" and "Stop being lazy". Nothing in 6b is left for a builder to
+propose; design1 proposed each item and the user approved ("Take all nine" for 66-74, rec).
+
+64. UNBROKEN's roles: KAEDE leader and main dancer; HANEUL main vocal; GAEUL rapper; IRA lead
+    vocal; SUZU the maknae. The user's pick of three line-ups, against rec (GAEUL as leader).
+65. CHEF ODA RYU's photocard: a heavy washi-textured card in charcoal, his portrait in chef
+    whites over a hand-inked dish sketch, the signature in brush ink, a vermilion hanko seal in
+    the corner. Rec.
+66. LIGHTSTICK SODA and STAGE CORN DOGS go under SIGNATURE with a small UNBROKEN wordmark chip;
+    the soda's stick glows signal red.
+67. Menu glyphs: one clean vector glyph per category, plus item glyphs for the soju bottle, the
+    coupe (champagne tower), the lightstick, the ttukbaegi pot (stews) and a crescent for
+    Moonlight's signatures. No pixel icons (rules.md Screen UI).
+68. The cart bartender: a new roster NPC in HWA front-of-house black with a short charcoal
+    apron, a white towel over one shoulder and a headband, behind the cart; walks drinks to the
+    loungers and the hall lounge itself.
+69. Visits and the NPC count: a star and entourage count toward Kit.Npc's cap (the house thins a
+    party to make room); fans and the photographer don't (they stay in the lobby); a star never
+    takes a seat-reserve table kept for players.
+70. STAFF panel: a VISIT row with RANDOM, then a chip per star (UNBROKEN, SEOAH, ODA RYU,
+    GLITCH, LENA, HEXA, MARA); a second press of a visiting star's chip sends them home. Upper
+    case, Kit.Display chips.
+71. UNBROKEN visits: half the time the whole group with a bigger entourage (4 bodyguards,
+    2 managers), otherwise one or two members; their fans wave signal-red lightsticks.
+72. Celebrities meeting: with two stars in, when one passes the other's table they toast; with
+    HEXA and UNBROKEN both in, HEXA's ECLIPSE guest set has the members on the VIP rail.
+73. Champagne tower (34): whoever ordered it starts the pour, and everyone in the booth holding
+    a coupe joins the shared clink; it reuses the toast's group action (46e).
+74. CHEF ODA RYU in the kitchen: on about half his visits he walks into the kitchen, nods at the
+    line and plates one dish at the pass himself; that table's ticket shows CHEF'S PLATE.
+
+No open items remain in 6b's design.
