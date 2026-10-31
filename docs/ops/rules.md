@@ -96,6 +96,9 @@ with thin rings and the active option lit, all from the shared `Kit.Display`
 values (the user, 2026-10-30: "The HUD UI design language remains consistent
 with the elevator HUD UI design. That is the standing design"). Club-specific
 UI (ECLIPSE's dance HUD) asks the director before departing from it.
+Screen UI text is English only (the user, 2026-10-30: "remove all korean text
+from the HUD UI, english only"); the one exception is the loading screen's
+달빛 DALBIT wordmark. Signs and displays in the 3D world stay bilingual.
 
 ## The user's global rules
 
