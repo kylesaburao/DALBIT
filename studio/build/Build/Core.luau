@@ -197,21 +197,17 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
 	end
 	-- the service lift's door: two stainless leaves in the wall's middle, the opening's height; where the service lift
 	-- stops they open (they are not structural: the lifts raise them into the wall over the door) over a stainless sill
-	-- from their outer face to the wall's inner face, flush with the floor
+	-- through the wall's whole depth, flush with the floor, so the floor runs on under the leaves from the room's tiles
+	-- (which stop at the wall's outer face) into the car
 	local SV = Kit.Lifts.Service
 	local s = doors.service
 	local opens = table.find(SV.Floors, key) ~= nil
 	local sw = faces[s.face]
 	local _, service = Walls.door(leaves, SV.DoorName, "closed", sw, s[1], s[2], zFloor, F.ServiceDoor, { leaves = 2 })
 	if opens then
-		-- the core's outside is past c1 on the north and east faces, past c0 on the south and west
-		local outside = if s.face == "north" or s.face == "east" then 1 else -1
-		local mid = (sw.c0 + sw.c1) / 2
-		local leafFace, inner = mid + outside * D.LEAF_T / 2, if outside > 0 then sw.c0 else sw.c1
-		local c0, c1 = math.min(leafFace, inner), math.max(leafFace, inner)
 		local sill = if sw.axis == "x"
-			then Kit.box(leaves, "ServiceLiftSill", s[1], c0, z0, s[2], c1, zFloor, SV.Finish.Sill)
-			else Kit.box(leaves, "ServiceLiftSill", c0, s[1], z0, c1, s[2], zFloor, SV.Finish.Sill)
+			then Kit.box(leaves, "ServiceLiftSill", s[1], sw.c0, z0, s[2], sw.c1, zFloor, SV.Finish.Sill)
+			else Kit.box(leaves, "ServiceLiftSill", sw.c0, s[1], z0, sw.c1, s[2], zFloor, SV.Finish.Sill)
 		Kit.structural(sill)
 	end
 	-- lift lobby: side walls with the lift doors, back wall, floor, ceiling
