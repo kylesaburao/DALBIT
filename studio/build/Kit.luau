@@ -9379,8 +9379,8 @@ Kit.Food = {
 		HairlineTransparency = 0.6, -- at rest: present, quiet
 		HairlineFlash = 0.8,        -- seconds of its one brightening (to full Led and back)
 		-- the way-back disc over the player's chair while they are away
-		DiscSize = 1,               -- studs across
-		DiscLift = 3,               -- studs over the seat: about head height of a seated diner
+		DiscSize = 0.5,             -- studs across: marks the chair, small beside the grill
+		DiscLift = 0.4,             -- studs over the top of the chair's back, over its far side from the grill
 		-- the switch card (item 29): bottom centre, above the jump button's zone
 		CardTimeout = 10,           -- seconds before the card closes as KEEP (the user's 10 s)
 		-- px at ReferenceHeight from the screen's bottom edge to the card: the screen margin over one edge disc's
