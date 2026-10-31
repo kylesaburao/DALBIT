@@ -48,3 +48,8 @@ against them in its offline tests.
    (the "Held" model, HeldKind "Card", HeldItem the star id) and Celeb.hold(player, nil)
    puts it away. It holds any star id in Kit.Celeb.Stars; it fires nothing and changes no
    Card_ attribute, so 6c's album HOLD calls it for a saved card.
+11. Toasted with a star (for 6c's "celebrity met", 6c-design 17): ServerStorage.DalbitCeleb
+   .ToastedWith, a BindableEvent fired on the server with (player, starId) for each player
+   who joins a toast that a star takes part in (decision 52: seated at the star's table or
+   the next). A group toast with several UNBROKEN members fires once per member's id. 6c
+   applies its own once-per-star-per-night rule.
