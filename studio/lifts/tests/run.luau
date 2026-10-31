@@ -562,6 +562,66 @@ test("a rider's request overrules every hold at once: the car leaves; no new hol
 	same(lines(ofKind(e:step(30), "DoorsClosing")), { "DoorsClosing A t=8 151 from=1 d=2" }, "the plain dwell")
 end)
 
+-- Lifts reads the server clock at each call: within one frame a ticket's finish (an unhold) may hand the dispatch a later
+-- time than the frame read at its start, so a time read before it is never passed on
+test("a time read before a ticket's unhold is refused (the assert); read at the call, the doors keep the dwell", function()
+	local d = openAt151()
+	eq(d:hold("A", "party", 22, 2), true)
+	d:unhold("A", "party", 5.01) -- the Scan's tend: the ticket's hold let go
+	local ok, err = pcall(d.step, d, 5)
+	eq(ok, false, "the step at the frame's start time")
+	truthy(string.find(tostring(err), "time went backwards", 1, true), "the assert: " .. tostring(err))
+	same(lines(d:step(5.02)), {}, "the step at its own time: still within the dwell")
+	same(lines(ofKind(d:step(30), "DoorsClosing")), { "DoorsClosing A t=8 151 from=1 d=2" }, "the plain dwell")
+end)
+
+test("a rider's request, each call at its own time: the holds end, the overrule latches, the car leaves at the dwell", function()
+	-- the order Lifts makes it in: every ticket's unhold, then the overrule, then the rider's floor, each read later
+	local d = openAt151()
+	eq(d:hold("A", "p1", 22, 2), true)
+	eq(d:hold("A", "p2", 32, 2), true)
+	d:unhold("A", "p1", 4.01)
+	d:unhold("A", "p2", 4.02)
+	d:overrule("A", 4.03)
+	d:car("A", "181", 4.04)
+	eq(d:hold("A", "p3", 40, 4.5), false, "a party's hold is refused once a rider has overruled")
+	d:step(7.9)
+	eq(d:state("A").held, false, "within the plain dwell, nothing holds")
+	eq(d:hold("A", "p4", 40, 7.95), false, "still refused just before the dwell's end")
+	same(lines(d:step(20)), {
+		"DoorsClosing A t=8 151 from=1 d=2",
+		"DoorsClosed A t=10 151",
+		"RideStart A t=10 151>181 d=3.75",
+		"RideEnd A t=13.75 181",
+		"DoorsOpening A t=13.75 181 from=0 d=2",
+		"CarCallServed A t=13.75 181",
+		"DoorsOpen A t=15.75 181",
+	}, "the doors close at the dwell's end and the car takes the rider up")
+	eq(d:hold("A", "p5", 40, 20), true, "the doors shut since: holds are taken again")
+	-- the time read before the unholds: the overrule raises and never latches, and a party's hold is taken again
+	local e = openAt151()
+	eq(e:hold("A", "p1", 22, 2), true)
+	e:unhold("A", "p1", 4.01)
+	eq(pcall(e.overrule, e, "A", 4), false, "an overrule at the request's earlier time raises")
+	eq(e:hold("A", "p2", 22, 4.5), true, "unlatched: a new hold is taken")
+end)
+
+test("after a rider's overrule the door line restarts only the cut dwell, never shortening the plain one", function()
+	local cut = math.min(CFG.dwell, CFG.doorTime)
+	local d = openAt151() -- open at 2: the plain dwell runs to 8
+	eq(d:hold("A", "p1", 22, 2), true)
+	d:overrule("A", 4)
+	d:blocked("A", 4.5) -- an NPC on the door line early: the plain dwell stands
+	d:blocked("A", 7.9) -- and just before the dwell's end: the cut dwell from there
+	same(lines(ofKind(d:step(30), "DoorsClosing")), { string.format("DoorsClosing A t=%g 151 from=1 d=2", 7.9 + cut) },
+		"the close within the cut dwell")
+	-- not overruled, the same crossing restarts the full dwell
+	local e = openAt151()
+	e:blocked("A", 7.9)
+	same(lines(ofKind(e:step(30), "DoorsClosing")),
+		{ string.format("DoorsClosing A t=%g 151 from=1 d=2", 7.9 + CFG.dwell) }, "the full dwell")
+end)
+
 test("held (the DoorHeld attribute): a live hold, a reserved car, a reopen, or open past the dwell; never closing", function()
 	local d = bank({ "A" }, { A = "150" })
 	d:doorOpen("A", 0)

@@ -297,7 +297,8 @@ local cars = {} -- car name -> record (LiftBuild's car plus bank, door, shaft, s
 local tickets = {} -- NPC ticket record -> true
 local clock = 0 -- the last time handed to the dispatches
 
--- the server clock, never going backwards (Dispatch asserts it)
+-- the server clock, never going backwards (Dispatch asserts it). Every Dispatch call reads it at the call: a time read
+-- earlier is never passed on, since any call in between (a ticket's finish) may have handed the dispatch a later one
 local function now(): number
 	clock = math.max(clock, workspace:GetServerTimeNow())
 	return clock
@@ -482,7 +483,7 @@ end
 
 -- who is in each Cab (occupied, the players' LiftCar, and whether any NPC is: car.npcs) and who stands in each open or
 -- closing doorway (blocked)
-local function scan(t: number)
+local function scan()
 	local inCar = {}
 	for _, car in cars do
 		local riders = rootsIn(car.cab.CFrame, car.cab.Size)
@@ -499,7 +500,7 @@ local function scan(t: number)
 		local doors = stateOf(car).doors
 		if doors == OPEN or doors == CLOSING then
 			if next(rootsIn(car.cab.CFrame * car.zone, car.zoneSize)) then
-				Dispatch.blocked(car.bank.d, car.name, t)
+				Dispatch.blocked(car.bank.d, car.name, now())
 			end
 		end
 	end
@@ -528,13 +529,13 @@ local function tend()
 end
 
 -- a rider's request (a floor, or close): every NPC ticket's hold on the car ends now, an arrival's reservation too
-local function overrule(car, t: number)
+local function overrule(car)
 	for rec in tickets do
 		if rec.car == car then
 			rec.finish()
 		end
 	end
-	Dispatch.overrule(car.bank.d, car.name, t)
+	Dispatch.overrule(car.bank.d, car.name, now())
 end
 
 -- up to n CFrames inside car on floor (Lifts.board: clear of every body in its cab and of the spots other live tickets
@@ -628,15 +629,15 @@ local function onRequest(player: Player, carName: any, action: any, floor: any)
 	if not car or not root or not inside(car.cab, root.Position) then
 		return
 	end
-	local d, t = car.bank.d, now()
+	local d = car.bank.d
 	if action == ACTION_FLOOR and type(floor) == "string" and live[floor] then
-		overrule(car, t)
-		Dispatch.car(d, car.name, floor, t)
+		overrule(car)
+		Dispatch.car(d, car.name, floor, now())
 	elseif action == ACTION_OPEN then
-		Dispatch.doorOpen(d, car.name, t)
+		Dispatch.doorOpen(d, car.name, now())
 	elseif action == ACTION_CLOSE then
-		overrule(car, t)
-		Dispatch.doorClose(d, car.name, t)
+		overrule(car)
+		Dispatch.doorClose(d, car.name, now())
 	end
 end
 
@@ -744,11 +745,11 @@ function Lifts.start()
 		local t = now()
 		if t >= nextScan then
 			nextScan = t + L.Scan
-			scan(t)
+			scan()
 			tend()
 		end
 		for _, bank in banks do
-			for _, e in Dispatch.step(bank.d, t) do
+			for _, e in Dispatch.step(bank.d, now()) do
 				onEvent(e)
 			end
 			for _, car in bank.cars do
