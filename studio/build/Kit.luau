@@ -5455,6 +5455,24 @@ LH.FRAME_W = 2 * Kit.Detail.HANJI_W     -- the hanji panel's walnut frame member
                                         -- members, a border that stands apart from the slats beside it
 LH.MOON_RING = Kit.Detail.HANJI_W       -- the moon's walnut ring round its disc: a hanji grid member's width
 LH.MOON_GAP = Kit.Detail.HANJI_W        -- the moon's ring clear of the frame and of the floor number under it
+-- the end wall's hanji panel over the floor, from the console's top to the ceiling slats' underside
+LH.PANEL_Z0 = Kit.Detail.CONSOLE_Z
+LH.PANEL_Z1 = Plan.LOBBY_H - LH.CEIL_D
+-- the top of the floor number plate on the panel over the console's middle (Circulation.lobby: centred at
+-- WORDMARK_CORE_Z, two FLOOR_SIGN_LINE lines at SIGN_LEADING inside a SIGN_MARGIN), which the moon keeps clear of
+LH.PLATE_TOP = Kit.Detail.WORDMARK_CORE_Z + Kit.Detail.FLOOR_SIGN_LINE * Kit.Detail.SIGN_LEADING
+	+ Kit.Detail.SIGN_MARGIN
+-- The end wall's moon disc on a panel spanning plan a0..a1 along the back wall: its centre along the wall and its
+-- height over the floor, and its radius (without its ring): as large as fits inside the panel's frame (FRAME_W) and
+-- over the floor number plate (PLATE_TOP), MOON_GAP clear of both, its ring (MOON_RING) included. The one source for
+-- the disc's size and place (Core.floor, and any moon constructor that draws it).
+function LH.moon(a0, a1)
+	local w, g = LH.FRAME_W, LH.MOON_GAP
+	local lo, hi = math.max(LH.PANEL_Z0 + w, LH.PLATE_TOP) + g, LH.PANEL_Z1 - w - g
+	local r = math.min((a1 - a0) / 2 - w - g, (hi - lo) / 2) - LH.MOON_RING
+	assert(r > 0, "Kit.LiftHall.moon: no room for the moon on the end wall")
+	return (a0 + a1) / 2, (lo + hi) / 2, r
+end
 -- the floors (Kit.Lifts.Floors keys) whose end wall shows the moon; the others keep the plain backlit hanji panel
 -- (the user, brief 15 item 28: G's concourse already has its moon)
 LH.MoonFloors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN, Kit.Lifts.GARDEN }
