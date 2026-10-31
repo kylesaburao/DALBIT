@@ -36,6 +36,17 @@
 --   HouseRules.visits(open, sitting)   -- the tables a player sat down at since the last call, and those they left:
 --       started, ended (lists of keys, sorted); open (a set) is updated to sitting
 --   HouseRules.floorAt(z, floors)      -- the key of the floor (floors = { [key] = { z = height } }) nearest height z
+--   HouseRules.floorNear(z, floors, band) -- floorAt's key when height z is within band of that floor, else nil (a body
+--       off every floor: fallen out of the house)
+--   HouseRules.retryWait(tries, elapsed, cfg) -- a walk whose tries-th try found no path, elapsed seconds after its
+--       first: the seconds to wait before the next try (cfg.BlockedTime, doubled each try, at most what is left of
+--       cfg.StuckTime), or nil once StuckTime has passed (it gives up; its caller sets the walker onto its place once)
+--   HouseRules.walkBack(off, offFor, sinceBack, sinceSet, cfg) -- a dancer's move off its spot: off (flat studs from
+--       it), offFor (seconds past SpotReach, nil while within it), sinceBack and sinceSet (seconds since its last walk
+--       back, and since its last set onto the spot; math.huge for never). Due past WalkBackReach, or past SpotReach
+--       longer than SettleTime + DriftTimeout: "Back" (walk back), at most once every BlockedTime (nil till then), or
+--       "Lost" when it was set onto the spot under StuckTime ago (something other than its walk moves it: it is taken
+--       out); nil when not due
 --   HouseRules.takeLook(count, uses, rng, near) -- a look index in 1..count, or nil when count is 0: the least worn
 --       (uses[i]: how many wear look i now, nil for none), so every look is worn once before any twice; among those, the
 --       least near (near[i]: how close look i's wearers are, 0 or nil for none or far, higher nearer), so a look worn
@@ -254,6 +265,37 @@ function HouseRules.floorAt(z: number, floors: { [string]: { z: number } }): str
 		end
 	end
 	return best
+end
+
+function HouseRules.floorNear(z: number, floors: { [string]: { z: number } }, band: number): string?
+	local key = HouseRules.floorAt(z, floors)
+	if key and math.abs(z - floors[key].z) <= band then
+		return key
+	end
+	return nil
+end
+
+function HouseRules.retryWait(tries: number, elapsed: number, cfg): number?
+	local left = cfg.StuckTime - elapsed
+	if left <= 0 then
+		return nil
+	end
+	return math.min(cfg.BlockedTime * 2 ^ (tries - 1), left)
+end
+
+function HouseRules.walkBack(off: number, offFor: number?, sinceBack: number, sinceSet: number, cfg): string?
+	local due = off > cfg.WalkBackReach
+		or (offFor ~= nil and off > cfg.SpotReach and offFor > cfg.SettleTime + cfg.DriftTimeout)
+	if not due then
+		return nil
+	end
+	if sinceSet < cfg.StuckTime then
+		return "Lost"
+	end
+	if sinceBack < cfg.BlockedTime then
+		return nil
+	end
+	return "Back"
 end
 
 function HouseRules.takeLook(count: number, uses: { [number]: number }, rng, near: { [number]: number }?): number?

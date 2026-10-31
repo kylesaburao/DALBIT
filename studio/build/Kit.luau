@@ -5469,6 +5469,8 @@ Kit.Npc = {
 	                            -- grill table's corner chair, so a player stepping up to sit counts, the next table not
 	SeatFloorProbe = Plan.Z_MAIN - Plan.Z_LOWER, -- how far under a seat its floor is looked for: a storey, more
 	                            -- than any seat stands above its floor
+	FloorBand = Plan.Z_MAIN - Plan.Z_LOWER, -- how far a body's height may lie from a floor's and still count as on it
+	                            -- (Life: a party's floor, and a guest fallen out of the house): a storey
 	-- the house life (ServerScriptService.DalbitNpcs.Life)
 	ControlTick = 1,            -- seconds between the house's controller passes (arrivals, seating, service, the host,
 	                            -- walla): the machines' timers run in seconds, as the offline evening's 1 s step

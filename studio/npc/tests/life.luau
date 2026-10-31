@@ -595,6 +595,80 @@ test("ClubSpots: ECLIPSE's pit and its 85 spots, as ClubLife lays them out", fun
 	eq(ClubSpots.key(12), "Pit:12")
 end)
 
+-- the walks' timing values (Kit.Npc's, typed here as the tests' own)
+local WALK = { BlockedTime = 2.5, StuckTime = 8, SpotReach = 1.5, WalkBackReach = 9.5, SettleTime = 1.5, DriftTimeout = 6 }
+
+test("retryWait: a walk with no path tries again BlockedTime later, doubled each try, and gives up at StuckTime", function()
+	-- a walker that never finds a path, its tries taking no time: tries at 0, 2.5, 7.5 (2.5 + 5) and 8 (5 capped to
+	-- the 0.5 left), then it gives up
+	local at, tries, starts = 0, 0, {}
+	while true do
+		table.insert(starts, at)
+		tries += 1
+		local wait = HouseRules.retryWait(tries, at, WALK)
+		if not wait then
+			break
+		end
+		at += wait
+	end
+	eq(table.concat(starts, " "), "0 2.5 7.5 8", "the tries' starts")
+	eq(at, WALK.StuckTime, "given up at StuckTime, when its caller sets it onto its place once")
+	near(HouseRules.retryWait(1, 0, WALK), 2.5, "the first gap is BlockedTime")
+	near(HouseRules.retryWait(2, 2.5, WALK), 5, "the second doubles it")
+	near(HouseRules.retryWait(3, 7.5, WALK), 0.5, "capped to what is left of StuckTime")
+	eq(HouseRules.retryWait(1, 8, WALK), nil, "nothing left: no more tries")
+	eq(HouseRules.retryWait(99, 100, WALK), nil, "long past StuckTime: no more tries")
+	-- the cap holds for any timing: a try that takes a whole BlockedTime itself still ends by StuckTime
+	at, tries = 0, 0
+	repeat
+		at += WALK.BlockedTime
+		tries += 1
+		local wait = HouseRules.retryWait(tries, at, WALK)
+		at += wait or 0
+	until not wait
+	truthy(tries <= 3, "slow tries: at most three, got " .. tries)
+end)
+
+test("walkBack: a dancer off its spot walks back at most once every BlockedTime, and is lost when set and moved again", function()
+	local never = math.huge
+	eq(HouseRules.walkBack(1, nil, never, never, WALK), nil, "within SpotReach: not due")
+	eq(HouseRules.walkBack(4, 3, never, never, WALK), nil, "drifting under SettleTime + DriftTimeout: shuffle, not due")
+	eq(HouseRules.walkBack(4, 7.6, never, never, WALK), "Back", "drifted past SettleTime + DriftTimeout")
+	eq(HouseRules.walkBack(10, nil, never, never, WALK), "Back", "pushed past WalkBackReach")
+	eq(HouseRules.walkBack(10, nil, 2, never, WALK), nil, "walked back under BlockedTime ago: waits")
+	eq(HouseRules.walkBack(10, nil, 2.5, never, WALK), "Back", "BlockedTime since the last walk back")
+	eq(HouseRules.walkBack(10, nil, 3, 3, WALK), "Lost", "set onto the spot under StuckTime ago and off again")
+	eq(HouseRules.walkBack(10, nil, 8, 8, WALK), "Back", "a set onto the spot StuckTime ago is history")
+	eq(HouseRules.walkBack(1, nil, 0, 0, WALK), nil, "on its spot just after a set: fine")
+	-- the dance's loop, every Tick, a body something else keeps far off its spot: one walk back that ends in a set
+	-- onto the spot (one warning), then lost on the next due check; never a warning a tick
+	local tick, now, backAt, setAt, warnings, outcome = 0.2, 0, -never, -never, 0, nil
+	for _ = 1, 600 do
+		local back = HouseRules.walkBack(2000, nil, now - backAt, now - setAt, WALK)
+		if back == "Lost" then
+			outcome = "Lost"
+			break
+		elseif back == "Back" then
+			backAt, setAt, warnings = now, now, warnings + 1
+		end
+		now += tick
+	end
+	eq(warnings, 1, "one set onto the spot warned")
+	eq(outcome, "Lost", "then lost, the loop over")
+	truthy(now < WALK.BlockedTime, "lost by the next tick, at " .. now)
+end)
+
+test("floorNear: a floor within the band, else nil (a body fallen out of the house leads nobody to G)", function()
+	local floors = { G = { z = -2000 }, ["150"] = { z = 0 }, ["151"] = { z = 22 } }
+	local band = 22
+	eq(HouseRules.floorNear(3, floors, band), "150", "standing on the lower floor")
+	eq(HouseRules.floorNear(25, floors, band), "151", "standing on the main floor")
+	eq(HouseRules.floorNear(-1997, floors, band), "G", "in the street lobby")
+	eq(HouseRules.floorNear(-1e6, floors, band), nil, "the void: no floor (floorAt alone says G)")
+	eq(HouseRules.floorAt(-1e6, floors), "G", "floorAt's nearest, for contrast")
+	eq(HouseRules.floorNear(-1000, floors, band), nil, "halfway down a shaft: no floor")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
