@@ -443,26 +443,26 @@ for _, model in folder:GetChildren() do
 	end
 end
 
--- the brief's five families
+-- the brief's five families, each with its count on the full mock build (the real Build modules and StreetKit, 5g)
 local groups = {
-	{ "streets, curbs and markings", { "Streets" }, 6293 },
-	{ "deck, bridges and stairs", { "Deck" }, 1902 },
-	{ "plaza, market, pool and canopy", { "Plaza", "PlazaProps" }, 577 },
-	{ "furniture and trees", { "Furniture" }, 1718 },
-	{ "signals", { "Signals", "Lamps" }, 1624 },
+	{ "streets, curbs and markings", { "Streets" }, 7464 },
+	{ "deck, bridges and stairs", { "Deck" }, 2684 },
+	{ "plaza, market, pool and canopy", { "Plaza", "PlazaProps" }, 1394 },
+	{ "furniture and trees", { "Furniture" }, 12560 },
+	{ "signals", { "Signals", "Lamps" }, 1096 },
 }
-local total, est = 0, 0
-print("family                              parts   plan est")
+local total, mock = 0, 0
+print("family                              parts       mock")
 for _, g in groups do
 	local n = 0
 	for _, f in g[2] do
 		n += family[f] or 0
 	end
 	total += n
-	est += g[3]
+	mock += g[3]
 	print(string.format("  %-32s %6d   %6d", g[1], n, g[3]))
 end
-print(string.format("  %-32s %6d   %6d", "total", total, est))
+print(string.format("  %-32s %6d   %6d", "total", total, mock))
 local keys = {}
 for k in kinds do
 	table.insert(keys, k)
