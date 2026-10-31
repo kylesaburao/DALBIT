@@ -396,26 +396,13 @@ function SkyGarden.pavilion(garden)
 	-- the tablet's place (decision 18; Kit.Food.Table's TabletPlace names): an Attachment on the top, at the plan's side, for the food
 	-- runtime's tablet (FoodModels.tablet), tagged and carrying its Place and Key; its CFrame is the tablet foot's centre
 	-- turned as the diners it serves face (as a grill's TabletAt): the side's edge, the tablet's inset (the grills'
-	-- TabletInset) in, looking out. Its seats (the cushions' Seats, below) in a Folder of ObjectValues it names.
-	local TP = Kit.Food.Table
+	-- TabletInset) in, looking out. Its seats (the cushions' Seats, below) in its Folder (Kit.tabletPlace).
 	local tp = pv.tablet
 	local out = pv.sides[tp.side]
 	local tx, ty = cx + out[1] * (th - D.HOST_TABLET_W), cy + out[2] * (th - D.HOST_TABLET_W)
 	local foot = Kit.world(tx, ty, zu + T.t)
-	local place = Instance.new("Attachment")
-	place.Name = TP.TabletPlaceName
-	place.CFrame = top.CFrame:ToObjectSpace(CFrame.lookAt(foot, Kit.world(tx + out[1], ty + out[2], zu + T.t)))
-	place:SetAttribute(TP.TabletPlaceAttribute, tp.place)
-	place:SetAttribute(TP.TabletPlaceKeyAttribute, tp.key)
-	place:AddTag(TP.TabletPlaceTag)
-	local seatList = Instance.new("Folder")
-	seatList.Name = Kit.Grills.SeatList
-	seatList.Parent = place
-	local seatsRef = Instance.new("ObjectValue")
-	seatsRef.Name = TP.TabletPlaceSeats
-	seatsRef.Value = seatList
-	seatsRef.Parent = place
-	place.Parent = top
+	local look = CFrame.lookAt(foot, Kit.world(tx + out[1], ty + out[2], zu + T.t))
+	local _, seatList = Kit.tabletPlace(top, look, tp.place, tp.key)
 	local C = pv.cushion
 	local off = th + C.gap + C.s / 2
 	for side, v in pv.sides do
@@ -425,10 +412,7 @@ function SkyGarden.pavilion(garden)
 		Kit.boxAt(m, "Cushion", ux, uy, zm + (C.h - D.SEAT_T) / 2, C.s, C.s, C.h - D.SEAT_T, FACING[face], F.Cushion)
 		local seat = Kit.boxAt(m, "Seat", ux, uy, zm + C.h - D.SEAT_T / 2, C.s, C.s, D.SEAT_T, FACING[face], F.Cushion,
 			{ className = "Seat" })
-		local ref = Instance.new("ObjectValue")
-		ref.Name = side
-		ref.Value = seat
-		ref.Parent = seatList
+		Kit.tabletSeat(seatList, seat, side)
 	end
 	flush(false)
 end

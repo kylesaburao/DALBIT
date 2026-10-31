@@ -847,6 +847,64 @@ do
 	print(string.format("Communal grills: %d sections over %d seats, %d setting pieces", #grills, seats, pieces))
 end
 
+-- the lower bars' tablet places (6b2, Kit.Bars.Places; Build.barSeats): one Attachment per bar in its first zone,
+-- tagged, with its Place and Key, its seat Folder naming every Seat of its zones once and nothing else; and the champagne
+-- tower's place (Kit.Bars.Tower.PlaceName) on every VIP booth
+do
+	local TP, B = Kit.Food.Table, Kit.Bars
+	local lower = methods.FindFirstChild(root, B.System)
+	local function fail(what)
+		table.insert(failures, "bar tablets: " .. what)
+	end
+	local counts = {}
+	for _, bar in B.Places do
+		local found = {}
+		for _, d in methods.GetDescendants(methods.FindFirstChild(lower, bar.zones[1])) do
+			if d.ClassName == "Attachment" and methods.HasTag(d, TP.TabletPlaceTag) then
+				table.insert(found, d)
+			end
+		end
+		local a = found[1]
+		if #found ~= 1 or a.Name ~= TP.TabletPlaceName or a:GetAttribute(TP.TabletPlaceAttribute) ~= bar.place
+			or a:GetAttribute(TP.TabletPlaceKeyAttribute) ~= bar.key then
+			fail(string.format("%s: %d tagged places, or its name, place or key wrong", bar.key, #found))
+			continue
+		end
+		local want, n = {}, 0
+		for _, z in bar.zones do
+			for _, d in methods.GetDescendants(methods.FindFirstChild(lower, z)) do
+				if d.ClassName == "Seat" then
+					want[d], n = true, n + 1
+				end
+			end
+		end
+		local ref = methods.FindFirstChild(a, TP.TabletPlaceSeats)
+		local got, seen = 0, {}
+		for _, v in (ref and ref.Value and methods.GetChildren(ref.Value) or {}) do
+			got += 1
+			if not want[v.Value] or seen[v.Value] then
+				fail(bar.key .. " names a seat outside its zones, or one twice")
+			end
+			seen[v.Value] = true
+		end
+		if got ~= n or n == 0 then
+			fail(string.format("%s names %d seats, its zones hold %d", bar.key, got, n))
+		end
+		counts[#counts + 1] = bar.key .. " " .. got
+	end
+	local towers = 0
+	for _, x0 in Plan.VIP_BOOTH_X do
+		local m = methods.FindFirstChild(methods.FindFirstChild(lower, "Eclipse"), "VipBooth_" .. x0)
+		local at = m and methods.FindFirstChild(m, B.Tower.PlaceName, true)
+		if at and at.ClassName == "Attachment" then
+			towers += 1
+		else
+			fail("VipBooth_" .. x0 .. " has no " .. B.Tower.PlaceName)
+		end
+	end
+	print(string.format("Bar tablets: %s seats; %d tower places", table.concat(counts, ", "), towers))
+end
+
 local slice = new("Folder")
 slice.Name = "Slice"
 local okSlice, errSlice = xpcall(Build.slice, debug.traceback, slice)
