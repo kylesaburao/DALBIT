@@ -29,5 +29,8 @@ Then open a topic doc only when your task needs it:
 - Layout changes go through `plans/render_plan.py` first, with both checks
   passing (`docs/ops/plan.md`).
 - Palette and Lighting are frozen: ask the user before changing them.
+- Things only the user can do (asset uploads, Roblox badges, ids to pass back) live in
+  `USER_REQUIRED_ACTIONS.md`, which the director keeps current; builders report items to the
+  director as they become ready.
 - Decisions: `docs/DECISIONS.md`. Phase order: `docs/ROADMAP.md`.
   References: `reference-images/`.
