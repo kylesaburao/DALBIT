@@ -10,18 +10,22 @@
 --     Order (client to server): the table's key and a basket { [itemKey] = count }; a refill item in it refills the dishes.
 --     Check (client to server): the table's key.
 --     Orders (server to client): the table's key, its open orders, a list of { id, items { [itemKey] = count },
---       state "Sent" | "Cooking" | "ChefPlate" | "OnItsWay" }, and whether the check has been asked for.
+--       state "Sent" | "Cooking" | "ChefPlate" | "OnItsWay", step (one of Kit.Food.Menu.Steps: the word the line shows
+--       in StepState, MenuData.step) }, whether the check has been asked for, and the open items { player, table,
+--       seated } (MenuData's Open: the player's and the table's items not yet delivered and the diners seated there;
+--       nil until hooks.openOf is set), which the panel's counters and held ORDER read.
 --     Gifts (server to client): whether gift orders are on, and the tables a gift may go to, a list of
 --       { key, name, seated }; the panel shows its SEND chip only while they are on.
 --     Gift (client to server): the table to send to and the item key.
 --     GiftResult (server to client): whether the gift went, and the reason when not.
 --   Each request from a client is held to MenuRules (a short key, the per-player rate limit, then for an order or a gift
---   a clean basket within the limits, the table's place and what the player has unlocked) before it reaches
---   MenuServer.hooks.onOrder, onCheck or onGift.
+--   a clean basket within the limits, the table's place and what the player has unlocked, and for an order the
+--   open-items caps on hooks.openOf's counts) before it reaches MenuServer.hooks.onOrder, onCheck or onGift. A gift is
+--   not held to the caps (its ticket is not the giver's order).
 --   Who may order where is hooks.mayOrderAt's, the place a table serves hooks.placeOf's, a panel opening hooks.onOpen's;
 --   the food runtime sets them (until then: anyone, the default place, and requests go nowhere).
---   MenuServer.showMenu(player, key?), showOrders(player, key, list, checked) and showGifts(player, on, targets) send the
---   three server-to-client remotes.
+--   MenuServer.showMenu(player, key?), showOrders(player, key, list, checked, open) and showGifts(player, on, targets)
+--   send the three server-to-client remotes.
 -- The rules are MenuRules; the data MenuData.
 -- ModuleScript at ServerScriptService.DalbitFood.MenuServer. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/MenuServer.luau in the project folder.
@@ -98,6 +102,11 @@ MenuServer.hooks = {
 	end,
 	-- The panel was opened for `player` at `tableKey`: whatever the panel shows is sent again.
 	onOpen = function(player: Player, tableKey: string) end,
+	-- The open items at `tableKey` now, { player, table, seated } (MenuData's Open), that an order from `player` is held
+	-- to; nil holds no caps.
+	openOf = function(player: Player, tableKey: string): any
+		return nil
+	end,
 }
 MenuServer.items = items
 local hooks = MenuServer.hooks
@@ -118,15 +127,19 @@ function MenuServer.showMenu(player: Player, tableKey: string?)
 	hooks.onOpen(player, tableKey)
 end
 
--- Sends `player` the table's open orders and whether its check was asked for; a list that is not well formed is
--- dropped with a warning.
-function MenuServer.showOrders(player: Player, tableKey: string, list: { any }, checked: boolean?)
+-- Sends `player` the table's open orders, whether its check was asked for and its open items ({ player, table, seated },
+-- or nil); a list or counts that are not well formed are dropped with a warning.
+function MenuServer.showOrders(player: Player, tableKey: string, list: { any }, checked: boolean?, open: any?)
 	local clean, why = rules.orders(list)
 	if not clean then
 		warn("DalbitFood: orders for " .. tableKey .. " not sent: " .. tostring(why))
 		return
 	end
-	orders:FireClient(player, tableKey, clean, checked == true)
+	local counts = if open ~= nil then MenuData.open(open) else nil
+	if open ~= nil and not counts then
+		warn("DalbitFood: open items for " .. tableKey .. " not sent: not { player, table, seated }")
+	end
+	orders:FireClient(player, tableKey, clean, checked == true, counts)
 end
 
 -- Sends `player` whether gift orders are on and the tables a gift may go to ({ key, name, seated } each).
@@ -155,7 +168,7 @@ order.OnServerEvent:Connect(function(player: Player, tableKey: any, basket: any)
 	if not key then
 		return
 	end
-	local clean = rules.basket(basket, hooks.placeOf(key), attributesOf(player))
+	local clean = rules.basket(basket, hooks.placeOf(key), attributesOf(player), hooks.openOf(player, key))
 	if clean then
 		hooks.onOrder(player, key, clean)
 	end

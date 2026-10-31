@@ -1,11 +1,15 @@
 -- Delivery at a tablet place's seat and the champagne tower (phase 6b2, decisions 19, 24, 34, 73; brief 23 items 3 and
 -- 5; Kit.Bars). builder2's food runtime lays a delivered tray only at a grill; a tray for a tablet place's key (the
 -- three lower bars, the cart, the jeongja: Tables.placeOf) is laid here, at its seat (FoodBus.Delivered's seat, else
--- the owner's SeatPart when it is one of the place's): each item as BarRules.items lists it, a TableItems entry under
--- Workspace.DalbitFood/Tables/<key> (its Centre the tablet place's Attachment) at a place BarRules.spots finds on the top
--- in front of the seat (a ray cast straight down, past everything that does not collide and every character), each
--- entry naming its seat; where the seat has no top, beside the place's tablet (BarRules.beside). So Eat's pick, sip, pour
--- and toast reach them as they do a grill table's. An NPC party's tray (no seat, no owner) is not laid.
+-- the owner's SeatPart when it is one of the place's): each piece of builder2's FoodRules.layPieces (the house's one
+-- rule of what a tray lays; its attrs and a Seed) a TableItems entry under Workspace.DalbitFood/Tables/<key> (a folder
+-- with no Centre and no Floor, TableItems.table's, so each client judges every entry by its own Pivot) at a place
+-- BarRules.spots finds on the top in front of the seat (a ray cast straight down, past everything that does not collide
+-- and every character), spaced by FoodModels.footprint, each entry naming its seat; where the seat has no top in front
+-- of it, on the nearest top within Kit.Food.Eat.Reach (BarRules.nearest); failing that, beside its place's tablet
+-- (BarRules.beside): its own, or for a group with no tablet (TabletPlaceTabletAttribute false, its Attachment only a
+-- mark on the floor) the tablet of its place's first key that has one (BarRules.tabletKey: Cart_Garden at Cart_1's). So Eat's pick, sip, pour and toast reach them as they do a grill table's. An item
+-- with no laying rule is warned about, as Food does. An NPC party's tray (no seat, no owner) is not laid.
 -- The DALBIT CHAMPAGNE TOWER (Kit.Bars.Tower.Item) is laid apart: Tower's runner stands it at the seat's VIP booth (the
 -- Model above the seat holding a Tower.PlaceName Attachment), or at the seat's place on its top elsewhere, with the POUR
 -- prompt for the Player who ordered it (tagged, its owner's UserId on it; TowerClient shows it to that player alone).
@@ -15,9 +19,15 @@
 -- with them (Toast.start, kind Tower.Kind, key the seat's table key). A coupe goes when something else takes the hand,
 -- on the player's put-back (the Act remote's "drop", which Eat refuses for a hand it did not fill) or with the
 -- character. Every builder2 module is found when it is there; without the food runtime nothing here runs.
+-- The jeongja's way (decision 27): FoodBus.setRoute(Kit.Lifts.GARDEN, fn) gives a server's walk on the Sky Garden floor
+-- between the 181 landing and Jeongja_1 as JeongjaRoute.path's points (ServerStorage.DalbitContext: the navmesh points
+-- to the pool landing, the stepping stones, the plinth, the maru's entry and the stand), each a { Position } record as
+-- NpcWalk.walkTo reads a path's waypoints (its first is the walker's own place); nil, so pathfinding, where the walk
+-- does not cross the water.
 -- Script at ServerScriptService.DalbitBars.Bars.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -135,9 +145,12 @@ local function besideOf(anchor: Attachment)
 		{ x = x, y = y, r = Kit.Food.Models.Tablet.W / 2 }
 end
 
--- what already stands on the table, as taken room
-local function takenOf(folder: Instance)
-	local out = {}
+-- what already stands on the table, as taken room (added to `out` when given)
+local function takenOf(folder: Instance?, out: { any }?)
+	out = out or {}
+	if not folder then
+		return out :: { any }
+	end
 	for _, entry in TableItems.entries(folder) do
 		local at, recipe = entry:GetAttribute(A.Pivot), entry:GetAttribute(A.Recipe)
 		if typeof(at) == "CFrame" then
@@ -149,44 +162,24 @@ local function takenOf(folder: Instance)
 	return out
 end
 
-local function menuItem(key: string)
-	for _, item in MenuServer.items do
-		if item.key == key then
-			return item
-		end
-	end
-	return nil
+-- a laid piece's Seed (the client's build of it): any whole number does, as Food's; the range is only a wide one
+local rng = Random.new()
+local SEEDS = 1e6
+
+-- layPieces' pick (an NPC party's meat cut): a party's tray has no seat and no owner, so it is never laid here
+local function pick(): string
+	error("Bars: an NPC party's tray is not laid at a seat")
 end
 
--- the tray's lines for BarRules.items: a player's basket in its menu items, a party's in its classes
-local function linesOf(tray)
-	local lines = {}
-	local payload = tray.payload
-	if type(payload) == "table" and type(payload.basket) == "table" then
-		for key, n in FoodRules.basketOf(payload.basket, MenuServer.items, tray.items, T) do
-			local item = menuItem(key)
-			if item then
-				table.insert(lines, { item = key, class = item.class, n = n })
-			end
-		end
-	else
-		for class, n in tray.items do
-			table.insert(lines, { item = class, class = class, n = n })
-		end
+-- every tablet place's place and whether it has a tablet, for BarRules.tabletKey
+local function placesNow()
+	local out = {}
+	for _, k in Tables.places() do
+		local anchor = Tables.anchorOf(k)
+		out[k] = { place = Tables.placeOf(k),
+			tablet = not (anchor and anchor:GetAttribute(T.TabletPlaceTabletAttribute) == false) }
 	end
-	return lines
-end
-
--- the seat a tray is for: its own, else its owner's when that one is the place's
-local function seatFor(tray, key: string): Seat?
-	if typeof(tray.seat) == "Instance" and tray.seat:IsA("Seat") then
-		return tray.seat
-	end
-	local owner = tray.owner
-	local character = typeof(owner) == "Instance" and owner:IsA("Player") and owner.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local seat = humanoid and humanoid.SeatPart
-	return if seat and seat:IsA("Seat") and Tables.ofSeat(seat) == key then seat else nil
+	return out
 end
 
 -- ---------------------------------------------------------------- the tower
@@ -289,47 +282,80 @@ local towers = Tower.new(TW, {
 })
 
 -- ---------------------------------------------------------------- delivery
+-- lays a tray at its seat; the seat and the entries laid (in layPieces' order), or nil when it lays nothing
 local function lay(tray)
 	local key = tray.key
 	local anchor = type(key) == "string" and Tables.placeOf(key) and Tables.anchorOf(key)
 	if not anchor then
-		return
+		return nil, nil
 	end
 	local seat = seatFor(tray, key)
 	if not seat then
-		return
+		return nil, nil
 	end
-	local pieces, nTowers = BarRules.items(linesOf(tray), T, L, TW.Item)
+	local rest, nTowers = BarRules.trayOf(tray, TW.Item)
 	if nTowers > 0 and typeof(tray.owner) == "Instance" and tray.owner:IsA("Player") then
 		towers.deliver(seat, tray.owner)
 	end
-	if #pieces == 0 then
-		return
+	local pieces, _, unknown = FoodRules.layPieces(rest, MenuServer.items, Kit, false, pick)
+	if #unknown > 0 then
+		warn("Bars: no laying rule for " .. table.concat(unknown, ", ") .. " at " .. key)
 	end
-	local folder = tablesRoot:FindFirstChild(key) or TableItems.table(tablesRoot, key, anchor.WorldPosition)
+	if #pieces == 0 then
+		return seat, {}
+	end
+	local folder = TableItems.table(tablesRoot, key, nil)
 	local radii = {}
 	for i, piece in pieces do
-		radii[i] = FoodModels.footprint(piece.recipe)
+		radii[i] = FoodModels.footprint(piece.kind, piece.cutKind, piece.count)
 	end
 	local taken = takenOf(folder)
 	local s, cast = seatOf(seat)
 	local spots = BarRules.spots(s, radii, cast, taken, L)
-	local at, room = besideOf(anchor)
-	table.insert(taken, room)
-	local level = Kit.Food.Models.Levels[1]
+	-- no top in front of the seat (a lounger): the nearest top within the diner's reach
+	if not BarRules.top(s, cast, L) then
+		-- the seat's own furniture (its Model: a lounger's frame and back, a sofa's arms) is no top
+		local own = seat.Parent
+		if own and own:IsA("Model") then
+			local skip = castParams.FilterDescendantsInstances
+			table.insert(skip, own)
+			castParams.FilterDescendantsInstances = skip
+		end
+		local lx, ly = BarRules.nearest(s, cast, E.Reach, L)
+		if lx then
+			local turned, far = table.clone(s), table.clone(L)
+			turned.lx, turned.ly, far.Reach = lx, ly, E.Reach
+			spots = BarRules.spots(turned, radii, cast, taken, far)
+		end
+	end
+	-- what finds no place there goes beside the place's tablet
+	local tabletKey = BarRules.tabletKey(key, placesNow())
+	local tablet = tabletKey and Tables.anchorOf(tabletKey)
+	local at = nil
+	if tablet then
+		local room
+		at, room = besideOf(tablet)
+		table.insert(taken, room)
+		if tabletKey ~= key then
+			takenOf(tablesRoot:FindFirstChild(tabletKey), taken)
+		end
+	end
+	local laid = {}
 	for i, piece in pieces do
-		local spot = spots[i] or BarRules.beside(at, { radii[i] }, taken, L)[1]
+		local spot = spots[i] or (at and BarRules.beside(at, { radii[i] }, taken, L)[1])
 		if spot then
-			local attrs = { [A.FoodItem] = piece.item, [A.FoodKind] = piece.kind }
-			if piece.fill then
-				attrs[A.Fill] = 1
-			else
-				attrs[A.Level] = level
+			local attrs = { [A.Seed] = rng:NextInteger(1, SEEDS) }
+			for k, v in piece.attrs do
+				attrs[k] = v
 			end
 			local entry = TableItems.add(folder, piece.recipe, TableItems.pivot(spot.x, spot.y, spot.z, spot.yaw), attrs)
 			TableItems.seat(entry, seat)
+			table.insert(laid, entry)
+		else
+			warn("Bars: no place for " .. piece.recipe .. " at " .. seat:GetFullName())
 		end
 	end
+	return seat, laid
 end
 
 FoodBus.Delivered.Event:Connect(function(tray)
@@ -337,6 +363,28 @@ FoodBus.Delivered.Event:Connect(function(tray)
 	if not ok then
 		warn("Bars: a tray at " .. tostring(tray and tray.key) .. ": " .. tostring(err))
 	end
+end)
+
+-- ---------------------------------------------------------------- the jeongja's way
+task.spawn(function()
+	local context = ServerStorage:WaitForChild("DalbitContext")
+	local JeongjaRoute = require(context:WaitForChild("JeongjaRoute"))
+	local SG = require(context:WaitForChild("SkyGardenPlan"))
+	local route = JeongjaRoute.route(SG)
+	local function planOf(p: Vector3)
+		return { x = p.X, y = -p.Z, z = p.Y - Kit.Y0 }
+	end
+	FoodBus.setRoute(Kit.Lifts.GARDEN, function(_npc, from: Vector3, to: Vector3)
+		local points = JeongjaRoute.path(route, SG, planOf(from), planOf(to))
+		if not points then
+			return nil
+		end
+		local out = {}
+		for i, p in points do
+			out[i] = { Position = Kit.world(p.x, p.y, p.z) }
+		end
+		return out
+	end)
 end)
 
 while true do

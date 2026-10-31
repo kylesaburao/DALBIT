@@ -1,6 +1,7 @@
 -- Offline tests for the lifts' runtime geometry and ride times (phase 5o: the pure part of studio/lifts/Lifts.luau,
--- Lifts.shaft, Lifts.cab, Lifts.board, Lifts.front, Lifts.ride, Lifts.aboard, Lifts.doorHold, the hall call ways
--- Lifts.way and Lifts.toward, and the void net's Lifts.inShaft, Lifts.void and Lifts.nearest). Run from the repo root:
+-- Lifts.shaft, Lifts.depth, Lifts.cab, Lifts.board, Lifts.front, Lifts.ride, Lifts.aboard, Lifts.doorHold, the hall
+-- call ways Lifts.way and Lifts.toward, and the void net's Lifts.inShaft, Lifts.void and Lifts.nearest). Run from the
+-- repo root:
 --     luau studio/lifts/tests/lifts.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers and
 -- values below are the tests' own (Plan's and Kit's as typed here), and every expected value is worked out by hand.
@@ -113,6 +114,16 @@ test("cab: rows of three from the door line inward, as many as fit before the ba
 	near(east[1][1], 82.1, "east: 2 in from 80.1")
 	near(east[1][2], 121.5, "a couple, centred on 123")
 	near(east[2][2], 124.5)
+end)
+
+test("depth: a passenger car's door line and back wall through its door, as its shaft's", function()
+	for _, i in { 1, 4 } do
+		local s = Lifts.shaft(PLAN, DOORS[i], CFG)
+		local out, frontIn, backIn = Lifts.depth(DOORS[i], s)
+		eq(out, s.out, "door " .. i .. ": out")
+		near(frontIn, s.frontIn, "door " .. i .. ": the door line")
+		near(backIn, s.backIn, "door " .. i .. ": the back wall")
+	end
 end)
 
 -- spots as "x,y" with one decimal, in order

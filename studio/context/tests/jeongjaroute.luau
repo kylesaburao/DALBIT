@@ -151,6 +151,38 @@ test("a point's plan z is the garden's floor plus its level", function()
 	near(JeongjaRoute.planZ(SG, route[#route]), SG.Z + pv.maru_z, "the maru")
 end)
 
+test("path: in from the service door to a cushion's point, out the same way back, nil off the water", function()
+	local last = #route
+	local door = { x = route[1].x + 0.5, y = route[1].y, z = SG.Z }
+	-- a point on the maru beside the stand (the walk's goal at the table)
+	local cushion = { x = route[last].x + 0.5, y = route[last].y - 0.5, z = SG.Z + pv.maru_z }
+	local inn = JeongjaRoute.path(route, SG, door, cushion) :: { any }
+	assert(inn, "a way in")
+	eq(#inn, last + 2, "from, every route point, to")
+	eq(inn[1].x, door.x, "starts at from")
+	eq(inn[#inn].x, cushion.x, "ends at to")
+	for i, p in route do
+		near(inn[i + 1].x, p.x, p.name .. " x")
+		near(inn[i + 1].y, p.y, p.name .. " y")
+		near(inn[i + 1].z, JeongjaRoute.planZ(SG, p), p.name .. " z")
+	end
+	local out = JeongjaRoute.path(route, SG, cushion, door) :: { any }
+	assert(out, "a way out")
+	eq(#out, last + 2, "from, every route point back, to")
+	for i, p in route do
+		near(out[#out - i].x, p.x, p.name .. " back")
+	end
+	-- from the garden walk the way in starts at its nearest navmesh point, not back at the door
+	local walk = route[first - 2]
+	local mid = JeongjaRoute.path(route, SG, { x = walk.x, y = walk.y + 0.3, z = SG.Z }, cushion) :: { any }
+	eq(#mid, last - (first - 2) + 3, "from the garden walk on")
+	near(mid[2].x, walk.x, "its nearest point first")
+	eq(JeongjaRoute.path(route, SG, door, { x = route[first - 1].x, y = route[first - 1].y, z = SG.Z }), nil,
+		"off the plinth both ways: pathfinding")
+	eq(JeongjaRoute.path(route, SG, cushion, { x = pv.c[1], y = pv.c[2], z = SG.Z + pv.maru_z }), nil,
+		"on the plinth both ways: pathfinding")
+end)
+
 test("the route is read-only", function()
 	assert(not pcall(function()
 		(route :: any)[1] = nil

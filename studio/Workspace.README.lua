@@ -978,6 +978,8 @@ Colour            No painted accent colours. Colour comes only from fire,
                   accents; the user, brief 23 answer 9), through
                   Kit.Celeb.SignalRed. The photocards' art keeps its own
                   colours (Kit.Celeb.CardStyles; brief 23 answer 10).
+                  SealRed (the user, brief 21 item 18) is another, on the
+                  calligraphy scrolls' seals only.
 Palette (FROZEN since kit lock: changing Kit.Palette or Kit.Finish needs the
 user's approval; built-in Material, Color3 RGB):
   Warm stone floor   Limestone      214,204,186  8 x 8 tiles, 0.1 joints, +/-3
@@ -1041,6 +1043,8 @@ user's approval; built-in Material, Color3 RGB):
   Oatmeal linen      Fabric         196,182,156  main-floor upholstery
   Celadon            SmoothPlastic  150,178,158  Reflectance 0.15: celadon
                                                 vases and small ceramics
+  Seal red           SmoothPlastic  178, 40, 30  the calligraphy scrolls'
+                                                seals (낙관) only
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
 LiftHallStone (BlackStone) wainscot under LiftHallWalnut slats on the walls and
 the ceiling, graphite lift doors, a LiftHallFloor floor (the Stone colour in
@@ -2752,14 +2756,20 @@ like ECLIPSE LIFE's, not building geometry.
         197), half an aisle inside the strip's south end; each a plan
         walk target). ServerScriptService.DalbitBars.Bars lays a
         delivered tray for any tablet place's key (bars, cart, jeongja)
-        at its seat (the tray's seat, else the owner's SeatPart): a
-        glass per drink with a bottle per GlassesPerBottle, a plate, a
-        stew's pot, TableItems entries under Workspace.DalbitFood/Tables
-        /<key> naming their seat, on the top in front of the seat (a
-        downward cast past non-colliding parts and bodies: the highest
-        surface above the seat's top within a table's depth), else
-        beside the place's tablet; an NPC party's tray (no seat) is not
-        laid. The DALBIT CHAMPAGNE TOWER (ECLIPSE only) stands on its VIP
+        at its seat (the tray's seat, else the owner's SeatPart): the
+        pieces of builder2's FoodRules.layPieces (the grill tables'
+        rule; an item with no rule warned), TableItems entries with a
+        Seed under Workspace.DalbitFood/Tables/<key> (a folder with no
+        Centre, so each entry is judged near or far by its own Pivot)
+        naming their seat, spaced by FoodModels.footprint on the top in
+        front of the seat (a downward cast past non-colliding parts and
+        bodies: the highest surface above the seat's top within a
+        table's depth); with no top there, on the nearest top within
+        Kit.Food.Eat.Reach (the seat's own Model is no top); else
+        beside the place's tablet, a group with no tablet (Tablet
+        false) at its place's first key with one (Cart_Garden and
+        Cart_Lounge at Cart_1's, GlassBar_Lounge at GlassBar_1's); an
+        NPC party's tray (no seat) is not laid. The DALBIT CHAMPAGNE TOWER (ECLIPSE only) stands on its VIP
         booth's table (the TowerAt Attachment): thirty coupes in four
         square tiers on a black tray with a brass rim (BarModels), with
         a POUR prompt its orderer alone sees (ReplicatedStorage
@@ -4264,11 +4274,12 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
 Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 SVC_LIFT, its own bank (Lifts.banks: its own dispatch and
-                call panels, no 6a tickets) on Service.Floors, 150, 151
-                and 181. Its doors: ServiceLiftDoor on 150's north face
-                and on 151's and 181's west (Core.floor: unlocked, not
-                structural, on a stainless sill through the wall, in a
-                stainless casing; locked cladding on G), and the
+                call panels, no party tickets, only rider tickets: 6a
+                tickets, below) on Service.Floors, 150, 151 and 181. Its
+                doors: ServiceLiftDoor on 150's north face and on 151's
+                and 181's west (Core.floor: unlocked, not structural, on a
+                stainless sill through the wall, in a stainless casing;
+                locked cladding on G), and the
                 car's stainless gate in each door wall; both rise into the
                 wall over the door (no room beside them to slide). Inside: a
                 ribbed floor, a bumper rail, a caged light, a stainless panel
@@ -4307,10 +4318,20 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 every NPC hold on its car at once (Dispatch.overrule), so
                 a player never waits on NPCs. Every wait honours its
                 timeout. Staff never use the passenger lifts.
+                A rider ticket (6b2's server riding to 181 with the tray):
+                Lifts.depart(floor, n, timeout, to, Service.Bank), floor
+                and to both service floors, a call on the service bank
+                toward to and the same ticket (holding, aboard, inDoor,
+                release, gone, close, landed, exits), its spots behind
+                the car's door at floor and its exits in front of the
+                door at to, each floor's own face (Lifts.serviceDoors).
+                The trays ride the same car meanwhile; assignedCar never
+                answers for it.
 Gates           The offline tests (studio/lifts/tests/run.luau,
                 lifts.luau, hud.luau, rumble.luau, service.luau;
                 liftbuild.py and runtime.py: the lifts built and run on
-                the build mock, the service round trip and LiftClient's
+                the build mock, the service round trip, a rider ticket
+                on the service car with a tray, and LiftClient's
                 service doors, HUD floors, numbers, call LEDs and pulse). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
@@ -4538,8 +4559,15 @@ Service pad     The service lift's 181 stop (6b2, decision 27): a paved
 Jeongja route   The tray server's way to the tea table (decision 27):
                 SkyGardenPlan.JEONGJA_ROUTE, read through the pure module
                 ServerStorage.DalbitContext.JeongjaRoute (route, leg, legs,
-                firstScripted, planZ; legs back are the legs in, as
-                B2B.leg). Navmesh legs: the service door's front, the deck
+                firstScripted, planZ, path; legs back are the legs in, as
+                B2B.leg). ServerScriptService.DalbitBars.Bars gives it as
+                FoodBus.setRoute(Kit.Lifts.GARDEN): a server's walk on 181
+                from off the pavilion's plinth to on it (the ride-along
+                server from the landing to Jeongja_1) follows
+                JeongjaRoute.path (from, the route from its nearest navmesh
+                point, then the walk's goal; the way back reversed) as
+                NpcWalk waypoints, every leg a straight walk; any other
+                walk there is pathfinding's. Navmesh legs: the service door's front, the deck
                 by the door and at the garden walk, the garden walk at the
                 axis, the pool landing. Scripted point to point (no walk
                 crosses the water, and the west floor cushion fills the
@@ -5003,10 +5031,23 @@ Detail       The server holds a table's setting and food as data: TableItems
              piece, no cutlery); a near grill piece gets its meat on the
              slab. A held glass or bottle is a server copy in the hand.
 Setting      While a grill table is sat its empty setting (TableSetting
-             chunks, the trench's SettingOf parts) is hidden, never
-             destroyed, the number plate kept, and the live setting is laid
-             (Setting; builder1's A5) under Workspace.DalbitFood/Settings/
-             <key>. Setting.spot places every delivered item.
+             chunks; the trench's and the west soban's SettingOf parts) is
+             hidden, never destroyed, the number plate kept, and the live
+             setting is laid (Setting, Kit.Food.Setting) as TableItems
+             entries under Workspace.DalbitFood/Settings/<key>: at each
+             diner's seat a Plate where the empty setting had one, the
+             Utensils on the right toward the grill, the place glass (a
+             SojuGlass) and the dipping Dish on the left; once a table, the
+             centre nearest the grill: the ToolRest (tongs and scissors), 6
+             Banchan (3 at a 2-top; 3 per 2 stools at the trench) and the
+             lettuce Basket. A piece goes where its circle clears the grill's
+             rim and every piece laid (SettingLayout), on the top (the field
+             and the border band 0.04 under it), else to its other side, else
+             it is left out. Setting.spot gives each delivered item the
+             nearest free spot, a ring past the rim when none is free. The
+             clients build the Utensils, Dish, ToolRest and Basket through
+             SettingRecipes (SettingModels); a diner's 6c flair (FlairId)
+             takes the place of the house piece.
 Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              prompt or the panel opens MENU (MenuPanel, through HudText).
              An order goes to the kitchen as tickets (studio/npc/Kitchen):
@@ -5015,15 +5056,29 @@ Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              a runner loads it on 151, a lower server unloads it on 150; a
              ride timer stands in when no car reports). A player's ticket is
              always ahead of the NPCs'. The panel lists the table's open
-             orders (SENT, COOKING, CHEF'S PLATE, ON ITS WAY).
+             orders (SENT; then POURING, PREPARING or COOKING, the slowest
+             item's step; CHEF'S PLATE; ON ITS WAY). Open items (ordered,
+             not yet delivered) are capped at 24 a player and 24 a seated
+             diner a table (MaxOpenPerPlayer, MaxOpenPerDiner); the order
+             row shows YOU and TABLE against them, and ORDER says why it
+             is held (WAIT FOR DELIVERY, TABLE FULL).
 House        Service (one job queue) carries Order, Bill, Visit, Cook,
              Plate, Lift and Carry; a party orders as it sits and is Served
              when its last tray lands. At server start a party already
              mid-stay has its meal on the table at once. Staff acting in
-             place carry NpcBusy, a tray in hand NpcCarry (for the walking
-             manners). NPCs play the food one-shots (tongs, scissors, ssam,
-             the first-bite nod, tray set-down, check, lift load and
-             unload).
+             place carry NpcBusy, a server walking a tray to a table or the
+             lift NpcCarry (for the walking manners). NPCs play the food
+             one-shots (tongs, scissors, ssam, the first-bite nod, tray
+             set-down, check, lift load and unload). A ride-along floor
+             (Kit.Food.Kitchen.LiftRide { Seconds, RideAlong }: the Sky
+             Garden's, where the service car stops at 181) has a main-floor
+             server (RideZone, DiningSouth) load the tray, ride the service
+             car up with it (a Lifts.depart rider ticket on the service
+             bank; set onto the landing when no car takes it), carry it to
+             the table, and ride back to its post. FoodBus.setRoute(floor,
+             fn) gives a floor's walks scripted waypoints (the jeongja's).
+             A seat in no seat group orders as a one-seat table whose area
+             is its place.
 Eating       Seated, a click picks up food with chopsticks, a glass or a
              bottle (FoodClient; Eat on the server owns HeldItem, HeldKind,
              SipAt and the welded Held model); each click bites or sips; a
