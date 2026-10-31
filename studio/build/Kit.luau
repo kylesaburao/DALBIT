@@ -225,18 +225,21 @@ Kit.LightColorBlue = rgb(24, 64, 255)
 
 -- The house UI kit (docs/ops/rules.md "Screen UI"): every screen UI and every digital display draws its look from
 -- these values: black glass, cool-white LED type, flush glass buttons with thin rings, the active option lit. Colours
--- are palette entries' own; a dim or resting state is the same colour at a transparency. Each UI's sizes and spacing
--- stay in its own Kit block. ServerScriptService.DalbitDisplay.Display publishes every entry as an attribute of
+-- are palette entries' own; a dim or resting state is the same colour at a transparency. Every screen UI's spacing,
+-- text sizes and scale are the spacing system below (one Unit and the sizes derived from it); a UI's own Kit block
+-- keeps only what is its alone (its columns, its shares of the screen, its timings). Every screen text takes one of
+-- the text roles below, through ReplicatedStorage.DalbitPlayer.HudText (studio/player/client/HudText.luau), which
+-- also sets every word in LabelFont and in capitals. ServerScriptService.DalbitDisplay.Display publishes every entry as an attribute of
 -- ReplicatedStorage.DalbitDisplay (a Configuration), so every value here is a Color3, a number or a string; a client
 -- rebuilds a font as Font.new(family, Enum.FontWeight[weight]).
 Kit.Display = {
 	Led = Kit.Palette.LedWhite[2],        -- the LED colour of text, digits, arrows and lit rings: the user's cool white
 	LedDim = 0.5,                         -- transparency over Led of unlit text (a button at rest): reads as off beside
 	                                      -- a lit one and stays legible on the glass
-	Font = "rbxasset://fonts/families/PressStart2P.json", -- digits and the arrow: Press Start 2P (Enum.Font.Arcade's
-	                                      -- family), square dots on one grid, so digits read as a dot-matrix LED and
-	                                      -- the dot-drawn Arrow shares their look; Latin only, so words that need
-	                                      -- Hangul go in LabelFont
+	Font = "rbxasset://fonts/families/PressStart2P.json", -- the 3D displays' digits and arrow only (never screen UI):
+	                                      -- Press Start 2P (Enum.Font.Arcade's family), square dots on one grid, so
+	                                      -- digits read as a dot-matrix LED and the dot-drawn Arrow shares their look;
+	                                      -- Latin only, so words that need Hangul go in LabelFont
 	FontWeight = "Regular",               -- Press Start 2P's one weight
 	LabelFont = "rbxasset://fonts/families/GothamSSm.json", -- words and headings: the family of the house's sign
 	                                      -- type (Kit.Detail.SIGN_FONT, Enum.Font.GothamMedium), clean beside the dots;
@@ -253,17 +256,20 @@ Kit.Display = {
 	RingLit = Kit.Palette.LedWhite[2],    -- the lit ring of the selected, queued or active option: full Led
 	RingWidth = 2,                        -- px of a GUI ring and of a panel's edge: a thin line that still reads lit
 	                                      -- on a phone
-	-- The arrow, drawn in dots: rows top to bottom, comma-separated, "#" a lit dot (Led) and "." none, pointing up;
-	-- the down arrow is the same rows bottom to top. Each dot is square, the arrow's height over its rows.
+	-- The 3D displays' arrow (the lifts' landing and car displays, SurfaceGuis), drawn in dots: rows top to bottom,
+	-- comma-separated, "#" a lit dot (Led) and "." none, pointing up; the down arrow is the same rows bottom to top.
+	-- Each dot is square, the arrow's height over its rows. Screen UI draws no dots: its glyphs are rounded bars
+	-- (GlyphWeight below).
 	Arrow = "...#...,..###..,.#####.,#######,..###..,..###..,..###..",
-	-- The door symbols in the arrow's dots and rows, so they stand beside it: open, two triangles pointing out from a
-	-- centre bar; close, two pointing in to it
+	-- The 3D car panels' door symbols in the arrow's dots and rows, so they stand beside it: open, two triangles
+	-- pointing out from a centre bar; close, two pointing in to it
 	DoorOpen = "...#.#.#...,..##.#.##..,.###.#.###.,####.#.####,.###.#.###.,..##.#.##..,...#.#.#...",
 	DoorClose = "#....#....#,##...#...##,###..#..###,####.#.####,###..#..###,##...#...##,#....#....#",
-	ArrowPeriod = 1,                      -- seconds of one step cycle while moving: a calm march
+	ArrowPeriod = 1,                      -- seconds of one cycle while moving: the 3D arrow's march, the screen
+	                                      -- arrow's glide
 	-- The screen's right-edge discs in order (comma-separated), first the lowest: the settings gear (the user: at the
 	-- bottom of the column), DANCE (only in ECLIPSE), STAFF (staff only), the emote wheel, the photo mode. They stack
-	-- upward in ButtonSize + ButtonGap steps (Kit.ClubLife.Client's sizes) from one step under the right edge's middle,
+	-- upward in ButtonSize + ButtonGap steps (the spacing system's) from one step under the right edge's middle,
 	-- so in ECLIPSE the gear stands under DANCE and DANCE at the middle; a disc the player lacks or that is hidden
 	-- takes no place, so elsewhere the gear keeps that lowest spot and the rest close up over it. On a screen too short
 	-- for them under ScreenMargin they continue in a second column further in, from its top down.
@@ -281,6 +287,74 @@ Kit.Display.InvertFade = 0.25 -- seconds of the fade: quick enough to read as a 
 -- then starts again; the cycle runs on the server clock (workspace:GetServerTimeNow() % ArrowPeriod), so every arrow
 -- steps together. Still, it stands at the box's middle.
 Kit.Display.ArrowTravel = 2 / #string.split(Kit.Display.Arrow, ",")
+-- ArrowGlide: the screen arrow's slide each ArrowPeriod while moving, a share of its own height. It glides from
+-- ArrowGlide / 2 behind its resting place to ArrowGlide / 2 ahead in its direction, fading in over the first half of
+-- the cycle and out over the second (LiftGui.glide), on the server clock as the 3D march; still, it rests in place.
+Kit.Display.ArrowGlide = 0.5
+
+-- The spacing system: every screen UI's spacing and box sizes are whole multiples of Unit, px at ReferenceHeight (the
+-- viewport height they are drawn for); each UI scales them together by its UIScale, the viewport's height over
+-- ReferenceHeight within MinScale..MaxScale, so every gap keeps its ratio to every other on every screen. Text sizes
+-- and hairlines (RingWidth) are not on the grid; a measured width (a chip's longest label) rounds up to Unit.
+do
+	local D = Kit.Display
+	D.ReferenceHeight = 720   -- px of viewport height the sizes are drawn for
+	D.MinScale = 0.7          -- the UIScale's clamp: compact on a phone, never cramped
+	D.MaxScale = 1.4          -- and not huge on a 4K screen
+	D.Unit = 4                -- the base step
+	local U = D.Unit
+	D.ScreenMargin = 4 * U    -- from the screen's edges (and the topbar's inset) to any HUD: a panel, a disc
+	D.ButtonSize = 16 * U     -- an edge disc's diameter: a comfortable thumb target
+	D.ButtonGap = 4 * U       -- between edge discs, and between a disc and the panel it opens: ScreenMargin's
+	D.PanelPadding = 5 * U    -- inside a panel on every side: a step more than ScreenMargin, so nothing crowds its
+	                          -- edge line
+	D.SectionGap = 4 * U      -- between a panel's sections (its heading, its groups of buttons)
+	D.RowGap = 2 * U          -- between buttons in a row and between the rows of a section
+	D.ChipHeight = 9 * U      -- every button and chip: a usable touch target
+	D.ChipPaddingX = 3 * U    -- a button's text inset from its sides; chips are sized from their longest label
+	D.LabelHeight = 4 * U     -- a heading row: one line of LabelTextSize
+	D.SliderHitHeight = 8 * U -- a slider's touch area; its rail sits across it
+	D.KnobSize = 5 * U        -- a slider knob's diameter
+	D.CornerRadius = 3 * U    -- a panel's corners; buttons, chips and discs are fully round
+	D.GlyphWeight = U         -- a drawn glyph's bar (the lift HUD's arrow and door symbols, the settings gear): round
+	                          -- ended, as thick as one step
+	-- the text sizes, px at ReferenceHeight
+	D.ChipTextSize = 14       -- a button's or chip's label: "HANDS-UP WAVE" fits one dance chip
+	D.LabelTextSize = 12      -- headings, readouts and the edge discs' labels
+	D.TitleTextSize = 2 * D.ChipTextSize -- a panel's one large figure (the lift HUD's current floor)
+end
+-- The spacing system's names (a list, so not in Kit.Display, which stays flat): the Kit blocks a client reads
+-- instead of ReplicatedStorage.DalbitDisplay (the dance HUD's, the sky panel's, the settings', the emote wheel's) copy
+-- them (Kit.displaySpacing). DisplayGrid: those on the grid, each a whole multiple of Unit.
+Kit.DisplaySpacing = {
+	"ReferenceHeight", "MinScale", "MaxScale", "Unit", "ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding",
+	"SectionGap", "RowGap", "ChipHeight", "ChipPaddingX", "LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius",
+	"GlyphWeight", "ChipTextSize", "LabelTextSize", "TitleTextSize",
+}
+Kit.DisplayGrid = {
+	"ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding", "SectionGap", "RowGap", "ChipHeight", "ChipPaddingX",
+	"LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius", "GlyphWeight",
+}
+-- copies the spacing system into a client's Kit block `t`; returns t
+function Kit.displaySpacing(t)
+	for _, name in Kit.DisplaySpacing do
+		t[name] = Kit.Display[name]
+	end
+	return t
+end
+-- The text roles: every screen text takes one, as a colour and a TextTransparency (HudText reads Text<Role> and
+-- Text<Role>Transparency), and a change of state switches its role. Primary: lit or active (a selected chip, a value,
+-- a title); Secondary: at rest (a button not selected, a quieter heading); Disabled: not available yet; Inverted: ink
+-- on a lit field (InvertField).
+do
+	local D = Kit.Display
+	D.TextPrimary, D.TextPrimaryTransparency = D.Led, 0
+	D.TextSecondary, D.TextSecondaryTransparency = D.Led, D.LedDim
+	D.TextDisabled = D.Led
+	D.TextDisabledTransparency = 0.8 -- past RingTransparency: dimmer than a ring at rest, still legible as a word
+	D.TextInverted, D.TextInvertedTransparency = D.InvertInk, 0
+	D.TextRoles = "Primary,Secondary,Disabled,Inverted"
+end
 
 -- Light fixtures, one entry per type: the light's class and its properties (brightness,
 -- range in studs, angle in degrees). Kit.light builds one, named by its type, in
@@ -4989,38 +5063,21 @@ Kit.ClubLife = {
 		ShakeSliderDefault = 1, -- the shake as tuned above; also ClubShake's value while ClubShakeScale is unset
 		CheckInterval = 0.25, -- seconds between the in-club checks: the HUD follows within a quarter second
 		DisplayOrder = 5,     -- above the default GUIs, under the core UI
-		ReferenceHeight = 720, -- the viewport height the pixel sizes below are drawn for
-		MinScale = 0.7,       -- the UIScale's clamp: compact on phones, not huge on 4K
-		MaxScale = 1.4,
-		-- the HUD's spacing: an 8-px grid with 4-px fine steps, all px at ReferenceHeight
-		Grid = 4,             -- the fine step: every spacing and box size below (not text or hairlines) is a multiple of it; measured chip widths round up to it
-		ScreenMargin = 16,    -- from the screen's right edge to the edge discs (the dance disc among them)
-		ButtonSize = 64,      -- an edge disc's diameter: a comfortable thumb target
-		ButtonGap = 16,       -- between the disc and the panel that opens beside it
-		PanelPadding = 20,    -- inside the panel on every side, so nothing crowds its hairline
-		SectionGap = 16,      -- between the panel's sections (header, moves, DANCE/STOP, SPEED, SHAKE); an LED rule at the middle of some
-		RowGap = 8,           -- between chips in the move grid and between rows inside a section
 		MoveColumns = 2,      -- the move grid's columns: two chips fit the panel's width
-		ChipHeight = 36,      -- every chip, DANCE and STOP: a usable touch target
-		ChipPaddingX = 12,    -- at least this each side of a chip's text; the chips are sized from the longest move name
-		ChipTextSize = 14,    -- the chips' uppercase names: "HANDS-UP WAVE" fits one line
-		LabelTextSize = 12,   -- the letter-spaced headings, slider values, the disc's DANCE and the not-uploaded hint
-		LabelHeight = 16,     -- a heading row: one line of LabelTextSize
-		KnobSize = 20,        -- the slider knob's diameter; the rail is inset by its radius so it never overhangs
-		SliderHitHeight = 32, -- the slider's touch area; the rail drawn across it stays a hairline
 		StrokeThickness = 1,  -- the LED hairlines
-		CornerRadius = 12,    -- the panel's corners (round forms are ECLIPSE's own)
 		PanelTransparency = 0.25,     -- the panel's near-black glass
 		HairlineTransparency = 0.55,  -- a resting LED hairline
-		DisabledTransparency = 0.8,   -- a move not uploaded yet: dimmer than a resting hairline
 		ActiveFillTransparency = 0.8, -- the faint violet fill of the playing move
 		FadeTime = 0.15,      -- seconds; ECLIPSE's UI motion stays under 0.2 s
-		Tracking = " ",       -- put between a heading's letters (Roblox text has no letter spacing)
 		PanelColor = Kit.Palette.Black[2],    -- ECLIPSE's matte black
-		LedColor = Kit.Palette.LedWhite[2],   -- the club's LED lines: hairlines and text
+		LedColor = Kit.Palette.LedWhite[2],   -- the club's LED lines (hairlines); its text takes Kit.Display's roles
 		AccentColor = Kit.Palette.UvViolet[2], -- the one accent: the active state only
 	},
 }
+-- the dance HUD's spacing, text sizes and scale: the house spacing system's (Kit.Display); a move not uploaded yet
+-- dims its ring to the Disabled text role's transparency, as its label
+Kit.displaySpacing(Kit.ClubLife.Client)
+Kit.ClubLife.Client.DisabledTransparency = Kit.Display.TextDisabledTransparency
 -- the event-only dancers while Event is true: as many again as the club's own, a full floor
 Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
 -- the VIP floor's extent: b3's lit dance inlay (Plan.CLUB_VIP_DANCE), its spots the inlay's tile centres
@@ -5056,15 +5113,11 @@ Kit.Atmosphere.Panel.EdgeDance = Kit.ClubLife.Client.EdgeName
 Kit.Atmosphere.Panel.DanceShown = Kit.ClubLife.Client.ShownAttribute
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
 Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
--- the sky panel's spacing and scale (published on SkySync's Panel): the dance HUD's, as its disc stands in the same
--- edge column and its panel opens the same way; its look is the house UI kit's (Kit.Display)
-for _, name in {
-	"Grid", "ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding", "SectionGap", "RowGap", "ChipHeight",
-	"ChipPaddingX", "ChipTextSize", "LabelTextSize", "LabelHeight", "CornerRadius", "FadeTime", "Tracking",
-	"DisplayOrder", "ReferenceHeight", "MinScale", "MaxScale",
-} do
-	Kit.Atmosphere.Panel[name] = Kit.ClubLife.Client[name]
-end
+-- the sky panel's spacing and scale (published on SkySync's Panel): the house spacing system's (Kit.Display); its
+-- fade and draw order the dance HUD's, as its disc stands in the same edge column and its panel opens the same way
+Kit.displaySpacing(Kit.Atmosphere.Panel)
+Kit.Atmosphere.Panel.FadeTime = Kit.ClubLife.Client.FadeTime
+Kit.Atmosphere.Panel.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
 -- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track ECLIPSE plays (its Kit.Sound.Playlists list
 -- and its Kit.Sound.Party list), by its Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
 -- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst. Each is
@@ -5144,13 +5197,7 @@ Kit.Emotes = {
 	-- the button's place on the right edge is Kit.Display.EdgeButtons': its position among the discs this player has
 	-- (EdgeSlot), in steps of ButtonSize + ButtonGap up the column
 	StaffAttribute = Kit.Atmosphere.Staff.attribute, -- the Player attribute that is true for staff: they have the staff disc
-	-- the button's spacing and the viewport scaling are the dance HUD's own (Kit.ClubLife.Client), one source
-	ScreenMargin = Kit.ClubLife.Client.ScreenMargin,
-	ButtonSize = Kit.ClubLife.Client.ButtonSize,
-	ButtonGap = Kit.ClubLife.Client.ButtonGap,
-	ReferenceHeight = Kit.ClubLife.Client.ReferenceHeight,
-	MinScale = Kit.ClubLife.Client.MinScale,
-	MaxScale = Kit.ClubLife.Client.MaxScale,
+	-- the button's spacing and the viewport scaling are the house spacing system's (Kit.Display, copied in below)
 	DisplayOrder = Kit.ClubLife.Client.DisplayOrder,
 	-- the wheel: a round glass disc, centred, WheelHeight of the usable screen's height across; the slices stand on a
 	-- ring round the hub, as shares of the disc's diameter. A pointer picks the slice by its angle, from the hub's edge
@@ -5200,6 +5247,8 @@ Kit.Emotes = {
 		{ group = "Classic", name = "Dance 3", emote = "dance3", loop = true },
 	},
 }
+-- the emote button's spacing and the viewport scaling: the house spacing system's (Kit.Display)
+Kit.displaySpacing(Kit.Emotes)
 
 -- ECLIPSE's VIP dance inlay (Plan.CLUB_VIP_DANCE; Build.Club.vipDanceFloor builds it, the VIP dance block at the end of
 -- Build.ClubRig pulses it): lit tiles flush in the VIP ledge's top, a dancer's spot on each
@@ -5907,15 +5956,10 @@ do
 	end
 	C.Sliders = table.concat(S.Sliders, ",")
 	C.Toggles = table.concat(S.Toggles, ",")
-	-- the house HUDs' spacing and scale (the dance HUD's, Kit.ClubLife.Client): every HUD sits on one grid, scales by
-	-- the viewport's height together and fades alike
-	for _, name in {
-		"ReferenceHeight", "MinScale", "MaxScale", "ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding",
-		"SectionGap", "RowGap", "ChipHeight", "ChipPaddingX", "ChipTextSize", "LabelTextSize", "LabelHeight",
-		"SliderHitHeight", "CornerRadius", "FadeTime", "Tracking", "DisplayOrder",
-	} do
-		C[name] = Kit.ClubLife.Client[name]
-	end
+	-- the house spacing system (Kit.Display): every HUD sits on one grid and scales by the viewport's height
+	-- together; it fades and draws in order as the dance HUD
+	Kit.displaySpacing(C)
+	C.FadeTime, C.DisplayOrder = Kit.ClubLife.Client.FadeTime, Kit.ClubLife.Client.DisplayOrder
 	-- the assets each group plays by name (the rest are DefaultGroup): the playlists' tracks are Music; Effects are the
 	-- grills' sizzle, the kitchen's bustle, the lobby's lift ding, the doors, and the cars' hum and chime. There are no
 	-- UI sounds.
