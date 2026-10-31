@@ -5470,7 +5470,7 @@ assert(Kit.Sound.Playlists[Kit.ClubLife.SoundZone], "Kit.ClubLife.SoundZone: not
 -- beside the primary for a short stint. The schedule is ServerScriptService.DalbitClub.B2B's (pure); ClubLife runs it.
 Kit.ClubLife.B2B = {
 	Djs = 3,                  -- the booth's DJs while the event is on (the user's 3): Hina and Djs - 1 B2B looks
-	PhraseBeats = 32,         -- a phrase: 8 bars of 4/4, the unit club tracks are built and mixed in
+	PhraseBeats = Kit.ClubLife.PhraseBeats, -- a phrase, the unit club tracks are built and mixed in
 	HandoverPhrases = 2,      -- the primary hands over every second phrase (the user's answer), or at a track change
 	TempoRange = { 100, 200 }, -- BPM: one octave (so a cue map's drop spacing folds to one tempo) holding every club
 	                          -- tempo the club plays; every Kit.ClubLife.Tempo is in it (asserted there)
