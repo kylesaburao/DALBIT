@@ -29,6 +29,8 @@
 --          Kitchen.claimPlate on FoodBus.kitchen (the live Kitchen), its claim's finish Service.finish(k.q, ticket.job)
 --          and unclaim Kitchen.unclaim(k, ticket), each skipped once FoodBus.kitchen is another (a new Building
 --          dropped the ticket); nil where any of them is absent or fails, so the chef finds no plate and nods
+--   guestSet: the club's guest set (56, 72), ServerScriptService.DalbitClub.GuestSet's start and stop, found on each
+--          call; nothing where it is absent or fails
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -181,6 +183,26 @@ local kitchen = {
 	end,
 }
 
+-- the club's GuestSet (ClubLife's), found on each call
+local function clubGuest(name: string)
+	return function(...)
+		local club = ServerScriptService:FindFirstChild("DalbitClub")
+		local module = club and club:FindFirstChild("GuestSet")
+		if not module then
+			return nil
+		end
+		local ok, res = pcall(function(...)
+			return require(module)[name](...)
+		end, ...)
+		if not ok then
+			warn("Celeb: the guest set: " .. tostring(res))
+			return nil
+		end
+		return res
+	end
+end
+local guestSet = { start = clubGuest("start"), stop = clubGuest("stop") }
+
 -- the star prompts' presses go to the runtime made below
 local Celeb
 local prompts = CelebPrompts.new(C, function(player, starId, action)
@@ -200,6 +222,7 @@ Celeb = CelebRuntime.new({
 	held = held,
 	prompts = prompts,
 	kitchen = kitchen,
+	guestSet = guestSet,
 })
 
 return Celeb

@@ -15,8 +15,11 @@
 --                                 -- open false takes them off), kitchen { claim(key, taker, now) -> claim or nil }
 --                                 -- (builder2's Kitchen.claimPlate, 6b2 interfaces 13: a claim { seconds (the
 --                                 -- ticket's plate seconds), finish() (Service.finish), unclaim() }; without it no
---                                 -- star goes into the kitchen) and now() (seconds, the kitchen's clock too; os.clock
---                                 -- where absent)
+--                                 -- star goes into the kitchen), now() (seconds, the kitchen's clock too; os.clock
+--                                 -- where absent) and guestSet { start(look, star, opts), stop(star) } (the club's
+--                                 -- GuestSet, 56 and 72: a star with a guestSet asks for its ECLIPSE set as its visit
+--                                 -- comes in, opts.model its body, opts.rail its rail group's members in the house;
+--                                 -- stopped when the visit is sent home or gone)
 -- A runtime R:
 --   R.visit(key)                  -- the STAFF row (70): key a star's id, a group's key or cfg.Random: "Start" (a visit
 --                                 -- waits to come in), "Home" (it was in or waiting: sent home), "Full" (Overlap
@@ -145,6 +148,42 @@ function CelebRuntime.new(deps)
 		return nil
 	end
 
+	-- the guest set (56, 72) through deps.guestSet: each of the visit's stars with a guestSet asks for it, the club
+	-- playing it once that star's body (handle.stars()) is in the club; the rail group's members (guestSet.rail) in the
+	-- house and not sent home are its rail
+	local function guestSet(v, handle, on: boolean)
+		for _, id in v.stars do
+			local star = cfg.Stars[id]
+			local set = deps.guestSet and star and star.guestSet
+			if set and not on then
+				deps.guestSet.stop(id)
+			elseif set then
+				deps.guestSet.start(star.look, id, {
+					model = function()
+						for _, s in handle.stars() do
+							if s.id == id then
+								return s.model
+							end
+						end
+						return nil
+					end,
+					rail = function()
+						local out = {}
+						for _, w in visits do
+							for _, sid in (if w.handle and not w.home then w.stars else {}) do
+								local s = cfg.Stars[sid]
+								if s and s.group == set.rail then
+									table.insert(out, { star = sid, look = s.look })
+								end
+							end
+						end
+						return out
+					end,
+				})
+			end
+		end
+	end
+
 	function R.sendHome(key: string): boolean
 		local any = false
 		for i = #visits, 1, -1 do
@@ -152,6 +191,7 @@ function CelebRuntime.new(deps)
 			if v.act == key or table.find(v.stars, key) then
 				v.home = true
 				any = true
+				guestSet(v, v.handle, false)
 				if not v.handle then
 					table.remove(visits, i)
 				end
@@ -201,6 +241,7 @@ function CelebRuntime.new(deps)
 
 	function R.entered(v, handle)
 		v.handle = handle
+		guestSet(v, handle, true)
 	end
 
 	-- the chef's trip over where it is: a claimed plate given back to the pass
@@ -214,6 +255,7 @@ function CelebRuntime.new(deps)
 	end
 
 	function R.gone(v)
+		guestSet(v, v.handle, false)
 		local i = table.find(visits, v)
 		if i then
 			table.remove(visits, i)

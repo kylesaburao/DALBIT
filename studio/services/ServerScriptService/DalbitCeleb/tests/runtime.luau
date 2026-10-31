@@ -106,6 +106,7 @@ local function runtime(opts)
 				offered[model] = { star = starId, seated = o.seated, open = o.open }
 			end,
 		},
+		guestSet = opts.guestSet,
 	})
 	return R, events, toasts, clock, offered
 end
@@ -504,6 +505,48 @@ test("seating: the whole UNBROKEN sits its members and managers at a room's two 
 	local few = runtime()
 	few.visit("hexa")
 	eq(few.waiting()[1].seating, nil, "a solo star: one table")
+end)
+
+-- ---------------------------------------------------------------- the guest set (56, 72)
+test("guestSet: HEXA's visit asks the club for its set as it comes in, with its body and UNBROKEN's members as the rail;"
+	.. " stopped when sent home and when gone", function()
+	local calls = {}
+	local stub = {
+		start = function(look, star, o)
+			table.insert(calls, { "start", look, star, o })
+		end,
+		stop = function(star)
+			table.insert(calls, { "stop", star })
+		end,
+	}
+	local R = runtime({ guestSet = stub })
+	eq(R.visit("UNBROKEN"), "Start", "UNBROKEN's chip")
+	eq(R.visit("hexa"), "Start", "HEXA's chip")
+	local w = R.waiting()
+	local group, hexa = w[1], w[2]
+	eq(#calls, 0, "nothing asked while waiting")
+	R.entered(group, handle({ stars = group.stars }))
+	eq(#calls, 0, "UNBROKEN has no guest set of its own")
+	R.entered(hexa, handle({ stars = { "hexa" } }))
+	eq(#calls, 1, "one ask for HEXA")
+	local c = calls[1]
+	eq(c[1], "start", "a start")
+	eq(c[2], C.Stars.hexa.look, "HEXA's look key")
+	eq(c[3], "hexa", "HEXA's star key")
+	eq(c[4].model(), "Model:hexa", "its body from the house's handle")
+	local rail = c[4].rail()
+	eq(#rail, #group.stars, "every UNBROKEN member in the house on the rail")
+	for i, m in rail do
+		eq(C.Stars[m.star].group, C.Stars.hexa.guestSet.rail, "rail member " .. i .. " of the rail group")
+		eq(m.look, C.Stars[m.star].look, "rail member " .. i .. "'s look key")
+	end
+	R.sendHome("UNBROKEN")
+	eq(#c[4].rail(), 0, "a group sent home leaves the rail")
+	eq(#calls, 1, "sending UNBROKEN home stops nothing")
+	R.sendHome("hexa")
+	eq(calls[2][1] .. ":" .. calls[2][2], "stop:hexa", "HEXA sent home: its set stopped")
+	R.gone(hexa)
+	eq(calls[3][1] .. ":" .. calls[3][2], "stop:hexa", "gone: stopped again (the club ignores a second stop)")
 end)
 
 -- ---------------------------------------------------------------- totals
