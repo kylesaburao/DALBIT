@@ -4,8 +4,9 @@
 -- its Hold and fades out over Fade. A player who joins while one is up sees it for the time it has left; a new message
 -- replaces the one shown.
 -- Look: the house UI kit's (ReplicatedStorage.DalbitDisplay, Kit.Display): a black-glass pill with a lit LED ring
--- (RingLit, RingWidth: a live message) and its words in the label font, in full Led, centred, wrapping onto more lines past
--- MaxWidth of the screen. Its sizes are px at ReferenceHeight under a UIScale by the viewport's height, the panel's,
+-- (RingLit, RingWidth: a live message) and its words through HudText (studio/player/client/HudText.luau): in the
+-- label font, in the Primary role, in the staff's own case, centred, wrapping onto more lines past MaxWidth of the
+-- screen. Its sizes are px at ReferenceHeight under a UIScale by the viewport's height, the panel's,
 -- from SkySync's Banner Configuration (Kit.Atmosphere.Banner); Top px under the core UI's top bar. It takes no input.
 -- The GUI is built in code (ResetOnSpawn false). Script (RunContext Client) at ReplicatedStorage.DalbitSky.Banner.
 -- Mirror of studio/sky/client/Banner.client.luau in the project folder.
@@ -16,6 +17,7 @@ local TweenService = game:GetService("TweenService")
 local sync = ReplicatedStorage:WaitForChild("SkySync")
 local values = sync:WaitForChild("Banner")
 local look = ReplicatedStorage:WaitForChild("DalbitDisplay")
+local HudText = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("HudText"))
 local function cfg(name: string): any
 	return values:GetAttribute(name)
 end
@@ -73,16 +75,12 @@ pad.PaddingLeft, pad.PaddingRight = UDim.new(0, cfg("PaddingX")), UDim.new(0, cf
 pad.PaddingTop, pad.PaddingBottom = UDim.new(0, cfg("PaddingY")), UDim.new(0, cfg("PaddingY"))
 pad.Parent = sheet
 
-local text = Instance.new("TextLabel")
-text.BackgroundTransparency = 1
+-- its words: what the staff typed, so in their own case (HudText.Keep.Typed), in the Primary role, at MessageTextSize
+local text = HudText.new("TextLabel", nil, { keep = HudText.Keep.Typed, size = "Message" })
 text.AutomaticSize = Enum.AutomaticSize.XY
 text.Size = UDim2.new()
-text.FontFace = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")])
-text.TextColor3 = kit("Led")
-text.TextSize = cfg("TextSize")
 text.TextWrapped = true
 text.TextXAlignment = Enum.TextXAlignment.Center
-text.Text = ""
 text.Parent = sheet
 local widest = Instance.new("UISizeConstraint")
 widest.Parent = text
@@ -114,7 +112,7 @@ local function show()
 	end
 	shown += 1
 	local my = shown
-	text.Text = words
+	HudText.text(text, words)
 	strip.Visible = true
 	TweenService:Create(strip, fade, { GroupTransparency = 0 }):Play()
 	task.delay(left, function()

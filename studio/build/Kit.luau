@@ -322,6 +322,8 @@ do
 	D.ChipTextSize = 14       -- a button's or chip's label: "HANDS-UP WAVE" fits one dance chip
 	D.LabelTextSize = 12      -- headings, readouts and the edge discs' labels
 	D.TitleTextSize = 2 * D.ChipTextSize -- a panel's one large figure (the lift HUD's current floor)
+	D.MessageTextSize = 18    -- a message read at a glance (the staff's announcement banner): between a chip's and a
+	                          -- title's
 end
 -- The spacing system's names (a list, so not in Kit.Display, which stays flat): the Kit blocks a client reads
 -- instead of ReplicatedStorage.DalbitDisplay (the dance HUD's, the sky panel's, the settings', the emote wheel's) copy
@@ -329,7 +331,7 @@ end
 Kit.DisplaySpacing = {
 	"ReferenceHeight", "MinScale", "MaxScale", "Unit", "ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding",
 	"SectionGap", "RowGap", "ChipHeight", "ChipPaddingX", "LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius",
-	"GlyphWeight", "ChipTextSize", "LabelTextSize", "TitleTextSize",
+	"GlyphWeight", "ChipTextSize", "LabelTextSize", "TitleTextSize", "MessageTextSize",
 }
 Kit.DisplayGrid = {
 	"ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding", "SectionGap", "RowGap", "ChipHeight", "ChipPaddingX",
@@ -1333,10 +1335,9 @@ Kit.Atmosphere.Banner = {
 	Max = 100,          -- characters at most: a sentence, two lines of the strip on a phone
 	Hold = 8,           -- seconds shown at full: time to read the longest at an unhurried pace
 	Fade = 1,           -- seconds it takes to fade in, and again to fade out after Hold
-	Top = 16,           -- px from the top of the screen under the core UI's top bar
-	TextSize = 18,      -- px of its words: larger than the panel's chips, read at a glance
-	PaddingX = 24,      -- px between its words and its ends
-	PaddingY = 12,      -- px above and below its words
+	Top = Kit.Display.ScreenMargin,     -- from the top of the screen under the core UI's top bar
+	PaddingX = 6 * Kit.Display.Unit,    -- between its words and its ends: a pill's round end and ChipPaddingX more
+	PaddingY = 3 * Kit.Display.Unit,    -- above and below its words
 	MaxWidth = 0.8,     -- its width at most, a share of the screen's: wraps onto a second line past that
 }
 -- The staff's event mode (phase 5q, brief 18 §1 item 3, §5 items 1 and 3): one button or /event. On, the server keeps
@@ -5903,20 +5904,21 @@ Kit.Settings = {
 		ChangeGap = 0.25,          -- seconds between a player's applied changes at least: the server holds a faster
 		                           -- one and applies the latest at the gap's end, and the panel sends no faster, so a
 		                           -- drag reaches the server in a few steps and always ends on its last value
-		Title = "Settings",        -- the panel's heading, in letter-spaced capitals
-		-- the gear on the disc, in Kit.Display's dots (Arrow's format): eight teeth round a hub with a hole
-		Gear = "....###....,.##.###.##.,.#########.,..#######..,####...####,####...####,####...####,"
-			.. "..#######..,.#########.,.##.###.##.,....###....",
-		GearShare = 0.5,           -- the gear's dots across, a share of the disc's diameter: clear of its ring
+		Title = "Settings",        -- the panel's heading (in capitals, as every screen word)
+		-- the gear on the disc, in round-ended bars GlyphWeight thick (SettingsRules.gear): a ring with GearTeeth
+		-- teeth round it, GearShare of the disc's diameter across, so it stands clear of the disc's ring
+		GearTeeth = 8,
+		GearShare = 0.5,
 		-- the gear disc's place on the right edge (Kit.Display.EdgeButtons, placed by EdgeSlot): EdgeSelf is its
 		-- name there; EdgeStaff the STAFF disc's (SkyPanel's), which only staff have (the player attribute
 		-- StaffAttribute, Kit.Atmosphere.Staff); the discs after the gear in the list don't move it
 		EdgeSelf = "Settings",
 		EdgeStaff = Kit.Atmosphere.Panel.EdgeName,
 		StaffAttribute = Kit.Atmosphere.Staff.attribute,
-		PanelWidth = 240,          -- px at ReferenceHeight: the panel's glass, a slider's comfortable throw on a phone
-		RailHeight = 12,           -- px of a slider's glass rail, its LED fill inside the ring: reads as a level, and
-		                           -- its touch area is the taller SliderHitHeight
+		PanelWidth = 60 * Kit.Display.Unit, -- the panel's glass (240 px at ReferenceHeight): a slider's comfortable
+		                           -- throw on a phone
+		RailHeight = 3 * Kit.Display.Unit, -- a slider's glass rail, its LED fill inside the ring: reads as a level,
+		                           -- and its touch area is the taller SliderHitHeight
 		-- the groups (the Mixer): a player tagged MusicTag (the zone playlists, Kit.Sound.Sync) or playing a
 		-- playlist's track is MusicGroup; one in a character or an NPC (a model with a Humanoid: the footsteps) is
 		-- CharacterGroup; one playing an asset in Groups is that group; anything else is DefaultGroup
@@ -6569,10 +6571,9 @@ do
 	assert(table.find(Kit.Atmosphere.Jumps, E.sky), "Kit.Atmosphere.Event.sky: not a jump")
 	P.EventOn, P.EventOff = E.on, E.off
 	P.BannerMax = Kit.Atmosphere.Banner.Max
-	-- the banner's scale by the viewport's height: the panel's
-	for _, name in { "ReferenceHeight", "MinScale", "MaxScale", "DisplayOrder" } do
-		Kit.Atmosphere.Banner[name] = Kit.ClubLife.Client[name]
-	end
+	-- the banner's scale by the viewport's height and its text size: the spacing system's; its draw order the panel's
+	Kit.displaySpacing(Kit.Atmosphere.Banner)
+	Kit.Atmosphere.Banner.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
 end
 -- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/Loading.client.luau): the 달빛 DALBIT wordmark
 -- in LED on a full-screen sheet of black glass, in Kit.Display's look, until the world has streamed in round the
