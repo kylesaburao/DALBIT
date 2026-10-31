@@ -8071,9 +8071,17 @@ Kit.Npc.StreetScripts = "DalbitStreets"
 -- so none waits in Arrive for ever (seconds)
 Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.WalkPatience
 -- the food loop's hooks in Life (phase 6b1): a seated guest whose table has no food on it chats where it would eat; a
--- diner's grill gesture (a place, flip or take) holds its Grill or Laugh this many seconds before the next pick
+-- diner's grill gesture holds this many seconds before the next pick
 Kit.Npc.NoFoodAnim = "Chat"
 Kit.Npc.GrillActTime = 3
+-- the food's one-shots (Kit.Npc.Anim): a diner's gesture per grill action (Grill.npcStep's kinds), a burn's either
+-- way (a laugh or fanning the smoke); a fed guest's Eat as one of FedEat, the first one after the food lands FirstBite;
+-- a server's or runner's act by its job's kind (Unload: taking a tray off the service car at the pickup)
+Kit.Npc.GrillAnim = { place = "TongsPlace", flip = "TongsFlip", take = "ScissorsCut", burn = { "BurnLaugh", "FanSmoke" } }
+Kit.Npc.FedEat = { "Eat", "SsamWrap", "ChopsticksPick" }
+Kit.Npc.FirstBite = "FirstBiteNod"
+Kit.Npc.StaffAct = { Order = "Tablet", Visit = "Tablet", Bill = "CheckPresent", Carry = "TraySetDown", Lift = "LiftLoad",
+	Unload = "LiftUnload" }
 
 -- The ground pedestrians (phase 5o, b4's; studio/streets; brief 15 §1d): values only. Their routes, crossings, levels,
 -- signal schedule, walking speed and count are DistrictPlan's (studio/context/district_plan.py), read as they are; their
