@@ -21,3 +21,11 @@ the director: they reach MOONLIGHT through Rojo, and builder1 holds MOONLIGHT's 
 brief 21 meanwhile, which scripts don't disturb. Record in DECISIONS, report as usual.
 Stop and switch when the 6c brief arrives if this isn't finished; note where you are.
 ```
+
+3. (The user, 2026-10-31, seen in MOONLIGHT; capture docs/detail-captures/24-hwa-stair-railing.png.) On the
+   main staircase down to HWA, a line of NPCs presses against the stair's west railing, on the
+   side facing the horseshoe booths (brief 20). They look like they are walking straight at a
+   booth or table beyond the railing, or toward UMBRA, rather than down the stairs. Find the cause
+   (a NoPath fallback walking straight, a stale waypoint, or a seat target across the railing) and
+   fix it in scripts. If it needs a layout change, report it with a plan position instead.
+   Include it in the brief 24 Play run.
