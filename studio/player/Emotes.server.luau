@@ -220,8 +220,8 @@ Players.PlayerRemoving:Connect(function(player)
 	session:gone(player)
 end)
 
--- a player offering the pair or in one who moves ends their dance (the client's own stop rule agrees, but a player
--- pushing against a wall has the intent without the speed)
+-- a player offering the pair or in one who moves ends their dance (a player pushing against a wall has the intent
+-- without the speed); a jump ends it on the client (DanceHud), which reports the stop
 RunService.Heartbeat:Connect(function()
 	for _, player in session:paired() do
 		local who = humanoidOf(player)
