@@ -2434,7 +2434,7 @@ like ECLIPSE LIFE's, not building geometry.
         stops arrivals until the house has thinned, nobody sent home.
   ReplicatedStorage.DalbitHouse    Configuration: Kit.Npc.Client (the
         host's line) and the RemoteEvent HostLine.
-  Workspace.DalbitHouse            the customers and the 22 staff, scaled
+  Workspace.DalbitHouse            the customers and the 23 staff, scaled
         1.2x, no name tags, each tagged DalbitNpc (5d's footsteps). Up to
         47 customers, one fewer per player, at least 16; parties of 1-6
         come and go by lift and take a whole table, keeping tables free
@@ -3501,6 +3501,11 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - Bloom on ECLIPSE's dark saturated colours: the violet and blue Neon
   lenses and the coloured haze may bloom weakly, or not at all on some
   devices; judge them in the published client.
+- The food loop (section 31): the toast's clink (Glass Tinks 1; Glass Clinks
+  19 the drier alternative) is for the user to audition; a full house may
+  pass the part cap (the user accepts it, DECISIONS b22-f10); the lower
+  servers' stations by the service lift were seen close together once in
+  TestPlace2, to be looked at in the place.
 - Sound audition (phase 5d): every track and sound was picked by length,
   library and title (Kit.Sound.Assets); the user auditions the five
   playlists and the small sounds in Play and may swap any, Sizzle3 (Frying
@@ -4584,4 +4589,54 @@ Schedule      This server's own night count, the server's: SkySync's
               the clock, and a jump forward through
               a dusk moves it on, as it does the event nights. The dialog
               adds no server state.
+31. THE FOOD LOOP (phase 6b1; brief 22; docs/detail-notes/6b-design.md)
+-----------------------------------------------------------------------
+The runtime contract every 6b and 6c builder builds against is
+docs/detail-notes/6b/interfaces.md; values are Kit.Food (Grill, Kitchen,
+Models, Menu, Table, Eat), Kit.Grills (the grill names) and Kit.Npc's food
+entries.
+Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
+             DalbitGrill at each grill table (from its SizzleAt) and reads
+             the trench's sections (Communal_1 to 11, built by Build); each
+             has a GrillKey, a GrillSize (Kit.Food.Grill.Capacity) and its
+             seats. The grill is a shared pure model (ReplicatedStorage.
+             DalbitFood.Grill): each piece's two sides cook by their seconds
+             down (Thin 10 s a side, Thick 40, burnt after CharDelay), the
+             server keeps the pieces' state as attributes on their models
+             under Workspace.DalbitFood/Grills/<key>, and every client colours
+             them (FoodTone over the eight meat Palette entries). NPC diners
+             place, flip and take now and then and sometimes burn one; a
+             passing server may help.
+Setting      While a grill table is sat its empty setting (TableSetting
+             chunks, the trench's SettingOf parts) is hidden, never
+             destroyed, the number plate kept, and the live setting is laid
+             (Setting; builder1's A5) under Workspace.DalbitFood/Settings/
+             <key>. Setting.spot places every delivered item.
+Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
+             prompt or the panel opens MENU (MenuPanel, through HudText).
+             An order goes to the kitchen as tickets (studio/npc/Kitchen):
+             the rail, cooks, the pass, then a server's Carry, two trays a
+             trip; a lower-floor tray rides the service car (ServiceLift:
+             a runner loads it on 151, a lower server unloads it on 150; a
+             ride timer stands in when no car reports). A player's ticket is
+             always ahead of the NPCs'. The panel lists the table's open
+             orders (SENT, COOKING, CHEF'S PLATE, ON ITS WAY).
+House        Service (one job queue) carries Order, Bill, Visit, Cook,
+             Plate, Lift and Carry; a party orders as it sits and is Served
+             when its last tray lands. At server start a party already
+             mid-stay has its meal on the table at once. Staff acting in
+             place carry NpcBusy, a tray in hand NpcCarry (for the walking
+             manners). NPCs play the food one-shots (tongs, scissors, ssam,
+             the first-bite nod, tray set-down, check, lift load and
+             unload).
+Eating       Seated, a click picks up food with chopsticks, a glass or a
+             bottle (FoodClient; Eat on the server owns HeldItem, HeldKind,
+             SipAt and the welded Held model); each click bites or sips; a
+             bottle pours into another diner's glass; R puts it back. The
+             toast (LeftAlt and a click, or T) raises every glass at the
+             table on one cue with one clink at the centre (Toast);
+             ToastDone fires for 6c.
+Events       ServerStorage.DalbitFood: MealComplete (a sitting ends after a
+             served ticket and a bite), GiftDelivered, ToastDone, EatCall
+             (the command bar's bridge to Eat in Play).
 ]==]

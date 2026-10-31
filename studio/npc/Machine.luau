@@ -16,12 +16,14 @@
 --   Seek     the runtime looks for seats in the leg's venue           Found -> ToSeats; NoSeats -> next leg or Leave
 --   ToSeats  walking to them                                          Arrived -> Order or Stay; Failed -> Seek, after
 --                                                                     SeekTries -> next leg or Leave
---   Order    seated, a server is called                               Served, or OrderWait -> Wait
---   Wait     the food is on its way                                   Served, or FoodWait -> Stay
+--   Order    seated, a server is called                               OrderTaken, or OrderWait -> Wait
+--   Wait     the order is in the kitchen (Kitchen's tickets)          Served, or FoodWait -> Stay
 --   Stay     eating (HWA), drinking (UMBRA) or in the club            the stay ends -> Pay or next leg
 --   Pay      the bill is called                                       Billed, or PayWait -> next leg or Leave
 --   Leave    walking back to the lift                                 Arrived or Failed -> Gone
 --   Gone     the runtime removes the party
+-- Entering Wait, by the event or by the timer, is when the party's order goes to the kitchen. Served is the last
+-- tray of that order reaching the table; FoodWait only stands in for a kitchen that never delivers.
 -- Leave (the event) from Arrive to Pay asks the party to go early (the population controller, to give tables back
 -- to players): a seated party that orders cuts its meal short and pays first; nobody vanishes in view. An early
 -- party skips the rest of its itinerary.
@@ -51,7 +53,7 @@ export type Party = {
 export type Rng = { NextNumber: (any, number?, number?) -> number, NextInteger: (any, number, number) -> number }
 
 Machine.STATES = table.freeze({ "Arrive", "Greet", "Seek", "ToSeats", "Order", "Wait", "Stay", "Pay", "Leave", "Gone" })
-Machine.EVENTS = table.freeze({ "Arrived", "Failed", "Greeted", "Found", "NoSeats", "Served", "Billed", "Leave" })
+Machine.EVENTS = table.freeze({ "Arrived", "Failed", "Greeted", "Found", "NoSeats", "OrderTaken", "Served", "Billed", "Leave" })
 
 local SEATED = table.freeze({ Order = true, Wait = true, Stay = true, Pay = true })
 
@@ -178,7 +180,7 @@ function Machine.handle(party: Party, event: string, now: number, cfg, rng: Rng)
 			return true
 		end
 	elseif s == "Order" then
-		if event == "Served" then
+		if event == "OrderTaken" then
 			enter(party, "Wait", now, cfg.FoodWait)
 			return true
 		end
