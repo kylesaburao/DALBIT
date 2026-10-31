@@ -118,6 +118,7 @@ local ClubCues = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChi
 local Transport = require(ReplicatedStorage:WaitForChild("DalbitSound"):WaitForChild("Transport"))
 local ClubDance = require(script.Parent:WaitForChild("ClubDance"))
 local DanceTempo = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("DanceTempo"))
+local GlassHold = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("GlassHold"))
 local DjPlan = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("DjPlan"))
 local DjGearTimes = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("DjGearTimes"))
 local ClubberLookData = require(script.Parent:WaitForChild("ClubberLookData"))
@@ -417,6 +418,18 @@ local function danceTrack(npc)
 	return npc.action, npc.club and npc.club.name
 end
 
+-- a drink in hand while dancing (6b2, decision 22; GlassHold, Kit.Bars.GlassHold): npc's glass arm on while `dancing`
+-- with a glass in its hand (its HeldKind Kit.Bars.HeldKind, as the champagne tower's pour gives one), else off; its
+-- holder made the first time
+local function glassArm(npc, dancing: boolean)
+	local G = Kit.Bars.GlassHold
+	npc.glass = npc.glass or GlassHold.new(function()
+		return NpcBody.loadTrack(npc.animator, G.Anim, (Enum.AnimationPriority :: any)[G.Priority], true)
+	end)
+	npc.glass.sync(GlassHold.wants(dancing, true, npc.model:GetAttribute(Kit.Food.Eat.HeldKindAttribute),
+		Kit.Bars.HeldKind), G.Fade)
+end
+
 local function driftGap()
 	return os.clock() + rng:NextNumber(C.DriftGap[1], C.DriftGap[2])
 end
@@ -436,7 +449,8 @@ end
 -- new one, so the dancers leave the floor one at a time), facing the DJ: the move changes every MoveChange seconds; every DriftGap seconds it
 -- drifts to a free spot DriftReach away; pushed SpotReach off its spot, it shuffles back after SettleTime. While
 -- ClubDance holds it in a crowd moment or a Jumpstyle pair (clubDance:held) it neither drifts nor shuffles. The stint
--- may come with glowsticks, held till it ends (clubDance:stint and rest). A drift or
+-- may come with glowsticks, held till it ends (clubDance:stint and rest); a glass in its hand is held up over every
+-- move (glassArm, checked every Tick), and put down as the stint ends. A drift or
 -- shuffle ends on arrival within SpotReach; one that has not got there by DriftTimeout, or a dancer pushed further
 -- than WalkBackReach off its spot (off the floor's reach), walks back.
 local function dance(npc, duration)
@@ -511,7 +525,9 @@ local function dance(npc, duration)
 			offSince = nil
 		end
 		animate(npc)
+		glassArm(npc, true)
 	end
+	glassArm(npc, false)
 	h:MoveTo(npc.root.Position)
 	npc.align.Enabled = false
 	h.AutoRotate = true
