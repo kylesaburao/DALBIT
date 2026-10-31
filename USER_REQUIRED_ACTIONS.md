@@ -19,7 +19,7 @@ Nothing yet.
 |---|---|---|---|
 | Upload 15 food animations: tongs place, tongs flip, scissors cut, ssam wrap, chopsticks pick; tray set-down, plate clear, grate swap, check presentation, two-handed pour, lift load, lift unload; burn laugh, fan the smoke, first-bite nod | 6b1 (brief 22) | `ServerStorage.DalbitAnims.Food` | builder2 |
 | Upload 10 celebrity and cart animations: CartPour, CartLadle, CartWipe, GlassHold, StarWave, AutographSign, PhotoPose, GuardScan, PaparazziShoot, FanCheer | 6b2 (brief 23) | `ServerStorage.DalbitAnims.Celeb` | builder4 |
-| Upload 10 shop dances and emotes: TUTTING, WAACKING, SHUFFLE KICK, HEEL TURN, STEEL STOMP, HARDSTYLE KICK, FINGER HEART, CAP FLICK, DEEP BOW, CHEERS TO ALL | 6c (brief 25) | `ServerStorage.DalbitAnims.<folder name you choose>` | builder5 |
+| Upload 10 shop dances and emotes: TUTTING, WAACKING, SHUFFLE KICK, HEEL TURN, STEEL STOMP, HARDSTYLE KICK, FINGER HEART, CAP FLICK, DEEP BOW, CHEERS TO ALL | 6c (brief 25) | `ServerStorage.DalbitAnims.Shop` | builder5 |
 | Create the Roblox badge UMBRA FOUND in the Creator Hub (MOONLIGHT's experience). Name: UMBRA FOUND. Description: "You found the bar behind the bookcase. Welcome to the shadow." Icon: a brass keyhole in a walnut panel on black (the icon image is yours to make or have made) | 6c (brief 25, decision 30) | Creator Hub, the experience's Badges | builder5 (the badge id) |
 
 ## Done
