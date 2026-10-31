@@ -2,7 +2,8 @@
 """Driver for studio/gates/tests/build_mock_test.luau, the offline smoke build of Build.building and Build.slice.
 
 The luau CLI has no file IO and the kit's sources outgrow the command line, so this bundles the sources of
-studio/build/*.luau and studio/build/Build/*.luau (keyed by their paths under studio/build) with the test into one
+studio/build/*.luau, studio/build/Build/*.luau and studio/npc/ClubSpots.luau (keyed by their paths under studio/build)
+with the test into one
 chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
     python3 studio/gates/tests/build_mock_test.py
 """
@@ -62,6 +63,8 @@ def main():
     if dups:
         return 1
     paths =sorted(glob.glob(os.path.join(BUILD, "*.luau")) + glob.glob(os.path.join(BUILD, "Build", "*.luau")))
+    # the dance pit's spots, checked against the built pit floor (keyed ../npc/ClubSpots.luau, not a kit module)
+    paths.append(os.path.join(REPO, "studio", "npc", "ClubSpots.luau"))
     entries = []
     for path in paths:
         key = os.path.relpath(path, BUILD).replace(os.sep, "/")

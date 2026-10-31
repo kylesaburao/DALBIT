@@ -11,6 +11,9 @@
 --   ClubSpots.grid(rect, inset, spacing) -- plan points { x, y } on the grid inside rect's oval, in spot order
 --   ClubSpots.spots(plan, world, cfg)   -- the spots as world points, world(x, y, z) for each grid point on the pit floor
 --   ClubSpots.key(i)                    -- spot i's key in Claims
+--   ClubSpots.booth(plan)               -- the DJ booth's plan point { x, y }: the club console's (DJ_CLUB) centre
+--   ClubSpots.nearBooth(plan, cfg, share) -- the set { [i] = true } of the share of the spots (rounded up, one at
+--       least) nearest the booth on plan, ties to the lower index: where the experienced clubbers dance (Clubbers)
 -- The VIP floor (phase 5q): ECLIPSE's VIP ledge's lit dance inlay (Plan.CLUB_VIP_DANCE), a small dancing platform
 -- between its booths and its rail stools. Its spots are the inlay's tile centres (Plan.CLUB_VIP_DANCE_SPOTS), in Plan's
 -- order, on the ledge's top (Z_LOWER plus VIP_RISE); keyed "Vip:" .. index in that order.
@@ -58,6 +61,32 @@ end
 
 function ClubSpots.key(i: number): string
 	return "Pit:" .. i
+end
+
+function ClubSpots.booth(plan): { number }
+	local dj = plan.DJ_CLUB
+	return { (dj[1] + dj[3]) / 2, (dj[2] + dj[4]) / 2 }
+end
+
+function ClubSpots.nearBooth(plan, cfg, share: number): { [number]: boolean }
+	local b = ClubSpots.booth(plan)
+	local points = ClubSpots.grid(ClubSpots.pit(plan).floor, cfg.SpotInset, cfg.SpotSpacing)
+	local order, dist = {}, {}
+	for i, p in points do
+		order[i] = i
+		dist[i] = math.sqrt((p[1] - b[1]) ^ 2 + (p[2] - b[2]) ^ 2)
+	end
+	table.sort(order, function(i, j)
+		if dist[i] ~= dist[j] then
+			return dist[i] < dist[j]
+		end
+		return i < j
+	end)
+	local out = {}
+	for k = 1, math.min(#order, math.max(1, math.ceil(#order * share))) do
+		out[order[k]] = true
+	end
+	return out
 end
 
 function ClubSpots.vipSpots(plan, world: (number, number, number) -> any): { any }
