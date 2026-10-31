@@ -7,7 +7,7 @@
 -- anything that stops a dance ends it), a GLOWSTICKS toggle (gear, not a dance: a stick in each hand over whatever
 -- dance plays, or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player
 -- attribute Kit.Emotes.SticksAttribute is true; the sticks stay till toggled off, death or leaving) and a speed slider
--- (SliderMin..SliderMax in SliderStep steps). Below them the tab's dances scroll, and in ECLIPSE a camera-shake slider
+-- (SliderMin..SliderMax: smooth, or in ECLIPSE notched, below). Below them the tab's dances scroll, and in ECLIPSE a camera-shake slider
 -- (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local player's attribute ClubShakeScale or,
 -- unset, ShakeSliderDefault) that sets ClubShakeScale (a number; 0 is no shake; ClubShake reads it). Both sliders come
 -- from one helper and look alike. A dance plays looped at Action priority on the character's Animator and keeps playing
@@ -15,10 +15,11 @@
 -- so do sitting, dying or respawning. An anim dance plays its uploaded id; a default dance (an entry's emote, Roblox's
 -- dance, dance2 and dance3) one of the Animation children of the StringValue of that name in the character's Animate
 -- script.
--- A dance plays as ReplicatedStorage.DalbitPlayer.DancePlay says: in ECLIPSE at the playing track's tempo times the
--- speed slider, started on the beat, and while hyped (a hard track or the event) at the beat cycle the slider picks,
--- which the slider's label reads; elsewhere at its base tempo times the slider (the slider sets the player attribute
--- Kit.Emotes.SpeedAttribute). In ECLIPSE is the LocalPlayer attribute InClubAttribute (Kit.ClubLife.Client), which
+-- A dance plays as ReplicatedStorage.DalbitPlayer.DancePlay says: in ECLIPSE a move with a beat at the step the
+-- slider picks (0.5x, 1x, 1.5x and, for a double-time move, 2x of its own beats at the playing track's tempo; untouched,
+-- the default notch: while hyped a double-time move's HardCycle, else 1x), started on the beat, the slider notched at
+-- the steps and its label showing the step; elsewhere at its base tempo times the slider's smooth value (the slider
+-- sets the player attribute Kit.Emotes.SpeedAttribute, unset until touched). In ECLIPSE is the LocalPlayer attribute InClubAttribute (Kit.ClubLife.Client), which
 -- this script keeps: true while the local character's HumanoidRootPart is in the club (inside ClubMin..ClubMax and not
 -- inside the vestibule VestibuleMin..VestibuleMax, checked every CheckInterval seconds).
 -- The server is told the anim dance playing (the Playing remote on ReplicatedStorage.DalbitPlayer.Emotes), for the
@@ -97,7 +98,7 @@ local knobSize: number, hitH: number = cfg("KnobSize"), cfg("SliderHitHeight")
 local IN_CLUB: string = cfg("InClubAttribute")
 player:SetAttribute(IN_CLUB, false)
 local SPEED_ATTRIBUTE: string = emotes:GetAttribute("SpeedAttribute")
-player:SetAttribute(SPEED_ATTRIBUTE, cfg("SliderDefault"))
+player:SetAttribute(SPEED_ATTRIBUTE, nil) -- untouched: the slider's default notch (DancePlay)
 local playingRemote = emotes:WaitForChild(emotes:GetAttribute("RemotePlaying")) :: RemoteEvent
 local sticksRemote = emotes:WaitForChild(emotes:GetAttribute("RemoteSticks")) :: RemoteEvent
 local STICKS: string = emotes:GetAttribute("SticksAttribute")
@@ -392,22 +393,25 @@ local sticksButton, sticksStroke = pill(actions, STICKS_LABEL, UDim2.new())
 sticksButton.LayoutOrder = 2
 gapBetween(head, false)
 
--- A slider section in `parent`: a quieter heading (Secondary) with its value lit (Primary, as "1.0×") on the right,
--- RowGap above a SliderHitHeight touch area with a dim LED rail, a brighter LED fill and a small eclipse knob. The rail
--- is inset by the knob's radius and rim at both ends, so the knob stays inside the panel at min and max, and at
--- the top, so the knob sits RowGap under the heading and the touch area reaches below the rail. Dragging snaps
--- to step within min..max and calls onChange with the new value; the knob is set directly so it follows the
--- pointer. The value shows as read(value) when read is given. Returns the function that shows a value.
+-- A slider section in `parent`: a quieter heading (Secondary) with its value lit (Primary, DancePlay.label's "1.5×")
+-- on the right, RowGap above a SliderHitHeight touch area with a dim LED rail, a brighter LED fill and a small eclipse
+-- knob. The rail is inset by the knob's radius and rim at both ends, so the knob stays inside the panel at min and
+-- max, and at the top, so the knob sits RowGap under the heading and the touch area reaches below the rail. Dragging
+-- snaps to step within min..max (smooth with no step) and calls onChange with the new value; the knob is set
+-- directly so it follows the pointer. With read, a value (nil when unset) shows as read's first result, and read's
+-- second, a list of values, are the rail's notches: a drag snaps to the nearest (read's pick) and each shows as a
+-- full-bright LED tick across the rail, KnobSize / 2 tall so the knob covers the one it sits on. Returns the
+-- function that shows a value.
 local function slider(
 	parent: Instance,
 	name: string,
 	min: number,
 	max: number,
-	step: number,
-	value: number,
+	step: number?,
+	value: number?,
 	onChange: (number) -> (),
-	read: ((number) -> number)?
-): (number) -> ()
+	read: ((number?) -> (number, { number }?))?
+): (number?) -> ()
 	local box = section(parent)
 	local _, _, valueLabel = row(box, name, "Secondary", "", "Primary")
 
@@ -440,17 +444,49 @@ local function slider(
 	knobRim.Transparency = 0
 	knob.Parent = rail
 
-	local function show(v: number)
-		local fraction = (v - min) / (max - min)
+	local ticks: { Frame } = {}
+	local function notch(values: { number })
+		for i, v in values do
+			local tick = ticks[i]
+			if not tick then
+				tick = Instance.new("Frame")
+				tick.AnchorPoint = Vector2.new(0.5, 0.5)
+				tick.Size = UDim2.fromOffset(stroke, knobSize // 2)
+				tick.BackgroundColor3 = ledColor
+				tick.BorderSizePixel = 0
+				tick.Parent = rail
+				ticks[i] = tick
+			end
+			tick.Position = UDim2.fromScale((v - min) / (max - min), 0.5)
+			tick.Visible = true
+		end
+		for i = #values + 1, #ticks do
+			ticks[i].Visible = false
+		end
+	end
+
+	local function show(v: number?)
+		local shown: number, notches: { number }? = v :: number, nil
+		if read then
+			shown, notches = read(v)
+		end
+		local fraction = (shown - min) / (max - min)
 		fill.Size = UDim2.fromScale(fraction, 1)
 		knob.Position = UDim2.fromScale(fraction, 0.5)
-		HudText.text(valueLabel, string.format("%.1f×", if read then read(v) else v))
+		notch(notches or {})
+		HudText.text(valueLabel, DancePlay.label(shown))
 	end
 
 	local dragging = false
 	local function dragTo(x: number)
 		local fraction = math.clamp((x - rail.AbsolutePosition.X) / math.max(rail.AbsoluteSize.X, 1), 0, 1)
-		local v = math.clamp(math.round(fraction * (max - min) / step) * step + min, min, max)
+		local v = fraction * (max - min) + min
+		if step then
+			v = math.clamp(math.round(fraction * (max - min) / step) * step + min, min, max)
+		end
+		if read then
+			v = (read(v))
+		end
 		show(v)
 		onChange(v)
 	end
@@ -728,9 +764,11 @@ local function randomPick()
 end
 
 -- The speed slider, last in the head (it sets the player's SPEED_ATTRIBUTE, which a playing dance follows), then the
--- rule over the body. It reads the beat cycle it picks for the playing dance while hyped in ECLIPSE (DancePlay's
--- reading), re-shown as the dance changes and every CheckInterval.
-showSpeed = slider(head, "Speed", cfg("SliderMin"), cfg("SliderMax"), cfg("SliderStep"),
+-- rule over the body. Smooth from SliderMin to SliderMax; in ECLIPSE, for a playing dance with a beat, it has a notch
+-- per step the move offers (Kit.ClubLife.SliderSteps, DanceTempo.scales) and snaps to them, showing the step the dance
+-- plays at: while untouched, the default notch (DancePlay's reading), re-shown as the dance changes and every
+-- CheckInterval.
+showSpeed = slider(head, "Speed", cfg("SliderMin"), cfg("SliderMax"), nil,
 	player:GetAttribute(SPEED_ATTRIBUTE), function(v)
 		player:SetAttribute(SPEED_ATTRIBUTE, v)
 	end, function(v)

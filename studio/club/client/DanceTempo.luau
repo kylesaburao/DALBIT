@@ -12,16 +12,18 @@
 --                                  -- its rate would pass Kit.ClubLife.MaxRate; else the loop's beats at speed's power
 --                                  -- of two; nil for no dance or no bpm
 --   DanceTempo.rate(name, bpm, hyped, scale?) -- the playback speed: speed(name, bpm) on a normal night; while hyped,
---                                  -- period / (cycle * 60 / bpm); times scale (a player's beat-cycle multiple,
---                                  -- DanceTempo.scale; 1 when nil); 1 for no dance or no bpm
---   DanceTempo.scales(name, bpm)   -- the hyped beat-cycle multiples a player's slider picks from, ascending: half
---                                  -- time, the cycle and double time (STEPS), each kept when its cycle is whole beats
---                                  -- (whole bars from BarBeats up) and its rate within MaxRate; double time only for
---                                  -- a double-time move (HardCycle under its own beats): one that keeps its own beats
---                                  -- never goes frantic for a player either, so it offers half time and its cycle;
---                                  -- { 1 } for no dance
---   DanceTempo.scale(name, bpm, slider) -- the multiple of scales nearest the slider's value (by ratio, the larger on a
---                                  -- tie), so the slider's middle (1) is the HardCycle
+--                                  -- period / (cycle * 60 / bpm); with a scale (a player's step, DanceTempo.scale),
+--                                  -- speed(name, bpm) * scale, hyped or not; 1 for no dance or no bpm
+--   DanceTempo.scales(name, bpm)   -- the steps a player's slider offers in ECLIPSE, ascending: each of
+--                                  -- Kit.ClubLife.SliderSteps, a multiple of speed(name, bpm) (the move's own beats at
+--                                  -- the track's tempo), kept when its rate is within MaxRate and its loop's start
+--                                  -- lands back on the track's beat grid within the slowest step's loop, after whole
+--                                  -- beats (whole bars from BarBeats up); DoubleStep only for a double-time move
+--                                  -- (HardCycle under its own beats), whose HardCycle it is; { 1 } for no dance or no
+--                                  -- bpm
+--   DanceTempo.scale(name, bpm, slider?, hyped) -- the step of scales nearest the slider's value (the larger on a
+--                                  -- tie); with no value (the slider untouched, or a pair's dance) the default notch:
+--                                  -- while hyped a double-time move's HardCycle (DoubleStep, where offered), else 1
 --   DanceTempo.position(name, bpm, seconds, downbeat, hyped, scale?) -- the TimePosition (authored seconds of the loop)
 --                                  -- at `seconds` into the track: beat 0 (phase) on the grid counted from downbeat,
 --                                  -- at rate(...), so each loop starts on a beat (a bar's downbeat for a cycle of
@@ -46,15 +48,15 @@
 --   DanceTempo.use(deps)           -- offline only (the tests): Deps below, from Kit.ClubLife and DanceBeats
 -- In the place its values come from the modules beside it (DanceBeats, ClubCues), ReplicatedStorage.DalbitSound's
 -- Transport and ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client, published by ClubLife, read on first
--- use): TempoFoldMin, TempoFoldMax, HardTracks, HardCycle (name=beats, comma-joined), MaxRate, BarBeats, LockGain,
--- LockClamp, LockTolerance, BounceDepth, BounceAttack, BounceDecay and BounceSkip (comma-joined).
+-- use): TempoFoldMin, TempoFoldMax, HardTracks, HardCycle (name=beats, comma-joined), MaxRate, BarBeats, SliderSteps
+-- (comma-joined), DoubleStep, LockGain, LockClamp, LockTolerance, BounceDepth, BounceAttack, BounceDecay and BounceSkip
+-- (comma-joined).
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceTempo. Mirror of studio/club/client/DanceTempo.luau in the project
 -- folder.
 local DanceTempo = {}
 
 local SECONDS_A_MINUTE = 60 -- a BPM's minute
-local STEPS = { 1 / 2, 1, 2 } -- a player's beat-cycle multiples: half time, the cycle, double time
-local TIE = 1e-9 -- two multiples this close in distance from a slider value are a tie (float rounding)
+local TIE = 1e-9 -- two values this close are equal (float rounding): a tie between steps, a whole number of beats
 
 export type Beat = { period: number, beats: number, phase: number, airborne: boolean }
 export type Deps = {
@@ -66,6 +68,8 @@ export type Deps = {
 	cycles: { [string]: number },
 	maxRate: number,
 	bar: number,
+	steps: { number },
+	double: number,
 	gain: number,
 	clamp: number,
 	tolerance: number,
@@ -88,6 +92,14 @@ local function cyclesOf(joined: string): { [string]: number }
 	return out
 end
 
+local function numbersOf(joined: string): { number }
+	local out = {}
+	for _, n in string.split(joined, ",") do
+		table.insert(out, tonumber(n) :: number)
+	end
+	return out
+end
+
 local function get(): Deps
 	if not deps then
 		local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -104,6 +116,8 @@ local function get(): Deps
 			cycles = cyclesOf(a("HardCycle") or ""),
 			maxRate = a("MaxRate"),
 			bar = a("BarBeats"),
+			steps = numbersOf(a("SliderSteps") or ""),
+			double = a("DoubleStep"),
 			gain = a("LockGain"),
 			clamp = a("LockClamp"),
 			tolerance = a("LockTolerance"),
@@ -168,35 +182,68 @@ function DanceTempo.rate(name: string, bpm: number?, hyped: boolean, scale: numb
 	if not (b and bpm) then
 		return 1
 	end
-	if not hyped then
-		return DanceTempo.speed(name, bpm) * (scale or 1)
+	if scale then
+		return DanceTempo.speed(name, bpm) * scale
 	end
-	return cycleRate(b, bpm, DanceTempo.cycle(name, bpm, true) :: number) * (scale or 1)
+	if not hyped then
+		return DanceTempo.speed(name, bpm)
+	end
+	return cycleRate(b, bpm, DanceTempo.cycle(name, bpm, true) :: number)
+end
+
+-- whether a loop of `loop` track beats starts back on the grid within `within` beats, after whole beats (whole bars
+-- from a bar up)
+local function onBeat(loop: number, within: number, bar: number): boolean
+	local n = 1
+	while n * loop <= within + TIE do
+		local span = n * loop
+		if math.abs(span - math.round(span)) < TIE then
+			local whole = math.round(span)
+			return whole < bar or whole % bar == 0
+		end
+		n += 1
+	end
+	return false
+end
+
+-- a double-time move: its HardCycle is under its own beats
+local function isDouble(d: Deps, name: string, b: Beat): boolean
+	return (d.cycles[name] or b.beats) < b.beats
 end
 
 function DanceTempo.scales(name: string, bpm: number?): { number }
 	local d = get()
-	local cycle = DanceTempo.cycle(name, bpm, true)
-	if not cycle then
+	local cycle = DanceTempo.cycle(name, bpm, false) -- the loop's track beats at step 1
+	if not (cycle and bpm) then
 		return { 1 }
 	end
 	local b = d.beats[name]
-	local double = (d.cycles[name] or b.beats) < b.beats -- a double-time move: the only kind offered faster than its cycle
+	local slowest = math.huge
+	for _, s in d.steps do
+		slowest = math.min(slowest, s)
+	end
 	local out = {}
-	for _, s in STEPS do
-		local c = cycle / s
-		local whole = c % 1 == 0 and (c < d.bar or c % d.bar == 0)
-		if (s <= 1 or double) and whole and DanceTempo.rate(name, bpm, true, s) <= d.maxRate then
+	for _, s in d.steps do
+		local offered = s ~= d.double or isDouble(d, name, b)
+		if offered and DanceTempo.rate(name, bpm, false, s) <= d.maxRate and onBeat(cycle / s, cycle / slowest, d.bar) then
 			table.insert(out, s)
 		end
 	end
+	table.sort(out)
 	return out
 end
 
-function DanceTempo.scale(name: string, bpm: number?, slider: number): number
-	local best, gap = 1, math.huge
-	for _, s in DanceTempo.scales(name, bpm) do
-		local g = math.abs(math.log(slider / s))
+function DanceTempo.scale(name: string, bpm: number?, slider: number?, hyped: boolean): number
+	local steps = DanceTempo.scales(name, bpm)
+	if slider == nil then
+		local d = get()
+		local b = d.beats[name]
+		local double = hyped and b ~= nil and isDouble(d, name, b) and table.find(steps, d.double) ~= nil
+		return if double then d.double else 1
+	end
+	local best, gap = steps[1], math.huge
+	for _, s in steps do
+		local g = math.abs(slider - s)
 		if g < gap - TIE or (g <= gap + TIE and s > best) then
 			best, gap = s, g
 		end
