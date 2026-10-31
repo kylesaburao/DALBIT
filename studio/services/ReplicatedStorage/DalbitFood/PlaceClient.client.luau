@@ -20,9 +20,10 @@
 --   the way-back disc: while they are away, a small black-glass disc with a brass rim and their seat number, DiscLift
 --     over the top of their place's chair, above its back (the chair's far side from the grill);
 --   the tablets (item 32): a table tablet's menu prompt (Kit.Food.Table.PromptName) shows only at the table of their
---     place: every other one's MaxActivationDistance is 0 on this client, put back when it is theirs (the server
---     refuses the press too). A tablet place's (the bars', Kit.Food.Table.TabletPlaceTag) is left to the server's
---     seated rule.
+--     place, or at the table the host desk holds for them on their way (brief 29, the Player attribute
+--     Kit.Party.LedAttribute, which Setting.assigned counts on the server): every other one's MaxActivationDistance
+--     is 0 on this client, put back when it is theirs (the server refuses the press too). A tablet place's (the
+--     bars', Kit.Food.Table.TabletPlaceTag) is left to the server's seated rule.
 -- The world labels draw on a CanvasGroup of the spacing system's px (a chip's height tall), scaled to the label's size
 -- in studs; their text goes through HudText. Values: Kit.Food.Place, Kit.Display.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.PlaceClient. Mirror of
@@ -440,12 +441,16 @@ local function tabletsRoot(): Instance?
 	local food = workspace:FindFirstChild(E.WorkspaceFolder)
 	return food and food:FindFirstChild(T.TabletsFolder)
 end
-local function sortPrompt(prompt: Instance, mine: string?, places: { [string]: boolean })
+-- the tables whose tablet is theirs: their place's, and the one the host desk holds for them (brief 29)
+local function mineKeys(): (string?, string?)
+	return dine and dine:GetAttribute(P.KeyAttribute), player:GetAttribute(Kit.Party.LedAttribute)
+end
+local function sortPrompt(prompt: Instance, mine: string?, led: string?, places: { [string]: boolean })
 	if not (prompt:IsA("ProximityPrompt") and prompt.Name == T.PromptName) then
 		return
 	end
 	local key = tabletKey(prompt)
-	local shown = key == nil or key == mine or places[key] == true
+	local shown = key == nil or key == mine or key == led or places[key] == true
 	if shown and kept[prompt] ~= nil then
 		prompt.MaxActivationDistance = kept[prompt]
 		kept[prompt] = nil
@@ -456,11 +461,11 @@ local function sortPrompt(prompt: Instance, mine: string?, places: { [string]: b
 end
 local function sortTablets()
 	local root = tabletsRoot()
-	local mine = dine and dine:GetAttribute(P.KeyAttribute)
+	local mine, led = mineKeys()
 	local places = placeKeys()
 	if root then
 		for _, d in root:GetDescendants() do
-			sortPrompt(d, mine, places)
+			sortPrompt(d, mine, led, places)
 		end
 	end
 	for prompt in kept do
@@ -476,7 +481,8 @@ local function watchTablets()
 		watchedRoot = root
 		root.DescendantAdded:Connect(function(d)
 			-- a tablet's model is filled after it arrives: sorted once it has its key
-			task.defer(sortPrompt, d, dine and dine:GetAttribute(P.KeyAttribute), placeKeys())
+			local mine, led = mineKeys()
+			task.defer(sortPrompt, d, mine, led, placeKeys())
 		end)
 	end
 	sortTablets()
@@ -487,6 +493,7 @@ workspace.DescendantAdded:Connect(function(d)
 	end
 end)
 CollectionService:GetInstanceAddedSignal(T.TabletPlaceTag):Connect(sortTablets)
+player:GetAttributeChangedSignal(Kit.Party.LedAttribute):Connect(sortTablets)
 
 -- ---------------------------------------------------------------- following the Dine folder and the chair
 local shownKey: string? = nil -- the table the first-sit label was shown for

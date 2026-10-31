@@ -59,6 +59,12 @@
 -- after the camera's update, laid on its fresh CFrame each frame, and taken back off just before the next update, so
 -- the camera's own control and zoom never see it and it never accumulates. Unbound, with the offset taken off, as soon
 -- as the ride ends, the player leaves the car (the HUD hides), or the character dies or respawns.
+-- Loading (brief 26 item 12). While the player's car (PlayerAttribute's, else the car of the ride last seen) carries a
+-- Ride number (the server's arrival wait: from the ride's start until the destination is ready), the client watches
+-- its destination (RideTo while riding, Floor once landed Loading, as first seen for that ride): once one of the car's landing leaves
+-- at that floor (LeafTag, LiftFloor) has been present for LoadQuiet seconds, and at most LoadQuietMost instances have
+-- arrived under Workspace in the last LoadQuiet, it fires LiftRequest (car, "Loaded", ride) once for that ride. The leaf says the destination's stream has reached this client; the quiet says it has
+-- ended. The server keeps the doors shut till then (Kit.Lifts.ArrivalLoadMax at most), the HUD reading LOADING.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitLifts.LiftClient. Mirror of studio/lifts/client/LiftClient.client.luau
 -- in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -77,7 +83,7 @@ local function cfg(name: string): any
 end
 
 -- LiftRequest's actions and the door states, shared with Lifts
-local ACTION_FLOOR, ACTION_OPEN, ACTION_CLOSE = "Floor", "Open", "Close"
+local ACTION_FLOOR, ACTION_OPEN, ACTION_CLOSE, ACTION_LOADED = "Floor", "Open", "Close", "Loaded"
 
 local FLOORS = string.split(cfg("Floors"), ",") -- lowest first
 local NUMBER, LABEL = {}, {} -- floor key -> its counter number; number -> the key shown for it
@@ -809,6 +815,70 @@ local function hud(t: number, still: boolean)
 	end
 end
 
+-- ---------------------------------------------------------------- the arrival's load
+local QUIET, QUIET_MOST = cfg("LoadQuiet"), cfg("LoadQuietMost")
+local added = 0 -- instances arrived under Workspace since the last frame
+workspace.DescendantAdded:Connect(function()
+	added += 1
+end)
+local recent = {} -- { t, n } a frame: the instances that arrived by each frame within the last QUIET
+local ride = nil -- the ride watched: { car, id, to, since (when its destination's landing was first present), sent }
+
+-- whether one of car's landing leaves at floor is present (streamed in)
+local function landed(car: string, floor: string): boolean
+	for leaf in leaves do
+		if leaf.Parent and leaf:GetAttribute("LiftCar") == car and leaf:GetAttribute("LiftFloor") == floor then
+			return true
+		end
+	end
+	return false
+end
+
+-- each frame: the arrivals counted; the player's ride's destination reported Loaded once it holds
+local function load(t: number)
+	table.insert(recent, { t, added })
+	added = 0
+	while recent[1][1] <= t - QUIET do
+		table.remove(recent, 1)
+	end
+	local name = player:GetAttribute(cfg("PlayerAttribute")) or (ride and ride.car)
+	local s = name and cars:FindFirstChild(name)
+	local id = s and s:GetAttribute("Ride")
+	if not id then
+		ride = nil
+		return
+	end
+	if not ride or ride.car ~= name or ride.id ~= id then
+		-- the destination: RideTo while riding, Floor once landed loading; neither yet: not this frame
+		local to = if s:GetAttribute("Riding") then s:GetAttribute("RideTo")
+			elseif s:GetAttribute("Loading") then s:GetAttribute("Floor")
+			else nil
+		if not to then
+			return
+		end
+		ride = { car = name, id = id, to = to, since = nil, sent = false }
+	end
+	if ride.sent then
+		return
+	end
+	if not landed(name, ride.to) then
+		ride.since = nil
+		return
+	end
+	ride.since = ride.since or t
+	if t - ride.since < QUIET then
+		return -- the window wholly after the landing streamed in: it may come in the stream's first batch
+	end
+	local n = 0
+	for _, entry in recent do
+		n += entry[2]
+	end
+	if n <= QUIET_MOST then
+		ride.sent = true
+		request:FireServer(name, ACTION_LOADED, id)
+	end
+end
+
 RunService.RenderStepped:Connect(function()
 	local t = workspace:GetServerTimeNow()
 	local still = calm()
@@ -817,4 +887,5 @@ RunService.RenderStepped:Connect(function()
 	lamps()
 	held(t)
 	hud(t, still)
+	load(t)
 end)

@@ -38,7 +38,7 @@
 -- The host desk (builder1's ServerScriptService.DalbitNpcs.HostDesk, Kit.Work.Hooks.HostDesk, watched for): while a
 -- player host is on shift, HostDesk.setPicker(fn) (fn(id) sends the host's State), HostDesk.isHost true for that
 -- player and HostDesk.openHost opening their HOST panel; at clock-out setPicker(nil) (every pending request goes to
--- the NPC host) and both restored. The HOST panel lists pending() with each request's freeTables(size), sent again on
+-- the NPC host) and both restored. The HOST panel lists pending() with each request's freeTables(size, players) (a booker's room among them), sent again on
 -- HostDesk.Changed; a pick that holds counts guestsSeated (the Seat verb).
 -- State's JSON, to its own player: { open, chips = [{ id, state }], shift = { chip, since (server time) } or nil,
 -- line (a passing line: Idle, NoGuest, an Assign failure, FULL for a refused clock-in) or nil, job = Jobs:view or nil,
@@ -227,7 +227,7 @@ local function hostView(player: Player)
 	local pending = {}
 	local ok, list = pcall(desk.pending)
 	for _, r in if ok and type(list) == "table" then list else {} do
-		local okT, keys = pcall(desk.freeTables, r.size)
+		local okT, keys = pcall(desk.freeTables, r.size, r.players)
 		local tables = {}
 		for _, key in if okT and type(keys) == "table" then keys else {} do
 			table.insert(tables, { key = key, number = jobs:numberOf(key) })
