@@ -8362,6 +8362,7 @@ Kit.Npc.StandStep = Kit.ClubLife.StandStep
 Kit.Npc.StandRings = Kit.ClubLife.StandRings
 Kit.Npc.StandDirs = Kit.ClubLife.StandDirs
 Kit.Npc.SlideTime = Kit.ClubLife.SlideTime
+Kit.Npc.SlidingAttribute = Kit.ClubLife.SlidingAttribute
 Kit.Npc.FloorProbe = Kit.ClubLife.FloorProbe
 Kit.Npc.SeatChoice = Kit.ClubLife.SeatChoice
 Kit.Npc.StartMin = Kit.ClubLife.StartMin
