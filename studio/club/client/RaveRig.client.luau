@@ -214,14 +214,28 @@ local function build(m)
 	local pitMin, pitMax = a("PitMin"), a("PitMax")
 	c.pitMid, c.pitHalf, c.pitY = (pitMin + pitMax) / 2, (pitMax - pitMin) / 2, pitMin.Y
 	c.vipPeriod = a("VipPeriod")
+	-- the pit's haze emitter the machines' puffs copy (the one in the tallest haze box: the column over the pit)
+	local wash = m:FindFirstChild("Wash")
+	for _, e in wash and wash:GetDescendants() or {} do
+		local box = e.Parent
+		if e:IsA("ParticleEmitter") and e.Name == "Haze" and box:IsA("BasePart")
+			and not (c.haze and c.haze.Parent.Size.Y >= box.Size.Y) then
+			c.haze = e
+		end
+	end
 
 	return c
 end
 
+-- the haze machines' nozzle emitters (Club.hazeMachine's Haze, in the club's Haze chunk, streamed by part), each with
+-- the puff made for it (false until the first drop)
+local machines = {}
 local function take(inst)
 	local m = inst.Parent
 	if inst.Name == "ClubRig" and m and m:IsA("Model") and m.Name == "Rig" then
 		rig, cache = m, nil
+	elseif inst.Name == "Haze" and m and m.Name == "Nozzle" and inst:IsA("ParticleEmitter") then
+		machines[inst] = false
 	end
 end
 for _, d in building:GetDescendants() do
@@ -555,6 +569,44 @@ local function write()
 	end
 end
 
+-- the haze machines' puff on a drop (brief 18 item 50; ClubLife's RaveHaze_ values, Kit.ClubLife.Rave.Haze): each machine
+-- streamed in blows ClubLife's RaveHaze_Burst puffs (PeakBurst times as many on a peak drop) from a copy of the pit's
+-- haze emitter on its nozzle, out along its aim, in the haze's colour now (the room's accent toned toward white, as
+-- ClubRig's hook shows it) at the haze's brightness now
+local function puff(peak: boolean)
+	local c = cache
+	if not (c and c.haze and life) then
+		return
+	end
+	local function h(name)
+		return life:GetAttribute("RaveHaze_" .. name)
+	end
+	local count = h("Burst") * (peak and h("PeakBurst") or 1)
+	local accent = state.accent and accentLight[state.accent]
+	local color = ColorSequence.new(accent and c.white:Lerp(accent, h("Tone")) or c.haze.Color.Keypoints[1].Value)
+	for src, e in machines do
+		if not src:IsDescendantOf(workspace) then
+			machines[src] = nil
+			continue
+		end
+		if not e then
+			e = c.haze:Clone()
+			e.Name, e.Rate = "Puff", 0
+			e.Shape = Enum.ParticleEmitterShape.Box
+			e.EmissionDirection = src.EmissionDirection
+			e.Parent = src.Parent
+			machines[src] = e
+		end
+		local size = c.haze.Size.Keypoints[1].Value
+		e.Speed = NumberRange.new(h("PuffSpeed") / 2, h("PuffSpeed"))
+		e.Drag = h("PuffDrag")
+		e.SpreadAngle = Vector2.new(h("PuffSpread"), h("PuffSpread"))
+		e.Size = NumberSequence.new(size, size * h("PuffGrow"))
+		e.Color, e.Brightness = color, c.haze.Brightness
+		e:Emit(count)
+	end
+end
+
 RunService.RenderStepped:Connect(function(dt)
 	clock += dt
 	local now = ReplicatedStorage:FindFirstChild("ClubLife")
@@ -651,6 +703,8 @@ RunService.RenderStepped:Connect(function(dt)
 			lsec.section, lsec.dropAge, lsec.buildProgress, lsec.peak = sec.section, sec.dropAge, sec.buildProgress, sec.peak
 		end
 	end
+	-- a drop's start (not a seek into one): the haze machines puff, at Club, Rave and Event only
+	local newDrop = sec.dropAt ~= nil and sec.dropAt ~= lastDropAt and not jumped
 	if sec.dropAt ~= lastDropAt or jumped then
 		lastDropAt = sec.dropAt
 		if (sec.dropAt or jumped) and not bpm then
@@ -668,6 +722,9 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	local breath = cache.glowMin + (1 - cache.glowMin) * (rig:GetAttribute("Swell") or 0)
 	ClubRave.frame(state, P, level, b, beatLen, sec, breath, base, phraseBase, lsec)
+	if newDrop then
+		puff(sec.peak)
+	end
 	writeAll, writeOver = scope == P.OwnAll, mode == "over"
 	-- the cones, through ClubRig's hook (a ClubRig without it never reads them)
 	cones(mode == "own")

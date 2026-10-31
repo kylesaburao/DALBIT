@@ -1130,6 +1130,9 @@ Inst.__newindex = function(o, k, v)
 		end
 		return
 	end
+	if k == "Name" then
+		d.name = v
+	end
 	d.props[k] = v
 	record(o, k, v)
 end
@@ -1204,6 +1207,13 @@ function methods.SetAttribute(o, name, v)
 	end
 end
 function methods.Emit() end
+function methods.Clone(o)
+	local d = data[o]
+	return new(d.class, d.name, nil, table.clone(d.props))
+end
+function methods.Destroy(o)
+	o.Parent = nil
+end
 function methods.Clear() end
 function methods.GetSpectrum()
 	return {}
@@ -1464,7 +1474,9 @@ local function world(opts)
 		new("SurfaceLight", "Light", carrier, { Color = LED_WHITE })
 	end
 	local washModel = new("Model", "Wash", rig)
-	new("ParticleEmitter", "Haze", washModel, { Rate = 4, Lifetime = { Max = 6 }, Enabled = false })
+	-- the column over the pit: the haze's box, which the accent's patches drift through
+	local hazeBox = new("Part", "HazeWash", washModel, { Position = v3(0, 6, 0), Size = v3(24, 8, 40) })
+	new("ParticleEmitter", "Haze", hazeBox, { Rate = 4, Lifetime = { Max = 6 }, Enabled = false })
 	local pars = new("Model", "Pars", rig)
 	-- three pars across the rig: either side of its middle line and on it (the cones' chase and mirror)
 	for i, z in { -12, 12, 0 } do
@@ -1510,6 +1522,7 @@ local function run(w, name: string, src: string)
 			end,
 		},
 		Vector3 = Vector3, Color3 = { new = color }, NumberSequence = NumberSequence, ColorSequence = ColorSequence,
+		CFrame = { new = cframe },
 		RaycastParams = {
 			new = function()
 				return {}
@@ -1593,6 +1606,31 @@ local function baseWrites(opts)
 	return out
 end
 
+-- the lines off the pit's haze (the Wash model: its emitters and the accent's patches), which the silhouette haze
+-- (brief 18 item 50) runs at Density times today's rate at every level
+local function offHaze(lines: { string }): { string }
+	local out = {}
+	for _, line in lines do
+		-- (a patch's writes before it is parented read from its own name)
+		local target = string.match(line, "^%d+ %S+ ([^=]+)=") or ""
+		if not (string.find(target, "%.Wash%.") or string.find(target, "^HazePatch%.")) then
+			table.insert(out, line)
+		end
+	end
+	return out
+end
+-- the haze emitter's writes in a log, keyed by frame and property ("<frame> <prop>"), the patches' aside
+local function hazeWrites(lines: { string }): { [string]: string }
+	local out = {}
+	for _, line in lines do
+		local f, prop, v = string.match(line, "^(%d+) %S+ [^=]*%.Wash%.HazeWash%.Haze%.(%a+)=(.*)$")
+		if f then
+			out[f .. " " .. prop] = v
+		end
+	end
+	return out
+end
+
 local function sameLogs(a: { string }, b: { string }, what: string)
 	for i = 1, math.max(#a, #b) do
 		if a[i] ~= b[i] then
@@ -1631,8 +1669,22 @@ test("Normal: reduce motion and staff cues write exactly what today's ClubRig wr
 			.. (opts.calm and " calm" or "") .. (opts.cue and " " .. opts.cue or "")
 		local base = baseWrites(opts)
 		truthy(#base > 0, "the base wrote nothing")
-		sameLogs(writes(opts, { "ClubRig", "RaveRig" }), base, what)
-		sameLogs(writes(opts, { "ClubRig", "RaveRig" }, true), base, what .. ", handlers reversed")
+		local lines = writes(opts, { "ClubRig", "RaveRig" })
+		sameLogs(offHaze(lines), offHaze(base), what)
+		sameLogs(offHaze(writes(opts, { "ClubRig", "RaveRig" }, true)), offHaze(base), what .. ", handlers reversed")
+		-- the haze: today's, its rate Density times today's, and no patch lit
+		local was, now = hazeWrites(base), hazeWrites(lines)
+		for key, v in was do
+			if string.find(key, " Rate$") then
+				near(tonumber(now[key]), tonumber(v) * CLIENT.RaveHaze_Density, what .. ": haze rate at " .. key)
+			else
+				truthy(now[key] == v, what .. ": haze " .. key .. " " .. tostring(now[key]) .. " vs " .. v)
+			end
+		end
+		for _, line in lines do
+			local rate = string.match(line, "%.HazePatch%.Rate=(.*)$")
+			truthy(not rate or tonumber(rate) == 0, what .. ": a patch lit at Normal: " .. line)
+		end
 	end
 end)
 
@@ -1786,7 +1838,7 @@ test("Club: every write off the loop is today's ClubRig's; the loop is RaveRig's
 		local base = baseWrites(opts)
 		for _, reversed in { false, true } do
 			local lines, w = writes(opts, { "ClubRig", "RaveRig" }, reversed)
-			sameLogs(offCones(offColour(offLoop(lines))), offCones(offColour(offLoop(base))),
+			sameLogs(offHaze(offCones(offColour(offLoop(lines)))), offHaze(offCones(offColour(offLoop(base)))),
 				"Club, off the loop, the accent's colours and the cones" .. (reversed and ", reversed" or ""))
 			local raveLoop = 0
 			for _, line in lines do
@@ -2189,6 +2241,46 @@ test("Rave to Club: the beams get their built widths and ClubRig takes the laser
 		end
 	end
 	truthy(data[w.rig].attrs[CLIENT.Rave_Own] == CLIENT.Rave_OwnLoop, "RaveRig asks the loop alone")
+end)
+
+test("the silhouette haze: its patches lit at Club, Rave and Event, never violet and red together", function()
+	-- a colour's accent: red where it leans to red, violet where it leans to blue (white, even, neither)
+	local function family(r: number, b: number): string?
+		return r > b + 1e-6 and "red" or b > r + 1e-6 and "violet" or nil
+	end
+	for _, opts in {
+		{ track = TRACK_CLUB, tempo = 128 }, { track = TRACK_HARD, tempo = 120 }, { track = TRACK_CLUB, event = true },
+	} do
+		local what = opts.track .. (opts.event and " event" or "")
+		local lines = writes(opts, { "ClubRig", "RaveRig" })
+		local now, seen, lit, last = {}, {}, false, nil
+		local function check(f)
+			local fam = {}
+			for _, c in now do
+				local k = family(c[1], c[2])
+				if k then
+					fam[k], seen[k] = true, true
+				end
+			end
+			truthy(not (fam.red and fam.violet), what .. ": violet and red together in the haze at frame " .. f)
+		end
+		for _, line in lines do
+			local f, target, r, b = string.match(line, "^(%d+) %S+ ([^=]*%.Wash%.[^=]*)%.Color=CSRGB%(([^,]+),[^,]+,([^%)]+)%)")
+			local f2 = f or string.match(line, "^(%d+) ")
+			if last and f2 ~= last then
+				check(last)
+			end
+			last = f2
+			if f then
+				now[target] = { tonumber(r), tonumber(b) }
+			end
+			local rate = string.match(line, "%.HazePatch%.Rate=(.*)$")
+			lit = lit or (rate ~= nil and tonumber(rate) > 0)
+		end
+		check(last)
+		truthy(lit, what .. ": no patch lit")
+		truthy(opts.track ~= TRACK_CLUB or opts.event or (seen.red and seen.violet), what .. ": Club's accents not both seen")
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

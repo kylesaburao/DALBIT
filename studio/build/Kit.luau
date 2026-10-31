@@ -6285,6 +6285,26 @@ Kit.ClubLife.Rave = {
 			},
 		},
 	},
+	-- the silhouette haze (brief 18 item 50, the user: "Not a hard smoke but more akin to really drawing out
+	-- silhouettes"; README "ECLIPSE rave"): published as RaveHaze_<Name> (with AccentShare and Tone, derived below), read
+	-- each frame by ClubRig's rave hook and RaveRig, so each tunes live from ClubLife's attributes
+	Haze = {
+		Density = 2.5,        -- the pit's haze at this many times its build rate (HAZE_WASH_DENSITY and its rings), at
+		                      -- every level: the far side fades into glowing colour and the dancers read as silhouettes
+		Patches = 3,          -- the accent's drifting patches over the pit's column
+		PatchSize = 2 * Kit.Detail.HAZE_SIZE, -- a patch's width (studs); it is as tall as the column
+		PatchDrift = 1,       -- studs a second a patch drifts at Billow 1: a slow wander across the pit
+		Billow = 1,           -- the patches' drift speed, a multiple of PatchDrift
+		-- the haze machines' puff on each drop (RaveRig, at Club, Rave and Event): Burst puffs out of each machine's
+		-- nozzle, PeakBurst times as many on a peak drop, at PuffSpeed studs a second slowed by PuffDrag, growing from
+		-- the haze's puff size to PuffGrow times it over the haze's life, in the haze's toned accent
+		Burst = 24,
+		PeakBurst = 2,
+		PuffSpeed = 12,
+		PuffDrag = 1,
+		PuffSpread = 20,      -- degrees either side of the nozzle's aim
+		PuffGrow = 2,
+	},
 }
 do
 	local R, D, C = Kit.ClubLife.Rave, Kit.Detail, Kit.ClubLife.Client
@@ -6377,6 +6397,13 @@ do
 	C.Rave_RedLight, C.Rave_RedLens = R.RedLight, R.RedLens
 	-- the accent's share of the lit beams: the Mix's accent of its lit
 	C.Rave_AccentLit = R.Mix.Accent / (R.Mix.White + R.Mix.Accent)
+	-- the silhouette haze's: its plain values; the accent's patches the Mix's accent share of the haze, the rest the
+	-- accent toned toward white as Club's lasers are (ClubLaserTone)
+	for name, value in R.Haze do
+		C["RaveHaze_" .. name] = value
+	end
+	C.RaveHaze_AccentShare = C.Rave_AccentLit
+	C.RaveHaze_Tone = R.ClubLaserTone
 	assert(math.abs(R.Mix.White + R.Mix.Accent + R.Mix.Dark - 1) < 1e-9, "Kit.ClubLife.Rave.Mix: not whole")
 	assert(R.PeakRedBeats >= R.PeakAllBeats, "Kit.ClubLife.Rave.PeakRedBeats: under PeakAllBeats")
 end
