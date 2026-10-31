@@ -5180,6 +5180,8 @@ Kit.ClubLife = {
 	EventItinerary = "Eclipse", -- their parties' itinerary (a Kit.Npc.Itineraries form): the club alone
 	-- the VIP floor (phase 5q, the user): a small dancing platform, the VIP ledge's lit dance inlay (VipFloor, set below)
 	VipDancers = 5,             -- dancing there all the time (the user's 4 to 6), never sitting
+	VipMax = 6,                 -- the most on the inlay outside events (the user's 4 to 6): VIP dancers plus lounging
+	                            -- early DJs; the club event's dancers are over it
 	VipEventDancers = 3,        -- more there while the club event is on: event-only dancers, by lift as the rest
 	CrowdFolder = "DalbitCrowd", -- the Workspace folder of ClubLife's bodies
 	-- the attribute on each VIP dancer's model (in CrowdFolder): its index in EventLooks.LOOKS, which Life's event
@@ -5606,6 +5608,8 @@ Kit.displaySpacing(Kit.Emotes)
 -- Build.ClubRig pulses it): lit tiles flush in the VIP ledge's top, a dancer's spot on each
 assert(Plan.VIP_DANCE_TILE >= Kit.ClubLife.SpotSpacing,
 	"Plan.VIP_DANCE_TILE: under Kit.ClubLife.SpotSpacing, so dancers on neighbouring tiles would crowd")
+assert(Kit.ClubLife.VipDancers <= Kit.ClubLife.VipMax,
+	"Kit.ClubLife.VipDancers: over VipMax, the most on the VIP inlay outside events")
 Kit.Detail.VIP_DANCE_T = Kit.Detail.CLUB_LINE      -- a tile's thickness: an LED line's diffuser, so the well under the
                                                    -- tiles is that shallow
 Kit.Detail.VIP_DANCE_JOINT = Kit.Detail.LED_GAP    -- the dark joint between tiles (half of it round the inlay's edge):
