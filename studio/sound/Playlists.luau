@@ -22,8 +22,9 @@
 -- TrackStart is set that far before now, PausedAt cleared and the player started, and the next track is loaded on
 -- time from the new start. Every track start clears PausedAt, so a skip or pick while paused plays; Track, TrackStart
 -- and the player's TimePosition stay coherent through each, which ECLIPSE's cue maps (ClubRig) read. setList(zone,
--- keys) puts `keys` in place of the zone's list (the event mode's Kit.Sound.Party, and back): the draw starts
--- again from it; the track playing carries on if it is on the new list and the zone isn't paused (a next already
+-- keys) puts `keys` in place of the zone's list (the event mode's Kit.Sound.Party, and back): the draw goes on from
+-- the zone's same bags, so a track played under one list isn't repeated under the other until the rest of its round
+-- has played (DalbitSound.Shuffle); the track playing carries on if it is on the new list and the zone isn't paused (a next already
 -- drawn from the old list is dropped and drawn again from the new one, so a change inside the lead can leave a short
 -- gap while it loads), else the next starts now. A track off the zone's own Kit.Sound.Rotation list plays at the
 -- zone's built track's volume (its first key's Assets entry), so a party list borrowed from another zone keeps this
@@ -270,7 +271,7 @@ function Playlists.setList(zone, keys)
 	for _, key in keys do
 		assert(S.Assets[key], "Playlists.setList: no asset " .. tostring(key))
 	end
-	z.list, z.bags = table.clone(keys), Shuffle.bags()
+	z.list = table.clone(keys)
 	publish(z)
 	if z.now and z.length and z.paused == nil and table.find(keys, z.now) then
 		-- the playing track carries on untouched; a next already drawn from the old list is dropped and drawn again
