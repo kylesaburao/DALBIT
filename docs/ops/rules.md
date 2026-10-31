@@ -117,3 +117,4 @@ and raise the rule with the user through the director, with a
 recommendation, instead of grinding through it.
 
 - Screen UI has no pixel or dot-matrix icons or digital fonts (the user, 2026-10-30): icons are clean vector-style shapes (rotated Frames with UICorner, or LabelFont glyphs). Spacing comes from one base unit in Kit.Display: panel padding, row and button gaps, screen margins and text insets all derive from it, and nothing touches an edge.
+- Screen UI text is UPPER CASE in LabelFont only (the user, 2026-10-30: "Emote is \"Emote\", but Staff is \"STAFF\". Switch everything to upper case"), through Kit.Display's text helper; user-typed text and track names keep their own case.
