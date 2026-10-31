@@ -202,7 +202,9 @@ local rainFrom, rainBy = keyAt[night.from], keyAt[night.to]
 assert(rainFrom + R.length.max + R.outS <= rainBy, "Kit.Atmosphere.Rain: the longest shower doesn't fit the night")
 -- the event nights' dusk and dawn, seconds into the cycle
 local EN = A.EventNights
-local dusk, dawn = keyAt[A.Night.from], keyAt[A.Night.to]
+local cyclePeriod, dusk, dawn = NightCount.cycle(A)
+assert(cyclePeriod == period and dusk == keyAt[A.Night.from] and dawn == keyAt[A.Night.to],
+	"NightCount.cycle doesn't read Kit.Atmosphere's cycle as the server does")
 assert(dusk and dawn and dusk < dawn, "Kit.Atmosphere.Night: its keys don't run forward within the cycle")
 -- the staff event's held sky is in the night, so an event night held there keeps going
 assert(NightCount.dark(keyAt[A.Event.sky], period, dusk, dawn), "Kit.Atmosphere.Event.sky: its key isn't in the night")
@@ -517,7 +519,7 @@ put("Cue", applied)
 
 -- seconds into the cycle at server time `now`
 local function position(now)
-	return holdAt or (now - start) % period
+	return NightCount.at(holdAt, start, now, period)
 end
 
 -- the night count (NightCount): the dusks the sky has passed since the start, and where it was last seen

@@ -6,6 +6,11 @@
 -- night or within the day, forward or back, counts none. Every Cadence-th night (Kit.Atmosphere.EventNights) is an
 -- event night. Positions are seconds into the cycle (`period` seconds a cycle, dark from `dusk` up to `dawn`): the
 -- sky's place is HoldAt while a jump holds it, else (now - CycleStart) % period.
+--   NightCount.cycle(atmosphere)                      -- period, dusk, dawn from a Kit.Atmosphere: the Segments'
+--                                                     -- whole length, and Night's `from` and `to` keys' starts in
+--                                                     -- the cycle (each segment starts where the last ended)
+--   NightCount.at(holdAt, cycleStart, now, period)    -- the sky's place in the cycle at server time `now` from
+--                                                     -- SkySync's HoldAt and CycleStart
 --   NightCount.dark(at, period, dusk, dawn)           -- whether the sky at `at` is in the night
 --   NightCount.dusks(from, to, period, dusk, dawn)    -- the dusks the sky passes moving from `from` to `to`: 1 from
 --                                                     -- day to night, else 0
@@ -24,6 +29,19 @@
 local NightCount = {}
 
 export type Night = { number: number, event: boolean, dark: boolean }
+
+function NightCount.cycle(atmosphere: any): (number, number, number)
+	local startOf, period = {}, 0
+	for _, seg in atmosphere.Segments do
+		startOf[seg.from] = period
+		period += seg.seconds
+	end
+	return period, startOf[atmosphere.Night.from], startOf[atmosphere.Night.to]
+end
+
+function NightCount.at(holdAt: number?, cycleStart: number, now: number, period: number): number
+	return holdAt or (now - cycleStart) % period
+end
 
 function NightCount.dark(at: number, period: number, dusk: number, dawn: number): boolean
 	return (at - dusk) % period < (dawn - dusk) % period
