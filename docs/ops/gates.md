@@ -234,7 +234,11 @@ In the repo, run from the repo root:
   service car's gates shut and raised (8 passed).
 - `python3 studio/lifts/tests/runtime.py`: `Lifts.start` and `ServiceLift` on the
   mock, no players: the service lift's round trip (load at 151, ride, Arrived
-  and unload at 150) and a passenger hall call (19 passed).
+  and unload at 150) and a passenger hall call; then `LiftClient` on the same
+  world for one local player: the service doors rising only where the car
+  stands open (landing leaves by LiftFloor, car gates by LiftServes, halfway
+  through an opening, shut while riding) and the HUD's floor buttons from the
+  car's Floors (29 passed).
 - `python3 studio/gates/tests/skyceiling_test.py` (phase 5g): the Sky
   Garden's ceiling art on build_mock_test's mock, through SkyGarden.build's
   hook and on a bare garden: a tile per SkyCeilingPlan rectangle, every
