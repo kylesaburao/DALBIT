@@ -6,18 +6,26 @@
 -- Life fills:
 --   FoodBus.kitchen                 -- its Kitchen (studio/npc/Kitchen.luau), on its service queue; replaced with the queue
 --                                   -- on a new Building. Kitchen time is Life's clock, os.clock()
---   FoodBus.order(spec)             -- a player's order: spec { owner (the Player), key (the grill key), seat (the player's
---                                   -- Seat), items ({ [kitchen class] = n }), payload }; Life adds the table's service area
---                                   -- and floor and prints the tickets (Kitchen.order, isPlayer); returns them, or nil
---                                   -- when the seat is at no table the house serves
+--   FoodBus.order(spec)             -- a player's order: spec { owner (the Player), key (the grill key or the TabletPlace
+--                                   -- Key), seat (the player's Seat), items ({ [kitchen class] = n }), payload, place (the
+--                                   -- tablet's Place, a Kit.Food.Menu.Places key; nil reads as the kitchen's route) };
+--                                   -- Life adds the table's service area and floor and prints the tickets (Kitchen.order,
+--                                   -- isPlayer): at a place with a bar, what the bar makes goes in its lane
+--                                   -- (Kitchen.lane) while a bartender covers it, else everything is the kitchen's.
+--                                   -- Returns them, or nil when a ticket would have nobody to carry it (no server
+--                                   -- covers the seat's table, and the bar does not make it all)
 --   FoodBus.bill(seat)              -- a player's CHECK: a server brings the check to that seat's table (a Bill job at
---                                   -- player priority); false where no server covers it
+--                                   -- Kit.Npc.Priority.Bill, above every other job); false where no server covers it
 -- and fires:
 --   FoodBus.Delivered               -- (BindableEvent) each tray Kitchen.update delivers: { owner, key, ticket, batch,
---                                   -- isPlayer, items, payload, born, lift, times, complete }; owner is the Player for a
---                                   -- player's tray and nil for a party's (a party record does not cross the event)
+--                                   -- isPlayer, items, payload, born, lift, lane, place, seat, times, complete }; owner is
+--                                   -- the Player for a player's tray and nil for a party's (a party record does not cross
+--                                   -- the event); lane is Kit.Food.Kitchen.Zone or a bar's "Bar:<Place>"; seat the
+--                                   -- order's Seat (nil for a party's)
 -- The food runtime fills (the grills' state and models are its own):
---   FoodBus.keyOf(seat)             -- the grill key a Seat belongs to (Tables.ofSeat), or nil
+--   FoodBus.keyOf(seat)             -- the grill key a Seat belongs to, or nil (grills only)
+--   FoodBus.placeOf(seat)           -- the key and menu place of a Seat's table: a grill's key and its tablet's Place, or
+--                                   -- a TabletPlace's Key and Place; nil, nil elsewhere (Life's NPC parties order by it)
 --   FoodBus.hasFood(key)            -- whether delivered food stands on that grill's table
 --   FoodBus.npcGrill(key, rng)      -- an NPC party's grilling step at its table: places a piece now and then from a raw
 --                                   -- meat plate, runs Grill.npcStep and applies it (a take goes on a seated diner's
@@ -64,6 +72,7 @@ end
 FoodBus.kitchen = nil :: any
 FoodBus.order = nil :: ((spec: any) -> { any }?)?
 FoodBus.keyOf = nil :: ((seat: any) -> string?)?
+FoodBus.placeOf = nil :: ((seat: any) -> (string?, string?))?
 FoodBus.hasFood = nil :: ((key: string) -> boolean)?
 FoodBus.npcGrill = nil :: ((key: string, rng: any) -> { any })?
 FoodBus.help = nil :: ((key: string) -> any?)?

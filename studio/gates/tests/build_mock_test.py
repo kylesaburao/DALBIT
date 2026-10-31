@@ -55,9 +55,9 @@ def duplicate_kit_names(path):
     return {k: v for k, v in defs.items() if len(v) > 1}
 
 
-def bundle(extra=None, repo=REPO):
-    """The one chunk the luau CLI runs: build_mock_test.luau wrapped in a function whose arguments are the sources
-    (the single owner of the source list) and, for a harness, EXTRA = {harness, gate} Luau sources."""
+def entries(repo=REPO):
+    """The single owner of the mock's source list: one Luau table entry per source, keyed by its path under
+    studio/build, for build_mock_test.luau's argument table (bundle) and the drivers that reuse its mock."""
     build = os.path.join(repo, "studio", "build")
     paths = sorted(glob.glob(os.path.join(build, "*.luau")) + glob.glob(os.path.join(build, "Build", "*.luau")))
     # the dance pit's spots, checked against the built pit floor (keyed ../npc/ClubSpots.luau, not a kit module); the
@@ -69,9 +69,15 @@ def bundle(extra=None, repo=REPO):
         key = os.path.relpath(path, build).replace(os.sep, "/")
         with open(path, encoding="utf-8") as f:
             entries.append("[ %s ] = %s," % (long_string(key), long_string(f.read())))
+    return entries
+
+
+def bundle(extra=None, repo=REPO):
+    """The one chunk the luau CLI runs: build_mock_test.luau wrapped in a function whose arguments are the sources
+    (entries) and, for a harness, EXTRA = {harness, gate} Luau sources."""
     with open(os.path.join(HERE, "build_mock_test.luau"), encoding="utf-8") as f:
         test = f.read()
-    args = "{\n" + "\n".join(entries) + "\n}"
+    args = "{\n" + "\n".join(entries(repo)) + "\n}"
     if extra:
         args += ", { harness = %s, gate = %s }" % (long_string(extra["harness"]), long_string(extra["gate"]))
     return "return (function(...)\n" + test + "\nend)(" + args + ")\n"

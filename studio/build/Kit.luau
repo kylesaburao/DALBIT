@@ -7881,11 +7881,21 @@ Kit.Npc = {
 	-- which role may take which job (Service.takeAs; a Kit.Npc.Staff role): the servers wait tables and carry
 	-- trays, the cooks cook, the pass plates, and the pass or a runner (a server flagged runner in the roster, who
 	-- also covers Food.Kitchen.Zone) loads the service lift, so the pass does not hold up the plating with every
-	-- lower-floor tray. A clocked-in player (6c) takes a job by the role they work
+	-- lower-floor tray. A bartender whose roster entry covers a bar's lane (Food.Kitchen.Bar) makes that bar's drinks
+	-- at its post (Plate) and carries them to the seat (Carry); one with no zones keeps its post's work loop. A
+	-- clocked-in player (6c) takes a job by the role they work
 	JobRoles = {
-		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true }, Carry = { Server = true },
-		Cook = { Cook = true }, Plate = { Pass = true }, Lift = { Pass = true, Server = true },
+		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true },
+		Carry = { Server = true, Bartender = true },
+		Cook = { Cook = true }, Plate = { Pass = true, Bartender = true }, Lift = { Pass = true, Server = true },
 	},
+	-- job priorities (Service: the higher is taken first, then the oldest): an NPC party's jobs and tickets; a player's
+	-- tickets, always ahead of the NPCs' (decisions 13 and 45); a player's check (FoodBus.bill) above every other job
+	-- (the director, brief 22: a guest's bill beats clearing and carrying). A worker with nothing in hand, walking to a
+	-- job (to a pickup, waiting at one, or to a table) or back to its post, turns for a waiting job above Player's and
+	-- above its own (the bill), dropping its job back open (Staff.update); a player's ticket turns nobody, so the NPCs'
+	-- trays keep moving at a full house
+	Priority = { Party = 0, Player = 1, Bill = 2 }, -- Party stays 0: Service.post's default for a job with none given
 	GreetTime = 3,              -- the host's bow and line, one arrival at a time
 	-- the seat reserve (the user's round 1: players always get seats) and the thinning (round 3)
 	Cap = 47,                   -- NPC customers at most (brief 14 §5 item 8)
@@ -8025,8 +8035,9 @@ Kit.Npc = {
 	-- the staff (the user's round 2 roster and brief 14 §5 item 8's: two more main-floor servers, a third lower
 	-- server, a second bartender at the glass bar and at ECLIPSE's service bar). name; role: Host, Server or a post's
 	-- worker; post: a key of the Life script's posts (from Plan), staff sharing one spread along it in this order;
-	-- zones (servers): the service areas covered; pickup (servers): where a tray is fetched (Pass: the kitchen pass's
-	-- dining side; ServiceLift: in front of the lower service lift door); work (posted staff): a key of Work; look: the
+	-- zones (servers): the service areas covered, and for a bartender its bar's lane (Food.Kitchen.Bar); pickup (servers
+	-- and lane bartenders): where a tray is fetched (Pass: the kitchen pass's dining side; ServiceLift: in front of the
+	-- lower service lift door; Cart: the terrace cart's, where Plan has it); work (posted staff): a key of Work; look: the
 	-- uniform, a key of HouseLooks.STAFF, its looks worn in roster order and again by the staff furthest from their
 	-- wearers (HouseRules.staffLooks); runner (servers): also loads the service lift (JobRoles)
 	-- (the user's round 2: HWA front of house in black with a long charcoal apron, the host in a black suit, the
@@ -8651,6 +8662,7 @@ Kit.Food = {
 	-- The kitchen (studio/npc/Kitchen.luau; Kit.Npc.JobRoles says who takes each step). Seconds are of server time.
 	Kitchen = {
 		Zone = "Kitchen",       -- the service zone of the cooks' and the pass's jobs: the cooks and the pass cover it
+		Priority = Kit.Npc.Priority, -- a ticket's jobs: Player for a player's ticket, else Party
 		OpenOrders = 3,         -- orders a table may have released at once (decision 13, "a few"): a first round, a
 		                        -- top-up and a dessert; more queue on the rail
 		-- the item classes the menu maps its items to: cook (seconds a cook takes; none for a fast class, which goes
@@ -8686,6 +8698,14 @@ Kit.Food = {
 			MeatSet = { chance = 1, perGuest = 0.5 },
 			Plate = { chance = 0.5, perGuest = 0.25 },
 			Stew = { chance = 0.4, perGuest = 0.25 },
+		},
+		-- the bars' lanes (decisions 19, 24, 29; Kitchen.lane): at a place with a bar (Kit.Food.Menu.BarPlaces) what its
+		-- bar makes (Kit.Food.Menu.BarClasses) is a ticket in the lane Prefix .. place, made at the bar (a Plate job, no
+		-- cook or lift stage) and carried to the seat (a Carry), both jobs in that lane's zone, taken by Role (a
+		-- Kit.Npc.JobRoles role covering the lane in its roster zones). Places and Classes are set below from the menu
+		Bar = {
+			Prefix = "Bar:",
+			Role = "Bartender",
 		},
 	},
 	-- The food models' sizes and finishes (ReplicatedStorage.DalbitFood.FoodModels). Sizes are studs; most hang off
@@ -9002,16 +9022,19 @@ Kit.Food = {
 		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE,AFTER DARK", -- the panel's chips, in order (decision 38; AFTER DARK, 6c-design 31, is a tab MenuData.tabs gates and shows on UMBRA's tablet only)
 		Classes = "Drink,Banchan,Plate,Stew,Dessert,MeatThin,MeatThick,Set", -- the kitchen classes a ticket's jobs follow
 		Places = "Grill,Trench,GlassBar,Umbra,Eclipse,Cart,Jeongja", -- where an item may be ordered: the tablets' Place values (decision 30)
+		BarPlaces = "GlassBar,Umbra,Eclipse,Cart", -- the places with a bar of their own (decisions 24, 29): the glass bar,
+		                    -- UMBRA's, ECLIPSE's service bar and the terrace cart (the jeongja has none: its tea comes from the kitchen)
+		BarClasses = "Drink", -- what a bar makes at its place (MenuData.barMakes): the drinks; food comes from the kitchen
+		                    -- (decision 19)
 		DefaultPlace = "Grill", -- the place a table's menu lists until the table says its own
 		PlaceAttribute = "Place", -- the attribute on a table's tablet naming its place (one of Places); DefaultPlace without it
 		ItemsAttribute = "Items", -- the attribute holding the item list as JSON
-		-- the remotes: the folder, the Configuration and the five RemoteEvents (ReplicatedStorage.DalbitFood)
+		-- the remotes: the folder, the Configuration and its RemoteEvents (ReplicatedStorage.DalbitFood)
 		Folder = "DalbitFood",
 		ConfigName = "Menu",
 		RemotesName = "Remotes",
 		RemoteOpen = "OpenMenu",     -- server to client: the table's key and its place, or nil to close
 		RemoteOrder = "Order",       -- client to server: the table's key and the basket
-		RemoteRefill = "Refill",     -- client to server: the table's key
 		RemoteCheck = "Check",       -- client to server: the table's key
 		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders and whether the check was asked for
 		RemoteGifts = "Gifts",       -- server to client: whether gift orders are on, and the tables a gift may go to
@@ -9025,14 +9048,12 @@ Kit.Food = {
 		MaxPerOrder = 24,   -- all items in one order: a full round for a six-top with a few extra
 		MaxKeyLength = 64,  -- characters of a table's key; the keys are short names
 		OrderGap = 2,       -- seconds between one player's orders: a double press never sends twice
-		RefillGap = 10,     -- seconds between one player's banchan refills: a refill takes the kitchen longer than this
 		CheckGap = 10,      -- seconds between one player's checks
 		GiftGap = 5,        -- seconds between one player's gifts: a gift order is a whole ticket for another table
 		GiftMaxTargets = 60, -- tables the server lists for a gift: the nearest numbers first
 		-- the panel's words (all through HudText, in capitals)
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
-		RefillText = "REFILL BANCHAN",
 		CheckText = "CHECK",
 		OrdersHeading = "YOUR ORDERS",
 		NoOrders = "NO OPEN ORDERS",
@@ -9119,6 +9140,17 @@ Kit.Food = {
 		-- from the top's edge (its slab's width: the foot and the slab stay on the top), turned as a diner facing that
 		-- end. Tuned in Play
 		TabletInset = Kit.Detail.HOST_TABLET_W,
+		-- a tablet place (decisions 24-30; a place with no grill: the glass bar, UMBRA, ECLIPSE, the cart, the jeongja): an
+		-- Attachment named TabletPlaceName and tagged TabletPlaceTag, anywhere in the Workspace; its WorldCFrame is the
+		-- tablet's foot centre turned as its diners face (a grill's TabletAt), its TabletPlaceAttribute a
+		-- Kit.Food.Menu.Places entry (the menu it lists), its TabletPlaceKeyAttribute its key (unique among the grills
+		-- and places: its orders' table key), and its ObjectValue TabletPlaceSeats names its seats (a Folder of
+		-- ObjectValues to the Seats, a grill's Kit.Grills.SeatList shape, or a Folder or Model holding the Seats)
+		TabletPlaceTag = "DalbitTabletPlace",
+		TabletPlaceName = "TabletPlace",
+		TabletPlaceAttribute = "Place",
+		TabletPlaceKeyAttribute = "Key",
+		TabletPlaceSeats = "Seats",
 		-- the tablet's prompt: a press (as the seats'), reached from a 6-top's far seat (one place past a seat prompt's
 		-- reach), with the seats' slack for a position the server sees late
 		PromptName = "MenuPrompt",
@@ -9296,6 +9328,29 @@ do
 		MeatPlate = { T = M.StonePlate.T + M.StonePlate.TopT, Finish = M.Finish.Stone },
 	}
 	Kit.Food.Detail = D
+end
+do
+	-- the bars' lanes (Kit.Food.Kitchen.Bar): the menu's bar places as a set, and its bar classes as the kitchen's
+	local Bar, V, T = Kit.Food.Kitchen.Bar, Kit.Food.Menu, Kit.Food.Table
+	local places, barClasses = string.split(V.Places, ","), string.split(V.BarClasses, ",")
+	Bar.Places, Bar.Classes = {}, {}
+	for _, place in string.split(V.BarPlaces, ",") do
+		assert(table.find(places, place), "Kit.Food.Menu: bar place " .. place .. " is not a place")
+		Bar.Places[place] = true
+	end
+	for _, class in barClasses do
+		local kitchen = T.KitchenClass[class]
+		assert(kitchen, "Kit.Food.Menu: bar class " .. class .. " has no kitchen class")
+		assert(not Kit.Food.Kitchen.Classes[kitchen].cook, "Kit.Food.Kitchen.Bar: a bar has no cook for " .. kitchen)
+		Bar.Classes[kitchen] = true
+	end
+	-- the kitchen routes by its classes, so a kitchen class is the bar's for every menu class mapped to it, or for none
+	for class, kitchen in T.KitchenClass do
+		assert(not Bar.Classes[kitchen] or table.find(barClasses, class),
+			"Kit.Food.Menu: " .. class .. " shares the bar's kitchen class " .. kitchen)
+	end
+	local roles = Kit.Npc.JobRoles
+	assert(roles.Plate[Bar.Role] and roles.Carry[Bar.Role], "Kit.Npc.JobRoles: " .. Bar.Role .. " makes and carries")
 end
 do
 	local V, D = Kit.Food.Menu, Kit.Display

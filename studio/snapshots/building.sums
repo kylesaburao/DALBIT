@@ -11,7 +11,7 @@ Lower/BarLounge count 2793 checksum 287350336
 Lower/BarLounge/Props count 84 checksum 823953028
 Lower/Communal count 1615 checksum 973015652
 Lower/Communal/Props count 584 checksum 418191850
-Lower/Eclipse count 5247 checksum 355016743
+Lower/Eclipse count 5247 checksum 76021511
 Lower/Eclipse/Props count 686 checksum 479163240
 Lower/GlassBar count 35 checksum 93953869
 Lower/HwaCeiling count 326 checksum 747263209
@@ -29,7 +29,7 @@ Lower/Nook/Props count 65 checksum 525461352
 Lower/Restrooms count 174 checksum 395925184
 Lower/Rooms count 3744 checksum 409669287
 Lower/Rooms/Props count 981 checksum 34731653
-Lower/Umbra count 3485 checksum 940187053
+Lower/Umbra count 3485 checksum 675161432
 Lower/Umbra/Props count 1192 checksum 103812294
 Main count 577 checksum 614118857
 Main/Architecture count 944 checksum 991580886
@@ -42,7 +42,7 @@ Main/Kitchen/Props count 180 checksum 541434430
 Main/Lobby count 105 checksum 433731765
 Main/Lounge count 61 checksum 11381775
 Main/Restrooms count 173 checksum 874651898
-Main/Stair count 54 checksum 86000864
+Main/Stair count 54 checksum 276513270
 Main/Water count 2 checksum 605814579
 Portal count 806 checksum 295618653
 Portal/Garden count 600 checksum 541459888
@@ -51,6 +51,6 @@ Portal/Terrace count 2035 checksum 498254777
 Portal/Terrace/Props count 684 checksum 112643808
 Sound count 696 checksum 157493988
 Spawn count 1 checksum 928018657
-Stair count 56 checksum 422725877
+Stair count 56 checksum 230857394
 Structure count 443 checksum 967227558
-(total) count 57786 checksum 458494674
+(total) count 57786 checksum 556755316
