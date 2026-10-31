@@ -5719,8 +5719,8 @@ Kit.ClubLife.Gear = {
 	Players = { A = "south", B = "north" },
 	Channel = { A = 2, B = 3 }, -- the mixer channel each player feeds (1 to 4 from the row's start): the middle two
 	-- studs DjgLoad's side step carries the deck DJ toward the laptop (north) and back: the smallest that reaches its
-	-- trackpad (studio/anim/build_anims.py authors the step from it and checks the reach); the north waiting
-	-- DJ's step-aside (DjPlan.aside) reads it
+	-- trackpad (studio/anim/build_anims.py authors the step from it and checks the reach); studio/club/tests/djplan.luau
+	-- checks the north waiting DJ's step-aside (DjPlan.aside) against it
 	LoadShift = 2.2,
 }
 -- WorkGap: plan studs from the console's DJ edge (Plan.DJ_CLUB[3]) to a working DJ's root: half the body's depth
