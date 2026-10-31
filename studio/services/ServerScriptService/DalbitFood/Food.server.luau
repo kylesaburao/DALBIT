@@ -20,7 +20,10 @@
 --   tablet places (Tables.syncPlaces: the tagged Kit.Food.Table.TabletPlaceName Attachments, Tables' header): a tablet
 --   at each place's Attachment (its WorldCFrame), its GrillKey the place's key and its Place the place's menu place,
 --   with the same prompt for a player seated on one of its seats; built again when the Attachment or its place
---   changes, destroyed when it goes. A place's key has no grill and no setting: no sitting, grill act, laying of a
+--   changes, destroyed when it goes; none for an Attachment with T.TabletPlaceTabletAttribute = false. Every seat of a
+--   tablet place also carries its own MENU prompt (the tablet prompt's words and look, tagged T.SeatPromptTag, shown
+--   to its occupant alone by ReplicatedStorage.DalbitFood.SeatMenuClient): its occupant's press opens MENU for the
+--   seat's key. OpenMenu's `where` at a tablet place is hooks.whereOf's (its title and the seat's number); A place's key has no grill and no setting: no sitting, grill act, laying of a
 --   delivered tray, banchan or refill runs for it; its orders, open orders, CHECK, note and meals run as a grill's;
 --   meals: a player's sitting at a grill table, from their first sit there to Kit.Food.Place.Hold after they last sat
 --   there (their place's hold; SittingGrace at a tablet place, which holds no place);
@@ -28,8 +31,9 @@
 --   or sip (FoodRules.mealComplete; a bite or sip is a change of the character's SipAt), drops the player's open
 --   tickets and closes their panel;
 --   open orders: each seated player's tickets at their table go to the panel (MenuServer.showOrders) when a state
---   changes (FoodRules.stateWord), with whether the check was asked for; the gift state goes with them (MenuServer.
---   showGifts: whether FoodBus.giftRule is set, and the tables a gift may go to, FoodRules.giftTargets); the tablet's
+--   changes (FoodRules.stateWord), with whether the check was asked for and the open items (the player's, the table's
+--   and its seated diners: openAt, which hooks.openOf gives MenuServer to hold an order to the caps); the gift state goes
+--   with them (MenuServer.showGifts: whether FoodBus.giftRule is set, and the tables a gift may go to, FoodRules.giftTargets); the tablet's
 --   note follows the table's tickets and check (FoodRules.tabletNote).
 -- The MENU panel's hooks (MenuServer.hooks): a player orders and asks for the check only at the table they sit at (a
 -- grill's or a tablet place's); the panel and the Order remote take the table's place (a tablet place's own, else its
@@ -41,11 +45,10 @@
 -- of them.
 -- Delivered trays (FoodBus.Delivered, from Life) at a grill are laid on its table as TableItems entries (data; each client's
 -- TableDetail builds them, full near and simple far) in Workspace.<folder>.Tables.<GrillKey>, at the spots Setting.spot
--- gives: a MeatPlate per meat item (Class, Pieces = Table.PlatePieces raw pieces, MeatClass when the item names one), a
--- StewPot, a Plate, a SojuBottle per GlassesPerBottle drinks and a SojuGlass per drink, BanchanPer Banchan dishes per
--- banchan (Food, an index into Kit.Finish.Banchan; a refill fills the dishes there), each with FoodItem and FoodKind,
--- Level or Fill, and Seed. Every table folder (Tables', Grills') carries Centre and Floor (TableItems.table). A tray
--- for a tablet place's key is not laid here (6b2 lays it at the seat).
+-- gives: FoodRules.layPieces' pieces (the one rule of what a tray lays: a MeatPlate per meat item, a StewPot, a Plate,
+-- SojuBottles and a SojuGlass per drink, Banchan dishes or the table's dishes full again), each with a Seed. A grill
+-- table's folders (Tables', Grills') carry Centre and Floor (TableItems.table); a tablet place's carry neither (judged
+-- per entry). A tray for a tablet place's key is not laid here (6b2 lays FoodRules.layPieces' pieces at the seat).
 -- The grill (Remotes.Grill: ("place", key, the MeatPlate entry's id), ("flip" | "take", key, pieceId); anyone seated at
 -- that table): the table's Grill record is the truth; each piece is one server Part, its slab (FoodModels.slab: the
 -- cut's L by W by Kit.Food.Detail.SlabT), Workspace.<folder>.Grills.<GrillKey>.Piece_<id> on a free spot of the cooking
@@ -163,12 +166,11 @@ local function stateOf(key: string)
 	return s
 end
 
--- grill key -> its table number, read from the number plate of its empty setting (matchSettings), for the gift list
-local tableNumbers: { [string]: number } = {}
-
--- a table's folder under a root (Tables, Grills), made with its Centre (the cooking plane's) and Floor
+-- a table's folder under a root (Tables, Grills), made with its Centre (the cooking plane's) and Floor; a tablet
+-- place's (no plane) with neither, so each client judges its entries one by one (TableDetail)
 local function keyFolder(root: Instance, key: string): Instance
-	return root:FindFirstChild(key) or TableItems.table(root, key, (Tables.plane(key) :: CFrame).Position)
+	local plane = Tables.plane(key)
+	return root:FindFirstChild(key) or TableItems.table(root, key, if plane then plane.Position else nil)
 end
 
 local function tableFolder(key: string): Instance
@@ -204,16 +206,15 @@ local laid = {}
 local layingKey: string? = nil
 local layingGift: any = nil
 
--- lays one entry of `recipe` at the next spot for a footprint of `kind` (FoodModels.footprint's), with the item's
--- FoodItem and FoodKind, a seed and attrs
-local function layEntry(key: string, recipe: string, kind: string, item: string, foodKind: string, attrs,
-	cutKind: string?, n: number?): Instance
-	local x, y, z, yaw = spotFor(key, kind, cutKind, n)
-	local all = { [A.FoodItem] = item, [A.FoodKind] = foodKind, [A.Seed] = rng:NextInteger(1, 1e6) }
-	for k, v in attrs do
+-- lays one of FoodRules.layPieces' pieces at the next spot for its footprint (FoodModels.footprint's kind, cutKind
+-- and count), with its attrs and a seed
+local function layEntry(key: string, piece): Instance
+	local x, y, z, yaw = spotFor(key, piece.kind, piece.cutKind, piece.count)
+	local all = { [A.Seed] = rng:NextInteger(1, 1e6) }
+	for k, v in piece.attrs do
 		all[k] = v
 	end
-	local entry = TableItems.add(tableFolder(key), recipe, TableItems.pivot(x, y, z, yaw), all)
+	local entry = TableItems.add(tableFolder(key), piece.recipe, TableItems.pivot(x, y, z, yaw), all)
 	table.insert(laid, entry)
 	-- a gift's card stands on the spot after its first item's
 	if layingGift and #laid == 1 and layingKey then
@@ -252,55 +253,21 @@ local function menuItem(itemKey: string)
 	return nil
 end
 
-local LAY = {}
-function LAY.MeatSet(key: string, item: string, grillClass: string)
-	-- the item's own tone ramp (MenuData's `meat`) when it names one, else the cut's
-	local entry = menuItem(item)
-	layEntry(key, "MeatPlate", "MeatPlate", item, "Meat",
-		{ [A.Class] = grillClass, [A.Pieces] = T.PlatePieces, [A.MeatClass] = entry and entry.meat },
-		T.CutKind[grillClass], T.PlatePieces)
-end
-function LAY.Stew(key: string, item: string)
-	layEntry(key, "StewPot", "StewPot", item, "Stew", { [A.Level] = MODELS.Levels[1] })
-end
-function LAY.Plate(key: string, item: string)
-	layEntry(key, "Plate", "Plate", item, "Plate", { [A.Level] = MODELS.Levels[1] })
-end
-local function layBanchan(key: string, item: string, n: number)
-	local foods = Kit.Finish.Banchan
-	for i = 1, n * T.BanchanPer do
-		layEntry(key, "Banchan", "Banchan", item, "Banchan", { [A.Food] = (i - 1) % #foods + 1, [A.Level] = MODELS.Levels[1] })
-	end
-end
-function LAY.Drink(key: string, item: string, n: number)
-	for _ = 1, math.ceil(n / T.GlassesPerBottle) do
-		layEntry(key, "SojuBottle", "SojuBottle", item, "Bottle", { [A.Fill] = 1 })
-	end
-	for _ = 1, n do
-		layEntry(key, "SojuGlass", "SojuGlass", item, "Glass", { [A.Fill] = 1 })
-	end
-end
-
--- banchan, ordered or a refill: the table's dishes full again (the setting's, under Settings/<key>, and any laid under
--- Tables/<key>), or new ones laid when the table has none (never for a refill item: `existingOnly`)
-local function refill(key: string, item: string, n: number, existingOnly: boolean?)
-	local any = false
+-- a table's banchan dishes: the setting's, under Settings/<key>, and any laid under Tables/<key>
+local function banchanOf(key: string): { Instance }
+	local out = {}
 	for _, root in { tablesRoot, settingsRoot } do
 		for _, entry in TableItems.entries(root:FindFirstChild(key)) do
 			if entry:GetAttribute(A.FoodKind) == "Banchan" then
-				TableItems.set(entry, { [A.Level] = MODELS.Levels[1] })
-				any = true
+				table.insert(out, entry)
 			end
 		end
 	end
-	if not any and not existingOnly then
-		layBanchan(key, item, n)
-	end
+	return out
 end
-LAY.Banchan = refill
 
-
--- a delivered tray on its table: a player's by the basket's items in the ticket's classes, a party's by its classes
+-- a delivered tray on its grill table: FoodRules.layPieces' pieces at the setting's spots, and the table's banchan
+-- dishes full again when it says so
 local function lay(tray)
 	table.clear(laid)
 	local key = tray.key
@@ -310,38 +277,18 @@ local function lay(tray)
 	local payload = tray.payload
 	layingKey = key
 	layingGift = if type(payload) == "table" and payload.giftFrom ~= nil then payload else nil
-	if type(payload) == "table" and type(payload.basket) == "table" then
-		for itemKey, n in FoodRules.basketOf(payload.basket, menuItems, tray.items, T) do
-			local item = menuItem(itemKey)
-			local class = T.KitchenClass[item.class]
-			if class == "MeatSet" then
-				for _ = 1, n do
-					LAY.MeatSet(key, itemKey, T.GrillClass[item.class])
-				end
-			elseif item.refill then
-				refill(key, itemKey, n, true)
-			elseif class == "Banchan" or class == "Drink" then
-				LAY[class](key, itemKey, n)
-			else
-				for _ = 1, n do
-					LAY[class](key, itemKey)
-				end
-			end
-		end
-		return
+	local dishes = banchanOf(key)
+	local pieces, refill, unknown = FoodRules.layPieces(tray, menuItems, Kit, #dishes > 0, pick)
+	if #unknown > 0 then
+		warn("Food: no laying rule for " .. table.concat(unknown, ", ") .. " at " .. key)
 	end
-	for class, n in tray.items do
-		if class == "MeatSet" then
-			for _ = 1, n do
-				LAY.MeatSet(key, class, pick(T.NpcCuts))
-			end
-		elseif class == "Banchan" or class == "Drink" then
-			LAY[class](key, class, n)
-		elseif LAY[class] then
-			for _ = 1, n do
-				LAY[class](key, class)
-			end
+	if refill then
+		for _, entry in dishes do
+			TableItems.set(entry, { [A.Level] = MODELS.Levels[1] })
 		end
+	end
+	for _, piece in pieces do
+		layEntry(key, piece)
 	end
 end
 
@@ -634,27 +581,8 @@ local function buildTablet(key: string, at: CFrame, place: string)
 	built.model.Name = "Tablet_" .. key
 	built.model:SetAttribute(N.Key, key)
 	built.model:SetAttribute(Kit.Food.Menu.PlaceAttribute, place)
-	-- the tablet's note: a line or two of words on its screen (Kit.Food.Models.TabletNote), off until there is one
-	local nv = MODELS.TabletNote
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = nv.Name
-	gui.Face = Enum.NormalId.Top
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = nv.Pps
-	gui.Enabled = false
-	local note = Instance.new("TextLabel")
-	note.BackgroundTransparency = 1
-	note.Font = Kit.Detail.SIGN_FONT
-	note.TextColor3 = nv.Color
-	note.Size = UDim2.new(1, -2 * nv.Margin * nv.Pps, 1, -2 * nv.Margin * nv.Pps)
-	note.Position = UDim2.fromOffset(nv.Margin * nv.Pps, nv.Margin * nv.Pps)
-	note.TextScaled = true
-	local cap = Instance.new("UITextSizeConstraint")
-	cap.MaxTextSize = nv.Line * nv.Pps
-	cap.Parent = note
-	note.Parent = gui
-	gui.Parent = built.screen
-	s.note, s.noteText = note, nil
+	-- the tablet's note: a line or two of words on its screen (FoodModels.note), off until there is one
+	s.note, s.noteText = FoodModels.note(built.screen), nil
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = T.PromptName
 	prompt.ActionText = T.ActionText
@@ -687,28 +615,80 @@ local function placeTablet(key: string)
 end
 
 -- the tablet places' tablets (Tables.syncPlaces): one at each place's Attachment (its WorldCFrame), listing its place's
--- menu; built again when its Attachment or place changes, and gone with its place
-local placeTablets: { [string]: { anchor: Attachment, place: string } } = {}
+-- menu, but none where the Attachment says T.TabletPlaceTabletAttribute = false (Tables.hasTablet); built again when
+-- its Attachment, place or that attribute changes, and gone with its place; then the seats' MENU prompts
+local placeTablets: { [string]: { anchor: Attachment, place: string, tablet: boolean } } = {}
+-- every tablet place seat's own MENU prompt (the tablet prompt's words and look, tagged T.SeatPromptTag; SeatMenuClient
+-- shows it to the seat's occupant alone): a press by the seat's occupant opens MENU for the key it was made for while
+-- the seat is still that key's. Seat -> { prompt, key }
+local seatPrompts: { [Seat]: { prompt: ProximityPrompt, key: string } } = {}
+local function seatPrompt(seat: Seat, key: string): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = T.PromptName
+	prompt.ActionText = T.ActionText
+	prompt.ObjectText = T.ObjectText
+	prompt.HoldDuration = T.HoldDuration
+	prompt.MaxActivationDistance = T.Distance
+	prompt.RequiresLineOfSight = false
+	prompt:AddTag(T.SeatPromptTag)
+	prompt.Triggered:Connect(function(player: Player)
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and seat.Occupant == humanoid and Tables.ofSeat(seat) == key then
+			MenuServer.showMenu(player, key)
+		end
+	end)
+	prompt.Parent = seat
+	return prompt
+end
+
+local function syncSeatPrompts()
+	local want: { [Seat]: string } = {}
+	for _, key in Tables.places() do
+		for _, seat in Tables.seatsOf(key) do
+			if Tables.ofSeat(seat) == key then
+				want[seat] = key
+			end
+		end
+	end
+	for seat, rec in seatPrompts do
+		if want[seat] ~= rec.key or rec.prompt.Parent ~= seat then
+			rec.prompt:Destroy()
+			seatPrompts[seat] = nil
+		end
+	end
+	for seat, key in want do
+		if not seatPrompts[seat] and seat.Parent then
+			seatPrompts[seat] = { prompt = seatPrompt(seat, key), key = key }
+		end
+	end
+end
+
 local function syncPlaceTablets()
 	Tables.syncPlaces()
 	local live = {}
 	for _, key in Tables.places() do
 		live[key] = true
 		local anchor, place = Tables.anchorOf(key) :: Attachment, Tables.placeOf(key) :: string
+		local tablet = Tables.hasTablet(key)
 		local had = placeTablets[key]
-		if not had or had.anchor ~= anchor or had.place ~= place then
+		if not had or had.anchor ~= anchor or had.place ~= place or had.tablet ~= tablet then
 			local s = state[key]
 			if s and s.tablet then
 				s.tablet:Destroy()
 			end
 			state[key] = nil
-			placeTablets[key] = { anchor = anchor, place = place } -- tried once: a failed build is not retried every pass
-			local ok, err = pcall(buildTablet, key, anchor.WorldCFrame, place)
-			if not ok then
-				warn("Food: the tablet at " .. key .. ": " .. tostring(err))
+			-- tried once: a failed build is not retried every pass
+			placeTablets[key] = { anchor = anchor, place = place, tablet = tablet }
+			if tablet then
+				local ok, err = pcall(buildTablet, key, anchor.WorldCFrame, place)
+				if not ok then
+					warn("Food: the tablet at " .. key .. ": " .. tostring(err))
+				end
 			end
 		end
 	end
+	syncSeatPrompts()
 	for key in placeTablets do
 		if not live[key] then
 			local s = state[key]
@@ -771,8 +751,6 @@ local function matchSettings(building: Instance)
 		for _, p in chunk:GetDescendants() do
 			if p:IsA("BasePart") then
 				table.insert(parts, p)
-			elseif p:IsA("TextLabel") then
-				tableNumbers[key] = tonumber(p.Text) or tableNumbers[key] -- the number plate's digits
 			end
 		end
 		Setting.register(key, parts)
@@ -843,9 +821,50 @@ local function endMeal(player: Player)
 	end
 end
 
--- Sends the player's open orders at their table (and whether the check was asked for) when they changed; returns whether
--- any is on its way to the table.
-local function openOrders(player: Player, meal): boolean
+-- The items a player has open at the table `key` (brief 22 item 30): over their tickets there that the panel lists (a
+-- state word: sent, cooking, chef's plate or on its way), each ticket's share of its order's basket; a delivered ticket
+-- has no state word and frees its items. A gift's ticket is not the player's (its owner is the gift's), so it is not
+-- counted.
+local function openItems(player: Player, key: string): number
+	local n = 0
+	if FoodBus.kitchen then
+		for _, ticket in Kitchen.of(FoodBus.kitchen, player) do
+			local payload = ticket.payload
+			if ticket.key == key and type(payload) == "table" and type(payload.basket) == "table"
+				and FoodRules.stateWord(ticket.state, T, ticket.chefPlate) then
+				for _, count in FoodRules.basketOf(payload.basket, menuItems, ticket.items, T) do
+					n += count
+				end
+			end
+		end
+	end
+	return n
+end
+
+-- The open items at the table `key` for `player` (MenuData's Open, what MenuServer holds an order to and the panel
+-- counts): the player's, the table's (every player whose meal is at that table, and the player), and its diners seated
+-- now (its occupied seats, a grill's or a tablet place's). `tables` caches the table's count per key within one pass.
+local function openAt(player: Player, key: string, tables: { [string]: number }?): { player: number, table: number, seated: number }
+	local mine = openItems(player, key)
+	local all = tables and tables[key]
+	if all == nil then
+		all = 0
+		for other, meal in meals do
+			if meal.key == key and other ~= player then
+				all += openItems(other, key)
+			end
+		end
+		all += mine
+		if tables then
+			tables[key] = all
+		end
+	end
+	return { player = mine, table = all, seated = #occupiedSeats(key) }
+end
+
+-- Sends the player's open orders at their table (whether the check was asked for, and the open items `open`) when they
+-- changed; returns whether any is on its way to the table.
+local function openOrders(player: Player, meal, open): boolean
 	local onItsWay = false
 	local list, sig = {}, {}
 	if FoodBus.kitchen then
@@ -863,10 +882,11 @@ local function openOrders(player: Player, meal): boolean
 		end
 	end
 	table.insert(sig, tostring(meal.checked))
+	table.insert(sig, open.player .. "/" .. open.table .. "/" .. open.seated)
 	local signature = table.concat(sig, ",")
 	if signature ~= meal.sent then
 		meal.sent = signature
-		MenuServer.showOrders(player, meal.key, list, meal.checked)
+		MenuServer.showOrders(player, meal.key, list, meal.checked, open)
 	end
 	return onItsWay
 end
@@ -883,11 +903,11 @@ local function openGifts(player: Player, meal, rows)
 	end
 end
 
--- every grill's { key, seated (the diners on its seats), number }, for the gift lists
+-- every grill's { key, seated (the diners on its seats), number (its plate's: Setting.numberOf) }, for the gift lists
 local function grillRows(): { any }
 	local rows = {}
 	for _, key in Tables.all() do
-		table.insert(rows, { key = key, seated = #occupiedSeats(key), number = tableNumbers[key] })
+		table.insert(rows, { key = key, seated = #occupiedSeats(key), number = Setting.numberOf(key) })
 	end
 	return rows
 end
@@ -902,15 +922,14 @@ local function tabletNotes(says: { [string]: { onItsWay: boolean, checked: boole
 			local text = if lines then table.concat(lines, "\n") else ""
 			if text ~= s.noteText then
 				s.noteText = text
-				s.note.Text = text
-				s.note.Parent.Enabled = lines ~= nil
+				FoodModels.setNote(s.note, lines)
 			end
 		end
 	end
 end
 
 local function mealsStep(t: number)
-	local says, rows = {}, nil
+	local says, rows, tables = {}, nil, {}
 	for _, player in Players:GetPlayers() do
 		local key = seatOf(player)
 		local meal = meals[player]
@@ -926,7 +945,7 @@ local function mealsStep(t: number)
 		if meal then
 			if key == meal.key then
 				meal.lastAt = t
-				local onItsWay = openOrders(player, meal)
+				local onItsWay = openOrders(player, meal, openAt(player, key, tables))
 				rows = rows or grillRows()
 				openGifts(player, meal, rows)
 				local say = says[key] or { onItsWay = false, checked = false }
@@ -998,6 +1017,20 @@ function hooks.placeOf(key: string): string
 	local tablet = s and s.tablet
 	return Tables.placeOf(key) or (tablet and tablet:GetAttribute(Kit.Food.Menu.PlaceAttribute))
 		or Kit.Food.Menu.DefaultPlace
+end
+-- the panel's title row at a tablet place (OpenMenu's where): its own words or its place's, and the player's seat's
+-- number among its seats; nil at a grill (the panel reads the player's Dine there)
+function hooks.whereOf(player: Player, key: string)
+	local place = Tables.placeOf(key)
+	if not place then
+		return nil
+	end
+	local _, seat = seatOf(player)
+	return FoodRules.where(Tables.titleOf(key), place, Tables.seatsOf(key), seat, Kit.Food.Menu)
+end
+-- the open items an order is held to (MenuData.full): counted now, so the player's last order is in them
+function hooks.openOf(player: Player, key: string)
+	return openAt(player, key)
 end
 -- a panel opened: its orders and gifts go out again at the next pass
 function hooks.onOpen(player: Player, _key: string)
@@ -1144,7 +1177,6 @@ local function newBuilding(b: Instance)
 	table.clear(state)
 	table.clear(placeTablets)
 	table.clear(spotCache)
-	table.clear(tableNumbers)
 	Tables.start(b)
 	matchSettings(b)
 	building = b
