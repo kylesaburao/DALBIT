@@ -4740,8 +4740,29 @@ Setting      While a grill table is sat its empty setting (TableSetting
              clients build the Utensils, Dish, ToolRest and Basket through
              SettingRecipes (SettingModels); a diner's 6c flair (FlairId)
              takes the place of the house piece.
+Places       One place per diner (brief 22 items 27-29; Setting,
+             PlaceRules, Kit.Food.Place): a diner's first seat at a table is
+             their place for the sitting; sitting in another chair there
+             lays nothing and moves nothing. A player's place holds until
+             they pay the CHECK, leave the server, take a seat at another
+             table, or are off the table for Place.Hold (3 min), and the
+             table stays sat (its meal too) while it holds; an NPC's for
+             SittingGrace. A bench slide claims no seat on the way (the body
+             carries Kit.Npc.SlidingAttribute). Seats are numbered clockwise
+             from the seat nearest the number plate (the northmost at a
+             table with none). A dining player's Folder Players.<name>.Dine
+             carries Table, Key, Seat, Away, the Place seat and the numbered
+             Seats with their mats; their client alone (PlaceClient) shows
+             TABLE 12 | SEAT 3 over their place on sitting, a cool-white
+             line round it, a disc with the number over their chair while
+             away, and, in another free chair of the table, a bottom-centre
+             card SWITCH TO SEAT 5? (SWITCH moves the whole place, Setting.
+             move; KEEP SEAT 3, or 10 s, shows YOUR PLACE IS SEAT 3 over
+             the chair as their place's line brightens once).
 Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
-             prompt or the panel opens MENU (MenuPanel, through HudText).
+             prompt (shown to and taken from the table's diners only, brief
+             22 item 32; a bar's tablet place keeps its seated rule) or the
+             panel opens MENU (MenuPanel, through HudText).
              An order goes to the kitchen as tickets (studio/npc/Kitchen):
              the rail, cooks, the pass, then a server's Carry, two trays a
              trip; a lower-floor tray rides the service car (ServiceLift:
