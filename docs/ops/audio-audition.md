@@ -20,6 +20,19 @@ The hall's playlist, shuffled by the server.
 | Afterhours Vibe (DistroKid, Aura Veraz) | https://create.roblox.com/store/asset/136675939357510 | 180 s | Hall DJ playlist |
 | Serenity Bay (DistroKid, Chillout Lounge Music) | https://create.roblox.com/store/asset/102043756780351 | 255 s | Hall DJ playlist |
 
+## Event mode: hall party candidates
+
+Three upbeat house tracks for the hall DJ's party-night playlist, not yet in the game and not yet auditioned. All
+three are APM Music (the Roblox-held library, like Mellowment and Piano Bar Jazz (b)). Lengths are the Creator Store
+API's whole seconds. The track data gives no vocal flag; by album these are production-music instrumentals, but
+that is unheard. To add one, follow [adding-music.md](adding-music.md).
+
+| Name | Store link | Length | Why it fits |
+|---|---|---|---|
+| Classy Deep House (APM, AXS) | https://create.roblox.com/store/asset/1836048714 | 157 s | Album "THIS IS DEEP HOUSE", genre deep-house; the closest match to the hall's current deep-house sound, with more drive for a party. |
+| Sunset Vibes (APM, Stewart Harold Draper) | https://create.roblox.com/store/asset/1842632976 | 156 s | Album "TECH HOUSE EUPHORIA", genre tech-house; an uplifting rooftop-at-dusk feel, a step up in energy without the hard edge of ECLIPSE's techno. |
+| Shiny Dance Floor (APM, Nicolas Baudino) | https://create.roblox.com/store/asset/1835974840 | 181 s | Album "NU DISCO", genre disco; a polished nu-disco groove for a different colour from the deep-house tracks. |
+
 ## Dining
 
 The north and south dining rooms and the east wing on the main floor.
