@@ -52,8 +52,10 @@ Stage B: design1's addendum (6b-design.md decisions 24-46), 6b1's share
 B1. The working service lift on 150 and 151 (26, 28): unlock and open ServiceLiftDoor (its
     lock class changes; record it), a small stainless service car, the passenger lifts'
     stationary ride and teleport (README §22: no shaft), call panels like the passenger lifts,
-    anyone may ride; runners load trays on 151, lower servers unload on 150. Propose the car's
-    look and size and the panels to the director with a capture before the MOONLIGHT build.
+    anyone may ride; runners load trays on 151, lower servers unload on 150. The car's look,
+    footprint and doors are settled (6b-design.md 60-61: a stainless freight car in SVC_LIFT,
+    doors SVC_DOOR_MAIN west and SVC_DOOR_LOWER north, panel keys 150 and 151 now, 181 in 6b2);
+    send a capture to the director before the MOONLIGHT build.
 B2. The full menu (31-33, 36 STAGE CORN DOGS and LIGHTSTICK SODA included) as the menu data
     module, with the place filter (30) for the grill tables and the communal trench (6b1's
     places); propose a glyph per item and the K-pop items' category (design1 suggests
@@ -83,4 +85,21 @@ Rules
   once it has answered its question.
 - Record in DECISIONS (source: 6b-design.md and this brief), README current, commit, merge,
   push, report (docs/ops/merge-and-record.md, "The report").
+
+Answers to builder2's stage A points (2026-10-31)
+1. Merge policy (the director's call, rec): stage A stays on branch b2-food, pushed, not merged,
+   until the director releases MOONLIGHT.
+2. The empty setting (the director's call, rec): today's spreadSetting / pairSetting is "the
+   empty setting": hidden (never destroyed) while a party sits, the number plate kept, put
+   back when the table clears.
+3. Cooked-meat colours (the user, against rec of mixing existing entries: "New Palette
+   entries"): add food colours to the Palette (the user's yes to change the frozen Palette for
+   this): raw, browning, done and burnt tones per meat class, as Palette entries with Finish
+   or Kit.Food names reading them; record them in DECISIONS with the source.
+4. The lower tray before B1 (the director's call, rec): a Carry job with a ride step behind a
+   lift interface, timed like the passenger lifts' stationary ride, ending at today's
+   ServiceLift pickup; B1 swaps in the car.
+5. Grill timings (the director's call, rec): decision 42's values as Kit constants now, cook
+   rates by class; flips play 6a's Grill animation until B4's tongs animations exist.
+6. The communal trench stays out of stage A; it is part of 6b1's stage B build.
 ```

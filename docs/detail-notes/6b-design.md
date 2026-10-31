@@ -245,3 +245,80 @@ entourage". All of it is 6b2 (54), with the autograph saving in 6c.
 Open (builder proposes, the user approves): the named stars' names and looks (and UNBROKEN's
 five members); the photocard's design; how the visit's NPCs fit 6a's population cap and seat
 reserve; the STAFF panel chip's wording.
+
+## Addendum 3: decisions 55-63, the remaining open items (design1, 2026-10-31)
+
+The user chose to settle "All of it now".
+
+55. UNBROKEN's line-up mirrors LE SSERAFIM's split, three Korean and two Japanese (the user:
+    "Same Korea-Japanese split as LE SSERAFIM. Propose"): GAEUL, IRA, HANEUL (Korean) and
+    KAEDE, SUZU (Japanese), against rec (SEORA, JIAN, HAYUL, AOI, NAGI). Roles: the builder
+    proposes. No real idols' names, and none is Hina.
+56. The named roster, all invented (the user: "Add a DJ and a model", beyond the rec of four):
+    HAN SEOAH (film actress); CHEF ODA RYU (2100 star chef, may visit the kitchen); JAY
+    "GLITCH" MOON (esports champion, hoodie and headphones); LENA KWON (hover-racing driver,
+    team jacket); HEXA (a masked hardstyle DJ with a six-sided mask motif, who plays a guest set
+    in ECLIPSE when visiting; the user rejected KILN, "change the name", and picked HEXA over
+    rec RAVAGE); MARA JUNG (avant-garde streetwear model); plus UNBROKEN.
+57. Visits can overlap: two celebrity parties at once, who might toast each other. Against rec
+    (one at a time). Staff can still trigger visits (50).
+58. Photocards carry no Moonlight branding (the user: "Propose a design which doesn't bind to the
+    MOONLIGHT concept. The kpop group are their own entity"); each star's own card (rec, the
+    second proposal): UNBROKEN a matte graphite card with a signal-red slash, the UNBROKEN
+    wordmark, the member's name and a silver-ink signature, one per member; HAN SEOAH a cream
+    film still; GLITCH MOON a holographic player card; LENA KWON a team-livery card; HEXA a black
+    rave flyer; MARA JUNG a lookbook print; CHEF ODA RYU in his own style (the builder
+    proposes). Replaces the rejected Moonlight-branded proposal.
+59. The terrace pojangmacha cart (29) stands at the south end, just inside the south lounger
+    group, its back to the planters, facing the loungers and the view, visible from the sliding
+    opening; plan checks keep the lanes clear. Rec.
+60. The service car (26, 27): a stainless freight car (brushed stainless walls, quilted padding
+    blankets on hooks, a ribbed floor, a stainless trolley rack for trays, a caged light, a
+    simple stainless panel whose buttons read the lift system's floor keys 150, 151, 181);
+    doors on its west face (the kitchen on 151) and north face (the communal counter on 150);
+    181's door face worked out from the garden lobby; plain stainless doors with STAFF ONLY
+    signs kept outside. Rec.
+61. The service lift's footprint is SVC_LIFT {46,151,62,162}, about 16 x 11 in the core, doors
+    SVC_DOOR_MAIN (west face, y 152-160) and SVC_DOOR_LOWER (north face, x 48-56); both are
+    structurally locked today, so the car needs the lock change (26) and a check that the space
+    behind the doors is clear.
+62. (from 52) The autograph is per star, so UNBROKEN gives five collectible cards.
+63. Celebrity looks go through the outfit look-check like every NPC; HEXA's mask and the racer's
+    team jacket are parts welded on where the catalogue lacks them (6a-14's rule).
+
+Left for the builder to propose: UNBROKEN's members' roles and CHEF ODA RYU's card style.
+
+## Addendum 4: decisions 64-74, the items left for builders (design1, 2026-10-31)
+
+The user: "NO, you propose" and "Stop being lazy". Nothing in 6b is left for a builder to
+propose; design1 proposed each item and the user approved ("Take all nine" for 66-74, rec).
+
+64. UNBROKEN's roles: KAEDE leader and main dancer; HANEUL main vocal; GAEUL rapper; IRA lead
+    vocal; SUZU the maknae. The user's pick of three line-ups, against rec (GAEUL as leader).
+65. CHEF ODA RYU's photocard: a heavy washi-textured card in charcoal, his portrait in chef
+    whites over a hand-inked dish sketch, the signature in brush ink, a vermilion hanko seal in
+    the corner. Rec.
+66. LIGHTSTICK SODA and STAGE CORN DOGS go under SIGNATURE with a small UNBROKEN wordmark chip;
+    the soda's stick glows signal red.
+67. Menu glyphs: one clean vector glyph per category, plus item glyphs for the soju bottle, the
+    coupe (champagne tower), the lightstick, the ttukbaegi pot (stews) and a crescent for
+    Moonlight's signatures. No pixel icons (rules.md Screen UI).
+68. The cart bartender: a new roster NPC in HWA front-of-house black with a short charcoal
+    apron, a white towel over one shoulder and a headband, behind the cart; walks drinks to the
+    loungers and the hall lounge itself.
+69. Visits and the NPC count: a star and entourage count toward Kit.Npc's cap (the house thins a
+    party to make room); fans and the photographer don't (they stay in the lobby); a star never
+    takes a seat-reserve table kept for players.
+70. STAFF panel: a VISIT row with RANDOM, then a chip per star (UNBROKEN, SEOAH, ODA RYU,
+    GLITCH, LENA, HEXA, MARA); a second press of a visiting star's chip sends them home. Upper
+    case, Kit.Display chips.
+71. UNBROKEN visits: half the time the whole group with a bigger entourage (4 bodyguards,
+    2 managers), otherwise one or two members; their fans wave signal-red lightsticks.
+72. Celebrities meeting: with two stars in, when one passes the other's table they toast; with
+    HEXA and UNBROKEN both in, HEXA's ECLIPSE guest set has the members on the VIP rail.
+73. Champagne tower (34): whoever ordered it starts the pour, and everyone in the booth holding
+    a coupe joins the shared clink; it reuses the toast's group action (46e).
+74. CHEF ODA RYU in the kitchen: on about half his visits he walks into the kitchen, nods at the
+    line and plates one dish at the pass himself; that table's ticket shows CHEF'S PLATE.
+
+No open items remain in 6b's design.
