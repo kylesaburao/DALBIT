@@ -97,6 +97,41 @@ the Sky Garden 14,861 parts (SkyCeiling 7,782), the place 155,350 of the
 SkyCeiling, its Play looks at noon and 21:00 the user's OK. Open: DECISIONS
 "Open for the place run (5g ceiling)".
 
+### 5g, ground-level polish (b1): built offline, place run open
+
+Brief `docs/prompts/17-ground-polish.md`; DECISIONS "5g" 5g-1 to 5g-21; README
+§17 item 7, §23 and §25; the record `docs/detail-notes/5g-ground/notes.md`
+and the survey beside it; branch `5g-ground`. The district's ground level to
+HWA's finish: the street pieces from one `StreetKit` (bronze lamps and
+seokdeung accents, benches, bins, bollards, planters, the house tree, maples,
+café sets, bikes, boards, crates, pots, carts), paving joints on the house's
+grid, the plaza with the moon ring standing in the pool west of the axis (its reflection
+built under GardenWater), the market as a pojangmacha alley under strings of
+bulbs, the decks' trim, soffit glow and wayfinding, the near towers' base
+course, every shopfront's dark ceiling with one recessed strip, sill, shade
+pocket and one of six front rooms, the pavilions' benches, planters and
+directories, the six shops' coves, services and splashbacks, the G hall as a
+busy concourse and G's lift lobby fittings. Every solid footprint keeps
+`WALK_CLEAR` off the walkers' legs (`check_walk_clear`).
+
+- **Offline (the mock, `5g-ground` 192ae3a)**: District 70,087 to **94,258**
+  (+24,171); Context **+2,057** (the base course in `Context.stack`); the
+  Building and the Sky Garden unchanged from main (byte-identical dumps).
+  District lights 428 to **472** (+44). Projected live about **173,818** of
+  the 250,000 cap: DALBIT's 147,590 at 5o plus the district's 24,171 and the
+  Context's 2,057, before b2's ceiling art.
+- **Gates offline**: `district_plan.py` 47 PASS, 0 FAIL; the district's
+  joints and coplanar gate 0 and 0 (93,404 parts gated; the 5o baseline's 16
+  offenders fixed); the Sky Garden's 0 and 0; `tests/district.luau` ALL PASS;
+  `joints_shell_test` 35 PASS, 0 FAIL.
+- TODO(b1): TestPlace2's build counts per root (District, Context, Sky Garden).
+- TODO(b1): the locks gate on DalbitDistrict and DalbitContext.
+- TODO(b1): the Play walk (one Sonnet run).
+- TODO(b1): the captures and their paths.
+- TODO(b1): DALBIT's live counts per root and the whole place against the cap.
+- Open: the Studio looks in DECISIONS "Open for the place run (5g)"; 5g-4
+  (G's lift hall without its moon) lands with b3's hall-zone.
+
 ### 5o, ground city, lifts and Sky Garden (b1): live in DALBIT
 
 Brief `docs/prompts/15-outdoors.md`; DECISIONS "5o" 5o-1 to 5o-32; README
