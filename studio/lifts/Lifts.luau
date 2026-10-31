@@ -25,9 +25,13 @@
 --     they opened, ticket.spots then empty if not; the car stays open while reserved. ticket.aboard(p) says whether a
 --     world point is in the car (as depart's). ticket.done() is called when the party is out (none of its guests
 --     aboard): the car is released, dwells and closes.
---   - Lifts.depart(floor, n, timeout, to?) -> ticket (or nil on timeout). A hall call at floor on one passenger bank;
---     it yields until a car of that bank stands there with its doors open. ticket.spots = up to n CFrames inside the car, past
---     the door line, facing in, clear of every body in the cab and every other party's spots there (Lifts.board; fewer
+--   - Lifts.depart(floor, n, timeout, to?) -> ticket (or nil on timeout). A hall call at floor on one passenger bank,
+--     its way (Lifts.way) toward to when given, else down (the street), or up on the lowest floor. Every party
+--     departing one floor one way shares one call on one bank (a new one goes to the bank whose lamp that way is lit,
+--     else one with a car free there, else either), so they wait for one car: the car Dispatch locks the call to. It
+--     yields until that car has served the call and stands there with its doors open (not another car of the bank
+--     opening there); when it served the call but left, shut its doors there or is kept for a player, the call is
+--     pressed again. ticket.spots = up to n CFrames inside the car, past the door line, facing in, clear of every body in the cab and every other party's spots there (Lifts.board; fewer
 --     when there is no room). The ticket holds the doors open for the party's step in, BoardHold s at most:
 --     ticket.holding() says whether it still does; ticket.aboard(p) whether a world point is in the car (rides with
 --     it). ticket.close() ends the hold, shuts the doors with whoever is aboard and yields until they are shut (at most
@@ -49,8 +53,12 @@
 --     doors so; an NPC never past its party's boarding hold (Life sets any in the doorway off it as the hold ends).
 --   - Every wait honours its timeout, so nothing strands. A ticket nobody hands back lets its car go: a boarding hold
 --     after BoardHold, a landed one after ExitHold, an arrival after timeout + OpenHold.
---   - A car kept for a player (Dispatch's rider keep: it arrived with them aboard and no car call left, StrandTimeout s
---     at most) gives no ticket: Lifts.depart waits for another car.
+--   - A car kept for a player (Dispatch's rider keep: it arrived with them aboard and no car call or locked hall call
+--     left, StrandTimeout s at most) gives no ticket: Lifts.depart presses its call again for another car.
+--   - Lifts.assignedCar(floor, dir) -> string? the number (Kit.Lifts.Numbers) of the car the NPC parties' own call at
+--     floor way dir is locked to (or served by, while a party still waits for its doors to open), nil while no party's
+--     call waits there or it has no car yet. A passenger car's number is its door's index in Lifts.doors; never the
+--     service lift's: tickets ride the passenger banks only. A party waits by that car's door (HouseRules.lobbySpots).
 --
 -- The cars. Lifts.doors(Plan) lists the six doors in Build/Core.luau's order (the west bank from the south, then the
 -- east); car i (Kit.Lifts.CarName .. i) stands behind door i in its shaft (Lifts.shaft), built by LiftBuild into
@@ -77,6 +85,7 @@
 --                                cab until the car next leaves or they step out
 --   Strand                       the rider keep ran out: every player still aboard is set out in front of the
 --                                car's landing door (Lifts.front), facing into the hall
+--   HallServed                   an NPC party call's car, when the call was locked and served in one input
 -- Aboard: a player any part of whom is in the car's Cab, or whose root is over the cab's floor within AboardReach
 -- (mid-jump; Lifts.aboard); an NPC whose root is in the Cab. Every Scan s: who is aboard each car (occupied; whether a
 -- player is: Dispatch.aboard; each player's LiftCar attribute; whether any NPC is) and who stands in each open or closing doorway, root outside the Cab (blocked); then the NPC
@@ -87,11 +96,11 @@
 -- AboardReach over its car's floor) is set back in the cab that
 -- carried them while it still stands at that floor (a lagging client's stale position after the ride's move), else in
 -- front of that car's landing door on the nearest of its bank's floors (Lifts.nearest).
--- The buttons (LiftBuild's panels) are lit here, on the server, which replicates: the ring's finish
--- (Kit.Finish.LiftButtonLit, else LiftButtonRing) and the mark full Led (else dimmed by Kit.Display.LedDim). A call
--- panel's while its bank's hall call waits at its floor; a car panel's floor button while that floor is one of the
--- car's calls (a player's or an NPC ticket's), its open button while the doors open and its close button while they
--- close.
+-- The buttons (LiftBuild's panels) are lit here, on the server, which replicates, by LiftBuild.light: a call panel's
+-- button per way while its bank's hall call that way waits at its floor; a car panel's floor button while that floor
+-- is one of the car's calls (a player's or an NPC ticket's), its open button while the doors open and its close button
+-- while they close. Each call panel has a ProximityPrompt per way (LiftBuild's panel.prompts[way]): Dispatch.hall that
+-- way.
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
@@ -99,14 +108,17 @@
 --     InvertStates; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; HeldOff and HeldLit (the held strips' colours,
 --     Kit.Finish.LiftHeldOff and LiftHeldLit). The HUD's look is the house UI kit's (ReplicatedStorage.DalbitDisplay,
 --     Kit.Display).
---   Cars.<car> (Configuration per car): Bank; Floors (its bank's floors, lowest first, comma-separated: the HUD's floor
---     buttons); Floor (where it stands; a ride's start floor while riding), Dir (1, -1,
---     0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); Loading (landed, the doors shut till the riders'
+--   Cars.<car> (Configuration per car): Bank; Number (its car number, Kit.Lifts.Numbers); Floors (its bank's floors,
+--     lowest first, comma-separated: the HUD's floor buttons); Floor (where it stands; a ride's start floor while
+--     riding), Dir (1, -1, 0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); Loading (landed, the doors shut till the riders'
 --     destination has loaded); DoorState (Closed, Opening, Open, Closing),
 --     DoorT0, DoorFrom (the fraction open at DoorT0), DoorDuration (Opening and Closing); Calls (its lit car calls,
 --     comma-separated); <Kit.Lifts.HeldAttribute> (Config's HeldAttribute names it): true while the doors are held
 --     open (Dispatch.state's held: an NPC party's hold, a reserved car, a reopen, or open past the plain dwell), false
 --     once they start to close.
+--   <Kit.Lifts.HallsName> (Configuration): every bank's hall lamps, attribute <bank>_<floor>_<Kit.Lifts.Ways[dir]>
+--     (West_150_Up): the name of the car the call is locked to (Dispatch.lamp; it never changes while lit), "" while
+--     lit and unassigned, absent when not lit. The lamp goes out as its car's doors begin to open there.
 --   LiftRequest (RemoteEvent): client -> server (car, action, floor), action "Floor" (with floor, one of its bank's),
 --     "Open" or "Close"; honoured only while the player is aboard that car.
 --   Leaves and their seam strips (tagged LeafTag): LiftCar, LiftSlide (the world offset fully open: sideways for the
@@ -114,7 +126,7 @@
 --     car's: its shut CFrame in its Cab's frame); a service car gate and its stiffeners also LiftServes (the floors
 --     whose landing door its wall meets, comma-separated). Displays (tagged DisplayTag): LiftCar, and
 --     LiftFloor (a landing's). Held strips (tagged HeldTag): LiftCar, and LiftFloor (a landing's). Call panels (tagged
---     CallTag): Lit.
+--     CallTag): Lit (either way's hall call waits there).
 --   Players: the LiftCar attribute (Kit.Lifts.PlayerAttribute) while they are aboard a car (the Scan).
 --     A player with it set is a rider: their client turns every call panel's prompt off, and the server ignores a call
 --     panel triggered by them. The NPCs' tickets call through Dispatch, not the prompts, so riders' calls alone are
@@ -484,6 +496,29 @@ function Lifts.banks(plan, cfg, live: { string }): { any }
 	return out
 end
 
+-- A departing party's hall call way at floor (one of floors, a bank's live floor keys, lowest first): toward to when it
+-- is another of floors, else down (the street), or up on the lowest floor
+function Lifts.way(floors: { string }, floor: string, to: string?): number
+	local at = table.find(floors, floor)
+	assert(at, "Lifts.way: " .. tostring(floor) .. " is not one of the bank's floors")
+	local t = if to then table.find(floors, to) else nil
+	if t and t ~= at then
+		return if t > at then 1 else -1
+	end
+	return if at > 1 then -1 else 1
+end
+
+-- The way a call at floor (one of floors, lowest first) is made to fetch a car standing at (or riding to) at: toward
+-- it; when it is at floor, either way the floor's panel offers (up, else down on the top floor)
+function Lifts.toward(floors: { string }, floor: string, at: string): number
+	local f, c = table.find(floors, floor), table.find(floors, at)
+	assert(f and c, "Lifts.toward: " .. tostring(floor) .. " or " .. tostring(at) .. " is not one of the bank's floors")
+	if c ~= f then
+		return if c > f then 1 else -1
+	end
+	return if f < #floors then 1 else -1
+end
+
 -- ---------------------------------------------------------------- the runtime
 if not script then
 	return Lifts -- the offline tests: the pure part only
@@ -535,6 +570,11 @@ local banks = {}
 -- door (a passenger car's one door), shaft, state, shown, at, landing)
 local cars = {}
 local tickets = {} -- NPC ticket record -> true
+-- the NPC parties' hall calls on the passenger banks, "<floor>_<Ways[dir]>" -> { bank, floor, dir, car (its name, once
+-- known), t0 (when it was last pressed), parties (how many parties wait on it) }: every party departing one floor one
+-- way shares one call, on one bank (Lifts.depart)
+local partyCalls = {}
+local halls = nil -- ReplicatedStorage.DalbitLifts' HallsName Configuration (clientSide)
 local carried = {} -- player -> { car, floor, offset (their root in the Cab's frame) }: carried by a ride's move
 local clock = 0 -- the last time handed to the dispatches
 
@@ -811,18 +851,11 @@ local function onEvent(e)
 		end
 	elseif e.kind == "Strand" then
 		setOut(car, e.floor)
-	end
-end
-
--- a button (LiftBuild's { ring, marks }) lit or at rest: its ring's finish, and its mark full Led or dimmed
-local function light(button, lit: boolean)
-	Kit.finish(button.ring, if lit then Kit.Finish.LiftButtonLit else Kit.Finish.LiftButtonRing)
-	local dim = if lit then 0 else Kit.Display.LedDim
-	for _, mark in button.marks do
-		if mark:IsA("TextLabel") then
-			mark.TextTransparency = dim
-		else
-			mark.BackgroundTransparency = dim
+	elseif e.kind == "HallServed" then
+		-- a party call's car, when it was locked and served in one input (the lamp never named it)
+		local rec = partyCalls[e.floor .. "_" .. L.Ways[e.dir]]
+		if rec and rec.bank == car.bank and rec.car == nil and e.t >= rec.t0 then
+			rec.car = e.car
 		end
 	end
 end
@@ -841,7 +874,7 @@ local function carButtons(car, s)
 	for button, lit in want do
 		if (car.lit[button] or false) ~= lit then
 			car.lit[button] = lit
-			light(button, lit)
+			LiftBuild.light(button, lit)
 		end
 	end
 end
@@ -876,15 +909,31 @@ local function publish(car)
 	end
 end
 
--- the call panels' buttons: lit while their bank has a hall call waiting at their floor
+-- the call panels' buttons, each lit while its bank's hall call its way waits at their floor (the panel's Lit while
+-- either does); and the bank's lamps on the Halls Configuration, <bank>_<floor>_<Ways[way]>: the car the call is locked
+-- to, "" unassigned, absent when not lit. Each set only when it changes.
 local function callButtons(bank)
 	for floor, panel in bank.panels do
-		local lit = Dispatch.lit(bank.d, floor)
-		if panel.lit ~= lit then
-			panel.lit = lit
-			panel.part:SetAttribute("Lit", lit)
-			for _, button in panel.buttons do
-				light(button, lit)
+		for way, button in panel.buttons do
+			local lit = Dispatch.lit(bank.d, floor, way)
+			if (panel.lit[way] or false) ~= lit then
+				panel.lit[way] = lit
+				LiftBuild.light(button, lit)
+			end
+		end
+		local any = Dispatch.lit(bank.d, floor)
+		if panel.any ~= any then
+			panel.any = any
+			panel.part:SetAttribute("Lit", any)
+		end
+	end
+	for _, floor in bank.floors do
+		for way in L.Ways do
+			local attr = L.hallName(bank.name, floor, way)
+			local lamp = Dispatch.lamp(bank.d, floor, way)
+			if bank.halls[attr] ~= lamp then
+				bank.halls[attr] = lamp
+				halls:SetAttribute(attr, lamp)
 			end
 		end
 	end
@@ -1035,7 +1084,7 @@ local function clientSide(floors: { string })
 		folder.Name = L.Folder
 		folder.Parent = ReplicatedStorage
 	end
-	for _, name in { "Config", "Cars", "LiftRequest" } do
+	for _, name in { "Config", "Cars", "LiftRequest", L.HallsName } do
 		local old = folder:FindFirstChild(name)
 		if old then
 			old:Destroy()
@@ -1052,7 +1101,7 @@ local function clientSide(floors: { string })
 	end
 	for _, name in {
 		"LeafTag", "DisplayTag", "CallTag", "PlayerAttribute", "RideFar", "HeldAttribute", "HeldTag", "HeldPulse",
-		"InvertStates",
+		"InvertStates", "CallLedTag", "HallsName",
 	} do
 		config:SetAttribute(name, L[name])
 	end
@@ -1068,11 +1117,14 @@ local function clientSide(floors: { string })
 	states.Name = "Cars"
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = "LiftRequest"
-	-- the cars' state and the remote first, so a client that sees Config finds them
+	local lamps = Instance.new("Configuration")
+	lamps.Name = L.HallsName
+	-- the cars' state, the hall lamps and the remote first, so a client that sees Config finds them
 	states.Parent = folder
+	lamps.Parent = folder
 	remote.Parent = folder
 	config.Parent = folder
-	return states, remote
+	return states, remote, lamps
 end
 
 -- a client's HUD request, honoured while the player is aboard the car (aboardIn), a floor only when the car's bank
@@ -1137,7 +1189,8 @@ function Lifts.start()
 		old:Destroy()
 	end
 	local built = LiftBuild.build(workspace, floors, DOORS, shafts, service)
-	local states, remote = clientSide(floors)
+	local states, remote, lamps = clientSide(floors)
+	halls = lamps
 
 	for b, spec in specs do
 		local cfg = {
@@ -1152,7 +1205,7 @@ function Lifts.start()
 			arrivalLoadMax = L.ArrivalLoadMax,
 		}
 		local bank = { name = spec.name, cars = {}, panels = {}, floors = spec.floors, serves = {}, levels = {},
-			tickets = spec.tickets }
+			tickets = spec.tickets, halls = {} }
 		for _, key in spec.floors do
 			bank.serves[key] = true
 			bank.levels[key] = L.Floors[key].z
@@ -1186,6 +1239,7 @@ function Lifts.start()
 			car.state = Instance.new("Configuration")
 			car.state.Name = car.name
 			car.state:SetAttribute("Bank", spec.name)
+			car.state:SetAttribute("Number", L.Numbers[car.name])
 			car.state:SetAttribute("Floors", table.concat(spec.floors, ","))
 			car.state.Parent = states
 			cars[car.name] = car
@@ -1196,13 +1250,15 @@ function Lifts.start()
 		bank.d = Dispatch.new(cfg, ids, homes)
 		for _, floor in spec.floors do
 			local panel = if spec.service then built.service.landings[floor].panel else built.landings[floor].panels[b]
-			bank.panels[floor] = { part = panel.part, buttons = panel.buttons, lit = false }
-			-- a hall call, unless the player is a rider (no calls from inside a car)
-			panel.prompt.Triggered:Connect(function(player: Player)
-				if player:GetAttribute(L.PlayerAttribute) == nil then
-					Dispatch.hall(bank.d, floor, now())
-				end
-			end)
+			bank.panels[floor] = { part = panel.part, buttons = panel.buttons, lit = {}, any = false }
+			-- a hall call its way, unless the player is a rider (no calls from inside a car)
+			for way, prompt in panel.prompts do
+				prompt.Triggered:Connect(function(player: Player)
+					if player:GetAttribute(L.PlayerAttribute) == nil then
+						Dispatch.hall(bank.d, floor, way, now())
+					end
+				end)
+			end
 		end
 		banks[b] = bank
 	end
@@ -1286,8 +1342,9 @@ end
 
 -- The service lift's handle for ServiceLift (the kitchen's trays), or nil until Lifts.start has built its car: floors
 -- (its live floors, lowest first); model (its car's Model: whatever is parented under it rides with it); slots (its
--- rack's places, LiftBuild.service's: { part, at }); state() (its car's Dispatch.state); call(floor) (a hall call there,
--- as its call panel); send(floor) (a car call, as its panel's floor button); opened (an RBXScriptSignal: (floor) each
+-- rack's places, LiftBuild.service's: { part, at }); state() (its car's Dispatch.state); call(floor, dir?) (a hall call
+-- there way dir, as its call panel's button; with no dir, the way toward the car, Lifts.toward, from where it stands or
+-- the end of its ride); send(floor) (a car call, as its panel's floor button); opened (an RBXScriptSignal: (floor) each
 -- time its doors finish opening). call and send ignore a floor it does not serve.
 local serviceHandle = nil
 function Lifts.service()
@@ -1304,9 +1361,11 @@ function Lifts.service()
 				state = function()
 					return stateOf(car)
 				end,
-				call = function(floor: string)
+				call = function(floor: string, dir: number?)
 					if bank.serves[floor] then
-						Dispatch.hall(bank.d, floor, now())
+						local s = stateOf(car)
+						local way = dir or Lifts.toward(bank.floors, floor, if s.riding then s.to else s.floor)
+						Dispatch.hall(bank.d, floor, way, now())
 					end
 				end,
 				send = function(floor: string)
@@ -1381,6 +1440,91 @@ function Lifts.arrive(floor: string, n: number, timeout: number, from: string?)
 	return ticket
 end
 
+-- presses a party call's hall button on its bank, learning its car when the press locks it to one or a car takes it
+-- at once
+local function press(call)
+	call.t0 = now()
+	local id = Dispatch.hall(call.bank.d, call.floor, call.dir, call.t0)
+	call.car = if id ~= "" then id else nil
+end
+
+-- the party call at floor way dir, joined: the one parties already wait on, else a new one, pressed, on the bank whose
+-- lamp that way is lit (a player's call), else a bank with a car free there (not riding, reserved or kept), else
+-- either (of the banks the tickets ride)
+local function joinCall(floor: string, dir: number)
+	local key = floor .. "_" .. L.Ways[dir]
+	local call = partyCalls[key]
+	if call then
+		call.parties += 1
+		return call
+	end
+	local choices = shuffled()
+	local bank = choices[1]
+	for _, b in choices do
+		for _, c in b.cars do
+			local s = stateOf(c)
+			if not s.reserved and not s.kept and not s.riding and s.floor == floor then
+				bank = b
+			end
+		end
+	end
+	for _, b in choices do
+		if Dispatch.lit(b.d, floor, dir) then
+			bank = b
+		end
+	end
+	call = { bank = bank, floor = floor, dir = dir, car = nil, t0 = 0, parties = 1 }
+	partyCalls[key] = call
+	press(call)
+	return call
+end
+
+-- a party stops waiting on its call; the call is forgotten once no party waits on it
+local function leaveCall(call)
+	call.parties -= 1
+	if call.parties == 0 then
+		partyCalls[call.floor .. "_" .. L.Ways[call.dir]] = nil
+	end
+end
+
+-- the car a party waiting on call boards, or nil while there is none to board: once its locked car has served the
+-- call (the lamp no longer names it), that car standing open at the call's floor, not reserved or kept. Its car known
+-- from the lamp; one that has served the call but left, shut its doors there or is kept for a player has the call
+-- pressed again (that car again, or another).
+local function boardable(call)
+	local lamp = Dispatch.lamp(call.bank.d, call.floor, call.dir)
+	if call.car == nil and lamp ~= nil and lamp ~= "" then
+		call.car = lamp
+	end
+	if call.car == nil or lamp == call.car then
+		return nil
+	end
+	local car = cars[call.car]
+	local s = stateOf(car)
+	local there = not s.riding and s.floor == call.floor and not s.reserved and not s.kept
+	if there and s.doors == OPEN then
+		return car
+	elseif not (there and s.doors == OPENING) then
+		press(call)
+	end
+	return nil
+end
+
+-- The number (Kit.Lifts.Numbers) of the car the NPC parties' call at floor way dir is locked to (or was served by,
+-- while a party still waits for it to open), nil while no party's call waits there or it has no car yet
+function Lifts.assignedCar(floor: string, dir: number): string?
+	local name = L.Ways[dir]
+	local call = name and partyCalls[floor .. "_" .. name]
+	if not call then
+		return nil
+	end
+	local lamp = Dispatch.lamp(call.bank.d, floor, dir)
+	if call.car == nil and lamp ~= nil and lamp ~= "" then
+		call.car = lamp
+	end
+	return if call.car then L.Numbers[call.car] else nil
+end
+
 function Lifts.depart(floor: string, n: number, timeout: number, to: string?)
 	local deadline = os.clock() + timeout
 	if not waitFor(function()
@@ -1388,28 +1532,14 @@ function Lifts.depart(floor: string, n: number, timeout: number, to: string?)
 	end, deadline) or not live[floor] then
 		return nil
 	end
-	-- a bank with a car already standing there, else either (of the banks the tickets ride)
-	local bank = shuffled()[1]
-	for _, b in banks do
-		for _, c in if b.tickets then b.cars else {} do
-			local s = stateOf(c)
-			if not s.reserved and not s.kept and not s.riding and s.floor == floor then
-				bank = b
-			end
-		end
-	end
-	Dispatch.hall(bank.d, floor, now())
+	-- every passenger bank serves the same live floors
+	local call = joinCall(floor, Lifts.way(shuffled()[1].floors, floor, to))
 	local car = nil
 	waitFor(function()
-		for _, c in bank.cars do
-			local s = stateOf(c)
-			if not s.reserved and not s.kept and not s.riding and s.floor == floor and s.doors == OPEN then
-				car = c
-				return true
-			end
-		end
-		return false
+		car = boardable(call)
+		return car ~= nil
 	end, deadline)
+	leaveCall(call)
 	if not car then
 		return nil
 	end
