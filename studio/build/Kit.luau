@@ -10282,6 +10282,10 @@ do
 			},
 		},
 		HeldKind = "Glass", -- HeldKind on a hand holding the tower's coupe (Kit.Food.Eat's glass kind); its HeldItem is Tower.Item
+		-- a drink in hand while dancing in ECLIPSE (decision 22; ReplicatedStorage.DalbitClub.GlassHold): over a dance,
+		-- while HeldKind is HeldKind, the uploaded GlassHold arm override, looped above the dance's Action priority,
+		-- faded in and out as the emotes are; the players' (DanceHud) and the club's NPC dancers' (ClubLife)
+		GlassHold = { Anim = Kit.Celeb.Anim.GlassHold, Priority = "Action2", Fade = Kit.Emotes.FadeTime },
 	}
 	local B = Kit.Bars
 	-- the bars' bartenders cover their bar's lane (Kit.Food.Kitchen.Bar: Prefix .. the bar's menu place)
