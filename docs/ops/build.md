@@ -208,7 +208,7 @@ README sections 21 to 26; DECISIONS "5o"; the place's steps in order are
 The plans are in [plan.md](plan.md); the offline harnesses in
 [gates.md](gates.md). In `ServerStorage.DalbitContext` beside the context's
 modules: `DistrictPlan` and `SkyGardenPlan` (generated), `District`,
-`Shophouse`, `Shops`, `Traffic`, `CarModel`, `DistrictSound`, `SkyGarden`,
+`StreetKit` (every street piece), `BuildRoot` (the kit a build uses), `Shophouse`, `Shops`, `Traffic`, `CarModel`, `DistrictSound`, `SkyGarden`,
 `SkyGardenSound`, the client templates `CarMotion` and `StreetSound`, and
 `Build5o`.
 
