@@ -65,3 +65,9 @@ Answers after the build (2026-10-31, on builder3's 77272eef and its captures in 
    the longest floor name (하늘정원 SKY GARDEN), and the number stays the largest. Offline: a
    layout test that fails any overlap or any gap under the base unit, for every floor and car;
    one capture each of the longest name and of 151.
+10. The LED when the car is already there (the user, 2026-10-31, a bug: "the indicator stating
+    which elevator to use does not appear, if the elevator to use is already at the floor").
+    Every call that gets a car shows it on the call LED (▲ 3), including a call answered at once
+    by a car already standing at that floor. The LED stays lit while that car's doors are open
+    for the call and clears when they start to close. The same rule applies to the car's door
+    display pulse. Offline test: a call at a floor where a car is idle shows its number.

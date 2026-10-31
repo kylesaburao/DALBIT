@@ -7139,13 +7139,13 @@ Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
 Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
 -- The service lift (brief 22 B1; docs/detail-notes/6b-design.md decisions 26, 28, 60, 61): one stainless freight car in
 -- the core's SVC_LIFT footprint, a bank of its own on the passenger lifts' machinery (Lifts.banks: its own dispatch,
--- floors and call panels, no 6a tickets), the passenger lifts' stationary ride and teleport (README section 22); anyone
--- may ride. Runners load trays onto its rack on one floor and servers unload them on another (ServiceLift). Its
--- landing leaves (Core.floor's DoorName pair, DoorH high) and the car's gates rise into the wall over the door by
--- DoorH plus COPLANAR_SET: the car's door faces leave a stud or two beside each door (SVC_LIFT against the doors'
--- spans), too little to park a sliding leaf in.
+-- floors and call panels, no party tickets, only Lifts.depart's rider tickets), the passenger lifts' stationary ride and
+-- teleport (README section 22); anyone may ride. Runners load trays onto its rack on one floor and servers unload
+-- them on another (ServiceLift). Its landing leaves (Core.floor's DoorName pair, DoorH high) and the car's gates rise
+-- into the wall over the door by DoorH plus COPLANAR_SET: the car's door faces leave a stud or two beside each door
+-- (SVC_LIFT against the doors' spans), too little to park a sliding leaf in.
 Kit.Lifts.Service = {
-	Bank = "Service",           -- its bank's name (the car state's Bank attribute)
+	Bank = "Service",           -- its bank's name (the car state's Bank attribute; Lifts.depart's bank for a rider)
 	CarName = "ServiceLift",    -- its car's model and state name
 	Floors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN }, -- the floors it stops at, lowest first: the lower floor's communal
 	                            -- counter side and the main floor's kitchen (6b2 adds Kit.Lifts.GARDEN, its door on the
@@ -7882,11 +7882,21 @@ Kit.Npc = {
 	-- which role may take which job (Service.takeAs; a Kit.Npc.Staff role): the servers wait tables and carry
 	-- trays, the cooks cook, the pass plates, and the pass or a runner (a server flagged runner in the roster, who
 	-- also covers Food.Kitchen.Zone) loads the service lift, so the pass does not hold up the plating with every
-	-- lower-floor tray. A clocked-in player (6c) takes a job by the role they work
+	-- lower-floor tray. A bartender whose roster entry covers a bar's lane (Food.Kitchen.Bar) makes that bar's drinks
+	-- at its post (Plate) and carries them to the seat (Carry); one with no zones keeps its post's work loop. A
+	-- clocked-in player (6c) takes a job by the role they work
 	JobRoles = {
-		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true }, Carry = { Server = true },
-		Cook = { Cook = true }, Plate = { Pass = true }, Lift = { Pass = true, Server = true },
+		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true },
+		Carry = { Server = true, Bartender = true },
+		Cook = { Cook = true }, Plate = { Pass = true, Bartender = true }, Lift = { Pass = true, Server = true },
 	},
+	-- job priorities (Service: the higher is taken first, then the oldest): an NPC party's jobs and tickets; a player's
+	-- tickets, always ahead of the NPCs' (decisions 13 and 45); a player's check (FoodBus.bill) above every other job
+	-- (the director, brief 22: a guest's bill beats clearing and carrying). A worker with nothing in hand, walking to a
+	-- job (to a pickup, waiting at one, or to a table) or back to its post, turns for a waiting job above Player's and
+	-- above its own (the bill), dropping its job back open (Staff.update); a player's ticket turns nobody, so the NPCs'
+	-- trays keep moving at a full house
+	Priority = { Party = 0, Player = 1, Bill = 2 }, -- Party stays 0: Service.post's default for a job with none given
 	GreetTime = 3,              -- the host's bow and line, one arrival at a time
 	-- the seat reserve (the user's round 1: players always get seats) and the thinning (round 3)
 	Cap = 47,                   -- NPC customers at most (brief 14 §5 item 8)
@@ -8026,8 +8036,9 @@ Kit.Npc = {
 	-- the staff (the user's round 2 roster and brief 14 §5 item 8's: two more main-floor servers, a third lower
 	-- server, a second bartender at the glass bar and at ECLIPSE's service bar). name; role: Host, Server or a post's
 	-- worker; post: a key of the Life script's posts (from Plan), staff sharing one spread along it in this order;
-	-- zones (servers): the service areas covered; pickup (servers): where a tray is fetched (Pass: the kitchen pass's
-	-- dining side; ServiceLift: in front of the lower service lift door); work (posted staff): a key of Work; look: the
+	-- zones (servers): the service areas covered, and for a bartender its bar's lane (Food.Kitchen.Bar); pickup (servers
+	-- and lane bartenders): where a tray is fetched (Pass: the kitchen pass's dining side; ServiceLift: in front of the
+	-- lower service lift door; Cart: the terrace cart's, where Plan has it); work (posted staff): a key of Work; look: the
 	-- uniform, a key of HouseLooks.STAFF, its looks worn in roster order and again by the staff furthest from their
 	-- wearers (HouseRules.staffLooks); runner (servers): also loads the service lift (JobRoles)
 	-- (the user's round 2: HWA front of house in black with a long charcoal apron, the host in a black suit, the
@@ -8151,6 +8162,152 @@ Kit.Npc = {
 		HostLine = "어서 오세요\nWelcome to MOONLIGHT", -- the host's greeting (the user's round 3), two lines
 	},
 }
+
+-- Waiting for a lift (brief 24 item 6, the user: "They should wait spread out in the hallway, rather than all
+-- clustering at the very end of the hall"): HouseRules.lobbySpots lays each lift hall's waiting spots out from its
+-- built geometry (the doors, the signs on their walls, the hall's pieces, its entry), grouped by the door they face.
+Kit.Npc.Waiting = {
+	-- each lift door's two waiting spots stand at least this far back from its wall, flanking its opening (the user's
+	-- choice, brief 24 item 8; HouseRules.lobbySpots): where a party's first row stands in front of a door
+	-- (Lifts.front), so a path can start there; further out on a wall with a bench between its doors, by the bench's
+	-- depth plus Clear
+	Back = Kit.Lifts.FrontStep,
+	-- a waiting body's half-width (StandRoom is a 1.2x body's width, as Kit.Npc.Manners.Body): a spot's body is
+	-- kept off a sign's span (a call panel, the directory board), and the riders' lane between a door's two waiters is
+	-- its opening less two of these
+	Body = Kit.ClubLife.StandRoom / 2,
+	-- a spot's centre stays this far from the hall's end walls and from every piece standing in the hall: the path
+	-- agent's radius (Kit.Npc.AgentRadius's source), so the body is clear
+	Clear = Kit.ClubLife.AgentRadius,
+	-- the attribute on ServerStorage.<Kit.Npc.StatsFolder> that, when true, has Life print each leaving party's waiting
+	-- spots (plan x and y, door) and where a halted Board walk stopped: off unless a Play run sets it
+	Trace = "WaitTrace",
+}
+-- The waiting zones the walking manners treat as a crowd (Kit.Npc.Manners' crowd mode): on each side wall of the lift
+-- hall, the strip from the door wall's face out to the spots' row at its deepest (Back, or past the lobby's benches
+-- between the doors: Plan.LOBBY_BENCH_D plus Clear) and their clearance (Clear), the hall's whole length. Plan rects
+-- { x0, y0, x1, y1 }, the same on every floor (the halls stack over one another, Lifts.doors).
+do
+	local l, w = Plan.LOBBY, Kit.Npc.Waiting
+	local depth = math.max(w.Back, Plan.LOBBY_BENCH_D + w.Clear) + w.Clear
+	w.Zones = {
+		{ l[1], l[2], l[1] + depth, l[4] },
+		{ l[3] - depth, l[2], l[3], l[4] },
+	}
+end
+-- ======== brief 24 items 5 and 7: NPC walking manners and party formations (NpcWalk, NpcManners, NpcFormation) ========
+-- Read from cfg.Manners by NpcWalk (Life's and Streets' cfg clone Kit.Npc, so they carry it; a cfg without it walks
+-- plainly). The body and walking values come from Kit.ClubLife, their one source (Kit.Npc's copies are set after this
+-- block). Lateral studs are across a walker's heading.
+Kit.Npc.Manners = {
+	-- the attributes on an NPC's model that other walkers read are Kit.Npc.BusyAttribute (a still body, avoided like
+	-- furniture) and CarryAttribute (right of way, never slowed: the food loop has ~5 s of slack at full load), which
+	-- Life sets
+	Body = Kit.ClubLife.StandRoom / 2, -- a standing body's half-width (StandRoom is a 1.2x body's width)
+	WallBuffer = 2,             -- studs between a walker's side and a wall, furniture or railing (the user: "buffer
+	                            -- against walls"); shrinks to what the way's width leaves, so no route closes
+	PassGap = 1,                -- studs between two passing walkers' shoulders: they pass close, never touching
+	CrowdGap = 0.25,            -- studs between bodies in crowd mode: packed, brushing past (the user's club crowd)
+	Probe = 6,                  -- studs a clearance probe looks to each side: half a primary route (12, README section
+	                            -- 4); past it the side is open
+	ProbeWidth = 0.2,           -- studs across a probe's swept column: thin, so it starts clear of what stands by the
+	                            -- walker
+	LookTime = 1,               -- seconds of a stroll ahead in which another body is given way to
+	Cone = 0.5,                 -- the share of a body's speed along the heading past which it counts as coming the
+	                            -- other way or going the same way (60 degrees); between, it is crossing
+	YieldSlow = 0.5,            -- the share of its pace a walker keeps while it yields to a carrier
+	Rays = 6,                   -- casts (and clearance queries) a walker may make in one update: the two side probes,
+	                            -- its waypoint's floor, a steered target's floor, room and way (a member's: its aim's
+	                            -- floor, room and way, and the way to its trail point); past it a check fails safe (the
+	                            -- plain path)
+	ZoneRefresh = 10,           -- seconds between re-reads of the crowd zones' boxes (a swapped Building moves them)
+	TrailStep = 0.5,            -- studs a party leader walks between the points of the trail its members follow
+	-- crowd mode (the user: "Obvious walking exception for crowded locations like clubbing (ECLIPSE)"): inside these
+	-- no keep-right, no wide buffer and no formation; avoidance only keeps bodies apart. Each is a name and how its
+	-- box comes from Plan or Kit: box, a function giving the world box (min, max); or lobby, a lift lobby's path as
+	-- Kit.Lifts.Floors gives it, whose model's bounding box it is, found at run time as Lifts finds it (under
+	-- Workspace.Dalbit.Building, else under Workspace)
+	Crowd = {
+		{ name = "Eclipse", box = function()
+			return Kit.clubBox()
+		end },
+	},
+	-- a walking party (NpcFormation; slots across and behind the leader)
+	Formation = {
+		Cols = 3,               -- at most this many abreast (the user: "3: abreast in open space")
+		Pair = 2.5,             -- studs between the centres of two side by side (the user: "about 2.5")
+		RowGap = 3,             -- studs between rows (the user: "two pairs ... about 3 studs apart")
+		Step = 2.5,             -- studs between members of a file: a step behind the last, past a body's width
+		Margin = 0.5,           -- studs a formation keeps inside the free width each side
+		StaggerMin = 1,         -- studs of shift under which a file is single file rather than staggered
+		Staggered = 5,          -- parties this large stagger their full rows (the user: "5 and more: ... staggered")
+		Jitter = { 0.3, 0.5 },  -- studs a member strays from its slot (the user: "about 0.3-0.5"), so it is not drilled
+		LagMax = 0.4,           -- seconds at most a member's moves trail the leader's: a slight, seeded lag
+		CatchUp = 8,            -- studs off its slot past which a member leaves the formation and walks its own path
+		StartWait = 2,          -- seconds a member waits for its leader to start before it walks alone
+		LeaderPace = 0.9,       -- the leader's share of the party's pace, so members behind can close up
+		LeaderWait = 0.5,       -- the leader's share while a member is more than SlotSlack behind its slot
+		SlotSlack = 1.5,        -- studs a member may be off its slot along the way before it hurries or slows
+		AheadSlow = 0.5,        -- the share of the pace a member ahead of its slot walks at, so it drops back
+	},
+}
+do
+	local M, C = Kit.Npc.Manners, Kit.ClubLife
+	-- two passing bodies' centres: their half-widths and the gap
+	M.Pass = 2 * M.Body + M.PassGap
+	-- the room a steered target needs: a body's width and half a passing gap, so the 2-stud gaps between the hall's
+	-- vase plinths (Plan.VASE_PLINTHS) and the 1.4 strip behind them stay refused with a margin
+	M.Room = 2 * M.Body + M.PassGap / 2
+	-- the height over the feet at which a steered body's straight way is checked: a table top's middle, so it meets
+	-- table tops, every vase plinth (under the lowest top, Kit.Detail.VASE_PLINTH_H) and benches' backs, which a ray at
+	-- a root's height passes over, and clears a stair's nosings (half a riser over the line between two treads)
+	M.Low = Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T / 2
+	-- the keep-right lane's centre, right of the way's centre: half a pass, so two opposing lanes pass clear
+	M.KeepRight = M.Pass / 2
+	-- in crowd mode bodies keep only their own widths and CrowdGap apart
+	M.Contact = 2 * M.Body + M.CrowdGap
+	-- a still body's speed: under the walk's own threshold
+	M.Moving = C.MovingSpeed
+	-- studs ahead given way to: a stroll's LookTime
+	M.Look = C.WalkSpeed * M.LookTime
+	-- the nearby bodies' buckets: a cell and the eight round it hold everything within Look
+	M.Cell = M.Look
+	-- a walker senses (clearance rays, nearby bodies) every other walk update
+	M.SenseTick = 2 * C.Tick
+	-- within a waypoint's lookahead of its goal a walker heads straight for it, so it arrives within its reach
+	M.FadeNear = C.WaypointLookahead
+	-- a steered walker with no progress for half the re-plan time drops its steering and follows its plain path, so
+	-- the path has its own chance before a re-plan
+	M.PlainTime = C.BlockedTime / 2
+	-- a party's members keep a body's width apart; within two waypoints' gap of its goal a member walks its own last
+	-- leg (round its table, to its spot)
+	M.Formation.Body = C.StandRoom
+	M.Formation.Release = 2 * C.WaypointSpacing
+	-- the lift halls' waiting strips (Kit.Npc.Waiting.Zones: the door walls' strips out to the waiting row and its
+	-- clearance), on every floor of Kit.Lifts.Floors (G and 181 exist only with the context, in Studio), floor to the
+	-- hall's ceiling; the hall's middle walking line keeps its manners
+	for key, floor in Kit.Lifts.Floors do
+		for i, r in Kit.Npc.Waiting.Zones do
+			table.insert(M.Crowd, { name = "Lobby" .. key .. "_" .. i, box = function()
+				local a = Kit.world(r[1], r[2], floor.z)
+				local b = Kit.world(r[3], r[4], floor.z + Plan.LOBBY_H)
+				return a:Min(b), a:Max(b)
+			end })
+		end
+	end
+	-- the bar queues on the lower floor: each counter with its stools' row (BAR_STOOL_SET out) and a standing body
+	-- behind them (StandRoom), on both sides (the bartenders' too, so no front needs naming), floor to ceiling
+	local reach = Plan.BAR_STOOL_SET + C.StandRoom
+	for name, r in { BarHwa = Plan.BAR_COUNTER, BarUmbra = Plan.UMBRA_BAR } do
+		table.insert(M.Crowd, { name = name, box = function()
+			local a = Kit.world(r[1] - reach, r[2] - reach, Plan.Z_LOWER)
+			local b = Kit.world(r[3] + reach, r[4] + reach, Plan.Z_LOWER_CEIL)
+			return a:Min(b), a:Max(b)
+		end })
+	end
+end
+-- (section end: NPC walking manners and party formations)
+-- ======================================================================================================
 -- the body, walking, seating and dancing values are ECLIPSE's (Kit.ClubLife): one source for every NPC on the server
 Kit.Npc.NpcScale = Kit.ClubLife.NpcScale
 Kit.Npc.Default = Kit.ClubLife.Default
@@ -8290,6 +8447,9 @@ Kit.Streets = {
 	GuestMax = 12,              -- the house's leaving guests on the street at once (StreetGuests): two or three parties;
 	                            -- a party with no room is removed in its shut car, so a player waiting at the street
 	                            -- lifts never gathers a crowd
+	MannersOff = "MannersOff_street", -- the attribute on ServerStorage.<Kit.Npc.StatsFolder> that, true, has every
+	                            -- street walk walk as before brief 24 (NpcWalk.walkTo's legacy), read at each piece: off
+	                            -- unless a Play run sets it, for an A/B of the manners on the street
 }
 -- studs between the lanes across a crossing (StreetRoute.lanes): a standing body's width, so bodies waiting at one curb
 -- stand side by side
@@ -8652,6 +8812,7 @@ Kit.Food = {
 	-- The kitchen (studio/npc/Kitchen.luau; Kit.Npc.JobRoles says who takes each step). Seconds are of server time.
 	Kitchen = {
 		Zone = "Kitchen",       -- the service zone of the cooks' and the pass's jobs: the cooks and the pass cover it
+		Priority = Kit.Npc.Priority, -- a ticket's jobs: Player for a player's ticket, else Party
 		OpenOrders = 3,         -- orders a table may have released at once (decision 13, "a few"): a first round, a
 		                        -- top-up and a dessert; more queue on the rail
 		-- the item classes the menu maps its items to: cook (seconds a cook takes; none for a fast class, which goes
@@ -8687,6 +8848,14 @@ Kit.Food = {
 			MeatSet = { chance = 1, perGuest = 0.5 },
 			Plate = { chance = 0.5, perGuest = 0.25 },
 			Stew = { chance = 0.4, perGuest = 0.25 },
+		},
+		-- the bars' lanes (decisions 19, 24, 29; Kitchen.lane): at a place with a bar (Kit.Food.Menu.BarPlaces) what its
+		-- bar makes (Kit.Food.Menu.BarClasses) is a ticket in the lane Prefix .. place, made at the bar (a Plate job, no
+		-- cook or lift stage) and carried to the seat (a Carry), both jobs in that lane's zone, taken by Role (a
+		-- Kit.Npc.JobRoles role covering the lane in its roster zones). Places and Classes are set below from the menu
+		Bar = {
+			Prefix = "Bar:",
+			Role = "Bartender",
 		},
 	},
 	-- The food models' sizes and finishes (ReplicatedStorage.DalbitFood.FoodModels). Sizes are studs; most hang off
@@ -9003,16 +9172,19 @@ Kit.Food = {
 		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE,AFTER DARK", -- the panel's chips, in order (decision 38; AFTER DARK, 6c-design 31, is a tab MenuData.tabs gates and shows on UMBRA's tablet only)
 		Classes = "Drink,Banchan,Plate,Stew,Dessert,MeatThin,MeatThick,Set", -- the kitchen classes a ticket's jobs follow
 		Places = "Grill,Trench,GlassBar,Umbra,Eclipse,Cart,Jeongja", -- where an item may be ordered: the tablets' Place values (decision 30)
+		BarPlaces = "GlassBar,Umbra,Eclipse,Cart", -- the places with a bar of their own (decisions 24, 29): the glass bar,
+		                    -- UMBRA's, ECLIPSE's service bar and the terrace cart (the jeongja has none: its tea comes from the kitchen)
+		BarClasses = "Drink", -- what a bar makes at its place (MenuData.barMakes): the drinks; food comes from the kitchen
+		                    -- (decision 19)
 		DefaultPlace = "Grill", -- the place a table's menu lists until the table says its own
 		PlaceAttribute = "Place", -- the attribute on a table's tablet naming its place (one of Places); DefaultPlace without it
 		ItemsAttribute = "Items", -- the attribute holding the item list as JSON
-		-- the remotes: the folder, the Configuration and the five RemoteEvents (ReplicatedStorage.DalbitFood)
+		-- the remotes: the folder, the Configuration and its RemoteEvents (ReplicatedStorage.DalbitFood)
 		Folder = "DalbitFood",
 		ConfigName = "Menu",
 		RemotesName = "Remotes",
 		RemoteOpen = "OpenMenu",     -- server to client: the table's key and its place, or nil to close
 		RemoteOrder = "Order",       -- client to server: the table's key and the basket
-		RemoteRefill = "Refill",     -- client to server: the table's key
 		RemoteCheck = "Check",       -- client to server: the table's key
 		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders and whether the check was asked for
 		RemoteGifts = "Gifts",       -- server to client: whether gift orders are on, and the tables a gift may go to
@@ -9026,14 +9198,12 @@ Kit.Food = {
 		MaxPerOrder = 24,   -- all items in one order: a full round for a six-top with a few extra
 		MaxKeyLength = 64,  -- characters of a table's key; the keys are short names
 		OrderGap = 2,       -- seconds between one player's orders: a double press never sends twice
-		RefillGap = 10,     -- seconds between one player's banchan refills: a refill takes the kitchen longer than this
 		CheckGap = 10,      -- seconds between one player's checks
 		GiftGap = 5,        -- seconds between one player's gifts: a gift order is a whole ticket for another table
 		GiftMaxTargets = 60, -- tables the server lists for a gift: the nearest numbers first
 		-- the panel's words (all through HudText, in capitals)
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
-		RefillText = "REFILL BANCHAN",
 		CheckText = "CHECK",
 		OrdersHeading = "YOUR ORDERS",
 		NoOrders = "NO OPEN ORDERS",
@@ -9120,6 +9290,17 @@ Kit.Food = {
 		-- from the top's edge (its slab's width: the foot and the slab stay on the top), turned as a diner facing that
 		-- end. Tuned in Play
 		TabletInset = Kit.Detail.HOST_TABLET_W,
+		-- a tablet place (decisions 24-30; a place with no grill: the glass bar, UMBRA, ECLIPSE, the cart, the jeongja): an
+		-- Attachment named TabletPlaceName and tagged TabletPlaceTag, anywhere in the Workspace; its WorldCFrame is the
+		-- tablet's foot centre turned as its diners face (a grill's TabletAt), its TabletPlaceAttribute a
+		-- Kit.Food.Menu.Places entry (the menu it lists), its TabletPlaceKeyAttribute its key (unique among the grills
+		-- and places: its orders' table key), and its ObjectValue TabletPlaceSeats names its seats (a Folder of
+		-- ObjectValues to the Seats, a grill's Kit.Grills.SeatList shape, or a Folder or Model holding the Seats)
+		TabletPlaceTag = "DalbitTabletPlace",
+		TabletPlaceName = "TabletPlace",
+		TabletPlaceAttribute = "Place",
+		TabletPlaceKeyAttribute = "Key",
+		TabletPlaceSeats = "Seats",
 		-- the tablet's prompt: a press (as the seats'), reached from a 6-top's far seat (one place past a seat prompt's
 		-- reach), with the seats' slack for a position the server sees late
 		PromptName = "MenuPrompt",
@@ -9348,6 +9529,29 @@ do
 		MeatPlate = { T = M.StonePlate.T + M.StonePlate.TopT, Finish = M.Finish.Stone },
 	}
 	Kit.Food.Detail = D
+end
+do
+	-- the bars' lanes (Kit.Food.Kitchen.Bar): the menu's bar places as a set, and its bar classes as the kitchen's
+	local Bar, V, T = Kit.Food.Kitchen.Bar, Kit.Food.Menu, Kit.Food.Table
+	local places, barClasses = string.split(V.Places, ","), string.split(V.BarClasses, ",")
+	Bar.Places, Bar.Classes = {}, {}
+	for _, place in string.split(V.BarPlaces, ",") do
+		assert(table.find(places, place), "Kit.Food.Menu: bar place " .. place .. " is not a place")
+		Bar.Places[place] = true
+	end
+	for _, class in barClasses do
+		local kitchen = T.KitchenClass[class]
+		assert(kitchen, "Kit.Food.Menu: bar class " .. class .. " has no kitchen class")
+		assert(not Kit.Food.Kitchen.Classes[kitchen].cook, "Kit.Food.Kitchen.Bar: a bar has no cook for " .. kitchen)
+		Bar.Classes[kitchen] = true
+	end
+	-- the kitchen routes by its classes, so a kitchen class is the bar's for every menu class mapped to it, or for none
+	for class, kitchen in T.KitchenClass do
+		assert(not Bar.Classes[kitchen] or table.find(barClasses, class),
+			"Kit.Food.Menu: " .. class .. " shares the bar's kitchen class " .. kitchen)
+	end
+	local roles = Kit.Npc.JobRoles
+	assert(roles.Plate[Bar.Role] and roles.Carry[Bar.Role], "Kit.Npc.JobRoles: " .. Bar.Role .. " makes and carries")
 end
 do
 	local V, D = Kit.Food.Menu, Kit.Display

@@ -7,20 +7,28 @@
 -- its role may take (Service.takeAs; cfg.JobRoles). What it does with the job depends on the kind:
 --   Order, Bill, Visit  straight to the table (a Visit finishes with no party event)
 --   Carry               first to its pickup for the tray (the kitchen pass on the main floor, the service lift
---                       downstairs; the job is posted once the tray is ready there), then to the table. At the
+--                       downstairs; the job is posted once the tray is ready there, or for a tray riding the service
+--                       car as it boards, marked waiting: the taker then waits at the pickup (AtPickup) till Kitchen
+--                       clears job.waiting at the car's report), then to the table. At the
 --                       pickup it takes a second ready Carry for the same area if it carries two (trays), and
 --                       serves both tables in one walk, finishing each as it serves it (Staff.aim picks the
 --                       nearer first). A table it cannot reach gives only that tray back
 --   Lift                to the service lift on 151 to load the tray, then back
 --   Cook, Plate         acts at its post and stays there (a cook at the line, the pass at the pass), up to its
 --                       slots at once (a line cook works several pans; Staff.new's slots, 1 by default)
+-- Preemption (cfg.Priority, Kit.Npc.Priority): a worker with nothing in hand and not acting (walking to its pickup or
+-- waiting there for a riding tray, no tray picked up yet; walking to a table for an Order, Bill or Visit; walking back
+-- to its post) takes a waiting job it may take that is above both cfg.Priority.Player and the job it holds (a guest's
+-- bill); the job it held goes back open as it was (Service.release). A player's ticket turns nobody: it goes first at
+-- the next take, and turning walkers for it would starve the NPCs' trays at a full house. Jobs at the post (Cook,
+-- Plate) and ones in its cooldown are not taken this way. Without cfg.Priority nobody is turned.
 -- It acts for the job's duration, or cfg.ActTime[kind], finishes the job (a party's job sends the party its event;
 -- a ticket's step is seen finished by Kitchen) and walks back to its post. A walk that fails gives the job back for
 -- another taker, and this worker passes it over for cfg.JobCooldown seconds (when set), so a place it cannot reach
 -- does not hold it from the newer jobs; a job gone meanwhile (its party moved on, its ticket dropped) is abandoned on
 -- the way.
 --   AtPost -> ToTable -> Acting -> Returning -> AtPost                 (Order, Bill, Visit)
---   AtPost -> ToPickup -> ToTable -> Acting -> Returning -> AtPost     (Carry)
+--   AtPost -> ToPickup [-> AtPickup] -> ToTable -> Acting -> Returning -> AtPost     (Carry)
 --   AtPost -> ToLift -> Acting -> Returning -> AtPost                  (Lift)
 --   AtPost -> Acting -> AtPost                                         (Cook, Plate)
 --
@@ -77,6 +85,24 @@ local FIRST = table.freeze({ Carry = "ToPickup", Lift = "ToLift" })
 -- the jobs done at the post, as many at once as the taker has slots (s.acts)
 local AT_POST = table.freeze({ Cook = true, Plate = true })
 local WALKING = table.freeze({ ToPickup = true, ToLift = true, ToTable = true })
+-- the states with nothing in hand that a waiting job of a higher priority turns (ToTable only with no tray carried)
+local PREEMPTS = table.freeze({ ToPickup = true, AtPickup = true, ToTable = true, Returning = true })
+
+-- a waiting job above a player's ticket and above what the worker holds, taken for it; the job it held goes back open.
+-- Nil when there is none, or the worker has a tray in hand
+local function preempt(s: Server, q, now: number, cfg)
+	if not PREEMPTS[s.state] or (s.state == "ToTable" and #s.carry > 0) or not cfg.Priority then
+		return nil
+	end
+	local held = math.max(cfg.Priority.Player, if s.job then s.job.priority else cfg.Priority.Player)
+	local job = Service.takeAs(q, s.id, s.role, s.zones, now, cfg, function(j)
+		return j.priority <= held or s.cooldown[j] ~= nil or AT_POST[j.kind] == true
+	end)
+	if job and s.job then
+		Service.release(q, s.job)
+	end
+	return job
+end
 
 function Staff.aim(s: Server, job: any)
 	if s.state == "ToTable" and table.find(s.carry, job) then
@@ -116,12 +142,12 @@ local function abandoned(s: Server, q, now: number): boolean
 end
 
 -- at the pickup with its first tray: a second ready Carry for the same area, if the server carries more than one
--- (s.trays), is taken too; it is served in the same walk
+-- (s.trays), is taken too (not one whose tray still rides to the pickup); it is served in the same walk
 local function takeTrays(s: Server, q, now: number, cfg)
 	local first = s.carry[1]
 	while first and #s.carry < s.trays do
 		local more = Service.takeAs(q, s.id, s.role, s.zones, now, cfg, function(j)
-			return j.kind ~= "Carry" or j.zone ~= first.zone or s.cooldown[j] ~= nil
+			return j.kind ~= "Carry" or j.zone ~= first.zone or s.cooldown[j] ~= nil or j.waiting == true
 		end)
 		if not more then
 			break
@@ -183,7 +209,20 @@ function Staff.update(s: Server, q, now: number, cfg): { party: number, event: s
 		end
 		return nil
 	end
-	if WALKING[s.state] and abandoned(s, q, now) then
+	if (WALKING[s.state] or s.state == "AtPickup") and abandoned(s, q, now) then
+		return nil
+	end
+	local better = preempt(s, q, now, cfg)
+	if better then
+		s.job = better
+		s.carry = if better.kind == "Carry" then { better } else {}
+		enter(s, FIRST[better.kind] or "ToTable", now)
+		return nil
+	end
+	-- at the pickup, its tray on the car: off once the car has reported it there
+	if s.state == "AtPickup" and s.job and not s.job.waiting then
+		takeTrays(s, q, now, cfg)
+		enter(s, "ToTable", now)
 		return nil
 	end
 	if s.state == "Acting" and s.deadline and now >= s.deadline then
@@ -228,7 +267,9 @@ function Staff.handle(s: Server, event: string, now: number, q, cfg): boolean
 	if event ~= "Arrived" then
 		return false
 	end
-	if s.state == "ToPickup" then
+	if s.state == "ToPickup" and s.job and s.job.waiting then
+		enter(s, "AtPickup", now) -- its tray still rides: it waits for the car
+	elseif s.state == "ToPickup" then
 		takeTrays(s, q, now, cfg)
 		enter(s, "ToTable", now)
 	elseif s.state == "ToTable" or s.state == "ToLift" then

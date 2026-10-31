@@ -23,12 +23,16 @@
 -- through) but a crossing's curb: there it stops on a spot of its own, the start of a lane across that no other body
 -- holds (StreetRoute.lanes, Kit.Streets.LaneStep apart across the crosswalk and the path agent's radius plus a
 -- bollard's inside its edges, the rightmost free one), turns to face across and waits (StreetSignal.waitFor), turning
--- smoothly with its facing AlignOrientation, and crosses in its lane. On a direct leg (StreetRoute.direct: the plan
+-- smoothly with its facing AlignOrientation, and crosses in its lane. The pieces walk with NpcWalk's manners (keep
+-- right, the wall buffer, giving way), but those in a crossing's lane or to a curb spot, which walk without them (the
+-- lanes are the street's own keep-right, and a curb spot is exact). On a direct leg (StreetRoute.direct: the plan
 -- gives it the path agent's and a body's room each side) a piece that finds no path is walked straight to its end
 -- instead (NpcWalk.walkTo's direct, counted as direct_street), so a gap in the navmesh on a clear deck or bridge costs
 -- no reset. A piece that gives up (no path off a direct leg, or stuck) is the one reset: the body is set onto the piece's end on its leg's centre line (StreetRoute.giveUp), the reason and the
 -- plan points warned (the piece's start and end and where the body stood); a body that gave up in a lane walks the
--- rest of that crossing on the centre line, so a bad lane spot costs one reset, not one per piece.
+-- rest of that crossing on the centre line, so a bad lane spot costs one reset, not one per piece. A walk that gives up
+-- just as its body is dropped (streamed out) is warned too, with the same points. While the A/B knob
+-- Kit.Streets.MannersOff is true on the NPCs' stats folder, every street walk walks as before brief 24 (NpcWalk's legacy).
 -- A body that loses its place in the stream is removed, and one whose walk errors or that something else removed is let
 -- go; either way its walker carries on from the point of its leg nearest where it stood. Bodies here are counted in
 -- NpcWalk.stats as the "street" group.
@@ -82,6 +86,17 @@ folder.Parent = workspace
 local cfg = table.clone(Kit.Npc)
 cfg.WalkSpeed = SPEED
 cfg.FloorExclude = { folder }
+
+-- a street walk's NpcWalk.walkTo opts: with manners or without (manners), or as before brief 24 (legacy) while the
+-- A/B knob Kit.Streets.MannersOff is true on the NPCs' stats folder (ServerStorage.<Kit.Npc.StatsFolder>, Life's),
+-- read at each walk
+local function walkOpts(manners: boolean)
+	local stats = ServerStorage:FindFirstChild(Kit.Npc.StatsFolder)
+	if stats and stats:GetAttribute(S.MannersOff) == true then
+		return { legacy = true }
+	end
+	return { manners = manners }
+end
 
 local routes = StreetRoute.build(DistrictPlan, S)
 local walkers = {}
@@ -295,13 +310,23 @@ local function walkBody(wk, gen)
 					return NpcWalk.waypoints(cfg, start, goal)
 				end)
 			end
+			-- a piece in a crossing's lane, or to its spot at a curb, walks without manners (NpcWalk.walkTo's opts): the
+			-- lanes are the street's own keep-right (StreetRoute.lanes, the right-hand halves), and a curb spot is exact
+			local exact = laneIndex ~= nil or not through
 			local ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, if through then cfg.WaypointLookahead else S.Reach,
-				through, points, nil, StreetRoute.direct(leg, cfg))
-			if not live() then
-				return
-			end
+				through, points, nil, StreetRoute.direct(leg, cfg), walkOpts(not exact))
 			if not ok then
 				arrived, why = false, tostring(arrived)
+			end
+			if not live() then
+				-- the body was dropped (streamed out) or removed while its walk gave up: the warning still tells where
+				if not arrived and why ~= nil then
+					local stood = npc.root.Position
+					warn(string.format(
+						"Streets: %s gave up on its way as its body went: %s (plan from %.1f, %.1f to %.1f, %.1f; stood at %.1f, %.1f)",
+						wk.name, tostring(why), start.X, -start.Z, endAt[1], endAt[2], stood.X, -stood.Z))
+				end
+				return
 			end
 			if not arrived then
 				if points then
@@ -441,12 +466,17 @@ local function walkGuest(wk, gen)
 		local since = os.clock()
 		local ok, arrived, why
 		repeat
-			ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, through)
-			if not (alive and wk.gen == gen and npc.model.Parent) then
-				return
-			end
+			ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, through, nil, nil, nil, walkOpts(true))
 			if not ok then
 				arrived, why = false, tostring(arrived)
+			end
+			if not (alive and wk.gen == gen and npc.model.Parent) then
+				if not arrived and why ~= nil then
+					local stood = npc.root.Position
+					warn(string.format("Streets: guest %s gave up on its way out as its body went: %s (plan to %.1f, %.1f; "
+						.. "stood at %.1f, %.1f)", wk.name, tostring(why), p[1], p[2], stood.X, -stood.Z))
+				end
+				return
 			end
 			local retry = not arrived and why == "NoPath" and os.clock() - since < cfg.StuckTime
 			if retry then

@@ -3,7 +3,7 @@
 -- first require:
 --   Publishes Kit.Food.Menu as the Configuration ReplicatedStorage.DalbitFood.Menu (one attribute per entry; the items,
 --   MenuData.items, as JSON in the ItemsAttribute) and makes the Folder ReplicatedStorage.DalbitFood.Remotes (kept when
---   it exists: other slices' remotes live in it too) with its six RemoteEvents, all at start (an old copy of each is
+--   it exists: other slices' remotes live in it too) with its RemoteEvents, all at start (an old copy of each is
 --   replaced):
 --     OpenMenu (server to client): the table's key and its place (hooks.placeOf), or nil to close the panel (the player
 --       stood up or walked away).
@@ -80,7 +80,7 @@ local gifts, gift, giftResult = remote(V.RemoteGifts), remote(V.RemoteGift), rem
 -- ---------------------------------------------------------------- hooks for the kitchen and the tables
 local MenuServer = {}
 MenuServer.hooks = {
-	-- Whether `player` may order, ask for a refill or ask for the check at the table `tableKey`.
+	-- Whether `player` may order or ask for the check at the table `tableKey`.
 	mayOrderAt = function(player: Player, tableKey: string): boolean
 		return true
 	end,
