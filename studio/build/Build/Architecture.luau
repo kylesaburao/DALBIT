@@ -679,7 +679,8 @@ end
 
 -- I9: a brass strip THRESHOLD_T on the tiles across each opening, as deep as what it passes through: the core
 -- door's wall, the kitchen door's wall, the sliding openings' jambs (on their glass lines); and flush with the floor
--- from the wall's face to the leaf in the closed service-lift and fire doors, where the floor stops in the opening.
+-- from the wall's face to the leaf in the closed fire door, where the floor stops in the opening (the service lift's
+-- door has Core's stainless sill through the wall instead).
 local function thresholds(S)
 	local C, zM = Plan.CORE, Plan.Z_MAIN
 	local zOn, zIn = { zM, zM + D.THRESHOLD_T }, { zM - D.FINISH_T, zM }
@@ -695,8 +696,6 @@ local function thresholds(S)
 	local h = D.MULLION_D / 2
 	strip("Threshold_Portal", "y", Plan.INT_X - h, Plan.INT_X + h, Plan.PORTAL_DOOR[1], Plan.PORTAL_DOOR[2], zOn)
 	strip("Threshold_Wing", "y", Plan.PORTAL_X1 - h, Plan.PORTAL_X1 + h, Plan.WING_DOOR[1], Plan.WING_DOOR[2], zOn)
-	local reveal = Plan.CORE_WALL / 2 - D.LEAF_T / 2
-	strip("Threshold_ServiceLift", "y", C[1], C[1] + reveal, Plan.SVC_DOOR_MAIN[1], Plan.SVC_DOOR_MAIN[2], zIn)
 	local fire = Plan.LOBBY_WALL / 2 - D.LEAF_T / 2
 	strip(
 		"Threshold_FireDoor",
