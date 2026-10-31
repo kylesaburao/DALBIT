@@ -4464,10 +4464,11 @@ function PropZones.Portal.Terrace(f)
 	end
 	flush(f)
 	m, flush = Kit.chunk("CartWare")
+	local at = Build.Service.cartTabletAt(L)
 	local cc, e = Plan.CART_COUNTER, D.CART_EDGE
 	local g = D.CART_GLASS_TRAY / 2
 	local gx, gy = cc[1] + e + g, cc[2] + e + g
-	Props.offTablet(m, L.tabletAt, function(p)
+	Props.offTablet(m, at, function(p)
 		local zt = Props.tray(p, gx, gy, L.zTop, D.CART_GLASS_TRAY, D.CART_GLASS_TRAY, 0)
 		for _, q in Props.row({ gx - g, gy - g / 2, gx + g, gy + g / 2 }, D.CART_GLASSES) do
 			Props.tumbler(p, q[1], q[2], zt)
@@ -4475,10 +4476,10 @@ function PropZones.Portal.Terrace(f)
 	end)
 	local mid = (L.stools[1][2] + L.stools[#L.stools][2]) / 2
 	local xw = cc[1] + e + D.NAPKIN_W
-	Props.offTablet(m, L.tabletAt, function(p)
+	Props.offTablet(m, at, function(p)
 		Props.napkinBox(p, xw, mid - D.NAPKIN_L, L.zTop, 90)
 	end)
-	Props.offTablet(m, L.tabletAt, function(p)
+	Props.offTablet(m, at, function(p)
 		Props.utensilBox(p, xw, mid + D.UTENSIL_BOX_L, L.zTop, 90)
 	end)
 	flush(f)
