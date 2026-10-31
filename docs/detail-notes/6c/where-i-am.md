@@ -82,3 +82,6 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   - waiters nose-to-wall at the 150 hall's directory sign
   The steering-core subagent is fixing these in the 24-spots worktree and merging main (builder3's assignedCar,
   77272eef). Then a second Play run (watch a far-car regather), its captures to the director, and the merge to main.
+- 6c2 split (the director, brief 29, e5a3757e): party seating and private-room booking (decisions 32-33) are builder1's.
+  The rest of 6c2 stays mine. builder1 will ask me for one hook: a party's TABLE FOR N request shown on the player
+  host's tablet while a host is on shift.
