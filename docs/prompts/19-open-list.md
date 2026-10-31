@@ -90,4 +90,8 @@ builder3: b3's leftovers
    panel sets the English on two lines, "MOON" over "LIGHT", about 1 stud tall, at the
    wordmark's 50 px per stud and clear of the posts; this lantern only, every other wordmark
    stays one line.
+15. builder2: the lobby directory's light (the user, 2026-10-31, rec: "Add a small spot"): a
+   small warm spot on each directory plate (main and lower lift halls), the same kind as the
+   floor-number plate's LiftSignSpot, as a Kit.Light entry. builder2 keeps MOONLIGHT for this,
+   then releases it.
 ```

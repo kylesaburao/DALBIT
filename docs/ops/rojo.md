@@ -129,6 +129,10 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
    `while true; do git fetch -q origin main && git merge -q --ff-only origin/main; sleep 15; done`
 3. A new or resumed director restarts both at once.
 
+## No more disconnects (the user, 2026-10-31)
+
+"you cannot allow a disconnect again. If a disconnect occurs, consider the ROJO connection lost." Once a place is connected, nothing may stop or restart its serve. Test-place checkouts move only by a fast-forward along main whose range adds or edits files only under mapped paths (`git diff --name-status --diff-filter=DR <old> <new>` empty); otherwise they stay put and builders write sources through MCP. Changes to `default.project.json`, and renames or deletes of mapped files on main, need the user's explicit yes first. If a serve dies anyway, that place has no Rojo from then on: its writes go through MCP, and the director tells the user rather than asking for a reconnect.
+
 ## Connected, and reconnecting
 
 Only the user can press Connect in Studio's Rojo plugin, and Rojo's
