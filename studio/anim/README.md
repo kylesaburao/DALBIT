@@ -108,11 +108,10 @@ Roblox only plays an animation in DALBIT if the place's owner owns it, so publis
 from the account or group that owns DALBIT. The files reach the place through Rojo:
 `default.project.json` maps `ServerStorage.DalbitAnims` to `studio/anim/out`, so every `.rbxmx`
 committed there and merged to main appears in DALBIT as a KeyframeSequence under
-**ServerStorage > DalbitAnims**, named after its file; a subfolder of `out` (the item 16
-dances' `out/Dances`) becomes a Folder of the same name there. For each file still to upload:
+**ServerStorage > DalbitAnims**, named after its file; a subfolder of `out` (`out/ToUpload`, the files still to upload) becomes a Folder of the same name there. For each file still to upload:
 
-1. In the Explorer, open **ServerStorage > DalbitAnims** (the item 16 dances: its **Dances**
-   folder) and right-click the KeyframeSequence.
+1. In the Explorer, open **ServerStorage > DalbitAnims** (the files still to upload: its
+   **ToUpload** folder) and right-click the KeyframeSequence.
 2. Choose **Save to Roblox**. Give it the file's name. If DALBIT is group-owned, pick the group
    as the creator. Submit.
 3. Copy the animation's asset id from the dialog when it finishes, or from your animations in
