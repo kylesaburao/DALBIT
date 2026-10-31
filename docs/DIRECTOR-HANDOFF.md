@@ -15,7 +15,7 @@ user asks the director to stop, or before the session ends or compacts.
   builder3 2157.sock (TestPlace3, 34875), builder4 66899.sock (TestPlace4, 34876), builder5 75525.sock
   (TestPlace5, 34877). design1 is design only.
 - **Test checkouts (detached):** TestPlace e17e9eab (29-builder1), TestPlace2 d79e15f2 (b2-food),
-  TestPlace3 f3bf5163 (26-item11), TestPlace4 3142d1a3, TestPlace5 bdbd9108 (6c1). Move only after
+  TestPlace3 f3bf5163 (26-item11), TestPlace4 851ba69a (23-builder4), TestPlace5 956d0209 (6c1; its serve crashed on a tests rename and was restarted as task b3xqvw1xe, user reconnecting). Move only after
   ancestor + no D/R + project unchanged, then curl 200.
 - **MOONLIGHT:** no holder. Last save after builder3's joints turn; the user **published** with main at
   d20c6985. Scripts merged since reach it through Rojo (brief 26 items 9-11 99c368ae/fe87c6a6, item 34
