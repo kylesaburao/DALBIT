@@ -1610,8 +1610,16 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   Normal every colour is put back as built. Offline tests:
                   studio/club/tests/rave.sh (ClubRave, Kit, and ClubRig with
                   RaveRig on a mock rig against today's ClubRig) and
-                  halo.luau. The cones (brief 18 item 38): at Club, Rave and
-                  Event RaveRig sets the moving heads' and the pars' levels
+                  halo.luau. The cones are off for now (brief 18 item 39,
+                  Kit.ClubLife.Rave.Cones.Enabled false, until their redo):
+                  the moving heads and pars run ClubRig's own show (with the
+                  accent's colours), the four floods stay dark and still
+                  (ClubRig takes the last ClubLife RaveCone_Floods heads out of
+                  its show at start: light and beams off, the lens at Dim),
+                  and RaveRig drives only the DJ front light; rave.sh checks
+                  the pars against today's ClubRig and the floods dark, and
+                  skips its cover test. With the switch on (brief 18 item 38):
+                  at Club, Rave and Event RaveRig sets the moving heads' and the pars' levels
                   and the heads' aims, opening and speed through ClubRave.bus,
                   which ClubRig's hook reads while it answers RaveRig: each
                   cone sits at its level's fill (Kit.ClubLife.Rave.Cones: Club
