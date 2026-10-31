@@ -3126,19 +3126,24 @@ Kit.Finish.CartCanopy = Kit.Palette.OatmealLinen -- the canopy and valance: the 
 Kit.Finish.CartSeat = Kit.Palette.CharcoalWool  -- the stools' cushions: the terrace throws' charcoal wool
 Kit.Finish.CartBroth = { Kit.Palette.Ceramic[1], Kit.Palette.Oak[2] } -- the broth: a pale gold, as Onggi composes
 -- the cart's names: its chunk (SeatGroups leaves its stools to players: Kit.Npc.Unseated), and its tablet place's
--- menu place and key (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16)
+-- menu place, key and title (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16)
 Kit.Cart = {
 	Model = "DrinksCart",
 	Place = "Cart",
 	Key = "Cart_1",
+	Name = "DRINKS CART", -- the MENU's title row (README's "the terrace drinks cart")
 }
--- the seats that order at the cart (decisions 29, 68), each a Building zone ("<System>.<Zone>") and, where only some of
--- its seats count, a pattern the Seat's outermost Model under the zone matches: Home, the cart's own stools in the
--- terrace zone that builds the cart (its tablet place is there too), and Serves, the seats its bartender walks drinks
--- to, the Sky Garden-side loungers (not the benches) and the hall lounge. Build.placeSeats names them in the cart's
--- tablet place; Kit.Npc.Errands.CartDrinks walks to Serves
+-- the seats that order at the cart (decisions 29, 68; brief 23 answer 11: one menu, each group its own TABLE), each a
+-- Building zone ("<System>.<Zone>") and, where only some of its seats count, a pattern the Seat's outermost Model under
+-- the zone matches. Home: the cart's own stools in the terrace zone that builds the cart, Key's tablet place (on the
+-- cart). Serves: the groups its bartender walks drinks to, each its own tablet place with no tablet (key, title): the
+-- wind portal's loungers (not the benches) and the hall lounge. Build.placeSeats names their seats;
+-- Kit.Npc.Errands.CartDrinks walks to Serves
 Kit.Cart.Home = { zone = "Portal.Terrace", holder = "^" .. Kit.Cart.Model .. "$" }
-Kit.Cart.Serves = { { zone = "Portal.Garden", holder = "^Lounger_" }, { zone = "Main.Lounge" } }
+Kit.Cart.Serves = {
+	{ key = "Cart_Garden", name = "WIND PORTAL", zone = "Portal.Garden", holder = "^Lounger_" }, -- README's "Wind portal"
+	{ key = "Cart_Lounge", name = "HALL LOUNGE", zone = "Main.Lounge" },                       -- decision 25's "hall lounge"
+}
 -- (section end: Build/Service)
 -- ======================================================================================================
 
@@ -5137,15 +5142,20 @@ end
 
 -- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
 -- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
--- menu place and its key, tagged; and the Folder (Kit.Grills.SeatList) its ObjectValue TabletPlaceSeats names, which
--- Kit.tabletSeat fills. Returns the Attachment and the Folder.
-function Kit.tabletPlace(part, cf, place, key)
+-- menu place, its key and its MENU title `name`, tagged, and TabletPlaceTabletAttribute false when `tablet` is false
+-- (no tablet: then `cf` only marks its seats' group); and the Folder (Kit.Grills.SeatList) its ObjectValue
+-- TabletPlaceSeats names, which Kit.tabletSeat fills. Returns the Attachment and the Folder.
+function Kit.tabletPlace(part, cf, place, key, name, tablet)
 	local TP = Kit.Food.Table
 	local a = Instance.new("Attachment")
 	a.Name = TP.TabletPlaceName
 	a.CFrame = part.CFrame:ToObjectSpace(cf)
 	a:SetAttribute(TP.TabletPlaceAttribute, place)
 	a:SetAttribute(TP.TabletPlaceKeyAttribute, key)
+	a:SetAttribute(TP.TabletPlaceTitleAttribute, name)
+	if tablet == false then
+		a:SetAttribute(TP.TabletPlaceTabletAttribute, false)
+	end
 	a:AddTag(TP.TabletPlaceTag)
 	local list = Instance.new("Folder")
 	list.Name = Kit.Grills.SeatList
@@ -9498,6 +9508,11 @@ Kit.Food = {
 		TabletPlaceAttribute = "Place",
 		TabletPlaceKeyAttribute = "Key",
 		TabletPlaceSeats = "Seats",
+		-- a tablet place's MENU title row (the TabletPlaceTitleAttribute; without it the menu names its place), and
+		-- TabletPlaceTabletAttribute false where no tablet is built (a seat group of a place whose tablet is elsewhere:
+		-- its seats' MENU prompts are the way in); brief 23 answer 11
+		TabletPlaceTitleAttribute = "Name",
+		TabletPlaceTabletAttribute = "Tablet",
 		-- the tablet's prompt: a press (as the seats'), reached from a 6-top's far seat (one place past a seat prompt's
 		-- reach), with the seats' slack for a position the server sees late
 		PromptName = "MenuPrompt",
@@ -10216,20 +10231,30 @@ end
 do
 	local P, D = Kit.Palette, Kit.Detail
 	Kit.Bars = {
-		-- the three lower bars' tablet places (decision 24): each its menu place (a Kit.Food.Menu.Places entry), its key
-		-- (unique among the grills and places), its bartenders' post (Kit.Npc.Staff's post: Life's POSTS along the
-		-- counter, and its PICKUPS at `pickup`, where a made drink leaves the bar, facing the counter), and the lower
-		-- floor's Building zones whose seats order there: the glass bar's stools and the bar lounge, UMBRA, ECLIPSE (the
-		-- club and its VIP booths)
+		-- the three lower bars (decision 24): each its menu place (a Kit.Food.Menu.Places entry), its bartenders' post
+		-- (Kit.Npc.Staff's post: Life's POSTS along the counter, and its PICKUPS at `pickup`, where a made drink leaves
+		-- the bar, facing the counter), and its groups (brief 23 answer 11: one menu, each group its own TABLE), each a
+		-- tablet place: its key (unique among the grills and places), its MENU title (name) and the lower floor's
+		-- Building zones whose seats are its. The first group's tablet stands on the counter (Build's lowerBar, in its
+		-- first zone); a group with tablet = false has none (Build.placeSeats). The glass bar's stools and its bar
+		-- lounge, UMBRA, ECLIPSE (the club and its VIP booths). The titles are the README's and the directory's names
 		Folder = "DalbitBars", -- Workspace.<Folder> holds the towers
 		System = "Lower",      -- the Building's system (folder) whose zones the bars' zones are
 		Places = {
-			{ place = "GlassBar", key = "GlassBar_1", post = "GlassBar", pickup = Plan.GLASS_BAR_PICKUP,
-				zones = { "Bar", "BarLounge" } },
-			{ place = "Umbra", key = "Umbra_1", post = "UmbraBar", pickup = Plan.UMBRA_BAR_PICKUP, zones = { "Umbra" } },
-			{ place = "Eclipse", key = "Eclipse_1", post = "ServiceBar", pickup = Plan.SERVICE_BAR_PICKUP,
-				zones = { "Eclipse" } },
+			{ place = "GlassBar", post = "GlassBar", pickup = Plan.GLASS_BAR_PICKUP, groups = {
+				{ key = "GlassBar_1", name = "GLASS BAR", zones = { "Bar" } },
+				{ key = "GlassBar_Lounge", name = "BAR LOUNGE", zones = { "BarLounge" }, tablet = false },
+			} },
+			{ place = "Umbra", post = "UmbraBar", pickup = Plan.UMBRA_BAR_PICKUP, groups = {
+				{ key = "Umbra_1", name = "UMBRA", zones = { "Umbra" } },
+			} },
+			{ place = "Eclipse", post = "ServiceBar", pickup = Plan.SERVICE_BAR_PICKUP, groups = {
+				{ key = "Eclipse_1", name = "ECLIPSE", zones = { "Eclipse" } },
+			} },
 		},
+		-- the longest MENU title row a tablet place's name may be, in characters: builder2's MenuPanel title row fits
+		-- about this many (its layout; no Kit value of its own)
+		NameMax = 24,
 		-- what a delivered tray lays at a tablet place's seat (decision 19; Food lays nothing for a place's key): each
 		-- item of the kitchen's class (Kit.Food.Table.KitchenClass) as the grill tables' runtime lays it, as TableItems
 		-- entries of these recipes under Workspace.DalbitFood/Tables/<key>, so Eat's pick, sip, pour and toast reach them:
@@ -10319,6 +10344,29 @@ do
 	end
 	for _, bar in B.Places do
 		assert(places[bar.place] and bars[bar.place], "Kit.Bars: " .. bar.place .. " is no bar's menu place")
+	end
+	-- every tablet place's key once, and its title within NameMax: the bars' groups, the cart's, and the jeongja's (the
+	-- Sky Garden floor's own English name, Kit.Lifts.Floors' GARDEN entry, present where the context is)
+	local keys = {}
+	local function title(key, name)
+		assert(not keys[key], "Kit: the tablet place key " .. key .. " twice")
+		assert(type(name) == "string" and #name <= B.NameMax and not string.find(name, "\u{00B7}"),
+			"Kit: " .. key .. "'s title is not a name of at most Kit.Bars.NameMax characters without a middle dot")
+		keys[key] = true
+	end
+	for _, bar in B.Places do
+		assert(bar.groups[1].tablet ~= false, "Kit.Bars: " .. bar.place .. "'s first group has no tablet")
+		for _, g in bar.groups do
+			title(g.key, g.name)
+		end
+	end
+	title(Kit.Cart.Key, Kit.Cart.Name)
+	for _, g in Kit.Cart.Serves do
+		title(g.key, g.name)
+	end
+	local garden = Kit.Lifts.Floors[Kit.Lifts.GARDEN]
+	if garden then
+		assert(#garden.en <= B.NameMax, "Kit: the Sky Garden's name, the jeongja's title, is over Kit.Bars.NameMax")
 	end
 	for class in Kit.Food.Table.KitchenClass do
 		local k = Kit.Food.Table.KitchenClass[class]

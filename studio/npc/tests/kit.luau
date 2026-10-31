@@ -438,8 +438,26 @@ test("the lower bars' bartenders (two glass, one UMBRA, two ECLIPSE) cover their
 		end
 		eq(n, want[bar.post], bar.post .. "'s bartenders")
 		truthy(type(bar.pickup) == "table" and #bar.pickup == 2, bar.place .. ": a pickup point from Plan")
-		truthy(not keys[bar.key] and bar.key ~= Kit.Cart.Key, bar.key .. ": a key used twice")
-		keys[bar.key] = true
+		for _, g in bar.groups do
+			truthy(not keys[g.key] and g.key ~= Kit.Cart.Key, g.key .. ": a key used twice")
+			keys[g.key] = true
+		end
+	end
+end)
+
+test("every tablet place group's title fits the MENU's title row (Kit.Bars.NameMax), in capitals", function()
+	local groups = { { key = Kit.Cart.Key, name = Kit.Cart.Name } }
+	for _, g in Kit.Cart.Serves do
+		table.insert(groups, g)
+	end
+	for _, bar in Kit.Bars.Places do
+		for _, g in bar.groups do
+			table.insert(groups, g)
+		end
+	end
+	for _, g in groups do
+		truthy(type(g.name) == "string" and #g.name > 0 and #g.name <= Kit.Bars.NameMax, g.key .. ": its title's length")
+		eq(g.name, string.upper(g.name), g.key .. ": its title in capitals")
 	end
 end)
 
