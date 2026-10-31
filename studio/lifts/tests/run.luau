@@ -644,14 +644,25 @@ test("a reserved car takes no hall calls until released", function()
 	eq(#ofKind(events, "RideStart", "B"), 1, "B comes")
 end)
 
-test("a reserved car rides on its own car call, shut, opens there and holds open; still no hall calls", function()
+test("a reserved car rides on its own car call, shut, lands shut, opens on open and holds open; no hall calls", function()
 	local d = bank({ "A", "B" }, { A = "150", B = "181" })
 	eq(d:summon("G", 0), "A", "the nearest empty idle car, moved to G")
 	d:car("A", "151", 1)
 	d:hall("181", DOWN, 1)
-	same(lines(ofKind(d:step(100), "RideStart", "A")), { "RideStart A t=1 G>151 d=5.25" }, "it rides G to 151")
+	local events = d:step(100)
+	same(lines(ofKind(events, "RideStart", "A")), { "RideStart A t=1 G>151 d=5.25" }, "it rides G to 151")
+	eq(#ofKind(events, "CarCallServed", "A"), 1, "its car call served as it lands")
+	eq(#ofKind(events, "DoorsOpening", "A"), 0, "it lands shut")
 	local st = d:state("A")
-	truthy(st.floor == "151" and st.doors == "Open" and st.reserved, "open at 151, reserved, held")
+	truthy(st.floor == "151" and st.doors == "Closed" and not st.riding and not st.loading and st.reserved
+		and #st.calls == 0, "shut and idle at 151, reserved, no call left: as if summoned there")
+	same(lines(d:step(150)), {}, "it stays shut till open")
+	d:open("A", 150)
+	same(lines(d:step(160)), {
+		"DoorsOpening A t=150 151 from=0 d=2",
+		"DoorsOpen A t=152 151",
+	}, "open: it opens")
+	truthy(d:state("A").doors == "Open" and d:state("A").reserved, "open at 151, reserved, held")
 	same(lines(d:step(200)), {}, "it holds open while reserved")
 	eq(#ofKind(d:step(200), "HallServed", "A"), 0, "the hall call went to B, not A")
 	d:release("A", 200)
