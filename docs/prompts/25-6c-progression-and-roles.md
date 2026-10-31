@@ -24,7 +24,7 @@ Stage 6c1 (now): saving and the shop
    between EMOTE and PHOTO; titles under the name (23, 25).
 3. The catalogue (25) as one Kit data module: every item, slot and price; part-built wearables
    welded on (6a-14) and table flair at the owner's seat; the 10 moves and emotes keyframed as
-   .rbxmx in studio/anim/out/<the folder the user names; ask the director>, merged early for the
+   .rbxmx in studio/anim/out/Shop (the user named it), merged early for the
    user's upload once their import check passes; dimmed unbought entries in DANCE and the emote
    wheel opening SHOP.
 4. Gifting (28): GIFT beside BUY, and the 6b menu's SEND chip (agree the menu hook with
