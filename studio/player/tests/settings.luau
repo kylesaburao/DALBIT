@@ -140,7 +140,7 @@ end)
 -- beside it, on the tests' own copy of the dance HUD's sizes (Kit.ClubLife.Client) and the edge discs' order
 -- (Kit.Display.EdgeButtons).
 local P = { ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16 }
-local EDGE = "Staff,Emote,Settings,Photo"
+local EDGE = "Settings,Dance,Staff,Emote,Photo"
 -- screens: width, height and the topbar's inset (landscape phones and tablets, desktops)
 local SCREENS = { { 667, 375, 58 }, { 640, 360, 58 }, { 844, 390, 58 }, { 1024, 768, 58 }, { 1920, 1080, 58 },
 	{ 1366, 768, 36 } }
