@@ -3,11 +3,11 @@
 -- the shared clock, workspace:GetServerTimeNow(). Values come from ReplicatedStorage.DalbitLifts.Config (Kit.Lifts)
 -- and the HUD's look from ReplicatedStorage.DalbitDisplay (Kit.Display).
 --
--- Doors. Every leaf tagged LeafTag slides LiftSlide times the fraction its car's doors are open: a landing leaf (with
--- LiftFloor) only while its car stands at that floor, from the CFrame it was first seen at (the server never moves
--- it); a car leaf from its Cab's CFrame times LiftShut. Linear in time, as the dispatch reckons a reopening door.
--- Client-side CFrames only, so nothing replicates; a leaf streamed out and in again is a fresh, shut copy and is
--- picked up by its tag.
+-- Doors. Every leaf and seam strip tagged LeafTag slides LiftSlide times the fraction its car's doors are open: a
+-- landing's (with LiftFloor) only while its car stands at that floor, from the CFrame it was first seen at (the
+-- server never moves it); a car's from its Cab's CFrame times LiftShut. Linear in time, as the dispatch reckons a
+-- reopening door. Client-side CFrames only, so nothing replicates; a leaf streamed out and in again is a fresh, shut
+-- copy and is picked up by its tag.
 -- Displays. Every display tagged DisplayTag (over each landing door and in each car) shows its car's floor (during a
 -- ride the number runs from the start floor's to the destination's, by the floors' numbers: G counts as GroundN and
 -- shows G), its direction arrow (Kit.Display's dot-drawn arrow, marching the way the car goes while it rides), and
