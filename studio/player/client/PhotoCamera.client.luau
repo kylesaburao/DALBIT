@@ -21,13 +21,14 @@
 -- The wheel, or the overlay's minus and plus, steps the FieldOfView by FovStep; Slower and Faster, or the overlay's
 -- keys, step the speed by SpeedStep. No collision.
 -- The UI, in the house UI kit's look (Kit.Display, its LabelFont for every text). The PHOTO disc on the right edge, its
--- place among the discs this player has from ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen or
--- the staff attribute changes; hidden while photo mode is on. While on, one overlay at Faint: a black glass bar at the
--- top middle (EXIT, SPEED and FOV with their minus and plus keys), the keyboard's or the touch screen's hint under
--- it, and on touch UP over DOWN at the bottom right. A tap on empty screen (moving under TapSlop, within TapTime)
--- shows or hides it; the mouse pointer shows only with it. Sizes are px at ReferenceHeight under a UIScale of the
--- HUD scale (the viewport's height over ReferenceHeight, clamped to MinScale..MaxScale); the bar with its hint and
--- the UP and DOWN pair are each a CanvasGroup at Faint.
+-- place among the discs this player has from ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen or the
+-- staff attribute changes; hidden while photo mode is on; while the player is in a lift car (LiftAttribute set) it
+-- stays in place dimmed, label and ring at DisabledTransparency, and takes no press until they leave the car. While photo
+-- mode is on, one overlay at Faint: a black glass bar at the top middle (EXIT, SPEED and FOV with their minus and plus keys), the
+-- keyboard's or the touch screen's hint under it, and on touch UP over DOWN at the bottom right. A tap on empty screen
+-- (moving under TapSlop, within TapTime) shows or hides it; the mouse pointer shows only with it. Sizes are px at
+-- ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped to
+-- MinScale..MaxScale); the bar with its hint and the UP and DOWN pair are each a CanvasGroup at Faint.
 -- Values: ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode); the look: ReplicatedStorage.DalbitDisplay.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.PhotoCamera. Mirror of
 -- studio/player/client/PhotoCamera.client.luau in the project folder.
@@ -168,8 +169,21 @@ do
 	c.CornerRadius = UDim.new(0.5, 0)
 	c.Parent = disc
 end
-stroke(disc, look("Ring"), look("RingTransparency"))
+local discRing = stroke(disc, look("Ring"), look("RingTransparency"))
 disc.Parent = gui
+
+-- the disc dimmed and unresponsive in a lift car, at rest elsewhere
+local function dim()
+	local label, ring, responds = PhotoRules.disc(
+		player:GetAttribute(LIFT) ~= nil,
+		LED_DIM,
+		look("RingTransparency"),
+		cfg("DisabledTransparency")
+	)
+	disc.TextTransparency, discRing.Transparency = label, ring
+	disc.Interactable = responds
+end
+dim()
 
 -- the overlay: its pieces each a CanvasGroup at Faint, sized to its content (a group renders to a texture, so a
 -- small one stays crisp)
@@ -606,6 +620,7 @@ player:GetAttributeChangedSignal(LIFT):Connect(function()
 	if player:GetAttribute(LIFT) ~= nil then
 		leave(true)
 	end
+	dim()
 end)
 local function watchCharacter(character: Model)
 	leave(true)

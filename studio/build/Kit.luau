@@ -5228,9 +5228,11 @@ Kit.PhotoMode = {
 	StepWidth = 36,             -- a minus or plus key: square at ChipHeight
 	FlyWidth = 64,              -- UP and DOWN, each ChipHeight tall
 }
--- shared with the dance HUD (Kit.ClubLife.Client), one source: the HUD scale, the discs' spacing, the chips and text
+-- shared with the dance HUD (Kit.ClubLife.Client), one source: the HUD scale, the discs' spacing, the chips and text,
+-- and DisabledTransparency, the house HUDs' disabled control (the PHOTO disc's label and ring while the player is in a
+-- lift car, dimmer than at rest)
 for _, name in { "DisplayOrder", "ReferenceHeight", "MinScale", "MaxScale", "ScreenMargin", "ButtonSize", "ButtonGap",
-	"RowGap", "ChipHeight", "ChipTextSize", "LabelTextSize" } do
+	"RowGap", "ChipHeight", "ChipTextSize", "LabelTextSize", "DisabledTransparency" } do
 	Kit.PhotoMode[name] = Kit.ClubLife.Client[name]
 end
 Kit.PhotoMode.StaffAttribute = Kit.Atmosphere.Staff.attribute -- true on staff, who have the STAFF disc on the edge
