@@ -16,16 +16,36 @@
 --   HouseRules.greetSpot(plan, host, gap) -- where an arriving party stops for the host's bow, and the way its rows
 --       step: midway between the core door's middle (CORE_DOOR, in the core's south face) and the host's post (host),
 --       gap south of that face, rows stepping on south, away from the core
---   HouseRules.lobbySpots(plan, gap, perRow, keepOut, liftSpots, clearance) -- the places leaving parties gather on
---       before they call a lift: rows across the lift lobby's middle, gap apart, the first gap in from its north end
---       (away from the door it is entered by) and clearance clear of the console against that end (LOBBY_CONSOLE_D
---       deep), whichever is further, each next gap further south, the last gap clear of its south end. The
---       columns (at most perRow, gap apart, centred) lie in the lobby's clear band: across the lobby, clearance in from
---       the innermost of liftSpots (plan points where riders stand at the lift doors, Lifts.front's) on each side of its
---       middle. A spot within gap of keepOut (a plan rect { x0, y0, x1, y1 }: the spawn pad; nil for none) is left out.
---       North first.
---   HouseRules.takeFree(n, count, free) -- n of the indices 1..count: the free ones (free(i) true) in order, and with too
---       few free, the rest round again from 1 (shared)
+--   HouseRules.liftHall(plan, key, kit, doors, at, lobbyPieces) -- the lift hall on floor key (a Kit.Lifts.Floors key)
+--       as lobbySpots reads it, from what the build lays out there: rect, plan.LOBBY inside its cladding
+--       (kit.LiftHall.CLAD_D); doors (Lifts.doors) and at (Lifts.at); panels, the signs on the door walls no body
+--       stands in front of (LiftBuild.landing's): each bank's call panel centred on its wall between the bank's first
+--       two doors, kit.Lifts.CallPanel.w wide, and the directory board (kit.Lifts.Directory) on the wall between its
+--       bank's doors Between and the next, between their architraves (kit.Detail.LIFT_FRAME_W and Margin in); pieces, the rects
+--       of lobbyPieces(layout) (Circulation.lobbyPieces) for the layout kit.LiftHall.Console names for the floor (none
+--       without one), on kit.Lifts.MAIN the spawn pad (plan.LOBBY_SPAWN, kit.Detail.SPAWN square), and on every floor the
+--       staff teleport's landing (kit.Lifts.Teleport, a point); lane, the span of the core door the hall is entered by
+--       (plan.CORE_DOOR)
+--   HouseRules.lobbySpots(hall, cfg) -- a lift hall's waiting spots, from its built geometry: { [door index] = {
+--       toward (the door's middle on its face), spots = { { at, toward } } } }, per lift door (hall.doors' order:
+--       Lifts.doors', so door i is car i's), nearest the door's middle first. Each door is flanked (the user's choice,
+--       brief 24 item 8): two spots a step back from its wall (cfg.Back, or a piece's depth plus cfg.Clear when deeper:
+--       the deepest piece standing against that wall between its outermost doors, a bench on a pier), their centres on
+--       its opening's jamb lines, both facing the
+--       opening's middle, so the riders' lane between the two waiters is the opening less a body. A jamb's spot whose
+--       body (cfg.Body each side) would stand in front of a sign on its wall (hall.panels: a call panel, the directory
+--       board; { axis, face, inward, a0, a1 }, as a door) moves toward the door's middle just clear of it (that door's
+--       lane narrows), never past the middle. A spot within cfg.Clear of the hall's end walls or of a piece standing in
+--       it (hall.pieces: plan rects) is left out, its door keeping the other; none on a wall whose row would stand in
+--       the hall's middle walking line (hall.lane: the span across the hall its entry door takes, { u0, u1 } along the
+--       doors' normal).
+--       hall: { rect (the hall inside its walls' faces, a plan rect), doors (Lifts.doors), at (Lifts.at), lane, pieces,
+--       panels }; cfg: Kit.Npc.Waiting.
+--   HouseRules.waitSpots(byDoor, door, n, from, free) -- where a waiting party of n stands: n { door, k } picks of
+--       byDoor (lobbySpots'), together. Round door (an index: its assigned car's), else round the door with room for
+--       all n (free(door, k) true) nearest from (a plan point: the party; nil for any), else the one with the most
+--       room: that door's free spots in order, then the free spots of the others by their distance from it; with
+--       too few free, the rest round again from the nearest (shared)
 --   HouseRules.regroupSpot(plan, gap)  -- where a party leaving ECLIPSE gathers, and the way its rows step: inside the
 --       club's flush door (CLUB_DOOR, in the bar-lounge wall at INT_X), gap into the vestibule, rows stepping on east
 --   HouseRules.area(zone, y, cfg)      -- the service area of a table in zone whose centre is at plan y: cfg.Areas splits
@@ -136,49 +156,192 @@ function HouseRules.greetSpot(plan, host: { number }, gap: number): ({ number },
 	return { (door + host[1]) / 2, plan.CORE[2] - gap }, { 0, -1 }
 end
 
-function HouseRules.lobbySpots(plan, gap: number, perRow: number, keepOut: { number }?, liftSpots: { { number } },
-	clearance: number): { { number } }
-	local l = plan.LOBBY
-	local mid = (l[1] + l[3]) / 2
-	local lo, hi = l[1], l[3]
-	for _, p in liftSpots do
-		if p[1] < mid then
-			lo = math.max(lo, p[1] + clearance)
-		else
-			hi = math.min(hi, p[1] - clearance)
+function HouseRules.liftHall(plan, key: string, kit, doors: { any }, at, lobbyPieces)
+	local l, clad = plan.LOBBY, kit.LiftHall.CLAD_D
+	local panels = {}
+	for b in kit.Lifts.Banks do
+		local d1, d2 = doors[(b - 1) * plan.LIFTS_PER_BANK + 1], doors[(b - 1) * plan.LIFTS_PER_BANK + 2]
+		local mid, half = (d1.a1 + d2.a0) / 2, kit.Lifts.CallPanel.w / 2
+		table.insert(panels, { axis = d1.axis, face = d1.face, inward = d1.inward, a0 = mid - half, a1 = mid + half })
+	end
+	-- the directory board (LiftBuild's directory), on every landing: between the architraves of its bank's doors
+	-- Between and the next
+	local dr = kit.Lifts.Directory
+	local first = (dr.Bank - 1) * plan.LIFTS_PER_BANK + dr.Between
+	local a, b, gap = doors[first], doors[first + 1], kit.Detail.LIFT_FRAME_W + dr.Margin
+	table.insert(panels, { axis = a.axis, face = a.face, inward = a.inward, a0 = a.a1 + gap, a1 = b.a0 - gap })
+	local pieces = {}
+	local layout = kit.LiftHall.Console[key]
+	if layout then
+		for _, piece in lobbyPieces(layout) do
+			table.insert(pieces, piece.rect)
 		end
 	end
-	local out = {}
-	if hi < lo then
-		return out
+	if key == kit.Lifts.MAIN then
+		local s, half = plan.LOBBY_SPAWN, kit.Detail.SPAWN / 2
+		table.insert(pieces, { s[1] - half, s[2] - half, s[1] + half, s[2] + half })
 	end
-	local cols = math.min(perRow, math.floor((hi - lo) / gap) + 1)
-	local centre = (lo + hi) / 2
-	local y = l[4] - math.max(gap, plan.LOBBY_CONSOLE_D + clearance)
-	while y >= l[2] + gap do
-		for col = 0, cols - 1 do
-			local x = centre + (col - (cols - 1) / 2) * gap
-			local near = keepOut ~= nil and x > keepOut[1] - gap and x < keepOut[3] + gap and y > keepOut[2] - gap
-				and y < keepOut[4] + gap
-			if not near then
-				table.insert(out, { x, y })
+	-- the staff teleport's landing, the same plan point on every floor: a player set down there meets no waiting body
+	local t = kit.Lifts.Teleport
+	table.insert(pieces, { t.x, t.y, t.x, t.y })
+	return {
+		rect = { l[1] + clad, l[2] + clad, l[3] - clad, l[4] - clad },
+		doors = doors,
+		at = at,
+		lane = plan.CORE_DOOR,
+		pieces = pieces,
+		panels = panels,
+	}
+end
+
+local function dist(p: { number }, q: { number }): number
+	return math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2)
+end
+
+-- whether two doors (or a door and a panel) stand in the same wall
+local function sameWall(a, b): boolean
+	return a.axis == b.axis and a.face == b.face and a.inward == b.inward
+end
+
+function HouseRules.lobbySpots(hall, cfg): { { toward: { number }, spots: { { at: { number }, toward: { number } } } } }
+	local r, at = hall.rect, hall.at
+	local out = {}
+	for i, d in hall.doors do
+		local toward = at(d, d.face, d.mid)
+		out[i] = { toward = toward, spots = {} }
+		-- the row's step back: cfg.Back, or further where a piece stands against this wall between its outermost doors
+		-- (a bench on a pier): the deepest such piece's depth plus Clear
+		local first, last = math.huge, -math.huge
+		for _, e in hall.doors do
+			if sameWall(e, d) then
+				first, last = math.min(first, e.a0), math.max(last, e.a1)
 			end
 		end
-		y -= gap
+		local back = cfg.Back
+		for _, q in hall.pieces do
+			local qu0, qv0 = table.unpack(at(d, q[1], q[2]))
+			local qu1, qv1 = table.unpack(at(d, q[3], q[4]))
+			local near = math.min((qu0 - d.face) * d.inward, (qu1 - d.face) * d.inward)
+			local far = math.max((qu0 - d.face) * d.inward, (qu1 - d.face) * d.inward)
+			if near >= 0 and near < cfg.Clear and math.max(qv0, qv1) > first and math.min(qv0, qv1) < last then
+				back = math.max(back, far + cfg.Clear)
+			end
+		end
+		local u = d.face + d.inward * back
+		-- the hall along the door's wall (v), its ends cfg.Clear in
+		local v0, v1 = if d.axis == "y" then r[1] else r[2], if d.axis == "y" then r[3] else r[4]
+		if u > hall.lane[1] and u < hall.lane[2] then
+			continue
+		end
+		-- each jamb's spot, moved toward the door's middle until its body (cfg.Body each side) is clear of every sign's
+		-- span on this wall; none past the middle
+		local candidates = {}
+		for _, side in { { v = d.a0, dir = 1 }, { v = d.a1, dir = -1 } } do
+			local v = side.v
+			local moved = true
+			while moved do
+				moved = false
+				for _, panel in hall.panels do
+					if sameWall(panel, d) and v + cfg.Body > panel.a0 and v - cfg.Body < panel.a1 then
+						v = if side.dir > 0 then panel.a1 + cfg.Body else panel.a0 - cfg.Body
+						moved = true
+					end
+				end
+			end
+			if (v - d.mid) * side.dir <= 0 then
+				table.insert(candidates, v)
+			end
+		end
+		for _, v in candidates do
+			local ok = v >= v0 + cfg.Clear and v <= v1 - cfg.Clear
+			for _, q in hall.pieces do
+				-- the piece's corners as (u, v): at swaps or keeps a plan point's two coordinates, its own inverse
+				local qu0, qv0 = table.unpack(at(d, q[1], q[2]))
+				local qu1, qv1 = table.unpack(at(d, q[3], q[4]))
+				local du = math.max(math.min(qu0, qu1) - u, 0, u - math.max(qu0, qu1))
+				local dv = math.max(math.min(qv0, qv1) - v, 0, v - math.max(qv0, qv1))
+				ok = ok and math.sqrt(du * du + dv * dv) >= cfg.Clear
+			end
+			if ok then
+				table.insert(out[i].spots, { at = at(d, u, v), toward = toward, off = math.abs(v - d.mid), v = v })
+			end
+		end
+		-- nearest the door's middle first (a jamb moved off a sign), the lower along the wall on a tie
+		table.sort(out[i].spots, function(a, b)
+			if a.off ~= b.off then
+				return a.off < b.off
+			end
+			return a.v < b.v
+		end)
+		for _, sp in out[i].spots do
+			sp.off, sp.v = nil, nil
+		end
 	end
 	return out
 end
 
-function HouseRules.takeFree(n: number, count: number, free: (number) -> boolean): { number }
+function HouseRules.waitSpots(byDoor, door: number?, n: number, from: { number }?,
+	free: (number, number) -> boolean): { { door: number, k: number } }
+	local function room(i: number): number
+		local c = 0
+		for k in byDoor[i].spots do
+			if free(i, k) then
+				c += 1
+			end
+		end
+		return c
+	end
+	local function near(i: number): number
+		return if from then dist(byDoor[i].toward, from) else 0
+	end
+	local home = door
+	if home == nil then
+		local bestRoom, bestNear = -1, math.huge
+		for i in byDoor do
+			local c, d = math.min(room(i), n), near(i)
+			if c > bestRoom or (c == bestRoom and d < bestNear) then
+				home, bestRoom, bestNear = i, c, d
+			end
+		end
+	end
+	if home == nil then
+		return {}
+	end
+	-- every spot: the home door's in order, then the others by their distance from the home door's middle
+	local order = {}
+	for k in byDoor[home].spots do
+		table.insert(order, { door = home, k = k })
+	end
+	local others = {}
+	local doorAt = byDoor[home].toward
+	for i, d in byDoor do
+		if i ~= home then
+			for k, s in d.spots do
+				table.insert(others, { door = i, k = k, d = dist(s.at, doorAt) })
+			end
+		end
+	end
+	table.sort(others, function(a, b)
+		if a.d ~= b.d then
+			return a.d < b.d
+		end
+		if a.door ~= b.door then
+			return a.door < b.door
+		end
+		return a.k < b.k
+	end)
+	for _, o in others do
+		table.insert(order, { door = o.door, k = o.k })
+	end
 	local out = {}
-	for i = 1, count do
-		if #out < n and free(i) then
-			table.insert(out, i)
+	for _, o in order do
+		if #out < n and free(o.door, o.k) then
+			table.insert(out, o)
 		end
 	end
 	local shared = 0
-	while #out < n and count > 0 do
-		table.insert(out, shared % count + 1)
+	while #out < n and #order > 0 do
+		table.insert(out, order[shared % #order + 1])
 		shared += 1
 	end
 	return out

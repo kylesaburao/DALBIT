@@ -30,3 +30,10 @@ user asks the director to stop, or before the session ends or compacts.
 - Procedures by topic (Rojo, the place, reviews, compaction, pause): [`ops/README.md`](ops/README.md).
 - Earlier live states, the 2026-10-29 pause, the phase-by-phase log and past
   reviews: [`DIRECTOR-HANDOFF-history.md`](DIRECTOR-HANDOFF-history.md).
+
+## Publish (2026-10-31)
+
+The user published MOONLIGHT with main at d20c6985 synced. That includes 6b1, item 22's table detail, A5's
+settings, the seat batch (brief 22 items 27-29, 32), briefs 24, 26 (items 1-8), 27 and 28, and the
+seal, byeongpung and joints turns. Not in it: brief 26 items 9-11, brief 22 items 30-31 and 33,
+briefs 29 and 30, 6b2, 6c1.
