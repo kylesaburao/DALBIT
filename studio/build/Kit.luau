@@ -5473,6 +5473,12 @@ function LH.moon(a0, a1)
 	assert(r > 0, "Kit.LiftHall.moon: no room for the moon on the end wall")
 	return (a0 + a1) / 2, (lo + hi) / 2, r
 end
+-- the Circulation.lobbyPieces layout each floor's lobby is fitted with (its Circulation.lobby level), by Kit.Lifts
+-- key: the hanji panel spans that layout's console. A floor with no entry has no fittings (181, the Sky Garden's
+-- lobby): its panel takes the CONSOLE_LOWER layout's console width, centred in the back wall's longest stretch
+-- clear of the fire door (Core.floor)
+LH.CONSOLE_LOWER = "lower"
+LH.Console = { [Kit.Lifts.STREET] = LH.CONSOLE_LOWER, [Kit.Lifts.LOWER] = LH.CONSOLE_LOWER, [Kit.Lifts.MAIN] = "main" }
 -- the floors (Kit.Lifts.Floors keys) whose end wall shows the moon; the others keep the plain backlit hanji panel
 -- (the user, brief 15 item 28: G's concourse already has its moon)
 LH.MoonFloors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN, Kit.Lifts.GARDEN }

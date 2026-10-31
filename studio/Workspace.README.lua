@@ -171,7 +171,11 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   black backing. A walnut slat ceiling of deep battens
                   along the hall, four of its slots glowing (Glow) with
                   the hall's fill. On the end wall over the console a
-                  walnut-framed backlit hanji panel, and on the
+                  walnut-framed backlit hanji panel (Kit.LiftHall.Console
+                  names each floor's lobby layout; 181, with no
+                  fittings, has it at the lower console's width in the
+                  back wall's longest stretch clear of the fire door),
+                  and on the
                   MoonFloors (150, 151, 181; G's concourse has its own
                   moon) a lit moon disc in a walnut ring above the floor
                   number. Lit dramatic and dim (brief 13 items 23, 24):

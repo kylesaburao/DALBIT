@@ -300,19 +300,38 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
 	end
 	local before = #hall:GetChildren()
 	cladWall(hall, "x", ly0, 1, a0, a1, zFloor, zTop, southHoles, true)
-	-- the back wall: the fire door when it opens here (the main floor's layout, Circulation.lobbyPieces "main"), and
-	-- the hanji panel over the console's span, from the console's top to the ceiling (the cladding runs on behind
-	-- the console under it) line
-	local level = f.face == "lobby" and "main" or "lower"
-	local console
-	for _, piece in Circulation.lobbyPieces(level) do
-		if piece.name == "console" then
-			console = piece.rect
+	-- the back wall: the fire door when it opens here, and the hanji panel from PANEL_Z0 to the ceiling (the cladding
+	-- runs on under it, behind any console): over the console's span where the floor's lobby has one (Circulation's
+	-- layout named in Kit.LiftHall.Console), else as wide as the lower layout's console, centred in the longest
+	-- stretch of the back wall clear of the fire door
+	local function consoleOf(level)
+		for _, piece in Circulation.lobbyPieces(level) do
+			if piece.name == "console" then
+				return piece.rect
+			end
 		end
+		error("Core: Circulation.lobbyPieces(" .. level .. ") has no console")
 	end
-	local backHoles = { { console[1] - R, zFloor + D.CONSOLE_Z, console[3] + R, zTop } }
-	if f.face == "lobby" then
-		table.insert(backHoles, { f[1] - R, zFloor, f[2] + R, zFloor + Plan.DOOR_H + R })
+	local fireHole = f.face == "lobby" and { f[1] - R, zFloor, f[2] + R, zFloor + Plan.DOOR_H + R } or nil
+	local p0, p1
+	local layout = LH.Console[key]
+	if layout then
+		local r = consoleOf(layout)
+		p0, p1 = r[1], r[3]
+	else
+		local r = consoleOf(LH.CONSOLE_LOWER)
+		local width = r[3] - r[1]
+		local best = { a0, a1 }
+		if fireHole then
+			best = (fireHole[1] - a0 >= a1 - fireHole[3]) and { a0, fireHole[1] } or { fireHole[3], a1 }
+		end
+		assert(best[2] - best[1] >= width + 2 * R, "Core: no stretch of the back wall takes the hanji panel")
+		local mid = (best[1] + best[2]) / 2
+		p0, p1 = mid - width / 2, mid + width / 2
+	end
+	local backHoles = { { p0 - R, zFloor + LH.PANEL_Z0, p1 + R, zTop } }
+	if fireHole then
+		table.insert(backHoles, fireHole)
 	end
 	cladWall(hall, "x", ly1, -1, a0, a1, zFloor, zTop, backHoles)
 	lock(table.move(hall:GetChildren(), before + 1, #hall:GetChildren(), 1, {}))
@@ -320,7 +339,7 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
 	local slats = slatCeiling(hall, { a0, ly0 + LH.CLAD_D, a1, ly1 - LH.CLAD_D }, zCeil)
 	lock(slats)
 	-- the moon on the MoonFloors
-	lock(hanjiPanel(hall, console[1], console[3], ly1, -1, zFloor, table.find(LH.MoonFloors, key) ~= nil))
+	lock(hanjiPanel(hall, p0, p1, ly1, -1, zFloor, table.find(LH.MoonFloors, key) ~= nil))
 	for _, p in locked do
 		Kit.structural(p)
 	end
