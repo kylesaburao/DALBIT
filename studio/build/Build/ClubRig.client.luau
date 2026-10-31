@@ -424,8 +424,10 @@ RunService.RenderStepped:Connect(function(dt)
 	-- it answers RaveRig, the heads' levels (but their flashes), their lenses and beams, and the pars' come from the bus,
 	-- each head and par white where the bus says so, else the room's colour;
 	local cones = looping and raveBus and raveBus.active and raveBus or nil
-	-- with them the heads aim where RaveRig aims them at its speed, their cones open as it says; with reduce motion
-	-- they move at most the CalmSpeed of their speeds
+	-- with them the heads aim where RaveRig aims them at its speed, their cones open as it says; through a special
+	-- moment and its ease (ClubRave.moment) they ease toward the aim over the bus's ease time, the aim the bus's blend of
+	-- the way from this script's own scan target to the bus's; with reduce motion they move at most the CalmSpeed of
+	-- their speeds
 	local calmCap = calm and life and life:GetAttribute("RaveCone_CalmSpeed") or nil
 	-- ---- rave hook (end) ----
 	local holdDrops, holdPeaks = false, false
@@ -531,6 +533,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local speed = steady and 1 or speedMin + (1 - speedMin) * move
 	local spread = spreadMin + (1 - spreadMin) * energy
 	local ease = 1 - math.exp(-dt / headEase)
+	if cones and cones.ease then ease = 1 - math.exp(-dt / cones.ease) end -- rave hook
 	table.clear(parts)
 	table.clear(frames)
 	local headFlash = headFlash * raveBoost -- rave hook
@@ -545,7 +548,7 @@ RunService.RenderStepped:Connect(function(dt)
 			local vip = e.vipLo and t % vipPeriod < vipPeriod / 2
 			e.floorY = (vip and e.vipLo.Y or pitMin.Y) + beamClear
 			local target = vip and scan(e.vipLo, e.vipHi, t, phase, spread) or scan(pitMin, pitMax, t, phase, spread)
-			if cones and cones.aim[e.index] then target, vip, e.floorY = cones.aim[e.index], false, pitMin.Y + beamClear end -- rave hook
+			if cones and cones.aim[e.index] then target, vip, e.floorY = target:Lerp(cones.aim[e.index], cones.blend or 1), false, pitMin.Y + beamClear end -- rave hook
 			-- a pit target beyond the light's Range comes in along the floor toward the point under the head,
 			-- so its pool always lands (a VIP target is in reach by its box)
 			local reach = target - e.origin

@@ -6112,6 +6112,31 @@ Kit.ClubLife.Rave = {
 		SlamBeats = 1,
 		RampCurve = 2,
 		DjAccentBeats = 2,
+		-- the special moments (brief 18 item 51, the user: "under special circumstances, the cones do coordinate like
+		-- very fast sweeping drawing a circle"; ClubRave.moments): the only time the cones aim together. One starts on
+		-- each peak drop of a track's cue map and, at Event, on any other drop with chance MomentEventChance (drawn
+		-- from the drop's time, so every client agrees); none under reduce motion. Each runs one of MomentShapes,
+		-- never the last moment's: circle (every head tilts out to its own bearing on a ring MomentRing of the pit's
+		-- half out, the set spinning a lap each MomentLapBeats), fan (each head sweeps the pit's length and back, one
+		-- after another across it, a there and back each MomentLapBeats) or eight (a figure eight through the pit's
+		-- middle each MomentLapBeats, the heads strung MomentChain of a lap along it). It lasts MomentPhrases phrases,
+		-- every cone on at MomentBase (a share of full) and pulsing to the flash peak (ClubRave.conePeak) every
+		-- MomentPulse beats (doubled until a pulse lasts 1 / FLASH_MAX_RATE); then each head eases back into ClubRig's
+		-- own scan over MomentEaseBeats, its aim blended from the shape's to ClubRig's. Through a moment and its ease
+		-- the heads ease toward their aims over MomentEase seconds (ClubRig's HEAD_EASE lags a fast lap) at MomentSpeed
+		-- of their pan and tilt speed caps (below). MomentForce: a player attribute that, set to a shape's name on a
+		-- client, starts that moment there (a look in the test place)
+		MomentPhrases = 1,
+		MomentEaseBeats = 2 * Kit.Detail.WASH_BEATS,   -- two bars
+		MomentEventChance = 0.25,   -- about one extra moment a track at Event (four or so plain drops a track)
+		MomentShapes = "circle,fan,eight",
+		MomentLapBeats = 2,         -- "very fast": a lap every two beats
+		MomentRing = 1.25,          -- past the halo's outer heads, so each turns all the way round
+		MomentChain = 0.25,
+		MomentBase = 0.6,
+		MomentPulse = 1,
+		MomentEase = 0.05,
+		MomentForce = "RaveMoment",
 		-- each level: Looks in turn, one each LookBars bars (whole phrases, so the lasers' look periods are whole cone
 		-- periods); flashes on a grid of Step beats, each snapping on to Peak (by the track's energy) and fading to the
 		-- Glow over Decay beats (within the beat); Density of the groups a stab fires; at most Cap of the cones
@@ -6368,6 +6393,21 @@ do
 		end
 		assert(distinct > R.LooksAtOnce, where .. ".Looks: none left besides the lasers'")
 	end
+	-- the moments' speed cap: a share of the heads' pan cap over a lap's turn at the fastest beat the rave counts (one
+	-- a 1 / FLASH_MAX_RATE), times MOMENT_HEADROOM, as a head off the ring's middle turns faster than the lap on its
+	-- near side (up to about twice, the ring at MomentRing past the halo's outer heads)
+	local MOMENT_HEADROOM = 2.5
+	CN.MomentSpeed = MOMENT_HEADROOM * 360 * D.FLASH_MAX_RATE / CN.MomentLapBeats / D.HEAD_PAN_SPEED
+	C.RaveCone_MomentSpeed = CN.MomentSpeed
+	assert(CN.MomentSpeed > 1, "Kit.ClubLife.Rave.Cones.MomentSpeed: the heads' own caps already turn a lap")
+	assert(CN.MomentPhrases >= 1 and CN.MomentPhrases % 1 == 0 and CN.MomentEaseBeats > 0 and CN.MomentEase > 0
+		and CN.MomentEase < D.HEAD_EASE, "Kit.ClubLife.Rave.Cones: a moment not whole phrases, or no ease")
+	assert(CN.MomentEventChance >= 0 and CN.MomentEventChance < 1 / 2,
+		"Kit.ClubLife.Rave.Cones.MomentEventChance: not rare")
+	assert(CN.MomentRing > 1 and CN.MomentLapBeats > 0 and CN.MomentChain >= 0 and CN.MomentChain <= 1
+		and CN.MomentPulse >= 1, "Kit.ClubLife.Rave.Cones: the ring not past the pit's edge, or a lap, chain or pulse off")
+	assert(CN.MomentBase > CN.Glow and CN.MomentBase < CN.BreakPeak * math.min(CL.Club.Peak, CL.Rave.Peak, CL.Event.Peak),
+		"Kit.ClubLife.Rave.Cones.MomentBase: not between the glow and a break's flash")
 	-- the DJ front light's brightness, the Kit.Light entry's
 	C.RaveCone_DjBrightness = Kit.Light.DjFront.Brightness
 	-- the floods: the last this many heads by number (Club.halo numbers them after every ring's heads)
