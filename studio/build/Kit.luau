@@ -2747,14 +2747,6 @@ do
 	d.LIFT_FRAME_W = d.MULLION -- the brass architrave round each lift door: a mullion's face
 	d.LIFT_FRAME_D = 2 * d.RECESS -- its stand off the lobby wall (restrooms.md §4: about 0.3 proud)
 	d.CONSOLE_Z = Plan.COUNTER_Z -- the lobby console's top: a host desk's height
-	d.CONSOLE_VASE_W = 0.6             -- the console's celadon vase, square
-	d.CONSOLE_VASE_H = 1               -- its height
-	d.FLOWER_STEMS = 3                -- flower stems in the vase
-	d.FLOWER_STEM_L = 1.6             -- a stem's length out of the vase
-	d.FLOWER_STEM_T = 0.06            -- its diameter (a round stem)
-	d.FLOWER_LEAN = 15           -- degrees each stem leans from upright, fanned evenly round
-	d.FLOWER_BLOOM = 0.3              -- a white bloom on each stem's tip, square
-	d.LOBBY_PLANT_H = 2        -- the planters' clipped box shrub: its height over the soil, twice the soil's width
 	-- the stair (J3)
 	d.CAP_RAIL_W = 2 * d.GLASS_T -- the brass cap rail on every stair guard: twice the glass, so it reads as a rail and
 	                           -- overhangs each face by half a glass (a hand's grip)
@@ -2801,11 +2793,8 @@ Kit.Finish.Wc = Kit.Palette.Ceramic                 -- the WCs
 Kit.Finish.RestroomMirror = Kit.Palette.Water               -- the vanity mirror: opaque dark reflective glass
 Kit.Finish.MirrorGlow = Kit.Palette.Glow            -- its halo and the hidden sheet carrying its light
 Kit.Finish.RestroomAccessory = Kit.Palette.Stainless        -- towel cabinet, bin, soap dispensers
-Kit.Finish.LobbyBench = Kit.Palette.Walnut          -- the lobby benches
-Kit.Finish.LobbyConsole = Kit.Palette.Walnut        -- the lobby console
-Kit.Finish.FlowerStem = Kit.Palette.Foliage               -- the console's flower stems
-Kit.Finish.FlowerBloom = Kit.Palette.Ceramic              -- its white blooms (colour from plants: white flowers)
-Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the lobby planters' box, lip and soil
+Kit.Finish.LobbyBench = Kit.Palette.Walnut          -- the lower restrooms' powder bench
+Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the house's walnut planters' box, lip and soil
 Kit.Finish.PlanterLip = Kit.Palette.Brass
 Kit.Finish.PlanterSoil = Kit.Palette.Bark
 -- the lift door leaves, landing and car: dark graphite stainless, brushed (the user's, 2026-10-30)
@@ -5430,7 +5419,7 @@ Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brigh
 -- faint fill from a few glowing slots in the walnut slat ceiling keeps the floor walkable (Core.floor), the hall
 -- darkens the ambient as an interior zone (Kit.Atmosphere.Interiors LiftHall) and its floor is a polished pale stone
 -- (Kit.Finish.LiftHallFloor) that shows the pools. Tight warm spots, shadows on, pick out each lift door and the floor
--- in front of it (Core.floor, so every hall), and the floor number plate, the console's vase and the planters
+-- in front of it (Core.floor, so every hall), and the floor number plate, the console's moon jar and the planters
 -- (Circulation.lobby). The end wall's hanji panel and moon glow on their own lights; the exit sign and the call
 -- buttons glow on their own (Neon) and take no light. Each spot hangs from a hidden carrier under the ceiling slats
 -- inside a visible downlight disc (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry
@@ -5503,6 +5492,55 @@ Kit.Finish.LiftHallGlow = Kit.Palette.Glow           -- the glowing ceiling slot
 -- as the main floor's moon): brighter than the hanji round it, never white
 Kit.Finish.LiftHallMoon = { Kit.Palette.Glow[1], Kit.Palette.Oak[2] }
 -- ---- hall furniture (hall-furniture branch)
+-- The lobby's furniture (Circulation.lobby): walnut and stone in the walls' vocabulary. Each piece stands on its plan
+-- rect (Circulation.lobbyPieces, render_plan's) with its wall sides at the cladding's face (CLAD_D in from the wall)
+-- and its front where the rect puts it, so no face comes nearer the lift riders' spots (Lifts.front) than the plan's.
+-- the benches: an odd number of walnut slats on two walnut battens, each on a dark stone plinth kicked all round, so
+-- the seat floats on its shadow; the middle slat is the Seat, on the bench's centre line
+LH.BENCH_SLAT_GAP = Kit.Detail.SEAM_W        -- the dark gap between the slats: the house's panel seam
+LH.BENCH_PLINTH_W = Plan.LOBBY_BENCH_D / 2   -- a plinth's length along the bench: half its depth, so it reads as a
+                                             -- block under the seat, not a leg
+LH.BENCH_SET = Kit.Detail.KICK_D             -- the plinths' set-back from the seat's front and ends: the kick's
+LH.BENCH_BATTEN_H = Kit.Detail.LEDGE_T       -- a batten's height under the slats: a ledge board's thickness
+-- the console: the walls' walnut slats on a dark body between walnut end panels, on a dark stone kick, under a top in
+-- the floor's pale polished stone; as deep as the plan's less the cladding, its front on the plan's line (the riders'
+-- clearance); at least CONSOLE_MIN_D, below which its top reads as a shelf, not a piece of furniture
+LH.CONSOLE_D = Plan.LOBBY_CONSOLE_D - LH.CLAD_D
+LH.CONSOLE_MIN_D = 1
+assert(LH.CONSOLE_D >= LH.CONSOLE_MIN_D, "Kit.LiftHall: the cladding leaves the lobby console too shallow")
+-- the moon jar (dalhangari) on the console's middle, under the floor number and the end wall's moon: a pale glazed
+-- ball on a small foot ring, a short wide neck and a rolled lip; built of a ball and discs, as the stair's opal
+-- globes and the hall's celadon vases
+LH.JAR_D = LH.CONSOLE_D - 2 * Kit.Detail.SEAM_W -- the body across: the console's top less a seam each side, the
+                                                -- largest ball it holds
+LH.JAR_FOOT = 0.35                 -- the foot ring across, as a fraction of the body: a moon jar's small foot
+LH.JAR_FOOT_H = Kit.Detail.LEDGE_T / 2 -- the foot ring's height: half a ledge board, a low ring under the ball
+LH.JAR_MOUTH = 0.4                 -- the neck across, as a fraction of the body: a moon jar's wide mouth
+LH.JAR_NECK_H = Kit.Detail.LEDGE_T / 2 -- the neck's rise from where it meets the body: as low as the foot
+LH.JAR_LIP = Kit.Detail.COLLAR_D   -- the lip's roll proud of the neck: a collar's
+LH.JAR_LIP_H = 2 * LH.JAR_LIP      -- the lip's height: twice its roll, a round-looking bead
+Kit.Finish.LiftHallJar = Kit.Palette.Ceramic -- the moon jar: the house's white ceramic, a pale glaze
+Kit.Finish.LiftHallJarMouth = Kit.Palette.Hood -- the jar's mouth: the matte black of its dark inside
+-- the planters: the house's planter box (Fitout.planter) in walnut with a lip of the floor's pale stone, and in it a
+-- clump of bamboo: straight upright culms round a ring in the soil, each with leaf tufts down its upper part; all
+-- decor, so the planter's faces are the piece's only collision (none nearer a rider's spot)
+LH.BAMBOO = {
+	height = Plan.LIFT_DOOR_H - Kit.Detail.HWA_PLANTER_H + Kit.Detail.PLANTER_GRASS_DROP, -- from the soil to the door
+	                                                                                    -- heads' line, the tallest
+	vary = 0.3,                    -- a culm is up to this fraction shorter than the tallest: a clump, not a row
+	culms = 5,                     -- culms in the clump: a few, spread round
+	ring = 0.9,                    -- the culms' feet round a ring this fraction of the soil's half width out: the
+	                               -- soil's edge, so the culms stand clear of one another
+	trunk = Kit.Detail.SLAT_W / 3, -- a culm's section: a third of a wall slat, so the culms read finer than the slats
+	                               -- behind them
+	leaf = 0.7,                    -- a leaf tuft's cube
+	tufts = 3,                     -- tufts on a culm: one at its tip, the others down its length to alternate sides
+	tuftStep = 0.15,               -- the tufts this fraction of the culm's length apart
+	seed = 27,                     -- the clumps' random seed (a planter adds its piece index): brief 15 item 27
+}
+-- a culm: the wall slats' wood in the planting's green
+Kit.Finish.LiftHallBamboo = { Kit.Palette.Walnut[1], Kit.Palette.Foliage[2] }
+
 
 -- a spot's centre over the hall's floor: its carrier's top against the ceiling slats' underside
 LH.MOUNT_Z = Plan.LOBBY_H - LH.CEIL_D - Kit.Detail.CARRIER_T / 2
@@ -5532,7 +5570,7 @@ local function cone(width, dist)
 end
 local doorReach = LH.MOUNT_Z / math.cos(doorAxis) -- a door spot to its aim on the floor
 local signReach = math.sqrt(2) * LH.SIGN_SET -- the sign spot to the plate's middle, 45 degrees down
-local vaseReach = LH.MOUNT_Z - Kit.Detail.CONSOLE_Z -- the vase spot down to the console's top
+local vaseReach = LH.MOUNT_Z - Kit.Detail.CONSOLE_Z -- the vase spot down to the console's top, where the jar stands
 -- the fill (one in each glowing ceiling slot, Core.floor): the darkest floor value shared over the GLOW_SLOTS, as
 -- their pools overlap on the floor, so it never evens the floor out; Range 24, the tested reach for this ceiling,
 -- puts the floor (LOBBY_H down) well inside the falloff, where a Range of LOBBY_H leaves it black; shadows on, so
@@ -5550,13 +5588,13 @@ Kit.Light.LiftDoorSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brig
 -- stands out of the dim hall; Angle spans the plate's width (SIGN_W) at its middle; Range puts the middle at REACH
 Kit.Light.LiftSignSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = Kit.Light.LiftDoorSpot.Brightness,
 	Range = signReach / LH.REACH, Angle = cone(Kit.Detail.SIGN_W, signReach) }
--- the vase spot, straight down over the console's vase: the door spots' Brightness, an accent out of the dark; Angle spans
--- the console's depth (LOBBY_CONSOLE_D) at its top, so the vase, its flowers and a disc of the stone top are lit and
+-- the vase spot, straight down over the console's moon jar: the door spots' Brightness, an accent out of the dark; Angle
+-- spans the console's plan depth (LOBBY_CONSOLE_D) at its top, so the jar and a disc of the stone top are lit and
 -- the wall behind only grazed; Range puts the top at REACH of it
 Kit.Light.LiftVaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.LiftDoorSpot.Brightness,
 	Range = vaseReach / LH.REACH, Angle = cone(Plan.LOBBY_CONSOLE_D, vaseReach) }
 -- the planter spot, straight down over a planter: the door spots' Brightness, so the dark foliage reads; Angle
--- spans the planter (LOBBY_PLANTER) at its foot, so the shrub and the lip are lit and the floor round it stays dark;
+-- spans the planter (LOBBY_PLANTER) at its foot, so the bamboo and the lip are lit and the floor round it stays dark;
 -- Range puts the foot at REACH of it
 Kit.Light.LiftPlanterSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
 	Brightness = Kit.Light.LiftDoorSpot.Brightness, Range = LH.MOUNT_Z / LH.REACH,

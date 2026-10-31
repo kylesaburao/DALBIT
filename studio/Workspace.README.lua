@@ -154,9 +154,11 @@ Core door         South face on the entry axis (x = 68). West of the door
                   north toward the communal counter on the lower floor.
 Lift lobby        Graphite architraves round the lift doors (the call panels and
                   displays at them are LiftBuild's); two walnut benches
-                  facing across the lobby, a walnut console with a celadon vase of white
-                  flowers at its west end, clear of the floor number plate
-                  over its middle (5c3-31), a planter with a clipped shrub;
+                  facing across the lobby (slats on dark stone plinths),
+                  a walnut-slat console with a pale stone top and a white
+                  moon jar on its middle under the floor number, a walnut
+                  planter with a pale stone lip and bamboo in each back
+                  corner (one on the main floor);
                   on the south wall the directory, over the console
                   the floor number, by the fire stair door its plate and an
                   exit sign (section 15). Korean modern (brief 15 item
@@ -186,7 +188,8 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   tight warm spots, shadowed, each in a small glowing
                   downlight disc under the ceiling slats: one on each
                   lift door and the floor in front of it, one on the
-                  floor number, one on the vase and one on each planter.
+                  floor number, one on the moon jar and one on each
+                  planter.
                   The exit sign glows on its own (Neon), and LiftBuild's
                   call panels and displays are lit.
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
@@ -1233,8 +1236,8 @@ under the user's own pick of planters "along the hall and between rafts" (item
 8): between the rafts doesn't fit (every spot breaks a 6 aisle or the 12.00
 lanes beside the void), so the hall has the two head planters at the channels'
 heads (a small tree and ferns), the living wall over the coffee bar and the
-three celadon vase plinths, with lotus in the water. Each lift lobby has a
-clipped shrub in a planter (two below).
+three celadon vase plinths, with lotus in the water. Each lift lobby has
+bamboo in a planter (two below).
 
 
 11. HERO OBJECT: THE GRILL TABLE
