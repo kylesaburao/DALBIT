@@ -2659,8 +2659,19 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 a brass bezel, cool white dot-matrix digits for the car's
                 floor and its dotted arrow (marching while the car rides), the
                 floor's Korean and English names below. Each car has the
-                same display inside, over its doors. No calls from inside a
-                car: while a player's LiftCar attribute is set, their
+                same display inside, over its doors. Every landing also has
+                the hall's directory board (phase 5q, DECISIONS 5q-b4-4),
+                on the west bank's wall between its middle and north doors
+                (a wall bare of the call panel, the bench and the console):
+                the displays' black glass in a brass bezel with a lit
+                screen, 달빛 DALBIT over a row per live floor, the highest
+                first: its key in the LED digit face, its Korean and
+                English names and its venues (Kit.Venues, which the lobby's
+                own directory plate also reads; G and 181 are the place
+                themselves). The hall's own floor's row is lit (RingLit),
+                the others dimmer. Sizes in Kit.Lifts.Directory; built by
+                LiftBuild at server start, so no Building rebuild. No calls
+                from inside a car: while a player's LiftCar attribute is set, their
                 client turns the call panels' prompts (tagged LiftCall)
                 off, and the server ignores a call they trigger
                 (DECISIONS 5o-33).
