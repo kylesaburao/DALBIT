@@ -62,3 +62,14 @@ Stop and switch when the 6c brief arrives if this isn't finished; note where you
    club crowd, and ClubLife's own placement and movement rules govern there. Avoidance shrinks to
    not overlapping bodies. The manners switch on again at the club's exits. Other packed
    spots, like the lobby gathering rows and the bar queues, use the same crowd mode.
+
+6. Lift hall waiting (the user, 2026-10-31; capture docs/detail-captures/24-lift-hall-cluster.png:
+   "They should wait spread out in the hallway, rather than all clustering at the very end of the
+   hall - clustering at the end looks like a bug"). NPCs waiting for a passenger lift spread out
+   along the lift hall instead of all standing at the end wall under the moon panel. Each party
+   takes a free waiting spot along the hall, a step back from the lift doors and facing them,
+   with its members together, the spots spread over the hall's length and about 3 studs apart,
+   and none in front of the call panel or in the walking line down the middle. When a car
+   arrives, they walk to its doors (with item 5's manners). The spots come from the hall's
+   built geometry (Kit or the lift hall's plan), not hand-placed literals. Do this in every lift
+   hall (G, 150, 151 and the street halls).
