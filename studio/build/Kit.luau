@@ -5237,16 +5237,54 @@ Kit.Emotes = {
 	Priority = "Action",        -- the AnimationPriority a custom emote plays at: above the walk and idle
 	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
 	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
+	-- the dances: the groups whose anim entries are dances (ECLIPSE's tempo applies to them, and the player reports them
+	-- to the server), the Player attribute the DANCE disc's speed slider publishes (a number, the wheel's dances read
+	-- it too; its default is the slider's), and the dance that shows the glow sticks (a List anim key, ClubDance.sticks)
+	DanceGroups = "Dances,Hard,Club",
+	SpeedAttribute = "DanceSpeed",
+	SpeedDefault = Kit.ClubLife.Client.SliderDefault,
+	Sticks = "Glowsticks",
+	-- the tempo's inputs, on ReplicatedStorage.ClubLife: a track's bpm is the number attribute TempoPrefix .. key and its
+	-- cue map the string CueMapPrefix .. key (the cue map's first cue is the track's first downbeat)
+	TempoPrefix = "Tempo_",
+	CueMapPrefix = "CueMap_",
+	-- the DANCE disc lists its moves under a heading per move set, in this order (comma-joined, Kit.ClubLife.Moves'
+	-- keys; each heading is the key); a set's moves are the comma-joined attribute MovesPrefix .. key of ClubLife
+	HudSets = "Hard,Club,Arms",
+	MovesPrefix = "Moves",
+	-- the paired Jumpstyle (the List entry that has a pair): the picker dances the first half and, while nobody has
+	-- joined, shows a ProximityPrompt (named PairPromptName, on its HumanoidRootPart, ActionText and ObjectText) to
+	-- players within PairRange studs; a player who accepts (the server checks PairRange + PairSlack, for latency) is set
+	-- PairGap studs in front of the picker, facing them, and plays the partner half. The two start together on the
+	-- server's clock; the one who walks off (intended speed, MoveDirection times WalkSpeed, over StopSpeed), jumps or
+	-- stops leaves, and the other carries on alone with the prompt back
+	PairRange = 6,
+	PairSlack = 2,
+	PairGap = 3,
+	PairPromptName = "PairPrompt",
+	PairActionText = "JOIN",
+	PairObjectText = "JUMPSTYLE",
+	-- the RemoteEvents, children of ReplicatedStorage.DalbitPlayer.Emotes: Playing (client to server: the dance key now
+	-- playing or nil, and whether it is the pair), Start (server to client: whether to play the partner half, and the
+	-- server time the pair started), Solo (the pair ended and the player carries on alone, as the picker) and Stop
+	-- (the server ended the player's dance)
+	RemotePlaying = "Playing",
+	RemoteStart = "Start",
+	RemoteSolo = "Solo",
+	RemoteStop = "Stop",
 	-- the pages, in the hub's order: key and name. A page holds at most MaxSlices of the List
 	Groups = {
 		{ key = "Gestures", name = "Gestures" },
 		{ key = "Dances", name = "Dances" },
+		{ key = "Hard", name = "Hard" },
+		{ key = "Club", name = "Club" },
 		{ key = "Classic", name = "Classic" },
 	},
 	-- the slices, in order round the wheel from the top, clockwise, by page. anim: a Kit.Npc.Anim key (the 6a and 6e
 	-- animations, one source of their ids), loop: whether it plays until stopped (the once-off ones are Kit.Npc.Once's);
 	-- emote: one of Roblox's default emote names, whose Animation EmoteWheel takes from the character's Animate script
-	-- (the StringValue of that name; looped as loop says, as the anim ones). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
+	-- (the StringValue of that name; looped as loop says, as the anim ones); pair: on the one pair entry, the anim key of
+	-- the partner half (see PairRange). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
 	-- and Laugh, which the default laugh stands for) are not here. Names are short so they fit a phone's chip
 	List = {
 		{ group = "Gestures", name = "Toast", anim = "Toast", loop = false },
@@ -5263,6 +5301,18 @@ Kit.Emotes = {
 		{ group = "Dances", name = "Jump", anim = "Jump", loop = true },
 		{ group = "Dances", name = "Spin", anim = "Spin", loop = true },
 		{ group = "Dances", name = "Hands up", anim = "HandsUpWave", loop = true },
+		-- the hard dances (the club's hard tracks); the pair entry dances Jumpstyle, and its pair is the partner half
+		{ group = "Hard", name = "Hakken", anim = "Hakken", loop = true },
+		{ group = "Hard", name = "Jumpstyle", anim = "Jumpstyle", loop = true },
+		{ group = "Hard", name = "Jump pair", anim = "Jumpstyle", pair = "JumpstyleMirror", loop = true },
+		{ group = "Hard", name = "Run man", anim = "RunningMan", loop = true },
+		{ group = "Hard", name = "T-Step", anim = "TStep", loop = true },
+		{ group = "Hard", name = "Stomp", anim = "Stomp", loop = true },
+		-- the club dances (the club's club tracks)
+		{ group = "Club", name = "Jacking", anim = "Jacking", loop = true },
+		{ group = "Club", name = "Shapes", anim = "CuttingShapes", loop = true },
+		{ group = "Club", name = "Berlin", anim = "BerlinSway", loop = true },
+		{ group = "Club", name = "Sticks", anim = "Glowsticks", loop = true },
 		{ group = "Classic", name = "Dance", emote = "dance", loop = true },
 		{ group = "Classic", name = "Dance 2", emote = "dance2", loop = true },
 		{ group = "Classic", name = "Dance 3", emote = "dance3", loop = true },

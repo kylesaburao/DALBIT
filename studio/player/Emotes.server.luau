@@ -1,39 +1,214 @@
 -- The emote wheel's values for the clients (Kit.Emotes): ReplicatedStorage.DalbitPlayer.Emotes (a Configuration) carries
--- one attribute per Kit.Emotes number and string, and List and Groups as JSON. A List entry's anim key is resolved to its
--- id from Kit.Npc.Anim (an entry whose id is 0 or missing, not uploaded yet, is left out); EmoteWheel, the client
--- script, reads it.
+-- one attribute per Kit.Emotes number and string, and List and Groups as JSON. List is Kit.Emotes.List with
+-- each anim key resolved to its id from Kit.Npc.Anim, which holds the club's Kit.ClubLife.Anim ids too, one source (an
+-- entry whose id is 0 or missing, not uploaded yet, is left out: EmoteList); EmoteWheel and DanceHud, the client scripts,
+-- read it.
+-- Its RemoteEvents (Kit.Emotes.Remote*) keep the server's picture of the players' dances (DanceSession): the client
+-- reports the dance it plays (Playing), and the server
+--   puts the glow sticks in the hands of a player dancing Kit.Emotes.Sticks, for everyone to see (ClubDance.sticks,
+--   ServerScriptService.DalbitClub.ClubDance), until the dance ends;
+--   shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName on the picker's HumanoidRootPart, to players within PairRange)
+--   while a player dances the pair offered. A player who triggers it within PairRange + PairSlack is set PairGap in front
+--   of the picker, facing them; both are told (Start) to begin on the server's clock, the picker dancing the first half
+--   and the joiner the partner half. The player who moves (Humanoid.MoveDirection times WalkSpeed over StopSpeed), whose
+--   client reports no dance, dies or leaves, ends their dance (told Stop when it was the server's call); the other is told
+--   (Solo) to carry on alone and offers the pair again.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Emotes. Mirror of studio/player/Emotes.server.luau in
 -- the project folder.
 local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+local EmoteList = require(script.Parent:WaitForChild("EmoteList"))
+local DanceSession = require(script.Parent:WaitForChild("DanceSession"))
 local folder = ReplicatedStorage:WaitForChild("DalbitPlayer")
+local E = Kit.Emotes
 
 local old = folder:FindFirstChild("Emotes")
 if old then
 	old:Destroy()
 end
 
-local list = {}
-for _, entry in Kit.Emotes.List do
-	local slice = { group = entry.group, name = entry.name, loop = entry.loop, emote = entry.emote }
-	if entry.anim then
-		slice.id = Kit.Npc.Anim[entry.anim]
-	end
-	if entry.emote or (slice.id and slice.id ~= 0) then
-		table.insert(list, slice)
-	end
-end
-
 local config = Instance.new("Configuration")
 config.Name = "Emotes"
-for name, value in Kit.Emotes do
+for name, value in E do
 	if type(value) ~= "table" then
 		config:SetAttribute(name, value)
 	end
 end
-config:SetAttribute("List", HttpService:JSONEncode(list))
-config:SetAttribute("Groups", HttpService:JSONEncode(Kit.Emotes.Groups))
+config:SetAttribute("List", HttpService:JSONEncode(EmoteList.resolve(E, Kit.Npc.Anim)))
+config:SetAttribute("Groups", HttpService:JSONEncode(E.Groups))
+
+local function remote(name: string): RemoteEvent
+	local r = Instance.new("RemoteEvent")
+	r.Name = name
+	r.Parent = config
+	return r
+end
+local playing, start, solo, stop = remote(E.RemotePlaying), remote(E.RemoteStart), remote(E.RemoteSolo), remote(E.RemoteStop)
+
+-- the dances a client may report, and the one that is a pair (its pair entry's anim key)
+local dances, pairKey = {}, nil
+do
+	local groups = {}
+	for _, key in string.split(E.DanceGroups, ",") do
+		groups[key] = true
+	end
+	for _, entry in E.List do
+		if entry.anim and groups[entry.group] then
+			dances[entry.anim] = true
+			if entry.pair then
+				pairKey = entry.anim
+			end
+		end
+	end
+end
+
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local function humanoidOf(player: Player): Humanoid?
+	local character = player.Character
+	return character and character:FindFirstChildOfClass("Humanoid")
+end
+
+-- ---------------------------------------------------------------- the effects
+local warnedSticks = false
+local function noSticks() end
+
+local function sticks(player: Player): () -> ()
+	local character = player.Character
+	local club = ServerScriptService:FindFirstChild("DalbitClub")
+	local module = club and club:FindFirstChild("ClubDance")
+	if not (character and module) then
+		if character and not warnedSticks then
+			warnedSticks = true
+			warn("Emotes: no ServerScriptService.DalbitClub.ClubDance, so no glow sticks")
+		end
+		return noSticks
+	end
+	return require(module).sticks(character)
+end
+
+local session
+local prompts: { [Player]: ProximityPrompt } = {}
+
+-- the joiner takes the offer if they are near enough, alive and standing
+local function tryJoin(joiner: Player, owner: Player)
+	local mine, theirs = rootOf(joiner), rootOf(owner)
+	local who = humanoidOf(joiner)
+	if not (mine and theirs and who) or who.Health <= 0 or who.SeatPart then
+		return
+	end
+	if (mine.Position - theirs.Position).Magnitude > E.PairRange + E.PairSlack then
+		return
+	end
+	session:join(joiner, owner)
+end
+
+local function offer(player: Player, on: boolean)
+	local prompt = prompts[player]
+	if prompt then
+		prompts[player] = nil
+		prompt:Destroy()
+	end
+	local root = rootOf(player)
+	if not (on and root) then
+		return
+	end
+	prompt = Instance.new("ProximityPrompt")
+	prompt.Name = E.PairPromptName
+	prompt.ActionText = E.PairActionText
+	prompt.ObjectText = E.PairObjectText
+	prompt.MaxActivationDistance = E.PairRange
+	prompt.RequiresLineOfSight = false
+	prompt.HoldDuration = 0
+	prompt.Triggered:Connect(function(joiner)
+		tryJoin(joiner, player)
+	end)
+	prompt.Parent = root
+	prompts[player] = prompt
+end
+
+-- sets the second in front of the first, facing them, then both begin together on the server's clock
+local function begin(first: Player, second: Player)
+	local a, b = rootOf(first), rootOf(second)
+	local character = second.Character
+	if a and b and character then
+		local look = Vector3.new(a.CFrame.LookVector.X, 0, a.CFrame.LookVector.Z)
+		look = if look.Magnitude > 0 then look.Unit else Vector3.zAxis
+		local at = a.Position + look * E.PairGap
+		local stand = Vector3.new(at.X, b.Position.Y, at.Z)
+		local facing = CFrame.lookAt(stand, Vector3.new(a.Position.X, b.Position.Y, a.Position.Z))
+		character:PivotTo(facing * b.CFrame:Inverse() * character:GetPivot())
+	end
+	local startedAt = workspace:GetServerTimeNow()
+	start:FireClient(first, false, startedAt)
+	start:FireClient(second, true, startedAt)
+end
+
+session = DanceSession.new({
+	sticks = sticks,
+	offer = offer,
+	start = begin,
+	solo = function(player)
+		solo:FireClient(player)
+	end,
+}, E.Sticks)
+
+-- ---------------------------------------------------------------- the clients
+playing.OnServerEvent:Connect(function(player, key, pair)
+	if key ~= nil and not (type(key) == "string" and dances[key]) then
+		return
+	end
+	local who = humanoidOf(player)
+	if key ~= nil and (not who or who.Health <= 0) then
+		return
+	end
+	session:report(player, key, pair == true and key == pairKey)
+end)
+
+local function watch(player: Player)
+	local function bind(character: Model)
+		local who = character:WaitForChild("Humanoid", 10)
+		if who then
+			(who :: Humanoid).Died:Once(function()
+				session:leave(player)
+			end)
+		end
+	end
+	player.CharacterAdded:Connect(bind)
+	player.CharacterRemoving:Connect(function()
+		session:leave(player)
+	end)
+	if player.Character then
+		task.spawn(bind, player.Character)
+	end
+end
+Players.PlayerAdded:Connect(watch)
+for _, player in Players:GetPlayers() do
+	watch(player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	session:leave(player)
+end)
+
+-- a player offering the pair or in one who moves ends their dance (the client's own stop rule agrees, but a player
+-- pushing against a wall has the intent without the speed)
+RunService.Heartbeat:Connect(function()
+	for _, player in session:paired() do
+		local who = humanoidOf(player)
+		if who and who.MoveDirection.Magnitude * who.WalkSpeed > E.StopSpeed then
+			session:leave(player)
+			stop:FireClient(player)
+		end
+	end
+end)
+
 config.Parent = folder
