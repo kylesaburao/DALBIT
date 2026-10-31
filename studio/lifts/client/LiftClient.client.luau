@@ -5,18 +5,29 @@
 --
 -- Doors. Every leaf and seam strip tagged LeafTag slides LiftSlide times the fraction its car's doors are open: a
 -- landing's (with LiftFloor) only while its car stands at that floor, from the CFrame it was first seen at (the
--- server never moves it); a car's from its Cab's CFrame times LiftShut. Linear in time, as the dispatch reckons a
--- reopening door. Client-side CFrames only, so nothing replicates; a leaf streamed out and in again is a fresh, shut
--- copy and is picked up by its tag.
--- Displays. Every display tagged DisplayTag (over each landing door and in each car) shows its car's floor (during a
--- ride the number runs from the start floor's to the destination's, by the floors' numbers: G counts as GroundN and
--- shows G), its direction arrow (Kit.Display's dot-drawn Arrow, marching the way the car goes while it rides), and
--- the Korean and English names of that floor (the destination's during a ride) on one line below. While its car's
--- doors are in a Kit.Lifts.InvertStates state (opening or open, waiting for passengers), a landing display (LiftFloor)
--- whose car stands at its floor, and the car's own, fade (Kit.Display.InvertFade) to the inverted look: the Field
--- solid InvertField, the words and dots InvertInk; back to black glass and Led as the doors start to close. The
--- displays are SurfaceGuis, not screen UI: their own font and colours, their lines marked "3D display" for the
--- screen-text check (studio/gates/tests/screen_text_test.py).
+-- server never moves it); a car's from its Cab's CFrame times LiftShut, and one with LiftServes (the service car's
+-- gates: the floors whose landing door its wall meets, comma-separated) only while the car stands at one of those
+-- floors. LiftSlide is any world offset: the passenger leaves slide sideways, the service lift's leaves and gates rise.
+-- Linear in time, as the dispatch reckons a reopening door. Client-side CFrames only, so nothing replicates; a leaf
+-- streamed out and in again is a fresh, shut copy and is picked up by its tag.
+-- Displays. Every display tagged DisplayTag (over each landing door and in each car) shows its car's number (its
+-- state's Number), its car's floor (during a ride the number runs from the start floor's to the destination's, by the
+-- floors' numbers: G counts as GroundN and shows G; LiftGui.floor puts the display's FloorUnit after a numeral), its
+-- direction arrow (LiftGui's triangle: gliding the way the car goes and fading in and out while it rides, LiftGui.glide
+-- on the shared clock; still and full otherwise, or while the player has reduce motion on), and the Korean and English
+-- names of that floor (the destination's during a ride) on one line below. A landing display (LiftFloor) whose car is
+-- the one assigned to a hall call at its floor (its Halls, read in ReplicatedStorage.DalbitLifts' Halls) pulses its
+-- car's number while the car comes (LiftGui.pulse; steady with reduce motion on). While its car's doors are in a
+-- Kit.Lifts.InvertStates state (opening or open, waiting for passengers), a landing display whose car stands at its
+-- floor, and the car's own, fade over Kit.Display.InvertFade (on the clock) to the inverted look: the Field solid
+-- InvertField, the words, the rule and the arrow InvertInk; back to black glass and Led as the doors start to close.
+-- The arrow fades and the number pulses by colour, toward the screen's field (its part's colour, or InvertField), as
+-- the arrow's frames overlap. The displays are SurfaceGuis, not screen UI: their own font and colours, their lines
+-- marked "3D display" for the screen-text check (studio/gates/tests/screen_text_test.py).
+-- Call LEDs. Every LED window tagged Config's CallLedTag (over each call panel's buttons) shows, for each of its rows
+-- (a way, its Hall the Halls attribute of that way's call there), while that call is lit: its arrow, and the assigned
+-- car's number (that car state's Number) once one is assigned; dark while it is not lit. Both ways show when both are
+-- lit; the server clears a call as its car opens there.
 -- Held strips. Every member tagged HeldTag (round each landing door and each car's) pulses from HeldOff to HeldLit
 -- and back every HeldPulse seconds (a cosine, on the shared clock, so every strip of a car throbs together) while its
 -- car's HeldAttribute is set: in the car, and at a landing (LiftFloor) only while the car stands at that floor; else
@@ -24,11 +35,12 @@
 -- HUD. While the player's attribute PlayerAttribute names a car: a panel ScreenMargin in from the screen's edge
 -- Kit.Lifts.Hud.Side names, in the house UI kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display): black glass
 -- with a faint LED edge and CornerRadius corners; the title, the current floor (TitleTextSize; while the car's Loading,
--- LoadingText at ChipTextSize in its place) and the arrow, a chevron
--- on a stem of round-ended bars, which glides in the car's direction, fading in and out, while it rides and rests
--- full otherwise (LiftGui.glide, on the shared clock); a pill button per floor (highest first, in FloorColumns columns
--- filled row by row: its number and its English name); and door open and door close, each a centre bar with a
--- chevron each side pointing out from it or in to it. Every word goes through ReplicatedStorage.DalbitPlayer.HudText
+-- LoadingText at ChipTextSize in its place) and the arrow, LiftGui's triangle in a CanvasGroup (faded as one by its
+-- GroupTransparency, as the frames overlap), which glides in the car's direction, fading in and out, while it rides
+-- and rests full otherwise or with reduce motion on (LiftGui.glide, on the shared clock); a pill button per floor the
+-- car serves (its state's Floors: the service car's are its own; highest first, in FloorColumns columns filled row by
+-- row: its number and its English name; re-laid when the player is in a car serving other floors); and door open and
+-- door close, each a centre bar with a chevron each side pointing out from it or in to it. Every word goes through ReplicatedStorage.DalbitPlayer.HudText
 -- (LabelFont, capitals, a text role); a glyph takes its role's colour. Every button is flush black glass with a ring;
 -- a floor that is one of the car's calls is lit (its ring RingLit, its labels Primary), the rest at rest (the ring
 -- Ring, the labels and the door symbols Secondary). The buttons fire LiftRequest (car, "Floor", floor), (car, "Open")
@@ -38,8 +50,8 @@
 -- its bottom SmallBottom of the height up from the screen's bottom), re-laid whenever the viewport or the usable
 -- screen changes. Buttons take touch, mouse and gamepad (Activated).
 -- Calls. While PlayerAttribute names a car (the server's Scan finds the player aboard it), every call panel's
--- ProximityPrompt (on the parts tagged CallTag) is turned off locally, and back on once it names none: no calls from
--- inside a car (the server ignores a rider's call too).
+-- ProximityPrompts (one a way, on the parts tagged CallTag) are turned off locally, and back on once it names none: no
+-- calls from inside a car (the server ignores a rider's call too).
 -- Rumble. While the player's car is Riding and their character is alive, the camera takes the ride's jolt, rumble and
 -- settle (ReplicatedStorage.DalbitLifts.Rumble, from the car's RideT0 and RideDuration): bound to the render step just
 -- after the camera's update, laid on its fresh CFrame each frame, and taken back off just before the next update, so
@@ -51,7 +63,6 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local folder = script.Parent
 local config = folder:WaitForChild("Config")
@@ -77,6 +88,11 @@ local function names(key: string?): (string, string)
 		return "", ""
 	end
 	return cfg("Ko_" .. key) or "", cfg("En_" .. key) or ""
+end
+
+-- whether key is one of list's comma-separated keys
+local function listed(list: string, key: string?): boolean
+	return key ~= nil and string.find("," .. list .. ",", "," .. key .. ",", 1, true) ~= nil
 end
 
 -- the fraction car state s's doors are open at time t
@@ -115,11 +131,19 @@ local function setText(label: Instance?, text: string)
 	end
 end
 
+-- o's property prop to value, only when it changes (o may be missing: a display streamed in part)
+local function set(o: Instance?, prop: string, value: any)
+	if o and (o :: any)[prop] ~= value then
+		(o :: any)[prop] = value
+	end
+end
+
 -- ---------------------------------------------------------------- tagged parts
 local leaves = {} -- leaf -> the CFrame it was first seen at
 local displays = {} -- display part -> true
 local strips = {} -- held strip member -> true
 local callPanels = {} -- call panel part -> true
+local leds = {} -- call LED window part -> true
 
 local function watch(tag: string, set, value: (Instance) -> any)
 	CollectionService:GetInstanceAddedSignal(tag):Connect(function(part)
@@ -148,6 +172,18 @@ end)
 watch(cfg("HeldTag"), strips, function()
 	return true
 end)
+local LED_TAG, HALLS = cfg("CallLedTag"), cfg("HallsName") -- Lifts' Config publishes both (Kit.Lifts)
+if LED_TAG then
+	watch(LED_TAG, leds, function()
+		return true
+	end)
+end
+
+-- the lit hall calls (ReplicatedStorage.DalbitLifts' Halls: per bank, floor and way, the assigned car's name, "" before
+-- one is assigned, absent while not lit), or nil while the server publishes none
+local function halls(): Instance?
+	return if HALLS then folder:FindFirstChild(HALLS) else nil
+end
 
 -- the held strips: each pulses while its car is held (and, at a landing, stands there), else HeldOff
 local HELD, HELD_PULSE = cfg("HeldAttribute"), cfg("HeldPulse")
@@ -183,7 +219,10 @@ local function doors(t: number)
 				local cab = leaf.Parent and leaf.Parent:IsA("Model") and leaf.Parent.PrimaryPart
 				local offset = leaf:GetAttribute("LiftShut")
 				shut = if cab and offset then cab.CFrame * offset else first
-				f = doorFrac(s, t)
+				local serves = leaf:GetAttribute("LiftServes")
+				if not serves or (not s:GetAttribute("Riding") and listed(serves, s:GetAttribute("Floor"))) then
+					f = doorFrac(s, t)
+				end
 			end
 			local goal = shut + slide * f
 			if leaf.CFrame ~= goal then
@@ -193,20 +232,20 @@ local function doors(t: number)
 	end
 end
 
--- the arrow's march (Kit.Display, from ReplicatedStorage.DalbitDisplay; LiftGui.arrowAt, on the server clock so every
--- arrow steps together): the arrow's top in its box, a share of the box's height
+-- the arrow's glide (Kit.Display, from ReplicatedStorage.DalbitDisplay; LiftGui.glide, on the server clock so every
+-- arrow glides together)
 local LiftGui = require(folder:WaitForChild("LiftGui"))
 local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
-local ARROW_ROWS = #string.split(look:GetAttribute("Arrow"), ",")
-local ARROW_TRAVEL, ARROW_PERIOD = look:GetAttribute("ArrowTravel"), look:GetAttribute("ArrowPeriod")
-local ARROW_BOX = LiftGui.box(ARROW_ROWS, ARROW_TRAVEL)
-
--- car state s's arrow way (1 up, -1 down, 0 none) and its top's share of the box at time t
-local function march(s: Instance, t: number): (number, number)
-	local dir = s:GetAttribute("Dir") or 0
-	local row = LiftGui.arrowAt(t, dir, s:GetAttribute("Riding") == true, ARROW_ROWS, ARROW_TRAVEL, ARROW_PERIOD)
-	return dir, row / ARROW_BOX
+local function kit(name: string): any
+	return look:GetAttribute(name)
 end
+local D = setmetatable({}, { -- Kit.Display's spacing system, glide, arrow and pulse, read by name, for LiftGui
+	__index = function(_, name)
+		return kit(name)
+	end,
+})
+local GLIDE, PERIOD = kit("ArrowGlide"), kit("ArrowPeriod")
+local TALL = 1 + GLIDE -- an arrow's box over its height (LiftBuild's ArrowBox)
 
 -- the inverted look (Kit.Display's InvertField and InvertInk, faded over InvertFade) in the door states
 -- Kit.Lifts.InvertStates
@@ -214,9 +253,8 @@ local INVERT_STATES = {}
 for _, state in string.split(cfg("InvertStates"), ",") do
 	INVERT_STATES[state] = true
 end
-local INK, INVERT_INK = look:GetAttribute("Led"), look:GetAttribute("InvertInk")
-local FADE = TweenInfo.new(look:GetAttribute("InvertFade"))
-local inverted = setmetatable({}, { __mode = "k" }) -- display part -> whether it shows the inverted look
+local INK, INVERT_INK, INVERT_FIELD = kit("Led"), kit("InvertInk"), kit("InvertField")
+local FADE = kit("InvertFade")
 
 -- whether display plate (of car state s) takes the inverted look: its car's doors in an InvertStates state, and over a
 -- landing door (LiftFloor) only while the car stands at that floor
@@ -228,57 +266,128 @@ local function invertOf(plate: BasePart, s: Instance): boolean
 	return INVERT_STATES[s:GetAttribute("DoorState")] == true
 end
 
--- display gui to the inverted look or back: its Field solid or clear, its words and dots in InvertInk or Led; faded,
--- or at once on a display first seen (streamed in)
-local function invert(gui: SurfaceGui, on: boolean, fade: boolean)
-	local function set(o: Instance, props)
-		if fade then
-			TweenService:Create(o, FADE, props):Play()
-		else
-			for k, v in props do
-				(o :: any)[k] = v
-			end
+-- whether landing display plate's car (state s) is the one assigned to a hall call at its floor: one of its Halls
+-- names that car
+local function coming(plate: BasePart, s: Instance, lit: Instance?): boolean
+	local list = plate:GetAttribute("Halls")
+	if not (lit and list) then
+		return false
+	end
+	for _, name in string.split(list, ",") do
+		if lit:GetAttribute(name) == s.Name then
+			return true
 		end
 	end
-	local ink = if on then INVERT_INK else INK
-	for _, o in gui:GetDescendants() do
-		if o.Name == "Field" and o:IsA("Frame") then
-			set(o, { BackgroundTransparency = if on then 0 else 1 })
-		elseif o:IsA("TextLabel") then
-			set(o, { TextColor3 = ink }) -- 3D display
-		elseif o:IsA("Frame") then
-			set(o, { BackgroundColor3 = ink })
-		end
-	end
+	return false
 end
 
-local function boards(t: number)
+-- a display's parts (LiftBuild's names), found once a SurfaceGui
+local seen = setmetatable({}, { __mode = "k" }) -- display part -> its record
+local function record(plate: BasePart, gui: SurfaceGui)
+	local rec = seen[plate]
+	if rec and rec.gui == gui then
+		return rec
+	end
+	local box = gui:FindFirstChild("ArrowBox")
+	local arrows = {}
+	for _, a in if box then box:GetChildren() else {} do
+		local frames = {}
+		for _, f in a:GetChildren() do
+			if f:IsA("Frame") then
+				table.insert(frames, f)
+			end
+		end
+		table.insert(arrows, { frame = a, dir = a:GetAttribute("Dir") or 0, frames = frames })
+	end
+	local labels = {}
+	for _, o in gui:GetChildren() do
+		if o:IsA("TextLabel") and o.Name ~= "Car" then
+			table.insert(labels, o)
+		end
+	end
+	rec = {
+		gui = gui,
+		field = gui:FindFirstChild("Field"),
+		rule = gui:FindFirstChild("Rule"),
+		car = gui:FindFirstChild("Car"),
+		number = gui:FindFirstChild("Number"),
+		unit = gui:FindFirstChild("Unit"),
+		name = gui:FindFirstChild("Name"),
+		labels = labels, -- every word but the car's number, which may pulse
+		arrows = arrows,
+		on = nil, -- the inverted look it is fading to (nil: not drawn yet, so it takes the look at once)
+		t0 = -math.huge, -- when that fade began
+	}
+	seen[plate] = rec
+	return rec
+end
+
+-- every display at server time t; still: the player has reduce motion on
+local function boards(t: number, still: boolean)
+	local lit = halls()
 	for plate in displays do
 		local s = cars:FindFirstChild(plate:GetAttribute("LiftCar") or "")
 		local gui = plate:FindFirstChildOfClass("SurfaceGui")
 		if s and gui then
+			local rec = record(plate, gui)
+			-- the inverted look: how far toward it, faded on the clock (at once on a display first drawn)
 			local on = invertOf(plate, s)
-			if inverted[plate] ~= on then
-				invert(gui, on, inverted[plate] ~= nil)
-				inverted[plate] = on
+			if rec.on ~= on then
+				rec.t0 = if rec.on == nil then -math.huge else t
+				rec.on = on
 			end
+			local k = math.clamp((t - rec.t0) / FADE, 0, 1)
+			local inv = if on then k else 1 - k
+			local ink = INK:Lerp(INVERT_INK, inv)
+			local field = plate.Color:Lerp(INVERT_FIELD, inv) -- what the screen shows behind the ink
+			set(rec.field, "BackgroundTransparency", 1 - inv)
+			set(rec.rule, "BackgroundColor3", ink)
+			for _, label in rec.labels do
+				set(label, "TextColor3", ink) -- 3D display
+			end
+			-- the car's number, pulsing while it comes to a hall call here
+			local number = s:GetAttribute("Number")
+			if number then
+				setText(rec.car, number)
+			end
+			local share = if coming(plate, s, lit) then LiftGui.pulse(t, still, D) else 1
+			set(rec.car, "TextColor3", field:Lerp(ink, share)) -- 3D display
+			-- the floor, its unit and its names
 			local text, floor = shown(s, t)
+			local figure, unit = LiftGui.floor(text, plate:GetAttribute("FloorUnit") or "")
+			setText(rec.number, figure)
+			setText(rec.unit, unit)
 			local ko, en = names(floor)
-			setText(gui:FindFirstChild("Number"), text)
-			setText(gui:FindFirstChild("Name"), if floor then ko .. " " .. en else "")
-			local box = gui:FindFirstChild("ArrowBox")
-			if box then
-				local dir, k = march(s, t)
-				local at = UDim2.fromScale(0, k)
-				for _, a in box:GetChildren() do
-					local on = (a.Name == "Up" and dir > 0) or (a.Name == "Down" and dir < 0)
-					if a.Visible ~= on then
-						a.Visible = on
-					end
-					if on and a.Position ~= at then
-						a.Position = at
-					end
+			setText(rec.name, if floor then ko .. " " .. en else "")
+			-- the arrow: the car's way, gliding and fading while it rides
+			local dir = s:GetAttribute("Dir") or 0
+			local offset, glow = LiftGui.glide(t, dir, s:GetAttribute("Riding") == true and not still, PERIOD, GLIDE)
+			local color = field:Lerp(ink, glow)
+			local at = UDim2.fromScale(0, (1 - 1 / TALL) / 2 + offset / TALL)
+			for _, a in rec.arrows do
+				local shows = a.dir ~= 0 and a.dir == math.sign(dir)
+				set(a.frame, "Visible", shows)
+				if shows then
+					set(a.frame, "Position", at)
+					LiftGui.paint(a.frames, color)
 				end
+			end
+		end
+	end
+end
+
+-- every call LED: each row's arrow while its call is lit, and the assigned car's number once one is
+local function lamps()
+	local lit = halls()
+	for led in leds do
+		local gui = led:FindFirstChildOfClass("SurfaceGui")
+		for _, row in if gui then gui:GetChildren() else {} do
+			local hall = row:GetAttribute("Hall")
+			if hall then
+				local car = if lit then lit:GetAttribute(hall) else nil
+				set(row:FindFirstChild("Arrow"), "Visible", car ~= nil)
+				local s = if car and car ~= "" then cars:FindFirstChild(car) else nil
+				setText(row:FindFirstChild("Number"), if s then s:GetAttribute("Number") or "" else "")
 			end
 		end
 	end
@@ -286,14 +395,6 @@ end
 
 -- ---------------------------------------------------------------- the HUD
 local HudText = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("HudText"))
-local function kit(name: string): any
-	return look:GetAttribute(name)
-end
-local D = setmetatable({}, { -- Kit.Display's spacing system and glide, read by name, for LiftGui
-	__index = function(_, name)
-		return kit(name)
-	end,
-})
 local HUD = setmetatable({}, { -- Kit.Lifts.Hud's values, read from Config by name, for LiftGui
 	__index = function(_, name)
 		return cfg(name)
@@ -392,11 +493,13 @@ local titleLoading = HudText.new("TextLabel", title, { text = cfg("LoadingText")
 titleLoading.Name = "Loading"
 titleLoading.TextXAlignment = Enum.TextXAlignment.Left
 titleLoading.Visible = false
-local arrowCell = Instance.new("Frame") -- the arrow's glide: as tall as the title, as wide as the arrow
+-- the arrow's glide: as tall as the title, as wide as the arrow; a CanvasGroup, so the arrow's overlapping frames fade
+-- as one (its GroupTransparency)
+local arrowCell = Instance.new("CanvasGroup")
 arrowCell.Name = "Arrow"
 arrowCell.BackgroundTransparency = 1
 arrowCell.Parent = title
-local glyphs = {} -- 1 (up) and -1 (down) -> the arrow's glyph, built by fit at the layout's arrow size
+local glyphs = {} -- 1 (up) and -1 (down) -> the arrow's frame, drawn by fit at the layout's arrow size
 
 -- the floor buttons' grid: the highest floor first, filled row by row
 local floors = Instance.new("Frame")
@@ -404,10 +507,9 @@ floors.Name = "Floors"
 floors.BackgroundTransparency = 1
 floors.Parent = panel
 
-local floorButtons = {} -- floor key -> { button, ring, labels, lit, slot }
-for i, key in FLOORS do
-	-- highest first, as on a lift's panel: slot 1 is the highest
-	local slot = #FLOORS - i + 1
+local floorButtons = {} -- floor key -> { button, ring, labels, lit, slot }: every live floor's, shown for the cars
+-- serving it
+for _, key in FLOORS do
 	local b, r = button("Floor_" .. key, floors)
 	local _, en = names(key) -- screen UI is English only (docs/ops/rules.md "Screen UI")
 	local labels = {
@@ -423,16 +525,41 @@ for i, key in FLOORS do
 			request:FireServer(current, ACTION_FLOOR, key)
 		end
 	end)
-	floorButtons[key] = { button = b, ring = r, labels = labels, lit = false, slot = slot }
+	floorButtons[key] = { button = b, ring = r, labels = labels, lit = false, slot = 0 }
 end
 
--- the widest number and English name at ChipTextSize, which size every floor button
+-- the floors the player's car serves (its state's Floors, else every live floor): their buttons shown, highest first
+-- (slot 1 is the highest, as on a lift's panel), the others hidden; and the widest number and English name among them
+-- at ChipTextSize, which size every floor button. Set by serve when the car's floors change
+local served, shownCount = nil, 0
 local numberW, nameW = 0, 0
-for _, key in FLOORS do
-	local _, en = names(key)
-	numberW = math.max(numberW, HudText.width(key, "Chip"))
-	nameW = math.max(nameW, HudText.width(en, "Chip"))
+local laidFor = nil -- the last fit's viewport height, usable height and width and the served floors, as one key
+local function serve(list: string)
+	if list == served then
+		return
+	end
+	served = list
+	local keys = {}
+	for _, key in FLOORS do
+		if listed(list, key) then
+			table.insert(keys, key)
+		end
+	end
+	numberW, nameW = 0, 0
+	for _, key in keys do
+		local _, en = names(key)
+		numberW = math.max(numberW, HudText.width(key, "Chip"))
+		nameW = math.max(nameW, HudText.width(en, "Chip"))
+	end
+	for key, entry in floorButtons do
+		local at = table.find(keys, key)
+		entry.slot = if at then #keys - at + 1 else 0
+		entry.button.Visible = at ~= nil
+	end
+	shownCount = #keys
+	laidFor = nil
 end
+serve(cfg("Floors"))
 
 local doorRow = Instance.new("Frame")
 doorRow.Name = "Doors"
@@ -449,19 +576,18 @@ for _, d in { { name = "Open", action = ACTION_OPEN, open = true }, { name = "Cl
 	table.insert(doorButtons, { button = b, open = d.open })
 end
 
--- Lays the HUD out for the viewport's height (its scale) and the usable screen (the ScreenGui's size, under the
--- topbar's inset), by LiftGui.place; only when one of them changes.
-local laidFor = nil -- the last fit's viewport height, usable height and width, as one key
+-- Lays the HUD out for the viewport's height (its scale), the usable screen (the ScreenGui's size, under the
+-- topbar's inset) and the served floors (serve), by LiftGui.place; only when one of them changes.
 local function fit()
 	local camera = workspace.CurrentCamera
 	local viewH = if camera then camera.ViewportSize.Y else kit("ReferenceHeight")
 	local size = gui.AbsoluteSize
-	local key = string.format("%g %g %g", viewH, size.Y, size.X)
+	local key = string.format("%g %g %g %s", viewH, size.Y, size.X, served)
 	if key == laidFor then
 		return
 	end
 	laidFor = key
-	local at = LiftGui.place(viewH, size.Y, size.X, #FLOORS, numberW, nameW, HUD, D)
+	local at = LiftGui.place(viewH, size.Y, size.X, shownCount, numberW, nameW, HUD, D)
 	local l = at.layout
 	local pad, chipH, chipPad, gap = D.PanelPadding, D.ChipHeight, D.ChipPaddingX, D.RowGap
 	uiScale.Scale = at.scale
@@ -470,25 +596,32 @@ local function fit()
 	title.Position = UDim2.fromOffset(pad, pad)
 	title.Size = UDim2.fromOffset(l.gridW, chipH)
 	titleFloor.Position = UDim2.fromOffset(chipPad, 0)
-	titleFloor.Size = UDim2.new(1, -2 * chipPad - l.arrow, 1, 0)
+	titleFloor.Size = UDim2.new(1, -2 * chipPad - l.arrowW, 1, 0)
 	titleLoading.Position = titleFloor.Position
 	titleLoading.Size = titleFloor.Size
-	arrowCell.Position = UDim2.new(1, -chipPad - l.arrow, 0, 0)
-	arrowCell.Size = UDim2.new(0, l.arrow, 1, 0)
+	arrowCell.Position = UDim2.new(1, -chipPad - l.arrowW, 0, 0)
+	arrowCell.Size = UDim2.new(0, l.arrowW, 1, 0)
 	for dir, g in glyphs do
 		g:Destroy()
 		glyphs[dir] = nil
 	end
 	for _, dir in { 1, -1 } do
-		local g = glyph(arrowCell, if dir > 0 then "Up" else "Down", LiftGui.arrow(l.arrow, WEIGHT,
-			if dir > 0 then "Up" else "Down"), l.arrow, l.arrow, "Primary")
+		local g = Instance.new("Frame")
+		g.Name = if dir > 0 then "Up" else "Down"
+		g.AnchorPoint = Vector2.new(0.5, 0.5)
+		g.Position = UDim2.fromScale(0.5, 0.5)
+		g.Size = UDim2.fromOffset(l.arrowW, l.arrow)
+		g.BackgroundTransparency = 1
 		g.Visible = false
+		-- in the Primary role's colour (a glyph reads as text); its transparency is the group's
+		LiftGui.draw(g, LiftGui.triangle(l.arrow, dir, D), kit("TextPrimary"))
+		g.Parent = arrowCell
 		glyphs[dir] = g
 	end
 	floors.Position = UDim2.fromOffset(pad, pad + chipH + D.SectionGap)
 	floors.Size = UDim2.fromOffset(l.gridW, l.floorsH)
 	for _, entry in floorButtons do
-		local x, y, w, h = LiftGui.slot(l, entry.slot, D)
+		local x, y, w, h = LiftGui.slot(l, math.max(entry.slot, 1), D)
 		entry.button.Position = UDim2.fromOffset(x, y)
 		entry.button.Size = UDim2.fromOffset(w, h)
 		entry.labels[1].Position = UDim2.fromOffset(chipPad, 0)
@@ -510,23 +643,19 @@ local function fit()
 	end
 end
 
--- the title's arrow for car state s at server time t: its direction's glyph, gliding while the car rides
--- (LiftGui.glide, on the shared clock), resting in place and full otherwise
-local GLIDE, PERIOD = kit("ArrowGlide"), kit("ArrowPeriod")
+-- the title's arrow for car state s at server time t: its direction's triangle, gliding while the car rides (LiftGui.glide,
+-- on the shared clock), resting in place and full otherwise or when still (reduce motion); faded by the group
 local LIT = kit("TextPrimaryTransparency")
-local function arrow(s: Instance, t: number)
+local function arrow(s: Instance, t: number, still: boolean)
 	local dir = s:GetAttribute("Dir") or 0
 	for d, g in glyphs do
 		g.Visible = d == math.sign(dir)
 	end
 	local g = glyphs[math.sign(dir)]
 	if g then
-		local offset, lit = LiftGui.glide(t, dir, s:GetAttribute("Riding") == true, PERIOD, GLIDE)
+		local offset, lit = LiftGui.glide(t, dir, s:GetAttribute("Riding") == true and not still, PERIOD, GLIDE)
 		g.Position = UDim2.new(0.5, 0, 0.5, offset * g.Size.Y.Offset)
-		local alpha = 1 - lit * (1 - LIT)
-		for _, bar in g:GetChildren() do
-			bar.BackgroundTransparency = alpha
-		end
+		arrowCell.GroupTransparency = 1 - lit * (1 - LIT)
 	end
 end
 
@@ -619,25 +748,31 @@ if player.Character then
 	task.spawn(watchCharacter, player.Character)
 end
 
--- every call panel's prompt on, or off while the player is in a car; looked up each frame, as a panel streamed in again
--- is a fresh copy with its prompt on
+-- every call panel's prompts (one a way) on, or off while the player is in a car; looked up each frame, as a panel
+-- streamed in again is a fresh copy with its prompts on
 local function prompts(on: boolean)
 	for part in callPanels do
-		local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
-		if prompt and prompt.Enabled ~= on then
-			prompt.Enabled = on
+		for _, prompt in part:GetDescendants() do
+			if prompt:IsA("ProximityPrompt") and prompt.Enabled ~= on then
+				prompt.Enabled = on
+			end
 		end
 	end
 end
 
-local function hud(t: number)
+-- whether the player has reduce motion on (the player attribute Config's ReduceMotion names; Kit.Settings): no
+-- rumble, every arrow still and full, the car numbers steady
+local function calm(): boolean
+	local name = cfg("ReduceMotion")
+	return name ~= nil and player:GetAttribute(name) == true
+end
+
+local function hud(t: number, still: boolean)
 	current = player:GetAttribute(cfg("PlayerAttribute"))
 	local s = current and cars:FindFirstChild(current)
 	gui.Enabled = s ~= nil
 	prompts(current == nil)
-	-- none for a player with reduce motion on (the player attribute Config's ReduceMotion names; Kit.Settings)
-	local calm = cfg("ReduceMotion")
-	if riding() and not (calm and player:GetAttribute(calm) == true) then
+	if riding() and not still then
 		startRumble()
 	else
 		stopRumble()
@@ -645,13 +780,14 @@ local function hud(t: number)
 	if not s then
 		return
 	end
+	serve(s:GetAttribute("Floors") or cfg("Floors"))
 	fit()
 	local label = shown(s, t)
 	HudText.text(titleFloor, label)
 	local loading = s:GetAttribute("Loading") == true
 	titleFloor.Visible = not loading
 	titleLoading.Visible = loading
-	arrow(s, t)
+	arrow(s, t, still)
 	local calls = {}
 	for _, key in string.split(s:GetAttribute("Calls") or "", ",") do
 		calls[key] = true
@@ -663,8 +799,10 @@ end
 
 RunService.RenderStepped:Connect(function()
 	local t = workspace:GetServerTimeNow()
+	local still = calm()
 	doors(t)
-	boards(t)
+	boards(t, still)
+	lamps()
 	held(t)
-	hud(t)
+	hud(t, still)
 end)

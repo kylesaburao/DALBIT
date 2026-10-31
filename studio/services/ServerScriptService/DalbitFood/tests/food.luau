@@ -9,6 +9,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
 -- worked out by hand from the stand-ins, not computed by the code under test.
 local FoodRules = require("../FoodRules")
+local Grill = require("../../../ReplicatedStorage/DalbitFood/Grill")
 local Tables = require("../Tables")
 local Setting = require("../Setting")
 local FoodBus = require("../../../../npc/FoodBus")
@@ -394,6 +395,35 @@ test("Kit: the gift, check and tablet words are capitals with no middle dot; the
 		truthy(type(K["State" .. state]) == "string", "no word for " .. state)
 	end
 	truthy(table.find(string.split(K.States, ","), K.TabletNoteState), "the tablet's note state is a state")
+end)
+
+test("Kit.Food.Detail: Cut and Class are Grill's names; the near test's values; a slab per cut, a simple recipe per sized piece", function()
+	local D = Kit.Food.Detail
+	eq(D.Attr.Cut, Grill.ATTR.Cut, "Cut")
+	eq(D.Attr.Class, Grill.ATTR.Class, "Class")
+	eq(D.Attr.FoodKind, Kit.Food.Eat.KindAttribute, "FoodKind")
+	eq(D.Attr.Pieces, Kit.Food.Table.PiecesAttribute, "Pieces")
+	eq(D.Radius, 50, "the user's DetailRadius")
+	truthy(D.Hysteresis > 0 and D.ScanSeconds > 0, "hysteresis and the scan's beat")
+	-- the thin cut: two 0.014 crusts and a 0.008 band (Kit.Food.Models.Cuts.thin)
+	truthy(math.abs(D.SlabT.thin - 0.036) < 1e-9, "the thin slab is the cut's own 0.036")
+	for name in Kit.Food.Models.Cuts do
+		truthy(D.SlabT[name] and D.SlabT[name] > 0, "no slab for the " .. name .. " cut")
+	end
+	for _, recipe in { "Plate", "Banchan", "SojuGlass", "BeerGlass", "SojuBottle", "StewPot" } do
+		local s = D.Simple[recipe]
+		truthy(s and s.R > 0 and s.H > 0 and s.Finish, recipe .. "'s simple size and finish")
+	end
+	truthy(D.Simple.MeatPlate.T > 0 and D.Simple.MeatPlate.Finish, "the meat plate's simple slab")
+	local seen = {}
+	for _, name in D.Attr do
+		truthy(not seen[name], "attribute " .. name .. " twice")
+		seen[name] = true
+	end
+end)
+
+test("Kit.Food.Eat: sips are counted by recipe, SojuGlass and BeerGlass", function()
+	truthy(Kit.Food.Eat.Sips.SojuGlass and Kit.Food.Eat.Sips.BeerGlass, "the glasses' sips")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent
 local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
 local SettingModels = require(here:WaitForChild("SettingModels"))
+local TableItems = require(here:WaitForChild("TableItems"))
 
 local SettingRecipes = {}
 
@@ -29,36 +30,13 @@ local V = S.Pieces
 local PROP = { decor = true, CastShadow = false }
 
 -- an entry's pivot as the plan's (x, y, z) and yaw, as the constructors take them
-local function planOf(pivot: CFrame): (number, number, number, number)
-	local p, x = pivot.Position, pivot.XVector
-	return p.X, -p.Z, p.Y - Kit.Y0, math.deg(math.atan2(-x.Z, x.X))
-end
+local planOf = TableItems.planOf
 
--- the flair model for slot and the entry's FlairId over the house piece `house` (pivoted onto it, anchored, decor), or
--- nil (no FlairId, no builder, or the builder fails or gives no Model)
+-- the slot's flair for the entry's FlairId (TableDetail.wear) in place of the house piece `house`, or nil (house kept)
 local function flairOver(TableDetail, slot: string, attrs, house: Model): Model?
-	local id = attrs.FlairId
-	if id == nil then
+	local model = TableDetail.wear(slot, attrs.FlairId, attrs)
+	if not model then
 		return nil
-	end
-	local build = TableDetail.flairFor(slot)
-	if not build then
-		return nil
-	end
-	local ok, model = pcall(build, id, attrs)
-	if not ok or typeof(model) ~= "Instance" or not model:IsA("Model") then
-		if not ok then
-			warn("SettingRecipes: the " .. slot .. " flair " .. tostring(id) .. ": " .. tostring(model))
-		end
-		return nil
-	end
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Anchored = true
-			d.CanCollide = false
-			d.CanTouch = false
-			d.CastShadow = false
-		end
 	end
 	model:PivotTo(house:GetPivot())
 	model.Parent = house.Parent
