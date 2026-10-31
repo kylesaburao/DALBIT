@@ -34,9 +34,43 @@ never start, stop or repoint Rojo.
   `.DalbitSound`, `.DalbitPlayer`, `.DalbitSky` and `.DalbitNpcs`, and
   each one's `client/` subdirectory is the `ReplicatedStorage` folder of
   the same name. `studio/first` is `ReplicatedFirst` itself (the loading
-  screen, `Loading.client.luau`); a new file there syncs live like any other.
+  screen: the LocalScript `Loading.model.json`, which runs the module `LoadingScreen.luau`; the project emits a `.client.luau` as a Script with RunContext Client, so a LocalScript is a model file); a new file there syncs live like any other.
   `Workspace.README` comes from `studio/readme/README.server.lua`, a symlink
   to the mirror `studio/Workspace.README.lua`. Never the building.
+- **Every service is pre-mapped.** Each service a script or asset could go
+  into has a directory under `studio/services/`, mapped once in the project
+  with `$ignoreUnknownInstances` and no `$properties`. The directories are
+  empty apart from a `.gitkeep` (Rojo ignores it), so they add nothing to the
+  place until a file lands in them. New code goes here:
+
+  | Service | Directory |
+  |---|---|
+  | ServerScriptService | `studio/services/ServerScriptService/` |
+  | ServerStorage | `studio/services/ServerStorage/` |
+  | ReplicatedStorage | `studio/services/ReplicatedStorage/` |
+  | ReplicatedFirst | `studio/first/` |
+  | StarterPlayer.StarterPlayerScripts | `studio/services/StarterPlayer/StarterPlayerScripts/` |
+  | StarterPlayer.StarterCharacterScripts | `studio/services/StarterPlayer/StarterCharacterScripts/` |
+  | StarterGui | `studio/services/StarterGui/` |
+  | StarterPack | `studio/services/StarterPack/` |
+  | SoundService | `studio/services/SoundService/` |
+  | Lighting | `studio/services/Lighting/` |
+  | Teams | `studio/services/Teams/` |
+  | TextChatService | `studio/services/TextChatService/` |
+
+  A new feature is a subdirectory: `studio/services/ServerScriptService/DalbitFoo/`
+  is the Folder `ServerScriptService.DalbitFoo`, and its client half is
+  `studio/services/ReplicatedStorage/DalbitFoo/`. It syncs live, with no
+  project change. A `tests/` directory anywhere under `studio/services/` never
+  ships (`globIgnorePaths`). The existing feature directories above
+  (`studio/club`, `studio/sky` and the rest) keep their own mappings; add to
+  them in place, and never create a `studio/services/` subdirectory with the
+  same name as one of their instances (`DalbitClub`, `DalbitSky`, ...): Rojo
+  would build two instances of that name side by side. Workspace maps only
+  the README.
+- **Builders never add a top-level mapping** or otherwise edit
+  `default.project.json`. If one is ever truly needed, the director batches
+  it into a single planned restart of every serve.
 - **New script files sync live.** Drop a file into a mapped directory and
   Rojo picks it up while serving: no project edit, no restart, no reconnect.
   `Foo.luau` is a ModuleScript, `Foo.client.luau` a Script with RunContext
@@ -56,8 +90,9 @@ never start, stop or repoint Rojo.
   out of the server folder). A file's instance name is its file name, so
   `studio/sky/Sky.server.luau` is `ServerScriptService.DalbitSky.Sky`.
 - **Only a project-file change needs a serve restart.** Rojo serve does not
-  reload `default.project.json`: a new top-level mapping
-  needs the director to restart `rojo serve` and the user to reconnect.
+  reload `default.project.json`: a project change needs the director to
+  restart `rojo serve` and the user to reconnect. Files and directories added
+  inside mapped directories never do.
 - **Rojo never deletes what it doesn't map** under the folders and services
   (`$ignoreUnknownInstances`). A script whose file is deleted is removed
   from the place by Rojo while connected. Scripts that come from a mapped
@@ -129,4 +164,6 @@ connection ends when Studio closes or `rojo serve` stops.
 
 ## The test places' project files
 
-Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`. Rojo serve does not reload a changed project file: a branch that changes `default.project.json` (a new top-level mapping; a new, moved or renamed script file in a mapped directory needs none) needs the director to restart that port, and the user then reconnects the place. Tell the director whenever your change edits the project file, before you rely on it. The same holds for DALBIT on 34872 when such a change merges to main: the director pauses the auto-pull loop, merges, restarts `rojo serve`, and asks the user to reconnect.
+Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`. Rojo serve does not reload a changed project file: a branch that changes `default.project.json` (only the director's batched changes do; a new, moved or renamed file or directory in a mapped directory needs none) needs the director to restart that port, and the user then reconnects the place. The same holds for DALBIT on 34872 when such a change merges to main: the director pauses the auto-pull loop, merges, restarts `rojo serve`, and asks the user to reconnect.
+
+- Only the director moves a test-place checkout, and it stops and restarts that place's serve in the same step: switching a checkout under a live `rojo serve` can crash it (change_processor NotFound when a watched file vanishes), which costs the user a reconnect. To try other code in a test place without moving the checkout, write the script sources through MCP; the test place isn't saved.

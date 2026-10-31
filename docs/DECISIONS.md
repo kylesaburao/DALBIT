@@ -1591,6 +1591,11 @@ Brief `docs/prompts/16-sky-garden-ceiling-art.md` (the user's answers in its §1
 
 ### Open for the place run (5g ceiling)
 
-- The place build: the garden rebuilt (Build5o.garden, then the swap) after the merge into main; the ceiling adds 7,782 parts to the 5o total of 147,590 (cap 250,000).
-- The Play looks only DALBIT can give: the glow script arriving under streaming and recolouring, the spill at 0.8 Brightness (5g-e), the collars where they meet the own tower's columns and rings at the soffit (no offline harness gates across roots), and the glow at noon, dusk, midnight and in rain.
+- The glow in DALBIT's Play: TestPlace2's Play run covered noon and 21:00 (the user's OK, 5g-n); dusk's ramp, midnight's drift and night rain are not yet looked at, nor the collars against the own tower's columns and rings at the soffit (no offline harness gates across roots).
 - The coplanar gate's hidden-first-overlap weakness (5g-h).
+
+## Lift hall benches and moons (2026-10-30, b3)
+
+| # | Decision | Options | Chosen | Status |
+|---|---|---|---|---|
+| bm-1 | The lift lobby benches leave the call panel's pier (the director's call: pressing E at a call panel sat the player on the bench, whose SitPrompt was nearer, and walking past auto-sat them) | Keep them on the first pier (between the south and middle doors, where LiftBuild centres each bank's call panel) / **move them to the bank's last pier, between the middle and north doors** | **The last pier** (`render_plan._lobby_pieces`, `Circulation.lobbyPieces`: derived from `LIFT_PITCH`, `LIFT_SIZE`, `LIFT_DOOR`, `LIFTS_PER_BANK`; the same length rule, the pier less half a stud each side): plan y 126-130.5 becomes 136.5-141 on both side walls, on every hall built from `lobbyPieces` (150, 151, G, 181). The seat to the nearest call prompt is 11.6 studs (its SitPrompt point 11.1; was 4.9 and 3.5), past `Kit.Seats.Distance` 8. On the west wall the bench stands under b4's directory board (`Kit.Lifts.Directory` Bank 1, Between 2, the same pier): the board's foot is about 1.7 over the seat with four live floors, its glass 0.13 off the cladding, so no geometry overlaps; the board has no prompt. Checks pass (16.8 between the benches, need 12; 0 unreachable) | Current (offline) |

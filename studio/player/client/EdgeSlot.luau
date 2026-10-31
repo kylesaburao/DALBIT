@@ -1,4 +1,4 @@
--- Where a disc stands among the screen's right-edge discs (Kit.Display.EdgeButtons, README section 28): pure Luau on
+-- Where a disc stands among the screen's right-edge discs (Kit.Display.EdgeButtons, README section 29): pure Luau on
 -- plain values, shared by every disc's client (the STAFF disc, SkyPanel; the emote disc, EmoteWheel; the settings gear,
 -- Settings; the dance disc, DanceHud; the photo disc) and driven by the offline tests (studio/player/tests/edge.luau).
 -- The discs stand in rows ButtonSize + ButtonGap apart (a pitch), ScreenMargin in from the right edge

@@ -1,0 +1,6 @@
+{
+  "className": "LocalScript",
+  "properties": {
+    "Source": "-- The loading screen: runs ReplicatedFirst.LoadingScreen (studio/first/LoadingScreen.luau) from the client's first frame.\nrequire(script.Parent:WaitForChild(\"LoadingScreen\"))()\n"
+  }
+}
