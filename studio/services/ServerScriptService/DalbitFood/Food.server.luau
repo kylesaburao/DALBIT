@@ -414,7 +414,9 @@ local function onPlate(key: string, piece, seat: Seat?)
 	local attrs = Grill.encode(piece)
 	attrs[A.FoodKind], attrs[A.FoodItem], attrs[A.MeatClass] = E.Piece, piece.cut, meatClassOf(piece)
 	attrs[A.Seed] = piece.id
-	TableItems.add(tableFolder(key), "Piece", TableItems.pivot(x, y, z + v.FootH + v.WellT, rng:NextNumber() * 360), attrs)
+	local entry = TableItems.add(tableFolder(key), "Piece", TableItems.pivot(x, y, z + v.FootH + v.WellT,
+		rng:NextNumber() * 360), attrs)
+	TableItems.seat(entry, seat) -- whose plate it is on: it goes when that diner's place ends (placeEnded)
 end
 
 -- the grill's three acts, on its record and its mirrors; each returns the piece, or nil
@@ -1028,6 +1030,11 @@ local function toKitchen(player: Player, key: string, items, payload)
 	end
 end
 function hooks.onOrder(player: Player, key: string, basket: { [string]: number })
+	-- an order at their place: a place re-taken after a CHECK holds again (item 41: Setting.ordered, on builder1's
+	-- 40-builder1 until item 36's Build lands; until then Setting has no such call)
+	if Setting.ordered then
+		Setting.ordered(player, key)
+	end
 	toKitchen(player, key, FoodRules.classes(basket, menuItems, T), { basket = basket })
 end
 -- the place a table serves: a tablet place's own, else its tablet's, else the default
@@ -1253,6 +1260,26 @@ local function placeMoved(player: Player, fromKey: string, toKey: string, toSeat
 	stateOf(fromKey).sat = false
 	Setting.clear(fromKey)
 	clearTable(fromKey)
+end
+
+-- one diner's place ended while the table stays sat (item 41's stand after a CHECK, a diner leaving): the pieces on
+-- their plate go with it, as their setting returns to the empty one
+local function placeEnded(_diner, key: string, seat: Seat?)
+	for _, entry in TableItems.entries(tablesRoot:FindFirstChild(key)) do
+		if seat and entry:GetAttribute(A.FoodKind) == E.Piece and entry:GetAttribute(A.Held) ~= true
+			and TableItems.read(entry)[Kit.Food.Detail.SeatRef] == seat then
+			TableItems.remove(entry)
+		end
+	end
+end
+-- Setting.onEnded is builder1's (40-builder1, landing with item 36's Build); until then a place's end leaves its plate
+if Setting.onEnded then
+	Setting.onEnded(function(diner, key, seat)
+		local ok, err = pcall(placeEnded, diner, key, seat)
+		if not ok then
+			warn("Food: ending a place at " .. tostring(key) .. ": " .. tostring(err))
+		end
+	end)
 end
 
 Setting.onMoved(function(player, fromKey, toKey, toSeat, info)
