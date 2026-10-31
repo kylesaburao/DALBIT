@@ -72,7 +72,7 @@ place's `Workspace.README`.
 | Plan reviews | [`reviews/`](reviews/) | The first Fable review ([`reviews/2026-10-27-fable-plan-review.md`](reviews/2026-10-27-fable-plan-review.md), verbatim findings and how each was fixed) and the re-review (READY WITH FIXES, resolved in phase 2). |
 | Deferred patches | [`patches/`](patches/) | `lower-floor-underlay.md`: the approved dark-underlay fix for the pale floor joints, not applied (README §19). |
 | Roadmap | [`ROADMAP.md`](ROADMAP.md) | The phases and the director review loop. |
-| Brand identity (MOONLIGHT: HWA, UMBRA, ECLIPSE) | [`BRAND.md`](BRAND.md) | The user's brand document, verbatim; how it maps onto the plan is DECISIONS "Brand". |
+| Brand identity (MOONLIGHT: HWA, UMBRA, ECLIPSE) | [`BRAND.md`](BRAND.md) | The user's brand document; how it maps onto the plan is DECISIONS "Brand". |
 | Every decision with its answer | [`DECISIONS.md`](DECISIONS.md) | Every interview round and correction, with what superseded what. |
 | Chronological record to 5c2 | [`SESSION-LOG.md`](SESSION-LOG.md) | Every user request, in order, and what was done; camera positions of the early captures. No longer kept. |
 | How the plan evolved | [`PLAN-EVOLUTION.md`](PLAN-EVOLUTION.md) | The five early layout options, C2, C3, and each later revision. |
