@@ -4,11 +4,11 @@
 -- garments (Garments) go on after.
 --
 --   HouseLooks.CUSTOMERS  -- { Look }: the curated pool of smart-casual evening looks (the user's round 2, Q8); the
---                         -- Life script wears each on at most one NPC at a time
+--                         -- Life script gives each guest the least-worn, away from its twin (HouseRules.takeLook)
 --   HouseLooks.STAFF      -- { [uniform] = { Look } }: per uniform key (a Kit.Npc.Staff entry's look: HwaHost,
 --                         -- HwaFront, Kitchen, UmbraBar, EclipseStaff, EclipseSecurity, HallDj), the looks in that
---                         -- uniform; the k-th staff member in a uniform wears its k-th look (round again when there
---                         -- are fewer looks than staff)
+--                         -- uniform; worn in roster order, and again past the last by the staff furthest from its
+--                         -- wearers (HouseRules.staffLooks)
 --   HouseLooks.TORSO      -- the torso colour under the clothes (NpcLooks' base layer)
 --   HouseLooks.build(look) -- a fresh character, unparented, at rest pose (NpcLooks.build with TORSO), dressed in the
 --                          -- look's garments (Garments.dress with Kit.Npc.Garments)

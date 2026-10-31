@@ -1,5 +1,7 @@
 # ECLIPSE light timing: the ear check
 
+**Result (the user, 2026-10-30): on the kick on every track; no retimes.**
+
 Stand in ECLIPSE's dance pit for a track or two and watch the drops. The strobes, the head flashes and the wash cut
 should land on the first loud kick of each drop, and the lasers should open just before it. Every ECLIPSE track now
 fires on its cue list (`Kit.ClubLife.Cues`, from `cues.md`), so a drop that misses will miss the same way on every

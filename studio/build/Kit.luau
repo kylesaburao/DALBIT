@@ -2757,6 +2757,7 @@ Kit.Finish.PlanterSoil = Kit.Palette.Bark
 Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
 Kit.Finish.LiftCarWall = Kit.Palette.Stainless      -- the lift cars' walls (sides, back, front wall and head): brushed stainless
 Kit.Finish.LiftCarCeiling = Kit.Palette.Stainless   -- the lift cars' ceilings
+Kit.Finish.LiftCarDiffuser = Kit.Palette.LedWhite   -- the cab's ceiling diffuser, the same cool white as its light (Kit.Light.LiftCar)
 Kit.Finish.LiftCarDoor = Kit.Palette.Stainless      -- the lift cars' inner door leaves (the landing leaves stay LiftDoor's brass)
 -- the lifts' own button plates (LiftBuild: the landings' call panels and the cars' panels; Kit.Lifts.Button)
 Kit.Finish.LiftButtonPlate = Kit.Palette.Water      -- the faceplates: black glass, the house's smoked mirror
@@ -4712,7 +4713,8 @@ Kit.ClubLife = {
 		DjWave = 109823182998253,      -- Hina: waves to the crowd (once)
 	},
 	-- the crowd (ClubLife, on the server)
-	Dancers = 12,               -- the club's dancers (the user's looks: 8 women, 4 men)
+	Dancers = 16,               -- the club's dancers: the user's dancer looks (twice as many women as men), some worn
+	                            -- twice, each presentation keeping its share of the looks (HouseRules.roster)
 	NpcScale = 1.2,             -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
 	DanceTime = { 120, 240 },   -- seconds per dance stint (the user: 2 to 4 minutes)
 	SitTime = { 60, 120 },      -- seconds per sit (the user: 1 to 2 minutes)
@@ -5415,9 +5417,9 @@ Kit.Npc = {
 	                            -- down quickly; a player's visit (the user's round 3, a look only) about an order's
 	GreetTime = 3,              -- the host's bow and line, one arrival at a time
 	-- the seat reserve (the user's round 1: players always get seats) and the thinning (round 3)
-	Cap = 36,                   -- NPC customers at most (the user's 30 to 40)
+	Cap = 47,                   -- NPC customers at most (brief 14 §5 item 8)
 	ThinPerPlayer = 1,          -- customers fewer per player (the user's round 3): the crowd stays about as busy
-	ThinFloor = 12,             -- the thinning stops here (the user's round 3)
+	ThinFloor = 16,             -- the thinning stops here (the user's round 3; brief 14 §5 item 8)
 	SeatsPerPlayer = 6,         -- seats each player takes off the NPC ceiling: one table's worth
 	FreeTablesFloor = 2,        -- tables every zone keeps free for players (all of a smaller zone's)
 	SeatSlack = 2,              -- spare seats still counted a fit, so parties spread rather than pack two-tops
@@ -5456,8 +5458,8 @@ Kit.Npc = {
 	                            -- walla): the machines' timers run in seconds, as the offline evening's 1 s step
 	RegroupWait = 4,            -- seconds a party waits after its first guest gets there before it moves on without the
 	                            -- stragglers (they follow); a party leaving by lift waits for everyone
-	SpawnGap = 0.2,             -- seconds between starting characters at server start: the house's 50-odd builds are
-	                            -- spread out rather than asked of the engine at once
+	SpawnGap = 0.2,             -- seconds between starting characters at server start: the house's builds (its guests
+	                            -- and staff) are spread out rather than asked of the engine at once
 	AgentRadiusUmbra = 1.5,     -- the path agent into and out of UMBRA's seat groups: its aisles are 3 wide (U10)
 	StatsFolder = "DalbitNpcStats", -- ServerStorage folder whose attributes carry the walking counts (NpcWalk.stats)
 	StatsTick = 5,              -- seconds between writes of those counts
@@ -5512,10 +5514,13 @@ Kit.Npc = {
 	-- the service areas: Main.Dining split at the core's north face into the south and core-side tables and the north
 	-- ones (the user's round 2 roster); every other zone is its own area
 	Areas = { ["Main.Dining"] = { y = Plan.CORE[4], south = "DiningSouth", north = "DiningNorth" } },
-	-- the staff (the user's round 2 roster, 17). name; role: Host, Server or a post's worker; post: a key of the Life
-	-- script's posts (from Plan), staff sharing one spread along it in this order; zones (servers): the service areas
-	-- covered; pickup (servers): where a tray is fetched (Pass: the kitchen pass's dining side; ServiceLift: in front of
-	-- the lower service lift door); work (posted staff): a key of Work; look: the uniform, a key of HouseLooks.STAFF
+	-- the staff (the user's round 2 roster and brief 14 §5 item 8's: two more main-floor servers, a third lower
+	-- server, a second bartender at the glass bar and at ECLIPSE's service bar). name; role: Host, Server or a post's
+	-- worker; post: a key of the Life script's posts (from Plan), staff sharing one spread along it in this order;
+	-- zones (servers): the service areas covered; pickup (servers): where a tray is fetched (Pass: the kitchen pass's
+	-- dining side; ServiceLift: in front of the lower service lift door); work (posted staff): a key of Work; look: the
+	-- uniform, a key of HouseLooks.STAFF, its looks worn in roster order and again by the staff furthest from their
+	-- wearers (HouseRules.staffLooks)
 	-- (the user's round 2: HWA front of house in black with a long charcoal apron, the host in a black suit, the
 	-- kitchen in white chef coats, UMBRA's bartender in a black waistcoat over a white shirt, ECLIPSE's staff in black,
 	-- security in a black suit; the hall DJ's is its own)
@@ -5530,7 +5535,7 @@ Kit.Npc = {
 		{ name = "ServerFloater", role = "Server", post = "Station",
 			zones = { "DiningSouth", "DiningNorth", "Portal.Terrace", "EastWing.Dining" }, pickup = "Pass",
 			look = "HwaFront" },
-		-- the two lower servers also serve UMBRA's tables, through its bookcase doors; its bartender keeps the bar
+		-- the lower servers also serve UMBRA's tables, through its bookcase doors; its bartender keeps the bar
 		{ name = "ServerLowerA", role = "Server", post = "ServiceLift",
 			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra" },
 			pickup = "ServiceLift", look = "HwaFront" },
@@ -5541,12 +5546,26 @@ Kit.Npc = {
 		{ name = "CookB", role = "Cook", post = "KitchenLine", work = "Cook", look = "Kitchen" },
 		{ name = "PassCook", role = "Pass", post = "Pass", work = "Pass", look = "Kitchen" },
 		{ name = "GlassBartender", role = "Bartender", post = "GlassBar", work = "Bar", look = "HwaFront" },
+		-- HWA front of house's second staff, after the first seven so those keep their looks: a server each for the
+		-- main dining room and the east wing (the main floor's most seats), a third lower server and a second glass
+		-- bartender, each wearing a look from the other floor (HouseRules.staffLooks)
+		{ name = "ServerDining", role = "Server", post = "Station", zones = { "DiningSouth", "DiningNorth" },
+			pickup = "Pass", look = "HwaFront" },
+		{ name = "ServerEastWing", role = "Server", post = "Station", zones = { "EastWing.Dining" }, pickup = "Pass",
+			look = "HwaFront" },
+		{ name = "ServerLowerC", role = "Server", post = "ServiceLift",
+			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra" },
+			pickup = "ServiceLift", look = "HwaFront" },
+		{ name = "GlassBartenderB", role = "Bartender", post = "GlassBar", work = "Bar", look = "HwaFront" },
 		{ name = "UmbraBartender", role = "Bartender", post = "UmbraBar", work = "Bar", look = "UmbraBar" },
 		{ name = "ClubBartender", role = "Bartender", post = "ServiceBar", work = "Bar", look = "EclipseStaff" },
 		{ name = "HallDj", role = "Dj", post = "HallDj", work = "Dj", look = "HallDj" },
 		{ name = "CoatCheck", role = "CoatCheck", post = "CoatCheck", work = "Watch", look = "EclipseStaff" },
 		{ name = "Security", role = "Security", post = "Podium", work = "Watch", look = "EclipseSecurity" },
 		{ name = "VipHost", role = "VipHost", post = "VipStand", work = "Watch", look = "EclipseStaff" },
+		-- ECLIPSE's second bartender, after its first three staff so those keep their looks; it wears the look of one
+		-- who stands at another post (HouseRules.staffLooks)
+		{ name = "ClubBartenderB", role = "Bartender", post = "ServiceBar", work = "Bar", look = "EclipseStaff" },
 	},
 	-- posted staff's work: weighted animations (a name with no id, such as Idle, is standing still) and seconds between
 	-- picks; rotate: never the same twice running; whole: played whole-body as the action (Hina's DJ loops, as ClubLife)

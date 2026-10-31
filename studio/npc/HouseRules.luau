@@ -36,7 +36,17 @@
 --   HouseRules.visits(open, sitting)   -- the tables a player sat down at since the last call, and those they left:
 --       started, ended (lists of keys, sorted); open (a set) is updated to sitting
 --   HouseRules.floorAt(z, floors)      -- the key of the floor (floors = { [key] = { z = height } }) nearest height z
---   HouseRules.takeLook(count, inUse, rng) -- a random look index in 1..count not in inUse (a set), or nil
+--   HouseRules.takeLook(count, uses, rng, near) -- a look index in 1..count, or nil when count is 0: the least worn
+--       (uses[i]: how many wear look i now, nil for none), so every look is worn once before any twice; among those, the
+--       least near (near[i]: how close look i's wearers are, 0 or nil for none or far, higher nearer), so a look worn
+--       again goes where it is not seen with its twin; then at random (rng), or the lowest index with no rng
+--   HouseRules.roster(looks, n, kindOf, rng) -- n looks from a pool, worn again past its size: each kind (kindOf(look),
+--       such as the build's head) keeps its share of the pool in the n (largest remainders), and within a kind every
+--       look is taken once before any twice (takeLook)
+--   HouseRules.staffLooks(roster, poolSize, placeOf) -- per roster entry, the index of the look it wears in its
+--       uniform's pool (entry.look; poolSize(key) its looks, 0 for none, giving nil): in roster order, each the least
+--       worn of its uniform (takeLook with no rng), and among those the one whose wearers stand furthest off: placeOf(e)
+--       gives an entry's { post, floor }, a wearer at the same post the nearest, on the same floor next
 --   HouseRules.pickOther(weights, current, rng) -- a weighted pick that is not current when anything else has weight
 --   HouseRules.warm(party, now, cfg, rng) -- a party whose seats are claimed, moved by the machine's own events to its
 --       stay, with what is left of it drawn between cfg.StartMin (or the whole stay, if shorter) and the whole stay
@@ -246,17 +256,91 @@ function HouseRules.floorAt(z: number, floors: { [string]: { z: number } }): str
 	return best
 end
 
-function HouseRules.takeLook(count: number, inUse: { [number]: boolean }, rng): number?
-	local free = {}
+function HouseRules.takeLook(count: number, uses: { [number]: number }, rng, near: { [number]: number }?): number?
+	local best, bestUse, bestNear = {}, math.huge, math.huge
 	for i = 1, count do
-		if not inUse[i] then
-			table.insert(free, i)
+		local u, d = uses[i] or 0, near and near[i] or 0
+		if u < bestUse or (u == bestUse and d < bestNear) then
+			best, bestUse, bestNear = { i }, u, d
+		elseif u == bestUse and d == bestNear then
+			table.insert(best, i)
 		end
 	end
-	if #free == 0 then
+	if #best == 0 then
 		return nil
 	end
-	return free[rng:NextInteger(1, #free)]
+	return if rng then best[rng:NextInteger(1, #best)] else best[1]
+end
+
+function HouseRules.roster(looks: { any }, n: number, kindOf: (any) -> any, rng): { any }
+	-- the pool by kind, in its order
+	local kinds, byKind = {}, {}
+	for _, look in looks do
+		local k = kindOf(look)
+		if not byKind[k] then
+			byKind[k] = {}
+			table.insert(kinds, k)
+		end
+		table.insert(byKind[k], look)
+	end
+	-- each kind's share of n: the whole parts, then the largest remainders (the earlier kind on a tie)
+	local share, rest, given = {}, {}, 0
+	for i, k in kinds do
+		local exact = n * #byKind[k] / #looks
+		share[k] = math.floor(exact)
+		given += share[k]
+		table.insert(rest, { k = k, r = exact - share[k], i = i })
+	end
+	table.sort(rest, function(a, b)
+		if a.r ~= b.r then
+			return a.r > b.r
+		end
+		return a.i < b.i
+	end)
+	for i = 1, n - given do
+		share[rest[i].k] += 1
+	end
+	local out = {}
+	for _, k in kinds do
+		local pool, uses = byKind[k], {}
+		for _ = 1, share[k] do
+			local i = HouseRules.takeLook(#pool, uses, rng) :: number
+			uses[i] = (uses[i] or 0) + 1
+			table.insert(out, pool[i])
+		end
+	end
+	return out
+end
+
+-- how near two staff places are, for staffLooks: the same post, else the same floor, else apart
+local STAFF_NEAR = table.freeze({ post = 2, floor = 1, apart = 0 })
+
+function HouseRules.staffLooks(roster: { any }, poolSize: (string) -> number,
+	placeOf: (any) -> { post: string, floor: string }): { number? }
+	local out, wearers, uses = {}, {}, {}
+	for idx, e in roster do
+		local key, size = e.look, if e.look then poolSize(e.look) else 0
+		if size <= 0 then
+			continue
+		end
+		wearers[key] = wearers[key] or {}
+		uses[key] = uses[key] or {}
+		local here, near = placeOf(e), {}
+		for i, places in wearers[key] do
+			for _, p in places do
+				local d = if p.post == here.post then STAFF_NEAR.post
+					elseif p.floor == here.floor then STAFF_NEAR.floor
+					else STAFF_NEAR.apart
+				near[i] = math.max(near[i] or STAFF_NEAR.apart, d)
+			end
+		end
+		local i = HouseRules.takeLook(size, uses[key], nil, near) :: number
+		uses[key][i] = (uses[key][i] or 0) + 1
+		wearers[key][i] = wearers[key][i] or {}
+		table.insert(wearers[key][i], here)
+		out[idx] = i
+	end
+	return out
 end
 
 function HouseRules.pickOther(weights: { [any]: number }, current: any, rng): any
