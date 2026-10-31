@@ -225,7 +225,7 @@ sheetList.Parent = sheet
 -- The disc's place among the right-edge discs (EdgeSlot), in the GUI's own units (the scale 1 under the
 -- UIScale), among the discs present by Kit.Display.EdgePresence.
 local EDGE: string, DISC: string, PRESENCE: string = kit("EdgeButtons"), cfg("EdgeName"), kit("EdgePresence")
-local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap }
+local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap, RowGap = rowGap }
 
 -- The UIScale by the viewport's height; the disc where EdgeSlot puts it on this screen, the panel left of
 -- it and centred on it but kept ScreenMargin inside the screen's top and bottom (centred on the screen when

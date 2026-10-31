@@ -8,12 +8,13 @@
 -- The present discs stand in rows ButtonSize + ButtonGap apart (a pitch), ScreenMargin in from the right edge
 -- (Kit.Display's spacing system, whole Units, at the HUD scale), in EdgeButtons' order upward from the lowest, the
 -- column centred on the screen's vertical middle. A column holds the rows whose discs stay ScreenMargin inside the
--- screen's top and bottom (at least one); when the present discs need more, the edge column fills and the rest continue
--- in the next column in (a pitch to the left), downward from its top, then upward in the one after, and so on, each
--- column centred on the middle on its own (a shorter column stands half a pitch off the edge column's rows when their
--- counts differ by an odd number; half a pitch is whole Units). So every disc keeps a pitch from its neighbours (none
--- overlaps another) and stays inside the screen's margins, the first present disc in EdgeButtons is the lowest, and
--- the order reads as one path.
+-- screen's top and bottom (at least one). When the present discs don't fit one column at ButtonGap, the gap tightens
+-- to RowGap (the spacing system's gap between buttons in a row), so a landscape phone holds every disc in one column;
+-- when they don't fit at RowGap either, the edge column fills and the rest continue in the next column in (a pitch to
+-- the left), downward from its top, then upward in the one after, and so on, each column centred on the middle on its
+-- own (a shorter column stands half a pitch off the edge column's rows when their counts differ by an odd number; half
+-- a pitch is whole Units). So every disc keeps a pitch from its neighbours (none overlaps another) and stays inside the
+-- screen's margins, the first present disc in EdgeButtons is the lowest, and the order reads as one path.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeSlot. Mirror of studio/player/client/EdgeSlot.luau in the
 -- project folder.
 local EdgeSlot = {}
@@ -72,28 +73,35 @@ function EdgeSlot.index(order: string, name: string, shown: { [string]: boolean 
 	return index, count
 end
 
--- The rows one column holds on a screen screenH tall at scale s: those whose disc stays ScreenMargin inside the
--- screen's top and bottom, at least one.
-function EdgeSlot.rows(screenH: number, s: number, p): number
-	local size, pitch = p.ButtonSize * s, (p.ButtonSize + p.ButtonGap) * s
+-- The rows one column holds on a screen screenH tall at scale s with `gap` (px at ReferenceHeight) between discs:
+-- those whose disc stays ScreenMargin inside the screen's top and bottom, at least one.
+function EdgeSlot.rows(screenH: number, s: number, p, gap: number): number
+	local size, pitch = p.ButtonSize * s, (p.ButtonSize + gap) * s
 	return math.max(1, math.floor((screenH - 2 * p.ScreenMargin * s - size) / pitch) + 1)
 end
 
+-- The gap between `n` present discs on a screen screenH tall at scale s (px at ReferenceHeight): ButtonGap when they
+-- fit one column at it, else RowGap.
+function EdgeSlot.gap(n: number, screenH: number, s: number, p): number
+	return if EdgeSlot.rows(screenH, s, p, p.ButtonGap) >= n then p.ButtonGap else p.RowGap
+end
+
 -- Where disc `name` stands on a screen screenH tall (the ScreenGui's height, under the topbar's inset) at the HUD
--- scale s, among the discs present by `shown` (EdgeSlot.shown), with `p` Kit.Display's ScreenMargin, ButtonSize and
--- ButtonGap (read by name): see Slot. nil when `name` isn't in `order`. The screen's width doesn't enter: the columns
--- grow inward from the right edge.
+-- scale s, among the discs present by `shown` (EdgeSlot.shown), with `p` Kit.Display's ScreenMargin, ButtonSize,
+-- ButtonGap and RowGap (read by name): see Slot. nil when `name` isn't in `order`. The screen's width doesn't enter:
+-- the columns grow inward from the right edge.
 function EdgeSlot.place(order: string, name: string, shown: { [string]: boolean }, screenH: number, s: number, p): Slot?
 	local i, n = EdgeSlot.index(order, name, shown)
 	if i == nil then
 		return nil
 	end
-	local rows = EdgeSlot.rows(screenH, s, p)
+	local gap = EdgeSlot.gap(n, screenH, s, p)
+	local rows = EdgeSlot.rows(screenH, s, p, gap)
 	local column, along = (i - 1) // rows + 1, (i - 1) % rows + 1
 	local held = math.min(rows, n - (column - 1) * rows) -- the discs in this column
 	-- odd columns run upward, even ones downward from their top row
 	local row = if column % 2 == 1 then along else held + 1 - along
-	local size, pitch = p.ButtonSize * s, (p.ButtonSize + p.ButtonGap) * s
+	local size, pitch = p.ButtonSize * s, (p.ButtonSize + gap) * s
 	return {
 		inset = p.ScreenMargin * s + (column - 1) * pitch,
 		rise = (row - (held + 1) / 2) * pitch,
