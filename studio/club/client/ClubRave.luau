@@ -5,12 +5,15 @@
 --                               -- published as Rave_<Name> and Rave_<Level>_<Name>), or nil until every one is there
 --   ClubRave.hardSet(list)      -- the hard tracks' keys (a comma-joined list) as a set
 --   ClubRave.level(track, hard, event, cue, calm)
---                               -- Normal, Rave or Event: Normal under a cue other than Music or with reduce motion on,
---                               -- Event while the event mode is on, Rave for a hard track, else Normal
---   ClubRave.drive(level, yielded, asked, hookWait)
---                               -- whether to ask ClubRig for the rig, and how to write: "none" (Normal: ClubRig's
---                               -- show), "wait" (asked, no answer yet), "own" (ClubRig yields) or "over" (no answer
---                               -- after hookWait seconds of asking: a ClubRig without the hook; write after it)
+--                               -- Normal, Club, Rave or Event: Normal under a cue other than Music or with reduce
+--                               -- motion on, Event while the event mode is on, Rave for a hard track, else Club
+--   ClubRave.scope(level, P)    -- what RaveRig asks ClubRig for at a level: nothing at Normal, the loop alone at Club
+--                               -- (P.OwnLoop), the loop and the lasers with the beat flashes at Rave and Event (P.OwnAll)
+--   ClubRave.drive(scope, answer, asked, hookWait, P)
+--                               -- how to write, given what ClubRig answered: "none" (nothing asked, or the loop asked
+--                               -- of a ClubRig without the hook: ClubRig's show), "wait" (asked, no answer yet), "own"
+--                               -- (ClubRig answers the scope) or "over" (the lasers and loop asked, no answer after
+--                               -- hookWait seconds: a ClubRig without the hook; write after it)
 --   ClubRave.anchor(cues)       -- the beat grid's anchor: the first drop's time, or 0 (the track's start)
 --   ClubRave.tempoBeat(bpm, maxRate)
 --                               -- the grid's beat length, in seconds: a beat at bpm, counted half time (and again)
@@ -25,28 +28,43 @@
 --                               -- the same from ClubRig's loudness detector (a track with no map)
 --   ClubRave.frame(s, P, level, b, beatLen, sec, swell, base, phraseBase)
 --                               -- this frame's state (fills s): the clock, the section, the level's values
---   ClubRave.beam(s, i, k, n)   -- how lit (0..1) laser i's beam k of n is in state s
+--   ClubRave.partition(g, n, key, gmin, gmax)
+--                               -- splits a unit's n beams into runs of gmin..gmax beams (fills g.start, g.size; the
+--                               -- split drawn from key), returns how many
+--   ClubRave.lasers(s, P, n)    -- this frame's lasers (fills s's beam arrays for a unit of n beams)
+--   ClubRave.beam(s, i, k, n)   -- laser unit i's beam k of n in state s: how lit (0..1), its yaw (-1..1 of the span
+--                               -- either side of the unit's aim) and its tilt (0..1, from LaserRise to LaserTilt)
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRave. Mirror of studio/club/client/ClubRave.luau in the project folder.
 local ClubRave = {}
 
-local TURN = 2 * math.pi -- a full turn, in radians
-
-ClubRave.NORMAL, ClubRave.RAVE, ClubRave.EVENT = "Normal", "Rave", "Event"
+ClubRave.NORMAL, ClubRave.CLUB, ClubRave.RAVE, ClubRave.EVENT = "Normal", "Club", "Rave", "Event"
 -- ClubRig's default cue: the rave runs under it only (the staff's other cues stay ClubRig's)
 ClubRave.MUSIC = "Music"
 -- the prefix of the rave's attributes on ReplicatedStorage.ClubLife (Kit.ClubLife's publishing loop)
 ClubRave.PREFIX = "Rave_"
 -- the values every level carries (Kit.ClubLife.Rave.Levels) and the shared ones (Kit.ClubLife.Rave)
 ClubRave.LEVEL_KEYS = {
-	"LaserWidth", "LaserT", "LaserBrightness", "SweepScale", "SweepBeats", "TiltBeats", "ChaseSteps", "PulseBeats",
-	"LowFireBeats", "DropFanBeats", "FlashEvery", "FlashBeats", "RampDoublings", "FlashBoost",
+	"LaserWidth", "LaserT", "LaserBrightness", "SweepScale", "SweepBeats", "TiltBeats", "PulseBeats",
+	"LowFireBeats", "DropFanBeats", "FlashEvery", "FlashBeats", "RampDoublings", "FlashBoost", "Looks", "Density",
+	"SpeedSteps", "Cap", "LitFloor", "LowShare", "LookBars",
 }
 ClubRave.SHARED_KEYS = {
-	"Hard", "Own", "Yield", "Flash", "PhraseBeats", "RampBeats", "HookWait", "OnsetSlowest", "NominalBeat",
+	"Hard", "Own", "Yield", "Flash", "OwnLoop", "OwnAll", "ColorSteps", "PhraseBeats", "RampBeats", "HookWait",
+	"OnsetSlowest", "NominalBeat", "BarBeats", "GroupMin", "GroupMax", "GroupSpacing", "LooksAtOnce", "PeakAllBeats",
 }
--- the laser patterns, one per phrase in turn: all beams on the step, a chase across the fan (mirrored on the second
--- laser), odd and even beams in turn, one beam at random per laser, the two lasers in turn
-ClubRave.LASER_PATTERNS = { "fan", "chase", "alternate", "random", "split" }
+-- the lasers' looks. Each unit's beams move in groups (runs of GroupMin..GroupMax beams, a new split each look): a
+-- group's beams share their on and off, angle and motion, GroupSpacing apart round the group's angle, and each group
+-- has its own phase, sweep period (SweepBeats halved or doubled up to SpeedSteps times) and direction. The second unit
+-- mirrors the first. A look holds LookBars bars; LooksAtOnce looks run at once, the groups taking them in turn:
+--   cross      lit, swinging wide, so the two units' beams cross between them
+--   fan        lit, each group opening out from the aim to its place in the fan and closing again
+--   alternate  the groups lit a beat each in turn, each sweeping its own way
+--   scan       about half the groups swinging, the rest lit and holding still at their place
+--   stabs      on each beat about Density of the groups fire together and fall over PulseBeats
+--   chase      one group lit at a time, a beat each, across the fan
+-- Every start, stop and stab falls on a beat and every turn on a beat or half-beat; at most Cap of a unit's beams are
+-- lit at once (the groups the beat ranks first), all of them only through PeakAllBeats of a peak drop.
+ClubRave.LASER_LOOKS = { cross = true, fan = true, alternate = true, scan = true, stabs = true, chase = true }
 -- the sections: a drop (from a drop or burst until the next break), a break (from a break until the build), a build
 -- (the ramp into a mapped drop) and main (no map information)
 ClubRave.DROP, ClubRave.BREAK, ClubRave.BUILD, ClubRave.MAIN = "drop", "break", "build", "main"
@@ -71,6 +89,12 @@ function ClubRave.params(attrs: { [string]: any }): Params?
 			end
 			L[k] = v
 		end
+		L.looks = string.split(L.Looks, ",")
+		for _, look in L.looks do
+			if not ClubRave.LASER_LOOKS[look] then
+				return nil
+			end
+		end
 		P.levels[level] = L
 	end
 	P.hard = ClubRave.hardSet(P.Hard)
@@ -93,18 +117,27 @@ function ClubRave.level(track: string?, hard: { [string]: boolean }, event: bool
 	elseif track and hard[track] then
 		return ClubRave.RAVE
 	end
-	return ClubRave.NORMAL
+	return ClubRave.CLUB
 end
 
-function ClubRave.drive(level: string, yielded: boolean, asked: number, hookWait: number): (boolean, string)
+function ClubRave.scope(level: string, P: Params): string?
 	if level == ClubRave.NORMAL then
-		return false, "none"
-	elseif yielded then
-		return true, "own"
-	elseif asked >= hookWait then
-		return true, "over"
+		return nil
+	elseif level == ClubRave.CLUB then
+		return P.OwnLoop
 	end
-	return true, "wait"
+	return P.OwnAll
+end
+
+function ClubRave.drive(scope: string?, answer: any, asked: number, hookWait: number, P: Params): string
+	if scope == nil then
+		return "none"
+	elseif answer == scope then
+		return "own"
+	elseif asked >= hookWait then
+		return scope == P.OwnAll and "over" or "none"
+	end
+	return "wait"
 end
 
 function ClubRave.tempoBeat(bpm: number, maxRate: number): number
@@ -158,19 +191,21 @@ function ClubRave.reanchor(c: Onsets, now: number, phraseBeats: number)
 end
 
 export type Section = {
-	section: string, dropAt: number?, dropAge: number, breakAge: number, buildProgress: number, peak: boolean,
+	section: string, dropAt: number?, dropAge: number, breakAge: number, buildProgress: number, buildBeats: number,
+	beatsToDrop: number, peak: boolean,
 }
 
 function ClubRave.newSection(): Section
 	return { section = ClubRave.MAIN, dropAt = nil, dropAge = math.huge, breakAge = math.huge, buildProgress = 0,
-		peak = false }
+		buildBeats = 1, beatsToDrop = math.huge, peak = false }
 end
 
 -- sec from the cue map's cues (ClubCues.parse's, in time order; a cue's peak is true for a drop flagged "peak") at
 -- pos: a drop starts a drop section, a burst inside one starts it again (its fan and flashes; a burst in a break is
 -- left out, so the build into the next drop still runs), a break starts a break; the build is the ramp into the next drop, from the last
 -- build cue between the break and it, else rampBeats beats before it (never before the break), buildProgress running
--- 0 to 1 across it and reaching 1 on the drop's time
+-- 0 to 1 across it and reaching 1 on the drop's time, buildBeats its whole length in beats (rampBeats outside one);
+-- beatsToDrop the beats to the next drop (math.huge with none ahead)
 function ClubRave.section(sec: Section, cues: { any }, pos: number, beatLen: number, rampBeats: number)
 	local drop, brk, nextDrop, build = nil, nil, nil, nil
 	for _, c in cues do
@@ -194,6 +229,8 @@ function ClubRave.section(sec: Section, cues: { any }, pos: number, beatLen: num
 	sec.breakAge = brk and (pos - brk.t) / beatLen or math.huge
 	sec.peak = drop ~= nil and drop.peak == true
 	sec.buildProgress = 0
+	sec.buildBeats = rampBeats
+	sec.beatsToDrop = nextDrop and (nextDrop.t - pos) / beatLen or math.huge
 	if drop and (not brk or drop.t >= brk.t) then
 		sec.section = ClubRave.DROP
 		return
@@ -206,6 +243,7 @@ function ClubRave.section(sec: Section, cues: { any }, pos: number, beatLen: num
 		if pos >= start then
 			sec.section = ClubRave.BUILD
 			sec.buildProgress = math.clamp((pos - start) / math.max(nextDrop.t - start, 1e-9), 0, 1)
+			sec.buildBeats = (nextDrop.t - start) / beatLen
 			return
 		end
 	end
@@ -218,6 +256,8 @@ function ClubRave.detected(sec: Section, now: number, dropAt: number?, bursting:
 	sec.breakAge = math.huge
 	sec.peak = false
 	sec.buildProgress = 0
+	sec.buildBeats = 1
+	sec.beatsToDrop = math.huge
 	sec.section = bursting and ClubRave.DROP or ClubRave.MAIN
 end
 
@@ -231,14 +271,17 @@ ClubRave.hash = hash
 -- the state for a frame. b is the beats since the clock's anchor (base and phraseBase: the onset clock's re-anchor and
 -- its phrase count; 0 for the tempo grid), so phrase = phraseBase + floor((b - base) / PhraseBeats) and beat the beats
 -- into it. The level's values L are the next level's through a peak drop's section. dir is +1 on even phrases and -1 on
--- odd ones (the chases and waves reverse each phrase); the laser pattern changes each phrase; sweep (-1..1) and tilt
--- (0..1) run on the beat; flashKey is the beat (counted from the drop) of a head and strobe flash, or nil
+-- odd ones (the chases and waves reverse each phrase); lsec is the section on the half-beat grid for the lasers
+-- (sec where none is given); flashKey is the beat (counted from the drop) of a head and strobe flash, or nil. At Club
+-- (no lasers, no beat flashes: P.levels has no Club) only the loop's state is filled
 function ClubRave.frame(s: { [string]: any }, P: Params, level: string, b: number, beatLen: number, sec: Section,
-	swell: number, base: number, phraseBase: number)
+	swell: number, base: number, phraseBase: number, lsec: Section?)
 	local pb = P.PhraseBeats
 	local rel = b - base
-	local bump = sec.peak and sec.section == ClubRave.DROP
-	local L = P.levels[bump and ClubRave.EVENT or level]
+	local L = P.levels[level]
+	if L and sec.peak and sec.section == ClubRave.DROP then
+		L = P.levels[ClubRave.EVENT]
+	end
 	s.level, s.L, s.b, s.beatLen = level, L, b, beatLen
 	s.beatsPerPhrase = pb
 	s.phrase = phraseBase + math.floor(rel / pb)
@@ -246,10 +289,14 @@ function ClubRave.frame(s: { [string]: any }, P: Params, level: string, b: numbe
 	s.dir = s.phrase % 2 == 0 and 1 or -1
 	s.section, s.buildProgress, s.dropAge, s.breakAge, s.peak = sec.section, sec.buildProgress, sec.dropAge,
 		sec.breakAge, sec.peak
+	s.buildBeats, s.beatsToDrop = sec.buildBeats, sec.beatsToDrop
 	s.reduceMotion, s.swell = false, swell
-	s.laserPattern = ClubRave.LASER_PATTERNS[s.phrase % #ClubRave.LASER_PATTERNS + 1]
-	s.sweep = math.sin(TURN * b / L.SweepBeats)
-	s.tilt = (1 - math.cos(TURN * b / L.TiltBeats)) / 2
+	if not L then
+		s.flashKey = nil
+		return s
+	end
+	local ls = lsec or sec
+	s.lsection, s.ldropAge, s.lbuildProgress, s.lpeak = ls.section, ls.dropAge, ls.buildProgress, ls.peak
 	local age = math.floor(sec.dropAge)
 	s.flashKey = sec.section == ClubRave.DROP and sec.dropAge < L.FlashBeats and age % L.FlashEvery == 0 and age or nil
 	return s
@@ -260,46 +307,139 @@ local function pulse(L, since: number): number
 	return math.exp(-since / L.PulseBeats)
 end
 
-function ClubRave.beam(s: { [string]: any }, i: number, k: number, n: number): number
-	local L, b = s.L, s.b
-	if s.section == ClubRave.DROP then
-		if s.dropAge < L.DropFanBeats then
-			-- the drop: the whole fan on each beat
-			return pulse(L, s.dropAge % 1)
+-- a share 0..1 from two integers
+local function share(a: number, b: number): number
+	return hash(a, b) / 2 ^ 31
+end
+
+-- a triangle wave, -1..1, turning where x is a whole or a half
+local function tri(x: number): number
+	local f = x % 1
+	return f < 1 / 2 and 4 * f - 1 or 3 - 4 * f
+end
+
+function ClubRave.partition(g: { start: { number }, size: { number } }, n: number, key: number, gmin: number,
+	gmax: number): number
+	local count, at = 0, 1
+	while at <= n do
+		local left = n - at + 1
+		local size = gmin + hash(key, count) % (gmax - gmin + 1)
+		if left <= gmax and (left < gmin * 2 or size >= left) then
+			size = left
+		elseif left - size < gmin then
+			size = left - gmin
 		end
-		local steps = L.ChaseSteps
-		local step = math.floor(b * steps)
-		local env = pulse(L, (b * steps - step) / steps)
-		local p = s.laserPattern
-		local lit
-		if p == "fan" then
-			lit = true
-		elseif p == "chase" then
-			local at = step % n
-			local beamAt = s.dir > 0 and at + 1 or n - at
-			lit = (i % 2 == 1 and beamAt or n + 1 - beamAt) == k
-		elseif p == "alternate" then
-			lit = (k + step) % 2 == 0
-		elseif p == "random" then
-			lit = hash(step, i) % n + 1 == k
-		else
-			lit = (i + step) % 2 == 0
-		end
-		return lit and env or 0
-	elseif s.section == ClubRave.BUILD then
-		-- the ramp: a chase that doubles its speed RampDoublings times and brightens to the drop
-		local steps = L.ChaseSteps * 2 ^ math.min(math.floor(s.buildProgress * (L.RampDoublings + 1)), L.RampDoublings)
-		local step = math.floor(b * steps)
-		local at = step % n
-		local beamAt = s.dir > 0 and at + 1 or n - at
-		local lit = (i % 2 == 1 and beamAt or n + 1 - beamAt) == k
-		return lit and pulse(L, (b * steps - step) / steps) * s.buildProgress or 0
-	elseif L.LowFireBeats > 0 then
-		-- between drops: a single beam at random per laser every LowFireBeats beats
-		local step = math.floor(b / L.LowFireBeats)
-		return hash(step, i) % n + 1 == k and pulse(L, b - step * L.LowFireBeats) or 0
+		count += 1
+		g.start[count], g.size[count] = at, size
+		at += size
 	end
-	return 0
+	return count
+end
+
+-- the arrays a state's lasers are written into, made once
+local function arrays(s)
+	if not s.beamG then
+		s.beamG, s.beamYaw, s.beamTilt, s.groupOf = {}, {}, {}, {}
+		s.groups = { start = {}, size = {}, look = {}, on = {}, g = {} }
+	end
+end
+
+function ClubRave.lasers(s: { [string]: any }, P: Params, n: number)
+	arrays(s)
+	local L, b, G = s.L, s.b, s.groups
+	local beat, peakAll = math.floor(b), false
+	-- the look period: LookBars bars of the phrases; its groups and its looks
+	local lookPhrases = L.LookBars * P.BarBeats / P.PhraseBeats
+	local period = math.floor(s.phrase / lookPhrases)
+	local count = ClubRave.partition(G, n, period, P.GroupMin, P.GroupMax)
+	s.groupCount, s.lookPeriod = count, period
+	local nLooks = #L.looks
+	for gi = 1, count do
+		G.look[gi] = L.looks[(period * P.LooksAtOnce + (gi - 1) % P.LooksAtOnce) % nLooks + 1]
+	end
+	-- the build's ramp halves the sweep's period RampDoublings times into the drop
+	local doublings = s.lsection == ClubRave.BUILD
+		and math.min(math.floor(s.lbuildProgress * (L.RampDoublings + 1)), L.RampDoublings) or 0
+	local env = 1 / 2 + pulse(L, b - beat) / 2
+	local lit = 0
+	for gi = 1, count do
+		local start, size = G.start[gi], G.size[gi]
+		local place = n > 1 and 2 * (start + (size - 1) / 2 - 1) / (n - 1) - 1 or 0
+		-- the group's own phase (on the half-beat grid), sweep period (whole beats) and direction
+		local r = hash(gi, period + 1) % (2 * L.SpeedSteps + 1) - L.SpeedSteps
+		local P2 = math.max(1, math.floor(L.SweepBeats * 2 ^ r / 2 ^ doublings))
+		local off = math.floor(share(gi, period) * P2 * 2) / 2
+		local dir = (share(gi + n, period) < 1 / 2 and 1 or -1) * s.dir
+		local swing = dir * tri((b + off) / P2)
+		local tiltOff = math.floor(share(gi + 2 * n, period) * L.TiltBeats * 2) / 2
+		local tilt = (1 + tri((b + tiltOff) / L.TiltBeats)) / 2
+		local look = G.look[gi]
+		local on, g, angle = false, 1, place
+		if s.lsection == ClubRave.DROP then
+			if s.lpeak and s.ldropAge < P.PeakAllBeats then
+				on, peakAll, angle = true, true, place / 2 + swing / 2
+			elseif s.ldropAge < L.DropFanBeats then
+				on, g, angle = true, env, place / 2 + swing / 2
+			elseif look == "cross" then
+				on, angle = true, place / 4 + swing * 3 / 4
+			elseif look == "fan" then
+				on, angle = true, place * (1 + tri((b + off) / P2)) / 2
+			elseif look == "alternate" then
+				on, angle = (gi + beat) % 2 == 0, place / 3 + swing * 2 / 3
+			elseif look == "scan" then
+				on = true
+				angle = share(gi, period + 2) < 1 / 2 and place / 4 + swing * 3 / 4 or place
+			elseif look == "stabs" then
+				on, g, angle = share(gi, beat) < L.Density, env, place / 2 + swing / 2
+			else
+				on = beat % count == (s.dir > 0 and gi - 1 or count - gi)
+				angle = place * 2 / 3 + swing / 3
+			end
+		elseif s.lsection == ClubRave.BUILD then
+			on = share(gi, beat) < L.Density * (1 + s.lbuildProgress) / 2
+			g, angle = env * (1 + s.lbuildProgress) / 2, place / 2 + swing / 2
+		elseif L.LowFireBeats > 0 then
+			on = beat % L.LowFireBeats == 0 and share(gi, beat) < L.LowShare
+			g, angle = env, place / 2 + swing / 2
+		end
+		G.on[gi], G.g[gi] = on, g
+		if on then
+			lit += size
+		end
+		for m = 0, size - 1 do
+			local k = start + m
+			s.groupOf[k] = gi
+			s.beamYaw[k] = math.clamp(angle + (m - (size - 1) / 2) * P.GroupSpacing, -1, 1)
+			s.beamTilt[k] = tilt
+		end
+	end
+	-- the cap: the lit groups the beat ranks first, while they fit (all of them only on a peak drop's first beats)
+	local cap = peakAll and n or math.max(math.round(L.Cap * n), P.GroupMax)
+	while lit > cap do
+		local worst, rank = nil, -1
+		for gi = 1, count do
+			local h = share(gi, beat + n * n)
+			if G.on[gi] and h > rank then
+				worst, rank = gi, h
+			end
+		end
+		G.on[worst] = false
+		lit -= G.size[worst]
+	end
+	s.litShare = lit / n
+	for k = 1, n do
+		local gi = s.groupOf[k]
+		s.beamG[k] = G.on[gi] and G.g[gi] or 0
+	end
+end
+
+function ClubRave.beam(s: { [string]: any }, i: number, k: number, n: number): (number, number, number)
+	-- the second unit mirrors the first: its beam k is the first's beam n + 1 - k, turned the other way
+	if i % 2 == 0 then
+		local m = n + 1 - k
+		return s.beamG[m], -s.beamYaw[m], s.beamTilt[m]
+	end
+	return s.beamG[k], s.beamYaw[k], s.beamTilt[k]
 end
 
 return table.freeze(ClubRave)

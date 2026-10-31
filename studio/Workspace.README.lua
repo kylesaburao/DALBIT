@@ -1493,64 +1493,90 @@ ECLIPSE           The one exception to slow and small, inside the club
                   control. Parts are anchored and move by CFrame from the
                   rest pose the server keeps, so nothing replicates and the
                   snapshot stays stable.
-ECLIPSE rave      The rig's show has three levels (brief 18 item 21;
-                  Kit.ClubLife.Rave, published on ReplicatedStorage.ClubLife
-                  as Rave_* and RaveHalo_*). Normal, a club track on a normal
-                  night, is ClubRig's show above, unchanged. Rave, a hard
-                  track (Kit.Sound.Party.Eclipse) on a normal night, and
-                  Event, the staff's event mode (SkySync's Event), hand the
-                  lasers and the overhead loop (the halo's two glow lines and
-                  the corona) to RaveRig (ReplicatedStorage.DalbitClub,
-                  RunContext Client), and add beat flashes for the heads and
-                  strobes. A staff cue other than Music, or the player's
-                  reduce motion, keeps that player at Normal. Ownership:
-                  RaveRig sets the rig attribute RaveOwn on its own client;
-                  ClubRig's rave hook then leaves the lasers, the halo's glow
-                  and the corona alone and answers RaveYield, and only then
-                  does RaveRig write them, so the two never write one property
-                  in the same frame; while RaveRig sets RaveFlash (FlashOn
-                  seconds on each flash beat) ClubRig flashes the heads and
-                  strobes as on a drop, within FlashMaxRate (3 a second, the
-                  user's cap, at every level; a beat flash the cap holds back
-                  is left out); RaveFlash carries the level's FlashBoost, so
-                  those beat flashes, not a drop's own, light the heads and
-                  strobes that many times as bright (Rave 1.15, Event 1.3). A
-                  ClubRig without the hook never answers: after Rave_HookWait
-                  RaveRig writes the lasers and loop over it instead, deferred
-                  from its own RenderStepped handler, and the beat flashes are
-                  missing. The clock: a track with a published tempo
-                  (Tempo_<key>) runs on a beat grid anchored on its cue map's
-                  first drop (the track's start with no drop); any other on
-                  ClubRig's Beat onsets, re-anchored on each drop. A phrase is
-                  32 beats. A beat faster than FlashMaxRate is counted half
-                  time. The sections come from the cue map (ClubCues; a drop
-                  flagged peak runs at Event's values), else from ClubRig's
-                  detector (its Drop and Burst): drop (from a drop to the next
-                  break; a burst inside one starts it again, one in a break is
-                  left out), break, build (from a build cue, else
-                  Rave_RampBeats before a mapped drop, its progress reaching 1
-                  on the drop's time) and main. The lasers: all fourteen beams
-                  fire on each beat for DropFanBeats after a drop, then each
-                  phrase's pattern on the beat (the whole fan, a chase across
-                  the fan mirrored on the two lasers, odd and even beams in
-                  turn, one beam at random per laser, the two lasers in turn),
-                  the chase reversing each phrase; a build's chase doubles its
-                  speed and brightens into the drop; between drops the fan is
-                  dark at Rave and fires a single beam each bar at Event. Lit
-                  beams are bolder (LaserWidth), stronger (LaserT,
-                  LaserBrightness) and sweep wider and faster on the beat
-                  (SweepScale, SweepBeats), the tilt still between LASER_RISE
-                  and LASER_TILT, never down, each beam ending where its ray
-                  hits. The loop (HaloShow): chases round the rings on the
-                  beat that turn each phrase, a pattern over them that changes
-                  each phrase (all, halves, alternate, quarters, rings,
-                  sparkle), a pump on each beat of a drop, a full-loop flash
-                  on each drop (stronger on a peak), black on a break then a
-                  dim ember, and a build that speeds the chase and fills to
-                  full on the drop. Every colour is the rig's own. Offline
-                  tests: studio/club/tests/rave.sh (ClubRave, Kit, and ClubRig
-                  with RaveRig on a mock rig against today's ClubRig) and
-                  halo.luau.
+ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29 and
+                  30; Kit.ClubLife.Rave, published on
+                  ReplicatedStorage.ClubLife as Rave_* and RaveHalo_*).
+                  Normal, under a staff cue other than Music or with the
+                  player's reduce motion on (and with no hook or values), is
+                  ClubRig's show above, unchanged. Club, a club track on a
+                  normal night, hands the overhead loop (the halo's two glow
+                  lines and the corona) to RaveRig
+                  (ReplicatedStorage.DalbitClub, RunContext Client) for
+                  HaloShow's calm show; everything else stays ClubRig's, with
+                  no beat flashes. Rave, a hard track
+                  (Kit.Sound.Party.Eclipse) on a normal night, and Event, the
+                  staff's event mode (SkySync's Event), hand it the lasers too
+                  and add beat flashes for the heads and strobes. Ownership:
+                  RaveRig sets the rig attribute RaveOwn on its own client to
+                  a scope, Loop at Club or All at Rave and Event; ClubRig's
+                  rave hook then leaves the loop (and with All the lasers)
+                  alone and answers the scope on RaveYield, and only then does
+                  RaveRig write them, so the two never write one property in
+                  the same frame; a scope it stops asking for it hands back in
+                  that frame (the loop's built colours exactly, the beams'
+                  built widths). Under All, while RaveRig sets RaveFlash
+                  (FlashOn seconds on each flash beat) ClubRig flashes the
+                  heads and strobes as on a drop, within FlashMaxRate (3 a
+                  second, the user's cap, at every level; a beat flash the cap
+                  holds back is left out); RaveFlash carries the level's
+                  FlashBoost, so those beat flashes, not a drop's own, light
+                  the heads and strobes that many times as bright (Rave 1.15,
+                  Event 1.3). A ClubRig without the hook never answers: at
+                  Rave and Event, after Rave_HookWait RaveRig writes the
+                  lasers and loop over it instead, deferred from its own
+                  RenderStepped handler, and the beat flashes are missing; at
+                  Club ClubRig's show stays. The clock: a track with a
+                  published tempo (Tempo_<key>) runs on a beat grid anchored
+                  on its cue map's first drop (the track's start with no
+                  drop); any other on ClubRig's Beat onsets, re-anchored on
+                  each drop. A phrase is 32 beats. A beat faster than
+                  FlashMaxRate is counted half time. The sections come from
+                  the cue map (ClubCues; a drop flagged peak runs at Event's
+                  values), else from ClubRig's detector (its Drop and Burst):
+                  drop (from a drop to the next break; a burst inside one
+                  starts it again, one in a break is left out), break, build
+                  (from a build cue, else Rave_RampBeats before a mapped drop,
+                  its progress reaching 1 on the drop's time) and main. The
+                  lasers (the user, brief 18 items 31 and 32: each beam on its
+                  own control, in order): each unit's seven beams move in
+                  groups of 2 to 4 (Rave_GroupMin, GroupMax), each group a
+                  rigid fan (its beams Rave_GroupSpacing apart) with its own
+                  phase, sweep period and direction; the second unit mirrors
+                  the first. Two looks run at once (Rave_LooksAtOnce), the
+                  groups taking them in turn, from the level's Looks list,
+                  each pair held LookBars bars (Rave 16, Event 8): cross (wide
+                  swings, the units' beams crossing), fan (opening out and
+                  closing), alternate (the groups a beat each in turn), scan
+                  (some groups swinging, the rest still), stabs (on each beat
+                  about Density of the groups together) and chase (one group
+                  at a time, now and then). For DropFanBeats after a drop
+                  every group stabs on each beat. Every start, stop and stab
+                  falls on a beat and every turn on a beat or half-beat. At
+                  most Cap of a unit's beams are lit at once (Rave about half,
+                  Event three quarters), all of them only through the first
+                  beat of a peak drop (Rave_PeakAllBeats). Between drops the
+                  fan is dark at Rave; at Event LowShare of the groups stab
+                  every bar. A build's stabs grow denser and brighter and its
+                  sweeps faster into the drop. Lit beams are bolder
+                  (LaserWidth), stronger (LaserT, LaserBrightness) and sweep
+                  wider (SweepScale), the tilt still between LASER_RISE and
+                  LASER_TILT, never down, each beam ending where its ray hits.
+                  The loop (HaloShow), each level its own look from its own
+                  patterns (Halo.Levels.<level>.Patterns), changing each
+                  phrase and turning direction each phrase: Club smooth, white
+                  only, half time and never dark; Rave sharp, white with
+                  violet accents, on the beat, with a pump on each beat of a
+                  drop, a full-loop flash on each drop (stronger on a peak),
+                  black on a break then a dim ember, and a build that speeds
+                  the chase and fills to full on the drop; Event spirals,
+                  rings and strobes, violet-led with white flashes, double
+                  time, with every drop moment. RaveRig colours each glow part
+                  and corona light from its built white toward the ClubUv
+                  lens's violet (ClubRig's LensA) by HaloShow's violet, in
+                  Rave_ColorSteps steps. Every colour is the rig's own.
+                  Offline tests: studio/club/tests/rave.sh (ClubRave, Kit, and
+                  ClubRig with RaveRig on a mock rig against today's ClubRig)
+                  and halo.luau.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so
