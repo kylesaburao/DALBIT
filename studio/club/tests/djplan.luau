@@ -131,7 +131,9 @@ test("a skip or pick: the track starts one reach after it loads and PLAY's hit l
 	eq(s and s.name, "DjgPlayA", "PLAY showing at once")
 	near(elapsed, play.hit - PRESS_LEAD, "started that far in")
 	eq(DjPlan.late(play, elapsed, CFG), false, "not skipped")
-	eq(DjPlan.late(play, play.hit + 0.01, CFG), true, "a client that missed the contact skips it")
+	eq(DjPlan.late(play, play.hit + 0.01, CFG), false, "PLAY is kept: a client that missed the contact still plays it")
+	local nudge = find(steps, "DjgNudge") :: any
+	eq(DjPlan.late(nudge, nudge.hit + 0.01, CFG), true, "a client that missed another step's contact skips it")
 	-- a next track loaded late starts one reach on, and PLAY follows it
 	near(Transport.nextAt(1300, 1302, PRESS_LEAD), 1302.6, "late load")
 end)
@@ -366,6 +368,37 @@ test("the deck DJ's idle sits under the mix, builds and drops", function()
 			eq(shown, top, "the plan's step over the idle at " .. now)
 		end
 	end
+end)
+
+test("a skip mid drop action: PLAY's contact on the new NextStart, the drop action cut, CUE and PLAY never late", function()
+	local start, drop = 1000, 50
+	local cues = ClubCues.parse(string.format("%.2f drop", drop))
+	local key = "EclipseDarkHouse"
+	local d = DjPlan.drop(key, start + drop, false, "B", TIMES, CFG) :: any
+	-- the skip lands inside the drop action, before its end
+	local loaded = d.start + d.length - PRESS_LEAD
+	local nextStart = Transport.pressAt(loaded, PRESS_LEAD)
+	local steps = DjPlan.deck({
+		nextStart = nextStart, trackStart = start, mixEnd = start + 16, onAir = "A", players = PLAYERS, key = key,
+		cues = cues, times = TIMES, cfg = CFG,
+	})
+	-- the next mix's (the plan starts with the mix into trackStart)
+	local play, cue
+	for _, x in steps do
+		if x.start > start then
+			play = if string.sub(x.name, 1, 7) == "DjgPlay" then x else play
+			cue = if string.sub(x.name, 1, 6) == "DjgCue" then x else cue
+		end
+	end
+	near(play.start + play.hit, nextStart, "PLAY's contact on the new NextStart")
+	local cut = find(steps, d.name) :: any
+	truthy(cut.start + cut.length <= cue.start + EPS, "the drop action cut at the CUE")
+	local s = DjPlan.at(steps, play.start + play.hit)
+	eq(s, play, "PLAY showing at its contact")
+	local first, elapsed = DjPlan.at(steps, loaded)
+	truthy(first == cue or first == play, "the CUE or PLAY at the load, not the drop action")
+	eq(DjPlan.late(first :: any, elapsed, CFG), false, "kept, though reached late")
+	eq(DjPlan.late(play, play.hit + 0.2, CFG), false, "PLAY never dropped as late")
 end)
 
 -- DjGear's plan across a track change: TrackStart and NextStart (the AudioPlayer's) and DjOnAir (ClubLife's, a Tick
