@@ -946,15 +946,34 @@ end
 -- soil hw across half: `culms` upright LiftHallBamboo culms `trunk` square (Kit.segment), evenly round a ring `ring`
 -- of hw out from the centre, each `height` tall less up to `vary` of it (Random, `seed` + i); on each `tufts` Foliage
 -- tufts `leaf` square, the first on its tip, the rest `tuftStep` of its height apart down it, to alternate sides
--- across the ring. All decor. Upright, the culms stay parallel and clear of one another (the joints audit's apart).
+-- across the ring. A culm's height is drawn again while one of its tufts would sit within COPLANAR_SET of another
+-- culm's tuft, so no two tufts share a level (their tops and bottoms would z-fight where they cross in plan). All
+-- decor. Upright, the culms stay parallel and clear of one another (the joints audit's apart).
 local function bamboo(m, i, cx, cy, zSoil, hw)
 	local b = Kit.LiftHall.BAMBOO
 	local rng = Random.new(b.seed + i)
+	local levels = {} -- the tufts' heights over the soil on the culms placed so far
+	local function clear(h)
+		for j = 0, b.tufts - 1 do
+			for _, l in levels do
+				if math.abs(h * (1 - j * b.tuftStep) - l) < D.COPLANAR_SET then
+					return false
+				end
+			end
+		end
+		return true
+	end
 	for k = 1, b.culms do
 		local hd = TURN * (k - 1) / b.culms
 		local ux, uy = math.cos(hd), math.sin(hd)
 		local x, y = cx + b.ring * hw * ux, cy + b.ring * hw * uy
-		local h = b.height * (1 - b.vary * rng:NextNumber(0, 1))
+		local h
+		repeat
+			h = b.height * (1 - b.vary * rng:NextNumber(0, 1))
+		until clear(h)
+		for j = 0, b.tufts - 1 do
+			table.insert(levels, h * (1 - j * b.tuftStep))
+		end
 		Kit.segment(m, "Culm", x, y, zSoil, x, y, zSoil + h, b.trunk, F.LiftHallBamboo, DECOR)
 		for j = 0, b.tufts - 1 do
 			local side = j == 0 and 0 or (j % 2 == 1 and 1 or -1) * b.leaf / 2
@@ -984,14 +1003,17 @@ function Circulation.lobby(f, level, at)
 	Kit.structural(m)
 	flush(f)
 	-- benches, the console with its moon jar, the planters: each on its plan rect with its wall sides at the
-	-- cladding's face (Kit.LiftHall.CLAD_D) and its front where the rect puts it (the lift riders' clearance)
+	-- cladding's face (Kit.LiftHall.CLAD_D; a planter's at its lip) and its front where the rect puts it (the lift
+	-- riders' clearance)
 	local LH = Kit.LiftHall
-	local function clad(r)
+	-- set: how far in from the cladding's face the piece's wall sides stand
+	local function clad(r, set)
+		local d = LH.CLAD_D + (set or 0)
 		return {
-			r[1] == lx0 and lx0 + LH.CLAD_D or r[1],
+			r[1] == lx0 and lx0 + d or r[1],
 			r[2],
-			r[3] == lx1 and lx1 - LH.CLAD_D or r[3],
-			r[4] == ly1 and ly1 - LH.CLAD_D or r[4],
+			r[3] == lx1 and lx1 - d or r[3],
+			r[4] == ly1 and ly1 - d or r[4],
 		}
 	end
 	local zJar
@@ -1010,7 +1032,9 @@ function Circulation.lobby(f, level, at)
 			zJar = moonJar(m, cx, cy, zTop)
 			LH.spot(m, "LiftVaseSpot", Kit.world(cx, cy, zF + LH.MOUNT_Z))
 		else
-			local q = clad(r)
+			-- the planter's lip stands RECESS proud of its walls (Fitout.planter): its walls stand that far off the
+			-- cladding, so the lip meets the wainscot's face rather than sinking into it flush with its top
+			local q = clad(r, D.RECESS)
 			local zSoil = Fitout.planter(m, q, zF, PLANTER)
 			local cx, cy = (q[1] + q[3]) / 2, (q[2] + q[4]) / 2
 			bamboo(m, i, cx, cy, zSoil, math.min(q[3] - q[1], q[4] - q[2]) / 2 - D.PLANTER_WALL)
@@ -1021,9 +1045,13 @@ function Circulation.lobby(f, level, at)
 	-- the lobby's signs
 	m, flush = Kit.chunk("LobbySigns")
 	local cd = Plan.CORE_DOOR
-	-- the directory on the south wall's cladding west of the core door, facing the spawn
-	sign(m, "Directory", "x", (lx0 + cd[1]) / 2, ly0 + LH.CLAD_D, 1, zF + D.PLAQUE_Z, D.SIGN_WIDE_W, TEXT.directory,
-		D.SIGN_LINE)
+	-- the directory on the south wall's cladding west of the core door, facing the spawn: centred on the cladding's
+	-- stretch there (from the west wall's cladding face to the door's reveal), a REVEAL clear of each end; its lines
+	-- scaled from SIGN_LINE by its width against SIGN_WIDE_W, the width the text fills
+	local d0, d1 = lx0 + LH.CLAD_D + LH.REVEAL, cd[1] - 2 * LH.REVEAL
+	local dw = math.min(D.SIGN_WIDE_W, d1 - d0)
+	sign(m, "Directory", "x", (d0 + d1) / 2, ly0 + LH.CLAD_D, 1, zF + D.PLAQUE_Z, dw, TEXT.directory,
+		D.SIGN_LINE * dw / D.SIGN_WIDE_W)
 	-- the floor number over the console, on the hanji panel's frame (the back wall's cladding face)
 	for _, piece in Circulation.lobbyPieces(level) do
 		if piece.name == "console" then
