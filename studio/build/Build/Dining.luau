@@ -118,7 +118,7 @@ function Dining.places()
 	return out
 end
 
--- How many main-floor grill places carry a number (the terrace's continue after them).
+-- How many main-floor grill places carry a number (the terrace's continue after them, then the lower floor's).
 function Dining.placeCount()
 	return #Dining.places()
 end
