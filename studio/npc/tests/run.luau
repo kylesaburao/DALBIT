@@ -1,5 +1,5 @@
--- Offline tests for the 6a NPC logic (pure modules: Machine, Service, Seating, Population, Claims, SeatMemo, and
--- NpcBody's gait). Run from the repo root:
+-- Offline tests for the 6a NPC logic (pure modules: Machine, Service, Seating, Population, Claims, SeatMemo,
+-- NpcBody's gait, and NpcWalk's count and choose). Run from the repo root:
 --     luau studio/npc/tests/run.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
 -- are the tests' own (not Kit's), so the expectations don't move when Kit is tuned.
@@ -11,6 +11,7 @@ local Claims = require("../Claims")
 local Staff = require("../Staff")
 local SeatMemo = require("../SeatMemo")
 local NpcBody = require("../NpcBody")
+local NpcWalk = require("../NpcWalk")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -994,6 +995,78 @@ test("Evening: three hours, no party stuck, ceiling and floors hold", function()
 	truthy(maxCustomers >= 30, "the house fills to the 30s: " .. maxCustomers)
 	truthy(worstFloorGap > 0, "the players broke a floor, so the mending was tested")
 	truthy(worstFloorGap <= cfg.PayWait + 1, "a broken floor mended within a bill's wait: " .. worstFloorGap)
+end)
+
+-- ---------------------------------------------------------------- NpcWalk.count and NpcWalk.choose
+test("NpcWalk.count: the total and, for a body with a group, <name>_<group>; none for a body without", function()
+	local stats = NpcWalk.stats
+	for _, name in { "walkTicks", "slowTicks", "stuck", "noPath" } do
+		local before, street = stats[name], stats[name .. "_street"] or 0
+		NpcWalk.count(name, "street")
+		NpcWalk.count(name, "street")
+		NpcWalk.count(name, nil)
+		eq(stats[name], before + 3, name .. " total")
+		eq(stats[name .. "_street"], street + 2, name .. "_street")
+	end
+	for _, group in { "club", "house", "staff" } do
+		NpcWalk.count("slowTicks", group)
+		eq(stats["slowTicks_" .. group] ~= nil, true, "slowTicks_" .. group .. " made on first count")
+	end
+	local function keys(): number
+		local n = 0
+		for _ in stats do
+			n += 1
+		end
+		return n
+	end
+	local n = keys()
+	NpcWalk.count("walkTicks", nil)
+	eq(keys(), n, "no new key for a body without a group")
+end)
+
+-- candidates as names, fit by a table: name -> room (2 the path agent's, 1 a body's, absent none); a point is its name
+local function fitBy(rooms)
+	local calls = {}
+	return function(c)
+		table.insert(calls, c)
+		local room = rooms[c] or 0
+		return if room > 0 then c else nil, room
+	end, calls
+end
+
+local function list(t): string
+	return table.concat(t, ",")
+end
+
+test("NpcWalk.choose: the sides with the path agent's room first, then those with a body's, each in side order", function()
+	local fit = fitBy({ front = 1, right = 2, left = 1, back = 2 })
+	eq(list(NpcWalk.choose({ "front", "right", "left", "back" }, 2, function()
+		error("no ring is searched while a side has room")
+	end, fit)), "right,back,front,left", "order")
+end)
+
+test("NpcWalk.choose: with only a body's room on the sides, those (the fallback)", function()
+	local fit = fitBy({ right = 1, back = 1 })
+	eq(list(NpcWalk.choose({ "front", "right", "left", "back" }, 2, function()
+		return {}
+	end, fit)), "right,back", "the tight sides")
+end)
+
+test("NpcWalk.choose: no side with room: the nearest ring with any, its path-agent point over an earlier tight one", function()
+	local rings = { { "a1", "a2" }, { "b1", "b2", "b3" }, { "c1" } }
+	local fit, calls = fitBy({ b1 = 1, b3 = 2, c1 = 2 })
+	eq(list(NpcWalk.choose({ "front" }, 3, function(i)
+		return rings[i]
+	end, fit)), "b3", "ring 2's roomy point, not ring 3's")
+	eq(list(calls), "front,a1,a2,b1,b2,b3", "stops at the first roomy point")
+	fit = fitBy({ b1 = 1, b2 = 1, c1 = 2 })
+	eq(list(NpcWalk.choose({}, 3, function(i)
+		return rings[i]
+	end, fit)), "b1", "ring 2's first tight point when it has no roomy one: a nearer ring wins")
+	fit = fitBy({})
+	eq(#NpcWalk.choose({ "front" }, 3, function(i)
+		return rings[i]
+	end, fit), 0, "empty when nothing has room")
 end)
 
 -- ---------------------------------------------------------------- totals
