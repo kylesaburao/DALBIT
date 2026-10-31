@@ -156,6 +156,37 @@ test("an order already on the table: its trays served now, no job, nothing kept"
 	eq(Kitchen.of(k, "p2")[1].state, "Ready", "the next order goes straight on")
 end)
 
+test("a guest of the house claims a Ready plate for its table, finishes it, or gives it back", function()
+	local k, q = crew()
+	eq(Kitchen.claimPlate(k, "T1", "chef", 0), nil, "nothing Ready yet")
+	Kitchen.order(k, { owner = "p2", key = "T2", zone = "Dining", items = { Drink = 1 } }, 0)
+	local mine = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 2 } }, 0)[1]
+	local t = Kitchen.claimPlate(k, "T1", "chef", 1)
+	eq(t, mine, "only the table's own ticket")
+	eq(t.chefPlate, true)
+	eq(t.state, "Plating")
+	eq(t.job.staff, "chef")
+	Kitchen.unclaim(k, t)
+	eq(t.chefPlate, nil)
+	eq(t.state, "Ready", "back to the pass")
+	t = Kitchen.claimPlate(k, "T1", "chef", 2) :: any
+	Service.finish(q, t.job)
+	Kitchen.update(k, 3)
+	eq(t.stage, "carry", "plated: on to the carry as any plate")
+	eq(t.chefPlate, true, "still the chef's plate")
+end)
+
+test("boarded: the ride is timed from when the car takes the tray", function()
+	local k = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Lower", floor = "Lower", items = { Drink = 1 } }, 0)[1]
+	eq(Kitchen.boarded(k, t.id, 1), false, "not riding yet")
+	t.stage = "lift"
+	Kitchen.loaded(k, t.id, 10)
+	local first = t.arriveAt
+	eq(Kitchen.boarded(k, t.id, 30), true)
+	eq(t.arriveAt, first + 20, "the same ride, from 30 not 10")
+end)
+
 test("fast items skip the cook: drinks and banchan go straight to the pass", function()
 	local k, q = crew()
 	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 2, Banchan = 1 } }, 0)

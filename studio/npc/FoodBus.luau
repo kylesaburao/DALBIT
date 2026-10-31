@@ -20,6 +20,7 @@
 --   FoodBus.npcGrill(key, rng)      -- an NPC party's grilling step at its table: places a piece now and then from a raw
 --                                   -- meat plate, runs Grill.npcStep and applies it (a take goes on a seated diner's
 --                                   -- plate); returns the actions taken ({ kind = "place" | "flip" | "take" | "burn" })
+--   FoodBus.trayFor(ticketId)       -- a tray Model (with its PrimaryPart) for the service car's rack, unparented
 --   FoodBus.help(key)               -- a passing staff's Grill.helpStep at that grill, applied; the action, or nil
 --   FoodBus.sendGift(from, key, itemKey, payload) -- a gift's ticket for a table with a seated party (NPC parties
 --                                   -- count): true, or false and a reason

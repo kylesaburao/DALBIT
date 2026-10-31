@@ -142,6 +142,9 @@ test("stateWord: a ticket's state as the panel's word; Served and unknown have n
 	eq(FoodRules.stateWord("Cooking", T), "Cooking")
 	eq(FoodRules.stateWord("Carried", T), "OnItsWay")
 	eq(FoodRules.stateWord("Served", T), nil)
+	eq(FoodRules.stateWord("Plating", T, true), T.ChefPlateState, "the chef's plate from its claim on")
+	eq(FoodRules.stateWord("Carried", T, true), T.ChefPlateState)
+	eq(FoodRules.stateWord("Served", T, true), nil, "served: off the panel all the same")
 end)
 
 test("mealId: <tableKey>:<userId>:<sitting start server ms>", function()

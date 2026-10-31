@@ -8795,7 +8795,8 @@ Kit.Food = {
 		RemoteRefill = "Refill",     -- client to server: the table's key
 		RemoteCheck = "Check",       -- client to server: the table's key
 		RemoteOrders = "Orders",     -- server to client: the table's key and its open orders
-		States = "Sent,Cooking,OnItsWay", -- an open order's states, in the order it passes through them
+		States = "Sent,Cooking,ChefPlate,OnItsWay", -- an open order's states, in the order it passes through them
+		                             -- (ChefPlate in place of Cooking and OnItsWay once 6b2's chef plates it)
 		-- limits the server holds a client to (MenuRules); the panel stops at the same numbers
 		MaxPerItem = 10,    -- one item at most this many in an order: a big table's round, never a flood
 		MaxLines = 8,       -- different items in one order
@@ -8819,6 +8820,7 @@ Kit.Food = {
 		StateSent = "SENT",
 		StateCooking = "COOKING",
 		StateOnItsWay = "ON ITS WAY",
+		StateChefPlate = "CHEF'S PLATE",
 		-- the panel's sizes, px at ReferenceHeight under the HUD scale (the spacing system's grid)
 		PanelWidth = 104 * Kit.Display.Unit, -- three category chips a row, each a whole 30 Units, between PanelPadding and RowGap
 		PanelHeight = 160 * Kit.Display.Unit, -- the panel's height on a tall screen: the list, the order bar and the open orders
@@ -8858,6 +8860,7 @@ Kit.Food = {
 		-- on the line or the pass is Cooking, plated and on its way to the table is OnItsWay
 		TicketState = { Held = "Sent", Rail = "Sent", Cooking = "Cooking", Ready = "Cooking", Plating = "Cooking",
 			Plated = "OnItsWay", Loading = "OnItsWay", InLift = "OnItsWay", Arrived = "OnItsWay", Carried = "OnItsWay" },
+		ChefPlateState = "ChefPlate", -- the panel's state for a ticket the chef plated (Kitchen.claimPlate), from then on
 		-- what a delivered tray lays on the table, per item of its class (PlatePieces is set below, from the stone plate)
 		BanchanPer = 2,             -- banchan dishes per Banchan item: a pair a round
 		GlassesPerBottle = 2,       -- soju glasses poured from one bottle: a bottle for every two drinks
