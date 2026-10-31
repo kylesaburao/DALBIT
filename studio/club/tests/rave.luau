@@ -49,20 +49,26 @@ local LEVEL = {
 		PulseBeats = 0.5, LowFireBeats = 0, DropFanBeats = 4, FlashEvery = 2, FlashBeats = 16,
 		RampDoublings = 2, FlashBoost = 1.15, Looks = "cross,alternate,scan,fan,stabs,alternate,chase,scan",
 		LookBars = 16, Density = 0.5, SpeedSteps = 1, Cap = 0.5, LitFloor = 0.3, LowShare = 0,
+		Accent = "Red", DropAccent = "Red", DropPhrases = 1, AccentFixtures = "Wash,Lasers,Halo",
 	},
 	Event = {
 		LaserWidth = 2, LaserT = 0.05, LaserBrightness = 2, SweepScale = 2, SweepBeats = 4, TiltBeats = 8,
 		PulseBeats = 0.35, LowFireBeats = 4, DropFanBeats = 8, FlashEvery = 1, FlashBeats = 32,
 		RampDoublings = 2, FlashBoost = 1.3, Looks = "cross,stabs,alternate,cross,scan,stabs,fan,cross,chase,stabs",
 		LookBars = 8, Density = 0.75, SpeedSteps = 1, Cap = 0.75, LitFloor = 0.45, LowShare = 0.35,
+		Accent = "Violet", DropAccent = "Red", DropPhrases = 1, AccentFixtures = "Wash,Lasers,Halo",
 	},
 }
 local SHARED = {
 	Hard = "HardA,HardB", Own = "RaveOwn", Yield = "RaveYield", Flash = "RaveFlash", OwnLoop = "Loop", OwnAll = "All",
 	ColorSteps = 16, PhraseBeats = 32, RampBeats = 16,
 	HookWait = 1, OnsetSlowest = 1, NominalBeat = 0.5, BarBeats = 4, GroupMin = 2, GroupMax = 4, GroupSpacing = 0.06,
-	LooksAtOnce = 2, PeakAllBeats = 1,
+	LooksAtOnce = 2, PeakAllBeats = 1, RedLight = "red", RedLens = "red", AccentAttr = "RaveAccent",
+	AccentLensAttr = "RaveAccentLens", ClubAccents = "Violet,Red", ClubFixtures = "Wash", PeakRedBeats = 2,
+	AccentLit = 1 / 3, ClubLaserColor = "Accent", ClubLaserTone = 0.6,
 }
+-- the share tolerance of the lit beams' accent (Kit.ClubLife.Rave.Mix's shape)
+local SHARE_TOLERANCE = 0.1
 local function attrsOf(): { [string]: any }
 	local attrs = {}
 	for k, v in SHARED do
@@ -473,6 +479,76 @@ test("the onset clock: beats from onsets, the gap as the beat's length, a drop s
 	truthy(c.phrases == 1 and c.base == b, "re-anchored: phrase " .. c.phrases)
 end)
 
+test("accent: Club alternates by phrase; Rave red; Event violet, red from a drop to the next phrase change", function()
+	local phrase = P.PhraseBeats * BEAT
+	truthy(stateAt(10, "Club").accent == "Violet" and stateAt(10 + phrase, "Club").accent == "Red", "Club alternates")
+	truthy(not stateAt(10, "Club").allRed, "Club never all red")
+	truthy(stateAt(35, "Rave").accent == "Red" and stateAt(12, "Rave").accent == "Red", "Rave red")
+	truthy(stateAt(5, "Event").accent == "Violet", "Event before the drop")
+	truthy(stateAt(10, "Event").accent == "Red" and stateAt(10 + phrase - 0.1, "Event").accent == "Red", "Event's drop phrase")
+	truthy(stateAt(10 + phrase + 0.1, "Event").accent == "Violet", "Event after the drop's phrase")
+end)
+
+test("accent: changes only on a phrase change or a drop; never on any other frame, at every level", function()
+	local cues = { { t = 10, kind = "drop", peak = false }, { t = 37, kind = "break", peak = false },
+		{ t = 41, kind = "build", peak = false }, { t = 47.3, kind = "drop", peak = true },
+		{ t = 90, kind = "burst", peak = false }, { t = 101.7, kind = "drop", peak = false } }
+	for _, level in { "Club", "Rave", "Event" } do
+		local last, lastPhrase, lastDrop, changes = nil, nil, nil, 0
+		local dt = BEAT / 11
+		sweep(level, 0, 200, dt, cues, function(s, pos)
+			local dropAt = s.dropAge < math.huge and pos - s.dropAge * BEAT or nil
+			if last and s.accent ~= last then
+				changes += 1
+				truthy(s.phrase ~= lastPhrase or dropAt ~= lastDrop,
+					level .. ": the accent changed off a phrase or drop at " .. pos)
+			end
+			if s.allRed then
+				truthy(s.peak and s.dropAge < P.PeakRedBeats, level .. ": all red off a peak's first beats")
+			end
+			last, lastPhrase, lastDrop = s.accent, s.phrase, dropAt
+		end)
+		truthy(changes > 0 or level == "Rave", level .. ": the accent never changed")
+	end
+end)
+
+test("accent: the lasers' lit split about two thirds white and a third accent; all accent only in a peak's red", function()
+	local peak = { { t = 10, kind = "drop", peak = true }, { t = 380, kind = "break", peak = false } }
+	for _, level in { "Rave", "Event" } do
+		local white, accent, all = 0, 0, 0
+		sweep(level, 10, 370, BEAT / 3, peak, function(s)
+			local litW, litA = 0, 0
+			for i = 1, 2 do
+				for k = 1, N do
+					local g, _, _, a = ClubRave.beam(s, i, k, N)
+					local g2, _, _, a2 = ClubRave.beam(s, 3 - i, N + 1 - k, N)
+					truthy(g == g2 and a == a2, level .. ": the units' colours differ")
+					if g > 0 then
+						if a then
+							litA += 1
+						else
+							litW += 1
+						end
+					end
+				end
+			end
+			if litA > 0 and litW == 0 and not s.allRed then
+				all += 1
+			end
+			if s.allRed then
+				truthy(litW == 0, level .. ": white in a peak's red")
+			else
+				white += litW
+				accent += litA
+			end
+		end)
+		local share = accent / (white + accent)
+		truthy(math.abs(share - P.AccentLit) <= SHARE_TOLERANCE, level .. ": accent share " .. share)
+		-- now and then a look's lit groups are all accent groups: rare, never the whole room
+		truthy(all / (white + accent) < SHARE_TOLERANCE, level .. ": all-accent frames " .. all)
+	end
+end)
+
 -- ---------------------------------------------------------------- Kit
 local function enumProxy(path)
 	return setmetatable({ Name = path }, {
@@ -813,7 +889,7 @@ local NumberSequence = {
 }
 local ColorSequence = {
 	new = function(c)
-		return setmetatable({ text = "CS" .. tostring(c) }, seqMeta)
+		return setmetatable({ text = "CS" .. tostring(c), color = c }, seqMeta)
 	end,
 }
 
@@ -841,8 +917,9 @@ local RIG_ATTRS = {
 	LaserFade = 1, LaserT = Kit.Detail.LASER_T, BurstRatio = 1.3, BurstSwell = 0.5, BurstHold = 4, BurstCool = 8,
 }
 
--- the loop's built colour (the LED white), one object, so a restore is checked by identity
+-- the loop's built colour (the LED white), one object, so a restore is checked by identity; the lasers' built blue
 local LED_WHITE = color(1, 1, 1)
+local BUILT_BLUE = ColorSequence.new(color(0.1, 0.25, 1))
 
 local function world(opts)
 	local w = { handlers = {}, deferred = {}, time = 0 }
@@ -873,7 +950,8 @@ local function world(opts)
 	-- ClubLife: Kit's client values, the test's maps and tempo
 	local life = new("Configuration", "ClubLife", rs)
 	for k, v in CLIENT do
-		data[life].attrs[k] = v
+		-- Kit's colours (the shim's plain tables) as the mock's Color3
+		data[life].attrs[k] = type(v) == "table" and v.R and color(v.R, v.G, v.B) or v
 	end
 	data[life].attrs["CueMap_" .. TRACK_CLUB] = TEST_MAP
 	data[life].attrs["CueMap_" .. TRACK_HARD] = TEST_MAP
@@ -917,7 +995,7 @@ local function world(opts)
 			local target = new("Attachment", "Target", lens, { Position = v3(10, 1, 0) })
 			data[target].attrs.Index = k
 			new("Beam", "Beam", lens, { Attachment0 = origin, Attachment1 = target, Width0 = 0.05, Width1 = 0.05,
-				Enabled = false, Brightness = 1 })
+				Enabled = false, Brightness = 1, Color = BUILT_BLUE })
 		end
 	end
 	local wall = new("Model", "LedWall", rig)
@@ -1234,13 +1312,29 @@ end
 local function offLoop(lines: { string }): { string }
 	return without(lines, true)
 end
+-- the colour writes the accent changes at Club: the wash's (the heads', the haze's, the pars'), the lasers', the hook's
+local function colourWrite(target: string): boolean
+	return (string.find(target, "%.Color$") ~= nil and (string.find(target, "%.Wash%.") or string.find(target, "%.Pars%.")
+		or string.find(target, "%.Heads%.") or string.find(target, "%.Lasers%.")) ~= nil)
+		or string.find(target, "@" .. CLIENT.Rave_AccentAttr, 1, true) ~= nil
+end
+local function offColour(lines: { string }): { string }
+	local out = {}
+	for _, line in lines do
+		if not colourWrite(string.match(line, "^%d+ %S+ ([^=]+)=")) then
+			table.insert(out, line)
+		end
+	end
+	return out
+end
 
 test("Club: every write off the loop is today's ClubRig's; the loop is RaveRig's (HaloShow), never ClubRig's", function()
 	for _, opts in { { track = TRACK_CLUB }, { track = TRACK_CLUB, tempo = 128 }, { track = TRACK_CLUB, violet = 0.5 } } do
 		local base = baseWrites(opts)
 		for _, reversed in { false, true } do
 			local lines, w = writes(opts, { "ClubRig", "RaveRig" }, reversed)
-			sameLogs(offLoop(lines), offLoop(base), "Club, off the loop" .. (reversed and ", reversed" or ""))
+			sameLogs(offColour(offLoop(lines)), offColour(offLoop(base)), "Club, off the loop and the accent's colours"
+				.. (reversed and ", reversed" or ""))
 			local raveLoop = 0
 			for _, line in lines do
 				local f, who, target = string.match(line, "^(%d+) (%S+) ([^=]+)=")
@@ -1306,8 +1400,10 @@ test("hand-offs Club, Rave, Event, Normal: never two writers in a frame, the loo
 	for k, step in steps do
 		step[2]()
 		play(w, (k - 1) * seg, seg)
-		if step[1] ~= "Normal" then
-			truthy(violetSeen(), step[1] .. ": no violet")
+		if step[1] == "Rave" or step[1] == "Event" then
+			truthy(violetSeen(), step[1] .. ": the loop never took the accent")
+		elseif step[1] ~= "Normal" then
+			allWhite(step[1] .. ": the halo at Club")
 		end
 	end
 	allWhite("after Normal")
@@ -1315,11 +1411,58 @@ test("hand-offs Club, Rave, Event, Normal: never two writers in a frame, the loo
 		for _, b in l.Lens:GetChildren() do
 			if b.ClassName == "Beam" then
 				truthy(b.Width0 == 0.05 and b.Width1 == 0.05, "beam width " .. b.Width0)
+				truthy(rawequal(b.Color, BUILT_BLUE), "a beam's built colour not restored")
 			end
 		end
 	end
 	local lines = log
 	log = nil
+	-- the room's colours, frame by frame (every coloured fixture's last write): never violet and red together, and no
+	-- blue before Normal
+	local hue = {}
+	local function kind(text: string): string?
+		local r, g, b = string.match(text, "RGB%(([^,]+),([^,]+),([^)]+)%)")
+		r, g, b = tonumber(r), tonumber(g), tonumber(b)
+		if not r then
+			return nil
+		elseif r > 0.97 and g > 0.97 and b > 0.97 then
+			return "white"
+		elseif r >= b then
+			return "red"
+		elseif r - g > 0.03 then
+			return "violet"
+		end
+		return "blue"
+	end
+	local frames, normalFrom = {}, (#steps - 1) * seg
+	for _, line in lines do
+		local f, target, value = string.match(line, "^(%d+) %S+ ([^=]+)=(.*)$")
+		if string.find(target, "%.Color$") then
+			hue[target] = kind(value)
+		end
+		frames[tonumber(f)] = table.clone(hue)
+	end
+	local reds, violets = 0, 0
+	for f, seen in frames do
+		local has = {}
+		for _, h in seen do
+			has[h] = true
+		end
+		if has.violet and has.red then
+			local parts = {}
+			for t, h in seen do
+				table.insert(parts, t .. "=" .. h)
+			end
+			error("frame " .. f .. ": violet and red at once: " .. table.concat(parts, " "))
+		end
+		-- (the first frames hold the build's colours while RaveRig's ask is answered)
+		truthy(f >= normalFrom or f < 3 or not has.blue, "frame " .. f .. ": blue before Normal")
+		reds += has.red and 1 or 0
+		violets += has.violet and 1 or 0
+	end
+	truthy(reds > 0 and violets > 0, "the run showed red " .. reds .. " and violet " .. violets .. " frames")
+	do
+	end
 	for f, targets in byFrame(lines) do
 		for target, who in targets do
 			truthy(not (who.ClubRig and who.RaveRig), "frame " .. f .. ": both wrote " .. target)
@@ -1339,6 +1482,35 @@ test("hand-offs Club, Rave, Event, Normal: never two writers in a frame, the loo
 		end
 	end
 	truthy(data[w.rig].attrs[CLIENT.Rave_Own] == false, "RaveRig stopped asking at Normal")
+end)
+
+test("Club: the lasers take the phrase's accent, toned, never blue, changing only with it", function()
+	local lines = writes({ track = TRACK_CLUB, tempo = 128 }, { "ClubRig", "RaveRig" })
+	local function rgb(text)
+		local r, g, b = string.match(text, "RGB%(([^,]+),([^,]+),([^)]+)%)")
+		return tonumber(r), tonumber(g), tonumber(b)
+	end
+	local accentAt, accentKind, beamWrites = {}, nil, 0
+	for _, line in lines do
+		local f, target, value = string.match(line, "^(%d+) %S+ ([^=]+)=(.*)$")
+		f = tonumber(f)
+		if string.find(target, "@" .. CLIENT.Rave_AccentAttr .. "$") then
+			local r, _, b = rgb(value)
+			accentKind = r and (r >= b and "red" or "violet")
+			accentAt[f] = true
+		elseif string.find(target, "Beam%.Color$") then
+			beamWrites += 1
+			local r, g, b = rgb(value)
+			truthy(accentAt[f] or accentAt[f - 1], "a laser recoloured off the accent's change at frame " .. f)
+			if not (r > 0.97 and g > 0.97 and b > 0.97) then
+				truthy((r >= b and "red" or "violet") == accentKind, "a laser off the accent at frame " .. f)
+				-- toned: short of the accent's full colour
+				truthy(g > 0.2, "a laser at the full accent at Club, frame " .. f)
+			end
+			truthy(r >= b or r - g > 0.03, "a blue laser at frame " .. f)
+		end
+	end
+	truthy(beamWrites > 0 and next(accentAt) ~= nil, "no colour written")
 end)
 
 test("no hook: RaveRig writes the lasers and the loop after today's ClubRig each frame, past HookWait", function()
@@ -1379,7 +1551,8 @@ test("Rave to Club: the beams get their built widths and ClubRig takes the laser
 	for _, line in lines do
 		local f, who, target = string.match(line, "^(%d+) (%S+) ([^=]+)=")
 		if who == "RaveRig" and tonumber(f) > 10 * 60 then
-			truthy(string.find(target, "@") ~= nil or isLoop(target), "RaveRig wrote " .. target .. " in frame " .. f)
+			truthy(string.find(target, "@") ~= nil or isLoop(target) or string.find(target, "Beam%.Color$") ~= nil,
+				"RaveRig wrote " .. target .. " in frame " .. f)
 		end
 		clubLasers = clubLasers or (who == "ClubRig" and string.find(target, "Lasers") ~= nil)
 		truthy(not (who == "ClubRig" and isLoop(target) and tonumber(f) > 10 * 60 + 1), "ClubRig wrote the loop")

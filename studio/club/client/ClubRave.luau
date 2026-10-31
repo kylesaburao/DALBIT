@@ -33,7 +33,10 @@
 --                               -- split drawn from key), returns how many
 --   ClubRave.lasers(s, P, n)    -- this frame's lasers (fills s's beam arrays for a unit of n beams)
 --   ClubRave.beam(s, i, k, n)   -- laser unit i's beam k of n in state s: how lit (0..1), its yaw (-1..1 of the span
---                               -- either side of the unit's aim) and its tilt (0..1, from LaserRise to LaserTilt)
+--                               -- either side of the unit's aim), its tilt (0..1, from LaserRise to LaserTilt) and
+--                               -- whether it takes the accent (else white)
+-- The room's accent (s.accent, Violet or Red, and s.allRed) is decided in ClubRave.frame, the one source RaveRig,
+-- ClubRig's wash (through RaveRig's rig attributes) and HaloShow's loop all follow.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRave. Mirror of studio/club/client/ClubRave.luau in the project folder.
 local ClubRave = {}
 
@@ -46,12 +49,19 @@ ClubRave.PREFIX = "Rave_"
 ClubRave.LEVEL_KEYS = {
 	"LaserWidth", "LaserT", "LaserBrightness", "SweepScale", "SweepBeats", "TiltBeats", "PulseBeats",
 	"LowFireBeats", "DropFanBeats", "FlashEvery", "FlashBeats", "RampDoublings", "FlashBoost", "Looks", "Density",
-	"SpeedSteps", "Cap", "LitFloor", "LowShare", "LookBars",
+	"SpeedSteps", "Cap", "LitFloor", "LowShare", "LookBars", "Accent", "DropAccent", "DropPhrases", "AccentFixtures",
 }
 ClubRave.SHARED_KEYS = {
 	"Hard", "Own", "Yield", "Flash", "OwnLoop", "OwnAll", "ColorSteps", "PhraseBeats", "RampBeats", "HookWait",
 	"OnsetSlowest", "NominalBeat", "BarBeats", "GroupMin", "GroupMax", "GroupSpacing", "LooksAtOnce", "PeakAllBeats",
+	"RedLight", "RedLens", "AccentAttr", "AccentLensAttr", "ClubAccents", "ClubFixtures", "PeakRedBeats", "AccentLit",
+	"ClubLaserColor", "ClubLaserTone",
 }
+-- the room's accents (one at a time, with white), the Club lasers' colours, and the fixtures that take the accent
+ClubRave.VIOLET, ClubRave.RED = "Violet", "Red"
+ClubRave.ACCENTS = { Violet = true, Red = true }
+ClubRave.CLUB_LASER = { Accent = true, White = true, Blue = true }
+ClubRave.FIXTURES = { Wash = true, Lasers = true, Halo = true }
 -- the lasers' looks. Each unit's beams move in groups (runs of GroupMin..GroupMax beams, a new split each look): a
 -- group's beams share their on and off, angle and motion, GroupSpacing apart round the group's angle, and each group
 -- has its own phase, sweep period (SweepBeats halved or doubled up to SpeedSteps times) and direction. The second unit
@@ -95,7 +105,21 @@ function ClubRave.params(attrs: { [string]: any }): Params?
 				return nil
 			end
 		end
+		L.fixtures = ClubRave.hardSet(L.AccentFixtures)
+		if not (ClubRave.ACCENTS[L.Accent] and ClubRave.ACCENTS[L.DropAccent]) then
+			return nil
+		end
 		P.levels[level] = L
+	end
+	P.clubAccents = string.split(P.ClubAccents, ",")
+	for _, a in P.clubAccents do
+		if not ClubRave.ACCENTS[a] then
+			return nil
+		end
+	end
+	P.clubFixtures = ClubRave.hardSet(P.ClubFixtures)
+	if not ClubRave.CLUB_LASER[P.ClubLaserColor] then
+		return nil
 	end
 	P.hard = ClubRave.hardSet(P.Hard)
 	return P
@@ -291,6 +315,23 @@ function ClubRave.frame(s: { [string]: any }, P: Params, level: string, b: numbe
 		sec.breakAge, sec.peak
 	s.buildBeats, s.beatsToDrop = sec.buildBeats, sec.beatsToDrop
 	s.reduceMotion, s.swell = false, swell
+	-- the room's accent: at Club the ClubAccents a phrase each; at Rave and Event the level's Accent, its DropAccent
+	-- from a drop to the DropPhrases-th phrase change after it; allRed through a peak drop's first PeakRedBeats beats
+	local levelValues = P.levels[level]
+	if level == ClubRave.CLUB or not levelValues then
+		s.accent = P.clubAccents[s.phrase % #P.clubAccents + 1]
+		s.allRed = false
+	else
+		local since = math.huge
+		if sec.dropAge < math.huge then
+			since = s.phrase - (phraseBase + math.floor((b - sec.dropAge - base) / pb + 1e-6))
+		end
+		s.accent = since < levelValues.DropPhrases and levelValues.DropAccent or levelValues.Accent
+		s.allRed = sec.peak and sec.dropAge < P.PeakRedBeats
+		if s.allRed then
+			s.accent = ClubRave.RED
+		end
+	end
 	if not L then
 		s.flashKey = nil
 		return s
@@ -339,8 +380,8 @@ end
 -- the arrays a state's lasers are written into, made once
 local function arrays(s)
 	if not s.beamG then
-		s.beamG, s.beamYaw, s.beamTilt, s.groupOf = {}, {}, {}, {}
-		s.groups = { start = {}, size = {}, look = {}, on = {}, g = {} }
+		s.beamG, s.beamYaw, s.beamTilt, s.groupOf, s.beamAccent = {}, {}, {}, {}, {}
+		s.groups = { start = {}, size = {}, look = {}, on = {}, g = {}, accent = {} }
 	end
 end
 
@@ -402,7 +443,10 @@ function ClubRave.lasers(s: { [string]: any }, P: Params, n: number)
 			on = beat % L.LowFireBeats == 0 and share(gi, beat) < L.LowShare
 			g, angle = env, place / 2 + swing / 2
 		end
+		-- the group's colour this look period: the accent for about AccentLit of the groups, else white; all accent
+		-- through a peak's red
 		G.on[gi], G.g[gi] = on, g
+		G.accent[gi] = s.allRed or share(gi, period + 3 * n) < P.AccentLit
 		if on then
 			lit += size
 		end
@@ -430,16 +474,17 @@ function ClubRave.lasers(s: { [string]: any }, P: Params, n: number)
 	for k = 1, n do
 		local gi = s.groupOf[k]
 		s.beamG[k] = G.on[gi] and G.g[gi] or 0
+		s.beamAccent[k] = G.accent[gi]
 	end
 end
 
-function ClubRave.beam(s: { [string]: any }, i: number, k: number, n: number): (number, number, number)
-	-- the second unit mirrors the first: its beam k is the first's beam n + 1 - k, turned the other way
+function ClubRave.beam(s: { [string]: any }, i: number, k: number, n: number): (number, number, number, boolean)
+	-- the second unit mirrors the first: its beam k is the first's beam n + 1 - k, turned the other way, in its colour
 	if i % 2 == 0 then
 		local m = n + 1 - k
-		return s.beamG[m], -s.beamYaw[m], s.beamTilt[m]
+		return s.beamG[m], -s.beamYaw[m], s.beamTilt[m], s.beamAccent[m]
 	end
-	return s.beamG[k], s.beamYaw[k], s.beamTilt[k]
+	return s.beamG[k], s.beamYaw[k], s.beamTilt[k], s.beamAccent[k]
 end
 
 return table.freeze(ClubRave)

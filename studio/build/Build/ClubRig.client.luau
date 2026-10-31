@@ -390,7 +390,10 @@ RunService.RenderStepped:Connect(function(dt)
 	-- Rave_Yield names; under Rave_OwnAll the heads and strobes flash, as on a drop (within
 	-- FlashMaxRate), while RaveRig sets the one Rave_Flash names to its level's FlashBoost: a beat flash that the cap holds
 	-- back is left out, so the heads never go dark for it, and the flashes it starts (not a drop's or the Strobe cue's)
-	-- light the heads and strobes FlashBoost times as bright. Unasked, every line below runs as without this block.
+	-- light the heads and strobes FlashBoost times as bright. While RaveRig sets the rig attributes Rave_AccentAttr and
+	-- Rave_AccentLensAttr name (the room's accent, brief 18 item 35), the wash (the heads' wash and lenses, their beams,
+	-- the haze, the pars) takes that colour in place of its violet and blue. Unasked and unset, every line below runs as
+	-- without this block.
 	local ownName, yieldName = life and life:GetAttribute("Rave_Own"), life and life:GetAttribute("Rave_Yield")
 	local flashName = life and life:GetAttribute("Rave_Flash")
 	local owns = ownName ~= nil and rig:GetAttribute(ownName) or nil
@@ -402,6 +405,10 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	local boostAt = raving and flashName ~= nil and rig:GetAttribute(flashName)
 	local raveFlash = type(boostAt) == "number"
+	local accentName = life and life:GetAttribute("Rave_AccentAttr")
+	local accentLensName = life and life:GetAttribute("Rave_AccentLensAttr")
+	local raveAccent = accentName ~= nil and rig:GetAttribute(accentName) or nil
+	local raveAccentLens = accentLensName ~= nil and rig:GetAttribute(accentLensName) or nil
 	-- ---- rave hook (end) ----
 	local holdDrops, holdPeaks = false, false
 	if music and music:GetAttribute("PausedAt") ~= nil then
@@ -494,6 +501,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local mix = washFrom + (washTo - washFrom) * math.clamp((t - fadeAt) / washFade, 0, 1)
 	mix = (1 - math.cos(TURN / 2 * mix)) / 2
 	local washColor, lensColor = washA:Lerp(washB, mix), lensA:Lerp(lensB, mix)
+	if raveAccent and raveAccentLens then washColor, lensColor = raveAccent, raveAccentLens end -- rave hook
 	if washColor ~= washLast then
 		washLast, washSeq = washColor, ColorSequence.new(washColor)
 	else
