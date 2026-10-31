@@ -2145,9 +2145,9 @@ does not build them, so the Building snapshot is unchanged.
         are. During the club event VipEventDancers more come and take
         the free tiles, so the event fills all eight. The aisles round
         the inlay carry the walk to the booths and the stools. During a
-        guest set with UNBROKEN visiting, its members stand at the VIP
-        rail ("Guest set", below): five rail spots behind the rail
-        tables' stools, off the inlay.
+        guest set with UNBROKEN visiting, its own members (Life's) stand
+        at the VIP rail ("Guest set", below): five rail spots behind the
+        rail tables' stools, off the inlay.
   Club event   ServerStorage.DalbitClub: Event (boolean, the staff's event
         mode sets it) and EventDancers (the event-only dancers alive,
         Life's count). While Event is true every dancer and club guest
@@ -2313,43 +2313,50 @@ does not build them, so the Building snapshot is unchanged.
         no auto event running (SkySync EventLocked false) sends an early
         DJ home.
   Guest set    A visiting DJ plays a guest set (6b2, decisions 56 and
-        72; brief 23 answer 8): HEXA, on a celebrity visit, plays
-        Kit.Celeb.Stars.hexa.guestSet.tracks (2) tracks. The celebrity
-        runtime (DalbitCeleb's CelebRuntime, through Celeb's adapter, a
-        no-op where DalbitClub is absent) asks for it as the visit comes
-        in (GuestSet.start(lookKey, starKey, opts); stop when the visit
-        is sent home or gone); ClubLife plays it once the star's own
-        body (the visit party's, opts.model) is in the club box, its
-        ECLIPSE leg. A body in HEXA's CelebLookData look (the HexMask
-        garment) appears unseen at the lower service lift and walks the
-        B2B DJs' route to a free waiting spot. In the event the booth's
-        three spots are full: it takes the spot of the next B2B DJ due
-        (GuestSet.replaced: never Hina, never the deck's holder), who
-        walks out for the set and back in after it; a B2B DJ due in
-        while the guest has the booth (the event starting mid-set)
-        stays out the same way, so the booth never holds a fourth. On
-        its spot the guest takes the deck at once (a handover; Hina
-        hypes on a waiting spot) and the rotation holds (DjHandoverAt
-        none); it mixes in two new tracks (its own CueClock's track
-        changes) and hands back at the second one's swap (B2B.swapAt,
-        GuestSet.handBack): to Hina outside the event, to the next in
-        the rotation in it. B2B.primaryFor, upcoming and eventOff take
-        the guest's index: it is primary at the deck, event or not
-        (outside the event Hina is primary every tick but then); the
-        event ending mid-set leaves it the deck. Then it walks out and
-        is removed unseen, and ServerStorage.DalbitClub.GuestSetEnded
+        72; brief 23 answer 8) with its own body, one body per star
+        (6b2 interfaces 15): HEXA, on a celebrity visit, plays
+        Kit.Celeb.Stars.hexa.guestSet.tracks (2) tracks. Once its
+        party stays in its ECLIPSE leg, the celebrity runtime
+        (DalbitCeleb's CelebRuntime, through Celeb's adapter, a no-op
+        where DalbitClub is absent) has Life walk HEXA on the navmesh
+        to the hand-over point (Kit.ClubLife.GuestSet.Front: the B2B
+        route's last navmesh point at the DJ front, x 218.5) and lend
+        its body to the club there (GuestSet.start(body, starKey,
+        opts)); Life then leaves the body alone and holds its party's
+        stay. ClubLife takes it on in Workspace.DalbitCrowd (so DjGear
+        sees it) through the scripted gap legs to a free waiting spot.
+        In the event the booth's three spots are full: it takes the
+        spot of the next B2B DJ due (GuestSet.replaced: never Hina,
+        never the deck's holder), who walks out for the set and back
+        in after it; a B2B DJ due in while the guest has the booth
+        (the event starting mid-set) stays out the same way, so the
+        booth never holds a fourth. On its spot the guest takes the
+        deck at once (a handover; Hina hypes on a waiting spot) and
+        the rotation holds (DjHandoverAt none); it mixes in two new
+        tracks (its own CueClock's track changes) and hands back at
+        the second one's swap (B2B.swapAt, GuestSet.handBack): to Hina
+        outside the event, to the next in the rotation in it.
+        B2B.primaryFor, upcoming and eventOff take the guest's index:
+        it is primary at the deck, event or not (outside the event
+        Hina is primary every tick but then); the event ending mid-set
+        leaves it the deck. Then it walks back out to the hand-over
+        point and is given back (unanchored, its DJ attributes
+        cleared, back in Life's folder; GuestSet.showing(starKey)
+        false), and ServerStorage.DalbitClub.GuestSetEnded
         (Kit.ClubLife.GuestSet.Ended, a BindableEvent) fires (starKey,
-        played). With UNBROKEN visiting (Kit.Celeb's guestSet.rail;
-        opts.rail lists its members in the house), each member's body
-        walks in from the service lift as the early DJs do, from the
-        guest's walk in till its set ends, and stands on a claimed rail
-        spot (Kit.ClubLife.GuestSet.Rail, Claims "Rail:<i>"): one
-        between each pair of the rail tables' stools, a body's room
-        behind their approaches (y 116.4; x 170, 174, 178, 182 and
-        200.5), facing the deck, playing FanCheer or StarWave
-        (RailMoves) every LoungeGap seconds. GuestSet.showing(starKey)
-        is true while the club shows that star's body: the house's own
-        party body for the star is not hidden by the club.
+        played); HEXA rejoins its party's dancing, or its leave. Sent
+        home mid-set (GuestSet.stop), the deck is handed back at once
+        and the body walks out to the hand-over point and leaves with
+        its party. With UNBROKEN visiting (Kit.Celeb's guestSet.rail)
+        and its party staying at its table or in the club, Life walks
+        its members on the navmesh, while the club has HEXA, to
+        claimed rail spots (Kit.ClubLife.GuestSet.Rail, Claims
+        "Rail:<i>", Kit.Celeb.GuestSet): one between each pair of the
+        rail tables' stools, a body's room behind their approaches (y
+        116.4; x 170, 174, 178, 182 and 200.5), facing the deck,
+        playing FanCheer or StarWave (RailMoves) every LoungeGap
+        seconds; they walk back to their party when the set ends.
+        ClubLife spawns no body for a visiting star.
   Drop signal  ServerStorage.DalbitClub.Drop (Kit.ClubLife.DropSignal), a
         BindableEvent only ClubLife fires: once per cue entry of the
         playing ECLIPSE track's map as its time passes, with { track,
@@ -2586,7 +2593,12 @@ like ECLIPSE LIFE's, not building geometry.
         star leaves. Two stars in: one walking past the other's table
         toasts with it (builder2's Toast when there, at that table's
         GrillKey), the players seated there or at the next table joining
-        (ToastedWith).
+        (ToastedWith). HEXA's ECLIPSE leg brings his guest set with his
+        own body ("Guest set" under ECLIPSE): the runtime walks him to
+        the DJ front and lends him to the club (Life's handle: inClub,
+        away, lend, back; no prompts on him meanwhile, his party's stay
+        held), and walks UNBROKEN's members in the house to the VIP rail
+        and back; each star is one body.
         CHEF ODA RYU in the kitchen (74): on half his visits
         (kitchenChance), once his party has sat 30 s at a table on the
         main floor (a lower private room keeps him seated), he gets up

@@ -29,8 +29,8 @@
 --          Kitchen.claimPlate on FoodBus.kitchen (the live Kitchen), its claim's finish Service.finish(k.q, ticket.job)
 --          and unclaim Kitchen.unclaim(k, ticket), each skipped once FoodBus.kitchen is another (a new Building
 --          dropped the ticket); nil where any of them is absent or fails, so the chef finds no plate and nods
---   guestSet: the club's guest set (56, 72), ServerScriptService.DalbitClub.GuestSet's start and stop, found on each
---          call; nothing where it is absent or fails
+--   guestSet: the club's guest set (56, 72; 6b2 interfaces 15), ServerScriptService.DalbitClub.GuestSet's start, stop
+--          and showing, found on each call; nil where it is absent or fails (showing nil: no club to lend a body to)
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -201,7 +201,7 @@ local function clubGuest(name: string)
 		return res
 	end
 end
-local guestSet = { start = clubGuest("start"), stop = clubGuest("stop") }
+local guestSet = { start = clubGuest("start"), stop = clubGuest("stop"), showing = clubGuest("showing") }
 
 -- the star prompts' presses go to the runtime made below
 local Celeb

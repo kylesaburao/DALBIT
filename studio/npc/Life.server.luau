@@ -100,10 +100,13 @@
 -- from Celeb.follow), then stand at the table's posts facing out (Celeb.stands) with the members that have no seat,
 -- and step playfully into a nearing player's way and back (Celeb.sidestep); the stars wave at the host desk. The
 -- handle plays a gesture over one star or all (a prompt's wave or signing, a toast), holds a star's photo pose, and
--- names its table by builder2's GrillKey where there is one. For the chef's kitchen visit (decision 74) it walks a
--- star away from its seated party on its floor (its bodyguards following and holding where told), reports the walk,
--- and sends it back to its seat with its guards to their stands (Visit.away, Visit.arrived, Visit.back). Its ECLIPSE leg dances on the VIP floor's spots, the
--- bodyguards standing on theirs. A visit sent home (the STAFF row) leaves as an early party does. Its fans and its
+-- names its table by builder2's GrillKey where there is one. For the chef's kitchen visit (decision 74) and the guest
+-- set it walks a star away from its party, from any floor (its bodyguards following and holding where told; a Claims
+-- key held for the party where given), reports the walk, and brings it back to its party (HouseRules.rejoin: its
+-- seat, its club dancing, or its party's own newer walk) with the guards that followed it (Visit.away, Visit.arrived,
+-- Visit.back). Its ECLIPSE leg dances on the VIP floor's spots, the bodyguards standing on theirs. For HEXA's guest set
+-- (6b2 interfaces 15) the runtime walks the star from that leg to the club's hand-over point and lends its body to the
+-- club there (Visit.lend: no wants started, no idle, the party's stay held) till the club gives it back. A visit sent home (the STAFF row) leaves as an early party does. Its fans and its
 -- photographer come up the main lift a visit's lobbyDelay after it leaves its lift (Celeb.leftLift, Celeb.fansDue) as
 -- their own party, outside the ceiling and the leavers as the event's dancers are: the fans on the main lift lobby's
 -- gathering spots (claimed, as a leaving party's), the photographer at its post beside the host desk
@@ -1140,7 +1143,9 @@ end
 local function walkerLoop(r, idle)
 	while alive and not r.dead and r.npc.model.Parent do
 		local want = r.want
-		if want and not want.started then
+		if r.lent then
+			task.wait(C.Tick) -- lent to the club (Visit.lend): its wants wait till it is back
+		elseif want and not want.started then
 			want.started = true
 			local ok, res = pcall(runWant, r, want)
 			if not ok then
@@ -1686,19 +1691,28 @@ function Visit.starOf(p, starId)
 	return nil
 end
 
--- the star walks (on the navmesh, never set onto it; halted by a newer want) to spot { at, face } (plan) on floor,
--- its walk marked away (seatStragglers leaves it there); false when it is not on that floor. With holds
--- ({ { at, face } }, plan) its bodyguards follow it and stand on them, by their slots, once it is there
-function Visit.away(p, starId, spot, floor, holds)
+-- the star walks (on the navmesh, never set onto it; halted by a newer want) to spot { at, face } (plan) on floor, from
+-- wherever it is (across floors by the stair: the path agent's radius is within the stair's), its walk marked away
+-- (seatStragglers leaves it there); false when it is not in the house or lent to the club. With holds ({ { at, face }
+-- }, plan) its bodyguards follow it and stand on them, by their slots, once it is there. opts (optional): claim, a
+-- Claims key held for the party till the star is back (false when another holds it); venue, the venue the walk goes
+-- into (its doors held), else its party's
+function Visit.away(p, starId, spot, floor, holds, opts)
 	local m, F = Visit.starOf(p, starId), FLOORS[floor]
-	if not (m and F and p.group) then
+	if not (m and F) or m.lent then
 		return false
 	end
-	local _, _, z = planOf(m.npc.root.Position)
-	if HouseRules.floorAt(z, FLOORS) ~= floor then
-		return false
+	opts = opts or {}
+	if opts.claim and opts.claim ~= m.claim then
+		if not Claims.claim(opts.claim, p) then
+			return false
+		end
+		if m.claim then
+			Claims.release(m.claim, p)
+		end
+		m.claim = opts.claim
 	end
-	local venue = Machine.venue(p)
+	local venue = opts.venue or Machine.venue(p)
 	local function walk(s, stand)
 		return { kind = "Walk", points = { floorPoint(s.at, floor) }, reach = C.SpotReach,
 			face = s.face and Kit.world(s.face[1], s.face[2], F.z), to = venue, stand = stand, epoch = p.epoch }
@@ -1734,30 +1748,77 @@ function Visit.arrived(p, starId)
 	return w.ok == true
 end
 
--- the star back to its seat (set onto it once if no walk gets there: seatStragglers), its bodyguards following and on
--- to their stands at the table (standsAt), as when the party sat down
+-- the star back with its party (HouseRules.rejoin): lent to the club, the house takes its body again; its claim goes;
+-- if its party gave it a newer want meanwhile (it moved on, or leaves) it carries that out, else back to its seat (set
+-- onto it once if no walk gets there: seatStragglers), or to its club dancing, or it stands. Its bodyguards that
+-- followed it follow it back, on to their stands at the table when it sits
 function Visit.back(p, starId)
 	local m = Visit.starOf(p, starId)
-	if not (m and p.group) then
+	if not m then
 		return
 	end
+	local lent, w = m.lent, m.want
+	m.lent = nil
+	if m.claim then
+		Claims.release(m.claim, p)
+		m.claim = nil
+	end
+	local mine = w ~= nil and (w.away == true or (lent ~= nil and w == lent.want))
+	local how = HouseRules.rejoin(mine, Machine.seated(p) and p.group ~= nil and m.seatTarget ~= nil,
+		Visit.inClub(p))
 	local venue = Machine.venue(p)
-	if m.seatTarget then
+	if how == "Seat" then
 		m.forcedSeat = nil
 		m.want = { kind = "Seat", seat = m.seatTarget, to = venue, epoch = p.epoch }
+	elseif how == "Club" then
+		m.want = { kind = "Club", epoch = p.epoch }
+	elseif how == "Stand" then
+		m.want = { kind = "Stand", epoch = p.epoch }
 	end
-	local stands = standsAt(p, p.group, venue)
+	if how == "Party" then
+		return
+	end
+	local stands = if how == "Seat" then standsAt(p, p.group, venue) else {}
 	local slot = 0
 	for k, g in p.members do
 		if g.guard then
 			slot += 1
-			if not g.dead then
+			local gw = g.want
+			if not g.dead and gw and gw.kind == "Follow" and gw.leader == m then
 				local f = stands[k]
 				g.want = { kind = "Follow", leader = m, slot = slot, final = f, stand = f ~= nil and f.stand,
 					epoch = p.epoch }
 			end
 		end
 	end
+end
+
+-- the party staying in its ECLIPSE leg (dancing there, not gathering to leave)
+function Visit.inClub(p)
+	return partySet[p] == true and p.state == "Stay" and p.clubVenue ~= nil and not p.regroup
+end
+
+-- the star's body lent to the club (GuestSet, 6b2 interfaces 15): the house stops driving it (no wants started, no
+-- idle) and holds its party's stay till Visit.back; its body, or nil when it is not in the house
+function Visit.lend(p, starId)
+	local m = Visit.starOf(p, starId)
+	if not m or m.lent then
+		return nil
+	end
+	m.lent = { want = m.want }
+	overlay(m.npc, nil)
+	setAction(m.npc, nil)
+	return m.npc
+end
+
+-- whether any of the party's bodies is lent to the club
+function Visit.lent(p)
+	for _, m in p.members do
+		if m.lent then
+			return true
+		end
+	end
+	return false
 end
 
 -- the visit's party as the runtime sees it (CelebRuntime's handle)
@@ -1810,14 +1871,20 @@ local function handleFor(p)
 		pose = function(starId, name, seconds)
 			Visit.pose(p, starId, name, seconds)
 		end,
-		away = function(starId, spot, floor, holds)
-			return Visit.away(p, starId, spot, floor, holds)
+		away = function(starId, spot, floor, holds, opts)
+			return Visit.away(p, starId, spot, floor, holds, opts)
 		end,
 		arrived = function(starId)
 			return Visit.arrived(p, starId)
 		end,
 		back = function(starId)
 			Visit.back(p, starId)
+		end,
+		inClub = function()
+			return Visit.inClub(p)
+		end,
+		lend = function(starId)
+			return Visit.lend(p, starId)
 		end,
 	}
 end
@@ -2393,8 +2460,9 @@ local function stepParty(p, view, now)
 		toSeatsStep(p, now)
 	elseif before == "Leave" then
 		leaveStep(p, now)
-	elseif before ~= "Gone" and not (p.event and before == "Stay") then
-		-- an event party stays till the event ends (the controller then sends it out)
+	elseif before ~= "Gone" and not (p.event and before == "Stay") and not (before == "Stay" and Visit.lent(p)) then
+		-- an event party stays till the event ends (the controller then sends it out); a celebrity party while the club
+		-- has its star's body (the guest set) till it is back
 		Machine.tick(p, now, C, rng)
 	end
 	if p.state ~= before then

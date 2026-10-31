@@ -432,6 +432,16 @@ test("greetSpot: the party stops in the hall between the core door and the host,
 	same(HouseRules.spread(centre, dir, 6, 3, 3), "(70.5,111) (73.5,111) (76.5,111) (70.5,108) (73.5,108) (76.5,108)")
 end)
 
+test("rejoin: a star back from a walk away or the club: its party's newer want, else its seat, its club stay or stand",
+	function()
+	eq(HouseRules.rejoin(false, true, false), "Party", "its party moved on meanwhile: that walk")
+	eq(HouseRules.rejoin(false, false, true), "Party", "even in the club")
+	eq(HouseRules.rejoin(true, true, false), "Seat", "back to its seat")
+	eq(HouseRules.rejoin(true, false, true), "Club", "back to dancing in the club")
+	eq(HouseRules.rejoin(true, true, true), "Seat", "a seat first")
+	eq(HouseRules.rejoin(true, false, false), "Stand", "else it stands")
+end)
+
 test("regroupSpot: a club party gathers in the vestibule, clear of the podium and the coat check", function()
 	local centre, dir = HouseRules.regroupSpot(PLAN, 3)
 	same({ centre }, "(149,170)", "3 east of the bar-lounge wall's club face (146), on the door's middle")

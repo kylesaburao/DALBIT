@@ -5950,7 +5950,22 @@ Kit.ClubLife.GuestSet = {
 	Ended = "GuestSetEnded",  -- the BindableEvent on ServerStorage.<Event.folder>, fired (starKey, played) as a set ends
 	RailMoves = { "FanCheer", "StarWave" }, -- Kit.Npc.Anim's (Kit.Celeb.Anim): a cheer and a wave to the booth
 	RailGap = Kit.ClubLife.B2B.LoungeGap, -- seconds between them: as often as an early DJ's lounge gestures
+	RailKey = "Rail:",        -- a rail spot's key in Claims: this with the spot's index
 }
+do
+	-- the hand-over point (Front, plan x, y on the lower floor): the B2B DJs' route's last navmesh point (B2B.route's,
+	-- the DJ front's x at the gap's y), where the house's walk brings the guest's own body and the club's scripted legs
+	-- take it on into the booth, and where the club gives it back
+	local B = Kit.ClubLife.B2B
+	local front
+	for _, target in Plan.TARGETS do
+		if target.name == "club DJ (front)" then
+			front = target.points[1]
+		end
+	end
+	assert(front, "Kit.ClubLife.GuestSet: no Plan target club DJ (front)")
+	Kit.ClubLife.GuestSet.Front = { front[1], B.GapY }
+end
 do
 	local G, C = Kit.ClubLife.GuestSet, Kit.ClubLife
 	-- the rail spots (plan x, y, on the VIP ledge): the rail group's members stand behind the VIP rail tables' stools
@@ -8972,6 +8987,33 @@ do
 		nod = { anim = "Bow", weight = 0.5, hold = 2 },
 		plateAnim = "Cook",
 		modules = { folder = "DalbitNpcs", bus = "FoodBus", kitchen = "Kitchen", service = "Service" },
+	}
+end
+-- HEXA's guest set from the house's side (6b2 interfaces 15; ServerScriptService.DalbitClub's GuestSet plays it): the
+-- set star's own body walks from its party's ECLIPSE leg to the club's hand-over point (front, on floor) and the club
+-- takes it from there; the rail group's members walk to the rail spots (rail: { at, face } facing the deck, claimed
+-- in Claims as railKey .. i) and play moves every gap seconds. The club's values, Kit.ClubLife's
+do
+	local G, B = Kit.ClubLife.GuestSet, Kit.ClubLife.B2B
+	local club
+	for name, v in Kit.Npc.Venues do
+		if v.club then
+			assert(club == nil, "Kit.Celeb.GuestSet: more than one club venue")
+			club = name
+		end
+	end
+	local rail = {}
+	for i, p in G.Rail do
+		rail[i] = { at = p, face = B.Deck }
+	end
+	Kit.Celeb.GuestSet = {
+		front = { at = G.Front },
+		floor = Kit.Lifts.LOWER,
+		venue = club, -- the club's venue (Kit.Npc.Venues): the walks to the rail hold its doors
+		rail = rail,
+		railKey = G.RailKey,
+		moves = G.RailMoves,
+		gap = G.RailGap,
 	}
 end
 -- UNBROKEN's signal red, the one reference the fans' lightsticks, the LIGHTSTICK SODA's stirrer (builder2's) and the
