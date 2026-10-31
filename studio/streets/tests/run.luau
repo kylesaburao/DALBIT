@@ -128,24 +128,92 @@ test("build: leg heights are the plan's levels", function()
 	end
 end)
 
--- the tests' own lane step: a 2-stud body
-local STEP = 2
+-- the tests' own lane step (a 2-stud body) and path agent radius; the lanes' margin inside a crosswalk's edges is that
+-- radius plus the plan's bollard radius, as Streets sets it from Kit.Npc.AgentRadius
+local STEP, AGENT = 2, 2
+local BOLLARD = DistrictPlan.GROUND.D.bollard
+local MARGIN = AGENT + BOLLARD.r
 
-test("lanes: across a 10-wide crosswalk, five 2-stud lanes from the right of the way across; reversed, the other side", function()
+test("lanes: across a 10-wide crosswalk, 2 apart and margin inside both edges, centred, from the right of the way across; reversed, the other side", function()
 	local north = { a = { 0, 0, 0 }, b = { 0, 20, 0 }, len = 20, crossing = true, crosswalk = { -5, 0, 5, 20 } }
-	eq(table.concat(StreetRoute.lanes(north, STEP), ","), "4,2,0,-2,-4", "north: offsets to the right (east)")
-	local p = StreetRoute.shift(north, north.a, 4)
-	eq(p[1], 4, "north lane 1 x (east of the line)")
+	eq(table.concat(StreetRoute.lanes(north, STEP, MARGIN), ","), "2,0,-2", "north: offsets to the right (east)")
+	eq(table.concat(StreetRoute.lanes(north, STEP, 1), ","), "4,2,0,-2,-4", "a body's half-width margin: the edges")
+	eq(table.concat(StreetRoute.lanes(north, STEP, 3.5), ","), "1,-1", "two lanes, centred")
+	eq(table.concat(StreetRoute.lanes(north, STEP, 4.5), ","), "0", "one lane: the centre")
+	local p = StreetRoute.shift(north, north.a, 2)
+	eq(p[1], 2, "north lane 1 x (east of the line)")
 	eq(p[2], 0, "north lane 1 y (still on the curb line)")
 	local south = { a = { 0, 20, 0 }, b = { 0, 0, 0 }, len = 20, crossing = true, crosswalk = { -5, 0, 5, 20 } }
-	eq(table.concat(StreetRoute.lanes(south, STEP), ","), "4,2,0,-2,-4", "south: the same offsets")
-	p = StreetRoute.shift(south, south.a, 4)
-	eq(p[1], -4, "south lane 1 x: the west half, so the two first lanes pass")
+	eq(table.concat(StreetRoute.lanes(south, STEP, MARGIN), ","), "2,0,-2", "south: the same offsets")
+	p = StreetRoute.shift(south, south.a, 2)
+	eq(p[1], -2, "south lane 1 x: the west half, so the two first lanes pass")
 	eq(p[2], 20, "south lane 1 y")
-	local narrow = { a = { 0, 0, 0 }, b = { 0, 20, 0 }, len = 20, crossing = true, crosswalk = { -0.5, 0, 0.5, 20 } }
-	eq(table.concat(StreetRoute.lanes(narrow, STEP), ","), "0", "too narrow for a body: the one centre lane")
+	local narrow = { a = { 0, 0, 0 }, b = { 0, 20, 0 }, len = 20, crossing = true, crosswalk = { -2, 0, 2, 20 } }
+	eq(table.concat(StreetRoute.lanes(narrow, STEP, MARGIN), ","), "0", "narrower than both margins: the centre line")
 	local plain = { a = { 0, 0, 0 }, b = { 0, 20, 0 }, len = 20, crossing = false }
-	eq(table.concat(StreetRoute.lanes(plain, STEP), ","), "0", "no crossing: the centre line")
+	eq(table.concat(StreetRoute.lanes(plain, STEP, MARGIN), ","), "0", "no crossing: the centre line")
+end)
+
+-- the plan's obstacles at the curbs: every bollard and every signal pole's footing collar, { x, y, radius }
+local function curbObstacles()
+	local out = {}
+	for _, b in DistrictPlan.GROUND.furniture.bollard do
+		table.insert(out, { b[1], b[2], BOLLARD.r })
+	end
+	for _, nd in DistrictPlan.GROUND.nodes do
+		for _, pole in nd.poles do
+			table.insert(out, { pole.at[1], pole.at[2], DistrictPlan.GROUND.D.base.r })
+		end
+	end
+	return out
+end
+
+-- the curb spots of every plan crossing's lanes at margin, closer than AGENT to an obstacle's face
+local function tightSpots(margin: number): { string }
+	local obstacles, out = curbObstacles(), {}
+	for _, r in ROUTES do
+		for _, leg in r.legs do
+			if leg.crossing then
+				for _, off in StreetRoute.lanes(leg, STEP, margin) do
+					for _, endAt in { leg.a, leg.b } do
+						local p = StreetRoute.shift(leg, endAt, off)
+						for _, o in obstacles do
+							local gap = math.sqrt((p[1] - o[1]) ^ 2 + (p[2] - o[2]) ^ 2) - o[3]
+							if gap < AGENT - 1e-6 then
+								table.insert(out, string.format("%s (%.1f, %.1f) %.2f off (%g, %g)", r.name, p[1], p[2],
+									gap, o[1], o[2]))
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
+test("lanes: every plan crossing's curb spots keep the path agent's radius off every bollard and signal pole", function()
+	local tight = tightSpots(MARGIN)
+	truthy(#tight == 0, "spots inside the agent's radius: " .. table.concat(tight, "; "))
+	-- the clamp is what keeps them clear: lanes out to a body's half-width from the edges stand by the bollards
+	truthy(#tightSpots(STEP / 2) > 0, "the unclamped lanes found no tight spot: the check is not testing the clamp")
+end)
+
+test("giveUp: a body in a lane is set onto its piece's end on the centre line and takes the centre lane; outside one, its lane stands", function()
+	local leg = { a = { 0, 0, 0 }, b = { 0, 20, 0 }, len = 20, crossing = true, crosswalk = { -5, 0, 5, 20 } }
+	local route = { name = "t", legs = { leg }, length = 20 }
+	local w = { route = 1, leg = 1, s = 0 }
+	local at, lane = StreetRoute.giveUp(route, w, 12, "k")
+	eq(at[1], 0, "x on the centre line, whatever lane it walked")
+	eq(at[2], 12, "y at the piece's end")
+	eq(lane.key, "k", "the crossing's key")
+	eq(lane.i, StreetRoute.CENTRE, "the centre lane")
+	eq(lane.off, 0, "no offset: the rest of the crossing on the centre line")
+	-- once on the centre line (or on no crossing) no key is given: its lane stands, so the next reset is no new lane
+	local at2, lane2 = StreetRoute.giveUp(route, w, 20, nil)
+	eq(at2[2], 20, "the leg's end")
+	eq(lane2, nil, "no new lane")
+	truthy(StreetRoute.CENTRE < 1, "the centre lane is no lane index another body can take")
 end)
 
 test("lane: the first free lane, else the first", function()
@@ -166,7 +234,7 @@ test("lanes: every plan crossing has at least two curb spots, distinct, a body e
 				count += 1
 				local cw = leg.crosswalk
 				truthy(cw, r.name .. ": a crossing without its crosswalk")
-				local lanes = StreetRoute.lanes(leg, STEP)
+				local lanes = StreetRoute.lanes(leg, STEP, MARGIN)
 				truthy(#lanes >= 2, string.format("%s: %d lane(s) at %g,%g", r.name, #lanes, leg.a[1], leg.a[2]))
 				local seen = {}
 				for i, off in lanes do
