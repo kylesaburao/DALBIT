@@ -2016,6 +2016,8 @@ does not build them, so the Building snapshot is unchanged.
         sleek black, tailored, statement jackets and a few harnesses,
         two women to each man, nothing daytime. B2B (ModuleScript, pure):
         the B2B schedule (below); offline tests studio/club/tests/b2b.luau.
+        GuestSet (ModuleScript, pure): a visiting DJ's guest set ("Guest
+        set", below); offline tests studio/club/tests/guest.luau.
         ClubDance (ModuleScript): which move each dancer plays, its crowd
         moments, pairs and glowsticks ("Dance draw", below); offline tests
         studio/club/tests/dance.luau.
@@ -2108,7 +2110,10 @@ does not build them, so the Building snapshot is unchanged.
         first; claimed, drifted between and walked back to as the pit's
         are. During the club event VipEventDancers more come and take
         the free tiles, so the event fills all eight. The aisles round
-        the inlay carry the walk to the booths and the stools.
+        the inlay carry the walk to the booths and the stools. During a
+        guest set with UNBROKEN visiting, its members stand at the VIP
+        rail ("Guest set", below): five rail spots behind the rail
+        tables' stools, off the inlay.
   Club event   ServerStorage.DalbitClub: Event (boolean, the staff's event
         mode sets it) and EventDancers (the event-only dancers alive,
         Life's count). While Event is true every dancer and club guest
@@ -2190,7 +2195,9 @@ does not build them, so the Building snapshot is unchanged.
         The south booth monitor overhangs the console's end toward the
         gap (clear of the sidestep by 0.12), so the sidestep stays on the
         gap's line to the lane before turning up the booth: the booth is
-        unchanged. Outside the event Hina is the DJ alone.
+        unchanged. Outside the event Hina is the DJ alone, but for a
+        guest set ("Guest set", below), which also holds the rotation
+        while the guest has the booth.
   DJ gear      The DJs use their gear in time with the music (brief 18
         items 52 to 57), in every mode, on each client (DjGear, a
         client Script; its schedule DjPlan, pure, offline tests
@@ -2271,6 +2278,44 @@ does not build them, so the Building snapshot is unchanged.
         event can't be foreseen: both walk in. A dark event night with
         no auto event running (SkySync EventLocked false) sends an early
         DJ home.
+  Guest set    A visiting DJ plays a guest set (6b2, decisions 56 and
+        72; brief 23 answer 8): HEXA, on a celebrity visit, plays
+        Kit.Celeb.Stars.hexa.guestSet.tracks (2) tracks. The celebrity
+        runtime (DalbitCeleb's CelebRuntime, through Celeb's adapter, a
+        no-op where DalbitClub is absent) asks for it as the visit comes
+        in (GuestSet.start(lookKey, starKey, opts); stop when the visit
+        is sent home or gone); ClubLife plays it once the star's own
+        body (the visit party's, opts.model) is in the club box, its
+        ECLIPSE leg. A body in HEXA's CelebLookData look (the HexMask
+        garment) appears unseen at the lower service lift and walks the
+        B2B DJs' route to a free waiting spot. In the event the booth's
+        three spots are full: it takes the spot of the next B2B DJ due
+        (GuestSet.replaced: never Hina, never the deck's holder), who
+        walks out for the set and back in after it; a B2B DJ due in
+        while the guest has the booth (the event starting mid-set)
+        stays out the same way, so the booth never holds a fourth. On
+        its spot the guest takes the deck at once (a handover; Hina
+        hypes on a waiting spot) and the rotation holds (DjHandoverAt
+        none); it mixes in two new tracks (its own CueClock's track
+        changes) and hands back at the second one's swap (B2B.swapAt,
+        GuestSet.handBack): to Hina outside the event, to the next in
+        the rotation in it. B2B.primaryFor, upcoming and eventOff take
+        the guest's index: it is primary at the deck, event or not
+        (outside the event Hina is primary every tick but then); the
+        event ending mid-set leaves it the deck. Then it walks out and
+        is removed unseen, and ServerStorage.DalbitClub.GuestSetEnded
+        (Kit.ClubLife.GuestSet.Ended, a BindableEvent) fires (starKey,
+        played). With UNBROKEN visiting (Kit.Celeb's guestSet.rail;
+        opts.rail lists its members in the house), each member's body
+        walks in from the service lift as the early DJs do, from the
+        guest's walk in till its set ends, and stands on a claimed rail
+        spot (Kit.ClubLife.GuestSet.Rail, Claims "Rail:<i>"): one
+        between each pair of the rail tables' stools, a body's room
+        behind their approaches (y 116.4; x 170, 174, 178, 182 and
+        200.5), facing the deck, playing FanCheer or StarWave
+        (RailMoves) every LoungeGap seconds. GuestSet.showing(starKey)
+        is true while the club shows that star's body: the house's own
+        party body for the star is not hidden by the club.
   Drop signal  ServerStorage.DalbitClub.Drop (Kit.ClubLife.DropSignal), a
         BindableEvent only ClubLife fires: once per cue entry of the
         playing ECLIPSE track's map as its time passes, with { track,
