@@ -10,7 +10,9 @@
 -- only stops arrivals: the leavers' ceiling holds at the old scale (settle) until the customers have fallen under the
 -- new one, so nobody is sent home for it. Parties arrive one at a time, cfg.ArrivalGap apart, a size drawn from cfg.PartySizes and an
 -- itinerary from cfg.Itineraries ("Hwa>Umbra": HWA, then UMBRA); one that can't be seated in its first venue now is
--- tried again after cfg.RetryGap. At server start the house fills at once (warm), each party placed part-way
+-- tried again after cfg.RetryGap. Of the parties bound for a club venue, cfg.ClubberShare (Clubbers.isClubber over
+-- their count, no draw) are the experienced clubbers' (brief 18 item 25): they come for the club alone (the itinerary
+-- from its club leg on) and the runtime dresses them in the clubbers' looks. At server start the house fills at once (warm), each party placed part-way
 -- through its stay by the runtime, so the evening is already going.
 -- The club event's dancers (phase 5q): while the event is on, parties of EventItinerary arrive cfg.EventGap apart
 -- until cfg.VipEventDancers are in or on their way to the VIP floor and cfg.EventDancers to the pit (the VIP floor's
@@ -25,7 +27,7 @@
 --       view = { event (on), extras, vipExtras (the pit's and the VIP floor's event guests in or on their way),
 --                canSeat = function(venue, size, vip) -> boolean }
 --   Population.itinerary(key)                   -- "Hwa>Umbra" -> { "Hwa", "Umbra" }
---   Population.arrival(state, view, now, cfg, rng, warm) -- the next party { size, itinerary } or nil
+--   Population.arrival(state, view, now, cfg, rng, warm) -- the next party { size, itinerary, clubber } or nil
 --       view = { players, customers, seats, canSeat = function(venue, size) -> boolean, scale, leaveScale }
 --   Population.leavers(parties, view, evictions, cfg)    -- the parties to send home early, in order
 --       parties: the party records (Machine); evictions: Seating.evictions; zoneOf(party) gives a party's zone
@@ -35,8 +37,9 @@ local Population = {}
 -- the shared weighted pick: by instance in the place, by path in the offline tests
 local Machine = require(if script then script.Parent.Machine else "./Machine")
 local pick = Machine.pick
+local Clubbers = require(if script then script.Parent.Clubbers else "./Clubbers")
 
-export type State = { nextArrival: number, nextEvent: number, leaveScale: number? }
+export type State = { nextArrival: number, nextEvent: number, leaveScale: number?, clubParties: number }
 export type View = {
 	players: number,
 	customers: number, -- guests in the house now (every party not Gone, by size; the event's left out)
@@ -54,7 +57,7 @@ export type EventView = {
 }
 
 function Population.new(now: number): State
-	return { nextArrival = now, nextEvent = now }
+	return { nextArrival = now, nextEvent = now, clubParties = 0 }
 end
 
 function Population.crowdScale(level: any, cfg): number
@@ -96,7 +99,7 @@ end
 
 -- The next party, or nil (not time yet, the house full, or nowhere to seat it). warm ignores the arrival timing.
 function Population.arrival(state: State, view: View, now: number, cfg, rng, warm: boolean?): { size: number,
-	itinerary: { string } }?
+	itinerary: { string }, clubber: boolean }?
 	if not warm and now < state.nextArrival then
 		return nil
 	end
@@ -112,12 +115,22 @@ function Population.arrival(state: State, view: View, now: number, cfg, rng, war
 		return nil
 	end
 	local itinerary = Population.itinerary(route)
+	-- the experienced clubbers: the club-bound party that is a clubber slot (Clubbers.isClubber over the club-bound
+	-- parties seated so far) comes for the club alone, its itinerary from the club leg on
+	local leg = Clubbers.clubLeg(itinerary, cfg.Venues)
+	local clubber = leg ~= nil and Clubbers.isClubber(state.clubParties + 1, cfg.ClubberShare)
+	if clubber then
+		itinerary = table.move(itinerary, leg :: number, #itinerary, 1, {})
+	end
 	if not view.canSeat(itinerary[1], size) then
 		state.nextArrival = now + cfg.RetryGap
 		return nil
 	end
+	if leg then
+		state.clubParties += 1
+	end
 	state.nextArrival = now + rng:NextNumber(cfg.ArrivalGap[1], cfg.ArrivalGap[2])
-	return { size = size, itinerary = itinerary }
+	return { size = size, itinerary = itinerary, clubber = clubber }
 end
 
 -- The next event party, or nil (the event off, not time yet, every dancer wanted already in or on their way, or no

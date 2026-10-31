@@ -108,6 +108,7 @@ local CFG = {
 	RetryGap = 5,
 	PartySizes = { [1] = 1, [2] = 4, [3] = 2, [4] = 3, [5] = 1, [6] = 1 },
 	Itineraries = { Hwa = 6, ["Hwa>Umbra"] = 2, ["Hwa>Eclipse"] = 2, Umbra = 1, Eclipse = 1 },
+	ClubberShare = 1 / 3,
 }
 
 local RNG = rngOf(7)
@@ -404,6 +405,55 @@ test("Population: arrivals keep their gap and respect room and seating", functio
 	truthy(Population.arrival(st, { players = 0, customers = 0, seats = 400, canSeat = function()
 		return true
 	end }, 300.1, CFG, r, true), "warm ignores the gap")
+end)
+
+test("Population: every third club-bound party is the clubbers', for the club alone; no draw spent on it", function()
+	local cfg = table.clone(CFG)
+	cfg.Itineraries = { ["Hwa>Eclipse"] = 1 }
+	local view = { players = 0, customers = 0, seats = 400, canSeat = function()
+		return true
+	end }
+	local st = Population.new(0)
+	local clubbers = {}
+	for k = 1, 9 do
+		local a = Population.arrival(st, view, 0, cfg, rngOf(k), true)
+		truthy(a, "arrival " .. k)
+		if a.clubber then
+			table.insert(clubbers, k)
+			eq(#a.itinerary, 1, "a clubber party's itinerary")
+			eq(a.itinerary[1], "Eclipse", "a clubber party comes for the club")
+		else
+			eq(a.itinerary[1], "Hwa", "the others keep theirs")
+		end
+	end
+	-- round(k / 3) steps up at k = 2, 5, 8 (half rounds up)
+	eq(table.concat(clubbers, ","), "2,5,8", "the clubber slots")
+	-- a party that can't be seated takes no slot: the next club-bound party is tried as the same one
+	local st2 = Population.new(0)
+	Population.arrival(st2, view, 0, cfg, rngOf(1), true)
+	local full = { players = 0, customers = 0, seats = 400, canSeat = function()
+		return false
+	end }
+	eq(Population.arrival(st2, full, 0, cfg, rngOf(2), true), nil, "no room in the club")
+	local a = Population.arrival(st2, view, 0, cfg, rngOf(3), true)
+	truthy(a and a.clubber, "slot 2 is still the clubbers'")
+	-- a party not bound for the club takes no slot and is never a clubber
+	cfg.Itineraries = { Hwa = 1 }
+	local st3 = Population.new(0)
+	for k = 1, 3 do
+		local b = Population.arrival(st3, view, 0, cfg, rngOf(k), true)
+		truthy(b and not b.clubber, "an HWA party")
+	end
+	eq(st3.clubParties, 0, "no club-bound party counted")
+	-- the same rng draws as before the clubbers: the gap drawn from an arrival is unchanged by its being one
+	local r1, r2 = rngOf(11), rngOf(11)
+	cfg.Itineraries = { ["Hwa>Eclipse"] = 1 }
+	local s1, s2 = Population.new(0), Population.new(0)
+	s2.clubParties = 1
+	local x, y = Population.arrival(s1, view, 0, cfg, r1), Population.arrival(s2, view, 0, cfg, r2)
+	truthy(not x.clubber and y.clubber, "one of each")
+	eq(s1.nextArrival, s2.nextArrival, "the same gap")
+	eq(x.size, y.size, "the same size")
 end)
 
 test("Population: a crowd level's factor, an unknown or missing level read as Normal", function()
