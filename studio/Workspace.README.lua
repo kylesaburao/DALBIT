@@ -2827,22 +2827,30 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 bottom) with a ProximityPrompt ("Call lift"), both rings
                 lit while its bank's call waits there; and an LED
                 display over every door (DECISIONS 5o-35): black glass in
-                a brass bezel, cool white dot-matrix digits for the car's
+                a brass bezel, cool white digits for the car's
                 floor and its dotted arrow (marching while the car rides), the
                 floor's Korean and English names below. Each car has the
-                same display inside, over its doors. Every landing also has
+                same display inside, over its doors. While a car's doors
+                open or stand open (Kit.Lifts.InvertStates), its display
+                and the one over its door where it stands fade to the
+                inverted look: a solid cool white field, black digits,
+                arrow and names (Kit.Display.InvertField, InvertInk,
+                InvertFade; DECISIONS 5o-39). Every landing also has
                 the hall's directory board (phase 5q, DECISIONS 5q-b4-4),
                 on the west bank's wall between its middle and north doors
                 (a wall bare of the call panel, the bench and the console):
                 the displays' black glass in a brass bezel with a lit
                 screen, 달빛 DALBIT over a row per live floor, the highest
-                first: its key in the LED digit face, its Korean and
-                English names and its venues (Kit.Venues, which the lobby's
-                own directory plate also reads; G and 181 are the place
-                themselves). The hall's own floor's row is lit (RingLit),
-                the others dimmer. Sizes in Kit.Lifts.Directory; built by
-                LiftBuild at server start, so no Building rebuild. No calls
-                from inside a car: while a player's LiftCar attribute is set, their
+                first: its key, its Korean and English names and its
+                venues (Kit.Venues, which the lobby's own directory plate
+                also reads; G and 181 are the place themselves). The
+                hall's own floor's row is lit (RingLit), the others
+                dimmer. Every lift text, on the displays, the boards, the
+                car panels and the HUD, is in Kit.Display's label face
+                (LabelFont, DECISIONS 5o-43). Sizes in
+                Kit.Lifts.Directory; built by LiftBuild at server start,
+                so no Building rebuild. No calls from inside a car: while
+                a player's LiftCar attribute is set, their
                 client turns the call panels' prompts (tagged LiftCall)
                 off, and the server ignores a call they trigger
                 (DECISIONS 5o-33).
@@ -2882,13 +2890,12 @@ HUD             A panel at the screen's left (Kit.Lifts.Hud.Side),
                 and 0.45 of it tall, shown only while the player's
                 attribute LiftCar names a car, in the house UI kit's look
                 (Kit.Display, section 15): black glass with a faint LED
-                edge; the current floor in the dot font (Press Start 2P)
+                edge; the current floor in the label face (LabelFont)
                 and the dot-drawn arrow, which steps two dot rows a second
                 in the car's direction while it rides, every arrow in step
                 on the shared clock, and stands still otherwise; a flush
-                black-glass button per floor (its number in the dot font,
-                Korean over English in the label font; one column, the
-                highest first), lit while called (its ring and labels full
+                black-glass button per floor (its number and its English
+                name in the label face; one column, the highest first), lit while called (its ring and labels full
                 LED; the rest a dim ring and dim labels); door open and
                 close, their symbols in the arrow's dots. Under
                 Hud.SmallBelow (420 px of usable height: a phone) the small
