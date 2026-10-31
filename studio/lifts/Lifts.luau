@@ -64,7 +64,9 @@
 -- Aboard: a player any part of whom is in the car's Cab, or whose root is over the cab's floor within AboardReach
 -- (mid-jump; Lifts.aboard); an NPC whose root is in the Cab. Every Scan s: who is aboard each car (occupied; whether a
 -- player is: Dispatch.aboard; each player's LiftCar attribute; whether any NPC is) and who stands in each open or closing doorway, root outside the Cab (blocked); then the NPC
--- tickets whose holds have ended are let go. The void net, in the same Scan: a player whose root is in a shaft
+-- tickets whose holds have ended are let go. A body in a doorway holds the doors DoorHoldMax s at most from entering
+-- it (Lifts.doorHold), then no more until it has left the doorway and come back; the doors then close as their dwell
+-- allows, and nobody is pushed. The void net, in the same Scan: a player whose root is in a shaft
 -- (Lifts.void: in its footprint and not within its car's height over the car's floor) is set back in the cab that
 -- carried them while it still stands at that floor (a lagging client's stale position after the ride's move), else in
 -- front of that shaft's door on the nearest live floor (Lifts.nearest).
@@ -273,6 +275,27 @@ end
 -- is not in the Cab (a rider at the cab's front edge, its body over the door line, does not)
 function Lifts.holdsDoor(touchesDoorway: boolean, centreInCab: boolean): boolean
 	return touchesDoorway and not centreInCab
+end
+
+-- whether the bodies in a doorway hold its doors (the door hold cap): each body (a key in present) holds them for max
+-- seconds from when it entered the doorway, then no more until it has left it and come back. since (key -> when it
+-- entered) is the doorway's memory: updated here, a body not present forgotten
+function Lifts.doorHold(since: { [any]: number }, present: { any }, now: number, max: number): boolean
+	local here = {}
+	local holds = false
+	for _, key in present do
+		here[key] = true
+		since[key] = since[key] or now
+		if now - since[key] < max then
+			holds = true
+		end
+	end
+	for key in since do
+		if not here[key] then
+			since[key] = nil
+		end
+	end
+	return holds
 end
 
 -- seconds of the ride from floor a to floor b (cfg: Floors with n, NearFloors, RideNear, RideFar)
@@ -722,13 +745,17 @@ local function scan()
 		end
 		Dispatch.aboard(car.bank.d, car.name, players, now())
 		local doors = stateOf(car).doors
+		local present = {}
 		if doors == OPEN or doors == CLOSING then
-			for _, root in inDoorway(car) do
+			for model, root in inDoorway(car) do
 				if Lifts.holdsDoor(true, inside(car.cab, root.Position)) then
-					Dispatch.blocked(car.bank.d, car.name, now())
-					break
+					table.insert(present, model)
 				end
 			end
+		end
+		car.doorSince = car.doorSince or {}
+		if Lifts.doorHold(car.doorSince, present, now(), L.DoorHoldMax) then
+			Dispatch.blocked(car.bank.d, car.name, now())
 		end
 	end
 	for _, player in Players:GetPlayers() do

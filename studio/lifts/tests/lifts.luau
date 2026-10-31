@@ -1,5 +1,5 @@
 -- Offline tests for the lifts' runtime geometry and ride times (phase 5o: the pure part of studio/lifts/Lifts.luau,
--- Lifts.shaft, Lifts.cab, Lifts.board, Lifts.front, Lifts.ride, Lifts.aboard, and the void net's
+-- Lifts.shaft, Lifts.cab, Lifts.board, Lifts.front, Lifts.ride, Lifts.aboard, Lifts.doorHold, and the void net's
 -- Lifts.inShaft, Lifts.void and Lifts.nearest). Run from the repo root:
 --     luau studio/lifts/tests/lifts.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers and
@@ -197,6 +197,18 @@ test("aboard: any part in the cab, or the root over the cab's floor within reach
 	eq(Lifts.aboard(s, false, { 50, 123 }, -1, reach), false, "under the cab's floor")
 	eq(Lifts.aboard(s, false, { 57.5, 123 }, 3.8, reach), false, "in the doorway, nothing in the cab")
 	eq(Lifts.aboard(s, false, { 50, 128 }, 3.8, reach), false, "inside the side wall's line")
+end)
+
+test("doorHold: a body in the doorway holds the doors max s from entering, then not till it leaves and comes back", function()
+	local since, max = {}, 30 -- the tests' own cap
+	eq(Lifts.doorHold(since, { "p" }, 0, max), true, "steps into the doorway: holds")
+	eq(Lifts.doorHold(since, { "p" }, 29.9, max), true, "still holds just under the cap")
+	eq(Lifts.doorHold(since, { "p" }, 30, max), false, "at the cap: no longer holds, though still there")
+	eq(Lifts.doorHold(since, { "p", "q" }, 31, max), true, "another body arriving holds them on its own count")
+	eq(Lifts.doorHold(since, { "p" }, 32, max), false, "q gone; p still capped")
+	eq(since.q, nil, "a body that left is forgotten")
+	eq(Lifts.doorHold(since, {}, 33, max), false, "p steps out")
+	eq(Lifts.doorHold(since, { "p" }, 34, max), true, "and back in: a fresh count")
 end)
 
 test("void: a root in a shaft with no cab at its level is in the void; in the cab, the doorway or the lobby it is not", function()
