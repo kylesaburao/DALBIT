@@ -284,7 +284,13 @@ end
 -- measure), in the SurfaceGui's px. A text label stands bottom-aligned in a box its TextSize tall, so its baseline is
 -- the face's descent of its size over the box's foot: boxes placed so, every text of a row shares one baseline. A
 -- text's ink: a figure (digits and capitals: a floor's figure, a car's number) stands on the baseline up to the face's
--- cap height; any other text (the units, the names) takes its whole line, descent included.
+-- cap height; any other text (the units, the names) takes its whole line, descent included. A text's box is its width
+-- rounded up to a whole px (textBox), as the engine's TextBounds is, so the drawn text never outgrows it.
+
+-- a text's box width, px: its width (per px of TextSize) at size, rounded up to a whole px as TextBounds rounds it
+function LiftGui.textBox(width: number, size: number): number
+	return math.ceil(width * size - 1e-9)
+end
 
 -- the floor's names on a display: Korean then English, one text
 function LiftGui.names(ko: string, en: string): string
@@ -395,8 +401,10 @@ export type DisplayRow = {
 -- unitGap, CarUnit, pad); ruleGap, the rule, ruleGap; the floor's section (pad, the arrow's column, space, the figure,
 -- unitGap, FloorUnit, space, the names, pad); margin. The type is one scale k, each size its share (s.type) of k in
 -- whole px: k as large as lets the row fit the width, its ink (the arrow's glide included) the height inside margin
--- and pad, and the largest size textMax. The row stands centred across the screen, its ink centred down it; the rule
--- runs the sections' height, margin from the top and the foot.
+-- and pad, and the largest size textMax, less a px for each text's box (textBox rounds each up by under one). The row
+-- starts margin from the screen's left, so the car's side and the floor's are as far from the rule whatever the
+-- screen's spare width, which falls after the names (inside the right margin); its ink is centred down the screen; the
+-- rule runs the sections' height, margin from the top and the foot.
 function LiftGui.displayRow(w, W: number, H: number, rule: number, d, s): DisplayRow
 	local t, cap, descent = s.type, s.cap, s.descent
 	-- the ink over and under the baseline at sizes car, figure and small (the units' and the names')
@@ -406,7 +414,8 @@ function LiftGui.displayRow(w, W: number, H: number, rule: number, d, s): Displa
 		return math.max(cap * car, cap * figure, (1 - descent) * small, a / 2 + half),
 			math.max(descent * small, half - a / 2)
 	end
-	local fixed = 2 * s.margin + 4 * s.pad + 2 * s.ruleGap + rule + 2 * s.unitGap + 2 * s.space
+	local texts = 5 -- the row's text boxes (car, CarUnit, figure, FloorUnit, names), each up to a px over its width
+	local fixed = 2 * s.margin + 4 * s.pad + 2 * s.ruleGap + rule + 2 * s.unitGap + 2 * s.space + texts
 	local perK = w.car * t.car + w.carUnit * t.unit + LiftGui.width(cap * t.figure, d) + w.figure * t.figure
 		+ w.floorUnit * t.unit + w.names * t.names
 	local over, under = ink(t.car, t.figure, math.max(t.unit, t.names))
@@ -421,15 +430,15 @@ function LiftGui.displayRow(w, W: number, H: number, rule: number, d, s): Displa
 	assert(math.min(sizes.car, sizes.figure, sizes.unit, sizes.names) > 0, "LiftGui.displayRow: no room for the row")
 	local a = cap * sizes.figure
 	local aw = LiftGui.width(a, d)
-	local cw, cuw = w.car * sizes.car, w.carUnit * sizes.unit
-	local fw, fuw, nw = w.figure * sizes.figure, w.floorUnit * sizes.unit, w.names * sizes.names
-	local rowW = fixed - 2 * s.margin + cw + cuw + aw + fw + fuw + nw
+	local box = LiftGui.textBox
+	local cw, cuw = box(w.car, sizes.car), box(w.carUnit, sizes.unit)
+	local fw, fuw, nw = box(w.figure, sizes.figure), box(w.floorUnit, sizes.unit), box(w.names, sizes.names)
 	over, under = ink(sizes.car, sizes.figure, math.max(sizes.unit, sizes.names))
 	local baseline = (H - (over + under)) / 2 + over
 	local function text(x: number, width: number, size: number, align: string): Piece
 		return { x = x, y = baseline + descent * size - size, w = width, h = size, size = size, align = align }
 	end
-	local left = (W - rowW) / 2
+	local left = s.margin
 	local x = left + s.pad
 	local car = text(x, cw, sizes.car, "Right")
 	x += cw + s.unitGap
@@ -467,8 +476,8 @@ export type LedRows = {
 	rowH: number, -- a line's height: the digits' ink (cap of size), the arrow's height
 	gap: number, -- between the two lines
 	arrow: Box, -- the arrow's box in its line
-	number: Piece, -- the number's label in its line, left in its column (the widest number's), its baseline the line's
-	-- foot
+	number: Piece, -- the number's label in its line, its column the widest number's box, its baseline the line's foot
+	space: number, -- between the arrow and the number
 }
 
 -- A call LED window's lines on a screen W by H px (the SurfaceGui's), room for slots lines (Kit.Lifts.Ways' count), from
@@ -476,16 +485,17 @@ export type LedRows = {
 -- displays' (its pps over Kit.Lifts.Display.pps: led's spacing is in the displays' px, one length in studs), with
 -- Kit.Display (`d`), led (Kit.Lifts.CallPanel.led: margin, rowGap, space) and Kit.Lifts.Display (`s`: cap, descent,
 -- textMax). Each line: the arrow, as tall as the digits, space, the number. The digits as large as lets slots lines
--- fit the height inside margin with rowGap between, and a line the width inside margin; the line centred across.
+-- fit the height inside margin with rowGap between, and a line the width inside margin (less a px: the number's box
+-- rounds up by under one); each line's content centred across by ledLine for the number it shows.
 function LiftGui.ledRows(numberW: number, W: number, H: number, slots: number, px: number, d, led, s): LedRows
 	local margin, gap, space = led.margin * px, led.rowGap * px, led.space * px
 	local cap = s.cap
 	local size = math.floor(math.min((H - 2 * margin - (slots - 1) * gap) / slots / cap,
-		(W - 2 * margin - space) / (LiftGui.width(cap, d) + numberW), s.textMax))
+		(W - 2 * margin - space - 1) / (LiftGui.width(cap, d) + numberW), s.textMax)) -- 1: the px textBox may add
 	assert(size > 0, "LiftGui.ledRows: no room for a line")
 	local a = cap * size
 	local aw = LiftGui.width(a, d)
-	local nw = numberW * size
+	local nw = LiftGui.textBox(numberW, size)
 	local x = (W - (aw + space + nw)) / 2
 	return {
 		size = size,
@@ -493,7 +503,23 @@ function LiftGui.ledRows(numberW: number, W: number, H: number, slots: number, p
 		gap = gap,
 		arrow = { x = x, y = 0, w = aw, h = a },
 		number = { x = x + aw + space, y = a + s.descent * size - size, w = nw, h = size, size = size, align = "Left" },
+		space = space,
 	}
+end
+
+-- A line's content centred across an LED window W px wide for the number it shows, numberW its width per px of
+-- TextSize (0 for none: the arrow alone, while the call waits for a car): the arrow's left and the number's, px
+function LiftGui.ledLine(l: LedRows, numberW: number, W: number): (number, number)
+	local nw = LiftGui.textBox(numberW, l.size)
+	local content = l.arrow.w + (if nw > 0 then l.space + nw else 0)
+	local x = (W - content) / 2
+	return x, x + l.arrow.w + l.space
+end
+
+-- The attributes of an LED line (LiftBuild writes them on the line's frame, LiftClient reads them as it shows a number):
+-- the arrow's and the number's places (Vector2 shares of the line, ledLine's) for text, a car's number or "" (none)
+function LiftGui.ledAt(text: string): (string, string)
+	return "ArrowAt_" .. text, "NumberAt_" .. text
 end
 
 -- line k's top (1 the highest) of n lines shown in an LED window H px tall: the lines centred down it

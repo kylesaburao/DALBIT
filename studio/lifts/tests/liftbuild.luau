@@ -275,6 +275,16 @@ check("the call panels: the LED window over the buttons inside the faceplate, a 
 			assert(number.Text == "", where .. ": no number yet")
 			-- one row: the number sized, after the arrow
 			assert(number.TextScaled == false and number.TextSize > 0, where .. ": its number sized")
+			assert(number.TextWrapped == false, where .. ": its number not wrapped")
+			-- the places LiftClient centres the line by: for every car number and for none
+			local texts = { "" }
+			for _, n in L.Numbers do
+				table.insert(texts, n)
+			end
+			for _, text in texts do
+				local arrowAt, numberAt = requireModule(liftGui).ledAt(text)
+				assert(row:GetAttribute(arrowAt) and row:GetAttribute(numberAt), where .. ": its places for '" .. text .. "'")
+			end
 			assert(number.Position[1] > arrow.Position[1] + arrow.Size[1], where .. ": its number after the arrow")
 		end
 		-- the lines down the window in order, the up line over the down
@@ -362,6 +372,8 @@ check("the displays: one row: the car's number and unit, the rule, the arrow eac
 				left = o.Position[1] + o.Size[1]
 				if o.ClassName == "TextLabel" then
 					assert(o.TextScaled == false and o.TextSize > 0, car .. ": " .. name .. " sized")
+					-- one line: a label that wraps hides what TextBounds' rounded-up px pushes past its box
+					assert(o.TextWrapped == false, car .. ": " .. name .. " not wrapped")
 					assert(o.TextYAlignment == env.Enum.TextYAlignment.Bottom, car .. ": " .. name .. " bottom-aligned")
 					local b = (o.Position[2] + o.Size[2]) * H - dp.descent * o.TextSize
 					baseline = baseline or b
