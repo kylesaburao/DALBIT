@@ -1747,8 +1747,15 @@ does not build them, so the Building snapshot is unchanged.
         regroup inside the club's door and leave by lift, removed out of
         sight, and the regulars' cycle resumes.
   ECLIPSE B2B  While Event is true three DJs share the booth (brief 18
-        item 14): Hina and the B2B DJs Yena and Riku, who come in at the
-        booth's hype spots when it turns true. One is the primary at the
+        item 14): Hina and the B2B DJs Yena and Riku, who walk in when it
+        turns true (the user's route): they appear, unseen, in front of
+        the lower service lift's door (a fixed closed door; Life's
+        ServiceLift pickup), walk to the club's flush door, through the
+        vestibule and across the club on the navmesh to the DJ's front
+        and the booth's end on their side, then step (scripted, the booth
+        being closed to guests) onto the plinth and to their hype spot;
+        the plan has no south aisle, so the navmesh picks the way across
+        the club (B2B.route, B2B.leg). One is the primary at the
         deck (Hina's spot) playing the DJ loops; the other two dance the
         club's Dances at the booth's ends, react to the crowd, and play
         Kit.ClubLife.B2B.DropMove (Jump) on each drop; now and then
@@ -1767,8 +1774,10 @@ does not build them, so the Building snapshot is unchanged.
         signal's clock's (CueClock). A handover with under a
         phrase of the track left is left to the track change. When Event
         turns false any stint ends, Hina takes the deck back and the B2B
-        DJs hype on until no player is in the club (Kit.clubBox), then
-        are removed (the booth has no door of its own). The booth's spots
+        DJs walk the same way back out and are removed in front of the
+        service lift once no player sees that spot; an event that
+        changes while they walk turns them round at the next point of
+        the route. The booth's spots
         and lanes are Kit.ClubLife.B2B's, from Plan (the deck at x 232,
         y 170; stint spots y +-4.8, hype spots y +-9.6; lanes x 229.6 and
         234.4), each body (4.8 by 1.2 at the 1.2 scale) clear of the

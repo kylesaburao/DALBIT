@@ -29,6 +29,21 @@
 --   B2B.passed(times, t)                          -- how many of the sorted times are at or before t
 --   B2B.nextPrimary(current, n)                   -- the DJ after current of n
 --   B2B.primaryAt(times, t, first, n)             -- the primary at t, given first was primary before times[1]
+--   B2B.route(start, side, plan, cfg)             -- a B2B DJ's way between the service lift and its hype spot on
+--                                                 -- side `side` (1 south, 2 north): plan points { x, y, walk }, from
+--                                                 -- start ({ x, y }: in front of the lower service lift's door) to
+--                                                 -- the hype spot; walk is how the leg TO that point goes: true on
+--                                                 -- the navmesh (NpcWalk), false scripted (the booth is closed to
+--                                                 -- guests: no path reaches it)
+--   B2B.leg(route, pos, inward)                   -- the next leg from route[pos]: the index it goes to (pos + 1 in,
+--                                                 -- pos - 1 out) and whether it walks; nil at the end it heads for.
+--                                                 -- Turning round is only flipping inward: the legs back are the
+--                                                 -- same legs, each walked as it was walked in.
+-- The route (the user's answer, brief 18 item 14): from the service lift (its door is a fixed closed door, so the DJs
+-- appear and go in front of it, Life's ServiceLift pickup), through Plan's walk targets that the plan's walkability
+-- check keeps reachable: the club's flush door (outside), the vestibule and the DJ's front, where the navmesh finds
+-- the way across the club; then in front of the booth's end on its side (between the console's end and the speaker
+-- stack), and, scripted, onto the plinth at the hype spot's x and along to the hype spot.
 -- ModuleScript at ServerScriptService.DalbitClub.B2B. Mirror of studio/club/B2B.luau in the project folder.
 local B2B = {}
 
@@ -160,6 +175,48 @@ end
 
 function B2B.primaryAt(times: { number }, t: number, first: number, n: number): number
 	return (first - 1 + B2B.passed(times, t)) % n + 1
+end
+
+local function target(plan, name: string): { number }
+	for _, t in plan.TARGETS do
+		if t.name == name then
+			return t.points[1]
+		end
+	end
+	error("B2B.route: no plan target " .. name)
+end
+
+export type Point = { x: number, y: number, walk: boolean }
+
+function B2B.route(start: { number }, side: number, plan, cfg): { Point }
+	local console, speakers = plan.DJ_CLUB, plan.DJ_CLUB_SPEAKERS
+	local hype = cfg.Hype[side]
+	-- the booth's end on this side: midway between the console's end and the speaker stack's inner face
+	local endY = if side == 1 then (speakers[1][4] + console[2]) / 2 else (console[4] + speakers[2][2]) / 2
+	local door, vestibule = target(plan, "club flush door (outside)"), target(plan, "club vestibule")
+	local front = target(plan, "club DJ (front)")
+	return {
+		{ x = start[1], y = start[2], walk = true },
+		{ x = door[1], y = door[2], walk = true },
+		{ x = vestibule[1], y = vestibule[2], walk = true },
+		{ x = front[1], y = front[2], walk = true },
+		{ x = front[1], y = endY, walk = true },
+		{ x = hype[1], y = endY, walk = false },
+		{ x = hype[1], y = hype[2], walk = false },
+	}
+end
+
+function B2B.leg(route: { Point }, pos: number, inward: boolean): (number?, boolean?)
+	if inward then
+		if pos >= #route then
+			return nil, nil
+		end
+		return pos + 1, route[pos + 1].walk
+	end
+	if pos <= 1 then
+		return nil, nil
+	end
+	return pos - 1, route[pos].walk
 end
 
 return table.freeze(B2B)

@@ -140,6 +140,65 @@ test("the rotation is round-robin: nobody primary twice running", function()
 	eq(seen[1] and seen[2] and seen[3], true, "each takes a turn")
 end)
 
+-- a plan with the fields B2B.route reads (the tests' own numbers)
+local PLAN = {
+	DJ_CLUB = { 223, 158, 227, 182 },
+	DJ_CLUB_SPEAKERS = { { 223, 150, 237, 156 }, { 223, 184, 237, 190 } },
+	TARGETS = {
+		{ name = "club flush door (outside)", points = { { 138, 170 } } },
+		{ name = "club vestibule", points = { { 155, 170 } } },
+		{ name = "club DJ (front)", points = { { 218.5, 170 } } },
+	},
+}
+local BOOTH = { Hype = { { 232, 160.4 }, { 232, 179.6 } } }
+
+test("the route: the service lift, the club's door, the vestibule, the DJ's front, the booth's end, the hype spot", function()
+	local r = B2B.route({ 52, 167 }, 1, PLAN, BOOTH)
+	eq(#r, 7, "points")
+	near(r[1].x, 52, "start x")
+	near(r[2].x, 138, "door x")
+	near(r[5].y, 157, "the south end, between the speaker and the console")
+	near(r[7].y, 160.4, "the hype spot")
+	for i = 1, 5 do
+		eq(r[i].walk, true, "leg to " .. i)
+	end
+	eq(r[6].walk, false, "onto the plinth, scripted")
+	eq(r[7].walk, false, "to the hype spot, scripted")
+	near(B2B.route({ 52, 167 }, 2, PLAN, BOOTH)[5].y, 183, "the north end")
+end)
+
+test("legs in and out; turning round walks the same legs back", function()
+	local r = B2B.route({ 52, 167 }, 1, PLAN, BOOTH)
+	local to, walk = B2B.leg(r, 1, true)
+	eq(to, 2, "in from the lift")
+	eq(walk, true, "walked")
+	to, walk = B2B.leg(r, 5, true)
+	eq(to, 6, "onto the plinth")
+	eq(walk, false, "scripted")
+	eq(B2B.leg(r, 7, true), nil, "at the hype spot")
+	-- out: the leg 7 -> 6 is the one walked 6 -> 7, scripted; 5 -> 4 walked
+	to, walk = B2B.leg(r, 7, false)
+	eq(to, 6, "out from the hype spot")
+	eq(walk, false, "scripted")
+	to, walk = B2B.leg(r, 6, false)
+	eq(to, 5, "off the plinth")
+	eq(walk, false, "scripted")
+	to, walk = B2B.leg(r, 5, false)
+	eq(walk, true, "walked")
+	eq(B2B.leg(r, 1, false), nil, "at the lift")
+	-- an event that ends on the way in (at 3): the way back is 2 then 1
+	local pos, seen = 3, {}
+	while true do
+		local nxt = B2B.leg(r, pos, false)
+		if not nxt then
+			break
+		end
+		table.insert(seen, nxt)
+		pos = nxt
+	end
+	eq(table.concat(seen, ","), "2,1", "turned round")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error(#failed .. " B2B test(s) failed: " .. table.concat(failed, "; "))
