@@ -29,7 +29,9 @@
 --   HouseRules.lobbySpots(hall, cfg) -- a lift hall's waiting spots, from its built geometry: { [door index] = {
 --       toward (the door's middle on its face), spots = { { at, toward } } } }, per lift door (hall.doors' order:
 --       Lifts.doors', so door i is car i's), nearest the door's middle first. Each door is flanked (the user's choice,
---       brief 24 item 8): two spots cfg.Back from its wall, their centres on its opening's jamb lines, both facing the
+--       brief 24 item 8): two spots a step back from its wall (cfg.Back, or a piece's depth plus cfg.Clear when deeper:
+--       the deepest piece standing against that wall between its outermost doors, a bench on a pier), their centres on
+--       its opening's jamb lines, both facing the
 --       opening's middle, so the riders' lane between the two waiters is the opening less a body. A jamb's spot whose
 --       body (cfg.Body each side) would stand in front of a sign on its wall (hall.panels: a call panel, the directory
 --       board; { axis, face, inward, a0, a1 }, as a door) moves toward the door's middle just clear of it (that door's
@@ -207,7 +209,25 @@ function HouseRules.lobbySpots(hall, cfg): { { toward: { number }, spots: { { at
 	for i, d in hall.doors do
 		local toward = at(d, d.face, d.mid)
 		out[i] = { toward = toward, spots = {} }
-		local u = d.face + d.inward * cfg.Back
+		-- the row's step back: cfg.Back, or further where a piece stands against this wall between its outermost doors
+		-- (a bench on a pier): the deepest such piece's depth plus Clear
+		local first, last = math.huge, -math.huge
+		for _, e in hall.doors do
+			if sameWall(e, d) then
+				first, last = math.min(first, e.a0), math.max(last, e.a1)
+			end
+		end
+		local back = cfg.Back
+		for _, q in hall.pieces do
+			local qu0, qv0 = table.unpack(at(d, q[1], q[2]))
+			local qu1, qv1 = table.unpack(at(d, q[3], q[4]))
+			local near = math.min((qu0 - d.face) * d.inward, (qu1 - d.face) * d.inward)
+			local far = math.max((qu0 - d.face) * d.inward, (qu1 - d.face) * d.inward)
+			if near >= 0 and near < cfg.Clear and math.max(qv0, qv1) > first and math.min(qv0, qv1) < last then
+				back = math.max(back, far + cfg.Clear)
+			end
+		end
+		local u = d.face + d.inward * back
 		-- the hall along the door's wall (v), its ends cfg.Clear in
 		local v0, v1 = if d.axis == "y" then r[1] else r[2], if d.axis == "y" then r[3] else r[4]
 		if u > hall.lane[1] and u < hall.lane[2] then

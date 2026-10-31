@@ -2,7 +2,8 @@
 -- every lift hall (G, 150, 151, 181) HouseRules.liftHall reads what the build lays out there and
 -- HouseRules.lobbySpots (Kit.Npc.Waiting) flanks each lift door. Checked per door: two spots, less any within
 -- Waiting.Clear of a piece in the hall (the benches, console, planters, the spawn pad, the staff teleport's landing)
--- or the hall's end walls (worked here, so a missing one is explained); each Waiting.Back from its door wall, facing
+-- or the hall's end walls (worked here, so a missing one is explained); each Waiting.Back from its door wall (a
+-- bench's depth plus Clear on a wall with benches between its doors), facing
 -- its opening's middle, its centre on a jamb line or moved toward the middle just clear of a sign, within the
 -- opening's span, its body (Waiting.Body each side) in front of no call panel or directory board (their spans worked
 -- here from LiftBuild's rules, not from hall.panels), out of the middle walking line (the core door's span) and in
@@ -135,7 +136,16 @@ for _, key in halls do
 		local tag0 = string.format("%s door %d (car %d)", key, i, i)
 		total += #list
 		-- the two flanking places, worked here, and why one may be missing: within Clear of a piece or an end wall
-		local u = d.face + d.inward * W.Back
+		-- the row's step back: Back, or a bench's depth plus Clear on a wall whose layout has benches on its piers
+		-- (Circulation.lobbyPieces' benches, LOBBY_BENCH_D deep)
+		local benched = false
+		for _, r in hall.pieces do
+			local p0, p1 = Lifts.at(d, r[1], r[2]), Lifts.at(d, r[3], r[4])
+			local near = math.min((p0[1] - d.face) * d.inward, (p1[1] - d.face) * d.inward)
+			benched = benched or (near >= -EPS and near < W.Clear and math.abs(math.abs(p1[1] - p0[1]) - Plan.LOBBY_BENCH_D) < EPS)
+		end
+		local expectBack = if benched then math.max(W.Back, Plan.LOBBY_BENCH_D + W.Clear) else W.Back
+		local u = d.face + d.inward * expectBack
 		local want = { jambSpot(d, d.a0, 1), jambSpot(d, d.a1, -1) }
 		local kept = {}
 		for _, v in want do
@@ -157,7 +167,8 @@ for _, key in halls do
 			local v = p[2]
 			table.insert(vs, v)
 			-- Back from its door wall, facing its opening's middle
-			check(math.abs((p[1] - d.face) * d.inward - W.Back) < EPS, tag .. ": Back from the door wall")
+			check(math.abs((p[1] - d.face) * d.inward - expectBack) < EPS, tag .. string.format(": %.2f back from the door wall",
+				expectBack))
 			check(dist(s.toward, Lifts.at(d, d.face, d.mid)) < EPS, tag .. ": faces its opening's middle")
 			-- on a jamb line, or moved off a sign toward the middle
 			local placed = false
