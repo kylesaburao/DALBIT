@@ -5,7 +5,8 @@
 -- a seat the floor ray looks for its group's centre) and PlayerNear; for benches, ApproachGap, SitReach and StandRoom.
 --
 -- Where: every Seat in a zone of cfg.Zones (Building.<System>.<Zone>, with its venue), and the tables of cfg.Strays
--- (built outside any zone) in their neighbours' zone. A seat's holder is its outermost Model under the zone folder
+-- (built outside any zone) in their neighbours' zone; a holder whose name matches a pattern of cfg.Unseated takes no
+-- customers (the terrace cart's stools: SeatGroups.unseated). A seat's holder is its outermost Model under the zone folder
 -- (a stray table is its own). By the holder's name (the Build's, studio/build/Build.luau):
 --   a stool run (BarStools, UmbraBarStools, ServiceBarStools): ordered along the run, cfg.BarRun stools a group,
 --     a short last run (the odd stool) its own group;
@@ -46,6 +47,8 @@
 --       points (from's approaches) }
 --   SeatGroups.approaches(seat, cfg, approaches) -- seat's approaches, with its opening's when it ends a curved bench
 --   SeatGroups.clear(bench, humanoid)          -- no one but humanoid sits on its path
+--   SeatGroups.unseated(name, patterns)  -- whether a holder named name matches one of patterns (nil: none), so its
+--                                        -- seats are left to players
 -- Pure, on plain numbers (a point is { x, y }):
 --   SeatGroups.chunk(n, size)          -- 1..n in contiguous runs of size; the last run holds the remainder
 --   SeatGroups.order(values)           -- the indices of values, smallest value first (ties by index)
@@ -365,6 +368,15 @@ local function floorY(seats, holders, cfg): number
 	return floor or low
 end
 
+function SeatGroups.unseated(name: string, patterns: { string }?): boolean
+	for _, p in patterns or {} do
+		if string.match(name, p) then
+			return true
+		end
+	end
+	return false
+end
+
 function SeatGroups.scan(building, cfg): { any }
 	local groups, keys = {}, {}
 	local function add(key: string, zone: string, seats, holders)
@@ -424,7 +436,9 @@ function SeatGroups.scan(building, cfg): { any }
 					end
 					node = node.Parent
 				end
-				hold(holder, seat)
+				if not SeatGroups.unseated(holder.Name, cfg.Unseated) then
+					hold(holder, seat)
+				end
 			end
 		end
 		for _, stray in cfg.Strays do

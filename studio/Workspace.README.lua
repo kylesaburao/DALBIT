@@ -486,6 +486,31 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   inside of each end's balustrade and two telescopes
                   against it (TELESCOPES). The open ends get a glass
                   balustrade plus an invisible wall up to the soffit.
+                  The terrace drinks cart (phase 6b2, decisions 25, 29,
+                  59; Plan CART_*, x 179.9-191, y 36-46): just north of
+                  the south bench, an aisle off it, its back to the
+                  planters, facing west to the loungers and the view; a
+                  2100 pojangmacha stall in brass and black. A black
+                  counter (CART_COUNTER, 4 deep) under a black-stone top
+                  in a brass edge, a brass line and foot rail on its guest
+                  face, with a glass-front fridge under each end of the
+                  top (soju north, toward the door; makgeolli south), two
+                  tiers of bottles in two rows behind the glass; two
+                  brass tea urns with taps and a steaming broth pot with
+                  its ladle on the top's back half; the order tablet's
+                  place at the top's north end on the guest edge (a brass
+                  pad and the TabletPlace Attachment: tagged
+                  DalbitTabletPlace, Place "Cart", Key "Cart_1", its
+                  SeatList the stools' Seats; Kit.TabletPlaces); a gabled
+                  black frame on brass shoes with brass collars, the
+                  eaves CART_HEADROOM over a standing head, under an
+                  oatmeal canopy with valances and a hidden warm light
+                  under its ridge (CartCanopy); two counter stools in
+                  charcoal wool on the guest side, standing off the
+                  counter (CART_STOOL_X), the players' (the NPC parties
+                  leave them: Kit.Npc.Unseated). Behind the counter, in
+                  the 3-wide strip against the planters (CART_STRIP), the
+                  cart's bartender (HOUSE LIFE).
 East wing         Glass dining pavilion x 200-240, entered from the portal
                   through a 14-wide sliding opening (y 104-118), under one
                   continuous oak raft (x 204-236, y 4-236) that wraps
@@ -1039,7 +1064,10 @@ opaque cream, Seokdeung Concrete, RugLine CharcoalWool, LivingWall and
 WineBottles in turn. Portal: TerraceThrow CharcoalWool (the blankets: cream
 would vanish on the oatmeal), LawnSeat the opaque cream with LawnPiping
 MainSeat, LawnTop Oak, CabanaFanFrame Oak, Ripple Water (made nearly clear),
-Herbs in turn. Restrooms and lobbies: RestroomBlock, Stall and Vanity
+Herbs in turn. The drinks cart (6b2): CartBody Hood (the body, fridge cases and
+frame), CartTrim Brass, CartTop BlackStone, CartCanopy OatmealLinen (opaque),
+CartSeat CharcoalWool, CartBroth the Oak colour in the Ceramic's SmoothPlastic
+(as Onggi composes); its bottles BarSoju and Ceramic. Restrooms and lobbies: RestroomBlock, Stall and Vanity
 BlackStone, RestroomLining and Basin Stone, RestroomDoor Walnut,
 RestroomMirror Water, Wc Ceramic, LobbyBench and LobbyConsole Walnut,
 SignPlate Brass with SignText BlackStone, ExitText Ceramic. Stair: CapRail
@@ -1113,7 +1141,10 @@ Terrace           The one place outdoors with exposed light (the user, item
                   their own but one real light over the grill (StringLight).
                   Each patio heater glows as Embers behind a grille under a
                   reflector cap, with one fire-coloured light (PatioHeater)
-                  that flickers (section 13). Both cast no shadows.
+                  that flickers (section 13). Both cast no shadows. The
+                  drinks cart's canopy hides one warm light under its
+                  ridge (CartCanopy, a PointLight on a hidden carrier, no
+                  shadows) and each of its fridges a CaseGlow.
 ECLIPSE           The one zone exception, inside the club only (B3, F14;
                   DECISIONS "ECLIPSE detail" 6, 10b, 14, 15, 17): a colour
                   wash driven by the music, one saturated colour at a time,
@@ -1226,8 +1257,9 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   (CaseGlow), the seokdeung (Seokdeung, half an ember
                   light), the stair pendant (StairGlobe, two), the pass's
                   heat lamps (HeatLamp), the terrace's strings and heaters
-                  (StringLight, PatioHeater) and the cabana lanterns
-                  (CabanaLantern); and in each furnished HWA private room
+                  (StringLight, PatioHeater), the cabana lanterns
+                  (CabanaLantern) and the drinks cart's canopy light
+                  (CartCanopy, 6b2); and in each furnished HWA private room
                   one hidden RoomDown (item 25: half a HwaDown's
                   brightness, a 90 deg cone, a dim warm fill under the
                   hoods). Every light phase 5c3 adds casts no shadow; the
@@ -1419,7 +1451,9 @@ floor's chairs and detailed tables, every other chair with a charcoal wool
 throw (TerraceThrow). Portal cabanas: oak frames with cream fabric that sways
 in the wind, dressed with floor cushions, a low table and a fan. Portal ends:
 oak loungers with cream cushions piped in oatmeal, umbrellas between them,
-long dark-stone benches, lean rails and telescopes.
+long dark-stone benches, lean rails and telescopes. The terrace drinks cart
+(6b2): two counter stools (Furniture.stool "counter") in charcoal wool on
+black frames with brass sabots, no backs, at its counter's guest side.
 
 
 13. MOTION
@@ -2444,7 +2478,7 @@ like ECLIPSE LIFE's, not building geometry.
         stops arrivals until the house has thinned, nobody sent home.
   ReplicatedStorage.DalbitHouse    Configuration: Kit.Npc.Client (the
         host's line) and the RemoteEvent HostLine.
-  Workspace.DalbitHouse            the customers and the 22 staff, scaled
+  Workspace.DalbitHouse            the customers and the 23 staff, scaled
         1.2x, no name tags, each tagged DalbitNpc (5d's footsteps). Up to
         47 customers, one fewer per player, at least 16; parties of 1-6
         come and go by lift and take a whole table, keeping tables free
@@ -2454,7 +2488,23 @@ like ECLIPSE LIFE's, not building geometry.
         kitchen pass or the lower service lift, and visit a player who
         sits at a free table. Club guests dance and sit among the dancers.
         Cooks, bartenders, the hall DJ and ECLIPSE's door staff keep
-        their posts. Walks into or out of UMBRA and ECLIPSE hold their
+        their posts. The terrace drinks cart's bartender (phase 6b2,
+        decisions 44, 68; Kit.Npc.Staff CartBartender, look CartBar: HWA
+        front of house's black knit and trousers under a short charcoal
+        apron, a white towel over the left shoulder and a white
+        headband, Garments ShortApron, Towel and Headband) stands behind
+        the cart (post Cart: CART_COUNTER's east side, CounterGap out,
+        plan (188.9, 41), facing west) pouring, ladling and wiping
+        (Work.Cart: CartPour, CartLadle, CartWipe, never the same twice
+        running) and, at Kit.Npc.Errands.CartDrinks.chance after a pick,
+        walks to the cart's pickup (the work strip's north end,
+        AisleGap out, plan (189.5, 49); the legs between it and the post
+        walk straight where the narrow strip finds no path), carries a
+        tray (CarryTray) to a random lounger or hall-lounge seat, stands
+        there a Serve's time and walks back: a stand-in for builder2's Bartender jobs at the
+        cart (6b2 interfaces item 3), off with the errand's `on` flag
+        when they land. The cart's stools take no NPC party
+        (Kit.Npc.Unseated). Walks into or out of UMBRA and ECLIPSE hold their
         swing doors open (HoldOpen); a walk gives up only when truly
         stuck (no path, tried again at gaps doubling from BlockedTime,
         or no progress, for StuckTime), and one to a standing place that
@@ -2475,7 +2525,7 @@ like ECLIPSE LIFE's, not building geometry.
         women-to-men share of their looks.
   Walla    WallaLevel (0..1) on Building.Sound.Sound_Dining, Sound_Hwa and
         Sound_Umbra from each zone's seated count, for 5d's beds.
-  Values   Kit.Npc (every tunable, the roster, the 11 animation ids) and
+  Values   Kit.Npc (every tunable, the roster, the errands, the animation ids) and
         Kit.Lifts (the floors, slide time, open and board holds, spots);
         posts and lift doors from Plan.
   Sit on any seat (phase 5q)   SeatPrompts puts a "Sit" ProximityPrompt
@@ -3104,9 +3154,11 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   boxes for the offline test
        Service    the kitchen's H2-H6 pieces, the terrace (heater,
                   lightString, blanket), garden (lounger, umbrella, pine,
-                  herbs, telescope, leanRail), gameTable, cabanaDressing and
+                  herbs, telescope, leanRail), gameTable, cabanaDressing,
+                  the drinks cart (cart and cartLayout, phase 6b2) and
                   the channels' ripples; Service.Runs, its runs as plain
-                  data for the offline test
+                  data for the offline test (the cart's frame, canopy,
+                  valances and counter edge among them)
        Circulation  the restroom pairs (restrooms), the lift lobbies
                   (lobby), the stair's cap rail, nosings, pendant and plates
                   (stair) and the main floor's signs (signs); the pure
@@ -3434,8 +3486,12 @@ inside them, props in each zone's Props folder:
              the slice cabana and terrace grill (with the seating response
              and its ember light); balustrade plus invisible wall at both
              open ends; the oak-slat soffit for the full length. Zones
-             (offline): Terrace 2,702 + Props 684 (five more terrace grills,
-             six heaters, six light strings; settings on all six), Lawn 340
+             (offline): Terrace 2,916 + Props 742 (five more terrace grills,
+             six heaters, six light strings, the drinks cart's 156 parts
+             (its body and canopy frame structural; its fridges, fittings,
+             stools and lights not) with its 2 stools' Seats and 3 lights;
+             settings on all six, the cart's 24 bottles, glasses, napkin and
+             utensil boxes), Lawn 340
              (two more cabanas with their dressing, the game table),
              Garden 600 (11 planters with trees, pines and the herb box, 10
              loungers, 4 umbrellas, 2 benches, 2 lean rails, 4 telescopes).

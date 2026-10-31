@@ -193,6 +193,97 @@ function Runs.herbEdge(r, zGrass)
 	return rectRun({ r[1] + t, r[2] + t, r[3] - t, r[4] - t }, D.HERB_EDGE_T, zGrass, zGrass + D.HERB_EDGE_H)
 end
 
+-- The drinks cart's canopy frame (phase 6b2): its rect (Plan.CART_RECT, CART_FRAME_IN in from each edge), the eaves'
+-- height (CART_HEADROOM over a standing head), the ridge's (CART_RISE over the eaves) and the ridge's plan x (the
+-- rect's middle).
+function Runs.cartFrame()
+	local r, i = Plan.CART_RECT, D.CART_FRAME_IN
+	local R = { r[1] + i, r[2] + i, r[3] - i, r[4] - i }
+	local zEave = Plan.Z_MAIN + Plan.AVATAR_H + D.CART_HEADROOM
+	return R, zEave, zEave + D.CART_RISE, (R[1] + R[3]) / 2
+end
+
+-- The plan y of the cart's two gable frames: one at each end of the frame's rect.
+function Runs.cartGableYs()
+	local R = Runs.cartFrame()
+	local h = D.CART_POST / 2
+	return { R[2] + h, R[4] - h }
+end
+
+-- A gable frame of the cart in the upright plane at plan y: a post up each long side from its brass shoe's top to the
+-- eave, mitred into a rafter up to the ridge; members CART_POST square.
+function Runs.cartGable(y)
+	local R, zEave, zRidge, xR = Runs.cartFrame()
+	local h = D.CART_POST / 2
+	local zFoot = Plan.Z_MAIN + D.SABOT_H
+	return {
+		points = { { R[1] + h, y, zFoot }, { R[1] + h, y, zEave }, { xR, y, zRidge }, { R[3] - h, y, zEave },
+			{ R[3] - h, y, zFoot } },
+		section = { across = D.CART_POST, depth = D.CART_POST, normal = { 0, 1, 0 } },
+		opts = {},
+	}
+end
+
+-- A rail of the cart's frame along plan y at plan x, CART_RAIL square, its middle at height z, between the two gables'
+-- inner faces: the eave rails and the ridge pole.
+function Runs.cartRail(x, z)
+	local R = Runs.cartFrame()
+	local w, r = D.CART_POST, D.CART_RAIL / 2
+	return { points = { { x, R[2] + w }, { x, R[4] - w } }, section = { across = 2 * r, z0 = z - r, z1 = z + r },
+		opts = {} }
+end
+
+-- The cart frame's three rails: { x, z } of each: the eave rails on the eaves' centre lines and the ridge pole on the
+-- ridge's, each meeting its gables at their turns.
+function Runs.cartRails()
+	local R, zEave, zRidge, xR = Runs.cartFrame()
+	local h = D.CART_POST / 2
+	return { { R[1] + h, zEave }, { R[3] - h, zEave }, { xR, zRidge } }
+end
+
+-- The cart's canopy: two FABRIC_T panels mitred at the ridge, lying on the rafters' tops, running CART_CANOPY_OVER
+-- past the eaves down their slope and past both gables. Returns the run and the slope's angle (radians).
+function Runs.cartCanopy()
+	local R, zEave, zRidge, xR = Runs.cartFrame()
+	local h, t, o = D.CART_POST / 2, D.FABRIC_T, D.CART_CANOPY_OVER
+	local a = math.atan2(zRidge - zEave, xR - (R[1] + h))
+	local lift = (h + t / 2) / math.cos(a)
+	local dx, dz = o * math.cos(a), o * math.sin(a)
+	local y = (R[2] + R[4]) / 2
+	return {
+		points = { { R[1] + h - dx, y, zEave - dz + lift }, { xR, y, zRidge + lift },
+			{ R[3] - h + dx, y, zEave - dz + lift } },
+		section = { across = t, depth = R[4] - R[2] + 2 * o, normal = { 0, 1, 0 } },
+		opts = {},
+	}, a
+end
+
+-- The canopy's valances: one under each eave's edge, FABRIC_T thick and CART_VALANCE_H deep, its outer face on the
+-- canopy's lower outer corner and its top reaching the canopy's underside across its thickness; as plan boxes
+-- { x0, y0, z0, x1, y1, z1 }.
+function Runs.cartValances()
+	local spec, a = Runs.cartCanopy()
+	local t = D.FABRIC_T
+	local pts = spec.points
+	local yd = spec.section.depth / 2
+	local out = {}
+	for _, e in { { pts[1], -1 }, { pts[#pts], 1 } } do
+		local p, s = e[1], e[2]
+		-- the end face is square to the slope: its lowest point is half the thickness down the top's normal
+		local cx, cz = p[1] - s * math.sin(a) * t / 2, p[3] - math.cos(a) * t / 2
+		local xi = cx - s * t
+		table.insert(out, { math.min(cx, xi), p[2] - yd, cz - D.CART_VALANCE_H, math.max(cx, xi), p[2] + yd,
+			cz + t * math.tan(a) })
+	end
+	return out
+end
+
+-- The cart counter's brass edge: a closed band CART_EDGE wide round the top, its outer faces on Plan.CART_COUNTER, as
+-- deep as the top (CART_TOP_T) under the top's surface zTop.
+function Runs.cartEdge(zTop)
+	return rectRun(Plan.CART_COUNTER, D.CART_EDGE, zTop - D.CART_TOP_T, zTop)
+end
+
 -- Build a run spec into m (opts add Kit.finish options).
 local function run(m, name, spec, finish, opts)
 	local o = table.clone(spec.opts)
@@ -1250,6 +1341,198 @@ function Service.cabanaDressing(m, cx, cy, zGround, zCanopy)
 		Fitout.floorCushion(m, cx + f[1] * r, cy + f[2] * r, f[3], zGround, LAWN_CUSHION)
 	end
 	Fitout.ceilingFan(m, cx, cy, zCanopy, CABANA_FAN)
+end
+
+-- ---------------------------------------------------------------- portal: the drinks cart (phase 6b2)
+-- the cart's finish sets: its glass-front fridges (Fitout.vitrine) and its counter stools (Furniture.stool "counter")
+local CART_FRIDGE = { frame = F.CartBody, back = F.CartBody, glass = P.Glass, shelf = P.Stainless, glow = P.Glow }
+local CART_STOOL = { seat = F.CartSeat, piping = F.CartBody, frame = F.CartBody, trim = F.CartTrim }
+
+-- The centres of as many seats as fit along a0..a1 at the pitch, centred on the run (render_plan.py's pitch_row).
+local function pitchRow(a0, a1, pitch)
+	local n = math.floor((a1 - a0) / pitch)
+	local first = (a0 + a1) / 2 - (n - 1) * pitch / 2
+	local out = {}
+	for i = 0, n - 1 do
+		table.insert(out, first + i * pitch)
+	end
+	return out
+end
+
+-- The drinks cart's layout (decisions 29, 59; Plan's CART_*), shared by Service.cart and the terrace's props: zTop (the
+-- counter's top) and zUnder (the top's underside); body, the counter's black body between the fridges, CART_OVERHANG
+-- in from the guest (west) face and CART_TOP_OVER in from the back and the fridges' ends; fridges, a glass-front
+-- fridge CART_FRIDGE_D deep at each end under the top, its back on the body ({ rect, back, soju }: the north one soju,
+-- toward the portal's door, the south one makgeolli) with fridgeOpts (Fitout.vitrine's); ware, CART_WARE centres in a
+-- row along the top's back half (the broth pot in the middle, tea urns either side); stools, the stool centres on
+-- CART_STOOL_X at STOOL_PITCH along CART_Y; tablet, the tablet foot's centre at the counter's north end on the guest
+-- edge, the grills' HOST_TABLET_STAND / 2 in from the edge and HOST_TABLET_W in from the end (as the jeongja's).
+function Service.cartLayout()
+	local cc, o, e = Plan.CART_COUNTER, D.CART_TOP_OVER, D.CART_EDGE
+	local zTop = Plan.Z_MAIN + Plan.COUNTER_Z
+	local x0, x1 = cc[1] + D.CART_OVERHANG, cc[3] - o
+	local y0, y1 = cc[2] + o, cc[4] - o
+	local fd = D.CART_FRIDGE_D
+	local xb = cc[3] - (cc[3] - cc[1]) / 4
+	local ware = {}
+	for _, y in spread(y0 + fd, y1 - fd, D.CART_WARE) do
+		table.insert(ware, { xb, y })
+	end
+	local stools = {}
+	for _, y in pitchRow(Plan.CART_Y[1], Plan.CART_Y[2], Plan.STOOL_PITCH) do
+		table.insert(stools, { Plan.CART_STOOL_X, y })
+	end
+	return {
+		zTop = zTop,
+		zUnder = zTop - D.CART_TOP_T,
+		body = { x0, y0 + fd, x1, y1 - fd },
+		fridges = {
+			{ rect = { x0, y0, x1, y0 + fd }, back = "N", soju = false },
+			{ rect = { x0, y1 - fd, x1, y1 }, back = "S", soju = true },
+		},
+		fridgeOpts = { shelves = D.CART_FRIDGE_SHELVES, base = D.CART_FRIDGE_BASE },
+		ware = ware,
+		stools = stools,
+		tablet = { cc[1] + e + D.HOST_TABLET_STAND / 2, cc[4] - e - D.HOST_TABLET_W },
+	}
+end
+
+-- A tea urn on plan (x, y) on the counter top z: a brass foot ring, a brass body, a black lid with a brass knob, and a
+-- brass tap toward the guests (plan -x) over a dark drip tray.
+local function cartUrn(m, x, y, z)
+	local r = D.CART_URN_R
+	local zf = z + D.CART_URN_FOOT
+	Kit.cylinder(m, "UrnFoot", x, y, z, zf, r + D.COLLAR_D, F.CartTrim, PROP)
+	local zb = zf + D.CART_URN_H
+	Kit.cylinder(m, "Urn", x, y, zf, zb, r, F.CartTrim, PROP)
+	local zl = zb + D.CART_URN_LID_H
+	Kit.cylinder(m, "UrnLid", x, y, zb, zl, r - D.COLLAR_D, F.CartBody, PROP)
+	local k = D.CART_URN_KNOB / 2
+	Kit.box(m, "UrnKnob", x - k, y - k, zl, x + k, y + k, zl + D.CART_URN_KNOB, F.CartTrim, PROP)
+	local w, zt = D.CART_TAP_W / 2, zf + D.CART_TAP_Z
+	local xt = x - r - D.CART_TAP_L
+	Kit.box(m, "UrnTap", xt, y - w, zt - w, x - r, y + w, zt + w, F.CartTrim, PROP)
+	Kit.box(m, "UrnTapHandle", xt, y - w, zt + w, xt + 2 * w, y + w, zt + w + D.CART_URN_KNOB, F.CartBody, PROP)
+	local d = D.CART_DRIP_W / 2
+	Kit.box(m, "UrnDrip", xt - d / 2, y - d, z, xt + d, y + d, z + D.CART_DRIP_T, P.Grate, PROP)
+end
+
+-- The broth pot on plan (x, y) on the counter top z (decision 44's ladling): a stainless pot with a brass band under its
+-- rim, full to its rim with the pale broth (a thin disc inside the rim, steaming: Props.steam), and a stainless ladle
+-- leaning out of it toward the back.
+local function cartPot(m, x, y, z)
+	local r, zt = D.CART_POT_R, z + D.CART_POT_H
+	Kit.cylinder(m, "Pot", x, y, z, zt, r, P.Stainless, PROP)
+	local b = D.CART_POT_BAND
+	Kit.cylinder(m, "PotBand", x, y, zt - 2 * b, zt - b, r + D.COLLAR_D, F.CartTrim, PROP)
+	local zs = zt + D.CART_BROTH_T
+	local broth = Kit.cylinder(m, "Broth", x, y, zt, zs, r - D.COLLAR_D, F.CartBroth, PROP)
+	sibling("Props").steam(broth)
+	Kit.tube(m, "Ladle", x, y, zs, x + D.CART_LADLE_L, y, zs + D.CART_LADLE_RISE, D.CART_LADLE_R, P.Stainless,
+		PROP)
+end
+
+-- The terrace drinks cart (decisions 25, 29, 59; brief 23 item 2) into m, from Service.cartLayout and Plan's CART_*: a
+-- 2100 pojangmacha stall. CartBody (structure, Kit.structural): the black body (Fitout.block: kick front and back, a
+-- brass line under the top on the guest face) between the fridges, its brass foot rail, the black-stone top in its
+-- brass edge (Runs.cartEdge); the canopy frame, two gables (Runs.cartGable) on brass shoes with brass collars, two
+-- eave rails and a ridge pole (Runs.cartRails), all black; the oatmeal canopy (Runs.cartCanopy) and its valances.
+-- CartFridges: the two glass-front fridges (Fitout.vitrine, the bottles are the terrace's props). CartFittings: the tea
+-- urns and the broth pot, the tablet's brass pad, and the canopy's hidden warm light (Kit.Light.CartCanopy) under the
+-- ridge. CartStools: the counter stools (Furniture.stool "counter") on the guest side, facing the counter. The tablet
+-- place (Kit.TabletPlaces, docs/detail-notes/6b2/interfaces.md item 16) on the top: an Attachment at the tablet foot,
+-- turned as the stools' sitters face (east), with Kit.Cart's Place and Key and its SeatList of the stools' Seats.
+function Service.cart(m)
+	local Fitout, Furniture = sibling("Fitout"), sibling("Furniture")
+	local L = Service.cartLayout()
+	local zM, cc, e = Plan.Z_MAIN, Plan.CART_COUNTER, D.CART_EDGE
+	local function part(name)
+		local p = Instance.new("Model")
+		p.Name = name
+		p.Parent = m
+		return p
+	end
+	local body, fridges, fittings, stools = part("CartBody"), part("CartFridges"), part("CartFittings"),
+		part("CartStools")
+	-- the counter
+	local top = Kit.box(body, "CartTop", cc[1] + e, cc[2] + e, L.zUnder, cc[3] - e, cc[4] - e, L.zTop, F.CartTop)
+	run(body, "CartEdge", Runs.cartEdge(L.zTop), F.CartTrim)
+	Fitout.block(body, "CartCounter", L.body, zM, L.zUnder, F.CartBody,
+		{ kick = { W = true, E = true }, brass = "W", lineFinish = F.CartTrim })
+	Fitout.footRail(body, L.body, "W", zM + Plan.FOOTREST_Z, F.CartTrim)
+	for _, f in L.fridges do
+		Fitout.vitrine(fridges, f.rect, f.back, zM, L.zUnder, CART_FRIDGE, nil, L.fridgeOpts)
+	end
+	-- the canopy frame on its shoes, with its collars
+	for _, y in Runs.cartGableYs() do
+		run(body, "CartFrame", Runs.cartGable(y), F.CartBody)
+	end
+	for _, q in Runs.cartRails() do
+		run(body, "CartRail", Runs.cartRail(q[1], q[2]), F.CartBody)
+	end
+	local R, _, zRidge, xR = Runs.cartFrame()
+	local h = D.CART_POST / 2
+	local s = h + D.COLLAR_D
+	local zc = zM + D.CART_COLLAR_Z
+	for _, x in { R[1] + h, R[3] - h } do
+		for _, y in Runs.cartGableYs() do
+			Kit.box(body, "CartShoe", x - s, y - s, zM, x + s, y + s, zM + D.SABOT_H, F.CartTrim)
+			Kit.box(body, "CartCollar", x - s, y - s, zc, x + s, y + s, zc + D.CART_COLLAR_H, F.CartTrim,
+				{ decor = true })
+		end
+	end
+	-- the canopy and its valances
+	run(body, "CartCanopy", (Runs.cartCanopy()), F.CartCanopy)
+	for _, v in Runs.cartValances() do
+		Kit.box(body, "CartValance", v[1], v[2], v[3], v[4], v[5], v[6], F.CartCanopy)
+	end
+	Kit.structural(body)
+	-- the urns, the pot, the tablet's pad and the hidden light
+	for i, w in L.ware do
+		if 2 * i == #L.ware + 1 then
+			cartPot(fittings, w[1], w[2], L.zTop)
+		else
+			cartUrn(fittings, w[1], w[2], L.zTop)
+		end
+	end
+	local t = L.tablet
+	local hs, hw = D.HOST_TABLET_STAND / 2, D.HOST_TABLET_W / 2
+	local zPad = L.zTop + D.CART_TABLET_PAD
+	Kit.box(fittings, "TabletPad", t[1] - hs, t[2] - hw, L.zTop, t[1] + hs, t[2] + hw, zPad, F.CartTrim, PROP)
+	local c = D.CARRIER_T / 2
+	local zl = zRidge - h - D.CART_LIGHT_DROP
+	local yl = (R[2] + R[4]) / 2
+	local carrier = Kit.box(fittings, "CartLight", xR - c, yl - c, zl - c, xR + c, yl + c, zl + c, P.Invisible, PROP)
+	Kit.light(carrier, "CartCanopy")
+	-- the stools, and the tablet place naming their Seats
+	local TP = Kit.TabletPlaces
+	local place = Instance.new("Attachment")
+	place.Name = TP.TabletPlaceName
+	place.CFrame = top.CFrame:ToObjectSpace(CFrame.lookAt(Kit.world(t[1], t[2], zPad), Kit.world(t[1] + 1, t[2], zPad)))
+	place:SetAttribute(TP.TabletPlaceAttribute, Kit.Cart.Place)
+	place:SetAttribute(TP.KeyAttribute, Kit.Cart.Key)
+	place:AddTag(TP.TabletPlaceTag)
+	local seatList = Instance.new("Folder")
+	seatList.Name = TP.SeatList
+	seatList.Parent = place
+	local seatsRef = Instance.new("ObjectValue")
+	seatsRef.Name = TP.Seats
+	seatsRef.Value = seatList
+	seatsRef.Parent = place
+	place.Parent = top
+	for i, q in L.stools do
+		local stool = Furniture.stool(stools, "Stool_" .. i, q[1], q[2], Plan.FACE_E, zM, zM + Plan.BAR_SEAT_Z, "counter",
+			CART_STOOL)
+		for _, d in stool:GetDescendants() do
+			if d:IsA("Seat") then
+				local ref = Instance.new("ObjectValue")
+				ref.Name = stool.Name
+				ref.Value = d
+				ref.Parent = seatList
+			end
+		end
+	end
+	return m
 end
 
 -- ---------------------------------------------------------------- the hall's water (K2)

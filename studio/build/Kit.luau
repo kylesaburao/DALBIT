@@ -3025,6 +3025,70 @@ Kit.Finish.TerraceThrow = Kit.Palette.CharcoalWool
 Kit.Finish.Sacking = Kit.Finish.MainSeat        -- the rice sacks: a woven oatmeal
 Kit.Finish.Ripple = Kit.Palette.Water           -- the ripple sheets: the water's own glass (made nearly clear)
 Kit.Finish.Herbs = { Kit.Palette.Greens, Kit.Palette.Foliage, Kit.Palette.Lawn } -- the herb box's clumps, in turn
+-- the terrace drinks cart (phase 6b2, brief 23 item 2; docs/detail-notes/6b-design.md decisions 25, 29, 59): a 2100
+-- pojangmacha stall in brass and black under a warm canopy on Plan's CART_* footprint (Service.cart): a black counter
+-- with a black-stone top in a brass edge over two glass-front fridges (soju, makgeolli) at its ends, tea urns and a
+-- broth pot on its back half, the order tablet's place at its north end, a gabled black frame on brass shoes under an
+-- oatmeal canopy with a hidden warm light, and counter stools on the guest side
+do
+	local d = Kit.Detail
+	d.CART_FRAME_IN = 0.1      -- the canopy frame's outer faces in from the plan's footprint: off the planter's face
+	d.CART_POST = 0.25         -- the gables' square section (posts and rafters)
+	d.CART_RAIL = 0.16         -- the rails' square section between the gables (eaves, ridge pole): lighter than the
+	                           -- gables, each ending on a gable's inner face at its turn
+	d.CART_HEADROOM = 2        -- the eaves' underside over a standing head (Plan.AVATAR_H)
+	d.CART_RISE = 1.8          -- the ridge over the eaves: a low gable, as a street stall's tent
+	d.CART_CANOPY_OVER = 0.6   -- the canopy past the frame along its slope at the eaves, and past the gables
+	d.CART_VALANCE_H = 0.6     -- the valance hanging under each eave's edge
+	d.CART_COLLAR_Z = 1.2      -- each post's brass collar over the floor: about a stool's footrest
+	d.CART_COLLAR_H = 0.15     -- its height
+	d.CART_OVERHANG = 1        -- the counter top past the body on the guest (west) side: knee room at the stools
+	d.CART_TOP_T = 0.2         -- the counter top's thickness, its brass edge's height
+	d.CART_EDGE = 0.12         -- the brass edge's width round the top
+	d.CART_TOP_OVER = 0.1      -- the top's lip past the body and the fridges at the ends and the back
+	d.CART_FRIDGE_D = 1.8      -- each end fridge's depth along the counter
+	d.CART_FRIDGE_BASE = 0.6   -- its solid base over its kick (a vitrine's, lower): two tiers of bottles fit under the top
+	d.CART_FRIDGE_SHELVES = 1  -- its shelves: bottles on the base and on the shelf
+	d.CART_FRIDGE_ROWS = 2     -- rows of bottles on each tier, front and back
+	d.CART_WARE = 3            -- pieces in a row on the counter's back half: a tea urn, the broth pot, a tea urn
+	d.CART_URN_R = 0.4         -- a tea urn's body radius
+	d.CART_URN_H = 1.1         -- its body's height
+	d.CART_URN_FOOT = 0.12     -- its brass foot ring's height (a little wider than the body)
+	d.CART_URN_LID_H = 0.12    -- its black lid's height
+	d.CART_URN_KNOB = 0.12     -- the lid's brass knob: side and height
+	d.CART_TAP_L = 0.3         -- the tap's spout out from the body, toward the guests
+	d.CART_TAP_W = 0.08        -- its section
+	d.CART_TAP_Z = 0.3         -- its height over the urn's foot
+	d.CART_DRIP_W = 0.4        -- the drip tray under the tap: across
+	d.CART_DRIP_T = 0.05       -- its thickness
+	d.CART_POT_R = 0.55        -- the broth pot's radius
+	d.CART_POT_H = 0.6         -- its height
+	d.CART_POT_BAND = 0.05     -- its brass band's height, the band its own height under the rim
+	d.CART_BROTH_T = 0.03      -- the broth's surface: a thin disc on the pot, a collar's width inside its rim
+	d.CART_LADLE_R = 0.03      -- the ladle's handle radius
+	d.CART_LADLE_L = 0.5       -- the ladle handle's run toward the back, from the pot's middle (it leans out over the rim)
+	d.CART_LADLE_RISE = 0.6    -- its top over the broth
+	d.CART_TABLET_PAD = 0.04   -- the brass pad under the tablet's stand, inlaid on the top (its slot)
+	d.CART_LIGHT_DROP = 0.3    -- the canopy light's hidden carrier under the ridge pole
+	d.CART_GLASSES = 4         -- upturned glasses on the tray at the south end of the guest side
+	d.CART_GLASS_TRAY = 1.2    -- that tray's side
+end
+-- the cart's hidden warm light under the canopy's ridge: a lantern's glow on the fabric and the counter, the reach of
+-- the stall; no shadows (behind fabric, as the terrace's others)
+Kit.Light.CartCanopy = { class = "PointLight", Brightness = 0.8, Range = 12, Shadows = false }
+Kit.Finish.CartBody = Kit.Palette.Hood          -- the stall's body, fridge cases and frame: matte black
+Kit.Finish.CartTrim = Kit.Palette.Brass         -- its brass: the counter's edge, foot rail, shoes, collars, urns
+Kit.Finish.CartTop = Kit.Palette.BlackStone     -- the counter top: the dark stone
+Kit.Finish.CartCanopy = Kit.Palette.OatmealLinen -- the canopy and valance: the warm oatmeal, opaque, lit from below
+Kit.Finish.CartSeat = Kit.Palette.CharcoalWool  -- the stools' cushions: the terrace throws' charcoal wool
+Kit.Finish.CartBroth = { Kit.Palette.Ceramic[1], Kit.Palette.Oak[2] } -- the broth: a pale gold, as Onggi composes
+-- the cart's names: its chunk (SeatGroups leaves its stools to players: Kit.Npc.Unseated), and its tablet place's
+-- menu place and key (Kit.TabletPlaces, docs/detail-notes/6b2/interfaces.md item 16)
+Kit.Cart = {
+	Model = "DrinksCart",
+	Place = "Cart",
+	Key = "Cart_1",
+}
 -- (section end: Build/Service)
 -- ======================================================================================================
 
@@ -7755,6 +7819,9 @@ Kit.Npc = {
 		{ folder = "Main.Furniture", name = "^GrillTable_", zone = "Main.Dining" },
 		{ folder = "Portal", name = "^TerraceGrill_", zone = "Portal.Terrace" },
 	},
+	-- holders (by name) in a seat zone whose seats take no customers: the terrace drinks cart's stools are the players'
+	-- (and its bartender's guests'), not an NPC party's table (SeatGroups.unseated)
+	Unseated = { "^" .. Kit.Cart.Model .. "$" },
 	BarRun = 2,                 -- stools per bar group: couples at a bar; a run's odd stool is a single's
 	CommunalRun = 2,            -- stool pairs (one each side, facing) per communal counter group: two facing two
 	PlayerNear = 6,             -- studs (flat) from a table's centre where a standing player holds it: about a six-seat
@@ -7876,6 +7943,9 @@ Kit.Npc = {
 		-- ECLIPSE's second bartender, after its first three staff so those keep their looks; it wears the look of one
 		-- who stands at another post (HouseRules.staffLooks)
 		{ name = "ClubBartenderB", role = "Bartender", post = "ServiceBar", work = "Bar", look = "EclipseStaff" },
+		-- the terrace drinks cart's bartender (phase 6b2, decision 68), behind the cart: HWA front of house's black with
+		-- a short charcoal apron, a white towel over one shoulder and a headband
+		{ name = "CartBartender", role = "Bartender", post = "Cart", work = "Cart", look = "CartBar" },
 	},
 	-- posted staff's work: weighted animations (a name with no id, such as Idle, is standing still) and seconds between
 	-- picks; rotate: never the same twice running; whole: played whole-body as the action (Hina's DJ loops, as ClubLife)
@@ -7886,6 +7956,10 @@ Kit.Npc = {
 		Watch = { anims = { Idle = 3, Tablet = 1 }, gap = { 6, 15 } },   -- the door staff stand, with a tablet now and then
 		Dj = { anims = { DjDecks = 1, DjHeadphone = 1, DjHandsUp = 1 }, gap = Kit.ClubLife.DjLoopTime, rotate = true,
 			whole = true },
+		-- the cart's bartender (decision 44's set): pours most, ladles the broth and wipes the counter, never the same
+		-- twice running, a little brisker than the bars; now and then a tray walked to a guest (Errands.CartDrinks)
+		Cart = { anims = { CartPour = 2, CartLadle = 1, CartWipe = 1 }, gap = { 10, 20 }, rotate = true,
+			errand = "CartDrinks" },
 	},
 	-- the club's customers (ECLIPSE, with ClubLife's dancers): a stay of Venues.Eclipse dances and sits by turns
 	ClubDanceTime = { 60, 150 }, -- seconds a guest dances before it may sit: a stay holds one to three stints
@@ -7929,6 +8003,28 @@ Kit.Npc = {
 			Ring = 0.12,      -- the ring's width
 		},
 		Chain = Kit.Palette.Stainless, -- the experienced clubbers' neck chain and its pendant: brushed steel
+		-- the cart bartender's pieces (phase 6b2, decision 68): the short apron (the long apron's charcoal, cut at
+		-- ShortApronFit.Length of the waist-to-knee drop: mid-thigh), the towel over the left shoulder and the headband,
+		-- both the Palette's white
+		Towel = Kit.Palette.Ceramic,
+		Headband = Kit.Palette.Ceramic,
+		ShortApronFit = { Length = 0.5 },
+		-- the towel on UpperTorso: widths of its width, lengths of its height
+		TowelFit = {
+			X = 0.28,         -- its centre left of the middle: on the shoulder's top, off the neck
+			Width = 0.24,     -- a folded hand towel's width
+			Front = 0.5,      -- hanging down the chest
+			Back = 0.4,       -- and a little shorter down the back
+			Thick = 2,        -- in cloth thicknesses: a folded towel, thicker than a garment
+		},
+		-- the headband round Head: its centre height off Head's centre, of its height; its band's height of Head's
+		-- height; its ring's radius past Head's half-width, of that half-width; the ring's sides
+		HeadbandFit = {
+			Y = 0.18,         -- across the forehead, over the brows
+			Height = 0.14,
+			Radius = 1.04,    -- just round the head's widest point
+			Sides = 10,       -- a ring of flat segments: reads round at a glance
+		},
 		-- the chain's fit (Garments.chain), as fractions of UpperTorso: heights from its bottom, widths of its width,
 		-- depths of its depth
 		ChainFit = {
@@ -8170,6 +8266,23 @@ for name, id in Kit.ClubLife.Anim do
 		Kit.Npc.Anim[name] = id
 	end
 end
+-- a posted worker's errands (Kit.Npc.Work's errand): after a pick of its work, at chance, it walks from its pickup
+-- (a key of the Life script's pickups) with its carry animation over the walk to a seat in one of targets (picked
+-- evenly, then a seat in it at random: zone, a path under the Building, and holder, a pattern its outermost Model
+-- under the zone must match), stands stay seconds there and walks back to its post.
+-- CartDrinks (decision 68): the cart's bartender walks drinks to the garden's loungers and the hall lounge itself. A
+-- stand-in for builder2's Bartender jobs at the cart (docs/detail-notes/6b2/interfaces.md item 3: the Kitchen's
+-- Bar:Cart lane carrying an order to its seat): `on` false turns it off when they land
+Kit.Npc.Errands = {
+	CartDrinks = {
+		on = true,
+		chance = 0.25,          -- about one pick in four: a walk out every minute or so, the cart never long empty
+		pickup = "Cart",
+		carry = "CarryTray",
+		stay = Kit.Npc.ActTime.Serve, -- a tray set down, as a server's
+		targets = { { zone = "Portal.Garden", holder = "^Lounger_" }, { zone = "Main.Lounge" } },
+	},
+}
 -- a server passes over a job it could not reach for this long, leaving it to the others, so one unreachable table
 -- does not hold the newer jobs back (seconds)
 Kit.Npc.JobCooldown = 30

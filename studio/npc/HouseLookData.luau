@@ -894,8 +894,9 @@ HouseLookData.CUSTOMERS = table.freeze({
 
 -- The staff by uniform (the user's round 2): the k-th staff member in a uniform (Kit.Npc.Staff's order) wears its k-th
 -- look. HwaFront: the six servers, then the glass bar's bartender. Kitchen: the two line cooks, then the pass.
--- EclipseStaff: the service bar's bartender, the coat check, the VIP host. The white shirt's chest patch sits under the
--- chef front and the waistcoat; no Roblox-made white long-sleeve shirt is free of a logo.
+-- EclipseStaff: the service bar's bartender, the coat check, the VIP host. CartBar: the terrace cart's bartender. The
+-- white shirt's chest patch sits under the chef front and the waistcoat; no Roblox-made white long-sleeve shirt is free
+-- of a logo.
 HouseLookData.STAFF = table.freeze({
 	HwaHost = table.freeze({
 		look(FEMALE_BUILD, {
@@ -1044,6 +1045,24 @@ HouseLookData.STAFF = table.freeze({
 			shoes = SHOES.WORK_BOOTS_BLACK,
 			intent = "Pass cook: white double-breasted chef coat front with two rows of black buttons over a white "
 				.. "long-sleeve shirt, a white apron, black trousers, black work boots; brown top knot; ivory skin",
+		}),
+	}),
+	-- the terrace drinks cart's bartender (phase 6b2, decision 68): HWA front of house's black with a short charcoal
+	-- apron, a white towel over the left shoulder and a white headband, the hair tied back under it
+	CartBar = table.freeze({
+		look(FEMALE_BUILD, {
+			name = "Somin",
+			role = "CartBar",
+			skin = SKIN.LIGHT_BEIGE,
+			scales = scales(0.95, 0.74, FEMALE_SHAPE),
+			face = ITEMS.MISSY_FACE,
+			layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.KNIT_SWEATER_BLACK },
+			hair = ITEMS.PONY_TAIL_BLACK,
+			garments = { "ShortApron", "Towel", "Headband" },
+			shoes = SHOES.DRESS_BLACK,
+			intent = "Terrace cart bartender: black knit and black trousers under a short charcoal apron to "
+				.. "mid-thigh tied at the back, a white towel folded over the left shoulder, a white headband across "
+				.. "the forehead, black dress shoes; high black ponytail; light beige skin",
 		}),
 	}),
 	UmbraBar = table.freeze({

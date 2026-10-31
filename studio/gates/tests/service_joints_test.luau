@@ -1,6 +1,7 @@
 -- Offline proof that phase 5c3's Build/Service runs pass the joints gate: every linear run Service builds through
 -- Kit.run (Service.Runs: the pass gantry, the meat rail, the pot rack, the walk-in frame, the lean ledges, the light
--- strings, the umbrella valances, the lounger frames, the baduk border, the herb edge) is planned by Kit.Joint.plan
+-- strings, the umbrella valances, the lounger frames, the baduk border, the herb edge, the drinks cart's frame, canopy
+-- and counter edge) is planned by Kit.Joint.plan
 -- from the same Plan inputs the build uses, and Kit.Joint.audit, the gate's own geometry, finds no offender in it,
 -- together with the members of the same finish that Service builds beside it (the ticket rail, the hooks, the rods).
 -- No Roblox runtime: Plan.luau, Kit.luau and Service.luau are passed in as source text and loaded in a shim
@@ -235,6 +236,56 @@ do
 	check(worst <= D.RIPPLE_REACH + 1e-9 and D.RIPPLE_REACH < Plan.CHANNEL_DROP,
 		string.format("ripple sheets: reach %.3f over the water, under the floor's %.3f", D.RIPPLE_REACH,
 			Plan.CHANNEL_DROP))
+end
+
+-- 10. the drinks cart (phase 6b2): its frame, canopy and counter edge; its footprint, headroom and fridge tiers --------
+do
+	local w = D.CART_POST
+	local frame = {}
+	for _, y in R.cartGableYs() do
+		runRecords(R.cartGable(y), "CartBody", frame, "CartGable" .. y)
+	end
+	for i, q in R.cartRails() do
+		runRecords(R.cartRail(q[1], q[2]), "CartBody", frame, "CartRail" .. i)
+	end
+	clean(frame, "cart frame: two gables (three turns each) and three rails", 6)
+	local canopy, a = R.cartCanopy()
+	local fabric = runRecords(canopy, "CartCanopy", nil, "CartCanopy")
+	for i, v in R.cartValances() do
+		boxRecord(fabric, "CartValance" .. i, "CartCanopy", v[1], v[2], v[3], v[4], v[5], v[6])
+	end
+	clean(fabric, "cart canopy and valances")
+	local zTop = zM + Plan.COUNTER_Z
+	clean(runRecords(R.cartEdge(zTop), "Brass", nil, "CartEdge"), "cart counter's brass edge", 4)
+	-- every post and the counter stand inside the plan's footprint (the bench aisle is exactly CLEAR_AISLE)
+	local F, cc = Plan.CART_RECT, Plan.CART_COUNTER
+	local Rr = R.cartFrame()
+	check(Rr[1] >= F[1] and Rr[2] >= F[2] and Rr[3] <= F[3] and Rr[4] <= F[4] and cc[1] >= F[1] and cc[3] <= F[3]
+		and cc[2] >= F[2] and cc[4] <= F[4], "cart: the frame and the counter inside Plan.CART_RECT")
+	-- the valances' lowest edge over a standing head
+	local low = math.huge
+	for _, v in R.cartValances() do
+		low = math.min(low, v[3])
+	end
+	check(low - zM > Plan.AVATAR_H, string.format("cart: valances' underside %.2f over the floor, over AVATAR_H",
+		low - zM))
+	check(a > 0, string.format("cart canopy: pitched %.1f degrees", math.deg(a)))
+	-- the fridges' two tiers of bottles fit under the shelf and under the glow (Fitout.vitrine's levels)
+	local L = Service.cartLayout()
+	local zb = zM + D.CART_FRIDGE_BASE
+	local zc = L.zUnder - D.VITRINE_CAP_H
+	local n = D.CART_FRIDGE_SHELVES
+	local bottle = D.BOTTLE_H + D.NECK_H
+	local ok = true
+	local floorZ = zb
+	for i = 1, n do
+		local shelf = zb + i * (zc - zb) / (n + 1)
+		ok = ok and floorZ + bottle < shelf - D.WALL_SHELF_T
+		floorZ = shelf
+	end
+	ok = ok and floorZ + bottle < zc - D.DIFFUSER_T and D.CART_FRIDGE_BASE > D.KICK_H
+	check(ok, "cart fridges: each tier's bottles clear the shelf or the glow above, the base over its kick")
+	check(#L.stools >= 2, string.format("cart: %d stools", #L.stools))
 end
 
 print(string.format("%d checks, %d failures", checks, #failures))
