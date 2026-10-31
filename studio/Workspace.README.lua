@@ -2357,9 +2357,10 @@ section 9), SoundService (acoustic simulation on, DefaultListenerLocation
 Character); the runtime scripts Rojo maps: ServerScriptService.DalbitSound
 and ReplicatedStorage.DalbitSound (section 14), ServerScriptService.DalbitSky
 and ReplicatedStorage.DalbitSky (sections 9, 13, 15), ServerScriptService.
-DalbitPlayer and ReplicatedStorage.DalbitPlayer (Sprint: while Shift is held
-a player's WalkSpeed is its spawn WalkSpeed times Kit.Player.SprintScale,
-published on ReplicatedStorage.DalbitPlayer.Config; Shift Lock is off,
+DalbitPlayer and ReplicatedStorage.DalbitPlayer (Sprint: while Shift is held,
+or the touch disc is on, a player's WalkSpeed is its spawn WalkSpeed times
+Kit.Player.SprintScale, published on ReplicatedStorage.DalbitPlayer.Config;
+the player settings, their store, panel and Mixer: section 27; Shift Lock is off,
 StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's), and the ECLIPSE life
 scripts (section 14); at run time the servers make ReplicatedStorage.SoundSync
 and ReplicatedStorage.SkySync. ServerStorage also holds the 5c1 backups,
@@ -2875,4 +2876,70 @@ about 36.7 above the street) gets CanCollide on (Context's reach; CanTouch
 and CastShadow unchanged). A part spanning the band (a tower's lowest glass
 mass) collides over its whole height, as the facade's face. JunctionAbove's
 decks and columns collide too (the Sky Garden stands on them).
+
+27. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
+-------------------------------------------------------------
+Each player's volumes for three groups (MUSIC, AMBIENCE, EFFECTS, 0 to 100
+in steps of 5) and REDUCE MOTION, kept per player (Kit.Settings).
+Scripts       ServerScriptService.DalbitPlayer: Sprint publishes
+              ReplicatedStorage.DalbitPlayer.Config (Kit.Player) with its
+              child Settings (Kit.Settings.Client) and Settings.Groups (the
+              Mixer's groups by asset id); Settings keeps the store and the
+              RemoteEvent ReplicatedStorage.DalbitPlayer.SettingsChange.
+              ReplicatedStorage.DalbitPlayer: Settings (the gear and panel),
+              Mixer (the volumes), Sprint (with the touch disc), and the
+              modules SettingsRules (checks, store format, slider and
+              layout arithmetic) and MixerGraph (the fader insertion).
+              Offline tests: studio/player/tests/settings.luau.
+Store         The DataStore DalbitSettings, key u<UserId>, the value
+              { v = 1, music, ambience, effects, reduceMotion }. Loaded on
+              joining (GetAsync, one retry 2 s later) into the player
+              attributes Setting_Music, Setting_Ambience, Setting_Effects and
+              Setting_ReduceMotion. A failed load (Studio without API
+              access too) gives the defaults (every volume 1, reduce motion
+              off) with one warning, and nothing is saved that session.
+              Saved by UpdateAsync 10 s after a player's last change, on
+              leaving and at shutdown.
+Changes       SettingsChange (name, value): a known name, its type, a
+              volume clamped to 0..1 and on its step; at most one applied
+              each 0.25 s per player (a faster one waits for the gap, the
+              latest wins). The panel applies a change locally at once (the
+              attribute on the LocalPlayer) and sends it at that rate,
+              always ending on its last value.
+Panel         A gear disc in the house UI kit's look (Kit.Display: black
+              glass, a ring lit while open, the gear in LED dots) on the
+              right edge at its step among the edge discs the player has
+              (Kit.Display.EdgeButtons, upward from the dance disc's spot:
+              three steps for staff, two for everyone else), in the dance
+              HUD's form and scale; on a screen too short for its step (a
+              staff phone) one column further in at the top. The panel
+              opens to its left: SETTINGS, three sliders (drag or tap, LED
+              fill, percent in the LED digits) and the REDUCE MOTION chip
+              (lit while on); it scrolls when the screen is shorter than it.
+Volume        The Mixer, on each client: every Wire into an AudioEmitter
+              or AudioDeviceOutput gets its source's group fader (a local
+              AudioFader, one per source) between them, the Wire re-pointed
+              locally (a client's change to a replicated Wire never
+              replicates) and the source wired into the fader. The fader is
+              last in the chain, after Playlists' track volumes, MusicRooms,
+              the walla, rain and sizzle faders, and ClubRig's analyzer
+              stays on the set's player. Groups: the playlist players
+              (tagged DalbitMusic) and tracks are Music; anything in a
+              model with a Humanoid (characters' sounds, NPC footsteps) and
+              the sizzle, kitchen, lift dings, doors and the cars' hum and
+              chime are Effects; the rest (walla, rain, wind, water, the
+              street, the garden, the taxis) Ambience. Voice chat and the
+              listener are left alone. Legacy Sounds go in a local
+              SoundGroup at the Effects volume. It follows instances as they
+              stream in or are made on the client.
+Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
+              ClubRig flashes nothing: the heads hold their wash through
+              drops and under Strobe, the strobes stay dark (under Strobe a
+              steady glow at ClubLife's CalmFlash, 0.15), the lasers and
+              head beams rise over LaserFade and BeamEase, and a drop
+              crossfades the wash's colour instead of cutting it.
+Touch sprint  On a touch screen whose last input was a touch, a RUN disc
+              left of Roblox's jump button (0.7 of its size, 0.2 of it
+              apart; Roblox's small-screen spot when there is no jump
+              button) toggles sprint as Shift does; a respawn turns it off.
 ]==]

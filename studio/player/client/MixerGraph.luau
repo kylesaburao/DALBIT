@@ -17,8 +17,8 @@
 --   fader(source, group) a new local AudioFader in the group, fed by `source` through a new local Wire; returns the
 --                       fader and that Wire
 --   volume(fader, v)    sets the fader's Volume
--- ModuleScript at ReplicatedStorage.DalbitPlayer.MixerGraph. Mirror of studio/player/client/MixerGraph.luau in the project
--- folder.
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.MixerGraph. Mirror of studio/player/client/MixerGraph.luau in the
+-- project folder.
 local MixerGraph = {}
 MixerGraph.__index = MixerGraph
 

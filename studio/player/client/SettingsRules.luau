@@ -4,8 +4,8 @@
 -- and driven by the offline tests (studio/player/tests/settings.luau). A Rules table is read from Kit.Settings.Client's
 -- names (fromConfig): an attribute reader of ReplicatedStorage.DalbitPlayer.Config.Settings on a client, the table
 -- itself on the server.
--- ModuleScript at ReplicatedStorage.DalbitPlayer.SettingsRules. Mirror of studio/player/client/SettingsRules.luau in the
--- project folder.
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.SettingsRules. Mirror of
+-- studio/player/client/SettingsRules.luau in the project folder.
 local SettingsRules = {}
 
 export type Rules = {
@@ -117,25 +117,44 @@ function SettingsRules.scale(viewH: number, p): number
 	return math.clamp(viewH / p.ReferenceHeight, p.MinScale, p.MaxScale)
 end
 
--- The gear disc's square in screen px (left, top, size). `inset` is Roblox's topbar row's free area
--- (GuiService.TopbarInset: minX, minY, maxX, maxY): the disc stands in that row at its right end, TopbarPad in from the
--- row's top and bottom, as Roblox's own topbar buttons do. With no row to stand in (shorter than its pads: the topbar
--- hidden), it stands at the screen's top right corner, ScreenMargin in and ButtonSize across at the HUD scale `s`.
-function SettingsRules.gear(inset, screenW: number, s: number, p): (number, number, number)
-	local size = inset.maxY - inset.minY - 2 * p.TopbarPad
-	if size > 0 then
-		return inset.maxX - size, inset.minY + p.TopbarPad, size
+-- The gear's step on the right edge: its index among the discs this player has in `edge` (Kit.Display.EdgeButtons,
+-- comma-separated, upward from the dance disc's spot), counting `self` and every disc `has` names as had.
+function SettingsRules.edgeStep(edge: string, self: string, has: (string) -> boolean): number
+	local step = 0
+	for _, name in string.split(edge, ",") do
+		if name == self then
+			return step + 1
+		elseif has(name) then
+			step += 1
+		end
 	end
-	size = p.ButtonSize * s
-	return screenW - p.ScreenMargin * s - size, p.ScreenMargin * s, size
+	error("SettingsRules.edgeStep: " .. self .. " is not in " .. edge)
 end
 
--- The panel's place under the gear (screen px): its right edge (the gear's), its top (ButtonGap under the gear) and
--- the height it may take down to ScreenMargin over the screen's bottom (screenH px tall), at the HUD scale `s`.
-function SettingsRules.panel(gearX: number, gearY: number, size: number, screenH: number, s: number, p):
-	(number, number, number)
-	local top = gearY + size + p.ButtonGap * s
-	return gearX + size, top, screenH - p.ScreenMargin * s - top
+-- The gear disc in px of a screen screenW wide and screenH tall under the topbar's inset, at the HUD scale `s`: its
+-- right edge, its centre's height and its diameter. The dance HUD's form: ButtonSize across, ScreenMargin in from the
+-- right edge, its centre `step` times ButtonSize + ButtonGap above the screen's middle (the dance disc's spot). Where
+-- that is above the screen (a short screen), it stands one column (ButtonSize + ButtonGap) further in, ScreenMargin
+-- under the top, beside the discs it would cover, so it stays in reach.
+function SettingsRules.gear(screenW: number, screenH: number, step: number, s: number, p): (number, number, number)
+	local size, pitch = p.ButtonSize * s, (p.ButtonSize + p.ButtonGap) * s
+	local right, centre = screenW - p.ScreenMargin * s, screenH / 2 - step * pitch
+	local highest = p.ScreenMargin * s + size / 2
+	if centre < highest then
+		return right - pitch, highest, size
+	end
+	return right, centre, size
+end
+
+-- The panel beside the gear (px, as gear's): its right edge ButtonGap left of the gear, its height its content's
+-- (contentH) at most the screen's less ScreenMargin over and under it, and its top centred on the gear, moved to stay
+-- inside those margins.
+function SettingsRules.panel(gearRight: number, gearCentre: number, size: number, contentH: number, screenH: number,
+	s: number, p): (number, number, number)
+	local margin = p.ScreenMargin * s
+	local h = math.min(contentH, screenH - 2 * margin)
+	local top = math.max(margin, math.min(gearCentre - h / 2, screenH - margin - h))
+	return gearRight - size - p.ButtonGap * s, top, h
 end
 
 -- The rows of a dot drawing in Kit.Display's format (rows top to bottom, comma-separated, "#" a lit dot): its rows,
