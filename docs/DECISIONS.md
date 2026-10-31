@@ -1778,5 +1778,3 @@ Branch `dj-run`, offline: `studio/club/ClubLife.server.luau` (the DJ section), `
 | dj-10 | The load's side step (DjgLoad carries the deck DJ Gear.LoadShift north, into the north waiting DJ) | Shrink the step only / **the north DJ stands aside** | **From its step back before the load until the load ends the north waiting DJ stands on the back line (ClubLife's standAside, DjPlan.aside on NextStart), then steps in**; DjSlot shows walking meanwhile, so no prep; it still hypes. LoadShift is the gear branch's 2.2 (the smallest step that reaches the trackpad) | Current |
 | dj-8 | Gear values | — | **Kit.ClubLife.Gear: MixPhrases 1, PeakDrop DjgDropSlam (the raised hand on PLAY), DropWeights bass 2, filter 2, slam 1, StepGap 0.15, PhonesHold 2, IdleCycle ride, ride, headphones, PrepYield 0.3, HypeBeats 8, LateShare 0.5, Fade 0.1, Scan 0.5**; WorkClear and WorkGap (0.3, 0.9) are the gear branch's | Current |
 
-### Open for the place run (item 52)
-
