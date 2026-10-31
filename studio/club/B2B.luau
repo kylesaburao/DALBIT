@@ -29,10 +29,12 @@
 --   B2B.passed(times, t)                          -- how many of the sorted times are at or before t
 --   B2B.nextPrimary(current, n)                   -- the DJ after current of n
 --   B2B.primaryAt(times, t, first, n)             -- the primary at t, given first was primary before times[1]
---   B2B.djSpeed(eventOn, key, hard, target)       -- a DJ's animation speed target: target (Kit.ClubLife.DjHardSpeed)
---                                                 -- while the event is on or the playing track's key is in the hard
---                                                 -- set (hard[key], Kit.Sound.Party.Eclipse's keys), else 1; ClubLife
---                                                 -- and ClubDance lock it to the beat (DanceTempo.lock)
+--   B2B.hardTarget(eventOn, key, hard, speed)     -- a dance or DJ move's speed target (brief 18 item 28, the crowd's,
+--                                                 -- the DJs' and the players' one rule): speed (Kit.ClubLife.
+--                                                 -- HardSpeed) while the event is on or the playing track's key is in
+--                                                 -- the hard set (hard[key], Kit.Sound.Party.Eclipse's keys), else 1;
+--                                                 -- ClubLife and ClubDance lock it to the beat (DanceTempo.lock). b1
+--                                                 -- replaces it with DanceTempo.hype at its own merge
 --   B2B.primaryFor(eventOn, scheduled, n)         -- who is primary: Hina (1) whenever the event is off or she is
 --                                                 -- alone, whatever the rotation was; else the schedule's (scheduled)
 --   B2B.eventOff(slots, deck)                     -- the booth's slots once the event ends (slots[i] is DJ i's: deck,
@@ -49,6 +51,13 @@
 --                                                 -- pos - 1 out), whether it walks and its face; nil at the end it
 --                                                 -- heads for. Turning round is only flipping inward: the legs back
 --                                                 -- are the same legs, each walked and faced as it was walked in.
+--   B2B.inGap(route, from, to)                    -- whether the leg from -> to crosses the entry gap: between the last
+--                                                 -- walked point and the gap's east mouth (a point's gap is its index
+--                                                 -- in cfg.Gap: 1 the west mouth, 2 the console's centre, 3 the east
+--                                                 -- mouth, 4 the DJs' line)
+--   B2B.gapBusy(legs)                             -- whether any of legs ({ route, from, to }: the other DJs' legs
+--                                                 -- under way) is in the gap: a DJ holds before its own gap leg until
+--                                                 -- none is, so two never share the gap
 -- The route (the user's answer, brief 18 item 14): from the service lift (its door is a fixed closed door, so the DJs
 -- appear and go in front of it, Life's ServiceLift pickup), through Plan's walk targets that the plan's walkability
 -- check keeps reachable: the club's flush door (outside), the vestibule and the DJ's front, where the navmesh finds
@@ -191,9 +200,10 @@ function B2B.primaryAt(times: { number }, t: number, first: number, n: number): 
 	return (first - 1 + B2B.passed(times, t)) % n + 1
 end
 
-function B2B.djSpeed(eventOn: boolean, key: string?, hard: { [string]: boolean }, target: number): number
+-- b1 replaces this with DanceTempo.hype at its merge (the rule then lives beside DanceTempo.lock)
+function B2B.hardTarget(eventOn: boolean, key: string?, hard: { [string]: boolean }, speed: number): number
 	if eventOn or (key ~= nil and hard[key] == true) then
-		return target
+		return speed
 	end
 	return 1
 end
@@ -226,7 +236,7 @@ local function target(plan, name: string): { number }
 	error("B2B.route: no plan target " .. name)
 end
 
-export type Point = { x: number, y: number, walk: boolean, face: { number }? }
+export type Point = { x: number, y: number, walk: boolean, face: { number }?, gap: number? }
 
 function B2B.route(start: { number }, side: number, plan, cfg): { Point }
 	local wait, entry, gapY, inward, crowd = cfg.Wait[side], cfg.EntrySide, cfg.GapY, cfg.Inward, cfg.Facing
@@ -239,8 +249,8 @@ function B2B.route(start: { number }, side: number, plan, cfg): { Point }
 		{ x = front[1], y = front[2], walk = true },
 		{ x = front[1], y = gapY, walk = true },
 	}
-	for _, gx in cfg.Gap do
-		table.insert(r, { x = gx, y = gapY, walk = false, face = inward })
+	for i, gx in cfg.Gap do
+		table.insert(r, { x = gx, y = gapY, walk = false, face = inward, gap = i })
 	end
 	local line = cfg.Gap[#cfg.Gap]
 	if side == entry then
@@ -265,6 +275,25 @@ function B2B.leg(route: { Point }, pos: number, inward: boolean): (number?, bool
 		return nil, nil, nil
 	end
 	return pos - 1, route[pos].walk, route[pos].face
+end
+
+local EAST_MOUTH = 3 -- cfg.Gap's east mouth: a DJ there has cleared the gap
+
+function B2B.inGap(route: { Point }, from: number, to: number): boolean
+	local a, b = route[from], route[to]
+	if not (a and b) or not (a.gap or b.gap) then
+		return false
+	end
+	return (a.gap or 0) <= EAST_MOUTH and (b.gap or 0) <= EAST_MOUTH
+end
+
+function B2B.gapBusy(legs: { { any } }): boolean
+	for _, leg in legs do
+		if B2B.inGap(leg[1], leg[2], leg[3]) then
+			return true
+		end
+	end
+	return false
 end
 
 return table.freeze(B2B)

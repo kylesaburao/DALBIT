@@ -5494,12 +5494,12 @@ for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
 		Kit.ClubLife.Client[Kit.ClubLife.TempoAttribute .. key] = bpm
 	end
 end
--- the DJs' animation speed target (the user, brief 18: "the DJs themselves should be animated 1.4x speed during events
--- or hardstyle songs", then: snapped to the beat): while the club event is on or the playing ECLIPSE track is one of
--- Kit.Sound.Party.Eclipse (the hard set), every DJ animation (DjLoops, DjReacts, StintMove, DropMove, a DJ's dances)
--- plays at the beat-locked multiple of the track's tempo nearest this (DanceTempo.lock: 1.5 for Kit.ClubLife's beat
--- locks); otherwise at 1 (B2B.djSpeed)
-Kit.ClubLife.DjHardSpeed = 1.4
+-- the hard speed target (the user, brief 18: "the DJs themselves should be animated 1.4x speed during events or
+-- hardstyle songs", then: snapped to the beat; item 28: the crowd and the players' dances by the same rule): while the
+-- club event is on or the playing ECLIPSE track is one of Kit.Sound.Party.Eclipse (the hard set), every DJ animation
+-- (DjLoops, DjReacts, StintMove, DropMove, a DJ's dances) and every dance plays at the beat-locked multiple of the
+-- track's tempo nearest this (DanceTempo.lock: 1.5 for Kit.ClubLife's beat locks); otherwise at 1 (B2B.hardTarget)
+Kit.ClubLife.HardSpeed = 1.4
 assert(Kit.Sound.Party[Kit.ClubLife.SoundZone], "Kit.ClubLife.SoundZone: no Kit.Sound.Party list (the DJs' hard set)")
 -- the DJs' roles, for the clients (ClubShake: the primary's drop hands-up): each DJ model's attribute DjRole is
 -- DjPrimary, DjHype, DjStint or DjLeaving (a B2B DJ on its way out once the event ends); outside the event Hina's is
