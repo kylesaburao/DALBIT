@@ -139,34 +139,38 @@ The context (README §13, §16, §20) has its own kit, mirrored byte for byte in
 | Module | Mirror | What it holds |
 |---|---|---|
 | `ContextPlan` | `ContextPlan.luau` | Generated from `context_plan.py` ([plan.md](plan.md)): `GROUND_Z`, `FADE_GONE`, `TIERS`, `OWN`, `DESIGNS`, `SIGNATURE_FINISHES`, `JUNCTION_H`, `JUNCTION_DECK`, `BRIDGE`, `TAXI`, `DETAIL` (the constructors' own sizes: floor, brass, lawn, tree, junction, mast, crown, bridge, garden, taxi), `TOWERS` (with a seed each), `ROUTES`. |
-| `Context` | `Context.luau` | `Context.Finish`; constructors `segment`, `junction`, `crown`, `mast`, `bridge`, `stack`, `garden`, the design recipes in `Context.designs`, `tower`, `ownTower`, `skyline`, `taxi`, `taxis`, `build(root)`. It requires `ServerStorage.DalbitBuild.Kit` (the live folder, not a clone) read-only for the plan → world mapping, the palette and the part helpers, and its sibling `ContextPlan`. |
+| `Context` | `Context.luau` | `Context.Finish`; constructors `segment`, `junction`, `crown`, `mast`, `bridge`, `stack`, `garden`, the design recipes in `Context.designs`, `tower`, `ownTower`, `skyline`, `taxi`, `taxis`, `build(root)`. It requires `Kit` read-only, from the `DalbitBuild` its sibling `BuildRoot` names, for the plan → world mapping, the palette and the part helpers, and its sibling `ContextPlan`. |
+| `BuildRoot` | `BuildRoot.luau` | The `DalbitBuild` folder every Edit-time constructor here builds with: the `DalbitBuild` beside this `DalbitContext` (the live one in ServerStorage; the clone in a fresh tree), else `ServerStorage.DalbitBuild`. |
 | `TaxiMotion` | `TaxiMotion.client.luau` | Script template (RunContext Client, disabled); `Context.taxis` clones it, enabled, into the Taxis model. |
 
 **Build the context in place.** Merge the changed modules into main (Rojo
 syncs them). Take `S.rows(workspace.Dalbit.Building, false)` before and
-after: the context build must leave it unchanged. Build from a fresh clone,
-one step per call, holding the clone in `_G` (it persists between
-`execute_luau` calls):
+after: the context build must leave it unchanged. `require` caches a module
+per instance for the Edit session, so build from a fresh tree: clones of
+`DalbitBuild` and `DalbitContext` in one Folder, held in `_G` (it persists
+between `execute_luau` calls). The constructors build with the `DalbitBuild`
+beside their `DalbitContext` (`BuildRoot`), so the tree's modules are the ones
+Rojo last synced; make a new tree after each sync. One step per call:
 
 ```lua
-local c = game.ServerStorage.DalbitContext:Clone(); _G.ctxClone = c
-local Context = require(c.Context)
+local tmp = Instance.new("Folder")
+game.ServerStorage.DalbitBuild:Clone().Parent = tmp
+game.ServerStorage.DalbitContext:Clone().Parent = tmp
+_G.ctxTree = tmp
+local Context = require(tmp.DalbitContext.Context)
 local sky = Instance.new("Folder"); sky.Name = "Skyline"; sky.Parent = workspace.DalbitContext
 Context.skyline(sky)
--- next calls: require(_G.ctxClone.Context).ownTower(workspace.DalbitContext)
---             require(_G.ctxClone.Context).taxis(workspace.DalbitContext)
+-- next calls: require(_G.ctxTree.DalbitContext.Context).ownTower(workspace.DalbitContext)
+--             require(_G.ctxTree.DalbitContext.Context).taxis(workspace.DalbitContext)
 ```
 
-The reference is the same clone built unparented,
+The reference is the same tree's Context built unparented,
 `Context.build(Instance.new("Folder"))`; compare the two with
 `require(game.ServerStorage.DalbitBuild:Clone().Snapshot).rows(root, true)`
 and with `studio/snapshots/context.sums`. Before a rebuild, move the old
 models to a ServerStorage backup; the builder deletes it once its phase gate
 passes. `Context.tower` parents each tower Model before flushing its chunks,
-so each write into the DataModel is one chunk. Context requires the live
-`DalbitBuild.Kit`, so `require` caching applies to it: after changing a
-DalbitBuild module in the same Edit session, the context build can still see
-the old Kit.
+so each write into the DataModel is one chunk.
 
 ## Runtime scripts outside the Building
 
@@ -211,8 +215,9 @@ modules: `DistrictPlan` and `SkyGardenPlan` (generated), `District`,
 ### The build order in the place
 
 `Build5o` (`studio/context/Build5o.luau`, `ServerStorage.DalbitContext.Build5o`,
-run only from `execute_luau`): from a fresh session after the Rojo sync
-(`Build5o.kitFresh()` reads `fresh`),
+run only from `execute_luau`): required from a fresh tree made after the Rojo
+sync (the runbook's §1.7, `Build5o`'s header; `Build5o.kit()` reads
+`fresh clone ...`),
 
 1. the Building rebuilt by "Build the fit-out and swap" (above; the lift
    leaves are unlocked, not Structural, tagged and given attributes);
