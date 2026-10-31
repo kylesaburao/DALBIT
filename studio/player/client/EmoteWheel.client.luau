@@ -204,16 +204,19 @@ lit(button, false)
 button.disc.Parent = gui
 
 -- the button's place among the right-edge discs: EdgeSlot puts it at its position in Kit.Display.EdgeButtons among the
--- discs this player has (only the staff disc comes and goes: the Player attribute StaffAttribute, as the sky panel's),
--- on the screen under the topbar's inset at the HUD scale; re-placed when that changes and when the viewport does
+-- discs this player has (the staff disc comes and goes with the Player attribute StaffAttribute, as the sky panel's,
+-- and the dance disc below it with DanceShown, set by the dance HUD), on the screen under the topbar's inset at the HUD
+-- scale; re-placed when either changes and when the viewport does
 local EDGE = look("EdgeButtons")
 local STAFF = cfg("StaffAttribute")
+local DANCE, DANCE_SHOWN = cfg("EdgeDance"), cfg("DanceShown")
 local SPACING = { ScreenMargin = cfg("ScreenMargin"), ButtonSize = cfg("ButtonSize"), ButtonGap = cfg("ButtonGap") }
 local function rescale()
 	local camera = workspace.CurrentCamera
 	local viewH = if camera then camera.ViewportSize.Y else cfg("ReferenceHeight")
 	local s = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
-	local slot = EdgeSlot.place(EDGE, "Emote", { Staff = player:GetAttribute(STAFF) == true }, gui.AbsoluteSize.Y, s, SPACING)
+	local has = { Staff = player:GetAttribute(STAFF) == true, [DANCE] = player:GetAttribute(DANCE_SHOWN) == true }
+	local slot = EdgeSlot.place(EDGE, "Emote", has, gui.AbsoluteSize.Y, s, SPACING)
 	button.disc.Visible = slot ~= nil
 	if slot then
 		button.disc.Size = UDim2.fromOffset(slot.size, slot.size)
@@ -221,6 +224,7 @@ local function rescale()
 	end
 end
 player:GetAttributeChangedSignal(STAFF):Connect(rescale)
+player:GetAttributeChangedSignal(DANCE_SHOWN):Connect(rescale)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)

@@ -1696,7 +1696,13 @@ does not build them, so the Building snapshot is unchanged.
         Every chip toggles: tapping the playing move (or DANCE) stops it,
         and so do sitting, leaving the club or respawning. DANCE plays random moves,
         changing as often as the NPCs do. The SHAKE slider (0x-2x, the
-        player attribute ClubShakeScale) scales the camera shake.
+        player attribute ClubShakeScale) scales the camera shake. Its disc
+        DANCE shows only in the club, at its place among the edge discs
+        (Kit.ClubLife.Client.EdgeName in Kit.Display.EdgeButtons, placed
+        by EdgeSlot, section 28), the panel opening to its left; every word
+        in Kit.Display's LabelFont and the disc's rim RingWidth wide, in
+        ECLIPSE's own colours. While it shows, the LocalPlayer's attribute
+        DanceShown is true, so the discs above it count it only then.
   Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
         (0..1), Beat (0..1 bass envelope), Burst (boolean) and Drop (+1 per
         drop); ClubShake reads them. The shake is club-only (not the
@@ -1826,7 +1832,8 @@ session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
 labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
-(directly above the dance disc's spot; its place is EdgeSlot's, section 28)
+(above the settings gear, and above DANCE in the club; its place is
+EdgeSlot's, section 28)
 and opens the panel to its left, in the house UI kit's look (Kit.Display: a black-glass disc and panel, every
 word in LED in the label font, flush chips with thin rings) and the dance
 HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
@@ -1889,8 +1896,9 @@ title>), /crowd low|normal|busy, /banner <text> and /event [on|off]
 Emote wheel (phase 5q, DECISIONS 5q-b4-3): a black glass disc of slice chips
 in the lift HUD's look (every colour, transparency, font and line width read
 from ReplicatedStorage.DalbitDisplay, Kit.Display), opened by a small glass
-disc "이모트 Emote" on the right edge (its place in Kit.Display.EdgeButtons: 2
-steps above the dance disc's spot for staff, 1 for everyone else) or by the key B (Kit.Emotes.Key); a tap works on
+disc "Emote" on the right edge (its place in Kit.Display.EdgeButtons,
+over the gear, DANCE while the dance HUD shows it (the DanceShown attribute)
+and STAFF for staff; placed by EdgeSlot) or by the key B (Kit.Emotes.Key); a tap works on
 touch. Its slices are Kit.Emotes.List in three pages the hub steps through
 (Gestures, Dances, Classic): the 6a and 6e animations a player can use (Toast,
 Bow and the eight dances, by Kit.Npc.Anim key) and Roblox's default emotes
@@ -3318,22 +3326,28 @@ Changes       SettingsChange (name, value): a known name, its type, a
 Panel         A gear disc in the house UI kit's look (Kit.Display: black
               glass, a ring lit while open, the gear in LED dots) on the
               right edge at its place among the edge discs the player has
-              (Kit.Display.EdgeButtons, upward from the dance disc's spot:
-              three steps for staff, two for everyone else), in the dance
-              HUD's form and scale, placed by EdgeSlot (below). The panel
-              opens to its left: SETTINGS, three sliders (drag or tap, LED
-              fill, percent in the label font) and the REDUCE MOTION chip
-              (lit while on); it scrolls when the screen is shorter than it.
-Edge discs    The right edge's discs (Kit.Display.EdgeButtons: Staff,
-              Emote, Settings, Photo) are all placed by one pure module,
-              ReplicatedStorage.DalbitPlayer.EdgeSlot: rows ButtonSize +
-              ButtonGap apart above the dance disc's spot (which it keeps),
-              as many as stay ScreenMargin under the screen's top, a disc
-              the player lacks (STAFF, for everyone but staff) taking no
-              place. When the rows run out the order continues one column
-              further in, from its top down (then up the next): staff on a
-              desktop or tablet see PHOTO one column in, beside SETTINGS;
-              on a landscape phone the last two discs stand there.
+              (Kit.Display.EdgeButtons: first, so lowest, one step under
+              the edge's middle), in the dance HUD's form and scale, placed by
+              EdgeSlot (below). The panel opens to its left: SETTINGS,
+              three sliders (drag or tap, LED fill, percent as "100%" in
+              the label font) and the REDUCE MOTION chip (lit while on);
+              it scrolls when the screen is shorter than it.
+Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
+              first: Settings, Dance, Staff, Emote, Photo) are all placed
+              by one pure module, ReplicatedStorage.DalbitPlayer.EdgeSlot:
+              rows ButtonSize + ButtonGap apart from one step under the
+              edge's middle up, as many as stay ScreenMargin under the
+              screen's top, a disc the player lacks or that is hidden
+              taking no place (STAFF, for everyone but staff; DANCE,
+              outside the club, which the discs above it read from the
+              LocalPlayer's DanceShown). So in ECLIPSE the gear stands
+              under DANCE, which is at the edge's middle; elsewhere the
+              gear keeps that lowest spot and the rest close up over it.
+              When the rows run out the order continues one column further
+              in, from its top down (then up the next): a desktop or
+              tablet holds every disc in one column (five rows); on a
+              landscape phone (four rows) only staff in the club see PHOTO
+              one column in, beside EMOTE.
               Offline test: studio/player/tests/edge.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local
