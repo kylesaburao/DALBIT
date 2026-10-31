@@ -167,16 +167,17 @@ test("a tap is a short, still press", function()
 end)
 
 test("the disc dims and takes no press in a lift car, and comes back at rest after", function()
-	local rest = { role = "Secondary", ring = Kit.Display.RingTransparency }
-	local off = { role = "Disabled", ring = M.DisabledTransparency }
+	local D = Kit.Display
+	local rest = { role = "Secondary", ring = "Rest" }
+	local off = { role = "Disabled", ring = "Disabled" }
 	local role, ring, responds = PhotoRules.disc(true, rest, off)
 	truthy(role == "Disabled", "word Disabled in a car")
-	near(ring, M.DisabledTransparency, "ring dimmed")
+	truthy(ring == "Disabled", "ring dimmed")
 	truthy(not responds, "no press in a car")
-	truthy(M.DisabledTransparency > Kit.Display.RingTransparency, "dimmer than at rest")
+	truthy(D.RingDisabledTransparency > D.RingRestTransparency, "dimmer than at rest")
 	role, ring, responds = PhotoRules.disc(false, rest, off)
 	truthy(role == "Secondary", "word at rest")
-	near(ring, Kit.Display.RingTransparency, "ring at rest")
+	truthy(ring == "Rest", "ring at rest")
 	truthy(responds, "a press out of the car")
 	for _, r in { "Secondary", "Disabled" } do
 		truthy(table.find(string.split(Kit.Display.TextRoles, ","), r), r .. " is a text role")
@@ -315,11 +316,14 @@ test("the overlay's text reads on a phone and its plate hides the scene", functi
 	truthy(Kit.Display.ControlTextSize * Kit.Display.MinScale >= 16, "Control text under 16 px on a phone")
 	truthy(M.KeyHeight > Kit.Display.ControlTextSize, "a key taller than its text")
 	near(M.KeyHeight % Kit.Display.Unit, 0, "KeyHeight on the Unit grid")
-	truthy(M.PlateTransparency <= 0.1, "the plate near opaque")
-	truthy(M.KeyRingTransparency < Kit.Display.RingTransparency, "key rings brighter than the resting ring")
+	local D = Kit.Display
+	truthy(D.PlateSolidTransparency <= 0.1, "the Solid plate near opaque")
+	truthy(D.PlateSolidTransparency < D.PlatePanelTransparency, "more opaque than a panel")
+	truthy(D.RingStrongTransparency < D.RingRestTransparency, "Strong rings brighter than the resting ring")
 	for _, gone in { "Faint", "TextSize", "HintTextSize", "TextStroke", "TextStrokeWidth", "TextStrokeTransparency",
-		"ExitWidth", "ReadoutWidth", "StepWidth", "FlyWidth" } do
-		truthy(M[gone] == nil, gone .. " is HudText's or measured now")
+		"ExitWidth", "ReadoutWidth", "StepWidth", "FlyWidth", "PlateTransparency", "PlateEdgeTransparency",
+		"KeyRingTransparency", "DisabledTransparency" } do
+		truthy(M[gone] == nil, gone .. " is HudText's, Kit.Display's or measured now")
 	end
 end)
 

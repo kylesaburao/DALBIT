@@ -316,8 +316,8 @@ do
 	D.SliderHitHeight = 8 * U -- a slider's touch area; its rail sits across it
 	D.KnobSize = 5 * U        -- a slider knob's diameter
 	D.CornerRadius = 3 * U    -- a panel's corners; buttons, chips and discs are fully round
-	D.GlyphWeight = U         -- a drawn glyph's bar (the lift HUD's arrow and door symbols, the settings gear): round
-	                          -- ended, as thick as one step
+	D.GlyphWeight = U         -- a drawn glyph's bar, as thick as one step: the lift HUD's arrow and door symbols (round
+	                          -- ended) and the settings gear's ring
 	-- the text sizes, px at ReferenceHeight
 	D.ChipTextSize = 14       -- a button's or chip's label: "HANDS-UP WAVE" fits one dance chip
 	D.LabelTextSize = 12      -- headings, readouts and the edge discs' labels
@@ -358,6 +358,30 @@ do
 	D.TextDisabledTransparency = 0.8 -- past RingTransparency: dimmer than a ring at rest, still legible as a word
 	D.TextInverted, D.TextInvertedTransparency = D.InvertInk, 0
 	D.TextRoles = "Primary,Secondary,Disabled,Inverted"
+	D.LineHeight = 1.2 -- a label of several lines (HudText's `lines`): a fifth of a line between them, so they read
+	                   -- apart at every text size
+end
+-- The ring roles: every ring round a disc, a key or a chip takes one, a RingWidth line round its border as a colour and
+-- a transparency (HudText.ring and HudText.ringRole read Ring<Role> and Ring<Role>Transparency), and a change of state
+-- switches its role. Rest: at rest; Lit: the selected, queued or active option; Strong: at rest over a busy scene with
+-- the HUDs hidden (photo mode's keys); Disabled: not available now, as dim as Disabled text.
+-- The plate roles: every glass plate takes one, Glass at Plate<Role>Transparency with its GlassEdge line (RingWidth)
+-- at Plate<Role>EdgeTransparency (HudText.plate). Panel: a panel's glass, a hint of the scene behind; Solid: near
+-- opaque, behind text read over a busy scene (photo mode's overlay).
+do
+	local D = Kit.Display
+	D.RingRest, D.RingRestTransparency = D.Ring, D.RingTransparency
+	D.RingLitTransparency = 0
+	D.RingStrong = D.Ring
+	D.RingStrongTransparency = 0.2 -- past RingTransparency: the user found the resting ring hard to read over a busy
+	                               -- scene
+	D.RingDisabled, D.RingDisabledTransparency = D.Ring, D.TextDisabledTransparency
+	D.RingRoles = "Rest,Lit,Strong,Disabled"
+	D.PlatePanelTransparency, D.PlatePanelEdgeTransparency = D.GlassTransparency, D.GlassEdgeTransparency
+	D.PlateSolidTransparency = 0.05 -- near opaque, so no bright or busy scene shows through the text (GlassTransparency's
+	                                -- hint of the scene is too much behind small type)
+	D.PlateSolidEdgeTransparency = 0.3 -- its GlassEdge line plain on every side, not the faint frame of a panel
+	D.PlateRoles = "Panel,Solid"
 end
 
 -- Light fixtures, one entry per type: the light's class and its properties (brightness,
@@ -5539,13 +5563,11 @@ if okContext then
 	-- on the deck (SkyGardenPlan.Z). The 181 lift lobby: SkyGarden.build's Core181 (Core.floor) inside the SkyGarden
 	-- model, which Workspace.DalbitContext holds (the path resolves under Workspace)
 	Kit.Lifts.Floors["181"] = { z = Plan.Z_DECK_TOP + ContextPlan.OWN.junction_gap + Plan.Z_DECK_TOP - Plan.Z_SOFFIT
-		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN",
-		short = "GARDEN" }
+		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN" }
 end
 -- each floor's counter number: its key as a number, the street's GroundN
 for key, f in Kit.Lifts.Floors do
 	f.n = tonumber(key) or Kit.Lifts.GroundN
-	f.short = f.short or f.en
 end
 -- The staff teleport's landing (the sky panel's TELEPORT chips and /tp; ServerScriptService.DalbitSky.Sky): one plan
 -- point for every floor, as the lobbies stack over one another (Lifts.start serves every floor through the same
@@ -5562,7 +5584,7 @@ for _, f in Kit.Lifts.Floors do
 	f.teleport = Kit.world(Kit.Lifts.Teleport.x, Kit.Lifts.Teleport.y, f.z)
 end
 -- the sky panel's teleport chips (published on SkySync's Panel): the floors lowest first, as the lifts' Floors, and
--- each chip's label, the floor's key and its short name
+-- each chip's label, the floor's key and its English name as the lift HUD shows them (Lifts publishes both)
 do
 	local keys = {}
 	for key in Kit.Lifts.Floors do
@@ -5573,7 +5595,7 @@ do
 	end)
 	local labels = {}
 	for i, key in keys do
-		labels[i] = key .. " " .. Kit.Lifts.Floors[key].short
+		labels[i] = key .. " " .. Kit.Lifts.Floors[key].en
 	end
 	Kit.Atmosphere.Panel.Teleports = table.concat(keys, ",")
 	Kit.Atmosphere.Panel.TeleportLabels = table.concat(labels, ",")
@@ -5637,26 +5659,20 @@ Kit.PhotoMode = {
 	DownText = "DOWN",
 	TouchHint = "DRAG TO LOOK   STICK TO FLY   TAP TO HIDE",
 	-- the overlay, px at ReferenceHeight under the HUD scale (MinScale on a phone), on the spacing system's grid: one
-	-- plate of Kit.Display's black glass (Glass, its edge GlassEdge, square as the lift HUD's panel) ScreenMargin under
+	-- plate of Kit.Display's black glass in the Solid plate role (square as the lift HUD's panel) ScreenMargin under
 	-- the screen's top middle, holding the controls row (EXIT, then SPEED and FOV, each a readout between a minus and a
 	-- plus key) over the hint; on touch UP over DOWN on a plate of its own at the bottom right, where Roblox's jump
 	-- button stands (hidden while the jump is off). Every text through HudText in the Primary role (full Led, keys at
 	-- rest too) at its Control size (Kit.Display.ControlTextSize); each key and readout as wide as its widest words
-	-- (HudText.width) with ChipPaddingX each side, rounded up to Unit
-	PlateTransparency = 0.05,   -- the plates' glass: near opaque, so no bright or busy scene shows through the text
-	                            -- (Kit.Display.GlassTransparency's hint of the scene is too much behind small type)
-	PlateEdgeTransparency = 0.3, -- the plates' GlassEdge line: plain on every side, not the faint frame of a panel
-	KeyRingTransparency = 0.2,  -- a key's Ring at rest, over Kit.Display.RingTransparency (0.6): the user found the
-	                            -- faint outlines hard to read over a busy scene; lit, it is RingLit at 0
+	-- (HudText.width) with ChipPaddingX each side, rounded up to Unit; a key's ring in the Strong ring role at rest,
+	-- Lit while held
 	KeyHeight = 12 * Kit.Display.Unit, -- every key and readout: Control text with room above and below (ChipHeight is
 	                            -- for Chip text); a minus or plus key is square at it; a thumb's target at MinScale
 }
 -- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
 Kit.displaySpacing(Kit.PhotoMode)
--- shared with the dance HUD (Kit.ClubLife.Client): its DisplayOrder, and DisabledTransparency, the house HUDs'
--- disabled control (the PHOTO disc's ring while the player is in a lift car; its word takes the Disabled text role)
+-- shared with the dance HUD (Kit.ClubLife.Client): its DisplayOrder
 Kit.PhotoMode.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
-Kit.PhotoMode.DisabledTransparency = Kit.ClubLife.Client.DisabledTransparency
 Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
 -- the keyboard's hint under the bar, on two lines, from the keys above (W, A, S and D are Roblox's own walk keys)
 Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV\n%s %s SPEED   "
@@ -5999,10 +6015,14 @@ Kit.Settings = {
 		                           -- one and applies the latest at the gap's end, and the panel sends no faster, so a
 		                           -- drag reaches the server in a few steps and always ends on its last value
 		Title = "Settings",        -- the panel's heading (in capitals, as every screen word)
-		-- the gear on the disc, in round-ended bars GlyphWeight thick (SettingsRules.gear): a ring with GearTeeth
-		-- teeth round it, GearShare of the disc's diameter across, so it stands clear of the disc's ring
-		GearTeeth = 8,
+		-- the gear on the disc (SettingsRules.gear), GearShare of the disc's diameter across, so it stands clear of the
+		-- disc's ring: a ring GlyphWeight thick and GearTeeth square-ended teeth standing out from it evenly round,
+		-- each GearToothWidth GlyphWeights wide and GearToothShare of the gear's radius long, so they read as a gear's
+		-- teeth, never as beads on a ring
+		GearTeeth = 6,
 		GearShare = 0.5,
+		GearToothWidth = 1.5,
+		GearToothShare = 1 / 3,
 		-- the gear disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs (EdgeSlot)
 		EdgeSelf = "Settings",
 		PanelWidth = 60 * Kit.Display.Unit, -- the panel's glass (240 px at ReferenceHeight): a slider's comfortable

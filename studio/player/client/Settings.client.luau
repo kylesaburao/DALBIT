@@ -11,7 +11,7 @@
 -- Values and sizes: ReplicatedStorage.DalbitPlayer.Config.Settings (Kit.Settings.Client); the look:
 -- ReplicatedStorage.DalbitDisplay (Kit.Display): black glass, LED type, flush buttons with thin rings, the active
 -- option lit; every word through ReplicatedStorage.DalbitPlayer.HudText (LabelFont, capitals, a text role); the gear
--- a ring and its teeth in round-ended bars (SettingsRules.gear). Spacing: Kit.Display's spacing system (copied into
+-- a ring and its square-ended teeth (SettingsRules.gear). Spacing: Kit.Display's spacing system (copied into
 -- Kit.Settings.Client).
 -- State: the server sets the player attributes Prefix .. name once it has loaded them; until then the gear is in the
 -- Secondary role and it doesn't open. Then a change applies here at once (the attribute set locally, which the Mixer, LiftClient,
@@ -107,7 +107,8 @@ gearScale.Parent = gearArt
 local gearParts = {} -- the gear's ring stroke and its teeth, recoloured by its role
 do
 	local weight: number = kit("GlyphWeight")
-	local art = SettingsRules.gear(cfg("ButtonSize") * cfg("GearShare"), weight, cfg("GearTeeth"))
+	local art = SettingsRules.gear(cfg("ButtonSize") * cfg("GearShare"), weight, cfg("GearTeeth"),
+		weight * cfg("GearToothWidth"), cfg("GearToothShare"))
 	local hub = Instance.new("Frame")
 	hub.AnchorPoint = Vector2.new(0.5, 0.5)
 	hub.Position = UDim2.fromScale(0.5, 0.5)
@@ -125,10 +126,9 @@ do
 		local tooth = Instance.new("Frame")
 		tooth.AnchorPoint = Vector2.new(0.5, 0.5)
 		tooth.Position = UDim2.new(0.5, b.x, 0.5, b.y)
-		tooth.Size = UDim2.fromOffset(b.length, weight)
+		tooth.Size = UDim2.fromOffset(b.length, b.width)
 		tooth.Rotation = b.rotation
 		tooth.BorderSizePixel = 0
-		corner(tooth, ROUND)
 		tooth.Parent = gearArt
 		table.insert(gearParts, tooth)
 	end

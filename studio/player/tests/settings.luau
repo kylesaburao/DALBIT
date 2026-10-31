@@ -160,21 +160,27 @@ test("panel: beside the gear and on screen", function()
 	end
 end)
 
-test("gear: a ring with its teeth in round-ended bars, inside its circle, the hole open", function()
-	-- the tests' own: a 32-unit gear (half a 64-unit disc), 4-unit bars, eight teeth
-	local size, weight, teeth = 32, 4, 8
-	local art = SettingsRules.gear(size, weight, teeth)
+test("gear: a ring with square teeth proud of it, inside its circle, the hole open", function()
+	-- the tests' own: a 32-unit gear (half a 64-unit disc), 4-unit ring, six teeth 6 wide, a third of the radius long
+	local size, weight, teeth, width, share = 32, 4, 6, 6, 1 / 3
+	local art = SettingsRules.gear(size, weight, teeth, width, share)
+	local outer = size / 2
+	local edge = art.ring + weight / 2 -- the ring's outer edge
 	truthy(#art.bars == teeth, "a bar per tooth")
-	truthy(art.ring + weight / 2 <= size / 2 - weight + 1e-9, "the ring a weight inside the circle")
+	near(outer - edge, outer * share, "the teeth stand a share of the radius proud of the ring")
 	truthy(art.ring - weight / 2 > 0, "the ring's hole open")
 	for i, b in art.bars do
 		local r = math.sqrt(b.x * b.x + b.y * b.y)
-		-- a radial bar: its far cap's edge on the circle, its near cap's centre on the ring's middle
-		near(r + b.length / 2, size / 2, "tooth " .. i .. " reaches the circle")
-		near(r - b.length / 2 + weight / 2, art.ring, "tooth " .. i .. " starts on the ring")
+		near(b.width, width, "tooth " .. i .. "'s width")
+		truthy(b.width > weight, "tooth " .. i .. " wider than the ring's line")
+		-- a radial bar: its outer end on the circle, its inner corners on the ring's outer edge
+		near(r + b.length / 2, outer, "tooth " .. i .. " reaches the circle")
+		near((r - b.length / 2) ^ 2 + (b.width / 2) ^ 2, edge * edge, "tooth " .. i .. "'s corners on the ring")
 		-- along its radius: its rotation and its direction from the centre the same line (either way)
 		near(math.sin(math.atan2(b.y, b.x) - math.rad(b.rotation)), 0, "tooth " .. i .. " radial")
 	end
+	-- neighbouring teeth clear of each other where they meet the ring: the arc between centres wider than a tooth
+	truthy(2 * math.pi * edge / teeth > width, "the teeth apart")
 	near(art.bars[1].x, 0, "the first tooth at the top")
 	truthy(art.bars[1].y < 0, "the first tooth above the centre")
 end)

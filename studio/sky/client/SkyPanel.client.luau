@@ -9,8 +9,9 @@
 -- row; the staff tools (phase 5q): MUSIC HALL, MUSIC HWA and MUSIC ECLIPSE (Kit.Sound.Staff), each SKIP and PAUSE
 -- (RESUME, lit, while paused) and a chip per track of the zone's list in force, the playing one lit; CROWD, one
 -- choice in one row: LOW, NORMAL, BUSY and EVENT, one lit (EVENT while the event mode is on, else the level in force;
--- a level while the event is on ends it first, on the server); BANNER, a text box and SEND; then TELEPORT, a chip per lift floor lowest first (the Panel's Teleports, labelled by its
--- TeleportLabels: the key and a short name, as "181 GARDEN"), three to a row. A chip fires SkySync's RemoteEvent
+-- a level while the event is on ends it first, on the server); BANNER, a text box and SEND; then TELEPORT, a chip per
+-- lift floor lowest first (the Panel's Teleports, labelled by its TeleportLabels: the key and the English name, as the
+-- lift HUD shows them: "181 SKY GARDEN"), three to a row. A chip fires SkySync's RemoteEvent
 -- Request (Kit.Atmosphere.Staff.remote) with ("Cue", its cue), ("RainCue", its cue), ("Music", "<zone> <verb>" or
 -- "<zone> Pick <key>"), ("Crowd", its level), ("Event", On), ("Banner", the box's text) or ("Teleport", its
 -- floor key). The chip of what is in force is lit (SkySync's Cue, RainCue and Event; ReplicatedStorage.SoundSync's
