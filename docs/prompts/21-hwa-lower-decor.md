@@ -63,6 +63,8 @@ Answers after the plan (the user, 2026-10-31, on 0844955's crop)
    column the crop shows bare in open floor) becomes a cozy standing-drinks nook: a drink
    ledge wrapping the column at standing height, a few high standing tables, warm low light
    (picture lights or a pendant as Kit.Light entries) and an art panel, in HWA lower's
-   language; no seats needed, no plants. Keep CLEAR_AISLE and every 12 route; send a new crop
-   before building.
+   language; no plants. Plus library seating (the user: "And library seating"): bookshelves
+   and a few deep reading chairs with side tables and reading lamps, like a small library
+   corner beside the standing drinks (the reading nook's cognac leather fits), sittable.
+   Keep CLEAR_AISLE and every 12 route; send a new crop before building.
 ```
