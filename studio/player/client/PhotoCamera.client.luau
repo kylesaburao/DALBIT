@@ -25,13 +25,14 @@
 -- place among the discs this player has from ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen, the
 -- staff attribute or DanceShown (the dance disc below it, shown only in the club) changes; hidden while photo mode is
 -- on; while the player is in a lift car (LiftAttribute set) it stays in place dimmed, label and ring at
--- DisabledTransparency, and takes no press until they leave the car. While photo mode is on, one overlay, each piece on
--- Kit.Display's black glass plate (the lift HUD panel's Glass, GlassTransparency and GlassEdge ring): a bar at the top
--- middle (EXIT, SPEED and FOV with their minus and plus keys), the keyboard's or the touch screen's hint under it, and
--- on touch UP over DOWN at the bottom right. Its text is LabelFont at TextSize (the hint at HintTextSize) in full Led,
--- each letter ringed by a TextStroke stroke so it holds over a bright scene. A tap on empty screen (moving under
--- TapSlop, within TapTime) shows or hides it; the mouse pointer shows only with it. Sizes are px at ReferenceHeight
--- under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped to MinScale..MaxScale).
+-- DisabledTransparency, and takes no press until they leave the car. While photo mode is on, one overlay: one plate of
+-- Kit.Display's black glass at PlateTransparency with its GlassEdge line at PlateEdgeTransparency, ScreenMargin under
+-- the top middle, holding the controls row (EXIT, SPEED and FOV with their minus and plus keys, each key ringed in Ring
+-- at KeyRingTransparency) over the keyboard's or the touch screen's hint, and on touch UP over DOWN on a plate at the
+-- bottom right. Every text is LabelFont at TextSize in full Led, each letter ringed by a TextStroke stroke. A tap on
+-- empty screen (moving under TapSlop, within TapTime) shows or hides it; the mouse pointer shows only with it. Sizes
+-- are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped to
+-- MinScale..MaxScale).
 -- Values: ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode); the look: ReplicatedStorage.DalbitDisplay.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.PhotoCamera. Mirror of
 -- studio/player/client/PhotoCamera.client.luau in the project folder.
@@ -96,7 +97,7 @@ end
 local LED, LED_DIM = look("Led"), look("LedDim")
 local FONT = Font.new(look("LabelFont"), Enum.FontWeight[look("LabelFontWeight")])
 local RING_WIDTH = look("RingWidth")
-local KEY_H, TEXT, HINT_TEXT = cfg("KeyHeight"), cfg("TextSize"), cfg("HintTextSize")
+local KEY_H, TEXT = cfg("KeyHeight"), cfg("TextSize")
 local LABEL_TEXT, GAP = cfg("LabelTextSize"), cfg("RowGap")
 
 local function stroke(parent: Instance, color: Color3, transparency: number): UIStroke
@@ -160,11 +161,11 @@ local function key(parent: Instance, text: string, width: number, order: number)
 	b.Text = ""
 	label(b, text, TEXT).Size = UDim2.fromScale(1, 1)
 	b.Parent = parent
-	return { button = b, ring = stroke(b, look("Ring"), look("RingTransparency")) }
+	return { button = b, ring = stroke(b, look("Ring"), cfg("KeyRingTransparency")) }
 end
 local function lit(k: Key, on: boolean)
 	k.ring.Color = if on then look("RingLit") else look("Ring")
-	k.ring.Transparency = if on then 0 else look("RingTransparency")
+	k.ring.Transparency = if on then 0 else cfg("KeyRingTransparency")
 end
 
 -- ---------------------------------------------------------------- the GUI
@@ -212,21 +213,28 @@ overlay.Size = UDim2.fromScale(1, 1)
 overlay.BackgroundTransparency = 1
 overlay.Visible = false
 overlay.Parent = gui
+-- a holder for a plate, padded by RingWidth so the plate's edge line (drawn outside it) lies inside the holder on
+-- every side; nothing above it clips
 local function holder(name: string, anchor: Vector2): (Frame, UIScale)
 	local f = Instance.new("Frame")
 	f.Name = name
 	f.AnchorPoint = anchor
 	f.AutomaticSize = Enum.AutomaticSize.XY
 	f.BackgroundTransparency = 1
+	f.ClipsDescendants = false
 	f.Parent = overlay
 	list(f, Enum.FillDirection.Vertical)
+	local pad = Instance.new("UIPadding")
+	local p = UDim.new(0, RING_WIDTH)
+	pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = p, p, p, p
+	pad.Parent = f
 	local scale = Instance.new("UIScale")
 	scale.Parent = f
 	return f, scale
 end
 
--- A plate: Kit.Display's black glass with its edge ring, as the lift HUD's panel, sized to its content with RowGap
--- inside; a press on it is not a tap on empty screen.
+-- A plate: Kit.Display's black glass at PlateTransparency with its GlassEdge line at PlateEdgeTransparency, square as
+-- the lift HUD's panel, sized to its content with RowGap inside; a press on it is not a tap on empty screen.
 local function plate(parent: Instance, name: string, order: number, direction: Enum.FillDirection): Frame
 	local f = Instance.new("Frame")
 	f.Name = name
@@ -234,9 +242,9 @@ local function plate(parent: Instance, name: string, order: number, direction: E
 	f.Active = true
 	f.AutomaticSize = Enum.AutomaticSize.XY
 	f.BackgroundColor3 = look("Glass")
-	f.BackgroundTransparency = look("GlassTransparency")
+	f.BackgroundTransparency = cfg("PlateTransparency")
 	f.BorderSizePixel = 0
-	stroke(f, look("GlassEdge"), look("GlassEdgeTransparency"))
+	stroke(f, look("GlassEdge"), cfg("PlateEdgeTransparency"))
 	local pad = Instance.new("UIPadding")
 	local p = UDim.new(0, GAP)
 	pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = p, p, p, p
@@ -246,9 +254,16 @@ local function plate(parent: Instance, name: string, order: number, direction: E
 	return f
 end
 
--- the top: the bar over the hint, at the top middle
+-- the top: one plate at the top middle, the controls row over the hint
 local top, topScale = holder("Top", Vector2.new(0.5, 0))
-local bar = plate(top, "Bar", 1, Enum.FillDirection.Horizontal)
+local topPlate = plate(top, "Plate", 1, Enum.FillDirection.Vertical)
+local bar = Instance.new("Frame")
+bar.Name = "Controls"
+bar.LayoutOrder = 1
+bar.AutomaticSize = Enum.AutomaticSize.XY
+bar.BackgroundTransparency = 1
+list(bar, Enum.FillDirection.Horizontal)
+bar.Parent = topPlate
 
 local function readout(order: number): TextLabel
 	local t = label(bar, "", TEXT)
@@ -265,7 +280,9 @@ local fovDown = key(bar, cfg("MinusText"), cfg("StepWidth"), 5)
 local fovText = readout(6)
 local fovUp = key(bar, cfg("PlusText"), cfg("StepWidth"), 7)
 
-local hint = label(plate(top, "Hint", 2, Enum.FillDirection.Vertical), "", HINT_TEXT)
+local hint = label(topPlate, "", TEXT)
+hint.Name = "Hint"
+hint.LayoutOrder = 2
 hint.Size = UDim2.new()
 hint.AutomaticSize = Enum.AutomaticSize.XY
 
