@@ -5055,6 +5055,17 @@ Kit.ClubLife = {
 		Jump = 125083698323687,        -- energetic
 		Spin = 97088282320473,        -- showy
 		HandsUpWave = 139697627411429, -- showy
+		-- brief 18 item 16's moves (Moves below), 0 until the user uploads them
+		Hakken = 0,                    -- hard: the gabber's fast heel-and-toe stomp
+		Jumpstyle = 0,                 -- hard: the jumpstyle kick-and-jump
+		JumpstyleMirror = 0,           -- hard: Jumpstyle with left and right swapped, the face-to-face partner (PairPartner)
+		RunningMan = 0,                -- hard
+		TStep = 0,                     -- hard
+		Stomp = 0,                     -- hard: the fist-pump stomp
+		Jacking = 0,                   -- club: the house jack, the body rolling on the beat
+		CuttingShapes = 0,             -- club
+		BerlinSway = 0,                -- club: the techno sway
+		Glowsticks = 0,                -- arms: a glowing stick in each hand (StickMove)
 		DjDecks = 138149035280019,     -- Hina: hands on the decks, head nod (loop)
 		DjHeadphone = 85225637022367, -- Hina: a headphone cup pressed to one ear (loop)
 		DjHandsUp = 125751467177610,   -- Hina: hands up, then back to the decks (loop; also once on each drop)
@@ -5122,12 +5133,64 @@ Kit.ClubLife = {
 	FaceResponsiveness = 10,    -- the dancer's AlignOrientation: turns to face the DJ in about half a second
 	FaceJitter = 20,            -- degrees a dancer may face off the DJ: still reads as facing the decks
 	Fade = 0.3,                 -- seconds a track fades in or out
-	Dances = { "Bounce", "TwoStep", "ArmSway", "FistPump", "Shuffle", "Jump", "Spin", "HandsUpWave" },
+	-- the crowd's moves (brief 18 item 16) in three sets: Hard for hard techno, Club for club techno and house, Arms
+	-- the arm moves of either. Every name is a key of Anim, in one set only. Dances (set below) is all of them
+	Moves = {
+		Hard = { "Hakken", "Jumpstyle", "RunningMan", "TStep", "Stomp", "FistPump", "Shuffle", "Jump" },
+		Club = { "Jacking", "CuttingShapes", "BerlinSway", "Bounce", "TwoStep", "ArmSway", "Spin" },
+		Arms = { "HandsUpWave", "Glowsticks" },
+	},
+	MoveOrder = { "Hard", "Club", "Arms" }, -- the sets in Dances' order, so in the dance HUD's
+	-- the moves only ClubLife's crowd plays (ClubDance), left out of the house's club guests' Kit.Npc.Dances (Life):
+	-- Glowsticks needs its sticks, Jumpstyle is a pair move, and the new hard steps fit only the hard set's mix at the
+	-- track's tempo, where the guests dance at a free tempo
+	ClubOnly = { "Glowsticks", "Jumpstyle", "Hakken", "RunningMan", "TStep", "Stomp" },
+	-- the mix: per kind of track, each move set's share of the moves drawn (ClubDance). A hard track is a key on
+	-- ECLIPSE's Kit.Sound.Party list, a club track any other (the user: 70% hard, 20% arms, 10% club on a hard track,
+	-- the other way round on a club track). Hype (the B2B's hype DJs, set below) is the hard row without club moves
+	Mix = {
+		Hard = { Hard = 0.7, Arms = 0.2, Club = 0.1 },
+		Club = { Club = 0.7, Arms = 0.2, Hard = 0.1 },
+	},
+	PhraseBeats = 32,           -- a phrase: 8 bars of 4/4, the unit club tracks are built in
+	DropBoost = 1,              -- phrases after each drop in which the hard share rises (the user: one phrase)
+	DropLift = 0.2,             -- the hard share's rise then, the other sets scaled down to make room: a hard track's
+	                            -- 70% becomes 90%, a club track's 10% becomes 30%
+	ClubberHard = 2,            -- an experienced clubber (brief 18 item 25, about a third of the crowd) weighs the
+	                            -- hard set this many times as much on every track, the rest scaled to make room
+	-- crowd moments: on a peak (a drop the cue map flags "peak") a share of the dancing crowd plays its kind of track's
+	-- Moment move together, on the beat, then goes back to its move (the user: jump on hard tracks, hands up on club)
+	Moment = { Hard = "Jump", Club = "HandsUpWave" },
+	MomentPeaks = { 1, 2 },     -- peaks b3 marks on a track (the user's one or two)
+	MomentEvery = { 1, 2 },     -- tracks between moments outside the event (about one every one or two); MomentChance
+	                            -- (set below) is from these. In the event every peak has one
+	MomentShare = { 0.5, 1 },   -- the share of the dancing crowd in a moment, drawn per moment: at least half joins
+	MomentBeats = 8,            -- the track's beats a moment lasts: two bars of 4/4
+	-- Jumpstyle pairs: two dancers on neighbouring spots turn to face each other where they stand and dance PairMove and
+	-- PairPartner from the same start for PairBeats, then turn back. PairGap and PairRange are set below
+	PairMove = "Jumpstyle",
+	PairPartner = "JumpstyleMirror", -- never drawn alone, only the partner half of a pair
+	PairRate = { event = 2, normal = 0.25 }, -- pairs a minute across the floor: about two a minute in the event, one
+	                            -- every four minutes or so on a normal night (the user: mostly in event mode)
+	PairBeats = 16,             -- the track's beats a pair lasts: four bars of 4/4
+	-- the glowsticks: a dancer playing StickMove holds a Neon stick in each hand (ClubDance.sticks)
+	StickMove = "Glowsticks",
+	StickName = "Glowstick",    -- each stick part's name in the character
+	StickLength = 1.2,          -- studs: a glowstick's length against a 1.2x hand
+	StickWidth = 0.15,          -- studs across: a thin tube
+	StickFinish = Kit.Palette.UvViolet, -- ECLIPSE's one accent (Neon), so the sticks read as the club's own light
+	StickLightColor = Kit.LightColorUv, -- the accent's light colour, as the door leak and the pars
+	StickLightRange = 4,        -- studs: a small glow round the hands, not a floor light
+	StickLightBrightness = 0.5, -- dim: one per dancer (in the right-hand stick), never shadowed
+	-- the fold of every dance's tempo (DanceTempo.speed): an octave centred on the authored rate, so a move plays at
+	-- most a factor of root 2 off it, at half or double time where the track's tempo is further
+	TempoFold = { 1 / math.sqrt(2), math.sqrt(2) },
 	Favourites = { "Bounce", "TwoStep", "ArmSway" }, -- the easy grooves the dancers favour
 	FavouriteCount = 2,         -- favourites per dancer, so dancers differ
 	FavouriteShare = 0.75,      -- the chance the next move is a favourite
 	MoveChange = { 8, 20 },     -- seconds between move changes
-	DanceSpeed = { 0.9, 1.1 },  -- each dancer's tempo varies a little (free tempo)
+	DanceSpeed = { 0.9, 1.1 },  -- the house's club guests' tempo (Life), varying a little (free tempo); ClubLife's
+	                            -- crowd dances at the track's (DanceTempo)
 	DjLoops = { "DjDecks", "DjHeadphone", "DjHandsUp" },
 	DjReacts = { "DjPoint", "DjWave" },
 	DjLoopTime = { 10, 25 },    -- seconds per DJ loop
@@ -5195,6 +5258,59 @@ Kit.displaySpacing(Kit.ClubLife.Client)
 Kit.ClubLife.Client.DisabledTransparency = Kit.Display.TextDisabledTransparency
 -- the event-only dancers while Event is true: as many again as the club's own, a full floor
 Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
+-- the moves: Dances is every set's in MoveOrder; each set is published for the dance HUD as Moves<Set>,
+-- comma-joined; Mix.Hype is the hard row without its club share
+do
+	local CL = Kit.ClubLife
+	CL.Dances = {}
+	for _, set in CL.MoveOrder do
+		local list = CL.Moves[set]
+		assert(list, "Kit.ClubLife.MoveOrder: no Moves." .. set)
+		for _, name in list do
+			assert(CL.Anim[name], "Kit.ClubLife.Moves." .. set .. ": no Anim key " .. name)
+			assert(not table.find(CL.Dances, name), "Kit.ClubLife.Moves: " .. name .. " is in two sets")
+			table.insert(CL.Dances, name)
+		end
+		CL.Client["Moves" .. set] = table.concat(list, ",")
+	end
+	for set in CL.Moves do
+		assert(table.find(CL.MoveOrder, set), "Kit.ClubLife.Moves." .. set .. ": not in MoveOrder")
+	end
+	CL.Mix.Hype = { Hard = CL.Mix.Hard.Hard / (1 - CL.Mix.Hard.Club), Arms = CL.Mix.Hard.Arms / (1 - CL.Mix.Hard.Club) }
+	local ROUNDING = 1e-9 -- a sum of shares off 1 by float rounding only
+	for kind, row in CL.Mix do
+		local sum = 0
+		for set, share in row do
+			assert(CL.Moves[set], "Kit.ClubLife.Mix." .. kind .. ": no Moves." .. set)
+			sum += share
+		end
+		assert(math.abs(sum - 1) < ROUNDING, "Kit.ClubLife.Mix." .. kind .. ": the shares sum to " .. sum)
+		assert(row.Hard + CL.DropLift <= 1, "Kit.ClubLife.Mix." .. kind .. ": DropLift takes the hard share over 1")
+	end
+	for kind, name in CL.Moment do
+		assert(CL.Mix[kind], "Kit.ClubLife.Moment." .. kind .. ": not a kind of track")
+		assert(table.find(CL.Dances, name), "Kit.ClubLife.Moment." .. kind .. ": " .. name .. " is not a move")
+	end
+	for _, name in CL.ClubOnly do
+		assert(table.find(CL.Dances, name), "Kit.ClubLife.ClubOnly: " .. name .. " is not a move")
+	end
+	assert(table.find(CL.Dances, CL.PairMove), "Kit.ClubLife.PairMove: not a move")
+	assert(CL.Anim[CL.PairPartner] and not table.find(CL.Dances, CL.PairPartner),
+		"Kit.ClubLife.PairPartner: needs an Anim key and is never drawn alone")
+	assert(table.find(CL.Dances, CL.StickMove), "Kit.ClubLife.StickMove: not a move")
+	assert(CL.TempoFold[2] >= 2 * CL.TempoFold[1], "Kit.ClubLife.TempoFold: narrower than an octave, so a tempo may not fold into it")
+end
+-- the chance a peak has a crowd moment outside the event: one moment every MomentEvery tracks, over MomentPeaks peaks
+-- a track, each range taken at its middle: the moments a track over its peaks
+Kit.ClubLife.MomentChance = 1 / ((Kit.ClubLife.MomentEvery[1] + Kit.ClubLife.MomentEvery[2]) / 2
+	* (Kit.ClubLife.MomentPeaks[1] + Kit.ClubLife.MomentPeaks[2]) / 2)
+-- a pair stands on neighbouring spots (one SpotSpacing apart): face to face a body width apart with room for the
+-- kicks; either may stand up to SpotReach off its spot
+Kit.ClubLife.PairGap = Kit.ClubLife.SpotSpacing
+Kit.ClubLife.PairRange = { Kit.ClubLife.PairGap - Kit.ClubLife.SpotReach, Kit.ClubLife.PairGap + Kit.ClubLife.SpotReach }
+-- the tempo fold for the clients' DanceTempo (attributes hold no tables)
+Kit.ClubLife.Client.TempoFoldMin = Kit.ClubLife.TempoFold[1]
+Kit.ClubLife.Client.TempoFoldMax = Kit.ClubLife.TempoFold[2]
 -- the VIP floor's extent: b3's lit dance inlay (Plan.CLUB_VIP_DANCE), its spots the inlay's tile centres
 -- (Plan.CLUB_VIP_DANCE_SPOTS, ClubSpots.vipSpots)
 Kit.ClubLife.VipFloor = Plan.CLUB_VIP_DANCE
@@ -6619,7 +6735,13 @@ Kit.Npc.WalkBackReach = Kit.ClubLife.WalkBackReach
 Kit.Npc.DriftTimeout = Kit.ClubLife.DriftTimeout
 Kit.Npc.SettleTime = Kit.ClubLife.SettleTime
 Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
-Kit.Npc.Dances = Kit.ClubLife.Dances
+-- the house's club guests dance every move but the crowd's own (Kit.ClubLife.ClubOnly)
+Kit.Npc.Dances = {}
+for _, name in Kit.ClubLife.Dances do
+	if not table.find(Kit.ClubLife.ClubOnly, name) then
+		table.insert(Kit.Npc.Dances, name)
+	end
+end
 Kit.Npc.MoveChange = Kit.ClubLife.MoveChange
 Kit.Npc.DanceSpeed = Kit.ClubLife.DanceSpeed
 -- the club event: its attributes and its event-only dancers, which the Life script brings in as house parties

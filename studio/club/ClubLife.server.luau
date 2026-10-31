@@ -87,6 +87,7 @@ local CueClock = require(script.Parent:WaitForChild("CueClock"))
 local EarlyDjs = require(script.Parent:WaitForChild("EarlyDjs"))
 local ClubCues = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubCues"))
 local Transport = require(ReplicatedStorage:WaitForChild("DalbitSound"):WaitForChild("Transport"))
+local ClubDance = require(script.Parent:WaitForChild("ClubDance"))
 local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
 local NpcBody = require(DalbitNpcs:WaitForChild("NpcBody"))
 local NpcWalk = require(DalbitNpcs:WaitForChild("NpcWalk"))
@@ -325,26 +326,14 @@ end
 -- ---------------------------------------------------------------- dancing
 local DANCES = C.Dances
 
-local function pickDance(npc)
-	local pool = rng:NextNumber() < C.FavouriteShare and npc.favourites or npc.others
-	if #pool == 0 then
-		pool = npc.favourites
-	end
-	if #pool == 0 then
-		return nil
-	end
-	return pool[rng:NextInteger(1, #pool)]
-end
+-- the moves, at the track's tempo and on its beat, the crowd moments, the Jumpstyle pairs and the glowsticks
+-- (ClubDance); it hears the drop signal, ServerStorage.<Event.folder>.<Kit.ClubLife.DropSignal>, whenever that exists
+local clubDance = ClubDance.start({
+	Kit = Kit, NpcBody = NpcBody, clubState = clubState, dalbit = dalbit, rng = rng, owner = script,
+})
 
 local function danceTrack(npc)
-	local name = pickDance(npc)
-	local t = name and npc.dances[name]
-	if t then
-		setAction(npc, t)
-		t:AdjustSpeed(rng:NextNumber(C.DanceSpeed[1], C.DanceSpeed[2]))
-	else
-		setAction(npc, nil)
-	end
+	clubDance:play(npc)
 end
 
 local function driftGap()
