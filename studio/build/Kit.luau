@@ -6304,6 +6304,8 @@ Kit.ClubLife.Rave = {
 		Glow = 0.5,           -- every haze puff's brightness, a share of the wash haze's (HAZE_WASH_BRIGHTNESS)
 		Emission = 0.3,       -- every haze puff's LightEmission: low, so the haze reads as colour, not white
 		Tone = 0.9,           -- the haze's accent toned this far from white: near-full, so it reads red or violet
+		MistShare = 1,        -- the white mist (17o) at this share of its build rate (HAZE_MIST_DENSITY); it takes Glow,
+		                      -- Emission and, with an accent, the haze's colour
 		Patches = 3,          -- the accent's drifting patches over the pit's column, at the full accent
 		PatchSize = 3 * Kit.Detail.HAZE_SIZE, -- a patch's width (studs); it is as tall as the pit's column
 		PatchDrift = 1,       -- studs a second a patch drifts at Billow 1: a slow wander across the pit

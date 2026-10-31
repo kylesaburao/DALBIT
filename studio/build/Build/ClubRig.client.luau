@@ -278,8 +278,11 @@ local wash = rig:FindFirstChild("Wash")
 -- made on the first frame with its values and again when its shape changes; the colour and look they last took -- rave hook
 local hazeField = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubRave")).hazeField -- rave hook
 local hazeBand, field, fieldShape, hazeLast, hazeLook, hazeEmission = nil, {}, nil, nil, nil, nil -- rave hook
+-- the white mist's emitters (Mist, 17o) with their build rate, brightness and colour, and the look they last took -- rave hook
+local mists, mistLast = {}, nil -- rave hook
 if wash then
 	for _, e in wash:GetDescendants() do
+		if e:IsA("ParticleEmitter") and e.Name == "Mist" then table.insert(mists, { e = e, rate = e.Rate, bright = e.Brightness, color = e.Color }) end -- rave hook
 		if e:IsA("ParticleEmitter") and e.Name == "Haze" then
 			table.insert(hazes, { e, e.Rate })
 			hazes[#hazes][3] = e.Rate -- rave hook
@@ -681,6 +684,19 @@ RunService.RenderStepped:Connect(function(dt)
 		hazeEmission = emission
 		for _, q in hazes do
 			q[1].LightEmission = emission
+		end
+	end
+	-- the white mist over the rest of the club (17o), steady: at MistShare of its build rate, Glow of its brightness and
+	-- LightEmission Emission, so it never stacks to white; with an accent in the haze's colour (one accent only), else
+	-- its own white. Written only when one of those changes
+	local mistColor = raveAccent and hazeColor or nil
+	local mistLook = hazeOn and table.concat({ h("MistShare"), h("Glow"), emission, tostring(mistColor) }, " ") or nil
+	if mistLook and mistLook ~= mistLast then
+		mistLast = mistLook
+		local seq = mistColor and ColorSequence.new(mistColor)
+		for _, m in mists do
+			m.e.Rate, m.e.Brightness, m.e.LightEmission = m.rate * h("MistShare"), m.bright * h("Glow"), emission
+			m.e.Color = seq or m.color
 		end
 	end
 	-- ---- rave hook (end) ----

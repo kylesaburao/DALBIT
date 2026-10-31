@@ -1487,6 +1487,10 @@ local function world(opts)
 	-- the column over the pit: the haze's box, which the accent's patches drift through
 	local hazeBox = new("Part", "HazeWash", washModel, { Position = v3(0, 6, 0), Size = v3(24, 8, 40) })
 	new("ParticleEmitter", "Haze", hazeBox, { Rate = 4, Lifetime = { Max = 6 }, Enabled = false })
+	-- the white mist round it (17o)
+	local mistBox = new("Part", "HazeWash", washModel, { Position = v3(0, 4, 50), Size = v3(40, 4, 20) })
+	new("ParticleEmitter", "Mist", mistBox, { Rate = 1, Brightness = 0.5, Color = ColorSequence.new(LED_WHITE),
+		Enabled = true })
 	local pars = new("Model", "Pars", rig)
 	-- three pars across the rig: either side of its middle line and on it (the cones' chase and mirror)
 	for i, z in { -12, 12, 0 } do
@@ -2296,6 +2300,12 @@ test("the silhouette haze: its patches lit at Club, Rave and Event, never violet
 		end
 		check(last)
 		truthy(lit, what .. ": no patch lit")
+		-- the mist in the haze's colour too (checked with it above)
+		local mistTinted = false
+		for target, c in now do
+			mistTinted = mistTinted or (string.find(target, "%.Mist$") ~= nil and family(c[1], c[2]) ~= nil)
+		end
+		truthy(mistTinted, what .. ": the mist kept its white under an accent")
 		truthy(opts.track ~= TRACK_CLUB or opts.event or (seen.red and seen.violet), what .. ": Club's accents not both seen")
 	end
 end)
