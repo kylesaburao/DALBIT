@@ -209,6 +209,25 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
 			then Kit.box(leaves, "ServiceLiftSill", s[1], sw.c0, z0, s[2], sw.c1, zFloor, SV.Finish.Sill)
 			else Kit.box(leaves, "ServiceLiftSill", sw.c0, s[1], z0, sw.c1, s[2], zFloor, SV.Finish.Sill)
 		Kit.structural(sill)
+		-- its casing on the landing face, as architecture's door casings: jambs and head round the opening, CASING_W
+		-- wide, from the floor to over the door's head, standing the landing's casing depth off the wall (past its
+		-- panelling and skirting where it has them), mitred at the head by Kit.run
+		local depth, w = SV.Landings[key].casing, D.CASING_W
+		-- the core's outside is past c1 on the north and east faces, past c0 on the south and west
+		local outside = if s.face == "north" or s.face == "east" then 1 else -1
+		local c = (if outside > 0 then sw.c1 else sw.c0) + outside * depth / 2
+		local lo, hi = s[1] - w / 2, s[2] + w / 2
+		local zHead = zFloor + SV.DoorH + w / 2
+		local function pt(a, z)
+			return if sw.axis == "x" then { a, c, z } else { c, a, z }
+		end
+		local normal = if sw.axis == "x" then { 0, outside, 0 } else { outside, 0, 0 }
+		for _, part in
+			Kit.run(leaves, "ServiceLiftCasing", { pt(lo, zFloor), pt(lo, zHead), pt(hi, zHead), pt(hi, zFloor) },
+				{ across = w, depth = depth, normal = normal }, SV.Finish.Casing, { decor = true })
+		do
+			Kit.structural(part)
+		end
 	end
 	-- lift lobby: side walls with the lift doors, back wall, floor, ceiling
 	local lx0, ly0, lx1, ly1 = Plan.LOBBY[1], Plan.LOBBY[2], Plan.LOBBY[3], Plan.LOBBY[4]

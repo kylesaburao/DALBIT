@@ -7063,12 +7063,16 @@ Kit.Lifts.Service = {
 	DoorH = Plan.DOOR_H,        -- the door's height: Walls.door's leaves (Core.floor) and the car's openings
 	-- each stop's landing: face, the core's outer face its door is in; side, the side of the door its call panel
 	-- stands (-1 toward the span's low end, +1 the high end), away from the core's corner; clad, the depth of what
-	-- covers that wall face, which the panel stands on; trim, the width of the door's trim beside the opening, which
-	-- the panel stands CallGap clear of
+	-- covers that wall face, which the panel stands on; trim, the width of the door's casing beside the opening, which
+	-- the panel stands CallGap clear of; casing, the depth the door's casing (Core.floor: stainless jambs and head,
+	-- as architecture's door casings) stands off the wall: CASING_PROUD past whatever covers the wall's foot
 	Landings = {
-		[Kit.Lifts.LOWER] = { face = "north", side = 1, clad = 0, trim = 0 }, -- the bare core wall, east of the door
-		[Kit.Lifts.MAIN] = { face = "west", side = -1, clad = Kit.Detail.PANELLING_D, trim = Kit.Detail.CASING_W },
-		                            -- on architecture's panelling, south of the door's casing (its staff plate is north)
+		[Kit.Lifts.LOWER] = { face = "north", side = 1, clad = 0, trim = Kit.Detail.CASING_W,
+			casing = Kit.Detail.CASING_PROUD }, -- the bare core wall, the panel east of the door
+		[Kit.Lifts.MAIN] = { face = "west", side = -1, clad = Kit.Detail.PANELLING_D, trim = Kit.Detail.CASING_W,
+			casing = Kit.Detail.SKIRTING_D + Kit.Detail.CASING_PROUD },
+		                            -- on architecture's panelling past its skirting, the panel south of the door
+		                            -- (its staff plate is north)
 	},
 	CallGap = 0.3,              -- the call panel's edge from the door's trim along the wall: a hand's width
 	RackSlots = 4,              -- tray places on the car's trolley rack: two shelves of two (Rack)
@@ -7098,12 +7102,13 @@ Kit.Lifts.Service = {
 	-- bar square: a ring gap round the lamp's foot, a post at each corner up to the ceiling and two bars across under it
 	Lamp = { w = 1.4, h = 0.3, gap = 0.12, bar = 0.06 },
 	-- the finishes (existing Kit.Finish entries): brushed stainless walls, ceiling, ribs, rails, rack and hooks; the
-	-- landing leaves' stainless for the gates and the sills; dark grate metal for the floor plate, the casters and the
+	-- landing leaves' stainless for the gates; the casings' stainless (ServiceCasing) for the landings' sills and door
+	-- casings (Core.floor); dark grate metal for the floor plate, the casters and the
 	-- cage; the terrace throws' charcoal wool for the blankets; the cars' diffuser for the lamp; the panel a stainless
 	-- plate in a stainless bezel with the lifts' buttons
 	Finish = {
 		Wall = Kit.Finish.LiftCarWall, Ceiling = Kit.Finish.LiftCarCeiling, Gate = Kit.Finish.ServiceDoor,
-		Sill = Kit.Finish.ServiceCasing, Floor = Kit.Finish.ServiceGrille, Rib = Kit.Finish.LiftCarWall,
+		Sill = Kit.Finish.ServiceCasing, Casing = Kit.Finish.ServiceCasing, Floor = Kit.Finish.ServiceGrille, Rib = Kit.Finish.LiftCarWall,
 		Rail = Kit.Finish.LiftCarWall, Rack = Kit.Finish.LiftCarWall, Caster = Kit.Finish.ServiceGrille,
 		Hook = Kit.Finish.LiftCarWall, Blanket = Kit.Finish.TerraceThrow, Lamp = Kit.Finish.LiftCarDiffuser,
 		Cage = Kit.Finish.ServiceGrille, Panel = Kit.Finish.LiftCarWall, Bezel = Kit.Finish.ServiceCasing,
