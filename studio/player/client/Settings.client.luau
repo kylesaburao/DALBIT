@@ -4,8 +4,8 @@
 -- per switch (REDUCE MOTION, lit while on). The gear toggles the panel and its ring lights while it is open.
 -- Place: the dance HUD's disc form (Kit.ClubLife.Client's sizes), at its step among the right-edge discs this player
 -- has (Kit.Display.EdgeButtons upward from the edge's middle: the STAFF disc only for staff, the player attribute
--- StaffAttribute; EdgeSlot.place): first in the list, so lowest in the column, at the middle, clear of the lift HUD on
--- the left. The panel stands beside it, centred on it inside the screen's margins, and scrolls when the screen is
+-- StaffAttribute; EdgeSlot.place): first in the list, so lowest in the column, one step under the edge's middle,
+-- clear of the lift HUD on the left. The panel stands beside it, centred on it inside the screen's margins, and scrolls when the screen is
 -- shorter than it, so on a phone every control stays in reach. Everything at the house HUDs' scale (its share of
 -- ReferenceHeight by the viewport's height).
 -- Values and sizes: ReplicatedStorage.DalbitPlayer.Config.Settings (Kit.Settings.Client); the look:

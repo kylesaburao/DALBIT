@@ -113,14 +113,16 @@ local function placeAll(order: string, staff: boolean, dance: boolean, w: number
 	return discs, h, s
 end
 
--- on screen, apart from each other, no lower than the middle and in order, for every disc of `order`
+-- on screen, apart from each other, no lower than one pitch under the middle (the dance disc's spot) and in order,
+-- for every disc of `order`
 local function check(order: string, staff: boolean, dance: boolean, w: number, viewH: number)
 	local discs, h, s = placeAll(order, staff, dance, w, viewH)
 	local where = w .. "x" .. viewH .. (if staff then " staff" else "") .. (if dance then " club" else "")
-	local margin, size = P.ScreenMargin * s, P.ButtonSize * s
+	local margin, size, pitch = P.ScreenMargin * s, P.ButtonSize * s, (P.ButtonSize + P.ButtonGap) * s
 	for i, d in discs do
 		truthy(d.top >= margin - 1e-9, d.name .. " ScreenMargin under the top at " .. where)
-		truthy(d.bottom <= h / 2 + size / 2 + 1e-9, d.name .. " no lower than the middle at " .. where)
+		truthy(d.bottom <= h / 2 + pitch + size / 2 + 1e-9, d.name .. " no lower than the lowest row at " .. where)
+		truthy(d.bottom <= h - margin + 1e-9, d.name .. " ScreenMargin over the bottom at " .. where)
 		truthy(d.left >= 0 and d.right <= w - margin + 1e-9, d.name .. " inside the width at " .. where)
 		near(d.slot.size, size, d.name .. "'s size at " .. where)
 		for j = i + 1, #discs do
@@ -198,15 +200,83 @@ test("the list's first disc is the lowest on every screen, staff and not, past a
 	end
 end)
 
-test("one column where the screen allows it: the rule's own place (desktops and a tablet, without STAFF)", function()
+test("one column where the screen allows it: the rule's own place (desktops and a tablet)", function()
 	for _, screen in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 } } do
-		for _, dance in { true, false } do
-			local discs, _, s = placeAll(EDGE, false, dance, screen[1], screen[2])
+		for _, case in CASES do
+			local discs, _, s = placeAll(EDGE, case[1], case[2], screen[1], screen[2])
 			for i, d in discs do
 				near(d.slot.inset, P.ScreenMargin * s, d.name .. " on the edge at " .. screen[1])
-				near(d.slot.rise, (i - 1) * (P.ButtonSize + P.ButtonGap) * s, d.name .. " its index up at " .. screen[1])
+				near(d.slot.rise, (i - 2) * (P.ButtonSize + P.ButtonGap) * s, d.name .. " its index up at " .. screen[1])
 			end
 		end
+	end
+end)
+
+-- the disc named `name` among `discs`
+local function find(discs, name: string)
+	for _, d in discs do
+		if d.name == name then
+			return d
+		end
+	end
+	return nil
+end
+
+-- in ECLIPSE: the gear lowest, one pitch under DANCE, and DANCE at the dance disc's spot (the edge's middle,
+-- ScreenMargin in), staff or not
+test("in the club: the gear lowest, one pitch under DANCE at the dance disc's spot", function()
+	local gearName = string.split(EDGE, ",")[1]
+	for _, screen in SCREENS do
+		for _, staff in { true, false } do
+			local discs, _, s = placeAll(EDGE, staff, true, screen[1], screen[2])
+			local pitch = (P.ButtonSize + P.ButtonGap) * s
+			local gear, dance = find(discs, gearName), find(discs, DANCE)
+			local where = screen[1] .. "x" .. screen[2] .. (if staff then " staff" else "")
+			truthy(gear == discs[1] and dance == discs[2], "the gear then DANCE at " .. where)
+			near(dance.slot.inset, P.ScreenMargin * s, "DANCE on the edge at " .. where)
+			near(dance.slot.rise, 0, "DANCE at the middle at " .. where)
+			near(gear.slot.inset, dance.slot.inset, "the gear under DANCE at " .. where)
+			near(gear.slot.rise, dance.slot.rise - pitch, "the gear one pitch under DANCE at " .. where)
+		end
+	end
+end)
+
+-- outside the club: no DANCE; the gear at the same lowest spot and the next disc (STAFF for staff) at DANCE's
+test("outside the club: the gear at the same lowest spot, the next disc over it", function()
+	local order = string.split(EDGE, ",")
+	for _, screen in SCREENS do
+		for _, staff in { true, false } do
+			local club = placeAll(EDGE, staff, true, screen[1], screen[2])
+			local out = placeAll(EDGE, staff, false, screen[1], screen[2])
+			local where = screen[1] .. "x" .. screen[2] .. (if staff then " staff" else "")
+			truthy(out[1].name == order[1], "the gear first at " .. where)
+			near(out[1].slot.rise, club[1].slot.rise, "the gear's spot kept at " .. where)
+			near(out[1].slot.inset, club[1].slot.inset, "the gear's column kept at " .. where)
+			truthy(find(out, DANCE) == nil, "no DANCE at " .. where)
+			-- the list's next disc this player has, DANCE gone
+			local next
+			for i = 2, #order do
+				if order[i] ~= DANCE and (staff or order[i] ~= STAFF) then
+					next = order[i]
+					break
+				end
+			end
+			truthy(next ~= nil and (not staff or next == STAFF), "STAFF next for staff in the list")
+			truthy(out[2].name == next, next .. " next at " .. where)
+			near(out[2].slot.rise, find(club, DANCE).slot.rise, next .. " at DANCE's spot at " .. where)
+		end
+	end
+end)
+
+-- a screen too short for every disc: the column's lowest rows as above, the rest one column in, all clear
+test("a short screen: the second column still holds the overflow", function()
+	for _, screen in { { 667, 375 }, { 640, 360 }, { 844, 390 } } do
+		local discs, h, s = placeAll(EDGE, true, true, screen[1], screen[2])
+		local where = screen[1] .. "x" .. screen[2]
+		truthy(EdgeSlot.rows(h, s, P) < #discs, "too short for every disc at " .. where)
+		truthy(discs[#discs].slot.column == 2, "the last disc one column in at " .. where)
+		check(EDGE, true, true, screen[1], screen[2])
+		check(LONG, true, true, screen[1], screen[2])
 	end
 end)
 
@@ -239,8 +309,8 @@ test("a landscape phone: the overflow goes one column in, from the top down", fu
 		local second = i > rows
 		near(d.slot.inset, P.ScreenMargin * s + (if second then pitch else 0), d.name .. "'s column")
 	end
-	near(discs[1].slot.rise, 0, "the first disc at the middle")
-	near(discs[rows + 1].slot.rise, (rows - 1) * pitch, "the first overflow beside the edge column's top")
+	near(discs[1].slot.rise, -pitch, "the first disc one pitch under the middle")
+	near(discs[rows + 1].slot.rise, (rows - 2) * pitch, "the first overflow beside the edge column's top")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
