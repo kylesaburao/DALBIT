@@ -5536,6 +5536,8 @@ Kit.ClubLife.BounceDepth = 0.08
 Kit.ClubLife.BounceAttack = 0.15
 Kit.ClubLife.BounceDecay = 4
 Kit.ClubLife.BounceScan = 0.5
+-- no bounce for the DJs' deck loops: their hands work the decks, and the root's dip would sink them into the deck top
+Kit.ClubLife.BounceSkip = { "DjDecks", "DjHeadphone" }
 do
 	local CL = Kit.ClubLife
 	for name in CL.Anim do
@@ -5553,7 +5555,12 @@ do
 	assert(CL.MaxRate > 1, "Kit.ClubLife.MaxRate: under the authored rate")
 	assert(CL.LockGain > 0 and CL.LockClamp > 0 and CL.LockClamp < 1, "Kit.ClubLife.LockGain or LockClamp: out of range")
 	assert(CL.BounceAttack > 0 and CL.BounceAttack < 1, "Kit.ClubLife.BounceAttack: not a share of a beat")
-	-- for the clients' DanceTempo and DanceBounce (attributes hold no tables: HardCycle as name=beats, comma-joined)
+	for _, name in CL.BounceSkip do
+		assert(CL.Anim[name], "Kit.ClubLife.BounceSkip." .. name .. ": not a Kit.ClubLife.Anim key")
+	end
+	CL.Client.BounceSkip = table.concat(CL.BounceSkip, ",")
+	-- for the clients' DanceTempo and DanceBounce (attributes hold no tables: HardCycle as name=beats, BounceSkip
+	-- comma-joined)
 	CL.Client.HardCycle = table.concat(joined, ",")
 	for _, key in { "MaxRate", "LockGain", "LockClamp", "LockTick", "LockTolerance", "BounceDepth", "BounceAttack",
 		"BounceDecay", "BounceScan", "CrowdFolder" } do

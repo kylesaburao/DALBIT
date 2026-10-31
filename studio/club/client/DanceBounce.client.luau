@@ -1,8 +1,9 @@
 -- The bounce (brief 18 item 33, the user: "plus a per-beat bounce layer for energy"): while the club is hyped (a hard
 -- track, or the event: DanceTempo.hyped), every dancing body in ECLIPSE dips its root on each beat of the playing
 -- track's grid, laid on its dance on this client alone (no animation, nothing replicated). The dip is DanceTempo.dip's
--- (Kit.ClubLife BounceDepth, BounceAttack, BounceDecay), none for an airborne move (DanceBeats' airborne) or with
--- reduce motion on (the player attribute ClubLife's ReduceMotion names).
+-- (Kit.ClubLife BounceDepth, BounceAttack, BounceDecay), none for an airborne move (DanceBeats' airborne), for a
+-- BounceSkip move (the DJs' deck loops, whose hands stay on the decks) or with reduce motion on (the player attribute
+-- ClubLife's ReduceMotion names).
 -- Who dances: every BounceScan seconds, the models in Workspace.<CrowdFolder> (ClubLife's crowd and DJs) and the
 -- players' characters standing in the club (ClubMin..ClubMax, not the vestibule: the box DanceHud keeps the local
 -- player's InEclipse attribute from, tested here for every player since that attribute is each client's own and does

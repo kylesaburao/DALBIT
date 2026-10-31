@@ -1939,7 +1939,9 @@ does not build them, so the Building snapshot is unchanged.
         speed back onto the beat (DanceTempo.steer, within LockClamp). While
         hyped each client's DanceBounce (ReplicatedStorage.DalbitClub) dips
         every dancer's root on each beat (DanceTempo.dip; none for an
-        airborne move or with reduce motion on). Crowd moments: on a cue-map peak (the drop signal's peak flag),
+        airborne move, for the DJs' deck loops DjDecks and DjHeadphone,
+        Kit.ClubLife.BounceSkip, so their hands stay on the decks, or with
+        reduce motion on). Crowd moments: on a cue-map peak (the drop signal's peak flag),
         in the event always, else at Kit.ClubLife.MomentChance, every free
         clubber and MomentShare of the other free dancers play the track
         kind's Moment move (Jump on a hard track, HandsUpWave on a club one)

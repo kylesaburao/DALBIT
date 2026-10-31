@@ -34,7 +34,8 @@
 --                                  -- when it changes. A one-shot (Looped false) is never corrected: it plays at rate
 --   DanceTempo.dip(name, bpm, seconds, downbeat) -- the bounce: studs a dancer's root dips at `seconds`, BounceDepth on
 --                                  -- each beat of the grid, eased in over BounceAttack of the beat before and out
---                                  -- over the beat after at BounceDecay; 0 for an airborne move, no dance or no bpm
+--                                  -- over the beat after at BounceDecay; 0 for an airborne move, a BounceSkip one (the
+--                                  -- DJs' deck loops), no dance or no bpm
 --   DanceTempo.track(player)       -- the playing track's key (the AudioPlayer's Track) and its seconds (Transport.at:
 --                                  -- from TrackStart on the server clock, or PausedAt); nil with no track, the key
 --                                  -- alone with no start
@@ -46,7 +47,7 @@
 -- In the place its values come from the modules beside it (DanceBeats, ClubCues), ReplicatedStorage.DalbitSound's
 -- Transport and ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client, published by ClubLife, read on first
 -- use): TempoFoldMin, TempoFoldMax, HardTracks, HardCycle (name=beats, comma-joined), MaxRate, BarBeats, LockGain,
--- LockClamp, LockTolerance, BounceDepth, BounceAttack and BounceDecay.
+-- LockClamp, LockTolerance, BounceDepth, BounceAttack, BounceDecay and BounceSkip (comma-joined).
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceTempo. Mirror of studio/club/client/DanceTempo.luau in the project
 -- folder.
 local DanceTempo = {}
@@ -68,7 +69,7 @@ export type Deps = {
 	gain: number,
 	clamp: number,
 	tolerance: number,
-	bounce: { depth: number, attack: number, decay: number },
+	bounce: { depth: number, attack: number, decay: number, skip: { string } },
 	now: () -> number,
 }
 
@@ -106,7 +107,12 @@ local function get(): Deps
 			gain = a("LockGain"),
 			clamp = a("LockClamp"),
 			tolerance = a("LockTolerance"),
-			bounce = { depth = a("BounceDepth"), attack = a("BounceAttack"), decay = a("BounceDecay") },
+			bounce = {
+				depth = a("BounceDepth"),
+				attack = a("BounceAttack"),
+				decay = a("BounceDecay"),
+				skip = string.split(a("BounceSkip") or "", ","),
+			},
 			now = function()
 				return workspace:GetServerTimeNow()
 			end,
@@ -247,7 +253,7 @@ end
 function DanceTempo.dip(name: string, bpm: number?, seconds: number, downbeat: number): number
 	local d = get()
 	local b = d.beats[name]
-	if not (b and bpm) or b.airborne then
+	if not (b and bpm) or b.airborne or table.find(d.bounce.skip, name) then
 		return 0
 	end
 	local x = ((seconds - downbeat) * bpm / SECONDS_A_MINUTE) % 1 -- the share of a beat since the last one
