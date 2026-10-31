@@ -65,3 +65,9 @@ Answers (2026-10-31)
    SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO. That is five discs for players and six for staff,
    one column on every screen. Update rules.md's disc line, README sections 29 and 30, and the
    edge and events tests.
+2. EventsHud (the user, 2026-10-31, an exception to the no-disconnects rule: "delete and I will
+   reconnect"): at 6c1's merge, delete studio/player/client/EventsHud.client.luau and its
+   EventsHud.meta.json. EventsRules stays as the tab's rules. Before merging, builder5 tells
+   the director. The director then restarts 34872 right after the merge and asks the user to
+   reconnect MOONLIGHT. The test-place checkouts can't fast-forward past a delete, so the
+   director handles them at the same time.
