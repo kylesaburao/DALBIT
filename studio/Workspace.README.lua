@@ -1714,9 +1714,13 @@ does not build them, so the Building snapshot is unchanged.
         leather, leggings, minis and combat boots, worn through
         ClubLooks.build; each look flags its accents: chain (the Chain
         Part garment, a fine steel neck chain and pendant) on 5, cap
-        (Buddy's Black Cap) on 4, longHair (very long dark hair) on 3
-        of the 10 women. Kit.ClubLife.ClubberShare is their share
-        of the ECLIPSE crowd.
+        (Buddy's Black Cap) on 4, longHair (very long black hair) on 3
+        of the 10 women; every hair is black (no brown or auburn).
+        Kit.ClubLife.ClubberShare is their share of the ECLIPSE crowd.
+        The looks split in two (Clubbers.partition): ClubLife's clubber
+        dancers wear the first Kit.ClubLife.ClubberDancerLooks (one per
+        clubber slot, each gender its share), Life's clubber guests and
+        UMBRA's few the rest, so a dancer and a guest are never twins.
   ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
         NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
         approaches), SeatMemo (each seat's approach floor points, found
@@ -1756,8 +1760,9 @@ does not build them, so the Building snapshot is unchanged.
         underground looks (ClubberLookData, built by ClubLooks), about
         Kit.ClubLife.ClubberShare (a third) of the crowd, mixed with the
         upscale looks: that share of the Dancers slots (an even spread,
-        Clubbers.isClubber; within the cast, not extra) and of the
-        house's club-bound parties (Life). They take free pit spots
+        Clubbers.isClubber; within the cast, not extra; in the dancers'
+        part of the looks) and of the house's club-bound parties (Life;
+        in the guests' part). They take free pit spots
         among the ClubberBooth share nearest the DJ booth first
         (ClubSpots.nearBooth), never the VIP tiles; the house's clubbers
         stay through the night (to dawn by the sky's own night rule,
@@ -1817,8 +1822,9 @@ like ECLIPSE LIFE's, not building geometry.
         (Kit.Npc.ClubberShare of the club-bound parties, Population) come
         for ECLIPSE alone in the clubbers' looks and, at night, stay till
         dawn on the sky's clock (SkySync), then leave as any club party;
-        a guest of a party going to UMBRA wears a clubber look at
-        Kit.Npc.ClubberUmbra.chance (UMBRA's few).
+        a guest of a party whose itinerary starts at UMBRA wears a
+        clubber look at Kit.Npc.ClubberUmbra.chance (UMBRA's few).
+        Clubbers skip dinner: no clubber look is worn at HWA.
         SeatPrompts (Script, phase 5q): sit on any seat (below).
   ServerScriptService.DalbitLifts  Lifts (ModuleScript): the lifts' one
         contract (arrive and depart, their tickets; floors "151" main,

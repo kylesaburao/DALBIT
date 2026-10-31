@@ -5244,7 +5244,12 @@ Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
 -- a clubber takes a free pit spot among this share of the pit's spots nearest the DJ booth (ClubSpots.nearBooth)
 -- whenever one is free there, for its first spot and each drift: about the front rows of the pit
 Kit.ClubLife.ClubberBooth = 0.4
--- UMBRA's few: each guest of a house party whose itinerary takes in `venue` wears a clubber look at this chance
+-- the clubber looks ClubLife's clubber dancers wear (Clubbers.partition: this many, each gender keeping its share), one
+-- for each of their slots (Clubbers.count of Dancers at ClubberShare, its rule here); Life's clubber guests and UMBRA's
+-- few wear only the rest, so no look is worn by a dancer and a guest in the club at once
+Kit.ClubLife.ClubberDancerLooks = math.round(Kit.ClubLife.Dancers * Kit.ClubLife.ClubberShare)
+-- UMBRA's few: each guest of a house party whose itinerary starts at `venue` wears a clubber look at this chance
+-- (clubbers skip dinner: a party that dines at HWA first never wears one)
 Kit.ClubLife.ClubberUmbra = { venue = "Umbra", chance = 0.1 }
 -- the street's few: this share of the walkers (by walker index, Clubbers.isClubber) wear clubber looks and take
 -- bodies only at night (the sky's night, NightCount over Kit.Atmosphere.Night)
@@ -6581,6 +6586,7 @@ Kit.Npc.VipLookAttribute = Kit.ClubLife.VipLookAttribute
 Kit.Npc.ClubberShare = Kit.ClubLife.ClubberShare
 Kit.Npc.ClubberBooth = Kit.ClubLife.ClubberBooth
 Kit.Npc.ClubberUmbra = Kit.ClubLife.ClubberUmbra
+Kit.Npc.ClubberDancerLooks = Kit.ClubLife.ClubberDancerLooks
 Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
 Kit.Npc.WalkStride = Kit.ClubLife.WalkStride

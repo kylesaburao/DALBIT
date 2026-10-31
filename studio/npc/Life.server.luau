@@ -48,8 +48,10 @@
 -- ClubLooks.build) and take free pit spots among those nearest the DJ booth first (ClubSpots.nearBooth,
 -- ClubberBooth). Their stay in the club runs through the night: at night (the sky's night, NightCount's rule on the
 -- shared clock read from ReplicatedStorage.SkySync) it ends no sooner than the night does (Clubbers.stay), and they
--- then leave as any club party does. A guest of a party whose itinerary takes in UMBRA wears a clubber look at
--- ClubberUmbra.chance. Every clubber's body carries npc.clubber, which b1's ClubDance weights the moves by.
+-- then leave as any club party does. A guest of a party whose itinerary starts at UMBRA wears a clubber look at
+-- ClubberUmbra.chance (clubbers skip dinner: a party that dines at HWA first never wears one). The guests wear only
+-- the guests' part of the looks (Clubbers.partition; ClubLife's clubber dancers wear the other). Every clubber's body
+-- carries npc.clubber, which b1's ClubDance weights the moves by.
 -- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10).
 -- A walk into or out of a venue behind swing doors (Kit.Npc.Doors) holds them open with their HoldOpen attribute while
 -- it lasts. A walk gives up only when truly stuck (NpcWalk: no path for StuckTime, tried again after
@@ -281,8 +283,10 @@ local function eventLookList()
 	return eventLooks
 end
 
--- the experienced clubbers' looks (ServerScriptService.DalbitClub.ClubberLookData, built by its ClubLooks.build),
--- found on first use; none where they are absent, and the guests then wear the customers' looks
+-- the experienced clubbers' looks the house's clubber guests wear (ServerScriptService.DalbitClub.ClubberLookData,
+-- built by its ClubLooks.build): the guests' part of them (Clubbers.partition, past the C.ClubberDancerLooks
+-- ClubLife's clubber dancers wear), found on first use; none where they are absent, and the guests then wear the
+-- customers' looks
 local clubberLooks, clubberBuild = nil, nil
 local function clubberLookList()
 	if clubberLooks == nil then
@@ -296,7 +300,11 @@ local function clubberLookList()
 				ok, l = pcall(require, looks)
 			end
 		end
-		clubberLooks = if ok and d and l then d.LOOKS else {}
+		clubberLooks = {}
+		if ok and d and l then
+			local _, guests = Clubbers.partition(d.LOOKS, C.ClubberDancerLooks)
+			clubberLooks = guests
+		end
 		clubberBuild = if ok and l then l.build else nil
 	end
 	return clubberLooks
@@ -1158,7 +1166,7 @@ local function newParty(a, now, event)
 	local p = Machine.new(nextId, a.size, a.itinerary, now, C)
 	p.members, p.epoch, p.event, p.vip = {}, 0, event == true, a.vip == true
 	-- the experienced clubbers (Population's clubber parties, and UMBRA's few: Clubbers.umbraClubber per guest) wear
-	-- ClubberLookData's looks, with their own wear counts
+	-- the guests' part of ClubberLookData's looks, with their own wear counts
 	local clubberPool = if event then {} else clubberLookList()
 	p.clubber = a.clubber == true and #clubberPool > 0
 	local clubberNear = {}

@@ -11,6 +11,9 @@
 --             -- either wears the same face, so the twin checks count them as one
 --   CLUB_ONLY -- daytime colours kept out of ECLIPSE's pools only (the club's dancers and the event's looks), on top of
 --             -- DAYTIME: the grey tee, the cream knit, the light trenches
+--   NOT_DARK_HAIR -- brown, brunette, auburn, blonde and red hair, kept out of the experienced clubbers' looks (the
+--             -- user: very long dark hair, dark underground looks; Straight Brunette Hair and Short and Sleek - Brown
+--             -- read auburn and brown in Studio's 5q look-check)
 local LookRules = {}
 
 LookRules.LOGO = table.freeze({
@@ -126,6 +129,44 @@ LookRules.CLUB_ONLY = table.freeze({
 	[6984769289] = "Knit Sweater - Beige",
 	[7192532009] = "Trench Coat - Beige",
 	[8648380153] = "Trench Coat - White",
+})
+
+LookRules.NOT_DARK_HAIR = table.freeze({
+	[3814496544] = "Straight Brunette Hair (reads auburn in Studio)",
+	[3814481268] = "Straight Auburn Hair",
+	[12272146163] = "Long Brunette Hair",
+	[12819292] = "Long Brown Hair",
+	[2042026822] = "Brunette Action Ponytail",
+	[398673196] = "Blonde Action Ponytail",
+	[74970636] = "Brunette Bun",
+	[12272148196] = "Short Brunette Hair",
+	[7272461228] = "Hair-Male-001-Brunette",
+	[6993758617] = "Short and Sleek - Brown (reads brown in Studio)",
+	[9243987340] = "Short and Sleek - Blonde",
+	[9243995099] = "Short and Sleek - Red",
+	[7193448258] = "Wavy Middle Part - Brown",
+	[7193445686] = "Wavy Middle Part - Blonde",
+	[9244114211] = "Wavy Middle Part - Red",
+	[9244097555] = "Pony Tail - Brown",
+	[9244095135] = "Pony Tail - Blonde",
+	[7193449810] = "Straight Bangs - Brown",
+	[7193448988] = "Straight Bangs - Blonde",
+	[9244122897] = "Straight Bangs - Red",
+	[9244150641] = "Braided Hair - Cool Brown",
+	[9244148336] = "Braided Hair - Blonde",
+	[7193455510] = "Braided Hair - Red",
+	[9244060144] = "Top Knot - Brown",
+	[7193437847] = "Medium Middle Part - Brown",
+	[7193424874] = "Medium Middle Part - Blonde",
+	[9244137452] = "Short Curls - Cool Brown",
+	[7193451306] = "Curly Afro - Cool Brown",
+	[7193419595] = "Side Part - Brown",
+	[7193386173] = "Side Part - Blonde",
+	[9243976603] = "Short Fringe - Brown",
+	[7193397693] = "Short Fringe - Blonde",
+	[9244033194] = "Surfer - Brown",
+	[9244070571] = "Sideswept Dreads - Brown",
+	[9244010432] = "Curly Fade - Brown",
 })
 
 LookRules.SAME_FACE = table.freeze({

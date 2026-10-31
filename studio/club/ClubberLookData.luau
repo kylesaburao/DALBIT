@@ -18,6 +18,7 @@
 -- The direction (the user, 2026-10-30: "Dark underground or clubbing nightlife outfits. Occasionally metal
 -- chain/jewellery. Occasionally black baseball caps. Occasionally Very long hair for women"): all black, leather,
 -- leggings, minis and combat boots, a few harnesses; no hoodies, cargo, sneakers, brands or logos, nothing daytime.
+-- Every hair is black (no brown, auburn or blonde: lookrules' NOT_DARK_HAIR is kept out).
 -- The accents are occasional and subtle: the chain on a third of the looks, the cap on a quarter, very long hair on a
 -- third of the women. A chain or a harness is never worn under a jacket. Two women to each man, as ECLIPSE's pools;
 -- every look of a presentation wears one head, which HouseRules.roster splits a pool by. No two looks here, in
@@ -74,7 +75,6 @@ local ITEMS = table.freeze({
 	-- Hair: the very long ones first (LONG_HAIR below).
 	BLACK_LONG_STRAIGHT = item(1772372988, "Black Long and Straight Hair", "Hair"), -- straight, well past the shoulders
 	BLACK_ACTION_PONYTAIL = item(1708329071, "Black Action Ponytail", "Hair"), -- a long ponytail down the back
-	STRAIGHT_BRUNETTE = item(3814496544, "Straight Brunette Hair", "Hair"), -- straight dark brown, past the shoulders
 	BLACK_MESSY_BUN = item(80922251, "Black Messy Bun", "Hair"),
 	BLACK_SYMMETRICAL_BOB = item(80922343, "Black Symmetrical Bob", "Hair"),
 	BLACK_BUN = item(77800029, "Black Bun", "Hair"),
@@ -82,7 +82,7 @@ local ITEMS = table.freeze({
 	WAVY_MIDDLE_PART_BLACK = item(9244111257, "Wavy Middle Part - Black", "Hair"),
 	STRAIGHT_BANGS_BLACK = item(6993754725, "Straight Bangs - Black", "Hair"),
 	SHORT_SLEEK_BLACK = item(9243992729, "Short and Sleek - Black", "Hair"),
-	SHORT_SLEEK_BROWN = item(6993758617, "Short and Sleek - Brown", "Hair"),
+	SHORT_CURLS_BLACK = item(7193452166, "Short Curls - Black", "Hair"),
 	SHORT_FRINGE_BLACK = item(7193401217, "Short Fringe - Black", "Hair"),
 	SIDE_PART_BLACK = item(9244021842, "Side Part - Black", "Hair"),
 	CURLY_FADE_BLACK = item(7193405096, "Curly Fade - Black", "Hair"),
@@ -110,7 +110,6 @@ local ITEMS = table.freeze({
 ClubberLookData.LONG_HAIR = table.freeze({
 	[ITEMS.BLACK_LONG_STRAIGHT.id] = true,
 	[ITEMS.BLACK_ACTION_PONYTAIL.id] = true,
-	[ITEMS.STRAIGHT_BRUNETTE.id] = true,
 })
 
 -- Layered shoe pairs, by bundle: its left and right assets.
@@ -281,11 +280,11 @@ ClubberLookData.LOOKS = table.freeze({
 		scales = scales(0.96, 0.74, 0.97, 0.75, 0.15),
 		face = ITEMS.JOYFUL_SMILE,
 		layered = { ITEMS.LONG_BLACK_SKIRT, ITEMS.BLACK_TANK },
-		hair = ITEMS.STRAIGHT_BRUNETTE,
+		hair = ITEMS.BLACK_LONG_STRAIGHT,
 		shoes = SHOES.MILITARY_BOOTS_BLACK,
 		garments = { CHAIN },
 		intent = "Fine steel chain with a disc pendant over a black tank, long black chiffon skirt, black combat boots; "
-			.. "very long straight dark brown hair; ivory skin",
+			.. "very long straight black hair; ivory skin",
 	}),
 	look(FEMALE_BUILD, {
 		name = "Hikari",
@@ -385,11 +384,11 @@ ClubberLookData.LOOKS = table.freeze({
 		scales = scales(1.02, 0.88, 1, 0.4, 0.15),
 		face = ITEMS.CHECK_IT,
 		layered = { ITEMS.BLACK_SLIM_TROUSERS, ITEMS.BLACK_TSHIRT, ITEMS.BLACK_LEATHER_JACKET },
-		hair = ITEMS.SHORT_SLEEK_BROWN,
+		hair = ITEMS.SHORT_CURLS_BLACK,
 		accessories = { ITEMS.BLACK_CAP },
 		shoes = SHOES.MILITARY_BOOTS_BLACK,
 		intent = "Black leather jacket over a black tee and slim black moto trousers, black combat boots, a plain black "
-			.. "cap worn back to front; short sleek brown hair; deep brown skin",
+			.. "cap worn back to front; short black curls; deep brown skin",
 	}),
 })
 
