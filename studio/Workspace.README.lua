@@ -1972,7 +1972,9 @@ leaf and two one-shot players, DoorOpen and DoorClose (Kit.Sound.Doors),
 which DoorSwing plays on every swing after its silent closing at run start:
 the flush door and the four restroom doors a heavy door and its latch
 (Flush), UMBRA's bookcases a wood creak (Bookcase). The portal's sliding
-glass is parked and makes no sound.
+glass is parked and makes no sound. A swing door's prompt reads OPEN
+(Kit.SwingDoors.ActionText), set on every swing door at run start by
+ServerScriptService.DoorWords (the built prompt keeps Walls.swing's word).
 Footsteps (DECISIONS 5d-9): Roblox's own footstep, varied by the floor's
 material (Kit.Sound.Footsteps: Crisp stone, slate, marble and glass; Wood;
 Soft fabric and leather; Grass; Metal; each a volume and a speed as
