@@ -1,5 +1,5 @@
 -- Offline tests for the lifts' runtime geometry and ride times (phase 5o: the pure part of studio/lifts/Lifts.luau,
--- Lifts.shaft, Lifts.cab, Lifts.board, Lifts.front and Lifts.ride). Run from the repo root:
+-- Lifts.shaft, Lifts.cab and Lifts.ride). Run from the repo root:
 --     luau studio/lifts/tests/lifts.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers and
 -- values below are the tests' own (Plan's and Kit's as typed here), and every expected value is worked out by hand.
@@ -47,7 +47,6 @@ local CFG = {
 	Step = 2,
 	SpotGap = 3,
 	SpotRow = 3,
-	BoardPitch = 1.5,
 	FrontStep = 3.5,
 	Floors = { G = { n = 0 }, ["150"] = { n = 150 }, ["151"] = { n = 151 }, ["181"] = { n = 181 } },
 	NearFloors = 1,
@@ -112,63 +111,6 @@ test("cab: rows of three from the door line inward, as many as fit before the ba
 	near(east[1][1], 82.1, "east: 2 in from 80.1")
 	near(east[1][2], 121.5, "a couple, centred on 123")
 	near(east[2][2], 124.5)
-end)
-
--- spots as "x,y" with one decimal, in order
-local function spotList(spots): string
-	local out = {}
-	for _, p in spots do
-		table.insert(out, string.format("%.1f,%.1f", p[1], p[2]))
-	end
-	return table.concat(out, " ")
-end
-
-test("board: with nobody in the car, the party's own spots", function()
-	local s = Lifts.shaft(PLAN, DOORS[1], CFG)
-	for n = 1, 6 do
-		eq(spotList(Lifts.board(DOORS[1], s, n, {}, CFG)), spotList(Lifts.cab(DOORS[1], s, n, CFG)), "a party of " .. n)
-	end
-end)
-
-test("board: a player on a guest's spot (the Play repro: the cab's centre); each spot taken moves to the nearest clear point", function()
-	local s = Lifts.shaft(PLAN, DOORS[1], CFG)
-	-- a party of four: front row 126, 123, 120 at x 53.9, the fourth behind at 50.9, 123. The player at 51.2, 123 is
-	-- 0.3 from the fourth and 2.7 from the front centre; the front corners stand 4.04 away and stay. The front centre's
-	-- nearest clear grid point (x 53.9 to 49.4, y 120 to 126, every 1.5) is 50.9, 120 (4.24 away; 50.9, 126 ties and
-	-- comes later): 3.02 from the player, 3 from the corner 53.9, 120. The fourth's is then 50.9, 126, 3 away
-	local four = Lifts.board(DOORS[1], s, 4, { { 51.2, 123 } }, CFG)
-	eq(spotList(four), "53.9,126.0 50.9,120.0 53.9,120.0 50.9,126.0", "four spots, none under the player")
-	for _, p in four do
-		local d = math.sqrt((p[1] - 51.2) ^ 2 + (p[2] - 123) ^ 2)
-		if d < CFG.SpotGap then
-			error(string.format("spot %.1f,%.1f is %.2f from the player", p[1], p[2], d))
-		end
-	end
-end)
-
-test("board: no clear point left for a spot: it is dropped (that guest takes the next car)", function()
-	local s = Lifts.shaft(PLAN, DOORS[1], CFG)
-	-- a party of six with the player at the centre: the four corners stay; the two centre spots find no point 3 clear
-	-- of the player and the corners (the back row 49.4 is 1.5 from the corners at 50.9), so four board
-	local six = Lifts.board(DOORS[1], s, 6, { { 51.2, 123 } }, CFG)
-	eq(spotList(six), "53.9,126.0 53.9,120.0 50.9,126.0 50.9,120.0", "four of six")
-	-- a body on every grid point: nobody boards
-	local everywhere = {}
-	for x = 0, 3 do
-		for y = 0, 4 do
-			table.insert(everywhere, { 53.9 - 1.5 * x, 120 + 1.5 * y })
-		end
-	end
-	eq(#Lifts.board(DOORS[1], s, 2, everywhere, CFG), 0, "a full car")
-end)
-
-test("board: another party's spots count as taken", function()
-	local s = Lifts.shaft(PLAN, DOORS[1], CFG)
-	local first = Lifts.board(DOORS[1], s, 2, {}, CFG)
-	eq(spotList(first), "53.9,124.5 53.9,121.5", "a couple, centred")
-	-- a second couple boarding the same car: its own spots are the first couple's, so each moves to the nearest grid
-	-- point 3 clear of both: straight behind it, 3 further in (the row at 52.4 is 2.12 or less from them)
-	eq(spotList(Lifts.board(DOORS[1], s, 2, first, CFG)), "50.9,124.5 50.9,121.5", "behind the first couple")
 end)
 
 test("front: the first row stands FrontStep in from the lobby wall's face, the next a spot gap further", function()
