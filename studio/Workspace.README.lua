@@ -2771,8 +2771,14 @@ like ECLIPSE LIFE's, not building geometry.
         leader and stand at the table's ends and sides facing out, and
         step playfully into a nearing player's way (half a body, GuardScan,
         two seconds, back; never nearer than a body's room: Kit.Celeb
-        .Sidestep); the stars wave at the host desk; an ECLIPSE leg dances
-        on the VIP floor. A minute after the star leaves its lift its 2-4
+        .Sidestep); the stars wave at the host desk; an ECLIPSE leg always
+        lands while the club has room anywhere: the dancers on the VIP
+        dance inlay's free tiles, the bodyguards and the dancers left on
+        the VIP ledge's standing places beside it (a column each side,
+        clear of the tiles, the rail spots and the aisles: Kit.Celeb
+        .ClubStands), whoever is left in the pit (HouseRules.clubRoom);
+        with too few even there the party moves on, warned. A minute
+        after the star leaves its lift its 2-4
         fans (UNBROKEN's with signal-red lightsticks) and a photographer
         come up the main lift, outside the ceiling, and wait on the main
         lift lobby's gathering spots and beside the host desk till the
@@ -2832,7 +2838,10 @@ like ECLIPSE LIFE's, not building geometry.
         across the plate's foot and a vermilion hanko. Every line of type
         keeps the card's margin and stands clear of the other type and the
         motif's shapes (tests/card.luau). No Moonlight branding. Celeb.hold welds it
-        in the right hand as the Model "Held" (HeldItem the star id,
+        in the right hand, shown the way a photocard is: pinched at the
+        grip attachment's point, turned with the hand, standing up from
+        the fingers with its front ahead and leaning back a little
+        (Kit.Celeb.Card.grip, CelebCard.grip), as the Model "Held" (HeldItem the star id,
         HeldKind Card), known by its own reference since builder2's Eat
         names its held model Held too; what the hand held first goes (a
         glass, bottle or food back through builder2's Eat.drop), and the
