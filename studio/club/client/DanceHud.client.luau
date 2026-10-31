@@ -1,6 +1,7 @@
 -- Player dancing in ECLIPSE (phase 6e, README section 17): a dance button that shows only while the
 -- local character's HumanoidRootPart is in the club (inside ClubMin..ClubMax and not inside the vestibule
--- VestibuleMin..VestibuleMax, checked every CheckInterval seconds); it opens a panel with the moves (the Dances attribute), a
+-- VestibuleMin..VestibuleMax, checked every CheckInterval seconds; left as it is while the LocalPlayer's
+-- PhotoAttribute is set, as photo mode hides and restores it); it opens a panel with the moves (the Dances attribute), a
 -- DANCE chip for random mode (a random uploaded move, then a different one every RandomMin..RandomMax
 -- seconds, like the club's dancers; picking a move, tapping DANCE again or anything that stops a dance ends
 -- it), a speed slider (SliderMin..SliderMax in SliderStep steps) and a
@@ -631,7 +632,8 @@ task.spawn(function()
 	while true do
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local here = root ~= nil and inside((root :: BasePart).Position)
-		if here ~= gui.Enabled then
+		local photo = cfg("PhotoAttribute")
+		if here ~= gui.Enabled and not (photo and player:GetAttribute(photo)) then
 			gui.Enabled = here
 			breathe(here)
 			if not here then
