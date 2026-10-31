@@ -5180,9 +5180,9 @@ Kit.ClubLife = {
 	},
 	MoveOrder = { "Hard", "Club", "Arms" }, -- the sets in Dances' order, so in the dance HUD's
 	-- the moves only ClubLife's crowd plays (ClubDance), left out of the house's club guests' Kit.Npc.Dances (Life):
-	-- Liquid needs its sticks, Jumpstyle is a pair move, and the new hard steps fit only the hard set's mix at the
-	-- track's tempo, where the guests dance at a free tempo
-	ClubOnly = { "Liquid", "Jumpstyle", "Hakken", "RunningMan", "TStep", "Stomp" },
+	-- Jumpstyle is a pair move, and the new hard steps fit only the hard set's mix at the track's tempo, where the
+	-- guests dance at a free tempo. Liquid, an arm move like HandsUpWave, reads at any tempo, so the guests dance it too
+	ClubOnly = { "Jumpstyle", "Hakken", "RunningMan", "TStep", "Stomp" },
 	-- the mix: per kind of track, each move set's share of the moves drawn (ClubDance). A hard track is a key on
 	-- ECLIPSE's Kit.Sound.Party list, a club track any other (the user: 70% hard, 20% arms, 10% club on a hard track,
 	-- the other way round on a club track). Hype (the B2B's hype DJs, set below) is the hard row without club moves
@@ -5211,8 +5211,8 @@ Kit.ClubLife = {
 	PairRate = { event = 2, normal = 0.25 }, -- pairs a minute across the floor: about two a minute in the event, one
 	                            -- every four minutes or so on a normal night (the user: mostly in event mode)
 	PairBeats = 16,             -- the track's beats a pair lasts: four bars of 4/4
-	-- the glowsticks: a dancer playing StickMove holds a Neon stick in each hand (ClubDance.sticks)
-	StickMove = "Liquid",
+	-- the glowsticks, gear held over any dance (brief 18 item 27): a Neon stick in each hand (ClubDance.sticks), for
+	-- the crowd's dancers drawn at a stint's start and for a player who toggles them on (Kit.Emotes.RemoteSticks)
 	StickName = "Glowstick",    -- each stick part's name in the character
 	StickLength = 1.2,          -- studs: a glowstick's length against a 1.2x hand
 	StickWidth = 0.15,          -- studs across: a thin tube
@@ -5220,6 +5220,13 @@ Kit.ClubLife = {
 	StickLightColor = Kit.LightColorUv, -- the accent's light colour, as the door leak and the pars
 	StickLightRange = 4,        -- studs: a small glow round the hands, not a floor light
 	StickLightBrightness = 0.5, -- dim: one per dancer (in the right-hand stick), never shadowed
+	-- the chance a crowd dancer who is no clubber picks the sticks up as a dancing stint starts, keeping them for the
+	-- stint: a few lit hands across a normal night's floor (about one dancer in seven), about one in three in the
+	-- event, its peak night (ClubDance.stickChance). A stint already running when the event starts keeps its draw;
+	-- the event's own dancers start theirs in it. Each holder adds one small light, so the shares stay well under all
+	StickShare = { normal = 0.15, event = 0.35 },
+	StickClubber = 2,           -- an experienced clubber (npc.clubber) is this many times as likely to carry them, as it
+	                            -- weighs the hard set ClubberHard times: the regulars who bring their own
 	-- the fold of every dance's tempo (DanceTempo.speed): an octave centred on the authored rate, so a move plays at
 	-- most a factor of root 2 off it, at half or double time where the track's tempo is further
 	TempoFold = { 1 / math.sqrt(2), math.sqrt(2) },
@@ -5340,7 +5347,10 @@ do
 	assert(table.find(CL.Dances, CL.PairMove), "Kit.ClubLife.PairMove: not a move")
 	assert(CL.Anim[CL.PairPartner] and not table.find(CL.Dances, CL.PairPartner),
 		"Kit.ClubLife.PairPartner: needs an Anim key and is never drawn alone")
-	assert(table.find(CL.Dances, CL.StickMove), "Kit.ClubLife.StickMove: not a move")
+	assert(CL.StickShare.normal >= 0 and CL.StickShare.event > CL.StickShare.normal,
+		"Kit.ClubLife.StickShare: the event's share is not over a normal night's")
+	assert(CL.StickClubber >= 1 and CL.StickShare.event * CL.StickClubber <= 1,
+		"Kit.ClubLife.StickClubber: a clubber's chance in the event is over 1")
 	assert(CL.TempoFold[2] >= 2 * CL.TempoFold[1], "Kit.ClubLife.TempoFold: narrower than an octave, so a tempo may not fold into it")
 end
 -- the chance a peak has a crowd moment outside the event: one moment every MomentEvery tracks, over MomentPeaks peaks

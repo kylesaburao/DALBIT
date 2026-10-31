@@ -34,6 +34,12 @@ local function truthy(v, what: string)
 	end
 end
 
+local function eq(actual, expected, what: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
 local CLOSE = 1e-9 -- float rounding
 local function near(actual: number, expected: number, what: string)
 	if math.abs(actual - expected) > CLOSE then
@@ -499,20 +505,76 @@ test("held: a pair's two dancers and a moment's are held until released; the res
 	end
 end)
 
-test("the glowsticks: held while StickMove plays, gone when the move changes or stops", function()
+test("stickChance: StickShare's, the event's over a normal night's, a clubber's StickClubber times it", function()
+	near(ClubDance.stickChance(CL, false, false), CL.StickShare.normal, "a normal night")
+	near(ClubDance.stickChance(CL, true, false), CL.StickShare.event, "the event")
+	truthy(ClubDance.stickChance(CL, true, false) > ClubDance.stickChance(CL, false, false), "the event not above")
+	near(ClubDance.stickChance(CL, false, true), CL.StickShare.normal * CL.StickClubber, "a clubber's night")
+	truthy(ClubDance.stickChance(CL, true, true) <= 1, "a clubber's event chance over 1")
+end)
+
+-- the share of n fresh dancers (extra on each) who pick the sticks up as their stint starts
+local function stickShare(w, n: number, extra: { [string]: any }?): number
+	for _ = 1, n do
+		local d = npc(0, extra)
+		w.crowd:play(d)
+		w.crowd:stint(d)
+	end
+	return w.sticksOn / n
+end
+
+test("the stint's draw: about StickShare of the dancers, more in the event, more for clubbers, never a hype DJ", function()
+	local DRAWS = 4000
+	local SPREAD = 4 * math.sqrt(0.25 / DRAWS) -- four standard deviations of a share drawn DRAWS times, at its widest
+	local normal = stickShare(world(), DRAWS)
+	truthy(math.abs(normal - CL.StickShare.normal) < SPREAD, "a normal night's share " .. normal)
 	local w = world()
-	local d = npc(0)
+	w.event = true
+	local event = stickShare(w, DRAWS)
+	truthy(math.abs(event - CL.StickShare.event) < SPREAD, "the event's share " .. event)
+	truthy(event > normal, "the event not above a normal night")
+	local clubbers = stickShare(world(), DRAWS, { clubber = true })
+	truthy(math.abs(clubbers - CL.StickShare.normal * CL.StickClubber) < SPREAD, "the clubbers' share " .. clubbers)
+	local djs = world()
+	djs.event = true
+	eq(stickShare(djs, DRAWS, { role = "hype", clubber = true }), 0, "hype DJs' share")
+end)
+
+-- stints for d until one draws the sticks
+local function drawSticks(w, d)
+	local TRIES = 1000 -- far past any share's run of misses
+	for _ = 1, TRIES do
+		w.crowd:stint(d)
+		if w.sticksOn > 0 then
+			return
+		end
+	end
+	error("no stint drew the sticks")
+end
+
+test("the sticks stay over every move and moment of the stint, and go when it ends", function()
+	local w = world()
+	local d = npc(0, { clubber = true })
 	w.crowd:play(d)
-	w.crowd:perform(d, CL.StickMove)
-	truthy(w.sticksOn == 1, "sticks with " .. CL.StickMove)
-	w.crowd:perform(d, CL.StickMove)
-	truthy(w.sticksOn == 1, "one pair of sticks only")
+	drawSticks(w, d)
+	eq(w.sticksOn, 1, "one pair of sticks")
+	for _ = 1, 20 do
+		w.crowd:play(d)
+	end
 	w.crowd:perform(d, CL.Moment.Hard)
-	truthy(w.sticksOn == 0, "sticks after the move changed")
-	w.crowd:perform(d, CL.StickMove)
-	d.action = nil -- the stint ended (ClubLife's setAction(npc, nil))
+	w.event = true
+	w.crowd:cue({ track = w.key, kind = "drop", time = w.seconds, peak = true })
 	w.crowd:tick()
-	truthy(w.sticksOn == 0, "sticks after the dance stopped")
+	eq(w.sticksOn, 1, "the sticks over the move changes and the moment")
+	d.action = nil -- a walk back (ClubLife's setAction(npc, nil)) inside the stint
+	w.crowd:tick()
+	eq(w.sticksOn, 1, "the sticks over a walk back")
+	w.crowd:rest(d)
+	eq(w.sticksOn, 0, "the sticks after the stint")
+	drawSticks(w, d)
+	d.model.Parent = nil -- the dancer is gone
+	w.crowd:tick()
+	eq(w.sticksOn, 0, "the sticks of a dancer gone")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

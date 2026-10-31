@@ -329,8 +329,8 @@ end
 -- ---------------------------------------------------------------- dancing
 local DANCES = C.Dances
 
--- the moves, at the track's tempo and on its beat, the crowd moments, the Jumpstyle pairs and the glowsticks
--- (ClubDance); it hears the drop signal, ServerStorage.<Event.folder>.<Kit.ClubLife.DropSignal>, whenever that exists
+-- the moves, at the track's tempo and on its beat, the crowd moments, the Jumpstyle pairs and the glowsticks a
+-- dancer may carry for a stint (ClubDance); it hears the drop signal, ServerStorage.<Event.folder>.<Kit.ClubLife.DropSignal>, whenever that exists
 local clubDance = ClubDance.start({
 	Kit = Kit, NpcBody = NpcBody, clubState = clubState, dalbit = dalbit, rng = rng, owner = script,
 })
@@ -357,7 +357,8 @@ end
 -- Dance on npc.spot for duration (held while the club event is on; when it ends the stint runs on part-way through a
 -- new one, so the dancers leave the floor one at a time), facing the DJ: the move changes every MoveChange seconds; every DriftGap seconds it
 -- drifts to a free spot DriftReach away; pushed SpotReach off its spot, it shuffles back after SettleTime. While
--- ClubDance holds it in a crowd moment or a Jumpstyle pair (clubDance:held) it neither drifts nor shuffles. A drift or
+-- ClubDance holds it in a crowd moment or a Jumpstyle pair (clubDance:held) it neither drifts nor shuffles. The stint
+-- may come with glowsticks, held till it ends (clubDance:stint and rest). A drift or
 -- shuffle ends on arrival within SpotReach; one that has not got there by DriftTimeout, or a dancer pushed further
 -- than WalkBackReach off its spot (off the floor's reach), walks back.
 local function dance(npc, duration)
@@ -369,6 +370,7 @@ local function dance(npc, duration)
 	npc.align.CFrame = danceFacing(spots[npc.spot]).Rotation
 	npc.align.Enabled = true
 	danceTrack(npc)
+	clubDance:stint(npc)
 	local now = os.clock()
 	local stop, nextMove, nextDrift = now + duration, now + rng:NextNumber(C.MoveChange[1], C.MoveChange[2]), driftGap()
 	local movingSince, offSince, holding = nil, nil, false
@@ -437,6 +439,7 @@ local function dance(npc, duration)
 	h.AutoRotate = true
 	h.WalkSpeed = C.WalkSpeed
 	setAction(npc, nil)
+	clubDance:rest(npc)
 end
 
 -- ---------------------------------------------------------------- the cycle
