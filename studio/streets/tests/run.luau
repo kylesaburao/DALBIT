@@ -1,4 +1,5 @@
--- Offline tests for the ground pedestrians' logic (pure modules: StreetSignal, StreetRoute, StreetStream). Run from
+-- Offline tests for the ground pedestrians' logic (pure modules: StreetSignal, StreetRoute, StreetStream; and the night's
+-- clubber walkers, Clubbers'). Run from
 -- the repo root:
 --     luau studio/streets/tests/run.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The signal and
@@ -9,6 +10,9 @@ local StreetRoute = require("../StreetRoute")
 local StreetStream = require("../StreetStream")
 local DistrictPlan = require("../../context/DistrictPlan")
 local StreetLookData = require("../StreetLookData")
+local NpcWalk = require("../../npc/NpcWalk")
+local Clubbers = require("../../npc/Clubbers")
+local NightCount = require("../../sky/client/NightCount")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -214,6 +218,94 @@ test("giveUp: a body in a lane is set onto its piece's end on the centre line an
 	eq(at2[2], 20, "the leg's end")
 	eq(lane2, nil, "no new lane")
 	truthy(StreetRoute.CENTRE < 1, "the centre lane is no lane index another body can take")
+end)
+
+-- the tests' own path agent radius and body room (Kit.Npc's AgentRadius and StandRoom, as Streets passes them): a leg
+-- is direct from 2 x (2 + 2) = 8 studs free
+local DIRECT = { AgentRadius = AGENT, StandRoom = STEP }
+
+-- the plan leg of the route named name from (ax, ay) to (bx, by)
+local function legOf(name: string, ax: number, ay: number, bx: number, by: number)
+	for _, r in ROUTES do
+		if r.name == name then
+			for _, leg in r.legs do
+				if math.abs(leg.a[1] - ax) < 1 and math.abs(leg.a[2] - ay) < 1 and math.abs(leg.b[1] - bx) < 1
+					and math.abs(leg.b[2] - by) < 1 then
+					return leg
+				end
+			end
+		end
+	end
+	error(string.format("%s has no leg (%g, %g) to (%g, %g)", name, ax, ay, bx, by), 2)
+end
+
+test("build: every leg carries the plan's free width (WALK.routes[].free, by its first point)", function()
+	for i, r in ROUTES do
+		local plan = DistrictPlan.WALK.routes[i]
+		eq(#plan.free, #plan.pts, r.name .. " free widths")
+		for _, leg in r.legs do
+			truthy(type(leg.free) == "number" and leg.free >= 0, r.name .. " has a leg without a free width")
+		end
+	end
+	-- a stair between levels is never free: its ends are on two levels
+	eq(legOf("Deck south: SE and SW bases", 269, -12, 269, -60).free, 0, "the S-H1 stair")
+end)
+
+test("direct: the deck's and bridges' long legs yes; Avenue-east under the Jade columns, the 8-wide footways, stairs no", function()
+	local yes = {
+		{ "Deck north: NW and NE-a", 266, 567, -158.18, 567, "Gureum out" },
+		{ "Deck north: NW and NE-a", -158.18, 567, 266, 567, "Gureum back" },
+		{ "Deck north: NW and NE-a", 266, 548, 401.2, 548, "BR-NEa" },
+		{ "Deck north: NW and NE-a", 253, -60, 253, 470, "the spine" },
+		{ "Deck south: SE and SW bases", 348, -278, 348, -385.3, "BR-SE" },
+		{ "Deck south: SE and SW bases", -153, -294, -153, -451, "BR-SW" },
+		{ "Deck south: SE and SW bases", 348, -278, -137, -278, "the south deck" },
+		{ "Deck east: the Jade Pagoda", 268, -72, 666.3, -72, "the Jade deck" },
+	}
+	for _, c in yes do
+		local leg = legOf(c[1], c[2], c[3], c[4], c[5])
+		truthy(StreetRoute.direct(leg, DIRECT), string.format("%s (%.2f free) is not direct", c[6], leg.free))
+	end
+	local no = {
+		{ "Avenue-east circuit", 341, -67.5, 585, -67.5, "Ok alley under the Jade deck's columns" },
+		{ "West blocks circuit", -397, 402, -65, 402, "an 8-wide footway" },
+		{ "Deck south: SE and SW bases", 269, -12, 269, -60, "the S-H1 stair" },
+	}
+	for _, c in no do
+		local leg = legOf(c[1], c[2], c[3], c[4], c[5])
+		truthy(not StreetRoute.direct(leg, DIRECT), string.format("%s (%.2f free) is direct", c[6], leg.free))
+	end
+end)
+
+test("direct: a hub turn only where it is clear (H5's turn yes; H1's past its stair head and the S-H1 head no)", function()
+	truthy(StreetRoute.direct(legOf("Deck north: NW and NE-a", 253, 470, 266, 567), DIRECT), "H5's turn")
+	truthy(StreetRoute.direct(legOf("Deck south: SE and SW bases", -137, -278, -153, -294), DIRECT), "H6's turn")
+	truthy(not StreetRoute.direct(legOf("Deck east: the Jade Pagoda", 269, -60, 268, -72), DIRECT),
+		"H1's turn past the S-H1 stair head")
+	truthy(not StreetRoute.direct(legOf("Deck north: NW and NE-a", 269, -60, 253, -60), DIRECT),
+		"along the S-H1 stair head")
+end)
+
+test("direct: the threshold is the path agent and a body's room each side, inclusive", function()
+	local room = 2 * (DIRECT.AgentRadius + DIRECT.StandRoom)
+	local leg = { a = { 0, 0, 0 }, b = { 0, 20, 0 }, len = 20, crossing = false, free = room }
+	truthy(StreetRoute.direct(leg, DIRECT), "exactly the room")
+	leg.free = room - 0.01
+	truthy(not StreetRoute.direct(leg, DIRECT), "just under the room")
+end)
+
+test("unplanned: with no path, a direct walk walks straight to its goal alone; any other gives up", function()
+	local goal = { X = 1, Y = 2, Z = 3 }
+	local points = NpcWalk.unplanned(goal, true)
+	eq(#points, 1, "one waypoint")
+	eq(points[1].Position, goal, "the goal itself")
+	eq(NpcWalk.unplanned(goal, false), nil, "not direct: no waypoints (NoPath)")
+	eq(NpcWalk.unplanned(goal, nil), nil, "the house's walks (no direct): NoPath as before")
+	-- the decision Streets makes per piece: straight on no path only on a direct leg
+	local deck = legOf("Deck north: NW and NE-a", -158.18, 567, 266, 567)
+	local alley = legOf("Avenue-east circuit", 341, -67.5, 585, -67.5)
+	truthy(NpcWalk.unplanned(goal, StreetRoute.direct(deck, DIRECT)) ~= nil, "a Gureum piece walks straight")
+	eq(NpcWalk.unplanned(goal, StreetRoute.direct(alley, DIRECT)), nil, "an Ok alley piece gives up and is reset")
 end)
 
 test("lane: the first free lane, else the first", function()
@@ -441,6 +533,37 @@ end)
 test("looks: a route's walkers fit in the street pool, so the k-th-look rule puts no twins on one route", function()
 	eq(#ROUTES * DistrictPlan.WALK.per_route, 32, "walkers: 8 routes of 4 (brief 14 §5 item 8)")
 	truthy(DistrictPlan.WALK.per_route <= #StreetLookData.PEDESTRIANS, "a route holds more walkers than there are looks")
+end)
+
+
+test("the night's clubber walkers: a fixed, even subset of the walker indices, with bodies only between dusk and dawn", function()
+	-- the street's walkers, listed route by route as Streets lists them (8 routes of 4), at a share of 1/8
+	local walkers = #DistrictPlan.WALK.routes * DistrictPlan.WALK.per_route
+	local picked = {}
+	for k = 1, walkers do
+		if Clubbers.isClubber(k, 1 / 8) then
+			table.insert(picked, k)
+		end
+	end
+	eq(table.concat(picked, ","), "4,12,20,28", "one on every other route")
+	-- night by the sky's own rule (NightCount): Blue (150 s into the cycle) to Dawn (570 s), the tests' own day of 1200 s
+	local atmosphere = {
+		Segments = {
+			{ from = "Golden", to = "Blue", seconds = 150 },
+			{ from = "Blue", to = "Dawn", seconds = 420 },
+			{ from = "Dawn", to = "Golden", seconds = 630 },
+		},
+		Night = { from = "Blue", to = "Dawn" },
+	}
+	local function at(serverNow, attrs)
+		return Clubbers.nightLeft(NightCount, attrs, serverNow, atmosphere) ~= nil
+	end
+	truthy(not at(100, { CycleStart = 0 }), "golden hour: no clubbers")
+	truthy(at(300, { CycleStart = 0 }), "the night: clubbers")
+	truthy(not at(1200 + 600, { CycleStart = 0 }), "the next morning: none")
+	truthy(at(1200 + 600, { CycleStart = 0, HoldAt = 200 }), "a held Night jump: clubbers")
+	truthy(not at(300, {}), "no sky running: none")
+	truthy(Clubbers.nightLeft(nil, { CycleStart = 0 }, 300, atmosphere) == nil, "no NightCount: none")
 end)
 
 -- ---------------------------------------------------------------- totals

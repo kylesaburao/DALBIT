@@ -244,6 +244,14 @@ test("no scripted leg sweeps a DJ's body through the booth monitor", function()
 	end
 end)
 
+test("a position past a rebuilt route's end walks out from that route's end", function()
+	-- a handover can move a DJ to the other side's waiting spot; its route is rebuilt for that side and may be shorter
+	local south, north = B2B.route({ 52, 167 }, 1, PLAN, BOOTH), B2B.route({ 52, 167 }, 2, PLAN, BOOTH)
+	local long, short = if #north > #south then north else south, if #north > #south then south else north
+	local to = B2B.leg(short, #long, false)
+	eq(to, #short - 1, "out from the shorter route's waiting spot")
+end)
+
 test("legs in and out; turning round walks the same legs back", function()
 	local r = B2B.route({ 52, 167 }, 1, PLAN, BOOTH)
 	local to, walk, face = B2B.leg(r, 1, true)
