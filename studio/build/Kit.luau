@@ -4807,6 +4807,10 @@ Kit.ClubLife = {
 	-- the VIP floor (phase 5q, the user): a small dancing platform, the VIP ledge's lit dance inlay (VipFloor, set below)
 	VipDancers = 5,             -- dancing there all the time (the user's 4 to 6), never sitting
 	VipEventDancers = 3,        -- more there while the club event is on: event-only dancers, by lift as the rest
+	CrowdFolder = "DalbitCrowd", -- the Workspace folder of ClubLife's bodies
+	-- the attribute on each VIP dancer's model (in CrowdFolder): its index in EventLooks.LOOKS, which Life's event
+	-- dancers count as worn (HouseRules.addWorn) so none wears a look already on the VIP floor
+	VipLookAttribute = "EventLookIndex",
 	-- published to every client
 	Client = {
 		-- camera shake (ClubShake): starts subtle; the user tunes it live in Play
@@ -5931,6 +5935,8 @@ Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
 Kit.Npc.Fade = Kit.ClubLife.Fade
 Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
 Kit.Npc.AgentHeight = Kit.ClubLife.AgentHeight
+Kit.Npc.CrowdFolder = Kit.ClubLife.CrowdFolder
+Kit.Npc.VipLookAttribute = Kit.ClubLife.VipLookAttribute
 Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
 Kit.Npc.WalkStride = Kit.ClubLife.WalkStride
@@ -6050,14 +6056,13 @@ Kit.Seats = {
 	-- studs the server allows past Distance when a prompt is triggered: the client checks Distance against where it
 	-- sees its character, which the server sees a moment late, about a running stride
 	Reach = 4,
-	-- seconds between checks of every prompt against Claims (it has no change signal; an Occupant change shows at
-	-- once): a reservation hides its seats' prompts within this, and a press in between is refused by the server's
-	-- re-check
+	-- seconds between SeatPrompts' looks at the roots for a swap, and the least between one player's presses (a press
+	-- sooner is ignored)
 	Tick = 0.5,
 	-- the Workspace folders of the NPCs' bodies (Life's house, ClubLife's crowd, the street's walkers): left out, with
 	-- every player's character, when the bench slide looks for room to stand by a seat (NpcWalk.clear), so a body in
 	-- the way does not hide a bench's open end
-	BodyFolders = { "DalbitHouse", "DalbitCrowd", Kit.Streets.Folder },
+	BodyFolders = { "DalbitHouse", Kit.ClubLife.CrowdFolder, Kit.Streets.Folder },
 }
 
 return Kit
