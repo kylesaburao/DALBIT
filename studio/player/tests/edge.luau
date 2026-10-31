@@ -1,0 +1,163 @@
+-- Offline tests for the right-edge discs' places (the pure module studio/player/client/EdgeSlot.luau). Run from the
+-- repo root:
+--     luau studio/player/tests/edge.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local EdgeSlot = require("../client/EdgeSlot")
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function truthy(v, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
+local function near(a: number, b: number, what: string)
+	if math.abs(a - b) > 1e-9 then
+		error(what .. ": " .. tostring(a) .. " ~= " .. tostring(b), 2)
+	end
+end
+
+-- Kit.ClubLife.Client's spacing and scale clamp and Kit.Display.EdgeButtons as published: copied because the luau
+-- command line can't load Kit (it touches Roblox at load; studio/npc/tests/kit.luau's header says why). Keep them
+-- equal to Kit.
+local P = { ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16 }
+local EDGE = "Staff,Emote,Settings,Photo"
+local STAFF = "Staff" -- the one disc only some players have
+-- A longer list than the house's, so the overflow is proven past a second column.
+local LONG = "Staff,Emote,Settings,Photo,Fifth,Sixth,Seventh,Eighth,Ninth"
+-- The screens: width and height (the viewport, which sets the HUD scale), and the topbar's inset over them (Roblox's,
+-- not a Kit value): desktops, a tablet, landscape phones and a portrait phone.
+local TOPBAR = 58
+local SCREENS = {
+	{ 1920, 1080 },
+	{ 1366, 768 },
+	{ 1024, 768 },
+	{ 844, 390 },
+	{ 667, 375 },
+	{ 390, 844 },
+}
+
+local function scale(viewH: number): number
+	return math.clamp(viewH / P.ReferenceHeight, P.MinScale, P.MaxScale)
+end
+
+-- every disc of `order` this player has, in order, placed on a screen w x viewH
+local function placeAll(order: string, staff: boolean, w: number, viewH: number)
+	local h, s = viewH - TOPBAR, scale(viewH)
+	local has = { [STAFF] = staff }
+	local discs = {}
+	for _, name in string.split(order, ",") do
+		if has[name] ~= false then
+			local slot = EdgeSlot.place(order, name, has, h, s, P)
+			truthy(slot ~= nil, name .. " placed")
+			-- its box on the screen, px from the top left
+			local right, centre = w - slot.inset, h / 2 - slot.rise
+			table.insert(discs, { name = name, slot = slot, right = right, left = right - slot.size,
+				top = centre - slot.size / 2, bottom = centre + slot.size / 2 })
+		end
+	end
+	return discs, h, s
+end
+
+-- on screen, apart from each other and from the dance disc's spot, and in order, for every disc of `order`
+local function check(order: string, staff: boolean, w: number, viewH: number)
+	local discs, h, s = placeAll(order, staff, w, viewH)
+	local where = w .. "x" .. viewH .. (if staff then " staff" else "")
+	local margin, size = P.ScreenMargin * s, P.ButtonSize * s
+	local all = table.clone(discs)
+	table.insert(all, { name = "dance", right = w - margin, left = w - margin - size, top = h / 2 - size / 2,
+		bottom = h / 2 + size / 2 })
+	for i, d in discs do
+		truthy(d.top >= margin - 1e-9, d.name .. " ScreenMargin under the top at " .. where)
+		truthy(d.bottom <= h / 2 + 1e-9, d.name .. " above the middle at " .. where)
+		truthy(d.left >= 0 and d.right <= w - margin + 1e-9, d.name .. " inside the width at " .. where)
+		near(d.slot.size, size, d.name .. "'s size at " .. where)
+		for j = i + 1, #all do
+			local o = all[j]
+			local apart = d.right <= o.left + 1e-9 or o.right <= d.left + 1e-9 or d.bottom <= o.top + 1e-9
+				or o.bottom <= d.top + 1e-9
+			truthy(apart, d.name .. " clear of " .. o.name .. " at " .. where)
+		end
+		-- the order: the next disc further up the edge column (or an even column's next down), or one column in
+		local n = discs[i + 1]
+		if n then
+			local a, b = d.slot, n.slot
+			local up = a.column % 2 == 1
+			local next = if b.column == a.column then (if up then b.rise > a.rise else b.rise < a.rise)
+				else b.column == a.column + 1 and b.inset > a.inset
+			truthy(next, n.name .. " follows " .. d.name .. " at " .. where)
+		end
+	end
+	return discs
+end
+
+test("index: a disc's place among the discs this player has", function()
+	truthy(EdgeSlot.index(EDGE, "Settings", { [STAFF] = true }) == 3, "staff: third")
+	truthy(EdgeSlot.index(EDGE, "Settings", { [STAFF] = false }) == 2, "everyone else: second")
+	truthy(EdgeSlot.index(EDGE, "Photo", {}) == 4, "a disc not named in has counts")
+	truthy(EdgeSlot.index(EDGE, STAFF, { [STAFF] = false }) == 1, "a disc's own place, had or not")
+	truthy(EdgeSlot.index(EDGE, "Gear", {}) == nil, "a name not in the list")
+	truthy(EdgeSlot.place(EDGE, "Gear", {}, 1000, 1, P) == nil, "no place for a name not in the list")
+end)
+
+test("every disc on screen, clear of the others, in order: house list, staff and not", function()
+	for _, screen in SCREENS do
+		for _, staff in { true, false } do
+			check(EDGE, staff, screen[1], screen[2])
+		end
+	end
+end)
+
+test("the same past a second column: a longer list", function()
+	for _, screen in SCREENS do
+		for _, staff in { true, false } do
+			check(LONG, staff, screen[1], screen[2])
+		end
+	end
+	local discs = check(LONG, true, 667, 375)
+	truthy(discs[#discs].slot.column >= 3, "667x375 needs a third column")
+end)
+
+test("one column where the screen allows it: the rule's own place (desktops and a tablet, without STAFF)", function()
+	for _, screen in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 } } do
+		local discs, _, s = placeAll(EDGE, false, screen[1], screen[2])
+		for i, d in discs do
+			near(d.slot.inset, P.ScreenMargin * s, d.name .. " on the edge at " .. screen[1])
+			near(d.slot.rise, i * (P.ButtonSize + P.ButtonGap) * s, d.name .. " its index up at " .. screen[1])
+		end
+	end
+end)
+
+test("a landscape phone: the overflow goes one column in, from the top down", function()
+	local discs, h, s = placeAll(EDGE, true, 844, 390)
+	local pitch = (P.ButtonSize + P.ButtonGap) * s
+	local rows = EdgeSlot.rows(h, s, P)
+	truthy(rows < #discs, "the column is too short for the four")
+	for i, d in discs do
+		local second = i > rows
+		near(d.slot.inset, P.ScreenMargin * s + (if second then pitch else 0), d.name .. "'s column")
+	end
+	near(discs[rows + 1].slot.rise, rows * pitch, "the first overflow beside the edge column's top")
+	-- without STAFF, the emote disc takes the first place
+	local plain = placeAll(EDGE, false, 844, 390)
+	truthy(plain[1].name == "Emote", "the emote disc first for everyone else")
+	near(plain[1].slot.rise, pitch, "one step up")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("FAILED: " .. table.concat(failed, ", "))
+end
+print("ALL PASS")
