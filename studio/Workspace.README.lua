@@ -3917,7 +3917,12 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 dimmer. Every lift text, on the displays, the boards, the
                 car panels and the HUD, is in Kit.Display's label face
                 (LabelFont, DECISIONS 5o-43). Sizes in
-                Kit.Lifts.Directory; built by LiftBuild at server start,
+                Kit.Lifts.Directory, its spacing the world-display rule's
+                in Kit.Display's Unit (a margin inside the screen, pad in
+                each row, a gap under the title, space between the key and
+                the names, a line gap between the names and the venues:
+                LiftBuild.directoryLayout, DECISIONS da-1); built by
+                LiftBuild at server start,
                 so no Building rebuild. No calls from inside a car: while
                 a player's LiftCar attribute is set, their
                 client turns the call panels' prompts (tagged LiftCall)
