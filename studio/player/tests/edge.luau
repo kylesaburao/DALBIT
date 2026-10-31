@@ -181,7 +181,7 @@ test("the list: bottom-up SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO, each named
 	truthy(order[2] == STAFF, "STAFF right on top of the gear")
 	truthy(order[3] == DANCE, "DANCE third")
 	truthy(order[4] == Kit.Emotes.EdgeSelf, "the emote wheel fourth")
-	truthy(order[5] == Kit.Moon.EdgeSelf, "MOON fifth")
+	truthy(order[5] == Kit.MoonPanel.EdgeSelf, "MOON fifth")
 	truthy(order[5] == Kit.Profile.Client.EdgeName, "MOON named by the profile's contract")
 	truthy(order[6] == Kit.PhotoMode.EdgeSelf, "PHOTO at the top")
 	local discs = placeAll(EDGE, true, 1920, 1080)
@@ -435,7 +435,7 @@ test("not staff: the gear, DANCE, EMOTE, MOON and PHOTO centred, in the club or 
 		table.insert(names, d.name)
 	end
 	truthy(table.concat(names, ",") == table.concat({ Kit.Settings.Client.EdgeSelf, DANCE, Kit.Emotes.EdgeSelf,
-		Kit.Moon.EdgeSelf, Kit.PhotoMode.EdgeSelf }, ","), "the five everyone has: " .. table.concat(names, ","))
+		Kit.MoonPanel.EdgeSelf, Kit.PhotoMode.EdgeSelf }, ","), "the five everyone has: " .. table.concat(names, ","))
 	near(discs[1].slot.rise, -2 * pitchAt(s), "the gear two pitches under the middle")
 	near(discs[3].slot.rise, 0, "EMOTE on the middle")
 	near(discs[5].slot.rise, 2 * pitchAt(s), "PHOTO two pitches over it")

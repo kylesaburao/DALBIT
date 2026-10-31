@@ -71,6 +71,59 @@ From the server slice (builder5's server agent):
 23. 6b's hook paths live in Kit.Profile.Hooks until 6b's own Kit blocks land on main; FoodBus is builder2's
     ServerScriptService.DalbitNpcs.FoodBus (its interfaces.md), not ServerStorage.DalbitFood.
 
+From the played slice (decision 25, builder5's played agent, branch 6c-played):
+24. The shop's dances are mixed in by style (brief 25 answer 4, the user: "Mixed in by style"): Catalogue.Style puts
+    TUTTING, WAACKING, HEEL TURN and STEEL STOMP on CLUB and SHUFFLE KICK and HARDSTYLE KICK on HARD, after each tab's
+    own dances; Catalogue checks every MOVE item has a style, and EmoteList.shop that each style is a
+    Kit.Emotes.DanceTabs key. The shop's emotes are on an emote wheel page of their own, MOON (Kit.MoonPanel.EmotePage),
+    after Gestures: that page holds 6 of MaxSlices 8, so the four need a page. The Emotes server adds them all from the
+    catalogue (EmoteList.shop), so every client gets them in the one List.
+25. ReplicatedStorage.DalbitPlayer.ProfileState is State's one listener on the client (decoded once by
+    MoonRules.state); MoonHud, DanceHud and EmoteWheel read the view through it, and MoonHud keeps Config, Toast and
+    Request. MoonRules.usable is the client's mirror of ProfileRules.usable (owned, or sold to STAFF).
+26. Without a State every shop dance and emote shows dimmed and the free ones play as ever; a tap on a dimmed one opens
+    the MOON panel, on EVENTS until a State comes (the profile tabs stay Disabled), with SHOP chosen for then.
+27. The Emotes server accepts a reported shop dance without checking the profile: the animation plays on the client
+    whatever the server says, and the report only drives the pair and the glowsticks.
+28. The panel's Kit table is Kit.MoonPanel: as Kit.Moon it replaced the moon jar's table and broke Build/Moon.
+
+From the parts slice (decision 25 and 6a-14, builder5's parts agent, branch 6c-parts):
+29. The wearables and the table flair are data: `Catalogue.PartSlots` (each slot's rig part, anchor and unit, or its
+    house piece) and `Catalogue.Parts` (each item's pieces: box, wedge, cyl, ball, rod, bar, ring, lathe, tri, arc,
+    spokes, beads, links, liquid, with `mirror`), every length in the item's unit; finishes by name in
+    `Kit.Profile.Finish`. One builder, `ServerScriptService.DalbitProfile.ProfileParts`, turns a spec into a Model:
+    welded to the character (`wear`) or anchored with the house piece's pivot (`flair`). The 40 items are decision 25's
+    23 wearables (4 PIN, 7 NECK, 5 HEAD, 3 FACE, 1 POCKET, 3 HAND) and 17 flair items.
+30. Sizes follow the body and the table, as Garments' do: a wearable's unit is its rig part's size along an axis (the
+    torso's width for PIN, NECK and POCKET, the head's height for HEAD and FACE, the hand's height for HAND, the upper
+    leg's for the umbrella), so it fits any body and scale; a flair piece's is its house piece's (`Kit.Profile.FlairBase`,
+    builder1's `Kit.Food.Setting` sizes on a5-b1, to be read from there once 6b1 is on main).
+31. Garments is not edited: 23-builder4 rewrites it, and it exports no piece helper. ProfileParts' welded piece takes
+    Garments' properties (massless, no collision, query or touch, a Weld with C0). Once builder4's Garments is on main,
+    exporting its piece and sharing it is the follow-up.
+32. HAND items are held in the left hand: 6b's bites and sips hold food in the right (`Kit.Food.Eat.GripPart`).
+33. HEAD items stay under the title's bottom on a standard R15 (`Title.Offset - Title.Height / 2` over the head's
+    centre, tested), so the CHEF'S TOQUE is a short, puffed one. On a larger head the server raises the title over the
+    highest item worn on the head.
+34. Each worn slot is one Model, `Profile_<SLOT>`, under the character, rebuilt when its item changes, removed when
+    cleared, and built again on CharacterAdded and CharacterAppearanceLoaded (the body parts and their scale are final
+    then). A rig part the character lacks wears nothing there until the next publish.
+35. A flair cup carries a `Liquid` cylinder with FoodModels' fill attributes (FullH, RelCF to the pivot), laid empty
+    as the place's glass is, in the house soju's colour, so the house's sip and pour drive it. A flair piece's footprint
+    stays within its house piece's grown by the setting's Gap (`Kit.Profile.Parts.FlairReach`), so it never reaches a
+    neighbour.
+36. The BANGJJA BRASS SET is chopsticks only for now: the live setting replaces only the house chopsticks, and a brass
+    spoon would lie on the house spoon. It needs Setting to hide the house spoon for the Chopsticks slot (an interface
+    item for builder1).
+37. The UNBROKEN LIGHTSTICK's head is lit signal red all the time; its glow on the beat in ECLIPSE needs a client beat
+    pulse (ClubRig's beat) and is a follow-up.
+38. Colours: Palette entries where one fits; compositions for brass in shadow, mother-of-pearl, moonstone and the soju;
+    the item's own colour, with its reason, for red lacquer, copper and titanium. Silks are their Palette colour in
+    SmoothPlastic with a faint sheen. UNBROKEN's signal red is unlit (SmoothPlastic) except on the lightstick's head
+    (brief 23 answer 9). The HEXA items reuse HEXA's mask colours and the mask's proportions (builder4's HexMaskFit).
+39. Held items: the brass fan open from its rivet in the fist, down and forward in the plane beside the leg; the
+    umbrella furled and carried as a cane, its tip just off the floor; the lightstick held up and forward.
+
 Others:
 - The MOON disc on the smallest phone: with EVENTS folded in (Answers 1) the column is SETTINGS, STAFF, DANCE, EMOTE,
   MOON, PHOTO, one column everywhere.

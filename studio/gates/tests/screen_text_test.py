@@ -131,7 +131,8 @@ def check(path, rel, failures):
 def main():
     os.chdir(REPO)
     paths = sorted(glob.glob(os.path.join("studio", "*", "client", "*.luau"))
-                   + glob.glob(os.path.join("studio", "first", "*.luau")))
+                   + glob.glob(os.path.join("studio", "first", "*.luau"))
+                   + glob.glob(os.path.join("studio", "services", "*", "*", "*.client.luau")))
     failures = []
     pending = []
     marked = 0
