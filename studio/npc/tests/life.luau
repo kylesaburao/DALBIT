@@ -629,33 +629,46 @@ test("retryWait: a walk with no path tries again BlockedTime later, doubled each
 	truthy(tries <= 3, "slow tries: at most three, got " .. tries)
 end)
 
-test("walkBack: a dancer off its spot walks back at most once every BlockedTime, and is lost when set and moved again", function()
+test("walkBack: a dancer off its spot walks back at most once every BlockedTime; lost when it gives up again soon", function()
 	local never = math.huge
-	eq(HouseRules.walkBack(1, nil, never, never, WALK), nil, "within SpotReach: not due")
-	eq(HouseRules.walkBack(4, 3, never, never, WALK), nil, "drifting under SettleTime + DriftTimeout: shuffle, not due")
-	eq(HouseRules.walkBack(4, 7.6, never, never, WALK), "Back", "drifted past SettleTime + DriftTimeout")
-	eq(HouseRules.walkBack(10, nil, never, never, WALK), "Back", "pushed past WalkBackReach")
-	eq(HouseRules.walkBack(10, nil, 2, never, WALK), nil, "walked back under BlockedTime ago: waits")
-	eq(HouseRules.walkBack(10, nil, 2.5, never, WALK), "Back", "BlockedTime since the last walk back")
-	eq(HouseRules.walkBack(10, nil, 3, 3, WALK), "Lost", "set onto the spot under StuckTime ago and off again")
-	eq(HouseRules.walkBack(10, nil, 8, 8, WALK), "Back", "a set onto the spot StuckTime ago is history")
-	eq(HouseRules.walkBack(1, nil, 0, 0, WALK), nil, "on its spot just after a set: fine")
-	-- the dance's loop, every Tick, a body something else keeps far off its spot: one walk back that ends in a set
-	-- onto the spot (one warning), then lost on the next due check; never a warning a tick
-	local tick, now, backAt, setAt, warnings, outcome = 0.2, 0, -never, -never, 0, nil
+	eq(HouseRules.walkBack(1, nil, never, WALK), false, "within SpotReach: not due")
+	eq(HouseRules.walkBack(4, 3, never, WALK), false, "drifting under SettleTime + DriftTimeout: shuffle, not due")
+	eq(HouseRules.walkBack(4, 7.6, never, WALK), true, "drifted past SettleTime + DriftTimeout")
+	eq(HouseRules.walkBack(10, nil, never, WALK), true, "pushed past WalkBackReach")
+	eq(HouseRules.walkBack(10, nil, 2, WALK), false, "walked back under BlockedTime ago: waits")
+	eq(HouseRules.walkBack(10, nil, 2.5, WALK), true, "BlockedTime since the last walk back")
+	eq(HouseRules.walkBack(10, nil, 3, WALK), true, "due again 3 s after a set onto the spot: walks back (a push)")
+	eq(HouseRules.lostOnReset(3, WALK), true, "gave up again 3 s after a reset: lost")
+	eq(HouseRules.lostOnReset(8, WALK), false, "StuckTime after a reset: a fresh reset")
+	eq(HouseRules.lostOnReset(never, WALK), false, "never reset: a first reset")
+	-- the dance's loop, every Tick, as Life runs it, a body something else keeps far off its spot and every walk back
+	-- finding no path at once: one reset onto the spot (one warning), then lost on the next walk back, BlockedTime on;
+	-- never a warning a tick
+	local tick, now, backAt, setAt, warnings, lostAt = 0.2, 0, -never, -never, 0, nil
 	for _ = 1, 600 do
-		local back = HouseRules.walkBack(2000, nil, now - backAt, now - setAt, WALK)
-		if back == "Lost" then
-			outcome = "Lost"
-			break
-		elseif back == "Back" then
-			backAt, setAt, warnings = now, now, warnings + 1
+		if HouseRules.walkBack(2000, nil, now - backAt, WALK) then
+			backAt = now
+			if HouseRules.lostOnReset(backAt - setAt, WALK) then
+				lostAt = now
+				break
+			end
+			setAt, warnings = now, warnings + 1
 		end
 		now += tick
 	end
-	eq(warnings, 1, "one set onto the spot warned")
-	eq(outcome, "Lost", "then lost, the loop over")
-	truthy(now < WALK.BlockedTime, "lost by the next tick, at " .. now)
+	eq(warnings, 1, "one reset onto the spot warned")
+	truthy(lostAt ~= nil, "then lost, the loop over")
+	truthy(lostAt >= WALK.BlockedTime and lostAt < WALK.BlockedTime + tick, "lost at the next walk back, at " .. tostring(lostAt))
+	-- a player's push walked back each time (it arrives): never lost, a walk back at most once every BlockedTime
+	now, backAt = 0, -never
+	local backs = 0
+	for _ = 1, 100 do
+		if HouseRules.walkBack(2000, nil, now - backAt, WALK) then
+			backAt, backs = now, backs + 1
+		end
+		now += tick
+	end
+	truthy(backs <= math.ceil(now / WALK.BlockedTime), "walk backs " .. backs .. " in " .. now .. " s")
 end)
 
 test("floorNear: a floor within the band, else nil (a body fallen out of the house leads nobody to G)", function()
