@@ -111,8 +111,9 @@ both rec; 6b2 goes to design1 in brief 23)
    - builder3, after brief 20's booths: B1 (the working service lift and car on 150 and 151,
      decisions 26, 28, 60, 61, the lock change, call panels, with the car built to take 6b2's
      181 stop) and the communal trench's grill and setting.
-   - builder1, after brief 21's decor: A5 and B3's live table setting (43), and the trays and
-     ceramics (40).
+   - builder1, after brief 21's decor: A5 and B3's live table setting (43), built from
+     builder2's FoodModels pieces. The trays, ceramics and table tablet (39, 40) stay with
+     builder2, whose A2 slice already builds them.
    (The user, 2026-10-31: design1 stays a design session; builder4 builds 6b2, brief 23.)
    - builder2 says which of these its running slices already cover; those stay with it.
 8. Animations first: builder2 dispatches one subagent now to keyframe every 6b1 animation in
