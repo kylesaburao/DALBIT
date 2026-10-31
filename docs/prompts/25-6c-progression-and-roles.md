@@ -106,3 +106,8 @@ Answers (2026-10-31)
    19.1 studs, so with 6-stud aisles the table is 7.39 x 3, at plan (93.55, -58.09)-(96.55, -50.7),
    with PLATE, CUP, TONGS and CHOPSTICKS from the south end (6c-shops be60ffb2; crop
    docs/detail-captures/25-boutique-ns-table.png). The counter and the wall vitrines stay.
+
+8. **Boutique look: ship as is (the user, 2026-10-31).** builder5's last capture pass (TestPlace5 97f6f9bf)
+   left 7 small points: the lightstick grip, the cove glow, the mirrors without sheen, the 151 vitrine's
+   floor pool, the scarf under a jacket, the room's overall darkness, and the wordmark breaking up at
+   distance. None blocks 6c1. They are kept for a later polish pass, not fixed now.

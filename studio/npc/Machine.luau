@@ -15,7 +15,10 @@
 --   Greet    at the host desk, waiting for the host's bow             Greeted, or GreetWait -> Seek
 --   Seek     the runtime looks for seats in the leg's venue           Found -> ToSeats; NoSeats -> next leg or Leave
 --   ToSeats  walking to them                                          Arrived -> Order or Stay; Failed -> Seek, after
---                                                                     SeekTries -> next leg or Leave
+--                                                                     SeekTries -> next leg or Leave; Taken (its table
+--                                                                     was taken on the way, brief 29 answer 7) -> Seek,
+--                                                                     no try spent: it picks again, and moves on only
+--                                                                     when no table is free (NoSeats)
 --   Order    seated, a server is called                               OrderTaken, or OrderWait -> Wait
 --   Wait     the order is in the kitchen (Kitchen's tickets)          Served, or FoodWait -> Stay
 --   Stay     eating (HWA), drinking (UMBRA) or in the club            the stay ends -> Pay or next leg
@@ -53,7 +56,8 @@ export type Party = {
 export type Rng = { NextNumber: (any, number?, number?) -> number, NextInteger: (any, number, number) -> number }
 
 Machine.STATES = table.freeze({ "Arrive", "Greet", "Seek", "ToSeats", "Order", "Wait", "Stay", "Pay", "Leave", "Gone" })
-Machine.EVENTS = table.freeze({ "Arrived", "Failed", "Greeted", "Found", "NoSeats", "OrderTaken", "Served", "Billed", "Leave" })
+Machine.EVENTS = table.freeze({ "Arrived", "Failed", "Greeted", "Found", "NoSeats", "OrderTaken", "Served", "Billed", "Leave",
+	"Taken" })
 
 local SEATED = table.freeze({ Order = true, Wait = true, Stay = true, Pay = true })
 
@@ -177,6 +181,9 @@ function Machine.handle(party: Party, event: string, now: number, cfg, rng: Rng)
 			else
 				nextLeg(party, now)
 			end
+			return true
+		elseif event == "Taken" then
+			enter(party, "Seek", now)
 			return true
 		end
 	elseif s == "Order" then

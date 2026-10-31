@@ -13,7 +13,8 @@
 -- groups' view (SeatGroups; a group an NPC party holds counts as the NPCs', ClubLife's dancers' seats do not), an
 -- arrival (Population), early leavers for players' tables, the servers and the host (Staff), each party's machine
 -- (Machine), the players' visits, walla and the doors. Each party, server and step runs in a pcall: one that errors is
--- warned about and, for a party, sent out of the house, and the rest go on.
+-- warned about and, for a party, sent out of the house, and the rest go on. The host also leads players the host desk
+-- holds a table for (HostDesk.setLeader, brief 29): to the table on its floor and back to its post.
 --
 -- Parties: a party arrives by lift on its first venue's floor once its guests are built, riding up from the street
 -- (Kit.Npc.StreetFloor) where the lifts have a street floor (Lifts.arrive, the ticket's
@@ -99,13 +100,22 @@
 -- Staff workers on Kit.Food.Kitchen.Zone (with the runners), animated by what they act on, their Work loop the idle
 -- fill; a Lift job walks to the service lift on 151 (ServerScriptService.DalbitLifts.ServiceLift when it exists); the
 -- tray's Carry is posted as it boards the car (Kitchen.boarded), so a lower server walks to the pickup on 150 during the
--- ride, waits there (Staff's AtPickup) and asks the tray off when the car opens. An
--- order from a place with a bar (FoodBus.order's place, FoodBus.placeOf for a party) sends its drinks to that bar's lane
--- (Kitchen.lane) while a bartender's roster zones cover it: the bartender makes them at its post and walks them to the
--- seat, its Work loop the idle fill; the cart's post and pickup come from Plan (CART_BAR_POST, CART_BAR_PICKUP) where it
--- has them, and with none the cart's lane has no bartender, so its drinks go the kitchen's way. A
--- party at a grill grills through FoodBus.npcGrill, a server acting at one sometimes helps (FoodBus.help), and a guest
--- eats only with food on its table. StaffBus.clockIn and clockOut park and return an NPC for a clocked-in player.
+-- ride, waits there (Staff's AtPickup) and asks the tray off when the car opens. A ride-along floor's tray (Kitchen.ride:
+-- the Sky Garden's) is loaded by a main-floor server (its Lift is in Kit.Food.Kitchen.RideZone) who then rides with it
+-- (Staff's Riding; Food.ride, the one riding step: a rider ticket on the service car, Lifts.depart with the service
+-- bank, the tray loaded during its boarding hold; with no car, set onto the floor's landing), carries it from the
+-- landing to the table and comes home the same way (its Returning while away: walk to the landing, ride to its post's
+-- floor, walk to its post). A player's CHECK at a table on that floor no server there covers (FoodBus.bill) is a
+-- Bill in RideZone with the floor to ride to: its taker walks to the landing, rides up with no tray, walks to the
+-- table and comes home the same way. On a floor with a route (FoodBus.setRoute) the walks to a table and back to the
+-- landing follow it. A seat in no seat group (the jeongja's cushions) orders and asks for the check as a one-seat
+-- table, its area its place. An order from a place with a bar (FoodBus.order's place, FoodBus.placeOf for a party)
+-- sends its drinks to that bar's lane (Kitchen.lane) while a bartender's roster zones cover it: the bartender makes
+-- them at its post and walks them to the seat, its Work loop the idle fill; the cart's post and pickup come from Plan
+-- (CART_BAR_POST, CART_BAR_PICKUP) where it has them, and with none the cart's lane has no bartender, so its drinks go
+-- the kitchen's way. A party at a grill grills through FoodBus.npcGrill, a server acting at one sometimes helps
+-- (FoodBus.help), and a guest eats only with food on its table. StaffBus.clockIn and clockOut park and return an NPC
+-- for a clocked-in player.
 -- Counts: ServerStorage.<Kit.Npc.StatsFolder> carries NpcWalk.stats as attributes, written every StatsTick seconds.
 -- Its attribute Kit.Npc.Waiting.Trace, when a Play run sets it true, has Life print each leaving party's waiting spots
 -- (plan x and y, door) as it gathers and where a halted Board walk stopped.
@@ -148,6 +158,8 @@ Food.toLoad = {} -- ticket id -> the floor its tray rides to, waiting for the se
 Food.aboard = {} -- ticket ids whose tray is on the service car's rack
 Food.toUnload = {} -- ticket ids whose tray a server came for at the pickup, waiting for the car to open there
 Food.trays = {} -- ticket id -> the tray Model made for its load
+Food.rideLoad = {} -- ride-along ticket ids whose tray may go on the car now (its rider aboard, or riding without it)
+Food.landings = {} -- floor -> where a server stands at the service lift's door there (Food.landing)
 Food.FOOD = Kit.Food.Kitchen
 
 local C = Kit.Npc
@@ -616,16 +628,25 @@ function Food.liftCar()
 	end
 	return Food.liftModule or nil
 end
-function Food.liftLoad()
-	if not Food.liftLoadAt then
+-- where a server stands at the service lift's door on floor (ServiceLift.stand): the 151 load point, the 150 pickup, the
+-- 181 landing; without the car, the floor's own pickup (LiftLoad, ServiceLift), else its lift lobby's teleport spot
+-- (Kit.Lifts.Floors), else nil
+Food.STAND = { [MAIN] = PICKUPS.LiftLoad, [LOWER] = PICKUPS.ServiceLift }
+function Food.landing(floor)
+	if not Food.landings[floor] then
 		local lift = Food.liftCar()
 		local ok, at = false, nil
 		if lift then
-			ok, at = pcall(lift.stand, MAIN)
+			ok, at = pcall(lift.stand, floor)
 		end
-		Food.liftLoadAt = if ok and at then at.Position else place(PICKUPS.LiftLoad, 1, 1).at
+		local own = Food.STAND[floor]
+		Food.landings[floor] = if ok and at then at.Position elseif own then place(own, 1, 1).at
+			else FLOORS[floor] and FLOORS[floor].teleport
 	end
-	return Food.liftLoadAt
+	return Food.landings[floor]
+end
+function Food.liftLoad()
+	return Food.landing(MAIN)
 end
 
 -- the main lift core (the lobby and its door passage), where a player who steps out onto the hall gets a greeting
@@ -734,14 +755,17 @@ local function alone(opts)
 end
 
 -- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`, while keep() (when given)
--- says so; true on arrival, else false and why (NpcWalk.walkTo's reason, or the error). A walk that finds no path is
--- tried again after HouseRules.retryWait (BlockedTime, doubled each try) until StuckTime has passed: the navmesh may be
--- rebuilding round a door or a car that moved. Its caller sets it onto its place once after that, where it does.
--- A walker already there (standing within reach of goal, StandStep of its height) has arrived without a plan, as a
--- plan from its goal can find no path. One that found no path from a pocket narrower than the path agent (a chair's
--- end against a rail) steps out of it once (NpcWalk.roomNear, stepOff; counted as stepOuts) and plans again at once.
+-- says so, along path (a route's floor points to goal, Vector3s: FoodBus.route's, or a run of Food.followRoute's)
+-- instead of a planned one when given, as NpcWalk.walkTo's kept waypoints (records with a Position, the walker's own
+-- feet first, as a planned path's start, and goal last); true on
+-- arrival, else false and why (NpcWalk.walkTo's reason, or the error). A walk that finds no path is tried again after
+-- HouseRules.retryWait (BlockedTime, doubled each try) until StuckTime has passed: the navmesh may be rebuilding round
+-- a door or a car that moved. Its caller sets it onto its place once after that, where it does. A walker already there
+-- (standing within reach of goal, StandStep of its height) has arrived without a plan, as a plan from its goal can find
+-- no path. One that found no path from a pocket narrower than the path agent (a chair's end against a rail) steps out
+-- of it once (NpcWalk.roomNear, stepOff; counted as stepOuts) and plans again at once.
 -- opts: NpcWalk.walkTo's (manners, party); a party's handle is for its first try only, the tries after it walk alone
-local function go(r, goal, reach, to, keep, opts)
+local function go(r, goal, reach, to, keep, opts, path)
 	local npc = r.npc
 	if not npc.humanoid.SeatPart then
 		local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
@@ -755,10 +779,20 @@ local function go(r, goal, reach, to, keep, opts)
 		holdDoors(venues)
 	end
 	npc.cfg = if C.NarrowVenues[r.at] or C.NarrowVenues[to] then narrowCfg else cfg
+	local waypoints = nil
+	if path then
+		waypoints = { { Position = npc.root.Position - Vector3.new(0, rootHeight(npc), 0) } }
+		for _, p in path do
+			table.insert(waypoints, { Position = p })
+		end
+		if path[#path] ~= goal then
+			table.insert(waypoints, { Position = goal })
+		end
+	end
 	local since, tries, out = os.clock(), 0, false
 	local ok, arrived, why
 	while true do
-		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, nil, keep, nil, opts)
+		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, waypoints, keep, nil, opts)
 		tries += 1
 		opts = alone(opts)
 		if not ok or arrived or why ~= "NoPath" then
@@ -949,16 +983,59 @@ end
 -- a Walk want: { points (tried in order, TargetTries of them), reach, to (the venue it ends in), reset (set onto the
 -- first point when no walk got there), face (a point to face on arrival), what (its purpose, named in a reset's
 -- warning: Greet, Regroup, Spot, Gather, Board, Pickup, Post or Table), halt (the walk stops where it is once a newer
--- want replaces it, never reset then), manners (false: an exact move, NpcWalk.walkTo's), party (the party's walk
--- handle, setWants') }
+-- want replaces it, never reset then; a step of a Ride want halts with that want, its parent), path (a route's
+-- waypoints to the first point: FoodBus.route), hops (the route's scripted points, FoodBus.route's: Food.followRoute),
+-- manners (false: an exact move, NpcWalk.walkTo's), party (the party's walk handle, setWants')
+-- a route with scripted steps (FoodBus.route's hops, 6b2's stepping stones): its walked runs as one NpcWalk path each
+-- (go, along the run's points), each hop point stepped onto (NpcWalk.setOnto, facing the way it goes) after the time a
+-- stroll takes there (C.WalkSpeed); true at its end, else false and why as go's (a walk that failed, or "Halted" once
+-- keep() says no)
+function Food.followRoute(r, points, hops, keep)
+	local run = {}
+	local function walkRun()
+		if #run == 0 then
+			return true, nil
+		end
+		local goal = run[#run]
+		local ok, why = go(r, goal, C.SpotReach, nil, keep, nil, if #run > 1 then table.clone(run) else nil)
+		table.clear(run)
+		return ok, why
+	end
+	for i, p in points do
+		if hops[i] then
+			local ok, why = walkRun()
+			if not ok then
+				return false, why
+			end
+			local npc = r.npc
+			local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
+			local d = (flat(p) - flat(feet)).Magnitude
+			task.wait(d / C.WalkSpeed)
+			if keep and not keep() then
+				return false, "Halted"
+			end
+			NpcWalk.setOnto(npc, p, if d > 1e-3 then facing(feet, p).Rotation else nil)
+		else
+			table.insert(run, p)
+		end
+	end
+	return walkRun()
+end
+
 local function walkWant(r, want)
 	local ok, why = false, nil
 	local keep = if want.halt then function()
-		return r.want == want
+		return r.want == (want.parent or want)
 	end else nil
 	local opts = walkOpts(want)
-	for k = 1, math.min(#want.points, C.TargetTries) do
-		ok, why = go(r, want.points[k], want.reach, want.to, keep, opts)
+	local path = want.path
+	if path and want.hops and next(want.hops) then
+		-- a route with scripted steps is followed first; the walk goes on from its end to the first point
+		ok, why = Food.followRoute(r, path, want.hops, keep)
+		path = nil
+	end
+	for k = 1, if why == "Halted" then 0 else math.min(#want.points, C.TargetTries) do
+		ok, why = go(r, want.points[k], want.reach, want.to, keep, opts, if k == 1 then path else nil)
 		if ok or why == "Halted" then
 			break
 		end
@@ -1172,12 +1249,102 @@ end
 -- a want: { kind = "Walk" (walkWant), "Seat" ({ seat, force, to }), "Club" or "Stand" (stay where it is: a guest
 -- with no spot in its lift, or aboard as the doors close), epoch (the party's walk it belongs to) }; the walker sets
 -- done, ok and at (when it ended) on it
+-- A Ride want (a ride-along server, Staff's Riding, and its way home): { from, to (Kit.Lifts floor keys), ticket (the
+-- tray's Kitchen ticket id going up with a tray; nil going up for a bill and going home), landing (first the walk to the
+-- landing on from: going up for a bill), home (going home: first the walk to the landing on from, last the walk to its
+-- post) }. Food.ride is the one riding step: a rider ticket on the service car (Lifts.depart with
+-- Kit.Lifts.Service.Bank, one spot), the walk aboard, the tray let onto the car (Food.rideLoad; kitchenStep loads it
+-- during the boarding hold), the doors closed, the ride, the step out at the exits. With no ticket (a floor not live, no
+-- spot, a timeout, a boarding walk the hold ran out on) or no landing, the rider is set onto the landing on to and
+-- the tray rides alone. True when r stands on to (going home: at its post)
+function Food.ride(r, want)
+	local from, to = want.from, want.to
+	local function keep()
+		return alive and r.want == want and r.npc.model.Parent ~= nil
+	end
+	if (want.home or want.landing) and from then
+		local landing = Food.landing(from)
+		local path, hops = FoodBus.route(from, r.npc, r.npc.root.Position, landing)
+		walkWant(r, { kind = "Walk", points = { landing }, reach = C.SpotReach, reset = true, what = "Landing",
+			halt = true, parent = want, path = path, hops = hops })
+	end
+	if not keep() then
+		return false
+	end
+	local ticket, rode = nil, false
+	if from and from ~= to and Food.SERVICE[from] and Food.SERVICE[to] then
+		local ok, res = pcall(Lifts.depart, from, 1, C.LiftWait, to, Kit.Lifts.Service.Bank)
+		if not ok then
+			warn("Life: " .. tostring(r.name) .. " could not call the service lift: " .. tostring(res))
+		end
+		ticket = if ok then res else nil
+	end
+	if ticket and (#ticket.spots == 0 or not keep()) then
+		pcall(ticket.release)
+		ticket = nil
+	end
+	if ticket then
+		local spot = ticket.spots[1]
+		go(r, snap(spot.Position), C.SpotReach, nil, function()
+			return keep() and ticket.holding()
+		end)
+		if ticket.aboard(r.npc.root.Position) then
+			-- aboard: the tray goes on during the hold, then the doors close on both
+			if want.ticket and Food.toLoad[want.ticket] then
+				Food.rideLoad[want.ticket] = true
+			end
+			-- toLoad clears once it is on, or once the ride timer arrived it without the car
+			while keep() and ticket.holding() and want.ticket and Food.toLoad[want.ticket] do
+				task.wait(C.Tick)
+			end
+			pcall(ticket.close)
+			local ok, landed = pcall(ticket.landed, C.LiftWait)
+			rode = ok and landed == true
+			local exit = rode and ticket.exits[1]
+			if exit then
+				local feet = snap(exit.Position)
+				go(r, feet, C.SpotReach, nil, ticket.exiting)
+				if ticket.aboard(r.npc.root.Position) then
+					setOnto(r, feet, exit.Position + exit.LookVector, "still in the service car as it stopped waiting",
+						"Exit")
+				end
+			end
+			pcall(ticket.out)
+		else
+			pcall(ticket.release)
+		end
+	end
+	if want.ticket and Food.toLoad[want.ticket] then
+		Food.rideLoad[want.ticket] = true -- not loaded yet: it rides without its server
+	end
+	if not rode then
+		-- the fallback only (no rider ticket, or no landing at to): set onto the landing's pickup in front of the service
+		-- door (ServiceLift.stand), never inside the car, which lands shut and opens after the riders it carries are
+		-- moved (Kit.Lifts.SettleHold); the rider waits there in Riding till the car's Arrived (or the ride timer)
+		local landing = Food.landing(to)
+		if not landing then
+			warn("Life: " .. tostring(r.name) .. " has no landing on " .. tostring(to))
+			return false
+		end
+		if not setOnto(r, landing, nil, "no ride on the service lift", "Ride") then
+			return false
+		end
+	end
+	if want.home then
+		return walkWant(r, { kind = "Walk", points = { r.post.at }, reach = C.SpotReach, reset = true, face = r.post.face,
+			what = "Post", halt = true, parent = want })
+	end
+	return true
+end
+
 local function runWant(r, want)
 	if r.npc.humanoid.SeatPart or r.seat then
 		standUp(r)
 	end
 	if want.kind == "Walk" then
 		return walkWant(r, want)
+	elseif want.kind == "Ride" then
+		return Food.ride(r, want)
 	elseif want.kind == "Seat" then
 		return takeSeat(r, want.seat, want.force, want.to, walkOpts(want))
 	elseif want.kind == "Club" then
@@ -1423,10 +1590,22 @@ local function newParty(a, now, event)
 	return p
 end
 
--- the floor a seat group's food rides the service lift to (Kitchen's floor: nil on the main floor)
+-- the service lift's floors (Kit.Lifts.Service.Floors) that Kit.Lifts.Floors knows, by key
+Food.SERVICE = {}
+for _, key in Kit.Lifts.Service.Floors do
+	Food.SERVICE[key] = FLOORS[key]
+end
+-- the floor a seat group's food rides the service lift to, the service floor nearest its height (Kitchen's floor: nil
+-- on the main floor, the kitchen's)
 function Food.foodFloor(g)
 	local _, _, z = planOf(g.centre)
-	return if math.abs(z - FLOORS[LOWER].z) < math.abs(z - FLOORS[MAIN].z) then LOWER else nil
+	local key = HouseRules.floorAt(z, Food.SERVICE)
+	return if key ~= MAIN then key else nil
+end
+-- the Kit.Lifts floor nearest a world point's height
+function Food.floorAt(p)
+	local _, _, z = planOf(p)
+	return HouseRules.floorAt(z, FLOORS)
 end
 
 -- a seated party's order (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf), its tablet's place
@@ -1669,8 +1848,8 @@ local function arrive(p)
 	end
 	if ticket and ticket.ready then
 		-- the doors open once every guest has entered (or failed), so nobody appears in an open car; Lifts opens the
-		-- car anyway at its own cap, and LiftWait bounds the wait here
-		local deadline = os.clock() + C.LiftWait
+		-- car anyway at its own cap, and ArriveEntryWait bounds the wait here
+		local deadline = os.clock() + C.ArriveEntryWait
 		local waiting = true
 		while waiting and alive and os.clock() < deadline do
 			waiting = false
@@ -1814,6 +1993,25 @@ local function seek(p, view, now)
 end
 
 local function toSeatsStep(p, now)
+	-- the table taken on the way (a player sat on one of its seats, or a player hold or booking claimed one): the party
+	-- picks again (Seek, no try spent; NoSeats there moves it on), never failing or being set onto a taken seat
+	if p.group then
+		local mine, seats = {}, {}
+		for _, m in p.members do
+			if m.npc then
+				mine[m.npc.humanoid] = true
+			end
+		end
+		for _, s in p.group.seats do
+			table.insert(seats, { occupant = s.Occupant, owner = Claims.owner(s) })
+		end
+		if Seating.taken(seats, p, function(h)
+			return mine[h] == true
+		end) then
+			Machine.handle(p, "Taken", now, C, rng)
+			return
+		end
+	end
 	local v = verdict(p, now, C.RegroupWait)
 	if not v then
 		return
@@ -2277,8 +2475,19 @@ end
 -- a server's walk for its state's goal; every one halts (walkWant's halt) once a newer want replaces it, which happens
 -- only when the server's state changes, so a server turning for a bill (Staff's preemption) leaves its walk at once
 local function serverWant(s, goal)
+	local postFloor = POSTS[s.entry.post].floor
 	if goal == "Pickup" then
 		return { kind = "Walk", points = { s.pickup }, reach = C.SpotReach, what = "Pickup", halt = true }
+	elseif goal == "Ride" then
+		-- up from the kitchen's floor: with a ride-along tray (s.m.ride its ticket) from the lift, where it loaded, to the
+		-- tray's floor; for a ride-along Bill (no ticket) by the landing, to the bill's floor (job.ride)
+		local t = s.m.ride and Kitchen.get(Food.kitchen, s.m.ride)
+		local to = if s.m.ride then t and t.floor else s.m.job and s.m.job.ride
+		return { kind = "Ride", from = MAIN, to = to or Food.floorAt(s.npc.root.Position), ticket = s.m.ride,
+			landing = s.m.ride == nil }
+	elseif goal == "Post" and s.m.away and Food.floorAt(s.npc.root.Position) ~= postFloor then
+		-- home from the floor it rode to
+		return { kind = "Ride", from = Food.floorAt(s.npc.root.Position), to = postFloor, home = true }
 	elseif goal == "Post" then
 		return { kind = "Walk", points = { s.post.at }, reach = C.SpotReach, reset = true, face = s.post.face,
 			what = "Post", halt = true }
@@ -2288,7 +2497,9 @@ local function serverWant(s, goal)
 	-- the table, the job's party's or the visited one: behind its seats (ServeGap past each back edge, where a body
 	-- fits: NpcWalk.floorBy and clear), by turns with the seats' own approaches (a wall-backed booth or bench has no
 	-- floor behind), each kind nearest first; those with room for the walk's path agent (a 2 * AgentRadius box clear, so
-	-- the walk on from there finds a path) before those with room for a body alone
+	-- the walk on from there finds a path) before those with room for a body alone. Every point is on the diners' own
+	-- level: none more than StandStep below the highest of the seat's approaches (behind a raised platform's seats, the
+	-- jeongja's maru, the floor below its railing is not a place to serve from)
 	local job = s.m.job
 	local group = job and Food.jobGroup(job)
 	local behind, beside = {}, {}
@@ -2296,12 +2507,22 @@ local function serverWant(s, goal)
 		for _, seat in group.seats do
 			local back = flat(seat.CFrame.LookVector)
 			if back.Magnitude > 1e-3 and seat.Parent then
+				local near = NpcWalk.approaches(seat, cfg)
+				local level = -math.huge
+				for _, a in near do
+					level = math.max(level, a.Y)
+				end
+				local function onLevel(p)
+					return p.Y >= level - C.StandStep
+				end
 				local p = NpcWalk.floorBy(seat, -back.Unit * (seat.Size.Z / 2 + C.ServeGap), cfg)
-				if p and NpcWalk.clear(p, cfg) then
+				if p and onLevel(p) and NpcWalk.clear(p, cfg) then
 					table.insert(behind, p)
 				end
-				for _, a in NpcWalk.approaches(seat, cfg) do
-					table.insert(beside, a)
+				for _, a in near do
+					if onLevel(a) then
+						table.insert(beside, a)
+					end
 				end
 			end
 		end
@@ -2326,8 +2547,16 @@ local function serverWant(s, goal)
 	for _, p in HouseRules.interleave(behindTight, besideTight) do
 		table.insert(points, p)
 	end
+	-- on a floor with a route (FoodBus.setRoute) the walk follows it; off its post's floor (a rider) a walk that gives
+	-- up is set onto its first point, so a ridden tray is always served
+	local here = Food.floorAt(s.npc.root.Position)
+	local path, hops = nil, nil
+	if points[1] then
+		path, hops = FoodBus.route(here, s.npc, s.npc.root.Position, points[1])
+	end
 	return { kind = "Walk", points = points, reach = C.SitReach, to = group and group.venue,
-		face = group and group.centre, what = "Table", halt = true }
+		face = group and group.centre, what = "Table", halt = true, reset = here ~= postFloor or nil,
+		path = path, hops = hops }
 end
 
 -- the animation over a server's walk or stand: the tray from the pickup to the table, the tablet while acting
@@ -2394,7 +2623,7 @@ local function serverStep(s, now)
 		end
 		-- at the pickup (waiting there for the car, or leaving it with the trays): a tray on the car's rack is asked off,
 		-- and the unload plays as the server leaves with a lower-floor tray
-		if (s.prevState == "ToPickup" or s.prevState == "AtPickup") and Food.liftCar() then
+		if (s.prevState == "ToPickup" or s.prevState == "AtPickup" or s.prevState == "Riding") and Food.liftCar() then
 			for _, j in s.m.carry do
 				local t = j.ticket and Kitchen.get(Food.kitchen, j.ticket)
 				if t and t.lift and s.m.state == "ToTable" then
@@ -2430,8 +2659,10 @@ local function serverStep(s, now)
 		s.onceKey = key
 		overlay(s.npc, anim)
 	end
-	-- a tray in hand (the CarryTray walk): right of way among the walkers
-	s.npc.model:SetAttribute(C.CarryAttribute, if anim == "CarryTray" then true else nil)
+	-- a tray in hand, from the job (a Carry walked to its table, a tray walked to the lift), whatever the animation (the
+	-- unload's plays as it leaves the pickup): right of way among the walkers
+	local carrying = (s.m.state == "ToTable" and #s.m.carry > 0) or (s.m.state == "ToLift" and s.m.job ~= nil)
+	s.npc.model:SetAttribute(C.CarryAttribute, if carrying then true else nil)
 	-- a server acting at a table, a cook at the line, the pass at its counter: a standing obstacle to the walkers
 	s.npc.model:SetAttribute(C.BusyAttribute, if Staff.acting(s.m) ~= nil then true else nil)
 end
@@ -2586,9 +2817,9 @@ local function hostStep(now)
 			overlay(host.npc, nil)
 		end
 	end
-	-- a greeting begins: the bow, and the line over the host on every client
+	-- a greeting begins: the bow, and the line over the host on every client (not while it leads a party away)
 	local current = host.m.current
-	if current and current ~= host.greeting and host.npc then
+	if current and current ~= host.greeting and host.npc and not host.leading then
 		overlay(host.npc, "Bow")
 		local head = host.npc.model:FindFirstChild("Head")
 		if head then
@@ -2597,6 +2828,48 @@ local function hostStep(now)
 	end
 	host.greeting = current
 end
+
+-- the host's lead (brief 29, HostDesk): asked to lead a party or an invitee to a seat on its floor, the host walks to
+-- the seat's approach and stands there LeadPause, then walks back to its post (set onto it when no walk gets there),
+-- facing the greeting spot again, one lead at a time; no host, or one already leading, sends instead (false). A host
+-- desk that fails to load is warned about and the house runs on without the lead
+xpcall(function()
+	require(DalbitNpcs:WaitForChild("HostDesk")).setLeader(function(seat)
+		local npc = host.npc
+		if not npc or host.leading or not npc.model.Parent then
+			return false
+		end
+		host.leading = true
+		task.spawn(function()
+			local r = { name = "Host", npc = npc }
+			local fine, err = pcall(function()
+				hold(npc, false)
+				local points = SeatGroups.approaches(seat, cfg, NpcWalk.approaches)
+				for k = 1, math.min(#points, C.TargetTries) do
+					if go(r, points[k], C.SitReach) then
+						break
+					end
+				end
+				task.wait(Kit.Party.LeadPause)
+				if not go(r, hostPost.at, C.SpotReach) then
+					setOnto(r, hostPost.at, hostPost.face, "no walk back", "Post")
+				end
+				face(r, hostPost.face)
+			end)
+			if not fine then
+				warn("Life: the host's lead: " .. tostring(err))
+			end
+			if npc.model.Parent then
+				hold(npc, true)
+				animate(npc)
+			end
+			host.leading = false
+		end)
+		return true
+	end)
+end, function(err)
+	warn("Life: the host desk's lead: " .. tostring(err))
+end)
 
 -- ---------------------------------------------------------------- visits and walla
 -- the service areas some server covers: a player's visit is posted only there
@@ -2616,13 +2889,14 @@ function Food.seatGroup(seat, g)
 		key = if g then g.key else seat:GetFullName() }
 end
 
--- a player's order (FoodBus.order): the seat's table, its area and floor, and the place's bar lane (Food.barPlace) for
--- what its bar makes; nil when a ticket would have nobody to carry it (no server covers the table, and the bar does not
--- make it all)
-FoodBus.order = function(spec)
+-- where an order (or a CHECK) from a seat goes: its seat group (a one-seat one for a seat in none), service area,
+-- floor, whether its floor's trays ride with a server some server can be, and the bar place whose lane makes its drinks.
+-- A seat in no seat group (a lounger, a cart stool, the jeongja's cushions in the Sky Garden) is a one-seat table
+-- (Food.seatGroup) whose area is its place (specPlace): a roster entry covering that place serves it
+function Food.orderAt(seat, specPlace)
 	local g = nil
 	for _, group in groups do
-		if table.find(group.seats, spec.seat) then
+		if table.find(group.seats, seat) then
 			g = group
 			break
 		end
@@ -2631,15 +2905,30 @@ FoodBus.order = function(spec)
 	if g then
 		local _, y = planOf(g.centre)
 		area = HouseRules.area(g.zone, y, C)
+	elseif seat then
+		g = Food.seatGroup(seat, nil)
+		area = specPlace
 	end
-	local place = if spec.seat then Food.barPlace(spec.place) else nil
+	local floor = g and Food.foodFloor(g)
+	local rides = select(2, Kitchen.ride(Food.FOOD, floor)) and served[Food.FOOD.RideZone]
+	local place = if seat then Food.barPlace(specPlace) else nil
+	return g, area, floor, rides, place
+end
+
+-- a player's order (FoodBus.order): the seat's table, its area and floor, and the place's bar lane (Food.barPlace) for
+-- what its bar makes; nil when a ticket would have nobody to carry it (no server covers the table, the floor is not
+-- one a server rides to with the tray (Kitchen.ride) from an area some server covers (Kit.Food.Kitchen.RideZone), and
+-- the bar does not make it all)
+FoodBus.order = function(spec)
+	local g, area, floor, rides, place = Food.orderAt(spec.seat, spec.place)
 	for class in spec.items do
-		if not Kitchen.barMakes(Food.FOOD, place, class) and not (area and served[area]) then
+		if not Kitchen.barMakes(Food.FOOD, place, class) and not (area and served[area]) and not rides then
 			return nil
 		end
 	end
 	local tickets = Kitchen.order(Food.kitchen, { owner = spec.owner, key = spec.key,
-		zone = area or Kitchen.lane(Food.FOOD, place), floor = g and Food.foodFloor(g), items = spec.items,
+		zone = area or Kitchen.lane(Food.FOOD, place) or (rides and Food.FOOD.RideZone), floor = floor,
+		items = spec.items,
 		isPlayer = true, payload = spec.payload, place = place, seat = spec.seat }, os.clock())
 	for _, t in tickets do
 		Food.ticketGroup[t.id] = if t.lane == Food.FOOD.Zone then g else Food.seatGroup(spec.seat, g)
@@ -2647,25 +2936,55 @@ FoodBus.order = function(spec)
 	return tickets
 end
 
--- a player's CHECK (FoodBus.bill): a server brings it to the table, a Bill job above every other job (Kit.Npc.Priority.Bill:
--- a server walking to a lesser job or back to its post turns for it; its act presents the check); false where no server
--- covers the seat's table
-FoodBus.bill = function(seat)
-	for _, g in groups do
-		if table.find(g.seats, seat) then
-			local _, y = planOf(g.centre)
-			local area = HouseRules.area(g.zone, y, C)
-			if not served[area] then
-				return false
+-- a player's ticket going to another table (FoodBus.move, brief 22 item 38): `classes` of it split off first (all of it
+-- when nil), then re-keyed to the seat's table as an order there would be (Food.orderAt), its Carry's walk to that
+-- table; a server already walking the tray turns for the new table. The moved ticket, or nil when it stays (none of
+-- those classes, or a plated tray for another floor)
+FoodBus.move = function(t, classes, key, seat, specPlace)
+	local now = os.clock()
+	local moving = if classes then Kitchen.split(Food.kitchen, t, classes, now) else t
+	if not moving then
+		return nil
+	end
+	if moving ~= t then
+		Food.ticketGroup[moving.id] = Food.ticketGroup[t.id]
+	end
+	local g, area, floor, rides, place = Food.orderAt(seat, specPlace)
+	local zone = area or Kitchen.lane(Food.FOOD, place) or (rides and Food.FOOD.RideZone)
+	if not zone or not Kitchen.rekey(Food.kitchen, moving, { key = key, seat = seat, zone = zone, floor = floor,
+		place = place }, now) then
+		return nil
+	end
+	Food.ticketGroup[moving.id] = if moving.lane == Food.FOOD.Zone then g else Food.seatGroup(seat, g)
+	local job = moving.job
+	if job and job.kind == "Carry" then
+		for _, s in servers do
+			if s.m.state == "ToTable" and table.find(s.m.carry, job) then
+				s.since = nil -- its walk is planned again, to the new table
 			end
-			local key = "Bill:" .. g.key
-			visitGroup[key] = g
-			Service.drop(q, key)
-			Service.post(q, "Bill", key, area, os.clock(), { priority = C.Priority.Bill })
-			return true
 		end
 	end
-	return false
+	return moving
+end
+
+-- a player's CHECK (FoodBus.bill): a server brings it to the seat's table (Food.orderAt, by the seat's place from
+-- FoodBus.placeOf), a Bill job above every other job (Kit.Npc.Priority.Bill: a server walking to a lesser job or back to
+-- its post turns for it; its act presents the check). Posted in the table's area where a server covers it; else, on a
+-- ride-along floor (Kitchen.ride) whose ride-along area some server covers, in Kit.Food.Kitchen.RideZone with the floor
+-- to ride to (job.ride: its taker rides the service car up first, Staff's Riding). False where nobody can bring it
+FoodBus.bill = function(seat)
+	local specPlace = if FoodBus.placeOf then select(2, FoodBus.placeOf(seat)) else nil
+	local g, area, floor, rides = Food.orderAt(seat, specPlace)
+	local zone = if area and served[area] then area elseif rides then Food.FOOD.RideZone else nil
+	if not g or not zone then
+		return false
+	end
+	local key = "Bill:" .. g.key
+	visitGroup[key] = g
+	Service.drop(q, key)
+	Service.post(q, "Bill", key, zone, os.clock(), { priority = C.Priority.Bill,
+		ride = if zone ~= area then floor else nil })
+	return true
 end
 
 -- the kitchen's pass: delivered trays to the food runtime (a party record does not cross the event), an order's last
@@ -2715,13 +3034,16 @@ function Food.kitchenStep(now)
 		for id, floor in table.clone(Food.toLoad) do
 			local t = Kitchen.get(Food.kitchen, id)
 			if not t or t.stage ~= "ride" then
-				Food.toLoad[id] = nil
+				Food.toLoad[id], Food.rideLoad[id] = nil, nil
+			elseif t.rider ~= nil and not Food.rideLoad[id] then
+				-- a ride-along tray waits for its rider's car (Food.ride), so both ride in it
+				continue
 			else
 				local tray = Food.trays[id] or (FoodBus.trayFor and FoodBus.trayFor(id))
 				Food.trays[id] = tray
 				local ok, on = pcall(lift.load, MAIN, floor, tray, tostring(id))
 				if ok and on then
-					Food.toLoad[id], Food.trays[id] = nil, nil
+					Food.toLoad[id], Food.trays[id], Food.rideLoad[id] = nil, nil, nil
 					Food.aboard[id] = true
 					Kitchen.boarded(Food.kitchen, id, now)
 				end
@@ -2787,7 +3109,7 @@ end
 StaffBus.clockIn = function(taker, role)
 	local free = {}
 	for _, r in servers do
-		if r.m and r.npc and not r.retired then
+		if r.m and r.npc and not r.retired and not r.m.away then
 			table.insert(free, r)
 		end
 	end

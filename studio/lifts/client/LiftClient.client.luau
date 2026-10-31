@@ -15,18 +15,20 @@
 -- floors' numbers: G counts as GroundN and shows G; LiftGui.floor puts the display's FloorUnit after a numeral), its
 -- direction arrow (LiftGui's triangle: gliding the way the car goes and fading in and out while it rides, LiftGui.glide
 -- on the shared clock; still and full otherwise, or while the player has reduce motion on), and the Korean and English
--- names of that floor (the destination's during a ride) on one line below. A landing display (LiftFloor) whose car is
--- the one assigned to a hall call at its floor (its Halls, read in ReplicatedStorage.DalbitLifts' Halls) pulses its
--- car's number while the car comes (LiftGui.pulse; steady with reduce motion on). While its car's doors are in a
--- Kit.Lifts.InvertStates state (opening or open, waiting for passengers), a landing display whose car stands at its
--- floor, and the car's own, fade over Kit.Display.InvertFade (on the clock) to the inverted look: the Field solid
--- InvertField, the words, the rule and the arrow InvertInk; back to black glass and Led as the doors start to close.
+-- names of that floor (the destination's during a ride) after it on the same baseline (one row, laid out by
+-- LiftBuild). A landing display (LiftFloor) whose car is the one assigned to a hall call at its floor (its Halls, read
+-- in ReplicatedStorage.DalbitLifts' Halls) pulses its car's number while the car comes (LiftGui.pulse; steady with
+-- reduce motion on). While its car's doors are in a Kit.Lifts.InvertStates state (opening or open, waiting for
+-- passengers), a landing display whose car stands at its floor, and the car's own, fade over Kit.Display.InvertFade
+-- (on the clock) to the inverted look: the Field solid InvertField, the words, the rule and the arrow InvertInk; back
+-- to black glass and Led as the doors start to close.
 -- The arrow fades and the number pulses by colour, toward the screen's field (its part's colour, or InvertField), as
 -- the arrow's frames overlap. The displays are SurfaceGuis, not screen UI: their own font and colours, their lines
 -- marked "3D display" for the screen-text check (studio/gates/tests/screen_text_test.py).
 -- Call LEDs. Every LED window tagged Config's CallLedTag (over each call panel's buttons) shows, for each of its rows
 -- (a way, its Hall the Halls attribute of that way's call there), while that call is lit: its arrow, and the assigned
--- car's number (that car state's Number) once one is assigned; dark while it is not lit. Both ways show when both are
+-- car's number (that car state's Number) once one is assigned, the two centred across for that number (the row's
+-- LiftGui.ledAt places); dark while it is not lit. Both ways show when both are
 -- lit; the server clears a call as its car opens there.
 -- Held strips. Every member tagged HeldTag (round each landing door and each car's) pulses from HeldOff to HeldLit
 -- and back every HeldPulse seconds (a cosine, on the shared clock, so every strip of a car throbs together) while its
@@ -57,6 +59,12 @@
 -- after the camera's update, laid on its fresh CFrame each frame, and taken back off just before the next update, so
 -- the camera's own control and zoom never see it and it never accumulates. Unbound, with the offset taken off, as soon
 -- as the ride ends, the player leaves the car (the HUD hides), or the character dies or respawns.
+-- Loading (brief 26 item 12). While the player's car (PlayerAttribute's, else the car of the ride last seen) carries a
+-- Ride number (the server's arrival wait: from the ride's start until the destination is ready), the client watches
+-- its destination (RideTo while riding, Floor once landed Loading, as first seen for that ride): once one of the car's landing leaves
+-- at that floor (LeafTag, LiftFloor) has been present for LoadQuiet seconds, and at most LoadQuietMost instances have
+-- arrived under Workspace in the last LoadQuiet, it fires LiftRequest (car, "Loaded", ride) once for that ride. The leaf says the destination's stream has reached this client; the quiet says it has
+-- ended. The server keeps the doors shut till then (Kit.Lifts.ArrivalLoadMax at most), the HUD reading LOADING.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitLifts.LiftClient. Mirror of studio/lifts/client/LiftClient.client.luau
 -- in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -75,7 +83,7 @@ local function cfg(name: string): any
 end
 
 -- LiftRequest's actions and the door states, shared with Lifts
-local ACTION_FLOOR, ACTION_OPEN, ACTION_CLOSE = "Floor", "Open", "Close"
+local ACTION_FLOOR, ACTION_OPEN, ACTION_CLOSE, ACTION_LOADED = "Floor", "Open", "Close", "Loaded"
 
 local FLOORS = string.split(cfg("Floors"), ",") -- lowest first
 local NUMBER, LABEL = {}, {} -- floor key -> its counter number; number -> the key shown for it
@@ -180,7 +188,8 @@ if LED_TAG then
 end
 
 -- the lit hall calls (ReplicatedStorage.DalbitLifts' Halls: per bank, floor and way, the assigned car's name, "" before
--- one is assigned, absent while not lit), or nil while the server publishes none
+-- one is assigned; the car stays named while it stands open for the call, until its doors begin to close; absent
+-- otherwise), or nil while the server publishes none
 local function halls(): Instance?
 	return if HALLS then folder:FindFirstChild(HALLS) else nil
 end
@@ -266,8 +275,8 @@ local function invertOf(plate: BasePart, s: Instance): boolean
 	return INVERT_STATES[s:GetAttribute("DoorState")] == true
 end
 
--- whether landing display plate's car (state s) is the one assigned to a hall call at its floor: one of its Halls
--- names that car
+-- whether landing display plate's car (state s) is the one assigned to a hall call at its floor, or standing open for
+-- one it served there: one of its Halls names that car
 local function coming(plate: BasePart, s: Instance, lit: Instance?): boolean
 	local list = plate:GetAttribute("Halls")
 	if not (lit and list) then
@@ -358,7 +367,7 @@ local function boards(t: number, still: boolean)
 			setText(rec.number, figure)
 			setText(rec.unit, unit)
 			local ko, en = names(floor)
-			setText(rec.name, if floor then ko .. " " .. en else "")
+			setText(rec.name, if floor then LiftGui.names(ko, en) else "")
 			-- the arrow: the car's way, gliding and fading while it rides
 			local dir = s:GetAttribute("Dir") or 0
 			local offset, glow = LiftGui.glide(t, dir, s:GetAttribute("Riding") == true and not still, PERIOD, GLIDE)
@@ -385,9 +394,18 @@ local function lamps()
 			local hall = row:GetAttribute("Hall")
 			if hall then
 				local car = if lit then lit:GetAttribute(hall) else nil
-				set(row:FindFirstChild("Arrow"), "Visible", car ~= nil)
+				local arrow, number = row:FindFirstChild("Arrow"), row:FindFirstChild("Number")
+				set(arrow, "Visible", car ~= nil)
 				local s = if car and car ~= "" then cars:FindFirstChild(car) else nil
-				setText(row:FindFirstChild("Number"), if s then s:GetAttribute("Number") or "" else "")
+				local text = if s then s:GetAttribute("Number") or "" else ""
+				setText(number, text)
+				-- the line's content centred across for that number (LiftBuild's places, LiftGui.ledAt)
+				local arrowAt, numberAt = LiftGui.ledAt(text)
+				local a, n = row:GetAttribute(arrowAt), row:GetAttribute(numberAt)
+				if a and n then
+					set(arrow, "Position", UDim2.fromScale(a.X, a.Y))
+					set(number, "Position", UDim2.fromScale(n.X, n.Y))
+				end
 			end
 		end
 	end
@@ -797,6 +815,70 @@ local function hud(t: number, still: boolean)
 	end
 end
 
+-- ---------------------------------------------------------------- the arrival's load
+local QUIET, QUIET_MOST = cfg("LoadQuiet"), cfg("LoadQuietMost")
+local added = 0 -- instances arrived under Workspace since the last frame
+workspace.DescendantAdded:Connect(function()
+	added += 1
+end)
+local recent = {} -- { t, n } a frame: the instances that arrived by each frame within the last QUIET
+local ride = nil -- the ride watched: { car, id, to, since (when its destination's landing was first present), sent }
+
+-- whether one of car's landing leaves at floor is present (streamed in)
+local function landed(car: string, floor: string): boolean
+	for leaf in leaves do
+		if leaf.Parent and leaf:GetAttribute("LiftCar") == car and leaf:GetAttribute("LiftFloor") == floor then
+			return true
+		end
+	end
+	return false
+end
+
+-- each frame: the arrivals counted; the player's ride's destination reported Loaded once it holds
+local function load(t: number)
+	table.insert(recent, { t, added })
+	added = 0
+	while recent[1][1] <= t - QUIET do
+		table.remove(recent, 1)
+	end
+	local name = player:GetAttribute(cfg("PlayerAttribute")) or (ride and ride.car)
+	local s = name and cars:FindFirstChild(name)
+	local id = s and s:GetAttribute("Ride")
+	if not id then
+		ride = nil
+		return
+	end
+	if not ride or ride.car ~= name or ride.id ~= id then
+		-- the destination: RideTo while riding, Floor once landed loading; neither yet: not this frame
+		local to = if s:GetAttribute("Riding") then s:GetAttribute("RideTo")
+			elseif s:GetAttribute("Loading") then s:GetAttribute("Floor")
+			else nil
+		if not to then
+			return
+		end
+		ride = { car = name, id = id, to = to, since = nil, sent = false }
+	end
+	if ride.sent then
+		return
+	end
+	if not landed(name, ride.to) then
+		ride.since = nil
+		return
+	end
+	ride.since = ride.since or t
+	if t - ride.since < QUIET then
+		return -- the window wholly after the landing streamed in: it may come in the stream's first batch
+	end
+	local n = 0
+	for _, entry in recent do
+		n += entry[2]
+	end
+	if n <= QUIET_MOST then
+		ride.sent = true
+		request:FireServer(name, ACTION_LOADED, id)
+	end
+end
+
 RunService.RenderStepped:Connect(function()
 	local t = workspace:GetServerTimeNow()
 	local still = calm()
@@ -805,4 +887,5 @@ RunService.RenderStepped:Connect(function()
 	lamps()
 	held(t)
 	hud(t, still)
+	load(t)
 end)

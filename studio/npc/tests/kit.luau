@@ -545,7 +545,8 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 	local shared = {
 		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "AgentHeight", "CrowdFolder", "VipLookAttribute", "WalkSpeed", "MovingSpeed",
 		"WalkStride", "RunStride", "StrideHipHeight", "RunSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
-		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
+		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "SlidingAttribute", "FloorProbe",
+		"SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "MoveChange", "DanceSpeed",
 		"WalkBackReach", "DriftTimeout", "SettleTime", "Event", "EventDancers", "EventGap", "EventItinerary",
 		"VipEventDancers",
@@ -591,6 +592,8 @@ test("SeatPrompts' bench cfg (SeatPrompt.benchCfg(Kit.Npc)) carries every field 
 	} do
 		eq(type(cfg[name]), "number", "the bench cfg's " .. name)
 	end
+	-- NpcWalk.slide marks the body with SlidingAttribute (the food's Setting claims no seat for a sliding diner)
+	eq(type(cfg.SlidingAttribute), "string", "the bench cfg's SlidingAttribute")
 	eq(type(cfg.FloorExclude), "table", "the bench cfg's FloorExclude (NpcWalk's raycasts and box checks)")
 	eq(N.FloorExclude, nil, "benchCfg leaves Kit.Npc without a FloorExclude")
 end)
@@ -675,8 +678,9 @@ test("party spacing is the lifts' spot spacing", function()
 end)
 
 -- ---------------------------------------------------------------- timings
-test("Kit.Npc.ArriveLimit == LiftWait + WalkPatience; JobCooldown > 0; ThinFloor <= Cap", function()
-	eq(N.ArriveLimit, N.LiftWait + N.WalkPatience, "ArriveLimit")
+test("Kit.Npc.ArriveLimit == LiftWait + ArriveEntryWait + SettleHold + WalkPatience; JobCooldown > 0; ThinFloor <= Cap", function()
+	assert(N.ArriveEntryWait > 0, "ArriveEntryWait")
+	eq(N.ArriveLimit, N.LiftWait + N.ArriveEntryWait + L.SettleHold + N.WalkPatience, "ArriveLimit")
 	truthy(N.JobCooldown > 0, "JobCooldown is " .. tostring(N.JobCooldown))
 	truthy(N.ThinFloor <= N.Cap, string.format("ThinFloor %s exceeds Cap %s", tostring(N.ThinFloor), tostring(N.Cap)))
 end)
@@ -976,6 +980,65 @@ test("the B2B booth: Hina and a B2B look per other DJ, its moves loaded, every b
 	end
 	truthy(B.EarlyChance > 0 and B.EarlyChance < 1, "the early chance")
 	truthy(B.EarlyWindow[1] > 0 and B.EarlyWindow[1] < B.EarlyWindow[2], "the early window")
+end)
+
+test("the tablet places' seat prompts, titles and tops; the cart's bar makes everything (brief 23 answer 11)", function()
+	local T, V, Bar = Kit.Food.Table, Kit.Food.Menu, Kit.Food.Kitchen.Bar
+	truthy(T.SeatPromptTag ~= Kit.Seats.Name and T.SeatPromptTag ~= T.TabletPlaceTag, "the seat MENU prompt's own tag")
+	truthy(T.TabletPlaceTitleAttribute ~= T.TabletPlaceAttribute and T.TabletPlaceTabletAttribute ~= T.TabletPlaceKeyAttribute,
+		"the Attachment's attributes are distinct")
+	local plan = require("./.kitcheck/Plan")
+	truthy(T.SeatTop.Min > 0 and T.SeatTop.Min < plan.LOUNGE_TABLE_H, "the hall lounge's low table is a top")
+	truthy(T.SeatTop.Over > 0 and T.SeatTop.Over <= T.SeatTop.Reach and T.SeatTop.Step > 0 and T.SeatTop.Tol > 0,
+		"the top search's numbers")
+	truthy(Bar.All.Cart == true and Bar.Places.Cart == true, "the cart makes everything at its bar")
+	for place in Bar.All do
+		truthy(Bar.Places[place], place .. " is a bar place")
+	end
+	for _, place in string.split(V.Places, ",") do
+		truthy(type(V.PlaceNames[place]) == "string" and #V.PlaceNames[place] <= V.WhereNameMax, place .. "'s words")
+	end
+end)
+
+-- ---------------------------------------------------------------- the host desk (brief 29)
+test("Kit.Party: five private rooms (the north four and the soban room), the glow a Kit.Light fixture, the plate's names", function()
+	local P = Kit.Party
+	local Plan = require("./.kitcheck/Plan")
+	eq(#P.Rooms, #Plan.NORTH_ROOMS + 1, "the north rooms and the soban room")
+	local ids = {}
+	for _, room in P.Rooms do
+		truthy(not ids[room.id], "room id " .. room.id .. " is unique")
+		ids[room.id] = true
+		truthy(room.rect[1] < room.rect[3] and room.rect[2] < room.rect[4], room.id .. "'s rect is a rect")
+		truthy(string.match(room.screens, "^%a+Room%d+_Screens$") ~= nil, room.id .. " names a Build screens chunk")
+		eq(math.abs(room.out[1]) + math.abs(room.out[2]), 1, room.id .. "'s corridor is one plan axis away")
+		truthy(not string.find(room.name, "\u{00B7}"), room.id .. "'s name has no middle dot")
+	end
+	eq(P.Rooms[#P.Rooms].screens, "WestRoom" .. (Plan.WEST_PLATFORM_ROOM + 1) .. "_Screens", "the soban room is west room 2")
+	local light = Kit.Light[P.GlowLight]
+	truthy(light ~= nil, "GlowLight is a Kit.Light fixture")
+	eq(light.Shadows, false, "the glow casts no shadow (behind fabric)")
+	truthy(P.Plate.Tag ~= "" and P.Plate.RoomAttribute ~= "" and P.Plate.GuiName ~= "", "the plate's names")
+	eq(P.Plate.MinLine, 0.75 * Kit.Detail.SIGN_LINE, "the plate's minimum line (b29-plates-4)")
+	truthy(P.Plate.MinLine < P.Plate.Line, "the minimum is under the line")
+	truthy(P.DeskReach > 0 and P.Window > 0 and P.MinGroup >= 2, "the group's values")
+	truthy(P.LeadRise > 0 and P.LeadRise < Plan.Z_MAIN - Plan.Z_LOWER, "LeadRise is under a storey")
+	truthy(P.TableKey ~= "E", "TABLE FOR N keeps off the DESK prompt's default key")
+	-- the marker over the table top: its lower edge over the tablet's slab, its upper edge under the lowered hood
+	local tab = Kit.Food.Models.Tablet
+	local tabletH = tab.Foot.T + tab.D * math.sin(math.rad(tab.Tilt))
+	truthy(P.MarkerLift - P.MarkerHeight / 2 > tabletH, "the marker clears the tablet")
+	truthy(P.MarkerLift + P.MarkerHeight / 2 < Plan.HOOD_Z[1] - Kit.Detail.HOOD_DROP - (Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T),
+		"the marker stays under the lowered hood")
+	truthy(Kit.Light[P.Plate.WashLight] ~= nil and Kit.Light[P.Plate.WashLight].Shadows == false,
+		"the plate's washer is a Kit.Light fixture with no shadow")
+	truthy(P.Plate.WashOut > 0, "the washer stands out from the plate")
+	for _, text in { P.TableFormat, P.DeskAction, P.MarkerText, P.MarkerSeatText, P.JoinTitle, P.CancelText,
+		P.NoPlayersText, P.InviteFormat, P.InviteTable, P.JoinText, P.NotNowText, P.DeskTitle, P.FreeText, P.BookedText,
+		P.BookText, P.ReleaseText } do
+		local words = string.gsub(text, "%%%a", "") -- a format's slot (%d, %s) is not a word
+		eq(string.upper(words), words, "screen text in capitals: " .. text)
+	end
 end)
 
 -- ---------------------------------------------------------------- totals
