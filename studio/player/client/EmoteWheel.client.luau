@@ -6,7 +6,7 @@
 -- The glass and its edge are Glass and GlassEdge; a chip is a flush Button with a Ring; its English name
 -- is LabelFont in Led, LedDim while unlit; the slice the pointer is on, and the emote playing, are ringed in RingLit
 -- with their text at full Led. One group of at most MaxSlices slices shows at a time; the hub, which shows the group's
--- name and its place in the order (Font, the dot-matrix digits), steps to the next. A press or tap anywhere in a
+-- name and its place in the order (LabelFont), steps to the next. A press or tap anywhere in a
 -- slice's wedge (studio/player/Wheel.luau picks it by angle) plays that emote and closes the wheel; pressing the one
 -- playing stops it; a press outside the wheel, the button or the key again closes it. Hover lights a slice under the
 -- mouse. Gamepads reach the button and the hub through Roblox's GUI selection.
@@ -29,6 +29,7 @@ local folder = script.Parent
 local emotes = folder:WaitForChild("Emotes")
 local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
 local Wheel = require(folder:WaitForChild("Wheel"))
+local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
 
 local function cfg(name: string): any
 	return emotes:GetAttribute(name)
@@ -61,7 +62,6 @@ end
 -- ---------------------------------------------------------------- the look (Kit.Display)
 local LED, LED_DIM = look("Led"), look("LedDim")
 local LABEL_FONT = Font.new(look("LabelFont"), Enum.FontWeight[look("LabelFontWeight")])
-local DOT_FONT = Font.new(look("Font"), Enum.FontWeight[look("FontWeight")])
 local RING_WIDTH = look("RingWidth")
 local LABEL_PAD = cfg("LabelPad")
 
@@ -183,7 +183,7 @@ hub.disc.Name = "Hub"
 hub.disc.ZIndex = 3
 local hubPage = text(
 	hub.disc,
-	DOT_FONT,
+	LABEL_FONT,
 	hubTop + cfg("LabelShare") + cfg("HubPageGap"),
 	cfg("HubPageShare"),
 	cfg("HubPagePad"),
@@ -201,28 +201,31 @@ setName(button, cfg("ButtonLabel"))
 lit(button, false)
 button.disc.Parent = gui
 
--- the button's place among the right-edge discs: its position in Kit.Display.EdgeButtons among the discs this player has,
--- that many steps above the dance disc's spot (only the staff disc comes and goes: the Player attribute StaffAttribute, as the sky panel's), re-placed when that
--- changes and when the viewport does
-local EDGE = string.split(look("EdgeButtons"), ",")
+-- the button's place among the right-edge discs: EdgeSlot puts it at its position in Kit.Display.EdgeButtons among the
+-- discs this player has (only the staff disc comes and goes: the Player attribute StaffAttribute, as the sky panel's),
+-- on the screen under the topbar's inset at the HUD scale; re-placed when that changes and when the viewport does
+local EDGE = look("EdgeButtons")
 local STAFF = cfg("StaffAttribute")
+local SPACING = { ScreenMargin = cfg("ScreenMargin"), ButtonSize = cfg("ButtonSize"), ButtonGap = cfg("ButtonGap") }
 local function rescale()
 	local camera = workspace.CurrentCamera
 	local viewH = if camera then camera.ViewportSize.Y else cfg("ReferenceHeight")
 	local s = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
-	local size, step = cfg("ButtonSize") * s, (cfg("ButtonSize") + cfg("ButtonGap")) * s
-	local slot = Wheel.slot(EDGE, "Emote", { Staff = player:GetAttribute(STAFF) == true })
+	local slot = EdgeSlot.place(EDGE, "Emote", { Staff = player:GetAttribute(STAFF) == true }, gui.AbsoluteSize.Y, s, SPACING)
 	button.disc.Visible = slot ~= nil
-	button.disc.Size = UDim2.fromOffset(size, size)
-	button.disc.Position = UDim2.new(1, -cfg("ScreenMargin") * s, 0.5, -(slot or 0) * step)
+	if slot then
+		button.disc.Size = UDim2.fromOffset(slot.size, slot.size)
+		button.disc.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
+	end
 end
-rescale()
 player:GetAttributeChangedSignal(STAFF):Connect(rescale)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 end
 
 gui.Parent = player:WaitForChild("PlayerGui")
+rescale() -- the screen height is known once the gui is parented
 
 -- ---------------------------------------------------------------- playing
 local PRIORITY = Enum.AnimationPriority[cfg("Priority")]
