@@ -215,15 +215,20 @@ test("void: a root in a shaft with no cab at its level is in the void; in the ca
 	local s = Lifts.shaft(PLAN, DOORS[1], CFG) -- x 46.1 to 56.9, y 118 to 128
 	local reach = 12 -- the tests' own cab height
 	local carZ = 20 -- the car stands at the main floor
+	local levels, depth = { G = -2000, ["150"] = 0, ["151"] = 20, ["181"] = 692 }, 20 -- the tests' own
 	eq(Lifts.inShaft(s, { 50, 123 }), true, "the car's middle is in the shaft")
 	eq(Lifts.inShaft(s, { 56.5, 123 }), true, "on the car's sill, past the lobby wall")
 	eq(Lifts.inShaft(s, { 57.5, 123 }), false, "in the landing's doorway, inside the lobby wall")
 	eq(Lifts.inShaft(s, { 50, 129 }), false, "beside the shaft")
-	eq(Lifts.void(s, { 50, 123 }, 23.8, carZ, reach), false, "standing in the cab (root 3.8 over its floor)")
-	eq(Lifts.void(s, { 50, 123 }, 31, carZ, reach), false, "mid-jump in the cab, under its ceiling")
-	eq(Lifts.void(s, { 50, 123 }, 3.8, carZ, reach), true, "at the lower floor's level, the cab gone up to the main floor")
-	eq(Lifts.void(s, { 50, 123 }, 19, carZ, reach), true, "under the cab's floor: fell through")
-	eq(Lifts.void(s, { 64, 123 }, 3.8, carZ, reach), false, "in the lobby: never")
+	eq(Lifts.void(s, { 50, 123 }, 23.8, carZ, reach, levels, depth), false, "standing in the cab (root 3.8 over its floor)")
+	eq(Lifts.void(s, { 50, 123 }, 31, carZ, reach, levels, depth), false, "mid-jump in the cab, under its ceiling")
+	eq(Lifts.void(s, { 50, 123 }, 3.8, carZ, reach, levels, depth), true, "at the lower floor's level, the cab gone up to the main floor")
+	eq(Lifts.void(s, { 50, 123 }, 19, carZ, reach, levels, depth), true, "under the cab's floor: fell through")
+	eq(Lifts.void(s, { 64, 123 }, 3.8, carZ, reach, levels, depth), false, "in the lobby: never")
+	eq(Lifts.void(s, { 50, 123 }, 83.8, carZ, reach, levels, depth), false, "on a roof over the shaft between floors")
+	eq(Lifts.void(s, { 50, 123 }, 710, carZ, reach, levels, depth), false, "on the core's roof over the top floor")
+	eq(Lifts.void(s, { 50, 123 }, 680, carZ, reach, levels, depth), true, "under the top floor's landing, its cab gone")
+	eq(Lifts.void(s, { 50, 123 }, -2010, carZ, reach, levels, depth), true, "in the pit under the street's landing")
 end)
 
 test("nearest: the floor whose level is nearest the root's, the lower on a tie", function()

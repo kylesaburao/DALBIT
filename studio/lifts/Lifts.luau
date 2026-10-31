@@ -67,9 +67,10 @@
 -- (mid-jump; Lifts.aboard); an NPC whose root is in the Cab. Every Scan s: who is aboard each car (occupied; whether a
 -- player is: Dispatch.aboard; each player's LiftCar attribute; whether any NPC is) and who stands in each open or closing doorway, root outside the Cab (blocked); then the NPC
 -- tickets whose holds have ended are let go. A body in a doorway holds the doors DoorHoldMax s at most from entering
--- it (Lifts.doorHold), then no more until it has left the doorway and come back; the doors then close as their dwell
--- allows, and nobody is pushed. The void net, in the same Scan: a player whose root is in a shaft
--- (Lifts.void: in its footprint and not within its car's height over the car's floor) is set back in the cab that
+-- it (Lifts.doorHold: it counts till Dwell short of that, and the dwell it last restarted runs out at DoorHoldMax),
+-- then no more until it has left the doorway and come back; nobody is pushed. The void net, in the same Scan: a player whose root is in a shaft
+-- (Lifts.void: in its footprint at a landing, VoidDepth under a live floor to AboardReach over it, and not within
+-- AboardReach over its car's floor) is set back in the cab that
 -- carried them while it still stands at that floor (a lagging client's stale position after the ride's move), else in
 -- front of that shaft's door on the nearest live floor (Lifts.nearest).
 -- The buttons (LiftBuild's panels) are lit here, on the server, which replicates: the ring's finish
@@ -322,10 +323,20 @@ function Lifts.inShaft(s, p: { number }): boolean
 	return p[1] >= math.min(s.front, s.back) and p[1] <= math.max(s.front, s.back) and p[2] >= s.y0 and p[2] <= s.y1
 end
 
--- whether a root at plan point p, level z, is in shaft s's void: in its footprint and not within reach over the floor
--- of its car (at level carZ): under a cab that has gone, below its floor, or above it
-function Lifts.void(s, p: { number }, z: number, carZ: number, reach: number): boolean
-	return Lifts.inShaft(s, p) and not (z >= carZ and z <= carZ + reach)
+-- whether a root at plan point p, level z, is in shaft s's void: in its footprint, at a landing (from depth under a live
+-- floor's level, levels: key -> level, to reach over it), and not within reach over the floor of its car (at level
+-- carZ): where a cab has gone, or under its floor. Elsewhere up the column (a roof between floors) is not the shaft's
+function Lifts.void(s, p: { number }, z: number, carZ: number, reach: number, levels: { [string]: number },
+	depth: number): boolean
+	if not Lifts.inShaft(s, p) or (z >= carZ and z <= carZ + reach) then
+		return false
+	end
+	for _, level in levels do
+		if z >= level - depth and z <= level + reach then
+			return true
+		end
+	end
+	return false
 end
 
 -- the key of the floor nearest level z (levels: floor key -> its level), the lower on a tie
@@ -736,7 +747,7 @@ local function rescue(player: Player)
 	end
 	local p, z = planXY(root.Position), planZ(root.Position)
 	for _, car in cars do
-		if Lifts.void(car.shaft, p, z, L.Floors[car.at].z, L.AboardReach) then
+		if Lifts.void(car.shaft, p, z, L.Floors[car.at].z, L.AboardReach, levels, L.VoidDepth) then
 			local rec = carried[player]
 			if rec and rec.car.at == rec.floor then
 				local cf = rec.car.cab.CFrame * rec.offset
@@ -782,7 +793,8 @@ local function scan()
 			end
 		end
 		car.doorSince = car.doorSince or {}
-		if Lifts.doorHold(car.doorSince, present, now(), L.DoorHoldMax) then
+		-- each body counts till Dwell short of DoorHoldMax, so the doors' last dwell ends DoorHoldMax after it stepped in
+		if Lifts.doorHold(car.doorSince, present, now(), L.DoorHoldMax - L.Dwell) then
 			Dispatch.blocked(car.bank.d, car.name, now())
 		end
 	end
