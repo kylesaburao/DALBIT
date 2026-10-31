@@ -6908,7 +6908,7 @@ Kit.Lifts = {
 	CallTag = "LiftCall",       -- CollectionService tag on every landing call panel: each client turns its prompt off
 	                            -- while the player is in a car
 	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
-	PromptText = "Call lift",   -- the call panels' ProximityPrompts' action; each prompt's ObjectText names its way
+	PromptText = "CALL LIFT",   -- the call panels' ProximityPrompts' action; each prompt's ObjectText names its way
 	                            -- (Ways)
 	-- each way's call prompt's keys (Enum.KeyCode names; Ways' 1 up, -1 down): a key of its own, so both of a panel's
 	-- prompts show at once (a ProximityPrompt's default Exclusivity shows one prompt a key) and a press calls one way: E
@@ -7271,6 +7271,9 @@ end
 -- calls). Each call panel part carries LiftBank
 -- and LiftFloor; its LED window part (tagged CallLedTag) the same, for the clients.
 Kit.Lifts.Ways = { [1] = "Up", [-1] = "Down" }
+-- each way's word on its call prompt (the prompt's ObjectText), in capitals as every prompt's words (the user, brief 22
+-- item 39); Ways stays the key in names and attributes
+Kit.Lifts.WayWords = { [1] = "UP", [-1] = "DOWN" }
 Kit.Lifts.HallsName = "Halls"
 Kit.Lifts.CallLedTag = "LiftCallLed"
 -- the Halls attribute's name for bank's hall call at floor in way dir: the one maker of the format above. LiftBuild
@@ -8641,7 +8644,7 @@ Kit.Seats = {
 	-- the attribute of ReplicatedStorage.DalbitNpcs that SeatPrompts publishes Name in, for SeatClient (brief 28): a
 	-- seated player sees no sit prompt
 	ClientAttribute = "SitPromptName",
-	ActionText = "Sit",
+	ActionText = "SIT",
 	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
 	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
 	-- are reached from the aisle, while the next table's stay out of reach
@@ -8669,6 +8672,13 @@ Kit.Seats = {
 -- call is never offered and the lift call wins its key (E); a seat further off keeps its prompt, the nearer prompt
 -- taking E where the two reaches overlap
 Kit.Seats.CallClear = Kit.Lifts.CallDistance
+-- the swing doors' prompt (Walls.swing builds each with a ProximityPrompt and a clone of the DoorSwing template): its
+-- words, which ServerScriptService.DoorWords sets on every swing door at run start, so a built door shows them without
+-- a rebuild
+Kit.SwingDoors = {
+	ActionText = "OPEN",
+	ScriptName = "DoorSwing", -- the template's name (studio/build/Build/DoorSwing.server.luau), its clone's in each door
+}
 
 -- The STAFF panel's MUSIC, CROWD, EVENT and BANNER sections (phase 5q, brief 18 §1 item 3), published on SkySync's
 -- Panel with the rest: the music zones in order with their labels and the verbs (Kit.Sound.Staff), each track's
@@ -8874,9 +8884,15 @@ Kit.Food = {
 			MeatSet = { cook = 35, plate = 8 },     -- the cut and portioned raw meat for the table grill, with its
 			                                        -- side dishes: with the carry it lands in decision 13's 1 to 2 minutes
 		},
-		-- seconds a lower-floor tray rides in the service lift once loaded: the doors close (Lifts.Dwell) and the
-		-- car makes the hop between adjacent floors (Lifts.RideNear), by the floor it goes to
+		-- the floors whose trays ride the service lift from the kitchen (Kitchen.ride reads an entry): seconds a tray
+		-- rides once loaded, by the floor it goes to: the doors close (Lifts.Dwell) and the car makes the hop between
+		-- adjacent floors (Lifts.RideNear). An entry { Seconds = n, RideAlong = true } is a floor a server rides up to
+		-- with the tray and carries it on from (the Sky Garden's, set below where the service car stops there)
 		LiftRide = { [Kit.Lifts.LOWER] = Kit.Lifts.Dwell + Kit.Lifts.RideNear },
+		-- the service area a ride-along tray's Lift job is posted in (Kitchen), so a main-floor server takes it, never
+		-- the pass: the south dining room's, an area three main-floor servers cover (ServerSouth, ServerFloater,
+		-- ServerDining in Kit.Npc.Staff)
+		RideZone = Kit.Npc.Areas["Main.Dining"].south,
 		-- seconds past LiftRide before the ride timer delivers a tray the car has not reported: the car may be on a
 		-- passenger's far ride when the tray is loaded, so it gets one far ride more before the timer steps in, and
 		-- no tray hangs where there is no car
@@ -9185,16 +9201,28 @@ Kit.Food = {
 			RowTransparency = 0.7, -- the rows glow a little more than the screen
 		}
 		-- ---- the tablet's note (decisions 39, 41): a short line or two of Kit.Food.Menu's words on the screen's face, in the
-		-- house sign type and the UI kit's lit type (Kit.Display.Led), over the faint rows while a tray is coming and after the check
+		-- house sign type and the UI kit's lit type (Kit.Display.Led), over the faint rows while a tray is coming and after the
+		-- check (FoodModels.note). The world-display rule's spacing is the screen UI's, drawn at the note's text size: Px studs
+		-- for each px of Kit.Display's spacing at LabelTextSize (a label's), so each line is its own label of LabelHeight,
+		-- RowGap apart, PanelPadding in from the screen's edges (set below)
 		V.TabletNote = {
 			Name = "Note",            -- the SurfaceGui's name on the screen part
 			Pps = 4 * D.WORDMARK_PPS, -- its pixels per stud: the screen is a few tenths of a stud, so four times the signs'
-			Line = 0.06,              -- a line's text height, studs
-			Margin = 0.03,            -- clear of the screen's edge, studs
+			Line = 0.04,              -- a line's text height, studs: ORDER ON ITS WAY in one row inside the screen's margins
+			Lines = 2,                -- the most lines a note has (THANK YOU over 0 WON)
 			Color = Kit.Display.Led,  -- the lit type's colour
 		}
+		do
+			local n, Dp = V.TabletNote, Kit.Display
+			n.Px = n.Line / Dp.LabelTextSize
+			n.Margin, n.Row, n.Gap = Dp.PanelPadding * n.Px, Dp.LabelHeight * n.Px, Dp.RowGap * n.Px
+			local depth = V.Tablet.D - 2 * V.Tablet.Bezel -- the screen's height on its face
+			assert(n.Lines * n.Row + (n.Lines - 1) * n.Gap + 2 * n.Margin <= depth,
+				"Kit.Food.Models.TabletNote: its lines and margins don't fit the screen")
+		end
 		-- ---- the gift card (decision 28 of 6c-design; Food lays it beside a gift's first item): a folded paper tent
-		-- card standing on its two feet, the sender on both faces, a brass strip along each foot
+		-- card standing on its two feet, FROM over the sender's name on both faces (brief 22 item 39), a brass strip along
+		-- each foot
 		V.GiftCard = {
 			W = 0.34,           -- the card's width, studs (along its fold)
 			Base = 0.1,         -- the tent's footprint across the fold: its two feet this far apart
@@ -9203,10 +9231,21 @@ Kit.Food = {
 			Trim = { H = 0.012, T = 0.012 }, -- the brass strip on each foot: its height, and its thickness across the panel
 			Paper = P.Ceramic, Ink = P.Hood, Brass = P.Brass, -- the cream paper, the dark lettering, the strips
 			Pps = 8 * D.WORDMARK_PPS, -- the lettering's pixels per stud: a card is a few tenths of a stud wide
-			Text = 0.045,       -- the lettering's height, studs
-			Format = "FROM %s", -- string.format with the sender's name; shown in capitals
+			Text = 0.021,       -- the lettering's height, studs: FROM and the name each one row of LabelHeight, RowGap
+			                    -- apart, PanelPadding round them on a panel's face (as the tablet's note: Px, set below);
+			                    -- a 20-character name fits the face's width at this size (tests/menulayout.luau), a wider
+			                    -- one is set smaller, still one row (FoodModels.giftCard)
+			From = "FROM",      -- the first row; the sender's name, in capitals, is the second
 			GuiName = "GiftFrom", -- the SurfaceGui's name on each face
 		}
+		do
+			local g, Dp = V.GiftCard, Kit.Display
+			g.Px = g.Text / Dp.LabelTextSize
+			g.Margin, g.Row, g.Gap = Dp.PanelPadding * g.Px, Dp.LabelHeight * g.Px, Dp.RowGap * g.Px
+			local face = math.sqrt(g.H * g.H + (g.Base / 2) ^ 2) -- a panel's slope length: its face's height
+			assert(2 * g.Row + g.Gap + 2 * g.Margin <= face, "Kit.Food.Models.GiftCard: its rows and margins don't fit a face")
+			assert(g.Margin >= g.Trim.H, "Kit.Food.Models.GiftCard: its lettering would reach the brass strip")
+		end
 		for name, cut in V.Cuts do -- a mark count per segment
 			assert(#cut.Sear == cut.Segments, "Kit.Food.Models: the " .. name .. " cut's Sear list is not one per segment")
 		end
@@ -9224,6 +9263,12 @@ Kit.Food = {
 		                    -- UMBRA's, ECLIPSE's service bar and the terrace cart (the jeongja has none: its tea comes from the kitchen)
 		BarClasses = "Drink", -- what a bar makes at its place (MenuData.barMakes): the drinks; food comes from the kitchen
 		                    -- (decision 19)
+		BarAllPlaces = "Cart", -- the bar places whose bar makes every class on its menu instead of BarClasses (answer 19:
+		                    -- the cart's drinks, plates, stews, desserts and corn dogs are the cart bartender's)
+		-- each place's words for the MENU panel's title row at a tablet place (OpenMenu's where.name, unless its
+		-- Attachment names itself: Kit.Food.Table.TabletPlaceTitleAttribute)
+		PlaceNames = { Grill = "GRILL", Trench = "TRENCH", GlassBar = "GLASS BAR", Umbra = "UMBRA", Eclipse = "ECLIPSE",
+			Cart = "THE CART", Jeongja = "JEONGJA" },
 		DefaultPlace = "Grill", -- the place a table's menu lists until the table says its own
 		PlaceAttribute = "Place", -- the attribute on a table's tablet naming its place (one of Places); DefaultPlace without it
 		ItemsAttribute = "Items", -- the attribute holding the item list as JSON
@@ -9234,16 +9279,25 @@ Kit.Food = {
 		RemoteOpen = "OpenMenu",     -- server to client: the table's key and its place, or nil to close
 		RemoteOrder = "Order",       -- client to server: the table's key and the basket
 		RemoteCheck = "Check",       -- client to server: the table's key
-		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders and whether the check was asked for
+		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders, whether the check was asked for
+		                             -- and its open items ({ player, table, seated }: MenuData.held's counts)
 		RemoteGifts = "Gifts",       -- server to client: whether gift orders are on, and the tables a gift may go to
 		RemoteGift = "Gift",         -- client to server: the table to send to and the item
 		RemoteGiftResult = "GiftResult", -- server to client: whether the gift went, and why not when it did not
 		States = "Sent,Cooking,ChefPlate,OnItsWay", -- an open order's states, in the order it passes through them
 		                             -- (ChefPlate in place of Cooking and OnItsWay once 6b2's chef plates it)
+		-- the kitchen step an item's `step` names (MenuData), in the order the panel prefers when two items finish
+		-- together: an order in StepState shows its slowest item's Step<step> word (MenuData.step; brief 22 item 31)
+		Steps = "Pouring,Preparing,Cooking",
+		StepState = "Cooking",
 		-- limits the server holds a client to (MenuRules); the panel stops at the same numbers
 		MaxPerItem = 10,    -- one item at most this many in an order: a big table's round, never a flood
 		MaxLines = 8,       -- different items in one order
 		MaxPerOrder = 24,   -- all items in one order: a full round for a six-top with a few extra
+		-- open items (brief 22 item 30): an item is open from its order until its tray is delivered (sent, cooking, chef's
+		-- plate or on its way); an order fits only while the player's and the table's open items stay within these caps
+		MaxOpenPerPlayer = 24, -- one player's open items at their table
+		MaxOpenPerDiner = 24,  -- a table's open items per diner seated there now (its occupied seats): 144 at a full 6-top
 		MaxKeyLength = 64,  -- characters of a table's key; the keys are short names
 		OrderGap = 2,       -- seconds between one player's orders: a double press never sends twice
 		CheckGap = 10,      -- seconds between one player's checks
@@ -9253,6 +9307,15 @@ Kit.Food = {
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
 		CheckText = "CHECK",
+		-- JOIN (brief 29, builder1's JOIN MY TABLE): a chip beside CHECK, CHECK's size, shown while the panel is open at a
+		-- table of JoinPlaces (a grill table's, not a tablet place's) and the module JoinModule (ReplicatedStorage.DalbitFood.
+		-- PartyClient, builder1's) is there; a press calls its openJoin()
+		JoinText = "JOIN",
+		JoinPlaces = "Grill,Trench",
+		JoinModule = "PartyClient",
+		-- the title row's place name (OpenMenu's `where`, a tablet place's name): at most this many characters, so it fits
+		-- beside the title and SEND with its seat (studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau)
+		WhereNameMax = 24,
 		OrdersHeading = "YOUR ORDERS",
 		NoOrders = "NO OPEN ORDERS",
 		NoItems = "NOTHING HERE YET", -- a category with no item for this table
@@ -9260,6 +9323,8 @@ Kit.Food = {
 		MinusText = "-",
 		OrderLineFormat = "%d X %s", -- string.format with an item's count and name, in an open order's line
 		OrderLineSeparator = ", ",
+		MoreFormat = "+%d MORE",     -- an open order's line is its first item and this, with the count of its other items'
+		                             -- kinds (MenuLayout.orderLine): one row however long the order
 		SendText = "SEND",              -- the chip that starts a gift order (shown only while gift orders are on)
 		GiftTitleItem = "SEND: PICK AN ITEM", -- the title while a gift's item is being picked
 		GiftTitleTable = "SEND %s TO",  -- string.format with the picked item's name, while its table is being picked
@@ -9279,19 +9344,31 @@ Kit.Food = {
 		TabletOnItsWay = "ORDER ON ITS WAY", -- the tablet's note while a player's tray is coming
 		TabletNoteState = "OnItsWay",  -- the state (one of States) of a ticket whose tray the tablet announces
 		StateSent = "SENT",
-		StateCooking = "COOKING",
+		StepPouring = "POURING",     -- a drink
+		StepPreparing = "PREPARING", -- raw cuts and sets for the grill, desserts and the banchan refill
+		StepCooking = "COOKING",     -- hot plates and stews
+		-- the counts on the item rows and the order row; a counter at its cap is lit
+		CountFormat = "%d / %d",     -- string.format with an item's count in the basket and MaxPerItem
+		OpenPlayerFormat = "YOU %d / %d",  -- string.format with the player's open items and basket, and MaxOpenPerPlayer
+		OpenTableFormat = "TABLE %d / %d", -- string.format with the table's open items and basket, and its cap
+		-- why ORDER is held (MenuData.held's reason): the words ORDER shows instead
+		HeldWordPlayerFull = "WAIT FOR DELIVERY",
+		HeldWordTableFull = "TABLE FULL",
 		StateOnItsWay = "ON ITS WAY",
 		StateChefPlate = "CHEF'S PLATE",
 		-- the panel's sizes, px at ReferenceHeight under the HUD scale (the spacing system's grid)
-		PanelWidth = 104 * Kit.Display.Unit, -- three category chips a row, each a whole 30 Units, between PanelPadding and RowGap
-		PanelHeight = 160 * Kit.Display.Unit, -- the panel's height on a tall screen: the list, the order bar and the open orders
-		                    -- all show; a shorter screen takes the list's share
+		PanelWidth = 110 * Kit.Display.Unit, -- three category chips a row, each a whole 32 Units, between PanelPadding and
+		                    -- RowGap; an item row's text column holds the longest English line and a name with its tag
+		                    -- (studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau)
+		ListRows = 6,       -- the item list's whole rows on a tall screen; a shorter one shows fewer whole rows, one at
+		                    -- least (MenuLayout.fit), and the panel's height follows
+		MinListRows = 2,    -- the fewest whole rows the list shows while the screen has room: on a screen where the chips'
+		                    -- grid would leave fewer, the chips stand in one row that scrolls across (MenuLayout.fit)
 		ChipColumns = 3,    -- category chips a row: six chips in two rows of three, each wide enough for SIGNATURE
 		RowHeight = 12 * Kit.Display.Unit, -- an item row: its name (NameHeight) over its English line (LabelHeight), centred
 		NameHeight = 5 * Kit.Display.Unit, -- the name's line: one line of ChipTextSize
 		GlyphSize = 10 * Kit.Display.Unit, -- an item's glyph box, a little under the row's height
-		CountWidth = 6 * Kit.Display.Unit, -- the count between the - and + chips: two digits of ChipTextSize
-		OrdersHeight = 14 * Kit.Display.Unit, -- the open orders' window: three lines of LabelHeight and RowGap; more scroll
+		OrdersLines = 3,    -- the open orders' window: this many whole lines (OrdersHeight, set below); more scroll
 		FlashSeconds = 0.6, -- how long CHECK stays lit after a press, and a changed order's line stays lit: long enough to read as received
 		NoteSeconds = 3,    -- how long GIFT SENT or a gift's refusal holds the panel's title: long enough to read
 	},
@@ -9326,11 +9403,6 @@ Kit.Food = {
 		-- what a delivered tray lays on the table, per item of its class (PlatePieces is set below, from the stone plate)
 		BanchanPer = 2,             -- banchan dishes per Banchan item: a pair a round
 		GlassesPerBottle = 2,       -- soju glasses poured from one bottle: a bottle for every two drinks
-		RefillBanchan = 1,          -- Banchan items a REFILL BANCHAN orders (a server brings them; free)
-		-- the delivered food's ring round the grill: items stand a plate's radius past the grill's rim, a plate's width
-		-- apart along it, so the rim stays clear for tongs and nothing touches
-		FoodRing = Kit.Detail.PLATE_R + Kit.Detail.RIM_T,
-		FoodPitch = 2 * Kit.Detail.PLATE_R,
 		GrillGap = 0.05,            -- studs between pieces laid on the grill: a sliver of grate shows between them
 		RoundAttribute = "GrillRound", -- on a grill table's runtime grill Part: its cooking area is the pan's circle
 		-- the tablet (decision 39): placed by its grill Part's Kit.Grills.TabletAt (a world CFrame: the foot's centre,
@@ -9349,11 +9421,19 @@ Kit.Food = {
 		TabletPlaceAttribute = "Place",
 		TabletPlaceKeyAttribute = "Key",
 		TabletPlaceSeats = "Seats",
+		-- optional on a tablet place's Attachment: its own words for the MENU panel's title row (in capitals; else
+		-- Kit.Food.Menu.PlaceNames' for its place), and false to build no tablet there (its seats' MENU prompts are
+		-- the way in; a tray with no top at its seat is laid at the tablet of another key of the same place)
+		TabletPlaceTitleAttribute = "Name",
+		TabletPlaceTabletAttribute = "Tablet",
+		-- every seat of a tablet place carries a MENU prompt of its own (PromptName, the tablet prompt's words and
+		-- look), tagged SeatPromptTag; the client shows it to that seat's occupant only (SeatMenuClient)
+		SeatPromptTag = "DalbitSeatMenu",
 		-- the tablet's prompt: a press (as the seats'), reached from a 6-top's far seat (one place past a seat prompt's
 		-- reach), with the seats' slack for a position the server sees late
 		PromptName = "MenuPrompt",
-		ActionText = "Menu",
-		ObjectText = "Tablet",
+		ActionText = "MENU",
+		ObjectText = "TABLET",
 		HoldDuration = Kit.Seats.HoldDuration,
 		Distance = Kit.Seats.Distance + Plan.SEAT_PITCH,
 		Reach = Kit.Seats.Reach,
@@ -9541,12 +9621,14 @@ Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 Kit.Food.Table.PlatePieces = 2 * Kit.Food.Models.StonePlate.Cols
 -- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22: TableDetail"):
 -- the server keeps each table's setting and food as TableItems entries (Configurations, no parts) and one slab Part per
--- grill piece; each client builds an entry in full while its table is near (same floor, within Radius) and simple
--- otherwise (ReplicatedStorage.DalbitFood: TableItems, TableDetail, FoodRecipes and the TableDetailClient script).
+-- grill piece; each client builds an entry in full while its table (or, at a table judged per entry, the entry) is
+-- near (same floor, within Radius) and simple otherwise (ReplicatedStorage.DalbitFood: TableItems, TableDetail,
+-- FoodRecipes and the TableDetailClient script).
 do
 	local E, T, M, P = Kit.Food.Eat, Kit.Food.Table, Kit.Food.Models, Kit.Palette
 	local D = {}
-	D.Radius = 50 -- studs from the player to a table's centre within which it is built in full (the user's DetailRadius)
+	D.Radius = 50 -- studs from the player to a table's centre (or a per-entry table's entry) within which it is built
+	              -- in full (the user's DetailRadius)
 	D.Hysteresis = 10 -- a near table goes simple only past Radius + Hysteresis: a step or two back and forth at the edge
 	                  -- swaps nothing
 	D.ScanSeconds = T.Tick -- seconds between the client's near and far scans (not per frame): the runtime's own beat
@@ -9565,7 +9647,8 @@ do
 		Level = E.LevelAttribute, Fill = E.FillAttribute, FoodKind = E.KindAttribute, FoodItem = E.ItemAttribute,
 		MeatClass = E.MeatClassAttribute, Pieces = T.PiecesAttribute,
 		GiftFrom = T.GiftFromAttribute, GiftName = T.GiftNameAttribute,
-		Centre = "Centre",     -- a table folder's centre (Vector3, world), its distance's point
+		Centre = "Centre",     -- a table folder's centre (Vector3, world), its distance's point; a table whose folders
+		                       -- carry none (a tablet place's) is judged per entry, each by its own Pivot and floor
 		Floor = "Floor",       -- a table folder's floor (a Kit.Lifts.Floors key)
 		TableKey = "TableKey", -- on every model a client builds (and a held copy): its table's key
 		ItemId = "ItemId",     -- and its entry's name (a grill piece's slab name)
@@ -9606,6 +9689,18 @@ do
 		assert(table.find(places, place), "Kit.Food.Menu: bar place " .. place .. " is not a place")
 		Bar.Places[place] = true
 	end
+	-- the bar places that make every class on their menu (V.BarAllPlaces): a cooked class is made at the bar too, its
+	-- make the class's cook and plate times (Kitchen.order)
+	Bar.All = {}
+	for _, place in string.split(V.BarAllPlaces, ",") do
+		assert(Bar.Places[place], "Kit.Food.Menu: BarAllPlaces' " .. place .. " is not a bar place")
+		Bar.All[place] = true
+	end
+	for _, place in places do
+		local name = V.PlaceNames[place]
+		assert(type(name) == "string", "Kit.Food.Menu.PlaceNames: no words for " .. place)
+		assert(#name <= V.WhereNameMax, "Kit.Food.Menu.PlaceNames: " .. place .. "'s words pass WhereNameMax")
+	end
 	for _, class in barClasses do
 		local kitchen = T.KitchenClass[class]
 		assert(kitchen, "Kit.Food.Menu: bar class " .. class .. " has no kitchen class")
@@ -9619,6 +9714,30 @@ do
 	end
 	local roles = Kit.Npc.JobRoles
 	assert(roles.Plate[Bar.Role] and roles.Carry[Bar.Role], "Kit.Npc.JobRoles: " .. Bar.Role .. " makes and carries")
+	-- a tablet place's seat with no top in front of it (FoodRules.seatSpots, SeatServe): the nearest top within the
+	-- diner's reach (Kit.Food.Eat.Reach of the seat) found by casts straight down, Step apart (finer than the smallest
+	-- side table a glass stands on), from Over above the seat's top (half the reach: a bar counter over a stool's seat
+	-- is found, a shelf over the diner's head is not); a top stands at least Min over the floor under the seat (half
+	-- the hall lounge's low table, the lowest a tray is laid on, so the floor, a rug or a base is none), and a piece's
+	-- footprint lies on it where every cast is within Tol of the top's height (one flat face; an edge is off it)
+	local reach = Kit.Food.Eat.Reach
+	T.SeatTop = { Reach = reach, Over = reach / 2, Step = 1, Min = Plan.LOUNGE_TABLE_H / 2, Tol = 0.05 }
+end
+do
+	-- the Sky Garden's trays (decision 27: a server rides up with the jeongja's tray): a ride-along floor wherever the
+	-- service car stops there (Kit.Lifts.Service.Floors) and the floor is known; the ride is the doors' close and the
+	-- car's ride from the kitchen's floor (as Lifts.ride: RideNear within NearFloors, else RideFar)
+	local L, K = Kit.Lifts, Kit.Food.Kitchen
+	local garden, main = L.Floors[L.GARDEN], L.Floors[L.MAIN]
+	if table.find(L.Service.Floors, L.GARDEN) and garden then
+		local near = math.abs(garden.n - main.n) <= L.NearFloors
+		K.LiftRide[L.GARDEN] = { Seconds = L.Dwell + (if near then L.RideNear else L.RideFar), RideAlong = true }
+	end
+	local riders = false
+	for _, e in Kit.Npc.Staff do
+		riders = riders or (Kit.Npc.JobRoles.Lift[e.role] == true and table.find(e.zones or {}, K.RideZone) ~= nil)
+	end
+	assert(riders, "Kit.Food.Kitchen.RideZone: no roster entry that may take a Lift covers it")
 end
 do
 	local V, D = Kit.Food.Menu, Kit.Display
@@ -9633,8 +9752,52 @@ do
 	-- the category chips fill whole rows of whole-Unit cells
 	local cells = V.PanelWidth - 2 * V.PanelPadding - (V.ChipColumns - 1) * V.RowGap
 	assert(cells % (V.ChipColumns * D.Unit) == 0, "Kit.Food.Menu: the chips don't fill the panel in whole Units")
+	-- the open orders' window: OrdersLines lines of LabelHeight, RowGap apart, so it never cuts a line at rest
+	V.OrdersHeight = V.OrdersLines * D.LabelHeight + (V.OrdersLines - 1) * D.RowGap
+	assert(V.MinListRows >= 1 and V.MinListRows <= V.ListRows, "Kit.Food.Menu: MinListRows is not within 1..ListRows")
+	-- JOIN's places are places, the default one (a grill table's) among them
+	for _, place in string.split(V.JoinPlaces, ",") do
+		assert(table.find(string.split(V.Places, ","), place), "Kit.Food.Menu: JoinPlaces names no place " .. place)
+	end
+	assert(table.find(string.split(V.JoinPlaces, ","), V.DefaultPlace), "Kit.Food.Menu: DefaultPlace is not a JoinPlace")
+	-- a full order fits an empty slate, and a lone diner's table cap is no smaller than their own
+	assert(V.MaxPerOrder <= V.MaxOpenPerPlayer and V.MaxOpenPerPlayer <= V.MaxOpenPerDiner,
+		"Kit.Food.Menu: a full order does not fit the open-items caps")
+	-- every state has its word, but the step state, which shows the order's step's (Step<step>)
+	assert(table.find(string.split(V.States, ","), V.StepState), "Kit.Food.Menu: StepState is not a state")
 	for _, state in string.split(V.States, ",") do
-		assert(type(V["State" .. state]) == "string", "Kit.Food.Menu: no word for state " .. state)
+		assert(state == V.StepState or type(V["State" .. state]) == "string", "Kit.Food.Menu: no word for state " .. state)
+	end
+	for _, step in string.split(V.Steps, ",") do
+		assert(type(V["Step" .. step]) == "string", "Kit.Food.Menu: no word for step " .. step)
+	end
+	-- Pace (server only: a table, not published): each menu class's place in the order the kitchen finishes its items
+	-- (MenuData.step), from its kitchen class (Kit.Food.Table.KitchenClass, Kit.Food.Kitchen.Classes): the cooked lane after
+	-- the fast lane (a class with a cook step goes through a cook before the pass), then the longer cook, then the longer
+	-- plating. Classes the kitchen works alike share a rank
+	local classes, kitchenOf = Kit.Food.Kitchen.Classes, Kit.Food.Table.KitchenClass
+	local function slower(a, b) -- whether kitchen class a finishes after b
+		local ca, cb = classes[a], classes[b]
+		local la, lb = if ca.cook then 1 else 0, if cb.cook then 1 else 0
+		if la ~= lb then
+			return la > lb
+		end
+		if (ca.cook or 0) ~= (cb.cook or 0) then
+			return (ca.cook or 0) > (cb.cook or 0)
+		end
+		return ca.plate > cb.plate
+	end
+	V.Pace = {}
+	for _, class in string.split(V.Classes, ",") do
+		local kitchen = kitchenOf[class]
+		assert(kitchen and classes[kitchen], "Kit.Food.Menu: class " .. class .. " has no kitchen class")
+		local rank = 0
+		for other in classes do
+			if slower(kitchen, other) then
+				rank += 1
+			end
+		end
+		V.Pace[class] = rank
 	end
 end
 
