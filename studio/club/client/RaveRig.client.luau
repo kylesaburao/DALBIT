@@ -698,7 +698,7 @@ RunService.RenderStepped:Connect(function(dt)
 	handBack(holding, holding and scope == P.OwnAll)
 	-- the clock (kept through Normal, so a level change lands on the beat)
 	local map = track and life:GetAttribute("CueMap_" .. track)
-	if track ~= cueTrack or map ~= cueMap then
+	if not onsets or track ~= cueTrack or map ~= cueMap then
 		cueTrack, cueMap = track, map
 		cues = ClubCues.parse(map)
 		anchor = ClubRave.anchor(cues)

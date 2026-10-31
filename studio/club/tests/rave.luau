@@ -2697,6 +2697,15 @@ test("no hook: RaveRig writes the lasers and the loop after today's ClubRig each
 	end
 end)
 
+test("no track: RaveRig runs with the set's Track unset (its onset clock made all the same), then takes a track", function()
+	local w = world({})
+	run(w, "ClubRig", rigSrc)
+	run(w, "RaveRig", raveSrc)
+	play(w, 0, 5 * 60)
+	data[w.music].attrs.Track = TRACK_HARD
+	play(w, 5 * 60, 5 * 60)
+end)
+
 test("Rave to Club: the beams get their built widths and ClubRig takes the lasers back; RaveRig keeps the loop", function()
 	local w = world({ track = TRACK_HARD })
 	run(w, "ClubRig", rigSrc)
