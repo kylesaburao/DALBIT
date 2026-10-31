@@ -3708,12 +3708,14 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               order upward, the column centred on the edge's vertical
               middle, so the rest close up and recentre when one goes. A
               column holds the rows that stay ScreenMargin inside the
-              screen's top and bottom; when the present discs need more,
-              the edge column fills and the rest continue one column
-              further in, from its top down (then up the next), each column
-              centred on the middle. A desktop or tablet holds all six in
-              one column; on a landscape phone (five rows) only staff in the
-              club see EVENTS one column in, at the middle. EVENTS has its
+              screen's top and bottom; when the present discs don't fit one
+              column at ButtonGap the gap tightens to RowGap, and only when
+              they don't fit at that either does the edge column fill and
+              the rest continue one column further in, from its top down
+              (then up the next), each column centred on the middle. A
+              desktop or tablet holds all six in one column at ButtonGap; a
+              landscape phone (844 x 390, the smallest supported screen)
+              holds all six at RowGap; a shorter screen spills. EVENTS has its
               slot (Kit.Events.EdgeSelf) before its client exists, so the
               column keeps its place at the top.
               Offline test: studio/player/tests/edge.luau.

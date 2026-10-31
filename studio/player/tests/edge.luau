@@ -331,29 +331,56 @@ test("out of the club, not staff: the gear, EMOTE, PHOTO and EVENTS centred", fu
 	near(discs[4].slot.rise, 1.5 * pitchAt(s), "EVENTS a pitch and a half over it")
 end)
 
--- a landscape phone at the smallest scale: the edge column fills, the rest one column in, centred too
-test("a short phone screen (844x390, MinScale): the overflow in a second column, each centred", function()
-	truthy(scale(390) == P.MinScale, "844x390 is at the smallest scale")
-	local discs, h, s = placeAll(EDGE, true, true, 844, 390)
-	local rows = EdgeSlot.rows(h, s, P)
-	truthy(rows < #discs, "the column is too short for every disc")
-	local second = #discs - rows
+-- The smallest supported screen: a landscape phone at 844x390 (the lift HUD's phone, studio/lifts/tests/hud.luau),
+-- at the smallest HUD scale. Every disc there stands in one column, the gap tightened to RowGap when all six show.
+local PHONE = { 844, 390 }
+
+test("the smallest supported screen (844x390, MinScale): all six in one column, the gap tightened to RowGap", function()
+	truthy(scale(PHONE[2]) == P.MinScale, "844x390 is at the smallest scale")
+	local discs, h, s = placeAll(EDGE, true, true, PHONE[1], PHONE[2])
+	truthy(#discs == #string.split(EDGE, ","), "every disc present")
+	truthy(EdgeSlot.rows(h, s, P, P.ButtonGap) < #discs, "too short for six at ButtonGap")
+	near(EdgeSlot.gap(#discs, h, s, P), P.RowGap, "the gap tightened to RowGap")
+	local pitch = (P.ButtonSize + P.RowGap) * s
 	for i, d in discs do
-		local beyond = i > rows
-		near(d.slot.inset, P.ScreenMargin * s + (if beyond then pitchAt(s) else 0), d.name .. "'s column")
-		if not beyond then
-			near(d.slot.rise, (i - (rows + 1) / 2) * pitchAt(s), d.name .. " centred in the edge column")
+		truthy(d.slot.column == 1, d.name .. " in the edge column")
+		near(d.slot.inset, P.ScreenMargin * s, d.name .. " on the edge")
+		near(d.slot.rise, (i - (#discs + 1) / 2) * pitch, d.name .. " centred at the tight pitch")
+	end
+	check(EDGE, true, true, PHONE[1], PHONE[2])
+	-- out of the club, not staff: four discs fit at ButtonGap
+	local few, _, k = placeAll(EDGE, false, false, PHONE[1], PHONE[2])
+	near(EdgeSlot.gap(#few, h, k, P), P.ButtonGap, "four keep ButtonGap")
+	for i, d in few do
+		truthy(d.slot.column == 1, d.name .. " in the edge column when four show")
+		near(d.slot.rise, (i - (#few + 1) / 2) * pitchAt(k), d.name .. " centred at the full pitch")
+	end
+end)
+
+-- shorter than any supported screen, or a longer list: the edge column fills at RowGap, the rest one column in, each
+-- column centred
+test("past one column (667x375, a longer list): the overflow in a second column, each centred", function()
+	for _, case in { { EDGE, 667, 375 }, { LONG, PHONE[1], PHONE[2] } } do
+		local order, w, viewH = case[1], case[2], case[3]
+		local discs, h, s = placeAll(order, true, true, w, viewH)
+		local where = w .. "x" .. viewH .. " " .. #discs .. " discs"
+		local rows = EdgeSlot.rows(h, s, P, P.RowGap)
+		truthy(rows < #discs, "too short for one column at " .. where)
+		near(EdgeSlot.gap(#discs, h, s, P), P.RowGap, "the gap tightened at " .. where)
+		local pitch = (P.ButtonSize + P.RowGap) * s
+		local second = math.min(rows, #discs - rows)
+		for i, d in discs do
+			if i <= rows then
+				near(d.slot.inset, P.ScreenMargin * s, d.name .. " on the edge at " .. where)
+				near(d.slot.rise, (i - (rows + 1) / 2) * pitch, d.name .. " centred in the edge column at " .. where)
+			elseif i <= rows + second then
+				local j = i - rows
+				near(d.slot.inset, P.ScreenMargin * s + pitch, d.name .. " one column in at " .. where)
+				-- the second column runs downward from its top, centred
+				near(d.slot.rise, ((second + 1) / 2 - j) * pitch, d.name .. " in the second at " .. where)
+			end
 		end
-	end
-	-- the second column runs downward from its top, centred
-	for j = 1, second do
-		near(discs[rows + j].slot.rise, ((second + 1) / 2 - j) * pitchAt(s), discs[rows + j].name .. " in the second")
-	end
-	check(EDGE, true, true, 844, 390)
-	-- out of the club, not staff: four discs, one column
-	local few = check(EDGE, false, false, 844, 390)
-	for _, d in few do
-		truthy(d.slot.column == 1, d.name .. " in the edge column when only four show")
+		check(order, true, true, w, viewH)
 	end
 end)
 
@@ -372,8 +399,10 @@ test("the spacing system: every disc's inset, rise and size whole Units at scale
 			end
 		end
 	end
-	-- a half pitch (an even column count's centring) is whole Units too
-	near(((P.ButtonSize + P.ButtonGap) / 2) % P.Unit, 0, "half the pitch on the grid")
+	-- a half pitch (an even column count's centring) is whole Units too, at either gap
+	for _, gap in { P.ButtonGap, P.RowGap } do
+		near(((P.ButtonSize + gap) / 2) % P.Unit, 0, "half the pitch on the grid")
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
