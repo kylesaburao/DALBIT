@@ -42,11 +42,15 @@
 -- party then regroups inside the club's door before it goes on.
 -- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10).
 -- A walk into or out of a venue behind swing doors (Kit.Npc.Doors) holds them open with their HoldOpen attribute while
--- it lasts. A walk gives up only when truly stuck (NpcWalk: no path for StuckTime, tried again every BlockedTime, or no
--- progress for StuckTime); one to a standing place (the host desk, a pit spot, a post, a lobby spot) that gave up is
--- reset onto its goal, the reason warned, so nobody is left stuck, and a walker making progress is never reset; the step
--- into a lift is never reset, and stops when the doors stop waiting. A guest is removed only at a lift (or after
--- LiftTries calls with no lift).
+-- it lasts. A walk gives up only when truly stuck (NpcWalk: no path for StuckTime, tried again after
+-- HouseRules.retryWait's gaps, BlockedTime doubled each try; or no progress for StuckTime); one to a standing place
+-- (the host desk, a pit spot, a post, a lobby spot) that gave up is reset onto its goal once, the reason warned, so
+-- nobody is left stuck, and a walker making progress is never reset; the step into a lift is never reset, and stops
+-- when the doors stop waiting. A dancer walks back to its spot at most once every BlockedTime (HouseRules.walkBack).
+-- A guest is removed at a lift (or after LiftTries calls with no lift), or once its body is lost: a reset onto its
+-- place did not take, a dancer's walk back gave up again under StuckTime after a reset, or its body is off every floor
+-- (further than FloorBand from each: fallen out of the house). A party leaves from the floor of its first guest on a
+-- floor, else its venue's. An arriving guest whose car spot has no floor under it (the car did not come) never enters.
 --
 -- Staff (Kit.Npc.Staff): posts from Plan (HouseRules.post). Servers walk the service queue (Staff): to the pickup (the
 -- kitchen pass upstairs, the service lift downstairs) for a Serve, to the table, acting there (Tablet for an order, a
@@ -443,8 +447,8 @@ end
 
 -- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`, while keep() (when given)
 -- says so; true on arrival, else false and why (NpcWalk.walkTo's reason, or the error). A walk that finds no path is
--- tried again every BlockedTime (a re-plan's gap) until StuckTime has passed, as the street's guests' walk out is: the
--- navmesh may be rebuilding round a door or a car that moved
+-- tried again after HouseRules.retryWait (BlockedTime, doubled each try) until StuckTime has passed: the navmesh may be
+-- rebuilding round a door or a car that moved. Its caller sets it onto its place once after that, where it does
 local function go(r, goal, reach, to, keep)
 	local npc = r.npc
 	local venues = doorVenues(r.at, to)
@@ -453,16 +457,20 @@ local function go(r, goal, reach, to, keep)
 		holdDoors(venues)
 	end
 	npc.cfg = if C.NarrowVenues[r.at] or C.NarrowVenues[to] then narrowCfg else cfg
-	local since = os.clock()
+	local since, tries = os.clock(), 0
 	local ok, arrived, why
-	repeat
+	while true do
 		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, nil, keep)
-		local retry = ok and not arrived and why == "NoPath" and os.clock() - since < C.StuckTime and alive
-			and npc.model.Parent ~= nil and (keep == nil or keep())
-		if retry then
-			task.wait(C.BlockedTime)
+		tries += 1
+		if not ok or arrived or why ~= "NoPath" then
+			break
 		end
-	until not retry
+		local wait = HouseRules.retryWait(tries, os.clock() - since, C)
+		if not wait or not alive or npc.model.Parent == nil or (keep and not keep()) then
+			break
+		end
+		task.wait(wait)
+	end
 	npc.cfg = cfg
 	r.walking, r.doorVenues = false, nil
 	if not ok then
@@ -472,8 +480,26 @@ local function go(r, goal, reach, to, keep)
 	return arrived, why
 end
 
+-- r's body is lost: something other than this script holds or moves it (a set onto its place did not take, or it
+-- keeps being moved off it); warned once. prune takes a lost guest out of its party and the house
+local function lose(r, why)
+	if r.lost then
+		return
+	end
+	r.lost = true
+	local p = r.npc.root.Position
+	warn(string.format("Life: %s lost: %s (at %.0f,%.0f,%.0f, at %s)", tostring(r.name), why, p.X, p.Y, p.Z,
+		tostring(r.at)))
+end
+
+-- whether r's body stands on feet (within SpotReach, flat): a set onto it took
+local function placed(r, feet)
+	return (flat(r.npc.root.Position) - flat(feet)).Magnitude <= C.SpotReach
+end
+
 -- set r onto feet (a floor point), facing toward when given: the reset, the only move without walking, made only
--- after a walk gave up (why, warned when given); never into a lift car
+-- after a walk gave up (why, warned when given); never into a lift car. True when the body is there; one that is not
+-- is lost (lose)
 local function setOnto(r, feet, toward, why)
 	if why then
 		local p = r.npc.root.Position
@@ -481,6 +507,11 @@ local function setOnto(r, feet, toward, why)
 			why, p.X, p.Y, p.Z, feet.X, feet.Y, feet.Z, tostring(r.at)))
 	end
 	NpcWalk.setOnto(r.npc, feet, if toward then facing(feet, toward).Rotation else nil)
+	if not placed(r, feet) then
+		lose(r, "a set onto its place did not take")
+		return false
+	end
+	return true
 end
 
 -- turn r where it stands to face a point
@@ -617,8 +648,7 @@ local function walkWant(r, want)
 		return false
 	end
 	if not ok and want.reset and want.points[1] then
-		setOnto(r, want.points[1], want.face, why)
-		ok = true
+		ok = setOnto(r, want.points[1], want.face, why)
 	end
 	if ok then
 		r.at = want.to
@@ -660,7 +690,9 @@ end
 -- dance on r.spot facing the DJ for duration, or until its want changes: a move every MoveChange seconds. Pushed
 -- SpotReach off its spot it shuffles back after SettleTime, dancing; pushed off the floor's reach (further than
 -- WalkBackReach), or not back by DriftTimeout, it stops dancing and walks back on the navmesh (NpcWalk.walkBack, set onto
--- the spot only when stuck, the reason warned), as ClubLife's dancers do
+-- the spot only when stuck, the reason warned), as ClubLife's dancers do, at most once every BlockedTime
+-- (HouseRules.walkBack). A walk back that gives up again under StuckTime after the last set onto the spot
+-- (HouseRules.lostOnReset), or a set that did not take, leaves it lost (lose), and it stops
 local function dance(r, duration, want)
 	local npc = r.npc
 	local h = npc.humanoid
@@ -671,7 +703,8 @@ local function dance(r, duration, want)
 		.Rotation
 	npc.align.Enabled = true
 	local stop, nextMove, offSince = os.clock() + duration, 0, nil
-	while os.clock() < stop and r.want == want and alive and npc.model.Parent do
+	local backAt, setAt = -math.huge, -math.huge
+	while os.clock() < stop and r.want == want and alive and not r.dead and not r.lost and npc.model.Parent do
 		if os.clock() >= nextMove then
 			local names = r.danceNames
 			local t = if #names > 0 then r.dances[names[rng:NextInteger(1, #names)]] else nil
@@ -682,12 +715,22 @@ local function dance(r, duration, want)
 			nextMove = os.clock() + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
 		end
 		local off, now = (flat(npc.root.Position) - flat(spot)).Magnitude, os.clock()
-		if off > C.WalkBackReach or (offSince and off > C.SpotReach and now - offSince > C.SettleTime + C.DriftTimeout) then
+		if HouseRules.walkBack(off, if offSince then now - offSince else nil, now - backAt, C) then
 			offSince = nil
 			setAction(npc, nil)
 			local arrived, why = NpcWalk.walkBack(npc, spot, C.SpotReach, npc.align.CFrame.Rotation)
+			backAt = os.clock()
 			if not arrived then
+				if HouseRules.lostOnReset(backAt - setAt, C) then
+					lose(r, "its walk back gave up again soon after it was set onto its spot: " .. tostring(why))
+					break
+				end
+				setAt = backAt
 				warn("Life: " .. tostring(r.name) .. " set onto its spot: " .. tostring(why))
+				if not placed(r, spot) then
+					lose(r, "a set onto its spot did not take")
+					break
+				end
 			end
 			nextMove = 0
 		elseif off > C.SpotReach then
@@ -753,7 +796,7 @@ local function clubCycle(r, want)
 			end
 		end
 	end
-	while r.want == want and alive and npc.model.Parent do
+	while r.want == want and alive and not r.dead and not r.lost and npc.model.Parent do
 		if not r.spot then
 			local free = freeSpots()
 			if #free == 0 then
@@ -765,8 +808,8 @@ local function clubCycle(r, want)
 			Claims.claim(ClubSpots.key(i), r.party)
 			r.spot = i
 			local arrived, why = go(r, spots[i], C.SpotReach, r.at)
-			if not arrived then
-				setOnto(r, spots[i], djAt, why)
+			if not arrived and not setOnto(r, spots[i], djAt, why) then
+				break
 			end
 		end
 		dance(r, rng:NextNumber(C.ClubDanceTime[1], C.ClubDanceTime[2]), want)
@@ -998,11 +1041,22 @@ local function verdict(p, now, wait)
 	return HouseRules.regroup(results, #p.members, now, wait)
 end
 
--- guests whose build failed, or whose body is gone, leave the party
+-- whether an entered guest's body is off every floor (further than FloorBand from each: fallen out of the house)
+local function offFloors(m)
+	local _, _, z = planOf(m.npc.root.Position)
+	return HouseRules.floorNear(z, FLOORS, C.FloorBand) == nil
+end
+
+-- guests whose build failed, whose body is gone or lost (lose), or off every floor, leave the party and the house
 local function prune(p)
 	for i = #p.members, 1, -1 do
 		local m = p.members[i]
-		if m.failed or (m.entered and not m.npc.model.Parent) then
+		local gone = m.failed or m.lost or (m.entered and (not m.npc or not m.npc.model.Parent))
+		if not gone and m.entered and offFloors(m) then
+			lose(m, "off every floor")
+			gone = true
+		end
+		if gone then
 			despawn(m)
 			table.remove(p.members, i)
 		end
@@ -1037,12 +1091,16 @@ end
 
 -- the floor the party stands on now: its first guest's
 local function floorOf(p)
-	local m = p.members[1]
-	if m and m.npc then
-		local _, _, z = planOf(m.npc.root.Position)
-		return HouseRules.floorAt(z, FLOORS)
+	for _, m in p.members do
+		if m.npc and m.npc.model.Parent and not m.lost then
+			local _, _, z = planOf(m.npc.root.Position)
+			local key = HouseRules.floorNear(z, FLOORS, C.FloorBand)
+			if key then
+				return key
+			end
+		end
 	end
-	return C.Venues[p.itinerary[1]].arrive
+	return C.Venues[Machine.venue(p) or p.itinerary[1]].arrive
 end
 
 -- the lift up: build the guests, call a lift when they are ready, open it and set them on its spots; a call that times
@@ -1090,9 +1148,15 @@ local function arrive(p)
 	end
 	if ticket and #ticket.spots > 0 then
 		for k, m in ready do
-			-- up to n spots: a guest past the last shares one, round again
+			-- up to n spots: a guest past the last shares one, round again. A spot with no floor under it (the car is
+			-- not there: its doors did not open at the floor within LiftWait) fails its guest, who never enters
 			local spot = ticket.spots[(k - 1) % #ticket.spots + 1]
-			m.enterAt = CFrame.new(snap(spot.Position)) * spot.Rotation
+			local feet = NpcWalk.floorUnder(spot.Position, SNAP_ABOVE, cfg)
+			if feet then
+				m.enterAt = CFrame.new(feet) * spot.Rotation
+			else
+				m.failed = true
+			end
 		end
 	else
 		for _, m in ready do
