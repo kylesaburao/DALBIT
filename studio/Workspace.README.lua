@@ -716,8 +716,12 @@ ECLIPSE (club)    Under the portal and east wing, top two thirds (north of
                   The DJ platform (DJ_PLATFORM) runs to the east glass: a
                   black plinth; the console facing the pit, with a white
                   strip and an LED face panel on its pit face, the DJ gear
-                  on it (two CDJs, a mixer, a laptop on a stand,
-                  headphones, cable runs) and a booth monitor at each end;
+                  on it (two CDJs, a mixer with four headphone cue buttons
+                  between its knob rows and channel faders, a laptop on a
+                  stand, headphones, cable runs; the row's near side
+                  EQUIP_INSET in from the console's DJ edge, Club.djGearSite,
+                  its touch points Club.djGearPoints) and a booth monitor at
+                  each end;
                   the DJ behind it with their back to the glass, before an
                   LED wall of white panels (CLUB_LED_WALL); a detailed
                   speaker stack (cabinets, grilles, woofer cones) closing
