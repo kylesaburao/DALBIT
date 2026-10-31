@@ -10,14 +10,15 @@
 --   Open     the doors stand open (the dwell)              cfg.dwell, restarted by a hold; a reserved car stays open
 --   Closing  the doors slide shut                          cfg.doorTime
 --   Riding   doors closed, going from one stop to the next cfg.ride(from, to)
---   Landing  doors closed at the ride's end, waiting for the riders' destination to load (loading)
+--   Landing  doors closed at the ride's end, waiting for its arrival to be ready (loading)
 --                                                          cfg.arrivalLoadMax at most
 -- Idle -> Riding -> (Landing ->) Opening -> Open -> Closing -> Idle (or -> Riding again at once). A closing door
 -- reopens on doorOpen, on a hall call at its floor and on blocked.
 --
 -- Loading. The runtime says a car is loading (loading true) while a ride's arrival is not ready for its doors to open
--- (the destination still streaming for a player aboard, its carried NPC riders and trays still settling). A ride that ends at a stop while its car is loading lands with its doors shut
--- until loading turns false or cfg.arrivalLoadMax passes, then opens as any arrival.
+-- (the destination still streaming for a player aboard, its carried NPC riders and trays still settling). A ride that
+-- ends at a stop while its car is loading lands with its doors shut until loading turns false or cfg.arrivalLoadMax
+-- passes, then opens as any arrival.
 --
 -- Stops. A car's stops are its car calls (the HUD's floor buttons) and the hall calls locked to it (below), each at a
 -- floor. Collective control by direction routes the car: going one way, it rides to the nearest floor ahead with a
@@ -85,7 +86,7 @@
 --   Dispatch.release(d, id, now)           -- ends the reservation; an open car's dwell restarts
 --   Dispatch.occupied(d, id, bool)         -- whether anyone is inside (the runtime counts the Cab's riders)
 --   Dispatch.aboard(d, id, bool, now)      -- whether a player is inside (the rider keep's; false ends it)
---   Dispatch.loading(d, id, bool, now)     -- whether the ride's destination is still loading for a player aboard
+--   Dispatch.loading(d, id, bool, now)     -- whether the ride's arrival is not yet ready for its doors (Loading)
 --   Dispatch.hold(d, id, key, untilT, now) -- an NPC ticket's hold on the car's doors till untilT; true when taken
 --                                          -- (the doors are opening, open or closing, and no rider overruled)
 --   Dispatch.unhold(d, id, key, now)       -- that hold ends
@@ -107,7 +108,7 @@
 --   reopenLimit  blocked reopens of a closing door per closing; more are ignored, so a doorway crossed back and
 --                forth cannot hold a car for ever
 --   strandTimeout  seconds the rider keep lasts at most from the doors' opening fully
---   arrivalLoadMax  seconds a landed car waits at most, doors shut, for its riders' destination to load
+--   arrivalLoadMax  seconds a landed car waits at most, doors shut, for its arrival to be ready (loading)
 --
 -- EVENTS (each has kind, car, t; the runtime acts on them in order):
 --   DoorsOpening { floor, from, duration }   the doors slide open from `from` (0 to 1, the fraction already open)
@@ -137,7 +138,7 @@ export type State = {
 	floor: string, -- the floor it stands at (a ride's start floor while riding)
 	dir: number, -- 1 up, -1 down, 0 none
 	riding: boolean,
-	loading: boolean, -- landed at floor, the doors shut till the riders' destination has loaded
+	loading: boolean, -- landed at floor, the doors shut till the ride's arrival is ready
 	from: string?, -- the ride's start and end floors, its start time and its duration (riding only)
 	to: string?,
 	t0: number?,
@@ -224,7 +225,7 @@ function Dispatch.new(cfg: Cfg, carIds: { string }, homeFloors: { [string]: stri
 			calls = {}, -- floor position -> true
 			occupied = false,
 			players = false, -- a player is aboard (the rider keep's)
-			pending = false, -- the ride's destination is still loading for a player aboard
+			pending = false, -- the ride's arrival is not ready yet (loading)
 			arrived = false, -- the doors opened at the end of a ride, and have not begun to close since
 			openedAt = 0, -- when the doors last opened fully
 			reserved = false,
@@ -577,7 +578,7 @@ function Dispatch._land(self, car)
 		car.calls[car.idx] = nil
 		self:_emit("CarCallServed", car, { floor = self.floors[car.idx] })
 	elseif car.pending and car.state == "Riding" then
-		-- the riders' destination is still loading: the doors stay shut, cfg.arrivalLoadMax at most
+		-- the arrival is not ready yet: the doors stay shut, cfg.arrivalLoadMax at most
 		car.state, car.since, car.deadline = "Landing", self.t, self.t + self.cfg.arrivalLoadMax
 	else
 		car.pending = false
