@@ -173,3 +173,16 @@ both rec; 6b2 goes to design1 in brief 23)
     joints rule).
 18. The 150 service door's casing (the user, as recommended): 150 gets the same door casing as 151,
     built with B1 in builder3's turn 3, through the joints rule. The same goes for 181's door, which builder4 adds in 6b2.
+19. B2 menu data (the user, 2026-10-31, on builder2's proposal):
+    - Icons: one drawn shape per item, as proposed (grate, board, plate, pot, glass, bottle, coupe,
+      lightstick, scoop, and the crescent for the house signatures and STAGE CORN DOGS).
+    - SIGNATURE lists the eight house showpieces as well as the two UNBROKEN items, and each stays in its own
+      category too.
+    - Places as proposed: grill tables and the trench get everything except the venue-only items.
+      GlassBar, Umbra and the Cart get drinks, plates, stews, desserts and corn dogs. Eclipse gets
+      drinks only. The Jeongja gets drinks, desserts and the PINE CLOUD TEA SET. The champagne tower
+      is ECLIPSE only; UMBRA OLD FASHIONED and the four AFTER DARK drinks are UMBRA only.
+    - REFILL BANCHAN is a menu item (the user, against the rec of a panel button): free, listed
+      first in its category, orderable only where banchan are laid (grill tables and the trench).
+      Ordering it runs the same refill job.
+    - GYERAN-JJIM comes in the ttukbaegi pot (Stew).
