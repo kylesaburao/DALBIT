@@ -2,8 +2,8 @@
 """Driver for studio/gates/tests/build_mock_test.luau, the offline smoke build of Build.building and Build.slice.
 
 The luau CLI has no file IO and the kit's sources outgrow the command line, so this bundles the sources of
-studio/build/*.luau, studio/build/Build/*.luau and studio/npc/ClubSpots.luau, SeatGroups.luau and Claims.luau (keyed by
-their paths under studio/build) with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
+studio/build/*.luau, studio/build/Build/*.luau and studio/npc/ClubSpots.luau (keyed by their paths under studio/build)
+with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
     python3 studio/gates/tests/build_mock_test.py
 """
 import glob
@@ -60,10 +60,8 @@ def bundle(extra=None, repo=REPO):
     (the single owner of the source list) and, for a harness, EXTRA = {harness, gate} Luau sources."""
     build = os.path.join(repo, "studio", "build")
     paths = sorted(glob.glob(os.path.join(build, "*.luau")) + glob.glob(os.path.join(build, "Build", "*.luau")))
-    # the dance pit's spots, checked against the built pit floor (keyed ../npc/ClubSpots.luau, not a kit module); the
-    # NPCs' seat grouping and its claims, which the communal counter's grill sections are built from
-    for name in ("ClubSpots", "SeatGroups", "Claims"):
-        paths.append(os.path.join(repo, "studio", "npc", name + ".luau"))
+    # the dance pit's spots, checked against the built pit floor (keyed ../npc/ClubSpots.luau, not a kit module)
+    paths.append(os.path.join(repo, "studio", "npc", "ClubSpots.luau"))
     entries = []
     for path in paths:
         key = os.path.relpath(path, build).replace(os.sep, "/")

@@ -8149,21 +8149,6 @@ Kit.Detail.SKY_SPILL_REACH = 0.75
 Kit.Light.SkySpill = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 0.8, Range = 60, Angle = 120,
 	Shadows = false }
 
--- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
--- grill Part and the food runtime (ServerScriptService.DalbitFood: Tables, Setting) reads. A grill is a Part tagged Tag,
--- its top face the cooking plane; the Build makes the communal trench's sections such Parts (Zones.Lower.Communal).
-Kit.Grills = {
-	Tag = "DalbitGrill",          -- CollectionService tag on every grill Part
-	Key = "GrillKey",             -- attribute: the grill's key, unique in the house
-	Size = "GrillSize",           -- attribute: its size class (a key of the runtime's grill capacities)
-	TabletAt = "TabletAt",        -- attribute (a CFrame): its tablet's foot centre on the counter top, turned as the
-	                              -- diners it serves face (the tablet's screen tips back toward them)
-	SettingOf = "SettingOf",      -- attribute on a piece of an empty setting: the GrillKey whose setting it is
-	Seats = "Seats",              -- the ObjectValue on a grill Part naming the Folder of its seats
-	SeatList = "SeatList",        -- that Folder's name (under the Part): one ObjectValue per Seat
-	Communal = { Key = "Communal_", Size = "Trench" }, -- the trench's sections: keys Communal_<i> west to east, size
-}
-
 -- Sit on any seat (phase 5q, b4's; ServerScriptService.DalbitNpcs.SeatPrompts): a ProximityPrompt on every Seat in
 -- the roots below, shown while the seat is free (no Occupant, not Disabled, not reserved in Claims). The prompt keeps
 -- the default ProximityPrompt look and its default Exclusivity (one prompt per key at a time, the nearest), so a table
