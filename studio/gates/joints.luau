@@ -111,9 +111,6 @@ local ACCEPT = {
 		"shophouse punched windows: per-window heads in line over a pier (DECISIONS 5j-50)" },
 	{ "%.PanelGlow$", "%.PanelGlow$",
 		"UMBRA banquette: two backlit panels either side of its sections' gap (DECISIONS 5j-35)" },
-	{ "Shop_boutique%.VitrineGlass$", "Shop_boutique%.VitrineGlass$",
-		"two boutique wall vitrines' glass fronts at the back corner: separate cases a margin apart, not one run turning "
-			.. "(6c1 boutique, docs/detail-notes/6c/notes.md)" },
 }
 -- Accepted coplanar overlaps, as ACCEPT (each with its DECISIONS row).
 local ACCEPT_COPLANAR = {

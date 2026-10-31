@@ -19,7 +19,8 @@
 --   ProfileParts.display(id, Kit, Catalogue)    -- the item on show (Kit.Profile.Display): a Model (not parented),
 --                                               -- anchored, no collision, query or touch, its WorldPivot its base;
 --                                               -- flair as `flair` builds it, a wearable unattached at the stand-in
---                                               -- rig's sizes (Kit.Profile.Display.Rig), its pivot under the middle
+--                                               -- rig's sizes (Kit.Profile.Display.Rig) on its slot's stand when it
+--                                               -- has one (Catalogue.PartSlots' `stand`), its pivot under the middle
 --                                               -- of its box, the wearer's front (-Z) the pivot's front; nil when
 --                                               -- the item has no parts
 --   ProfileParts.flairSet(Kit, equipped)        -- the set Setting.equip takes from a view's equipped ({ [Catalogue
@@ -570,7 +571,13 @@ function ProfileParts.display(id: string, Kit, Catalogue): Model?
 	model.Name = string.format(Kit.Profile.Parts.Model, spec.slot)
 	local lo = Vector3.new(math.huge, math.huge, math.huge)
 	local hi = Vector3.new(-math.huge, -math.huge, -math.huge)
-	for _, r in ProfileParts.pieces(spec, u) do
+	local recs = ProfileParts.pieces(spec, u)
+	if spec.stand then
+		for _, r in ProfileParts.pieces({ pieces = spec.stand }, u) do
+			table.insert(recs, r)
+		end
+	end
+	for _, r in recs do
 		local p = newPart(r, Kit)
 		p.CFrame = r.cf
 		p.Parent = model
