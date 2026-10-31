@@ -49,10 +49,11 @@
 --   "Off"    every rig light, panel, line (the halo's glow and the corona too), beam and the haze dark.
 -- Cue maps (docs/detail-notes/eclipse-cues/README.md): while the set plays a track with a cue map (ReplicatedStorage.
 -- ClubLife's CueMap_<key> for the player's Track attribute), ReplicatedStorage.DalbitClub.ClubCues reads it against the
--- player's TimePosition, skipping whatever a seek or a track change passes (SeekJump). Under "Music" what ramps
--- starts CueLead seconds ahead of a cue, so the lasers' fan is open enough to read on its time, and what is instant
--- lands on the time itself: a drop cue's burst (the lasers, the heads' opening and beams) rises from CueLead ahead and
--- its flashes, wash cut and count come on the time; a burst cue starts a peak's burst CueLead ahead; a break cue ends
+-- player's TimePosition, skipping whatever a seek or a track change passes (SeekJump); while the player carries PausedAt
+-- (the staff's pause) the reader is not stepped, and on the resume it carries on from where it stopped. Under
+-- "Music" what ramps starts CueLead seconds ahead of a cue, so the lasers' fan is open enough to read on its time, and
+-- what is instant lands on the time itself: a drop cue's burst (the lasers, the heads' opening and beams) rises from
+-- CueLead ahead and its flashes, wash cut and count come on the time; a burst cue starts a peak's burst CueLead ahead; a break cue ends
 -- the drop and the burst on its time (the rig has no look of its own for falling energy); a build cue does nothing.
 -- The detector then starts no drop of its own, and no peak within CuePeakWindow of a burst cue's time (so the two never
 -- double; elsewhere its peaks run), while the level, the motion, the swell and the Beat still follow the music. A track with no map (or
@@ -383,7 +384,10 @@ RunService.RenderStepped:Connect(function(dt)
 	local calmName = life and life:GetAttribute("ReduceMotion")
 	local calm = calmName ~= nil and Players.LocalPlayer:GetAttribute(calmName) == true
 	local holdDrops, holdPeaks = false, false
-	if music and life and life:GetAttribute("CueLead") then
+	if music and music:GetAttribute("PausedAt") ~= nil then
+		-- the staff's pause: the reader is not stepped, so it fires nothing while the track holds and carries on from
+		-- the same place on the resume (a seek there re-indexes it, as any seek does)
+	elseif music and life and life:GetAttribute("CueLead") then
 		local track, pos, lead = music:GetAttribute("Track"), music.TimePosition, life:GetAttribute("CueLead")
 		local early, due
 		early, due, holdDrops, holdPeaks = ClubCues.step(cueReader, track,
