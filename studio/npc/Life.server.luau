@@ -516,11 +516,11 @@ local POSTS = {
 	Cart = { rect = Plan.CART_COUNTER, side = "E", gap = C.CounterGap, floor = MAIN },
 }
 -- the servers' pickups: the kitchen pass's dining side, in front of the lower service lift door; and the drinks
--- cart's, half an aisle off its counter's north end, where a tray leaves the cart (its bartender's errands)
+-- cart's, half an aisle out of its work strip's north end, where a tray leaves the cart (its bartender's errands)
 local PICKUPS = {
 	Pass = { rect = Plan.KITCHEN_PASS, side = "N", gap = C.AisleGap, floor = MAIN },
 	ServiceLift = { rect = serviceDoor, side = "N", gap = C.AisleGap, floor = LOWER },
-	Cart = { rect = Plan.CART_COUNTER, side = "N", gap = C.AisleGap, floor = MAIN },
+	Cart = { rect = Plan.CART_STRIP, side = "N", gap = C.AisleGap, floor = MAIN },
 }
 
 -- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it
@@ -680,7 +680,8 @@ end
 -- says so; true on arrival, else false and why (NpcWalk.walkTo's reason, or the error). A walk that finds no path is
 -- tried again after HouseRules.retryWait (BlockedTime, doubled each try) until StuckTime has passed: the navmesh may be
 -- rebuilding round a door or a car that moved. Its caller sets it onto its place once after that, where it does
-local function go(r, goal, reach, to, keep)
+-- (direct: NpcWalk.walkTo's, a straight walk where no path is found: a short way out of a narrow spot)
+local function go(r, goal, reach, to, keep, direct)
 	local npc = r.npc
 	local venues = doorVenues(r.at, to)
 	r.doorVenues, r.walking = venues, true
@@ -691,7 +692,7 @@ local function go(r, goal, reach, to, keep)
 	local since, tries = os.clock(), 0
 	local ok, arrived, why
 	while true do
-		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, nil, keep)
+		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, nil, keep, direct)
 		tries += 1
 		if not ok or arrived or why ~= "NoPath" then
 			break
@@ -2498,8 +2499,9 @@ local function workLoop(r)
 	local pickupSpec = errand and PICKUPS[errand.pickup]
 	local pickup = pickupSpec and place(pickupSpec, 1, 1).at
 	-- the errand (a stand-in for the Kitchen's Bartender jobs): a seat of one of its targets (picked evenly, then a seat
-	-- at random); from the post to the pickup, then carrying to the seat's first approach, a stay facing it, and back to
-	-- the post (set onto it if that walk gives up), held there again
+	-- at random); from the post to the pickup, then carrying to the seat's first approach, a stay facing it, back to the
+	-- pickup and to the post (set onto it if that walk gives up), held there again. The legs between the post and the
+	-- pickup walk straight where no path is found (the cart's strip is narrower than the path agent)
 	local function errandWalk()
 		local t = errand.targets[rng:NextInteger(1, #errand.targets)]
 		local folder = find(building, t.zone)
@@ -2529,7 +2531,7 @@ local function workLoop(r)
 		local npc = r.npc
 		overlay(npc, nil)
 		hold(npc, false)
-		go(r, pickup, C.SpotReach)
+		go(r, pickup, C.SpotReach, nil, nil, true)
 		overlay(npc, errand.carry)
 		if go(r, points[1], C.SitReach) then
 			face(r, seat.Position)
@@ -2537,7 +2539,8 @@ local function workLoop(r)
 			task.wait(errand.stay)
 		end
 		overlay(npc, nil)
-		if not go(r, r.post.at, C.SpotReach) then
+		go(r, pickup, C.SpotReach)
+		if not go(r, r.post.at, C.SpotReach, nil, nil, true) then
 			setOnto(r, r.post.at, r.post.face, "its errand's walk back gave up")
 		end
 		face(r, r.post.face)
