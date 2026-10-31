@@ -2498,7 +2498,13 @@ like ECLIPSE LIFE's, not building geometry.
         furniture does not block it; a seat behind a wall shows none). A press is checked again on the server
         (free, within Distance + Reach, and a ray from the player to the
         prompt's point passing only bodies and the seat's furniture) and sits the player there; a
-        player already seated moves. A booth seat closed by the glass is
+        player already seated is refused (stand up first). While the
+        local player is seated (any Seat or VehicleSeat), no sit prompt
+        shows for them (brief 28): ReplicatedStorage.DalbitNpcs.SeatClient
+        finds the prompts by their tag (Kit.Seats.Name, published on that
+        folder's SitPromptName attribute) and zeroes their
+        MaxActivationDistance on that client only, putting it back as
+        they stand; the menu, grill, bill and lift prompts are untouched. A booth seat closed by the glass is
         sat at its bench's open end and slid along with the NPCs'
         NpcWalk.slide when the way is clear, else sat directly (a seat
         whose bench lookup fails is warned about once and sat directly). A
