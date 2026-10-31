@@ -406,6 +406,41 @@ test("Kit: each teleport chip reads its floor as the lift HUD does, its key and 
 	end
 end)
 
+test("/visit: a chip's key or label in any case, spaces and underscores optional; nothing else", function()
+	local keys = { "RANDOM", "UNBROKEN", "han_seoah", "oda_ryu" }
+	local labels = { "RANDOM", "UNBROKEN", "SEOAH", "ODA RYU" }
+	eq(StaffRules.chatVisit("seoah", keys, labels), "han_seoah", "a label")
+	eq(StaffRules.chatVisit("  Han_Seoah ", keys, labels), "han_seoah", "a key")
+	eq(StaffRules.chatVisit("oda ryu", keys, labels), "oda_ryu", "a label of two words")
+	eq(StaffRules.chatVisit("odaryu", keys, labels), "oda_ryu", "its spaces optional")
+	eq(StaffRules.chatVisit("random", keys, labels), "RANDOM", "the draw")
+	eq(StaffRules.chatVisit("unbroken", keys, labels), "UNBROKEN", "the group")
+	eq(StaffRules.chatVisit("", keys, labels), nil, "nothing typed")
+	eq(StaffRules.chatVisit("nobody", keys, labels), nil, "no such chip")
+	eq(StaffRules.cue(keys, "oda_ryu"), "oda_ryu", "the panel's request: a key")
+	eq(StaffRules.cue(keys, "ODA RYU"), nil, "the panel sends keys, not labels")
+end)
+
+test("Kit: the VISIT row's chips (RANDOM, then each named act) and where the acts in are kept", function()
+	local P, C = Kit.Atmosphere.Panel, Kit.Celeb
+	local keys, labels = string.split(P.VisitKeys, ","), string.split(P.VisitLabels, ",")
+	eq(keys[1], C.Random, "RANDOM first")
+	eq(#keys, #C.StaffChips, "a chip each")
+	eq(#labels, #keys, "a label each")
+	for i, chip in C.StaffChips do
+		eq(keys[i], chip.star or chip.group or C.Random, "chip " .. i .. "'s key")
+		eq(labels[i], chip.label, "chip " .. i .. "'s label")
+		assert(not string.find(labels[i], ","), "a label with a comma")
+	end
+	for i = 2, #keys do
+		assert(C.Stars[keys[i]] or C.Groups[keys[i]], keys[i] .. ": no star or group")
+	end
+	eq(P.VisitFolder, C.State.folder, "the state's folder")
+	eq(P.VisitName, C.State.name, "its Configuration")
+	eq(P.VisitAttribute, C.State.visiting, "its attribute")
+	eq(Kit.Atmosphere.Staff.commands.visit, "/visit", "the chat command")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

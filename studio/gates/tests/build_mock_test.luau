@@ -6,11 +6,12 @@
 -- The luau CLI has no file IO and the kit's sources outgrow the command line, so a driver bundles them with this file:
 -- run from the repo root:
 --   python3 studio/gates/tests/build_mock_test.py
--- (the driver passes the sources of studio/build/*.luau, studio/build/Build/*.luau and studio/npc/ClubSpots.luau,
--- SeatGroups.luau, Claims.luau and HostRules.luau, keyed by their paths under studio/build, as this chunk's argument). Prints the
+-- (the driver passes the sources of studio/build/*.luau, studio/build/Build/*.luau, studio/npc/ClubSpots.luau,
+-- SeatGroups.luau, Claims.luau and HostRules.luau, ReplicatedStorage.DalbitFood's FoodModels and FoodTone and
+-- studio/context/*.luau, keyed by their paths under studio/build, as this chunk's argument). Prints the
 -- totals (parts, lights, shadowed lights), the parts per system folder and per zone and Props folder, the audio
--- instances by class, the lights and shadowed lights per light name, the communal counter's grill sections, and
--- Build.slice's; errors on any constructor failure.
+-- instances by class, the lights and shadowed lights per light name, the communal counter's grill sections, the
+-- tablet places' seats, their tablets' facing and clearance, and Build.slice's; errors on any constructor failure.
 -- A second chunk argument, EXTRA = { harness = <Luau source>, gate = <Luau source> }, makes the run stop once the
 -- Building is built and hand the mock to the harness instead (joints_mock_test.py's): the harness chunk gets the mock's
 -- context table (root, methods, env, requireModule, kit, BASEPART, Enum) and the gate source, and its return value is
@@ -846,6 +847,454 @@ do
 		end
 	end
 	print(string.format("Communal grills: %d sections over %d seats, %d setting pieces", #grills, seats, pieces))
+end
+
+-- the tablet places' seats (6b2, Build.placeSeats; brief 23 answer 11: each group its own TABLE): every group of the
+-- lower bars (Kit.Bars.Places: every Seat of its zones) and of the cart (Kit.Cart.Home, its own stools in the terrace
+-- zone, and each of Kit.Cart.Serves, the wind portal's loungers and the hall lounge): one Attachment of its key in its
+-- zones, tagged, with its Place, Key and title (Name), and Tablet false where it has no tablet; one with no tablet at its
+-- seats' centre on a Kit.Lifts floor; its seat Folder naming every Seat of its zones (under a holder, the Seat's
+-- outermost Model in the zone, matching the zone's pattern where one is given) once and nothing else, with seats from
+-- every zone. No Seat is named by two places, or by a place and a grill (a trench section's Seats, or a grill table's
+-- model, Kit.Food.Table.Kinds). And the champagne tower's place on every VIP booth
+local tabletPlaces = {} -- key -> { attachment, seats }: the facing check below reads them
+do
+	local TP, B = Kit.Food.Table, Kit.Bars
+	local function fail(what)
+		table.insert(failures, "tablet places: " .. what)
+	end
+	local function zoneOf(zone)
+		local system, name = string.match(zone, "^(%w+)%.(%w+)$")
+		return methods.FindFirstChild(methods.FindFirstChild(root, system), name)
+	end
+	local places = {}
+	for _, bar in B.Places do
+		for _, g in bar.groups do
+			local sources = {}
+			for _, z in g.zones do
+				table.insert(sources, { zone = B.System .. "." .. z })
+			end
+			table.insert(places, { place = bar.place, key = g.key, name = g.name, tablet = g.tablet ~= false,
+				sources = sources })
+		end
+	end
+	local C = Kit.Cart
+	table.insert(places, { place = C.Place, key = C.Key, name = C.Name, tablet = true, sources = { C.Home } })
+	for _, g in C.Serves do
+		table.insert(places, { place = C.Place, key = g.key, name = g.name, tablet = false, sources = { g } })
+	end
+	-- every tagged place in the Building, by key
+	local byKey = {}
+	for _, d in methods.GetDescendants(root) do
+		if d.ClassName == "Attachment" and methods.HasTag(d, TP.TabletPlaceTag) then
+			local key = d:GetAttribute(TP.TabletPlaceKeyAttribute)
+			byKey[key] = byKey[key] or {}
+			table.insert(byKey[key], d)
+		end
+	end
+	local floorYs = {}
+	for _, f in Kit.Lifts.Floors do
+		table.insert(floorYs, Kit.world(0, 0, f.z).Y)
+	end
+	local counts = {}
+	for _, pl in places do
+		local found = byKey[pl.key] or {}
+		local a = found[1]
+		if #found ~= 1 or a.Name ~= TP.TabletPlaceName or a:GetAttribute(TP.TabletPlaceAttribute) ~= pl.place
+			or a:GetAttribute(TP.TabletPlaceTitleAttribute) ~= pl.name
+			or a:GetAttribute(TP.TabletPlaceTabletAttribute) ~= (if pl.tablet then nil else false) then
+			fail(string.format("%s: %d tagged places, or its name, place, title or tablet wrong", pl.key, #found))
+			continue
+		end
+		local want, n, perZone = {}, 0, {}
+		for _, src in pl.sources do
+			local zf = zoneOf(src.zone)
+			local k = 0
+			for _, d in methods.GetDescendants(zf) do
+				if d.ClassName == "Seat" then
+					local holder = d
+					local node = d.Parent
+					while node and node ~= zf do
+						if node.ClassName == "Model" then
+							holder = node
+						end
+						node = node.Parent
+					end
+					if not src.holder or string.match(holder.Name, src.holder) then
+						want[d], n, k = true, n + 1, k + 1
+					end
+				end
+			end
+			if k == 0 then
+				fail(pl.key .. ": no seat in " .. src.zone .. (src.holder and " under " .. src.holder or ""))
+			end
+			table.insert(perZone, src.zone .. " " .. k)
+		end
+		local ref = methods.FindFirstChild(a, TP.TabletPlaceSeats)
+		local got, seen, seats = 0, {}, {}
+		for _, v in (ref and ref.Value and methods.GetChildren(ref.Value) or {}) do
+			got += 1
+			if not want[v.Value] or seen[v.Value] then
+				fail(pl.key .. " names a seat outside its zones, or one twice")
+			end
+			seen[v.Value] = true
+			table.insert(seats, v.Value)
+		end
+		if got ~= n then
+			fail(string.format("%s names %d seats, its zones hold %d", pl.key, got, n))
+		end
+		local at = a.Parent.CFrame * a.CFrame
+		if not pl.tablet and #seats > 0 then
+			local sum = Vector3.zero
+			for _, seat in seats do
+				sum += seat.Position
+			end
+			local mid, onFloor = sum / #seats, false
+			for _, y in floorYs do
+				onFloor = onFloor or math.abs(at.Position.Y - y) < 1e-6
+			end
+			if math.abs(at.Position.X - mid.X) > 1e-6 or math.abs(at.Position.Z - mid.Z) > 1e-6 or not onFloor then
+				fail(pl.key .. ": not at its seats' centre on a floor")
+			end
+		end
+		tabletPlaces[pl.key] = { attachment = a, seats = seats, tablet = pl.tablet }
+		counts[#counts + 1] = string.format("%s %q %d (%s)", pl.key, pl.name, got, table.concat(perZone, ", "))
+	end
+	-- every Seat a grill or a place names, by how many name it
+	local named = {}
+	local function name(seat)
+		named[seat] = (named[seat] or 0) + 1
+	end
+	for _, d in methods.GetDescendants(root) do
+		if d.ClassName == "Attachment" and methods.HasTag(d, TP.TabletPlaceTag) then
+			local ref = methods.FindFirstChild(d, TP.TabletPlaceSeats)
+			for _, v in (ref and ref.Value and methods.GetChildren(ref.Value) or {}) do
+				name(v.Value)
+			end
+		elseif methods.HasTag(d, Kit.Grills.Tag) then
+			local ref = methods.FindFirstChild(d, Kit.Grills.Seats)
+			for _, v in (ref and ref.Value and methods.GetChildren(ref.Value) or {}) do
+				name(v.Value)
+			end
+		elseif d.ClassName == "Model" then
+			for _, pattern in TP.Kinds do
+				if string.match(d.Name, pattern) then
+					for _, s in methods.GetDescendants(d) do
+						if s.ClassName == "Seat" then
+							name(s)
+						end
+					end
+					break
+				end
+			end
+		end
+	end
+	for seat, n in named do
+		if n > 1 then
+			fail(string.format("%s is named by %d grills or places", methods.GetFullName(seat), n))
+		end
+	end
+	local towers = 0
+	for _, x0 in Plan.VIP_BOOTH_X do
+		local m = methods.FindFirstChild(methods.FindFirstChild(methods.FindFirstChild(root, B.System), "Eclipse"),
+			"VipBooth_" .. x0)
+		local at = m and methods.FindFirstChild(m, B.Tower.PlaceName, true)
+		if at and at.ClassName == "Attachment" then
+			towers += 1
+		else
+			fail("VipBooth_" .. x0 .. " has no " .. B.Tower.PlaceName)
+		end
+	end
+	print(string.format("Tablet places: %s seats; %d tower places", table.concat(counts, "; "), towers))
+end
+
+-- the tablets face their sitters (6b interfaces "TabletPlace": a place's CFrame is the tablet's foot turned as its
+-- diners face, as a grill's Kit.Grills.TabletAt): the runtime builds FoodModels.tablet at the CFrame (Food.server's
+-- buildTablet: built unturned, then pivoted onto it), so the tablet's Screen, the real FoodModels.tablet's, is turned
+-- by it. For every tablet place with a tablet (the bars' counters, the cart, and the jeongja, SkyGarden.pavilion built on
+-- a stand-in garden, its title the Sky Garden floor's name; one with Tablet false has none to face) and every trench
+-- section's TabletAt: its nearest seat (in plan) lies in front of the screen's face, and that seat's sitter faces the
+-- tablet (the Seat's front toward it)
+do
+	local function fail(what)
+		table.insert(failures, "tablet facing: " .. what)
+	end
+	-- ReplicatedStorage.DalbitShared, the client's copies of Kit and Build (studio/build's), stands for the kit's own
+	-- modules here; ReplicatedStorage.DalbitFood holds FoodModels and FoodTone
+	local rs = methods.GetService(game, "ReplicatedStorage")
+	local shared = new("Folder")
+	shared.Name = "DalbitShared"
+	shared.Parent = rs
+	table.insert(rawget(shared, "__children"), methods.FindFirstChild(kit, "Kit"))
+	table.insert(rawget(shared, "__children"), build)
+	local food = new("Folder")
+	food.Name = "DalbitFood"
+	food.Parent = rs
+	module("FoodTone", "../services/ReplicatedStorage/DalbitFood/FoodTone.luau", food)
+	local FoodModels = requireModule(module("FoodModels", "../services/ReplicatedStorage/DalbitFood/FoodModels.luau",
+		food))
+	local built = FoodModels.tablet(new("Model"), 0, 0, 0, 0)
+	-- the screen's face, in the tablet's own frame (its pivot's): the lit part's top face, its thin side
+	local face = built.model.WorldPivot:ToObjectSpace(built.screen.CFrame).UpVector
+	-- the context constructors: ServerStorage.DalbitContext beside DalbitBuild (its BuildRoot finds the kit), as
+	-- ModuleScripts, and Scripts for the .client templates, which are cloned, never run
+	local ctx = new("Folder")
+	ctx.Name = "DalbitContext"
+	ctx.Parent = ss
+	for _, path in paths do
+		local base, kind = string.match(path, "^%.%./context/([%w]+)%.?(%a*)%.luau$")
+		if base then
+			module(base, path, ctx, (kind == "server" or kind == "client") and "Script" or "ModuleScript")
+		end
+	end
+	-- the kit's Kit was loaded with no context beside it, so it has no Sky Garden floor (Kit.Lifts.Floors' GARDEN entry,
+	-- the jeongja's title); a second load of it beside DalbitContext has, as Studio's does, lent for the pavilion's build
+	local withCtx = new("Folder")
+	withCtx.Name = "DalbitBuildContext"
+	withCtx.Parent = ss
+	module("Plan", "Plan.luau", withCtx)
+	local KitCtx = requireModule(module("Kit", "Kit.luau", withCtx))
+	local gardenKey = Kit.Lifts.GARDEN
+	Kit.Lifts.Floors[gardenKey] = KitCtx.Lifts.Floors[gardenKey]
+	local garden = new("Model")
+	garden.Name = "SkyGarden"
+	local okGarden, errGarden = xpcall(requireModule(methods.FindFirstChild(ctx, "SkyGarden")).pavilion,
+		debug.traceback, garden)
+	Kit.Lifts.Floors[gardenKey] = nil
+	if not okGarden then
+		fail("SkyGarden.pavilion: " .. tostring(errGarden))
+	end
+	local TP = Kit.Food.Table
+	local checks = {}
+	for _, d in methods.GetDescendants(garden) do
+		if d.ClassName == "Attachment" and methods.HasTag(d, TP.TabletPlaceTag) then
+			local seats = {}
+			local ref = methods.FindFirstChild(d, TP.TabletPlaceSeats)
+			for _, v in (ref and ref.Value and methods.GetChildren(ref.Value) or {}) do
+				table.insert(seats, v.Value)
+			end
+			table.insert(checks, { name = d:GetAttribute(TP.TabletPlaceKeyAttribute), at = d.Parent.CFrame * d.CFrame,
+				seats = seats })
+			if d:GetAttribute(TP.TabletPlaceTitleAttribute) ~= KitCtx.Lifts.Floors[gardenKey].en then
+				fail("the jeongja's title is not the Sky Garden floor's English name")
+			end
+		end
+	end
+	if #checks ~= 1 then
+		fail(string.format("the jeongja: %d tablet places on the stand-in garden", #checks))
+	end
+	for key, p in tabletPlaces do
+		if p.tablet then
+			table.insert(checks, { name = key, at = p.attachment.Parent.CFrame * p.attachment.CFrame, seats = p.seats })
+		end
+	end
+	for _, d in methods.GetDescendants(root) do
+		local at = methods.HasTag(d, Kit.Grills.Tag) and d:GetAttribute(Kit.Grills.TabletAt)
+		if at then
+			local seats = {}
+			local ref = methods.FindFirstChild(d, Kit.Grills.Seats)
+			for _, v in (ref and ref.Value and methods.GetChildren(ref.Value) or {}) do
+				table.insert(seats, v.Value)
+			end
+			table.insert(checks, { name = d:GetAttribute(Kit.Grills.Key), at = at, seats = seats })
+		end
+	end
+	local names = {}
+	for _, c in checks do
+		local near, best = nil, math.huge
+		for _, seat in c.seats do
+			local off = seat.Position - c.at.Position
+			local dist = math.sqrt(off.X * off.X + off.Z * off.Z)
+			if dist < best then
+				near, best = seat, dist
+			end
+		end
+		if not near then
+			fail(tostring(c.name) .. " has no seats")
+			continue
+		end
+		local screen = c.at * CFrame.new() -- the place's own frame, no offset
+		local normal = (screen * face) - screen.Position
+		local toSeat = near.Position - c.at.Position
+		local level = Vector3.new(toSeat.X, 0, toSeat.Z)
+		if level:Dot(normal) <= 0 then
+			fail(string.format("%s: its tablet's screen faces away from its nearest seat %s", tostring(c.name),
+				methods.GetFullName(near)))
+		end
+		if near.CFrame.LookVector:Dot(-level) <= 0 then
+			fail(string.format("%s: its nearest seat %s faces away from the tablet", tostring(c.name),
+				methods.GetFullName(near)))
+		end
+		table.insert(names, tostring(c.name))
+	end
+	table.sort(names)
+	print(string.format("Tablet facing: %d places checked (%s)", #names, table.concat(names, ", ")))
+	-- every tablet place with a tablet keeps its tablet clear (Props.offTablet: a counter prop never stands on a tablet
+	-- place's footprint): the runtime's tablet (FoodModels.tablet) placed there, no part of the Building or the stand-in
+	-- garden that shows (Transparency under 1: an invisible light carrier or haze volume is no clash) has a box that
+	-- reaches into a box of the tablet's parts; and the built tablet stands inside the footprint Props.offTablet keeps
+	-- clear, the square of its slab width (Kit.Food.Models.Tablet.W) centred on its pivot
+	local function box(cfr, size)
+		local lo, hi = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+		for _, sx in { -1, 1 } do
+			for _, sy in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					local p = cfr * (size / 2 * Vector3.new(sx, sy, sz))
+					lo, hi = lo:Min(p), hi:Max(p)
+				end
+			end
+		end
+		return lo, hi
+	end
+	local pivot, half = built.model.WorldPivot, Kit.Food.Models.Tablet.W / 2
+	local own = {} -- the tablet's parts, each its CFrame in the tablet's own frame and its size
+	for _, d in methods.GetDescendants(built.model) do
+		if BASEPART[d.ClassName] then
+			local rel = pivot:ToObjectSpace(d.CFrame)
+			table.insert(own, { cf = rel, size = d.Size })
+			local lo, hi = box(rel, d.Size)
+			if lo.X < -half or hi.X > half or lo.Z < -half or hi.Z > half then
+				clash("the tablet's " .. d.Name .. " reaches out of Props.offTablet's footprint")
+			end
+		end
+	end
+	local function clash(what)
+		table.insert(failures, "tablets clear: " .. what)
+	end
+	local touch = 1e-3 -- studs: parts meeting face to face (the tablet's foot on its top or pad) don't clash
+	local places = {} -- the tablet places with a tablet: the jeongja's on the stand-in garden, and the Building's
+	for _, d in methods.GetDescendants(garden) do
+		if d.ClassName == "Attachment" and methods.HasTag(d, TP.TabletPlaceTag) then
+			table.insert(places, { name = d:GetAttribute(TP.TabletPlaceKeyAttribute), at = d.Parent.CFrame * d.CFrame })
+		end
+	end
+	for key, p in tabletPlaces do
+		if p.tablet then
+			table.insert(places, { name = key, at = p.attachment.Parent.CFrame * p.attachment.CFrame })
+		end
+	end
+	local clear = {}
+	for _, pl in places do
+		local boxes = {}
+		for _, t in own do
+			local lo, hi = box(pl.at * t.cf, t.size)
+			table.insert(boxes, { lo = lo, hi = hi })
+		end
+		local before = #failures
+		for _, where in { root, garden } do
+			for _, d in methods.GetDescendants(where) do
+				if BASEPART[d.ClassName] and d.Transparency < 1 then
+					local lo, hi = box(d.CFrame, d.Size)
+					for _, t in boxes do
+						if lo.X < t.hi.X - touch and hi.X > t.lo.X + touch and lo.Y < t.hi.Y - touch
+							and hi.Y > t.lo.Y + touch and lo.Z < t.hi.Z - touch and hi.Z > t.lo.Z + touch then
+							clash(string.format("%s's tablet clashes with %s", tostring(pl.name), methods.GetFullName(d)))
+							break
+						end
+					end
+				end
+			end
+		end
+		if #failures == before then
+			table.insert(clear, tostring(pl.name))
+		end
+	end
+	table.sort(clear)
+	print(string.format("Tablets clear: %d of %d places (%s)", #clear, #places, table.concat(clear, ", ")))
+end
+
+-- the door plates (brief 29; Kit.Party.Plate, HostDesk's): one DoorPlate part per Plan.NORTH_DOOR_PLATES and
+-- WEST_DOOR_PLATES entry, anchored, tagged Plate.Tag with Plate.RoomAttribute a Kit.Party.Rooms id; its face toward the
+-- room's corridor (Rooms.out) at least Plate.Line + 2 * Plate.Margin high (the runtime's one line in its margins); its
+-- back in the plane of a corridor face of the room's front that meets it (its front wall's, or a screen frame's in its
+-- screens chunk: a plate between two stiles meets them at its ends), and no other part of the Building inside it (the
+-- screens, the coat racks or anything else)
+do
+	local Q = Kit.Party.Plate
+	local function fail(what)
+		table.insert(failures, "door plates: " .. what)
+	end
+	local rooms, want = {}, 0
+	for _, room in Kit.Party.Rooms do
+		rooms[room.id] = room
+	end
+	for _, set in { Plan.NORTH_DOOR_PLATES, Plan.WEST_DOOR_PLATES } do
+		for _, plates in set do
+			want += #plates
+		end
+	end
+	-- a part's world AABB {lo, hi} (the mock's CFrame columns are its axes)
+	local function box(d)
+		local c, h = d.CFrame, d.Size / 2
+		local function ab(v)
+			return V3.new(math.abs(v.X), math.abs(v.Y), math.abs(v.Z))
+		end
+		local e = ab(c.rx) * h.X + ab(c.ry) * h.Y + ab(c.rz) * h.Z
+		return { c.p - e, c.p + e }
+	end
+	local AXES = { "X", "Y", "Z" }
+	local all, plates = {}, {}
+	for _, d in methods.GetDescendants(root) do
+		if BASEPART[d.ClassName] then
+			table.insert(all, { part = d, box = box(d) })
+			if d.Name == "DoorPlate" then
+				table.insert(plates, all[#all])
+			end
+		end
+	end
+	if #plates ~= want or want == 0 then
+		fail(string.format("%d DoorPlate parts for %d plan plates", #plates, want))
+	end
+	local EPS = 1e-4
+	for _, pl in plates do
+		local d, b = pl.part, pl.box
+		local id = d:GetAttribute(Q.RoomAttribute)
+		local room = rooms[id]
+		if not (room and methods.HasTag(d, Q.Tag) and d.Anchored) then
+			fail(d:GetFullName() .. " is not anchored, tagged " .. Q.Tag .. " with a Kit.Party.Rooms id: " .. tostring(id))
+			continue
+		end
+		-- the corridor's world axis (plan x is world X, plan y is world -Z) and sign
+		local k, sgn = room.out[1] ~= 0 and "X" or "Z", room.out[1] ~= 0 and room.out[1] or -room.out[2]
+		local height = b[2].Y - b[1].Y
+		if height < Q.Line + 2 * Q.Margin - 1e-6 then
+			fail(string.format("%s (%s) is %.3f high, under the runtime's %.3f", d:GetFullName(), id, height,
+				Q.Line + 2 * Q.Margin))
+		end
+		local back = sgn > 0 and b[1][k] or b[2][k]
+		local front = string.gsub(room.screens, "_Screens$", "_Front")
+		local on
+		for _, o in all do
+			if o.part == d then
+				continue
+			end
+			local ob = o.box
+			local inside, across = true, true
+			for _, a in AXES do
+				if ob[1][a] > b[2][a] - EPS or ob[2][a] < b[1][a] + EPS then
+					inside = false
+				end
+				if a ~= k and (ob[1][a] > b[2][a] + EPS or ob[2][a] < b[1][a] - EPS) then
+					across = false
+				end
+			end
+			if inside then
+				fail(string.format("%s (%s) overlaps %s", d:GetFullName(), id, o.part:GetFullName()))
+			end
+			local face = sgn > 0 and ob[2][k] or ob[1][k]
+			local chunk = o.part.Parent
+			if across and math.abs(face - back) < 1e-6
+				and (o.part.Name == front or (chunk and chunk.Name == room.screens)) then
+				on = o.part
+			end
+		end
+		if not on then
+			fail(string.format("%s (%s): its back meets no corridor face of %s or %s", d:GetFullName(), id, front,
+				room.screens))
+		end
+	end
+	print(string.format("Door plates: %d for %d plan plates, each tagged %s with its room, on its front's face plane",
+		#plates, want, Q.Tag))
 end
 
 local slice = new("Folder")

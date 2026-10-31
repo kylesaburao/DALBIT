@@ -34,3 +34,69 @@ Then open a topic doc only when your task needs it:
   director as they become ready.
 - Decisions: `docs/DECISIONS.md`. Phase order: `docs/ROADMAP.md`.
   References: `reference-images/`.
+
+## Architecture map
+
+The code is Luau under `studio/`, synced into the place by Rojo from `default.project.json`. Each folder
+maps to one place location, and a folder's `client/` goes to ReplicatedStorage under the same name. Each
+module's header comment is its contract: what it owns, its API, and its Kit values. Tests live in each
+folder's `tests/`; Rojo ignores them, and they run offline with `luau`.
+
+**Data and build (Edit time; never run at server start):**
+- `studio/build/` → ServerStorage.DalbitBuild.
+  - `Kit.luau`: every named value (Palette, Finish, Light, Display, Food, Npc, Lifts, Settings and the
+    rest). Nothing hard-codes a value Kit names.
+  - `Plan.luau`: layout data, exported from `plans/render_plan.py`.
+  - `Build/*.luau`: the constructors, per system and zone: Structure, Facade, Core, Stair, Walls, Dining,
+    Hall, Fitout, Furniture, Props, Service, Club, Moon and the rest.
+  - `Snapshot.luau`: the per-model sums the gates compare.
+- `studio/context/` → ServerStorage.DalbitContext.
+  - the skyline and towers, the ground district and its plan, traffic, shops, the Sky Garden, the sky
+    ceiling;
+  - generators `*_plan.py` produce `*Plan.luau`, which is never hand-edited;
+  - `Build5o.luau` is the place build entry point.
+- `studio/services/ReplicatedStorage/DalbitShared/`: symlinks to Kit and Plan, so clients can read them.
+- `plans/`: the plan source and its checks: `render_plan.py`, `export_luau.py`, `npc_approaches.py`.
+- `studio/gates/`: offline and Studio gates: locks, joints, clearances, pathfinding.
+- `studio/anim/`: `build_anims.py` generates the keyframed animations into `out/` (→
+  ServerStorage.DalbitAnims, which the user uploads).
+- `studio/readme/` → Workspace.README, the place's own README. Read it before place work; it mirrors to
+  `studio/Workspace.README.lua`.
+
+**Runtime systems:**
+
+| Folder | Place location | Owns |
+|---|---|---|
+| `studio/services/ServerScriptService/DalbitFood` and `.../ReplicatedStorage/DalbitFood` | ServerScriptService.DalbitFood, ReplicatedStorage.DalbitFood | The food loop: menu and orders (Menu, MenuRules), tables and places (Tables, Setting, PlaceRules), eating (Eat, Interact), the grill (Grill), models (FoodModels, FoodRecipes, TableDetail), the MENU panel and tablet clients. Contract: `docs/detail-notes/6b/interfaces.md` |
+| `studio/services/.../DalbitBars` | ServerScriptService.DalbitBars (+ client) | Delivery at bar and tablet-place seats, and the champagne tower |
+| `studio/services/.../DalbitCeleb` | ServerScriptService.DalbitCeleb | Celebrity visits: rules, runtime, looks, photocards, prompts |
+| `studio/npc` | ServerScriptService.DalbitNpcs (+ ReplicatedStorage.DalbitNpcs) | NPC parties and staff. `Life.server.luau` is the controller; `Machine` is a party's states; `Seating`/`SeatGroups`/`Claims` are seats and reservations; `Service`/`Staff`/`Kitchen` are jobs; `NpcWalk`/`NpcManners`/`NpcFormation` are walking; looks are `NpcLooks`/`Garments`; clients are the seat prompt, host desk panel and party HUD |
+| `studio/lifts` | ServerScriptService.DalbitLifts (+ client) | The six lifts and the service lift: dispatch, rides, displays and the lift HUD |
+| `studio/club` | ServerScriptService.DalbitClub (+ client) | ECLIPSE: club NPCs, DJs and cues, dances, the rig and lights, the DANCE HUD, glowsticks, the camera shake |
+| `studio/player` | ServerScriptService.DalbitPlayer (+ client) | Player features: settings and the mixer, sprint, emotes and the wheel, dance sessions, photo mode, events (folding into MOON in 6c1), the updraft, the shared HUD helpers (`HudText`, `EdgeSlot`) |
+| `studio/sky` | ServerScriptService.DalbitSky (+ client) | The day's clock, weather, city lights, the staff sky panel |
+| `studio/sound` | ServerScriptService.DalbitSound (+ client) | Zone playlists, ambience, music sync, footsteps |
+| `studio/streets` | ServerScriptService.DalbitStreets | Ground pedestrians and the crossing signals |
+| `studio/display` | ServerScriptService.DalbitDisplay | Publishes `Kit.Display` (the house UI look) for every client |
+| `studio/first` | ReplicatedFirst | The loading screen |
+| `studio/services/*` (other folders) | Lighting, SoundService, StarterGui, Teams and so on | Service properties and loose scripts (for example `DoorWords`) |
+
+Conventions: pure-logic modules (no Roblox API, values passed in) sit beside thin runtime scripts, so
+tests drive them offline (for example Grill, Interact, MenuLayout, Seating, CelebRules, BarRules). Each
+file, attribute, remote and Instance tree has one owner, and other writers go through it.
+
+**Docs:**
+- `docs/ROADMAP.md`: phases and their status.
+- `docs/DECISIONS.md`: every decision, with the user's words.
+- `docs/HANDOFF.md`: everyone's entry point.
+- `docs/BUILDER.md` and `docs/DIRECTOR.md`: the two roles. `docs/DIRECTOR-HANDOFF.md` is the live state
+  (history in `-history.md`).
+- `docs/prompts/NN-*.md`: phase and task briefs, with the user's answers recorded in them. A brief's
+  numbered items are the spec.
+- `docs/ops/`: procedures by topic; `ops/README.md` says when to open each (Rojo, studio-mcp, plan,
+  gates, rules, release-check, subagents).
+- `docs/detail-notes/<phase>/`: design and interface notes per phase (for example `6b-design.md`,
+  `6b/interfaces.md`, `6c-design.md`).
+- `docs/reviews/`: review reports. `docs/dashboard/`: the status dashboard.
+- `docs/*-captures/`: reference captures from past phases.
+- `USER_REQUIRED_ACTIONS.md`: the user's to-dos (uploads, badges, ids).

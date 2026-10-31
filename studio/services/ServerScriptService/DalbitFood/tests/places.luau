@@ -82,6 +82,82 @@ test("claim: after the check (the owner removed) a seated diner takes their seat
 	eq(claims[1].seat, seat2, "the seat")
 end)
 
+test("claim: present diners (just sat, or sliding) hold their place; one off every seat ages", function()
+	local owners = {}
+	PlaceRules.claim(owners, { [seat1] = player, [seat2] = npc }, 0, holdOf)
+	-- at 10 the NPC is on a seat but not settled (present only): held, its lastAt 10
+	local _, dropped = PlaceRules.claim(owners, { [seat1] = player }, 10, holdOf, { [npc] = true })
+	eq(#dropped, 0, "present at 10: dropped")
+	eq(owners[npc].lastAt, 10, "present at 10: lastAt")
+	-- off every seat from 10: at 14 held, at 15 (its 5 s grace) dropped
+	_, dropped = PlaceRules.claim(owners, { [seat1] = player }, 14, holdOf)
+	eq(#dropped, 0, "away at 14: dropped")
+	_, dropped = PlaceRules.claim(owners, { [seat1] = player }, 15, holdOf)
+	eq(dropped[1], npc, "away at 15: the npc")
+end)
+
+-- item 41 (the user): a place re-taken after the CHECK, with no order since, ends as its diner stands, with no hold
+test("item 41: check, stand, no order: the place is dropped at once", function()
+	local owners, checked = {}, {}
+	PlaceRules.claim(owners, { [seat1] = player }, 0, holdOf, nil, checked)
+	-- the CHECK at 20 (Setting.release): the owner goes, the mark is set; still seated, they claim seat 1 again at 20.5
+	owners[player] = nil
+	checked[player] = true
+	local claims = PlaceRules.claim(owners, { [seat1] = player }, 20.5, holdOf, nil, checked)
+	eq(#claims, 1, "the new claim")
+	eq(owners[player].checked, true, "a checked place")
+	eq(checked[player], nil, "the mark goes with the claim")
+	-- seated at 21: held
+	local _, dropped = PlaceRules.claim(owners, { [seat1] = player }, 21, holdOf, nil, checked)
+	eq(#dropped, 0, "seated at 21")
+	-- they stand: at the next pass, 21.5, dropped (not 180 s later)
+	_, dropped = PlaceRules.claim(owners, {}, 21.5, holdOf, nil, checked)
+	eq(dropped[1], player, "dropped at 21.5")
+	eq(owners[player], nil, "no place")
+end)
+
+test("item 41: check, order, stand: the place holds for the player's hold", function()
+	local owners, checked = {}, { [player] = true }
+	PlaceRules.claim(owners, { [seat2] = player }, 30, holdOf, nil, checked)
+	eq(owners[player].checked, true, "checked at first")
+	PlaceRules.ordered(owners, checked, player)
+	eq(owners[player].checked, nil, "the order clears it")
+	-- they stand at 31: at 210 (179 away) held, at 211 (180) dropped
+	PlaceRules.claim(owners, { [seat2] = player }, 31, holdOf, nil, checked)
+	local _, dropped = PlaceRules.claim(owners, {}, 210, holdOf, nil, checked)
+	eq(#dropped, 0, "at 210")
+	_, dropped = PlaceRules.claim(owners, {}, 211, holdOf, nil, checked)
+	eq(dropped[1], player, "at 211")
+	-- an order while the mark is pending (before the claim) clears it: the next claim holds as usual
+	checked[player] = true
+	PlaceRules.ordered(owners, checked, player)
+	PlaceRules.claim(owners, { [seat2] = player }, 300, holdOf, nil, checked)
+	eq(owners[player].checked, nil, "ordered before the claim")
+end)
+
+test("item 41: check, then away and back within a pass: the same place while seated", function()
+	local owners, checked = {}, { [player] = true }
+	PlaceRules.claim(owners, { [seat1] = player }, 40, holdOf, nil, checked)
+	-- they stood and sat again, on seat 2, between the passes: on a seat at 40.5 (present, not settled yet): held
+	local claims, dropped = PlaceRules.claim(owners, {}, 40.5, holdOf, { [player] = true }, checked)
+	eq(#dropped, 0, "present at 40.5")
+	-- settled on seat 2 at 41: no new claim, the place still seat 1's, still checked
+	claims, dropped = PlaceRules.claim(owners, { [seat2] = player }, 41, holdOf, nil, checked)
+	eq(#claims, 0, "no claim")
+	eq(#dropped, 0, "none dropped")
+	eq(owners[player].seat, seat1, "the same place")
+	eq(owners[player].checked, true, "still checked")
+end)
+
+test("item 41: a released diner who stands before claiming again loses the mark", function()
+	local owners, checked = {}, { [player] = true }
+	PlaceRules.claim(owners, {}, 50, holdOf, nil, checked)
+	eq(checked[player], nil, "off the seats at the next pass: the mark goes")
+	-- sitting down later is a new place that holds as usual
+	PlaceRules.claim(owners, { [seat3] = player }, 60, holdOf, nil, checked)
+	eq(owners[player].checked, nil, "a usual place")
+end)
+
 test("free: a seat holding another diner's place is not free", function()
 	local owners = {}
 	PlaceRules.claim(owners, { [seat1] = player, [seat3] = npc }, 0, holdOf)

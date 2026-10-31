@@ -1,6 +1,5 @@
 -- Facade constructors: facade bays (glass, sill, head, mullions, kinetic fins), glass
--- lines with sliding openings and parked panels, and the portal's open-end balustrade
--- with its invisible wall.
+-- lines with sliding openings and parked panels, and the portal's open-end balustrade.
 -- A line runs along plan axis "x" or "y" at the fixed other coordinate c. Positions on
 -- it are "along" values; offsets across it are in the plan's positive direction of the
 -- other axis.
@@ -305,15 +304,15 @@ end
 
 -- Open end of the portal at plate edge y = edgeY, between the glass lines x0 and x1;
 -- inward = +1 at the south end, -1 at the north end. A glass balustrade on a shoe
--- stands BALUSTRADE_INSET in from the edge, and an invisible wall fills the strip
--- between them from the floor zFloor up to z1.
-function Facade.portalEnd(folder, name, x0, x1, edgeY, inward, zSlab, zFloor, z1)
+-- stands BALUSTRADE_INSET in from the edge, its glass up to BALUSTRADE_H over the floor
+-- zFloor. Nothing stands over it: the updraft (Kit.Updraft, README section 32) carries a
+-- player who jumps it back inside.
+function Facade.portalEnd(folder, name, x0, x1, edgeY, inward, zSlab, zFloor)
 	local m, flush = Kit.chunk(name)
 	local y = edgeY + inward * Plan.BALUSTRADE_INSET
 	local g = D.GLASS_T / 2
 	Kit.box(m, "BalustradeShoe", x0 + g, y - D.SHOE_D / 2, zSlab, x1 - g, y + D.SHOE_D / 2, zSlab + D.SHOE_H, P.Fin)
 	Kit.box(m, "BalustradeGlass", x0 + g, y - g, zSlab, x1 - g, y + g, zFloor + Plan.BALUSTRADE_H, P.Glass)
-	Kit.box(m, "PortalEndInvisibleWall", x0 - g, edgeY, zFloor, x1 + g, y, z1, P.Invisible)
 	return Kit.structural(flush(folder))
 end
 

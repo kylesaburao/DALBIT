@@ -436,34 +436,31 @@ local function lettering(p, face, text, line, color, light)
 	return g
 end
 
--- A sign plate on a wall face at c (across plan `axis`) standing out toward `out`, centred at a along the face
--- and zc up, w wide; its height fits `text`'s lines at `line` high. opts: plate (finish, default Sign), color
--- (the text's finish, default SignText), light (LightInfluence, default WORDMARK_LIGHT), back (text for the
--- plate's other face: a blade). Returns the plate.
+-- A house sign plate's height for `lines` lines `line` high: each line SIGN_LEADING apart, SIGN_MARGIN above and
+-- below them.
+local function plateHeight(lines, line)
+	return lines * line * D.SIGN_LEADING + 2 * D.SIGN_MARGIN
+end
+
+-- A blank house sign plate (decor) on a wall face at c (across plan `axis`), SIGN_T thick standing out toward `out`,
+-- from a0 to a1 along the face, h high centred zc up, in `finish` (default SignPlate). Returns the plate.
+local function plate(m, name, axis, a0, a1, c, out, zc, h, finish)
+	return Fitout.offFace(m, name, axis, a0, a1, c, out, 0, D.SIGN_T, zc - h / 2, zc + h / 2, finish or F.SignPlate,
+		DECOR)
+end
+
+-- A sign plate (plate) centred at a along the face, w wide; its height fits `text`'s lines at `line` high
+-- (plateHeight). opts: plate (finish, default Sign), color (the text's finish, default SignText), light
+-- (LightInfluence, default WORDMARK_LIGHT), back (text for the plate's other face: a blade). Returns the plate.
 local function sign(m, name, axis, a, c, out, zc, w, text, line, opts)
 	opts = opts or {}
-	local h = lineCount(text) * line * D.SIGN_LEADING + 2 * D.SIGN_MARGIN
-	local plate = Fitout.offFace(
-		m,
-		name,
-		axis,
-		a - w / 2,
-		a + w / 2,
-		c,
-		out,
-		0,
-		D.SIGN_T,
-		zc - h / 2,
-		zc + h / 2,
-		opts.plate or F.SignPlate,
-		DECOR
-	)
+	local p = plate(m, name, axis, a - w / 2, a + w / 2, c, out, zc, plateHeight(lineCount(text), line), opts.plate)
 	local color, light = opts.color or F.SignText, opts.light or D.WORDMARK_LIGHT
-	lettering(plate, Fitout.SIDE_FACE[Fitout.outSide(axis, out)], text, line, color, light)
+	lettering(p, Fitout.SIDE_FACE[Fitout.outSide(axis, out)], text, line, color, light)
 	if opts.back then
-		lettering(plate, Fitout.SIDE_FACE[Fitout.outSide(axis, -out)], opts.back, line, color, light)
+		lettering(p, Fitout.SIDE_FACE[Fitout.outSide(axis, -out)], opts.back, line, color, light)
 	end
-	return plate
+	return p
 end
 
 -- The lift lobby's directory plate (brief 19 items 4 and 10): a sign plate as `sign` makes, w wide, in two columns
@@ -481,8 +478,7 @@ local function directory(m, axis, a, c, out, zc, w)
 	end
 	local pitch = line * D.SIGN_LEADING
 	local h = #rows * pitch + 2 * D.SIGN_MARGIN
-	local plate = Fitout.offFace(m, "Directory", axis, a - w / 2, a + w / 2, c, out, 0, D.SIGN_T, zc - h / 2,
-		zc + h / 2, F.SignPlate, DECOR)
+	local plate = plate(m, "Directory", axis, a - w / 2, a + w / 2, c, out, zc, h)
 	local px = D.WORDMARK_PPS
 	local g = Instance.new("SurfaceGui")
 	g.Face = Fitout.SIDE_FACE[Fitout.outSide(axis, out)]
@@ -563,6 +559,8 @@ local function exitSign(m, axis, a, c, out, zFoot, zHang)
 	end
 	return plate
 end
+Circulation.plateHeight = plateHeight
+Circulation.plate = plate
 Circulation.sign = sign
 Circulation.exitSign = exitSign
 

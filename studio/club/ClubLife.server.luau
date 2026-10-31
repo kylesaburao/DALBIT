@@ -57,6 +57,22 @@
 -- faces the crowd exactly (Kit.ClubLife.B2B.Facing, plan -x). When the event ends Hina takes the deck back, and the B2B DJs walk back out to the service lift and are removed there, unseen; an event that changes while
 -- they walk turns them round. Each DJ model in the booth carries DjRole, DjSlot and DjNext (Kit.ClubLife.Client) for
 -- the clients, and ReplicatedStorage.ClubLife carries DjOnAir, DjMixEnd and DjHandoverAt (dropLoop, b2bLoop).
+-- The guest set (6b2, decisions 56 and 72; the rules GuestSet's, values Kit.ClubLife.GuestSet and the star's
+-- Kit.Celeb.Stars[star].guestSet): a visiting DJ (HEXA) plays with its own body, one body per star (6b2 interfaces
+-- 15). The house walks the star from its visit party's ECLIPSE leg to the hand-over point (GuestSet.Front, the B2B
+-- route's last navmesh point at the DJ front) and lends it there (GuestSet.start with the body); the club takes it on
+-- (its trip, from that route point: Workspace.<CrowdFolder> while it has it, so the clients' DjGear sees it) through
+-- the scripted gap legs to a free waiting spot, or in the event to the waiting spot of the next B2B DJ due
+-- (GuestSet.replaced), who walks out for the set (benched) and back in after it; a B2B DJ due in while the guest has
+-- the booth stays out the same way (the booth keeps its three spots). On the spot it takes the deck at once
+-- (handover; Hina steps to a waiting spot and hypes), and the B2B's rotation holds; it mixes in the star's
+-- guestSet.tracks new tracks (counted on its own CueClock's track changes) and hands back at the last one's swap
+-- (B2B.swapAt, GuestSet.handBack): to Hina outside the event, to the next in the rotation in it; then it walks back
+-- out to the hand-over point and is given back to the house (GuestSet.show(star, false): unanchored, its DJ attributes
+-- cleared, back in its own folder). A stop (the visit sent home) ends the set at once the same way. The event ending
+-- mid-set leaves it the deck (B2B.eventOff's keep); outside the event Hina is primary every tick but while the guest
+-- has the deck. The club spawns no body for a visiting star (the house walks the rail group's members to the rail).
+-- The set's end fires ServerStorage.<Event.folder>.<GuestSet.Ended> (starKey, played).
 -- The drop signal: ServerStorage.<Event.folder>.<Kit.ClubLife.DropSignal>, a BindableEvent this script alone fires,
 -- once per cue entry of the playing ECLIPSE track's map (Kit.ClubLife.Cues) as its time passes, with { track, kind,
 -- time, peak } (CueClock steps the map each Tick at the player's place in its track: Track, TrackStart, PausedAt;
@@ -97,10 +113,12 @@ local EventLooks = require(script.Parent:WaitForChild("EventLooks"))
 local B2B = require(script.Parent:WaitForChild("B2B"))
 local CueClock = require(script.Parent:WaitForChild("CueClock"))
 local EarlyDjs = require(script.Parent:WaitForChild("EarlyDjs"))
+local GuestSet = require(script.Parent:WaitForChild("GuestSet"))
 local ClubCues = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubCues"))
 local Transport = require(ReplicatedStorage:WaitForChild("DalbitSound"):WaitForChild("Transport"))
 local ClubDance = require(script.Parent:WaitForChild("ClubDance"))
 local DanceTempo = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("DanceTempo"))
+local GlassHold = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("GlassHold"))
 local DjPlan = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("DjPlan"))
 local DjGearTimes = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("DjGearTimes"))
 local ClubberLookData = require(script.Parent:WaitForChild("ClubberLookData"))
@@ -218,12 +236,16 @@ if clubState:GetAttribute(EVENT.count) == nil then
 	clubState:SetAttribute(EVENT.count, 0)
 end
 local eventOn = clubState:GetAttribute(EVENT.event) == true
-local eventGen = 0 -- counts the event's changes: a handover under way gives up when it moves on
+local eventGen = 0 -- counts the event's changes
+local endGen = 0 -- counts the event's ends: a handover under way gives up when one comes (eventEnded takes over)
 local onEventEnd -- the B2B's (eventEnded, below): Hina takes the deck at once
 clubState:GetAttributeChangedSignal(EVENT.event):Connect(function()
 	local was = eventOn
 	eventOn = clubState:GetAttribute(EVENT.event) == true
 	eventGen += 1
+	if was and not eventOn then
+		endGen += 1
+	end
 	if was and not eventOn and onEventEnd then
 		task.spawn(onEventEnd)
 	end
@@ -235,6 +257,14 @@ if not (dropSignal and dropSignal:IsA("BindableEvent")) then
 	dropSignal = Instance.new("BindableEvent")
 	dropSignal.Name = C.DropSignal
 	dropSignal.Parent = clubState
+end
+
+-- the guest set's end (Kit.ClubLife.GuestSet.Ended), made when missing, as the drop signal
+local guestEnded = clubState:FindFirstChild(C.GuestSet.Ended)
+if not (guestEnded and guestEnded:IsA("BindableEvent")) then
+	guestEnded = Instance.new("BindableEvent")
+	guestEnded.Name = C.GuestSet.Ended
+	guestEnded.Parent = clubState
 end
 
 script.Destroying:Connect(function()
@@ -388,6 +418,18 @@ local function danceTrack(npc)
 	return npc.action, npc.club and npc.club.name
 end
 
+-- a drink in hand while dancing (6b2, decision 22; GlassHold, Kit.Bars.GlassHold): npc's glass arm on while `dancing`
+-- with a glass in its hand (its HeldKind Kit.Bars.HeldKind, as the champagne tower's pour gives one), else off; its
+-- holder made the first time
+local function glassArm(npc, dancing: boolean)
+	local G = Kit.Bars.GlassHold
+	npc.glass = npc.glass or GlassHold.new(function()
+		return NpcBody.loadTrack(npc.animator, G.Anim, (Enum.AnimationPriority :: any)[G.Priority], true)
+	end)
+	npc.glass.sync(GlassHold.wants(dancing, true, npc.model:GetAttribute(Kit.Food.Eat.HeldKindAttribute),
+		Kit.Bars.HeldKind), G.Fade)
+end
+
 local function driftGap()
 	return os.clock() + rng:NextNumber(C.DriftGap[1], C.DriftGap[2])
 end
@@ -407,7 +449,8 @@ end
 -- new one, so the dancers leave the floor one at a time), facing the DJ: the move changes every MoveChange seconds; every DriftGap seconds it
 -- drifts to a free spot DriftReach away; pushed SpotReach off its spot, it shuffles back after SettleTime. While
 -- ClubDance holds it in a crowd moment or a Jumpstyle pair (clubDance:held) it neither drifts nor shuffles. The stint
--- may come with glowsticks, held till it ends (clubDance:stint and rest). A drift or
+-- may come with glowsticks, held till it ends (clubDance:stint and rest); a glass in its hand is held up over every
+-- move (glassArm, checked every Tick), and put down as the stint ends. A drift or
 -- shuffle ends on arrival within SpotReach; one that has not got there by DriftTimeout, or a dancer pushed further
 -- than WalkBackReach off its spot (off the floor's reach), walks back.
 local function dance(npc, duration)
@@ -482,7 +525,9 @@ local function dance(npc, duration)
 			offSince = nil
 		end
 		animate(npc)
+		glassArm(npc, true)
 	end
+	glassArm(npc, false)
 	h:MoveTo(npc.root.Position)
 	npc.align.Enabled = false
 	h.AutoRotate = true
@@ -714,6 +759,7 @@ local function djLoop(npc)
 	-- the DJ's own loop playing (a DjLoops move), started on the beat and locked to it every LockTick; a
 	-- hype DJ's dances are ClubDance's, which plays and locks them
 	local playing, playingName = nil, nil
+	npc.djStop = nil
 	local function play(track, name)
 		setAction(npc, track)
 		playing, playingName = track, name
@@ -721,7 +767,8 @@ local function djLoop(npc)
 			djStart(track, name)
 		end
 	end
-	while npc.model.Parent do
+	-- a lent body (the guest set's) stops once the club gives it back (djStop)
+	while npc.model.Parent and not npc.djStop do
 		if npc.moving or npc.role == nil or npc.role == LEAVING then
 			-- walking, or on its way in or out: the walk animates it
 			acting, playing = nil, nil
@@ -836,6 +883,17 @@ end
 local DECK = CL.DjDeck
 local djs = {}
 local primary = 1
+local guest = nil -- the guest set under way (guestStep, below): { req, look, star, tracks, phase, side, npc, ... }
+-- the guest DJ's index in djs while it is in the booth for its set (walking in, or at the deck), else nil
+local function guestIndex()
+	local g = guest
+	local i = g and g.npc and (g.phase == "in" or g.phase == "deck") and table.find(djs, g.npc)
+	return if i then i else nil
+end
+-- whether a guest set holds the booth: its guest on the way in or in it for the set (the rotation holds meanwhile)
+local function guestOn()
+	return guest ~= nil and (guest.phase == "in" or guest.phase == "deck")
+end
 -- the player on air (DjOnAir: PLAYERS[1] the south's, A; PLAYERS[2] the north's, B), alternating per track change
 local PLAYERS = string.split(CL.DjPlayers, ",")
 local onAir = PLAYERS[1]
@@ -846,7 +904,7 @@ end
 
 -- the upcoming DJ (B2B.upcoming: the next in the rotation, none when solo) carries DjNext for the clients' prep
 local function markNext()
-	local up = B2B.upcoming(eventOn, primary, #djs)
+	local up = B2B.upcoming(eventOn, primary, #djs, guestIndex())
 	for i, d in djs do
 		local want = i == up or nil
 		if d.model:GetAttribute(CL.DjNext) ~= want then
@@ -865,7 +923,7 @@ local function handover(to)
 	if not inc or inc == out then
 		return
 	end
-	local gen = eventGen
+	local gen = endGen
 	local slots = {}
 	for i, d in djs do
 		slots[i] = d.slot
@@ -881,8 +939,8 @@ local function handover(to)
 		d.slot = after[i]
 	end
 	djWalk(out, { djSpot(deck), djSpot({ line, deck[2] }) }, boothFacing)
-	if gen ~= eventGen then
-		return -- the event changed under it (eventEnded takes over)
+	if gen ~= endGen then
+		return -- the event ended under it (eventEnded takes over)
 	end
 	-- a trading outgoing DJ waits on the lane for the trader to clear the back line, then steps forward
 	local outPts = { djSpot({ line, deck[2] }), djSpot({ line, into[2] }) }
@@ -899,12 +957,12 @@ local function handover(to)
 			djSpot(to2) }, boothFacing })
 	end
 	djWalks(walks)
-	if gen ~= eventGen then
+	if gen ~= endGen then
 		return
 	end
 	if trader then
 		djWalk(out, { djSpot({ line, into[2] }), djSpot(into) }, boothFacing)
-		if gen ~= eventGen then
+		if gen ~= endGen then
 			return
 		end
 	end
@@ -921,9 +979,11 @@ local function feetPlan(npc)
 	return { v:Dot(east), v:Dot(north) }
 end
 
--- The event ends (B2B.primaryFor, B2B.eventOff): Hina is primary at once, whatever the rotation was; any handover under way stops where it is; the B2B DJs are Leaving. The one holding the deck steps back to the
--- back line and, with the others, sidesteps along it to its waiting spot (the one Hina leaves), facing the crowd, while
--- Hina sidesteps to the deck once the deck's holder is clear of it; then their trips take them out.
+-- The event ends (B2B.primaryFor, B2B.eventOff): Hina is primary at once, whatever the rotation was, unless a guest
+-- DJ holds the deck for its set (it keeps it, and Hina hypes); any handover under way stops where it is; the B2B DJs
+-- are Leaving (a guest is not: its set runs on). Each DJ off its spot steps back to the back line and sidesteps along
+-- it to its waiting spot, facing the crowd, while the one taking the deck sidesteps to it once the deck's holder is
+-- clear of it; then the B2B DJs' trips take them out.
 local function eventEnded()
 	if #djs == 0 then
 		return
@@ -933,13 +993,18 @@ local function eventEnded()
 		slots[i] = d.slot
 		cancelWalk(d)
 	end
-	local after = B2B.eventOff(slots, DECK)
-	primary = B2B.primaryFor(false, primary, #djs)
-	local hina, clear = djs[1], 0
-	setRole(hina, PRIMARY)
+	local keep = guestIndex()
+	if keep and slots[keep] ~= DECK then
+		keep = nil
+	end
+	local after = B2B.eventOff(slots, DECK, keep)
+	primary = B2B.primaryFor(false, primary, #djs, keep)
+	local lead, clear = djs[primary], 0
+	local stay = guest and guest.npc
+	setRole(lead, PRIMARY)
 	for i, d in djs do
-		if i > 1 then
-			setRole(d, LEAVING)
+		if d ~= lead then
+			setRole(d, if i > 1 and d ~= stay then LEAVING else HYPE)
 			local at, wait = feetPlan(d), B.Wait[after[i]]
 			if slots[i] == DECK then
 				clear = math.abs(B.Back - at[1]) / C.WalkSpeed
@@ -956,16 +1021,16 @@ local function eventEnded()
 		end
 	end
 	markNext()
-	hina.slot = DECK
-	local at = feetPlan(hina)
+	lead.slot = DECK
+	local at = feetPlan(lead)
 	if math.abs(at[1] - B.Deck[1]) + math.abs(at[2] - B.Deck[2]) > 0 then
-		hina.moving = true
+		lead.moving = true
 		task.wait(clear)
-		djWalk(hina, { djSpot(at), djSpot(B.Deck) }, boothFacing)
+		djWalk(lead, { djSpot(at), djSpot(B.Deck) }, boothFacing)
 	else
-		NpcBody.setBase(hina, "Idle")
-		hina.moving = false
-		showSlot(hina)
+		NpcBody.setBase(lead, "Idle")
+		lead.moving = false
+		showSlot(lead)
 	end
 end
 onEventEnd = eventEnded
@@ -1165,7 +1230,12 @@ local function goLeg(npc, from, to, walk, face)
 	end
 end
 
-local trips = {} -- look -> true while its B2B DJ is on its way, lounging or in the booth
+-- a trip's key: a B2B DJ's look (a look table), or the guest's star key (a string)
+local trips = {} -- key -> true while its body (a B2B DJ, or the guest) is on its way, lounging or in the booth
+local bodies = {} -- key -> its trip's body, once spawned (or lent)
+local tripSide = {} -- key -> the waiting spot's side its trip heads for in the booth
+local kinds = {} -- key -> { kind = "guest", star } for the guest set's body (the house's, lent)
+local benched = {} -- look -> true while a B2B DJ stays out of the booth for the guest set
 local gapLegs = {} -- npc -> { route, from, to }: the leg each B2B DJ is on (B2B.gapBusy: one in the gap at a time)
 local function gapLegsBut(npc)
 	local out = {}
@@ -1184,43 +1254,85 @@ local vipDancing, lounging = 0, 0 -- the VIP dancers on the inlay and the early 
 -- LoungeMoves
 local loungeArea = { spots = vipArea.spots, key = vipArea.key, first = nil }
 local VESTIBULE, FRONT = 3, 4 -- B2B.route's points: the lounge is reached from the vestibule and left for the DJ's front
+-- the hand-over point (Kit.ClubLife.GuestSet.Front): B2B.route's last navmesh point, where a lent body starts its trip
+-- and is given back
+local HANDOVER = 0
+for i, p in B2B.route(liftFront, 1, Plan, B) do
+	HANDOVER = if p.walk then i else HANDOVER
+end
+-- an early DJ's lounge: capped at VipMax, facing the pit, with its gestures and their gap
+local L = { area = loungeArea, moves = B.LoungeMoves, gap = B.LoungeGap, face = pitCenter }
 
--- A B2B DJ's trip: appear unseen at the service lift; walk to the booth while the event is on, or to the lounge while
--- it is early (EarlyDjs) and the event not yet on, or out otherwise, turning round at the next route point when that
--- changes; in the booth it is a hype DJ (in djs), leaving it once Hina has the deck back; in the
--- lounge it stands on a claimed VIP spot (one while the inlay is under VipMax) facing the pit and now and then plays a LoungeMoves gesture; out at the lift
--- it is removed once no player sees it.
-local function trip(look, side)
+-- where key's body is wanted: the guest in the booth while its set is under way; a B2B DJ in the booth while the event
+-- is on (unless benched for the guest set), in the lounge while early (EarlyDjs), else gone
+local function wantedFor(look)
+	local k = kinds[look]
+	if k then
+		local g = guest
+		return if g and g.key == look and (g.phase == "in" or g.phase == "deck") then "booth" else "gone"
+	elseif benched[look] then
+		return "gone"
+	end
+	return if eventOn then "booth" elseif early[look] then "lounge" else "gone"
+end
+
+-- A trip (a B2B DJ's, or the guest's): a B2B DJ appears unseen at the service lift; a lent body (body given: the
+-- guest's, the house's own NPC for that star) starts where the house left it, at the hand-over point. Each walks where
+-- wantedFor says, to the booth, or to the lounge (an early DJ's), or out, turning round at the next route point when
+-- that changes; in the booth it is a hype DJ (in djs), leaving it once it no longer has the deck; in the lounge it
+-- stands on a claimed VIP spot (while the inlay is under VipMax), facing the pit, and now and then plays a
+-- LoungeMoves gesture; out at the lift it is removed once no player sees it. A lent body goes out only as far as the
+-- hand-over point and is given back there (GuestSet.show(star, false)), unanchored, with nothing of the club's left
+-- on it.
+local function trip(look, side, body)
 	local route = B2B.route(liftFront, side, Plan, B)
 	local start = routeFeet(route[1])
+	local kind = kinds[look]
 	local function wanted()
-		return if eventOn then "booth" elseif early[look] then "lounge" else "gone"
+		return wantedFor(look)
 	end
-	while wanted() ~= "gone" and not unseen(start) do
-		task.wait(C.Tick)
+	local function done()
+		trips[look], bodies[look], tripSide[look] = nil, nil, nil
+		if kind then
+			GuestSet.show(kind.star, false)
+			kinds[look] = nil
+		end
 	end
-	local npc = wanted() ~= "gone" and spawnNpc(look) or nil
-	if not npc then
-		trips[look] = nil
-		return
+	local npc, home, homeCfg
+	if body then
+		-- the house's body, lent: in the crowd folder while the club has it (the clients' DjGear finds DJs there)
+		npc, home, homeCfg = body, body.model.Parent, body.cfg
+		npc.cfg = cfg
+		npc.model.Parent = crowd
+	else
+		while wanted() ~= "gone" and not unseen(start) do
+			task.wait(C.Tick)
+		end
+		npc = wanted() ~= "gone" and spawnNpc(look) or nil
+		if not npc then
+			done()
+			return
+		end
+		enter(npc, facing(start, routeFeet(route[2])))
 	end
-	enter(npc, facing(start, routeFeet(route[2])))
-	npc.area = loungeArea
+	npc.look = look
+	bodies[look] = npc
+	npc.area = L.area
 	local gestures = {}
-	for _, name in B.LoungeMoves do
+	for _, name in (if body then {} else L.moves) do
 		local t = NpcBody.loadTrack(npc.animator, Kit.Npc.Anim[name], Enum.AnimationPriority.Action, false)
 		if t then
 			table.insert(gestures, t)
 		end
 	end
-	local pos, looping, loungeSpot, nextGesture = 1, false, nil, 0
+	local pos, looping, loungeSpot, nextGesture = if body then HANDOVER else 1, false, nil, 0
 	while npc.model.Parent do
 		local want = wanted()
 		local booth = table.find(djs, npc)
 		if loungeSpot then
 			if want == "lounge" then
 				if os.clock() >= nextGesture then
-					nextGesture = os.clock() + rng:NextNumber(B.LoungeGap[1], B.LoungeGap[2])
+					nextGesture = os.clock() + rng:NextNumber(L.gap[1], L.gap[2])
 					if #gestures > 0 then
 						gestures[rng:NextInteger(1, #gestures)]:Play(C.Fade)
 					end
@@ -1228,7 +1340,7 @@ local function trip(look, side)
 				task.wait(C.Tick)
 			else
 				-- off the lounge: to the DJ's front for the booth, to the vestibule on the way out
-				Claims.release(loungeArea.key(loungeSpot), npc)
+				Claims.release(L.area.key(loungeSpot), npc)
 				loungeSpot = nil
 				lounging -= 1
 				pos = if want == "booth" then FRONT else VESTIBULE
@@ -1252,6 +1364,8 @@ local function trip(look, side)
 		elseif booth and (npc.slot == DECK or npc.moving) then
 			-- the controller gives the deck back first
 			task.wait(C.Tick)
+		elseif want == "gone" and body and pos <= HANDOVER then
+			break -- a lent body back at the hand-over point: given back
 		elseif want == "gone" and pos == 1 then
 			if unseen(start) then
 				break
@@ -1262,9 +1376,9 @@ local function trip(look, side)
 			if spot then
 				-- counted before the walk's yield, so two DJs at the vestibule together take turns
 				loungeSpot, lounging = spot, lounging + 1
-				goLeg(npc, nil, { x = 0, y = 0, walk = true, feet = loungeArea.spots[spot] }, true)
-				npc.root.CFrame = facing(loungeArea.spots[spot], pitCenter) + Vector3.new(0, NpcBody.rootHeight(npc), 0)
-				nextGesture = os.clock() + rng:NextNumber(B.LoungeGap[1], B.LoungeGap[2])
+				goLeg(npc, nil, { x = 0, y = 0, walk = true, feet = L.area.spots[spot] }, true)
+				npc.root.CFrame = facing(L.area.spots[spot], L.face) + Vector3.new(0, NpcBody.rootHeight(npc), 0)
+				nextGesture = os.clock() + rng:NextNumber(L.gap[1], L.gap[2])
 			else
 				task.wait(C.Tick) -- the inlay at VipMax or every VIP spot taken: it waits in the vestibule
 			end
@@ -1298,6 +1412,15 @@ local function trip(look, side)
 			end
 		end
 	end
+	-- a body gone from under it (the house removed a lent one) leaves the booth too
+	local booth = table.find(djs, npc)
+	if booth then
+		table.remove(djs, booth)
+		if primary > booth then
+			primary -= 1
+		end
+		markNext()
+	end
 	local k = table.find(npcs, npc)
 	if k then
 		table.remove(npcs, k)
@@ -1307,8 +1430,29 @@ local function trip(look, side)
 	end
 	Claims.releaseAll(npc)
 	gapLegs[npc] = nil
-	npc.model:Destroy()
-	trips[look] = nil
+	if body then
+		-- given back as the house lent it: its own folder and values, unanchored, nothing of the club's on it
+		npc.djStop = true
+		cancelWalk(npc)
+		setAction(npc, nil)
+		for _, name in { CL.DjRole, CL.DjSlot, CL.DjNext } do
+			npc.model:SetAttribute(name, nil)
+		end
+		npc.role, npc.slot, npc.moving, npc.area, npc.look = nil, nil, nil, nil, nil
+		local d = table.find(clubDance.npcs, npc) -- out of ClubDance's dancers (its moments and pairs draw on them)
+		if d then
+			table.remove(clubDance.npcs, d)
+		end
+		npc.club = nil
+		npc.cfg = homeCfg
+		if npc.model.Parent then
+			npc.model.Parent = home
+			hold(npc, false)
+		end
+	else
+		npc.model:Destroy()
+	end
+	done()
 end
 
 -- The sky's night clock for the early arrivals: NightCount (ReplicatedStorage.DalbitSky.NightCount, b2's), the rule
@@ -1396,6 +1540,162 @@ local function standAside(nextStart)
 	showSlot(d)
 end
 
+-- ---------------------------------------------------------------- the guest set (GuestSet)
+-- the star's guest set length in tracks (Kit.Celeb.Stars[star].guestSet), nil when it has none
+local function tracksOf(star)
+	local stars = Kit.Celeb and Kit.Celeb.Stars
+	local set = stars and stars[star] and stars[star].guestSet
+	return set and set.tracks
+end
+
+-- the waiting spots' sides held: by a DJ in the booth standing on one, or by a booth-bound trip not yet in it
+local function heldSides()
+	local held = {}
+	for _, d in djs do
+		if type(d.slot) == "number" then
+			held[d.slot] = true
+		end
+	end
+	for look, side in tripSide do
+		local body = bodies[look]
+		if trips[look] and wantedFor(look) == "booth" and not (body and table.find(djs, body)) then
+			held[side] = true
+		end
+	end
+	return held
+end
+
+-- the set is over, or never began: the guest walks out to the hand-over point (its trip) and is given back there, or,
+-- with no trip under way, is given back where it stands; and the end is announced
+local function endGuest(played)
+	local g = guest
+	g.phase = "out"
+	if not trips[g.key] then
+		GuestSet.show(g.star, false)
+	end
+	guestEnded:Fire(g.star, played)
+end
+
+-- The guest set, each Tick (GuestSet's rules; the header's "The guest set"). Phases: "wait" (its body lent at the
+-- hand-over point, no waiting spot free yet), "in" (its body on its way to its waiting spot, then taking the deck),
+-- "deck" (at the deck, counting the tracks it mixes in), "out" (handed back, walking out to the hand-over point; the
+-- request leaves the board once it has left the booth and its trip is over: the body given back).
+local function guestStep()
+	if not guest then
+		local req = GuestSet.next()
+		if not req then
+			return
+		end
+		guest = { req = req, key = req.star, star = req.star, tracks = tracksOf(req.star), phase = "wait", changes = 0 }
+		if not guest.tracks then
+			warn("ClubLife: no guest set for " .. req.star .. ": no guestSet tracks")
+			endGuest(false)
+		elseif not req.body.model.Parent then
+			endGuest(false) -- its body gone before the club took it
+		end
+	end
+	local g = guest
+	if g.phase == "wait" then
+		if g.req.stopped or not g.req.body.model.Parent then
+			endGuest(false)
+		else
+			-- a free waiting spot; in the event with none, the one of the next B2B DJ due in the booth, else of one
+			-- walking in: that DJ is benched (walks out for the set)
+			local side = GuestSet.freeSide(heldSides(), freeSide(), #B.Wait)
+			if not side and eventOn then
+				local k = GuestSet.replaced(primary, #djs)
+				local d = k and djs[k]
+				if d and d.look and type(d.slot) == "number" then
+					benched[d.look], side = true, d.slot
+				else
+					for look, s in tripSide do
+						if trips[look] and not kinds[look] and not benched[look] then
+							benched[look], side = true, s
+							break
+						end
+					end
+				end
+			end
+			if side then
+				g.side, g.phase = side, "in"
+				kinds[g.key] = { kind = "guest", star = g.star }
+				tripSide[g.key] = side
+				trips[g.key] = true
+				task.spawn(trip, g.key, side, g.req.body)
+			end
+		end
+	elseif g.phase == "in" then
+		g.npc = bodies[g.key] or g.npc
+		local body = g.npc
+		if body and djs[primary] == body then
+			g.phase, g.clock, g.changes = "deck", CueClock.new(), 0 -- (stopped meanwhile: the deck branch hands back)
+		elseif g.req.stopped or not trips[g.key] then
+			endGuest(false)
+		elseif body and table.find(djs, body) and not body.moving then
+			handover(table.find(djs, body))
+			if djs[primary] == body then
+				g.phase, g.clock, g.changes = "deck", CueClock.new(), 0
+			end
+		end
+	elseif g.phase == "deck" then
+		local i = table.find(djs, g.npc)
+		if not i or djs[primary] ~= g.npc then
+			-- off the deck another way (the event ended mid-hand-back: Hina took it; or its body gone)
+			endGuest(g.changes >= g.tracks and not g.req.stopped)
+		else
+			local key, pos, now, paused, length = music()
+			if key then
+				local _, change = CueClock.step(g.clock, key, pos, now, paused, {}, CL.SeekJump)
+				if change == "new" then
+					g.changes += 1
+				end
+			end
+			local over = g.req.stopped
+			if not over and key and length > 0 then
+				local swap = B2B.swapAt(length, cuesOf(key), beatOf(key), B, C.Gear.MixPhrases)
+				over = GuestSet.handBack(g.changes, g.tracks, pos, swap)
+			end
+			-- the hand-back waits for its taker to stand on its spot (not walking, not aside for a laptop load)
+			local taker = djs[if eventOn then B2B.nextPrimary(i, #djs) else 1]
+			if over and taker and not taker.moving and not taker.aside then
+				handover(table.find(djs, taker) :: number)
+				if djs[primary] ~= g.npc then
+					endGuest(not g.req.stopped)
+				end
+			end
+		end
+	end
+	-- in the event, a B2B DJ heading for a waiting spot Hina or the guest holds stays out (the event started mid-set)
+	if eventOn and (g.phase == "in" or g.phase == "deck") then
+		local mine = {}
+		for _, d in djs do
+			if (d == djs[1] or d == g.npc) and type(d.slot) == "number" then
+				mine[d.slot] = true
+			end
+		end
+		if g.phase == "in" and not (g.npc and table.find(djs, g.npc)) then
+			mine[g.side] = true
+		end
+		for look, side in tripSide do
+			local body = bodies[look]
+			if trips[look] and not kinds[look] and not benched[look] and mine[side]
+				and not (body and table.find(djs, body)) then
+				benched[look] = true
+			end
+		end
+	end
+	if g.phase == "out" then
+		-- the benched B2B DJ walks back in once the guest has left the booth; the board is cleared once it is gone
+		if not (g.npc and table.find(djs, g.npc)) then
+			table.clear(benched)
+		end
+		if not trips[g.key] then
+			GuestSet.finish(g.req)
+			guest = nil
+		end
+	end
+end
+
 local function b2bLoop(b2bLooks)
 	local clock = CueClock.new() -- the drop signal's timing: its track changes are the B2B's
 	local track = nil -- { key, times, base } for the playing track
@@ -1413,20 +1713,35 @@ local function b2bLoop(b2bLooks)
 		-- cancelled); a trip for each DJ wanted in the club
 		local left, locked = nightClock()
 		local wants = EarlyDjs.step(earlyState, left, left == 0 and not locked, rng, B, #b2bLooks)
+		guestStep()
 		for i, look in b2bLooks do
 			early[look] = wants[i]
-			if i < B.Djs and (eventOn or early[look]) and not trips[look] then
-				trips[look] = true
-				task.spawn(trip, look, (i - 1) % #B.Wait + 1)
+			if i < B.Djs and (eventOn or early[look]) and not trips[look] and not benched[look] then
+				-- its own side when free, else the other (the guest set may hold one); none free while the guest has
+				-- the booth: it stays out for the set
+				local side = GuestSet.freeSide(heldSides(), (i - 1) % #B.Wait + 1, #B.Wait)
+				if side then
+					trips[look], tripSide[look] = true, side
+					task.spawn(trip, look, side)
+				elseif guestOn() then
+					benched[look] = true
+				end
 			end
 		end
-		if eventOn then
-			local key, pos, now, paused, length, _, nextStart = music()
-			local n = #djs
-			if n > 1 and type(nextStart) == "number" and nextStart ~= asideFor and (C.Anim.DjgLoad or 0) ~= 0 then
-				asideFor = nextStart
-				task.spawn(standAside, nextStart)
-			end
+		-- the north waiting DJ's stand-aside for each laptop load, whenever another DJ is in the booth (the event's
+		-- B2B, or a guest set's)
+		local key, pos, now, paused, length, _, nextStart = music()
+		local n = #djs
+		if n > 1 and type(nextStart) == "number" and nextStart ~= asideFor and (C.Anim.DjgLoad or 0) ~= 0 then
+			asideFor = nextStart
+			task.spawn(standAside, nextStart)
+		end
+		if eventOn and guestOn() then
+			-- the guest has the booth: the rotation holds (its schedule made again from the primary after the set)
+			track = nil
+			publishHandover(nil)
+			markNext()
+		elseif eventOn then
 			if track and track.n ~= n then
 				track.times = nil -- a DJ joined: the schedule's base again, for the new count
 			end
@@ -1465,8 +1780,10 @@ local function b2bLoop(b2bLooks)
 			track = nil
 			publishHandover(nil)
 			clock = CueClock.new()
-			-- off the event nobody but Hina is primary (eventEnded runs on the change; this catches a start without one)
-			if B2B.primaryFor(false, primary, #djs) ~= primary then
+			-- off the event nobody but Hina is primary, but a guest at the deck for its set (eventEnded runs on the
+			-- change; this catches a start without one)
+			local g = guestIndex()
+			if B2B.primaryFor(false, primary, #djs, if g == primary then g else nil) ~= primary then
 				eventEnded()
 			end
 			markNext()

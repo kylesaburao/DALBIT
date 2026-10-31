@@ -116,11 +116,12 @@ local N, L, CL = Kit.Npc, Kit.Lifts, Kit.ClubLife
 -- the posts Life.server.luau resolves (its POSTS table) and the pickups (its PICKUPS), by hand
 local LIFE_POSTS = {
 	HostDesk = true, KitchenLine = true, Pass = true, GlassBar = true, UmbraBar = true, ServiceBar = true,
-	HallDj = true, CoatCheck = true, Podium = true, VipStand = true, Station = true, ServiceLift = true,
+	HallDj = true, CoatCheck = true, Podium = true, VipStand = true, Station = true, ServiceLift = true, Cart = true,
 }
-local LIFE_PICKUPS = { Pass = true, ServiceLift = true }
--- the roster's size (the user's round 2, brief 14 §5 item 8 and brief 22 item 12)
-local ROSTER = 23
+local LIFE_PICKUPS = { Pass = true, ServiceLift = true, Cart = true }
+-- the roster's size (the user's round 2, brief 14 §5 item 8, brief 22 item 12 and the terrace cart's bartender,
+-- brief 23 item 2)
+local ROSTER = 24
 -- the 6a restaurant animations
 local RESTAURANT_ANIMS = { "Eat", "Drink", "Chat", "Laugh", "Toast", "Grill", "Bow", "Cook", "Pour", "CarryTray", "Tablet" }
 -- Garments' kinds -> the Kit.Npc.Garments colour entries each reads (Garments.luau: cfg.<entry>), by hand; Cloth is
@@ -131,6 +132,18 @@ local GARMENT_ENTRIES = {
 	Waistcoat = { "Cloth", "Waistcoat", "WaistcoatButton" },
 	Harness = { "Harness", "HarnessRing", "HarnessFit" },
 	Chain = { "Chain", "ChainFit" },
+	Earpiece = { "Earpiece", "EarpieceCoil", "EarpieceFit" },
+	Hood = { "Cloth", "Hood", "HoodString", "HoodAglet", "HoodFit" },
+	Headphones = { "Cloth", "Headphones", "HeadphoneCushion", "HeadphoneRing", "HeadphonesFit" },
+	TeamJacket = { "Cloth", "TeamJacket", "TeamStripe", "TeamZip", "TeamJacketFit" },
+	HexMask = { "HexMask", "HexEdge", "HexMaskFit" },
+	Tablet = { "Tablet", "TabletScreen", "TabletFit" },
+	GarmentBag = { "Cloth", "GarmentBag", "GarmentHook", "GarmentBagFit" },
+	Camera = { "Camera", "CameraLens", "CameraGlass", "CameraFlash", "CameraFit" },
+	Lightstick = { "Lightstick", "LightstickHandle", "LightstickCap", "LightstickFit" },
+	ShortApron = { "Cloth", "Apron", "ShortApronFit" },
+	Towel = { "Cloth", "Towel", "TowelFit" },
+	Headband = { "Cloth", "Headband", "HeadbandFit" },
 }
 -- a work animation with no id is standing still (Kit.Npc.Work's comment)
 local STILL = { Idle = true }
@@ -240,11 +253,15 @@ test("Kit.Npc.Staff: 23 entries, unique names", function()
 	end
 end)
 
-test("every server has zones that are Kit.Npc.Zones keys or Kit.Npc.Areas sub-areas, and a pickup Life knows", function()
+test("every server has zones that are Kit.Npc.Zones keys, Kit.Npc.Areas sub-areas or menu places, and a pickup Life knows", function()
 	local subAreas = {}
 	for _, area in N.Areas do
 		subAreas[area.south] = true
 		subAreas[area.north] = true
+	end
+	-- a seat in no seat group is its own table in its place's area (Life's Food.orderAt)
+	for _, place in string.split(Kit.Food.Menu.Places, ",") do
+		subAreas[place] = true
 	end
 	local servers = 0
 	for _, e in N.Staff do
@@ -252,13 +269,47 @@ test("every server has zones that are Kit.Npc.Zones keys or Kit.Npc.Areas sub-ar
 			servers += 1
 			truthy(type(e.zones) == "table" and #e.zones > 0, e.name .. " has no zones")
 			for _, z in e.zones do
-				truthy(N.Zones[z] ~= nil or subAreas[z], e.name .. " serves '" .. z .. "', neither a Kit.Npc.Zones key nor an Areas sub-area")
+				truthy(N.Zones[z] ~= nil or subAreas[z],
+					e.name .. " serves '" .. z .. "', neither a Kit.Npc.Zones key, an Areas sub-area nor a menu place")
 			end
 			truthy(e.pickup ~= nil, e.name .. " has no pickup")
 			truthy(LIFE_PICKUPS[e.pickup], e.name .. " has pickup '" .. tostring(e.pickup) .. "' which Life does not know")
 		end
 	end
 	truthy(servers > 0, "no servers in the roster")
+end)
+
+test("every tablet place group's CHECK has a Server: its zone's area where its seats are a seat group's, else its place", function()
+	local servers = {}
+	for _, e in N.Staff do
+		if e.role == "Server" then
+			for _, z in e.zones or {} do
+				servers[z] = true
+			end
+		end
+	end
+	-- the area Life's FoodBus.bill judges a seat by (Food.orderAt): a seat group's zone (Kit.Npc.Zones), else the place
+	local function areaOf(zone: string?, place: string): string
+		if zone and N.Zones[zone] ~= nil then
+			eq(N.Areas[zone], nil, zone .. ": a tablet place's zone split in two areas")
+			return zone
+		end
+		return place
+	end
+	local checks = { { key = Kit.Cart.Key, area = Kit.Cart.Place } } -- the cart's stools: in no seat group
+	for _, g in Kit.Cart.Serves do
+		table.insert(checks, { key = g.key, area = areaOf(g.zone, Kit.Cart.Place) })
+	end
+	for _, bar in Kit.Bars.Places do
+		for _, g in bar.groups do
+			for _, z in g.zones do
+				table.insert(checks, { key = g.key, area = areaOf(Kit.Bars.System .. "." .. z, bar.place) })
+			end
+		end
+	end
+	for _, c in checks do
+		truthy(servers[c.area], c.key .. ": no Server covers its CHECK's area " .. c.area)
+	end
 end)
 
 test("every Area's sub-areas split a Zones key, and each sub-area is served by some server", function()
@@ -359,6 +410,93 @@ test("every posted worker's work key is in Kit.Npc.Work, and every post is one L
 			end
 		end
 		truthy(used, "Work." .. key .. " is used by no staff entry")
+	end
+end)
+
+test("every Work errand is in Kit.Npc.Errands: a pickup Life knows, a carry animation with an id, targets", function()
+	for _, key in sortedKeys(N.Work) do
+		local name = N.Work[key].errand
+		if name ~= nil then
+			local e = N.Errands[name]
+			truthy(e ~= nil, "Work." .. key .. " has errand '" .. tostring(name) .. "' which is not in Kit.Npc.Errands")
+			truthy(type(e.on) == "boolean", name .. ": on is not a flag")
+			truthy(e.chance > 0 and e.chance <= 1, name .. ": chance out of (0, 1]")
+			truthy(LIFE_PICKUPS[e.pickup], name .. ": pickup '" .. tostring(e.pickup) .. "' which Life does not know")
+			truthy(type(N.Anim[e.carry]) == "number" and N.Anim[e.carry] ~= 0, name .. ": carry '" .. tostring(e.carry)
+				.. "' has no animation id")
+			truthy(type(e.stay) == "number" and e.stay > 0, name .. ": stay is not a positive number")
+			truthy(#e.targets > 0, name .. ": no targets")
+			for _, t in e.targets do
+				truthy(type(t.zone) == "string" and (t.holder == nil or type(t.holder) == "string"),
+					name .. ": a target needs a zone and at most a holder pattern")
+			end
+		end
+	end
+end)
+
+test("the cart's stools are left to players (Kit.Npc.Unseated names its chunk)", function()
+	local found = false
+	for _, p in N.Unseated do
+		found = found or string.match(Kit.Cart.Model, p) ~= nil
+	end
+	truthy(found, "no Kit.Npc.Unseated pattern matches Kit.Cart.Model")
+end)
+
+test("the cart's bartender covers the cart's bar lane from the cart's pickup; its stand-in errand is off", function()
+	local B, n = Kit.Food.Kitchen.Bar, 0
+	for _, e in N.Staff do
+		if e.post == "Cart" then
+			n += 1
+			eq(e.role, B.Role, e.name .. ": role")
+			eq(e.pickup, "Cart", e.name .. ": pickup")
+			truthy(e.zones and #e.zones == 1 and e.zones[1] == B.Prefix .. Kit.Cart.Place,
+				e.name .. ": zones are not { " .. B.Prefix .. Kit.Cart.Place .. " }")
+		end
+	end
+	eq(n, 1, "staff posted at the cart")
+	truthy(table.find(string.split(Kit.Food.Menu.BarPlaces, ","), Kit.Cart.Place) ~= nil,
+		"the cart's place has no bar (Kit.Food.Menu.BarPlaces)")
+	eq(N.Errands.CartDrinks.on, false, "CartDrinks is on")
+end)
+
+test("the lower bars' bartenders (two glass, one UMBRA, two ECLIPSE) cover their bar's lane from its pickup", function()
+	local B = Kit.Food.Kitchen.Bar
+	local want = { GlassBar = 2, UmbraBar = 1, ServiceBar = 2 }
+	local keys = {}
+	for _, bar in Kit.Bars.Places do
+		local n = 0
+		for _, e in N.Staff do
+			if e.post == bar.post then
+				n += 1
+				eq(e.role, B.Role, e.name .. ": role")
+				eq(e.pickup, bar.post, e.name .. ": pickup")
+				truthy(e.zones and #e.zones == 1 and e.zones[1] == B.Prefix .. bar.place,
+					e.name .. ": zones are not { " .. B.Prefix .. bar.place .. " }")
+			end
+		end
+		eq(n, want[bar.post], bar.post .. "'s bartenders")
+		truthy(type(bar.pickup) == "table" and #bar.pickup == 2, bar.place .. ": a pickup point from Plan")
+		for _, g in bar.groups do
+			truthy(not keys[g.key] and g.key ~= Kit.Cart.Key, g.key .. ": a key used twice")
+			keys[g.key] = true
+		end
+	end
+end)
+
+test("every tablet place group's title fits the MENU's title row (Kit.Food.Menu.WhereNameMax), in capitals", function()
+	local groups = { { key = Kit.Cart.Key, name = Kit.Cart.Name } }
+	for _, g in Kit.Cart.Serves do
+		table.insert(groups, g)
+	end
+	for _, bar in Kit.Bars.Places do
+		for _, g in bar.groups do
+			table.insert(groups, g)
+		end
+	end
+	for _, g in groups do
+		truthy(type(g.name) == "string" and #g.name > 0 and #g.name <= Kit.Food.Menu.WhereNameMax,
+			g.key .. ": its title's length")
+		eq(g.name, string.upper(g.name), g.key .. ": its title in capitals")
 	end
 end)
 

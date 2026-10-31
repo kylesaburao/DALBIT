@@ -74,6 +74,100 @@ local function toPlan(v)
 	return V3.Dot(d, ex), V3.Dot(d, ey), V3.Dot(d, ez)
 end
 
+-- 3. the garden's jeongja tablet place (decision 18; interfaces item 16, names in Kit.Food.Table): one Attachment on
+-- the tea table's top, tagged, with its Place and Key; its CFrame the tablet foot's centre at the plan's side, the
+-- tablet's inset in, looking in across the table as that side's sitter does (a grill's TabletAt convention; the mock
+-- build's tablet facing check measures the screen against the seat); its Seats ObjectValue naming a Folder of
+-- ObjectValues to the four cushions' Seats
+do
+	local TP, tp, pv = KitM.Food.Table, SG.PAVILION.tablet, SG.PAVILION
+	local found = {}
+	for _, d in (okGarden and garden:GetDescendants() or {}) do
+		if d:HasTag(TP.TabletPlaceTag) then
+			table.insert(found, d)
+		end
+	end
+	local a = found[1]
+	local ok = #found == 1 and a.ClassName == "Attachment" and a.Name == TP.TabletPlaceName
+		and a:GetAttribute(TP.TabletPlaceAttribute) == tp.place and a:GetAttribute(TP.TabletPlaceKeyAttribute) == tp.key
+		and a.Parent and a.Parent.Name == "TeaTable"
+	if ok then
+		local cf = a.Parent.CFrame * a.CFrame
+		local x, y, z = toPlan(cf.Position)
+		local out = pv.sides[tp.side]
+		local inset = pv.tea.s / 2 - D.HOST_TABLET_W
+		local lx, ly = toPlan(cf.Position + cf.LookVector)
+		ok = math.abs(x - (pv.c[1] + out[1] * inset)) < D.JOINT and math.abs(y - (pv.c[2] + out[2] * inset)) < D.JOINT
+			and math.abs(z - (SG.Z + pv.maru_z + pv.tea.z + pv.tea.t)) < D.JOINT
+			and math.abs(lx - x + out[1]) < D.JOINT and math.abs(ly - y + out[2]) < D.JOINT
+	end
+	check(ok, string.format("the jeongja tablet's place: %d Attachment tagged %s (Place %s, Key %s) on the tea table's "
+		.. "top at its %s side, looking in", #found, TP.TabletPlaceTag, tp.place, tp.key, tp.side))
+	local ref = ok and methods.FindFirstChild(a, TP.TabletPlaceSeats)
+	local list = ref and ref.ClassName == "ObjectValue" and ref.Value
+	local seats, nSides = {}, 0
+	for _ in pv.sides do
+		nSides += 1
+	end
+	if list and list.ClassName == "Folder" and list.Name == KitM.Grills.SeatList then
+		for _, v in list:GetChildren() do
+			if v.ClassName == "ObjectValue" and v.Value and v.Value.ClassName == "Seat"
+				and v.Value.Parent and v.Value.Parent.Name == "JeongjaFurniture" then
+				seats[v.Value] = true
+			end
+		end
+	end
+	local n = 0
+	for _ in seats do
+		n += 1
+	end
+	check(n == nSides, string.format("its %s names the Folder %s of %d ObjectValues to the cushions' Seats (%d)",
+		TP.TabletPlaceSeats, KitM.Grills.SeatList, nSides, n))
+end
+
+-- 4. the service lift's 181 stop (decision 27; Kit.Lifts.Service.Floors and Landings[GARDEN]): Core181's service door
+-- on the core's west face, its span the service landing's (Service.Doors), opens there: the sill under its two leaves
+-- and the stainless casing round the opening, its front the landing's casing depth off the bare wall
+do
+	local S, key = KitM.Lifts.Service, KitM.Lifts.GARDEN
+	local landing, span = S.Landings[key], S.Doors.west
+	check(table.find(S.Floors, key) ~= nil and landing ~= nil and landing.face == "west",
+		"Kit.Lifts.Service stops at " .. key .. ", its landing on the core's west face")
+	check(span ~= nil and span[1] == SG.CORE181.service[1] and span[2] == SG.CORE181.service[2],
+		"the west service door's span is the garden's (SkyGardenPlan.CORE181.service)")
+	local core = okGarden and methods.FindFirstChild(garden, "Core181", true)
+	local sills, leaves, casing, casingBad = 0, 0, 0, 0
+	local front = Plan.CORE[1] - landing.casing -- the casing's front: west of the core's west face
+	for _, p in (core and methods.GetDescendants(core) or {}) do
+		if BASEPART[p.ClassName] then
+			if p.Name == "ServiceLiftSill" then
+				sills += 1
+			elseif p.Name == S.DoorName then
+				leaves += 1
+			elseif string.sub(p.Name, 1, #"ServiceLiftCasing") == "ServiceLiftCasing" then
+				casing += 1
+				-- its westmost corner: the front face
+				local west = math.huge
+				for _, sx in { -1, 1 } do
+					for _, sy in { -1, 1 } do
+						for _, sz in { -1, 1 } do
+							local x = toPlan((p.CFrame * CFrame.new(sx * p.Size.X / 2, sy * p.Size.Y / 2,
+								sz * p.Size.Z / 2)).Position)
+							west = math.min(west, x)
+						end
+					end
+				end
+				if math.abs(west - front) > D.JOINT then
+					casingBad += 1
+				end
+			end
+		end
+	end
+	check(sills == 1 and leaves == 2 and casing >= 3 and casingBad == 0, string.format(
+		"Core181's service door opens: %d sill, %d leaves, %d casing members (%d with a front off %.2f)",
+		sills, leaves, casing, casingBad, front))
+end
+
 local counts, roles = { tile = 0, Seam = 0, BrassLine = 0, Collar = 0, Spill = 0, other = 0 }, {}
 for _, r in SC.ROLES do
 	roles[r] = true
