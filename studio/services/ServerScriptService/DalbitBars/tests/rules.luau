@@ -122,22 +122,16 @@ test("layPieces: every menu item but the tower has a laying rule at a seat (a re
 	end
 end)
 
-test("top: at a bar stool, the counter (not the foot rail, not the stool's own seat)", function()
-	local cast = caster({ counterTop, footRail, seatTop }, stool.z + L.Over)
-	local z, d0, d1 = BarRules.top(stool, cast, L)
-	near(z, counterTop[5], "the counter's top")
-	truthy(d0 >= Plan.BAR_STOOL_SET - L.Step and d0 <= Plan.BAR_STOOL_SET, "its near edge at the counter's front")
-	truthy(d1 > d0, "a run along it")
-end)
-
-test("top: a low table a little over the seat counts; nothing above the seat's top is none", function()
+test("spots: a low table a little over the seat counts; nothing above the seat's top, or past Reach, is none", function()
 	local seat = { x = 0, y = 0, z = Plan.SEAT_Z, lx = 1, ly = 0 }
 	local low = { 2, -1, 5, 1, Plan.LOUNGE_TABLE_H }
-	eq(BarRules.top(seat, caster({ low }, seat.z + L.Over), L), Plan.LOUNGE_TABLE_H, "the low table")
+	local spot = BarRules.spots(seat, { 0.1 }, caster({ low }, seat.z + L.Over), {}, L)[1]
+	truthy(spot, "a place on the low table")
+	near(spot.z, Plan.LOUNGE_TABLE_H, "on its top")
 	local rug = { 0, -3, 6, 3, 0.05 }
-	eq(BarRules.top(seat, caster({ rug }, seat.z + L.Over), L), nil, "a rug is no top")
+	eq(BarRules.spots(seat, { 0.1 }, caster({ rug }, seat.z + L.Over), {}, L)[1], false, "a rug is no top")
 	local far = { L.Reach + 1, -1, L.Reach + 4, 1, Plan.SEAT_Z + 1 }
-	eq(BarRules.top(seat, caster({ far }, seat.z + L.Over), L), nil, "a table past Reach is none")
+	eq(BarRules.spots(seat, { 0.1 }, caster({ far }, seat.z + L.Over), {}, L)[1], false, "a table past Reach is none")
 end)
 
 test("spots: past the counter's front by the item's width, side by side, clear of what stands there", function()
@@ -163,57 +157,11 @@ test("spots: past the counter's front by the item's width, side by side, clear o
 	end
 end)
 
-test("spots: a seat with no top gets false; beside the tablet then, clear of the tablet's own room", function()
+test("spots: a seat with no top in front gets false for every piece (SeatServe.lay's to place)", function()
 	local seat = { x = 0, y = 0, z = Plan.SEAT_Z, lx = 0, ly = 1 }
-	local spots = BarRules.spots(seat, { 0.1 }, caster({}, seat.z + L.Over), {}, L)
+	local spots = BarRules.spots(seat, { 0.1, 0.2 }, caster({}, seat.z + L.Over), {}, L)
 	eq(spots[1], false, "no top")
-	local at = { x = 10, y = 20, z = 3.6, lx = 0, ly = 1 }
-	local room = Kit.Food.Models.Tablet.W / 2
-	local taken = { { x = at.x, y = at.y, r = room } }
-	local b = BarRules.beside(at, { 0.1, 0.1 }, taken, L)
-	for i = 1, 2 do
-		truthy(b[i], "beside " .. i)
-		truthy(math.abs(b[i].x - at.x) >= room + 0.1 - 1e-6, "off the tablet")
-		near(b[i].y, at.y, "along the counter")
-		near(b[i].z, at.z, "on its top")
-	end
-end)
-
-test("nearest: a seat with no top in front eats at the nearest top within reach, not one past it", function()
-	local E = Kit.Food.Eat
-	-- a lounger facing north, its seat top SEAT_Z; a low side table east of it, a taller counter farther west
-	local seat = { x = 0, y = 0, z = Plan.SEAT_Z, lx = 0, ly = 1 }
-	local side = { 1, -0.5, 2, 0.5, Plan.LOUNGE_TABLE_H }
-	local far = { -E.Reach - 2, -1, -E.Reach - 1, 1, Plan.COUNTER_Z }
-	local cast = caster({ side, far }, seat.z + L.Over)
-	eq(BarRules.top(seat, cast, L), nil, "no top in front")
-	local lx, ly = BarRules.nearest(seat, cast, E.Reach, L)
-	truthy(lx and lx > 0.9, "toward the side table, east")
-	near(lx * lx + ly * ly, 1, "a unit way")
-	local turned, wide = table.clone(seat), table.clone(L)
-	turned.lx, turned.ly, wide.Reach = lx, ly, E.Reach
-	local spot = BarRules.spots(turned, { 0.2 }, cast, {}, wide)[1]
-	truthy(spot, "a place on the side table")
-	near(spot.z, Plan.LOUNGE_TABLE_H, "on its top")
-	truthy(spot.x >= side[1] and spot.x <= side[3], "within it")
-	eq(BarRules.nearest(seat, caster({ far }, seat.z + L.Over), E.Reach, L), nil, "nothing within reach: none")
-end)
-
-test("tabletKey: a group with a tablet uses its own; one without uses its place's first with one", function()
-	local places = {
-		Cart_1 = { place = "Cart", tablet = true },
-		Cart_Garden = { place = "Cart", tablet = false },
-		Cart_Lounge = { place = "Cart", tablet = false },
-		GlassBar_1 = { place = "GlassBar", tablet = true },
-		GlassBar_Lounge = { place = "GlassBar", tablet = false },
-		Lonely = { place = "Umbra", tablet = false },
-	}
-	eq(BarRules.tabletKey("Cart_1", places), "Cart_1", "its own")
-	eq(BarRules.tabletKey("Cart_Garden", places), "Cart_1", "the cart's")
-	eq(BarRules.tabletKey("Cart_Lounge", places), "Cart_1", "the cart's")
-	eq(BarRules.tabletKey("GlassBar_Lounge", places), "GlassBar_1", "the glass bar's, not the cart's")
-	eq(BarRules.tabletKey("Lonely", places), nil, "no tablet in its place")
-	eq(BarRules.tabletKey("Nowhere", places), nil, "not a place")
+	eq(spots[2], false, "no top for the second either")
 end)
 
 test("yaw: a facing's plan yaw is the build's FACE_* convention", function()

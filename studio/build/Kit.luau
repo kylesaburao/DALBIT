@@ -8274,8 +8274,11 @@ Kit.Npc = {
 			look = "HwaFront" },
 		{ name = "ServerTerrace", role = "Server", post = "Station", zones = { "Portal.Terrace", "EastWing.Dining" },
 			pickup = "Pass", look = "HwaFront" },
+		-- the floater also brings the check at the drinks cart's places (Kit.Cart.Place: its stools, the wind portal's
+		-- loungers and the hall lounge's sofas, seats in no seat group, so their area is their place: Life's
+		-- Food.tableOf); the cart's bartender carries their drinks
 		{ name = "ServerFloater", role = "Server", post = "Station",
-			zones = { "DiningSouth", "DiningNorth", "Portal.Terrace", "EastWing.Dining" }, pickup = "Pass",
+			zones = { "DiningSouth", "DiningNorth", "Portal.Terrace", "EastWing.Dining", Kit.Cart.Place }, pickup = "Pass",
 			runner = true, look = "HwaFront" },
 		-- the lower servers also serve UMBRA's tables, through its bookcase doors; its bartender keeps the bar
 		{ name = "ServerLowerA", role = "Server", post = "ServiceLift",
@@ -8315,9 +8318,12 @@ Kit.Npc = {
 		{ name = "ClubBartenderB", role = "Bartender", post = "ServiceBar", pickup = "ServiceBar", work = "Bar",
 			look = "EclipseStaff" },
 		-- the fourth lower-floor server (the user, brief 22 item 12), last so every earlier look is kept; it wears the
-		-- HwaFront look that staff furthest from the service lift wear (HouseRules.staffLooks)
+		-- HwaFront look that staff furthest from the service lift wear (HouseRules.staffLooks). It alone covers ECLIPSE's
+		-- tables (Lower.Eclipse: a player's check there, a player's kitchen plates, a seated player's visit; ECLIPSE's
+		-- drinks are its bartenders' lane, and its NPCs order nothing)
 		{ name = "ServerLowerD", role = "Server", post = "ServiceLift",
-			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra" },
+			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra",
+				"Lower.Eclipse" },
 			pickup = "ServiceLift", look = "HwaFront" },
 		-- the terrace drinks cart's bartender (phase 6b2, decision 68), behind the cart: HWA front of house's black with
 		-- a short charcoal apron, a white towel over one shoulder and a headband. It makes and carries its bar's lane's

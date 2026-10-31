@@ -156,27 +156,39 @@ test("path: in from the service door to a cushion's point, out the same way back
 	local door = { x = route[1].x + 0.5, y = route[1].y, z = SG.Z }
 	-- a point on the maru beside the stand (the walk's goal at the table)
 	local cushion = { x = route[last].x + 0.5, y = route[last].y - 0.5, z = SG.Z + pv.maru_z }
-	local inn = JeongjaRoute.path(route, SG, door, cushion) :: { any }
-	assert(inn, "a way in")
-	eq(#inn, last + 2, "from, every route point, to")
-	eq(inn[1].x, door.x, "starts at from")
+	local inn, innHops = JeongjaRoute.path(route, SG, door, cushion)
+	assert(inn and innHops, "a way in")
+	eq(#inn, last + 1, "every route point, then to (from is the walker's place)")
 	eq(inn[#inn].x, cushion.x, "ends at to")
 	for i, p in route do
-		near(inn[i + 1].x, p.x, p.name .. " x")
-		near(inn[i + 1].y, p.y, p.name .. " y")
-		near(inn[i + 1].z, JeongjaRoute.planZ(SG, p), p.name .. " z")
+		near(inn[i].x, p.x, p.name .. " x")
+		near(inn[i].y, p.y, p.name .. " y")
+		near(inn[i].z, JeongjaRoute.planZ(SG, p), p.name .. " z")
+		eq(innHops[i] == true, not p.walk, p.name .. ": a hop in when its leg in is scripted")
 	end
-	local out = JeongjaRoute.path(route, SG, cushion, door) :: { any }
-	assert(out, "a way out")
-	eq(#out, last + 2, "from, every route point back, to")
+	eq(innHops[last + 1], true, "to on the maru: stepped onto, as the stand")
+	local out, outHops = JeongjaRoute.path(route, SG, cushion, door)
+	assert(out and outHops, "a way out")
+	eq(#out, last + 1, "every route point back, then to")
+	eq(out[#out].x, door.x, "ends at to")
 	for i, p in route do
-		near(out[#out - i].x, p.x, p.name .. " back")
+		local k = last + 1 - i
+		near(out[k].x, p.x, p.name .. " back")
+		-- the leg back into route[i] is the leg in out of it, so route[i + 1]'s (the stand's own from to)
+		local scripted = not route[math.min(i + 1, last)].walk
+		eq(outHops[k] == true, scripted, p.name .. ": a hop back when its leg back is scripted")
 	end
+	eq(outHops[last + 1], nil, "to off the plinth: walked from the navmesh")
+	eq(outHops[last + 1 - (first - 1)], true, "the pool landing back: stepped onto from the first stone")
+	eq(outHops[last + 1 - (first - 2)], nil, "the garden walk back: walked from the pool landing")
 	-- from the garden walk the way in starts at its nearest navmesh point, not back at the door
 	local walk = route[first - 2]
-	local mid = JeongjaRoute.path(route, SG, { x = walk.x, y = walk.y + 0.3, z = SG.Z }, cushion) :: { any }
-	eq(#mid, last - (first - 2) + 3, "from the garden walk on")
-	near(mid[2].x, walk.x, "its nearest point first")
+	local mid, midHops = JeongjaRoute.path(route, SG, { x = walk.x, y = walk.y + 0.3, z = SG.Z }, cushion)
+	assert(mid and midHops, "a way in from the garden walk")
+	eq(#mid, last - (first - 2) + 2, "from the garden walk on")
+	near(mid[1].x, walk.x, "its nearest point first")
+	eq(midHops[1], nil, "its nearest point walked")
+	eq(midHops[3], true, "the first stone stepped onto")
 	eq(JeongjaRoute.path(route, SG, door, { x = route[first - 1].x, y = route[first - 1].y, z = SG.Z }), nil,
 		"off the plinth both ways: pathfinding")
 	eq(JeongjaRoute.path(route, SG, cushion, { x = pv.c[1], y = pv.c[2], z = SG.Z + pv.maru_z }), nil,

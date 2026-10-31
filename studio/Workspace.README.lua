@@ -2800,12 +2800,14 @@ like ECLIPSE LIFE's, not building geometry.
         naming their seat, spaced by FoodModels.footprint on the top in
         front of the seat (a downward cast past non-colliding parts and
         bodies: the highest surface above the seat's top within a
-        table's depth); with no top there, on the nearest top within
-        Kit.Food.Eat.Reach (the seat's own Model is no top); else
-        beside the place's tablet, a group with no tablet (Tablet
-        false) at its place's first key with one (Cart_Garden and
-        Cart_Lounge at Cart_1's, GlassBar_Lounge at GlassBar_1's); an
-        NPC party's tray (no seat) is not laid. The DALBIT CHAMPAGNE TOWER (ECLIPSE only) stands on its VIP
+        table's depth); the pieces with no place there go to
+        builder2's ServerScriptService.DalbitFood.SeatServe.lay (the
+        nearest top within reach, the first glass handed to the diner,
+        the rest at the place's tablet); an NPC party's tray (no seat)
+        is not laid. A CHECK at a tablet place is brought by a Server
+        covering its area (the seat group's zone, else its place):
+        ServerFloater covers the cart's places (Kit.Cart.Place) and
+        ServerLowerD covers ECLIPSE (Lower.Eclipse). The DALBIT CHAMPAGNE TOWER (ECLIPSE only) stands on its VIP
         booth's table (the TowerAt Attachment): thirty coupes in four
         square tiers on a black tray with a brass rim (BarModels), with
         a POUR prompt its orderer alone sees (ReplicatedStorage
@@ -4634,10 +4636,12 @@ Jeongja route   The tray server's way to the tea table (decision 27):
                 FoodBus.setRoute(Kit.Lifts.GARDEN): a server's walk on 181
                 from off the pavilion's plinth to on it (the ride-along
                 server from the landing to Jeongja_1) follows
-                JeongjaRoute.path (from, the route from its nearest navmesh
+                JeongjaRoute.path (the route from its nearest navmesh
                 point, then the walk's goal; the way back reversed) as
-                NpcWalk waypoints, every leg a straight walk; any other
-                walk there is pathfinding's. Navmesh legs: the service door's front, the deck
+                bare feet-height points with hops, the points whose leg is
+                scripted: Life's Food.followRoute steps onto each hop and
+                walks the runs between them; any other walk there is
+                pathfinding's. Navmesh legs: the service door's front, the deck
                 by the door and at the garden walk, the garden walk at the
                 axis, the pool landing. Scripted point to point (no walk
                 crosses the water, and the west floor cushion fills the
