@@ -5860,9 +5860,29 @@ do
 	G.StepGap = 0.15
 	-- seconds the headphones stay up (DjgPhonesUp) between the mixer cue button and the jog: the DJ listens in
 	G.PhonesHold = 2
-	-- the idle between mixes, phrase by phrase from the track's first downbeat: the knob ride twice, then the
-	-- headphones, so it never sits on one move
-	G.IdleCycle = { "DjgRide", "DjgRide", "DjgPhonesUp" }
+	-- the deck DJ's idle between the mix, builds and drops (DjPlan.idle): a chain of these entries, each drawn by its
+	-- weight (club on a club track, hyped on a hard track or in the event: DanceTempo.hyped), never the one before,
+	-- for a length drawn from its beats range in whole bars (BarBeats), each change on a bar line. On the gear: the
+	-- knob ride (a minority, under RideShare), a filter sweep, a headphone check, and the free deck's prep (DjgJogFind:
+	-- JogFind and CUE in turn on the player not on air, as a DJ cues the next track; never PLAY). Off the gear,
+	-- HandsUpWave: its hands stay over the console all through (0.9 rig studs clear of the console and the gear at
+	-- the deck spot, by build_anims' gear boxes); DjPoint, DjWave and DjHandsUp hold a hand in the DECKS pose of the
+	-- old spot, which reaches 0.1 to 0.3 into the console's top here (dj-9's dip), so none of them is an entry
+	G.Idle = {
+		DjgRide = { club = 2, hyped = 2, beats = { 8, 16 } },
+		DjgFilter = { club = 4, hyped = 2, beats = { 8, 16 } },
+		DjgPhonesUp = { club = 3, hyped = 2, beats = { 8, 16 } },
+		DjgJogFind = { club = 3, hyped = 2, beats = { 8, 16 } },
+		HandsUpWave = { club = 1, hyped = 4, beats = { 16, 32 } },
+	}
+	-- the knob ride's most share of the idle's time over a track (the user: the DJ spent most of it tuning the stems);
+	-- studio/club/tests/djplan.luau checks the drawn chain against it
+	G.RideShare = 0.25
+	-- what the deck DJ plays with no idle chain (paused music, no next start yet)
+	G.IdleRest = "DjgRide"
+	-- the crate dig (DjgLoad mid-track, DjPlan.dig) keeps this many of the track's beats off every drop (half a
+	-- phrase), so the DJ is back at the mixer well before it
+	G.DropClear = 16
 	-- the upcoming DJ leaves its prep to hype each drop (the server's drop move): from PrepYield before the drop to
 	-- HypeBeats of the track's beats after it (two bars)
 	G.PrepYield = 0.3
@@ -5881,7 +5901,23 @@ do
 	local CL = Kit.ClubLife
 	assert(G.MixPhrases >= 1, "Kit.ClubLife.Gear.MixPhrases: under a phrase")
 	assert(G.DropWeights[G.PeakDrop], "Kit.ClubLife.Gear.PeakDrop: not one of DropWeights")
-	-- for the clients' DjGear (attributes hold no tables: DropWeights as name=weight, IdleCycle comma-joined)
+	for name, e in G.Idle do
+		-- a loop, or the free deck's prep (DjgJogFind: its player variants are one-shots)
+		local looped = CL.Anim[name] and CL.HardCycle[name]
+		local perPlayer = true
+		for p in G.Players do
+			perPlayer = perPlayer and table.find(CL.GearOnce, name .. p) ~= nil
+		end
+		assert(looped or perPlayer, "Kit.ClubLife.Gear.Idle." .. name .. ": not a looped Anim key nor a player's one-shot")
+		assert(e.club >= 0 and e.hyped >= 0, "Kit.ClubLife.Gear.Idle." .. name .. ": a negative weight")
+		local lo, hi = e.beats[1], e.beats[2]
+		assert(lo > 0 and lo <= hi and lo % CL.BarBeats == 0 and hi % CL.BarBeats == 0,
+			"Kit.ClubLife.Gear.Idle." .. name .. ": beats not whole bars, low to high")
+	end
+	assert(G.Idle[G.IdleRest], "Kit.ClubLife.Gear.IdleRest: not an Idle entry")
+	assert(G.RideShare > 0 and G.RideShare < 1, "Kit.ClubLife.Gear.RideShare: not a share")
+	-- for the clients' DjGear (attributes hold no tables: DropWeights as name=weight, Idle as
+	-- name=club/hyped/low/high, both comma-joined)
 	local weights = {}
 	for name, w in G.DropWeights do
 		assert(w > 0, "Kit.ClubLife.Gear.DropWeights." .. name .. ": not positive")
@@ -5889,9 +5925,14 @@ do
 	end
 	table.sort(weights)
 	CL.Client.GearDropWeights = table.concat(weights, ",")
-	CL.Client.GearIdleCycle = table.concat(G.IdleCycle, ",")
+	local idle = {}
+	for name, e in G.Idle do
+		table.insert(idle, string.format("%s=%s/%s/%s/%s", name, e.club, e.hyped, e.beats[1], e.beats[2]))
+	end
+	table.sort(idle)
+	CL.Client.GearIdle = table.concat(idle, ",")
 	for _, key in { "MixPhrases", "PeakDrop", "StepGap", "PhonesHold", "PrepYield", "HypeBeats", "LateShare", "Fade",
-		"Scan" } do
+		"Scan", "IdleRest", "DropClear" } do
 		CL.Client["Gear" .. key] = G[key]
 	end
 	CL.Client.PhraseBeats = CL.PhraseBeats

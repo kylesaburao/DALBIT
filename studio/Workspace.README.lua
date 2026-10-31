@@ -2099,8 +2099,21 @@ does not build them, so the Building snapshot is unchanged.
         of the cue map a drop action with its contact on the drop
         (Gear.PeakDrop on a peak, else drawn from Gear.DropWeights by a
         hash of the track and the cue's time, the same on every
-        client), ClubShake's hands-up waiting for its end; between mixes
-        the idle (Gear.IdleCycle, a phrase each). The upcoming DJ preps
+        client), ClubShake's hands-up waiting for its end; under all of
+        these the idle chain (DjPlan.idle): entries of Gear.Idle drawn
+        by weight (club weights on a club track, hyped ones on a hard
+        track or in the event, DanceTempo.hyped), never one twice in a
+        row, each for whole bars of its beats range, hashed from the
+        track and the slot's server time so every client agrees: the
+        knob ride (under Gear.RideShare of the time), a filter sweep, a
+        headphone check, the free deck's prep (JogFind and CUE on the
+        player not on air, never PLAY) and HandsUpWave off the gear (the
+        one dance whose hands stay clear of the console here; DjPoint,
+        DjWave and DjHandsUp dip into it); once a track near its middle
+        a crate dig (DjgLoad) after the mix, before the next and
+        Gear.DropClear beats off every drop. With another DJ in the booth
+        there is no free-deck prep (the upcoming DJ's) and no dig (its
+        side step would reach the north spot). The upcoming DJ preps
         on a control reachable from its side that the deck DJ does not
         hold and that is not on air (south: player A, else the desk
         headphones; north: the laptop, else player B, else its own
