@@ -125,8 +125,8 @@ function Walls.bands(zBand0, zBand1, z0, z1)
 	return b
 end
 
--- Static door leaves for an opening a0..a1 in wall w (as Walls.wall), floor zFloor, DOOR_H
--- high. kind:
+-- Static door leaves for an opening a0..a1 in wall w (as Walls.wall), floor zFloor, opts.h
+-- high (default DOOR_H). kind:
 --   "swing"   one leaf hinged at the `hinge` jamb ("a0"/"a1"), swung open all the way so
 --             it lies flat against the wall face on `side` (+1/-1 across the wall)
 --             beyond that jamb, clear of the opening and the route through it
@@ -136,7 +136,7 @@ end
 function Walls.door(m, name, kind, w, a0, a1, zFloor, finish, opts)
 	opts = opts or {}
 	local t = D.LEAF_T
-	local zTop = zFloor + Plan.DOOR_H
+	local zTop = zFloor + (opts.h or Plan.DOOR_H)
 	local mid = (w.c0 + w.c1) / 2
 	local leaves = {}
 	if kind == "swing" then

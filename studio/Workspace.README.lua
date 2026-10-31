@@ -67,7 +67,9 @@ World        plan x -> world +X, plan y (north) -> world -Z, plan z -> world
              datum is world Y = 0 and world Y equals plan z. The origin is
              one constant (Kit.Y0, section 17); moving the building later is
              one PivotTo of Workspace.Dalbit.
-Doors        All 10 high. Widths: 14 sliding openings (portal, east wing),
+Doors        All 10 high (DOOR_H) but the lift doors, 8.5 (LIFT_DOOR_H,
+             landing and car; the lobby wall fills their openings over it).
+             Widths: 14 sliding openings (portal, east wing),
              12 double doors (core lift lobby on both floors, glass bar), 8
              (club flush and inner doors, service lift, fire stair, kitchen),
              6 (the two UMBRA bookcase doors, the four restroom doors), 5
