@@ -58,12 +58,31 @@
 --   MoonRules.panelWidth(chipW, count, T)  -- the panel's width: PanelWidth, or `count` tab chips chipW wide RowGap
 --                                          -- apart inside PanelPadding when that is wider
 --   MoonRules.grid(contentW, T)            -- an ALBUM card's width and height: AlbumColumns across contentW RowGap
---                                          -- apart, CardAspect tall, each down to Unit
+--                                          -- apart, CardAspect tall, each down to Unit; and the row's width, which
+--                                          -- the panel centres (under contentW by less than AlbumColumns Units)
+--   MoonRules.toastWidth(textW, T)         -- the toast's pill round words textW px wide: ToastPaddingX (the staff
+--                                          -- banner's PaddingX) from each round end, on the chips' Unit grid
+--   MoonRules.toastX(screenW, w, panelLeft, s, T)
+--                                          -- the toast's centre x (screen px): the screen's middle, or with an edge
+--                                          -- panel open (its left edge panelLeft) the middle of the strip left of it
+--                                          -- less ButtonGap, its left end at least ScreenMargin in; w the pill's width
+--                                          -- and s the HUD scale
 --   MoonRules.giftTargets(players, self)   -- the gift picker's players ({ id, name }): everyone but `self`, by name
---   MoonRules.scrollTo(rowY, bodyY, canvasY, s)
+--   MoonRules.scrollTo(rowY, topY, canvasH, windowH, px)
 --                                          -- the scrolling body's CanvasPosition.Y that puts a row's top at its top:
---                                          -- the row's and the body's AbsolutePosition.Y (screen px, under the HUD
---                                          -- scale s) and its CanvasPosition.Y now
+--                                          -- the row's AbsolutePosition.Y less the canvas's top (topY: the shown tab's
+--                                          -- box, the first thing on the canvas), so it holds wherever the canvas is
+--                                          -- scrolled and wherever the panel stands; canvasH and windowH the body's
+--                                          -- AbsoluteCanvasSize.Y and AbsoluteWindowSize.Y; all four screen px (under
+--                                          -- the HUD's UIScale). px: screen px per CanvasPosition unit. Clamped to the
+--                                          -- canvas: 0 to its height less the window's, never past its end
+--   MoonRules.settled(was, now)            -- whether two frames' readings ({ at, canvas, window }: the row's place on
+--                                          -- the canvas, the canvas's and the window's heights) are the same, so the
+--                                          -- layout has settled; false without the earlier one
+--   MoonRules.pricedWidth(nameW, priceW, T)
+--                                          -- a dimmed shop item's chip (a DANCE panel chip): its name nameW px wide,
+--                                          -- RowGap, then its smaller price priceW px wide on the same row, as
+--                                          -- MoonRules.chipWidth rounds them
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonRules. Mirror of studio/player/client/MoonRules.luau in the
 -- project folder.
 local MoonRules = {}
@@ -444,11 +463,22 @@ function MoonRules.panelWidth(chipW: number, n: number, T): number
 	return math.max(T.PanelWidth, n * chipW + (n - 1) * T.RowGap + 2 * T.PanelPadding)
 end
 
-function MoonRules.grid(contentW: number, T): (number, number)
+function MoonRules.grid(contentW: number, T): (number, number, number)
 	local cols = T.AlbumColumns
 	local w = math.floor((contentW - (cols - 1) * T.RowGap) / cols / T.Unit) * T.Unit
 	local h = math.floor(w * T.CardAspect / T.Unit) * T.Unit
-	return w, h
+	return w, h, cols * w + (cols - 1) * T.RowGap
+end
+
+function MoonRules.toastWidth(textW: number, T): number
+	return MoonRules.chipWidth(textW, T) + 2 * (T.ToastPaddingX - T.ChipPaddingX)
+end
+
+function MoonRules.toastX(screenW: number, w: number, panelLeft: number?, s: number, T): number
+	if not panelLeft then
+		return screenW / 2
+	end
+	return math.max((panelLeft - T.ButtonGap * s) / 2, T.ScreenMargin * s + w / 2)
 end
 
 function MoonRules.giftTargets(players: { { id: number, name: string } }, self: number)
@@ -467,8 +497,19 @@ function MoonRules.giftTargets(players: { { id: number, name: string } }, self: 
 	return out
 end
 
-function MoonRules.scrollTo(rowY: number, bodyY: number, canvasY: number, s: number): number
-	return math.max(0, canvasY + (rowY - bodyY) / s)
+function MoonRules.scrollTo(rowY: number, topY: number, canvasH: number, windowH: number, px: number): number
+	local last = math.max(0, (canvasH - windowH) / px)
+	return math.clamp((rowY - topY) / px, 0, last)
+end
+
+export type Reading = { at: number, canvas: number, window: number }
+
+function MoonRules.settled(was: Reading?, now: Reading): boolean
+	return was ~= nil and was.at == now.at and was.canvas == now.canvas and was.window == now.window
+end
+
+function MoonRules.pricedWidth(nameW: number, priceW: number, T): number
+	return MoonRules.chipWidth(nameW + T.RowGap + priceW, T)
 end
 
 return MoonRules

@@ -4721,8 +4721,11 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               PanelWidth (384 px) wide or as wide as its tab chips need,
               its right edge ButtonGap left of the disc and centred on it
               within ScreenMargin of the screen's top and bottom
-              (SettingsRules.panel); PanelPadding inside. The header stays:
-              the total at TitleTextSize ("MOON 1,240"), SAVING OFF while
+              (SettingsRules.panel); PanelPadding inside (at the sides it
+              is the header's, the edge line's and the body's own, so the
+              scroll bar rides in that lane). The header stays: the total
+              at TitleTextSize ("MOON 1,240"; PROFILE UNAVAILABLE in a row
+              as tall until the first State), SAVING OFF while
               State says the profile isn't saving, and the tab chips SHOP,
               OWNED, ALBUM, STATS and EVENTS (lit on the tab shown). Under
               an edge line the tab's body scrolls when the screen cuts it
@@ -4737,8 +4740,11 @@ SHOP          The priced items by slot (an earned title isn't sold), each
               GIFT opens a picker of the other players in this server by
               display name; a tap on one sends the gift. A tap on a dimmed
               shop dance or emote (below) opens the panel on SHOP with that
-              item tapped and its row scrolled to the top; with no State
-              yet the panel opens on EVENTS, SHOP chosen for when one comes.
+              item tapped and its row scrolled to the top once the layout
+              has settled (two frames alike, at most ScrollSettleFrames),
+              from its place on the canvas, clamped to the canvas
+              (MoonRules.scrollTo, .settled); with no State yet the panel
+              opens on EVENTS, SHOP chosen for when one comes.
 Shop dances   Decision 25. The shop's MOVE and EMOTE items stand outside the
 and emotes    panel too: the dances among the free ones on their style's
               DANCE tab, after its own (Catalogue.Style, brief 25 answer 4
@@ -4751,20 +4757,29 @@ and emotes    panel too: the dances among the free ones on their style's
               Kit.Profile.Emotes; one not uploaded is left out). One the
               player may not use (not owned and not STAFF, or no State yet)
               shows dimmed, ring and words in the Disabled roles, with its
-              price under its name ("MOON 300"); random mode passes it
+              price: on a DANCE chip after its name on one row, RowGap
+              apart, the price at LabelTextSize (the chips as wide as the
+              longest, MoonRules.pricedWidth); on a wheel chip under its
+              name, a LabelTextSize line Unit below it (a round chip can't
+              carry both on one row legibly); random mode passes it
               over, and a tap on it opens the MOON panel's SHOP at that item
               (ProfileState.openShop, answered by MoonHud through its
               EdgeSlot.panel, so the DANCE panel or the wheel closes). Each
               State redraws them, and one playing that the player can no
-              longer use stops. The free dances and emotes work as ever
+              longer use stops. A shop emote's or dance's first play waits
+              for its animation (its track's Length, at most
+              Kit.Emotes.LoadWait, DancePlay.loaded): the wheel plays an
+              emote once it has arrived, so a once-off emote runs whole,
+              and a dance is placed on its beat again once it has. The
+              free dances and emotes work as ever
               with no profile server. The Emotes server doesn't check a
               reported shop dance against the profile (a dance plays on the
               client; the report only drives the pair and the glowsticks).
 OWNED         The items the player may use by slot (owned, or every sold
               item for STAFF), TITLE among them: EQUIP lit on what's worn (a
               tap takes it off), none on a MOVE or EMOTE (played, never
-              equipped), GIFT FROM <NAME> under a gift; NOTHING YET when
-              empty.
+              equipped), GIFT FROM <NAME> under a gift (the name a
+              DisplayName in its own case); NOTHING YET when empty.
 Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
 and flair     or HAND item is built from Parts (built-in materials) and
               welded to the character's R15 part, one Model per slot named
@@ -4805,7 +4820,7 @@ Items on show Decision 27. Empty Attachments tagged
               ReplicatedStorage/DalbitProfile/tests/display.luau,
               studio/context/tests/boutique.py.
 ALBUM         The star roster's cards in a grid AlbumColumns (3) across,
-              CardAspect (4:3) tall: the stars without a group by name, then
+              centred, CardAspect (4:3) tall: the stars without a group by name, then
               each group's members as a set under its name and how many are
               held (2 OF 5). A collected card shows its name and group and
               flips on a tap to COLLECTED and its day (UTC); a missing one is
@@ -4840,9 +4855,12 @@ Schedule      This server's own night count, the server's: SkySync's
               runs it on the clock, and a jump forward through a dusk moves
               it on, as it does the event nights. The tab adds no server
               state.
-Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>") shows as a
-              small black-glass pill (the Panel plate role, fully round)
-              ScreenMargin under the top bar, centred, fading in and out
+Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>", the name in
+              its own case) shows as a small black-glass pill (the Panel
+              plate role, fully round), its words the staff banner's
+              PaddingX from its ends, ScreenMargin under the top bar,
+              centred on the screen or, while the MOON panel is open, in
+              the strip left of it, fading in and out
               over ToastFade (the staff banner's 1 s) and shown
               ToastSeconds (3 s); one at a time in order, and none while
               the staff's banner holds the top of the screen.
