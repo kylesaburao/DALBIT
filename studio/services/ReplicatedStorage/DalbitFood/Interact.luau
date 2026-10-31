@@ -7,8 +7,8 @@
 --
 --   Interact.click(state, target, cfg)   -> intent or nil: what a click on `target` means for a diner in `state`
 --       state  { seated: boolean, near: boolean (the target within cfg.Reach), held: HeldKind?, modifier: boolean }
---       target { kind: "piece" | "meat" | "food" | "glass" | "bottle" | nil, key: GrillKey?, pieceId, pieceState
---                (Grill.state), model, ownHeld: boolean (the clicker's own held model) }
+--       target { kind: "piece" | "meat" | "food" | "glass" | "bottle" | nil, key: GrillKey?, id (the TableItems
+--                entry's name), pieceId, pieceState (Grill.state), ownHeld: boolean (the clicker's own held model) }
 --       intent { remote: "Grill" | "Act", args: { ... } (the remote's arguments), anim: act key of cfg.Anims? }
 --   Interact.check(act, facts, cfg)      -> true, or false and a reason: the server's test of an act
 --       facts { alive, seatKey (the diner's grill table, or nil), held (HeldKind?), targetKey (the item's grill),
@@ -21,7 +21,7 @@
 --   Interact.pour(bottleFill, shots)     -> the bottle's fill after one pour, or nil when it is empty
 --   Interact.toastMembers(diners)        -> members, toPick: diners { model, held, npc, glass? }; members hold a
 --                                           glass, toPick are NPC diners with a free hand and a glass to pick up
---   Interact.sipsFor(name, cfg)          -> the sips a glass model of that name gives from full
+--   Interact.sipsFor(recipe, cfg)        -> the sips a glass of that recipe (SojuGlass, BeerGlass) gives from full
 local Interact = {}
 
 -- the acts (the Act remote's first argument) and the Grill remote's
@@ -48,7 +48,7 @@ end
 -- ---------------------------------------------------------------- the client: what a click means
 
 local function grill(action: string, target, anim: string)
-	local arg = if action == "place" then target.model else target.pieceId
+	local arg = if action == "place" then target.id else target.pieceId
 	return { remote = "Grill", args = { action, target.key, arg }, anim = anim }
 end
 
@@ -71,7 +71,7 @@ function Interact.click(state, target, cfg)
 	end
 	if held == "Bottle" then
 		if kind == "glass" and not target.ownHeld and state.near then
-			return { remote = "Act", args = { "pour", target.model }, anim = "pour" }
+			return { remote = "Act", args = { "pour", target.key, target.id }, anim = "pour" }
 		end
 		return nil
 	elseif held == "Glass" then
@@ -82,7 +82,7 @@ function Interact.click(state, target, cfg)
 	-- an empty hand at the table picks up food (with chopsticks), a glass or a bottle; so does a hand holding another
 	-- system's item (6b2's photocard), which the pick replaces (its owner drops it as HeldKind changes)
 	if state.seated and state.near and (kind == "food" or kind == "glass" or kind == "bottle") then
-		return { remote = "Act", args = { "pick", target.model }, anim = nil }
+		return { remote = "Act", args = { "pick", target.key, target.id }, anim = nil }
 	end
 	return nil
 end
@@ -195,8 +195,8 @@ function Interact.pour(bottleFill: number, shots: number): number?
 	return step(bottleFill, shots)
 end
 
-function Interact.sipsFor(name: string, cfg): number
-	return cfg.Sips[name] or cfg.Sips.Default
+function Interact.sipsFor(recipe: string?, cfg): number
+	return (recipe and cfg.Sips[recipe]) or cfg.Sips.Default
 end
 
 -- ---------------------------------------------------------------- the toast

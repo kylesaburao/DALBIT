@@ -5,8 +5,8 @@
 -- Workspace.<Kit.Food.Eat.WorkspaceFolder>.<Kit.Food.Table.SettingsFolder>.<GrillKey>, the folder carrying Centre and
 -- Floor (TableItems.table); each client's TableDetail builds them, full near and simple far (SettingRecipes for
 -- Utensils, Dish, ToolRest, Basket; FoodModels' recipes for Plate, SojuGlass, Banchan). Kit.Food.Setting:
---   a place at each seat as its diner sits: a Plate where the empty setting had its plate nearest that seat (with an
---   ObjectValue "Seat"), Utensils (chopsticks and a spoon on a rest) on the diner's right lying toward the grill, the
+--   a place at each seat as its diner sits: a Plate where the empty setting had its plate nearest that seat (with its
+--   seat, TableItems.seat), Utensils (chopsticks and a spoon on a rest) on the diner's right lying toward the grill, the
 --   place glass (a SojuGlass: FoodKind Glass, Fill 0, its "Seat") on the left toward the grill and the Dish on the left
 --   toward the diner; a place that does not fit so takes its side pieces to the other side;
 --   the centre once: the ToolRest (tongs and scissors), the Banchan (Food: its Kit.Finish.Banchan index; FoodKind
@@ -402,13 +402,6 @@ local function pivotAt(v: Vector3, yaw: number): CFrame
 end
 
 -- ---------------------------------------------------------------- laying (entries)
-local function seatRef(entry: Instance, seat: any)
-	local ref = Instance.new("ObjectValue")
-	ref.Name = "Seat"
-	ref.Value = seat
-	ref.Parent = entry
-end
-
 -- lays the centre: the tool rest, the banchan, the basket, each nearest the grill; a piece with no room is left out
 -- (warned)
 local function layCentre(s: State, key: string, layout)
@@ -497,13 +490,13 @@ local function layPlace(s: State, key: string, seat: BasePart)
 	local rng = Random.new(#key + #s.places)
 	local place = {}
 	place.Plate = m.TableItems.add(folder, "Plate", pivotAt(plan.Plate.at, 0), {})
-	seatRef(place.Plate, seat)
+	m.TableItems.seat(place.Plate, seat)
 	place.Chopsticks = m.TableItems.add(folder, "Utensils", pivotAt(plan.Utensils.at, yawF), {})
 	place.Cup = m.TableItems.add(folder, "SojuGlass", pivotAt(plan.Cup.at, yawF), {
 		[E.KindAttribute] = "Glass",
 		[E.FillAttribute] = 0,
 	})
-	seatRef(place.Cup, seat)
+	m.TableItems.seat(place.Cup, seat)
 	-- its wells along the diner's line, the ssamjang nearer the diner
 	place.Dish = m.TableItems.add(folder, "Dish", pivotAt(plan.Dish.at, yawF + 180), { Seed = rng:NextInteger(1, 1e6) })
 	s.places[seat] = place

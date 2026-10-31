@@ -193,8 +193,9 @@ snapshot:
   (ReplicatedStorage.DalbitSky, RunContext Client), `SkyRead` and `RainLevel`
   (ModuleScripts). Values in `Kit.Atmosphere` and `context_plan.py`'s 5d
   block (`CITY`, `CLOUDS`).
-- **Lifts (5o)**: `studio/lifts/`: `Lifts`, `Dispatch`, `LiftBuild` and
-  `LiftServer` (ServerScriptService.DalbitLifts), `LiftClient`
+- **Lifts (5o)**: `studio/lifts/`: `Lifts`, `Dispatch`, `LiftBuild`, `ServiceLift`
+  (the service lift's trays, brief 22 B1) and `LiftServer`
+  (ServerScriptService.DalbitLifts), `LiftClient`
   (ReplicatedStorage.DalbitLifts, RunContext Client) and `Rumble` (beside it, the
   ride's camera rumble); offline tests in
   `studio/lifts/tests/` ([gates.md](gates.md), "5o offline harnesses").
