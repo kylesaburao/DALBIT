@@ -20,9 +20,9 @@
 --                                    -- own goals (one table's seats, one set of spots); opts: seed (a number: the
 --                                    -- party's id, so its jitter repeats), formation (false: no formation, each walks
 --                                    -- alone with manners: a celebrity's entourage keeps its own follow rule)
---   NpcWalk.fits(p, refY, cfg)       -- whether a steered target p has room for the path agent (a 2 * AgentRadius box
---                                    -- clear of the fixed geometry) on a floor within StandStep of refY (the plain
---                                    -- point's height): a walker never steps off the navmesh, so a re-plan finds a path
+--   NpcWalk.fits(p, refY, cfg)       -- whether a steered target p has room (a box Manners.Room wide clear of the
+--                                    -- fixed geometry; the path agent's 2 * AgentRadius without manners) on a floor
+--                                    -- within StandStep of refY (the plain point's height)
 --   NpcWalk.fitsWith(p, refY, cfg, floorAt, roomAt) -- fits' rule over its floor and room queries (pure)
 --   NpcWalk.advance(points, index, at, cfg, sees) -- the waypoint to head for from at (pure): on past each one within
 --                                    -- WaypointLookahead whose next one sees(p) answers in sight, else held on it until
@@ -80,18 +80,21 @@
 -- (the dot product over AvoidCone) when that step fits (else counted as sidestepRefused). It updates every Tick seconds.
 --
 -- Manners (brief 24 item 5; cfg.Manners, Kit.Npc.Manners, its values; NpcManners, the rules): a walk with manners
--- (opts.manners not false, and a cfg carrying Manners) senses every SenseTick: two rays across its heading (Probe a
--- side, past bodies) for the free width, whether it stands in a crowd zone (Manners.Crowd, the boxes re-read every
+-- (opts.manners not false, and a cfg carrying Manners) senses every SenseTick: two probes across its heading (Probe a
+-- side, past bodies: a thin column from StandStep over its feet to AgentHeight swept sideways, so table tops and the
+-- hall's vase plinths count as well as walls) for the free width, whether it stands in a crowd zone (Manners.Crowd, the boxes re-read every
 -- ZoneRefresh), and the bodies near it (every model tagged cfg.Tag and every walker in a walkTo, bucketed by Cell once
 -- per SenseTick for all walkers, so each walker reads its own and the eight round it). Seated bodies (Humanoid.Sit)
 -- and those with cfg.BusyAttribute set stand still; cfg.CarryAttribute marks a carrier, read on the walker's own
--- model too. It then
--- steers: its target is its waypoint moved across the path's line to NpcManners.lane plus NpcManners.avoid's side
--- (NpcManners.steer; faded to the line within FadeNear of goal, unless through), at avoid's slow share of its WalkSpeed; a target off
--- the line is taken only when it fits (else the waypoint, counted as sidestepRefused), checked at each sense and new
--- waypoint against the floor under the waypoint. A steered walker with no progress for PlainTime follows its plain path until its next waypoint (plain).
--- Per walker and update: at most Rays rays and box queries for the manners (a member in formation: its two probes and
--- one fits), plus a sight ray for each waypoint it may move on past (one, a few at a tight corner).
+-- model too. It then steers: its target is its waypoint moved across the path's line to NpcManners.lane plus
+-- NpcManners.avoid's side (NpcManners.steer; faded to the line within FadeNear of goal, unless through), at avoid's
+-- slow share of its WalkSpeed; a target off the line is taken only when it fits (Manners.Room, against the floor under
+-- the waypoint) and the straight way to it is clear at Low over the floor, else the waypoint (counted as
+-- sidestepRefused when a target turns to no room), checked at each sense and new waypoint. A steered walker with no
+-- progress for PlainTime follows its plain path until its next waypoint (plain).
+-- Per walker and update: at most Rays casts and box queries for the manners (two probes, the waypoint's floor, the
+-- target's floor, room and way; a member in formation: two probes, its aim's floor, room and way, and the way to its
+-- trail point), plus a sight ray for each waypoint it may move on past (one, a few at a tight corner).
 --
 -- Parties (brief 24 item 7; Manners.Formation, NpcFormation): the leader walks its own path with manners, keeping the
 -- whole party in its keep-right lane (lane's span), at the party's pace (the slowest member's WalkSpeed when the handle
@@ -99,12 +102,15 @@
 -- the slots out at each sense from the free width it measures (the open width when no wall is seen; less a Pass when a
 -- walker comes the other way, so the party narrows rather than overlaps; counted as narrowed when it narrows). A
 -- member waits its lag (and for the leader to start, StartWait at most), then walks to its slot: the trail's point its
--- slot's back behind the leader, moved across by its side within its own buffered band, when that fits (else the
--- trail's point), hurrying when more than SlotSlack behind, slowing to AheadSlow when ahead. A member leaves the
--- formation (counted as released) and walks its own path to its goal with manners, by the same rules as any walk, once
--- it is within Release of its goal, the leader within Release of its own, the leader's walk has ended, it stands in a
--- crowd zone (no formation there), or it is more than CatchUp off its slot; a member whose leader never starts walks
--- alone. A released member walking its own way rejoins (released again, it re-plans) once the leader walks out of a
+-- slot's back behind the leader, moved across by its side within its own buffered band, heading a lookahead past it
+-- when that point fits and the way to it is clear at Low, else to the trail's point itself when the way to that is
+-- clear, hurrying when more than SlotSlack behind, slowing to AheadSlow when ahead. A member leaves the formation
+-- (counted as released) and walks its own path to its goal with manners, by the same rules as any walk, once it is
+-- within Release of its goal, the leader within Release of its own, the leader's walk has ended, it stands in a crowd
+-- zone (no formation there), it is more than CatchUp off its slot, neither way is clear (a plinth between), or it has
+-- not moved ProgressMin for BlockedTime (wedged; counted as stalls); its walk's stuck clock carries on from its last
+-- move in the formation, so a member wedged there still gives up after StuckTime. A member whose leader never starts
+-- walks alone. A released member walking its own way rejoins (released again, it re-plans) once the leader walks out of a
 -- crowd zone with its slots laid out, both are further than Release from their goals, and it is within CatchUp of its
 -- slot, at most once a BlockedTime: a party walking out of a lift lobby forms up on the open floor. So each member's
 -- walkTo returns as any walk does, for its own goal.
@@ -131,9 +137,9 @@
 -- floorHits (floorBy calls answered from what was kept), overlaps (clear's box queries) and approaches (calls). The
 -- manners' and parties' (each also per group): sidesteps, yields and follows (a walker starting to step round a body,
 -- to give way to a carrier, or to slow behind a slower walker), crowd (senses in a crowd zone), plain (steering dropped
--- for the plain path), narrowed (a party's layout narrowing), released (members leaving the formation),
--- sightHolds (a waypoint held for want of sight of the next) and sidestepRefused (steered or player sidestep targets
--- without room).
+-- for the plain path), narrowed (a party's layout narrowing), released (members leaving the formation), stalls
+-- (members wedged in the formation), sightHolds (a waypoint held for want of sight of the next) and sidestepRefused
+-- (steered targets turning to no room, a member's aim losing its way, player sidesteps without room).
 --
 -- cfg: AgentRadius, AgentHeight, WaypointSpacing, WaypointLookahead, StuckTime, WaypointReach (a step off a seat's
 -- arrival), ProgressMin, BlockedTime, Tick, AvoidRadius, AvoidCone, AvoidStep, MovingSpeed, ApproachGap (past a seat's
@@ -178,6 +184,7 @@ NpcWalk.stats = {
 	released = 0,
 	sightHolds = 0,
 	sidestepRefused = 0,
+	stalls = 0,
 }
 
 -- every seat's floorBy points, as found
@@ -239,7 +246,7 @@ end
 
 -- a raycast that sees the fixed geometry alone: past cfg.FloorExclude, every player's character and any other body it
 -- meets (cast again without it), so what floorBy keeps does not depend on who was by the seat when it was found
-local function castFixed(from, dir, cfg, respectCanCollide)
+local function castPast(cfg, respectCanCollide, cast)
 	local skip = table.clone(cfg.FloorExclude)
 	for _, player in Players:GetPlayers() do
 		if player.Character then
@@ -252,13 +259,26 @@ local function castFixed(from, dir, cfg, respectCanCollide)
 	while true do
 		params.FilterDescendantsInstances = skip
 		NpcWalk.stats.raycasts += 1
-		local hit = workspace:Raycast(from, dir, params)
+		local hit = cast(params)
 		local body = hit and bodyOf(hit.Instance)
 		if not body then
 			return hit
 		end
 		table.insert(skip, body)
 	end
+end
+
+local function castFixed(from, dir, cfg, respectCanCollide)
+	return castPast(cfg, respectCanCollide, function(params)
+		return workspace:Raycast(from, dir, params)
+	end)
+end
+
+-- castFixed's rule for a box cast (Blockcast: a box of size at cf swept along dir), respecting CanCollide
+local function castBlock(cf, size, dir, cfg)
+	return castPast(cfg, true, function(params)
+		return workspace:Blockcast(cf, size, dir, params)
+	end)
 end
 
 function NpcWalk.clear(p, cfg, room: number?, pastPlayers: boolean?): boolean
@@ -548,11 +568,12 @@ function NpcWalk.sidestep(npc, toward)
 	return target
 end
 
--- whether a steered target p has room for the path agent on a floor near refY (the plain point's floor height): the
--- floor under it (cast from AgentHeight / 2 over refY: not a Seat), within StandStep of refY (not a table top or the
--- next level), with a 2 * AgentRadius box clear of the fixed geometry there (players' characters passed: they move).
--- A sidestep or a lane into a gap narrower than the path agent (between plinths, behind a guard) is refused, so the
--- walker keeps to the navmesh and a re-plan from where it stands finds its way
+-- whether a steered target p has room on a floor near refY (the plain point's floor height): the floor under it (cast
+-- from AgentHeight / 2 over refY: not a Seat), within StandStep of refY (not a table top or the next level), with a
+-- box clear of the fixed geometry there (players' characters passed: they move): Manners.Room wide with manners (a
+-- body's width and a margin: a step aside lasts a moment, and a walk that finds no path from a pocket steps out of
+-- it), else the path agent's 2 * AgentRadius (a player sidestep in a cfg without manners). A sidestep or a lane into a
+-- gap narrower than that (between the hall's vase plinths, the strip behind them, behind a guard) is refused
 function NpcWalk.fits(p, refY: number, cfg): boolean
 	return NpcWalk.fitsWith(p, refY, cfg, function(x, y, z)
 		return NpcWalk.floorUnder(Vector3.new(x, y, z), cfg.AgentHeight / 2, cfg)
@@ -565,7 +586,8 @@ end
 -- from over height y, or nil; roomAt(f, room), whether a box room wide at floor point f is clear
 function NpcWalk.fitsWith(p, refY: number, cfg, floorAt, roomAt): boolean
 	local f = floorAt(p.X, refY, p.Z)
-	return f ~= nil and math.abs(f.Y - refY) <= cfg.StandStep and roomAt(f, 2 * cfg.AgentRadius)
+	local room = if cfg.Manners then cfg.Manners.Room else 2 * cfg.AgentRadius
+	return f ~= nil and math.abs(f.Y - refY) <= cfg.StandStep and roomAt(f, room)
 end
 
 -- the flat distance between two points (anything with X and Z)
@@ -744,9 +766,22 @@ local function crowdZones(M)
 end
 
 -- the free distance from p along dir (flat, unit) to the first solid within Probe, past bodies; nil when none
-local function probe(p, dir, cfg, M)
-	local hit = castFixed(p, dir * M.Probe, cfg, true)
-	return if hit then (flat(hit.Position) - flat(p)).Magnitude else nil
+-- the free distance from feet (a body's floor point) along dir (flat, unit) to the first solid within Probe, past
+-- bodies: a column ProbeWidth across, from StandStep over the feet to AgentHeight, swept sideways, so the low furniture
+-- a body's middle passes over (table tops, the hall's vase plinths, benches) counts as well as walls; nil when none
+local function probe(feet, dir, cfg, M)
+	local h = cfg.AgentHeight - cfg.StandStep
+	local cf = CFrame.new(feet + Vector3.new(0, cfg.StandStep + h / 2, 0))
+	local hit = castBlock(cf, Vector3.new(M.ProbeWidth, h, M.ProbeWidth), dir * M.Probe, cfg)
+	return if hit then (flat(hit.Position) - flat(feet)).Magnitude else nil
+end
+
+-- whether a body's straight way from feet a to b (floor points) is clear at Low over them (a table top's middle: the
+-- tables, plinths and benches a body's middle passes over, which a ray at its root's height clears), past bodies,
+-- respecting CanCollide
+local function clearLine(a, b, cfg, M)
+	local up = Vector3.new(0, M.Low, 0)
+	return castFixed(a + up, b - a, cfg, true) == nil
 end
 
 -- the walker's feet
@@ -848,7 +883,8 @@ local function lay(sv, npc, party, dir)
 end
 
 -- a member's walk in its party's formation (the header's Parties): "Arrived" (within reach of its goal), "Halted"
--- (keep() came false) or "Released" (it walks its own way from here)
+-- (keep() came false) or "Released" (it walks its own way from here); and the last time it moved ProgressMin (its
+-- walk's stuck clock carries on from there)
 local function follow(npc, party, goal, reach, keep, M)
 	local cfg, F = npc.cfg, M.Formation
 	local h = npc.humanoid
@@ -857,10 +893,10 @@ local function follow(npc, party, goal, reach, keep, M)
 	local t0 = os.clock()
 	while not (party.walking and party.slots and #party.trail > 0) do
 		if keep and not keep() then
-			return "Halted"
+			return "Halted", t0
 		end
 		if party.done or os.clock() - t0 > F.StartWait then
-			return "Released"
+			return "Released", t0
 		end
 		task.wait(cfg.Tick)
 	end
@@ -868,23 +904,32 @@ local function follow(npc, party, goal, reach, keep, M)
 		task.wait(lag)
 	end
 	local leader = party.members[1]
-	local senseAt, left, right, ok = -math.huge, nil, nil, false
+	local senseAt, left, right, way = -math.huge, nil, nil, nil
+	-- the stall guard: where it last moved ProgressMin from, and when
+	local movedFrom, movedAt = npc.root.Position, os.clock()
 	while true do
 		if keep and not keep() then
-			return "Halted"
+			return "Halted", movedAt
 		end
 		if not party.walking or party.crowd or not party.slots then
-			return "Released"
+			return "Released", movedAt
 		end
 		local pos = npc.root.Position
+		local now = os.clock()
+		if (flat(pos) - flat(movedFrom)).Magnitude >= cfg.ProgressMin then
+			movedFrom, movedAt = pos, now
+		elseif now - movedAt > cfg.BlockedTime then
+			-- wedged short of its slot (a plinth's corner): its own path from here
+			NpcWalk.count("stalls", npc.group)
+			return "Released", movedAt
+		end
 		local g = (flat(pos) - flat(goal)).Magnitude
 		if g <= reach then
-			return "Arrived"
+			return "Arrived", movedAt
 		end
 		if g <= F.Release or (flat(leader.root.Position) - flat(party.goal)).Magnitude <= F.Release then
-			return "Released"
+			return "Released", movedAt
 		end
-		local now = os.clock()
 		local slots = if party.prevSlots and now - party.layoutAt < lag then party.prevSlots else party.slots
 		local slot = slots[i]
 		local tp, dir = trailAt(party, slot.back)
@@ -896,27 +941,35 @@ local function follow(npc, party, goal, reach, keep, M)
 			senseAt = now + M.SenseTick
 			if NpcManners.inZone(crowdZones(M), pos.X, pos.Y, pos.Z) then
 				NpcWalk.count("crowd", npc.group)
-				return "Released"
+				return "Released", movedAt
 			end
-			left, right = probe(pos, -across, cfg, M), probe(pos, across, cfg, M)
+			local feet = feetOf(npc)
+			left, right = probe(feet, -across, cfg, M), probe(feet, across, cfg, M)
 		end
 		local lo, hi = NpcManners.band(s, left, right, M, true)
 		local spot = tp + across * math.clamp(slot.side, lo, hi)
 		if (flat(spot) - flat(pos)).Magnitude > F.CatchUp then
-			return "Released"
+			return "Released", movedAt
 		end
-		-- head a lookahead past the slot along the way, so it walks on rather than stopping at it: that point when it
-		-- fits, else the trail's own point that far on (the leader walked it)
+		-- head a lookahead past the slot along the way, so it walks on rather than stopping at it, when that point
+		-- fits and the way to it is clear; else to its slot's own point on the trail (the leader walked it) when the way
+		-- to that is clear; else (a plinth between) it walks its own path
 		local lead = M.FadeNear
 		local aim = spot + dir * lead
 		if sensed then
-			ok = NpcWalk.fits(aim, tp.Y, cfg)
-			if not ok then
+			local feet = feetOf(npc)
+			local was = way
+			way = if NpcWalk.fits(aim, tp.Y, cfg) and clearLine(feet, aim, cfg, M) then "slot"
+				elseif clearLine(feet, tp, cfg, M) then "trail"
+				else nil
+			if way ~= "slot" and was == "slot" then
 				NpcWalk.count("sidestepRefused", npc.group)
 			end
 		end
-		if not ok then
-			aim = trailAt(party, slot.back - lead)
+		if way == "trail" then
+			aim = tp
+		elseif way == nil then
+			return "Released", movedAt
 		end
 		local along = (flat(spot) - flat(pos)):Dot(dir)
 		party.lagging[i] = if along > F.SlotSlack then true else nil
@@ -972,7 +1025,8 @@ local function steer(sv, npc, from, wp, index, goal, reach, through, base)
 	local sensed = now >= sv.next
 	if sensed then
 		sv.next = now + M.SenseTick
-		sv.left, sv.right = probe(pos, -across, cfg, M), probe(pos, across, cfg, M)
+		local feet = feetOf(npc)
+		sv.left, sv.right = probe(feet, -across, cfg, M), probe(feet, across, cfg, M)
 		budget -= 2
 		sv.crowd = NpcManners.inZone(crowdZones(M), pos.X, pos.Y, pos.Z) ~= nil
 		if sv.crowd then
@@ -1014,8 +1068,11 @@ local function steer(sv, npc, from, wp, index, goal, reach, through, base)
 				budget -= 1
 			end
 			sv.checked = index
-			sv.fit = budget >= 2 and NpcWalk.fits(wp + across * t, sv.floorY, cfg)
-			if not sv.fit then
+			local was = sv.fit
+			local cand = wp + across * t
+			sv.fit = budget >= 3 and NpcWalk.fits(cand, sv.floorY, cfg) and clearLine(feetOf(npc), cand, cfg, M)
+			-- counted once as a target turns to no room (not at every check while it stays so)
+			if not sv.fit and was ~= false then
 				NpcWalk.count("sidestepRefused", npc.group)
 			end
 		end
@@ -1069,8 +1126,9 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	local rejoinAt = -math.huge
 	-- the member's turn in the formation: nil once released (counted), else its end, true on arrival or false and
 	-- "Halted"
+	local lastMove = os.clock()
 	local function inFormation()
-		local ok, res = pcall(follow, npc, member, goal, reach, keep, M)
+		local ok, res, moved = pcall(follow, npc, member, goal, reach, keep, M)
 		member.lagging[member.index[npc]] = nil
 		h.WalkSpeed = base
 		if not ok then
@@ -1088,6 +1146,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 		end
 		NpcWalk.count("released", npc.group)
 		rejoinAt = os.clock() + cfg.BlockedTime
+		lastMove = moved
 		return nil
 	end
 	if member then
@@ -1168,7 +1227,9 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 				if done ~= nil then
 					return done, why
 				end
-				progressed = os.clock()
+				-- the stuck clock carries on from its last move in the formation, so a member wedged there and
+				-- rejoining again and again still gives up after StuckTime
+				progressed = math.max(progressed, lastMove)
 				break
 			end
 			NpcWalk.count("walkTicks", npc.group)

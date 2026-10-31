@@ -2488,6 +2488,26 @@ like ECLIPSE LIFE's, not building geometry.
         in its party's first venue when it can; staff past a uniform's
         looks wear one from another post or floor; the dancers keep the
         women-to-men share of their looks.
+  Manners  (brief 24 items 3-5 and 7; NpcWalk, NpcManners, NpcFormation,
+        Kit.Npc.Manners) every walk with Kit.Npc's cfg (the house, staff
+        and the street) keeps right of the way's centre, about
+        WallBuffer off walls and furniture (shrunk to what the way
+        leaves), and gives way: round still bodies (seated, or the
+        BusyAttribute), slowing behind slower walkers, stepping right for
+        oncoming ones, and aside for a tray carrier (CarryAttribute),
+        which never slows. The free width comes from two swept columns
+        across the heading (table tops and the hall's vase plinths
+        count); a target off the path is taken only with a body's Room
+        and a clear way at Low (a table top's middle), else the plain
+        path. A walker moves on to the next waypoint only in sight of
+        it (the stair's glass guards). Inside the crowd zones (ECLIPSE,
+        the lift lobbies, the lower floor's bars) only bodies are kept
+        apart. A party walks in formation behind its first member (2
+        side by side, 3 abreast, pairs, staggered rows), narrowing to a
+        stagger and single file in narrow ways; a member whose way to
+        its slot is blocked, or that stops moving, walks its own path.
+        Exact moves (boarding a car, the street's crossing lanes and
+        curb spots) walk without manners.
   Walla    WallaLevel (0..1) on Building.Sound.Sound_Dining, Sound_Hwa and
         Sound_Umbra from each zone's seated count, for 5d's beds.
   Values   Kit.Npc (every tunable, the roster, the 11 animation ids) and

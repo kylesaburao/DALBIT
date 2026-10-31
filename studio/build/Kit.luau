@@ -8113,15 +8113,18 @@ Kit.Npc.Manners = {
 	                            -- against walls"); shrinks to what the way's width leaves, so no route closes
 	PassGap = 1,                -- studs between two passing walkers' shoulders: they pass close, never touching
 	CrowdGap = 0.25,            -- studs between bodies in crowd mode: packed, brushing past (the user's club crowd)
-	Probe = 6,                  -- studs a clearance ray looks to each side: half a primary route (12, README section 4);
-	                            -- past it the side is open
+	Probe = 6,                  -- studs a clearance probe looks to each side: half a primary route (12, README section
+	                            -- 4); past it the side is open
+	ProbeWidth = 0.2,           -- studs across a probe's swept column: thin, so it starts clear of what stands by the
+	                            -- walker
 	LookTime = 1,               -- seconds of a stroll ahead in which another body is given way to
 	Cone = 0.5,                 -- the share of a body's speed along the heading past which it counts as coming the
 	                            -- other way or going the same way (60 degrees); between, it is crossing
 	YieldSlow = 0.5,            -- the share of its pace a walker keeps while it yields to a carrier
-	Rays = 5,                   -- raycasts (and clearance queries) a walker may make in one update: the two side probes,
-	                            -- its waypoint's floor, a steered target's floor and room; past it a check fails safe
-	                            -- (the plain path)
+	Rays = 6,                   -- casts (and clearance queries) a walker may make in one update: the two side probes,
+	                            -- its waypoint's floor, a steered target's floor, room and way (a member's: its aim's
+	                            -- floor, room and way, and the way to its trail point); past it a check fails safe (the
+	                            -- plain path)
 	ZoneRefresh = 10,           -- seconds between re-reads of the crowd zones' boxes (a swapped Building moves them)
 	TrailStep = 0.5,            -- studs a party leader walks between the points of the trail its members follow
 	-- crowd mode (the user: "Obvious walking exception for crowded locations like clubbing (ECLIPSE)"): inside these
@@ -8157,6 +8160,13 @@ do
 	local M, C = Kit.Npc.Manners, Kit.ClubLife
 	-- two passing bodies' centres: their half-widths and the gap
 	M.Pass = 2 * M.Body + M.PassGap
+	-- the room a steered target needs: a body's width and half a passing gap, so the 2-stud gaps between the hall's
+	-- vase plinths (Plan.VASE_PLINTHS) and the 1.4 strip behind them stay refused with a margin
+	M.Room = 2 * M.Body + M.PassGap / 2
+	-- the height over the feet at which a steered body's straight way is checked: a table top's middle, so it meets
+	-- table tops, every vase plinth (under the lowest top, Kit.Detail.VASE_PLINTH_H) and benches' backs, which a ray at
+	-- a root's height passes over, and clears a stair's nosings (half a riser over the line between two treads)
+	M.Low = Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T / 2
 	-- the keep-right lane's centre, right of the way's centre: half a pass, so two opposing lanes pass clear
 	M.KeepRight = M.Pass / 2
 	-- in crowd mode bodies keep only their own widths and CrowdGap apart

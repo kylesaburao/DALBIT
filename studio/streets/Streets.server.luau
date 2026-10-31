@@ -23,7 +23,9 @@
 -- through) but a crossing's curb: there it stops on a spot of its own, the start of a lane across that no other body
 -- holds (StreetRoute.lanes, Kit.Streets.LaneStep apart across the crosswalk and the path agent's radius plus a
 -- bollard's inside its edges, the rightmost free one), turns to face across and waits (StreetSignal.waitFor), turning
--- smoothly with its facing AlignOrientation, and crosses in its lane. On a direct leg (StreetRoute.direct: the plan
+-- smoothly with its facing AlignOrientation, and crosses in its lane. The pieces walk with NpcWalk's manners (keep
+-- right, the wall buffer, giving way), but those in a crossing's lane or to a curb spot, which walk without them (the
+-- lanes are the street's own keep-right, and a curb spot is exact). On a direct leg (StreetRoute.direct: the plan
 -- gives it the path agent's and a body's room each side) a piece that finds no path is walked straight to its end
 -- instead (NpcWalk.walkTo's direct, counted as direct_street), so a gap in the navmesh on a clear deck or bridge costs
 -- no reset. A piece that gives up (no path off a direct leg, or stuck) is the one reset: the body is set onto the piece's end on its leg's centre line (StreetRoute.giveUp), the reason and the
@@ -295,8 +297,11 @@ local function walkBody(wk, gen)
 					return NpcWalk.waypoints(cfg, start, goal)
 				end)
 			end
+			-- a piece in a crossing's lane, or to its spot at a curb, walks without manners (NpcWalk.walkTo's opts): the
+			-- lanes are the street's own keep-right (StreetRoute.lanes, the right-hand halves), and a curb spot is exact
+			local exact = laneIndex ~= nil or not through
 			local ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, if through then cfg.WaypointLookahead else S.Reach,
-				through, points, nil, StreetRoute.direct(leg, cfg))
+				through, points, nil, StreetRoute.direct(leg, cfg), { manners = not exact })
 			if not live() then
 				return
 			end
