@@ -172,7 +172,7 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   stone plinth on a kick under a pale stone top at the
                   console's height, and on it a glass case in a fine
                   brass frame on its open west and south sides, lined
-                  matte black against the cladding, under a walnut cap
+                  in walnut against the cladding, under a walnut cap
                   at the lift door heads' line; inside, the top and two
                   pale stone shelves carry six empty anchors, two a
                   level (Kit.Profile.Display: Display Lift, Index 1 to
@@ -215,10 +215,12 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   lobbies; brief 19 item 15), one on the moon jar and
                   one on each planter.
                   The vitrine glows on its own: a diffuser under its cap
-                  with its LiftVitrineGlow light (BackBar's Brightness 2,
-                  Range the lift door's height, no shadows) shining down
-                  through the case and its glass (CaseGlass), standing in for
-                  the planter's spot it replaced (brief 25 answer 5).
+                  with its LiftVitrineGlow light (the planter spot's
+                  Brightness 3, Range with the hall's floor at REACH of it,
+                  no shadows) shining down through the case and its glass
+                  (CaseGlass) to a pool on the floor round its plinth,
+                  standing in for the planter's spot it replaced (brief 25
+                  answer 5).
                   The exit sign glows on its own (Neon), and LiftBuild's
                   call panels and displays are lit.
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
@@ -1261,8 +1263,9 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   Range follow from the hall's geometry, its target at
                   half its Range, REACH, in the beam's core; each spot in
                   a LiftDownlight disc, Glow, DOWNLIGHT across; the main
-                  lobby's vitrine's LiftVitrineGlow, 2 / LIFT_DOOR_H, no
-                  shadows, on the diffuser under its cap); the light
+                  lobby's vitrine's LiftVitrineGlow, 3 / its diffuser's
+                  height over the floor over REACH, no shadows, on the
+                  diffuser under its cap); the light
                   shaft; the kitchen trough hood and butcher case; the
                   wordmark washers; table lamps (main lounge, bar lounge,
                   UMBRA); the HWA coves; the back-bars; the communal trench;
@@ -4256,13 +4259,16 @@ Shops           Seven enterable interiors: a convenience store, a tea shop,
                 (Shops.fascia): black lacquer walls panelled by brass
                 reveals, six lit wall vitrines (PIN, NECK, HEAD on the
                 north wall, FACE, POCKET, HAND on the west), each sized
-                to its slot's sold items two to a level and centred on
-                eye height, every item on a riser; the long low walnut
+                to its slot's sold items two to a level (HAND's three on
+                one level two tall) and centred on eye height, walnut
+                backed, every item on a riser topped in oatmeal linen,
+                the NECK items on a brass bust bar; the long low walnut
                 display table edged in brass running north-south with
-                the table flair on wool pads in a row (PLATE, CUP, TONGS,
-                CHOPSTICKS from the south); two try-on mirrors; the
-                clerk's counter in the south-west corner; a brass
-                wordmark under the back wall's cove. 16 lights, 3
+                the table flair on linen pads and steps in a row (PLATE,
+                CUP, TONGS, CHOPSTICKS from the south); two smoked try-on
+                mirrors (dark glass, Reflectance); the clerk's counter in
+                the south-west corner; a brass wordmark under the back
+                wall's cove, the cove's ceiling lined in brass. 16 lights, 3
                 shadowed (a BoutiqueCase in each vitrine's head, a
                 BoutiqueCaseDown over each vitrine's front, two
                 BoutiqueDown over the table, the table's ShopCase, the
@@ -4856,8 +4862,10 @@ Items on show Decision 27. Empty Attachments tagged
               flair group's tray, by Slot and Index) and the 151 lift hall
               vitrine's six (Circulation's vitrine, by Index). The server's
               Displays (ServerScriptService.DalbitProfile) builds each
-              item unattached (ProfileParts.display), anchored, pivoted on
-              its anchor and scaled to fill Fill of its anchor's Room, up
+              item unattached (ProfileParts.display; a NECK item on its
+              slot's brass bust bar, Catalogue.PartSlots' stand), anchored,
+              pivoted on its anchor and scaled to fill Fill of its anchor's
+              Room, up
               to MaxScale times life size or down as far as it must:
               a boutique slot's priced items in catalogue order, and the
               vitrine's six featured items of the UTC day

@@ -261,7 +261,7 @@ end)
 test("fit: scaled about the anchor, every life-size wearable on show fits a boutique room", function()
 	-- the scale the cases need from the largest display sizes (tests/parts.luau's builds, rounded up): HEAD, NECK, FACE
 	-- and HAND's widest and deepest, each centred
-	for _, size in { v(1.55, 1.02, 1.67), v(1.33, 0.67, 1.40), v(1.30, 1.53, 0.75), v(0.19, 2.15, 1.06) } do
+	for _, size in { v(1.55, 1.29, 1.80), v(1.33, 0.86, 1.45), v(1.30, 1.54, 0.75), v(0.21, 2.17, 1.35) } do
 		local lo, hi = v(-size.X / 2, 0, -size.Z / 2), v(size.X / 2, size.Y, size.Z / 2)
 		local f = DisplayRules.fit(lo, hi, ROOM, D.MaxScale)
 		truthy(f > 0 and f <= D.MaxScale, "a scale within 0 .. MaxScale")
