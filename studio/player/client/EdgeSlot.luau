@@ -4,16 +4,21 @@
 -- Which discs are present is the module's too: Kit.Display.EdgePresence names the discs that come and go and the
 -- LocalPlayer attribute true while each is shown (STAFF for staff, DANCE in the club); every other disc in EdgeButtons
 -- is always present. A client calls EdgeSlot.watch once (re-placing on every presence change) and EdgeSlot.place with
--- EdgeSlot.shown on every rescale. It touches a Player only through GetAttribute and GetAttributeChangedSignal.
+-- EdgeSlot.shown on every rescale. One edge disc's panel is open at a time (photo mode counts as one): the LocalPlayer
+-- attribute Kit.Display.EdgeOpenAttribute (set locally, never by the server) names the disc whose panel is open, and
+-- each disc's client holds an EdgeSlot.panel that opens, closes and toggles its own and follows that attribute, so
+-- opening one closes the other; a disc that stops being present (Kit.Display.EdgePresence) closes its panel. It touches
+-- a Player only through GetAttribute, SetAttribute and GetAttributeChangedSignal.
 -- The present discs stand in rows ButtonSize + ButtonGap apart (a pitch), ScreenMargin in from the right edge
 -- (Kit.Display's spacing system, whole Units, at the HUD scale), in EdgeButtons' order upward from the lowest, the
 -- column centred on the screen's vertical middle. A column holds the rows whose discs stay ScreenMargin inside the
--- screen's top and bottom (at least one); when the present discs need more, the edge column fills and the rest continue
--- in the next column in (a pitch to the left), downward from its top, then upward in the one after, and so on, each
--- column centred on the middle on its own (a shorter column stands half a pitch off the edge column's rows when their
--- counts differ by an odd number; half a pitch is whole Units). So every disc keeps a pitch from its neighbours (none
--- overlaps another) and stays inside the screen's margins, the first present disc in EdgeButtons is the lowest, and
--- the order reads as one path.
+-- screen's top and bottom (at least one). When the present discs don't fit one column at ButtonGap, the gap tightens
+-- to RowGap (the spacing system's gap between buttons in a row), so a landscape phone holds every disc in one column;
+-- when they don't fit at RowGap either, the edge column fills and the rest continue in the next column in (a pitch to
+-- the left), downward from its top, then upward in the one after, and so on, each column centred on the middle on its
+-- own (a shorter column stands half a pitch off the edge column's rows when their counts differ by an odd number; half
+-- a pitch is whole Units). So every disc keeps a pitch from its neighbours (none overlaps another) and stays inside the
+-- screen's margins, the first present disc in EdgeButtons is the lowest, and the order reads as one path.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeSlot. Mirror of studio/player/client/EdgeSlot.luau in the
 -- project folder.
 local EdgeSlot = {}
@@ -56,6 +61,68 @@ function EdgeSlot.watch(player: any, spec: string, callback: () -> ()): { any }
 	return connections
 end
 
+-- One edge disc's panel, `name` the disc's (Kit.Display.EdgeButtons): `apply(open)` shows or hides it, called once
+-- per change of its state. open() opens it and closes whichever other is open; close() closes it; toggle() does
+-- either (the disc's press: a panel has no close button); isOpen() says which. The LocalPlayer attribute `attribute`
+-- (Kit.Display.EdgeOpenAttribute) holds the open disc's name, nil when none is open: this panel follows it, closing
+-- when another disc's name takes it, and starts closed (clearing its own name left over). When the disc stops being
+-- present by `spec` (Kit.Display.EdgePresence: STAFF revoked, DANCE leaving the club) its panel closes.
+export type Panel = {
+	open: () -> (),
+	close: () -> (),
+	toggle: () -> (),
+	isOpen: () -> boolean,
+	connections: { any },
+}
+function EdgeSlot.panel(player: any, attribute: string, spec: string, name: string, apply: (boolean) -> ()): Panel
+	local isOpen = false
+	local function set(open: boolean)
+		if open ~= isOpen then
+			isOpen = open
+			apply(open)
+		end
+	end
+	local panel = {} :: Panel
+	function panel.open()
+		set(true)
+		player:SetAttribute(attribute, name)
+	end
+	function panel.close()
+		set(false)
+		if player:GetAttribute(attribute) == name then
+			player:SetAttribute(attribute, nil)
+		end
+	end
+	function panel.toggle()
+		if isOpen then
+			panel.close()
+		else
+			panel.open()
+		end
+	end
+	function panel.isOpen(): boolean
+		return isOpen
+	end
+	if player:GetAttribute(attribute) == name then
+		player:SetAttribute(attribute, nil)
+	end
+	-- the attribute read when its change arrives (deferred or not), so the latest opening wins
+	panel.connections = {
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			set(player:GetAttribute(attribute) == name)
+		end),
+	}
+	local shownBy = EdgeSlot.presence(spec)[name]
+	if shownBy then
+		table.insert(panel.connections, player:GetAttributeChangedSignal(shownBy):Connect(function()
+			if player:GetAttribute(shownBy) ~= true then
+				panel.close()
+			end
+		end))
+	end
+	return panel
+end
+
 -- The present discs of `order` (EdgeButtons, comma-separated) by `shown` (disc -> false leaves it out; any other
 -- counts), with `name`, the disc asking, always among them: `name`'s place along the path from 1 (nil when `name`
 -- isn't in `order`) and their count.
@@ -72,28 +139,35 @@ function EdgeSlot.index(order: string, name: string, shown: { [string]: boolean 
 	return index, count
 end
 
--- The rows one column holds on a screen screenH tall at scale s: those whose disc stays ScreenMargin inside the
--- screen's top and bottom, at least one.
-function EdgeSlot.rows(screenH: number, s: number, p): number
-	local size, pitch = p.ButtonSize * s, (p.ButtonSize + p.ButtonGap) * s
+-- The rows one column holds on a screen screenH tall at scale s with `gap` (px at ReferenceHeight) between discs:
+-- those whose disc stays ScreenMargin inside the screen's top and bottom, at least one.
+function EdgeSlot.rows(screenH: number, s: number, p, gap: number): number
+	local size, pitch = p.ButtonSize * s, (p.ButtonSize + gap) * s
 	return math.max(1, math.floor((screenH - 2 * p.ScreenMargin * s - size) / pitch) + 1)
 end
 
+-- The gap between `n` present discs on a screen screenH tall at scale s (px at ReferenceHeight): ButtonGap when they
+-- fit one column at it, else RowGap.
+function EdgeSlot.gap(n: number, screenH: number, s: number, p): number
+	return if EdgeSlot.rows(screenH, s, p, p.ButtonGap) >= n then p.ButtonGap else p.RowGap
+end
+
 -- Where disc `name` stands on a screen screenH tall (the ScreenGui's height, under the topbar's inset) at the HUD
--- scale s, among the discs present by `shown` (EdgeSlot.shown), with `p` Kit.Display's ScreenMargin, ButtonSize and
--- ButtonGap (read by name): see Slot. nil when `name` isn't in `order`. The screen's width doesn't enter: the columns
--- grow inward from the right edge.
+-- scale s, among the discs present by `shown` (EdgeSlot.shown), with `p` Kit.Display's ScreenMargin, ButtonSize,
+-- ButtonGap and RowGap (read by name): see Slot. nil when `name` isn't in `order`. The screen's width doesn't enter:
+-- the columns grow inward from the right edge.
 function EdgeSlot.place(order: string, name: string, shown: { [string]: boolean }, screenH: number, s: number, p): Slot?
 	local i, n = EdgeSlot.index(order, name, shown)
 	if i == nil then
 		return nil
 	end
-	local rows = EdgeSlot.rows(screenH, s, p)
+	local gap = EdgeSlot.gap(n, screenH, s, p)
+	local rows = EdgeSlot.rows(screenH, s, p, gap)
 	local column, along = (i - 1) // rows + 1, (i - 1) % rows + 1
 	local held = math.min(rows, n - (column - 1) * rows) -- the discs in this column
 	-- odd columns run upward, even ones downward from their top row
 	local row = if column % 2 == 1 then along else held + 1 - along
-	local size, pitch = p.ButtonSize * s, (p.ButtonSize + p.ButtonGap) * s
+	local size, pitch = p.ButtonSize * s, (p.ButtonSize + gap) * s
 	return {
 		inset = p.ScreenMargin * s + (column - 1) * pitch,
 		rise = (row - (held + 1) / 2) * pitch,

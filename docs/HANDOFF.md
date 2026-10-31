@@ -25,7 +25,8 @@ place's `Workspace.README`.
   the director's review; and the Sky Garden's lit ceiling art (5g item 1,
   in DALBIT from main 14dc965; DECISIONS 5g-a to 5g-n, README §27), the place
   at 155,350 parts; and 5g, the ground level's polish (in DALBIT from main
-  2c2773c; DECISIONS 5g-1 to 5g-25), the place at 192,542 parts. Still to
+  2c2773c; DECISIONS 5g-1 to 5g-25); and the moons' bezel (brief 15 item 35,
+  in DALBIT from main 6a15e74; DECISIONS mb-1), the place at 194,903 parts. Still to
   come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
   [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
   live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),
