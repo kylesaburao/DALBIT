@@ -16,7 +16,7 @@
 --   Kit.Food.Place.Hold), its sitting ends: Setting.clear, and the table's food and grill pieces go;
 --   tablets: one per grill (FoodModels.tablet, attributes GrillKey and Place), at the grill Part's TabletAt CFrame or
 --   else at the table's unseated end, with a ProximityPrompt that opens the MENU panel (MenuServer.showMenu) for a
---   player seated at that table;
+--   player whose place is at that table (Setting.assigned, brief 22 item 32; their client alone shows it);
 --   meals: a player's sitting at a grill table, from their first sit there to Kit.Food.Place.Hold after they last sat
 --   there (their place's hold);
 --   when it ends it fires MealComplete (player, mealId, { items, bites, checked }) if it had a served ticket and a bite
@@ -659,10 +659,11 @@ local function placeTablet(key: string)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = built.tablet
 	prompt.Triggered:Connect(function(player: Player)
-		local seatKey = seatOf(player)
 		local character = player.Character
 		local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if seatKey == key and rootPart
+		-- only the table's diners (item 32: their place is there, seated or away within its hold); the clients hide it
+		-- from everyone else (PlaceClient)
+		if Setting.assigned(player, key) and rootPart
 			and (rootPart.Position - built.tablet.Position).Magnitude <= T.Distance + T.Reach then
 			MenuServer.showMenu(player, key)
 		end

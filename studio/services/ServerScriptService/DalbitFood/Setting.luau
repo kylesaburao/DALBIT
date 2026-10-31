@@ -43,6 +43,7 @@
 --                                   -- their seat as a new first seat at the next pass
 --   Setting.leave(player)           -- a player leaving the server: their place is no longer theirs
 --   Setting.held(key)               -- whether a player's place is held there (the runtime keeps the sitting while it is)
+--   Setting.assigned(player, key)   -- whether the player's place is at that table (its tablet is theirs, item 32)
 --   Setting.move(player, seat)      -- SWITCH: their place moves to the seat they sit on at its table (item 29)
 --   Setting.connect(remotes)        -- makes Remotes.<Kit.Food.Place.Remote> and takes the client's ("switch", seat)
 --   Setting.clear(key)              -- the entries go, the spots free, the empty setting comes back
@@ -754,6 +755,7 @@ local function publish(player: any)
 	end
 	local _, number = numberPlate(s)
 	dine:SetAttribute(P.TableAttribute, m.FoodRules.tableName(number, key, m.Kit.Food.Menu))
+	dine:SetAttribute(P.KeyAttribute, key)
 	local ref = dine:FindFirstChild(P.PlaceRef)
 	if not ref then
 		ref = Instance.new("ObjectValue")
@@ -853,6 +855,13 @@ function Setting.seat(key: string, now: number?)
 		publishAll(other)
 	end
 	publishAll(s, dropped)
+end
+
+-- whether the player is a diner of the table: their place is there, seated or away within its hold (item 32: only they
+-- get its tablet)
+function Setting.assigned(player: any, key: string): boolean
+	local s = states[key]
+	return s ~= nil and s.owners[player] ~= nil
 end
 
 -- whether a player's place is held at the table (the sitting lasts while it is, seated or not)
