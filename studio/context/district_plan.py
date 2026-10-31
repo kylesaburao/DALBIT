@@ -1650,10 +1650,36 @@ STREET = dict(
     bollard=dict(r=0.6, h=2.6, band_h=0.2, band_z=2, cap_r=0.45, cap_h=0.3),   # stone, a brass band, a dark cap
     planter=dict(l=8, w=3, shrubs=3, shrub=(1.6, 2.4), shrub_h=(1.2, 2)),   # Fitout.planter, shrubs on its soil
     grate=dict(w=4, frame=0.3),     # the tree grate (step A's tree grate) in a bronze frame proud by DT
-    tree=dict(height=22, trunk=0.8, stems=2, levels=4, lean=4, kink=6, branch=45, branch_len=0.6, taper=0.75,
-              foliage=5),      # the house tree (Fitout.tree) for a street: two stems 6.6 m in four segments, each a
-                               # standing head tall (so only the first collides), nearly upright for the walkers'
-                               # lines, the branches spreading the canopy; foliage cubes 1.5 m on every tip
+    tree=dict(                 # the street tree (StreetKit.tree), a zelkova (Seoul's street tree): a clear trunk
+                               # forking into a vase of limbs, each forking into twigs, the crown in many small leaf
+                               # masses round the twigs' ends and over its outline, gaps showing the limbs; seeded
+        trunk_r=0.45,          # the trunk's radius at the grate: a 27 cm stem
+        trunk_segs=3,          # the trunk in this many straight lengths, each leaning up to kink
+        clear=plan_scalar("AVATAR_H") + 3.5,   # the fork: a standing head and a jump below it (players pass under);
+                               # the trunk collides, everything above it doesn't
+        kink=5,                # degrees: a trunk length's lean from upright, a limb length's turn
+        taper=0.8,             # a length's radius over the one before it (trunk, limb, twig)
+        limbs=(4, 6),          # limbs from the fork, drawn per tree
+        limb_lean=(30, 50),    # degrees from upright: the vase
+        limb_len=(3, 4.5),     # each of a limb's lengths
+        limb_segs=2,           # a limb's lengths, each after the first rising by kink (toward the light)
+        limb_r=0.7,            # a limb's radius at the fork over the trunk's top
+        twigs=(2, 3),          # each limb's end forks into these
+        twig_spread=35,        # degrees: a twig's turn each way off its limb's heading and lean
+        twig_len=(2, 3.5),     # a twig's length
+        leaf=(1.8, 3.2),       # a leaf mass's size, a block's side or a ball's diameter: 0.54 to 0.96 m
+        leaf_flat=0.7,         # a block's height over its side (the masses lie flatter than they are wide)
+        tip_leaves=(1, 2),     # leaf masses at each twig's end
+        tip_jitter=0.5,        # a twig's leaf mass sits up to this share of its size off the twig's end
+        fill=(10, 16),         # leaf masses over the crown's outline (a dome round the twigs' ends)
+        fill_out=(0.75, 1),    # a fill mass's distance out along its bearing, a share of the dome's radius
+        fill_low=-0.4,         # the dome's lowest fill bearing: this share of its half height under its middle
+        dome=2,                # the dome's top over the highest twig end
+        ball=0.4,              # a leaf mass's chance of being a ball rather than a turned block
+        crown=11,              # a crown's reach from its trunk at most (a wider one is drawn in to it): 3.3 m
+        hall=0.7,              # the G hall's four planted trees: the street tree at this scale under its ceiling
+        hall_maple=0.7,        # the G hall's lounge pair: the house maple (maple_plan.py) at this scale
+    ),
     trough=dict(w=6, d=6),     # a maple's trough (Fitout.planter) on the plaza and the forecourt
     plaza_troughs=6,           # cells across the plaza's west part for the maple troughs framing the pool
     forecourt_troughs=1,       # a maple trough each side of the G doors on the forecourt's bench row
@@ -1703,9 +1729,9 @@ def st_rect(x, y, f, u, v):
 
 def st_size(kind):
     """A piece's plan footprint (u along its front, v along its facing) as the walkers meet it: at the trees, the
-    stems' collidable first segment (Fitout.tree: the segment that starts under a standing head) leaning out."""
+    trunk up to a standing head (StreetKit.tree: every length leaning at most kink) leaning out."""
     L, T, Bk = S["lamp"], S["tree"], S["bike"]
-    lean = T["trunk"] / 2 + T["height"] / T["levels"] * math.tan(math.radians(T["lean"] + T["kink"]))
+    lean = T["trunk_r"] + plan_scalar("AVATAR_H") * math.tan(math.radians(T["kink"]))
     return dict(
         pole=(2 * L["foot_r"], 2 * L["foot_r"]), seokdeung=(S["lantern"]["foot"], S["lantern"]["foot"]),
         tree=(2 * lean, 2 * lean), grate=(S["grate"]["w"], S["grate"]["w"]),
@@ -1721,13 +1747,11 @@ def st_size(kind):
 
 
 def st_crown():
-    """How far a street tree's crown reaches from its trunk (Fitout.tree at its steepest draw: every stem leaning
-    lean + kink, its last branch out from the top joint, a foliage cube's half diagonal), and its top."""
+    """How far a street tree's crown reaches from its trunk (StreetKit.tree draws a wider one in to it), and its top
+    (every length at its longest and most upright, the dome over the highest twig end, a leaf block's half diagonal)."""
     T = S["tree"]
-    rise = T["height"] / T["levels"]
-    tilt = math.radians(T["lean"] + T["kink"])
-    out = T["height"] * math.sin(tilt) + T["branch_len"] * rise * math.sin(tilt + math.radians(T["branch"]))
-    return out + T["foliage"] * HALF_DIAG, T["height"] + T["foliage"] * HALF_DIAG
+    top = T["clear"] + T["limb_segs"] * T["limb_len"][1] + T["twig_len"][1] + T["dome"]
+    return T["crown"], top + T["leaf"][1] * math.sqrt(3) / 2
 
 
 def st_overhead(x, y, reach):
@@ -1817,13 +1841,24 @@ def st_joints(cuts):
     return out
 
 
-def st_maple(rng, x, y, base, ok=lambda m: True):
-    """A red maple from the house's generator at (x, y) on level base, redrawn until ok accepts it."""
+def st_maple(x, y, base, ok=lambda m: True):
+    """A red maple from the house's generator at (x, y) on level base, redrawn until ok accepts it; from its own draws
+    (seeded by the street's seed and its place), so the street's other draws don't depend on the maple's shape."""
+    rng = random.Random(f"{S['seed']} {x:.3f} {y:.3f}")
     for _ in range(S["maple_tries"]):
         m = MP["maple"](rng, x, y, base, True)
         if ok(m):
             return m
     raise RuntimeError(f"no maple at {(x, y)} passes")
+
+
+def st_hall_maples():
+    """The G hall's lounge maples, one for each of DETAIL_POLISH hall's maples (its planters' numbers from one) in
+    order: the house maple at the hall's scale on its planter's soil (level 0: Shophouse draws them at the soil), red,
+    from their own draws."""
+    H, rng = DETAIL_POLISH["hall"], random.Random(S["seed"])
+    return [MP["export"](MP["maple"](rng, *H["planters"][i - 1], 0, True, S["tree"]["hall_maple"]))
+            for i in H["maples"]]
 
 
 def street_plan(g, bld):
@@ -1936,7 +1971,7 @@ def street_plan(g, bld):
                     if q[2] - h < inner + S["maple_lane_clear"] and not contains(grow(s, -q[3] * HALF_DIAG), q[0], q[1]):
                         return False
                 return True
-            m = st_maple(rng, x, y, 0, fits)
+            m = st_maple(x, y, 0, fits)
             if not st_overhead(x, y, m["reach"]):              # none grows into a deck span over the boulevard
                 medians_.append(m)
 
@@ -1962,7 +1997,7 @@ def street_plan(g, bld):
     trough_rows = []
     for xx, yy in troughs:
         r = st_rect(xx, yy, (0, 1), T["w"], T["d"])
-        m = st_maple(rng, xx, yy, 0, lambda m: not st_overhead(xx, yy, m["reach"]))
+        m = st_maple(xx, yy, 0, lambda m: not st_overhead(xx, yy, m["reach"]))
         trough_rows.append(dict(rect=rr(r), maple=m))
 
     # benches, bins and bike racks in the wide sidewalks' bench and bin slots (every rack_step-th a rack); the
@@ -2121,17 +2156,16 @@ def street_plan(g, bld):
     jcuts = [grow(q, _JOINT) for q in grates] + [grow(st[1], 0) for st in STAIRS] + [e[0] for e in g["esc"].values()] + \
         pav + [SHELTER] + [grow(c, _JOINT) for c in cols]
     _GROUND["street"] = dict(
-        D=STREET, walk_clear=WALK_CLEAR, maple=MP["SHAPE"],
+        D=STREET, walk_clear=WALK_CLEAR,
         poles=poles, lanterns=lanterns, trees=trees, medians=[MP["export"](m) for m in medians_],
         troughs=[dict(rect=t["rect"], maple=MP["export"](t["maple"])) for t in trough_rows],
+        hall_maples=st_hall_maples(),
         benches=benches, bins=bins, bollards=bollards, planters=planters, racks=racks,
         deck_benches=deck_benches, deck_planters=deck_planters,
         cafes=cafes, cafe_sets=life["cafe"], boards=life["board"], crates=life["crate"], carts=life["cart"],
         pots=life["pot"],
         joints=st_joints(jcuts),
     )
-    _GROUND["street_maples"] = medians_ + [t["maple"] for t in trough_rows]
-    MP["part_leaves"](_GROUND["street_maples"])
     return _GROUND["street"]
 
 
@@ -2183,15 +2217,16 @@ def check_street(bld):
     inner = max(CAR_TYPES[t]["h"] for Lp in LOOPS for ln in Lp["lanes"] if ln == ST["BV"]["lanes"] - 1
                 for pl in Lp["platoons"] for t in pl)
     slabs = [tuple(rr(q[:4])) for q, _ in g["regions"]["Street_BV"]["slabs"]]
-    low = [(m["x"], m["y"]) for m in s["medians"] for q in m["clusters"]
-           if q[2] - q[3] * MP["MAPLE"]["cluster_h"] / 2 < inner + S["maple_lane_clear"]
-           and not any(contains(grow(sl, -q[3] * HALF_DIAG), q[0], q[1]) for sl in slabs)]
+    ext = MP["plate_extent"]
+    low = [(m["x"], m["y"]) for m in s["medians"] for q in m["leaves"]
+           if q[2] - ext(*q[3:])[1] < inner + S["maple_lane_clear"]
+           and not any(contains(grow(sl, -ext(*q[3:])[0]), q[0], q[1]) for sl in slabs)]
     ok &= report(not low, f"{len(s['medians'])} median maples: leaves over a lane clear the inner lanes' tallest car "
                  f"({inner:g}) by {S['maple_lane_clear']}" + ("" if not low else f": {low[:4]}"))
     over = [("tree", t[:2]) for t in s["trees"] if st_overhead(t[0], t[1], st_crown()[0])]
     over += [("maple", (m["x"], m["y"])) for m in s["medians"] + [t["maple"] for t in s["troughs"]]
-             if st_overhead(m["x"], m["y"], max(math.hypot(c[0] - m["x"], c[1] - m["y"]) + c[3] * HALF_DIAG
-                                                for c in m["clusters"]))]
+             if st_overhead(m["x"], m["y"], max(math.hypot(q[0] - m["x"], q[1] - m["y"]) + ext(*q[3:])[0]
+                                                for q in m["leaves"]))]
     ok &= report(not over, f"no tree's crown ({st_crown()[0]:.1f} round, {st_crown()[1]:.1f} high) or maple's reaches "
                  f"under a deck span or the entrance canopy" + ("" if not over else f": {over[:4]}"))
     # the plaza's pieces against the places' own (PLACES' benches, seokdeung, totem, inlay, the axis strip)
