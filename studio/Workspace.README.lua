@@ -2948,7 +2948,8 @@ Night glow      SkyCeilingGlow (RunContext Client, cloned into the model;
                 full colour blows the ceiling out to white (b2's Play
                 look), so every night colour is times NightScale 0.5, the
                 emissive calibration (0.35 too dim, 0.7 too hot), and the
-                moon's and the halo's times MoonScale 0.8, the brightest. The night paper drifts
+                moon's times MoonScale 0.8, the brightest (its halo keeps
+                NightScale, so the disc stands out). The night paper drifts
                 on the clock, Dusk to Deep at midnight to Predawn, times
                 NightGain (each channel clamped); the inks are K over it,
                 the indigo keeps its day ratio to it, the ochre and the
