@@ -26,7 +26,8 @@ place's `Workspace.README`.
   in DALBIT from main 14dc965; DECISIONS 5g-a to 5g-n, README §27), the place
   at 155,350 parts; and 5g, the ground level's polish (in DALBIT from main
   2c2773c; DECISIONS 5g-1 to 5g-25); and the moons' bezel (brief 15 item 35,
-  in DALBIT from main 6a15e74; DECISIONS mb-1), the place at 194,903 parts. Still to
+  in DALBIT from main 6a15e74; DECISIONS mb-1) and the DJ booth's south entry (brief 18 item
+  26, in DALBIT from main 73700da with walk-room-2; DECISIONS hz-1), the place at 194,873 parts. Still to
   come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
   [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
   live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),

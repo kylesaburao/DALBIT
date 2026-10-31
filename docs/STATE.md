@@ -8,15 +8,15 @@ design is in the place's `Workspace.README` (sections cited as §).
 ## The live numbers
 
 - **Building** `Workspace.Dalbit.Building`: 52,996 parts, 425 lights, 6,252 structural (all
-  locked), 46,744 not structural (none locked), 0 unanchored, built from main 6a15e74 (the moons'
-  bezel on Build/Moon's jars in the lift halls and the main hall); `studio/snapshots/building.sums`
-  54003 / 101920988.
+  locked), 46,744 not structural (none locked), 0 unanchored, built from main 73700da (the moons'
+  bezel; the booth's south haze machine on the club floor); `studio/snapshots/building.sums`
+  54003 / 257098984.
 - **Context** `Workspace.DalbitContext`: 38,645 parts with the Sky Garden (16,573 of them; 50 lights),
   32,755 structural (all locked), 5,890 not structural (none locked). No `.sums` for the 5o context.
-- **District** `Workspace.DalbitDistrict`: 103,262 parts, 484 lights, 65,201 structural (all locked),
-  38,061 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
-  from main 6a15e74 (walk-room's street pieces, G's moon bezel).
-- **Whole place**: 194,903 of the 250,000 cap (2026-10-30, the moon bezel pass).
+- **District** `Workspace.DalbitDistrict`: 103,232 parts, 484 lights, 65,201 structural (all locked),
+  38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
+  from main 73700da (walk-room-2's street pieces and market tables, G's moon bezel).
+- **Whole place**: 194,873 of the 250,000 cap (2026-10-30, the haze and walk-room-2 pass).
 - **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
   (`studio/snapshots/vertical-slice.sums`).
 - **Plan checks** (`render_plan.py`, 2026-10-30): column clearance 2637 pairs,
