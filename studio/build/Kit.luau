@@ -10067,10 +10067,14 @@ Kit.Party = {
 	-- the other floor is sent (the party walks, the marker on the table)
 	LeadRise = (Plan.Z_MAIN - Plan.Z_LOWER) / 2,
 	LeadPause = Kit.Npc.GreetTime, -- seconds the host stands at the table, a gesture's length, before walking back
-	-- the client's marker over the held table (an invitee's: over their seat), PlaceClient's label look
+	-- the client's marker over the held table (an invitee's: over their seat, at the table top's height), PlaceClient's
+	-- label look, AlwaysOnTop
 	MarkerText = "YOUR TABLE",
 	MarkerSeatText = "YOUR SEAT",
-	MarkerLift = Kit.Food.Place.DiscLift, -- studs over the grill (or the seat): about a seated diner's head
+	-- studs from the table top to the marker's middle: the first-sit label's lift, so its lower edge (half
+	-- MarkerHeight under it) clears the table's tallest prop, the tablet (its slab stands about D * sin(Tilt) over the
+	-- top), and its upper edge stays under the hood's lowered rim (kit.luau checks both)
+	MarkerLift = Kit.Food.Place.LabelLift,
 	MarkerWidth = Kit.Food.Place.LabelWidth,
 	MarkerHeight = Kit.Food.Place.LabelHeight,
 	-- JOIN MY TABLE: the picker (PartyClient.openJoin, from the MENU panel's JOIN chip) and the invitee's card
@@ -10113,10 +10117,13 @@ Kit.Party = {
 	GlowParts = { ScreenFabric = true, LeafFabric = true },
 	GlowLight = "CaseGlow",     -- Kit.Light's: a short, shadowless warm glow (Kit.LightColor), no new light value
 	GlowName = "BookedGlow",
-	-- the brass door plates (Build parts; north room 4 has one per doorway): every part tagged Tag with the attribute RoomAttribute naming its room's id gets the booker's name on a
+	-- the brass door plates (Build parts, in Kit.Finish.SignPlate, every sign plate's brass; north room 4 has one per
+	-- doorway): every part tagged Tag with the attribute RoomAttribute naming its room's id gets the booker's name on a
 	-- SurfaceGui on its face toward the corridor, one line in LabelFont in the signs' dark-stone lettering, Margin in
 	-- from every edge, Line high; a name too wide shrinks to MinLine, then is cut, with no ellipsis (DECISIONS
-	-- b29-plates-4, the user); none while free
+	-- b29-plates-4, the user); none while free. While booked the plate is washed by the host desk wordmark's own washer
+	-- (WashLight, WashOut in front of its face, the wordmark's pattern), so the dark name reads on lit brass in a door's
+	-- shadow; it goes with the name
 	Plate = {
 		Tag = "DalbitDoorPlate",
 		RoomAttribute = "Room",
@@ -10126,7 +10133,10 @@ Kit.Party = {
 		Line = Kit.Detail.SIGN_LINE,             -- the house plates' line height
 		MinLine = Kit.Detail.DOOR_PLATE_MIN_LINE, -- the readable minimum a long name shrinks to
 		Color = Kit.Finish.SignText[2],
-		Light = Kit.Detail.WORDMARK_LIGHT,
+		Light = Kit.Detail.WORDMARK_LIGHT, -- the SurfaceGui's LightInfluence: the name is lit as the plate is
+		WashLight = "WordmarkWash",        -- Kit.Light's: the wordmark plate's faint shadowless washer, no new value
+		WashOut = Kit.Detail.WORDMARK_WASH_D, -- studs out from the plate's face, as the wordmark's
+		WashName = "BookedWash",
 	},
 }
 do

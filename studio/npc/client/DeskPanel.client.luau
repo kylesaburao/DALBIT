@@ -69,7 +69,10 @@ nameW = units(nameW)
 local stateW = units(math.max(HudText.width(P.FreeText, "Label"), HudText.width(P.BookedText, "Label")))
 local chipW = chipWidth(P.BookText, P.ReleaseText)
 local innerW = math.max(units(HudText.width(P.DeskTitle, "Label")), nameW + stateW + chipW + 2 * D.RowGap)
-local contentH = 2 * D.PanelPadding + D.LabelHeight + D.SectionGap + #P.Rooms * D.ChipHeight + (#P.Rooms - 1) * D.RowGap
+-- the panel's height: PanelPadding over and under its content, the title row (LabelHeight), SectionGap, and the rows
+-- (each ChipHeight, RowGap between)
+local listH = #P.Rooms * D.ChipHeight + (#P.Rooms - 1) * D.RowGap
+local contentH = 2 * D.PanelPadding + D.LabelHeight + D.SectionGap + listH
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "DalbitDesk"
@@ -98,8 +101,11 @@ local title = HudText.new("TextLabel", panel, { text = P.DeskTitle, size = "Labe
 title.LayoutOrder = 1
 title.Size = UDim2.fromOffset(innerW, D.LabelHeight)
 title.TextXAlignment = Enum.TextXAlignment.Left
+-- its words at the top of their LabelHeight row, so the title's letters stand PanelPadding under the panel's top edge as
+-- the last row's chips stand PanelPadding over its bottom (the row's spare height goes below them, into the SectionGap)
+title.TextYAlignment = Enum.TextYAlignment.Top
 
-local list = frame(panel, "Rooms", UDim2.fromOffset(innerW, #P.Rooms * D.ChipHeight + (#P.Rooms - 1) * D.RowGap))
+local list = frame(panel, "Rooms", UDim2.fromOffset(innerW, listH))
 list.LayoutOrder = 2
 local listLayout = Instance.new("UIListLayout")
 listLayout.FillDirection = Enum.FillDirection.Vertical
