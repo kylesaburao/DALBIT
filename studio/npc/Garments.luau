@@ -1,22 +1,22 @@
--- Part garments for the house's uniforms (phase 6a, the user's round 4, Q14): the pieces no Roblox-made catalogue item
--- gives (the long apron, the chef coat's front, the waistcoat), built from Parts welded to a built R15 rig, so they
--- move with it. Server only at run time; it loads anywhere (no Roblox API at load), so the offline tests can read
+-- Part garments (phase 6a, the user's round 4, Q14; the harness phase 5q): the pieces no Roblox-made catalogue item
+-- gives (the house uniforms' long apron, chef coat front and waistcoat; the club looks' leather harness), built from
+-- Parts welded to a built R15 rig, so they move with it. Server only at run time; it loads anywhere (no Roblox API at load), so the offline tests can read
 -- KINDS.
 --
---   Garments.KINDS                    -- { [kind] = true }: Apron, ChefFront, Waistcoat
+--   Garments.KINDS                    -- { [kind] = true }: Apron, ChefFront, Harness, Waistcoat
 --   Garments.dress(model, kinds, cfg) -- welds each listed kind's pieces onto model (an R15 rig at rest pose, as
 --                                     -- NpcLooks.build returns it); kinds nil or empty dresses nothing. Each kind's
 --                                     -- pieces go in a Folder named Garment_<kind> under the model.
 --
 -- cfg (Kit.Npc.Garments): Cloth, the material of every cloth piece; per piece colour a Kit.Palette entry ({ material,
--- colour }): Apron, ChefWhite, ChefButton, Waistcoat, WaistcoatButton. A cloth piece takes its entry's colour in Cloth;
--- a button takes its entry's material and colour.
+-- colour }): Apron, ChefWhite, ChefButton, Waistcoat, WaistcoatButton, Harness, HarnessRing. A cloth piece takes its
+-- entry's colour in Cloth; a button, a harness strap and its ring take their entry's material and colour.
 --
 -- Fit: every size and offset is a fraction (CONSTANTS) of the rig's own parts at rest (UpperTorso, LowerTorso,
 -- LeftUpperLeg), so a garment fits any body and any body scale. Each piece is welded (a Weld, C0 its place in the
 -- torso part's frame) to the torso part it hangs from: the apron to LowerTorso (it moves with the hips), the chef
--- front and the waistcoat to UpperTorso. Pieces are massless and take no collision, query or touch, and cast shadows.
--- Scale: the Life script dresses inside HouseLooks.build, before NpcBody.spawn's Model:ScaleTo(NpcScale), which scales
+-- front, the waistcoat and the harness to UpperTorso. Pieces are massless and take no collision, query or touch, and cast shadows.
+-- Scale: HouseLooks.build and ClubLooks.build dress, before NpcBody.spawn's Model:ScaleTo(NpcScale), which scales
 -- the pieces and their welds with the rig; dressing an already scaled rig fits it too, since sizes come from its parts.
 -- In a torso part's frame the rig faces -Z and its right is +X.
 -- Mirror of studio/npc/Garments.luau in the project folder.
@@ -53,6 +53,13 @@ local CONSTANTS = table.freeze({
 	-- buttons: a short cylinder facing out
 	BUTTON = 0.07, -- across, of UpperTorso's width
 	BUTTON_DEPTH = 0.5, -- of its own width: a flat disc
+	-- the harness (on UpperTorso): a band round the ribs, two straps from it up the front, over the shoulders and down
+	-- the back to the band, and a short chest strap between the front straps with a metal ring at its middle
+	HARNESS_STRAP = 0.07, -- every strap's width, of UpperTorso's width
+	HARNESS_BAND = 0.3, -- of UpperTorso's height from its bottom: the band's centre, under the chest
+	HARNESS_X = 0.22, -- of UpperTorso's width, each side of the centre: the shoulder straps
+	HARNESS_CHEST = 0.68, -- of UpperTorso's height from its bottom: the chest strap's centre
+	HARNESS_RING = 0.13, -- the ring's width, of UpperTorso's width
 })
 
 type Ctx = { folder: Instance, cfg: any }
@@ -191,12 +198,48 @@ local function waistcoat(ctx: Ctx, model: Model)
 	end
 end
 
+-- the harness on UpperTorso: straps in cfg.Harness, the ring in cfg.HarnessRing (each its entry's material)
+local function harness(ctx: Ctx, model: Model)
+	local C, cfg = CONSTANTS, ctx.cfg
+	local upper = rigPart(model, "UpperTorso")
+	local s = upper.Size
+	local off, thick = C.STANDOFF * s.Z, C.CLOTH * s.Z
+	local strap = C.HARNESS_STRAP * s.X
+	local entry = cfg.Harness
+	local top = s.Y / 2
+	local band = -s.Y / 2 + C.HARNESS_BAND * s.Y
+	local front = -(s.Z / 2 + off + thick / 2)
+	local back = s.Z / 2 + off + thick / 2
+	local side = s.X / 2 + off + thick / 2
+	-- the band: front, back and both sides, as the apron's tie
+	piece(ctx, upper, "BandFront", Vector3.new(s.X + 2 * off, strap, thick), CFrame.new(0, band, front), entry, nil)
+	piece(ctx, upper, "BandBack", Vector3.new(s.X + 2 * off, strap, thick), CFrame.new(0, band, back), entry, nil)
+	for _, sx in { -1, 1 } do
+		local tag = if sx < 0 then "Left" else "Right"
+		piece(ctx, upper, "Band" .. tag, Vector3.new(thick, strap, s.Z + 2 * off), CFrame.new(sx * side, band, 0), entry,
+			nil)
+		-- each shoulder strap: up the front from the band, over the shoulder, down the back to the band
+		local x, rise = sx * C.HARNESS_X * s.X, top - band
+		piece(ctx, upper, "Front" .. tag, Vector3.new(strap, rise, thick), CFrame.new(x, (band + top) / 2, front), entry,
+			nil)
+		piece(ctx, upper, "Back" .. tag, Vector3.new(strap, rise, thick), CFrame.new(x, (band + top) / 2, back), entry, nil)
+		piece(ctx, upper, "Shoulder" .. tag, Vector3.new(strap, thick, back - front + thick),
+			CFrame.new(x, top + off + thick / 2, 0), entry, nil)
+	end
+	-- the chest strap between the front straps, one thickness out, and the ring at its middle facing out
+	local chest = -s.Y / 2 + C.HARNESS_CHEST * s.Y
+	local span = 2 * C.HARNESS_X * s.X
+	piece(ctx, upper, "Chest", Vector3.new(span, strap, thick), CFrame.new(0, chest, front - thick), entry, nil)
+	button(ctx, upper, "Ring", 0, chest, front - thick - thick / 2, C.HARNESS_RING * s.X, cfg.HarnessRing)
+end
+
 local DRESS = table.freeze({
 	Apron = function(ctx: Ctx, model: Model)
 		apron(ctx, model, ctx.cfg.Apron)
 	end,
 	ChefFront = chefFront,
 	Waistcoat = waistcoat,
+	Harness = harness,
 })
 
 local kinds = {}

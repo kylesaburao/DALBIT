@@ -58,6 +58,7 @@ script = { Parent = { Plan = "./Plan" } }
 -- END STUBS
 
 local HouseLookData = require("../HouseLookData")
+local ClubLookData = require("../../club/ClubLookData")
 local ClubSpots = require("../ClubSpots")
 local Garments = require("../Garments")
 
@@ -123,6 +124,7 @@ local GARMENT_ENTRIES = {
 	Apron = { "Cloth", "Apron" },
 	ChefFront = { "Cloth", "ChefWhite", "ChefButton" },
 	Waistcoat = { "Cloth", "Waistcoat", "WaistcoatButton" },
+	Harness = { "Harness", "HarnessRing" },
 }
 -- a work animation with no id is standing still (Kit.Npc.Work's comment)
 local STILL = { Idle = true }
@@ -377,6 +379,28 @@ test("every garment in HouseLookData's looks is a Garments kind with its colour 
 		truthy(entries ~= nil, "garment kind '" .. kind .. "' has no entry list in this test; add the cfg entries Garments.luau reads for it")
 		for _, entry in entries do
 			truthy(N.Garments[entry] ~= nil, "garment '" .. kind .. "' needs Kit.Npc.Garments." .. entry)
+		end
+	end
+end)
+
+test("the look pools cover their wearers at the Normal crowd: no twins among the customers, the pit or the VIP floor", function()
+	local pit = 0
+	for _, look in ClubLookData.LOOKS do
+		if look.role == ClubLookData.DANCER then
+			pit += 1
+		end
+	end
+	truthy(#HouseLookData.CUSTOMERS >= N.Cap, `{#HouseLookData.CUSTOMERS} customer looks for Kit.Npc.Cap {N.Cap}`)
+	truthy(pit >= CL.Dancers, `{pit} pit looks for Kit.ClubLife.Dancers {CL.Dancers}`)
+	truthy(#ClubLookData.EVENT_LOOKS >= CL.VipDancers, `{#ClubLookData.EVENT_LOOKS} event looks for VipDancers {CL.VipDancers}`)
+end)
+
+test("every garment in ClubLookData's looks is a Garments kind", function()
+	for _, pool in { ClubLookData.LOOKS, ClubLookData.EVENT_LOOKS } do
+		for _, look in pool do
+			for _, kind in look.garments do
+				truthy(Garments.KINDS[kind], look.name .. " wears garment '" .. tostring(kind) .. "', not in Garments.KINDS")
+			end
 		end
 	end
 end)
