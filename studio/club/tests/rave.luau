@@ -47,12 +47,12 @@ local LEVEL = {
 	Rave = {
 		LaserWidth = 1.5, LaserT = 0.1, LaserBrightness = 1.5, SweepScale = 1.5, SweepBeats = 8, TiltBeats = 16,
 		ChaseSteps = 1, PulseBeats = 0.5, LowFireBeats = 0, DropFanBeats = 4, FlashEvery = 2, FlashBeats = 16,
-		RampDoublings = 2,
+		RampDoublings = 2, FlashBoost = 1.15,
 	},
 	Event = {
 		LaserWidth = 2, LaserT = 0.05, LaserBrightness = 2, SweepScale = 2, SweepBeats = 4, TiltBeats = 8,
 		ChaseSteps = 2, PulseBeats = 0.35, LowFireBeats = 4, DropFanBeats = 8, FlashEvery = 1, FlashBeats = 32,
-		RampDoublings = 2,
+		RampDoublings = 2, FlashBoost = 1.3,
 	},
 }
 local SHARED = {
@@ -354,6 +354,8 @@ test("Kit: the published values read as the rave's and the loop's, the hard trac
 	end
 	truthy(KP.levels.Event.SweepBeats <= KP.levels.Rave.SweepBeats and KP.levels.Event.ChaseSteps
 		>= KP.levels.Rave.ChaseSteps, "Event at least Rave")
+	truthy(KP.levels.Rave.FlashBoost > 1 and KP.levels.Event.FlashBoost >= KP.levels.Rave.FlashBoost,
+		"FlashBoost: Rave over 1, Event at least Rave")
 end)
 
 test("Kit's maps: every break runs into a build before its next drop, bursts in a break included", function()
@@ -979,6 +981,36 @@ test("Rave with the hook: the strobes flash on the beats after a drop, never fas
 	for k = 2, #rave do
 		truthy((rave[k] - rave[k - 1]) * DT >= 1 / RIG_ATTRS.FlashMaxRate - 1e-9, "flashes at frames " .. rave[k - 1]
 			.. " and " .. rave[k])
+	end
+end)
+
+test("FlashBoost: the beat flashes RaveRig starts are brighter; a drop's own flashes and Normal's are not", function()
+	local strobe = "game%.Workspace%.Dalbit%.Building%.Eclipse%.Rig%.Strobes%.Strobe_1%.Lens%.SpotLight%.Brightness=(%S+)"
+	local base = RIG_ATTRS.StrobeBrightness
+	local boost = CLIENT.Rave_Rave_FlashBoost
+	-- the test map's first drop is at 4 s: ClubRig's own drop flashes run DropTime from it, RaveRig's beat flashes on
+	-- through FlashBeats beats at the 120 BPM grid
+	local ownTo = (4 + RIG_ATTRS.DropTime) * 60
+	local raveTo = (4 + CLIENT.Rave_Rave_FlashBeats * 60 / 120) * 60
+	local own, rave = 0, 0
+	for _, line in writes({ track = TRACK_HARD, tempo = 120 }, { "ClubRig", "RaveRig" }) do
+		local f, v = string.match(line, "^(%d+) %S+ " .. strobe)
+		f, v = tonumber(f), tonumber(v)
+		if f and v > 0 and f >= 4 * 60 then
+			if f < ownTo then
+				near(v, base, "a drop's own flash at frame " .. f)
+				own += 1
+			elseif f < raveTo then
+				near(v, base * boost, "a beat flash at frame " .. f)
+				rave += 1
+			end
+		end
+	end
+	truthy(own > 0 and rave > 0, "flash frames: own " .. own .. ", rave " .. rave)
+	-- at Normal every flash stays at the strobes' own brightness
+	for _, line in baseWrites({ track = TRACK_CLUB }) do
+		local v = tonumber(string.match(line, strobe))
+		truthy(not v or v == 0 or v == base, "Normal flash " .. tostring(v))
 	end
 end)
 
