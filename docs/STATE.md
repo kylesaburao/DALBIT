@@ -7,11 +7,10 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 ## The live numbers
 
-- **Building** `Workspace.Dalbit.Building`: 50,559 parts, 415 lights (252 shadowed), 5,881
-  structural (all locked), 0 unanchored, 650 seats, built from main 8c5a28a
-  (5c3 to item 32, 5d, 6a, 5o's unlocked lift leaves, the ECLIPSE cue reader, the lift
-  halls' lighting and the lobby LiftHardware removed); `studio/snapshots/building.sums`
-  51556 / 62610833.
+- **Building** `Workspace.Dalbit.Building`: 52,992 parts, 425 lights, 6,252 structural (all
+  locked), 0 unanchored, built from main e63b54b (round 3's lift halls, gate-5q-all's lift doors, the
+  VIP dance inlay; the lobby benches on the second pier and Build/Moon's jar in the lift halls and the
+  main hall); `studio/snapshots/building.sums` 53999 / 794898599.
 - **Context** `Workspace.DalbitContext`: 20,015 parts without the Sky Garden
   (0 lights, 19,879 structural), 27,088 with it (22,745 structural, all
   locked; 4,343 not structural, none locked). No `.sums` for the 5o context.
@@ -96,6 +95,57 @@ the Sky Garden 14,861 parts (SkyCeiling 7,782), the place 155,350 of the
 250,000 cap; TestPlace2's Studio gate joints 0 offenders and coplanar 0 on
 SkyCeiling, its Play looks at noon and 21:00 the user's OK. Open: DECISIONS
 "Open for the place run (5g ceiling)".
+
+### 5g, ground-level polish (b1): live in DALBIT
+
+Brief `docs/prompts/17-ground-polish.md`; DECISIONS "5g" 5g-1 to 5g-25; README
+§17 item 7, §23 and §25; the record `docs/detail-notes/5g-ground/notes.md`
+and the survey beside it; branch `5g-ground`. The district's ground level to
+HWA's finish: the street pieces from one `StreetKit` (bronze lamps and
+seokdeung accents, benches, bins, bollards, planters, the house tree, maples,
+café sets, bikes, boards, crates, pots, carts), paving joints on the house's
+grid, the plaza with the moon ring standing in the pool west of the axis (its reflection
+built under GardenWater), the market as a pojangmacha alley under strings of
+bulbs, the decks' trim, soffit glow and wayfinding, the near towers' base
+course, every shopfront's dark ceiling with one recessed strip, sill, shade
+pocket and one of six front rooms, the pavilions' benches, planters and
+directories, the six shops' coves, services and splashbacks, the G hall as a
+busy concourse and G's lift lobby fittings. Every solid footprint keeps
+`WALK_CLEAR` off the walkers' legs (`check_walk_clear`).
+
+- **Offline (the mock, `5g-ground` 192ae3a)**: District 70,087 to **94,258**
+  (+24,171); Context **+2,057** (the base course in `Context.stack`); the
+  Building and the Sky Garden unchanged from main (byte-identical dumps).
+  District lights 428 to **472** (+44). Projected live about **173,818** of
+  the 250,000 cap: DALBIT's 147,590 at 5o plus the district's 24,171 and the
+  Context's 2,057, before b2's ceiling art.
+- **Gates offline**: `district_plan.py` 47 PASS, 0 FAIL; the district's
+  joints and coplanar gate 0 and 0 (93,404 parts gated; the 5o baseline's 16
+  offenders fixed); the Sky Garden's 0 and 0; `tests/district.luau` ALL PASS;
+  `joints_shell_test` 35 PASS, 0 FAIL.
+- **After the integration** (DECISIONS 5g-22 to 5g-25): detailed street
+  trees and maples, the market's tents and filled pit, the G hall's runner
+  and channels; b3's Korean modern lift halls (G without its moon), b4's
+  door seams and held strips, b2's moon jar and b3's bench move folded in.
+  Offline on main 2c2773c: the district's and the garden's joints and
+  coplanar gates 0 and 0, `tests/district.luau` ALL PASS.
+- **TestPlace3** (5g-ground dcb6b5f, a fresh-tree build of all four roots):
+  Building 51,072, Context 38,210 (the garden 16,138), District 102,208;
+  locks PASS; the Play walk PASS (lifts G, 181 and 151, the walk from the
+  lift hall through the concourse, plaza, market and deck, nothing in the
+  way).
+- **Live in DALBIT** (main 2c2773c, 2026-10-30; the context, the district and
+  the garden rebuilt from a fresh tree, the Building b3's): Building 51,072,
+  DalbitContext 38,210 (22,072 and the Sky Garden's 16,138, SkyCeiling
+  7,782), DalbitDistrict **103,260** (484 lights, 570 seats, 63 audio
+  players, 0 unanchored): **192,542** of the 250,000 cap. Locks gate PASS on
+  all three roots (structural 6,252, 32,755 and 65,201, all locked; none
+  else locked).
+- Captures in `docs/context-captures/5g-ground/` (plaza, G hall and market
+  from DALBIT; street, deck, the G and 181 lift halls and the cab from
+  TestPlace3).
+- Open: the street walkers' relanding (b4's, DECISIONS 5g-25); the Studio
+  looks in DECISIONS "Open for the place run (5g)".
 
 ### 5o, ground city, lifts and Sky Garden (b1): live in DALBIT
 

@@ -41,8 +41,8 @@
 -- At server start the house fills at once, each party placed in its seats part-way through its stay (HouseRules.warm),
 -- without walking.
 -- ECLIPSE (a club venue): Seek claims a free pit spot (ClubSpots, shared with ClubLife's dancers) for each guest; then
--- each dances there facing the DJ, sits at a free ECLIPSE seat now and then, and dances again, until the stay ends; the
--- party then regroups inside the club's door before it goes on.
+-- each dances there facing the DJ, sits at a free ECLIPSE seat now and then (not during the club event), and dances
+-- again, until the stay ends; the party then regroups inside the club's door before it goes on.
 -- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10).
 -- A walk into or out of a venue behind swing doors (Kit.Npc.Doors) holds them open with their HoldOpen attribute while
 -- it lasts. A walk gives up only when truly stuck (NpcWalk: no path for StuckTime, tried again after
@@ -60,6 +60,21 @@
 -- bill or a visit; CarryTray from the pickup), and back to their station. The host greets parties in turn and players
 -- stepping out of the main lift core: a bow and the line on every client. The rest are anchored at their posts facing
 -- their work, looping it (Kit.Npc.Work). A player sitting at a free table gets a server's visit once per sitting.
+--
+-- The crowd level (phase 5q): ReplicatedStorage.<Kit.Npc.Crowd.folder>.<Crowd.name>'s Level attribute (made with
+-- the default when missing; servers write it) scales the customer ceiling by Kit.Npc.CrowdScale (Population), read at
+-- start and on each change; the seat reserve holds at every level. A rise brings arrivals at the usual gap; a drop
+-- only stops them until the house has thinned to the new ceiling (Population.settle keeps the leavers' ceiling at the
+-- old level till then), so nobody is sent home or removed for it.
+-- The club event (phase 5q): while ServerStorage.<Kit.Npc.Event.folder>'s Event attribute is true, EventDancers
+-- event-only dancers for the pit and VipEventDancers for the VIP floor (the dance inlay's tile centres, the spots
+-- ClubLife's VIP dancers share: Plan's CLUB_VIP_DANCE_SPOTS) arrive as ECLIPSE parties (Population.eventArrival,
+-- EventGap apart), by lift and through the club's flush door and vestibule as its customers do, in EventLooks' looks
+-- (ServerScriptService.DalbitClub.EventLooks); they stay dancing, outside the customer ceiling and the leavers, till
+-- Event turns false, then leave as any club party does (regroup inside the club's door, the lobby, a lift down) and
+-- are removed out of sight. The folder's EventDancers attribute carries the count of them alive (written each pass).
+-- While Event is true no club guest sits: a seated one stands and dances, and each dance stint is held till the event
+-- ends, then runs on part-way through a new one.
 --
 -- Counts: ServerStorage.<Kit.Npc.StatsFolder> carries NpcWalk.stats as attributes, written every StatsTick seconds.
 --
@@ -162,10 +177,9 @@ stats.Name = C.StatsFolder
 stats.Parent = ServerStorage
 NpcWalk.publish(stats, C.StatsTick)
 
--- the modules' values: Kit.Npc's, with the path agent's height and the floor raycast ignoring the NPCs (the house's and
+-- the modules' values: Kit.Npc's, with the floor raycast ignoring the NPCs (the house's and
 -- ClubLife's crowd, set each pass); narrowCfg for walks into or out of a narrow venue
 local cfg = table.clone(C)
-cfg.AgentHeight = Plan.AVATAR_H
 cfg.FloorExclude = { house }
 local narrowCfg = table.clone(cfg)
 narrowCfg.AgentRadius = C.AgentRadiusUmbra
@@ -191,12 +205,72 @@ local q = Service.new()
 local pop = Population.new(os.clock())
 local nextId = 0
 local lookUses = {} -- customer look index -> how many NPCs wear it now (HouseRules.takeLook)
+local eventUses = {} -- event look index -> how many event dancers wear it now
 local held = {} -- swing door -> true while this script holds it open
 local visitOpen, visitGroup = {}, {} -- the tables a player sits at (HouseRules.visits), and each visit key's group
 local host = { m = Staff.newHost(os.clock()), npc = nil, greeting = nil }
 
 local dalbit = workspace:WaitForChild("Dalbit")
 local building = dalbit:WaitForChild("Building")
+
+-- ---------------------------------------------------------------- the crowd level and the club event
+-- the crowd level: ReplicatedStorage.<Crowd.folder>.<Crowd.name>'s attribute, made with the default when missing (it
+-- outlives this script: only servers write it, the staff's verb and event mode too); its factor is read once here and
+-- again on each change, an unknown value as the default's (Population.crowdScale)
+local CROWD = C.Crowd
+local crowdFolder = ReplicatedStorage:FindFirstChild(CROWD.folder)
+if not crowdFolder then
+	crowdFolder = Instance.new("Folder")
+	crowdFolder.Name = CROWD.folder
+	crowdFolder.Parent = ReplicatedStorage
+end
+local crowdConfig = crowdFolder:FindFirstChild(CROWD.name)
+if not crowdConfig then
+	crowdConfig = Instance.new("Configuration")
+	crowdConfig.Name = CROWD.name
+	crowdConfig.Parent = crowdFolder
+end
+if crowdConfig:GetAttribute(CROWD.attribute) == nil then
+	crowdConfig:SetAttribute(CROWD.attribute, CROWD.default)
+end
+local crowdScale = Population.crowdScale(crowdConfig:GetAttribute(CROWD.attribute), C)
+crowdConfig:GetAttributeChangedSignal(CROWD.attribute):Connect(function()
+	crowdScale = Population.crowdScale(crowdConfig:GetAttribute(CROWD.attribute), C)
+end)
+
+-- the club event: ServerStorage.<Event.folder>'s attributes, made when missing (false, and no dancers); the staff's
+-- event mode sets Event, this script writes the count of its event-only dancers alive
+local EVENT = C.Event
+local clubState = ServerStorage:FindFirstChild(EVENT.folder)
+if not clubState then
+	clubState = Instance.new("Folder")
+	clubState.Name = EVENT.folder
+	clubState.Parent = ServerStorage
+end
+if clubState:GetAttribute(EVENT.event) == nil then
+	clubState:SetAttribute(EVENT.event, false)
+end
+clubState:SetAttribute(EVENT.count, 0)
+local eventOn = clubState:GetAttribute(EVENT.event) == true
+clubState:GetAttributeChangedSignal(EVENT.event):Connect(function()
+	eventOn = clubState:GetAttribute(EVENT.event) == true
+end)
+
+-- the event dancers' looks (ServerScriptService.DalbitClub.EventLooks), found on first use; none where it is absent,
+-- and its dancers are then built plain
+local eventLooks = nil
+local function eventLookList()
+	if eventLooks == nil then
+		local club = ServerScriptService:FindFirstChild("DalbitClub")
+		local module = club and club:FindFirstChild("EventLooks")
+		local ok, looks = false, nil
+		if module then
+			ok, looks = pcall(require, module)
+		end
+		eventLooks = if ok and looks then looks.LOOKS else {}
+	end
+	return eventLooks
+end
 
 -- hand a lift ticket back (the party is out, or gone): ticket.done for an arrival
 local function finishArrival(p)
@@ -225,6 +299,7 @@ script.Destroying:Connect(function()
 	house:Destroy()
 	config:Destroy()
 	stats:Destroy()
+	clubState:SetAttribute(EVENT.count, 0)
 end)
 
 -- ---------------------------------------------------------------- the Building's tables and doors
@@ -263,6 +338,13 @@ end
 -- the club: its pit spots (shared with ClubLife), the DJ console the dancers face, and where a leaving party regroups:
 -- inside the club's flush door, half an aisle into the vestibule (HouseRules.regroupSpot)
 local spots = ClubSpots.spots(Plan, Kit.world, C)
+-- the dancing spot sets, each { spots, key (a spot's key in Claims) }: the pit's, and the VIP floor's (ClubSpots.vipSpots,
+-- the dance inlay's tile centres, shared with ClubLife's VIP dancers) for the club event's VIP party
+local PIT = { spots = spots, key = ClubSpots.key }
+local VIP = { spots = ClubSpots.vipSpots(Plan, Kit.world), key = ClubSpots.vipKey }
+local function spotSet(p)
+	return if p.vip then VIP else PIT
+end
 local dj = Plan.DJ_CLUB
 local djAt = Kit.world((dj[1] + dj[3]) / 2, (dj[2] + dj[4]) / 2, Plan.Z_LOWER)
 local regroupAt, regroupDir = HouseRules.regroupSpot(Plan, C.AisleGap)
@@ -663,20 +745,21 @@ local function walkWant(r, want)
 end
 
 -- ---------------------------------------------------------------- the club
-local function spotClear(i, roots)
+local function spotClear(set, i, roots)
 	for _, root in roots do
-		if (flat(root.Position) - flat(spots[i])).Magnitude < C.SpotSpacing / 2 then
+		if (flat(root.Position) - flat(set.spots[i])).Magnitude < C.SpotSpacing / 2 then
 			return false
 		end
 	end
 	return true
 end
 
--- the free pit spots: unclaimed, no player standing on them
-local function freeSpots()
+-- the free spots of a set (the pit's when none is given): unclaimed, no player standing on them
+local function freeSpots(set)
+	set = set or PIT
 	local roots, out = NpcWalk.playerRoots(), {}
-	for i in spots do
-		if Claims.isFree(ClubSpots.key(i)) and spotClear(i, roots) then
+	for i in set.spots do
+		if Claims.isFree(set.key(i)) and spotClear(set, i, roots) then
 			table.insert(out, i)
 		end
 	end
@@ -685,12 +768,13 @@ end
 
 local function releaseSpot(r)
 	if r.spot then
-		Claims.release(ClubSpots.key(r.spot), r.party)
+		Claims.release(spotSet(r.party).key(r.spot), r.party)
 		r.spot = nil
 	end
 end
 
--- dance on r.spot facing the DJ for duration, or until its want changes: a move every MoveChange seconds. Pushed
+-- dance on r.spot facing the DJ for duration (held while the club event is on), or until its want changes: a move
+-- every MoveChange seconds. Pushed
 -- SpotReach off its spot it shuffles back after SettleTime, dancing; pushed off the floor's reach (further than
 -- WalkBackReach), or not back by DriftTimeout, it stops dancing and walks back on the navmesh (NpcWalk.walkBack, set onto
 -- the spot only when stuck, the reason warned), as ClubLife's dancers do, at most once every BlockedTime
@@ -699,15 +783,23 @@ end
 local function dance(r, duration, want)
 	local npc = r.npc
 	local h = npc.humanoid
-	local spot = spots[r.spot]
+	local spot = spotSet(r.party).spots[r.spot]
 	hold(npc, false)
 	h.AutoRotate = false
 	npc.align.CFrame = (facing(spot, djAt) * CFrame.Angles(0, math.rad(rng:NextNumber(-C.FaceJitter, C.FaceJitter)), 0))
 		.Rotation
 	npc.align.Enabled = true
-	local stop, nextMove, offSince = os.clock() + duration, 0, nil
+	local stop, nextMove, offSince, holding = os.clock() + duration, 0, nil, false
 	local backAt, setAt = -math.huge, -math.huge
-	while os.clock() < stop and r.want == want and alive and not r.dead and not r.lost and npc.model.Parent do
+	while (os.clock() < stop or eventOn) and r.want == want and alive and not r.dead and not r.lost and npc.model.Parent do
+		-- the club event holds the stint; when it ends the stint runs on part-way through a new one, so the guests
+		-- leave the floor one at a time
+		if eventOn then
+			holding = true
+		elseif holding then
+			holding = false
+			stop = math.max(stop, os.clock() + rng:NextNumber(C.StartMin, C.ClubDanceTime[2]))
+		end
 		if os.clock() >= nextMove then
 			local names = r.danceNames
 			local t = if #names > 0 then r.dances[names[rng:NextInteger(1, #names)]] else nil
@@ -755,7 +847,7 @@ local function dance(r, duration, want)
 end
 
 -- sit at a free ECLIPSE seat (a random one of the nearest SeatChoice, TargetTries of them) for ClubSitTime, or until
--- its want changes. The seat is claimed by the guest itself, so a seat a party-mate holds is never taken or freed.
+-- its want changes or the club event starts. The seat is claimed by the guest itself, so a seat a party-mate holds is never taken or freed.
 local function clubSit(r, want)
 	local pos = r.npc.root.Position
 	local candidates = {}
@@ -775,7 +867,7 @@ local function clubSit(r, want)
 			if takeSeat(r, seat, false, r.at) then
 				r.clubSeat = true
 				local stop = os.clock() + rng:NextNumber(C.ClubSitTime[1], C.ClubSitTime[2])
-				while os.clock() < stop and r.want == want and r.npc.humanoid.SeatPart do
+				while os.clock() < stop and r.want == want and r.npc.humanoid.SeatPart and not eventOn do
 					task.wait(C.Tick)
 					animate(r.npc)
 				end
@@ -787,7 +879,8 @@ local function clubSit(r, want)
 	end
 end
 
--- a guest's evening in the club until its want changes: dance, now and then sit, dance again
+-- a guest's evening in the club until its want changes: dance, now and then sit (never while the club event is on),
+-- dance again
 local function clubCycle(r, want)
 	local npc = r.npc
 	if not r.dances then
@@ -801,23 +894,24 @@ local function clubCycle(r, want)
 	end
 	while r.want == want and alive and not r.dead and not r.lost and npc.model.Parent do
 		if not r.spot then
-			local free = freeSpots()
+			local set = spotSet(r.party)
+			local free = freeSpots(set)
 			if #free == 0 then
 				-- no spot to be had: wait where it stands, then try again
 				task.wait(C.BlockedTime)
 				continue
 			end
 			local i = free[rng:NextInteger(1, #free)]
-			Claims.claim(ClubSpots.key(i), r.party)
+			Claims.claim(set.key(i), r.party)
 			r.spot = i
-			local arrived, why = go(r, spots[i], C.SpotReach, r.at)
-			if not arrived and not setOnto(r, spots[i], djAt, why) then
+			local arrived, why = go(r, set.spots[i], C.SpotReach, r.at)
+			if not arrived and not setOnto(r, set.spots[i], djAt, why) then
 				break
 			end
 		end
 		dance(r, rng:NextNumber(C.ClubDanceTime[1], C.ClubDanceTime[2]), want)
 		releaseSpot(r)
-		if r.want == want and rng:NextNumber() < C.ClubSitChance then
+		if r.want == want and not eventOn and rng:NextNumber() < C.ClubSitChance then
 			clubSit(r, want)
 		end
 	end
@@ -966,29 +1060,61 @@ local function guestThread(m)
 	end
 end
 
-local function newParty(a, now)
+-- the event looks (indices in EventLooks.LOOKS) ClubLife's VIP dancers wear now: look index -> how many (they set
+-- Kit.Npc.VipLookAttribute on their models; read at each new party, as they may spawn after this script starts)
+local function vipWorn()
+	local out = {}
+	local crowd = workspace:FindFirstChild(C.CrowdFolder)
+	if crowd then
+		for _, model in crowd:GetChildren() do
+			local k = model:GetAttribute(C.VipLookAttribute)
+			if type(k) == "number" then
+				out[k] = (out[k] or 0) + 1
+			end
+		end
+	end
+	return out
+end
+
+-- a new party in the house's books; event, one of the club event's dancers (its looks EventLooks', the customers'
+-- HouseLooks.CUSTOMERS; each pool with its own wear counts, the least-worn look taken: HouseRules.takeLook)
+local function newParty(a, now, event)
 	nextId += 1
 	local p = Machine.new(nextId, a.size, a.itinerary, now, C)
-	p.members, p.epoch = {}, 0
-	-- the looks worn in the party's first venue now: a look worn again goes to another venue while one is left
+	p.members, p.epoch, p.event, p.vip = {}, 0, event == true, a.vip == true
+	local pool = if event then eventLookList() else HouseLooks.CUSTOMERS
+	local uses = if event then eventUses else lookUses
+	-- the looks of this pool worn in the party's first venue now: a look worn again goes to another venue while one is
+	-- left
 	local near = {}
+	-- an event dancer counts ClubLife's VIP dancers' looks as worn, and a VIP party also as near (the same floor)
+	local worn = if event then vipWorn() else {}
+	local pick = if next(worn) then HouseRules.addWorn(uses, worn) else uses
+	if p.vip then
+		for k in worn do
+			near[k] = 1
+		end
+	end
 	for _, other in parties do
 		if other.state ~= "Gone" and Machine.venue(other) == a.itinerary[1] then
 			for _, m in other.members do
-				if m.lookIndex and not m.dead then
+				if m.lookIndex and m.lookUse == uses and not m.dead then
 					near[m.lookIndex] = 1
 				end
 			end
 		end
 	end
 	for i = 1, a.size do
-		local k = HouseRules.takeLook(#HouseLooks.CUSTOMERS, lookUses, rng, near)
+		local k = HouseRules.takeLook(#pool, pick, rng, near)
 		if k then
-			lookUses[k] = (lookUses[k] or 0) + 1
+			uses[k] = (uses[k] or 0) + 1
+			if pick ~= uses then
+				pick[k] = (pick[k] or 0) + 1
+			end
 			near[k] = 1
 		end
-		local look = k and HouseLooks.CUSTOMERS[k]
-		table.insert(p.members, { party = p, look = look, lookIndex = k, lookUse = lookUses,
+		local look = k and pool[k]
+		table.insert(p.members, { party = p, look = look, lookIndex = k, lookUse = uses,
 			name = if look then look.name else "Guest" .. nextId .. "_" .. i })
 	end
 	partySet[p] = true
@@ -1251,16 +1377,18 @@ local function seek(p, view, now)
 	p.group, p.area = nil, nil
 	local venue = Machine.venue(p)
 	if isClub(venue) then
-		local free = freeSpots()
+		local set = spotSet(p)
+		local free = freeSpots(set)
 		if #free < #p.members then
 			Machine.handle(p, "NoSeats", now, C, rng)
 			return
 		end
 		setWants(p, function(m)
 			local i = table.remove(free, rng:NextInteger(1, #free))
-			Claims.claim(ClubSpots.key(i), p)
+			Claims.claim(set.key(i), p)
 			m.spot = i
-			return { kind = "Walk", points = { spots[i] }, reach = C.SpotReach, reset = true, to = venue, face = djAt }
+			return { kind = "Walk", points = { set.spots[i] }, reach = C.SpotReach, reset = true, to = venue,
+				face = djAt }
 		end)
 		Machine.handle(p, "Found", now, C, rng)
 		return
@@ -1597,7 +1725,8 @@ local function stepParty(p, view, now)
 		toSeatsStep(p, now)
 	elseif before == "Leave" then
 		leaveStep(p, now)
-	elseif before ~= "Gone" then
+	elseif before ~= "Gone" and not (p.event and before == "Stay") then
+		-- an event party stays till the event ends (the controller then sends it out)
 		Machine.tick(p, now, C, rng)
 	end
 	if p.state ~= before then
@@ -1613,8 +1742,8 @@ local function warm(now)
 		return partySet[owner] == true
 	end, C)
 	local starts = {}
-	-- at most Cap parties fit (each holds a guest at least); a draw that can't be placed is simply another try
-	for _ = 1, C.Cap do
+	-- at most the level's Cap parties fit (each holds a guest at least); a draw that can't be placed is another try
+	for _ = 1, Population.customersMax(0, seatsTotal, C, crowdScale) do
 		local customers = 0
 		for _, p in parties do
 			customers += p.size
@@ -1629,6 +1758,7 @@ local function warm(now)
 				end
 				return Seating.choose(view, venue, size, C, rng) ~= nil
 			end,
+			scale = crowdScale,
 		}, now, C, rng, true)
 		if a then
 			local p = newParty(a, now)
@@ -2045,33 +2175,70 @@ local function pass()
 			return
 		end
 	end
-	cfg.FloorExclude[2] = workspace:FindFirstChild("DalbitCrowd")
+	cfg.FloorExclude[2] = workspace:FindFirstChild(C.CrowdFolder)
 	local players = Players:GetPlayers()
 	local view = SeatGroups.view(groups, players, isParty, C)
-	local customers = 0
+	-- the customers and the club event's dancers, kept apart: the event's are outside the ceiling and the leavers
+	local customers, guests, extras, vipExtras, dancers = 0, {}, 0, 0, 0
 	for _, p in parties do
-		customers += p.size
+		if p.event then
+			-- the ones staying count against EventDancers (VipEventDancers on the VIP floor); a party already leaving is
+			-- not waited for
+			if p.state ~= "Leave" and p.vip then
+				vipExtras += #p.members
+			elseif p.state ~= "Leave" then
+				extras += #p.members
+			end
+			for _, m in p.members do
+				if m.npc and not m.dead and m.npc.model.Parent then
+					dancers += 1
+				end
+			end
+		else
+			customers += p.size
+			table.insert(guests, p)
+		end
+	end
+	if clubState:GetAttribute(EVENT.count) ~= dancers then
+		clubState:SetAttribute(EVENT.count, dancers)
+	end
+	local function canSeat(venue, size, vip)
+		if isClub(venue) then
+			return #freeSpots(if vip then VIP else PIT) >= size
+		end
+		return Seating.choose(view, venue, size, C, rng) ~= nil
 	end
 	local popView = {
 		players = #players,
 		customers = customers,
 		seats = seatsTotal,
-		canSeat = function(venue, size)
-			if isClub(venue) then
-				return #freeSpots() >= size
-			end
-			return Seating.choose(view, venue, size, C, rng) ~= nil
-		end,
+		canSeat = canSeat,
 		zoneOf = function(p)
 			return p.group and p.group.zone
 		end,
+		scale = crowdScale,
 	}
+	popView.leaveScale = Population.settle(pop, crowdScale, popView, C)
 	local a = Population.arrival(pop, popView, now, C, rng)
 	if a then
 		task.spawn(arriveThread, newParty(a, now))
 	end
-	for _, p in Population.leavers(parties, popView, Seating.evictions(view, C), C) do
+	local e = Population.eventArrival(pop, { event = eventOn, extras = extras, vipExtras = vipExtras,
+		canSeat = canSeat }, now, C, rng)
+	if e then
+		task.spawn(arriveThread, newParty(e, now, true))
+	end
+	for _, p in Population.leavers(guests, popView, Seating.evictions(view, C), C) do
 		Machine.handle(p, "Leave", now, C, rng)
+	end
+	-- the event over: its dancers leave as any club party does (regroup inside the club's door, the lobby, a lift
+	-- down), each once out of its arriving lift
+	if not eventOn then
+		for _, p in parties do
+			if p.event and p.state ~= "Arrive" and p.state ~= "Leave" and p.state ~= "Gone" then
+				Machine.handle(p, "Leave", now, C, rng)
+			end
+		end
 	end
 	for _, s in servers do
 		local ok, err = pcall(serverStep, s, now)

@@ -94,6 +94,9 @@ local PLAN = {
 	VESTIBULE = { 146, 156, 164, 184 },
 	SECURITY_PODIUM = { 149, 159, 153, 162 },
 	COAT_CHECK = { 148, 178, 160, 181 },
+	VIP_RISE = 1,
+	CLUB_VIP_DANCE_SPOTS = { { 180, 107 }, { 184, 107 }, { 188, 107 }, { 192, 107 }, { 180, 111 }, { 184, 111 },
+		{ 188, 111 }, { 192, 111 } },
 }
 
 -- standing places checked against the plan: a 1.2x body reaches about this far from its middle
@@ -259,6 +262,20 @@ test("takeLook: the least worn at random, then the least near; none with no look
 	eq(HouseRules.takeLook(3, { [1] = 1, [2] = 1, [3] = 1 }, nil, { [1] = 2, [2] = 1, [3] = 1 }), 2,
 		"no rng, a tie: the lowest index")
 	eq(HouseRules.takeLook(0, {}, fixed(0)), nil, "no looks yet")
+end)
+
+test("addWorn: a copy with the VIP dancers' looks counted, so an event dancer takes a look not yet on the VIP floor", function()
+	local uses = { [1] = 1 }
+	local pick = HouseRules.addWorn(uses, { [2] = 1, [1] = 1 })
+	eq(pick[1], 2, "summed")
+	eq(pick[2], 1, "added")
+	eq(uses[1], 1, "the original untouched")
+	eq(uses[2], nil, "the original untouched")
+	-- looks 1 and 2 are on the VIP floor: of 3 looks the unworn 3 is taken, then (all worn once) the VIP party, with
+	-- near on the VIP floor's looks, takes the one not near
+	eq(HouseRules.takeLook(3, pick, fixed(0)), 3, "the unworn one")
+	pick[3] = 1
+	eq(HouseRules.takeLook(3, pick, fixed(0), { [1] = 1, [2] = 1 }), 3, "worn alike: not near the VIP floor's looks")
 end)
 
 test("takeLook: 47 guests from 40 looks, every look once before any twice", function()
@@ -687,6 +704,18 @@ test("unblock: a guest holding the lift's doors: to its cab spot if aboard, else
 	eq(HouseRules.unblock(false, false), nil, "a straggler clear of the door line: left to walk back")
 	eq(HouseRules.unblock(true, true), "Cab", "aboard and holding the doors: onto its spot in the car")
 	eq(HouseRules.unblock(true, false), "Lobby", "a straggler holding the doors: onto its lobby point")
+end)
+
+test("ClubSpots: the VIP floor's 8 spots, the dance inlay's tile centres in Plan's order, on the ledge", function()
+	local spots = ClubSpots.vipSpots(PLAN, function(x, y, z)
+		return { x, y, z }
+	end)
+	eq(#spots, 8, "the VIP floor's spots")
+	same(spots, "(180,107) (184,107) (188,107) (192,107) (180,111) (184,111) (188,111) (192,111)", "Plan's order")
+	for i, p in spots do
+		eq(p[3], 1, "spot " .. i .. " on the ledge, VIP_RISE up")
+	end
+	eq(ClubSpots.vipKey(7), "Vip:7")
 end)
 
 -- ---------------------------------------------------------------- totals

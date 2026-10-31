@@ -49,14 +49,14 @@ Design:
 
 ### Never map
 
-The project maps these modules and `Workspace.README`, and nothing else. The README node (the
+The project maps these modules, `Workspace.README`, and every service a script could go into, pre-mapped to empty directories under `studio/services/` (the user, 2026-10-30, yes to pre-mapping every service so new features never need a serve restart; table in `docs/ops/rojo.md`). Every node carries `$ignoreUnknownInstances` and no `$properties`, so a mapped service keeps its children and its values (Lighting stays frozen). The README node (the
 user, 2026-10-29: "Why can't you just use ROJO?") is a Script with RunContext Legacy and Disabled
 true, from `studio/readme/README.server.lua`, a symlink to the mirror `studio/Workspace.README.lua`
 (Rojo makes a Script only from a `.server` file name). Its `Workspace` parent and the node itself
 carry `$ignoreUnknownInstances`, so nothing else in Workspace is touched (checked at the first
 connect: Building and DalbitContext snapshots unchanged). Never add the building
-(`Workspace.Dalbit.*`), its backups, Lighting, SoundService, StarterPlayer, or any other service
-or instance: the building is built by `Build.building` and checked by its snapshot, never synced
+(`Workspace.Dalbit.*`) or its backups, never put `$properties` on a service node, and never add a
+top-level mapping (the director batches any truly needed one into a single planned restart): the building is built by `Build.building` and checked by its snapshot, never synced
 from files. Rojo reloads a changed project tree only on a restart of `rojo serve` and a new
 Connect. The symlink needs a checkout that keeps symlinks (git `core.symlinks` true; macOS does):
 without them the file holds the path text and Rojo would push that as the README. Rojo watches

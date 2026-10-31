@@ -12,6 +12,7 @@
 local Kit = require(script.Parent.Parent.Kit)
 local Fitout = require(script.Parent.Fitout)
 local Props = require(script.Parent.Props)
+local Moon = require(script.Parent.Moon)
 local Plan, P, D, F = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish
 
 local Hall = {}
@@ -238,11 +239,13 @@ end
 -- The hanji field on the core's south face: its face, extents and the moon's square {x0, x1, z0, z1}; the oak grid
 -- (runs): the frame round the field and the members between its cells, HANJI_COLS by HANJI_ROWS, the cells the moon
 -- covers merged into its one bay; horizontals run through every crossing they cross, verticals stop on them; and
--- the glow sheets behind the hanji ({x0, x1, z0, z1} each), the moon's bay left dark behind the moon.
-function Hall.hanji()
+-- the glow sheets behind the hanji ({x0, x1, z0, z1} each), the moon's bay left dark behind the moon. zFloor (the
+-- floor under it), zTop (the field's top) and zMoon (the moon's foot), world heights, default to the main floor's.
+function Hall.hanji(zFloor, zTop, zMoon)
+	zFloor = zFloor or Plan.Z_MAIN
 	local face = Plan.CORE[2]
 	local x0, x1 = Plan.CORE[1], Plan.CORE[3]
-	local z0, z1 = Plan.Z_MAIN + D.WALL_DATUM, Plan.Z_MAIN + D.HANJI_Z1
+	local z0, z1 = zFloor + D.WALL_DATUM, zTop or zFloor + D.HANJI_Z1
 	local C, R = D.HANJI_COLS, D.HANJI_ROWS
 	local xs, zs = {}, {}
 	for k = 0, C do
@@ -252,7 +255,7 @@ function Hall.hanji()
 		zs[k] = z0 + k * (z1 - z0) / R
 	end
 	local mx0, mx1 = D.MOON_X - D.MOON_D / 2, D.MOON_X + D.MOON_D / 2
-	local mz0 = Plan.Z_MAIN + D.MOON_Z0
+	local mz0 = zMoon or zFloor + D.MOON_Z0
 	local mz1 = mz0 + D.MOON_D
 	local c0, c1, r0, r1 = C + 1, 0, R + 1, 0
 	for c = 1, C do
@@ -853,14 +856,12 @@ local function vasePlinths(f)
 	end
 end
 
--- G5: a seokdeung standing in the channel on plan rect c from the basin: base, shaft, platform, a firebox of four
--- corner posts round its glowing core (its Seokdeung light; both flicker, Kit.Motion.FlickerTag), the eave, the
--- roof's upper step and the finial. Players may stand on it, as on the cubes. Its own chunk: not locked with the
--- channel.
-local function seokdeung(m, c)
-	local zM = Plan.Z_MAIN
+-- G5: a seokdeung standing in the channel on plan rect c from zBed (the basin's bed) under a floor at zM: base, shaft,
+-- platform, a firebox of four corner posts round its glowing core (its Seokdeung light; both flicker,
+-- Kit.Motion.FlickerTag), the eave, the roof's upper step and the finial. Players may stand on it, as on the cubes. Its
+-- own chunk: not locked with the channel. Returns the glowing core.
+local function seokdeung(m, c, zM, zBed)
 	local cx, cy = (c[1] + c[3]) / 2, (c[2] + c[4]) / 2
-	local zBed = zM - Plan.CHANNEL_DROP - D.WATER_T
 	local s = F.Seokdeung
 	local function square(name, side, z0, z1, finish, opts)
 		local h = side / 2
@@ -885,24 +886,35 @@ local function seokdeung(m, c)
 	local zr = ze + D.SEOK_ROOF_T
 	square("SeokRoof", D.SEOK_ROOF, ze, zr, s)
 	square("SeokFinial", D.SEOK_FINIAL, zr, zr + D.SEOK_FINIAL_H, s)
+	return core
 end
 
 local function seokdeungs(f)
 	for i, c in Plan.CHANNEL_LANTERNS do
 		local m, flush = Kit.chunk("Seokdeung_" .. i)
-		seokdeung(m, c)
+		seokdeung(m, c, Plan.Z_MAIN, Plan.Z_MAIN - Plan.CHANNEL_DROP - D.WATER_T)
 		flush(f)
 	end
+end
+
+-- A seokdeung (G5) into m centred on plan point c ({x, y}), its heights over the world height zFloor, its base `side`
+-- square (default the main hall's lanterns' base, Plan.CHANNEL_LANTERNS) from zBed (default zFloor) up: for builds
+-- off the main floor (the ground district's hall, plaza and streets). Returns m and the glowing core (the fire part,
+-- with its Seokdeung light; both tagged Kit.Motion.FlickerTag).
+local SEOK_SIDE = Plan.CHANNEL_LANTERNS[1][3] - Plan.CHANNEL_LANTERNS[1][1]
+function Hall.seokdeung(m, c, zFloor, side, zBed)
+	local h = (side or SEOK_SIDE) / 2
+	return m, seokdeung(m, { c[1] - h, c[2] - h, c[1] + h, c[2] + h }, zFloor, zBed or zFloor)
 end
 
 -- The hanji field and the moon on the core's south face. The field: glow sheets on the wall (their Panel lights
 -- toward the hall; the moon's bay dark), the hanji at the grid's mid-depth and the oak grid (Kit.run); the grid and
 -- hanji are wall cladding, locked (DECISIONS 5s-3), the lit sheets not. The moon (item 23, round and backlit, a
--- README section 8 exception): its cream core on a dark mount off the grid, faint maria on its face, its glass skin
--- in front, and the core's Moon light shining out through the skin like the light shaft's; art with a light,
--- unlocked.
-local function moonField(f)
-	local H = Hall.hanji()
+-- README section 8 exception): Build/Moon's moon jar on a dark mount off the grid, its upper base carrying the Moon
+-- light toward the hall like the light shaft's; art with a light,
+-- unlocked. zFloor, zTop, zMoon: Hall.hanji's (default the main floor's); exported for the G lobby hall.
+function Hall.moonField(f, zFloor, zTop, zMoon)
+	local H = Hall.hanji(zFloor, zTop, zMoon)
 	local face = H.face
 	local m, flush = Kit.chunk("HanjiField")
 	local grid = Instance.new("Model")
@@ -926,28 +938,9 @@ local function moonField(f)
 	local yBack = face - d - D.MOON_GAP
 	local yFront = yBack - D.MOON_T
 	Kit.tube(m, "MoonMount", x, face - D.DIFFUSER_T, zc, x, yBack, zc, D.MOON_MOUNT_R, P.Hood, DECOR)
-	-- the core's axis runs from the wall out (plan south), so its Right face is the front
-	local core = Kit.tube(m, "MoonCore", x, yBack, zc, x, yFront, zc, R, F.Moon, { decor = true, CastShadow = false })
-	Kit.light(core, "Moon", Enum.NormalId.Right)
-	local mare = Kit.tone(F.Moon[2], D.MOON_MARE_TONE)
-	for _, q in D.MOON_MARIA do
-		local mx, mz = x + q[1] * R, zc + q[2] * R
-		Kit.tube(
-			m,
-			"MoonMare",
-			mx,
-			yFront,
-			mz,
-			mx,
-			yFront - D.MOON_MARE_T,
-			mz,
-			q[3] * R,
-			F.Moon,
-			{ decor = true, CastShadow = false, color = mare }
-		)
-	end
-	local ys = yFront - D.MOON_SKIN_GAP
-	Kit.tube(m, "MoonSkin", x, ys, zc, x, ys - D.MOON_SKIN_T, zc, R, F.ShaftSkin, DECOR)
+	-- the moon faces plan south; its upper base disc carries the Moon light, whose Right face is the front
+	local base = Moon.build(m, { x, yBack, zc }, R, -1, yFront, Kit.Moon.Hall)
+	Kit.light(base, "Moon", Enum.NormalId.Right)
 	flush(f)
 end
 
@@ -1022,7 +1015,7 @@ function Hall.build(f)
 	planters(f)
 	vasePlinths(f)
 	seokdeungs(f)
-	moonField(f)
+	Hall.moonField(f)
 	lantern(f)
 end
 

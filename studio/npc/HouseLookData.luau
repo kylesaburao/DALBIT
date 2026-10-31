@@ -4,8 +4,8 @@
 -- what its captures are judged against. Pure data: no Roblox API but Color3 for the skins (a plain { R, G, B } stand-in off
 -- Roblox), so the offline tests load it. HouseLooks wears it on characters.
 --
---   HouseLookData.CUSTOMERS  -- { Look }: the 40 smart-casual evening looks (the user's round 2, Q8;
---                            -- docs/detail-notes/6a/catalog.md section 4, with shoes)
+--   HouseLookData.CUSTOMERS  -- { Look }: the 56 polished evening looks: catalog.md section 4's 40 (the user's round 2,
+--                            -- Q8, with shoes), then 16 going-out looks (5q, "Upscale Nightlife")
 --   HouseLookData.STAFF      -- { [uniform] = { Look } }: per uniform key (a Kit.Npc.Staff entry's look), its looks,
 --                            -- worn again where the roster has more staff in it (HouseRules.staffLooks); each look's
 --                            -- role is its uniform key. Within a uniform the looks share the uniform's pieces and
@@ -49,6 +49,9 @@ local ITEMS = table.freeze({
 	MAN_RIGHT_LEG = item(86500078, "Man Right Leg", "RightLeg"),
 	-- Classic faces.
 	CHILL = item(7074764, "Chill", "ClassicFace"),
+	GOOD_INTENTIONED = item(7317793, "Good Intentioned", "ClassicFace"),
+	JOYFUL_SMILE = item(209995366, "Joyful Smile", "ClassicFace"),
+	SMILING_GIRL = item(209994875, "Smiling Girl", "ClassicFace"),
 	CLASSIC_FEMALE_FACE = item(4018627046, "Classic Female - Face", "ClassicFace"),
 	DR_SMYTH_FACE_86487660 = item(86487660, "Dr. Smyth Face", "ClassicFace"),
 	DR_SMYTH_FACE_76382978 = item(76382978, "Dr. Smyth Face", "ClassicFace"),
@@ -69,6 +72,7 @@ local ITEMS = table.freeze({
 	BRAIDED_HAIR_COOL_BROWN = item(9244150641, "Braided Hair - Cool Brown", "Hair"),
 	BRUNETTE_BUN = item(74970636, "Brunette Bun", "Hair"),
 	CURLY_AFRO_BLACK = item(7193450455, "Curly Afro - Black", "Hair"),
+	CURLY_AFRO_COOL_BROWN = item(7193451306, "Curly Afro - Cool Brown", "Hair"),
 	CURLY_FADE_BLACK = item(7193405096, "Curly Fade - Black", "Hair"),
 	CURLY_FADE_BROWN = item(9244010432, "Curly Fade - Brown", "Hair"),
 	HAIR_FEMALE_003_BLACK = item(7272457755, "Hair-Female-003-Black", "Hair"),
@@ -106,7 +110,8 @@ local ITEMS = table.freeze({
 	-- Layered clothing: tees and tanks.
 	BASIC_T_SHIRT_BLACK = item(9118511264, "Basic T-Shirt - Black", "TShirt"),
 	BASIC_T_SHIRT_GRAY = item(9112474888, "Basic T-Shirt - Gray", "TShirt"),
-	RAGLAN_GRAY_BLUE = item(7178738792, "T-Shirt-LongSleeve_Raglan-GrayBlue", "TShirt"), -- steel-blue body, black sleeves
+	TANK_TOP_BLUE = item(11572102984, "Tank Top - Blue", "TShirt"), -- deep navy
+	TANK_TOP_RED = item(11625089378, "Tank Top - Red", "TShirt"), -- deep burgundy
 	TANK_TOP_GRAY_11625093004 = item(11625093004, "Tank Top - Gray", "TShirt"), -- renders black despite its name
 	TANK_TOP_WHITE = item(11599979943, "Tank Top - White", "TShirt"),
 	-- Layered clothing: shirts and blouses.
@@ -130,16 +135,20 @@ local ITEMS = table.freeze({
 	BUSINESS_COAT_SALMON = item(8516655378, "Business Coat - Salmon", "Jacket"),
 	BUSINESS_COAT_STRIPED_GRAY = item(8516648620, "Business Coat - Striped Gray", "Jacket"),
 	COLLARED_LEATHER_JACKET_BROWN = item(7192547628, "Collared Leather Jacket - Brown", "Jacket"),
+	COLLARED_LEATHER_JACKET_WHITE = item(7192546798, "Collared Leather Jacket - White", "Jacket"),
 	LEATHER_JACKET_BLACK = item(7192549218, "Leather Jacket - Black", "Jacket"),
 	LEATHER_JACKET_BROWN = item(6984767443, "Leather Jacket - Brown", "Jacket"),
 	TRENCH_COAT_BEIGE = item(7192532009, "Trench Coat - Beige", "Jacket"),
 	TRENCH_COAT_WHITE = item(8648380153, "Trench Coat - White", "Jacket"),
+	TRENCH_COAT_RED = item(7192535654, "Trench Coat - Red", "Jacket"),
 	-- Layered clothing: trousers.
 	MOTORCYCLE_PANTS_BLACK = item(8721962419, "Motorcycle Pants - Black", "Pants"),
 	PANTS_STRAIGHTLEG_BLACK = item(7272465495, "Pants-StraightLeg-Black", "Pants"),
 	PANTS_STRAIGHTLEG_GREEN = item(7272483155, "Pants-StraightLeg-Green", "Pants"),
 	PANTS_STRAIGHTLEG_WHITE = item(7272464582, "Pants-StraightLeg-White", "Pants"),
+	PANTS_STRAIGHTLEG_RED = item(7192675256, "Pants-StraightLeg-Red", "Pants"), -- deep red
 	PANTS_TARTAN_GREY = item(7192679765, "Pants-Tartan-Grey", "Pants"),
+	WETSUIT_PANTS_BLACK = item(9120251003, "Wetsuit Pants -  Black", "Pants"), -- sleek black leggings
 	-- Layered clothing: skirts and the dress.
 	CHECKERED_SKIRT_BLACK = item(7192693221, "Checkered Skirt - Black", "DressSkirt"),
 	CHIFFON_SKIRT_BLACK = item(9274510026, "Chiffon Skirt - Black", "DressSkirt"),
@@ -150,6 +159,7 @@ local ITEMS = table.freeze({
 	LC_SKIRT_CHIFFON_BLUE_001_ACCESSORY = item(6984783250, "LC_Skirt_Chiffon-Blue_001_Accessory", "DressSkirt"),
 	LONG_RUFFLE_SKIRT_WHITE = item(9240776381, "Long Ruffle Skirt - White", "DressSkirt"),
 	SKIRT_JEAN_BLACK = item(9284483200, "Skirt-Jean-Black", "DressSkirt"),
+	SKIRT_MEDIUMRUFFLED_BLACK = item(7192695838, "Skirt-MediumRuffled-Black", "DressSkirt"),
 })
 
 -- Layered shoe pairs, by bundle: its left and right assets.
@@ -183,25 +193,20 @@ local SHOES = table.freeze({
 		item(9482987287, "Sneakers - White - Left", "LeftShoe"),
 		item(9482991343, "Sneakers - White - Right", "RightShoe")
 	),
-	-- bundle 894, Canvas Shoes - White
-	CANVAS_WHITE = shoes(
-		item(9481782649, "Canvas Shoes - White - Left", "LeftShoe"),
-		item(9481786623, "Canvas Shoes - White - Right", "RightShoe")
+	-- bundle 913, Dress Shoes - B&W: black and white spectators
+	DRESS_BW = shoes(
+		item(8044838872, "Dress Shoes - B&W - Left", "LeftShoe"),
+		item(8044840214, "Dress Shoes - B&W - Right", "RightShoe")
 	),
-	-- bundle 905, Canvas Shoes - Gray
-	CANVAS_GRAY = shoes(
-		item(9483690316, "Canvas Shoes - Gray - Left", "LeftShoe"),
-		item(9483697460, "Canvas Shoes - Gray - Right", "RightShoe")
+	-- bundle 930, Military Boots - Black: black lace-up combat boots
+	MILITARY_BOOTS_BLACK = shoes(
+		item(9614836327, "Military Boots - Black - Left", "LeftShoe"),
+		item(9614841343, "Military Boots - Black - Right", "RightShoe")
 	),
 	-- bundle 916, Work Boots - Black
 	WORK_BOOTS_BLACK = shoes(
 		item(9542395442, "Work Boots - Black - Left", "LeftShoe"),
 		item(9542450828, "Work Boots - Black - Right", "RightShoe")
-	),
-	-- bundle 883, Work Boots - Brown
-	WORK_BOOTS_BROWN = shoes(
-		item(7193168012, "Shoes-Workboots-Left-Brown", "LeftShoe"),
-		item(7193169059, "Shoes-Workboots-Right-Brown", "RightShoe")
 	),
 })
 
@@ -280,8 +285,9 @@ local function look(build, spec)
 	})
 end
 
--- The customers, catalog.md section 4's 40 in order (21 women, then 19 men), each with shoes: flats or dress shoes
--- with the smarter outfits, sneakers or canvas shoes with the casual ones.
+-- The customers: catalog.md section 4's 40 in order (21 women, then 19 men), then 5q's 16 going-out looks (9 women,
+-- then 7 men). Polished evening wear (the user, 2026-10-30: the house shifts to going-out wear): flats, dress shoes or
+-- combat boots, never sneakers, canvas shoes or work boots; the house's parties also go on to ECLIPSE.
 HouseLookData.CUSTOMERS = table.freeze({
 	look(FEMALE_BUILD, {
 		name = "Eunji",
@@ -311,8 +317,8 @@ HouseLookData.CUSTOMERS = table.freeze({
 		face = ITEMS.HONEY_FACE,
 		layered = { ITEMS.SKIRT_JEAN_BLACK, ITEMS.RUFFLED_V_NECK_WHITE },
 		hair = ITEMS.PONY_TAIL_BLACK,
-		shoes = SHOES.SNEAKERS_WHITE,
-		intent = "Black denim mini with a white ruffled blouse; high black ponytail; white sneakers; light beige skin",
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "Black denim mini with a white ruffled blouse; high black ponytail; black combat boots; light beige skin",
 	}),
 	look(FEMALE_BUILD, {
 		name = "Chaeyoung",
@@ -361,11 +367,10 @@ HouseLookData.CUSTOMERS = table.freeze({
 		skin = SKIN.IVORY,
 		scales = scales(0.92, 0.73, FEMALE_SHAPE),
 		face = ITEMS.MISSY_FACE,
-		layered = { ITEMS.LONG_RUFFLE_SKIRT_WHITE, ITEMS.KNIT_SWEATER_BLACK },
+		layered = { ITEMS.SKIRT_MEDIUMRUFFLED_BLACK, ITEMS.KNIT_SWEATER_BLACK },
 		hair = ITEMS.STRAIGHT_BANGS_BROWN,
-		shoes = SHOES.CANVAS_WHITE,
-		intent = "Black knit over a white ruffled wrap skirt; brown hair with bangs; white slip-on canvas shoes; "
-			.. "ivory skin",
+		shoes = SHOES.FLATS_BLACK,
+		intent = "Black knit over a black ruffled skirt; brown hair with bangs; black flats; ivory skin",
 	}),
 	look(FEMALE_BUILD, {
 		name = "Dahee",
@@ -394,11 +399,11 @@ HouseLookData.CUSTOMERS = table.freeze({
 		skin = SKIN.WARM_BEIGE,
 		scales = scales(0.94, 0.77, FEMALE_SHAPE),
 		face = ITEMS.KATE_FACE_76383635,
-		layered = { ITEMS.MOTORCYCLE_PANTS_BLACK, ITEMS.RAGLAN_GRAY_BLUE },
+		layered = { ITEMS.MOTORCYCLE_PANTS_BLACK, ITEMS.TANK_TOP_BLUE, ITEMS.LEATHER_JACKET_BLACK },
 		hair = ITEMS.BRUNETTE_BUN,
-		shoes = SHOES.SNEAKERS_WHITE,
-		intent = "Steel-blue long-sleeve top with black sleeves and slim black trousers; glossy brunette bun; white "
-			.. "sneakers; warm beige skin",
+		shoes = SHOES.FLATS_BLACK,
+		intent = "Black leather jacket over a deep navy tank and slim black trousers; glossy brunette bun; black "
+			.. "flats; warm beige skin",
 	}),
 	look(FEMALE_BUILD, {
 		name = "Jisoo",
@@ -438,10 +443,11 @@ HouseLookData.CUSTOMERS = table.freeze({
 		skin = SKIN.TAN,
 		scales = scales(0.94, 0.76, FEMALE_SHAPE),
 		face = ITEMS.MISSY_FACE,
-		layered = { ITEMS.SKIRT_JEAN_BLACK, ITEMS.KNIT_SWEATER_BEIGE },
+		layered = { ITEMS.SKIRT_JEAN_BLACK, ITEMS.PUFFY_V_NECK_BROWN },
 		hair = ITEMS.BRAIDED_HAIR_COOL_BROWN,
-		shoes = SHOES.SNEAKERS_WHITE,
-		intent = "Cream knit with a black denim mini; brown braided bob; white sneakers; tan skin",
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "Deep burgundy V-neck blouse with a black denim mini; brown braided bob; black lace-up combat "
+			.. "boots; tan skin",
 	}),
 	look(FEMALE_BUILD, {
 		name = "Elena",
@@ -471,8 +477,8 @@ HouseLookData.CUSTOMERS = table.freeze({
 		face = ITEMS.KATE_FACE_76383635,
 		layered = { ITEMS.CHECKERED_SKIRT_BLACK, ITEMS.KNIT_SWEATER_GRAY, ITEMS.BUSINESS_COAT_GRAY },
 		hair = ITEMS.STRAIGHT_BANGS_BLONDE,
-		shoes = SHOES.CANVAS_GRAY,
-		intent = "Grey on grey: check mini, knit and blazer; long blonde hair with bangs; grey slip-on canvas shoes; "
+		shoes = SHOES.FLATS_BLACK,
+		intent = "Grey on grey: check mini, knit and blazer; long blonde hair with bangs; black flats; "
 			.. "porcelain skin",
 	}),
 	look(FEMALE_BUILD, {
@@ -491,21 +497,20 @@ HouseLookData.CUSTOMERS = table.freeze({
 		skin = SKIN.IVORY,
 		scales = scales(0.93, 0.75, FEMALE_SHAPE),
 		face = ITEMS.HONEY_FACE,
-		layered = { ITEMS.CHIFFON_SKIRT_LIGHT_YELLOW, ITEMS.TANK_TOP_GRAY_11625093004 },
+		layered = { ITEMS.LC_SKIRT_CHIFFON_BLUE_001_ACCESSORY, ITEMS.TANK_TOP_RED },
 		hair = ITEMS.BLACK_BUN,
-		shoes = SHOES.CANVAS_WHITE,
-		intent = "Black tank with a soft pale floral long skirt; black bun; the softest look; white slip-on canvas "
-			.. "shoes; ivory skin",
+		shoes = SHOES.FLATS_BLACK,
+		intent = "Burgundy tank with a long dark chiffon skirt; black bun; black flats; ivory skin",
 	}),
 	look(FEMALE_BUILD, {
 		name = "Hana",
 		skin = SKIN.LIGHT_NEUTRAL,
 		scales = scales(0.97, 0.74, FEMALE_SHAPE),
 		face = ITEMS.KATE_FACE_86487722,
-		layered = { ITEMS.PANTS_STRAIGHTLEG_GREEN, ITEMS.FANCY_BUTTON_DOWN_PINK, ITEMS.BUSINESS_COAT_GRAY },
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_PINK, ITEMS.BUSINESS_COAT_GRAY },
 		hair = ITEMS.MEDIUM_MIDDLE_PART_BLONDE,
 		shoes = SHOES.DRESS_BROWN,
-		intent = "Olive trousers, dusty mauve shirt and grey blazer; blonde medium hair; brown dress shoes; light "
+		intent = "Black trousers, dusty mauve shirt and grey blazer; blonde medium hair; brown dress shoes; light "
 			.. "neutral skin",
 	}),
 	look(MALE_BUILD, {
@@ -526,8 +531,8 @@ HouseLookData.CUSTOMERS = table.freeze({
 		face = ITEMS.MAX_FACE,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.KNIT_SWEATER_GRAY },
 		hair = ITEMS.MEDIUM_MIDDLE_PART_BLACK,
-		shoes = SHOES.CANVAS_GRAY,
-		intent = "Charcoal knit and black trousers; black medium hair; grey canvas sneakers; ivory skin",
+		shoes = SHOES.DRESS_BLACK,
+		intent = "Charcoal knit and black trousers; black medium hair; black dress shoes; ivory skin",
 	}),
 	look(MALE_BUILD, {
 		name = "Seungmin",
@@ -536,8 +541,8 @@ HouseLookData.CUSTOMERS = table.freeze({
 		face = ITEMS.SMILE,
 		layered = { ITEMS.PANTS_TARTAN_GREY, ITEMS.KNIT_SWEATER_BLACK },
 		hair = ITEMS.SURFER_BLACK,
-		shoes = SHOES.SNEAKERS_WHITE,
-		intent = "Black knit with charcoal tartan trousers; relaxed wavy black hair; white sneakers; light beige skin",
+		shoes = SHOES.DRESS_BLACK,
+		intent = "Black knit with charcoal tartan trousers; relaxed wavy black hair; black dress shoes; light beige skin",
 	}),
 	look(MALE_BUILD, {
 		name = "Hyunwoo",
@@ -557,8 +562,8 @@ HouseLookData.CUSTOMERS = table.freeze({
 		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.BASIC_T_SHIRT_BLACK, ITEMS.LEATHER_JACKET_BROWN },
 		hair = ITEMS.SHORT_CURLS_BLACK,
 		accessories = { ITEMS.HAND_KNIT_FRAMES },
-		shoes = SHOES.CANVAS_GRAY,
-		intent = "Brown leather jacket over a black tee, dark frames; cropped curls; grey canvas sneakers; light "
+		shoes = SHOES.DRESS_BROWN,
+		intent = "Brown leather jacket over a black tee, dark frames; cropped curls; brown dress shoes; light "
 			.. "neutral skin",
 	}),
 	look(MALE_BUILD, {
@@ -566,11 +571,11 @@ HouseLookData.CUSTOMERS = table.freeze({
 		skin = SKIN.PORCELAIN,
 		scales = scales(0.99, 0.84, MALE_SHAPE),
 		face = ITEMS.CHILL,
-		layered = { ITEMS.PANTS_STRAIGHTLEG_GREEN, ITEMS.KNIT_SWEATER_BEIGE },
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.LEATHER_JACKET_BROWN },
 		hair = ITEMS.MEDIUM_MIDDLE_PART_BROWN,
-		shoes = SHOES.CANVAS_WHITE,
-		intent = "Cream knit with olive trousers; brown medium hair; the gentlest look; white slip-on canvas shoes; "
-			.. "porcelain skin",
+		shoes = SHOES.DRESS_BLACK,
+		intent = "Brown leather jacket over a charcoal shirt and black trousers; brown medium hair; black dress "
+			.. "shoes; porcelain skin",
 	}),
 	look(MALE_BUILD, {
 		name = "Kiwoo",
@@ -600,8 +605,8 @@ HouseLookData.CUSTOMERS = table.freeze({
 		face = ITEMS.MAN_FACE,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_WHITE, ITEMS.KNIT_SWEATER_BLACK },
 		hair = ITEMS.SHORT_FRINGE_BLONDE,
-		shoes = SHOES.CANVAS_GRAY,
-		intent = "Black knit over white trousers; blonde short fringe; grey slip-on canvas shoes; light beige skin",
+		shoes = SHOES.DRESS_BW,
+		intent = "Black knit over white trousers; blonde short fringe; black and white spectator shoes; light beige skin",
 	}),
 	look(ROUND_MALE_BUILD, {
 		name = "Seojun",
@@ -622,8 +627,8 @@ HouseLookData.CUSTOMERS = table.freeze({
 		face = ITEMS.MAN_FACE,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.BASIC_T_SHIRT_BLACK, ITEMS.BUSINESS_COAT_GRAY },
 		hair = ITEMS.CURLY_FADE_BLACK,
-		shoes = SHOES.SNEAKERS_WHITE,
-		intent = "Grey blazer over a black tee; black curly fade; tall and broad; white sneakers; deep brown skin",
+		shoes = SHOES.DRESS_BLACK,
+		intent = "Grey blazer over a black tee; black curly fade; tall and broad; black dress shoes; deep brown skin",
 	}),
 	look(MALE_BUILD, {
 		name = "Marcus",
@@ -642,8 +647,8 @@ HouseLookData.CUSTOMERS = table.freeze({
 		face = ITEMS.DR_SMYTH_FACE_76382978,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.BASIC_T_SHIRT_BLACK, ITEMS.BUSINESS_COAT_STRIPED_GRAY },
 		hair = ITEMS.SURFER_BROWN,
-		shoes = SHOES.SNEAKERS_WHITE,
-		intent = "Pinstripe blazer over a black tee, stubble, wavy brown hair; white sneakers; tan skin",
+		shoes = SHOES.DRESS_BW,
+		intent = "Pinstripe blazer over a black tee, stubble, wavy brown hair; black and white spectator shoes; tan skin",
 	}),
 	look(MALE_BUILD, {
 		name = "Kofi",
@@ -671,10 +676,11 @@ HouseLookData.CUSTOMERS = table.freeze({
 		skin = SKIN.PORCELAIN,
 		scales = scales(1.0, 0.85, MALE_SHAPE),
 		face = ITEMS.MAN_FACE,
-		layered = { ITEMS.PANTS_STRAIGHTLEG_GREEN, ITEMS.KNIT_SWEATER_GRAY },
+		layered = { ITEMS.MOTORCYCLE_PANTS_BLACK, ITEMS.KNIT_SWEATER_GRAY, ITEMS.LEATHER_JACKET_BLACK },
 		hair = ITEMS.SIDE_PART_BLONDE,
-		shoes = SHOES.CANVAS_WHITE,
-		intent = "Charcoal knit over olive trousers; blonde side part; white slip-on canvas shoes; porcelain skin",
+		shoes = SHOES.DRESS_BLACK,
+		intent = "Black leather jacket over a charcoal knit and slim black trousers; blonde side part; black dress "
+			.. "shoes; porcelain skin",
 	}),
 	look(MALE_BUILD, {
 		name = "Lucas",
@@ -694,8 +700,8 @@ HouseLookData.CUSTOMERS = table.freeze({
 		face = ITEMS.DR_SMYTH_FACE_86487660,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.BASIC_T_SHIRT_GRAY, ITEMS.BUSINESS_COAT_STRIPED_GRAY },
 		hair = ITEMS.MEDIUM_MIDDLE_PART_BLACK,
-		shoes = SHOES.CANVAS_GRAY,
-		intent = "Pinstripe blazer over a grey tee, stubble; black medium hair; grey canvas sneakers; honey skin",
+		shoes = SHOES.DRESS_BLACK,
+		intent = "Pinstripe blazer over a grey tee, stubble; black medium hair; black dress shoes; honey skin",
 	}),
 	look(MALE_BUILD, {
 		name = "Idris",
@@ -704,9 +710,185 @@ HouseLookData.CUSTOMERS = table.freeze({
 		face = ITEMS.MAN_FACE,
 		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.BASIC_T_SHIRT_BLACK, ITEMS.COLLARED_LEATHER_JACKET_BROWN },
 		hair = ITEMS.SIDESWEPT_DREADS_BLACK,
-		shoes = SHOES.WORK_BOOTS_BROWN,
-		intent = "Brown collared leather jacket over a black tee; black sideswept dreads; brown work boots; caramel "
+		shoes = SHOES.DRESS_BROWN,
+		intent = "Brown collared leather jacket over a black tee; black sideswept dreads; brown dress shoes; caramel "
 			.. "skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Seoa",
+		skin = SKIN.IVORY,
+		scales = scales(0.95, 0.74, FEMALE_SHAPE),
+		face = ITEMS.SMILING_GIRL,
+		layered = { ITEMS.CHIFFON_SKIRT_BLACK, ITEMS.TANK_TOP_RED, ITEMS.LEATHER_JACKET_BLACK },
+		hair = ITEMS.MEDIUM_MIDDLE_PART_BLACK,
+		shoes = SHOES.FLATS_BLACK,
+		intent = "Black leather jacket over a burgundy tank and a long black chiffon skirt; black medium hair "
+			.. "with a middle part; black flats; ivory skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Jihye",
+		skin = SKIN.LIGHT_WARM,
+		scales = scales(0.94, 0.73, FEMALE_SHAPE),
+		face = ITEMS.JOYFUL_SMILE,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_RED, ITEMS.FANCY_BUTTON_DOWN_GRAY },
+		hair = ITEMS.STRAIGHT_BANGS_BLACK,
+		shoes = SHOES.FLATS_BLACK,
+		intent = "Charcoal button-up with deep red trousers; long black hair with bangs; black flats; light "
+			.. "warm skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Yewon",
+		skin = SKIN.WARM_BEIGE,
+		scales = scales(0.96, 0.75, FEMALE_SHAPE),
+		face = ITEMS.GOOD_INTENTIONED,
+		layered = { ITEMS.SKIRT_JEAN_BLACK, ITEMS.TANK_TOP_GRAY_11625093004, ITEMS.TRENCH_COAT_RED },
+		hair = ITEMS.WAVY_MIDDLE_PART_BLACK,
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "Long red trench over a black tank and a black denim mini, black combat boots; wavy black "
+			.. "hair; warm beige skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Sohee",
+		skin = SKIN.IVORY,
+		scales = scales(0.93, 0.72, FEMALE_SHAPE),
+		face = ITEMS.MISSY_FACE,
+		layered = { ITEMS.WETSUIT_PANTS_BLACK, ITEMS.PUFFY_V_NECK_BROWN },
+		hair = ITEMS.LONG_BRUNETTE_HAIR,
+		shoes = SHOES.FLATS_BLACK,
+		intent = "Deep burgundy V-neck blouse with sleek black leggings; long loose brunette hair; black "
+			.. "flats; ivory skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Gaeun",
+		skin = SKIN.CARAMEL,
+		scales = scales(0.95, 0.76, FEMALE_SHAPE),
+		face = ITEMS.KATE_FACE_86487722,
+		layered = { ITEMS.CHIFFON_SKIRT_BLACK, ITEMS.TANK_TOP_BLUE, ITEMS.BUSINESS_COAT_GRAY },
+		hair = ITEMS.BRAIDED_HAIR_BLACK,
+		shoes = SHOES.FLATS_BLACK,
+		intent = "Dark grey blazer over a deep navy tank and a long black chiffon skirt; black braided bob; "
+			.. "black flats; caramel skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Lea",
+		skin = SKIN.PORCELAIN,
+		scales = scales(0.96, 0.74, FEMALE_SHAPE),
+		face = ITEMS.CLASSIC_FEMALE_FACE,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.TANK_TOP_WHITE, ITEMS.COLLARED_LEATHER_JACKET_WHITE },
+		hair = ITEMS.MEDIUM_MIDDLE_PART_BLONDE,
+		shoes = SHOES.FLATS_BLACK,
+		intent = "White collared leather biker jacket over a white tank and black trousers; blonde medium "
+			.. "hair; black flats; porcelain skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Hyein",
+		skin = SKIN.LIGHT_BEIGE,
+		scales = scales(0.94, 0.74, FEMALE_SHAPE),
+		face = ITEMS.WOMAN_FACE,
+		layered = { ITEMS.CHECKERED_SKIRT_BLACK, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.LEATHER_JACKET_BLACK },
+		hair = ITEMS.STRAIGHT_BANGS_BROWN,
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "Black leather jacket over a charcoal shirt and a charcoal check mini, black combat boots; "
+			.. "brown hair with bangs; light beige skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Sofia",
+		skin = SKIN.DEEP_BROWN,
+		scales = scales(0.97, 0.75, FEMALE_SHAPE),
+		face = ITEMS.HONEY_FACE,
+		layered = { ITEMS.CHIFFON_SKIRT_BLACK, ITEMS.RUFFLED_V_NECK_WHITE, ITEMS.BUSINESS_COAT_STRIPED_GRAY },
+		hair = ITEMS.CURLY_AFRO_COOL_BROWN,
+		shoes = SHOES.FLATS_BLACK,
+		intent = "Charcoal pinstripe blazer over a white ruffled blouse and a long black chiffon skirt; brown "
+			.. "afro; black flats; deep brown skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Yoojin",
+		skin = SKIN.LIGHT_NEUTRAL,
+		scales = scales(0.93, 0.73, FEMALE_SHAPE),
+		face = ITEMS.LUMBER_JESSIE_FACE,
+		layered = { ITEMS.SKIRT_MEDIUMRUFFLED_BLACK, ITEMS.TIE_FRONT_TOP_WHITE, ITEMS.LEATHER_JACKET_BROWN },
+		hair = ITEMS.PONY_TAIL_BLACK,
+		shoes = SHOES.FLATS_BEIGE,
+		intent = "Brown leather jacket over a white tie-front top and a black ruffled skirt; black ponytail; "
+			.. "beige flats; light neutral skin",
+	}),
+	look(MALE_BUILD, {
+		name = "Jaewon",
+		skin = SKIN.WARM_BEIGE,
+		scales = scales(1.01, 0.86, MALE_SHAPE),
+		face = ITEMS.CHILL,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.LEATHER_JACKET_BLACK },
+		hair = ITEMS.SIDE_PART_BLACK,
+		shoes = SHOES.DRESS_BLACK,
+		intent = "Black leather jacket over a charcoal shirt and black trousers; black side part; black dress "
+			.. "shoes; warm beige skin",
+	}),
+	look(MALE_BUILD, {
+		name = "Minseok",
+		skin = SKIN.LIGHT_WARM,
+		scales = scales(1, 0.85, MALE_SHAPE),
+		face = ITEMS.SMILE,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.BASIC_T_SHIRT_BLACK, ITEMS.COLLARED_LEATHER_JACKET_WHITE },
+		hair = ITEMS.SHORT_AND_SLEEK_BLACK,
+		shoes = SHOES.DRESS_BW,
+		intent = "White collared leather biker jacket over a black tee and black trousers; short sleek black "
+			.. "hair; black and white spectator shoes; light warm skin",
+	}),
+	look(MALE_BUILD, {
+		name = "Hyunjin",
+		skin = SKIN.LIGHT_NEUTRAL,
+		scales = scales(1.02, 0.84, MALE_SHAPE),
+		face = ITEMS.MAX_FACE,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_RED, ITEMS.KNIT_SWEATER_BLACK },
+		hair = ITEMS.SHORT_FRINGE_BLACK,
+		shoes = SHOES.DRESS_BLACK,
+		intent = "Black knit over deep red trousers; black short fringe; black dress shoes; light neutral "
+			.. "skin",
+	}),
+	look(MALE_BUILD, {
+		name = "Chanwoo",
+		skin = SKIN.PORCELAIN,
+		scales = scales(1, 0.87, MALE_SHAPE),
+		face = ITEMS.MAN_FACE,
+		layered = { ITEMS.MOTORCYCLE_PANTS_BLACK, ITEMS.KNIT_SWEATER_BLACK, ITEMS.BUSINESS_COAT_GRAY },
+		hair = ITEMS.SURFER_BLACK,
+		shoes = SHOES.DRESS_BLACK,
+		intent = "Dark grey blazer over a black knit and slim black trousers; relaxed wavy black hair; black "
+			.. "dress shoes; porcelain skin",
+	}),
+	look(MALE_BUILD, {
+		name = "Theo",
+		skin = SKIN.IVORY,
+		scales = scales(1.03, 0.86, MALE_SHAPE),
+		face = ITEMS.LUMBER_JOE_FACE,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_STRIPED_BLUE, ITEMS.BUSINESS_COAT_STRIPED_GRAY },
+		hair = ITEMS.SIDE_PART_BROWN,
+		shoes = SHOES.DRESS_BROWN,
+		intent = "Charcoal pinstripe blazer over a blue pinstripe shirt and black trousers; brown side part; "
+			.. "brown dress shoes; ivory skin",
+	}),
+	look(MALE_BUILD, {
+		name = "Rafael",
+		skin = SKIN.TAN,
+		scales = scales(1.01, 0.88, MALE_SHAPE),
+		face = ITEMS.DR_SMYTH_FACE_86487660,
+		layered = { ITEMS.PANTS_TARTAN_GREY, ITEMS.BASIC_T_SHIRT_BLACK, ITEMS.LEATHER_JACKET_BLACK },
+		hair = ITEMS.CURLY_FADE_BROWN,
+		shoes = SHOES.DRESS_BLACK,
+		intent = "Black leather jacket over a black tee and charcoal tartan trousers; brown curly fade; black "
+			.. "dress shoes; tan skin",
+	}),
+	look(MALE_BUILD, {
+		name = "Sungho",
+		skin = SKIN.LIGHT_NEUTRAL,
+		scales = scales(0.99, 0.85, MALE_SHAPE),
+		face = ITEMS.CHILL,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_WHITE, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.BUSINESS_COAT_GRAY },
+		hair = ITEMS.TOP_KNOT_BLACK,
+		shoes = SHOES.DRESS_BW,
+		intent = "Dark grey blazer over a charcoal shirt and white trousers; black top knot; black and white "
+			.. "spectator shoes; light neutral skin",
 	}),
 })
 
