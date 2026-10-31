@@ -22,9 +22,11 @@
 --   SeatGroups.scan(building, cfg)             -- { Group } in a stable order, every zone's
 --       Group = { key, zone, venue, seats = { Seat }, capacity, centre = Vector3 (its seats' middle, on the floor) }
 --   SeatGroups.view(groups, players, isParty, cfg) -- { Seating.Group } for Seating, each with group = its Group:
---       free: its seats with no Occupant, not Disabled and free in Claims; npc: a seat whose Claims owner is an NPC
---       party's (isParty(owner); every owner when isParty is nil); player: a seat a player's character sits on, or a
---       player's HumanoidRootPart within cfg.PlayerNear (flat) of its centre. players: the Players to count.
+--       free: its seats with no Occupant, not Disabled and free in Claims; kept: its seats with no Occupant, not
+--       Disabled and held by a player hold (HostRules.isPlayerHold: a table reserved for players, brief 29), taken to an
+--       NPC party but not to the seat reserve (Seating's header); npc: a seat whose Claims owner is an NPC party's
+--       (isParty(owner); every owner when isParty is nil); player: a seat a player's character sits on, or a player's
+--       HumanoidRootPart within cfg.PlayerNear (flat) of its centre. players: the Players to count.
 --   SeatGroups.seats(group)                    -- its seats in seating order (along a run, round a table)
 --
 -- Benches (brief 14 §5 item 7): a seat whose first approach (approaches(seat, cfg, extra)[1], NpcWalk.approaches passed
@@ -69,6 +71,8 @@ local SeatGroups = {}
 
 -- the shared claims: by instance in the place, by path in the offline tests
 local Claims = require(if script then script.Parent.Claims else "./Claims")
+-- what a player hold is (a reservation's owner)
+local HostRules = require(if script then script.Parent.HostRules else "./HostRules")
 
 -- the Build's holder and part names the rules go by (studio/build/Build.luau, Build/Fitout.luau)
 local RUN = "Stools$" -- a bar's stool run
@@ -535,11 +539,13 @@ function SeatGroups.view(groups: { any }, players: { any }, isParty: ((any) -> b
 	end
 	local out = {}
 	for _, g in groups do
-		local free, npc, player = 0, false, false
+		local free, kept, npc, player = 0, 0, false, false
 		for _, s in g.seats do
 			local occupant, owner = s.Occupant, Claims.owner(s)
 			if occupant == nil and not s.Disabled and owner == nil and s.Parent ~= nil then
 				free += 1
+			elseif occupant == nil and not s.Disabled and s.Parent ~= nil and HostRules.isPlayerHold(owner) then
+				kept += 1
 			end
 			if owner ~= nil and (isParty == nil or isParty(owner)) then
 				npc = true
@@ -562,6 +568,7 @@ function SeatGroups.view(groups: { any }, players: { any }, isParty: ((any) -> b
 			venue = g.venue,
 			capacity = g.capacity,
 			free = free,
+			kept = kept,
 			npc = npc,
 			player = player,
 			group = g,
