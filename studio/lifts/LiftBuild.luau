@@ -51,9 +51,9 @@
 -- LiftFloor (that landing's floor), carrying a self-lit SurfaceGui that LiftClient fills: Field, behind the rest,
 -- Kit.Display's InvertField, clear until LiftClient fades it in for the inverted look (Kit.Lifts.InvertStates);
 -- ArrowBox, Kit.Display's arrow box (1 + ArrowTravel arrows tall) in the top band, holding Up and Down, the arrow
--- drawn in dots each way (LiftClient shows the car's way and steps it while the car rides); Number, the floor in the
--- LED digit face (Kit.Display.Font); Name, the floor's Korean and English names smaller below (LabelFont). Cool white
--- (the user's lit-sign exception for the lift displays, DECISIONS 5o-35).
+-- drawn in dots each way (LiftClient shows the car's way and steps it while the car rides); Number,
+-- the floor, and Name, the floor's Korean and English names smaller below, both in Kit.Display's label face
+-- (LabelFont). Cool white (the user's lit-sign exception for the lift displays, DECISIONS 5o-35).
 -- Mirror of studio/lifts/LiftBuild.luau in the project folder (ServerScriptService.DalbitLifts.LiftBuild).
 local CollectionService = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -67,9 +67,8 @@ local L = Kit.Lifts
 local LiftBuild = {}
 
 local UI = Kit.Display
--- Kit.Display's fonts as FontFaces: digits and the arrow, and words (Hangul included)
-local DIGITS = Font.new(UI.Font, Enum.FontWeight[UI.FontWeight])
-local WORDS = Font.new(UI.LabelFont, Enum.FontWeight[UI.LabelFontWeight])
+-- Kit.Display's label face as a FontFace: every lift text (floor numbers, names, key labels), Hangul included
+local FACE = Font.new(UI.LabelFont, Enum.FontWeight[UI.LabelFontWeight])
 -- Kit.Display's dot bitmaps as rows, top to bottom: the arrow pointing up and turned down, and the door symbols
 local ARROW = string.split(UI.Arrow, ",")
 local ARROW_DOWN = table.create(#ARROW)
@@ -228,9 +227,9 @@ local function display(m: Instance, prefix: string, face: number, out: number, s
 		a.Visible = false
 		dots(a, if way == "Up" then ARROW else ARROW_DOWN)
 	end
-	label(gui, "Number", nb[1], nb[2] - nb[1], 0, band, DIGITS, floor)
+	label(gui, "Number", nb[1], nb[2] - nb[1], 0, band, FACE, floor)
 	local f = L.Floors[floor]
-	label(gui, "Name", nm[1], nm[2] - nm[1], band, 1 - band, WORDS, f.ko .. " " .. f.en)
+	label(gui, "Name", nm[1], nm[2] - nm[1], band, 1 - band, FACE, f.ko .. " " .. f.en)
 	return screen
 end
 
@@ -283,7 +282,7 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 	local top = pz + h / 2 - cp.pad
 	local buttons = { floors = {} }
 	for k, key in floors do
-		buttons.floors[key] = button(m, front, s.out, py, top - (#floors - k) * pitch, key, DIGITS)
+		buttons.floors[key] = button(m, front, s.out, py, top - (#floors - k) * pitch, key, FACE)
 	end
 	local zDoors = top - #floors * pitch
 	buttons.open = button(m, front, s.out, py - s.out * pitch / 2, zDoors, DOOR_OPEN)
