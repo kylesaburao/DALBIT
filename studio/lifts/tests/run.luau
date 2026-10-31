@@ -606,6 +606,22 @@ test("a rider's request, each call at its own time: the holds end, the overrule 
 	eq(e:hold("A", "p2", 22, 4.5), true, "unlatched: a new hold is taken")
 end)
 
+test("after a rider's overrule the door line restarts only the cut dwell, never shortening the plain one", function()
+	local cut = math.min(CFG.dwell, CFG.doorTime)
+	local d = openAt151() -- open at 2: the plain dwell runs to 8
+	eq(d:hold("A", "p1", 22, 2), true)
+	d:overrule("A", 4)
+	d:blocked("A", 4.5) -- an NPC on the door line early: the plain dwell stands
+	d:blocked("A", 7.9) -- and just before the dwell's end: the cut dwell from there
+	same(lines(ofKind(d:step(30), "DoorsClosing")), { string.format("DoorsClosing A t=%g 151 from=1 d=2", 7.9 + cut) },
+		"the close within the cut dwell")
+	-- not overruled, the same crossing restarts the full dwell
+	local e = openAt151()
+	e:blocked("A", 7.9)
+	same(lines(ofKind(e:step(30), "DoorsClosing")),
+		{ string.format("DoorsClosing A t=%g 151 from=1 d=2", 7.9 + CFG.dwell) }, "the full dwell")
+end)
+
 test("held (the DoorHeld attribute): a live hold, a reserved car, a reopen, or open past the dwell; never closing", function()
 	local d = bank({ "A" }, { A = "150" })
 	d:doorOpen("A", 0)
