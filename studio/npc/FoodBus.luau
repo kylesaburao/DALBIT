@@ -15,7 +15,7 @@
 --                                   -- Returns them, or nil when a ticket would have nobody to carry it (no server
 --                                   -- covers the seat's table, and the bar does not make it all)
 --   FoodBus.bill(seat)              -- a player's CHECK: a server brings the check to that seat's table (a Bill job at
---                                   -- player priority); false where no server covers it
+--                                   -- Kit.Npc.Priority.Bill, above every other job); false where no server covers it
 -- and fires:
 --   FoodBus.Delivered               -- (BindableEvent) each tray Kitchen.update delivers: { owner, key, ticket, batch,
 --                                   -- isPlayer, items, payload, born, lift, lane, place, seat, times, complete }; owner is

@@ -7882,6 +7882,13 @@ Kit.Npc = {
 		Carry = { Server = true, Bartender = true },
 		Cook = { Cook = true }, Plate = { Pass = true, Bartender = true }, Lift = { Pass = true, Server = true },
 	},
+	-- job priorities (Service: the higher is taken first, then the oldest): an NPC party's jobs and tickets; a player's
+	-- tickets, always ahead of the NPCs' (decisions 13 and 45); a player's check (FoodBus.bill) above every other job
+	-- (the director, brief 22: a guest's bill beats clearing and carrying). A worker with nothing in hand, walking to a
+	-- job (to a pickup, waiting at one, or to a table) or back to its post, turns for a waiting job above Player's and
+	-- above its own (the bill), dropping its job back open (Staff.update); a player's ticket turns nobody, so the NPCs'
+	-- trays keep moving at a full house
+	Priority = { Party = 0, Player = 1, Bill = 2 }, -- Party stays 0: Service.post's default for a job with none given
 	GreetTime = 3,              -- the host's bow and line, one arrival at a time
 	-- the seat reserve (the user's round 1: players always get seats) and the thinning (round 3)
 	Cap = 47,                   -- NPC customers at most (brief 14 §5 item 8)
@@ -8648,6 +8655,7 @@ Kit.Food = {
 	-- The kitchen (studio/npc/Kitchen.luau; Kit.Npc.JobRoles says who takes each step). Seconds are of server time.
 	Kitchen = {
 		Zone = "Kitchen",       -- the service zone of the cooks' and the pass's jobs: the cooks and the pass cover it
+		Priority = Kit.Npc.Priority, -- a ticket's jobs: Player for a player's ticket, else Party
 		OpenOrders = 3,         -- orders a table may have released at once (decision 13, "a few"): a first round, a
 		                        -- top-up and a dessert; more queue on the rail
 		-- the item classes the menu maps its items to: cook (seconds a cook takes; none for a fast class, which goes
