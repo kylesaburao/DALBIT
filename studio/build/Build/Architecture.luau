@@ -521,8 +521,8 @@ local function walls(S)
 			panelled(S, p)
 		end
 	end
-	-- the casings: the core door's on the bare south face; the service lift's and the kitchen door's on panelled
-	-- faces, standing past the skirting
+	-- the casings: the core door's on the bare south face; the kitchen door's on a panelled face, standing past the
+	-- skirting (the service lift's door has Core's, on every floor it stops at)
 	casing(
 		S,
 		"CoreDoorCasing",
@@ -532,7 +532,6 @@ local function walls(S)
 		D.CASING_PROUD,
 		"ArchTrim"
 	)
-	casing(S, "ServiceLiftCasing", core[3], svc[1], svc[2], D.SKIRTING_D + D.CASING_PROUD, "ServiceCasing")
 	casing(S, "KitchenDoorCasing", kitchen[2], kd[1], kd[2], D.SKIRTING_D + D.CASING_PROUD, "ArchTrim")
 	-- the crown: a closed ring round the core's outer faces under the soffit
 	local o = D.CROWN_D / 2
