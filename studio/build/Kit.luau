@@ -7051,10 +7051,22 @@ Kit.Lifts = {
 	                            -- doors open for them at most, from their opening (the user's choice, brief 18 item 43:
 	                            -- streaming lag can freeze a rider for a while); then the server sets every player
 	                            -- still aboard out in front of the doors (Lifts.front) and the car is free again
-	ArrivalLoadMax = 10,        -- seconds a car that has landed loading keeps its doors shut at most: while its players'
-	                            -- destination streams in (each rider's RequestStreamAroundAsync, made as the ride
-	                            -- starts) and its carried NPCs and trays settle (SettleHold): the user's choice (brief 18
-	                            -- item 44a); the HUD shows Hud.LoadingText meanwhile
+	ArrivalLoadMax = 10,        -- seconds a car that has landed loading keeps its doors shut at most, from the ride's
+	                            -- end: while a player aboard has not reported the destination streamed in (LiftClient's
+	                            -- Loaded, LoadQuiet) and its carried NPCs and trays settle (SettleHold): the user's
+	                            -- choice (brief 18 item 44a; brief 26 item 12: a slow device never waits longer); the
+	                            -- HUD shows Hud.LoadingText meanwhile
+	LoadQuiet = 0.5,            -- seconds a rider's client watches Workspace for the stream-in to end (brief 26 item 12):
+	                            -- once its car's landing at the destination has streamed in, the destination counts as
+	                            -- loaded when fewer than LoadQuietMost instances arrived in the last LoadQuiet. Many
+	                            -- replication batches long (one a network frame), so a gap between two batches of a
+	                            -- stream-in never reads as its end; well inside the shortest ride (RideNear), so a
+	                            -- destination already streamed in reports loaded long before the ride's end
+	LoadQuietMost = 300,        -- instances in LoadQuiet that still count as quiet: the house's ongoing traffic, an NPC
+	                            -- body or two (a rigged Humanoid with its clothes and accessories, some 100 to 200
+	                            -- instances) or a few dishes. An arrival's stream-in (builder3's measurement, G to 150:
+	                            -- 36,397 instances in the 2 s after the ride's end) brings about 30 times that in a
+	                            -- LoadQuiet, still three times it on a device ten times slower
 	SettleHold = 1,             -- seconds a car's doors stay shut past the NPC riders' placing before they open (brief
 	                            -- 26 item 11, the user: every rider stands in the car before its doors open): the
 	                            -- carried riders and trays from the ride's move (the car lands loading, the HUD showing
@@ -8279,7 +8291,7 @@ Kit.Npc = {
 			pickup = "Pass", look = "HwaFront" },
 		-- the floater also brings the check at the drinks cart's places (Kit.Cart.Place: its stools, the wind portal's
 		-- loungers and the hall lounge's sofas, seats in no seat group, so their area is their place: Life's
-		-- Food.tableOf); the cart's bartender carries their drinks
+		-- Food.orderAt); the cart's bartender carries their drinks
 		{ name = "ServerFloater", role = "Server", post = "Station",
 			zones = { "DiningSouth", "DiningNorth", "Portal.Terrace", "EastWing.Dining", Kit.Cart.Place }, pickup = "Pass",
 			runner = true, look = "HwaFront" },
@@ -9769,6 +9781,9 @@ Kit.Food = {
 		-- portioned on the line); a dessert is plated from the line like a plate
 		KitchenClass = { Drink = "Drink", Banchan = "Banchan", Plate = "Plate", Stew = "Stew", Dessert = "Plate",
 			MeatThin = "MeatSet", MeatThick = "MeatSet", Set = "MeatSet" },
+		-- the kitchen classes that are personal (brief 22 item 38): a player's own drinks follow them to another table;
+		-- every other class is the table's (shared), and stays while anyone is seated there
+		PersonalClasses = { Drink = true },
 		-- the menu's meat classes as the grill's (Kit.Food.Grill.Classes): a set's cuts grill as the thick ones
 		GrillClass = { MeatThin = "Thin", MeatThick = "Thick", Set = "Thick" },
 		CutKind = { Thin = "thin", Thick = "thick" }, -- a grill class's cut model (Kit.Food.Models.Cuts)
@@ -10036,6 +10051,7 @@ do
 		Floor = "Floor",       -- a table folder's floor (a Kit.Lifts.Floors key)
 		TableKey = "TableKey", -- on every model a client builds (and a held copy): its table's key
 		ItemId = "ItemId",     -- and its entry's name (a grill piece's slab name)
+		Owner = "Owner",       -- the UserId of the player whose order laid it (a player's tray's entries only)
 	}
 	D.SeatRef = "Seat" -- an entry's ObjectValue naming its diner's Seat
 	-- the flair slots the food's recipes wear (6c's set keys, Setting.equip's): the place glass a Cup, the plate a Plate

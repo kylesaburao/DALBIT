@@ -259,7 +259,7 @@ test("every server has zones that are Kit.Npc.Zones keys, Kit.Npc.Areas sub-area
 		subAreas[area.south] = true
 		subAreas[area.north] = true
 	end
-	-- a seat in no seat group is its own table in its place's area (Life's Food.tableOf)
+	-- a seat in no seat group is its own table in its place's area (Life's Food.orderAt)
 	for _, place in string.split(Kit.Food.Menu.Places, ",") do
 		subAreas[place] = true
 	end
@@ -288,7 +288,7 @@ test("every tablet place group's CHECK has a Server: its zone's area where its s
 			end
 		end
 	end
-	-- the area Life's FoodBus.bill judges a seat by (Food.tableOf): a seat group's zone (Kit.Npc.Zones), else the place
+	-- the area Life's FoodBus.bill judges a seat by (Food.orderAt): a seat group's zone (Kit.Npc.Zones), else the place
 	local function areaOf(zone: string?, place: string): string
 		if zone and N.Zones[zone] ~= nil then
 			eq(N.Areas[zone], nil, zone .. ": a tablet place's zone split in two areas")

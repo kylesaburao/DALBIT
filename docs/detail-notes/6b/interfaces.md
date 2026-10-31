@@ -10,6 +10,8 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 
 ## Shared pure modules (ReplicatedStorage.DalbitFood)
 - Grill (exists): cfg = Kit.Food.Grill. ATTR names: PieceId, Cut, Class, Down, DownAt, Secs1, Secs2, Frozen.
+  Grill.adopt(grill, piece, now) -> piece?, "full"?: a piece taken from another grill cooks on here (a new id, its
+  sides' seconds kept, the down side cooking from now); nil at capacity (item 38's move).
 - FoodTone: tone(tones, class, stage, fraction) -> Color3, material; fatTone(...); sear(...); glaze(...);
   part(tones, class, role, stage, fraction) -> Color3, material, transparency; STAGES; publish(tones) -> attributes;
   fromAttributes(Configuration:GetAttributes()) -> tones. Tones come from Kit.Palette's Beef*/Pork* entries; the
@@ -64,6 +66,27 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   Flair (6c, stored by Setting, written as the entries' FlairId by A5, worn by the clients' recipes):
   Setting.equip(player, set?) ({Chopsticks?, Cup?, Plate?, Tongs?}; nil clears); Setting.flairOf(player) -> set?;
   the builders are TableDetail.flair(slot, fn) (item 22).
+- Moving a place (brief 22 item 38; builder1's Setting side, builder2's food side). Setting.placeOf(player) -> key?,
+  seat?: the player's place wherever they sit. A player holding a place who settles at another table gets an offer
+  (Dine's Offer*); SWITCH moves the personal setting (Plate, Utensils, place glass, Dish, the pieces on the plate) and
+  then fires Setting.onMoved(fn(player, fromKey, toKey, toSeat, info { oldEmpty, newOccupied, shared })) (task.spawn,
+  so it runs before Setting.move returns); KEEP, or the card's timeout, fires nothing. Food's handler:
+  - the meal: at a grill seat a player's meal is keyed by Setting.placeOf (so it stays at the old table on an offer or
+    after KEEP); onMoved re-keys it to toKey. A tablet place keeps its seated rule.
+  - personal, always moved: the held glass or bottle (its entry re-laid at the new table, the held copy's TableKey
+    set to toKey; the put-back lands at the entry's Pivot as it is then), the player's own drinks (FoodRules.personal:
+    Owner = their UserId and a Kit.Food.Table.PersonalClasses class), and their open drink orders
+    (FoodRules.ticketMove: whole when a ticket holds only drinks, else its drinks split off with Kitchen.split).
+  - shared (FoodRules.shared: info.shared and no other player's place still Setting.held at the old table): every
+    player's and gift's open ticket at the old table, its grill pieces (Grill.take, then Grill.adopt at the new grill
+    while it has room, the rest onto the mover's plate as taken pieces), its table food (re-laid at Setting.spot by
+    FoodRules.footprintOf; its banchan dropped where the new table has dishes); then Setting.clear and the food
+    cleared at the old table. Otherwise the shared things stay and clear as usual.
+  - an entry moves by TableItems.set(Pivot) at a Setting.spot of the new table and a reparent to Tables/<toKey>.
+- One place ending while the table stays sat (brief 22 items 40(b) and 41; builder1's 40-builder1, landing with item 36's
+  Build): Setting.onEnded(fn(diner, key, seat)) clears the pieces on that diner's plate (a taken piece's entry names
+  its Seat, TableItems.seat). Setting.ordered(player, key), from Food's hooks.onOrder, makes a place re-taken after a
+  CHECK hold again. Food calls both only where Setting has them.
 - ServiceLift (builder3, B1; ServerScriptService.DalbitLifts.ServiceLift): stand(floor) -> CFrame;
   load(from, to, tray, ticketId) -> boolean; Arrived (event: ticketId, floor); unload(ticketId) -> Model?;
   rackFree(floor) -> number; call(floor). ticketId is the Kitchen ticket's id as a string; floors are Kit.Lifts keys;
@@ -111,6 +134,18 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   player's tray, else nil; it also carries lane, place and seat. Food fills FoodBus.keyOf(seat) (grills only),
   FoodBus.placeOf(seat) -> key?, place? (a grill's key and its tablet's Place, or a TabletPlace's Key and Place),
   FoodBus.hasFood(key), FoodBus.npcGrill(key, rng) -> actions, FoodBus.help(key) -> action?, FoodBus.sendGift.
+  Life fills FoodBus.move(ticket, classes?, key, seat, place) -> ticket? (item 38): classes split off the ticket first
+  (Kitchen.split; nil moves it whole), then Kitchen.rekey to key and seat with the area and floor an order from that
+  seat gets (Life's Food.orderAt, shared with FoodBus.order and FoodBus.bill) and its Carry's walk group; a server
+  already walking the tray plans its walk again. Life fills FoodBus.bill(seat) -> boolean (a player's CHECK): the
+  table Food.orderAt gives for the seat and its place (FoodBus.placeOf's second value), so a seat in no seat group is
+  its own one-seat table whose area is its place; the Bill ("Bill:" .. the group's key, at Kit.Npc.Priority.Bill) is
+  posted in that area where a server covers it, else, on a ride-along floor while some server covers
+  Kit.Food.Kitchen.RideZone, in RideZone with job.ride = the floor (Jobs, "A ride-along Bill"); false where neither
+  holds. Kitchen.rekey: a posted Carry moves zone in place (taker and age kept); a new floor is
+  taken only before the tray is plated, else refused (nil: the tray rides where it was going); the batch's key
+  follows once all its tickets have. Kitchen.split: a ticket and batch of their own at the old ticket's step, its job
+  posted (none while held; a riding part arrives by the ride timer).
   Routes: FoodBus.setRoute(floor, fn), FoodBus.route(floor, npc, from, to) (Jobs, "Routes").
   Gifts: FoodBus.setGiftRule(fn(from, toKey, itemKey) -> ok, reason?); FoodBus.gift(from, toKey, itemKey) -> ok,
   reason? ("NoRule" without a rule); a player-priority ticket for a table with a seated party, payload {giftFrom,
@@ -163,7 +198,8 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 ## Events
 - ServerStorage.DalbitFood.MealComplete (BindableEvent): (player, mealId, {items={[key]=n}, bites=n, checked=bool});
   mealId = "<tableKey>:<userId>:<sitting start server ms>". A meal completes when a player's sitting ends after at least
-  one served ticket and one bite or sip.
+  one served ticket and one bite or sip. A meal moved to another table (item 38) keeps its start, and its id names the table it ends at; a
+  player's tray counts toward their meal wherever it was laid.
 
 ## Empty settings and tablets (agreed with builder3)
 - Setting registers every part (or every BasePart of a Model or Folder) carrying the attribute SettingOf =
@@ -189,11 +225,12 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   only a Bill), at once; the job it held goes back open as it was (Service.release(q, job): its age, priority and
   ticket kept). A player's ticket turns nobody (it goes first at the next take from a post); the full-load evening
   showed that turning walkers for players' tickets sends NPC parties to the Wait fallback. A worker away on another
-  floor after a ride (s.away, below) is never turned.
+  floor after a ride, or riding there (Riding; s.away, below), is never turned.
 - A waiting job (job.waiting, Service.post opts.waiting): its place is not ready (a tray riding the service car); a
   taker walks there and waits (AtPickup) until Kitchen clears it, and no second tray is taken while it waits.
 - A pre-taken job (Service.post opts.taker -> job.staff): posted already taken, so no other take sees it (a ride-along
-  rider's Carry). A ride-along Lift carries job.ride (Service.post opts.ride).
+  rider's Carry). A ride-along Lift carries job.ride = true, a ride-along Bill job.ride = the Kit.Lifts floor key it
+  rides to (Service.post opts.ride).
 - A Lift's load: Kitchen.loaded(k, ticketId, now); the car's arrival: Kitchen.arrive(k, ticketId, now).
 - The service lift's floors (Kit.Food.Kitchen.LiftRide, read only through Kitchen.ride(cfg, floor) -> seconds?,
   rideAlong): an entry is a number (the ride's seconds: the lower floor, a lower server unloads at the pickup) or
@@ -211,6 +248,13 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   ServiceLift.Arrived, or the ride timer) has cleared waiting. Landed with no Carry (the ticket was dropped) it goes
   home. After the delivery its Returning, while away, is the way home: walk to the landing, ride to its post's floor,
   walk to its post; s.away clears at the post. An away server is not lent to a clocked-in player (StaffBus.clockIn).
+- A ride-along Bill (FoodBus.bill at a table on a ride-along floor no server there covers): posted in RideZone with
+  job.ride = the floor. Its taker, from its post or turned on a walk (preemption), enters Riding at once with no tray
+  (s.ride nil, s.away = true): AtPost -> Riding -> ToTable -> Acting -> Returning -> AtPost. The runtime's "Ride"
+  want goes from Kit.Lifts.MAIN to job.ride (serverWant: the ticket's floor when s.ride is set, else the job's), first
+  walking to the main landing (the want's landing flag); Arrived or Failed lands it, then it walks to the table, acts
+  ActTime.Bill and goes home as a tray rider does. A Riding or away server is never turned, so a bill it rides for is
+  not lost to a newer one; a bill dropped meanwhile (a new CHECK, the guest left) sends it home once landed.
 - The ride itself (Life's Food.ride, the one riding step; a Ride want run in the server's walker thread, as every
   call there yields): Lifts.depart(from, 1, Kit.Npc.LiftWait, to, Kit.Lifts.Service.Bank) (b22-12), the walk aboard
   the ticket's spot during its hold, the tray let onto the car then (Food.rideLoad: kitchenStep holds a ride-along
@@ -218,7 +262,8 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   the walk out to ticket.exits[1] (set onto it if still aboard once the car stops waiting), ticket.out(). With no
   ticket (a floor not live, no spot, a timeout, the hold ran out on the boarding walk) or no landing, the rider is set
   onto the landing on the tray's floor (Food.landing(floor): ServiceLift.stand(floor), else the floor's own pickup,
-  else Kit.Lifts.Floors[floor].teleport) and the tray rides alone. Up: from Kit.Lifts.MAIN to the ticket's floor;
+  else Kit.Lifts.Floors[floor].teleport) and the tray rides alone. Up: from Kit.Lifts.MAIN to the ticket's floor (a
+  bill's: job.ride, with no tray, by the main landing);
   home: from the floor the rider stands on to its post's floor. A rider's table walk off its post's floor is set onto
   its first point when it gives up, so a ridden tray is always served.
 - Routes (6b2's JeongjaRoute; FoodBus): FoodBus.setRoute(floor, fn) with fn(npc, from: Vector3, to: Vector3) ->
@@ -285,8 +330,8 @@ ScanSeconds, ClientFolder, Attr (every attribute name below), SeatRef, SlabT, Si
 - TableItems (ReplicatedStorage.DalbitFood.TableItems), the one writer and reader of entries. An entry is a
   Configuration named by a unique id under Tables/<key> or Settings/<key>, with Recipe, Pivot (CFrame: the foot,
   turned as Kit.yaw turns a plan yaw), Seed, and where they apply Food (a Kit.Finish.Banchan index), Cut, Class,
-  Pieces, Level, Fill, FoodKind, FoodItem, MeatClass, GiftName, GiftFrom, FlairId; Held while a server copy is in a
-  hand; an ObjectValue child "Seat" for a diner's piece.
+  Pieces, Level, Fill, FoodKind, FoodItem, MeatClass, GiftName, GiftFrom, FlairId, Owner (the UserId of the player
+  whose tray laid it); Held while a server copy is in a hand; an ObjectValue child "Seat" for a diner's piece.
   add(folder, recipe, pivot, attrs) -> entry; set(entry, attrs) (TableItems.NONE clears one); remove(entry);
   read(entry) -> attrs (with Seat when it has one); entries(folder); seat(entry, seat); find(key, id) -> entry?;
   table(parent, key, centre?) -> the table folder with Centre (Vector3) and Floor (parent the root, or the table folder

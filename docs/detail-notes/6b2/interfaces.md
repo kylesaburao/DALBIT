@@ -180,7 +180,7 @@ against them in its offline tests.
    The lane carries to every seat of the cart's places (item 16: Cart_1's stools, Cart_Garden's
    loungers, Cart_Lounge's sofas), which is decision 68's walk; CartDrinks stays off (its
    targets are Kit.Cart.Serves). A cart seat is in no seat group, so it is its own table whose
-   area is its place, "Cart" (Life's Food.tableOf, for an order and a CHECK alike); the cart's
+   area is its place, "Cart" (Life's Food.orderAt, for an order and a CHECK alike); the cart's
    bar makes all its menu (Kit.Food.Menu.BarAllPlaces), so its bartender carries every order.
    The check (FoodBus.bill) is brought by a Server covering the seat's area: ServerFloater
    covers Kit.Cart.Place (Cart_1, Cart_Garden, Cart_Lounge) and ServerLowerD covers
