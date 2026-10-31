@@ -1972,7 +1972,9 @@ leaf and two one-shot players, DoorOpen and DoorClose (Kit.Sound.Doors),
 which DoorSwing plays on every swing after its silent closing at run start:
 the flush door and the four restroom doors a heavy door and its latch
 (Flush), UMBRA's bookcases a wood creak (Bookcase). The portal's sliding
-glass is parked and makes no sound.
+glass is parked and makes no sound. A swing door's prompt reads OPEN
+(Kit.SwingDoors.ActionText), set on every swing door at run start by
+ServerScriptService.DoorWords (the built prompt keeps Walls.swing's word).
 Footsteps (DECISIONS 5d-9): Roblox's own footstep, varied by the floor's
 material (Kit.Sound.Footsteps: Crisp stone, slate, marble and glass; Wood;
 Soft fabric and leather; Grass; Metal; each a volume and a speed as
@@ -4796,8 +4798,8 @@ Places       One place per diner (brief 22 items 27-29; Setting,
              PlaceRules, Kit.Food.Place): a diner's first seat at a table is
              their place for the sitting; sitting in another chair there
              lays nothing and moves nothing. A player's place holds until
-             they pay the CHECK, leave the server, take a seat at another
-             table, or are off the table for Place.Hold (3 min), and the
+             they pay the CHECK, leave the server, or are off the table for
+             Place.Hold (3 min), and the
              table stays sat (its meal too) while it holds; an NPC's for
              SittingGrace. A bench slide claims no seat on the way (the body
              carries Kit.Npc.SlidingAttribute). Seats are numbered clockwise
@@ -4811,8 +4813,30 @@ Places       One place per diner (brief 22 items 27-29; Setting,
              seated), a disc with the number over their chair while
              away, and, in another free chair of the table, a bottom-centre
              card SWITCH TO SEAT 5? (SWITCH moves the whole place, Setting.
-             move; KEEP SEAT 3, or 10 s, shows YOUR PLACE IS SEAT 3 over
-             the chair as their place's line brightens once).
+             move; KEEP SEAT 3, or 10 s, shows YOUR PLACE IS TABLE 12,
+             SEAT 3 over the chair as their place's line shows). At
+             another table it reads SWITCH TO TABLE 14, SEAT 2? (empty) or
+             JOIN TABLE 14, SEAT 2? (others sit), from the server's offer
+             on Dine; SWITCH there moves the personal setting and fires
+             Setting.onMoved for Food, which moves the meal and own
+             drinks, and the table's shared food and orders when the old
+             table is left empty and the new one is unoccupied.
+Moving       Moving a place to another table (brief 22 item 38; Food's
+             Setting.onMoved). Personal things always go: the setting
+             (Setting), the glass or bottle in hand, the player's own drinks
+             (entries carry Owner, the UserId whose tray laid them;
+             Kit.Food.Table.PersonalClasses) and their open drink orders
+             (FoodBus.move: re-keyed, or split off a ticket that also holds
+             the table's food). Shared things (grill pieces, banchan,
+             platters, stews, the table's open orders) stay while anyone is
+             seated or a player's place is held there. When the old table is
+             left with nobody and nobody else sits at the new one, they
+             follow: its orders, its grill pieces up to what the new grill
+             holds (the rest onto the player's plate), its table food at the
+             new table's spots; then the old table resets. At a grill seat the
+             meal is the player's place's, so it stays at their table while
+             they sit elsewhere on an offer or after KEEP, and follows a
+             SWITCH.
 Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              prompt (shown to and taken from the table's diners only, brief
              22 item 32; a bar's tablet place keeps its seated rule) or the
@@ -4823,15 +4847,41 @@ Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              a runner loads it on 151, a lower server unloads it on 150; a
              ride timer stands in when no car reports). A player's ticket is
              always ahead of the NPCs'. The panel lists the table's open
-             orders (SENT, COOKING, CHEF'S PLATE, ON ITS WAY).
+             orders (SENT; then POURING, PREPARING or COOKING, the slowest
+             item's step; CHEF'S PLATE; ON ITS WAY). Open items (ordered,
+             not yet delivered) are capped at 24 a player and 24 a seated
+             diner a table (MaxOpenPerPlayer, MaxOpenPerDiner); the order
+             row shows YOU and TABLE against them, and ORDER says why it
+             is held (WAIT FOR DELIVERY, TABLE FULL). Its title row shows
+             where the player sits (TABLE 12 | SEAT 3, or a place's name
+             and seat); JOIN beside CHECK opens builder1's JOIN MY TABLE
+             at a grill table. Leaving the seat closes the panel; the
+             unsent basket waits for that table until the meal ends. Its
+             boxes come from MenuLayout (tests/menulayout.luau): the item
+             list and the orders' window show whole rows only; on a short
+             screen the category chips scroll in one row so the list keeps
+             MinListRows; an order's line is its first item and +N MORE.
 House        Service (one job queue) carries Order, Bill, Visit, Cook,
              Plate, Lift and Carry; a party orders as it sits and is Served
              when its last tray lands. At server start a party already
              mid-stay has its meal on the table at once. Staff acting in
-             place carry NpcBusy, a tray in hand NpcCarry (for the walking
-             manners). NPCs play the food one-shots (tongs, scissors, ssam,
-             the first-bite nod, tray set-down, check, lift load and
-             unload).
+             place carry NpcBusy, a server walking a tray to a table or the
+             lift NpcCarry (for the walking manners). NPCs play the food
+             one-shots (tongs, scissors, ssam, the first-bite nod, tray
+             set-down, check, lift load and unload). A ride-along floor
+             (Kit.Food.Kitchen.LiftRide { Seconds, RideAlong }: the Sky
+             Garden's, where the service car stops at 181) has a main-floor
+             server (RideZone, DiningSouth) load the tray, ride the service
+             car up with it (a Lifts.depart rider ticket on the service
+             bank; set onto the landing when no car takes it), carry it to
+             the table, and ride back to its post. FoodBus.setRoute(floor,
+             fn) gives a floor's walks scripted waypoints (the jeongja's).
+             A player's CHECK (FoodBus.bill) goes to a server covering the
+             table's area; on a ride-along floor with nobody there a
+             RideZone server rides up with no tray, presents it and rides
+             back, never turned on the way. A seat in no seat group orders
+             and asks for the check as a one-seat table whose area is its
+             place.
 Eating       Seated, a click picks up food with chopsticks, a glass or a
              bottle (FoodClient; Eat on the server owns HeldItem, HeldKind,
              SipAt and the welded Held model); each click bites or sips; a
