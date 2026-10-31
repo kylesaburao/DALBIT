@@ -56,3 +56,13 @@ against them in its offline tests.
    who joins a toast that a star takes part in (decision 52: seated at the star's table or
    the next). A group toast with several UNBROKEN members fires once per member's id. 6c
    applies its own once-per-star-per-night rule.
+12. Toast key (builder2, confirmed): a celebrity toast passes the table's GrillKey where it
+   has one, else the seat group's key; ToastDone carries it as given.
+13. CHEF ODA RYU at the pass (74; builder2, b2-food a471bf3):
+   Kitchen.claimPlate(k, key, taker, now) -> ticket? takes the Plate job of the oldest Ready
+   ticket for that table key through Service.take, assigns it to taker and sets
+   ticket.chefPlate = true (nil when nothing is Ready). Finish with
+   Service.finish(k.q, ticket.job); Kitchen.update moves it on to the carry. If he leaves
+   mid-plate, Kitchen.unclaim(k, ticket) gives the job back to the pass and clears the mark.
+   The MENU panel's open orders show CHEF'S PLATE from the claim until served. FoodBus.kitchen
+   is the live Kitchen; Kit.Food.Kitchen's classes' plate seconds are the pass's timings.
