@@ -34,8 +34,14 @@ Catalogue.Played = { MOVE = true, EMOTE = true }
 -- owner's seat): built in 6c1's wearables step, empty until then
 Catalogue.Parts = {}
 
--- the uploaded animation of each MOVE and EMOTE item, by item id: filled after the user's upload (studio/anim/out/Shop)
-Catalogue.Anims = {}
+-- the animation each MOVE and EMOTE item plays, by item id: a name in Kit.ClubLife.Anim (the dances, with their beats
+-- in DanceBeats) or in Kit.Profile.Emotes (the emotes), where its uploaded id lives (studio/anim/out/Shop)
+Catalogue.Anims = {
+	move_tutting = "Tutting", move_waacking = "Waacking", move_shuffle_kick = "ShuffleKick",
+	move_heel_turn = "HeelTurn", move_steel_stomp = "SteelStomp", move_hardstyle_kick = "HardstyleKick",
+	emote_finger_heart = "FingerHeart", emote_cap_flick = "CapFlick", emote_deep_bow = "DeepBow",
+	emote_cheers_to_all = "CheersToAll",
+}
 
 -- every item in the panel's order: by slot (Slots), then as decision 25 lists them
 Catalogue.List = {
