@@ -1150,6 +1150,63 @@ ROOM_COAT_RACKS = tuple((a[0], c[0], a[1], c[1]) for (a, c) in
            if k != WEST_RESTROOM_ROOM))   # (x0, y0, x1, y1) one standing coat rack per private room (none in the
                                             # restroom room), inside its screen by the walk-in gap the room's first
                                             # table faces (registered; no target of its own)
+BOOKABLE_NORTH_ROOMS = (0, 1, 2, 3)         # the north rooms (0-based NORTH_ROOMS indices) the host desk books
+                                            # (brief 29 item 2: "the 4 lower private rooms"), each with a brass
+                                            # door plate carrying the booker's display name
+BOOKABLE_WEST_ROOMS = (WEST_PLATFORM_ROOM,)  # the west rooms (0-based WEST_ROOMS indices) it books: the soban room
+DOOR_PLATE_GAP = 0.3                        # a door plate's ends to its walk-in gap's jamb and to its screen run's
+                                            # far end: a frame stile's width (the build's MULLION) clear of each
+DOOR_PLATE_T = 0.1                          # the plate's plan reserve proud of its front's corridor face: a house
+                                            # plate's thickness (the build's SIGN_T); the build sets it on the
+                                            # screen's corridor face, which stands inside the wall line
+
+
+def door_runs(o0, o1, gaps):
+    """For each walk-in gap (d0, d1) of a room front's opening o0..o1 (the gaps in order along it): the screen run
+    beside it that carries the room's door plate, (r0, r1, side), side -1 below the gap and +1 above it. The longer
+    run either side, up to the opening's end or the neighbouring gap, the lower on a tie: across the gap from the
+    coat rack, which coat_rack puts by the shorter run (the upper on a tie)."""
+    out = []
+    for k, (d0, d1) in enumerate(gaps):
+        lo = gaps[k - 1][1] if k > 0 else o0
+        hi = gaps[k + 1][0] if k + 1 < len(gaps) else o1
+        out.append((lo, d0, -1) if d0 - lo >= hi - d1 else (d1, hi, 1))
+    return out
+
+
+def _north_gaps(i):
+    """North room i's (0-based) walk-in gaps in order: its screen door and any second one."""
+    return sorted([NORTH_SCREEN_DOORS[i]] + [dr for (k, _), dr in zip(NORTH_ROOM_EXTRA_TABLES,
+                                                                       NORTH_EXTRA_SCREEN_DOORS) if k == i])
+
+
+_door_runs_north = tuple(door_runs(x0 + ROOM_OPEN_INSET, x1 - ROOM_OPEN_INSET, _north_gaps(i))
+                         for i, (x0, x1, _) in enumerate(NORTH_ROOMS))
+_door_runs_west = tuple(door_runs(y0 + ROOM_OPEN_INSET, y1 - ROOM_OPEN_INSET, [WEST_SCREEN_DOORS[k]])
+                        for k, (y0, y1) in enumerate(WEST_ROOMS))
+DOOR_PLATE_W = min(r1 - r0 for runs in ([_door_runs_north[i] for i in BOOKABLE_NORTH_ROOMS] +
+                                        [_door_runs_west[k] for k in BOOKABLE_WEST_ROOMS])
+                   for (r0, r1, _) in runs) - 2 * DOOR_PLATE_GAP   # a door plate's width: the most the shortest
+                                            # screen run beside a booked room's gap holds, DOOR_PLATE_GAP clear of
+                                            # both its ends (one line of the name, shrunk to fit when longer)
+
+
+def _plate_span(r0, r1, side):
+    """A door plate's span along its front: DOOR_PLATE_GAP from the gap's jamb, on the run (r0, r1, side)."""
+    a = r1 - DOOR_PLATE_GAP if side < 0 else r0 + DOOR_PLATE_GAP
+    return (round(a - DOOR_PLATE_W, 2), round(a, 2)) if side < 0 else (round(a, 2), round(a + DOOR_PLATE_W, 2))
+
+
+NORTH_DOOR_PLATES = tuple(tuple((*_plate_span(*run)[:1], NORTH_ROOM_Y - DOOR_PLATE_T, _plate_span(*run)[1],
+                                 NORTH_ROOM_Y, FACE_S) for run in runs) if i in BOOKABLE_NORTH_ROOMS else ()
+                          for i, runs in enumerate(_door_runs_north))   # per north room, one plate (x0, y0, x1,
+                                            # y1, face: the plan yaw it reads toward) by each walk-in gap of a booked
+                                            # room, () for one not booked; on the front's corridor (south) face,
+                                            # read from the lane; its centre at the build's eye height (PLAQUE_Z)
+WEST_DOOR_PLATES = tuple(tuple((WEST_ROOM_X, _plate_span(*run)[0], WEST_ROOM_X + DOOR_PLATE_T,
+                                _plate_span(*run)[1], FACE_E) for run in runs) if k in BOOKABLE_WEST_ROOMS else ()
+                         for k, runs in enumerate(_door_runs_west))   # per west room, as NORTH_DOOR_PLATES: on the
+                                            # front's corridor (east) face
 HWA_EXIT_SIGN_SET = HWA_PIECE_GAP           # an exit sign hangs this far out from its doorway's wall line
 HWA_EXIT_SIGNS = ((sum(FIRE_DOOR_LOWER) / 2, CORE[3] + HWA_EXIT_SIGN_SET, FACE_N),
                   (ARRIVAL_LOWER[0], VOID[3] + HWA_EXIT_SIGN_SET, FACE_N),
@@ -2955,6 +3012,12 @@ def lower_plan(v, sec_y):
     out.append(v.rect(*WEST_SOBAN, fill=WALNUT, stroke=INK, stroke_width=0.8))
     cx_ = [x for (x, _) in WEST_PLATFORM_CUSHIONS]
     reg("lower", "soban + floor cushions", min(cx_) - fh, WEST_SOBAN[1], max(cx_) + fh, WEST_SOBAN[3])
+    # the booked rooms' brass door plates (brief 29 item 3) on the fronts' corridor faces beside their walk-in gaps,
+    # reserved solid as if proud of the wall line
+    for plates in NORTH_DOOR_PLATES + WEST_DOOR_PLATES:
+        for (x0, y0, x1, y1, _) in plates:
+            out.append(v.rect(x0, y0, x1, y1, fill=BRASS, stroke=BRASS, stroke_width=2.4))
+            reg("lower", "door plate", x0, y0, x1, y1, kind="solid")
 
     # communal grill counter (north of core)
     cx0, cy0, cx1, cy1 = COMMUNAL
@@ -4029,6 +4092,33 @@ def wraps_report():
         print(f"  {'ok ' if g >= need - 1e-6 else 'LOW'} {g:5.2f} (need {need:2})  {label}")
 
 
+def door_plates_report():
+    """Each booked room's door plate (brief 29 item 3): on its screen run, DOOR_PLATE_GAP clear of the gap's jamb and
+    of the run's far end, across the gap from the room's coat rack, and the clear way in front of it to the nearest
+    lower footprint on the corridor side: at least an aisle, where a reader stands."""
+    print(f"door plates ({DOOR_PLATE_W:.2f} wide, gap {DOOR_PLATE_GAP} to the jamb and the run's end):")
+    obst = [(n, (x0, y0, x1, y1)) for (lv, n, k, x0, y0, x1, y1) in OBST
+            if lv == "lower" and k in ("item", "solid") and n != "door plate"]
+    racks = list(ROOM_COAT_RACKS)
+    rows = [(f"north room {i + 1}", runs, plates, 0, lambda r: r[3] <= NORTH_ROOM_Y)
+            for i, (runs, plates) in enumerate(zip(_door_runs_north, NORTH_DOOR_PLATES)) if plates] + \
+           [(f"west room {k + 1}", runs, plates, 1, lambda r: r[0] >= WEST_ROOM_X)
+            for k, (runs, plates) in enumerate(zip(_door_runs_west, WEST_DOOR_PLATES)) if plates]
+    for (room, runs, plates, ax, front) in rows:
+        for (r0, r1, side), pl in zip(runs, plates):
+            a0, a1 = pl[ax], pl[ax + 2]
+            jamb = (r1 - a1) if side < 0 else (a0 - r0)
+            end = (a0 - r0) if side < 0 else (r1 - a1)
+            rack = [r for r in racks if front(r) is False and abs((r[ax] + r[ax + 2]) / 2 - (a0 + a1) / 2) <
+                    CLEAR_PRIMARY and r[ax] < a1 and a0 < r[ax + 2]]   # a rack whose span overlaps the plate's
+            ahead = min(rect_gap(pl[:4], r) for (_, r) in obst if front(r))
+            ok = jamb >= DOOR_PLATE_GAP - 1e-6 and end >= DOOR_PLATE_GAP - 1e-6 and not rack and \
+                ahead >= CLEAR_AISLE - 1e-6
+            print(f"  {'ok ' if ok else 'LOW'} {room}: plate {a0:.2f}-{a1:.2f} on the run {r0:.1f}-{r1:.1f} "
+                  f"({'below' if side < 0 else 'above'} the gap), jamb {jamb:.2f}, run end {end:.2f}, "
+                  f"coat rack {'OVERLAPS' if rack else 'clear'}, way in front {ahead:.2f} (need {CLEAR_AISLE})")
+
+
 if __name__ == "__main__":
     svg, W, H = build()
     Path(sys.argv[1]).write_text(svg, encoding="utf-8")
@@ -4041,4 +4131,5 @@ if __name__ == "__main__":
     umbra_spine_report()
     overhead_report()
     wraps_report()
+    door_plates_report()
     walk_report()
