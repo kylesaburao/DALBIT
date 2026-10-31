@@ -2815,11 +2815,12 @@ like ECLIPSE LIFE's, not building geometry.
         .Kitchen (the stand points from Plan's KITCHEN, KITCHEN_DOOR,
         KITCHEN_ISLAND, KITCHEN_PASS and CORE).
         Prompts (52): each star in the house carries four ProximityPrompts
-        on its own keys (never the seats' E): WAVE (F, gamepad X: it
-        waves back), PHOTO (R, Y: it holds its pose 8 s for photo mode),
+        on its own keys (never the seats' E, nor the held item's R and T):
+        WAVE (F, gamepad X: it waves back), PHOTO (V, Y: it holds its pose
+        8 s for photo mode),
         AUTOGRAPH (G, B: it signs; the player's card is granted, firing
         CardGranted once per player and star a session, and put in the
-        hand) and TOAST (T, R1; shown while its party is seated, taken
+        hand) and TOAST (H, R1; shown while its party is seated, taken
         only from a player seated at its table or the next: builder2's
         Toast at the table's GrillKey, ToastedWith per star). A player's
         presses on one star are 2 s apart at least. The four share one
