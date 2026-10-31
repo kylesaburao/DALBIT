@@ -107,7 +107,7 @@ function Build.slice(root)
 	local cy = Plan.CABANA_Y[1]
 	Build.Furniture.cabana(portalFolder, "Cabana_" .. Plan.CABANA_X .. "_" .. cy, Plan.CABANA_X, cy, zSlab, Plan.Z_MAIN,
 		zLawn, { "W", "E" })
-	Build.Facade.portalEnd(portalFolder, "SouthEnd", Plan.INT_X, S.x1, S.y0, 1, zSlab, Plan.Z_MAIN, Plan.Z_SOFFIT)
+	Build.Facade.portalEnd(portalFolder, "SouthEnd", Plan.INT_X, S.x1, S.y0, 1, zSlab, Plan.Z_MAIN)
 	Build.Raft.soffit(portalFolder, "Soffit", portal, Plan.Z_SOFFIT)
 
 	local lighting = folder("Lighting")
@@ -394,8 +394,8 @@ function Systems.Portal(f)
 	Surfaces.lawn(f, "LawnBed", rect(L), zSlab, zLawn, {})
 	cabana(f, Plan.CABANA_Y[1])
 	terraceGrill(f, Plan.TERRACE_Y[1])
-	Facade.portalEnd(f, "SouthEnd", x0, x1, 0, 1, zSlab, Plan.Z_MAIN, Plan.Z_SOFFIT)
-	Facade.portalEnd(f, "NorthEnd", x0, x1, PLATE, -1, zSlab, Plan.Z_MAIN, Plan.Z_SOFFIT)
+	Facade.portalEnd(f, "SouthEnd", x0, x1, 0, 1, zSlab, Plan.Z_MAIN)
+	Facade.portalEnd(f, "NorthEnd", x0, x1, PLATE, -1, zSlab, Plan.Z_MAIN)
 	Build.Raft.soffit(f, "Soffit", { x0, 0, x1, PLATE }, Plan.Z_SOFFIT)
 end
 
@@ -2353,6 +2353,25 @@ local function onPlatform(q)
 	return q[1] >= pl[1] and q[2] >= pl[2] and q[3] <= pl[3] and q[4] <= pl[4]
 end
 
+-- The Kit.Party room whose front a door plate's plan reserve q stands on (Plan.NORTH_DOOR_PLATES, WEST_DOOR_PLATES:
+-- x0, y0, x1, y1, face): the room's rect edge toward the corridor (its `out`) is the reserve's back, and the reserve
+-- lies along that edge within the rect. Returns the room, the plan axis its front runs along, `out` (+1/-1 across
+-- it), the front's corridor face across it, the reserve's span a0..a1 along it and the room rect's r0..r1 along it.
+local function doorPlateRoom(q)
+	for _, room in Kit.Party.Rooms do
+		local r, o = room.rect, room.out
+		local axis = o[2] ~= 0 and "x" or "y"
+		local k = axis == "x" and 2 or 1 -- a rect's index of the coordinate across the front; 3 - k along it
+		local j, out = 3 - k, o[1] + o[2]
+		local front = out < 0 and r[k] or r[k + 2]
+		local back = out < 0 and q[k + 2] or q[k]
+		if math.abs(back - front) < 1e-6 and q[j] >= r[j] and q[j + 2] <= r[j + 2] then
+			return room, axis, out, front, q[j], q[j + 2], r[j], r[j + 2]
+		end
+	end
+	error(string.format("doorPlateRoom: no room's front under the door plate %s", table.concat(q, ", ")))
+end
+
 -- Private rooms (F20, E3, A16, A17): in every room but the restroom room (left empty, its front open) the grill
 -- tables (hwaGrillTable); the screens in each front (Fitout.screenFrontGaps with kumiko, north room 4 with its
 -- second gap), up to DOOR_H under the shell's head panel; a sideboard on each back wall (ROOM_SIDEBOARDS), a
@@ -2361,7 +2380,8 @@ end
 -- then the soban with its grill, its 4 floor cushions facing it, its detailed hood on a rod from the ceiling hung as
 -- over a table (from the soban's own floor, Fitout.sobanGeometry) and the seating response, all in one model. Each
 -- furnished room's hidden downlight, and one more over north room 4's bay past column B3 (ROOM_DOWNLIGHTS,
--- Kit.Light.RoomDown; fittings, unlocked), as HWA's.
+-- Kit.Light.RoomDown; fittings, unlocked), as HWA's. Each booked room's brass door plates (NORTH_DOOR_PLATES,
+-- WEST_DOOR_PLATES; below).
 function Zones.Lower.Rooms(f)
 	for _, set in { { Tables.northRooms(), false }, { Tables.westRooms(), true } } do
 		for _, t in set[1] do
@@ -2422,6 +2442,28 @@ function Zones.Lower.Rooms(f)
 		light.Name = "Downlight_" .. c[1] .. "_" .. c[2]
 		Fitout.downlight(light, c[1], c[2], Plan.Z_LOWER_CEIL, HWA_DOWNLIGHT_FINISH, "RoomDown")
 		light.Parent = m
+	end
+	flush(f)
+	-- the door plates (brief 29; DECISIONS b29-plates-2 and -5): a blank one-line house sign plate (Circulation.plate,
+	-- plateHeight at SIGN_LINE, in SignPlate brass) over each plan reserve's span, centred PLAQUE_Z up, standing toward
+	-- the corridor; its back on the wall's corridor face where the span is on a wall stub (north room 1's), on the
+	-- screen frame's corridor face where it is in the room's screened opening (the frames, MULLION deep, stand on the
+	-- wall's centre line inside the wall line). Each is tagged Kit.Party.Plate.Tag with its room's id in
+	-- Plate.RoomAttribute, where HostDesk writes the booker's name
+	m, flush = Kit.chunk("DoorPlates")
+	local Q, h = Kit.Party.Plate, Build.Circulation.plateHeight(1, D.SIGN_LINE)
+	for _, set in { Plan.NORTH_DOOR_PLATES, Plan.WEST_DOOR_PLATES } do
+		for _, plates in set do
+			for _, q in plates do
+				local room, axis, out, c, a0, a1, r0, r1 = doorPlateRoom(q)
+				if a0 >= r0 + ri and a1 <= r1 - ri then
+					c -= out * (rw - D.MULLION) / 2
+				end
+				local p = Build.Circulation.plate(m, "DoorPlate", axis, a0, a1, c, out, zL + D.PLAQUE_Z, h)
+				p:SetAttribute(Q.RoomAttribute, room.id)
+				p:AddTag(Q.Tag)
+			end
+		end
 	end
 	flush(f)
 end
@@ -4403,13 +4445,50 @@ end
 local Props = Build.Props
 local PropZones = { Main = {}, EastWing = {}, Portal = {}, Lower = {} } -- PropZones[system][zone](folder)
 
+local SOBAN_SETTING = "SobanSetting" -- the soban's setting chunk's name (PropZones.Lower.Rooms)
+
+-- The name of the setting chunk of the grill table centred on {tx, ty}.
+local function settingName(t)
+	return "TableSetting_" .. t[1] .. "_" .. t[2]
+end
+
+-- The lower floor's table numbers (brief 22 item 33; L2) by setting chunk name, running on from the terrace's (which
+-- run on from the main floor's, PropZones.Portal.Terrace). Number order from the plan: HWA's open floor south to
+-- north, then the private rooms along their fronts from the south-west, the west rooms' places south to north (the
+-- platform room's soban in its place) and the north rooms' west to east. Every lower setting with a number plate
+-- (Props.spreadSetting's) is numbered; the communal trench's sections have none.
+local function lowerNumbers()
+	local function sorted(list, k)
+		table.sort(list, function(p, q)
+			return p[k] < q[k]
+		end)
+		return list
+	end
+	local west = Tables.westRooms()
+	local s = Plan.WEST_SOBAN
+	table.insert(west, { (s[1] + s[3]) / 2, (s[2] + s[4]) / 2, name = SOBAN_SETTING })
+	local out, n = {}, Build.Dining.placeCount() + #Tables.terrace()
+	for _, run in { sorted(Tables.hwaOpen(), 2), sorted(west, 2), sorted(Tables.northRooms(), 1) } do
+		for _, t in run do
+			n += 1
+			out[t.name or settingName(t)] = n
+		end
+	end
+	return out
+end
+
 -- A table setting (Props.tableSetting, with its opts) on each grill table centred on {tx, ty} in `tables`,
 -- long axis north-south when `rot`, on the floor zFloor (default the main floor), seating `seats`
--- (Furniture.tableGeometry's default when nil), one chunk each.
-local function settings(f, tables, rot, zFloor, seats, opts)
+-- (Furniture.tableGeometry's default when nil), one chunk each; with `numbers` (lowerNumbers) each with its table
+-- number's digits on its number plate (Dining.numberPlate).
+local function settings(f, tables, rot, zFloor, seats, opts, numbers)
 	for _, t in tables do
-		local m, flush = Kit.chunk("TableSetting_" .. t[1] .. "_" .. t[2])
+		local name = settingName(t)
+		local m, flush = Kit.chunk(name)
 		Props.tableSetting(m, Furniture.tableGeometry(t[1], t[2], zFloor or Plan.Z_MAIN, { rot = rot, seats = seats }), opts)
+		if numbers then
+			Build.Dining.numberPlate(m, assert(numbers[name], "settings: no table number for " .. name))
+		end
 		flush(f)
 	end
 end
@@ -4431,7 +4510,7 @@ function PropZones.Portal.Terrace(f)
 	local Dining = Build.Dining :: any
 	local n = Dining.placeCount()
 	for _, t in Tables.terrace() do
-		local m, flush = Kit.chunk("TableSetting_" .. t[1] .. "_" .. t[2])
+		local m, flush = Kit.chunk(settingName(t))
 		Props.tableSetting(m, Furniture.tableGeometry(t[1], t[2], Plan.Z_MAIN, { rot = true }), Dining.SETTING)
 		n += 1
 		Dining.numberPlate(m, n)
@@ -4728,19 +4807,13 @@ local function settingOf(m, key, build)
 	scratch:Destroy()
 end
 
--- Communal counter: at each stool its place (Props.places: plate, rice bowl, spoon, chopsticks on a rest, water cup);
--- in the free span between neighbouring places on a side (communalGap), the shared spread side by side along the
--- counter, SETTING_GAP apart, centred, in turn: a banchan (Kit.Finish.Banchan in turn) and the sauce trio across the
--- counter, then the ssam basket and the tongs across it; beef and pork slices in turn along the trench's grate, either
--- side of its centreline. Every piece is its grill section's empty setting (settingOf, communalSections): a place its
--- stool's section's; a span's spread, whole, the section of the stool west of it; a slice the section whose span along
--- the trench holds its centre.
+-- Communal counter: at each stool its place (Props.places: plate, rice bowl, spoon, chopsticks on a rest, water cup),
+-- an empty counter's cutlery set (no food or drink: the diners' centre and their orders bring those). Every place is
+-- its stool's grill section's empty setting (settingOf, communalSections).
 function PropZones.Lower.Communal(f)
 	local C = communal()
 	local c, z = C.counter, C.zTop
 	local sections, of = communalSections(C)
-	local foods = F.Banchan
-	local k = 0
 	for r, row in C.rows do
 		local m, flush = Kit.chunk("Settings_" .. row.side)
 		local sign = row.sign
@@ -4753,61 +4826,8 @@ function PropZones.Lower.Communal(f)
 				Props.places(into, g)
 			end)
 		end
-		local py = g.cy + sign * (g.depth / 2 - D.PLATE_EDGE - D.PLATE_R)
-		for i = 1, #row.stools - 1 do
-			local lo, hi = communalGap(row, i)
-			local items
-			if Props.alternate(i) < 0 then
-				k += 1
-				local food = foods[(k - 1) % #foods + 1]
-				items = {
-					{ 2 * D.BANCHAN_R, function(into, x)
-						Props.banchan(into, x, py, z, food)
-					end },
-					{ 2 * D.SAUCE_R, function(into, x)
-						Props.sauceTrio(into, x, py, z, 90)
-					end },
-				}
-			else
-				items = {
-					{ 2 * D.BASKET_R, function(into, x)
-						Props.ssam(into, x, py, z)
-					end },
-					{ D.TONGS_W, function(into, x)
-						Props.tongs(into, x, py, z, 90)
-					end },
-				}
-			end
-			local w = (#items - 1) * D.SETTING_GAP
-			for _, it in items do
-				w += it[1]
-			end
-			settingOf(m, sections[of[r][i]].key, function(into)
-				local x = (lo + hi - w) / 2
-				for _, it in items do
-					it[2](into, x + it[1] / 2)
-					x += it[1] + D.SETTING_GAP
-				end
-			end)
-		end
 		flush(f)
 	end
-	local m, flush = Kit.chunk("TrenchSlices")
-	local t = C.trench
-	local mid, q = (t[2] + t[4]) / 2, (t[4] - t[2]) / 2 / 2 -- half way from the centreline to the rim
-	for i, x in Props.spread(t[1], t[3], D.TRENCH_SLICES) do
-		local s = Props.alternate(i)
-		local key
-		for _, section in sections do
-			if x >= section.x0 and x < section.x1 then
-				key = section.key
-			end
-		end
-		settingOf(m, assert(key, "PropZones.Lower.Communal: a trench slice outside every grill section"), function(into)
-			Props.slice(into, x, mid + s * q, C.zGrate, s * D.CUT_YAW, s < 0 and P.Beef or P.Pork)
-		end)
-	end
-	flush(f)
 end
 
 -- A tea light (B9) in HWA lower: a brass holder, a cream candle, a warm glow for its flame.
@@ -5013,19 +5033,20 @@ function PropZones.Lower.HwaDecor(f)
 	flush(f)
 end
 
--- Private rooms: the full spread (B1, B4, B6-B8) on every table and the soban (on the platform), and a framed
--- picture (F5) ROOM_ART_W wide at the middle of each room's side wall over the seated heads: a north room's west
--- wall, a west room's south wall; none in the restroom room.
+-- Private rooms: the full spread (B1, B4, B6-B8) on every table and the soban (on the platform), each with its table
+-- number (lowerNumbers), and a framed picture (F5) ROOM_ART_W wide at the middle of each room's side wall over the
+-- seated heads: a north room's west wall, a west room's south wall; none in the restroom room.
 function PropZones.Lower.Rooms(f)
-	local spread = { spread = true }
-	settings(f, Tables.northRooms(), false, zL, ROOM_SEATS, spread)
-	settings(f, Tables.westRooms(), true, zL, ROOM_SEATS, spread)
+	local spread, numbers = { spread = true }, lowerNumbers()
+	settings(f, Tables.northRooms(), false, zL, ROOM_SEATS, spread, numbers)
+	settings(f, Tables.westRooms(), true, zL, ROOM_SEATS, spread, numbers)
 	-- the soban's setting, marked as its grill's (keyed by the soban chunk's name, as the food runtime keys a grill
 	-- table by its model's): it stands too far from the soban for the runtime's nearest-chunk match
-	local m, flush = Kit.chunk("SobanSetting")
+	local m, flush = Kit.chunk(SOBAN_SETTING)
 	settingOf(m, WEST_SOBAN, function(scratch)
 		Props.tableSetting(scratch, Fitout.sobanGeometry(Plan.WEST_SOBAN, zL + Plan.WEST_PLATFORM_RISE), spread)
 	end)
+	Build.Dining.numberPlate(m, assert(numbers[SOBAN_SETTING], "PropZones.Lower.Rooms: no table number for the soban"))
 	flush(f)
 	local rw, wi, h = Plan.ROOM_WALL, Plan.LOWER_WALL[2], D.ROOM_ART_W / 2
 	local z0, art = zL + D.ROOM_ART_Z, { frame = F.ScreenFrame, canvas = F.Upholstery }
@@ -5045,9 +5066,9 @@ function PropZones.Lower.Rooms(f)
 	end
 end
 
--- HWA lower's open floor: the full spread on both tables.
+-- HWA lower's open floor: the full spread on both tables, each with its table number (lowerNumbers).
 function PropZones.Lower.HwaOpen(f)
-	settings(f, Tables.hwaOpen(), false, zL, ROOM_SEATS, { spread = true })
+	settings(f, Tables.hwaOpen(), false, zL, ROOM_SEATS, { spread = true }, lowerNumbers())
 end
 
 -- ECLIPSE's service back-bar (phase 5c1): on the cabinet top a glass rack (RACK_GLASSES tumblers) at each end

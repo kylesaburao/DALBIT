@@ -2,8 +2,9 @@
 -- Folder the server's Setting keeps under the local Player while their place holds (Kit.Food.Place.DineFolder: Table,
 -- Key, Seat, Away, the ObjectValue Place and the numbered Seats with their mats; Setting's header):
 --   the first-sit label: on taking a place, a black-glass label in a brass hairline frame (FrameColor), cool-white type,
---     one row "TABLE 12 | SEAT 3" (LabelFormat; "SEAT 3", SeatOnlyFormat, at a table with no number), LabelLift over the near edge of the place's mat, facing the camera,
---     LabelWidth studs wide; it fades in, holds LabelHold and fades out. Again after a SWITCH, over the new place;
+--     one row "TABLE 12 | SEAT 3" (LabelFormat; "SEAT 3", SeatOnlyFormat, at a table with no number), LabelLift over
+--     the near edge of the place's mat, facing the camera, at least LabelWidth studs wide (wider for a longer text), the
+--     card's padding round its row; it fades in, holds LabelHold and fades out. Again after a SWITCH, over the new place;
 --   the lit place: a thin cool-white line (Kit.Display.Led, HairlineWidth) round the place's mat, shown only with the
 --     labels (item 34, the user: on all the time it "looks like a bug"): it fades in with the first-sit label, the
 --     switch note and a return to the place after being away, holds LabelHold and fades out (the label's Kit fades);
@@ -135,10 +136,16 @@ local function showLabelAt(mat: any, size: any, text: string)
 		return
 	end
 	local at = (mat * CFrame.new(0, P.LabelLift, size.Z / 2)).Position
-	local canvas, board, anchor = worldLabel(at, P.LabelWidth, P.LabelHeight, D.ChipHeight, "DalbitPlaceLabel")
+	-- the text's row is a chip's row LabelHeight studs tall, inside the card's padding (PanelPadding round it); at least
+	-- LabelWidth wide, wider for a longer text so it is never squeezed
+	local studs = P.LabelHeight / D.ChipHeight -- studs per design px
+	local designH = D.ChipHeight + 2 * D.PanelPadding
+	local fitW = math.ceil((HudText.width(text, "Chip") + 2 * D.PanelPadding) / D.Unit) * D.Unit
+	local designW = math.max(P.LabelWidth / studs, fitW)
+	local canvas, board, anchor = worldLabel(at, designW * studs, designH * studs, designH, "DalbitPlaceLabel")
 	brassGlass(canvas)
 	corner(canvas, UDim.new(0, D.Unit))
-	pad(canvas, D.ChipPaddingX, 0)
+	pad(canvas, D.PanelPadding, D.PanelPadding)
 	local words = HudText.new("TextLabel", canvas, { text = text, size = "Chip", role = "Primary" })
 	words.Size = UDim2.fromScale(1, 1)
 	words.TextXAlignment = Enum.TextXAlignment.Center
@@ -381,14 +388,15 @@ local function keep()
 		keepNote(o.seat)
 	end
 end
-local function openCard(chair: Instance, words: string, keepWords: string)
+local function openCard(chair: Instance, words: string, keepWords: string, yesWords: string?)
 	epoch += 1
 	local mine = { seat = chair, epoch = epoch }
 	open = mine
 	HudText.text(ask, words)
-	HudText.text(switchChip, P.SwitchText)
+	local yes = yesWords or P.SwitchText
+	HudText.text(switchChip, yes)
 	HudText.text(keepChip, keepWords)
-	local sw, kw = chipWidth(P.SwitchText), chipWidth(keepWords)
+	local sw, kw = chipWidth(yes), chipWidth(keepWords)
 	switchChip.Size = UDim2.fromOffset(sw, D.ChipHeight)
 	keepChip.Size = UDim2.fromOffset(kw, D.ChipHeight)
 	local inner = math.max(HudText.width(words, "Chip"), sw + D.RowGap + kw)
@@ -549,10 +557,11 @@ local function onOffer()
 	end
 	local name = dine:GetAttribute(P.OfferTableAttribute)
 	local named = type(name) == "string" and name ~= ""
-	local words = if dine:GetAttribute(P.OfferJoinAttribute)
+	local join = dine:GetAttribute(P.OfferJoinAttribute) == true
+	local words = if join
 		then (if named then string.format(P.JoinFormat, name, n) else string.format(P.JoinSeatFormat, n))
 		else (if named then string.format(P.AskTableFormat, name, n) else string.format(P.AskFormat, n))
-	openCard(chair, words, placeWords(P.KeepTableFormat, P.KeepFormat) or "")
+	openCard(chair, words, placeWords(P.KeepTableFormat, P.KeepFormat) or "", if join then P.JoinText else nil)
 end
 
 local function setDine(d: Instance?)

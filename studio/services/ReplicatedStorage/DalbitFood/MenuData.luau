@@ -447,6 +447,12 @@ function MenuData.keepOpen(kept: Kept, key: string): Basket
 	end
 	return kept.basket
 end
+-- the player's place moved from table `from` to `to` (a SWITCH, brief 22 item 38): a basket kept at from is kept at to
+function MenuData.keepMove(kept: Kept, from: string, to: string)
+	if kept.key == from then
+		kept.key = to
+	end
+end
 -- the meal at the kept basket's table is over: nothing kept
 function MenuData.keepEnd(kept: Kept)
 	table.clear(kept.basket)

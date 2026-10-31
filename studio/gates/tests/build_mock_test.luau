@@ -1203,6 +1203,100 @@ do
 	print(string.format("Tablets clear: %d of %d places (%s)", #clear, #places, table.concat(clear, ", ")))
 end
 
+-- the door plates (brief 29; Kit.Party.Plate, HostDesk's): one DoorPlate part per Plan.NORTH_DOOR_PLATES and
+-- WEST_DOOR_PLATES entry, anchored, tagged Plate.Tag with Plate.RoomAttribute a Kit.Party.Rooms id; its face toward the
+-- room's corridor (Rooms.out) at least Plate.Line + 2 * Plate.Margin high (the runtime's one line in its margins); its
+-- back in the plane of a corridor face of the room's front that meets it (its front wall's, or a screen frame's in its
+-- screens chunk: a plate between two stiles meets them at its ends), and no other part of the Building inside it (the
+-- screens, the coat racks or anything else)
+do
+	local Q = Kit.Party.Plate
+	local function fail(what)
+		table.insert(failures, "door plates: " .. what)
+	end
+	local rooms, want = {}, 0
+	for _, room in Kit.Party.Rooms do
+		rooms[room.id] = room
+	end
+	for _, set in { Plan.NORTH_DOOR_PLATES, Plan.WEST_DOOR_PLATES } do
+		for _, plates in set do
+			want += #plates
+		end
+	end
+	-- a part's world AABB {lo, hi} (the mock's CFrame columns are its axes)
+	local function box(d)
+		local c, h = d.CFrame, d.Size / 2
+		local function ab(v)
+			return V3.new(math.abs(v.X), math.abs(v.Y), math.abs(v.Z))
+		end
+		local e = ab(c.rx) * h.X + ab(c.ry) * h.Y + ab(c.rz) * h.Z
+		return { c.p - e, c.p + e }
+	end
+	local AXES = { "X", "Y", "Z" }
+	local all, plates = {}, {}
+	for _, d in methods.GetDescendants(root) do
+		if BASEPART[d.ClassName] then
+			table.insert(all, { part = d, box = box(d) })
+			if d.Name == "DoorPlate" then
+				table.insert(plates, all[#all])
+			end
+		end
+	end
+	if #plates ~= want or want == 0 then
+		fail(string.format("%d DoorPlate parts for %d plan plates", #plates, want))
+	end
+	local EPS = 1e-4
+	for _, pl in plates do
+		local d, b = pl.part, pl.box
+		local id = d:GetAttribute(Q.RoomAttribute)
+		local room = rooms[id]
+		if not (room and methods.HasTag(d, Q.Tag) and d.Anchored) then
+			fail(d:GetFullName() .. " is not anchored, tagged " .. Q.Tag .. " with a Kit.Party.Rooms id: " .. tostring(id))
+			continue
+		end
+		-- the corridor's world axis (plan x is world X, plan y is world -Z) and sign
+		local k, sgn = room.out[1] ~= 0 and "X" or "Z", room.out[1] ~= 0 and room.out[1] or -room.out[2]
+		local height = b[2].Y - b[1].Y
+		if height < Q.Line + 2 * Q.Margin - 1e-6 then
+			fail(string.format("%s (%s) is %.3f high, under the runtime's %.3f", d:GetFullName(), id, height,
+				Q.Line + 2 * Q.Margin))
+		end
+		local back = sgn > 0 and b[1][k] or b[2][k]
+		local front = string.gsub(room.screens, "_Screens$", "_Front")
+		local on
+		for _, o in all do
+			if o.part == d then
+				continue
+			end
+			local ob = o.box
+			local inside, across = true, true
+			for _, a in AXES do
+				if ob[1][a] > b[2][a] - EPS or ob[2][a] < b[1][a] + EPS then
+					inside = false
+				end
+				if a ~= k and (ob[1][a] > b[2][a] + EPS or ob[2][a] < b[1][a] - EPS) then
+					across = false
+				end
+			end
+			if inside then
+				fail(string.format("%s (%s) overlaps %s", d:GetFullName(), id, o.part:GetFullName()))
+			end
+			local face = sgn > 0 and ob[2][k] or ob[1][k]
+			local chunk = o.part.Parent
+			if across and math.abs(face - back) < 1e-6
+				and (o.part.Name == front or (chunk and chunk.Name == room.screens)) then
+				on = o.part
+			end
+		end
+		if not on then
+			fail(string.format("%s (%s): its back meets no corridor face of %s or %s", d:GetFullName(), id, front,
+				room.screens))
+		end
+	end
+	print(string.format("Door plates: %d for %d plan plates, each tagged %s with its room, on its front's face plane",
+		#plates, want, Q.Tag))
+end
+
 local slice = new("Folder")
 slice.Name = "Slice"
 local okSlice, errSlice = xpcall(Build.slice, debug.traceback, slice)

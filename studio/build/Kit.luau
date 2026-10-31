@@ -225,7 +225,7 @@ Kit.Finish.Books = {
 -- check, in turn.
 Kit.Finish.ClubBottles = { Kit.Palette.SojuGlass, Kit.Palette.BrownGlass, Kit.Palette.Crystal }
 Kit.Finish.Coats = { Kit.Palette.Charcoal, Kit.Palette.Bark, Kit.Palette.Oxblood, Kit.Palette.BlackStone, Kit.Palette.Hood }
--- The full banchan spread's foods in turn (kimchi, spinach, bean sprouts, braised potato), the sauce trio's sauces
+-- The banchan's foods in turn (kimchi, spinach, bean sprouts, braised potato), the sauce trio's sauces
 -- (gochujang, ssamjang, sesame oil and salt) and the dolsot's stew: colour from food (section 7).
 Kit.Finish.Banchan = { Kit.Palette.Kimchi, Kit.Palette.Greens, Kit.Palette.Ceramic, Kit.Palette.Bark }
 Kit.Finish.Sauces = { Kit.Palette.Kimchi, Kit.Palette.Bark, Kit.Palette.Oak }
@@ -1719,7 +1719,6 @@ Kit.Detail = {
 	SHAKER_CAP_H = 0.2,     -- cap height
 	TUMBLER_R = 0.2,        -- glass tumbler radius
 	TUMBLER_H = 0.35,       -- tumbler height
-	TRENCH_SLICES = 8,      -- meat slices spread along the communal trench's grate, beef and pork in turn
 	BOOKS = 7,              -- books in a run on each bookcase level, from alternate ends
 	BOOK_W = 0.3,           -- book thickness along the shelf
 	BOOK_D = 0.8,           -- book depth into the shelf: inside the shelf's depth in front of the back panel
@@ -9666,7 +9665,8 @@ Kit.Food = {
 		Folder = "DalbitFood",
 		ConfigName = "Menu",
 		RemotesName = "Remotes",
-		RemoteOpen = "OpenMenu",     -- server to client: the table's key and its place, or nil to close
+		RemoteOpen = "OpenMenu",     -- server to client: the table's key, its place and where, or nil to close; a fourth
+		                             -- value, the table a moved place left, re-points an open panel (MenuServer.follow)
 		RemoteOrder = "Order",       -- client to server: the table's key and the basket
 		RemoteCheck = "Check",       -- client to server: the table's key
 		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders, whether the check was asked for
@@ -9775,8 +9775,19 @@ Kit.Food = {
 		-- is named Kit.Grills.Tag
 		SettingPrefix = "TableSetting_",
 		SettingReach = Plan.TABLE_DEPTH, -- a table's depth: a chunk further off belongs to another table
-		-- the empty setting's parts that stay shown while it is hidden: the table number (Props.tableNumber's)
+		-- the empty setting's parts that always stay shown, never a place's: the table number (Props.tableNumber's)
 		KeepVisible = { NumberBase = true, NumberStem = true, NumberPlate = true },
+		-- whose place an empty-setting part is (Setting, SettingPieces.owners; brief 22 item 40): a seat's plate is the
+		-- empty setting's plate (SettingPlate) nearest the seat, and a part belongs to the seat whose plate is nearest its
+		-- centre when that centre lies within PlaceReach of the plate's centre and at most PlaceToward past it toward the
+		-- grill (along the seat-to-plate line); any other part is table-wide. Measured on the builds' settings
+		-- (Props.places, Props.spreadSetting, Dining's pairSetting): a place's own parts lie at most 1.35 from their plate
+		-- (the water cup) and 0.48 toward the grill (the chopstick rest); the nearest table-wide parts are a 4-top's utensil
+		-- box chopsticks 1.57 off (0.71 toward the grill), a 2-top's bud vase 1.625 off on the plate's line, a 4-top's
+		-- end-row shot glass 1.66 off and a 6-top's end rows 0.92 toward the grill. Each value lies between, at least 0.1
+		-- clear of both sides
+		PlaceReach = 1.45,
+		PlaceToward = 0.6,
 		-- the menu's classes as the kitchen's (Kit.Food.Kitchen.Classes): raw meat and sets go as a MeatSet (cut and
 		-- portioned on the line); a dessert is plated from the line like a plate
 		KitchenClass = { Drink = "Drink", Banchan = "Banchan", Plate = "Plate", Stew = "Stew", Dessert = "Plate",
@@ -9897,8 +9908,9 @@ Kit.Food = {
 		SeatOnlyFormat = "SEAT %d",        -- the same at a table whose plate carries no number (Table "")
 		SwitchFormat = "YOUR PLACE IS SEAT %d", -- over a chair that is not their place, on KEEP (a table with no number)
 		NoteTableFormat = "YOUR PLACE IS %s, SEAT %d", -- the same with the place's table name (item 38)
-		LabelWidth = 3,             -- studs: the user's "about 3 studs wide"
-		LabelHeight = 0.45,         -- studs: one row (a chip's height of the spacing system, as its design px)
+		LabelWidth = 3,             -- studs: the user's "about 3 studs wide", the least; a longer text widens it
+		LabelHeight = 0.45,         -- studs: the text's row (a chip's height of the spacing system, as its design px);
+		                            -- the label adds the card's PanelPadding round it at the same scale
 		LabelLift = 1.5,            -- studs over the top: the user's "about 1.5"
 		LabelFadeIn = 0.3,          -- seconds
 		LabelHold = 3,              -- seconds shown at full: the user's "holds 3 s"
@@ -9922,6 +9934,7 @@ Kit.Food = {
 		JoinFormat = "JOIN %s, SEAT %d?",            -- a seat at a table where others sit
 		JoinSeatFormat = "JOIN SEAT %d?",            -- the same at a table with no number
 		SwitchText = "SWITCH",
+		JoinText = "JOIN",                           -- the card's yes at a table where others sit (JoinFormat)
 		KeepFormat = "KEEP SEAT %d",                 -- KEEP names their current place
 		KeepTableFormat = "KEEP %s, SEAT %d",        -- with its table's name, when the move is to another table
 		DisplayOrder = Kit.ClubLife.Client.DisplayOrder, -- the HUDs' order
@@ -10967,7 +10980,7 @@ end
 -- while every player's Sit prompt still shows on it (SeatPrompt.shown), so anyone may still sit there.
 -- a door plate's readable minimum line for a long name (one line, shrunk to this, then cut): three quarters of the
 -- plates' SIGN_LINE, still read from the corridor (the user accepted the share, DECISIONS b29-plates-4); the one source
--- the plates' build and HostDesk read
+-- HostDesk reads (the plates' build writes no lettering)
 Kit.Detail.DOOR_PLATE_MIN_LINE = 0.75 * Kit.Detail.SIGN_LINE
 Kit.Party = {
 	Tick = 0.5,                 -- seconds between HostDesk's passes (who is at the desk, the requests, the holds)
@@ -11008,10 +11021,14 @@ Kit.Party = {
 	-- the other floor is sent (the party walks, the marker on the table)
 	LeadRise = (Plan.Z_MAIN - Plan.Z_LOWER) / 2,
 	LeadPause = Kit.Npc.GreetTime, -- seconds the host stands at the table, a gesture's length, before walking back
-	-- the client's marker over the held table (an invitee's: over their seat), PlaceClient's label look
+	-- the client's marker over the held table (an invitee's: over their seat, at the table top's height), PlaceClient's
+	-- label look, AlwaysOnTop
 	MarkerText = "YOUR TABLE",
 	MarkerSeatText = "YOUR SEAT",
-	MarkerLift = Kit.Food.Place.DiscLift, -- studs over the grill (or the seat): about a seated diner's head
+	-- studs from the table top to the marker's middle: the first-sit label's lift, so its lower edge (half
+	-- MarkerHeight under it) clears the table's tallest prop, the tablet (its slab stands about D * sin(Tilt) over the
+	-- top), and its upper edge stays under the hood's lowered rim (kit.luau checks both)
+	MarkerLift = Kit.Food.Place.LabelLift,
 	MarkerWidth = Kit.Food.Place.LabelWidth,
 	MarkerHeight = Kit.Food.Place.LabelHeight,
 	-- JOIN MY TABLE: the picker (PartyClient.openJoin, from the MENU panel's JOIN chip) and the invitee's card
@@ -11054,10 +11071,13 @@ Kit.Party = {
 	GlowParts = { ScreenFabric = true, LeafFabric = true },
 	GlowLight = "CaseGlow",     -- Kit.Light's: a short, shadowless warm glow (Kit.LightColor), no new light value
 	GlowName = "BookedGlow",
-	-- the brass door plates (Build parts; north room 4 has one per doorway): every part tagged Tag with the attribute RoomAttribute naming its room's id gets the booker's name on a
+	-- the brass door plates (Build parts, in Kit.Finish.SignPlate, every sign plate's brass; north room 4 has one per
+	-- doorway): every part tagged Tag with the attribute RoomAttribute naming its room's id gets the booker's name on a
 	-- SurfaceGui on its face toward the corridor, one line in LabelFont in the signs' dark-stone lettering, Margin in
 	-- from every edge, Line high; a name too wide shrinks to MinLine, then is cut, with no ellipsis (DECISIONS
-	-- b29-plates-4, the user); none while free
+	-- b29-plates-4, the user); none while free. While booked the plate is washed by the host desk wordmark's own washer
+	-- (WashLight, WashOut in front of its face, the wordmark's pattern), so the dark name reads on lit brass in a door's
+	-- shadow; it goes with the name
 	Plate = {
 		Tag = "DalbitDoorPlate",
 		RoomAttribute = "Room",
@@ -11067,7 +11087,10 @@ Kit.Party = {
 		Line = Kit.Detail.SIGN_LINE,             -- the house plates' line height
 		MinLine = Kit.Detail.DOOR_PLATE_MIN_LINE, -- the readable minimum a long name shrinks to
 		Color = Kit.Finish.SignText[2],
-		Light = Kit.Detail.WORDMARK_LIGHT,
+		Light = Kit.Detail.WORDMARK_LIGHT, -- the SurfaceGui's LightInfluence: the name is lit as the plate is
+		WashLight = "WordmarkWash",        -- Kit.Light's: the wordmark plate's faint shadowless washer, no new value
+		WashOut = Kit.Detail.WORDMARK_WASH_D, -- studs out from the plate's face, as the wordmark's
+		WashName = "BookedWash",
 	},
 }
 do
@@ -11082,6 +11105,107 @@ do
 	table.insert(P.Rooms, { id = "West" .. w, name = "SOBAN ROOM", rect = { 0, r[1], Plan.WEST_ROOM_X, r[2] },
 		screens = "WestRoom" .. w .. "_Screens", out = { 1, 0 } })
 	P.RoomFloor = { Plan.Z_LOWER, Plan.Z_MAIN } -- plan z: a room's grill stands at or over the lower floor, under the main
+end
+
+-- The updraft (brief 30, README section 32; DECISIONS b30): the wind that carries a player back from every fall edge,
+-- the one jump-prevention measure in the building. ServerScriptService.DalbitPlayer.Updraft derives the edges from
+-- Plan and SkyGardenPlan (UpdraftRules.edges) and publishes them as ReplicatedStorage.DalbitPlayer.UpdraftConfig (a
+-- Configuration, one child per edge); the client script Updraft reads these values from its copy of Kit
+-- (ReplicatedStorage.DalbitShared.Kit) and carries its own player, and the server nets anyone the client doesn't. Distances are in an edge's
+-- terms (UpdraftRules): along it, out past its guard's centre line, up from its floor. Starting values, to confirm in
+-- Play.
+Kit.Updraft = {
+	Config = "UpdraftConfig", -- the published Configuration's name under ReplicatedStorage.DalbitPlayer, beside the
+	                          -- client script Updraft
+	-- the zones (UpdraftRules.zoneOf)
+	BodyHalf = 1,             -- the root this far past the guard's outer face before the updraft takes it: half an
+	                          -- avatar's width, so a player standing on the rail top (players climb) is left alone
+	BandSide = 4,             -- the band runs this far past each end of an opening along the edge: a diagonal jump
+	BandOut = 24,             -- the band's reach out past the guard: past any running jump from a perch by the edge
+	                          -- (a body flung further falls into the net)
+	NetDepth = 10,            -- the net's top under the edge's floor (the user: "drops more than about 10 studs below
+	                          -- an edge's floor"); the band reaches down to it, so the two meet
+	NetOut = 200,             -- the net's reach out from the edge and along it past its ends: a fling's; further out
+	                          -- is the district's open air, where a fall lands on the street
+	GustReach = 60,           -- a body in the net further than this from its set-down point is set down directly (the
+	                          -- user: "far enough out that a gust cannot reach it smoothly")
+	-- the carry (UpdraftRules.carry): out, hang, back, about 2 s in all (the user)
+	OutTime = 0.5,            -- s: the outward run braked to rest while the updraft lifts (a constant brake: a run at
+	                          -- v goes v * OutTime / 2 further, a walk's 16 about 4 and a sprint's about 5.3)
+	OutMax = 6,               -- the furthest out past the guard's line the carry takes anyone not already further (the
+	                          -- user: "about 4-6 studs past the balustrade")
+	Lift = 3,                 -- studs the updraft lifts over the entry height (the user: "lifts them a few studs")
+	Clear = 2,                -- the feet's clearance over the guard's top while carried over it, and a body's clearance
+	                          -- off the slab's edge while it rises past the floor
+	HangTime = 0.5,           -- s: the stall (the user: "stalls them for about half a second")
+	BackTime = 1,             -- s: the sweep back inward and the set-down
+	ReturnInset = 4,          -- the set-down this far inside the guard's line (the user: "about 4 studs inside the rail")
+	SetSide = 4,              -- and at least this far in from an opening's ends along the edge: clear of a glass line or
+	                          -- a corner's other guard
+	SetDrop = 0.5,            -- the carry lets go with the feet this far over the floor: the last of the set-down is a
+	                          -- short drop
+	EntrySpeedMax = 120,      -- studs/s: the most of a body's entry velocity the curve's start follows (a fling's or a
+	                          -- long fall's speed would bend it wildly)
+	-- the force (the client): a LinearVelocity on the root toward the curve's point
+	Gain = 8,                 -- 1/s: velocity toward the curve's point per stud the body is off it
+	Strength = 6,             -- the force's cap, in the body's weights: well over a walking avatar's air control, so
+	                          -- holding forward can't beat it, and finite: a force, not a wall (the user)
+	CarryBreak = 12,          -- studs: a body this far off the curve's point has been moved by something else (the
+	                          -- server's set-down, a lift, a respawn), so the carry lets it go
+	-- the net's stronger gust (the user: "carried back up by a stronger gust")
+	NetSpeed = 60,            -- studs/s: the gust's rise from the net to its hover point, which sets its rise time
+	NetHang = 0.3,            -- s: its stall, shorter: the body has fallen already
+	NetOutShare = 0.5,        -- the share of its rise in which it stands the body off the slab's edge: done while the
+	                          -- body is still well under the floor, so it rises clear of the slab
+	NetStrength = 12,         -- body weights: a falling body's speed taken out quickly
+	-- the server
+	Scan = 0.1,               -- s between the server's looks at every player (the gusts' sound and streaks, the net)
+	NetLatency = 0.5,         -- s: a round trip's allowance before the server sets down a body still in the net, and
+	                          -- past the end of its gust's carry: the server never sets down a body its client still
+	                          -- carries
+	-- the gust's sound (the user: "a rising wind gust ... 3D on the player ... once per carry"): a library sound
+	-- already in the place, the portal's gusts (Kit.Sound.Assets.Gusts), as a one-shot rising in over the lift and
+	-- fading over the set-down. An AudioPlayer in a character is the Mixer's Effects group (section 29).
+	SoundVolume = 0.8,        -- louder than the portal's own gusts (Kit.Sound.Assets.Gusts.volume): one close gust
+	SoundPitchFrom = 0.9,     -- its PlaybackSpeed from this at the start to SoundPitchTo at the hang: the gust rises
+	SoundPitchTo = 1.1,
+	SoundMode = "InverseTapered", -- Enum.DistanceAttenuationMode: as the portal's zones
+	SoundNear = 6,            -- studs: full volume within about a body's height and a step
+	SoundFar = 60,            -- studs: heard by the players nearby, as the portal's city gusts
+	-- the streaks (the user: "faint translucent white air streaks rise around the carried player"), local parts each
+	-- client makes round each carried character, none with the viewer's own REDUCE MOTION on
+	StreakRate = 24,          -- streaks a second round one body
+	StreakLife = 0.6,         -- s each lives
+	StreakSpeed = 14,         -- studs a second they rise: faster than the body, so they read as air going up past it
+	StreakLength = 3,         -- a streak's length (vertical) and width: thin lines
+	StreakWidth = 0.08,
+	StreakRadiusMin = 1.6,    -- studs from the root's axis: round the body, clear of it
+	StreakRadiusMax = 2.6,
+	StreakBelow = 3,          -- each starts this far under the root, about the feet
+	StreakTransparency = 0.75, -- at its most visible, mid-life (faint); it fades in and out from 1
+	StreakColor = Kit.Display.Led, -- the house UI's cool white
+	StreakMaterial = "SmoothPlastic", -- Enum.Material: matte, so a streak never glows
+	StreakFolder = "UpdraftStreaks", -- the local Folder in Workspace holding a client's streaks
+	-- the character attributes the server sets when a carry starts (every client plays the gust from them)
+	GustAttribute = "UpdraftGust", -- the server's time at the gust's start
+	KindAttribute = "UpdraftKind", -- Band, Net or Direct (UpdraftRules.zoneOf's kinds)
+	LiveAttribute = "Live",   -- an edge's Configuration's: true while its owner is built
+	GustRequest = "GustRequest", -- the RemoteEvent under the published Configuration by which a client that sets
+	                          -- itself down (Direct) asks the server to announce that gust
+	-- each edge's owner: the model under Workspace, by path, whose presence makes its zones live (a place without the
+	-- Sky Garden has no Sky Garden edges)
+	OwnerBuilding = "Dalbit.Building",
+	OwnerSkyGarden = "DalbitContext.SkyGarden",
+	ReduceMotion = Kit.Motion.ReduceMotion, -- the viewer's reduce motion attribute (Kit.Settings)
+}
+do
+	local U = Kit.Updraft
+	U.SoundAsset = "rbxassetid://" .. Kit.Sound.Assets.Gusts.id
+	assert(U.SoundVolume > Kit.Sound.Assets.Gusts.volume, "Kit.Updraft.SoundVolume: under the portal's own gusts")
+	-- the net gust's longest rise: from GustReach away at NetSpeed
+	U.NetRiseMax = U.GustReach / U.NetSpeed
+	-- the server sets down a body still in the net once the client's gust would have lifted it out, plus a round trip
+	U.NetGrace = U.NetRiseMax + U.NetLatency
 end
 
 return Kit

@@ -1162,6 +1162,15 @@ test("Kit.Party: five private rooms (the north four and the soban room), the glo
 	truthy(P.DeskReach > 0 and P.Window > 0 and P.MinGroup >= 2, "the group's values")
 	truthy(P.LeadRise > 0 and P.LeadRise < Plan.Z_MAIN - Plan.Z_LOWER, "LeadRise is under a storey")
 	truthy(P.TableKey ~= "E", "TABLE FOR N keeps off the DESK prompt's default key")
+	-- the marker over the table top: its lower edge over the tablet's slab, its upper edge under the lowered hood
+	local tab = Kit.Food.Models.Tablet
+	local tabletH = tab.Foot.T + tab.D * math.sin(math.rad(tab.Tilt))
+	truthy(P.MarkerLift - P.MarkerHeight / 2 > tabletH, "the marker clears the tablet")
+	truthy(P.MarkerLift + P.MarkerHeight / 2 < Plan.HOOD_Z[1] - Kit.Detail.HOOD_DROP - (Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T),
+		"the marker stays under the lowered hood")
+	truthy(Kit.Light[P.Plate.WashLight] ~= nil and Kit.Light[P.Plate.WashLight].Shadows == false,
+		"the plate's washer is a Kit.Light fixture with no shadow")
+	truthy(P.Plate.WashOut > 0, "the washer stands out from the plate")
 	for _, text in { P.TableFormat, P.DeskAction, P.MarkerText, P.MarkerSeatText, P.JoinTitle, P.CancelText,
 		P.NoPlayersText, P.InviteFormat, P.InviteTable, P.JoinText, P.NotNowText, P.DeskTitle, P.FreeText, P.BookedText,
 		P.BookText, P.ReleaseText } do
