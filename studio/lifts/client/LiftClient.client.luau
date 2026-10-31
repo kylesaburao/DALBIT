@@ -14,10 +14,10 @@
 -- the Korean and English names of that floor (the destination's during a ride) on one line below.
 -- HUD. While the player's attribute PlayerAttribute names a car: a panel at the screen's edge Kit.Lifts.Hud.Side
 -- names, in the house UI kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display): black glass with a faint LED edge;
--- the title, the current floor in the dot font and the dot-drawn arrow, which marches in the car's direction while it
+-- the title, the current floor and the dot-drawn arrow, which marches in the car's direction while it
 -- rides and stands still otherwise (ReplicatedStorage.DalbitLifts.LiftGui.arrowAt, on the shared clock); a button per
--- floor (highest first, in FloorColumns columns filled row by row: its number in the dot font, its Korean name over
--- its English one in the label font), and door open and door close (Kit.Display's DoorOpen and DoorClose symbols, in
+-- floor (highest first, in FloorColumns columns filled row by row: its number, its Korean name over
+-- its English one), every text in Kit.Display's LabelFont, and door open and door close (Kit.Display's DoorOpen and DoorClose symbols, in
 -- the arrow's dots). Every button is flush black glass with a ring;
 -- a floor that is one of the car's calls is lit (its ring RingLit, its labels full Led), the rest at rest (the ring
 -- Ring, the labels LedDim). The title and the door row span the panel. The buttons fire LiftRequest (car, "Floor",
@@ -204,8 +204,7 @@ local function kit(name: string): any
 	return look:GetAttribute(name)
 end
 local LED, LED_DIM = kit("Led"), kit("LedDim")
-local DOTS = Font.new(kit("Font"), Enum.FontWeight[kit("FontWeight")]) -- digits
-local WORDS = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- the floors' names
+local WORDS = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- every text: the house's one face
 local RING_WIDTH = kit("RingWidth")
 local HUD = setmetatable({}, { -- Kit.Lifts.Hud's values, read from Config by name, for LiftGui
 	__index = function(_, name)
@@ -295,7 +294,7 @@ title.LayoutOrder = 0
 title.BackgroundTransparency = 1
 title.Parent = panel
 local split = cfg("TitleSplit")
-local titleFloor = text(title, "Floor", DOTS, 0, split, 0, 1)
+local titleFloor = text(title, "Floor", WORDS, 0, split, 0, 1)
 
 -- A frame named `name` in `parent`, filling it, of a dot symbol's lit dots (LiftGui.dots: rows, columns, lit), each
 -- a Led square at `transparency`; flipped top to bottom when `flip`.
@@ -376,7 +375,7 @@ for i, key in FLOORS do
 	local b, r = button("Floor_" .. key, slot, 1, 0)
 	local ko, en = names(key)
 	local labels = {
-		text(b, "Number", DOTS, 0, share, 0, 1),
+		text(b, "Number", WORDS, 0, share, 0, 1),
 		text(b, "Ko", WORDS, share, 1 - share, 0, 1 / 2),
 		text(b, "En", WORDS, share, 1 - share, 1 / 2, 1 / 2),
 	}
