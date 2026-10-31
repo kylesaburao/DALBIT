@@ -78,3 +78,6 @@ against them in its offline tests.
    on a bare wall or SKIRTING_D + CASING_PROUD where panelling and skirting cover the wall's
    foot (as 151). Any wall covering on 181's west face needs a cut of the door span plus
    CASING_W either side, as Architecture does for 151's panelling.
+   Call panel (builder3): Landings["181"] also takes `side` (-1 or +1, the side of the door
+   the call panel stands on, away from the core's corner; 151 uses -1, south) and `clad`
+   (the wall covering's depth under the panel: 0 if bare, PANELLING_D on slats).
