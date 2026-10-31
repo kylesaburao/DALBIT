@@ -40,6 +40,11 @@ against them in its offline tests.
 9. Card granted: ServerStorage.DalbitCeleb.CardGranted, a BindableEvent fired on the server
    with (player, starId) once per player and star per session, when the autograph card is
    given. 6b2 keeps the session's cards as the player attribute Card_<starId> (true) and
-   holds the card model through the held-item attributes (HeldKind "Card"). To restore from
-   the album on join, 6c calls Celeb.grant(player, starId, { restore = true }) (sets the
-   attribute without firing CardGranted).
+   holds the card model through the held-item attributes (HeldKind "Card").
+   Celeb.grant(player, starId, { restore = true }) sets Card_<starId> without firing
+   CardGranted. Rejoining restores cards to 6c's album only (6c-design 29), so 6c doesn't
+   call it on join.
+10. Holding a card: Celeb.hold(player, starId) puts that star's card in the player's hand
+   (the "Held" model, HeldKind "Card", HeldItem the star id) and Celeb.hold(player, nil)
+   puts it away. It holds any star id in Kit.Celeb.Stars; it fires nothing and changes no
+   Card_ attribute, so 6c's album HOLD calls it for a saved card.
