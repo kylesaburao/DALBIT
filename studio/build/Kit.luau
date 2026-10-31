@@ -5241,6 +5241,11 @@ Kit.ClubLife = {
 	                            -- (set below) is from these. In the event every peak has one
 	MomentShare = { 0.5, 1 },   -- the share of the dancing crowd in a moment, drawn per moment: at least half joins
 	MomentBeats = 8,            -- the track's beats a moment lasts: two bars of 4/4
+	-- each dancer's lag behind the beat in a moment, and a hype DJ's on a drop's Jump (ClubDance.lag; the user: "not
+	-- everyone is literally perfect timing ... but they generally are accurate to the song"): never early, lognormal
+	-- seconds after the beat, its median `median`, log-sigma `spread`, clamped at `cap`. 5% to 95% falls at about 28
+	-- to 89 ms, with a thin tail to 180 ms
+	MomentLag = { median = 0.05, spread = 0.35, cap = 0.18 },
 	-- Jumpstyle pairs: two dancers on neighbouring spots turn to face each other where they stand and dance PairMove and
 	-- PairPartner from the same start for PairBeats, then turn back. PairGap and PairRange are set below
 	PairMove = "Jumpstyle",
@@ -5317,9 +5322,8 @@ Kit.ClubLife = {
 		BeatDecay = 0.12,     -- seconds the Beat pulse takes to fade: a crisp pulse
 		SpectrumTopHz = 24000, -- the top of AudioAnalyzer:GetSpectrum()'s evenly spaced bins (half its 48 kHz sample rate)
 		-- the dance HUD (DanceHud), in ECLIPSE's own look (docs/detail-notes/6e-hud-design.md)
-		SliderMin = 0.5,      -- the speed slider's range and step (the user's 0.5x to 2x)
-		SliderMax = 2,
-		SliderStep = 0.1,
+		SliderMin = 0.5,      -- the speed slider's range (the user's 0.5x to 2x): smooth outside ECLIPSE; in ECLIPSE it
+		SliderMax = 2,        -- steps through Kit.ClubLife.SliderSteps for a move with a beat
 		SliderDefault = 1,
 		ShakeSliderMin = 0,   -- the shake slider's floor (the user's 0x to 2x): 0 turns the shake off
 		ShakeSliderMax = 2,   -- its top: twice the tuned shake, for players who want more
@@ -5535,7 +5539,7 @@ assert(Kit.Sound.Playlists[Kit.ClubLife.SoundZone], "Kit.ClubLife.SoundZone: not
 -- runs one loop in HardCycle[name] of the track's beats (DanceTempo.rate): its own beats (DanceBeats; whole-beat, one
 -- authored beat a track beat) or half of them (double time) for the footwork and pumps that read well fast. The slow,
 -- arm, showy and airborne moves and the DJs' own animations keep their own beats, so they never go frantic, and a
--- player's slider offers them half time and their cycle but no double time (DanceTempo.scales). A cycle is
+-- player's slider offers them no double time (SliderSteps, DoubleStep). A cycle is
 -- whole beats (no half-beat cycle) and, from BarBeats up, whole bars; studio/club/tests/dance.luau checks every entry
 -- against DanceBeats (beats or beats / 2), which Kit cannot read
 Kit.ClubLife.HardCycle = {
@@ -5550,6 +5554,17 @@ Kit.ClubLife.HardCycle = {
 -- play it unfolded, so every track up to sqrt 2 times the authored 120 BPM (about 170) keeps its double time; the
 -- club's hard tracks top out at 151 BPM, 2.52x
 Kit.ClubLife.MaxRate = 2 * Kit.ClubLife.TempoFold[2]
+-- a player's speed slider in ECLIPSE (DanceTempo.scales, the user's pick): it steps through these on-beat multiples of
+-- the move's own beats at the track's tempo (DanceTempo.speed), on club tracks and hyped alike, each kept within
+-- MaxRate and where its loop's start lands back on the track's beat grid within the slowest step's loop (half time:
+-- two of the move's cycles), after whole beats and, from BarBeats up, whole bars. 0.5 is half time and 1 the move's
+-- own beats; at 1.5 three loops take two cycles, so the loop's start realigns with the beat every 2 cycles: within a
+-- bar for cycles up to BarBeats / 2 beats, in two bars for a 4-beat move; 2 is DoubleStep's. Ascending, within the slider's SliderMin..SliderMax (each step is a notch at its value)
+Kit.ClubLife.SliderSteps = { 0.5, 1, 1.5, 2 }
+-- the step only a double-time move (HardCycle under its own beats) is offered: its HardCycle (half its beats, so twice
+-- its own beats' rate; studio/club/tests/dance.luau checks), and so its default notch while hyped, where the crowd
+-- dances it. A move on its own beats never goes frantic for a player either
+Kit.ClubLife.DoubleStep = 2
 -- the phase lock (DanceTempo.correct): every LockTick a hyped dancer's speed is its rate times 1 + LockGain * the
 -- loop's error over its length (wrapped to half a loop), the nudge held within LockClamp, so drift is pulled back
 -- without a TimePosition jump. LockGain 1 halves an error in about 0.7 loop lengths of authored time; LockClamp keeps
@@ -5585,6 +5600,13 @@ do
 	end
 	table.sort(joined)
 	assert(CL.MaxRate > 1, "Kit.ClubLife.MaxRate: under the authored rate")
+	for i, step in CL.SliderSteps do
+		assert(step >= CL.Client.SliderMin and step <= CL.Client.SliderMax, "Kit.ClubLife.SliderSteps: off the slider")
+		assert(i == 1 or step > CL.SliderSteps[i - 1], "Kit.ClubLife.SliderSteps: not ascending")
+	end
+	assert(table.find(CL.SliderSteps, 1), "Kit.ClubLife.SliderSteps: no 1 (the move's own beats, the default notch)")
+	assert(table.find(CL.SliderSteps, CL.DoubleStep), "Kit.ClubLife.DoubleStep: not a SliderSteps step")
+	CL.Client.SliderSteps = table.concat(CL.SliderSteps, ",")
 	assert(CL.LockGain > 0 and CL.LockClamp > 0 and CL.LockClamp < 1, "Kit.ClubLife.LockGain or LockClamp: out of range")
 	assert(CL.BounceAttack > 0 and CL.BounceAttack < 1, "Kit.ClubLife.BounceAttack: not a share of a beat")
 	for _, name in CL.BounceSkip do
@@ -5594,7 +5616,7 @@ do
 	-- for the clients' DanceTempo and DanceBounce (attributes hold no tables: HardCycle as name=beats, BounceSkip
 	-- comma-joined)
 	CL.Client.HardCycle = table.concat(joined, ",")
-	for _, key in { "MaxRate", "LockGain", "LockClamp", "LockTick", "LockTolerance", "BounceDepth", "BounceAttack",
+	for _, key in { "MaxRate", "DoubleStep", "LockGain", "LockClamp", "LockTick", "LockTolerance", "BounceDepth", "BounceAttack",
 		"BounceDecay", "BounceScan", "CrowdFolder" } do
 		CL.Client[key] = CL[key]
 	end

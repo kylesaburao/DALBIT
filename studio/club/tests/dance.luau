@@ -49,8 +49,8 @@ end
 
 local now = 0
 local CL = Kit.ClubLife
--- DanceTempo over beats, a fold and hyped cycles (Kit's shape); MaxRate and the lock's and bounce's values Kit's unless
--- given in `over`
+-- DanceTempo over beats, a fold and hyped cycles (Kit's shape); MaxRate, the slider's steps and the lock's and
+-- bounce's values Kit's unless given in `over`
 local function useTempo(beats, fold, cycles, over: { [string]: any }?)
 	local d = {
 		beats = beats,
@@ -61,6 +61,8 @@ local function useTempo(beats, fold, cycles, over: { [string]: any }?)
 		cycles = cycles,
 		maxRate = CL.MaxRate,
 		bar = CL.BarBeats,
+		steps = CL.SliderSteps,
+		double = CL.DoubleStep,
 		gain = CL.LockGain,
 		clamp = CL.LockClamp,
 		tolerance = CL.LockTolerance,
@@ -117,7 +119,8 @@ test("rate: a normal night's speed; hyped, the loop in its cycle's beats, double
 	near(DanceTempo.rate("Hit", 150, true), 1.25, "hyped, whole beat")
 	near(DanceTempo.rate("Fast", 150, true), 2.5, "hyped, double time")
 	eq(DanceTempo.cycle("Fast", 150, true), 1, "Fast's cycle")
-	near(DanceTempo.rate("Fast", 150, true, 1 / 2), 1.25, "a player's half time")
+	near(DanceTempo.rate("Fast", 150, true, 1 / 2), 0.625, "a player's half time: of its own beats at the tempo")
+	near(DanceTempo.rate("Fast", 150, false, 2), 2.5, "a player's 2x: its own beats doubled, hyped or not")
 	near(DanceTempo.rate("Hit", nil, true), 1, "no tempo")
 	useTempo(HIT, FOLD, CYCLES, { maxRate = 2.4 })
 	eq(DanceTempo.cycle("Fast", 150, true), 2, "past MaxRate the cycle doubles")
@@ -140,7 +143,7 @@ test("no dance (a name DanceBeats lacks, the lounge's Drink): rate 1, no positio
 		eq(t.set, 0, "never set: it stays at 1")
 	end
 	near(DanceTempo.dip("Drink", 150, 10, 0), 0, "bounce")
-	near(DanceTempo.scale("Drink", 150, 2), 1, "the slider's multiple")
+	near(DanceTempo.scale("Drink", 150, 2, true), 1, "the slider's step")
 end)
 
 test("position on a normal night: the hit on the track's beat grid, hand-worked", function()
@@ -378,47 +381,122 @@ test("the lock: 10 simulated minutes at each track's BPM, every loop's error und
 	print(string.format("      the lock's worst settled error: %.4f s (LockTolerance %.3f)", worst, CL.LockTolerance))
 end)
 
-test("the slider's beat cycles: its middle is the HardCycle, half time where whole, double time for double-time moves only", function()
+-- the track beats until a loop of `loop` beats starts back on the grid: the fewest loops making whole beats, up to the
+-- slowest step's loop
+local function realign(loop: number, within: number): number?
+	local n = 1
+	while n * loop <= within + CLOSE_BEAT do
+		if whole(n * loop) then
+			return math.round(n * loop)
+		end
+		n += 1
+	end
+	return nil
+end
+
+test("the slider's steps at each track's BPM: every move more than two, on the beat, within MaxRate, 2x for double time only", function()
 	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
-	local hardstyle = CL.Tempo.EclipseHardstyle
-	-- a slow move keeps its own beats: half time and its cycle, never double time (it would be whole and within MaxRate)
-	local s = DanceTempo.scales("Liquid", hardstyle)
-	eq(table.concat(s, ","), "0.5,1", "Liquid's multiples")
-	truthy(DanceTempo.rate("Liquid", hardstyle, true, 2) <= CL.MaxRate, "Liquid's double time is within MaxRate")
-	eq(DanceTempo.scale("Liquid", hardstyle, 1), 1, "the middle")
-	eq(DanceTempo.scale("Liquid", hardstyle, CL.Client.SliderMin), 0.5, "the bottom")
-	eq(DanceTempo.scale("Liquid", hardstyle, CL.Client.SliderMax), 1, "the top: its cycle")
-	eq(DanceTempo.scale("Liquid", hardstyle, 0.6), 0.5, "0.6 snaps to half time")
-	eq(DanceTempo.scale("Liquid", hardstyle, math.sqrt(0.5)), 1, "the tie between 0.5 and 1, the larger")
-	-- a double-time move: double again would be a half-beat cycle past MaxRate, so its top is its cycle
-	eq(table.concat(DanceTempo.scales("Hakken", hardstyle), ","), "0.5,1", "Hakken's multiples")
-	eq(DanceTempo.scale("Hakken", hardstyle, CL.Client.SliderMax), 1, "Hakken's top")
+	local slowest = CL.SliderSteps[1]
 	for key, bpm in CL.Tempo do
-		for name, beat in DanceBeats do
-			local own = CL.HardCycle[name] >= beat.beats
-			for _, m in DanceTempo.scales(name, bpm) do
-				truthy(DanceTempo.rate(name, bpm, true, m) <= CL.MaxRate, name .. " x" .. m .. " at " .. key)
-				truthy(whole(beatsOf(name, bpm, true, m)), name .. " x" .. m .. " at " .. key .. ": not whole beats")
-				truthy(not own or m <= 1, name .. " x" .. m .. " at " .. key .. ": faster than its own beats")
+		eq(table.concat(DanceTempo.scales("BerlinSway", bpm), ","), "0.5,1,1.5", "BerlinSway at " .. key)
+		eq(table.concat(DanceTempo.scales("Hakken", bpm), ","), "0.5,1,1.5,2", "Hakken at " .. key)
+		for _, name in CL.Dances do
+			local b = DanceBeats[name]
+			local double = CL.HardCycle[name] < b.beats
+			local steps = DanceTempo.scales(name, bpm)
+			local what = name .. " at " .. key
+			truthy(#steps > 2, what .. ": " .. table.concat(steps, ",") .. ", two steps or fewer")
+			truthy(table.find(steps, 1), what .. ": no 1x")
+			eq(table.find(steps, CL.DoubleStep) ~= nil, double, what .. ": 2x offered to a double-time move only")
+			local cycle = beatsOf(name, bpm, false, 1)
+			for _, m in steps do
+				truthy(DanceTempo.rate(name, bpm, true, m) <= CL.MaxRate, what .. " x" .. m .. ": over MaxRate")
+				local span = realign(beatsOf(name, bpm, true, m), cycle / slowest)
+				truthy(span, what .. " x" .. m .. ": its loop never lands back on the beat")
+				truthy((span :: number) < CL.BarBeats or (span :: number) % CL.BarBeats == 0,
+					what .. " x" .. m .. ": lands back on the beat after " .. tostring(span) .. " beats, not whole bars")
+			end
+			if double then
+				near(DanceTempo.rate(name, bpm, false, CL.DoubleStep), DanceTempo.rate(name, bpm, true),
+					what .. ": DoubleStep is its HardCycle")
 			end
 		end
 	end
+	-- 1.5 on a 4-beat loop: three loops in 8 beats, two bars; on a 2-beat loop, three in 4 beats, a bar
+	near(realign(beatsOf("BerlinSway", 120, false, 1.5), 8) :: number, 8, "BerlinSway at 1.5 realigns in two bars")
+	near(realign(beatsOf("Hakken", 120, false, 1.5), 4) :: number, 4, "Hakken at 1.5 realigns in a bar")
 end)
 
-test("double time on the slider: a double-time move offers half, its cycle and double; the same loop on its own beats no double", function()
-	-- Slow and Quick, the same 2 s loop of 4 beats: Slow on its own beats, Quick in double time (2 beats); at 120 BPM
-	-- Quick's double time is one beat at a rate of 4, within a MaxRate of 4
+test("the slider's step: the nearest (the larger on a tie); untouched, the HardCycle step for double time while hyped", function()
+	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
+	local hardstyle = CL.Tempo.EclipseHardstyle
+	eq(DanceTempo.scale("BerlinSway", hardstyle, CL.Client.SliderMin, true), 0.5, "the bottom")
+	eq(DanceTempo.scale("BerlinSway", hardstyle, CL.Client.SliderMax, true), 1.5, "a slow move's top: 1.5x")
+	eq(DanceTempo.scale("Hakken", hardstyle, CL.Client.SliderMax, true), 2, "a double-time move's top: 2x")
+	eq(DanceTempo.scale("BerlinSway", hardstyle, 0.73, false), 0.5, "0.73: half time")
+	eq(DanceTempo.scale("BerlinSway", hardstyle, 0.75, false), 1, "the tie between 0.5 and 1, the larger")
+	eq(DanceTempo.scale("Hakken", hardstyle, 1.3, false), 1.5, "1.3: 1.5x")
+	eq(DanceTempo.scale("Hakken", hardstyle, nil, true), CL.DoubleStep, "Hakken untouched while hyped: its HardCycle")
+	eq(DanceTempo.scale("Hakken", hardstyle, nil, false), 1, "Hakken untouched on a club track: 1x")
+	eq(DanceTempo.scale("BerlinSway", hardstyle, nil, true), 1, "a slow move untouched while hyped: 1x")
+	eq(table.concat(DanceTempo.scales("Hakken", nil), ","), "1", "no tempo: 1x alone")
+end)
+
+test("the slider's steps, hand-worked: a 3-beat loop drops half time, and 2x past MaxRate is dropped", function()
+	-- Three: a 1.5 s loop of 3 beats (120 BPM). Half time is 6 beats, not whole bars; at 1.5x it is 2 beats, on the beat
+	-- every loop. Quick: double time; at 120 BPM its 2x is a rate of 2, dropped under a MaxRate of 1.8
 	local beats = {
-		Slow = { period = 2, beats = 4, phase = 0, airborne = false },
-		Quick = { period = 2, beats = 4, phase = 0, airborne = false },
+		Three = { period = 1.5, beats = 3, phase = 0, airborne = false },
+		Quick = { period = 1, beats = 2, phase = 0, airborne = false },
+		Slow = { period = 1, beats = 2, phase = 0, airborne = false },
 	}
-	useTempo(beats, FOLD, { Slow = 4, Quick = 2 }, { maxRate = 4 })
-	eq(table.concat(DanceTempo.scales("Quick", 120), ","), "0.5,1,2", "Quick's multiples")
-	eq(DanceTempo.scale("Quick", 120, 2), 2, "Quick's top: double time")
-	eq(table.concat(DanceTempo.scales("Slow", 120), ","), "0.5,1", "Slow's multiples")
-	eq(DanceTempo.scale("Slow", 120, 2), 1, "Slow's top: its cycle")
-	useTempo(beats, FOLD, { Slow = 4, Quick = 2 }, { maxRate = 3 })
-	eq(table.concat(DanceTempo.scales("Quick", 120), ","), "0.5,1", "Quick's double time past MaxRate: dropped")
+	useTempo(beats, FOLD, { Three = 3, Quick = 1, Slow = 2 })
+	eq(table.concat(DanceTempo.scales("Three", 120), ","), "1,1.5", "Three's steps")
+	eq(table.concat(DanceTempo.scales("Quick", 120), ","), "0.5,1,1.5,2", "Quick's steps")
+	eq(table.concat(DanceTempo.scales("Slow", 120), ","), "0.5,1,1.5", "Slow's steps: the same loop on its own beats")
+	useTempo(beats, FOLD, { Three = 3, Quick = 1, Slow = 2 }, { maxRate = 1.8 })
+	eq(table.concat(DanceTempo.scales("Quick", 120), ","), "0.5,1,1.5", "Quick's 2x past MaxRate: dropped")
+	eq(DanceTempo.scale("Quick", 120, nil, true), 1, "untouched with 2x dropped: 1x")
+end)
+
+test("the lock at 1.5x: 10 simulated minutes on each hard track, every loop's error under LockTolerance once settled", function()
+	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
+	local MINUTES = 10
+	local SETTLE = 20 -- seconds a start a quarter loop off takes to pull in at LockClamp, with room
+	local DRIFT = 0.005 -- the track's own playback off its set speed by half a percent (frame stepping, replication)
+	local JITTER = 1 / 60 -- a lock tick late by up to a frame
+	local STEP = 1.5
+	math.randomseed(11)
+	local worst = 0
+	for _, key in Kit.Sound.Party[CL.SoundZone] do
+		local bpm = CL.Tempo[key]
+		local downbeat = DanceTempo.downbeat(CL.Cues[key])
+		for _, name in CL.Dances do
+			local b = DanceBeats[name]
+			local t = 30
+			local rate = DanceTempo.rate(name, bpm, true, STEP)
+			local track = { Speed = rate, Looped = true }
+			track.TimePosition = ((DanceTempo.position(name, bpm, t, downbeat, true, STEP) :: number) + b.period / 4)
+				% b.period
+			function track:AdjustSpeed(v)
+				self.Speed = v
+			end
+			local stop = t + MINUTES * 60
+			while t < stop do
+				local dt = CL.LockTick + math.random() * JITTER
+				t += dt
+				track.TimePosition = (track.TimePosition + dt * track.Speed * (1 + DRIFT)) % b.period
+				DanceTempo.steer(track, name, bpm, t, downbeat, true, STEP)
+				if t > 30 + SETTLE then
+					local target = DanceTempo.position(name, bpm, t, downbeat, true, STEP) :: number
+					local err = math.abs((target - track.TimePosition + b.period / 2) % b.period - b.period / 2) / rate
+					worst = math.max(worst, err)
+					truthy(err < CL.LockTolerance, string.format("%s at %s: %.4f s off at %.1f s", name, key, err, t))
+				end
+			end
+		end
+	end
+	print(string.format("      the lock's worst settled error at 1.5x: %.4f s (LockTolerance %.3f)", worst, CL.LockTolerance))
 end)
 
 test("the bounce: deepest on the beat, easing in before and out after, zero for an airborne move or a deck loop", function()
@@ -461,6 +539,26 @@ local rng = {
 		return math.random(a, b)
 	end,
 }
+
+-- Roblox's Random.new(seed) for ClubDance.lag: an xorshift32 over the seed, stepped a few times so near seeds part
+local XOR_MIX, WARM = 0x9E3779B9, 8 -- the golden ratio's bits, so a seed of 0 is no stuck state; steps before use
+local function newRandom(seed: number)
+	local x = bit32.bxor(seed, XOR_MIX)
+	local function step(): number
+		x = bit32.bxor(x, bit32.lshift(x, 13))
+		x = bit32.bxor(x, bit32.rshift(x, 17))
+		x = bit32.bxor(x, bit32.lshift(x, 5))
+		return x
+	end
+	for _ = 1, WARM do
+		step()
+	end
+	return {
+		NextNumber = function(): number
+			return step() / 2 ^ 32
+		end,
+	}
+end
 
 -- a controller over fakes: w.key and w.seconds are the music, w.event the event mode, w.now the clock; every npc
 -- stands at its x, z
@@ -510,13 +608,14 @@ local function world()
 				w.sticksOn -= 1
 			end
 		end,
+		random = newRandom,
 	})
 	return w
 end
 
 -- an npc with every move loaded (the pair's partner too, once asked for), at x on a line
 local function npc(x: number, extra: { [string]: any }?)
-	local n = { x = x, z = 0, rot = "dj", model = { Parent = true }, dances = {} }
+	local n = { name = "Dancer" .. x, x = x, z = 0, rot = "dj", model = { Parent = true }, dances = {} }
 	for _, name in CL.Dances do
 		n.dances[name] = {
 			name = name,
@@ -690,6 +789,55 @@ local function inMoment(list)
 	end
 	return out
 end
+
+test("the moment lag: 10,000 draws never early, never over the cap, the median and 5-95% band as MomentLag says", function()
+	local L = CL.MomentLag
+	local DRAWS = 10000
+	local MEDIAN_CLOSE = 0.002 -- seconds: the sample median of 10,000 lognormal draws is well within 2 ms of the true one
+	local BAND = { 0.028, 0.09 } -- MomentLag's comment: about 28 to 89 ms is its 5% to 95%
+	local BAND_SHARE, BAND_CLOSE = 0.9, 0.02 -- about 90% in the band, give or take 2%
+	local draws, inBand = {}, 0
+	for i = 1, DRAWS do
+		local lag = ClubDance.lag(CL, HARD_KEY, i * 0.5, "Dancer" .. i, newRandom)
+		truthy(lag >= 0, "early: " .. lag)
+		truthy(lag <= L.cap, "over the cap: " .. lag)
+		table.insert(draws, lag)
+		if lag >= BAND[1] and lag <= BAND[2] then
+			inBand += 1
+		end
+	end
+	table.sort(draws)
+	local median = (draws[DRAWS / 2] + draws[DRAWS / 2 + 1]) / 2
+	truthy(math.abs(median - L.median) < MEDIAN_CLOSE, string.format("median %.4f s", median))
+	truthy(math.abs(inBand / DRAWS - BAND_SHARE) < BAND_CLOSE, string.format("%.3f in the band", inBand / DRAWS))
+	print(string.format("      median %.4f s, %.1f%% in 28-90 ms, the longest %.4f s", median, 100 * inBand / DRAWS,
+		draws[DRAWS]))
+	eq(ClubDance.lag(CL, HARD_KEY, 12.5, "Dancer1", newRandom), ClubDance.lag(CL, HARD_KEY, 12.5, "Dancer1", newRandom),
+		"the same drop and dancer: the same lag")
+	truthy(ClubDance.lag(CL, HARD_KEY, 12.5, "Dancer1", newRandom) ~= ClubDance.lag(CL, HARD_KEY, 12.5, "Dancer2",
+		newRandom), "another dancer: another lag")
+end)
+
+test("a moment's dancers start their own lag behind the beat, and the lock holds them there", function()
+	local w = world()
+	w.event = true
+	w.key = HARD_KEY
+	local list = floor(w, 8)
+	w.crowd:cue({ track = w.key, kind = "drop", time = w.seconds, peak = true })
+	local name = CL.Moment.Hard
+	local downbeat = DanceTempo.downbeat(CL.Cues[w.key])
+	local bpm = BPM[w.key]
+	local dancers = inMoment(list)
+	truthy(#dancers > 0, "no moment")
+	for _, d in dancers do
+		local lag = ClubDance.lag(CL, w.key, w.seconds, d.name, newRandom)
+		local t = d.dances[name]
+		near(t.TimePosition, DanceTempo.position(name, bpm, w.seconds - lag, downbeat, true) :: number,
+			d.name .. ": its lag behind the beat")
+		w.crowd:lock()
+		near(t.speed, DanceTempo.rate(name, bpm, true), d.name .. ": on its lagged grid, no nudge")
+	end
+end)
 
 test("a moment takes a share in MomentShare of the free dancers, and every peak has one in the event", function()
 	local N, TRIALS = 12, 200

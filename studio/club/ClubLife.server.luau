@@ -1012,15 +1012,31 @@ local function dropLoop()
 	end
 end
 
--- a hype DJ plays its drop move on each drop
+-- a hype DJ plays its drop move on each drop, from the drop's beat plus its own lag (ClubDance.lag, as a moment's
+-- dancers): still to come, it waits for it; passed, it starts that far into the move
 dropSignal.Event:Connect(function(cue)
 	if type(cue) ~= "table" or cue.kind ~= "drop" then
 		return
 	end
+	local _, seconds = music()
+	local function play(d, into: number?)
+		if d.role == HYPE and not d.moving and d.dropTrack then
+			local rate = djRate(B.DropMove)
+			d.dropTrack:Play(C.Fade)
+			d.dropTrack:AdjustSpeed(rate)
+			if into then
+				d.dropTrack.TimePosition = into * rate
+			end
+		end
+	end
 	for _, d in djs do
 		if d.role == HYPE and not d.moving and d.dropTrack then
-			d.dropTrack:Play(C.Fade)
-			d.dropTrack:AdjustSpeed(djRate(B.DropMove))
+			local late = seconds and seconds - (cue.time + ClubDance.lag(C, cue.track, cue.time, d.name))
+			if late and late < 0 then
+				task.delay(-late, play, d, nil)
+			else
+				play(d, late)
+			end
 		end
 	end
 end)
