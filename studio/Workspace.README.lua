@@ -2650,10 +2650,11 @@ Cars            Built at server start into Workspace.DalbitLifts, outside
                 structural. The operating panel mirrors the HUD (the HUD
                 works the lift): a black glass plate in a brass bezel
                 beside the door, a round button per floor (its key
-                engraved, the highest at the top) over door open and
-                door close; a floor's ring lights while the car has that
-                call, open and close while the doors open and close
-                (DECISIONS 5o-34).
+                engraved) in a grid (CarPanel.columns to a row), the
+                highest first, row by row from the left, over door open
+                and door close; a floor's ring lights while the car has
+                that call, open and close while the doors open and
+                close (DECISIONS 5o-34, 5o-37).
 Landings        On every floor whose lobby is built: a call panel per bank
                 (black glass in a brass bezel, an engraved up button over
                 a down one, none up on the top floor or down on the

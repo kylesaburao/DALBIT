@@ -19,8 +19,9 @@
 --   CarPanel       the operating panel on the front wall's inner face beside the door, centred on the jamb beside the
 --                  door's upper (y) edge, clear of the leaves' path (they slide inside the front wall): a black glass
 --                  faceplate (Finish.LiftButtonPlate) in its brass bezel (CarPanelBezel, Kit.trimFrame, 4 members),
---                  a button per live floor marked with its key, highest at the top, over the door open and door close
---                  pair (Kit.Display's DoorOpen on the rider's left, DoorClose on the right); each button a ButtonRing
+--                  a button per live floor marked with its key in a grid of CarPanel.columns, the highest floor first,
+--                  filled row by row from the rider's left (a part row at the bottom, from the left), over the door
+--                  row (Kit.Display's DoorOpen in the first column, DoorClose in the last); each button a ButtonRing
 --                  and a Button cap (below). Decorative: the HUD works the lift. Lifts lights a floor's ring while that
 --                  floor is one of the car's calls, the open ring while the doors open and the close ring while they
 --                  close
@@ -265,22 +266,30 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 	Kit.trimRun(m, "Handrail", {
 		{ s.frontIn, s.yIn0 + c, zr }, { xb, s.yIn0 + c, zr }, { xb, s.yIn1 - c, zr }, { s.frontIn, s.yIn1 - c, zr },
 	}, { 0, 0, 1 }, L.RailW, L.RailW, brass)
-	-- the operating panel on the front wall's inner face, centred on the jamb beside the door's upper (y) edge: a
-	-- column of floor buttons, highest at the top, over the door pair, a pitch apart either side of the column. A rider
-	-- faces the front wall, toward -s.out, so their right hand is +s.out along y
+	-- the operating panel on the front wall's inner face, centred on the jamb beside the door's upper (y) edge: the
+	-- floor buttons in a grid of CarPanel.columns a pitch apart, the highest first, row by row from the rider's left,
+	-- over the door row (open in the first column, close in the last). A rider faces the front wall, toward -s.out, so
+	-- their right hand is +s.out along y
 	local cp, pitch = L.CarPanel, L.Button.pitch
-	local w, h = pitch + 2 * cp.pad, #floors * pitch + 2 * cp.pad
+	local cols = cp.columns
+	local rows = math.ceil(#floors / cols) -- floor rows; the door row is one more
+	local w, h = (cols - 1) * pitch + 2 * cp.pad, rows * pitch + 2 * cp.pad
 	local py = (door.a1 + s.yIn1) / 2
 	local pz = z + cp.z
 	local _, front = faceplate(m, "CarPanel", s.frontIn, s.out, py, pz, w, h, cp.t)
 	local top = pz + h / 2 - cp.pad
+	-- column c's centre along y (c from 0, the rider's left)
+	local function column(c: number): number
+		return py + s.out * (c - (cols - 1) / 2) * pitch
+	end
 	local buttons = { floors = {} }
 	for k, key in floors do
-		buttons.floors[key] = button(m, front, s.out, py, top - (#floors - k) * pitch, key, DIGITS)
+		local slot = #floors - k -- from 0, the highest floor first (floors is lowest first)
+		buttons.floors[key] = button(m, front, s.out, column(slot % cols), top - (slot // cols) * pitch, key, DIGITS)
 	end
-	local zDoors = top - #floors * pitch
-	buttons.open = button(m, front, s.out, py - s.out * pitch / 2, zDoors, DOOR_OPEN)
-	buttons.close = button(m, front, s.out, py + s.out * pitch / 2, zDoors, DOOR_CLOSE)
+	local zDoors = top - rows * pitch
+	buttons.open = button(m, front, s.out, column(0), zDoors, DOOR_OPEN)
+	buttons.close = button(m, front, s.out, column(cols - 1), zDoors, DOOR_CLOSE)
 	-- the floor display over the doors, centred on the band between the door head and the ceiling
 	display(m, "CarDisplay", s.frontIn, s.out, { door.a0, door.a1 }, z + Plan.DOOR_H + (L.CarHead - L.Display.h) / 2,
 		m.Name, L.MAIN)
