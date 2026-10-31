@@ -34,7 +34,8 @@
 --                  AudioPlayers wired to it
 -- A landing (Model Landing_<floor>), against each bank's lobby wall (Lifts.doors' faces) at the floor's level:
 --   CallPanel      per bank, the black glass faceplate centred between its first two doors at CallPanel.z, tagged
---                  CallTag, with a ProximityPrompt (PromptText) in an Attachment on its face; its brass bezel
+--                  CallTag, with a ProximityPrompt (PromptText) in an Attachment on its face, CallPrompt over its
+--                  top edge; its brass bezel
 --                  (CallPanelBezel, 4 members); an up button over a down button (Kit.Display.Arrow drawn in dots, up
 --                  or turned down), the up one left off the top live floor and the down one off the bottom; Lifts
 --                  lights both while the bank's hall call waits there (one call, no direction)
@@ -418,7 +419,7 @@ function LiftBuild.landing(folder: Instance, floor: string, doors, floors: { str
 		end
 		local a = Instance.new("Attachment")
 		a.Name = "Prompt"
-		a.Position = panel.CFrame:PointToObjectSpace(Kit.world(front, y, zc))
+		a.Position = panel.CFrame:PointToObjectSpace(Kit.world(front, y, zc + cp.h / 2 + L.CallPrompt))
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = L.PromptText
 		prompt.RequiresLineOfSight = false
