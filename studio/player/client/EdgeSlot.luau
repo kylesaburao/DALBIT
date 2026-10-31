@@ -4,7 +4,11 @@
 -- Which discs are present is the module's too: Kit.Display.EdgePresence names the discs that come and go and the
 -- LocalPlayer attribute true while each is shown (STAFF for staff, DANCE in the club); every other disc in EdgeButtons
 -- is always present. A client calls EdgeSlot.watch once (re-placing on every presence change) and EdgeSlot.place with
--- EdgeSlot.shown on every rescale. It touches a Player only through GetAttribute and GetAttributeChangedSignal.
+-- EdgeSlot.shown on every rescale. One edge disc's panel is open at a time (photo mode counts as one): the LocalPlayer
+-- attribute Kit.Display.EdgeOpenAttribute (set locally, never by the server) names the disc whose panel is open, and
+-- each disc's client holds an EdgeSlot.panel that opens, closes and toggles its own and follows that attribute, so
+-- opening one closes the other; a disc that stops being present (Kit.Display.EdgePresence) closes its panel. It touches
+-- a Player only through GetAttribute, SetAttribute and GetAttributeChangedSignal.
 -- The present discs stand in rows ButtonSize + ButtonGap apart (a pitch), ScreenMargin in from the right edge
 -- (Kit.Display's spacing system, whole Units, at the HUD scale), in EdgeButtons' order upward from the lowest, the
 -- column centred on the screen's vertical middle. A column holds the rows whose discs stay ScreenMargin inside the
@@ -55,6 +59,68 @@ function EdgeSlot.watch(player: any, spec: string, callback: () -> ()): { any }
 		table.insert(connections, player:GetAttributeChangedSignal(attribute):Connect(callback))
 	end
 	return connections
+end
+
+-- One edge disc's panel, `name` the disc's (Kit.Display.EdgeButtons): `apply(open)` shows or hides it, called once
+-- per change of its state. open() opens it and closes whichever other is open; close() closes it; toggle() does
+-- either (the disc's press: a panel has no close button); isOpen() says which. The LocalPlayer attribute `attribute`
+-- (Kit.Display.EdgeOpenAttribute) holds the open disc's name, nil when none is open: this panel follows it, closing
+-- when another disc's name takes it, and starts closed (clearing its own name left over). When the disc stops being
+-- present by `spec` (Kit.Display.EdgePresence: STAFF revoked, DANCE leaving the club) its panel closes.
+export type Panel = {
+	open: () -> (),
+	close: () -> (),
+	toggle: () -> (),
+	isOpen: () -> boolean,
+	connections: { any },
+}
+function EdgeSlot.panel(player: any, attribute: string, spec: string, name: string, apply: (boolean) -> ()): Panel
+	local isOpen = false
+	local function set(open: boolean)
+		if open ~= isOpen then
+			isOpen = open
+			apply(open)
+		end
+	end
+	local panel = {} :: Panel
+	function panel.open()
+		set(true)
+		player:SetAttribute(attribute, name)
+	end
+	function panel.close()
+		set(false)
+		if player:GetAttribute(attribute) == name then
+			player:SetAttribute(attribute, nil)
+		end
+	end
+	function panel.toggle()
+		if isOpen then
+			panel.close()
+		else
+			panel.open()
+		end
+	end
+	function panel.isOpen(): boolean
+		return isOpen
+	end
+	if player:GetAttribute(attribute) == name then
+		player:SetAttribute(attribute, nil)
+	end
+	-- the attribute read when its change arrives (deferred or not), so the latest opening wins
+	panel.connections = {
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			set(player:GetAttribute(attribute) == name)
+		end),
+	}
+	local shownBy = EdgeSlot.presence(spec)[name]
+	if shownBy then
+		table.insert(panel.connections, player:GetAttributeChangedSignal(shownBy):Connect(function()
+			if player:GetAttribute(shownBy) ~= true then
+				panel.close()
+			end
+		end))
+	end
+	return panel
 end
 
 -- The present discs of `order` (EdgeButtons, comma-separated) by `shown` (disc -> false leaves it out; any other

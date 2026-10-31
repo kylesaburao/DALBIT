@@ -276,6 +276,10 @@ Kit.Display = {
 	-- on one shorter still the rest continue in a second column further in, from its top down, centred too.
 	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each.
 	EdgeButtons = "Settings,Staff,Dance,Emote,Photo,Events",
+	-- One edge disc's panel is open at a time (photo mode counts as one): this LocalPlayer attribute, set locally by
+	-- EdgeSlot.panel, names the disc whose panel is open (nil when none); opening one closes the other, and the disc
+	-- toggles its own (no close buttons).
+	EdgeOpenAttribute = "EdgeOpen",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
 -- with black ink, faded between the two looks

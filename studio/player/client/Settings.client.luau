@@ -357,9 +357,11 @@ local function show(open: boolean)
 	gearRing.Color = if open then ringLit else ringColor
 	gearRing.Transparency = if open then 0 else ringAlpha
 end
+-- the one edge panel open at a time (EdgeSlot.panel): the gear toggles it, another disc's panel closes it
+local edge = EdgeSlot.panel(player, kit("EdgeOpenAttribute"), kit("EdgePresence"), cfg("EdgeSelf"), show)
 gear.Activated:Connect(function()
 	if ready then
-		show(not panel.Visible)
+		edge.toggle()
 	end
 end)
 
