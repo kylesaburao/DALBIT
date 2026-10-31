@@ -1389,7 +1389,7 @@ local CLUB_STATIONS = { "mat", "well", "garnish", "washer", "garnish", "well", "
 -- (rect), the wall side it stands against, its finish, its shelves' finish (default its finish) and
 -- its strips' finish; and the two bottle finishes on it, in turn. The glass bar's bottles are
 -- opaque: it is glass on three sides, and Roblox does not draw a transparent part behind Glass.
--- tablet: its menu place (phase 6b2, a Kit.Bars.Places entry's), whose tablet place stands on its counter.
+-- tablet: its menu place (phase 6b2, a Kit.Bars.Places entry's), whose first group's tablet place stands on its counter.
 local function lowerBars()
 	return {
 		Bar = {
@@ -1512,8 +1512,9 @@ local function lowerBar(f, name, b)
 		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
 		local at = ({ N = { cx, r[4] - inset }, S = { cx, r[2] + inset }, E = { r[3] - inset, cy },
 			W = { r[1] + inset, cy } })[b.front]
+		local g = bar.groups[1]
 		Kit.tabletPlace(top, CFrame.new(Kit.world(at[1], at[2], zTop)) * Kit.yaw(FACING[OPPOSITE[b.front]]), bar.place,
-			bar.key)
+			g.key, g.name)
 	end
 	flush(f)
 	m, flush = Kit.chunk(name .. "Stools")
@@ -4257,20 +4258,29 @@ function Build.zone(root, system, name)
 	return f
 end
 
--- The tablet places whose seats are a zone's Seats, built by Build.zone (phase 6b2): each its key and its sources, a
--- list of { zone = "<System>.<Zone>", holder = a pattern the Seat's outermost Model under the zone matches, or nil for
--- every Seat }, the first source's zone holding its tablet place. The lower bars' (decision 24: Kit.Bars.Places, every
--- Seat of their zones) and the cart's (decisions 29, 68: Kit.Cart.Home, its own stools, then Kit.Cart.Serves)
+-- The tablet places whose seats are a zone's Seats (phase 6b2; brief 23 answer 11: one menu, each group its own TABLE):
+-- each its key, menu place, MENU title (name), whether it has a tablet, and its sources, a list of { zone =
+-- "<System>.<Zone>", holder = a pattern the Seat's outermost Model under the zone matches, or nil for every Seat }. A
+-- place with a tablet has its Attachment built with its tablet (a bar's counter, Build's lowerBar; the cart, Build.Service)
+-- in its first source's zone; one without is built here. The lower bars' groups (decision 24: Kit.Bars.Places) and the
+-- cart's (decisions 29, 68: Kit.Cart's own stools, Home, then each of Serves)
 local function seatPlaces()
 	local out = {}
 	for _, bar in Kit.Bars.Places do
-		local sources = {}
-		for _, z in bar.zones do
-			table.insert(sources, { zone = Kit.Bars.System .. "." .. z })
+		for _, g in bar.groups do
+			local sources = {}
+			for _, z in g.zones do
+				table.insert(sources, { zone = Kit.Bars.System .. "." .. z })
+			end
+			table.insert(out, { key = g.key, place = bar.place, name = g.name, tablet = g.tablet ~= false,
+				sources = sources })
 		end
-		table.insert(out, { key = bar.key, sources = sources })
 	end
-	table.insert(out, { key = Kit.Cart.Key, sources = { Kit.Cart.Home, table.unpack(Kit.Cart.Serves) } })
+	local C = Kit.Cart
+	table.insert(out, { key = C.Key, place = C.Place, name = C.Name, tablet = true, sources = { C.Home } })
+	for _, g in C.Serves do
+		table.insert(out, { key = g.key, place = C.Place, name = g.name, tablet = false, sources = { g } })
+	end
 	return out
 end
 
@@ -4302,32 +4312,80 @@ local function sourceSeats(root, s)
 	return out
 end
 
+-- The tablet place of seatPlaces' sp (by its key) under its sources' zone folders built so far, or nil.
+local function placeOf(root, sp)
+	local TP = Kit.Food.Table
+	for _, s in sp.sources do
+		local zf = zoneFolder(root, s.zone)
+		for _, d in (zf and zf:GetDescendants() or {}) do
+			if d:IsA("Attachment") and d:HasTag(TP.TabletPlaceTag)
+				and d:GetAttribute(TP.TabletPlaceKeyAttribute) == sp.key then
+				return d
+			end
+		end
+	end
+	return nil
+end
+
+-- A tablet place with no tablet for `seats` (seatPlaces' sp): its Attachment on the first Seat, at the seats' centre on
+-- the floor under them (the highest Kit.Lifts floor at or below their mean height), turned as its sitters face on the
+-- mean (where they face each other and that mean is nothing, as the first Seat faces). Nothing reads where it stands:
+-- it marks the group.
+local function seatlessPlace(sp, seats)
+	local sum, look = Vector3.zero, Vector3.zero
+	for _, seat in seats do
+		sum += seat.Position
+		look += Vector3.new(seat.CFrame.LookVector.X, 0, seat.CFrame.LookVector.Z)
+	end
+	local mid = sum / #seats
+	local z = -math.huge
+	for _, f in Kit.Lifts.Floors do
+		if Kit.Y0 + f.z <= mid.Y and f.z > z then
+			z = f.z
+		end
+	end
+	if z == -math.huge then
+		z = mid.Y - Kit.Y0
+	end
+	local at = Vector3.new(mid.X, Kit.Y0 + z, mid.Z)
+	if look.Magnitude < 1e-6 then
+		local first = seats[1].CFrame.LookVector
+		look = Vector3.new(first.X, 0, first.Z)
+	end
+	return Kit.tabletPlace(seats[1], CFrame.lookAt(at, at + look.Unit), sp.place, sp.key, sp.name, false)
+end
+
 -- After zone `zone` ("<System>.<Zone>") is built into the Building `root`: every tablet place of seatPlaces with a
 -- source in that zone names its seats again, every Seat of its sources built so far, in its seat Folder
 -- (Kit.tabletSeat, each called by the Seat's parent); so the seats are right whichever of its zones is built or rebuilt
--- last. A place whose own zone is not built yet waits for it.
+-- last. A place with a tablet whose own zone is not built yet waits for it; one with none is built again on its seats.
 function Build.placeSeats(root, zone)
-	local TP = Kit.Food.Table
 	for _, sp in seatPlaces() do
 		local mine = false
 		for _, s in sp.sources do
 			mine = mine or s.zone == zone
 		end
-		local home = mine and zoneFolder(root, sp.sources[1].zone)
-		local place
-		for _, d in (home and home:GetDescendants() or {}) do
-			if d:IsA("Attachment") and d:HasTag(TP.TabletPlaceTag)
-				and d:GetAttribute(TP.TabletPlaceKeyAttribute) == sp.key then
-				place = d
+		if not mine then
+			continue
+		end
+		local seats = {}
+		for _, s in sp.sources do
+			for _, d in (sourceSeats(root, s)) do
+				table.insert(seats, d)
 			end
+		end
+		local place = placeOf(root, sp)
+		if not sp.tablet then
+			if place then
+				place:Destroy()
+			end
+			place = #seats > 0 and seatlessPlace(sp, seats) or nil
 		end
 		local list = place and place:FindFirstChild(Kit.Grills.SeatList)
 		if list then
 			list:ClearAllChildren()
-			for _, s in sp.sources do
-				for _, d in (sourceSeats(root, s)) do
-					Kit.tabletSeat(list, d, d.Parent.Name)
-				end
+			for _, d in seats do
+				Kit.tabletSeat(list, d, d.Parent.Name)
 			end
 		end
 	end

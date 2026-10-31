@@ -848,12 +848,14 @@ do
 	print(string.format("Communal grills: %d sections over %d seats, %d setting pieces", #grills, seats, pieces))
 end
 
--- the tablet places' seats (6b2, Build.placeSeats): the lower bars' (Kit.Bars.Places, every Seat of their zones) and
--- the cart's (Kit.Cart.Home, its own stools in the terrace zone, then Kit.Cart.Serves, the loungers and the hall lounge):
--- one Attachment per place in its first zone, tagged, with its Place and Key; its seat Folder naming every Seat of its
--- zones (under a holder, the Seat's outermost Model in the zone, matching the zone's pattern where one is given) once
--- and nothing else, with seats from every zone. No Seat is named by two places, or by a place and a grill (a trench
--- section's Seats, or a grill table's model, Kit.Food.Table.Kinds). And the champagne tower's place on every VIP booth
+-- the tablet places' seats (6b2, Build.placeSeats; brief 23 answer 11: each group its own TABLE): every group of the
+-- lower bars (Kit.Bars.Places: every Seat of its zones) and of the cart (Kit.Cart.Home, its own stools in the terrace
+-- zone, and each of Kit.Cart.Serves, the wind portal's loungers and the hall lounge): one Attachment of its key in its
+-- zones, tagged, with its Place, Key and title (Name), and Tablet false where it has no tablet; one with no tablet at its
+-- seats' centre on a Kit.Lifts floor; its seat Folder naming every Seat of its zones (under a holder, the Seat's
+-- outermost Model in the zone, matching the zone's pattern where one is given) once and nothing else, with seats from
+-- every zone. No Seat is named by two places, or by a place and a grill (a trench section's Seats, or a grill table's
+-- model, Kit.Food.Table.Kinds). And the champagne tower's place on every VIP booth
 local tabletPlaces = {} -- key -> { attachment, seats }: the facing check below reads them
 do
 	local TP, B = Kit.Food.Table, Kit.Bars
@@ -866,26 +868,41 @@ do
 	end
 	local places = {}
 	for _, bar in B.Places do
-		local sources = {}
-		for _, z in bar.zones do
-			table.insert(sources, { zone = B.System .. "." .. z })
+		for _, g in bar.groups do
+			local sources = {}
+			for _, z in g.zones do
+				table.insert(sources, { zone = B.System .. "." .. z })
+			end
+			table.insert(places, { place = bar.place, key = g.key, name = g.name, tablet = g.tablet ~= false,
+				sources = sources })
 		end
-		table.insert(places, { place = bar.place, key = bar.key, sources = sources })
 	end
-	table.insert(places, { place = Kit.Cart.Place, key = Kit.Cart.Key,
-		sources = { Kit.Cart.Home, table.unpack(Kit.Cart.Serves) } })
+	local C = Kit.Cart
+	table.insert(places, { place = C.Place, key = C.Key, name = C.Name, tablet = true, sources = { C.Home } })
+	for _, g in C.Serves do
+		table.insert(places, { place = C.Place, key = g.key, name = g.name, tablet = false, sources = { g } })
+	end
+	-- every tagged place in the Building, by key
+	local byKey = {}
+	for _, d in methods.GetDescendants(root) do
+		if d.ClassName == "Attachment" and methods.HasTag(d, TP.TabletPlaceTag) then
+			local key = d:GetAttribute(TP.TabletPlaceKeyAttribute)
+			byKey[key] = byKey[key] or {}
+			table.insert(byKey[key], d)
+		end
+	end
+	local floorYs = {}
+	for _, f in Kit.Lifts.Floors do
+		table.insert(floorYs, Kit.world(0, 0, f.z).Y)
+	end
 	local counts = {}
 	for _, pl in places do
-		local found = {}
-		for _, d in methods.GetDescendants(zoneOf(pl.sources[1].zone)) do
-			if d.ClassName == "Attachment" and methods.HasTag(d, TP.TabletPlaceTag) then
-				table.insert(found, d)
-			end
-		end
+		local found = byKey[pl.key] or {}
 		local a = found[1]
 		if #found ~= 1 or a.Name ~= TP.TabletPlaceName or a:GetAttribute(TP.TabletPlaceAttribute) ~= pl.place
-			or a:GetAttribute(TP.TabletPlaceKeyAttribute) ~= pl.key then
-			fail(string.format("%s: %d tagged places, or its name, place or key wrong", pl.key, #found))
+			or a:GetAttribute(TP.TabletPlaceTitleAttribute) ~= pl.name
+			or a:GetAttribute(TP.TabletPlaceTabletAttribute) ~= (if pl.tablet then nil else false) then
+			fail(string.format("%s: %d tagged places, or its name, place, title or tablet wrong", pl.key, #found))
 			continue
 		end
 		local want, n, perZone = {}, 0, {}
@@ -925,8 +942,22 @@ do
 		if got ~= n then
 			fail(string.format("%s names %d seats, its zones hold %d", pl.key, got, n))
 		end
-		tabletPlaces[pl.key] = { attachment = a, seats = seats }
-		counts[#counts + 1] = string.format("%s %d (%s)", pl.key, got, table.concat(perZone, ", "))
+		local at = a.Parent.CFrame * a.CFrame
+		if not pl.tablet and #seats > 0 then
+			local sum = Vector3.zero
+			for _, seat in seats do
+				sum += seat.Position
+			end
+			local mid, onFloor = sum / #seats, false
+			for _, y in floorYs do
+				onFloor = onFloor or math.abs(at.Position.Y - y) < 1e-6
+			end
+			if math.abs(at.Position.X - mid.X) > 1e-6 or math.abs(at.Position.Z - mid.Z) > 1e-6 or not onFloor then
+				fail(pl.key .. ": not at its seats' centre on a floor")
+			end
+		end
+		tabletPlaces[pl.key] = { attachment = a, seats = seats, tablet = pl.tablet }
+		counts[#counts + 1] = string.format("%s %q %d (%s)", pl.key, pl.name, got, table.concat(perZone, ", "))
 	end
 	-- every Seat a grill or a place names, by how many name it
 	local named = {}
@@ -979,9 +1010,10 @@ end
 -- the tablets face their sitters (6b interfaces "TabletPlace": a place's CFrame is the tablet's foot turned as its
 -- diners face, as a grill's Kit.Grills.TabletAt): the runtime builds FoodModels.tablet at the CFrame (Food.server's
 -- buildTablet: built unturned, then pivoted onto it), so the tablet's Screen, the real FoodModels.tablet's, is turned
--- by it. For every tablet place (the bars, the cart, and the jeongja, SkyGarden.pavilion built on a stand-in garden)
--- and every trench section's TabletAt: its nearest seat (in plan) lies in front of the screen's face, and that seat's
--- sitter faces the tablet (the Seat's front toward it)
+-- by it. For every tablet place with a tablet (the bars' counters, the cart, and the jeongja, SkyGarden.pavilion built on
+-- a stand-in garden, its title the Sky Garden floor's name; one with Tablet false has none to face) and every trench
+-- section's TabletAt: its nearest seat (in plan) lies in front of the screen's face, and that seat's sitter faces the
+-- tablet (the Seat's front toward it)
 do
 	local function fail(what)
 		table.insert(failures, "tablet facing: " .. what)
@@ -1014,10 +1046,20 @@ do
 			module(base, path, ctx, (kind == "server" or kind == "client") and "Script" or "ModuleScript")
 		end
 	end
+	-- the kit's Kit was loaded with no context beside it, so it has no Sky Garden floor (Kit.Lifts.Floors' GARDEN entry,
+	-- the jeongja's title); a second load of it beside DalbitContext has, as Studio's does, lent for the pavilion's build
+	local withCtx = new("Folder")
+	withCtx.Name = "DalbitBuildContext"
+	withCtx.Parent = ss
+	module("Plan", "Plan.luau", withCtx)
+	local KitCtx = requireModule(module("Kit", "Kit.luau", withCtx))
+	local gardenKey = Kit.Lifts.GARDEN
+	Kit.Lifts.Floors[gardenKey] = KitCtx.Lifts.Floors[gardenKey]
 	local garden = new("Model")
 	garden.Name = "SkyGarden"
 	local okGarden, errGarden = xpcall(requireModule(methods.FindFirstChild(ctx, "SkyGarden")).pavilion,
 		debug.traceback, garden)
+	Kit.Lifts.Floors[gardenKey] = nil
 	if not okGarden then
 		fail("SkyGarden.pavilion: " .. tostring(errGarden))
 	end
@@ -1032,13 +1074,18 @@ do
 			end
 			table.insert(checks, { name = d:GetAttribute(TP.TabletPlaceKeyAttribute), at = d.Parent.CFrame * d.CFrame,
 				seats = seats })
+			if d:GetAttribute(TP.TabletPlaceTitleAttribute) ~= KitCtx.Lifts.Floors[gardenKey].en then
+				fail("the jeongja's title is not the Sky Garden floor's English name")
+			end
 		end
 	end
 	if #checks ~= 1 then
 		fail(string.format("the jeongja: %d tablet places on the stand-in garden", #checks))
 	end
 	for key, p in tabletPlaces do
-		table.insert(checks, { name = key, at = p.attachment.Parent.CFrame * p.attachment.CFrame, seats = p.seats })
+		if p.tablet then
+			table.insert(checks, { name = key, at = p.attachment.Parent.CFrame * p.attachment.CFrame, seats = p.seats })
+		end
 	end
 	for _, d in methods.GetDescendants(root) do
 		local at = methods.HasTag(d, Kit.Grills.Tag) and d:GetAttribute(Kit.Grills.TabletAt)
