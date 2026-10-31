@@ -2690,8 +2690,13 @@ Doors           The Building's LiftDoor leaves (not structural: section
                 at the door's middle, so a shut cab is light-tight; every
                 leaf slides its width plus COPLANAR_SET, its leading edge
                 parked inside the jamb, off the jamb's face (5o-33).
-                Door times SlideTime; Dwell open; a door line kept clear
-                reopens them, at most ReopenLimit times a closing. Each
+                Door times SlideTime; Dwell open; someone in the doorway
+                (root outside the Cab: a rider at the cab's front edge
+                does not count) keeps them open and reopens closing ones,
+                at most ReopenLimit times a closing. A player may hold
+                them so; an NPC never past its party's boarding hold:
+                as it ends, a guest in the doorway is set onto its car
+                spot if aboard, else its lobby point (5o-45). Each
                 car's state carries DoorHeld (Kit.Lifts.HeldAttribute):
                 true while its doors are held open (an NPC party's hold,
                 a reserved car, a reopen, open past the dwell), false
@@ -2730,10 +2735,12 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 give tickets with spots inside the car, clear of anyone
                 already in it (Lifts.board); a party coming in from the
                 street rides up from G, a leaving one rides down to G and
-                the doors hold until no NPC is left in the cab. A leaving
-                party's hold on the doors lasts Kit.Lifts.BoardHold at
-                most, then they close with whoever is aboard and the rest
-                take the next car. A rider's floor or close request ends
+                the doors hold until no NPC is left in the cab,
+                Kit.Lifts.ExitHold at most; a guest still in the car as
+                they close is set out onto the landing in front of them.
+                A leaving party's hold on the doors lasts
+                Kit.Lifts.BoardHold at most, then they close with whoever
+                is aboard and the rest take the next car. A rider's floor or close request ends
                 every NPC hold on its car at once (Dispatch.overrule), so
                 a player never waits on NPCs. Every wait honours its
                 timeout. Staff never use the passenger lifts.

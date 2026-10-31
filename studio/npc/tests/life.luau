@@ -682,6 +682,13 @@ test("floorNear: a floor within the band, else nil (a body fallen out of the hou
 	eq(HouseRules.floorNear(-1000, floors, band), nil, "halfway down a shaft: no floor")
 end)
 
+test("unblock: a guest holding the lift's doors: to its cab spot if aboard, else its lobby point", function()
+	eq(HouseRules.unblock(false, true), nil, "aboard, clear of the door line: left alone")
+	eq(HouseRules.unblock(false, false), nil, "a straggler clear of the door line: left to walk back")
+	eq(HouseRules.unblock(true, true), "Cab", "aboard and holding the doors: onto its spot in the car")
+	eq(HouseRules.unblock(true, false), "Lobby", "a straggler holding the doors: onto its lobby point")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

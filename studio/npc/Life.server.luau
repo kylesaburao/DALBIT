@@ -30,11 +30,14 @@
 -- (Lifts.depart, down to the street floor where there is one: the doors open). Each guest given one of the ticket's
 -- spots (clear of anyone already in the car) steps to it, never set onto it; the rest stand. The doors wait on the step
 -- while the ticket holds them (Kit.Lifts.BoardHold at most, ended at once by a rider's floor or close request); then,
--- or once every step is over, whoever is aboard rides (the ticket's close shuts the doors on them) and the rest stand
+-- or once every step is over, whoever is aboard rides (the ticket's close shuts the doors on them; a guest then in
+-- the doorway, the ticket's inDoor, is set once onto its car spot if aboard, else its lobby point) and the rest stand
 -- back on the lobby's spots and call the next car once this one has gone (LiftWait at most). LiftTries calls in all,
 -- and after that the party is removed where it stands, in the lobby. Riding down to the street, once its car has
 -- opened there (the ticket's landed) it is handed to the street (StreetGuests, 5o's), which walks it off and removes it
--- out of sight; with no street, or no room there, it is removed in the shut car.
+-- out of sight; a guest still in the car once its doors stop waiting (Kit.Lifts.ExitHold at most) is set once onto
+-- the landing in front of them (the ticket's exits), warned; with no street, or no room there, it is removed in the
+-- shut car.
 -- At server start the house fills at once, each party placed in its seats part-way through its stay (HouseRules.warm),
 -- without walking.
 -- ECLIPSE (a club venue): Seek claims a free pit spot (ClubSpots, shared with ClubLife's dancers) for each guest; then
@@ -1363,9 +1366,33 @@ local function callLift(p)
 	end)
 end
 
+-- guests handed to the street still in their car once it no longer stands open at the street (its doors held
+-- Kit.Lifts.ExitHold at most, or less on a rider's request: the ticket's exiting): each is set once onto a landing
+-- point in front of its doors (the ticket's exits), warned, so none rides on with the car, a player's ride included
+local function setOut(handed, ticket)
+	local deadline = os.clock() + C.LiftWait
+	while alive and ticket.exiting() and os.clock() < deadline do
+		task.wait(C.Tick)
+	end
+	local exits = ticket.exits
+	if not alive or #exits == 0 then
+		return
+	end
+	for k, h in handed do
+		local npc = h.npc
+		if npc.model.Parent and ticket.aboard(npc.root.Position) then
+			local spot = exits[(k - 1) % #exits + 1]
+			local feet = NpcWalk.floorUnder(spot.Position, SNAP_ABOVE, cfg) or spot.Position
+			warn("Life: " .. tostring(h.name) .. " set out of the lift at the street: still in the car as its doors closed")
+			NpcWalk.setOnto(npc, feet, spot.Rotation)
+		end
+	end
+end
+
 -- guests riding down: the ticket's close shuts the doors on them; at the street (the ticket's landed, with the street
--- there to take them) they are handed to it, else removed in the car. Any of the party's stragglers (p.members) found
--- in the shut car after all rides with them
+-- there to take them) they are handed to it, and any still in the car once its doors stop waiting on the step out are
+-- set out (setOut); else they are removed in the car. Any of the party's stragglers (p.members) found in the shut car
+-- after all rides with them
 local function ride(p, leaving, ticket)
 	local guests = if ticket.landed then streetGuests() else nil
 	task.spawn(function()
@@ -1385,18 +1412,28 @@ local function ride(p, leaving, ticket)
 		end
 		if guests ~= nil and guests.room(#leaving) then
 			local landedOk, landed = pcall(ticket.landed, C.LiftWait)
-			local handed = 0
+			local handed = {}
 			if landedOk and landed then
 				for _, m in leaving do
+					local npc = m.npc
 					if handOver(m, guests) then
-						handed += 1
+						table.insert(handed, { name = m.name, npc = npc })
 					end
 				end
 			end
-			if handed == 0 then
+			for _, m in leaving do
+				despawn(m)
+			end
+			if #handed == 0 then
 				-- nobody steps out: the doors need not wait (with guests out, Lifts holds them till no NPC is in the cab)
 				pcall(ticket.out)
+			else
+				local setOk, setErr = pcall(setOut, handed, ticket)
+				if not setOk then
+					warn("Life: party " .. p.id .. "'s step out at the street: " .. tostring(setErr))
+				end
 			end
+			return
 		end
 		for _, m in leaving do
 			despawn(m)
@@ -1406,9 +1443,24 @@ end
 
 -- The doors stop waiting (the ticket's hold is over, or every step is): whoever is aboard rides; a guest still
 -- stepping there stops where it stands. The rest are stragglers: they stand back on the lobby's spots and take the
--- next car once this one has gone. Nobody is set onto a spot in a car, so nobody lands in a closing one, and the
--- doors' door-line check keeps them open while a straggler steps back out through the doorway
+-- next car once this one has gone. An NPC never holds the doors past the hold: a guest still holding them
+-- (the ticket's inDoor, Lifts' door-line test) is set once, warned (HouseRules.unblock), onto its spot in the car when
+-- aboard, else onto its lobby point; no other guest is set onto a spot in a car, so nobody lands in a closing one
 local function board(p, ticket, now)
+	local toLobby = {}
+	for k, m in p.members do
+		local npc = m.npc
+		if npc and npc.model.Parent then
+			local fix = HouseRules.unblock(ticket.inDoor(npc.root), ticket.aboard(npc.root.Position))
+			local spot = ticket.spots[k]
+			if fix == "Cab" and spot then
+				warn("Life: " .. tostring(m.name) .. " set onto its lift spot: in the doorway as the doors stopped waiting")
+				NpcWalk.setOnto(npc, snap(spot.Position), spot.Rotation)
+			elseif fix then
+				toLobby[m] = true
+			end
+		end
+	end
 	local aboard, left = {}, {}
 	for _, m in p.members do
 		if m.npc and m.npc.model.Parent and ticket.aboard(m.npc.root.Position) then
@@ -1432,6 +1484,12 @@ local function board(p, ticket, now)
 	end
 	p.missed, p.missedAt = ticket, now
 	gather(p)
+	for _, m in left do
+		local w = m.want
+		if toLobby[m] and m.npc and w.points then
+			setOnto(m, w.points[1], nil, "in the lift's doorway as its doors stopped waiting")
+		end
+	end
 end
 
 -- The walk out (brief 14 §5 item 6): the party gathers in its floor's lift lobby, each guest walking under the stuck
