@@ -5813,6 +5813,11 @@ do
 	G.HypeBeats = 8
 	-- a one-shot with no contact time is skipped once a client is more than this share of its length late
 	G.LateShare = 0.5
+	-- seconds a gear animation fades in or out over the server's loops: short, so a contact's frame is reached at full
+	-- weight (a reach's hit is well past it)
+	G.Fade = 0.1
+	-- seconds between DjGear's scans of the crowd folder for the DJ models and their roles
+	G.Scan = 0.5
 	local CL = Kit.ClubLife
 	assert(G.MixPhrases >= 1, "Kit.ClubLife.Gear.MixPhrases: under a phrase")
 	assert(G.DropWeights[G.PeakDrop], "Kit.ClubLife.Gear.PeakDrop: not one of DropWeights")
@@ -5825,7 +5830,8 @@ do
 	table.sort(weights)
 	CL.Client.GearDropWeights = table.concat(weights, ",")
 	CL.Client.GearIdleCycle = table.concat(G.IdleCycle, ",")
-	for _, key in { "MixPhrases", "PeakDrop", "StepGap", "PhonesHold", "PrepYield", "HypeBeats", "LateShare" } do
+	for _, key in { "MixPhrases", "PeakDrop", "StepGap", "PhonesHold", "PrepYield", "HypeBeats", "LateShare", "Fade",
+		"Scan" } do
 		CL.Client["Gear" .. key] = G[key]
 	end
 	CL.Client.PhraseBeats = CL.PhraseBeats

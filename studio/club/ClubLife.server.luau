@@ -825,7 +825,7 @@ end
 
 -- the B2B (Kit.ClubLife.B2B; the schedule is B2B's): djs[1] is Hina, then the B2B DJs in rotation order, each with its
 -- slot, "deck" or the index of its waiting spot (B.Wait)
-local DECK = "deck"
+local DECK = CL.DjDeck
 local djs = {}
 local primary = 1
 -- the player on air (DjOnAir: PLAYERS[1] the south's, A; PLAYERS[2] the north's, B), alternating per track change
