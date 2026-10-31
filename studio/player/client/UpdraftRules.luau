@@ -7,27 +7,86 @@
 -- In an edge's own terms a point is (a, o, h): a along the edge, o out past the guard's centre line (negative inside),
 -- h up from the edge's floor.
 -- Fields: name, owner (OwnerBuilding or OwnerSkyGarden: the model whose presence makes it live), axis, line, out, a0
--- and a1 (the open span along it), floor (the plan z of the walking level inside it), guardTop (the plan z of its
--- top), ceil (the plan z the band reaches up to: the opening's head), outer (o of the guard's outer face), inner (how
--- far inside the line pieces at the guard's height stand: the shoe, the portal's lean rail), slab (o of the floor
--- slab's outer edge).
+-- and a1 (the open span along it), floor (the plan z of its lowest walking level inside), guardTop (the plan z of its
+-- top), clearTop (the plan z the carry clears: the guard's top or a taller piece by it), ceil (the plan z the band
+-- reaches up to: the opening's head), outer (o of the guard's outer face), inner (how far inside the line pieces at
+-- the guard's height stand: the shoe, the portal's lean rail), slab (o of the floor slab's outer edge), stepA0, stepA1
+-- and stepRise (a raised floor along the edge from stepA0 to stepA1, stepRise over floor: the Sky Garden's deck; 0
+-- where none), and pieces (the furniture inside it a set-down keeps clear of: { a0, a1, o0, o1, top }).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.UpdraftRules. Mirror of studio/player/client/UpdraftRules.luau in the
 -- project folder.
 local UpdraftRules = {}
 
--- the published fields of an edge, by type (UpdraftRules.fromConfig)
+-- the published fields of an edge, by type, and of each of its pieces (UpdraftRules.fromConfig)
 UpdraftRules.STRINGS = { "name", "owner", "axis" }
-UpdraftRules.NUMBERS = { "line", "out", "a0", "a1", "floor", "guardTop", "ceil", "outer", "inner", "slab" }
+UpdraftRules.NUMBERS = {
+	"line", "out", "a0", "a1", "floor", "guardTop", "clearTop", "ceil", "outer", "inner", "slab", "stepA0", "stepA1",
+	"stepRise",
+}
+UpdraftRules.PIECE = { "a0", "a1", "o0", "o1", "top" }
 
--- The fall edges, from the plans: plan = Plan, detail = Kit.Detail, sky = SkyGardenPlan.
+-- The furniture standing by the fall edges, as plan boxes { owner, x0, y0, x1, y1, top (plan z) }: plan = Plan,
+-- detail = Kit.Detail, sky = SkyGardenPlan.
+--   The portal's telescopes (Plan.TELESCOPES, Service.telescope): the PEDESTAL_W base and the barrel tilted
+--   TELESCOPE_TILT up along y toward the nearer end, its eyepiece behind; its top the barrel's raised end.
+--   The portal's loungers (Plan.LOUNGER_X across Plan.LOUNGER_ROWS, LOUNGER_HALF either side), LOUNGER_BACK_H high.
+--   The Sky Garden's telescopes (SG.SCOPES, SkyGarden.observatory): the base and the tube along SG.AIM with its
+--   eyepiece and objective, on the deck; and its tower plates (SG.PLATES), the panel's width along y.
+function UpdraftRules.pieces(plan, detail, sky)
+	local list = {}
+	local function add(owner, xs, ys, pad, top)
+		table.insert(list, {
+			owner = owner, x0 = math.min(table.unpack(xs)) - pad, y0 = math.min(table.unpack(ys)) - pad,
+			x1 = math.max(table.unpack(xs)) + pad, y1 = math.max(table.unpack(ys)) + pad, top = top,
+		})
+	end
+	local tilt = math.rad(detail.TELESCOPE_TILT)
+	local a = detail.TELESCOPE_L / 2
+	local base = plan.PEDESTAL_W / 2
+	for _, t in plan.TELESCOPES do
+		local x, y = t[1], t[2]
+		local out = if y < plan.PLATE / 2 then -1 else 1
+		local front = y + out * math.cos(tilt) * (a + detail.DIFFUSER_T)
+		local back = y - out * math.cos(tilt) * (a + detail.EYEPIECE_L)
+		add("OwnerBuilding", { x - base, x + base }, { y - base, y + base, front, back }, detail.TELESCOPE_R,
+			plan.Z_MAIN + detail.TELESCOPE_EYE + math.sin(tilt) * (a + detail.DIFFUSER_T) + detail.TELESCOPE_R)
+	end
+	for _, row in plan.LOUNGER_ROWS do
+		for _, x in plan.LOUNGER_X do
+			add("OwnerBuilding", { x - plan.LOUNGER_HALF, x + plan.LOUNGER_HALF }, { row[1], row[2] }, 0,
+				plan.Z_MAIN + detail.LOUNGER_BACK_H)
+		end
+	end
+	local S, A = sky.SCOPE, sky.AIM
+	local deck = sky.Z + sky.DECK.rise
+	local h = S.tube_l / 2
+	for _, sc in sky.SCOPES do
+		local x, y = sc[1], sc[2]
+		local back, front = h + S.eye_l, h
+		add("OwnerSkyGarden", { x - S.base / 2, x + S.base / 2, x - A[1] * back, x + A[1] * front },
+			{ y - S.base / 2, y + S.base / 2, y - A[2] * back, y + A[2] * front }, S.ring_r,
+			deck + S.post_h + S.lift + math.abs(A[3]) * back + S.ring_r)
+	end
+	local PP = sky.PLATE_PANEL
+	local deep = math.cos(math.rad(PP.tilt)) * PP.h / 2 + PP.t
+	for _, pl in sky.PLATES do
+		add("OwnerSkyGarden", { pl.x - deep, pl.x + deep }, { pl.y - PP.w / 2, pl.y + PP.w / 2 }, 0, deck + PP.top)
+	end
+	return list
+end
+
+-- The fall edges, from the plans: plan = Plan, detail = Kit.Detail, sky = SkyGardenPlan, K = Kit.Updraft.
 --   The main floor's portal ends (Systems.Portal's two Facade.portalEnd): the glass balustrade on its shoe
 --   BALUSTRADE_INSET in from the plate edge, between the portal's glass lines (INT_X, PORTAL_X1), on the main floor,
 --   open up to the soffit; the lean rail (Plan.LEAN_RAILS) on its inside.
 --   The Sky Garden's guard ring (SkyGarden.guards: SG.GUARD round SG.GUARD.rect, the shoe inside the rect's edge, the
 --   glass on its centre line), one edge a side, open up to the garden's ceiling (SG.CEIL): the west side is the
---   observation deck; a side the deck (SG.DECK) reaches has the deck's top as its floor, the others the garden's floor.
-function UpdraftRules.edges(plan, detail, sky)
+--   observation deck; on a side the deck (SG.DECK) reaches, the deck's span along it is a step DECK.rise up.
+-- Each edge takes the pieces (UpdraftRules.pieces) of its owner that stand in its sweep: from its guard's outer face
+-- in to a body's half past its set-down row, along its span and BandSide past it.
+function UpdraftRules.edges(plan, detail, sky, K)
 	local list = {}
+	local tol = detail.JOINT -- plan values meet within the kit's joint tolerance
 	local shoeHalf = detail.SHOE_D / 2
 	local outer = math.max(detail.SHOE_D, detail.GLASS_T) / 2
 	for _, e in { { "PortalSouth", 0, 1 }, { "PortalNorth", plan.PLATE, -1 } } do
@@ -35,7 +94,7 @@ function UpdraftRules.edges(plan, detail, sky)
 		local line = edgeY + inward * plan.BALUSTRADE_INSET
 		local inner = shoeHalf
 		for _, r in plan.LEAN_RAILS do
-			if r[2] <= line and line <= r[4] then
+			if r[2] - tol <= line and line <= r[4] + tol then
 				inner = math.max(inner, line - r[2], r[4] - line)
 			end
 		end
@@ -43,19 +102,19 @@ function UpdraftRules.edges(plan, detail, sky)
 			name = e[1], owner = "OwnerBuilding", axis = "x", line = line, out = -inward,
 			a0 = plan.INT_X, a1 = plan.PORTAL_X1, floor = plan.Z_MAIN, guardTop = plan.Z_MAIN + plan.BALUSTRADE_H,
 			ceil = plan.Z_SOFFIT, outer = outer, inner = inner, slab = plan.BALUSTRADE_INSET,
+			stepA0 = plan.INT_X, stepA1 = plan.INT_X, stepRise = 0,
 		})
 	end
 	local g = sky.GUARD
 	local r = g.rect
 	local half = g.shoe / 2
 	local deck = sky.DECK.rect
-	local deckTop = sky.Z + sky.DECK.rise
-	-- a side: its name, axis, the rect's edge on it, outward, and whether the deck reaches its guard
+	-- a side: its name, axis, the rect's edge on it, outward, whether the deck reaches its guard, the deck's span along it
 	for _, s in {
-		{ "SkyGardenSouth", "x", r[2], -1, deck[2] <= r[2] + g.shoe },
-		{ "SkyGardenNorth", "x", r[4], 1, deck[4] >= r[4] - g.shoe },
-		{ "ObservationDeck", "y", r[1], -1, deck[1] <= r[1] + g.shoe },
-		{ "SkyGardenEast", "y", r[3], 1, deck[3] >= r[3] - g.shoe },
+		{ "SkyGardenSouth", "x", r[2], -1, deck[2] <= r[2] + g.shoe + tol, deck[1], deck[3] },
+		{ "SkyGardenNorth", "x", r[4], 1, deck[4] >= r[4] - g.shoe - tol, deck[1], deck[3] },
+		{ "ObservationDeck", "y", r[1], -1, deck[1] <= r[1] + g.shoe + tol, deck[2], deck[4] },
+		{ "SkyGardenEast", "y", r[3], 1, deck[3] >= r[3] - g.shoe - tol, deck[2], deck[4] },
 	} do
 		local a0, a1 = r[1], r[3]
 		if s[2] == "y" then
@@ -63,21 +122,50 @@ function UpdraftRules.edges(plan, detail, sky)
 		end
 		table.insert(list, {
 			name = s[1], owner = "OwnerSkyGarden", axis = s[2], line = s[3] - s[4] * half, out = s[4],
-			a0 = a0, a1 = a1, floor = if s[5] then deckTop else sky.Z, guardTop = sky.Z + g.top, ceil = sky.CEIL,
-			outer = half, inner = half, slab = half,
+			a0 = a0, a1 = a1, floor = sky.Z, guardTop = sky.Z + g.top, ceil = sky.CEIL, outer = half, inner = half,
+			slab = half, stepA0 = s[6], stepA1 = if s[5] then s[7] else s[6], stepRise = sky.DECK.rise,
 		})
+	end
+	local pieces = UpdraftRules.pieces(plan, detail, sky)
+	for _, e in list do
+		e.pieces = {}
+		e.clearTop = e.guardTop
+		for _, p in pieces do
+			if p.owner ~= e.owner then
+				continue
+			end
+			local pa0, po0 = UpdraftRules.toLocal(e, p.x0, p.y0, 0)
+			local pa1, po1 = UpdraftRules.toLocal(e, p.x1, p.y1, 0)
+			local q = {
+				a0 = math.min(pa0, pa1), a1 = math.max(pa0, pa1), o0 = math.min(po0, po1), o1 = math.max(po0, po1),
+				top = p.top,
+			}
+			if q.o1 >= -(K.ReturnInset + K.BodyHalf) and q.o0 <= e.outer and q.a1 >= e.a0 - K.BandSide
+				and q.a0 <= e.a1 + K.BandSide then
+				table.insert(e.pieces, q)
+				e.clearTop = math.max(e.clearTop, q.top)
+			end
+		end
 	end
 	return list
 end
 
--- An edge from `get`, which reads its published fields by name (an attribute reader of its Configuration).
-function UpdraftRules.fromConfig(get: (string) -> any)
-	local e = {}
+-- An edge from `get`, which reads its published fields by name (an attribute reader of its Configuration), and
+-- `pieces`, a reader per piece of the PIECE fields (its child Configurations').
+function UpdraftRules.fromConfig(get: (string) -> any, pieces: { (string) -> any })
+	local e = { pieces = {} }
 	for _, k in UpdraftRules.STRINGS do
 		e[k] = get(k)
 	end
 	for _, k in UpdraftRules.NUMBERS do
 		e[k] = get(k)
+	end
+	for _, pget in pieces do
+		local q = {}
+		for _, k in UpdraftRules.PIECE do
+			q[k] = pget(k)
+		end
+		table.insert(e.pieces, q)
 	end
 	return e
 end
@@ -114,21 +202,62 @@ function UpdraftRules.vecPlan(e, va: number, vo: number, vh: number): (number, n
 	return va, vo * e.out, vh
 end
 
--- where a body at `a` along edge e is set down: ReturnInset inside its line, SetSide in from its span's ends, on the
--- floor (h 0)
-function UpdraftRules.returnPoint(e, K, a: number): (number, number, number)
-	return math.clamp(a, e.a0 + K.SetSide, e.a1 - K.SetSide), -K.ReturnInset, 0
+-- the floor's height over edge e's floor for a body (BodyHalf either side) at `a` along it: its step's rise where the
+-- body stands on any of the step, else 0
+function UpdraftRules.floorAt(e, K, a: number): number
+	if e.stepRise > 0 and a + K.BodyHalf > e.stepA0 and a - K.BodyHalf < e.stepA1 then
+		return e.stepRise
+	end
+	return 0
 end
 
--- The zone a root at plan (x, y, z) is in, of the live edges (an edge whose `live` is false is skipped), or nil:
+-- where a body at `a` along edge e is set down: ReturnInset inside its line, SetSide in from its span's ends, the
+-- nearest such spot along the edge whose body (BodyHalf either side) stands clear of every piece of the edge, on the
+-- floor there (UpdraftRules.floorAt). Returns a, o, h.
+function UpdraftRules.returnPoint(e, K, a: number): (number, number, number)
+	local lo, hi = e.a0 + K.SetSide, e.a1 - K.SetSide
+	local blocked = {}
+	for _, q in e.pieces do
+		table.insert(blocked, { q.a0 - K.BodyHalf, q.a1 + K.BodyHalf })
+	end
+	local function free(v: number): boolean
+		if v < lo or v > hi then
+			return false
+		end
+		for _, b in blocked do
+			if v > b[1] and v < b[2] then
+				return false
+			end
+		end
+		return true
+	end
+	local best = math.clamp(a, lo, hi)
+	if not free(best) then
+		local d = math.huge
+		local candidates = { lo, hi }
+		for _, b in blocked do
+			table.insert(candidates, b[1])
+			table.insert(candidates, b[2])
+		end
+		for _, v in candidates do
+			if free(v) and math.abs(v - a) < d then
+				best, d = v, math.abs(v - a)
+			end
+		end
+	end
+	return best, -K.ReturnInset, UpdraftRules.floorAt(e, K, best)
+end
+
+-- The zone a root at plan (x, y, z), standing rootUp over its feet, is in, of the live edges (an edge whose `live` is
+-- false is skipped), or nil:
 --   Band: past the guard's outer face by BodyHalf, out to BandOut, along the span and BandSide past its ends, from
 --         NetDepth under the floor up to the edge's ceil;
---   Net:  as far out as NetOut, along the span and NetOut past its ends, from NetDepth under the floor down to
---         netBottom (the district's reach: the street's players are never netted); Direct instead when the set-down
---         point is further than GustReach.
+--   Net:  as far out as NetOut, along the span and NetOut past its ends, from NetDepth under the floor down to where
+--         the feet are over netBottom (the highest head the street reaches: no one on the street or its deck, even
+--         on a prop a body tall, is netted); Direct instead when the set-down point is further than GustReach.
 -- A band beats a net; among several, the nearest set-down point wins. Returns { kind, edge, a, o, h (the root in the
--- edge's terms), ra, ro (its set-down point), dist (to it) }.
-function UpdraftRules.zoneOf(edges, K, x: number, y: number, z: number, netBottom: number)
+-- edge's terms), ra, ro, rh (its set-down point), dist (to it) }.
+function UpdraftRules.zoneOf(edges, K, x: number, y: number, z: number, netBottom: number, rootUp: number)
 	local best
 	for _, e in edges do
 		if e.live == false then
@@ -140,7 +269,7 @@ function UpdraftRules.zoneOf(edges, K, x: number, y: number, z: number, netBotto
 		end
 		local band = a >= e.a0 - K.BandSide and a <= e.a1 + K.BandSide and o <= K.BandOut and h >= -K.NetDepth
 			and z <= e.ceil
-		local net = not band and h < -K.NetDepth and z >= netBottom and o <= K.NetOut and a >= e.a0 - K.NetOut
+		local net = not band and h < -K.NetDepth and z - rootUp > netBottom and o <= K.NetOut and a >= e.a0 - K.NetOut
 			and a <= e.a1 + K.NetOut
 		if band or net then
 			local ra, ro, rh = UpdraftRules.returnPoint(e, K, a)
@@ -148,7 +277,7 @@ function UpdraftRules.zoneOf(edges, K, x: number, y: number, z: number, netBotto
 			local better = not best or (band and best.kind ~= "Band") or ((band == (best.kind == "Band")) and dist < best.dist)
 			if better then
 				local kind = if band then "Band" elseif dist <= K.GustReach then "Net" else "Direct"
-				best = { kind = kind, edge = e, a = a, o = o, h = h, ra = ra, ro = ro, dist = dist }
+				best = { kind = kind, edge = e, a = a, o = o, h = h, ra = ra, ro = ro, rh = rh, dist = dist }
 			end
 		end
 	end
@@ -208,17 +337,19 @@ end
 -- entering at velocity (va, vo, vh) in the edge's terms. Three phases:
 --   out: a Band carry's outward run is braked to rest over OutTime (a run at vo goes vo * OutTime / 2 further, to at
 --        most OutMax past the line unless it is further already, at least clear of the slab's edge) while the body
---        lifts Lift over its entry, at least clear of the guard's top; a Net gust rises to clear the guard over its
---        distance at NetSpeed (OutTime to NetRiseMax), clearing the slab's edge in its first half;
+--        lifts Lift over its entry, at least clear of the edge's clearTop (its guard or a taller piece by it); a Net
+--        gust rises to clear it over its distance at NetSpeed (OutTime to NetRiseMax), standing off the slab's edge
+--        within NetOutShare of its rise;
 --   hang: still for HangTime (NetHang);
---   back: eased inward to its set-down point over BackTime, holding its height until it is inside the guard's inner
---        pieces by BodyHalf, then eased down to SetDrop over standing height.
+--   back: eased inward to its set-down point (UpdraftRules.returnPoint, clear of the edge's pieces) over BackTime,
+--        holding its height while it moves along onto it and until it is inside the guard's inner pieces by
+--        BodyHalf, then eased down to SetDrop over standing height on the floor there.
 -- Returns { phases = { { t0, T, a, o, h } }, duration, kind }.
 function UpdraftRules.carry(z, K, rootUp: number, va: number, vo: number, vh: number)
 	local e = z.edge
 	va, vo, vh = clampSpeed(va, K), clampSpeed(vo, K), clampSpeed(vh, K)
 	local a0, o0, h0 = z.a, z.o, z.h
-	local hClear = e.guardTop - e.floor + K.Clear + rootUp
+	local hClear = e.clearTop - e.floor + K.Clear + rootUp
 	local oMin = math.max(o0, e.slab + K.BodyHalf + K.Clear)
 	local net = z.kind == "Net"
 	local T1
@@ -234,21 +365,20 @@ function UpdraftRules.carry(z, K, rootUp: number, va: number, vo: number, vh: nu
 	local out = {
 		T = T1,
 		a = move(a0, va, a1, T1),
-		o = if net then move(o0, vo, o1, T1, 0, 0.5) else move(o0, vo, o1, T1),
+		o = if net then move(o0, vo, o1, T1, 0, K.NetOutShare) else move(o0, vo, o1, T1),
 		h = move(h0, vh, h1, T1),
 	}
 	local T2 = if net then K.NetHang else K.HangTime
 	local hang = { T = T2, a = hold(a1), o = hold(o1), h = hold(h1) }
-	local ra = math.clamp(a1, e.a0 + K.SetSide, e.a1 - K.SetSide)
-	local ro = -K.ReturnInset
+	local ra, ro, rh = UpdraftRules.returnPoint(e, K, a1)
 	local oc = -(e.inner + K.BodyHalf)
 	local uc = easeAt((o1 - oc) / (o1 - ro))
 	local T3 = K.BackTime
 	local back = {
 		T = T3,
-		a = move(a1, 0, ra, T3),
+		a = move(a1, 0, ra, T3, 0, uc),
 		o = move(o1, 0, ro, T3),
-		h = move(h1, 0, rootUp + K.SetDrop, T3, uc, 1),
+		h = move(h1, 0, rh + rootUp + K.SetDrop, T3, uc, 1),
 	}
 	local phases, t0 = {}, 0
 	for _, p in { out, hang, back } do
@@ -256,7 +386,7 @@ function UpdraftRules.carry(z, K, rootUp: number, va: number, vo: number, vh: nu
 		table.insert(phases, p)
 		t0 += p.T
 	end
-	return { phases = phases, duration = t0, kind = z.kind }
+	return { phases = phases, duration = t0, kind = z.kind, ra = ra, ro = ro, rh = rh }
 end
 
 -- A carry's point and velocity at t seconds (clamped to its span), in its edge's terms: a, o, h, va, vo, vh.

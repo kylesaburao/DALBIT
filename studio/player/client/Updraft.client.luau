@@ -4,34 +4,53 @@
 --   back) driven by a LinearVelocity on the root, capped at Strength (NetStrength for the net's gust) body weights, its
 --   velocity the curve's plus Gain times the distance off it: a force, so the body is carried, never stopped by a
 --   wall. A body in the net too far for a gust (Direct) is set down at once on its set-down point. The carry lets go
---   at its end, with the body just over the floor; a body still past the guard (caught on something) starts another.
+--   at its end, with the body just over the floor, or when the body is CarryBreak off the curve (moved by something
+--   else: the server's set-down); a body still past the guard (caught on something) starts another.
 --   The gusts: the server marks every character whose carry starts (the attributes GustAttribute and KindAttribute),
 --   and this client plays each one at that character: the gust's sound (an AudioPlayer in its root, wired to an
 --   emitter there, so 3D and in the Mixer's Effects group as a character's sound; swelling over the rise, rising in
 --   pitch, fading over the set-down; once per carry) and the streaks (thin translucent cool-white parts rising round
 --   the body, none while this player's own REDUCE MOTION is on).
--- Values from ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), which
--- ServerScriptService.DalbitPlayer.Updraft publishes with the edges (one child Configuration each, its LiveAttribute
--- true while its owner is built) and the plan-to-world mapping (Origin, East, North, Up: Kit.world's).
+-- Values from Kit.Updraft (the client's copy of Kit, ReplicatedStorage.DalbitShared.Kit, with Kit.world's mapping);
+-- the edges from ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), which
+-- ServerScriptService.DalbitPlayer.Updraft publishes with NetBottom: one child Configuration per edge, its
+-- LiveAttribute true while its owner is built, with a child Configuration per piece. The gust's sound is preloaded.
 -- LocalScript (RunContext Client) at ReplicatedStorage.DalbitPlayer.Updraft. Mirror of
 -- studio/player/client/Updraft.client.luau in the project folder.
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local folder = script.Parent
 local Rules = require(folder:WaitForChild("UpdraftRules"))
-local config = folder:WaitForChild("UpdraftConfig") -- Kit.Updraft.Config
-local K = config:GetAttributes()
-local ORIGIN: Vector3, EAST: Vector3, NORTH: Vector3, UP: Vector3 = K.Origin, K.East, K.North, K.Up
+local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
+local K = Kit.Updraft
+local config = folder:WaitForChild(K.Config)
+local NET_BOTTOM: number = config:GetAttribute("NetBottom")
+local ORIGIN = Kit.world(0, 0, 0)
+local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
 local player = Players.LocalPlayer
+
+task.spawn(pcall, ContentProvider.PreloadAsync, ContentProvider, { K.SoundAsset })
+
+local function reader(inst: Instance)
+	return function(k: string)
+		return inst:GetAttribute(k)
+	end
+end
 
 -- the edges, each live while the server says its owner is built
 local edges = {}
 for _, c in config:GetChildren() do
 	if c:IsA("Configuration") then
-		local e = Rules.fromConfig(function(k)
-			return c:GetAttribute(k)
-		end)
+		local pieces = {}
+		for _, q in c:GetChildren() do
+			if q:IsA("Configuration") then
+				table.insert(pieces, reader(q))
+			end
+		end
+		local e = Rules.fromConfig(reader(c), pieces)
 		e.live = c:GetAttribute(K.LiveAttribute) == true
 		c:GetAttributeChangedSignal(K.LiveAttribute):Connect(function()
 			e.live = c:GetAttribute(K.LiveAttribute) == true
@@ -73,7 +92,7 @@ end
 -- set down at once on zone z's set-down point, standing, facing in
 local function setDown(model: Model, humanoid: Humanoid, root: BasePart, z)
 	local e = z.edge
-	local at = world(Rules.toPlan(e, z.ra, z.ro, rootUp(humanoid, root)))
+	local at = world(Rules.toPlan(e, z.ra, z.ro, z.rh + rootUp(humanoid, root)))
 	local inward = worldVec(Rules.vecPlan(e, 0, -1, 0))
 	model:PivotTo(CFrame.lookAt(at, at + inward) * root.CFrame:ToObjectSpace(model:GetPivot()))
 	root.AssemblyLinearVelocity = Vector3.zero
@@ -117,11 +136,14 @@ RunService.Heartbeat:Connect(function()
 		local e = carry.edge
 		local a, o, h, va, vo, vh = Rules.sample(carry.path, t)
 		local vel = worldVec(Rules.vecPlan(e, va, vo, vh))
+		local off = world(Rules.toPlan(e, a, o, h)) - root.Position
 		if t >= carry.path.duration then
 			stop()
 			root.AssemblyLinearVelocity = vel
+		elseif off.Magnitude > K.CarryBreak then
+			stop()
 		else
-			carry.lv.VectorVelocity = vel + (world(Rules.toPlan(e, a, o, h)) - root.Position) * K.Gain
+			carry.lv.VectorVelocity = vel + off * K.Gain
 		end
 		return
 	end
@@ -129,7 +151,7 @@ RunService.Heartbeat:Connect(function()
 		return
 	end
 	local x, y, z = toPlan(root.Position)
-	local zone = Rules.zoneOf(edges, K, x, y, z, K.NetBottom)
+	local zone = Rules.zoneOf(edges, K, x, y, z, NET_BOTTOM, rootUp(humanoid, root))
 	if zone then
 		begin(model, humanoid, root, zone)
 	end
