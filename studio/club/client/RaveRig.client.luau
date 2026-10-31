@@ -242,6 +242,10 @@ local onsets, lastEnv = nil, 0
 local cueTrack, cueMap, cues, anchor = nil, nil, {}, 0
 local lastDropAt, detDrops, detDropAt = nil, nil, nil
 local flashUntil, flashKey, flashDrop, flashing = -math.huge, nil, nil, false
+-- the cones' special moments: the cue map's for the level (ClubRave.moments, made again on a new map or the event mode
+-- turning), and one the player's MomentForce attribute starts at the TimePosition it is set (a shape's name)
+local moments, momentCues, momentEvent = {}, nil, nil
+local forceLast, forced = nil, nil
 local level = ClubRave.NORMAL
 
 -- the accent ClubRig's wash was last handed (nil: none set)
@@ -321,20 +325,30 @@ end
 -- takes it) at its place (its pair's with Kit's Mirror, else its own), and each head's aim into the pit's box: across
 -- it by u, along it by v toward its own end (its side; the middle line for a cone on it), on the floor or up at Air of
 -- the way to its own height. With VipJoin off the VIP heads keep ClubRig's ledge sweep through its half of each
--- VipPeriod. The heads and pars only while Kit's Cones.Enabled; the DJ front light whenever on
+-- VipPeriod. The heads and pars only while Kit's Cones.Enabled; the DJ front light whenever on.
+-- A special moment (ClubRave.moment, momentAge beats into one of momentShape, set by the frame): every head, the VIP
+-- heads and floods too, aims by the shape at Air of the way up to its own height, at the moment's speed and ease,
+-- the bus's share of its aim blending back to ClubRig's scan after it
+local momentAge, momentShape = nil, nil
 local function cones(on: boolean)
 	local C = P and P.cones
 	if on and cache and C and C.Enabled then
-		ClubRave.cones(state, P, C.Mirror and cache.half or cache.count, cache.fastest)
+		local n = C.Mirror and cache.half or cache.count
+		ClubRave.cones(state, P, n, cache.fastest)
+		ClubRave.moment(state, P, n, momentAge, momentShape, cache.fastest)
 		local fixtures = state.L and state.L.fixtures or P.clubFixtures
 		local wash = fixtures.Wash == true
 		local mid, half, floor = cache.pitMid, cache.pitHalf, cache.pitY
 		local ledge = not C.VipJoin and workspace:GetServerTimeNow() % cache.vipPeriod < cache.vipPeriod / 2
+		local blend = state.momentBlend
 		for _, e in cache.heads do
 			local k = C.Mirror and e.pair or e.own
 			bus.heads[e.index] = state.coneG[k]
 			bus.headWhite[e.index] = not (wash and state.coneAccent[k])
-			if not C.Aim or e.vip and ledge then
+			if blend then
+				local x, z = ClubRave.momentAim(C, state.momentShape, state.momentAge, e.around / TURN)
+				bus.aim[e.index] = Vector3.new(mid.X + half.X * x, floor + C.Air * (e.pos.Y - floor), mid.Z + half.Z * z)
+			elseif not C.Aim or e.vip and ledge then
 				bus.aim[e.index] = nil
 			else
 				local y = state.coneDown[k] and floor or floor + C.Air * (e.pos.Y - floor)
@@ -348,15 +362,21 @@ local function cones(on: boolean)
 			bus.parWhite[e.lens] = not (wash and state.coneAccent[k])
 		end
 		bus.shaft = C.Shaft
-		-- with Aim off the heads keep ClubRig's own speed and cone opening as well as its aim
+		-- with Aim off the heads keep ClubRig's own speed and cone opening as well as its aim (but in a moment)
 		if C.Aim then
 			bus.speed, bus.open, bus.openRange = state.coneL.Speed, C.Open, C.Open
 		else
 			bus.speed, bus.open, bus.openRange = nil, nil, nil
 		end
+		if blend then
+			bus.speed, bus.ease, bus.blend = C.MomentSpeed, C.MomentEase, blend
+		else
+			bus.ease, bus.blend = nil, nil
+		end
 		bus.active = true
 	elseif bus.active then
 		bus.active = false
+		bus.ease, bus.blend = nil, nil
 		for _, t in { bus.heads, bus.aim, bus.headWhite, bus.pars, bus.parWhite } do
 			table.clear(t)
 		end
@@ -662,6 +682,23 @@ RunService.RenderStepped:Connect(function(dt)
 		cones(false)
 		return
 	end
+	-- the special moment now, the latest of the map's and a forced one, and the beats into it
+	local C = P.cones
+	local event = level == ClubRave.EVENT
+	if cues ~= momentCues or event ~= momentEvent then
+		momentCues, momentEvent = cues, event
+		moments = ClubRave.moments(cues, event, C, (C.MomentPhrases * P.PhraseBeats + C.MomentEaseBeats) * beatLen)
+	end
+	local force = player:GetAttribute(C.MomentForce)
+	if force ~= forceLast then
+		forceLast = force
+		forced = ClubRave.MOMENT_SHAPES[force] and { t = pos, shape = force } or nil
+	end
+	local m = ClubRave.momentAt(moments, pos)
+	if forced and pos >= forced.t and (not m or forced.t >= m.t) then
+		m = forced
+	end
+	momentAge, momentShape = m and (pos - m.t) / beatLen, m and m.shape
 	if accentDirty then
 		accents()
 		accentDirty = false
