@@ -4787,8 +4787,10 @@ Places       One place per diner (brief 22 items 27-29; Setting,
              table with none). A dining player's Folder Players.<name>.Dine
              carries Table, Key, Seat, Away, the Place seat and the numbered
              Seats with their mats; their client alone (PlaceClient) shows
-             TABLE 12 | SEAT 3 over their place on sitting, a cool-white
-             line round it, a disc with the number over their chair while
+             TABLE 12 | SEAT 3 over their place on sitting with a
+             cool-white line round the place that fades with it (also with
+             the switch note and on coming back; never on while simply
+             seated), a disc with the number over their chair while
              away, and, in another free chair of the table, a bottom-centre
              card SWITCH TO SEAT 5? (SWITCH moves the whole place, Setting.
              move; KEEP SEAT 3, or 10 s, shows YOUR PLACE IS SEAT 3 over
