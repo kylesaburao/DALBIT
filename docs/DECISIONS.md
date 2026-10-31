@@ -1796,3 +1796,11 @@ Branch `hud-space`, merged into main through b29d750 and its follow-ups (live fr
 | hs-4 | The right-edge column (brief 18 item 18) | — | **Centred on the screen's vertical middle, from the bottom SETTINGS, STAFF, DANCE, EMOTE, PHOTO, EVENTS** (`Kit.Display.EdgeButtons`), placed by `EdgeSlot`; a disc the player lacks or that is hidden takes no place (`EdgePresence`); on a short screen the gap tightens to RowGap before a second column | Current |
 | hs-5 | Edge panels (the user, 2026-10-30: "It doesn't need a close button because you can just toggle the right UI") | Close buttons / **the disc toggles** | **One edge panel open at a time** (`EdgeSlot.panel`, the LocalPlayer attribute `Kit.Display.EdgeOpenAttribute`; photo mode counts as one), no CLOSE buttons | Current |
 | hs-6 | The STAFF panel's CROWD row (brief 18 item 13) | — | **One row LOW, NORMAL, BUSY, EVENT, one lit** (`studio/sky/client/CrowdRow.luau`, `Kit.Atmosphere.Panel.CrowdLevels`): EVENT turns event mode on, a level ends it and sets that level; disabled with the reason on a locked event night (5q-en-4) | Current |
+
+## Brief 19: b3's leftovers (2026-10-31, builder3)
+
+Items 5 and 6 are recorded above (hs-3) and in `docs/ops/gates.md`; item 5's hud-space records are the "HUD rework" section.
+
+| # | Decision | Options | Chosen | Status |
+|---|---|---|---|---|
+| b19-1 | The violet light under ECLIPSE's flush door (9a), off the rave's white-plus-one-accent rule (rave-5) (the user, 2026-10-31: "Only fix blue laser lenses. Violet light from door is intended.") | Bring it into the rave's colours / **keep it** | **Intended, kept as built**: `F.ClubUv` (Palette.UvViolet) pulsing with the music under the black door (9a, 6a); rave-5's rule governs the rig's lights, not the door's leak | Current |
