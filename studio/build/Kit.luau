@@ -222,7 +222,7 @@ Kit.Finish.Books = {
 -- check, in turn.
 Kit.Finish.ClubBottles = { Kit.Palette.SojuGlass, Kit.Palette.BrownGlass, Kit.Palette.Crystal }
 Kit.Finish.Coats = { Kit.Palette.Charcoal, Kit.Palette.Bark, Kit.Palette.Oxblood, Kit.Palette.BlackStone, Kit.Palette.Hood }
--- The full banchan spread's foods in turn (kimchi, spinach, bean sprouts, braised potato), the sauce trio's sauces
+-- The banchan's foods in turn (kimchi, spinach, bean sprouts, braised potato), the sauce trio's sauces
 -- (gochujang, ssamjang, sesame oil and salt) and the dolsot's stew: colour from food (section 7).
 Kit.Finish.Banchan = { Kit.Palette.Kimchi, Kit.Palette.Greens, Kit.Palette.Ceramic, Kit.Palette.Bark }
 Kit.Finish.Sauces = { Kit.Palette.Kimchi, Kit.Palette.Bark, Kit.Palette.Oak }
@@ -1715,7 +1715,6 @@ Kit.Detail = {
 	SHAKER_CAP_H = 0.2,     -- cap height
 	TUMBLER_R = 0.2,        -- glass tumbler radius
 	TUMBLER_H = 0.35,       -- tumbler height
-	TRENCH_SLICES = 8,      -- meat slices spread along the communal trench's grate, beef and pork in turn
 	BOOKS = 7,              -- books in a run on each bookcase level, from alternate ends
 	BOOK_W = 0.3,           -- book thickness along the shelf
 	BOOK_D = 0.8,           -- book depth into the shelf: inside the shelf's depth in front of the back panel
