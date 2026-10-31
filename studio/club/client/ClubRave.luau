@@ -75,6 +75,18 @@ ClubRave.FIXTURES = { Wash = true, Lasers = true, Halo = true }
 -- Every start, stop and stab falls on a beat and every turn on a beat or half-beat; at most Cap of a unit's beams are
 -- lit at once (the groups the beat ranks first), all of them only through PeakAllBeats of a peak drop.
 ClubRave.LASER_LOOKS = { cross = true, fan = true, alternate = true, scan = true, stabs = true, chase = true }
+-- the cones' values (Kit.ClubLife.Rave.Cones, published as RaveCone_<Name> and RaveCone_<Level>_<Name>)
+ClubRave.CONE_PREFIX = "RaveCone_"
+ClubRave.CONE_SHARED = { "ChaseSteps", "GapBeats", "SlamBeats", "RampCurve", "Shaft", "RoamShapes", "Spread",
+	"RoamColumns", "RoamRows", "ReturnBeats", "ConvergeSpeed", "FillRangeOpen",
+	"ConvergeBeats", "ConvergeRadius", "FillOpen", "SlamOpen", "CalmSpeed", "DjAccentBeats", "DjBrightness", "CoverZ",
+	"CoverStep", "CoverShare", "CoverLevel" }
+ClubRave.CONE_LEVEL = { "Fill", "Kick", "ChaseKick", "PulseBeats", "DjFloor", "RoamBeats", "Speed", "CoverGap",
+	"CoverGapDrop" }
+-- the cones' levels this frame, from RaveRig to ClubRig's hook on the same client (one table for both): active while
+-- RaveRig drives them (ClubRig reads them only while it answers RaveRig's ask), heads by head number, pars by lens,
+-- shaft the beams' share
+ClubRave.bus = { active = false, heads = {}, pars = {}, shaft = 0 }
 -- the sections: a drop (from a drop or burst until the next break), a break (from a break until the build), a build
 -- (the ramp into a mapped drop) and main (no map information)
 ClubRave.DROP, ClubRave.BREAK, ClubRave.BUILD, ClubRave.MAIN = "drop", "break", "build", "main"
@@ -118,6 +130,32 @@ function ClubRave.params(attrs: { [string]: any }): Params?
 		end
 	end
 	P.clubFixtures = ClubRave.hardSet(P.ClubFixtures)
+	local C = { levels = {} }
+	for _, k in ClubRave.CONE_SHARED do
+		C[k] = attrs[ClubRave.CONE_PREFIX .. k]
+		if C[k] == nil then
+			return nil
+		end
+	end
+	for _, level in { ClubRave.CLUB, ClubRave.RAVE, ClubRave.EVENT } do
+		local L = {}
+		for _, k in ClubRave.CONE_LEVEL do
+			L[k] = attrs[ClubRave.CONE_PREFIX .. level .. "_" .. k]
+			if L[k] == nil then
+				return nil
+			end
+		end
+		C.levels[level] = L
+	end
+	C.shapes = {}
+	for shape in string.gmatch(C.RoamShapes, "[^,]+") do
+		local fx, fz = string.match(shape, "^%s*([%d%.]+):([%d%.]+)%s*$")
+		if not fx then
+			return nil
+		end
+		table.insert(C.shapes, { tonumber(fx), tonumber(fz) })
+	end
+	P.cones = C
 	if not ClubRave.CLUB_LASER[P.ClubLaserColor] then
 		return nil
 	end
@@ -314,6 +352,7 @@ function ClubRave.frame(s: { [string]: any }, P: Params, level: string, b: numbe
 	s.section, s.buildProgress, s.dropAge, s.breakAge, s.peak = sec.section, sec.buildProgress, sec.dropAge,
 		sec.breakAge, sec.peak
 	s.buildBeats, s.beatsToDrop = sec.buildBeats, sec.beatsToDrop
+	s.levelCones = P.cones.levels[level]
 	s.reduceMotion, s.swell = false, swell
 	-- the room's accent: at Club the ClubAccents a phrase each; at Rave and Event the level's Accent, its DropAccent
 	-- from a drop to the DropPhrases-th phrase change after it; allRed through a peak drop's first PeakRedBeats beats
@@ -485,6 +524,130 @@ function ClubRave.beam(s: { [string]: any }, i: number, k: number, n: number): (
 		return s.beamG[m], -s.beamYaw[m], s.beamTilt[m], s.beamAccent[m]
 	end
 	return s.beamG[k], s.beamYaw[k], s.beamTilt[k], s.beamAccent[k]
+end
+
+local TURN = 2 * math.pi -- a full turn, in radians
+
+-- whether the heads converge now: from ConvergeBeats before a mapped drop through its slam
+local function converging(s, C): boolean
+	return (s.beatsToDrop > 0 and s.beatsToDrop <= C.ConvergeBeats) or s.dropAge < C.SlamBeats
+end
+
+-- The regions of the pit (RoamColumns by RoamRows, numbered from 1 across then along) for heads at `places` (each
+-- {x, z} in the pit's box, -1..1 of its half-sizes, scale its half-sizes in studs): the one-to-one match of heads to
+-- regions whose farthest head is nearest (then the least distance in all), so no region is left to a head across the
+-- pit; returns each head's region (nil for a head left over)
+function ClubRave.regions(P: Params, places: { { number } }, scale: { number }): { number? }
+	local C = P.cones
+	local centres = {}
+	for r = 1, C.RoamColumns * C.RoamRows do
+		local col, row = (r - 1) % C.RoamColumns, math.floor((r - 1) / C.RoamColumns)
+		centres[r] = { -1 + (2 * col + 1) / C.RoamColumns, -1 + (2 * row + 1) / C.RoamRows }
+	end
+	local function dist(i, r)
+		return math.sqrt(((places[i][1] - centres[r][1]) * scale[1]) ^ 2 + ((places[i][2] - centres[r][2]) * scale[2]) ^ 2)
+	end
+	local best, bestKey = {}, { math.huge, math.huge }
+	local pick, used = {}, {}
+	local function search(i, far, sum)
+		if far > bestKey[1] or (far == bestKey[1] and sum >= bestKey[2]) then
+			return
+		elseif i > #places then
+			bestKey = { far, sum }
+			best = table.clone(pick)
+			return
+		end
+		local any = false
+		for r = 1, #centres do
+			if not used[r] then
+				any = true
+				used[r], pick[i] = true, r
+				local d = dist(i, r)
+				search(i + 1, math.max(far, d), sum + d)
+				used[r], pick[i] = false, nil
+			end
+		end
+		if not any then
+			search(i + 1, far, sum)
+		end
+	end
+	search(1, 0, 0)
+	return best
+end
+
+-- A head's roam in state s over its region (from ClubRave.regions; nil, the whole box: a VIP head off its ledge):
+-- its aim's offset across the pit's box (-1..1 of its half-sizes, x and z) along the phrase's figure (RoamShapes in
+-- turn, a new one each phrase), once round every RoamBeats, Spread of its region or the box; 0, 0 and true while
+-- converging on the centre (the region heads: the VIP heads keep their ledge sweep). Nil at Normal.
+function ClubRave.roam(s: { [string]: any }, P: Params, region: number?): (number?, number?, boolean?)
+	local C = P.cones
+	local L = C.levels[s.level]
+	if not L then
+		return nil, nil, nil
+	elseif converging(s, C) and region then
+		return 0, 0, true
+	end
+	local shape = C.shapes[s.phrase % #C.shapes + 1]
+	local cols, rows = C.RoamColumns, C.RoamRows
+	local t, ph = s.b / L.RoamBeats, (region or 0) / (cols * rows)
+	local fx, fz = math.sin(TURN * (shape[1] * t + ph)), math.sin(TURN * (shape[2] * t + 2 * ph))
+	if not region then
+		return C.Spread * fx, C.Spread * fz, false
+	end
+	local col, row = (region - 1) % cols, math.floor((region - 1) / cols)
+	-- the region's centre and half-size, in the box's -1..1
+	local hx, hz = 1 / cols, 1 / rows
+	return -1 + hx * (2 * col + 1) + hx * C.Spread * fx, -1 + hz * (2 * row + 1) + hz * C.Spread * fz, false
+end
+
+-- The heads' cone opening in state s (0 the wash .. 1 the burst cone), for the angle and for the reach: SlamOpen on
+-- the slam, else FillOpen and FillRangeOpen
+function ClubRave.open(s: { [string]: any }, P: Params): (number, number)
+	if s.dropAge < P.cones.SlamBeats then
+		return P.cones.SlamOpen, P.cones.SlamOpen
+	end
+	return P.cones.FillOpen, P.cones.FillRangeOpen
+end
+
+-- The DJ front light in state s: its level (the cones' at the rig's middle, never under the level's DjFloor) and
+-- whether it takes the accent (DjAccentBeats from a drop), else white. Nil at Normal.
+function ClubRave.dj(s: { [string]: any }, P: Params): (number?, boolean?)
+	local L = P.cones.levels[s.level]
+	if not L then
+		return nil, nil
+	end
+	return math.max(ClubRave.cone(s, P, 0) :: number, L.DjFloor), s.dropAge < P.cones.DjAccentBeats
+end
+
+-- A cone's level (0..1 of its full) in state s at `across` (0 at the rig's middle line, 1 at its sides, the same both
+-- sides): its level's fill with a kick on each beat falling over PulseBeats; through a drop, the chase's band
+-- (ChaseSteps bands from the middle out, stepping a beat each, outward on even phrases) kicking ChaseKick; a build
+-- ramping to full; black for the last GapBeats before a mapped drop, full for SlamBeats from it. Nil at Normal.
+function ClubRave.cone(s: { [string]: any }, P: Params, across: number): number?
+	local C = P.cones
+	local L = C.levels[s.level]
+	if not L then
+		return nil
+	end
+	if s.beatsToDrop > 0 and s.beatsToDrop <= C.GapBeats then
+		return 0
+	elseif s.dropAge < C.SlamBeats then
+		return 1
+	elseif s.section == ClubRave.BUILD then
+		return L.Fill + (1 - L.Fill) * s.buildProgress ^ C.RampCurve
+	end
+	local b = s.b
+	local beat = math.floor(b)
+	local env = math.exp(-(b - beat) / L.PulseBeats)
+	local kick = L.Kick * env
+	if s.section == ClubRave.DROP then
+		local band = math.min(math.floor(math.clamp(across, 0, 1) * C.ChaseSteps), C.ChaseSteps - 1)
+		local step = beat % C.ChaseSteps
+		if (s.dir > 0 and step or C.ChaseSteps - 1 - step) == band then
+			kick = math.max(kick, L.ChaseKick * env)
+		end
+	end
+	return L.Fill + (1 - L.Fill) * kick
 end
 
 return table.freeze(ClubRave)

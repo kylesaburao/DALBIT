@@ -90,6 +90,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 
 local ClubCues = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubCues"))
+local raveBus = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubRave")).bus -- rave hook
 
 local TURN = 2 * math.pi -- a full turn, in radians
 local rig = script.Parent
@@ -409,6 +410,12 @@ RunService.RenderStepped:Connect(function(dt)
 	local accentLensName = life and life:GetAttribute("Rave_AccentLensAttr")
 	local raveAccent = accentName ~= nil and rig:GetAttribute(accentName) or nil
 	local raveAccentLens = accentLensName ~= nil and rig:GetAttribute(accentLensName) or nil
+	-- the cones (brief 18 item 38): while it answers RaveRig, the heads' levels (but their flashes), their lenses and
+	-- beams, and the pars' come from RaveRig's levels in ClubRave.bus;
+	local cones = looping and raveBus and raveBus.active and raveBus or nil
+	-- with them the heads roam where RaveRig aims them (and converge for a drop) at its speed, their cones open as it
+	-- says; with reduce motion they move at most the CalmSpeed of their speeds
+	local calmCap = calm and life and life:GetAttribute("RaveCone_CalmSpeed") or nil
 	-- ---- rave hook (end) ----
 	local holdDrops, holdPeaks = false, false
 	if music and music:GetAttribute("PausedAt") ~= nil then
@@ -516,6 +523,8 @@ RunService.RenderStepped:Connect(function(dt)
 	table.clear(parts)
 	table.clear(frames)
 	local headFlash = headFlash * raveBoost -- rave hook
+	local openAll = open -- rave hook
+	if cones then open = cones.open end -- rave hook
 	for i, e in heads do
 		if not hold then
 			-- the heads keep scanning through a drop and under "Strobe": they flash where they are
@@ -523,6 +532,7 @@ RunService.RenderStepped:Connect(function(dt)
 			local vip = e.vipLo and t % vipPeriod < vipPeriod / 2
 			e.floorY = (vip and e.vipLo.Y or pitMin.Y) + beamClear
 			local target = vip and scan(e.vipLo, e.vipHi, t, phase, spread) or scan(pitMin, pitMax, t, phase, spread)
+			if cones and cones.aim[e.index] then target, vip, e.floorY = cones.aim[e.index], false, pitMin.Y + beamClear end -- rave hook
 			-- a pit target beyond the light's Range comes in along the floor toward the point under the head,
 			-- so its pool always lands (a VIP target is in reach by its box)
 			local reach = target - e.origin
@@ -540,6 +550,8 @@ RunService.RenderStepped:Connect(function(dt)
 				phi, theta = phi2, -theta
 			end
 			local vp, vt = panSpeed * speed * dt, tiltSpeed * speed * dt
+			if cones then vp, vt = panSpeed * cones.speed * dt, tiltSpeed * cones.speed * dt end -- rave hook
+			if calmCap then vp, vt = math.min(vp, panSpeed * calmCap * dt), math.min(vt, tiltSpeed * calmCap * dt) end -- rave hook
 			e.phi = wrap(e.phi + math.clamp(wrap(phi - e.phi) * ease, -vp, vp))
 			e.theta += math.clamp((theta - e.theta) * ease, -vt, vt)
 		end
@@ -558,14 +570,18 @@ RunService.RenderStepped:Connect(function(dt)
 		local full = headMin + (1 - headMin) * glow
 		local rest = washLevel * breath
 		local on = off and 0 or strobing and (flashing and headFlash or 0) or rest + (full - rest) * open
+		if cones and not strobing and cones.heads[e.index] then on = cones.heads[e.index] end -- rave hook
 		local hot = ((1 + math.cos(2 * (TURN * t / coreTurn - e.around))) / 2) ^ coreSharp
 		local glint = (washLens + (1 - washLens) * hot) * breath
 		local lit = off and 0 or strobing and (flashing and 1 or 0) or glint + (math.min(full, 1) - glint) * open
+		if cones and not strobing and cones.heads[e.index] then lit = cones.heads[e.index] end -- rave hook
 		local flash = strobing and flashing
 		if e.light then
 			e.light.Brightness = headBright * on
 			e.light.Angle = washAngle + (burstAngle - washAngle) * open
+			if cones then open = cones.openRange end -- rave hook
 			e.light.Range = washRange + (headRange - washRange) * open
+			if cones then open = cones.open end -- rave hook
 			e.light.Color = flash and white or washColor
 		end
 		if e.lens then
@@ -573,10 +589,12 @@ RunService.RenderStepped:Connect(function(dt)
 			e.lens.Color = flash and lensWhite or lensColor
 		end
 	end
+	open = openAll -- rave hook
 	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	-- the heads' beams (item 17): at the beams' level (shaft); each runs along its light's aim to beamClear over the
 	-- floor it aims at (at most its Range), as wide as the head's burst cone there, fading out at its end
 	local beamsOn = shaft > 0 and not off
+	beamsOn = beamsOn or cones ~= nil -- rave hook
 	local coneSpread = 2 * math.tan(math.rad(burstAngle) / 2)
 	for _, e in heads do
 		if e.core and e.glowBeam and e.beamFrom and e.beamTo then
@@ -595,6 +613,7 @@ RunService.RenderStepped:Connect(function(dt)
 				e.core.Width0, e.core.Width1 = w0, w1
 				e.glowBeam.Width0, e.glowBeam.Width1 = w0 * beamGlowW, w1 * beamGlowW
 				-- its level in beamSteps steps: the transparency sequences are rebuilt only when it moves a step
+				if cones then shaft = (cones.heads[e.index] or 0) * cones.shaft end -- rave hook
 				local thin = math.round(shaft * math.min(1, beamCapLen / math.max(len, beamCapLen)) * beamSteps) / beamSteps
 				if thin ~= e.beamLevel then
 					e.beamLevel = thin
@@ -623,7 +642,9 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	-- the par cans: the room's colour, breathing with the swell
+	local breathAll = breath -- rave hook
 	for _, q in pars do
+		if cones then breath = cones.pars[q[1]] or breathAll end -- rave hook
 		q[1].Transparency = dim * (1 - breath)
 		q[1].Color = lensColor
 		if q[2] then
