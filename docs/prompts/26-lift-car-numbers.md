@@ -81,3 +81,13 @@ Answers after the build (2026-10-31, on builder3's 77272eef and its captures in 
     builder2's ride-along servers). Agree the NPC side with builder5 (Life's lift legs) and
     builder2 (servers). Offline: an ordering test that the open comes after the place. One
     capture taken the instant the doors begin to open, with riders already inside.
+
+12. **Arrival lag: load during the ride (the user, 2026-10-31, after builder3's measurement).**
+    builder3 found that the arrival freeze (about 1 to 1.5 s, at arrivals at G and at 150 from G) is the
+    engine streaming in 50k to 70k instances right after RideEnd. Scripts are not the cause (TableDetail
+    costs under 1 ms). The server's stream request returns almost at once, so Landing is skipped and the
+    doors open at RideEnd. The fix: request the destination's stream when the ride starts, so it arrives
+    while the riders are in the closed car. Keep the doors shut until the rider's client confirms the
+    destination has streamed in, capped by ArrivalLoadMax so a slow device never waits forever. NPC
+    riders keep SettleHold. Prove it in one TestPlace3 Play run: the same five rides, the door-open time
+    against the client's loaded signal, and the long frames per arrival.
