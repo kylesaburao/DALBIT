@@ -1321,6 +1321,8 @@ local function guestMain(m)
 		npc.model:Destroy()
 		return
 	end
+	-- its base track before it counts as entered: an arrival's doors open only once every guest stands in the car idling
+	animate(npc)
 	m.entered = true
 	walkerLoop(m, guestIdle)
 end
@@ -1633,7 +1635,12 @@ local function arrive(p)
 		if ok and res then
 			ticket = res
 			p.arrival = ticket
-			pcall(ticket.open)
+			-- the car at the floor with its doors shut (ticket.ready); a Lifts without it opens first, as before
+			if ticket.ready then
+				pcall(ticket.ready)
+			else
+				pcall(ticket.open)
+			end
 		elseif not ok then
 			warn("Life: party " .. p.id .. " could not call a lift: " .. tostring(res))
 		end
@@ -1659,6 +1666,24 @@ local function arrive(p)
 		for _, m in ready do
 			m.failed = true
 		end
+	end
+	if ticket and ticket.ready then
+		-- the doors open once every guest has entered (or failed), so nobody appears in an open car; Lifts opens the
+		-- car anyway at its own cap, and LiftWait bounds the wait here
+		local deadline = os.clock() + C.LiftWait
+		local waiting = true
+		while waiting and alive and os.clock() < deadline do
+			waiting = false
+			for _, m in ready do
+				if not (m.entered or m.failed or m.dead) then
+					waiting = true
+				end
+			end
+			if waiting then
+				task.wait(C.Tick)
+			end
+		end
+		pcall(ticket.open)
 	end
 	p.entered = true
 end
