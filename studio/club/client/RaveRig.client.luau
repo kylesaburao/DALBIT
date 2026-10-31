@@ -572,7 +572,7 @@ end
 -- the haze machines' puff on a drop (brief 18 item 50; ClubLife's RaveHaze_ values, Kit.ClubLife.Rave.Haze): each machine
 -- streamed in blows ClubLife's RaveHaze_Burst puffs (PeakBurst times as many on a peak drop) from a copy of the pit's
 -- haze emitter on its nozzle, out along its aim, in the haze's colour now (the room's accent toned toward white, as
--- ClubRig's hook shows it) at the haze's brightness now
+-- ClubRig's hook shows it) at the haze's brightness and LightEmission now
 local function puff(peak: boolean)
 	local c = cache
 	if not (c and c.haze and life) then
@@ -602,7 +602,7 @@ local function puff(peak: boolean)
 		e.Drag = h("PuffDrag")
 		e.SpreadAngle = Vector2.new(h("PuffSpread"), h("PuffSpread"))
 		e.Size = NumberSequence.new(size, size * h("PuffGrow"))
-		e.Color, e.Brightness = color, c.haze.Brightness
+		e.Color, e.Brightness, e.LightEmission = color, c.haze.Brightness, h("Emission")
 		e:Emit(count)
 	end
 end

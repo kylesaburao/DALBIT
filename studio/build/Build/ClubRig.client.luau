@@ -274,8 +274,10 @@ end
 local hazes = {}
 local wash = rig:FindFirstChild("Wash")
 -- the silhouette haze (brief 18 item 50): each emitter's build rate kept (q[3]) beside the rate it runs at; the column -- rave hook
--- over the pit (the tallest haze box), which the accent's patches drift through; the patches, made on the first frame -- rave hook
-local hazeBand, patches, hazeLast = nil, {}, nil -- rave hook
+-- over the pit (the tallest haze box), which the accent's patches drift through; the field's emitters and the patches, -- rave hook
+-- made on the first frame with its values and again when its shape changes; the colour and look they last took -- rave hook
+local hazeField = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubRave")).hazeField -- rave hook
+local hazeBand, field, fieldShape, hazeLast, hazeLook, hazeEmission = nil, {}, nil, nil, nil, nil -- rave hook
 if wash then
 	for _, e in wash:GetDescendants() do
 		if e:IsA("ParticleEmitter") and e.Name == "Haze" then
@@ -651,19 +653,35 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	-- ---- rave hook (begin) ----
 	-- The silhouette haze (brief 18 item 50, README "ECLIPSE rave"; ClubLife's RaveHaze_ values, Kit.ClubLife.Rave.Haze,
-	-- read each frame so they tune live): the haze runs at Density times its build rate at every level. While RaveRig
-	-- hands the wash the room's accent, AccentShare of it drifts in the accent's patches and the rest takes the accent
-	-- toned toward white (Tone of the way from white), so the haze shows white and one accent, never two accents; with
-	-- no accent (Normal) it is the wash's colour as before, with no patches
-	local hazeDensity = life and life:GetAttribute("RaveHaze_Density") or 1
-	local accentShare = raveAccent and life:GetAttribute("RaveHaze_AccentShare") or 0
-	for _, q in hazes do
-		q[2] = q[3] * hazeDensity * (1 - accentShare)
+	-- read each frame so they tune live): the pit's own emitters run at Base of their build rate, and a field of
+	-- emitters over the whole club carries the rest, so the haze in all is Density times the pit's build rate. Every
+	-- puff glows at Glow of the haze's brightness with LightEmission Emission, low, so overlapping puffs blend their
+	-- colour instead of adding up to white. While RaveRig hands the wash the room's accent, the haze takes the accent
+	-- toned Tone of the way from white, and AccentShare of the field drifts in the accent's patches at the full accent:
+	-- white and one accent, never two accents. With no accent (Normal) it is the wash's colour, with no patches
+	local function h(name)
+		return life and life:GetAttribute("RaveHaze_" .. name)
 	end
-	local hazeColor = raveAccent and white:Lerp(raveAccent, life:GetAttribute("RaveHaze_Tone") or 1) or washColor
+	local hazeOn = h("Density") ~= nil
+	local accentShare = hazeOn and raveAccent and h("AccentShare") or 0
+	local hazeBuilt = 0
+	for _, q in hazes do
+		q[2] = q[3] * (hazeOn and h("Base") or 1)
+		hazeBuilt += q[3]
+	end
+	local fieldRate = hazeOn and hazeBuilt * (h("Density") - h("Base")) or 0
+	local hazeBright = hazeBright * (hazeOn and h("Glow") or 1)
+	local hazeColor = raveAccent and white:Lerp(raveAccent, h("Tone") or 1) or washColor
 	local washSeq = nil
 	if hazeColor ~= hazeLast then
 		hazeLast, washSeq = hazeColor, ColorSequence.new(hazeColor)
+	end
+	local emission = hazeOn and h("Emission") or nil
+	if emission and emission ~= hazeEmission then
+		hazeEmission = emission
+		for _, q in hazes do
+			q[1].LightEmission = emission
+		end
 	end
 	-- ---- rave hook (end) ----
 	-- the wash's haze: on but under "Off", breathing with the swell in the room's colour; a burst lifts its glow and
@@ -681,58 +699,89 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	-- ---- rave hook (begin) ----
-	-- the accent's patches: Patches emitters (copies of the column's), each in a box PatchSize across and as tall as the
-	-- column, drifting over it on the shared clock at about PatchDrift times Billow studs a second, each on its own
-	-- path; their puffs stay where they rise, so each patch trails a soft billow. Together AccentShare of the haze's
-	-- rate, in the accent (with none, the wash's colour, at no rate: the last puffs fade where they are)
-	local patchN = hazeBand and life and life:GetAttribute("RaveHaze_Patches") or 0
-	if patchN ~= #patches then
-		for _, p in patches do
+	-- the field (ClubRave.hazeField): the club's plan (ClubLife's ClubMin..ClubMax, less the vestibule's VestibuleMin..
+	-- VestibuleMax) in columns about Cell across, floor to ceiling, densest over the pit and thinning into the room over
+	-- Spread studs with no edge; each column a box with a copy of the pit column's emitter, its rate its share of the
+	-- field's by weight times plan area. The accent's patches: Patches more, each PatchSize across and as tall as the
+	-- pit's column, drifting over it on the shared clock at about PatchDrift times Billow studs a second, each on its
+	-- own path; their puffs stay where they rise, so a patch trails a soft billow. The field's and the patches' puffs are
+	-- ParticleSize across at Opacity (fading in and out over Fade of their life). Made again when those values change
+	local lo, hi = life and life:GetAttribute("ClubMin"), life and life:GetAttribute("ClubMax")
+	local shape = hazeOn and hazeBand and lo and hi
+		and table.concat({ h("Cell"), h("Spread"), h("Patches"), h("PatchSize") }, " ") or nil
+	if shape ~= fieldShape then
+		fieldShape, hazeLook = shape, nil
+		for _, p in field do
 			p.box:Destroy()
 		end
-		table.clear(patches)
-		local source = hazeBand:FindFirstChildOfClass("ParticleEmitter")
-		for k = 1, patchN do
-			local box = Instance.new("Part")
-			box.Name, box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch = "HazePatch", true, false, false, false
-			box.Transparency, box.CastShadow = 1, false
-			local e = source:Clone()
-			e.Name, e.Rate = "HazePatch", 0
-			e.Parent = box
-			box.Parent = wash
-			patches[k] = { box = box, e = e, color = nil, size = nil }
+		table.clear(field)
+		if shape then
+			local vlo, vhi = life:GetAttribute("VestibuleMin"), life:GetAttribute("VestibuleMax")
+			local cells = hazeField(lo.X, lo.Z, hi.X, hi.Z, { pitMin.X, pitMin.Z, pitMax.X, pitMax.Z }, h("Cell"),
+				h("Spread"), vlo and vhi and { vlo.X, vlo.Z, vhi.X, vhi.Z } or nil)
+			local sum = 0
+			for _, c in cells do
+				sum += c[5] * c[3] * c[4]
+			end
+			local source = hazeBand:FindFirstChildOfClass("ParticleEmitter")
+			local function make(name, size, at, share, patch)
+				local box = Instance.new("Part")
+				box.Name, box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch = name, true, false, false, false
+				box.Transparency, box.CastShadow, box.Size, box.CFrame = 1, false, size, CFrame.new(at)
+				local e = source:Clone()
+				e.Name, e.Rate = name, 0
+				e.Parent = box
+				box.Parent = wash
+				table.insert(field, { box = box, e = e, share = share, patch = patch, color = nil })
+			end
+			for _, c in cells do
+				make("HazeField", Vector3.new(c[3], hi.Y - lo.Y, c[4]), Vector3.new(c[1], (lo.Y + hi.Y) / 2, c[2]),
+					c[5] * c[3] * c[4] / sum, false)
+			end
+			local size = h("PatchSize")
+			for _ = 1, h("Patches") do
+				make("HazePatch", Vector3.new(size, hazeBand.Size.Y, size), hazeBand.Position, 1 / h("Patches"), true)
+			end
 		end
 	end
-	if patchN > 0 then
-		local total = 0
-		for _, q in hazes do
-			total += q[3]
+	if #field > 0 then
+		local look = table.concat({ h("ParticleSize"), h("Opacity"), h("Fade"), h("Emission") }, " ")
+		local sizeSeq, fadeSeq = nil, nil
+		if look ~= hazeLook then
+			hazeLook = look
+			local f, t = h("Fade"), 1 - h("Opacity")
+			sizeSeq = NumberSequence.new(h("ParticleSize"))
+			fadeSeq = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(f, t),
+				NumberSequenceKeypoint.new(1 - f, t), NumberSequenceKeypoint.new(1, 1) })
 		end
-		local rate = total * hazeDensity * accentShare * (1 + hazeBurst * open) / patchN
-		local patchColor = raveAccent or hazeColor
-		local size = life:GetAttribute("RaveHaze_PatchSize")
+		local lift = 1 + hazeBurst * open
+		local patchN = h("Patches")
 		local mid, half = hazeBand.Position, hazeBand.Size / 2
-		local reach = Vector3.new(math.max(half.X - size / 2, 0), 0, math.max(half.Z - size / 2, 0))
-		-- radians a second along each patch's path: its drift over the column's longer half-width
-		local w = life:GetAttribute("RaveHaze_PatchDrift") * life:GetAttribute("RaveHaze_Billow")
-			/ math.max(reach.X, reach.Z, size)
-		for k, p in patches do
-			-- each path a Lissajous figure, the second axis at the golden ratio of the first so it never repeats, the
-			-- patches spread a turn apart over their count
-			local phase = TURN * k / patchN
-			if p.size ~= size then
-				p.size, p.box.Size = size, Vector3.new(size, hazeBand.Size.Y, size)
-			end
-			p.box.CFrame = CFrame.new(mid + Vector3.new(reach.X * math.sin(w * t + phase), 0,
-				reach.Z * math.sin(w * t * GOLDEN + 2 * phase)))
+		local reach = Vector3.new(math.max(half.X - h("PatchSize") / 2, 0), 0, math.max(half.Z - h("PatchSize") / 2, 0))
+		-- radians a second along a patch's path: its drift over the column's longer half-width
+		local w = h("PatchDrift") * h("Billow") / math.max(reach.X, reach.Z, h("PatchSize"))
+		local k = 0
+		for _, p in field do
 			if off and p.e.Enabled then
 				p.e:Clear()
 			end
 			p.e.Enabled = not off
-			p.e.Brightness = hazeBright * breath * (1 + hazeBurst * open)
-			p.e.Rate = rate
-			if p.color ~= patchColor then
-				p.color, p.e.Color = patchColor, ColorSequence.new(patchColor)
+			p.e.Brightness = hazeBright * breath * lift
+			p.e.Rate = fieldRate * (p.patch and accentShare or 1 - accentShare) * p.share * lift
+			local color = p.patch and raveAccent or hazeColor
+			if p.color ~= color then
+				p.color, p.e.Color = color, ColorSequence.new(color)
+			end
+			if sizeSeq then
+				p.e.Size, p.e.Transparency, p.e.LightEmission = sizeSeq, fadeSeq, emission
+			end
+			if p.patch then
+				-- each path a Lissajous figure, the second axis at the golden ratio of the first so it never repeats,
+				-- the patches spread a turn apart over their count
+				k += 1
+				local phase = TURN * k / patchN
+				p.box.CFrame = CFrame.new(mid + Vector3.new(reach.X * math.sin(w * t + phase), 0,
+					reach.Z * math.sin(w * t * GOLDEN + 2 * phase)))
 			end
 		end
 	end
