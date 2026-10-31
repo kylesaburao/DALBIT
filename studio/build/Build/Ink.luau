@@ -16,7 +16,8 @@ local INK_BASE = P.Hood -- the strokes' material: matte, its colour each stroke'
 
 -- The ink at step k (Kit.SkyArt Ink1..Ink6, darkest first) over the paper colour `paper`.
 function Ink.colour(paper, k)
-	return paper:Lerp(A.K, A["Ink" .. k])
+	local t, K = A["Ink" .. k], A.K
+	return Color3.new(paper.R + (K.R - paper.R) * t, paper.G + (K.G - paper.G) * t, paper.B + (K.B - paper.B) * t)
 end
 
 -- A painter on `plane` into model m, its strokes over the paper colour `paper`. layer(k) starts a new layer at ink
@@ -27,7 +28,7 @@ function Ink.painter(m, plane, paper)
 	local self = {}
 	function self.layer(k)
 		depth += 1
-		colour = typeof(k) == "Color3" and k or Ink.colour(paper, k)
+		colour = if type(k) == "number" then Ink.colour(paper, k) else k
 	end
 	local function at(a, b, off)
 		return plane.origin + plane.u * a + UP * b + plane.n * off

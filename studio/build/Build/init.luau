@@ -2501,7 +2501,7 @@ end
 --   side tables and reading lamps, the library shelving with its ladder on the south room wall;
 -- - A1's lounge pocket: two cognac wing chairs face to face across a round low table, a floor lamp on its glass side.
 local HWA_WRAP = { kick = F.HwaPiping, body = F.LowerSeat, seat = F.HwaSeat, back = F.HwaSeat, trim = F.HwaTrim }
-local HWA_LEDGE = { top = F.LowerSeat, frame = F.LowerSeat, trim = F.HwaTrim }
+local HWA_LEDGE = { top = F.LowerSeat, frame = F.HwaPiping, trim = F.HwaTrim } -- walnut on charcoal, as the wraps
 local HWA_STANDING = { field = F.HwaTop, border = F.LowerSeat, inlay = F.HwaTrim, frame = F.LowerSeat, trim = F.HwaTrim }
 local HWA_SIDE_TABLE = { collar = F.HwaTrim, base = { trim = F.HwaTrim } }
 local SCROLL = { mount = F.ScrollMount, paper = F.InkPaper, rod = F.LowerSeat, trim = F.HwaTrim, glow = P.Glow }
@@ -2510,8 +2510,9 @@ local SCROLL = { mount = F.ScrollMount, paper = F.InkPaper, rod = F.LowerSeat, t
 -- from plan east), width(o) its width at o out from the back plane (an arc's bays meet at their outer corners; a
 -- straight bench's are its whole width): the back pad COL_BENCH_BACK deep up WRAP_BACK_H over the seat; in front of
 -- it the walnut body on its kick (set back KICK_D) up to the cushion, the cushion to the seat, the brass line on the
--- body's front under it, and the Seat in the cushion's top.
-local function wrapBay(m, x, y, th, width, depth, zFloor)
+-- body's front under it (lift lower: an arc's every other bay sets its line COPLANAR_SET down, so the neighbours'
+-- lines, lapping at their inner corners, don't share a plane), and the Seat in the cushion's top.
+local function wrapBay(m, x, y, th, width, depth, zFloor, lift)
 	local nx, ny = math.cos(math.rad(th)), math.sin(math.rad(th))
 	local zSeat = zFloor + Plan.SEAT_Z
 	local zc = zSeat - D.WRAP_CUSHION_T
@@ -2525,7 +2526,7 @@ local function wrapBay(m, x, y, th, width, depth, zFloor)
 	piece("WrapKick", 0, depth - D.KICK_D, zFloor, zFloor + D.KICK_H, HWA_WRAP.kick)
 	piece("WrapBody", b, depth, zFloor + D.KICK_H, zc, HWA_WRAP.body)
 	piece("WrapCushion", b, depth, zc, zSeat, HWA_WRAP.seat)
-	piece("WrapEdge", depth, depth + D.BRASS_LINE_D, zc - D.BRASS_LINE, zc, HWA_WRAP.trim, { decor = true })
+	piece("WrapEdge", depth, depth + D.BRASS_LINE_D, zc - D.BRASS_LINE - lift, zc - lift, HWA_WRAP.trim, { decor = true })
 	piece("Seat", b, depth, zSeat - D.PANEL_T, zSeat, HWA_WRAP.seat,
 		{ className = "Seat", Transparency = P.Invisible.Transparency })
 end
@@ -2542,7 +2543,7 @@ local function arcBench(m, sec, zFloor)
 		local t = math.rad(th)
 		wrapBay(m, cx + rb * math.cos(t), cy + rb * math.sin(t), th, function(o)
 			return 2 * (rb + o) * math.sin(half)
-		end, r1 - rb, zFloor)
+		end, r1 - rb, zFloor, k % 2 * D.COPLANAR_SET)
 	end
 end
 
@@ -2560,9 +2561,10 @@ local function rectBench(m, b, zFloor)
 	local depth = (alongX and y1 - y0 or x1 - x0) - D.CLAD_PROUD
 	for k = 0, n - 1 do
 		local a = (alongX and x0 or y0) + w * (k + 1 / 2)
+		-- an L's two legs' lines lap in the corner before its table: the leg along y sets its line down
 		wrapBay(m, alongX and a or bp, alongX and bp or a, th, function()
 			return w
-		end, depth, zFloor)
+		end, depth, zFloor, alongX and 0 or D.COPLANAR_SET)
 	end
 end
 
@@ -4591,21 +4593,21 @@ end
 
 -- HWA lower's decor (brief 21): on the west nook's library shelving, per bay, every board a row of books over most of
 -- the bay and an onggi jar at its end; on the tea soban a tray with a celadon teapot and a cup at each cushion; a tea
--- light on each standing high-top and each of B2's corner tables; two books on each reading side table.
+-- light on each standing high-top and each of B2's corner tables.
 function PropZones.Lower.HwaDecor(f)
 	for i, r in Plan.WEST_NOOK_SHELVES do
 		local m, flush = Kit.chunk("LibraryBooks_" .. i)
 		local S = Fitout.wallShelvesLayout(r[1], r[3], zL, shelvingTop(), { depth = Plan.HWA_SHELF_D })
 		local y = r[2] + Plan.HWA_SHELF_D / 2
 		for _, lv in S.levels do
-			local b0, b1 = lv[1], lv[2]
+			local b0, b1 = lv.b0, lv.b1
 			local jar = b1 - D.PROP_PITCH / 2
 			local end0 = jar - D.PROP_PITCH / 2
 			for n, a in Props.spread(b0, end0, math.max(1, math.floor((end0 - b0) / D.BOOK_W))) do
-				Props.book(m, a, y, lv[3], D.BOOK_H - (n - 1) % D.BOOK_SIZES * D.BOOK_DROP, FACING.N,
+				Props.book(m, a, y, lv.z, D.BOOK_H - (n - 1) % D.BOOK_SIZES * D.BOOK_DROP, FACING.N,
 					F.Books[(n - 1) % #F.Books + 1])
 			end
-			smallOnggi(m, jar, y, lv[3])
+			smallOnggi(m, jar, y, lv.z)
 		end
 		flush(f)
 	end
@@ -4624,13 +4626,6 @@ function PropZones.Lower.HwaDecor(f)
 	end
 	for _, c in Plan.COL_CROSS_CORNERS do
 		hwaTeaLight(m, (c[1] + c[3]) / 2, (c[2] + c[4]) / 2, zL + Plan.SEAT_Z + D.WRAP_TABLE_RISE + D.INLAY_STEP)
-	end
-	for _, q in Plan.WEST_NOOK_SIDES do
-		local z = zL + Plan.LOUNGE_TABLE_H
-		for i = 1, D.SIDE_TABLE_BOOKS do
-			z = Props.block(m, "Book", q[1] - Plan.WEST_NOOK_SIDE_R / 2, q[2], z, D.BOOK_H, D.BOOK_D, D.BOOK_W,
-				(i - 1) * D.MENU_YAW, F.Books[i])
-		end
 	end
 	flush(f)
 end
