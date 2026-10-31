@@ -353,20 +353,17 @@ end)
 test("the disc is in the edge list", function()
 	local order = string.split(Kit.Display.EdgeButtons, ",")
 	truthy(table.find(order, M.EdgeSelf), M.EdgeSelf .. " in EdgeButtons")
-	truthy(Kit.ClubLife.Client.PhotoAttribute == M.Attribute, "the dance HUD reads the same attribute")
 end)
 
-test("outside the club the disc moves half a pitch down as the column closes up over the hidden dance disc", function()
+test("for a player without STAFF the disc moves half a pitch down as the column closes up over the absent disc", function()
 	local order = Kit.Display.EdgeButtons
 	local tall, s = 2000, 1 -- a screen tall enough for one column, at the reference scale
-	local dance = Kit.ClubLife.Client.EdgeName
-	local function at(shown: boolean)
-		local slot = EdgeSlot.place(order, M.EdgeSelf, { [Kit.Atmosphere.Panel.EdgeName] = false, [dance] = shown },
-			tall, s, M)
+	local function at(staff: boolean)
+		local slot = EdgeSlot.place(order, M.EdgeSelf, { [Kit.Atmosphere.Panel.EdgeName] = staff }, tall, s, M)
 		return assert(slot, "no place for " .. M.EdgeSelf)
 	end
-	local inside, outside = at(true), at(false)
-	near(inside.rise - outside.rise, (M.ButtonSize + M.ButtonGap) / 2, "half a pitch higher while DANCE shows")
+	local with, without = at(true), at(false)
+	near(with.rise - without.rise, (M.ButtonSize + M.ButtonGap) / 2, "half a pitch higher while STAFF shows")
 end)
 
 test("no middle dot and English only in the text", function()

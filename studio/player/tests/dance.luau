@@ -1,5 +1,6 @@
--- Offline tests for the players' dances (Kit.Emotes): the wheel's slices resolved against uploaded ids
--- (studio/player/EmoteList.luau), the server's dance session with the paired Jumpstyle and the glowsticks toggle
+-- Offline tests for the players' dances (Kit.Emotes): the wheel's and the DANCE panel's entries resolved against uploaded
+-- ids (studio/player/EmoteList.luau), the panel's tabs CLUB, HARD and MORE (studio/player/client/EmotePages.luau), the
+-- server's dance session with the paired Jumpstyle and the glowsticks toggle
 -- (studio/player/DanceSession.luau), and the tempo plan (studio/player/client/DancePlay.luau). Run from the repo root:
 --     luau studio/player/tests/dance.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Players are plain
@@ -8,6 +9,7 @@
 local EmoteList = require("../EmoteList")
 local DanceSession = require("../DanceSession")
 local DancePlay = require("../client/DancePlay")
+local EmotePages = require("../client/EmotePages")
 
 local passed, failed = 0, {}
 
@@ -31,11 +33,11 @@ end
 -- ---------------------------------------------------------------- id resolution
 -- the tests' own emotes: a gesture, a default emote, two dances (one a pair) and a dance outside the dance groups
 local EMOTES = {
-	DanceGroups = "Dances,Hard",
+	DanceGroups = "More,Hard",
 	List = {
 		{ group = "Gestures", name = "Bow", anim = "Bow", loop = false },
 		{ group = "Gestures", name = "Wave", emote = "wave", loop = false },
-		{ group = "Dances", name = "Bounce", anim = "Bounce", loop = true },
+		{ group = "More", name = "Bounce", anim = "Bounce", loop = true },
 		{ group = "Hard", name = "Hakken", anim = "Hakken", loop = true },
 		{ group = "Hard", name = "Jump pair", anim = "Jumpstyle", pair = "JumpstyleMirror", loop = true },
 	},
@@ -75,15 +77,60 @@ test("the pair entry needs both halves uploaded", function()
 	eq(pair.key, "Jumpstyle", "key")
 end)
 
-test("the gear chip always stays: no id, no dance, its gear flag", function()
+test("a default dance on a DANCE tab always stays, with no id and no tempo dance flag (it plays no anim)", function()
 	local list = EmoteList.resolve({
-		DanceGroups = "Club",
-		List = { { group = "Club", name = "Glowsticks", gear = true } },
+		DanceGroups = "More",
+		List = { { group = "More", name = "Classic 1", emote = "dance", loop = true } },
 	}, {})
 	eq(#list, 1, "kept")
-	eq(list[1].gear, true, "gear")
-	eq(list[1].dance, false, "not a dance")
+	eq(list[1].emote, "dance", "emote")
+	eq(list[1].dance, false, "not a tempo dance")
 	eq(list[1].id, nil, "no id")
+end)
+
+-- ---------------------------------------------------------------- the DANCE panel's tabs
+-- the tests' own emotes, shaped as Kit.Emotes': the wheel's one page of gestures, the DANCE panel's three tabs (a dance
+-- on each, the pair on HARD, a default dance on MORE)
+local GROUPS = { { key = "Gestures", name = "Gestures" } }
+local TABS = { { key = "Club", name = "Club" }, { key = "Hard", name = "Hard" }, { key = "More", name = "More" } }
+local SLICES = {
+	{ group = "Gestures", name = "Toast", key = "Toast", id = 1, loop = false },
+	{ group = "Club", name = "Jacking", key = "Jacking", id = 2, dance = true, loop = true },
+	{ group = "Gestures", name = "Wave", emote = "wave", loop = false },
+	{ group = "Hard", name = "Hakken", key = "Hakken", id = 3, dance = true, loop = true },
+	{ group = "Hard", name = "Jumpstyle pair", key = "Jumpstyle", id = 4, pair = "JumpstyleMirror", pairId = 5,
+		dance = true, loop = true },
+	{ group = "More", name = "Bounce", key = "Bounce", id = 6, dance = true, loop = true },
+	{ group = "More", name = "Classic 1", emote = "dance", loop = true },
+}
+
+test("the tabs CLUB, HARD and MORE in order, each dance on its tab once, no gesture among them", function()
+	local tabs = EmotePages.split(SLICES, TABS)
+	local keys = {}
+	for _, tab in tabs do
+		local names = {}
+		for _, slice in tab.slices do
+			table.insert(names, slice.name)
+		end
+		table.insert(keys, tab.group.key .. ":" .. table.concat(names, "+"))
+	end
+	eq(table.concat(keys, ","), "Club:Jacking,Hard:Hakken+Jumpstyle pair,More:Bounce+Classic 1", "the tabs")
+	local seen = {}
+	for _, tab in tabs do
+		for _, slice in tab.slices do
+			eq(seen[slice], nil, slice.name .. " twice")
+			seen[slice] = true
+			eq(slice.group == "Gestures", false, slice.name .. " is a gesture")
+		end
+	end
+end)
+
+test("the pair entry is found on the HARD tab; a tab without it has none", function()
+	local tabs = EmotePages.split(SLICES, TABS)
+	local pair = EmotePages.pair(tabs)
+	eq(pair and pair.name, "Jumpstyle pair", "the pair")
+	eq(pair and pair.group, "Hard", "on HARD")
+	eq(EmotePages.pair({ tabs[1], tabs[3] }), nil, "CLUB and MORE hold no pair")
 end)
 
 -- ---------------------------------------------------------------- the session
@@ -334,9 +381,9 @@ test("in the club with no bpm the speed is the lock's times the slider and the s
 	eq(offset, nil, "no downbeat: no offset")
 end)
 
-test("outside the club a dance is unchanged: speed 1, no offset, whatever the slider and the hype", function()
+test("outside the club a dance plays at its base tempo times the slider, no offset, whatever the hype", function()
 	local speed, offset = DancePlay.plan(tempo, false, "Hakken", 1.5, HYPE, 150, 40, 10)
-	eq(speed, 1, "speed")
+	eq(speed, 1.5, "speed: the slider's")
 	eq(offset, nil, "offset")
 end)
 
@@ -449,7 +496,7 @@ test("follow sets the speed and the beat position in the club, and re-sets the s
 	e.setSlider(0.5)
 	eq(e.track.speed, 0.75, "speed with the slider")
 	e.setClub(false)
-	eq(e.track.speed, 1, "speed outside the club")
+	eq(e.track.speed, 0.5, "speed outside the club: the slider's on the base tempo")
 end)
 
 test("follow with no tempo attribute leaves the speed at the slider's and the position where it is", function()

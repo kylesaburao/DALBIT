@@ -3,7 +3,7 @@
 -- EmoteWheel; the photo disc, PhotoCamera; the EVENTS disc, EventsHud) and driven by the offline tests
 -- (studio/player/tests/edge.luau).
 -- Which discs are present is the module's too: Kit.Display.EdgePresence names the discs that come and go and the
--- LocalPlayer attribute true while each is shown (STAFF for staff, DANCE in the club); every other disc in EdgeButtons
+-- LocalPlayer attribute true while each is shown (STAFF for staff); every other disc in EdgeButtons (DANCE among them)
 -- is always present. A client calls EdgeSlot.watch once (re-placing on every presence change) and EdgeSlot.place with
 -- EdgeSlot.shown on every rescale. One edge disc's panel is open at a time (photo mode counts as one): the LocalPlayer
 -- attribute Kit.Display.EdgeOpenAttribute (set locally, never by the server) names the disc whose panel is open, and
@@ -67,7 +67,7 @@ end
 -- either (the disc's press: a panel has no close button); isOpen() says which. The LocalPlayer attribute `attribute`
 -- (Kit.Display.EdgeOpenAttribute) holds the open disc's name, nil when none is open: this panel follows it, closing
 -- when another disc's name takes it, and starts closed (clearing its own name left over). When the disc stops being
--- present by `spec` (Kit.Display.EdgePresence: STAFF revoked, DANCE leaving the club) its panel closes.
+-- present by `spec` (Kit.Display.EdgePresence: STAFF revoked) its panel closes.
 export type Panel = {
 	open: () -> (),
 	close: () -> (),

@@ -1,8 +1,9 @@
--- Offline tests for the emote wheel's slice geometry (phase 5q: the pure module studio/player/client/Wheel.luau). Run from the
--- repo root:
+-- Offline tests for the emote wheel's slice geometry (phase 5q: the pure module studio/player/client/Wheel.luau) and its
+-- pages (studio/player/client/EmotePages.luau: only the gestures, no dance). Run from the repo root:
 --     luau studio/player/tests/wheel.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local Wheel = require("../client/Wheel")
+local EmotePages = require("../client/EmotePages")
 
 local passed, failed = 0, {}
 
@@ -84,6 +85,36 @@ test("one slice takes the whole ring", function()
 	eq(Wheel.index(0.3, 0, 1, INNER, OUTER), 1, "right")
 	eq(Wheel.index(0, 0.3, 1, INNER, OUTER), 1, "down")
 	eq(Wheel.index(-0.3, 0, 1, INNER, OUTER), 1, "left")
+end)
+
+-- ---------------------------------------------------------------- the pages
+-- the tests' own emotes, shaped as Kit.Emotes': the wheel's one page of gestures, the DANCE panel's three tabs (a dance
+-- on each, the pair on HARD, a default dance on MORE)
+local GROUPS = { { key = "Gestures", name = "Gestures" } }
+local TABS = { { key = "Club", name = "Club" }, { key = "Hard", name = "Hard" }, { key = "More", name = "More" } }
+local SLICES = {
+	{ group = "Gestures", name = "Toast", key = "Toast", id = 1, loop = false },
+	{ group = "Club", name = "Jacking", key = "Jacking", id = 2, dance = true, loop = true },
+	{ group = "Gestures", name = "Wave", emote = "wave", loop = false },
+	{ group = "Hard", name = "Hakken", key = "Hakken", id = 3, dance = true, loop = true },
+	{ group = "Hard", name = "Jumpstyle pair", key = "Jumpstyle", id = 4, pair = "JumpstyleMirror", pairId = 5,
+		dance = true, loop = true },
+	{ group = "More", name = "Bounce", key = "Bounce", id = 6, dance = true, loop = true },
+	{ group = "More", name = "Classic 1", emote = "dance", loop = true },
+}
+
+test("the wheel's pages hold only its groups' slices: the gestures, never a dance", function()
+	local pages = EmotePages.split(SLICES, GROUPS)
+	eq(#pages, 1, "pages")
+	eq(pages[1].group.key, "Gestures", "the page")
+	local names = {}
+	for _, slice in pages[1].slices do
+		eq(slice.dance, nil, slice.name .. " is a dance")
+		eq(slice.pair, nil, slice.name .. " is the pair")
+		table.insert(names, slice.name)
+	end
+	eq(table.concat(names, ","), "Toast,Wave", "the gestures, in the list's order")
+	eq(EmotePages.pair(pages), nil, "no pair on the wheel")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

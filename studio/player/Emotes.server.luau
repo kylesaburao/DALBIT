@@ -1,8 +1,8 @@
--- The emote wheel's values for the clients (Kit.Emotes): ReplicatedStorage.DalbitPlayer.Emotes (a Configuration) carries
--- one attribute per Kit.Emotes number and string, and List and Groups as JSON. List is Kit.Emotes.List with
--- each anim key resolved to its id from Kit.Npc.Anim, which holds the club's Kit.ClubLife.Anim ids too, one source (an
--- entry whose id is 0 or missing, not uploaded yet, is left out: EmoteList); EmoteWheel and DanceHud, the client scripts,
--- read it.
+-- The emotes' and dances' values for the clients (Kit.Emotes): ReplicatedStorage.DalbitPlayer.Emotes (a Configuration)
+-- carries one attribute per Kit.Emotes number and string, and List, Groups (the wheel's pages) and DanceTabs (the DANCE
+-- panel's tabs) as JSON. List is Kit.Emotes.List with each anim key resolved to its id from Kit.Npc.Anim, which holds
+-- the club's Kit.ClubLife.Anim ids too, one source (an entry whose id is 0 or missing, not uploaded yet, is left out:
+-- EmoteList); EmoteWheel and DanceHud, the client scripts, read it.
 -- Its RemoteEvents (Kit.Emotes.Remote*) keep the server's picture of the players' dances (DanceSession): the client
 -- reports the dance it plays (Playing) and whether it wants the glowsticks (Sticks), and the server
 --   puts the glowsticks in the hands of a player who toggles them on, over any dance or none, for everyone to see
@@ -43,6 +43,7 @@ for name, value in E do
 end
 config:SetAttribute("List", HttpService:JSONEncode(EmoteList.resolve(E, Kit.Npc.Anim)))
 config:SetAttribute("Groups", HttpService:JSONEncode(E.Groups))
+config:SetAttribute("DanceTabs", HttpService:JSONEncode(E.DanceTabs))
 
 local function remote(name: string): RemoteEvent
 	local r = Instance.new("RemoteEvent")
