@@ -1914,3 +1914,13 @@ The runtime contract every 6b and 6c builder builds against: `docs/detail-notes/
 | b22-f14 | Walking manners' hooks (builder5, brief 24 item 5) | — | **Kit.Npc.BusyAttribute NpcBusy** (acting in place: a standing obstacle) and **CarryAttribute NpcCarry** (a tray in hand: right of way), set by Life | Current |
 | b22-f15 | The toast's clink | — | **Glass Tinks 1 (9114618736)**; Glass Clinks 19 (9114596533) the drier alternative; the user may swap it | Current |
 | b22-f16 | The table tablet's screen | Glass / **Slate** | **Slate**: black glass in look; Glass and SmoothPlastic mirrored the sky blue at the tablet's lean | Current |
+
+## Brief 27: glowsticks follow ECLIPSE's colour (2026-10-31, builder1)
+
+Brief `docs/prompts/27-club-glowsticks.md`. Script-only, no geometry.
+
+| # | Decision | Options | Chosen | Status |
+|---|---|---|---|---|
+| b27-1 | The glowsticks' colour (the user, 2026-10-31: "when inside ECLIPSE club, the glowsticks color follow the club's color. Outside, they remain purple.") | Stay purple everywhere / **follow the wash inside the club** | **Inside the club box (Kit.clubBox, vestibule included, brief 24's zone) every stick, a player's or the crowd's, the Neon and its PointLight, takes the wash colour; outside they stay UvViolet.** Across the boundary the colour fades over Kit.ClubLife.StickFade (0.6 s), with no pop. Per client (StickColor), no server colour writes | Current |
+| b27-2 | Where the sticks get the wash | Each stick works it out from the cue and the music / **ClubRig publishes its wash, the sticks follow** | **One source**: ClubRig writes its washColor as the client-local attribute Kit.ClubLife.StickWashAttribute (WashColor) on ReplicatedStorage.ClubLife, when it changes and whatever the cue (the sticks keep the last wash under "Off"). Each client's sticks follow its own ClubRig, so they match what that client sees; StickTone is the pure colour pick (tested offline, studio/club/tests/stick.luau) | Current |
+| b27-3 | REDUCE MOTION | Sticks keep the wash / **take it, snapping rather than fading** | **With REDUCE MOTION on the sticks still take the wash colour but snap at the boundary** instead of fading; the wash itself already crossfades rather than cuts under it (ClubRig) | Current |
