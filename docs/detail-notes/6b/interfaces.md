@@ -18,7 +18,9 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - Tables (integration slice): the registry.
   Tables.start(); Tables.all() -> {grillKey}; Tables.grillOf(key) -> Grill record; Tables.size(key);
   Tables.seatsOf(key) -> {Seat}; Tables.ofSeat(seat) -> key?; Tables.plane(key) -> CFrame (cooking plane centre, +Y up), radius;
-  Tables.plateOf(key, seat) -> Model? (the diner's plate; a stub until builder1's live setting).
+  Tables.plateOf(key, seat) -> Model? (the diner's plate; a stub until builder1's live setting);
+  Tables.partOf(key) -> the grill Part; Tables.modelOf(key) -> the table Model (nil for a trench section).
+  Names (tag, attributes, Seats/SeatList) are Kit.Grills'.
   Grills are Parts tagged "DalbitGrill" with attributes GrillKey, GrillSize (a Kit.Food.Grill.Capacity key);
   the Part's top face centre is the cooking plane's centre, its X and Z sizes the cooking area; its seats are the
   Seats under the nearest ancestor Model holding Seats, or the targets of the ObjectValues in the Folder an
@@ -31,15 +33,24 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   the runtime from TableSetting_<x>_<y>; the trench's owner registers each section's parts at build);
   Setting.seat(grillKey) / Setting.clear(grillKey) -- hide the empty setting and lay the live one, and put it back;
   Setting.plateOf(grillKey, seat) -> Model?.
+  Flair (6c, stored by the stub, placed by A5): Setting.equip(player, set?) ({Chopsticks?, Cup?, Plate?, Tongs?}; nil
+  clears); Setting.flairOf(player) -> set?; Setting.flairBuilder(slot, fn).
 - ServiceLift (builder3, B1; ServerScriptService.DalbitLifts.ServiceLift): stand(floor) -> CFrame;
   load(from, to, tray, ticketId) -> boolean; Arrived (event: ticketId, floor); unload(ticketId) -> Model?;
   rackFree(floor) -> number. The runtime calls load at stand("151") for a Lift job and Kitchen.arrive on Arrived;
   Kitchen's LiftRide timer stays the fallback.
-- Menu.server (exists): onOrder/onRefill/onCheck stubs; the integration slice wires them.
+- MenuServer (ModuleScript; Menu.server only requires it): MenuServer.hooks {mayOrderAt, placeOf, onOrder, onRefill,
+  onCheck} (Food sets them), MenuServer.showMenu(player, key?), MenuServer.showOrders(player, key, list), .items.
 - Toast, Eat (client slice): Toast.start(origin, members, opts {anim, clink}) -> handle.
 - FoodBus (integration slice; ServerScriptService.DalbitNpcs.FoodBus, a ModuleScript holding shared refs):
   FoodBus.kitchen (Life's Kitchen), FoodBus.Delivered (BindableEvent: tray record from Kitchen.update),
-  FoodBus.order(spec) for players' orders.
+  FoodBus.order(spec) for players' orders (Life fills: spec {owner, key, seat, items (kitchen classes), payload}).
+  A Delivered tray's owner is the Player for a player's tray, else nil. Food fills FoodBus.keyOf(seat),
+  FoodBus.hasFood(key), FoodBus.npcGrill(key, rng) -> actions, FoodBus.help(key) -> action?, FoodBus.sendGift.
+  Gifts: FoodBus.setGiftRule(fn(from, toKey, itemKey) -> ok, reason?); FoodBus.gift(from, toKey, itemKey) -> ok,
+  reason? ("NoRule" without a rule); a player-priority ticket for a table with a seated party, payload {giftFrom,
+  giftName, basket}; delivered models get GiftFrom and GiftName; ServerStorage.DalbitFood.GiftDelivered (BindableEvent):
+  (fromUserId, toKey, itemKey, recipients {Player seated there}).
 
 ## Workspace
 - Workspace.DalbitFood/Grills/<GrillKey>/Piece_<id>: a Model from FoodModels.meat; the Grill.encode attributes on
@@ -78,3 +89,5 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   Kit.Food.Kitchen.Zone). Act for job.duration or cfg.ActTime[kind]. Finish: Service.finish(q, job) -> party event?;
   Kitchen.update sees a ticket's finished step and posts its next. Can't reach: Service.giveBack(q, taker).
 - A Lift's load: Kitchen.loaded(k, ticketId, now); the car's arrival: Kitchen.arrive(k, ticketId, now).
+- Clocking in (ServerScriptService.DalbitNpcs.StaffBus; Life fills it): StaffBus.clockIn(taker, role) -> NPC id? parks a
+  free NPC of that role (nil when none is free); StaffBus.clockOut(taker) returns it to its post; leaving clocks out.
