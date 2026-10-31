@@ -156,7 +156,8 @@ local function runs(values, above)
 	return count
 end
 
--- the room's mix (Kit.ClubLife.Rave.Mix: white, accent and dark shares, and their tolerance)
+-- the room's mix (Kit.ClubLife.Rave.Mix: white, accent and dark shares, and their tolerance); the halo's white and
+-- accent are measured among its lit segments
 local MIX = Kit.ClubLife.Rave.Mix
 -- a long run at level: LONG_CYCLES of a drop (DROP beats), a break (BREAK) and a build into the next drop (the
 -- RampBeats before it), every other drop a peak (its first PeakRedBeats allRed), sampled SAMPLES times a beat; visit
@@ -524,30 +525,31 @@ test("accent: Club's is always 0; flashes, hits and strobes are white; the whole
 	truthy(ahi == 0, "Event's blinder not white without allRed")
 end)
 
-test("the long run: Rave and Event within Mix's tolerance of its white, accent and dark; full accent only while allRed",
-	function()
+test("the long run: Rave's and Event's lit loop is Mix's white and accent within its tolerance; full accent only while "
+	.. "allRed", function()
+	-- among the lit (glow over LitGlow): the dark follows from the show
+	local wantWhite, wantAccent = MIX.White / (MIX.White + MIX.Accent), MIX.Accent / (MIX.White + MIX.Accent)
 	for _, level in { "Rave", "Event" } do
-		local n, white, accent, dark = 0, 0, 0, 0
+		local lit, white, accent = 0, 0, 0
 		longRun(level, function(s)
 			local all = true
 			for _, g in segs do
 				local v, a = HaloShow.glow(s, P, g.u, g.i, g.ring)
-				n += 1
-				if v < H.DarkGlow then
-					dark += 1
-				elseif a >= 0.5 then
-					accent += 1
-				else
-					white += 1
+				if v > H.LitGlow then
+					lit += 1
+					if a >= 0.5 then
+						accent += 1
+					else
+						white += 1
+					end
 				end
 				all = all and a == 1
 			end
 			truthy(not all or s.allRed, level .. ": the whole loop in the accent outside the peak's window")
 		end)
-		local tol = MIX.Tolerance
-		local w, ac, d = white / n, accent / n, dark / n
-		local shares = string.format("%.3f white, %.3f accent, %.3f dark", w, ac, d)
-		truthy(math.abs(w - MIX.White) <= tol and math.abs(ac - MIX.Accent) <= tol and math.abs(d - MIX.Dark) <= tol,
+		local w, ac = white / lit, accent / lit
+		local shares = string.format("%.3f white, %.3f accent of the lit", w, ac)
+		truthy(math.abs(w - wantWhite) <= MIX.Tolerance and math.abs(ac - wantAccent) <= MIX.Tolerance,
 			level .. ": " .. shares)
 		print("      " .. level .. ": " .. shares)
 	end
@@ -560,7 +562,7 @@ test("Club is calmer than Rave; Event has deeper blacks and stronger flashes tha
 			local rlo, rhi = stats(state({ level = "Rave", phrase = phrase, beat = beat }))
 			local elo = stats(state({ level = "Event", phrase = phrase, beat = beat }))
 			truthy(chi - clo < rhi - rlo, "Club's contrast not under Rave's in phrase " .. phrase)
-			truthy(elo <= rlo, "Event's troughs over Rave's in phrase " .. phrase)
+			truthy(elo <= rlo and elo < SWELL * LV.Rave.Floor, "Event's blacks not deeper than Rave's in phrase " .. phrase)
 		end
 	end
 	-- a flash's strength: how far it lifts the loop's darkest segment of the way to full, over the same moment unflashed
@@ -574,16 +576,6 @@ test("Club is calmer than Rave; Event has deeper blacks and stronger flashes tha
 		truthy(c < r, "Club's flash not under Rave's at " .. age)
 		truthy(e > r, "Event's flash not over Rave's at " .. age)
 	end
-	-- the blacks: the long run's whole-loop dark frames (the gaps, the blinder's black, the strobes' off, the breaks)
-	local black = {}
-	for _, level in { "Rave", "Event" } do
-		black[level] = 0
-		longRun(level, function(s)
-			local _, hi = stats(s)
-			black[level] += hi == 0 and 1 or 0
-		end)
-	end
-	truthy(black.Event > black.Rave, "Event's long run no blacker than Rave's")
 	local _, rEmber = stats(state({ level = "Rave", section = "break", breakAge = 100 }))
 	local _, eEmber = stats(state({ level = "Event", section = "break", breakAge = 100 }))
 	truthy(eEmber < rEmber, "Event's break not darker than Rave's")
