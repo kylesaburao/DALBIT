@@ -7,7 +7,8 @@
 -- envelope, scaled from ShakeSwellMin at no swell to 1 at full swell, plus a jolt of ShakeDrop on each Drop that
 -- falls over ShakeDropDecay seconds. The whole shake, beat pulse and drop jolt, is multiplied by the player's own
 -- scale: the local player's ClubShakeScale attribute (a number the HUD's shake slider sets; unset, it is
--- ShakeSliderDefault). The offset is taken back off before the camera's own update and laid on after it, so it
+-- ShakeSliderDefault), and 0 while the player's reduce motion setting is on (the player attribute ClubLife's
+-- ReduceMotion names). The offset is taken back off before the camera's own update and laid on after it, so it
 -- never accumulates; outside the club, at a scale of 0, or with no Rig streamed in, it is zero.
 -- Hina's drop hands-up: on each Drop, Anim_DjHandsUp (skipped while 0) plays once on Workspace.DalbitCrowd.Hina's
 -- Animator, locally.
@@ -104,6 +105,11 @@ RunService:BindToRenderStep("ClubShake", Enum.RenderPriority.Camera.Value + 1, f
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	-- the player's own scale from the HUD's shake slider
 	local scale = player:GetAttribute("ClubShakeScale") or a("ShakeSliderDefault")
+	-- none with reduce motion on (the player attribute ReduceMotion names, Kit.Settings)
+	local calm = a("ReduceMotion")
+	if calm and player:GetAttribute(calm) == true then
+		scale = 0
+	end
 	if not (camera and rig and root and scale > 0) then
 		return
 	end

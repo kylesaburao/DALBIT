@@ -205,7 +205,9 @@ Z_RAFT = Z_MAIN + 24
 Z_SOFFIT = Z_MAIN + 48
 Z_DECK_TOP = Z_SOFFIT + 12
 AVATAR_H = 5.5
-DOOR_H = 10                                 # every door and sliding opening
+DOOR_H = 10                                 # every door and sliding opening but the lifts'
+LIFT_DOOR_H = 8.5                           # the lift doors' openings and leaves, landing and car: lower than
+                                            # the house's doors, a lift's proportion
 KITCHEN_WALL_H = DOOR_H + 2                  # kitchen east wall: a door plus a 2-stud head
 Z_LANDING = (Z_MAIN + Z_LOWER) // 2         # stair landing, halfway between the floors
 STAIR_RISER = 1
@@ -1562,6 +1564,25 @@ VIP_RAIL_TABLE = ((VIP_LEDGE[0], VIP_RAIL_Y - VIP_RAIL_TABLE_D, VIP_GAP[0], VIP_
 VIP_RAIL_STOOL_Y = VIP_RAIL_Y - VIP_RAIL_TABLE_D - BAR_STOOL_SET   # stools on the tables' south side
 VIP_RAIL_STOOLS = tuple(tuple(pitch_row(t[0], t[2], SERVICE_STOOL_PITCH)) for t in VIP_RAIL_TABLE)   # (x) per
                                             # table, at the club's bar-stool pitch
+VIP_DANCE_TILE = 4                          # the VIP dance inlay's lit tiles, square: a dancer's spot each, a body width
+                                            # plus elbow room (Kit asserts it holds ClubLife's pit spot spacing)
+VIP_DANCE_TILES = (4, 2)                    # tiles across (x) and deep (y): eight spots for 4 to 6 dancers, so some
+                                            # stay free to drift to; two deep is what the aisles either side leave
+vip_dance_c = ((VIP_LEDGE[0] + VIP_LEDGE[2]) / 2,
+               round((VIP_BOOTH_Y + BOOTH + VIP_RAIL_STOOL_Y - STOOL_HALF) / 2))   # the open floor's middle: the
+                                            # ledge's centre line (between the VIP speaker pair), halfway from the booth
+                                            # fronts to the rail stools, on a whole stud (lower case: not exported)
+CLUB_VIP_DANCE = (vip_dance_c[0] - VIP_DANCE_TILES[0] * VIP_DANCE_TILE / 2,
+                  vip_dance_c[1] - VIP_DANCE_TILES[1] * VIP_DANCE_TILE / 2,
+                  vip_dance_c[0] + VIP_DANCE_TILES[0] * VIP_DANCE_TILE / 2,
+                  vip_dance_c[1] + VIP_DANCE_TILES[1] * VIP_DANCE_TILE / 2)   # the VIP dance inlay, flush in the
+                                            # ledge's top; registered as an item (its dancers stand there), so the
+                                            # aisles round it to the booths, the rail stools and the restroom door keep
+                                            # CLEAR_AISLE
+CLUB_VIP_DANCE_SPOTS = tuple((CLUB_VIP_DANCE[0] + (i + 0.5) * VIP_DANCE_TILE,
+                              CLUB_VIP_DANCE[1] + (j + 0.5) * VIP_DANCE_TILE)
+                             for j in range(VIP_DANCE_TILES[1]) for i in range(VIP_DANCE_TILES[0]))   # (x, y) the
+                                            # dancers' spots: each tile's centre, west to east, south row first
 VIP_RESTROOM_DOOR = ((VIP_LEDGE[0] + VIP_BOOTH_X[0]) / 2 - (SPEAK_DOOR[1] - SPEAK_DOOR[0]) / 2,
                      (VIP_LEDGE[0] + VIP_BOOTH_X[0]) / 2 + (SPEAK_DOOR[1] - SPEAK_DOOR[0]) / 2)   # (x range) decor
                                             # door in the partition west of the booths, as wide as the club's other
@@ -2367,6 +2388,18 @@ def eclipse_fitout(v):
         reg("lower", "VIP rail stools", xs[0] - STOOL_HALF, VIP_RAIL_STOOL_Y - STOOL_HALF, xs[-1] + STOOL_HALF,
             VIP_RAIL_STOOL_Y + STOOL_HALF)
         target("lower", "VIP rail stools", [((t[0] + t[2]) / 2, VIP_RAIL_STOOL_Y - STOOL_HALF - ga)])
+    # the VIP dance inlay: lit tiles flush in the ledge, a dancer's spot on each; its dancers block the aisles' way,
+    # so it registers as an item, reached from the aisle on either long side
+    dx0, dy0, dx1, dy1 = CLUB_VIP_DANCE
+    out.append(v.rect(*CLUB_VIP_DANCE, fill="#dee4ec", opacity="0.35", stroke=CLUB_INK, stroke_width=0.8))
+    for i in range(1, VIP_DANCE_TILES[0]):
+        out.append(v.line(dx0 + i * VIP_DANCE_TILE, dy0, dx0 + i * VIP_DANCE_TILE, dy1, stroke=CLUB_INK,
+                          stroke_width=0.4))
+    for j in range(1, VIP_DANCE_TILES[1]):
+        out.append(v.line(dx0, dy0 + j * VIP_DANCE_TILE, dx1, dy0 + j * VIP_DANCE_TILE, stroke=CLUB_INK,
+                          stroke_width=0.4))
+    reg("lower", "VIP dance inlay", *CLUB_VIP_DANCE)
+    target("lower", "VIP dance inlay", [((dx0 + dx1) / 2, dy1 + ga), ((dx0 + dx1) / 2, dy0 - ga)])
     hs = VIP_HOST_STAND
     out.append(v.rect(*hs, fill=BRASS))
     reg("lower", "VIP host stand", *hs)
@@ -2871,7 +2904,7 @@ def lower_plan(v, sec_y):
     L(158, CLUB_AXIS_Y - 9.5, "security", size=6, fill="#b9a98f", spacing=0.3, halo=False)
     L(INT_X - 3.5, CLUB_AXIS_Y, "FLUSH DOOR", size=6.5, weight=700, fill=INK, rotate=-90, spacing=1, halo=False)
     L(195, 163.5, f"−{PIT_DEPTH} · two 1-stud risers", size=6.5, fill="#b9a98f", spacing=0.3, halo=False)
-    L(189, 109.5, f"+{VIP_RISE} · one 1-stud riser at the gap", size=6, fill="#b9a98f", spacing=0.3, halo=False)
+    L(189, 101, f"+{VIP_RISE} · one 1-stud riser at the gap", size=6, fill="#b9a98f", spacing=0.3, halo=False)
     # section mark A-A
     out.append(v.line(-6, sec_y, PLATE + 4, sec_y, stroke=INK, stroke_width=1.2, stroke_dasharray="14 4 2 4"))
     for x in (-6, PLATE + 4):
@@ -3342,6 +3375,11 @@ def clearance_report():
         ("alcove table ↔ service bar", min(rect_gap(a, stools) for a in cocktails), CLEAR_AISLE),
         ("VIP rail stools ↔ booths", VIP_RAIL_STOOL_Y - STOOL_HALF - (VIP_BOOTH_Y + BOOTH), CLEAR_AISLE),
         ("host stand ↔ VIP gap (opening left)", VIP_HOST_STAND[0] - VIP_GAP[0], CLEAR_AISLE),
+        ("VIP dance inlay ↔ booths", CLUB_VIP_DANCE[1] - (VIP_BOOTH_Y + BOOTH), CLEAR_AISLE),
+        ("VIP dance inlay ↔ rail stools", VIP_RAIL_STOOL_Y - STOOL_HALF - CLUB_VIP_DANCE[3], CLEAR_AISLE),
+        ("VIP rail (west) ↔ dance inlay (way to the restroom door)", CLUB_VIP_DANCE[0] - VIP_LEDGE[0],
+         CLEAR_AISLE),
+        ("VIP dance inlay ↔ VIP rail (east)", VIP_LEDGE[2] - CLUB_VIP_DANCE[2], CLEAR_AISLE),
     ]
     bad = [gp for gp in gaps if gp[0] < CLEAR_COLUMN - 1e-6]
     print(f"column clearance (min {CLEAR_COLUMN}): {len(gaps)} pairs checked, {len(bad)} below minimum")
