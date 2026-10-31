@@ -2379,8 +2379,11 @@ does not build them, so the Building snapshot is unchanged.
         three tabs, CLUB, HARD and MORE (Kit.Emotes.DanceTabs: CLUB
         Jacking, Cutting shapes, Berlin sway, Liquid; HARD Hakken,
         Jumpstyle, Jumpstyle pair, Running man, T-step, Stomp; MORE the
-        original eight and Roblox's three default dances, Classic 1 to 3);
-        under them, whatever the tab, RANDOM (random dances, changing as
+        original eight and Roblox's three default dances, Classic 1 to 3),
+        with the shop's six dances after their tab's own, Tutting, Waacking,
+        Heel turn and Steel stomp on CLUB, Shuffle kick and Hardstyle kick
+        on HARD (section 30's "Shop dances and emotes"); under them,
+        whatever the tab, RANDOM (random dances, changing as
         often as the NPCs do), the GLOWSTICKS toggle and the speed slider
         (smooth; in ECLIPSE notched at the move's on-beat steps) stay put while the open tab's dances scroll below on a short
         screen. In ECLIPSE (the LocalPlayer attribute InEclipse,
@@ -2434,7 +2437,7 @@ like ECLIPSE LIFE's, not building geometry.
         stops arrivals until the house has thinned, nobody sent home.
   ReplicatedStorage.DalbitHouse    Configuration: Kit.Npc.Client (the
         host's line) and the RemoteEvent HostLine.
-  Workspace.DalbitHouse            the customers and the 22 staff, scaled
+  Workspace.DalbitHouse            the customers and the 23 staff, scaled
         1.2x, no name tags, each tagged DalbitNpc (5d's footsteps). Up to
         47 customers, one fewer per player, at least 16; parties of 1-6
         come and go by lift and take a whole table, keeping tables free
@@ -2696,11 +2699,13 @@ StringValue of that name, played like the others). A
 press anywhere in a slice's wedge plays it on the player's own Animator (Action
 priority); the same slice again stops it; one emote at a time. It ends on
 walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
-death or respawn. Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel,
-Wheel (the slice geometry) and EmotePages (the List split into the wheel's pages
-and the DANCE panel's tabs); ServerScriptService.DalbitPlayer.Emotes publishes
-the values on ReplicatedStorage.DalbitPlayer.Emotes (List, Groups and DanceTabs
-as JSON).
+death or respawn. A second page, MOON, holds the shop's four emotes (section
+30's "Shop dances and emotes"); the hub steps between the pages. Client scripts:
+ReplicatedStorage.DalbitPlayer.EmoteWheel, Wheel (the slice geometry) and
+EmotePages (the List split into the wheel's pages and the DANCE panel's tabs);
+ServerScriptService.DalbitPlayer.Emotes publishes the values on
+ReplicatedStorage.DalbitPlayer.Emotes (List, Groups and DanceTabs as JSON, the
+shop's slices, tab and page after Kit.Emotes' own: EmoteList.shop).
 Players' dances (brief 18 items 16 and 34): the DANCE panel's dances (on its tabs
 CLUB, HARD and MORE, a grouping apart from the crowd's Kit.ClubLife.Moves sets)
 play through ReplicatedStorage.DalbitPlayer.DancePlay, by the crowd's rule
@@ -3495,6 +3500,11 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - Bloom on ECLIPSE's dark saturated colours: the violet and blue Neon
   lenses and the coloured haze may bloom weakly, or not at all on some
   devices; judge them in the published client.
+- The food loop (section 31): the toast's clink (Glass Tinks 1; Glass Clinks
+  19 the drier alternative) is for the user to audition; a full house may
+  pass the part cap (the user accepts it, DECISIONS b22-f10); the lower
+  servers' stations by the service lift were seen close together once in
+  TestPlace2, to be looked at in the place.
 - Sound audition (phase 5d): every track and sound was picked by length,
   library and title (Kit.Sound.Assets); the user auditions the five
   playlists and the small sounds in Play and may swap any, Sizzle3 (Frying
@@ -3744,11 +3754,13 @@ Counts          Context with the garden 27,088 parts in MOONLIGHT, 20,015
 ------------------------------------------------------
 The six passenger lifts work (brief 15 section 1 items 2, 8 to 11): two
 banks of three cars serving G, 150, 151 and 181 (section 25). The service
-lift stays kitchen-only between Moonlight's floors.
+lift (brief 22 B1) is a third bank of the same machinery: one stainless
+freight car serving 150 and 151; anyone may ride (Service lift, below).
 Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
                 the 6a contract), Dispatch (pure Luau: one collective
                 dispatch per bank), LiftBuild (the cars, call panels and
-                displays), LiftServer (calls Lifts.start).
+                displays), ServiceLift (the kitchen's trays on the
+                service car), LiftServer (calls Lifts.start).
                 ReplicatedStorage.DalbitLifts: LiftClient (RunContext
                 Client: the doors' slide, the displays, the HUD, the
                 camera rumble while riding), Rumble (the rumble's pure
@@ -3921,6 +3933,25 @@ Staff teleport  Staff also reach every floor's lift lobby, just outside
                 or /tp (section 15); never from inside a car.
 Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
+Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
+                SVC_LIFT, its own bank (Lifts.banks: its own dispatch and
+                call panels, no 6a tickets) on Service.Floors, 150 and 151
+                (6b2 adds 181). Its doors: ServiceLiftDoor on 150's north
+                face and 151's west (Core.floor: unlocked, not structural,
+                on a stainless sill through the wall,
+                in a stainless casing; locked cladding on G and 181), and the
+                car's stainless gate in each door wall; both rise into the
+                wall over the door (no room beside them to slide). Inside: a
+                ribbed floor, a bumper rail, a caged light, a stainless panel
+                (150, 151, open, close), a trolley rack (RackSlots 4) and
+                quilted blankets on pegs. A call panel beside each door (150
+                east of it, 151 on the panelling south of it); the staff
+                plate at 151 beside the door, north. The HUD shows the car's
+                own floors (its state's Floors). The stationary ride,
+                streaming, aboard, rider keep and void net as the passenger
+                cars'. Trays: ServiceLift (stand, load, Arrived, unload,
+                rackFree, call): a tray welded to a rack slot rides under the
+                car; load calls the car to its floor when it is not open there.
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
@@ -3939,7 +3970,10 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 a player never waits on NPCs. Every wait honours its
                 timeout. Staff never use the passenger lifts.
 Gates           The offline tests (studio/lifts/tests/run.luau,
-                lifts.luau, hud.luau, rumble.luau). In Play, one Sonnet run: the ride G, 181,
+                lifts.luau, hud.luau, rumble.luau, service.luau;
+                liftbuild.py and runtime.py: the lifts built and run on
+                the build mock, the service round trip and LiftClient's
+                service doors and HUD floors). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
                 and 150 to 151 all land flush, root Y the floor plus 3.8;
@@ -4490,17 +4524,19 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
 -------------------------------------------------------------
 The MOON disc's panel for every player: the player's MOON points, the shop,
 what they own, their photocards, their stats and the server's events; and
-the points toast. Values in Kit.Moon (the panel), Kit.Events (its EVENTS
+the points toast. Values in Kit.MoonPanel (the panel), Kit.Events (its EVENTS
 tab) and Kit.Profile.Client (the profile server's contract).
 Scripts       ServerScriptService.DalbitPlayer: Moon publishes
-              ReplicatedStorage.DalbitPlayer.Moon (Kit.Moon) and Events
+              ReplicatedStorage.DalbitPlayer.Moon (Kit.MoonPanel) and Events
               publishes ReplicatedStorage.DalbitPlayer.Events (Kit.Events),
               one attribute each. ReplicatedStorage.DalbitPlayer: MoonHud
               (RunContext Client: the disc, the panel, the toast),
               MoonRules (pure Luau: numbers, State's and Config's
-              decoding, the tabs, the rows, the album, the ring, the toast
-              queue, the layout) and EventsRules (the EVENTS tab's words).
-              Offline tests: studio/player/tests/moon.luau and events.luau.
+              decoding, the tabs, the rows, what the player may use, the
+              album, the ring, the toast queue, the layout), ProfileState
+              (State's one listener, below) and EventsRules (the EVENTS
+              tab's words). Offline tests: studio/player/tests/moon.luau
+              and events.luau.
 Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
               (the catalogue and the star roster as JSON), State (the
               player's view as JSON: balance, owned with gift ribbons,
@@ -4510,7 +4546,13 @@ Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
               it is waited on: until State arrives the total reads PROFILE
               UNAVAILABLE, the profile tabs are Disabled and EVENTS is
               shown, so the disc and its EVENTS tab work without the
-              server.
+              server. State has one listener on the client,
+              ReplicatedStorage.DalbitPlayer.ProfileState (a ModuleScript):
+              it decodes each State once (MoonRules.state) and offers the
+              view, owns and playable (MoonRules.usable, playable), the
+              price's words, a changed signal and openShop, to MoonHud,
+              DanceHud and EmoteWheel; MoonHud wires Config, Toast and
+              Request itself.
 Disc          MOON, between EMOTE and PHOTO among the right-edge discs
               (Kit.Display.EdgeButtons' Moon, Kit.Profile.Client.EdgeName),
               always present (no EdgePresence entry). Placed by EdgeSlot as
@@ -4546,12 +4588,51 @@ SHOP          The priced items by slot (an earned title isn't sold), each
               and GIFT, each Disabled when it can't be done, and for STAFF
               (State's staff: every sold item usable without buying) EQUIP.
               GIFT opens a picker of the other players in this server by
-              display name; a tap on one sends the gift.
+              display name; a tap on one sends the gift. A tap on a dimmed
+              shop dance or emote (below) opens the panel on SHOP with that
+              item tapped and its row scrolled to the top; with no State
+              yet the panel opens on EVENTS, SHOP chosen for when one comes.
+Shop dances   Decision 25. The shop's MOVE and EMOTE items stand outside the
+and emotes    panel too: the dances among the free ones on their style's
+              DANCE tab, after its own (Catalogue.Style, brief 25 answer 4
+              "Mixed in by style": the club four on CLUB, the two kicks on
+              HARD; EmoteList.shop checks each is a Kit.Emotes.DanceTabs
+              key), the emotes on the emote wheel's page MOON
+              (Kit.MoonPanel.EmotePage), each listed whether owned or not (the
+              Emotes server adds them from the catalogue: EmoteList.shop,
+              by Catalogue.Anims into Kit.ClubLife.Anim or
+              Kit.Profile.Emotes; one not uploaded is left out). One the
+              player may not use (not owned and not STAFF, or no State yet)
+              shows dimmed, ring and words in the Disabled roles, with its
+              price under its name ("MOON 300"); random mode passes it
+              over, and a tap on it opens the MOON panel's SHOP at that item
+              (ProfileState.openShop, answered by MoonHud through its
+              EdgeSlot.panel, so the DANCE panel or the wheel closes). Each
+              State redraws them, and one playing that the player can no
+              longer use stops. The free dances and emotes work as ever
+              with no profile server. The Emotes server doesn't check a
+              reported shop dance against the profile (a dance plays on the
+              client; the report only drives the pair and the glowsticks).
 OWNED         The items the player may use by slot (owned, or every sold
               item for STAFF), TITLE among them: EQUIP lit on what's worn (a
               tap takes it off), none on a MOVE or EMOTE (played, never
               equipped), GIFT FROM <NAME> under a gift; NOTHING YET when
               empty.
+Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
+and flair     or HAND item is built from Parts (built-in materials) and
+              welded to the character's R15 part, one Model per slot named
+              Profile_<SLOT> under the character, by the profile server
+              (ServerScriptService.DalbitProfile.ProfileParts, from
+              Catalogue.PartSlots and Catalogue.Parts, finishes in
+              Kit.Profile.Finish): massless, no collision; HAND items in the
+              left hand (the right holds food). Rebuilt on a change, on
+              respawn and once the appearance loads. HEAD items stay under
+              the title; a larger head's lifts it. The equipped CHOPSTICKS,
+              CUP, PLATE and TONGS go to the food's Setting, which lays each
+              at the owner's place through ProfileParts.flair (pivoted onto
+              the house piece; a cup's Liquid filled by the house's pour).
+              Offline tests: ServerScriptService/DalbitProfile/tests/
+              parts.luau.
 ALBUM         The star roster's cards in a grid AlbumColumns (3) across,
               CardAspect (4:3) tall: the stars without a group by name, then
               each group's members as a set under its name and how many are
@@ -4594,4 +4675,54 @@ Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>") shows as a
               over ToastFade (the staff banner's 1 s) and shown
               ToastSeconds (3 s); one at a time in order, and none while
               the staff's banner holds the top of the screen.
+31. THE FOOD LOOP (phase 6b1; brief 22; docs/detail-notes/6b-design.md)
+-----------------------------------------------------------------------
+The runtime contract every 6b and 6c builder builds against is
+docs/detail-notes/6b/interfaces.md; values are Kit.Food (Grill, Kitchen,
+Models, Menu, Table, Eat), Kit.Grills (the grill names) and Kit.Npc's food
+entries.
+Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
+             DalbitGrill at each grill table (from its SizzleAt) and reads
+             the trench's sections (Communal_1 to 11, built by Build); each
+             has a GrillKey, a GrillSize (Kit.Food.Grill.Capacity) and its
+             seats. The grill is a shared pure model (ReplicatedStorage.
+             DalbitFood.Grill): each piece's two sides cook by their seconds
+             down (Thin 10 s a side, Thick 40, burnt after CharDelay), the
+             server keeps the pieces' state as attributes on their models
+             under Workspace.DalbitFood/Grills/<key>, and every client colours
+             them (FoodTone over the eight meat Palette entries). NPC diners
+             place, flip and take now and then and sometimes burn one; a
+             passing server may help.
+Setting      While a grill table is sat its empty setting (TableSetting
+             chunks, the trench's SettingOf parts) is hidden, never
+             destroyed, the number plate kept, and the live setting is laid
+             (Setting; builder1's A5) under Workspace.DalbitFood/Settings/
+             <key>. Setting.spot places every delivered item.
+Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
+             prompt or the panel opens MENU (MenuPanel, through HudText).
+             An order goes to the kitchen as tickets (studio/npc/Kitchen):
+             the rail, cooks, the pass, then a server's Carry, two trays a
+             trip; a lower-floor tray rides the service car (ServiceLift:
+             a runner loads it on 151, a lower server unloads it on 150; a
+             ride timer stands in when no car reports). A player's ticket is
+             always ahead of the NPCs'. The panel lists the table's open
+             orders (SENT, COOKING, CHEF'S PLATE, ON ITS WAY).
+House        Service (one job queue) carries Order, Bill, Visit, Cook,
+             Plate, Lift and Carry; a party orders as it sits and is Served
+             when its last tray lands. At server start a party already
+             mid-stay has its meal on the table at once. Staff acting in
+             place carry NpcBusy, a tray in hand NpcCarry (for the walking
+             manners). NPCs play the food one-shots (tongs, scissors, ssam,
+             the first-bite nod, tray set-down, check, lift load and
+             unload).
+Eating       Seated, a click picks up food with chopsticks, a glass or a
+             bottle (FoodClient; Eat on the server owns HeldItem, HeldKind,
+             SipAt and the welded Held model); each click bites or sips; a
+             bottle pours into another diner's glass; R puts it back. The
+             toast (LeftAlt and a click, or T) raises every glass at the
+             table on one cue with one clink at the centre (Toast);
+             ToastDone fires for 6c.
+Events       ServerStorage.DalbitFood: MealComplete (a sitting ends after a
+             served ticket and a bite), GiftDelivered, ToastDone, EatCall
+             (the command bar's bridge to Eat in Play).
 ]==]

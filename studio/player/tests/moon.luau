@@ -1,7 +1,9 @@
 -- Offline tests for the MOON panel (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 21, 22, 26, 28 and
 -- 29): the pure module studio/player/client/MoonRules.luau (numbers, the decoding of State and Config in the profile
 -- server's shapes, the tabs, SHOP's and OWNED's rows with STAFF use, the ALBUM's sets, STATS' lines, the disc's ring,
--- the toast queue and the layout arithmetic) and Kit.Moon as published. Plan.luau and Kit.luau are passed in as source text and loaded in a shim
+-- the toast queue and the layout arithmetic, the use of the shop's dances and emotes outside the panel (usable,
+-- playable; EmoteList.shop on the house catalogue) and Kit.MoonPanel as published. Plan.luau and Kit.luau are passed
+-- in as source text and loaded in a shim
 -- environment (as studio/player/tests/events.luau's). Run from the repo root:
 --     luau studio/player/tests/moon.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
@@ -9,6 +11,7 @@
 -- Kit's are tuned; Kit's own are checked at the end.
 local MoonRules = require("../client/MoonRules")
 local Catalogue = require("../../build/Catalogue")
+local EmoteList = require("../EmoteList")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -50,7 +53,7 @@ local function load(src, name)
 end
 modules.Plan = load(planSrc, "Plan")
 local Kit = load(kitSrc, "Kit")
-local M = Kit.Moon
+local M = Kit.MoonPanel
 
 local passed, failed = 0, {}
 
@@ -77,7 +80,7 @@ local function truthy(v, what: string)
 	end
 end
 
--- the tests' own words and sizes (Kit.Moon's shape)
+-- the tests' own words and sizes (Kit.MoonPanel's shape)
 local W = {
 	TotalFormat = "MOON %s", PriceFormat = "M%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
 	DateFormat = "!%Y-%m-%d", SetFormat = "%d/%d", Yes = "Y", No = "N", YesNoStats = "umbraFound",
@@ -299,6 +302,62 @@ test("owned: by slot, EQUIP lit on what's worn, none in a played slot, a gift's 
 end)
 
 -- ---------------------------------------------------------------- ALBUM
+test("usable and playable: owned, or sold to STAFF; free slices always; nothing usable without a State", function()
+	local v = assert(MoonRules.state({ owned = { { id = "move_a" } } }))
+	eq(MoonRules.usable(v, "move_a", true), true, "owned")
+	eq(MoonRules.usable(v, "move_b", true), false, "not owned")
+	eq(MoonRules.usable(nil, "move_a", true), false, "no State yet")
+	local staff = assert(MoonRules.state({ staff = true }))
+	eq(MoonRules.usable(staff, "move_b", true), true, "sold, to STAFF")
+	eq(MoonRules.usable(staff, "title_won", false), false, "STAFF: an earned title isn't sold")
+	local free = { name = "BOUNCE", key = "Bounce" }
+	local shop = { name = "MOVE A", key = "MoveA", item = "move_a", price = 300 }
+	local other = { name = "MOVE B", key = "MoveB", item = "move_b", price = 300 }
+	eq(MoonRules.playable(nil, free), true, "a free dance without a State")
+	eq(MoonRules.playable(nil, shop), false, "a shop dance without a State")
+	eq(MoonRules.playable(v, shop), true, "an owned shop dance")
+	eq(MoonRules.playable(v, other), false, "an unowned one")
+	eq(MoonRules.playable(staff, other), true, "an unowned one, to STAFF")
+end)
+
+test("shop dances and emotes: dances on their style's tab, emotes on their page, all uploaded", function()
+	local M = Kit.MoonPanel
+	local list = EmoteList.shop(Catalogue, Kit.ClubLife.Anim, Kit.Profile.Emotes, Kit.Emotes.DanceTabs, M.EmotePage)
+	local played, onPage = 0, 0
+	for _, item in Catalogue.List do
+		played += if Catalogue.Played[item.slot] then 1 else 0
+	end
+	eq(#list, played, "every MOVE and EMOTE item listed")
+	for _, slice in list do
+		local item = Catalogue.Items[slice.item]
+		eq(slice.name, item.name, slice.item .. "'s name")
+		eq(slice.price, item.price, slice.item .. "'s price")
+		eq(slice.group, if slice.dance then Catalogue.Style[slice.item] else M.EmotePage, slice.item .. "'s group")
+		eq(item.slot == "MOVE", slice.dance, slice.item .. ": a MOVE is a dance, an EMOTE not")
+		eq(slice.loop, slice.dance, slice.item .. ": a dance loops, an emote plays once")
+		onPage += if slice.group == M.EmotePage then 1 else 0
+	end
+	truthy(onPage <= Kit.Emotes.MaxSlices, "the emote page fits the wheel")
+	-- brief 25 answer 4: the club four on CLUB, the two kicks on HARD (Kit.Emotes.DanceTabs' keys)
+	local tabOf = {}
+	for _, tab in Kit.Emotes.DanceTabs do
+		tabOf[tab.name] = tab.key
+	end
+	for _, id in { "move_tutting", "move_waacking", "move_heel_turn", "move_steel_stomp" } do
+		eq(Catalogue.Style[id], tabOf.Club, id .. " on CLUB")
+	end
+	for _, id in { "move_shuffle_kick", "move_hardstyle_kick" } do
+		eq(Catalogue.Style[id], tabOf.Hard, id .. " on HARD")
+	end
+	eq(MoonRules.usable(nil, list[1].item, true), false, "dimmed without a State")
+end)
+
+test("scrollTo: the row's top to the body's top, in canvas px under the HUD scale, never above the start", function()
+	eq(MoonRules.scrollTo(300, 100, 0, 1), 200, "a row 200 down")
+	eq(MoonRules.scrollTo(300, 100, 40, 2), 140, "scaled, from a scrolled canvas")
+	eq(MoonRules.scrollTo(100, 300, 0, 1), 0, "never negative")
+end)
+
 test("album: the stars by name, then a group's members as a set; silhouettes, dates and the held card", function()
 	local stars = MoonRules.stars({
 		{ id = "han_seoah", name = "HAN SEOAH" },
@@ -437,20 +496,20 @@ test("gift targets: everyone in the server but the giver, by name", function()
 	eq(#MoonRules.giftTargets({ { id = 3, name = "ME" } }, 3), 0, "alone")
 end)
 
--- ---------------------------------------------------------------- Kit.Moon
+-- ---------------------------------------------------------------- Kit.MoonPanel
 test("Kit: every entry publishes as an attribute, the spacing system is Kit.Display's, the contract Kit.Profile's", function()
 	for name, value in M do
 		local t = type(value)
-		truthy(t == "string" or t == "number" or t == "boolean", "Kit.Moon." .. name .. " is a " .. t)
+		truthy(t == "string" or t == "number" or t == "boolean", "Kit.MoonPanel." .. name .. " is a " .. t)
 	end
 	for _, name in Kit.DisplaySpacing do
-		eq(M[name], Kit.Display[name], "Kit.Moon." .. name)
+		eq(M[name], Kit.Display[name], "Kit.MoonPanel." .. name)
 	end
 	eq(M.PanelWidth % Kit.Display.Unit, 0, "PanelWidth on the grid")
 	local P = Kit.Profile.Client
 	for _, name in { "Folder", "Config", "Request", "State", "Toast", "RequestGap", "ToastSeconds", "PulseBreaths",
 		"CatalogueAttribute", "StarsAttribute" } do
-		eq(M[name], P[name], "Kit.Moon." .. name)
+		eq(M[name], P[name], "Kit.MoonPanel." .. name)
 	end
 	eq(M.EdgeSelf, P.EdgeName, "the disc")
 	eq(M.Tabs, table.concat(P.Tabs, ","), "the tabs")
@@ -466,14 +525,15 @@ end)
 test("Kit: the words are upper-case English, no middle dot, every tab and stat has its words", function()
 	for name, value in M do
 		if type(value) == "string" and not string.match(name, "Attribute$") and name ~= "Tabs" and name ~= "EdgeSelf"
-			and name ~= "EventsTab" and name ~= "YesNoStats" and name ~= "ReduceMotion" and name ~= "DateFormat" and name ~= "HeldCard"
+			and name ~= "EventsTab" and name ~= "ShopTab" and name ~= "EmotePage"
+			and name ~= "YesNoStats" and name ~= "ReduceMotion" and name ~= "DateFormat" and name ~= "HeldCard"
 			and not table.find({ "Folder", "Config", "Request", "State", "Toast" }, name) then
 			local words = string.gsub(value, "%%%d*[ds]", "") -- a format's slots (%d, %s) stay lower case
-			eq(string.upper(words), words, "Kit.Moon." .. name .. " in capitals")
+			eq(string.upper(words), words, "Kit.MoonPanel." .. name .. " in capitals")
 		end
 		if type(value) == "string" then
 			for _, c in utf8.codes(value) do
-				truthy(c < 128, "Kit.Moon." .. name .. " has a non-ASCII character")
+				truthy(c < 128, "Kit.MoonPanel." .. name .. " has a non-ASCII character")
 			end
 		end
 	end

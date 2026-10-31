@@ -2,7 +2,7 @@
 -- 26, 28 and 29; brief 25 Answers 1; README section 30), on each client, for every player.
 -- The disc. MOON on the right edge, black glass with a ring, its word through HudText in the Secondary role at
 -- LabelTextSize times the HUD scale (HudText.scale) as the other discs' (Primary while the panel is open). Its place is
--- ReplicatedStorage.DalbitPlayer.EdgeSlot's: EdgeSlot.place puts Kit.Moon.EdgeSelf (Kit.Display.EdgeButtons' Moon,
+-- ReplicatedStorage.DalbitPlayer.EdgeSlot's: EdgeSlot.place puts Kit.MoonPanel.EdgeSelf (Kit.Display.EdgeButtons' Moon,
 -- between EMOTE and PHOTO) among the discs present by Kit.Display.EdgePresence (EdgeSlot.shown), at AnchorPoint
 -- (1, 0.5), Position (1, -inset, 0.5, -rise) and the slot's size; re-placed on every rescale and, through
 -- EdgeSlot.watch, whenever a disc comes or goes. MOON itself is always present. Its ring (MoonRules.ring), in
@@ -15,13 +15,16 @@
 -- (HudText.plate; CornerRadius), PanelWidth wide or as wide as its tab chips need (MoonRules.panelWidth), its right
 -- edge ButtonGap left of the disc and centred on it within the screen's margins (SettingsRules.panel), PanelPadding
 -- inside. Its header stays: the total at TitleTextSize ("MOON 1,240"; PROFILE UNAVAILABLE in its place, Disabled,
--- until the first State), SAVING OFF while State says the profile isn't saving, and the tab chips (Kit.Moon.Tabs: lit
--- on the tab shown, Disabled while unavailable). Under an edge line the tab's body scrolls when the screen cuts it
+-- until the first State), SAVING OFF while State says the profile isn't saving, and the tab chips (Kit.MoonPanel.Tabs:
+-- lit on the tab shown, Disabled while unavailable). Under an edge line the tab's body scrolls when the screen cuts it
 -- short, its scroll bar drawn only then:
 --   SHOP: the priced items by slot (MoonRules.shop), each its name and its price chip (OWNED once owned; Disabled when
 --     owned or unaffordable); a tapped item shows BUY and GIFT (each Disabled when it can't be done), and for STAFF
 --     (State's staff: every sold item usable without buying) EQUIP; GIFT opens a picker of the other players in this
---     server, a tap on one sending the gift.
+--     server, a tap on one sending the gift. A tap on a dimmed dance or emote (ProfileState.openShop, from the DANCE
+--     panel or the emote wheel) opens the panel on SHOP (Kit.MoonPanel.ShopTab) with that item tapped, its row
+--     scrolled to the body's top (MoonRules.scrollTo); without a State the panel opens on EVENTS as ever, SHOP chosen
+--     for when one arrives.
 --   OWNED: the items the player may use by slot (MoonRules.owned: owned, or every sold item for STAFF), EQUIP lit on
 --     what's worn (a tap takes it off; on another item, wears it), none in a played slot (MOVE, EMOTE), a gift's
 --     ribbon line under it; NOTHING YET when empty.
@@ -41,11 +44,14 @@
 -- a time in order, and none while the staff's banner holds the top of the screen (MoonRules.push).
 -- The profile. ReplicatedStorage.<Folder> (Kit.Profile.Client) is the profile server's: its Config (the catalogue and
 -- the star roster, each JSON, by Kit.Profile.Client's CatalogueAttribute and StarsAttribute), State (the player's view
--- as JSON, decoded by MoonRules.state), Toast (finished words) and Request. None of it is waited on: until State arrives the profile tabs are Disabled and EVENTS is shown, so the disc
--- and its EVENTS tab stand in a place without the server. Requests go out in order, at most one each RequestGap.
+-- as JSON), Toast (finished words) and Request. State's one listener is ReplicatedStorage.DalbitPlayer.ProfileState,
+-- which decodes it (MoonRules.state) for this panel, the DANCE panel and the emote wheel alike; this script reads the
+-- view through it and wires Config, Toast and Request itself. None of it is waited on: until State arrives the profile
+-- tabs are Disabled and EVENTS is shown, so the disc and its EVENTS tab stand in a place without the server. Requests
+-- go out in order, at most one each RequestGap.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped
 -- to MinScale..MaxScale).
--- Values: ReplicatedStorage.DalbitPlayer.Moon (Kit.Moon) and .Events (Kit.Events); the look:
+-- Values: ReplicatedStorage.DalbitPlayer.Moon (Kit.MoonPanel) and .Events (Kit.Events); the look:
 -- ReplicatedStorage.DalbitDisplay.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MoonHud. Mirror of
 -- studio/player/client/MoonHud.client.luau in the project folder.
@@ -53,6 +59,7 @@ local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
@@ -67,6 +74,7 @@ local EventsRules = require(folder:WaitForChild("EventsRules"))
 local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
 local HudText = require(folder:WaitForChild("HudText"))
 local SettingsRules = require(folder:WaitForChild("SettingsRules"))
+local ProfileState = require(folder:WaitForChild("ProfileState"))
 local rainLevel = require(skyFolder:WaitForChild("RainLevel"))
 
 local function cfg(name: string): any
@@ -78,8 +86,8 @@ end
 local function look(name: string): any
 	return display:GetAttribute(name)
 end
--- Kit.Moon read by name (MoonRules' words and sizes, the spacing EdgeSlot and SettingsRules read) and Kit.Events (the
--- EVENTS tab's words and formats, EventsRules')
+-- Kit.MoonPanel read by name (MoonRules' words and sizes, the spacing EdgeSlot and SettingsRules read) and Kit.Events
+-- (the EVENTS tab's words and formats, EventsRules')
 local V = setmetatable({}, {
 	__index = function(_, name)
 		return cfg(name)
@@ -306,6 +314,8 @@ local open = false
 local chosen: string? = nil -- the tab the player picked
 local shown: string? = nil -- the tab shown (MoonRules.tab)
 local pickedItem: string? = nil -- SHOP's tapped item
+local scrollItem: string? = nil -- the item a shop request asked for: SHOP scrolls to its row once it is drawn
+local scrollRow: Frame? = nil -- that row, as SHOP last drew it
 local giftFor: string? = nil -- the item the gift picker is open for
 local pickedCard: string? = nil -- ALBUM's tapped card
 local flipped: { [string]: boolean } = {}
@@ -393,6 +403,9 @@ local function renderShop(b: Frame)
 			render()
 		end
 		local f = row(sec, chipH)
+		if picked and scrollItem == r.item then
+			scrollRow = f
+		end
 		local name = HudText.new("TextButton", f, { text = r.name, size = "Label",
 			role = if picked then "Primary" elseif r.gift then "Secondary" else "Disabled" }) :: TextButton
 		name.BackgroundTransparency = 1
@@ -689,8 +702,21 @@ function render()
 	end
 	local b = tabBoxes[shown]
 	clear(b)
+	scrollRow = nil
 	if view and renderers[shown] then
 		renderers[shown](b)
+	end
+	-- a shop request's row to the body's top once the layout has placed it (the next frame), then the request is done
+	local target = scrollRow
+	if target then
+		scrollItem = nil
+		task.defer(function()
+			RunService.Heartbeat:Wait()
+			if target.Parent then
+				body.CanvasPosition = Vector2.new(0, MoonRules.scrollTo(target.AbsolutePosition.Y, body.AbsolutePosition.Y,
+					body.CanvasPosition.Y, scale.Scale))
+			end
+		end)
 	end
 end
 
@@ -699,6 +725,7 @@ for _, name in TABS do
 		local enabled = view ~= nil or name == ALWAYS
 		if enabled and name ~= shown then
 			chosen = name
+			scrollItem = nil
 			body.CanvasPosition = Vector2.zero
 			render()
 		end
@@ -816,6 +843,9 @@ end)
 -- shows or hides the panel and lights the disc (EdgeSlot.panel calls it on each change of its state)
 local function showPanel(on: boolean)
 	open = on
+	if not on then
+		scrollItem = nil
+	end
 	panel.Visible = on
 	render()
 	HudText.role(discWord, if on then "Primary" else "Secondary")
@@ -824,6 +854,18 @@ end
 -- the one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it
 local edge = EdgeSlot.panel(player, EDGE_OPEN, PRESENCE, SELF, showPanel)
 disc.Activated:Connect(edge.toggle)
+-- a tap on a dimmed dance or emote (ProfileState.openShop): SHOP with that item tapped and scrolled to, opened through
+-- this disc's EdgeSlot.panel (an open DANCE panel or wheel closes)
+ProfileState.shopAsked:Connect(function(item: string?)
+	chosen = cfg("ShopTab")
+	pickedItem, scrollItem, giftFor = item, item, nil
+	body.CanvasPosition = Vector2.zero
+	if open then
+		render()
+	else
+		edge.open()
+	end
+end)
 
 -- the event's state and the night count at once; the ring with the event and with reduce motion
 for _, name in { EVENT, LOCK, COUNT_ATTR, DARK } do
@@ -913,8 +955,9 @@ local function toast(words: any)
 end
 
 -- ---------------------------------------------------------------- the profile server (never waited on)
-local function onState(json: any)
-	local v = MoonRules.state(decode(json))
+-- the view, after each State (ProfileState's, the one listener); and once now, for a State that came before this script
+local function onState()
+	local v = ProfileState.view()
 	if not v then
 		return
 	end
@@ -947,8 +990,6 @@ local function attachChild(c: Instance)
 		c.AttributeChanged:Connect(function()
 			readConfig(c)
 		end)
-	elseif c.Name == cfg("State") and c:IsA("RemoteEvent") then
-		c.OnClientEvent:Connect(onState)
 	elseif c.Name == cfg("Toast") and c:IsA("RemoteEvent") then
 		c.OnClientEvent:Connect(toast)
 	elseif c.Name == cfg("Request") and c:IsA("RemoteEvent") then
@@ -976,4 +1017,6 @@ ReplicatedStorage.ChildAdded:Connect(function(c)
 		attach(c)
 	end
 end)
+ProfileState.changed:Connect(onState)
+onState()
 render()

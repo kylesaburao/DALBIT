@@ -1179,8 +1179,8 @@ function Circulation.lobby(f, level, at)
 end
 
 -- The main floor's signs outside the lobby: exit signs (I7) over the core door's hall face and over the portal's
--- and the wing's sliding openings on their far sides (on the transom glass); staff-only plates (L4) on the
--- service-lift door's leaf and on the kitchen door's passage face; the HWA plate (S7) on the host desk's west end.
+-- and the wing's sliding openings on their far sides (on the transom glass); staff-only plates (L4) beside the
+-- service-lift door and on the kitchen door's passage face; the HWA plate (S7) on the host desk's west end.
 function Circulation.signs(f)
 	local m, flush = Kit.chunk("HouseSigns")
 	local zF = Plan.Z_MAIN
@@ -1191,14 +1191,15 @@ function Circulation.signs(f)
 	local pd, wd = Plan.PORTAL_DOOR, Plan.WING_DOOR
 	exitSign(m, "y", (pd[1] + pd[2]) / 2, Plan.INT_X + g, 1, zExit)
 	exitSign(m, "y", (wd[1] + wd[2]) / 2, Plan.PORTAL_X1 + g, 1, zExit)
-	-- the service lift's closed leaves stand on the core wall's centre line
+	-- the service lift's door: on architecture's panelling north of its casing, on the slats' face, as the kitchen
+	-- door's below (its leaves rise into the wall; its call panel is south of it)
 	local sd = Plan.SVC_DOOR_MAIN
 	sign(
 		m,
 		"StaffSign",
 		"y",
-		(sd[1] + sd[2]) / 2,
-		Plan.CORE[1] + Plan.CORE_WALL / 2 - D.LEAF_T / 2,
+		sd[2] + D.CASING_W + D.SIGN_MARGIN + D.SIGN_W / 2,
+		Plan.CORE[1] - D.PANELLING_D,
 		-1,
 		zF + D.PLAQUE_Z,
 		D.SIGN_W,

@@ -1714,8 +1714,8 @@ DETAIL_SHOPS["kinds"]["phone repair"]["cases"]["d"] = (DETAIL_SHOPS["kinds"]["ph
 # The MOONLIGHT boutique (6c-design decision 27; brief 25 item 6): a black-glass and brass interior with a lit vitrine
 # for each equipped catalogue slot, try-on mirrors and the clerk's counter. The slots come from
 # studio/build/Catalogue.luau: every slot but the Played ones and the Title has a vitrine, in Slots order; the table
-# flair's (Catalogue.Flair) stand as pedestal vitrines on the island in the middle, the wearables' as wall vitrines
-# on the right and back walls. boutique_fit lays them out; check_boutique keeps an aisle round everything.
+# flair's (the PartSlots set at a house piece, `house`) stand as pedestal vitrines on the island in the middle, the
+# wearables' as wall vitrines on the right and back walls. boutique_fit lays them out; check_boutique keeps an aisle round everything.
 _CAT_TEXT = (HERE.parent / "build" / "Catalogue.luau").read_text()
 
 
@@ -1730,7 +1730,7 @@ def catalogue_field(name):
 
 
 _SHOWN = [s for s in catalogue_field("Slots") if s not in catalogue_field("Played") and s != catalogue_field("Title")]
-_FLAIR = set(catalogue_field("Flair"))
+_FLAIR = set(re.findall(r"^\t([A-Z]+) = \{ house = ", _CAT_TEXT, re.M))   # Catalogue.PartSlots' table flair
 DETAIL_SHOPS["kinds"]["boutique"] = dict(
     floor="PolishedBlack", wall="Water", ceiling="Black", skirting="Brass", counter="Water", stool=["Black", "Brass"],
     trim="Brass",              # the vitrines' and mirrors' frames, the counter's edge and kick line

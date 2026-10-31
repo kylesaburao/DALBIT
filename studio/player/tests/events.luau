@@ -222,8 +222,8 @@ end)
 
 -- ---------------------------------------------------------------- Kit.Events
 test("Kit: EVENTS is a MOON panel tab, and its night count and event state are SkySync's", function()
-	truthy(table.find(Kit.Profile.Client.Tabs, Kit.Moon.EventsTab), "EVENTS among the MOON panel's tabs")
-	eq(Kit.Moon.PulsePeriod, V.PulsePeriod, "the MOON disc breathes at the event's period")
+	truthy(table.find(Kit.Profile.Client.Tabs, Kit.MoonPanel.EventsTab), "EVENTS among the MOON panel's tabs")
+	eq(Kit.MoonPanel.PulsePeriod, V.PulsePeriod, "the MOON disc breathes at the event's period")
 	eq(V.Cadence, Kit.Atmosphere.EventNights.Cadence, "the server's cadence")
 	local A = Kit.Atmosphere.Attributes
 	for _, key in { "CountAttribute", "DarkAttribute", "EventAttribute", "LockAttribute" } do

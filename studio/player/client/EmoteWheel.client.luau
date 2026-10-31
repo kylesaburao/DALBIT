@@ -2,7 +2,13 @@
 -- default ones, opened by a small on-screen button (touch, mouse) or Kit.Emotes.Key and drawn from the values
 -- ServerScriptService.DalbitPlayer.Emotes publishes on ReplicatedStorage.DalbitPlayer.Emotes (Kit.Emotes: the List and
 -- Groups as JSON; only the List's entries on a Groups page). Every dance, the paired Jumpstyle and the glowsticks are
--- the DANCE panel's (DanceHud), not the wheel's (brief 18 item 34).
+-- the DANCE panel's (DanceHud), not the wheel's (brief 18 item 34). The shop's emotes (decision 25) are on a page of
+-- their own after Kit.Emotes' (Kit.MoonPanel's EmotePage, MOON), each listed whether the player owns it or not: one
+-- the player may not use (ReplicatedStorage.DalbitPlayer.ProfileState.playable: not owned and not STAFF, or no profile
+-- yet) shows dimmed, its chip's ring and name in the Disabled roles with its price under the name (MOON 300, placed as
+-- the hub's page line under its name), and a press on it closes the wheel and opens the MOON panel's SHOP at that item
+-- (ProfileState.openShop); the wheel redraws on each State (ProfileState.changed), and an emote the player can no
+-- longer use stops.
 -- Wheel. A black glass disc, centred, with a hub and a ring of slice chips round it, in the lift HUD's design language:
 -- every colour, transparency, font and line width is an attribute of ReplicatedStorage.DalbitDisplay (Kit.Display).
 -- The glass and its edge are Glass and GlassEdge; a chip is a flush Button with a Ring; its English name goes through
@@ -38,6 +44,7 @@ local Wheel = require(folder:WaitForChild("Wheel"))
 local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
 local HudText = require(folder:WaitForChild("HudText"))
 local EmotePages = require(folder:WaitForChild("EmotePages"))
+local ProfileState = require(folder:WaitForChild("ProfileState"))
 
 local function cfg(name: string): any
 	return emotes:GetAttribute(name)
@@ -78,7 +85,7 @@ end
 
 -- A round chip in the shared look: a disc of the given face (a class: a TextButton takes presses, a Frame lets them
 -- through to the wheel), a ring in the Rest ring role, and its one name line, LabelShare of its height, starting top of
--- its height, scaled to that line unless `size` names a HudText size. lit() switches the ring to Lit.
+-- its height, scaled to that line unless `size` names a HudText size. look() sets its ring and text roles.
 type Chip = { disc: GuiObject, ring: UIStroke, texts: { TextLabel } }
 local function chip(class: string, face: Color3, faceTransparency: number, top: number, size: string?): Chip
 	local disc = if class == "TextButton" then HudText.new("TextButton") else Instance.new(class)
@@ -95,11 +102,16 @@ local function setName(c: Chip, name: string)
 	HudText.text(c.texts[1], name)
 end
 
-local function lit(c: Chip, on: boolean)
-	HudText.ringRole(c.ring, if on then "Lit" else "Rest")
+-- a chip's look: "Lit" (the Lit ring, Primary text), "Rest" (Rest, Secondary) or "Disabled" (both Disabled)
+local function chipLook(c: Chip, state: string)
+	HudText.ringRole(c.ring, state)
 	for _, t in c.texts do
-		HudText.role(t, if on then "Primary" else "Secondary")
+		HudText.role(t, if state == "Lit" then "Primary" elseif state == "Rest" then "Secondary" else "Disabled")
 	end
+end
+
+local function lit(c: Chip, on: boolean)
+	chipLook(c, if on then "Lit" else "Rest")
 end
 
 -- ---------------------------------------------------------------- the GUI
@@ -140,23 +152,30 @@ end
 
 -- a lone name line is centred in its chip
 local CENTRED = (1 - cfg("LabelShare")) / 2
+-- two lines, a name over a smaller one (the hub's page; a dimmed shop emote's price), centred together
+local hubTop = (1 - cfg("LabelShare") - cfg("HubPageGap") - cfg("HubPageShare")) / 2
+local SECOND_TOP = hubTop + cfg("LabelShare") + cfg("HubPageGap")
 
+-- each slice chip: its name line, and a price line under it shown only for a dimmed shop emote
 local chips: { Chip } = {}
+local prices: { TextLabel } = {}
 for i = 1, cfg("MaxSlices") do
 	local c = chip("Frame", look("Button"), look("ButtonTransparency"), CENTRED)
 	c.disc.ZIndex = 2
+	prices[i] = text(c.disc, SECOND_TOP, cfg("HubPageShare"), LABEL_PAD, 1 - 2 * LABEL_PAD, { scaled = true })
+	prices[i].Visible = false
+	table.insert(c.texts, prices[i])
 	lit(c, false)
 	chips[i] = c
 end
 
 -- the hub: the group's name over its place in the order, the two lines centred together
-local hubTop = (1 - cfg("LabelShare") - cfg("HubPageGap") - cfg("HubPageShare")) / 2
 local hub = chip("TextButton", look("Button"), look("ButtonTransparency"), hubTop)
 hub.disc.Name = "Hub"
 hub.disc.ZIndex = 3
 local hubPage = text(
 	hub.disc,
-	hubTop + cfg("LabelShare") + cfg("HubPageGap"),
+	SECOND_TOP,
 	cfg("HubPageShare"),
 	cfg("HubPagePad"),
 	1 - 2 * cfg("HubPagePad"),
@@ -226,10 +245,19 @@ local root: BasePart? = nil
 local tracks: { [string]: AnimationTrack } = {} -- the emotes loaded on this character, by AnimationId
 local connections = {}
 
+-- a slice the player may play: a free one, or a shop emote they may use (ProfileState)
+local function playable(slice): boolean
+	return ProfileState.playable(slice)
+end
+
 local function refresh()
 	for i, c in chips do
 		local slice = page.slices[i]
-		lit(c, slice ~= nil and (i == hovered or slice == playing))
+		if slice and not playable(slice) then
+			chipLook(c, "Disabled")
+		else
+			lit(c, slice ~= nil and (i == hovered or slice == playing))
+		end
 	end
 end
 
@@ -353,6 +381,13 @@ local function showPage()
 			local dx, dy = Wheel.direction(i, n)
 			place(c, cfg("ChipShare"), dx, dy, cfg("RingShare"))
 			setName(c, slice.name)
+			-- a dimmed shop emote: its name over its price; else its name alone, centred
+			local priced = slice.price ~= nil and not playable(slice)
+			c.texts[1].Position = UDim2.fromScale(LABEL_PAD, if priced then hubTop else CENTRED)
+			prices[i].Visible = priced
+			if priced then
+				HudText.text(prices[i], ProfileState.price(slice.price))
+			end
 		end
 	end
 	hovered = nil
@@ -415,7 +450,9 @@ sheet.InputBegan:Connect(function(input)
 	local slice = i and page.slices[i]
 	edge.close()
 	if slice then
-		if slice == playing then
+		if not playable(slice) then
+			ProfileState.openShop(slice.item)
+		elseif slice == playing then
 			stopEmote()
 		else
 			task.spawn(play, slice)
@@ -443,6 +480,16 @@ local KEY = Enum.KeyCode[cfg("Key")]
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not processed and input.KeyCode == KEY then
 		edge.toggle()
+	end
+end)
+
+-- each State: an emote the player can no longer use stops; the open wheel redraws its page
+ProfileState.changed:Connect(function()
+	if playing and not playable(playing) then
+		stopEmote()
+	end
+	if disc.Visible then
+		showPage()
 	end
 end)
 
