@@ -3825,6 +3825,12 @@ Streaming    Workspace.StreamingEnabled is on. Every tower, the own tower
              stream to every client whatever their distance; the Sky
              Garden's sub-models and the district's (section 23) are
              Atomic and stream in near the player.
+             StreamOutBehavior and StreamingIntegrityMode are at their
+             defaults (StreamOutBehavior LowMemory: nothing beyond
+             StreamingMinRadius streams out but under memory pressure).
+             A lift rider's destination streams in during the ride
+             through an added replication focus, the doors shut till
+             their client reports it in (the lifts, The ride).
 LOD          The fine-detail families (mullions, spandrels, lit panels,
              people) sit in "_Detail" chunk models beside each tower's and
              each own-tower segment's other chunks, so a client LOD switch
@@ -4060,16 +4066,25 @@ Dispatch        A hall call (the bank's panel, up or down) goes to the
 The ride        Stationary and seamless (the user's short ride): the doors
                 shut, the car hums and its counter runs (RideNear 4 s
                 between 150 and 151, RideFar 9 s otherwise) while the
-                server streams every rider's destination in
-                (RequestStreamAroundAsync); then the car and everyone
-                aboard move by PivotTo to the destination and the chime
-                sounds. The doors stay shut (Dispatch's Landing; the HUD
-                reads LOADING) until every rider's streaming request has
-                completed and, when the car carries an NPC or a tray,
-                Kit.Lifts.SettleHold past the move (every carried body
-                and tray stands in the cab before the doors open; brief
-                26 item 11, b26-16), Kit.Lifts.ArrivalLoadMax (10 s) at
-                most, then open. Everyone aboard rides together: a player aboard as
+                destination streams to every player aboard: the car's
+                landing there is an added replication focus for each
+                (Player:AddReplicationFocus; their character stays one)
+                till the ride's end, with a RequestStreamAroundAsync
+                there. Then the car and everyone aboard move by PivotTo
+                to the destination, the added focus comes off and the
+                chime sounds. The doors stay shut (Dispatch's Landing;
+                the HUD reads LOADING) until every player aboard (still
+                in the game, alive) has had their client report the
+                destination streamed in (LiftClient's Loaded for that
+                ride: the car's landing leaves there present for
+                Kit.Lifts.LoadQuiet, 0.5 s, with at most LoadQuietMost,
+                300, instances arriving in Workspace in that window;
+                brief 26 item 12, b26-18) and, when the car carries an
+                NPC or a tray, Kit.Lifts.SettleHold past the move (every
+                carried body and tray stands in the cab before the doors
+                open; brief 26 item 11, b26-16), Kit.Lifts.ArrivalLoadMax
+                (10 s) from the move at most, then open. A report that
+                comes during the ride opens the doors at its end. Everyone aboard rides together: a player aboard as
                 the ride started whom the server no longer sees aboard at
                 its end (a lagging client's stale position) is set at
                 their place in the cab as it started.
@@ -4129,7 +4144,10 @@ HUD             A panel ScreenMargin in from the screen's left
                 margin; at 1920 x 1080 (scale 1.4) 269 x 437 px with
                 11.2-px gaps; not yet captured in Studio. Buttons fire
                 LiftRequest; the server honours it only from inside that
-                car.
+                car. The client's Loaded (The ride, above) goes on the
+                same remote with the ride's number (the car state's
+                Ride); the server takes it only for the car's current
+                ride from a player it waits on.
 Staff teleport  Staff also reach every floor's lift lobby, just outside
                 the west bank's doors, by the sky panel's TELEPORT chips
                 or /tp (section 15); never from inside a car.
@@ -4973,8 +4991,12 @@ House        Service (one job queue) carries Order, Bill, Visit, Cook,
              bank; set onto the landing when no car takes it), carry it to
              the table, and ride back to its post. FoodBus.setRoute(floor,
              fn) gives a floor's walks scripted waypoints (the jeongja's).
-             A seat in no seat group orders as a one-seat table whose area
-             is its place.
+             A player's CHECK (FoodBus.bill) goes to a server covering the
+             table's area; on a ride-along floor with nobody there a
+             RideZone server rides up with no tray, presents it and rides
+             back, never turned on the way. A seat in no seat group orders
+             and asks for the check as a one-seat table whose area is its
+             place.
 Eating       Seated, a click picks up food with chopsticks, a glass or a
              bottle (FoodClient; Eat on the server owns HeldItem, HeldKind,
              SipAt and the welded Held model); each click bites or sips; a

@@ -85,6 +85,10 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
     FoodRules.footprintOf; its banchan dropped where the new table has dishes); then Setting.clear and the food
     cleared at the old table. Otherwise the shared things stay and clear as usual.
   - an entry moves by TableItems.set(Pivot) at a Setting.spot of the new table and a reparent to Tables/<toKey>.
+- One place ending while the table stays sat (brief 22 items 40(b) and 41; builder1's 40-builder1, landing with item 36's
+  Build): Setting.onEnded(fn(diner, key, seat)) clears the pieces on that diner's plate (a taken piece's entry names
+  its Seat, TableItems.seat). Setting.ordered(player, key), from Food's hooks.onOrder, makes a place re-taken after a
+  CHECK hold again. Food calls both only where Setting has them.
 - ServiceLift (builder3, B1; ServerScriptService.DalbitLifts.ServiceLift): stand(floor) -> CFrame;
   load(from, to, tray, ticketId) -> boolean; Arrived (event: ticketId, floor); unload(ticketId) -> Model?;
   rackFree(floor) -> number; call(floor). ticketId is the Kitchen ticket's id as a string; floors are Kit.Lifts keys;
@@ -134,8 +138,13 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   FoodBus.hasFood(key), FoodBus.npcGrill(key, rng) -> actions, FoodBus.help(key) -> action?, FoodBus.sendGift.
   Life fills FoodBus.move(ticket, classes?, key, seat, place) -> ticket? (item 38): classes split off the ticket first
   (Kitchen.split; nil moves it whole), then Kitchen.rekey to key and seat with the area and floor an order from that
-  seat gets (Life's Food.orderAt, shared with FoodBus.order) and its Carry's walk group; a server already walking the
-  tray plans its walk again. Kitchen.rekey: a posted Carry moves zone in place (taker and age kept); a new floor is
+  seat gets (Life's Food.orderAt, shared with FoodBus.order and FoodBus.bill) and its Carry's walk group; a server
+  already walking the tray plans its walk again. Life fills FoodBus.bill(seat) -> boolean (a player's CHECK): the
+  table Food.orderAt gives for the seat and its place (FoodBus.placeOf's second value), so a seat in no seat group is
+  its own one-seat table whose area is its place; the Bill ("Bill:" .. the group's key, at Kit.Npc.Priority.Bill) is
+  posted in that area where a server covers it, else, on a ride-along floor while some server covers
+  Kit.Food.Kitchen.RideZone, in RideZone with job.ride = the floor (Jobs, "A ride-along Bill"); false where neither
+  holds. Kitchen.rekey: a posted Carry moves zone in place (taker and age kept); a new floor is
   taken only before the tray is plated, else refused (nil: the tray rides where it was going); the batch's key
   follows once all its tickets have. Kitchen.split: a ticket and batch of their own at the old ticket's step, its job
   posted (none while held; a riding part arrives by the ride timer).
@@ -218,11 +227,12 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   only a Bill), at once; the job it held goes back open as it was (Service.release(q, job): its age, priority and
   ticket kept). A player's ticket turns nobody (it goes first at the next take from a post); the full-load evening
   showed that turning walkers for players' tickets sends NPC parties to the Wait fallback. A worker away on another
-  floor after a ride (s.away, below) is never turned.
+  floor after a ride, or riding there (Riding; s.away, below), is never turned.
 - A waiting job (job.waiting, Service.post opts.waiting): its place is not ready (a tray riding the service car); a
   taker walks there and waits (AtPickup) until Kitchen clears it, and no second tray is taken while it waits.
 - A pre-taken job (Service.post opts.taker -> job.staff): posted already taken, so no other take sees it (a ride-along
-  rider's Carry). A ride-along Lift carries job.ride (Service.post opts.ride).
+  rider's Carry). A ride-along Lift carries job.ride = true, a ride-along Bill job.ride = the Kit.Lifts floor key it
+  rides to (Service.post opts.ride).
 - A Lift's load: Kitchen.loaded(k, ticketId, now); the car's arrival: Kitchen.arrive(k, ticketId, now).
 - The service lift's floors (Kit.Food.Kitchen.LiftRide, read only through Kitchen.ride(cfg, floor) -> seconds?,
   rideAlong): an entry is a number (the ride's seconds: the lower floor, a lower server unloads at the pickup) or
@@ -240,6 +250,13 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   ServiceLift.Arrived, or the ride timer) has cleared waiting. Landed with no Carry (the ticket was dropped) it goes
   home. After the delivery its Returning, while away, is the way home: walk to the landing, ride to its post's floor,
   walk to its post; s.away clears at the post. An away server is not lent to a clocked-in player (StaffBus.clockIn).
+- A ride-along Bill (FoodBus.bill at a table on a ride-along floor no server there covers): posted in RideZone with
+  job.ride = the floor. Its taker, from its post or turned on a walk (preemption), enters Riding at once with no tray
+  (s.ride nil, s.away = true): AtPost -> Riding -> ToTable -> Acting -> Returning -> AtPost. The runtime's "Ride"
+  want goes from Kit.Lifts.MAIN to job.ride (serverWant: the ticket's floor when s.ride is set, else the job's), first
+  walking to the main landing (the want's landing flag); Arrived or Failed lands it, then it walks to the table, acts
+  ActTime.Bill and goes home as a tray rider does. A Riding or away server is never turned, so a bill it rides for is
+  not lost to a newer one; a bill dropped meanwhile (a new CHECK, the guest left) sends it home once landed.
 - The ride itself (Life's Food.ride, the one riding step; a Ride want run in the server's walker thread, as every
   call there yields): Lifts.depart(from, 1, Kit.Npc.LiftWait, to, Kit.Lifts.Service.Bank) (b22-12), the walk aboard
   the ticket's spot during its hold, the tray let onto the car then (Food.rideLoad: kitchenStep holds a ride-along
@@ -247,7 +264,8 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   the walk out to ticket.exits[1] (set onto it if still aboard once the car stops waiting), ticket.out(). With no
   ticket (a floor not live, no spot, a timeout, the hold ran out on the boarding walk) or no landing, the rider is set
   onto the landing on the tray's floor (Food.landing(floor): ServiceLift.stand(floor), else the floor's own pickup,
-  else Kit.Lifts.Floors[floor].teleport) and the tray rides alone. Up: from Kit.Lifts.MAIN to the ticket's floor;
+  else Kit.Lifts.Floors[floor].teleport) and the tray rides alone. Up: from Kit.Lifts.MAIN to the ticket's floor (a
+  bill's: job.ride, with no tray, by the main landing);
   home: from the floor the rider stands on to its post's floor. A rider's table walk off its post's floor is set onto
   its first point when it gives up, so a ridden tray is always served.
 - Routes (6b2's JeongjaRoute; FoodBus): FoodBus.setRoute(floor, fn) with fn(npc, from: Vector3, to: Vector3) ->
