@@ -13,7 +13,7 @@ detector"). The cues test warns about every unmapped track; mapping it is the no
   `docs/detail-notes/5d/audio-candidates.md`, "Method" (also how to search them). No user uploads and nothing of our
   own. Pick from title, album, genre and length; no script can hear a track.
 - **It loads and reads its TimeLength.** A track that doesn't load within `Kit.Sound.Sync.loadTimeout` is dropped
-  from its zone for the server's life (`studio/sound/Playlists.luau`). Check in TestPlace (never DALBIT;
+  from its zone for the server's life (`studio/sound/Playlists.luau`). Check in TestPlace (never MOONLIGHT;
   [studio-mcp.md](studio-mcp.md)) once its Kit entry and playlist key (section 2) are at TestPlace's commit: run the
   logger of section 3 with `KEYS` set to the track's key and read its "loaded" line (true and a TimeLength); for a
   non-ECLIPSE track, stop Play there.
@@ -70,7 +70,7 @@ The data and its format are in `docs/detail-notes/eclipse-cues/` (README.md; cue
 ## 4. Merge, and before a save or publish
 
 Merge into main ([merge-and-record.md](merge-and-record.md)). Rojo writes Kit and the sound and club scripts into
-DALBIT at once ([rojo.md](rojo.md)). Playlists and cue maps are runtime data, read when a server starts, so there is
+MOONLIGHT at once ([rojo.md](rojo.md)). Playlists and cue maps are runtime data, read when a server starts, so there is
 no Building rebuild unless a zone's first key changed.
 
 **The gate**, run from the repo root before the user saves or publishes ([release-check.md](release-check.md),

@@ -3188,7 +3188,7 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   dance's stop on sitting is checked by reading only; DJ control by
   players and Hina yielding the decks are a later phase.
 
-- Phase 5o is live in DALBIT (the runbook docs/detail-notes/5o/place-runbook.md
+- Phase 5o is live in MOONLIGHT (the runbook docs/detail-notes/5o/place-runbook.md
   was run 2026-10-30). Still open: the Sky Garden pool's look at night, for
   the user to judge (the basin is BlackStone under Context.Finish.GardenWater,
   section 24); the two-player rides; the 12-pair ride matrix, the per-item
@@ -3208,7 +3208,7 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 Workspace.DalbitContext, built by Context.build from the kit in
 ServerStorage.DalbitContext: the skyline, Moonlight's own tower and the air
 taxis (sections 13, 16), every tower at full detail from the ground
-(section 21), and the Sky Garden model (section 24). Built in DALBIT
+(section 21), and the Sky Garden model (section 24). Built in MOONLIGHT
 (2026-10-30, from main 5820ad6): 20,015 parts without the garden (0 lights,
 19,879 structural) and 27,088 with it; the locks gate passes (the garden's
 22,745 structural, all locked; 4,343 not structural, none locked). No
@@ -3314,7 +3314,7 @@ The base        The near towers meet the district at their street lobby
                 podium round the G lobby hall (OWN.lobby_floors), which
                 the district builds.
 Streaming       Each tower one Persistent model (section 20).
-Counts          Context with the garden 27,088 parts in DALBIT, 20,015
+Counts          Context with the garden 27,088 parts in MOONLIGHT, 20,015
                 without the garden.
 
 
@@ -3479,7 +3479,7 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
 Gates           The offline tests (studio/lifts/tests/run.luau,
                 lifts.luau). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
-                console (DALBIT, one player: 151 to G, G to 181, 181 to 150
+                console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
                 and 150 to 151 all land flush, root Y the floor plus 3.8;
                 9.0 s far and 4.0 s for the 150 to 151 hop, the doors
                 opening each time; the HUD only inside a car, reading 거리
@@ -3613,7 +3613,7 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 own street look pool of 32, the city mix and 8 night-out
                 looks (5o-peds and 5q, b4): positions on the
                 server, bodies within Kit.Streets.StreamRadius (1024,
-                mirroring DALBIT's StreamingTargetRadius) plus a margin of
+                mirroring MOONLIGHT's StreamingTargetRadius) plus a margin of
                 a player. They walk each leg of WALK.routes straight, so
                 every solid footprint (the street pieces, the places'
                 pieces, every deck column) keeps WALK_CLEAR
@@ -3666,7 +3666,7 @@ Lock            Walkable and fixed pieces structural (slabs, curbs, decks,
                 stairs, buildings' shells and signs, the shops' interior
                 shells, tree grates); furniture, lamps, signal lenses,
                 light boxes, open leaves and cars not.
-Counts          In DALBIT (main 2c2773c): 103,260 parts, 484 lights,
+Counts          In MOONLIGHT (main 2c2773c): 103,260 parts, 484 lights,
                 65,201 structural (all locked), 570 seats, 63 audio
                 players; the locks gate PASS. The base course's parts are
                 the Context's. No snapshot rows or .sums for the district.
@@ -3709,7 +3709,7 @@ Model           Workspace.DalbitContext.SkyGarden, its sub-models Atomic;
                 the pool, stepping stones and the jeongja's structure;
                 telescopes, plates, benches, lanterns, cushions, the tea
                 table, lights, plants and rocks not.
-Counts          In DALBIT: 7,073 parts, 30 lights, 16 seats, 2,866
+Counts          In MOONLIGHT: 7,073 parts, 30 lights, 16 seats, 2,866
                 structural; its parts are in the Context's 27,088. The
                 pool's water is Context.Finish.GardenWater (Glass, rgb(34,
                 62, 66), Transparency 0.4, Reflectance 0.2) over a
@@ -3743,7 +3743,7 @@ Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z,
                 -2040: two floor modules under the ground, under the
                 district's lowest part (district_plan.py check F), so a
                 player at the street is never removed (Build5o.settings
-                wrote -2040 in DALBIT).
+                wrote -2040 in MOONLIGHT).
 
 
 26. THE REACH BAND (phase 5o)
@@ -3852,7 +3852,7 @@ Night glow      SkyCeilingGlow (RunContext Client, cloned into the model;
 Counts          Offline (studio/gates/tests/skyceiling_test.py): 7,685
                 tiles, 72 seams, 8 frame lines, 8 collars, 9 spill
                 carriers and lights: 7,782 parts; joints and coplanar PASS
-                on the whole garden offline; in DALBIT from main 14dc965.
+                on the whole garden offline; in MOONLIGHT from main 14dc965.
 
 28. PHOTO MODE (phase 5q; docs/prompts/18-qol.md item 4)
 --------------------------------------------------------

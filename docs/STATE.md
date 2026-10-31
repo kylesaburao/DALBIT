@@ -70,11 +70,11 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 Newest first. Older phases (0 to 4) are summarised in ROADMAP.
 
-### 5g item 1, the Sky Garden's lit ceiling art (b2): live in DALBIT
+### 5g item 1, the Sky Garden's lit ceiling art (b2): live in MOONLIGHT
 
 Brief `docs/prompts/16-sky-garden-ceiling-art.md`; DECISIONS "5g" 5g-a to
 5g-n; research `docs/detail-notes/5g/ink-research.md`; README §1, §9, §17,
-§24 and §27; in DALBIT from main 14dc965 (2026-10-30). A Korean ink landscape
+§24 and §27; in MOONLIGHT from main 14dc965 (2026-10-30). A Korean ink landscape
 (Jeong Seon's Geumgang jeondo as a medallion, painted straight onto the
 soffit) as a mosaic of 1-stud tiles under the Sky Garden's deck at floor 181,
 in `Workspace.DalbitContext.SkyGarden.SkyCeiling`: 7,685 tiles, 72 seams, 8
@@ -95,7 +95,7 @@ the Sky Garden 14,861 parts (SkyCeiling 7,782), the place 155,350 of the
 SkyCeiling, its Play looks at noon and 21:00 the user's OK. Open: DECISIONS
 "Open for the place run (5g ceiling)".
 
-### 5g, ground-level polish (b1): live in DALBIT
+### 5g, ground-level polish (b1): live in MOONLIGHT
 
 Brief `docs/prompts/17-ground-polish.md`; DECISIONS "5g" 5g-1 to 5g-25; README
 §17 item 7, §23 and §25; the record `docs/detail-notes/5g-ground/notes.md`
@@ -116,7 +116,7 @@ busy concourse and G's lift lobby fittings. Every solid footprint keeps
   (+24,171); Context **+2,057** (the base course in `Context.stack`); the
   Building and the Sky Garden unchanged from main (byte-identical dumps).
   District lights 428 to **472** (+44). Projected live about **173,818** of
-  the 250,000 cap: DALBIT's 147,590 at 5o plus the district's 24,171 and the
+  the 250,000 cap: MOONLIGHT's 147,590 at 5o plus the district's 24,171 and the
   Context's 2,057, before b2's ceiling art.
 - **Gates offline**: `district_plan.py` 47 PASS, 0 FAIL; the district's
   joints and coplanar gate 0 and 0 (93,404 parts gated; the 5o baseline's 16
@@ -133,7 +133,7 @@ busy concourse and G's lift lobby fittings. Every solid footprint keeps
   locks PASS; the Play walk PASS (lifts G, 181 and 151, the walk from the
   lift hall through the concourse, plaza, market and deck, nothing in the
   way).
-- **Live in DALBIT** (main 2c2773c, 2026-10-30; the context, the district and
+- **Live in MOONLIGHT** (main 2c2773c, 2026-10-30; the context, the district and
   the garden rebuilt from a fresh tree, the Building b3's): Building 51,072,
   DalbitContext 38,210 (22,072 and the Sky Garden's 16,138, SkyCeiling
   7,782), DalbitDistrict **103,260** (484 lights, 570 seats, 63 audio
@@ -141,16 +141,16 @@ busy concourse and G's lift lobby fittings. Every solid footprint keeps
   all three roots (structural 6,252, 32,755 and 65,201, all locked; none
   else locked).
 - Captures in `docs/context-captures/5g-ground/` (plaza, G hall and market
-  from DALBIT; street, deck, the G and 181 lift halls and the cab from
+  from MOONLIGHT; street, deck, the G and 181 lift halls and the cab from
   TestPlace3).
 - Open: the street walkers' relanding (b4's, DECISIONS 5g-25); the Studio
   looks in DECISIONS "Open for the place run (5g)".
 
-### 5o, ground city, lifts and Sky Garden (b1): live in DALBIT
+### 5o, ground city, lifts and Sky Garden (b1): live in MOONLIGHT
 
 Brief `docs/prompts/15-outdoors.md`; DECISIONS "5o" 5o-1 to 5o-32; README
 §16 to §26; the place's steps in order in
-`docs/detail-notes/5o/place-runbook.md`; branch `5o`, in DALBIT from main
+`docs/detail-notes/5o/place-runbook.md`; branch `5o`, in MOONLIGHT from main
 5820ad6 (2026-10-30). Every tower and Moonlight's own tower at full detail from the ground, one
 TIER, the parts within the players' reach colliding; the ground district
 round the towers' feet at GROUND_Z (streets, signals, the +24 deck and
@@ -160,7 +160,7 @@ cars on one schedule, the street's sound; b4's 24 walkers on `5o-peds`); the
 six passenger lifts (shared dispatch, the stationary ride, the HUD, displays,
 6a's tickets) to G, 150, 151 and 181; the open-air Sky Garden on
 JunctionAbove; FallenPartsDestroyHeight at ContextPlan.FALL_Z (-2040). In
-DALBIT: Building 50,588 parts, Context with the garden 27,088, District
+MOONLIGHT: Building 50,588 parts, Context with the garden 27,088, District
 69,914, 147,590 of the 250,000 cap; the locks gate PASS on all three roots;
 the Building's joints and coplanar gate PASS offline. Play, one player: the
 rides G, 181, 150, 151 all land flush, 9.0 s far and 4.0 s for the hop, the

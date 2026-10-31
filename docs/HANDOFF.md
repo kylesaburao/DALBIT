@@ -21,13 +21,13 @@ place's `Workspace.README`.
   and weather (5d); ECLIPSE's life (16 NPC dancers and Hina the NPC DJ, the
   dance HUD; published). Every linear member meets flush (5j).
 - Live since 2026-10-30: 5o (the ground city, the lifts and the Sky Garden;
-  in DALBIT from main 5820ad6, 147,590 parts of the 250,000 cap), awaiting
+  in MOONLIGHT from main 5820ad6, 147,590 parts of the 250,000 cap), awaiting
   the director's review; and the Sky Garden's lit ceiling art (5g item 1,
-  in DALBIT from main 14dc965; DECISIONS 5g-a to 5g-n, README §27), the place
-  at 155,350 parts; and 5g, the ground level's polish (in DALBIT from main
+  in MOONLIGHT from main 14dc965; DECISIONS 5g-a to 5g-n, README §27), the place
+  at 155,350 parts; and 5g, the ground level's polish (in MOONLIGHT from main
   2c2773c; DECISIONS 5g-1 to 5g-25); and the moons' bezel (brief 15 item 35,
-  in DALBIT from main 6a15e74; DECISIONS mb-1) and the DJ booth's south entry (brief 18 item
-  26, in DALBIT from main 73700da with walk-room-2; DECISIONS hz-1), the place at 194,873 parts. Still to
+  in MOONLIGHT from main 6a15e74; DECISIONS mb-1) and the DJ booth's south entry (brief 18 item
+  26, in MOONLIGHT from main 73700da with walk-room-2; DECISIONS hz-1), the place at 194,873 parts. Still to
   come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
   [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
   live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),
@@ -49,7 +49,7 @@ place's `Workspace.README`.
 
 | What | Where | Notes |
 |---|---|---|
-| Design language (canonical, inside the place) | Roblox Studio place **DALBIT**, placeId `104997607967276`, script `Workspace.README` | Disabled, comment-only Script. Read it in full before touching the place (user's global rule). |
+| Design language (canonical, inside the place) | Roblox Studio place **MOONLIGHT**, placeId `104997607967276`, script `Workspace.README` | Disabled, comment-only Script. Read it in full before touching the place (user's global rule). |
 | Same README, verbatim copy | [`studio/Workspace.README.lua`](../studio/Workspace.README.lua) | Rojo pushes it (through `studio/readme/README.server.lua`, a symlink). |
 | Plan coordinates (source of truth) | [`plans/render_plan.py`](../plans/render_plan.py) | Every coordinate, the drawing, and the clearance and walkability checks ([`ops/plan.md`](ops/plan.md)). |
 | Plan sheet | [`plans/sky-junction-c3.png`](../plans/sky-junction-c3.png) / `.svg` | Main floor, lower floor, section A–A, legend, key decisions. Regenerate, never hand-edit. |

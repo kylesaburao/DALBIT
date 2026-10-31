@@ -2,7 +2,7 @@
 
 **MOONLIGHT (달빛)** is a luxury Korean hospitality destination that brings together three distinct experiences: premium Korean barbecue, an intimate speakeasy, and an exclusive nightclub.
 
-Originating from the contemporary sophistication of Seoul, MOONLIGHT combines Korean culinary heritage with international fine dining, cocktail culture, and nightlife. Its name translates to *moonlight*, reflecting the establishment's central identity: an evening that evolves through warmth, intimacy, and darkness.
+Originating from the contemporary sophistication of Seoul, MOONLIGHT combines Korean culinary heritage with international fine dining, cocktail culture, and nightlife. The venue's name means moonlight, reflecting the establishment's central identity: an evening that evolves through warmth, intimacy, and darkness.
 
 The brand is built around three interconnected concepts: **Fire, Shadow, and Eclipse.** Each represents a different stage of the evening, expressed through its own venue, atmosphere, and experience.
 
