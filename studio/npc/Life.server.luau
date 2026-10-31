@@ -131,6 +131,10 @@ local FoodBus = require(DalbitNpcs:WaitForChild("FoodBus"))
 local StaffBus = require(DalbitNpcs:WaitForChild("StaffBus"))
 -- the food loop's state and helpers (phase 6b1), one table: Life's main chunk stays inside Luau's 200 locals
 local Food = {}
+Food.toLoad = {} -- ticket id -> the floor its tray rides to, waiting for the service car at the kitchen
+Food.aboard = {} -- ticket ids whose tray is on the service car's rack
+Food.toUnload = {} -- ticket ids whose tray a runner came for at the pickup, waiting for the car to open there
+Food.trays = {} -- ticket id -> the tray Model made for its load
 Food.FOOD = Kit.Food.Kitchen
 
 local C = Kit.Npc
@@ -565,7 +569,10 @@ function Food.liftCar()
 			local arrived = Food.liftModule.Arrived
 			pcall(function()
 				(if typeof(arrived) == "Instance" then arrived.Event else arrived):Connect(function(id)
-					Kitchen.arrive(Food.kitchen, id, os.clock())
+					local n = tonumber(id)
+					if n then
+						Kitchen.arrive(Food.kitchen, n, os.clock())
+					end
 				end)
 			end)
 		end
@@ -2238,12 +2245,11 @@ local function serverStep(s, now)
 				Staff.aim(s.m, best)
 			end
 		end
-		local lift = s.prevState == "ToPickup" and Food.liftCar()
-		if lift then
+		if s.prevState == "ToPickup" and Food.liftCar() then
 			for _, j in s.m.carry do
 				local t = j.ticket and Kitchen.get(Food.kitchen, j.ticket)
-				if t and t.lift then
-					pcall(lift.unload, t.id)
+				if t and Food.aboard[t.id] then
+					Food.toUnload[t.id] = true -- kitchenStep takes it off the rack, calling the car till it can
 				end
 			end
 		end
@@ -2492,10 +2498,46 @@ function Food.kitchenStep(now)
 			end
 		end
 	end
+	-- the service car (ServiceLift): a loaded tray goes on its rack, tried each step (load calls the car to the
+	-- kitchen until it stands open there; the ride is timed from boarding), and comes off at the pickup the same way;
+	-- a tray the ride timer arrived first, or one whose party left, comes off when the car next opens there
 	local lift = Food.liftCar()
 	if lift then
 		for _, t in loaded do
-			pcall(lift.load, MAIN, t.floor, nil, t.id)
+			Food.toLoad[t.id] = t.floor
+		end
+		for id, floor in table.clone(Food.toLoad) do
+			local t = Kitchen.get(Food.kitchen, id)
+			if not t or t.stage ~= "ride" then
+				Food.toLoad[id] = nil
+			else
+				local tray = Food.trays[id] or (FoodBus.trayFor and FoodBus.trayFor(id))
+				Food.trays[id] = tray
+				local ok, on = pcall(lift.load, MAIN, floor, tray, tostring(id))
+				if ok and on then
+					Food.toLoad[id], Food.trays[id] = nil, nil
+					Food.aboard[id] = true
+					Kitchen.boarded(Food.kitchen, id, now)
+				end
+			end
+		end
+		for id in Food.aboard do
+			if not Kitchen.get(Food.kitchen, id) then
+				Food.toUnload[id] = true -- its party left: off the rack all the same
+			end
+		end
+		for id in table.clone(Food.toUnload) do
+			local ok, tray = pcall(lift.unload, tostring(id))
+			if ok and tray then
+				tray:Destroy()
+				Food.toUnload[id], Food.aboard[id] = nil, nil
+			end
+		end
+	end
+	for id, tray in table.clone(Food.trays) do
+		if not Food.toLoad[id] then
+			tray:Destroy()
+			Food.trays[id] = nil
 		end
 	end
 end

@@ -951,6 +951,12 @@ do
 	end
 end
 FoodBus.keyOf = Tables.ofSeat
+-- a tray for the service car's rack (ServiceLift.load wants a Model with a PrimaryPart): the board is its base
+FoodBus.trayFor = function(ticketId: number): Model
+	local built = FoodModels.tray(nil, 0, 0, 0, 0, { seed = ticketId })
+	built.model.PrimaryPart = built.model:FindFirstChild("Board") :: BasePart
+	return built.model
+end
 FoodBus.hasFood = hasFood
 FoodBus.npcGrill = npcGrill
 FoodBus.help = help
