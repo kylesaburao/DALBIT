@@ -91,3 +91,12 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   DECKS) are building there; review and commit when they report. Party seating and booking are builder1's (brief 29);
   the HostDesk hook agreed with builder1: setPicker(fn or nil), isHost, openHost, record { id, players, party, size,
   at } (builder1's branch 29b-builder1).
+- 6c1 re-check (TestPlace5 at 956d0209): passes on function (scroll, the ten animations, phone rows, boutique anchors and
+  prompts, the console). Flair unequip failed there only because builder1's 3c16f7c4 isn't in 956d0209; it is in
+  870272f5. Bloom is closed as skin colour (the director). The look fix round 2 is running in 6c-shops. When it lands:
+  merge, send the director the sha with an unfiltered DR check, then a short capture pass. 6c1's MOONLIGHT turn comes
+  after builder4's and builder1's.
+- 6c2: origin/6c2-builder5 at 28217dc7 (merged with 6c1 and main; all tests pass). It stays offline until the user starts
+  6c2. The director holds the seams for Sound, ClubLife and builder2 in its handoff (65740a0e). When 6c2 is on main,
+  send builder2 the main sha (Food reads payload[Kit.Work.Bar.LookKey]). builder1 sends 29b's sha; HostDesk's names
+  are unchanged, a request now expires (the panel re-reads on Changed), and freeTables offers a booker's room tables.
