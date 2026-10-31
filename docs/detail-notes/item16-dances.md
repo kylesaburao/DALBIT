@@ -72,7 +72,8 @@ TestPlace2 on f9ac69d (the branch before items 27 and 28 and the drop-lift rule)
 - The wheel was dead on load (`DANCE_SHOWN` undefined); fixed by 57e5cc3, in the branch at c88e31a.
 - Not tried: the player pair's JOIN with two clients.
 
-Re-check on c88e31a: (b1 fills in)
+Re-check on c88e31a (TestPlace2): the wheel loads with no errors; the GLOWSTICKS toggle works on the wheel and the DANCE panel, held through a dance, a walk-off and dance changes; on EclipseHardstyle (151) every crowd, DJ and player speed matched DanceTempo with 0 mismatches. The event-on stick share stayed near the normal one because sticks were drawn per stint only; fixed in 9850057 (re-drawn when the mode changes, tested offline). The club-track Hard share of 19% in the first Play came from the drop lift then applying on club tracks; it applies on hard tracks and in events only since c88e31a.
+Live from main bdd20f9 (items 33 and 34 included) without a Studio check of that commit: the user's call ("I think it's fine to just publish"). Unchecked in Studio: the DANCE panel's tabs on screen, DanceBounce's root dip, and the phase lock's AdjustSpeed replication.
 
 ## Captures
 
