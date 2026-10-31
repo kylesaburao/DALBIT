@@ -418,7 +418,7 @@ local function barNorthLine()
 		if b.line.axis == "x" then
 			return b.line,
 				{ endA0 = true, endA1 = true, mullions = { origin = bg[1], pitch = Plan.BAR_MULLION }, panelSide = -1,
-					stackHi = true }
+					stackHi = true, glass = F.BarGlass }
 		end
 	end
 	error("barNorthLine: Club.glassBarLines has no north line")
@@ -559,8 +559,8 @@ function Systems.Lower(f)
 		roomWall("WestRoom" .. i .. "_Front", "y", b, d, wx - rw, wx, { door({ b + ri, d - ri }) })
 	end
 	flushRooms(f)
-	-- glass bar: glass on three sides to the ceiling, double glass door with both leaves parked
-	-- inside beside the opening
+	-- glass bar: smoked-bronze glass (F.BarGlass) on three sides to the ceiling, double glass door with both leaves
+	-- parked inside beside the opening
 	-- (Club.glassBarLines sizes the three lines so their glass meets at the corners)
 	local bg = Plan.BAR_GLASS
 	local bar = Kit.folder(f, "GlassBar")
@@ -569,7 +569,7 @@ function Systems.Lower(f)
 	for _, b in barLines() do
 		if b.line.axis == "y" then
 			Facade.glassLine(bar, b.name, b.line, z0, zC, zL, {},
-				{ mullions = { origin = bg[2], pitch = Plan.BAR_MULLION }, panelSide = -1 })
+				{ mullions = { origin = bg[2], pitch = Plan.BAR_MULLION }, panelSide = -1, glass = F.BarGlass })
 		end
 	end
 	-- ceilings: a finish skin under the slab per zone
@@ -2906,6 +2906,46 @@ function Zones.Lower.HwaDetail(f)
 			pull(q, away)
 		end
 	end
+	flush(f)
+	-- the glass bar's door portal (brief 21 item 12): brass casings on the walkway side of the north line, the jambs on
+	-- the opening's edges from the floor to the door head and the head across both, meeting flush on the head's
+	-- underside; the lit line centred in the reveal (the jambs' inner faces and the head's soffit), the jambs' runs
+	-- meeting the head's flush; the BAR plaque over the head on the transom glass, its halo behind it
+	m, flush = Kit.chunk("BarPortal")
+	local pw, pd, lw, lt = D.BAR_PORTAL_W, D.BAR_PORTAL_D, D.BAR_PORTAL_LED_W, D.BAR_PORTAL_LED_T
+	local o0, o1 = h, h + pd -- off the line's centre, walkway side (the parked leaves are on the other)
+	local l0 = o0 + (pd - lw) / 2
+	local zHead = zDoor + pw
+	local function side(name, a0, a1, z0, z1, oo0, oo1, finish)
+		return Fitout.offFace(m, name, "x", a0, a1, line.c, 1, oo0, oo1, z0, z1, finish, decor)
+	end
+	side("PortalJambW", bd[1] - pw, bd[1], zL, zDoor, o0, o1, F.BarPortal)
+	side("PortalJambE", bd[2], bd[2] + pw, zL, zDoor, o0, o1, F.BarPortal)
+	side("PortalHead", bd[1] - pw, bd[2] + pw, zDoor, zHead, o0, o1, F.BarPortal)
+	side("PortalLineW", bd[1], bd[1] + lt, zL, zDoor - lt, l0, l0 + lw, F.BarPortalLed)
+	side("PortalLineE", bd[2] - lt, bd[2], zL, zDoor - lt, l0, l0 + lw, F.BarPortalLed)
+	Kit.light(side("PortalLineHead", bd[1], bd[2], zDoor - lt, zDoor, l0, l0 + lw, F.BarPortalLed), "BarPortal")
+	local pcx, phw, pha = (bd[1] + bd[2]) / 2, D.BAR_PLAQUE_W / 2, D.BAR_PLAQUE_HALO
+	local pz0 = zHead + D.BAR_PLAQUE_SET
+	local pz1 = pz0 + D.BAR_PLAQUE_H
+	local g = D.GLASS_T / 2 -- the transom glass's walkway face
+	local halo = side("PlaqueHalo", pcx - phw - pha, pcx + phw + pha, pz0 - pha, pz1 + pha, g, g + lt, F.BarPortalLed)
+	Kit.light(halo, "BarPlaque", Fitout.SIDE_FACE[Fitout.outSide("x", 1)])
+	local face = side("BarPlaque", pcx - phw, pcx + phw, pz0, pz1, g + lt, g + lt + D.PLAQUE_T, F.BarPlaque)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Fitout.SIDE_FACE[Fitout.outSide("x", 1)]
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = D.PLAQUE_PPS
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = P.Invisible.Transparency
+	label.Text = "BAR"
+	label.Font = D.SIGN_FONT
+	label.TextSize = D.BAR_PLAQUE_TEXT * D.PLAQUE_PPS
+	label.TextColor3 = Kit.LightColor
+	label.Parent = gui
+	gui.Parent = face
 	flush(f)
 	-- exit signs
 	m, flush = Kit.chunk("ExitSigns")
