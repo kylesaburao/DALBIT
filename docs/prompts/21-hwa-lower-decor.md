@@ -105,3 +105,5 @@ Review follow-ups (2026-10-31; an independent Sonnet review found no real defect
 16. Open, not brief 21's: live MOONLIGHT has 154 coplanar overlaps in Envelope.GlassLower*
     (glass against mullions and sills), while the mock of main has 0, so the live place has
     drifted from main. Queued for the director to assign.
+17. The scroll lines (the user, as builder1 recommended): 달빛아래, 밝은달밤, 달이뜬다 and 보름달빛,
+    one per scroll, read top to bottom, built from jamo strokes with a seal below.
