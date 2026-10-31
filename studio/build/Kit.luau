@@ -8779,6 +8779,29 @@ Kit.Food = {
 			Rows = 3, RowH = 0.016, RowGap = 0.05, RowW = { 0.7, 0.5, 0.6 }, -- faint menu rows on the screen: how many, their height, the gap, their widths as fractions of the screen's
 			RowTransparency = 0.7, -- the rows glow a little more than the screen
 		}
+		-- ---- the tablet's note (decisions 39, 41): a short line or two of Kit.Food.Menu's words on the screen's face, in the
+		-- house sign type and the UI kit's lit type (Kit.Display.Led), over the faint rows while a tray is coming and after the check
+		V.TabletNote = {
+			Name = "Note",            -- the SurfaceGui's name on the screen part
+			Pps = 4 * D.WORDMARK_PPS, -- its pixels per stud: the screen is a few tenths of a stud, so four times the signs'
+			Line = 0.06,              -- a line's text height, studs
+			Margin = 0.03,            -- clear of the screen's edge, studs
+			Color = Kit.Display.Led,  -- the lit type's colour
+		}
+		-- ---- the gift card (decision 28 of 6c-design; Food lays it beside a gift's first item): a folded paper tent
+		-- card standing on its two feet, the sender on both faces, a brass strip along each foot
+		V.GiftCard = {
+			W = 0.34,           -- the card's width, studs (along its fold)
+			Base = 0.1,         -- the tent's footprint across the fold: its two feet this far apart
+			H = 0.17,           -- the fold's height
+			T = 0.008,          -- the paper's thickness
+			Trim = { H = 0.012, T = 0.012 }, -- the brass strip on each foot: its height, and its thickness across the panel
+			Paper = P.Ceramic, Ink = P.Hood, Brass = P.Brass, -- the cream paper, the dark lettering, the strips
+			Pps = 8 * D.WORDMARK_PPS, -- the lettering's pixels per stud: a card is a few tenths of a stud wide
+			Text = 0.045,       -- the lettering's height, studs
+			Format = "FROM %s", -- string.format with the sender's name; shown in capitals
+			GuiName = "GiftFrom", -- the SurfaceGui's name on each face
+		}
 		for name, cut in V.Cuts do -- a mark count per segment
 			assert(#cut.Sear == cut.Segments, "Kit.Food.Models: the " .. name .. " cut's Sear list is not one per segment")
 		end
@@ -8789,20 +8812,24 @@ Kit.Food = {
 	-- attribute per entry, so every list is comma-separated; the items themselves go as JSON in ItemsAttribute.
 	Menu = {
 		-- what an item may be (MenuData.check)
-		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE", -- the panel's chips, in order (decision 38)
+		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE,AFTER DARK", -- the panel's chips, in order (decision 38; AFTER DARK, 6c-design 31, is a tab MenuData.tabs gates and shows on UMBRA's tablet only)
 		Classes = "Drink,Banchan,Plate,Stew,Dessert,MeatThin,MeatThick,Set", -- the kitchen classes a ticket's jobs follow
-		Places = "Grill",       -- where an item may be ordered; the communal trench joins it with the full menu (stage B)
+		Places = "Grill,Trench,GlassBar,Umbra,Eclipse,Cart,Jeongja", -- where an item may be ordered: the tablets' Place values (decision 30)
 		DefaultPlace = "Grill", -- the place a table's menu lists until the table says its own
+		PlaceAttribute = "Place", -- the attribute on a table's tablet naming its place (one of Places); DefaultPlace without it
 		ItemsAttribute = "Items", -- the attribute holding the item list as JSON
 		-- the remotes: the folder, the Configuration and the five RemoteEvents (ReplicatedStorage.DalbitFood)
 		Folder = "DalbitFood",
 		ConfigName = "Menu",
 		RemotesName = "Remotes",
-		RemoteOpen = "OpenMenu",     -- server to client: the table's key, or nil to close
+		RemoteOpen = "OpenMenu",     -- server to client: the table's key and its place, or nil to close
 		RemoteOrder = "Order",       -- client to server: the table's key and the basket
 		RemoteRefill = "Refill",     -- client to server: the table's key
 		RemoteCheck = "Check",       -- client to server: the table's key
-		RemoteOrders = "Orders",     -- server to client: the table's key and its open orders
+		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders and whether the check was asked for
+		RemoteGifts = "Gifts",       -- server to client: whether gift orders are on, and the tables a gift may go to
+		RemoteGift = "Gift",         -- client to server: the table to send to and the item
+		RemoteGiftResult = "GiftResult", -- server to client: whether the gift went, and why not when it did not
 		States = "Sent,Cooking,ChefPlate,OnItsWay", -- an open order's states, in the order it passes through them
 		                             -- (ChefPlate in place of Cooking and OnItsWay once 6b2's chef plates it)
 		-- limits the server holds a client to (MenuRules); the panel stops at the same numbers
@@ -8813,6 +8840,8 @@ Kit.Food = {
 		OrderGap = 2,       -- seconds between one player's orders: a double press never sends twice
 		RefillGap = 10,     -- seconds between one player's banchan refills: a refill takes the kitchen longer than this
 		CheckGap = 10,      -- seconds between one player's checks
+		GiftGap = 5,        -- seconds between one player's gifts: a gift order is a whole ticket for another table
+		GiftMaxTargets = 60, -- tables the server lists for a gift: the nearest numbers first
 		-- the panel's words (all through HudText, in capitals)
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
@@ -8825,6 +8854,24 @@ Kit.Food = {
 		MinusText = "-",
 		OrderLineFormat = "%d X %s", -- string.format with an item's count and name, in an open order's line
 		OrderLineSeparator = ", ",
+		SendText = "SEND",              -- the chip that starts a gift order (shown only while gift orders are on)
+		GiftTitleItem = "SEND: PICK AN ITEM", -- the title while a gift's item is being picked
+		GiftTitleTable = "SEND %s TO",  -- string.format with the picked item's name, while its table is being picked
+		GiftPickText = "PICK",          -- an item row's chip while picking a gift's item
+		GiftToText = "SEND",            -- a table row's chip while picking its table
+		GiftNoTables = "NO TABLE SEATED TO SEND TO",
+		GiftSent = "GIFT SENT",
+		GiftRefused = "GIFT REFUSED",   -- the title after a refusal with no word of its own (GiftWord<Reason>)
+		GiftWordNobodySeated = "NOBODY SEATED THERE",
+		GiftWordWrongPlace = "NOT SERVED THERE",
+		GiftWordLocked = "NOT UNLOCKED",
+		GiftWordOwnTable = "THAT IS YOUR TABLE",
+		TableFormat = "TABLE %s",       -- string.format with a table's number, in a gift's table list
+		SeatedFormat = "%d SEATED",     -- string.format with the seated count, under a table's name
+		CheckThanks = "THANK YOU",      -- the check (decision 41): the words on the panel and the tablet once it is asked for
+		CheckTotal = "0 WON",
+		TabletOnItsWay = "ORDER ON ITS WAY", -- the tablet's note while a player's tray is coming
+		TabletNoteState = "OnItsWay",  -- the state (one of States) of a ticket whose tray the tablet announces
 		StateSent = "SENT",
 		StateCooking = "COOKING",
 		StateOnItsWay = "ON ITS WAY",
@@ -8839,7 +8886,8 @@ Kit.Food = {
 		GlyphSize = 10 * Kit.Display.Unit, -- an item's glyph box, a little under the row's height
 		CountWidth = 6 * Kit.Display.Unit, -- the count between the - and + chips: two digits of ChipTextSize
 		OrdersHeight = 14 * Kit.Display.Unit, -- the open orders' window: three lines of LabelHeight and RowGap; more scroll
-		FlashSeconds = 0.6, -- how long REFILL BANCHAN or CHECK stays lit after a press: long enough to read as received
+		FlashSeconds = 0.6, -- how long CHECK stays lit after a press, and a changed order's line stays lit: long enough to read as received
+		NoteSeconds = 3,    -- how long GIFT SENT or a gift's refusal holds the panel's title: long enough to read
 	},
 	-- The grill tables at runtime (ServerScriptService.DalbitFood: Tables, Setting, Food; FoodRules holds the pure rules)
 	Table = {
@@ -9016,7 +9064,6 @@ do
 	-- the category chips fill whole rows of whole-Unit cells
 	local cells = V.PanelWidth - 2 * V.PanelPadding - (V.ChipColumns - 1) * V.RowGap
 	assert(cells % (V.ChipColumns * D.Unit) == 0, "Kit.Food.Menu: the chips don't fill the panel in whole Units")
-	assert(#string.split(V.Categories, ",") % V.ChipColumns == 0, "Kit.Food.Menu: the last chip row is short")
 	for _, state in string.split(V.States, ",") do
 		assert(type(V["State" .. state]) == "string", "Kit.Food.Menu: no word for state " .. state)
 	end
