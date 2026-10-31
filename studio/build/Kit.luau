@@ -10156,12 +10156,13 @@ end
 -- The updraft (brief 30, README section 32; DECISIONS b30): the wind that carries a player back from every fall edge,
 -- the one jump-prevention measure in the building. ServerScriptService.DalbitPlayer.Updraft derives the edges from
 -- Plan and SkyGardenPlan (UpdraftRules.edges) and publishes them with these values as
--- ReplicatedStorage.DalbitPlayer.Updraft (a Configuration, one attribute per entry, one child per edge); the client
--- script Updraft carries its own player, and the server nets anyone the client doesn't. Distances are in an edge's
+-- ReplicatedStorage.DalbitPlayer.UpdraftConfig (a Configuration, one attribute per entry, one child per edge); the
+-- client script Updraft carries its own player, and the server nets anyone the client doesn't. Distances are in an edge's
 -- terms (UpdraftRules): along it, out past its guard's centre line, up from its floor. Starting values, to confirm in
 -- Play.
 Kit.Updraft = {
-	Config = "Updraft",       -- the published Configuration's name under ReplicatedStorage.DalbitPlayer
+	Config = "UpdraftConfig", -- the published Configuration's name under ReplicatedStorage.DalbitPlayer, beside the
+	                          -- client script Updraft (the client waits for it by this name)
 	-- the zones (UpdraftRules.zoneOf)
 	BodyHalf = 1,             -- the root this far past the guard's outer face before the updraft takes it: half an
 	                          -- avatar's width, so a player standing on the rail top (players climb) is left alone
