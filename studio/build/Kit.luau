@@ -6953,9 +6953,13 @@ Kit.Lifts = {
 	-- led.inset over it; a screen inset in the faceplate as a display's (Finish.LiftScreen, COPLANAR_SET proud of the
 	-- glass) with a self-lit SurfaceGui, a row per way the panel offers (the up row over the down): the way's arrow
 	-- (LiftGui's triangle, led.arrowH of the row's height, centred in the arrow column) and the assigned car's number
-	-- (Kit.Lifts.Numbers) in the number column, both shares of the window's width
+	-- (Kit.Lifts.Numbers) in the number column, both shares of the window's width. The number in LabelFont at
+	-- led.numberWeight (brief 26 item 8, the user: "Bold LED digits", so a 1 reads as a figure, not a bracket; the
+	-- displays keep LabelFontWeight), its text box led.numberH of the row's height, centred on the row: a little larger
+	-- than the row, the face's own line padding keeping the digit inside it
 	CallPanel = { w = 1, h = 2, t = 0.1, z = 4,
-		led = { h = 0.6, gap = 0.12, inset = 0.12, arrowH = 0.6, arrow = { 0.08, 0.46 }, number = { 0.5, 0.92 } } },
+		led = { h = 0.6, gap = 0.12, inset = 0.12, arrowH = 0.6, arrow = { 0.08, 0.46 }, number = { 0.5, 0.92 },
+			numberWeight = "Bold", numberH = 1.2 } },
 	CallPrompt = 1,             -- each call prompt's attachment, this far past the call panel's edge: the up prompt's over
 	                            -- its top edge, the down prompt's under its foot, so each stands on its own button's side,
 	                            -- clear of the buttons' rings and the LED, whose lit and dim state reads
