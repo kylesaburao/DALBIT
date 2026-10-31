@@ -1523,7 +1523,9 @@ Runtime scripts, not building geometry: Rojo maps them and Build.building
 does not build them, so the Building snapshot is unchanged.
   ServerScriptService.DalbitClub   ClubLife (Script): reads Kit and Plan,
         publishes the client values, spawns and runs the NPCs. ClubLooks
-        (ModuleScript): the 13 looks, built by NpcLooks.
+        (ModuleScript): the 13 looks, built by NpcLooks. EventLooks
+        (ModuleScript): the club event's looks, ClubLooks' shape
+        (placeholders from ClubLooks until the rave and clubbing picks).
   ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
         NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
         approaches), SeatMemo (each seat's approach floor points, found
@@ -1556,6 +1558,25 @@ does not build them, so the Building snapshot is unchanged.
         and one stuck on every try is set onto its goal (the last resort,
         the reason warned). A walker making progress is never set onto
         anything. Hina rotates her DJ loops and reactions at the console.
+        The dancers are a fixed cast at every crowd level.
+  VIP floor    Kit.ClubLife.VipDancers more dancers (EventLooks' looks)
+        dance on the VIP ledge's open floor all the time and never sit:
+        spots on the SpotSpacing grid over Kit.ClubLife.VipFloor (plan
+        x 168-204, y 101.5-116.4, between the booths' fronts and the
+        rail stools, each with its approach room), outside VipLane (x
+        184-194, the walk in from the rail's gap) and VipClear from any
+        VIP seat's approach; claimed, drifted between and walked back to
+        as the pit's are. During the club event VipEventDancers more come.
+        b3's lit floor inlay will replace VipFloor.
+  Club event   ServerStorage.DalbitClub: Event (boolean, the staff's event
+        mode sets it) and EventDancers (the event-only dancers alive,
+        Life's count). While Event is true every dancer and club guest
+        dances and none sits (a sitter stands and goes to a spot), and
+        Kit.ClubLife.EventDancers (as many as Dancers) extras come by lift through the
+        club's door and vestibule as its customers do (Life's event
+        parties, in EventLooks' looks). When it turns false the extras
+        regroup inside the club's door and leave by lift, removed out of
+        sight, and the regulars' cycle resumes.
   Player dancing   DanceHud plays the picked move on the player's own
         character (it replicates); walking and jumping keep it playing.
         Every chip toggles: tapping the playing move (or DANCE) stops it,
@@ -1585,6 +1606,13 @@ like ECLIPSE LIFE's, not building geometry.
         "150" lower, "G" the street). The parties ride the real cars
         (section 22): from G up to their floor, and down to G.
   ReplicatedStorage.DalbitNpcs     HouseClient: the host's chat bubble.
+        Crowd (Configuration, made by Life when missing): Level, "Low",
+        "Normal" (the default) or "Busy", written by servers only (the
+        staff's Crowd verb and event mode); an unknown value reads as
+        Normal. Kit.Npc.CrowdScale (Low 0.5, Busy 1.4) multiplies the
+        customer ceiling and its floor; the seat reserve holds at every
+        level. A rise brings arrivals at the usual gap; a drop only
+        stops arrivals until the house has thinned, nobody sent home.
   ReplicatedStorage.DalbitHouse    Configuration: Kit.Npc.Client (the
         host's line) and the RemoteEvent HostLine.
   Workspace.DalbitHouse            the customers and the 17 staff, scaled
