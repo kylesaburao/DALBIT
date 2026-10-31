@@ -261,10 +261,12 @@ Kit.Display = {
 	DoorOpen = "...#.#.#...,..##.#.##..,.###.#.###.,####.#.####,.###.#.###.,..##.#.##..,...#.#.#...",
 	DoorClose = "#....#....#,##...#...##,###..#..###,####.#.####,###..#..###,##...#...##,#....#....#",
 	ArrowPeriod = 1,                      -- seconds of one step cycle while moving: a calm march
-	-- The screen's right-edge discs, comma-separated, upward from the dance disc's spot (the right edge's middle,
-	-- Kit.ClubLife.Client): each disc stands its index among the discs this player has (a disc the player lacks
-	-- takes no place) times ButtonSize + ButtonGap above that spot. The dance disc keeps its spot, shown or not.
-	EdgeButtons = "Staff,Emote,Settings",
+	-- The screen's right-edge discs in order (comma-separated), first the lowest: the settings gear (the user: at the
+	-- bottom of the column), STAFF (staff only), the emote wheel, the photo mode. They stack upward from the dance disc's spot (the right edge's middle,
+	-- Kit.ClubLife.Client) in ButtonSize + ButtonGap steps, a disc the player lacks taking no place; on a screen too
+	-- short for them under ScreenMargin they continue in a second column further in, from its top down.
+	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each. The dance disc keeps its spot, shown or not.
+	EdgeButtons = "Settings,Staff,Emote,Photo",
 }
 -- ArrowTravel: the share of the arrow's height it travels each ArrowPeriod while moving, two dot rows. The arrow
 -- stands in a box (1 + ArrowTravel) of its height tall. Moving, it steps one dot row at a time in its direction from
@@ -1114,6 +1116,7 @@ Kit.Atmosphere.Panel = {
 	KeyColumns = 3, -- the jumps' and the teleports' chips per row: the six jumps in two rows, as many columns as the
 	                -- rain cues' one row
 	Title = "Staff", -- the disc's label and the panel's first heading (alone on its row), in letter-spaced capitals
+	EdgeName = "Staff", -- the disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs
 	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
 	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
@@ -6256,5 +6259,114 @@ Kit.Seats = {
 	-- the way does not hide a bench's open end
 	BodyFolders = { "DalbitHouse", "DalbitCrowd", Kit.Streets.Folder },
 }
+
+-- ======== phase 5g: the Sky Garden's lit ceiling art (brief 16; docs/detail-notes/5g/ink-research.md) ========
+-- The painting's palette: a Korean ink landscape in Jeong Seon's manner, a mosaic of single-colour tiles on the
+-- soffit over the Sky Garden. Brief 16 section 1 makes it the user's one exception to README section 1's no-neon and
+-- one-warm-colour rules, for this ceiling only, its Neon at night only (DayMaterial, NightMaterial and NightNeon,
+-- below). studio/context/skyceiling_plan.py paints the tile grid from these
+-- values. Each ink step is K laid over the current paper at its coverage (paper:Lerp(K, coverage)): by day over
+-- Paper, at night over the drifting paper, so the pale steps follow the paper and the dark ones hold (research R4).
+-- The ink steps are six, on an even coverage ladder from R4's darkest, so that every step, the palest ink to the
+-- paper included, is at least Step apart in Rec.601 luma ratio (b2's ruling); the palest lands on the palest wash
+-- R4 measured on Inwang jesaekdo. The other colours hold through the night unless their comment says otherwise.
+Kit.SkyArt = {
+	-- by day: an unlit ink painting on a pale panel (the user: "a digital art installation")
+	Paper = rgb(222, 225, 228),     -- the ground: the unlit panel's cool pale white; the mist, the empty space (여백) and
+	                                -- the granite's lit faces
+	K = rgb(30, 32, 42),            -- the ink: a cool pine-soot black, never pure black, so the darkest tile reads as
+	                                -- shadow, not a hole in the ceiling (R4)
+	Ink1 = 0.92,                    -- 焦墨, charred (R4's darkest): the layered near-black of the forests and the summit,
+	                                -- the pines, the pavilion's roof, the darkest Mi dots
+	Ink2 = 0.77,                    -- 濃墨, dense: the granite's deep clefts and shadow edges, the hills' hollows, the
+	                                -- forests' needle streaks, Mi dots
+	Ink3 = 0.62,                    -- 重墨, heavy: the granite's vertical stroke lines and contours, the hills' lower
+	                                -- slopes, the summit's wet streaks
+	Ink4 = 0.47,                    -- 淡墨, light: the hills' bodies under their dots, the granite's lit-side strokes
+	Ink5 = 0.32,                    -- 淸墨, clear: the hills' lit crests, the granite's shaded faces, the mist's inner fringe
+	Ink6 = 0.17,                    -- the palest wash: the granite's faces, the hills' ridge lines (Inwang: ridges pale),
+	                                -- the mist's outer fringe, the haze behind the far peaks
+	Indigo = rgb(152, 176, 200),    -- 쪽, pale indigo (담채): the far peaks behind the granite (R4); at night it keeps its
+	                                -- ratio to Paper, so on the cool night panel it stays a distinct blue tint
+	Ochre = rgb(208, 171, 114),     -- 황토, a pale ochre wash (담채) on the lit slopes of a few earthen hills (R4)
+	Moon = rgb(238, 206, 128),      -- 달빛, the house's name: the moon in its own empty sky over the north peak's
+	                                -- shoulder, in sight of the deck, a pale gold disk
+	Halo = 0.55,                    -- the moon's halo ring: this share of the moon's gold over the paper, by day
+	                                -- over Paper with Moon, at night over the drifting paper with MoonNight
+	Seal = rgb(165, 75, 60),        -- 낙관, the red seal: aged cinnabar, a dull brick red (R4)
+	Pavilion = rgb(149, 103, 72),   -- 자석, umber (R4): the pavilion's posts, the one warm touch in the foreground
+	-- at night (the user: "more white/bluish ... a digital art installation"): the paper glows as a backlit panel, a
+	-- cool white a touch bluer than Kit.Display.Led, drifting slightly with the sky clock; the ink reads as shadow over
+	-- it. Each key's brightest channel stays at or under 255 / NightGain, so NightGain never clips the tint
+	Dusk = rgb(188, 196, 204),      -- the panel after dusk: cool white with the blue hour's tint
+	Deep = rgb(180, 192, 204),      -- deep night: the bluest white
+	Predawn = rgb(192, 194, 204),   -- before sunrise: a near-neutral white, a touch of lavender
+	MoonNight = rgb(255, 250, 232), -- the moon at night: a white with the faintest warmth, the brightest tile at every
+	                                -- drift key after NightGain
+	SealNight = rgb(216, 60, 44),   -- the seal at night: a warm emissive red, like a small lantern (R4)
+	-- the tiles
+	Seam = 0.09,                    -- the panel seams: the current paper darkened by this share, day and night, so the
+	                                -- joints read faintly, close to the paper (the user), Kit.Detail.SEAM_W wide
+	Panel = 10,                     -- studs: the seam grid (the lit-silk panels' thin seams); no tile crosses a
+	                                -- seam; it divides the plate and both preview tile sizes, and puts a seam crossing
+	                                -- on every column's centre
+	Step = 0.12,                    -- the least luma ratio between neighbouring tones that still reads apart from the
+	                                -- garden floor under bloom (R3, R4)
+	-- the night glow on each client (SkyCeilingGlow, phase 5g)
+	NightGain = 1.25,               -- the night paper's brightness: each drift key times this, each channel clamped at
+	                                -- 255 (the keys stay under it), so the glow brightens in the same cool white (the
+	                                -- user: about 25 % brighter); the inks, the indigo, the halo and the seams follow the paper
+	RampS = 120,                    -- seconds the ceiling takes to wake at dusk (from WakeAt) and to sleep at dawn: a
+	                                -- couple of minutes, eased, never a cut
+	Batch = 300,                    -- the most tiles recoloured in one frame: a role's sweep and the tiles streaming in
+	                                -- wait their turn, so a frame never recolours the whole ceiling
+	Recolour = 2,                   -- the least change on any channel (of 255) that recolours a role: the slow drift
+	                                -- recolours a role only every few seconds
+	RainDim = 0.35,                 -- night rain (RainLevel 1): the night colours and the spill this much dimmer
+	RainSoft = 0.3,                 -- night rain: each night colour this share of the way to the paper, so the ink reads
+	                                -- softer through the rain
+	NightScale = 0.5,               -- every night colour times this, the Neon emissive calibration (b2's Play run in
+	                                -- TestPlace2): Neon at the full colour blows the ceiling out to white; at 0.35 it is
+	                                -- too dim, at 0.7 too hot, and at 0.5 it reads as a luminous panel with clear
+	                                -- strokes. The ink kept matte (NightNeon) takes it too
+	MoonScale = 0.7,                -- the moon's night colour times this instead, so the moon stays the brightest thing
+	                                -- on the ceiling with a body under the bloom (at 0.8 the disc blooms flat white)
+	HaloScale = 0.6,                -- the halo's night colour times this, between NightScale and MoonScale, so the ring
+	                                -- glows as a band brighter than the paper and the disc stands out of it (the user:
+	                                -- "slightly stronger halo"; at NightScale the ring sits at the paper's brightness)
+	GardenDim = 0.8,                -- the garden's own lights (GardenLights) at this share of their built Brightness
+	                                -- while the ceiling is awake, ramping with it (the user: "dimmed a touch at night"
+	                                -- so the ceiling leads, still bright enough to walk by)
+}
+-- The tiles' materials: by day every tile and seam is DayMaterial, an unlit ink painting in its day colours; at night
+-- (SkyCeilingGlow) the roles in NightNeon glow in NightMaterial and the rest, the three darkest inks, stay
+-- DayMaterial, near-black ink, for crisper contrast.
+Kit.SkyArt.DayMaterial = Enum.Material.SmoothPlastic
+Kit.SkyArt.NightMaterial = Enum.Material.Neon
+Kit.SkyArt.NightNeon = { "Paper", "Ink4", "Ink5", "Ink6", "Seam", "Indigo", "Halo", "Moon", "Seal", "Ochre", "Pavilion" }
+-- The garden's own lights SkyCeilingGlow dims by GardenDim: the Sky Garden's light kinds in Kit.Atmosphere.DayNight
+-- (its lanterns, step lights, bollards and uplights; DayNight switches them on and off, the glow only scales their
+-- Brightness, so the two never write the same property).
+Kit.SkyArt.GardenLights = { "GardenLantern", "GardenStep", "GardenBollard", "GardenUplight" }
+for _, kind in Kit.SkyArt.GardenLights do
+	assert(Kit.Atmosphere.DayNight.kinds[kind], "Kit.SkyArt.GardenLights: " .. kind .. " is not a DayNight kind")
+end
+-- The CollectionService tag on every tile and seam strip (SkyCeiling.build), so the client finds them as they stream.
+Kit.SkyArt.Tag = "SkyCeiling"
+-- The hour the ceiling wakes (and its dawn mirror, when it sleeps): the Sky Garden's own lights' (DayNight), so the
+-- painting glows with the garden's lanterns as the city lights come on.
+Kit.SkyArt.WakeAt = Kit.Atmosphere.DayNight.kinds.GardenLantern
+-- The tiles' thickness: thin plates flush under the soffit, their top face on the Deck slab's underside at
+-- SkyGardenPlan.CEIL.
+Kit.Detail.SKY_TILE_T = 0.1
+-- The spill lights' carriers hang this share of Kit.Light.SkySpill's Range over the garden floor: a light's Range
+-- stops at the engine's 60 studs, short of the soffit's height over the floor (SkyGardenPlan.CEIL - Z), so the hidden
+-- carriers hang below the soffit, low enough that the floor, the deck and the guards lie well inside the Range.
+Kit.Detail.SKY_SPILL_REACH = 0.75
+-- The ceiling's soft colour spill (phase 5g; the user: "soft colour spill on the deck, pool and guards"): a few wide
+-- spots straight down, dim, no shadows; the client tints each with the night paper and runs it at
+-- Brightness times the wake (0 by day). Range: the engine's most.
+Kit.Light.SkySpill = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 0.8, Range = 60, Angle = 120,
+	Shadows = false }
 
 return Kit
