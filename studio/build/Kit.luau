@@ -5278,11 +5278,12 @@ end
 local doorReach = LH.MOUNT_Z / math.cos(doorAxis) -- a door spot to its aim on the floor
 local signReach = math.sqrt(2) * LH.SIGN_SET -- the sign spot to the plate's middle, 45 degrees down
 local vaseReach = LH.MOUNT_Z - Kit.Detail.CONSOLE_Z -- the vase spot down to the console's top
--- the fill (one per hall, the ceiling slab's): the darkest floor value, so it never evens the floor out; Range 24, the
--- tested reach for this ceiling, puts the floor (LOBBY_H down) well inside the falloff, where a Range of LOBBY_H leaves
--- it black; shadows on, so the benches and planters ground themselves
-Kit.Light.LiftHallFill = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = LH.DARKEST_FLOOR,
-	Range = 24 }
+-- the fill (one in each glowing ceiling slot, Core.floor): the darkest floor value shared over the GLOW_SLOTS, as
+-- their pools overlap on the floor, so it never evens the floor out; Range 24, the tested reach for this ceiling,
+-- puts the floor (LOBBY_H down) well inside the falloff, where a Range of LOBBY_H leaves it black; shadows on, so
+-- the benches and planters ground themselves
+Kit.Light.LiftHallFill = { class = "SurfaceLight", Face = Enum.NormalId.Bottom,
+	Brightness = LH.DARKEST_FLOOR / LH.GLOW_SLOTS, Range = 24 }
 -- the door spot (one per lift door), aimed at DOOR_AIM on the floor in front of the door (Front, its carrier turned
 -- to look there): a grill hood's Brightness (HoodLight), the house's brightest pools, as the doors are what a guest
 -- looks for; Angle is the cone between the leaves at AVATAR_H and the floor LIFT_DOOR out, so each door throws a pool
