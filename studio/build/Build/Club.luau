@@ -1328,7 +1328,7 @@ function Club.glassBarLines(z0, z1)
 	local bg, bt = Plan.BAR_GLASS, Plan.BAR_GLASS_T
 	local xw, xe, yn = bg[1] + bt / 2, bg[3] - bt / 2, bg[4] - bt / 2
 	local run = { name = "Glass", points = { { xw, bg[2] }, { xw, yn }, { xe, yn }, { xe, bg[2] } },
-		section = { across = D.GLASS_T, z0 = z0, z1 = z1 }, finish = P.Glass,
+		section = { across = D.GLASS_T, z0 = z0, z1 = z1 }, finish = Kit.Finish.BarGlass,
 		opts = { through = { [2] = "out", [3] = "in" } } }
 	local names = { "GlassWest", "GlassNorth", "GlassEast" }
 	local lines = {}

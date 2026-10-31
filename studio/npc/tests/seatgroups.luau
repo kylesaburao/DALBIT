@@ -1,5 +1,5 @@
--- Offline tests for SeatGroups' pure grouping (chunk, order, axis, around, nearest, rows) and its view over stand-in
--- seats and players. Run from the repo root:
+-- Offline tests for SeatGroups' pure grouping (chunk, order, axis, around, nearest, rows), its benches (entry, and a
+-- horseshoe's curved bench: ring, mouth) and its view over stand-in seats and players. Run from the repo root:
 --     luau studio/npc/tests/seatgroups.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Every expected
 -- grouping below is written out by hand from the inputs, not computed by the code under test; the positions are the
@@ -306,6 +306,106 @@ test("entry: a gap a body fits in ends the bench", function()
 	eq(SeatGroups.entry(row, 2, 2), 1, "joined")
 	eq(SeatGroups.entry(row, 3, 2), nil, "past the gap")
 	eq(SeatGroups.entry(row, 3, 2.5), 1, "a wider gap allowed")
+end)
+
+-- ---------------------------------------------------------------- curved benches (brief 20: the horseshoe booths)
+-- a horseshoe of five seats on a circle of radius 5 round (0, 0), each facing the centre, its 270-degree banquette
+-- opening south: the seats' middles at 342, 36, 90, 144 and 198 degrees, so the opening between the end seats'
+-- middles is 144 degrees round 270
+local HORSESHOE_DEG = { 342, 36, 90, 144, 198 }
+local function horseshoe(radius)
+	local seats = {}
+	for i, d in HORSESHOE_DEG do
+		local t = math.rad(d)
+		seats[i] = { p = { radius * math.cos(t), radius * math.sin(t) }, look = { -math.cos(t), -math.sin(t) } }
+	end
+	return seats
+end
+
+-- a number within tol (default 1e-6) of the expected; the mouth's places are written to 4 decimals
+local function close(a, b, what, tol)
+	if math.abs(a - b) > (tol or 1e-6) then
+		error(string.format("%s: expected %.6f, got %.6f", what or "value", b, a), 2)
+	end
+end
+local DECIMALS_4 = 1e-4
+
+test("ring: a horseshoe's seats face one centre, at one radius, whichever seat asks", function()
+	local seats = horseshoe(5)
+	for j = 1, #seats do
+		local r = SeatGroups.ring(seats, j, 1.25)
+		assert(r, "seat " .. j .. " finds the curve")
+		close(r.centre[1], 0, "centre x")
+		close(r.centre[2], 0, "centre y")
+		close(r.radius, 5, "radius")
+		same(r.members, { 1, 2, 3, 4, 5 }, "seat " .. j .. "'s members")
+	end
+end)
+
+test("ring: none for a straight bench (parallel looks), two seats, or seats off the circle", function()
+	local bench = { { p = { 0, 0 }, look = { 0, 1 } }, { p = { 4, 0 }, look = { 0, 1 } }, { p = { 8, 0 }, look = { 0, 1 } } }
+	eq(SeatGroups.ring(bench, 2, 1.25), nil, "a straight bench")
+	local two = horseshoe(5)
+	two = { two[1], two[2] }
+	eq(SeatGroups.ring(two, 1, 1.25), nil, "two seats are not a curve")
+	-- a U booth's side seats facing each other (parallel, skipped) and a back seat: only one other meets the back's
+	-- look at each point
+	local u = { { p = { 0, -3 }, look = { 0, 1 } }, { p = { -3, 1 }, look = { 1, 0 } }, { p = { 3, 2 }, look = { -1, 0 } } }
+	eq(SeatGroups.ring(u, 1, 1.25), nil, "a U's back seat")
+	-- the horseshoe with its back seat pulled 2 in: off the others' circle by more than the tolerance
+	local off = horseshoe(5)
+	off[3].p = { 0, 3 }
+	eq(SeatGroups.ring(off, 3, 1.25), nil, "the back seat off the circle")
+	same(SeatGroups.ring(off, 1, 1.25).members, { 1, 2, 4, 5 }, "the rest still a curve without it")
+end)
+
+test("around and entry: a horseshoe in order from its opening, each inner seat taken from the nearer end", function()
+	local seats = horseshoe(5)
+	local points = {}
+	for i, s in seats do
+		points[i] = s.p
+	end
+	-- from the opening (the widest gap, 198 to 342 degrees) round: 342, 36, 90, 144, 198
+	same(SeatGroups.around(points, { 0, 0 }), { 1, 2, 3, 4, 5 })
+	-- along the arc: 54 degrees (0.3 pi radians) a seat on radius 5, 3.5 wide: 1.21 between neighbours, joined
+	local row = {}
+	for k = 1, 5 do
+		row[k] = { a = 5 * (k - 1) * math.pi * 0.3, w = 3.5, near = k == 1 or k == 5 }
+	end
+	eq(SeatGroups.entry(row, 2, 2), 1, "the second from its end")
+	eq(SeatGroups.entry(row, 4, 2), 5, "the fourth from its end")
+	eq(SeatGroups.entry(row, 3, 2), 1, "the back seat: either end, the first found")
+	eq(SeatGroups.entry(row, 1, 2), nil, "an end seat sits from the opening")
+	eq(SeatGroups.entry(row, 5, 2), nil, "the other end too")
+end)
+
+test("mouth: the places by a horseshoe's end seats lie in its opening, up to its middle", function()
+	local open = math.rad(144)
+	-- the first end seat (342 degrees) into the opening the way angles fall: 3 and 5 along the arc past its middle
+	-- (half its width 1.5 + a gap 1.5, then a step 2), the next (7, 80 degrees) past the opening's middle (72)
+	local a = SeatGroups.mouth({ 0, 0 }, 5, math.rad(342), -1, 1.5, 1.5, 2, open)
+	eq(#a, 2, "the first end's places")
+	close(a[1][1], -1.703, "first place x", DECIMALS_4)
+	close(a[1][2], -2.4152, "first place y", DECIMALS_4)
+	close(a[2][1], -3.4861, "second place x", DECIMALS_4)
+	close(a[2][2], -3.2912, "second place y", DECIMALS_4)
+	-- the other end (198 degrees) the way angles grow: the mirror image across the opening's middle (270)
+	local b = SeatGroups.mouth({ 0, 0 }, 5, math.rad(198), 1, 1.5, 1.5, 2, open)
+	eq(#b, 2, "the other end's places")
+	close(b[1][1], 1.703, "its first place x", DECIMALS_4)
+	close(b[1][2], -2.4152, "its first place y", DECIMALS_4)
+	close(b[2][1], 3.4861, "its second place x", DECIMALS_4)
+	close(b[2][2], -3.2912, "its second place y", DECIMALS_4)
+	-- every place is in the opening: south of the horseshoe's end seats' middles, between 198 and 342 degrees
+	for _, list in { { a, 342 }, { b, 198 } } do
+		local t = math.rad(list[2])
+		for _, o in list[1] do
+			local x, y = 5 * math.cos(t) + o[1], 5 * math.sin(t) + o[2]
+			local d = math.deg(math.atan2(y, x)) % 360
+			assert(d > 198 and d < 342, string.format("a place at %.1f degrees is not in the opening", d))
+		end
+	end
+	eq(#SeatGroups.mouth({ 0, 0 }, 5, math.rad(342), -1, 1.5, 1.5, 2, math.rad(40)), 0, "a gap too narrow: none")
 end)
 
 -- ---------------------------------------------------------------- totals
