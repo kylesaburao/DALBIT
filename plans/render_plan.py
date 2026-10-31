@@ -1458,10 +1458,19 @@ COL_BENCH_BACK = 0.5                        # its back: a charcoal pad on the co
 COL_BENCH_D = COL_BENCH_BACK + COL_BENCH_SEAT   # the column's face to the bench's front (brass edge)
 COL_A1 = (RING[0], RING[0])                 # the two round columns that take a wrap: A1 in the pocket west of the
 COL_B1 = (RING[1], RING[0])                 # glass bar, B1 among the open-floor table, the booths and the nook
+A1_LOUNGE_OPTION = "glass"                  # brief 21 item 10, A1's lounge pocket: the two drawn options for the
+                                            # user's pick. "glass": two lounge chairs side by side along the glass
+                                            # bar's west glass, facing A1's whole bench across an aisle. "pair": A1's
+                                            # bench shortened to the pocket's mouth, its freed east face a ledge, and
+                                            # two lounge chairs face to face across a low table in the open floor
+                                            # east of A1. (A four-chair group fits neither way: CLEAR_COLUMN and the
+                                            # entrance's aisle to the shelves leave a band too narrow for it)
+A1_BENCH_A0 = -45 if A1_LOUNGE_OPTION == "glass" else 30   # where A1's bench starts (its end is 135): the whole
+                                            # pocket-facing half, or only the part facing the mouth and the shelves
 COL_BENCH_ARCS = (                          # (cx, cy, r0, r1, a0, a1) annular sectors (degrees anticlockwise from
                                             # plan east), each a run of bench following the round:
-    (*COL_A1, COL_R, COL_R + COL_BENCH_D, -45, 135),   # A1's half facing the pocket's open floor and its mouth by
-                                            # the glass bar; its other half faces the perimeter walls 7 off
+    (*COL_A1, COL_R, COL_R + COL_BENCH_D, A1_BENCH_A0, 135),   # A1's side facing the pocket's open floor and its
+                                            # mouth by the glass bar; its other half faces the perimeter walls 7 off
     (*COL_B1, COL_R, COL_R + COL_BENCH_D, 5, 55),      # B1's north-east, toward the UMBRA-door lane, between the
                                             # nook's HWA screen and the north-east booth's back
     (*COL_B1, COL_R, COL_R + COL_BENCH_D, 110, 135),   # B1's north-west, between the north-west booth's back and the
@@ -1473,7 +1482,8 @@ COL_LEDGE_ARCS = (                          # (cx, cy, r0, r1, a0, a1) drink led
     (*COL_B1, COL_R, COL_R + LEDGE_D, 210, 315),       # B1's south side, toward the south wall's shelves, from
                                             # clear of the open-floor table's corner (the way round it to the
                                             # table's south chairs and the shelves stays an aisle wide)
-)
+) + (() if A1_BENCH_A0 == -45 else ((*COL_A1, COL_R, COL_R + LEDGE_D, -45, A1_BENCH_A0),))   # A1's east face, where
+                                            # its bench stops short ("pair")
                                             # B1's other faces are too close to furniture for CLEAR_AISLE in front
                                             # of a bench or a ledge (the open-floor table's end west, the nook's
                                             # screen east, the north-east booth's back north): they stay bare
@@ -1657,6 +1667,27 @@ WEST_NOOK_SHELVES = (                       # (x0, y0, x1, y1, facing) library s
 )                                           # stays bare: the band behind the reading chairs to it is narrower than
                                             # an aisle where it passes them, so no shelf there could be reached
 WEST_NOOK_PANEL = (COL_A2[0] + COL_R, COL_A2[1], 0)   # (x, y, facing) its art panel, over the east ledge
+# A1's lounge pocket (brief 21 item 10, A1_LOUNGE_OPTION): two deep cognac lounge chairs (CLUB_CHAIR_HALF, as the west
+# nook's) in the open floor east of A1, a floor lamp (UMBRA_LAMP_S) by them, facing A1's east art panel; the south
+# chair a piece gap north of the pocket's south-east planter's line. "glass": side by side, WEST_NOOK_FLOAT off the
+# glass bar's west glass, facing west to A1's bench (its front CLEAR_AISLE off theirs), a round side table between
+# them on their back line and the lamp at the north chair's back corner. "pair": face to face across a low table
+# (CLUB_TABLE_HALF, round), CLEAR_AISLE off A1's east ledge, the lamp on the table's glass side
+_a1y = LOWER_WALL[1] + HWA_PLANTER + HWA_PIECE_GAP + CLUB_CHAIR_HALF   # the south chair's centre
+if A1_LOUNGE_OPTION == "glass":
+    _a1x = BAR_GLASS[0] - WEST_NOOK_FLOAT - CLUB_CHAIR_HALF
+    _a1s = _a1y + CLUB_CHAIR_HALF + CLUB_CHAIR_GAP + WEST_NOOK_SIDE_R
+    A1_LOUNGE_CHAIRS = ((_a1x, _a1y, 180), (_a1x, _a1s + WEST_NOOK_SIDE_R + CLUB_CHAIR_GAP + CLUB_CHAIR_HALF, 180))
+    A1_LOUNGE_SIDES = ((BAR_GLASS[0] - WEST_NOOK_FLOAT - WEST_NOOK_SIDE_R, _a1s),)
+    A1_LOUNGE_TABLES = ()
+    _a1l = (BAR_GLASS[0] - WEST_NOOK_FLOAT - UMBRA_LAMP_S, A1_LOUNGE_CHAIRS[1][1] + CLUB_CHAIR_HALF + CLUB_CHAIR_GAP)
+else:
+    _a1x = COL_A1[0] + COL_R + LEDGE_D + CLEAR_AISLE + CLUB_CHAIR_HALF
+    A1_LOUNGE_CHAIRS = ((_a1x, _a1y, 90), (_a1x, _a1y + 2 * CLUB_CHAIR_OFF, 270))
+    A1_LOUNGE_SIDES = ()
+    A1_LOUNGE_TABLES = ((_a1x, _a1y + CLUB_CHAIR_OFF),)
+    _a1l = (_a1x + CLUB_TABLE_HALF + CLUB_CHAIR_GAP, _a1y + CLUB_CHAIR_OFF - UMBRA_LAMP_S / 2)
+A1_LOUNGE_LAMP = (*_a1l, _a1l[0] + UMBRA_LAMP_S, _a1l[1] + UMBRA_LAMP_S)   # (x0, y0, x1, y1) its base
 CLUB_STANDING_TOPS = ((176, club_north_y), (185, club_north_y), (203.5, club_north_y))   # (x, y) standing high-tops
                                             # (CLUB_HIGHTOP_R, no stools): the north band's drink zone between the
                                             # pit's north ledges and the sunken lounge, an aisle from each. The
@@ -3114,6 +3145,19 @@ def lower_plan(v, sec_y):
         target("lower", "west nook library shelving", [front_point((x0, y0, x1, y1), "N" if f == 90 else "S")])
     x, y, f = WEST_NOOK_PANEL
     out.append(v.line(x, y - 1.5, x, y + 1.5, stroke=BRASS, stroke_width=2.2))
+    # A1's lounge pocket: each chair with a target on its open (west) side, its tables round, its lamp
+    for (hx, hy, _) in A1_LOUNGE_CHAIRS:
+        out.append(v.rect(hx - ch, hy - ch, hx + ch, hy + ch, fill="#8a5a3a", stroke=INK, stroke_width=0.6))
+        reg("lower", "A1 lounge chair", hx - ch, hy - ch, hx + ch, hy + ch)
+        target("lower", "A1 lounge chair", [(hx - ch - CLEAR_AISLE / 2, hy)])
+    for (sx_, sy_) in A1_LOUNGE_SIDES:
+        out.append(v.circle(sx_, sy_, WEST_NOOK_SIDE_R, fill="#3d3a37", stroke=BRASS, stroke_width=0.6))
+        reg_sector("lower", "A1 lounge side table", (sx_, sy_, 0, WEST_NOOK_SIDE_R, 0, 360))
+    for (tx_, ty_) in A1_LOUNGE_TABLES:
+        out.append(v.circle(tx_, ty_, CLUB_TABLE_HALF, fill=WALNUT, stroke=BRASS, stroke_width=0.6))
+        reg_sector("lower", "A1 lounge low table", (tx_, ty_, 0, CLUB_TABLE_HALF, 0, 360))
+    out.append(v.rect(*A1_LOUNGE_LAMP, fill=BRASS, stroke=INK, stroke_width=0.4))
+    reg("lower", "A1 lounge floor lamp", *A1_LOUNGE_LAMP)
 
     # HWA extras: lit cases, shelving, screens, planters, sideboards and folding screens (registered; each display
     # piece and sideboard with a target off its open face); the stair-foot inlay and the trench duct (not registered)
@@ -3996,7 +4040,11 @@ def wraps_report():
              min(x for (x, _, _) in TEA_CUSHIONS) - FLOOR_CUSHION / 2 - TEA_ALCOVE[0], CLEAR_AISLE),
             ("east flight's foot ↔ art screen", ART_SCREEN[1] - VOID[3], CLEAR_PRIMARY),
             ("core door ↔ art screen", ART_SCREEN[0] - CORE_DOOR[1], 0),
-            ("art screen ↔ core's east face (the corridor to B2)", CORE[2] - ART_SCREEN[2], 0)]
+            ("art screen ↔ core's east face (the corridor to B2)", CORE[2] - ART_SCREEN[2], 0),
+            ("A1 lounge chairs ↔ bar glass (room off the glass)",
+             BAR_GLASS[0] - max(x for (x, _, _) in A1_LOUNGE_CHAIRS) - CLUB_CHAIR_HALF, WEST_NOOK_FLOAT),
+            ("A1 lounge south chair ↔ south wall",
+             min(y for (_, y, _) in A1_LOUNGE_CHAIRS) - CLUB_CHAIR_HALF - LOWER_WALL[1], CLEAR_AISLE / 2)]
     for label, g, need in rows:
         print(f"  {'ok ' if g >= need - 1e-6 else 'LOW'} {g:5.2f} (need {need:2})  {label}")
 
