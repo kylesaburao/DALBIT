@@ -1167,7 +1167,8 @@ end
 
 -- Ember trench over rect t, set in a counter whose top is zTop, from zBase (the counter's kick top)
 -- under it: a `stone` bed under the whole hole up to the embers' bottom; an Ember bed EMBER_T thick
--- with its top EMBER_PIT below the counter top; a flush brass rim (decor) round it from the bed up;
+-- with its top EMBER_PIT below the counter top, it and its TrenchEmber light tagged Kit.Motion.FlickerTag (the house's
+-- ambient fire flicker, Build.Ambient); a flush brass rim (decor) round it from the bed up;
 -- a Hood downdraft slot strip along each long side, its top RECESS below the counter top; and Grate
 -- bars (decor) GRATE_BAR square along the trench at GRATE_PITCH across it, their tops GRATE_DROP
 -- below the counter top. opts (phase 5c2, E2): liner (a trough in that finish lining the trench from the embers
@@ -1187,7 +1188,8 @@ function Fitout.emberTrench(m, t, zBase, zTop, stone, opts)
 		Kit.box(m, "DowndraftSlot", q[1], q[2], zBed, q[3], q[4], zTop - D.RECESS, P.Hood)
 	end
 	local ember = Kit.box(m, "Ember", t[1], t[2], zBed, t[3], t[4], zEmber, P.Ember, { decor = true, CastShadow = false })
-	Kit.light(ember, "TrenchEmber")
+	ember:AddTag(Kit.Motion.FlickerTag)
+	Kit.light(ember, "TrenchEmber"):AddTag(Kit.Motion.FlickerTag)
 	local bar = D.GRATE_BAR
 	local mid = L.along and (t[2] + t[4]) / 2 or (t[1] + t[3]) / 2
 	local half = (L.along and t[4] - t[2] or t[3] - t[1]) / 2

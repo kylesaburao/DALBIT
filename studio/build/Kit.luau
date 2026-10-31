@@ -272,17 +272,11 @@ Kit.Display = {
 	RingLit = Kit.Palette.LedWhite[2],    -- the lit ring of the selected, queued or active option: full Led
 	RingWidth = 2,                        -- px of a GUI ring and of a panel's edge: a thin line that still reads lit
 	                                      -- on a phone
-	-- The 3D displays' arrow (the lifts' landing and car displays, SurfaceGuis), drawn in dots: rows top to bottom,
-	-- comma-separated, "#" a lit dot (Led) and "." none, pointing up; the down arrow is the same rows bottom to top.
-	-- Each dot is square, the arrow's height over its rows. Screen UI draws no dots: its glyphs are rounded bars
-	-- (GlyphWeight below).
-	Arrow = "...#...,..###..,.#####.,#######,..###..,..###..,..###..",
-	-- The 3D car panels' door symbols in the arrow's dots and rows, so they stand beside it: open, two triangles
-	-- pointing out from a centre bar; close, two pointing in to it
+	-- The 3D car panels' door symbols drawn in dots: rows top to bottom, comma-separated, "#" a lit dot (Led) and "."
+	-- none, each dot square: open, two triangles pointing out from a centre bar; close, two pointing in to it
 	DoorOpen = "...#.#.#...,..##.#.##..,.###.#.###.,####.#.####,.###.#.###.,..##.#.##..,...#.#.#...",
 	DoorClose = "#....#....#,##...#...##,###..#..###,####.#.####,###..#..###,##...#...##,#....#....#",
-	ArrowPeriod = 1,                      -- seconds of one cycle while moving: the 3D arrow's march, the screen
-	                                      -- arrow's glide
+	ArrowPeriod = 1,                      -- seconds of one cycle of every lift arrow's glide while its car rides
 	-- The screen's right-edge discs in order (comma-separated), first the lowest: the settings gear (the user: at the
 	-- bottom of the column), STAFF (staff only, right on top of the gear), DANCE (only in ECLIPSE), the emote wheel,
 	-- the photo mode, the events. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
@@ -302,16 +296,25 @@ Kit.Display = {
 Kit.Display.InvertField = Kit.Display.Led -- the field: solid cool white
 Kit.Display.InvertInk = Kit.Palette.Black[2] -- digits, dots and words on it: the house's matte black
 Kit.Display.InvertFade = 0.25 -- seconds of the fade: quick enough to read as a switch, slow enough not to flicker
--- ArrowTravel: the share of the arrow's height it travels each ArrowPeriod while moving, two dot rows. The arrow
--- stands in a box (1 + ArrowTravel) of its height tall. Moving, it steps one dot row at a time in its direction from
--- one end of the box to the other, holding each of its (ArrowTravel x rows + 1) places an equal share of ArrowPeriod,
--- then starts again; the cycle runs on the server clock (workspace:GetServerTimeNow() % ArrowPeriod), so every arrow
--- steps together. Still, it stands at the box's middle.
-Kit.Display.ArrowTravel = 2 / #string.split(Kit.Display.Arrow, ",")
--- ArrowGlide: the screen arrow's slide each ArrowPeriod while moving, a share of its own height. It glides from
+-- The lift arrow (brief 26 item 6, the user: "replace the blocky arrow with a more smooth arrow design"): every lift
+-- arrow (the HUD's, the landing and car displays', the call LEDs' and the call buttons') is one solid triangle with
+-- softly rounded corners, drawn by ReplicatedStorage.DalbitLifts.LiftGui (LiftGui.triangle, LiftGui.draw) as GUI
+-- frames, no image. Its shape is a sharp triangle ArrowAspect as wide as it is tall, grown by ArrowRound of the arrow's
+-- height all round (so its corners are arcs of that radius), the whole ArrowAspect-sided shape filling its box.
+Kit.Display.ArrowAspect = 2 / math.sqrt(3) -- the sharp triangle's width over its height: equilateral, the classic
+                                         -- lift lantern's arrow
+Kit.Display.ArrowRound = 0.12 -- the corners' radius, a share of the arrow's height: soft, still a triangle
+-- ArrowGlide: an arrow's slide each ArrowPeriod while its car rides, a share of its own height. It glides from
 -- ArrowGlide / 2 behind its resting place to ArrowGlide / 2 ahead in its direction, fading in over the first half of
--- the cycle and out over the second (LiftGui.glide), on the server clock as the 3D march; still, it rests in place.
+-- the cycle and out over the second (LiftGui.glide); the cycle runs on the server clock (workspace:GetServerTimeNow()),
+-- so every arrow glides together. Still, or for a player with reduce motion on, it rests in place, full. An arrow's
+-- box is (1 + ArrowGlide) of its height tall, so the glide stays inside it.
 Kit.Display.ArrowGlide = 0.5
+-- CarPulse: seconds of one pulse of a landing display's car number while that car is coming to a hall call there
+-- (brief 26 item 3): full Led, dimmed CarPulseDim of the way toward the screen's field, and back. Steady at full for a
+-- player with reduce motion on
+Kit.Display.CarPulse = 1.2 -- an unhurried throb: calls attention across the hall, never an alarm
+Kit.Display.CarPulseDim = 0.7 -- the dim end: plainly fading, never gone
 
 -- The spacing system: every screen UI's spacing and box sizes are whole multiples of Unit, px at ReferenceHeight (the
 -- viewport height they are drawn for); each UI scales them together by its UIScale, the viewport's height over
@@ -337,8 +340,8 @@ do
 	D.SliderHitHeight = 8 * U -- a slider's touch area; its rail sits across it
 	D.KnobSize = 5 * U        -- a slider knob's diameter
 	D.CornerRadius = 3 * U    -- a panel's corners; buttons, chips and discs are fully round
-	D.GlyphWeight = U         -- a drawn glyph's bar, as thick as one step: the lift HUD's arrow and door symbols (round
-	                          -- ended) and the settings gear's ring
+	D.GlyphWeight = U         -- a drawn glyph's bar, as thick as one step: the lift HUD's door symbols (round ended)
+	                          -- and the settings gear's ring
 	-- the text sizes, px at ReferenceHeight
 	D.ChipTextSize = 14       -- a button's or chip's label: "HANDS-UP WAVE" fits one dance chip
 	D.LabelTextSize = 12      -- headings, readouts and the edge discs' labels
@@ -6876,7 +6879,13 @@ Kit.Lifts = {
 	CallTag = "LiftCall",       -- CollectionService tag on every landing call panel: each client turns its prompt off
 	                            -- while the player is in a car
 	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
-	PromptText = "Call lift",   -- the call panels' ProximityPrompt action
+	PromptText = "Call lift",   -- the call panels' ProximityPrompts' action; each prompt's ObjectText names its way
+	                            -- (Ways)
+	-- each way's call prompt's keys (Enum.KeyCode names; Ways' 1 up, -1 down): a key of its own, so both of a panel's
+	-- prompts show at once (a ProximityPrompt's default Exclusivity shows one prompt a key) and a press calls one way: E
+	-- (Roblox's prompt key) up and Q down, photo mode's fly up and down (Kit.PhotoMode); a gamepad's X (the prompt
+	-- default) up and Y down
+	CallKeys = { [1] = { key = "E", pad = "ButtonX" }, [-1] = { key = "Q", pad = "ButtonY" } },
 	HeldAttribute = "DoorHeld", -- a car's state attribute (ReplicatedStorage.DalbitLifts.Cars.<car>, bool) the held
 	                            -- strips watch: true while its doors are held open (an NPC party's hold, a reserved
 	                            -- car, a reopen, open past the dwell), false once they start to close; LiftClient
@@ -6935,12 +6944,25 @@ Kit.Lifts = {
 	                            -- pad from its outline to the outermost buttons' centres; its width and height follow
 	                            -- from the buttons (a Button.pitch a column and a row)
 	-- the landings (on every floor whose lobby is built, against the lobby's lift walls)
-	CallPanel = { w = 1, h = 2, t = 0.1, z = 4 }, -- a bank's call panel on its wall between its first two doors: w along
-	                            -- the wall, h tall, t proud, its centre z above the floor at hand height. An up button
-	                            -- over a down button, the up one left off the top floor and the down one off the bottom
-	                            -- floor; the bank's one hall call has no direction, so both light while it waits
-	CallPrompt = 1,             -- the call prompt's attachment, this far over the call panel's top edge: the prompt
-	                            -- stands above the panel, clear of the buttons' rings, so their lit and dim state reads
+	-- a bank's call panel on its wall between its first two doors (the service lift's beside its door): w along the
+	-- wall, t proud. Its buttons are centred z above the floor at hand height: an up button over a down one a
+	-- Button.pitch apart (the up one left off the top floor, the down one off the bottom), each way's lit while its hall
+	-- call waits. The faceplate's foot is h / 2 under z. Over the buttons, led.gap clear of the upper ring's top as a
+	-- two-way panel's stands (so every panel has one outline), the LED window (brief 26 item 3, the user: "The small LED
+	-- panel is ABOVE the call lift button"): led.h tall, led.inset in from the bezel at its sides, the faceplate's top
+	-- led.inset over it; a screen inset in the faceplate as a display's (Finish.LiftScreen, COPLANAR_SET proud of the
+	-- glass) with a self-lit SurfaceGui, a row per way the panel offers (the up row over the down): the way's arrow
+	-- (LiftGui's triangle, led.arrowH of the row's height, centred in the arrow column) and the assigned car's number
+	-- (Kit.Lifts.Numbers) in the number column, both shares of the window's width. The number in LabelFont at
+	-- led.numberWeight (brief 26 item 8, the user: "Bold LED digits", so a 1 reads as a figure, not a bracket; the
+	-- displays keep LabelFontWeight), its text box led.numberH of the row's height, centred on the row: a little larger
+	-- than the row, the face's own line padding keeping the digit inside it
+	CallPanel = { w = 1, h = 2, t = 0.1, z = 4,
+		led = { h = 0.6, gap = 0.12, inset = 0.12, arrowH = 0.6, arrow = { 0.08, 0.46 }, number = { 0.5, 0.92 },
+			numberWeight = "Bold", numberH = 1.2 } },
+	CallPrompt = 1,             -- each call prompt's attachment, this far past the call panel's edge: the up prompt's over
+	                            -- its top edge, the down prompt's under its foot, so each stands on its own button's side,
+	                            -- clear of the buttons' rings and the LED, whose lit and dim state reads
 	-- the button plates' parts (both panels): a black glass faceplate (Finish.LiftButtonPlate) in a brass bezel, and
 	-- flush round buttons, each a cap (Finish.LiftButton) with its LED mark (a SurfaceGui on the cap, Kit.Display's
 	-- Led, dimmed by LedDim until lit) in a thin ring (Finish.LiftButtonRing at rest, LiftButtonLit lit). The ring
@@ -6953,16 +6975,20 @@ Kit.Lifts = {
 		ring = 0.03,            -- the lit ring's width round the cap
 		pitch = 0.5,            -- between buttons' centres, across and up: a ring's width clear of the next ring
 		                        -- several times over
-		mark = 0.7,             -- the mark's box (a floor key, an arrow drawn in dots), a share of the cap's width:
+		mark = 0.7,             -- the mark's box (a floor key, a door symbol drawn in dots), a share of the cap's width:
 		                        -- inside the cap's circle (its inscribed square is 0.707 of it)
+		arrow = 0.4,            -- a call button's arrow (LiftGui's triangle): its height, a share of the cap's width, so
+		                        -- it reads as a lift lantern's arrow with the black cap round it
 		pps = 4 * Kit.Detail.WORDMARK_PPS, -- the marks' SurfaceGui pixels per stud: a cap is a few tenths of a stud
 		                        -- across, so the signs' resolution would draw a mark in about ten pixels; four times
 		                        -- it keeps it sharp at arm's length
 	},
 	-- the LED floor displays (LiftBuild: over every landing door and over each car's doors inside): a black glass
 	-- faceplate in a brass bezel, as wide as the door, with a black screen inset in it carrying the digits (a
-	-- SurfaceGui): the car's floor and its direction arrow on the top band, the floor's Korean and English names
-	-- smaller below. The landing display's foot (z0) is set below the table
+	-- SurfaceGui; brief 26 item 2): at the left the car's number (Kit.Lifts.Numbers) large with a small CarUnit label
+	-- after it, a thin rule, then on the right the car's floor with a small FloorUnit after the numeral (none after G:
+	-- LiftGui.floor) and its direction arrow on the top band, the floor's Korean and English names smaller below. The
+	-- columns are shares of the screen's width. The landing display's foot (z0) is set below the table
 	Display = {
 		gap = 0.15,             -- its foot clear over the car's door head or the landing door's architrave
 		h = 1.7,                -- the faceplate's height: the floor and the arrow over the names, read across the
@@ -6973,10 +6999,20 @@ Kit.Lifts = {
 		                        -- of a stud high, so twice the signs' resolution keeps them crisp across the lobby
 		band = 0.6,             -- the top band's share of the screen's height (the floor and the arrow); the names
 		                        -- take the rest
-		arrow = { 0.15, 0.35 }, -- the arrow's column, shares of the screen's width: its box (Kit.Display's, the top
-		                        -- band tall) stands centred in it
-		number = { 0.35, 0.85 }, -- the floor's column
-		name = { 0.05, 0.95 },  -- the names' line
+		car = { 0.02, 0.14 },   -- the car number's column, the screen's full height: one large figure
+		carUnit = { 0.14, 0.25 }, -- its CarUnit label's column, on the lower part of the screen's height (unitY)
+		rule = 0.265,           -- the rule's centre between the car's side and the floor's
+		ruleW = 0.03,           -- the rule's width, studs: a thin line, a few of the screen's pixels at pps
+		ruleY = { 0.12, 0.88 }, -- the rule's run, shares of the screen's height
+		arrow = { 0.28, 0.42 }, -- the arrow's column: its box (the top band tall, the arrow 1 / (1 + ArrowGlide) of it)
+		                        -- stands centred in it
+		number = { 0.42, 0.8 }, -- the floor's column, its figure against the unit's
+		unit = { 0.8, 0.9 },    -- the floor's FloorUnit column
+		unitY = { 0.5, 0.9 },   -- the small labels' (FloorUnit and CarUnit) run down their row (the top band, the screen):
+		                        -- the lower part, as a counter word sits after a numeral
+		name = { 0.28, 0.98 },  -- the names' line
+		FloorUnit = "층",       -- after a floor's numeral (the user: "so it's clear what the numbers mean"); G has none
+		CarUnit = "호기",       -- after the car's number: the Korean term for a lift car's number (the user's)
 	},
 	-- the directory boards (LiftBuild: one in every lift hall, on the bank Bank's wall between its door Between and
 	-- the next): the displays' look (a black glass faceplate in a brass bezel, a screen inset in it with a self-lit
@@ -7060,6 +7096,8 @@ do
 	local dp = Kit.Lifts.Display
 	dp.z0 = Plan.LIFT_DOOR_H + Kit.Detail.LIFT_FRAME_W + dp.gap
 	assert(Plan.LIFT_DOOR_H + dp.gap + dp.h < Kit.Lifts.CarH, "Kit: the car's display would reach its ceiling")
+	-- the call LED's resolution, the buttons': its arrows and digits are as small as a cap's mark
+	Kit.Lifts.CallPanel.led.pps = Kit.Lifts.Button.pps
 	Kit.Lifts.Directory.pps = dp.pps -- the directory's screen resolution, the displays'
 end
 -- Studs over the cab's floor a player's root may stand and still count aboard by its place alone (Lifts.aboard: the
@@ -7078,6 +7116,103 @@ Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
 -- Studs between the points of a cab's floor grid a boarding spot moves to when its own is taken (Lifts.board): half a
 -- spot gap, so a spot steps aside past a body by less than a whole gap
 Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
+-- The service lift (brief 22 B1; docs/detail-notes/6b-design.md decisions 26, 28, 60, 61): one stainless freight car in
+-- the core's SVC_LIFT footprint, a bank of its own on the passenger lifts' machinery (Lifts.banks: its own dispatch,
+-- floors and call panels, no 6a tickets), the passenger lifts' stationary ride and teleport (README section 22); anyone
+-- may ride. Runners load trays onto its rack on one floor and servers unload them on another (ServiceLift). Its
+-- landing leaves (Core.floor's DoorName pair, DoorH high) and the car's gates rise into the wall over the door by
+-- DoorH plus COPLANAR_SET: the car's door faces leave a stud or two beside each door (SVC_LIFT against the doors'
+-- spans), too little to park a sliding leaf in.
+Kit.Lifts.Service = {
+	Bank = "Service",           -- its bank's name (the car state's Bank attribute)
+	CarName = "ServiceLift",    -- its car's model and state name
+	Floors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN }, -- the floors it stops at, lowest first: the lower floor's communal
+	                            -- counter side and the main floor's kitchen (6b2 adds Kit.Lifts.GARDEN, its door on the
+	                            -- west face as the main floor's). Core.floor opens the service door on these floors
+	                            -- only; on the others it stays fixed cladding
+	DoorName = "ServiceLiftDoor", -- each floor's landing leaves (Core.floor), found by Lifts in the core's Doors model
+	Doors = { north = Plan.SVC_DOOR_LOWER, west = Plan.SVC_DOOR_MAIN }, -- each core face's service door span
+	DoorH = Plan.DOOR_H,        -- the door's height: Walls.door's leaves (Core.floor) and the car's openings
+	-- each stop's landing: face, the core's outer face its door is in; side, the side of the door its call panel
+	-- stands (-1 toward the span's low end, +1 the high end), away from the core's corner; clad, the depth of what
+	-- covers that wall face, which the panel stands on; trim, the width of the door's casing beside the opening, which
+	-- the panel stands CallGap clear of; casing, the depth the door's casing (Core.floor: stainless jambs and head,
+	-- as architecture's door casings) stands off the wall: CASING_PROUD past whatever covers the wall's foot
+	Landings = {
+		[Kit.Lifts.LOWER] = { face = "north", side = 1, clad = 0, trim = Kit.Detail.CASING_W,
+			casing = Kit.Detail.CASING_PROUD }, -- the bare core wall, the panel east of the door
+		[Kit.Lifts.MAIN] = { face = "west", side = -1, clad = Kit.Detail.PANELLING_D, trim = Kit.Detail.CASING_W,
+			casing = Kit.Detail.SKIRTING_D + Kit.Detail.CASING_PROUD },
+		                            -- on architecture's panelling past its skirting, the panel south of the door
+		                            -- (its staff plate is north)
+	},
+	CallGap = 0.3,              -- the call panel's edge from the door's trim along the wall: a hand's width
+	RackSlots = 4,              -- tray places on the car's trolley rack: two shelves of two (Rack)
+	-- the car (LiftBuild.service): SVC_LIFT less Kit.Lifts.CarGap all round; a door face's wall Kit.Lifts.CarFront
+	-- thick (its gate rises inside it), the others CarWall; floor and ceiling as the passenger cars' (CarFloorT,
+	-- CarH, CarCeilingT)
+	Rib = { w = 0.15, h = 0.05, pitch = 0.6 }, -- the ribbed floor: stainless ribs w wide and h high, pitch apart,
+	                            -- running west to east on a dark plate; their tops are the floor level
+	Bumper = { z = 1.5, w = 0.4, d = 0.15 }, -- a stainless bumper rail round the plain walls, its centre z over the
+	                            -- floor at a trolley's height, w tall, d off the wall; its free ends on the door walls
+	GateRib = { n = 3, h = 0.3 }, -- each gate's stiffeners: n stainless bars h tall across its cab face, RECESS proud,
+	                            -- evenly up its height; they ride inside the door wall with it
+	Panel = { face = "north", side = 1 }, -- the car's panel (Kit.Lifts.CarPanel's grid and buttons) on that door wall's
+	                            -- inner face, centred on its jamb on that side of the door (+1: the span's high end):
+	                            -- the car's widest jamb, the north wall east of the 150 door
+	-- the trolley rack against the east wall, clear of the bumper rail: two slots a shelf, each slot w along the wall
+	-- and d deep (a tray's footprint with room round it); shelves at z (their tops over the floor), t thick with a lip
+	-- lip high and lipW wide round each (Kit.trimRect); four tube posts post round from the casters' tops to lip over the
+	-- top shelf; a caster r round under each post, its axle along the wall
+	Rack = { w = 2.4, d = 1.8, z = { 1.6, 3.2 }, t = 0.08, lip = 0.12, lipW = 0.05, post = 0.06, caster = 0.2 },
+	-- the moving blankets on hooks along the south wall: n quilted pads w wide, t thick, h long, each from a stainless
+	-- hook (a peg hookL out of the wall, hookR round) at z over the floor, gap apart from the west end of the bumper's
+	-- run; each folds over its hook (fold down its front) and shows ridges quilting lines RECESS proud across its face
+	Blanket = { n = 3, w = 2.2, t = 0.12, h = 4.5, z = 7, gap = 0.6, hookL = 0.4, hookR = 0.06, fold = 0.7,
+		ridges = 4 },
+	-- the caged light: a lit lamp w square and h deep under the ceiling's middle (Kit.Light.LiftCar), in a cage of bars
+	-- bar square: a ring gap round the lamp's foot, a post at each corner up to the ceiling and two bars across under it
+	Lamp = { w = 1.4, h = 0.3, gap = 0.12, bar = 0.06 },
+	-- the finishes (existing Kit.Finish entries): brushed stainless walls, ceiling, ribs, rails, rack and hooks; the
+	-- landing leaves' stainless for the gates; the casings' stainless (ServiceCasing) for the landings' sills and door
+	-- casings (Core.floor); dark grate metal for the floor plate, the casters and the
+	-- cage; the terrace throws' charcoal wool for the blankets; the cars' diffuser for the lamp; the panel a stainless
+	-- plate in a stainless bezel with the lifts' buttons
+	Finish = {
+		Wall = Kit.Finish.LiftCarWall, Ceiling = Kit.Finish.LiftCarCeiling, Gate = Kit.Finish.ServiceDoor,
+		Sill = Kit.Finish.ServiceCasing, Casing = Kit.Finish.ServiceCasing, Floor = Kit.Finish.ServiceGrille, Rib = Kit.Finish.LiftCarWall,
+		Rail = Kit.Finish.LiftCarWall, Rack = Kit.Finish.LiftCarWall, Caster = Kit.Finish.ServiceGrille,
+		Hook = Kit.Finish.LiftCarWall, Blanket = Kit.Finish.TerraceThrow, Lamp = Kit.Finish.LiftCarDiffuser,
+		Cage = Kit.Finish.ServiceGrille, Panel = Kit.Finish.LiftCarWall, Bezel = Kit.Finish.ServiceCasing,
+	},
+}
+for _, key in Kit.Lifts.Service.Floors do
+	local landing = Kit.Lifts.Service.Landings[key]
+	assert(landing and Kit.Lifts.Service.Doors[landing.face], "Kit: service floor " .. key .. " has no landing door")
+end
+assert(Kit.Lifts.Service.DoorH < Kit.Lifts.CarH, "Kit: the service car's door would reach its ceiling")
+-- Car numbers (brief 26, the user: "Each elevator gets a Car Number"): the passenger cars 1 to 6 by their build index
+-- (CarName .. i: the west bank 1 to 3 from the south, then the east bank 4 to 6), the service car "S". The one source
+-- for every display, call panel LED and NPC wait (Lifts.assignedCar): car name -> its number, as text.
+Kit.Lifts.Service.Number = "S"
+Kit.Lifts.Numbers = { [Kit.Lifts.Service.CarName] = Kit.Lifts.Service.Number }
+for i = 1, #Kit.Lifts.Banks * Plan.LIFTS_PER_BANK do
+	Kit.Lifts.Numbers[Kit.Lifts.CarName .. i] = tostring(i)
+end
+-- Hall calls by direction (brief 26): a call panel's way 1 (up) or -1 (down), named in attributes by Ways. Lifts
+-- publishes every bank's lit hall calls as attributes of ReplicatedStorage.DalbitLifts' HallsName Configuration, one
+-- per bank, floor and way, named <bank>_<floor>_<Ways[way]> (West_150_Up): the assigned car's name (its state's
+-- name under Cars), or "" while the call is lit with no car assigned yet; absent while not lit. An assignment, once
+-- made, never changes until that car opens there (Dispatch's locked hall calls). Each call panel part carries LiftBank
+-- and LiftFloor; its LED window part (tagged CallLedTag) the same, for the clients.
+Kit.Lifts.Ways = { [1] = "Up", [-1] = "Down" }
+Kit.Lifts.HallsName = "Halls"
+Kit.Lifts.CallLedTag = "LiftCallLed"
+-- the Halls attribute's name for bank's hall call at floor in way dir: the one maker of the format above. LiftBuild
+-- stamps each call LED row (Hall) and landing display (Hall<Ways[dir]>) with the names it shows
+function Kit.Lifts.hallName(bank: string, floor: string, dir: number): string
+	return bank .. "_" .. floor .. "_" .. Kit.Lifts.Ways[dir]
+end
 -- The street (G) and Sky Garden (181) floors' levels come from the context plan (the ContextPlan of the DalbitContext
 -- beside this DalbitBuild: ServerStorage's, or the fresh clone a build tree holds (BuildRoot); generated by
 -- studio/context/context_plan.py; plain data that requires nothing). The offline tests that load this module alone
