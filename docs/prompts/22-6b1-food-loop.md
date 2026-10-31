@@ -52,8 +52,10 @@ Stage B: design1's addendum (6b-design.md decisions 24-46), 6b1's share
 B1. The working service lift on 150 and 151 (26, 28): unlock and open ServiceLiftDoor (its
     lock class changes; record it), a small stainless service car, the passenger lifts'
     stationary ride and teleport (README §22: no shaft), call panels like the passenger lifts,
-    anyone may ride; runners load trays on 151, lower servers unload on 150. Propose the car's
-    look and size and the panels to the director with a capture before the MOONLIGHT build.
+    anyone may ride; runners load trays on 151, lower servers unload on 150. The car's look,
+    footprint and doors are settled (6b-design.md 60-61: a stainless freight car in SVC_LIFT,
+    doors SVC_DOOR_MAIN west and SVC_DOOR_LOWER north, panel keys 150 and 151 now, 181 in 6b2);
+    send a capture to the director before the MOONLIGHT build.
 B2. The full menu (31-33, 36 STAGE CORN DOGS and LIGHTSTICK SODA included) as the menu data
     module, with the place filter (30) for the grill tables and the communal trench (6b1's
     places); propose a glyph per item and the K-pop items' category (design1 suggests
@@ -83,4 +85,71 @@ Rules
   once it has answered its question.
 - Record in DECISIONS (source: 6b-design.md and this brief), README current, commit, merge,
   push, report (docs/ops/merge-and-record.md, "The report").
+
+Answers to builder2's stage A points (2026-10-31)
+1. Merge policy (the director's call, rec): stage A stays on branch b2-food, pushed, not merged,
+   until the director releases MOONLIGHT.
+2. The empty setting (the director's call, rec): today's spreadSetting / pairSetting is "the
+   empty setting": hidden (never destroyed) while a party sits, the number plate kept, put
+   back when the table clears.
+3. Cooked-meat colours (the user, against rec of mixing existing entries: "New Palette
+   entries"): add food colours to the Palette (the user's yes to change the frozen Palette for
+   this): raw, browning, done and burnt tones per meat class, as Palette entries with Finish
+   or Kit.Food names reading them; record them in DECISIONS with the source.
+4. The lower tray before B1 (the director's call, rec): a Carry job with a ride step behind a
+   lift interface, timed like the passenger lifts' stationary ride, ending at today's
+   ServiceLift pickup; B1 swaps in the car.
+5. Grill timings (the director's call, rec): decision 42's values as Kit constants now, cook
+   rates by class; flips play 6a's Grill animation until B4's tongs animations exist.
+6. The communal trench stays out of stage A; it is part of 6b1's stage B build.
+
+Expediting 6b (the user, 2026-10-31: "Split 6b1 three ways", "Animations first, in one batch",
+both rec; 6b2 goes to design1 in brief 23)
+7. Owners within 6b1. builder2 owns the core loop and integration (grill A1, kitchen A3, menu
+   and panel A4 and B2-B3's panel, eating, pouring and the toast A6, the merge to main) and is
+   the interface owner other builders build against.
+   - builder3, after brief 20's booths: B1 (the working service lift and car on 150 and 151,
+     decisions 26, 28, 60, 61, the lock change, call panels, with the car built to take 6b2's
+     181 stop) and the communal trench's grill and setting.
+   - builder1, after brief 21's decor: A5 and B3's live table setting (43), built from
+     builder2's FoodModels pieces. The trays, ceramics and table tablet (39, 40) stay with
+     builder2, whose A2 slice already builds them.
+   (The user, 2026-10-31: design1 stays a design session; builder4 builds 6b2, brief 23.)
+   - builder2 says which of these its running slices already cover; those stay with it.
+8. Animations first: builder2 dispatches one subagent now to keyframe every 6b1 animation in
+   decision 44 (core grill, service, reaction except the dancing override) as .rbxmx in
+   studio/anim/out/Food (the user named the folder), merged to main as soon as they pass their
+   offline import check, so the user uploads them in one pass early. 6b2's go in
+   studio/anim/out/Celeb (brief 23).
+
+9. Food detail (the user, 2026-10-31, on the A2 captures: "Increase the detail"; the
+   director's specifics): every food model gets more parts and shape:
+   - meat: irregular cut outlines (not rectangles), a fat cap and layered fat seams on pork
+     belly, finer marbling flecks on beef, edges that curl as it cooks, grill-bar sear marks on
+     the cooked side, a glossy glaze on marinated cuts (galbi, bulgogi, MOONRISE CUT);
+   - banchan: real pieces (kimchi leaves and stems, bean-sprout strands, spinach with sesame,
+     radish cubes, fish cake strips, a potato salad mound), not flat discs;
+   - stew: tofu cubes, zucchini half-moons, scallion rings, a chili-oil sheen and a rim of
+     bubbles in the ttukbaegi, steam;
+   - drinks: the soju bottle with a cap, a label band and shoulders; the beer with a foam head
+     and condensation; glasses with a visible rim and base;
+   - plates, tray and tablet: rim profiles, the tray's walnut grain strips and brass corners.
+   Keep within the part cap (sum the per-table cost and report it). Recapture after the fixes.
+10. Lower-floor capacity (the user, 2026-10-31, rec: "Two trays a trip"): a server carries
+   up to two trays a trip when both go to tables in the same area; no new NPCs.
+11. Player priority (the director's call, keeping decisions 13 and 45): players' tickets always
+   go ahead of NPCs' (the visible jump holds); no PlayerLead softening. Starvation is handled by
+   item 10's capacity. Stop the evening simulation once item 10 is checked: it has answered its
+   question.
+12. A fourth lower-floor server (the user, 2026-10-31: "Add in the fourth lower-floor server",
+   after the full-load check left 6 of 217 NPC parties without food at 40 player tables): add a
+   fourth lower server to the staff roster (6a's look and uniform rules, the outfit look-check),
+   alongside item 10's two trays a trip. One check at full load that no NPC party hits the Wait
+   fallback, then stop.
 ```
+13. 6c hooks (agreed by builder2 and builder5, within 6c-design 28; the director accepts the small
+    scope addition):
+    - Table flair: Setting.equip(player, slots) and Setting.flairBuilder(slot, fn); builder1 builds them in A5.
+    - Gift orders: builder2 owns the menu's SEND chip, the ticket and the FROM <NAME> card, in the B3
+      panel pass. 6c owns the rule through FoodBus.setGiftRule; gifts stay off until the rule is
+      registered, and a GiftDelivered event goes to 6c.

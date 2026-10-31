@@ -67,4 +67,30 @@ Answers after the plan (the user, 2026-10-31, on 0844955's crop)
    and a few deep reading chairs with side tables and reading lamps, like a small library
    corner beside the standing drinks (the reading nook's cognac leather fits), sittable.
    Keep CLEAR_AISLE and every 12 route; send a new crop before building.
+8. The west nook's corners (the user, rec: "Move cabinet and fridge"): the lit aging cabinet
+   and the soju fridge move elsewhere in HWA lower (propose where), freeing the west corners
+   for a second reading chair and a second high-top.
+9. Seating away from walls (the user: "In general, moving all furniture to hug the wall is
+   bad form. You usually want seating arrangements to sit away from the wall"; now in
+   docs/ops/rules.md): rework every seating arrangement in this plan that sits against a wall
+   (the reading chairs with their backs to the room walls, the tea alcove's cushions, A1's
+   bench if it reads as wall-hugging) so it floats in the space with room behind it. Shelves,
+   ledges and cabinets stay on walls. Send a new crop of the whole plan before building.
+10. v3's crop (7cc2b6e): the user's only remark, "The bottom left column is still empty".
+   A1's corner becomes a lounge pocket (rec): keep the wrap bench, and add a floating group of
+   four lounge chairs round a low table off its open side, with a floor lamp and an art panel,
+   seating off the walls. The rest of v3 stands. Send an A1 crop; build after the user's OK.
+11. The glass bar's walls (the user: "Also darken the lower level bar glass walls"; then, rec:
+   "Smoked bronze"): the lower floor's glass bar walls and door become warm smoked-bronze glass:
+   the lit back-bar and the people inside still show, but the walls read as dark bronze panels
+   matching HWA's walnut and brass. This is the user's yes to change that glass's Finish (or add
+   a Palette entry if no existing one fits); record it in DECISIONS. Built with the decor.
+12. The glass bar's door (the user: "Also add an accent around the door frame, because it's
+   easy to miss"; then, rec: "Lit brass frame"): a brass portal frame round the double door
+   (x 48-60), a thin warm LED line in its inner reveal, and a small backlit BAR plaque above
+   (no middle dot in its text), standing out against the smoked-bronze glass. The frame's
+   members meet flush (joints rule). Built with item 11.
+13. A1 (the user, rec: "Pair"): two lounge chairs face to face across a round low table,
+   floating east of A1 with a floor lamp; A1's bench shortened to 30..135 facing the pocket's
+   mouth, its freed east face a brass drink ledge. Delete the "glass" option.
 ```

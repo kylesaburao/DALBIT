@@ -583,7 +583,8 @@ test("SeatPrompts' bench cfg (SeatPrompt.benchCfg(Kit.Npc)) carries every field 
 	-- the cfg fields read on the press's bench path, by function: NpcWalk.approaches (AgentRadius, ApproachGap,
 	-- StandDirs, StandRings, StandRoom), NpcWalk.floorBy (FloorProbe), its sees (AgentHeight), NpcWalk.clear
 	-- (AgentHeight, StandStep, StandRoom), NpcWalk.slide (SlideTime, Tick), SeatGroups.bench and its near (ApproachGap,
-	-- SitReach, StandRoom), and SeatPrompts' own wait before the slide (Tick); FloorExclude below
+	-- SitReach, StandRoom) and a curved bench's opening (SeatGroups.mouth: ApproachGap, StandRoom), and SeatPrompts'
+	-- own wait before the slide (Tick); FloorExclude below
 	for _, name in {
 		"AgentRadius", "AgentHeight", "ApproachGap", "FloorProbe", "StandDirs", "StandRings", "StandRoom", "StandStep",
 		"SitReach", "SlideTime", "Tick",

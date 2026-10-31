@@ -555,17 +555,33 @@ Communal grill    North of the core (COMMUNAL x 44-128, y 181-187, 6 deep,
                   (HWA_LOUVRES) in its underside and the seven trench
                   downlights flush in it between them. Twenty-one square
                   stools with backs a side (COMMUNAL_STOOLS,
-                  COMMUNAL_STOOL_PITCH 4) at SEAT_Z, facing it. Both lanes
+                  COMMUNAL_STOOL_PITCH 4) at SEAT_Z, facing it. The trench
+                  grills as eleven sections (Kit.Grills; brief 22 item 7),
+                  one per NPC seat group (SeatGroups.rows over
+                  Kit.Npc.CommunalRun): an invisible Part on the grate
+                  tagged DalbitGrill (GrillKey Communal_1 to 11 west to
+                  east, GrillSize Trench) holding its seats (a Seats
+                  ObjectValue to a SeatList Folder) and its tablet's place
+                  (TabletAt, on the south edge); each setting piece carries
+                  SettingOf, its section's GrillKey. Both lanes
                   are 13.4 (core to the south stools, north stools to the
                   room fronts). A place at every stool and the shared
                   spread between them, beef and pork along the grate.
-Bar lounge        East of the stair: seven groups (LOUNGE_GROUPS) arranged
-                  around the centre column, six south of it and one north,
-                  so 12-wide routes stay open to the communal counter, the
-                  private rooms and the club. Each group is a legged
-                  dark-stone low table (LOUNGE_TABLE_H) with four club
-                  lounge chairs in charcoal wool facing it; a brass lamp,
-                  candles, menus, a soju bottle and tumblers on each table.
+Bar lounge        East of the stair: seven horseshoe booths (LOUNGE_GROUPS,
+                  brief 20), six south of the centre column in two columns
+                  and one north of it, each open toward its nearest route
+                  (LOUNGE_BOOTH_OPEN), so 12-wide routes stay open to the
+                  communal counter, the private rooms and the club; 6
+                  between stacked booths. Each booth (Fitout.horseshoe) is
+                  a 270-degree charcoal-wool banquette (HwaSeat) on a
+                  walnut plinth (LowerSeat), five seats on radial seams,
+                  brass piping (HwaTrim) on the seat front and the back's
+                  top, upholstered end arms, in straight mitred facets
+                  (HORSESHOE_FACET), round a dark-stone round low table
+                  (HwaTop, LOUNGE_BOOTH_TABLE_R) on a walnut pedestal; a
+                  brass lamp toward the opening, candles, a menu, a soju
+                  bottle and a tumbler per seat. NPCs take the back seats
+                  from the opening and slide round (SeatGroups' ring).
 Reading nook      By the UMBRA bookcase door's HWA face: two wing chairs in
                   cognac leather (NookLeather) at NOOK_READING with a side
                   table and a floor lamp on a rug (NOOK_RUG, walkable); a
@@ -2913,7 +2929,9 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   tableTop (A7 edge band, border and inlay), ledge,
                   ledgeRing, loungeBanquette, counterTable, barCounter,
                   barWorkZ, underBar and underBarLayout; roundTable,
-                  loungeTable, booth (A11) and backBar take opts; for HWA
+                  loungeTable, booth (A11) and backBar take opts;
+                  horseshoe and horseshoeLayout (the bar lounge's booths,
+                  brief 20); for HWA
                   lower and UMBRA (phase 5c2) loungeChair (club and wing
                   shapes), sideboard, vitrine and vitrineLayout,
                   wallShelves, wallShelvesLayout and ladder, slatScreen,
@@ -3314,7 +3332,7 @@ inside them, props in each zone's Props folder:
              Lacquer). Zones (Snapshot lines, parts and their lights): Bar
              551 + Props 161 (glass-bar counter with its front, under-bar
              and beer tower, stools, back-bar with mirrors; bottles,
-             shakers, tongs, tasting flights), Communal 1604 + Props 584
+             shakers, tongs, tasting flights), Communal 1615 + Props 584
              (counter, ember trench, the duct with its louvres, 42 stools;
              places, the shared spread, meat), BarLounge 973 + Props 77
              (seven groups with lounge chairs and lamps; drinks, candles,
@@ -3497,7 +3515,7 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - The dolsot steam uses the default ParticleEmitter texture; the user judges
   it in Play.
 - Not yet looked at closely (phase 5c2's step agents asked for these): the
-  club lounge chair at 24 parts (HWA bar lounge and UMBRA), the double stiles
+  club lounge chair at 24 parts (UMBRA), the double stiles
   where a panelled field starts above a sideboard or byeongpung, the candle
   flame colour, the salt-brick tone and the 7-high glass cases.
 - Deferred nits (the user: finish the core, postpone the nits):

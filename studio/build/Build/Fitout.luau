@@ -10,7 +10,7 @@
 -- pilaster, sconce, backlit panel; and phase 5c2's for HWA lower and UMBRA: lounge chair, sideboard, lit glass
 -- cabinet, wall shelving and library ladder, slatted screen, planter, floor lamp, picture light, fireplace, piano,
 -- ceiling fan, duct, louvre, downlight, ceiling service, byeongpung, coat rack, raised platform, soban, floor
--- cushion.
+-- cushion; and brief 20's horseshoe booth round its round table.
 -- Each builds into the model it is given; the caller chunks one object per model.
 -- Plan rects are {x0, y0, x1, y1}; sides are "S", "N", "W", "E".
 -- Mirror of studio/build/Build/Fitout.luau in the project folder.
@@ -898,6 +898,152 @@ function Fitout.booth(m, r, back, zFloor, f)
 	return m
 end
 
+-- The layout of a horseshoe booth (brief 20: HWA lower's bar lounge) round plan (cx, cy), the middle of its opening
+-- toward `open` (degrees anticlockwise from plan east, as Plan.LOUNGE_BOOTH_OPEN): its banquette wraps
+-- LOUNGE_BOOTH_WRAP degrees from a0 to a1, centred on the far side; its LOUNGE_BOOTH_SEATS seats are evenly along it,
+-- `per` degrees each, every seat's stretch in `facets` straight facets (the fewest that keep each facet, round the
+-- back's outer face LOUNGE_BOOTH_R, no longer than HORSESHOE_FACET). angles: the facets' corners from a0 to a1
+-- (degrees), a seam between seats at every `facets`-th. seats: per seat its plan point {x, y} at LOUNGE_BOOTH_SEAT_R
+-- on its middle's `angle` (degrees), and its `yaw`, the plan yaw facing the centre.
+function Fitout.horseshoeLayout(cx, cy, open)
+	local wrap, n = Plan.LOUNGE_BOOTH_WRAP, Plan.LOUNGE_BOOTH_SEATS
+	local a0 = open + (360 - wrap) / 2 -- the gap (a full turn less the wrap) centred on open
+	local per = wrap / n
+	local facets = math.ceil(math.rad(per) * Plan.LOUNGE_BOOTH_R / D.HORSESHOE_FACET)
+	local angles, seats = {}, {}
+	for i = 0, n * facets do
+		table.insert(angles, a0 + i * per / facets)
+	end
+	local r = Plan.LOUNGE_BOOTH_SEAT_R
+	for k = 1, n do
+		local a = a0 + (k - 1 / 2) * per
+		-- facing the centre: a seat facing west (plan direction 180, the centre from angle 0) turned by its angle
+		seats[k] = { x = cx + r * math.cos(math.rad(a)), y = cy + r * math.sin(math.rad(a)), angle = a, yaw = FACING.W + a }
+	end
+	return { cx = cx, cy = cy, open = open, a0 = a0, a1 = a0 + wrap, per = per, facets = facets, angles = angles,
+		seats = seats }
+end
+
+-- A horseshoe's end (Fitout.horseshoe) at its end angle e, whose next facet corner in is at e2 (degrees): h, half the
+-- facet's turn (radians); v, the end facet's outward normal (its middle's direction); u, along the facet into the
+-- banquette; q, the u coordinate (from the centre) of the end pieces' outer face, the plane square to the facet
+-- through the seat front's corner at e, so the end pieces stay inside the plan's sector.
+local function horseshoeEnd(e, e2)
+	local s = e2 > e and 1 or -1
+	local mid = math.rad((e + e2) / 2)
+	local h = math.abs(math.rad(e2 - e)) / 2
+	local v = { math.cos(mid), math.sin(mid) }
+	return { h = h, v = v, u = { -s * v[2], s * v[1] }, q = -Plan.LOUNGE_BOOTH_FRONT_R * math.sin(h) }
+end
+
+-- The points of a run round a horseshoe centred on plan (cx, cy) through the facet corners `angles` (degrees, in
+-- order) on radius r, and its end specs for Kit.run. Each end (ends[1] at the first angle, ends[2] at the last):
+-- "seam", SEAM_W / 2 short of the radial line through it and mitred to it (between two seats' cushions); "cap", on the
+-- inner face of the end pieces (HORSESHOE_END_T thick from horseshoeEnd's plane); "over", on to their outer face.
+local function horseshoePoints(cx, cy, angles, r, ends)
+	local n = #angles
+	local pts, specs = {}, {}
+	for i, a in angles do
+		pts[i] = { r * math.cos(math.rad(a)), r * math.sin(math.rad(a)) }
+	end
+	for k, at in { { 1, 2, "start" }, { n, n - 1, "finish" } } do
+		local i = at[1]
+		if ends[k] == "seam" then
+			local t = math.rad(angles[i])
+			specs[at[3]] = { abut = D.SEAM_W, across = { math.cos(t), math.sin(t), 0 } }
+		else
+			-- along the end facet from its corner to the end pieces' outer face, and on through them for a cap
+			local E = horseshoeEnd(angles[i], angles[at[2]])
+			local s = (r - Plan.LOUNGE_BOOTH_FRONT_R) * math.sin(E.h) + (ends[k] == "cap" and D.HORSESHOE_END_T or 0)
+			pts[i] = { pts[i][1] + E.u[1] * s, pts[i][2] + E.u[2] * s }
+		end
+	end
+	for i, p in pts do
+		pts[i] = { cx + p[1], cy + p[2] }
+	end
+	return pts, specs
+end
+
+-- One band of a horseshoe round plan (cx, cy), between radii r0 and r1 and from z0 to z1, through the facet corners
+-- `angles` (degrees, in order), its ends as horseshoePoints': a Kit.run (the joint rule: mitred corners) through the
+-- corners on the radius (r0 + r1) / 2, its section narrowed by the facets' half turn so its inner and outer faces'
+-- corners lie on r0 and r1 (every band's faces meet the next band's on one line). opts passes Kit.finish's options.
+-- Returns the parts.
+local function horseshoeBand(m, name, cx, cy, angles, r0, r1, z0, z1, finish, ends, opts)
+	local pts, specs = horseshoePoints(cx, cy, angles, (r0 + r1) / 2, ends)
+	local o = table.clone(opts or {})
+	o.start, o.finish = specs.start, specs.finish
+	local h = math.abs(math.rad(angles[2] - angles[1])) / 2
+	return Kit.run(m, name, pts, { across = (r1 - r0) * math.cos(h), z0 = z0, z1 = z1 }, finish, o)
+end
+
+-- A horseshoe booth (brief 20) round plan (cx, cy) on the floor zFloor, open toward `open` (Fitout.horseshoeLayout),
+-- in finishes f {frame, seat, piping, table, top, trim}. The banquette, from the seat front LOUNGE_BOOTH_FRONT_R out to
+-- the back's outer face LOUNGE_BOOTH_R, is loungeBanquette's section bent round its table, each band in the layout's
+-- facets (horseshoeBand): an f.frame plinth up to the cushions on a toe recessed KICK_D at the front and KICK_H high;
+-- per seat an f.seat seat cushion LOUNGE_BOOTH_SEAT deep up to SEAT_Z and a back cushion from the plinth to
+-- CUSHION_TOP_GAP under the back's top, seat from seat on SEAM_W radial seams; the f.seat back frame
+-- BANQUETTE_BACK_FRAME deep behind them from the floor to LOUNGE_BACK_H; f.piping brass piping: a cord
+-- HORSESHOE_PIPING_R round on the seat front's top edge under the cushions, and a strip BRASS_LINE_D thick along the
+-- back's top.
+-- Each end is closed square to its last facet (horseshoeEnd), HORSESHOE_END_T thick, in f.seat: an arm up to SOFA_ARM_H
+-- across the seat, and the back turned across the back cushion and frame to its full height, the back's piping running
+-- on over it. Per seat an invisible Seat in the cushion's top (its top at SEAT_Z) facing the centre, as wide as the
+-- seat's stretch of the front's chord less a seam and LOUNGE_BOOTH_SEAT deep. In the middle the round low table
+-- (Fitout.roundTable): LOUNGE_BOOTH_TABLE_R, its top at LOUNGE_TABLE_H and LOUNGE_TOP_T thick with the A7 profile in
+-- f.top, on a turned f.table pedestal with f.trim collars over a disc base with an f.trim rim on sabots; and its brass
+-- lamp (Fitout.lamp "brass" in f.trim) LAMP_INSET in from the table's edge toward the opening, where no seat faces it.
+-- Returns the layout.
+function Fitout.horseshoe(m, cx, cy, open, zFloor, f)
+	local L = Fitout.horseshoeLayout(cx, cy, open)
+	local A = L.angles
+	local rf, rr = Plan.LOUNGE_BOOTH_FRONT_R, Plan.LOUNGE_BOOTH_R
+	local rs = rf + Plan.LOUNGE_BOOTH_SEAT -- the seat cushion's back: the back cushion's face
+	local rb = rr - D.BANQUETTE_BACK_FRAME -- the back frame's inner face
+	local zSeat = zFloor + Plan.SEAT_Z
+	local zc = zSeat - D.CUSHION_T
+	local zk = zFloor + D.KICK_H
+	local zBack = zFloor + D.LOUNGE_BACK_H
+	local cap = { "cap", "cap" }
+	horseshoeBand(m, "Toe", cx, cy, A, rf + D.KICK_D, rb, zFloor, zk, f.frame, cap)
+	horseshoeBand(m, "Plinth", cx, cy, A, rf, rb, zk, zc, f.frame, cap)
+	horseshoeBand(m, "BackFrame", cx, cy, A, rb, rr, zFloor, zBack, f.seat, cap)
+	horseshoeBand(m, "BackPiping", cx, cy, A, rb, rr, zBack, zBack + D.BRASS_LINE_D, f.piping, { "over", "over" },
+		{ decor = true })
+	-- the seat front's piping: a cord on the plinth's top front edge, under the cushions' fronts, a tube a facet
+	local cord = horseshoePoints(cx, cy, A, rf, cap)
+	for i = 1, #cord - 1 do
+		Kit.tube(m, "SeatPiping", cord[i][1], cord[i][2], zc, cord[i + 1][1], cord[i + 1][2], zc, D.HORSESHOE_PIPING_R,
+			f.piping, { decor = true })
+	end
+	local n = #L.seats
+	local w = 2 * rf * math.sin(math.rad(L.per) / 2) - D.SEAM_W
+	for k, s in L.seats do
+		local arc = table.move(A, (k - 1) * L.facets + 1, k * L.facets + 1, 1, {})
+		local ends = { k == 1 and "cap" or "seam", k == n and "cap" or "seam" }
+		horseshoeBand(m, "SeatCushion", cx, cy, arc, rf, rs, zc, zSeat, f.seat, ends)
+		horseshoeBand(m, "BackCushion", cx, cy, arc, rs, rb, zc, zBack - D.CUSHION_TOP_GAP, f.seat, ends)
+		Kit.boxAt(m, "Seat", s.x, s.y, zSeat - D.PANEL_T / 2, w, Plan.LOUNGE_BOOTH_SEAT, D.PANEL_T, s.yaw, f.seat,
+			{ className = "Seat", Transparency = P.Invisible.Transparency })
+	end
+	for _, e in { { L.a0, A[2] }, { L.a1, A[#A - 1] } } do
+		local E = horseshoeEnd(e[1], e[2])
+		local uc, c = E.q + D.HORSESHOE_END_T / 2, math.cos(E.h)
+		local yaw = math.deg(math.atan2(E.v[2], E.v[1]))
+		for _, piece in { { "EndArm", rf, rs, zFloor + D.SOFA_ARM_H }, { "EndBack", rs, rr, zBack } } do
+			local vc = (piece[2] + piece[3]) / 2 * c
+			Kit.boxAt(m, piece[1], cx + E.v[1] * vc + E.u[1] * uc, cy + E.v[2] * vc + E.u[2] * uc, (zFloor + piece[4]) / 2,
+				(piece[3] - piece[2]) * c, D.HORSESHOE_END_T, piece[4] - zFloor, yaw, f.seat)
+		end
+	end
+	local zTop = zFloor + Plan.LOUNGE_TABLE_H
+	Fitout.roundTable(m, cx, cy, Plan.LOUNGE_BOOTH_TABLE_R, zFloor, zTop, D.LOUNGE_TOP_T, f.table, nil,
+		{ top = f.top, collar = f.trim, base = { trim = f.trim } })
+	local lamp, t = Plan.LOUNGE_BOOTH_TABLE_R - D.LAMP_INSET, math.rad(open)
+	Fitout.lamp(m, cx + lamp * math.cos(t), cy + lamp * math.sin(t), zTop, f.trim, { kind = "brass" })
+	return L
+end
+
 -- The layout of a back-bar over rect r against a wall on its `back` side, its cabinet top at zCab
 -- and its panel's top at z1 (Fitout.backBar):
 --   uprights  the two end uprights' rects, BACK_T thick, as deep as the shelves
@@ -1681,18 +1827,23 @@ end
 -- LEDGE_EDGE back from the outer edge) with a brass f.trim band BRASS_LINE high on its outer face;
 -- RING_BRACKETS brackets from the column (a plate, an arm and a brace); and a brass f.trim foot rail of n
 -- tubes LEDGE_FOOT_SET out from the column at FOOTREST_Z, on a standoff at each bracket. About 150 parts.
-function Fitout.ledgeRing(m, cx, cy, rIn, rOut, zFloor, f)
-	local n = math.max(D.RING_BRACKETS, math.ceil(TURN * rOut / D.RING_SEG))
+-- opts.arc {a0, a1} (brief 21): only the run from plan angle a0 to a1 (degrees anticlockwise from plan east), its
+-- segments and brackets (RING_BRACKETS a turn, at least one) spread over it, its foot rail capped at each end.
+function Fitout.ledgeRing(m, cx, cy, rIn, rOut, zFloor, f, opts)
+	local arc = opts and opts.arc
+	local th0 = arc and math.rad(arc[1]) or 0
+	local span = arc and math.rad(arc[2] - arc[1]) or TURN
+	local n = math.max(arc and 1 or D.RING_BRACKETS, math.ceil(span * rOut / D.RING_SEG))
 	local t, e = D.LEDGE_T, D.LEDGE_EDGE
 	local zTop = zFloor + Plan.COUNTER_Z
 	local zm, zb = zTop - t / 2, zTop - t
-	local half = TURN / n / 2
+	local half = span / n / 2
 	local L = 2 * rOut * math.sin(half)
 	local function polar(r, th)
 		return cx + r * math.cos(th), cy + r * math.sin(th)
 	end
 	for k = 0, n - 1 do
-		local th = TURN * k / n
+		local th = th0 + span * (k + (arc and 1 / 2 or 0)) / n
 		local yaw = math.deg(th)
 		local x, y = polar((rIn + rOut) / 2, th)
 		Kit.boxAt(m, "RingTop", x, y, (zm + zTop) / 2, rOut - rIn, L, zTop - zm, yaw, f.top)
@@ -1707,13 +1858,20 @@ function Fitout.ledgeRing(m, cx, cy, rIn, rOut, zFloor, f)
 	local zr = zFloor + Plan.FOOTREST_Z - rr
 	local rf = rIn + Plan.LEDGE_FOOT_SET
 	for k = 0, n - 1 do
-		local xa, ya = polar(rf, TURN * k / n)
-		local xb, yb = polar(rf, TURN * (k + 1) / n)
+		local xa, ya = polar(rf, th0 + span * k / n)
+		local xb, yb = polar(rf, th0 + span * (k + 1) / n)
 		Kit.tube(m, "RingRail", xa, ya, zr, xb, yb, zr, rr, f.trim)
 	end
+	if arc then
+		for _, th in { th0, th0 + span } do
+			local x, y = polar(rf, th)
+			Kit.cylinder(m, "RailCap", x, y, zr - rr - D.COLLAR_D, zr + rr + D.COLLAR_D, rr + D.COLLAR_D, f.trim)
+		end
+	end
 	local reach = rOut - rIn - e
-	for k = 0, D.RING_BRACKETS - 1 do
-		local th = TURN * (k + 1 / 2) / D.RING_BRACKETS
+	local brackets = arc and math.max(1, math.round(D.RING_BRACKETS * span / TURN)) or D.RING_BRACKETS
+	for k = 0, brackets - 1 do
+		local th = th0 + span * (k + 1 / 2) / brackets
 		local yaw = math.deg(th)
 		local zLow = zb - reach
 		local x, y = polar(rIn + D.BRACKET_T / 2, th)
@@ -2833,8 +2991,11 @@ end
 -- A byeongpung (A17), a folding screen of BYEONG_PANELS panels standing in a zigzag in rect r against a wall on its
 -- `back` side, on zFloor, BYEONG_H high: the panels' edges alternate between the back and the front of r (inset
 -- half a frame), each panel an f.frame frame BYEONG_FRAME wide and deep from its shared corners (Kit.trimRun) round
--- an f.panel painted panel FABRIC_T thick. About 30 parts.
-function Fitout.byeongpung(m, r, back, zFloor, f)
+-- an f.panel painted panel FABRIC_T thick. About 30 parts. opts.art (brief 21): a painting on the panels' room-side
+-- faces, called once per panel as art(m, plane), plane {origin (world, the face's lower-left corner seen from the
+-- room), u (world unit along the face), n (world unit out of it), width, height, s0, s1 (the panel's share of the
+-- screen's length, 0 to 1, left to right seen from the room)}.
+function Fitout.byeongpung(m, r, back, zFloor, f, opts)
 	local alongX = back == "N" or back == "S"
 	local a0, a1 = alongX and r[1] or r[2], alongX and r[3] or r[4]
 	local fw = D.BYEONG_FRAME
@@ -2861,6 +3022,28 @@ function Fitout.byeongpung(m, r, back, zFloor, f)
 			{ nx, ny, 0 }, fw, fw, f.frame, { closed = true })
 		Kit.boxAt(m, "ByeongPanel", (xa + xb) / 2, (ya + yb) / 2, (z0 + z1) / 2, len - fw, D.FABRIC_T, z1 - z0 - 2 * fw,
 			math.deg(math.atan2(dy, dx)), f.panel)
+		if opts and opts.art then
+			-- the face toward the room (away from the wall), read left to right from there
+			local sx, sy = nx, ny
+			if (alongX and sy or sx) * out < 0 then
+				sx, sy = -sx, -sy
+			end
+			local ux, uy = dx / len, dy / len
+			local pa, pb = { xa, ya }, { xb, yb }
+			if ux * sy - uy * sx > 0 then -- u runs to the right of a viewer facing the face (along -n)
+				ux, uy, pa, pb = -ux, -uy, pb, pa
+			end
+			local w = len - fw
+			local ox = (pa[1] + pb[1]) / 2 - ux * w / 2 + sx * D.FABRIC_T / 2
+			local oy = (pa[2] + pb[2]) / 2 - uy * w / 2 + sy * D.FABRIC_T / 2
+			local reversed = pa[1] ~= xa or pa[2] ~= ya
+			local s0, s1 = i / n, (i + 1) / n
+			opts.art(m, {
+				origin = Kit.world(ox, oy, z0 + fw), u = Kit.world(ux, uy, 0) - Kit.world(0, 0, 0),
+				n = Kit.world(sx, sy, 0) - Kit.world(0, 0, 0), width = w, height = z1 - z0 - 2 * fw,
+				s0 = reversed and 1 - s1 or s0, s1 = reversed and 1 - s0 or s1,
+			})
+		end
 	end
 	return m
 end

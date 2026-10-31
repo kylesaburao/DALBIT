@@ -222,6 +222,7 @@ end
 --   mullions    {origin, pitch}: mullions at origin + k * pitch, k >= 1, inside glass
 --   panelSide   -1/+1: the side of the line the parked panels sit on, PANEL_OFFSET off it
 --   stackHi     park both panels on the hi side, the second one MULLION_D further off the line
+--   glass       the glass's finish (Palette Glass by default): the line's glass, its transoms and its panels
 -- Everything stops at a1 (a cut edge of the build); a parked panel or jamb past a1 is
 -- left out.
 function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
@@ -229,6 +230,7 @@ function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
 	local mw, depth = D.MULLION, D.MULLION_D
 	local g, h = D.GLASS_T / 2, depth / 2
 	local zDoor = zFloor + Plan.DOOR_H
+	local glass = opts.glass or P.Glass
 	-- glass segments between the jambs
 	local segments, pos = {}, line.a0
 	for _, o in openings do
@@ -238,7 +240,7 @@ function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
 	table.insert(segments, { pos, line.a1 })
 	for _, s in segments do
 		if s[2] > s[1] then
-			onLine(m, line, "Glass", s[1], s[2], -g, g, z0, z1, P.Glass)
+			onLine(m, line, "Glass", s[1], s[2], -g, g, z0, z1, glass)
 		end
 	end
 	if opts.endA0 then
@@ -264,7 +266,7 @@ function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
 		onLine(m, line, pre .. "Frame" .. line.hi, p1 - mw, p1, side - h, side + h, zFloor, zDoor, P.Fin)
 		onLine(m, line, pre .. "FrameB", p0 + mw, p1 - mw, side - h, side + h, zFloor, zFloor + mw, P.Fin)
 		onLine(m, line, pre .. "FrameT", p0 + mw, p1 - mw, side - h, side + h, zDoor - mw, zDoor, P.Fin)
-		onLine(m, line, pre .. "Glass", p0 + mw, p1 - mw, side - g, side + g, zFloor + mw, zDoor - mw, P.Glass)
+		onLine(m, line, pre .. "Glass", p0 + mw, p1 - mw, side - g, side + g, zFloor + mw, zDoor - mw, glass)
 	end
 	for _, o in openings do
 		local d0, d1 = o[1], math.min(o[2], line.a1)
@@ -273,7 +275,7 @@ function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
 			onLine(m, line, "Jamb" .. line.hi, o[2], o[2] + mw, -h, h, z0, z1, P.Fin)
 		end
 		onLine(m, line, "Head", d0, d1, -h, h, zDoor, zDoor + mw, P.Fin)
-		onLine(m, line, "Transom", d0, d1, -g, g, zDoor + mw, z1, P.Glass)
+		onLine(m, line, "Transom", d0, d1, -g, g, zDoor + mw, z1, glass)
 		for _, q in Facade.parkedPanels(line, o, opts) do
 			panel(q)
 		end
