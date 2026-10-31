@@ -74,18 +74,21 @@ local function toPlan(v)
 	return V3.Dot(d, ex), V3.Dot(d, ey), V3.Dot(d, ez)
 end
 
--- 3. the garden's jeongja tablet place (decision 18): one Attachment on the tea table's top, tagged, with its Place;
--- its CFrame the tablet foot's centre at the plan's side, the tablet's inset in, looking out that side
+-- 3. the garden's jeongja tablet place (decision 18; interfaces item 16, names in Kit.TabletPlaces): one Attachment on
+-- the tea table's top, tagged, with its Place and Key; its CFrame the tablet foot's centre at the plan's side, the
+-- tablet's inset in, looking out that side; its Seats ObjectValue naming a Folder of ObjectValues to the four cushions'
+-- Seats
 do
-	local tp, pv = SG.PAVILION.tablet, SG.PAVILION
+	local TP, tp, pv = KitM.TabletPlaces, SG.PAVILION.tablet, SG.PAVILION
 	local found = {}
 	for _, d in (okGarden and garden:GetDescendants() or {}) do
-		if d:HasTag(tp.tag) then
+		if d:HasTag(TP.TabletPlaceTag) then
 			table.insert(found, d)
 		end
 	end
 	local a = found[1]
-	local ok = #found == 1 and a.ClassName == "Attachment" and a.Name == tp.name and a:GetAttribute("Place") == tp.place
+	local ok = #found == 1 and a.ClassName == "Attachment" and a.Name == TP.TabletPlaceName
+		and a:GetAttribute(TP.TabletPlaceAttribute) == tp.place and a:GetAttribute(TP.KeyAttribute) == tp.key
 		and a.Parent and a.Parent.Name == "TeaTable"
 	if ok then
 		local cf = a.Parent.CFrame * a.CFrame
@@ -97,8 +100,28 @@ do
 			and math.abs(z - (SG.Z + pv.maru_z + pv.tea.z + pv.tea.t)) < D.JOINT
 			and math.abs(lx - x - out[1]) < D.JOINT and math.abs(ly - y - out[2]) < D.JOINT
 	end
-	check(ok, string.format("the jeongja tablet's place: %d Attachment tagged %s (Place %s) on the tea table's top, "
-		.. "looking out its %s side", #found, tp.tag, tp.place, tp.side))
+	check(ok, string.format("the jeongja tablet's place: %d Attachment tagged %s (Place %s, Key %s) on the tea table's "
+		.. "top, looking out its %s side", #found, TP.TabletPlaceTag, tp.place, tp.key, tp.side))
+	local ref = ok and methods.FindFirstChild(a, TP.Seats)
+	local list = ref and ref.ClassName == "ObjectValue" and ref.Value
+	local seats, nSides = {}, 0
+	for _ in pv.sides do
+		nSides += 1
+	end
+	if list and list.ClassName == "Folder" and list.Name == TP.SeatList then
+		for _, v in list:GetChildren() do
+			if v.ClassName == "ObjectValue" and v.Value and v.Value.ClassName == "Seat"
+				and v.Value.Parent and v.Value.Parent.Name == "JeongjaFurniture" then
+				seats[v.Value] = true
+			end
+		end
+	end
+	local n = 0
+	for _ in seats do
+		n += 1
+	end
+	check(n == nSides, string.format("its %s names the Folder %s of %d ObjectValues to the cushions' Seats (%d)",
+		TP.Seats, TP.SeatList, nSides, n))
 end
 
 local counts, roles = { tile = 0, Seam = 0, BrassLine = 0, Collar = 0, Spill = 0, other = 0 }, {}

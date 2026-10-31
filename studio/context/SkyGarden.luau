@@ -8,7 +8,7 @@
 -- (Kit.structural): the 181 lift lobby and core walls (Core.floor), the paving, beds and terrace fill, the stacked
 -- stone, the stairs, the guards, the deck, the pool, the stepping stones and the jeongja's structure. Telescopes,
 -- plates, benches, lanterns, cushions, the tea table (with the jeongja tablet's place, an Attachment tagged
--- SG.PAVILION.tablet.tag), the lights and every plant and rock stay editable.
+-- Kit.TabletPlaces.TabletPlaceTag), the lights and every plant and rock stay editable.
 -- Mirror of studio/context/SkyGarden.luau in the project folder (ServerStorage.DalbitContext.SkyGarden).
 local DalbitBuild = require(script.Parent.BuildRoot)
 local Kit = require(DalbitBuild.Kit)
@@ -393,18 +393,28 @@ function SkyGarden.pavilion(garden)
 			Kit.box(m, "TeaTableLeg", lx - T.leg / 2, ly - T.leg / 2, zm, lx + T.leg / 2, ly + T.leg / 2, zu, F.Timber)
 		end
 	end
-	-- the tablet's place (decision 18): an Attachment on the top, at the plan's side, for the food runtime's tablet
-	-- (FoodModels.tablet), tagged and carrying its Place; its CFrame is the tablet foot's centre turned as the diners it
-	-- serves face (as a grill's TabletAt): the side's edge, the tablet's inset (the grills' TabletInset) in, looking out
+	-- the tablet's place (decision 18; Kit.TabletPlaces): an Attachment on the top, at the plan's side, for the food
+	-- runtime's tablet (FoodModels.tablet), tagged and carrying its Place and Key; its CFrame is the tablet foot's centre
+	-- turned as the diners it serves face (as a grill's TabletAt): the side's edge, the tablet's inset (the grills'
+	-- TabletInset) in, looking out. Its seats (the cushions' Seats, below) in a Folder of ObjectValues it names.
+	local TP = Kit.TabletPlaces
 	local tp = pv.tablet
 	local out = pv.sides[tp.side]
 	local tx, ty = cx + out[1] * (th - D.HOST_TABLET_W), cy + out[2] * (th - D.HOST_TABLET_W)
 	local foot = Kit.world(tx, ty, zu + T.t)
 	local place = Instance.new("Attachment")
-	place.Name = tp.name
+	place.Name = TP.TabletPlaceName
 	place.CFrame = top.CFrame:ToObjectSpace(CFrame.lookAt(foot, Kit.world(tx + out[1], ty + out[2], zu + T.t)))
-	place:SetAttribute("Place", tp.place)
-	place:AddTag(tp.tag)
+	place:SetAttribute(TP.TabletPlaceAttribute, tp.place)
+	place:SetAttribute(TP.KeyAttribute, tp.key)
+	place:AddTag(TP.TabletPlaceTag)
+	local seatList = Instance.new("Folder")
+	seatList.Name = TP.SeatList
+	seatList.Parent = place
+	local seatsRef = Instance.new("ObjectValue")
+	seatsRef.Name = TP.Seats
+	seatsRef.Value = seatList
+	seatsRef.Parent = place
 	place.Parent = top
 	local C = pv.cushion
 	local off = th + C.gap + C.s / 2
@@ -413,8 +423,12 @@ function SkyGarden.pavilion(garden)
 		-- the sitter faces the table: the opposite side
 		local face = ({ E = "W", W = "E", N = "S", S = "N" })[side]
 		Kit.boxAt(m, "Cushion", ux, uy, zm + (C.h - D.SEAT_T) / 2, C.s, C.s, C.h - D.SEAT_T, FACING[face], F.Cushion)
-		Kit.boxAt(m, "Seat", ux, uy, zm + C.h - D.SEAT_T / 2, C.s, C.s, D.SEAT_T, FACING[face], F.Cushion,
+		local seat = Kit.boxAt(m, "Seat", ux, uy, zm + C.h - D.SEAT_T / 2, C.s, C.s, D.SEAT_T, FACING[face], F.Cushion,
 			{ className = "Seat" })
+		local ref = Instance.new("ObjectValue")
+		ref.Name = side
+		ref.Value = seat
+		ref.Parent = seatList
 	end
 	flush(false)
 end

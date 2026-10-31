@@ -508,8 +508,7 @@ return {
 		tablet = {
 			side = "E",
 			place = "Jeongja",
-			tag = "DalbitTabletPlace",
-			name = "TabletPlace",
+			key = "Jeongja_1",
 		},
 	},
 	JEONGJA_ROUTE = {{
