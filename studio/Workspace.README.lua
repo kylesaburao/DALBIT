@@ -1754,7 +1754,7 @@ does not build them, so the Building snapshot is unchanged.
         the reason warned). A walker making progress is never set onto
         anything. The primary DJ (Hina outside the event) rotates the DJ
         loops and reactions at the console; each DJ model carries DjRole
-        (Primary, Hype or Stint).
+        (Primary, Hype, Stint, or Leaving for a B2B DJ on its way out).
         The dancers are a fixed cast at every crowd level.
   VIP floor    Kit.ClubLife.VipDancers more dancers (EventLooks' looks)
         dance on the VIP dance inlay all the time and never sit: its
@@ -1810,8 +1810,12 @@ does not build them, so the Building snapshot is unchanged.
         it runs from the track's start. The track changes are the drop
         signal's clock's (CueClock). A handover with under a
         phrase of the track left is left to the track change. When Event
-        turns false any stint ends, Hina takes the deck back and the B2B
-        DJs walk the same way back out and are removed in front of the
+        turns false Hina is primary at once, whatever the rotation (a
+        handover under way stops; B2B.primaryFor, B2B.eventOff): any
+        stint ends, Yena and Riku turn Leaving (DjRole), the deck's
+        holder steps back and sidesteps to the waiting spot Hina leaves
+        while she sidesteps to the deck, and the B2B DJs walk the same
+        way back out and are removed in front of the
         service lift once no player sees that spot; an event that
         changes while they walk turns them round at the next point of
         the route. The booth's spots are Kit.ClubLife.B2B's, from Plan

@@ -258,6 +258,36 @@ test("legs in and out; turning round walks the same legs back", function()
 	eq(table.concat(seen, ","), "2,1", "turned round")
 end)
 
+-- the event ending: Hina is primary at once, whoever was, mid-handover too (the TestPlace3 Play: Yena primary when it
+-- ended, the deck left empty)
+test("the event ending: Hina is primary at once while each DJ is primary", function()
+	for scheduled = 1, 3 do
+		eq(B2B.primaryFor(false, scheduled, 3), 1, "event off with DJ " .. scheduled .. " primary")
+		eq(B2B.primaryFor(true, scheduled, 3), scheduled, "event on: the schedule's")
+	end
+	eq(B2B.primaryFor(true, 2, 1), 1, "Hina alone")
+	-- the slots: Hina, Yena, Riku; the deck's holder takes the waiting spot Hina leaves
+	local D = "deck"
+	eq(table.concat(B2B.eventOff({ D, 1, 2 }, D), ","), "deck,1,2", "Hina primary: unchanged")
+	eq(table.concat(B2B.eventOff({ 1, D, 2 }, D), ","), "deck,1,2", "Yena primary: Hina to the deck, Yena south")
+	eq(table.concat(B2B.eventOff({ 2, 1, D }, D), ","), "deck,1,2", "Riku primary: Hina to the deck, Riku north")
+end)
+
+test("the event ending mid-handover: Hina takes the deck, nobody else is primary", function()
+	-- a handover from Yena (at the deck) to Riku (south) is under way: the slots change only when it completes
+	local D = "deck"
+	local slots = B2B.eventOff({ 2, D, 1 }, D)
+	eq(slots[1], D, "Hina at the deck")
+	eq(slots[2], 2, "Yena on the spot Hina left")
+	eq(slots[3], 1, "Riku keeps his")
+	eq(B2B.primaryFor(false, 3, 3), 1, "the handover's incoming DJ is not primary")
+	-- a handover from Hina to Yena cut short: Hina back at the deck, Yena on her own spot
+	slots = B2B.eventOff({ D, 1, 2 }, D)
+	eq(table.concat(slots, ","), "deck,1,2", "the handover undone")
+	-- the B2B DJs alone left (Hina's trip never leaves): the slots of whoever is still in
+	eq(table.concat(B2B.eventOff({ 1, D }, D), ","), "deck,1", "one B2B DJ left")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error(#failed .. " B2B test(s) failed: " .. table.concat(failed, "; "))
