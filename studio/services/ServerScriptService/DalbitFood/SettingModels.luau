@@ -9,7 +9,8 @@
 --                                                  also .chopsticks and .spoon (Models in it, each its own pivot)
 --   SettingModels.dish(parent, x, y, z, yaw)       the two-well dipping dish, its wells along yaw: sesame oil and
 --                                                  salt, then ssamjang
---   SettingModels.tools(parent, x, y, z, yaw)      the tongs and scissors on their walnut rest, along yaw; .tongs (a Model)
+--   SettingModels.tools(parent, x, y, z, yaw)      the tongs and scissors on their walnut rest, along yaw; .tongs
+--                                                  (a Model)
 --   SettingModels.basket(parent, x, y, z, yaw, seed)  the lettuce basket
 --   SettingModels.half(kind)                       a piece's half length and half width on the table (for layout)
 -- Mirror of studio/services/ServerScriptService/DalbitFood/SettingModels.luau in the project folder.
