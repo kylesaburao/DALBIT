@@ -5774,9 +5774,6 @@ Kit.Finish.LiftHallWalnut = Kit.Palette.Walnut       -- wall and ceiling slats, 
 Kit.Finish.LiftHallStone = Kit.Palette.BlackStone    -- the wainscot: the walls' own dark stone
 Kit.Finish.LiftHallBacking = Kit.Finish.PanelBack    -- behind the wall slats: matte black, so the slats read
 Kit.Finish.LiftHallGlow = Kit.Palette.Glow           -- the glowing ceiling slots and the hanji panel's backlight
--- the moon disc: lit warm paper, the Neon of the house's glow in the pale Oak's colour (a README section 9 exception,
--- as the main floor's moon): brighter than the hanji round it, never white
-Kit.Finish.LiftHallMoon = { Kit.Palette.Glow[1], Kit.Palette.Oak[2] }
 -- ---- hall furniture (hall-furniture branch)
 -- The lobby's furniture (Circulation.lobby): walnut and stone in the walls' vocabulary. Each piece stands on its plan
 -- rect (Circulation.lobbyPieces, render_plan's) with its wall sides at the cladding's face (CLAD_D in from the wall)
