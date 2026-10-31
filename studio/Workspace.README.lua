@@ -1621,13 +1621,15 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   it answers RaveRig: each head's level (its light, lens and
                   visible beam at Shaft of it), aim, white or the room's
                   colour, the heads' speed and opening, and each par's level
-                  and colour (the pars never move). Each cone is paired with
-                  its mirror across the pit's middle line (RaveRig: the cone
-                  nearest its mirror image; one on the line is its own), so
-                  the rig runs as one half of places in order round the halo
-                  from the DJ's end, the other half mirrored. The places move
-                  in groups of 2 to 4 (the lasers' Rave_GroupMin, GroupMax), a
-                  new split each look, each group one flash and one aim. One
+                  and colour (the pars never move). The cones flash alone or
+                  in pairs (Cones.GroupMin 1, GroupMax 2, brief 18 item 45), a
+                  new split each look, each group one flash and one aim, with
+                  no mirroring (Cones.Mirror false): every cone is its own
+                  place, in order round the halo from the DJ's end. (Mirror
+                  true pairs each cone with its mirror across the pit's middle
+                  line, RaveRig's nearest cone to its mirror image, and runs
+                  one half, the other mirrored.) The lasers keep their
+                  mirrored groups of 2 to 4. One
                   look a phrase (LookBars) from the level's Looks, never the
                   lasers' look then, so the room runs two: stabs (Density of
                   the groups each step, aims snapping every SnapBeats),
@@ -1636,10 +1638,14 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   scan (every group flashing, half sweeping, half holding),
                   cross (sweeping between their own end and the far end, so
                   the halves cross) and fan (opening from the middle out
-                  across the far half and back). A flash snaps on to the
-                  level's Peak on its step and fades into the Glow (a dim
-                  light and faint beam, never dark) over Decay beats, within
-                  the beat. The flash grid: Club half time (Step 2), Rave the
+                  across the far half and back). A flash snaps on to its peak
+                  on its step and fades into the Glow (a dim light and faint
+                  beam, never dark) over Decay beats, within the beat. The
+                  peak is the level's Peak by the track's energy
+                  (ClubRave.conePeak): BreakPeak of it through a break, rising
+                  with the build to full on the drop, full through a drop, and
+                  with no map from SwellPeak of it to full with the swell. The
+                  flash grid: Club half time (Step 2), Rave the
                   beat, Event the half-beat, each doubled until a step lasts 1
                   / FLASH_MAX_RATE (CapMode "Rig", brief 18 item 42: at club
                   tempos Event flashes on the beat, its double time in its

@@ -71,7 +71,7 @@ local SHARED = {
 local SHARE_TOLERANCE = 0.1
 -- the cones (Kit.ClubLife.Rave.Cones' shape)
 local CONES = {
-	Enabled = true, Aim = true, Shaft = 0.8, Glow = 0.12, Open = 1, Air = 0.5, Down = 0.25, HitBeats = 1, GapBeats = 1, Seed = 1009,
+	Enabled = true, Mirror = false, GroupMin = 1, GroupMax = 2, BreakPeak = 0.5, SwellPeak = 0.75, Aim = true, Shaft = 0.8, Glow = 0.12, Open = 1, Air = 0.5, Down = 0.25, HitBeats = 1, GapBeats = 1, Seed = 1009,
 	CapMode = "Rig", VipJoin = true, CalmSpeed = 0.25, ChaseSteps = 4, SlamBeats = 1, RampCurve = 2, DjAccentBeats = 2,
 	DjBrightness = 1,
 	Levels = {
@@ -884,7 +884,7 @@ end)
 test("cones: the density cap per level; every cone lit only in a drop's hit, on every drop", function()
 	local most = {}
 	for _, level in LEVELS do
-		local cap = math.max(math.round(P.cones.levels[level].Cap * NC), P.GroupMax)
+		local cap = math.max(math.round(P.cones.levels[level].Cap * NC), P.cones.GroupMax)
 		most[level] = 0
 		coneSweep(level, 0, 120, BEAT / 4, function(s)
 			local lit = 0
@@ -920,9 +920,9 @@ test("cones: dark on the gap beat; a flash snaps to Peak and fades into the glow
 			for k = 1, NC do
 				truthy(gap or waiting or st.coneG[k] >= P.cones.Glow - 1e-9, level .. ": under the glow at " .. b)
 				truthy(st.coneG[k] <= L.Peak + 1e-9, level .. ": over Peak at " .. b)
-				-- a flash's start: its Peak
+				-- a flash's start: its peak
 				if st.coneOn[k] and not gap and math.abs(b % (st.coneStep * st.coneEvery)) < 1e-6 then
-					near(st.coneG[k], L.Peak, level .. ": the flash's peak")
+					near(st.coneG[k], st.conePeak, level .. ": the flash's peak")
 				end
 			end
 		end)
@@ -950,6 +950,64 @@ test("cones: a group white or the room's accent, about AccentLit of them, all in
 	truthy(s.allRed, "a peak drop's red")
 	for k = 1, NC do
 		truthy(s.coneAccent[k], "a white cone in the peak's red")
+	end
+end)
+
+test("cones: alone or in pairs (the cones' own group sizes), a new split across look periods; a group's level and colour one", function()
+	local C = P.cones
+	local changed, last, sizes = 0, nil, {}
+	for _, level in LEVELS do
+		coneSweep(level, 0, 120, BEAT / 4, function(s)
+			local G = s.coneGroups
+			for gi = 1, s.coneCount do
+				truthy(G.size[gi] >= C.GroupMin and G.size[gi] <= C.GroupMax, level .. ": a group of " .. G.size[gi])
+				sizes[G.size[gi]] = true
+				for k = G.start[gi] + 1, G.start[gi] + G.size[gi] - 1 do
+					truthy(s.coneG[k] == s.coneG[G.start[gi]] and s.coneAccent[k] == s.coneAccent[G.start[gi]],
+						level .. ": a group's level or colour apart")
+				end
+			end
+			local split = table.concat(G.size, ",", 1, s.coneCount)
+			if last and s.conePeriod ~= last.period and split ~= last.split then
+				changed += 1
+			end
+			last = { period = s.conePeriod, split = split }
+		end)
+	end
+	truthy(changed > 0, "the groups never change across look periods")
+	for size = C.GroupMin, C.GroupMax do
+		truthy(sizes[size], "never a group of " .. size)
+	end
+end)
+
+test("cones: the flash peak follows the energy: a break under main under a drop; a build up to full; over the glow", function()
+	local C = P.cones
+	for _, level in LEVELS do
+		local CL = C.levels[level]
+		local function at(section, progress, swell)
+			return ClubRave.conePeak({ section = section, buildProgress = progress, swell = swell }, P, CL)
+		end
+		local drop = at(ClubRave.DROP, 0, 0)
+		near(drop, CL.Peak, level .. ": a drop's flash under the level's Peak")
+		truthy(at(ClubRave.BREAK, 0, 0) < at(ClubRave.MAIN, 0, 0) and at(ClubRave.MAIN, 0, 1 / 2) < drop,
+			level .. ": a break not under main, or main not under a drop")
+		local prev = at(ClubRave.BREAK, 0, 0)
+		for i = 0, 8 do
+			local p = at(ClubRave.BUILD, i / 8, 0)
+			truthy(p >= prev - 1e-9, level .. ": the build falling")
+			prev = p
+		end
+		near(prev, drop, level .. ": the build short of full on the drop")
+		for _, section in { ClubRave.DROP, ClubRave.BREAK, ClubRave.BUILD, ClubRave.MAIN } do
+			truthy(at(section, 0, 0) > C.Glow, level .. ": the " .. section .. "'s flash under the glow")
+		end
+	end
+	-- the levels' order holds through every section
+	for _, section in { ClubRave.DROP, ClubRave.BREAK, ClubRave.BUILD, ClubRave.MAIN } do
+		local s = { section = section, buildProgress = 1 / 2, swell = 1 / 2 }
+		truthy(ClubRave.conePeak(s, P, P.cones.levels.Club) <= ClubRave.conePeak(s, P, P.cones.levels.Rave)
+			and ClubRave.conePeak(s, P, P.cones.levels.Rave) <= ClubRave.conePeak(s, P, P.cones.levels.Event),
+			section .. ": the levels' peaks out of order")
 	end
 end)
 
@@ -1807,6 +1865,7 @@ test("cones on: ClubRig's pars take the bus's levels and colours, the mirrored p
 	for _, opts in { { track = TRACK_CLUB, tempo = 120 }, { track = TRACK_HARD, tempo = 120 },
 		{ track = TRACK_CLUB, tempo = 120, event = true } } do
 		local w = world(opts)
+		data[w.life].attrs[ClubRave.CONE_PREFIX .. "Mirror"] = true -- the mirrored pairs (Kit's Mirror off runs each alone)
 		run(w, "ClubRig", rigSrc)
 		run(w, "RaveRig", raveSrc)
 		local pars = {}
@@ -1852,6 +1911,7 @@ test("cones: RaveRig mirrors the heads and runs them by place round the rig; Vip
 		local w = world({ track = TRACK_HARD, tempo = 120 })
 		data[w.life].attrs[ClubRave.CONE_PREFIX .. "VipJoin"] = vipJoin
 		data[w.life].attrs[ClubRave.CONE_PREFIX .. "Aim"] = true -- the looks' aims (Kit's Aim off leaves them ClubRig's)
+		data[w.life].attrs[ClubRave.CONE_PREFIX .. "Mirror"] = true -- the mirrored pairs (Kit's Mirror off runs each alone)
 		for i, q in places do
 			local h = new("Model", "Head_" .. i, w.rig.Heads)
 			local tilt = new("Model", "Tilt", new("Model", "Pan", h))
@@ -1892,6 +1952,31 @@ test("cones: RaveRig mirrors the heads and runs them by place round the rig; Vip
 			truthy(ledge > 0 and joined > 0, "VipJoin off: the VIP heads never on their ledge, or never in the looks")
 		end
 	end
+end)
+
+test("cones: Mirror off (Kit's): every cone its own place, so a cone and its mirror flash apart", function()
+	-- heads in mirrored pairs about the middle line (z 0), one on it
+	local places = { { 10, 0 }, { 8, -10 }, { 8, 10 }, { 0, -14 }, { 0, 14 }, { -8, -10 }, { -8, 10 } }
+	local w = world({ track = TRACK_HARD, tempo = 120 })
+	data[w.life].attrs[ClubRave.CONE_PREFIX .. "Mirror"] = false
+	for i, q in places do
+		local tilt = new("Model", "Tilt", new("Model", "Pan", new("Model", "Head_" .. i, w.rig.Heads)))
+		data[tilt].attrs.Pivot = cframe(v3(q[1], 13, q[2]))
+	end
+	run(w, "RaveRig", raveSrc)
+	local bus, apart, driven = ClubRave.bus, 0, 0
+	play(w, 0, FRAMES, false, function()
+		data[w.rig].attrs[CLIENT.Rave_Yield] = data[w.rig].attrs[CLIENT.Rave_Own]
+		if bus.active then
+			driven += 1
+			for _, pair in { { 2, 3 }, { 4, 5 }, { 6, 7 } } do
+				if bus.heads[pair[1]] ~= bus.heads[pair[2]] then
+					apart += 1
+				end
+			end
+		end
+	end)
+	truthy(driven > 0 and apart > 0, "a cone and its mirror never apart")
 end)
 
 test("hand-offs Club, Rave, Event, Normal: never two writers in a frame, the loop's colours restored exactly", function()
