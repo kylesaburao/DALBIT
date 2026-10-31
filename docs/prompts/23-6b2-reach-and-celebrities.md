@@ -64,3 +64,13 @@ Answers to builder4's proposals (2026-10-31, on 23-builder4's interfaces.md)
    the follow-rule diamond; fans and the photographer at the lobby's gathering spots and the
    host desk; the photocard as a held card with SurfaceGui faces; the build order (a)-(e).
 ```
+
+Answers (2026-10-31, the user, both as builder4 recommended)
+9. UNBROKEN's signal red: LaserRed may be used outside ECLIPSE for UNBROKEN's signal red only:
+   the fans' lightsticks, the LIGHTSTICK SODA's stirrer and the members' accents. Record it as an
+   exception in README section 7, the way celadon's is recorded. The building itself still has
+   no painted accents.
+10. The photocards' art: the cards keep their own colours in Kit.Celeb.CardStyles, each with its
+   reason. That covers GLITCH MOON's holographic silver-to-violet gradient, LENA KWON's livery,
+   and UNBROKEN's red and violet. They are not Palette entries: a star's card is its own brand
+   (decision 58).
