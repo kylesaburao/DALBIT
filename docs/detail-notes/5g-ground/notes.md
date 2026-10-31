@@ -35,13 +35,12 @@ PASS, 0 FAIL (DistrictPlan regenerates unchanged); the district gate 0 joints, 0
 garden 0 and 0; `tests/district.luau` ALL PASS; on the mock District 94,258 parts, 472 lights, the Context +2,057,
 the Building and Sky Garden byte-identical.
 
-## Left for Studio
+## The place run
 
-- TODO(b1): TestPlace2's build of the context, the district and the garden from a fresh tree, with counts per root.
-- TODO(b1): the locks gate on DalbitDistrict and DalbitContext.
-- TODO(b1): the Play walk (one Sonnet run) and its result.
-- TODO(b1): the captures and their paths.
-- TODO(b1): DALBIT's apply after b2's ceiling art and b3's Building rebuild, with the live counts.
+- Done (DECISIONS 5g-21): TestPlace3's fresh-tree build of all four roots and its locks gate; one Sonnet Play walk
+  (b1's Play agent); captures in `docs/context-captures/5g-ground/`; DALBIT's apply from main 2c2773c by b1's place
+  agent, 192,542 parts, locks PASS. The TREES and FIX agents' rounds and the other builders' branches folded in:
+  5g-22 to 5g-24. The walkers: 5g-25 (b1's offline walk agent).
 - The looks to check, by agent. SHOPS: the noodle hood at golden hour, the hanji moon under the coffers, the vista
   bands, the channel kerb, the pavilion directory lettering. STREET: the lamp head's orientation, the seokdeung
   pedestal's proportion, the A-frame board's text face, the bikes, the two-stem trees from the boulevard, the joints
