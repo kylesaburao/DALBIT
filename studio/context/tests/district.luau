@@ -229,6 +229,9 @@ local env = setmetatable({
 		fromScale = function(x, y)
 			return { x, y }
 		end,
+		new = function(xs, xo, ys, yo)
+			return { xs, xo, ys, yo }
+		end,
 	},
 	Enum = enumProxy("Enum"),
 	NumberRange = {
