@@ -3132,6 +3132,13 @@ Kit.Cart = {
 	Place = "Cart",
 	Key = "Cart_1",
 }
+-- the seats that order at the cart (decisions 29, 68), each a Building zone ("<System>.<Zone>") and, where only some of
+-- its seats count, a pattern the Seat's outermost Model under the zone matches: Home, the cart's own stools in the
+-- terrace zone that builds the cart (its tablet place is there too), and Serves, the seats its bartender walks drinks
+-- to, the Sky Garden-side loungers (not the benches) and the hall lounge. Build.placeSeats names them in the cart's
+-- tablet place; Kit.Npc.Errands.CartDrinks walks to Serves
+Kit.Cart.Home = { zone = "Portal.Terrace", holder = "^" .. Kit.Cart.Model .. "$" }
+Kit.Cart.Serves = { { zone = "Portal.Garden", holder = "^Lounger_" }, { zone = "Main.Lounge" } }
 -- (section end: Build/Service)
 -- ======================================================================================================
 
@@ -8258,7 +8265,7 @@ Kit.Npc = {
 		Dj = { anims = { DjDecks = 1, DjHeadphone = 1, DjHandsUp = 1 }, gap = Kit.ClubLife.DjLoopTime, rotate = true,
 			whole = true },
 		-- the cart's bartender (decision 44's set): pours most, ladles the broth and wipes the counter, never the same
-		-- twice running, a little brisker than the bars; now and then a tray walked to a guest (Errands.CartDrinks)
+		-- twice running, a little brisker than the bars; its errand (Errands.CartDrinks) is off
 		Cart = { anims = { CartPour = 2, CartLadle = 1, CartWipe = 1 }, gap = { 10, 20 }, rotate = true,
 			errand = "CartDrinks" },
 	},
@@ -8574,8 +8581,9 @@ end
 -- (a key of the Life script's pickups) with its carry animation over the walk to a seat in one of targets (picked
 -- evenly, then a seat in it at random: zone, a path under the Building, and holder, a pattern its outermost Model
 -- under the zone must match), stands stay seconds there and walks back to its post.
--- CartDrinks (decision 68): the cart's bartender walks drinks to the garden's loungers and the hall lounge itself. Off:
--- the Kitchen's bar lane at the cart (Kit.Food.Kitchen.Bar, the CartBartender's zone) carries its orders to their seats
+-- CartDrinks (decision 68): a walk with a tray from the cart's pickup to a seat it serves (Kit.Cart.Serves) and back,
+-- not tied to any order. Off: the cart's bar lane (Kit.Food.Kitchen.Bar, the CartBartender's zone) carries every
+-- order from the cart's seats to the seat it came from, so an errand would only be a second, empty tray
 Kit.Npc.Errands = {
 	CartDrinks = {
 		on = false,
@@ -8583,7 +8591,7 @@ Kit.Npc.Errands = {
 		pickup = "Cart",
 		carry = "CarryTray",
 		stay = Kit.Npc.ActTime.Carry, -- a tray set down, as a server's
-		targets = { { zone = "Portal.Garden", holder = "^Lounger_" }, { zone = "Main.Lounge" } },
+		targets = Kit.Cart.Serves,
 	},
 }
 -- a server passes over a job it could not reach for this long, leaving it to the others, so one unreachable table

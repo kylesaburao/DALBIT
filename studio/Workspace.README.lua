@@ -500,8 +500,11 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   its ladle on the top's back half; the order tablet's
                   place at the top's north end on the guest edge (a brass
                   pad and the TabletPlace Attachment: tagged
-                  DalbitTabletPlace, Place "Cart", Key "Cart_1", its
-                  SeatList the stools' Seats; Kit.Food.Table); a gabled
+                  DalbitTabletPlace, Place "Cart", Key "Cart_1", turned
+                  as the stools' sitters face, its SeatList named by
+                  Build.placeSeats: the stools' Seats, the garden's
+                  loungers' and the hall lounge's; Kit.Food.Table,
+                  Kit.Cart.Home and Serves); a gabled
                   black frame on brass shoes with brass collars, the
                   eaves CART_HEADROOM over a standing head, under an
                   oatmeal canopy with valances and a hidden warm light
@@ -2557,15 +2560,20 @@ like ECLIPSE LIFE's, not building geometry.
         the cart (post Cart: Plan.CART_BAR_POST, CART_BAR_STAND off the
         counter's east side, plan (188.9, 41), facing west) pouring, ladling and wiping
         (Work.Cart: CartPour, CartLadle, CartWipe, never the same twice
-        running) and, at Kit.Npc.Errands.CartDrinks.chance after a pick,
-        walks to the cart's pickup (Plan.CART_BAR_PICKUP: the work
-        strip's north end, half an aisle out, plan (189.5, 49); the legs between it and the post
-        walk straight where the narrow strip finds no path), carries a
-        tray (CarryTray) to a random lounger or hall-lounge seat, stands
-        there a Serve's time and walks back: a stand-in for builder2's Bartender jobs at the
-        cart (6b2 interfaces item 3), off with the errand's `on` flag
-        when they land. The cart's stools take no NPC party
-        (Kit.Npc.Unseated). Walks into or out of UMBRA and ECLIPSE hold their
+        running), and works the cart's bar lane, Bar:Cart (6b2
+        interfaces item 17): the drinks ordered on the cart's tablet
+        (Cart_1) are made at the cart and carried from its pickup
+        (Plan.CART_BAR_PICKUP: the work strip's north end, half an aisle
+        out, plan (189.5, 49)) to the seat each came from. The cart's
+        seats are its two stools, the Sky Garden-side loungers (Portal
+        .Garden, Lounger_ models, not the benches) and the hall lounge
+        (Main.Lounge): Kit.Cart.Home and Kit.Cart.Serves, named in its
+        tablet place by Build.placeSeats. A cart order whose items the
+        bar does not make goes the kitchen's way, which needs a server
+        covering the seat's table: none covers these seats, so such an
+        order is refused. Kit.Npc.Errands.CartDrinks (a tray walked to
+        a random seat of Serves, not tied to an order) is off. The
+        cart's stools take no NPC party (Kit.Npc.Unseated). Walks into or out of UMBRA and ECLIPSE hold their
         swing doors open (HoldOpen); a walk gives up only when truly
         stuck (no path, tried again at gaps doubling from BlockedTime,
         or no progress, for StuckTime; one that finds no path from a
@@ -2720,7 +2728,7 @@ like ECLIPSE LIFE's, not building geometry.
         TabletInset in from the front, turned as the stools' sitters
         face): GlassBar_1 (the glass bar's stools and the bar lounge,
         42 seats), Umbra_1 (UMBRA, 82), Eclipse_1 (ECLIPSE and its VIP
-        booths, 72). Build.barSeats names every Seat of a bar's zones
+        booths, 72). Build.placeSeats names every Seat of a bar's zones
         (Kit.Bars.Places) in its seat Folder after each of those zones
         builds, so a rebuild of either keeps it whole. The bars' 6a
         bartenders (GlassBartender and B, UmbraBartender, ClubBartender
@@ -4545,9 +4553,10 @@ Tablet place    The jeongja's ordering point (decision 18; 6b2 interfaces
                 Seats (the trench grills' shape); built by
                 SkyGarden.build, not structural. Its CFrame is the
                 tablet foot's centre, Kit.Detail.HOST_TABLET_W in from the
-                table's east edge, turned as its diners face (east, the
-                west cushion's sitter: a grill's TabletAt convention); the
-                food runtime stands FoodModels.tablet there. The PINE CLOUD
+                table's east edge, turned as the east cushion's sitter
+                faces (west, across the table: a grill's TabletAt
+                convention), so the food runtime's FoodModels.tablet there
+                tips its screen back toward that sitter. The PINE CLOUD
                 TEA SET is the menu's (Jeongja only).
 Planting        A Korean garden: pines, maples (green and Context.Finish
                 MapleRed), bamboo, azaleas, moss and rocks.

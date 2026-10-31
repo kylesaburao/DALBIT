@@ -2,8 +2,8 @@
 """Driver for studio/gates/tests/build_mock_test.luau, the offline smoke build of Build.building and Build.slice.
 
 The luau CLI has no file IO and the kit's sources outgrow the command line, so this bundles the sources of
-studio/build/*.luau, studio/build/Build/*.luau and studio/npc/ClubSpots.luau, SeatGroups.luau and Claims.luau (keyed by
-their paths under studio/build) with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
+studio/build/*.luau, studio/build/Build/*.luau, studio/npc/ClubSpots.luau, SeatGroups.luau and Claims.luau, the food
+runtime's FoodModels.luau and FoodTone.luau and studio/context/*.luau (keyed by their paths under studio/build) with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
     python3 studio/gates/tests/build_mock_test.py
 """
 import glob
@@ -64,6 +64,11 @@ def entries(repo=REPO):
     # NPCs' seat grouping and its claims, which the communal counter's grill sections are built from
     for name in ("ClubSpots", "SeatGroups", "Claims"):
         paths.append(os.path.join(repo, "studio", "npc", name + ".luau"))
+    # the tablets' facing check: the runtime's tablet model (keyed ../services/ReplicatedStorage/DalbitFood/...) and the
+    # context constructors, whose SkyGarden builds the jeongja's tablet place (keyed ../context/...)
+    for name in ("FoodModels", "FoodTone"):
+        paths.append(os.path.join(repo, "studio", "services", "ReplicatedStorage", "DalbitFood", name + ".luau"))
+    paths += sorted(glob.glob(os.path.join(repo, "studio", "context", "*.luau")))
     entries = []
     for path in paths:
         key = os.path.relpath(path, build).replace(os.sep, "/")
