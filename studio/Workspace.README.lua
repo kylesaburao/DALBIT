@@ -227,11 +227,47 @@ Core south face   From the wall datum to two bands under the soffit, a
                   lit from behind by glow sheets. In it, on the entry axis
                   over the core door, the moon (the user, item 23.3): a
                   round disc 16 across, its foot on the rafts' line 24
-                  above the main floor and its top 40 above it, its cream
-                  core (Kit.Finish.Moon) with faint maria on a dark mount
-                  behind a glass skin, lit from inside like the light shaft
-                  (section 8's third round form). The four grid cells it
-                  covers are one bay, dark behind the moon.
+                  above the main floor and its top 40 above it: a moon
+                  jar (Build/Moon, below) on a dark mount, its Moon light
+                  shining from its face like the light shaft's (section
+                  8's third round form); no glass in front of it. The
+                  four grid cells it covers are one bay, dark behind the
+                  moon.
+The moon          Build/Moon.build(parent, centre, radius, facing, front,
+                  use), the one constructor for every moon (the hall's and
+                  G's through Hall.moonField; the lift halls'): a Joseon
+                  white porcelain moon jar (dalhangari) seen face on and
+                  glowing, the user's Korean interpretation of the moon
+                  (brief 15 item 33). studio/build/moon_plan.py paints it
+                  and quantizes it into MoonPlan (generated; its checks
+                  print PASS), every value in Kit.Moon: a milky glaze
+                  drifting between milk-white and ivory, cool grey-blue
+                  where it pools toward the foot, a faint apricot kiln
+                  blush and a warm stain (colours sampled from museum
+                  photographs, named in the generator's header), a
+                  faint crackle one tone darker (on the 96-cell plan
+                  only: coarser plans read it as cobbles), a faint join
+                  round the belly, and the maria as soft shadows about
+                  two tones under the glaze (NASA's LROC map, heavily
+                  blurred: no craters, no rays); 8 tones. The outline is
+                  two base discs, the jar's halves (Kit.Moon.Upper and
+                  Lower, off centre by a percent or two of the radius),
+                  each in its plan tone, the lower COPLANAR_SET inside
+                  the upper at both ends; their round rims are the
+                  gently lopsided edge. Tiles: greedy rectangles of one
+                  tone over the cells wholly inside a half, all faces in
+                  one plane. A plan is a number of cells across, so a
+                  moon's part count is its plan's at any radius: 32
+                  cells 184 parts, 48 313, 64 435, 96 1,058. The hall's
+                  moon uses Kit.Moon.Hall (96 cells), the lift halls'
+                  Kit.Moon.LiftHall (64). Neon (the section 9
+                  exception), each tone times its use's Scale;
+                  Kit.Moon.Material SmoothPlastic shows the tones as they
+                  are. No collision, touch or shadow; unlocked, art with
+                  a light. The joints gate exempts the tiles from the
+                  pairing (a mosaic, not runs) and keeps their faces in
+                  the coplanar check; studio/gates/tests/moon_test.py
+                  builds every plan offline.
 Entrance hall     48 tall. The monolithic stair and light shaft sit on the
                   entry axis, 24 in front of the core door. Two water
                   channels (x 32-36 and 100-104) flank the stair and run
@@ -940,7 +976,8 @@ SmoothPlastic (a dark brown glaze); Banchan, Sauces and Stew the food tones.
 Main floor and portal (phase 5c3; each names an existing entry unless said):
 MainSeat OatmealLinen (main-floor chairs, stools, booths, banquettes, cushions,
 the lounge's and waiting lounge's sofas); Vase Celadon (the hall's vases, the
-2-tops' bud vases, the lobby console's vase); Moon the light shaft's cream core.
+2-tops' bud vases, the lobby console's vase); Moon the light shaft's cream core
+(no part takes it: the moon is in MoonPlan's TONES, in Neon).
 Dining: DiningFrame Walnut, DiningPiping CognacLeather, DiningTrim Brass,
 DiningJoinery Oak (the tenon ends), DiningWear the OatmealLinen's Fabric in the
 Concrete colour (a composition, as ShaftCore: the A6 sit-zones a shade darker),
@@ -978,10 +1015,11 @@ turned off the grid (UMBRA_TILT_S/M/L 12, 20, 25 degrees); ECLIPSE
 (DECISIONS "ECLIPSE detail" 16), round high-tops, cocktail
 tables and stools that echo the halo's rings and the corona overhead, and the
 drink-ledge rings round its columns. The third recorded exception is the
-hall's moon (the user, item 23.3): a round disc 16 across on the core's south
-face, from 24 to 40 above the main floor, in Kit.Finish.Moon, backlit through a
-glass skin like the light shaft; the brand is moonlight, and a true circle over
-the entrance is the one place on the main floor a curve earns. The stair's
+hall's moon (the user, items 23.3 and 33): a round disc 16 across on the core's
+south face, from 24 to 40 above the main floor, a glowing moon jar (Build/Moon,
+section 5) whose two halves make its outline gently lopsided, as a hand-thrown
+jar's; the brand is moonlight, and a round form over the entrance is the one
+place on the main floor a curve earns. The stair's
 landing pendant echoes it in opal globes (balls). The rest of the building
 stays square.
 
@@ -1086,9 +1124,12 @@ Neon              The only self-lit material. Use it only recessed and at low
                   exceptions are ECLIPSE's exposed LED (the halo's glow
                   lines, the corona, its LED lines, panels, lenses and
                   pucks), UMBRA's chandelier cores, the terrace's
-                  string-light bulbs and heater Embers (above), and the Sky
+                  string-light bulbs and heater Embers (above), the Sky
                   Garden's ceiling art, its paper, pale inks and colours
-                  Neon at night only (section 27). The stair's
+                  Neon at night only (section 27), and the moons
+                  (Build/Moon, section 5: the hall's, G's and the lift
+                  halls'), Neon at a calibrated scale of their tones
+                  (Kit.Moon), a steady soft glow. The stair's
                   Glow nosings, under each tread's nosing, are lit parts
                   without lights.
 Fixtures          Every light is built by Kit.light from its fixture type's
@@ -2466,7 +2507,7 @@ inside them, props in each zone's Props folder:
              hangers, G2), the kitchen's east wall (12 high) with its door
              leaf open flat against it; no Furniture folder (the slice's
              two tables build in Main/Dining). Zones (parts, offline): Hall
-             991 + Props 400 (host desk and wordmarks, DJ, channels with
+             2,043 + Props 400 (host desk and wordmarks, DJ, channels with
              cubes, standing tables, the waiting lounge, meat fridge,
              coffee bar, living and wine walls, head planters, vase
              plinths, seokdeung, the hanji field and moon, the hanji
@@ -2749,7 +2790,7 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   - Ambient's new effects in Play: the smoke, the ripples, the flicker and
     sway, the fans; the grill smoke keeps the default texture (the steam
     uses the engine's smoke texture, item 25) and may read as sparkles;
-  - the moon's glow through its skin, and ECLIPSE's north glass lines' L1
+  - the moon jar's Neon glow (Kit.Moon's Scale), and ECLIPSE's north glass lines' L1
     corner (the "different depth" in the user's capture);
   - for the pathfinding gate, hold the four restroom doors open (HoldOpen)
     with the other swing doors;

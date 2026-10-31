@@ -2295,15 +2295,75 @@ Kit.Detail.WALL_DATUM = Plan.DOOR_H + Kit.Detail.BAND
 Kit.Detail.MOON_D = 16                -- across (item 23)
 Kit.Detail.MOON_X = (Plan.CORE_DOOR[1] + Plan.CORE_DOOR[2]) / 2 -- on the entry axis: centred over the core door
 Kit.Detail.MOON_Z0 = Plan.Z_RAFT - Plan.Z_MAIN -- its bottom on the line the hall's rafts float on
-Kit.Detail.MOON_T = 0.4               -- the cream core's thickness
-Kit.Detail.MOON_GAP = 0.3             -- the core's back off the hanji grid's face: its mount hides behind it
-Kit.Detail.MOON_SKIN_GAP = 0.1        -- the glass skin in front of the core, as the light shaft's
-Kit.Detail.MOON_SKIN_T = 0.1          -- the skin's thickness
-Kit.Detail.MOON_MOUNT_R = Kit.Detail.MOON_D / 8 -- the dark mount behind the core: well inside its rim
--- maria on the core's face, each {across, up, radius} as fractions of the moon's radius: a few soft darker patches
-Kit.Detail.MOON_MARIA = { { -0.3, 0.25, 0.22 }, { 0.22, 0.32, 0.15 }, { 0.08, -0.2, 0.28 }, { -0.28, -0.38, 0.12 } }
-Kit.Detail.MOON_MARE_T = 0.05         -- a mare's thickness on the core, inside the skin gap
-Kit.Detail.MOON_MARE_TONE = -12       -- its RGB step from the moon's cream: a faint grey
+Kit.Detail.MOON_T = 0.4               -- the disc's depth (Build/Moon: its base discs and its tiles)
+Kit.Detail.MOON_GAP = 0.3             -- the disc's back off the hanji grid's face: its mount hides behind it
+Kit.Detail.MOON_MOUNT_R = Kit.Detail.MOON_D / 8 -- the dark mount behind the disc: well inside its rim
+-- The moon as a moon jar (dalhangari; brief 15 item 33; Build/Moon builds it from MoonPlan, which
+-- studio/build/moon_plan.py paints): a Joseon white porcelain jar seen face on, glowing, its milky glaze drifting
+-- between ivory and milk-white, cool where it pools, a fine crackle, a faint kiln blush and stain, a join round the
+-- belly, a hand-thrown outline of two halves, and the maria as faint soft shadows in the porcelain. The glaze colours
+-- are sampled from museum photographs (the generator's header names them), at the moon's lightness. Positions and
+-- sizes are in the disc's radius (u across from the viewer's left, v up, from its centre). moon_plan.py reads this
+-- table's numbers, lists and colours from this file, one entry to a line; the Luau-only entries follow it.
+Kit.Moon = {
+	Cells = { 32, 48, 64, 96 },    -- the plans MoonPlan holds: cells across the disc, so a tile is 2R / Cells and a
+	                               -- moon's part count is its plan's, whatever its radius
+	Tones = 8,                     -- the palette (k-means over the largest plan's cells), shared by every plan
+	Seed = 2100,                   -- the noise's seed: the plan paints the same jar on every run
+	Smooth = 0.5,                  -- the Gaussian blur before quantizing, its sigma in cells: one tone runs on
+	-- the two halves (thrown separately, joined at the waist, sagged in the kiln): {u, v, radius} discs, each inside
+	-- the unit circle; their union is the outline, lopsided by a percent or two of the radius
+	Upper = { 0.014, 0.012, 0.972 },
+	Lower = { -0.016, -0.013, 0.968 },
+	-- the glaze: milk-white (the Met's jar, photo DP231901), drifting to ivory (the jars of National Treasures 309
+	-- and 262) over low-frequency noise, cool where it pools (the British Museum's, 1999,0302.1), more in the lower
+	-- half
+	Milk = rgb(231, 231, 225),
+	Ivory = rgb(234, 230, 214),
+	Pool = rgb(216, 222, 224),
+	Drift = 2.2,                   -- the drift noise's frequency: cycles across the diameter, slow
+	DriftSpread = 0.2,             -- the noise band round its middle (0.5) that runs milk to ivory
+	PoolAt = 0.64,                 -- the pool noise's level at which the glaze turns cool (0 to 1)
+	PoolSoft = 0.12,               -- the band round PoolAt the turn spans
+	PoolFall = 0.35,               -- the pools' strength at the waist and above, against the whole at the foot
+	-- the kiln blush (the Met's jar's apricot flush) and a warm stain (Leeum's jar's), each {u, v, radius, strength}
+	Blush = rgb(240, 218, 191),
+	BlushAt = {
+		{ -0.52, 0.18, 0.22, 0.55 },
+		{ 0.38, -0.46, 0.14, 0.35 },
+	},
+	Stain = rgb(232, 222, 188),
+	PatchDetail = 6,               -- the noise breaking the patches' edges: cycles across the diameter
+	StainAt = {
+		{ 0.44, 0.40, 0.18, 0.4 },
+	},
+	-- the maria: LROC's near side (SOURCE in moon_plan.py), blurred to soft shadows and at most MariaDrop darker
+	MariaBlur = 0.05,              -- the blur's sigma, a share of the radius: no craters, no rays
+	MariaLo = 2,                   -- the blurred luminance percentiles over the disc that map to the full drop (the
+	MariaHi = 90,                  -- darkest maria) and to none (the highlands)
+	MariaDrop = 0.12,              -- the darkest mare's luminance drop, a share of the glaze's: about two tones
+	-- the crackle (bingnyeol): a craze of wavy Voronoi edges, one tone darker than the glaze round it
+	CrackCells = 13,               -- craze cells across the diameter
+	CrackW = 0.02,                 -- a crack's half width, a share of the radius
+	CrackWarp = 0.03,              -- the cracks' waviness: a noise warp, a share of the radius
+	CrackDrop = 0.022,             -- its luminance drop: one tone
+	CrackMin = 96,                 -- the fewest cells a plan paints the crackle at: at 64 it reads as cobbles
+	-- the join round the belly between the halves: a faint wavy line at the waist
+	JoinV = -0.02,                 -- its height
+	JoinWave = 0.012,              -- its rise and fall, over one turn across the jar
+	JoinW = 0.014,                 -- its half width
+	JoinDrop = 0.04,               -- its luminance drop: one tone
+	Limb = 0.07,                   -- the glow's fall toward the outline: the colour times 1 - Limb * (1 - mu)
+	TileT = 0.05,                  -- a tile's thickness on the base discs
+}
+-- every tile's and base disc's material: Neon, a steady soft glow (the user, brief 15 item 32), each colour times
+-- its use's Scale (Neon at the full colour blows out to white, as the Sky Garden ceiling's); SmoothPlastic instead
+-- shows the plan's colours as they are, lit by the caller's light
+Kit.Moon.Material = Enum.Material.Neon
+-- per use: the plan (Cells, a Kit.Moon.Cells entry) and the Neon colour scale (Scale; a Play look calibrates it)
+Kit.Moon.Hall = { Cells = 96, Scale = 0.5 }      -- the main hall's moon and G's (Hall.moonField), 16 across
+Kit.Moon.LiftHall = { Cells = 64, Scale = 0.45 } -- the lift halls' (Core.floor's moonDisc): their ambient zone is
+                                                 -- dimmer (ambient times 0.25), so a touch under the hall's
 -- the hanji field (item 8 art): an oak grid over backlit hanji on the core's south face, the moon set in it
 Kit.Detail.HANJI_Z1 = Plan.Z_SOFFIT - Plan.Z_MAIN - 2 * Kit.Detail.BAND -- two board bands under the soffit, clear
                                       -- of architecture's crown ring there
@@ -2494,8 +2554,8 @@ Kit.Detail.TURNBUCKLE_NUT_H = 0.12
 -- the living wall's washer in its trough's lip, shining up the planting to the raft line
 Kit.Light.LivingWash = { class = "SurfaceLight", Face = Enum.NormalId.Top, Brightness = 1,
 	Range = Plan.Z_RAFT - Plan.Z_MAIN - Plan.DOOR_H, Angle = 45, Shadows = false }
--- the moon's core lights its glass skin like the light shaft (item 23), with the shaft's brightness and reach;
--- nothing stands in front of it to shadow
+-- the moon's base disc lights the hall from its face like the light shaft (item 23), with the shaft's brightness
+-- and reach; nothing stands in front of it to shadow
 Kit.Light.Moon = { class = "SurfaceLight", Brightness = Kit.Light.Shaft.Brightness, Range = Kit.Light.Shaft.Range,
 	Shadows = false }
 -- a seokdeung's fire: half an ember light, a small pool on the water
