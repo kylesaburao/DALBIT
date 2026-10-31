@@ -209,3 +209,22 @@ both rec; 6b2 goes to design1 in brief 23)
       flames above the grate, it stays subtle. It runs only while a grill is lit (a party is seated
       or it is cooking) and only near the player. REDUCE MOTION holds it still. Values in Kit,
       which is also the source for the trench sections.
+21. 2-top centre (the user, against the rec of petite banchan: "3 standard banchan"): the 12
+    two-tops each get 3 standard banchan with the tool tray and the lettuce basket. Every other table
+    type keeps item 15's full centre.
+22. Table detail near the player (the user, 2026-10-31, after builder1 measured a live setting at
+    about 930 parts per 6-top before food; a full house would be about 330,000 parts against the
+    250,000 cap. "Full detail near you", as recommended). This replaces item 14's accepted risk:
+    - The server holds each table's state (setting, food, grill pieces, held items) as data and
+      lightweight server parts only where gameplay needs them: grill pieces, held items and
+      anything other players must see move. It does not build the decorative detail.
+    - Each client builds the full-detail setting and food for tables within DetailRadius (50
+      studs) on its own floor, and a simplified version for farther tables in view: plate discs,
+      one part per banchan dish, one slab per meat piece, no cutlery. It swaps as the player moves,
+      with hysteresis so nothing pops back and forth at the edge.
+    - The values (DetailRadius, the hysteresis, the simplified recipes) live in Kit, owned in one
+      place.
+    - Owners: builder2 owns the system (a client TableDetail module over FoodModels and the server
+      state) and the food. builder1 fits A5's setting to it (a full recipe and a simple recipe per
+      piece). Agree the interface first. Then measure the server's part count at a full house and
+      one client's peak, and report both.
