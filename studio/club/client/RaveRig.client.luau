@@ -148,43 +148,60 @@ local function build(m)
 		end
 	end
 	c.lasersModel = lasers
-	-- the cones: each head (by its number, at its rest pose) and par (by its lens) with its place across the rig, 0 on
-	-- the middle line along the pit (world X) to 1 at the farthest, the same either side
+	-- the cones (ClubRave.cones): each head (by its number, at its tilt pivot) and par (by its lens), mirrored across the
+	-- rig's middle line (world Z through the cones' middle): its partner the cone nearest its mirror image (itself on the
+	-- line), its side (-1 or 1 along Z, 0 on the line), and its place in a half (the side -1 and the line), in order
+	-- round the halo from the DJ's end (east, +X); a side 1 cone takes its partner's place. half: the places in a half
 	c.heads, c.pars = {}, {}
-	local places = {}
+	local all = {}
 	for _, h in (m:FindFirstChild("Heads") or cs):GetChildren() do
 		local tilt = h:FindFirstChild("Pan") and h.Pan:FindFirstChild("Tilt")
 		local pivot = tilt and tilt:GetAttribute("Pivot")
 		local index = tonumber(string.match(h.Name, "%d+"))
 		if pivot and index then
-			table.insert(c.heads, { index = index, x = pivot.Position.X, z = pivot.Position.Z,
-				vip = h:GetAttribute("VipLo") ~= nil })
+			local e = { index = index, pos = pivot.Position, vip = h:GetAttribute("VipLo") ~= nil }
+			table.insert(c.heads, e)
+			table.insert(all, e)
 		end
 	end
 	for _, pm in (m:FindFirstChild("Pars") or cs):GetChildren() do
 		local lens = pm:FindFirstChild("Lens")
 		if lens then
-			table.insert(c.pars, { lens = lens, z = lens.Position.Z })
+			local e = { lens = lens, pos = lens.Position }
+			table.insert(c.pars, e)
+			table.insert(all, e)
 		end
 	end
-	for _, list in { c.heads, c.pars } do
-		for _, e in list do
-			table.insert(places, e.z)
+	local centre = Vector3.zero
+	for _, e in all do
+		centre += e.pos / #all
+	end
+	local ranked = {}
+	for _, e in all do
+		local image = Vector3.new(e.pos.X, e.pos.Y, 2 * centre.Z - e.pos.Z)
+		local best = math.huge
+		for _, q in all do
+			if (q.pos - image).Magnitude < best then
+				e.partner, best = q, (q.pos - image).Magnitude
+			end
+		end
+		e.side = e.partner == e and 0 or math.sign(e.pos.Z - centre.Z)
+		if e.side <= 0 then
+			e.round = math.atan2(math.abs(centre.Z - e.pos.Z), e.pos.X - centre.X)
+			table.insert(ranked, e)
 		end
 	end
-	local zMid, reach = 0, 0
-	for _, z in places do
-		zMid += z / #places
+	table.sort(ranked, function(p, q)
+		return p.round < q.round
+	end)
+	for k, e in ranked do
+		e.place = k
 	end
-	for _, z in places do
-		reach = math.max(reach, math.abs(z - zMid))
+	for _, e in all do
+		e.place = e.place or e.partner.place
 	end
-	for _, list in { c.heads, c.pars } do
-		for _, e in list do
-			e.across = reach > 0 and math.abs(e.z - zMid) / reach or 0
-		end
-	end
-	-- the pit's box the heads roam (ClubRig's), and the VIP sweep's period
+	c.half = #ranked
+	-- the pit's box the heads aim into (ClubRig's), and the VIP sweep's period
 	local pitMin, pitMax = a("PitMin"), a("PitMax")
 	c.pitMid, c.pitHalf, c.pitY = (pitMin + pitMax) / 2, (pitMax - pitMin) / 2, pitMin.Y
 	c.vipPeriod = a("VipPeriod")
@@ -276,13 +293,12 @@ local function handBack(loop: boolean, lasers: boolean)
 end
 
 -- hands everything back and stops asking
--- the cones' levels for ClubRig (ClubRave.bus), or none: cleared whenever this script stops driving them, so nothing
--- carries over a hand-off
 -- the accents' colours (lights and lenses): violet ClubRig's, red Kit's (filled by accents(), with the values)
 local accentLight, accentLens = {}, {}
 
+-- the cones' values for ClubRig (ClubRave.bus), or none: cleared whenever this script stops driving them, so nothing
+-- carries over a hand-off
 local bus = ClubRave.bus
-bus.aim = bus.aim or {}
 -- the DJ front light this script drives (ClubRig's ObjectValue DjLight; it streams with the booth) and its built
 -- brightness and colour, put back on a hand-off
 local dj, djBrightness, djColor = nil, nil, nil
@@ -292,44 +308,36 @@ local function djBack()
 		dj = nil
 	end
 end
+-- the cones this frame, from state: each head's and par's level and colour (white, or the room's accent where the wash
+-- takes it) at its place, and each head's aim into the pit's box: across it by u, along it by v toward its own end
+-- (its side; the middle line for a cone on it), on the floor or up at Air of the way to its own height. With VipJoin
+-- off the VIP heads keep ClubRig's ledge sweep through its half of each VipPeriod
 local function cones(on: boolean)
 	if on and cache and P then
-		if not cache.regioned then
-			-- each head's region of the pit, the nearest (the VIP heads none: they roam it whole off their ledge)
-			local places, roamers = {}, {}
-			for _, e in cache.heads do
-				if not e.vip then
-					local m, h = cache.pitMid, cache.pitHalf
-					table.insert(places, { (e.x - m.X) / h.X, (e.z - m.Z) / h.Z })
-					table.insert(roamers, e)
-				end
-			end
-			for k, r in ClubRave.regions(P, places, { cache.pitHalf.X, cache.pitHalf.Z }) do
-				roamers[k].region = r
-			end
-			cache.regioned = true
-		end
-		local vipHalf = workspace:GetServerTimeNow() % cache.vipPeriod < cache.vipPeriod / 2
+		local C = P.cones
+		ClubRave.cones(state, P, cache.half, cache.fastest)
+		local fixtures = state.L and state.L.fixtures or P.clubFixtures
+		local wash = fixtures.Wash == true
+		local mid, half, floor = cache.pitMid, cache.pitHalf, cache.pitY
+		local ledge = not C.VipJoin and workspace:GetServerTimeNow() % cache.vipPeriod < cache.vipPeriod / 2
 		for _, e in cache.heads do
-			bus.heads[e.index] = ClubRave.cone(state, P, e.across)
-			local ox, oz, together = ClubRave.roam(state, P, e.region)
-			-- the VIP heads keep their ledge sweep (its half of each VipPeriod) but to converge
-			if e.vip and vipHalf and not together then
+			local k = e.place
+			bus.heads[e.index] = state.coneG[k]
+			bus.headWhite[e.index] = not (wash and state.coneAccent[k])
+			if e.vip and ledge then
 				bus.aim[e.index] = nil
 			else
-				local m, h = cache.pitMid, cache.pitHalf
-				bus.aim[e.index] = Vector3.new(m.X + h.X * ox, cache.pitY, m.Z + h.Z * oz)
+				local y = state.coneDown[k] and floor or floor + C.Air * (e.pos.Y - floor)
+				bus.aim[e.index] = Vector3.new(mid.X + half.X * state.coneU[k], y,
+					mid.Z + e.side * half.Z * state.coneV[k])
 			end
 		end
 		for _, e in cache.pars do
-			bus.pars[e.lens] = ClubRave.cone(state, P, e.across)
+			bus.pars[e.lens] = state.coneG[e.place]
+			bus.parWhite[e.lens] = not (wash and state.coneAccent[e.place])
 		end
-		bus.shaft, bus.active = P.cones.Shaft, true
-		bus.speed = state.levelCones.Speed
-		bus.open, bus.openRange = ClubRave.open(state, P)
-		if state.beatsToDrop > 0 and state.beatsToDrop <= P.cones.ConvergeBeats or state.dropAge < P.cones.SlamBeats then
-			bus.speed = math.max(bus.speed, P.cones.ConvergeSpeed)
-		end
+		bus.shaft, bus.speed, bus.open, bus.openRange = C.Shaft, state.coneL.Speed, C.Open, C.Open
+		bus.active = true
 		-- the DJ front light
 		local ref = cache.script:FindFirstChild("DjLight")
 		local light = ref and ref.Value
@@ -341,14 +349,14 @@ local function cones(on: boolean)
 		end
 		if dj then
 			local level, accented = ClubRave.dj(state, P)
-			dj.Brightness = P.cones.DjBrightness * level
+			dj.Brightness = C.DjBrightness * level
 			dj.Color = accented and state.accent and accentLight[state.accent] or cache.white
 		end
 	elseif bus.active then
 		bus.active = false
-		table.clear(bus.heads)
-		table.clear(bus.pars)
-		table.clear(bus.aim)
+		for _, t in { bus.heads, bus.aim, bus.headWhite, bus.pars, bus.parWhite } do
+			table.clear(t)
+		end
 		djBack()
 	end
 end
