@@ -27,6 +27,7 @@
 --                  close
 --   CarDisplay     the LED floor display over the doors on the front wall's inner face (below), a gap
 --                  (Display.gap) over the door head
+--   HeldStrip (3)  the held strip round the door on the front wall's inner face (below)
 --   CarDoor (2)    the graphite leaves (Finish.LiftCarDoor) in the front wall's middle, LEAF_T thick, door high, on
 --                  Lifts.shaft's leaves: butted at the door's middle, so the shut car is light-tight; tagged LeafTag
 --                  with LiftCar, LiftShut (their shut CFrame in the Cab's frame) and LiftSlide
@@ -40,6 +41,11 @@
 --                  or turned down), the up one left off the top live floor and the down one off the bottom; Lifts
 --                  lights both while the bank's hall call waits there (one call, no direction)
 --   Display        per door, the LED floor display over the door (below)
+--   HeldStrip (3)  per door, the held strip round it (below), on its architrave on a framed floor
+-- A held strip (Kit.Lifts.HeldStrip): an LED strip round a lift door, up each jamb from the floor and across the head
+-- (Kit.trimRun, 3 members), HeldStrip.t proud of the face it sits on: on a framed floor (Kit.Lifts.Floors' framed)
+-- along the middle of the architrave's face, else tight round the opening. Finish.LiftHeldOff (dark Neon), decor;
+-- tagged HeldTag with LiftCar and, at a landing, LiftFloor: LiftClient pulses it amber while its car is held.
 -- The look is Kit.Display's (the house UI kit: black glass, cool-white LED, the dot-drawn arrow), read directly.
 -- A button (both panels; Kit.Lifts.Button): ButtonRing, a disc ring wider than the cap, COPLANAR_SET proud of the glass
 -- (Finish.LiftButtonRing at rest, LiftButtonLit lit), and Button, the cap (Finish.LiftButton) COPLANAR_SET proud of
@@ -228,6 +234,24 @@ local function display(m: Instance, prefix: string, face: number, out: number, s
 	return screen
 end
 
+-- The held strip round a door's opening span (a door's { a0, a1 }) on the wall plane at plan x = face, facing out (+1
+-- or -1 along plan x), from the floor z to the door head, its centreline set back from the opening's edges by set, for
+-- car carName (and at a landing, floor). Returns its members.
+local function heldStrip(m: Instance, face: number, out: number, span: { number }, z: number, set: number,
+	carName: string, floor: string?): { BasePart }
+	local hs = L.HeldStrip
+	local x, zh = face + out * hs.t / 2, z + Plan.LIFT_DOOR_H + set
+	local members = Kit.trimRun(m, "HeldStrip", {
+		{ x, span[1] - set, z }, { x, span[1] - set, zh }, { x, span[2] + set, zh }, { x, span[2] + set, z },
+	}, { 1, 0, 0 }, hs.w, hs.t, F.LiftHeldOff, { decor = true, CastShadow = false })
+	for _, part in members do
+		part:SetAttribute("LiftCar", carName)
+		part:SetAttribute("LiftFloor", floor)
+		CollectionService:AddTag(part, L.HeldTag)
+	end
+	return members
+end
+
 -- Car i behind door (a Lifts.doors entry) in shaft s (Lifts.shaft), its floor at z, into folder, with a panel button
 -- per floor in floors (the live floor keys, lowest first). Returns its record: { name, model, cab, leaves, hum, chime,
 -- zone, zoneSize (the doorway, in the Cab's frame), buttons = { floors = { [key] = button }, open, close } }
@@ -293,6 +317,8 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 	-- the floor display over the doors, a gap over the door head
 	display(m, "CarDisplay", s.frontIn, s.out, { door.a0, door.a1 }, z + Plan.LIFT_DOOR_H + L.Display.gap, m.Name,
 		L.MAIN)
+	-- the held strip round the doorway, tight round it
+	heldStrip(m, s.frontIn, s.out, { door.a0, door.a1 }, z, L.HeldStrip.w / 2, m.Name)
 	-- the inside, and its sound
 	local cab = Kit.box(m, "Cab", s.backIn, s.yIn0, z, s.frontIn, s.yIn1, zTop, P.Invisible, { decor = true })
 	cab.CanQuery = false
@@ -380,6 +406,10 @@ function LiftBuild.landing(folder: Instance, floor: string, doors, floors: { str
 	end
 	for i, door in doors do
 		display(m, "Display", door.face, door.inward, { door.a0, door.a1 }, z + L.Display.z0, L.CarName .. i, L.MAIN)
+		-- the held strip: along the middle of the architrave's face on a framed floor, else tight round the opening
+		local framed = L.Floors[floor].framed
+		heldStrip(m, door.face + door.inward * (if framed then D.LIFT_FRAME_D else 0), door.inward,
+			{ door.a0, door.a1 }, z, if framed then D.LIFT_FRAME_W / 2 else L.HeldStrip.w / 2, L.CarName .. i, floor)
 	end
 	flush(folder)
 	return out
