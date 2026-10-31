@@ -268,6 +268,11 @@ Kit.Display = {
 	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each. The dance disc keeps its spot, shown or not.
 	EdgeButtons = "Settings,Staff,Emote,Photo",
 }
+-- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
+-- with black ink, faded between the two looks
+Kit.Display.InvertField = Kit.Display.Led -- the field: solid cool white
+Kit.Display.InvertInk = Kit.Palette.Black[2] -- digits, dots and words on it: the house's matte black
+Kit.Display.InvertFade = 0.25 -- seconds of the fade: quick enough to read as a switch, slow enough not to flicker
 -- ArrowTravel: the share of the arrow's height it travels each ArrowPeriod while moving, two dot rows. The arrow
 -- stands in a box (1 + ArrowTravel) of its height tall. Moving, it steps one dot row at a time in its direction from
 -- one end of the box to the other, holding each of its (ArrowTravel x rows + 1) places an equal share of ArrowPeriod,
@@ -5146,7 +5151,7 @@ Kit.Lifts = {
 	Banks = { "West", "East" }, -- the banks in that order, LIFTS_PER_BANK cars each, each with its own dispatch
 	LeafTag = "LiftLeaf",       -- CollectionService tag on every landing and car door leaf and seam strip the clients
 	                            -- slide
-	DisplayTag = "LiftDisplay", -- CollectionService tag on every landing display
+	DisplayTag = "LiftDisplay", -- CollectionService tag on every LED floor display, a landing's and a car's
 	CallTag = "LiftCall",       -- CollectionService tag on every landing call panel: each client turns its prompt off
 	                            -- while the player is in a car
 	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
@@ -5162,6 +5167,9 @@ Kit.Lifts = {
 	                            -- round the opening on the wall's face (the car's front wall inside); jambs from the
 	                            -- floor and the head, a Kit.trimRun. Dark (Finish.LiftHeldOff) until LiftClient pulses
 	                            -- it to LiftHeldLit while its car's HeldAttribute is set
+	InvertStates = "Opening,Open", -- the door states (comma-separated) in which a car's displays take Kit.Display's
+	                            -- inverted look: the landing's while the car stands there, and the car's own; the
+	                            -- doors opening or open, waiting for passengers, until they start to close
 	GroundN = 0,                -- the street's number for the floor counters: G counts as floor 0 (the user)
 	-- the ride and the doors (the user's round 1: short and seamless)
 	RideNear = 4,               -- seconds between adjacent floors (150 and 151): one storey, a short hum
