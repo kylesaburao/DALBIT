@@ -31,4 +31,9 @@ return {
 	DjgPrepLaptop = { length = 2, hit = nil, loop = true, beats = 4 },
 	DjgPrepPhonesS = { length = 2, hit = nil, loop = true, beats = 4 },
 	DjgPrepPhonesN = { length = 2, hit = nil, loop = true, beats = 4 },
+	DjgPoint = { length = 2, hit = nil, loop = true, beats = 4 },
+	DjgWave = { length = 2, hit = nil, loop = true, beats = 4 },
+	DjgHandsUp = { length = 2, hit = nil, loop = false, beats = nil },
+	DjgGroove = { length = 2, hit = nil, loop = true, beats = 4 },
+	DjgSway = { length = 2, hit = nil, loop = true, beats = 4 },
 }

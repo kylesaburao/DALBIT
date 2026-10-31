@@ -132,7 +132,8 @@ def sheet(name, out):
         dj_build, spot = B.DJ_ANIMATIONS[name]
         period, loop, frames, hit = dj_build()
         build, keys, gear, wide = (lambda: (period, loop, frames)), {n for n, _ in B.TREE}, B.GEAR_BOX[spot], True
-        body = f"{spot}, " + (f"hit {hit:g} s" if hit is not None else f"{B.DJ_BEATS[name]['beats']} beats")
+        body = f"{spot}, " + (f"hit {hit:g} s" if hit is not None else f"{B.DJ_BEATS[name]['beats']} beats"
+                              if name in B.DJ_BEATS else "no hit")
     else:
         build, body, keys = B.NPC_ANIMATIONS[name]
     period, loop, frames = build()

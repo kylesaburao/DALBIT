@@ -52,12 +52,17 @@ local function readCfg(): DjPlan.Cfg
 		local parts = string.split(pair, "=")
 		weights[parts[1]] = tonumber(parts[2]) :: number
 	end
+	-- an idle entry whose Anim id is 0 or missing is left out (not uploaded yet), so the draw is over the rest; the
+	-- free deck's prep has no id of its own (its steps' variants do)
 	local idle = {}
 	for _, pair in string.split(a("GearIdle"), ",") do
 		local parts = string.split(pair, "=")
 		local v = string.split(parts[2], "/")
-		idle[parts[1]] = { club = tonumber(v[1]) :: number, hyped = tonumber(v[2]) :: number,
-			beats = { tonumber(v[3]) :: number, tonumber(v[4]) :: number } }
+		local id = a("Anim_" .. parts[1])
+		if parts[1] == DjPlan.FREE_DECK or (type(id) == "number" and id ~= 0) then
+			idle[parts[1]] = { club = tonumber(v[1]) :: number, hyped = tonumber(v[2]) :: number,
+				beats = { tonumber(v[3]) :: number, tonumber(v[4]) :: number } }
+		end
 	end
 	return {
 		stepGap = a("GearStepGap"),

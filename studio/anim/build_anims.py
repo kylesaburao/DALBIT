@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Dalbit animations: the one source of truth for the 23 club animations (phase 6e and
-brief 18 item 16), the 27 DJ gear animations (brief 18 item 52, DJ_ANIMATIONS) and the 11
+brief 18 item 16), the 32 DJ gear animations (brief 18 item 52, DJ_ANIMATIONS) and the 11
 restaurant NPC animations (phase 6a, "the 6a set" below).
 
 Run:  python3 studio/anim/build_anims.py
@@ -1706,6 +1706,7 @@ LEAN = {
     "cue": ((0.0, -0.18, 0.15), -12, -15),    # the mixer's cue buttons
     "far": ((0.0, -0.2, 0.2), -15, -15),      # the FILTER row
     "low": ((0.0, -0.2, 0.15), -20, -20),     # the LOW row, the farthest the arms reach
+    "up": ((0.0, -0.12, 0.05), -2, -4),       # off the gear: standing tall at the console, a resting hand on its top
 }
 TOUCH_HINT = arm(55, 30, 0, 60)
 LOOK = -4                  # the head's pitch at the gear: a glance down over the lean (the lean does the rest)
@@ -2090,6 +2091,85 @@ def djg_prep_phones_n():
     return 2.0, True, keys, None
 
 
+# ------------------------------------------------ off the gear at the deck spot: the hype moves and the deck dances
+# Authored for the deck spot at the console's edge, in the set's frame and checks: a free hand rests on the console's
+# bare top (rest_hand) or is held clear, and every raised arm stays over the gear boxes.
+POINT = arm(105, 15, 0, 0)       # the pointing arm: straight, a little above level, out over the console to the crowd
+POINT_PUMP = arm(115, 15, 0, 5)  # the point's pump on the beat: the hand jabbed up
+WAVE_HIGH = 150                  # the waving arm's raise: up in front, the hand above the head
+DANCE_ARM = arm(8, 14, 0, 115)   # a dancing arm at the console: the forearm loosely up by the chest (CARRY's)
+
+
+def djg_point():
+    """Pointing out to the crowd over the console (loop, a bar): the right arm points out, jabbing up on each
+    beat with a dip and a nod, the body turned a little toward it; the left hand rests on the console's top."""
+    s = "Deck"
+    keys = []
+    for i in range(9):
+        on = i % 2 == 0
+        keys.append(dj(i * 0.25, s, "up", turn=-6, dip=0.08 if on else 0.0, nod=6 if on else -2,
+                       right=POINT_PUMP if on else POINT))
+    return 2.0, True, keys, None
+
+
+def djg_wave():
+    """A wave to the crowd (loop, a bar): the right arm raised high in front, swept out and in on the beats,
+    the hand flicking, the body swaying with it; the left hand rests on the console's top."""
+    s = "Deck"
+    keys = []
+    for i in range(9):
+        on, outward = i % 2 == 0, i % 4 == 0
+        keys.append(dj(i * 0.25, s, "up", dip=0.08 if on else 0.0, nod=4 if on else 0, tilt=4 if outward else -2,
+                       right=arm(WAVE_HIGH, 50 if outward else 15 if on else 32, 0, 30,
+                                 wrist=15 if outward else -15)))
+    return 2.0, True, keys, None
+
+
+def djg_hands_up():
+    """The post-drop celebration (ClubShake plays it once after the drop action): from the deck pose both hands
+    go up in a V, three pumps up there on the dips, then back down over the decks."""
+    s = "Deck"
+    up = dict(left=UP_V, right=UP_V, neck=(10, 0, 0))
+    pump = dict(left=arm(160, 25, 0, 20), right=arm(160, 25, 0, 20), neck=(-4, 0, 0))
+    return 2.0, False, [
+        ready(0.0),
+        dj(0.3, s, "up", **up),
+        dj(0.55, s, "up", dip=0.15, **pump),
+        dj(0.8, s, "up", **up),
+        dj(1.05, s, "up", dip=0.15, **pump),
+        dj(1.3, s, "up", **up),
+        dj(1.65, s, left=touch(s, "JogA_Edge", lift=3 * HOVER), right=touch(s, REST_B, lift=3 * HOVER)),
+        ready(2.0),
+    ], None
+
+
+def djg_groove():
+    """A head-nod groove at the console (loop, a bar): the body bouncing on each beat with a nod, the shoulders
+    rocking side to side over the bar; both hands rest lightly on the console's top, off every control."""
+    s = "Deck"
+    keys = []
+    for i in range(9):
+        on = i % 2 == 0
+        rock = (0, 3, 0, -3)[(i // 2) % 4] if on else 0
+        keys.append(dj(i * 0.25, s, "up", dip=0.12 if on else 0.0, nod=10 if on else -2, tilt=rock,
+                       waist=(-4, rock, rock)))
+    return 2.0, True, keys, None
+
+
+def djg_sway():
+    """A relaxed sway (loop, a bar): the weight to the left for two beats and to the right for two, a dip on
+    each beat, the shoulders rolling with it and the head easing the other way; the forearms loosely up."""
+    s = "Deck"
+    keys = []
+    for i in range(9):
+        on = i % 2 == 0
+        side = (-1, -1, -1, 0, 1, 1, 1, 0, -1)[i]
+        keys.append(dj(i * 0.25, s, None, root=(0.12 * side, -0.2 if on else -0.1, 0.05), root_rot=(0, 0, -2 * side),
+                       waist=(-2, 6 * side, 5 * side), neck=(4 if on else 0, -4 * side, -4 * side),
+                       left=arm(8, 14 + 4 * side, 0, 115 - 10 * side), right=arm(8, 14 - 4 * side, 0, 115 + 10 * side)))
+    return 2.0, True, keys, None
+
+
 def dj_mirror_frame(f):
     """mirror_frame, with the hands' targets and contacts mirrored too (a contact's control is
     the mirrored point: player B for A, channel CHANNELS + 1 - n for n)."""
@@ -2132,6 +2212,8 @@ DJ_ANIMATIONS = {
     "DjgPrepLaptop": (djg_prep_laptop, "Wait2"),
     "DjgPrepPhonesS": (djg_prep_phones_s, "Wait1"),
     "DjgPrepPhonesN": (djg_prep_phones_n, "Wait2"),
+    "DjgPoint": (djg_point, "Deck"), "DjgWave": (djg_wave, "Deck"), "DjgHandsUp": (djg_hands_up, "Deck"),
+    "DjgGroove": (djg_groove, "Deck"), "DjgSway": (djg_sway, "Deck"),
 }
 # The loops' beats (as BEATS: the club's tempo rule plays them, DanceBeats), each dip of the body on a beat.
 DJ_BEATS = {
@@ -2139,7 +2221,11 @@ DJ_BEATS = {
     "DjgRide": dict(beats=4, phase=0.0), "DjgPrepJogA": dict(beats=4, phase=0.0),
     "DjgPrepJogB": dict(beats=4, phase=0.0), "DjgPrepLaptop": dict(beats=4, phase=0.0),
     "DjgPrepPhonesS": dict(beats=4, phase=0.0), "DjgPrepPhonesN": dict(beats=4, phase=0.0),
+    "DjgPoint": dict(beats=4, phase=0.0), "DjgWave": dict(beats=4, phase=0.0),
+    "DjgGroove": dict(beats=4, phase=0.0), "DjgSway": dict(beats=4, phase=0.0),
 }
+# One-shots that touch no gear: no contact, so no hit (DjgHandsUp: ClubShake plays it after the drop action ends)
+HITLESS = {"DjgHandsUp"}
 assert all(DJ_ANIMATIONS[n][1] in GEAR["spots"] for n in DJ_ANIMATIONS)
 assert abs(GEAR["spots"]["Deck"][1] - GEAR["site"][1]) < 1e-9, "the deck spot is off the gear's centre line: the B mirrors would miss"
 
@@ -2199,7 +2285,7 @@ def check_gear(name, spot, frames, hit, loop):
             errs.append(f"hit {hit} is not a keyframe with a contact")
         if not on_frame(hit):
             errs.append(f"hit {hit} is not on a {FPS} fps frame")
-    elif not loop:
+    elif not loop and name not in HITLESS:
         errs.append("a one-shot without a hit")
     for i in range(len(frames) - 1):
         for step in range(9):
@@ -2399,7 +2485,7 @@ def build_dj(periods):
             if base is not None:
                 info += f", {DJ_BEATS[name]['beats']} beats at {base:g} BPM"
         else:
-            info += f", hit {hit:g}"
+            info += f", hit {hit:g}" if hit is not None else ", no hit"
         status = "ok" if not errs else "FAIL"
         print(f"{name:15s} {period:.2f}s loop={str(loop).lower():5s} keys={len(frames):2d}  {spot}, {info}  {status}")
         for e in errs:

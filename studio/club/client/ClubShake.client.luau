@@ -10,7 +10,8 @@
 -- ShakeSliderDefault), and 0 while the player's reduce motion setting is on (the player attribute ClubLife's
 -- ReduceMotion names). The offset is taken back off before the camera's own update and laid on after it, so it
 -- never accumulates; outside the club, at a scale of 0, or with no Rig streamed in, it is zero.
--- The primary DJ's drop hands-up: on each Drop, Anim_DjHandsUp (skipped while 0) plays once, locally, on the DJ in
+-- The primary DJ's drop hands-up: on each Drop, Anim_DjgHandsUp (authored for the deck spot; while its id is 0,
+-- Anim_DjHandsUp; skipped while that is 0 too) plays once, locally, on the DJ in
 -- Workspace.DalbitCrowd whose DjRole attribute (ClubLife's) is DjPrimary: Hina outside the club event, whoever holds
 -- the deck in its B2B; when DjGear plays that DJ's drop action, the hands-up waits for the action's end (the
 -- DjGearUntil attribute DjGear sets on the model, a server time), so the contact shows first. The hype DJs' drop move
@@ -82,10 +83,14 @@ local function djDrop()
 		if role == a("DjPrimary") then
 			local after = m:GetAttribute(a("DjGearUntil"))
 			local wait = if type(after) == "number" then after - workspace:GetServerTimeNow() else 0
+			local id = a("Anim_DjgHandsUp")
+			if type(id) ~= "number" or id == 0 then
+				id = a("Anim_DjHandsUp")
+			end
 			if wait > 0 then
-				task.delay(wait, playOn, m, a("Anim_DjHandsUp"))
+				task.delay(wait, playOn, m, id)
 			else
-				playOn(m, a("Anim_DjHandsUp"))
+				playOn(m, id)
 			end
 		end
 	end
