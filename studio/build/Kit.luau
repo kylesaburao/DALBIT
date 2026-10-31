@@ -6058,10 +6058,13 @@ Kit.Seats = {
 	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
 	-- are reached from the aisle, while the next table's stay out of reach
 	Distance = Plan.TABLE_DEPTH + Plan.SEAT_PITCH / 2,
-	-- the prompt shows without a clear line from the camera: a seat at a table or in a booth is often behind the table
-	-- top or the booth's arm, and the short Distance keeps it to the seats around the player (the lift call's prompt
-	-- does the same)
-	LineOfSight = false,
+	-- the prompt needs a clear line from the camera to it, so one through a wall (the next room's seat, a few studs
+	-- off) is not shown. It sits on an Attachment in the seat (PointName) PromptHeight above the seat's top, so the
+	-- seat's own chair back, table top or booth arm does not block the line; the server checks the line again on a
+	-- press (SeatPrompt.ignore: the bodies and the seat's own furniture are left out)
+	LineOfSight = true,
+	PointName = "SitPromptPoint", -- the Attachment's name in its seat
+	PromptHeight = Plan.AVATAR_H / 4, -- studs above the seat's top: about a seated chest
 	-- studs the server allows past Distance when a prompt is triggered: the client checks Distance against where it
 	-- sees its character, which the server sees a moment late, about a running stride
 	Reach = 4,
