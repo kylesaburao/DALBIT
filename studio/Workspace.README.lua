@@ -2680,7 +2680,12 @@ Doors           The Building's LiftDoor leaves (not structural: section
                 leaf slides its width plus COPLANAR_SET, its leading edge
                 parked inside the jamb, off the jamb's face (5o-33).
                 Door times SlideTime; Dwell open; a door line kept clear
-                reopens them, at most ReopenLimit times a closing.
+                reopens them, at most ReopenLimit times a closing. An
+                amber LED strip (HeldStrip, tagged LiftHeldStrip) runs
+                round every lift door, on the architrave on 150 and 151,
+                and inside each car: dark at rest, it pulses amber
+                (HeldPulse) while the car's DoorHeld attribute is set
+                (DECISIONS 5o-41).
 Dispatch        A hall call (the bank's panel) goes to the bank's
                 cheapest car by its time to the floor; car calls (the
                 HUD) add stops; each car serves the stops ahead in its

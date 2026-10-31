@@ -2758,6 +2758,10 @@ Kit.Finish.PlanterSoil = Kit.Palette.Bark
 Kit.Finish.LiftDoorDark = { M.Metal, rgb(62, 64, 67) }
 Kit.Finish.LiftFrame = Kit.Finish.LiftDoorDark      -- the lift doors' architraves: the leaves' graphite, one dark portal
 Kit.Finish.LiftHeadInfill = Kit.Finish.LobbyWall    -- the lobby wall over each landing door's head (Core.floor)
+-- the lift doors' held strips (Kit.Lifts.HeldStrip): Neon, dark at rest (black Neon gives no glow), pulsed to amber,
+-- the one warm warning light on the doors (the user's, 2026-10-30)
+Kit.Finish.LiftHeldOff = { M.Neon, Kit.Palette.Black[2] }
+Kit.Finish.LiftHeldLit = { M.Neon, rgb(255, 150, 30) }
 Kit.Finish.LiftCarWall = Kit.Palette.Stainless      -- the lift cars' walls (sides, back, front wall and head): brushed stainless
 Kit.Finish.LiftCarCeiling = Kit.Palette.Stainless   -- the lift cars' ceilings
 Kit.Finish.LiftCarDoor = Kit.Finish.LiftDoorDark   -- the lift cars' door leaves: one part each, so dark on both faces
@@ -4915,10 +4919,13 @@ Kit.ClubLife.Client.CuePeakWindow = Kit.Detail.CLUB_BURST_HOLD + Kit.Detail.CLUB
 -- the staff teleport's spot are set below.
 Kit.Lifts = {
 	Floors = {
-		["150"] = { z = Plan.Z_LOWER, lobby = "Core.CoreLower.LiftLobby", ko = "아래층", en = "LOWER" }, -- the lower floor
-		["151"] = { z = Plan.Z_MAIN, lobby = "Core.CoreMain.LiftLobby", ko = "달빛", en = "DALBIT" }, -- the main floor,
-		                            -- where players spawn
+		["150"] = { z = Plan.Z_LOWER, lobby = "Core.CoreLower.LiftLobby", ko = "아래층", en = "LOWER", framed = true },
+		                            -- the lower floor
+		["151"] = { z = Plan.Z_MAIN, lobby = "Core.CoreMain.LiftLobby", ko = "달빛", en = "DALBIT", framed = true },
+		                            -- the main floor, where players spawn
 	},
+	-- framed: the floor's lift doors have architraves (Circulation.lobby's LiftFrame, LIFT_FRAME_W wide and
+	-- LIFT_FRAME_D proud of the lobby wall), so the held strip (HeldStrip) sits on them; elsewhere on the wall
 	MAIN = "151",               -- the main floor's key: every car's home floor at server start
 	LOWER = "150",              -- the lower floor's key
 	STREET = "G",               -- the street floor's key: where the house's parties come in from and leave to by lift
@@ -4942,6 +4949,17 @@ Kit.Lifts = {
 	                            -- while the player is in a car
 	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
 	PromptText = "Call lift",   -- the call panels' ProximityPrompt action
+	HeldAttribute = "DoorHeld", -- a car state's attribute (bool), set while its doors are held: open past the dwell,
+	                            -- held by a party, or reopening for something in the door line
+	HeldTag = "LiftHeldStrip",  -- CollectionService tag on every held strip's member (LiftBuild), with LiftCar and,
+	                            -- at a landing, LiftFloor
+	HeldPulse = 1.2,            -- seconds a held strip's pulse takes, dark to amber and back: an unhurried throb that
+	                            -- reads as a warning, not an alarm
+	HeldStrip = { w = 0.08, t = 0.04 }, -- the amber LED strip round each lift door (landing and car), w wide and t
+	                            -- proud: on a framed floor along the middle of the architrave's face, elsewhere tight
+	                            -- round the opening on the wall's face (the car's front wall inside); jambs from the
+	                            -- floor and the head, a Kit.trimRun. Dark (Finish.LiftHeldOff) until LiftClient pulses
+	                            -- it to LiftHeldLit while its car's HeldAttribute is set
 	GroundN = 0,                -- the street's number for the floor counters: G counts as floor 0 (the user)
 	-- the ride and the doors (the user's round 1: short and seamless)
 	RideNear = 4,               -- seconds between adjacent floors (150 and 151): one storey, a short hum
