@@ -384,8 +384,16 @@ gapBetween(true)
 -- is inset by the knob's radius and rim at both ends, so the knob stays inside the panel at min and max, and at
 -- the top, so the knob sits RowGap under the heading and the touch area reaches below the rail. Dragging snaps
 -- to step within min..max and calls onChange with the new value; the knob is set directly so it follows the
--- pointer.
-local function slider(name: string, min: number, max: number, step: number, value: number, onChange: (number) -> ())
+-- pointer. The value shows as read(value) when read is given. Returns the function that shows a value.
+local function slider(
+	name: string,
+	min: number,
+	max: number,
+	step: number,
+	value: number,
+	onChange: (number) -> (),
+	read: ((number) -> number)?
+): (number) -> ()
 	local box = section()
 	local _, _, valueLabel = row(box, name, "Secondary", "", "Primary")
 
@@ -422,7 +430,7 @@ local function slider(name: string, min: number, max: number, step: number, valu
 		local fraction = (v - min) / (max - min)
 		fill.Size = UDim2.fromScale(fraction, 1)
 		knob.Position = UDim2.fromScale(fraction, 0.5)
-		HudText.text(valueLabel, string.format("%.1f×", v))
+		HudText.text(valueLabel, string.format("%.1f×", if read then read(v) else v))
 	end
 
 	local dragging = false
@@ -453,6 +461,7 @@ local function slider(name: string, min: number, max: number, step: number, valu
 	end)
 
 	show(value)
+	return show
 end
 
 -- State ----------------------------------------------------------------------------------------
@@ -461,6 +470,7 @@ local humanoid: Humanoid? = nil
 local animator: Animator? = nil
 local track_: AnimationTrack? = nil
 local following: DancePlay.Handle? = nil -- the tempo's hold on track_
+local showSpeed: ((number) -> ())? = nil -- the speed slider's value shown again (what it reads follows the move)
 local reported = false -- whether the server has been told of the move playing
 local playing: string? = nil
 local randomOn = false
@@ -499,6 +509,9 @@ local function refresh()
 		edge.close()
 	end
 	rim.Color = (panel.Visible or playing ~= nil) and accent or ledColor
+	if showSpeed then
+		showSpeed(player:GetAttribute(SPEED_ATTRIBUTE))
+	end
 end
 
 local function showPanel(show: boolean)
@@ -607,9 +620,14 @@ end
 
 -- The speed slider (it sets the player's SPEED_ATTRIBUTE, which a playing move follows), then the camera-shake slider
 -- (it sets the local player's ClubShakeScale, which ClubShake reads).
-slider("Speed", cfg("SliderMin"), cfg("SliderMax"), cfg("SliderStep"), player:GetAttribute(SPEED_ATTRIBUTE), function(v)
-	player:SetAttribute(SPEED_ATTRIBUTE, v)
-end)
+-- It reads the beat cycle it picks for the playing move while the club is hyped (DancePlay's reading), re-shown as
+-- the move changes and every CheckInterval.
+showSpeed = slider("Speed", cfg("SliderMin"), cfg("SliderMax"), cfg("SliderStep"), player:GetAttribute(SPEED_ATTRIBUTE),
+	function(v)
+		player:SetAttribute(SPEED_ATTRIBUTE, v)
+	end, function(v)
+		return dance.reading(playing, v)
+	end)
 gapBetween(false)
 slider("Shake", cfg("ShakeSliderMin"), cfg("ShakeSliderMax"), cfg("ShakeSliderStep"),
 	player:GetAttribute("ClubShakeScale") or cfg("ShakeSliderDefault"), function(v)
@@ -745,6 +763,8 @@ task.spawn(function()
 				stopDance()
 			end
 			refresh()
+		elseif here and showSpeed then
+			showSpeed(player:GetAttribute(SPEED_ATTRIBUTE))
 		end
 		task.wait(cfg("CheckInterval"))
 	end

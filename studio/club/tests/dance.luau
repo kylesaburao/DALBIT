@@ -48,28 +48,46 @@ local function near(actual: number, expected: number, what: string)
 end
 
 local now = 0
-local function useTempo(beats, fold)
-	DanceTempo.use({
+local CL = Kit.ClubLife
+-- DanceTempo over beats, a fold and hyped cycles (Kit's shape); MaxRate and the lock's and bounce's values Kit's unless
+-- given in `over`
+local function useTempo(beats, fold, cycles, over: { [string]: any }?)
+	local d = {
 		beats = beats,
 		cues = ClubCues,
 		transport = Transport,
 		fold = fold,
-		locks = Kit.ClubLife.BeatLocks,
-		hard = Kit.Sound.Party[Kit.ClubLife.SoundZone],
-		hardSpeed = Kit.ClubLife.HardSpeed,
+		hard = Kit.Sound.Party[CL.SoundZone],
+		cycles = cycles,
+		maxRate = CL.MaxRate,
+		bar = CL.BarBeats,
+		gain = CL.LockGain,
+		clamp = CL.LockClamp,
+		tolerance = CL.LockTolerance,
+		bounce = { depth = CL.BounceDepth, attack = CL.BounceAttack, decay = CL.BounceDecay },
 		now = function()
 			return now
 		end,
-	})
+	}
+	for k, v in over or {} do
+		d[k] = v
+	end
+	DanceTempo.use(d :: any)
 end
 
 -- ---------------------------------------------------------------- DanceTempo
--- one loop of 2 s holding 4 beats (120 BPM), its hit a quarter second in; an octave fold of the tests' own
-local HIT = { Hit = { period = 2, beats = 4, phase = 0.25 } }
+-- one loop of 2 s holding 4 beats (120 BPM), its hit a quarter second in; Fast, a 1 s loop of 2 beats run in one
+-- track beat while hyped (double time); Hop, an airborne one; an octave fold of the tests' own
+local HIT = {
+	Hit = { period = 2, beats = 4, phase = 0.25, airborne = false },
+	Fast = { period = 1, beats = 2, phase = 0, airborne = false },
+	Hop = { period = 1, beats = 2, phase = 0, airborne = true },
+}
+local CYCLES = { Hit = 4, Fast = 1, Hop = 2 }
 local FOLD = { 0.75, 1.5 }
 
 test("speed: bpm over the base tempo, halved or doubled into the fold; 1 without a tempo or an entry", function()
-	useTempo(HIT, FOLD)
+	useTempo(HIT, FOLD, CYCLES)
 	near(DanceTempo.base("Hit") :: number, 120, "base")
 	near(DanceTempo.speed("Hit", 120), 1, "on tempo")
 	near(DanceTempo.speed("Hit", 150), 1.25, "150 BPM")
@@ -82,8 +100,8 @@ test("speed: bpm over the base tempo, halved or doubled into the fold; 1 without
 end)
 
 test("speed with Kit's fold: every tempo lands in it at a power of two off bpm / base", function()
-	local fold = Kit.ClubLife.TempoFold
-	useTempo(HIT, fold)
+	local fold = CL.TempoFold
+	useTempo(HIT, fold, CYCLES)
 	for bpm = 40, 240, 7 do
 		local s = DanceTempo.speed("Hit", bpm)
 		truthy(s >= fold[1] and s <= fold[2], bpm .. " BPM: " .. s .. " outside the fold")
@@ -92,23 +110,75 @@ test("speed with Kit's fold: every tempo lands in it at a power of two off bpm /
 	end
 end)
 
-test("offset: the hit on the track's beat grid, hand-worked", function()
-	useTempo(HIT, FOLD)
+test("rate: a normal night's speed; hyped, the loop in its cycle's beats, doubled past MaxRate; 1 without a tempo", function()
+	useTempo(HIT, FOLD, CYCLES)
+	near(DanceTempo.rate("Hit", 150, false), 1.25, "a normal night: speed")
+	-- hyped at 150 BPM, a 0.4 s beat: Hit's 2 s loop in 4 beats (1.6 s), 1.25; Fast's 1 s loop in one beat, 2.5
+	near(DanceTempo.rate("Hit", 150, true), 1.25, "hyped, whole beat")
+	near(DanceTempo.rate("Fast", 150, true), 2.5, "hyped, double time")
+	eq(DanceTempo.cycle("Fast", 150, true), 1, "Fast's cycle")
+	near(DanceTempo.rate("Fast", 150, true, 1 / 2), 1.25, "a player's half time")
+	near(DanceTempo.rate("Hit", nil, true), 1, "no tempo")
+	useTempo(HIT, FOLD, CYCLES, { maxRate = 2.4 })
+	eq(DanceTempo.cycle("Fast", 150, true), 2, "past MaxRate the cycle doubles")
+	near(DanceTempo.rate("Fast", 150, true), 1.25, "past MaxRate")
+end)
+
+test("no dance (a name DanceBeats lacks, the lounge's Drink): rate 1, no position, no lock, no bounce, hyped or not", function()
+	useTempo(HIT, FOLD, CYCLES)
+	for _, hyped in { false, true } do
+		near(DanceTempo.rate("Drink", 150, hyped), 1, "rate")
+		truthy(DanceTempo.position("Drink", 150, 10, 1.5, hyped) == nil, "position")
+		truthy(DanceTempo.cycle("Drink", 150, hyped) == nil, "cycle")
+		local t = { TimePosition = 0.3, Speed = 1, set = 0 }
+		function t:AdjustSpeed(v)
+			self.Speed = v
+			self.set += 1
+		end
+		DanceTempo.steer(t, "Drink", 150, 10, 1.5, hyped)
+		near(t.Speed, 1, "steered speed")
+		eq(t.set, 0, "never set: it stays at 1")
+	end
+	near(DanceTempo.dip("Drink", 150, 10, 0), 0, "bounce")
+	near(DanceTempo.scale("Drink", 150, 2), 1, "the slider's multiple")
+end)
+
+test("position on a normal night: the hit on the track's beat grid, hand-worked", function()
+	useTempo(HIT, FOLD, CYCLES)
 	-- 150 BPM: speed 1.25, a track beat 0.4 s. At 10 s with the downbeat at 1.5 s, 8.5 s is 21.25 beats in, a quarter
 	-- beat past one. The loop has run 8.5 * 1.25 = 10.625 authored seconds past its hit: 0.25 + 10.625 = 10.875, mod 2
 	-- = 0.875, which is 1.25 authored beats (of 0.5 s) past the hit: the same quarter beat past one
-	near(DanceTempo.offset("Hit", 150, 10, 1.5), 0.875, "mid-track")
-	near(DanceTempo.offset("Hit", 150, 1.5, 1.5), 0.25, "on the downbeat the hit plays")
+	near(DanceTempo.position("Hit", 150, 10, 1.5, false) :: number, 0.875, "mid-track")
+	near(DanceTempo.position("Hit", 150, 1.5, 1.5, false) :: number, 0.25, "on the downbeat the hit plays")
 	-- before the downbeat: -0.5 * 1.25 + 0.25 = -0.375, mod 2 = 1.625
-	near(DanceTempo.offset("Hit", 150, 1, 1.5), 1.625, "before the downbeat")
+	near(DanceTempo.position("Hit", 150, 1, 1.5, false) :: number, 1.625, "before the downbeat")
 	-- 300 BPM folds to 1.25 too: a 0.2 s beat, 42.5 of them, half a beat past one; 0.875 is 1.25 authored beats past
 	-- the hit, a half time beat (two track beats) a quarter of the way in: half a track beat
-	near(DanceTempo.offset("Hit", 300, 10, 1.5), 0.875, "half time")
-	near(DanceTempo.offset("Nope", 150, 10, 1.5), 0, "no entry")
+	near(DanceTempo.position("Hit", 300, 10, 1.5, false) :: number, 0.875, "half time")
+	truthy(DanceTempo.position("Hit", nil, 10, 1.5, false) == nil, "no tempo")
+end)
+
+test("position hyped: double time, hand-worked", function()
+	useTempo(HIT, FOLD, CYCLES)
+	-- Fast at 150 BPM runs 2.5 authored seconds a second: 8.5 s past the downbeat is 21.25 authored seconds, mod 1 =
+	-- 0.25, a quarter loop, a quarter of its one-beat cycle: the quarter beat past one the track is at
+	near(DanceTempo.position("Fast", 150, 10, 1.5, true) :: number, 0.25, "mid-track")
+	near(DanceTempo.position("Fast", 150, 1.5, 1.5, true) :: number, 0, "on the downbeat")
+end)
+
+test("correct: the error wrapped to half a loop, the nudge LockGain times its share, within LockClamp", function()
+	useTempo(HIT, FOLD, CYCLES, { gain = 1, clamp = 0.1, tolerance = 0.03 })
+	-- a loop of 2, behind by 0.1: rate * (1 + 0.1 / 2)
+	near(DanceTempo.correct(1.0, 1.1, 1.25, 2), 1.25 * 1.05, "behind")
+	near(DanceTempo.correct(1.1, 1.0, 1.25, 2), 1.25 * 0.95, "ahead")
+	-- 1.9 to 0.05 is 0.15 ahead across the wrap, not 1.85 behind
+	near(DanceTempo.correct(1.9, 0.05, 1, 2), 1 * 1.075, "across the wrap")
+	near(DanceTempo.correct(0, 0.8, 1, 2), 1.1, "clamped")
+	near(DanceTempo.correct(1, 1.01, 1, 2), 1, "inside half the tolerance: no nudge")
 end)
 
 test("track: key and seconds from Track, TrackStart and PausedAt", function()
-	useTempo(HIT, FOLD)
+	useTempo(HIT, FOLD, CYCLES)
 	local attrs = {}
 	local player = {
 		GetAttribute = function(_, name)
@@ -131,53 +201,230 @@ test("track: key and seconds from Track, TrackStart and PausedAt", function()
 end)
 
 test("downbeat: the map's first cue, its start with none", function()
-	useTempo(HIT, FOLD)
+	useTempo(HIT, FOLD, CYCLES)
 	near(DanceTempo.downbeat("5.5 break, 2.25 drop, 9 burst"), 2.25, "first cue")
 	near(DanceTempo.downbeat(""), 0, "empty map")
 	near(DanceTempo.downbeat(nil), 0, "no map")
 end)
 
-test("snap: the nearest beat lock, the larger on a tie; lock is speed times it", function()
-	useTempo(HIT, FOLD)
-	local L = Kit.ClubLife.BeatLocks
-	near(DanceTempo.snap(1.4), 3 / 2, "1.4")
-	near(DanceTempo.snap(1.2), 1, "1.2, nearer 1 than 3/2")
-	near(DanceTempo.snap(1.25), 3 / 2, "1.25, the tie, the larger")
-	near(DanceTempo.snap(1), 1, "1")
-	near(DanceTempo.snap(1.8), 2, "1.8")
-	for i = 1, #L - 1 do
-		near(DanceTempo.snap((L[i] + L[i + 1]) / 2), L[i + 1], "the tie between " .. L[i] .. " and " .. L[i + 1])
+test("hyped: the event on or a hard track", function()
+	useTempo(HIT, FOLD, CYCLES)
+	local hard, club = Kit.Sound.Party[CL.SoundZone][1], Kit.Sound.Playlists[CL.SoundZone][1]
+	truthy(not DanceTempo.hyped(false, club), "a normal night, a club track")
+	truthy(DanceTempo.hyped(false, hard), "a normal night, a hard track")
+	truthy(DanceTempo.hyped(true, club), "the event, a club track")
+	truthy(not DanceTempo.hyped(false, nil), "no track")
+	truthy(DanceTempo.hyped(true, nil), "no track, the event on")
+	truthy(not DanceTempo.hyped(false, "NoSuchTrack"), "an unknown track")
+end)
+
+-- ---------------------------------------------------------------- the rule against Kit and DanceBeats
+local CLOSE_BEAT = 1e-6 -- a cycle this close to a whole number of beats is whole (float rounding through the rate)
+local function whole(x: number): boolean
+	return math.abs(x - math.round(x)) < CLOSE_BEAT
+end
+local function beatsOf(name, bpm, hyped, scale)
+	return DanceBeats[name].period / DanceTempo.rate(name, bpm, hyped, scale) * bpm / 60
+end
+
+test("HardCycle: every DanceBeats animation has one, its beats or half of them, whole beats, whole bars from a bar up", function()
+	local n = 0
+	for name, b in DanceBeats do
+		n += 1
+		local c = CL.HardCycle[name]
+		truthy(c, name .. ": no HardCycle")
+		truthy(c == b.beats or c == b.beats / 2, name .. ": " .. tostring(c) .. " is neither its beats nor half")
+		truthy(c % 1 == 0, name .. ": not whole beats")
+		truthy(c < CL.BarBeats or c % CL.BarBeats == 0, name .. ": not whole bars")
+		truthy(CL.Anim[name], name .. ": no Kit.ClubLife.Anim id")
 	end
-	for _, bpm in { 120, 150, 300 } do
-		near(DanceTempo.lock("Hit", bpm, 1), DanceTempo.speed("Hit", bpm), bpm .. " BPM, target 1")
-		near(DanceTempo.lock("Hit", bpm, 1.4), DanceTempo.speed("Hit", bpm) * 1.5, bpm .. " BPM, target 1.4")
+	for name in CL.HardCycle do
+		truthy(DanceBeats[name], "HardCycle." .. name .. ": not in DanceBeats")
+	end
+	for name in CL.Anim do
+		truthy(DanceBeats[name], "Anim." .. name .. ": not in DanceBeats")
+	end
+	truthy(n > 0, "DanceBeats is empty")
+end)
+
+test("the lock is stable: LockGain * MaxRate * LockTick under the shortest loop", function()
+	local shortest = math.huge
+	for _, b in DanceBeats do
+		shortest = math.min(shortest, b.period)
+	end
+	truthy(CL.LockGain * CL.MaxRate * CL.LockTick < shortest, "the lock would overshoot")
+end)
+
+test("every cycle ends on a beat: hyped whole beats (whole bars from a bar up), a normal night's too, at every track's BPM", function()
+	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
+	for key, bpm in CL.Tempo do
+		for name in DanceBeats do
+			for _, hyped in { true, false } do
+				local c = beatsOf(name, bpm, hyped)
+				local what = name .. " at " .. key .. (if hyped then " hyped" else "")
+				truthy(whole(c), what .. ": " .. c .. " beats")
+				truthy(c < CL.BarBeats + 0.5 or whole(c / CL.BarBeats), what .. ": " .. c .. " beats, not whole bars")
+				near(c, DanceTempo.cycle(name, bpm, hyped) :: number, what .. ": cycle")
+			end
+		end
 	end
 end)
 
-test("hype: HardSpeed in the event or on a hard track, else 1; locked, it snaps to 3/2", function()
-	useTempo(HIT, FOLD)
-	local hard, club = Kit.Sound.Party[Kit.ClubLife.SoundZone][1], Kit.Sound.Playlists[Kit.ClubLife.SoundZone][1]
-	local H = Kit.ClubLife.HardSpeed
-	near(DanceTempo.hype(false, club), 1, "a normal night, a club track")
-	near(DanceTempo.hype(false, hard), H, "a normal night, a hard track")
-	near(DanceTempo.hype(true, club), H, "the event, a club track")
-	near(DanceTempo.hype(true, hard), H, "the event, a hard track")
-	near(DanceTempo.hype(false, nil), 1, "no track")
-	near(DanceTempo.hype(true, nil), H, "no track, the event on")
-	near(DanceTempo.hype(false, "NoSuchTrack"), 1, "an unknown track")
-	near(DanceTempo.snap(H), 3 / 2, "HardSpeed's lock")
-	near(DanceTempo.lock("Hit", 150, DanceTempo.hype(false, hard)), DanceTempo.speed("Hit", 150) * 3 / 2, "a hard track's lock")
+test("long moves start on a bar's downbeat, every move on a beat, counted from the cue map's first cue", function()
+	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
+	for key, bpm in CL.Tempo do
+		local downbeat = DanceTempo.downbeat(CL.Cues[key])
+		for name, b in DanceBeats do
+			for _, hyped in { true, false } do
+				local rate = DanceTempo.rate(name, bpm, hyped)
+				local c = DanceTempo.cycle(name, bpm, hyped) :: number
+				for n = 0, 6 do
+					-- the nth loop's beat 0 after the downbeat: where position comes back to phase
+					local t = downbeat + n * b.period / rate
+					local off = (DanceTempo.position(name, bpm, t, downbeat, hyped) :: number) - b.phase
+					near((off + b.period / 2) % b.period - b.period / 2, 0, name .. " loop " .. n .. " at its hit")
+					local beat = (t - downbeat) * bpm / 60
+					truthy(whole(beat), name .. " at " .. key .. ": loop " .. n .. " starts off the beat")
+					if c >= CL.BarBeats then
+						truthy(whole(beat / CL.BarBeats), name .. " at " .. key .. ": loop " .. n .. " off a bar's downbeat")
+					end
+				end
+			end
+		end
+	end
 end)
 
-test("offset at a lock's speed: beat 0 on the downbeat, a speed given overrides the tempo's", function()
-	useTempo(HIT, FOLD)
-	-- 150 BPM at 1.5x: 1.875 authored seconds a track second; 2 s past the downbeat, 3.75 + 0.25 = 4, mod 2 = 0
-	near(DanceTempo.offset("Hit", 150, 1.5, 1.5, 1.875), 0.25, "on the downbeat the hit plays")
-	near(DanceTempo.offset("Hit", 150, 3.5, 1.5, 1.875), 0, "two seconds on")
+-- the double-time moves: a cycle of half their beats
+local DOUBLE = {}
+for name, b in DanceBeats do
+	if CL.HardCycle[name] == b.beats / 2 then
+		DOUBLE[name] = true
+	end
+end
+
+test("rates: slow moves never past their whole-beat rate, none past MaxRate, every double-time move double on every track", function()
+	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
+	truthy(not DOUBLE.BerlinSway and not DOUBLE.Liquid, "BerlinSway or Liquid in double time")
+	for key, bpm in CL.Tempo do
+		for name, b in DanceBeats do
+			local r = DanceTempo.rate(name, bpm, true)
+			local wholeBeat = b.period / (b.beats * 60 / bpm)
+			truthy(r <= CL.MaxRate, name .. " at " .. key .. ": " .. r .. " past MaxRate")
+			if DOUBLE[name] then
+				near(r, 2 * wholeBeat, name .. " at " .. key .. ": double time")
+			else
+				near(r, wholeBeat, name .. " at " .. key .. ": its whole-beat rate")
+			end
+		end
+	end
+end)
+
+test("club tracks on a normal night are unchanged: the track's tempo, folded, from the old offset", function()
+	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
+	for _, key in Kit.Sound.Playlists[CL.SoundZone] do
+		local bpm = CL.Tempo[key]
+		local downbeat = DanceTempo.downbeat(CL.Cues[key])
+		for name, b in DanceBeats do
+			local s = bpm / (60 * b.beats / b.period)
+			while s > CL.TempoFold[2] do
+				s /= 2
+			end
+			while s < CL.TempoFold[1] do
+				s *= 2
+			end
+			near(DanceTempo.rate(name, bpm, false), s, name .. " at " .. key)
+			for _, t in { 0, 17.3, 95.25 } do
+				near(DanceTempo.position(name, bpm, t, downbeat, false) :: number, ((t - downbeat) * s + b.phase) % b.period,
+					name .. " at " .. key .. ", " .. t .. " s")
+			end
+		end
+	end
+end)
+
+test("the lock: 10 simulated minutes at each track's BPM, every loop's error under LockTolerance once settled", function()
+	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
+	local MINUTES = 10
+	local SETTLE = 20 -- seconds a start a quarter loop off takes to pull in at LockClamp, with room
+	local DRIFT = 0.005 -- the track's own playback off its set speed by half a percent (frame stepping, replication)
+	local JITTER = 1 / 60 -- a lock tick late by up to a frame
+	math.randomseed(7)
+	local worst = 0
+	for key, bpm in CL.Tempo do
+		local downbeat = DanceTempo.downbeat(CL.Cues[key])
+		for name, b in DanceBeats do
+			local t = 30
+			local rate = DanceTempo.rate(name, bpm, true)
+			local track = { Speed = rate, Looped = true }
+			track.TimePosition = ((DanceTempo.position(name, bpm, t, downbeat, true) :: number) + b.period / 4) % b.period
+			function track:AdjustSpeed(v)
+				self.Speed = v
+			end
+			local stop = t + MINUTES * 60
+			while t < stop do
+				local dt = CL.LockTick + math.random() * JITTER
+				t += dt
+				track.TimePosition = (track.TimePosition + dt * track.Speed * (1 + DRIFT)) % b.period
+				DanceTempo.steer(track, name, bpm, t, downbeat, true)
+				if t > 30 + SETTLE then
+					local target = DanceTempo.position(name, bpm, t, downbeat, true) :: number
+					local err = math.abs((target - track.TimePosition + b.period / 2) % b.period - b.period / 2) / rate
+					worst = math.max(worst, err)
+					truthy(err < CL.LockTolerance,
+						string.format("%s at %s: %.4f s off at %.1f s", name, key, err, t))
+				end
+			end
+		end
+	end
+	print(string.format("      the lock's worst settled error: %.4f s (LockTolerance %.3f)", worst, CL.LockTolerance))
+end)
+
+test("the slider's beat cycles: its middle is the HardCycle, half and double time where whole and within MaxRate", function()
+	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
+	local hardstyle = CL.Tempo.EclipseHardstyle
+	-- a slow move: half time, its cycle and double time (4 beats in 2: within MaxRate)
+	local s = DanceTempo.scales("Liquid", hardstyle)
+	eq(table.concat(s, ","), "0.5,1,2", "Liquid's multiples")
+	eq(DanceTempo.scale("Liquid", hardstyle, 1), 1, "the middle")
+	eq(DanceTempo.scale("Liquid", hardstyle, CL.Client.SliderMin), 0.5, "the bottom")
+	eq(DanceTempo.scale("Liquid", hardstyle, CL.Client.SliderMax), 2, "the top")
+	eq(DanceTempo.scale("Liquid", hardstyle, 0.8), 1, "0.8 snaps to the cycle")
+	eq(DanceTempo.scale("Liquid", hardstyle, 1.5), 2, "1.5 snaps to double")
+	eq(DanceTempo.scale("Liquid", hardstyle, math.sqrt(2)), 2, "the tie between 1 and 2, the larger")
+	-- a double-time move: double again would be a half-beat cycle past MaxRate, so its top is its cycle
+	eq(table.concat(DanceTempo.scales("Hakken", hardstyle), ","), "0.5,1", "Hakken's multiples")
+	eq(DanceTempo.scale("Hakken", hardstyle, CL.Client.SliderMax), 1, "Hakken's top")
+	for key, bpm in CL.Tempo do
+		for name in DanceBeats do
+			for _, m in DanceTempo.scales(name, bpm) do
+				truthy(DanceTempo.rate(name, bpm, true, m) <= CL.MaxRate, name .. " x" .. m .. " at " .. key)
+				truthy(whole(beatsOf(name, bpm, true, m)), name .. " x" .. m .. " at " .. key .. ": not whole beats")
+			end
+		end
+	end
+end)
+
+test("the bounce: deepest on the beat, easing in before and out after, zero for an airborne move", function()
+	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
+	local bpm, downbeat = 150, 1.5
+	local beat = 60 / bpm
+	near(DanceTempo.dip("Hakken", bpm, downbeat + 3 * beat, downbeat), CL.BounceDepth, "on the beat")
+	local STEPS = 200
+	for i = 0, STEPS - 1 do
+		local t = downbeat + 3 * beat + i / STEPS * beat
+		local d = DanceTempo.dip("Hakken", bpm, t, downbeat)
+		truthy(d >= 0 and d <= CL.BounceDepth + CLOSE, "the dip at " .. i .. " is outside 0..BounceDepth")
+		if i > 0 and i / STEPS < 1 - CL.BounceAttack then
+			truthy(d < DanceTempo.dip("Hakken", bpm, t - beat / STEPS, downbeat), "not easing out at " .. i)
+		end
+		near(DanceTempo.dip("Jump", bpm, t, downbeat), 0, "Jump (airborne)")
+		near(DanceTempo.dip("Jumpstyle", bpm, t, downbeat), 0, "Jumpstyle (airborne)")
+	end
+	truthy(DanceTempo.dip("Hakken", bpm, downbeat + 3 * beat - CL.BounceAttack * beat / 2, downbeat) > 0, "no ease in")
+	near(DanceTempo.dip("Hakken", bpm, downbeat + (3 + (1 - CL.BounceAttack)) * beat, downbeat), 0,
+		"rests where the ease in starts")
 end)
 
 -- ---------------------------------------------------------------- the controller
-local CL = Kit.ClubLife
 local HARD_KEY, CLUB_KEY = Kit.Sound.Party.Eclipse[1], Kit.Sound.Playlists.Eclipse[1]
 local BPM = { [HARD_KEY] = 150, [CLUB_KEY] = 125 }
 
@@ -198,7 +445,7 @@ local function world()
 	local C = table.clone(CL)
 	C.Tempo = BPM
 	local w = { key = CLUB_KEY, seconds = 30, event = false, now = 0, sticksOn = 0 }
-	useTempo(DanceBeats, CL.TempoFold)
+	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
 	w.crowd = ClubDance.new({
 		C = C,
 		hard = Kit.Sound.Party.Eclipse,
@@ -344,7 +591,7 @@ test("clubbers draw more hard moves on a club track, at ClubberHard times the we
 	within(clubber, expected, "clubber")
 end)
 
-test("every move plays at DanceTempo's speed and offset for the track (a club track on a normal night)", function()
+test("every move plays at DanceTempo's rate and position for the track (a club track on a normal night)", function()
 	local w = world()
 	w.key, w.seconds = CLUB_KEY, 47.3
 	local n = npc(0)
@@ -352,15 +599,15 @@ test("every move plays at DanceTempo's speed and offset for the track (a club tr
 		w.crowd:play(n)
 		local name, t = n.club.name, n.action
 		near(t.speed, DanceTempo.speed(name, BPM[CLUB_KEY]), name .. " speed")
-		near(t.TimePosition, DanceTempo.offset(name, BPM[CLUB_KEY], w.seconds, DanceTempo.downbeat(CL.Cues[CLUB_KEY])),
-			name .. " offset")
+		near(t.TimePosition, DanceTempo.position(name, BPM[CLUB_KEY], w.seconds, DanceTempo.downbeat(CL.Cues[CLUB_KEY]),
+			false) :: number, name .. " position")
 	end
 end)
 
-test("every dancer plays at the hype's lock: x3/2 on a hard track or in the event, a DJ the same, never twice", function()
+test("every dancer plays at the hyped rate on a hard track or in the event, a DJ the same, from the beat", function()
 	local w = world()
 	local dj, dancer = npc(0, { role = "Hype" }), npc(0)
-	for _, case in { { HARD_KEY, false, 3 / 2 }, { CLUB_KEY, false, 1 }, { CLUB_KEY, true, 3 / 2 } } do
+	for _, case in { { HARD_KEY, false, true }, { CLUB_KEY, false, false }, { CLUB_KEY, true, true } } do
 		w.key, w.seconds, w.event = case[1], 47.3, case[2]
 		local bpm, downbeat = BPM[w.key], DanceTempo.downbeat(CL.Cues[w.key])
 		local what = w.key .. (if w.event then " in the event" else "")
@@ -368,12 +615,36 @@ test("every dancer plays at the hype's lock: x3/2 on a hard track or in the even
 			for _, d in { dj, dancer } do
 				w.crowd:play(d)
 				local name, t = d.club.name, d.action
-				local speed = DanceTempo.speed(name, bpm) * case[3]
-				near(t.speed, speed, name .. (if d.role then " DJ" else " crowd") .. " speed on " .. what)
-				near(t.TimePosition, DanceTempo.offset(name, bpm, w.seconds, downbeat, speed), name .. " offset on " .. what)
+				near(t.speed, DanceTempo.rate(name, bpm, case[3]), name .. (if d.role then " DJ" else " crowd") .. " speed on " .. what)
+				near(t.TimePosition, DanceTempo.position(name, bpm, w.seconds, downbeat, case[3]) :: number,
+					name .. " position on " .. what)
 			end
 		end
 	end
+end)
+
+test("lock: a hyped dancer off the beat is nudged back, a normal night's is set to its rate, an event change takes", function()
+	local w = world()
+	w.key, w.seconds = HARD_KEY, 47.3
+	local d = npc(0)
+	w.crowd:play(d)
+	local name, t = d.club.name, d.action
+	local bpm, downbeat = BPM[w.key], DanceTempo.downbeat(CL.Cues[w.key])
+	local rate = DanceTempo.rate(name, bpm, true)
+	local period = DanceBeats[name].period
+	t.TimePosition = ((DanceTempo.position(name, bpm, w.seconds, downbeat, true) :: number) - period / 8) % period
+	w.crowd:lock()
+	truthy(t.speed > rate, name .. ": behind the beat but not sped up")
+	t.TimePosition = ((DanceTempo.position(name, bpm, w.seconds, downbeat, true) :: number) + period / 8) % period
+	w.crowd:lock()
+	truthy(t.speed < rate, name .. ": ahead of the beat but not slowed")
+	w.key = CLUB_KEY
+	w.crowd:lock()
+	near(t.speed, DanceTempo.rate(name, BPM[CLUB_KEY], false), "a club track on a normal night: its rate, no nudge")
+	w.event = true
+	w.crowd:lock()
+	local hyped = DanceTempo.rate(name, BPM[CLUB_KEY], true)
+	truthy(math.abs(t.speed / hyped - 1) <= CL.LockClamp + CLOSE, "the event's rate, within the lock's nudge")
 end)
 
 -- n dancers PairGap apart on a line, each dancing (clubbers where given), not hype DJs

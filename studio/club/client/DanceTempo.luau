@@ -1,57 +1,71 @@
--- The dances' tempo (brief 18 item 16): every dance plays at the playing ECLIPSE track's tempo, its beat 0 on the
--- track's beat grid. Shared by the server's crowd (ClubDance) and each client's own dancing (the player's moves).
---   DanceTempo.base(name)                       -- the animation's authored tempo in BPM (60 * beats / period, from
---                                               -- DanceBeats), or nil when DanceBeats has no entry for it
---   DanceTempo.speed(name, bpm)                 -- the playback speed that puts it at bpm: bpm / base, halved or
---                                               -- doubled until it lies in Kit.ClubLife.TempoFold {min, max}, so a
---                                               -- move plays at half or double time rather than far off its authored
---                                               -- rate; 1 when bpm or base is nil
---   DanceTempo.track(player)                    -- the playing track's key (the AudioPlayer's Track) and its seconds
---                                               -- (Transport.at: from TrackStart on the server clock, or PausedAt);
---                                               -- nil with no track, the key alone with no start
---   DanceTempo.offset(name, bpm, seconds, downbeat, speed?) -- the TimePosition (authored seconds of the loop) to set
---                                               -- at `seconds` into the track so that the loop's beat 0 (its phase)
---                                               -- falls on the track's beats, counted from downbeat, playing at speed
---                                               -- (speed(name, bpm) when nil; a lock's when given); 0 for a name
---                                               -- DanceBeats lacks
---   DanceTempo.downbeat(cueMap)                 -- the map's first cue time (ClubCues.parse; cues land on
---                                               -- downbeats), 0 (the track's start) for an empty map
---   DanceTempo.snap(multiplier)                 -- the nearest of Kit.ClubLife.BeatLocks (the larger on a tie): a
---                                               -- speed rule's multiple that keeps a move's beats on the track's
---   DanceTempo.lock(name, bpm, target)          -- speed(name, bpm) * snap(target): the tempo-synced speed times the
---                                               -- beat-locked multiple nearest target
---   DanceTempo.hyped(eventOn, key)              -- whether the club is at its hype: the event on, or track key in the
---                                               -- club's hard set (the speed's rule and the drop lift's, ClubDance)
---   DanceTempo.hype(eventOn, key)               -- the speed target every dancer plays at (brief 18 item 28):
---                                               -- Kit.ClubLife.HardSpeed while hyped, else 1; lock(name, bpm, hype(...)) is a dance's speed
---                                               -- (the crowd's, the DJs' and the players' in ECLIPSE, a player's slider
---                                               -- times it)
---   DanceTempo.use(deps)                        -- offline only (the tests): { beats = DanceBeats, cues = ClubCues,
---                                               -- transport = Transport, fold = { min, max }, locks = BeatLocks,
---                                               -- hard = the hard set's keys, hardSpeed = HardSpeed,
---                                               -- now = () -> server time }
--- At speed s the loop's beats run at base * s BPM, which is bpm times a power of two, so each of its beats lands on a
--- beat of the track (half or double time included) once its phase is on one.
+-- The dances' tempo (brief 18 items 16 and 33): every dance plays at the playing ECLIPSE track's tempo, its beat 0 on
+-- the track's beat grid. On a normal night's club track a move plays at the track's tempo (speed); while hyped (a hard
+-- track, or the event) its loop runs in a whole number of the track's beats, Kit.ClubLife.HardCycle's, phase-locked so
+-- every repeat lands on the beat. Shared by the server's crowd (ClubDance) and DJs (ClubLife) and each client's own
+-- dancing (DancePlay) and bounce (DanceBounce). A name DanceBeats lacks (the lounge's Drink and Toast) is no dance:
+-- rate 1, no position, no lock, no bounce.
+--   DanceTempo.base(name)          -- the animation's authored tempo in BPM (60 * beats / period, from DanceBeats), or
+--                                  -- nil for no dance
+--   DanceTempo.speed(name, bpm)    -- a normal night's speed: bpm / base, halved or doubled until it lies in
+--                                  -- Kit.ClubLife.TempoFold {min, max}; 1 when bpm or base is nil
+--   DanceTempo.cycle(name, bpm, hyped) -- the track beats one loop lasts: while hyped, HardCycle[name], doubled while
+--                                  -- its rate would pass Kit.ClubLife.MaxRate; else the loop's beats at speed's power
+--                                  -- of two; nil for no dance or no bpm
+--   DanceTempo.rate(name, bpm, hyped, scale?) -- the playback speed: speed(name, bpm) on a normal night; while hyped,
+--                                  -- period / (cycle * 60 / bpm); times scale (a player's beat-cycle multiple,
+--                                  -- DanceTempo.scale; 1 when nil); 1 for no dance or no bpm
+--   DanceTempo.scales(name, bpm)   -- the hyped beat-cycle multiples a player's slider picks from, ascending: half
+--                                  -- time, the cycle and double time (STEPS), each kept when its cycle is whole beats
+--                                  -- (whole bars from BarBeats up) and its rate within MaxRate; { 1 } for no dance
+--   DanceTempo.scale(name, bpm, slider) -- the multiple of scales nearest the slider's value (by ratio, the larger on a
+--                                  -- tie), so the slider's middle (1) is the HardCycle
+--   DanceTempo.position(name, bpm, seconds, downbeat, hyped, scale?) -- the TimePosition (authored seconds of the loop)
+--                                  -- at `seconds` into the track: beat 0 (phase) on the grid counted from downbeat,
+--                                  -- at rate(...), so each loop starts on a beat (a bar's downbeat for a cycle of
+--                                  -- BarBeats or more); nil for no dance or no bpm
+--   DanceTempo.correct(current, target, rate, length) -- the phase lock's speed: rate * (1 + LockGain * error /
+--                                  -- length), the error target - current wrapped to half a loop of `length` authored
+--                                  -- seconds, the nudge within LockClamp; rate alone inside half LockTolerance
+--   DanceTempo.steer(track, name, bpm, seconds, downbeat, hyped, scale?) -- sets a playing loop's speed: while hyped
+--                                  -- and the track's time is known, correct() toward position(); else rate(); set only
+--                                  -- when it changes. A one-shot (Looped false) is never corrected: it plays at rate
+--   DanceTempo.dip(name, bpm, seconds, downbeat) -- the bounce: studs a dancer's root dips at `seconds`, BounceDepth on
+--                                  -- each beat of the grid, eased in over BounceAttack of the beat before and out
+--                                  -- over the beat after at BounceDecay; 0 for an airborne move, no dance or no bpm
+--   DanceTempo.track(player)       -- the playing track's key (the AudioPlayer's Track) and its seconds (Transport.at:
+--                                  -- from TrackStart on the server clock, or PausedAt); nil with no track, the key
+--                                  -- alone with no start
+--   DanceTempo.downbeat(cueMap)    -- the map's first cue time (ClubCues.parse; cues land on downbeats), 0 (the
+--                                  -- track's start) for an empty map
+--   DanceTempo.hyped(eventOn, key) -- whether the club is at its hype: the event on, or track key in the club's hard
+--                                  -- set (the rate's rule, the lock's, the bounce's and the drop lift's)
+--   DanceTempo.use(deps)           -- offline only (the tests): Deps below, from Kit.ClubLife and DanceBeats
 -- In the place its values come from the modules beside it (DanceBeats, ClubCues), ReplicatedStorage.DalbitSound's
--- Transport and ReplicatedStorage.ClubLife's TempoFoldMin and TempoFoldMax (Kit.ClubLife.TempoFold), BeatLocks
--- (Kit.ClubLife.BeatLocks, comma-joined), HardTracks (comma-joined) and HardSpeed, published by ClubLife, read on first
--- use.
+-- Transport and ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client, published by ClubLife, read on first
+-- use): TempoFoldMin, TempoFoldMax, HardTracks, HardCycle (name=beats, comma-joined), MaxRate, BarBeats, LockGain,
+-- LockClamp, LockTolerance, BounceDepth, BounceAttack and BounceDecay.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceTempo. Mirror of studio/club/client/DanceTempo.luau in the project
 -- folder.
 local DanceTempo = {}
 
 local SECONDS_A_MINUTE = 60 -- a BPM's minute
-local TIE = 1e-9 -- two beat locks this close in distance from a multiplier are a tie (float rounding)
+local STEPS = { 1 / 2, 1, 2 } -- a player's beat-cycle multiples: half time, the cycle, double time
+local TIE = 1e-9 -- two multiples this close in distance from a slider value are a tie (float rounding)
 
-export type Beats = { [string]: { period: number, beats: number, phase: number } }
+export type Beat = { period: number, beats: number, phase: number, airborne: boolean }
 export type Deps = {
-	beats: Beats,
+	beats: { [string]: Beat },
 	cues: { parse: (string?) -> ({ { t: number, kind: string } }, { string }) },
 	transport: { at: (number, number?, number) -> number },
 	fold: { number },
-	locks: { number },
 	hard: { string },
-	hardSpeed: number,
+	cycles: { [string]: number },
+	maxRate: number,
+	bar: number,
+	gain: number,
+	clamp: number,
+	tolerance: number,
+	bounce: { depth: number, attack: number, decay: number },
 	now: () -> number,
 }
 
@@ -61,10 +75,11 @@ function DanceTempo.use(d: Deps)
 	deps = d
 end
 
-local function locks(joined: string): { number }
+local function cyclesOf(joined: string): { [string]: number }
 	local out = {}
-	for _, m in string.split(joined, ",") do
-		table.insert(out, tonumber(m) :: number)
+	for _, pair in string.split(joined, ",") do
+		local parts = string.split(pair, "=")
+		out[parts[1]] = tonumber(parts[2]) :: number
 	end
 	return out
 end
@@ -73,14 +88,22 @@ local function get(): Deps
 	if not deps then
 		local ReplicatedStorage = game:GetService("ReplicatedStorage")
 		local life = ReplicatedStorage:WaitForChild("ClubLife")
+		local function a(name: string): any
+			return life:GetAttribute(name)
+		end
 		deps = {
 			beats = require(script.Parent:WaitForChild("DanceBeats")),
 			cues = require(script.Parent:WaitForChild("ClubCues")),
 			transport = require(ReplicatedStorage:WaitForChild("DalbitSound"):WaitForChild("Transport")),
-			fold = { life:GetAttribute("TempoFoldMin"), life:GetAttribute("TempoFoldMax") },
-			locks = locks(life:GetAttribute("BeatLocks")),
-			hard = string.split(life:GetAttribute("HardTracks") or "", ","),
-			hardSpeed = life:GetAttribute("HardSpeed"),
+			fold = { a("TempoFoldMin"), a("TempoFoldMax") },
+			hard = string.split(a("HardTracks") or "", ","),
+			cycles = cyclesOf(a("HardCycle") or ""),
+			maxRate = a("MaxRate"),
+			bar = a("BarBeats"),
+			gain = a("LockGain"),
+			clamp = a("LockClamp"),
+			tolerance = a("LockTolerance"),
+			bounce = { depth = a("BounceDepth"), attack = a("BounceAttack"), decay = a("BounceDecay") },
 			now = function()
 				return workspace:GetServerTimeNow()
 			end,
@@ -110,6 +133,129 @@ function DanceTempo.speed(name: string, bpm: number?): number
 	return s
 end
 
+-- the playback speed that runs a loop of b in `cycle` track beats at bpm
+local function cycleRate(b: Beat, bpm: number, cycle: number): number
+	return b.period / (cycle * SECONDS_A_MINUTE / bpm)
+end
+
+function DanceTempo.cycle(name: string, bpm: number?, hyped: boolean): number?
+	local d = get()
+	local b = d.beats[name]
+	if not (b and bpm) then
+		return nil
+	end
+	if not hyped then
+		return b.period * bpm / (SECONDS_A_MINUTE * DanceTempo.speed(name, bpm))
+	end
+	local cycle = d.cycles[name] or b.beats
+	while cycleRate(b, bpm, cycle) > d.maxRate do
+		cycle *= 2
+	end
+	return cycle
+end
+
+function DanceTempo.rate(name: string, bpm: number?, hyped: boolean, scale: number?): number
+	local b = get().beats[name]
+	if not (b and bpm) then
+		return 1
+	end
+	if not hyped then
+		return DanceTempo.speed(name, bpm) * (scale or 1)
+	end
+	return cycleRate(b, bpm, DanceTempo.cycle(name, bpm, true) :: number) * (scale or 1)
+end
+
+function DanceTempo.scales(name: string, bpm: number?): { number }
+	local d = get()
+	local cycle = DanceTempo.cycle(name, bpm, true)
+	if not cycle then
+		return { 1 }
+	end
+	local out = {}
+	for _, s in STEPS do
+		local c = cycle / s
+		local whole = c % 1 == 0 and (c < d.bar or c % d.bar == 0)
+		if whole and DanceTempo.rate(name, bpm, true, s) <= d.maxRate then
+			table.insert(out, s)
+		end
+	end
+	return out
+end
+
+function DanceTempo.scale(name: string, bpm: number?, slider: number): number
+	local best, gap = 1, math.huge
+	for _, s in DanceTempo.scales(name, bpm) do
+		local g = math.abs(math.log(slider / s))
+		if g < gap - TIE or (g <= gap + TIE and s > best) then
+			best, gap = s, g
+		end
+	end
+	return best
+end
+
+function DanceTempo.position(
+	name: string,
+	bpm: number?,
+	seconds: number,
+	downbeat: number,
+	hyped: boolean,
+	scale: number?
+): number?
+	local b = get().beats[name]
+	if not (b and bpm) then
+		return nil
+	end
+	return ((seconds - downbeat) * DanceTempo.rate(name, bpm, hyped, scale) + b.phase) % b.period
+end
+
+function DanceTempo.correct(current: number, target: number, rate: number, length: number): number
+	local d = get()
+	local err = (target - current + length / 2) % length - length / 2
+	if math.abs(err) / rate <= d.tolerance / 2 then
+		return rate
+	end
+	return rate * (1 + math.clamp(d.gain * err / length, -d.clamp, d.clamp))
+end
+
+function DanceTempo.steer(
+	track: any,
+	name: string,
+	bpm: number?,
+	seconds: number?,
+	downbeat: number,
+	hyped: boolean,
+	scale: number?
+)
+	local rate = DanceTempo.rate(name, bpm, hyped, scale)
+	local b = get().beats[name]
+	if hyped and b and seconds and track.Looped ~= false then
+		local target = DanceTempo.position(name, bpm, seconds, downbeat, true, scale)
+		if target then
+			rate = DanceTempo.correct(track.TimePosition, target, rate, b.period)
+		end
+	end
+	if track.Speed ~= rate then
+		track:AdjustSpeed(rate)
+	end
+end
+
+function DanceTempo.dip(name: string, bpm: number?, seconds: number, downbeat: number): number
+	local d = get()
+	local b = d.beats[name]
+	if not (b and bpm) or b.airborne then
+		return 0
+	end
+	local x = ((seconds - downbeat) * bpm / SECONDS_A_MINUTE) % 1 -- the share of a beat since the last one
+	local bounce = d.bounce
+	local rise = 1 - bounce.attack -- where the ease in toward the next beat starts
+	if x >= rise then
+		local u = (x - rise) / bounce.attack
+		return bounce.depth * u * u * (3 - 2 * u)
+	end
+	local floor = math.exp(-bounce.decay * rise)
+	return bounce.depth * (math.exp(-bounce.decay * x) - floor) / (1 - floor)
+end
+
 function DanceTempo.track(player: Instance): (string?, number?)
 	local key = player:GetAttribute("Track")
 	if type(key) ~= "string" then
@@ -126,40 +272,13 @@ function DanceTempo.track(player: Instance): (string?, number?)
 	return key, d.transport.at(if type(start) == "number" then start else 0, paused, d.now())
 end
 
-function DanceTempo.offset(name: string, bpm: number?, seconds: number, downbeat: number, speed: number?): number
-	local b = get().beats[name]
-	if not b then
-		return 0
-	end
-	return ((seconds - downbeat) * (speed or DanceTempo.speed(name, bpm)) + b.phase) % b.period
-end
-
 function DanceTempo.downbeat(cueMap: string?): number
 	local cues = get().cues.parse(cueMap)
 	return if cues[1] then cues[1].t else 0
 end
 
-function DanceTempo.snap(multiplier: number): number
-	local best, gap = nil, math.huge
-	for _, m in get().locks do
-		local d = math.abs(m - multiplier)
-		if d < gap - TIE or (d <= gap + TIE and best and m > best) then
-			best, gap = m, d
-		end
-	end
-	return best or 1 -- no locks: the multiplier leaves the speed as it is
-end
-
-function DanceTempo.lock(name: string, bpm: number?, target: number): number
-	return DanceTempo.speed(name, bpm) * DanceTempo.snap(target)
-end
-
 function DanceTempo.hyped(eventOn: boolean, key: string?): boolean
 	return eventOn or (key ~= nil and table.find(get().hard, key) ~= nil)
-end
-
-function DanceTempo.hype(eventOn: boolean, key: string?): number
-	return if DanceTempo.hyped(eventOn, key) then get().hardSpeed else 1
 end
 
 return DanceTempo

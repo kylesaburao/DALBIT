@@ -11,6 +11,8 @@
 --     crowd:play(npc)         -- npc's next move, drawn and played on the beat (ClubLife's danceTrack)
 --     crowd:cue(cue)          -- one cue of the drop signal, { track, kind, time, peak }
 --     crowd:tick()            -- ends moments and pairs that are over, and now and then starts a pair
+--     crowd:lock()            -- every dancer's playing move set to its rate, and while hyped phase-locked to the
+--                             -- track's beat (DanceTempo.steer); start() runs it every LockTick
 --     crowd:stint(npc)        -- a dancing stint starts (ClubLife's dance): npc may pick the sticks up for it
 --     crowd:rest(npc)         -- the stint is over: its sticks go
 --     crowd:pair()            -- a pair now, if two free dancers stand a pair's gap apart
@@ -32,9 +34,11 @@
 -- after a drop on a hard track or in the event (DanceTempo.hyped; PhraseBeats beats at the track's tempo; a track
 -- with no tempo has no boost) the hard share is lifted by DropLift, and every free dancer draws again at the drop; a
 -- club track's drop on a normal night lifts nothing.
--- Tempo: every move, a hype DJ's too, plays at DanceTempo.lock for the track's tempo (Kit.ClubLife.Tempo; none, speed
--- 1) and DanceTempo.hype's target (faster in the event or on a hard track), from DanceTempo.offset at that speed, so
--- its beat 0 lands on the track's beat grid, counted from its cue map's first cue.
+-- Tempo: every move, a hype DJ's too, plays at DanceTempo.rate for the track's tempo (Kit.ClubLife.Tempo; none, speed
+-- 1): the track's tempo on a normal night's club track, whole beat cycles (Kit.ClubLife.HardCycle) on a hard track or
+-- in the event (DanceTempo.hyped), from DanceTempo.position, so its beat 0 lands on the track's beat grid, counted from
+-- its cue map's first cue. Every LockTick lock() sets each playing move's speed again (an event or track change takes
+-- at once) and, while hyped, nudges it back onto the grid (DanceTempo.steer), never jumping its TimePosition.
 -- Moments: on a peak, in the event always, else at MomentChance: every free clubber and a share drawn in MomentShare
 -- of the other free dancers (free: not hype DJs, dancing their move, in no moment or pair) play the kind of track's
 -- Moment move from the beat for MomentBeats of the track's beats (the move's own beats with no tempo), then go back to
@@ -153,14 +157,14 @@ function Crowd:perform(npc, name, offset)
 	local env = self.env
 	local t = self:track(npc, name)
 	env.setAction(npc, t)
+	npc.club.on, npc.club.onTrack = name, t
 	if t then
 		local key, bpm, seconds = self:music()
-		local speed = env.tempo.lock(name, bpm, env.tempo.hype(env.eventOn(), key))
-		t:AdjustSpeed(speed)
-		if offset then
-			t.TimePosition = offset
-		elseif seconds then
-			t.TimePosition = env.tempo.offset(name, bpm, seconds, self:downbeat(key), speed)
+		local hyped = env.tempo.hyped(env.eventOn(), key)
+		t:AdjustSpeed(env.tempo.rate(name, bpm, hyped))
+		local at = offset or (seconds and env.tempo.position(name, bpm, seconds, self:downbeat(key), hyped))
+		if at then
+			t.TimePosition = at
 		end
 	end
 	return t
@@ -361,10 +365,10 @@ function Crowd:pair()
 	end
 	local p = couples[env.rng:NextInteger(1, #couples)]
 	local untilT = env.clock() + C.PairBeats * beat
-	-- one start for both: PairMove's beat-synced place at its speed (its loop's start when no track plays)
+	-- one start for both: PairMove's beat-synced place (its loop's start when no track plays)
 	local key = self:music()
-	local speed = env.tempo.lock(C.PairMove, bpm, env.tempo.hype(env.eventOn(), key))
-	local offset = if seconds then env.tempo.offset(C.PairMove, bpm, seconds, self:downbeat(key), speed) else 0
+	local hyped = env.tempo.hyped(env.eventOn(), key)
+	local offset = seconds and env.tempo.position(C.PairMove, bpm, seconds, self:downbeat(key), hyped) or 0
 	for k, npc in p do
 		local other = p[3 - k]
 		local s = npc.club
@@ -399,6 +403,20 @@ function Crowd:tick()
 	local rate = if env.eventOn() then C.PairRate.event else C.PairRate.normal
 	if env.rng:NextNumber() < rate * dt / SECONDS_A_MINUTE then
 		self:pair()
+	end
+end
+
+-- every dancer's playing move at its rate, phase-locked while hyped (a move ClubDance did not start is left alone)
+function Crowd:lock()
+	local env = self.env
+	local key, bpm, seconds = self:music()
+	local hyped = env.tempo.hyped(env.eventOn(), key)
+	local downbeat = if key then self:downbeat(key) else 0
+	for _, npc in self.npcs do
+		local s = npc.club
+		if npc.model.Parent and s.onTrack and npc.action == s.onTrack then
+			env.tempo.steer(s.onTrack, s.on, bpm, seconds, downbeat, hyped)
+		end
 	end
 end
 
@@ -558,6 +576,12 @@ function ClubDance.start(o)
 		while o.owner.Parent do
 			task.wait(C.Tick)
 			crowd:tick()
+		end
+	end)
+	task.spawn(function()
+		while o.owner.Parent do
+			task.wait(C.LockTick)
+			crowd:lock()
 		end
 	end)
 	return crowd

@@ -1844,15 +1844,17 @@ does not build them, so the Building snapshot is unchanged.
         event Hina is the DJ alone, as before.
   DJ speed     The DJs' animations (DjLoops, DjReacts, StintMove, the
         drop's Jump, a DJ's dances; all three DJs, Hina solo too) play
-        faster while Event is true or the playing ECLIPSE track is in
-        the hard set (Kit.Sound.Party.Eclipse), by the rule every dancer
-        plays by: DanceTempo.hype's target, Kit.ClubLife.HardSpeed 1.4
-        (else 1), snapped to the beat by DanceTempo.lock (the move
-        tempo-synced times the beat lock nearest 1.4, 1.5). ClubLife's
-        djRate(npc, move) gives it for the DJ loops, reactions, stint and
-        drop move; ClubDance plays a DJ's dances at the same lock. A move
-        playing picks up the new rate when the event or the track
-        changes (set again, never multiplied).
+        by the rule every dancer plays by (DanceTempo, brief 18 item 33):
+        the track's tempo on a normal night's club track; while Event is
+        true or the playing ECLIPSE track is in the hard set
+        (Kit.Sound.Party.Eclipse), one loop in Kit.ClubLife.HardCycle
+        track beats (the DJs' own beats). ClubLife's djStart plays a DJ
+        loop or the stint from DanceTempo.position, on the beat, and
+        djSteer sets its rate again every LockTick and phase-locks it
+        while hyped; djRate is the rate of the one-shots (the reactions,
+        the drop's Jump), played from their start. ClubDance plays and
+        locks a DJ's dances. An animation DanceBeats lacks (the lounge's
+        Drink and Toast) plays at 1, unlocked.
   Early DJs    Before an auto event night (brief 18 item 24), each B2B
         DJ comes in early with Kit.ClubLife.B2B.EarlyChance (0.4), at a
         time drawn once a night inside EarlyHours (1 to 3 in-game hours)
@@ -1891,11 +1893,19 @@ does not build them, so the Building snapshot is unchanged.
         (FavouriteCount per set) at FavouriteShare. For DropBoost phrases
         after a drop on a hard track or in the event the hard share rises by
         DropLift and every free dancer draws again; a club track's drop on a
-        normal night lifts nothing. Every move plays at DanceTempo.lock for
-        the track's Tempo_<key> and DanceTempo.hype's target (3/2 on a hard
-        track or in the event, the DJ speed rule), from DanceTempo.offset,
-        so its beat lands on the track's, counted from the cue map's first
-        cue. Crowd moments: on a cue-map peak (the drop signal's peak flag),
+        normal night lifts nothing. Every move plays at DanceTempo.rate for
+        the track's Tempo_<key>: the track's tempo on a normal night's club
+        track; on a hard track or in the event (DanceTempo.hyped) one loop
+        in Kit.ClubLife.HardCycle track beats, double time for Hakken,
+        RunningMan, Shuffle, Stomp and FistPump, whole-beat for the rest,
+        within MaxRate. It starts from DanceTempo.position, so its beat 0
+        lands on the track's grid counted from the cue map's first cue (a
+        bar's downbeat for a loop of 4 beats or more), and every LockTick
+        ClubDance's lock sets its rate again and, while hyped, nudges its
+        speed back onto the beat (DanceTempo.steer, within LockClamp). While
+        hyped each client's DanceBounce (ReplicatedStorage.DalbitClub) dips
+        every dancer's root on each beat (DanceTempo.dip; none for an
+        airborne move or with reduce motion on). Crowd moments: on a cue-map peak (the drop signal's peak flag),
         in the event always, else at Kit.ClubLife.MomentChance, every free
         clubber and MomentShare of the other free dancers play the track
         kind's Moment move (Jump on a hard track, HandsUpWave on a club one)
@@ -2216,15 +2226,15 @@ Wheel (the slice geometry); ServerScriptService.DalbitPlayer.Emotes publishes
 the values on ReplicatedStorage.DalbitPlayer.Emotes.
 Players' dances (brief 18 item 16): the wheel's dances and the DANCE disc's moves
 (a heading per Kit.ClubLife.Moves set, scrolling when the panel is taller than the
-screen) play through ReplicatedStorage.DalbitPlayer.DancePlay: in ECLIPSE at
-DanceTempo.lock (the playing track's Tempo_<key> bpm and DanceTempo.hype's target,
-as the crowd's) times the disc's speed slider (the player attribute
-Kit.Emotes.SpeedAttribute), started on the beat (DanceTempo.offset at the lock's
-speed); elsewhere unchanged. The dances' hype (brief 18 item 28): every dancer in
-ECLIPSE, the crowd, the hype DJs and the players, plays at DanceTempo.lock with
-DanceTempo.hype's target, Kit.ClubLife.HardSpeed while the event is on (SkySync's
-Event on the clients) or a hard-set track plays (HardTracks), else 1; the lock
-snaps it to the nearest beat lock, so hard tracks and the event dance at 3/2. Each client reports the dance it plays
+screen) play through ReplicatedStorage.DalbitPlayer.DancePlay, by the crowd's rule
+(DanceTempo, brief 18 item 33): in ECLIPSE on a normal night's club track at
+DanceTempo.rate (the playing track's Tempo_<key> bpm) times the disc's speed slider
+(the player attribute Kit.Emotes.SpeedAttribute), started on the beat
+(DanceTempo.position); while the event is on (SkySync's Event on the clients) or a
+hard-set track plays (HardTracks) the slider picks a beat cycle instead
+(DanceTempo.scale: half time, the move's HardCycle in the middle, or double time,
+each kept when whole beats within MaxRate; the speed label reads it), started on
+the beat at it and phase-locked every LockTick; elsewhere unchanged. Each client reports the dance it plays
 (the Playing RemoteEvent under the Emotes Configuration) to the server's
 DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes). The
 glowsticks are gear, not a dance (brief 18 item 27): the DANCE panel's GLOWSTICKS
