@@ -1639,7 +1639,7 @@ end
 local function guestMain(m)
 	local npc = makeBody(m.look, m.name, "house", if m.clubber then clubberBuild else nil)
 	if not npc then
-		m.failed = true
+		m.failed = "no body built"
 		return
 	end
 	-- a clubber's moves are weighted by it (b1's ClubDance)
@@ -1660,7 +1660,7 @@ local function guestMain(m)
 	local ok, err = pcall(NpcBody.enter, npc, m.enterAt, house)
 	if not ok then
 		warn("Life: " .. tostring(m.name) .. " could not enter: " .. tostring(err))
-		m.failed = true
+		m.failed = "could not enter"
 		npc.model:Destroy()
 		return
 	end
@@ -1675,7 +1675,7 @@ local function guestThread(m)
 	local ok, err = pcall(guestMain, m)
 	if not ok then
 		warn("Life: " .. tostring(m.name) .. ": " .. tostring(err))
-		m.failed = true
+		m.failed = "its thread failed"
 	end
 end
 
@@ -1695,15 +1695,25 @@ local function vipWorn()
 	return out
 end
 
--- a party whose people are given, not drawn (a celebrity visit's, or its fans and photographer: a.lobby), each member
--- from a.members' { look, role, star, guard, work, walkAnim, post }. A visit's party (a.visit's record itself) counts
--- a.size toward the ceiling, sits its first a.seated in a.zones, is kept (never a leaver) and dances on the VIP floor
--- in ECLIPSE; its fans' party counts nowhere (lobby) and goes with its star party (starParty)
+-- a celebrity visit's party losing members or leaving the house other than by its walk out: warned, with why (its
+-- slot under Kit.Celeb.Overlap is freed where the party is removed: removeParty's Celeb.gone)
+function Visit.loss(p, why)
+	if p.visit then
+		warn("Life: celebrity visit " .. tostring(p.visit.act) .. " (party " .. p.id .. "): " .. why)
+	end
+end
+
+-- a party whose people are given, not drawn (a celebrity visit's, or its fans and photographer: a.starParty, the party
+-- they go with, HouseRules.fansOf), each member from a.members' { look, role, star, guard, work, walkAnim, post }. A
+-- visit's party (a, the visit's record itself) counts a.size toward the ceiling, sits its first a.seated in a.zones,
+-- is kept (never a leaver) and dances on the VIP floor in ECLIPSE; its fans' party counts nowhere (lobby) and goes
+-- with its star party
 function Visit.newFixedParty(a, now)
-	local p = Machine.new(nextId, if a.lobby then #a.members else a.seated, a.itinerary, now, C)
-	p.members, p.epoch, p.event, p.vip = {}, 0, false, not a.lobby
-	if a.lobby then
-		p.lobby, p.starParty = true, a.starParty
+	local star = HouseRules.fansOf(a)
+	local p = Machine.new(nextId, if star then #a.members else a.seated, a.itinerary, now, C)
+	p.members, p.epoch, p.event, p.vip = {}, 0, false, star == nil
+	if star then
+		p.lobby, p.starParty = true, star
 	else
 		p.size, p.seated, p.zones, p.keep, p.visit = a.size, a.seated, a.zones, true, a
 	end
@@ -1861,6 +1871,9 @@ local function removeParty(p, keepGuests)
 		pcall(p.depart.release)
 		p.depart = nil
 	end
+	if p.state ~= "Gone" then
+		Visit.loss(p, "removed from the house in " .. p.state)
+	end
 	local cm = p.visit and celeb()
 	if cm then
 		local ok, err = pcall(cm.gone, p.visit)
@@ -1916,7 +1929,8 @@ local function offFloors(m)
 	return HouseRules.floorNear(z, FLOORS, C.FloorBand) == nil
 end
 
--- guests whose build failed, whose body is gone or lost (lose), or off every floor, leave the party and the house
+-- guests whose build failed (m.failed, the reason), whose body is gone or lost (lose), or off every floor, leave the
+-- party and the house; a celebrity visit's are warned (Visit.loss)
 local function prune(p)
 	for i = #p.members, 1, -1 do
 		local m = p.members[i]
@@ -1926,6 +1940,8 @@ local function prune(p)
 			gone = true
 		end
 		if gone then
+			Visit.loss(p, tostring(m.name) .. " left the party: " .. (if type(m.failed) == "string" then m.failed
+				elseif m.lost then "lost" else "its body was removed"))
 			despawn(m)
 			table.remove(p.members, i)
 		end
@@ -2411,12 +2427,12 @@ local function arrive(p)
 			if feet then
 				m.enterAt = CFrame.new(feet) * spot.Rotation
 			else
-				m.failed = true
+				m.failed = "no floor under its lift spot"
 			end
 		end
 	else
 		for _, m in ready do
-			m.failed = true
+			m.failed = if ticket then "its lift had no spots" else "no lift came"
 		end
 	end
 	if ticket and ticket.ready then
@@ -2447,7 +2463,7 @@ local function arriveThread(p)
 		warn("Life: party " .. p.id .. "'s arrival: " .. tostring(err))
 		for _, m in p.members do
 			if not m.entered then
-				m.failed = true
+				m.failed = "its arrival failed"
 			end
 		end
 		p.entered = true
@@ -2465,6 +2481,7 @@ local function arriveStep(p, now)
 		return
 	end
 	if #p.members == 0 then
+		Visit.loss(p, "nobody came out of the lift")
 		Machine.handle(p, "Failed", now, C, rng)
 		return
 	end
@@ -3928,7 +3945,7 @@ local function pass()
 		if p.visit and not going and p.visit.home then
 			Machine.handle(p, "Leave", now, C, rng)
 		elseif p.visit and not going and not p.fans and #p.visit.lobby > 0 and cm and cm.fansDue(p.visit, now) then
-			p.fans = newParty({ members = p.visit.lobby, lobby = true, starParty = p, itinerary = { Visit.lobbyVenue } }, now)
+			p.fans = newParty({ members = p.visit.lobby, starParty = p, itinerary = { Visit.lobbyVenue } }, now)
 			task.spawn(arriveThread, p.fans)
 		elseif p.lobby and not going then
 			local star = p.starParty

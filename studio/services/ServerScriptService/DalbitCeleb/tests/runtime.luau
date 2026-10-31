@@ -7,6 +7,7 @@ local Kit = require("../../../../npc/tests/.kitcheck/Kit")
 local CelebRules = require("../CelebRules")
 local CelebLookData = require("../CelebLookData")
 local CelebRuntime = require("../CelebRuntime")
+local HouseRules = require("../../../../npc/HouseRules")
 
 local C = Kit.Celeb
 
@@ -193,6 +194,23 @@ test("visit: Overlap parties at most; a visit in the house is sent home, not rem
 	R.gone(hexa)
 	eq(#R.active(), 1, "gone")
 	eq(R.visit("RANDOM"), "Start", "RANDOM draws while there is room")
+end)
+
+test("visit: the house takes a visit's record as the visit's own party, never its fans' (HouseRules.fansOf)", function()
+	-- the record carries lobby, its fans' members: a table, empty or not, so it is never what tells the two apart
+	local R = runtime({ seed = 5 })
+	for _, key in { "hexa", "UNBROKEN" } do
+		eq(R.visit(key), "Start", key)
+	end
+	for _, v in R.waiting() do
+		eq(type(v.lobby), "table", v.act .. "'s record carries its fans' members as lobby")
+		eq(HouseRules.fansOf(v), nil, v.act .. "'s record: the visit's own party")
+		-- the fans' spec as the house makes it (Life's controller): the star party it goes with
+		local star = { visit = v }
+		local fans = { members = v.lobby, starParty = star, itinerary = { "Lobby" } }
+		eq(HouseRules.fansOf(fans), star, v.act .. "'s fans go with its party")
+	end
+	eq(HouseRules.fansOf({ members = {}, lobby = {}, seated = 1 }), nil, "an empty lobby list too")
 end)
 
 test("visit: UNBROKEN's chip brings members of the group; their fans carry the lightstick", function()
