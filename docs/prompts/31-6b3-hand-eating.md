@@ -380,6 +380,74 @@ offline build on origin/6c2-builder5) run side by side; 6c2 doesn't depend on 6b
 - the combined meal run;
 - GO.
 
+### Drill-down: sub-tasks and what each really waits on
+
+Second pass (the user, 2026-10-31: "drill down the parallelization"). Each task splits into sub-tasks a
+builder can hand to its own subagents. Most sub-tasks wait only on a contract draft, not on another task.
+"W0" means start at session start; "W1" means after the named contract is signed off.
+
+Two refactors come first, because file ownership is itself a chokepoint:
+- **B0 (W0): split Eat.luau** (874 lines; one owner today) into thin Eat glue plus separate modules for
+  drinks, placing and food acts, with no behaviour change and every existing test passing. B1 to B4 can
+  then run in parallel files.
+- **E0 (W0): move the seated activity out of Life.server.luau** (3,395 lines; builder4 reported only 6 local
+  registers of headroom on 2026-10-31) into a new NpcDining module. E3 and E4 then don't fight Life.server's
+  register limit or each other.
+
+| Sub-task | Scope | Wave | Waits on |
+|---|---|---|---|
+| 0a | Integrate C1 to C8 into interfaces.md and run the sign-off | W0 | the drafts below |
+| 0b | Draft C1 spots and C8 table class (with F's surface list) | W0 | nothing |
+| 0c | Draft C2 hand acts and replication (with A and B) | W0 | nothing |
+| 0d | Draft C3 held drink and C6 job registry (with the 6c2 owner and E) | W0 | nothing |
+| 0e | Draft C7 MOON hooks (with the 6c1 profile owner) | W0 | 6c1 on main |
+| A1 | IK arm, hover height, ease, lean, hidden cursor, edge wait, freeze over UI | W0 | nothing |
+| A2 | Snap and topmost targeting, the item outline, spot glows, the ghost, the mouth outline | W0 on 0b's draft | C1 at merge |
+| A3 | Phone tap-only flow | W0 on 0b's draft | C1 at merge |
+| A4 | Others' hands: the send rate and interpolation | W0 on 0c's draft | C2 at merge |
+| A5 | LEFT-HANDED in SETTINGS (Kit.Settings.Client) | W0 | nothing |
+| B0 | Split Eat.luau (above) | W0 | nothing |
+| B1 | Drinks: pour-hold, spills, swig, somaek, water's uses, the chaser window, empties | W1 | B0, C1, C2, C3 |
+| B2 | Pick, place, return, utensil auto-swap, one in hand, the wrong-spot tick, missed grabs | W1 | B0, C1, C2 |
+| B3 | Food: eat, feed, wraps, dip, the scrap dish, food back on stand, the toast with what's held | W1 | B0, C1, C2 |
+| B4 | Open tables: shared food, the 3 min clear, members-only on Assigned; remove the random pick | W1 | C8 |
+| B5 | CHEF and SPILL | W1 | C7, C4 |
+| Ca | Grill v2: cuts, times, sides, flare-ups, grate dirt, capacity, last placer (drafts C4) | W0 | nothing |
+| Cb | Stew module: boil-down, water, scorch (a new file) | W0 | nothing |
+| Cc | Doneness look and sizzle hooks with FoodTone | W0 | Ca's record |
+| D1 | Tipsy level machine, offline (drafts C5) | W0 | nothing |
+| D2 | Screen effects: sway, edge blur, swirl, REDUCE MOTION; driven by a test level attribute | W0 | nothing |
+| D3 | Avatar look: rosy cheeks | W0 | nothing |
+| D4 | Server tracker fed by drink events | W1 | C5, B1 |
+| E0 | NpcDining split out of Life.server (above) | W0 | nothing |
+| E1 | Item 42: a tray model in a carrying server's hand (CarryTray exists), with two trays and the ride-along | W0 | nothing (the existing Carry job) |
+| E2 | The new job kinds and their triggers | W1 | C6 |
+| E3 | The dining routine through the B and C APIs, with burns | W1 | E0, B2, B3, Ca |
+| E4 | Tipsy NPCs, the wobbly walk included, paths still arriving | W1 | E0, C5, G's walk |
+| F1 | Models: water bottle, scrap dish, beer glasses, garlic dish, mushroom plate, lettuce, swig bottle, tablet stand | W0 | nothing |
+| F2 | Menu: garlic and mushrooms on GRILL | W0 | nothing |
+| F3 | A shot glass in every empty setting (Build; held for the turn) | W0 offline | the MOONLIGHT turn |
+| F4 | The tablet screen text and states in Kit.Display | W0 | nothing |
+| F5 | Devices on every surface by class; remove the TABLET and seat MENU prompts | W1 | C8, 6b2 anchors on main |
+| F6 | The sound list to the director | W0, day one | nothing |
+| G1 | Player animations: hiccup, chaser relief, tipsy sway, wobbly walk, toast raise, swig | W0 | nothing |
+| G2 | NPC routine moves the food set lacks | W0 | nothing |
+| G3 | The keyed-parts list, into C2 | W0 | nothing |
+| S1 to S3 | 6c2 seams: drink tint, Playlists queue and crossfade, ClubLife PlayerDj, Hype and ShakeScale | W0 | nothing |
+| T | 6c2 test-place check with stubbed seams | W0 | a free test place |
+
+Counting it up:
+- **Start on day one:** 24 sub-tasks (0b to 0d, A1, A5, B0, Ca to Cc, D1 to D3, E0, E1, F1 to F4, F6,
+  G1 to G3, S1 to S3, T).
+- **Start on day one against a draft:** 3 more (A2 to A4).
+- **Truly wait for sign-off:** 11 (B1 to B5, D4, E2 to E4, F5 and 0e's piece).
+
+The real serial spine is short:
+
+  contract drafts -> sign-off -> B0 then B1/B2/B3 -> E3 -> combined run
+
+Everything else hangs off it in parallel.
+
 ### Contracts (where the tasks meet)
 
 | # | Contract | Writer | Readers | Blocks |
