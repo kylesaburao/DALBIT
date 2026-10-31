@@ -46,3 +46,6 @@ Answers (the user, 2026-10-31, on builder1's door-plate plan, 33-builder1 90fd1e
    plate each (the director's call).
 3. Long names: the name shrinks to fit one line down to a readable minimum size, then is cut at
    the end with no ellipsis character.
+4. N1's plate confirmed (the user, 2026-10-31, on builder1's re-cut crop at 33-builder1 4e8a8d05): on
+   the walnut stub just past the coat rack (the rack's side of the doorway), facing the corridor,
+   3.3 from the jamb.
