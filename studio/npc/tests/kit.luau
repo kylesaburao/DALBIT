@@ -678,8 +678,9 @@ test("party spacing is the lifts' spot spacing", function()
 end)
 
 -- ---------------------------------------------------------------- timings
-test("Kit.Npc.ArriveLimit == LiftWait + WalkPatience; JobCooldown > 0; ThinFloor <= Cap", function()
-	eq(N.ArriveLimit, N.LiftWait + N.WalkPatience, "ArriveLimit")
+test("Kit.Npc.ArriveLimit == LiftWait + ArriveEntryWait + SettleHold + WalkPatience; JobCooldown > 0; ThinFloor <= Cap", function()
+	assert(N.ArriveEntryWait > 0, "ArriveEntryWait")
+	eq(N.ArriveLimit, N.LiftWait + N.ArriveEntryWait + L.SettleHold + N.WalkPatience, "ArriveLimit")
 	truthy(N.JobCooldown > 0, "JobCooldown is " .. tostring(N.JobCooldown))
 	truthy(N.ThinFloor <= N.Cap, string.format("ThinFloor %s exceeds Cap %s", tostring(N.ThinFloor), tostring(N.Cap)))
 end)
