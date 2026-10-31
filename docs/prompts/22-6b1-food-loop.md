@@ -312,3 +312,11 @@ both rec; 6b2 goes to design1 in brief 23)
     SENT and ON ITS WAY stay as they are. An order with mixed kinds shows the word of its slowest
     item, the one the kitchen finishes last. The words live in Kit.Food.Menu next to States, with
     no literals in the panel. Builder: builder2, scripts, with item 30.
+32. The table tablet's prompt only for its diners (the user, 2026-10-31, a bug: "a table tablet
+    prompt should not appear if you are not assigned to that table"). A table's tablet prompt
+    shows only to players whose place is at that table under items 27-28 (seated, or away but
+    still holding their place), and to players brief 29's party seating has led there. Everyone
+    else sees no prompt. It's hidden on the client the way brief 28 hides Sit prompts, and the
+    server refuses a press from anyone not assigned. Gifting to other tables stays on the
+    player's own menu (the SEND chip). Builder: builder1, with items 27-29, scripts; agree the
+    tablet prompt's owner file with builder2.
