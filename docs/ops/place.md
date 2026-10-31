@@ -9,7 +9,7 @@ quirks are in [studio-mcp.md](studio-mcp.md); build recipes in
 
 ## The place is shared
 
-- Every phase works in one place, DALBIT (placeId `104997607967276`), in one
+- Every phase works in one place, MOONLIGHT (placeId `104997607967276`), in one
   Studio window. Entering Play mode, moving the editor camera and every write
   affect every other session, and the user too.
 - **One holder.** The builder whose brief gives it the place holds it until

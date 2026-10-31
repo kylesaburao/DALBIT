@@ -1,6 +1,6 @@
 --[==[
-DALBIT (달빛) — PLACE README
-============================
+MOONLIGHT (달빛) — PLACE README
+===============================
 This script holds the place's context: the design language, the spatial plan,
 the binding decisions, the build workflow and the open items. It contains no
 code and is disabled. Read it in full before exploring or changing the place,
@@ -38,7 +38,7 @@ Tone         Quiet future. Technology is invisible; the future shows through
              only.
 Identity     Korean identity is subtle and abstracted: proportion, materials,
              rhythm. No literal motifs.
-Brand        DALBIT (달빛, "moonlight"): one house, three venues, one evening
+Brand        MOONLIGHT (달빛, "moonlight"): one house, three venues, one evening
              (docs/BRAND.md in the repo). HWA (화, fire): the Korean BBQ,
              i.e. the main floor plus the lower floor's glass bar, communal
              grill, bar lounge and private rooms. UMBRA (shadow): the
@@ -144,7 +144,7 @@ Spawn             Inside the core: the lift lobby (spawn at plan 68, 138,
                   doors, a ceiling 14 above the floor, low and dim:
                   compression before release.
 Core door         South face on the entry axis (x = 68). West of the door
-                  the wordmark: a dark-stone plate with "달빛 DALBIT" in
+                  the wordmark: a dark-stone plate with "달빛 MOONLIGHT" in
                   brass, centred on x 55, 6.5 above the floor. East of it
                   the host desk stands flush against the core (x 76-82): a
                   6 x 2.5 dark-stone block 3.6 high on a recessed kick, a
@@ -205,7 +205,7 @@ Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
                   end of an A7 table on slim legs, on a rug. Over the
                   lounge's front hangs the hanji lantern wordmark (L5): four
                   oak posts and three rings of rails round lit hanji,
-                  lettered "달빛" over "DALBIT" on its north and south
+                  lettered "달빛" over "MOONLIGHT" on its north and south
                   faces, its foot on the wall datum (WALL_DATUM, one board
                   band over the door heads). A stud east of the host desk,
                   against the core, the meat display fridge (MEAT_FRIDGE,
@@ -2142,7 +2142,7 @@ like ECLIPSE LIFE's, not building geometry.
         47 customers, one fewer per player, at least 16; parties of 1-6
         come and go by lift and take a whole table, keeping tables free
         for players. The host bows to HWA parties and to players leaving
-        the main lift core, with "어서 오세요" over "Welcome to DALBIT".
+        the main lift core, with "어서 오세요" over "Welcome to MOONLIGHT".
         Servers take orders and bills on a tablet, carry trays from the
         kitchen pass or the lower service lift, and visit a player who
         sits at a free table. Club guests dance and sit among the dancers.
@@ -2199,10 +2199,10 @@ like ECLIPSE LIFE's, not building geometry.
 ----------------
 UI is minimal and editorial: off-white and charcoal panels, thin brass rules,
 clean sans-serif with a Korean typeface for headings, food-photograph item
-cards. The brand is a discreet brass wordmark, "달빛 DALBIT" (Korean +
+cards. The brand is a discreet brass wordmark, "달빛 MOONLIGHT" (Korean +
 Latin), at the core door and on the host desk (brass text on a dark-stone
 plate) and on the mega-deck band facing the city, and in the hall the hanji
-lantern (L5) lettered "달빛" over "DALBIT". It is the house's only brand sign.
+lantern (L5) lettered "달빛" over "MOONLIGHT". It is the house's only brand sign.
 The venues' names stay quiet: ECLIPSE shows its name on a small backlit plaque
 beside its flush door and on the lit wordmark photo wall in its vestibule
 (DECISIONS "ECLIPSE detail" 9b). HWA lower has the brass "화 HWA" floor inlay
@@ -2210,7 +2210,7 @@ at the stair foot, its exit signs and a staff-only sign (section 6). A floor
 zone-name inlay reads upright along the main direction people arrive from
 (the user, DECISIONS 5c2-7). The other signs are subtle brass plates
 lettered in dark stone (SurfaceGui text), Korean over English (item 9): in
-each lift lobby the directory (달빛 DALBIT, then "151층  화 HWA" and
+each lift lobby the directory (달빛 MOONLIGHT, then "151층  화 HWA" and
 "150층  화 HWA  ECLIPSE") and the floor number (151층 FLOOR 151 on the main floor,
 150층 FLOOR 150 below: the user, item 23.6); the restroom plates (남자 화장실
 MEN, 여자 화장실 WOMEN); the core door's reveal and the lift lobbies carry no
@@ -2282,7 +2282,7 @@ HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
 one list: TIME, the jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON
 GOLDEN over SUNSET BLUE NIGHT, then CYCLE across the full row; RAIN, ON OFF
 AUTO in one row; the staff tools (below); TELEPORT, a chip per lift floor lowest first, three to a
-row: G STREET 150 LOWER 151 DALBIT over 181 SKY GARDEN (Panel.Teleports
+row: G STREET 150 LOWER 151 MOONLIGHT over 181 SKY GARDEN (Panel.Teleports
 and TeleportLabels, from Kit.Lifts.Floors' keys and English names, as the
 lift HUD shows each floor). The panel is
 as wide as its widest set of chips (the longest track title, one to a
@@ -2426,7 +2426,7 @@ a black sheet over the whole screen replaces Roblox's default loading
 screen; once ReplicatedStorage.DalbitDisplay and its child Configuration
 Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
 Kit.Display and Kit.Loading there), Kit.Display's black glass lies over it
-and the wordmark fades in: 달빛 over DALBIT, both in Kit.Display's
+and the wordmark fades in: 달빛 over MOONLIGHT, both in Kit.Display's
 LabelFont in LED white, in a centred box MarkHeight (0.3) of the screen's
 height, shrunk to MarkWidth (0.8) of its width on a narrow screen. It sits
 above every house GUI (DisplayOrder) and over the topbar's inset. It holds
@@ -2531,7 +2531,7 @@ Lit floors        Kit.Glow window panels of random length behind the fins
                   client only (section 13, CityLights).
 Cloud deck        Banks of cloud below the junction, z -220 to -400,
                   under the taxis, on each client only (section 13).
-Own tower         Dalbit's host tower continues the plate's 240 x 240 from
+Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   its podium at the street (OWN.lobby_floors floors over
                   GROUND_Z, round the G lobby hall: section 23) to the
                   deck bottom and from the deck top to +2000 (OWN.top: the
@@ -2942,7 +2942,7 @@ lift halls' lighting and the lobby lift hardware removed): 50,559 parts, 415
 lights (252 shadowed), 5,881 structural parts (all locked), 0 unanchored, 650 seats; the 24 lift
 landing leaves are unlocked and not structural (section 22); the slice 536
 parts, vertical-slice.sums 545 / 227674723. The cap is about 250,000 parts for the
-whole place (Dalbit, the context, the Sky Garden and the ground district),
+whole place (Moonlight, the context, the Sky Garden and the ground district),
 with streaming (phase 5o). Its root also holds Ambient, the client motion
 script (section 13). One folder per system; the fit-out sits in zone folders
 inside them, props in each zone's Props folder:
@@ -3288,7 +3288,7 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   dance's stop on sitting is checked by reading only; DJ control by
   players and Hina yielding the decks are a later phase.
 
-- Phase 5o is live in DALBIT (the runbook docs/detail-notes/5o/place-runbook.md
+- Phase 5o is live in MOONLIGHT (the runbook docs/detail-notes/5o/place-runbook.md
   was run 2026-10-30). Still open: the Sky Garden pool's look at night, for
   the user to judge (the basin is BlackStone under Context.Finish.GardenWater,
   section 24); the two-player rides; the 12-pair ride matrix, the per-item
@@ -3306,9 +3306,9 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 20. CURRENT BUILD: CONTEXT
 --------------------------
 Workspace.DalbitContext, built by Context.build from the kit in
-ServerStorage.DalbitContext: the skyline, Dalbit's own tower and the air
+ServerStorage.DalbitContext: the skyline, Moonlight's own tower and the air
 taxis (sections 13, 16), every tower at full detail from the ground
-(section 21), and the Sky Garden model (section 24). Built in DALBIT
+(section 21), and the Sky Garden model (section 24). Built in MOONLIGHT
 (2026-10-30, from main 5820ad6): 20,015 parts without the garden (0 lights,
 19,879 structural) and 27,088 with it; the locks gate passes (the garden's
 22,745 structural, all locked; 4,343 not structural, none locked). No
@@ -3382,7 +3382,7 @@ Finishes     Context.Finish, approved by the user (2026-10-28); everything
              values, to be judged in the place; ContextPlan's
              SIGNATURE_FINISHES (all on) switches each to its fallback
              (TowerGlass, TowerGlass, Kit Fin bronze). Section 7's "no
-             painted accent colours" governs Dalbit itself; FrameRed is a
+             painted accent colours" governs Moonlight itself; FrameRed is a
              neighbour's.
 Gates        The build runs with no errors and the locks gate passes on
              Workspace.DalbitContext; no snapshot rows or .sums, and no
@@ -3393,7 +3393,7 @@ Gates        The build runs with no errors and the locks gate passes on
 
 21. CONTEXT TOWERS FROM THE GROUND (phase 5o)
 ---------------------------------------------
-Every skyline tower and Dalbit's own tower carry full detail from the
+Every skyline tower and Moonlight's own tower carry full detail from the
 ground (GROUND_Z) to the crown (brief 15 section 1 item 6, the user's
 choice against the rec of near and own only).
 One tier        context_plan.py's TIER (the near values) is the detail
@@ -3414,7 +3414,7 @@ The base        The near towers meet the district at their street lobby
                 podium round the G lobby hall (OWN.lobby_floors), which
                 the district builds.
 Streaming       Each tower one Persistent model (section 20).
-Counts          Context with the garden 27,088 parts in DALBIT, 20,015
+Counts          Context with the garden 27,088 parts in MOONLIGHT, 20,015
                 without the garden.
 
 
@@ -3422,7 +3422,7 @@ Counts          Context with the garden 27,088 parts in DALBIT, 20,015
 ------------------------------------------------------
 The six passenger lifts work (brief 15 section 1 items 2, 8 to 11): two
 banks of three cars serving G, 150, 151 and 181 (section 25). The service
-lift stays kitchen-only between Dalbit's floors.
+lift stays kitchen-only between Moonlight's floors.
 Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
                 the 6a contract), Dispatch (pure Luau: one collective
                 dispatch per bank), LiftBuild (the cars, call panels and
@@ -3473,7 +3473,7 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 (bare of the call panel and the console; the bench under
                 it, the board's foot clear over the seat):
                 the displays' black glass in a brass bezel with a lit
-                screen, 달빛 DALBIT over a row per live floor, the highest
+                screen, 달빛 MOONLIGHT over a row per live floor, the highest
                 first: its key, its Korean and English names and its
                 venues (Kit.Venues, which the lobby's own directory plate
                 also reads; G and 181 are the place themselves). The
@@ -3579,11 +3579,11 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
 Gates           The offline tests (studio/lifts/tests/run.luau,
                 lifts.luau). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
-                console (DALBIT, one player: 151 to G, G to 181, 181 to 150
+                console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
                 and 150 to 151 all land flush, root Y the floor plus 3.8;
                 9.0 s far and 4.0 s for the 150 to 151 hop, the doors
                 opening each time; the HUD only inside a car, reading 거리
-                STREET, 아래층 LOWER, 달빛 DALBIT and 하늘정원 SKY GARDEN;
+                STREET, 아래층 LOWER, 달빛 MOONLIGHT and 하늘정원 SKY GARDEN;
                 the rumble's roll at most 0.14 degrees, mid-ride 0.072 on
                 far rides against 0.032 on the hop, 0 at the doors and
                 stopped on death). The 12-pair matrix and the two-player
@@ -3609,7 +3609,7 @@ Plan            studio/context/district_plan.py, the source of truth, prints
                 street; world Y = GROUND_Z + z. Plan in
                 docs/context-captures/district/.
 Streets         11 original streets (Dalbit-daero, the 76-wide boulevard
-                south of Dalbit's plaza, and ten ro and gil), lanes 11
+                south of Moonlight's plaza, and ten ro and gil), lanes 11
                 wide, granite curbs with 24-radius fillets and flush
                 aprons, crosswalks, medians.
 Paving          Joints on the house's 8-stud tile grid (0.1 wide, README
@@ -3622,9 +3622,9 @@ Levels          The street (0); a sunken market (-14); a deck and bridges
                 at +24 (a bus 11 plus 6 clear, a 3-stud sign band and 4 of
                 structure) linking every near tower's base, with stairs and
                 four escalators.
-Plaza           Dalbit's plaza south of the G hall: the paving with a brass
+Plaza           Moonlight's plaza south of the G hall: the paving with a brass
                 line on the lobby axis (LOBBY_AXIS, a clear straight walk
-                from the boulevard to the doors) and the 달빛 DALBIT
+                from the boulevard to the doors) and the 달빛 MOONLIGHT
                 wordmark inlaid in it just south of the canopy, upright to
                 people walking north; six long dark-stone benches facing the pool
                 and the axis; a dark-stone wayfinding totem with a brass
@@ -3653,7 +3653,7 @@ Decks           Edge beams with a recessed brass line, brass rings on the
 Buildings       Shophouse rows on the streets and alleys, back buildings,
                 edge frontage on the ring's outer side, the market's
                 fronts; the near towers' street lobby pavilions (E on its
-                west face); Dalbit's G lobby hall (section 25) in the own
+                west face); Moonlight's G lobby hall (section 25) in the own
                 tower's podium (one Persistent model). The near towers
                 stand on a base course (Context.stack): a dark kick, two
                 courses of dark-stone panels on the facade's member grid
@@ -3713,7 +3713,7 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 own street look pool of 32, the city mix and 8 night-out
                 looks (5o-peds and 5q, b4): positions on the
                 server, bodies within Kit.Streets.StreamRadius (1024,
-                mirroring DALBIT's StreamingTargetRadius) plus a margin of
+                mirroring MOONLIGHT's StreamingTargetRadius) plus a margin of
                 a player. They walk each leg of WALK.routes straight, so
                 every solid footprint (the street pieces, the places'
                 pieces, every deck column) keeps WALK_CLEAR
@@ -3766,12 +3766,12 @@ Lock            Walkable and fixed pieces structural (slabs, curbs, decks,
                 stairs, buildings' shells and signs, the shops' interior
                 shells, tree grates); furniture, lamps, signal lenses,
                 light boxes, open leaves and cars not.
-Counts          In DALBIT (main 2c2773c): 103,260 parts, 484 lights,
+Counts          In MOONLIGHT (main 2c2773c): 103,260 parts, 484 lights,
                 65,201 structural (all locked), 570 seats, 63 audio
                 players; the locks gate PASS. The base course's parts are
                 the Context's. No snapshot rows or .sums for the district.
                 Captures: docs/context-captures/5g-ground/.
-                Dalbit's G entrance is one clear 24-stud opening
+                Moonlight's G entrance is one clear 24-stud opening
                 (DECISIONS 5o-31).
 
 
@@ -3809,7 +3809,7 @@ Model           Workspace.DalbitContext.SkyGarden, its sub-models Atomic;
                 the pool, stepping stones and the jeongja's structure;
                 telescopes, plates, benches, lanterns, cushions, the tea
                 table, lights, plants and rocks not.
-Counts          In DALBIT: 7,073 parts, 30 lights, 16 seats, 2,866
+Counts          In MOONLIGHT: 7,073 parts, 30 lights, 16 seats, 2,866
                 structural; its parts are in the Context's 27,088. The
                 pool's water is Context.Finish.GardenWater (Glass, rgb(34,
                 62, 66), Transparency 0.4, Reflectance 0.2) over a
@@ -3823,19 +3823,19 @@ Counts          In DALBIT: 7,073 parts, 30 lights, 16 seats, 2,866
 Kit.Lifts.Floors, with the displays' and the HUD's names (brief 15 section
 1b item 6):
   G    거리 STREET       the street lobby, GROUND_Z plus a floor finish;
-                        counted as floor 0 (GroundN), shown as G. Dalbit's
+                        counted as floor 0 (GroundN), shown as G. Moonlight's
                         grand G lobby hall: double height (OWN.lobby_floors),
                         both lift banks (CoreG), a dark-stone and brass
-                        concierge desk with the 달빛 DALBIT wordmark, a glass
+                        concierge desk with the 달빛 MOONLIGHT wordmark, a glass
                         front onto the stone plaza, an entrance canopy;
                         a busy concourse (section 23, G hall).
                         Lobby: DalbitDistrict.Block_DALBIT.CoreG.LiftLobby.
   150  아래층 LOWER       HWA lower, UMBRA and ECLIPSE (Plan.Z_LOWER).
                         Lobby: the Building's Core.CoreLower.LiftLobby.
-  151  달빛 DALBIT       the main floor, where players spawn and every car
+  151  달빛 MOONLIGHT    the main floor, where players spawn and every car
                         starts (Plan.Z_MAIN). Lobby: Core.CoreMain.LiftLobby.
   181  하늘정원 SKY GARDEN  the garden's finished floor on JunctionAbove's deck
-                        (OWN.junction_gap above Dalbit's deck top).
+                        (OWN.junction_gap above Moonlight's deck top).
                         Lobby: DalbitContext.SkyGarden.Core181.LiftLobby.
 A lobby path resolves under Workspace.Dalbit.Building, else under
 Workspace; Lifts.start serves the floors whose lobbies are built.
@@ -3843,7 +3843,7 @@ Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z,
                 -2040: two floor modules under the ground, under the
                 district's lowest part (district_plan.py check F), so a
                 player at the street is never removed (Build5o.settings
-                wrote -2040 in DALBIT).
+                wrote -2040 in MOONLIGHT).
 
 
 26. THE REACH BAND (phase 5o)
@@ -3952,7 +3952,7 @@ Night glow      SkyCeilingGlow (RunContext Client, cloned into the model;
 Counts          Offline (studio/gates/tests/skyceiling_test.py): 7,685
                 tiles, 72 seams, 8 frame lines, 8 collars, 9 spill
                 carriers and lights: 7,782 parts; joints and coplanar PASS
-                on the whole garden offline; in DALBIT from main 14dc965.
+                on the whole garden offline; in MOONLIGHT from main 14dc965.
 
 28. PHOTO MODE (phase 5q; docs/prompts/18-qol.md item 4)
 --------------------------------------------------------

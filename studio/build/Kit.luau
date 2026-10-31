@@ -1403,7 +1403,7 @@ Kit.Atmosphere.Event = { sky = "Night", crowd = "Busy", on = "On", off = "Off" }
 -- seconds.
 Kit.Atmosphere.EventNights = {
 	Cadence = 3,                                     -- every third night (the user)
-	Banner = "EVENT NIGHT at DALBIT: the hall and ECLIPSE party until dawn", -- at the event night's dusk
+	Banner = "EVENT NIGHT at MOONLIGHT: the hall and ECLIPSE party until dawn", -- at the event night's dusk
 	CountAttribute = "NightCount",                   -- SkySync's: the nights the sky has passed into
 	DarkAttribute = "NightDark",                     -- SkySync's: true while the sky is in the night
 	LockAttribute = "EventLocked",                   -- SkySync's: true while an event night's own event runs
@@ -1499,7 +1499,7 @@ Kit.Detail = {
 	WORDMARK_W = 4.4,       -- dark-stone wordmark plate: width (fits the host desk front)
 	WORDMARK_H = 0.8,       -- plate height
 	WORDMARK_T = 0.1,       -- plate thickness, proud of the face it is fixed to
-	WORDMARK_TEXT = 0.44,   -- "달빛 DALBIT" text height on the plate
+	WORDMARK_TEXT = 0.44,   -- "달빛 MOONLIGHT" text height on the plate
 	WORDMARK_PPS = 50,      -- wordmark SurfaceGui pixels per stud: sharp text at close range
 	WORDMARK_LIGHT = 1,     -- wordmark SurfaceGui LightInfluence: the text is lit like the plate
 	SIGN_FONT = Enum.Font.GothamMedium, -- the house's sign and UI type: the wordmark, ECLIPSE's plaque and photo wall, the dance HUD
@@ -2531,12 +2531,12 @@ do
 end
 -- L5, the hanji lantern wordmark over the waiting lounge's front, facing the top of the west flight
 Kit.Detail.LANTERN_W = 4              -- square in plan (extras Q6a)
-Kit.Detail.LANTERN_H = 10             -- tall: "달빛" stacked over "DALBIT"
+Kit.Detail.LANTERN_H = 10             -- tall: "달빛" stacked over "MOONLIGHT"
 Kit.Detail.LANTERN_X = (Plan.WAIT_LOUNGE[1] + Plan.WAIT_LOUNGE[3]) / 2 -- centred on the waiting lounge
 Kit.Detail.LANTERN_Y = Plan.WAIT_LOUNGE[2] - Kit.Detail.LANTERN_W / 2 -- its north face on the lounge's front line
 Kit.Detail.LANTERN_Z0 = Kit.Detail.WALL_DATUM -- its bottom one band over the door heads (item 23: DOOR_H + 2)
 Kit.Detail.LANTERN_POST = 0.3         -- its oak posts' and rails' section
-Kit.Detail.LANTERN_SPLIT = 2.5        -- the "DALBIT" panel's height at the foot, under the middle rail
+Kit.Detail.LANTERN_SPLIT = 2.5        -- the "MOONLIGHT" panel's height at the foot, under the middle rail
 Kit.Detail.LANTERN_CAP_T = 0.2        -- the oak lid and foot plate
 Kit.Detail.LANTERN_CABLE_R = 0.03     -- its two fine hanging cables to the soffit
 Kit.Detail.LANTERN_PPS = 10           -- its SurfaceGui pixels per stud: the letters are studs tall
@@ -4984,6 +4984,23 @@ function Kit.chunk(name)
 	end
 end
 
+-- A sign's line of lettering that fits its plate: `label` (a TextLabel on a PixelsPerStud SurfaceGui) fills row `row`
+-- of `rows` (default 1 of 1) less a margin all round equal to the design's own margin above and below the text,
+-- (rowPx - textPx) / 2, so the sides keep it too. The text stays `textPx` high where the string fits and shrinks
+-- (TextScaled, capped at textPx) only where it is wider than the plate allows. Pixels are the SurfaceGui's.
+function Kit.fitLine(label, textPx, rowPx, row, rows)
+	row, rows = row or 1, rows or 1
+	local margin = math.max(0, (rowPx - textPx) / 2)
+	label.Size = UDim2.new(1, -2 * margin, 1 / rows, -2 * margin)
+	label.Position = UDim2.new(0, margin, (row - 1) / rows, margin)
+	label.TextScaled = true
+	label.TextWrapped = false
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = textPx
+	cap.Parent = label
+	return label
+end
+
 -- Audio build helpers (README section 14): every server-built sound (Systems.Sound, Build.sizzle, Walls.swing's
 -- doors, LiftBuild's cars, DistrictSound and SkyGardenSound) makes its players, emitters, carriers and wires here.
 Kit.Audio = {}
@@ -5745,7 +5762,7 @@ Kit.ClubLife.Client.DjLeaving = "Leaving"
 -- place), so a directory shows that floor's own Korean and English names (Kit.Lifts.Floors). A venue is { ko?, en }:
 -- the Korean name is left out where the venue is named in English only (never a middle dot).
 Kit.Venues = {
-	Title = "달빛 DALBIT",     -- the directories' heading: the house's wordmark
+	Title = "달빛 MOONLIGHT",     -- the directories' heading: the house's wordmark
 	Gap = "  ",                -- between venues on one line
 	Floors = {
 		["150"] = { { ko = "화", en = "HWA" }, { en = "ECLIPSE" } },
@@ -6264,7 +6281,7 @@ Kit.Lifts = {
 	Floors = {
 		["150"] = { z = Plan.Z_LOWER, lobby = "Core.CoreLower.LiftLobby", ko = "아래층", en = "LOWER", framed = true },
 		                            -- the lower floor
-		["151"] = { z = Plan.Z_MAIN, lobby = "Core.CoreMain.LiftLobby", ko = "달빛", en = "DALBIT", framed = true },
+		["151"] = { z = Plan.Z_MAIN, lobby = "Core.CoreMain.LiftLobby", ko = "달빛", en = "MOONLIGHT", framed = true },
 		                            -- the main floor, where players spawn
 	},
 	-- framed: the floor's lift doors have architraves (Circulation.lobby's LiftFrame, LIFT_FRAME_W wide and
@@ -7353,7 +7370,7 @@ Kit.Npc = {
 	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
 	Client = {
-		HostLine = "어서 오세요\nWelcome to DALBIT", -- the host's greeting (the user's round 3), two lines
+		HostLine = "어서 오세요\nWelcome to MOONLIGHT", -- the host's greeting (the user's round 3), two lines
 	},
 }
 -- the body, walking, seating and dancing values are ECLIPSE's (Kit.ClubLife): one source for every NPC on the server
@@ -7466,7 +7483,7 @@ Kit.Streets = {
 	Tick = 0.5,                 -- seconds between moves of the walkers without bodies, and between curb checks
 	StreamTick = 1,             -- seconds between the checks of which walkers have bodies
 	StreamRadius = 1024,        -- studs: the client's streaming radius. It mirrors Workspace.StreamingTargetRadius, which
-	                            -- scripts can't read (DALBIT's, read from Properties), and must change with it
+	                            -- scripts can't read (MOONLIGHT's, read from Properties), and must change with it
 	InMargin = 32,              -- studs past StreamRadius where a walker gains its body: no client streams it there
 	                            -- yet, so it appears as the district streams in
 	OutMargin = 96,             -- studs further where it loses its body: a player pacing at the edge does not churn
@@ -7674,7 +7691,7 @@ do
 	Kit.displaySpacing(Kit.Atmosphere.Banner)
 	Kit.Atmosphere.Banner.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
 end
--- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/LoadingScreen.luau, run by the LocalScript Loading): the 달빛 DALBIT wordmark
+-- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/LoadingScreen.luau, run by the LocalScript Loading): the 달빛 MOONLIGHT wordmark
 -- in LED on a full-screen sheet of black glass, in Kit.Display's look, until the world has streamed in round the
 -- spawn. ServerScriptService.DalbitDisplay.Display publishes these as the attributes of
 -- ReplicatedStorage.DalbitDisplay.Loading (a Configuration), so every value is a number or a string. Sizes are shares
@@ -7682,7 +7699,7 @@ end
 -- does.
 Kit.Loading = {
 	Korean = "달빛",   -- the wordmark's top line: the house's wordmark (README section 15), Korean over Latin
-	Latin = "DALBIT",   -- its line below
+	Latin = "MOONLIGHT",   -- its line below
 	MaxWait = 30,       -- seconds from the client's start at most: past it the screen fades whatever has streamed, so
 	                    -- a slow phone or a stuck spawn shows the world loading instead of a black screen for ever
 	FadeTime = 1,       -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
@@ -7692,7 +7709,7 @@ Kit.Loading = {
 	MarkWidth = 0.8,    -- the box's widest, a share of the screen's width: a narrow screen shrinks the box to this
 	MarkAspect = 2,     -- the box's width over its height: room for both lines at their heights below
 	KoreanShare = 0.58, -- 달빛's line, a share of the box's height: the larger line, as on the house's signs
-	LatinShare = 0.3,   -- DALBIT's line under it; the rest of the box is the gap between them
+	LatinShare = 0.3,   -- MOONLIGHT's line under it; the rest of the box is the gap between them
 }
 -- Above every house GUI: the HUDs (the dance HUD's and the lift HUD's DisplayOrder) and the teleport's fade sheet one
 -- above them (SkyPanel), so nothing the house draws shows over the loading screen.

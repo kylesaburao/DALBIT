@@ -289,13 +289,10 @@ local function lettering(part, face, lines, pps, share)
 	gui.LightInfluence = KD.WORDMARK_LIGHT
 	for i, text in lines do
 		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1 / #lines)
-		label.Position = UDim2.fromScale(0, (i - 1) / #lines)
 		label.BackgroundTransparency = P.Invisible.Transparency
 		label.Text = text
 		label.Font = KD.SIGN_FONT
-		label.TextScaled = false
-		label.TextSize = share * part.Size.Y * pps
+		Kit.fitLine(label, share * part.Size.Y * pps, part.Size.Y * pps / #lines, i, #lines)
 		label.TextColor3 = F.Lettering[2]
 		label.Parent = gui
 	end
@@ -772,7 +769,7 @@ local function plaza(B)
 		W.box(B:sink(regionAt(a[1], (a[2] + a[4]) / 2), "Plaza", true), "AxisBrass", a[1] - h, a[2], TOP, a[3] + h, a[4],
 			TOP + SET, P.Brass, DECOR)
 	end
-	-- the inlay: a brass ring, a dark-stone plate, "달빛 DALBIT" in brass upright to people walking to the doors
+	-- the inlay: a brass ring, a dark-stone plate, "달빛 MOONLIGHT" in brass upright to people walking to the doors
 	-- (a Top-face SurfaceGui reads with its top toward the part's local -X, plan west unturned: the plate turns a
 	-- right angle clockwise, its yaw facing east's, so that is plan north)
 	local r = PD.inlay
@@ -788,11 +785,10 @@ local function plaza(B)
 	gui.PixelsPerStud = PD.inlay_pps
 	gui.LightInfluence = KD.WORDMARK_LIGHT
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = P.Invisible.Transparency
-	label.Text = "달빛 DALBIT"
+	label.Text = "달빛 MOONLIGHT"
 	label.Font = KD.SIGN_FONT
-	label.TextSize = PD.inlay_text * sy * PD.inlay_pps
+	Kit.fitLine(label, PD.inlay_text * sy * PD.inlay_pps, sy * PD.inlay_pps)
 	label.TextColor3 = P.Brass[2]
 	label.Parent = gui
 	gui.Parent = plate
@@ -1204,7 +1200,7 @@ local function shelter(B)
 	local B_ = S.board
 	local board = W.box(p, "RouteBoard", r[1] + S.post, r[2] + S.post, B_.h / 2, r[1] + S.post + B_.w,
 		r[2] + S.post + B_.t, B_.h / 2 + B_.h, F.Blade)
-	lettering(board, Enum.NormalId.Back, { "달빛 정류장", "DALBIT STOP" }, D.blade.pps, D.blade.text / 2)
+	lettering(board, Enum.NormalId.Back, { "달빛 정류장", "MOONLIGHT STOP" }, D.blade.pps, D.blade.text / 2)
 	local zr = S.h - S.roof_t
 	local g, l = KD.GLOW_W / 2, PD.strip.lip
 	local n = PD.strip.shelter

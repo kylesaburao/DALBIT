@@ -1,7 +1,7 @@
 # Captures
 
 Open before you take or send a capture. Only the place holder, or its
-subagents, takes captures in DALBIT ([place.md](place.md)).
+subagents, takes captures in MOONLIGHT ([place.md](place.md)).
 
 ## How many
 

@@ -1,6 +1,6 @@
 # Handoff: start here
 
-This file lets a new session (human or Claude) pick up Dalbit (달빛) with no
+This file lets a new session (human or Claude) pick up Moonlight (달빛) with no
 memory of the sessions that produced it. Read it first, then open what your
 task needs.
 
@@ -17,7 +17,7 @@ place's `Workspace.README`.
 - Built: the whole shell from a locked, data-driven kit; both floors fitted
   out and detailed (the main floor, HWA's bars, rooms and lounge, the ECLIPSE
   club and the UMBRA speakeasy); the context (a ring of signature towers,
-  Dalbit's own tower, air taxis); lighting, zoned sound, the sky's day cycle
+  Moonlight's own tower, air taxis); lighting, zoned sound, the sky's day cycle
   and weather (5d); ECLIPSE's life (16 NPC dancers and Hina the NPC DJ, the
   dance HUD; published). Every linear member meets flush (5j). The ECLIPSE
   dances (brief 18 item 16, branch `dance`, built, not yet on main): ten new moves
@@ -25,13 +25,13 @@ place's `Workspace.README`.
   Jumpstyle pairs, glowsticks as gear, faster on hard tracks and in events
   (DECISIONS 16-1 to 16-17; [`detail-notes/item16-dances.md`](detail-notes/item16-dances.md)).
 - Live since 2026-10-30: 5o (the ground city, the lifts and the Sky Garden;
-  in DALBIT from main 5820ad6, 147,590 parts of the 250,000 cap), awaiting
+  in MOONLIGHT from main 5820ad6, 147,590 parts of the 250,000 cap), awaiting
   the director's review; and the Sky Garden's lit ceiling art (5g item 1,
-  in DALBIT from main 14dc965; DECISIONS 5g-a to 5g-n, README §27), the place
-  at 155,350 parts; and 5g, the ground level's polish (in DALBIT from main
+  in MOONLIGHT from main 14dc965; DECISIONS 5g-a to 5g-n, README §27), the place
+  at 155,350 parts; and 5g, the ground level's polish (in MOONLIGHT from main
   2c2773c; DECISIONS 5g-1 to 5g-25); and the moons' bezel (brief 15 item 35,
-  in DALBIT from main 6a15e74; DECISIONS mb-1) and the DJ booth's south entry (brief 18 item
-  26, in DALBIT from main 73700da with walk-room-2; DECISIONS hz-1), the place at 194,873 parts. Still to
+  in MOONLIGHT from main 6a15e74; DECISIONS mb-1) and the DJ booth's south entry (brief 18 item
+  26, in MOONLIGHT from main 73700da with walk-room-2; DECISIONS hz-1), the place at 194,873 parts. Still to
   come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
   [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
   live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),
@@ -53,7 +53,7 @@ place's `Workspace.README`.
 
 | What | Where | Notes |
 |---|---|---|
-| Design language (canonical, inside the place) | Roblox Studio place **DALBIT**, placeId `104997607967276`, script `Workspace.README` | Disabled, comment-only Script. Read it in full before touching the place (user's global rule). |
+| Design language (canonical, inside the place) | Roblox Studio place **MOONLIGHT**, placeId `104997607967276`, script `Workspace.README` | Disabled, comment-only Script. Read it in full before touching the place (user's global rule). |
 | Same README, verbatim copy | [`studio/Workspace.README.lua`](../studio/Workspace.README.lua) | Rojo pushes it (through `studio/readme/README.server.lua`, a symlink). |
 | Plan coordinates (source of truth) | [`plans/render_plan.py`](../plans/render_plan.py) | Every coordinate, the drawing, and the clearance and walkability checks ([`ops/plan.md`](ops/plan.md)). |
 | Plan sheet | [`plans/sky-junction-c3.png`](../plans/sky-junction-c3.png) / `.svg` | Main floor, lower floor, section A–A, legend, key decisions. Regenerate, never hand-edit. |
@@ -76,7 +76,7 @@ place's `Workspace.README`.
 | Plan reviews | [`reviews/`](reviews/) | The first Fable review ([`reviews/2026-10-27-fable-plan-review.md`](reviews/2026-10-27-fable-plan-review.md), verbatim findings and how each was fixed) and the re-review (READY WITH FIXES, resolved in phase 2). |
 | Deferred patches | [`patches/`](patches/) | `lower-floor-underlay.md`: the approved dark-underlay fix for the pale floor joints, not applied (README §19). |
 | Roadmap | [`ROADMAP.md`](ROADMAP.md) | The phases and the director review loop. |
-| Brand identity (DALBIT: HWA, UMBRA, ECLIPSE) | [`BRAND.md`](BRAND.md) | The user's brand document, verbatim; how it maps onto the plan is DECISIONS "Brand". |
+| Brand identity (MOONLIGHT: HWA, UMBRA, ECLIPSE) | [`BRAND.md`](BRAND.md) | The user's brand document; how it maps onto the plan is DECISIONS "Brand". |
 | Every decision with its answer | [`DECISIONS.md`](DECISIONS.md) | Every interview round and correction, with what superseded what. |
 | Chronological record to 5c2 | [`SESSION-LOG.md`](SESSION-LOG.md) | Every user request, in order, and what was done; camera positions of the early captures. No longer kept. |
 | How the plan evolved | [`PLAN-EVOLUTION.md`](PLAN-EVOLUTION.md) | The five early layout options, C2, C3, and each later revision. |

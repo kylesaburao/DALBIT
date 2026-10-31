@@ -1,4 +1,4 @@
--- The loading screen (phase 5q; Kit.Loading): the 달빛 DALBIT wordmark in LED on a full-screen sheet of black glass,
+-- The loading screen (phase 5q; Kit.Loading): the 달빛 MOONLIGHT wordmark in LED on a full-screen sheet of black glass,
 -- over the whole screen and above every house GUI, from the client's first frame until the world has streamed in round
 -- the spawn and the wordmark has held at full for Kit.Loading.HoldTime; then it fades out over Kit.Loading.FadeTime and
 -- is gone.

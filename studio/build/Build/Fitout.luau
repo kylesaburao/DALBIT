@@ -20,7 +20,7 @@ local Plan, P, D, F = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish
 
 local Fitout = {}
 
-local WORDMARK = "달빛 DALBIT" -- README section 15
+local WORDMARK = "달빛 MOONLIGHT" -- README section 15
 local TURN = 2 * math.pi -- a full turn, in radians
 
 local OPPOSITE = { S = "N", N = "S", W = "E", E = "W" }
@@ -188,7 +188,7 @@ function Fitout.block(m, name, r, z0, z1, finish, opts)
 end
 
 -- Dark-stone wordmark plate centred on (cx, cz) on a face at plan y = cy that looks
--- along plan y `outward` (+1 north, -1 south), with "달빛 DALBIT" in brass on a SurfaceGui,
+-- along plan y `outward` (+1 north, -1 south), with "달빛 MOONLIGHT" in brass on a SurfaceGui,
 -- and its washer light on a hidden carrier WORDMARK_WASH_D out from the plate face.
 function Fitout.wordmark(m, name, cx, cy, cz, outward)
 	local w, h = D.WORDMARK_W / 2, D.WORDMARK_H / 2
@@ -201,11 +201,10 @@ function Fitout.wordmark(m, name, cx, cy, cz, outward)
 	gui.PixelsPerStud = D.WORDMARK_PPS
 	gui.LightInfluence = D.WORDMARK_LIGHT
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = P.Invisible.Transparency
 	label.Text = WORDMARK
 	label.Font = Kit.Detail.SIGN_FONT
-	label.TextSize = D.WORDMARK_TEXT * D.WORDMARK_PPS
+	Kit.fitLine(label, D.WORDMARK_TEXT * D.WORDMARK_PPS, D.WORDMARK_H * D.WORDMARK_PPS)
 	label.TextColor3 = P.Brass[2]
 	label.Parent = gui
 	gui.Parent = plate
