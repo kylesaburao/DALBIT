@@ -1,11 +1,15 @@
--- Offline tests for the house's looks (phase 6a): HouseLookData's customers and staff, checked against what NpcLooks
--- can wear, the Kit.Npc.Staff roster, Garments' kinds and the club's 13 looks. Run from the repo root:
+-- Offline tests for the house's and ECLIPSE's looks (phases 6a and 5q): HouseLookData's customers and staff and
+-- ClubLookData's pit dancers, DJ and event looks, checked against what NpcLooks can wear, the Kit.Npc.Staff roster,
+-- Garments' kinds and the deny-lists in lookrules.luau (ECLIPSE and the house never wear daytime pieces). Run from the
+-- repo root:
 --     luau studio/npc/tests/looks.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails. NpcLooks, ClubLooks
--- and Kit touch Roblox at load, so what this checks against them is typed here as the tests' own, by hand from those
--- files: the kinds NpcLooks.describe takes per slot, the roster's count per uniform, and the club's looks.
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. NpcLooks and Kit
+-- touch Roblox at load, so what this checks against them is typed here as the tests' own, by hand from those files:
+-- the kinds NpcLooks.describe takes per slot and the roster's count per uniform.
 local HouseLookData = require("../HouseLookData")
 local Garments = require("../Garments")
+local ClubLookData = require("../../club/ClubLookData")
+local LookRules = require("./lookrules")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -71,23 +75,9 @@ local VARIED = { EclipseStaff = true }
 -- each uniform's Part garments (the user's round 2 and round 4, Q14)
 local UNIFORM_GARMENTS = { HwaFront = "Apron", Kitchen = "ChefFront", UmbraBar = "Waistcoat" }
 
--- ClubLooks.LOOKS: name, face id, hair id, skin (0..255 channels) and layered ids, innermost first
-local CLUB = {
-	{ "Seoyeon", 86487766, 9244111257, "245,228,214", { 9274510026, 9240757332 } },
-	{ "Yui", 4018627046, 7193442167, "240,219,200", { 7272465495, 11625093004, 8516648620 } },
-	{ "Mei", 209994875, 1772372988, "236,210,182", { 7272465495, 9240758221 } },
-	{ "Jiwoo", 209995366, 80922251, "233,205,178", { 9274510026, 9118511264, 7272475646 } },
-	{ "Aoi", 7317793, 9244097555, "242,214,186", { 8721962419, 11625093004, 8516620262 } },
-	{ "Xinyi", 86487766, 7193448258, "240,219,200", { 7192695838, 9240758221 } },
-	{ "Haeun", 4018627046, 80922343, "236,210,182", { 7272465495, 9240757332, 8516648620 } },
-	{ "Jiayi", 209995366, 9244111257, "233,205,178", { 9274510026, 9240758221, 8516620262 } },
-	{ "Minjun", 86487700, 7193401217, "242,214,186", { 9112474888, 7192553841 } },
-	{ "Sota", 7074786, 9243976603, "245,228,214", { 9112474888, 7192549218 } },
-	{ "Wei", 144075659, 9243992729, "236,210,182", { 9240757332 } },
-	{ "Dohyun", 7074764, 6993758617, "233,205,178", { 9118511264 } },
-	{ "Hina", 209994875, 1772372988, "242,214,186", { 7272465495, 9118511264, 7272475646 } },
-}
-
+-- the pools' sizes and their women (two women to each man in ECLIPSE's pools, the 2:1 of 6e's crowd)
+local CUSTOMERS, CUSTOMER_WOMEN = 56, 30
+local PIT, EVENT = 16, 12
 
 -- ---------------------------------------------------------------- helpers
 local function skinKey(c): string
@@ -111,6 +101,29 @@ local function allLooks()
 	for key, pool in HouseLookData.STAFF do
 		for i, l in pool do
 			table.insert(out, { look = l, where = key .. " " .. i .. " " .. tostring(l.name) })
+		end
+	end
+	return out
+end
+
+-- every ECLIPSE look with where it is: { look, where }; the pit dancers and Hina, then the event's looks
+local function clubLooks()
+	local out = {}
+	for i, l in ClubLookData.LOOKS do
+		table.insert(out, { look = l, where = "club " .. i .. " " .. tostring(l.name) })
+	end
+	for i, l in ClubLookData.EVENT_LOOKS do
+		table.insert(out, { look = l, where = "event " .. i .. " " .. tostring(l.name) })
+	end
+	return out
+end
+
+-- the pit dancers (the club's looks but the DJ)
+local function pitDancers()
+	local out = {}
+	for _, l in ClubLookData.LOOKS do
+		if l.role == ClubLookData.DANCER then
+			table.insert(out, l)
 		end
 	end
 	return out
@@ -147,8 +160,17 @@ local function wornItems(l)
 end
 
 -- ---------------------------------------------------------------- tests
+-- every house and club look
+local function everyLook()
+	local out = allLooks()
+	for _, e in clubLooks() do
+		table.insert(out, e)
+	end
+	return out
+end
+
 test("every look has every slot NpcLooks needs, and an intent", function()
-	for _, e in allLooks() do
+	for _, e in everyLook() do
 		local l, w = e.look, e.where
 		check(type(l.name) == "string" and #l.name > 0, w .. ": no name")
 		check(l.skin and type(l.skin.R) == "number", w .. ": no skin")
@@ -161,11 +183,13 @@ test("every look has every slot NpcLooks needs, and an intent", function()
 		check(type(l.garments) == "table", w .. ": no garments list")
 		check(type(l.intent) == "string" and #l.intent > 0, w .. ": no intent")
 		check(not string.find(l.intent, "\n"), w .. ": the intent is more than one line")
+		check(not string.find(l.intent, "\u{00B7}"), w .. ": a middle dot in the intent")
+		check(not (l.pants and l.shoes), w .. ": classic pants paint their own shoes under the layered ones")
 	end
 end)
 
 test("every item id is a positive integer of a kind its slot takes", function()
-	for _, e in allLooks() do
+	for _, e in everyLook() do
 		for _, x in wornItems(e.look) do
 			local it = x.item
 			check(it, `{e.where}: {x.slot} is empty`)
@@ -179,7 +203,7 @@ end)
 
 test("an id has one name and one kind everywhere", function()
 	local seen = {}
-	for _, e in allLooks() do
+	for _, e in everyLook() do
 		for _, x in wornItems(e.look) do
 			local it = x.item
 			local was = seen[it.id]
@@ -192,9 +216,9 @@ test("an id has one name and one kind everywhere", function()
 	end
 end)
 
-test("the customers: catalog.md's 40, 21 women and 19 men, 12 skin tones, no classic pants", function()
+test("the customers: catalog.md's 40 and 5q's 16, 30 women and 26 men, 12 skin tones, no classic pants", function()
 	local customers = HouseLookData.CUSTOMERS
-	eq(#customers, 40, "customers")
+	eq(#customers, CUSTOMERS, "customers")
 	local women, skins, tones = 0, {}, 0
 	for _, l in customers do
 		if l.body.Torso.name == "Woman Torso" then
@@ -211,11 +235,10 @@ test("the customers: catalog.md's 40, 21 women and 19 men, 12 skin tones, no cla
 		eq(l.role, nil, l.name .. "'s role")
 		eq(#l.garments, 0, l.name .. "'s garments")
 	end
-	eq(women, 21, "women")
-	eq(#customers - women, 19, "men")
+	eq(women, CUSTOMER_WOMEN, "women")
 	eq(tones, 12, "skin tones")
 	eq(customers[1].name, "Eunji", "the first")
-	eq(customers[40].name, "Idris", "the last")
+	eq(customers[#customers].name, "Sungho", "the last")
 end)
 
 test("every customer wears shoes, a left and a right of one pair", function()
@@ -226,43 +249,127 @@ test("every customer wears shoes, a left and a right of one pair", function()
 			check(l.shoes.left.id ~= l.shoes.right.id, l.name .. ": one shoe twice")
 		end
 	end
-	eq(shod, 40, "customers with shoes")
+	eq(shod, #HouseLookData.CUSTOMERS, "customers with shoes")
 end)
 
-test("every name is unique, the club's included", function()
+test("every name is unique, the club's and the event's included", function()
 	local names = {}
-	for _, c in CLUB do
-		names[c[1]] = "club"
-	end
-	for _, e in allLooks() do
+	for _, e in everyLook() do
 		check(not names[e.look.name], `{e.where}: {e.look.name} is taken ({names[e.look.name]})`)
 		names[e.look.name] = e.where
 	end
 end)
 
-test("no twins: no two looks, house or club, share face, hair and skin", function()
+test("no twins: no two looks, house, club or event, share face picture, hair and skin", function()
 	local seen = {}
-	for _, c in CLUB do
-		local k = `{c[2]}|{c[3]}|{c[4]}`
-		check(not seen[k], `club {c[1]} twins {seen[k]}`)
-		seen[k] = "club " .. c[1]
-	end
-	for _, e in allLooks() do
+	for _, e in everyLook() do
 		local l = e.look
-		local k = `{l.face.id}|{l.hair.id}|{skinKey(l.skin)}`
+		local k = `{LookRules.SAME_FACE[l.face.id] or l.face.id}|{l.hair.id}|{skinKey(l.skin)}`
 		check(not seen[k], `{e.where} twins {seen[k]}`)
 		seen[k] = e.where
 	end
 end)
 
-test("no customer repeats a club look (its hair and its whole outfit)", function()
+test("no customer or event look repeats a pit dancer's look (its hair and its whole outfit)", function()
 	local club = {}
-	for _, c in CLUB do
-		club[`{c[3]}|{table.concat(c[5], ",")}`] = c[1]
+	for _, l in ClubLookData.LOOKS do
+		club[`{l.hair.id}|{idList(l.layered)}`] = l.name
 	end
 	for i, l in HouseLookData.CUSTOMERS do
 		local k = `{l.hair.id}|{idList(l.layered)}`
 		check(not club[k], `customer {i} {l.name} repeats club {club[k]}`)
+	end
+	for i, l in ClubLookData.EVENT_LOOKS do
+		local k = `{l.hair.id}|{idList(l.layered)}`
+		check(not club[k], `event {i} {l.name} repeats club {club[k]}`)
+	end
+end)
+
+-- a pool's presentations: its women, its men and its distinct heads (HouseRules.roster splits a pool by head)
+local function split(pool)
+	local women, heads, nheads = 0, {}, 0
+	for _, l in pool do
+		local torso = l.body and l.body.Torso.name
+		check(torso == "Woman Torso" or torso == "Man Torso", l.name .. ": the Woman or the Man body")
+		if torso == "Woman Torso" then
+			women += 1
+			eq(l.head.name, "Woman Head", l.name .. "'s head")
+		else
+			eq(l.head.name, "Man Head", l.name .. "'s head")
+		end
+		if not heads[l.head.id] then
+			heads[l.head.id] = true
+			nheads += 1
+		end
+	end
+	return women, #pool - women, nheads
+end
+
+test("ECLIPSE's counts: 16 pit dancers, Hina the one DJ, 12 event looks", function()
+	eq(#pitDancers(), PIT, "pit dancers")
+	local djs = {}
+	for _, l in ClubLookData.LOOKS do
+		check(l.role == ClubLookData.DANCER or l.role == ClubLookData.DJ, l.name .. ": role " .. tostring(l.role))
+		if l.role == ClubLookData.DJ then
+			table.insert(djs, l.name)
+		end
+	end
+	eq(table.concat(djs, ","), "Hina", "the DJ")
+	eq(#ClubLookData.EVENT_LOOKS, EVENT, "event looks")
+	for _, l in ClubLookData.EVENT_LOOKS do
+		eq(l.role, ClubLookData.EVENT, l.name .. "'s role")
+	end
+end)
+
+test("ECLIPSE's pools keep two women to each man, one head per presentation", function()
+	for name, pool in { pit = pitDancers(), event = ClubLookData.EVENT_LOOKS } do
+		local women, men, heads = split(pool)
+		eq(heads, 2, name .. ": heads (the roster's kinds)")
+		eq(women, math.round(2 * #pool / 3), name .. ": women of " .. #pool)
+		eq(men, #pool - math.round(2 * #pool / 3), name .. ": men of " .. #pool)
+	end
+end)
+
+-- the items of a look on a deny-list: "slot name (list's note)"
+local function denied(l, lists: { { [number]: string } }): { string }
+	local out = {}
+	for _, x in wornItems(l) do
+		for _, list in lists do
+			if list[x.item.id] then
+				table.insert(out, `{x.slot} {list[x.item.id]}`)
+			end
+		end
+	end
+	return out
+end
+
+test("ECLIPSE's pit and event looks wear nothing daytime, off-colour or with a logo", function()
+	local pools = { pitDancers(), ClubLookData.EVENT_LOOKS }
+	for _, pool in pools do
+		for _, l in pool do
+			local hits = denied(l, { LookRules.DAYTIME, LookRules.CLUB_ONLY, LookRules.LOGO })
+			check(#hits == 0, `{l.name} wears {table.concat(hits, ", ")}`)
+		end
+	end
+end)
+
+test("the customers (who go on to ECLIPSE too) wear nothing daytime or with a logo", function()
+	for i, l in HouseLookData.CUSTOMERS do
+		local hits = denied(l, { LookRules.DAYTIME, LookRules.LOGO })
+		check(#hits == 0, `customer {i} {l.name} wears {table.concat(hits, ", ")}`)
+	end
+end)
+
+test("ECLIPSE's garments are Garments' kinds; a harness is worn with no jacket over it", function()
+	for _, e in clubLooks() do
+		for _, g in e.look.garments do
+			check(Garments.KINDS[g], `{e.where}: no garment {g}`)
+			if g == "Harness" then
+				for _, it in e.look.layered do
+					check(it.kind ~= "Jacket", `{e.where}: {it.name} covers the harness`)
+				end
+			end
+		end
 	end
 end)
 
@@ -316,7 +423,7 @@ test("every garment a look names is one of Garments' kinds", function()
 		table.insert(kinds, kind)
 	end
 	table.sort(kinds)
-	eq(table.concat(kinds, ","), "Apron,ChefFront,Waistcoat", "Garments.KINDS")
+	eq(table.concat(kinds, ","), "Apron,ChefFront,Harness,Waistcoat", "Garments.KINDS")
 	for _, e in allLooks() do
 		for _, g in e.look.garments do
 			check(Garments.KINDS[g], `{e.where}: no garment {g}`)

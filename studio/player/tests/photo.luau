@@ -5,6 +5,7 @@
 --     luau studio/player/tests/photo.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local PhotoRules = require("../client/PhotoRules")
+local EdgeSlot = require("../client/EdgeSlot")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -343,6 +344,20 @@ test("the disc is in the edge list, and its staff disc too", function()
 	truthy(table.find(order, M.EdgeSelf), M.EdgeSelf .. " in EdgeButtons")
 	truthy(table.find(order, M.EdgeStaff), M.EdgeStaff .. " in EdgeButtons")
 	truthy(Kit.ClubLife.Client.PhotoAttribute == M.Attribute, "the dance HUD reads the same attribute")
+	truthy(table.find(order, M.EdgeDance), M.EdgeDance .. " in EdgeButtons")
+	truthy(M.EdgeDance == Kit.ClubLife.Client.EdgeName, "the dance disc's name is the dance HUD's")
+	truthy(M.DanceShown == Kit.ClubLife.Client.ShownAttribute, "the dance HUD's shown attribute")
+end)
+
+test("outside the club the disc closes up over the hidden dance disc, inside it stands over it", function()
+	local order = Kit.Display.EdgeButtons
+	local tall, s = 2000, 1 -- a screen tall enough for one column, at the reference scale
+	local function at(shown: boolean)
+		local slot = EdgeSlot.place(order, M.EdgeSelf, { [M.EdgeStaff] = false, [M.EdgeDance] = shown }, tall, s, M)
+		return assert(slot, "no place for " .. M.EdgeSelf)
+	end
+	local inside, outside = at(true), at(false)
+	near(inside.rise - outside.rise, M.ButtonSize + M.ButtonGap, "one pitch higher while DANCE shows")
 end)
 
 test("no middle dot and English only in the text", function()

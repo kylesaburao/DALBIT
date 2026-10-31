@@ -1,0 +1,175 @@
+-- The player's volumes (phase 5q, README section 28), on each client: every sound the player hears runs through its
+-- group's local fader, set to the player's setting for that group (the attribute Prefix .. group, Setting_Music and so
+-- on; the panel sets it locally at once and the server keeps it). The new audio API takes no SoundGroups, so the
+-- groups are local AudioFaders at the end of each chain (MixerGraph): for every Wire into an AudioEmitter or an
+-- AudioDeviceOutput, its source's group fader goes between them, made here, fed from the source by a local Wire, and
+-- the Wire is re-pointed from it. A client's change to a replicated Wire stays on this client (properties replicate
+-- from the server only) and holds until the server sets that property again, which nothing does after the build; a
+-- model that streams out and in comes back as fresh Wires, taken here again as they arrive. The fader sits after
+-- every server and room fader (Playlists sets each track's Volume on its player; MusicRooms, the walla, the rain and
+-- the sizzle set theirs), so the mix's own values are never touched, and after the player, so ClubRig's analyzer,
+-- wired off the set's player, follows the music at any volume.
+-- The groups (Config.Settings, Kit.Settings): a player tagged MusicTag is MusicGroup; one in a model with a Humanoid (a
+-- character's sounds, an NPC's footsteps) CharacterGroup; one whose asset has an attribute Asset<id> in
+-- Settings.Groups that group (the playlists' tracks, and the effects: the sizzle, the kitchen, the lift dings, the
+-- doors, the cars' hum and chime); anything else DefaultGroup (the walla, rain, wind, the street, the garden, the
+-- taxis). Chains that start elsewhere (voice chat's microphones, the listener) are left alone. Every legacy Sound
+-- (the classic character sounds) with no SoundGroup goes in a local SoundGroup at LegacyGroup's volume.
+-- It follows Workspace and SoundService as instances arrive (streamed carriers, the clients' own taxis, street cars and
+-- NPC footsteps), and a Wire whose ends change. Nothing it makes or sets replicates.
+-- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Mixer. Mirror of
+-- studio/player/client/Mixer.client.luau in the project folder.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local SoundService = game:GetService("SoundService")
+
+local folder = script.Parent
+local MixerGraph = require(folder:WaitForChild("MixerGraph"))
+local SettingsRules = require(folder:WaitForChild("SettingsRules"))
+local settings = folder:WaitForChild("Config"):WaitForChild("Settings")
+local groups = settings:WaitForChild("Groups")
+local function cfg(name: string): any
+	return settings:GetAttribute(name)
+end
+
+local player = Players.LocalPlayer
+local rules = SettingsRules.fromConfig(cfg)
+local PREFIX: string = cfg("Prefix")
+local MAP = {
+	MusicGroup = cfg("MusicGroup"),
+	CharacterGroup = cfg("CharacterGroup"),
+	DefaultGroup = cfg("DefaultGroup"),
+}
+local MUSIC_TAG: string = cfg("MusicTag")
+local LEGACY: string = cfg("LegacyGroup")
+
+local OUTPUTS = { AudioEmitter = true, AudioDeviceOutput = true }
+local SOURCES = { AudioListener = true, AudioDeviceInput = true } -- chains that start elsewhere than a player
+
+-- in a model with a Humanoid, at any depth: a character's or an NPC's
+local function inCharacter(inst: Instance): boolean
+	local m = inst:FindFirstAncestorWhichIsA("Model")
+	while m do
+		if m:FindFirstChildOfClass("Humanoid") then
+			return true
+		end
+		m = m:FindFirstAncestorWhichIsA("Model")
+	end
+	return false
+end
+
+local graph = MixerGraph.new({
+	kind = function(inst: Instance): string
+		local class = inst.ClassName
+		if class == "AudioPlayer" then
+			return "player"
+		elseif OUTPUTS[class] then
+			return "output"
+		elseif not SOURCES[class] and string.sub(class, 1, #"Audio") == "Audio" then
+			return "node"
+		end
+		return "other"
+	end,
+	source = function(w: Wire): Instance?
+		return w.SourceInstance
+	end,
+	target = function(w: Wire): Instance?
+		return w.TargetInstance
+	end,
+	setSource = function(w: Wire, inst: Instance)
+		w.SourceInstance = inst
+	end,
+	classify = function(p: AudioPlayer): string
+		local id = string.match(p.Asset, "^rbxassetid://(%d+)$")
+		return MixerGraph.classify({
+			tagged = CollectionService:HasTag(p, MUSIC_TAG),
+			character = inCharacter(p),
+			assetGroup = id and groups:GetAttribute("Asset" .. id),
+		}, MAP)
+	end,
+	fader = function(source: Instance, group: string)
+		local f = Instance.new("AudioFader")
+		f.Name = "Mixer" .. group
+		f.Parent = source
+		local w = Instance.new("Wire")
+		w.SourceInstance = source
+		w.TargetInstance = f
+		w.Parent = f
+		return f, w
+	end,
+	volume = function(f: AudioFader, v: number)
+		f.Volume = v
+	end,
+})
+
+-- the legacy Sounds' group
+local legacy = Instance.new("SoundGroup")
+legacy.Name = "Mixer" .. LEGACY
+legacy.Parent = SoundService
+
+-- waiting Wires are tried again once, after the arrivals of the moment
+local retryDue = false
+local function retrySoon()
+	if not retryDue then
+		retryDue = true
+		task.defer(function()
+			retryDue = false
+			graph:retry()
+		end)
+	end
+end
+
+local watched = setmetatable({}, { __mode = "k" }) -- Wires whose ends are followed
+local function consider(w: Wire)
+	graph:consider(w)
+	retrySoon()
+end
+
+local function take(inst: Instance)
+	local class = inst.ClassName
+	if class == "Wire" then
+		local w = inst :: Wire
+		if not watched[w] then
+			watched[w] = true
+			w:GetPropertyChangedSignal("SourceInstance"):Connect(function()
+				consider(w)
+			end)
+			w:GetPropertyChangedSignal("TargetInstance"):Connect(function()
+				consider(w)
+			end)
+		end
+		consider(w)
+	elseif class == "Sound" then
+		local s = inst :: Sound
+		if not s.SoundGroup then
+			s.SoundGroup = legacy
+		end
+	end
+end
+
+-- the group volumes: the player's settings, the defaults until they arrive
+local function apply(name: string)
+	local v = player:GetAttribute(PREFIX .. name)
+	if type(v) ~= "number" then
+		v = rules.defaults[name]
+	end
+	graph:setVolume(name, v)
+	if name == LEGACY then
+		legacy.Volume = v
+	end
+end
+for name, kind in rules.kinds do
+	if kind == "number" then
+		player:GetAttributeChangedSignal(PREFIX .. name):Connect(function()
+			apply(name)
+		end)
+		apply(name)
+	end
+end
+
+for _, root in { workspace, SoundService } do
+	root.DescendantAdded:Connect(take)
+	for _, inst in root:GetDescendants() do
+		take(inst)
+	end
+end
