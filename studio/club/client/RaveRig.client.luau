@@ -213,11 +213,12 @@ local function build(m)
 	-- the pit's box the heads aim into (ClubRig's), and the VIP sweep's period
 	local pitMin, pitMax = a("PitMin"), a("PitMax")
 	c.pitMid, c.pitHalf, c.pitY = (pitMin + pitMax) / 2, (pitMax - pitMin) / 2, pitMin.Y
-	-- the farthest a head hangs from the pit's middle in plan (a moment's circle turns that head fastest)
-	c.reach = 0
+	-- each head's distance from the pit's middle in plan and its height over the pit's floor, for a moment's lap
+	-- (ClubRave.momentFactor, its drop to the circle Air of the way up that)
+	c.momentHeads = {}
 	for _, e in c.heads do
 		local dx, dz = e.pos.X - c.pitMid.X, e.pos.Z - c.pitMid.Z
-		c.reach = math.max(c.reach, math.sqrt(dx * dx + dz * dz))
+		table.insert(c.momentHeads, { r = math.sqrt(dx * dx + dz * dz), height = e.pos.Y - c.pitY, drop = 0 })
 	end
 	c.vipPeriod = a("VipPeriod")
 	-- the pit's haze emitter the machines' puffs copy (the one in the tallest haze box: the column over the pit)
@@ -349,16 +350,23 @@ end
 -- A special moment (ClubRave.moment, momentAge beats into one of momentShape, set by the frame; from its lead before
 -- the drop, the heads moving in black): every head, the VIP heads and floods too, aims by the shape at Air of the way
 -- up to its own height, moving at the moment's speed share and acceleration, the bus's share of its aim blending back
--- to ClubRig's scan after it. The circle's lap comes from its fastest-turning head: the ring's radius over its
--- distance from the farthest head
+-- to ClubRig's scan after it. The lap comes from the circle's fastest-turning beam (ClubRave.momentFactor)
 local momentAge, momentShape = nil, nil
 local function cones(on: boolean)
 	local C = P and P.cones
 	if on and cache and C and C.Enabled then
 		local n = C.Mirror and cache.half or cache.count
 		ClubRave.cones(state, P, n, cache.fastest)
+		if cache.momentAir ~= C.Air then
+			-- the heads' drop to the circle: (1 - Air) of their height over the floor, made again when Air changes
+			cache.momentAir = C.Air
+			for _, h in cache.momentHeads do
+				h.drop = (1 - C.Air) * h.height
+			end
+		end
 		local ring = C.MomentRing * math.min(cache.pitHalf.X, cache.pitHalf.Z)
-		ClubRave.moment(state, P, n, momentAge, momentShape, cache.fastest, ring / math.max(ring - cache.reach, 0))
+		ClubRave.moment(state, P, n, momentAge, momentShape, cache.fastest,
+			ClubRave.momentFactor(ring, cache.momentHeads))
 		local fixtures = state.L and state.L.fixtures or P.clubFixtures
 		local wash = fixtures.Wash == true
 		local mid, half, floor = cache.pitMid, cache.pitHalf, cache.pitY

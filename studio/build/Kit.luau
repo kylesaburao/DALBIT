@@ -6126,8 +6126,8 @@ Kit.ClubLife.Rave = {
 		-- 1 / FLASH_MAX_RATE); then each head eases back into ClubRig's own scan over MomentEaseBeats, its aim blended
 		-- from the shape's to ClubRig's. Through a moment the heads move as a real fast beam fixture: at most
 		-- MomentPanSpeed and MomentTiltSpeed (degrees a second), speeding up and slowing down at most MomentAccel
-		-- (degrees a second a second; ClubRave.slew in ClubRig's hook), the lap the fewest whole beats the circle keeps
-		-- under MomentPanSpeed, over each level's MomentPace (Club half speed). MomentForce: a player attribute that,
+		-- (degrees a second a second; ClubRave.slew in ClubRig's hook), the lap the fewest whole beats in which the circle
+		-- turns no head's beam faster than MomentPanSpeed (ClubRave.momentFactor), over each level's MomentPace (Club half speed). MomentForce: a player attribute that,
 		-- set to a shape's name on a client, starts that moment there (a look in the test place)
 		MomentPhrases = 1,
 		MomentEaseBeats = 2 * Kit.Detail.WASH_BEATS,   -- two bars
@@ -6442,6 +6442,8 @@ do
 		"Kit.ClubLife.Rave.Cones.MomentPanSpeed/MomentTiltSpeed: not over the heads' caps, or not their pan-to-tilt ratio")
 	assert(CN.MomentAccel > 0 and CN.MomentBlackBeats > 0 and CN.MomentBlackBeats <= 1,
 		"Kit.ClubLife.Rave.Cones: no acceleration, or a black move off a beat")
+	-- a moment's circle under the heads (Air of the way up), so no beam turns without bound where it passes under one
+	assert(CN.Air < 1, "Kit.ClubLife.Rave.Cones.Air: a moment's circle at the heads' height")
 	assert(CL.Club.MomentPace == CL.Rave.MomentPace / 2 and CL.Rave.MomentPace == 1 and CL.Event.MomentPace == 1,
 		"Kit.ClubLife.Rave.Cones.Levels: Club's moments not half Rave's and Event's full speed")
 	assert(CN.MomentPhrases >= 1 and CN.MomentPhrases % 1 == 0 and CN.MomentEaseBeats > 0,

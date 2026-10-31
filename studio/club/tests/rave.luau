@@ -1024,19 +1024,24 @@ local MOMENT_CUES = ClubCues.parse(table.concat(MOMENT_MAP, ", "))
 local MC = P.cones
 local MOMENT_LEN = MC.MomentPhrases * P.PhraseBeats
 local MOMENT_SPAN = (MOMENT_LEN + MC.MomentEaseBeats) * BEAT
--- the test's own rig: the pit's half-sizes across and along it, the heads' height over its floor, and the heads (each
--- its bearing, a share of a turn, and its distance from the pit's middle in plan) as the halo hangs them, its inner
--- ring at 8 studs, its outer ring and floods at 15
-local SX, SZ, HEAD_H = 19, 36, 14
+-- the rig as Plan lays it out: the pit's half-sizes across and along it (Plan.DANCE inside its step, as Build's pit box),
+-- and the heads round the halo's ovals (Plan.HALO_INNER and HALO_OUTER: centre, then the radii across and along; the
+-- outer's heads and Kit's floods), each its bearing (a share of a turn, as RaveRig's around) and its distance from the
+-- pit's middle in plan; the heads' height over the pit's floor the test's own
+local SX = (Plan.DANCE[3] - Plan.DANCE[1]) / 2 - Plan.DANCE_STEP
+local SZ = (Plan.DANCE[4] - Plan.DANCE[2]) / 2 - Plan.DANCE_STEP
+local HEAD_H = 14
 local HEADS = {}
-for _, q in { { 8, { 45, 135, 225, 315 } }, { 15, { 0, 22.5, 90, 157.5, 180, 202.5, 270, 337.5 } } } do
+for _, q in { { Plan.HALO_INNER, Plan.HALO_INNER_HEADS }, { Plan.HALO_OUTER, Plan.HALO_OUTER_HEADS },
+	{ Plan.HALO_OUTER, Kit.Detail.HALO_FLOODS } } do
 	for _, deg in q[2] do
-		table.insert(HEADS, { a = deg / 360, r = q[1] })
+		local x, z = q[1][3] * math.cos(math.rad(deg)), -q[1][4] * math.sin(math.rad(deg))
+		table.insert(HEADS, { a = math.atan2(-z, x) / (2 * math.pi) % 1, r = math.sqrt(x * x + z * z),
+			drop = HEAD_H * (1 - MC.Air) })
 	end
 end
-local REACH = 15
 local RING = MC.MomentRing * math.min(SX, SZ)
-local FACTOR = RING / (RING - REACH)
+local FACTOR = ClubRave.momentFactor(RING, HEADS)
 -- the cones' state at pos on CUES at `level`, age beats into a moment of `shape`, on parameters Q (P by default)
 local function momentAt(pos: number, level: string, age: number?, shape: string?, Q: any?): { [string]: any }
 	local st = conesAt(pos, level)
@@ -1141,12 +1146,18 @@ test("moments: the circle a true circle on the pit's short half, each head out o
 end)
 
 test("moments: the lap the fewest whole beats the cap allows; Club's twice Rave's, Event's Rave's", function()
+	-- the halo's outer oval reaches past the circle: the lap still finite (a beam turns fastest passing under its head)
+	local reach = 0
+	for _, h in HEADS do
+		reach = math.max(reach, h.r)
+	end
+	truthy(reach > RING and FACTOR < math.huge and LAP < math.huge, "the halo's heads all inside the circle, or no lap")
 	local club = ClubRave.momentLap(MC, MC.levels.Club, BEAT, FACTOR)
 	local event = ClubRave.momentLap(MC, MC.levels.Event, BEAT, FACTOR)
 	near(club, 2 * LAP, "Club's lap not twice Rave's")
 	near(event, LAP, "Event's lap not Rave's")
 	truthy(LAP % 1 == 0, "Rave's lap not whole beats")
-	-- the nearest-turning head's pan at the lap within the cap, a beat less over it
+	-- the fastest-turning beam at the lap within the cap, a beat less over it
 	truthy(360 * FACTOR / (LAP * BEAT) <= MC.MomentPanSpeed + 1e-9, "the lap's turn over MomentPanSpeed")
 	truthy(360 * FACTOR / ((LAP - 1) * BEAT) > MC.MomentPanSpeed, "a beat faster lap still under the cap")
 end)
@@ -1157,6 +1168,12 @@ local function angles(h, x: number, z: number): (number, number)
 	local hx, hz = h.r * math.cos(2 * math.pi * h.a), -h.r * math.sin(2 * math.pi * h.a)
 	local dx, dz = x - hx, z - hz
 	return math.atan2(dz, dx), math.atan2(math.sqrt(dx * dx + dz * dz), HEAD_H * (1 - MC.Air))
+end
+-- the unit direction from head h to an aim offset (x, z) at Air of its height
+local function beamDir(h, x: number, z: number): (number, number, number)
+	local dx, dz = x - h.r * math.cos(2 * math.pi * h.a), z + h.r * math.sin(2 * math.pi * h.a)
+	local len = math.sqrt(dx * dx + dz * dz + h.drop * h.drop)
+	return dx / len, -h.drop / len, dz / len
 end
 local function wrapTurn(x: number): number
 	return (x + math.pi) % (2 * math.pi) - math.pi
@@ -1173,14 +1190,16 @@ test("moments: every head within MomentPanSpeed and MomentTiltSpeed, its speed c
 			for hi, h in HEADS do
 				-- the head starts still, pointing straight out, and follows the moment from its lead
 				local pan, tilt, vp, vt = 2 * math.pi * h.a, 0, 0, 0
-				local age, lastTarget = -lead, nil
+				local age, last = -lead, nil
 				while age < MOMENT_LEN do
 					local x, z = ClubRave.momentAim(MC, shape, math.max(age, 0), h.a, lap, SX, SZ)
 					local tp, tt = angles(h, x, z)
-					if shape == ClubRave.CIRCLE and lastTarget then
-						fastestTarget = math.max(fastestTarget, math.abs(wrapTurn(tp - lastTarget)) / dt)
+					local bx, by, bz = beamDir(h, x, z)
+					if shape == ClubRave.CIRCLE and last and age > 0 then
+						local dot = math.clamp(bx * last[1] + by * last[2] + bz * last[3], -1, 1)
+						fastestTarget = math.max(fastestTarget, math.acos(dot) / dt)
 					end
-					lastTarget = tp
+					last = { bx, by, bz }
 					local dp, dq, vp2, vt2
 					dp, vp2 = ClubRave.slew(wrapTurn(tp - pan), vp, panCap, accel, dt)
 					dq, vt2 = ClubRave.slew(tt - tilt, vt, tiltCap, accel, dt)
@@ -1194,8 +1213,8 @@ test("moments: every head within MomentPanSpeed and MomentTiltSpeed, its speed c
 			end
 		end
 	end
-	-- the circle itself asks no head to turn faster than the cap (its lap from the cap)
-	truthy(fastestTarget <= panCap * (1 + 1e-3), "the circle turns a head over MomentPanSpeed: " .. math.deg(fastestTarget))
+	-- the circle itself turns no head's beam faster than the cap (its lap from the cap)
+	truthy(fastestTarget <= panCap * (1 + 1e-3), "the circle turns a beam over MomentPanSpeed: " .. math.deg(fastestTarget))
 end)
 
 test("moments: dark from the gap beat until the drop, the heads already in the shape; lit in it on the drop", function()
@@ -2373,6 +2392,87 @@ test("cones: Mirror off (Kit's): every cone its own place, so a cone and its mir
 		end
 	end)
 	truthy(driven > 0 and apart > 0, "a cone and its mirror never apart")
+end)
+
+test("moments on the mock rig: the halo's heads move through a moment, never one shared way; nothing left on the bus after", function()
+	-- the halo's heads (Plan's ovals, as the moments' own tests lay them out) 14 studs over the mock pit's floor; a map
+	-- with a peak drop and a plain one, at Event (so the plain one may start a moment too)
+	local map = "2 drop peak, 26 drop, 34 break"
+	local w = world({ track = TRACK_HARD, tempo = 120, event = true })
+	data[w.life].attrs["CueMap_" .. TRACK_HARD] = map
+	local mid = (RIG_ATTRS.PitMin + RIG_ATTRS.PitMax) / 2
+	for i, h in HEADS do
+		local tilt = new("Model", "Tilt", new("Model", "Pan", new("Model", "Head_" .. i, w.rig.Heads)))
+		data[tilt].attrs.Pivot = cframe(v3(mid.X + h.r * math.cos(2 * math.pi * h.a), RIG_ATTRS.PitMin.Y + HEAD_H,
+			mid.Z - h.r * math.sin(2 * math.pi * h.a)))
+	end
+	run(w, "RaveRig", raveSrc)
+	-- the moments RaveRig runs (Kit's values: the test's beat at 120 BPM), each from its lead to its ease's end
+	local KC = assert(ClubRave.params(CLIENT)).cones
+	local beat = ClubRave.tempoBeat(120, RIG_ATTRS.FlashMaxRate)
+	local span = (KC.MomentPhrases * P.PhraseBeats + KC.MomentEaseBeats) * beat
+	local list = ClubRave.moments(ClubCues.parse(map), true, KC, span)
+	truthy(#list > 0, "no moment on the peak drop")
+	local lead = ClubRave.momentLead(KC) * beat
+	local bus, lo, hi, spread, after, lastBlend = ClubRave.bus, {}, {}, 0, 0, nil
+	play(w, 0, FRAMES, false, function(f)
+		data[w.rig].attrs[CLIENT.Rave_Yield] = data[w.rig].attrs[CLIENT.Rave_Own]
+		if not bus.active then
+			return
+		end
+		-- within a frame of a moment's lead or its ease's end: either (RaveRig's frame reads the position first)
+		local pos, inside, near, running = f * DT, false, false, false
+		for _, m in list do
+			inside = inside or pos >= m.t - lead + DT and pos < m.t + span - DT
+			near = near or pos >= m.t - lead - DT and pos < m.t + span + DT
+			running = running or pos >= m.t + beat and pos < m.t + KC.MomentPhrases * P.PhraseBeats * beat
+		end
+		if bus.blend == nil then
+			-- outside a moment: nothing of one left on the bus, so every head runs ClubRig's own scan
+			truthy(not inside, "no moment on the bus at " .. pos)
+			truthy(bus.accel == nil and bus.speed == nil and next(bus.aim) == nil,
+				"a moment's aim, speed or acceleration left on the bus at " .. pos)
+			if lastBlend then
+				-- the ease ended on ClubRig's own target: the blend all but 0 on its last frame
+				truthy(lastBlend < 1e-3, "the ease cut short at " .. pos .. " (blend " .. lastBlend .. ")")
+				after += 1
+			end
+		else
+			truthy(near, "a moment's blend outside one at " .. pos)
+			-- every head aimed, at a finite point inside the moment's reach
+			local dirs = {}
+			for i, h in HEADS do
+				local a = bus.aim[i]
+				truthy(a ~= nil, "head " .. i .. " unaimed in a moment at " .. pos)
+				local off = a - mid
+				truthy(off.X == off.X and math.abs(off.X) <= KC.MomentRing * (RIG_ATTRS.PitMax.X - mid.X) + 1e-6
+					and math.abs(off.Z) <= KC.MomentRing * (RIG_ATTRS.PitMax.Z - mid.Z) + 1e-6,
+					"head " .. i .. " aimed off the moment's reach at " .. pos)
+				if running then
+					lo[i] = lo[i] or { math.huge, math.huge }
+					hi[i] = hi[i] or { -math.huge, -math.huge }
+					lo[i] = { math.min(lo[i][1], a.X), math.min(lo[i][2], a.Z) }
+					hi[i] = { math.max(hi[i][1], a.X), math.max(hi[i][2], a.Z) }
+				end
+				local d = a - v3(mid.X + h.r * math.cos(2 * math.pi * h.a), RIG_ATTRS.PitMin.Y + HEAD_H,
+					mid.Z - h.r * math.sin(2 * math.pi * h.a))
+				table.insert(dirs, d / d.Magnitude)
+			end
+			-- never one shared direction: some two heads' beams apart by more than a few degrees
+			local widest = 1
+			for i = 2, #dirs do
+				widest = math.min(widest, dirs[1].X * dirs[i].X + dirs[1].Y * dirs[i].Y + dirs[1].Z * dirs[i].Z)
+			end
+			truthy(widest < math.cos(math.rad(10)), "every head aimed one way at " .. pos)
+		end
+		lastBlend = bus.blend
+	end)
+	-- through a moment each head's aim travels (the shape runs; never parked)
+	for i in HEADS do
+		spread = math.sqrt((hi[i][1] - lo[i][1]) ^ 2 + (hi[i][2] - lo[i][2]) ^ 2)
+		truthy(spread > KC.MomentRing, "head " .. i .. " parked through the moment (" .. spread .. " studs)")
+	end
+	truthy(after > 0, "no moment eased out on the mock")
 end)
 
 test("hand-offs Club, Rave, Event, Normal: never two writers in a frame, the loop's colours restored exactly", function()
